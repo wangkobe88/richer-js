@@ -438,9 +438,9 @@ const PACK_DEFINITION = {
     {
       "cards": "all",
       "priority": 2,
-      "condition": "profitPercent <= -40",
+      "condition": "profitPercent <= -30",
       "cooldownSec": null,
-      "description": "止损臂-40（2026-11-04 用户指令：原 P0(-50)/P2(-35) 两臂阈值交叠——-35 恒先触发致 -50 成死腿，裁定两臂全删合并为单一 -40）：fire 时刻成本锚起算浮亏达 40% 全清；profitPercent null（无锚）→ 恒 false fail-closed 同 P0 口径；maxExecutions 刻意不设（卖出失败每轮重试直到清仓）；minTicks 8 继承原 -35 主止损确认门；断流冻结票归 stall 断流卖腿（T233 腿化，55s）管",
+      "description": "止损臂-30（T259 自主研究 2026-11-29：-40→-30——持仓期最大浮亏扫描〔wss_price_ticks 重建 378 票〕dd[-40,-30) 桶 22 票 21 终亏 −0.654/仅 1 收复 +0.063，-30 截断正期望；-25 太浅〔误杀面含 +0.627 大收复〕；历史：2026-11-04 用户指令 P0(-50)/P2(-35) 合并为单一 -40）：fire 时刻成本锚起算浮亏达 30% 全清；profitPercent null（无锚）→ 恒 false fail-closed 同 P0 口径；maxExecutions 刻意不设（卖出失败每轮重试直到清仓）；minTicks 8 继承原 -35 主止损确认门；断流冻结票归 stall 断流卖腿（T233 腿化，55s）管",
       "sellDebounce": {
         "minTicks": 8
       },
