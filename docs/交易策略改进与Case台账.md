@@ -3047,4 +3047,6 @@ N=15 依据=粗筛 579 executed 信号 riseLegSec 分布〔0-5 桶 49 票/5-10 1
 
 **入场反应扫描（自主研究继续）**：v69 378 票入场后 30s/60s 价格反应 × 最终盈亏——**入场后 30s 跌 ≥10% 的票 34/34 全损失 −1.154B 零赢；60s 跌 ≥10% 60 票 57 损失 −1.702B（95%）/3 赢 +0.29**。「买完立刻崩=接错刀」——现行卖侧最早动作 trendLostSell（fall 确认 15s+12%）太慢。**落地新卖腿 entryCrashExit（包 v71）：`realHoldDuration <= 60 AND profitPercent <= -10` 全清（priority 0 保命级/bypassDebounce）**；factorSellFilter 豁免签名（condition 含 'realHoldDuration <= 60' → famous/smart 不拦——形态死亡同 T257 哲学；machine/recovery/pump 照拦）；单测 T259a~d。⚠w1003 窗口含 symbol>100 字符的垃圾票致 23 行信号插入失败（~1% 丢弃，留档）。
 
-**余留**：w1003 全局窗验证（t259-w1003-validate=e5663a32，包 v70+全部新码 vs bt-v336 基线 525 票/14.67%）待跑完；entryCrashExit 引擎 A/B（包 v71 vs v69）排队。
+**w1003 全局窗验证（t259-w1003-validate=e5663a32 vs bt-v336 基线）**：**391 票/41.9%/+15.1105B/收益率 19.32%** vs 基线 **525 票/41.7%/+15.406B/14.67%**——**收益率 +4.65pt 泛化兑现**（买得更少：391 vs 525 票、总花费大降使净额微降 −0.30B 下 ROI 大涨；胜率 41.7→41.9 持平）。今天全链（T253b~T259）在第二窗口成立。⚠23 行信号因 symbol>100 字符垃圾票插入失败（~1% 丢弃）。
+
+**余留**：entryCrashExit 引擎 A/B（包 v71 vs v69）跑中。
