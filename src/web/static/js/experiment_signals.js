@@ -152,6 +152,8 @@ const FACTOR_GATE_CATEGORY_BY_ID = {
   cheat_factor: 'organized',
   // T253b 反作弊识别·对倒钱包簇（2026-11-28 用户裁定）
   wash_wallet: 'anti_cheat',
+  // T256 参与结构三臂（持有者流失/筹码极端集中）
+  holder_trend_loss: 'participation', bundle_extreme: 'participation', top2_extreme: 'participation',
   cd400: 'dumping', cd403: 'dumping', dump_pair: 'dumping', cd412: 'dumping', cd414: 'dumping',
   cd401: 'dumping', holder_quiet_unload: 'dumping', tail_no_buyer: 'dumping', lifecycle_sell: 'dumping',
   act_idle: 'liquidity', act_sparse: 'liquidity', act_dust: 'liquidity', act_near_dead: 'liquidity',

@@ -2985,3 +2985,15 @@ N=15 依据=粗筛 579 executed 信号 riseLegSec 分布〔0-5 桶 49 票/5-10 1
 **配套分析结论（用户裁定「请分析一下吧」，未落地）**：①holderTrend 负斜率（入场持有者流失）——fire 快照四分位 Q1（−0.35~−0.01）76 损失票 −3.26B，桶合计 −1.76B；阈值待线扫描 ②bundleClusterHoldCircPct/top2HolderCircPct 高位桶（37.9+/46.3+）79/78 损失票——用户裁定「控制极端值都有意义，阈值高一些防误伤」，待线扫描。
 
 **单测**：gate_layer C4a/C4d/D6b（armed 激活集=fam_holding+wash）+router F1/H1/G8+smoke I7（激活 3/55）。
+
+## T256 参与结构三臂（持有者趋势流失 + 捆绑簇/前二极端集中；2026-11-28 用户裁定「slope ≤ −0.05 跟 ratio ≤ −25 结合用如何？然后再加 bundle ≥ 70 以及 top2 ≥ 80 吧」→「top2 ≥ 70 吧」+「看起来 top2 ≥ 70 误伤也不大」）
+
+**来路**：T255 漏面分析的第二问「通过哪个因子能过滤掉的」——440 票 fire 快照分度扫描（tmp-t254-threshold-scan.cjs，182）发现三族强负信号：①**holderTrend 负斜率**（入场时持有者正在流失——「持有者在流失，价格的涨幅就没了意义」用户原话；d1 桶 44 票 40 损失）②捆绑簇持筹高位 ③前二持仓高位（「控制极端值都有意义，不过可以控制的阈值高一些防止误伤」）。
+
+**线扫描**（fire 点粗筛）：slope≤−0.05 单线 47 票 4 赢 / ratio≤−25 单线 54 票 3 赢——**联立 AND 后 44 票仅 2 赢碎肉（+0.013）**、损失 42（−2.071）、净 −2.058（拦≈+2.06B）；bundle≥70 = 19 票 18 损失 1 赢(0)、拦≈+0.96B 零实质误伤；top2 用户改口 80→70 = 38 票 36 损失 2 赢（+0.077）、拦≈+1.67B。三线并集 47 票/44 损失（含 3 赢碎肉合计 +0.013）。两族互补：趋势族并集 60 损失票 ∪ 集中度族并集 43、集中度独有 12 票。
+
+**实现（FP49→FP50；PT84→PT85）**：三臂进**常规臂链**（'all' 类型照拦；链序末位=宽形状臂让位具体臂；不进 CHEAT_CLASS——cheatOnly 类型让位）+ steady `factorCheckArmActivate` 追加三码（armed 激活）。判据：`holder_trend_loss`=slope≤−0.05 ∧ growthRatio≤−25 联立（双负才拦；单线误伤面大）；`bundle_extreme`=bundleClusterHoldCircPct≥70；`top2_extreme`=top2HolderCircPct≥70。键源=fire 因子表透传（holderTrendSlope/holderTrendGrowthRatio/bundleClusterHoldCircPct/top2HolderCircPct，零取数）；null 缺证据 fail-open 不拦。类别=参与结构（新三臂归「有没有像样的买家和主力」）。门行恒算展示。
+
+**单测**：`_test_wash_wallet_arm.cjs` C+ 段（联立真值表：恰值双真/单真不拦/null fail-open/全链命中）；gate_layer C4a/C4d/D6b（steady 激活集 6 门）；router F1/H1/G8（PT85）；镜像 A2/A3 对锁（参与结构 6 门）。
+
+**余留**：引擎 A/B（t256 run 待跑——fire 点扫描是粗筛，门效果必须引擎级终判）；'all' 类型照拦的误伤面按类型拆分未单独验证（池内合计 3 赢碎肉）；slope/ratio 二选一与否证（联立已定，单线不落）。

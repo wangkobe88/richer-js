@@ -161,9 +161,47 @@ console.log('C. 激活范围（T253b 显式激活臂：allow 才拦）');
         () => assert.deepStrictEqual([w6.value, w6.category, w6.id], ['买笔81.6% 对倒4户', 'anti_cheat', 'wash_wallet']));
 }
 
+console.log('C+. T256 参与结构三臂真值表（slope∧ratio 联立 / bundle≥70 / top2≥70）');
+{
+    check('C+1 holderTrend：slope≤−0.05 ∧ ratio≤−25 双真才拦；单真不拦（联立语义）；null 任一缺席 fail-open',
+        () => {
+            const a = FP.armHolderTrendLoss;
+            assert.strictEqual(a({ holderTrendSlope: -0.05, holderTrendGrowthRatio: -25 }).hit, true); // 恰值双真
+            assert.strictEqual(a({ holderTrendSlope: -0.05, holderTrendGrowthRatio: -24.9 }).hit, false); // ratio 出线
+            assert.strictEqual(a({ holderTrendSlope: -0.049, holderTrendGrowthRatio: -25 }).hit, false); // slope 出线
+            assert.strictEqual(a({ holderTrendSlope: -0.06, holderTrendGrowthRatio: null }).hit, false); // null 缺席
+            assert.strictEqual(a({}).hit, false);
+        });
+    check('C+2 bundle≥70 / top2≥70：恰值过线、69.9 不拦、null fail-open',
+        () => {
+            assert.strictEqual(FP.armBundleExtreme({ bundleClusterHoldCircPct: 70 }).hit, true);
+            assert.strictEqual(FP.armBundleExtreme({ bundleClusterHoldCircPct: 69.9 }).hit, false);
+            assert.strictEqual(FP.armBundleExtreme({}).hit, false);
+            assert.strictEqual(FP.armTop2Extreme({ top2HolderCircPct: 70 }).hit, true);
+            assert.strictEqual(FP.armTop2Extreme({ top2HolderCircPct: 69.9 }).hit, false);
+            assert.strictEqual(FP.armTop2Extreme(null).hit, false);
+        });
+    check('C+3 全链：命中进 arms（' + "'all' 类型照拦" + '）；armed（steady 激活集含三码）命中拦',
+        () => {
+            const FIX = { holderTrendSlope: -0.06, holderTrendGrowthRatio: -30, bundleClusterHoldCircPct: 75, top2HolderCircPct: 80 };
+            const base = () => ({ ticks: [{ dt: 400 }], wallets: [{ maxBuyBnb: 0.2994 }], buyDerived: { activity: { nearTail10BuyN: 3 } }, cheatDerived: {} });
+            const r1 = FP.evaluateFactorPreBuy(base(), { trendFactors: FIX });
+            assert.deepStrictEqual([r1.pass, r1.arms], [false, ['holder_trend_loss', 'bundle_extreme', 'top2_extreme']]);
+            const w1 = r1.gates.find((g) => g.id === 'holder_trend_loss');
+            assert.deepStrictEqual([w1.hit, w1.activated, w1.blocked, w1.category], [true, true, true, 'participation']);
+            // armed：steady 激活集（含三码）→ 命中拦
+            const r2 = FP.evaluateFactorPreBuy(base(), { armAllow: ['holder_trend_loss', 'bundle_extreme', 'top2_extreme'], trendFactors: FIX });
+            assert.strictEqual(r2.pass, false);
+            assert.deepStrictEqual(r2.arms.sort(), ['bundle_extreme', 'holder_trend_loss', 'top2_extreme']);
+            // 门行值
+            const t = r2.gates.find((g) => g.id === 'holder_trend_loss');
+            assert.strictEqual(t.value, '斜率-0.06 增长率-30%');
+        });
+}
+
 console.log('D. 版本 / 探针 / 快照透传 / 源码口径');
 {
-    check('D1 FP 版本=FP49（T253b 现行）', () => assert.strictEqual(FP.FACTOR_PREBUY_VERSION, 'FP49'));
+    check('D1 FP 版本=FP50（T256 参与结构三臂现行）', () => assert.strictEqual(FP.FACTOR_PREBUY_VERSION, 'FP50'));
     check('D2 getFactorKeys 探针含两键（条件三防线自动认得）', () => {
         const fa = newFA();
         const keys = fa.getFactorKeys();
