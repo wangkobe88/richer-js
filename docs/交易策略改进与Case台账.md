@@ -3045,4 +3045,6 @@ N=15 依据=粗筛 579 executed 信号 riseLegSec 分布〔0-5 桶 49 票/5-10 1
 
 **买腿盈亏扫描**（v69）：P19 买 345/378 票（91% 主导）——腿级无额外损失集中面；「买得更少」在 P19 上已到 T247~T258 门链极限。
 
-**余留**：w1003 全局窗验证（t259-w1003-validate=e5663a32，包 v70+全部新码 vs bt-v336 基线 525 票/14.67%）待跑完。
+**入场反应扫描（自主研究继续）**：v69 378 票入场后 30s/60s 价格反应 × 最终盈亏——**入场后 30s 跌 ≥10% 的票 34/34 全损失 −1.154B 零赢；60s 跌 ≥10% 60 票 57 损失 −1.702B（95%）/3 赢 +0.29**。「买完立刻崩=接错刀」——现行卖侧最早动作 trendLostSell（fall 确认 15s+12%）太慢。**落地新卖腿 entryCrashExit（包 v71）：`realHoldDuration <= 60 AND profitPercent <= -10` 全清（priority 0 保命级/bypassDebounce）**；factorSellFilter 豁免签名（condition 含 'realHoldDuration <= 60' → famous/smart 不拦——形态死亡同 T257 哲学；machine/recovery/pump 照拦）；单测 T259a~d。⚠w1003 窗口含 symbol>100 字符的垃圾票致 23 行信号插入失败（~1% 丢弃，留档）。
+
+**余留**：w1003 全局窗验证（t259-w1003-validate=e5663a32，包 v70+全部新码 vs bt-v336 基线 525 票/14.67%）待跑完；entryCrashExit 引擎 A/B（包 v71 vs v69）排队。
