@@ -314,8 +314,8 @@ function render(md, extra) {
     const iExempt = render(md(steady.policy, { type: steady.id, label: steady.label, policy: steady.policy, version: 'PT81', snapshot: {} }, dump,
       { status: 'assessed', act: 'low', sbw: 'none', wash: null, path: 'reject_low', version: 'AF3', model: 'factor@AF3', arm: 'near_dead', trace: {} }),
       { executed: true, execution_status: 'executed', failure_message: null });
-    ok(iExempt.includes('③ 因子过滤门 · 放行（激活 2/55 门）') && iExempt.includes('命中·未激活') && !iExempt.includes('🚫 拦'),
-      'I7 steady（armed）：原始命中显示「命中·未激活」（算了不拦）、拦 0、照常放行（对倒门+塞单门激活）');
+    ok(iExempt.includes('③ 因子过滤门 · 放行（激活 3/55 门）') && iExempt.includes('命中·未激活') && !iExempt.includes('🚫 拦'),
+      'I7 steady（armed）：原始命中显示「命中·未激活」（算了不拦）、拦 0、照常放行（对倒门+fam_holding+塞单门激活）');
 
     const iRej = render(md(null, ptNormal, dump, afHigh));
     ok(iRej.includes('③ 因子过滤门 · 拒 factor_gate_cd400_dump_no_absorption') && iRej.includes('🚫 拒 factor_gate_cd400_dump_no_absorption')

@@ -2975,3 +2975,13 @@ N=15 依据=粗筛 579 executed 信号 riseLegSec 分布〔0-5 桶 49 票/5-10 1
 
 **余留**：引擎 A/B 未跑（用户裁定先不回测——直接进损失票漏面分析轮）；activity_high/mid 是否同调待观察；pvp 接棒对 burst 桶的拦截面待下一轮数据。
 
+
+## T255 steady 再激活 fam_holding 臂（2026-11-28 用户裁定「把 fam_holding 加入到拦截吧，这个从道理上也说的通，先不用测试」）
+
+**来路**：T253b 落成后用户指令「再做一轮因子以及门控的分析，还有没有损失票，撞上了比较多的门控，但是没有打开激活，或者通过哪个因子能过滤掉的」——漏面分析（tmp-t254-leak-analysis.cjs，182 跑，新码 run e31818cf 440 票）：损失票确实大量撞上 steady 未激活的门，但**逐门核算省/误伤几乎全部为负**（af_act_level 省 87 票 −3.03B vs 误伤 131 票 +6.44B；pvp −1.00 vs +2.60；holder_scatter −0.98 vs +1.62；act_dust −0.77 vs +1.03；act_near_dead −0.58 vs +1.24；even_split_crew −0.78 vs +0.82）——steady 全豁不是漏，赢票同样大面积撞这些门。**唯一净正候选=fam_holding**：损失 13 票 −0.576 vs 误伤 2 票 +0.287（87% 精度，净 +0.29）；fam_harvest 10 票 −0.25 vs 5 票 +0.28 微负不加入。
+
+**实现（PT83→PT84）**：steady `factorCheckArmActivate` += `fam_holding_thin`/`fam_holding_dumping`（判据=自卖比<0.7 ∧（总买<3B ∨ chg30<−15%）——famous 在场但盘薄/砸落）。语义=「famous 背书盘薄=纯跟风无资金承接」的 steady 票几乎全是输家。用户裁定先不用引擎 A/B。
+
+**配套分析结论（用户裁定「请分析一下吧」，未落地）**：①holderTrend 负斜率（入场持有者流失）——fire 快照四分位 Q1（−0.35~−0.01）76 损失票 −3.26B，桶合计 −1.76B；阈值待线扫描 ②bundleClusterHoldCircPct/top2HolderCircPct 高位桶（37.9+/46.3+）79/78 损失票——用户裁定「控制极端值都有意义，阈值高一些防误伤」，待线扫描。
+
+**单测**：gate_layer C4a/C4d/D6b（armed 激活集=fam_holding+wash）+router F1/H1/G8+smoke I7（激活 3/55）。
