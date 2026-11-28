@@ -543,7 +543,7 @@ console.log('G. T242 实验级点位类型激活（2026-11-26 用户指令「将
     const effOff = effectivePointTypeActive({ famous_participation_pit: false });
     const r = classifyPointType(overlap, effOff);
     assert.strictEqual(r.type, 'steady_trend_climb');
-    assert.deepStrictEqual(r.policy, { factorCheckArms: 'skip', actFront: 'pass', cheatCheck: 'skip', buyPoint: 'stuffingOnly' });
+    assert.deepStrictEqual(r.policy, { factorCheckArms: 'skip', factorCheckArmActivate: ['wash_wallet_cluster'], actFront: 'pass', cheatCheck: 'skip', buyPoint: 'stuffingOnly' });
   });
   check('G9 表里缺某类型键 → 该类型沿用注册表缺省（不静默当未激活）', () => {
     assert.strictEqual(classifyPointType(GOLDEN, {}).type, 'famous_holder_cold_pit');
@@ -596,14 +596,16 @@ console.log('H. T244 活跃度三类型（2026-11-26 用户指令「之前的 no
   const HIGH = { actTotalBnb30s: 1.2, actTraders: 5 };
   const MID = { actTotalBnb30s: 0.6, actTraders: 2 };
   const BURST = { actTotalBnb30s: 0.3, actTraders: 3, burstStallMs: 45000, burstWaveSec: 4, burstWaveBuyBnb: 0.35, burstWaveBuyN: 3, burstWaveSellBnb: 0 };
-  check('H1 版本 PT81；三类型全激活、排位=全部形状类型之后 / normal 之前（首匹配阶梯里形状类型优先认领）', () => {
-    assert.strictEqual(R.POINT_TYPE_VERSION, 'PT81');
+  check('H1 版本 PT83；三类型全激活、排位=全部形状类型之后 / normal 之前（首匹配阶梯里形状类型优先认领）', () => {
+    assert.strictEqual(R.POINT_TYPE_VERSION, 'PT83');
     assert.deepStrictEqual(IDS.slice(-4), [...ACT, 'normal']);
     for (const id of ACT) assert.strictEqual(R.POINT_TYPES.find((t) => t.id === id).active, true, `${id} 须激活`);
     assert.ok(IDS.indexOf('activity_high') > IDS.indexOf('market_maker_rhythm_pit'), '须排在做市节奏之后');
   });
-  check('H2 三类型 policy 全 = {}（与 normal 同一份全门语义：本次只拆分类，零行为变化）', () => {
-    for (const id of [...ACT, 'normal']) assert.deepStrictEqual(R.POINT_TYPES.find((t) => t.id === id).policy, {}, `${id} policy`);
+  check('H2 三类型 policy：high/mid/normal 全 = {}；burst=T254 差集撤 act_low + AF 直通（用户裁定「burst 豁免 act_low 门的」）', () => {
+    for (const id of ['activity_high', 'activity_mid', 'normal']) assert.deepStrictEqual(R.POINT_TYPES.find((t) => t.id === id).policy, {}, `${id} policy`);
+    assert.deepStrictEqual(R.POINT_TYPES.find((t) => t.id === 'activity_burst').policy,
+      { factorCheckArmExempt: ['act_low'], actFront: 'pass' }, 'activity_burst policy');
   });
   check('H3 高/中/burst 各自命中 + 标签以用户命名打头', () => {
     assert.strictEqual(classifyPointType(HIGH).type, 'activity_high');

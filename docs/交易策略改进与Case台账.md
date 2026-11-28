@@ -2965,3 +2965,13 @@ N=15 依据=粗筛 579 executed 信号 riseLegSec 分布〔0-5 桶 49 票/5-10 1
 **引擎 A/B（case 集合 090d2d6d 同包 v66，182 跑）**：新码 t253b-wash-btv350（e31818cf）vs 基线 bt-v350（91afd476）——**466→440 票、胜率 48.93→50.0%（+1.07pt）、+8.3267→+8.6859B（Δ+0.3592B）、收益率 8.93→9.87%（+0.94pt）、总花费 93.2→88.0B（少花 5.2B）**。wash 门拒 **30 信号/30 票**（全部 steady P19 信号；fire 时刻两键与 wss_price_ticks 独立重算逐位一致——81.58/4〔0x1361〕、87.1/8〔0xe377〕、80.56/6、88.1/5、84.44/5，无写点 bug）：**26 票彻底洗掉**（基线盈亏合计 −0.1987B=避免损失 0.604B − 误伤 0.405B；双作弊票全灭 0x1361 −0.0938 + 0xe377 −0.0843）+ **4 票被拦后其它腿接棒买入**（0x574f54d8/0x67c7680c 换点买入；0x14e8de1d −0.0331→+0.0139、0xe0bfb643 −0.0210→+0.0151 反而更好）+ 级联信号（P1/P2/P10/P11 等在无持仓下触发被常规臂拦——基线因 P19 买入后 earlyReturn 翻高、后续腿条件翻假不再触发，属正常阶梯接棒）。**⚠误伤大于网格预估**：26 张被洗票中正票约 11 张合计 ≈+0.405B（网格宣称仅 3 张 ≤+0.035 碎肉）——最大 0xc4b0086f **+0.2418**（fire 时刻 84.44%/5户 确实满足门条件，网格 case_ticks 源漏算此票，引擎+独立重算均确认；engine-level A/B 为准）。净 +0.36B 引擎级兑现，但误伤 0.405B 比网格预估大 2.4 倍——线值是否收紧（如 wash≥5/买笔>85）待用户裁定。
 
 **余留（待裁定）**：线值复审（误伤 0.405B 口径下 80/0.02/4 是否收紧）；0x1361「4 笔连卖收割」形状（卖侧检测另案）；0.0001 等额规避（0.1094/0.1095 绕过 toFixed(4) 等额检测，存量留档未修）；golden pit（cheatOnly）类要不要也激活本臂未裁（现零变化）；网格扫描（case_ticks 源）与引擎（wss_price_ticks 源）的 FA 重放差异根因未追（不影响结论——引擎 A/B 为准）。
+## T254 activity_burst 豁免 act_low（2026-11-28 用户裁定「steady_trend_climb 被拦截没问题；但是 activity_burst，被活跃度臂拦这个就扯淡了，burst 豁免 act_low 门的，否则为啥是 burst」；用户裁定「可以先不回测」——落地后直接进下一轮漏面分析）
+
+**案源**：0xc4b0086f…7777（躺赢人生）P1 信号 09:59:38.2 分类 activity_burst（fire 因子表：burstStallMs=95s 静默 + burstWaveSec=16.2 + 5 笔 0.428B 涌入 + 卖 0）却被因子门活跃度臂拦 `act_low`（快照判序 act=low/near_dead/sbw=none）——**口径不同轴矛盾**：类型判据用同一份 fire 因子表（FA burst 五键=30s surge 窗），活跃度臂/快照判序用 CD422 口径（断流出口行 5s 密集窗，孤笔不成波）——该波 5 笔摊在 16s、首 5s 窗不成波 → sbw=none → 判 low。判断层（分类）已是权威：burst 类型自带活跃度语义，act_low 门对它=矛盾门。
+
+**实现（T244「按桶分别调门」第一步；PT82→PT83）**：activity_burst policy {} → `{factorCheckArmExempt: ['act_low'], actFront: 'pass'}`——差集撤 act_low 臂 + AF3 直通（AF 判档对 burst 类型同样矛盾）；其余臂照拦。配套修 `filterArmsByClass`：act 族 reason 同过差集（此前 actLevel 直出 reason 不经 `_fx`——T225 修只覆盖 pvp/tail/famous 三族，差集对 act_low 无效）；撤除后链序让位——**pvp_no_big_participation 接棒拦「无像样买家的 burst」**（0xc4b0086f P1 将改由 pvp 拦，不是全豁）。high/mid 不动（policy 仍 {}——用户只点 burst；0.99/0.49 线天然与 low 判档互斥，出现矛盾再调）。
+
+**单测**：`_test_gate_layer.cjs` C4g/C4g2/C4h（差集撤 act 臂+让位接棒+AF 直通；穷举对拍 51680 组含新 policy 全过）；`_test_point_type_router.cjs` H1/H2（PT83+burst policy 形状）。
+
+**余留**：引擎 A/B 未跑（用户裁定先不回测——直接进损失票漏面分析轮）；activity_high/mid 是否同调待观察；pvp 接棒对 burst 桶的拦截面待下一轮数据。
+

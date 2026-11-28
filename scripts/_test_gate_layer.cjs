@@ -690,6 +690,29 @@ console.log('\nC. 决策核 gate-layer.js：与旧门链有效结论穷举对拍
     [false, { gate: 'fp', code: 'factor_gate_wash_wallet_cluster' }, 'assessed', 'wash_wallet_cluster', { blocked: 1, reason: 'wash_wallet_cluster' },
       true, true, true, '买笔81.6% 对倒4户', false]);
 
+  // ── T254 activity_burst 豁免 act_low（2026-11-28 用户裁定「burst 豁免 act_low 门的」）──
+  {
+    const burst = POINT_TYPES.find((t) => t.id === 'activity_burst').policy;
+    const actBurst = GL.resolveGateActivation(burst);
+    // 纯函数层：act_low 命中 + 差集撤除 → 不产拒因、链序让位（pvp 缺席则放行）
+    const r = FP.evaluateFactorPreBuy(base(), fpOptsOf(burst, { trendFactors: TREND }));
+    check('C4g 差集撤 act_low：activity_burst policy 下 act 族臂不激活（act_idle 行 activated 假）；base 夹具 pvp 过 → 放行',
+      [actBurst.fp, actBurst.fpExempt, actBurst.af, r.pass, r.reason, r.gates.find((g) => g.id === 'act_idle').activated],
+      ['all', ['act_low'], 'pass', true, null, false]);
+    // act_low 撤除后链序让位：pvp 命中 → 接棒拦（像样买方缺席照拦——不是全豁）
+    const pvpFix = { ticks: [{ dt: 400 }], wallets: [{ maxBuyBnb: 0.1 }], buyDerived: { activity: { nearTail10BuyN: 3 } }, cheatDerived: {} };
+    const rPvp = FP.evaluateFactorPreBuy(pvpFix, fpOptsOf(burst, { trendFactors: TREND }));
+    check('C4g2 差集撤 act_low 后 pvp 接棒：无像样买家的 burst 照拦（pvp 行 blocked 真）',
+      [rPvp.pass, rPvp.reason, rPvp.gates.find((g) => g.id === 'pvp').blocked],
+      [false, 'pvp_no_big_participation', true]);
+    // 决策核层：act_low 命中形状的 fp 输入（差集已生效=pvp 拒），AF 直通
+    const fpBurst = Object.fromEntries(fpStatesOf(burst));
+    const decBurst = GL.decideGateLayer({ activation: actBurst, prep: PREPS.ok, fp: fpBurst.pass, af: AF_RAW.reject_low, cheat: CHEAT_RAW.healthy, bp: BP_RAW.neutral, trendFactors: {} });
+    check('C4h activity_burst 决策：AF 直通 policy_pass（AF3 判 low 不拦——类型自带活跃度语义）；FP 照走',
+      [decBurst.sections.actFrontGate.status, decBurst.sections.actFrontGate.computed.path, decBurst.sections.factorCheck.status],
+      ['policy_pass', 'reject_low', 'assessed']);
+  }
+
   // ── 让位与未到达 ──
   const decB = GL.decideGateLayer({ activation: activation0, prep: PREPS.ok, fp: FP_RAW.pass, af: AF_RAW.burst_exempt, cheat: CHEAT_RAW.healthy, bp: BP_RAW.neutral, trendFactors: {} });
   check('C5a 活跃度门 burst 路由 → 作弊门让位：skipped_by_act_front（与旧挂点合成 info 同构）+ sbw=burst → burst 资格',

@@ -2296,9 +2296,15 @@ function filterArmsByClass(parts, armClass, exempt = [], allow = null) {
   }
   if (armClass !== 'cheat') {
     const eff = ex ? parts.arms.filter((c) => !ex.has(c)) : parts.arms;
-    const reason = parts.actLevel === 'low' ? 'act_low'
-      : (parts.actLevel === 'ultra' ? 'act_ultra'
-        : (_fx(parts.pvpReason) || _fx(parts.tailReason) || _fx(parts.famousReason) || (eff.length ? eff[0] : null)));
+    // T254（2026-11-28 用户裁定「burst 豁免 act_low 门的」）：act 族 reason 同过差集——
+    // act_low/act_ultra 被差集撤除后不再直产拒因，链序让位给 pvp/tail/famous/臂链首命中
+    // （此前 actLevel 直出 reason 不经 _fx，差集对 act 族无效——T225 修只覆盖三族）
+    let reason = null;
+    if (parts.actLevel === 'low' && !(ex && ex.has('act_low'))) reason = 'act_low';
+    else if (parts.actLevel === 'ultra' && !(ex && ex.has('act_ultra'))) reason = 'act_ultra';
+    if (!reason) {
+      reason = _fx(parts.pvpReason) || _fx(parts.tailReason) || _fx(parts.famousReason) || (eff.length ? eff[0] : null);
+    }
     return { arms: eff, reason };
   }
   const arms = (ex ? parts.arms.filter((c) => !ex.has(c)) : parts.arms)
