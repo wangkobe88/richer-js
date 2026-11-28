@@ -520,6 +520,14 @@ function judgeFactorSellFilter(config, factors, leg) {
         return !!(condText && condText.includes('fallLegSec'));
     })();
     info.downtrendJurisdiction = downtrendJurisdiction;
+    // T259 入场即崩腿豁免（2026-11-29 自主研究）：condition 含 'realHoldDuration <= 60'
+    // → famous/smart 状态臂不拦（入场即崩=形态死亡，与 T257 下跌趋势腿同哲学——
+    // 大户在场留不住接错的刀）；machine/recovery/pump 照拦。
+    const entryCrashJurisdiction = (() => {
+        const condText = legConditionText(leg);
+        return !!(condText && condText.includes('realHoldDuration <= 60'));
+    })();
+    info.entryCrashJurisdiction = entryCrashJurisdiction;
     let recoveryHit = false;
     if (rh && rh.enabled && !info.stallArmJurisdiction) {
         // T233：stall 断流卖腿不享 recoveryHold 拦截——recoveryHold 三键
@@ -580,6 +588,7 @@ function judgeFactorSellFilter(config, factors, leg) {
         && _freshWithin(sinceAnyBuy, fh.releaseNoBuySec);
     const famousHit = !mmLossBrokenExempt
         && !downtrendJurisdiction
+        && !entryCrashJurisdiction
         && !famousCheapExit
         && (!_released(recentSell, fh.sellReleaseBnb) || famousStateHit)
         && (_freshWithin(sinceLast, fh.maxSinceBuySec) || famousStateHit);
@@ -600,6 +609,7 @@ function judgeFactorSellFilter(config, factors, leg) {
     if (sh && sh.enabled) {
         smartHit = !mmLossBrokenExempt
             && !downtrendJurisdiction
+            && !entryCrashJurisdiction
             && (!_released(smartRecentSell, sh.sellReleaseBnb) || smartStateHit)
             && (_freshWithin(smartSinceLast, sh.maxSinceBuySec) || smartStateHit);
     }

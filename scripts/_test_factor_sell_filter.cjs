@@ -747,6 +747,21 @@ const CFG = normalizeFactorSellFilterConfig({ enabled: true }).normalized;
     // AST 形状 leg（双形状兼容——condition 为 AST 对象时走 conditionText）
     const gAst = judgeFactorSellFilter(CFG, { ...both }, { id: 'trendLostSell', name: 'x', condition: { type: 'AND' }, conditionText: "boughtByPointType == 'steady_trend_climb' AND fallLegSec >= 15" });
     ok(gAst.blocked === false, 'T257e AST leg 经 conditionText 签名命中豁免');
+
+// ═══════════════ T259 入场即崩腿豁免（2026-11-29 自主研究）═══════════════
+{
+    const CRASH_LEG = { id: 'entryCrashExit', name: '入场即崩-快速止损(60s内-10%)', condition: 'realHoldDuration <= 60 AND profitPercent <= -10' };
+    const both = { sinceLastFamousBigBuySec: 60, recentFamousSellBnb: 0, sinceLastSmartBigBuySec: 114, recentSmartSellBnb: 0, currentVsLaunchPct: 30, profitPercent: -12 };
+    const g = judgeFactorSellFilter(CFG, { ...both }, CRASH_LEG);
+    ok(g.blocked === false && g.info.entryCrashJurisdiction === true, 'T259a 入场即崩腿：famous/smart 在场 → 豁免放行');
+    // machine/recovery 照拦
+    ok(judgeFactorSellFilter(CFG, { ...both, machineNetBuy180: 0.3, chg30Pct: -2 }, CRASH_LEG).rule === 'machine_hold', 'T259b machineHold 不受豁免照拦');
+    // 无签名腿对照照拦
+    ok(judgeFactorSellFilter(CFG, { ...both }, { id: 'other', name: 'o', condition: 'profitPercent <= -10' }).rule === 'famous_hold', 'T259c 无签名腿照拦');
+    // trendLostSell 与 entryCrash 签名互不误认（trendLostSell 条件不含 realHoldDuration <= 60）
+    const dt = judgeFactorSellFilter(CFG, { ...both }, { id: 'trendLostSell', name: 'x', condition: "boughtByPointType == 'steady_trend_climb' AND fallLegSec >= 15" });
+    ok(dt.blocked === false && dt.info.downtrendJurisdiction === true && dt.info.entryCrashJurisdiction === false, 'T259d 两签名独立（trendLostSell 不触发 entryCrash 签名）');
+}
 }
 
 console.log(`✅ _test_factor_sell_filter 全部 ${passed} 断言通过`);
