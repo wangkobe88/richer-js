@@ -267,8 +267,9 @@ console.log('A. FP 纯函数层：全臂恒算 + 门行三元组');
 
   // ── A5 门 id ↔ 臂码表一致 ──
   const ids = FP.evaluateFactorPreBuy(base()).gates.map((g) => g.id);
-  check('A5a GATE_ARM_CODES 键集 === 因子门门行 id 集（40 门）', [ids.length, JSON.stringify([...ids].sort()) === JSON.stringify(Object.keys(FP.GATE_ARM_CODES).sort())], [40, true]);
+  check('A5a GATE_ARM_CODES 键集 === 因子门门行 id 集（41 门）', [ids.length, JSON.stringify([...ids].sort()) === JSON.stringify(Object.keys(FP.GATE_ARM_CODES).sort())], [41, true]);
   check('A5b 零臂码门（通路/FP6 值门）恒不激活', [FP.gateActivated('stall_restart', null, null), FP.gateActivated('fam_dom_fall', null, null), FP.gateActivated('fam_dom_fall', 'cheat', null)], [false, false, false]);
+  check('A5c T253b 显式激活臂：非 allow 恒不激活（all/cheatOnly 零变化）；allow 在场才激活', [FP.gateActivated('wash_wallet', null, null), FP.gateActivated('wash_wallet', 'cheat', null), FP.gateActivated('wash_wallet', null, null, ['wash_wallet_cluster'])], [false, false, true]);
 
   // ── A6 模糊：800 份随机快照 × 四种 policy ──
   const allFails = [];
@@ -429,7 +430,8 @@ console.log('\nC. 决策核 gate-layer.js：与旧门链有效结论穷举对拍
     const out = { pass: true, code: null, proj: null, writeBp: false, t189: false, st: {} };
     let fpPass = true;
     // _factorGateEvaluate
-    if (pol.factorCheckArms === 'skip') out.st.fp = 'policy_pass';
+    // T253b armed：skip+factorCheckArmActivate 非空 → 决策走 assessed（只拦显式激活臂）
+    if (pol.factorCheckArms === 'skip' && !(Array.isArray(pol.factorCheckArmActivate) && pol.factorCheckArmActivate.length)) out.st.fp = 'policy_pass';
     else {
       const res = prepOk ? fp : { status: prep.status };
       out.st.fp = res.status;
@@ -490,20 +492,25 @@ console.log('\nC. 决策核 gate-layer.js：与旧门链有效结论穷举对拍
   const TREND = { riseLegSec: 4.2 };
   const cd400Fix = base({}, { nearDumpQualBlocks: 1, nearDumpMinAbsorbBnb: 0.01 });
   const famThinFix = base({ famousTraces: { wallets: ['0xf1'], groupBuyBnb: 1, groupSellBnb: 0.5 } }, { totalBuyBnb: 1 });
-  /** policy → 因子门判定入参（旧挂点 _factorGateEvaluate 同款：cheatOnly→armClass，臂差集→armExempt） */
+  /** policy → 因子门判定入参（旧挂点 _factorGateEvaluate 同款：cheatOnly→armClass，臂差集→armExempt；
+   *  T253b armed：skip+factorCheckArmActivate→armAllow） */
   const fpOptsOf = (policy, extra = {}) => {
     const o = { ...extra };
     if (policy && policy.factorCheckArms === 'cheatOnly') o.armClass = 'cheat';
     if (policy && Array.isArray(policy.factorCheckArmExempt) && policy.factorCheckArmExempt.length) o.armExempt = policy.factorCheckArmExempt;
+    if (policy && Array.isArray(policy.factorCheckArmActivate) && policy.factorCheckArmActivate.length) o.armAllow = policy.factorCheckArmActivate;
     return o;
   };
   // service 返回形状（status:'assessed' + 纯函数产物）——编排器拿到的就是它
   const svc = (r) => ({ status: 'assessed', ...r });
-  /** 某 policy 下的因子门四态：过 / 作弊类臂拒 / 非作弊类臂拒（cheatOnly 下转放行）/ 异常 */
+  /** 某 policy 下的因子门五态：过 / 作弊类臂拒 / 非作弊类臂拒（cheatOnly 下转放行）/
+   *  T253b 对倒臂命中（armed 下拒、其余 policy 放行）/ 异常 */
+  const WASH_FIX = { riseLegSec: 4.2, buyCountRatioPct: 81.6, washWalletCount: 4 };
   const fpStatesOf = (policy) => ([
     ['pass', svc(FP.evaluateFactorPreBuy(base(), fpOptsOf(policy, { trendFactors: TREND })))],
     ['rejectCd', svc(FP.evaluateFactorPreBuy(cd400Fix, fpOptsOf(policy, { trendFactors: TREND })))],
     ['rejectThin', svc(FP.evaluateFactorPreBuy(famThinFix, fpOptsOf(policy, { trendFactors: TREND })))],
+    ['rejectWash', svc(FP.evaluateFactorPreBuy(base(), fpOptsOf(policy, { trendFactors: WASH_FIX })))],
     ['error', { status: 'error', reason: 'x' }],
   ]);
   const FP_RAW = Object.fromEntries(fpStatesOf(null));
@@ -637,7 +644,7 @@ console.log('\nC. 决策核 gate-layer.js：与旧门链有效结论穷举对拍
   const dec0 = GL.decideGateLayer({ activation: activation0, prep: PREPS.ok, fp: FP_RAW.pass, af: AF_RAW.mid_full, cheat: CHEAT_RAW.healthy, bp: BP_RAW.neutral, trendFactors: { riseLegSec: 4.2 } });
   const rows0 = dec0.sections.factorCheck.gates;
   const byGroup = (rows) => rows.reduce((m, r) => { m[r.group] = (m[r.group] || 0) + 1; return m; }, {});
-  check('C3a 全过信号的门行全集：趋势值门 11 + 因子臂 40 + 活跃度门 1 + 作弊门 1 + 塞单门 1 = 54 行', [rows0.length, byGroup(rows0)], [54, { trend: 11, fp: 40, af: 1, cheat: 1, bp: 1 }]);
+  check('C3a 全过信号的门行全集：趋势值门 11 + 因子臂 41 + 活跃度门 1 + 作弊门 1 + 塞单门 1 = 55 行', [rows0.length, byGroup(rows0)], [55, { trend: 11, fp: 41, af: 1, cheat: 1, bp: 1 }]);
   const afRow = rows0.find((r) => r.id === 'af_act_level');
   check('C3b 活跃度门行：mid_full → 未命中、已激活、值带 act/arm/sbw/path、类别 liquidity；判序锚 trace 只在 actFrontGate 段留一份（门行不带——防 metadata 双份）',
     [afRow.hit, afRow.activated, afRow.blocked, afRow.value, afRow.category, afRow.source, 'trace' in afRow, dec0.sections.actFrontGate.trace, dec0.sections.actFrontGate.arm],
@@ -647,28 +654,41 @@ console.log('\nC. 决策核 gate-layer.js：与旧门链有效结论穷举对拍
   const stuffRow = rows0.find((r) => r.id === 'stuffing_gate');
   check('C3d 塞单门行：全门路径锚值取 anchors.exactEqualBlockMaxWallets', [stuffRow.value, stuffRow.hit, stuffRow.activated], ['同块等额买入最大簇 2 钱包', false, true]);
   const gl0 = GL.buildGateLayerSection({ activation: activation0, prep: PREPS.ok, rows: rows0, primary: dec0.primary, pass: dec0.pass });
-  check('C3e gateLayer 段：v=GL1 · source=memory · 取数快照 · 汇总（54 门 / 激活 41=因子臂 38+活跃度门+作弊门+塞单门，趋势值门 11 与零臂码门 2 不激活 / 命中 0 / 拦 0）',
-    [gl0.v, gl0.source, gl0.snapshot, gl0.summary, gl0.primary], ['GL1', 'memory', { anchorTickCount: 12, capped: false, complete: true }, { total: 54, activated: 41, hit: 0, blocked: 0, valueGates: 11 }, null]);
-  check('C3f 零臂码门恒不激活：通路行 stall_restart 与 FP6 值门 fam_dom_fall', rows0.filter((r) => r.group === 'fp' && !r.activated).map((r) => r.id).sort(), ['fam_dom_fall', 'stall_restart']);
+  check('C3e gateLayer 段：v=GL1 · source=memory · 取数快照 · 汇总（55 门 / 激活 41=因子臂 38+活跃度门+作弊门+塞单门，趋势值门 11 与零臂码门 2+显式激活臂 1 不激活 / 命中 0 / 拦 0）',
+    [gl0.v, gl0.source, gl0.snapshot, gl0.summary, gl0.primary], ['GL1', 'memory', { anchorTickCount: 12, capped: false, complete: true }, { total: 55, activated: 41, hit: 0, blocked: 0, valueGates: 11 }, null]);
+  check('C3f 零臂码门恒不激活：通路行 stall_restart 与 FP6 值门 fam_dom_fall；显式激活臂 wash_wallet 非 allow 也不激活', rows0.filter((r) => r.group === 'fp' && !r.activated).map((r) => r.id).sort(), ['fam_dom_fall', 'stall_restart', 'wash_wallet']);
 
-  // ── 全豁类型（steady：FP 直通 / AF 直通 / 作弊门跳过 / BP 塞单门）+ 各门原始命中 ──
+  // ── steady 类型（T253b armed：skip+factorCheckArmActivate=[wash_wallet_cluster]——
+  //    其余 FP 臂保持直通、对倒臂显式激活）+ 各门原始命中 ──
   const steady = POINT_TYPES.find((t) => t.id === 'steady_trend_climb').policy;
   const actSteady = GL.resolveGateActivation(steady);
-  const decS = GL.decideGateLayer({ activation: actSteady, prep: PREPS.ok, fp: FP_RAW.rejectCd, af: AF_RAW.reject_low, cheat: CHEAT_RAW.healthy, bp: BP_RAW.neutral, trendFactors: {} });
+  const fpSteady = Object.fromEntries(fpStatesOf(steady));
+  const decS = GL.decideGateLayer({ activation: actSteady, prep: PREPS.ok, fp: fpSteady.rejectCd, af: AF_RAW.reject_low, cheat: CHEAT_RAW.healthy, bp: BP_RAW.neutral, trendFactors: {} });
   const rowsS = decS.sections.factorCheck.gates;
   const cdRow = rowsS.find((r) => r.id === 'cd400');
+  const washRowS = rowsS.find((r) => r.id === 'wash_wallet');
   const afRowS = rowsS.find((r) => r.id === 'af_act_level');
   const cheatRowS = rowsS.find((r) => r.id === 'cheat_factor');
-  check('C4a 全豁类型：FP 原始命中 cd400 但整门未激活 → hit 真 / activated 假 / blocked 假（算了不拦），放行',
-    [decS.pass, decS.primary, cdRow.hit, cdRow.activated, cdRow.blocked, rowsS.filter((r) => r.group === 'fp' && r.activated).length], [true, null, true, false, false, 0]);
-  check('C4b 全豁类型：AF 直通——reject_low 原始命中、未激活；作弊门跳过——未激活；塞单门已激活', [afRowS.hit, afRowS.activated, afRowS.blocked, cheatRowS.activated, cheatRowS.value, rowsS.find((r) => r.id === 'stuffing_gate').activated], [true, false, false, false, '恒放行（无专属判据）', true]);
-  check('C4c 全豁类型的决策留痕：四段有效 status = policy_pass ×3 + assessed；computed 留原始判定',
-    [decS.sections.factorCheck.status, decS.sections.factorCheck.computed.reason, decS.sections.actFrontGate.status, decS.sections.actFrontGate.computed.path, decS.sections.cheatCheck.status, decS.sections.buyPoint.status, decS.sections.buyPoint.computed === undefined],
-    ['policy_pass', 'cd400_dump_no_absorption', 'policy_pass', 'reject_low', 'policy_pass', 'assessed', true]);
+  check('C4a armed 类型：FP 原始命中 cd400 但 allow 外臂未激活 → hit 真 / activated 假 / blocked 假（算了不拦）；对倒门行激活但未命中；放行',
+    [decS.pass, decS.primary, cdRow.hit, cdRow.activated, cdRow.blocked, rowsS.filter((r) => r.group === 'fp' && r.activated).map((r) => r.id),
+      washRowS.hit, washRowS.activated, washRowS.blocked], [true, null, true, false, false, ['wash_wallet'], false, true, false]);
+  check('C4b armed 类型：AF 直通——reject_low 原始命中、未激活；作弊门跳过——未激活；塞单门已激活', [afRowS.hit, afRowS.activated, afRowS.blocked, cheatRowS.activated, cheatRowS.value, rowsS.find((r) => r.id === 'stuffing_gate').activated], [true, false, false, false, '恒放行（无专属判据）', true]);
+  check('C4c armed 类型的决策留痕：FP=assessed（armed 走有效评估路径，policy_pass ×2 + assessed ×2）',
+    [decS.sections.factorCheck.status, decS.sections.factorCheck.pass, decS.sections.factorCheck.computed, decS.sections.actFrontGate.status, decS.sections.actFrontGate.computed.path, decS.sections.cheatCheck.status, decS.sections.buyPoint.status],
+    ['assessed', true, undefined, 'policy_pass', 'reject_low', 'policy_pass', 'assessed']);
   const glS = GL.buildGateLayerSection({ activation: actSteady, prep: PREPS.ok, rows: rowsS, primary: decS.primary, pass: decS.pass,
-    pointTypeInfo: { type: 'steady_trend_climb', label: '趋势成形', version: 'PT81', policy: steady, snapshot: {} } });
-  check('C4e gateLayer.pointType 记本次评估所用类型（首评=触发时刻类型）', glS.pointType, { type: 'steady_trend_climb', label: '趋势成形', version: 'PT81' });
-  check('C4d 汇总：命中 2（cd400+活跃度门原始命中）/ 拦 0 / 激活 1（仅塞单门）', glS.summary, { total: 54, activated: 1, hit: 2, blocked: 0, valueGates: 11 });
+    pointTypeInfo: { type: 'steady_trend_climb', label: '趋势成形', version: 'PT82', policy: steady, snapshot: {} } });
+  check('C4e gateLayer.pointType 记本次评估所用类型（首评=触发时刻类型）', glS.pointType, { type: 'steady_trend_climb', label: '趋势成形', version: 'PT82' });
+  check('C4d 汇总：命中 2（cd400+活跃度门原始命中）/ 拦 0 / 激活 2（对倒门+塞单门）', glS.summary, { total: 55, activated: 2, hit: 2, blocked: 0, valueGates: 11 });
+  // T253b 对倒臂命中 → 因子门拒（armed 下唯一可拦的 FP 臂）
+  const decW = GL.decideGateLayer({ activation: actSteady, prep: PREPS.ok, fp: fpSteady.rejectWash, af: AF_RAW.mid_full, cheat: CHEAT_RAW.healthy, bp: BP_RAW.neutral, trendFactors: {} });
+  const washRowW = decW.sections.factorCheck.gates.find((r) => r.id === 'wash_wallet');
+  const cdRowW = decW.sections.factorCheck.gates.find((r) => r.id === 'cd400');
+  check('C4f 对倒臂命中（armed）：因子门拒 factor_gate_wash_wallet_cluster；wash 门行 hit/activated/blocked 全真；cd400 原始命中照算不拦；FA 投影 blocked=1',
+    [decW.pass, decW.primary, decW.sections.factorCheck.status, decW.sections.factorCheck.reason, decW.faProjection,
+      washRowW.hit, washRowW.activated, washRowW.blocked, washRowW.value, cdRowW.blocked],
+    [false, { gate: 'fp', code: 'factor_gate_wash_wallet_cluster' }, 'assessed', 'wash_wallet_cluster', { blocked: 1, reason: 'wash_wallet_cluster' },
+      true, true, true, '买笔81.6% 对倒4户', false]);
 
   // ── 让位与未到达 ──
   const decB = GL.decideGateLayer({ activation: activation0, prep: PREPS.ok, fp: FP_RAW.pass, af: AF_RAW.burst_exempt, cheat: CHEAT_RAW.healthy, bp: BP_RAW.neutral, trendFactors: {} });
@@ -760,7 +780,7 @@ console.log('\nD. 引擎编排器：_gateLayerEvaluate + fpRetry 重评');
     [1, ['actFrontGate', 'buyPoint', 'cheatCheck', 'factorCheck', 'gateLayer'], 'assessed', 'assessed', 'near_alive', 'analyzed', 'factor@CF1', 'assessed', 'neutral', 'GL1', { anchorTickCount: normalTicks.length, capped: false, complete: true }]);
   check('D1c 全过：无终态更新；到达 BP ∧ 全门 → 落一行 buy_point_analyses；门层零 DB 读（无 wss_events / wss_price_ticks）',
     [h1.statuses.length, h1.db.tables.filter((t) => t !== 'buy_point_analyses'), h1.db.inserts.length], [0, [], 1]);
-  check('D1d 门行：54 行（趋势 11+因子臂 40+三行），全三元组在场；取数恰一次', [secOf(h1).factorCheck.gates.length, h1.pulls()], [54, 1]);
+  check('D1d 门行：55 行（趋势 11+因子臂 41+三行），全三元组在场；取数恰一次', [secOf(h1).factorCheck.gates.length, h1.pulls()], [55, 1]);
 
   // ── D2 因子门拒：后三门恒算留痕（not_reached + computed），终态 factor_gate_* ──
   const h2 = mkEng({ ticks: normalTicks.concat([0, 1, 2, 3].map((i) => prow(60 + i, 'sell', 0.3, 1.0e-8, { wallet: 700 + i, block: 1002, li: i }))) });
@@ -814,16 +834,17 @@ console.log('\nD. 引擎编排器：_gateLayerEvaluate + fpRetry 重评');
     [g5.pass, g5.primary.code, secOf(h5).factorCheck.status, secOf(h5).actFrontGate.status, secOf(h5).buyPoint.status, secOf(h5).factorCheck.gates.filter((r) => r.group === 'trend').length, h5.db.inserts.length],
     [false, 'bp_gate_insufficient_history', 'insufficient_history', 'insufficient_history', 'insufficient_history', 11, 0]);
 
-  // ── D6 全豁类型（steady）：各门原始命中但全不激活 → 放行，policy_pass ×3 留痕 ──
+  // ── D6 steady（T253b armed）：各门原始命中但仅对倒臂激活 → 放行，policy_pass ×2 留痕 ──
   const h6 = mkEng({ ticks: dumpTicks, afJudge: () => ({ act: 'low', sbw: 'none', wash: null, arm: 'near_dead', trace: {}, model: 'factor@AF3' }) });
   const g6 = await run(h6, STEADY);
-  check('D6a 全豁类型：原始命中（因子门/活跃度门）但类型未激活 → 放行；四段有效 status = policy_pass ×3 + assessed',
-    [g6.pass, secOf(h6).factorCheck.status, secOf(h6).factorCheck.computed.pass, secOf(h6).actFrontGate.status, secOf(h6).actFrontGate.computed.path, secOf(h6).cheatCheck.status, secOf(h6).buyPoint.status, secOf(h6).buyPoint.policy],
-    [true, 'policy_pass', false, 'policy_pass', 'reject_low', 'policy_pass', 'assessed', 'stuffingOnly']);
-  check('D6b 全豁类型门行：因子臂 40 行全未激活（原始命中行 hit 真-blocked 假）；活跃度门行未激活；塞单门行已激活；汇总拦 0',
-    [secOf(h6).factorCheck.gates.filter((r) => r.group === 'fp' && r.activated).length, secOf(h6).factorCheck.gates.filter((r) => r.blocked).length,
-      secOf(h6).factorCheck.gates.filter((r) => r.group === 'fp' && r.hit === true).length > 0, rowOf(h6, 'af_act_level').activated, rowOf(h6, 'stuffing_gate').activated, secOf(h6).gateLayer.summary.blocked],
-    [0, 0, true, false, true, 0]);
+  check('D6a armed 类型：原始命中（因子门/活跃度门）但未激活（对倒键缺席）→ 放行；四段有效 status = assessed(FP armed) + policy_pass ×2 + assessed',
+    [g6.pass, secOf(h6).factorCheck.status, secOf(h6).factorCheck.pass, secOf(h6).actFrontGate.status, secOf(h6).actFrontGate.computed.path, secOf(h6).cheatCheck.status, secOf(h6).buyPoint.status, secOf(h6).buyPoint.policy],
+    [true, 'assessed', true, 'policy_pass', 'reject_low', 'policy_pass', 'assessed', 'stuffingOnly']);
+  check('D6b armed 类型门行：因子臂仅对倒门行激活（原始命中行 hit 真-blocked 假）；活跃度门行未激活；塞单门行已激活；汇总拦 0',
+    [secOf(h6).factorCheck.gates.filter((r) => r.group === 'fp' && r.activated).map((r) => r.id), secOf(h6).factorCheck.gates.filter((r) => r.blocked).length,
+      secOf(h6).factorCheck.gates.filter((r) => r.group === 'fp' && r.hit === true).length > 0, rowOf(h6, 'af_act_level').activated, rowOf(h6, 'stuffing_gate').activated, secOf(h6).gateLayer.summary.blocked,
+      [rowOf(h6, 'wash_wallet').hit, rowOf(h6, 'wash_wallet').activated, rowOf(h6, 'wash_wallet').blocked]],
+    [['wash_wallet'], 0, true, false, true, 0, [false, true, false]]);
 
   // ── D7 F6 事故现场反证：fpRetry 重评带类型 policy ──
   // service 桩模拟「臂差集生效」：opts.armExempt 含 slow_pump_unload → 放行；否则按全臂拒
@@ -845,7 +866,7 @@ console.log('\nD. 引擎编排器：_gateLayerEvaluate + fpRetry 重评');
       _fpRetryEnsure: () => tr,
       _strategyEngine: { getAllStrategies: () => [leg] },
       _factorAggregator: { getTokenState: () => ({}) },
-      _classifyPointType: () => ({ type: 'famous_holder_cold_pit', label: 'x', policy: GOLDEN, version: 'PT81', snapshot: {} }),
+      _classifyPointType: () => ({ type: 'famous_holder_cold_pit', label: 'x', policy: GOLDEN, version: 'PT82', snapshot: {} }),
     });
     const resumed = await h.eng.__fpRetryTickInner('0xtok', TOK, { currentPriceBnb: 1e-8 }, T0 + 500,
       (r) => dispatched.push(r), {}, tr, tr.tickCheck('0xtok', T0 + 500), tr.pendingOf('0xtok'));
@@ -873,7 +894,7 @@ console.log('\nD. 引擎编排器：_gateLayerEvaluate + fpRetry 重评');
       _gateLayerUnified: true, _fpRetryEnsure: () => tr,
       _strategyEngine: { getAllStrategies: () => [{ id: 'p16', action: 'buy', signalGate: { maxTriggers: 1, fpRetry: 2 } }] },
       _factorAggregator: { getTokenState: () => ({}) },
-      _classifyPointType: () => ({ type: 'famous_holder_cold_pit', label: 'x', policy: GOLDEN, version: 'PT81', snapshot: {} }),
+      _classifyPointType: () => ({ type: 'famous_holder_cold_pit', label: 'x', policy: GOLDEN, version: 'PT82', snapshot: {} }),
     });
     const dispatched = [];
     const resumed = await h.eng.__fpRetryTickInner('0xtok', TOK, { currentPriceBnb: 1e-8 }, T0 + 500, (r) => dispatched.push(r), {}, tr, tr.tickCheck('0xtok', T0 + 500), tr.pendingOf('0xtok'));

@@ -258,6 +258,9 @@ class BuyPointCheckService {
         // T217 pointType 臂差集（如 retail 去 slow_pump_unload）
         ...(opts.armClass === 'cheat' ? { armClass: 'cheat' } : {}),
         ...(Array.isArray(opts.armExempt) && opts.armExempt.length ? { armExempt: opts.armExempt } : {}),
+        // T253b 反作弊识别臂显式激活集（skip+factorCheckArmActivate——wash_wallet_cluster
+        // 唯一激活通道；缺省 undefined=常规臂链 bit 不变）
+        ...(Array.isArray(opts.armAllow) && opts.armAllow.length ? { armAllow: opts.armAllow } : {}),
         // T245 上涨趋势十键观察门（fire 因子表透传；缺省 undefined=零行 bit 不变）
         ...(opts.trendFactors ? { trendFactors: opts.trendFactors } : {}),
       });

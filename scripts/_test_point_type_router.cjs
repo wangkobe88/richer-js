@@ -307,11 +307,11 @@ console.log('F. T239 steady_trend_climb（趋势成形-中低速持续拉盘，2
     maxBlockBuyCircPct: 5, tradesRouterPct: 40, freshWalletHoldPct: 30,
     riseLegSec: 40, chg5Pct: 3, surgeStartSec: 40, tradedBlkConcPct: 20, tradedBlkChg5Pct: 10, famousFollowSlotMaxWallets: 3, gmgnRouterBuySharePct: 50, riseConcentrationPct: 30,
   };
-  check('F1 形状命中 → steady_trend_climb + 全豁 policy', () => {
+  check('F1 形状命中 → steady_trend_climb + 全豁+对倒臂激活 policy（T253b）', () => {
     const r = classifyPointType(TREND);
     assert.strictEqual(r.type, 'steady_trend_climb');
     assert.strictEqual(r.label, '趋势成形-中低速持续拉盘-低位域入场-持续上涨币');
-    assert.deepStrictEqual(r.policy, { factorCheckArms: 'skip', actFront: 'pass', cheatCheck: 'skip', buyPoint: 'stuffingOnly' });
+    assert.deepStrictEqual(r.policy, { factorCheckArms: 'skip', factorCheckArmActivate: ['wash_wallet_cluster'], actFront: 'pass', cheatCheck: 'skip', buyPoint: 'stuffingOnly' });
     assert.strictEqual(r.version, POINT_TYPE_VERSION);
     assert.deepStrictEqual(Object.keys(r.snapshot).sort(), [
       'actTotalBnb', 'actTotalBnb300s', 'actTotalBnb30s', 'anchorTickIsBuy', 'athVsFloorPct', 'chg10Pct', 'chg30Pct',

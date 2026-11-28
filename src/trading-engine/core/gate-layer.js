@@ -33,6 +33,8 @@ const DEFAULT_BP_PASS_LEVELS = Object.freeze(['good', 'neutral']);
 /**
  * pointType policy → 门激活集。与旧挂点的 policy 消费点逐条对应：
  *   factorCheckArms:'skip'（FP 整门直通）/ 'cheatOnly'（只留作弊类臂）/ factorCheckArmExempt（臂差集）
+ *   factorCheckArmActivate（T253b：skip 下显式激活的臂码集——反作弊识别臂
+ *     wash_wallet_cluster 的唯一激活通道；'all'/'cheatOnly' 不消费它）
  *   actFront:'pass' / cheatCheck:'skip' / buyPoint:'skip'|'stuffingOnly'
  * cheatRuleset（g23 系）仅 Jev 代消费——因子代下无消费点，这里只留痕不参与决策。
  */
@@ -41,6 +43,8 @@ function resolveGateActivation(policy) {
   return {
     fp: p.factorCheckArms === 'skip' ? 'skip' : (p.factorCheckArms === 'cheatOnly' ? 'cheatOnly' : 'all'),
     fpExempt: Array.isArray(p.factorCheckArmExempt) ? p.factorCheckArmExempt.slice() : [],
+    // T253b：skip+显式激活臂集（armed 模式）——决策走 assessed 路径、只拦激活臂
+    fpActiveArms: Array.isArray(p.factorCheckArmActivate) ? p.factorCheckArmActivate.slice() : [],
     af: p.actFront === 'pass' ? 'pass' : 'active',
     cheat: p.cheatCheck === 'skip' ? 'skip' : 'active',
     cheatRuleset: CHEAT_RULESET_IDS.includes(p.cheatCheck) ? p.cheatCheck : 'g23',
@@ -98,10 +102,10 @@ function prepFailSection(prep) {
 const normPrep = (prep) => (prep && prep.ok === true ? prep
   : (prep || { status: 'insufficient_history', reason: 'pullTicks_absent', anchorTickCount: 0 }));
 
-/** 因子门有效结论（policy skip / 取数不足 / 未评估 = 放行） */
+/** 因子门有效结论（policy skip / 取数不足 / 未评估 = 放行；T253b armed 除外——skip+显式激活臂集走 assessed） */
 function fpEffectivePass({ activation, prep, fp }) {
   if (!(prep && prep.ok === true)) return true;
-  if (activation.fp === 'skip') return true;
+  if (activation.fp === 'skip' && activation.fpActiveArms.length === 0) return true;
   return !(fp && fp.status === 'assessed' && fp.pass !== true);
 }
 
@@ -159,7 +163,10 @@ function decideGateLayer(input) {
   let primary = null;
   let reasonText = null;
   let faProjection = null;
-  if (activation.fp === 'skip') {
+  // T253b armed 模式：skip+factorCheckArmActivate 非空——直通只让位给显式激活臂
+  // （决策走下方 assessed 路径，fp.pass 已按 allow 过滤算出）
+  const fpArmed = activation.fp === 'skip' && activation.fpActiveArms.length > 0;
+  if (activation.fp === 'skip' && !fpArmed) {
     // 类型直通（旧挂点首位判定——先于取数）：全臂照算仅展示（门行在 buildGateLayerRows 内整体去激活）
     factorCheck = { status: 'policy_pass', policy: 'factorCheckArms:skip', pass: true, computed: fpComputed(fp) };
   } else if (!prepOk) {
@@ -321,7 +328,9 @@ function buildGateLayerRows({ fp, activation, af, cheat, bp, prep, passLevels, t
   const prepOk = p.ok === true;
   const rows = Array.isArray(fp && fp.gates) ? fp.gates.map((r) => ({ ...r })) : [];
   if (!rows.some((r) => r.group === 'trend') && trendFactors) rows.unshift(...buildTrendValueGates(trendFactors));
-  if (activation.fp === 'skip') {
+  // T253b：armed 模式（skip+factorCheckArmActivate 非空）不去激活——门行三元组
+  // 已由纯函数按 allow 收口（显式激活臂 activated/blocked 照实、其余恒 false）
+  if (activation.fp === 'skip' && activation.fpActiveArms.length === 0) {
     for (const r of rows) { if (r.group === 'fp') { r.activated = false; r.blocked = false; } }
   }
   rows.push(afGateRow(activation, prepOk ? af : null, p));

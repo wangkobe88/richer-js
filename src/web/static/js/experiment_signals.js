@@ -134,6 +134,8 @@ const BP_CRASHFORM_TRACE_LABELS = [
 const FACTOR_GATE_CATEGORIES = [
   { id: 'participation', label: '参与结构', question: '有没有像样的买家和主力' },
   { id: 'organized', label: '组织性协同', question: '是不是有组织的人在做事（捆绑 / 分仓 / 机器）' },
+  // T253b 反作弊识别（2026-11-28 用户裁定「反作弊识别类别中的一个门」）
+  { id: 'anti_cheat', label: '反作弊识别', question: '买卖结构是不是对倒伪造的（高买占比 + 多钱包双向）' },
   { id: 'dumping', label: '砸盘出货', question: '是不是有人在砸盘出货、有没有人接' },
   { id: 'liquidity', label: '活跃度流动性', question: '盘面是死了还是过热' },
   { id: 'entry', label: '点位形态', question: '这个买点是不是在接刀' },
@@ -148,6 +150,8 @@ const FACTOR_GATE_CATEGORY_BY_ID = {
   launch_squad: 'organized', even_split_crew: 'organized', oversell_residual: 'organized',
   arb_bot_holdings: 'organized', slow_pump: 'organized', cd405: 'organized', stuffing_gate: 'organized',
   cheat_factor: 'organized',
+  // T253b 反作弊识别·对倒钱包簇（2026-11-28 用户裁定）
+  wash_wallet: 'anti_cheat',
   cd400: 'dumping', cd403: 'dumping', dump_pair: 'dumping', cd412: 'dumping', cd414: 'dumping',
   cd401: 'dumping', holder_quiet_unload: 'dumping', tail_no_buyer: 'dumping', lifecycle_sell: 'dumping',
   act_idle: 'liquidity', act_sparse: 'liquidity', act_dust: 'liquidity', act_near_dead: 'liquidity',

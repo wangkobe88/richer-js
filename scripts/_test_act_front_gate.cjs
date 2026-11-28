@@ -320,7 +320,7 @@ async function main() {
   // ⚠ 版本锁随 FP 演进同步（存量漂移：2026-11-20 FP28、11-21/22 FP35/FP38、11-22 T210 FP44、
   //   2026-11-25 Jev 退役·因子代立项时 FP47〔T237 四题〕——断言先于 E 段其余用例失败即整件 exit，
   //   漂移须第一时间修）
-  ok(FACTOR_PREBUY_VERSION === 'FP48', `FP 版本=FP48（T237 Jev 死板计算题因子化现行；断言随版本演进同步——历史：11-20 FP28、11-21/22 FP35/FP38、11-22 T210 FP44、11-25 FP47）（实际 ${FACTOR_PREBUY_VERSION}）`);
+  ok(FACTOR_PREBUY_VERSION === 'FP49', `FP 版本=FP49（T253b 对倒钱包簇臂；断言随版本演进同步——历史：11-20 FP28、11-21/22 FP35/FP38、11-22 T210 FP44、11-25 FP47、11-26 FP48）（实际 ${FACTOR_PREBUY_VERSION}）`);
   {
     // 最小 snapshot 直调：N 臂无条件拦会误伤 A_strong∧high 豁免票（萨摩耶 N=6.3
     // −0.014/我画地为牢 N=0.0 +0.0875/PAYAI N=9.5 +0.0762，净 −0.15 > FFFF
@@ -386,25 +386,26 @@ async function main() {
   console.log('G. 因子代 AF 门（Jev 退役）');
   {
     // G1 service 全路径：LLM 桩即便会给 low 也绝不被问（Jev 代同一桩在 A 段产 reject_low）
+    // （T245 AF2→AF3 判档因子版：拉数链与 Jev 链同款、判定纯函数——夹具 10 笔判 high → high_skip）
     const db = makeDb({ ticks: genTicks(10) });
     const llm = makeLlm({ answers: afAnswers('low') });
     const svc = new CheatCheckService({ enabled: true, settleDelayMs: 0, timeoutMs: 500, minTicks: 6 }, null,
       { dbClient: db.client, now: () => 1000000, loadLlm: async () => llm.mod, factorMode: true });
     const r1 = await svc.evaluateActFront('0xtok', META, {}, { awaitMs: 1 });
-    ok(r1.status === 'assessed' && r1.path === 'mid_full' && r1.act === null && r1.sbw === null && r1.wash === null,
-      `因子代 → assessed/mid_full、三档全 null（实际 ${JSON.stringify(r1)}）`);
-    ok(r1.version === 'AF2' && r1.model === 'factor@AF2' && r1.stageCold === undefined && r1.stallRestart === undefined,
-      '版本 AF2 + 来源标记；无 stageCold / stallRestart 留痕（未判档即无）');
-    ok(db.state.tickQueries === 0 && llm.calls.afAsk === 0 && llm.calls.cheatAsk === 0,
-      `零拉数零 Jev（tickQueries=${db.state.tickQueries} afAsk=${llm.calls.afAsk}）`);
+    ok(r1.status === 'assessed' && r1.path === 'high_skip' && r1.act === 'high' && r1.sbw === 'none' && r1.wash === null,
+      `因子代 AF3 判档（夹具 10 笔 → high/high_skip）（实际 ${JSON.stringify(r1)}）`);
+    ok(r1.version === 'AF3' && r1.model === 'factor@AF3' && r1.stageCold === undefined && r1.stallRestart === undefined,
+      '版本 AF3 + 来源标记；无 stageCold / stallRestart 留痕');
+    ok(db.state.tickQueries === 1 && llm.calls.afAsk === 0 && llm.calls.cheatAsk === 0,
+      `拉数恰一次零 Jev（tickQueries=${db.state.tickQueries} afAsk=${llm.calls.afAsk}）`);
     const r2 = await svc.evaluateActFront('0xtok', META, {}, { awaitMs: 1 });
-    ok(r2.path === 'mid_full' && svc.stats.actFrontFactorJudged === 2 && svc.stats.actFrontNoted === 2
-      && svc.stats.actFrontRouted.mid_full === 2 && svc.stats.actFrontTimeouts === 0,
+    ok(r2.path === 'high_skip' && svc.stats.actFrontFactorJudged === 2 && svc.stats.actFrontNoted === 2
+      && svc.stats.actFrontRouted.high_skip === 2 && svc.stats.actFrontTimeouts === 0,
       '每信号现评、awaitMs=1 也不竞速超时（纯计算即时返回）');
-    // G2 灰度键不影响因子代：actStageColdExempt 开关在精简代无作用面（不判档）
+    // G2 灰度键不影响因子代：actStageColdExempt 开关在 AF3 判档链无作用面（判档不消费阶段前提）
     const svcCold = new CheatCheckService({ enabled: true, settleDelayMs: 0, gate: { actStageColdExempt: true } }, null,
       { dbClient: db.client, now: () => 1000000, factorMode: true });
-    ok((await svcCold.evaluateActFront('0xtok', META, {}, {})).path === 'mid_full', 'actStageColdExempt 开关在因子代无作用面');
+    ok((await svcCold.evaluateActFront('0xtok', META, {}, {})).path === 'high_skip', 'actStageColdExempt 开关在因子代无作用面');
     // G3 引擎挂点 × 真 service：pass / 不跳 cheat / metadata 落 actFrontGate 段（Jev 代同构）
     const { AbstractTradingEngine } = require('../src/trading-engine/core/AbstractTradingEngine');
     const metas = [], statuses = [];
@@ -416,10 +417,10 @@ async function main() {
       _updateSignalStatus: async (id, st, info) => { statuses.push({ id, st, info }); },
     });
     const res = await mini._actFrontGateEvaluate('0xtok', { token: '0xtok', symbol: 'S' }, null, 'sig-g', {});
-    ok(res.pass === true && res.skipCheat === false && res.info.path === 'mid_full',
-      `引擎挂点：pass + 不跳 cheat（实际 ${JSON.stringify(res)}）`);
+    ok(res.pass === true && res.skipCheat === true && res.info.path === 'high_skip',
+      `引擎挂点：pass + 跳 cheat（high_skip 路由）（实际 ${JSON.stringify(res)}）`);
     ok(statuses.length === 0 && metas.length === 1 && metas[0].keys[0] === 'actFrontGate'
-      && metas[0].data.actFrontGate.model === 'factor@AF2',
+      && metas[0].data.actFrontGate.model === 'factor@AF3',
       '无拒买状态；metadata.actFrontGate 段带来源标记');
     // G4 类型 policy actFront:'pass' 优先级不变（类型直通留痕 policy_pass，因子代同样不问判定）
     const resP = await mini._actFrontGateEvaluate('0xtok', { token: '0xtok', symbol: 'S' }, null, 'sig-g2',

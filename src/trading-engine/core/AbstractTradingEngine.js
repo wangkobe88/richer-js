@@ -1880,6 +1880,8 @@ class AbstractTradingEngine extends ITradingEngine {
         prebuilt: prep,
         ...(activation.fp === 'cheatOnly' ? { armClass: 'cheat' } : {}),
         ...(activation.fp !== 'skip' && activation.fpExempt.length ? { armExempt: activation.fpExempt } : {}),
+        // T253b：skip+显式激活臂集（factorCheckArmActivate）——反作弊识别臂唯一激活通道
+        ...(activation.fpActiveArms.length ? { armAllow: activation.fpActiveArms } : {}),
         trendFactors: ctx.fireFactors,
       });
       if (this._actFrontGateEnabled === true) {

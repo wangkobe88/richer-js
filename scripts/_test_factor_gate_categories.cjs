@@ -80,7 +80,7 @@ console.log('\nB. 后端分类完备');
   });
   const r = FP.evaluateFactorPreBuy(snap({ chg30Pct: 0 }, {}));
   check('B1 每条门行都带 category（无一 null）', r.gates.filter((g) => !g.category).map((g) => g.id), []);
-  ok('B2 门行数（37 存量 + FP47a/b 两条 + FP48 crash 形态一条）', r.gates.length === 40, r.gates.length);
+  ok('B2 门行数（37 存量 + FP47a/b 两条 + FP48 crash 形态一条 + T253b 对倒钱包簇一条）', r.gates.length === 41, r.gates.length);
   const gateIds = new Set(r.gates.map((g) => g.id));
   const mapKeys = Object.keys(FP.FACTOR_GATE_CATEGORY_BY_ID);
   check('B3 映射键 = 因子门门行 ∪ BP 塞单门 ∪ 门层追加行（活跃度门/作弊门，T253；crash_form 自 FP48 起是因子门门行）',
@@ -233,12 +233,12 @@ console.log('\nC. 信号页渲染');
     h.indexOf('🧩 活跃度流动性 · ') < h.indexOf('🌡️ 活跃度') && h.indexOf('🌡️ 活跃度') < h.indexOf('门-act_idle'));
   ok('C1 强调行只此一处（其它分块不插）', h.split('🌡️ 活跃度').length - 1, 1);
   // 分类分块（FP48 全门行）
-  const blockTitles = ['参与结构', '组织性协同', '砸盘出货', '活跃度流动性', '点位形态', 'famous / 聪明钱行为', '通路'];
+  const blockTitles = ['参与结构', '组织性协同', '反作弊识别', '砸盘出货', '活跃度流动性', '点位形态', 'famous / 聪明钱行为', '通路'];
   const h2 = render({ signalGate: sgBase, factorCheck: fc(allGates), actFrontGate: AF_F, cheatCheck: CH_F, buyPoint: bpFactor(false) }, exec);
-  ok('C1 七个类别分块齐全（按类别表顺序）', blockTitles.every((t) => h2.includes(`🧩 ${t} · `)), blockTitles.filter((t) => !h2.includes(`🧩 ${t} · `)));
+  ok('C1 八个类别分块齐全（按类别表顺序）', blockTitles.every((t) => h2.includes(`🧩 ${t} · `)), blockTitles.filter((t) => !h2.includes(`🧩 ${t} · `)));
   const order = blockTitles.map((t) => h2.indexOf(`🧩 ${t} · `));
   ok('C1 分块顺序 = 类别表顺序', order.every((v, i) => v > 0 && (i === 0 || order[i - 1] < v)), order);
-  ok('C1 40 条后端门行 + BP 合成的塞单门行都进了分块视图；后端 crash_form 门行在位、不再合成 BPF2 行',
+  ok('C1 41 条后端门行 + BP 合成的塞单门行都进了分块视图；后端 crash_form 门行在位、不再合成 BPF2 行',
     allGates.every((g) => h2.includes(g.label)) && h2.includes('BP77·同块等额塞单') && h2.includes('FP48·crash形态（无回调无换手）') && !h2.includes('BPF2·crash 形态复核'));
   ok('C1 分块头带门数与问题（如 参与结构 · 有没有像样的买家和主力（3 门））', h2.includes('🧩 参与结构 · 有没有像样的买家和主力（3 门）'));
   ok('C1 放行卡不显示命中类别行', !h2.includes('命中类别：'));

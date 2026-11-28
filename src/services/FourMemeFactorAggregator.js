@@ -122,6 +122,8 @@ const CHG_LONG_TREND_WINDOW_MS = 300 * 1000;
 // 上涨」=回调 −23.5% 后 +8.7% 缓爬段——10% 阈值首摆不确认恒判下跌腿，5% 识别为
 // 38s 上涨腿与用户视角吻合）
 const TREND_SWING_PCT = 5;
+// T253 对倒钱包写点尘门（2026-11-28 用户裁定「≥0.02B wash≥4」：单笔 ≥0.02B 才记方向——小额边角去噪）
+const WASH_TICK_MIN_BNB = 0.02;
 // T249 有交易块窗键族（2026-11-28 用户裁定「要看买点之前有交易的 10 个块增长情况……不能只看时间」）：
 // 块链保留上限/摊销触发线（chg20 需 21 块，40 留 2× 余量；>60 才裁防高频 splice）
 const TRADED_BLOCK_KEEP = 40;
@@ -1436,6 +1438,15 @@ class FourMemeFactorAggregator extends EventEmitter {
         // ── 计数与地址统计（全量 tick，无 skip）──
         state.tradeCount++;
         if (isBuy) state.buyCount++; else state.sellCount++;
+        // ── T253 对倒钱包写点（2026-11-28 用户裁定「买笔占比>80 ∧ ≥0.02B wash≥4」
+        //    门）：单笔 ≥0.02B 才记方向（小额去噪）；wallet=sender||trader；defer
+        //    价格段 walletAddr 假值（NULL 回退 trader=聚合路由）跳过、applyWalletTick
+        //    用真 sender 补跑恰一次（famous 计数同款双段）──
+        if (!deferWallet && bnbAmount >= WASH_TICK_MIN_BNB && walletAddr) {
+            let wd = state._washDirs.get(walletAddr);
+            if (!wd) { wd = { b: false, s: false }; state._washDirs.set(walletAddr, wd); }
+            if (isBuy) wd.b = true; else wd.s = true;
+        }
         state.totalBuyBnb += isBuy ? bnbAmount : 0;
         state.totalSellBnb += isBuy ? 0 : bnbAmount;
         if (isBuy) state.totalBuyTokens += tokenAmount; else state.totalSellTokens += tokenAmount;
@@ -2142,6 +2153,15 @@ class FourMemeFactorAggregator extends EventEmitter {
             && _famousCopyWallets && _famousCopyWallets.size > 0
             && walletAddr && _famousCopyWallets.has(walletAddr)) {
             this._countFamousNearLaunchBuy(state, tick.price_bnb || 0, bnbAmount);
+        }
+
+        // ── T253 对倒钱包写点②（defer 专属补跑段：价格段 deferWallet 跳过 wallet
+        //    聚合、此处用真 sender 记方向；直推路径写点①已在 processTick 价格段
+        //    记过——deferred 门防双写，布尔置位幂等无计数风险）──
+        if (vars.deferred === true && bnbAmount >= WASH_TICK_MIN_BNB && walletAddr) {
+            let wd = state._washDirs.get(walletAddr);
+            if (!wd) { wd = { b: false, s: false }; state._washDirs.set(walletAddr, wd); }
+            if (isBuy) wd.b = true; else wd.s = true;
         }
 
         // ── T137 famous 流写点②（defer 专属补跑，T133 同款防双计：smartBotEligible
@@ -2888,6 +2908,7 @@ class FourMemeFactorAggregator extends EventEmitter {
             totalSellTokens: 0,
             totalRouterBuyBnb: 0, // 全史聚合路由买入 BNB（tradesRouterPct 分子；T70 与 early 冻结版对照的实时层）
             gmgnRouterBuyBnb: 0, // T251b 全史 GMGN 主路由买入 BNB（gmgnRouterBuySharePct 分子）
+            _washDirs: new Map(), // T253 对倒钱包方向表 wallet→{b,s}（≥0.02B 单笔；读点=双向交集计数）
             uniqueTraders: new Set(),
             _walletNetTokens: new Map(), // wallet(sender||trader) → 净持仓（holders/holderTrend/P 组集中度原料；GMGN 合并修正）
             _walletMaxNetTokens: new Map(), // wallet → 建仓峰值净持仓（running max 单调不减；TPA retention 基准，二期 2026-10-10 键域随 TPA 整链切 sender）
@@ -5951,6 +5972,16 @@ class FourMemeFactorAggregator extends EventEmitter {
             //    fail-open 放行；0=有 router 买零 GMGN 有证据零值）──
             gmgnRouterBuySharePct: state.totalRouterBuyBnb > 0
                 ? parseFloat((state.gmgnRouterBuyBnb / state.totalRouterBuyBnb * 100).toFixed(2)) : null,
+            // ── T253 对倒门两键（2026-11-28 用户裁定「买笔占比>80 ∧ ≥0.02B
+            //    wash≥4」）：买笔占比=全量 tick 计数比；对倒钱包数=≥0.02B 单笔
+            //    双向钱包交集（机器对倒盘：高买占比外表下同批钱包自买自卖）──
+            buyCountRatioPct: state.tradeCount > 0
+                ? parseFloat((state.buyCount / state.tradeCount * 100).toFixed(2)) : null,
+            washWalletCount: (() => {
+                let c = 0;
+                for (const d of state._washDirs.values()) if (d.b && d.s) c++;
+                return c;
+            })(),
             // ── T77→T87→T88 净买窗三键（T77 立短窗；T87 0xdf7a 案换轨最近 N 笔；
             //    T88 全史键断代换长窗 M 笔——用户裁定「全量买卖比没必要，检测一个
             //    趋势」）。ShortWin=尾 20 笔即时流；LongWin=尾 100 笔主趋势（环空

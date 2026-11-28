@@ -2949,3 +2949,17 @@ N=15 依据=粗筛 579 executed 信号 riseLegSec 分布〔0-5 桶 49 票/5-10 1
 **单测**：`_test_gate_layer.cjs` 107/0（A FP 全臂恒算+三元组真值表 / B service 零 DB 反证 / C 决策核穷举对拍旧门链四挂点转录 41420 组 / D 引擎编排器：五段恒在场、续跑零取数、F6 反证）；`_test_factor_gate_categories.cjs` 120/0（镜像对锁+C8 统一门层信号渲染）；`tmp-signals-five-layer-smoke.cjs` 62/0（I 段）；`_test_cheat_mem_pull_ticks.cjs` 133；`_test_stall_sell_leg.cjs` 70/0（H1~H5 含两处缺陷的源码锁）；`_test_backtest_write_buffer_async.cjs` 34/0；`_test_replay_yield.cjs` 36/0（饿死事故现场反证+时间片语义+决策中性+引擎源码锁）。全量 301 个单测对拍干净 HEAD worktree 无新增红。
 
 **余留（待裁定）**：w1003 全局窗双臂对拍（攒批）；182 主树 pull + 实时实验重启时机；作弊门 CF1 数值门另立案；实时观测指标（`ringTokens/ringSwept/ringPartialPulls`、`insufficientHistory`、GL1 主拒按门分布）；`BacktestWriteBuffer._batchSignalUpdates` 单 flush 内数百条单行 UPDATE 并发发出（存量脆弱点，修复后 0 失败故未动）；旧门链两处 I/O 时序依赖（上段 (a)(b)）是否修待裁定——修法=drain 循环至集合为空 + `buyPriceBnb` 取评估价，会改变 Jev 代回滚基线的结果（向统一路径语义靠拢）；`participantProfile` 观察段在统一门层不计算；fpRetry 重评通过后 `execution_reason` 残留首拒因（存量）。
+
+## T253b 反作弊识别·对倒钱包簇臂 + 显式激活臂机制（2026-11-28 用户裁定「落吧……这个落因子过滤门，不要落到信号触发条件中，作为因子过滤门中的反作弊识别类别（可以增加这个类别如果没有的话）中的一个门。然后激活这个门控」）
+
+**案源链**：作弊票 0x1361b38f…7777 / 0xe3771477…7777（pt=steady_trend_climb，policy factorCheckArms:'skip' → FP 全豁）——今天在两张作弊票上穷尽的全部序列统计维度（段长规律、相位纯度三口径、长买短卖循环 h44/h54、交替次数/比例三档过滤、买卖笔数/金额占比三档过滤）唯一双双命中负桶的键=**对倒钱包数**：fire 前既有买又有卖的钱包数（0x1361=5→4（≥0.02B 口径）、0xe377=8）。全票域失效（≥4 的 245 票 +10.11%——低买占比的对倒是正常换手）→ **域限定必须**：买笔占比>80 域内「≥0.01B wash≥4」=23 票 −12.35%/省 0.568B/双命中；用户裁定「过滤更好（信号会更去噪）」+点名试 0.02 档 → 三维网格 Pareto：**`买笔>80 ∧ ≥0.02B wash≥4` = 19 票/正 3/收益率 −14.82%/省 0.563B/双命中**（80 线=双命中硬约束——0x1361 买笔 81.6%，85/90 线会丢它；误伤 3 张全是 ≤+0.035 碎肉）。用户最后线值文本「买笔占比 >85%」早于网格结论；网格呈现「80 线才双命中」后用户「落吧」=按网格最优 80 落。
+
+**语义**：高买笔占比=买方很强（庄/散户票共性），但同时出现多钱包双向（同一批钱包自买自卖）=机器对倒盘——「买卖占比如果特别大，则说明买方很强……但是又出现很多对倒，则说明形态不很正常」（用户原话）。
+
+**实现（FA 两键 + FP49 新臂 + 新类别 + 显式激活臂机制）**：
+- FA 两键：`buyCountRatioPct`（全量 tick 买笔占比 toFixed(2)；tradeCount=0 → null 缺证据非 0）+ `washWalletCount`（单笔 ≥0.02B 且同钱包既有买又有卖的钱包数；wallet=sender||trader）。写点双段：processTick 价格段 `!deferWallet` 门（直推路径真 sender 恰一次）+ `_applyWalletAggregation` `vars.deferred===true` 门（defer 路径 wallet 段真 sender 补跑恰一次；布尔置位幂等）。FactorBuilder 白名单 +2 键落库。
+- FP49 新臂 `wash_wallet_cluster`（`armWashWalletCluster` 纯函数，键源=fire 因子表透传 opts.trendFactors 零取数）：`buyCountRatioPct > 80 ∧ washWalletCount >= 4`；null=缺证据 fail-open 不拦。
+- 新类别 `anti_cheat`「反作弊识别」（第九类，位于组织性协同之后）：`FACTOR_GATE_CATEGORIES`+`FACTOR_GATE_CATEGORY_BY_ID`+信号页镜像（C8 对锁）同步。
+- **显式激活臂机制（armed）**：wash 臂**不进常规臂链**（不 push 进 arms——'all'/'cheatOnly' 拦截集零变化，`ACTIVATION_ONLY_ARM_CODES` 使非 allow 模式 activated 恒 false=显示激活即真可拦）；唯一激活通道=pointType policy 新键 `factorCheckArmActivate`（steady 现行唯一激活方）——`resolveGateActivation.fpActiveArms`；decision 核 skip+激活集非空=armed（决策走 assessed 路径只拦激活臂；`fpEffectivePass` 不再无条件 skip 放行）；`filterArmsByClass` allow 分支（候选集=调用方并入命中码）；`gateActivated(..., allow)`；引擎编排器 armAllow 透传。policy 校验器（`assertPointTypesValid`）加同款非空字符串数组校验。POINT_TYPE_VERSION PT81→PT82；FACTOR_PREBUY_VERSION FP48→FP49。
+
+**余留（待裁定）**：引擎 A/B（case 集合 090d2d6d 同包 v66：基线 bt-v350 已录，新码跑同集合对拍）；0x1361「4 笔连卖收割」形状（卖侧检测另案）；0.0001 等额规避（0.1094/0.1095 绕过 toFixed(4) 等额检测，存量留档未修）；golden pit（cheatOnly）类要不要也激活本臂未裁（现零变化）。
