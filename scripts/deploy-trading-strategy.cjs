@@ -428,12 +428,12 @@ const PACK_DEFINITION = {
       "name": "下跌趋势确认-趋势丧失全清(steady)",
       "action": "sell",
       "priority": 1,
-      "condition": "boughtByPointType == 'steady_trend_climb' AND fallLegSec >= 15 AND fallLegDepthPct >= 8 AND (profitPercent <= 0 OR currentVsLaunchPct <= 10)",
+      "condition": "boughtByPointType == 'steady_trend_climb' AND fallLegSec >= 15 AND fallLegDepthPct >= 12 AND (profitPercent <= 0 OR currentVsLaunchPct <= 10)",
       "cards": "all",
       "bypassDebounce": true,
       "cooldownSec": null,
       "maxExecutions": null,
-      "description": "T257 下跌趋势确认卖腿（2026-11-28 用户提案「把识别上涨趋势的经验用到卖出侧……当下跌趋势确认且代币价格处于低位的时候（或者处于持平/亏损区间），立即卖出。这个卖出臂暂时仅用于上涨趋势这一个 pointType。这也符合这一臂的特点，一旦失去上涨趋势，就是应该立即卖掉的」+裁定「并且这个卖出臂，不受 famous/聪明钱 买入影响」）：boughtByPointType==steady（本仓买入臂 pointType，写一次键——其它类型持仓恒 false 惰性零影响）∧ fallLegSec≥15（当前下跌腿自最近确认高点已持续）∧ fallLegDepthPct≥8（自高点累计跌幅——TREND_SWING_PCT=5 确认摆动后深度≥8 二次确认）∧（profitPercent≤0 持平/亏损 ∨ curVs≤10 低位——双锚互为兜底，profit 锚缺失时 curVs 臂仍可触发）；T257 下跌趋势认知两键=上涨趋势认知（T245）镜像，fire 因子表同源；bypassDebounce=true 立即卖（趋势确认不需要确认窗）；priority 1=stall 保命腿(0)之后、做市破位腿同级；走 factorSellFilter 统一过滤——**T257 豁免签名（condition 含 fallLegSec）：famousHold/smartHold 不拦**（「不受 famous/聪明钱 买入影响」，famous 180s 大买/在场持仓都不能留住已死趋势）；machine/recovery/pump 臂照拦；pp≤0 恒在 50 管辖线外（不管辖恒放行）；null 语义：bpt/fallLegSec/fallLegDepthPct 任一 null → 恒 false 不触发（fail-closed）"
+      "description": "T257 下跌趋势确认卖腿（2026-11-28 用户提案「把识别上涨趋势的经验用到卖出侧……当下跌趋势确认且代币价格处于低位的时候（或者处于持平/亏损区间），立即卖出。这个卖出臂暂时仅用于上涨趋势这一个 pointType。这也符合这一臂的特点，一旦失去上涨趋势，就是应该立即卖掉的」+裁定「并且这个卖出臂，不受 famous/聪明钱 买入影响」）：boughtByPointType==steady（本仓买入臂 pointType，写一次键——其它类型持仓恒 false 惰性零影响）∧ fallLegSec≥15（当前下跌腿自最近确认高点已持续）∧ fallLegDepthPct≥12（自高点累计跌幅——A/B 线扫描：8 线 210 次全成交净 −0.60〔正常回调噪音区〕；12 线=甜点 120 次净 +0.74〔获益 75 次 +1.99/伤害 39 次 −1.24〕；时长线刻意不加——sec≥30/45/60 全负，长下跌腿=赢家洗盘形状）∧（profitPercent≤0 持平/亏损 ∨ curVs≤10 低位——双锚互为兜底，profit 锚缺失时 curVs 臂仍可触发）；T257 下跌趋势认知两键=上涨趋势认知（T245）镜像，fire 因子表同源；bypassDebounce=true 立即卖（趋势确认不需要确认窗）；priority 1=stall 保命腿(0)之后、做市破位腿同级；走 factorSellFilter 统一过滤——**T257 豁免签名（condition 含 fallLegSec）：famousHold/smartHold 不拦**（「不受 famous/聪明钱 买入影响」，famous 180s 大买/在场持仓都不能留住已死趋势）；machine/recovery/pump 臂照拦；pp≤0 恒在 50 管辖线外（不管辖恒放行）；null 语义：bpt/fallLegSec/fallLegDepthPct 任一 null → 恒 false 不触发（fail-closed）"
     },
     {
       "cards": "all",
