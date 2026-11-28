@@ -201,7 +201,7 @@ console.log('C+. T256 参与结构三臂真值表（slope∧ratio 联立 / bundl
 
 console.log('D. 版本 / 探针 / 快照透传 / 源码口径');
 {
-    check('D1 FP 版本=FP50（T256 参与结构三臂现行）', () => assert.strictEqual(FP.FACTOR_PREBUY_VERSION, 'FP50'));
+    check('D1 FP 版本=FP51（T255 修正 fam 3B→2B 现行）', () => assert.strictEqual(FP.FACTOR_PREBUY_VERSION, 'FP51'));
     check('D2 getFactorKeys 探针含两键（条件三防线自动认得）', () => {
         const fa = newFA();
         const keys = fa.getFactorKeys();
