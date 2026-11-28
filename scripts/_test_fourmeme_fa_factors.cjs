@@ -796,6 +796,8 @@ function scenarioFactorKeys(FA, baselineKeys) {
         'cheatWashPairCodeLevel', 'cheatInsiderSupplyCodeLevel',
         // T253b 反作弊识别臂两键（2026-11-28 用户裁定「买笔占比>80 ∧ ≥0.02B wash≥4」）
         'buyCountRatioPct', 'washWalletCount',
+        // T257 下跌趋势认知两键（上涨腿镜像；卖腿「趋势丧失全清」原料）
+        'fallLegSec', 'fallLegDepthPct',
     ];
     const added = [...keys].filter(k => !baselineKeys.has(k));
     // T71（2026-10-26）防复活反证：earlyTrades* 出生锚 90s 冻结窗十键整族已删

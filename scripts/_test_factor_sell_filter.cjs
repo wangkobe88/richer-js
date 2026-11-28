@@ -723,4 +723,30 @@ const CFG = normalizeFactorSellFilterConfig({ enabled: true }).normalized;
         'T246n famous 状态臂形状同样被豁免（anyBuy 50s 在窗也不拦）');
 }
 
+// ═══════════════ T257 下跌趋势确认卖腿豁免（2026-11-28 用户裁定「这个卖出臂，
+// 不受 famous/聪明钱 买入影响」）═══════════════
+// 触发腿 condition 引用 fallLegSec（下跌趋势认知键）→ famousHold/smartHold 状态臂
+// 不拦（famous 180s 内大买/在场持仓都不能留住已死趋势）；machineHold/recoveryHold/
+// pumpArmHold 不受豁免（裁定范围=famous+smart）；签名识别读 legConditionText
+// 双形状兼容（AST 或条件文本）。
+{
+    const DT_LEG = { id: 'trendLostSell', name: '下跌趋势确认-趋势丧失全清(steady)', condition: "boughtByPointType == 'steady_trend_climb' AND fallLegSec >= 15 AND fallLegDepthPct >= 8 AND (profitPercent <= 0 OR currentVsLaunchPct <= 10)" };
+    // 双在场基线（famous+smart 都在窗内，管辖成立 curVs=30）
+    const both = { sinceLastFamousBigBuySec: 60, recentFamousSellBnb: 0, sinceLastSmartBigBuySec: 114, recentSmartSellBnb: 0, currentVsLaunchPct: 30, profitPercent: -15 };
+    const g = judgeFactorSellFilter(CFG, { ...both }, DT_LEG);
+    ok(g.blocked === false && g.info.downtrendJurisdiction === true, 'T257a 下跌趋势腿：famous/smart 在场 → 豁免放行（info 带签名键）');
+    // 对照：同因子不同腿（无 fallLegSec 签名）→ 照拦
+    const gOther = judgeFactorSellFilter(CFG, { ...both }, { id: 'other', name: 'other', condition: 'profitPercent <= -10' });
+    ok(gOther.rule === 'famous_hold', 'T257b 对照：无签名腿同因子 → famous_hold 照拦');
+    // machineHold 不受豁免
+    const gMach = judgeFactorSellFilter(CFG, { ...both, machineNetBuy180: 0.3, chg30Pct: -2 }, DT_LEG);
+    ok(gMach.rule === 'machine_hold', 'T257c machineHold 不受豁免照拦');
+    // recoveryHold 不受豁免（peak≥80 ∧ curVs≤40 ∧ chg5>0）
+    const gRec = judgeFactorSellFilter(CFG, { ...both, peakProfitPct: 90, currentVsLaunchPct: 30, chg5Pct: 2 }, DT_LEG);
+    ok(gRec.rule === 'recovery_hold', 'T257d recoveryHold 不受豁免照拦');
+    // AST 形状 leg（双形状兼容——condition 为 AST 对象时走 conditionText）
+    const gAst = judgeFactorSellFilter(CFG, { ...both }, { id: 'trendLostSell', name: 'x', condition: { type: 'AND' }, conditionText: "boughtByPointType == 'steady_trend_climb' AND fallLegSec >= 15" });
+    ok(gAst.blocked === false, 'T257e AST leg 经 conditionText 签名命中豁免');
+}
+
 console.log(`✅ _test_factor_sell_filter 全部 ${passed} 断言通过`);

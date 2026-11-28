@@ -272,6 +272,86 @@ console.log('E. 探针 + 快照 + 源码口径');
     });
 }
 
+console.log('D. T257 下跌趋势两键（上涨腿镜像；TREND_SWING_PCT=5）');
+{
+    const down = (f) => ({ sec: f.fallLegSec, depth: f.fallLegDepthPct });
+    // D1 下跌腿进行中：确认高点后持续走低
+    {
+        const fa = newFA();
+        feedPrice(fa, [[T0, P(100)], [T0 + 1000, P(110)], [T0 + 2000, P(120)], [T0 + 3000, P(112)], [T0 + 5000, P(108)]]);
+        const f = fa.buildFactorMap('0xtoken', T0 + 6000);
+        check('D1 下跌中：fallStart=确认高点（2000ms）→ sec=4.0、depth=(1−108/120)×100=10.0；riseLegSec=0 互斥', () => {
+            assert.deepStrictEqual(down(f), { sec: 4, depth: 10 });
+            assert.strictEqual(f.riseLegSec, 0);
+        });
+    }
+    // D2 上涨腿中：fallLegSec=0 有证据零值、depth null
+    {
+        const fa = newFA();
+        feedPrice(fa, [[T0, P(100)], [T0 + 1000, P(95)], [T0 + 2000, P(90)], [T0 + 3000, P(96)], [T0 + 4000, P(105)]]);
+        const f = fa.buildFactorMap('0xtoken', T0 + 5000);
+        check('D2 上涨中：fall=0/null；riseLegSec>0', () => {
+            assert.strictEqual(f.fallLegSec, 0);
+            assert.strictEqual(f.fallLegDepthPct, null);
+            assert.ok(f.riseLegSec > 0);
+        });
+    }
+    // D3 未定向整体下跌（单调跌、无摆动点）：fallStart=序列最高点（首点）
+    {
+        const fa = newFA();
+        feedPrice(fa, [[T0, P(100)], [T0 + 1000, P(95)], [T0 + 2000, P(90)]]);
+        const f = fa.buildFactorMap('0xtoken', T0 + 3000);
+        check('D3 dir=0 整体下跌：fallStart=首点 → sec=3.0、depth=10.0', () => {
+            assert.deepStrictEqual(down(f), { sec: 3, depth: 10 });
+        });
+    }
+    // D4 未定向整体上涨：无下跌腿证据 → 双 null
+    {
+        const fa = newFA();
+        feedPrice(fa, [[T0, P(100)], [T0 + 1000, P(105)], [T0 + 2000, P(110)]]);
+        const f = fa.buildFactorMap('0xtoken', T0 + 3000);
+        check('D4 dir=0 整体上涨：fall 双 null', () => assert.deepStrictEqual(down(f), { sec: null, depth: null }));
+    }
+    // D5 浅回撤不成腿（<5%）：从最低点起 +8% 已确认低点 → lastDir=1 上涨中
+    // （detectSwings 从 min 反弹 ≥5% 即确认上涨）——浅回撤不确认下跌=上涨腿继续
+    {
+        const fa = newFA();
+        feedPrice(fa, [[T0, P(100)], [T0 + 1000, P(110)], [T0 + 2000, P(108)]]);
+        const f = fa.buildFactorMap('0xtoken', T0 + 3000);
+        check('D5 浅回撤 1.8%<5%：仍在上涨腿 → fall=0/null（无下跌腿证据；rise>0）', () => {
+            assert.deepStrictEqual(down(f), { sec: 0, depth: null });
+            assert.ok(f.riseLegSec > 0);
+        });
+    }
+    // D5b 确认高点后浅回撤（<5% 从高点）：下跌腿未确认 → lastDir=1 保持
+    {
+        const fa = newFA();
+        feedPrice(fa, [[T0, P(100)], [T0 + 1000, P(95)], [T0 + 2000, P(105)], [T0 + 3000, P(110)], [T0 + 4000, P(108)]]);
+        const f = fa.buildFactorMap('0xtoken', T0 + 5000);
+        check('D5b 高点后浅回撤 1.8%：无确认高点 → 仍在上涨腿 fall=0/null', () => {
+            assert.deepStrictEqual(down(f), { sec: 0, depth: null });
+        });
+    }
+    // D6 点数不足（<2 点）：双 null
+    {
+        const fa = newFA();
+        fa.processTick(mkTick({ timestamp: T0, price_bnb: P(100) }));
+        const f = fa.buildFactorMap('0xtoken', T0 + 1000);
+        check('D6 点数不足：fall 双 null', () => assert.deepStrictEqual(down(f), { sec: null, depth: null }));
+    }
+    // D7 探针与快照白名单
+    {
+        const fa = newFA();
+        const keys = fa.getFactorKeys();
+        check('D7 探针含 fallLegSec/fallLegDepthPct（条件三防线自动认得）', () => {
+            assert.ok(keys.has('fallLegSec') && keys.has('fallLegDepthPct'));
+        });
+        const snap = FactorBuilder.buildFactorValuesForTimeSeries({});
+        assert.strictEqual(snap.fallLegSec, null);
+        assert.strictEqual(snap.fallLegDepthPct, null);
+    }
+}
+
 console.log(`\n============================================================`);
 console.log(`上涨趋势认知因子族单测：${passed} 通过，${failed} 失败`);
 process.exit(failed ? 1 : 0);

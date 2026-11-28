@@ -110,6 +110,9 @@ function buildFactorValuesForTimeSeries(factorResults) {
     // 零交易 null）+ ≥0.02B 双向成交钱包数——对倒钱包簇门 wash_wallet_cluster 原料
     buyCountRatioPct: factorResults.buyCountRatioPct ?? null,
     washWalletCount: factorResults.washWalletCount ?? null,
+    // T257 下跌趋势认知两键（上涨腿镜像；卖腿「趋势丧失全清」原料）
+    fallLegSec: factorResults.fallLegSec ?? null,
+    fallLegDepthPct: factorResults.fallLegDepthPct ?? null,
     // T245 上涨趋势认知密度三键（2026-11-28 计划）：10s 窗钱包密度——「密度超高」
     // 散户抢筹 vs「低密度」庄对倒；信号复盘需落库；缺证据 → null 不掩盖
     actTradersPerBnb: factorResults.actTradersPerBnb ?? null,

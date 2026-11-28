@@ -3001,3 +3001,22 @@ N=15 依据=粗筛 579 executed 信号 riseLegSec 分布〔0-5 桶 49 票/5-10 1
 **T255 修正（2026-11-28 用户裁定「行，修吧」+「修了后也先不用再回测了」；FP50→FP51）**：fam_holding_thin 总买线 **3→2B**——命中面扫描：[2,2.5) 桶 4 票（3 损失 −0.156 / 1 赢 +0.256=0xb2ada41a）豁免后净 +0.099；[1.5,2) 桶 8 票全损失保持拦；[2.5,3) 2 损失保持拦。2.29B famous 重仓背书（自卖比 0）不再判薄盘。不回测（用户裁定）。
 
 **余留（待裁定）**：'all' 类型误伤面按类型拆分验证；slope/ratio 单线否证（联立已定）。
+
+## T257 下跌趋势确认卖腿（2026-11-28 用户提案「把识别上涨趋势的经验用到卖出侧……下跌趋势确认后，如果价格处于低位，就要卖出……暂时仅用于上涨趋势这一个 pointType。这也符合这一臂的特点，一旦失去上涨趋势，就是应该立即卖掉的」+ 裁定「并且这个卖出臂，不受 famous/聪明钱 买入影响」）
+
+**背景**：卖出侧现状=断流卖腿+最后止损兜底，「好多票卖的太晚」——上涨趋势认知（T245 七键）已有成熟镜像原料：把「趋势确认」概念翻转到下跌方向，在趋势丧失的早期（而非断流/深亏）离场。
+
+**FA 下跌趋势认知两键（上涨腿镜像；T245 zigzag 同源零新状态）**：`fallLegSec`=当前下跌腿已持续秒数（下跌中=最近确认高点起算；上涨中=0 有证据零值；未定向整体下跌=序列最高点起算；未定向整体不涨=null 缺证据 fail-closed）；`fallLegDepthPct`=自腿起点（确认高点）累计跌幅 %（正数；无腿 null）。与 rise 腿互斥同刻取一。FactorBuilder 白名单 +2 落库。
+
+**包卖腿 trendLostSell（v67，priority 1=stall 保命腿之后、做市破位同级；cards all；bypassDebounce=true）**：
+`boughtByPointType == 'steady_trend_climb' AND fallLegSec >= 15 AND fallLegDepthPct >= 8 AND (profitPercent <= 0 OR currentVsLaunchPct <= 10)`
+- bpt=steady 专属（写一次键；其它类型持仓恒 false 惰性零影响——「暂时仅用于上涨趋势这一个 pointType」）
+- 下跌趋势确认=时长 ≥15s（T247 riseLegSec 同线镜像）∧ 深度 ≥8%（TREND_SWING_PCT=5 确认摆动后的二次确认）
+- 低位/持平/亏损双锚：pp≤0（fire 价口径）∨ curVs≤10（低位兜底——profit 锚缺失仍可触发）
+- 15s/8%/10 三线为初值（镜像族+低位锚），线值待引擎 A/B 后按数据收紧
+
+**factorSellFilter T257 豁免签名**（用户裁定「不受 famous/聪明钱 买入影响」）：触发腿 condition 引用 fallLegSec → famousHold/smartHold 状态臂不拦（famous 180s 内大买/在场持仓都不能留住已死趋势）；machineHold/recoveryHold/pumpArmHold 不受豁免（裁定范围=famous+smart）；info 留痕 `downtrendJurisdiction`；签名走 legConditionText 双形状兼容（AST/条件文本）。
+
+**单测**：`_test_uptrend_cognition_factors.cjs` D 段（下跌中/上涨中/dir=0 整体下跌早期/浅回撤不成腿/点数不足/探针白名单）；`_test_factor_sell_filter.cjs` T257a~e（豁免放行/无签名对照照拦/machine·recovery 不受豁免/AST 双形状）；`_test_fourmeme_fa_factors.cjs` ADDED_KEYS +2。
+
+**余留**：引擎 A/B（v67 包部署后跑）；15s/8/10 线值校准；ste位（curVs≤10）与 pp≤0 的重叠面（steady 入场 30~80，跌到 10 时 pp 必深负——低位臂实质是 profit 锚缺失的兜底）。

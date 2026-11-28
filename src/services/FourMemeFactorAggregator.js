@@ -4157,6 +4157,11 @@ class FourMemeFactorAggregator extends EventEmitter {
             riseLegStartVsFirstPct: null,
             swingDirSwitchN: null,
             tradedBlkConcPct: null,
+            // T257 下跌趋势认知两键（上涨腿镜像，2026-11-28 用户提案「把识别上涨趋势的
+            // 经验用到卖出侧」）：fallLegSec=当前下跌腿已持续秒数 / fallLegDepthPct=
+            // 当前下跌腿自最近确认高点累计跌幅 %（正数；无腿=null 缺证据 fail-closed）
+            fallLegSec: null,
+            fallLegDepthPct: null,
         };
         if (arr.length < 2 || sw.lastDir === null) {
             // 回调族=drawdown 写点累计（与 zigzag 无关）：点数不足时仍有证据零值
@@ -4176,6 +4181,14 @@ class FourMemeFactorAggregator extends EventEmitter {
             if (!(lastP.price > arr[0].price)) {
                 out.launchPullbackN = state._trendPullbackN;
                 out.launchMaxPullbackPct = state._trendMaxPullbackPct;
+                // T257 下跌趋势：整体下跌（末价<首价、未定向）→ 视为早期下跌趋势，
+                // 腿起点=序列最高点（与整体上涨的 rise 早期分支镜像）
+                let maxP = arr[0];
+                for (const p of arr) if (p.price > maxP.price) maxP = p;
+                out.fallLegSec = Math.max(0, parseFloat(((now - maxP.ts) / 1000).toFixed(2)));
+                if (maxP.price > 0 && lastP.price < maxP.price) {
+                    out.fallLegDepthPct = parseFloat(((1 - lastP.price / maxP.price) * 100).toFixed(2));
+                }
                 return out;
             }
             let minP = arr[0];
@@ -4222,6 +4235,28 @@ class FourMemeFactorAggregator extends EventEmitter {
                 }
                 if (maxBucketRise !== null && out.riseLegAmplPct > 0) {
                     out.riseConcentrationPct = parseFloat((maxBucketRise / out.riseLegAmplPct * 100).toFixed(2));
+                }
+            }
+        }
+        // ── T257 下跌趋势两键（riseLeg 镜像；与上涨腿互斥同刻取一）──
+        // lastDir==-1（下跌中）：腿起点=最近确认高点（sw.points 末点 kind='high'）；
+        // lastDir==0（未定向）：整体下跌（末价<首价）→ 视为早期下跌趋势，腿起点=
+        // 序列最高点；整体不跌 → 全 null（无下跌证据）——与 rise 的 dir==0 分支镜像。
+        {
+            let fallStart = null;
+            if (sw.lastDir === -1) {
+                const hp = sw.points[sw.points.length - 1];
+                fallStart = { ts: hp.dt, price: hp.price };
+            } else if (sw.lastDir === 1) {
+                // lastDir==1：上涨腿中 → fallLegSec=0 有证据零值（无进行中下跌）
+                out.fallLegSec = 0;
+            }
+            // lastDir==0：已在上方 dir==0 早退分支处理（整体下跌=早期下跌趋势有值；
+            // 整体上涨=无下跌证据保持 null——与本块互斥不可达）
+            if (fallStart) {
+                out.fallLegSec = Math.max(0, parseFloat(((now - fallStart.ts) / 1000).toFixed(2)));
+                if (fallStart.price > 0 && lastP.price < fallStart.price) {
+                    out.fallLegDepthPct = parseFloat(((1 - lastP.price / fallStart.price) * 100).toFixed(2));
                 }
             }
         }
@@ -5832,6 +5867,8 @@ class FourMemeFactorAggregator extends EventEmitter {
             // ── T245 上涨趋势认知 7 键（2026-11-28 计划；口径/null 语义见
             // _trendCognitionFactors；TREND_SWING_PCT=10 摆动阈值 phase 2 校准）──
             riseLegSec: trendCog.riseLegSec,
+            fallLegSec: trendCog.fallLegSec,
+            fallLegDepthPct: trendCog.fallLegDepthPct,
             surgeStartSec: trendCog.surgeStartSec,
             riseLegAmplPct: trendCog.riseLegAmplPct,
             riseConcentrationPct: trendCog.riseConcentrationPct,

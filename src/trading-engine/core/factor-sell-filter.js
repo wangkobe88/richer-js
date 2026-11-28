@@ -510,6 +510,16 @@ function judgeFactorSellFilter(config, factors, leg) {
         && ((typeof gap64 === 'number' && Number.isFinite(gap64) && gap64 < MM_LOSS_BROKEN_GAP64_PCT)
             || (typeof idleSub === 'number' && Number.isFinite(idleSub) && idleSub >= MM_LOSS_BROKEN_IDLE_SEC));
     if (mmLossBrokenExempt) info.mmLossBrokenExempt = true;
+    // T257 下跌趋势确认卖腿豁免（2026-11-28 用户裁定「并且这个卖出臂，不受
+    // famous/聪明钱 买入影响」）：触发腿 condition 引用 fallLegSec（下跌趋势认知
+    // 键）→ famous/smart 状态臂不拦——「一旦失去上涨趋势立即卖掉」不为大户在场
+    // 背书（famous 180s 内大买/SMART 接货都不能留住已死趋势）。machineHold/
+    // recoveryHold/pumpArmHold 不受本豁免（用户裁定范围=famous+smart）。
+    const downtrendJurisdiction = (() => {
+        const condText = legConditionText(leg);
+        return !!(condText && condText.includes('fallLegSec'));
+    })();
+    info.downtrendJurisdiction = downtrendJurisdiction;
     let recoveryHit = false;
     if (rh && rh.enabled && !info.stallArmJurisdiction) {
         // T233：stall 断流卖腿不享 recoveryHold 拦截——recoveryHold 三键
@@ -569,6 +579,7 @@ function judgeFactorSellFilter(config, factors, leg) {
         && typeof famousCirc === 'number' && Number.isFinite(famousCirc) && famousCirc > 0
         && _freshWithin(sinceAnyBuy, fh.releaseNoBuySec);
     const famousHit = !mmLossBrokenExempt
+        && !downtrendJurisdiction
         && !famousCheapExit
         && (!_released(recentSell, fh.sellReleaseBnb) || famousStateHit)
         && (_freshWithin(sinceLast, fh.maxSinceBuySec) || famousStateHit);
@@ -588,6 +599,7 @@ function judgeFactorSellFilter(config, factors, leg) {
     let smartHit = false;
     if (sh && sh.enabled) {
         smartHit = !mmLossBrokenExempt
+            && !downtrendJurisdiction
             && (!_released(smartRecentSell, sh.sellReleaseBnb) || smartStateHit)
             && (_freshWithin(smartSinceLast, sh.maxSinceBuySec) || smartStateHit);
     }
