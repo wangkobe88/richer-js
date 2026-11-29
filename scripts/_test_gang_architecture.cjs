@@ -73,7 +73,7 @@ async function main() {
         };
         engine._strategyDefinition = { // T202：腿来源=策略包（测试直填缓存免 DB）
             buyLegs: [{ priority: 1, condition: 'earlyReturn > 100 AND age < 10' }],
-            sellLegs: [{ priority: 1, condition: 'profitPercent > 40' }],
+            sellLegs: [{ priority: 1, condition: 'profitPercent > 40', bypassDebounce: true /* T263：卖腿须显式配置去抖 */ }],
             modules: { cheatCheck: 'v1', actFrontGate: 'v1', buyPointCheck: 'v1', factorCheck: 'v1' },
         };
         engine._experimentId = 'gang-arch';

@@ -542,6 +542,24 @@ class AbstractTradingEngine extends ITradingEngine {
         `（stall 签名卖腿 condition 含 idleSecSinceLastSubstantialTick）。` +
         `请将包升级为 stall 卖腿形态（deploy-trading-strategy.cjs 最新版产物）`);
     }
+    // T263 卖腿去抖启动防线（2026-11-29 用户裁定「每一个卖腿都要有自己的 debounce 策略跟
+    // 冻结时间，都得配置，全部作为卖出策略的一部分」）：引擎级缺省已退役，每条卖腿必须显式
+    // 二选一（bypassDebounce:true 立即卖 / sellDebounce 三键齐全确认窗）。loadStrategies 只报
+    // 首条坏腿——这里整包逐腿过一遍打齐全部不合规腿（迁移清单），同一校验函数
+    {
+      const { normalizeSellLegDebounce } = require('../../strategies/StrategyEngine');
+      const bad = [];
+      (def.sellLegs || []).forEach((leg, i) => {
+        const r = normalizeSellLegDebounce(leg || {});
+        if (r.error) bad.push(`卖腿[${i}]${leg && leg.id ? `(${leg.id})` : ''} ${r.error}`);
+      });
+      if (bad.length > 0) {
+        throw new Error(
+          `[T263] 策略包 ${data.name} v${data.version} 有 ${bad.length}/${def.sellLegs.length} 条卖腿未按新口径配置去抖`
+          + `（卖腿去抖是卖出策略的一部分，无引擎级缺省）——拒绝启动：\n  ${bad.join('\n  ')}`
+          + `\n（存量包可用 scripts/migrate-sell-debounce-legs.cjs 补齐，或在策略库页逐腿配置）`);
+      }
+    }
     this._strategyDefinition = def;
     this._strategyResolved = {
       id: data.id,

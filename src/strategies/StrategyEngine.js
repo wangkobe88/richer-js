@@ -29,12 +29,11 @@ function normalizeCards(raw, action) {
 }
 
 /**
- * 卖腿确认去抖覆盖段归一化（T109 2026-11-03 0x89e4 flap 止损臂案）：
- * 腿携带 sellDebounce 段（仅卖腿）逐键覆盖引擎级缺省（fourmemeWs/flapWs 的
- * sellDebounceMs/sellDebounceMinTicks/sellDebounceMaxWaitMs），缺键回落——
- * 止损臂可单独加严窗后新 tick 证据门（minTicks）。
+ * 卖腿确认去抖段归一化（T109 2026-11-03 0x89e4 flap 止损臂案；T263 2026-11-29 起
+ * 段是卖腿去抖的唯一载体——引擎级缺省已退役，整腿口径见 normalizeSellLegDebounce）：
  * 形状：plain object，键白名单 {minTicks, debounceMs, maxWaitMs}，值为数值
- * （UI 字符串归 Number）；null/undefined 值=显式回落。空段 {}=等价未配 → null。
+ * （UI 字符串归 Number）；null/undefined 值键剔除。空段 {} / null → normalized=null。
+ * 本函数只做**段内**形状/值域归一（三键是否齐全由 normalizeSellLegDebounce 判）。
  * 非法形状/未知键/越界值 → error 字符串（loadStrategies throw 拒启 /
  * StrategyLibraryService.validateLegs 400，与 buyPhase T100 同款 fail-fast：
  * 配置错误显式报错优于静默忽略）。
@@ -59,7 +58,7 @@ function normalizeSellDebounce(raw) {
             return { normalized: null, error: `sellDebounce 未知键 "${k}"（仅支持 minTicks/debounceMs/maxWaitMs）` };
         }
         const v = raw[k];
-        if (v == null) continue; // 显式 null/undefined=回落引擎级
+        if (v == null) continue; // 显式 null/undefined=值键剔除（段内缺键）
         const n = Number(v);
         const [lo, hi, intOnly] = lim;
         if (!Number.isFinite(n) || n < lo || n > hi || (intOnly && !Number.isInteger(n))) {
@@ -68,6 +67,48 @@ function normalizeSellDebounce(raw) {
         out[k] = n;
     }
     return { normalized: Object.keys(out).length > 0 ? out : null, error: null };
+}
+
+/** 卖腿去抖段三键（顺序即报错/展示序） */
+const SELL_DEBOUNCE_KEYS = ['debounceMs', 'minTicks', 'maxWaitMs'];
+
+/**
+ * 卖腿去抖整腿归一化（T263 2026-11-29 用户裁定「debounce 不要搞什么引擎级默认策略，
+ * 每一个卖腿都要有自己的 debounce 策略跟冻结时间，都得配置，全部作为卖出策略的一部分」）：
+ * 卖腿去抖是**卖出策略的一部分**——每条卖腿必须显式二选一，没有引擎级缺省可回落：
+ *   - 立即卖：`bypassDebounce: true`（条件成立即发卖信号，不冻结）
+ *   - 确认窗：`sellDebounce: { debounceMs, minTicks, maxWaitMs }` 三键齐全——
+ *     debounceMs=冻结时间（>0；条件首次成立起冻结多久）、minTicks=冻结期间须见到的
+ *     窗后新 tick 证据数（0=纯时间语义）、maxWaitMs=证据凑不齐时的等待上限
+ * T109 时代的「腿级逐键覆盖实验级缺省」与实验配置 fourmemeWs/flapWs/gangWs 的
+ * sellDebounceMs/sellDebounceMinTicks/sellDebounceMaxWaitMs 引擎级缺省一并退役：
+ * 缺配置/缺键/两者并存 → error（loadStrategies throw 拒启 / validateLegs 400，
+ * 与 sellPercentage 退役字段同款 fail-fast——静默回落=行为不可见，危险方向）。
+ * 仅卖腿调用（买腿无逐腿去抖：买评估去抖是引擎级 signalDebounceMs，不在本案）。
+ * @param {Object} leg - 腿配置原始值
+ * @returns {{bypass: boolean, params: {debounceMs: number, minTicks: number, maxWaitMs: number}|null, error: string|null}}
+ */
+function normalizeSellLegDebounce(leg) {
+    const bypass = !!leg && leg.bypassDebounce === true;
+    const sd = normalizeSellDebounce(leg ? leg.sellDebounce : null);
+    if (sd.error) return { bypass: false, params: null, error: sd.error };
+    if (bypass && sd.normalized != null) {
+        return { bypass: false, params: null, error: '卖腿同时携带 bypassDebounce:true 与 sellDebounce（互斥）：立即卖=只留 bypassDebounce；确认窗=去掉 bypassDebounce 并配齐 sellDebounce 三键' };
+    }
+    if (bypass) return { bypass: true, params: null, error: null };
+    if (sd.normalized == null) {
+        return { bypass: false, params: null, error: '卖腿未配置去抖（T263：卖腿去抖是卖出策略的一部分，无引擎级缺省）——二选一：bypassDebounce:true（立即卖）或 sellDebounce:{debounceMs,minTicks,maxWaitMs}（确认窗）' };
+    }
+    const missing = SELL_DEBOUNCE_KEYS.filter((k) => sd.normalized[k] == null);
+    if (missing.length > 0) {
+        return { bypass: false, params: null, error: `sellDebounce 三键须齐全（debounceMs=冻结时间 / minTicks=证据 tick 数 / maxWaitMs=等待上限；T263 起不再回落引擎级缺省），缺：${missing.join('/')}` };
+    }
+    if (!(sd.normalized.debounceMs > 0)) {
+        return { bypass: false, params: null, error: `sellDebounce.debounceMs=${sd.normalized.debounceMs}（确认窗冻结时间须 >0；不冻结=立即卖请改用 bypassDebounce:true）` };
+    }
+    const params = {};
+    for (const k of SELL_DEBOUNCE_KEYS) params[k] = sd.normalized[k];
+    return { bypass: false, params, error: null };
 }
 
 /** signalGate 允许的 BP 综合判定桶全集（与 buy-point 题集综合题四桶同域） */
@@ -356,16 +397,26 @@ class StrategyEngine {
                     }
                 }
 
-                // 卖腿确认去抖覆盖段（T109 2026-11-03 0x89e4 flap 止损臂案）：
-                // sellDebounce={minTicks,debounceMs,maxWaitMs} 仅卖腿可配，逐键覆盖
-                // 引擎级缺省——首真起算时固化进 pending entry（窗口内不改门）。形状/
-                // 值域 fail-fast（normalizeSellDebounce 单点校验，与 validateLegs 同源）
-                const sd = normalizeSellDebounce(config.sellDebounce);
-                if (sd.error) {
-                    throw new Error(`策略[${config.id}] ${sd.error}（T109 卖腿确认去抖覆盖），拒绝启动`);
-                }
-                if (sd.normalized != null && config.action !== 'sell') {
-                    throw new Error(`策略[${config.id}] 非卖腿携带 sellDebounce（T109 卖腿确认去抖覆盖）：该字段仅卖腿可配，拒绝启动`);
+                // 卖腿去抖（T109 腿级段 → T263 整腿显式配置）：仅卖腿可配，且每条卖腿
+                // 必须显式二选一——bypassDebounce:true（立即卖）/ sellDebounce 三键齐全
+                // （确认窗）；引擎级缺省已退役，缺配置即拒启（normalizeSellLegDebounce
+                // 单点校验，与 validateLegs 同源）。确认窗三键首真起算时固化进 pending
+                // entry（窗口内不改门）。非卖腿携带 sellDebounce 同样拒启
+                let sellLegDebounce = null;
+                if (config.action === 'sell') {
+                    const sld = normalizeSellLegDebounce(config);
+                    if (sld.error) {
+                        throw new Error(`策略[${config.id}] ${sld.error}（T109/T263 卖腿去抖），拒绝启动`);
+                    }
+                    sellLegDebounce = sld;
+                } else {
+                    const sdNonSell = normalizeSellDebounce(config.sellDebounce);
+                    if (sdNonSell.error) {
+                        throw new Error(`策略[${config.id}] ${sdNonSell.error}（T109 卖腿确认去抖段），拒绝启动`);
+                    }
+                    if (sdNonSell.normalized != null) {
+                        throw new Error(`策略[${config.id}] 非卖腿携带 sellDebounce（T109/T263 卖腿去抖）：该字段仅卖腿可配，拒绝启动`);
+                    }
                 }
 
                 // 因子卖出过滤门（T157 2026-11-17；T157b 同日全腿化二修）：卖腿字段
@@ -425,12 +476,12 @@ class StrategyEngine {
                     // 新模型腿（无 fire 同步直调/无 preBuy 检查，narrativeRating 门在
                     // 主 condition 内）。与 narrativeCallCondition 互斥（上方 fail-fast）
                     narrativeTriggerCondition: config.narrativeTriggerCondition || null,
-                    // pumpfun 回迁批 2 卖腿机制字段（引擎侧消费：去抖分流/止损闩锁/累亏闩锁）
-                    bypassDebounce: !!config.bypassDebounce,
-                    // 卖腿确认去抖覆盖段（T109）：null=引擎级缺省（sellDebounceMs/
-                    // MinTicks/MaxWaitMs）；pending entry 首真起算时固化（消费点=
-                    // _evaluateSellPath → SellConfirmDebouncer.touch 第三参）
-                    sellDebounce: sd.normalized,
+                    // 去抖分流（两引擎 _evaluateSellPath → core/sell-debounce resolveSellLegDebounce）：
+                    // 卖腿=T263 显式配置，必有其一——立即卖（bypass=true）/ 确认窗（sellDebounce
+                    // 三键齐全）；买腿=无逐腿去抖（恒 false / null——买评估去抖是引擎级
+                    // signalDebounceMs，不在 T263 范围）
+                    bypassDebounce: sellLegDebounce ? sellLegDebounce.bypass : false,
+                    sellDebounce: sellLegDebounce ? sellLegDebounce.params : null,
                     lockTokenAfterSell: !!config.lockTokenAfterSell,
                     cumulativeLossLockPct: typeof config.cumulativeLossLockPct === 'number'
                         ? config.cumulativeLossLockPct : null,
@@ -462,10 +513,10 @@ class StrategyEngine {
                 const cardsText = strategy.cards != null
                     ? (strategy.cards === 'all' ? ' | 全清卡' : ` | ${strategy.cards}卡`) : '';
                 const cooldownText = strategy.cooldownSec != null ? ` | 冷却${strategy.cooldownSec}s` : '';
-                const sdText = strategy.sellDebounce
-                    ? ' | 卖确认覆盖(' + ['minTicks', 'debounceMs', 'maxWaitMs']
-                        .filter(k => strategy.sellDebounce[k] != null)
-                        .map(k => `${k}=${strategy.sellDebounce[k]}`).join(',') + ')' : '';
+                // T263：卖腿去抖逐腿打齐（每条卖腿必有显式配置——启动日志即核对锚）
+                const sdText = strategy.action !== 'sell' ? ''
+                    : (strategy.bypassDebounce ? ' | 去抖=立即卖'
+                        : ` | 去抖=确认窗(冻结${strategy.sellDebounce.debounceMs}ms/证据${strategy.sellDebounce.minTicks}tick/上限${strategy.sellDebounce.maxWaitMs}ms)`);
                 console.log(`✅ [${enabledText}] ${strategy.name}: ${actionText}${maxExecText} | 优先级:${strategy.priority}${cardsText}${cooldownText}${sdText}`);
                 console.log(`   条件: ${config.condition}`);
 
@@ -679,4 +730,11 @@ class StrategyEngine {
     }
 }
 
-module.exports = { StrategyEngine, normalizeSellDebounce, normalizeSignalGate, SIGNAL_GATE_BP_LEVELS };
+module.exports = {
+    StrategyEngine,
+    normalizeSellDebounce,
+    normalizeSellLegDebounce,
+    normalizeSignalGate,
+    SIGNAL_GATE_BP_LEVELS,
+    SELL_DEBOUNCE_KEYS,
+};

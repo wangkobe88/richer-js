@@ -21,9 +21,10 @@
 //   钱包注入（--executor/--reuse-wallet 两源，绝不接受明文私钥参数）→ live
 //   执行段（缺省同 config/default.json [sec].live）→ 剥回测专用 settleDelayMs:0
 //   （live 携 0 会跳过 settle 致 sender 未定值/wallet 口径退化，剥键回落 4000
-//   waitIdle 帽）→ Tier2 live ops 标准段（buySignalMaxPerToken/卖确认 5-tick/
+//   waitIdle 帽）→ Tier2 live ops 标准段（buySignalMaxPerToken/
 //   gate awaitMs+alwaysRecheck+activityExemptLevels/factorSellFilter 等——
-//   门链 enabled 不在此，归策略包）。
+//   门链 enabled 不在此，归策略包；卖确认去抖同归策略包卖腿 sellDebounce，
+//   T263 起不再注入引擎级 sellDebounceMinTicks）。
 // --mode virtual：同链剥回测段+加 virtual 段（开启实盘前同 config 冒烟用）。
 // trading_mode 陷阱断言（memory clone-script-trading-mode-trap）。
 // 只建行不启动（启动走 182 main.js start-experiment）；--dry 打印注入计划不写库。
@@ -50,7 +51,9 @@
 // _mergedWsConfig 嵌套对象整块替换，单布尔注入会顶掉 gate/memSource 子键）。══
 const LIVE_STD_WS = {
   buySignalMaxPerToken: 15,        // docs：T110 默认帽 5 会截断 15 信号阶梯
-  sellDebounceMinTicks: 5,         // 引擎缺省 0=纯时间门；丢 5-tick 双门=行为回退
+  // sellDebounceMinTicks:5 已随 T263（2026-11-29）移除——卖腿去抖是策略包卖腿的一部分
+  // （每条卖腿显式配 sellDebounce 三键/bypassDebounce），引擎级键不再生效；
+  // 原标准值（冻结 3500ms/证据 5tick/上限 120s）已烘进主包各确认窗卖腿
   cheatCheck: {
     gate: { awaitMs: 60000, alwaysRecheck: true, activityExemptLevels: ['high'] },
     memSource: { enabled: false },

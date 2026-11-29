@@ -71,7 +71,8 @@ function validateBurstCooldownSection(bc) {
  *   - 条件表达式未知因子拦截（FA/PreBuy/GMGN 三分集与 loadStrategies 同口径；
  *     语法错同样拦——parseCondition throw 视为腿非法）
  *   - narrativeTriggerCondition ∧ narrativeCallCondition 同腿互斥（C84）→ 400
- *   - sellDebounce 覆盖段（T109）仅卖腿；sellPercentage/factorSellFilter 退役字段携带即 400
+ *   - 卖腿去抖（T109 → T263）：仅卖腿；每条卖腿必须显式二选一——bypassDebounce:true（立即卖）
+ *     或 sellDebounce 三键齐全（确认窗），引擎级缺省已退役，缺配置即 400；sellPercentage/factorSellFilter 退役字段携带即 400
  *   - signalGate（T117）仅买腿、与七旧门字段互斥、recheckCondition 键域校验
  *   - buyPhase（T100）/cheatCheckCondition（CD158）仅买腿
  *   - pointType（T242 腿↔点位类型绑定）仅买腿、须为注册表内非 normal 类型 id
@@ -89,7 +90,7 @@ function validateLegs(side, legs) {
     }
     // lazy require：保持「require 本文件零依赖」的可测性；require 缓存后无重复开销
     const { ConditionEvaluator } = require('../../strategies/ConditionEvaluator');
-    const { normalizeSellDebounce, normalizeSignalGate } = require('../../strategies/StrategyEngine');
+    const { normalizeSellDebounce, normalizeSellLegDebounce, normalizeSignalGate } = require('../../strategies/StrategyEngine');
     const { getAvailableFactorIds } = require('../../trading-engine/core/FactorBuilder');
     const { PreBuyCheckService } = require('../../trading-engine/pre-check/PreBuyCheckService');
     const { GmgnRiskCheckService } = require('../../trading-engine/pre-check/GmgnRiskCheckService');
@@ -140,12 +141,19 @@ function validateLegs(side, legs) {
                 errors.push(`腿[${i}] buyPhase 非法值 ${JSON.stringify(leg.buyPhase)}（T100：仅支持 'first' | 'repeat'）`);
             }
         }
-        // 卖腿确认去抖覆盖段（T109）：仅卖腿，normalizeSellDebounce 单点校验
-        const sd = normalizeSellDebounce(leg.sellDebounce);
-        if (sd.error) {
-            errors.push(`腿[${i}] ${sd.error}（T109）`);
-        } else if (sd.normalized != null && side !== 'sell') {
-            errors.push(`腿[${i}] 非卖腿携带 sellDebounce（T109 卖腿确认去抖覆盖：该字段仅卖腿可配）`);
+        // 卖腿去抖（T109 腿级段 → T263 整腿显式配置）：仅卖腿可配，且每条卖腿必须显式
+        // 二选一——bypassDebounce:true（立即卖）/ sellDebounce 三键齐全（确认窗）；引擎级
+        // 缺省已退役，缺配置/缺键/并存即 400（normalizeSellLegDebounce 与 loadStrategies 同源）
+        if (side === 'sell') {
+            const sld = normalizeSellLegDebounce(leg);
+            if (sld.error) errors.push(`腿[${i}] ${sld.error}（T109/T263 卖腿去抖）`);
+        } else {
+            const sd = normalizeSellDebounce(leg.sellDebounce);
+            if (sd.error) {
+                errors.push(`腿[${i}] ${sd.error}（T109 卖腿确认去抖段）`);
+            } else if (sd.normalized != null) {
+                errors.push(`腿[${i}] 非卖腿携带 sellDebounce（T109/T263 卖腿去抖：该字段仅卖腿可配）`);
+            }
         }
         // 因子卖出过滤门（T157/T157b）：腿字段已退役，携带即 400
         if (leg.factorSellFilter !== undefined && leg.factorSellFilter !== null) {

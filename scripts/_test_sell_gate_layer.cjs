@@ -518,17 +518,28 @@ console.log('G. 接线源码锁');
     const BT = SRC('src/trading-engine/implementations/BacktestEngine.js');
     const AB = SRC('src/trading-engine/core/AbstractTradingEngine.js');
     const count = (s, sub) => s.split(sub).length - 1;
-    ok(count(FM, '_emitSellSignal(token, strategy, factors, tick, fsf)') === 1
-        && count(FM, '_emitSellSignal(token, strategy, factors, null, fsf)') === 1,
-        'G1 实时引擎两挂点（首评 bypass 路径 + fire 重评）把门层结果传进 _emitSellSignal');
-    ok(count(BT, '_emitSellSignal(token, strategy, factors, nowTs, tick, fsf)') === 1
-        && count(BT, '_emitSellSignal(token, strategy, factors, nowTs, null, fsf)') === 1,
+    // T263：两挂点在第 5（回测第 6）参门层产物之后多带去抖留痕尾参（旁路 {mode:'bypass'} / 确认窗 trace）
+    ok(count(FM, '_emitSellSignal(token, strategy, factors, tick, fsf, sellDebounceBypassTrace())') === 1
+        && count(FM, '_emitSellSignal(token, strategy, factors, null, fsf, trace)') === 1,
+        'G1 实时引擎两挂点（首评旁路路径 + fire 重评）把门层结果与去抖留痕传进 _emitSellSignal');
+    ok(count(BT, '_emitSellSignal(token, strategy, factors, nowTs, tick, fsf, sellDebounceBypassTrace())') === 1
+        && count(BT, '_emitSellSignal(token, strategy, factors, nowTs, null, fsf, trace)') === 1,
         'G2 回测引擎两挂点同款');
     const metaLine = 'sellPointType: sellGate.pointType, sellGateLayer: sellGate.gateLayer';
-    ok(FM.includes('async _emitSellSignal(token, strategy, factors, tick, sellGate = null)') && FM.includes(metaLine),
-        'G3 实时 _emitSellSignal：可选尾参 + signal.metadata 透传两段');
-    ok(BT.includes('async _emitSellSignal(token, strategy, factors, nowTs, tick, sellGate = null)') && BT.includes(metaLine),
-        'G4 回测 _emitSellSignal：可选尾参 + 显式 metadata 白名单透传两段');
+    const traceLine = '...(debounce ? { sellDebounce: debounce } : {})';
+    ok(FM.includes('async _emitSellSignal(token, strategy, factors, tick, sellGate = null, debounce = null)') && FM.includes(metaLine)
+        && FM.includes(traceLine),
+        'G3 实时 _emitSellSignal：可选尾参 + signal.metadata 透传两段 + T263 去抖留痕段');
+    ok(BT.includes('async _emitSellSignal(token, strategy, factors, nowTs, tick, sellGate = null, debounce = null)') && BT.includes(metaLine)
+        && BT.includes(traceLine),
+        'G4 回测 _emitSellSignal：可选尾参 + 显式 metadata 白名单透传两段 + T263 去抖留痕段');
+    // T263 源码锁：引擎级卖确认去抖缺省已退役——两引擎不再读 ws 段三键、不再有 effective 回落函数；
+    // 分流唯一出口=resolveSellLegDebounce（腿级显式配置）
+    const retiredRe = /_sellDebounceMs\b|_sellDebounceMinTicks\b|_sellDebounceMaxWaitMs\b|_effectiveSellDebounceParams|wsConfig\.sellDebounce(Ms|MinTicks|MaxWaitMs)/;
+    ok(!retiredRe.test(FM) && !retiredRe.test(BT), 'G12 T263：两引擎零引擎级卖确认去抖缺省残留（ws 三键 / 实例字段 / effective 回落函数）');
+    ok(count(FM, 'resolveSellLegDebounce(strategy)') === 1 && count(BT, 'resolveSellLegDebounce(strategy)') === 1
+        && FM.includes('this._sellConfirmDebouncer.touch(tokenAddress, tick, sd.params)') && BT.includes('this._sellConfirmDebouncer.touch(tokenAddress, tick, sd.params)'),
+        'G13 T263：两引擎卖腿分流唯一出口=resolveSellLegDebounce，touch 第三参=腿级三键');
     const evalStart = AB.indexOf('_factorSellFilterEvaluate(token, strategy, factors, nowTs) {');
     const evalEnd = AB.indexOf('async _persistFactorSellFilterSignal(', evalStart);
     const evalBody = AB.slice(evalStart, evalEnd);
@@ -578,7 +589,6 @@ console.log('H. 行为级端到端接线');
             _tokenPool: { getToken: () => tok },
             _strategyEngine: { evaluate: () => leg },
             _sellConfirmDebouncer: { clear() { calls.cleared++; }, touch() { calls.touched++; } },
-            _sellDebounceMs: 0, _sellDebounceMinTicks: 0, _sellDebounceMaxWaitMs: 120000,
             _factorSellFilterCfg: cfg,
             _emitSellSignal: async (...a) => { calls.emitted.push(a); return { success: true }; },
         });
@@ -591,7 +601,6 @@ console.log('H. 行为级端到端接线');
             _experimentId: 't', logger: silent, _sellingTokens: new Set(), _buyingTokens: new Set(),
             _strategyEngine: { evaluate: () => leg },
             _sellConfirmDebouncer: { clear() { calls.cleared++; }, touch() { calls.touched++; } },
-            _sellDebounceMs: 0, _sellDebounceMinTicks: 0, _sellDebounceMaxWaitMs: 120000,
             _factorSellFilterCfg: cfg,
             _emitSellSignal: async (...a) => { calls.emitted.push(a); return { success: true }; },
         });
@@ -611,9 +620,10 @@ console.log('H. 行为级端到端接线');
         const { eng, calls } = mkLive(CFG);
         await eng._evaluateSellPath('0xt', passF, tick);
         const a = calls.emitted[0];
-        ok(a && a.length === 5 && a[0] === tok && a[1] === leg && a[2] === passF && a[3] === tick
-            && a[4] && a[4].gateLayer && a[4].gateLayer.pass === true && a[4].pointType.type === 'high_cap',
-            'H2 实时首评放行：_emitSellSignal(token, strategy, factors, tick, 门层产物)');
+        ok(a && a.length === 6 && a[0] === tok && a[1] === leg && a[2] === passF && a[3] === tick
+            && a[4] && a[4].gateLayer && a[4].gateLayer.pass === true && a[4].pointType.type === 'high_cap'
+            && a[5] && a[5].mode === 'bypass',
+            'H2 实时首评放行：_emitSellSignal(token, strategy, factors, tick, 门层产物, 去抖留痕{mode:bypass})');
     }
     // H3 实时：fire 重评放行 → 第 5 参同款
     {
@@ -639,8 +649,8 @@ console.log('H. 行为级端到端接线');
             'H5a 回测首评被拦：清确认窗，不进卖漏斗');
         await eng._evaluateSellPath(tok, passF, tick);
         let a = calls.emitted[0];
-        ok(a && a.length === 6 && a[3] === 1000 && a[4] === tick && a[5] && a[5].gateLayer.pass === true,
-            'H5b 回测首评放行：_emitSellSignal(token, strategy, factors, nowTs, tick, 门层产物)');
+        ok(a && a.length === 7 && a[3] === 1000 && a[4] === tick && a[5] && a[5].gateLayer.pass === true && a[6] && a[6].mode === 'bypass',
+            'H5b 回测首评放行：_emitSellSignal(token, strategy, factors, nowTs, tick, 门层产物, 去抖留痕{mode:bypass})');
         await eng._reconfirmAndSell(tok, passF, 2500);
         a = calls.emitted[1];
         ok(a[3] === 2500 && a[4] === null && a[5] && a[5].gateLayer && a[5].gateLayer.sellPointType.type === 'high_cap',

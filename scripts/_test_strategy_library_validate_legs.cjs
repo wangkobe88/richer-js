@@ -38,9 +38,10 @@ check('前置：preBuy 键集含 narrativeRating（键集捕获健康）',
 // ═══ A. 合法腿集合 ═══
 console.log('A. 合法腿集合');
 {
+  // T263：卖腿必须显式配置去抖（无引擎级缺省）——合法夹具带 bypassDebounce
   const r = validateLegs('sell', [
-    { condition: 'profitPercent >= 20', cards: 1 },
-    { condition: 'profitPercent >= 60 OR profitPercent IS NULL', cards: 'all' },
+    { condition: 'profitPercent >= 20', cards: 1, bypassDebounce: true },
+    { condition: 'profitPercent >= 60 OR profitPercent IS NULL', cards: 'all', bypassDebounce: true },
   ]);
   check('合法卖腿集合（含 cards）', r, { valid: true, errors: [] });
 
@@ -66,7 +67,7 @@ console.log('B. 形状校验');
   check('缺 condition 拒', validateLegs('sell', [{ priority: 1 }]).errors[0], '腿[0]缺少 condition');
   check('condition 空串拒', validateLegs('sell', [{ condition: '  ' }]).valid, false);
   check('多错误聚合（两腿各一错）', validateLegs('sell', [
-    { priority: 1, cards: 1 }, { condition: '  ', cards: 1 },
+    { priority: 1, cards: 1, bypassDebounce: true }, { condition: '  ', cards: 1, bypassDebounce: true },
   ]).errors.length, 2);
 }
 
@@ -130,7 +131,7 @@ console.log('E. 错配放行（引擎「携带不生效」语义）');
     { condition: 'profitPercent >= 20', sellPercentage: 0.5, bypassDebounce: true },
   ]).valid, true);
   check('卖腿带买侧字段放行', validateLegs('sell', [
-    { condition: 'profitPercent >= 20', cards: 1, preBuyCheckCondition: 'narrativeRating == 2' },
+    { condition: 'profitPercent >= 20', cards: 1, bypassDebounce: true, preBuyCheckCondition: 'narrativeRating == 2' },
   ]).valid, true);
 }
 
@@ -138,13 +139,13 @@ console.log('E. 错配放行（引擎「携带不生效」语义）');
 console.log('F. groups 字段不再报错（存量库条目须能重新保存）');
 {
   check('腿带任意 groups 字符串放行（不再解析校验）', validateLegs('sell', [
-    { condition: 'profitPercent >= 20', cards: 1, groups: 'cycle==3' },
+    { condition: 'profitPercent >= 20', cards: 1, bypassDebounce: true, groups: 'cycle==3' },
   ]).valid, true);
   check('腿带非法形态 groups 也放行（解析器已删，入库层零耦合）', validateLegs('sell', [
-    { condition: 'profitPercent >= 20', cards: 1, groups: 'not_a_var == 1' },
+    { condition: 'profitPercent >= 20', cards: 1, bypassDebounce: true, groups: 'not_a_var == 1' },
   ]).valid, true);
   check('腿带 cycle 数字字段放行（legacy 字段透传由引擎 fail-fast 管）', validateLegs('sell', [
-    { condition: 'profitPercent >= 20', cards: 1, cycle: 3 },
+    { condition: 'profitPercent >= 20', cards: 1, bypassDebounce: true, cycle: 3 },
   ]).valid, true);
 }
 
@@ -158,10 +159,10 @@ console.log('G. 卖腿 sizing 退役（sellPercentage 拒 / cards 必配）');
     { condition: 'profitPercent >= 20' },
   ]).errors.some(e => e.includes('cards')), true);
   check("卖腿 cards='all' 合法", validateLegs('sell', [
-    { condition: 'profitPercent >= 20', cards: 'all' },
+    { condition: 'profitPercent >= 20', cards: 'all', bypassDebounce: true },
   ]).valid, true);
   check('卖腿 cards 整数 ≥1 合法', validateLegs('sell', [
-    { condition: 'profitPercent >= 20', cards: 2 },
+    { condition: 'profitPercent >= 20', cards: 2, bypassDebounce: true },
   ]).valid, true);
   check('卖腿 cards 小数拒', validateLegs('sell', [
     { condition: 'profitPercent >= 20', cards: 1.5 },
@@ -237,7 +238,7 @@ console.log('I. pointType 腿↔类型绑定（T242 实验级点位类型激活�
     { condition: 'profitPercent >= 20', cards: 1, pointType: 'steady_trend_climb' },
   ]).errors.some((e) => e.includes('仅买腿')), true);
 
-  const mk = (modules, buyLegs) => ({ buyLegs, sellLegs: [{ priority: 2, cards: 'all', condition: 'profitPercent <= -40' }], ...(modules ? { modules } : {}) });
+  const mk = (modules, buyLegs) => ({ buyLegs, sellLegs: [{ priority: 2, cards: 'all', bypassDebounce: true, condition: 'profitPercent <= -40' }], ...(modules ? { modules } : {}) });
   check('validatePack：绑定 + 启用 pointType 模块通过', validatePack(mk({ pointType: 'v1' }, [
     { condition: 'tradeCount >= 8', pointType: 'steady_trend_climb' },
   ])).valid, true);
@@ -250,6 +251,30 @@ console.log('I. pointType 腿↔类型绑定（T242 实验级点位类型激活�
   check('validatePack：无绑定的包不受该规则影响（无模块照常合法）', validatePack(mk(null, [
     { condition: 'tradeCount >= 8' },
   ])).valid, true);
+}
+
+// ═══ H. T263 卖腿去抖（卖出策略的一部分：每条卖腿显式二选一，无引擎级缺省）═══
+console.log('H. T263 卖腿去抖入库校验（缺配置 / 缺键 / 并存 → 400；与引擎 loadStrategies 同源）');
+{
+  const errs = (leg) => validateLegs('sell', [{ condition: 'profitPercent >= 20', cards: 'all', ...leg }]).errors;
+  const base = { condition: 'profitPercent >= 20', cards: 'all' };
+  check('未配置去抖 → 400（文案点名 T263 与二选一）', errs({}).some((e) => e.includes('卖腿未配置去抖') && e.includes('T263') && e.includes('bypassDebounce:true') && e.includes('sellDebounce')), true);
+  check('空段 {} → 400（等价未配置）', errs({ sellDebounce: {} }).some((e) => e.includes('卖腿未配置去抖')), true);
+  check('部分段 {minTicks:8} → 400（点名缺 debounceMs/maxWaitMs；不再回落引擎级缺省）', errs({ sellDebounce: { minTicks: 8 } }).some((e) => e.includes('三键须齐全') && e.includes('缺：debounceMs/maxWaitMs')), true);
+  check('部分段 {minTicks:2,debounceMs:2000} → 400（缺 maxWaitMs）', errs({ sellDebounce: { minTicks: 2, debounceMs: 2000 } }).some((e) => e.includes('缺：maxWaitMs')), true);
+  check('null 值键=缺键 → 400', errs({ sellDebounce: { debounceMs: null, minTicks: 5, maxWaitMs: 120000 } }).some((e) => e.includes('缺：debounceMs')), true);
+  check('三键齐全 → 放行', validateLegs('sell', [{ ...base, sellDebounce: { debounceMs: 3500, minTicks: 5, maxWaitMs: 120000 } }]).valid, true);
+  check('三键齐全（UI 字符串数值归 Number）→ 放行', validateLegs('sell', [{ ...base, sellDebounce: { debounceMs: '3500', minTicks: '5', maxWaitMs: '120000' } }]).valid, true);
+  check('纯时间窗（minTicks 0）三键齐全 → 放行', validateLegs('sell', [{ ...base, sellDebounce: { debounceMs: 2000, minTicks: 0, maxWaitMs: 120000 } }]).valid, true);
+  check('冻结时间 0 → 400（不冻结=立即卖请用 bypassDebounce）', errs({ sellDebounce: { debounceMs: 0, minTicks: 0, maxWaitMs: 0 } }).some((e) => e.includes('冻结时间须 >0')), true);
+  check('旁路 + sellDebounce 并存 → 400（互斥）', errs({ bypassDebounce: true, sellDebounce: { debounceMs: 3500, minTicks: 5, maxWaitMs: 120000 } }).some((e) => e.includes('互斥')), true);
+  check('旁路 + 空段 {} → 放行（空段=未配置段，不构成并存）', validateLegs('sell', [{ ...base, bypassDebounce: true, sellDebounce: {} }]).valid, true);
+  check('bypassDebounce:false + 无段 → 400（false 不是配置）', errs({ bypassDebounce: false }).some((e) => e.includes('卖腿未配置去抖')), true);
+  check('未知键 → 400', errs({ sellDebounce: { debounceMs: 3500, minTicks: 5, maxWaitMs: 120000, foo: 1 } }).some((e) => e.includes('未知键')), true);
+  check('越界值 → 400（minTicks 小数 / debounceMs 越 600000）', errs({ sellDebounce: { debounceMs: 3500, minTicks: 1.5, maxWaitMs: 120000 } }).some((e) => e.includes('非法值'))
+    && errs({ sellDebounce: { debounceMs: 600001, minTicks: 5, maxWaitMs: 120000 } }).some((e) => e.includes('非法值')), true);
+  check('两条卖腿都未配置 → 两条错误都点名（一次打齐）', validateLegs('sell', [{ ...base }, { ...base, priority: 2 }]).errors.filter((e) => e.includes('卖腿未配置去抖')).length, 2);
+  check('买腿携带 sellDebounce（即便三键齐全）→ 400（仅卖腿可配）', validateLegs('buy', [{ condition: 'x >= 1', sellDebounce: { debounceMs: 3500, minTicks: 5, maxWaitMs: 120000 } }]).errors.some((e) => e.includes('非卖腿携带 sellDebounce')), true);
 }
 
 console.log(`\n结果: ${pass} 通过, ${fail} 失败`);

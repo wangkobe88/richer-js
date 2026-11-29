@@ -58,6 +58,7 @@ global.localStorage = { getItem: () => null, setItem() {}, removeItem() {} };
 global.setInterval = () => 0; global.clearInterval = () => {};
 
 // eslint-disable-next-line no-eval
+global.SellDebounce = require('../src/web/static/js/sell_debounce.js'); // T263：模板先挂的卖腿去抖口径模块（真实浏览器同款）
 eval(src); // 尾部 window.experimentSignals = new ExperimentSignals()
 const inst = global.experimentSignals;
 if (!inst) { console.error('❌ 页面实例未创建'); process.exit(1); }

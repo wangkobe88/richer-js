@@ -119,7 +119,7 @@ console.log('A. 引擎注入段真身（源码提取 eval + 真 StrategyEngine A
   {
     const se = mkEngineWithLegs([
       { action: 'buy', condition: BUY_LEG },
-      { action: 'sell', condition: 'age >= 1 AND age <= 2 AND profitPercent > 30' },
+      { action: 'sell', bypassDebounce: true /* T263：卖腿须显式配置去抖（本测不涉去抖→立即卖） */, condition: 'age >= 1 AND age <= 2 AND profitPercent > 30' },
     ]);
     const fa = mkFaStub();
     runInjectionSeg({ wsCfg: {}, strategyEngine: se, faStub: fa });

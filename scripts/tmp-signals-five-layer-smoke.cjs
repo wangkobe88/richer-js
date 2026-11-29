@@ -50,6 +50,7 @@ global.requestAnimationFrame = (fn) => setTimeout(fn, 0);
 global.localStorage = { getItem: () => null, setItem() {}, removeItem() {} };
 global.setInterval = () => 0; global.clearInterval = () => {};
 
+global.SellDebounce = require('../src/web/static/js/sell_debounce.js'); // T263：模板先挂的卖腿去抖口径模块（真实浏览器同款）
 eval(src); // 尾部 window.experimentSignals = new ExperimentSignals()（constructor 纯赋值）
 const inst = global.experimentSignals;
 if (!inst) { console.error('❌ 实例未创建'); process.exit(1); }

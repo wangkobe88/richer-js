@@ -2,6 +2,11 @@
 /**
  * pumpfun 回迁批 2 卖腿机制测试（零 DB）
  *
+ * 0) T263（2026-11-29 用户裁定「每一个卖腿都要有自己的 debounce 策略跟冻结时间，都得配置，全部作为
+ *    卖出策略的一部分」）：卖腿去抖=腿级显式二选一（bypassDebounce 立即卖 / sellDebounce 三键齐全），
+ *    引擎级缺省退役——装载归一化 / 拒启矩阵 / validateLegs 同口径。引擎分流与留痕的端到端在
+ *    _test_sell_debounce_leg_config.cjs。本文件下半的 SellConfirmDebouncer 类级单测（构造缺省 /
+ *    腿级 legOpts 逐键回落）保留=通用机制类的既有语义，引擎不再依赖其回落（每次 touch 必带三键）。
  * 1) SellConfirmDebouncer 单测（real/virtual 双模式）：
  *    首真起计不重置 / advance 到期 fire（携带首真 tick）/ clear 取消 /
  *    多 token 独立起算 / debounceMs<=0 touch 即 fire
@@ -233,7 +238,9 @@ function testStrategyEnginePassthrough() {
         strategies: [
             { id: 'sell_0_10', name: '趋势失去', action: 'sell', condition: 'profitPercent < -20', priority: 10,
               bypassDebounce: true, lockTokenAfterSell: false, cumulativeLossLockPct: -30 },
+            // T263：卖腿去抖必须显式配置（无引擎级缺省）——非旁路卖腿带确认窗三键
             { id: 'sell_1_20', name: '止损', action: 'sell', condition: 'profitPercent < -50', priority: 20,
+              sellDebounce: { debounceMs: 2000, minTicks: 2, maxWaitMs: 60000 },
               lockTokenAfterSell: true, cumulativeLossLockPct: 'bad-value' },
             { id: 'buy_0_5', name: '买入', action: 'buy', condition: 'earlyReturn > 80', priority: 5 },
         ],
@@ -244,9 +251,10 @@ function testStrategyEnginePassthrough() {
         '策略透传：数值字段原样（bypass=true/lock=false/cumLock=-30）',
         { b: s0.bypassDebounce, l: s0.lockTokenAfterSell, c: s0.cumulativeLossLockPct });
     const s1 = se.getStrategy('sell_1_20');
-    ok(s1.bypassDebounce === false && s1.lockTokenAfterSell === true && s1.cumulativeLossLockPct === null,
-        '策略透传：非数值 cumulativeLossLockPct → null；布尔缺省 false',
-        { b: s1.bypassDebounce, l: s1.lockTokenAfterSell, c: s1.cumulativeLossLockPct });
+    ok(s1.bypassDebounce === false && s1.lockTokenAfterSell === true && s1.cumulativeLossLockPct === null
+        && JSON.stringify(s1.sellDebounce) === JSON.stringify({ debounceMs: 2000, minTicks: 2, maxWaitMs: 60000 }),
+        '策略透传：非数值 cumulativeLossLockPct → null；确认窗腿 bypass=false + sellDebounce 三键原样（T263）',
+        { b: s1.bypassDebounce, l: s1.lockTokenAfterSell, c: s1.cumulativeLossLockPct, sd: s1.sellDebounce });
     const b0 = se.getStrategy('buy_0_5');
     ok(b0.bypassDebounce === false && b0.lockTokenAfterSell === false && b0.cumulativeLossLockPct === null,
         '策略透传：未配置腿缺省 false/false/null',
@@ -504,23 +512,43 @@ async function testLegOverrideReal() {
 function testStrategyEngineSellDebounce() {
     const { StrategyEngine } = require(path.join(ROOT, 'src/strategies/StrategyEngine'));
 
-    // 合法装载 + 归一化（字符串数字归 Number；null 值键剔除；空段=null 等价未配）
+    // T263 合法装载 + 归一化：三键齐全才合法（字符串数字归 Number；键序归一 debounceMs/minTicks/maxWaitMs）
     const se = new StrategyEngine({
         strategies: [
             { id: 'sell_p2', name: '止损', action: 'sell', condition: 'profitPercent <= -35', priority: 2,
-              cards: 'all', sellDebounce: { minTicks: '8', debounceMs: null } },
-            { id: 'sell_plain', name: '默认腿', action: 'sell', condition: 'profitPercent >= 50', priority: 3,
-              cards: 'all', sellDebounce: {} },
+              cards: 'all', sellDebounce: { minTicks: '8', debounceMs: '3500', maxWaitMs: '120000' } },
+            { id: 'sell_bypass', name: '旁路腿', action: 'sell', condition: 'profitPercent >= 50', priority: 3,
+              cards: 'all', bypassDebounce: true },
         ],
     });
     const p2 = se.getStrategy('sell_p2');
-    ok(p2.sellDebounce && p2.sellDebounce.minTicks === 8 && !('debounceMs' in p2.sellDebounce),
-        'sellDebounce 装载：字符串归 Number + null 值键剔除',
+    ok(p2.sellDebounce && JSON.stringify(p2.sellDebounce) === JSON.stringify({ debounceMs: 3500, minTicks: 8, maxWaitMs: 120000 })
+        && Object.keys(p2.sellDebounce).join() === 'debounceMs,minTicks,maxWaitMs' && p2.bypassDebounce === false,
+        'sellDebounce 装载：三键齐全，字符串归 Number，键序归一（T263）',
         p2.sellDebounce);
-    ok(se.getStrategy('sell_plain').sellDebounce === null,
-        'sellDebounce 装载：空段 {} → null（等价未配，引擎级缺省）',
-        se.getStrategy('sell_plain').sellDebounce);
+    const by = se.getStrategy('sell_bypass');
+    ok(by.bypassDebounce === true && by.sellDebounce === null,
+        '旁路腿装载：bypassDebounce=true、sellDebounce=null',
+        { b: by.bypassDebounce, sd: by.sellDebounce });
 
+    // T263 拒启形状：部分段 / 空段 / 未配置 / 并存 / 冻结 0——T109 时代「缺键回落引擎级缺省」已退役
+    const base = { id: 'sell_t263', name: 'T263 夹具', action: 'sell', condition: 'profitPercent > 0', priority: 1, cards: 'all' };
+    const t263 = [
+        [{ ...base, sellDebounce: { minTicks: 5 } }, '三键须齐全', '缺：debounceMs/maxWaitMs'],
+        [{ ...base, sellDebounce: { minTicks: 2, debounceMs: 2000 } }, '三键须齐全', '缺：maxWaitMs'],
+        [{ ...base, sellDebounce: { debounceMs: 3500, minTicks: null, maxWaitMs: 120000 } }, '三键须齐全', '缺：minTicks'],
+        [{ ...base, sellDebounce: {} }, '卖腿未配置去抖', 'T263'],
+        [{ ...base }, '卖腿未配置去抖', '无引擎级缺省'],
+        [{ ...base, bypassDebounce: false }, '卖腿未配置去抖', ''],
+        [{ ...base, bypassDebounce: true, sellDebounce: { debounceMs: 3500, minTicks: 5, maxWaitMs: 120000 } }, '互斥', 'bypassDebounce'],
+        [{ ...base, sellDebounce: { debounceMs: 0, minTicks: 0, maxWaitMs: 0 } }, '冻结时间须 >0', 'bypassDebounce:true'],
+    ];
+    for (const [leg, needle, needle2] of t263) {
+        let threw = null;
+        try { new StrategyEngine({ strategies: [leg] }); } catch (e) { threw = e.message; }
+        ok(!!threw && threw.includes(needle) && threw.includes(needle2) && threw.includes('拒绝启动'),
+            `T263 拒启：${JSON.stringify({ b: leg.bypassDebounce, sd: leg.sellDebounce })}`, threw);
+    }
     // 拒启形状（buyPhase T100 同款 fail-fast）
     const rejects = [
         [{ id: 'b1', name: '买', action: 'buy', condition: 'profitPercent > 0', priority: 1,
@@ -545,11 +573,13 @@ function testStrategyEngineSellDebounce() {
     // validateLegs 同口径（web 入库 400；与引擎 loadStrategies 共享 normalizeSellDebounce）
     const { validateLegs } = require(path.join(ROOT, 'src/web/services/StrategyLibraryService'));
     const okSell = validateLegs('sell', [
-        { condition: 'profitPercent <= -35', priority: 2, cards: 'all', sellDebounce: { minTicks: 8 } },
+        { condition: 'profitPercent <= -35', priority: 2, cards: 'all', sellDebounce: { minTicks: 8, debounceMs: 3500, maxWaitMs: 120000 } },
     ]);
-    ok(okSell.valid, 'validateLegs：合法 sellDebounce 段放行', okSell.errors);
+    ok(okSell.valid, 'validateLegs：三键齐全 sellDebounce 段放行（T263）', okSell.errors);
     const badCases = [
         ['sell', [{ condition: 'profitPercent <= -35', priority: 2, cards: 'all', sellDebounce: { minTicks: 9999 } }], 'minTicks 越界'],
+        ['sell', [{ condition: 'profitPercent <= -35', priority: 2, cards: 'all', sellDebounce: { minTicks: 8 } }], 'T263 部分段'],
+        ['sell', [{ condition: 'profitPercent <= -35', priority: 2, cards: 'all' }], 'T263 未配置'],
         ['buy', [{ condition: 'profitPercent > 0', priority: 1, sellDebounce: { minTicks: 5 } }], '非卖腿携带'],
         ['sell', [{ condition: 'profitPercent > 0', priority: 1, cards: 'all', sellDebounce: { foo: 1 } }], '未知键'],
     ];

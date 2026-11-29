@@ -72,7 +72,8 @@ console.log('A. bt→live 转换链');
   ok('剥段留痕', changes.some(c => c.includes('剥 backtest 段')) && changes.some(c => c.includes('settleDelayMs')));
   // Tier2 ops 全套逐键（T202：无门链 enabled / 无 stallClose / 无 burstCooldown）
   ok('buySignalMaxPerToken=15（防阶梯截断）', out.fourmemeWs.buySignalMaxPerToken === 15);
-  ok('sellDebounceMinTicks=5（5-tick 卖确认门）', out.fourmemeWs.sellDebounceMinTicks === 5);
+  ok('T263：不再注入引擎级 sellDebounceMinTicks（卖腿去抖归策略包卖腿 sellDebounce/bypassDebounce）',
+    out.fourmemeWs.sellDebounceMinTicks === undefined && !('sellDebounceMinTicks' in LIVE_STD_WS));
   ok('cheatCheck.gate.awaitMs=60000 + alwaysRecheck=true + activityExemptLevels=[high]',
     out.fourmemeWs.cheatCheck.gate.awaitMs === 60000 && out.fourmemeWs.cheatCheck.gate.alwaysRecheck === true &&
     JSON.stringify(out.fourmemeWs.cheatCheck.gate.activityExemptLevels) === '["high"]');

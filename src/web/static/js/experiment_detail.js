@@ -1003,6 +1003,7 @@ class ExperimentDetail {
       mechBits.push(def.burstCooldown != null ? '冷盘卖出 on' : '冷盘卖出 off');
       box.innerHTML = `
         <p class="mb-1">${mechBits.join(' ｜ ')}（当前库 v${result.data.version}${strategyResolved && result.data.version !== strategyResolved.version ? '，实验启动时解析的是 v' + strategyResolved.version : ''}）</p>
+        ${this._packSellLegsHtml(def.sellLegs)}
         <details>
           <summary class="cursor-pointer text-gray-500">包 definition 全文（买${(def.buyLegs || []).length}/卖${(def.sellLegs || []).length} 腿）</summary>
           <pre class="mt-1 max-h-96 overflow-auto whitespace-pre-wrap">${JSON.stringify(def, null, 1).replace(/</g, '&lt;')}</pre>
@@ -1011,6 +1012,76 @@ class ExperimentDetail {
       const box = document.getElementById('pack-def-box');
       if (box) box.textContent = `包详情加载失败: ${e.message}（引用与审计信息见上）`;
     }
+  }
+
+  /**
+   * T263 卖腿一览（2026-11-29 用户裁定「每一个卖腿都要有自己的 debounce 策略跟冻结时间，都得配置，
+   * 全部作为卖出策略的一部分」+「debounce 信息需要在各个页面展示清楚」）：每条卖腿一行，「去抖」列
+   * 恒在场（立即卖 / 确认窗 冻结时间·证据 tick·等待上限）。腿取自**当前库版**——包在实验启动后
+   * 改过版时上方已注记版本差（库不存历史版）。口径模块 sell_debounce.js 未加载=显式提示不缺列。
+   * @param {Array<Object>} sellLegs - 包 definition.sellLegs
+   * @returns {string}
+   */
+  _packSellLegsHtml(sellLegs) {
+    const esc = (s) => this._escapeHtml(String(s == null ? '' : s));
+    const SD = typeof SellDebounce !== 'undefined' ? SellDebounce : null;
+    const legs = Array.isArray(sellLegs) ? sellLegs : [];
+    const cell = (cls, inner) => `<td class="px-2 py-1 text-xs align-top ${cls}">${inner}</td>`;
+    const dbCell = (l) => {
+      if (!SD) return cell('text-amber-700', '⚠ 口径模块未加载（sell_debounce.js）');
+      const d = SD.describe(l);
+      const tone = d.state === 'invalid' ? 'text-amber-700 font-medium' : (d.state === 'bypass' ? 'text-gray-700' : 'text-blue-800');
+      return cell(`${tone} whitespace-nowrap`, `<span title="${esc(d.title)}">${esc(d.text)}</span>`);
+    };
+    const body = legs.map((l, i) => {
+      const name = l && l.name ? esc(l.name) : `卖出腿 #${i + 1}`;
+      const lib = l && l.id ? ` <code class="text-gray-400 text-[11px]">${esc(l.id)}</code>` : '';
+      const posId = `sell_${i}_${(l && l.priority) || 0}`;
+      return `<tr>${cell('text-gray-400 whitespace-nowrap text-right', String(i + 1))}${cell('', `${name}${lib}<div class="text-gray-400 text-[11px] whitespace-nowrap">信号腿 id <code>${posId}</code></div>`)}`
+        + cell('text-gray-700 whitespace-nowrap', String((l && l.priority) ?? '-')) + cell('text-gray-700 whitespace-nowrap', esc(l && l.cards != null ? l.cards : '-'))
+        + dbCell(l) + cell('font-mono break-all text-gray-600', esc(l && l.condition)) + '</tr>';
+    }).join('');
+    let summary = '';
+    let warn = '';
+    if (SD) {
+      const sm = SD.summarize(legs);
+      const groups = sm.groups.map((g) => `${esc(g.label)} ×${g.n}`).join(' ｜ ');
+      summary = `<div class="text-xs text-gray-700 mb-1"><span class="font-medium">卖腿去抖（策略的一部分）：</span>立即卖 ×${sm.bypass}`
+        + (groups ? ` ｜ 确认窗 ×${sm.window}（${groups}）` : '') + '</div>';
+      if (sm.invalid > 0) {
+        warn = `<div class="text-xs text-amber-700 mb-1">⚠ ${sm.invalid} 条卖腿未按新口径显式配置去抖——引用本包当前版本的<b>新启动</b>实验会被引擎拒启（运行中/已完成实验不受影响）</div>`;
+      }
+    }
+    return `
+      <div class="mt-2 mb-2">
+        <div class="text-xs font-semibold text-gray-700 mb-1">📉 卖出腿一览（${legs.length} 腿）</div>
+        ${summary}${warn}
+        <div class="overflow-x-auto"><table class="w-full border border-gray-200 bg-white">
+          <thead><tr class="bg-gray-50 text-xs text-gray-600 text-left">
+            <th class="px-2 py-1 whitespace-nowrap text-right">#</th><th class="px-2 py-1">卖腿</th><th class="px-2 py-1 whitespace-nowrap">优先级</th><th class="px-2 py-1 whitespace-nowrap">卡牌</th><th class="px-2 py-1">⏱ 去抖</th><th class="px-2 py-1">触发条件</th>
+          </tr></thead>
+          <tbody>${body}</tbody>
+        </table></div>
+      </div>`;
+  }
+
+  /**
+   * T263 卖腿去抖徽章（旧内嵌腿形状的策略卡——T202 前实验；包引用形状走 _packSellLegsHtml）：
+   * 每条卖腿恒出一个「⏱ 去抖」徽章。腿满足新口径（显式二选一）按新口径文案；不满足=旧口径
+   * （T109 腿级逐键覆盖 + 实验级缺省）如实标旧口径，不拿新规则文案冒充。
+   * @param {Object} leg - 卖腿配置
+   * @returns {string}
+   */
+  _legDebounceBadgeHtml(leg) {
+    const SD = typeof SellDebounce !== 'undefined' ? SellDebounce : null;
+    const esc = (s) => this._escapeHtml(String(s == null ? '' : s));
+    if (!SD) return '<span class="text-xs px-2 py-0.5 rounded-full bg-amber-100 text-amber-700 font-medium" title="sell_debounce.js 未加载">⏱ 去抖：口径模块未加载</span>';
+    const d = SD.describe(leg);
+    const badge = (cls, text, title) => `<span class="text-xs px-2 py-0.5 rounded-full ${cls} font-medium" title="${esc(title)}">${esc(text)}</span>`;
+    if (d.state === 'bypass') return badge('bg-gray-200 text-gray-800', '⏱ 去抖：立即卖（旁路）', d.title);
+    if (d.state === 'window') return badge('bg-blue-100 text-blue-800', `⏱ 去抖：${d.text.replace(/^⏱ /, '')}`, d.title);
+    return badge('bg-amber-100 text-amber-700', `⏱ 去抖：旧口径（腿级 ${JSON.stringify((leg && leg.sellDebounce) || {})} + 实验级缺省）`,
+      '该实验腿未按新口径显式配置去抖（T263 前旧内嵌腿形状：腿级逐键覆盖、缺键回落实验级缺省）');
   }
 
   /**
@@ -1071,6 +1142,7 @@ class ExperimentDetail {
             ${strategy.sellDebounce && strategy.sellDebounce.minTicks != null ? `<span class="text-xs px-2 py-0.5 rounded-full bg-amber-100 text-amber-700 font-medium">卖确认≥${strategy.sellDebounce.minTicks}tick</span>` : ''}
             ${strategy.sellDebounce && strategy.sellDebounce.debounceMs != null ? `<span class="text-xs px-2 py-0.5 rounded-full bg-amber-100 text-amber-700 font-medium">确认窗${strategy.sellDebounce.debounceMs}ms</span>` : ''}
             ${strategy.sellDebounce && strategy.sellDebounce.maxWaitMs != null ? `<span class="text-xs px-2 py-0.5 rounded-full bg-amber-100 text-amber-700 font-medium">确认帽${strategy.sellDebounce.maxWaitMs}ms</span>` : ''}
+            ${isBuy ? '' : this._legDebounceBadgeHtml(strategy)}
             ${strategy.maxExecutions ? `<span class="text-xs text-gray-600">最多执行: ${strategy.maxExecutions}次</span>` : '<span class="text-xs text-gray-600">无限执行</span>'}
           </div>
         </div>

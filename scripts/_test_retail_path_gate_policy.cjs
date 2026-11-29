@@ -89,7 +89,8 @@ console.log('C. validatePack gatePolicy 退役（T216 迁 modules.pointType）')
 {
   const mk = (gp) => ({
     buyLegs: [{ action: 'buy', condition: 'tokenAgeSec >= 15', cards: 1 }],
-    sellLegs: [{ action: 'sell', condition: 'profitPercent > 100', cards: 'all' }],
+    // T263：卖腿必须显式配置去抖（本测不涉去抖→立即卖）
+    sellLegs: [{ action: 'sell', condition: 'profitPercent > 100', cards: 'all', bypassDebounce: true }],
     ...(gp ? { gatePolicy: gp } : {}),
   });
   check('C1 无 gatePolicy=合法（现状包不受影响）', () => assert.strictEqual(validatePack(mk(null)).valid, true));

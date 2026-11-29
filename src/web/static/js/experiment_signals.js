@@ -179,6 +179,9 @@ const SELL_HARD_EXIT_LABELS = {
   stopLossPrice: '引擎级价格止损', stopLossTime: '引擎级时间止损', graduationSell: '毕业全清',
   cheatExit: '作弊盘清仓', burstCooldown: 'burst 承接冷盘清仓', force_sell: '回测收尾强平',
 };
+// T263 卖腿去抖口径（/static/js/sell_debounce.js，UMD：腿 → 描述 / 留痕 → 文案；规则是服务端
+// normalizeSellLegDebounce 的镜像，单测对锁）。未加载=null——卖信号卡去抖行显式提示，不静默缺行
+const SellDebounceInfo = typeof SellDebounce !== 'undefined' ? SellDebounce : null;
 // 档位词 → 配色（none/mid 灰 · weak/noticeable/low 浅黄 · moderate/high amber · strong/dominant/ultra 红）
 function gateBucketClass(bucket) {
   const b = String(bucket || '');
@@ -5212,6 +5215,9 @@ class ExperimentSignals {
       const hardExitLabel = (!sellGateInfo && Object.prototype.hasOwnProperty.call(SELL_HARD_EXIT_LABELS, String(strategyId || '')))
         ? SELL_HARD_EXIT_LABELS[String(strategyId)] : null;
       const sellChainHtml = this._sellChainHtml({ strategyId, gl: sellGateInfo, st: sellTypeInfo, hardExit: hardExitLabel, signal, isBlocked });
+      // T263 去抖行：卖腿去抖=卖出策略的一部分（腿配置 + 本信号实际冻结）
+      const sellDebounceHtml = this._sellDebounceRowHtml({ strategyId, metadata, isManualTrade: sellIsManualTrade,
+        hardExit: hardExitLabel, legHit: !!sellCondition && !sellLegMiss });
       const sellTypeCardHtml = (sellGateInfo && sellTypeInfo) ? this._sellTypeCardHtml(sellTypeInfo, sellGateInfo, metadata) : '';
       const sellGateHtml = sellGateInfo ? this._sellGateCardHtml(sellGateInfo) : '';
       const sellBadge = tradeResult.trade && tradeResult.trade.success
@@ -5229,6 +5235,7 @@ class ExperimentSignals {
             ${sellBadge}
           </div>
           ${sellChainHtml}
+          ${sellDebounceHtml}
           ${sellTypeCardHtml}
           ${sellStrategyConfigHtml}
           ${sellGateHtml}
@@ -5734,6 +5741,78 @@ class ExperimentSignals {
             ${unclassified.length ? `<div class="mt-1 text-xs text-amber-300">⚠ 未归类的门：${unclassified.map((row) => this._escapeHtml(row.id)).join(', ')}（分类表未登记）</div>` : ''}
           </div>
           `;
+  }
+
+  /**
+   * T263 卖信号去抖行——卖腿去抖是卖出策略的一部分（2026-11-29 用户裁定「每一个卖腿都要有自己的
+   * debounce 策略跟冻结时间，都得配置，全部作为卖出策略的一部分」+「debounce 信息需要在各个页面
+   * 展示清楚，也包括信号页面」）。两段事实，来源分开、不互相冒充：
+   *   ① 腿配置（当前库版腿 sellDebounce / bypassDebounce）——与「📋 卖出条件配置」同一腿查询口径
+   *   ② 本信号实际（metadata.sellDebounce，信号产生时引擎留痕：旁路 / 确认窗实际冻结时长与证据数）
+   * 历史信号（T263 前无留痕）：只出 ① 并明示「该信号产生时未留痕」；包已改版时随 _packVersionNote
+   * 注记（库不存历史版——旧包腿可能仍是旁路）。硬出口=不经过确认窗；手工交易无策略腿=不出行。
+   * @private
+   */
+  _sellDebounceRowHtml({ strategyId, metadata, isManualTrade, hardExit, legHit }) {
+    if (isManualTrade) return '';
+    const chip = (cls, text, title) => `<span class="px-1.5 py-0.5 rounded border text-xs ${cls}" title="${this._escapeHtml(title || '')}">${this._escapeHtml(text)}</span>`;
+    const head = '<span class="font-semibold text-blue-900">⏱ 去抖</span>';
+    const row = (inner) => (inner ? `<div class="mb-2 flex items-center flex-wrap gap-1.5 text-xs">${head}${inner}</div>` : '');
+    if (hardExit) {
+      return row(chip('bg-gray-100 text-gray-700 border-gray-300', '不经过（硬出口立即执行）',
+        '引擎级止损 / 毕业卖 / cheat 清仓 / burst 冷盘 / 回测强平：直调卖漏斗，不进确认窗'));
+    }
+    let cfg = '';
+    const leg = legHit ? this._findSellLeg(strategyId) : null;
+    if (leg) {
+      if (!SellDebounceInfo) {
+        cfg = chip('bg-amber-100 text-amber-900 border-amber-300', '口径模块未加载', 'sell_debounce.js 未加载——无法描述该腿的去抖配置');
+      } else {
+        const d = SellDebounceInfo.describe(leg);
+        if (d.state !== 'invalid') {
+          // 行首已有「⏱ 去抖」——chip 文案去掉自带的前缀图标
+          cfg = chip(d.state === 'bypass' ? 'bg-gray-100 text-gray-800 border-gray-400' : 'bg-blue-200 text-blue-900 border-blue-400', d.text.replace(/^⏱ /, ''), d.title);
+        } else {
+          // 未按新口径配置的腿=信号产生于旧口径（T109 腿级逐键覆盖、缺键回落实验级缺省）——如实标旧口径，
+          // 不拿新规则文案冒充当时的配置
+          const legacy = leg.bypassDebounce === true ? '立即卖（旁路）'
+            : `腿级 ${JSON.stringify(leg.sellDebounce || {})}，未配部分回落实验级缺省（T263 前）`;
+          cfg = chip('bg-amber-100 text-amber-900 border-amber-400', `旧口径 · ${legacy}`,
+            '该策略包卖腿未按新口径显式配置去抖（新实验拒启）——这条信号产生时按旧口径生效');
+        }
+      }
+    }
+    const trace = metadata ? metadata.sellDebounce : null;
+    const tr = trace && SellDebounceInfo ? SellDebounceInfo.trace(trace) : null;
+    let actual = '';
+    let note = '';
+    if (trace) {
+      if (!SellDebounceInfo) {
+        actual = chip('bg-amber-100 text-amber-900 border-amber-400', '本信号留痕在场（口径模块未加载，无法解读）', 'metadata.sellDebounce 在场——sell_debounce.js 未加载');
+      } else if (tr) {
+        actual = chip('bg-green-100 text-green-900 border-green-400', `本信号：${tr.short}`, tr.title);
+      } else {
+        actual = chip('bg-amber-100 text-amber-900 border-amber-400', `去抖留痕形状不认（mode=${this._escapeHtml(String(trace.mode == null ? '—' : trace.mode))}）`, 'metadata.sellDebounce 形状不在已知版本内');
+      }
+    } else if (cfg) {
+      note = `<span class="text-amber-800">该信号产生时未留痕去抖信息——左侧为当前库版腿配置${this._packVersionNote ? '（包已改版，未必是当时的配置）' : ''}</span>`;
+    }
+    if (!cfg && !actual) return '';
+    return row(`${cfg}${actual}${note}`);
+  }
+
+  /**
+   * 触发腿对象（卖）：与 _getBuyCondition 同一口径的位置 id 命中（物化包腿 / 旧内嵌腿自带 id）；
+   * 只读查询——不写未命中留痕（留痕由条件查询单次消费，T262b）。
+   * @private
+   * @returns {Object|null}
+   */
+  _findSellLeg(strategyId) {
+    const sc = (this.experimentConfig && this.experimentConfig.strategiesConfig) || {};
+    const legs = Array.isArray(sc.sellStrategies) ? sc.sellStrategies : [];
+    if (strategyId == null || String(strategyId) === '' || legs.length === 0) return null;
+    const want = String(strategyId);
+    return legs.find((s, idx) => String(s.id || `sell_${idx}_${s.priority || 0}`) === want) || null;
   }
 
   /**

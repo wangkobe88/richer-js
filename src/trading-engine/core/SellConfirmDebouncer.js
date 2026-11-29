@@ -34,9 +34,16 @@
  * - tick=null（扫描兜底路径的快照评估）不是新 tick 证据：只推进时间门检查，
  *   不再 ticksSeen++（旧实现会把 30s 扫描周期当证据凑数，违背「窗后新 tick
  *   数」语义）；无 pending 时仍可起窗（maxWait 逃生链起点）
- * - 腿级覆盖：touch 第三参 legOpts={minTicks, debounceMs, maxWaitMs}（卖腿
+ * - 腿级参数：touch 第三参 legOpts={minTicks, debounceMs, maxWaitMs}（卖腿
  *   sellDebounce 段，T109）逐键回落构造缺省；**首真起算的 entry 固化当时的
  *   effective 门**（窗口内不同腿命中 touch 不改门——防优先级竞争下门参数抖动）
+ *   - T263（2026-11-29 用户裁定「每一个卖腿都要有自己的 debounce 策略跟冻结时间……
+ *     全部作为卖出策略的一部分」）：引擎不再注入引擎级缺省——构造值是中性占位，
+ *     两引擎每次 touch 必带腿级三键（core/sell-debounce resolveSellLegDebounce）；
+ *     本类保持通用（构造缺省回落语义留给独立使用方/单测）
+ * - fire 回调携带 entry 快照：onFire(tokenAddress, tick, fireTs, info)——info=
+ *   {startTs, ticksSeen, debounceMs, minTicks, maxWaitMs, forced}（引擎据此落
+ *   metadata.sellDebounce 留痕：实际冻结时长与证据数）
  *
  * 两种驱动模式（同 TickDebouncer 骨架）：
  * - real：setTimeout 驱动（实时引擎，wall-clock 到点即 fire）
@@ -68,7 +75,8 @@ class SellConfirmDebouncer {
    * @param {number} [opts.minTicks=0] - 确认所需的窗后新 tick 数（<=0 纯时间语义；引擎级缺省，腿级可覆盖）
    * @param {number} [opts.maxWaitMs=120000] - minTicks>0 时的强制逃生上限（<=0 无上限；引擎级缺省，腿级可覆盖）
    * @param {string} opts.mode - 'real' | 'virtual'
-   * @param {Function} opts.onFire - (tokenAddress, tick, fireTs) => void
+   * @param {Function} opts.onFire - (tokenAddress, tick, fireTs, info) => void；info=fire entry
+   *   快照 {startTs, ticksSeen, debounceMs, minTicks, maxWaitMs, forced}（T263；第 4 参可忽略）
    */
   constructor({ debounceMs, minTicks = 0, maxWaitMs = 120000, mode = 'real', onFire }) {
     this._debounceMs = debounceMs;
@@ -171,7 +179,15 @@ class SellConfirmDebouncer {
     this.pending.delete(tokenAddress);
     this.stats.fired++;
     if (force) this.stats.forceFired++;
-    this._onFire(tokenAddress, entry.tick, now);
+    // entry 快照随回调带出（T263 留痕原料：实际冻结时长=now-startTs、证据数、是否到上限强制）
+    this._onFire(tokenAddress, entry.tick, now, {
+      startTs: entry.startTs,
+      ticksSeen: entry.ticksSeen,
+      debounceMs: entry.debounceMs,
+      minTicks: entry.minTicks,
+      maxWaitMs: entry.maxWaitMs,
+      forced: force === true,
+    });
   }
 
   /**

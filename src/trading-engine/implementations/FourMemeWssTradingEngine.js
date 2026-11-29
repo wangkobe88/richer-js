@@ -44,6 +44,10 @@ const { BURST_COOLDOWN_DEFAULTS, evaluateBurstCooldown } = require('../core/burs
 // 标识符却从未引入，实时/虚拟引擎一初始化即 ReferenceError（回测引擎有 import 故回测
 // 一直正常、问题被掩盖四天；_test_stall_sell_leg H 段源码锁）
 const { isStallSellLeg, stallTriggerContext, DEFAULT_STALLED_SCAN_AFTER_SEC } = require('../core/stall-sell-leg');
+// T263 卖腿去抖口径（腿级显式配置，无引擎级缺省）：分流结论 / 留痕段 / 启动摘要
+const {
+  resolveSellLegDebounce, sellDebounceBypassTrace, sellDebounceFireTrace, summarizeSellLegDebounce,
+} = require('../core/sell-debounce');
 const { ExperimentDataService } = require('../../web/services/ExperimentDataService');
 const Logger = require('../../services/logger');
 const Decimal = require('decimal.js');
@@ -122,16 +126,11 @@ class FourMemeWssTradingEngine extends AbstractTradingEngine {
     });
 
     // 卖出确认去抖（real 模式；首真 tick 起计不重置，语义见 SellConfirmDebouncer）
-    // minTicks 双门（2026-10-16 蓝筹蛙/RIBBIT 断流案）：时间窗 AND 窗后新 tick 数，
-    // maxWaitMs 强制逃生（缺省 120s）；minTicks=0 纯时间语义存量零变化
-    const { SellConfirmDebouncer } = require('../core/SellConfirmDebouncer');
-    this._sellConfirmDebouncer = new SellConfirmDebouncer({
-      debounceMs: this._sellDebounceMs,
-      minTicks: this._sellDebounceMinTicks,
-      maxWaitMs: this._sellDebounceMaxWaitMs,
-      mode: 'real',
-      onFire: (tokenAddress, tick) => this._onSellDebounceFire(tokenAddress, tick),
-    });
+    // T263（2026-11-29 用户裁定「每一个卖腿都要有自己的 debounce 策略跟冻结时间……全部作为
+    // 卖出策略的一部分」）：卖腿去抖无引擎级缺省——腿级三键（策略包 sellDebounce）首真起算
+    // 时固化进 pending entry；构造值是中性占位（_createSellConfirmDebouncer）。实验级覆盖在
+    // _initializeDataSources 按最终配置重建——初始化阶段无 pending，安全
+    this._sellConfirmDebouncer = this._createSellConfirmDebouncer();
 
     // pumpfun 回迁批 2 闩锁（token 级降维：单仓语义下对齐 _tokenBlacklist 生命周期模式）
     this._tokenLocks = new Set();     // 止损闩锁：lockTokenAfterSell 卖腿成交 → 该 token 永久禁买
@@ -182,12 +181,9 @@ class FourMemeWssTradingEngine extends AbstractTradingEngine {
     this._wsConfig = wsConfig || {};
     this._signalDebounceMs = this._wsConfig.signalDebounceMs ?? 1500;
     this._signalDebounceMaxWaitMs = this._wsConfig.signalDebounceMaxWaitMs ?? 5000;
-    // 卖出确认去抖（pumpfun 回迁批 2；默认 0=关闭，存量实验行为零变化）
-    this._sellDebounceMs = this._wsConfig.sellDebounceMs ?? 0;
-    // 双门确认（2026-10-16 蓝筹蛙/RIBBIT 断流案）：minTicks=0 纯时间语义零变化；
-    // maxWaitMs 仅 minTicks>0 时武装（缺省 120s 强制逃生）
-    this._sellDebounceMinTicks = this._wsConfig.sellDebounceMinTicks ?? 0;
-    this._sellDebounceMaxWaitMs = this._wsConfig.sellDebounceMaxWaitMs ?? 120000;
+    // 卖出确认去抖的引擎级三键（sellDebounceMs/sellDebounceMinTicks/sellDebounceMaxWaitMs）
+    // 已随 T263 退役——卖腿去抖一律读策略包腿级配置（core/sell-debounce），本方法不再读
+    // 这三个键；实验 config 自带它们只告警（_warnRetiredSellDebounceKeys）
     this._pruneIntervalMs = this._wsConfig.pruneIntervalMs ?? 5 * 60 * 1000;
     this._pruneMaxAgeMs = this._wsConfig.pruneMaxAgeMs ?? 30 * 60 * 1000;
     // TokenPool 监控票淘汰门槛（批次 3c）：null=不淘汰（默认，pool 零淘汰旧行为）；
@@ -251,6 +247,9 @@ class FourMemeWssTradingEngine extends AbstractTradingEngine {
     // 实验级 fourmemeWs 覆盖重读（构造器时 _experiment 未注入，只有 base 段；
     // debounce/live 参数随之生效，debouncer 按最终参数重建——初始化阶段无 pending，安全）
     this._applyWsConfig(this._mergedWsConfig());
+    // T263：实验 config 自带 ws 段的引擎级卖确认去抖键已退役（卖腿去抖一律读策略包腿级
+    // 配置）——携带即告警一次，不拒启（存量实验克隆标准段普遍带 sellDebounceMinTicks:5）
+    this._warnRetiredSellDebounceKeys();
     const { TickDebouncer } = require('../core/TickDebouncer');
     this._buyDebouncer = new TickDebouncer({
       debounceMs: this._signalDebounceMs,
@@ -261,14 +260,7 @@ class FourMemeWssTradingEngine extends AbstractTradingEngine {
         this._runBuyEvaluation(tokenAddress, tick);
       },
     });
-    const { SellConfirmDebouncer } = require('../core/SellConfirmDebouncer');
-    this._sellConfirmDebouncer = new SellConfirmDebouncer({
-      debounceMs: this._sellDebounceMs,
-      minTicks: this._sellDebounceMinTicks,
-      maxWaitMs: this._sellDebounceMaxWaitMs,
-      mode: 'real',
-      onFire: (tokenAddress, tick) => this._onSellDebounceFire(tokenAddress, tick),
-    });
+    this._sellConfirmDebouncer = this._createSellConfirmDebouncer();
 
     const TokenPool = require('../../core/token-pool');
 
@@ -1069,8 +1061,35 @@ class FourMemeWssTradingEngine extends AbstractTradingEngine {
     }
     this.logger.info(this._experimentId, 'FourMemeWssTradingEngine',
       `🚀 事件循环已启动（debounce=${this._signalDebounceMs}ms maxWait=${this._signalDebounceMaxWaitMs}ms ` +
-      `卖确认=${this._sellDebounceMs}ms/${this._sellDebounceMinTicks}tick/上限${this._sellDebounceMaxWaitMs / 1000}s ` +
+      `卖确认去抖=腿级配置（T263）[${summarizeSellLegDebounce(this._strategyEngine ? this._strategyEngine.getAllStrategies() : [])}] ` +
       `组合快照=${this._portfolioSnapshotIntervalMs / 1000}s 断流阈值=${this._wssDownThresholdMs / 60000}min），等待 WSS 事件...`);
+  }
+
+  /**
+   * 卖出确认去抖器（T263：无引擎级缺省——构造值是中性占位，见 core/sell-debounce
+   * sellDebouncerCtorParams；每次 touch 必带腿级三键）。fire 回调第 4 参=entry 快照
+   * （_onSellDebounceFire → metadata.sellDebounce 留痕）
+   */
+  _createSellConfirmDebouncer() {
+    const { SellConfirmDebouncer } = require('../core/SellConfirmDebouncer');
+    const { sellDebouncerCtorParams } = require('../core/sell-debounce');
+    return new SellConfirmDebouncer(sellDebouncerCtorParams('real',
+      (tokenAddress, tick, fireTs, info) => this._onSellDebounceFire(tokenAddress, tick, fireTs, info)));
+  }
+
+  /**
+   * T263：实验 config 自带 ws 段的引擎级卖确认去抖键（sellDebounceMs/sellDebounceMinTicks/
+   * sellDebounceMaxWaitMs）已退役——卖腿去抖一律读策略包腿级配置。携带即告警一次（不拒启：
+   * 存量实验克隆标准段普遍带 sellDebounceMinTicks:5，值已烘进各包卖腿）。
+   */
+  _warnRetiredSellDebounceKeys() {
+    const { retiredSellDebounceKeys } = require('../core/sell-debounce');
+    const keys = retiredSellDebounceKeys((this._experiment?.config || {})[this._wsConfigSectionName()]);
+    if (keys.length > 0) {
+      this.logger.warn(this._experimentId, 'FourMemeWssTradingEngine',
+        `⚠ 实验配置 ${this._wsConfigSectionName()} 携带已退役键 ${keys.join('/')}（T263：卖腿去抖是策略包卖腿的一部分，`
+        + `逐腿看 sellDebounce/bypassDebounce——这三个键不再生效）`);
+    }
   }
 
   /** WSS 配置节名（子类覆盖：flap 引擎用 'flapWs'；双平台 'both' 走基类 fourmemeWs 段——
@@ -3706,12 +3725,13 @@ class FourMemeWssTradingEngine extends AbstractTradingEngine {
 
   /**
    * 卖腿评估（pumpfun 回迁批 2：每 tick 实时评估不去抖，hit 后分流）：
-   * - bypassDebounce 腿（利润锁定/断流类时间敏感腿）或 effective debounceMs=0 → 立即卖（存量行为）
-   * - 默认腿 → SellConfirmDebouncer touch（首真 tick 起计不重置），fire 重读因子重评，
-   *   仍真才卖（窗口内恢复→不卖）——「庄还在的回调拿住，庄撤了的真跌快卖」
+   * - 旁路腿（bypassDebounce:true，立即卖）→ 立即发卖信号（存量行为）
+   * - 确认窗腿（sellDebounce 三键）→ SellConfirmDebouncer touch（首真 tick 起计不重置），
+   *   fire 重读因子重评，仍真才卖（窗口内恢复→不卖）——「庄还在的回调拿住，庄撤了的真跌快卖」
    * - 条件变 false → clear pending（下次触发重新起算）
-   * T109（2026-11-03 0x89e4 flap 止损臂案）：分流与 touch 均按腿级 sellDebounce 段
-   * 覆盖后的 effective 值；debouncer 内部同 tick 去重（FA 两段喂食双 touch 修复）
+   * T109（2026-11-03 0x89e4 flap 止损臂案）：同笔链上 tick 只计一份证据；debouncer 内部去重
+   * （FA 两段喂食双 touch 修复）。T263（2026-11-29）：去抖配置=策略包卖腿的一部分（腿级
+   * 显式二选一，引擎级缺省已退役），分流与 touch 三键同出 resolveSellLegDebounce
    */
   async _evaluateSellPath(tokenAddress, factors, tick) {
     // 停止卖出锁（2026-10-22）：入口即拒——不 touch 去抖器（防 pending 积累、解锁即
@@ -3737,62 +3757,54 @@ class FourMemeWssTradingEngine extends AbstractTradingEngine {
       return { success: false, reason: `因子卖出过滤拦截（${fsf.rule}）` };
     }
 
-    // B/C 分流：bypassDebounce 或去抖关闭 → 立即卖；趋势失去类默认腿 → 进确认去抖
-    const effSellDebounce = this._effectiveSellDebounceParams(strategy);
-    if (strategy.bypassDebounce || effSellDebounce.debounceMs <= 0) {
+    // B/C 分流（T263：腿级显式配置，无引擎级缺省——配置非法即 throw，不兜底）：
+    // 旁路腿 → 立即卖；确认窗腿 → 进确认去抖（三键首真固化）
+    const sd = resolveSellLegDebounce(strategy);
+    if (sd.immediate) {
       this._sellConfirmDebouncer.clear(tokenAddress);
-      // SPT/SG1：门层留痕随卖信号落库（fsf.gateLayer 缺席=卖出过滤未启用=不留）
-      return this._emitSellSignal(token, strategy, factors, tick, fsf);
+      // SPT/SG1：门层留痕随卖信号落库（fsf.gateLayer 缺席=卖出过滤未启用=不留）；
+      // 尾参=去抖留痕（立即卖）
+      return this._emitSellSignal(token, strategy, factors, tick, fsf, sellDebounceBypassTrace());
     }
 
-    this._sellConfirmDebouncer.touch(tokenAddress, tick, effSellDebounce);
+    this._sellConfirmDebouncer.touch(tokenAddress, tick, sd.params);
     return { success: false, reason: '卖出确认去抖中' };
-  }
-
-  /**
-   * 卖腿确认去抖 effective 参数（T109）：腿携带 sellDebounce 段（loadStrategies
-   * 归一化，仅卖腿）逐键覆盖引擎级缺省（fourmemeWs/flapWs.sellDebounce*），全缺省
-   * =引擎级值。pending entry 在首真起算时固化当时的腿门——窗口内不同腿命中 touch
-   * 不改门（防优先级竞争下门参数抖动）；fire 重评命中的腿可能是另一条（重评不读门）。
-   */
-  _effectiveSellDebounceParams(strategy) {
-    const leg = strategy && strategy.sellDebounce;
-    return {
-      debounceMs: leg && leg.debounceMs != null ? leg.debounceMs : this._sellDebounceMs,
-      minTicks: leg && leg.minTicks != null ? leg.minTicks : this._sellDebounceMinTicks,
-      maxWaitMs: leg && leg.maxWaitMs != null ? leg.maxWaitMs : this._sellDebounceMaxWaitMs,
-    };
   }
 
   /**
    * 卖出确认去抖 fire：重读 fire 时刻因子重评（窗口内 token 可能已恢复/sold/prune）。
    * now 必须 Date.now()——省略会回落 lastTickAt，断流期时钟因子冻结在末 tick。
+   * info=SellConfirmDebouncer fire entry 快照（实际冻结时长/证据数/是否到上限强制）→
+   * 随卖信号落 metadata.sellDebounce（T263 留痕；条件翻假不发卖信号=不落）
    */
-  _onSellDebounceFire(tokenAddress, tick) {
+  _onSellDebounceFire(tokenAddress, tick, fireTs, info = null) {
     const factors = this._factorAggregator.buildFactorMap(tokenAddress, Date.now());
     if (!factors) return;
     const token = this._tokenPool.getToken(tokenAddress, 'bsc');
     if (!token || token.status !== 'bought') return;
     if (this._buyingTokens.has(tokenAddress)) return; // 与卖腿路由门同口径
 
-    this._reconfirmAndSell(token, factors)
+    this._reconfirmAndSell(token, factors, info)
       .catch(e => this.logger.error(this._experimentId, 'SellEval',
         `${token.symbol || tokenAddress.slice(0, 10)} 卖出去抖 fire 异常: ${e.message}`));
   }
 
   /** fire 重评：条件仍真才卖（恢复→不卖，等下次触发重新起算） */
-  async _reconfirmAndSell(token, factors) {
+  async _reconfirmAndSell(token, factors, fireInfo = null) {
     const tokenAddress = token.token;
     if (this._sellingTokens.has(tokenAddress)) return { success: false, reason: '卖出执行中' };
 
-    const strategy = this._strategyEngine.evaluate(factors, tokenAddress, Date.now(), token, 'sell');
+    const now = Date.now();
+    const strategy = this._strategyEngine.evaluate(factors, tokenAddress, now, token, 'sell');
     if (!strategy) return { success: false, reason: '条件恢复，不卖' };
 
     // T157/T157b 因子卖出过滤门（fire 重评点，与首评同口径：原条件串释放臂参与重评）
-    const fsf = this._factorSellFilterEvaluate(token, strategy, factors, Date.now());
+    const fsf = this._factorSellFilterEvaluate(token, strategy, factors, now);
     if (fsf.blocked) return { success: false, reason: `因子卖出过滤拦截（${fsf.rule}）` };
 
-    return this._emitSellSignal(token, strategy, factors, null, fsf);
+    // 确认窗留痕（entry 快照 × fire 时刻；直接调用方不带 info=不留段）
+    const trace = fireInfo ? sellDebounceFireTrace(fireInfo, now) : null;
+    return this._emitSellSignal(token, strategy, factors, null, fsf, trace);
   }
 
   /**
@@ -3803,8 +3815,10 @@ class FourMemeWssTradingEngine extends AbstractTradingEngine {
    *   带 pointType / gateLayer 时落 metadata.sellPointType / sellGateLayer——SPT/SG1 判断层
    *   类型 + 五门恒算门行）。硬出口（引擎级止损/毕业卖/cheat 清仓/burstCooldown）不传=不过
    *   门、不留段；卖出过滤未启用的实验 gateLayer 缺席同样不留
+   * @param {Object|null} [debounce] - 去抖留痕（T263：策略卖腿必有——旁路 {mode:'bypass'} /
+   *   确认窗 {mode:'window',…实际冻结时长与证据数}；落 metadata.sellDebounce。硬出口不传=不留段
    */
-  async _emitSellSignal(token, strategy, factors, tick, sellGate = null) {
+  async _emitSellSignal(token, strategy, factors, tick, sellGate = null, debounce = null) {
     const tokenAddress = token.token;
     if (this._sellingTokens.has(tokenAddress)) return { success: false, reason: '卖出执行中' };
 
@@ -3886,6 +3900,8 @@ class FourMemeWssTradingEngine extends AbstractTradingEngine {
           ...(sellGate && sellGate.gateLayer
             ? { sellPointType: sellGate.pointType, sellGateLayer: sellGate.gateLayer }
             : {}),
+          // T263 去抖留痕：策略卖腿必有（旁路/确认窗实际冻结时长与证据数）；硬出口不传=不留
+          ...(debounce ? { sellDebounce: debounce } : {}),
         },
         timestamp: new Date(),
       };

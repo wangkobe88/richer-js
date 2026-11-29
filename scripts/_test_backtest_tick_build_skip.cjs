@@ -365,7 +365,7 @@ console.log('C. 源码口径防线');
   const zones = [
     ['fire 重建', sliceMethod(beSrc, '_runBuyEvaluation(tokenAddress, tick, fireTs) {', 'async _evaluateBuyPath')],
     ['止损扫描', sliceMethod(beSrc, 'async _scanHoldingsStopLoss', '_buildFaPruneProtectedSet')],
-    ['卖去抖 fire', sliceMethod(beSrc, '_onSellDebounceFire(tokenAddress, tick, fireTs) {', 'async _reconfirmAndSell')],
+    ['卖去抖 fire', sliceMethod(beSrc, '_onSellDebounceFire(tokenAddress, tick, fireTs, info = null) {', 'async _reconfirmAndSell')], // T263：fire 回调第 4 参=entry 快照（去抖留痕）
     ['毕业卖', sliceMethod(beSrc, 'async _emitGraduationSell', 'async stop()')],
     ['强平', sliceMethod(beSrc, 'async _forceSellAllRemaining', 'async _createPortfolioSnapshot')],
   ];

@@ -137,20 +137,22 @@ console.log('B. 集成链（真实 _evaluateSellPath：bypass 止损臂立即卖
   await eng1._evaluateSellPath('0xb1', { profitPercent: -60, holdDuration: 100, currentPrice: 1e-9 }, null);
   check('B1 bypass 止损臂立即卖（迁移臂等价引擎止损即时性）', sellCalls, [{ addr: '0xb1', id: 'sell_5_0' }]);
 
-  // B2 默认腿（非 bypass）：touch 卖出确认去抖不立即卖（扫描路径同 tick 路径语义）
-  let touches = 0; const sellCalls2 = [];
+  // B2 确认窗腿（非 bypass）：touch 卖出确认去抖不立即卖（扫描路径同 tick 路径语义）。
+  // T263：去抖配置在腿上（引擎级 _sellDebounceMs 已退役）——touch 第三参=腿级三键原样
+  let touches = 0; const sellCalls2 = []; const touchArgs = [];
   const eng2 = makeEngine({
-    _sellDebounceMs: 200,
     _strategyEngine: {
-      evaluate: () => ({ id: 'sell_6_11', name: '卖出策略 P11', bypassDebounce: false, sellPercentage: 1, cards: 'all' }),
+      evaluate: () => ({ id: 'sell_6_11', name: '卖出策略 P11', bypassDebounce: false,
+        sellDebounce: { debounceMs: 3500, minTicks: 5, maxWaitMs: 120000 }, sellPercentage: 1, cards: 'all' }),
     },
     _tokenPool: { getToken: (a) => ({ token: a, symbol: 'TST', status: 'bought' }) },
     _sellingTokens: new Set(),
-    _sellConfirmDebouncer: { clear: () => {}, touch: () => { touches++; } },
+    _sellConfirmDebouncer: { clear: () => {}, touch: (addr, tick, legOpts) => { touches++; touchArgs.push(legOpts); } },
     _emitSellSignal: async () => { sellCalls2.push(1); return { success: true }; },
   });
   const r2 = await eng2._evaluateSellPath('0xb2', { profitPercent: -60, currentPrice: 1e-9 }, null);
-  check('B2 默认腿 touch 去抖（real 模式 setTimeout fire 重评）', [touches, sellCalls2.length, r2.reason], [1, 0, '卖出确认去抖中']);
+  check('B2 确认窗腿 touch 去抖（real 模式 setTimeout fire 重评）', [touches, sellCalls2.length, r2.reason], [1, 0, '卖出确认去抖中']);
+  check('B2b T263：touch 第三参=腿级三键原样（无引擎级缺省参与）', touchArgs, [{ debounceMs: 3500, minTicks: 5, maxWaitMs: 120000 }]);
 }
 
 // ═══ C. fire 锚源码口径（어피치案反证锁定）═══

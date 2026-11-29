@@ -207,17 +207,17 @@ const CFG = normalizeFactorSellFilterConfig({ enabled: true }).normalized;
 {
     const { StrategyEngine } = require('../src/strategies/StrategyEngine');
     assert.throws(() => new StrategyEngine({
-        strategies: [{ id: 's1', name: 's', action: 'sell', priority: 1, condition: 'profitPercent > 100', cards: 'all', factorSellFilter: true }],
+        strategies: [{ id: 's1', name: 's', action: 'sell', priority: 1, condition: 'profitPercent > 100', cards: 'all', bypassDebounce: true, factorSellFilter: true }],
     }), /已退役字段 factorSellFilter/, 'F1 卖腿携带退役字段拒启');
     const se = new StrategyEngine({
-        strategies: [{ id: 's2', name: 's2', action: 'sell', priority: 1, condition: 'profitPercent > 100', cards: 'all' }],
+        strategies: [{ id: 's2', name: 's2', action: 'sell', priority: 1, condition: 'profitPercent > 100', cards: 'all', bypassDebounce: true }],
     });
     const fired = se.evaluate({ profitPercent: 150 }, '0xt', Date.now(), null, 'sell');
     ok(fired && fired.factorSellFilter === undefined, 'F2 strategy 对象无 factorSellFilter 键（全腿化）');
     const { validateLegs } = require('../src/web/services/StrategyLibraryService');
-    const v1 = validateLegs('sell', [{ condition: 'profitPercent > 100', cards: 'all' }]);
+    const v1 = validateLegs('sell', [{ condition: 'profitPercent > 100', cards: 'all', bypassDebounce: true }]);
     ok(v1.valid === true, 'F3 干净卖腿入库通过');
-    const v2 = validateLegs('sell', [{ condition: 'profitPercent > 100', cards: 'all', factorSellFilter: true }]);
+    const v2 = validateLegs('sell', [{ condition: 'profitPercent > 100', cards: 'all', bypassDebounce: true, factorSellFilter: true }]);
     ok(v2.valid === false && (v2.errors || []).some(e => e.includes('已退役字段 factorSellFilter')), 'F4 validateLegs 退役字段 400');
 }
 
@@ -547,7 +547,7 @@ const CFG = normalizeFactorSellFilterConfig({ enabled: true }).normalized;
     // 端到端：真实 StrategyEngine loadStrategies 装载的腿形状锁定（防再漂移）
     const { StrategyEngine } = require('../src/strategies/StrategyEngine');
     const se = new StrategyEngine();
-    se.loadStrategies([{ id: 'p5', name: '卖出策略 P5', action: 'sell', priority: 5, condition: 'realHoldDuration >= 30 AND sinceEntryNetBuyRatio >= 90 AND sinceEntryBuyBnb >= 1' }]);
+    se.loadStrategies([{ id: 'p5', name: '卖出策略 P5', action: 'sell', priority: 5, bypassDebounce: true, condition: 'realHoldDuration >= 30 AND sinceEntryNetBuyRatio >= 90 AND sinceEntryBuyBnb >= 1' }]);
     const leg0 = se._strategies[0];
     ok(leg0.condition != null && typeof leg0.condition === 'object', 'M5 装载腿 condition=AST 对象（事故根源形状锁定）');
     ok(typeof leg0.conditionText === 'string' && leg0.conditionText.includes('sinceEntryNetBuyRatio'), 'M6 装载腿 conditionText=原始条件串（T183a）');
@@ -594,7 +594,7 @@ const CFG = normalizeFactorSellFilterConfig({ enabled: true }).normalized;
     // N10 引擎真实装载腿端到端（T183a conditionText × T186 默认拦）
     const { StrategyEngine } = require('../src/strategies/StrategyEngine');
     const seN = new StrategyEngine();
-    seN.loadStrategies([{ id: 'p5', name: '卖出策略 P5', action: 'sell', priority: 5, condition: 'realHoldDuration >= 30 AND sinceEntryNetBuyRatio >= 90 AND sinceEntryBuyBnb >= 1' }]);
+    seN.loadStrategies([{ id: 'p5', name: '卖出策略 P5', action: 'sell', priority: 5, bypassDebounce: true, condition: 'realHoldDuration >= 30 AND sinceEntryNetBuyRatio >= 90 AND sinceEntryBuyBnb >= 1' }]);
     ok(judgeFactorSellFilter(CFG, bibiF, seN._strategies[0]).rule === 'pump_arm_hold', 'N10 真实装载腿端到端默认拦截（BIBI 案兑现）');
 }
 

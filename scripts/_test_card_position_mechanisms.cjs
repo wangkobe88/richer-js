@@ -34,17 +34,19 @@ function ok(cond, msg, got) {
 
 function testNormalization() {
     console.log('\n[1] cards / cooldownSec 归一化');
+    // T263：卖腿必须显式配置去抖（引擎级缺省已退役，缺配置 loadStrategies 拒启）——本测不涉去抖，
+    // 全部卖腿夹具统一 bypassDebounce:true（立即卖）
     const se = new StrategyEngine({
         strategies: [
-            { id: 's_str', name: '字符串数字', action: 'sell', condition: 'profitPercent > 50', priority: 1, cards: '8' },
-            { id: 's_all', name: '全清', action: 'sell', condition: 'profitPercent > 50', priority: 2, cards: ' ALL ' },
-            { id: 's_num', name: '数字', action: 'sell', condition: 'profitPercent > 50', priority: 3, cards: 4 },
-            { id: 's_dirty', name: '脏值', action: 'sell', condition: 'profitPercent > 50', priority: 4, cards: 2.5 },
-            { id: 's_zero', name: '零', action: 'sell', condition: 'profitPercent > 50', priority: 5, cards: 0 },
+            { id: 's_str', name: '字符串数字', action: 'sell', bypassDebounce: true, condition: 'profitPercent > 50', priority: 1, cards: '8' },
+            { id: 's_all', name: '全清', action: 'sell', bypassDebounce: true, condition: 'profitPercent > 50', priority: 2, cards: ' ALL ' },
+            { id: 's_num', name: '数字', action: 'sell', bypassDebounce: true, condition: 'profitPercent > 50', priority: 3, cards: 4 },
+            { id: 's_dirty', name: '脏值', action: 'sell', bypassDebounce: true, condition: 'profitPercent > 50', priority: 4, cards: 2.5 },
+            { id: 's_zero', name: '零', action: 'sell', bypassDebounce: true, condition: 'profitPercent > 50', priority: 5, cards: 0 },
             { id: 'b_all', name: '买腿all非法', action: 'buy', condition: 'earlyReturn > 80', priority: 6, cards: 'all' },
             { id: 'b_cards', name: '买腿数字', action: 'buy', condition: 'earlyReturn > 80', priority: 7, cards: '4', cooldownSec: '600' },
-            { id: 's_frac', name: '小数冷却合法', action: 'sell', condition: 'profitPercent > 50', priority: 8, cooldownSec: 30.5 },
-            { id: 's_bad_cd', name: '非正冷却', action: 'sell', condition: 'profitPercent > 50', priority: 9, cooldownSec: -5 },
+            { id: 's_frac', name: '小数冷却合法', action: 'sell', bypassDebounce: true, condition: 'profitPercent > 50', priority: 8, cooldownSec: 30.5 },
+            { id: 's_bad_cd', name: '非正冷却', action: 'sell', bypassDebounce: true, condition: 'profitPercent > 50', priority: 9, cooldownSec: -5 },
         ],
     });
 
@@ -69,7 +71,7 @@ function testNormalization() {
     try {
         new StrategyEngine({
             strategies: [
-                { id: 's_legacy', name: '退役字段携带', action: 'sell', condition: 'profitPercent > 50', priority: 1, cards: 1, sellPercentage: 0.5 },
+                { id: 's_legacy', name: '退役字段携带', action: 'sell', bypassDebounce: true, condition: 'profitPercent > 50', priority: 1, cards: 1, sellPercentage: 0.5 },
             ],
         });
     } catch (e) { threwLegacy = e.message; }
@@ -107,8 +109,8 @@ function testCooldown() {
     // 2.2 冷却期内跳过高优先级腿 → 低优先级腿顶上；期满恢复
     const se = new StrategyEngine({
         strategies: [
-            { id: 'sell_hi', name: '高优先级', action: 'sell', condition: 'profitPercent > 50', priority: 1, cooldownSec: 600 },
-            { id: 'sell_lo', name: '低优先级', action: 'sell', condition: 'profitPercent > 50', priority: 2 },
+            { id: 'sell_hi', name: '高优先级', action: 'sell', bypassDebounce: true, condition: 'profitPercent > 50', priority: 1, cooldownSec: 600 },
+            { id: 'sell_lo', name: '低优先级', action: 'sell', bypassDebounce: true, condition: 'profitPercent > 50', priority: 2 },
         ],
     });
     const tokenData = {
@@ -128,8 +130,8 @@ function testCooldown() {
     // 2.3 与 maxExecutions 共存：总次数先耗尽 → 冷却无关，永久跳过
     const se2 = new StrategyEngine({
         strategies: [
-            { id: 'sell_x', name: '限次', action: 'sell', condition: 'profitPercent > 50', priority: 1, maxExecutions: 1, cooldownSec: 600 },
-            { id: 'sell_y', name: '兜位', action: 'sell', condition: 'profitPercent > 50', priority: 2 },
+            { id: 'sell_x', name: '限次', action: 'sell', bypassDebounce: true, condition: 'profitPercent > 50', priority: 1, maxExecutions: 1, cooldownSec: 600 },
+            { id: 'sell_y', name: '兜位', action: 'sell', bypassDebounce: true, condition: 'profitPercent > 50', priority: 2 },
         ],
     });
     const td2 = { strategyExecutions: { sell_x: { count: 1, lastExecuted: T0 }, sell_y: { count: 0, lastExecuted: null } } };

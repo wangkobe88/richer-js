@@ -144,7 +144,7 @@ async function testA2() {
     const goodBuyLeg = { priority: 1, cards: 4, buyPhase: 'first',
         condition: 'tradeCount >= 6 AND buyVolumeBnb >= 1',
         signalGate: { maxTriggers: 2, bpPassLevels: ['good', 'neutral'] } };
-    const pack = (modules) => ({ buyLegs: [goodBuyLeg], sellLegs: [{ priority: 1, cards: 'all', condition: 'profitPercent >= 9999' }], modules });
+    const pack = (modules) => ({ buyLegs: [goodBuyLeg], sellLegs: [{ priority: 1, cards: 'all', bypassDebounce: true, condition: 'profitPercent >= 9999' }], modules });
     check('A2-7 validatePack 接受全因子代包', validatePack(pack({ cheatCheck: 'v2', actFrontGate: 'v2', buyPointCheck: 'v2' })).valid === true);
     const badV3 = validatePack(pack({ cheatCheck: 'v3' }));
     check('A2-8 validatePack 拒绝未知版本键（v3）', badV3.valid === false && JSON.stringify(badV3.errors).includes('v3'),
@@ -158,7 +158,8 @@ function testB() {
     const goodBuyLeg = { priority: 1, cards: 4, buyPhase: 'first',
         condition: 'tradeCount >= 6 AND buyVolumeBnb >= 1',
         signalGate: { maxTriggers: 2, bpPassLevels: ['good', 'neutral'] } };
-    const goodSellLeg = { priority: 2, cards: 'all', condition: 'profitPercent <= -40' };
+    // T263：卖腿必须显式配置去抖（引擎级缺省已退役；缺配置 validatePack 400 / 引擎拒启）
+    const goodSellLeg = { priority: 2, cards: 'all', bypassDebounce: true, condition: 'profitPercent <= -40' };
     const goodPack = {
         buyLegs: [goodBuyLeg],
         sellLegs: [goodSellLeg],
@@ -224,7 +225,7 @@ async function testC() {
 
     const def = {
         buyLegs: [{ priority: 1, cards: 4, condition: 'tradeCount >= 6' }],
-        sellLegs: [{ priority: 2, cards: 'all', condition: 'profitPercent <= -40' }],
+        sellLegs: [{ priority: 2, cards: 'all', bypassDebounce: true, condition: 'profitPercent <= -40' }],
         burstCooldown: {},
         modules: { factorCheck: 'v1', cheatCheck: 'v1', actFrontGate: 'v1', buyPointCheck: 'v1' },
     };
@@ -265,6 +266,22 @@ async function testC() {
         definition: { ...JSON.parse(JSON.stringify(def)), modules: { cheatCheck: 'v7' } } };
     await throwsWithAsync('C5 modules 未知版本键 → throw（fail-fast 不静默跑错代次）',
         () => call(fakeThis({ strategyId: activeDb.packRow.id })), '未知版本键');
+
+    // C5b T263 启动防线：卖腿去抖未按新口径配置 → throw，一次点名全部不合规腿（含腿序号/库内 id）
+    activeDb.packRow = { id: '00000000-0000-0000-0000-00000000000b', name: '旧口径包', version: 2,
+        definition: { buyLegs: [def.buyLegs[0]], sellLegs: [
+            { id: 'stall', priority: 0, cards: 'all', bypassDebounce: true, condition: 'profitPercent <= -40' },
+            { priority: 2, cards: 'all', condition: 'profitPercent <= -41' },
+            { id: 'trendLostSell', priority: 1, cards: 'all', condition: 'profitPercent <= -42', sellDebounce: { minTicks: 8 } },
+        ] } };
+    {
+        let msg = '';
+        try { await call(fakeThis({ strategyId: activeDb.packRow.id })); } catch (e) { msg = String(e.message); }
+        check('C5b T263 未按新口径配置去抖的包 → throw 拒启（[T263] 头）', msg.includes('[T263]') && msg.includes('旧口径包 v2') && msg.includes('2/3 条卖腿'), msg);
+        check('C5b 一次点名全部不合规腿（未配置腿 + 缺键腿，含库内 id；合规旁路腿不列）',
+            msg.includes('卖腿[1] 卖腿未配置去抖') && msg.includes('卖腿[2](trendLostSell)') && msg.includes('缺：debounceMs/maxWaitMs') && !msg.includes('卖腿[0]'), msg);
+        check('C5b 指引迁移脚本', msg.includes('migrate-sell-debounce-legs.cjs'), msg);
+    }
 
     // C6 成功：缓存 + strategyResolved 写回
     activeDb.packRow = { id: '00000000-0000-0000-0000-000000000004', name: 'trading-standard-v1', version: 7,
@@ -329,7 +346,7 @@ function testD() {
     console.log('\n━━━ D. _buildStrategyConfig 薄读缓存 ━━━');
 
     const buyLegs = [{ priority: 1, condition: 'tradeCount >= 6' }];
-    const sellLegs = [{ priority: 2, cards: 'all', condition: 'profitPercent <= -40' }];
+    const sellLegs = [{ priority: 2, cards: 'all', bypassDebounce: true, condition: 'profitPercent <= -40' }];
     const self = {
         _experimentId: 'exp-t202',
         _experiment: { config: { strategyId: 'x' } },
@@ -351,7 +368,7 @@ async function testE() {
     const router = require('../src/market-analysis/point-type-router');
     const IDS = router.POINT_TYPES.map((t) => t.id);
     const onlyNormal = Object.fromEntries(IDS.map((id) => [id, id === 'normal']));
-    const SELL = [{ priority: 2, cards: 'all', condition: 'profitPercent <= -40' }];
+    const SELL = [{ priority: 2, cards: 'all', bypassDebounce: true, condition: 'profitPercent <= -40' }];
     const P1 = { priority: 1, cards: 4, condition: 'tradeCount >= 6' };
     const P16 = { priority: 16, cards: 4, pointType: 'famous_holder_cold_pit', condition: 'tradeCount >= 60' };
     const P19 = { priority: 19, cards: 4, pointType: 'steady_trend_climb', condition: 'tradeCount >= 600' };
