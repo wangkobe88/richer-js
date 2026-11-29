@@ -284,6 +284,12 @@ class ExperimentSignals {
     this.experimentConfig = null;
     // T202 策略库形状：包在启动后被改版时的版本漂移注记（空串=无漂移）
     this._packVersionNote = '';
+    // 包腿物化后的腿来源标记（_loadStrategyPackLegs 置 true；false=旧内嵌腿形状 / 未物化）——
+    // _getBuyCondition「带腿 id 却未命中」是否允许回退首腿的判据
+    this._packLegsMaterialized = false;
+    // 腿 id 查询未命中留痕 {action, strategyId, reason}（单次消费：条件区取走后显示原因，
+    // 不再静默拿别的腿的条件顶替——2026-11-29 用户报「策略 sell_3_1 却显示断流腿条件」）
+    this._legLookupMiss = null;
     // ⓪类型通路卡判据表达式的数据源：点位类型注册表（_loadPointTypeRegistry 填充；
     // {version, byId:Map}）。null=未加载/加载失败——失败原因落 _pointTypeRegistryError，
     // 卡片显式提示「注册表未加载」，不静默缺表达式
@@ -4112,7 +4118,12 @@ class ExperimentSignals {
       const pr = metadata.preBuyCheckResult || {};
 
       // 🔥 获取策略条件（因子 chip 内部自解析子句，有啥因子展示啥）
-      const buyCondition = this._getBuyCondition('buy', strategyId);
+      // 手工交易（引擎写 strategyId=null、strategyName=手工交易）按设计不带策略腿——不查不挂条件
+      //（原先经「无腿 id→首腿」回退挂上了首腿条件）；其余信号照常查询
+      const isManualTrade = strategyName === '手工交易';
+      const buyCondition = isManualTrade ? null : this._getBuyCondition('buy', strategyId);
+      // 腿未命中留痕（紧跟查询取走，单次消费）
+      const buyLegMiss = this._takeLegLookupMiss('buy', strategyId);
       // 获取购买轮次，用于显示对应的预检查条件
       const buyRound = pf.buyRound || 1;
       const preBuyCheckCondition = this._getPreBuyCheckCondition('buy', buyRound);
@@ -4719,9 +4730,10 @@ class ExperimentSignals {
 
       // 显示实验配置的策略条件
       let strategyConfigHtml = '';
-      if (buyCondition || preBuyCheckCondition || gmgnCheckCondition || pf.permanentBlockCondition) {
+      if (buyCondition || buyLegMiss || preBuyCheckCondition || gmgnCheckCondition || pf.permanentBlockCondition) {
         strategyConfigHtml = `
           <div class="mb-2 pb-2 border-b border-amber-300">
+            ${buyLegMiss ? `<div class="text-xs mb-1">${this._legLookupMissNote(buyLegMiss, 'text-amber-300')}</div>` : ''}
             ${buyCondition ? `
               <div class="text-xs mb-1">
                 <span class="font-semibold text-amber-200">📋 买入条件配置:</span>
@@ -5098,7 +5110,13 @@ class ExperimentSignals {
       const buyPrice = tf.buyPrice || metadata.buyPrice || 0;
 
       // 🔥 获取卖出策略条件并解析阈值
-      const sellCondition = this._getBuyCondition('sell', strategyId);
+      // 手工交易按设计不带策略腿（同上，买侧注释）——不查不挂条件
+      const sellIsManualTrade = strategyName === '手工交易';
+      const sellCondition = sellIsManualTrade ? null : this._getBuyCondition('sell', strategyId);
+      // 腿未命中留痕（紧跟查询取走，单次消费）。引擎级硬出口的合成 id（stopLossPrice /
+      // graduationSell…）不是策略腿、按设计不带条件——不提示，链路行另标「不经过」
+      const sellLegMiss = this._takeLegLookupMiss('sell', strategyId);
+      const sellIsHardExitId = Object.prototype.hasOwnProperty.call(SELL_HARD_EXIT_LABELS, String(strategyId || ''));
       const sellThresholds = sellCondition ? this._parseBuyCondition(sellCondition) : {};
 
       // 辅助函数：格式化数值
@@ -5118,6 +5136,12 @@ class ExperimentSignals {
               ${this._packVersionNote ? `<span class="text-yellow-700">${this._escapeHtml(this._packVersionNote)}</span>` : ''}
               ${this._renderConditionFactorChips(sellCondition, metadata)}
             </div>
+          </div>
+        `;
+      } else if (sellLegMiss && !sellIsHardExitId) {
+        sellStrategyConfigHtml = `
+          <div class="mb-2 pb-2 border-b border-blue-300">
+            <div class="text-xs">${this._legLookupMissNote(sellLegMiss, 'text-amber-800')}</div>
           </div>
         `;
       }
@@ -5949,11 +5973,23 @@ class ExperimentSignals {
       const audit = cfg.strategyResolved && cfg.strategyResolved.pointTypes;
       const disabledLegPriorities = new Set(audit && Array.isArray(audit.disabledLegs) ? audit.disabledLegs : []);
       const buyLegs = def.buyLegs.filter((leg) => !(leg && leg.pointType && disabledLegPriorities.has(leg.priority)));
+      // 腿 id 与引擎组装点同构（FourMemeWssTradingEngine `buy_${idx}_${priority}` / `sell_${idx}_${priority}`、
+      // BacktestEngine 同形）：**位置 id 恒覆盖包内 id**。包腿自带的 id 是库条目名（stallCloseAlmost /
+      // mmShapeBreak / trendLostSell…），引擎根本不读——信号 metadata.strategyId 永远是位置 id。
+      // 原先物化保留包内 id、查询处再 `s.id || 位置 id`，这四条带 id 的腿永远查不中 → 静默回退
+      // 首腿条件（2026-11-29 用户报：sell_3_1 下跌趋势腿下面挂着断流腿的表达式与因子 chips）。
+      // 原名留 packLegId 备查。
+      const withPositionalId = (kind) => (leg, idx) => ({
+        ...(leg || {}),
+        packLegId: (leg && leg.id) || null,
+        id: `${kind}_${idx}_${(leg && leg.priority) || 0}`,
+      });
       this.experimentConfig.strategiesConfig = {
         ...sc,
-        buyStrategies: buyLegs,
-        sellStrategies: def.sellLegs,
+        buyStrategies: buyLegs.map(withPositionalId('buy')),
+        sellStrategies: def.sellLegs.map(withPositionalId('sell')),
       };
+      this._packLegsMaterialized = true;
       // 叙事面板触发条件串读 _experimentData.config.strategiesConfig——同一物化双写
       if (this._experimentData && this._experimentData.config
           && typeof this._experimentData.config === 'object') {
@@ -5962,7 +5998,7 @@ class ExperimentSignals {
       const resolvedV = cfg.strategyResolved && cfg.strategyResolved.version;
       const libV = json.data.version;
       this._packVersionNote = (Number.isInteger(resolvedV) && libV !== resolvedV)
-        ? `（库 v${libV} ≠ 启动解析 v${resolvedV}，展示为当前库版）`
+        ? `⚠ 策略包已改版（库 v${libV} ≠ 实验启动时 v${resolvedV}）——条件取自当前库版，未必是这条信号触发时的腿`
         : '';
       const dropped = def.buyLegs.length - buyLegs.length;
       console.log(`[ExperimentSignals] 策略包腿已物化: ${json.data.name} v${libV} | 买${buyLegs.length}${dropped ? `（包 ${def.buyLegs.length} 腿，专属腿停用 ${[...disabledLegPriorities].map((p) => 'P' + p).join('/')} 不物化=引擎同款）` : ''}/卖${def.sellLegs.length} 腿${this._packVersionNote}`);
@@ -6036,6 +6072,8 @@ class ExperimentSignals {
    * @returns {string|null} 条件表达式
    */
   _getBuyCondition(action, strategyId = null) {
+    // 每次查询先清陈旧留痕（未命中留痕只对本查询有效，防串到下一张卡）
+    this._legLookupMiss = null;
     if (!this.experimentConfig || !this.experimentConfig.strategiesConfig) {
       return null;
     }
@@ -6064,14 +6102,51 @@ class ExperimentSignals {
         console.log(`[ExperimentSignals] 找到匹配策略: ${strategy.name}, condition=${strategy.condition}`);
         return strategy.condition;
       }
+      // 未命中：包腿形状下不拿别的腿的条件顶替（2026-11-29）。带腿 id 却命不中的原因只有两种——
+      // 策略包在实验启动后改过版（腿增删 / 换位，库不存历史版）、或这条信号不是策略腿发出的（引擎级
+      // 硬出口 stopLossPrice / graduationSell… 的合成 id）。原先一律回退首腿=把断流腿的条件挂在
+      // 下跌趋势腿、止损信号下面展示。旧内嵌腿形状（无包可对）保留原回退行为。
+      if (this._packLegsMaterialized) {
+        console.warn(`[ExperimentSignals] 腿 ${strategyId} 不在物化的策略包腿里（action=${action}）——不展示条件`);
+        this._legLookupMiss = { action, strategyId: String(strategyId), reason: 'not_found' };
+        return null;
+      }
       // 如果找不到对应策略，回退到第一个策略
       console.warn(`[ExperimentSignals] 未找到策略ID ${strategyId}，使用第一个策略的条件`);
     }
 
-    // 获取第一个策略的触发条件
+    // 获取第一个策略的触发条件（不带腿 id 的调用点=有意取首腿：观察信号卡「买入条件（对拍）」
+    // ——观察票无策略归属，用实验首个买腿条件驱动因子 chips，2026-10-25 用户要求）
     const firstStrategy = enrichedStrategies[0];
     console.log(`[ExperimentSignals] 使用第一个策略: ${firstStrategy?.id} - ${firstStrategy?.name}`);
     return firstStrategy?.condition || null;
+  }
+
+  /**
+   * 取走并清空上一次腿 id 查询的未命中留痕（单次消费：条件区渲染点紧跟 _getBuyCondition 调用）。
+   * 只认「同 action 同 strategyId」的留痕，防止陈旧留痕串到别的信号卡上。
+   * @private
+   * @param {string} action - 'buy' | 'sell'
+   * @param {string|null} strategyId - 本次查询传入的腿 id
+   * @returns {Object|null} {action, strategyId, reason:'not_found'} 或 null
+   */
+  _takeLegLookupMiss(action, strategyId = null) {
+    const miss = this._legLookupMiss;
+    this._legLookupMiss = null;
+    return miss && miss.action === action
+      && String(miss.strategyId || '') === String(strategyId || '') ? miss : null;
+  }
+
+  /**
+   * 腿 id 查询未命中的显式提示（代替原先静默回退首腿条件）。
+   * @private
+   * @param {Object} miss - _takeLegLookupMiss 产物
+   * @param {string} tone - 配色：买侧 'text-amber-300'（深色卡）/ 卖侧 'text-amber-800'
+   * @returns {string} HTML
+   */
+  _legLookupMissNote(miss, tone) {
+    const why = this._packVersionNote ? '——策略包在实验启动后改过版，这条信号触发时的腿已对不上' : '';
+    return `<span class="${tone}">⚠ 腿 <code class="px-1 rounded bg-black bg-opacity-10">${this._escapeHtml(String(miss.strategyId))}</code> 在当前策略包的腿里找不到${why}：不展示条件（不拿别的腿的条件顶替）</span>`;
   }
 
   /**
@@ -6519,7 +6594,8 @@ class ExperimentSignals {
 
   /**
    * 从实验配置中获取买腿第三层 GMGN 条件（FAKER 0xc6ee…7777 团伙盘案 2026-10-14；
-   * strategyId 未命中回退第一条，id 形状与 _getBuyCondition 的 enriched id 同构）
+   * strategyId 未命中：包腿形状不回退（返回 null），旧内嵌腿形状回退第一条；id 形状与
+   * _getBuyCondition 的 enriched id 同构）
    * @private
    * @param {string} strategyId - 策略ID (可选，如 'buy_0_1')
    * @returns {string|null} 条件表达式
@@ -6532,8 +6608,16 @@ class ExperimentSignals {
     if (!strategies || !Array.isArray(strategies) || strategies.length === 0) {
       return null;
     }
+    const positional = (s, idx) => s.id || `buy_${idx}_${s.priority || 0}`;
+    // 包腿形状下未命中不回退首腿（与 _getBuyCondition 同口径：回退=把别的腿的 GMGN 条件
+    // 挂到这条信号上；调用点按「无 gmgnCheckCondition」渲染灰注）。旧内嵌腿形状保留原回退。
+    if (strategyId && this._packLegsMaterialized
+        && !strategies.some((s, idx) => positional(s, idx) === strategyId)) {
+      console.warn(`[ExperimentSignals] 腿 ${strategyId} 不在物化的策略包腿里——不展示 GMGN 条件`);
+      return null;
+    }
     const strategy = strategyId
-      ? strategies.find((s, idx) => (s.id || `buy_${idx}_${s.priority || 0}`) === strategyId) || strategies[0]
+      ? strategies.find((s, idx) => positional(s, idx) === strategyId) || strategies[0]
       : strategies[0];
     return String(strategy.gmgnCheckCondition || '').trim() || null;
   }
