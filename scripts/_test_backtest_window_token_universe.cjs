@@ -200,8 +200,10 @@ console.log('F. fourmeme 逐键对齐旧通道 _tokenMeta 形状');
   ok(meta.totalSupply === 1e9, 'F5 totalSupply=Number(payload.totalSupply)（字符串数值可转）');
   ok(meta.creator === '0xcc', 'F6 creator=payload.creator');
   ok(meta.graduationThresholdBnb === null, 'F7 非 gang 无 gradAmtBnb → null');
+  // T259d：预留筹码修正两键（creatorReserveRaw 字符串 wei → decimal tokens）
+  ok(meta.creatorReserveTokens === 0 && meta.creatorReserveTransferTo === null, 'F8 缺回填键 → 0/null 零修正');
   // payload.platform 列缺席时行 platform 列兜底（行 platform 列即真相源）
-  ok(Object.keys(meta).length === 7, `F8 恰七键（得 ${Object.keys(meta).length}）`);
+  ok(Object.keys(meta).length === 9, `F9 恰九键（得 ${Object.keys(meta).length}）`);
 }
 
 console.log('G. tokenAddresses 裁剪在路由层汇合点共存');

@@ -41,6 +41,12 @@ function tokenMetaFromCreatePayload(platform, payload, blockTime) {
     createdAtSec: blockTime ? new Date(blockTime).getTime() / 1000 : null,
     totalSupply,
     creator: p.creator || null,
+    // T259d creator 预留筹码修正（2026-11-29 用户指令「通过修正，进一步修正 top1
+    // 持仓的因子」）：创建 tx receipt 回填键——creatorReserveRaw=portal→creator
+    // 直得 token（wei 18 位，转 decimal tokens）；creatorReserveTransferTo=创建即
+    // ≥80% 直得转出的白手套钱包。缺键=0/null 零修正（旧行/live 未回填逐位不变）。
+    creatorReserveTokens: p.creatorReserveRaw ? Number(p.creatorReserveRaw) / 1e18 : 0,
+    creatorReserveTransferTo: p.creatorReserveTransferTo || null,
     graduationThresholdBnb: Number(p.gradAmtBnb) > 0 ? Number(p.gradAmtBnb) : null,
   };
 }

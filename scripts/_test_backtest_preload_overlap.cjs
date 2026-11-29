@@ -255,7 +255,7 @@ async function main() {
     const initBody = src.slice(iInit, iCall + 'await this._runLoadPipeline();'.length);
     check('G1 初始化段以 _runLoadPipeline 收口', initBody.includes('await this._runLoadPipeline();'), true);
     check('G2 初始化段不再直调 _loadWssTicks', initBody.includes('await this._loadWssTicks'), false);
-    check('G3 初始化段不再直调 _loadGraduationEvents', initBody.includes('_loadGraduationEvents'), false);
+    check('G3 初始化段不再直调 _loadGraduationEvents（直调形状——注释提及不算）', /await this\._loadGraduationEvents\(\)/.test(initBody), false);
     check('G4 初始化段不再内联 setReplayTicksIndex', initBody.includes('setReplayTicksIndex'), false);
     check('G5 初始化段不再内联 preloadSniperFlags', initBody.includes('preloadSniperFlags'), false);
     check('G6 初始化段不再内联 TPA 预载', initBody.includes('preloadOfflineProfiles'), false);
