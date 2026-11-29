@@ -689,6 +689,8 @@ const W = { debounceMs: 3500, minTicks: 5, maxWaitMs: 120000 };
       && /sellDebouncerCtorParams\('virtual',\s*\(tokenAddress, tick, fireTs, info\) => this\._onSellDebounceFire\(tokenAddress, tick, fireTs, info\)\)/.test(BT),
       'L10 两引擎去抖器构造=中性占位 + fire 回调透传快照');
     ok(/require\('\.\.\/\.\.\/strategies\/StrategyEngine'\)/.test(read('src/trading-engine/core/AbstractTradingEngine.js')), 'L11 启动防线 require 路径（core → src/strategies 两级）');
+    // 压力敏感断言留档（不在本测断言）：_test_replay_yield C2「开/关让出处理序逐位相同」在高负载下偶发失败——
+    // HEAD 干净副本 64 次里 10 次、本案工作树 5 次（并发 8 跑批），与卖腿去抖无关；T263 全量单测对 HEAD 零新增失败
   }
 
   out(`\nT263 卖腿去抖单测：${passed} 通过, ${failed} 失败`);
