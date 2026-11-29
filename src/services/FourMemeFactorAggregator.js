@@ -4222,6 +4222,8 @@ class FourMemeFactorAggregator extends EventEmitter {
             legGapRatioPct: null,
             legPreGapBuyBnb: 0,
             legPostGapBuyBnb: 0,
+            // 前/后买比 %（后段=0 → null fail-closed；条件比较不用乘法）
+            legPrePostBuyRatioPct: null,
         };
         if (arr.length < 2 || sw.lastDir === null) {
             // 回调族=drawdown 写点累计（与 zigzag 无关）：点数不足时仍有证据零值
@@ -4424,6 +4426,7 @@ class FourMemeFactorAggregator extends EventEmitter {
                     }
                     out.legPreGapBuyBnb = parseFloat(pre.toFixed(4));
                     out.legPostGapBuyBnb = parseFloat(post.toFixed(4));
+                    out.legPrePostBuyRatioPct = post > 0 ? parseFloat((pre / post * 100).toFixed(2)) : null;
                 }
             }
         }
@@ -6196,6 +6199,7 @@ class FourMemeFactorAggregator extends EventEmitter {
             legGapRatioPct: trendCog.legGapRatioPct,
             legPreGapBuyBnb: trendCog.legPreGapBuyBnb,
             legPostGapBuyBnb: trendCog.legPostGapBuyBnb,
+            legPrePostBuyRatioPct: trendCog.legPrePostBuyRatioPct,
             splitBuyWallets90: activity.splitBuyWallets90,
             splitBuySharePct90: activity.splitBuySharePct90,
             actTotalBnb300s: activity.actTotalBnb300s,

@@ -39,7 +39,7 @@ function newFA() {
     fa.registerToken('0xtoken', { createdAtMs: T0, totalSupply: 1e9, symbol: 'T', creatorAddress: null });
     return fa;
 }
-const keys = (f) => ({ sec: f.legMaxGapSec, ratio: f.legGapRatioPct, pre: f.legPreGapBuyBnb, post: f.legPostGapBuyBnb });
+const keys = (f) => ({ sec: f.legMaxGapSec, ratio: f.legGapRatioPct, pre: f.legPreGapBuyBnb, post: f.legPostGapBuyBnb, rr: f.legPrePostBuyRatioPct });
 
 console.log('A. FA 四键写点口径（ab53 形状：前买大→96s 空窗→后买小）');
 {
@@ -55,8 +55,8 @@ console.log('A. FA 四键写点口径（ab53 形状：前买大→96s 空窗→�
     const f = fa.buildFactorMap('0xtoken', T0 + 102000);
     // 腿：T0+1000 起（摆低点）→ 102s；块 100..106；最大间隔=101→105 块 = 96s；占比=96/101≈95.05
     // 前段买额=0.3×4=1.2；后段=0.1×2=0.2
-    check('A1 ab53 形状：sec=96、ratio≈95.05、pre=1.2、post=0.2',
-        () => assert.deepStrictEqual(keys(f), { sec: 96, ratio: 95.05, pre: 1.2, post: 0.2 }));
+    check('A1 ab53 形状：sec=96、ratio≈95.05、pre=1.2、post=0.2、rr=600',
+        () => assert.deepStrictEqual(keys(f), { sec: 96, ratio: 95.05, pre: 1.2, post: 0.2, rr: 600 }));
     // 块<2（无空窗可算）→ sec/ratio null
     const fa2 = newFA();
     fa2.processTick(mkTick({ sender_address: '0xb1', trade_type: 'buy', bnb_amount: 0.3, block_number: 100, timestamp: T0 + 1000, price_bnb: 0.000001 }));
@@ -78,38 +78,38 @@ console.log('A. FA 四键写点口径（ab53 形状：前买大→96s 空窗→�
     fa3.processTick(mkTick({ sender_address: '0xs2', trade_type: 'sell', bnb_amount: 0.05, block_number: 102, timestamp: T0 + 3000, price_bnb: 0.0000009 }));
     const f3 = fa3.buildFactorMap('0xtoken', T0 + 3000);
     check('A3 下跌中无上涨腿：sec/ratio null、pre/post 0',
-        () => assert.deepStrictEqual(keys(f3), { sec: null, ratio: null, pre: 0, post: 0 }));
+        () => assert.deepStrictEqual(keys(f3), { sec: null, ratio: null, pre: 0, post: 0, rr: null }));
 }
 
 console.log('B. 门串语义（45s/75%/1.5× 边界）');
 {
-    const gate = (sec, ratio, pre, post) => !(
-        sec !== null && ratio !== null && sec >= 45 && ratio >= 75 && post > 0 && pre > post * 1.5);
-    check('B1 边界：44.9 放行/45 拦；74.9 放行/75 拦；1.5 恰值拦、1.49 放行；post=0 放行',
+    const gate = (sec, ratio, rr) => !(
+        sec !== null && ratio !== null && sec >= 45 && ratio >= 75 && rr !== null && rr > 150);
+    check('B1 边界：44.9 放行/45 拦；74.9 放行/75 拦；150 恰值放行、150.01 拦',
         () => {
-            assert.strictEqual(gate(44.9, 80, 1, 0.5), true);
-            assert.strictEqual(gate(45, 80, 1, 0.5), false);
-            assert.strictEqual(gate(45, 74.9, 1, 0.5), true);
-            assert.strictEqual(gate(45, 75, 1, 0.5), false);
-            assert.strictEqual(gate(45, 75, 0.75, 0.5), true);  // 1.5 恰值：0.75 > 0.5×1.5=0.75 假 → 放行
-            assert.strictEqual(gate(45, 75, 0.76, 0.5), false); // 1.52x → 拦
-            assert.strictEqual(gate(45, 75, 1, 0), true);       // post=0 放行
+            assert.strictEqual(gate(44.9, 80, 200), true);
+            assert.strictEqual(gate(45, 80, 200), false);
+            assert.strictEqual(gate(45, 74.9, 200), true);
+            assert.strictEqual(gate(45, 75, 200), false);
+            assert.strictEqual(gate(45, 75, 150), true);   // 1.5 恰值放行
+            assert.strictEqual(gate(45, 75, 150.01), false); // 1.5001× → 拦
         });
-    check('B2 null fail-closed 放行（sec/ratio null 不拦）',
+    check('B2 null fail-closed 放行（sec/ratio/rr null 不拦）',
         () => {
-            assert.strictEqual(gate(null, null, 1, 0.5), true);
-            assert.strictEqual(gate(60, null, 1, 0.5), true);
-            assert.strictEqual(gate(null, 80, 1, 0.5), true);
+            assert.strictEqual(gate(null, null, null), true);
+            assert.strictEqual(gate(60, null, 200), true);
+            assert.strictEqual(gate(null, 80, 200), true);
+            assert.strictEqual(gate(45, 75, null), true);
         });
-    check('B3 ab53 值命中：96/95.05/1.2/0.2 → 拦',
-        () => assert.strictEqual(gate(96, 95.05, 1.2, 0.2), false));
+    check('B3 ab53 值命中：96/95.05/rr=600 → 拦',
+        () => assert.strictEqual(gate(96, 95.05, 600), false));
     // FactorBuilder 透传
-    const fb = FactorBuilder.buildFactorValuesForTimeSeries({ legMaxGapSec: 96, legGapRatioPct: 95.05, legPreGapBuyBnb: 1.2, legPostGapBuyBnb: 0.2 });
+    const fb = FactorBuilder.buildFactorValuesForTimeSeries({ legMaxGapSec: 96, legGapRatioPct: 95.05, legPreGapBuyBnb: 1.2, legPostGapBuyBnb: 0.2, legPrePostBuyRatioPct: 600 });
     const fbNull = FactorBuilder.buildFactorValuesForTimeSeries({});
     check('B4 FactorBuilder 快照透传（键在场 ?? null）',
         () => {
-            assert.deepStrictEqual([fb.legMaxGapSec, fb.legGapRatioPct, fb.legPreGapBuyBnb, fb.legPostGapBuyBnb], [96, 95.05, 1.2, 0.2]);
-            assert.deepStrictEqual([fbNull.legMaxGapSec, fbNull.legGapRatioPct, fbNull.legPreGapBuyBnb, fbNull.legPostGapBuyBnb], [null, null, null, null]);
+            assert.deepStrictEqual([fb.legMaxGapSec, fb.legGapRatioPct, fb.legPreGapBuyBnb, fb.legPostGapBuyBnb, fb.legPrePostBuyRatioPct], [96, 95.05, 1.2, 0.2, 600]);
+            assert.deepStrictEqual([fbNull.legMaxGapSec, fbNull.legGapRatioPct, fbNull.legPreGapBuyBnb, fbNull.legPostGapBuyBnb, fbNull.legPrePostBuyRatioPct], [null, null, null, null, null]);
         });
 }
 
@@ -119,12 +119,12 @@ console.log('C. 源码口径');
     const packSrc = require('fs').readFileSync(path.join(ROOT, 'scripts', 'deploy-trading-strategy.cjs'), 'utf8');
     check('C1 四键在场 + 包子句在场（45/75/1.5）',
         () => {
-            for (const k of ['legMaxGapSec', 'legGapRatioPct', 'legPreGapBuyBnb', 'legPostGapBuyBnb']) {
+            for (const k of ['legMaxGapSec', 'legGapRatioPct', 'legPreGapBuyBnb', 'legPostGapBuyBnb', 'legPrePostBuyRatioPct']) {
                 assert.ok(faSrc.includes(k), k);
             }
             assert.ok(packSrc.includes('legMaxGapSec < 45'));
             assert.ok(packSrc.includes('legGapRatioPct < 75'));
-            assert.ok(packSrc.includes('legPreGapBuyBnb <= legPostGapBuyBnb * 1.5'));
+            assert.ok(packSrc.includes('legPrePostBuyRatioPct <= 150'));
         });
 }
 

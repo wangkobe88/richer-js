@@ -117,6 +117,7 @@ function buildFactorValuesForTimeSeries(factorResults) {
     legGapRatioPct: factorResults.legGapRatioPct ?? null,
     legPreGapBuyBnb: factorResults.legPreGapBuyBnb ?? null,
     legPostGapBuyBnb: factorResults.legPostGapBuyBnb ?? null,
+    legPrePostBuyRatioPct: factorResults.legPrePostBuyRatioPct ?? null,
     splitBuyWallets90: factorResults.splitBuyWallets90 ?? null,
     splitBuySharePct90: factorResults.splitBuySharePct90 ?? null,
     // T257 下跌趋势认知两键（上涨腿镜像；卖腿「趋势丧失全清」原料）
