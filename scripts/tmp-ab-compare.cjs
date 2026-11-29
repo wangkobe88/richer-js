@@ -20,8 +20,15 @@ async function pageAll(table, select, eid) {
   for (;;) {
     let q = c.from(table).select(select).eq('experiment_id', eid).order('id', { ascending: true }).limit(1000);
     if (last) q = q.gt('id', last);
-    const r = await q;
-    if (r.error) throw new Error(`${table}: ${r.error.message}`);
+    let r = null;
+    // 瞬时错误重试（Supabase「Could not query the database for the schema cache」等只读查询可重试；耗尽仍错=抛）
+    for (let attempt = 1; ; attempt++) {
+      r = await q;
+      if (!r.error) break;
+      if (attempt >= 6) throw new Error(`${table}: ${r.error.message}`);
+      console.error(`  [retry ${attempt}/5] ${table}: ${r.error.message}`);
+      await new Promise((res) => setTimeout(res, 3000 * attempt));
+    }
     if (!r.data || r.data.length === 0) break;
     for (const x of r.data) out.push(x);
     if (r.data.length < 1000) break;
