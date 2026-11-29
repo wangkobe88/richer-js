@@ -28,7 +28,7 @@ const COLLECTOR_FL_PATH = path.join(__dirname, '..', 'src', 'collectors', 'flap-
 const BACKTEST_PATH = path.join(__dirname, '..', 'src', 'trading-engine', 'implementations', 'BacktestEngine.js');
 const WSS_ENGINE_PATH = path.join(__dirname, '..', 'src', 'trading-engine', 'implementations', 'FourMemeWssTradingEngine.js');
 const OPB_PATH = path.join(__dirname, '..', 'src', 'services', 'OnlineProfileBuilder.js');
-const TPA_PATH = path.join(__dirname, '..', 'src', 'services', 'TokenPositionAnalyzer.js');
+const TPA_PATH = path.join(__dirname, '..', 'src', 'market-analysis', 'tpa-gate.js');
 
 const FourMemeFactorAggregator = require(FA_PATH);
 
@@ -74,10 +74,8 @@ console.log('\nA 节：COALESCE 矩阵');
   fa.processTick(mkTick({ trader_address: GMGN, sender_address: '0xE1', timestamp: T0 }));
   const st = fa._states.get('0xtoken');
   check('A1 sender 聚合：_walletNetTokens 键 = sender', () => assert.strictEqual(st._walletNetTokens.get('0xE1'), 1000));
-  check('A1 max map 同键 running max：_walletMaxNetTokens.get(sender)=1000 且 GMGN 键不存在',
-    () => assert.strictEqual(st._walletMaxNetTokens.get('0xE1'), 1000) && assert.ok(!st._walletMaxNetTokens.has(GMGN)));
-  check('A1 trader 双 map 已删（二期随画像库同批切）',
-    () => assert.ok(!('_traderNetTokens' in st) && !('_traderMaxNetTokens' in st)));
+  check('A1 max map 已随 TPA 重构删除（retention 退役；二期 trader 双 map 同批已删）',
+    () => assert.ok(!('_walletMaxNetTokens' in st) && !('_traderNetTokens' in st) && !('_traderMaxNetTokens' in st)));
   check('A1 holders = 1（wallet 口径）', () => assert.strictEqual(st.holderCount, 1));
   check('A1 uniqueTraders = trader 契约（GMGN 在册）', () => assert.ok(st.uniqueTraders.has(GMGN) && !st.uniqueTraders.has('0xE1')));
 
@@ -116,8 +114,8 @@ console.log('\nB 节：GMGN 合并复现');
   const st = fa._states.get('0xtoken');
 
   check('B1 修正后 holders = N+M = 10（真实分散度）', () => assert.strictEqual(st.holderCount, 10));
-  check('B2 TPA 双 map 同口径拆散：wallet/max 键数 = 10（GMGN 合并像消失，二期）',
-    () => assert.strictEqual(st._walletNetTokens.size, 10) && assert.strictEqual(st._walletMaxNetTokens.size, 10));
+  check('B2 wallet 口径拆散：_walletNetTokens 键数 = 10（GMGN 合并像消失，二期；max map 已随 TPA 重构删除）',
+    () => assert.strictEqual(st._walletNetTokens.size, 10));
   check('B3 uniqueTraders 契约口径 = 4（trader 去重，刻意保留）', () => assert.strictEqual(st.uniqueTraders.size, 4));
 
   // B4：同票零 sender 数据（watcher 旧行/回填前）→ 与历史行为 bit-identical
@@ -133,10 +131,9 @@ console.log('\nB 节：GMGN 合并复现');
   fa5.processTick(mkTick({ trader_address: GMGN, sender_address: '0xR0', timestamp: T0 + 1, token_amount: 100, trade_type: 'sell' }));
   const st5 = fa5._states.get('0xtoken');
   check('B5 清仓者出 holders（净 0 不计）', () => assert.strictEqual(st5.holderCount, 0));
-  check('B5 wallet 口径：GMGN 键不存在（拆散）、0xR0 净 0 且 max 峰值保留（retention 分母）',
+  check('B5 wallet 口径：GMGN 键不存在（拆散）、0xR0 净 0',
     () => assert.ok(!st5._walletNetTokens.has(GMGN))
-      && assert.strictEqual(st5._walletNetTokens.get('0xR0'), 0)
-      && assert.strictEqual(st5._walletMaxNetTokens.get('0xR0'), 100));
+      && assert.strictEqual(st5._walletNetTokens.get('0xR0'), 0));
 }
 
 // ═══════════ C 节：K 组 / 滑窗 / smartBot / cumBuy 口径 ═══════════
@@ -279,10 +276,11 @@ console.log('\nE 节：链路透传');
     () => assert.ok(/for \(const \[addr, v\] of state\._walletNetTokens\) \{/.test(faSrc)
       && /const _holderTop3 = _nA \+ _nB \+ _nC;/.test(faSrc)));
 
-  // E7：TPA 基准已切 wallet 双 map（二期 2026-10-10 与画像库同批）——旧 trader map 名不得复活
+  // E7：TPA 门画像口径（二期 2026-10-10 与画像库同批切 wallet）——读 faState._walletNetTokens；
+  // _walletMaxNetTokens（retention 峰值基准）已随 TPA 重构 2026-11-29 删除，旧 trader map 名不得复活
   const tpaSrc = fs.readFileSync(TPA_PATH, 'utf8');
-  check('E7 TPA 读 _walletNetTokens/_walletMaxNetTokens（minHolders/top20/retention 全 wallet 口径）且旧 trader map 名零残留',
-    () => assert.ok(tpaSrc.includes('faState._walletNetTokens') && tpaSrc.includes('faState._walletMaxNetTokens')
+  check('E7 TPA 门读 faState._walletNetTokens（top20 全 wallet 口径）；_walletMaxNetTokens 零残留；旧 trader map 名零残留',
+    () => assert.ok(tpaSrc.includes('faState._walletNetTokens') && !tpaSrc.includes('_walletMaxNetTokens')
       && !tpaSrc.includes('_traderNetTokens') && !tpaSrc.includes('_traderMaxNetTokens')));
   const opbSrc = fs.readFileSync(OPB_PATH, 'utf8');
   check('E8 OPB 仍读 uniqueTraders（classifier metrics 契约锁定）',
@@ -296,14 +294,14 @@ console.log('\nE 节：链路透传');
 
   // E11/E12：P2b 死重维护开关注入链（2026-10-12 回测性能案）
   const wssEngineSrc = fs.readFileSync(WSS_ENGINE_PATH, 'utf8');
-  check('E11 引擎注入：BacktestEngine cls 恒关 + tpa 按 config 段；Wss 引擎 cls 按 onlineProfile.enabled + tpa 按 config 段（与各自 TPA/OPB 构造条件同判据）',
+  check('E11 引擎注入：BacktestEngine cls 恒关；Wss 引擎 cls 按 onlineProfile.enabled；maintainTpaTracks 已随 TPA 重构删除（两引擎零残留）',
     () => assert.ok(/maintainClassifierTracks: false,/.test(backtestSrc)
-      && /maintainTpaTracks: this\._experiment\?\.config\?\.tokenPositionAnalyzer != null,/.test(backtestSrc)
       && /maintainClassifierTracks: \(wsMerged\.onlineProfile \|\| \{\}\)\.enabled === true,/.test(wssEngineSrc)
-      && /maintainTpaTracks: this\._experiment\?\.config\?\.tokenPositionAnalyzer != null,/.test(wssEngineSrc)));
-  check('E12 FA 开关默认 true（config 不传 = 存量零变化；web 裸 FA/单测不受影响）',
+      && !/maintainTpaTracks/.test(backtestSrc)
+      && !/maintainTpaTracks/.test(wssEngineSrc)));
+  check('E12 FA 开关默认 true（config 不传 = 存量零变化；_maintainTpa 旗标已随 TPA 重构删除）',
     () => assert.ok(/this\._maintainCls = config\.maintainClassifierTracks !== false;/.test(faSrc)
-      && /this\._maintainTpa = config\.maintainTpaTracks !== false;/.test(faSrc)));
+      && !/this\._maintainTpa =/.test(faSrc)));
 }
 
 // ═══════════ F 节：buy-v2 买门语义（holders > 5 在 GMGN 盘的翻案形状） ═══════════
@@ -388,9 +386,8 @@ console.log('\nH 节：P2b 死重维护开关');
   check('H1 默认全维护：_clsTicks=2 / _lastBigTickAt=T0+10s / afterFirst9s 达标计数=1',
     () => assert.strictEqual(st1._clsTicks.length, 2) && assert.strictEqual(st1._lastBigTickAt, T0 + 10000)
       && assert.strictEqual(st1._afterFirst9sReliableCount, 1));
-  check('H1 默认 USD 峰快照 + TPA max map（两笔 buy 净 1500）',
-    () => assert.strictEqual(st1._relHighestPriceUsd, 10)
-      && assert.strictEqual(st1._walletMaxNetTokens.get('0xH1'), 1500));
+  check('H1 默认 USD 峰快照',
+    () => assert.strictEqual(st1._relHighestPriceUsd, 10));
 
   // H2 maintainClassifierTracks=false：cls 轨迹零维护
   const fa2 = mkFa({ maintainClassifierTracks: false });
@@ -401,17 +398,18 @@ console.log('\nH 节：P2b 死重维护开关');
       && assert.strictEqual(st2._afterFirst9sReliableCount, 0)
       && assert.strictEqual(st2._relHighestPriceUsd, 0));
 
-  // H3 maintainTpaTracks=false：TPA 双 map 零维护，因子原料不受影响
-  const fa3 = mkFa({ maintainTpaTracks: false });
+  // H3 maintainTpaTracks 旗标已随 TPA 重构删除：_walletMaxNetTokens 不建、
+  //   _walletRoutedBuyBnb 恒维护（FA gmgnUserPct 因子 + TPA 门 gmgnFilter 共用原料）
+  const fa3 = mkFa({});
   feed(fa3);
   const st3 = fa3._states.get('0xtoken');
-  check('H3 tpa 关：_walletMaxNetTokens 空', () => assert.strictEqual(st3._walletMaxNetTokens.size, 0));
-  check('H3 tpa 关：_walletNetTokens/holderCount 照常（holders 因子不受影响）',
+  check('H3 tpa 重构：_walletMaxNetTokens 已删除（state 无此键）', () => assert.strictEqual(st3._walletMaxNetTokens, undefined));
+  check('H3 口径保持：_walletNetTokens/holderCount 照常（holders 因子不受影响）',
     () => assert.strictEqual(st3._walletNetTokens.get('0xH1'), 1500) && assert.strictEqual(st3.holderCount, 1));
-  const fa3b = mkFa({ maintainTpaTracks: false });
+  const fa3b = mkFa({});
   fa3b.processTick(mkTick({ trader_address: GMGN, sender_address: '0xE1', timestamp: T0, bnb_amount: 2, token_amount: 1000 }));
-  check('H3b tpa 关：GMGN 行不记 _walletRoutedBuyBnb',
-    () => assert.strictEqual(fa3b._states.get('0xtoken')._walletRoutedBuyBnb.size, 0));
+  check('H3b 重构后 GMGN 行恒记 _walletRoutedBuyBnb（维护面无条件）',
+    () => assert.strictEqual(fa3b._states.get('0xtoken')._walletRoutedBuyBnb.size, 1));
 
   // H4 关键不变量：cls 关不影响可靠价峰值链/任意接受价链（因子原料在跳过清单外）
   check('H4 cls 关不影响 _relHighestPriceBnb/_relHighestAt（crashSpeed/drawdown 原料）',
@@ -420,21 +418,18 @@ console.log('\nH 节：P2b 死重维护开关');
     () => assert.strictEqual(st2.firstPriceBnb, 0.00001) && assert.strictEqual(st2.currentPriceBnb, 0.00002)
       && assert.strictEqual(st2.highestPriceBnb, 0.00002));
 
-  // H5 最强证明：cls+tpa 双关时 buildFactorMap 出口与默认逐键恒等（维护面不进因子图）。
-  // 2026-10-14 例外键 gmgnUserPct（小王子案实时因子）：唯一合法消费 _walletRoutedBuyBnb
-  // 维护面的因子——双关（maintainTpa=false）时 null fail-closed（引用键的门拦，区别于
-  // 0=有证据零占比）；其余键仍须逐键恒等（维护面零泄漏）
-  const fa5a = mkFa({}), fa5b = mkFa({ maintainClassifierTracks: false, maintainTpaTracks: false });
+  // H5 最强证明：cls 关时 buildFactorMap 出口与默认逐键恒等（维护面不进因子图）。
+  // 旧例外键 gmgnUserPct 的 null 语义已随 TPA 重构废止（routed map 恒维护，见 H3b）→
+  // cls 关的逐键恒等含该键（gmgnUserPct 恒可算）
+  const fa5a = mkFa({}), fa5b = mkFa({ maintainClassifierTracks: false });
   feed(fa5a); feed(fa5b);
   const f5a = fa5a.buildFactorMap('0xtoken', T0 + 20000);
   const f5b = fa5b.buildFactorMap('0xtoken', T0 + 20000);
   const diff = [];
   for (const k of new Set([...Object.keys(f5a), ...Object.keys(f5b)])) {
-    if (k === 'gmgnUserPct') continue; // 唯一例外：TPA 维护面因子（下方显式断言）
     if (JSON.stringify(f5a[k]) !== JSON.stringify(f5b[k])) diff.push(`${k}: ${JSON.stringify(f5a[k])} vs ${JSON.stringify(f5b[k])}`);
   }
-  check('H5 双关时因子图与默认逐键恒等（除 gmgnUserPct 例外键）', () => assert.strictEqual(diff.length, 0, diff.join('; ')));
-  check('H5b 双关时 gmgnUserPct=null（TPA 维护面因子 fail-closed）', () => assert.strictEqual(f5b.gmgnUserPct, null));
+  check('H5 cls 关时因子图与默认逐键恒等（含 gmgnUserPct——维护面无条件恒算）', () => assert.strictEqual(diff.length, 0, diff.join('; ')));
 }
 
 (async () => {

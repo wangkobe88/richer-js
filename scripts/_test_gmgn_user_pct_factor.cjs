@@ -11,8 +11,8 @@
  * 2) 实时翻新（本案核心反证）：追加 GMGN 大单后因子值上升——与 TPAPre 快照不动的语义对照
  * 3) GMGN 用户清仓 → 剔除分子（net<=0 跳过）；全员清仓 posTotal=0 → 0
  * 4) 零 GMGN（纯直连盘）→ 0（有证据零占比）
- * 5) maintainTpaTracks=false（实验无 TPA 段，_walletRoutedBuyBnb 零写入）→ null fail-closed
- * 6) 与 TPA _gmgnShareStats 同 state 真对拍（防两端口径漂移）
+ * 5) maintainTpaTracks 旧旗标已随 TPA 重构删除（2026-11-29）：routed map 恒写入、因子恒可算
+ * 6) 与 TPA 门 _gmgnShareStats 同 state 真对拍（防两端口径漂移）
  * 7) getFactorKeys 含 gmgnUserPct（三层未知因子防线校验能过）+ 因子字面量无条件出键
  * 8) slim/signal 快照白名单含键（FactorBuilder 两函数）
  *
@@ -143,15 +143,15 @@ function build(fa) {
     }
 }
 
-// ─────────── 5) maintainTpaTracks=false → null ───────────
+// ─────────── 5) 恒维护（maintainTpaTracks 旧旗标已随 TPA 重构删除 → 构造器不消费、恒可算） ───────────
 
 {
-    const fa = mkFA({ maintainTpaTracks: false });
+    const fa = mkFA({ maintainTpaTracks: false }); // 旧旗标传了也被忽略（零行为差异）
     let ts = 1758500000000, blk = 50000000;
     feed(fa, [mkTick(T, ts += 500, true, ROUTER, EOA_B, 0.01, 50, ++blk)]);
     const { factors, state } = build(fa);
-    ok(factors.gmgnUserPct === null, 'maintainTpa=false → null（无证据 fail-closed，区别于 0）', factors.gmgnUserPct);
-    ok(state._walletRoutedBuyBnb.size === 0, 'maintainTpa=false 时 routed map 零写入（P2b 语义不变）');
+    ok(factors.gmgnUserPct !== null, '重构后恒可算（maintainTpaTracks 旧旗标忽略）', factors.gmgnUserPct);
+    ok(state._walletRoutedBuyBnb.size === 1, 'routed map 恒写入（FA 自身因子原料）');
 }
 
 // ─────────── 6) 与 TPA _gmgnShareStats 同 state 真对拍 ───────────
@@ -167,9 +167,8 @@ function build(fa) {
         mkTick(T, ts += 500, true, EOA_C, null, 0.005, 25, ++blk), // C 直连补仓（已判 GMGN 仍 GMGN——本盘内经路由买入>0 即是）
     ]);
     const { factors, state } = build(fa);
-    const { TokenPositionAnalyzer } = require('../src/services/TokenPositionAnalyzer');
-    const tpa = new TokenPositionAnalyzer(
-        { enabled: true, enforce: false, trigger: { blocks: 1, buyBnb: 1, minHolders: 4, tradeCount: 10 } }, {});
+    const { TpaGateService } = require('../src/market-analysis/tpa-gate');
+    const tpa = new TpaGateService({ gmgnFilter: { enabled: true, exemptPct: 60 } }, {});
     const stats = tpa._gmgnShareStats(state);
     ok(stats != null, 'TPA _gmgnShareStats 双 map 在 → 非 null');
     approx(factors.gmgnUserPct, stats.gmgnUserPct, 1e-9,
@@ -191,7 +190,8 @@ function build(fa) {
 
 {
     const src = fs.readFileSync(path.join(ROOT, 'src/trading-engine/core/FactorBuilder.js'), 'utf8');
-    ok(/buildFactorValuesForTimeSeries[\s\S]{0,4000}gmgnUserPct:\s*factorResults\.gmgnUserPct/.test(src),
+    // 窗口 4000→20000：函数体随键族增长（2026-11 起 dist>4000 断言静默失锁——HEAD 前已坏，本次顺带修复）
+    ok(/buildFactorValuesForTimeSeries[\s\S]{0,20000}gmgnUserPct:\s*factorResults\.gmgnUserPct/.test(src),
         'signal 快照（buildFactorValuesForTimeSeries）含 gmgnUserPct 键');
     // experiment_time_series_data 时序表 2026-10-15 停写：buildSlimFactorValues 已删，零残留由
     // _test_timeseries_removal.cjs 锁定

@@ -279,7 +279,8 @@ console.log('E. BacktestEngine 止损双腿（回测版，虚拟时钟）');
 
   // E4 源码口径：主循环挂点 + 扫描节流 + 构造解析
   const src = fs.readFileSync(path.join(__dirname, '../src/trading-engine/implementations/BacktestEngine.js'), 'utf8');
-  const mainLoop = src.slice(src.indexOf('_runMainLoop'), src.indexOf('_forceSellAllRemaining'));
+  // 边界锚方法定义（async 前缀）：裸名命中更早的注释/调用点会让切片提前截断（drain 在强平之后）
+  const mainLoop = src.slice(src.indexOf('async _runMainLoop'), src.indexOf('async _forceSellAllRemaining'));
   const hookIdx = mainLoop.indexOf('_stopLossHit(factors)');
   const sellIdx = mainLoop.indexOf('await this._evaluateSellPath(token, factors, tick)');
   check('回测·主循环止损判定存在且先于策略腿', hookIdx > -1 && hookIdx < sellIdx, true);
@@ -408,7 +409,8 @@ console.log('F. BacktestEngine graduation 事件回放');
 
   // F4 源码口径：主循环消费点 + 尾部 drain + 买入成功点补卖 + 装载挂点
   const src = fs.readFileSync(path.join(__dirname, '../src/trading-engine/implementations/BacktestEngine.js'), 'utf8');
-  const mainLoop = src.slice(src.indexOf('_runMainLoop'), src.indexOf('_forceSellAllRemaining'));
+  // 边界锚方法定义（async 前缀）：裸名命中更早的注释/调用点会让切片提前截断（drain 在强平之后）
+  const mainLoop = src.slice(src.indexOf('async _runMainLoop'), src.indexOf('async _forceSellAllRemaining'));
   const consumeIdx = mainLoop.indexOf('await this._consumeGraduationEvents(tickTs)');
   const scanIdx = mainLoop.indexOf('this._scanHoldingsStopLoss(tickTs)');
   check('F4 主循环消费点存在且在扫描块之后（tick 处理尾部）', consumeIdx > -1 && consumeIdx > scanIdx, true);

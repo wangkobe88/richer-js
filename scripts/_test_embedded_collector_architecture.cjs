@@ -157,10 +157,7 @@ const flapCreateInfo = (token = '0xFLAP1') => ({
     nonce: 7, eventTsSec: 1700000099, meta: 'ipfs://QmX', taxToken: '0xtax7777',
 });
 
-const TPA_CONFIG = {
-    enabled: true, enforce: false,
-    trigger: { blocks: 1, tradeCount: 10, buyBnb: 6, minHolders: 4 },
-};
+const TPA_CONFIG = {}; // TPA 重构 2026-11-29：config.tpaGate 段（缺省全默认）；门激活由 pointType policy 决定
 
 async function stopQuietly(engine) {
     engine._isStopped = false;
@@ -302,7 +299,7 @@ async function testC() {
     //   resolver 生产主路径 = EOA kind 缓存命中同步回推（零延迟零 RPC）——预填缓存走真链路
     const e = await makeEngine('fourmeme');
     const collector = e._collectors[0];
-    check('C1a TPA 未启用 → collector 无 _onTickBuffered 钩子', collector._onTickBuffered == null);
+    check('C1a 钩子恒挂载（TPA 门无条件轻量构造，2026-11-29 重构）', typeof collector._onTickBuffered === 'function');
     e._senderResolver._kindCache.set('0xtrader', 'eoa');
     await collector._handleTokenCreate(fmCreateInfo('0xCTOK'));
     const faBefore = e.metrics.factorsUpdatedCount;
@@ -314,15 +311,15 @@ async function testC() {
         JSON.stringify(collector._tickBuffer[collector._tickBuffer.length - 1] && collector._tickBuffer[collector._tickBuffer.length - 1].experiment_id));
     await stopQuietly(e);
 
-    // C2 TPA 启用实验：钩子挂载 + ingestLiveTick 收到 buffer 行（kindCache 预填同 C1：EOA 快路）
-    const e2 = await makeEngine('fourmeme', { tokenPositionAnalyzer: TPA_CONFIG });
+    // C2 TPA 门实验：钩子挂载 + ingestWalletTick 收到 buffer 行（kindCache 预填同 C1：EOA 快路）
+    const e2 = await makeEngine('fourmeme', { tpaGate: TPA_CONFIG });
     const collector2 = e2._collectors[0];
-    check('C2a TPA 启用 → collector._onTickBuffered 挂载', typeof collector2._onTickBuffered === 'function');
+    check('C2a TPA 门 → collector._onTickBuffered 挂载', typeof collector2._onTickBuffered === 'function');
     e2._senderResolver._kindCache.set('0xtrader', 'eoa');
     await collector2._handleTokenCreate(fmCreateInfo('0xCTOK2'));
     collector2._emitTick(decodedFm('0xct2', '0xCTOK2'));
-    const tpaTicks = e2._tokenPositionAnalyzer._walletTicksPreloaded.get('0xtrader');
-    check('C2b _onTickBuffered → TPA.ingestLiveTick 收 buffer 行（trader 口径 + EOA 快路 sender 定值）',
+    const tpaTicks = e2._tpaGateService._walletTicksPreloaded.get('0xtrader');
+    check('C2b _onTickBuffered → TPA 门 ingestWalletTick 收 buffer 行（trader 口径 + EOA 快路 sender 定值）',
         tpaTicks && tpaTicks.length === 1 && tpaTicks[0].tx_hash === '0xct2' && tpaTicks[0].token_address === '0xCTOK2'
         && tpaTicks[0].sender_address === '0xtrader');
     await stopQuietly(e2);
@@ -333,26 +330,26 @@ async function testC() {
 async function testD() {
     console.log('\n━━━ D. TPA live 三件套引擎接线 ━━━');
 
-    // D1 正常链路：initLiveTicksBuffer 已调（空表 DB → preload 0 行不炸）
-    const e = await makeEngine('fourmeme', { tokenPositionAnalyzer: TPA_CONFIG });
-    check('D1a initLiveTicksBuffer 已调（_walletTicksPreloaded 为 Map）',
-        e._tokenPositionAnalyzer._walletTicksPreloaded instanceof Map);
+    // D1 正常链路：initWalletTicksBuffer 已调（空表 DB → preload 0 行不炸）
+    const e = await makeEngine('fourmeme', { tpaGate: TPA_CONFIG });
+    check('D1a initWalletTicksBuffer 已调（_walletTicksPreloaded 为 Map）',
+        e._tpaGateService._walletTicksPreloaded instanceof Map);
     check('D1b _liveTicksBufferStartMs 已置（缓冲起点非 null）',
-        typeof e._tokenPositionAnalyzer._liveTicksBufferStartMs === 'number');
+        typeof e._tpaGateService._liveTicksBufferStartMs === 'number');
     await stopQuietly(e);
 
-    // D2 preloadRecentTicks 失败 fail-open：打桩 wss_price_ticks 故障 → 启动不被阻断、缓冲仍是 Map
+    // D2 preloadRecentWalletTicks 失败 fail-open：打桩 wss_price_ticks 故障 → 启动不被阻断、缓冲仍是 Map
     activeDb.failTable = 'wss_price_ticks';
     let e2 = null;
     let bootOk = true;
     try {
-        e2 = await makeEngine('fourmeme', { tokenPositionAnalyzer: TPA_CONFIG });
+        e2 = await makeEngine('fourmeme', { tpaGate: TPA_CONFIG });
     } catch (err) {
         bootOk = false;
     }
-    check('D2a preloadRecentTicks 失败不阻断启动（fail-open 性能退化）', bootOk);
+    check('D2a preloadRecentWalletTicks 失败不阻断启动（fail-open 性能退化）', bootOk);
     check('D2b 失败后缓冲仍初始化（init 先于 preload）',
-        e2 && e2._tokenPositionAnalyzer._walletTicksPreloaded instanceof Map);
+        e2 && e2._tpaGateService._walletTicksPreloaded instanceof Map);
     activeDb.failTable = null;
     if (e2) await stopQuietly(e2);
 }
@@ -474,9 +471,9 @@ function testF() {
         setExpCalls.length === loggerCalls.length,
         `setExperimentId×${setExpCalls.length} vs logger×${loggerCalls.length}`);
 
-    check('F6 TPA live 三件套接线（init + await preload + prewarm）',
-        /initLiveTicksBuffer\(\)/.test(eng) && /await this\._tokenPositionAnalyzer\.preloadRecentTicks\(supabase\)/.test(eng)
-        && /prewarmLiveTokenProfiles\(supabase\)/.test(eng));
+    check('F6 TPA 门 live 三件套接线（initWalletTicksBuffer + await preloadRecentWalletTicks + prewarmTokenProfiles）',
+        /initWalletTicksBuffer\(\)/.test(eng) && /await this\._tpaGateService\.preloadRecentWalletTicks\(supabase\)/.test(eng)
+        && /prewarmTokenProfiles\(supabase\)/.test(eng));
 
     // getStats collectors 段
     const statsMatch = eng.match(/getStats\(\)[\s\S]{0,2000}/);

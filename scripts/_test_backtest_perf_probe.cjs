@@ -84,12 +84,12 @@ async function main() {
   console.log('C. BacktestEngine 六段探针源码口径');
   {
     const src = fs.readFileSync(path.join(__dirname, '../src/trading-engine/implementations/BacktestEngine.js'), 'utf8');
-    eq('C1 六段累计器键集',
-      /const perf = this\._perf = \{ advance: 0, processTick: 0, buildFactorMap: 0, sell: 0, tpa: 0, other: 0 \};/.test(src), true);
-    // 六段每段都有配对的计时对（perf.X += Date.now() - _p0；P18 后 buildFactorMap
+    eq('C1 五段累计器键集（tpa 段已随 TPA 重构 2026-11-29 删除——旧 TPA 主循环触发链退役）',
+      /const perf = this\._perf = \{ advance: 0, processTick: 0, buildFactorMap: 0, sell: 0, other: 0 \};/.test(src), true);
+    // 每段都有配对的计时对（perf.X += Date.now() - _p0；P18 后 buildFactorMap
     // 改独立 _b0 计时器——只包 build 本体，分支路由/谓词耗时归 other，防止
     // buildFactorMap 段虚高吞掉 other）
-    for (const seg of ['advance', 'processTick', 'sell', 'tpa', 'other']) {
+    for (const seg of ['advance', 'processTick', 'sell', 'other']) {
       eq(`C2 段 ${seg} 累计点存在`, new RegExp(`perf\\.${seg} \\+= Date\\.now\\(\\) - _p0;`).test(src), true);
     }
     eq('C2 段 buildFactorMap 累计点存在（P18 独立 _b0 计时）',

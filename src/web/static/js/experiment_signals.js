@@ -169,6 +169,8 @@ const FACTOR_GATE_CATEGORY_BY_ID = {
   fam_holding: 'famous', fam_harvest: 'famous', fam_harvest_final: 'famous', fam_burst_wave: 'famous',
   fam_low_exit: 'famous', fam_early_flip: 'famous', fam_dom_fall: 'famous',
   stall_restart: 'pathway',
+  // TPA 持仓因子门行（独立门段 FP 之后：钱包画像版「像样的买家和主力」；2026-11-29）
+  tpa_position: 'participation',
 };
 /* FACTOR_GATE_CATEGORY_BY_ID:END */
 // 门行归类（新行带 category 优先；历史行按门 id；未登记=null 不冒充归类）
@@ -4769,8 +4771,8 @@ class ExperimentSignals {
         `;
       }
 
-      // TPA 持仓分析因子块（买腿 condition 引用 TPAPre_* 时复盘用；键由引擎
-      // buildTpaFactorSnapshot 于 fire 时刻快照写入 metadata.tpaFactors）
+      // TPA 持仓因子门快照块（TPA 门评估时刻快照写入 metadata.tpaFactors；
+      // 键名与旧 TPAPre_* 体系全兼容——retention/asofRelFirst 已随旧体系退役恒 null 不再展示）
       let tpaFactorsHtml = '';
       const tpf = metadata.tpaFactors;
       if (tpf) {
@@ -4800,9 +4802,7 @@ class ExperimentSignals {
               <div><span class="text-amber-200">散占比:</span> <span class="text-gray-100">${pct(tpf.TPAPre_retailPct)}</span></div>
               <div><span class="text-amber-200">中占比:</span> <span class="text-gray-100">${pct(tpf.TPAPre_neutralPct)}</span></div>
               <div><span class="text-amber-200">庄/散/新/中分:</span> <span class="text-gray-100">${num(tpf.TPAPre_zhuangScore)}/${num(tpf.TPAPre_retailScore)}/${num(tpf.TPAPre_newWalletScore)}/${num(tpf.TPAPre_neutralScore)}</span></div>
-              <div><span class="text-amber-200">retention:</span> <span class="text-gray-100">${num(tpf.TPAPre_retention)}</span></div>
-              <div><span class="text-amber-200">asof相对首价:</span> <span class="text-gray-100">${num(tpf.TPAPre_asofRelFirst)}</span></div>
-              <div><span class="text-amber-200">画像就绪年龄:</span> <span class="text-gray-100">${tpf.TPAPre_analyzedAgeSec == null ? 'null' : num(tpf.TPAPre_analyzedAgeSec, 0) + 's'}</span></div>
+              <div><span class="text-amber-200">计算耗时:</span> <span class="text-gray-100">${tpf.TPAPre_analyzeDurationMs == null ? 'null' : num(tpf.TPAPre_analyzeDurationMs, 0) + 'ms'}</span></div>
             </div>
           </div>
         `;

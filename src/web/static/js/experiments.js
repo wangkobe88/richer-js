@@ -777,11 +777,11 @@ class ExperimentMonitor {
       }
 
       // 引擎级高级段（2026-09-28 复制保真）：表单无对应输入，创建页暂存 window
-      // 后提交时顶层透传。不带则复制件行为大变——无止损双腿、TPA 买腿
-      // fail-closed、OPB 不采集（tokenCycle 段已随 cycle 分桶路由机制删除，
-      // 2026-10-15）
+      // 后提交时顶层透传。不带则复制件行为大变——无止损双腿、OPB 不采集
+      // （tokenCycle 段已随 cycle 分桶路由机制删除，2026-10-15）
       if (config.stopLoss) copyData.stopLoss = config.stopLoss;
-      if (config.tokenPositionAnalyzer) copyData.tokenPositionAnalyzer = config.tokenPositionAnalyzer;
+      // TPA 2026-11-29 起= tpaGate 门段配置（旧 tokenPositionAnalyzer 触发段已退役不再携带）
+      if (config.tpaGate) copyData.tpaGate = config.tpaGate;
       if (config.fourmemeWs) copyData.fourmemeWs = config.fourmemeWs;
       // flapWs 随复制携带（2026-10-23 补洞：此前只带 fourmemeWs——flap 实验复制丢
       // ws 段（observationSignals/gmgnCheck/narrativeRetry 等），复制件行为大变）

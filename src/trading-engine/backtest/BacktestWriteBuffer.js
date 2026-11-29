@@ -30,7 +30,6 @@ class BacktestWriteBuffer {
     // price/strategyId/strategyName/signalGate 抹掉）。Map 随 buffer 实例生命周期
     // （单次回测 ~千级信号 × 数 KB = MB 级，可接受）
     this._signalMetaAcc = new Map(); // signalId → 累计全量 metadata
-    this._pendingAnalysisInserts = []; // TPA token_position_analyses 行（回迁批 4；upsert 通道）
     this._pendingTokenInserts = [];           // experiment_tokens INSERT 行（P1-3）
     this._pendingTokenStatusUpdates = [];     // { experimentId, tokenAddress, status }（P1-3，按入队序重放）
     this._flushChain = null;                  // inflight flush promise（串行化用，见 flush）
@@ -84,16 +83,6 @@ class BacktestWriteBuffer {
   }
 
   /**
-   * 添加 TPA 持仓分析落表记录（回迁批 4）：TPA._persist 经 persistSink 注入本通道，
-   * flush 时批量 upsert token_position_analyses（onConflict 三列，防 --force 重跑撞
-   * UNIQUE duplicate key）。决策路径不依赖落表（verdict/holding 因子在 _persist 前
-   * 已内存生效），仅写库时机后移。
-   */
-  addAnalysisInsert(dbData) {
-    this._pendingAnalysisInserts.push(dbData);
-  }
-
-  /**
    * 添加信号更新（替代逐条 _directUpdateSignal 的即时写入）
    * 同一个 signalId 的多次更新会被合并；update 的 metadata 与尚未 flush 的
    * insert 行 metadata 深合并（supabase update 整列覆盖，部分键会把 insert 时
@@ -144,7 +133,6 @@ class BacktestWriteBuffer {
       + this._pendingTradeInserts.length
       + this._pendingSnapshotInserts.length
       + this._pendingSignalUpdates.length
-      + this._pendingAnalysisInserts.length
       + this._pendingTokenInserts.length
       + this._pendingTokenStatusUpdates.length;
   }
@@ -184,7 +172,6 @@ class BacktestWriteBuffer {
       tradeInserts: this._pendingTradeInserts,
       snapshotInserts: this._pendingSnapshotInserts,
       signalUpdates: this._pendingSignalUpdates,
-      analysisInserts: this._pendingAnalysisInserts,
       tokenInserts: this._pendingTokenInserts,
       tokenStatusUpdates: this._pendingTokenStatusUpdates,
     };
@@ -192,7 +179,6 @@ class BacktestWriteBuffer {
     this._pendingTradeInserts = [];
     this._pendingSnapshotInserts = [];
     this._pendingSignalUpdates = [];
-    this._pendingAnalysisInserts = [];
     this._pendingTokenInserts = [];
     this._pendingTokenStatusUpdates = [];
 
@@ -253,16 +239,6 @@ class BacktestWriteBuffer {
         batch.snapshotInserts,
         experimentId
       ).then(count => { stats.snapshotsInserted = count; }));
-    }
-
-    // 批量 upsert TPA 持仓分析行（回迁批 4；与其他表无外键依赖，同段并行）
-    if (batch.analysisInserts.length > 0) {
-      insertTasks.push(this._batchUpsert(
-        'token_position_analyses',
-        batch.analysisInserts,
-        'experiment_id,token_address,trigger_no',
-        experimentId
-      ).then(count => { stats.analysesUpserted = count; }));
     }
 
     // 批量插入 experiment_tokens 行（P1-3；experiment_id FK 指向早已存在的实验行，

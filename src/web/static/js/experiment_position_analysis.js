@@ -396,8 +396,8 @@ function tokenScoreCell(a) {
   return `<span class="font-mono font-semibold ${cls}">${Number(s.totalScore).toFixed(2)}</span>${warn}`;
 }
 
-// verdict 条件可能引用的操作数（与 TokenPositionAnalyzer _compileCondition allowedFactors 对称，单一真相源）。
-// 含可选操作数 TPAPre_walletHoldingPct（默认 condition 不引用；自定义放宽路径时展示）。
+// verdict 条件可能引用的操作数（TPA 门线条件串展示用；旧 zhuangCondition 操作数域保留）。
+// 含可选操作数 TPAPre_walletHoldingPct（现行门线不引用）。
 const VERDICT_OPERANDS = ['TPAPre_tokenScore', 'TPAPre_zhuangRetailRatio', 'TPAPre_zhuangScore', 'TPAPre_retailScore', 'TPAPre_newWalletScore', 'TPAPre_neutralScore', 'TPAPre_minZR', 'TPAPre_gapZR', 'TPAPre_walletHoldingPct'];
 const VERDICT_OPERAND_SET = new Set(VERDICT_OPERANDS);
 const VERDICT_OPERAND_LABEL = {

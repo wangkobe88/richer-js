@@ -37,16 +37,14 @@ function refThreePass(state, maintainTpa, sniperWallets) {
   const holderTop3 = _nA + _nB + _nC;
   const holderTop5 = _nA + _nB + _nC + _nD + _nE;
 
-  let gmgnUserPct = null;
-  if (maintainTpa) {
-    let _posTotal = 0, _gmgnPos = 0;
-    for (const [_addr, _net] of state._walletNetTokens) {
-      if (_net <= 0) continue;
-      _posTotal += _net;
-      if ((state._walletRoutedBuyBnb.get(_addr) || 0) > 0) _gmgnPos += _net;
-    }
-    gmgnUserPct = _posTotal > 0 ? Number(((_gmgnPos / _posTotal) * 100).toFixed(2)) : 0;
+  // maintainTpa 旗标已随 TPA 重构 2026-11-29 删除：gmgnUserPct 恒可算（routed map 恒维护）
+  let _posTotal = 0, _gmgnPos = 0;
+  for (const [_addr, _net] of state._walletNetTokens) {
+    if (_net <= 0) continue;
+    _posTotal += _net;
+    if ((state._walletRoutedBuyBnb.get(_addr) || 0) > 0) _gmgnPos += _net;
   }
+  const gmgnUserPct = _posTotal > 0 ? Number(((_gmgnPos / _posTotal) * 100).toFixed(2)) : 0;
 
   let sniperHolderShare = null;
   if (sniperWallets) {
@@ -74,7 +72,7 @@ const SRC = fs.readFileSync(path.join(__dirname, '../src/services/FourMemeFactor
 const seg = SRC.match(/const _top20 = \[\];[\s\S]*?if \(_sum20 > 0\) _sniperHolderShare = _sumSn \/ _sum20 \* 100;\s*\n\s*\}/);
 if (!seg) { console.error('✗ 未定位单趟段'); process.exit(1); }
 function newSinglePass(state, maintainTpa, sniperWallets) {
-  const _self = { _maintainTpa: maintainTpa }; // 段内 this._maintainTpa 经 call 绑定注入
+  const _self = { _maintainTpa: maintainTpa }; // 旗标已随 TPA 重构删除——注入无害（源码段不再引用）
   const fn = new Function('state', '_self', '_sniperWallets',
     `${seg[0]}
   return { holderTop3: _holderTop3, holderTop5: _holderTop5, gmgnUserPct: _gmgnUserPct, sniperHolderShare: _sniperHolderShare };`);
@@ -103,7 +101,7 @@ console.log('A. 随机 400 组（四门组合 × 多形状 wallet map）：逐�
       const addr = `0xw${Math.floor(rnd() * 30)}`;
       const v = rnd() < 0.25 ? (rnd() < 0.5 ? 0 : -rnd()) : rnd() * 10 + (rnd() < 0.1 ? 1e-9 : 0);
       state._walletNetTokens.set(addr, v); // 重复键=覆盖（Map 语义）
-      if (maintainTpa && rnd() < 0.4) state._walletRoutedBuyBnb.set(addr, rnd());
+      if (rnd() < 0.4) state._walletRoutedBuyBnb.set(addr, rnd()); // 恒维护（旧旗标语义废止）
     }
     // tie 压力：同值多钱包
     for (let k = 0; k < 6; k++) state._walletNetTokens.set(`0xtie${k}`, 3.7);
@@ -124,8 +122,8 @@ console.log('B. 门矩阵（null 语义锁定）');
     const s = { _walletNetTokens: new Map([['a', 5], ['b', 3], ['c', -1], ['d', 0], ['e', 7.5]]), _walletRoutedBuyBnb: new Map([['a', 1]]), creatorAddress: null };
     return s;
   };
-  check('B1 无 TPA 无名单 → gmgn/sniper 均 null',
-    newSinglePass(mkState(), false, null), { holderTop3: 15.5, holderTop5: 15.5, gmgnUserPct: null, sniperHolderShare: null });
+  check('B1 无名单 → gmgn 恒可算（旧「无 TPA → null」语义已随重构废止）/ sniper null',
+    newSinglePass(mkState(), false, null), { holderTop3: 15.5, holderTop5: 15.5, gmgnUserPct: 32.26, sniperHolderShare: null });
   const s2 = mkState();
   check('B2 有 TPA 无名单 → gmgn 数值 sniper null',
     newSinglePass(s2, true, null).gmgnUserPct, refThreePass(s2, true, null).gmgnUserPct);
@@ -155,9 +153,10 @@ console.log('C. >20 钱包 top20 截断 + top5 派生正确性（浮点陷阱专
 
 console.log('D. 源码口径（防回流）');
 {
-  check('D1 单趟结构（top20 槽无条件 + maintainTpa 门内累加）',
+  check('D1 单趟结构（top20 槽无条件 + 累计恒算——maintainTpa 门已随 TPA 重构删除）',
     [/const _top20 = \[\];/.test(SRC),
-     /for \(const \[addr, v\] of state\._walletNetTokens\) \{\s*\n\s*if \(v <= 0\) continue;\s*\n\s*if \(this\._maintainTpa\) \{/.test(SRC)].every(Boolean), true);
+     /for \(const \[addr, v\] of state\._walletNetTokens\) \{\s*\n\s*if \(v <= 0\) continue;\s*\n\s*_posTotal \+= v;/.test(SRC),
+     !/this\._maintainTpa/.test(SRC)].every(Boolean), true);
   check('D2 五变量插入排序旧形状零残留',
     /if \(v > _nA\) \{ _nE = _nD; _nD = _nC; _nC = _nB; _nB = _nA; _nA = v; \}/.test(SRC), false);
   check('D3 top3/top5 从 top20 前缀派生（降序左结合）',

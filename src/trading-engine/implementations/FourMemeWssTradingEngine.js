@@ -572,7 +572,6 @@ class FourMemeWssTradingEngine extends AbstractTradingEngine {
     this._factorAggregator = new FourMemeFactorAggregator({
       fourmemeWs: wsMerged,
       maintainClassifierTracks: (wsMerged.onlineProfile || {}).enabled === true,
-      maintainTpaTracks: this._experiment?.config?.tokenPositionAnalyzer != null,
     }, this.logger);
 
     // 新钱包判定画像集注入（2026-11-26 用户裁定「无 GMGN 画像/胜率为 0 全部视为
@@ -702,47 +701,35 @@ class FourMemeWssTradingEngine extends AbstractTradingEngine {
       this.logger.warn(this._experimentId, 'FourMemeWssTradingEngine', `做市/作弊团队名单加载失败(fail-open, cheatCrewBuyBnb 恒 0=裸比较放行): ${e.message}`);
     }
 
-    // 3.4 TPA 触发点持仓分析（回迁批 4 shadow 先行）：opt-in——实验 config 整段无
-    //     tokenPositionAnalyzer → 不构造（存量实验零影响）；段存在才构造，trigger 缺配/非法
-    //     由构造器 fail-fast 抛错 → 实验启动失败（禁止默认值兜底掩盖配置缺失）。
-    //     策略条件暂不引用 TPAPre_*（纯观察+落表 enforce=false），参数回测校准后由用户裁定写入策略
-    this._tokenPositionAnalyzer = null;
-    const tpaExpConfig = this._experiment?.config?.tokenPositionAnalyzer;
-    if (tpaExpConfig != null) {
-      const { TokenPositionAnalyzer } = require('../../services/TokenPositionAnalyzer');
-      this._tokenPositionAnalyzer = new TokenPositionAnalyzer(tpaExpConfig, {
-        logger: this.logger,
-        experimentId: this._experimentId,
-        factorAggregator: this._factorAggregator,
-      });
-      this.logger.info(this._experimentId, 'FourMemeWssTradingEngine',
-        `✅ TPA 已构造 (enabled=${this._tokenPositionAnalyzer.isEnabled()} ` +
-        `enforce=${this._tokenPositionAnalyzer.isEnforceMode()})`);
-      // offline 画像预载（TPA 内部 try/catch：失败 warn 回退按需 DB 查——fail-open 性能退化，不阻启动）
-      const pre = await this._tokenPositionAnalyzer.preloadOfflineProfiles(supabase);
-      this.logger.info(this._experimentId, 'FourMemeWssTradingEngine',
-        `TPA offline 画像预载: ${pre.rows} 行 / ${(pre.ms / 1000).toFixed(1)}s (${pre.source || 'fail-open'})`);
-      // live ticks 缓冲初始化 + 近期预载（直连架构 2026-10-09，母版同款时序）：init 先于预载，
-      //   预载 await + fail-open（失败仅性能退化+窗口缺口由 fetchTicksPreBuffer 计数暴露，不阻断启动），
-      //   且都在 _runMainLoop 的 collector.start() 之前完成 → 预载灌入与 collector tick 累积无交错
-      this._tokenPositionAnalyzer.initLiveTicksBuffer();
-      try {
-        const _rt = await this._tokenPositionAnalyzer.preloadRecentTicks(supabase);
-        if (_rt) this.logger.info(this._experimentId, 'FourMemeWssTradingEngine',
-          `TPA live ticks 预加载: ${_rt.rows} 行 / ${(_rt.ms / 1000).toFixed(1)}s (窗口自 ${_rt.sinceIso})`);
-      } catch (e) {
-        this.logger.warn(this._experimentId, 'FourMemeWssTradingEngine',
-          `TPA live ticks 预加载失败(fail-open): ${e.message}`);
-      }
-      // live token 分类预热（fire-and-forget：缓冲窗口 distinct token 一次预载，消除首分析冷查）
-      this._tokenPositionAnalyzer.prewarmLiveTokenProfiles(supabase)
-        .then((_tp) => {
-          if (_tp) this.logger.info(this._experimentId, 'FourMemeWssTradingEngine',
-            `TPA token_profile 预加载（窗口 distinct ${_tp.tokens}）→ 缓存 ${_tp.cached} / ${(_tp.ms / 1000).toFixed(1)}s`);
-        })
-        .catch(e => this.logger.warn(this._experimentId, 'FourMemeWssTradingEngine',
-          `TPA prewarm 异常: ${e.message}`));
+    // 3.4 TPA 持仓因子门（2026-11-29 用户裁定重构：旧 trigger 触发层+block 体系废除，改为
+    //     统一门层独立门段——只在触发信号且 FP 有效通过时惰性计算）。无条件轻量构造
+    //     （config.tpaGate 缺省=全默认；门激活由 pointType policy 的 tpaCheck 键决定，缺省
+    //     skip=零资源零行为）；live 信号时刻零 DB：initWalletTicksBuffer + 启动期 tick
+    //     回填 + collector _onTickBuffered 逐笔累积（见 4 节钩子）+ token 分类预热。
+    const { TpaGateService } = require('../../market-analysis/tpa-gate');
+    this._tpaGateService = new TpaGateService(this._experiment?.config?.tpaGate || {}, {
+      logger: this.logger,
+    });
+    // live ticks 缓冲初始化 + 近期预载（直连架构 2026-10-09 同款时序）：init 先于预载，
+    //   预载 await + fail-open（失败仅性能退化+窗口缺口由 fetchTicksPreBuffer 计数暴露，不阻断启动），
+    //   且都在 _runMainLoop 的 collector.start() 之前完成 → 预载灌入与 collector tick 累积无交错
+    this._tpaGateService.initWalletTicksBuffer();
+    try {
+      const _rt = await this._tpaGateService.preloadRecentWalletTicks(supabase);
+      if (_rt) this.logger.info(this._experimentId, 'FourMemeWssTradingEngine',
+        `TPA 门 live ticks 预加载: ${_rt.rows} 行 / ${(_rt.ms / 1000).toFixed(1)}s (窗口自 ${_rt.sinceIso})`);
+    } catch (e) {
+      this.logger.warn(this._experimentId, 'FourMemeWssTradingEngine',
+        `TPA 门 live ticks 预加载失败(fail-open): ${e.message}`);
     }
+    // live token 分类预热（fire-and-forget：缓冲窗口 distinct token 一次预载，消除信号时刻冷查）
+    this._tpaGateService.prewarmTokenProfiles(supabase)
+      .then((_tp) => {
+        if (_tp) this.logger.info(this._experimentId, 'FourMemeWssTradingEngine',
+          `TPA 门 token_profile 预加载（窗口 distinct ${_tp.tokens}）→ 缓存 ${_tp.cached} / ${(_tp.ms / 1000).toFixed(1)}s`);
+      })
+      .catch(e => this.logger.warn(this._experimentId, 'FourMemeWssTradingEngine',
+        `TPA 门 prewarm 异常: ${e.message}`));
 
     // 3.5 在线代币分类（回迁批 3.1：idle 60s/大额断流 600s 双触发 + 60s 扫描补救，
     //     写 token_profiles source='online'；config fourmemeWs.onlineProfile.enabled 默认 false，
@@ -750,11 +737,10 @@ class FourMemeWssTradingEngine extends AbstractTradingEngine {
     const { OnlineProfileBuilder } = require('../../services/OnlineProfileBuilder');
     this._onlineProfileBuilder = new OnlineProfileBuilder(
       this._mergedWsConfig().onlineProfile || {}, this.logger,
-      // 分类落库成功回调（回迁批 4）：喂 TPA 分类缓存——OPB 只写库不留内存，无此钩子时
-      // token 在分类完成前被 TPA 查过会 stuck-null 永不更新；TPA 未启用时传 null 不挂钩
-      this._tokenPositionAnalyzer
-        ? (tokenAddress, row) => this._tokenPositionAnalyzer.upsertTokenProfileCache(tokenAddress, row)
-        : null);
+      // 旧 TPA 的 OPB 分类缓存回调已随重构删除（upsertTokenProfileCache 退役）：
+      // TPA 门信号时刻按需查 token_profiles（分类行轻量），stuck-null 场景由
+      // _tokenProfileCache miss 写 null 防重查 + 首次信号一次性补查兜底
+      null);
     this._onlineProfileBuilder.start({ factorAggregator: this._factorAggregator });
 
     // 4. 内嵌 WSS collectors（直连架构 2026-10-09：实验进程自己持有订阅，watcher 已废除；
@@ -1206,10 +1192,9 @@ class FourMemeWssTradingEngine extends AbstractTradingEngine {
         this._senderResolver,
       );
       // ★不调 setExperimentId（08-27 防线，见方法头注）
-      // TPA live 缓冲钩子（pumpfun 同款）：tick 行 push 后同步喂（sender 已定值）；TPA 未启用不挂
-      if (this._tokenPositionAnalyzer) {
-        collector._onTickBuffered = (tickRow) => this._tokenPositionAnalyzer.ingestLiveTick(tickRow);
-      }
+      // TPA 门 live 缓冲钩子（pumpfun 同款）：tick 行 push 后同步喂（sender 已定值）——
+      // 信号时刻画像全内存的基石（重构后恒挂）
+      collector._onTickBuffered = (tickRow) => this._tpaGateService.ingestWalletTick(tickRow);
       // WSS 快速回执（提速①）：tick 到达即通知（collector 侧恒发，引擎无信号器时
       // no-op；与 _onTickBuffered 独立属性共存）
       collector._onTickEmitted = (txHash) => {
@@ -1556,13 +1541,11 @@ class FourMemeWssTradingEngine extends AbstractTradingEngine {
       } catch (err) {
         this.logger.error(this._experimentId, 'Prune', `FA 清理失败: ${err.message}`);
       }
-      // TPA live ticks 窗口裁剪（liveTicksRetainHours 缺省 null=no-op；回测引擎无本 interval）
-      if (this._tokenPositionAnalyzer) {
-        try {
-          this._tokenPositionAnalyzer.trimLiveTicksBuffer();
-        } catch (err) {
-          this.logger.error(this._experimentId, 'Prune', `TPA live ticks 裁剪失败: ${err.message}`);
-        }
+      // TPA 门 live ticks 窗口裁剪（liveTicksRetainHours 缺省 null=no-op；回测引擎无本 interval）
+      try {
+        this._tpaGateService.trimWalletTicksBuffer();
+      } catch (err) {
+        this.logger.error(this._experimentId, 'Prune', `TPA 门 live ticks 裁剪失败: ${err.message}`);
       }
       // TokenPool 监控票淘汰（tokenPoolEvictMinAgeMs 缺省 null=no-op）
       try {
@@ -1784,9 +1767,9 @@ class FourMemeWssTradingEngine extends AbstractTradingEngine {
       this._onlineProfileBuilder.destroy();
     }
 
-    // TPA 清理（回迁批 4：verdict/画像缓存释放 + enabled=false 防停后续触发）
-    if (this._tokenPositionAnalyzer) {
-      this._tokenPositionAnalyzer.destroy();
+    // TPA 门清理（画像/缓冲缓存释放）
+    if (this._tpaGateService) {
+      this._tpaGateService.destroy();
     }
 
     // C84 叙事触发态清理（2026-10-17）：状态机 Map 清空 + FA narrative 静态投影逐
@@ -1872,13 +1855,6 @@ class FourMemeWssTradingEngine extends AbstractTradingEngine {
     // 在线代币分类触发检查（回迁批 3.1：state 驱动、全 token 覆盖，先于 pool 门——
     // 分类是画像层观察与交易两腿无关；池外 token 由 OPB 60s 扫描入口兜底）
     this._onlineProfileBuilder.checkAndEnqueue(tokenAddress, tokenState, tick.timestamp);
-
-    // TPA 触发检查（回迁批 4 shadow：write-once 五门；fire-and-forget——返回 promise 已含
-    // .catch 兜底，live 不等 verdict，holding 因子经 setHoldingFactors 回填后由后续
-    // buildFactorMap 消费，晚到只影响首个读点。asOf=tick.timestamp（tick 含 block_number））
-    if (this._tokenPositionAnalyzer) {
-      this._tokenPositionAnalyzer.checkAndTrigger(tokenAddress, factors, tokenState, tick, tick.timestamp);
-    }
 
     const token = this._tokenPool.getToken(tokenAddress, 'bsc');
     if (!token) return;
@@ -2311,7 +2287,7 @@ class FourMemeWssTradingEngine extends AbstractTradingEngine {
    */
   async _evaluateBuyPath(token, factorResults, tick, opts = {}) {
     const tokenAddress = token.token;
-    const { buildFactorValuesForTimeSeries, buildPreBuyCheckFactorValues, buildTpaFactorSnapshot } = require('../core/FactorBuilder');
+    const { buildFactorValuesForTimeSeries, buildPreBuyCheckFactorValues } = require('../core/FactorBuilder');
 
     // faState 提升到函数域（活引用零语义变化）：preBuy 块与 CD1 cheat gate/观察点
     //（下方）共用——原先声明在 preBuy 块内，C84 trigger 腿跳过 preBuy 时块外
@@ -2865,8 +2841,7 @@ class FourMemeWssTradingEngine extends AbstractTradingEngine {
             await this._updateSignalMetadata(signalId, {
               tokenCreateTime,
               trendFactors: buildFactorValuesForTimeSeries(factorResults),
-              tpaFactors: buildTpaFactorSnapshot(factorResults),
-              narrativeCall: narrativeCallInfo,
+                narrativeCall: narrativeCallInfo,
               narrativeLeaderCheck: narrativeLeaderInfo,
               preBuyCheckFactors: {
                 ...buildPreBuyCheckFactorValues(preBuyCheckResult),
@@ -3004,7 +2979,6 @@ class FourMemeWssTradingEngine extends AbstractTradingEngine {
           await this._updateSignalMetadata(signalId, {
             tokenCreateTime,
             trendFactors: buildFactorValuesForTimeSeries(factorResults),
-            tpaFactors: buildTpaFactorSnapshot(factorResults),
             narrativeCall: narrativeCallInfo,
             narrativeLeaderCheck: narrativeLeaderInfo,
             // 第三层轨迹（通过路径；拒买路径在上方已单独落）

@@ -393,21 +393,6 @@ console.log('E. FactorBuilder 快照透传（缺键 → null 不掩盖）');
     check('旧 FA 缺键 → null', () => assert.strictEqual(snapOld.currentVsLaunchPct, null));
 }
 
-// ═══════════════ F. TPA 冻结键与实时键分开 ═══════════════
-console.log('F. TPAPre_asofRelFirst（冻结）与 currentVsLaunchPct（实时）语义分开');
-{
-    const fa = newFA();
-    fa.processTick(mkTick({ price_bnb: 1.0 * 1e-9, timestamp: T0 + 1000 }));
-    fa.processTick(mkTick({ price_bnb: 1.2 * 1e-9, timestamp: T0 + 2000 }));
-    fa.setAsofMs('0xtoken', T0 + 2000); // TPA 审批时刻冻结 +20%
-    fa.processTick(mkTick({ price_bnb: 1.5 * 1e-9, timestamp: T0 + 3000 }));
-    const f = fa.buildFactorMap('0xtoken', T0 + 3000);
-    check('冻结键停在 +20 / 实时键推进 +50', () => {
-        assert.ok(Math.abs(f.TPAPre_asofRelFirst - 20) < 1e-9, `asofRelFirst=${f.TPAPre_asofRelFirst}`); // 冻结值未舍入（浮点原值）
-        assert.strictEqual(f.currentVsLaunchPct, 50); // 实时键 toFixed(2)
-    });
-}
-
 // ═══════════════ G. 源码口径锁 ═══════════════
 console.log('G. 源码口径断言');
 {
@@ -419,8 +404,7 @@ console.log('G. 源码口径断言');
     ok('G 常量模块锁（four.meme 主流档 raw 4496173469 wei / flap BNB 盘 r=6.14,h=107036752——零依赖叶子防循环依赖）',
         read('src/market-analysis/launch-price.js').includes('4496173469e-18')
         && read('src/market-analysis/launch-price.js').includes('6.14 / (107036752 + 1e9)'));
-    ok('G 回测同源（as-of 冻结键 _asofRelFirst 同分母首可靠价——BP 对拍口径一致）',
-        src.includes('_asofRelFirst = ((state._relPriceBnb - state._relFirstPriceBnb) / state._relFirstPriceBnb) * 100'));
+    // asofRelFirst 冻结键已随 TPA 重构删除（TPA=门段不再注入 FA；F 节已删）
     const fb = read('src/trading-engine/core/FactorBuilder.js');
     ok('G 快照白名单透传（?? null 不掩盖）', fb.includes('currentVsLaunchPct: factorResults.currentVsLaunchPct ?? null'));
 }

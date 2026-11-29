@@ -662,7 +662,9 @@ class RicherJsWebServer {
           maxPositionTokens,
           // 引擎级高级段（2026-09-28 复制保真）：表单无输入 UI，由复制链路携带
           stopLoss,
-          tokenPositionAnalyzer,
+          // TPA 持仓因子门段（2026-11-29 重构：旧 tokenPositionAnalyzer 触发段已退役，
+          // 新段 tpaGate=门线+画像参数；旧段存量实验静默忽略——不校验不拒启）
+          tpaGate,
           fourmemeWs,
           // flapWs（2026-10-15 数据预取门起创建页 UI 也会提交：flap 单平台实验的
           // ws 段覆盖；此前复制链路只透传 fourmemeWs——flap 段一直是脚本/手配路径）
@@ -856,13 +858,14 @@ class RicherJsWebServer {
         }
 
         // 引擎级高级段透传（2026-09-28 复制保真）：stopLoss（止损双腿）/
-        // tokenPositionAnalyzer（TPA，买腿 TPAPre_* 因子源）/ fourmemeWs（onlineProfile
+        // tpaGate（TPA 持仓因子门段：lines 门线+画像参数）/ fourmemeWs（onlineProfile
         // 等实验级 ws 段）/ flapWs（flap 单平台实验的对应段）/ gangWs（gang 单平台实验
         // 的对应段，2026-10-27 接入）。表单部分无输入 UI——
         // 复制链路经创建页暂存携带；形状校验 fail-fast（脏对象 400，不静默丢弃——
         // 静默丢=复制件行为大变）。tokenCycle 段已随 cycle 分桶路由机制删除
-        // （2026-10-15）不再透传。live 分支已写 fourmemeWs/flapWs={live} 时合并不覆盖
-        const advancedSections = { stopLoss, tokenPositionAnalyzer, fourmemeWs, flapWs, gangWs };
+        // （2026-10-15）不再透传。旧 tokenPositionAnalyzer 段（2026-11-29 退役）
+        // 不再透传——存量实验静默忽略该段。live 分支已写 fourmemeWs/flapWs={live} 时合并不覆盖
+        const advancedSections = { stopLoss, tpaGate, fourmemeWs, flapWs, gangWs };
         for (const [key, val] of Object.entries(advancedSections)) {
           if (val === undefined || val === null) continue;
           if (typeof val !== 'object' || Array.isArray(val)) {

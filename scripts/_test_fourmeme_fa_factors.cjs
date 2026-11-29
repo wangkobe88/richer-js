@@ -17,7 +17,19 @@
 const { execSync } = require('child_process');
 const fs = require('fs');
 const path = require('path');
-const { HOLDING_FACTOR_KEYS } = require('../src/services/tpa-factor-keys');
+// TPA 键清单随 tpa-factor-keys 模块删除（TPA 重构 2026-11-29）在此内联——DELETED_KEYS
+// 对拍用：基线（7cbbdee）getFactorKeys 手动并入的 TPAPre_*/TPAAnalyzed 键，现行 FA 已整体删除
+const TPA_DELETED_KEYS = [
+  'TPAAnalyzed', 'TPAPre_retention', 'TPAPre_asofRelFirst',
+  'TPAPre_walletHoldingPct', 'TPAPre_tokenScore',
+  'TPAPre_analyzeDurationMs', 'TPAPre_analyzedAgeSec',
+  'TPAPre_zhuangScore', 'TPAPre_retailScore', 'TPAPre_newWalletScore', 'TPAPre_neutralScore',
+  'TPAPre_minZR', 'TPAPre_gapZR',
+  'TPAPre_zhuangRetailRatio', 'TPAPre_zhuangRetailRatioInfinite',
+  'TPAPre_zhuangPct', 'TPAPre_newWalletPct', 'TPAPre_retailPct', 'TPAPre_neutralPct',
+  'TPAPre_zhuangHolderCount',
+  'TPAPre_gmgnUserPct', 'TPAPre_gmgnExempt',
+];
 
 const ROOT = path.resolve(__dirname, '..');
 const BASELINE_COMMIT = '7cbbdee'; // 2026-10-13 因子清理（删 68 死键）前的最后 commit（固定，勿随 HEAD 推进改）
@@ -27,6 +39,7 @@ const BASELINE_PATH = path.join(ROOT, 'src', 'services', '_fa_baseline_tmp.cjs')
 // 裁定记录见 auto-memory）+ 2026-10-15 cycle 分桶路由机制删除的 5 键。
 // scenarioFactorKeys 断言丢失集与此精确相等。
 const DELETED_KEYS = [
+    ...TPA_DELETED_KEYS, // TPA 键族（重构 2026-11-29 整体迁出 FA：TPA=统一门层独立门段）
     'bigHolderDumpBnb3s', 'bigHolderDumpBnb9s', 'bigHolderEarlyPresent', 'bigHolderEarlyShare',
     'bigHolderLatePresent', 'bigHolderLateShare', 'bigHolderPresentRatio',
     'blockLowMcapBnb', 'blockLowMcapUsd', 'blocksSinceHighest', 'bnbPerSecondSlide',
@@ -825,7 +838,6 @@ function scenarioFactorKeys(FA, baselineKeys) {
         'drawdownFromHighestSinceLastBuy', 'firstBlockBuyShare', 'idleSecSinceLastTick',
         'smartBotCount', 'sniperHolderShare', 'bigHolderPresent', 'bigHolderTotal',
         'counterpartyOverlapRate', 'top3HolderShare', 'top5HolderShare',
-        'TPAAnalyzed', 'TPAPre_retention', 'TPAPre_asofRelFirst', ...HOLDING_FACTOR_KEYS,
     ];
     const missing = MUST_KEEP.filter(k => !keys.has(k));
     ok(missing.length === 0, `存活抽查 ${MUST_KEEP.length} 活性键在册`, missing);
@@ -847,6 +859,12 @@ function main() {
     try {
         fs.writeFileSync(BASELINE_PATH, execSync(
             `git show ${BASELINE_COMMIT}:src/services/FourMemeFactorAggregator.js`,
+            { cwd: ROOT, encoding: 'utf8', maxBuffer: 16 * 1024 * 1024 },
+        ));
+        // TPA 重构（2026-11-29）删除 src/services/tpa-factor-keys.js——基线 FA 的相对
+        // require 解析需要同目录文件在场，随基线一并物化（finally 清理）
+        fs.writeFileSync(path.join(ROOT, 'src', 'services', 'tpa-factor-keys.js'), execSync(
+            `git show ${BASELINE_COMMIT}:src/services/tpa-factor-keys.js`,
             { cwd: ROOT, encoding: 'utf8', maxBuffer: 16 * 1024 * 1024 },
         ));
         const BaselineFA = require(BASELINE_PATH);
@@ -882,7 +900,9 @@ function main() {
         scenarioFactorKeys(CurrentFA, baselineKeys);
         console.log('  ✓ getFactorKeys 删除集精确（68 键）+ 存活抽查');
     } finally {
-        try { fs.unlinkSync(BASELINE_PATH); } catch (_) { /* 基线文件不存在（首行写入失败）时静默 */ }
+        // 基线文件不存在（首行写入失败）时静默
+        try { fs.unlinkSync(BASELINE_PATH); } catch (_) {}
+        try { fs.unlinkSync(path.join(ROOT, 'src', 'services', 'tpa-factor-keys.js')); } catch (_) {}
     }
 
     console.log('\n' + '═'.repeat(72));

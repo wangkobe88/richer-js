@@ -1295,6 +1295,9 @@ const FACTOR_GATE_CATEGORY_BY_ID = Object.freeze({
   fam_low_exit: 'famous', fam_early_flip: 'famous', fam_dom_fall: 'famous',
   // 通路
   stall_restart: 'pathway',
+  // TPA 持仓因子门行（2026-11-29 用户裁定重构：独立门段 FP 之后；category=参与结构——
+  //   评分/庄散比就是「有没有像样的买家和主力」的钱包画像版）
+  tpa_position: 'participation',
 });
 
 /** 门 id → 类别 id（未登记的门返回 null——绝不冒充归类；新门须先登记） */

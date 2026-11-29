@@ -95,14 +95,12 @@ async function main() {
     e._loadSameNameSnapshots = () => aveGate.start();
     const gradGate = gate(events, 'graduation');
     e._loadGraduationEvents = () => gradGate.start();
-    // P14a：TPA tpa1/tpa3 进组 A（挂起门证明与 ticks 并行发起）；tpa2 注入留组 B 后
-    const tpa1Gate = gate(events, 'tpa1');
+    // TPA 重构 2026-11-29：offline 预载已随旧体系退役——组 A 仅剩 tpa3（token 分类预载）；
+    //   tpa2 钱包索引注入留组 B 后（唯一消费 _ticks 的 TPA 步）
     const tpa3Gate = gate(events, 'tpa3');
     const tpaCalls = [];
-    let tpa1Client = null;
-    e._tokenPositionAnalyzer = {
-      preloadOfflineProfiles: (client) => { tpaCalls.push('tpa1'); tpa1Client = client; return tpa1Gate.start(); },
-      setHistoricalTicks: (ticks) => { tpaCalls.push(['tpa2', ticks === e._ticks]); return 7; },
+    e._tpaGateService = {
+      setWalletTicksIndex: (ticks) => { tpaCalls.push(['tpa2', ticks === e._ticks]); return 7; },
       preloadTokenProfiles: () => { tpaCalls.push('tpa3'); return tpa3Gate.start(); },
     };
 
@@ -116,13 +114,11 @@ async function main() {
     check('A5 graduation 未发起（依赖 ticks）', starts.includes('graduation'), false);
     check('A6 回放索引未构建（组 B 未跑）', events.some(x => x[0] === 'setIdx'), false);
     check('A7 「回放数据就绪」未打', events.some(x => x[0] === 'log' && String(x[2]).includes('回放数据就绪')), false);
-    check('A8 TPA offline 预载已发起（组 A，ticks 未完成时在飞）', starts.includes('tpa1'), true);
     check('A9 TPA 分类预载已发起（组 A）', starts.includes('tpa3'), true);
     check('A10 TPA 注入未跑（依赖 _ticks）', tpaCalls.some(x => Array.isArray(x)), false);
 
     // ── B. ticks 放行 → 就绪日志 → 组 B 并行（graduation 挂起时索引已注入）──
     console.log('B. 组 B 依赖序');
-    tpa1Gate.finish({ rows: 0, ms: 0 });
     tpa3Gate.finish(0);
     aveGate.finish();
     ticksGate.finish();
@@ -132,19 +128,17 @@ async function main() {
     check('B3 回放索引已注入（与 graduation 并行，不等其完成）', events.some(x => x[0] === 'setIdx'), true);
     check('B4 组 B 挂起时 TPA 注入仍未跑', tpaCalls.some(x => Array.isArray(x)), false);
 
-    // ── C. TPA 注入最后（graduation 放行后执行；P14a 后仅 tpa2 消费 _ticks）──
+    // ── C. TPA 钱包索引注入最后（graduation 放行后执行；仅 tpa2 消费 _ticks）──
     console.log('C. TPA 注入末位');
     gradGate.finish();
     await p;
-    eq('C1 TPA 组 A 两项均已执行', tpaCalls.filter(x => typeof x === 'string').sort(), ['tpa1', 'tpa3']);
+    eq('C1 TPA 组 A 分类预载已执行', tpaCalls.filter(x => typeof x === 'string').sort(), ['tpa3']);
     check('C2 tpa2 注入在 graduation 放行后执行', tpaCalls.filter(x => Array.isArray(x)).length, 1);
-    check('C3 setHistoricalTicks 收到 _ticks 本体', tpaCalls.find(x => Array.isArray(x))[1], true);
+    check('C3 setWalletTicksIndex 收到 _ticks 本体', tpaCalls.find(x => Array.isArray(x))[1], true);
     const iSetIdx = events.findIndex(x => x[0] === 'setIdx');
-    const iTpaLog = events.findIndex(x => x[0] === 'log' && String(x[2]).includes('TPA historical ticks 注入'));
+    const iTpaLog = events.findIndex(x => x[0] === 'log' && String(x[2]).includes('TPA 门钱包索引注入'));
     check('C4 TPA 注入日志在回放索引之后（同一事件流）', iSetIdx >= 0 && iTpaLog > iSetIdx, true);
-    check('C5 offline 预载日志透传 rows/ms', events.some(x => x[0] === 'log' && String(x[2]).includes('TPA offline 画像预载')), true);
-    check('C6 分类预载日志透传 cache 数', events.some(x => x[0] === 'log' && String(x[2]).includes('TPA token 分类预载')), true);
-    check('C7 offline 预载收到引擎 client 透传', tpa1Client && tpa1Client.__fake, 'client');
+    check('C6 分类预载日志透传 cache 数', events.some(x => x[0] === 'log' && String(x[2]).includes('TPA 门 token 分类预载')), true);
   }
 
   // ── D. 失败语义：叙事 reject 传播阻断 / graduation reject 传播 / sniper fail-open 不阻断 ──
@@ -194,15 +188,14 @@ async function main() {
     e._loadWssTicks = async () => {};
     e._loadSameNameSnapshots = async () => {};
     e._loadGraduationEvents = async () => {};
-    e._tokenPositionAnalyzer = {
-      preloadOfflineProfiles: () => Promise.reject(new Error('tpa unexpected')),
-      setHistoricalTicks: () => 0,
-      preloadTokenProfiles: async () => 0,
+    e._tpaGateService = {
+      preloadTokenProfiles: () => Promise.reject(new Error('tpa unexpected')),
+      setWalletTicksIndex: () => 0,
     };
     let caught = null;
     await e._runLoadPipeline().catch(err => caught = err);
     check('D6 TPA 预载意外 reject 传播阻断', caught && caught.message.includes('tpa unexpected'), true);
-    check('D7 TPA 注入未跑（首层 reject 即停）', events.some(x => x[0] === 'log' && String(x[2]).includes('TPA historical ticks 注入')), false);
+    check('D7 TPA 注入未跑（首层 reject 即停）', events.some(x => x[0] === 'log' && String(x[2]).includes('TPA 门钱包索引注入')), false);
   }
 
   // ── E. _preloadNarrativeRows 真实逻辑：无 narrativeCallCondition 零预载 / 有条件按 tokenMeta 键集 ──
@@ -259,20 +252,21 @@ async function main() {
     check('G4 初始化段不再内联 setReplayTicksIndex', initBody.includes('setReplayTicksIndex'), false);
     check('G5 初始化段不再内联 preloadSniperFlags', initBody.includes('preloadSniperFlags'), false);
     check('G6 初始化段不再内联 TPA 预载', initBody.includes('preloadOfflineProfiles'), false);
+    check('G6b 初始化段构造 TpaGateService（无条件轻量构造）', initBody.includes('new TpaGateService('), true);
 
     const iPipe = src.indexOf('async _runLoadPipeline()');
     const iNext = src.indexOf('async _preloadNarrativeRows()', iPipe);
     const pipeBody = src.slice(iPipe, iNext);
-    check('G7 组 A：四项字面量数组 + TPA 条件 push 两项 + 单点 Promise.all(groupA)',
-      /const groupA = \[\s*this\._loadWssTicks\(\),\s*this\._preloadNarrativeRows\(\),\s*this\._loadSameNameSnapshots\(\),\s*this\._preloadSniperFlagsSafe\(\),\s*\];\s*if \(tpa\) \{\s*groupA\.push\(this\._preloadTpaOfflineProfiles\(tpa\)\);\s*groupA\.push\(this\._preloadTpaTokenProfiles\(tpa\)\);\s*\}\s*await Promise\.all\(groupA\);/.test(pipeBody), true);
+    check('G7 组 A：四项字面量数组 + TPA 条件 push 分类预载一项 + 单点 Promise.all(groupA)',
+      /const groupA = \[\s*this\._loadWssTicks\(\),\s*this\._preloadNarrativeRows\(\),\s*this\._loadSameNameSnapshots\(\),\s*this\._preloadSniperFlagsSafe\(\),\s*\];\s*if \(tpa\) \{\s*groupA\.push\(this\._preloadTpaTokenProfiles\(tpa\)\);\s*\}\s*await Promise\.all\(groupA\);/.test(pipeBody), true);
     check('G8 组 B 两项同一 Promise.all（graduation + 索引）',
       /Promise\.all\(\[\s*this\._loadGraduationEvents\(\),\s*this\._buildEarlyReplayIndex\(\),\s*\]\)/.test(pipeBody), true);
     const iReady = pipeBody.indexOf('回放数据就绪');
     const iGradCall = pipeBody.indexOf('this._loadGraduationEvents()');
     check('G9 组 B 在就绪日志之后', iReady > 0 && iGradCall > iReady, true);
     const iIdxCall = pipeBody.indexOf('this._buildEarlyReplayIndex()');
-    const iSetHist = pipeBody.indexOf('setHistoricalTicks');
-    check('G10 TPA setHistoricalTicks 在组 B 之后', iIdxCall > 0 && iSetHist > iIdxCall, true);
+    const iSetHist = pipeBody.indexOf('setWalletTicksIndex');
+    check('G10 TPA setWalletTicksIndex 在组 B 之后', iIdxCall > 0 && iSetHist > iIdxCall, true);
   }
 
   eq('H1 全程零 unhandled rejection', unhandled, 0);

@@ -4,9 +4,9 @@
  *
  * 背景：buildFactorMap 段主体 = ~49 万次「买窗内未持仓票」的全量构建（179 键）。
  * 主循环改为：未持仓票先过 FA.shouldSkipTickBuild 纯谓词——出窗票 continue（与
- * 现状 build-null 的副作用序列等价：TPA/touch/止损扫描/graduation 消费全跳），
- * 窗内票（C 类）不再全量 build（TPA 唯一 factors 消费是 currentPriceBnb 可选链
- * → 喂最小 factors；touch 不读 factors；fire 时 _runBuyEvaluation 独立全量重建）。
+ * 现状 build-null 的副作用序列等价：touch/止损扫描/graduation 消费全跳），
+ * 窗内票（C 类）不再全量 build（touch 不读 factors；fire 时 _runBuyEvaluation
+ * 独立全量重建；旧 TPA checkAndTrigger 挂点已随 TPA 重构 2026-11-29 删除）。
  * C 类票现状也走 touch/止损扫描/毕业消费（三段不读 factors），主循环保留防分叉。
  * 开关 backtest.tickBuildSkip：tb0 对拍收口（2026-10-13，trades/signals bit 一致
  * + 回放段 808.6→316.0s）后**默认开**，显式 false 才关。旧 cycle 分桶互斥防线
@@ -19,7 +19,7 @@
  *   B. 主循环行为（打桩驱动 _runMainLoop）：held 恒 build / 出窗 skip 全跳 /
  *      窗内 minimal factors+touch / 开关关默认全量 / buying 中 C 类不 touch /
  *      held build-null continue
- *   C. 源码口径防线：skip continue 在 TPA 前 /
+ *   C. 源码口径防线：skip continue 在 touch 前 /
  *      fire 等重建点零谓词引用 / 默认 === true 形状 / C 类三段保留
  *   D. _preFilterSkipped 计数口径（谓词与 build 内部同点累计）+ 判定式两处同形
  */
@@ -242,14 +242,14 @@ console.log('B. 主循环行为（打桩驱动）');
 
   // B1-B5：开关开。五票五形状：
   //   0xHELD bought（build→factors）→ 恒全量 + 卖腿
-  //   0xOUT  monitoring + 谓词 true  → skip 全跳（build/TPA/touch/毕业消费全不达）
-  //   0xIN   monitoring + 谓词 false → C 类：build 不调、TPA minimal、touch 调
-  //   0xBUSY monitoring + buying 中   → C 类：TPA 调、touch 不调（buying 门）
+  //   0xOUT  monitoring + 谓词 true  → skip 全跳（build/touch/毕业消费全不达）
+  //   0xIN   monitoring + 谓词 false → C 类：build 不调、touch 调
+  //   0xBUSY monitoring + buying 中   → C 类：touch 不调（buying 门）
   //   0xHNUL bought（build→null）    → continue（卖腿/毕业消费不达，现状等价）
   const order = ['0xHELD', '0xOUT', '0xIN', '0xBUSY', '0xHNUL'];
   const buildFactors = { currentPrice: 1e-9, profitPercent: 5, holdDuration: 60 };
   const state0 = { currentPriceBnb: 5e-9 };
-  const buildAddrs = [], skipAddrs = [], tpaCalls = [], touchAddrs = [], sellAddrs = [], consumeTs = [];
+  const buildAddrs = [], skipAddrs = [], touchAddrs = [], sellAddrs = [], consumeTs = [];
   const eng = makeLoopEngine({
     _ticks: order.map((a, i) => mkLoopTick(a, i)),
     _seenTokens: new Set(order),
@@ -260,12 +260,6 @@ console.log('B. 主循环行为（打桩驱动）');
       shouldSkipTickBuild: (a) => { skipAddrs.push(a); return a === '0xOUT'; },
       getTokenState: () => state0,
       getPreFilterSkipped: () => 0,
-    },
-    _tokenPositionAnalyzer: {
-      checkAndTrigger: async (...args) => { tpaCalls.push(args); },
-      destroy() {},
-      getStats: () => ({}),
-      getProfileStats: () => null,
     },
     _buyingTokens: new Set(['0xBUSY']),
     _buyDebouncer: {
@@ -282,14 +276,6 @@ console.log('B. 主循环行为（打桩驱动）');
     `B1 held 票恒 build / 未持仓票 build 不调（实际 ${JSON.stringify(buildAddrs)}）`);
   ok(JSON.stringify(skipAddrs) === JSON.stringify(['0xOUT', '0xIN', '0xBUSY']),
     `B1 谓词只对未持仓票调用（实际 ${JSON.stringify(skipAddrs)}）`);
-  ok(JSON.stringify(tpaCalls.map(c => c[0])) === JSON.stringify(['0xHELD', '0xIN', '0xBUSY']),
-    `B2/B3 TPA：held 照走、出窗 skip 掉、C 类照走（实际 ${JSON.stringify(tpaCalls.map(c => c[0]))}）`);
-  ok(tpaCalls[0][1] === buildFactors, 'B1 held 票 TPA 收全量 factors');
-  ok(tpaCalls[1][1] !== buildFactors
-    && Object.keys(tpaCalls[1][1]).length === 1
-    && tpaCalls[1][1].currentPriceBnb === 5e-9
-    && tpaCalls[1][2] === state0,
-    'B3 C 类票 TPA 收最小 factors {currentPriceBnb} + state 第三参（TokenPositionAnalyzer :780 唯一消费）');
   ok(JSON.stringify(touchAddrs) === JSON.stringify(['0xIN']),
     `B3/B5 touch：C 类调、出窗不调、buying 中不调（实际 ${JSON.stringify(touchAddrs)}）`);
   ok(JSON.stringify(sellAddrs) === JSON.stringify(['0xHELD']),
@@ -341,13 +327,14 @@ console.log('C. 源码口径防线');
   ok(!beSrc.includes('_assertNoCycleKeyReference'),
     'C1 防线 2 已随 cycle 机制删除（零残留）');
 
-  // C3 skip continue 在 TPA/touch 之前（等价性关键顺序：现状 build-null 连 TPA 一起跳过）
+  // C3 skip continue 在 touch 之前（等价性关键顺序：现状 build-null 连 touch 一起跳过；
+  // 旧 TPA checkAndTrigger 挂点已随 TPA 重构 2026-11-29 删除）
   const skipIdx = mainLoop.indexOf('shouldSkipTickBuild(tick.token_address, tick.timestamp)');
   const buildIdx = mainLoop.indexOf('buildFactorMap(tick.token_address, tick.timestamp)');
-  const tpaIdx = mainLoop.indexOf('this._tokenPositionAnalyzer.checkAndTrigger');
+  const tpaIdx = mainLoop.indexOf('checkAndTrigger');
   const touchIdx = mainLoop.indexOf('this._buyDebouncer.touch(tick.token_address, tick)');
-  ok(skipIdx > buildIdx && tpaIdx > skipIdx && touchIdx > skipIdx,
-    'C3 顺序：build 分支 → skip 谓词 → TPA → touch（skip continue 全跳）');
+  ok(skipIdx > buildIdx && tpaIdx === -1 && touchIdx > skipIdx,
+    'C3 顺序：build 分支 → skip 谓词 → touch（skip continue 全跳；TPA 挂点零残留）');
   ok(mainLoop.includes('if (heldTick || !this._tickBuildSkip) {')
     && mainLoop.includes('const heldTick = token.status === \'bought\';')
     && mainLoop.includes('if (heldTick && !this._buyingTokens.has(tick.token_address)) {'),
@@ -383,9 +370,8 @@ console.log('C. 源码口径防线');
   ok(sellLegIdx > -1 && Math.abs(sellLegIdx - touchIdx) < 3000,
     'C5 卖腿/touch 是 if/else-if 分腿形状（相邻；T132 per-tick 段插入买分支后距离上限放宽）');
 
-  // C6 TPA minimal factors 形状
-  ok(mainLoop.includes('factors || { currentPriceBnb: _st?.currentPriceBnb || 0 }'),
-    'C6 TPA minimal factors 形状（factors 空 → currentPriceBnb 单键）');
+  // C6 TPA minimal factors 形状已随 TPA 重构删除（checkAndTrigger 挂点整体退役；
+  // 门层惰性评估经 _gateLayerEvaluate 传入 faState，不经主循环 factors 链）
 }
 
 // ── D. _preFilterSkipped 计数口径 + 判定式两处同形 ────────────────────────

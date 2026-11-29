@@ -1870,11 +1870,13 @@ class AbstractTradingEngine extends ITradingEngine {
    *   ① 取数**一次**（BuyPointCheckService.prepareGateLayer：settle → 内存行环/tick 索引 → 快照；
    *      零 DB 读）；
    *   ② 四门**恒算**（同一份快照）：因子门 FP（全臂）+ 活跃度门 AF3 + 作弊门 CF1 + BP 塞单门
-   *      ——不论 pointType 是否激活该门、不论前门是否已拒；
+   *      ——不论 pointType 是否激活该门、不论前门是否已拒；TPA 持仓门（独立门段，FP 之后）
+   *      为**惰性计算**（仅 tpaCheck=active ∧ FP 有效通过才消耗资源，取数独立于门层快照）；
    *   ③ 结论 = pointType 激活集下的链序首个有效拒（core/gate-layer.js decideGateLayer：
    *      四个旧挂点的有效结论逐条转录，决策逐位一致——_test_gate_layer C 段穷举对拍）；
-   *   ④ 一次写五段（factorCheck/actFrontGate/cheatCheck/buyPoint 恒在场 + gateLayer 层汇总）
-   *      + 终态；副作用（FA 投影 / BP 落行 / burst 资格）与旧挂点同规则。
+   *   ④ 一次写六段（factorCheck/tpaGate/actFrontGate/cheatCheck/buyPoint 恒在场 + gateLayer
+   *      层汇总）+ tpaFactors 快照（仅 assessed）+ 终态；副作用（FA 投影 / BP 落行 /
+   *      burst 资格）与旧挂点同规则。
    * 续跑（ctx 无、opts.resume.gateLayer 在场）由调用方直传重评结果，零二次取数。
    * @param {Object} strategy 触发腿（bpPassLevels 取 signalGate.bpPassLevels）
    * @param {Object} ctx { anchorMs?, firePriceBnb, strategyName, signalCreatedAt, pointTypePolicy, fireFactors,
@@ -1936,8 +1938,25 @@ class AbstractTradingEngine extends ITradingEngine {
     } catch (e) {
       cheat = { status: 'fail', reason: 'factor_error' };
     }
-    // BP 计划：到达（前三门无有效拒）∧ 全门才落行；未到达/直通/塞单门-only 仍恒算（零落行）
-    const plan = GL.gateLayerBpPlan({ activation, prep, fp, af, cheat });
+    // ②b TPA 持仓因子门（惰性：仅 policy 激活 ∧ FP 有效通过才计算——资源只在信号上消耗；
+    //     取数独立于门层快照：live=内存 tick 缓冲 / 回测=内存钱包索引，信号时刻零 DB）
+    let tpa = null;
+    if (activation.tpa === 'active' && GL.fpEffectivePass({ activation, prep, fp })) {
+      const tpaSvc = this._tpaGateService;
+      if (!tpaSvc) {
+        tpa = { status: 'fail', reason: 'tpa_service_absent', lines: null };
+      } else {
+        try {
+          // asOfMs=回测虚拟锚；null（实时）=service 内取墙钟——编排器决策路径禁 Date.now（D8e 锁）
+          tpa = await tpaSvc.evaluate({ tokenAddress, faState, asOfMs: anchorMs });
+        } catch (e) {
+          tpa = { status: 'fail', reason: String(e?.message || e), lines: null };
+        }
+      }
+    }
+
+    // BP 计划：到达（前四门无有效拒）∧ 全门才落行；未到达/直通/塞单门-only 仍恒算（零落行）
+    const plan = GL.gateLayerBpPlan({ activation, prep, fp, tpa, af, cheat });
     if (prepOk) {
       bp = await bpSvc.evaluateFactorBp(prep, context, { stuffingOnly: plan.stuffingOnly, writeRow: plan.writeBpRow });
     }
@@ -1946,16 +1965,22 @@ class AbstractTradingEngine extends ITradingEngine {
     const sg = (strategy && strategy.signalGate) || null;
     const passLevels = Array.isArray(sg && sg.bpPassLevels) && sg.bpPassLevels.length > 0
       ? sg.bpPassLevels : ['good', 'neutral'];
-    const dec = GL.decideGateLayer({ activation, prep, fp, af, cheat, bp, passLevels, trendFactors: ctx.fireFactors });
+    const dec = GL.decideGateLayer({ activation, prep, fp, tpa, af, cheat, bp, passLevels, trendFactors: ctx.fireFactors });
 
-    // ④ 落痕：一次写五段 + 终态 + FA 投影
+    // ④ 落痕：一次写六段（factorCheck/tpaGate/actFrontGate/cheatCheck/buyPoint 恒在场
+    //    + gateLayer 层汇总）+ 终态 + FA 投影；tpaFactors 快照仅 assessed 才写
+    //    （TPAPre_* 键名与旧体系全兼容，signals 页 tpaFactors 块零改动）
     const gateLayer = GL.buildGateLayerSection({
       activation, prep, rows: dec.sections.factorCheck.gates, primary: dec.primary, pass: dec.pass,
       pointTypeInfo: ctx.pointTypeInfo || null,
     });
     if (signalId) {
+      const { buildTpaFactorsSnapshot } = require('../../market-analysis/tpa-gate');
+      const metaUpdate = { ...dec.sections, gateLayer };
+      const tpaSnap = buildTpaFactorsSnapshot(tpa);
+      if (tpaSnap) metaUpdate.tpaFactors = tpaSnap;
       try {
-        await this._updateSignalMetadata(signalId, { ...dec.sections, gateLayer });
+        await this._updateSignalMetadata(signalId, metaUpdate);
       } catch (updateError) {
         this.logger.warn(this._experimentId, 'SignalGate', `更新信号元数据失败 | ${sym} ${updateError.message}`);
       }
@@ -1978,6 +2003,10 @@ class AbstractTradingEngine extends ITradingEngine {
       + (prepOk ? ` · 锚窗 ${prep.pull.anchorTickCount} ticks` : ` · 取数 ${prep.status}${prep.reason ? `(${prep.reason})` : ''}`));
     if (dec.primary && dec.primary.gate === 'fp') {
       this.logger.info(this._experimentId, 'SignalGate', `因子门拒买 | ${sym} ${dec.sections.factorCheck.reason}`);
+    } else if (dec.primary && dec.primary.gate === 'tpa') {
+      const t = dec.sections.tpaGate;
+      this.logger.info(this._experimentId, 'SignalGate',
+        `TPA 持仓门拒买 | ${sym} ${t.code}（score ${t.score ?? '-'} / ratio ${t.ratioInfinite ? '∞' : (t.ratio ?? '-')} / holders ${t.holdersAnalyzed}）`);
     } else if (dec.primary && dec.primary.gate === 'af') {
       const a = dec.sections.actFrontGate;
       this.logger.info(this._experimentId, 'SignalGate',

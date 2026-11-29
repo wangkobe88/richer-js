@@ -23,9 +23,9 @@ const { CHEAT_RULESET_IDS } = require('../../market-analysis/cheat-grade');
 const { STUFFING_MAX_EQ_WALLETS } = require('../../market-analysis/buy-point-result-mapper');
 
 /** 门层留痕形状版本（metadata.gateLayer.v） */
-const GATE_LAYER_VERSION = 'GL1';
-/** 门组链序（primary 取链序首个有效拒） */
-const GATE_CHAIN = Object.freeze(['fp', 'af', 'cheat', 'bp']);
+const GATE_LAYER_VERSION = 'GL2';
+/** 门组链序（primary 取链序首个有效拒）；tpa=TPA 持仓因子门（FP 之后惰性计算，缺省 skip） */
+const GATE_CHAIN = Object.freeze(['fp', 'tpa', 'af', 'cheat', 'bp']);
 const AF_REJECT_PATHS = new Set(['reject_low', 'reject_ultra', 'reject_wash']);
 const AF_SKIP_CHEAT_PATHS = new Set(['burst_exempt', 'restart_exempt', 'high_skip']);
 const DEFAULT_BP_PASS_LEVELS = Object.freeze(['good', 'neutral']);
@@ -36,6 +36,7 @@ const DEFAULT_BP_PASS_LEVELS = Object.freeze(['good', 'neutral']);
  *   factorCheckArmActivate（T253b：skip 下显式激活的臂码集——反作弊识别臂
  *     wash_wallet_cluster 的唯一激活通道；'all'/'cheatOnly' 不消费它）
  *   actFront:'pass' / cheatCheck:'skip' / buyPoint:'skip'|'stuffingOnly'
+ *   tpaCheck:'active'（TPA 持仓因子门激活；缺键=skip=默认关，观察模式）
  * cheatRuleset（g23 系）仅 Jev 代消费——因子代下无消费点，这里只留痕不参与决策。
  */
 function resolveGateActivation(policy) {
@@ -45,6 +46,8 @@ function resolveGateActivation(policy) {
     fpExempt: Array.isArray(p.factorCheckArmExempt) ? p.factorCheckArmExempt.slice() : [],
     // T253b：skip+显式激活臂集（armed 模式）——决策走 assessed 路径、只拦激活臂
     fpActiveArms: Array.isArray(p.factorCheckArmActivate) ? p.factorCheckArmActivate.slice() : [],
+    // TPA 持仓因子门：policy 键 tpaCheck 显式 'active' 才激活（单一入口=registry policy，无实验级覆盖）
+    tpa: p.tpaCheck === 'active' ? 'active' : 'skip',
     af: p.actFront === 'pass' ? 'pass' : 'active',
     cheat: p.cheatCheck === 'skip' ? 'skip' : 'active',
     cheatRuleset: CHEAT_RULESET_IDS.includes(p.cheatCheck) ? p.cheatCheck : 'g23',
@@ -110,22 +113,27 @@ function fpEffectivePass({ activation, prep, fp }) {
 }
 
 /**
- * 门层三门的「到达」判定（BP 计划）：各门有效拒只在其被激活且被到达时成立。
- *   - AF 有效拒：FP 放行 ∧ actFront≠pass ∧ AF reject_*；
- *   - 作弊门让位：FP 放行 ∧ AF 未拒 ∧ actFront≠pass ∧ AF 路由 burst/restart/high_skip；
+ * 门层四门的「到达」判定（BP 计划）：各门有效拒只在其被激活且被到达时成立。
+ *   - TPA 有效拒：FP 放行 ∧ tpaCheck=active ∧ TPA assessed∧hit；
+ *   - AF 有效拒：FP/TPA 放行 ∧ actFront≠pass ∧ AF reject_*；
+ *   - 作弊门让位：FP/TPA 放行 ∧ AF 未拒 ∧ actFront≠pass ∧ AF 路由 burst/restart/high_skip；
  *   - 作弊门有效拒：未被让位 ∧ cheatCheck≠skip ∧ grade cheat/unhealthy；
- *   - 到达 BP：三门均无有效拒。落行集合与旧门链逐位相同：仅 BP 为全门 ∧ 到达 BP ∧ 取数成功才落行。
+ *   - 到达 BP：四门均无有效拒。落行集合与旧门链逐位相同：仅 BP 为全门 ∧ 到达 BP ∧ 取数成功才落行。
  */
-function gateLayerBpPlan({ activation, prep, fp, af, cheat }) {
+function gateLayerBpPlan({ activation, prep, fp, tpa, af, cheat }) {
   const prepOk = !!(prep && prep.ok === true);
   const fpPass = fpEffectivePass({ activation, prep, fp });
-  const afActive = fpPass && activation.af !== 'pass' && prepOk;
+  const tpaActive = fpPass && activation.tpa === 'active';
+  const tpaReject = tpaActive && !!(tpa && tpa.status === 'assessed' && tpa.hit === true);
+  const tpaPass = !tpaReject;
+  const afActive = fpPass && tpaPass && activation.af !== 'pass' && prepOk;
   const afReject = afActive && isAfReject(af);
   const cheatSkippedByAf = afActive && !afReject && isAfSkipCheat(af);
-  const cheatReject = fpPass && !afReject && activation.cheat !== 'skip' && !cheatSkippedByAf && isCheatReject(cheat);
-  const reached = fpPass && !afReject && !cheatReject;
+  const cheatReject = fpPass && tpaPass && !afReject && activation.cheat !== 'skip' && !cheatSkippedByAf && isCheatReject(cheat);
+  const reached = fpPass && tpaPass && !afReject && !cheatReject;
   return {
     reached,
+    tpaPass,
     stuffingOnly: activation.bp === 'stuffingOnly',
     writeBpRow: reached && activation.bp === 'full' && prepOk,
     skipCheat: cheatSkippedByAf,
@@ -133,15 +141,16 @@ function gateLayerBpPlan({ activation, prep, fp, af, cheat }) {
 }
 
 /**
- * 门层决策（四门恒算后的结论合成）。入参 = 编排器在同一份快照上算出的四门原文：
+ * 门层决策（各门恒算后的结论合成）。入参 = 编排器算出的各门原文：
  *   prep  = BuyPointCheckService.prepareGateLayer 结果
  *   fp    = evaluateFactorPreBuy({prebuilt}) 结果（prep ok 时；否则 null）
+ *   tpa   = TpaGateService.evaluate 结果（惰性：FP 有效通过且 tpaCheck=active 才算；否则 null）
  *   af    = evaluateActFront({prebuilt}) 结果（prep ok 时；否则 null）
  *   cheat = CheatCheckService.gateBuyPoint 因子代结果（CF1 不消费快照，恒在场）
  *   bp    = evaluateFactorBp 结果（按 gateLayerBpPlan 的旗标算出；prep 不 ok 时 null）
  *   trendFactors = fire 因子表（上涨趋势值门行；缺省不出行）
  * @returns {{pass:boolean, primary:{gate:string,code:string}|null, reason:string|null,
- *   sections:{factorCheck,actFrontGate,cheatCheck,buyPoint}, statusUpdate:{message,reason}|null,
+ *   sections:{factorCheck,tpaGate,actFrontGate,cheatCheck,buyPoint}, statusUpdate:{message,reason}|null,
  *   faProjection:{blocked:number,reason:string|null}|null, writeBpRow:boolean, t189SbwBurst:boolean,
  *   skipCheat:boolean, prep:Object}}
  */
@@ -150,6 +159,7 @@ function decideGateLayer(input) {
   const prep = normPrep(input.prep);
   const prepOk = prep.ok === true;
   const fp = prepOk ? input.fp : null;
+  const tpa = input.tpa || null; // 引擎惰性计算（FP 有效通过且 tpaCheck=active 才算）；取数独立于门层快照
   const af = prepOk ? input.af : null;
   const cheat = input.cheat || null;
   const bp = prepOk ? input.bp : null;
@@ -189,12 +199,48 @@ function decideGateLayer(input) {
     factorCheck = fp ? { ...fp } : { status: 'error', reason: 'no_result' }; // error → fail-open 放行
   }
 
-  // ── ② 活跃度门 AF ──
-  const plan = gateLayerBpPlan({ activation, prep, fp, af, cheat });
+  // ── ② TPA 持仓因子门（FP 之后惰性计算；缺省 skip=零资源零行为）──
+  let tpaGate;
+  let tpaPass = true;
+  if (!fpPass) {
+    // 引擎惰性约定：FP 拒则 TPA 未计算（tpa=null 或忽略）
+    tpaGate = { status: 'not_reached' };
+  } else if (activation.tpa === 'skip') {
+    tpaGate = { status: 'policy_pass', policy: 'tpaCheck:skip' };
+  } else if (tpa && tpa.status === 'assessed') {
+    tpaGate = {
+      status: 'assessed', pass: tpa.pass === true, code: tpa.code ?? null,
+      score: tpa.score ?? null, ratio: tpa.ratio ?? null, ratioInfinite: !!tpa.ratioInfinite,
+      zhuangScore: tpa.zhuangScore ?? null, retailScore: tpa.retailScore ?? null,
+      newWalletScore: tpa.newWalletScore ?? null, neutralScore: tpa.neutralScore ?? null,
+      minZR: tpa.minZR ?? null, gapZR: tpa.gapZR ?? null,
+      zhuangPct: tpa.zhuangPct ?? null, newWalletPct: tpa.newWalletPct ?? null,
+      retailPct: tpa.retailPct ?? null, neutralPct: tpa.neutralPct ?? null,
+      zhuangHolderCount: tpa.zhuangHolderCount ?? 0,
+      walletHoldingPct: tpa.walletHoldingPct ?? null,
+      gmgnUserPct: tpa.gmgnUserPct ?? null, gmgnExempt: tpa.gmgnExempt ?? 0,
+      holdersAnalyzed: tpa.holdersAnalyzed ?? 0, durationMs: tpa.durationMs ?? null,
+      asOfMs: tpa.asOfMs ?? null, lines: tpa.lines ?? null,
+    };
+    if (tpa.hit === true) {
+      tpaPass = false;
+      primary = { gate: 'tpa', code: `tpa_gate_${tpa.code}` };
+      reasonText = `TPA 持仓门拒买（${tpa.code === 'low_score' ? `score ${tpa.score}` : tpa.code === 'low_zhuang_ratio' ? `ratio ${tpa.ratio}` : tpa.code}）`;
+      statusUpdate = { message: `TPA 持仓门拒买: ${tpa.code}`, reason: primary.code };
+    }
+  } else if (tpa && (tpa.status === 'insufficient_data' || tpa.status === 'fail')) {
+    // 数据不足/计算失败 → fail-open 放行（与 FP/AF 同向；BP 门 fail-closed 兜底不变）
+    tpaGate = { status: tpa.status, pass: true, reason: tpa.reason ?? null };
+  } else {
+    tpaGate = { status: 'error', reason: 'no_result' }; // 未计算/异常 → fail-open 放行
+  }
+
+  // ── ③ 活跃度门 AF ──
+  const plan = gateLayerBpPlan({ activation, prep, fp, tpa, af, cheat });
   let actFrontGate;
   let afPass = true;
   const afComputed = prepOk ? (af || { status: 'fail', reason: 'no_result' }) : prepFailSection(prep);
-  if (!fpPass) {
+  if (!fpPass || !tpaPass) {
     actFrontGate = { status: 'not_reached', computed: afComputed };
   } else if (activation.af === 'pass') {
     actFrontGate = { status: 'policy_pass', policy: 'actFront:pass', computed: afComputed }; // 直通：作弊门照走
@@ -210,10 +256,10 @@ function decideGateLayer(input) {
     }
   }
 
-  // ── ③ 作弊门（因子代 CF1 恒 healthy；让位形状与旧挂点合成 info 同构）──
+  // ── ④ 作弊门（因子代 CF1 恒 healthy；让位形状与旧挂点合成 info 同构）──
   let cheatCheck;
   let cheatPass = true;
-  if (!fpPass || !afPass) {
+  if (!fpPass || !tpaPass || !afPass) {
     cheatCheck = { status: 'not_reached', computed: cheatCompact };
   } else if (activation.cheat === 'skip') {
     cheatCheck = { status: 'policy_pass', policy: 'cheatCheck:skip', levels: { stallBurstWave: null }, computed: cheatCompact };
@@ -282,13 +328,13 @@ function decideGateLayer(input) {
     statusUpdate = { message: bpFailMessage(buyPoint), reason: primary.code };
   }
 
-  const gates = buildGateLayerRows({ fp, activation, af, cheat, bp, prep, passLevels, trendFactors });
+  const gates = buildGateLayerRows({ fp, activation, tpa, af, cheat, bp, prep, passLevels, trendFactors });
   factorCheck = { ...factorCheck, gates };
   return {
-    pass: fpPass && afPass && cheatPass && bpPass,
+    pass: fpPass && tpaPass && afPass && cheatPass && bpPass,
     primary,
     reason: reasonText,
-    sections: { factorCheck, actFrontGate, cheatCheck, buyPoint },
+    sections: { factorCheck, tpaGate, actFrontGate, cheatCheck, buyPoint },
     statusUpdate,
     faProjection,
     writeBpRow,
@@ -319,11 +365,12 @@ const prepFailText = (prep) => (prep.status === 'insufficient_ticks'
 
 /**
  * 门层门行全集（追加进 metadata.factorCheck.gates 同一数组——信号页一张表）：
- * 上涨趋势值门 + FP 臂（纯函数产出）+ 活跃度门行 + 作弊门行 + BP 塞单门行，每行带三元组
- * hit/activated/blocked 与 source/group。类型直通（FP skip）时因子臂整体去激活。
+ * 上涨趋势值门 + FP 臂（纯函数产出）+ TPA 持仓门行 + 活跃度门行 + 作弊门行 + BP 塞单门行，
+ * 每行带三元组 hit/activated/blocked 与 source/group。类型直通（FP skip）时因子臂整体去激活。
  */
-function buildGateLayerRows({ fp, activation, af, cheat, bp, prep, passLevels, trendFactors }) {
+function buildGateLayerRows({ fp, activation, tpa, af, cheat, bp, prep, passLevels, trendFactors }) {
   const { buildTrendValueGates } = require('../../market-analysis/factor-pre-buy-check');
+  const { buildTpaGateRow } = require('../../market-analysis/tpa-gate');
   const p = normPrep(prep);
   const prepOk = p.ok === true;
   const rows = Array.isArray(fp && fp.gates) ? fp.gates.map((r) => ({ ...r })) : [];
@@ -333,6 +380,8 @@ function buildGateLayerRows({ fp, activation, af, cheat, bp, prep, passLevels, t
   if (activation.fp === 'skip' && activation.fpActiveArms.length === 0) {
     for (const r of rows) { if (r.group === 'fp') { r.activated = false; r.blocked = false; } }
   }
+  // TPA 持仓门行（FP 之后、AF 之前；lazy：fp 拒/直通时 tpa=null → 行值 null 展示）
+  rows.push(buildTpaGateRow(activation.tpa, tpa));
   rows.push(afGateRow(activation, prepOk ? af : null, p));
   rows.push(cheatGateRow(activation, isAfSkipCheat(af) && activation.af !== 'pass', cheat));
   rows.push(stuffingGateRow(activation, prepOk, prepOk ? bp : null, p));

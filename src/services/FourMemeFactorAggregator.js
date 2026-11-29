@@ -48,10 +48,10 @@
  *
  * 不迁（母版特定装置）：zz25、w0ShareB/_w0bWin、k0 latch、maxEarlyBuySol、afterFirst3s、
  * _cumulativeBuy/SellTokens、preFilter、ML/GMGN、smartBot/sniper（批 3.3）。
- * TPA 注入装置 + _walletMaxNetTokens（retention 峰值基准）已随回迁批 4 落地：
- * TokenPositionAnalyzer 触发点 as-of 画像 → setHoldingFactors/setRetentionBasis 回填
- * → buildFactorMap 直读注入（TPAPre_* 17 键 + TPAAnalyzed/retention/asofRelFirst，
- * 键集见 tpa-factor-keys.js；触发前 null → ConditionEvaluator 恒 false fail-closed）。
+ * TPA 注入装置已随 2026-11-29 重构整体迁出 FA（TPA=统一门层独立门段，门评估产物
+ * 落信号 metadata.tpaFactors 快照，不再回填 FA）：setHoldingFactors/setRetentionBasis/
+ * setAsofMs/_walletMaxNetTokens/TPAPre_* 因子键全部删除。保留：_walletRoutedBuyBnb
+ * 恒维护（FA 自身 gmgnUserPct 因子 + TPA 门 gmgnFilter 判定共用的原料）。
  *
  * ═══════════════ 买腿重构 C84（2026-10-17）═══════════════
  *
@@ -76,7 +76,6 @@
 const EventEmitter = require('events');
 const TrendDetector = require('../trading-engine/TrendDetector');
 const HolderTrendDetector = require('../trading-engine/HolderTrendDetector');
-const { HOLDING_FACTOR_KEYS, FA_TPA_KEYS } = require('./tpa-factor-keys');
 // 公共聚合路由地址集（GMGN 等）——_walletRoutedBuyBnb（GMGN 用户判定）的写入判据，
 // 与 EarlyParticipantCheckService routerPct 因子同层同源（trader=msg.sender 层）
 const { AGGREGATOR_ROUTER_ADDRS, GMGN_ROUTER_ADDR } = require('../trading-engine/pre-check/aggregator-routers');
@@ -532,18 +531,6 @@ let _sybilClusterLoadPromise = null;
 let _cheatCrewWallets = null;
 let _cheatCrewLoadPromise = null;
 // ── TPA 持仓因子回填缓存（回迁批 4；母版 :56-70 同款装置）──
-// _holdingFactorOverrides（tokenAddress → { TPAPre_walletHoldingPct, 庄散派生键, ... 17 键 }）：
-//   TokenPositionAnalyzer 触发点 as-of 画像算出持仓因子后 setHoldingFactors 回填，
-//   buildFactorMap 直读注入（触发前 null → 不注入，TPAPre_* 因子缺省 fail-closed）。
-// _retentionBasis（tokenAddress → { zhuangAddresses:[], netZAtDecision:number }）：TPA 在触发点
-//   冻结「哪些钱包是大户」+ Σ 大户建仓峰值净持仓；buildFactorMap 每 tick 用 running
-//   _walletNetTokens 对冻结大户集求和得 netZ@T → TPAPre_retention=netZ@T/netZ@D（live 因子）。
-//   ★netZ@D=Σ 大户 maxNetTokens（建仓峰值，含触发前已清仓的）——旧口径用触发时刻净持仓，
-//   清仓大户 floatPct≈0 被漏（retention 恒 1.0 盲区）。
-// 模块级是有意设计（对齐 _marketRegime/_smartBotWallets 先例：pruneStaleTokens 不清，跨 FA 实例
-//   共享）；由 TPA 侧 write-once 生命周期管理（token 级单次触发后不变）。
-let _holdingFactorOverrides = null;
-let _retentionBasis = null;
 // ── 叙事触发模型因子缓存（2026-10-17 买腿重构 C84）──
 // 新链路腿（带 narrativeTriggerCondition）：引擎按触发条件（因子表达式，如
 // `buyVolumeBnb >= 0.5 OR narrativeRetryDue == 1`）发起/重试叙事分析，
@@ -552,8 +539,7 @@ let _retentionBasis = null;
 // `narrativeRating == 2 OR == 3` 对 null（未完成）/1（low）/9（失败超时归一
 // + C269 背景信息严重不足无法理解，叙事侧三域 unrated）恒 false =「分析未完成
 // 或不通过或不参与信号生成」由条件表达式天然保证（9 不拉黑不补轮，与 low 刻意分开）。
-// TPA _holdingFactorOverrides 同款模块级单例先例（web 裸 FA 不回填 → rating 恒
-// null fail-closed；引擎 stop 逐 token 清）。★retryDue 的 now 由 buildFactorMap
+// 模块级单例（web 裸 FA 不回填 → rating 恒 null fail-closed；引擎 stop 逐 token 清）。★retryDue 的 now 由 buildFactorMap
 // 入参传入（FA 周期判定禁 Date.now 红线）。
 let _narrativeFactorOverrides = null;
 // C162 零语料臂（corpusEmpty）节奏键：间隔 10s/上限 10 轮=100s 窗（2026-10-25
@@ -642,11 +628,10 @@ class FourMemeFactorAggregator extends EventEmitter {
         //     Wss 引擎按 onlineProfile.enabled 判定）。★不在跳过清单：_relHighestPriceBnb/
         //     _relHighestAt（crashSpeed/OPB peakTime 核心因子原料）、
         //     uniqueTraders（因子键 uniqueTraderCount + classifier metrics 契约）
-        //   maintainTpaTracks=false → 跳过 TPA 专用双 map 维护（_walletMaxNetTokens retention
-        //     基准、_walletRoutedBuyBnb GMGN 用户判定原料）——TPA 不构造（config 无段）时零读。
-        //     引擎按「段存在才构造 TPA」同判据注入，FA 先于 TPA 构造故用 config 判定
+        //   （maintainTpaTracks 旗标已随 TPA 重构 2026-11-29 删除：_walletRoutedBuyBnb 恒维护
+        //     ——FA 自身 gmgnUserPct 因子与 TPA 门 gmgnFilter 判定共用原料；_walletMaxNetTokens
+        //     随 retention 机制整体删除）
         this._maintainCls = config.maintainClassifierTracks !== false;
-        this._maintainTpa = config.maintainTpaTracks !== false;
 
         this._states = new Map(); // tokenAddress → state
 
@@ -1346,10 +1331,6 @@ class FourMemeFactorAggregator extends EventEmitter {
         const factors = this._buildFactorMap(state, Date.now());
         const keys = new Set(Object.keys(factors || {}));
         for (const k of [
-            // TPA 注入键（回迁批 4）：holdingCache spread 动态键探针收不到（getFactorKeys 用空 state），
-            // 手动并入两清单；FA_TPA_KEYS 字面量无条件出键本可探到，显式并入作双保险（Set 去重）
-            ...HOLDING_FACTOR_KEYS,
-            ...FA_TPA_KEYS,
             'trendTotalReturn', 'trendRiseRatio', 'trendCV', 'trendRecentDownCount', 'trendRecentDownRatio',
             'trendConsecutiveDowns', 'trendDrawdownFromWindowHigh',
             'trendPriceUp', 'trendMedianUp', 'trendSlope', 'trendStrengthScore',
@@ -1361,22 +1342,6 @@ class FourMemeFactorAggregator extends EventEmitter {
             keys.add(k);
         }
         return keys;
-    }
-
-    /**
-     * 注入 TPA 审批时刻（TokenPositionAnalyzer verdict=approve 时回调；母版 :1088-1095 同款）。
-     * 在此刻冻结 _asofRelFirst = 审批价相对首可靠价的涨幅（静态值，复刻 offline asofRelFirst 语义）。
-     * 调用时机保证 processTick 已推进 _relPriceBnb 为本 tick 可靠价（≈审批价）——引擎
-     * _onFactorsUpdated 在 factorsUpdated（=processTick 尾部）后触发 checkAndTrigger，
-     * TPA verdict approve 在其内。幂等：已冻结则跳过（避免后续重算漂移）。
-     */
-    setAsofMs(tokenAddress, asOfMs) {
-        const state = this._states.get(tokenAddress);
-        if (!state) return;
-        state._asofMs = asOfMs;
-        if (state._asofRelFirst === null && state._relFirstPriceBnb > 0) {
-            state._asofRelFirst = ((state._relPriceBnb - state._relFirstPriceBnb) / state._relFirstPriceBnb) * 100;
-        }
     }
 
     // ═══════════════ 核心：tick 增量处理 ═══════════════
@@ -1402,8 +1367,8 @@ class FourMemeFactorAggregator extends EventEmitter {
         // 钱包口径单点 COALESCE（2026-10-01 GMGN 案 B + 2026-10-10 二期 TPA 整链同批切换）：
         // 公共聚合路由（GMGN 0x1de460，flap 27.9% 行）把 N 个真实买家在 trader 层合并成
         // 单一地址——holders/K 组/滑窗/名单族全部失真（该票 holders 6 vs 独立钱包 48）。
-        // 二期起 TPA 基准（_walletNetTokens/_walletMaxNetTokens）与画像库
-        // wallet_offline_profiles 同批切 sender 口径。仍刻意保留 trader 口径的仅剩
+        // 二期起 TPA 画像口径（_walletNetTokens 等）与画像库 wallet_offline_profiles
+        // 同批切 sender 口径。仍刻意保留 trader 口径的仅剩
         // uniqueTraders（classifier metrics 契约字段，与离线 classifyToken/
         // token-classifier 口径锁定）。
         const walletAddr = tick.sender_address || tick.trader_address || null;
@@ -2102,13 +2067,6 @@ class FourMemeFactorAggregator extends EventEmitter {
                     if (_prev <= _d && _cur > _d) state.bigBuyersHeldDust++;
                     else if (_prev > _d && _cur <= _d) state.bigBuyersHeldDust--;
                 }
-                // 建仓峰值净持仓（TPA retention 基准分母，回迁批 4 → 二期随键域切 wallet）：
-                // 仅 running 上升时更新，单调不减 → 触发前已清仓的大户 maxNet 仍保留。
-                // P2b：TPA 不构造时双 map 零读 → 跳过维护
-                if (this._maintainTpa) {
-                    const _mx = state._walletMaxNetTokens.get(walletAddr) || 0;
-                    if (_cur > _mx) state._walletMaxNetTokens.set(walletAddr, _cur);
-                }
                 if (isBuy) {
                     // T214 强庄胚子臂原料（2026-11-22 LAB 0x1a08…7777 案）：首笔大买家
                     // write-once latch（首笔 ≥ firstBigBuyerMinBnb 的 BUY，记钱包与该笔
@@ -2125,9 +2083,10 @@ class FourMemeFactorAggregator extends EventEmitter {
                     // 单一真相源；Set 条目小写，trader 归一 lower-case 后比对——checksum 形态行不漏记）；
                     // sender NULL 回退行 walletAddr=trader=路由地址 → routedBuy 记到路由地址名下
                     //（TPA 剔除判定天然涵盖路由地址本身的残留合并像）。卖腿不记：「参与者」= 买入者。
-                    // TPA 消费：触发门 minHolders 剔除 + top20 评分剔除 + 主导盘豁免（gmgnFilter）
-                    // P2b：routed map 仅 TPA gmgnFilter/minHolders 剔除消费，TPA 不构造零读
-                    if (this._maintainTpa && tick.trader_address
+                    // 消费：FA gmgnUserPct 因子 + TPA 门 gmgnFilter（top20 剔除 + 主导盘豁免）。
+                    // ★恒维护（TPA 重构 2026-11-29：maintainTpaTracks 旗标删除——gmgnUserPct
+                    //   是 FA 自身因子，无论 TPA 门是否激活都须可算）
+                    if (tick.trader_address
                         && AGGREGATOR_ROUTER_ADDRS.has(String(tick.trader_address).toLowerCase())) {
                         state._walletRoutedBuyBnb.set(walletAddr,
                             (state._walletRoutedBuyBnb.get(walletAddr) || 0) + bnbAmount);
@@ -2551,8 +2510,7 @@ class FourMemeFactorAggregator extends EventEmitter {
      * 传 null/undefined/空数组清除（不过滤）。
      *
      * ⚠语义边界：跳过 = buildFactorMap 返回 null → 引擎侧超龄未持仓 token 的
-     * TPA checkAndTrigger 一并跳过（仅观察数据损失——token 已
-     * 出买窗永不再买，notpa 消融实测 TPA 机制扰动 −0.80≈0）；买卖零影响由
+     * 策略评估一并跳过（token 已出买窗永不再买）；买卖零影响由
      * AND 链出 age 区间必 false 保证；双跑对拍臂 pf0（69b43310）验证中
      * @param {Array<{minAgeMinutes?:number, maxAgeMinutes?:number}>|null} ranges
      */
@@ -2950,8 +2908,7 @@ class FourMemeFactorAggregator extends EventEmitter {
             _washDirs: new Map(), // T253 对倒钱包方向表 wallet→{b,s}（≥0.02B 单笔；读点=双向交集计数）
             uniqueTraders: new Set(),
             _walletNetTokens: new Map(), // wallet(sender||trader) → 净持仓（holders/holderTrend/P 组集中度原料；GMGN 合并修正）
-            _walletMaxNetTokens: new Map(), // wallet → 建仓峰值净持仓（running max 单调不减；TPA retention 基准，二期 2026-10-10 键域随 TPA 整链切 sender）
-            _walletRoutedBuyBnb: new Map(), // wallet → 本盘经聚合路由（GMGN 等）买入 BNB（TPA GMGN 用户判定原料，2026-10-11 用户裁定；写入判据=trader 层 AGGREGATOR_ROUTER_ADDRS）
+            _walletRoutedBuyBnb: new Map(), // wallet → 本盘经聚合路由（GMGN 等）买入 BNB（FA gmgnUserPct 因子 + TPA 门 gmgnFilter 共用原料，2026-10-11 用户裁定；写入判据=trader 层 AGGREGATOR_ROUTER_ADDRS）
             _smartBotBuyBnb: new Map(), // wallet → 名单内累计可靠买额 BNB（回迁批 3.3；只累不减——参与留痕）
             holderCount: 0,
             _holderDustTokens: 0,  // T98 尘埃门 token 域常量：holderDustBnb ÷ 首可靠价，首价
@@ -3129,12 +3086,6 @@ class FourMemeFactorAggregator extends EventEmitter {
             _inflowChainBnb: 0,         // T184 事件链额快照 BNB（发射观察键原料）
             _relHighestPriceBnb: 0,     // 可靠价全时峰（与 highestPriceBnb 双轨）
             _relHighestAt: 0,
-
-            // TPA 审批时刻冻结（回迁批 4）：setAsofMs 幂等写入。_asofRelFirst=审批价相对首可靠价
-            // 涨幅 %（用 _relPriceBnb/_relFirstPriceBnb 可靠价链冻结——母版 currentPriceUsd/firstPriceUsd
-            // 本身是可靠价链产物，此为对齐而非偏离）。未审批恒 null → condition 引用 fail-closed
-            _asofMs: null,
-            _asofRelFirst: null,
 
             _curBlock: null,            // 单块跌幅链：当前块
             _curBlockClose: null,
@@ -5459,10 +5410,8 @@ class FourMemeFactorAggregator extends EventEmitter {
         let _posTotal = 0, _gmgnPos = 0;
         for (const [addr, v] of state._walletNetTokens) {
             if (v <= 0) continue;
-            if (this._maintainTpa) {
-                _posTotal += v;
-                if ((state._walletRoutedBuyBnb.get(addr) || 0) > 0) _gmgnPos += v;
-            }
+            _posTotal += v;
+            if ((state._walletRoutedBuyBnb.get(addr) || 0) > 0) _gmgnPos += v;
             let i = _top20.length;
             while (i > 0 && _top20[i - 1][1] < v) i--;
             if (i >= 20) continue;
@@ -5477,15 +5426,11 @@ class FourMemeFactorAggregator extends EventEmitter {
         const _holderTop3 = _nA + _nB + _nC;
         const _holderTop5 = _nA + _nB + _nC + _nD + _nE;
 
-        // GMGN 用户实时占比（2026-10-14 小王子案用户裁定，替换 TPAPre_gmgnUserPct 快照口径）：
-        // Σ(GMGN 用户 net>0)/Σ(net>0)×100，量加权——公式与 TPA _gmgnShareStats 逐字一致；TPA 消费点
-        // 在触发/分析时刻（write-once 快照），对后期 GMGN 流入盲视（好票前期 GMGN 用户少、后面
-        // 涨上来快照也不翻案）。此处每 tick 实时重算。_maintainTpa=false（实验无 TPA 段，
-        // _walletRoutedBuyBnb 零写入）→ null fail-closed——区别于 0=「有证据零占比」（纯直联盘）
-        let _gmgnUserPct = null;
-        if (this._maintainTpa) {
-            _gmgnUserPct = _posTotal > 0 ? Number(((_gmgnPos / _posTotal) * 100).toFixed(2)) : 0;
-        }
+        // GMGN 用户实时占比（2026-10-14 小王子案用户裁定）：Σ(GMGN 用户 net>0)/Σ(net>0)×100，
+        // 量加权——公式与 TPA 门 _gmgnShareStats 逐字一致。此处每 tick 实时重算。
+        // ★TPA 重构 2026-11-29 起恒可算（routed map 恒维护——此前无 TPA 段实验恒 null 的
+        // 语义已废止；条件串引用本键须带 IS NULL 臂的存量实验，行为从 null→数值，见台账）
+        let _gmgnUserPct = _posTotal > 0 ? Number(((_gmgnPos / _posTotal) * 100).toFixed(2)) : 0;
 
         // 名单因子（回迁批 3.3）：sniperHolderShare = top20 净持仓中 sniper 占比×100
         // （分母=_sum20 top20 净和【非 totalSupply】——母版口径；creator 豁免；
@@ -5919,7 +5864,7 @@ class FourMemeFactorAggregator extends EventEmitter {
             // 不扣=原值（fail-open：无 sybil 证据不减人气，与 0 语义同方向）；defer
             // 路径 wallet 段回推滞后 1-3s 与 famous/sybil 族同窗（fire 就绪度缝隙族内一致）
             holdersExSybil: _sybilRosterActive ? state.holderCount - _sybilClusterHolderN : state.holderCount,
-            // GMGN 用户净持仓占比实时值（小写无前缀=FA 实时层；TPAPre_ 前缀=TPA 触发时快照层）
+            // GMGN 用户净持仓占比实时值（小写无前缀=FA 实时层；TPA 门评估快照在信号 metadata.tpaFactors）
             gmgnUserPct: _gmgnUserPct,
             txVolumeU24h: bnbUsd > 0 ? (state.totalBuyBnb + state.totalSellBnb) * bnbUsd : 0,
             tvl: bnbUsd > 0 ? state.lastFundsBnb * bnbUsd : 0,
@@ -5951,8 +5896,7 @@ class FourMemeFactorAggregator extends EventEmitter {
             // 5.546e-9，用户裁定「主流档即可」；2026-11-09 起 quote 盘同 FL 常量；
             // gang/未知平台=回落旧口径首可靠价 _relFirstPriceBnb），分子=可靠价链现价（与 BP snapshot 的
             // arc.last 同源）；near_launch 判据=≤+50% 含破发。null=未见可靠价
-            // fail-closed（裸比较恒 false 不触发=宁拦不冒充）；TPAPre_asofRelFirst 是
-            // TPA 审批时刻冻结快照，本键是买点时刻实时值——语义刻意分开
+            // fail-closed（裸比较恒 false 不触发=宁拦不冒充）
             currentVsLaunchPct: (() => {
                 if (!(state._relPriceBnb > 0)) return null;
                 // T130 地板补丁（2026-11-09，67ad68e0/6efa11ce 低开票案）：常量锚先过
@@ -6654,42 +6598,6 @@ class FourMemeFactorAggregator extends EventEmitter {
             factors.holderTrendSlopeExSniper = exDirection.relativeSlope || 0;
         }
 
-        // ── TPA 注入（回迁批 4；母版 :2257-2281 + :2441-2448 同款，BSC 可靠价链版）──
-        // holdingCache = TPA 触发点 as-of 画像回填的 17 持仓键（setHoldingFactors）；
-        // 触发前 null → 不注入（TPAPre_* 因子缺省 null → ConditionEvaluator 恒 false fail-closed）
-        const holdingCache = state.tokenAddress && _holdingFactorOverrides
-            ? _holdingFactorOverrides.get(state.tokenAddress) || null
-            : null;
-        if (holdingCache) Object.assign(factors, holdingCache);
-        // TPAAnalyzed（0/1）：是否已完成首次 TPA 检测（holdingCache 存在 ≡ 已 setHoldingFactors ≡
-        //   首次检测完成）。去门控化后供策略显式要求"先检测再买"：TPAAnalyzed == 1 AND TPAPre_tokenScore > X
-        factors.TPAAnalyzed = holdingCache ? 1 : 0;
-
-        // retention（大户走没走 live 因子）：TPA 在触发点冻结大户集 + netZ@D=Σ 大户建仓峰值净持仓
-        //   （setRetentionBasis），每 tick 用 running _walletNetTokens 对冻结集求和得 netZ@T →
-        //   retention=netZ@T/netZ@D。★netZ@D 用峰值（含触发前已清仓的）：netZ@T(running)≤netZ@D(峰值)
-        //   → 触发刻即反映大户已部分出货。未冻结（TPA 未触发）→ null（fail-closed，与 holdingCache 同语义）。
-        //   不 sanitize 负值：大户净卖超买 → retention≤0 = 强"走"信号；Infinity 不可能
-        //   （分子 _walletNetTokens 与分母 _walletMaxNetTokens 同批切 wallet 口径——二期 2026-10-10，
-        //   键域必须一致防分子分母错位）
-        {
-            const _retBasis = state.tokenAddress && _retentionBasis
-                ? _retentionBasis.get(state.tokenAddress) : null;
-            if (_retBasis && _retBasis.netZAtDecision > 0 && Array.isArray(_retBasis.zhuangAddresses)) {
-                let _netZNow = 0;
-                const _nmap = state._walletNetTokens;
-                if (_nmap) {
-                    for (const _a of _retBasis.zhuangAddresses) _netZNow += (_nmap.get(_a) || 0);
-                }
-                factors.TPAPre_retention = _netZNow / _retBasis.netZAtDecision;
-            } else {
-                factors.TPAPre_retention = null;
-            }
-        }
-
-        // 审批时刻冻结的相对首可靠价涨幅 %（setAsofMs；未审批 null）
-        factors.TPAPre_asofRelFirst = state._asofRelFirst;
-
         // ── 叙事触发模型注入（2026-10-17 买腿重构 C84）：narrativeRating（null=未完成/
         //    1=low/2=mid/3=high/9=失败超时归一）+ narrativeRounds（已完成分析轮数）+
         //    narrativeRetryDue（=1 当且仅当 rating===1 ∧（accountOnly ∨ corpusEmpty
@@ -7011,45 +6919,6 @@ class FourMemeFactorAggregator extends EventEmitter {
         }
 
         return factors;
-    }
-
-    // ═══════════════ TPA 回填接口（static，母版 :2746-2780 同款；回迁批 4）═══════════════
-
-    /**
-     * 回填某 token 的 as-of 持仓因子到内存缓存（TokenPositionAnalyzer 触发分析后调用）。
-     * buildFactorMap 直接读 _holdingFactorOverrides（触发前 null 不注入）。
-     */
-    static setHoldingFactors(tokenAddress, factors) {
-        if (!tokenAddress) return false;
-        if (!_holdingFactorOverrides) _holdingFactorOverrides = new Map();
-        _holdingFactorOverrides.set(tokenAddress, factors);
-        return true;
-    }
-
-    /** 取 setHoldingFactors 回填的 as-of 持仓因子（无则 null）。 */
-    static getHoldingFactors(tokenAddress) {
-        return (_holdingFactorOverrides && _holdingFactorOverrides.get(tokenAddress)) || null;
-    }
-
-    /**
-     * 冻结某 token 的 retention（大户走没走）基准。TokenPositionAnalyzer._analyze 触发后调用
-     * （与 setHoldingFactors 同位点）。buildFactorMap 每 tick 据 state._walletNetTokens 对
-     * zhuangAddresses 求和得 netZ@T → retention=netZ@T/netZAtDecision。
-     * @param {string} tokenAddress
-     * @param {{zhuangAddresses:string[], netZAtDecision:number}} basis
-     *   zhuangAddresses = 大户集（独立从 _walletMaxNetTokens 枚举 maxNet>0 + classifyHolder='zhuang'，
-     *   含触发前已清仓的；D 冻结）；netZAtDecision = Σ 大户 maxNetTokens（建仓峰值净持仓和，>0 才有 retention）
-     */
-    static setRetentionBasis(tokenAddress, basis) {
-        if (!tokenAddress) return false;
-        if (!_retentionBasis) _retentionBasis = new Map();
-        _retentionBasis.set(tokenAddress, basis);
-        return true;
-    }
-
-    /** 取 setRetentionBasis 冻结的 retention 基准（无则 null）。 */
-    static getRetentionBasis(tokenAddress) {
-        return (_retentionBasis && _retentionBasis.get(tokenAddress)) || null;
     }
 
     // ═══════════════ 叙事触发模型回填接口（static，2026-10-17 买腿重构 C84）═══════════════

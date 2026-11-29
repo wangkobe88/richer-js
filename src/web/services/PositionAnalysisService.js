@@ -1,26 +1,113 @@
 /**
- * 持仓分析服务（TokenPositionAnalyzer 落表数据展示；pumpfun 回迁批 4 web 展示）
+ * 持仓分析服务（web 展示；pumpfun 回迁批 4）
  *
- * 数据源：token_position_analyses 表（每触发代币一行，v1 trigger_no=1）。
- * 本服务是「读模块已落表的 as-of 分析结果」（verdict / holding 因子），
- *   不做 per-tick 重算（原 strategy-analysis 时序回放链已随 experiment_time_series_data 停写移除）。
+ * 数据源（TPA 重构 2026-11-29 后双源）：
+ *   - 新源（优先）= strategy_signals 的 TPA 门评估行（metadata->tpaGate status='assessed'）：
+ *     门段原文 + metadata.tpaFactors 快照（TPAPre_* 键名与旧体系全兼容）。verdict 语义映射：
+ *     hit=true → 'block'、否则 → 'approve'（旧「zhuangCondition 表达式 verdict」已随旧体系退役）。
+ *   - 旧源（回退）= token_position_analyses 表（旧 trigger 体系历史行）：实验新源零行且旧表
+ *     有行时走现有路径（代码保留，历史数据兼容）。
+ * 本服务是「读已落盘的 as-of 分析结果」（verdict / 持仓因子），不做 per-tick 重算。
  *
  * BSC 适配（对齐母版 PositionAnalysisService）：
  *   - token 分类读 token_profiles 全局表（token_address PK，无 experiment 维度）——
  *     母版按 pumpfun_tokens.token_profile 挂实验 id 需 source 转换，此处直接 .in() 查询
- *   - _persist 不落 wallet_profiles/wallet_score_summary（对齐母版现行 4c461cf 瘦身后），
- *     totalScore 落表镜像在 holding_factors.TPAPre_tokenScore（列表「代币总分」列同源读法）
- *   - 表达式过滤触发快照操作数：buyBnb / currentPriceBnb（BSC 原生价口径）
+ *   - 旧 _persist 不落 wallet_profiles/wallet_score_summary，totalScore 镜像在
+ *     holding_factors.TPAPre_tokenScore（列表「代币总分」列同源读法）
+ *   - 表达式过滤触发快照操作数：buyBnb / currentPriceBnb（BSC 原生价口径；新源 trigger_snapshot=null）
  */
 
 const { dbManager } = require('../../services/dbManager');
-// HOLDING_FACTOR_KEYS（已带 TPAPre_ 前缀）= 历史数据兼容映射的真相源（旧数据键名无前缀，按前缀切片反推旧名）
-const { HOLDING_FACTOR_KEYS } = require('../../services/tpa-factor-keys');
+// 历史数据兼容映射键清单（旧 token_position_analyses 行键名无 TPAPre_ 前缀，按前缀切片反推旧名）。
+// 原为 tpa-factor-keys 单一真相源——TPA 重构（2026-11-29）后该模块随旧体系删除，此处内联仅服务
+// 历史行读取（新快照恒 TPAPre_ 前缀，无副作用）。
+const HOLDING_FACTOR_KEYS = [
+  'TPAPre_walletHoldingPct', 'TPAPre_tokenScore',
+  'TPAPre_analyzeDurationMs', 'TPAPre_analyzedAgeSec',
+  'TPAPre_zhuangScore', 'TPAPre_retailScore', 'TPAPre_newWalletScore', 'TPAPre_neutralScore',
+  'TPAPre_minZR', 'TPAPre_gapZR',
+  'TPAPre_zhuangRetailRatio', 'TPAPre_zhuangRetailRatioInfinite',
+  'TPAPre_zhuangPct', 'TPAPre_newWalletPct', 'TPAPre_retailPct', 'TPAPre_neutralPct',
+  'TPAPre_zhuangHolderCount',
+  'TPAPre_gmgnUserPct', 'TPAPre_gmgnExempt',
+];
 
 const DEFAULT_LIMIT = 200;
 const MAX_LIMIT = 1000;
 
 class PositionAnalysisService {
+
+  /**
+   * 新源：strategy_signals 的 TPA 门评估行 → 映射成旧展示行形状
+   * （{token_address, trigger_no, as_of, trigger_snapshot, verdict, block_reasons, holding_factors,
+   *   enforce, created_at}）。verdict 语义映射：hit → block / 非 hit → approve
+   * （与旧「zhuangCondition 表达式」verdict 的 approve/block 语义对齐：hit=本应拦截）。
+   * 门层六段恒在场，但只有 status='assessed' 的行带有效分数——本映射只服务 assessed 行。
+   */
+  _mapSignalToAnalysis(s) {
+    const md = (s.metadata && typeof s.metadata === 'object') ? s.metadata : {};
+    const tg = (md.tpaGate && typeof md.tpaGate === 'object') ? md.tpaGate : null;
+    const hit = !!(tg && tg.hit === true);
+    return {
+      token_address: s.token_address,
+      trigger_no: 1, // 信号级一行（旧 v1 一 token 一行语义的近似；同一 token 多信号=多行）
+      as_of: (tg && tg.asOfMs != null) ? new Date(tg.asOfMs).toISOString() : (s.created_at || null),
+      trigger_snapshot: null, // 旧触发快照形状已随 trigger 体系退役
+      verdict: hit ? 'block' : 'approve',
+      block_reasons: hit ? [tg.code || 'tpa_gate_hit'] : [],
+      holding_factors: md.tpaFactors || null,
+      enforce: false,
+      created_at: s.created_at || null,
+    };
+  }
+
+  /**
+   * 新源全量行（keyset 分页：id PK 索引扫描，防 1000 行截断与 statement_timeout）。
+   * 失败/零行 → []（调用方回落旧源）。
+   */
+  async _fetchSignalAnalyses(experimentId) {
+    try {
+      const supabase = dbManager.getClient();
+      const PAGE = 1000;
+      let lastId = 0;
+      const rows = [];
+      while (true) {
+        const { data, error } = await supabase.from('strategy_signals')
+          .select('id,token_address,metadata,created_at')
+          .eq('experiment_id', experimentId)
+          .eq('metadata->tpaGate->>status', 'assessed')
+          .gt('id', lastId)
+          .order('id')
+          .limit(PAGE);
+        if (error) throw new Error(`查询 TPA 门信号源失败: ${error.message}`);
+        const page = data || [];
+        rows.push(...page.map((s) => this._mapSignalToAnalysis(s)));
+        if (page.length < PAGE) break;
+        lastId = page[page.length - 1].id;
+      }
+      return rows;
+    } catch (error) {
+      console.error('TPA 门信号源查询失败:', error);
+      return [];
+    }
+  }
+
+  /** 新源 count 探针（assessed 行总数；0=回落旧源） */
+  async _signalSourceCount(experimentId) {
+    try {
+      const supabase = dbManager.getClient();
+      const q = () => supabase.from('strategy_signals')
+        .select('*', { count: 'exact', head: true })
+        .eq('experiment_id', experimentId)
+        .eq('metadata->tpaGate->>status', 'assessed');
+      const { count, error } = await q();
+      if (error) return 0;
+      return count != null ? Number(count) : 0;
+    } catch (error) {
+      console.error('TPA 门信号源计数失败:', error);
+      return 0;
+    }
+  }
 
   /**
    * 列表 + 聚合 summary。
@@ -46,6 +133,39 @@ class PositionAnalysisService {
         } catch (e) {
           exprError = e.message || '表达式语法错误';
         }
+      }
+
+      // ── 新源优先（TPA 门评估行；行数=信号数，量级小，全内存过滤）──
+      const sigRows = await this._fetchSignalAnalyses(experimentId);
+      if (sigRows.length > 0) {
+        const rows = sigRows.slice().sort((a, b) => String(b.created_at || '').localeCompare(String(a.created_at || '')));
+        await this._mergeTokenProfiles(rows);
+        this._normalizeHoldingFactors(rows);
+        this._slimWalletScoreSummaries(rows);
+        this._attachZhuangRetail(rows);
+
+        let filtered = rows;
+        if (opts.verdict) filtered = filtered.filter(a => a.verdict === opts.verdict);
+        if (opts.search) {
+          const needle = String(opts.search).trim().toLowerCase();
+          filtered = filtered.filter(a => String(a.token_address || '').toLowerCase().includes(needle));
+        }
+        if (profileCategory) {
+          const isUnclassified = profileCategory === '__unclassified__';
+          filtered = filtered.filter(a =>
+            isUnclassified ? !a.token_profile_category : a.token_profile_category === profileCategory
+          );
+        }
+        if (exprAst) {
+          filtered = filtered.filter(a => this._evalExpression(exprAst, evaluator, a));
+        }
+
+        const summary = await this._buildSummary(experimentId);
+        const verdictCondition = await this._getVerdictCondition(experimentId);
+        return {
+          success: true,
+          data: { analyses: filtered.slice(offset, offset + limit), summary, verdictCondition, limit, offset, filteredTotal: filtered.length, exprError },
+        };
       }
 
       const supabase = dbManager.getClient();
@@ -127,6 +247,21 @@ class PositionAnalysisService {
   async getAnalysis(experimentId, tokenAddress) {
     try {
       const supabase = dbManager.getClient();
+      // 新源优先：该 token 最近一条 TPA 门评估信号（assessed），映射成旧形状
+      const sigQ = await supabase
+        .from('strategy_signals')
+        .select('id,token_address,metadata,created_at')
+        .eq('experiment_id', experimentId)
+        .eq('token_address', tokenAddress)
+        .eq('metadata->tpaGate->>status', 'assessed')
+        .order('id', { ascending: false })
+        .limit(1);
+      if (sigQ.error) throw new Error(`查询持仓分析详情失败: ${sigQ.error.message}`);
+      if (sigQ.data && sigQ.data[0]) {
+        return { success: true, data: this._mapSignalToAnalysis(sigQ.data[0]) };
+      }
+
+      // 旧源回退（历史行）
       const { data, error } = await supabase
         .from('token_position_analyses')
         .select('*')
@@ -182,22 +317,21 @@ class PositionAnalysisService {
   }
 
   /**
-   * 取本实验实际生效的 zhuangCondition（verdict approve 条件字符串）。
-   * 复用 TokenPositionAnalyzer.mergeConfig 同一套 normalize 规则（exp.zhuangCondition 优先，否则
-   * zhuangScoreGatesToCondition 默认/老格式转换）→ 与引擎 _decideVerdict 实际求值的条件字面一致。
-   * 供前端 approve 行展示 verdict 真正引用的因子（而非写死 tokenScore/庄散比）。
+   * 取本实验 TPA 门线条件字符串（旧 zhuangCondition 表达式已随旧体系退役；新判定=
+   *   hit ⇔ tokenScore≤scoreThr ∨ 庄散比≤ratioThr，门线=experiment.config.tpaGate.lines）。
+   * 供前端展示本页 verdict 真正引用的判据。
    */
   async _getVerdictCondition(experimentId) {
     try {
-      const { mergeConfig } = require('../../services/TokenPositionAnalyzer');
+      const { resolveTpaLines } = require('../../market-analysis/tpa-gate');
       const supabase = dbManager.getClient();
       const { data, error } = await supabase.from('experiments').select('config').eq('id', experimentId).single();
       if (error || !data) return null;
       const config = typeof data.config === 'string' ? JSON.parse(data.config) : data.config;
-      const tpa = (config && config.tokenPositionAnalyzer) || {};
-      return mergeConfig(tpa).zhuangCondition;
+      const lines = resolveTpaLines((config && config.tpaGate) || {});
+      return `TPAPre_tokenScore <= ${lines.scoreThr} OR TPAPre_zhuangRetailRatio <= ${lines.ratioThr}`;
     } catch (e) {
-      console.error('取 verdict 条件失败:', e);
+      console.error('取 TPA 门线条件失败:', e);
       return null;
     }
   }
@@ -342,11 +476,11 @@ class PositionAnalysisService {
   }
 
   /**
-   * 总数 / approve vs block（head:true count 探针分桶，不取行）。
+   * 总数 / approve vs block（head:true count 探针分桶，不取行）。新源优先
+   * （assessed 信号行：block=hit true / approve=hit false），零行回落旧表。
    */
   async _getSummary(experimentId) {
     const supabase = dbManager.getClient();
-    const base = () => supabase.from('token_position_analyses').select('*', { count: 'exact', head: true }).eq('experiment_id', experimentId);
 
     const safeCount = async (q) => {
       const { count, error } = await q;
@@ -354,6 +488,22 @@ class PositionAnalysisService {
       return count != null ? Number(count) : 0;
     };
 
+    // 新源：strategy_signals 按 metadata->tpaGate 过滤（->> 文本提取，可靠）
+    const sigBase = () => supabase.from('strategy_signals')
+      .select('*', { count: 'exact', head: true })
+      .eq('experiment_id', experimentId)
+      .eq('metadata->tpaGate->>status', 'assessed');
+    const sigTotal = await safeCount(sigBase());
+    if (sigTotal > 0) {
+      const [approve, block] = await Promise.all([
+        safeCount(sigBase().eq('metadata->tpaGate->>hit', 'false')),
+        safeCount(sigBase().eq('metadata->tpaGate->>hit', 'true')),
+      ]);
+      return { total: sigTotal, approve, block };
+    }
+
+    // 旧源回退（历史行）
+    const base = () => supabase.from('token_position_analyses').select('*', { count: 'exact', head: true }).eq('experiment_id', experimentId);
     const [total, approve, block] = await Promise.all([
       safeCount(base()),
       safeCount(base().eq('verdict', 'approve')),
@@ -408,7 +558,11 @@ class PositionAnalysisService {
    */
   async _getCategoryBreakdown(experimentId) {
     try {
-      const rows = await this._fetchAllRows(experimentId, 'token_address,verdict');
+      // 新源优先（映射行 verdict 语义已对齐 approve/block）；零行回落旧表路径
+      let rows = await this._fetchSignalAnalyses(experimentId);
+      if (!rows.length) {
+        rows = await this._fetchAllRows(experimentId, 'token_address,verdict');
+      }
 
       const addresses = [...new Set(rows.map(r => r.token_address).filter(Boolean))];
       const profileMap = await this.getTokenProfileByAddresses(addresses);
@@ -451,21 +605,16 @@ class PositionAnalysisService {
   async analyzeWallet(address, opts = {}) {
     try {
       if (!address) throw new Error('address 必填');
-      const { TokenPositionAnalyzer, TRIGGER_NOT_USED } = require('../../services/TokenPositionAnalyzer');
+      const { TpaGateService } = require('../../market-analysis/tpa-gate');
       const { scoreProfile, classifyHolderDetail } = require('../../services/wallet-scorer');
-      // collectBreakdown=true：_fetchAndBuildProfile 返回 { profile(merged), breakdown:{offline,inc} }。
-      // 三段（离线预计算 / 实时增量 / 汇总）各自 _packProfile 成展示格式（profile 已无 perToken）。
-      // trigger=TRIGGER_NOT_USED：本服务只用 _fetchAndBuildProfile 画像方法，不消费触发条件
-      // （实验层 trigger 必填校验的显式豁免）
-      const analyzer = new TokenPositionAnalyzer({ walletScore: { enabled: true }, trigger: TRIGGER_NOT_USED }, { experimentId: null, factorAggregator: null });
+      // collectBreakdown=true：_fetchAndBuildProfile 返回 { profile, breakdown:{offline:null, inc} }——
+      // 离线体系已退役（TPA 重构 2026-11-29），画像单一全实时路径，离线栏恒 null、
+      // 全量实时在 inc 栏（source 'realtime'）。
+      const analyzer = new TpaGateService({ walletScore: { enabled: true } }, {});
       const now = Date.now();
       const { profile: merged, breakdown } = await analyzer._fetchAndBuildProfile(address, now, { collectBreakdown: true });
 
-      const dataThroughMs = merged.dataThroughMs ?? null;
-      const offlineProfile = breakdown && breakdown.offline
-        ? analyzer._packProfile(breakdown.offline, { source: 'offline', dataThroughMs })
-        : null;
-      // 增量栏 source 标 'realtime'（未命中=全量实时 lookback→now；命中=增量 data_through→now，都是实时算的那段）
+      const offlineProfile = null; // 离线画像已随旧体系退役
       const incrementalProfile = breakdown && breakdown.inc
         ? analyzer._packProfile(breakdown.inc, { source: 'realtime' })
         : null;
