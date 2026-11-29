@@ -1,5 +1,5 @@
 /**
- * 卖出点位类型辨别（sellPointType / SPT1，2026-11-29 用户裁定「也给卖出制定一个 point Type……
+ * 卖出点位类型辨别（sellPointType / SPT2，2026-11-29 用户裁定「也给卖出制定一个 point Type……
  * 对卖出的信号进行分类，分类之后再对应不同的门控」）——卖信号链路三层的②判断层，
  * 与买入侧 point-type-router.js 逐项同形：
  *
@@ -9,19 +9,32 @@
  *
  * 三层分开优化（用户裁定「触发是触发，point Type 分类是分类，门控是门控」）：触发改策略包
  * 卖腿、分类改本注册表阶梯、门控改类型 policy 或门判据——互不牵连。**门控配置不进策略
- * 实体**：策略包里的卖腿只有触发条件，不绑定类型。
+ * 实体**：策略包里的卖腿只有触发条件，不绑定类型。无包级模块键（用户裁定「代码侧注册表
+ * 恒生效」）：卖出类型不依赖 modules 声明，策略包零改动。
  *
- * 与买入侧的两处刻意差别：
- *   - 无包级模块键（用户裁定「代码侧注册表恒生效」）：卖出类型不依赖 modules 声明，策略包
- *     零改动、存量实验行为逐位等价——未声明的包若走另一套路径，等于把「漏升包=静默换路径」
- *     的风险引进卖出侧；
- *   - 判据阈值参数化：大幅盈利线 / 已拉离发行价线沿用实验级 fourmemeWs.factorSellFilter.
- *     famousHold 的 minProfitPct / almostLaunchPct（SPT1 四类的前两类并集 = 旧链管辖范围
- *     「浮盈 ≥ minProfitPct ∨ 现价较发行价 ≥ almostLaunchPct」，后两类 = 管辖外——逐位等价
- *     的前提），分类线与门层管辖线恒同源，不产生第二个真相源。
+ * SPT2＝按**市值区间**五档（2026-11-29 用户裁定「由基于『自己盈利多少』改为不同的市值区间……
+ * 因子表达式使用 BNB 市值，但是备注中补充一下美元市值」）：
  *
- * SPT1 初版=用户裁定「最小切分四类」：桶线全部沿用现行管辖线，不引入新线；以后按数据加桶、
- * 逐桶调门（T244 活跃度三类型「只拆分类、零行为变化」先例）。
+ *   档位     判据（FA marketCap，BNB）   ≈美元（745 USD/BNB，只作备注）   门控
+ *   超高     >= 27                       >= $20.1K   基本确认金狗         famous+聪明钱+机器在场门拦
+ *   高       >= 13.4                     $10K~$20K   已经大涨             同上
+ *   中等     >= 8.1                      $6K~$10K    小涨幅               只被 famous 在场拦
+ *   低       >= 6                        $4.5K~$6K   尚未脱离地面         不被在场门拦
+ *   地板     兜底（< 6 或市值不可得）      < $4.5K    接近发行价           不被在场门拦
+ *
+ * 低位回涨门与泵失衡臂默认拦门五档全激活（用户裁定）——它们不是「大户在场」类门：低位回涨=
+ * 「这是买点不卖」，且只可能在地板/低市值档命中。
+ *
+ * 线的依据（集合 090d2d6d：382 张成交票 / 725 条卖信号，全档交易台账 T261）：
+ *   - 入场市值 p5~p95 = 6.0~9.1（中位 7.5）→ 入场基本落在「低市值」档；6.0 以下 = 跌回发行价
+ *     附近（flap 发行市值 5.546 BNB、four.meme 4.496 BNB）；
+ *   - 晋级概率：到 27 的票 84% 最终 ≥ 6× 发行（+500%，金狗线）；到 20 的 55%；到 13.4 的票
+ *     64% 最终 ≥ 3× 发行（到 10 的只有 35%）——27=「基本确认」，33.3（恰 6×）才是「已确认」；
+ *   - 8.1 / 13.4 / 27 是现行卖腿已有的市值线，口径统一。
+ *
+ * SPT1（T260 初版，按浮盈 / 现价较发行价四类，与旧链逐位等价的最小切分）已被本案取代：
+ * 实验配置 famousHold.minProfitPct / almostLaunchPct 自 SPT2 起**不再参与卖出门控**（只留在
+ * 归一化与旧 info 里）。这是行为变更而非重构——按「门效果必须引擎 A/B」验收。
  *
  * 每类型带 `active` 布尔；实验级覆盖 config.sellPointTypes.active = {类型 id: 布尔}（T242 对应物：
  * resolveSellPointTypeOverride / effectiveSellPointTypeActive；normal 兜底不可停用）。未激活
@@ -32,11 +45,24 @@
 
 const { ConditionEvaluator } = require('../strategies/ConditionEvaluator');
 
-const SELL_POINT_TYPE_VERSION = 'SPT1'; // SPT1=初版四类阶梯（2026-11-29 用户裁定「最小切分四类」）
+const SELL_POINT_TYPE_VERSION = 'SPT2'; // SPT2=市值五档（2026-11-29 用户裁定）；SPT1=浮盈/发行价四类（T260 初版）
 
-/** 判据阈值缺省——与 core/factor-sell-filter FACTOR_SELL_FILTER_DEFAULTS 的 minProfitPct /
- *  almostLaunchPct 同值（运行时由实验级配置传入；单测锁两者相等） */
-const SELL_POINT_TYPE_DEFAULT_THRESHOLDS = Object.freeze({ minProfitPct: 50, almostLaunchPct: 10 });
+/** 五档市值线（BNB 市值 = FA `marketCap` = 现价 BNB × totalSupply，T84 量纲；改线须同步台账 T261） */
+const SELL_CAP_LINES = Object.freeze({
+    ultraCapBnb: 27,   // 超高：到线的票 84% 最终 ≥ 6× 发行
+    highCapBnb: 13.4,  // 高：到线的票 64% 最终 ≥ 3× 发行
+    midCapBnb: 8.1,    // 中等：入场市值 p75（8.16）附近；现行卖腿 P11 族市值线
+    lowCapBnb: 6.0,    // 低：入场市值 p5（6.01）；flap 发行市值 +8%
+});
+
+/** 美元备注换算率（T84 换算率 745 USD/BNB）——**只用于展示备注**，判据一律 BNB 市值 */
+const SELL_CAP_USD_PER_BNB = 745;
+
+/** BNB 市值 → 美元备注（一位小数、去尾零） */
+function sellCapUsdNote(bnb) {
+    const k = Math.round(bnb * SELL_CAP_USD_PER_BNB / 100) / 10;
+    return `$${k}K`;
+}
 
 /** policy 值域白名单（维度=卖出过滤门的实验级配置段名；仅 'skip'=本类型不激活该门；
  *  未列出的门 = 激活。改值域此处+头注同步） */
@@ -48,57 +74,72 @@ const SELL_POLICY_VALUE_DOMAIN = {
     pumpArmHold: ['skip'],
 };
 
+/** 「不被大户在场门拦」policy（低 / 地板两档共用语义；各自独立字面量防共享引用） */
+const NO_PRESENCE_HOLD = () => ({ famousHold: 'skip', smartHold: 'skip', machineHold: 'skip' });
+
 /**
  * 类型注册表（有序=优先级阶梯，首匹配胜出；normal 兜底恒在末位）。
- * condition 为阈值参数化的判据模板（t = {minProfitPct, almostLaunchPct}）；normal 为 null。
+ * condition 读注册表市值线；每条带 note（美元备注，随分类产物落 metadata.sellPointType.note）。
  */
 const SELL_POINT_TYPES = [
     {
-        id: 'big_profit',
+        id: 'ultra_cap',
         active: true,
-        label: '大幅盈利状态',
-        condition: (t) => `profitPercent >= ${t.minProfitPct}`,
+        label: '超高市值（基本确认金狗）',
+        condition: () => `marketCap >= ${SELL_CAP_LINES.ultraCapBnb}`,
+        note: `≥ ${SELL_CAP_LINES.ultraCapBnb} BNB ≈ ${sellCapUsdNote(SELL_CAP_LINES.ultraCapBnb)}`,
         // 全门激活（未列出的维度 = 该门激活）
         policy: {},
     },
     {
-        id: 'above_launch',
+        id: 'high_cap',
         active: true,
-        label: '已拉离发行价·未达大幅盈利',
-        // T219 第二把尺：价格已经拉起来了，不管浮盈——famous/聪明钱/机器门照管
-        condition: (t) => `currentVsLaunchPct >= ${t.almostLaunchPct}`,
+        label: '高市值（已经大涨）',
+        condition: () => `marketCap >= ${SELL_CAP_LINES.highCapBnb}`,
+        note: `${SELL_CAP_LINES.highCapBnb} ~ ${SELL_CAP_LINES.ultraCapBnb} BNB ≈ ${sellCapUsdNote(SELL_CAP_LINES.highCapBnb)} ~ ${sellCapUsdNote(SELL_CAP_LINES.ultraCapBnb)}`,
         policy: {},
     },
     {
-        id: 'break_even_near_launch',
+        id: 'mid_cap',
         active: true,
-        label: '小幅盈利·贴近发行价（刚回本）',
-        condition: () => 'profitPercent >= 0',
-        policy: { famousHold: 'skip', smartHold: 'skip', machineHold: 'skip' },
+        label: '中等市值（小涨幅）',
+        condition: () => `marketCap >= ${SELL_CAP_LINES.midCapBnb}`,
+        note: `${SELL_CAP_LINES.midCapBnb} ~ ${SELL_CAP_LINES.highCapBnb} BNB ≈ ${sellCapUsdNote(SELL_CAP_LINES.midCapBnb)} ~ ${sellCapUsdNote(SELL_CAP_LINES.highCapBnb)}`,
+        // 只被 famous 在场拦（用户裁定「中等市值只被 famous 临近买入 block」）
+        policy: { smartHold: 'skip', machineHold: 'skip' },
+    },
+    {
+        id: 'low_cap',
+        active: true,
+        label: '低市值（尚未脱离地面）',
+        condition: () => `marketCap >= ${SELL_CAP_LINES.lowCapBnb}`,
+        note: `${SELL_CAP_LINES.lowCapBnb} ~ ${SELL_CAP_LINES.midCapBnb} BNB ≈ ${sellCapUsdNote(SELL_CAP_LINES.lowCapBnb)} ~ ${sellCapUsdNote(SELL_CAP_LINES.midCapBnb)}`,
+        policy: NO_PRESENCE_HOLD(),
     },
     {
         id: 'normal',
         active: true,
-        label: '浮亏·贴近或破发',
+        label: '地板市值（接近发行价）',
         condition: null,
-        policy: { famousHold: 'skip', smartHold: 'skip', machineHold: 'skip' },
+        // 兜底：低于低市值线，或 marketCap 不可得（totalSupply 缺失 → 0 / null）——
+        // 条件表达式对 0 / null 比较恒假，自然落本档，不受在场门拦（fail-open 方向与原 pp 尺一致）
+        note: `< ${SELL_CAP_LINES.lowCapBnb} BNB ≈ ${sellCapUsdNote(SELL_CAP_LINES.lowCapBnb)} 以下（或市值不可得）`,
+        policy: NO_PRESENCE_HOLD(),
     },
 ];
 
-/** 类型判据文本（阈值代入后的表达式原文；normal=null）——web 注册表接口与 AST 缓存键共用 */
-function sellPointTypeConditionText(type, thresholds) {
+/** 类型判据文本（注册表市值线代入后的表达式原文；normal=null）——web 注册表接口与 AST 缓存键共用 */
+function sellPointTypeConditionText(type) {
     if (!type || type.condition == null) return null;
-    const t = { ...SELL_POINT_TYPE_DEFAULT_THRESHOLDS, ...(thresholds || {}) };
-    const text = type.condition(t);
+    const text = type.condition();
     return typeof text === 'string' ? text : null;
 }
 
-// ── 内部：condition 一次性解析缓存（evaluator 无缓存，模块级 Map 防每信号重解析；
-//    键=判据文本——阈值随实验级配置变，文本变即另建 AST）──
+// ── 内部：condition 一次性解析缓存（evaluator 无缓存，模块级 Map 防每信号重解析）──
 const _evaluator = new ConditionEvaluator();
 const _astCache = new Map();
-function _astOf(type, thresholds) {
-    const text = sellPointTypeConditionText(type, thresholds);
+function _astOf(type) {
+    const text = sellPointTypeConditionText(type);
     let ast = _astCache.get(text);
     if (ast === undefined) {
         ast = _evaluator.parseCondition(text);
@@ -107,12 +148,12 @@ function _astOf(type, thresholds) {
     return ast;
 }
 
-// condition 引用因子提取（快照用——标识符 token ∩ 传入因子键集；阈值只改数字不改因子名）
+// condition 引用因子提取（快照用——标识符 token ∩ 传入因子键集）
 const _refCache = new Map();
 function _refsOf(type) {
     let refs = _refCache.get(type.id);
     if (refs === undefined) {
-        const text = sellPointTypeConditionText(type, SELL_POINT_TYPE_DEFAULT_THRESHOLDS) || '';
+        const text = sellPointTypeConditionText(type) || '';
         refs = [...new Set((text.match(/[A-Za-z_][A-Za-z0-9_]*/g) || [])
             .filter((t) => !['AND', 'OR', 'IS', 'NOT', 'NULL'].includes(t)))];
         _refCache.set(type.id, refs);
@@ -122,8 +163,7 @@ function _refsOf(type) {
 
 /**
  * 启动防线（三防线同款）：全类型 condition 跑 validateCondition——未知因子/语法 throw
- * 拒启（绝不静默恒真/恒假）。引擎 _initFactorSellFilter 在卖出过滤启用时调用
- * （缺省阈值版判据——阈值只改数字，因子名与语法不随阈值变）。
+ * 拒启（绝不静默恒真/恒假）。引擎 _initFactorSellFilter 在卖出过滤启用时调用。
  * @param {Iterable<string>} factorKeys - FA getFactorKeys() 产物
  */
 function assertSellPointTypesValid(factorKeys) {
@@ -132,8 +172,11 @@ function assertSellPointTypesValid(factorKeys) {
         if (typeof type.active !== 'boolean') {
             throw new Error(`[sellPointType] 类型 ${type.id} 缺 active 布尔字段`);
         }
+        if (typeof type.note !== 'string' || !type.note) {
+            throw new Error(`[sellPointType] 类型 ${type.id} 缺 note（美元备注——用户裁定「备注中补充美元市值」）`);
+        }
         if (type.condition == null) continue;
-        const ast = _astOf(type, SELL_POINT_TYPE_DEFAULT_THRESHOLDS);
+        const ast = _astOf(type);
         const v = _evaluator.validateCondition(ast, known);
         if (v && v.valid === false) {
             throw new Error(`[sellPointType] 类型 ${type.id} condition 非法：${(v.errors || []).join('；')}`);
@@ -214,17 +257,12 @@ function effectiveSellPointTypeActive(override) {
  *   @param {Object} [opts]
  *   @param {Object|null} [opts.activeById] - 有效激活表（effectiveSellPointTypeActive 产物；
  *          省略=注册表缺省）
- *   @param {{minProfitPct:number, almostLaunchPct:number}} [opts.thresholds] - 判据阈值
- *          （实验级 factorSellFilter.famousHold；缺省=50/10）
- *   @returns {{type:string,label:string,policy:Object,version:string,snapshot:Object,
- *             thresholds?:{minProfitPct:number,almostLaunchPct:number}}|null}
- *            thresholds 仅在非缺省时附带（信号页注记「本实验阈值」用）。
- *            null=不可达（normal 兜底恒在；仅当调用方传入停用 normal 的手构激活表时出现——
- *            引擎侧 resolveSellPointTypeOverride 拒绝该形状）。
+ *   @returns {{type:string,label:string,policy:Object,version:string,snapshot:Object,note:string}|
+ *            null} null=不可达（normal 兜底恒在；仅当调用方传入停用 normal 的手构激活表时
+ *            出现——引擎侧 resolveSellPointTypeOverride 拒绝该形状）。
  */
 function classifySellPointType(factorResults, opts = {}) {
     const activeById = opts.activeById || null;
-    const thresholds = { ...SELL_POINT_TYPE_DEFAULT_THRESHOLDS, ...(opts.thresholds || {}) };
     const f = factorResults || {};
     for (const type of SELL_POINT_TYPES) {
         const active = activeById && Object.prototype.hasOwnProperty.call(activeById, type.id)
@@ -235,7 +273,7 @@ function classifySellPointType(factorResults, opts = {}) {
         let hit = true;
         if (type.condition != null) {
             try {
-                hit = _evaluator.evaluate(_astOf(type, thresholds), f) === true;
+                hit = _evaluator.evaluate(_astOf(type), f) === true;
             } catch (_e) {
                 hit = false; // 评估异常=不命中（宁走后续类型/normal 不误配门控——fail-safe 方向）
             }
@@ -244,15 +282,13 @@ function classifySellPointType(factorResults, opts = {}) {
             for (const k of _refsOf(type)) {
                 if (k in f) snapshot[k] = f[k];
             }
-            const nonDefault = thresholds.minProfitPct !== SELL_POINT_TYPE_DEFAULT_THRESHOLDS.minProfitPct
-                || thresholds.almostLaunchPct !== SELL_POINT_TYPE_DEFAULT_THRESHOLDS.almostLaunchPct;
             return {
                 type: type.id,
                 label: type.label,
                 policy: type.policy,
                 version: SELL_POINT_TYPE_VERSION,
                 snapshot,
-                ...(nonDefault ? { thresholds: { minProfitPct: thresholds.minProfitPct, almostLaunchPct: thresholds.almostLaunchPct } } : {}),
+                note: type.note,
             };
         }
     }
@@ -261,9 +297,11 @@ function classifySellPointType(factorResults, opts = {}) {
 
 module.exports = {
     SELL_POINT_TYPE_VERSION,
-    SELL_POINT_TYPE_DEFAULT_THRESHOLDS,
+    SELL_CAP_LINES,
+    SELL_CAP_USD_PER_BNB,
     SELL_POLICY_VALUE_DOMAIN,
     SELL_POINT_TYPES,
+    sellCapUsdNote,
     sellPointTypeConditionText,
     classifySellPointType,
     assertSellPointTypesValid,

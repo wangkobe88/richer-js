@@ -311,9 +311,9 @@ console.log('J. applyPackReference（策略包引用转换）');
   }
   {
     const cfg = {}; const changes = [];
-    const a = applySellPointTypes(cfg, ' normal , big_profit,big_profit ', changes);
-    ok('M3 多类型+空白+重复 id → normal/big_profit 激活，其余显式 false',
-      a.normal === true && a.big_profit === true && a.above_launch === false && a.break_even_near_launch === false);
+    const a = applySellPointTypes(cfg, ' normal , ultra_cap,ultra_cap ', changes);
+    ok('M3 多类型+空白+重复 id → normal/ultra_cap 激活，其余显式 false',
+      a.normal === true && a.ultra_cap === true && a.high_cap === false && a.mid_cap === false && a.low_cap === false);
   }
   {
     const cfg = { sellPointTypes: { active: { normal: true } } }; const changes = [];
@@ -322,15 +322,16 @@ console.log('J. applyPackReference（策略包引用转换）');
     ok('M5 default 而基底无段 → 零改动', applySellPointTypes(cfg2, 'default', ch2) === null && ch2.length === 0 && !('sellPointTypes' in cfg2));
   }
   throwsWith('M6 未知卖出类型 throw（信息列可用 id）', () => applySellPointTypes({}, 'normal,nope', []), '未知卖出类型 nope');
-  throwsWith('M7 漏 normal throw', () => applySellPointTypes({}, 'big_profit', []), '必须包含 normal');
+  throwsWith('M7 漏 normal throw', () => applySellPointTypes({}, 'mid_cap', []), '必须包含 normal');
+  throwsWith('M7b SPT1 旧类型 id throw（不留静默失效的旧覆盖段）', () => applySellPointTypes({}, 'big_profit,normal', []), '未知卖出类型 big_profit');
   throwsWith('M8 空串 throw', () => applySellPointTypes({}, ' , ', []), '须为 default');
   {
     // 产物过引擎同口径校验（克隆阶段拦脏段；有效表=注册表每类型恰一键）
     const { resolveSellPointTypeOverride, effectiveSellPointTypeActive } = require('../src/market-analysis/sell-point-type-router');
-    const cfg = {}; applySellPointTypes(cfg, 'big_profit,normal', []);
+    const cfg = {}; applySellPointTypes(cfg, 'mid_cap,normal', []);
     const eff = effectiveSellPointTypeActive(resolveSellPointTypeOverride(cfg.sellPointTypes));
     ok('M9 产物过引擎覆盖校验（有效表=注册表每类型恰一键）',
-      IDS.every((id) => typeof eff[id] === 'boolean') && eff.big_profit === true && eff.normal === true && eff.above_launch === false);
+      IDS.every((id) => typeof eff[id] === 'boolean') && eff.mid_cap === true && eff.normal === true && eff.ultra_cap === false);
   }
   {
     const cfg = { strategyId: 'x', pointTypes: { active: {} }, backtest: { startTime: 'a', endTime: 'b' } };

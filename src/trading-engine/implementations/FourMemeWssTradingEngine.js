@@ -3741,7 +3741,7 @@ class FourMemeWssTradingEngine extends AbstractTradingEngine {
     const effSellDebounce = this._effectiveSellDebounceParams(strategy);
     if (strategy.bypassDebounce || effSellDebounce.debounceMs <= 0) {
       this._sellConfirmDebouncer.clear(tokenAddress);
-      // SPT1/SG1：门层留痕随卖信号落库（fsf.gateLayer 缺席=卖出过滤未启用=不留）
+      // SPT/SG1：门层留痕随卖信号落库（fsf.gateLayer 缺席=卖出过滤未启用=不留）
       return this._emitSellSignal(token, strategy, factors, tick, fsf);
     }
 
@@ -3800,7 +3800,7 @@ class FourMemeWssTradingEngine extends AbstractTradingEngine {
    * 成功后：累亏闩锁记账（盈亏同记）+ lockTokenAfterSell 止损闩锁置位。
    * @param {Object|null} tick - 触发 tick（去抖 fire 路径为 null）
    * @param {Object|null} [sellGate] - 卖出过滤门层产物（_factorSellFilterEvaluate 返回值：
-   *   带 pointType / gateLayer 时落 metadata.sellPointType / sellGateLayer——SPT1/SG1 判断层
+   *   带 pointType / gateLayer 时落 metadata.sellPointType / sellGateLayer——SPT/SG1 判断层
    *   类型 + 五门恒算门行）。硬出口（引擎级止损/毕业卖/cheat 清仓/burstCooldown）不传=不过
    *   门、不留段；卖出过滤未启用的实验 gateLayer 缺席同样不留
    */
@@ -3880,7 +3880,7 @@ class FourMemeWssTradingEngine extends AbstractTradingEngine {
         // T233 stall 签名腿：从触发时刻因子快照重建同形状上下文（前端零改动）
         metadata: {
           ...(isStallSellLeg(strategy) ? { stallClose: stallTriggerContext(factors) } : {}),
-          // SPT1/SG1 卖出过滤门层留痕：判断层「卖出点位类型」+ 五门恒算门行（成交的卖信号
+          // SPT/SG1 卖出过滤门层留痕：判断层「卖出点位类型」+ 五门恒算门行（成交的卖信号
           // 同样可查「哪些门算了 / 激活 / 命中」）；sellGate.gateLayer 缺席（硬出口 / 卖出过滤
           // 未启用）不留
           ...(sellGate && sellGate.gateLayer

@@ -10,15 +10,22 @@
  *      不拦；结论 = 链序首个「激活 ∧ 命中」的门。
  *
  * 本模块零 DB 零网络、禁 Date.now。五个门的判据是 factor-sell-filter.js
- * `judgeFactorSellFilter` 的逐条转录——**默认激活表下决策与旧链逐位一致是硬约束**
- * （scripts/_test_sell_gate_layer.cjs B 段穷举对拍 + C 段旧断言重放锁定）；旧模块一行不改，
+ * `judgeFactorSellFilter` 的逐条转录，判据本身自 T260 起未改（scripts/_test_sell_gate_layer.cjs
+ * B 段：测试侧按旧管辖规则注入 policy，与旧链 201,600+400,000 帧逐位对拍）；旧模块一行不改，
  * 留作对拍基线并继续提供配置归一化与拦截行 info 形状。
+ *
+ * 门激活集随卖出点位类型版本走：
+ *   - SPT1（T260）：类型按浮盈 / 现价较发行价四类，默认激活表下整体决策与旧链逐位等价；
+ *   - SPT2（T261，2026-11-29 用户裁定）：类型按**市值区间**五档（FA marketCap，BNB）——
+ *     超高(≥27) / 高(≥13.4)：famous+聪明钱+机器在场门拦；中等(≥8.1)：只被 famous 在场拦；
+ *     低(≥6) / 地板(兜底)：不被在场门拦；低位回涨门与泵失衡臂默认拦门五档全激活。
+ *     这是行为变更（非重构），以引擎 A/B 验收。
  *
  * 激活判定：
  *   activated(门) = 类型 policy 激活 ∧ 实验级开关 ∧ 触发腿特例
  *   blocked(门)   = hit ∧ activated        不变式：pass === !rows.some(blocked)
  *
- * 判据里原样保留的两类规则（第一阶段纯重构、行为逐位等价——用户裁定）：
+ * 判据里原样保留的两类规则（T260 纯重构裁定，SPT2 未动）：
  *   - 信号态豁免：做市亏损形态失去（T246）、下跌趋势确认 ∧ 亏损（T257b）→ famous/聪明钱不拦；
  *     famous 低价建仓止盈（T219）→ famous 不拦。
  *   - 触发腿特例（按触发腿 condition 签名识别，写在门里、不进策略包）：
@@ -384,7 +391,9 @@ function buildSellGateLayerSection(dec, pointType) {
  * 类型 policy 进门层决策；返回形状兼容旧包装层 {blocked, rule, info} 并多带
  * pointType / gateLayer 两个留痕段。
  *   - 决策与 rule 出自本模块决策核；info 取旧函数 judgeFactorSellFilter 的产物（拦截行
- *     metadata.factorSellFilter 形状不变，取证脚本兼容）。两者决策逐位一致由单测锁定。
+ *     metadata.factorSellFilter 形状不变，取证脚本兼容）。SPT2 起两者决策**不再一致**
+ *     （类型 policy 按市值五档分档，是设计内的行为变更）；判据层与合成逻辑的等价性由
+ *     单测 B 段（注入旧管辖 policy）锁定。
  *   - cfg 须为 normalizeFactorSellFilterConfig 归一化产物（引擎路径恒如此）。
  *   @param {Object|null} cfg - 归一化配置；null / 缺 famousHold 段 = 恒放行无留痕
  *   @param {Object} factors - 卖出评估时刻 FA 因子表
@@ -399,10 +408,8 @@ function judgeSellGateLayer(cfg, factors, leg, activeById = null) {
     if (!fh) {
         return { blocked: false, rule: null, info: legacy.info, pointType: null, gateLayer: null };
     }
-    const pointType = classifySellPointType(factors || {}, {
-        activeById,
-        thresholds: { minProfitPct: fh.minProfitPct, almostLaunchPct: fh.almostLaunchPct },
-    });
+    // SPT2：按市值五档归类（判据=注册表市值线，BNB；不再读实验配置的 pp / curVs 管辖线）
+    const pointType = classifySellPointType(factors || {}, { activeById });
     const dec = decideSellGateLayer({ cfg, factors, leg, policy: pointType ? pointType.policy : null });
     return {
         blocked: !dec.pass,

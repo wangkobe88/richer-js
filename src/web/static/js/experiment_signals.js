@@ -171,7 +171,7 @@ const FACTOR_GATE_CATEGORY_BY_ID = {
 /* FACTOR_GATE_CATEGORY_BY_ID:END */
 // 门行归类（新行带 category 优先；历史行按门 id；未登记=null 不冒充归类）
 const factorGateCategoryOf = (row) => (row && row.category) || FACTOR_GATE_CATEGORY_BY_ID[row && row.id] || null;
-// SPT1/SG1 合成腿硬出口（strategyId → 名称）：引擎级止损 / 毕业卖 / cheat 清仓 / burst 承接冷盘 /
+// SPT/SG1 合成腿硬出口（strategyId → 名称）：引擎级止损 / 毕业卖 / cheat 清仓 / burst 承接冷盘 /
 // 回测收尾强平——直调卖漏斗不进卖出过滤门层（永不被拦）；卖信号链路行据此标「不经过」
 const SELL_HARD_EXIT_LABELS = {
   stopLossPrice: '引擎级价格止损', stopLossTime: '引擎级时间止损', graduationSell: '毕业全清',
@@ -287,7 +287,7 @@ class ExperimentSignals {
     // 卡片显式提示「注册表未加载」，不静默缺表达式
     this._pointTypeRegistry = null;
     this._pointTypeRegistryError = '';
-    // SPT1/SG1 卖信号链路三层数据源：卖出点位类型注册表（_loadSellPointTypeRegistry 填充；
+    // SPT/SG1 卖信号链路三层数据源：卖出点位类型注册表（_loadSellPointTypeRegistry 填充；
     // {version, byId:Map, gates, labels}）。null=未加载/加载失败——原因落 _sellPointTypeRegistryError，
     // 卖信号类型卡显式提示「注册表未加载」，不静默缺表达式
     this._sellPointTypeRegistry = null;
@@ -782,7 +782,7 @@ class ExperimentSignals {
       // ⓪类型通路卡判据表达式数据源：点位类型注册表——与实验信息并行拉取，渲染信号前
       // await（_loadPointTypeRegistry 内部吞错落 _pointTypeRegistryError，不阻塞页面）
       const pointTypeRegistryLoaded = this._loadPointTypeRegistry();
-      // SPT1：卖出点位类型注册表同款（卖信号 ⓪类型卡判据表达式 + 门名/豁免文案的数据源）
+      // SPT：卖出点位类型注册表同款（卖信号 ⓪类型卡判据表达式 + 门名/豁免文案的数据源）
       const sellPointTypeRegistryLoaded = this._loadSellPointTypeRegistry();
 
       // 先加载实验信息
@@ -3937,7 +3937,7 @@ class ExperimentSignals {
     // T157 因子卖出过滤门拦截明细（famous/smart HOLD 判据展示——蓝紫系区别红色
     // 拒绝；判据源=metadata.factorSellFilter 段：管辖臂+因子值+阈值+放行条件；
     // T183 起双臂——smart_hold 聪明钱臂+ pump 臂管辖标记）
-    // SPT1/SG1：带 metadata.sellGateLayer 的行（经新门层的卖信号）改由「🛡 卖出过滤门」卡
+    // SPT/SG1：带 metadata.sellGateLayer 的行（经新门层的卖信号）改由「🛡 卖出过滤门」卡
     // 展示全部门行——旧明细盒只服务无该段的历史行
     let blockedInfoHtml = '';
     if (isBlocked && !metadata.sellGateLayer) {
@@ -5176,7 +5176,7 @@ class ExperimentSignals {
         `;
       }
 
-      // SPT1/SG1 卖信号链路三层：metadata.sellGateLayer 在场=经门层的卖信号（成交与被拦都带）
+      // SPT/SG1 卖信号链路三层：metadata.sellGateLayer 在场=经门层的卖信号（成交与被拦都带）
       // → 三层流水线 + ⓪类型卡 + 🛡卖出过滤门卡；缺席（历史行 / 卖出过滤未启用）原渲染不变；
       // 合成腿硬出口（引擎级止损/毕业卖/cheat 清仓/burstCooldown）不过门——只出一条
       // 「不经过卖出过滤门」链路行
@@ -5711,7 +5711,7 @@ class ExperimentSignals {
   }
 
   /**
-   * SPT1/SG1 卖信号链路流水线（2026-11-29 用户裁定「卖出也制定一个 point Type……触发是触发，
+   * SPT/SG1 卖信号链路流水线（2026-11-29 用户裁定「卖出也制定一个 point Type……触发是触发，
    * point Type 分类是分类，门控是门控」——与买信号三层同构）：
    *   ① 卖出触发 · 条件成立（卖腿 condition，策略包）
    *   → ② 判断层 · <卖出点位类型>（同一份卖出评估时刻因子表归类；类型 policy 即门激活集）
@@ -5776,7 +5776,7 @@ class ExperimentSignals {
   }
 
   /**
-   * SPT1/SG1 卖出过滤门门行状态（后端门行三元组 hit=原始判定 / activated=本信号激活 / blocked=有效拦截）：
+   * SPT/SG1 卖出过滤门门行状态（后端门行三元组 hit=原始判定 / activated=本信号激活 / blocked=有效拦截）：
    *   🚫 拦            hit ∧ activated——本信号的有效拦截门
    *   命中·未激活      hit ∧ ¬activated——判据成立但本信号没激活这道门（类型 policy 未激活 / 实验级关闭）：
    *                    算了只展示不拦
@@ -5798,7 +5798,7 @@ class ExperimentSignals {
   }
 
   /**
-   * SPT1/SG1 🛡 卖出过滤门卡（每个经门层的卖信号都渲染——成交放行与被拦同样）：
+   * SPT/SG1 🛡 卖出过滤门卡（每个经门层的卖信号都渲染——成交放行与被拦同样）：
    * 汇总行 + 五门全行（门 | 值 | 线 | 算 / 拦）。数据源=metadata.sellGateLayer.rows（后端门层
    * 决策核产出的全集，行自带 label / value / line——门卡不依赖注册表；豁免与未激活原因文案
    * 取注册表 labels，未加载时退回原因码本身）。深色底面板（卖信号块是浅蓝底，配色沿用买侧
@@ -5843,13 +5843,16 @@ class ExperimentSignals {
   }
 
   /**
-   * SPT1/SG1 卖信号⓪判断层卡：卖出点位类型徽章 + 本类型激活的门 chips + 注册表判据全文与
-   * 逐子句因子 chips（值取 metadata.sellPointType.snapshot——卖出评估时刻分类因子快照；与
-   * 📋 卖出条件配置同一渲染器 _renderConditionFactorChips）。显式降级（不静默）：normal 兜底
-   * 无判据；注册表未加载 / 类型不在当前注册表 / 接口未返回判据各给一句原因；实验级阈值非缺省
-   * 时注明（判据按实验阈值归类，下式为注册表缺省阈值版）。
+   * SPT/SG1 卖信号⓪判断层卡：卖出点位类型徽章 + 美元备注 + 本类型激活的门 chips + 注册表判据
+   * 全文与逐子句因子 chips（值取 metadata.sellPointType.snapshot——卖出评估时刻分类因子快照；
+   * 与 📋 卖出条件配置同一渲染器 _renderConditionFactorChips）。
+   * SPT2（T261）起类型按市值五档，判据=FA marketCap（BNB）；每档带美元备注（用户裁定「因子
+   * 表达式使用 BNB 市值，但是备注中补充一下美元市值」）：信号留痕自带的 note 优先，否则只在
+   * 信号分类版=当前注册表版时取注册表 note（旧版信号的类型语义可能已变，不冒充）。
+   * 显式降级（不静默）：normal 兜底档无判据（显示兜底说明）；注册表未加载 / 类型不在当前
+   * 注册表 / 接口未返回判据各给一句原因。
    * @private
-   * @param {Object} st - metadata.sellPointType {type,label,version,snapshot,thresholds?}
+   * @param {Object} st - metadata.sellPointType {type,label,version,snapshot,note?}
    * @param {Object} gl - metadata.sellGateLayer（activation=类型 policy 解析结果）
    * @param {Object} metadata - 信号 metadata
    */
@@ -5857,6 +5860,12 @@ class ExperimentSignals {
     const esc = (s) => this._escapeHtml(String(s));
     const reg = this._sellPointTypeRegistry;
     const act = (gl && gl.activation) || {};
+    const entry = reg ? reg.byId.get(st.type) : null;
+    const sameVersion = !!(st.version && reg && st.version === reg.version);
+    const note = st.note || (sameVersion && entry && entry.note) || '';
+    const noteHtml = note
+      ? `<span class="px-1.5 py-0.5 rounded border border-amber-400 bg-amber-900 text-amber-100" title="美元备注（判据本身是 BNB 市值）">${esc(note)}</span>`
+      : '';
     const chips = (reg && Array.isArray(reg.gates))
       ? reg.gates.map((g) => {
         const on = act[g.policyKey] !== 'skip';
@@ -5865,17 +5874,15 @@ class ExperimentSignals {
       : '';
     const drift = (st.version && reg && st.version !== reg.version)
       ? `<span class="ml-2 text-yellow-600">（注册表 ${esc(reg.version)} ≠ 信号分类版 ${esc(st.version)}，表达式为当前注册表版判据）</span>` : '';
-    const th = st.thresholds
-      ? `<div class="text-xs text-amber-300 mt-0.5">本实验阈值：大幅盈利线 浮盈 ≥${esc(st.thresholds.minProfitPct)}% · 已拉离发行价线 ≥+${esc(st.thresholds.almostLaunchPct)}%（类型按实验级阈值归类；下式为注册表缺省阈值版判据）</div>`
-      : '';
     const line = (inner) => `<div class="text-xs mt-1"><span class="font-semibold text-indigo-300">🧭 卖出类型判据:</span>${inner}</div>`;
     let condHtml;
     if (st.type === 'normal') {
-      condHtml = line('<span class="ml-2 text-gray-400">兜底类型无判据表达式——阶梯内排在前面的激活类型均未命中，即落本类型</span>');
+      condHtml = line(note
+        ? `<span class="ml-2 text-gray-400">兜底档——${esc(note)}：阶梯内排在前面的激活类型均未命中（或市值不可得），即落本类型</span>`
+        : '<span class="ml-2 text-gray-400">兜底类型无判据表达式——阶梯内排在前面的激活类型均未命中，即落本类型</span>');
     } else if (!reg) {
       condHtml = line(`<span class="ml-2 text-yellow-600">⚠ 判据表达式不可展示：卖出点位类型注册表未加载${this._sellPointTypeRegistryError ? `（${esc(this._sellPointTypeRegistryError)}）` : ''}</span>`);
     } else {
-      const entry = reg.byId.get(st.type);
       if (!entry) {
         condHtml = line(`<span class="ml-2 text-yellow-600">⚠ 判据表达式不可展示：类型 <code>${esc(st.type)}</code> 不在当前注册表（${esc(reg.version)}）——类型 id 可能已改名</span>`);
       } else if (!('condition' in entry)) {
@@ -5895,11 +5902,11 @@ class ExperimentSignals {
             <div class="flex items-center flex-wrap gap-2 text-xs">
               <span class="text-indigo-200 font-semibold">🧭 判断层 · 卖出点位类型</span>
               <span class="px-2 py-0.5 rounded-full border border-indigo-400 bg-indigo-900 text-indigo-100 font-bold">${esc(st.label || st.type || '?')} <code class="text-indigo-300">${esc(st.type || '')}</code></span>
+              ${noteHtml}
               <span class="text-gray-500">${esc(st.version || '')}</span>
               ${chips}
             </div>
             ${condHtml}
-            ${th}
           </div>`;
   }
 
@@ -5991,7 +5998,7 @@ class ExperimentSignals {
 
   /**
    * 拉取卖出点位类型注册表（GET /api/strategy-library/sell-point-types?include=condition）
-   * ——SPT1 卖信号⓪类型卡「判据表达式 + 逐子句因子 chips」与 🛡 卖出过滤门卡（门名 / 豁免 /
+   * ——SPT 卖信号⓪类型卡「判据表达式 + 逐子句因子 chips」与 🛡 卖出过滤门卡（门名 / 豁免 /
    * 未激活原因文案）的数据源。失败不抛：落 _sellPointTypeRegistryError，卡片显式提示
    * 「注册表未加载」（不静默缺表达式——门行自带 label/line/value，门卡不依赖注册表）。
    * @private

@@ -82,19 +82,20 @@ router.get('/point-types', async (req, res) => {
 
 /**
  * GET /api/strategy-library/sell-point-types
- * 卖出点位类型注册表（代码注册表 sell-point-type-router 单一真相源；SPT1，2026-11-29 用户
- * 裁定「卖出也制定一个 point Type，对卖出的信号进行分类，分类之后再对应不同的门控」）——
- * 信号页卖信号⓪类型卡 / 🛡 卖出过滤门卡的数据源（页面硬编码会漂移）：
- *   { version, types: [{id, label, active, policy, condition?}], gates, thresholds, labels }
- * policy=该类型的门激活集（未列出的门=激活）；condition 仅 ?include=condition 时附（判据
- * 原文按缺省阈值渲染；实验级 factorSellFilter.famousHold 覆盖阈值时信号留痕带 thresholds）；
- * gates=卖出过滤门注册表（门 id → 名称 + policy 维度键）；labels=门行豁免/未激活原因码文案。
+ * 卖出点位类型注册表（代码注册表 sell-point-type-router 单一真相源；SPT2=按市值五档，
+ * 2026-11-29 用户裁定「由基于『自己盈利多少』改为不同的市值区间……因子表达式使用 BNB 市值，
+ * 但是备注中补充一下美元市值」）——信号页卖信号⓪类型卡 / 🛡 卖出过滤门卡的数据源
+ * （页面硬编码会漂移）：
+ *   { version, types: [{id, label, active, policy, note, condition?}], gates, lines, labels }
+ * policy=该类型的门激活集（未列出的门=激活）；note=美元备注（判据本身是 BNB 市值）；
+ * condition 仅 ?include=condition 时附（判据原文=注册表市值线）；gates=卖出过滤门注册表
+ * （门 id → 名称 + policy 维度键）；lines=五档市值线（BNB）；labels=门行豁免/未激活原因码文案。
  * ⚠ 字面路由须注册在 GET /:id 之前（否则被当作 :id 吞掉）。
  */
 router.get('/sell-point-types', async (req, res) => {
     try {
         const {
-            SELL_POINT_TYPE_VERSION, SELL_POINT_TYPES, SELL_POINT_TYPE_DEFAULT_THRESHOLDS, sellPointTypeConditionText,
+            SELL_POINT_TYPE_VERSION, SELL_POINT_TYPES, SELL_CAP_LINES, SELL_CAP_USD_PER_BNB, sellPointTypeConditionText,
         } = require('../../market-analysis/sell-point-type-router');
         const {
             SELL_GATE_CHAIN, SELL_GATES, SELL_GATE_EXEMPT_LABELS, SELL_GATE_OFFBY_LABELS,
@@ -109,10 +110,11 @@ router.get('/sell-point-types', async (req, res) => {
                     label: t.label,
                     active: t.active === true,
                     policy: { ...t.policy },
+                    note: t.note,
                     ...(withCondition ? { condition: sellPointTypeConditionText(t) } : {}),
                 })),
                 gates: SELL_GATE_CHAIN.map((id) => ({ id, label: SELL_GATES[id].label, policyKey: SELL_GATES[id].policyKey })),
-                thresholds: { ...SELL_POINT_TYPE_DEFAULT_THRESHOLDS },
+                lines: { ...SELL_CAP_LINES, usdPerBnb: SELL_CAP_USD_PER_BNB },
                 labels: { exempt: { ...SELL_GATE_EXEMPT_LABELS }, offBy: { ...SELL_GATE_OFFBY_LABELS } },
             },
         });

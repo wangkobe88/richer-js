@@ -14,7 +14,7 @@ const Logger = require('../../services/logger');
 const TelegramNotifier = require('../../services/TelegramNotifier');
 const ExperimentEventService = require('../../web/services/ExperimentEventService');
 const baseConfig = require('../../../config/default.json');
-// T157 因子卖出过滤门 → SPT1/SG1 卖出过滤门层引擎入口（卖出点位类型归类 + 五门恒算决策；
+// T157 因子卖出过滤门 → SPT/SG1 卖出过滤门层引擎入口（卖出点位类型归类 + 五门恒算决策；
 // core/factor-sell-filter 留作对拍基线与拦截行 info 来源——包装层决策来源唯一=本入口）
 const { judgeSellGateLayer } = require('./sell-gate-layer');
 // T245 上涨趋势十键观察门（policy skip 分支附加；market-analysis 纯函数——无环）
@@ -72,7 +72,7 @@ class AbstractTradingEngine extends ITradingEngine {
     // T242 点位类型有效激活表（_resolveStrategyPack 解析；null=包未启用 modules.pointType）
     this._pointTypeActiveById = null;
     this._pointTypeDisabledLegs = [];
-    // SPT1 卖出点位类型有效激活表（_resolveStrategyPack 解析 config.sellPointTypes 覆盖；
+    // SPT 卖出点位类型有效激活表（_resolveStrategyPack 解析 config.sellPointTypes 覆盖；
     // null=尚未解析=注册表缺省——卖出类型注册表代码侧恒生效，无包级模块键）
     this._sellPointTypeActiveById = null;
 
@@ -440,7 +440,7 @@ class AbstractTradingEngine extends ITradingEngine {
    */
   async _resolveStrategyPack() {
     const cfg = this._experiment.config || {};
-    // SPT1 卖出点位类型实验级激活覆盖（T242 对应物）：config.sellPointTypes.active 逐类型
+    // SPT 卖出点位类型实验级激活覆盖（T242 对应物）：config.sellPointTypes.active 逐类型
     // 覆盖注册表缺省——同一份表管卖出信号分类（=门激活集来源）。卖出类型注册表代码侧恒生效
     // （无包级模块键），故先于策略包分支解析：脏覆盖（未知类型/非布尔/空段/停用 normal）
     // throw 拒启，与 T242 同款。不配该段=注册表缺省=存量实验零变化
@@ -551,7 +551,7 @@ class AbstractTradingEngine extends ITradingEngine {
       modules: modulesResolved,
       // T242：包启用 pointType 才带（有效激活表审计——回测复现/对拍核对的依据）
       ...(pointTypeAudit ? { pointTypes: pointTypeAudit } : {}),
-      // SPT1：卖出点位类型有效激活表审计（注册表缺省 ∪ 实验 config.sellPointTypes.active 覆盖——
+      // SPT：卖出点位类型有效激活表审计（注册表缺省 ∪ 实验 config.sellPointTypes.active 覆盖——
       // 类型 policy 即卖出信号的门激活集，对拍核对依据）
       sellPointTypes: sellPtAudit,
     };
@@ -2550,28 +2550,31 @@ class AbstractTradingEngine extends ITradingEngine {
     const r = normalizeFactorSellFilterConfig(rawCfg);
     if (r.error) throw new Error(`factorSellFilter 配置非法：${r.error}，拒绝启动`);
     this._factorSellFilterCfg = r.normalized;
-    // SPT1 启动防线：卖出点位类型注册表判据全量校验（未知因子/语法 throw 拒启——三防线
-    // 同款）。卖出类型注册表代码侧恒生效（无包级模块键）：卖出过滤启用即按
-    // 「卖出触发 → 卖出点位类型归类 → 类型 policy 进门层」执行，默认激活表下与旧链逐位等价
+    // 卖出点位类型启动防线：注册表判据全量校验（未知因子/语法 throw 拒启——三防线同款）。
+    // 卖出类型注册表代码侧恒生效（无包级模块键）：卖出过滤启用即按
+    // 「卖出触发 → 卖出点位类型归类 → 类型 policy 进门层」执行。SPT2（T261）起类型按市值
+    // 五档分档门控——这是行为变更（SPT1/T260 初版与旧链逐位等价的口径已被取代）
     const {
       assertSellPointTypesValid, SELL_POINT_TYPE_VERSION, SELL_POINT_TYPES,
     } = require('../../market-analysis/sell-point-type-router');
     const { SELL_GATE_LAYER_VERSION } = require('./sell-gate-layer');
     assertSellPointTypesValid(new (require('../../services/FourMemeFactorAggregator'))({}).getFactorKeys());
     const sellPtLine = SELL_POINT_TYPES
-      .map((t) => `${t.id}${Object.keys(t.policy).length ? `(-${Object.keys(t.policy).join('/')})` : '(全门)'}`).join(' ');
+      .map((t) => `${t.id}[${t.note}；${Object.keys(t.policy).length ? `不拦 ${Object.keys(t.policy).join('/')}` : '全门'}]`).join(' ');
     const sh = r.normalized.smartHold;
     const rh = r.normalized.recoveryHold;
     const ph = r.normalized.pumpArmHold;
+    const fh = r.normalized.famousHold;
     this.logger.info(this._experimentId, 'SellEval',
-      `因子卖出过滤门启用 | famousHold 全臂管辖（pp≥${r.normalized.famousHold.minProfitPct} 的卖信号统一过门：famous ${r.normalized.famousHold.maxSinceBuySec}s 内大买 ∧ 60s 卖出 <${r.normalized.famousHold.sellReleaseBnb} → 拦截）` +
-      ` | smartHold${sh && sh.enabled ? `（聪明钱 ${sh.maxSinceBuySec}s 内大买 ∧ 60s 卖出 <${sh.sellReleaseBnb} → 拦截，T183）` : ' 关'} | pump 臂签名管辖（condition 引用 sinceEntryNetBuyRatio 无论 pp，T183）` +
+      `卖出点位类型 ${SELL_POINT_TYPE_VERSION}（按市值五档，判据=marketCap BNB）：${sellPtLine}` +
+      ` | 因子卖出过滤门启用：famousHold（${fh.maxSinceBuySec}s 内大买 ∧ 60s 卖出 <${fh.sellReleaseBnb} → 拦截；或仍持仓 ∧ ${fh.releaseNoBuySec}s 内任意新入场）` +
+      ` | smartHold${sh && sh.enabled ? `（聪明钱 ${sh.maxSinceBuySec}s 内大买 ∧ 60s 卖出 <${sh.sellReleaseBnb} → 拦截，T183）` : ' 关'}` +
+      ` | 泵失衡臂触发腿恒受 famous/聪明钱/机器门管（T183）` +
       (ph && ph.enabled
         ? ' | pumpArmHold（泵失衡家族腿默认全拦 rule=pump_arm_hold，T186——放行判据待真作弊票案例立法）'
         : ' | pumpArmHold 关（回滚 T183 形态：pump 臂仅 HOLD 证据才拦）') +
-      ` | recoveryHold${rh && rh.enabled ? `（独立管辖 peak≥${rh.minPeakProfitPct} ∧ curVs≤${rh.maxLaunchPct} ∧ chg5>${rh.minChg5Pct}=暴跌后低位回涨=买点不卖，T185）` : ' 关'}` +
-      ` | 卖出点位类型 ${SELL_POINT_TYPE_VERSION}：${sellPtLine}` +
-      ` | 过滤门层 ${SELL_GATE_LAYER_VERSION}（五门恒算，类型 policy 未激活的门只展示不拦）`);
+      ` | recoveryHold${rh && rh.enabled ? `（peak≥${rh.minPeakProfitPct} ∧ curVs≤${rh.maxLaunchPct} ∧ chg5>${rh.minChg5Pct}=暴跌后低位回涨=买点不卖，T185）` : ' 关'}` +
+      ` | 过滤门层 ${SELL_GATE_LAYER_VERSION}（五门恒算，类型 policy 未激活的门只展示不拦；实验配置 famousHold.minProfitPct/almostLaunchPct 自 SPT2 起不参与门控）`);
   }
 
   /**
@@ -2587,9 +2590,9 @@ class AbstractTradingEngine extends ITradingEngine {
    * bypass 保命腿同样受管（famous 还在入场=HOLD 语义一致适用）。拦截留痕：连续拦截 per (token,腿)
    * 只落首行 SELL 信号行（execution_status='blocked'+factorSellFilter 判据段，
    * signals 页展示）；日志同 key 去重。
-   * SPT1/SG1（2026-11-29 卖信号链路三层归位）：决策改出自 core/sell-gate-layer——卖出评估
-   * 时刻因子表先归类「卖出点位类型」，类型 policy 即门激活集，五门恒算（未激活的门算了只
-   * 展示不拦）；默认激活表下 blocked/rule 与旧链逐位等价（单测穷举对拍锁定）。本方法的
+   * SPT/SG1（2026-11-29 卖信号链路三层归位）：决策改出自 core/sell-gate-layer——卖出评估
+   * 时刻因子表先归类「卖出点位类型」（SPT2 起按市值五档），类型 policy 即门激活集，五门恒算
+   * （未激活的门算了只展示不拦）。本方法的
    * 名字/签名/返回形状 {blocked, rule, info} 不变，只多带 pointType / gateLayer 两个留痕段
    * （成交与被拦的卖信号都落）。两条约束：放行路径不加日志（单测锁放行前后的日志条数）；
    * 不新增对 this 其它方法的调用（单测以裸对象调用本方法，logger 只有 info/warn）。
@@ -2600,7 +2603,7 @@ class AbstractTradingEngine extends ITradingEngine {
    */
   _factorSellFilterEvaluate(token, strategy, factors, nowTs) {
     if (!this._factorSellFilterCfg) return { blocked: false, rule: null, info: null };
-    // SPT1/SG1：卖出点位类型归类（同一份卖出评估时刻因子表）→ 类型 policy 进门层五门恒算
+    // SPT/SG1：卖出点位类型归类（同一份卖出评估时刻因子表）→ 类型 policy 进门层五门恒算
     // 决策（未激活的门算了只展示不拦）；有效激活表=this._sellPointTypeActiveById（实验级覆盖
     // ∪ 注册表缺省；裸对象调用时 undefined=注册表缺省）。strategy 腿对象原样透传（evaluate
     // 返回携带 condition 字段——触发腿特例按 conditionText 签名识别）
@@ -2641,7 +2644,7 @@ class AbstractTradingEngine extends ITradingEngine {
    * 拦截留痕行（T157b 信号页可观测性）：SELL 信号行 executed=false +
    * metadata.execution_status='blocked' + factorSellFilter 判据段——signals 页
    * 蓝紫「已拦截」徽章+判据明细展示。created_at=nowTs（回测虚拟时钟同源）。
-   * SPT1/SG1：新包装层产物在场时另附 sellPointType（判断层类型+判据快照）与
+   * SPT/SG1：新包装层产物在场时另附 sellPointType（判断层类型+判据快照）与
    * sellGateLayer（五门恒算门行）两段；手构 res（无这两键）零污染。
    */
   async _persistFactorSellFilterSignal(token, strategy, factors, res, nowTs) {

@@ -18,7 +18,9 @@
  *  E. 与原条件串释放臂的等价性对拍（唯一刻意差异=D 线 0.2→0.4）
  *  F. 校验链（loadStrategies 腿字段退役防线 / validateLegs 同口径）
  *  G. 引擎包装 _factorSellFilterEvaluate（配置关=恒放行；拦截落行+日志去重；
- *     落行桩替换 _persistFactorSellFilterSignal——零 DB 红线）
+ *     落行桩替换 _persistFactorSellFilterSignal——零 DB 红线。**T261/SPT2 起包装层按
+ *     市值五档激活在场门**：本段夹具带 marketCap，锁的是包装层机制；A~F 等直调旧模块
+ *     judgeFactorSellFilter 的段不受影响——旧模块一行未改，仍是判据对拍基线）
  *  H. _initFactorSellFilter（缺段=关；非法 throw；arms 携带 throw）
  *  O. T211 管辖线 100→50（2026-11-22 bt-v179 0x4509…7777 金狗案源四帧：
  *     pp=92.8 smart 1s 前大买 0.33B 照卖=被 100 线放走的靶心）
@@ -233,7 +235,9 @@ const CFG = normalizeFactorSellFilterConfig({ enabled: true }).normalized;
     };
     const token = { token: '0xabc', symbol: 'TST' };
     const strat = { id: 'sell_3_7', name: 'P7', condition: 'profitPercent > 100' };
-    const factors = { profitPercent: 105.6, sinceLastFamousBigBuySec: 42, recentFamousSellBnb: 0.287 };
+    // T261/SPT2：包装层的在场门按市值五档激活——夹具带 marketCap 20（高市值档，famous 门激活）。
+    // 本段锁包装层机制（落行 / 去重 / 放行重置 / 日志），放行帧改用「市值回到低市值档」
+    const factors = { marketCap: 20, profitPercent: 105.6, sinceLastFamousBigBuySec: 42, recentFamousSellBnb: 0.287 };
     const call = (cfg, ...a) => {
         fake._factorSellFilterCfg = cfg;
         return AbstractTradingEngine.prototype._factorSellFilterEvaluate.call(fake, ...a);
@@ -244,16 +248,16 @@ const CFG = normalizeFactorSellFilterConfig({ enabled: true }).normalized;
     ok(persisted[0].nowTs === 123456 && persisted[0].leg === 'sell_3_7', 'G3 落行参数（虚拟时钟透传）');
     call(CFG, token, strat, factors, 124000); call(CFG, token, strat, factors, 125000);
     ok(logs.length === 1 && persisted.length === 1, 'G4 持续拦截日志+落行去重');
-    const r2 = call(CFG, token, strat, { ...factors, profitPercent: 45 }, 130000);
-    ok(r2.blocked === false, 'G5 放行分支（pp 跌破管辖门 50，T211）');
+    const r2 = call(CFG, token, strat, { ...factors, marketCap: 7 }, 130000);
+    ok(r2.blocked === false, 'G5 放行分支（市值回到低市值档，在场门不激活——T261/SPT2）');
     call(CFG, token, strat, factors, 140000);
     ok(logs.length === 2 && persisted.length === 2, 'G6 放行后重置，再拦截重打+重落');
-    // T157c 全臂管辖：条件串不含 pp 的腿（如止损形状）pp≥100 同样拦截落痕
+    // 全臂管辖：条件串不含 pp / 市值的腿（如止损形状）在高市值档同样被在场门拦
     const other = { id: 'sell_0_2', name: 'P2', condition: 'profitPercent <= -40' };
     const r3 = call(CFG, token, other, factors, 150000);
-    ok(r3.blocked === true && persisted.length === 3, 'G7 全臂管辖：条件串不含 pp 的腿 pp≥100 同拦');
-    const r4 = call(CFG, token, other, { ...factors, profitPercent: -40 }, 160000);
-    ok(r4.blocked === false && persisted.length === 3, 'G8 止损域 pp<100 恒放行零落痕');
+    ok(r3.blocked === true && persisted.length === 3, 'G7 全臂管辖：条件串不含 pp/市值的腿在高市值档同拦');
+    const r4 = call(CFG, token, other, { ...factors, marketCap: 7 }, 160000);
+    ok(r4.blocked === false && persisted.length === 3, 'G8 低市值档不被在场门拦，零落痕（T261/SPT2）');
     ok(logs[0].includes('famous_hold') && logs[0].includes('recentFamousSellBnb=0.287'), 'G9 日志带判据');
 }
 

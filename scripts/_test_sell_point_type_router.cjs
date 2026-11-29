@@ -1,13 +1,12 @@
 #!/usr/bin/env node
 /**
- * 单测：卖出点位类型注册表（SPT1）——零 DB 零网络。
+ * 单测：卖出点位类型注册表（SPT2=按市值五档，T261）——零 DB 零网络。
  *
- *   A 注册表形状（四类阶梯 / normal 末位 / policy 值域 / 阈值与旧链同源）
- *   B 分类真值表（前两类并集 ≡ 旧链管辖「pp≥min ∨ curVs≥almost」——逐位等价的前提；阈值
- *     参数化；快照键；实验级停用=回落后续类型）
- *   C 实验级激活覆盖（T242 对应物：脏覆盖 throw）
+ *   A 注册表（五档阶梯 / normal 末位 / policy 分档门控 / 线常量 / 美元备注）
+ *   B 分类真值表（线的边界值；marketCap 不可得 → 兜底；快照只含 marketCap；备注随产物）
+ *   C 实验级激活覆盖（T242 对应物：脏覆盖 throw；停用类型回落后续类型=门控杠杆）
  *   D 启动防线 assertSellPointTypesValid
- *   E 源码锁（纯模块无 Date.now）
+ *   E 源码锁
  */
 'use strict';
 
@@ -15,7 +14,7 @@ const assert = require('assert');
 const fs = require('fs');
 const path = require('path');
 const R = require('../src/market-analysis/sell-point-type-router');
-const Legacy = require('../src/trading-engine/core/factor-sell-filter');
+const SGL = require('../src/trading-engine/core/sell-gate-layer');
 const FourMemeFactorAggregator = require('../src/services/FourMemeFactorAggregator'); // module.exports = 类本身
 
 let pass = 0;
@@ -33,96 +32,97 @@ function throws(fn, re, name) {
     }
 }
 const isNum = (v) => typeof v === 'number' && Number.isFinite(v);
+const T = () => Object.fromEntries(R.SELL_POINT_TYPES.map((t) => [t.id, t]));
+const PRESENCE = ['famousHold', 'smartHold', 'machineHold'];
 
 // ── A. 注册表形状 ────────────────────────────────────────────────────────────
 console.log('A. 注册表形状');
 {
-    const T = R.SELL_POINT_TYPES;
-    ok(R.SELL_POINT_TYPE_VERSION === 'SPT1', 'A1 版本常量 SPT1');
-    ok(T.map((t) => t.id).join(',') === 'big_profit,above_launch,break_even_near_launch,normal', 'A2 四类阶梯顺序（首匹配）');
-    ok(T[T.length - 1].id === 'normal' && T[T.length - 1].condition === null, 'A3 normal 兜底末位且无判据');
-    ok(T.every((t) => t.active === true), 'A4 全类型 active 布尔且初版全激活');
-    const byId = Object.fromEntries(T.map((t) => [t.id, t]));
-    ok(Object.keys(byId.big_profit.policy).length === 0 && Object.keys(byId.above_launch.policy).length === 0,
-        'A5 大幅盈利/已拉离发行价 = 全门激活（policy 空）');
-    const skip3 = (p) => Object.keys(p).sort().join(',') === 'famousHold,machineHold,smartHold'
+    const types = R.SELL_POINT_TYPES;
+    const byId = T();
+    ok(R.SELL_POINT_TYPE_VERSION === 'SPT2', 'A1 版本常量 SPT2');
+    ok(types.map((t) => t.id).join(',') === 'ultra_cap,high_cap,mid_cap,low_cap,normal', 'A2 五档阶梯顺序（首匹配：超高→高→中等→低→地板兜底）');
+    ok(types[types.length - 1].id === 'normal' && types[types.length - 1].condition === null, 'A3 normal 兜底末位且无判据');
+    ok(types.every((t) => t.active === true), 'A4 全类型 active 布尔且初版全激活');
+    ok(Object.keys(byId.ultra_cap.policy).length === 0 && Object.keys(byId.high_cap.policy).length === 0,
+        'A5 超高 / 高市值 = 全门激活（famous+聪明钱+机器在场门都拦）');
+    const skip = (p, keys) => Object.keys(p).sort().join(',') === keys.slice().sort().join(',')
         && Object.values(p).every((v) => v === 'skip');
-    ok(skip3(byId.break_even_near_launch.policy) && skip3(byId.normal.policy),
-        'A6 刚回本/浮亏 = 不激活 famous·聪明钱·机器三门（低位回涨/泵失衡默认拦仍激活）');
+    ok(skip(byId.mid_cap.policy, ['smartHold', 'machineHold']),
+        'A6 中等市值 = 只不激活 聪明钱 / 机器（famous 在场照拦——用户裁定「中等市值只被 famous 临近买入 block」）');
+    ok(skip(byId.low_cap.policy, PRESENCE) && skip(byId.normal.policy, PRESENCE),
+        'A7 低市值 / 地板市值 = 不激活 famous / 聪明钱 / 机器三门');
+    ok(byId.low_cap.policy !== byId.normal.policy, 'A8 低 / 地板 policy 是各自独立对象（防改一处连带）');
+    ok(types.every((t) => !('recoveryHold' in t.policy) && !('pumpArmHold' in t.policy)),
+        'A9 低位回涨门与泵失衡臂默认拦门五档全保留（用户裁定——不出现在任何档的 skip 里）');
     ok(Object.keys(R.SELL_POLICY_VALUE_DOMAIN).sort().join(',') === 'famousHold,machineHold,pumpArmHold,recoveryHold,smartHold'
         && Object.values(R.SELL_POLICY_VALUE_DOMAIN).every((v) => v.length === 1 && v[0] === 'skip'),
-        'A7 policy 值域白名单=五门、仅 skip');
-    ok(R.SELL_POINT_TYPE_DEFAULT_THRESHOLDS.minProfitPct === Legacy.FACTOR_SELL_FILTER_DEFAULTS.minProfitPct
-        && R.SELL_POINT_TYPE_DEFAULT_THRESHOLDS.almostLaunchPct === Legacy.FACTOR_SELL_FILTER_DEFAULTS.almostLaunchPct,
-        'A8 判据阈值缺省与 factorSellFilter.famousHold 管辖线同值（分类线=管辖线，单一真相源）');
-    ok(R.sellPointTypeConditionText(byId.big_profit) === 'profitPercent >= 50'
-        && R.sellPointTypeConditionText(byId.above_launch) === 'currentVsLaunchPct >= 10'
-        && R.sellPointTypeConditionText(byId.break_even_near_launch) === 'profitPercent >= 0'
+        'A10 policy 值域白名单=五门、仅 skip');
+    ok(R.SELL_CAP_LINES.ultraCapBnb === 27 && R.SELL_CAP_LINES.highCapBnb === 13.4
+        && R.SELL_CAP_LINES.midCapBnb === 8.1 && R.SELL_CAP_LINES.lowCapBnb === 6,
+        'A11 五档市值线（BNB）= 27 / 13.4 / 8.1 / 6（2026-11-29 用户裁定）');
+    ok(R.SELL_CAP_USD_PER_BNB === 745, 'A12 美元备注换算率 745（T84 换算率；只作备注）');
+    ok(R.sellCapUsdNote(27) === '$20.1K' && R.sellCapUsdNote(13.4) === '$10K'
+        && R.sellCapUsdNote(8.1) === '$6K' && R.sellCapUsdNote(6) === '$4.5K',
+        'A13 美元备注：27→$20.1K · 13.4→$10K · 8.1→$6K · 6→$4.5K');
+    ok(R.sellPointTypeConditionText(byId.ultra_cap) === 'marketCap >= 27'
+        && R.sellPointTypeConditionText(byId.high_cap) === 'marketCap >= 13.4'
+        && R.sellPointTypeConditionText(byId.mid_cap) === 'marketCap >= 8.1'
+        && R.sellPointTypeConditionText(byId.low_cap) === 'marketCap >= 6'
         && R.sellPointTypeConditionText(byId.normal) === null,
-        'A9 判据文本（缺省阈值版）');
-    const th = { minProfitPct: 100, almostLaunchPct: 0 };
-    ok(R.sellPointTypeConditionText(byId.big_profit, th) === 'profitPercent >= 100'
-        && R.sellPointTypeConditionText(byId.above_launch, th) === 'currentVsLaunchPct >= 0',
-        'A10 判据文本阈值参数化');
+        'A14 判据文本=FA marketCap（BNB 市值）——用户裁定「因子表达式使用 BNB 市值」');
+    ok(types.every((t) => typeof t.note === 'string' && t.note.includes('BNB') && t.note.includes('≈ $')),
+        'A15 每档带美元备注（含 BNB 与 ≈ $ 两段）——用户裁定「备注中补充一下美元市值」');
+    const labels = types.map((t) => t.label).join('|');
+    ok(['超高市值', '高市值', '中等市值', '低市值', '地板市值'].every((w) => labels.includes(w)),
+        `A16 名称用用户口径：${labels}`);
+    // 分档门控总表（policy → 门激活集），与用户裁定的矩阵逐格对锁
+    const act = (id) => SGL.resolveSellGateActivation(byId[id].policy);
+    const on = (a, k) => a[k] === 'active';
+    ok(['ultra_cap', 'high_cap'].every((id) => PRESENCE.every((k) => on(act(id), k))),
+        'A17 超高 / 高：famous · 聪明钱 · 机器 三门全激活');
+    ok(on(act('mid_cap'), 'famousHold') && !on(act('mid_cap'), 'smartHold') && !on(act('mid_cap'), 'machineHold'),
+        'A18 中等：只激活 famous');
+    ok(['low_cap', 'normal'].every((id) => PRESENCE.every((k) => !on(act(id), k))),
+        'A19 低 / 地板：在场门全不激活');
+    ok(types.every((t) => on(act(t.id), 'recoveryHold') && on(act(t.id), 'pumpArmHold')),
+        'A20 五档的低位回涨门 / 泵失衡默认拦门恒激活');
 }
 
 // ── B. 分类真值表 ────────────────────────────────────────────────────────────
 console.log('B. 分类真值表');
 {
-    const pps = [undefined, null, NaN, -30, -0.01, 0, 0.01, 20, 49.9, 50, 50.01, 92.8];
-    const curs = [undefined, null, NaN, 5, 9.9, 10, 10.01, 71];
-    let frames = 0;
-    let allTypeOk = true;
-    let allUnionOk = true;
-    let allSnapOk = true;
-    let allVerOk = true;
-    for (const pp of pps) {
-        for (const cur of curs) {
-            const f = {};
-            if (pp !== undefined) f.profitPercent = pp;
-            if (cur !== undefined) f.currentVsLaunchPct = cur;
-            frames++;
-            const c = R.classifySellPointType(f);
-            const expected = (isNum(pp) && pp >= 50) ? 'big_profit'
-                : (isNum(cur) && cur >= 10) ? 'above_launch'
-                    : (isNum(pp) && pp >= 0) ? 'break_even_near_launch' : 'normal';
-            if (c.type !== expected) allTypeOk = false;
-            // 前两类并集 ≡ 旧链管辖（factor-sell-filter ppGoverned ∨ curVsGoverned 的判定式）
-            const legacyGoverned = (isNum(pp) && pp >= 50) || (isNum(cur) && cur >= 10);
-            if ((c.type === 'big_profit' || c.type === 'above_launch') !== legacyGoverned) allUnionOk = false;
-            const snap = c.snapshot || {};
-            const snapOk = c.type === 'big_profit' ? Object.keys(snap).every((k) => k === 'profitPercent') && (pp === undefined || snap.profitPercent === pp)
-                : c.type === 'above_launch' ? Object.keys(snap).every((k) => k === 'currentVsLaunchPct') && (cur === undefined || snap.currentVsLaunchPct === cur)
-                    : c.type === 'break_even_near_launch' ? Object.keys(snap).every((k) => k === 'profitPercent') && snap.profitPercent === pp
-                        : Object.keys(snap).length === 0;
-            if (!snapOk) allSnapOk = false;
-            if (c.version !== 'SPT1' || c.label !== R.SELL_POINT_TYPES.find((t) => t.id === c.type).label) allVerOk = false;
-        }
+    const expectedOf = (cap) => (isNum(cap) && cap >= 27) ? 'ultra_cap'
+        : (isNum(cap) && cap >= 13.4) ? 'high_cap'
+            : (isNum(cap) && cap >= 8.1) ? 'mid_cap'
+                : (isNum(cap) && cap >= 6) ? 'low_cap' : 'normal';
+    const caps = [undefined, null, NaN, 0, -1, 5.99, 6, 6.01, 7.5, 8.099, 8.1, 8.11, 10, 13.39, 13.4, 13.41, 20, 26.99, 27, 27.01, 100];
+    let allOk = true; let frames = 0; let bad = null;
+    for (const cap of caps) {
+        const f = {}; if (cap !== undefined) f.marketCap = cap;
+        frames++;
+        const c = R.classifySellPointType(f);
+        if (c.type !== expectedOf(cap) || c.version !== 'SPT2' || c.label !== T()[c.type].label
+            || c.policy !== T()[c.type].policy || c.note !== T()[c.type].note) { allOk = false; bad = cap; break; }
     }
-    ok(allTypeOk, `B1 分类真值表（${frames} 帧：pp×curVs 含 null/NaN/边界 50·49.9·10·9.9·0）`);
-    ok(allUnionOk, `B2 前两类并集 ≡ 旧链管辖「pp≥50 ∨ curVs≥10」（${frames} 帧——逐位等价的前提）`);
-    ok(allSnapOk, 'B3 快照只含判据引用键且值=因子表原值');
-    ok(allVerOk, 'B4 分类产物带版本与注册表名称');
-
-    const cNull = R.classifySellPointType(null);
-    ok(cNull.type === 'normal' && !('thresholds' in cNull), 'B5 因子表 null → normal（null 比较=假，ConditionEvaluator 同向）；缺省阈值不带 thresholds 键');
-    ok(R.classifySellPointType(undefined).type === 'normal', 'B6 因子表 undefined → normal');
-    ok(R.classifySellPointType({ profitPercent: 'abc' }).type === 'normal', 'B7 非数值因子 → normal（比较不成立）');
-
-    const th = { minProfitPct: 100, almostLaunchPct: 0 };
-    const c80 = R.classifySellPointType({ profitPercent: 80 }, { thresholds: th });
-    ok(c80.type === 'break_even_near_launch' && c80.thresholds.minProfitPct === 100 && c80.thresholds.almostLaunchPct === 0,
-        'B8 阈值参数生效：minProfitPct=100 时 pp=80 不算大幅盈利；非缺省阈值随产物附带');
-    ok(R.classifySellPointType({ profitPercent: 80, currentVsLaunchPct: 0.5 }, { thresholds: th }).type === 'above_launch',
-        'B9 阈值参数生效：almostLaunchPct=0 时 curVs=0.5 即已拉离');
-
-    const lever = R.classifySellPointType({ profitPercent: 60, currentVsLaunchPct: 5 },
-        { activeById: R.effectiveSellPointTypeActive({ big_profit: false }) });
-    ok(lever.type === 'break_even_near_launch' && lever.policy.famousHold === 'skip',
-        'B10 实验级停用 big_profit：pp=60 回落刚回本类型（policy 跳过 famous 门）——停用类型=门控杠杆非纯留痕');
-    const allOn = R.effectiveSellPointTypeActive(null);
-    ok(R.classifySellPointType({ profitPercent: 60 }, { activeById: allOn }).type === 'big_profit',
-        'B11 有效激活表（全激活）≡ 注册表缺省');
+    ok(allOk, `B1 分类真值表 ${frames} 帧（含 null / NaN / 0 / 负数与四条线的两侧）${bad !== null ? '：cap=' + bad : ''}`);
+    const at = (cap) => R.classifySellPointType({ marketCap: cap }).type;
+    ok(at(5.99) === 'normal' && at(6) === 'low_cap' && at(8.099) === 'low_cap' && at(8.1) === 'mid_cap'
+        && at(13.39) === 'mid_cap' && at(13.4) === 'high_cap' && at(26.99) === 'high_cap' && at(27) === 'ultra_cap',
+        'B2 四条线边界：线值归上一档（>=）');
+    ok(at(0) === 'normal' && R.classifySellPointType({}).type === 'normal'
+        && R.classifySellPointType(null).type === 'normal' && R.classifySellPointType(undefined).type === 'normal'
+        && R.classifySellPointType({ marketCap: 'abc' }).type === 'normal',
+        'B3 市值不可得（0 / 缺键 / 因子表 null / 非数值）→ 地板兜底，不受在场门拦');
+    const c = R.classifySellPointType({ marketCap: 12.3, profitPercent: 5, currentVsLaunchPct: 80 });
+    ok(Object.keys(c.snapshot).length === 1 && c.snapshot.marketCap === 12.3, 'B4 快照只含判据引用键 marketCap（值=因子表原值）');
+    ok(Object.keys(R.classifySellPointType({ marketCap: 3 }).snapshot).length === 0, 'B5 兜底档快照为空');
+    ok(c.note === T().mid_cap.note && typeof c.note === 'string', 'B6 美元备注随分类产物返回（落 metadata.sellPointType.note）');
+    ok(!('thresholds' in c), 'B7 分类产物不再带 thresholds（线=注册表常量，不读实验配置）');
+    ok(R.classifySellPointType({ profitPercent: 500, currentVsLaunchPct: 900 }).type === 'normal',
+        'B8 浮盈 / 现价较发行价不再参与分类（SPT1 口径已取代——只看市值）');
+    ok(R.classifySellPointType({ marketCap: 12 }, { activeById: R.effectiveSellPointTypeActive(null) }).type === 'mid_cap',
+        'B9 有效激活表（全激活）≡ 注册表缺省');
 }
 
 // ── C. 实验级激活覆盖 ────────────────────────────────────────────────────────
@@ -130,22 +130,27 @@ console.log('C. 实验级激活覆盖');
 {
     ok(R.resolveSellPointTypeOverride(undefined) === null && R.resolveSellPointTypeOverride(null) === null, 'C1 无覆盖段 → null');
     throws(() => R.resolveSellPointTypeOverride([]), /须为对象/, 'C2 数组 → throw');
-    throws(() => R.resolveSellPointTypeOverride('x'), /须为对象/, 'C3 字符串 → throw');
-    throws(() => R.resolveSellPointTypeOverride({ foo: 1 }), /未知键 foo/, 'C4 未知顶层键 → throw');
-    throws(() => R.resolveSellPointTypeOverride({}), /须为对象/, 'C5 缺 active → throw');
-    throws(() => R.resolveSellPointTypeOverride({ active: [] }), /须为对象/, 'C6 active 非对象 → throw');
-    throws(() => R.resolveSellPointTypeOverride({ active: {} }), /为空/, 'C7 空覆盖 → throw');
-    throws(() => R.resolveSellPointTypeOverride({ active: { nope: true } }), /未知类型 "nope"/, 'C8 未知类型 id → throw');
-    throws(() => R.resolveSellPointTypeOverride({ active: { big_profit: 1 } }), /须为布尔/, 'C9 非布尔 → throw');
-    throws(() => R.resolveSellPointTypeOverride({ active: { normal: false } }), /normal 兜底类型不可停用/, 'C10 停用 normal → throw');
-    const ov = R.resolveSellPointTypeOverride({ active: { big_profit: false } });
-    ok(ov && ov.big_profit === false, 'C11 合法覆盖原样返回');
+    throws(() => R.resolveSellPointTypeOverride({ foo: 1 }), /未知键 foo/, 'C3 未知顶层键 → throw');
+    throws(() => R.resolveSellPointTypeOverride({ active: {} }), /为空/, 'C4 空覆盖 → throw');
+    throws(() => R.resolveSellPointTypeOverride({ active: { nope: true } }), /未知类型 "nope"/, 'C5 未知类型 id → throw');
+    throws(() => R.resolveSellPointTypeOverride({ active: { big_profit: true } }), /未知类型 "big_profit"/,
+        'C6 SPT1 旧类型 id（big_profit）→ throw（不留静默失效的旧覆盖段）');
+    throws(() => R.resolveSellPointTypeOverride({ active: { mid_cap: 1 } }), /须为布尔/, 'C7 非布尔 → throw');
+    throws(() => R.resolveSellPointTypeOverride({ active: { normal: false } }), /normal 兜底类型不可停用/, 'C8 停用 normal → throw');
+    const ov = R.resolveSellPointTypeOverride({ active: { mid_cap: false } });
+    ok(ov && ov.mid_cap === false, 'C9 合法覆盖原样返回');
     const eff = R.effectiveSellPointTypeActive(ov);
-    ok(R.SELL_POINT_TYPES.every((t) => typeof eff[t.id] === 'boolean') && eff.big_profit === false
-        && eff.above_launch === true && eff.break_even_near_launch === true && eff.normal === true,
-        'C12 有效激活表=注册表每类型恰一键，覆盖优先');
-    const effDefault = R.effectiveSellPointTypeActive(null);
-    ok(R.SELL_POINT_TYPES.every((t) => effDefault[t.id] === true), 'C13 无覆盖=注册表缺省全激活');
+    ok(R.SELL_POINT_TYPES.every((t) => typeof eff[t.id] === 'boolean') && eff.mid_cap === false
+        && eff.ultra_cap === true && eff.normal === true,
+        'C10 有效激活表=注册表每类型恰一键，覆盖优先');
+    ok(R.SELL_POINT_TYPES.every((t) => R.effectiveSellPointTypeActive(null)[t.id] === true), 'C11 无覆盖=注册表缺省全激活');
+    // 停用中等档：8.1~13.4 的卖信号回落低市值档（在场门全不激活）——门控杠杆，非纯留痕开关
+    const lever = R.classifySellPointType({ marketCap: 10 }, { activeById: eff });
+    ok(lever.type === 'low_cap' && lever.policy.famousHold === 'skip',
+        'C12 停用 mid_cap：市值 10 回落低市值档（famous 门也不再拦）——停用类型=门控杠杆');
+    // 停用超高档：≥27 回落高档（门控相同，只变分类）
+    const eff2 = R.effectiveSellPointTypeActive({ ultra_cap: false });
+    ok(R.classifySellPointType({ marketCap: 40 }, { activeById: eff2 }).type === 'high_cap', 'C13 停用 ultra_cap：回落 high_cap（门控相同）');
 }
 
 // ── D. 启动防线 ──────────────────────────────────────────────────────────────
@@ -154,34 +159,35 @@ console.log('D. 启动防线 assertSellPointTypesValid');
     const faKeys = new FourMemeFactorAggregator({}).getFactorKeys();
     let threw = null;
     try { R.assertSellPointTypesValid(faKeys); } catch (e) { threw = e; }
-    ok(threw === null, `D1 FA 真键集全过（${faKeys.size} 键）${threw ? '：' + threw.message : ''}`);
+    ok(threw === null, `D1 FA 真键集全过（${faKeys.size} 键，含 marketCap）${threw ? '：' + threw.message : ''}`);
     threw = null;
     try { R.assertSellPointTypesValid(new Set(['tokenAgeSec'])); } catch (e) { threw = e; }
-    ok(threw !== null && /condition 非法/.test(threw.message), 'D2 未知因子 → throw 拒启');
-    threw = null;
-    try { R.assertSellPointTypesValid(new Set(['profitPercent'])); } catch (e) { threw = e; }
-    ok(threw !== null && /condition 非法/.test(threw.message), 'D3 缺 currentVsLaunchPct 键 → throw');
-    // 注册表内容篡改反证（改完即还原——注册表是模块级可变对象）
+    ok(threw !== null && /condition 非法/.test(threw.message), 'D2 缺 marketCap 键 → throw 拒启');
     const t0 = R.SELL_POINT_TYPES[0];
-    const savedPolicy = t0.policy;
-    const savedActive = t0.active;
+    const saved = { policy: t0.policy, active: t0.active, note: t0.note };
     try {
         t0.policy = { nope: 'skip' };
         threw = null;
         try { R.assertSellPointTypesValid(faKeys); } catch (e) { threw = e; }
-        ok(threw !== null && /未知维度 nope/.test(threw.message), 'D4 policy 未知维度 → throw');
+        ok(threw !== null && /未知维度 nope/.test(threw.message), 'D3 policy 未知维度 → throw');
         t0.policy = { famousHold: 'off' };
         threw = null;
         try { R.assertSellPointTypesValid(faKeys); } catch (e) { threw = e; }
-        ok(threw !== null && /非法值 "off"/.test(threw.message), 'D5 policy 值域外 → throw');
-        t0.policy = savedPolicy;
+        ok(threw !== null && /非法值 "off"/.test(threw.message), 'D4 policy 值域外 → throw');
+        t0.policy = saved.policy;
         t0.active = 1;
         threw = null;
         try { R.assertSellPointTypesValid(faKeys); } catch (e) { threw = e; }
-        ok(threw !== null && /缺 active 布尔字段/.test(threw.message), 'D6 active 非布尔 → throw');
+        ok(threw !== null && /缺 active 布尔字段/.test(threw.message), 'D5 active 非布尔 → throw');
+        t0.active = saved.active;
+        t0.note = '';
+        threw = null;
+        try { R.assertSellPointTypesValid(faKeys); } catch (e) { threw = e; }
+        ok(threw !== null && /缺 note/.test(threw.message), 'D6 缺美元备注 → throw（用户裁定每档须补美元市值）');
     } finally {
-        t0.policy = savedPolicy;
-        t0.active = savedActive;
+        t0.policy = saved.policy;
+        t0.active = saved.active;
+        t0.note = saved.note;
     }
     let okAfter = true;
     try { R.assertSellPointTypesValid(faKeys); } catch (e) { okAfter = false; }
@@ -195,6 +201,8 @@ console.log('E. 源码锁');
     ok(!/Date\.now\s*\(/.test(src), 'E1 纯模块无 Date.now（回测 as-of 由上游因子表透传）');
     ok(/module\.exports = \{[\s\S]*classifySellPointType[\s\S]*assertSellPointTypesValid[\s\S]*resolveSellPointTypeOverride[\s\S]*effectiveSellPointTypeActive[\s\S]*\};/.test(src),
         'E2 导出面齐全（引擎/克隆脚本/web 路由消费点）');
+    ok(!/profitPercent|currentVsLaunchPct/.test(R.SELL_POINT_TYPES.map((t) => R.sellPointTypeConditionText(t) || '').join(' ')),
+        'E3 判据文本不含 profitPercent / currentVsLaunchPct（分类尺=市值，不是自己的盈亏）');
 }
 
 console.log(`\n卖出点位类型注册表单测：${pass} 通过, ${fail} 失败`);

@@ -76,17 +76,18 @@ const count = (s, sub) => s.split(sub).length - 1;
     layer.route.stack[0].handle({ query: { include: 'condition' } }, { status() { return this; }, json(x) { out = x; } });
     return out;
   })();
-  ok(routeJson && routeJson.success === true && routeJson.data.version === 'SPT1' && routeJson.data.types.length === 4
-    && routeJson.data.gates.length === 5,
-    'R1 路由 GET /sell-point-types：四类 + 五门注册表');
+  ok(routeJson && routeJson.success === true && routeJson.data.version === 'SPT2' && routeJson.data.types.length === 5
+    && routeJson.data.gates.length === 5 && routeJson.data.types.every((t) => typeof t.note === 'string' && t.note.includes('≈ $'))
+    && routeJson.data.lines.ultraCapBnb === 27 && routeJson.data.lines.usdPerBnb === 745,
+    'R1 路由 GET /sell-point-types：五档 + 五门注册表 + 每档美元备注 + 市值线');
 
   fetchImpl = async (url) => {
     if (!String(url).includes('/api/strategy-library/sell-point-types')) return { ok: false, status: 500, json: async () => ({}) };
     return { ok: true, status: 200, json: async () => routeJson };
   };
   await inst._loadSellPointTypeRegistry();
-  ok(inst._sellPointTypeRegistry && inst._sellPointTypeRegistry.version === 'SPT1'
-    && inst._sellPointTypeRegistry.byId.size === 4 && inst._sellPointTypeRegistry.gates.length === 5
+  ok(inst._sellPointTypeRegistry && inst._sellPointTypeRegistry.version === 'SPT2'
+    && inst._sellPointTypeRegistry.byId.size === 5 && inst._sellPointTypeRegistry.gates.length === 5
     && inst._sellPointTypeRegistryError === '',
     'R2 页面 loader：注册表装进实例（version/byId/gates）');
   ok(/await sellPointTypeRegistryLoaded;/.test(src) && /const sellPointTypeRegistryLoaded = this\._loadSellPointTypeRegistry\(\);/.test(src),
@@ -122,33 +123,35 @@ const count = (s, sub) => s.split(sub).length - 1;
   const sumIs = (m, a, h, b) => m.sellGateLayer.summary.total === 5 && m.sellGateLayer.summary.activated === a
     && m.sellGateLayer.summary.hit === h && m.sellGateLayer.summary.blocked === b;
 
-  // S1 成交放行（大幅盈利状态；famous 超窗未入场 → 五门全激活全通过）
+  // S1 成交放行（超高市值档；famous 超窗未入场 → 五门全激活全通过）
   {
-    const m = md({ profitPercent: 105, currentVsLaunchPct: 60, sinceLastFamousBigBuySec: 200, recentFamousSellBnb: 0 }, null);
+    const m = md({ marketCap: 30, profitPercent: 105, currentVsLaunchPct: 60, sinceLastFamousBigBuySec: 200, recentFamousSellBnb: 0 }, null);
     m.tradeResult = { trade: { success: true, inputAmount: 1000, outputAmount: 0.012, unitPrice: 1.2e-8 } };
     const h = render(m);
-    ok(m.sellGateLayer.pass === true && m.sellPointType.type === 'big_profit' && sumIs(m, 5, 0, 0), 'S1 夹具：大幅盈利状态 · 五门激活 · 命中 0 · 拦 0');
-    ok(h.includes('卖信号链路（三层）') && h.includes('① 卖出触发 · 条件成立') && h.includes('② 判断层 · 大幅盈利状态')
+    ok(m.sellGateLayer.pass === true && m.sellPointType.type === 'ultra_cap' && sumIs(m, 5, 0, 0), 'S1 夹具：超高市值档 · 五门激活 · 命中 0 · 拦 0');
+    ok(h.includes('卖信号链路（三层）') && h.includes('① 卖出触发 · 条件成立') && h.includes('② 判断层 · 超高市值（基本确认金狗）')
       && h.includes('③ 卖出过滤门 · 放行（激活 5 门）') && h.includes('④ 执行 · 已卖出'),
-      'S1 成交放行：三层流水线（卖出触发 → 判断层·大幅盈利状态 → 卖出过滤门·放行 → 执行·已卖出）');
+      'S1 成交放行：三层流水线（卖出触发 → 判断层·超高市值 → 卖出过滤门·放行 → 执行·已卖出）');
     ok(h.includes('🛡 卖出过滤门') && h.includes('✅ 放行') && h.includes(sumLine(m))
       && count(h, '✓ 通过') === 5 && !h.includes('🚫 拦'),
       'S1 门卡：汇总行 + 五行全 ✓ 通过（激活且未命中）+ 无拦');
     ok(h.includes('🧭 判断层 · 卖出点位类型') && h.includes('卖出类型判据:')
-      && h.includes('break-all">profitPercent >= 50</code>')
+      && h.includes('break-all">marketCap >= 27</code>')
       && h.includes('famous 在场不卖 ✓') && h.includes('聪明钱在场不卖 ✓') && h.includes('机器回调吸筹不卖 ✓')
       && h.includes('低位回涨（买点）不卖 ✓') && h.includes('泵失衡臂默认拦截 ✓'),
-      'S1 ⓪类型卡：大幅盈利状态 + 五门激活 chips + 注册表判据全文');
-    ok(h.includes('profitPercent = 105.00 >= 50') && noLegacyBox(h) && h.includes('✅ 已执行'),
+      'S1 ⓪类型卡：超高市值档 + 五门激活 chips + 注册表判据全文（BNB 市值）');
+    ok(h.includes('title="美元备注（判据本身是 BNB 市值）">≥ 27 BNB ≈ $20.1K</span>'),
+      'S1a 类型卡带美元备注 chip（判据用 BNB 市值、备注补美元——用户裁定）');
+    ok(h.includes('marketCap = 30.00 >= 27') && noLegacyBox(h) && h.includes('✅ 已执行'),
       'S1 判据因子 chip（值取分类快照）在场；旧拦截明细盒不渲染');
     ok(h.includes('浮盈</span><span class="font-mono font-semibold">105%</span>')
       && h.includes('现价较发行价</span><span class="font-mono font-semibold">60%</span>'),
       'S1b 门行值列：证据串按「 · 」拆成「键 值」紧凑 chip（真实浏览器里整串塞一列会折成多行）');
   }
 
-  // S2 被拦（famous 在场）——blocked 行
+  // S2 被拦（高市值档，famous 在场）——blocked 行
   {
-    const m = md({ profitPercent: 105, sinceLastFamousBigBuySec: 42, recentFamousSellBnb: 0.287 }, null);
+    const m = md({ marketCap: 20, profitPercent: 105, sinceLastFamousBigBuySec: 42, recentFamousSellBnb: 0.287 }, null);
     const h = render(m);
     ok(m.execution_status === 'blocked' && m.sellGateLayer.pass === false && m.sellGateLayer.primary.code === 'famous_hold'
       && sumIs(m, 5, 1, 1),
@@ -160,26 +163,48 @@ const count = (s, sub) => s.split(sub).length - 1;
       'S2 门卡：famous 行 🚫 拦 + 卡头「🚫 拦 famous_hold」徽章（其余四门照算 ✓）；旧拦截明细盒让位给门卡');
   }
 
-  // S3 命中·未激活（用户例：非盈利期不激活 famous/聪明钱门）
+  // S3 命中·未激活（用户裁定：低市值档不被 famous/聪明钱门拦）
   {
-    const h = render(md({ profitPercent: 10, currentVsLaunchPct: 5, sinceLastFamousBigBuySec: 5, recentFamousSellBnb: 0 }, null),
+    const h = render(md({ marketCap: 7, profitPercent: 10, sinceLastFamousBigBuySec: 5, recentFamousSellBnb: 0 }, null),
       { executed: true });
-    ok(h.includes('② 判断层 · 小幅盈利·贴近发行价（刚回本）') && h.includes('③ 卖出过滤门 · 放行（激活 2 门）')
-      && h.includes('break-all">profitPercent >= 0</code>'),
-      'S3 刚回本类型：流水线标类型 + 判据 profitPercent >= 0 + 仅激活 2 门');
+    ok(h.includes('② 判断层 · 低市值（尚未脱离地面）') && h.includes('③ 卖出过滤门 · 放行（激活 2 门）')
+      && h.includes('break-all">marketCap >= 6</code>'),
+      'S3 低市值档：流水线标类型 + 判据 marketCap >= 6 + 仅激活 2 门（低位回涨 / 泵失衡臂）');
     ok(h.includes('命中·未激活') && h.includes('famous 在场不卖 ✗') && h.includes('聪明钱在场不卖 ✗')
       && h.includes('低位回涨（买点）不卖 ✓') && h.includes('本类型未激活该门') && !h.includes('🚫 拦'),
-      'S3 famous 在场证据成立但门未激活 → 命中·未激活（悬浮注明「本类型未激活该门」），照常放行');
+      'S3 famous 在场证据成立但本档未激活该门 → 命中·未激活（悬浮注明「本类型未激活该门」），照常放行');
+    ok(h.includes('>6 ~ 8.1 BNB ≈ $4.5K ~ $6K</span>'), 'S3a 低市值档美元备注 chip');
   }
 
-  // S4 豁免行（T246 做市亏损形态失去）
+  // S3b 中等市值档：仅聪明钱在场 → 放行（用户裁定「中等市值只被 famous 临近买入 block」）
   {
-    const m4 = md({ boughtByPointType: 'market_maker_rhythm_pit', profitPercent: -64.09, idleSecSinceLastSubstantialTick: 90,
+    const m = md({ marketCap: 10, profitPercent: -5, sinceLastSmartBigBuySec: 5, recentSmartSellBnb: 0 }, null);
+    const h = render(m, { executed: true });
+    ok(m.sellPointType.type === 'mid_cap' && m.sellGateLayer.pass === true && h.includes('② 判断层 · 中等市值（小涨幅）')
+      && h.includes('③ 卖出过滤门 · 放行（激活 3 门）'),
+      'S3b 中等市值档：仅聪明钱在场 → 放行（激活 3 门）');
+    ok(h.includes('famous 在场不卖 ✓') && h.includes('聪明钱在场不卖 ✗') && h.includes('机器回调吸筹不卖 ✗')
+      && h.includes('命中·未激活') && h.includes('>8.1 ~ 13.4 BNB ≈ $6K ~ $10K</span>'),
+      'S3b 门 chips：famous 激活 / 聪明钱与机器未激活；美元备注 chip');
+  }
+
+  // S3c 中等市值档：famous 在场 → 拦
+  {
+    const m = md({ marketCap: 10, profitPercent: -5, sinceLastFamousBigBuySec: 5, recentFamousSellBnb: 0 }, null);
+    const h = render(m);
+    ok(m.sellPointType.type === 'mid_cap' && m.sellGateLayer.pass === false && h.includes('③ 卖出过滤门 · 拦 famous_hold')
+      && h.includes('🛡 被 famous_hold 拦截'),
+      'S3c 中等市值档：famous 在场 → 拦 famous_hold');
+  }
+
+  // S4 豁免行（T246 做市亏损形态失去；高市值档门激活）
+  {
+    const m4 = md({ marketCap: 20, boughtByPointType: 'market_maker_rhythm_pit', profitPercent: -64.09, idleSecSinceLastSubstantialTick: 90,
       currentVsLaunchPct: 30, sinceLastFamousBigBuySec: 5, recentFamousSellBnb: 0 }, null);
     const h = render(m4, { executed: true });
-    ok(h.includes('② 判断层 · 已拉离发行价·未达大幅盈利') && h.includes('⏭ 豁免') && h.includes('做市亏损形态失去（T246）')
+    ok(h.includes('② 判断层 · 高市值（已经大涨）') && h.includes('⏭ 豁免') && h.includes('做市亏损形态失去（T246）')
       && h.includes('豁免：做市亏损形态失去（T246）') && h.includes('③ 卖出过滤门 · 放行'),
-      'S4 T246 帧：已拉离发行价类型（门激活）但被做市亏损形态失去豁免 → ⏭ 豁免 + 豁免原因');
+      'S4 T246 帧：高市值档（门激活）但被做市亏损形态失去豁免 → ⏭ 豁免 + 豁免原因');
     ok(m4.sellGateLayer.summary.exempt === 1 && h.includes('命中 0 · 豁免 1 · 拦 0'),
       'S4b 汇总行单列豁免数（命中 0 · 豁免 1——本帧 famous 在场证据成立但被豁免；「命中」恒指若激活则会拦）');
   }
@@ -187,7 +212,7 @@ const count = (s, sub) => s.split(sub).length - 1;
   // S5 断流腿：T233 触发腿特例留痕
   {
     const stallLeg = { id: 'sell_0_0', conditionText: 'idleSecSinceLastSubstantialTick >= 90 AND currentVsLaunchPct <= 10' };
-    const m = md({ profitPercent: 20.25, peakProfitPct: 118, currentVsLaunchPct: 5, chg5Pct: 3, idleSecSinceLastSubstantialTick: 93.4 }, stallLeg);
+    const m = md({ marketCap: 7, profitPercent: 20.25, peakProfitPct: 118, currentVsLaunchPct: 5, chg5Pct: 3, idleSecSinceLastSubstantialTick: 93.4 }, stallLeg);
     m.stallClose = { stalledSec: 93, tier: 'almost', effectiveSec: 90 };
     const h = render(m, { executed: true });
     ok(h.includes('T233 断流腿：不受本门管') && h.includes('断流: 93s') && h.includes('触发腿 <code>sell_0_0</code>')
@@ -205,7 +230,7 @@ const count = (s, sub) => s.split(sub).length - 1;
     ok(!h.includes('🛡 卖出过滤门') && !h.includes('卖信号链路（三层）') && !h.includes('判断层 · 卖出点位类型'),
       'S6 硬出口不出三层流水线 / 类型卡 / 门卡');
     // 门层留痕在场=确实过了门——留痕优先，不按硬出口展示（合成腿从不过门、恒无留痕；此处为优先级锁）
-    const both = render(md({ profitPercent: 10 }, { id: 'stopLossTime', name: '时间止损' }), { executed: true });
+    const both = render(md({ marketCap: 7 }, { id: 'stopLossTime', name: '时间止损' }), { executed: true });
     ok(both.includes('卖信号链路（三层）') && !both.includes('硬出口卖出') && both.includes('🛡 卖出过滤门'),
       'S6b 门层留痕在场时不按硬出口展示（留痕=确实过了门）');
   }
@@ -221,11 +246,15 @@ const count = (s, sub) => s.split(sub).length - 1;
       'S7 历史行不出新卡（无留痕段不冒充）');
   }
 
-  // S8 兜底类型
+  // S8 兜底档（地板市值）与「市值不可得」
   {
-    const h = render(md({ profitPercent: -20, currentVsLaunchPct: 5 }, null), { executed: true });
-    ok(h.includes('② 判断层 · 浮亏·贴近或破发') && h.includes('兜底类型无判据表达式') && h.includes('③ 卖出过滤门 · 放行（激活 2 门）'),
-      'S8 浮亏兜底类型：无判据显式说明，仅低位回涨/泵失衡默认拦两门激活');
+    const h = render(md({ marketCap: 5, profitPercent: -20 }, null), { executed: true });
+    ok(h.includes('② 判断层 · 地板市值（接近发行价）') && h.includes('兜底档——< 6 BNB ≈ $4.5K 以下（或市值不可得）')
+      && h.includes('③ 卖出过滤门 · 放行（激活 2 门）') && h.includes('>< 6 BNB ≈ $4.5K 以下（或市值不可得）</span>'),
+      'S8 地板市值兜底档：兜底说明 + 美元备注 chip，仅低位回涨 / 泵失衡默认拦两门激活');
+    const h0 = render(md({ profitPercent: 30, sinceLastFamousBigBuySec: 5, recentFamousSellBnb: 0 }, null), { executed: true });
+    ok(h0.includes('② 判断层 · 地板市值（接近发行价）') && h0.includes('命中·未激活'),
+      'S8b 市值不可得（因子表无 marketCap）→ 落地板兜底档，不受在场门拦');
   }
 
   // S9 注册表未加载：类型卡显式提示，门卡仍完整（行自带 label/line）
@@ -238,11 +267,11 @@ const count = (s, sub) => s.split(sub).length - 1;
     const origWarn = console.warn;
     console.warn = (...a) => { warn += a.join(' '); };
     try {
-      h = render(md({ profitPercent: 10, sinceLastFamousBigBuySec: 5, recentFamousSellBnb: 0 }, null), { executed: true });
+      h = render(md({ marketCap: 7, sinceLastFamousBigBuySec: 5, recentFamousSellBnb: 0 }, null), { executed: true });
     } finally { console.warn = origWarn; }
     ok(h.includes('⚠ 判据表达式不可展示：卖出点位类型注册表未加载（HTTP 500）') && h.includes('🛡 卖出过滤门')
-      && h.includes('famous 在场不卖') && h.includes('命中·未激活'),
-      'S9 注册表未加载：类型卡显式报因，门卡靠行自带文案照常渲染');
+      && h.includes('famous 在场不卖') && h.includes('命中·未激活') && h.includes('>6 ~ 8.1 BNB ≈ $4.5K ~ $6K</span>'),
+      'S9 注册表未加载：类型卡显式报因、美元备注取信号留痕自带的 note；门卡靠行自带文案照常渲染');
     inst._sellPointTypeRegistry = saved;
     inst._sellPointTypeRegistryError = '';
     fetchImpl = async () => ({ ok: false, status: 500, json: async () => ({}) });
@@ -253,13 +282,23 @@ const count = (s, sub) => s.split(sub).length - 1;
       'S9b loader 失败不抛：落 _sellPointTypeRegistryError');
   }
 
-  // S10 实验级阈值非缺省：类型卡注明
+  // S10 历史行（SPT1 时代的类型留痕）：类型不在当前注册表 → 显式提示；旧兜底行不冒充新版备注
   {
-    const cfg100 = Legacy.normalizeFactorSellFilterConfig({ enabled: true, famousHold: { minProfitPct: 100 } }).normalized;
-    const m = md({ profitPercent: 80, currentVsLaunchPct: 5, sinceLastFamousBigBuySec: 200, recentFamousSellBnb: 0 }, null, cfg100);
-    const h = render(m, { executed: true });
-    ok(m.sellPointType.type === 'break_even_near_launch' && h.includes('本实验阈值：大幅盈利线 浮盈 ≥100%'),
-      'S10 实验级阈值 100：pp=80 归刚回本类型，类型卡注明「本实验阈值」');
+    // S9b 把注册表清空了——本段要验「注册表已加载但类型不在其中」，先经 loader 重新装回
+    fetchImpl = async (url) => {
+      if (!String(url).includes('/api/strategy-library/sell-point-types')) return { ok: false, status: 500, json: async () => ({}) };
+      return { ok: true, status: 200, json: async () => routeJson };
+    };
+    await inst._loadSellPointTypeRegistry();
+    const base = md({ marketCap: 30, sinceLastFamousBigBuySec: 200, recentFamousSellBnb: 0 }, null);
+    const oldRow = (st) => render({ ...base, sellPointType: st }, { executed: true });
+    const h1 = oldRow({ type: 'big_profit', label: '大幅盈利状态', policy: {}, version: 'SPT1', snapshot: { profitPercent: 105 } });
+    ok(h1.includes('大幅盈利状态') && h1.includes('不在当前注册表（SPT2）') && h1.includes('<span class="text-gray-500">SPT1</span>')
+      && !h1.includes('$20.1K'),
+      'S10 SPT1 旧类型行：类型不在当前注册表 → 显式提示 + 徽章旁标信号分类版 SPT1，不冒充新版美元备注');
+    const h2 = oldRow({ type: 'normal', label: '浮亏·贴近或破发', policy: {}, version: 'SPT1', snapshot: {} });
+    ok(h2.includes('兜底类型无判据表达式') && !h2.includes('$4.5K'),
+      'S10b SPT1 旧兜底行（当时的语义是「浮亏」）：只给通用兜底说明，不套新版「地板市值」备注');
   }
 
   console.log(`\n${failed === 0 ? '✅' : '❌'} 卖信号链路三层展示冒烟：${passed} 通过 / ${failed} 失败`);
