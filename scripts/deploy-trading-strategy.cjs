@@ -506,18 +506,9 @@ const PACK_DEFINITION = {
     {
       "cards": "all",
       "priority": 11,
-      "condition": "peakProfitPct >= 10 AND drawdownFromHighestSinceLastBuy <= -45 AND marketCap < 8.1",
+      "condition": "peakProfitPct >= 10 AND drawdownFromHighestSinceLastBuy <= -35",
       "cooldownSec": null,
-      "description": "拱形v2-A 纯兜底腿·市值三档（2026-10-16 用户指令，7cat 0xffa4aef3…db7777 案：48s 阴跌 -42.5% 触发后 60s 内 V 反 +97%，卖在 V 底前 1s）：峰值利润 >=10% 武装 + 按当前市值分档回撤容忍全清——marketCap<6000 容忍 -45（低市值波动噪声大）/6000-20000 保持 -35/>=20000 收紧 -25（高市值回撤 25% 更危险快跑）。marketCap=fire 时刻实时市值（USD，同买腿 15K 门因子）；刻意非 peakMarketCapSinceLastBuy（2026-10-06 砍档裁定针对的失真因子不复活）；marketCap=0（无价票）落 <6K 档但 dd null -> 恒 false 不触发（fail-closed 原语义保持）；dd null（未武装/无峰）-> 比较恒 false 不触发（fail-closed）；本臂=低市值档 -45 | 2026-11-04 用户指令：回撤阈值 -35→-45（低市值档噪声容忍回深，向本模板原文低档 -45 回归；中档 -35/高档 -25 不动）",
-      "maxExecutions": 1,
-      "bypassDebounce": false
-    },
-    {
-      "cards": "all",
-      "priority": 11,
-      "condition": "peakProfitPct >= 10 AND drawdownFromHighestSinceLastBuy <= -35 AND marketCap >= 8.1 AND marketCap < 27",
-      "cooldownSec": null,
-      "description": "拱形v2-A 纯兜底腿·市值三档（2026-10-16 用户指令，7cat 0xffa4aef3…db7777 案：48s 阴跌 -42.5% 触发后 60s 内 V 反 +97%，卖在 V 底前 1s）：峰值利润 >=10% 武装 + 按当前市值分档回撤容忍全清——marketCap<6000 容忍 -45（低市值波动噪声大）/6000-20000 保持 -35/>=20000 收紧 -25（高市值回撤 25% 更危险快跑）。marketCap=fire 时刻实时市值（USD，同买腿 15K 门因子）；刻意非 peakMarketCapSinceLastBuy（2026-10-06 砍档裁定针对的失真因子不复活）；marketCap=0（无价票）落 <6K 档但 dd null -> 恒 false 不触发（fail-closed 原语义保持）；dd null（未武装/无峰）-> 比较恒 false 不触发（fail-closed）；本臂=中市值档 -35（原 2026-10-06 单臂口径）",
+      "description": "拱形v2-A 纯兜底腿·市值三档（2026-10-16 用户指令，7cat 0xffa4aef3…db7777 案：48s 阴跌 -42.5% 触发后 60s 内 V 反 +97%，卖在 V 底前 1s）：峰值利润 >=10% 武装 + 按当前市值分档回撤容忍全清——marketCap<6000 容忍 -45（低市值波动噪声大）/6000-20000 保持 -35/>=20000 收紧 -25（高市值回撤 25% 更危险快跑）。marketCap=fire 时刻实时市值（USD，同买腿 15K 门因子）；刻意非 peakMarketCapSinceLastBuy（2026-10-06 砍档裁定针对的失真因子不复活）；marketCap=0（无价票）落 <6K 档但 dd null -> 恒 false 不触发（fail-closed 原语义保持）；dd null（未武装/无峰）-> 比较恒 false 不触发（fail-closed）；本臂=中市值档 -35（原 2026-10-06 单臂口径） | 2026-11-29 T262 续（用户「好，落吧」）：深回撤全清三档并两档——低市值档 -45 腿（2026-11-04 用户指令由 -35 调深至 -45）整腿退役、本腿去掉市值域限定（<27 一律 -35；>=27 档仍由 -25 全清腿数组序先评）；引擎对拍见交易台账 T262",
       "maxExecutions": 1,
       "bypassDebounce": false
     },
