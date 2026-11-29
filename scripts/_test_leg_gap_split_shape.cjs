@@ -90,37 +90,46 @@ console.log('A. FA 四键写点口径（ab53 形状：前买大→96s 空窗→�
         () => assert.deepStrictEqual(keys(f4), { sec: 0, ratio: 0, pre: 0, post: 0, rr: null }));
 }
 
-console.log('B. 因子门臂语义（45s/75%/1.5× 边界——FP55 落门层）');
+console.log('B. 因子门臂语义（95s/90%/4× 边界——FP56 ab53 形状线）');
 {
     const gate = (sec, ratio, rr, extra) => {
         const arm = require(path.join(ROOT, 'src', 'market-analysis', 'factor-pre-buy-check.js')).armGapSplitShape(
             Object.assign({ legMaxGapSec: sec, legGapRatioPct: ratio, legPrePostBuyRatioPct: rr }, extra || {}));
         return arm;
     };
-    check('B1 边界：44.9 不拦/45 拦；74.9 不拦/75 拦；150 恰值不拦、150.01 拦',
+    check('B1 边界：94.9 不拦/95 拦；89.9 不拦/90 拦；400 恰值不拦、400.01 拦',
         () => {
-            assert.strictEqual(gate(44.9, 80, 200).hit, false);
-            assert.strictEqual(gate(45, 80, 200).hit, true);
-            assert.strictEqual(gate(45, 74.9, 200).hit, false);
-            assert.strictEqual(gate(45, 75, 200).hit, true);
-            assert.strictEqual(gate(45, 75, 150).hit, false);    // 1.5 恰值放行
-            assert.strictEqual(gate(45, 75, 150.01).hit, true);  // 1.5001× → 拦
+            assert.strictEqual(gate(94.9, 91, 500).hit, false);
+            assert.strictEqual(gate(95, 91, 500).hit, true);
+            assert.strictEqual(gate(95, 89.9, 500).hit, false);
+            assert.strictEqual(gate(95, 90, 500).hit, true);
+            assert.strictEqual(gate(95, 90, 400).hit, false);    // 4 倍恰值放行
+            assert.strictEqual(gate(95, 90, 400.01).hit, true);  // 4.0001× → 拦
         });
     check('B2 null fail-open 不拦（sec/ratio/rr null 缺证据宁漏不冒充）',
         () => {
             assert.strictEqual(gate(null, null, null).hit, false);
-            assert.strictEqual(gate(60, null, 200).hit, false);
-            assert.strictEqual(gate(null, 80, 200).hit, false);
-            assert.strictEqual(gate(45, 75, null).hit, false);
+            assert.strictEqual(gate(100, null, 500).hit, false);
+            assert.strictEqual(gate(null, 92, 500).hit, false);
+            assert.strictEqual(gate(95, 90, null).hit, false);
         });
-    check('B3 ab53 值命中：96/95.05/rr=600 → 拦',
-        () => assert.strictEqual(gate(96, 95.05, 600).hit, true));
+    check('B3 ab53 权威 fire 快照命中：96/94.86/rr=465.38 → 拦',
+        () => assert.strictEqual(gate(96, 94.86, 465.38).hit, true));
+    check('B3b 7 票误伤反证：202a/94fd/d4f5/150d/7ceb/04ca 全不拦（三轴交错线只放行 ab53 形状）',
+        () => {
+            assert.strictEqual(gate(89, 89.7, 313).hit, false);
+            assert.strictEqual(gate(55, 91.4, 156).hit, false);
+            assert.strictEqual(gate(52, 76.3, 185).hit, false);
+            assert.strictEqual(gate(53, 81.3, 252).hit, false);
+            assert.strictEqual(gate(134, 82.6, 170).hit, false);
+            assert.strictEqual(gate(71, 86.4, 319).hit, false);
+        });
     check('B4 留痕键：maxGapSec/gapRatioPct/prePostRatioPct/pre/post 透传',
         () => {
-            const a = gate(96, 95.05, 600, { legPreGapBuyBnb: 1.174, legPostGapBuyBnb: 0.252 });
+            const a = gate(96, 94.86, 465.38, { legPreGapBuyBnb: 1.1741, legPostGapBuyBnb: 0.2523 });
             assert.deepStrictEqual(
                 { hit: a.hit, sec: a.maxGapSec, ratio: a.gapRatioPct, rr: a.prePostRatioPct, pre: a.preBuyBnb, post: a.postBuyBnb },
-                { hit: true, sec: 96, ratio: 95.05, rr: 600, pre: 1.174, post: 0.252 });
+                { hit: true, sec: 96, ratio: 94.86, rr: 465.38, pre: 1.1741, post: 0.2523 });
         });
     // FactorBuilder 透传
     const fb = FactorBuilder.buildFactorValuesForTimeSeries({ legMaxGapSec: 96, legGapRatioPct: 95.05, legPreGapBuyBnb: 1.2, legPostGapBuyBnb: 0.2, legPrePostBuyRatioPct: 600 });
@@ -145,11 +154,11 @@ console.log('C. 源码口径（FP55：腿子句已撤，判据只在因子门臂
             }
             assert.ok(!packSrc.includes('legMaxGapSec IS NULL'), '包腿不得再带空窗子句');
         });
-    check('C2 因子门臂在场：常量 45/75/150 + armGapSplitShape + 显式激活集 + 门码',
+    check('C2 因子门臂在场：常量 95/90/400 + armGapSplitShape + 显式激活集 + 门码',
         () => {
-            assert.ok(fpSrc.includes('GAP_SPLIT_MIN_SEC = 45'));
-            assert.ok(fpSrc.includes('GAP_SPLIT_MIN_RATIO_PCT = 75'));
-            assert.ok(fpSrc.includes('GAP_SPLIT_MAX_PRE_POST_RATIO_PCT = 150'));
+            assert.ok(fpSrc.includes('GAP_SPLIT_MIN_SEC = 95'));
+            assert.ok(fpSrc.includes('GAP_SPLIT_MIN_RATIO_PCT = 90'));
+            assert.ok(fpSrc.includes('GAP_SPLIT_MAX_PRE_POST_RATIO_PCT = 400'));
             assert.ok(fpSrc.includes('function armGapSplitShape'));
             assert.ok(fpSrc.includes("gap_split: ['gap_split_shape']"));
             assert.ok(fpSrc.includes("new Set(['wash_wallet_cluster', 'split_buy_mid', 'gap_split_shape'])"));
