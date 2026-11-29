@@ -141,6 +141,14 @@ const ACT_DENSITY_MIN_BNB = 0.05;
 // 主力）；N=3 由双窗扫描校准（w90×[15,30) 双窗一致净负 26 票 −0.399B；≥5 档命中面
 // 过小无分离）。
 const SPLIT_BUY_MIN_N = 3;
+// T259b 复流重锚保留（2026-11-29 0xab53f52e 案）：T249 块链/块数契约=全史有交易块
+// （块窗键专为冷票设计），但 P17 prune 清 token state 后复流重注册把链清零——
+// 开盘 4 块 + 112min 静默 + 5 拉升块的票在引擎里只剩 5 块（blk5 null、tradedBlkCount=5）
+// 而 FA 重放应有 9 块 blk5=51.14。决策级影响：steady 腿 T249/T250 三门（bc<60 /
+// c5∈[0,40) / c5≥40∧bc≥60）在复流票上吃残缺链。模块级 Map 跨 prune 存活：
+// 链数组引用共享（push/splice 原地同步），计数在写点同步。
+const _tradedBlockChainsByToken = new Map();
+const _tradedBlockCountsByToken = new Map();
 
 /**
  * T185 短窗价格动量（纯函数）：arr=[{ts,price}] 链序可靠价时序，返回末价相对
@@ -694,6 +702,18 @@ class FourMemeFactorAggregator extends EventEmitter {
         if (!state) {
             state = this._createEmptyState(tokenAddress, info.createdAtMs || Date.now());
             this._states.set(tokenAddress, state);
+        }
+        // T259b 复流重锚保留：prune 后重注册回填 T249 块链/块数（模块 Map 跨 prune
+        // 存活；首注时把 state 引用登记进 Map——此后 push/splice 原地同步）
+        {
+            const saved = _tradedBlockChainsByToken.get(tokenAddress);
+            if (saved) {
+                state._tradedBlockPrices = saved;
+                state._tradedBlockCount = _tradedBlockCountsByToken.get(tokenAddress) || 0;
+            } else {
+                _tradedBlockChainsByToken.set(tokenAddress, state._tradedBlockPrices);
+                _tradedBlockCountsByToken.set(tokenAddress, state._tradedBlockCount);
+            }
         }
         state.registered = true;
         if (info.createdAtMs && info.createdAtMs < state.createdAtMs) {
@@ -1663,6 +1683,7 @@ class FourMemeFactorAggregator extends EventEmitter {
                 } else {
                     blkChain.push({ blockNumber, ts, price: priceBnb });
                     state._tradedBlockCount++;
+                    _tradedBlockCountsByToken.set(tokenAddress, state._tradedBlockCount);
                     if (blkChain.length > TRADED_BLOCK_PRUNE_AT) {
                         blkChain.splice(0, blkChain.length - TRADED_BLOCK_KEEP);
                     }
