@@ -488,6 +488,6 @@ function buildGateLayerSection({ activation, prep, rows, primary, pass, pointTyp
 
 module.exports = {
   GATE_LAYER_VERSION, GATE_CHAIN, AF_REJECT_PATHS, AF_SKIP_CHEAT_PATHS, DEFAULT_BP_PASS_LEVELS,
-  resolveGateActivation, cheatGateInfo, gateLayerBpPlan, decideGateLayer,
+  resolveGateActivation, cheatGateInfo, gateLayerBpPlan, fpEffectivePass, decideGateLayer,
   buildGateLayerRows, summarizeGateLayer, buildGateLayerSection, stuffingEqWallets,
 };

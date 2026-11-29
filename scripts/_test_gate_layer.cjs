@@ -785,6 +785,7 @@ console.log('\nD. 引擎编排器：_gateLayerEvaluate + fpRetry 重评');
       _gateLayerPullTicks: async () => { pulls++; return { rows: ticks, anchorTickCount: ticks.length, capped: false, ...(partial ? { partial: true } : {}) }; },
       _updateSignalMetadata: async (id, data) => { metas.push(data); },
       _updateSignalStatus: async (id, status, meta) => { statuses.push({ status, reason: meta.reason, message: meta.message }); },
+      ...(inject.eng || {}),
     });
     return { eng, db, metas, statuses, pulls: () => pulls };
   }
@@ -804,6 +805,34 @@ console.log('\nD. 引擎编排器：_gateLayerEvaluate + fpRetry 重评');
   check('D1c 全过：无终态更新；到达 BP ∧ 全门 → 落一行 buy_point_analyses；门层零 DB 读（无 wss_events / wss_price_ticks）',
     [h1.statuses.length, h1.db.tables.filter((t) => t !== 'buy_point_analyses'), h1.db.inserts.length], [0, [], 1]);
   check('D1d 门行：60 行（趋势 11+因子臂 45+TPA 行+三行），全三元组在场；取数恰一次', [secOf(h1).factorCheck.gates.length, h1.pulls()], [60, 1]);
+
+  // ── D1t TPA 门激活路径（回归：fpEffectivePass 未导出事故——skip 短路下惰性分支
+  //    从未被执行，A/B 臂零交易才暴露；此处锁激活路径的 fail-open 与 full 命中形状）──
+  {
+    const { evaluateTpaGate, DEFAULT_LINES } = require(path.join(ROOT, 'src/market-analysis/tpa-gate.js'));
+    // ① service 缺席：fail-open 放行（tpa_service_absent）——不抛 TypeError、交易照走
+    const hNoSvc = mkEng({ ticks: normalTicks });
+    const gNoSvc = await run(hNoSvc, { tpaCheck: 'active' });
+    ok('D1t 激活+service 缺席：fail-open 放行（tpa_service_absent），零异常零 Type 错误',
+      gNoSvc.pass === true && secOf(hNoSvc).tpaGate.status === 'fail' && secOf(hNoSvc).tpaGate.reason === 'tpa_service_absent'
+      && !secOf(hNoSvc).tpaFactors && rowOf(hNoSvc, 'tpa_position').value.includes('计算失败'));
+    // ② service 命中：assessed hit → primary=tpa + tpaFactors 快照（TPAPre_ 键兼容）
+    const tpaHit = evaluateTpaGate({ lines: DEFAULT_LINES, score: 1.2, ratio: null, ratioInfinite: false, gmgnExempt: false, holdersAnalyzed: 5, topHoldersSummary: [], zhuang: {}, asOfMs: T0 });
+    const hHit = mkEng({ ticks: normalTicks, inject: { eng: { _tpaGateService: { evaluate: async () => tpaHit } } } });
+    const gHit = await run(hHit, { tpaCheck: 'active' });
+    check('D1t2 激活+命中：primary=tpa_gate_low_score / tpaGate assessed / 后三门 not_reached / 门行拦',
+      [gHit.pass, gHit.primary, secOf(hHit).tpaGate.status, secOf(hHit).tpaGate.pass, secOf(hHit).actFrontGate.status,
+        secOf(hHit).cheatCheck.status, secOf(hHit).buyPoint.status, rowOf(hHit, 'tpa_position').blocked],
+      [false, { gate: 'tpa', code: 'tpa_gate_low_score' }, 'assessed', false, 'not_reached', 'not_reached', 'not_reached', true]);
+    ok('D1t3 命中时 tpaFactors 快照落 metadata（TPAPre_ 键兼容 + TPAAnalyzed=1）',
+      secOf(hHit).tpaFactors && secOf(hHit).tpaFactors.TPAPre_tokenScore === 1.2
+      && secOf(hHit).tpaFactors.TPAAnalyzed === 1 && secOf(hHit).tpaFactors.TPAPre_retention === null);
+    // ③ service 数据不足：insufficient_data → fail-open（pass:true，不拦）
+    const hIns = mkEng({ ticks: normalTicks, inject: { eng: { _tpaGateService: { evaluate: async () => ({ status: 'insufficient_data', reason: 'no_positive_holders', lines: DEFAULT_LINES }) } } } });
+    const gIns = await run(hIns, { tpaCheck: 'active' });
+    ok('D1t4 激活+数据不足：fail-open 放行（tpaGate=insufficient_data pass:true，不拦）',
+      gIns.pass === true && secOf(hIns).tpaGate.status === 'insufficient_data' && secOf(hIns).tpaGate.pass === true);
+  }
 
   // ── D2 因子门拒：后三门恒算留痕（not_reached + computed），终态 factor_gate_* ──
   const h2 = mkEng({ ticks: normalTicks.concat([0, 1, 2, 3].map((i) => prow(60 + i, 'sell', 0.3, 1.0e-8, { wallet: 700 + i, block: 1002, li: i }))) });
