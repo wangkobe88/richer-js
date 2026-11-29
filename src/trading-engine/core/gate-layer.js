@@ -209,7 +209,7 @@ function decideGateLayer(input) {
     tpaGate = { status: 'policy_pass', policy: 'tpaCheck:skip' };
   } else if (tpa && tpa.status === 'assessed') {
     tpaGate = {
-      status: 'assessed', pass: tpa.pass === true, code: tpa.code ?? null,
+      status: 'assessed', pass: tpa.pass === true, hit: tpa.hit === true, code: tpa.code ?? null,
       score: tpa.score ?? null, ratio: tpa.ratio ?? null, ratioInfinite: !!tpa.ratioInfinite,
       zhuangScore: tpa.zhuangScore ?? null, retailScore: tpa.retailScore ?? null,
       newWalletScore: tpa.newWalletScore ?? null, neutralScore: tpa.neutralScore ?? null,

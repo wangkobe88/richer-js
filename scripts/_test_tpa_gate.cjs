@@ -374,6 +374,7 @@ console.log('\nE. 门层集成形状');
     assert.deepStrictEqual(dec.primary, { gate: 'tpa', code: 'tpa_gate_low_score' });
     assert.strictEqual(dec.sections.tpaGate.status, 'assessed');
     assert.strictEqual(dec.sections.tpaGate.pass, false);
+    assert.strictEqual(dec.sections.tpaGate.hit, true); // 段内 hit 键在场（DB 过滤/展示依赖）
     assert.strictEqual(dec.sections.actFrontGate.status, 'not_reached'); // 后门未到达
     assert.strictEqual(dec.sections.factorCheck.gates.some((g) => g.id === 'tpa_position' && g.blocked === true), true);
   });
