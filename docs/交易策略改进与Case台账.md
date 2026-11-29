@@ -3017,7 +3017,9 @@ N=15 依据=粗筛 579 executed 信号 riseLegSec 分布〔0-5 桶 49 票/5-10 1
 
 **factorSellFilter T257 豁免签名**（用户裁定「不受 famous/聪明钱 买入影响」）：触发腿 condition 引用 fallLegSec → famousHold/smartHold 状态臂不拦（famous 180s 内大买/在场持仓都不能留住已死趋势）；machineHold/recoveryHold/pumpArmHold 不受豁免（裁定范围=famous+smart）；info 留痕 `downtrendJurisdiction`；签名走 legConditionText 双形状兼容（AST/条件文本）。
 
-**单测**：`_test_uptrend_cognition_factors.cjs` D 段（下跌中/上涨中/dir=0 整体下跌早期/浅回撤不成腿/点数不足/探针白名单）；`_test_factor_sell_filter.cjs` T257a~e（豁免放行/无签名对照照拦/machine·recovery 不受豁免/AST 双形状）；`_test_fourmeme_fa_factors.cjs` ADDED_KEYS +2。
+**T257b 全腿豁免（2026-11-29 用户裁定 B「趋势确认时全腿豁免」，案源 c859cf6c 0x1ecae339…7777）**：P11 峰值回撤保护腿 10:37:26 pp=-10.6 触发卖出，被 smartHold 拦（smart 9s 前在 chg5 −17% 急跌中抄底=接飞刀；此时 fallLegSec=9 未到 15s 线，P11 又无 fallLegSec 签名 → `downtrendJurisdiction:false`）；8s 后 trendLostSell 达标（fallSec 17/depth 23.2%）成交，但 pp 已 −22.8——晚卖 8s 多亏 12pp。用户裁定：趋势确认（fallLegSec≥15 ∧ fallLegDepthPct≥12，与包内腿同线）∧ 亏损段（pp≤0）→ **无签名腿（峰值保护/止损域等）的 famous/smart 状态臂同样不拦**——「下跌趋势确认的亏损票，smart/famous 的买入（含接飞刀）不为卖出背书」。null fail-closed 于豁免（fall 键/pp 缺席照拦）；腿签名豁免与 pp 无关照旧；machine/recovery/pump 照拦。info 留痕 +`downtrendConfirmedExempt`/`fallLegSec`/`fallLegDepthPct` 三键。⚠本豁免救不了 10:37:26 那一笔本身（拦截时 fallSec=9<15）——覆盖的是「趋势已确认但触发腿无签名」的形状。线值常量 `DOWNTREND_CONFIRM_SEC/DEPTH_PCT` 在 factor-sell-filter.js，与包内 trendLostSell 线须同改。
+
+**单测**：`_test_uptrend_cognition_factors.cjs` D 段（下跌中/上涨中/dir=0 整体下跌早期/浅回撤不成腿/点数不足/探针白名单）；`_test_factor_sell_filter.cjs` T257a~e（豁免放行/无签名对照照拦/machine·recovery 不受豁免/AST 双形状）+T257f~o（全腿豁免放行/14.9·11.9·pp+0.01 三边界照拦/pp=0 恰值豁免/null fail-closed/smart 臂+状态臂同豁免/machine·recovery 不受豁免/info 留痕/管辖外留痕）；`_test_fourmeme_fa_factors.cjs` ADDED_KEYS +2。
 
 **引擎 A/B（t257-trendlost-sell=6328938b vs t256 版 d7c4878f）**：423 票/42.3%/+8.3413B/**9.86%** vs 416 票/51.4%/+9.0970B/10.93%——**−0.756B / −1.07pt / 胜率 −9.1pt**：15s/8% 太松，trendLostSell **210 次全成交**（近半票被卖），同票对比变差 57 票 −4.54 vs 变好 130 票 +4.21。**线扫描（fire 时刻两键×票级盈亏差）**：depth 单线 8 线净 −0.60〔8% 是正常回调噪音区〕、**12 线=甜点净 +0.74**（获益 75 次 +1.99/伤害 39 次 −1.24）、15 线 +0.54；**sec 线全负**（≥30/45/60 净 −1.45/−0.51/−0.32）——长下跌腿=赢家洗盘形状，深度才是趋势断裂判据、时间不是。**用户裁定「15s/8% 对卖出肯定是不行的」→ 修正：depth 8→12、sec 15 不动（v68）**。
 

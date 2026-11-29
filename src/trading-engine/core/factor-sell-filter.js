@@ -129,6 +129,15 @@ const { STALL_SIGNATURE_FACTOR } = require('./stall-sell-leg');
 const MM_LOSS_BROKEN_GAP64_PCT = 75;
 const MM_LOSS_BROKEN_IDLE_SEC = 55;
 
+/** T257b 下跌趋势确认全腿豁免线（2026-11-29 用户裁定 B「趋势确认时全腿豁免」，
+ * 案源 c859cf6c 0x1ecae339…7777：P11 峰值回撤保护腿 10:37:26 pp=-10.6 被 smartHold
+ * 拦——smart 9s 前急跌（chg5 -17%）中抄底、趋势尚未到 15s 线；8s 后 trendLostSell
+ * 达标成交但 pp 已 -22.8，晚卖 8s 多亏 12pp）：fallLegSec/fallLegDepthPct 达
+ * trendLostSell 触发线（与包内腿同线——改线须同改包内腿）∧ 亏损段（pp≤0）→
+ * 任何卖腿的 famous/smart 状态臂均不拦。 */
+const DOWNTREND_CONFIRM_SEC = 15;
+const DOWNTREND_CONFIRM_DEPTH_PCT = 12;
+
 /** famousHold/smartHold 默认阈值（T137 研究线 180s + T157 D 修释放线 0.4；T211
  * 管辖线 100→50（2026-11-22，案源 bt-v179 0x4509…7777 pp=92.8 smart 1s 前大买
  * 0.33B 照卖——差 7.2 点被 T157c 100 线放走）；配置可覆盖） */
@@ -515,11 +524,26 @@ function judgeFactorSellFilter(config, factors, leg) {
     // 键）→ famous/smart 状态臂不拦——「一旦失去上涨趋势立即卖掉」不为大户在场
     // 背书（famous 180s 内大买/SMART 接货都不能留住已死趋势）。machineHold/
     // recoveryHold/pumpArmHold 不受本豁免（用户裁定范围=famous+smart）。
-    const downtrendJurisdiction = (() => {
+    // T257b 全腿豁免（2026-11-29 用户裁定 B「趋势确认时全腿豁免」，案源见常量
+    // 注释）：趋势已确认（fallLegSec≥15 ∧ fallLegDepthPct≥12）∧ 亏损段（pp≤0）
+    // → 无签名腿（峰值保护/止损域等）的 famous/smart 状态臂同样不拦——「下跌
+    // 趋势确认的亏损票，smart/famous 的买入（含急跌中接飞刀）不为卖出背书」。
+    // null fail-closed 于豁免：fall 键缺席/pp 缺席不豁免照常拦（豁免=放行卖出，
+    // 证据缺席不放宽拦截）。腿签名豁免（trendLostSell 腿自身）与 pp 无关照旧。
+    const fallSec = factors ? factors.fallLegSec : undefined;
+    const fallDepth = factors ? factors.fallLegDepthPct : undefined;
+    info.fallLegSec = fallSec ?? null;
+    info.fallLegDepthPct = fallDepth ?? null;
+    const downtrendLegSignature = (() => {
         const condText = legConditionText(leg);
         return !!(condText && condText.includes('fallLegSec'));
     })();
+    const downtrendConfirmedExempt = typeof pp === 'number' && Number.isFinite(pp) && pp <= 0
+        && typeof fallSec === 'number' && Number.isFinite(fallSec) && fallSec >= DOWNTREND_CONFIRM_SEC
+        && typeof fallDepth === 'number' && Number.isFinite(fallDepth) && fallDepth >= DOWNTREND_CONFIRM_DEPTH_PCT;
+    const downtrendJurisdiction = downtrendLegSignature || downtrendConfirmedExempt;
     info.downtrendJurisdiction = downtrendJurisdiction;
+    info.downtrendConfirmedExempt = downtrendConfirmedExempt;
     let recoveryHit = false;
     if (rh && rh.enabled && !info.stallArmJurisdiction) {
         // T233：stall 断流卖腿不享 recoveryHold 拦截——recoveryHold 三键
@@ -626,6 +650,8 @@ module.exports = {
     MACHINE_HOLD_DEFAULTS,
     RECOVERY_HOLD_DEFAULTS,
     PUMP_ARM_SIGNATURE_FACTOR,
+    DOWNTREND_CONFIRM_SEC,
+    DOWNTREND_CONFIRM_DEPTH_PCT,
     normalizeFactorSellFilterConfig,
     judgeFactorSellFilter,
 };

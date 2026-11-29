@@ -749,4 +749,52 @@ const CFG = normalizeFactorSellFilterConfig({ enabled: true }).normalized;
     ok(gAst.blocked === false, 'T257e AST leg 经 conditionText 签名命中豁免');
 }
 
+// ═══════════════ T257b 下跌趋势确认全腿豁免（2026-11-29 用户裁定 B「趋势确认时
+// 全腿豁免」，案源 c859cf6c 0x1ecae339…7777：P11 峰值回撤保护腿 10:37:26 pp=-10.6
+// 被 smartHold 拦〔smart 9s 前急跌中抄底、fallSec=9 未到 15s 线〕，8s 后趋势腿成交
+// 但 pp 已 -22.8，晚卖多亏 12pp）═══════════════
+// 无签名腿 + 趋势确认（fallLegSec≥15 ∧ fallLegDepthPct≥12）∧ 亏损段（pp≤0）→
+// famous/smart 状态臂不拦（时间窗臂+状态臂同豁免）；线值边界/null 语义：
+// fall 键缺席/pp 缺席 fail-closed 照拦；machineHold/recoveryHold 不受豁免。
+{
+    const OTHER = { id: 'peakProtectP11', name: 'P11 峰值回撤保护', condition: 'peakProfitPct >= 10 AND drawdownFromHighestSinceLastBuy <= -25' };
+    const base = { sinceLastFamousBigBuySec: 60, recentFamousSellBnb: 0, sinceLastSmartBigBuySec: 114, recentSmartSellBnb: 0, currentVsLaunchPct: 30, profitPercent: -15 };
+    const conf = { ...base, fallLegSec: 15, fallLegDepthPct: 12 };
+    const g = judgeFactorSellFilter(CFG, { ...conf }, OTHER);
+    ok(g.blocked === false && g.info.downtrendJurisdiction === true && g.info.downtrendConfirmedExempt === true,
+        'T257f 无签名腿+趋势确认(15/12)+亏损 → 全腿豁免放行（info 带确认豁免键）');
+    // 线值边界：任一腿差 0.1 → 照拦
+    ok(judgeFactorSellFilter(CFG, { ...conf, fallLegSec: 14.9 }, OTHER).rule === 'famous_hold',
+        'T257g fallLegSec 14.9 → 不豁免 famous_hold 照拦');
+    ok(judgeFactorSellFilter(CFG, { ...conf, fallLegDepthPct: 11.9 }, OTHER).rule === 'famous_hold',
+        'T257h fallLegDepthPct 11.9 → 不豁免 famous_hold 照拦');
+    // 亏损段边界：pp=0.01（浮盈）→ 不豁免
+    ok(judgeFactorSellFilter(CFG, { ...conf, profitPercent: 0.01 }, OTHER).rule === 'famous_hold',
+        'T257i pp +0.01 非亏损段 → 不豁免照拦');
+    // pp=0 恰值=亏损段（≤0）→ 豁免
+    ok(judgeFactorSellFilter(CFG, { ...conf, profitPercent: 0 }, OTHER).blocked === false,
+        'T257i2 pp=0 恰值亏损段 → 豁免');
+    // null fail-closed：fall 键缺席不豁免
+    ok(judgeFactorSellFilter(CFG, { ...base }, OTHER).rule === 'famous_hold',
+        'T257j fall 键 null → 不豁免照拦');
+    // smart 臂同豁免（famous 缺席、smart 在窗）
+    const gSmart = judgeFactorSellFilter(CFG, { sinceLastSmartBigBuySec: 60, recentSmartSellBnb: 0, currentVsLaunchPct: 30, profitPercent: -15, fallLegSec: 15, fallLegDepthPct: 12 }, OTHER);
+    ok(gSmart.blocked === false, 'T257k smart 臂同豁免');
+    // 状态臂（T227d/T228 形状）同豁免：smart 持仓+新入场在窗也不拦
+    const gState = judgeFactorSellFilter(CFG, { currentVsLaunchPct: 30, profitPercent: -15, fallLegSec: 15, fallLegDepthPct: 12, smartCopyWalletCircPct: 2.5, sinceLastSmartAnyBuySec: 50 });
+    ok(gState.blocked === false, 'T257k2 smart 状态臂形状同样被豁免（anyBuy 50s 在窗也不拦）');
+    // machineHold/recoveryHold 不受豁免
+    ok(judgeFactorSellFilter(CFG, { ...conf, machineNetBuy180: 0.3, chg30Pct: -2 }, OTHER).rule === 'machine_hold',
+        'T257l machineHold 不受豁免照拦');
+    ok(judgeFactorSellFilter(CFG, { ...conf, peakProfitPct: 90, chg5Pct: 2 }, OTHER).rule === 'recovery_hold',
+        'T257m recoveryHold 不受豁免照拦');
+    // info 留痕：fall 两判据键透传（信号页对拍）
+    ok(g.info.fallLegSec === 15 && g.info.fallLegDepthPct === 12,
+        'T257n info 带 fallLegSec/fallLegDepthPct 判据键');
+    // 管辖门外（curVs<10 ∧ pp<50 ∧ 非 pump）提前 return——确认豁免键照样留痕
+    const gOut = judgeFactorSellFilter(CFG, { ...conf, currentVsLaunchPct: 5, sinceLastFamousBigBuySec: 60, recentFamousSellBnb: 0, sinceLastSmartBigBuySec: null }, OTHER);
+    ok(gOut.blocked === false && gOut.info.downtrendJurisdiction === true,
+        'T257o 不管辖提前 return 也带豁免键（信号页留痕）');
+}
+
 console.log(`✅ _test_factor_sell_filter 全部 ${passed} 断言通过`);
