@@ -4419,14 +4419,18 @@ class FourMemeFactorAggregator extends EventEmitter {
                 if (legDur > 0) {
                     out.legMaxGapSec = parseFloat((maxGap / 1000).toFixed(2));
                     out.legGapRatioPct = parseFloat((maxGap / legDur * 100).toFixed(2));
-                    const gapStart = blkArr[gapIdx - 1].t;
-                    let pre = 0, post = 0;
-                    for (const b of blkArr) {
-                        if (b.t <= gapStart) pre += b.buyBnb; else post += b.buyBnb;
+                    // gapIdx<1=最大间隔为 0（相邻块同时间戳）——无分界可言，前/后买额
+                    // 保持缺省（0/0、比值 null）不越界
+                    if (gapIdx >= 1) {
+                        const gapStart = blkArr[gapIdx - 1].t;
+                        let pre = 0, post = 0;
+                        for (const b of blkArr) {
+                            if (b.t <= gapStart) pre += b.buyBnb; else post += b.buyBnb;
+                        }
+                        out.legPreGapBuyBnb = parseFloat(pre.toFixed(4));
+                        out.legPostGapBuyBnb = parseFloat(post.toFixed(4));
+                        out.legPrePostBuyRatioPct = post > 0 ? parseFloat((pre / post * 100).toFixed(2)) : null;
                     }
-                    out.legPreGapBuyBnb = parseFloat(pre.toFixed(4));
-                    out.legPostGapBuyBnb = parseFloat(post.toFixed(4));
-                    out.legPrePostBuyRatioPct = post > 0 ? parseFloat((pre / post * 100).toFixed(2)) : null;
                 }
             }
         }

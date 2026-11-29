@@ -79,6 +79,14 @@ console.log('A. FA 四键写点口径（ab53 形状：前买大→96s 空窗→�
     const f3 = fa3.buildFactorMap('0xtoken', T0 + 3000);
     check('A3 下跌中无上涨腿：sec/ratio null、pre/post 0',
         () => assert.deepStrictEqual(keys(f3), { sec: null, ratio: null, pre: 0, post: 0, rr: null }));
+    // A4 相邻块同时间戳（BSC 秒级块时）：最大间隔 0 → 不越界、sec=0/ratio=0、前后保持缺省
+    const fa4 = newFA();
+    fa4.processTick(mkTick({ sender_address: '0xb1', trade_type: 'buy', bnb_amount: 0.3, block_number: 100, timestamp: T0 + 1000, price_bnb: 0.000001 }));
+    fa4.processTick(mkTick({ sender_address: '0xb2', trade_type: 'buy', bnb_amount: 0.3, block_number: 101, timestamp: T0 + 1000, price_bnb: 0.00000105 }));
+    fa4.processTick(mkTick({ sender_address: '0xb3', trade_type: 'buy', bnb_amount: 0.3, block_number: 102, timestamp: T0 + 2000, price_bnb: 0.0000011 }));
+    const f4 = fa4.buildFactorMap('0xtoken', T0 + 2000);
+    check('A4 同时间戳相邻块：sec=0、ratio=0、pre/post=0（无分界不越界）',
+        () => assert.deepStrictEqual(keys(f4), { sec: 0, ratio: 0, pre: 0, post: 0, rr: null }));
 }
 
 console.log('B. 门串语义（45s/75%/1.5× 边界）');
