@@ -2322,10 +2322,11 @@ class FourMemeFactorAggregator extends EventEmitter {
                 const _bb = state._blockBuyAgg.get(blockNumber);
                 if (_bb) {
                     _bb.b += tokenAmount;
+                    _bb.bnbB = (_bb.bnbB || 0) + bnbAmount; // T259b 空窗分界形状（块级买额 BNB）
                     if (walletAddr) _bb.wallets.add(walletAddr);
                 } else {
                     state._blockBuyAgg.set(blockNumber, {
-                        t: tick.timestamp, b: tokenAmount,
+                        t: tick.timestamp, b: tokenAmount, bnbB: bnbAmount,
                         wallets: new Set(walletAddr ? [walletAddr] : []),
                     });
                 }
@@ -4214,6 +4215,13 @@ class FourMemeFactorAggregator extends EventEmitter {
             // 当前下跌腿自最近确认高点累计跌幅 %（正数；无腿=null 缺证据 fail-closed）
             fallLegSec: null,
             fallLegDepthPct: null,
+            // T259b 空窗分界形状四键（2026-11-29 用户裁定「落 45s/75%/1.5×」）：
+            // 腿内最大块间空窗秒/占腿时长%/空窗前段买额/后段买额（块<2 → 前两键
+            // null fail-closed；前后买额 0 有证据零值）
+            legMaxGapSec: null,
+            legGapRatioPct: null,
+            legPreGapBuyBnb: 0,
+            legPostGapBuyBnb: 0,
         };
         if (arr.length < 2 || sw.lastDir === null) {
             // 回调族=drawdown 写点累计（与 zigzag 无关）：点数不足时仍有证据零值
@@ -4383,6 +4391,39 @@ class FourMemeFactorAggregator extends EventEmitter {
                 }
                 if (maxBlkRise !== null) {
                     out.tradedBlkConcPct = parseFloat((maxBlkRise / out.riseLegAmplPct * 100).toFixed(2));
+                }
+            }
+        }
+        // T259b 空窗分界形状四键（2026-11-29 用户三步裁定「落 45s/75%/1.5×」语义：
+        //   前期上涨后停滞、后期微涨突破到买点——临近买点已无动量、涨幅主体在前期、
+        //   盘面异常）：原料=_blockBuyAgg（全史块聚合 {t,bnbB}，无保留窗问题）。
+        //   腿内块<2 → sec/ratio null（fail-closed 不触发）；前后买额 0 有证据零值。
+        if (legStart) {
+            const legStartTs = legStart.ts;
+            const blkArr = [];
+            for (const [, bb] of state._blockBuyAgg) {
+                if (typeof bb.t === 'number' && bb.t >= legStartTs - 1 && bb.t <= now) {
+                    blkArr.push({ t: bb.t, buyBnb: bb.bnbB || 0 });
+                }
+            }
+            blkArr.sort((a, b) => a.t - b.t);
+            if (blkArr.length >= 2) {
+                let maxGap = 0, gapIdx = -1;
+                for (let i = 1; i < blkArr.length; i++) {
+                    const g = blkArr[i].t - blkArr[i - 1].t;
+                    if (g > maxGap) { maxGap = g; gapIdx = i; }
+                }
+                const legDur = now - legStartTs;
+                if (legDur > 0) {
+                    out.legMaxGapSec = parseFloat((maxGap / 1000).toFixed(2));
+                    out.legGapRatioPct = parseFloat((maxGap / legDur * 100).toFixed(2));
+                    const gapStart = blkArr[gapIdx - 1].t;
+                    let pre = 0, post = 0;
+                    for (const b of blkArr) {
+                        if (b.t <= gapStart) pre += b.buyBnb; else post += b.buyBnb;
+                    }
+                    out.legPreGapBuyBnb = parseFloat(pre.toFixed(4));
+                    out.legPostGapBuyBnb = parseFloat(post.toFixed(4));
                 }
             }
         }
@@ -6149,6 +6190,12 @@ class FourMemeFactorAggregator extends EventEmitter {
             // T259b 拆单撑盘带三键（2026-11-29）：90s 拆单买额/钱包数/占比——
             // 门 split_buy_mid（占比 [15,30)）原料；null=窗内无买 fail-closed
             splitBuyBnb90: activity.splitBuyBnb90,
+            // T259b 空窗分界形状四键（2026-11-29 用户裁定「落 45s/75%/1.5×」）：
+            // steady 腿条件子句原料；null=腿内块<2 fail-closed
+            legMaxGapSec: trendCog.legMaxGapSec,
+            legGapRatioPct: trendCog.legGapRatioPct,
+            legPreGapBuyBnb: trendCog.legPreGapBuyBnb,
+            legPostGapBuyBnb: trendCog.legPostGapBuyBnb,
             splitBuyWallets90: activity.splitBuyWallets90,
             splitBuySharePct90: activity.splitBuySharePct90,
             actTotalBnb300s: activity.actTotalBnb300s,

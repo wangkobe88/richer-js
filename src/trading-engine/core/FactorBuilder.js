@@ -112,6 +112,11 @@ function buildFactorValuesForTimeSeries(factorResults) {
     washWalletCount: factorResults.washWalletCount ?? null,
     // T259b 拆单撑盘带三键（2026-11-29）：90s 拆单买额/钱包数/占比——门 split_buy_mid 原料
     splitBuyBnb90: factorResults.splitBuyBnb90 ?? null,
+    // T259b 空窗分界形状四键（2026-11-29）：steady 腿条件子句原料
+    legMaxGapSec: factorResults.legMaxGapSec ?? null,
+    legGapRatioPct: factorResults.legGapRatioPct ?? null,
+    legPreGapBuyBnb: factorResults.legPreGapBuyBnb ?? null,
+    legPostGapBuyBnb: factorResults.legPostGapBuyBnb ?? null,
     splitBuyWallets90: factorResults.splitBuyWallets90 ?? null,
     splitBuySharePct90: factorResults.splitBuySharePct90 ?? null,
     // T257 下跌趋势认知两键（上涨腿镜像；卖腿「趋势丧失全清」原料）
