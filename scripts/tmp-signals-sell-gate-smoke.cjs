@@ -1,0 +1,267 @@
+// 冒烟：卖信号链路三层展示（SPT1/SG1，2026-11-29 用户裁定「卖出也制定一个 point Type，触发是触发，
+// point Type 分类是分类，门控是门控」）——stub 最小 DOM 加载真实 experiment_signals.js，构造卖信号
+// 样例调 createSignalCard，断言流水线 / ⓪类型卡 / 🛡卖出过滤门卡关键串在场。零 DB 零网络。
+// 夹具=真实后端产物（core/sell-gate-layer.judgeSellGateLayer 的输出，与引擎写入同形）；
+// 注册表=真实路由处理函数（strategy-library.routes 的 GET /sell-point-types）的响应。
+const fs = require('fs');
+const path = require('path');
+
+const src = fs.readFileSync(path.join(__dirname, '../src/web/static/js/experiment_signals.js'), 'utf8');
+
+// ── 最小浏览器环境 stub（与 tmp-signals-five-layer-smoke 同款：textContent/innerHTML getter-setter 联动，
+// _escapeHtml 靠它做转义）──
+function makeEl() {
+  let _html = '';
+  let _text = '';
+  const el = {
+    tagName: 'div', className: '', style: {},
+    classList: { add() {}, remove() {}, toggle() {}, contains: () => false },
+    dataset: {}, children: [],
+    get innerHTML() { return _html; },
+    set innerHTML(v) { _html = String(v); },
+    get textContent() { return _text; },
+    set textContent(v) { _text = String(v); if (_html === '') _html = _text; },
+    appendChild(c) { this.children.push(c); return c; },
+    removeChild() {}, insertBefore() {}, setAttribute() {}, getAttribute: () => null,
+    addEventListener() {}, removeEventListener() {},
+    querySelector: () => null, querySelectorAll: () => [],
+    getBoundingClientRect: () => ({ top: 0, left: 0, width: 100, height: 50 }),
+    closest: () => null, contains: () => false, focus() {}, click() {},
+  };
+  return el;
+}
+global.location = { pathname: '/experiment/test-exp/signals' };
+global.window = global;
+global.document = {
+  createElement: () => makeEl(),
+  getElementById: () => makeEl(),
+  querySelector: () => null,
+  querySelectorAll: () => [],
+  addEventListener(type, fn) { if (type === 'DOMContentLoaded') { try { fn(); } catch (e) { /* init 同步异常吞掉 */ } } },
+  removeEventListener() {},
+  body: makeEl(), documentElement: makeEl(),
+};
+global.navigator = { clipboard: { writeText: async () => {} } };
+global.Chart = function () { return { destroy() {}, update() {}, resize() {}, data: { datasets: [] }, options: {} }; };
+global.Chart.register = () => {};
+global.Chart.defaults = { plugins: { tooltip: {} }, scales: {} };
+let fetchImpl = async () => ({ ok: false, status: 500, json: async () => ({}) });
+global.fetch = (...a) => fetchImpl(...a);
+global.requestAnimationFrame = (fn) => setTimeout(fn, 0);
+global.localStorage = { getItem: () => null, setItem() {}, removeItem() {} };
+global.setInterval = () => 0; global.clearInterval = () => {};
+
+eval(src); // 尾部 window.experimentSignals = new ExperimentSignals()
+const inst = global.experimentSignals;
+if (!inst) { console.error('❌ 实例未创建'); process.exit(1); }
+
+let passed = 0, failed = 0;
+function ok(cond, label) {
+  if (cond) { passed++; console.log('  ✓ ' + label); }
+  else { failed++; console.error('  ❌ FAIL: ' + label); }
+}
+const count = (s, sub) => s.split(sub).length - 1;
+
+(async () => {
+  const Legacy = require(path.join(__dirname, '../src/trading-engine/core/factor-sell-filter.js'));
+  const SGL = require(path.join(__dirname, '../src/trading-engine/core/sell-gate-layer.js'));
+  const CFG = Legacy.normalizeFactorSellFilterConfig({ enabled: true }).normalized;
+
+  // ── 注册表：真实路由处理函数的响应（零网络）→ 再经页面自己的 loader 装进实例 ──
+  const routeJson = (() => {
+    const router = require(path.join(__dirname, '../src/web/routes/strategy-library.routes.js'));
+    const layer = router.stack.find((l) => l.route && l.route.path === '/sell-point-types' && l.route.methods.get);
+    if (!layer) throw new Error('路由 GET /sell-point-types 未注册');
+    let out = null;
+    layer.route.stack[0].handle({ query: { include: 'condition' } }, { status() { return this; }, json(x) { out = x; } });
+    return out;
+  })();
+  ok(routeJson && routeJson.success === true && routeJson.data.version === 'SPT1' && routeJson.data.types.length === 4
+    && routeJson.data.gates.length === 5,
+    'R1 路由 GET /sell-point-types：四类 + 五门注册表');
+
+  fetchImpl = async (url) => {
+    if (!String(url).includes('/api/strategy-library/sell-point-types')) return { ok: false, status: 500, json: async () => ({}) };
+    return { ok: true, status: 200, json: async () => routeJson };
+  };
+  await inst._loadSellPointTypeRegistry();
+  ok(inst._sellPointTypeRegistry && inst._sellPointTypeRegistry.version === 'SPT1'
+    && inst._sellPointTypeRegistry.byId.size === 4 && inst._sellPointTypeRegistry.gates.length === 5
+    && inst._sellPointTypeRegistryError === '',
+    'R2 页面 loader：注册表装进实例（version/byId/gates）');
+  ok(/await sellPointTypeRegistryLoaded;/.test(src) && /const sellPointTypeRegistryLoaded = this\._loadSellPointTypeRegistry\(\);/.test(src),
+    'R3 loadData 渲染信号前 await 卖出注册表（源码锁）');
+
+  // ── 样例工厂：与引擎写入同形的卖信号 metadata ──
+  const md = (factors, leg, cfg = CFG) => {
+    const r = SGL.judgeSellGateLayer(cfg, factors, leg);
+    return {
+      sellPointType: r.pointType, sellGateLayer: r.gateLayer,
+      strategyId: (leg && leg.id) || 'sell_3_7', strategyName: '卖出策略 P7',
+      price: 1e-8, profitPercent: factors.profitPercent ?? null,
+      execution_status: r.blocked ? 'blocked' : 'executed',
+      ...(r.blocked ? { execution_reason: `因子卖出过滤拦截（${r.rule}）`, factorSellFilter: r.info } : {}),
+    };
+  };
+  const mkSell = (m, extra = {}) => ({
+    id: 'sig-s', action: 'sell', signal_type: 'SELL',
+    signal_timestamp: '2026-11-29T08:00:00Z', token_symbol: 'TEST', token_address: '0xabc123',
+    executed: m.execution_status === 'executed', execution_status: m.execution_status,
+    strategy_name: m.strategyName, price: m.price, metadata: m, ...extra,
+  });
+  const render = (m, extra) => {
+    const card = inst.createSignalCard(mkSell(m, extra));
+    return card.innerHTML || '';
+  };
+  const LEGACY_BOX = ['🛡 famous HOLD 拦截:', '🧠 聪明钱 HOLD 拦截:', '🤖 机器钱包 HOLD 拦截:', '🛡 因子卖出过滤拦截:'];
+  const noLegacyBox = (h) => LEGACY_BOX.every((s) => !h.includes(s));
+  // 汇总行预期从夹具的真实 summary 推导（不手抄数字）；夹具数值本身另行断言
+  const sumLine = (m) => `共 ${m.sellGateLayer.summary.total} 门 · 本信号激活 ${m.sellGateLayer.summary.activated}`
+    + ` · 命中 ${m.sellGateLayer.summary.hit}${m.sellGateLayer.summary.exempt > 0 ? ` · 豁免 ${m.sellGateLayer.summary.exempt}` : ''}`
+    + ` · 拦 ${m.sellGateLayer.summary.blocked}`;
+  const sumIs = (m, a, h, b) => m.sellGateLayer.summary.total === 5 && m.sellGateLayer.summary.activated === a
+    && m.sellGateLayer.summary.hit === h && m.sellGateLayer.summary.blocked === b;
+
+  // S1 成交放行（大幅盈利状态；famous 超窗未入场 → 五门全激活全通过）
+  {
+    const m = md({ profitPercent: 105, currentVsLaunchPct: 60, sinceLastFamousBigBuySec: 200, recentFamousSellBnb: 0 }, null);
+    m.tradeResult = { trade: { success: true, inputAmount: 1000, outputAmount: 0.012, unitPrice: 1.2e-8 } };
+    const h = render(m);
+    ok(m.sellGateLayer.pass === true && m.sellPointType.type === 'big_profit' && sumIs(m, 5, 0, 0), 'S1 夹具：大幅盈利状态 · 五门激活 · 命中 0 · 拦 0');
+    ok(h.includes('卖信号链路（三层）') && h.includes('① 卖出触发 · 条件成立') && h.includes('② 判断层 · 大幅盈利状态')
+      && h.includes('③ 卖出过滤门 · 放行（激活 5 门）') && h.includes('④ 执行 · 已卖出'),
+      'S1 成交放行：三层流水线（卖出触发 → 判断层·大幅盈利状态 → 卖出过滤门·放行 → 执行·已卖出）');
+    ok(h.includes('🛡 卖出过滤门') && h.includes('✅ 放行') && h.includes(sumLine(m))
+      && count(h, '✓ 通过') === 5 && !h.includes('🚫 拦'),
+      'S1 门卡：汇总行 + 五行全 ✓ 通过（激活且未命中）+ 无拦');
+    ok(h.includes('🧭 判断层 · 卖出点位类型') && h.includes('卖出类型判据:')
+      && h.includes('break-all">profitPercent >= 50</code>')
+      && h.includes('famous 在场不卖 ✓') && h.includes('聪明钱在场不卖 ✓') && h.includes('机器回调吸筹不卖 ✓')
+      && h.includes('低位回涨（买点）不卖 ✓') && h.includes('泵失衡臂默认拦截 ✓'),
+      'S1 ⓪类型卡：大幅盈利状态 + 五门激活 chips + 注册表判据全文');
+    ok(h.includes('profitPercent = 105.00 >= 50') && noLegacyBox(h) && h.includes('✅ 已执行'),
+      'S1 判据因子 chip（值取分类快照）在场；旧拦截明细盒不渲染');
+    ok(h.includes('浮盈</span><span class="font-mono font-semibold">105%</span>')
+      && h.includes('现价较发行价</span><span class="font-mono font-semibold">60%</span>'),
+      'S1b 门行值列：证据串按「 · 」拆成「键 值」紧凑 chip（真实浏览器里整串塞一列会折成多行）');
+  }
+
+  // S2 被拦（famous 在场）——blocked 行
+  {
+    const m = md({ profitPercent: 105, sinceLastFamousBigBuySec: 42, recentFamousSellBnb: 0.287 }, null);
+    const h = render(m);
+    ok(m.execution_status === 'blocked' && m.sellGateLayer.pass === false && m.sellGateLayer.primary.code === 'famous_hold'
+      && sumIs(m, 5, 1, 1),
+      'S2 夹具：被拦行 · 主拦门 famous_hold · 命中 1 · 拦 1');
+    ok(h.includes('③ 卖出过滤门 · 拦 famous_hold') && h.includes('🚫 拦 famous_hold')
+      && h.includes('④ 执行 · 未卖出') && h.includes('🛡 被 famous_hold 拦截'),
+      'S2 被拦：③ 拦 famous_hold + 执行·未卖出 + 块头徽章「被 famous_hold 拦截」');
+    ok(count(h, '🚫 拦') === 2 && h.includes(sumLine(m)) && noLegacyBox(h),
+      'S2 门卡：famous 行 🚫 拦 + 卡头「🚫 拦 famous_hold」徽章（其余四门照算 ✓）；旧拦截明细盒让位给门卡');
+  }
+
+  // S3 命中·未激活（用户例：非盈利期不激活 famous/聪明钱门）
+  {
+    const h = render(md({ profitPercent: 10, currentVsLaunchPct: 5, sinceLastFamousBigBuySec: 5, recentFamousSellBnb: 0 }, null),
+      { executed: true });
+    ok(h.includes('② 判断层 · 小幅盈利·贴近发行价（刚回本）') && h.includes('③ 卖出过滤门 · 放行（激活 2 门）')
+      && h.includes('break-all">profitPercent >= 0</code>'),
+      'S3 刚回本类型：流水线标类型 + 判据 profitPercent >= 0 + 仅激活 2 门');
+    ok(h.includes('命中·未激活') && h.includes('famous 在场不卖 ✗') && h.includes('聪明钱在场不卖 ✗')
+      && h.includes('低位回涨（买点）不卖 ✓') && h.includes('本类型未激活该门') && !h.includes('🚫 拦'),
+      'S3 famous 在场证据成立但门未激活 → 命中·未激活（悬浮注明「本类型未激活该门」），照常放行');
+  }
+
+  // S4 豁免行（T246 做市亏损形态失去）
+  {
+    const m4 = md({ boughtByPointType: 'market_maker_rhythm_pit', profitPercent: -64.09, idleSecSinceLastSubstantialTick: 90,
+      currentVsLaunchPct: 30, sinceLastFamousBigBuySec: 5, recentFamousSellBnb: 0 }, null);
+    const h = render(m4, { executed: true });
+    ok(h.includes('② 判断层 · 已拉离发行价·未达大幅盈利') && h.includes('⏭ 豁免') && h.includes('做市亏损形态失去（T246）')
+      && h.includes('豁免：做市亏损形态失去（T246）') && h.includes('③ 卖出过滤门 · 放行'),
+      'S4 T246 帧：已拉离发行价类型（门激活）但被做市亏损形态失去豁免 → ⏭ 豁免 + 豁免原因');
+    ok(m4.sellGateLayer.summary.exempt === 1 && h.includes('命中 0 · 豁免 1 · 拦 0'),
+      'S4b 汇总行单列豁免数（命中 0 · 豁免 1——本帧 famous 在场证据成立但被豁免；「命中」恒指若激活则会拦）');
+  }
+
+  // S5 断流腿：T233 触发腿特例留痕
+  {
+    const stallLeg = { id: 'sell_0_0', conditionText: 'idleSecSinceLastSubstantialTick >= 90 AND currentVsLaunchPct <= 10' };
+    const m = md({ profitPercent: 20.25, peakProfitPct: 118, currentVsLaunchPct: 5, chg5Pct: 3, idleSecSinceLastSubstantialTick: 93.4 }, stallLeg);
+    m.stallClose = { stalledSec: 93, tier: 'almost', effectiveSec: 90 };
+    const h = render(m, { executed: true });
+    ok(h.includes('T233 断流腿：不受本门管') && h.includes('断流: 93s') && h.includes('触发腿 <code>sell_0_0</code>')
+      && h.includes('③ 卖出过滤门 · 放行'),
+      'S5 断流腿：低位回涨门行留痕 T233 特例，流水线标触发腿，断流上下文照常');
+  }
+
+  // S6 硬出口（引擎级止损合成腿，不过门）
+  {
+    const h = render({ strategyId: 'stopLossTime', strategyName: '止损(时间)', price: 1e-8, profitPercent: -12, execution_status: 'executed' },
+      { executed: true });
+    ok(h.includes('🚪 硬出口卖出') && h.includes('触发 · 引擎级时间止损') && h.includes('卖出过滤门 · 不经过') && h.includes('🚪 硬出口')
+      && h.includes('④ 执行 · 已卖出'),
+      'S6 硬出口：触发 → 卖出过滤门·不经过 → 执行；块头徽章「硬出口」');
+    ok(!h.includes('🛡 卖出过滤门') && !h.includes('卖信号链路（三层）') && !h.includes('判断层 · 卖出点位类型'),
+      'S6 硬出口不出三层流水线 / 类型卡 / 门卡');
+    // 门层留痕在场=确实过了门——留痕优先，不按硬出口展示（合成腿从不过门、恒无留痕；此处为优先级锁）
+    const both = render(md({ profitPercent: 10 }, { id: 'stopLossTime', name: '时间止损' }), { executed: true });
+    ok(both.includes('卖信号链路（三层）') && !both.includes('硬出口卖出') && both.includes('🛡 卖出过滤门'),
+      'S6b 门层留痕在场时不按硬出口展示（留痕=确实过了门）');
+  }
+
+  // S7 历史行（无 sellGateLayer 的旧拦截行）：原渲染一字不动
+  {
+    const h = render({ strategyId: 'sell_3_7', strategyName: '卖出策略 P7', price: 1e-8, profitPercent: 105, execution_status: 'blocked',
+      execution_reason: '因子卖出过滤拦截（famous_hold）',
+      factorSellFilter: { sinceLastFamousBigBuySec: 42, recentFamousSellBnb: 0.287, smartHoldEnabled: true } });
+    ok(h.includes('🛡 famous HOLD 拦截:') && h.includes('📊 决策信息') && h.includes('🛡 已拦截'),
+      'S7 历史拦截行：旧拦截明细盒 + 旧徽章照常');
+    ok(!h.includes('🛡 卖出过滤门') && !h.includes('卖信号链路（三层）') && !h.includes('判断层 · 卖出点位类型'),
+      'S7 历史行不出新卡（无留痕段不冒充）');
+  }
+
+  // S8 兜底类型
+  {
+    const h = render(md({ profitPercent: -20, currentVsLaunchPct: 5 }, null), { executed: true });
+    ok(h.includes('② 判断层 · 浮亏·贴近或破发') && h.includes('兜底类型无判据表达式') && h.includes('③ 卖出过滤门 · 放行（激活 2 门）'),
+      'S8 浮亏兜底类型：无判据显式说明，仅低位回涨/泵失衡默认拦两门激活');
+  }
+
+  // S9 注册表未加载：类型卡显式提示，门卡仍完整（行自带 label/line）
+  {
+    const saved = inst._sellPointTypeRegistry;
+    inst._sellPointTypeRegistry = null;
+    inst._sellPointTypeRegistryError = 'HTTP 500';
+    let h = '';
+    let warn = '';
+    const origWarn = console.warn;
+    console.warn = (...a) => { warn += a.join(' '); };
+    try {
+      h = render(md({ profitPercent: 10, sinceLastFamousBigBuySec: 5, recentFamousSellBnb: 0 }, null), { executed: true });
+    } finally { console.warn = origWarn; }
+    ok(h.includes('⚠ 判据表达式不可展示：卖出点位类型注册表未加载（HTTP 500）') && h.includes('🛡 卖出过滤门')
+      && h.includes('famous 在场不卖') && h.includes('命中·未激活'),
+      'S9 注册表未加载：类型卡显式报因，门卡靠行自带文案照常渲染');
+    inst._sellPointTypeRegistry = saved;
+    inst._sellPointTypeRegistryError = '';
+    fetchImpl = async () => ({ ok: false, status: 500, json: async () => ({}) });
+    console.warn = () => {};
+    await inst._loadSellPointTypeRegistry();
+    console.warn = origWarn;
+    ok(inst._sellPointTypeRegistry === null && inst._sellPointTypeRegistryError === 'HTTP 500',
+      'S9b loader 失败不抛：落 _sellPointTypeRegistryError');
+  }
+
+  // S10 实验级阈值非缺省：类型卡注明
+  {
+    const cfg100 = Legacy.normalizeFactorSellFilterConfig({ enabled: true, famousHold: { minProfitPct: 100 } }).normalized;
+    const m = md({ profitPercent: 80, currentVsLaunchPct: 5, sinceLastFamousBigBuySec: 200, recentFamousSellBnb: 0 }, null, cfg100);
+    const h = render(m, { executed: true });
+    ok(m.sellPointType.type === 'break_even_near_launch' && h.includes('本实验阈值：大幅盈利线 浮盈 ≥100%'),
+      'S10 实验级阈值 100：pp=80 归刚回本类型，类型卡注明「本实验阈值」');
+  }
+
+  console.log(`\n${failed === 0 ? '✅' : '❌'} 卖信号链路三层展示冒烟：${passed} 通过 / ${failed} 失败`);
+  process.exit(failed === 0 ? 0 : 1);
+})().catch((e) => { console.error('冒烟执行异常', e); process.exit(2); });

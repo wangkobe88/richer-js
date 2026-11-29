@@ -1,7 +1,7 @@
 /**
  * 策略库 API 路由（策略库二期 / T202，2026-11-20）
  *
- * 八端点：GET list / GET module-versions / GET point-types / GET :id / POST / PUT :id（乐观并发
+ * 九端点：GET list / GET module-versions / GET point-types / GET sell-point-types / GET :id / POST / PUT :id（乐观并发
  * 409）/ DELETE :id / GET :id/usage。
  *
  * 条目 = 完整交易策略包（definition jsonb：buyLegs/sellLegs + stallClose +
@@ -10,7 +10,7 @@
  *
  * ⚠️ 表 RLS service_role-only——全部走 dbManager.getClient()（service key）。
  * ⚠️ GET /module-versions 必须注册在 GET /:id 之前（express 按注册序匹配，
- *    否则 'module-versions' 会被当作 :id 吞掉；/point-types 同理）。
+ *    否则 'module-versions' 会被当作 :id 吞掉；/point-types、/sell-point-types 同理）。
  */
 
 const express = require('express');
@@ -73,6 +73,47 @@ router.get('/point-types', async (req, res) => {
                 types: POINT_TYPES.map((t) => (withCondition
                     ? { id: t.id, label: t.label, active: t.active === true, condition: t.condition ?? null }
                     : { id: t.id, label: t.label, active: t.active === true })),
+            },
+        });
+    } catch (error) {
+        fail(res, error);
+    }
+});
+
+/**
+ * GET /api/strategy-library/sell-point-types
+ * 卖出点位类型注册表（代码注册表 sell-point-type-router 单一真相源；SPT1，2026-11-29 用户
+ * 裁定「卖出也制定一个 point Type，对卖出的信号进行分类，分类之后再对应不同的门控」）——
+ * 信号页卖信号⓪类型卡 / 🛡 卖出过滤门卡的数据源（页面硬编码会漂移）：
+ *   { version, types: [{id, label, active, policy, condition?}], gates, thresholds, labels }
+ * policy=该类型的门激活集（未列出的门=激活）；condition 仅 ?include=condition 时附（判据
+ * 原文按缺省阈值渲染；实验级 factorSellFilter.famousHold 覆盖阈值时信号留痕带 thresholds）；
+ * gates=卖出过滤门注册表（门 id → 名称 + policy 维度键）；labels=门行豁免/未激活原因码文案。
+ * ⚠ 字面路由须注册在 GET /:id 之前（否则被当作 :id 吞掉）。
+ */
+router.get('/sell-point-types', async (req, res) => {
+    try {
+        const {
+            SELL_POINT_TYPE_VERSION, SELL_POINT_TYPES, SELL_POINT_TYPE_DEFAULT_THRESHOLDS, sellPointTypeConditionText,
+        } = require('../../market-analysis/sell-point-type-router');
+        const {
+            SELL_GATE_CHAIN, SELL_GATES, SELL_GATE_EXEMPT_LABELS, SELL_GATE_OFFBY_LABELS,
+        } = require('../../trading-engine/core/sell-gate-layer');
+        const withCondition = String((req.query && req.query.include) || '').split(',').includes('condition');
+        res.json({
+            success: true,
+            data: {
+                version: SELL_POINT_TYPE_VERSION,
+                types: SELL_POINT_TYPES.map((t) => ({
+                    id: t.id,
+                    label: t.label,
+                    active: t.active === true,
+                    policy: { ...t.policy },
+                    ...(withCondition ? { condition: sellPointTypeConditionText(t) } : {}),
+                })),
+                gates: SELL_GATE_CHAIN.map((id) => ({ id, label: SELL_GATES[id].label, policyKey: SELL_GATES[id].policyKey })),
+                thresholds: { ...SELL_POINT_TYPE_DEFAULT_THRESHOLDS },
+                labels: { exempt: { ...SELL_GATE_EXEMPT_LABELS }, offBy: { ...SELL_GATE_OFFBY_LABELS } },
             },
         });
     } catch (error) {

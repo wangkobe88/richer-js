@@ -295,6 +295,59 @@ console.log('J. applyPackReference（策略包引用转换）');
   }
 }
 
+// M. SPT1 applySellPointTypes（2026-11-29 用户裁定「卖出也制定一个 point Type」；
+//    clone --sell-point-types <default|id,…>——T242 applyPointTypes 的卖出侧对应物）
+{
+  console.log('M. SPT1 applySellPointTypes：--sell-point-types 只激活列出的卖出类型');
+  const { applySellPointTypes } = require('./clone-experiment.cjs');
+  const { SELL_POINT_TYPES } = require('../src/market-analysis/sell-point-type-router');
+  const IDS = SELL_POINT_TYPES.map((t) => t.id);
+  {
+    const cfg = {}; const changes = [];
+    const a = applySellPointTypes(cfg, 'normal', changes);
+    ok('M1 只激活 normal → 全注册表布尔表（仅 normal true，其余显式 false）',
+      Object.keys(a).join(',') === IDS.join(',') && IDS.every((id) => a[id] === (id === 'normal')));
+    ok('M2 落 config.sellPointTypes.active + 留痕', cfg.sellPointTypes.active === a && changes.length === 1 && changes[0].includes('config.sellPointTypes.active='));
+  }
+  {
+    const cfg = {}; const changes = [];
+    const a = applySellPointTypes(cfg, ' normal , big_profit,big_profit ', changes);
+    ok('M3 多类型+空白+重复 id → normal/big_profit 激活，其余显式 false',
+      a.normal === true && a.big_profit === true && a.above_launch === false && a.break_even_near_launch === false);
+  }
+  {
+    const cfg = { sellPointTypes: { active: { normal: true } } }; const changes = [];
+    ok('M4 default → 剥段回落注册表缺省+留痕', applySellPointTypes(cfg, 'default', changes) === null && !('sellPointTypes' in cfg) && changes.length === 1);
+    const cfg2 = {}; const ch2 = [];
+    ok('M5 default 而基底无段 → 零改动', applySellPointTypes(cfg2, 'default', ch2) === null && ch2.length === 0 && !('sellPointTypes' in cfg2));
+  }
+  throwsWith('M6 未知卖出类型 throw（信息列可用 id）', () => applySellPointTypes({}, 'normal,nope', []), '未知卖出类型 nope');
+  throwsWith('M7 漏 normal throw', () => applySellPointTypes({}, 'big_profit', []), '必须包含 normal');
+  throwsWith('M8 空串 throw', () => applySellPointTypes({}, ' , ', []), '须为 default');
+  {
+    // 产物过引擎同口径校验（克隆阶段拦脏段；有效表=注册表每类型恰一键）
+    const { resolveSellPointTypeOverride, effectiveSellPointTypeActive } = require('../src/market-analysis/sell-point-type-router');
+    const cfg = {}; applySellPointTypes(cfg, 'big_profit,normal', []);
+    const eff = effectiveSellPointTypeActive(resolveSellPointTypeOverride(cfg.sellPointTypes));
+    ok('M9 产物过引擎覆盖校验（有效表=注册表每类型恰一键）',
+      IDS.every((id) => typeof eff[id] === 'boolean') && eff.big_profit === true && eff.normal === true && eff.above_launch === false);
+  }
+  {
+    const cfg = { strategyId: 'x', pointTypes: { active: {} }, backtest: { startTime: 'a', endTime: 'b' } };
+    const before = JSON.stringify(cfg);
+    applySellPointTypes(cfg, 'normal', []);
+    ok('M10 只动 sellPointTypes 段（买入 pointTypes 段与其余 config 原样）', JSON.stringify({ ...cfg, sellPointTypes: undefined }) === before);
+  }
+  {
+    const fs = require('fs');
+    const src = fs.readFileSync(path.join(__dirname, 'clone-experiment.cjs'), 'utf8');
+    ok('M11 源码锁：--sell-point-types 接线 + 覆盖段引擎同口径校验 + 可观测性输出',
+      /applySellPointTypes\(cfg, sellPointTypesArg, changes\)/.test(src)
+      && /resolveSellPointTypeOverride\(cfg\.sellPointTypes\)/.test(src)
+      && /卖出点位类型激活（实验级覆盖/.test(src));
+  }
+}
+
 console.log(`\n${'='.repeat(60)}`);
 console.log(`clone-experiment 转换链单测：${pass} 通过，${fail} 失败`);
 process.exit(fail ? 1 : 0);

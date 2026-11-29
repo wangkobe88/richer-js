@@ -532,7 +532,9 @@ async function main() {
         const evalLockIdx = src.indexOf("if (this._manualSellLocks.has(tokenAddress)) return { success: false, reason: '手动卖出锁定中（停止卖出）' };");
         ok(evalPathIdx > 0 && evalLockIdx > evalPathIdx && evalLockIdx < evalPathIdx + 600,
             '_evaluateSellPath 入口锁拦截（提前 return 不 touch 去抖器防 pending 积累）');
-        const emitIdx = src.indexOf('async _emitSellSignal(token, strategy, factors, tick)');
+        // SPT1/SG1：签名末尾多了可选参数 sellGate（卖出过滤门层留痕透传）——锁改前缀匹配
+        // （本锁锁的是签名之后的锁拦截，不是参数个数）
+        const emitIdx = src.indexOf('async _emitSellSignal(token, strategy, factors, tick');
         const emitLockIdx = src.indexOf('this._manualSellLocks.has(tokenAddress)', emitIdx);
         ok(emitIdx > 0 && emitLockIdx > emitIdx && emitLockIdx < emitIdx + 800,
             '_emitSellSignal 唯一卖漏斗锁拦截（策略卖腿/止损/毕业卖/去抖 fire 全经此）');

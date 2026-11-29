@@ -3096,3 +3096,36 @@ N=15 依据=粗筛 579 executed 信号 riseLegSec 分布〔0-5 桶 49 票/5-10 1
 **w1003 全局窗验证（t259-w1003-validate=e5663a32 vs bt-v336 基线）**：**391 票/41.9%/+15.1105B/收益率 19.32%** vs 基线 **525 票/41.7%/+15.406B/14.67%**——**收益率 +4.65pt 泛化兑现**（买得更少：391 vs 525 票、总花费大降使净额微降 −0.30B 下 ROI 大涨；胜率 41.7→41.9 持平）。今天全链（T253b~T259）在第二窗口成立。⚠23 行信号因 symbol>100 字符垃圾票插入失败（~1% 丢弃）。
 
 **余留**：entryCrashExit 引擎 A/B（包 v71 vs v69）跑中。
+
+## T260 卖出信号链路三层模型归位 + 卖出点位类型（SPT1）+ 卖出过滤门层（SG1）（架构案，2026-11-29 用户裁定；commit=本节所在提交）
+
+**用户原话（模型定义）**：「我们将买入环节，基本上确定为买入触发，point Type归类以及因子门过滤三个部分。卖出这一侧，我也想理顺一下，也更改为卖出触发，基于卖出因子的卖出信号过滤两个环节。其中，卖出信号过滤，也改为门控，不同的卖出触发条件，对应着不同的门控……这样，什么时候触发卖出，什么时候可能被挡住，将非常清楚。」→ **中途改向**（否决首版「卖腿直接挂门」方案）：「如果让不同的卖出因子表达式也就是触发信号，直接挂上卖出因子门，那么卖出因子门控就成了卖出策略的一部分需要放到策略实体中。这跟我们的理念不太符合。我想，是不是也给卖出也制定一个 point Type（也就是买入跟卖出信号都有各自的 pointType），对卖出的信号进行分类，分类之后再对应不同的门控。这样的好处，一个是实现方式跟买入完全对应，第二，也更清晰，触发是触发，point Type 分类是分类，门控是门控，这三层，可以分开优化。」
+
+**四条裁定（同日）**：① 门控配置不进策略实体——卖腿只管触发，不绑定类型、不配门；② **第一阶段纯重构·行为逐位等价**（T219 第二把尺与三条豁免原样转写，规则调整另走 A/B）；③ 初版卖出类型「最小切分四类」（桶线沿用现行管辖线 50% / +10%，不引入新线；以后按数据加桶、逐桶调门）；④ 卖出类型注册表**代码侧恒生效**（不做 `modules` 模块键——策略包零改动，避免「漏升包=静默换路径」）；实验级类型开关本轮做引擎层+克隆脚本，创建页勾选框下一轮。
+
+**现状症结（改前）**：「哪些门对哪个卖出信号生效」没有任何配置载体，全靠 `judgeFactorSellFilter` 里的隐式判据拼出——盈亏/价格尺（pp≥50 ∨ curVs≥10）、按条件串子串认腿三种签名（泵失衡臂 / 断流腿 / 下跌趋势腿）、三条信号态豁免；且只有**被拦**才落带判据的 SELL blocked 行，**放行成交的卖信号不带任何过滤信息**。
+
+**三层模型（现行概念口径，与买侧 T253 同构）**：① **卖出触发层**=卖腿 `condition`（策略包）→ ② **判断层**=`classifySellPointType` 用**同一份**卖出评估时刻因子表归类（`src/market-analysis/sell-point-type-router.js` `SPT1`，阶梯首匹配兜底末位：`big_profit` 大幅盈利状态 `profitPercent >= minProfitPct` / `above_launch` 已拉离发行价·未达大幅盈利 `currentVsLaunchPct >= almostLaunchPct` / `break_even_near_launch` 小幅盈利·贴近发行价〔刚回本〕`profitPercent >= 0` / `normal` 浮亏·贴近或破发；**类型 policy=本信号的门激活集**——前两类全门激活，后两类不激活 famous·聪明钱·机器三门；前两类并集=旧管辖范围，后两类=管辖外）→ ③ **卖出过滤门层**=`src/trading-engine/core/sell-gate-layer.js` `SG1`：**每个卖信号恒算全部 5 个门**（`pump_arm_hold` 泵失衡臂默认拦截 / `famous_hold` famous 在场不卖 / `smart_hold` 聪明钱在场不卖 / `machine_hold` 机器回调吸筹不卖 / `recovery_hold` 低位回涨〔买点〕不卖），门行三元组 `hit`/`activated`/`blocked`，`activated = 类型 policy 激活 ∧ 实验级开关 ∧ 触发腿特例`，不变式 `pass === !rows.some(blocked)`，结论=链序首个「激活∧命中」；**未激活的门=算了、展示、不拦** → ④ 执行（拦截=视同腿未触发，清确认窗）。
+
+**逐位等价的转写口径**：五门判据逐条转录旧函数；旧 `factor-sell-filter.js` **一行不改**（对拍基线+配置归一化+拦截行 info 来源）。信号态豁免留判据内（T246 做市亏损形态失去 / T257b 下跌趋势确认∧亏损 → famous·聪明钱不拦；T219 famous 低价建仓止盈 → famous 不拦）；三条触发腿签名转成**门内规则**（写在门注册表、不进策略包）：T186 泵失衡默认拦=门本身；T183 泵失衡臂触发腿恒受 famous·聪明钱·机器门管（仅实验级关闭 T186 时可达）；T257 下跌趋势确认腿不被 famous·聪明钱门拦；T233 断流腿不被低位回涨门拦。后两条本质是「分类依赖触发腿」，与按因子归类不同构，故留门内——将来是否改成独立类型另案。硬出口（引擎级止损/毕业卖/cheat 清仓/burstCooldown/手工卖/回测强平）不经过门层（现状不变）。
+
+**实现**：`sell-point-type-router.js`（与 `point-type-router.js` 逐项同形：注册表/`classifySellPointType`/`assertSellPointTypesValid`/`resolveSellPointTypeOverride`/`effectiveSellPointTypeActive`；判据阈值参数化——沿用实验级 `factorSellFilter.famousHold.minProfitPct / almostLaunchPct`，分类线=管辖线单一真相源）；`core/sell-gate-layer.js`（`resolveSellGateActivation`/`evaluateSellGateArms`/`decideSellGateLayer`/`judgeSellGateLayer`=引擎唯一入口；各配置段按缺席守卫——未激活的门也要算判据）；`AbstractTradingEngine`（`_resolveStrategyPack` 解析 `config.sellPointTypes` 覆盖+审计 `strategyResolved.sellPointTypes`；`_initFactorSellFilter` 启动防线 `assertSellPointTypesValid`；`_factorSellFilterEvaluate` **名字/签名/返回形状不变**、决策改出新核、多带 `pointType`/`gateLayer`；拦截行附 `sellPointType`+`sellGateLayer`）；两引擎四挂点把门层产物传进 `_emitSellSignal`（实时 `signal.metadata` / 回测显式白名单）；`clone --sell-point-types <default|id,…>`；路由 `GET /api/strategy-library/sell-point-types`；信号页卖信号块三层流水线+⓪类型卡+「🛡 卖出过滤门」卡（成交与被拦同样渲染；历史行无该段保持原渲染；硬出口标「不经过」；`?v=432`）。
+
+**包装层两条硬约束（既有单测以裸对象调用 `_factorSellFilterEvaluate`）**：放行路径零日志（G5/G6 锁日志条数）；不得新增对 `this` 其它方法或 `logger.error` 的调用——故分类放在 `judgeSellGateLayer` 内，引擎只传 `this._sellPointTypeActiveById`。`_test_manual_trade_queue.cjs` 对 `_emitSellSignal` 签名的字面锁改前缀匹配（该单测基线即中止于此锁之前，见存量问题 6）。
+
+**等价性与验证**：
+- **新旧逐位对拍**：核心键全交叉 201,600 帧 + 种子随机 400,000 帧（18 配置变体〔阈值覆盖/各臂开关/缺段〕× 13 腿变体〔null/字符串/AST 带与不带 conditionText/泵失衡/断流/下跌趋势/伪签名〕；拦截帧 159,781 = 39.9%，五类 rule 全出现）`blocked`+`rule` **零分歧**；旧 271 断言在「决策来源=新核」下重放全绿（354 次判定零分歧）；不变式 300,000 帧随机 policy（`pass===!some(blocked)`、`blocked===hit∧activated`、policy 只改 activated 不改 hit）。**对拍「抓得住」反证**：注入「machine_hold 命中时误放行」28,911 次 → 对拍报出 28,911 次分歧。
+- **行为级端到端**：两引擎真跑「评估 → 门层 → `_emitSellSignal` → 落库 metadata」四形态（被拦清确认窗 / 放行带门层 / 硬出口不留段 / 卖出过滤未启用不留段）。
+- **真实浏览器**（Chrome headless + CDP，夹具=真实后端产物）：被拦 / 刚回本「命中·未激活」/ T246 豁免 / 硬出口四形态渲染核对；修两处桩 DOM 看不出的问题——门行值列整串塞一列折成六七行（→ 按「 · 」拆 chip + 列宽四成）；汇总「命中 0」而表内有豁免行（→ 汇总单列豁免数）；门层留痕在场时不按硬出口展示（优先级锁）。
+- **单测**：`_test_sell_point_type_router.cjs` 43/0；`_test_sell_gate_layer.cjs` 60/0（A 注册表 / B 穷举对拍 / C 旧断言重放 / D 不变式 / E 现场反证 / F 包装层 / G 接线源码锁 / H 行为级端到端）；`_test_stall_sell_leg.cjs` 70→71（F8d 手构 res 零污染）；`_test_clone_experiment.cjs` 62→73（M 段）；冒烟 `tmp-signals-sell-gate-smoke.cjs` 26/0。回归 25 个相关单测对拍干净 HEAD worktree **无新增红**（`_test_stop_loss_rules` 1 红、`tmp-signals-five-layer-smoke` 4 红、`_test_manual_trade_queue` 中止=既有基线）。
+- **引擎 A/B（182 同包同集合、新旧代码逐位对拍）**：**待用户放行**——策略包本轮不变，基线可直接取现行包最近一次全集合回放；比较口径=trades 逐笔、`strategy_signals` 去掉 `sellPointType`/`sellGateLayer` 两新键后一致、SELL 被拦行按 (token, 腿) 计数。
+
+**余留**：182 引擎对拍放行后才能说「重构完成」；创建页「卖出类型激活」勾选框（下一轮）；卖出类型加桶（先扫历史卖信号浮盈/价格分布再提案）；三条触发腿特例是否改成独立类型另案；T219 第二把尺是否收敛为纯「盈利期」=停用 `above_launch` 类型做 A/B（杠杆已就位）。
+
+**顺带核实的存量问题（本案未改动，是否另案由用户裁定）**：
+1. **burstCooldown 回归**（T233 P2 清理 `0c748efd` 连带删除）：实时/虚拟引擎 `this._burstCooldown` 只被读、从未赋值（仅 `BacktestEngine.js:876` 赋值）→ 包里加回 `burstCooldown` 在实时侧静默不生效；回测 `BacktestEngine.js:1869` 仍调用已不存在的 `_scanBurstCooldown` → 带该段的包回测首个 tick 即 TypeError。现因主包不带该段而休眠——**恢复 T189 前必须先修**。
+2. **`stalledScanAfterSec` 白名单漏透传**：两引擎从已装载策略对象读该键（`FourMemeWssTradingEngine.js` / `BacktestEngine.js` 断流驱动段），两份腿字段白名单都没透传 → 恒落缺省 45s（包内恰为 45，暂无影响）。
+3. **前端旧拦截明细按证据键猜臂**：持久化的 `metadata.factorSellFilter` 没有 `rule`，`fsf.rule` 分支恒不中——新行由「🛡 卖出过滤门」卡接手，历史行维持现状。
+4. **主包 peak-protect 腿为 v1 bypass 形状**：T185（11-18）把库条目 peak-protect-exit 改成 v2「bypass=false 走 3.5s+5tick 确认窗」，但 T202 迁包（`7074af18`，11-20）带进主包的是 v1 `bypassDebounce:true`（部署脚本腿描述仍写「v1…bypass 立即全清不等确认窗」）——T185 的确认窗在主包未生效；以哪边为准待裁定（涉及交易行为，未动）。
+5. **`docs/当前最优买卖策略.md` 卖腿表漂移（已随本案对齐）**：16 条→22 条；止损线 −40→−30（T259）；断流双臂 / 做市形态破位 / 下跌趋势确认四腿补入；P7 趋势化、拱形腿 chg 门与 X≥60s、pump 腿 `sinceEntryBuyBnb >= 1` 等条件补全；peak-protect 腿 bypass 形状出入如实注记。
+6. **`_test_manual_trade_queue.cjs` 基线中止**：「终态 success」断言失败后 `:357` TypeError（干净 HEAD 同样失败）——其 11.8 段对 `_emitSellSignal` 签名的字面锁因此执行不到；本案已把该锁改前缀匹配，并在 `_test_sell_gate_layer.cjs` G9 独立再锁同一检查。

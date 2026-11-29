@@ -313,6 +313,10 @@ const evalCond = (cond, f) => new StrategyEngine({}).evaluateCondition(cond, f);
                     { id: 'p7', condition: 'profitPercent > 100' }, { profitPercent: 120 },
                     { rule: 'smart_hold', info: {} }, 999);
                 ok(saved[1].metadata.stallClose === undefined, 'F8c 普通腿 blocked 行不带 stallClose（零污染）');
+                // SPT1/SG1：手构 res（无 pointType / gateLayer）不落两新段——历史形状零污染
+                ok(saved[0].metadata.sellGateLayer === undefined && saved[0].metadata.sellPointType === undefined
+                    && saved[1].metadata.sellGateLayer === undefined && saved[1].metadata.sellPointType === undefined,
+                    'F8d 手构 res 不落 sellPointType / sellGateLayer 两新段（零污染）');
             } finally {
                 require.cache[tsPath] = origTS;
             }

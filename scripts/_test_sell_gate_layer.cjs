@@ -1,0 +1,670 @@
+#!/usr/bin/env node
+/**
+ * 单测：卖出过滤门层决策核 + 引擎入口（SG1）——零 DB 零网络。
+ *
+ *   A 门注册表与激活解析
+ *   B 穷举对拍：judgeSellGateLayer vs factor-sell-filter.judgeFactorSellFilter（旧链原函数=
+ *     对拍基线）——核心键全交叉 + 种子随机帧 × 配置变体 × 腿变体，blocked 与 rule 逐位相同
+ *   C 旧断言重放：_test_factor_sell_filter.cjs 全套在「决策来源=新核」下再跑一遍（preload
+ *     钩子替换；info 仍取旧函数产物），断言数与直跑一致
+ *   D 不变式：pass === !rows.some(blocked)；blocked === hit ∧ activated；类型 policy 只改
+ *     activated 不改 hit
+ *   E 现场反证：T233 断流腿冻结帧 / T246 GLEAF 帧 / T257b 帧 / T257 腿签名 / T219 低价建仓
+ *     止盈 / T183 可达性 / T246 线值行为探针 / 「非盈利期=命中·未激活」
+ *   F 引擎包装层：配置关无留痕；拦截落行带两新段；去重；实验级类型停用杠杆；手构 res 零污染
+ *   G 接线源码锁：四挂点 / 两处 _emitSellSignal / 包装层决策来源唯一 / 旧模块原样
+ */
+'use strict';
+
+const assert = require('assert');
+const fs = require('fs');
+const path = require('path');
+const { spawnSync } = require('child_process');
+const Legacy = require('../src/trading-engine/core/factor-sell-filter');
+const SGL = require('../src/trading-engine/core/sell-gate-layer');
+const SPTR = require('../src/market-analysis/sell-point-type-router');
+
+const ROOT = path.resolve(__dirname, '..');
+const SRC = (rel) => fs.readFileSync(path.join(ROOT, rel), 'utf8');
+
+let pass = 0;
+let fail = 0;
+function ok(cond, name) {
+    if (cond) { pass++; } else { fail++; console.error(`❌ ${name}`); }
+}
+const isNum = (v) => typeof v === 'number' && Number.isFinite(v);
+const norm = (raw) => {
+    const r = Legacy.normalizeFactorSellFilterConfig(raw);
+    assert.strictEqual(r.error, undefined, `夹具配置非法: ${r.error}`);
+    return r.normalized;
+};
+const CFG = norm({ enabled: true });
+const PUMP_TXT = 'realHoldDuration >= 30 AND sinceEntryNetBuyRatio >= 90 AND sinceEntryBuyBnb >= 1';
+const STALL_TXT = 'idleSecSinceLastSubstantialTick >= 55 AND (currentVsLaunchPct > 10 OR currentVsLaunchPct IS NULL)';
+const FALL_TXT = "boughtByPointType == 'steady_trend_climb' AND fallLegSec >= 15 AND fallLegDepthPct >= 12";
+
+// 种子随机（mulberry32）——可复现
+function rng(seed) {
+    let a = seed >>> 0;
+    return () => {
+        a |= 0; a = (a + 0x6D2B79F5) | 0;
+        let t = Math.imul(a ^ (a >>> 15), 1 | a);
+        t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t;
+        return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
+    };
+}
+
+const POOLS = {
+    profitPercent: [undefined, -30, -0.01, 0, 0.01, 20, 49.9, 50, 50.01, 92.8],
+    currentVsLaunchPct: [undefined, 5, 9.9, 10, 15, 40, 40.1, 71],
+    peakProfitPct: [undefined, 20, 79, 80, 118],
+    chg5Pct: [undefined, -0.5, 0, 0.5, 3],
+    chg30Pct: [undefined, -1, 0, 1],
+    sinceLastFamousBigBuySec: [undefined, 1, 180, 180.1],
+    recentFamousSellBnb: [undefined, 0, 0.39, 0.4],
+    famousCopyWalletCircPct: [undefined, 0, 2.5],
+    sinceLastFamousAnyBuySec: [undefined, 10, 180, 200],
+    sinceEntryFamousNearLaunchBuyBnb: [undefined, 0.1, 0.25],
+    sinceLastSmartBigBuySec: [undefined, 2, 200],
+    recentSmartSellBnb: [undefined, 0, 0.4],
+    smartCopyWalletCircPct: [undefined, 0, 1.2],
+    sinceLastSmartAnyBuySec: [undefined, 5, 190],
+    machineNetBuy180: [undefined, 0, 0.2, 1],
+    boughtByPointType: [undefined, 'market_maker_rhythm_pit', 'steady_trend_climb'],
+    blockGapLe1Pct64: [undefined, 60, 74.99, 75, 84],
+    idleSecSinceLastSubstantialTick: [undefined, 30, 54.99, 55, 60],
+    fallLegSec: [undefined, 9, 14.99, 15],
+    fallLegDepthPct: [undefined, 11, 11.99, 12],
+};
+const POOL_KEYS = Object.keys(POOLS);
+
+function randomFrame(rnd) {
+    const f = {};
+    for (const k of POOL_KEYS) {
+        const pool = POOLS[k];
+        const v = pool[Math.floor(rnd() * pool.length)];
+        if (v !== undefined) f[k] = v;
+    }
+    return f;
+}
+
+const CFG_VARIANTS = [
+    null,
+    undefined,
+    {},
+    { famousHold: { ...Legacy.FACTOR_SELL_FILTER_DEFAULTS } },
+    norm({ enabled: true }),
+    norm({ enabled: true, famousHold: { minProfitPct: 100 } }),
+    norm({ enabled: true, famousHold: { almostLaunchPct: 0 } }),
+    norm({ enabled: true, famousHold: { almostLaunchPct: 40 } }),
+    norm({ enabled: true, famousHold: { releaseNoBuySec: 0 } }),
+    norm({ enabled: true, famousHold: { cheapExitBuyBnb: 0 } }),
+    norm({ enabled: true, famousHold: { maxSinceBuySec: 300, sellReleaseBnb: 0.2 } }),
+    norm({ enabled: true, pumpArmHold: { enabled: false } }),
+    norm({ enabled: true, smartHold: { enabled: false } }),
+    norm({ enabled: true, machineHold: { enabled: false } }),
+    norm({ enabled: true, recoveryHold: { enabled: false } }),
+    norm({ enabled: true, smartHold: { enabled: false }, machineHold: { enabled: false }, recoveryHold: { enabled: false }, pumpArmHold: { enabled: false } }),
+    norm({ enabled: true, recoveryHold: { minPeakProfitPct: 20, maxLaunchPct: 60, minChg5Pct: -1 }, machineHold: { minNetBuyBnb: 0.05, maxChg30Pct: 0.5 }, smartHold: { maxSinceBuySec: 60, sellReleaseBnb: 0.2, releaseNoBuySec: 60 } }),
+    norm({ enabled: false }),
+];
+const LEG_VARIANTS = [
+    null,
+    undefined,
+    { id: 'p7', condition: 'profitPercent > 100 AND chg5Pct < 0 AND chg30Pct < 0' },
+    { id: 'ast-plain', condition: { type: 'and' }, conditionText: 'peakProfitPct >= 10 AND drawdownFromHighestSinceLastBuy <= -25' },
+    { id: 'pump-str', condition: PUMP_TXT },
+    { id: 'pump-ast', condition: {}, conditionText: PUMP_TXT },
+    { id: 'ast-no-text-pump', condition: {} }, // 纯 AST 无原文=签名失效（T183a 盲区形状）
+    { id: 'stall-str', condition: STALL_TXT },
+    { id: 'stall-ast', condition: {}, conditionText: STALL_TXT },
+    { id: 'fall-str', condition: FALL_TXT },
+    { id: 'fall-ast', condition: {}, conditionText: FALL_TXT },
+    { id: 'buybn-only', condition: 'sinceEntryBuyBnb >= 1' }, // 不构成泵失衡签名
+    { id: 'stop', condition: 'profitPercent <= -30' },
+];
+
+/** 新旧逐位比较；返回是否一致 */
+function same(cfg, factors, leg) {
+    const l = Legacy.judgeFactorSellFilter(cfg, factors, leg);
+    const n = SGL.judgeSellGateLayer(cfg, factors, leg);
+    if (l.blocked !== n.blocked || l.rule !== n.rule) return false;
+    if (n.gateLayer) {
+        if (n.gateLayer.pass !== !l.blocked) return false;
+        if (l.blocked && (n.gateLayer.primary.gate !== l.rule || n.gateLayer.primary.code !== l.rule)) return false;
+    }
+    return true;
+}
+
+// ── A. 门注册表与激活解析 ────────────────────────────────────────────────────
+console.log('A. 门注册表与激活解析');
+{
+    ok(SGL.SELL_GATE_CHAIN.join(',') === 'pump_arm_hold,famous_hold,smart_hold,machine_hold,recovery_hold'
+        && SGL.SELL_GATE_LAYER_VERSION === 'SG1', 'A1 门链序与留痕版本');
+    ok(SGL.SELL_GATE_CHAIN.every((id) => SGL.SELL_GATES[id] && SGL.SELL_GATES[id].label), 'A2 每门有注册表条目与名称');
+    const keys = SGL.SELL_GATE_CHAIN.map((id) => SGL.SELL_GATES[id].policyKey).sort().join(',');
+    ok(keys === 'famousHold,machineHold,pumpArmHold,recoveryHold,smartHold'
+        && SGL.SELL_GATE_CHAIN.every((id) => SGL.SELL_GATES[id].policyKey in CFG),
+        'A3 policy 维度键=实验级配置段名，五门各一');
+    const a0 = SGL.resolveSellGateActivation(null);
+    ok(Object.values(a0).every((v) => v === 'active'), 'A4 空 policy=全门激活');
+    const a1 = SGL.resolveSellGateActivation({ famousHold: 'skip', recoveryHold: 'skip', nope: 'skip' });
+    ok(a1.famousHold === 'skip' && a1.recoveryHold === 'skip' && a1.smartHold === 'active'
+        && a1.machineHold === 'active' && a1.pumpArmHold === 'active' && !('nope' in a1),
+        'A5 skip 只作用于列出的门；未知维度不进激活集');
+}
+
+// ── B. 穷举对拍 ──────────────────────────────────────────────────────────────
+console.log('B. 穷举对拍（新决策核 vs 旧链 judgeFactorSellFilter）');
+{
+    // B1 核心键全交叉（famous 时间窗/状态臂 × 低位回涨三键 × 盈亏/价格尺）
+    const pps = [-30, 0, 20, 49.9, 50, 92.8];
+    const curs = [undefined, 5, 9.9, 10, 40, 40.1, 71];
+    const since = [undefined, 1, 180, 180.1];
+    const sells = [undefined, 0, 0.39, 0.4];
+    const circs = [undefined, 0, 2.5];
+    const anys = [undefined, 10, 180, 200];
+    const peaks = [undefined, 20, 79, 80, 118];
+    const chg5s = [undefined, -0.5, 0, 0.5, 3];
+    let frames = 0;
+    let allSame = true;
+    let firstBad = null;
+    outer:
+    for (const pp of pps) for (const cur of curs) for (const s of since) for (const sel of sells)
+        for (const circ of circs) for (const any of anys) for (const peak of peaks) for (const c5 of chg5s) {
+            const f = { profitPercent: pp };
+            if (cur !== undefined) f.currentVsLaunchPct = cur;
+            if (s !== undefined) f.sinceLastFamousBigBuySec = s;
+            if (sel !== undefined) f.recentFamousSellBnb = sel;
+            if (circ !== undefined) f.famousCopyWalletCircPct = circ;
+            if (any !== undefined) f.sinceLastFamousAnyBuySec = any;
+            if (peak !== undefined) f.peakProfitPct = peak;
+            if (c5 !== undefined) f.chg5Pct = c5;
+            frames++;
+            if (!same(CFG, f, null)) { allSame = false; firstBad = f; break outer; }
+        }
+    ok(allSame, `B1 核心键全交叉 ${frames} 帧 blocked+rule 逐位相同${firstBad ? '：' + JSON.stringify(firstBad) : ''}`);
+    console.log(`   覆盖：B1 核心键全交叉 ${frames.toLocaleString('en-US')} 帧`);
+
+    // B2 种子随机帧 × 配置变体 × 腿变体
+    const rnd = rng(20261129);
+    const N = 400000;
+    let mism = 0;
+    let badSample = null;
+    let blockedCount = 0;
+    let pumpBlocked = 0;
+    for (let i = 0; i < N; i++) {
+        const cfg = CFG_VARIANTS[Math.floor(rnd() * CFG_VARIANTS.length)];
+        const leg = LEG_VARIANTS[Math.floor(rnd() * LEG_VARIANTS.length)];
+        const f = randomFrame(rnd);
+        const l = Legacy.judgeFactorSellFilter(cfg, f, leg);
+        if (l.blocked) { blockedCount++; if (l.rule === 'pump_arm_hold') pumpBlocked++; }
+        if (!same(cfg, f, leg)) {
+            mism++;
+            if (!badSample) badSample = { cfg, f, leg };
+        }
+    }
+    ok(mism === 0, `B2 随机 ${N} 帧（${CFG_VARIANTS.length} 配置 × ${LEG_VARIANTS.length} 腿；含拦截 ${blockedCount} 帧、泵失衡默认拦 ${pumpBlocked} 帧）逐位相同${badSample ? '：' + JSON.stringify(badSample) : ''}`);
+    ok(blockedCount > N * 0.05, `B3 对拍样本有肉（拦截帧占比 ${(100 * blockedCount / N).toFixed(1)}%，五类 rule 均须出现）`);
+    const rulesSeen = new Set();
+    for (let i = 0; i < 60000; i++) {
+        const cfg = CFG_VARIANTS[Math.floor(rnd() * CFG_VARIANTS.length)];
+        const leg = LEG_VARIANTS[Math.floor(rnd() * LEG_VARIANTS.length)];
+        const l = Legacy.judgeFactorSellFilter(cfg, randomFrame(rnd), leg);
+        if (l.blocked) rulesSeen.add(l.rule);
+    }
+    ok(rulesSeen.size === 5, `B4 五类拦截 rule 全覆盖（出现：${[...rulesSeen].join(',')}）`);
+    console.log(`   覆盖：B2 随机 ${N.toLocaleString('en-US')} 帧 × ${CFG_VARIANTS.length} 配置 × ${LEG_VARIANTS.length} 腿（拦截 ${blockedCount.toLocaleString('en-US')} 帧 = ${(100 * blockedCount / N).toFixed(1)}%，其中泵失衡默认拦 ${pumpBlocked.toLocaleString('en-US')}）· B4 rule 分布 ${[...rulesSeen].join('/')}`);
+}
+
+// ── C. 旧断言重放 ────────────────────────────────────────────────────────────
+console.log('C. 旧断言重放（_test_factor_sell_filter 全套，决策来源换新核）');
+{
+    const parseCount = (out) => {
+        const m = /全部 (\d+) 断言通过/.exec(out || '');
+        return m ? Number(m[1]) : null;
+    };
+    const direct = spawnSync(process.execPath, [path.join(ROOT, 'scripts/_test_factor_sell_filter.cjs')], { cwd: ROOT, encoding: 'utf8' });
+    const directCount = parseCount(direct.stdout);
+    ok(direct.status === 0 && directCount !== null && directCount >= 271, `C1 旧单测直跑全绿（${directCount} 断言——旧模块原样=对拍基线仍在）`);
+    const SHIM = `
+        const Module = require('module'); const path = require('path');
+        const orig = Module._load;
+        const SGL = require(path.resolve(process.cwd(), 'src/trading-engine/core/sell-gate-layer'));
+        let swapped = 0, calls = 0, mismatches = 0;
+        Module._load = function (request, parent, isMain) {
+          const m = orig.apply(this, arguments);
+          if (parent && /_test_factor_sell_filter\\.cjs$/.test(parent.filename || '') && /factor-sell-filter$/.test(request)) {
+            swapped++;
+            return Object.assign({}, m, { judgeFactorSellFilter: (cfg, factors, leg) => {
+              const r = SGL.judgeSellGateLayer(cfg, factors, leg);
+              const l = m.judgeFactorSellFilter(cfg, factors, leg);
+              calls++;
+              if (l.blocked !== r.blocked || l.rule !== r.rule) mismatches++;
+              return { blocked: r.blocked, rule: r.rule, info: r.info };
+            }});
+          }
+          return m;
+        };
+        process.on('exit', () => { console.log('[shim] swapped=' + swapped + ' calls=' + calls + ' mismatches=' + mismatches); if (mismatches > 0 || swapped < 1) process.exitCode = 3; });
+        require(path.resolve(process.cwd(), 'scripts/_test_factor_sell_filter.cjs'));
+    `;
+    const shim = spawnSync(process.execPath, ['-e', SHIM], { cwd: ROOT, encoding: 'utf8' });
+    const shimCount = parseCount(shim.stdout);
+    const m = /\[shim\] swapped=(\d+) calls=(\d+) mismatches=(\d+)/.exec(shim.stdout || '');
+    ok(shim.status === 0 && shimCount === directCount,
+        `C2 决策来源=新核时旧断言全绿（${shimCount} 断言，与直跑一致）`);
+    ok(m !== null && Number(m[3]) === 0 && Number(m[2]) > 0,
+        `C3 钩子命中且新旧判定零分歧（${m ? `替换 ${m[1]} 处导入 · 判定 ${m[2]} 次 · 分歧 ${m[3]}` : '钩子输出缺失'}）`);
+}
+
+// ── D. 不变式 ────────────────────────────────────────────────────────────────
+console.log('D. 不变式（随机 policy 下）');
+{
+    const DIMS = ['famousHold', 'smartHold', 'machineHold', 'recoveryHold', 'pumpArmHold'];
+    const rnd = rng(1129);
+    const N = 300000;
+    let invFail = 0;
+    let hitDrift = 0;
+    let checkedBlocked = 0;
+    for (let i = 0; i < N; i++) {
+        const cfg = CFG_VARIANTS[Math.floor(rnd() * CFG_VARIANTS.length)];
+        const leg = LEG_VARIANTS[Math.floor(rnd() * LEG_VARIANTS.length)];
+        const f = randomFrame(rnd);
+        const mkPolicy = () => {
+            const p = {};
+            for (const d of DIMS) if (rnd() < 0.4) p[d] = 'skip';
+            return p;
+        };
+        const d1 = SGL.decideSellGateLayer({ cfg, factors: f, leg, policy: mkPolicy() });
+        const d2 = SGL.decideSellGateLayer({ cfg, factors: f, leg, policy: mkPolicy() });
+        const rows = d1.rows;
+        const good = d1.pass === !rows.some((r) => r.blocked)
+            && rows.length === 5
+            && rows.every((r, k) => r.id === SGL.SELL_GATE_CHAIN[k] && r.blocked === (r.hit && r.activated))
+            && (d1.rule === (rows.find((r) => r.blocked) || { id: null }).id)
+            && d1.summary.total === 5
+            && d1.summary.blocked === rows.filter((r) => r.blocked).length
+            && d1.summary.activated === rows.filter((r) => r.activated).length
+            && d1.summary.hit === rows.filter((r) => r.hit).length
+            && d1.summary.exempt === rows.filter((r) => r.exempt).length
+            && rows.every((r, k) => r.hit === d2.rows[k].hit);
+        if (!good) { invFail++; if (checkedBlocked === 0 && rows.some((r) => r.blocked)) checkedBlocked = -1; }
+        if (rows.some((r) => r.blocked)) checkedBlocked++;
+        // 默认类型 policy 路径（judgeSellGateLayer）的 hit 与任意 policy 路径一致——policy 只改 activated
+        if (i % 97 === 0 && cfg && cfg.famousHold) {
+            const j = SGL.judgeSellGateLayer(cfg, f, leg);
+            if (j.gateLayer && j.gateLayer.rows.some((r, k) => r.hit !== d1.rows[k].hit)) hitDrift++;
+        }
+    }
+    ok(invFail === 0, `D1 ${N} 帧随机 policy：pass===!some(blocked) / blocked===hit∧activated / 链序首拦=rule / 汇总自洽 / 两次随机 policy 的 hit 相同（失败 ${invFail}）`);
+    ok(hitDrift === 0, 'D2 类型 policy 缺省路径与随机 policy 路径的 hit 逐门相同（policy 不改判据）');
+    ok(checkedBlocked > 0, `D3 不变式样本含拦截帧（${checkedBlocked}）`);
+}
+
+// ── E. 现场反证 ──────────────────────────────────────────────────────────────
+console.log('E. 现场反证');
+{
+    const rowOf = (res, id) => res.gateLayer.rows.find((r) => r.id === id);
+    // E1 T233：断流期价格键冻结的「峰≥80 ∧ 低位 ∧ 回涨」帧——普通腿被低位回涨门拦，断流腿不被拦
+    const frozen = { profitPercent: 20.25, peakProfitPct: 118, currentVsLaunchPct: 20, chg5Pct: 3 };
+    const rNorm = SGL.judgeSellGateLayer(CFG, frozen, { id: 'p11', condition: 'peakProfitPct >= 80' });
+    const rStall = SGL.judgeSellGateLayer(CFG, frozen, { id: 'stall', condition: STALL_TXT });
+    ok(rNorm.blocked && rNorm.rule === 'recovery_hold' && rowOf(rNorm, 'recovery_hold').blocked === true,
+        'E1a 普通腿冻结帧 → recovery_hold 拦');
+    ok(!rStall.blocked && rowOf(rStall, 'recovery_hold').hit === false
+        && rowOf(rStall, 'recovery_hold').activated === true
+        && /T233/.test(rowOf(rStall, 'recovery_hold').triggerRule),
+        'E1b 断流腿同帧 → 不拦（门仍激活，判据内按腿签名豁免并留痕 T233）');
+    // E2 T246 GLEAF 帧：做市票亏损 ∧ 断流 ≥55s → famous/聪明钱不拦
+    const gleaf = { boughtByPointType: 'market_maker_rhythm_pit', profitPercent: -64.09, idleSecSinceLastSubstantialTick: 90,
+        currentVsLaunchPct: 30, sinceLastFamousBigBuySec: 5, recentFamousSellBnb: 0, sinceLastSmartBigBuySec: 5, recentSmartSellBnb: 0 };
+    const rg = SGL.judgeSellGateLayer(CFG, gleaf, { id: 'p11', condition: 'peakProfitPct >= 80' });
+    ok(!rg.blocked && rg.pointType.type === 'above_launch'
+        && rowOf(rg, 'famous_hold').exempt === 'mm_loss_broken' && rowOf(rg, 'famous_hold').activated === true
+        && rowOf(rg, 'smart_hold').exempt === 'mm_loss_broken',
+        'E2 T246 GLEAF 帧：已拉离发行价类型（门激活）但做市亏损形态失去 → 豁免留痕 mm_loss_broken');
+    // E3 T257b：下跌趋势确认 ∧ 亏损 → 无签名腿的 famous/聪明钱不拦
+    const dt = { profitPercent: -15, fallLegSec: 15, fallLegDepthPct: 12, sinceLastFamousBigBuySec: 5, recentFamousSellBnb: 0, currentVsLaunchPct: 15 };
+    const rd = SGL.judgeSellGateLayer(CFG, dt, { id: 'p11', condition: 'peakProfitPct >= 80' });
+    ok(!rd.blocked && rd.pointType.type === 'above_launch' && rowOf(rd, 'famous_hold').activated === true
+        && rowOf(rd, 'famous_hold').hit === false && rowOf(rd, 'famous_hold').exempt === 'downtrend_confirmed',
+        'E3 T257b 帧：类型门控已激活 famous 门，仍被「下跌趋势确认 ∧ 亏损」豁免');
+    // E4 T257 腿签名：下跌趋势确认腿本身不被 famous/聪明钱门拦（与 pp 无关）
+    const rf = SGL.judgeSellGateLayer(CFG, { profitPercent: 105, sinceLastFamousBigBuySec: 5, recentFamousSellBnb: 0 }, { id: 'tls', condition: FALL_TXT });
+    ok(!rf.blocked && rf.pointType.type === 'big_profit' && rowOf(rf, 'famous_hold').hit === false
+        && /T257/.test(rowOf(rf, 'famous_hold').triggerRule),
+        'E4 T257 下跌趋势确认腿：大幅盈利类型仍不被 famous 门拦（判据内按腿签名豁免）');
+    // E5 T219 低价建仓止盈
+    const ce = { profitPercent: 30, currentVsLaunchPct: 15, sinceEntryFamousNearLaunchBuyBnb: 0.25, recentFamousSellBnb: 0.1, sinceLastFamousBigBuySec: 5 };
+    const rc = SGL.judgeSellGateLayer(CFG, ce, null);
+    ok(!rc.blocked && rowOf(rc, 'famous_hold').exempt === 'famous_cheap_exit', 'E5 T219 famous 低价建仓止盈豁免留痕');
+    // E6 泵失衡臂：pp 缺失仍默认拦；实验级关闭默认拦时 T183「无论类型门控恒受管」可达
+    const rp = SGL.judgeSellGateLayer(CFG, { currentVsLaunchPct: 5 }, { id: 'p5', condition: PUMP_TXT });
+    ok(rp.blocked && rp.rule === 'pump_arm_hold' && rowOf(rp, 'pump_arm_hold').blocked === true,
+        'E6a 泵失衡臂 pp 缺失 → pump_arm_hold 拦');
+    const cfgNoPump = norm({ enabled: true, pumpArmHold: { enabled: false } });
+    const t183 = { profitPercent: 20, currentVsLaunchPct: 5, sinceLastSmartBigBuySec: 2, recentSmartSellBnb: 0 };
+    const rt = SGL.judgeSellGateLayer(cfgNoPump, t183, { id: 'p5', condition: PUMP_TXT });
+    const rtLeg = Legacy.judgeFactorSellFilter(cfgNoPump, t183, { id: 'p5', condition: PUMP_TXT });
+    ok(rt.pointType.type === 'break_even_near_launch' && rt.blocked && rt.rule === 'smart_hold'
+        && rowOf(rt, 'smart_hold').activated === true && rowOf(rt, 'smart_hold').offBy.length === 0
+        && /T183/.test(rowOf(rt, 'smart_hold').triggerRule) && rtLeg.blocked && rtLeg.rule === 'smart_hold',
+        'E6b T183：刚回本类型本不激活聪明钱门，泵失衡臂触发腿恒受管（新旧一致）');
+    // E7 T246 线值行为探针（新模块另立同值常量，与旧链行为逐点对齐）
+    const base = { boughtByPointType: 'market_maker_rhythm_pit', profitPercent: -5, currentVsLaunchPct: 15, sinceLastFamousBigBuySec: 5, recentFamousSellBnb: 0 };
+    const probe = (extra) => {
+        const f = { ...base, ...extra };
+        const l = Legacy.judgeFactorSellFilter(CFG, f, null);
+        const n = SGL.judgeSellGateLayer(CFG, f, null);
+        return { sameRes: same(CFG, f, null), blocked: n.blocked, legacyBlocked: l.blocked };
+    };
+    const p75 = probe({ blockGapLe1Pct64: 75 });
+    const p7499 = probe({ blockGapLe1Pct64: 74.99 });
+    const p55 = probe({ idleSecSinceLastSubstantialTick: 55 });
+    const p5499 = probe({ idleSecSinceLastSubstantialTick: 54.99 });
+    ok(p75.blocked && p7499.sameRes && !p7499.blocked && p55.sameRes && !p55.blocked && p5499.blocked && p5499.sameRes
+        && p75.legacyBlocked && p7499.legacyBlocked === false && p55.legacyBlocked === false && p5499.legacyBlocked,
+        'E7 T246 线值：gap64=75 不豁免/74.99 豁免；idle=55 豁免/54.99 不豁免（新旧同判）');
+    // E8 用户例：「非盈利期不激活 famous/聪明钱门」= 命中·未激活
+    const np = { profitPercent: 10, currentVsLaunchPct: 5, sinceLastFamousBigBuySec: 5, recentFamousSellBnb: 0 };
+    const rn = SGL.judgeSellGateLayer(CFG, np, null);
+    ok(!rn.blocked && rn.pointType.type === 'break_even_near_launch'
+        && rowOf(rn, 'famous_hold').hit === true && rowOf(rn, 'famous_hold').activated === false
+        && rowOf(rn, 'famous_hold').blocked === false && rowOf(rn, 'famous_hold').offBy.join() === 'policy_skip',
+        'E8 刚回本类型：famous 在场证据成立但门未激活 → 命中·未激活（算了只展示不拦）');
+    // E9 留痕段形状
+    const g = rn.gateLayer;
+    ok(g.v === 'SG1' && g.pass === true && g.primary === null && Array.isArray(g.rows) && g.rows.length === 5
+        && g.sellPointType.type === 'break_even_near_launch' && g.sellPointType.version === 'SPT1'
+        && g.activation && g.summary.total === 5 && g.rows.every((r) => typeof r.value === 'string' && typeof r.line === 'string'
+            && typeof r.label === 'string' && Array.isArray(r.offBy)),
+        'E9 metadata.sellGateLayer 形状（v/pass/primary/sellPointType/activation/summary/rows 五行带 label·value·line·offBy）');
+    // E10 配置关/缺段：恒放行无留痕
+    const r0 = SGL.judgeSellGateLayer(null, np, null);
+    const r0b = SGL.judgeSellGateLayer({}, np, null);
+    const r0c = SGL.judgeSellGateLayer(norm({ enabled: false }), np, null);
+    ok(!r0.blocked && r0.rule === null && r0.info === null && r0.gateLayer === null && r0.pointType === null
+        && !r0b.blocked && r0b.gateLayer === null && !r0c.blocked && r0c.gateLayer === null,
+        'E10 配置 null / 缺 famousHold 段 / enabled:false → 恒放行且无留痕段');
+}
+
+// ── F. 引擎包装层 ────────────────────────────────────────────────────────────
+console.log('F. 引擎包装层');
+{
+    const { AbstractTradingEngine } = require('../src/trading-engine/core/AbstractTradingEngine');
+    const logs = [];
+    const warns = [];
+    const persisted = [];
+    const eng = Object.create(AbstractTradingEngine.prototype);
+    eng._experimentId = 'test-sg';
+    // 刻意只给 info / warn（与既有单测的裸对象同款）——包装层不得调用 this.logger.error 或 this 上的其它方法
+    eng.logger = { info: (...a) => logs.push(a.join(' ')), warn: (...a) => warns.push(a.join(' ')) };
+    eng._persistFactorSellFilterSignal = async (token, strategy, factors, res, nowTs) => { persisted.push({ res, nowTs }); };
+    const token = { token: '0xabc', symbol: 'TST' };
+    const leg = { id: 'sell_3_7', name: 'P7', condition: 'profitPercent > 100' };
+    const hitF = { profitPercent: 105.6, sinceLastFamousBigBuySec: 42, recentFamousSellBnb: 0.287 };
+
+    eng._factorSellFilterCfg = null;
+    const off = eng._factorSellFilterEvaluate(token, leg, hitF, 1);
+    ok(off.blocked === false && off.rule === null && off.info === null && !('gateLayer' in off) && !('pointType' in off)
+        && persisted.length === 0,
+        'F1 配置关：返回形状与旧包装层逐键相同，无 gateLayer / pointType 键');
+
+    eng._factorSellFilterCfg = CFG;
+    const b1 = eng._factorSellFilterEvaluate(token, leg, hitF, 123456);
+    ok(b1.blocked && b1.rule === 'famous_hold' && b1.gateLayer.pass === false && b1.gateLayer.primary.gate === 'famous_hold'
+        && b1.pointType.type === 'big_profit' && b1.info && b1.info.recentFamousSellBnb === 0.287,
+        'F2 拦截：blocked/rule 出新核，info 为旧形状，带 pointType + gateLayer');
+    ok(persisted.length === 1 && persisted[0].res.gateLayer === b1.gateLayer && persisted[0].nowTs === 123456
+        && logs.length === 1 && logs[0].includes('famous_hold'),
+        'F3 首次拦截：落行桩收到带门层的 res（虚拟时钟透传）+ 一条日志');
+    eng._factorSellFilterEvaluate(token, leg, hitF, 124000);
+    eng._factorSellFilterEvaluate(token, leg, hitF, 125000);
+    ok(persisted.length === 1 && logs.length === 1, 'F4 持续拦截去重（日志+落行同 key）');
+    const p1 = eng._factorSellFilterEvaluate(token, leg, { ...hitF, profitPercent: 45 }, 130000);
+    ok(p1.blocked === false && p1.gateLayer.pass === true && p1.pointType.type === 'break_even_near_launch'
+        && logs.length === 1 && persisted.length === 1 && warns.length === 0,
+        'F5 放行：带门层留痕，日志/落行条数不变（放行路径零日志）');
+    eng._factorSellFilterEvaluate(token, leg, hitF, 140000);
+    ok(persisted.length === 2 && logs.length === 2, 'F6 放行后重置，再拦截重落（去重键被放行清除）');
+
+    // F7 实验级类型停用=门控杠杆：停用 big_profit 后 pp=105 的 famous 在场不再拦（回落刚回本类型）
+    const leverF = { ...hitF };
+    eng._sellPointTypeActiveById = SPTR.effectiveSellPointTypeActive({ big_profit: false });
+    const lv = eng._factorSellFilterEvaluate(token, leg, leverF, 200000);
+    eng._sellPointTypeActiveById = SPTR.effectiveSellPointTypeActive(null);
+    const lvDefault = eng._factorSellFilterEvaluate(token, leg, leverF, 200001);
+    ok(!lv.blocked && lv.pointType.type === 'break_even_near_launch' && lvDefault.blocked && lvDefault.rule === 'famous_hold',
+        'F7 实验级停用 big_profit：同帧由拦变放（类型 policy 生效）；恢复缺省即拦');
+
+    // F8 _persistFactorSellFilterSignal：新段落行 + 手构 res 零污染
+    const tsPath = require.resolve('../src/trading-engine/entities/TradeSignal');
+    const origTS = require.cache[tsPath];
+    const saved = [];
+    require.cache[tsPath] = { id: tsPath, filename: tsPath, loaded: true,
+        exports: { TradeSignal: class FakeTS { constructor(d) { saved.push(d); } async save() {} } } };
+    try {
+        const eng2 = Object.create(AbstractTradingEngine.prototype);
+        eng2._experimentId = 'test-sg';
+        const res = SGL.judgeSellGateLayer(CFG, hitF, leg);
+        // _persist 内 TradeSignal 构造在首个 await 之前同步执行——调用后即可断言 saved；
+        // 返回的 promise（桩 save）挂 catch 防未处理拒绝
+        eng2._persistFactorSellFilterSignal(token, leg, hitF, res, 999).catch(() => {});
+        ok(saved[0].metadata.sellGateLayer === res.gateLayer && saved[0].metadata.sellPointType === res.pointType
+            && saved[0].metadata.factorSellFilter === res.info && saved[0].metadata.execution_status === 'blocked'
+            && saved[0].metadata.strategyId === 'sell_3_7' && saved[0].executed === false,
+            'F8a 拦截行同时带 sellPointType / sellGateLayer 与旧 factorSellFilter 段');
+        eng2._persistFactorSellFilterSignal(token, { id: 'x', condition: 'profitPercent > 1' }, hitF, { rule: 'famous_hold', info: {} }, 1000).catch(() => {});
+        ok(!('sellGateLayer' in saved[1].metadata) && !('sellPointType' in saved[1].metadata)
+            && saved[1].metadata.factorSellFilter !== undefined,
+            'F8b 手构 res（无门层）不落新键——历史形状零污染');
+    } finally {
+        if (origTS) require.cache[tsPath] = origTS; else delete require.cache[tsPath];
+    }
+}
+
+// ── G. 接线源码锁 ────────────────────────────────────────────────────────────
+console.log('G. 接线源码锁');
+{
+    const FM = SRC('src/trading-engine/implementations/FourMemeWssTradingEngine.js');
+    const BT = SRC('src/trading-engine/implementations/BacktestEngine.js');
+    const AB = SRC('src/trading-engine/core/AbstractTradingEngine.js');
+    const count = (s, sub) => s.split(sub).length - 1;
+    ok(count(FM, '_emitSellSignal(token, strategy, factors, tick, fsf)') === 1
+        && count(FM, '_emitSellSignal(token, strategy, factors, null, fsf)') === 1,
+        'G1 实时引擎两挂点（首评 bypass 路径 + fire 重评）把门层结果传进 _emitSellSignal');
+    ok(count(BT, '_emitSellSignal(token, strategy, factors, nowTs, tick, fsf)') === 1
+        && count(BT, '_emitSellSignal(token, strategy, factors, nowTs, null, fsf)') === 1,
+        'G2 回测引擎两挂点同款');
+    const metaLine = 'sellPointType: sellGate.pointType, sellGateLayer: sellGate.gateLayer';
+    ok(FM.includes('async _emitSellSignal(token, strategy, factors, tick, sellGate = null)') && FM.includes(metaLine),
+        'G3 实时 _emitSellSignal：可选尾参 + signal.metadata 透传两段');
+    ok(BT.includes('async _emitSellSignal(token, strategy, factors, nowTs, tick, sellGate = null)') && BT.includes(metaLine),
+        'G4 回测 _emitSellSignal：可选尾参 + 显式 metadata 白名单透传两段');
+    const evalStart = AB.indexOf('_factorSellFilterEvaluate(token, strategy, factors, nowTs) {');
+    const evalEnd = AB.indexOf('async _persistFactorSellFilterSignal(', evalStart);
+    const evalBody = AB.slice(evalStart, evalEnd);
+    ok(evalStart > 0 && evalEnd > evalStart
+        && evalBody.includes('judgeSellGateLayer(this._factorSellFilterCfg, factors, strategy, this._sellPointTypeActiveById)')
+        && !evalBody.includes('judgeFactorSellFilter(') && !AB.includes('judgeFactorSellFilter('),
+        'G5 包装层决策来源唯一=judgeSellGateLayer（基类不再直接调旧判定函数）');
+    ok(AB.includes('...(res.pointType ? { sellPointType: res.pointType } : {})')
+        && AB.includes('...(res.gateLayer ? { sellGateLayer: res.gateLayer } : {})'),
+        'G6 拦截行 metadata 两新段（仅在场时落）');
+    ok(AB.includes('resolveSellPointTypeOverride(cfg.sellPointTypes)') && AB.includes('sellPointTypes: sellPtAudit'),
+        'G7 实验级覆盖解析 + 审计落 strategyResolved.sellPointTypes');
+    ok(AB.includes('assertSellPointTypesValid(new (require(\'../../services/FourMemeFactorAggregator\'))({}).getFactorKeys())'),
+        'G8 卖出过滤启用时跑注册表启动防线');
+    // 既有 _test_manual_trade_queue 的签名锁（该单测在到达本锁前即因基线问题中止——此处独立再锁）
+    const emitIdx = FM.indexOf('async _emitSellSignal(token, strategy, factors, tick');
+    const emitLockIdx = FM.indexOf('this._manualSellLocks.has(tokenAddress)', emitIdx);
+    ok(emitIdx > 0 && emitLockIdx > emitIdx && emitLockIdx < emitIdx + 800,
+        'G9 _emitSellSignal 唯一卖漏斗的停止卖出锁拦截仍在签名后 800 字符内');
+    const sgl = SRC('src/trading-engine/core/sell-gate-layer.js');
+    ok(!/Date\.now\s*\(/.test(sgl), 'G10 决策核无 Date.now');
+    const legacySrc = SRC('src/trading-engine/core/factor-sell-filter.js');
+    ok(legacySrc.includes('function judgeFactorSellFilter(config, factors, leg)') && legacySrc.includes('module.exports = {')
+        && /module\.exports = \{[\s\S]*normalizeFactorSellFilterConfig,[\s\S]*judgeFactorSellFilter,[\s\S]*\};/.test(legacySrc),
+        'G11 旧模块原样在场（对拍基线 + 配置归一化 + info 来源）');
+}
+
+// ── H. 行为级端到端接线（两引擎：评估 → 门层 → _emitSellSignal → 落库 metadata）────────
+// G 段是源码锁；本段用桩对象真跑引擎方法，验证留痕确实沿链路流到了信号 metadata
+(async () => {
+console.log('H. 行为级端到端接线');
+{
+    const { FourMemeWssTradingEngine } = require('../src/trading-engine/implementations/FourMemeWssTradingEngine');
+    const { BacktestEngine } = require('../src/trading-engine/implementations/BacktestEngine');
+    const leg = { id: 'sell_3_7', name: '卖出策略 P7', conditionText: 'profitPercent > 100', bypassDebounce: true };
+    const hitF = { profitPercent: 105.6, currentVsLaunchPct: 60, sinceLastFamousBigBuySec: 42, recentFamousSellBnb: 0 };
+    const passF = { profitPercent: 105.6, currentVsLaunchPct: 60, sinceLastFamousBigBuySec: 200, recentFamousSellBnb: 0 };
+    // 真实 _emitSellSignal 入口有「无有效价格」早退——H6/H7 夹具带 currentPrice
+    const execF = { ...passF, currentPrice: 1.2e-8 };
+    const tok = { token: '0xt', symbol: 'TST', chain: 'bsc', status: 'bought' };
+    const silent = { info() {}, warn() {}, error() {} };
+    const mkLive = (cfg) => {
+        const calls = { emitted: [], cleared: 0, touched: 0 };
+        const eng = Object.create(FourMemeWssTradingEngine.prototype);
+        Object.assign(eng, {
+            _experimentId: 't', logger: silent, _manualSellLocks: new Set(), _sellingTokens: new Set(), _buyingTokens: new Set(),
+            _tokenPool: { getToken: () => tok },
+            _strategyEngine: { evaluate: () => leg },
+            _sellConfirmDebouncer: { clear() { calls.cleared++; }, touch() { calls.touched++; } },
+            _sellDebounceMs: 0, _sellDebounceMinTicks: 0, _sellDebounceMaxWaitMs: 120000,
+            _factorSellFilterCfg: cfg,
+            _emitSellSignal: async (...a) => { calls.emitted.push(a); return { success: true }; },
+        });
+        return { eng, calls };
+    };
+    const mkBt = (cfg) => {
+        const calls = { emitted: [], cleared: 0, touched: 0 };
+        const eng = Object.create(BacktestEngine.prototype);
+        Object.assign(eng, {
+            _experimentId: 't', logger: silent, _sellingTokens: new Set(), _buyingTokens: new Set(),
+            _strategyEngine: { evaluate: () => leg },
+            _sellConfirmDebouncer: { clear() { calls.cleared++; }, touch() { calls.touched++; } },
+            _sellDebounceMs: 0, _sellDebounceMinTicks: 0, _sellDebounceMaxWaitMs: 120000,
+            _factorSellFilterCfg: cfg,
+            _emitSellSignal: async (...a) => { calls.emitted.push(a); return { success: true }; },
+        });
+        return { eng, calls };
+    };
+    const tick = { timestamp: 1000 };
+
+    // H1 实时：首评拦截 → 清确认窗、不进卖漏斗
+    {
+        const { eng, calls } = mkLive(CFG);
+        const r = await eng._evaluateSellPath('0xt', hitF, tick);
+        ok(r.success === false && r.reason === '因子卖出过滤拦截（famous_hold）' && calls.emitted.length === 0 && calls.cleared === 1,
+            'H1 实时首评被拦：清确认窗，不进卖漏斗');
+    }
+    // H2 实时：首评放行 → 卖漏斗第 5 参=带门层的门层产物
+    {
+        const { eng, calls } = mkLive(CFG);
+        await eng._evaluateSellPath('0xt', passF, tick);
+        const a = calls.emitted[0];
+        ok(a && a.length === 5 && a[0] === tok && a[1] === leg && a[2] === passF && a[3] === tick
+            && a[4] && a[4].gateLayer && a[4].gateLayer.pass === true && a[4].pointType.type === 'big_profit',
+            'H2 实时首评放行：_emitSellSignal(token, strategy, factors, tick, 门层产物)');
+    }
+    // H3 实时：fire 重评放行 → 第 5 参同款
+    {
+        const { eng, calls } = mkLive(CFG);
+        await eng._reconfirmAndSell(tok, passF);
+        const a = calls.emitted[0];
+        ok(a && a[3] === null && a[4] && a[4].gateLayer && a[4].gateLayer.sellPointType.type === 'big_profit',
+            'H3 实时 fire 重评放行：_emitSellSignal(…, null, 门层产物)');
+    }
+    // H4 实时：卖出过滤未启用 → 第 5 参为无门层的旧形状（下游不留段）
+    {
+        const { eng, calls } = mkLive(null);
+        await eng._evaluateSellPath('0xt', passF, tick);
+        const a = calls.emitted[0];
+        ok(a[4] && a[4].blocked === false && !('gateLayer' in a[4]) && !('pointType' in a[4]),
+            'H4 实时卖出过滤未启用：透传对象无 gateLayer / pointType 键');
+    }
+    // H5 回测：首评拦截 / 放行 / fire 重评
+    {
+        const { eng, calls } = mkBt(CFG);
+        const r = await eng._evaluateSellPath(tok, hitF, tick);
+        ok(r.success === false && r.reason === '因子卖出过滤拦截（famous_hold）' && calls.emitted.length === 0 && calls.cleared === 1,
+            'H5a 回测首评被拦：清确认窗，不进卖漏斗');
+        await eng._evaluateSellPath(tok, passF, tick);
+        let a = calls.emitted[0];
+        ok(a && a.length === 6 && a[3] === 1000 && a[4] === tick && a[5] && a[5].gateLayer.pass === true,
+            'H5b 回测首评放行：_emitSellSignal(token, strategy, factors, nowTs, tick, 门层产物)');
+        await eng._reconfirmAndSell(tok, passF, 2500);
+        a = calls.emitted[1];
+        ok(a[3] === 2500 && a[4] === null && a[5] && a[5].gateLayer && a[5].gateLayer.sellPointType.type === 'big_profit',
+            'H5c 回测 fire 重评放行：_emitSellSignal(…, nowTs, null, 门层产物)');
+    }
+    // H6 真实 _emitSellSignal（实时）：processSignal 收到的 signal.metadata 带两新段 / 未启用不留
+    {
+        const mk = (cfg) => {
+            const eng = Object.create(FourMemeWssTradingEngine.prototype);
+            const st = { captured: null };
+            Object.assign(eng, {
+                _experimentId: 't', logger: silent, _manualSellLocks: new Set(), _sellingTokens: new Set(),
+                _isLive: false, _sellCooldownUntil: new Map(), _cardsEnabled: false, _getHolding: () => null,
+                _tokenPool: { recordStrategyExecution() {} }, _sellConfirmDebouncer: { clear() {} },
+                _cumLossTotals: new Map(), _cumLossLockPct: null, _tokenLocks: new Set(),
+                _factorSellFilterCfg: cfg,
+                processSignal: async (signal) => { st.captured = signal; return { success: true }; },
+            });
+            return { eng, st };
+        };
+        const withGate = SGL.judgeSellGateLayer(CFG, execF, leg);
+        const a = mk(CFG);
+        const ra = await a.eng._emitSellSignal(tok, leg, execF, tick, withGate);
+        ok(ra.success === true && a.st.captured.metadata.sellGateLayer === withGate.gateLayer
+            && a.st.captured.metadata.sellPointType === withGate.pointType,
+            'H6a 实时 _emitSellSignal：signal.metadata 带 sellPointType + sellGateLayer（processSignal 展开落库）');
+        const b = mk(null);
+        const rb = await b.eng._emitSellSignal(tok, leg, execF, tick, { blocked: false, rule: null, info: null });
+        ok(rb.success === true && !('sellGateLayer' in b.st.captured.metadata) && !('sellPointType' in b.st.captured.metadata),
+            'H6b 实时 _emitSellSignal：卖出过滤未启用不留两段');
+        const c = mk(CFG);
+        await c.eng._emitSellSignal(tok, leg, execF, null); // 硬出口形态：不传门层产物
+        ok(!('sellGateLayer' in c.st.captured.metadata) && !('sellPointType' in c.st.captured.metadata),
+            'H6c 实时 _emitSellSignal：硬出口（不传）不留两段');
+    }
+    // H7 真实 _emitSellSignal（回测）：显式白名单落两新段 / 未启用不留
+    {
+        const tsPath = require.resolve('../src/trading-engine/entities/TradeSignal');
+        const origTS = require.cache[tsPath];
+        const saved = [];
+        require.cache[tsPath] = { id: tsPath, filename: tsPath, loaded: true,
+            exports: { TradeSignal: class FakeTS { constructor(d) { saved.push(d); } get id() { return 'sig-1'; } async save() {} } } };
+        try {
+            const mk = (cfg) => {
+                const eng = Object.create(BacktestEngine.prototype);
+                Object.assign(eng, {
+                    _experimentId: 't', logger: silent, _sellingTokens: new Set(), _cardsEnabled: false, _getHolding: () => null,
+                    _tokenPool: { recordStrategyExecution() {} }, _sellConfirmDebouncer: { clear() {} },
+                    _cumLossTotals: new Map(), _cumLossLockPct: null, _tokenLocks: new Set(), _loopCount: 0,
+                    _writeBufferEnabled: false, metrics: {}, _bufferSignalUpdate() {},
+                    _executeSell: async () => ({ success: true }),
+                });
+                return eng;
+            };
+            const withGate = SGL.judgeSellGateLayer(CFG, execF, leg);
+            await mk(CFG)._emitSellSignal(tok, leg, execF, 1000, tick, withGate);
+            ok(saved[0] && saved[0].metadata.sellGateLayer === withGate.gateLayer && saved[0].metadata.sellPointType === withGate.pointType
+                && saved[0].metadata.strategyId === 'sell_3_7',
+                'H7a 回测 _emitSellSignal：信号行 metadata 白名单带 sellPointType + sellGateLayer');
+            await mk(null)._emitSellSignal(tok, leg, execF, 1000, tick, { blocked: false, rule: null, info: null });
+            ok(saved[1] && !('sellGateLayer' in saved[1].metadata) && !('sellPointType' in saved[1].metadata),
+                'H7b 回测 _emitSellSignal：卖出过滤未启用不留两段');
+            await mk(CFG)._emitSellSignal(tok, leg, execF, 1000, null);
+            ok(saved[2] && !('sellGateLayer' in saved[2].metadata) && !('sellPointType' in saved[2].metadata),
+                'H7c 回测 _emitSellSignal：硬出口（不传）不留两段');
+        } finally {
+            if (origTS) require.cache[tsPath] = origTS; else delete require.cache[tsPath];
+        }
+    }
+}
+})().catch((e) => { fail++; console.error(`❌ H 段执行异常: ${(e && e.stack) || e}`); }).then(() => {
+    console.log(`\n卖出过滤门层单测：${pass} 通过, ${fail} 失败`);
+    process.exit(fail > 0 ? 1 : 0);
+});

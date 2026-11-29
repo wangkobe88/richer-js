@@ -35,6 +35,8 @@
 //                                     [--executor <executorId>] | [--reuse-wallet <expId>]（mode=live 必择一）
 //                                     [--point-types <default|类型id,…>]（T242 点位类型激活：只激活列出的类型，
 //                                       须含 normal；缺省继承基底 config.pointTypes）
+//                                     [--sell-point-types <default|类型id,…>]（SPT1 卖出点位类型激活：只激活列出的卖出类型，
+//                                       须含 normal；缺省继承基底 config.sellPointTypes——按卖出类型做 A/B 的杠杆）
 //                                     [--reserve-native 0.01] [--slippage 20] [--max-gas 10] [--max-position-tokens 0]
 // 示例：
 //   node scripts/clone-experiment.cjs --src c73b62be-... --name bt-v164-xxx-36h --dry
@@ -236,9 +238,47 @@ function applyPointTypes(cfg, spec, changes) {
   return active;
 }
 
+/** SPT1 卖出点位类型激活覆盖（T242 applyPointTypes 的卖出侧对应物，纯函数，单测覆盖；
+ *  2026-11-29 用户裁定「卖出也制定一个 point Type」）。实验 config.sellPointTypes.active =
+ *  {类型 id: 布尔} 逐类型覆盖卖出注册表 active 缺省（引擎 _resolveStrategyPack 解析；类型
+ *  policy 即卖出信号的门激活集——未激活类型的卖出信号回落后续类型，门控随之改变）。
+ *  卖出类型注册表代码侧恒生效，不依赖策略包 modules 键，故无「包未启用模块」防线。
+ *  spec = 'default'      → 剥 cfg.sellPointTypes（回落注册表缺省；克隆基底带覆盖段时可用来还原）
+ *  spec = 'a,b,…'        → 「只激活这些类型」：写全注册表类型布尔表——列出的 true、
+ *                          未列出的显式 false（含注册表当前 active:true 者）
+ *  fail-fast：未知类型 id / 漏 normal 兜底 / 空串 → throw。
+ *  返回写入的 active 表（default 返回 null）。 */
+function applySellPointTypes(cfg, spec, changes) {
+  const { SELL_POINT_TYPES } = require('../src/market-analysis/sell-point-type-router');
+  const ids = SELL_POINT_TYPES.map((t) => t.id);
+  if (spec === 'default') {
+    if ('sellPointTypes' in cfg) {
+      delete cfg.sellPointTypes;
+      changes.push('剥 config.sellPointTypes（卖出点位类型激活回落注册表缺省）');
+    }
+    return null;
+  }
+  const list = [...new Set(String(spec).split(',').map((s) => s.trim()).filter(Boolean))];
+  if (list.length === 0) {
+    throw new Error('--sell-point-types 须为 default 或逗号分隔的类型 id（可用：' + ids.join('/') + '）');
+  }
+  const unknown = list.filter((id) => !ids.includes(id));
+  if (unknown.length) {
+    throw new Error('--sell-point-types 未知卖出类型 ' + unknown.join('/') + '（可用：' + ids.join('/') + '）');
+  }
+  if (!list.includes('normal')) {
+    throw new Error('--sell-point-types 必须包含 normal 兜底类型——未命中任何类型的卖出信号恒走 normal，不列只丢分类留痕');
+  }
+  const active = {};
+  for (const id of ids) active[id] = list.includes(id);
+  cfg.sellPointTypes = { active };
+  changes.push('config.sellPointTypes.active=' + JSON.stringify(active));
+  return active;
+}
+
 module.exports = {
   LIVE_STD_WS, LIVE_STD_TOP, ensureLiveStandardSections, convertMode, stripPackOwnedKeys, applyPackReference,
-  applyPointTypes,
+  applyPointTypes, applySellPointTypes,
 };
 
 async function main() {
@@ -250,6 +290,7 @@ async function main() {
   const packArg = arg('pack');
   const modeArg = arg('mode');
   const pointTypesArg = arg('point-types');
+  const sellPointTypesArg = arg('sell-point-types');
   const executorId = arg('executor');
   const reuseWalletExp = arg('reuse-wallet');
   if (process.argv.includes('--no-gates')) {
@@ -260,6 +301,7 @@ async function main() {
     console.error('用法: --src <expId> --name <名> [--desc ..] [--dry] [--pack <策略包名|uuid>]\n' +
       '                       [--mode live|virtual] [--executor <executorId> | --reuse-wallet <expId>]\n' +
       '                       [--point-types <default|类型id,…>]（T242 点位类型激活：只激活列出的类型，须含 normal）\n' +
+      '                       [--sell-point-types <default|类型id,…>]（SPT1 卖出点位类型激活：只激活列出的卖出类型，须含 normal）\n' +
       '                       [--reserve-native N] [--slippage N] [--max-gas N] [--max-position-tokens N]');
     process.exit(1);
   }
@@ -309,6 +351,14 @@ async function main() {
 
   // ── T242 点位类型激活覆盖（--point-types；纯函数抛错 fail-fast）──
   const pointTypesActive = pointTypesArg !== undefined ? applyPointTypes(cfg, pointTypesArg, changes) : null;
+
+  // ── SPT1 卖出点位类型激活覆盖（--sell-point-types；纯函数抛错 fail-fast）──
+  const sellPointTypesActive = sellPointTypesArg !== undefined ? applySellPointTypes(cfg, sellPointTypesArg, changes) : null;
+  // 覆盖段形状（含基底继承来的陈旧类型 id）走引擎同口径校验——卖出类型注册表代码侧恒生效、
+  // 不依赖策略包，故与包无关；脏段在克隆阶段就拦（不出拒启产物）
+  if (cfg.sellPointTypes !== undefined && cfg.sellPointTypes !== null) {
+    require('../src/market-analysis/sell-point-type-router').resolveSellPointTypeOverride(cfg.sellPointTypes);
+  }
 
   // ── 钱包/live 参数解析（DB/文件读取在 main；形状照抄 web-server live 创建段）──
   let wallet = null;
@@ -417,6 +467,14 @@ async function main() {
     const off = Object.keys(cfg.pointTypes.active).filter((k) => cfg.pointTypes.active[k] === false);
     console.log('点位类型激活（实验级覆盖' + (pointTypesActive ? '' : '：继承基底') + '）: 激活 ' + on.join('/')
       + ' | 未激活 ' + (off.join('/') || '无'));
+  }
+  // SPT1 可观测性：停用卖出类型=其卖出信号回落后续类型的门控（不是纯留痕开关）——如实提示
+  if (cfg.sellPointTypes && cfg.sellPointTypes.active) {
+    const on = Object.keys(cfg.sellPointTypes.active).filter((k) => cfg.sellPointTypes.active[k] === true);
+    const off = Object.keys(cfg.sellPointTypes.active).filter((k) => cfg.sellPointTypes.active[k] === false);
+    console.log('卖出点位类型激活（实验级覆盖' + (sellPointTypesActive ? '' : '：继承基底') + '）: 激活 ' + on.join('/')
+      + ' | 未激活 ' + (off.join('/') || '无')
+      + (off.length ? '（未激活类型的卖出信号回落后续类型——门控随之改变）' : ''));
   }
   console.log('修正 ' + changes.length + ' 处' + (changes.length ? '：\n  - ' + changes.join('\n  - ') : '（零改动）'));
 

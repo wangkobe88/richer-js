@@ -171,6 +171,12 @@ const FACTOR_GATE_CATEGORY_BY_ID = {
 /* FACTOR_GATE_CATEGORY_BY_ID:END */
 // 门行归类（新行带 category 优先；历史行按门 id；未登记=null 不冒充归类）
 const factorGateCategoryOf = (row) => (row && row.category) || FACTOR_GATE_CATEGORY_BY_ID[row && row.id] || null;
+// SPT1/SG1 合成腿硬出口（strategyId → 名称）：引擎级止损 / 毕业卖 / cheat 清仓 / burst 承接冷盘 /
+// 回测收尾强平——直调卖漏斗不进卖出过滤门层（永不被拦）；卖信号链路行据此标「不经过」
+const SELL_HARD_EXIT_LABELS = {
+  stopLossPrice: '引擎级价格止损', stopLossTime: '引擎级时间止损', graduationSell: '毕业全清',
+  cheatExit: '作弊盘清仓', burstCooldown: 'burst 承接冷盘清仓', force_sell: '回测收尾强平',
+};
 // 档位词 → 配色（none/mid 灰 · weak/noticeable/low 浅黄 · moderate/high amber · strong/dominant/ultra 红）
 function gateBucketClass(bucket) {
   const b = String(bucket || '');
@@ -281,6 +287,11 @@ class ExperimentSignals {
     // 卡片显式提示「注册表未加载」，不静默缺表达式
     this._pointTypeRegistry = null;
     this._pointTypeRegistryError = '';
+    // SPT1/SG1 卖信号链路三层数据源：卖出点位类型注册表（_loadSellPointTypeRegistry 填充；
+    // {version, byId:Map, gates, labels}）。null=未加载/加载失败——原因落 _sellPointTypeRegistryError，
+    // 卖信号类型卡显式提示「注册表未加载」，不静默缺表达式
+    this._sellPointTypeRegistry = null;
+    this._sellPointTypeRegistryError = '';
 
     this.init();
   }
@@ -771,6 +782,8 @@ class ExperimentSignals {
       // ⓪类型通路卡判据表达式数据源：点位类型注册表——与实验信息并行拉取，渲染信号前
       // await（_loadPointTypeRegistry 内部吞错落 _pointTypeRegistryError，不阻塞页面）
       const pointTypeRegistryLoaded = this._loadPointTypeRegistry();
+      // SPT1：卖出点位类型注册表同款（卖信号 ⓪类型卡判据表达式 + 门名/豁免文案的数据源）
+      const sellPointTypeRegistryLoaded = this._loadSellPointTypeRegistry();
 
       // 先加载实验信息
       const experimentResponse = await this.fetchExperiment();
@@ -791,6 +804,7 @@ class ExperimentSignals {
 
       // 注册表到位（或已失败落原因）后才渲染信号卡片
       await pointTypeRegistryLoaded;
+      await sellPointTypeRegistryLoaded;
 
       // 🔥 先解析URL hash参数，自动选择代币（必须在fetchSignals之前）
       await this.parseHashToken();
@@ -3923,8 +3937,10 @@ class ExperimentSignals {
     // T157 因子卖出过滤门拦截明细（famous/smart HOLD 判据展示——蓝紫系区别红色
     // 拒绝；判据源=metadata.factorSellFilter 段：管辖臂+因子值+阈值+放行条件；
     // T183 起双臂——smart_hold 聪明钱臂+ pump 臂管辖标记）
+    // SPT1/SG1：带 metadata.sellGateLayer 的行（经新门层的卖信号）改由「🛡 卖出过滤门」卡
+    // 展示全部门行——旧明细盒只服务无该段的历史行
     let blockedInfoHtml = '';
-    if (isBlocked) {
+    if (isBlocked && !metadata.sellGateLayer) {
       const fsf = metadata.factorSellFilter || {};
       const isSmart = fsf.rule === 'smart_hold'
         || (fsf.rule !== 'famous_hold' && fsf.sinceLastFamousBigBuySec == null && fsf.sinceLastSmartBigBuySec != null);
@@ -5160,16 +5176,36 @@ class ExperimentSignals {
         `;
       }
 
+      // SPT1/SG1 卖信号链路三层：metadata.sellGateLayer 在场=经门层的卖信号（成交与被拦都带）
+      // → 三层流水线 + ⓪类型卡 + 🛡卖出过滤门卡；缺席（历史行 / 卖出过滤未启用）原渲染不变；
+      // 合成腿硬出口（引擎级止损/毕业卖/cheat 清仓/burstCooldown）不过门——只出一条
+      // 「不经过卖出过滤门」链路行
+      const sellGateInfo = metadata.sellGateLayer || null;
+      const sellTypeInfo = metadata.sellPointType || null;
+      // 门层留痕在场=确实过了门（合成腿硬出口从不过门、恒无留痕）——留痕优先，此时不按硬出口展示
+      const hardExitLabel = (!sellGateInfo && Object.prototype.hasOwnProperty.call(SELL_HARD_EXIT_LABELS, String(strategyId || '')))
+        ? SELL_HARD_EXIT_LABELS[String(strategyId)] : null;
+      const sellChainHtml = this._sellChainHtml({ strategyId, gl: sellGateInfo, st: sellTypeInfo, hardExit: hardExitLabel, signal, isBlocked });
+      const sellTypeCardHtml = (sellGateInfo && sellTypeInfo) ? this._sellTypeCardHtml(sellTypeInfo, sellGateInfo, metadata) : '';
+      const sellGateHtml = sellGateInfo ? this._sellGateCardHtml(sellGateInfo) : '';
+      const sellBadge = tradeResult.trade && tradeResult.trade.success
+        ? '<span class="text-xs px-2 py-1 bg-green-100 text-green-800 rounded-full">✅ 已执行</span>'
+        : (isBlocked && sellGateInfo
+          ? `<span class="text-xs px-2 py-1 bg-indigo-100 text-indigo-800 rounded-full">🛡 被 ${this._escapeHtml(sellGateInfo.primary ? sellGateInfo.primary.code : '门层')} 拦截</span>`
+          : (hardExitLabel
+            ? '<span class="text-xs px-2 py-1 bg-gray-200 text-gray-700 rounded-full">🚪 硬出口</span>'
+            : '<span class="text-xs px-2 py-1 bg-blue-100 text-blue-800 rounded-full">📊 决策信息</span>'));
+
       sellStrategyHtml = `
         <div class="mt-2 p-3 bg-blue-100 rounded-lg border border-blue-300">
           <div class="flex items-center justify-between mb-2">
             <span class="text-blue-900 font-semibold text-sm">📤 卖出策略检查</span>
-            ${tradeResult.trade && tradeResult.trade.success ?
-              '<span class="text-xs px-2 py-1 bg-green-100 text-green-800 rounded-full">✅ 已执行</span>' :
-              '<span class="text-xs px-2 py-1 bg-blue-100 text-blue-800 rounded-full">📊 决策信息</span>'
-            }
+            ${sellBadge}
           </div>
+          ${sellChainHtml}
+          ${sellTypeCardHtml}
           ${sellStrategyConfigHtml}
+          ${sellGateHtml}
           ${sellFactorsHtml}
           ${tradeResultHtml}
         </div>
@@ -5675,6 +5711,199 @@ class ExperimentSignals {
   }
 
   /**
+   * SPT1/SG1 卖信号链路流水线（2026-11-29 用户裁定「卖出也制定一个 point Type……触发是触发，
+   * point Type 分类是分类，门控是门控」——与买信号三层同构）：
+   *   ① 卖出触发 · 条件成立（卖腿 condition，策略包）
+   *   → ② 判断层 · <卖出点位类型>（同一份卖出评估时刻因子表归类；类型 policy 即门激活集）
+   *   → ③ 卖出过滤门 · 放行 / 拦 <code>（五门恒算，未激活=算了只展示不拦）
+   *   → ④ 执行
+   * 硬出口（合成腿）只出一条「触发 → 卖出过滤门·不经过 → 执行」；无门层留痕的普通卖腿行不出
+   * （历史行 / 卖出过滤未启用——原渲染不变）。
+   * @private
+   */
+  _sellChainHtml({ strategyId, gl, st, hardExit, signal, isBlocked }) {
+    const seg = (cls, text, title) => `<span class="px-1.5 py-0.5 rounded border text-xs ${cls}" title="${this._escapeHtml(title || '')}">${this._escapeHtml(text)}</span>`;
+    const OK = 'bg-green-200 text-green-900 border-green-400';
+    const REJ = 'bg-red-200 text-red-900 border-red-500 font-bold';
+    const SKIP = 'bg-indigo-200 text-indigo-900 border-indigo-400';
+    const WARN = 'bg-amber-100 text-amber-900 border-amber-300';
+    const OFF = 'bg-gray-100 text-gray-500 border-gray-300';
+    const arrow = '<span class="text-gray-600 text-xs">→</span>';
+    const execSeg = signal.executed
+      ? seg(OK, '④ 执行 · 已卖出', '门层放行后成交')
+      : (isBlocked
+        ? seg(REJ, '④ 执行 · 未卖出', '被卖出过滤门拦截=视同腿未触发（清确认窗，放行后重新起算）')
+        : seg(WARN, '④ 执行 · 未成交', '未成交（非门层拦截）'));
+    if (hardExit) {
+      return `
+          <div class="mb-2">
+            <div class="flex items-center flex-wrap gap-1.5 text-xs">
+              <span class="text-blue-900 font-semibold">🚪 硬出口卖出</span>
+              ${seg(OFF, `触发 · ${hardExit}`, '合成腿：引擎级止损 / 毕业卖 / cheat 清仓 / burst 冷盘——不走策略卖腿')}
+              ${arrow}
+              ${seg(OFF, '卖出过滤门 · 不经过', '硬出口不进卖出过滤门层（永不被拦）')}
+              ${arrow}
+              ${execSeg}
+            </div>
+          </div>`;
+    }
+    if (!gl) return '';
+    const sm = gl.summary || {};
+    const primaryCode = gl.primary ? gl.primary.code : '';
+    const typeName = (st && (st.label || st.type))
+      || (gl.sellPointType && (gl.sellPointType.label || gl.sellPointType.type)) || '—';
+    const gatePass = gl.pass === true;
+    return `
+          <div class="mb-2">
+            <div class="flex items-center flex-wrap gap-2 text-xs">
+              <span class="text-blue-900 font-semibold">⚡ 卖信号链路（三层）</span>
+              <span class="bg-white px-2 py-0.5 rounded border border-gray-400 text-gray-800">触发腿 <code>${this._escapeHtml(String(strategyId || '—'))}</code></span>
+            </div>
+            <div class="flex items-center flex-wrap gap-1.5 mt-1">
+              ${seg(OK, '① 卖出触发 · 条件成立', '卖腿 condition（FA 因子表达式，策略包）成立')}
+              ${arrow}
+              ${seg(SKIP, `② 判断层 · ${typeName}`, '与触发层同一份卖出评估时刻因子表归类卖出点位类型（零重算）；类型 policy 即本信号的门激活集')}
+              ${arrow}
+              ${seg(gatePass ? OK : REJ, gatePass
+                ? `③ 卖出过滤门 · 放行（激活 ${sm.activated ?? '-'} 门）`
+                : `③ 卖出过滤门 · 拦 ${primaryCode}`, gatePass
+                ? '激活的门全部通过（未激活的门算了只展示不拦）' : `主拦门 ${primaryCode}`)}
+              ${arrow}
+              ${execSeg}
+            </div>
+            <div class="text-xs text-gray-700 mt-0.5">每个卖信号恒算全部门：共 ${sm.total ?? 5} 门 · 激活 ${sm.activated ?? '-'} · 命中 ${sm.hit ?? '-'} · 拦 ${sm.blocked ?? '-'}</div>
+          </div>`;
+  }
+
+  /**
+   * SPT1/SG1 卖出过滤门门行状态（后端门行三元组 hit=原始判定 / activated=本信号激活 / blocked=有效拦截）：
+   *   🚫 拦            hit ∧ activated——本信号的有效拦截门
+   *   命中·未激活      hit ∧ ¬activated——判据成立但本信号没激活这道门（类型 policy 未激活 / 实验级关闭）：
+   *                    算了只展示不拦
+   *   命中·未参与决策  hit ∧ activated ∧ ¬blocked——链序更靠前的门已拦截
+   *   ⏭ 豁免           ¬hit ∧ exempt——在场证据成立但被信号态豁免放行（T246 / T257b / T219）
+   *   ✓ 通过 / —      未命中（— =本信号未激活该门）
+   * @private
+   */
+  _sellGateRowState(r, labels) {
+    const lb = labels || { exempt: {}, offBy: {} };
+    const offText = (r.offBy || []).map((c) => lb.offBy[c] || c).join('、');
+    if (r.blocked === true) return { cls: 'bg-red-900/40', text: '🚫 拦', tcls: 'text-red-300 font-bold', title: '判据命中且本信号激活这道门=有效拦截' };
+    if (r.hit === true) {
+      if (r.activated !== true) return { cls: 'bg-amber-900/30', text: '命中·未激活', tcls: 'text-amber-300', title: `判据成立，但本信号未激活这道门——算了只展示不拦${offText ? `（${offText}）` : ''}` };
+      return { cls: 'bg-amber-900/30', text: '命中·未参与决策', tcls: 'text-amber-200', title: '判据成立且激活，但链序更靠前的门已拦截' };
+    }
+    if (r.exempt) return { cls: 'bg-indigo-900/40', text: '⏭ 豁免', tcls: 'text-indigo-300', title: `在场证据成立但被豁免放行：${lb.exempt[r.exempt] || r.exempt}` };
+    return { cls: '', text: r.activated === true ? '✓ 通过' : '—', tcls: r.activated === true ? 'text-green-300' : 'text-gray-500', title: r.activated === true ? '未命中' : `未命中（本信号未激活该门${offText ? `：${offText}` : ''}）` };
+  }
+
+  /**
+   * SPT1/SG1 🛡 卖出过滤门卡（每个经门层的卖信号都渲染——成交放行与被拦同样）：
+   * 汇总行 + 五门全行（门 | 值 | 线 | 算 / 拦）。数据源=metadata.sellGateLayer.rows（后端门层
+   * 决策核产出的全集，行自带 label / value / line——门卡不依赖注册表；豁免与未激活原因文案
+   * 取注册表 labels，未加载时退回原因码本身）。深色底面板（卖信号块是浅蓝底，配色沿用买侧
+   * 因子过滤门卡）。
+   * @private
+   */
+  _sellGateCardHtml(gl) {
+    const rows = Array.isArray(gl.rows) ? gl.rows : [];
+    const sm = gl.summary || {};
+    const pass = gl.pass === true;
+    const primary = gl.primary || null;
+    const labels = (this._sellPointTypeRegistry && this._sellPointTypeRegistry.labels) || { exempt: {}, offBy: {} };
+    const badge = pass
+      ? '<span class="text-xs px-2 py-1 bg-green-200 text-green-900 rounded-full font-bold">✅ 放行</span>'
+      : `<span class="text-xs px-2 py-1 bg-red-200 text-red-900 rounded-full font-bold">🚫 拦 ${this._escapeHtml(primary ? primary.code : '')}</span>`;
+    // 值列：后端 value 是「键=值 · 键=值」串——拆成紧凑 chip（真实浏览器里整串塞一列会折成
+    // 六七行，列宽固定占四成让线列拿其余宽度）
+    const valChips = (r) => String(r.value || '')
+      .split(' · ')
+      .filter(Boolean)
+      .map((tok) => {
+        const eq = tok.indexOf('=');
+        return eq > 0
+          ? this._observeChipHtml(tok.slice(0, eq), tok.slice(eq + 1))
+          : this._observeChipHtml('', tok);
+      }).join('');
+    const rowHtml = (r) => {
+      const st = this._sellGateRowState(r, labels);
+      const rule = r.triggerRule ? `<div class="text-indigo-300">${this._escapeHtml(r.triggerRule)}</div>` : '';
+      const exempt = r.exempt ? `<div class="text-indigo-400">豁免：${this._escapeHtml(labels.exempt[r.exempt] || r.exempt)}</div>` : '';
+      return `<tr class="${st.cls}"><td class="px-2 py-0.5 border-t border-gray-600 whitespace-nowrap align-top">${this._escapeHtml(r.label || r.id)}</td><td class="px-2 py-0.5 border-t border-gray-600 w-2/5 align-top"><div class="flex flex-wrap gap-1">${r.value ? valChips(r) : '—'}</div></td><td class="px-2 py-0.5 border-t border-gray-600 text-gray-400 align-top">${this._escapeHtml(r.line || '')}${rule}${exempt}</td><td class="px-2 py-0.5 border-t border-gray-600 whitespace-nowrap align-top ${st.tcls}" title="${this._escapeHtml(st.title || '')}">${st.text}</td></tr>`;
+    };
+    return `
+          <div class="mt-2 mb-2 p-2 bg-gray-900 rounded border ${pass ? 'border-emerald-300' : 'border-red-400'}">
+            <div class="flex items-center justify-between mb-1">
+              <div class="text-xs font-semibold ${pass ? 'text-emerald-300' : 'text-red-300'}">🛡 卖出过滤门</div>
+              ${badge}
+            </div>
+            <div class="text-xs text-gray-300 mb-1">共 ${sm.total ?? rows.length} 门 · 本信号激活 ${sm.activated ?? '-'} · 命中 ${sm.hit ?? '-'}${sm.exempt > 0 ? ` · 豁免 ${sm.exempt}` : ''} · 拦 ${sm.blocked ?? '-'} · 判据取自卖出评估时刻因子表</div>
+            <div class="mt-1 overflow-x-auto"><table class="w-full text-xs border border-gray-600"><thead><tr class="bg-gray-200"><th class="text-left px-2 py-0.5 whitespace-nowrap">门</th><th class="text-left px-2 py-0.5 w-2/5">值</th><th class="text-left px-2 py-0.5">线</th><th class="text-left px-2 py-0.5 whitespace-nowrap">算 / 拦</th></tr></thead><tbody>${rows.map(rowHtml).join('')}</tbody></table></div>
+          </div>`;
+  }
+
+  /**
+   * SPT1/SG1 卖信号⓪判断层卡：卖出点位类型徽章 + 本类型激活的门 chips + 注册表判据全文与
+   * 逐子句因子 chips（值取 metadata.sellPointType.snapshot——卖出评估时刻分类因子快照；与
+   * 📋 卖出条件配置同一渲染器 _renderConditionFactorChips）。显式降级（不静默）：normal 兜底
+   * 无判据；注册表未加载 / 类型不在当前注册表 / 接口未返回判据各给一句原因；实验级阈值非缺省
+   * 时注明（判据按实验阈值归类，下式为注册表缺省阈值版）。
+   * @private
+   * @param {Object} st - metadata.sellPointType {type,label,version,snapshot,thresholds?}
+   * @param {Object} gl - metadata.sellGateLayer（activation=类型 policy 解析结果）
+   * @param {Object} metadata - 信号 metadata
+   */
+  _sellTypeCardHtml(st, gl, metadata) {
+    const esc = (s) => this._escapeHtml(String(s));
+    const reg = this._sellPointTypeRegistry;
+    const act = (gl && gl.activation) || {};
+    const chips = (reg && Array.isArray(reg.gates))
+      ? reg.gates.map((g) => {
+        const on = act[g.policyKey] !== 'skip';
+        return `<span class="px-1.5 py-0.5 rounded border text-xs ${on ? 'border-indigo-400 bg-indigo-900 text-indigo-100' : 'border-gray-500 bg-gray-800 text-gray-400'}" title="${on ? '本类型激活的门' : '本类型未激活这道门——算了只展示不拦'}">${esc(g.label)} ${on ? '✓' : '✗'}</span>`;
+      }).join(' ')
+      : '';
+    const drift = (st.version && reg && st.version !== reg.version)
+      ? `<span class="ml-2 text-yellow-600">（注册表 ${esc(reg.version)} ≠ 信号分类版 ${esc(st.version)}，表达式为当前注册表版判据）</span>` : '';
+    const th = st.thresholds
+      ? `<div class="text-xs text-amber-300 mt-0.5">本实验阈值：大幅盈利线 浮盈 ≥${esc(st.thresholds.minProfitPct)}% · 已拉离发行价线 ≥+${esc(st.thresholds.almostLaunchPct)}%（类型按实验级阈值归类；下式为注册表缺省阈值版判据）</div>`
+      : '';
+    const line = (inner) => `<div class="text-xs mt-1"><span class="font-semibold text-indigo-300">🧭 卖出类型判据:</span>${inner}</div>`;
+    let condHtml;
+    if (st.type === 'normal') {
+      condHtml = line('<span class="ml-2 text-gray-400">兜底类型无判据表达式——阶梯内排在前面的激活类型均未命中，即落本类型</span>');
+    } else if (!reg) {
+      condHtml = line(`<span class="ml-2 text-yellow-600">⚠ 判据表达式不可展示：卖出点位类型注册表未加载${this._sellPointTypeRegistryError ? `（${esc(this._sellPointTypeRegistryError)}）` : ''}</span>`);
+    } else {
+      const entry = reg.byId.get(st.type);
+      if (!entry) {
+        condHtml = line(`<span class="ml-2 text-yellow-600">⚠ 判据表达式不可展示：类型 <code>${esc(st.type)}</code> 不在当前注册表（${esc(reg.version)}）——类型 id 可能已改名</span>`);
+      } else if (!('condition' in entry)) {
+        // 静态 JS 即时生效、路由处理函数须 web-server 重启才换新——pull 后未重启即此形状
+        condHtml = line('<span class="ml-2 text-yellow-600">⚠ 判据表达式不可展示：注册表接口未返回判据（web-server 进程仍是旧版本，重启后恢复）</span>');
+      } else {
+        condHtml = `
+            <div class="text-xs mt-1">
+              <span class="font-semibold text-indigo-300">🧭 卖出类型判据:</span>
+              <code class="ml-2 px-2 py-0.5 bg-gray-800 rounded text-xs text-indigo-200 break-all">${esc(entry.condition)}</code>${drift}
+            </div>
+            ${this._renderConditionFactorChips(entry.condition, metadata, [st.snapshot])}`;
+      }
+    }
+    return `
+          <div class="mt-2 mb-2 p-2 bg-gray-900 rounded border border-indigo-500">
+            <div class="flex items-center flex-wrap gap-2 text-xs">
+              <span class="text-indigo-200 font-semibold">🧭 判断层 · 卖出点位类型</span>
+              <span class="px-2 py-0.5 rounded-full border border-indigo-400 bg-indigo-900 text-indigo-100 font-bold">${esc(st.label || st.type || '?')} <code class="text-indigo-300">${esc(st.type || '')}</code></span>
+              <span class="text-gray-500">${esc(st.version || '')}</span>
+              ${chips}
+            </div>
+            ${condHtml}
+            ${th}
+          </div>`;
+  }
+
+  /**
    * T202 策略库形状（2026-11-21）：实验 config 只存顶层 strategyId，腿定义在
    * strategy_library 包 definition 里——信号卡片「条件表达式+因子值 chips」与叙事
    * 面板触发条件串都消费 strategiesConfig.buyStrategies/sellStrategies（旧内嵌腿
@@ -5757,6 +5986,36 @@ class ExperimentSignals {
       this._pointTypeRegistry = null;
       this._pointTypeRegistryError = e && e.message ? e.message : String(e);
       console.warn('[ExperimentSignals] 点位类型注册表拉取失败（类型通路卡判据表达式将显式提示不可展示）:', e);
+    }
+  }
+
+  /**
+   * 拉取卖出点位类型注册表（GET /api/strategy-library/sell-point-types?include=condition）
+   * ——SPT1 卖信号⓪类型卡「判据表达式 + 逐子句因子 chips」与 🛡 卖出过滤门卡（门名 / 豁免 /
+   * 未激活原因文案）的数据源。失败不抛：落 _sellPointTypeRegistryError，卡片显式提示
+   * 「注册表未加载」（不静默缺表达式——门行自带 label/line/value，门卡不依赖注册表）。
+   * @private
+   */
+  async _loadSellPointTypeRegistry() {
+    try {
+      const resp = await fetch('/api/strategy-library/sell-point-types?include=condition');
+      if (!resp.ok) throw new Error(`HTTP ${resp.status}`);
+      const json = await resp.json();
+      const data = json && json.data;
+      if (!data || typeof data.version !== 'string' || !Array.isArray(data.types)) {
+        throw new Error('注册表形状非法（version/types 缺失）');
+      }
+      this._sellPointTypeRegistry = {
+        version: data.version,
+        byId: new Map(data.types.map((t) => [t.id, t])),
+        gates: Array.isArray(data.gates) ? data.gates : [],
+        labels: data.labels || { exempt: {}, offBy: {} },
+      };
+      this._sellPointTypeRegistryError = '';
+    } catch (e) {
+      this._sellPointTypeRegistry = null;
+      this._sellPointTypeRegistryError = e && e.message ? e.message : String(e);
+      console.warn('[ExperimentSignals] 卖出点位类型注册表拉取失败（卖信号类型卡判据表达式将显式提示不可展示）:', e);
     }
   }
 

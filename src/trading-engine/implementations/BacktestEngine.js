@@ -3383,7 +3383,8 @@ class BacktestEngine extends AbstractTradingEngine {
     const effDebounceMs = leg && leg.debounceMs != null ? leg.debounceMs : this._sellDebounceMs;
     if (strategy.bypassDebounce || effDebounceMs <= 0) {
       this._sellConfirmDebouncer.clear(tokenAddress);
-      return this._emitSellSignal(token, strategy, factors, nowTs, tick);
+      // SPT1/SG1：门层留痕随卖信号落库（fsf.gateLayer 缺席=卖出过滤未启用=不留）
+      return this._emitSellSignal(token, strategy, factors, nowTs, tick, fsf);
     }
 
     this._sellConfirmDebouncer.touch(tokenAddress, tick, {
@@ -3421,15 +3422,19 @@ class BacktestEngine extends AbstractTradingEngine {
     const fsf = this._factorSellFilterEvaluate(token, strategy, factors, nowTs);
     if (fsf.blocked) return { success: false, reason: `因子卖出过滤拦截（${fsf.rule}）` };
 
-    return this._emitSellSignal(token, strategy, factors, nowTs, null);
+    return this._emitSellSignal(token, strategy, factors, nowTs, null, fsf);
   }
 
   /**
    * 构造卖出信号并执行（立即卖 / 去抖 fire 共用；从原 _evaluateSellPath 抽取）。
    * 成功后：累亏闩锁记账（盈亏同记）+ lockTokenAfterSell 止损闩锁置位。
    * @param {Object|null} tick - 触发 tick（去抖 fire 路径为 null）
+   * @param {Object|null} [sellGate] - 卖出过滤门层产物（_factorSellFilterEvaluate 返回值：
+   *   带 pointType / gateLayer 时落 metadata.sellPointType / sellGateLayer——SPT1/SG1 判断层
+   *   类型 + 五门恒算门行；显式白名单透传）。硬出口（引擎级止损/毕业卖/强平）不传=不过门、
+   *   不留段；卖出过滤未启用的实验 gateLayer 缺席同样不留（与实时引擎同构）
    */
-  async _emitSellSignal(token, strategy, factors, nowTs, tick) {
+  async _emitSellSignal(token, strategy, factors, nowTs, tick, sellGate = null) {
     const tokenAddress = token.token;
     if (this._sellingTokens.has(tokenAddress)) return { success: false, reason: '卖出执行中' };
 
@@ -3507,6 +3512,12 @@ class BacktestEngine extends AbstractTradingEngine {
             // T170b stallClose 断流上下文（显式白名单透传——signals 页「断流: Ns·档位」）；
             // T233 stall 签名腿：从触发时刻因子快照重建同形状上下文（前端零改动）
             ...(isStallSellLeg(strategy) ? { stallClose: stallTriggerContext(factors) } : {}),
+            // SPT1/SG1 卖出过滤门层留痕（显式白名单透传——与实时引擎 signal.metadata 同键）：
+            // 判断层「卖出点位类型」+ 五门恒算门行；sellGate.gateLayer 缺席（硬出口 / 卖出
+            // 过滤未启用）不留
+            ...(sellGate && sellGate.gateLayer
+              ? { sellPointType: sellGate.pointType, sellGateLayer: sellGate.gateLayer }
+              : {}),
           },
           createdAt: signal.timestamp,
         });
