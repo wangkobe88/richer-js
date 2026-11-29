@@ -142,6 +142,26 @@ console.log('C. 激活范围（wash 同款显式激活臂：allow 才拦）');
     const s4 = r4.gates.find((g) => g.id === 'split_buy');
     check('C4 allow 仅 wash：splitBuy 命中不拦（激活集外）',
         () => assert.deepStrictEqual([r4.pass, s4.hit, s4.activated, s4.blocked], [true, true, false, false]));
+    // C5a 用户裁定防线（2026-11-29「这个门只应该在持续上涨趋势这个臂开启，其它臂
+    // 不能开启」）：注册表全部 pointType policy 中，split_buy_mid 只允许出现在
+    // steady_trend_climb 的 factorCheckArmActivate——其它类型/常规链零激活
+    const R = require(path.join(ROOT, 'src', 'market-analysis', 'point-type-router.js'));
+    const reg = R.getPointTypeRegistry ? R.getPointTypeRegistry() : (R.POINT_TYPES || R.registry || null);
+    if (reg && typeof reg === 'object') {
+        const pts = Array.isArray(reg) ? reg : Object.values(reg);
+        check('C5a 用户裁定：split_buy_mid 仅 steady_trend_climb 激活，其它类型激活集零命中',
+            () => {
+                for (const pt of pts) {
+                    if (!pt || !pt.policy) continue;
+                    const act = pt.policy.factorCheckArmActivate || [];
+                    if (pt.id === 'steady_trend_climb') {
+                        assert.ok(act.includes('split_buy_mid'), 'steady 必须激活');
+                    } else {
+                        assert.ok(!act.includes('split_buy_mid'), `类型 ${pt.id} 激活了 split_buy_mid（用户裁定禁止）`);
+                    }
+                }
+            });
+    }
     // C5 resolveGateActivation：steady policy（含 split_buy_mid）→ fpActiveArms
     const act = GL.resolveGateActivation({ factorCheckArms: 'skip', factorCheckArmActivate: ['wash_wallet_cluster', 'split_buy_mid'], actFront: 'pass', cheatCheck: 'skip', buyPoint: 'stuffingOnly' });
     check('C5 policy 映射：fpActiveArms 含 wash+split_buy（armed 组合）',
