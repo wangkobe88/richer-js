@@ -154,6 +154,7 @@ const FACTOR_GATE_CATEGORY_BY_ID = {
   wash_wallet: 'anti_cheat',
   // T256 参与结构三臂（持有者流失/筹码极端集中）
   holder_trend_loss: 'participation', bundle_extreme: 'participation', top2_extreme: 'participation',
+  split_buy: 'participation',
   cd400: 'dumping', cd403: 'dumping', dump_pair: 'dumping', cd412: 'dumping', cd414: 'dumping',
   cd401: 'dumping', holder_quiet_unload: 'dumping', tail_no_buyer: 'dumping', lifecycle_sell: 'dumping',
   act_idle: 'liquidity', act_sparse: 'liquidity', act_dust: 'liquidity', act_near_dead: 'liquidity',

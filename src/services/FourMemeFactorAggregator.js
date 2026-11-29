@@ -136,6 +136,11 @@ const TREND_CONC_MIN_LEG_RISE_PCT = 5;
 const TREND_SWITCH_WIN_SEC = 300;
 // 钱包密度分母下限（BNB）：10s 窗成交额 <0.05B 时比值失真 → null（缺证据）
 const ACT_DENSITY_MIN_BNB = 0.05;
+// T259b 拆单撑盘带（2026-11-29 用户裁定链：GMGN 捆绑研究第七线唯一跨窗存活信号）：
+// 90s 窗内单钱包买笔 ≥N 的钱包=拆单者；占比 [15,30)=拆单撑盘（机器式买盘无压倒
+// 主力）；N=3 由双窗扫描校准（w90×[15,30) 双窗一致净负 26 票 −0.399B；≥5 档命中面
+// 过小无分离）。
+const SPLIT_BUY_MIN_N = 3;
 
 /**
  * T185 短窗价格动量（纯函数）：arr=[{ts,price}] 链序可靠价时序，返回末价相对
@@ -4084,6 +4089,27 @@ class FourMemeFactorAggregator extends EventEmitter {
             traders.add(e.w);
             if (e.buy) buyers.add(e.w); else sellers.add(e.w);
         }
+        // T259b 拆单撑盘带三键（2026-11-29 用户裁定链：GMGN 捆绑研究第七线唯一
+        // 跨窗存活信号「连续买入判捆绑」→扫描定位 w90×占比[15,30) 双窗一致净负）：
+        // 90s 窗内单钱包买笔 ≥SPLIT_BUY_MIN_N 的钱包合计买额/钱包数/占窗内买额
+        // 占比——[15,30)=拆单撑盘（机器式买盘无压倒主力）、≥30=强庄持续拆单吸筹
+        // （跟单群形状正）。单趟第二遍（环 ≤300s 保真零额外取数）；e.w null
+        // （sender 未解析）不计；share null=窗内无买 fail-closed
+        let splitBuyBnb90 = 0, splitBuyWallets90 = 0;
+        {
+            const perW = new Map();
+            for (const e of state._activityEvents) {
+                if (e.ts < W90 || !e.buy || e.w === null) continue;
+                let c = perW.get(e.w);
+                if (!c) { c = { n: 0, bnb: 0 }; perW.set(e.w, c); }
+                c.n++;
+                c.bnb += e.bnb;
+            }
+            for (const c of perW.values()) {
+                if (c.n >= SPLIT_BUY_MIN_N) { splitBuyWallets90++; splitBuyBnb90 += c.bnb; }
+            }
+        }
+        const splitBuySharePct90 = t90Buy > 0 ? parseFloat((splitBuyBnb90 / t90Buy * 100).toFixed(2)) : null;
         return {
             actBuyBnb: buyBnb,
             actSellBnb: sellBnb,
@@ -4106,6 +4132,11 @@ class FourMemeFactorAggregator extends EventEmitter {
             // (15s,60s] / (60s,90s] 段**买入**合计——热度只看买；卖=回撤照放
             actTotalBnb60Ex15Buy: t60Buy - t15Buy,
             actTotalBnb90Ex60Buy: t90Buy - t60Buy,
+            // T259b 拆单撑盘带三键（2026-11-29；SPLIT_BUY_MIN_N=3——见第二遍注释）
+            // bnb 取 4 位小数（浮点累计 0.30000000000000004 展示脏）
+            splitBuyBnb90: parseFloat(splitBuyBnb90.toFixed(4)),
+            splitBuyWallets90,
+            splitBuySharePct90,
             actTotalBnb300s: t300,
             // T223 锚点买盘存在两键（见循环内注释；条件载体= `anchorTickIsBuy == 1
             // OR anchor15sMaxBuyBnb >= 0.03`）
@@ -6094,6 +6125,11 @@ class FourMemeFactorAggregator extends EventEmitter {
             actTotalBnb90Ex60: activity.actTotalBnb90Ex60,
             actTotalBnb60Ex15Buy: activity.actTotalBnb60Ex15Buy,
             actTotalBnb90Ex60Buy: activity.actTotalBnb90Ex60Buy,
+            // T259b 拆单撑盘带三键（2026-11-29）：90s 拆单买额/钱包数/占比——
+            // 门 split_buy_mid（占比 [15,30)）原料；null=窗内无买 fail-closed
+            splitBuyBnb90: activity.splitBuyBnb90,
+            splitBuyWallets90: activity.splitBuyWallets90,
+            splitBuySharePct90: activity.splitBuySharePct90,
             actTotalBnb300s: activity.actTotalBnb300s,
             anchorTickIsBuy: activity.anchorTickIsBuy,
             anchor15sMaxBuyBnb: activity.anchor15sMaxBuyBnb,

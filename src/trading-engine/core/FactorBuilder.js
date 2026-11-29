@@ -110,6 +110,10 @@ function buildFactorValuesForTimeSeries(factorResults) {
     // 零交易 null）+ ≥0.02B 双向成交钱包数——对倒钱包簇门 wash_wallet_cluster 原料
     buyCountRatioPct: factorResults.buyCountRatioPct ?? null,
     washWalletCount: factorResults.washWalletCount ?? null,
+    // T259b 拆单撑盘带三键（2026-11-29）：90s 拆单买额/钱包数/占比——门 split_buy_mid 原料
+    splitBuyBnb90: factorResults.splitBuyBnb90 ?? null,
+    splitBuyWallets90: factorResults.splitBuyWallets90 ?? null,
+    splitBuySharePct90: factorResults.splitBuySharePct90 ?? null,
     // T257 下跌趋势认知两键（上涨腿镜像；卖腿「趋势丧失全清」原料）
     fallLegSec: factorResults.fallLegSec ?? null,
     fallLegDepthPct: factorResults.fallLegDepthPct ?? null,
