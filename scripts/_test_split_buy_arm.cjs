@@ -93,23 +93,28 @@ console.log('A. FA 三键写点口径（90s 窗 / ≥3 笔 / 半开窗 / null wa
         () => assert.deepStrictEqual(splitKeys(f), { bnb: 0.3, wallets: 1, share: 30 }));
 }
 
-console.log('B. 臂判据真值表（[15,30) 带；上界刻意=强庄吸筹正形状不拦）');
+console.log('B. 臂判据真值表（FP54 绝对值带 [0.3,1)；占比键只展示不进判据）');
 {
     const arm = FP.armSplitBuyMid;
-    check('B1 边界：14.99 不拦 / 15 拦 / 29.99 拦 / 30 不拦（上界）',
+    check('B1 边界：0.2999 不拦 / 0.3 拦 / 0.9999 拦 / 1 不拦（上界=主力吸筹带）',
         () => {
-            assert.strictEqual(arm({ splitBuySharePct90: 14.99 }).hit, false);
-            assert.strictEqual(arm({ splitBuySharePct90: 15 }).hit, true);
-            assert.strictEqual(arm({ splitBuySharePct90: 29.99 }).hit, true);
-            assert.strictEqual(arm({ splitBuySharePct90: 30 }).hit, false);
+            assert.strictEqual(arm({ splitBuyBnb90: 0.2999 }).hit, false);
+            assert.strictEqual(arm({ splitBuyBnb90: 0.3 }).hit, true);
+            assert.strictEqual(arm({ splitBuyBnb90: 0.9999 }).hit, true);
+            assert.strictEqual(arm({ splitBuyBnb90: 1 }).hit, false);
         });
-    check('B2 null 缺证据 fail-open 不拦（窗内无买/键缺席/入参 null）',
+    check('B2 占比键不参与判据（FP54：小额占比虚高案 d64e——占比高 bnb 小不拦）',
         () => {
-            assert.strictEqual(arm({ splitBuySharePct90: null }).hit, false);
+            assert.strictEqual(arm({ splitBuySharePct90: 38.9, splitBuyBnb90: 0.188 }).hit, false);
+            assert.strictEqual(arm({ splitBuySharePct90: 5, splitBuyBnb90: 0.5 }).hit, true);
+        });
+    check('B3 null 缺证据 fail-open 不拦（窗内无买/键缺席/入参 null）',
+        () => {
+            assert.strictEqual(arm({ splitBuyBnb90: null }).hit, false);
             assert.strictEqual(arm({}).hit, false);
             assert.strictEqual(arm(null).hit, false);
         });
-    check('B3 trace 键：命中带 sharePct/wallets/bnb；未命中 null 键照实',
+    check('B4 trace 键：命中带 sharePct/wallets/bnb；未命中 null 键照实',
         () => assert.deepStrictEqual(
             arm({ splitBuySharePct90: 20, splitBuyWallets90: 2, splitBuyBnb90: 0.3 }),
             { hit: true, sharePct: 20, wallets: 2, bnb: 0.3 }));
@@ -118,7 +123,7 @@ console.log('B. 臂判据真值表（[15,30) 带；上界刻意=强庄吸筹正�
 console.log('C. 激活范围（wash 同款显式激活臂：allow 才拦）');
 {
     const base = () => ({ ticks: [{ dt: 400 }], wallets: [{ maxBuyBnb: 0.2994 }], buyDerived: { activity: { nearTail10BuyN: 3 } }, cheatDerived: {} });
-    const SPLIT_FIX = { splitBuySharePct90: 20, splitBuyWallets90: 2, splitBuyBnb90: 0.3 };
+    const SPLIT_FIX = { splitBuySharePct90: 20, splitBuyWallets90: 2, splitBuyBnb90: 0.5 };
     const r1 = FP.evaluateFactorPreBuy(base(), { trendFactors: SPLIT_FIX });
     const s1 = r1.gates.find((g) => g.id === 'split_buy');
     check('C1 无 allow：命中照算展示（hit 真）但恒不激活不拦、pass=true',
@@ -144,14 +149,14 @@ console.log('C. 激活范围（wash 同款显式激活臂：allow 才拦）');
     // C6 门行值与类别
     const s6 = r3.gates.find((g) => g.id === 'split_buy');
     check('C6 门行展示值：占比/钱包/买额 + participation 类别',
-        () => assert.deepStrictEqual([s6.value, s6.category, s6.id], ['拆单20%（2钱包/0.3B）', 'participation', 'split_buy']));
+        () => assert.deepStrictEqual([s6.value, s6.category, s6.id], ['拆单20%（2钱包/0.5B）', 'participation', 'split_buy']));
 }
 
 console.log('D. 版本 / 探针 / 快照透传 / 源码口径');
 {
-    check('D1 FP 版本=FP53（T259b 拆单撑盘带现行）', () => assert.strictEqual(FP.FACTOR_PREBUY_VERSION, 'FP53'));
-    check('D2 常量线值：N=3 / 带 [15,30)',
-        () => assert.deepStrictEqual([FP.SPLIT_BUY_MIN_N, FP.SPLIT_BUY_SHARE_MIN_PCT, FP.SPLIT_BUY_SHARE_MAX_PCT], [3, 15, 30]));
+    check('D1 FP 版本=FP54（T259b 拆单绝对值带现行）', () => assert.strictEqual(FP.FACTOR_PREBUY_VERSION, 'FP54'));
+    check('D2 常量线值：N=3 / 绝对值带 [0.3,1)',
+        () => assert.deepStrictEqual([FP.SPLIT_BUY_MIN_N, FP.SPLIT_BUY_MIN_BNB, FP.SPLIT_BUY_MAX_BNB], [3, 0.3, 1]));
     const fa = newFA();
     const keys = new Set(fa.getFactorKeys ? fa.getFactorKeys() : Object.keys(fa.buildFactorMap('0xtoken', T0 + 1000)));
     check('D3 getFactorKeys 探针含三键（条件三防线自动认得）',
