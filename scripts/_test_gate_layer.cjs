@@ -505,7 +505,7 @@ console.log('\nC. 决策核 gate-layer.js：与旧门链有效结论穷举对拍
   const svc = (r) => ({ status: 'assessed', ...r });
   /** 某 policy 下的因子门五态：过 / 作弊类臂拒 / 非作弊类臂拒（cheatOnly 下转放行）/
    *  T253b 对倒臂命中（armed 下拒、其余 policy 放行）/ 异常 */
-  const WASH_FIX = { riseLegSec: 4.2, buyCountRatioPct: 81.6, washWalletCount: 4 };
+  const WASH_FIX = { riseLegSec: 4.2, buyCountRatioPct: 81.6, washWalletCount: 6 };
   const fpStatesOf = (policy) => ([
     ['pass', svc(FP.evaluateFactorPreBuy(base(), fpOptsOf(policy, { trendFactors: TREND })))],
     ['rejectCd', svc(FP.evaluateFactorPreBuy(cd400Fix, fpOptsOf(policy, { trendFactors: TREND })))],
@@ -688,7 +688,7 @@ console.log('\nC. 决策核 gate-layer.js：与旧门链有效结论穷举对拍
     [decW.pass, decW.primary, decW.sections.factorCheck.status, decW.sections.factorCheck.reason, decW.faProjection,
       washRowW.hit, washRowW.activated, washRowW.blocked, washRowW.value, cdRowW.blocked],
     [false, { gate: 'fp', code: 'factor_gate_wash_wallet_cluster' }, 'assessed', 'wash_wallet_cluster', { blocked: 1, reason: 'wash_wallet_cluster' },
-      true, true, true, '买笔81.6% 对倒4户', false]);
+      true, true, true, '买笔81.6% 对倒6户', false]);
 
   // ── T254 activity_burst 豁免 act_low（2026-11-28 用户裁定「burst 豁免 act_low 门的」）──
   {

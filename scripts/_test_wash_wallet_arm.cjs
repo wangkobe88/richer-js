@@ -97,36 +97,37 @@ console.log('A. FA 两键写点口径（≥0.02B 尘门 / 双向交集 / defer �
         () => assert.deepStrictEqual(washKeys(f3), { ratio: 100, wash: 0 }));
 }
 
-console.log('B. 臂判据真值表（>80 ∧ ≥4，null 缺证据 fail-open）');
+console.log('B. 臂判据真值表（>80 ∧ ≥6，null 缺证据 fail-open；FP52 线 4→6）');
 {
     const arm = FP.armWashWalletCluster;
-    check('B1 边界：80.0 不拦 / 80.1 拦；wash 3 不拦 / 4 拦',
+    check('B1 边界：80.0 不拦 / 80.1 拦；wash 5 不拦 / 6 拦',
         () => {
-            assert.strictEqual(arm({ buyCountRatioPct: 80, washWalletCount: 4 }).hit, false);
-            assert.strictEqual(arm({ buyCountRatioPct: 80.1, washWalletCount: 4 }).hit, true);
-            assert.strictEqual(arm({ buyCountRatioPct: 81.6, washWalletCount: 3 }).hit, false);
-            assert.strictEqual(arm({ buyCountRatioPct: 81.6, washWalletCount: 4 }).hit, true);
+            assert.strictEqual(arm({ buyCountRatioPct: 80, washWalletCount: 6 }).hit, false);
+            assert.strictEqual(arm({ buyCountRatioPct: 80.1, washWalletCount: 6 }).hit, true);
+            assert.strictEqual(arm({ buyCountRatioPct: 81.6, washWalletCount: 5 }).hit, false);
+            assert.strictEqual(arm({ buyCountRatioPct: 81.6, washWalletCount: 6 }).hit, true);
         });
-    check('B2 双命中案源形状：0x1361（81.6/4）与 0xe377（87.1/8）都拦',
+    check('B2 双命中案源形状：0x658a（83.8/6）与 0xe377（87.1/8）都拦；FP52 起 0x1361（81.6/4）刻意放行',
         () => {
-            assert.strictEqual(arm({ buyCountRatioPct: 81.6, washWalletCount: 4 }).hit, true);
+            assert.strictEqual(arm({ buyCountRatioPct: 83.8, washWalletCount: 6 }).hit, true);
             assert.strictEqual(arm({ buyCountRatioPct: 87.1, washWalletCount: 8 }).hit, true);
+            assert.strictEqual(arm({ buyCountRatioPct: 81.6, washWalletCount: 4 }).hit, false);
         });
     check('B3 null 缺证据不拦（宁漏不冒充）：ratio null / wash null / 键缺席 / 入参 null',
         () => {
-            assert.strictEqual(arm({ buyCountRatioPct: null, washWalletCount: 4 }).hit, false);
+            assert.strictEqual(arm({ buyCountRatioPct: null, washWalletCount: 6 }).hit, false);
             assert.strictEqual(arm({ buyCountRatioPct: 90, washWalletCount: null }).hit, false);
             assert.strictEqual(arm({}).hit, false);
             assert.strictEqual(arm(null).hit, false);
         });
     check('B4 trace 键：命中带 ratioPct/washWallets；未命中 null 键照实',
-        () => assert.deepStrictEqual(arm({ buyCountRatioPct: 81.6, washWalletCount: 4 }), { hit: true, ratioPct: 81.6, washWallets: 4 }));
+        () => assert.deepStrictEqual(arm({ buyCountRatioPct: 81.6, washWalletCount: 6 }), { hit: true, ratioPct: 81.6, washWallets: 6 }));
 }
 
 console.log('C. 激活范围（T253b 显式激活臂：allow 才拦）');
 {
     const base = () => ({ ticks: [{ dt: 400 }], wallets: [{ maxBuyBnb: 0.2994 }], buyDerived: { activity: { nearTail10BuyN: 3 } }, cheatDerived: {} });
-    const WASH_FIX = { buyCountRatioPct: 81.6, washWalletCount: 4 };
+    const WASH_FIX = { buyCountRatioPct: 81.6, washWalletCount: 6 };
     // C1 常规臂链（无 allow）：命中照算、不拦
     const r1 = FP.evaluateFactorPreBuy(base(), { trendFactors: WASH_FIX });
     const w1 = r1.gates.find((g) => g.id === 'wash_wallet');
@@ -158,7 +159,7 @@ console.log('C. 激活范围（T253b 显式激活臂：allow 才拦）');
     // C6 门行值与类别
     const w6 = r3.gates.find((g) => g.id === 'wash_wallet');
     check('C6 门行展示值：买笔/对倒户数 + anti_cheat 类别',
-        () => assert.deepStrictEqual([w6.value, w6.category, w6.id], ['买笔81.6% 对倒4户', 'anti_cheat', 'wash_wallet']));
+        () => assert.deepStrictEqual([w6.value, w6.category, w6.id], ['买笔81.6% 对倒6户', 'anti_cheat', 'wash_wallet']));
 }
 
 console.log('C+. T256 参与结构三臂真值表（slope∧ratio 联立 / bundle≥70 / top2≥70）');
@@ -201,15 +202,15 @@ console.log('C+. T256 参与结构三臂真值表（slope∧ratio 联立 / bundl
 
 console.log('D. 版本 / 探针 / 快照透传 / 源码口径');
 {
-    check('D1 FP 版本=FP51（T255 修正 fam 3B→2B 现行）', () => assert.strictEqual(FP.FACTOR_PREBUY_VERSION, 'FP51'));
+    check('D1 FP 版本=FP52（T259b wash 对倒线 4→6 现行）', () => assert.strictEqual(FP.FACTOR_PREBUY_VERSION, 'FP52'));
     check('D2 getFactorKeys 探针含两键（条件三防线自动认得）', () => {
         const fa = newFA();
         const keys = fa.getFactorKeys();
         assert.ok(keys.has('buyCountRatioPct') && keys.has('washWalletCount'));
     });
     check('D3 FactorBuilder 快照透传（键在场 ?? null——缺键不丢键）', () => {
-        const fb = FactorBuilder.buildFactorValuesForTimeSeries({ buyCountRatioPct: 81.6, washWalletCount: 4 });
-        assert.deepStrictEqual([fb.buyCountRatioPct, fb.washWalletCount], [81.6, 4]);
+        const fb = FactorBuilder.buildFactorValuesForTimeSeries({ buyCountRatioPct: 81.6, washWalletCount: 6 });
+        assert.deepStrictEqual([fb.buyCountRatioPct, fb.washWalletCount], [81.6, 6]);
         const fbNull = FactorBuilder.buildFactorValuesForTimeSeries({});
         assert.deepStrictEqual([fbNull.buyCountRatioPct, fbNull.washWalletCount], [null, null]);
     });
