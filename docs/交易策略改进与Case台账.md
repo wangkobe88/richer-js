@@ -3306,6 +3306,16 @@ a1 的 3 票差异=上面说的冷却 / 确认窗簿记时序：Koala `0x33ca613
 
 **验证**：新单测 `scripts/_test_tpa_gate.cjs` 28 断言（线边界恰线/∞/null/gmgnExempt/top5 截断/快照键全集/insufficient-fail fail-open/行五态/FAKE_CLIENT 反证/decideGateLayer 链序与 primary）；`_test_gate_layer` C3a 等 60 行期望同步；全量单测 309 文件对 HEAD 基线 worktree 逐一对拍——**零新增失败**（24 个存量失败全部先于本案存在：parallel 会话遗留的版本钉/源码锚/F2 票数等，已顺带修 4 个纯版本钉〔FP51→FP57：act_front_gate/crash_form_gate/factor_prebuy_check/stall_restart〕+factor_prebuy G/AC 节按 FP51 线 3→2 语义改夹具）；signals 页五层冒烟 62 通过（60 门）。
 
+**182 引擎 A/B 结果（2026-11-29 落档；四臂=集合窗 090d2d6d × w1003 双窗各基线/TPA 臂；TPA 臂=resolveGateActivation 缺省激活补丁〔worktree，不并主线〕+ 默认线 2/0.3）**：
+| 窗 | 臂 | 票 | 胜率 | 净额 | 收益率 |
+|---|---|---|---|---|---|
+| 集合窗 | 基线 9c4cf824 | 390 | 51.0% | +9.4906 | +12.17% |
+| 集合窗 | TPA 216411d8 | 33 | 63.6% | +2.8370 | +42.98% |
+| w1003 | 基线 592b9f42 | 419 | 43.4% | +14.7962 | +17.66% |
+| w1003 | TPA 8f1718a3 | 67 | 34.3% | +3.8321 | +28.60% |
+
+TPA 门分布：集合窗 assessed 523 / hit 484（全 low_score；ratio 臂 482/484 为 ∞ 空转）/ gmgnExempt 0；w1003 assessed 729 / hit 649（low_score 639 + low_zhuang_ratio 10）。拦截对拍（token 级 FIFO pnl，同 tmp-tpa-window-scan 口径）：**集合窗拦 369 token 省面 −4.17（166 亏）vs 误伤 +10.89（191 赢）→ 净 +6.72 好票被拦；w1003 拦 410 token 省面 −4.68 vs 误伤 +15.62 → 净 +10.94 被拦**——默认线独立成门不可用（误伤 2.6×省面）。**线扫描（已落库数据零重跑）**：score≤0.8/1.0/1.2/1.5/2.0 各档净额全正（拦越多误伤增长越快，无净负区间）——score 低分轴无「省面>误伤」的可用线。**正信号=放行集质量**：TPA 放行成交的票显著好于基线平均（集合窗 33 票基线 23 赢 +3.22/10 亏 −0.16=70% 胜率 vs 基线 51%；w1003 67 票盈亏比 3.1:1 净 +4.16 BNB）——score 的判别力在「高分=好票」侧，不在「低分=坏票」侧。**事故留档**：A/B 首轮 TPA 臂零交易（`GL.fpEffectivePass is not a function`——导出遗漏，skip 短路掩盖，D1t 回归已补）；门段留痕缺 hit 键（三元组只活在门行，段内补 hit+E4 锁）。**打磨方向**（按用户裁定保留不激活）：score 转「好票确认/放行」正向用法或与边界票组合门；ratio 臂需重估口径（∞ 主导）；线若独立用仅在 ≤1.0~1.2 且须组合门。
+
 **余留**：① **182 部署 + 虚拟 TPA 门全窗重放**（默认线 hit 集=score≤2∨ratio≤0.3 拦截/省面 vs 误伤统计）待跑；② **引擎 A/B**（tpaCheck:'active' 对拍实验 vs 基线，集合窗+w1003 双窗：拦截集=hit 集验证 + 回测耗时增量）待跑——测试期开启=目标类型 policy 加 `tpaCheck:'active'`+bump PT92；③ **无效应预案**（2026-11-29 用户后续裁定「倒是也不着急，如果不好用，可以保留一下不激活就好，因为具体实现尚未打磨」）：A/B 无效应 → **保留不激活**（缺省 skip 本就是观察模式，代码/门层/页面全部留档，实现待打磨），不整链删除；④ live 冒烟（观察信号延迟/启动回填行数；position-analysis 页双源；signals 页 tpa 卡）；⑤ 旧实验 config 的 tokenPositionAnalyzer 段静默忽略（不校验不拒启）；本地 web-server 须重启才有新 validateLegs 与 PositionAnalysisService。
 
 **T263 续：卖腿确认窗取值引擎对拍（2026-11-29 用户「下跌趋势确认腿改成普通确认窗，普通情况应该是 冻结 1500ms · ≥3 tick · 上限 60s。一般来讲我们在卖出阶段，冻结 1.5 秒就够了，但这个也是我拍的。我建议回测一下」+「其它卖出臂，难道都是 冻结 3500ms · ≥5 tick · 上限 120s？我记得只有某一两个策略是这样的」+「请使用 6e064849 对应的集合进行测试吧」）**
