@@ -952,6 +952,11 @@ function armWashWalletCluster(factors) {
 }
 
 /** T259b 拆单撑盘带臂（FP54 起=绝对值带）：splitBuyBnb90 ∈ [0.3,1) → hit。
+ *  **激活范围（2026-11-29 用户终裁「落这个门吧，只针对持续上涨趋势臂」）**：本门
+ *  检测「上涨是否来自单极」（一个机器式拆单买盘主导）；该语义只适合
+ *  steady_trend_climb——其它臂（如做市节奏臂）拆分买入完全正常，刻意不适用。
+ *  实现=显式激活臂（ACTIVATION_ONLY_ARM_CODES），仅 steady policy 的
+ *  factorCheckArmActivate 列出（C5a 单测扫描注册表全类型锁定）。
  *  下界 0.3=像样金额（小额拆单是分母虚高噪音，d64e 0.188B 案）；上界 1=大拆单
  *  是主力吸筹带（w1003 [1,∞) +0.888）刻意放行；null（窗内无买/键缺席）
  *  fail-closed 不拦（宁漏不冒充）。sharePct 保留展示不进判据。 */
