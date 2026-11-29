@@ -57,7 +57,7 @@ function newFA(factorParams) {
 }
 // 价格喂入助手：每 tick 指定价与 ts（amount 0.1 ≥ minPriceUpdateBnb 0.002 → 可靠价入链）
 function feedPrice(fa, seq) {
-    for (const [ts, price, tt] of seq) fa.processTick(mkTick({ timestamp: ts, price_bnb: price, trade_type: tt || 'buy' }));
+    for (const [ts, price] of seq) fa.processTick(mkTick({ timestamp: ts, price_bnb: price }));
 }
 const cog = (f) => ({
     sec: f.riseLegSec, surge: f.surgeStartSec, ampl: f.riseLegAmplPct, conc: f.riseConcentrationPct,
@@ -143,34 +143,6 @@ console.log('A. zigzag 状态机（TREND_SWING_PCT=5）');
     assert.strictEqual(fw.surgeStartSec, 38);
   });
 
-console.log('A+. 上涨脚重锚（T259b 2026-11-29 用户裁定「上涨腿从第一笔买算起」）');
-{
-    // 卖锚形状：买100 → 卖95（摆低点）→ 买105（+10.5% 确认上涨）→ fire 106
-    const fa = newFA();
-    feedPrice(fa, [[T0 + 1000, P(100), 'buy'], [T0 + 2000, P(95), 'sell'], [T0 + 3000, P(105), 'buy'], [T0 + 4000, P(106), 'buy']]);
-    const f = fa.buildFactorMap('0xtoken', T0 + 4000);
-    // 现口径从摆低点 95 起算；新口径从第一笔买 105 起算：sec=1s、ampl=106/105-1=0.95%
-    check('A+1 卖锚腿重锚：riseLegSec 从第一笔买起算（4s→1s）、涨幅从首买价起算（11.58%→0.95%）',
-        () => assert.deepStrictEqual([f.riseLegSec, f.riseLegAmplPct], [1, 0.95]));
-    // 无买支撑：摆低点后全是卖（价格照升仅测试链语义）→ riseLegSec=0 有证据零值、ampl null
-    const fa2 = newFA();
-    feedPrice(fa2, [[T0 + 1000, P(100), 'buy'], [T0 + 2000, P(95), 'sell'], [T0 + 3000, P(105), 'sell'], [T0 + 4000, P(106), 'sell']]);
-    const f2 = fa2.buildFactorMap('0xtoken', T0 + 4000);
-    check('A+2 摆低点后零买支撑：riseLegSec=0 有证据零值、ampl/startVsFirst null（无上涨脚）',
-        () => assert.deepStrictEqual([f2.riseLegSec, f2.riseLegAmplPct, f2.riseLegStartVsFirstPct], [0, null, null]));
-    // 8467 形状：卖锚 + 空窗 + 首买即 fire → 腿长 0、涨幅 0（脚=fire 自己）
-    const fa3 = newFA();
-    feedPrice(fa3, [[T0 + 1000, P(100), 'buy'], [T0 + 2000, P(95), 'sell'], [T0 + 4000, P(105), 'buy']]);
-    const f3 = fa3.buildFactorMap('0xtoken', T0 + 4000);
-    check('A+3 首买即 fire（8467 案）：riseLegSec=0、riseLegAmplPct=0（上涨从此刻开始）',
-        () => assert.deepStrictEqual([f3.riseLegSec, f3.riseLegAmplPct], [0, 0]));
-    // 买锚不变：低点本身就是买 → 腿起点=低点（ab53 形状零变化）
-    const fa4 = newFA();
-    feedPrice(fa4, [[T0 + 1000, P(100), 'buy'], [T0 + 2000, P(95), 'buy'], [T0 + 3000, P(105), 'buy'], [T0 + 4000, P(106), 'buy']]);
-    const f4 = fa4.buildFactorMap('0xtoken', T0 + 4000);
-    check('A+4 买锚腿零变化：riseLegSec=2s（低点即首买）',
-        () => assert.deepStrictEqual([f4.riseLegSec, f4.riseLegAmplPct], [2, 11.58]));
-}
 console.log('B. 浓度桶数学（10s 桶半开）');
 {
     // 单桶：腿起点 ts 恰在桶边界场景——legStart=100@t1，桶 (t1, t1+10s] 内涨 20%

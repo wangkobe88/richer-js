@@ -1667,7 +1667,7 @@ class FourMemeFactorAggregator extends EventEmitter {
             //    只迟 wallet 段，价格段 WSS 到达即喂不受影响）。读点发射
             //    chg5Pct/chg10Pct/chg30Pct；_pruneRelPriceTrend 摊销裁剪（65s 窗
             //    三键共用原料，2× 窗余量）──
-            state._relPriceTrend.push({ ts, price: priceBnb, buy: !!isBuy }); // T259b 上涨脚（2026-11-29 用户裁定：上涨腿从第一笔买算起——链点带方向供重锚）
+            state._relPriceTrend.push({ ts, price: priceBnb });
             // ── T249 有交易块末价链（2026-11-28 用户裁定「要看买点之前有交易的 10 个块
             //    增长情况……不能只看时间」——时间窗对冷票失真：0x5287 案 fire 前 30s
             //    只有 3 笔买、时间窗 chg30=+13.9 照过，块窗键 null fail-closed 拦）：
@@ -4250,20 +4250,6 @@ class FourMemeFactorAggregator extends EventEmitter {
             // lastDir==-1：当前处于下跌腿 → riseLegSec=0 有证据零值（无进行中上涨）；
             // 回调族/切换计数照算（历史腿统计与当前方向无关）
             out.riseLegSec = 0;
-        }
-        // T259b 上涨脚重锚（2026-11-29 用户裁定「上涨腿至少要有个上涨脚……至少也得
-        // 是个小买入，不能是卖出」——语义修正非拦截规则）：腿起点=摆低点后的**第一笔
-        // 买**（8467 案：摆低点由 0.05B 小卖锚定、238s 空窗后才首买=fire 自己——
-        // 修正后 riseLegSec=0、涨幅从首买价起算，卖尾不再计入腿）。链内无买（摆低点
-        // 后零买支撑）→ riseLegSec=0 有证据零值、涨幅族 null（无上涨脚）。
-        if (legStart) {
-            const foot = arr.find((pp) => pp.buy === true && pp.ts >= legStart.ts - 1);
-            if (foot) {
-                legStart = { ts: foot.ts, price: foot.price };
-            } else {
-                out.riseLegSec = 0;
-                legStart = null;
-            }
         }
         // ①riseLegSec/②riseLegAmplPct/⑥riseLegStartVsFirstPct：当前上涨腿族
         if (legStart) {
