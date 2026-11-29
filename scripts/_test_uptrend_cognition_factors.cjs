@@ -8,7 +8,7 @@
  *   - riseLegSec：当前上涨腿已持续秒数（下跌腿=0 有证据零值；未定向/点数<2=null）
  *   - riseLegAmplPct：当前上涨腿累计涨幅 %（无腿=null）
  *   - riseConcentrationPct：腿内最大 10s 桶涨幅占比 %（均匀性主键；腿涨幅<5%=null）
- *   - launchPullbackN：发出后 ≥10% 回调次数（0=从无回调 有证据零值）
+ *   - launchPullbackN：发出后 ≥5% 回调次数（0=从无回调 有证据零值）
  *   - launchMaxPullbackPct：历史最大单腿回调深度 %（无回调=0）
  *   - riseLegStartVsFirstPct：当前腿起点价 vs 首可靠价 %（≈0=趋势含发出点）
  *   - swingDirSwitchN：最近 300s 方向切换次数（0=单向明确）
@@ -22,7 +22,7 @@
  *   B. 浓度桶数学：半开边界归属 / 单桶 100 / 两桶等涨幅 ≈47.6 / 腿涨幅 4.99% null
  *   C. 回调族：从无回调 0 值 / 三跌腿计数与最深 / 起点 vs 首价三态 / switchN 300s 窗
  *   D. 密度键：0.0499 null / 0.05 出值 / 零独立钱包 0 与 null 分形 / defer 乱序
- *   E. 探针+快照+源码口径（TREND_SWING_PCT=10 / 禁 Date.now / 白名单 ?? null）
+ *   E. 探针+快照+源码口径（TREND_SWING_PCT=5 / 禁 Date.now / 白名单 ?? null）
  *
  * 用法：node scripts/_test_uptrend_cognition_factors.cjs
  */
@@ -67,7 +67,7 @@ const cog = (f) => ({
 const BASE = 0.000001;
 const P = (mult) => BASE * mult; // 相对价（首价 P(100)=1e-4 级别不 care，只 care 比例）
 
-console.log('A. zigzag 状态机（TREND_SWING_PCT=10）');
+console.log('A. zigzag 状态机（TREND_SWING_PCT=5）');
 {
     const fa = newFA();
     feedPrice(fa, [[T0 + 1000, P(100)]]);
@@ -261,7 +261,7 @@ console.log('E. 探针 + 快照 + 源码口径');
     });
     const faSrc = fs.readFileSync(path.join(ROOT, 'src', 'services', 'FourMemeFactorAggregator.js'), 'utf8');
     const fbSrc = fs.readFileSync(path.join(ROOT, 'src', 'trading-engine', 'core', 'FactorBuilder.js'), 'utf8');
-    check('E3 源码口径：TREND_SWING_PCT=10 / require detectSwings / _trendCognitionFactors 禁 Date.now', () => {
+    check('E3 源码口径：TREND_SWING_PCT=5 / require detectSwings / _trendCognitionFactors 禁 Date.now', () => {
         assert.ok(/const TREND_SWING_PCT = 5;/.test(faSrc), '摆动阈值常量');
         assert.ok(/require\('\.\.\/market-analysis\/buy-point-snapshot'\)/.test(faSrc), 'detectSwings require');
         const body = faSrc.slice(faSrc.indexOf('_trendCognitionFactors(state, now)'), faSrc.indexOf('净买窗三键'));

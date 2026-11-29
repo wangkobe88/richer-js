@@ -1241,7 +1241,8 @@ function buildTrendValueGates(trend) {
     { category: 'trend', id: 'surgeStartSec', label: '拉升段起点', value: v(t.surgeStartSec, 's前'), hit: null, line: '最近明显拉升段起点距今（阶段低点∧涨幅≥8%）' },
     { category: 'trend', id: 'riseLegAmplPct', label: '上涨腿涨幅', value: v(t.riseLegAmplPct, '%'), hit: null, line: '当前腿自确认低点累计涨幅' },
     { category: 'trend', id: 'riseConcentrationPct', label: '拉升集中度', value: v(t.riseConcentrationPct, '%'), hit: null, line: '腿内最大 10s 桶涨幅占比（均匀≈低、突然一波≈高）' },
-    { category: 'trend', id: 'launchPullbackN', label: '历史回调次数', value: v(t.launchPullbackN, ' 次'), hit: null, line: '发出后 ≥10% 回调次数（0=从无回调）' },
+    // 判据线文案对齐 FA 写点：回调计数门=TREND_SWING_PCT=5%（T245 校准 10→5 后文案漏改，2026-11-29「无回调直线上涨」形态扫描时发现）
+    { category: 'trend', id: 'launchPullbackN', label: '历史回调次数', value: v(t.launchPullbackN, ' 次'), hit: null, line: '发出后 ≥5% 回调次数（0=从无回调）' },
     { category: 'trend', id: 'launchMaxPullbackPct', label: '最大回调深度', value: v(t.launchMaxPullbackPct, '%'), hit: null, line: '历史最大单腿回调深度（0=从无回调）' },
     { category: 'trend', id: 'riseLegStartVsFirstPct', label: '腿起点vs首价', value: v(t.riseLegStartVsFirstPct, '%'), hit: null, line: '当前腿起点价较首可靠价（≈0=趋势含发出点）' },
     { category: 'trend', id: 'swingDirSwitchN', label: '300s方向切换', value: v(t.swingDirSwitchN, ' 次'), hit: null, line: '最近 300s 摆动方向切换次数（0=单向明确）' },
