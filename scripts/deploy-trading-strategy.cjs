@@ -486,20 +486,20 @@ const PACK_DEFINITION = {
       "bypassDebounce": false
     },
     {
-      "cards": 1,
+      "cards": "all",
       "priority": 11,
-      "condition": "peakProfitPct >= 10 AND drawdownFromHighestSinceLastBuy <= -25 AND marketCap < 8.1",
-      "cooldownSec": 60,
-      "description": "T99 拱形回撤收紧·低市值档 -25（2026-10-29 用户指令加两臂+纠正「只是卖一个卡，不是全清」）：峰值利润 >=10% 武装 + 距峰回撤 25% 卖 1 卡（cards=1 max1 恰一次，dd 回升再落不重卖）。三层梯队：T80 -15 减 1 卡（13.4-27，p10 先评）→ 本腿 -25 减 1 卡（p11）→ 拱形 -35 全清（同 priority 数组序在后=深跌兜底）+ >=27 档 -25 全清。SPERM 案（0x0590…7777）动机：峰 +43.3% 回撤 -35 首真 05:05:31 → 3.5s+5tick 确认窗 fire 时已 -41.1%；-25 首真 05:05:27 早 4s=确认窗前移。低档 <7.4 段 P4 地板臂（p4 全清）同刻双真先评=直接全清，本腿在该段被压制（少卖余 2 卡，观察点）。dd null（未武装/无峰）→ 恒 false fail-closed；marketCap=fire 时刻实时市值（BNB 域，刻意非 peakMarketCapSinceLastBuy） | 2026-11-04 用户指令：maxExecutions 1→4、cooldownSec 60——持续/反复满足回撤条件最多减 4 张卡（4 卡票可打光），每 60s 一张；原 max1 恰一次语义退役；同批 P4 地板族退役，低档 <7.4 段 P4 同刻压制关系解除",
-      "maxExecutions": 4,
+      "condition": "peakProfitPct >= 10 AND drawdownFromHighestSinceLastBuy <= -25 AND marketCap >= 27",
+      "cooldownSec": null,
+      "description": "拱形v2-A 纯兜底腿·市值三档（2026-10-16 用户指令，7cat 0xffa4aef3…db7777 案：48s 阴跌 -42.5% 触发后 60s 内 V 反 +97%，卖在 V 底前 1s）：峰值利润 >=10% 武装 + 按当前市值分档回撤容忍全清——marketCap<6000 容忍 -45（低市值波动噪声大）/6000-20000 保持 -35/>=20000 收紧 -25（高市值回撤 25% 更危险快跑）。marketCap=fire 时刻实时市值（USD，同买腿 15K 门因子）；刻意非 peakMarketCapSinceLastBuy（2026-10-06 砍档裁定针对的失真因子不复活）；marketCap=0（无价票）落 <6K 档但 dd null -> 恒 false 不触发（fail-closed 原语义保持）；dd null（未武装/无峰）-> 比较恒 false 不触发（fail-closed）；本臂=高市值档 -25 | 2026-11-29 T262：-25 减 1 卡腿合并去市值域后，本腿在 sellLegs 数组里前移到该腿之前（同 priority 11 数组序先评）——>=27 档仍是 -25 直接全清、不被 1 卡减仓腿抢先",
+      "maxExecutions": 1,
       "bypassDebounce": false
     },
     {
       "cards": 1,
       "priority": 11,
-      "condition": "peakProfitPct >= 10 AND drawdownFromHighestSinceLastBuy <= -25 AND marketCap >= 8.1 AND marketCap < 27",
+      "condition": "peakProfitPct >= 10 AND drawdownFromHighestSinceLastBuy <= -25",
       "cooldownSec": 60,
-      "description": "T99 拱形回撤收紧·中市值档 -25（2026-10-29 用户指令加两臂+纠正「只是卖一个卡，不是全清」）：峰值利润 >=10% 武装 + 距峰回撤 25% 卖 1 卡（cards=1 max1 恰一次，dd 回升再落不重卖）。三层梯队：T80 -15 减 1 卡（13.4-27，p10 先评）→ 本腿 -25 减 1 卡（p11）→ 拱形 -35 全清（同 priority 数组序在后=深跌兜底）+ >=27 档 -25 全清。SPERM 案（0x0590…7777）动机：峰 +43.3% 回撤 -35 首真 05:05:31 → 3.5s+5tick 确认窗 fire 时已 -41.1%；-25 首真 05:05:27 早 4s=确认窗前移。低档 <7.4 段 P4 地板臂（p4 全清）同刻双真先评=直接全清，本腿在该段被压制（少卖余 2 卡，观察点）。dd null（未武装/无峰）→ 恒 false fail-closed；marketCap=fire 时刻实时市值（BNB 域，刻意非 peakMarketCapSinceLastBuy） | 2026-11-04 用户指令：maxExecutions 1→4、cooldownSec 60——持续/反复满足回撤条件最多减 4 张卡（4 卡票可打光），每 60s 一张；原 max1 恰一次语义退役；同批 P4 地板族退役，低档 <7.4 段 P4 同刻压制关系解除",
+      "description": "T99 拱形回撤收紧·-25 减 1 卡（全市值档——2026-11-29 T262 合并原低市值档 <8.1 / 中市值档 8.1~27 两条同参数腿；2026-10-29 用户指令加两臂+纠正「只是卖一个卡，不是全清」）：峰值利润 >=10% 武装 + 距峰回撤 25% 卖 1 卡（cards=1 max1 恰一次，dd 回升再落不重卖）。三层梯队：T80 -15 减 1 卡（13.4-27，p10 先评）→ 本腿 -25 减 1 卡（p11）→ 拱形 -35 全清（同 priority 数组序在后=深跌兜底）+ >=27 档 -25 全清。SPERM 案（0x0590…7777）动机：峰 +43.3% 回撤 -35 首真 05:05:31 → 3.5s+5tick 确认窗 fire 时已 -41.1%；-25 首真 05:05:27 早 4s=确认窗前移。低档 <7.4 段 P4 地板臂（p4 全清）同刻双真先评=直接全清，本腿在该段被压制（少卖余 2 卡，观察点）。dd null（未武装/无峰）→ 恒 false fail-closed；marketCap=fire 时刻实时市值（BNB 域，刻意非 peakMarketCapSinceLastBuy） | 2026-11-04 用户指令：maxExecutions 1→4、cooldownSec 60——持续/反复满足回撤条件最多减 4 张卡（4 卡票可打光），每 60s 一张；原 max1 恰一次语义退役；同批 P4 地板族退役，低档 <7.4 段 P4 同刻压制关系解除 | 2026-11-29 T262 用户指令「peakProfitPct >= 10 AND drawdownFromHighestSinceLastBuy <= -25 AND marketCap < 8.1 中 marketCap < 8.1 可以删除」：去掉低档市值域限定，与中档孪生腿（8.1~27，同 cards 1 / cooldown 60 / maxExecutions 4）合并为一条全市值档腿（中档腿整腿删除——两腿参数逐字相同，仅 condition 市值域不同）；>=27 档 -25 全清腿在数组里前移到本腿之前（同 priority 数组序先评），保持「超高市值回撤 25% 直接全清」原语义；引擎对拍见交易台账 T262",
       "maxExecutions": 4,
       "bypassDebounce": false
     },
@@ -518,15 +518,6 @@ const PACK_DEFINITION = {
       "condition": "peakProfitPct >= 10 AND drawdownFromHighestSinceLastBuy <= -35 AND marketCap >= 8.1 AND marketCap < 27",
       "cooldownSec": null,
       "description": "拱形v2-A 纯兜底腿·市值三档（2026-10-16 用户指令，7cat 0xffa4aef3…db7777 案：48s 阴跌 -42.5% 触发后 60s 内 V 反 +97%，卖在 V 底前 1s）：峰值利润 >=10% 武装 + 按当前市值分档回撤容忍全清——marketCap<6000 容忍 -45（低市值波动噪声大）/6000-20000 保持 -35/>=20000 收紧 -25（高市值回撤 25% 更危险快跑）。marketCap=fire 时刻实时市值（USD，同买腿 15K 门因子）；刻意非 peakMarketCapSinceLastBuy（2026-10-06 砍档裁定针对的失真因子不复活）；marketCap=0（无价票）落 <6K 档但 dd null -> 恒 false 不触发（fail-closed 原语义保持）；dd null（未武装/无峰）-> 比较恒 false 不触发（fail-closed）；本臂=中市值档 -35（原 2026-10-06 单臂口径）",
-      "maxExecutions": 1,
-      "bypassDebounce": false
-    },
-    {
-      "cards": "all",
-      "priority": 11,
-      "condition": "peakProfitPct >= 10 AND drawdownFromHighestSinceLastBuy <= -25 AND marketCap >= 27",
-      "cooldownSec": null,
-      "description": "拱形v2-A 纯兜底腿·市值三档（2026-10-16 用户指令，7cat 0xffa4aef3…db7777 案：48s 阴跌 -42.5% 触发后 60s 内 V 反 +97%，卖在 V 底前 1s）：峰值利润 >=10% 武装 + 按当前市值分档回撤容忍全清——marketCap<6000 容忍 -45（低市值波动噪声大）/6000-20000 保持 -35/>=20000 收紧 -25（高市值回撤 25% 更危险快跑）。marketCap=fire 时刻实时市值（USD，同买腿 15K 门因子）；刻意非 peakMarketCapSinceLastBuy（2026-10-06 砍档裁定针对的失真因子不复活）；marketCap=0（无价票）落 <6K 档但 dd null -> 恒 false 不触发（fail-closed 原语义保持）；dd null（未武装/无峰）-> 比较恒 false 不触发（fail-closed）；本臂=高市值档 -25",
       "maxExecutions": 1,
       "bypassDebounce": false
     },
