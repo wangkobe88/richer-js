@@ -162,6 +162,8 @@ const FACTOR_GATE_CATEGORY_BY_ID = {
   launch_fail_dead: 'liquidity', burst_weak: 'liquidity', lifecycle_burst: 'liquidity',
   af_act_level: 'liquidity',
   tail_dip_knife: 'entry', malicious_dump: 'entry', crash_numeric: 'entry', crash_form: 'entry',
+  // T259b 空窗分界形状（2026-11-29）
+  gap_split: 'entry',
   fam_holding: 'famous', fam_harvest: 'famous', fam_harvest_final: 'famous', fam_burst_wave: 'famous',
   fam_low_exit: 'famous', fam_early_flip: 'famous', fam_dom_fall: 'famous',
   stall_restart: 'pathway',

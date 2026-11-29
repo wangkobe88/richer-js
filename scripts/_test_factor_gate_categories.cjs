@@ -80,7 +80,7 @@ console.log('\nB. 后端分类完备');
   });
   const r = FP.evaluateFactorPreBuy(snap({ chg30Pct: 0 }, {}));
   check('B1 每条门行都带 category（无一 null）', r.gates.filter((g) => !g.category).map((g) => g.id), []);
-  ok('B2 门行数（37 存量 + FP47a/b 两条 + FP48 crash 形态一条 + T253b 对倒钱包簇一条 + T256 参与结构三臂 + T259b 拆单撑盘带）', r.gates.length === 45, r.gates.length);
+  ok('B2 门行数（37 存量 + FP47a/b 两条 + FP48 crash 形态一条 + T253b 对倒钱包簇一条 + T256 参与结构三臂 + T259b 拆单撑盘带 + T259b 空窗分界形状）', r.gates.length === 46, r.gates.length);
   const gateIds = new Set(r.gates.map((g) => g.id));
   const mapKeys = Object.keys(FP.FACTOR_GATE_CATEGORY_BY_ID);
   check('B3 映射键 = 因子门门行 ∪ BP 塞单门 ∪ 门层追加行（活跃度门/作弊门，T253；crash_form 自 FP48 起是因子门门行）',
@@ -256,8 +256,8 @@ console.log('\nC. 信号页渲染');
   ok('C2 拒因块：crash 形态复核命中 + 分支中文', hcrash.includes('BP 门拒（crash 形态复核命中：无回调 + 无换手的单边下跌）') && hcrash.includes('🚫 命中：无回调 + 无换手的单边下跌'));
   ok('C2 流水线：② 放行 → ③④ 段静默 → ⑤ 拒带形态复核说明', hcrash.includes('② 因子检查 ✅ 放行') && !hcrash.includes('③ 活跃度') && !hcrash.includes('④ 作弊') && hcrash.includes('crash 形态复核命中——无回调 + 无换手的单边下跌'));
   ok('C2 命中类别行=点位形态', hcrash.includes('命中类别：') && hcrash.includes('点位形态（1）'));
-  // 点位形态块 = ①因子门三条（尾部接刀 / 恶意砸盘 / crash 数值判序）+ ⑤合成的历史 crash 形态复核一条
-  ok('C2 点位形态分块头显示 4 门 · 命中 1', hcrash.includes('🧩 点位形态 · 这个买点是不是在接刀（4 门 · 🚫 命中 1）'));
+  // 点位形态块 = ①因子门四条（尾部接刀 / 恶意砸盘 / crash 数值判序 / 空窗分界）+ ⑤合成的历史 crash 形态复核一条
+  ok('C2 点位形态分块头显示 5 门 · 命中 1', hcrash.includes('🧩 点位形态 · 这个买点是不是在接刀（5 门 · 🚫 命中 1）'));
   ok('C2 历史行仍按 buyPoint.factorTrace 合成 crash_form 门行（后端门行缺席时）', hcrash.includes('BPF2·crash 形态复核') && hcrash.includes('命中：无回调 + 无换手的单边下跌'));
   const hbpf2pass = render({ signalGate: sgBase, factorCheck: fc(gates47, { version: 'FP47' }), actFrontGate: AF_F, cheatCheck: CH_F, buyPoint: bpBpf2(false) }, exec);
   ok('C2b 历史 BPF2 放行（有换手）：BP 卡不静默（真做过复核）+ 合成行标放行分支', hbpf2pass.includes('BP 买点门（第 4 层 · 因子代 BPF2') && hbpf2pass.includes('有换手放行：尾 10s 有买单') && hbpf2pass.includes('未命中（尾 10s 有买单') && !hbpf2pass.includes('活跃度门（第 2 层'));
@@ -279,7 +279,7 @@ console.log('\nC. 信号页渲染');
     { executed: false, execution_status: 'failed', execution_reason: 'factor_gate_crash_form' });
   ok('C4 渲染无异常', !hcf.includes('__RENDER_ERROR__'), hcf.slice(0, 300));
   ok('C4 流水线：② 因子检查 🚫 拒 crash_form；下游两段照旧「未到达」（段缺席展示对两代不变）；三卡全无', hcf.includes('② 因子检查 🚫 拒 crash_form') && hcf.includes('③ 作弊 — 未到达') && hcf.includes('④ BP 买点 — 未到达') && cardsIn(hcf).length === 0);
-  ok('C4 门行命中：点位形态分块 🚫 命中 1，行带判据数值', hcf.includes('🧩 点位形态 · 这个买点是不是在接刀（4 门 · 🚫 命中 1）')
+  ok('C4 门行命中：点位形态分块 🚫 命中 1，行带判据数值', hcf.includes('🧩 点位形态 · 这个买点是不是在接刀（5 门 · 🚫 命中 1）')
     && hcf.includes('FP48·crash形态（无回调无换手） 🚫') && hcf.includes('尾10s买0笔 卖0.06B'));
   ok('C4 拒因块带「因子门分类: 点位形态」', hcf.includes('因子门分类: 点位形态'));
   ok('C4 活跃度强调行在拒行同样在场（因子门拒行也强调活跃度）', hcf.includes('🌡️ 活跃度'));
@@ -357,15 +357,15 @@ console.log('\nC. 信号页渲染');
   const has = (html, needle) => html.includes(needle);
   const not = (html, needle) => !html.includes(needle);
 
-  // C8a 全过（normal）：三层流水线 + 因子过滤门卡（54 门行齐全）+ ⓪判断层卡激活摘要
+  // C8a 全过（normal）：三层流水线 + 因子过滤门卡（55 门行齐全）+ ⓪判断层卡激活摘要
   const ok_ = render(unifiedMd({ pt: ptNormal }), { executed: true, execution_status: 'executed', failure_message: null });
   ok('C8a 全过：三层流水线（① 触发层 → ② 判断层 → ③ 因子过滤门·放行 → ④ 执行·已买入），不再出现旧四层表述',
-    [has(ok_, '买信号链路（三层）'), has(ok_, '① 触发层 · 条件成立'), has(ok_, '② 判断层 · 普通点位'), has(ok_, '③ 因子过滤门 · 放行（激活 41/54 门）'), has(ok_, '④ 执行 · 已买入'),
+    [has(ok_, '买信号链路（三层）'), has(ok_, '① 触发层 · 条件成立'), has(ok_, '② 判断层 · 普通点位'), has(ok_, '③ 因子过滤门 · 放行（激活 41/55 门）'), has(ok_, '④ 执行 · 已买入'),
       not(ok_, '信号源门链（四层）'), not(ok_, '观察因子'), not(ok_, '因子购买前检查门')], [true, true, true, true, true, true, true, true]);
   ok('C8a 卡头：🧮 因子过滤门 · 判断层 + 放行徽章 + 汇总行（共 54 门·激活 41·命中 0·拦 0）+ 取数行（内存一次·锚窗 12 ticks）',
-    [has(ok_, '🧮 因子过滤门 · 判断层「普通点位'), has(ok_, '✅ 放行'), has(ok_, '共 54 门 · 本类型激活 41 · 命中 0 · 拦 0'), has(ok_, '取数：内存一次（锚窗 12 ticks')], [true, true, true, true]);
-  ok('C8a 本类型激活的门 chips（⓪判断层卡与门卡头各一份）：因子臂 38/40 · 活跃度门 1/1 · 作弊门 1/1 · 塞单门 1/1 · 上涨趋势值门 0/11',
-    [has(ok_, '因子臂 38/40'), has(ok_, '活跃度门 1/1'), has(ok_, '作弊门 1/1'), has(ok_, '塞单门 1/1'), has(ok_, '上涨趋势值门 0/11'), has(ok_, '🧭 判断层 · 点位类型')], [true, true, true, true, true, true]);
+    [has(ok_, '🧮 因子过滤门 · 判断层「普通点位'), has(ok_, '✅ 放行'), has(ok_, '共 55 门 · 本类型激活 41 · 命中 0 · 拦 0'), has(ok_, '取数：内存一次（锚窗 12 ticks')], [true, true, true, true]);
+  ok('C8a 本类型激活的门 chips（⓪判断层卡与门卡头各一份）：因子臂 38/41 · 活跃度门 1/1 · 作弊门 1/1 · 塞单门 1/1 · 上涨趋势值门 0/11',
+    [has(ok_, '因子臂 38/41'), has(ok_, '活跃度门 1/1'), has(ok_, '作弊门 1/1'), has(ok_, '塞单门 1/1'), has(ok_, '上涨趋势值门 0/11'), has(ok_, '🧭 判断层 · 点位类型')], [true, true, true, true, true, true]);
   const blocksOf = (html) => (html.match(/🧩 [^·]+·/g) || []).map((x) => x.replace('🧩 ', '').replace(/·$/, '').trim());
   check('C8a 八类分块齐全（上涨趋势值门块在前——继承触发层因子；其余七类按注册表序）', blocksOf(ok_), ['上涨趋势'].concat(FACTOR_GATE_CATEGORIES_JS.filter((c) => c.id !== 'trend').map((c) => c.label)));
   ok('C8a 上涨趋势值门块：紧凑「键 值」chip + 标「值门 · 全类型不激活」',
@@ -378,12 +378,12 @@ console.log('\nC. 信号页渲染');
   const rej = render(unifiedMd({ pt: ptNormal, fpSnap: base({}, { nearDumpQualBlocks: 1, nearDumpMinAbsorbBnb: 0.01 }) }));
   ok('C8b 因子门拒：③ 拒 factor_gate_cd400… · 🚫 拒徽章 · cd400 行 🚫 拦 · 活跃度/作弊/塞单门行仍在表（恒算）· ④ 执行·未买入',
     [has(rej, '③ 因子过滤门 · 拒 factor_gate_cd400_dump_no_absorption'), has(rej, '🚫 拒 factor_gate_cd400_dump_no_absorption'), has(rej, '🚫 拦'), has(rej, 'CD400·贴锚砸出零承接'),
-      has(rej, 'AF3·活跃度判档'), has(rej, '作弊门 CF1（因子代）'), has(rej, 'BP77·同块等额塞单'), has(rej, '④ 执行 · 未买入'), has(rej, '共 54 门 · 本类型激活 41 · 命中 1 · 拦 1')], [true, true, true, true, true, true, true, true, true]);
+      has(rej, 'AF3·活跃度判档'), has(rej, '作弊门 CF1（因子代）'), has(rej, 'BP77·同块等额塞单'), has(rej, '④ 执行 · 未买入'), has(rej, '共 55 门 · 本类型激活 41 · 命中 1 · 拦 1')], [true, true, true, true, true, true, true, true, true]);
 
   // C8c 全豁类型（steady）：原始命中但全不激活——「命中·未激活」而非 🚫；照常放行
   const exempt = render(unifiedMd({ policy: STEADY.policy, pt: ptOf(STEADY), fpSnap: base({}, { nearDumpQualBlocks: 1, nearDumpMinAbsorbBnb: 0.01 }), af: afLow }), { executed: true, execution_status: 'executed', failure_message: null });
-  ok('C8c 全豁类型：命中·未激活（算了不拦）×2（cd400+活跃度门）、拦 0、放行；激活 chips 因子臂 0/40 · 活跃度门 0/1 · 作弊门 0/1',
-    [has(exempt, '命中·未激活'), not(exempt, '🚫 拦'), has(exempt, '✅ 放行'), has(exempt, '③ 因子过滤门 · 放行（激活 1/54 门）'), has(exempt, '因子臂 0/40'), has(exempt, '活跃度门 0/1'), has(exempt, '作弊门 0/1'), has(exempt, '塞单门 1/1'),
+  ok('C8c 全豁类型：命中·未激活（算了不拦）×2（cd400+活跃度门）、拦 0、放行；激活 chips 因子臂 0/41 · 活跃度门 0/1 · 作弊门 0/1',
+    [has(exempt, '命中·未激活'), not(exempt, '🚫 拦'), has(exempt, '✅ 放行'), has(exempt, '③ 因子过滤门 · 放行（激活 1/55 门）'), has(exempt, '因子臂 0/41'), has(exempt, '活跃度门 0/1'), has(exempt, '作弊门 0/1'), has(exempt, '塞单门 1/1'),
       (exempt.match(/命中·未激活/g) || []).length], [true, true, true, true, true, true, true, true, 2]);
 
   // C8d 取数失败（行环残缺）：取数行显式 + BP fail-closed 拒 + 门行值标「历史不完整」

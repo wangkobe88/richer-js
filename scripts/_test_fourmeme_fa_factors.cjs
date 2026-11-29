@@ -796,8 +796,13 @@ function scenarioFactorKeys(FA, baselineKeys) {
         'cheatWashPairCodeLevel', 'cheatInsiderSupplyCodeLevel',
         // T253b 反作弊识别臂两键（2026-11-28 用户裁定「买笔占比>80 ∧ ≥0.02B wash≥4」）
         'buyCountRatioPct', 'washWalletCount',
+        // T259b 拆单撑盘带三键（2026-11-29 FP53 落键时未同步本白名单——补登）
+        'splitBuyBnb90', 'splitBuyWallets90', 'splitBuySharePct90',
         // T257 下跌趋势认知两键（上涨腿镜像；卖腿「趋势丧失全清」原料）
         'fallLegSec', 'fallLegDepthPct',
+        // T259b 空窗分界形状五键（2026-11-29 用户三步裁定「45s/75%/1.5×」——
+        // 腿内最大块间空窗/占比/空窗前段买额/后段买额/前后买额比）
+        'legMaxGapSec', 'legGapRatioPct', 'legPreGapBuyBnb', 'legPostGapBuyBnb', 'legPrePostBuyRatioPct',
     ];
     const added = [...keys].filter(k => !baselineKeys.has(k));
     // T71（2026-10-26）防复活反证：earlyTrades* 出生锚 90s 冻结窗十键整族已删

@@ -8,9 +8,9 @@
  *   A. FA 四键写点口径：腿内最大块间空窗/占比/空窗前段买额/后段买额（ab53 形状
  *      1.174B 前 vs 0.252B 后）；块<2 → sec/ratio null fail-closed；
  *      无腿 → 全 null/0；_blockBuyAgg 全史保留跨 prune 语义
- *   B. 门串语义：45s/75%/1.5× 边界（44.9 不拦/45 拦；74.9 不拦/75 拦；
- *      1.5 倍恰值拦、1.49 不拦；post=0 放行；null fail-closed 放行）
- *   C. 源码口径（四键名/子句在场）
+ *   B. 因子门臂语义（FP55）：45s/75%/1.5× 边界（44.9 不拦/45 拦；74.9 不拦/75 拦；
+ *      150 恰值放行/150.01 拦；null fail-open 放行）+留痕键透传
+ *   C. 源码口径（FA 键在场/包腿不含子句/臂与激活集在场/steady 唯一激活方）
  */
 'use strict';
 
@@ -90,50 +90,74 @@ console.log('A. FA 四键写点口径（ab53 形状：前买大→96s 空窗→�
         () => assert.deepStrictEqual(keys(f4), { sec: 0, ratio: 0, pre: 0, post: 0, rr: null }));
 }
 
-console.log('B. 门串语义（45s/75%/1.5× 边界）');
+console.log('B. 因子门臂语义（45s/75%/1.5× 边界——FP55 落门层）');
 {
-    const gate = (sec, ratio, rr) => !(
-        sec !== null && ratio !== null && sec >= 45 && ratio >= 75 && rr !== null && rr > 150);
-    check('B1 边界：44.9 放行/45 拦；74.9 放行/75 拦；150 恰值放行、150.01 拦',
+    const gate = (sec, ratio, rr, extra) => {
+        const arm = require(path.join(ROOT, 'src', 'market-analysis', 'factor-pre-buy-check.js')).armGapSplitShape(
+            Object.assign({ legMaxGapSec: sec, legGapRatioPct: ratio, legPrePostBuyRatioPct: rr }, extra || {}));
+        return arm;
+    };
+    check('B1 边界：44.9 不拦/45 拦；74.9 不拦/75 拦；150 恰值不拦、150.01 拦',
         () => {
-            assert.strictEqual(gate(44.9, 80, 200), true);
-            assert.strictEqual(gate(45, 80, 200), false);
-            assert.strictEqual(gate(45, 74.9, 200), true);
-            assert.strictEqual(gate(45, 75, 200), false);
-            assert.strictEqual(gate(45, 75, 150), true);   // 1.5 恰值放行
-            assert.strictEqual(gate(45, 75, 150.01), false); // 1.5001× → 拦
+            assert.strictEqual(gate(44.9, 80, 200).hit, false);
+            assert.strictEqual(gate(45, 80, 200).hit, true);
+            assert.strictEqual(gate(45, 74.9, 200).hit, false);
+            assert.strictEqual(gate(45, 75, 200).hit, true);
+            assert.strictEqual(gate(45, 75, 150).hit, false);    // 1.5 恰值放行
+            assert.strictEqual(gate(45, 75, 150.01).hit, true);  // 1.5001× → 拦
         });
-    check('B2 null fail-closed 放行（sec/ratio/rr null 不拦）',
+    check('B2 null fail-open 不拦（sec/ratio/rr null 缺证据宁漏不冒充）',
         () => {
-            assert.strictEqual(gate(null, null, null), true);
-            assert.strictEqual(gate(60, null, 200), true);
-            assert.strictEqual(gate(null, 80, 200), true);
-            assert.strictEqual(gate(45, 75, null), true);
+            assert.strictEqual(gate(null, null, null).hit, false);
+            assert.strictEqual(gate(60, null, 200).hit, false);
+            assert.strictEqual(gate(null, 80, 200).hit, false);
+            assert.strictEqual(gate(45, 75, null).hit, false);
         });
     check('B3 ab53 值命中：96/95.05/rr=600 → 拦',
-        () => assert.strictEqual(gate(96, 95.05, 600), false));
+        () => assert.strictEqual(gate(96, 95.05, 600).hit, true));
+    check('B4 留痕键：maxGapSec/gapRatioPct/prePostRatioPct/pre/post 透传',
+        () => {
+            const a = gate(96, 95.05, 600, { legPreGapBuyBnb: 1.174, legPostGapBuyBnb: 0.252 });
+            assert.deepStrictEqual(
+                { hit: a.hit, sec: a.maxGapSec, ratio: a.gapRatioPct, rr: a.prePostRatioPct, pre: a.preBuyBnb, post: a.postBuyBnb },
+                { hit: true, sec: 96, ratio: 95.05, rr: 600, pre: 1.174, post: 0.252 });
+        });
     // FactorBuilder 透传
     const fb = FactorBuilder.buildFactorValuesForTimeSeries({ legMaxGapSec: 96, legGapRatioPct: 95.05, legPreGapBuyBnb: 1.2, legPostGapBuyBnb: 0.2, legPrePostBuyRatioPct: 600 });
     const fbNull = FactorBuilder.buildFactorValuesForTimeSeries({});
-    check('B4 FactorBuilder 快照透传（键在场 ?? null）',
+    check('B5 FactorBuilder 快照透传（键在场 ?? null）',
         () => {
             assert.deepStrictEqual([fb.legMaxGapSec, fb.legGapRatioPct, fb.legPreGapBuyBnb, fb.legPostGapBuyBnb, fb.legPrePostBuyRatioPct], [96, 95.05, 1.2, 0.2, 600]);
             assert.deepStrictEqual([fbNull.legMaxGapSec, fbNull.legGapRatioPct, fbNull.legPreGapBuyBnb, fbNull.legPostGapBuyBnb, fbNull.legPrePostBuyRatioPct], [null, null, null, null, null]);
         });
 }
 
-console.log('C. 源码口径');
+console.log('C. 源码口径（FP55：腿子句已撤，判据只在因子门臂）');
 {
     const faSrc = require('fs').readFileSync(path.join(ROOT, 'src', 'services', 'FourMemeFactorAggregator.js'), 'utf8');
     const packSrc = require('fs').readFileSync(path.join(ROOT, 'scripts', 'deploy-trading-strategy.cjs'), 'utf8');
-    check('C1 四键在场 + 包子句在场（45/75/1.5）',
+    const fpSrc = require('fs').readFileSync(path.join(ROOT, 'src', 'market-analysis', 'factor-pre-buy-check.js'), 'utf8');
+    const ptSrc = require('fs').readFileSync(path.join(ROOT, 'src', 'market-analysis', 'point-type-router.js'), 'utf8');
+    check('C1 FA 四键在场；包腿**不含**空窗子句（用户裁定落门层）',
         () => {
             for (const k of ['legMaxGapSec', 'legGapRatioPct', 'legPreGapBuyBnb', 'legPostGapBuyBnb', 'legPrePostBuyRatioPct']) {
                 assert.ok(faSrc.includes(k), k);
             }
-            assert.ok(packSrc.includes('legMaxGapSec < 45'));
-            assert.ok(packSrc.includes('legGapRatioPct < 75'));
-            assert.ok(packSrc.includes('legPrePostBuyRatioPct <= 150'));
+            assert.ok(!packSrc.includes('legMaxGapSec IS NULL'), '包腿不得再带空窗子句');
+        });
+    check('C2 因子门臂在场：常量 45/75/150 + armGapSplitShape + 显式激活集 + 门码',
+        () => {
+            assert.ok(fpSrc.includes('GAP_SPLIT_MIN_SEC = 45'));
+            assert.ok(fpSrc.includes('GAP_SPLIT_MIN_RATIO_PCT = 75'));
+            assert.ok(fpSrc.includes('GAP_SPLIT_MAX_PRE_POST_RATIO_PCT = 150'));
+            assert.ok(fpSrc.includes('function armGapSplitShape'));
+            assert.ok(fpSrc.includes("gap_split: ['gap_split_shape']"));
+            assert.ok(fpSrc.includes("new Set(['wash_wallet_cluster', 'split_buy_mid', 'gap_split_shape'])"));
+        });
+    check('C3 steady policy 唯一激活方（PT89 factorCheckArmActivate 含 gap_split_shape）',
+        () => {
+            assert.ok(ptSrc.includes("'gap_split_shape'"));
+            assert.ok(/factorCheckArmActivate\s*:\s*\[[^\]]*'gap_split_shape'/.test(ptSrc), 'steady policy 激活列表含 gap_split_shape');
         });
 }
 
