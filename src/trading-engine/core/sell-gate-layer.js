@@ -66,6 +66,14 @@
  *     参数（{mode:'filter'|'extend',…}）。未激活时原始判定照算只展示不拦（行上如实写「未启用」）；参数取
  *     STALL_QUIET_HOLD_DEFAULTS ← 类型 policy ← 实验级覆盖。
  *
+ * 第八门「活跃度尚在不小亏离场」activity_hold（T265 续三 2026-11-30 用户裁定「『中等市值卖早了』，如果活跃度失去了，我认为
+ * 卖了也对，但是活跃度尚在则不应该接受小亏离场」）：
+ *   - 管辖=下跌止损腿（A/B/F，与强下跌趋势门同管辖）∧ 活跃度尚在（FA `actTotalBnb30s` ≥ 类型线，缺省 0.49 BNB/30s
+ *     =买入侧 activity_mid 线；缺证据 null=不算尚在）∧ 小亏（`profitPercent` 在 (−maxLossPct, 0)，缺省上界 10%）→ 过滤掉
+ *     该卖信号（被拦=T265 冷却 10s 后重试；活跃度失去 / 亏得更多时放行；硬止损 −30 不是下跌止损腿，照常兜底）；
+ *   - 对象维度 policy.activityHold {minActBnb30s, maxLossPct}：在场=激活、缺席=不激活（注册表现行只有中等市值激活）；
+ *     参数 ACTIVITY_HOLD_DEFAULTS ← 类型 policy ← 实验级 config.sellPointTypes.policy。
+ *
  * 实验级 policy 覆盖（T265 续二）：classifySellPointType(opts.policyById) 把实验 config.sellPointTypes.policy
  * 逐类型并入注册表 policy——门层各判据一律读**分类产物里的有效 policy**（本模块零处直接读注册表常量做判定）。
  */
@@ -73,14 +81,14 @@
 
 const Legacy = require('./factor-sell-filter');
 const { STALL_SIGNATURE_FACTOR } = require('./stall-sell-leg');
-const { classifySellPointType, STALL_QUIET_HOLD_DEFAULTS } = require('../../market-analysis/sell-point-type-router');
+const { classifySellPointType, STALL_QUIET_HOLD_DEFAULTS, ACTIVITY_HOLD_DEFAULTS } = require('../../market-analysis/sell-point-type-router');
 
 /** 门层留痕形状版本（metadata.sellGateLayer.v；SG2=五门 + 强下跌趋势门，T265 续；SG3=T265 续二起
  *  加第七门「低活跃度断流过滤」） */
-const SELL_GATE_LAYER_VERSION = 'SG3';
+const SELL_GATE_LAYER_VERSION = 'SG4';
 /** 门链序（primary = 链序首个「激活 ∧ 命中」；前五门与旧链留痕序 pump>famous>smart>machine>recovery
  *  相同；第六门「强下跌趋势」排末位——下跌止损腿本就不受 famous/聪明钱门管，链序对它无影响） */
-const SELL_GATE_CHAIN = Object.freeze(['pump_arm_hold', 'famous_hold', 'smart_hold', 'machine_hold', 'recovery_hold', 'stall_quiet_hold', 'strong_downtrend_hold']);
+const SELL_GATE_CHAIN = Object.freeze(['pump_arm_hold', 'famous_hold', 'smart_hold', 'machine_hold', 'recovery_hold', 'stall_quiet_hold', 'strong_downtrend_hold', 'activity_hold']);
 
 /** 门注册表：id → 名称 + 类型 policy 维度键（前五门=实验级 fourmemeWs.factorSellFilter 段名；
  *  strong_downtrend_hold 的维度键=类型 policy.strongDowntrend {minLegSec,minDepthPct}，无实验级段） */
@@ -92,6 +100,7 @@ const SELL_GATES = Object.freeze({
     recovery_hold: Object.freeze({ label: '低位回涨（买点）不卖', policyKey: 'recoveryHold' }),
     strong_downtrend_hold: Object.freeze({ label: '强下跌趋势（下跌止损信号须够强）', policyKey: 'strongDowntrend' }),
     stall_quiet_hold: Object.freeze({ label: '低活跃度断流过滤（价格未跌先不卖）', policyKey: 'stallQuietHold' }),
+    activity_hold: Object.freeze({ label: '活跃度尚在不小亏离场', policyKey: 'activityHold' }),
 });
 
 /** T183 泵失衡臂签名键（condition 引用该因子=泵失衡全清家族 T113 腿） */
@@ -153,6 +162,8 @@ function resolveSellGateActivation(policy) {
         strongDowntrend: p.strongDowntrend === 'skip' ? 'skip' : (p.strongDowntrend ? 'active' : 'skip'),
         // 第七门缺省关闭（A/B 否证）：对象维度与 strongDowntrend 同款——在场且非 'skip' 才激活，缺席 = 不激活
         stallQuietHold: p.stallQuietHold && p.stallQuietHold !== 'skip' ? 'active' : 'skip',
+        // 第八门（T265 续三）：对象维度缺席=不激活——注册表现行只有中等市值带 activityHold
+        activityHold: p.activityHold && p.activityHold !== 'skip' ? 'active' : 'skip',
     };
 }
 
@@ -209,6 +220,7 @@ function evaluateSellGateArms(cfg, factors, leg, policy = null) {
     const sinceBuyDd = f.drawdownFromHighestSinceLastBuy;
     const actBuy = f.actBuyBnb;
     const actSell = f.actSellBnb;
+    const act30 = f.actTotalBnb30s;
 
     // ── 触发腿签名（腿身份事实：头注「触发腿特例」）──
     const condText = legConditionText(leg);
@@ -290,6 +302,15 @@ function evaluateSellGateArms(cfg, factors, leg, policy = null) {
     const stallQuietHit = stallLeg && lowActivityAtEntry && priceNotDropped
         && (quietParams.mode === 'extend' ? !quietLongEnough : true);
 
+    // ── activity_hold（T265 续三：活跃度尚在不小亏离场——下跌止损腿 ∧ 卖出评估时刻近 30s 成交额 ≥ 类型线 ∧ 浮盈在小亏带
+    //    → 过滤；活跃度失去 / 亏得更多=放行。原始判定恒算：类型未激活时照算只展示不拦）──
+    const actDim = policy ? policy.activityHold : undefined;
+    const actPolicy = actDim === undefined || actDim === null ? null : (actDim === 'skip' ? 'skip' : { ...ACTIVITY_HOLD_DEFAULTS, ...actDim });
+    const actParams = actPolicy && actPolicy !== 'skip' ? actPolicy : { ...ACTIVITY_HOLD_DEFAULTS };
+    const activityPresent = isNum(act30) && act30 >= actParams.minActBnb30s;
+    const atSmallLoss = isNum(pp) && pp < 0 && pp > -actParams.maxLossPct;
+    const activityHoldHit = downtrendLeg && activityPresent && atSmallLoss;
+
     return {
         pumpArmLeg, stallLeg, downtrendLeg,
         mmLossBrokenExempt, downtrendConfirmedExempt,
@@ -299,10 +320,11 @@ function evaluateSellGateArms(cfg, factors, leg, policy = null) {
         recovery: { hit: recoveryHit, exempt: null },
         strongDowntrend: { hit: strongDowntrendHit, line: strongLine, strong: downtrendStrong, uptrendOrBuying, blockIfUptrend },
         stallQuiet: { hit: stallQuietHit, params: quietPolicy, lowActivityAtEntry, priceNotDropped, quietLongEnough },
+        activityHold: { hit: activityHoldHit, params: actPolicy, activityPresent, atSmallLoss },
         // 证据值（门行「值」列）
         ev: { pp, curVs, peakPct, chg5, chg30, sinceLast, recentSell, famousCirc, sinceAnyBuy,
             smartSinceLast, smartRecentSell, smartCirc, smartAnyBuy, machNet, fallSec, fallDepth,
-        entryAct, sinceBuyDd, actBuy, actSell, idleSub },
+        entryAct, sinceBuyDd, actBuy, actSell, idleSub, act30 },
     };
 }
 
@@ -351,6 +373,10 @@ function decideSellGateLayer({ cfg, factors, leg, policy }) {
         stall_quiet_hold: [
             ...(!policyOn('stall_quiet_hold') ? ['policy_skip'] : []),
         ],
+        // 第八门：恒开随类型 policy（对象维度在场=激活）
+        activity_hold: [
+            ...(!policyOn('activity_hold') ? ['policy_skip'] : []),
+        ],
     };
     const activated = {
         pump_arm_hold: offBy.pump_arm_hold.length === 0,
@@ -360,6 +386,7 @@ function decideSellGateLayer({ cfg, factors, leg, policy }) {
         recovery_hold: offBy.recovery_hold.length === 0,
         strong_downtrend_hold: offBy.strong_downtrend_hold.length === 0,
         stall_quiet_hold: offBy.stall_quiet_hold.length === 0,
+        activity_hold: offBy.activity_hold.length === 0,
     };
     // 归一化契约外的配置（缺 famousHold 段）= 旧链早退恒放行：全门不激活
     if (!hasCfg) {
@@ -374,6 +401,7 @@ function decideSellGateLayer({ cfg, factors, leg, policy }) {
         recovery_hold: arms.recovery.hit,
         strong_downtrend_hold: arms.strongDowntrend.hit,
         stall_quiet_hold: arms.stallQuiet.hit,
+        activity_hold: arms.activityHold.hit,
     };
     const rows = SELL_GATE_CHAIN.map((id) => {
         const blocked = hasCfg && hits[id] && activated[id];
@@ -431,6 +459,10 @@ function rowValue(id, cfg, arms) {
         }
         return v;
     }
+    if (id === 'activity_hold') {
+        if (!arms.downtrendLeg) return '触发腿=非下跌止损腿';
+        return `近30s成交=${fmt(e.act30)}B · 活跃度=${!isNum(e.act30) ? '—' : (arms.activityHold.activityPresent ? '尚在' : '失去')} · 浮盈=${fmt(e.pp)}%`;
+    }
     if (id === 'stall_quiet_hold') {
         if (!arms.stallLeg) return '触发腿=非断流腿';
         return `买点前30s成交=${fmt(e.entryAct)}B · 距买入后峰值=${fmt(e.sinceBuyDd)}% · 断流=${fmt(e.idleSub)}s`;
@@ -461,6 +493,11 @@ function rowLine(id, cfg, arms) {
         return l
             ? `下跌止损腿须达到本类型强度线：腿龄 ≥${l.minLegSec}s ∧ 腿内跌幅 ≥${l.minDepthPct}%（不够强=过滤掉该卖信号）${l.blockIfUptrend === true ? '；短线在涨或主动买占优时同样过滤' : ''}`
             : '本类型未设下跌强度线（该门不激活）';
+    }
+    if (id === 'activity_hold') {
+        const a = arms && arms.activityHold && arms.activityHold.params;
+        if (!a || a === 'skip') return '本类型未启用「活跃度尚在不小亏离场」（该门不激活）';
+        return `活跃度尚在（近 30s 成交 ≥${a.minActBnb30s}B）且小亏（浮盈在 -${a.maxLossPct}%~0）→ 不接受下跌止损离场；活跃度失去或亏损超过 -${a.maxLossPct}% 才放行`;
     }
     if (id === 'stall_quiet_hold') {
         const q = arms && arms.stallQuiet && arms.stallQuiet.params;
@@ -546,6 +583,7 @@ module.exports = {
     MM_LOSS_BROKEN_GAP64_PCT, MM_LOSS_BROKEN_IDLE_SEC,
     PUMP_ARM_SIGNATURE_FACTOR, DOWNTREND_LEG_SIGNATURE_FACTOR,
     STALL_QUIET_HOLD_DEFAULTS,
+    ACTIVITY_HOLD_DEFAULTS,
     resolveSellGateActivation, evaluateSellGateArms, decideSellGateLayer,
     summarizeSellGateLayer, buildSellGateLayerSection, judgeSellGateLayer,
 };

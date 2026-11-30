@@ -4,6 +4,7 @@
 // 夹具=真实后端产物（core/sell-gate-layer.judgeSellGateLayer 的输出，与引擎写入同形）；
 // 注册表=真实路由处理函数（strategy-library.routes 的 GET /sell-point-types）的响应。
 // T265 续二（2026-11-30）：SG3=第七门「低活跃度断流过滤」+ 中等市值 blockIfUptrend + 按类型覆盖的去抖行（真实主包腿）。
+// T265 续三（2026-11-30）：SG4=第八门「活跃度尚在不小亏离场」（中等市值激活；其余市值档未列）。
 const fs = require('fs');
 const path = require('path');
 
@@ -80,10 +81,11 @@ const count = (s, sub) => s.split(sub).length - 1;
     return out;
   })();
   ok(routeJson && routeJson.success === true && routeJson.data.version === 'SPT2' && routeJson.data.types.length === 5
-    && routeJson.data.gates.length === 7 && routeJson.data.types.every((t) => typeof t.note === 'string' && t.note.includes('≈ $'))
+    && routeJson.data.gates.length === 8 && routeJson.data.types.every((t) => typeof t.note === 'string' && t.note.includes('≈ $'))
     && routeJson.data.lines.ultraCapBnb === 27 && routeJson.data.lines.usdPerBnb === 745
-    && routeJson.data.gates[5].id === 'stall_quiet_hold' && routeJson.data.gates[6].id === 'strong_downtrend_hold',
-    'R1 路由 GET /sell-point-types：五档 + 七门注册表（SG3：五门 + 低活跃度断流过滤 + 强下跌趋势）+ 每档美元备注 + 市值线');
+    && routeJson.data.gates[5].id === 'stall_quiet_hold' && routeJson.data.gates[6].id === 'strong_downtrend_hold'
+    && routeJson.data.gates[7].id === 'activity_hold' && routeJson.data.gates[7].label === '活跃度尚在不小亏离场',
+    'R1 路由 GET /sell-point-types：五档 + 八门注册表（SG4：五门 + 低活跃度断流过滤 + 强下跌趋势 + 活跃度尚在不小亏离场）+ 每档美元备注 + 市值线');
 
   fetchImpl = async (url) => {
     if (!String(url).includes('/api/strategy-library/sell-point-types')) return { ok: false, status: 500, json: async () => ({}) };
@@ -91,7 +93,7 @@ const count = (s, sub) => s.split(sub).length - 1;
   };
   await inst._loadSellPointTypeRegistry();
   ok(inst._sellPointTypeRegistry && inst._sellPointTypeRegistry.version === 'SPT2'
-    && inst._sellPointTypeRegistry.byId.size === 5 && inst._sellPointTypeRegistry.gates.length === 7
+    && inst._sellPointTypeRegistry.byId.size === 5 && inst._sellPointTypeRegistry.gates.length === 8
     && inst._sellPointTypeRegistryError === '',
     'R2 页面 loader：注册表装进实例（version/byId/gates）');
   ok(/await sellPointTypeRegistryLoaded;/.test(src) && /const sellPointTypeRegistryLoaded = this\._loadSellPointTypeRegistry\(\);/.test(src),
@@ -126,7 +128,7 @@ const count = (s, sub) => s.split(sub).length - 1;
   const sumLine = (m) => `共 ${m.sellGateLayer.summary.total} 门 · 本信号激活 ${m.sellGateLayer.summary.activated}`
     + ` · 命中 ${m.sellGateLayer.summary.hit}${m.sellGateLayer.summary.exempt > 0 ? ` · 豁免 ${m.sellGateLayer.summary.exempt}` : ''}`
     + ` · 拦 ${m.sellGateLayer.summary.blocked}`;
-  const sumIs = (m, a, h, b) => m.sellGateLayer.summary.total === 7 && m.sellGateLayer.summary.activated === a
+  const sumIs = (m, a, h, b) => m.sellGateLayer.summary.total === 8 && m.sellGateLayer.summary.activated === a
     && m.sellGateLayer.summary.hit === h && m.sellGateLayer.summary.blocked === b;
 
   // S1 成交放行（超高市值档；famous 超窗未入场 → 六门全激活全通过；SG2 起超高市值多一道强下跌趋势门〔非下跌止损腿=不命中〕）
@@ -140,14 +142,14 @@ const count = (s, sub) => s.split(sub).length - 1;
       'S1 成交放行：三层流水线（卖出触发 → 判断层·超高市值 → 卖出过滤门·放行 → 执行·已卖出）');
     ok(h.includes('🛡 卖出过滤门') && h.includes('✅ 放行') && h.includes(sumLine(m))
       && count(h, '✓ 通过') === 6 && !h.includes('🚫 拦') && h.includes('低活跃度断流过滤（价格未跌先不卖）</td>'),
-      'S1 门卡：汇总行 + 七行（六行 ✓ 通过——激活且未命中；第七门缺省关=「—」）+ 无拦');
+      'S1 门卡：汇总行 + 八行（六行 ✓ 通过——激活且未命中；第七门缺省关、第八门未列=「—」）+ 无拦');
     ok(h.includes('🧭 判断层 · 卖出点位类型') && h.includes('卖出类型判据:')
       && h.includes('break-all">marketCap >= 27</code>')
       && h.includes('famous 在场不卖 ✓') && h.includes('聪明钱在场不卖 ✓') && h.includes('机器回调吸筹不卖 ✓')
       && h.includes('低位回涨（买点）不卖 ✓') && h.includes('泵失衡臂默认拦截 ✓') && h.includes('强下跌趋势（下跌止损信号须够强） ✓')
-      && h.includes('低活跃度断流过滤（价格未跌先不卖） ✗')
+      && h.includes('低活跃度断流过滤（价格未跌先不卖） ✗') && h.includes('活跃度尚在不小亏离场 ✗')
       && h.includes('>下跌强度线：腿龄 ≥30s ∧ 跌幅 ≥30%</span>'),
-      'S1 ⓪类型卡：超高市值档 + 七门 chips（六门激活 ✓ / 第七门缺省关 ✗）+ 下跌强度线标签 30s·30% + 注册表判据全文（BNB 市值）');
+      'S1 ⓪类型卡：超高市值档 + 八门 chips（六门激活 ✓ / 第七门缺省关·第八门未列 ✗）+ 下跌强度线标签 30s·30% + 注册表判据全文（BNB 市值）');
     ok(h.includes('title="美元备注（判据本身是 BNB 市值）">≥ 27 BNB ≈ $20.1K</span>'),
       'S1a 类型卡带美元备注 chip（判据用 BNB 市值、备注补美元——用户裁定）');
     ok(h.includes('marketCap = 30.00 >= 27') && noLegacyBox(h) && h.includes('✅ 已执行'),
@@ -177,9 +179,9 @@ const count = (s, sub) => s.split(sub).length - 1;
       { executed: true });
     ok(h.includes('② 判断层 · 低市值（尚未脱离地面）') && h.includes('③ 卖出过滤门 · 放行（激活 2 门）')
       && h.includes('break-all">marketCap >= 6</code>'),
-      'S3 低市值档：流水线标类型 + 判据 marketCap >= 6 + 激活 2 门（低位回涨 / 泵失衡臂；强下跌趋势门未设线、第七门缺省关）');
-    ok(h.includes('低活跃度断流过滤（价格未跌先不卖） ✗') && h.includes('强下跌趋势（下跌止损信号须够强） ✗'),
-      'S3a 低市值档 chips：第七门缺省关 ✗ / 强下跌趋势门未设线 ✗（下跌止损 A/B/F 在低市值不过滤；断流止损照常）');
+      'S3 低市值档：流水线标类型 + 判据 marketCap >= 6 + 激活 2 门（低位回涨 / 泵失衡臂；强下跌趋势门未设线、第七门缺省关、第八门未列）');
+    ok(h.includes('低活跃度断流过滤（价格未跌先不卖） ✗') && h.includes('强下跌趋势（下跌止损信号须够强） ✗') && h.includes('活跃度尚在不小亏离场 ✗'),
+      'S3a 低市值档 chips：第七门缺省关 ✗ / 强下跌趋势门未设线 ✗ / 第八门未列 ✗（下跌止损 A/B/F 在低市值不过滤；断流止损照常）');
     ok(h.includes('命中·未激活') && h.includes('famous 在场不卖 ✗') && h.includes('聪明钱在场不卖 ✗')
       && h.includes('低位回涨（买点）不卖 ✓') && h.includes('本类型未激活该门') && !h.includes('🚫 拦'),
       'S3 famous 在场证据成立但本档未激活该门 → 命中·未激活（悬浮注明「本类型未激活该门」），照常放行');
@@ -191,9 +193,9 @@ const count = (s, sub) => s.split(sub).length - 1;
     const m = md({ marketCap: 10, profitPercent: -5, sinceLastSmartBigBuySec: 5, recentSmartSellBnb: 0 }, null);
     const h = render(m, { executed: true });
     ok(m.sellPointType.type === 'mid_cap' && m.sellGateLayer.pass === true && h.includes('② 判断层 · 中等市值（小涨幅）')
-      && h.includes('③ 卖出过滤门 · 放行（激活 4 门）'),
-      'S3b 中等市值档：仅聪明钱在场 → 放行（激活 4 门：famous / 低位回涨 / 泵失衡臂 / 强下跌趋势〔续二补线〕）');
-    ok(h.includes('famous 在场不卖 ✓') && h.includes('聪明钱在场不卖 ✗') && h.includes('机器回调吸筹不卖 ✗')
+      && h.includes('③ 卖出过滤门 · 放行（激活 5 门）'),
+      'S3b 中等市值档：仅聪明钱在场 → 放行（激活 5 门：famous / 低位回涨 / 泵失衡臂 / 强下跌趋势〔续二补线〕/ 活跃度尚在不小亏离场〔续三〕）');
+    ok(h.includes('famous 在场不卖 ✓') && h.includes('聪明钱在场不卖 ✗') && h.includes('机器回调吸筹不卖 ✗') && h.includes('活跃度尚在不小亏离场 ✓')
       && h.includes('命中·未激活') && h.includes('>8.1 ~ 13.4 BNB ≈ $6K ~ $10K</span>'),
       'S3b 门 chips：famous 激活 / 聪明钱与机器未激活；美元备注 chip');
   }
@@ -324,7 +326,7 @@ const count = (s, sub) => s.split(sub).length - 1;
     const h = render(weak);
     ok(weak.execution_status === 'blocked' && weak.sellGateLayer.primary.code === 'strong_downtrend_hold' && sumIs(weak, 6, 1, 1)
       && weak.factorSellFilter && weak.execution_reason === '因子卖出过滤拦截（strong_downtrend_hold）',
-      'S11 夹具：高市值档 · 下跌止损A 15s·15% 被强下跌趋势门过滤（七门激活 · 命中 1 · 拦 1 · rule strong_downtrend_hold）');
+      'S11 夹具：高市值档 · 下跌止损A 15s·15% 被强下跌趋势门过滤（八门中激活 6 · 命中 1 · 拦 1 · rule strong_downtrend_hold）');
     ok(h.includes('③ 卖出过滤门 · 拦 strong_downtrend_hold') && h.includes('🚫 拦 strong_downtrend_hold') && h.includes('④ 执行 · 未卖出')
       && h.includes('强度</span><span class="font-mono font-semibold">不够</span>')
       && h.includes('腿龄 ≥30s ∧ 腿内跌幅 ≥20%') && h.includes('>下跌强度线：腿龄 ≥30s ∧ 跌幅 ≥20%</span>'),
@@ -336,13 +338,13 @@ const count = (s, sub) => s.split(sub).length - 1;
       'S11b 同腿 40s·22%（够强）→ 放行（腿不动，只是过滤判据变了）');
     const mid = mk(10, { fallLegSec: 15, fallLegDepthPct: 15 });
     const h3 = render(mid, { executed: true });
-    ok(mid.sellGateLayer.pass === true && mid.sellGateLayer.summary.activated === 4 && h3.includes('③ 卖出过滤门 · 放行（激活 4 门）')
+    ok(mid.sellGateLayer.pass === true && mid.sellGateLayer.summary.activated === 5 && h3.includes('③ 卖出过滤门 · 放行（激活 5 门）')
       && h3.includes('>下跌强度线：腿龄 ≥15s ∧ 跌幅 ≥15%；短线在涨/主动买占优同样过滤</span>'),
       'S11c 中等市值档（T265 续二：线=腿线 15s·15% + blockIfUptrend）：同一 15s·15% 且未在涨的信号照常放行，类型卡强度线标签带「短线在涨/主动买占优同样过滤」');
     // S11d T265 续二：中等市值同一条线但短线在涨 → 被 blockIfUptrend 过滤（「卖出的时候不能是买入/或者短线上涨趋势」）
     const midUp = mk(10, { fallLegSec: 20, fallLegDepthPct: 18, chg5Pct: 2, actBuyBnb: 0.2, actSellBnb: 0.35 });
     const h4 = render(midUp);
-    ok(midUp.execution_status === 'blocked' && midUp.sellGateLayer.primary.code === 'strong_downtrend_hold' && sumIs(midUp, 4, 1, 1)
+    ok(midUp.execution_status === 'blocked' && midUp.sellGateLayer.primary.code === 'strong_downtrend_hold' && sumIs(midUp, 5, 1, 1)
       && h4.includes('③ 卖出过滤门 · 拦 strong_downtrend_hold') && h4.includes('🛡 被 strong_downtrend_hold 拦截')
       && h4.includes('强度</span><span class="font-mono font-semibold">够</span>')
       && h4.includes('短线</span><span class="font-mono font-semibold">上涨</span>')
@@ -401,12 +403,20 @@ const count = (s, sub) => s.split(sub).length - 1;
   // S13 SG2 时代的历史信号（activation 无第七门键）：类型卡如实标「—」=该信号产生时门层尚无此门，不按「未列=激活」冒充
   {
     const m = md({ marketCap: 30, profitPercent: 105, currentVsLaunchPct: 60, sinceLastFamousBigBuySec: 200, recentFamousSellBnb: 0 }, null);
-    const sg2 = { ...m, sellGateLayer: { ...m.sellGateLayer, v: 'SG2', rows: m.sellGateLayer.rows.filter((r) => r.id !== 'stall_quiet_hold'),
-      activation: Object.fromEntries(Object.entries(m.sellGateLayer.activation).filter(([k]) => k !== 'stallQuietHold')) } };
+    // SG2 时代的留痕：无第七、第八门两行，activation 也无这两个键
+    const sg2 = { ...m, sellGateLayer: { ...m.sellGateLayer, v: 'SG2', rows: m.sellGateLayer.rows.filter((r) => r.id !== 'stall_quiet_hold' && r.id !== 'activity_hold'),
+      activation: Object.fromEntries(Object.entries(m.sellGateLayer.activation).filter(([k]) => k !== 'stallQuietHold' && k !== 'activityHold')) } };
     const h = render(sg2, { executed: true });
-    ok(h.includes('低活跃度断流过滤（价格未跌先不卖） —</span>') && h.includes('title="该信号产生时门层尚无此门"')
-      && !h.includes('低活跃度断流过滤（价格未跌先不卖） ✓') && count(h, '✓ 通过') === 6,
-      'S13 ★ SG2 历史信号：第七门 chip 标「—」（该信号产生时门层尚无此门），不冒充激活；门卡仍按留痕行数渲染六行');
+    ok(h.includes('低活跃度断流过滤（价格未跌先不卖） —</span>') && h.includes('活跃度尚在不小亏离场 —</span>') && h.includes('title="该信号产生时门层尚无此门"')
+      && !h.includes('低活跃度断流过滤（价格未跌先不卖） ✓') && !h.includes('活跃度尚在不小亏离场 ✓') && count(h, '✓ 通过') === 6,
+      'S13 ★ SG2 历史信号：第七门 / 第八门 chip 标「—」（该信号产生时门层尚无此门），不冒充激活；门卡仍按留痕行数渲染六行');
+    // S13b SG3 时代的历史信号（activation 无第八门键）：第八门 chip 同样标「—」；门卡按留痕渲染七行
+    const sg3 = { ...m, sellGateLayer: { ...m.sellGateLayer, v: 'SG3', rows: m.sellGateLayer.rows.filter((r) => r.id !== 'activity_hold'),
+      activation: Object.fromEntries(Object.entries(m.sellGateLayer.activation).filter(([k]) => k !== 'activityHold')) } };
+    const h3 = render(sg3, { executed: true });
+    ok(h3.includes('活跃度尚在不小亏离场 —</span>') && h3.includes('低活跃度断流过滤（价格未跌先不卖） —</span>') === false
+      && !h3.includes('活跃度尚在不小亏离场 ✓') && h3.includes('低活跃度断流过滤（价格未跌先不卖） ✗') && sg3.sellGateLayer.rows.length === 7,
+      'S13b SG3 历史信号：第八门 chip 标「—」（不按「未列=激活」冒充）；门卡按留痕渲染七行');
   }
 
   // S14 T265 续二 按类型覆盖的去抖行：真实主包腿（下跌止损A 带 byType）× 本信号卖出点位类型
@@ -456,6 +466,42 @@ const count = (s, sub) => s.split(sub).length - 1;
       'S14d 地板市值 · 下跌止损F（短腿快确认 5s·15%）：腿位置 id sell_9_1 + 快窗留痕');
   }
 
+  // S15 T265 续三 第八门「活跃度尚在不小亏离场」（用户裁定「『中等市值卖早了』，如果活跃度失去了，我认为卖了也对，但是
+  //     活跃度尚在则不应该接受小亏离场」）：中等市值下跌止损腿 ∧ 近 30s 成交 ≥0.49B ∧ 浮盈在 (−10%, 0) → 过滤
+  {
+    const A = { id: 'sell_2_1', conditionText: 'fallLegSec >= 15 AND fallLegDepthPct >= 15' };
+    const base = { marketCap: 10, profitPercent: -5, currentVsLaunchPct: 60, peakProfitPct: 12, chg5Pct: -1, chg30Pct: -6, fallLegSec: 20, fallLegDepthPct: 20, actTotalBnb30s: 1.14 };
+    const mk8 = (f, leg = A) => { const m = md({ ...base, ...f }, leg); m.strategyName = '下跌止损A-趋势确认全清'; return m; };
+    const held = mk8({});
+    const h = render(held);
+    ok(held.execution_status === 'blocked' && held.sellGateLayer.primary.code === 'activity_hold' && sumIs(held, 5, 1, 1)
+      && held.execution_reason === '因子卖出过滤拦截（activity_hold）',
+      'S15 夹具：中等市值 · 下跌止损A · 小亏 −5% · 近 30s 成交 1.14B（活跃度尚在）→ 被第八门过滤（激活 5 · 命中 1 · 拦 1 · rule activity_hold）');
+    ok(h.includes('③ 卖出过滤门 · 拦 activity_hold') && h.includes('🚫 拦 activity_hold') && h.includes('🛡 被 activity_hold 拦截')
+      && h.includes('④ 执行 · 未卖出') && h.includes('触发腿 <code>sell_2_1</code>') && h.includes('🚫 拦 activity_hold'),
+      'S15 被过滤：流水线标拦 activity_hold + 执行·未卖出 + 块头徽章「被 activity_hold 拦截」（触发是触发、过滤是过滤）');
+    ok(h.includes('活跃度尚在不小亏离场') && h.includes('近30s成交</span><span class="font-mono font-semibold">1.14B</span>')
+      && h.includes('活跃度</span><span class="font-mono font-semibold">尚在</span>')
+      && h.includes('活跃度尚在（近 30s 成交 ≥0.49B）且小亏（浮盈在 -10%~0）→ 不接受下跌止损离场；活跃度失去或亏损超过 -10% 才放行')
+      && h.includes('活跃度尚在不小亏离场 ✓'),
+      'S15 门行：值列=近30s成交 1.14B · 活跃度 尚在 · 浮盈 -5%（紧凑 chip）；线列=判据全文；类型卡第八门 chip ✓');
+    const lost = mk8({ actTotalBnb30s: 0.2 });
+    const h2 = render(lost, { executed: true });
+    ok(lost.sellGateLayer.pass === true && lost.execution_status === 'executed' && sumIs(lost, 5, 0, 0)
+      && h2.includes('③ 卖出过滤门 · 放行（激活 5 门）') && h2.includes('④ 执行 · 已卖出')
+      && h2.includes('活跃度</span><span class="font-mono font-semibold">失去</span>'),
+      'S15b ★ 活跃度失去（0.2B/30s）→ 卖了也对：同一小亏下跌止损信号照常放行（门行如实写「失去」）');
+    const deep = mk8({ profitPercent: -11 });
+    ok(deep.sellGateLayer.pass === true && deep.sellGateLayer.rows.find((r) => r.id === 'activity_hold').hit === false,
+      'S15c 亏得更多（−11%，超出小亏带）→ 放行（不拿小亏线一直扛）');
+    const low = mk8({ marketCap: 7 });
+    const h3 = render(low, { executed: true });
+    const lowRow = low.sellGateLayer.rows.find((r) => r.id === 'activity_hold');
+    ok(low.sellGateLayer.pass === true && low.sellGateLayer.summary.activated === 2 && h3.includes('③ 卖出过滤门 · 放行（激活 2 门）')
+      && lowRow.hit === true && lowRow.activated === false && h3.includes('活跃度尚在不小亏离场 ✗')
+      && h3.includes('本类型未启用「活跃度尚在不小亏离场」（该门不激活）'),
+      'S15d 低市值同帧（命中·未激活）：注册表现行只有中等市值激活——原始判定照算只展示，照常放行', { row: lowRow });
+  }
 
   console.log(`\n${failed === 0 ? '✅' : '❌'} 卖信号链路三层展示冒烟：${passed} 通过 / ${failed} 失败`);
   process.exit(failed === 0 ? 0 : 1);

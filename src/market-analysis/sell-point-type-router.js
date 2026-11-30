@@ -21,15 +21,21 @@
  *   中等     >= 8.1                      $6K~$10K    小涨幅               只被 famous 在场拦 + 强下跌趋势（15s·15%，短线涨/主动买占优时过滤）
  *   低       >= 6                        $4.5K~$6K   尚未脱离地面         不被在场门拦；下跌止损不过滤（含短腿快跌 F）
  *   地板     兜底（< 6 或市值不可得）      < $4.5K    接近发行价           同上
- *   （全部类型）低活跃度断流过滤门缺省激活：买入点位前 30s 成交额 <0.49 BNB ∧ 断流时价格未跌 → 过滤断流信号（见
- *    STALL_QUIET_HOLD_DEFAULTS）；实验级可逐类型覆盖 config.sellPointTypes.policy（resolveSellPointTypePolicyOverride）
+ *   （全部类型）低活跃度断流过滤门**缺省关闭**（续二引擎 A/B 两模式皆负；显式写参数才启用——买入点位前 30s 成交额
+ *    <0.49 BNB ∧ 断流时价格未跌 → 过滤断流信号，参数见 STALL_QUIET_HOLD_DEFAULTS）；实验级可逐类型覆盖
+ *    config.sellPointTypes.policy（resolveSellPointTypePolicyOverride）
  *
  * T265 续二（2026-11-30 用户看基线实验逐票复盘后的反馈修正）：卖腿「菜单」= 下跌止损 A（15s·15%）/ B（深跌 ≥25%
- * 不看腿龄）/ F（短腿 5s·10%，主包 v79 追加）；各市值档接纳哪些腿由本类型强度线决定——
+ * 不看腿龄）/ F（短腿 5s·15%——只缩腿龄不降深度，续二定稿；主包 v80 追加）；各市值档接纳哪些腿由本类型强度线决定——
  *   低 / 地板：**不设强度线**（门不激活）= 三条下跌止损腿都放行（要的是快：「对于低市值代币，下跌腿
  *   可能 15 秒有点长」「卖出信号发出偏晚，已经没垫背的才卖」；B 的「深跌不看腿龄」原意保留）；
  *   中等：15s·15% + blockIfUptrend（F 被过滤；A/B 须短线不在涨、主动买不占优）；
  *   高 / 超高：30s·20% / 30s·30%（F 与未满 30s 的 A/B 都被过滤——「B 是否受管」仍待用户裁定）。
+ *
+ * T265 续三（2026-11-30 用户裁定「『中等市值卖早了』，如果活跃度失去了，我认为卖了也对，但是活跃度尚在则不应该接受
+ * 小亏离场」）：第八门「活跃度尚在不小亏离场」——policy.activityHold = {minActBnb30s, maxLossPct}（对象维度，
+ * 缺席=不激活；判据在 core/sell-gate-layer.js）。中等市值现行激活（30s 成交额 ≥0.49 BNB ∧ 浮盈在 0~−10% → 下跌止损
+ * 信号过滤；活跃度失去或亏得更多=照常放行）；其余市值档未列=不激活（是否推广待用户看对拍数据后裁定）。
  *
  * 低位回涨门与泵失衡臂默认拦门五档全激活（用户裁定）——它们不是「大户在场」类门：低位回涨=
  * 「这是买点不卖」，且只可能在地板/低市值档命中。
@@ -88,7 +94,9 @@ function sellCapUsdNote(bnb) {
  *      strongDowntrend {minLegSec>0, minDepthPct>0[, blockIfUptrend:布尔]}   第六门「强下跌趋势」本类型强度线
  *      stallQuietHold  {lowActBnb30s?, maxDrawdownPct?, mode?, extendIdleSec?}   第七门「低活跃度断流过滤」
  *                      本类型参数（缺键取 STALL_QUIET_HOLD_DEFAULTS）——**对象维度缺席 = 不激活**（与
- *                      strongDowntrend 同款：该门 A/B 否证，缺省关闭；启用须显式写参数） */
+ *                      strongDowntrend 同款：该门 A/B 否证，缺省关闭；启用须显式写参数）
+ *      activityHold    {minActBnb30s?, maxLossPct?}   第八门「活跃度尚在不小亏离场」本类型参数（缺键取
+ *                      ACTIVITY_HOLD_DEFAULTS）——对象维度缺席 = 不激活（中等市值现行激活） */
 const SELL_POLICY_VALUE_DOMAIN = {
     famousHold: ['skip'],
     smartHold: ['skip'],
@@ -122,6 +130,12 @@ const STALL_QUIET_HOLD_MODES = Object.freeze(['filter', 'extend']);
  *  extendIdleSec=extend 模式下放行所需的断流时长（缺省 120s=断流腿线 55s 的约 2 倍——须 > 腿线才有「更长」含义）。
  *  ⚠filter 模式无上界：买入前低活跃 ∧ 价格一直不跌 ∧ 再无足额成交的票会一直持有（实盘=占仓到人工处置） */
 const STALL_QUIET_HOLD_DEFAULTS = Object.freeze({ lowActBnb30s: 0.49, maxDrawdownPct: 3, mode: 'filter', extendIdleSec: 120 });
+
+/** 第八门「活跃度尚在不小亏离场」缺省参数（T265 续三；类型 policy.activityHold 未写的键取本值）：
+ *  minActBnb30s=卖出评估时刻近 30s 成交额 ≥ 此值=「活跃度尚在」（=买入侧 activity_mid 线 0.49 BNB/30s，与第七门同一把尺；
+ *  缺证据 null=不算尚在）；maxLossPct=「小亏」上界——浮盈在 (−maxLossPct, 0) 才拦，亏得更多=下跌止损照常放行
+ *  （硬止损 −30 仍是兜底） */
+const ACTIVITY_HOLD_DEFAULTS = Object.freeze({ minActBnb30s: 0.49, maxLossPct: 10 });
 
 /** 「不被大户在场门拦」policy（低 / 地板两档共用语义；各自独立字面量防共享引用） */
 const NO_PRESENCE_HOLD = () => ({ famousHold: 'skip', smartHold: 'skip', machineHold: 'skip' });
@@ -157,7 +171,9 @@ const SELL_POINT_TYPES = [
         note: `${SELL_CAP_LINES.midCapBnb} ~ ${SELL_CAP_LINES.highCapBnb} BNB ≈ ${sellCapUsdNote(SELL_CAP_LINES.midCapBnb)} ~ ${sellCapUsdNote(SELL_CAP_LINES.highCapBnb)}`,
         // 只被 famous 在场拦（用户裁定「中等市值只被 famous 临近买入 block」）+ 强下跌趋势门
         // （=腿线 15s·15%；短线涨 / 主动买占优时过滤）
-        policy: { smartHold: 'skip', machineHold: 'skip', strongDowntrend: STRONG_DOWNTREND_LINES.mid_cap },
+        // T265 续三：第八门「活跃度尚在不小亏离场」——中等市值现行激活（用户：「活跃度尚在则不应该接受小亏离场」；
+        // 活跃度失去=卖了也对=照常放行）；其余市值档未列=不激活（待用户看对拍数据后裁定是否推广）
+        policy: { smartHold: 'skip', machineHold: 'skip', strongDowntrend: STRONG_DOWNTREND_LINES.mid_cap, activityHold: { ...ACTIVITY_HOLD_DEFAULTS } },
     },
     {
         id: 'low_cap',
@@ -244,6 +260,18 @@ function validatePolicyDims(dims, where) {
                 throw new Error(`[sellPointType] ${where}.strongDowntrend 非法：须为 {minLegSec>0, minDepthPct>0[, blockIfUptrend:布尔]} 或 'skip'，实际 ${JSON.stringify(v)}`);
             }
             out[dim] = { minLegSec: v.minLegSec, minDepthPct: v.minDepthPct, ...(v.blockIfUptrend !== undefined ? { blockIfUptrend: v.blockIfUptrend } : {}) };
+            continue;
+        }
+        if (dim === 'activityHold') {
+            if (v === 'skip') { out[dim] = 'skip'; continue; }
+            const num = (x) => typeof x === 'number' && Number.isFinite(x);
+            if (!v || typeof v !== 'object' || Array.isArray(v)
+                || Object.keys(v).some((k) => !['minActBnb30s', 'maxLossPct'].includes(k))
+                || (v.minActBnb30s !== undefined && !(num(v.minActBnb30s) && v.minActBnb30s > 0))
+                || (v.maxLossPct !== undefined && !(num(v.maxLossPct) && v.maxLossPct > 0 && v.maxLossPct < 100))) {
+                throw new Error(`[sellPointType] ${where}.activityHold 非法：须为 {minActBnb30s>0?, maxLossPct>0且<100?} 或 'skip'，实际 ${JSON.stringify(v)}`);
+            }
+            out[dim] = { ...(v.minActBnb30s !== undefined ? { minActBnb30s: v.minActBnb30s } : {}), ...(v.maxLossPct !== undefined ? { maxLossPct: v.maxLossPct } : {}) };
             continue;
         }
         if (dim === 'stallQuietHold') {
@@ -476,6 +504,7 @@ module.exports = {
     STRONG_DOWNTREND_LINES,
     STALL_QUIET_HOLD_MODES,
     STALL_QUIET_HOLD_DEFAULTS,
+    ACTIVITY_HOLD_DEFAULTS,
     SELL_POINT_TYPES,
     sellCapUsdNote,
     sellPointTypeConditionText,

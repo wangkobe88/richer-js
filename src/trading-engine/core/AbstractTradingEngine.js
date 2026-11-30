@@ -2621,7 +2621,9 @@ class AbstractTradingEngine extends ITradingEngine {
       const skip = Object.keys(p).filter((k) => p[k] === 'skip');
       const strong = p.strongDowntrend && p.strongDowntrend !== 'skip' ? `强下跌线 ${p.strongDowntrend.minLegSec}s·${p.strongDowntrend.minDepthPct}%${p.strongDowntrend.blockIfUptrend === true ? '+短线涨不卖' : ''}` : '';
       const quiet = p.stallQuietHold && p.stallQuietHold !== 'skip' ? `断流过滤 ${JSON.stringify(p.stallQuietHold)}` : '断流过滤关'; // 缺省关闭：缺席或 'skip'
-      return [skip.length ? `不拦 ${skip.join('/')}` : '在场门全拦', strong, quiet].filter(Boolean).join('；');
+      // T265 续三：第八门「活跃度尚在不小亏离场」（对象维度；未启用不打——注册表现行只有中等市值带）
+      const actHold = p.activityHold && p.activityHold !== 'skip' ? `活跃度尚在不小亏离场（30s 成交≥${p.activityHold.minActBnb30s}B ∧ 浮盈 −${p.activityHold.maxLossPct}%~0 时拦）` : '';
+      return [skip.length ? `不拦 ${skip.join('/')}` : '在场门全拦', strong, quiet, actHold].filter(Boolean).join('；');
     };
     // T265 续二：逐类型打**有效** policy（注册表 ∪ 实验级覆盖）——部署核对锚一眼看准本实验实际生效的门控
     const sellPtLine = SELL_POINT_TYPES

@@ -60,10 +60,12 @@ console.log('A. 注册表形状');
         'A5b 强下跌趋势线：超高市值 30s·30%、高市值 30s·20%（T265 续，待调初值）；中等市值 15s·15% + blockIfUptrend（T265 续二）；低 / 地板不设=门不激活（要的是快）');
     const skip = (p, keys) => Object.keys(p).sort().join(',') === keys.slice().sort().join(',')
         && Object.values(p).every((v) => v === 'skip');
-    ok(Object.keys(byId.mid_cap.policy).sort().join(',') === 'machineHold,smartHold,strongDowntrend'
+    ok(Object.keys(byId.mid_cap.policy).sort().join(',') === 'activityHold,machineHold,smartHold,strongDowntrend'
         && byId.mid_cap.policy.smartHold === 'skip' && byId.mid_cap.policy.machineHold === 'skip'
-        && byId.mid_cap.policy.strongDowntrend === R.STRONG_DOWNTREND_LINES.mid_cap,
-        'A6 中等市值 = 不激活 聪明钱 / 机器（famous 在场照拦——用户裁定「中等市值只被 famous 临近买入 block」）+ 强下跌线 15s·15%');
+        && byId.mid_cap.policy.strongDowntrend === R.STRONG_DOWNTREND_LINES.mid_cap
+        && byId.mid_cap.policy.activityHold.minActBnb30s === 0.49 && byId.mid_cap.policy.activityHold.maxLossPct === 10
+        && byId.mid_cap.policy.activityHold !== R.ACTIVITY_HOLD_DEFAULTS,
+        'A6 中等市值 = 不激活 聪明钱 / 机器（famous 在场照拦——用户裁定「中等市值只被 famous 临近买入 block」）+ 强下跌线 15s·15% + 第八门「活跃度尚在不小亏离场」（T265 续三；独立字面量防共享引用）');
     ok(skip(byId.low_cap.policy, PRESENCE) && skip(byId.normal.policy, PRESENCE),
         'A7 低市值 / 地板市值 = 不激活 famous / 聪明钱 / 机器三门');
     ok(byId.low_cap.policy !== byId.normal.policy, 'A8 低 / 地板 policy 是各自独立对象（防改一处连带）');
@@ -117,6 +119,13 @@ console.log('A. 注册表形状');
         && R.effectivePolicyObject({ stallQuietHold: 'skip' }, 'stallQuietHold', R.STALL_QUIET_HOLD_DEFAULTS) === 'skip'
         && R.effectivePolicyObject({}, 'strongDowntrend', null) === null,
         'A24 effectivePolicyObject：未列=缺省；列了缺键补缺省；skip 原样；无缺省的对象维度缺席=null（门不激活）');
+    // ── T265 续三：第八门「活跃度尚在不小亏离场」（用户裁定「活跃度失去了，卖了也对；活跃度尚在则不应该接受小亏离场」）──
+    ok(on(act('mid_cap'), 'activityHold') && ['ultra_cap', 'high_cap', 'low_cap', 'normal'].every((id) => !on(act(id), 'activityHold'))
+        && ['ultra_cap', 'high_cap', 'low_cap', 'normal'].every((id) => !('activityHold' in byId[id].policy)),
+        'A22b ★ 第八门「活跃度尚在不小亏离场」激活集：只有中等市值（对象维度在场=激活）；其余四档未列=不激活（是否推广待用户看对拍数据后裁定）');
+    ok(R.ACTIVITY_HOLD_DEFAULTS.minActBnb30s === 0.49 && R.ACTIVITY_HOLD_DEFAULTS.maxLossPct === 10 && Object.isFrozen(R.ACTIVITY_HOLD_DEFAULTS)
+        && R.ACTIVITY_HOLD_DEFAULTS.minActBnb30s === R.STALL_QUIET_HOLD_DEFAULTS.lowActBnb30s && SGL.ACTIVITY_HOLD_DEFAULTS === R.ACTIVITY_HOLD_DEFAULTS,
+        'A23b 第八门缺省参数：卖出评估时刻近 30s 成交 ≥0.49 BNB=活跃度尚在（与第七门 / 买入侧 activity_mid 同一把尺）∧ 浮盈在 (−10%, 0)=小亏；门层与路由同一常量对象');
 }
 
 // ── B. 分类真值表 ────────────────────────────────────────────────────────────
@@ -218,6 +227,24 @@ console.log('C. 实验级激活覆盖');
     throws(() => R.resolveSellPointTypeOverride({ active: { mid_cap: true }, foo: 1 }), /未知键 foo/, 'C32 激活+policy 段携带其它键 → throw');
     throws(() => R.resolveSellPointTypePolicyOverride('x'), /须为对象/, 'C33 policy 非对象 → throw');
     throws(() => R.resolveSellPointTypePolicyOverride({ '*': { stallQuietHold: 'active' } }), /stallQuietHold 非法/, 'C34 第七门不是开关维度（只认对象或 skip）→ throw');
+    // T265 续三：第八门对象维度（与第七门同款校验出口）
+    throws(() => R.resolveSellPointTypePolicyOverride({ '*': { activityHold: 'active' } }), /activityHold 非法/, 'C34b 第八门不是开关维度（只认对象或 skip）→ throw');
+    throws(() => R.resolveSellPointTypePolicyOverride({ '*': { activityHold: { maxLossPct: 100 } } }), /activityHold 非法/, 'C34c 第八门小亏上界须 <100 → throw');
+    throws(() => R.resolveSellPointTypePolicyOverride({ '*': { activityHold: { minActBnb30s: 0 } } }), /activityHold 非法/, 'C34d 第八门活跃线须 >0 → throw');
+    throws(() => R.resolveSellPointTypePolicyOverride({ '*': { activityHold: { maxLossPct: '10' } } }), /activityHold 非法/, 'C34e 第八门数值写成字符串 → throw（只认真数）');
+    throws(() => R.resolveSellPointTypePolicyOverride({ '*': { activityHold: { foo: 1 } } }), /activityHold 非法/, 'C34f 第八门未知键 → throw');
+    const polA = R.resolveSellPointTypePolicyOverride({ '*': { activityHold: {} }, low_cap: { activityHold: 'skip' } });
+    const clsA = R.classifySellPointType({ marketCap: 7 }, { policyById: polA });
+    const clsA2 = R.classifySellPointType({ marketCap: 5 }, { policyById: polA });
+    const clsA3 = R.classifySellPointType({ marketCap: 10 }, { policyById: polA });
+    ok(!!polA['*'].activityHold && typeof polA['*'].activityHold === 'object' && Object.keys(polA['*'].activityHold).length === 0
+        && clsA.policy.activityHold === 'skip' && SGL.resolveSellGateActivation(clsA.policy).activityHold === 'skip'
+        && !!clsA2.policy.activityHold && clsA2.policy.activityHold.minActBnb30s === undefined
+        && SGL.resolveSellGateActivation(clsA2.policy).activityHold === 'active'
+        && clsA3.type === 'mid_cap' && SGL.resolveSellGateActivation(clsA3.policy).activityHold === 'active'
+        && T().mid_cap.policy.activityHold.minActBnb30s === 0.49 && T().mid_cap.policy.activityHold.maxLossPct === 10
+        && !('activityHold' in T().low_cap.policy) && polA['*'].activityHold !== T().mid_cap.policy.activityHold,
+        'C35 ★ 第八门实验级覆盖：{activityHold:{}}=全类型启用（缺键取门层缺省）；类型专属 skip 只关该档；分类产物带有效 policy（注册表对象不被改动）');
 }
 
 // ── D. 启动防线 ──────────────────────────────────────────────────────────────
@@ -278,15 +305,17 @@ console.log('D. 启动防线 assertSellPointTypesValid');
         } finally { hp.strongDowntrend = saved; }
     }
     ok(faKeys.has('entryActTotalBnb30s') && faKeys.has('drawdownFromHighestSinceLastBuy') && faKeys.has('idleSecSinceLastSubstantialTick')
-        && faKeys.has('fallLegSec') && faKeys.has('chg5Pct') && faKeys.has('actBuyBnb') && faKeys.has('actSellBnb'),
-        'D10 FA 探针收键：entryActTotalBnb30s（第七门判据源，T265 续二新增）与门层读取的其余键全在因子集');
+        && faKeys.has('fallLegSec') && faKeys.has('chg5Pct') && faKeys.has('actBuyBnb') && faKeys.has('actSellBnb')
+        && faKeys.has('actTotalBnb30s') && faKeys.has('profitPercent'),
+        'D10 FA 探针收键：entryActTotalBnb30s（第七门判据源，T265 续二新增）/ actTotalBnb30s + profitPercent（第八门判据源，T265 续三新增）与门层读取的其余键全在因子集');
     // D9 T265 续二：启动防线对**全部类型**（含无判据的 normal）跑 policy 维度校验——第七门参数非法 throw，还原后通过
     {
         const np = R.SELL_POINT_TYPES.find((t) => t.id === 'normal').policy;
         const savedPolicy = { ...np };
         let nThrew = 0;
         try {
-            for (const bad of [{ stallQuietHold: { mode: 'x' } }, { stallQuietHold: 7 }, { strongDowntrend: 'skip', stallQuietHold: { extendIdleSec: 0 } }]) {
+            for (const bad of [{ stallQuietHold: { mode: 'x' } }, { stallQuietHold: 7 }, { strongDowntrend: 'skip', stallQuietHold: { extendIdleSec: 0 } },
+                { activityHold: 'on' }, { activityHold: { maxLossPct: 0 } }]) {
                 Object.keys(np).forEach((k) => { delete np[k]; });
                 Object.assign(np, savedPolicy, bad);
                 try { R.assertSellPointTypesValid(faKeys); } catch (e) { nThrew++; }
@@ -297,7 +326,7 @@ console.log('D. 启动防线 assertSellPointTypesValid');
         }
         let okAgain = true;
         try { R.assertSellPointTypesValid(faKeys); } catch (e) { okAgain = false; }
-        ok(nThrew === 3 && okAgain, 'D9 ★ 启动防线对全部类型（含无判据的 normal）跑 policy 维度校验：第七门参数非法 → throw；还原后通过', nThrew);
+        ok(nThrew === 5 && okAgain, 'D9 ★ 启动防线对全部类型（含无判据的 normal）跑 policy 维度校验：第七门 / 第八门参数非法 → throw；还原后通过', nThrew);
     }
 }
 

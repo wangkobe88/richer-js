@@ -45,6 +45,10 @@ const SETS = {
       btonly: { id: null, family: 'v79', label: '拆解：只留按类型确认窗（无 F；中等市值线关；第七门关）' },
       midonly: { id: null, family: 'v78', label: '拆解：只留中等市值强下跌线（v78 九腿原样；第七门关）' },
       v79: { id: null, family: 'v79', label: '★★ 定稿基线：主包 v79（F 5s·15% + A/B byType + 中等市值线；第七门缺省关）——应与 fixf15 逐笔相同' },
+      // T265 续三（2026-11-30 第八门「活跃度尚在不小亏离场」）：driver scripts/tmp-t265c-ab-run.sh，日志 logs/t265c-ab-driver.log
+      actoff: { id: null, family: 'v79', label: '续三 同代码基线（第八门关；主包 v80）——与 v79 的差只应来自其间的代码改动' },
+      actmid: { id: null, family: 'v79', label: '★ 第八门只开中等市值（注册表缺省）' },
+      actall: { id: null, family: 'v79', label: '第八门全类型启用（实验级 {"*":{"activityHold":{}}}）' },
     },
     pairs: [['v77n', 'v77o', '引擎/代码改动的影响（v77 腿不变）'], ['v78', 'v77n', '卖出体系重整（同代码，只差卖腿）★'], ['v78', 'v77o', '改前 → 改后（用户实际经历的总体差）'],
       ['nodt', 'v78', '去掉两条下跌止损 A+B（负值=下跌止损合计净正贡献）'], ['dtls', 'v78', '下跌止损只在亏损时触发（候选修正①）'], ['dtgd', 'v78', '临近毕业（进度≥60%）豁免回撤止损（候选修正②）'],
@@ -66,6 +70,10 @@ const SETS = {
       ['fixnof', 'midonly', '拆解：在中等市值线之上加按类型确认窗'],
       ['v79', 'fixf15', '★★ 定稿基线（主包 v79 本体、无覆盖）≡ 定稿对拍臂 fixf15——应逐笔相同'],
       ['v79', 'base', '★★★ 定稿 v79 vs 续基线（本轮修正的总体效果）'],
+      ['actoff', 'v79', '续三 同代码基线 vs 定稿基线 26700249（应逐笔相同；不同=其间代码改动〔如 T267 买侧臂〕的影响）'],
+      ['actmid', 'actoff', '★★ 第八门只开中等市值的增量（同代码、同包，只差注册表缺省）'],
+      ['actall', 'actoff', '★★ 第八门全类型启用的增量（同代码、同包，只差实验级 policy）'],
+      ['actall', 'actmid', '第八门：推广到其余市值档的增量'],
     ],
   },
   w1003: {
@@ -101,7 +109,7 @@ const STOP_LEGS = {
   v77: ['下跌趋势确认', '硬止损', '-25全清', '-35全清', '高浮盈保护'],
 };
 const GATE_LABEL = { pump_arm_hold: '泵失衡臂', famous_hold: 'famous在场', smart_hold: '聪明钱在场', machine_hold: '机器吸筹', recovery_hold: '低位回涨',
-  strong_downtrend_hold: '强下跌趋势', stall_quiet_hold: '低活跃度断流过滤' };
+  strong_downtrend_hold: '强下跌趋势', stall_quiet_hold: '低活跃度断流过滤', activity_hold: '活跃度尚在不小亏离场' };
 const SPT_LABEL = { ultra_cap: '超高市值', high_cap: '高市值', mid_cap: '中等市值', low_cap: '低市值', normal: '地板市值' };
 
 const argv = process.argv.slice(2);
@@ -117,9 +125,11 @@ const use = Object.entries(SET.arms).filter(([k]) => !only || only.split(',').in
 const PAIRS = SET.pairs.filter(([a, b]) => !only || (only.split(',').includes(a) && only.split(',').includes(b)));
 const FWD = (argOf('--fwd') || '').split(',').map((s) => s.trim()).filter(Boolean);
 const TOP = Number(argOf('--top') || 20);
-// 实验 id：从 182 driver 日志读（NEW <tag> <id>；tag = coll-<臂> / w-<臂>）
-const DRIVER_LOG = argOf('--driver-log') || '/home/ubuntu/richer-js-t265/logs/t265-ab-driver.log';
-if (!argOf('--exp') && fs.existsSync(DRIVER_LOG)) {
+// 实验 id：从 182 driver 日志读（NEW <tag> <id>；tag = coll-<臂> / w-<臂>）——--driver-log 可给多个（逗号分隔，按序读、后者覆盖；
+// T265 续三起各轮 driver 日志分文件：t265-ab / t265b-ab / t265c-ab-driver.log）
+const DRIVER_LOGS = (argOf('--driver-log') || '/home/ubuntu/richer-js-t265/logs/t265-ab-driver.log').split(',').map((x) => x.trim()).filter(Boolean);
+for (const DRIVER_LOG of DRIVER_LOGS) {
+  if (argOf('--exp') || !fs.existsSync(DRIVER_LOG)) continue;
   const pre = (argOf('--set') || 'coll') === 'w1003' ? 'w' : 'coll';
   for (const line of fs.readFileSync(DRIVER_LOG, 'utf8').split('\n')) {
     const m = /NEW (\S+) (\S+)/.exec(line);

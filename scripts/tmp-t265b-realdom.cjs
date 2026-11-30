@@ -1,7 +1,7 @@
 /**
  * T265 续二 真实 DOM 核对（零依赖：本机 Chrome headless + CDP over WebSocket；只读 GET——策略库页只点「编辑」不保存）。
  * 前置：本地 web 实例在跑（3010）且已是 dd7b71ba 之后的代码；主包已部署 v79（或核对对拍包 t265b-ab-v79）。
- * 核对点：信号页（按票：三层流水线 / 类型卡七门 chips / 门卡七行 / 去抖行按类型覆盖）· 实验详情页卖腿一览十腿与逐类型覆盖行 ·
+ * 核对点：信号页（按票：三层流水线 / 类型卡门 chips / 门卡行数随信号留痕版本〔SG3 七行 / SG4 八行〕/ 去抖行按类型覆盖）· 实验详情页卖腿一览十腿与逐类型覆盖行 ·
  *        策略库页（列表行「＋按类型」/ 卡片汇总 / 编辑器 byType JSON 框保真）· 创建页包信息卡。
  * 用法：node scripts/tmp-t265b-realdom.cjs <实验id> [票地址,票地址…]      截图落 /tmp/rj-sell-debounce/shots-t265b
  */
@@ -62,7 +62,7 @@ const check = (name, ok, detail) => { if (ok) { pass++; console.log(`  ✓ ${nam
     };
     // ── A. 信号页（逐票；每票一页）──
     console.log('A. 信号页（真实 DOM）');
-    const READY = `!!(window.experimentSignals && window.experimentSignals.experimentConfig && window.experimentSignals.experimentConfig.strategiesConfig && Array.isArray(window.experimentSignals.experimentConfig.strategiesConfig.sellStrategies) && window.experimentSignals.experimentConfig.strategiesConfig.sellStrategies.length > 0 && window.experimentSignals._sellPointTypeRegistry && window.experimentSignals._sellPointTypeRegistry.gates.length === 7 && Array.isArray(window.experimentSignals.signals) && window.experimentSignals.signals.length > 0 && [...document.querySelectorAll('div.bg-blue-100')].some((d) => d.innerText.includes('📤 卖出策略检查') && d.offsetParent !== null))`;
+    const READY = `!!(window.experimentSignals && window.experimentSignals.experimentConfig && window.experimentSignals.experimentConfig.strategiesConfig && Array.isArray(window.experimentSignals.experimentConfig.strategiesConfig.sellStrategies) && window.experimentSignals.experimentConfig.strategiesConfig.sellStrategies.length > 0 && window.experimentSignals._sellPointTypeRegistry && window.experimentSignals._sellPointTypeRegistry.gates.length === 8 && Array.isArray(window.experimentSignals.signals) && window.experimentSignals.signals.length > 0 && [...document.querySelectorAll('div.bg-blue-100')].some((d) => d.innerText.includes('📤 卖出策略检查') && d.offsetParent !== null))`;
     // 信号列表分页/异步渲染：条数连续三次轮询不变才算装载完（首屏只到部分信号时 DOM 还会继续长）
     const settle = async () => {
       let last = -1; let same = 0;
@@ -92,7 +92,8 @@ const check = (name, ok, detail) => { if (ok) { pass++; console.log(`  ✓ ${nam
         modLoaded: typeof window.SellDebounce === 'object', legIds: legs.map((l) => l.id), sellCards: cards.length, rows,
         dbHeads: [...document.querySelectorAll('span.font-semibold.text-blue-900')].filter((el) => el.textContent.trim() === '⏱ 去抖').length,
         drift: (body.match(/策略包已改版/g) || []).length, note: s._packVersionNote || '', resolvedV: (s.experimentConfig.strategyResolved || {}).version,
-        policy: JSON.stringify(((s.experimentConfig || {}).sellPointTypes || {}).policy || null), signalsN: (s.signals || []).length };
+        policy: JSON.stringify(((s.experimentConfig || {}).sellPointTypes || {}).policy || null), signalsN: (s.signals || []).length,
+        sgv: (((s.signals || []).map((x) => (x || {}).metadata || {}).find((m) => m.sellGateLayer && m.sellGateLayer.v) || {}).sellGateLayer || {}).v || '' };
     })()`;
     let A = { sellCards: 0, bad: [], gateBad: [], byTypeBad: [], actBad: [] };
     let legsOk = null; let first = true;
@@ -116,10 +117,13 @@ const check = (name, ok, detail) => { if (ok) { pass++; console.log(`  ✓ ${nam
         console.log(`      去抖：${r.dbChips.join(' ｜ ')}`);
         const odd = r.gateRows.filter((g) => g.state !== '✓ 通过');
         if (odd.length) console.log(`      门：${odd.map((g) => `${g.gate}=${g.state}`).join(' ｜ ')}`);
-        if (r.gate && r.gateRows.length !== 7) A.gateBad.push({ tok, n: r.gateRows.length });
+        // 门卡行数随信号留痕版本：T265 续三 SG4 起八门（SG3 时代的历史信号=七行）
+        if (r.gate && r.gateRows.length !== (info.sgv === 'SG4' ? 8 : 7)) A.gateBad.push({ tok, n: r.gateRows.length, sgv: info.sgv });
         const act = /放行（激活 (\d+) 门）/.exec(r.chain);
         const gateOn = /"stallQuietHold":\{/.test(info.policy); // 第七门缺省关闭：实验级 policy 写了参数对象才算开
-        const okN = gateOn ? { '地板市值': 3, '低市值': 3, '中等市值': 5, '高市值': 7, '超高市值': 7 } : { '地板市值': 2, '低市值': 2, '中等市值': 4, '高市值': 6, '超高市值': 6 };
+        // T265 续三：第八门「活跃度尚在不小亏离场」只有中等市值激活——SG4 信号中等市值多 1 门
+        const act8 = info.sgv === 'SG4' ? 1 : 0;
+        const okN = gateOn ? { '地板市值': 3, '低市值': 3, '中等市值': 5 + act8, '高市值': 7, '超高市值': 7 } : { '地板市值': 2, '低市值': 2, '中等市值': 4 + act8, '高市值': 6, '超高市值': 6 };
         const tier = /^(超高|高|中等|低|地板)市值/.exec(r.type);
         if (act && (!tier || Number(act[1]) !== okN[tier[1] + '市值'])) A.actBad.push({ tok, chain: r.chain, type: r.type });
         const spt = /② 判断层 · (超高|高|中等|低|地板)市值/.exec(r.type);
@@ -133,8 +137,8 @@ const check = (name, ok, detail) => { if (ok) { pass++; console.log(`  ✓ ${nam
       if (tok === TOKS[0]) { const p = await shot('A-signals-first', "[...document.querySelectorAll('div.bg-blue-100')].find((d) => d.innerText.includes('📤 卖出策略检查') && d.offsetParent !== null) || null"); console.log('  截图 ' + p); }
     }
     check('A3 卖信号卡数 === 去抖行数（每张策略卖信号卡恒出一行；硬出口卡除外——本实验策略卖腿为主）', A.sellCards > 0 && A.bad.length === 0, A.bad);
-    check('A4 ★ 门卡七行（SG3：五门 + 低活跃度断流过滤 + 强下跌趋势）', A.gateBad.length === 0, A.gateBad);
-    check('A5 流水线「放行（激活 N 门）」的门数与类型、实验级 policy 一致（第七门开：低·地板 3 / 中等 5 / 高·超高 7；关：2 / 4 / 6）', A.actBad.length === 0, JSON.stringify(A.actBad));
+    check('A4 ★ 门卡行数与信号留痕版本一致（SG3 七行 / SG4 八行=五门 + 低活跃度断流过滤 + 强下跌趋势 + 活跃度尚在不小亏离场）', A.gateBad.length === 0, A.gateBad);
+    check('A5 流水线「放行（激活 N 门）」的门数与类型、实验级 policy 一致（第七门开：低·地板 3 / 中等 5〔SG4 +1〕/ 高·超高 7；关：2 / 4〔SG4 +1〕/ 6）', A.actBad.length === 0, JSON.stringify(A.actBad));
     check('A6 ★ 中等 / 低 / 地板市值的下跌止损 A·B 卖信号：去抖行展示「（某市值覆盖；基础 2500ms…）」或留痕类型标记', A.byTypeBad.length === 0, A.byTypeBad.slice(0, 4));
 
     // ── B. 实验详情页 ──
