@@ -295,9 +295,10 @@ console.log('K. 旧通道仍在');
   ok(/if \(this\._sourceExperimentId\) \{\s*\n\s*await this\._loadTokenMetadataFromSourceExperiment\(supabase\);/.test(engineSrc),
     'K2 路由分支：源 id 在场走旧通道');
   // K3 快照锁（2026-11-20 更新：memPullTicksFromIndex 系 CD412 导出为既有事实；
-  // buildCaseCacheScopeKey 为 Case 集合通道导出——七件）
-  ok(/module\.exports = \{ BacktestEngine, compareByChainOrder, filterTokenMetaByAddresses, filterTickRowsByTokenSet, buildWindowCacheScopeKey, buildCaseCacheScopeKey, memPullTicksFromIndex \};/.test(engineSrc),
-    'K3 exports 七件');
+  // buildCaseCacheScopeKey 为 Case 集合通道导出——七件；2026-11-30 T266 续：ensureTicksBlockTime
+  // 〔回测 TPA 钱包索引注入前给回放 tick 补 block_time，单测 _test_backtest_tpa_tick_time〕——八件）
+  ok(/module\.exports = \{ BacktestEngine, compareByChainOrder, filterTokenMetaByAddresses, filterTickRowsByTokenSet, buildWindowCacheScopeKey, buildCaseCacheScopeKey, memPullTicksFromIndex, ensureTicksBlockTime \};/.test(engineSrc),
+    'K3 exports 八件（ensureTicksBlockTime=T266 续回测 TPA tick 补 block_time）');
 }
 
 console.log(`\n全部通过: ${n} 断言`);

@@ -10,17 +10,18 @@
 #          bash scripts/tmp-t266-ab-run.sh tpa-id=<expId> | w1003-tpa-id=<expId>   （复用已克隆且已写好 tpaGate 配置的实验行）
 # ⚠ 主包若在两臂启动之间被重新部署，两臂解析到的版本会不同——跑完用 tmp-t266-ab-report.cjs 看「解析包版本」是否一致。
 L=/home/ubuntu/richer-js-t266/logs
+TAG=${T266_TAG:-}   # 可选后缀（如 -fix）：加在实验名与日志名上，用于同一臂的不同补丁版本
 W=/home/ubuntu/richer-js-t266
 mkdir -p $L
 cd $W || exit 1
 log () { echo "[$(date -u +%m-%d\ %H:%M:%S)] $*" >> $L/t266-ab-driver.log; }
 clone () {  # $1=实验名 $2=克隆源实验 $3=描述 → 输出 NEW_ID
-  node scripts/clone-experiment.cjs --src "$2" --name "$1" --pack trading-standard-v1 --desc "$3" 2>&1 | grep '^NEW_ID=' | tail -1 | cut -d= -f2
+  node scripts/clone-experiment.cjs --src "$2" --name "$1$TAG" --pack trading-standard-v1 --desc "$3" 2>&1 | grep '^NEW_ID=' | tail -1 | cut -d= -f2
 }
 run_exp () {  # $1=实验 id $2=族名 $3=臂名
-  log "START $2-$3 $1"
-  node src/run-engine.js "$1" > "$L/t266-ab-$2-$3.out" 2>&1
-  log "END $2-$3 exit=$?"
+  log "START $2-$3$TAG $1"
+  node src/run-engine.js "$1" > "$L/t266-ab-$2-$3$TAG.out" 2>&1
+  log "END $2-$3$TAG exit=$?"
 }
 with_tpa_patch () {  # $1=族名 $2=实验 id（已克隆且已写好 tpaGate 配置）
   node scripts/tmp-t266-tpa-patch.cjs on >> $L/t266-ab-driver.log 2>&1 || { log "PATCH FAIL"; exit 1; }
@@ -39,7 +40,7 @@ tpa_arm () {   # $1=族名 $2=克隆源 $3=描述（克隆 → 写 tpaGate 配�
   node scripts/tmp-t266-prep.cjs set-tpa-config "$id" 36500 >> $L/t266-ab-driver.log 2>&1 || { log "SET-CONFIG FAIL $1-tpa"; return 1; }
   with_tpa_patch "$1" "$id"
 }
-log "==== T266 A/B batch begin (worktree $(git rev-parse --short HEAD); arms: $*) ===="
+log "==== T266 A/B batch begin (worktree $(git rev-parse --short HEAD); tag=${TAG:-none}; arms: $*) ===="
 for arm in "$@"; do
   case "$arm" in
     base)         base_arm coll 9c4cf824-27cb-4fda-a90d-183746c46dab "T266 引擎 A/B·集合窗同批基线（主包现行版，TPA 门不激活）" ;;

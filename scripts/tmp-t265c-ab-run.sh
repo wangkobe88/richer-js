@@ -11,7 +11,8 @@
 #   复拍（缺省改关后的代码）——验证缺省改动零副作用 + 启动日志逐类型有效 policy 行（首版实验级只给部分键时打出 undefined，已修）：
 #     coll-actdflt  无覆盖（注册表缺省=关）                      应与 coll-actoff 逐笔相同
 #     coll-actmid2  实验级 {"mid_cap":{"activityHold":{}}}      显式只开中等市值；应与 coll-actmid 逐笔相同
-#     coll-actall2  实验级 {"*":{"activityHold":{}}}             全类型启用；应与 coll-actall 逐笔相同
+#     coll-actall2  实验级 {"*":{"activityHold":{}}}             全类型启用；应与 coll-actall 逐笔相同（实测 324/325 相同，Aline 一张 +0.005 B）
+#     coll-actall3  同 actall2 的第三次跑                        给 Aline 这一张定性：同配置多跑之间的差异是回测抖动还是缺省改动引入
 #   实验 id 从 driver 日志的 NEW 行读：logs/t265c-ab-driver.log；引擎输出 logs/t265c-ab-<tag>.out
 # 用法：cd /home/ubuntu/richer-js-t265 && (setsid nohup bash scripts/tmp-t265c-ab-run.sh [tag …] > /dev/null 2>&1 < /dev/null &)
 # ⚠--desc 的值在 bash 双引号里：内层不能再出现双引号（会被截断，* 还会做 glob 展开）；policy 原文只写进 --sell-policy 实参
@@ -41,4 +42,5 @@ want coll-actall && arm coll-actall $C $P '{"*":{"activityHold":{}}}' "T265 续�
 want coll-actdflt && arm coll-actdflt $C $P "" "T265 续三·集合窗复拍：注册表缺省（第八门缺省关闭、无任何覆盖）——应与 coll-actoff 逐笔相同"
 want coll-actmid2 && arm coll-actmid2 $C $P '{"mid_cap":{"activityHold":{}}}' "T265 续三·集合窗复拍：第八门显式只开中等市值——应与 coll-actmid 逐笔相同"
 want coll-actall2 && arm coll-actall2 $C $P '{"*":{"activityHold":{}}}' "T265 续三·集合窗复拍：第八门全类型启用——应与 coll-actall 逐笔相同"
+want coll-actall3 && arm coll-actall3 $C $P '{"*":{"activityHold":{}}}' "T265 续三·集合窗复拍：第八门全类型启用第三次跑（给 Aline 一张的跑间差异定性）"
 echo "[$(date -u +%m-%d\ %H:%M:%S)] ALL DONE" >> $LOG

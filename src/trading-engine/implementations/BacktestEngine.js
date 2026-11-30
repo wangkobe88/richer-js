@@ -139,6 +139,29 @@ function filterTickRowsByTokenSet(rows, filter) {
  * T148 首版返回裸数组=mem 恒 miss → 每次 600ms settle sleep+DB 查询=bt-v137
  * 50min 慢的根因；且服务端漏传 anchorMs=全窗口行含未来 ticks 前视。两处已修）。
  */
+/**
+ * 给回放 tick 对象补 block_time（T266 事故修复，2026-11-30）。
+ * 事故现场：_loadWssTicks 组装的 tick 对象只带 timestamp、不带 block_time；TpaGateService 的钱包索引按
+ * `t.block_time` 取时间（_fetchWalletTicksBatch 的 as-of 截窗 + buildProfileFromTicks 的 age / 砸盘段判定）——
+ * 缺字段的行 `new Date(undefined)` = NaN，比较恒 false → 被静默过滤。只有被门层 memPullTicksFromIndex
+ * （T148d）就地补过的行可见 → 钱包画像只剩「已出过买信号的票」上的 ticks，其余恒空。T264 / T266 的全部
+ * 回测 TPA 臂（集合窗 389/390 拦、w1003 评估 453 票仅放行 3）都建立在这份残缺画像上。
+ * live / virtual 不受影响（ingestWalletTick / preloadRecentWalletTicks 喂的是落表行形状，带 block_time）。
+ * 格式与 T148d 同款（timestamp → ISO）；FA 只读 timestamp，零影响。
+ * @param {Array<Object>} ticks 回放 tick 对象（就地补写）
+ * @returns {number} 补写行数
+ */
+function ensureTicksBlockTime(ticks) {
+  let n = 0;
+  for (const t of ticks) {
+    if (!t.block_time && t.timestamp != null) {
+      t.block_time = new Date(t.timestamp).toISOString();
+      n++;
+    }
+  }
+  return n;
+}
+
 function memPullTicksFromIndex(index, tokenAddress, anchorMs) {
   const token = String(tokenAddress || '').toLowerCase();
   const rows = index ? index.get(token) : null;
@@ -1004,10 +1027,13 @@ class BacktestEngine extends AbstractTradingEngine {
     // TPA 门钱包索引注入（2026-11-29 重构后唯一消费 _ticks 的 TPA 步）：本实验全量
     // ticks 建 wallet→ticks 索引——注入后信号时刻 DB 分支不可达（零 DB 红线；
     // 口径=注入实验口径 ticks，平台过滤后——架构性偏离 #4 已接受）
+    // ★先补 block_time（T266 事故修复）：钱包索引按 t.block_time 取时间，回放 tick 对象只带 timestamp——
+    //   缺字段的行被静默过滤，钱包画像只剩「已被门层 mem pull 就地补过的票」上的 ticks（见 ensureTicksBlockTime）
     if (tpa) {
+      const annotated = ensureTicksBlockTime(this._ticks);
       const traders = tpa.setWalletTicksIndex(this._ticks);
       this.logger.info(this._experimentId, 'BacktestEngine',
-        `TPA 门钱包索引注入: ${this._ticks.length} 笔 → ${traders} wallets`);
+        `TPA 门钱包索引注入: ${this._ticks.length} 笔 → ${traders} wallets（补 block_time ${annotated} 笔）`);
     }
   }
 
@@ -4123,4 +4149,4 @@ class BacktestEngine extends AbstractTradingEngine {
   }
 }
 
-module.exports = { BacktestEngine, compareByChainOrder, filterTokenMetaByAddresses, filterTickRowsByTokenSet, buildWindowCacheScopeKey, buildCaseCacheScopeKey, memPullTicksFromIndex };
+module.exports = { BacktestEngine, compareByChainOrder, filterTokenMetaByAddresses, filterTickRowsByTokenSet, buildWindowCacheScopeKey, buildCaseCacheScopeKey, memPullTicksFromIndex, ensureTicksBlockTime };

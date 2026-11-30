@@ -24,7 +24,10 @@ const STEP = (argv.find((a) => a.startsWith('--step=')) || '--step=all').split('
 const UNIVERSE = (argv.find((a) => a.startsWith('--universe=')) || '--universe=all').split('=')[1];
 const LOOKBACK_ARG = argv.find((a) => a.startsWith('--lookback-days='));
 const LOOKBACK_DAYS = LOOKBACK_ARG ? Number(LOOKBACK_ARG.split('=')[1]) : null;
-const DUMP = (argv.find((a) => a.startsWith('--dump=')) || '').split('=')[1] || null;   // --dump=<file>：--step=lines 逐票落 {arm,tok,at,status,score,ratio,ratioInfinite}（引擎对拍用）   // null=服务缺省 14 天；Infinity=不限   // all=窗口+集合（live 近似）| case=仅集合缓存（=集合通道回测引擎里 TPA 的钱包历史）
+const DUMP = (argv.find((a) => a.startsWith('--dump=')) || '').split('=')[1] || null;
+const LABELS_F = (argv.find((a) => a.startsWith('--labels=')) || '').split('=')[1] || null;   // --labels=<file>：库内 token_profiles 导出（引擎同源标签+可见时刻），替代「形状普查+模拟块砸盘」标签
+const ENG_F = (argv.find((a) => a.startsWith('--engine=')) || '').split('=')[1] || null;
+const ALL_FA = argv.includes('--all-fa');   // 给全部票建持仓态数组（默认只给成交票；--step=fidelity 需要引擎评估过的非成交票）     // --engine=<file>：引擎臂逐票首个评估信号导出（tmp-t266-eng-scores.cjs 产物，保真度对拍用）   // --dump=<file>：--step=lines 逐票落 {arm,tok,at,status,score,ratio,ratioInfinite}（引擎对拍用）   // null=服务缺省 14 天；Infinity=不限   // all=窗口+集合（live 近似）| case=仅集合缓存（=集合通道回测引擎里 TPA 的钱包历史）
 const CASE_SCOPE = 'case-090d2d6d-3c98-46db-bc8d-bea9dc761425';
 const WIN_SCOPES = fs.readdirSync(CACHE).filter((d) => d.startsWith('win-')).sort();
 const MIN_PX_BNB = 0.002;   // 分类器价格可用门 MIN_PRICE_UPDATE_BNB
@@ -95,7 +98,7 @@ async function loadAll() {
         else if (windowToks.has(tok)) { skipped++; return; }
         const ts = new Date(r.block_time).getTime();
         let info = tokInfo.get(tok);
-        const isTraded = traded.has(tok);
+        const isTraded = traded.has(tok) || ALL_FA;
         if (!info) { info = { tmp: [], t0: ts, t1: ts, plat, w: isTraded ? [] : null, buy: isTraded ? [] : null, ord: null }; tokInfo.set(tok, info); }
         if (ts < info.t0) info.t0 = ts; if (ts > info.t1) info.t1 = ts;
         info.tmp.push(ts, r.block_number, r.log_index, Number(r.price_bnb) || 0, Number(r.bnb_amount) || 0, Number(r.token_amount) || 0, r.price_outlier ? 1 : 0);
@@ -175,7 +178,7 @@ function visibleAt(tok) {  // 分类可见时刻：首个 idle 可见时刻（�
   }
   return visCache.get(tok);
 }
-function buildLabels(variant) {
+let buildLabels = function (variant) {
   const labels = new Map();
   const stat = { toWashFromNeutral: 0, toWashNew: 0, afterPeak: 0 };
   for (const [tok, info] of tokInfo) {
@@ -204,7 +207,7 @@ const BUILDER_PATH = require.resolve(path.join(REPO, 'src/services/wallet-profil
 const BUILDER_SRC = fs.readFileSync(BUILDER_PATH, 'utf8');
 const SCORER_PATH = require.resolve(path.join(REPO, 'src/services/wallet-scorer.js'));
 const SCORER_SRC = fs.readFileSync(SCORER_PATH, 'utf8');
-function loadStack(badBuy, badSell, earlyMs, buyCats, ratioMode) {
+function loadStack(badBuy, badSell, earlyMs, buyCats, ratioMode, capMinEvents = 1) {   // capMinEvents>1：探索臂——恶意封顶要求同侧案底 ≥N 次（生产=候选 ≥1 即施罚）
   let src = BUILDER_SRC;
   const rep = (re, val) => { if (!re.test(src)) throw new Error(`常量未命中 ${re}`); src = src.replace(re, val); };
   rep(/^const BAD_BUY_BNB = .*$/m, `const BAD_BUY_BNB = ${badBuy};`);
@@ -222,15 +225,24 @@ function loadStack(badBuy, badSell, earlyMs, buyCats, ratioMode) {
   //   'sell'   = 只看卖出侧（去掉买入案底的探索臂）
   //   null/'max' = 不动生产代码
   const reNew = /^(\s*)const effBadRatio = hasDenom \? Math\.max\(buyRatio, sellRatio\) : 0;.*$/m;
+  const reDenom = /^(\s*)const hasDenom = buyRatioOk \|\| sellRatioOk;.*$/m;
+  let scorerSrc = SCORER_SRC;
   if (ratioMode === 'pooled' || ratioMode === 'sell') {
-    if (!reNew.test(SCORER_SRC)) throw new Error('评分器靶向率行未命中（生产应为 T266 max 形态）');
+    if (!reNew.test(scorerSrc)) throw new Error('评分器靶向率行未命中（生产应为 T266 max 形态）');
     const expr = ratioMode === 'pooled'
       ? '(hasDenom && totalCand > 0) ? totalBad / totalCand : 0'
       : 'sellRatioOk ? sellRatio : 0';
+    scorerSrc = scorerSrc.replace(reNew, `$1const effBadRatio = ${expr};`);
+  }
+  if (capMinEvents > 1) {
+    if (!reDenom.test(scorerSrc)) throw new Error('评分器 hasDenom 行未命中');
+    scorerSrc = scorerSrc.replace(reDenom, `$1const hasDenom = (buyRatioOk && badBuyN >= ${capMinEvents}) || (sellRatioOk && badSellN >= ${capMinEvents});`);
+  }
+  if (scorerSrc !== SCORER_SRC) {
     const sm = new Module(SCORER_PATH, null);
     sm.filename = SCORER_PATH; sm.paths = Module._nodeModulePaths(path.dirname(SCORER_PATH));
     require.cache[SCORER_PATH] = sm;
-    sm._compile(SCORER_SRC.replace(reNew, `$1const effBadRatio = ${expr};`), SCORER_PATH);
+    sm._compile(scorerSrc, SCORER_PATH);
   }
   const gate = require(path.join(REPO, 'src/market-analysis/tpa-gate.js'));
   const scorer = require(path.join(REPO, 'src/services/wallet-scorer.js'));
@@ -274,6 +286,11 @@ const labOf = (lab) => (lab ? { maxBlocks: lab[0], thr: lab[1] } : null);
   console.log(`钱包历史宇宙: ${{ case: '仅集合缓存（=集合通道回测引擎）', w1003: '仅 w1003 窗口缓存（=w1003 窗口通道回测引擎）', all: '窗口+集合（live 近似）' }[UNIVERSE] || UNIVERSE}`);
   console.log(`输入：成交票 ${traded.size}（集合窗 ${[...traded.values()].filter((x) => x.arms.has('集合窗')).length} / w1003 ${[...traded.values()].filter((x) => x.arms.has('w1003')).length}）`);
   await loadAll();
+  // 库内标签：形状与 TpaGateService._normalizeTokenProfile 一致（无行=null=未分类，builder 跳过该票）
+  const dbLabels = LABELS_F ? new Map(fs.readFileSync(LABELS_F, 'utf8').split('\n').filter(Boolean).map((l) => { const r = JSON.parse(l); return [r.token_address, r.row]; })) : null;
+  if (dbLabels) { let nn = 0; for (const v of dbLabels.values()) if (v === null) nn++; console.log(`库内标签：${dbLabels.size} 票（无行/null ${nn}）← ${LABELS_F}`); }
+  const buildLabelsOrig = buildLabels;
+  buildLabels = (variant) => (dbLabels ? { labels: dbLabels, stat: { toWashFromNew: 0, toWashNew: 0, afterPeak: 0, db: true } } : buildLabelsOrig(variant));
   let noTicks = 0;
   for (const [tok, x] of traded) { if (tokInfo.has(tok)) x.fa = faStateOf(tok, x.at); else { traded.delete(tok); noTicks++; } }
   if (noTicks) console.log(`⚠ 无 ticks 的成交票 ${noTicks}（已剔除）`);
@@ -421,8 +438,11 @@ const labOf = (lab) => (lab ? { maxBlocks: lab[0], thr: lab[1] } : null);
     // 案底轴扫描（T266 落码口径·生产常量直跑）：不看总分线，看「买入时刻 top 持仓者里有案底 / 受罚的钱包数与持仓占比」
     // 与票级盈亏的关系——总分 = 钱包累计成交额主导（随钱包历史深浅漂移），案底占比是 T266 直接作用的那一维。
     //   省面 = 拦截集里亏损票的亏损合计（拦下即省）；误伤 = 拦截集里盈利票的盈利合计（拦下即丢）；净 = 省面 − 误伤（>0 拦了才划算）
-    const stack = loadStack(0.1, 0.02, 60000, null, null);
-    const { labels } = buildLabels({ maxBlocks: 2, thr: -30 });
+    // --rules=old|t266（缺省 t266）：old=归因重定前的 1.0 / 2.0 / 3s·合并比率·无块砸盘判据——对照 T266 把分数挪了多少
+    const OLD = (argv.find((a) => a.startsWith('--rules=')) || '--rules=t266').split('=')[1] === 'old';
+    const CAP_MIN_EVENTS = Number((argv.find((a) => a.startsWith('--cap-min-events=')) || '--cap-min-events=1').split('=')[1]);   // 探索臂：封顶要求同侧案底 ≥N 次
+    const stack = OLD ? loadStack(1.0, 2.0, 3000, null, 'pooled', CAP_MIN_EVENTS) : loadStack(0.1, 0.02, 60000, null, null, CAP_MIN_EVENTS);
+    const { labels } = OLD ? buildLabels(null) : buildLabels({ maxBlocks: 2, thr: -30 });
     const svc = makeService(stack, labels);
     const sgn = (v) => (v >= 0 ? '+' : '') + v.toFixed(3);
     const row = (name, arr, baseLossRate) => {
@@ -438,11 +458,15 @@ const labOf = (lab) => (lab ? { maxBlocks: lab[0], thr: lab[1] } : null);
       const all = list.map(([, x]) => x.arms.get(arm));
       const baseLossRate = all.filter((v) => v < -1e-9).length / all.filter((v) => Math.abs(v) > 1e-9).length * 100;
       const feat = new Map();
+      const capT = { holders: 0, lowVol: 0, mal: 0, ll: 0, tl: 0, ext: 0, human: 0, tier2: 0, any: 0 };   // 持仓钱包评分里各封顶的命中数（可同时命中多个）
+      const dim = { vol: 0, avg: 0, before: 0, after: 0, tot: [], avgBnb: [], newW: 0, volZero: 0, creator: 0 };   // 缺省锚点下各维度分均值 + 持仓钱包画像概貌
+      let lowFloatToks = 0;
       for (const [tok, x] of list) {
         svc._walletProfileCache.clear();
         const r = await svc.evaluate({ tokenAddress: tok, faState: x.fa, asOfMs: x.at });
         const hs = svc._collectTopHolders(x.fa);
         const totNet = hs.reduce((s, h) => s + h.net, 0) || 1;
+        if ((svc._buildHoldingFactors(x.fa).TPAPre_walletHoldingPct ?? 99) < 12) lowFloatToks++;
         const f = { n: 0, bs: 0, bs3: 0, pen: 0, penOnly: 0, crew: 0, bsW: 0, bs3W: 0, penW: 0, score: r.status === 'assessed' ? r.score : null, status: r.status };
         for (const h of hs) {
           const c = svc._walletProfileCache.get(h.address);
@@ -450,7 +474,23 @@ const labOf = (lab) => (lab ? { maxBlocks: lab[0], thr: lab[1] } : null);
           const p = c.profile;
           const wt = Math.max(0, h.net) / totNet;
           f.n++;
-          const bd = stack.scorer.scoreProfile(p).breakdown;
+          const sc = stack.scorer.scoreProfile(p);
+          const bd = sc.breakdown;
+          capT.holders++;
+          dim.vol += (bd.volume && bd.volume.score) || 0; dim.avg += (bd.avg && bd.avg.score) || 0;
+          dim.before += bd.totalBeforeCap || 0; dim.after += sc.score;
+          dim.tot.push(p.totalBnb || 0); dim.avgBnb.push(p.avgBnb || 0);
+          if ((p.tokenCount ?? 0) <= 1) dim.newW++;
+          if ((p.totalBnb || 0) <= 0.4) dim.volZero++;
+          if (p.isCreator) dim.creator++;
+          if (bd.lowVolumeCap && bd.lowVolumeCap.applied) capT.lowVol++;
+          if (bd.maliciousCap && bd.maliciousCap.applied) capT.mal++;
+          if (bd.lowLevelCap && bd.lowLevelCap.applied) capT.ll++;
+          if (bd.tinyLevelCap && bd.tinyLevelCap.applied) capT.tl++;
+          if (bd.lltlExtCap && bd.lltlExtCap.applied) capT.ext++;
+          if (bd.badActionByHumanCap && bd.badActionByHumanCap.applied) capT.human++;
+          if (bd.tier2Penalty && bd.tier2Penalty.applied) capT.tier2++;
+          if (bd.totalBeforeCap - sc.score > 1e-9) capT.any++;
           const mc = bd.maliciousCap || {};
           const pen = mc.capValue != null && !mc.incidentalExempt;
           if ((p.badSellCount || 0) > 0) { f.bs++; f.bsW += wt; }
@@ -462,7 +502,7 @@ const labOf = (lab) => (lab ? { maxBlocks: lab[0], thr: lab[1] } : null);
       }
       const pnl = (tok) => traded.get(tok).arms.get(arm);
       const of = (pred) => list.filter(([tok]) => pred(feat.get(tok))).map(([tok]) => pnl(tok));
-      console.log(`\n══ 案底轴扫描【${arm}】（宇宙=${UNIVERSE}；T266 落码口径；成交票 ${list.length}，基线亏损率 ${baseLossRate.toFixed(1)}%、ROI ${((sumP(all) / (all.length * 0.2)) * 100).toFixed(2)}%、净额 ${sgn(sumP(all))}）`);
+      console.log(`\n══ 案底轴扫描【${arm}】（宇宙=${UNIVERSE}；${OLD ? '旧口径（T266 前）' : 'T266 落码口径'}${CAP_MIN_EVENTS > 1 ? '·封顶要求同侧案底 ≥' + CAP_MIN_EVENTS + ' 次' : ''}；成交票 ${list.length}，基线亏损率 ${baseLossRate.toFixed(1)}%、ROI ${((sumP(all) / (all.length * 0.2)) * 100).toFixed(2)}%、净额 ${sgn(sumP(all))}）`);
       // 分桶：按「有卖出案底的持仓钱包数」
       console.log('   ① 按 top 持仓者里「有卖出案底」钱包数分桶（每桶：票数 亏/赢 亏损率 亏损合计 盈利合计 净额）');
       for (const [name, lo, hi] of [['0 个', 0, 0], ['1 个', 1, 1], ['2 个', 2, 2], ['3~5 个', 3, 5], ['6~9 个', 6, 9], ['≥10 个', 10, 1e9]]) {
@@ -496,7 +536,113 @@ const labOf = (lab) => (lab ? { maxBlocks: lab[0], thr: lab[1] } : null);
       }
       const avg = (k) => { const a = [...feat.values()]; return a.length ? a.reduce((s, f) => s + f[k], 0) / a.length : NaN; };
       console.log(`   均值（每票）：top 持仓者 ${avg('n').toFixed(2)} 个 | 有卖出案底 ${avg('bs').toFixed(2)} 个 / 持仓占比 ${(avg('bsW') * 100).toFixed(0)}% | 惯犯 ${avg('bs3').toFixed(2)} 个 | 受罚 ${avg('pen').toFixed(2)} 个 / 持仓占比 ${(avg('penW') * 100).toFixed(0)}% | 已知团伙成员 ${avg('crew').toFixed(2)} 个`);
+      const pc = (k) => (capT.holders ? (capT[k] / capT.holders * 100).toFixed(1) : '-');
+      const qd = (arr, f) => { const a = [...arr].sort((x, y) => x - y); return a.length ? a[Math.min(a.length - 1, Math.floor(a.length * f))] : NaN; };
+      const nH = capT.holders || 1;
+      console.log(`   持仓钱包画像概貌（${capT.holders} 个钱包×票）：累计成交 p25/p50/p75/p90 ${[0.25, 0.5, 0.75, 0.9].map((f) => qd(dim.tot, f).toFixed(2)).join(' / ')} BNB | 单笔均额 ${[0.25, 0.5, 0.75, 0.9].map((f) => qd(dim.avgBnb, f).toFixed(3)).join(' / ')} BNB | 只交易过本票（新钱包）${(dim.newW / nH * 100).toFixed(1)}% | 累计成交 ≤0.4 BNB（成交额维度 0 分）${(dim.volZero / nH * 100).toFixed(1)}% | creator ${(dim.creator / nH * 100).toFixed(1)}%`);
+      console.log(`   缺省锚点下钱包分构成（均值）：成交额维度 ${(dim.vol / nH).toFixed(2)} + 单笔均额维度 ${(dim.avg / nH).toFixed(2)} + 0.25 → 封顶前 ${(dim.before / nH).toFixed(2)} → 封顶后 ${(dim.after / nH).toFixed(2)}`);
+      { const scs = list.map(([tok]) => feat.get(tok).score).filter((v) => v != null);
+        const pass2 = scs.filter((v) => v > 2).length;
+        console.log(`   票级分 p10/p25/p50/p75/p90: ${[0.1, 0.25, 0.5, 0.75, 0.9].map((f) => qd(scs, f).toFixed(2)).join(' / ')} | 线 2 放行 ${pass2}/${scs.length}`); }
+      console.log(`   持仓钱包评分封顶命中（${capT.holders} 个钱包×票，可同时命中多个）：任一封顶压低总分 ${pc('any')}% | 低交易额中性化（累计成交 <4 BNB）${pc('lowVol')}% | 恶意封顶 ${pc('mal')}% | low-level ${pc('ll')}% | tiny-level ${pc('tl')}% | ll/tl 扩展 ${pc('ext')}% | 人工名单 ${pc('human')}% | Tier2 衰减 ${pc('tier2')}% || 票级低流通降权（流入钱包占比 <12%）${lowFloatToks} 票`);
     }
+  }
+
+  if (STEP === 'tokens') {
+    // 导出本宇宙全部票地址（供 182 导出库内标签）：--dump=<file>
+    if (!DUMP) throw new Error('--step=tokens 须给 --dump=<file>');
+    fs.writeFileSync(DUMP, [...tokInfo.keys()].join('\n') + '\n');
+    console.log(`票地址 ${tokInfo.size} → ${DUMP}`);
+  }
+
+  if (STEP === 'fidelity') {
+    // 与引擎臂逐票对拍：--engine=<file>（tmp-t266-eng-scores.cjs：每票首个被 TPA 评估的买信号 {tok,at,score,hit}）
+    //   模拟侧对同一批票在「引擎首个评估时刻」评估（不是基线首买时刻）——时刻、标签、钱包 ticks 三者都对齐后才比分数
+    if (!ENG_F) throw new Error('--step=fidelity 须给 --engine=<file>');
+    const eng = new Map(fs.readFileSync(ENG_F, 'utf8').split('\n').filter(Boolean).map((l) => { const r = JSON.parse(l); return [r.tok, r]; }));
+    const stack = loadStack(0.1, 0.02, 60000, null, null);
+    const { labels } = buildLabels({ maxBlocks: 2, thr: -30 });
+    const svc = makeService(stack, labels);
+    let n = 0, same = 0, close = 0; const diffs = [];
+    let engPass = 0, simPassAtEng = 0, agreePass = 0;
+    for (const [tok, e] of eng) {
+      // 该票在模拟里的持仓态：取任一臂的成交记录（faStateOf 只依赖 ticks 与时刻）
+      if (!tokInfo.has(tok)) continue;   // 该票不在本宇宙缓存里（引擎与模拟器的票宇宙不同）
+      const at = Date.parse(e.at);
+      svc._walletProfileCache.clear();
+      const r = await svc.evaluate({ tokenAddress: tok, faState: faStateOf(tok, at), asOfMs: at });
+      n++;
+      if (r.status !== 'assessed') { diffs.push({ tok: tok.slice(0, 10), why: 'sim ' + r.status, eng: e.score }); continue; }
+      const d = Math.abs(r.score - e.score);
+      if (d <= 1e-6) same++; else if (d <= 0.02) close++;
+      else if (diffs.length < 10) diffs.push({ tok: tok.slice(0, 10), at: e.at, sim: r.score, eng: e.score, simHit: !!r.hit, engHit: e.hit });
+      const sp = !(r.score <= 2 || (!r.ratioInfinite && r.ratio != null && r.ratio <= 0.3)), ep = !e.hit;
+      if (ep) engPass++; if (sp) simPassAtEng++; if (sp === ep) agreePass++;
+    }
+    console.log(`\n══ 与引擎逐票对拍（${n} 票；标签=${dbLabels ? '库内' : '模拟'}；宇宙=${UNIVERSE}）══`);
+    console.log(`   分数逐位相同 ${same} / 差 ≤0.02 ${close} / 差更大 ${n - same - close}${diffs.length ? ' | 样例 ' + JSON.stringify(diffs) : ''}`);
+    console.log(`   线 2 结论：引擎放行 ${engPass} / 模拟（同一时刻）放行 ${simPassAtEng} / 逐票结论一致 ${agreePass}/${n}`);
+    process.exit(0);
+  }
+
+  if (STEP === 'ttl') {
+    // 引擎复现（w1003 窗口通道）：按引擎臂「全部被评估买信号」的时序逐个评估，且不清钱包画像缓存——
+    //   TpaGateService 自带画像缓存 TTL（walletProfileCacheTtlMs 缺省 10min，按虚拟时钟）：同一钱包 10min 内复用旧画像
+    //   （缺最近 ≤10min 的 ticks）。模拟器此前每票清缓存=「新鲜画像」，与引擎不同。
+    //   输入：--engine=<file>=tmp-t266-eng-scores.cjs 的 *-all.jsonl；--labels=<file> 库内标签（与引擎 preloadTokenProfiles 同源）
+    if (!ENG_F) throw new Error('--step=ttl 须给 --engine=<…-all.jsonl>');
+    const sigs = fs.readFileSync(ENG_F, 'utf8').split('\n').filter(Boolean).map((l) => JSON.parse(l));
+    const stack = loadStack(0.1, 0.02, 60000, null, null);
+    const { labels } = buildLabels({ maxBlocks: 2, thr: -30 });
+    const svc = makeService(stack, labels);
+    const fresh = makeService(stack, labels);   // 对照：每信号清缓存（新鲜画像）
+    const out = [];
+    let n = 0, same = 0, close = 0; const diffs = [];
+    const dSum = { ttl: 0, fresh: 0 };
+    for (const g of sigs) {
+      if (!tokInfo.has(g.tok)) continue;
+      const at = Date.parse(g.at);
+      const fa = faStateOf(g.tok, at);
+      const rT = await svc.evaluate({ tokenAddress: g.tok, faState: fa, asOfMs: at });            // TTL 缓存（=引擎）
+      fresh._walletProfileCache.clear();
+      const rF = await fresh.evaluate({ tokenAddress: g.tok, faState: fa, asOfMs: at });           // 新鲜
+      n++;
+      const sT = rT.status === 'assessed' ? rT.score : null, sF = rF.status === 'assessed' ? rF.score : null;
+      dSum.ttl += sT - g.score; dSum.fresh += sF - g.score;
+      if (sT != null && Math.abs(sT - g.score) <= 1e-6) same++; else if (sT != null && Math.abs(sT - g.score) <= 0.02) close++;
+      else if (diffs.length < 8) diffs.push({ tok: g.tok.slice(0, 10), at: g.at, eng: g.score, ttl: sT, fresh: sF, holders: g.holders });
+      out.push({ tok: g.tok, at: g.at, eng: g.score, engHit: g.hit, ttl: sT, ttlHit: rT.status === 'assessed' ? !!rT.hit : null, fresh: sF, executed: g.executed });
+    }
+    console.log(`\n══ 引擎复现（w1003 TPA 臂；${n} 个被评估买信号；库内标签；宇宙=${UNIVERSE}）══`);
+    console.log(`   TTL 缓存画像（=引擎口径）vs 引擎分数：逐位相同 ${same} / 差 ≤0.02 ${close} / 差更大 ${n - same - close} | 平均差（复现−引擎）${(dSum.ttl / n).toFixed(3)}`);
+    console.log(`   新鲜画像 vs 引擎分数：平均差 ${(dSum.fresh / n).toFixed(3)}${diffs.length ? ' | 样例 ' + JSON.stringify(diffs) : ''}`);
+    const qd = (arr, f) => { const a = arr.filter((v) => v != null).sort((x, y) => x - y); return a.length ? a[Math.min(a.length - 1, Math.floor(a.length * f))].toFixed(2) : '-'; };
+    console.log(`   分数分位 p10/p50/p90：引擎 ${[0.1, 0.5, 0.9].map((f) => qd(out.map((o) => o.eng), f)).join(' / ')} | TTL 复现 ${[0.1, 0.5, 0.9].map((f) => qd(out.map((o) => o.ttl), f)).join(' / ')} | 新鲜 ${[0.1, 0.5, 0.9].map((f) => qd(out.map((o) => o.fresh), f)).join(' / ')}`);
+    if (DUMP) fs.writeFileSync(DUMP, out.map((o) => JSON.stringify(o)).join('\n') + '\n');
+    process.exit(0);
+  }
+
+  if (STEP === 'debug') {
+    // 单票调试（模拟器保真度）：--tok=<addr> [--arm=w1003]——打印该票基线首买时刻的 TPA 评估与逐持仓钱包画像
+    const tokArg = ((argv.find((a) => a.startsWith('--tok=')) || '').split('=')[1] || '').toLowerCase();
+    const armArg = (argv.find((a) => a.startsWith('--arm=')) || '--arm=w1003').split('=')[1];
+    const ent = tradedList.find(([t, x]) => t === tokArg && x.arms.has(armArg));
+    if (!ent) { console.log('未找到该票（本宇宙无 ticks 或不在成交票里）'); process.exit(2); }
+    const [tok, x] = ent;
+    const stack = loadStack(0.1, 0.02, 60000, null, null);
+    const { labels } = buildLabels({ maxBlocks: 2, thr: -30 });
+    const svc = makeService(stack, labels);
+    svc._walletProfileCache.clear();
+    const r = await svc.evaluate({ tokenAddress: tok, faState: x.fa, asOfMs: x.at });
+    console.log(JSON.stringify({ tok, at: new Date(x.at).toISOString(), status: r.status, score: r.score, ratio: r.ratio, holders: r.holdersAnalyzed, walletHoldingPct: svc._buildHoldingFactors(x.fa).TPAPre_walletHoldingPct, creator: x.fa.creatorAddress, supply: x.fa.totalSupply, buyT: x.fa.totalBuyTokens, sellT: x.fa.totalSellTokens, label: labels.get(tok) }, null, 1));
+    for (const h of svc._collectTopHolders(x.fa)) {
+      const c = svc._walletProfileCache.get(h.address);
+      const p = c && c.profile;
+      if (!p) { console.log(h.address, '无画像'); continue; }
+      const sc = stack.scorer.scoreProfile(p);
+      console.log(h.address, 'net', h.net.toFixed(0), '| totalBnb', p.totalBnb, 'avgBnb', p.avgBnb, 'tokenCount', p.tokenCount, 'ticks', p.tickCount, '| badSell', p.badSellCount, '/', p.crashLargeSellCount, 'badBuy', p.badBuyCount, '/', p.earlyLargeBuyCount, '| score', sc.score, 'beforeCap', sc.breakdown.totalBeforeCap, JSON.stringify({ mal: sc.breakdown.maliciousCap.applied, malWhy: sc.breakdown.maliciousCap.reason, lowVol: sc.breakdown.lowVolumeCap.applied }));
+    }
+    process.exit(0);
   }
 
   if (STEP === 'anchors') {

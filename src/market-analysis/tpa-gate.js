@@ -319,18 +319,28 @@ class TpaGateService {
    * 口径注记：注入 = BacktestEngine._loadWssTicks 的实验口径（platform 过滤后）；
    *   DB 直查路径（live/web）天然跨平台（钱包画像跨平台全局）。★须注入过滤前的原始全量
    *   （token 集合全集），勿再窄化——漏 tick 会丢 bad 计数。
+   * ★行形状契约：本服务按 `t.block_time` 取时间（_fetchWalletTicksBatch 的 as-of 截窗 + buildProfileFromTicks
+   *   的 age / 砸盘段判定）——缺 block_time 的行 `new Date(undefined)`=NaN、比较恒 false，被**静默过滤**
+   *   （钱包画像恒空）。T266 事故（2026-11-30）：回放 tick 对象只带 timestamp，T264 起的全部回测 TPA 臂画像残缺；
+   *   引擎侧修复 = BacktestEngine.ensureTicksBlockTime（注入前按 timestamp 就地补 block_time）。
+   *   本方法只对缺字段的行告警计数，不改写。
    * @param {Array<Object>} ticks 本实验全量 ticks（按 block_time 序）
    * @returns {number} 索引内钱包数（wallet 口径，二期 2026-10-10）
    */
   setWalletTicksIndex(ticks) {
     if (!Array.isArray(ticks) || !ticks.length) { this._walletTicksPreloaded = null; return 0; }
     const idx = new Map();
+    let noBlockTime = 0;
     for (const t of ticks) {
+      if (t.block_time == null) noBlockTime++;
       const w = t.sender_address || t.trader_address; // wallet 口径（与 FA/画像库同批切）
       if (!w) continue;
       let arr = idx.get(w);
       if (!arr) { arr = []; idx.set(w, arr); }
       arr.push(t);
+    }
+    if (noBlockTime > 0) {
+      log('warn', `setWalletTicksIndex: ${noBlockTime}/${ticks.length} 行 tick 缺 block_time——这些行会被钱包画像的 as-of 截窗全部过滤（T266 事故形状；回测引擎须先 ensureTicksBlockTime）`);
     }
     this._walletTicksPreloaded = idx;
     if (process.env.DBG_WALLET) {

@@ -24,7 +24,7 @@ const CATS = ['wash', 'high_mcap_wash', 'pump_dump', 'quality', 'high_mcap', 'no
   for await (const l of rl) {
     if (!l) continue;
     const r = JSON.parse(l);
-    old.set(r.token_address, { category: r.category, v: r.classifier_version, source: r.source });
+    old.set(r.token_address, { category: r.category, v: r.classifier_version, source: r.source, visFallback: r.category_visible_at && r.classified_at && String(r.category_visible_at).slice(0, 19) === String(r.classified_at).slice(0, 19) });
     const k = `${r.classifier_version}/${r.source}`;
     byVer[k] = (byVer[k] || 0) + 1;
   }
@@ -34,7 +34,7 @@ const CATS = ['wash', 'high_mcap_wash', 'pump_dump', 'quality', 'high_mcap', 'no
   const now = new Map();
   let last = null, pages = 0;
   for (;;) {
-    let q = db.from('token_profiles').select('token_address,category,classifier_version,source,classified_at,peak_mcap_usd,profile')
+    let q = db.from('token_profiles').select('token_address,category,classifier_version,source,classified_at,category_visible_at,peak_mcap_usd,profile')
       .eq('classifier_version', CLASSIFIER_VERSION).order('token_address', { ascending: true }).limit(1000);
     if (last) q = q.gt('token_address', last);
     const { data, error } = await q;
@@ -42,7 +42,7 @@ const CATS = ['wash', 'high_mcap_wash', 'pump_dump', 'quality', 'high_mcap', 'no
     if (!data || !data.length) break;
     pages++;
     for (const r of data) {
-      now.set(r.token_address, { category: r.category, source: r.source, at: r.classified_at, mcap: r.peak_mcap_usd,
+      now.set(r.token_address, { category: r.category, source: r.source, at: r.classified_at, vis: r.category_visible_at, visFallback: r.category_visible_at && r.classified_at && String(r.category_visible_at).slice(0, 19) === String(r.classified_at).slice(0, 19), mcap: r.peak_mcap_usd,
         blockDump: !!(r.profile && r.profile.block_dump), flash: !!(r.profile && r.profile.flash_crash_period) });
     }
     last = data[data.length - 1].token_address;
@@ -76,8 +76,24 @@ const CATS = ['wash', 'high_mcap_wash', 'pump_dump', 'quality', 'high_mcap', 'no
   console.log(`   备份 ${old.size} 行 | 现行 ${CLASSIFIER_VERSION} ${now.size} 行 = 备份里已有的 ${inBoth} + 备份里没有的（新票）${newTok} | 备份里仍是旧版的 ${old.size - inBoth}`);
   console.log(`   现行行里：带块砸盘段 ${dump} / 带闪崩段 ${flash} / 带任一砸盘归因段 ${flashOrDump}`);
   console.log(`   现行行 classified_at 小时分布（UTC）: ${Object.entries(atH).sort().map(([h, n]) => `${h} ${n}`).join(' | ')}`);
+  // 可见时刻回退（无空窗 → category_visible_at = classified_at）：回测 as-of 对齐下这些票的类别在买入时刻「尚未可见」
+  let visFbNew = 0, visFbOld = 0, visMoved = 0;
+  const visFbNewByCat = {};
+  for (const [a, n] of now) {
+    if (n.visFallback) { visFbNew++; visFbNewByCat[n.category] = (visFbNewByCat[n.category] || 0) + 1; }
+    const o = old.get(a);
+    if (o && o.visFallback) visFbOld++;
+    if (o && !o.visFallback && n.visFallback) visMoved++;
+    void a;
+  }
+  console.log(`   可见时刻走回退（无空窗 → =classified_at）的行：现行 ${visFbNew}（${JSON.stringify(visFbNewByCat)}）| 备份里同为回退 ${visFbOld} | 备份有真实空窗可见时刻、现行反而回退 ${visMoved}`);
 
   // 2) 迁移矩阵
+  // 全表现状：现行 bsc-v3 全部分布 + 备份里未重跑（仍 bsc-v2）行的分布
+  const curAll = {}; for (const n of now.values()) curAll[n.category] = (curAll[n.category] || 0) + 1;
+  const leftOld = {}; for (const [a2, o] of old) if (!now.has(a2)) leftOld[o.category] = (leftOld[o.category] || 0) + 1;
+  console.log(`   现行 ${CLASSIFIER_VERSION} 全部 ${now.size} 行分布: ${CATS.map((c) => `${c} ${curAll[c] || 0}`).join(' / ')}`);
+  console.log(`   备份里未重跑（仍旧版）${old.size - inBoth} 行分布: ${CATS.map((c) => `${c} ${leftOld[c] || 0}`).join(' / ')} | 全表合计 ${old.size + newTok} 行`);
   console.log(`\n══ 2) 类别迁移（只比两边都有的 ${inBoth} 行）══`);
   console.log(`   类别变化 ${changed}（${(changed / inBoth * 100).toFixed(2)}%）`);
   console.log(`   ${'类别'.padEnd(16)}${'重跑前'.padStart(9)}${'现行'.padStart(9)}${'变化'.padStart(10)}`);
