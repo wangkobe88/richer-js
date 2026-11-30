@@ -29,6 +29,8 @@ const DEFAULT_CONFIG = {
   enabled: true,
   buyBnbThresholds: [0.2],   // tiny 早期快速买入单买 BNB（阶梯：baseline 1.0 → low 0.6 → tiny 0.2）
   sellBnbThresholds: [0.2],  // tiny 闪崩集中抛售单卖 BNB（阶梯：baseline 2.0 → low 1.0 → tiny 0.2）
+  // ★T266（2026-11-30）：基线降到 买 0.1 / 卖 0.02、早期窗 3s→60s——上述阶梯是 T266 前的旧基线；本档阈值高于新基线，
+  //   恒为基线的子集；scorer 的 tl cap 只在 badExempt 时生效，新基线下 badExempt 罕见 → 本档事实休眠（观察字段留档）。
 };
 
 /** 计算口径 = computeLowLevelBadAction 传 tiny 阈值（同一纯函数，零口径漂移）。 */

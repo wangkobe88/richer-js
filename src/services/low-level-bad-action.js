@@ -35,8 +35,10 @@ const {
 
 const DEFAULT_CONFIG = {
   enabled: true,
-  buyBnbThresholds: [0.6],   // 降阈值的早期快速买入单买 BNB（baseline BAD_BUY 1.0；母版 1.5 SOL ×0.4）
-  sellBnbThresholds: [1],    // 降阈值的闪崩集中抛售单卖 BNB（baseline BAD_SELL 2.0；母版 2.5 SOL ×0.4。key=String(1)='1'）
+  buyBnbThresholds: [0.6],   // 降阈值的早期快速买入单买 BNB（母版 1.5 SOL ×0.4；T266 前基线 BAD_BUY=1.0）
+  sellBnbThresholds: [1],    // 降阈值的闪崩集中抛售单卖 BNB（母版 2.5 SOL ×0.4；T266 前基线 BAD_SELL=2.0。key=String(1)='1'）
+  // ★T266（2026-11-30）：基线降到 买 0.1 / 卖 0.02、早期窗 3s→60s——本档阈值高于新基线，恒为基线的子集；
+  //   scorer 的 ll cap 只在 badExempt（无任何基线候选）时生效，新基线下 badExempt 罕见 → 本档事实休眠（观察字段留档）。
 };
 
 /**

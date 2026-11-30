@@ -541,13 +541,17 @@ function scoreV1(profile, opts) {
   //   分批扫单大户[同 token 连续多笔拆单]不再被逐笔口径误判 dust）—— log-linear 连续映射
   const dim2 = _avgBnbScore(avgBnb, p);
 
-  // 维度3 bad：靶向率口径 effBadRatio = (badBuy+badSell)/(earlyBuy+crashSell) 汇总（buy/sell 合并）
-  //   - badBuy = 早期大额快速买入恶意类（age<3s+≥1.0BNB，cat∈BAD_BUY_CATEGORIES）；earlyBuy = 同条件不分 cat（分母）
-  //   - badSell = 闪崩期大额集中抛售 wash 类（闪崩段+≥2.0BNB，cat∈BAD_SELL_CATEGORIES）；crashSell = 同条件不分 cat（分母）
-  //   ★汇总而非 max(buyRatio,sellRatio)：sell 候选稀少(闪崩段≥2.0BNB 门槛高)致 badSellRatio 小样本不稳（如 5/5=1.0 偶发），
-  //     max 会被偶发高 sellRatio 主导（母版 case 8T9ychy4: buy48%/sell100%→max=1.0 触发 severe cap，但整体恶意仅 50%）。
-  //     汇总分母=buy+sell 变大、方差降，反映整体恶意占比（8T9ychy4→53/105=0.505）。
-  //   可信门 hasDenom=任一侧候选≥minXxx（保留双侧护栏）；完全无候选→该维豁免。单侧 ratio 仅留作诊断/side 判定。
+  // 维度3 bad：靶向率 effBadRatio = max(buyRatio, sellRatio)——买卖两侧各自比率取大（T266 2026-11-30）
+  //   - badBuy = 早期买入恶意类（age<60s+≥0.1BNB，cat∈BAD_BUY_CATEGORIES）；earlyBuy = 同条件不分 cat（分母）
+  //   - badSell = 砸盘段卖出 wash 类（归因段+≥0.02BNB，cat∈BAD_SELL_CATEGORIES）；crashSell = 同条件不分 cat（分母）
+  //   ★两侧独立（原合并口径 (badBuy+badSell)/(earlyBuy+crashSell)）：合并分母下买入候选一多就稀释卖出侧——
+  //     砸盘惯犯（sellRatio 1.0）只要早期买入笔数够多，合并比率就被压到起罚点以下。T266 买入线 1.0→0.1、买入窗
+  //     3s→60s 后买入候选成量级增长（有买入案底钱包 718→8,259），合并口径下卖出侧信号被冲掉（真实 TpaGateService
+  //     两窗模拟：卖线 0.02 单独放行 ROI 12.5%/26.3%，叠加买侧合并口径回落 10.8%/18.6%，独立口径 19.1%/23.6%）。
+  //   ★母版弃用 max 的理由（sell 候选稀少致 badSellRatio 小样本不稳，case 8T9ychy4 buy48%/sell100%）在卖线降到
+  //     0.02 后不再成立——卖出样本不再稀少；「卖在砸盘段即记」是 T266 的既定语义（用户裁定）。
+  //   可信门 hasDenom=任一侧候选≥minXxx（保留双侧护栏）；完全无候选→该维豁免。
+  //   breakdown.totalCand/totalBad 仍报合并口径（诊断用，不进 cap）。
   // ★bad 维【只降不加分】（母版 2026-08-05，用户指令"bad action 只用于降分，不用于加分"）：
   //   dim3 恒 0——"无 bad_action"不再奖励清白分（旧 dim3 对低靶向率给 1.0 满分=变相加分）。
   //   降分完全由下方恶意 cap（_maliciousCeiling，靶向率越高总分上限越低）承担。effBadRatio/hasDenom 仍需计算供 cap。
@@ -557,12 +561,16 @@ function scoreV1(profile, opts) {
   const crashSell = profile.crashLargeSellCount || 0;
   const buyRatioOk = earlyBuy >= p.minEarlyBuyForPenalty;
   const sellRatioOk = crashSell >= p.minCrashSellForPenalty;
-  const buyRatio = buyRatioOk ? (profile.badBuyRatio || 0) : 0;   // 单侧（诊断+side 判定）
-  const sellRatio = sellRatioOk ? (profile.badSellRatio || 0) : 0;
+  const badBuyN = profile.badBuyCount || 0;
+  const badSellN = profile.badSellCount || 0;
+  const totalCand = earlyBuy + crashSell;                          // 合并候选（诊断口径）
+  const totalBad = badBuyN + badSellN;                             // 合并恶意（诊断口径）
+  // ★两侧比率由计数现算（不读 profile.badBuyRatio/badSellRatio 预计算字段）：cap 链的输入单一来源=builder 的
+  //   四个计数，预计算比率字段只作展示（二者定义相同：分子/分母，分母门内非零）。
+  const buyRatio = buyRatioOk ? badBuyN / earlyBuy : 0;
+  const sellRatio = sellRatioOk ? badSellN / crashSell : 0;
   const hasDenom = buyRatioOk || sellRatioOk;
-  const totalCand = earlyBuy + crashSell;                          // 汇总候选分母
-  const totalBad = (profile.badBuyCount || 0) + (profile.badSellCount || 0);  // 汇总恶意分子
-  const effBadRatio = (hasDenom && totalCand > 0) ? totalBad / totalCand : 0;
+  const effBadRatio = hasDenom ? Math.max(buyRatio, sellRatio) : 0;   // ★两侧独立取大（T266）
   if (!hasDenom) {
     badExempt = true; // 完全无候选（无早期大额买入/闪崩集中抛售）→ 无操纵能力信号 → cap 不触发（dim3 已 0，不再豁免送分）
   }

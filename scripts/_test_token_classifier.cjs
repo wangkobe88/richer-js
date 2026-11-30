@@ -24,7 +24,7 @@ const path = require('path');
 const ROOT = path.resolve(__dirname, '..');
 
 const {
-  classifyToken, computeTickMetrics, findFlashCrashPeriod, computeFirstIdleVisibleAt,
+  classifyToken, computeTickMetrics, findFlashCrashPeriod, findBlockDump, computeFirstIdleVisibleAt,
   CLASSIFIER_VERSION,
 } = require('./shared/token-classifier');
 const { MIN_TICKS } = require('./shared/classifier-constants');
@@ -111,7 +111,9 @@ function section1() {
         ok(r.flashCrashPeriod === null, 'normal 无闪崩');
     }
 
-    // 1.3 high_mcap_wash 保留：mc 30K ≥15K + 扣前9s ratio=5 + 闪崩跨 3 block（单 block -22% > -40）
+    // 1.3 high_mcap_wash 保留：mc 30K ≥15K + 扣前9s ratio=5 + 闪崩跨 6 block 逐块缓跌（每块 -11%，
+    //     任意 2 连续块累计 -20.8% > -30% 不触块砸盘；单 block > -40 非暴力）
+    //     （bsc-v3 前本场景用 3 块各 -22%——2 块累计 -39% 在 bsc-v3 属块砸盘 → wash，见 1.3b）
     {
         const ticks = [];
         for (let sec = 0; sec <= 8; sec += 2) ticks.push(slim(sec, pb(5000)));        // 前 9s 低位区（不计 ratio）
@@ -119,15 +121,38 @@ function section1() {
         for (const [sec, mc] of [[14, 12000], [18, 18000], [22, 24000], [26, 27000], [30, 30000]]) {
             ticks.push(slim(sec, pb(mc)));
         }
-        // 崩盘 3 block 各 -22%（30K→23.4K→18.25K→14.24K，累计 -52.5%）
+        // 崩盘 6 个连续 block 各 -11%（30K×0.89^6=14.9K，累计 -50.3% → 闪崩判据成立）
+        let mc = 30000;
+        for (let k = 1; k <= 6; k++) { mc *= 0.89; ticks.push(slim(30 + k, pb(mc), { block: 10 + k })); }
+        for (let t = 38, bi = 20; t <= 60; t += 4, bi++) ticks.push(slim(t, pb(mc), { block: bi }));   // 谷底横盘（显式 block，避开崩盘 block 11~16）
+        const r = classifyToken(ticks, { totalSupply: SUPPLY }, { diagnostic: true });
+        ok(r.category === 'high_mcap_wash', '高市值闪崩缓跌（ratio 5 + 无暴力 block + 无块砸盘）→ high_mcap_wash', r.category);
+        ok(r.flashCrashPeriod !== null, 'high_mcap_wash 带闪崩段');
+        ok(r.violentCrashBlocks.length === 0, '单 block -11% 非暴力（>-30）', r.violentCrashBlocks);
+        ok(r.blockDump === null, '逐块 -11% 无块砸盘', r.blockDump);
+    }
+
+    // 1.3b 块砸盘不受高市值中性类豁免（bsc-v3 / T266）：30K 票闪崩跨 3 block 各 -22%——
+    //     2 连续块累计 -39.2% ≤ -30% → wash（bsc-v2 为 high_mcap_wash 中性类，砸盘卖家不记案底）
+    {
+        const ticks = [];
+        for (let sec = 0; sec <= 8; sec += 2) ticks.push(slim(sec, pb(5000)));
+        ticks.push(slim(10, pb(6000)));
+        for (const [sec, mc] of [[14, 12000], [18, 18000], [22, 24000], [26, 27000], [30, 30000]]) {
+            ticks.push(slim(sec, pb(mc)));
+        }
         ticks.push(slim(33, pb(23400), { block: 11 }));
         ticks.push(slim(36, pb(18252), { block: 12 }));
         ticks.push(slim(39, pb(14237), { block: 13 }));
-        for (let t = 42; t <= 60; t += 6) ticks.push(slim(t, pb(14237)));             // 谷底横盘
+        for (let t = 42; t <= 60; t += 6) ticks.push(slim(t, pb(14237)));
         const r = classifyToken(ticks, { totalSupply: SUPPLY }, { diagnostic: true });
-        ok(r.category === 'high_mcap_wash', '高市值闪崩（ratio 5 + 无暴力 block）→ high_mcap_wash', r.category);
-        ok(r.flashCrashPeriod !== null, 'high_mcap_wash 带闪崩段');
-        ok(r.violentCrashBlocks.length === 0, '单 block -22% 非暴力（>-30）', r.violentCrashBlocks);
+        ok(r.category === 'wash', '高市值 2 块累计 -39% 块砸盘 → wash（不走 high_mcap_wash 中性类）', r.category);
+        ok(!!r.blockDump && r.blockDump.blocks === 2, '块砸盘段=2 个连续 block', r.blockDump && r.blockDump.blocks);
+        approx(r.blockDump.dropPct, (18252 / 30000 - 1) * 100, 1e-9, '块砸盘跌幅=-39.16%（30K→18.25K）');
+        ok(r.blockDump.peakTime === s(30) && r.blockDump.floorTime === s(36), '块砸盘段时刻=上一 block 末 tick→窗口末 block 末 tick');
+        // 闪崩段（-52.5% 起不来）同时存在：归因窗口取闪崩段（更深、更晚结束）
+        ok(r.flashCrashPeriod.floorTime === s(39), '闪崩段优先作归因窗口（floor=39s）');
+        ok(/blockDump/.test(r.reason || ''), 'reason 标注 blockDump', r.reason);
     }
 
     // 1.4 high_mcap_wash 暴力 block 降级 → wash：同 1.3 但崩盘集中在单 block（-55% ≤ -40）
@@ -226,7 +251,97 @@ function section1() {
         ok(r.maxMarketCap === 0, 'maxMarketCap=0', r.maxMarketCap);
     }
 
-    ok(CLASSIFIER_VERSION === 'bsc-v2', 'CLASSIFIER_VERSION=bsc-v2', CLASSIFIER_VERSION);
+    // ── 块砸盘判据（bsc-v3 / T266；2026-11-30 用户裁定「1-2 个 block 直线大幅度砸盘，不被回弹豁免」）──
+    const ramp = () => {                                  // 0..20s 拉到 10K（block 0..6，末 tick block 6 @20s）
+        const t = [];
+        for (let i = 0; i <= 10; i++) t.push(slim(i * 2, pb(5000 + i * 500)));
+        return t;
+    };
+    // 1.13 不看回弹：block 7 -16%、block 8 累计 -30.28%，随后涨到 20K 新高并横盘（无闪崩段）
+    {
+        const ticks = ramp();
+        ticks.push(slim(21, pb(8400), { block: 7 }));
+        ticks.push(slim(22, pb(6972), { block: 8 }));
+        for (const [k, [sec, mc]] of ([[25, 15000], [28, 20000], [40, 20000], [60, 20000]]).entries()) {
+            ticks.push(slim(sec, pb(mc), { block: 30 + k }));
+        }
+        const r = classifyToken(ticks, { totalSupply: SUPPLY }, { diagnostic: true });
+        ok(r.category === 'wash', '块砸盘 → wash：砸后涨回新高不豁免（不看回弹）', r.category);
+        ok(r.blockDump !== null, '带块砸盘段');
+        approx(r.blockDump.dropPct, (6972 / 10000 - 1) * 100, 1e-9, '块砸盘跌幅 -30.28%');
+        ok(r.blockDump.peakTime === s(20) && r.blockDump.floorTime === s(22), '块砸盘段=block 6 末 tick(20s)→block 8 末 tick(22s)');
+        ok(r.flashCrashPeriod !== null && r.flashCrashPeriod.floorTime === s(22),
+            '无闪崩段 → 归因窗口回落块砸盘段');
+        ok(r.maxMarketCap === 20000, 'maxMarketCap 仍取全局峰 20K');
+    }
+    // 1.14 边界：2 块累计 -29.9% 不触发（严格 ≤ -30 才命中）→ 无闪崩、无块砸盘 → quality
+    {
+        const ticks = ramp();
+        ticks.push(slim(21, pb(8600), { block: 7 }));
+        ticks.push(slim(22, pb(7010), { block: 8 }));
+        for (const [k, [sec, mc]] of ([[26, 7010], [32, 7010], [40, 7010], [55, 7010]]).entries()) ticks.push(slim(sec, pb(mc), { block: 30 + k }));
+        const r = classifyToken(ticks, { totalSupply: SUPPLY }, { diagnostic: true });
+        ok(r.blockDump === null, '2 块累计 -29.9% > -30% → 无块砸盘', r.blockDump);
+        ok(r.category === 'quality', '缓跌 -30% 以内、晚峰 10K → quality', r.category);
+        ok(r.flashCrashPeriod === null, '无砸盘归因窗口');
+    }
+    // 1.15 block 号不连续不串窗：block 7 与 block 9 各 -14%（中间 block 8 无 tick）→ 不构成 2 连续块
+    {
+        const ticks = ramp();
+        ticks.push(slim(21, pb(8600), { block: 7 }));
+        ticks.push(slim(24, pb(7400), { block: 9 }));
+        for (const [k, [sec, mc]] of ([[28, 7400], [40, 7400], [55, 7400]]).entries()) ticks.push(slim(sec, pb(mc), { block: 30 + k }));
+        const r = classifyToken(ticks, { totalSupply: SUPPLY });
+        ok(r.blockDump === null, '非连续 block 不串窗（各 -14% 均未达线）', r.blockDump);
+    }
+    // 1.16 单 block -30% 即命中（≤2 块含 1 块）
+    {
+        const ticks = ramp();
+        ticks.push(slim(21, pb(6999), { block: 7 }));
+        for (const [k, [sec, mc]] of ([[24, 6999], [40, 6999], [55, 6999]]).entries()) ticks.push(slim(sec, pb(mc), { block: 30 + k }));
+        const r = classifyToken(ticks, { totalSupply: SUPPLY });
+        ok(r.category === 'wash' && r.blockDump && r.blockDump.blocks === 1, '单块 -30.01% → wash（blocks=1）', r.category);
+    }
+    // 1.17 块内链上真序：block 7 两笔 tick 输入序颠倒，块末价须取 logIndex 大者（6900）而非数组末位（9500）
+    {
+        const ticks = ramp();
+        ticks.push({ ...slim(21, pb(6900), { block: 7 }), logIndex: 5 });
+        ticks.push({ ...slim(21, pb(9500), { block: 7 }), logIndex: 2 });
+        for (const [k, [sec, mc]] of ([[24, 6900], [40, 6900], [55, 6900]]).entries()) ticks.push(slim(sec, pb(mc), { block: 30 + k }));
+        const r = classifyToken(ticks, { totalSupply: SUPPLY });
+        ok(r.category === 'wash' && r.blockDump && r.blockDump.floorPrice === pb(6900),
+            '块内按 logIndex 排序取末价（输入乱序不影响）', r.blockDump && r.blockDump.floorPrice);
+        // 无 logIndex → 保持输入顺序（在线 _clsTicks=到达序）
+        const noLi = ticks.map((t) => { const { logIndex, ...rest } = t; return rest; });
+        ok(findBlockDump(noLi) === null, '无 logIndex 时按输入序：块末价=9500（-5%）不命中');
+    }
+    // 1.18 市值 <4K 的块砸盘：判据命中但不改类（washMinMarketCap 下界），归因窗口仍回落块砸盘段
+    {
+        const ticks = [];
+        for (let i = 0; i <= 10; i++) ticks.push(slim(i * 2, pb(2000 + i * 190)));     // → 3.9K
+        ticks.push(slim(22, pb(2600), { block: 7 }));
+        for (const [k, [sec, mc]] of ([[26, 2600], [40, 2600], [55, 2600]]).entries()) ticks.push(slim(sec, pb(mc), { block: 30 + k }));
+        const r = classifyToken(ticks, { totalSupply: SUPPLY }, { diagnostic: true });
+        ok(r.category === 'low_quality', '市值 3.9K 块砸盘 → 仍 low_quality（<washMinMarketCap）', r.category);
+        ok(!!r.blockDump && r.flashCrashPeriod && r.flashCrashPeriod.floorTime === s(22), '归因窗口=块砸盘段');
+    }
+    // 1.19 案源票 0x4651…7777（饺子，flap，2026-10-03）边界转写：首砸块 -23.3%、2 连续块累计 -26.7%、
+    //     4 块累计 -34.9%（8 钱包各卖 0.125~0.197 BNB）——≤2 块 -30% 线下不命中（用户裁定「适当放松」取 30%）；
+    //     线放到 -25% 才覆盖（留档：改线须同步台账）
+    {
+        const seq = [];
+        for (const [sec, px, block] of [[60, 8.2544e-9, 9039], [77, 7.9596e-9, 9070], [92, 7.5067e-9, 9103],
+            [92, 6.1034e-9, 9103], [92, 5.8503e-9, 9104], [92, 5.8346e-9, 9104], [93, 5.5130e-9, 9106], [93, 5.1833e-9, 9106]]) {
+            seq.push(slim(sec, px, { block }));
+        }
+        seq.forEach((t, i) => { t.logIndex = i; });
+        for (let k = 0; k < 4; k++) seq.push(slim(100 + k * 5, 5.18e-9, { block: 9200 + k }));   // 凑够 MIN_TICKS
+        ok(findBlockDump(seq) === null, '案源票：2 块累计 -26.7% > -30% → 现行线不命中');
+        const looser = findBlockDump(seq, { dropThreshold: -25 });
+        ok(!!looser && looser.blocks === 2 && looser.floorPrice === 5.8346e-9, '线放到 -25%：2 块段 7.9596e-9→5.8346e-9 命中', looser);
+    }
+
+    ok(CLASSIFIER_VERSION === 'bsc-v3', 'CLASSIFIER_VERSION=bsc-v3（块砸盘判据）', CLASSIFIER_VERSION);
 }
 
 // ═══════════ 2) computeFirstIdleVisibleAt 双触发 ═══════════
@@ -542,12 +657,50 @@ function section5() {
         const flash = findFlashCrashPeriod(st._clsTicks, { peakTimeMs: st._relHighestAt });
         const { category, profile } = opb._classify(st, 'test', flash !== null, 60, flash);
         ok(category === 'normal', 'OPB._classify 慢拉横盘 → normal', category);
-        ok(profile.source === 'online' && profile.classifier_version === 'bsc-v2',
+        ok(profile.source === 'online' && profile.classifier_version === 'bsc-v3',
             'profile source/classifier_version', `${profile.source}/${profile.classifier_version}`);
         ok(profile.category_visible_at === profile.classified_at, '在线 visible_at=写入时刻');
         approx(profile.max_market_cap_usd, 7000, 0.5, 'profile max_market_cap_usd=7K');
         approx(profile.max_change_percent, 40, 1e-6, 'profile max_change_percent=+40%（base 5K→峰 7K）');
         approx(profile.final_change_percent, 40, 1e-6, 'profile final_change_percent=+40%（base 5K→末 7K）');
+    }
+
+    // 5.10b 在线块砸盘接线（bsc-v3 / T266）：FA 真喂「拉到 10K → 2 连续 block -16%/-17% → 涨回 20K 新高」
+    //      （无闪崩段：砸后回弹超 1.3×）→ _enqueueClassification 算出块砸盘段并透传（第 7 参）→ _classify=wash，
+    //      归因窗口回落块砸盘段、profile.block_dump 落值——与离线 classifyToken 同源同判（在线/离线单一口径）
+    {
+        const { opb, calls } = makeOpb();
+        const fa = new FourMemeFactorAggregator({}, null);
+        fa.registerToken('TOK_BD', { createdAtMs: s(0), totalSupply: SUPPLY });
+        for (let i = 0; i <= 10; i++) fa.processTick(native(i * 2, pb(5000 + i * 500), { token: 'TOK_BD' }), { emitFactors: false });
+        fa.processTick(native(21, pb(8400), { token: 'TOK_BD', block: 7 }), { emitFactors: false });
+        fa.processTick(native(22, pb(6972), { token: 'TOK_BD', block: 8 }), { emitFactors: false });
+        for (const [sec, blk] of [[25, 9], [28, 10], [40, 13]]) {   // 显式 block（避开砸盘 block 7/8）
+            fa.processTick(native(sec, pb(20000), { token: 'TOK_BD', block: blk }), { emitFactors: false });
+        }
+        const st = fa.getTokenState('TOK_BD');
+        opb._enqueueClassification('TOK_BD', st, 'test');
+        ok(calls.length === 1, '在线分类入队一次');
+        const a = calls[0];
+        ok(a.length === 7, '_classifyAndPersist 收 7 参（含 blockDump）', a.length);
+        ok(a[3] === false && a[5] === null, '无闪崩段（砸后回弹）', `${a[3]}/${JSON.stringify(a[5])}`);
+        const bd = a[6];
+        ok(!!bd && bd.blocks === 2, '在线块砸盘段=2 个连续 block', bd && bd.blocks);
+        approx(bd.dropPct, (6972 / 10000 - 1) * 100, 1e-6, '在线块砸盘跌幅 -30.28%');
+        ok(bd.peakTime === s(20) && bd.floorTime === s(22), '在线块砸盘段时刻 20s→22s');
+        const { category, profile } = opb._classify(st, 'test', a[3], a[4], a[5], bd);
+        ok(category === 'wash', 'OPB._classify 块砸盘 → wash', category);
+        ok(profile.block_dump === bd, 'profile.block_dump 落块砸盘段');
+        ok(profile.flash_crash_period && profile.flash_crash_period.floorTime === s(22), 'profile.flash_crash_period 回落块砸盘段');
+        ok(Array.isArray(profile.violent_crash_blocks) && profile.violent_crash_blocks.length === 0,
+            '块内各 1 笔 tick：无首末价落差 → 无暴力 block', profile.violent_crash_blocks);
+        // metrics 透传：_buildMetrics 带上 blockDump，归因窗口给 maxBlockDropPct
+        const m = opb._buildMetrics(st, false, 20, null, bd);
+        ok(m.blockDump === bd && m.hasFlashCrash === false, '_buildMetrics.blockDump 透传');
+        // 无块砸盘（缺省参）→ 判据不启用、形状键仍恒在场
+        const plain = opb._classify(st, 'test', false, 20, null);
+        ok(plain.category !== 'wash' && plain.profile.block_dump === null && plain.profile.flash_crash_period === null,
+            '无块砸盘：不判流水盘、profile.block_dump=null', `${plain.category}`);
     }
 
     // 5.11 OPB 涨幅 null：无 _relFirstPriceBnb（全尘 token）→ 两字段 null（不进分类门也安全）

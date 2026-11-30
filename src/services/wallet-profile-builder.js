@@ -21,16 +21,23 @@
  *   唯一非 ×0.4 例外：BAD_BUY_EARLY_MS 2000→3000（BSC 3s/块，对齐 FA firstBlockWindowMs=3000，≈1 首块窗）。
  *
  * bad_action 口径（与 build-token-profiles.cjs 分类口径对齐；token 级元数据全读 token_profiles）：
- *   - bad_buy  = holder 在 wash/pump_dump/low_quality token 上 age∈[0,3s)（首笔 buy - token firstTickTime，★age>=0 排除 firstTickTime 滞后致负 age 误判）单买 ≥1.0 BNB
- *   - bad_sell = holder 在 wash token 上单卖 ≥2.0 BNB 且卖出落入 token flashCrash 段 [peakTime, floorTime]
+ *   ★T266（2026-11-30 用户裁定「阈值是从 SOL 链迁移过来的……买线/卖线必须大幅度下降。主要的作弊捕捉其实是卖侧，
+ *     有卖在闪崩段的信息就可以，但是买入的时间范围也可以延长」）：两条线按 BSC 量级重定——
+ *   - bad_buy  = holder 在 wash/pump_dump/low_quality/low_activity token 上 age∈[0,60s)（首笔 buy - token firstTickTime，
+ *                ★age>=0 排除 firstTickTime 滞后致负 age 误判）单买 ≥0.1 BNB（原 3s / 1.0 BNB）
+ *   - bad_sell = holder 在 wash token 上单卖 ≥0.02 BNB 且卖出落入 token 砸盘归因段 [peakTime, floorTime]
+ *                （原 2.0 BNB；闪崩段，无闪崩段时=块砸盘段，见 token-classifier bsc-v3）。0.02=金额桶 tiny 档上界
+ *                （TINY_BNB）——tiny/dust 档的尘埃卖不计；small 档及以上「卖在砸盘段即记」
  *   ★high_mcap_wash 中性类（母版 2026-08-05 用户指令）：分子分母都不计（见 BAD_ACTION_NEUTRAL_CATEGORIES）。高市值流水盘
  *     盈利存疑但不定性负面，与 BAD_TOKEN_CATEGORIES 标签层豁免一致——其早期大额买入/集中抛售既不算恶意（分子）也不进
- *     靶向率分母，避免稀释作恶钱包 effBadRatio 致漏判。
+ *     靶向率分母，避免稀释作恶钱包 effBadRatio 致漏判。（bsc-v3 起块砸盘票不走中性类，见 token-classifier）
  *   ★靶向率口径（修正 largeTradeCount 被跟风交易稀释）：
  *     分母只保留「满足 bad 除恶意类靶向外所有硬条件」的候选交易（★再剔中性类），使 ratio 成为干净的恶意类靶向率：
- *     - earlyLargeBuyCount（badBuy 分母）= age∈[0,3s) + ≥1.0 BNB 的 buy（不分 cat，★剔中性类 high_mcap_wash）
- *     - crashLargeSellCount（badSell 分母）= 闪崩段[peak,floor] + ≥2.0 BNB 的 sell（不分 cat，★剔中性类）
- *     分子 = 同条件 + cat∈恶意类。badBuyRatio/badSellRatio ∈[0,1]，scorer 取 max。
+ *     - earlyLargeBuyCount（badBuy 分母）= age∈[0,60s) + ≥0.1 BNB 的 buy（不分 cat，★剔中性类 high_mcap_wash）
+ *     - crashLargeSellCount（badSell 分母）= 砸盘归因段[peak,floor] + ≥0.02 BNB 的 sell（不分 cat，★剔中性类）
+ *     分子 = 同条件 + cat∈恶意类。badBuyRatio/badSellRatio ∈[0,1]；★earlyLargeBuyCount 同时是庄散轴 rush 维度的
+ *     行为计数（wallet-scorer _zhuangDims，不分类别）——买入线/窗变更会同步改变 rush 的判定面（T266 知情副作用）。
+ *   ★low-level / tiny-level 两档观察特性（low-level-bad-action / tiny-level-bad-action）阈值高于新基线，恒为基线的子集。
  *
  * isSniper 不在此模块判定（不落表、不存字段）：使用点（wallet-scorer isSniper 内部 tokenCount>=200 现算）
  *   从 profile.tokenCount >= HIGH_FREQ_THRESHOLD(200) 现算，见 scripts/shared/wallet-category.js。
@@ -43,15 +50,21 @@ const TINY_BNB = 0.02;
 const LARGE_BNB = 0.2;   // small 桶上界（命名沿用母版 LARGE_LAMPORTS 语义）
 const MEDIUM_BNB = 0.8;  // big 桶下界
 
-// bad_action 判定常量（与 build-token-profiles.cjs 分类口径对齐：bad_buy age<3s ≥1.0BNB；bad_sell 闪崩段 ≥2.0BNB）。
-const BAD_BUY_BNB = 1.0;   // 早期快速买入单买阈值（母版 2.5 SOL ×0.4）
-const BAD_SELL_BNB = 2.0;  // 集中抛售单卖阈值（Tier1 上界；同时是 Tier2 区间 [0.6,2) 的上界）（母版 5 SOL ×0.4）
+// bad_action 判定常量（与 build-token-profiles.cjs 分类口径对齐；T266 2026-11-30 按 BSC 量级重定）。
+//   旧值=母版 SOL 阈值 ×0.4 直搬（买 1.0 BNB / 卖 2.0 BNB / 3s），远高于 BSC 小票的单笔量级——常驻砸盘团伙
+//   （45/33/28/10 钱包，每钱包单卖 0.06~0.15 BNB、+30~170s 分批买入）零案底（案档：交易台账 T266）。
+const BAD_BUY_BNB = 0.1;    // 早期买入单买阈值（原 1.0=母版 2.5 SOL ×0.4）
+const BAD_SELL_BNB = 0.02;  // 砸盘段卖出单卖阈值（原 2.0=母版 5 SOL ×0.4）=TINY_BNB 上界：tiny/dust 档尘埃卖不计
 // ★Tier2 暴力 block 分片抛售下界（母版 Pwease2 式绕过修复）：操纵者用多钱包分片抛 0.6-2BNB 规避 ≥2BNB 的 bad_sell。
 //   Tier2 只计「暴力集中抛售 block（token_profile.violentCrashBlocks，单block跌幅≤-30%）内 0.6-2BNB 的 wash 卖」，
 //   独立口径（tier2CrashBlockSellCount + tier2Ratio=count/effectiveTradeCount），不计入 badSell/crashLargeSell/badSellRatio（Tier1 零变化）。
 //   ratio 高=低频一次性集中抛售分身（目标，该抓）；ratio 低=正常大户偶发（豁免）。low 钱包无分母→ratio=null（保留目标信号）。
+//   T266：区间上界原本借用 BAD_SELL_BNB（=2.0）——卖线降到 0.02 后改为独立常量，Tier2 区间 [0.6,2.0) 与计数口径零变化
+//   （这些卖出如今同时计入 badSell，Tier2 衰减仍是叠加其上的乘数）。
 const TIER2_SELL_LO_BNB = 0.6;  // （母版 1.5 SOL ×0.4）
-const BAD_BUY_EARLY_MS = 3000;  // bad_buy age<3s（首笔 buy - token firstTickTime）。母版 2s→BSC 3s（1 block，对齐 FA firstBlockWindowMs=3000）
+const TIER2_SELL_HI_BNB = 2.0;  // Tier2 区间上界（原=BAD_SELL_BNB；T266 起独立常量，值不变）
+const BAD_BUY_EARLY_MS = 60000; // bad_buy age<60s（首笔 buy - token firstTickTime；原 3000）。团伙在 +30~170s 分批进场，
+                                //   3s 首块窗对其零覆盖；60s 为两窗模拟的平台区下沿（30s 在 w1003 偏弱）
 const BAD_ACTION_RECENT_MS = 24 * 3600 * 1000;          // 实时 bad_action 24h 布尔窗口（离线全历史累积不用）
 const BAD_BUY_CATEGORIES = ['wash', 'pump_dump', 'low_quality', 'low_activity']; // bad_buy 这些类 token（★high_mcap_wash 中性类见下；low_activity 死盘开盘大额早期买入=操纵失败/批量打新早期快速买入信号，与 low_quality 同属差盘）
 const BAD_SELL_CATEGORIES = ['wash'];                  // bad_sell wash 类 token（★high_mcap_wash 中性类见下）
@@ -236,7 +249,7 @@ function buildProfileFromTicks(ticks, tokenProfiles, opts = {}) {
       if (isSellCat && prof.violentCrashBlocks && prof.violentCrashBlocks.length) {
         const vSet = new Set(prof.violentCrashBlocks);
         for (const s of e.sells) {
-          if (s.block != null && vSet.has(s.block) && s.bnb >= TIER2_SELL_LO_BNB && s.bnb < BAD_SELL_BNB) {
+          if (s.block != null && vSet.has(s.block) && s.bnb >= TIER2_SELL_LO_BNB && s.bnb < TIER2_SELL_HI_BNB) {
             tier2CrashBlockSellCount++;
           }
         }
@@ -371,6 +384,7 @@ module.exports = {
   BAD_BUY_BNB,
   BAD_SELL_BNB,
   TIER2_SELL_LO_BNB,
+  TIER2_SELL_HI_BNB,
   BAD_BUY_EARLY_MS,
   BAD_ACTION_RECENT_MS,
   BAD_BUY_CATEGORIES,

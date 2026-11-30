@@ -3,6 +3,8 @@
  *
  * 直接从 tick 数据计算分类指标，不依赖 FactorAggregator：
  *   - wash:          流水盘（peak 后窗口内 peak rel 急跌[≤-50%，统一阈值] + 急跌谷底后起不来[反弹<1.3]，且 4K ≤ 峰值市值 < 15K）
+ *                    bsc-v3 起另加「块砸盘」判据（T266）：≤2 个连续 block 内自上一 block 末价直线跌 ≥30% → 同判
+ *                    流水盘，不看谷底后回弹、不进 high_mcap_wash 中性类（见 findBlockDump）
  *   - high_mcap_wash:高市值流水盘（闪崩同 wash，但峰值市值 ≥ 15K + 扣前9秒 ratio≥2.2 + 砸盘窗口无单 block 暴跌≤-40%）
  *                    ——独立中性分类，不惩罚（盈利存疑但不好定性为负面）
  *   - pump_dump:  拉高出货——(a) graduation 断流收割盘（maxMC>$25K + tickCount<50 断流 + 末价≈峰值[dd≥-6] +
@@ -30,7 +32,8 @@
  *
  * 统一 slim tick 输入 shape（离线 DB 行 / 在线 FA state._clsTicks 都是此形状，零适配）：
  *   { ts: number(ms), isBuy: boolean, bnbAmount: number(BNB), priceBnb: number>0,
- *     priceUsd: number|null, blockNumber: number|null, priceReliable: boolean }
+ *     priceUsd: number|null, blockNumber: number|null, priceReliable: boolean,
+ *     logIndex?: number|null }   // logIndex 仅 findBlockDump 用于块内链上真序；缺省=保持输入顺序
  *
  * 此文件是 token 分类的单一真相来源，其他模块不得重复实现分类逻辑。
  */
@@ -39,11 +42,14 @@ const {
   MIN_TICKS, MIN_PRICE_UPDATE_BNB,
   FLASH_CRASH_WINDOW_MS, FLASH_CRASH_DROP_THRESHOLD, FLASH_CRASH_REBOUND_K,
   VIOLENT_BLOCK_PRE_MS, VIOLENT_BLOCK_POST_MS, VIOLENT_BLOCK_TOP_K, VIOLENT_BLOCK_DROP_THRESHOLD,
+  BLOCK_DUMP_MAX_BLOCKS, BLOCK_DUMP_DROP_THRESHOLD,
   DEFAULT_SCORING_PARAMS, OPB_DEFAULTS,
 } = require('./classifier-constants');
 
-const CLASSIFIER_VERSION = 'bsc-v2'; // BSC 分叉从 v1 起（母版 v7 口径已按上述适配变更，不沿用版本号）
+const CLASSIFIER_VERSION = 'bsc-v3'; // BSC 分叉从 v1 起（母版 v7 口径已按上述适配变更，不沿用版本号）
 // v2 = v1 分类判定逐字不变，仅 profile 新增涨幅指标（max/final_change_percent；bsc-v1 行无涨幅列，重跑后升 v2）
+// v3 = 新增块砸盘判据（T266，2026-11-30）：≤2 个连续 block 自上一 block 末价跌 ≥30% → wash（不看回弹、不走中性类）；
+//      flash_crash_period 无闪崩段时回落块砸盘段；profile 新增 block_dump。存量 token_profiles 须重跑才带 v3 分类。
 
 // afterFirst9s 基准窗（母版扣前3秒=7.5 slot；BSC 9s=3 block）
 const FIRST_WINDOW_MS = 9000;
@@ -76,6 +82,8 @@ function mapDbTickRow(t) {
     traderAddress: t.trader_address,
     blockNumber: t.block_number != null ? Number(t.block_number) : 0,
     priceReliable: !t.price_outlier && px > 0 && bnb >= MAP_DUST_BNB,
+    // 块内链上真序（findBlockDump 取块末价用）；行未带 log_index 列 → null=保持输入顺序
+    logIndex: t.log_index != null ? Number(t.log_index) : null,
   };
 }
 
@@ -194,6 +202,64 @@ function _topViolentBlocks(drops) {
 function computeMaxBlockDropPct(ticks, flashCrashPeriod) {
   const drops = _computeBlockDrops(ticks, flashCrashPeriod);
   return drops.length ? drops[0].drop : 0;
+}
+
+// ── 块砸盘检测（流水盘第二判据，bsc-v3 / T266）──
+
+/**
+ * 检测「≤N 个连续 block 内，价格自上一 block 末价直线跌到 ≤ 阈值」的最早一段。
+ *
+ * 判据（2026-11-30 用户裁定「1-2 个 block 直线大幅度砸盘，不被回弹豁免」）：
+ *   价格视作 step function。对每个有可用价 tick 的 block b，取其之前最近有可用价 tick 的 block（prev）
+ *   的末价为基准；窗口 = block b 起至多 N 个 **block 号连续** 的 block（中间缺块即截断）；
+ *   窗口末 block 末价较 prev 末价的跌幅 ≤ 阈值 → 命中。
+ *   ★ 不看谷底后回弹（闪崩判据的「起不来」约束在此不适用）；★ 不限制在全局最高价之后（砸后涨回新高也不豁免）。
+ *
+ * 块末价依赖块内链上真序：可用价 tick 先按 (blockNumber, logIndex, ts) 稳定排序——离线 DB 行带 logIndex
+ *   （mapDbTickRow），在线 _clsTicks 为到达序（=块内日志序）→ 无 logIndex 时保持输入顺序。
+ *
+ * @param {Array} ticks slim tick 序列（任意输入序；内部按块排序）
+ * @param {Object} [options={}]
+ * @param {number} [options.maxBlocks=BLOCK_DUMP_MAX_BLOCKS] 连续 block 数上限
+ * @param {number} [options.dropThreshold=BLOCK_DUMP_DROP_THRESHOLD] 跌幅阈值（百分数，负）
+ * @returns {{peakTime:number,peakPrice:number,floorTime:number,floorPrice:number,blocks:number,dropPct:number}|null}
+ *   命中段：prev block 末 tick 时刻/价（peakTime/peakPrice）→ 窗口末 block 末 tick 时刻/价（floorTime/floorPrice）
+ */
+function findBlockDump(ticks, options = {}) {
+  const { maxBlocks = BLOCK_DUMP_MAX_BLOCKS, dropThreshold = BLOCK_DUMP_DROP_THRESHOLD } = options;
+  const idx = [];
+  for (let i = 0; i < ticks.length; i++) {
+    if (_priceUsable(ticks[i]) && ticks[i].blockNumber != null) idx.push(i);
+  }
+  idx.sort((a, b) => {
+    const A = ticks[a], B = ticks[b];
+    const la = A.logIndex, lb = B.logIndex;
+    return (A.blockNumber - B.blockNumber)
+      || (la != null && lb != null ? la - lb : 0)
+      || (A.ts - B.ts);
+  });
+  // blocks：块号升序、同块 tick 连续；逐块记末 tick 时刻/价
+  const blocks = [];
+  for (const i of idx) {
+    const tk = ticks[i];
+    const last = blocks[blocks.length - 1];
+    if (last && last.bn === tk.blockNumber) { last.lastTs = tk.ts; last.lastPx = Number(tk.priceBnb); }
+    else blocks.push({ bn: tk.blockNumber, lastTs: tk.ts, lastPx: Number(tk.priceBnb) });
+  }
+  for (let i = 1; i < blocks.length; i++) {
+    const prev = blocks[i - 1];
+    let end = i;
+    while (end - i + 1 < maxBlocks && end + 1 < blocks.length && blocks[end + 1].bn === blocks[end].bn + 1) end++;
+    const dropPct = (blocks[end].lastPx / prev.lastPx - 1) * 100;
+    if (dropPct <= dropThreshold) {
+      return {
+        peakTime: prev.lastTs, peakPrice: prev.lastPx,
+        floorTime: blocks[end].lastTs, floorPrice: blocks[end].lastPx,
+        blocks: end - i + 1, dropPct,
+      };
+    }
+  }
+  return null;
 }
 
 // ── 从 ticks 直接计算分类所需指标 ──
@@ -387,7 +453,8 @@ function isPumpAndDump(metrics, config = {}) {
  * 实时由 FA state 标量 + _clsTicks 构造。
  *
  * @param {Object} metrics 必须含 { maxMarketCap, peakTimeSeconds, drawdownFromHighestPct, hasFlashCrash }；
- *   high_mcap_wash 判定另需 { maxBlockDropPct }（砸盘窗口单 block 最大跌幅%；hasFlashCrash=true 时生产路径必算好，缺省 0=无暴力 block）
+ *   high_mcap_wash 判定另需 { maxBlockDropPct }（砸盘窗口单 block 最大跌幅%；hasFlashCrash=true 时生产路径必算好，缺省 0=无暴力 block）；
+ *   块砸盘判定另需 { blockDump }（findBlockDump 产物；生产路径恒传，缺省 undefined=未启用块砸盘判据的调用方）
  * @param {Object} [config] 分类配置（见 DEFAULT_SCORING_PARAMS）
  * @param {Object} [options] { diagnostic: boolean } diagnostic 时返回 reason 字段
  * @returns {{ category: string, reason?: string }}
@@ -400,6 +467,17 @@ function classifyFromMetrics(metrics, config = {}, options = {}) {
   const highMcapWashThreshold = config.highMcapWashMarketCapThreshold ?? DEFAULT_SCORING_PARAMS.highMcapWashMarketCapThreshold;
   const highMcapWashRatioThreshold = config.highMcapWashMaxMinRatio ?? DEFAULT_SCORING_PARAMS.highMcapWashMaxMinRatio;
   const highMcapWashBlockDropThreshold = config.highMcapWashBlockDropThreshold ?? DEFAULT_SCORING_PARAMS.highMcapWashBlockDropThreshold;
+
+  // ── 块砸盘判据（bsc-v3，T266）：≤N 个连续 block 直线大幅砸盘 → 流水盘 ──
+  // 不看谷底后回弹（用户裁定「不被回弹豁免」）；不进 high_mcap_wash 中性类（操纵证据=砸盘本身，「盈利存疑
+  // 不定性负面」的中性化理由不成立）；市值下界同 washMinMarketCap（<4K 的砸盘票维持原分类）。
+  // 必须先于 high_mcap_wash 判定，否则高市值块砸盘票会被中性类抢走。
+  if (metrics.blockDump && metrics.maxMarketCap >= washMinMcap) {
+    const reason = diagnostic
+      ? `blockDump(≤${BLOCK_DUMP_MAX_BLOCKS}块 自上一block末价跌 ${metrics.blockDump.dropPct.toFixed(1)}% ≤ ${BLOCK_DUMP_DROP_THRESHOLD}%, 不看回弹, mcap=$${metrics.maxMarketCap.toFixed(0)})`
+      : undefined;
+    return { category: 'wash', reason };
+  }
 
   // ── 高市值流水盘（≥15K + 闪崩 + 扣前9秒峰值前涨幅≥2.2 + 无暴力砸盘block）：独立中性分类，不惩罚 ──
   // 必须在普通 wash 之前判定，否则高市值闪崩票会被 wash 抢走。
@@ -497,6 +575,7 @@ function classifyToken(ticks, config = {}, options = {}) {
       maxMarketCap: 0,
       classInfo: null,
       flashCrashPeriod: null,
+      blockDump: null,      // tick 不足不判块砸盘（low_activity）
       violentCrashBlocks: [],
       firstTickTime: ticks.length ? ticks[0].ts : null,
       lastTickTime: ticks.length ? ticks[ticks.length - 1].ts : null,
@@ -518,9 +597,15 @@ function classifyToken(ticks, config = {}, options = {}) {
   const flashCrashPeriod = findFlashCrashPeriod(ticks, { peakTimeMs });
   metrics.flashCrashPeriod = flashCrashPeriod;
   metrics.hasFlashCrash = flashCrashPeriod !== null;
-  // Tier2 暴力砸盘 block + high_mcap_wash 暴力 block 降级门：同 flashCrashPeriod 用这批 ticks 一次算 per-block drops
+  // 块砸盘检测（bsc-v3 第二判据，T266）：≤N 个连续 block 直线大幅砸盘，不看回弹。
+  const blockDump = findBlockDump(ticks);
+  metrics.blockDump = blockDump;
+  // 砸盘归因窗口（随 token_profiles.flash_crash_period 落库 = bad_sell / Tier2 的 [peak,floor] 段）：
+  // 闪崩段优先，无闪崩段时用块砸盘段。两类砸盘段不重叠时单一窗口字段只覆盖闪崩段（已知限制）。
+  const crashPeriod = flashCrashPeriod || blockDump;
+  // Tier2 暴力砸盘 block + high_mcap_wash 暴力 block 降级门：同 crashPeriod 用这批 ticks 一次算 per-block drops
   // （零额外 IO），派生 violentCrashBlocks（落 token_profiles 供 Tier2 bad_sell）+ maxBlockDropPct（供降级门）。
-  const blockDrops = _computeBlockDrops(ticks, flashCrashPeriod);
+  const blockDrops = _computeBlockDrops(ticks, crashPeriod);
   metrics.violentCrashBlocks = _topViolentBlocks(blockDrops);
   metrics.maxBlockDropPct = blockDrops.length ? blockDrops[0].drop : 0;
 
@@ -545,7 +630,8 @@ function classifyToken(ticks, config = {}, options = {}) {
   };
 
   return { category, maxMarketCap: metrics.maxMarketCap, classInfo, reason,
-    flashCrashPeriod: metrics.flashCrashPeriod || null,   // {peakTime,peakPrice,floorTime,floorPrice} | null
+    flashCrashPeriod: crashPeriod || null,                // {peakTime,peakPrice,floorTime,floorPrice} | null（闪崩段，无则块砸盘段）
+    blockDump: metrics.blockDump || null,                 // 块砸盘段（bsc-v3；{peakTime,peakPrice,floorTime,floorPrice,blocks,dropPct} | null）
     violentCrashBlocks: metrics.violentCrashBlocks || [], // Tier2 暴力砸盘 block_number[]（number[]；仅 flashCrashPeriod 非空 token 有）
     firstTickTime: metrics.firstTickTime,                 // token 首 tick 时间（ms）
     lastTickTime: metrics.lastTickTime,                   // token 末 tick 时间（ms），与 firstTickTime 成对=分类数据时间范围
@@ -610,6 +696,7 @@ module.exports = {
   isWashTradingToken: () => false, // 母版保留接口兼容（真 wash 检测由 findFlashCrashPeriod 完成）
   hasFlashCrash,
   findFlashCrashPeriod,
+  findBlockDump,
   computeViolentCrashBlocks,
   computeMaxBlockDropPct,
   isPumpAndDump,

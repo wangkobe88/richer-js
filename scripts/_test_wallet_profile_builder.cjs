@@ -5,11 +5,12 @@
  * 覆盖（plan 条目 16）：
  *   1) amountBucket 五档四边界两侧（0.0004/0.02/0.2/0.8，闭开区间方向）
  *   2) 基础统计 + 金额桶 per-token maxBnb 归档口径（多笔取 max 分桶，非逐笔）
- *   3) bad_buy 分子分母：age∈[0,3s) 下界排负 / ≥1.0 BNB / 恶意类分子 / good 类只进分母
+ *   3) bad_buy 分子分母：age∈[0,60s) 下界排负+上界 60s / ≥0.1 BNB / 恶意类分子 / good 类只进分母（T266 线）
  *   4) bad_action 中性类 high_mcap_wash：分子分母都不计
  *   5) badAction24h：asOfMs 窗口 / asOfMs=null 恒 false
- *   6) bad_sell 闪崩段 [peak,floor] 闭区间 + ≥2.0 BNB
- *   7) Tier2 暴力 block：wash + block∈violentCrashBlocks + bnb∈[0.6,2.0)（嵌在 flashCrashPeriod 存在时才判）
+ *   6) bad_sell 砸盘归因段 [peak,floor] 闭区间 + ≥0.02 BNB（T266：原 2.0；tiny 档尘埃卖不计）
+ *   7) Tier2 暴力 block：wash + block∈violentCrashBlocks + bnb∈[0.6,2.0)（嵌在 flashCrashPeriod 存在时才判；
+ *      T266：区间上界改独立常量 TIER2_SELL_HI_BNB，卖线降到 0.02 后 Tier2 计数口径零变化）
  *   8) FIFO hold 配对：≥0.4 BNB 参与 / 先卖后买跳过 / 未平仓不配 / median=floor(len/2) / 空仓 null
  *      （hold 段不依赖 tokenProfiles——无 profile token 的持仓时间照算）
  *   9) AVG_AGG_GAP 同向 <5s 聚合 / 恰 5000ms 不合并 / 方向切换新意图 / 跨 token 不合并
@@ -22,7 +23,7 @@
 
 const {
     buildProfileFromTicks, mergeOfflineProfile, amountBucket,
-    BAD_BUY_BNB, BAD_SELL_BNB, TIER2_SELL_LO_BNB, BAD_BUY_EARLY_MS,
+    BAD_BUY_BNB, BAD_SELL_BNB, TIER2_SELL_LO_BNB, TIER2_SELL_HI_BNB, BAD_BUY_EARLY_MS,
     BAD_BUY_CATEGORIES, BAD_SELL_CATEGORIES, BAD_ACTION_NEUTRAL_CATEGORIES,
     AVG_AGG_GAP_MS,
 } = require('../src/services/wallet-profile-builder');
@@ -79,10 +80,15 @@ const T0 = 1758500000000; // 固定时间基准（不用 Date.now，断言确定
     eq(amountBucket(0.8), 'big', 'amountBucket(0.8) 边界→big');
     eq(amountBucket(5), 'big', 'amountBucket(5)→big');
     // 常量锚点（阈值字面量防漂移）
-    eq(BAD_BUY_BNB, 1.0, 'BAD_BUY_BNB=1.0');
-    eq(BAD_SELL_BNB, 2.0, 'BAD_SELL_BNB=2.0');
+    // T266（2026-11-30）：两条线按 BSC 量级重定（旧=母版 SOL 阈值 ×0.4 直搬 1.0 / 2.0 / 3s）
+    eq(BAD_BUY_BNB, 0.1, 'BAD_BUY_BNB=0.1（T266，原 1.0）');
+    eq(BAD_SELL_BNB, 0.02, 'BAD_SELL_BNB=0.02（T266，原 2.0；=TINY_BNB 上界，tiny/dust 档尘埃卖不计）');
+    eq(BAD_SELL_BNB, 0.02, 'BAD_SELL_BNB 与 amountBucket tiny/small 分界同值');
+    eq(amountBucket(BAD_SELL_BNB), 'small', '卖出线落在 small 档下界（tiny 档不记）');
     eq(TIER2_SELL_LO_BNB, 0.6, 'TIER2_SELL_LO_BNB=0.6');
-    eq(BAD_BUY_EARLY_MS, 3000, 'BAD_BUY_EARLY_MS=3000（BSC 3s 对齐 firstBlockWindowMs）');
+    eq(TIER2_SELL_HI_BNB, 2.0, 'TIER2_SELL_HI_BNB=2.0（T266 起独立常量，原借用 BAD_SELL_BNB）');
+    ok(TIER2_SELL_LO_BNB < TIER2_SELL_HI_BNB, 'Tier2 区间非空 [0.6,2.0)');
+    eq(BAD_BUY_EARLY_MS, 60000, 'BAD_BUY_EARLY_MS=60000（T266，原 3000）');
     eq(AVG_AGG_GAP_MS, 5000, 'AVG_AGG_GAP_MS=5000');
     eq(JSON.stringify(BAD_BUY_CATEGORIES), JSON.stringify(['wash', 'pump_dump', 'low_quality', 'low_activity']), 'BAD_BUY_CATEGORIES');
     eq(JSON.stringify(BAD_SELL_CATEGORIES), JSON.stringify(['wash']), 'BAD_SELL_CATEGORIES');
@@ -119,16 +125,17 @@ const T0 = 1758500000000; // 固定时间基准（不用 Date.now，断言确定
 
 // ═══════════════ 3/4. bad_buy 分子分母 + age 排负 + 中性类 ═══════════════
 {
-    // TOK_W（wash）：4 笔 buy 分别命中/错过各门
-    //   early 命中（age=1s,1.2BNB）/ 金额不够（0.9）/ 年龄超窗（age=4s）/ 负 age（bt 早于 firstTickTime 20s）
+    // TOK_W（wash）：各门两侧边界（T266 线 0.1 BNB / 60s）
+    //   命中（age=1s,0.12）/ 金额不够（0.099）/ 窗内上界（age=59.9s）/ 年龄超窗（age=60s）/ 负 age（bt 早于 firstTickTime 20s）
     const ticks = [
-        tk('TOK_W', T0 + 1000, true, 1.2, 10),    // age=1s <3s，≥1.0 → 分母+分子
-        tk('TOK_W', T0 + 1500, true, 0.9, 11),    // age ok 但 0.9<1.0 → 不进分母
-        tk('TOK_W', T0 + 4000, true, 2.0, 12),    // age=4s≥3s → 不进
-        tk('TOK_W', T0 - 20000, true, 2.0, 9),    // age=-20s<0 → 排负，不进
-        tk('TOK_G', T0 + 1000, true, 1.5, 10),    // good 类：进分母不进分子
-        tk('TOK_N', T0 + 1000, true, 1.5, 10),    // 中性类 high_mcap_wash：分子分母都不计
-        tk('TOK_W', T0 + 5000, true, 0.5, 13),    // 常规笔（不进任何门，凑 effectiveTradeCount）
+        tk('TOK_W', T0 + 1000, true, 0.12, 10),       // age=1s，≥0.1 → 分母+分子
+        tk('TOK_W', T0 + 1500, true, 0.099, 11),      // age ok 但 0.099<0.1 → 不进分母
+        tk('TOK_W', T0 + 59900, true, 0.3, 12),       // age=59.9s<60s → 分母+分子（旧 3s 窗下不进）
+        tk('TOK_W', T0 + 60000, true, 0.3, 12),       // age=60s≥60s → 不进（上界开区间）
+        tk('TOK_W', T0 - 20000, true, 2.0, 9),        // age=-20s<0 → 排负，不进
+        tk('TOK_G', T0 + 1000, true, 0.15, 10),       // good 类：进分母不进分子
+        tk('TOK_N', T0 + 1000, true, 0.15, 10),       // 中性类 high_mcap_wash：分子分母都不计
+        tk('TOK_W', T0 + 120000, true, 0.5, 13),      // 常规笔（窗外，不进任何门，凑 effectiveTradeCount）
     ];
     const tps = new Map([
         ['TOK_W', tp('wash', { firstTickTime: T0 })],
@@ -136,10 +143,10 @@ const T0 = 1758500000000; // 固定时间基准（不用 Date.now，断言确定
         ['TOK_N', tp('high_mcap_wash', { firstTickTime: T0 })],
     ]);
     const p = buildProfileFromTicks(ticks, tps);
-    eq(p.earlyLargeBuyCount, 2, 'earlyLargeBuyCount=TOK_W 1 笔 + TOK_G 1 笔（TOK_N 中性类整 token 跳过）');
-    eq(p.badBuyCount, 1, 'badBuyCount 仅 wash 类');
-    eq(p.badCount14d, 1, 'badCount14d=badBuy+badSell');
-    approx(p.badBuyRatio, 0.5, 1e-12, 'badBuyRatio=1/2');
+    eq(p.earlyLargeBuyCount, 3, 'earlyLargeBuyCount=TOK_W 2 笔 + TOK_G 1 笔（TOK_N 中性类整 token 跳过）');
+    eq(p.badBuyCount, 2, 'badBuyCount 仅 wash 类');
+    eq(p.badCount14d, 2, 'badCount14d=badBuy+badSell');
+    approx(p.badBuyRatio, 2 / 3, 1e-12, 'badBuyRatio=2/3');
     eq(p.badSellCount, 0, 'badSellCount 无闪崩段');
     eq(p.crashLargeSellCount, 0, 'crashLargeSellCount 无闪崩段');
 }
@@ -168,21 +175,22 @@ const T0 = 1758500000000; // 固定时间基准（不用 Date.now，断言确定
 {
     const peak = T0 + 100000, floor = T0 + 200000;
     const ticks = [
-        tk('TOK_S', peak, false, 2.5, 300),          // bt=peak 闭区间下界 → 分母
-        tk('TOK_S', floor, false, 2.5, 301),         // bt=floor 闭区间上界 → 分母
-        tk('TOK_S', peak - 1, false, 2.5, 299),      // 段前 1ms → 不进
-        tk('TOK_S', floor + 1, false, 2.5, 302),     // 段后 1ms → 不进
-        tk('TOK_S', peak + 500, false, 1.9, 303),    // 段内但 1.9<2.0 → 不进分母（但进 Tier2 若 wash+block）
-        tk('TOK_G2', peak + 500, false, 2.5, 300),   // good 类段内 → 只进分母
+        tk('TOK_S', peak, false, 0.02, 300),         // bt=peak 闭区间下界 ∧ 金额恰 0.02（线含） → 分母+分子
+        tk('TOK_S', floor, false, 0.5, 301),         // bt=floor 闭区间上界 → 分母+分子
+        tk('TOK_S', peak - 1, false, 0.5, 299),      // 段前 1ms → 不进
+        tk('TOK_S', floor + 1, false, 0.5, 302),     // 段后 1ms → 不进
+        tk('TOK_S', peak + 500, false, 0.019, 303),  // 段内但 0.019<0.02（tiny 档尘埃卖）→ 不进
+        tk('TOK_S', peak + 600, false, 0.066, 304),  // 段内 0.066 → 记（T266 案源：常驻砸盘团伙单卖量级，旧 2.0 线下零案底）
+        tk('TOK_G2', peak + 500, false, 0.5, 300),   // good 类段内 → 只进分母
     ];
     const tps = new Map([
         ['TOK_S', tp('wash', { peak, floor })],
         ['TOK_G2', tp('quality', { peak, floor })],
     ]);
     const p = buildProfileFromTicks(ticks, tps);
-    eq(p.crashLargeSellCount, 3, 'crashLargeSellCount=2(TOK_S peak/floor 边界)+1(TOK_G2)（1.9<2.0 不进）');
-    eq(p.badSellCount, 2, 'badSellCount 仅 wash 2 笔');
-    approx(p.badSellRatio, 2 / 3, 1e-12, 'badSellRatio=2/3');
+    eq(p.crashLargeSellCount, 4, 'crashLargeSellCount=3(TOK_S 0.02@peak/0.5@floor/0.066)+1(TOK_G2)（0.019 不进）');
+    eq(p.badSellCount, 3, 'badSellCount 仅 wash 3 笔');
+    approx(p.badSellRatio, 3 / 4, 1e-12, 'badSellRatio=3/4');
 }
 
 // ═══════════════ 7. Tier2 暴力 block 分片抛售 ═══════════════
@@ -199,12 +207,14 @@ const T0 = 1758500000000; // 固定时间基准（不用 Date.now，断言确定
     ];
     const tps = new Map([['TOK_T', tp('wash', { peak, floor, vBlocks: [555] })]]);
     const p = buildProfileFromTicks(ticks, tps);
-    eq(p.tier2CrashBlockSellCount, 2, 'tier2CrashBlockSellCount=0.6+1.9 两笔');
+    eq(p.tier2CrashBlockSellCount, 2, 'tier2CrashBlockSellCount=0.6+1.9 两笔（T266 卖线变更后 Tier2 计数零变化）');
     eq(p.effectiveTradeCount, 7, 'effectiveTradeCount（≥0.4：7 笔全计，含 0.5 与 block=null 的 1.0）');
     approx(p.tier2Ratio, 2 / 7, 1e-12, 'tier2Ratio=2/7');
-    // Tier2 不进 Tier1 体系
-    eq(p.crashLargeSellCount, 1, 'crashLargeSellCount 仅 2.0 一笔（Tier2 0.6/1.9 不混入）');
-    eq(p.badSellCount, 1, 'badSellCount 仅 2.0 一笔');
+    // Tier1（T266 卖线 0.02）：段内 6 笔卖出全计（0.6/1.9/2.0/0.5/1.0/1.0；买 0.7 非 sell 不计）——
+    //   Tier2 的 0.6/1.9 如今同时计入 badSell（Tier2 衰减=叠加其上的乘数）；旧口径下只有 2.0 一笔
+    eq(p.crashLargeSellCount, 6, 'crashLargeSellCount=段内 6 笔卖出（新线 0.02；旧线 2.0 时为 1）');
+    eq(p.badSellCount, 6, 'badSellCount=段内 6 笔（wash）');
+    approx(p.badSellRatio, 1, 1e-12, 'wash 票段内卖出全恶意 → badSellRatio=1');
 
     // flashCrashPeriod 缺失 → Tier2 整段不判（嵌在 if(flashCrashPeriod) 内）
     const p2 = buildProfileFromTicks(ticks, new Map([['TOK_T', tp('wash', { vBlocks: [555] })]]));

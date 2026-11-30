@@ -16,6 +16,7 @@
  * ★独立边界（同 low-level-bad-action）：独立 config 开关、独立字段 profile.goodAction、独立计算函数。
  *   判定口径（age∈[0,3s) 窗口、good cat 集合、中性类豁免）复用 wallet-profile-builder 客观常量——
  *   这是「什么是好盘」的定义，good_action 只限定 cat，口径不变。
+ *   ★T266（2026-11-30）：早期窗常量 BAD_BUY_EARLY_MS 3s→60s，本特性的「早期」随之变为 age∈[0,60s)（单一常量同源）。
  *
  * ★不进 wallet-scorer（纯观察数据）：scoreProfile 只读 bad_action；goodAction 对评分/买入/verdict 零影响。
  *

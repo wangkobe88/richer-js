@@ -70,7 +70,7 @@ async function main() {
     const batch = tokenList.slice(i, i + 100);
     for (let off = 0; ; off += 1000) {
       const { data, error } = await sb.from('wss_price_ticks')
-        .select('token_address,trader_address,trade_type,block_time,block_number,bnb_amount,price_bnb,price_usd,price_outlier')
+        .select('token_address,trader_address,trade_type,block_time,block_number,log_index,bnb_amount,price_bnb,price_usd,price_outlier')
         .in('token_address', batch).order('block_time', { ascending: true }).range(off, off + 999);
       if (error) throw new Error('ticks 查询失败: ' + error.message);
       for (const t of (data || [])) {
@@ -83,7 +83,10 @@ async function main() {
       if (!data || data.length < 1000) break;
     }
   }
-  for (const arr of slimByTok.values()) arr.sort((x, y) => x.ts - y.ts || x.blockNumber - y.blockNumber);
+  // ★链上真序 (ts, blockNumber, logIndex)：库查询只按 block_time（秒级）排序，同秒多笔的块内顺序由库返回序决定
+  //   （非链上真序）。BSC 现行 ~0.45s/块、99% 的票同秒多笔——闪崩段/暴力块/块砸盘的「块末价」依赖块内真序，
+  //   缺 log_index 时分类结果随返回序漂移（实测 1.1~1.8% 可分类票类别翻转，主方向 wash→high_mcap_wash）。
+  for (const arr of slimByTok.values()) arr.sort((x, y) => x.ts - y.ts || x.blockNumber - y.blockNumber || (x.logIndex ?? 0) - (y.logIndex ?? 0));
   console.log(`ticks ${totalTicks} / ${slimByTok.size} token（${Date.now() - t0}ms）`);
 
   // ── 分类 + upsert ──
@@ -118,7 +121,8 @@ async function main() {
         config_snapshot: { qualityMarketCapThreshold: DEFAULT_SCORING_PARAMS.qualityMarketCapThreshold },
         reason: r.reason || null,
         category_visible_at: visMs != null ? new Date(visMs).toISOString() : nowIso,
-        flash_crash_period: r.flashCrashPeriod || null,
+        flash_crash_period: r.flashCrashPeriod || null,   // 闪崩段；无闪崩段时=块砸盘段（bsc-v3）
+        block_dump: r.blockDump || null,                  // 块砸盘段（bsc-v3 第二判据；{peakTime,peakPrice,floorTime,floorPrice,blocks,dropPct} | null）
         violent_crash_blocks: r.violentCrashBlocks || [],
         first_tick_time: r.firstTickTime ? new Date(r.firstTickTime).toISOString() : null,
         last_tick_time: r.lastTickTime ? new Date(r.lastTickTime).toISOString() : null,
@@ -134,7 +138,7 @@ async function main() {
       token_address: addr, category: 'low_activity', source: 'offline',
       classifier_version: CLASSIFIER_VERSION, classified_at: nowIso, category_visible_at: nowIso,
       peak_mcap_usd: 0, max_change_percent: null, final_change_percent: null,
-      profile: { version: 1, category: 'low_activity', source: 'offline', classified_at: nowIso, classifier_version: CLASSIFIER_VERSION, max_market_cap_usd: 0, max_change_percent: null, final_change_percent: null, class_info: null, reason: 'low_activity: 无 ticks', category_visible_at: nowIso, flash_crash_period: null, violent_crash_blocks: [], first_tick_time: null, last_tick_time: null, conflict: null },
+      profile: { version: 1, category: 'low_activity', source: 'offline', classified_at: nowIso, classifier_version: CLASSIFIER_VERSION, max_market_cap_usd: 0, max_change_percent: null, final_change_percent: null, class_info: null, reason: 'low_activity: 无 ticks', category_visible_at: nowIso, flash_crash_period: null, block_dump: null, violent_crash_blocks: [], first_tick_time: null, last_tick_time: null, conflict: null },
     });
   }
 

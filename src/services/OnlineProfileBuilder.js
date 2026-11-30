@@ -17,7 +17,9 @@
  * 分类阈值判定委托 scripts/shared/token-classifier.js classifyFromMetrics（与离线
  * classifyToken 共用的单一真相）；metrics 从 FA state 标量构造（全史存活，不受
  * _clsTicks 窗口裁剪影响），闪崩/暴力 block 从 state._clsTicks 检测（peak 保留窗
- * 保证 peak→crash 路径完整）。
+ * 保证 peak→crash 路径完整）；块砸盘（bsc-v3 第二判据，T266）同从 _clsTicks 检测——
+ * ⚠️其判据不限定在最高价之后，而 _clsTicks 会裁剪 peak 60s 窗之前的 tick：peak 之前的块砸盘
+ * 在线路径可能看不到（离线 build-token-profiles 全史重跑补正）。
  *
  * 与母版的已裁定偏离（其余逐字对齐）：
  * 1. metrics 直接读 FA state（getTokenState），不经 factors 快照（见上 ⚠️）；
@@ -51,7 +53,7 @@ const {
   DEFAULT_SCORING_PARAMS, MIN_TICKS,
 } = require('../../scripts/shared/classifier-constants');
 const {
-  CLASSIFIER_VERSION, findFlashCrashPeriod, classifyFromMetrics, classifyToken, mapDbTickRow,
+  CLASSIFIER_VERSION, findFlashCrashPeriod, findBlockDump, classifyFromMetrics, classifyToken, mapDbTickRow,
   computeMaxBlockDropPct, computeViolentCrashBlocks,
 } = require('../../scripts/shared/token-classifier');
 
@@ -170,12 +172,14 @@ class OnlineProfileBuilder {
     const flashCrashPeriod = findFlashCrashPeriod(
       tokenState._clsTicks || [], { peakTimeMs: tokenState._relHighestAt || 0 });
     const hasFlash = flashCrashPeriod !== null;
+    // 块砸盘检测（bsc-v3 第二判据，T266）：与离线 classifyToken 同源 findBlockDump（不看回弹）。
+    const blockDump = findBlockDump(tokenState._clsTicks || []);
 
     log('info', `触发分类 ${tokenAddress.slice(0, 12)}… ${reason} ` +
       `trades=${tokenState.tradeCount || 0} age=${tokenState.createdAtMs
         ? ((Date.now() - tokenState.createdAtMs) / 1000).toFixed(1) : '?'}s`);
 
-    this._classifyAndPersist(tokenAddress, tokenState, reason, hasFlash, peakTimeSeconds, flashCrashPeriod)
+    this._classifyAndPersist(tokenAddress, tokenState, reason, hasFlash, peakTimeSeconds, flashCrashPeriod, blockDump)
       .catch(err => {
         log('error', `分类失败 ${tokenAddress.slice(0, 12)}…`, { error: err.message });
       });
@@ -184,8 +188,9 @@ class OnlineProfileBuilder {
   /**
    * 从 FA state 标量构造分类 metrics（纯函数，无 DB——供 _classifyAndPersist 与单测共用）。
    * 口径 = 离线 computeTickMetrics（scripts/shared/token-classifier.js），两处修改须同步。@private
+   * @param {Object|null} [blockDump] findBlockDump 产物（bsc-v3 块砸盘段；缺省 null=无块砸盘）
    */
-  _buildMetrics(tokenState, hasFlash, peakTimeSeconds, flashCrashPeriod) {
+  _buildMetrics(tokenState, hasFlash, peakTimeSeconds, flashCrashPeriod, blockDump = null) {
     // maxMarketCap：BNB 峰 tick 的 USD 快照 × totalSupply（≤0 → 0 → low_quality 保守方向）
     const maxMarketCap = (tokenState._relHighestPriceUsd || 0)
       * (tokenState.totalSupply > 0 ? tokenState.totalSupply : 0);
@@ -211,17 +216,20 @@ class OnlineProfileBuilder {
       hasFlashCrash: hasFlash,
       tickCount: tokenState.tradeCount || 0, // 供 graduation 断流分支判定（与 classInfo.tickCount 同源）
       beforePeakMaxMinRatio,
+      // 块砸盘判据（bsc-v3，T266）：≤2 个连续 block 直线大幅砸盘 → wash（不看回弹、不走中性类）。
+      blockDump: blockDump || null,
       // high_mcap_wash 暴力 block 降级门：砸盘窗口单 block 最大跌幅。
-      // flashCrashPeriod=null → 0（无暴力 block），不触发降级。
-      maxBlockDropPct: computeMaxBlockDropPct(tokenState._clsTicks || [], flashCrashPeriod),
+      // 归因窗口=闪崩段，无闪崩段时用块砸盘段（与离线 classifyToken 同口径）；两者皆无 → 0（无暴力 block），不触发降级。
+      maxBlockDropPct: computeMaxBlockDropPct(tokenState._clsTicks || [], flashCrashPeriod || blockDump || null),
     };
   }
 
   /**
    * 阈值判定 + token_profile JSONB 构建（纯函数，无 DB）。@private
+   * @param {Object|null} [blockDump] findBlockDump 产物（bsc-v3 块砸盘段）
    */
-  _classify(tokenState, reason, hasFlash, peakTimeSeconds, flashCrashPeriod) {
-    const metrics = this._buildMetrics(tokenState, hasFlash, peakTimeSeconds, flashCrashPeriod);
+  _classify(tokenState, reason, hasFlash, peakTimeSeconds, flashCrashPeriod, blockDump = null) {
+    const metrics = this._buildMetrics(tokenState, hasFlash, peakTimeSeconds, flashCrashPeriod, blockDump);
     const { category } = classifyFromMetrics(metrics, {
       pumpDumpPeakSeconds: this._pumpDumpPeakSeconds,
       pumpDumpDrawdownPct: this._pumpDumpDrawdownPct,
@@ -279,10 +287,13 @@ class OnlineProfileBuilder {
       reason: reason || null,
       // 分类信息可见时刻（回测防前视口径）：在线=写入时刻（诚实）；离线 daily 传 firstIdle 算出值
       category_visible_at: nowIso,
-      // 闪崩段（peak→floor 时段），供砸盘窗口定位（Tier2 bad_sell 类消费）
-      flash_crash_period: flashCrashPeriod || null,
+      // 砸盘归因窗口（peak→floor 时段），供砸盘窗口定位（bad_sell / Tier2 消费）：
+      // 闪崩段优先，无闪崩段时用块砸盘段（与离线 classifyToken 同口径）
+      flash_crash_period: flashCrashPeriod || blockDump || null,
+      // 块砸盘段（bsc-v3 第二判据；{peakTime,peakPrice,floorTime,floorPrice,blocks,dropPct} | null）
+      block_dump: blockDump || null,
       // 暴力砸盘 block（block_number[]；在线即算——母版 online 留空由 daily 补，BSC 无 daily 管线）
-      violent_crash_blocks: computeViolentCrashBlocks(tokenState._clsTicks || [], flashCrashPeriod),
+      violent_crash_blocks: computeViolentCrashBlocks(tokenState._clsTicks || [], flashCrashPeriod || blockDump || null),
       first_tick_time: tokenState.firstTickAt || null,
       last_tick_time: tokenState.lastTickAt || null, // 与 first_tick_time 成对=分类数据时间范围（诊断）
       conflict: null,
@@ -297,12 +308,12 @@ class OnlineProfileBuilder {
    * 双路径：registered=true（本进程 create 派发过，FA 价格史完整）→ FA 快照；
    * registered!==true（重启过渡期自动建 state）→ 全史 DB 路径（见类头注释 8）。
    */
-  async _classifyAndPersist(tokenAddress, tokenState, reason, hasFlash, peakTimeSeconds, flashCrashPeriod) {
+  async _classifyAndPersist(tokenAddress, tokenState, reason, hasFlash, peakTimeSeconds, flashCrashPeriod, blockDump = null) {
     if (tokenState.registered !== true) {
       return this._classifyAndPersistFullHistory(tokenAddress, reason);
     }
 
-    const { category, profile } = this._classify(tokenState, reason, hasFlash, peakTimeSeconds, flashCrashPeriod);
+    const { category, profile } = this._classify(tokenState, reason, hasFlash, peakTimeSeconds, flashCrashPeriod, blockDump);
 
     try {
       const { dbManager } = require('./dbManager');
@@ -370,7 +381,7 @@ class OnlineProfileBuilder {
       let cursor = 0;
       for (;;) {
         const { data, error } = await sb.from('wss_price_ticks')
-          .select('id,token_address,trader_address,trade_type,block_time,block_number,bnb_amount,price_bnb,price_usd,price_outlier')
+          .select('id,token_address,trader_address,trade_type,block_time,block_number,log_index,bnb_amount,price_bnb,price_usd,price_outlier')
           .eq('token_address', tokenAddress).gt('id', cursor)
           .order('id', { ascending: true }).range(0, 999);
         if (error) throw new Error('wss_price_ticks 查询失败: ' + error.message);
@@ -381,7 +392,8 @@ class OnlineProfileBuilder {
         if (!data || data.length < 1000) break;
         cursor = data[data.length - 1].id;
       }
-      ticks.sort((a, b) => a.ts - b.ts || a.blockNumber - b.blockNumber);
+      // 链上真序（块内末价依赖 logIndex——BSC ~0.45s/块，同秒多块多笔，只按 block_time 排序时块内顺序不定）
+      ticks.sort((a, b) => a.ts - b.ts || a.blockNumber - b.blockNumber || (a.logIndex ?? 0) - (b.logIndex ?? 0));
 
       const r = classifyToken(ticks, { totalSupply }, { diagnostic: true });
       const nowIso = new Date().toISOString();
@@ -409,6 +421,7 @@ class OnlineProfileBuilder {
           reason: r.reason ? `full_history(未注册/跨重启; 触发: ${reason}): ${r.reason}` : `full_history(未注册/跨重启; 触发: ${reason})`,
           category_visible_at: nowIso,
           flash_crash_period: r.flashCrashPeriod || null,
+          block_dump: r.blockDump || null,   // 块砸盘段（bsc-v3；classifyToken 产出）
           violent_crash_blocks: r.violentCrashBlocks || [],
           first_tick_time: r.firstTickTime ?? null,
           last_tick_time: r.lastTickTime ?? null,

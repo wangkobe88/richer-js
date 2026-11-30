@@ -28,6 +28,12 @@ const VIOLENT_BLOCK_POST_MS = 10000;     // crash 窗口后扩（墙钟语义沿
 const VIOLENT_BLOCK_TOP_K = 2;           // 取 top-K 降幅 block（砸盘高度集中在 1-2 个 block）
 const VIOLENT_BLOCK_DROP_THRESHOLD = -30; // 单 block 跌幅门槛（≤-30% 算暴力；过滤逐步下跌的失败盘）
 
+// ── 块砸盘（流水盘第二判据；T266，2026-11-30 用户裁定「1-2 个 block 直线大幅度砸盘，不被回弹豁免」）──
+// ≤N 个连续 block 内，价格自上一 block 末价直线跌到 ≤ 阈值 → 流水盘。与闪崩判据并列，命中任一即 wash；
+// 不看谷底后回弹（闪崩判据的「起不来」约束在此不适用），也不进 high_mcap_wash 中性类。
+const BLOCK_DUMP_MAX_BLOCKS = 2;        // 连续 block 数上限（BSC 现行 ~0.45s/块 → 2 块 ≈ 0.9s）
+const BLOCK_DUMP_DROP_THRESHOLD = -30;  // 自上一 block 末价的跌幅门槛（与暴力 block 线同值）
+
 // ── 分类阈值（DEFAULT_SCORING_PARAMS 的分类子集；USD 名义先沿用）──
 const DEFAULT_SCORING_PARAMS = {
   qualityMarketCapThreshold: 8_000,        // quality 下界（≥8K 且 <15K）
@@ -64,6 +70,8 @@ module.exports = {
   VIOLENT_BLOCK_POST_MS,
   VIOLENT_BLOCK_TOP_K,
   VIOLENT_BLOCK_DROP_THRESHOLD,
+  BLOCK_DUMP_MAX_BLOCKS,
+  BLOCK_DUMP_DROP_THRESHOLD,
   DEFAULT_SCORING_PARAMS,
   OPB_DEFAULTS,
 };

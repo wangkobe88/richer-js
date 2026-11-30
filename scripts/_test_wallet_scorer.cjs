@@ -137,7 +137,7 @@ function mkProfile(o = {}) {
 
 // ═══════════════ 4. 恶意 cap 阶梯（vol/avg 双满 4.25 作被压底座）═══════════════
 {
-    // effBadRatio = (badBuy+badSell)/(earlyBuy+crashSell)，crashSell=0 时 = badBuy/earlyBuy
+    // effBadRatio = max(buyRatio, sellRatio)（T266 两侧独立；比率由计数现算），crashSell=0 时 = badBuy/earlyBuy
     const capAt = (badBuy, earlyBuy) => {
         const r = scoreProfile(mkProfile({ badBuyCount: badBuy, earlyLargeBuyCount: earlyBuy }));
         return r;
@@ -184,14 +184,43 @@ function mkProfile(o = {}) {
         const r = capAt(10, 10);
         approx(r.score, 0.24, 1e-9, 'effBadRatio=1.0 → 纯恶意地板 0.24');
     }
-    // 汇总口径（buy+sell 合并分母）：buy 3/10 + sell 1/10 → effBadRatio=0.4 <0.45 不罚（旧 max 口径 sellRatio=1.0 会误罚）
+    // ★两侧独立取大（T266 2026-11-30；原合并口径 (badBuy+badSell)/(earlyBuy+crashSell) 的事故现场反证）：
+    //   砸盘惯犯 sell 10/10 + 买入 3/10——合并口径 13/20=0.65 只压到 2.2（买入候选稀释了卖出侧）；
+    //   独立口径 sellRatio=1.0 → 纯恶意地板 0.24。合并数仍留在 breakdown 供诊断。
     {
         const r = scoreProfile(mkProfile({
             badBuyCount: 3, earlyLargeBuyCount: 10,
-            badSellCount: 1, crashLargeSellCount: 10, badSellRatio: 1.0,
+            badSellCount: 10, crashLargeSellCount: 10,
         }));
-        eq(r.score, 4.25, '汇总口径 0.4 不罚（max 口径防回归）');
-        eq(r.breakdown.maliciousCap.applied, false, '汇总分母 cap 不触发');
+        eq(r.breakdown.maliciousCap.effBadRatio, 1.0, '两侧独立：sell 10/10 → effBadRatio=1.0（不被 buy 3/10 稀释）');
+        approx(r.score, 0.24, 1e-9, 'sellRatio=1.0 → 纯恶意地板 0.24（合并口径会是 13/20=0.65 → 2.2）');
+        eq(r.breakdown.maliciousCap.applied, true, '独立口径 cap 触发');
+        eq(r.breakdown.maliciousCap.totalCand, 20, 'breakdown.totalCand 仍报合并候选 20（诊断口径）');
+        eq(r.breakdown.maliciousCap.totalBad, 13, 'breakdown.totalBad 仍报合并恶意 13（诊断口径）');
+        eq(r.breakdown.maliciousCap.side, 'sell', 'side=sell（卖出侧比率更高）');
+    }
+    // 反向稀释不存在：买入 1/100（0.01）+ 卖出 5/10（0.5）→ 取卖出侧 0.5（合并口径 6/110≈0.05 不罚）
+    {
+        const r = scoreProfile(mkProfile({
+            badBuyCount: 1, earlyLargeBuyCount: 100,
+            badSellCount: 5, crashLargeSellCount: 10,
+        }));
+        approx(r.breakdown.maliciousCap.effBadRatio, 0.5, 1e-12, '买入侧大量清白候选不稀释卖出侧 0.5');
+        approx(r.score, 2.933, 1e-9, '卖出侧 0.5 → ramp 插值 2.933');
+    }
+    // 预计算比率字段不进 cap 链：cap 输入=builder 四个计数（badBuyRatio/badSellRatio 字段与计数矛盾时以计数为准）
+    {
+        const r = scoreProfile(mkProfile({
+            badBuyCount: 6, earlyLargeBuyCount: 10, badBuyRatio: 0,   // 字段说 0，计数是 0.6
+        }));
+        approx(r.breakdown.maliciousCap.effBadRatio, 0.6, 1e-12, '比率由计数现算（不读 profile.badBuyRatio）');
+        approx(r.score, 2.4, 1e-9, '计数口径 0.6 → 2.4');
+    }
+    // 买入侧候选不足（<minEarlyBuyForPenalty）不贡献比率：buy 0 候选 + sell 8/10 → 0.8
+    {
+        const r = scoreProfile(mkProfile({ badSellCount: 8, crashLargeSellCount: 10 }));
+        eq(r.breakdown.maliciousCap.side, 'sell', '只有卖出侧候选 → side=sell');
+        approx(r.score, 0.8, 1e-9, 'sell 8/10 → 0.8 锚');
     }
     // hasDenom 门：earlyBuy=0 且 crashSell=0 → 豁免（effBadRatio=0）
     {

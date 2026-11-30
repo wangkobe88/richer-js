@@ -945,8 +945,10 @@ class TpaGateService {
         if (visMs != null && visMs > asOfMs) tokenProfiles.set(a, null);
       }
     }
+    // largeTradeBnb=大额笔数阈值（profile.largeTradeCount；仅参考口径 badRatio 的分母，不进恶意 cap 链）。
+    // 与 bad_action 阈值解耦：T266 起 BAD_BUY_BNB=0.1，此处恒 1.0（BSC 大额笔），不再「对齐 BAD_BUY_BNB」。
     const largeTradeBnb = (this._walletScoreParams && this._walletScoreParams.largeTradeBnb != null)
-      ? this._walletScoreParams.largeTradeBnb : 1.0; // 默认对齐 BAD_BUY_BNB（保证 badCount ⊆ largeCount）
+      ? this._walletScoreParams.largeTradeBnb : 1.0;
     return buildProfileFromTicks(ticks, tokenProfiles, { largeTradeBnb, asOfMs });
   }
 
