@@ -26,7 +26,7 @@ const {
     scoreProfile, scoreTokenFromHolders, aggregateTokenScore, applyLowFloatPenalty,
     classifyHolder, classifyHolderDetail, zhuangSubtype,
     computeZhuangRetail, computeZhuangRetailRatio,
-    DEFAULT_PARAMS, NEW_WALLET_NEUTRAL_SCORE, setBadActionByHumanSet, isSniperLikeProfile,
+    DEFAULT_PARAMS, setBadActionByHumanSet, isSniperLikeProfile,
 } = require('../src/services/wallet-scorer');
 
 let passed = 0, failed = 0;
@@ -567,34 +567,35 @@ function mkProfile(o = {}) {
     const ws2 = scoreTokenFromHolders(withFp, { walletHoldingPct: 50 }, { strategy: 'v1', topN: 20, topNMode: 'all' });
     approx(ws2.totalScore, 4.25 * 0.6 + 0.25 * 0.2 + 1.5 * 0.1 + 0.25 * 0.05 + 0.25 * 0.05, 1e-9, '端到端聚合 Σscore×fp/100');
 
-    // BSC 新钱包中性分 2.2（用户 2026-09-29 裁定，先观察再定；creator 门不动）
+    // BSC 新钱包中性分 2.2 豁免已删除（2026-11-30 用户裁定「2.2 分极大的干扰了结果，
+    // 调整成给原始分」）——新钱包用 scoreProfile 原始分；creator 1.5 门不动
     {
         const p1 = [mkProfile({ address: '0xF', source: 'realtime', tokenCount: 1, rawTotal: 1, totalBnb: 0, avgBnb: 0 })]; // THESIS burner 同形状（tokenCount=1）
         scoreTokenFromHolders(p1, { walletHoldingPct: 50 }, { strategy: 'v1', topN: 20, topNMode: 'all' });
-        eq(p1[0].score, NEW_WALLET_NEUTRAL_SCORE, 'F 非creator realtime tokenCount1 → 2.2');
-        eq(p1[0].scoreBreakdown.newWalletNeutral, true, 'F newWalletNeutral 标记');
-        approx(p1[0].scoreBreakdown.scoreBefore, 0.25, 1e-9, 'F scoreBefore=0.25');
+        approx(p1[0].score, 0.25, 1e-9, 'F 非creator realtime tokenCount1 → 原始分 0.25（2.2 豁免已删）');
+        eq(p1[0].scoreBreakdown.newWalletNeutral, undefined, 'F newWalletNeutral 标记已删');
 
         const p2 = [mkProfile({ address: '0xG', source: 'realtime', tokenCount: 0, rawTotal: 0, totalBnb: 0, avgBnb: 0 })]; // 零历史 burner
         scoreTokenFromHolders(p2, { walletHoldingPct: 50 }, { strategy: 'v1', topN: 20, topNMode: 'all' });
-        eq(p2[0].score, NEW_WALLET_NEUTRAL_SCORE, 'G tokenCount=0 零历史 → 2.2');
+        approx(p2[0].score, 0.25, 1e-9, 'G tokenCount=0 零历史 → 原始分 0.25');
 
-        const p3 = [mkProfile({ address: '0xH', source: 'realtime', tokenCount: 1, rawTotal: 10, totalBnb: 80, avgBnb: 4 })]; // 本高分 → 只升不降
+        const p3 = [mkProfile({ address: '0xH', source: 'realtime', tokenCount: 1, rawTotal: 10, totalBnb: 80, avgBnb: 4 })]; // 本高分
         scoreTokenFromHolders(p3, { walletHoldingPct: 50 }, { strategy: 'v1', topN: 20, topNMode: 'all' });
-        approx(p3[0].score, 4.25, 1e-9, 'H 高分新钱包不被 2.2 压制（只升不降）');
+        approx(p3[0].score, 4.25, 1e-9, 'H 高分新钱包 4.25 不变');
         eq(p3[0].scoreBreakdown.newWalletNeutral, undefined, 'H 不打豁免标记');
 
         const p4 = [mkProfile({ address: '0xI', isCreator: true, source: 'realtime', tokenCount: 1, rawTotal: 1, totalBnb: 0, avgBnb: 0 })];
         scoreTokenFromHolders(p4, { walletHoldingPct: 50 }, { strategy: 'v1', topN: 20, topNMode: 'all' });
-        eq(p4[0].score, 1.5, 'I creator 维持 1.5 档（2.2 门不叠加）');
+        eq(p4[0].score, 1.5, 'I creator 维持 1.5 档（独立裁定不动）');
 
         const p5 = [mkProfile({ address: '0xJ', source: 'offline+inc', tokenCount: 0, rawTotal: 0, totalBnb: 0, avgBnb: 0 })];
         scoreTokenFromHolders(p5, { walletHoldingPct: 50 }, { strategy: 'v1', topN: 20, topNMode: 'all' });
-        approx(p5[0].score, 0.25, 1e-9, 'J source=offline+inc 不豁免（offline 系路径不走 2.2 门）');
+        approx(p5[0].score, 0.25, 1e-9, 'J source=offline+inc 原始分 0.25');
 
-        // THESIS 0xa21bb591…7777 案形状锚定（per-dim 用近似画像，只锁方向不锁逐位）：
-        // 大户 offline + burner 新钱包占 57.84% + 老散 offline——豁免前 burner 0.27 把
-        // tokenScore 拖到 1.445 被 2.2 门拦（本案即 2026-09-29 裁定触发源）；豁免后必过门
+        // THESIS 0xa21bb591…7777 案形状（per-dim 用近似画像，只锁方向不锁逐位）：
+        // 大户 offline + burner 新钱包占 57.84% + 老散 offline——2026-09-29 裁定曾把
+        // burner 豁免到 2.2（tokenScore 1.445→2.2+ 过门）；2026-11-30 用户裁定
+        // 「新钱包 2.2 分极大干扰结果，调整成给原始分」→ 豁免删除、案源回归被拦
         const th = [
             { ...mkProfile({ tokenCount: 255, rawTotal: 559, totalBnb: 559.7, avgBnb: 1.0 }), address: '0xz', floatPct: 37.31 },
             { ...mkProfile({ source: 'realtime', tokenCount: 0, rawTotal: 0, totalBnb: 0, avgBnb: 0 }), address: '0xb', floatPct: 57.84 },
@@ -602,8 +603,8 @@ function mkProfile(o = {}) {
         ];
         const agg = scoreTokenFromHolders(th, { walletHoldingPct: 99.99 }, { strategy: 'v1', topN: 20, topNMode: 'all' });
         const burnerScore = th[1].score;
-        ok(burnerScore === NEW_WALLET_NEUTRAL_SCORE, 'THESIS burner 豁免到 2.2', 'score=' + burnerScore);
-        ok(agg.totalScore > 2.2, 'THESIS 案豁免后 tokenScore 过 2.2 门（豁免前 1.445 被拦）', 'totalScore=' + agg.totalScore.toFixed(3));
+        approx(burnerScore, 0.25, 1e-9, 'THESIS burner 回归原始分 0.25（2.2 豁免已删）');
+        ok(agg.totalScore < 2.2, 'THESIS 案回归被 2.2 门拦（burner 原始分拖低 tokenScore）', 'totalScore=' + agg.totalScore.toFixed(3));
     }
 }
 
