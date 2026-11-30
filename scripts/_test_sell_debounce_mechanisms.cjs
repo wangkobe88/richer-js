@@ -12,6 +12,8 @@
  *    多 token 独立起算 / debounceMs<=0 touch 即 fire
  * 2) StrategyEngine 卖腿机制字段透传（bypassDebounce/lockTokenAfterSell/
  *    cumulativeLossLockPct，含非数值/缺省归一）
+ * 3) T270（2026-11-30 票 0xb96de1cf…7777）：零证据到上限的强制 fire=按陈旧快照盲卖——现场时序在 virtual / real
+ *    两模式的机制复现（上限 3s 买入 tick 到达时 / 上限 timer 到点强制 fire，证据 0）与「上限放大后等证据」对照
  *
  * 用法：node scripts/_test_sell_debounce_mechanisms.cjs
  */
@@ -230,6 +232,77 @@ async function testMinTicksDualGateReal() {
     ok(fired5.length === 1 && d5.stats.forceFired === 0,
         'real minTicks=0：纯时间语义存量行为不变（非 force）',
         { n: fired5.length, f: d5.stats.forceFired });
+}
+
+// ── T270（2026-11-30 实验 4fba02a1 票 0xb96de1cf…7777）：零证据到上限的强制 fire = 按陈旧快照盲卖 ──────────
+// 现场：最低点那笔 tick（08:20:35）下跌止损F 首次成立进确认窗（低市值 1000ms·1tick·上限 3s）→ 静默 5 秒零证据 →
+// 08:20:40 一笔 0.296B 买入拉起 +10%：virtual 模式时钟只在 tick 到达时推进，这笔买入 tick 的 advance 先走强制门
+// （fire 重评看到的因子仍是 08:20:35 的陈旧快照：最近一笔=卖、chg5 −16%）→ 按 +9.19% 全卖，信号正好落在那笔买入上。
+// real 模式的上限 timer 在 touch+3s 就 fire（比那笔买入早 1~2 秒）——同样卖在坑底。
+// 对拍臂「零证据不盲卖」=策略包确认窗上限 3s → 60s（断流交给断流止损腿 55s）：零证据不 fire，等下一笔 tick
+// 作为证据——重评看到的因子含这笔 tick（买入 / 上涨由第六门过滤臂拦，见 _test_sell_gate_layer.cjs M 段）。
+function testT270BlindFireSceneVirtual() {
+    const T0 = 1791015635000; // 08:20:35.000——最低点那笔 tick
+    const BUY = T0 + 5000;    // 08:20:40.000——静默 5 秒后的那笔买入
+    // ① 事故现场：上限 3s + 零证据 → 下一笔 tick 的 advance 强制 fire（ticksSeen=0）
+    const fired = [];
+    const d = new SellConfirmDebouncer({ debounceMs: 0, minTicks: 0, maxWaitMs: 120000, mode: 'virtual',
+        onFire: (t, tick, fireTs, info) => fired.push({ t, fireTs, info }) });
+    d.touch('T270', { timestamp: T0 }, { debounceMs: 1000, minTicks: 1, maxWaitMs: 3000 });
+    d.advance(T0 + 1000);
+    ok(fired.length === 0, 'T270 virtual 现场：冻结 1s 到点但证据 0 → 不 fire', fired.length);
+    d.advance(BUY);
+    ok(fired.length === 1 && fired[0].info.forced === true && fired[0].info.ticksSeen === 0 && fired[0].fireTs === BUY,
+        'T270 ★ virtual 事故现场：上限 3s + 静默 5 秒 → 买入 tick 到达时才强制 fire（证据 0、fireTs=那笔买入的时刻）——onFire 重评拿到的是陈旧快照',
+        { n: fired.length, info: fired[0] && fired[0].info, fireTs: fired[0] && fired[0].fireTs });
+    ok(d.size === 0 && d.stats.forceFired === 1, 'T270 virtual 现场：强制 fire 后 pending 清空');
+
+    // ② 对拍臂：上限 60s——同一时序零证据不 fire；那笔买入 tick 作为证据后（非强制）fire
+    const fired2 = [];
+    const d2 = new SellConfirmDebouncer({ debounceMs: 0, minTicks: 0, maxWaitMs: 120000, mode: 'virtual',
+        onFire: (t, tick, fireTs, info) => fired2.push({ t, fireTs, info }) });
+    d2.touch('T270', { timestamp: T0 }, { debounceMs: 1000, minTicks: 1, maxWaitMs: 60000 });
+    d2.advance(BUY);
+    ok(fired2.length === 0 && d2.size === 1, 'T270 ★ virtual 上限 60s：买入 tick 到达时零证据 → 不强制 fire（pending 保留，交给本 tick 的卖腿评估）',
+        { n: fired2.length, size: d2.size });
+    // 引擎处理完这笔 tick 后走 _evaluateSellPath → 条件仍真才会再 touch（本笔=新证据）
+    d2.touch('T270', { timestamp: BUY, tx_hash: '0x3ac060a2', log_index: 42 }, { debounceMs: 1000, minTicks: 1, maxWaitMs: 60000 });
+    d2.advance(BUY + 1);
+    ok(fired2.length === 1 && fired2[0].info.forced !== true && fired2[0].info.ticksSeen === 1,
+        'T270 virtual 上限 60s：买入 tick 计为证据 → 非强制 fire（重评因子含这笔 tick）',
+        fired2[0] && fired2[0].info);
+    ok(d2.size === 0 && d2.stats.forceFired === 0, 'T270 virtual 上限 60s：fire 后 pending 清空、全程零强制', d2.size);
+
+    // ③ 死票：上限 60s 内再无 tick → 时钟推进过 60s 才强制 fire（escape hatch 仍在；断流止损腿 55s 通常先卖）
+    const fired3 = [];
+    const d3 = new SellConfirmDebouncer({ debounceMs: 0, minTicks: 0, maxWaitMs: 120000, mode: 'virtual',
+        onFire: (t, tick, fireTs, info) => fired3.push(info) });
+    d3.touch('T270', { timestamp: T0 }, { debounceMs: 1000, minTicks: 1, maxWaitMs: 60000 });
+    d3.advance(T0 + 59999);
+    ok(fired3.length === 0, 'T270 virtual 死票：上限内零证据不 fire', fired3.length);
+    d3.advance(T0 + 60000);
+    ok(fired3.length === 1 && fired3[0].forced === true, 'T270 virtual 死票：到 60s 上限仍强制 fire（逃生门保留）', fired3.length);
+}
+
+async function testT270BlindFireSceneReal() {
+    // real：上限 timer 驱动——上限 3s（按比例缩成 300ms）时零证据照样到点强制 fire = 卖在坑底、早于那笔买入
+    const fired = [];
+    const d = new SellConfirmDebouncer({ debounceMs: 0, minTicks: 0, maxWaitMs: 120000, mode: 'real',
+        onFire: (t, tick, fireTs, info) => fired.push(info) });
+    d.touch('T270R', { timestamp: 1 }, { debounceMs: 100, minTicks: 1, maxWaitMs: 300 });
+    await sleep(380);
+    ok(fired.length === 1 && fired[0].forced === true && fired[0].ticksSeen === 0,
+        'T270 ★ real 事故现场：上限 timer 到点强制 fire（证据 0）——实盘里比那笔买入早 1~2 秒，第六门在陈旧快照上拦不住',
+        fired[0]);
+    // 上限放大后：同一静默期不 fire；证据 tick 到达即时 fire（非强制）
+    const fired2 = [];
+    const d2 = new SellConfirmDebouncer({ debounceMs: 0, minTicks: 0, maxWaitMs: 120000, mode: 'real',
+        onFire: (t, tick, fireTs, info) => fired2.push(info) });
+    d2.touch('T270R', { timestamp: 1 }, { debounceMs: 100, minTicks: 1, maxWaitMs: 60000 });
+    await sleep(380);
+    ok(fired2.length === 0 && d2.size === 1, 'T270 real 上限 60s：静默 380ms（>冻结 100ms）零证据不 fire', { n: fired2.length, size: d2.size });
+    d2.touch('T270R', { timestamp: 400 }, { debounceMs: 100, minTicks: 1, maxWaitMs: 60000 }); // 引擎每次 touch 必带腿级三键
+    ok(fired2.length === 1 && fired2[0].forced !== true && fired2[0].ticksSeen === 1, 'T270 real 上限 60s：证据 tick 到达即时 fire（非强制）', fired2[0]);
 }
 
 function testStrategyEnginePassthrough() {
@@ -623,6 +696,10 @@ async function main() {
     console.log('  ✓ 双门 virtual（时间 AND ticks/maxWait 强制/minTicks=0 存量）');
     await testMinTicksDualGateReal();
     console.log('  ✓ 双门 real（转等待/凑齐即时 fire/maxWait 逃生/clear/minTicks=0 存量）');
+    testT270BlindFireSceneVirtual();
+    console.log('  ✓ T270 零证据强制 fire 现场（virtual：上限 3s 在买入 tick 到达时盲卖 / 上限 60s 等证据 / 死票逃生门）');
+    await testT270BlindFireSceneReal();
+    console.log('  ✓ T270 零证据强制 fire 现场（real：上限 timer 到点盲卖 / 上限放大后等证据 tick 即时 fire）');
     testTickDedupVirtual();
     console.log('  ✓ T109 tick 去重（双投递零效应/事故现场反证/snake_case/聚合交易）');
     testInterleavedPushbackDedup();

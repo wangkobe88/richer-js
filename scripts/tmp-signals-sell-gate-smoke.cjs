@@ -561,6 +561,55 @@ const count = (s, sub) => s.split(sub).length - 1;
       'S16d 缺省（未启用）：同一帧照旧被强下跌趋势门拦，门行无豁免码、无「腿内3秒最大跌幅」chip');
   }
 
+  // S17 T270 下跌止损「不卖在买入 / 超短期上涨上」（2026-11-30 用户看实验 4fba02a1 票 0xb96de1cf…7777：「下跌止损……在 debounce
+  //     的时候，价格已经开始回升了。给下跌止损带上一些限制吧，至少不要卖在『买入』点位/价格超短期上涨上」）——
+  //     第六门过滤臂 blockIfBuyTick（最近一笔 tick 是买入）+ 强度线可缺（低 / 地板市值可只开过滤臂）；**缺省关闭**（注册表
+  //     五档未写 blockIfBuyTick、低 / 地板未列 strongDowntrend）——经实验级 policy 显式启用后才拦
+  {
+    const BL = { id: 'sell_3_1', conditionText: 'fallLegSec >= 0 AND fallLegDepthPct >= 25' };
+    // 案源帧（零证据强制 fire 的陈旧快照，取实验 4fba02a1 卖信号 94910868 留痕原值）：低市值 6.57、浮盈 +9.19%、
+    // 下跌腿 17s·16.02%、最近一笔=卖出、chg5 −16.02%、10s 主动买 0 / 卖 0.5261
+    const scene = { marketCap: 6.5676, profitPercent: 9.1939, currentVsLaunchPct: 51.97, peakProfitPct: 30.0165, chg5Pct: -16.02, chg30Pct: 22.83,
+      actBuyBnb: 0, actSellBnb: 0.5261, anchorTickIsBuy: 0, fallLegSec: 17, fallLegDepthPct: 16.02 };
+    // 深跌 + 最新一笔是小买入帧：chg5 仍 −9.5、10s 买 0.3 < 卖 0.53——「短线在涨 / 主动买占优」都不成立，只有「最近一笔=买入」成立
+    const smallBuy = { ...scene, fallLegDepthPct: 27.3, chg5Pct: -9.5, actBuyBnb: 0.3, actSellBnb: 0.53, anchorTickIsBuy: 1 };
+    const dflt = md({ ...smallBuy }, BL); dflt.strategyName = '下跌止损B-短腿深跌全清';
+    const h0 = render(dflt, { executed: true });
+    ok(dflt.sellGateLayer.pass === true && dflt.execution_status === 'executed' && sumIs(dflt, 2, 0, 0)
+      && h0.includes('③ 卖出过滤门 · 放行（激活 2 门）') && h0.includes('④ 执行 · 已卖出')
+      && !h0.includes('下跌强度线：') && !h0.includes('下跌止损过滤') && !h0.includes('最近一笔</span>')
+      && h0.includes('本类型未设下跌强度线（该门不激活）'),
+      'S17 ★ 缺省（未启用；T270 机制缺省关闭）：低市值下跌止损信号卖在最新一笔买入上——照常放行卖出（事故现场的缺省表现；⓪ 类型卡无强度线 / 过滤臂标签，第六门行=—）');
+    const P_ALL = SPTR.resolveSellPointTypePolicyOverride({ '*': { strongDowntrend: { blockIfUptrend: true, blockIfBuyTick: true } } });
+    const on = md({ ...smallBuy }, BL, CFG, P_ALL); on.strategyName = '下跌止损B-短腿深跌全清';
+    const h = render(on);
+    const row = on.sellGateLayer.rows.find((r) => r.id === 'strong_downtrend_hold');
+    ok(on.sellGateLayer.pass === false && on.execution_status === 'blocked' && row.blocked === true && row.activated === true && sumIs(on, 3, 1, 1)
+      && h.includes('🚫 拦 strong_downtrend_hold') && h.includes('③ 卖出过滤门 · 拦 strong_downtrend_hold')
+      && h.includes('最近一笔</span><span class="font-mono font-semibold">买入</span>')
+      && h.includes('短线</span><span class="font-mono font-semibold">未涨</span>')
+      && h.includes('主动买/卖10s</span><span class="font-mono font-semibold">0.3/0.53B</span>')
+      && h.includes('本类型未设强度线（不按强度过滤）；短线在涨或主动买占优时过滤；最近一笔是买入时过滤')
+      && h.includes('强下跌趋势（下跌止损信号须够强） ✓'),
+      'S17b ★ 显式启用（实验级覆盖两臂）：卖在买入点位上被拦——强下跌趋势行 🚫 拦、值列带「最近一笔=买入」「短线=未涨」「主动买/卖10s」chip、线列写「未设强度线…最近一笔是买入时过滤」、类型卡门 chip 强下跌趋势 ✓', { row });
+    ok(h.includes('>下跌止损过滤（未设强度线）；短线在涨/主动买占优同样过滤；最近一笔是买入同样过滤</span>')
+      && !h.includes('下跌强度线：'),
+      'S17c ⓪ 类型卡标签：只开过滤臂的类型打「下跌止损过滤（未设强度线）；短线在涨/主动买占优同样过滤；最近一笔是买入同样过滤」（不出强度线标签）');
+    // 案源陈旧快照帧：显式启用后仍放行——门看到的是「最近一笔=卖出、短线未涨」，拦不住零证据强制 fire（那一半由确认窗上限承担）
+    const blind = md({ ...scene }, { id: 'sell_2_1', conditionText: 'fallLegSec >= 15 AND fallLegDepthPct >= 15' }, CFG, P_ALL);
+    const hb = render(blind, { executed: true });
+    ok(blind.sellGateLayer.pass === true && hb.includes('④ 执行 · 已卖出')
+      && hb.includes('最近一笔</span><span class="font-mono font-semibold">卖出</span>')
+      && hb.includes('短线</span><span class="font-mono font-semibold">未涨</span>'),
+      'S17d ★ 边界如实：案源陈旧快照帧（最近一笔=卖出、chg5 −16%）显式启用后仍卖出——门拦不住零证据强制 fire（值列如实写「最近一笔=卖出」）');
+    // 只开买入臂
+    const onBuy = md({ ...smallBuy }, BL, CFG, SPTR.resolveSellPointTypePolicyOverride({ '*': { strongDowntrend: { blockIfBuyTick: true } } }));
+    const hb2 = render(onBuy);
+    ok(onBuy.sellGateLayer.pass === false && hb2.includes('>下跌止损过滤（未设强度线）；最近一笔是买入同样过滤</span>')
+      && hb2.includes('本类型未设强度线（不按强度过滤）；最近一笔是买入时过滤') && !hb2.includes('短线</span>'),
+      'S17e 只开「最近一笔是买入」臂：标签 / 线列只带买入臂说明，值列不出短线 chip');
+  }
+
   console.log(`\n${failed === 0 ? '✅' : '❌'} 卖信号链路三层展示冒烟：${passed} 通过 / ${failed} 失败`);
   process.exit(failed === 0 ? 0 : 1);
 })().catch((e) => { console.error('冒烟执行异常', e); process.exit(2); });

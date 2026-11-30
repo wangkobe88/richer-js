@@ -267,6 +267,26 @@ console.log('C. 实验级激活覆盖');
     ok(R.resolveSellPointTypePolicyOverride({ '*': { spikeExempt: 'skip' } })['*'].spikeExempt === 'skip', 'C37b spikeExempt skip 合法（显式关）');
     throws(() => R.resolveSellPointTypePolicyOverride({ '*': { spikeExempt: 'on' } }), /spikeExempt 非法值 "on"/, 'C37c spikeExempt 值域外 → throw');
     throws(() => R.resolveSellPointTypePolicyOverride({ '*': { spikeExempt: true } }), /spikeExempt 非法值/, 'C37d spikeExempt 非字符串 → throw');
+
+    // ── T270（2026-11-30 用户「下跌止损……至少不要卖在『买入』点位/价格超短期上涨上」）：第六门过滤臂 blockIfBuyTick + 强度线两键可同缺 ──
+    const pArm = R.resolveSellPointTypePolicyOverride({ '*': { strongDowntrend: { blockIfUptrend: true, blockIfBuyTick: true } } });
+    const effLow = R.effectiveSellPointTypePolicy(T().low_cap, pArm);
+    ok(!!pArm && JSON.stringify(pArm['*'].strongDowntrend) === '{"blockIfUptrend":true,"blockIfBuyTick":true}'
+        && JSON.stringify(effLow.strongDowntrend) === '{"blockIfUptrend":true,"blockIfBuyTick":true}' && effLow.famousHold === 'skip'
+        && SGL.resolveSellGateActivation(effLow).strongDowntrend === 'active' && SGL.resolveSellGateActivation(T().low_cap.policy).strongDowntrend === 'skip'
+        && !('strongDowntrend' in T().low_cap.policy),
+        "C38 T270 只开过滤臂（未设强度线）：合法；'*' 覆盖进低市值有效 policy（在场门 skip 原样）→ 第六门由不激活变激活；注册表对象不被改动");
+    const pMidArm = R.resolveSellPointTypePolicyOverride({ mid_cap: { strongDowntrend: { minLegSec: 15, minDepthPct: 15, blockIfUptrend: true, blockIfBuyTick: true } } });
+    ok(JSON.stringify(R.effectiveSellPointTypePolicy(T().mid_cap, pMidArm).strongDowntrend) === '{"minLegSec":15,"minDepthPct":15,"blockIfUptrend":true,"blockIfBuyTick":true}',
+        'C38b 强度线 + 两臂四键齐全归一保留');
+    let armBad = 0;
+    for (const b of [{}, { blockIfUptrend: false }, { blockIfBuyTick: false }, { blockIfBuyTick: 'true' }, { blockIfBuyTick: 1 }, { dumpDropPct: 25 },
+        { minLegSec: 15, blockIfBuyTick: true }, { minLegSec: null, minDepthPct: 15, blockIfBuyTick: true }]) {
+        try { R.resolveSellPointTypePolicyOverride({ '*': { strongDowntrend: b } }); } catch (e) { if (/strongDowntrend 非法/.test(e.message)) armBad++; }
+    }
+    ok(armBad === 8, `C38c ★ T270 非法形状 8 种一律 throw（空对象 / 两臂各写 false / 非布尔臂 / 只写豁免线 / 强度线只写一键 / 线值 null）——「激活但永不命中」的空门不得静默生效`, armBad);
+    ok(R.SELL_POINT_TYPES.every((t) => !(t.policy.strongDowntrend && 'blockIfBuyTick' in t.policy.strongDowntrend)),
+        'C38d ★ 缺省关闭：注册表五档强度线皆未写 blockIfBuyTick（T270 买入臂不生效；启用=类型 policy 或实验级覆盖显式写）');
 }
 
 // ── D. 启动防线 ──────────────────────────────────────────────────────────────

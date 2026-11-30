@@ -104,9 +104,13 @@ function sellCapUsdNote(bnb) {
  *  - 开关维度（famousHold/smartHold/machineHold/recoveryHold/pumpArmHold/stallQuietHold）：值 'skip'=本类型
  *    不激活该门；未列出 = 激活（实验级覆盖另可写 'active' 显式取消注册表的 skip）。改值域此处+头注同步。
  *  - 对象维度（在场=激活、缺席=不激活；形状由 validatePolicyDims 单独校验，不进开关值域）：
- *      strongDowntrend {minLegSec>0, minDepthPct>0[, blockIfUptrend:布尔][, dumpDropPct>0且<100]}
- *                      第六门「强下跌趋势」本类型强度线；dumpDropPct=T269 直线砸盘豁免（腿内任意 3 秒跌幅 ≥ 此值 → 不过滤；
- *                      未写=不豁免，缺省关闭）
+ *      strongDowntrend {minLegSec>0, minDepthPct>0[, blockIfUptrend:布尔][, blockIfBuyTick:布尔][, dumpDropPct>0且<100]}
+ *                      第六门「强下跌趋势」本类型判据——三部分任写其一即激活：强度线两键（同在同缺）/ blockIfUptrend
+ *                      （T265 续二：短线在涨 chg5Pct>0 或 10s 主动买>卖 → 过滤）/ blockIfBuyTick（T270：最近一笔 tick 是买入
+ *                      → 过滤）；dumpDropPct=T269 直线砸盘豁免（腿内任意 3 秒跌幅 ≥ 此值 → 整门不过滤；未写=不豁免，缺省关闭）。
+ *                      **T270（2026-11-30 用户「下跌止损……至少不要卖在『买入』点位/价格超短期上涨上」）：强度线两键可同缺**——
+ *                      未设强度线的类型（低 / 地板市值）可只写过滤臂 `{blockIfUptrend:true, blockIfBuyTick:true}`；注册表五档
+ *                      皆未写 blockIfBuyTick、低 / 地板仍未列 strongDowntrend = **缺省关闭**（启用与否以引擎 A/B 裁定）
  *      stallQuietHold  {lowActBnb30s?, maxDrawdownPct?, mode?, extendIdleSec?}   第七门「低活跃度断流过滤」
  *                      本类型参数（缺键取 STALL_QUIET_HOLD_DEFAULTS）——**对象维度缺席 = 不激活**（与
  *                      strongDowntrend 同款：该门 A/B 否证，缺省关闭；启用须显式写参数）
@@ -131,7 +135,13 @@ const SELL_POLICY_VALUE_DOMAIN = {
  *  下跌止损腿的卖信号须 腿龄 ≥ minLegSec ∧ 腿内跌幅 ≥ minDepthPct 才放行。
  *    超高 / 高：比腿更严（30s·30% / 30s·20%——赢家正常回撤不当趋势结束）
  *    中等：=A 腿线 15s·15% + blockIfUptrend（「卖出的时候不能是买入/或者短线上涨趋势」——短线涨 / 主动买占优时过滤）
- *    低 / 地板：**不设**（类型 policy 不带 strongDowntrend=门不激活——三条下跌止损腿都放行，要的是快） */
+ *    低 / 地板：**不设**（类型 policy 不带 strongDowntrend=门不激活——三条下跌止损腿都放行，要的是快）
+ *  T270（2026-11-30 用户看实验 4fba02a1 票 0xb96de1cf…7777：「下跌止损……在 debounce 的时候，价格已经开始回升了。
+ *  给下跌止损带上一些限制吧，至少不要卖在『买入』点位/价格超短期上涨上」）：第六门加过滤臂 blockIfBuyTick（最近一笔 tick
+ *  是买入 → 过滤），且强度线两键可同缺——低 / 地板市值可经实验级覆盖只开过滤臂：`--sell-policy '{"*":{"strongDowntrend":
+ *  {"blockIfUptrend":true,"blockIfBuyTick":true}}, "mid_cap":{"strongDowntrend":{"minLegSec":15,"minDepthPct":15,"blockIfUptrend":true,
+ *  "blockIfBuyTick":true}}, …}`（对象维度整体覆盖，设了强度线的三档须整条重写）。**注册表缺省不变**（未列=关）。
+ *  同案的另一半在触发层：零证据到上限的强制 fire 按陈旧快照卖——由策略包确认窗上限（maxWaitMs）承担，不在本注册表。 */
 const STRONG_DOWNTREND_LINES = Object.freeze({
     ultra_cap: Object.freeze({ minLegSec: 30, minDepthPct: 30 }),
     high_cap: Object.freeze({ minLegSec: 30, minDepthPct: 20 }),
@@ -272,19 +282,33 @@ function validatePolicyDims(dims, where) {
         const v = dims[dim];
         if (dim === 'strongDowntrend') {
             if (v === 'skip') { out[dim] = 'skip'; continue; }
-            // 对象维度（第六门强度线）：非法线静默生效=门形同虚设或恒拦，拒启
+            // 对象维度（第六门）：非法线静默生效=门形同虚设或恒拦，拒启。
+            // T270（2026-11-30 用户「下跌止损……至少不要卖在『买入』点位/价格超短期上涨上」）：强度线两键**可同缺**——
+            // 未设强度线的类型（低 / 地板市值）也能只启用过滤臂；两键须同在同缺（只写一个=静默半条线，拒启）；
+            // 强度线与两条过滤臂至少写一条（全无=「激活但永不命中」的空门，拒启）；两臂显式 false 不算写
+            const num = (x) => typeof x === 'number' && Number.isFinite(x);
+            const hasLeg = !!v && typeof v === 'object' && !Array.isArray(v) && v.minLegSec !== undefined;
+            const hasDepth = !!v && typeof v === 'object' && !Array.isArray(v) && v.minDepthPct !== undefined;
+            const hasLine = hasLeg && hasDepth && num(v.minLegSec) && v.minLegSec > 0 && num(v.minDepthPct) && v.minDepthPct > 0;
+            // 强度线两键同缺（都 undefined）或同在且合法——只写一个 / 写了非法值（null / 0 / 字符串）都拒启
+            const lineShapeOk = (hasLeg === hasDepth) && (!hasLeg || hasLine);
+            const hasArm = !!v && typeof v === 'object' && !Array.isArray(v)
+                && (v.blockIfUptrend === true || v.blockIfBuyTick === true);
             if (!v || typeof v !== 'object' || Array.isArray(v)
-                || !(typeof v.minLegSec === 'number' && Number.isFinite(v.minLegSec) && v.minLegSec > 0)
-                || !(typeof v.minDepthPct === 'number' && Number.isFinite(v.minDepthPct) && v.minDepthPct > 0)
-                || Object.keys(v).some((k) => !['minLegSec', 'minDepthPct', 'blockIfUptrend', 'dumpDropPct'].includes(k))
+                || !lineShapeOk
+                || Object.keys(v).some((k) => !['minLegSec', 'minDepthPct', 'blockIfUptrend', 'blockIfBuyTick', 'dumpDropPct'].includes(k))
                 || (v.blockIfUptrend !== undefined && typeof v.blockIfUptrend !== 'boolean')
+                || (v.blockIfBuyTick !== undefined && typeof v.blockIfBuyTick !== 'boolean')
                 // T269 直线砸盘豁免线：真数 >0 且 <100（0/负数=静默关闭、≥100=恒不豁免——都拒启）
-                || (v.dumpDropPct !== undefined && !(typeof v.dumpDropPct === 'number' && Number.isFinite(v.dumpDropPct) && v.dumpDropPct > 0 && v.dumpDropPct < 100))) {
-                throw new Error(`[sellPointType] ${where}.strongDowntrend 非法：须为 {minLegSec>0, minDepthPct>0[, blockIfUptrend:布尔][, dumpDropPct>0且<100]} 或 'skip'，实际 ${JSON.stringify(v)}`);
+                || (v.dumpDropPct !== undefined && !(num(v.dumpDropPct) && v.dumpDropPct > 0 && v.dumpDropPct < 100))
+                || !(hasLine || hasArm)) {
+                throw new Error(`[sellPointType] ${where}.strongDowntrend 非法：须为 {minLegSec>0, minDepthPct>0[, blockIfUptrend:布尔][, blockIfBuyTick:布尔][, dumpDropPct>0且<100]}（强度线两键同在同缺）`
+                    + ` 或未设强度线时 {blockIfUptrend:true [, blockIfBuyTick:true][, dumpDropPct>0且<100]} / {blockIfBuyTick:true [, …]}（至少写一条过滤臂）或 'skip'，实际 ${JSON.stringify(v)}`);
             }
             out[dim] = {
-                minLegSec: v.minLegSec, minDepthPct: v.minDepthPct,
+                ...(hasLine ? { minLegSec: v.minLegSec, minDepthPct: v.minDepthPct } : {}),
                 ...(v.blockIfUptrend !== undefined ? { blockIfUptrend: v.blockIfUptrend } : {}),
+                ...(v.blockIfBuyTick !== undefined ? { blockIfBuyTick: v.blockIfBuyTick } : {}),
                 ...(v.dumpDropPct !== undefined ? { dumpDropPct: v.dumpDropPct } : {}),
             };
             continue;

@@ -101,6 +101,18 @@
  *
  * 实验级 policy 覆盖（T265 续二）：classifySellPointType(opts.policyById) 把实验 config.sellPointTypes.policy
  * 逐类型并入注册表 policy——门层各判据一律读**分类产物里的有效 policy**（本模块零处直接读注册表常量做判定）。
+ *
+ * T270 下跌止损「不卖在买入 / 超短期上涨上」（2026-11-30 用户看实验 4fba02a1 票 0xb96de1cf…7777：「下跌止损……在
+ * debounce 的时候，价格已经开始回升了。给下跌止损带上一些限制吧，至少不要卖在『买入』点位/价格超短期上涨上」）：
+ *   - 案源：+30% 见顶后 12 秒砸出 −16%，最低点那笔 tick 下跌止损F 首次成立进确认窗（低市值 1000ms·1tick·上限 3s）→
+ *     静默 5 秒零证据 → 一笔 0.296 B 买入拉起 +10% 时到上限强制 fire，重评用的是上一笔 tick 的陈旧快照 → 按 +9.19% 全卖
+ *     （信号正好落在那笔买入上），之后两分钟这票走到 +141%；
+ *   - 本模块只管过滤臂：第六门加 `blockIfBuyTick`（最近一笔 tick 是买入——FA `anchorTickIsBuy == 1`——→ 过滤），并把
+ *     强度线改成可选——未设强度线的类型（低 / 地板市值）也能只启用过滤臂 `{blockIfUptrend, blockIfBuyTick}`；既有
+ *     `blockIfUptrend`（chg5Pct>0 或 10s 主动买>卖）判据一字不改。两条臂管的是「fire 时最新一笔就是买入 / 价格在涨」；
+ *   - **注册表缺省不变**（五档皆未写 blockIfBuyTick、低 / 地板仍未列 strongDowntrend = 缺省关闭；启用与否以引擎 A/B 裁定）；
+ *   - 案源的另一半——零证据到上限的强制 fire 按陈旧快照卖——不在门里：那是触发层确认窗的上限（策略包 sellDebounce.maxWaitMs，
+ *     低 / 地板 A/B 与全类型 F 现行 3 秒）；门在强制 fire 时刻看到的仍是陈旧快照（最近一笔=卖、chg5<0），拦不住它。
  */
 'use strict';
 
@@ -140,8 +152,10 @@ const WEAK_ZHUANG_LEG_SIGNATURE_FACTOR = 'entryWeakZhuangShape';
 /** T269 冲高落袋腿签名（condition 引用 `chg5Pct >=`——短窗上涨；主包=尖刺上涨「冲高落袋 1 卡」。
  *  `chg5Pct < 0` 一类「下跌才卖」的旧腿不匹配（正则要求 >= 比较）） */
 const SPIKE_LEG_SIGNATURE_RE = /\bchg5Pct\s*>=/;
-/** T269 强下跌趋势门豁免键：policy.strongDowntrend.dumpDropPct（直线砸盘=腿起点后 3s 内跌幅 ≥ 此值；未写=不豁免） */
+/** T269 强下跌趋势门豁免键：policy.strongDowntrend.dumpDropPct（直线砸盘=腿内任意 3 秒窗口跌幅 ≥ 此值；未写=不豁免） */
 const STRAIGHT_DUMP_POLICY_KEY = 'dumpDropPct';
+/** T270 下跌止损过滤臂键（policy.strongDowntrend 内）：blockIfBuyTick=最近一笔 tick 是买入 → 过滤（未写=不启用） */
+const BUY_TICK_ARM_POLICY_KEY = 'blockIfBuyTick';
 /** T268 弱庄形态变热线：触发时刻近 30s 成交 ≥0.19 BNB（类整数线纪律 0.2→0.19）——热度持续=有人接力 */
 const WEAK_ZHUANG_HEAT_MIN_ACT30_BNB = 0.19;
 /** T257b 下跌趋势确认线（与包内下跌趋势腿同线——旧模块导出，单一来源；T265 起包内腿 =
@@ -225,8 +239,8 @@ const fmt = (v) => (isNum(v) ? String(Math.round(v * 1e4) / 1e4) : '—');
  * @returns {{pumpArmLeg:boolean, stallLeg:boolean, downtrendLeg:boolean,
  *   mmLossBrokenExempt:boolean, downtrendConfirmedExempt:boolean,
  *   famous:{hit:boolean,exempt:string|null}, smart:{…}, machine:{hit:boolean,exempt:null},
- *   recovery:{hit:boolean,exempt:null}, strongDowntrend:{hit:boolean,line:Object|null,strong:boolean|null,
- *   uptrendOrBuying:boolean,blockIfUptrend:boolean}, stallQuiet:{hit:boolean,params:Object|'skip'|null,
+ *   recovery:{hit:boolean,exempt:null}, strongDowntrend:{hit:boolean,line:Object|null,strong:boolean|null,strengthLine:boolean,
+ *   uptrendOrBuying:boolean,blockIfUptrend:boolean,latestTickIsBuy:boolean,blockIfBuyTick:boolean}, stallQuiet:{hit:boolean,params:Object|'skip'|null,
  *   lowActivityAtEntry:boolean,priceNotDropped:boolean,quietLongEnough:boolean}, ev:Object}}
  */
 function evaluateSellGateArms(cfg, factors, leg, policy = null) {
@@ -263,6 +277,7 @@ function evaluateSellGateArms(cfg, factors, leg, policy = null) {
     const actSell = f.actSellBnb;
     const act30 = f.actTotalBnb30s;
     const entryWeakZhuang = f.entryWeakZhuangShape;
+    const lastTickBuy = f.anchorTickIsBuy;
 
     // ── 触发腿签名（腿身份事实：头注「触发腿特例」）──
     const condText = legConditionText(leg);
@@ -326,24 +341,39 @@ function evaluateSellGateArms(cfg, factors, leg, policy = null) {
     const recoveryHit = recoveryEvidence && !stallLeg;
 
     // ── strong_downtrend_hold（SG2：下跌止损腿须达到本类型的下跌强度线；因子缺失=无证据不算强）──
+    // T270：强度线两键可同缺——未设强度线的类型可只启用过滤臂（blockIfUptrend / blockIfBuyTick），此时强度不参与判定
+    // （strength=null 只展示）；两键同在时与此前逐位相同（strongLine 键集、强度判定、hit 合成都不变）
     const sd = policy && policy.strongDowntrend;
-    const strongLine = sd && isNum(sd.minLegSec) && isNum(sd.minDepthPct)
-        ? { minLegSec: sd.minLegSec, minDepthPct: sd.minDepthPct, ...(sd.blockIfUptrend === true ? { blockIfUptrend: true } : {}) }
+    const hasStrengthLine = !!sd && isNum(sd.minLegSec) && isNum(sd.minDepthPct);
+    const wantUptrendArm = !!sd && sd.blockIfUptrend === true;
+    const wantBuyTickArm = !!sd && sd.blockIfBuyTick === true;
+    const strongLine = sd && (hasStrengthLine || wantUptrendArm || wantBuyTickArm)
+        ? {
+            ...(hasStrengthLine ? { minLegSec: sd.minLegSec, minDepthPct: sd.minDepthPct } : {}),
+            ...(wantUptrendArm ? { blockIfUptrend: true } : {}),
+            ...(wantBuyTickArm ? { blockIfBuyTick: true } : {}),
+        }
         : null;
     // T269 直线砸盘豁免（用户「作弊倾向的直线砸盘，不要被强下跌趋势门过滤」）：本类型强度线写了 dumpDropPct ∧
     // 当前下跌腿内任意 3 秒窗口跌幅（FA fallLegMaxDrop3sPct，腿级锁存）≥ 该值 → 第六门不拦（强度线与 blockIfUptrend 都不再管；
-    // 因子缺失=无证据不算直线砸盘，照常按强度线判）。未写 dumpDropPct=不豁免（缺省关闭）
+    // T270：blockIfBuyTick 同样不再管——豁免的是整道门；因子缺失=无证据不算直线砸盘，照常按强度线判）。未写 dumpDropPct=不豁免（缺省关闭）
     const dumpDropPct = strongLine && isNum(sd.dumpDropPct) && sd.dumpDropPct > 0 ? sd.dumpDropPct : null;
     if (strongLine && dumpDropPct !== null) strongLine.dumpDropPct = dumpDropPct;
     const straightDump = downtrendLeg && dumpDropPct !== null && isNum(fallMaxDrop3s) && fallMaxDrop3s >= dumpDropPct;
-    const downtrendStrong = !strongLine ? null
+    const downtrendStrong = !hasStrengthLine ? null
         : (isNum(fallSec) && fallSec >= strongLine.minLegSec && isNum(fallDepth) && fallDepth >= strongLine.minDepthPct);
     // blockIfUptrend（T265 续二，用户「卖出的时候不能是买入/或者短线上涨趋势」）：短线在涨（chg5Pct > 0）或
     // 最近 10s 主动买额 > 卖额——强度够线也不卖（证据缺失=不算在涨，不拦）
     const uptrendOrBuying = (isNum(chg5) && chg5 > 0) || (isNum(actBuy) && isNum(actSell) && actBuy > actSell);
     const blockIfUptrend = !!(strongLine && strongLine.blockIfUptrend === true);
+    // blockIfBuyTick（T270，用户「至少不要卖在『买入』点位/价格超短期上涨上」）：最近一笔 tick 是买入（FA anchorTickIsBuy==1）
+    // ——下跌趋势里一笔买入单照样把价格往上顶一格，卖在它上面=卖在买入点位；与 blockIfUptrend 互补（一笔小买在 chg5 里
+    // 被前几秒的跌幅盖住、10s 主动买也不占优，但「最新一笔是买入」成立）。键缺失/null=无证据不算买入，不拦
+    const blockIfBuyTick = !!(strongLine && strongLine.blockIfBuyTick === true);
+    const latestTickIsBuy = lastTickBuy === 1;
+    const strengthWeak = hasStrengthLine && downtrendStrong !== true;
     const strongDowntrendHit = !!strongLine && downtrendLeg && !straightDump
-        && (downtrendStrong !== true || (blockIfUptrend && uptrendOrBuying));
+        && (strengthWeak || (blockIfUptrend && uptrendOrBuying) || (blockIfBuyTick && latestTickIsBuy));
 
     // ── stall_quiet_hold（T265 续二：低活跃度断流过滤——买入点位前活跃度低 ∧ 价格基本未跌 → 过滤断流信号；
     //    mode='extend' 时只接纳更长的断流）──
@@ -382,7 +412,8 @@ function evaluateSellGateArms(cfg, factors, leg, policy = null) {
         smart: { hit: smartHit, exempt: smartExempt },
         machine: { hit: machineHit, exempt: machineExempt },
         recovery: { hit: recoveryHit, exempt: null },
-        strongDowntrend: { hit: strongDowntrendHit, line: strongLine, strong: downtrendStrong, uptrendOrBuying, blockIfUptrend,
+        strongDowntrend: { hit: strongDowntrendHit, line: strongLine, strong: downtrendStrong, strengthLine: hasStrengthLine, uptrendOrBuying, blockIfUptrend,
+            latestTickIsBuy, blockIfBuyTick,
             dumpDropPct, maxDrop3s: fallMaxDrop3s, straightDump },
         stallQuiet: { hit: stallQuietHit, params: quietPolicy, lowActivityAtEntry, priceNotDropped, quietLongEnough },
         activityHold: { hit: activityHoldHit, params: actPolicy, activityPresent, atSmallLoss },
@@ -390,7 +421,7 @@ function evaluateSellGateArms(cfg, factors, leg, policy = null) {
         // 证据值（门行「值」列）
         ev: { pp, curVs, peakPct, chg5, chg30, sinceLast, recentSell, famousCirc, sinceAnyBuy,
             smartSinceLast, smartRecentSell, smartCirc, smartAnyBuy, machNet, fallSec, fallDepth, fallMaxDrop3s,
-        entryAct, sinceBuyDd, actBuy, actSell, idleSub, act30, entryWeakZhuang },
+        entryAct, sinceBuyDd, actBuy, actSell, idleSub, act30, entryWeakZhuang, lastTickBuy },
     };
 }
 
@@ -528,11 +559,14 @@ function rowValue(id, cfg, arms) {
     if (id === 'machine_hold') return `180s机器净买=${fmt(e.machNet)}B · chg30=${fmt(e.chg30)}%`;
     if (id === 'strong_downtrend_hold') {
         if (!arms.downtrendLeg) return '触发腿=非下跌止损腿';
-        let v = `腿龄=${fmt(e.fallSec)}s · 腿内跌幅=${fmt(e.fallDepth)}% · 强度=${arms.strongDowntrend.strong === true ? '够' : (arms.strongDowntrend.strong === false ? '不够' : '—')}`;
-        if (arms.strongDowntrend.blockIfUptrend) {
+        const sda = arms.strongDowntrend;
+        // T270：未设强度线（只开过滤臂）时强度不参与判定——如实写「—」（线列说明不按强度过滤）
+        let v = `腿龄=${fmt(e.fallSec)}s · 腿内跌幅=${fmt(e.fallDepth)}% · 强度=${!sda.strengthLine ? '—' : (sda.strong === true ? '够' : '不够')}`;
+        if (sda.blockIfUptrend) {
             v += ` · 短线=${!isNum(e.chg5) ? '—' : (e.chg5 > 0 ? '上涨' : '未涨')} · 主动买/卖10s=${fmt(e.actBuy)}/${fmt(e.actSell)}B`;
         }
-        if (arms.strongDowntrend.dumpDropPct !== null) v += ` · 腿内3秒最大跌幅=${fmt(e.fallMaxDrop3s)}%`;
+        if (sda.blockIfBuyTick) v += ` · 最近一笔=${e.lastTickBuy === 1 ? '买入' : (e.lastTickBuy === 0 ? '卖出' : '—')}`;
+        if (sda.dumpDropPct !== null) v += ` · 腿内3秒最大跌幅=${fmt(e.fallMaxDrop3s)}%`;
         return v;
     }
     if (id === 'activity_hold') {
@@ -570,9 +604,17 @@ function rowLine(id, cfg, arms) {
         : '机器回调吸筹（配置段缺席）';
     if (id === 'strong_downtrend_hold') {
         const l = arms && arms.strongDowntrend && arms.strongDowntrend.line;
-        return l
-            ? `下跌止损腿须达到本类型强度线：腿龄 ≥${l.minLegSec}s ∧ 腿内跌幅 ≥${l.minDepthPct}%（不够强=过滤掉该卖信号）${l.blockIfUptrend === true ? '；短线在涨或主动买占优时同样过滤' : ''}${l.dumpDropPct !== undefined ? `；直线砸盘（腿内任意 3 秒跌幅 ≥${l.dumpDropPct}%）不过滤` : ''}`
-            : '本类型未设下跌强度线（该门不激活）';
+        if (!l) return '本类型未设下跌强度线（该门不激活）';
+        // T270：过滤臂说明——设了强度线=「…时同样过滤」；未设强度线（只开过滤臂）=「本类型未设强度线（不按强度过滤）」
+        const armText = [
+            l.blockIfUptrend === true ? '短线在涨或主动买占优时' : null,
+            l.blockIfBuyTick === true ? '最近一笔是买入时' : null,
+        ].filter(Boolean);
+        return (l.minLegSec !== undefined
+            ? `下跌止损腿须达到本类型强度线：腿龄 ≥${l.minLegSec}s ∧ 腿内跌幅 ≥${l.minDepthPct}%（不够强=过滤掉该卖信号）`
+                + (armText.length ? `；${armText.map((t) => `${t}同样过滤`).join('；')}` : '')
+            : `本类型未设强度线（不按强度过滤）；${armText.map((t) => `${t}过滤`).join('；')}`)
+            + (l.dumpDropPct !== undefined ? `；直线砸盘（腿内任意 3 秒跌幅 ≥${l.dumpDropPct}%）不过滤` : '');
     }
     if (id === 'activity_hold') {
         const a = arms && arms.activityHold && arms.activityHold.params;
@@ -666,7 +708,7 @@ module.exports = {
     MM_LOSS_BROKEN_GAP64_PCT, MM_LOSS_BROKEN_IDLE_SEC,
     PUMP_ARM_SIGNATURE_FACTOR, DOWNTREND_LEG_SIGNATURE_FACTOR,
     WEAK_ZHUANG_LEG_SIGNATURE_FACTOR, WEAK_ZHUANG_HEAT_MIN_ACT30_BNB,
-    SPIKE_LEG_SIGNATURE_RE, STRAIGHT_DUMP_POLICY_KEY,
+    SPIKE_LEG_SIGNATURE_RE, STRAIGHT_DUMP_POLICY_KEY, BUY_TICK_ARM_POLICY_KEY,
     STALL_QUIET_HOLD_DEFAULTS,
     ACTIVITY_HOLD_DEFAULTS,
     resolveSellGateActivation, evaluateSellGateArms, decideSellGateLayer,
