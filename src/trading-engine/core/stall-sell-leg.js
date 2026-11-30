@@ -93,6 +93,46 @@ function isStallSellLeg(leg) {
 }
 
 /**
+ * 稀疏盘豁免（T271，2026-11-30 用户读票 김여정 0xa1a38fa8…7777 三轮修正后的裁定
+ * 「直接落吧」）：「没热 ∧ 没人卖 ∧ 人少」的票断流阈值 55s → 120s——
+ * 这票本身交易量很少、没有几个人持有，所以它没有开始传播没有热，但也没有人卖出
+ * （知道的人对其很看好）。四键全部是卖出评估时刻 FA 现成键、整数线，不依赖单张票：
+ *   tradesPerSecSinceLaunch≤0.05（自发行平均 ≥20 秒一笔）+ sinceLaunchTrades≤30（总数量低）
+ *   + tradesNetBuyRatioLongWin≥75（累计卖出 ≤ 买入的 25%）+ holdersExSybil≤5（捆绑合并后持仓钱包）
+ * 样本太少的验证意义用户已裁定接受（三样本命中 3 张全先涨；引擎 A/B 集合窗 +0.45pt 由案源一张承载）。
+ */
+const SPARSE_HOLD_TIER_SEC = 120;
+const SPARSE_HOLD_TPS = 0.05;
+const SPARSE_HOLD_MAX_TRADES = 30;
+const SPARSE_HOLD_MIN_NETBUY = 75;
+const SPARSE_HOLD_MAX_HOLDERS_EX_SYBIL = 5;
+const SPARSE_HOLD_TIER_MARKER = `${STALL_SIGNATURE_FACTOR} >= ${SPARSE_HOLD_TIER_SEC}`;
+
+/** 稀疏盘豁免两段条件（NOT 形状逐键写补集并带 IS NULL 臂——求值器不支持 NOT、
+ *  空值比较恒 false：漏一个键=断流腿在该键为 null 时永不触发） */
+function buildStallLegConditionSparseHold() {
+    const SPARSE_SHAPE = `tradesPerSecSinceLaunch <= ${SPARSE_HOLD_TPS} AND sinceLaunchTrades <= ${SPARSE_HOLD_MAX_TRADES}`
+        + ` AND tradesNetBuyRatioLongWin >= ${SPARSE_HOLD_MIN_NETBUY} AND holdersExSybil <= ${SPARSE_HOLD_MAX_HOLDERS_EX_SYBIL}`;
+    const NOT_SPARSE_SHAPE = `tradesPerSecSinceLaunch > ${SPARSE_HOLD_TPS} OR tradesPerSecSinceLaunch IS NULL`
+        + ` OR sinceLaunchTrades > ${SPARSE_HOLD_MAX_TRADES} OR sinceLaunchTrades IS NULL`
+        + ` OR tradesNetBuyRatioLongWin < ${SPARSE_HOLD_MIN_NETBUY} OR tradesNetBuyRatioLongWin IS NULL`
+        + ` OR holdersExSybil > ${SPARSE_HOLD_MAX_HOLDERS_EX_SYBIL} OR holdersExSybil IS NULL`;
+    return `(${STALL_SIGNATURE_FACTOR} >= ${STALL_BASE_SEC} AND (${NOT_SPARSE_SHAPE}))`
+        + ` OR (${SPARSE_HOLD_TIER_MARKER} AND (${SPARSE_SHAPE}))`;
+}
+
+/** 稀疏盘形状成立（stallTriggerContext 的 effectiveSec 判定用；与条件串同常量单一真相源；
+ *  任一键 null/非数 = 非形状 fail-closed——补集 IS NULL 臂接管） */
+function stallSparseShapeHolds(factors) {
+    if (!factors) return false;
+    const v = (x) => typeof x === 'number' && Number.isFinite(x);
+    return v(factors.tradesPerSecSinceLaunch) && factors.tradesPerSecSinceLaunch <= SPARSE_HOLD_TPS
+        && v(factors.sinceLaunchTrades) && factors.sinceLaunchTrades <= SPARSE_HOLD_MAX_TRADES
+        && v(factors.tradesNetBuyRatioLongWin) && factors.tradesNetBuyRatioLongWin >= SPARSE_HOLD_MIN_NETBUY
+        && v(factors.holdersExSybil) && factors.holdersExSybil <= SPARSE_HOLD_MAX_HOLDERS_EX_SYBIL;
+}
+
+/**
  * 触发上下文（signal metadata 用，形状与原 stallCloseInfo 一致
  * {stalledSec, tier:'almost'|null, effectiveSec}——前端零改动）。
  * factors.idleSecSinceLastSubstantialTick null → null（未触发场景不给上下文）。
@@ -100,6 +140,8 @@ function isStallSellLeg(leg) {
  * buildStallLegConditionSingle）→ tier null / effectiveSec 55——一笔 55s 卖出不得标成
  * 「almost_launch 域延长 90s」；leg 缺席或条件串含 almost 档子句 `idle >= 90`（存量双臂包 /
  * 旧 OR 单腿）→ 按因子的 curVs 派生（原行为）。
+ * T271 稀疏盘豁免：条件串含 120s 档子句（buildStallLegConditionSparseHold）且稀疏形状
+ * 成立 → effectiveSec 120（tier 仍 null——前端断流行显示 stalledSec≈120 已是真实生效阈值）。
  */
 function stallTriggerContext(factors, leg) {
     if (!factors) return null;
@@ -111,10 +153,14 @@ function stallTriggerContext(factors, leg) {
     const curVs = factors.currentVsLaunchPct;
     const almost = hasAlmostTier
         && typeof curVs === 'number' && Number.isFinite(curVs) && curVs <= STALL_ALMOST_LAUNCH_PCT;
+    // 120 档只在「形状成立且 idle 已到 120 档」时标 120（形状成立时 55 档不可能触发——
+    // 引擎 fire 形状票必在 idle≥120；防御口径=idle 未到 120 一律按 55 档记）
+    const sparse = !almost && !!condText && condText.includes(SPARSE_HOLD_TIER_MARKER)
+        && stallSparseShapeHolds(factors) && idleSec >= SPARSE_HOLD_TIER_SEC;
     return {
         stalledSec: Math.round(idleSec),
         tier: almost ? 'almost' : null,
-        effectiveSec: almost ? STALL_ALMOST_SEC : STALL_BASE_SEC,
+        effectiveSec: almost ? STALL_ALMOST_SEC : (sparse ? SPARSE_HOLD_TIER_SEC : STALL_BASE_SEC),
     };
 }
 
@@ -123,11 +169,18 @@ module.exports = {
     STALL_BASE_SEC,
     STALL_ALMOST_SEC,
     STALL_ALMOST_LAUNCH_PCT,
+    SPARSE_HOLD_TIER_SEC,
+    SPARSE_HOLD_TPS,
+    SPARSE_HOLD_MAX_TRADES,
+    SPARSE_HOLD_MIN_NETBUY,
+    SPARSE_HOLD_MAX_HOLDERS_EX_SYBIL,
     DEFAULT_STALLED_SCAN_AFTER_SEC,
     buildStallLegCondition,
     buildStallLegConditionTier90,
     buildStallLegConditionTier55,
     buildStallLegConditionSingle,
+    buildStallLegConditionSparseHold,
+    stallSparseShapeHolds,
     isStallSellLeg,
     stallTriggerContext,
 };

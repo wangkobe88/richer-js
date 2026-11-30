@@ -429,15 +429,66 @@ const evalCond = (cond, f) => new StrategyEngine({}).evaluateCondition(cond, f);
         const deploy = fs.readFileSync(path.join(__dirname, './deploy-trading-strategy.cjs'), 'utf8');
         const pack = require('./deploy-trading-strategy.cjs').PACK_DEFINITION;
         const packStall = pack.sellLegs.filter((l) => isStallSellLeg(l));
-        check('I30 ★ 主包 stall 签名卖腿恰 1 条 = 单腿条件 · P0 · 全清 · 立即卖 · 冷却 10s · 不限次 · 预扫 45s',
+        const { buildStallLegConditionSparseHold, stallSparseShapeHolds } = stallLeg;
+        const SPARSE_COND = buildStallLegConditionSparseHold();
+        check('I30 ★ 主包 stall 签名卖腿恰 1 条 = T271 稀疏盘豁免条件 · P0 · 全清 · 立即卖 · 冷却 10s · 不限次 · 预扫 45s',
             () => packStall.map((l) => ({ id: l.id, condition: l.condition, priority: l.priority, cards: l.cards, bypass: l.bypassDebounce,
                 cooldownSec: l.cooldownSec, maxExecutions: l.maxExecutions, stalledScanAfterSec: l.stalledScanAfterSec })),
-            [{ id: 'stallStop', condition: cond, priority: 0, cards: 'all', bypass: true, cooldownSec: 10, maxExecutions: null, stalledScanAfterSec: 45 }]);
-        ok(packStall.length === 1 && packStall[0].condition === buildStallLegConditionSingle()
-            && /"condition": STALL_LEG_CONDITION_SINGLE/.test(deploy) && /const STALL_LEG_CONDITION_SINGLE = buildStallLegConditionSingle\(\);/.test(deploy),
-            'I31 部署脚本：断流条件经 STALL_LEG_CONDITION_SINGLE = buildStallLegConditionSingle()（与引擎常量同源，改阈值只动 stall-sell-leg.js）');
-        ok(!/buildStallLegConditionTier(90|55)\(/.test(deploy), 'I32 部署脚本不再调用旧双臂 builder（旧 builder 仅供存量包/单测/回滚）');
+            [{ id: 'stallStop', condition: SPARSE_COND, priority: 0, cards: 'all', bypass: true, cooldownSec: 10, maxExecutions: null, stalledScanAfterSec: 45 }]);
+        ok(packStall.length === 1 && packStall[0].condition === SPARSE_COND
+            && /"condition": STALL_LEG_CONDITION,/.test(deploy) && /const STALL_LEG_CONDITION = buildStallLegConditionSparseHold\(\);/.test(deploy),
+            'I31 部署脚本：断流条件经 STALL_LEG_CONDITION = buildStallLegConditionSparseHold()（与引擎常量同源，改阈值只动 stall-sell-leg.js）');
+        ok(!/buildStallLegConditionTier(90|55)\(/.test(deploy) && !/buildStallLegConditionSingle\(/.test(deploy),
+            'I32 部署脚本不再调用旧双臂/旧单腿 builder（旧 builder 仅供存量包/单测/回滚）');
         check('I33 主包 stall 腿冷却 10s（被门拦截后 10s 重试的包层前提；引擎行为见 _test_sell_block_cooldown）', () => typeof packStall[0].cooldownSec === 'number' && packStall[0].cooldownSec > 0, true);
+    }
+
+    console.log('\n[J] T271 稀疏盘豁免：buildStallLegConditionSparseHold 真值表 / stallSparseShapeHolds / 触发上下文 120s 档');
+    {
+        const { buildStallLegConditionSparseHold, stallSparseShapeHolds, SPARSE_HOLD_TIER_SEC, SPARSE_HOLD_TPS, SPARSE_HOLD_MAX_TRADES, SPARSE_HOLD_MIN_NETBUY, SPARSE_HOLD_MAX_HOLDERS_EX_SYBIL, buildStallLegConditionSingle: buildSingle } = stallLeg;
+        const cond = buildStallLegConditionSparseHold();
+        const IDLE = 'idleSecSinceLastSubstantialTick';
+        const SHAPE_F = { tradesPerSecSinceLaunch: 0.0147, sinceLaunchTrades: 21, tradesNetBuyRatioLongWin: 93.4, holdersExSybil: 3 };
+        const F = (idle, shape) => ({ [IDLE]: idle, ...shape });
+        const T0 = (shape) => F(0, shape);
+        check('J1 形状成立（案源 김여정 数值）idle 54.9 → false（55 档未到）', () => evalCond(cond, F(54.9, SHAPE_F)), false);
+        check('J2 形状成立 idle 55 → true（55 档：非形状才走——形状票不触发）', () => evalCond(cond, F(55, SHAPE_F)), false);
+        check('J3 形状成立 idle 119.9 → false（120 档未到）', () => evalCond(cond, F(119.9, SHAPE_F)), false);
+        check('J4 ★ 形状成立 idle 120 → true（恰线，稀疏盘豁免档）', () => evalCond(cond, F(120, SHAPE_F)), true);
+        check('J5 非形状 idle 55 → true（55 档正常卖）', () => evalCond(cond, F(55, { tradesPerSecSinceLaunch: 0.2, sinceLaunchTrades: 120, tradesNetBuyRatioLongWin: 40, holdersExSybil: 30 })), true);
+        check('J6 非形状 idle 120 → true（55 档一直成立）', () => evalCond(cond, F(120, { tradesPerSecSinceLaunch: 0.2, sinceLaunchTrades: 120, tradesNetBuyRatioLongWin: 40, holdersExSybil: 30 })), true);
+        check('J7 四键恰在线上 → 形状成立 idle 119.9 false / idle 120 true', () => [evalCond(cond, F(119.9, { tradesPerSecSinceLaunch: SPARSE_HOLD_TPS, sinceLaunchTrades: SPARSE_HOLD_MAX_TRADES, tradesNetBuyRatioLongWin: SPARSE_HOLD_MIN_NETBUY, holdersExSybil: SPARSE_HOLD_MAX_HOLDERS_EX_SYBIL })), evalCond(cond, F(120, { tradesPerSecSinceLaunch: SPARSE_HOLD_TPS, sinceLaunchTrades: SPARSE_HOLD_MAX_TRADES, tradesNetBuyRatioLongWin: SPARSE_HOLD_MIN_NETBUY, holdersExSybil: SPARSE_HOLD_MAX_HOLDERS_EX_SYBIL }))], [false, true]);
+        check('J8 成交 31 笔（越线）idle 55 → true（55 档）', () => evalCond(cond, F(55, { ...SHAPE_F, sinceLaunchTrades: 31 })), true);
+        check('J9 合并后持仓 6（越线）idle 400 → true（55 档；120 档不成立）', () => evalCond(cond, F(400, { ...SHAPE_F, holdersExSybil: 6 })), true);
+        // 每个形状键为 null：非形状 → 55 档触发（补集 IS NULL 臂——漏一个=该键 null 时断流腿永不触发，事故现场反证）
+        for (const k of ['tradesPerSecSinceLaunch', 'sinceLaunchTrades', 'tradesNetBuyRatioLongWin', 'holdersExSybil']) {
+            check(`J10 形状键 ${k}=null idle 55 → true（55 档 IS NULL 臂）`, () => evalCond(cond, F(55, { ...SHAPE_F, [k]: null })), true);
+            check(`J11 形状键 ${k}=null idle 400 → true（不因 null 卡死）`, () => evalCond(cond, F(400, { ...SHAPE_F, [k]: null })), true);
+        }
+        check('J12 idle null → false（fail-closed）', () => evalCond(cond, F(null, SHAPE_F)), false);
+        check('J13 条件串形状：含 120 档与四键补集 IS NULL 臂、不含 90 档/市值域', () => [cond.includes(`${IDLE} >= 120`), cond.includes('tradesPerSecSinceLaunch IS NULL'), cond.includes('sinceLaunchTrades IS NULL'), cond.includes('tradesNetBuyRatioLongWin IS NULL'), cond.includes('holdersExSybil IS NULL'), cond.includes('currentVsLaunchPct'), cond.includes(`${IDLE} >= 90`)], [true, true, true, true, true, false, false]);
+        check('J14 stallSparseShapeHolds：案源数值 → true', () => stallSparseShapeHolds(T0(SHAPE_F)), true);
+        check('J15 stallSparseShapeHolds：恰线 → true', () => stallSparseShapeHolds(T0({ tradesPerSecSinceLaunch: SPARSE_HOLD_TPS, sinceLaunchTrades: SPARSE_HOLD_MAX_TRADES, tradesNetBuyRatioLongWin: SPARSE_HOLD_MIN_NETBUY, holdersExSybil: SPARSE_HOLD_MAX_HOLDERS_EX_SYBIL })), true);
+        check('J16 stallSparseShapeHolds：单键越线 → false（交易 31 / 持仓 6 / 净买比 74.9 / 速度 0.051）', () => [
+            stallSparseShapeHolds(T0({ ...SHAPE_F, sinceLaunchTrades: 31 })),
+            stallSparseShapeHolds(T0({ ...SHAPE_F, holdersExSybil: 6 })),
+            stallSparseShapeHolds(T0({ ...SHAPE_F, tradesNetBuyRatioLongWin: 74.9 })),
+            stallSparseShapeHolds(T0({ ...SHAPE_F, tradesPerSecSinceLaunch: 0.051 })),
+        ], [false, false, false, false]);
+        check('J17 stallSparseShapeHolds：键 null/非数/缺席 → false（fail-closed，补集臂接管）', () => [
+            stallSparseShapeHolds(T0({ ...SHAPE_F, sinceLaunchTrades: null })),
+            stallSparseShapeHolds(T0({ ...SHAPE_F, holdersExSybil: 'x' })),
+            stallSparseShapeHolds(T0({})),
+            stallSparseShapeHolds(null),
+        ], [false, false, false, false]);
+        // 触发上下文：稀疏档 effectiveSec 120（tier 仍 null——前端断流行 stalledSec≈120 已是真实阈值）
+        const sparseLeg = { id: 'stallStop', condition: cond };
+        check('J18 ★ 形状成立 idle 130 → tier null / effectiveSec 120', () => stallTriggerContext(F(130, SHAPE_F), sparseLeg), { stalledSec: 130, tier: null, effectiveSec: SPARSE_HOLD_TIER_SEC });
+        check('J19 形状成立 idle 60（55 档触发）→ null / 55', () => stallTriggerContext(F(60, SHAPE_F), sparseLeg), { stalledSec: 60, tier: null, effectiveSec: 55 });
+        check('J20 非形状 idle 400 → null / 55（120 档没走）', () => stallTriggerContext(F(400, { tradesPerSecSinceLaunch: 0.2, sinceLaunchTrades: 120, tradesNetBuyRatioLongWin: 40, holdersExSybil: 30 }), sparseLeg), { stalledSec: 400, tier: null, effectiveSec: 55 });
+        check('J21 形状键 null idle 400 → null / 55（形状不成立不标 120）', () => stallTriggerContext(F(400, { ...SHAPE_F, holdersExSybil: null }), sparseLeg), { stalledSec: 400, tier: null, effectiveSec: 55 });
+        check('J22 单腿（T265 旧 builder）不受影响：idle 130 → null / 55', () => stallTriggerContext(F(130, SHAPE_F), { condition: buildSingle() }), { stalledSec: 130, tier: null, effectiveSec: 55 });
+        check('J23 almost 臂存量行为不受影响：curVs≤10 → almost / 90', () => stallTriggerContext(F(95, { ...SHAPE_F, currentVsLaunchPct: 5 }), { condition: buildStallLegConditionTier90() }), { stalledSec: 95, tier: 'almost', effectiveSec: 90 });
     }
 
     console.log(`\n结果: ${pass} 通过, ${fail} 失败`);

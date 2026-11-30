@@ -403,10 +403,17 @@ const BT = { low_cap: WF, normal: WF, mid_cap: WM };
 
     // 止损类
     const stall = byId('stallStop');
-    ok(stall && stall.condition === 'idleSecSinceLastSubstantialTick >= 55' && stall.priority === 0 && stall.cards === 'all'
+    const { buildStallLegConditionSparseHold } = require('../src/trading-engine/core/stall-sell-leg');
+    const STALL_SPARSE = buildStallLegConditionSparseHold();
+    ok(stall && stall.condition === STALL_SPARSE && stall.priority === 0 && stall.cards === 'all'
       && stall.maxExecutions == null && stall.cooldownSec === 10 && eff(stall) === 'bypass' && stall.stalledScanAfterSec === 45,
-      'F7 ★ 断流止损：单条件 idle>=55（almost 域 90s 臂退役）· P0 全清 · 不限次 · 冷却 10s · 立即卖 · 45s 预扫', stall && { c: stall.condition, cd: stall.cooldownSec });
-    ok(stall && !stall.condition.includes('currentVsLaunchPct') && !stall.condition.includes('>= 90'), 'F8 断流腿条件不含市值域/90s 子句（全部 curVs 域统一 55s）', stall && stall.condition);
+      'F7 ★ 断流止损：T271 稀疏盘豁免两段条件（没热∧没人卖∧人少 → 120s；其余 55s）· P0 全清 · 不限次 · 冷却 10s · 立即卖 · 45s 预扫', stall && { c: stall.condition, cd: stall.cooldownSec });
+    ok(stall && !stall.condition.includes('currentVsLaunchPct') && !stall.condition.includes('>= 90')
+      && stall.condition.includes('idleSecSinceLastSubstantialTick >= 120')
+      && stall.condition.includes('tradesPerSecSinceLaunch <= 0.05') && stall.condition.includes('sinceLaunchTrades <= 30')
+      && stall.condition.includes('tradesNetBuyRatioLongWin >= 75') && stall.condition.includes('holdersExSybil <= 5')
+      && stall.condition.includes('tradesPerSecSinceLaunch IS NULL') && stall.condition.includes('holdersExSybil IS NULL'),
+      'F8 ★ 断流腿条件：稀疏盘豁免 120s 档（四键补集各带 IS NULL 臂——漏一个=该键 null 时断流腿永不触发）；不含市值域/90s 子句', stall && stall.condition);
     const stopA = byId('downtrendStopA');
     ok(stopA && stopA.condition === 'fallLegSec >= 15 AND fallLegDepthPct >= 15' && stopA.priority === 1 && stopA.cards === 'all'
       && stopA.maxExecutions == null && stopA.cooldownSec === 10 && same(eff(stopA), W25) && same(stopA.sellDebounce.byType, BT),
@@ -528,8 +535,8 @@ const BT = { low_cap: WF, normal: WF, mid_cap: WM };
     // 单一真相源对锁
     const SL = require('../src/trading-engine/core/stall-sell-leg');
     const FSF = require('../src/trading-engine/core/factor-sell-filter');
-    ok(stall && stall.condition === SL.buildStallLegConditionSingle() && SL.STALL_BASE_SEC === 55,
-      'F25 断流腿 condition === buildStallLegConditionSingle()（常量单一真相源）', stall && stall.condition);
+    ok(stall && stall.condition === SL.buildStallLegConditionSparseHold() && SL.STALL_BASE_SEC === 55 && SL.SPARSE_HOLD_TIER_SEC === 120,
+      'F25 ★ 断流腿 condition === buildStallLegConditionSparseHold()（T271 稀疏盘豁免，常量单一真相源）', stall && stall.condition);
     ok(FSF.DOWNTREND_CONFIRM_SEC === 15 && FSF.DOWNTREND_CONFIRM_DEPTH_PCT === 15
       && stopA && stopA.condition === `fallLegSec >= ${FSF.DOWNTREND_CONFIRM_SEC} AND fallLegDepthPct >= ${FSF.DOWNTREND_CONFIRM_DEPTH_PCT}`,
       'F26 ★ T257b 下跌趋势确认线（亏损票 famous/聪明钱豁免）与下跌止损A 同线 15/15——常量落后于腿 = 亏损票在 12~15% 先被豁免、豁免比腿先触发');
