@@ -16,7 +16,8 @@ const BEFORE = num('--before', 60); const AFTER = num('--after', 120); const ALL
 if (!EXP || !TOK) { console.error('用法：node scripts/tmp-t265-case-dump.cjs <实验id> <token地址> [--before 60] [--after 120] [--all]'); process.exit(2); }
 const f = (x, n = 4) => (Number.isFinite(x) ? x.toFixed(n) : '—');
 const pct = (x, n = 1) => (Number.isFinite(x) ? (x >= 0 ? '+' : '') + x.toFixed(n) + '%' : '—');
-const GATE_LABEL = { pump_arm_hold: '泵失衡臂', famous_hold: 'famous在场', smart_hold: '聪明钱在场', machine_hold: '机器吸筹', recovery_hold: '低位回涨', strong_downtrend_hold: '强下跌趋势' };
+const GATE_LABEL = { pump_arm_hold: '泵失衡臂', famous_hold: 'famous在场', smart_hold: '聪明钱在场', machine_hold: '机器吸筹', recovery_hold: '低位回涨', strong_downtrend_hold: '强下跌趋势', stall_quiet_hold: '低活跃度断流过滤' };
+const SPT_SHORT = { ultra_cap: '超高市值', high_cap: '高市值', mid_cap: '中等市值', low_cap: '低市值', normal: '地板市值' };
 
 (async () => {
   const { dbManager } = require('../src/services/dbManager');
@@ -28,7 +29,15 @@ const GATE_LABEL = { pump_arm_hold: '泵失衡臂', famous_hold: 'famous在场',
   const legs = (row && row.definition.sellLegs) || [];
   const legOf = (id) => { const m = /^sell_(\d+)_(\d+)$/.exec(id || ''); if (!m) return null; return legs[Number(m[1])] || null; };
   const legName = (id) => { const l = legOf(id); return l ? (l.name || l.id) : (id || '(无)'); };
-  const debText = (l) => !l ? '(腿不在当前库版)' : (l.bypassDebounce ? '立即卖' : `冻结 ${l.sellDebounce.debounceMs}ms · ≥${l.sellDebounce.minTicks}tick · 上限 ${l.sellDebounce.maxWaitMs / 1000}s`);
+  // T265 续二：腿带 sellDebounce.byType（按卖出点位类型的确认窗覆盖）时一并列出
+  const winText = (p) => `冻结 ${p.debounceMs}ms · ≥${p.minTicks}tick · 上限 ${p.maxWaitMs / 1000}s`;
+  const debText = (l) => {
+    if (!l) return '(腿不在当前库版)';
+    if (l.bypassDebounce) return '立即卖';
+    const bt = l.sellDebounce && l.sellDebounce.byType;
+    const ovr = bt ? Object.keys(bt).map((k) => `${SPT_SHORT[k] || k}:${bt[k].debounceMs}ms·≥${bt[k].minTicks}tick`).join('；') : '';
+    return winText(l.sellDebounce) + (ovr ? `［按类型覆盖：${ovr}］` : '');
+  };
   console.log(`══ ${e.data && e.data[0] && e.data[0].experiment_name}（${EXP.slice(0, 8)}）｜包 ${row ? row.name + ' v' + row.version : '?'}｜票 ${TOK}`);
 
   // 信号 / 成交
@@ -61,8 +70,8 @@ const GATE_LABEL = { pump_arm_hold: '泵失衡臂', famous_hold: 'famous在场',
     const d = m.sellDebounce;
     const pt = m.sellPointType && m.sellPointType.type;
     console.log(`  [${rel(s.created_at)}] SELL 信号 ${id}「${legName(id)}」 ${st}${m.execution_reason ? '（' + m.execution_reason + '）' : ''}｜类型 ${pt || '-'} 市值 ${f(Number(tf.marketCap), 2)}`);
-    console.log(`      浮盈 ${pct(Number(m.profitPercent), 1)} 峰值 ${pct(Number(tf.peakProfitPct), 1)}｜腿龄 ${Number.isFinite(Number(tf.fallLegSec)) ? Number(tf.fallLegSec).toFixed(1) + 's' : '—'} 腿深 ${pct(Number(tf.fallLegDepthPct), 1)}｜chg5 ${pct(Number(tf.chg5Pct))} chg30 ${pct(Number(tf.chg30Pct))}｜现价较发行 ${pct(Number(tf.currentVsLaunchPct), 0)}｜idle ${Number.isFinite(Number(tf.idleSecSinceLastSubstantialTick)) ? Number(tf.idleSecSinceLastSubstantialTick).toFixed(0) + 's' : '—'}｜持有 ${m.holdDuration != null ? Math.round(Number(m.holdDuration)) + 's' : '—'}`);
-    console.log(`      act10s：买 ${f(Number(tf.actBuyBnb), 3)}B ${tf.actBuyers ?? '—'} 笔 / 卖 ${f(Number(tf.actSellBnb), 3)}B ${tf.actSellers ?? '—'} 笔｜去抖：腿=${debText(legOf(id))} 本信号=${d ? (d.mode === 'window' ? `冻结 ${d.debounceMs}ms 实际 ${d.waitMs}ms 证据 ${d.ticks}/${d.minTicks}${d.forced ? ' 强制' : ''}` : '立即卖（旁路）') : '无留痕'}`);
+    console.log(`      浮盈 ${pct(Number(m.profitPercent), 1)} 峰值 ${pct(Number(tf.peakProfitPct), 1)}｜买点前30s成交 ${f(Number(tf.entryActTotalBnb30s), 3)}B 距买入后峰值 ${pct(Number(tf.drawdownFromHighestSinceLastBuy), 1)}｜腿龄 ${Number.isFinite(Number(tf.fallLegSec)) ? Number(tf.fallLegSec).toFixed(1) + 's' : '—'} 腿深 ${pct(Number(tf.fallLegDepthPct), 1)}｜chg5 ${pct(Number(tf.chg5Pct))} chg30 ${pct(Number(tf.chg30Pct))}｜现价较发行 ${pct(Number(tf.currentVsLaunchPct), 0)}｜idle ${Number.isFinite(Number(tf.idleSecSinceLastSubstantialTick)) ? Number(tf.idleSecSinceLastSubstantialTick).toFixed(0) + 's' : '—'}｜持有 ${m.holdDuration != null ? Math.round(Number(m.holdDuration)) + 's' : '—'}`);
+    console.log(`      act10s：买 ${f(Number(tf.actBuyBnb), 3)}B ${tf.actBuyers ?? '—'} 笔 / 卖 ${f(Number(tf.actSellBnb), 3)}B ${tf.actSellers ?? '—'} 笔｜去抖：腿=${debText(legOf(id))} 本信号=${d ? (d.mode === 'window' ? `冻结 ${d.debounceMs}ms${d.type ? '［' + (SPT_SHORT[d.type] || d.type) + '覆盖］' : ''} 实际 ${d.waitMs}ms 证据 ${d.ticks}/${d.minTicks}${d.forced ? ' 强制' : ''}` : '立即卖（旁路）') : '无留痕'}`);
     if (m.stallClose) console.log(`      stallClose：${JSON.stringify(m.stallClose)}`);
     if (m.sellGateLayer && Array.isArray(m.sellGateLayer.rows)) {
       const rows = m.sellGateLayer.rows.map((r) => `${GATE_LABEL[r.id] || r.id}:${r.blocked ? '🚫拦' : (r.hit ? (r.activated ? '命中' : '命中·未激活') : (r.activated ? '通过' : '—'))}`);

@@ -2620,7 +2620,7 @@ class AbstractTradingEngine extends ITradingEngine {
     const _spPolicyNote = (p) => {
       const skip = Object.keys(p).filter((k) => p[k] === 'skip');
       const strong = p.strongDowntrend && p.strongDowntrend !== 'skip' ? `强下跌线 ${p.strongDowntrend.minLegSec}s·${p.strongDowntrend.minDepthPct}%${p.strongDowntrend.blockIfUptrend === true ? '+短线涨不卖' : ''}` : '';
-      const quiet = p.stallQuietHold === 'skip' ? '断流过滤关' : (p.stallQuietHold && p.stallQuietHold !== 'skip' ? `断流过滤 ${JSON.stringify(p.stallQuietHold)}` : '');
+      const quiet = p.stallQuietHold && p.stallQuietHold !== 'skip' ? `断流过滤 ${JSON.stringify(p.stallQuietHold)}` : '断流过滤关'; // 缺省关闭：缺席或 'skip'
       return [skip.length ? `不拦 ${skip.join('/')}` : '在场门全拦', strong, quiet].filter(Boolean).join('；');
     };
     // T265 续二：逐类型打**有效** policy（注册表 ∪ 实验级覆盖）——部署核对锚一眼看准本实验实际生效的门控

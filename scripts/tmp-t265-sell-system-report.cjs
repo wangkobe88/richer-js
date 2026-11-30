@@ -34,10 +34,39 @@ const SETS = {
       dtls: { id: null, family: 'v78', label: '下跌止损只在亏损时触发（候选修正①）' },
       dtgd: { id: null, family: 'v78', label: '临近毕业（进度≥60%）豁免回撤止损（候选修正②）' },
       sg2: { id: null, family: 'v78', label: '★ 强下跌趋势门（高市值 30s·20% / 超高 30s·30%，SG2 基线）' },
+      // T265 续二（2026-11-30 六条反馈修正）：driver scripts/tmp-t265b-ab-run.sh，日志 logs/t265b-ab-driver.log
+      base: { id: '0e30e845-9612-4440-bed9-18c1d3552d45', family: 'v78', label: '★ 续 基线（主包 v78 九腿 + 强下跌门 SG2 @8cda6b67；实验 0e30e845）' },
+      same78: { id: null, family: 'v78', label: '同代码基线（v78 冻结包 + 基线当时门层状态〔第七门关、中等市值强下跌线关〕）——应与 base 逐笔相同' },
+      fixoff: { id: null, family: 'v79', label: '★ 反馈修正（F 腿 + A/B 按类型确认窗 + 中等市值线·短线在涨不卖），第七门关' },
+      fixflt: { id: null, family: 'v79', label: '反馈修正 + 第七门 filter（买入前低活跃 ∧ 价格未跌 → 过滤断流信号）' },
+      fixext: { id: null, family: 'v79', label: '反馈修正 + 第七门 extend（低活跃未跌的断流 ≥120s 才放行）' },
+      fixnof: { id: null, family: 'v79', label: '拆解：修正臂去掉下跌止损F（按类型确认窗 + 中等市值线）' },
+      fixf15: { id: null, family: 'v79', label: '拆解：F 只缩腿龄不降深度（fallLegSec>=5 AND fallLegDepthPct>=15）' },
+      btonly: { id: null, family: 'v79', label: '拆解：只留按类型确认窗（无 F；中等市值线关；第七门关）' },
+      midonly: { id: null, family: 'v78', label: '拆解：只留中等市值强下跌线（v78 九腿原样；第七门关）' },
+      v79: { id: null, family: 'v79', label: '★★ 定稿基线：主包 v79（F 5s·15% + A/B byType + 中等市值线；第七门缺省关）——应与 fixf15 逐笔相同' },
     },
     pairs: [['v77n', 'v77o', '引擎/代码改动的影响（v77 腿不变）'], ['v78', 'v77n', '卖出体系重整（同代码，只差卖腿）★'], ['v78', 'v77o', '改前 → 改后（用户实际经历的总体差）'],
       ['nodt', 'v78', '去掉两条下跌止损 A+B（负值=下跌止损合计净正贡献）'], ['dtls', 'v78', '下跌止损只在亏损时触发（候选修正①）'], ['dtgd', 'v78', '临近毕业（进度≥60%）豁免回撤止损（候选修正②）'],
-      ['sg2', 'v78', '★ 强下跌趋势门（SG2）相对九腿首版'], ['sg2', 'v77n', '★ 强下跌趋势门（SG2）相对 v77（同代码）'], ['sg2', 'v77o', '★ 强下跌趋势门（SG2）相对改前']],
+      ['sg2', 'v78', '★ 强下跌趋势门（SG2）相对九腿首版'], ['sg2', 'v77n', '★ 强下跌趋势门（SG2）相对 v77（同代码）'], ['sg2', 'v77o', '★ 强下跌趋势门（SG2）相对改前'],
+      ['same78', 'base', 'T265 续二 同代码复跑基线（新代码 dd7b71ba + v78 冻结包 + 基线当时门层状态）vs 基线 0e30e845——应逐笔相同'],
+      ['fixoff', 'base', '★ T265 续二 六条反馈修正（不含第七门）vs 基线'],
+      ['fixoff', 'same78', '★ 反馈修正（同代码、只差包 v78 → v79）'],
+      ['fixflt', 'fixoff', '第七门 filter 的增量（相对修正臂）'],
+      ['fixext', 'fixoff', '第七门 extend 的增量（相对修正臂）'],
+      ['fixext', 'fixflt', 'extend vs filter'],
+      ['fixnof', 'base', '拆解：按类型确认窗 + 中等市值线（不含 F）vs 基线'],
+      ['fixoff', 'fixnof', '拆解：下跌止损F（5s·10%）的净贡献'],
+      ['fixf15', 'fixnof', '拆解：F′（5s·15%，只缩腿龄）的净贡献'],
+      ['fixf15', 'fixoff', '拆解：F′（5s·15%）vs F（5s·10%）'],
+      ['fixf15', 'base', '拆解：F′ 修正臂 vs 基线'],
+      ['btonly', 'base', '拆解：只留按类型确认窗 vs 基线'],
+      ['midonly', 'base', '拆解：只留中等市值强下跌线 vs 基线'],
+      ['fixnof', 'btonly', '拆解：在按类型确认窗之上加中等市值线'],
+      ['fixnof', 'midonly', '拆解：在中等市值线之上加按类型确认窗'],
+      ['v79', 'fixf15', '★★ 定稿基线（主包 v79 本体、无覆盖）≡ 定稿对拍臂 fixf15——应逐笔相同'],
+      ['v79', 'base', '★★★ 定稿 v79 vs 续基线（本轮修正的总体效果）'],
+    ],
   },
   w1003: {
     title: '全局 48h 窗 w1003（10-03 00:00 ~ 10-05 00:00，全部点位类型；基底 592b9f42）',
@@ -59,7 +88,7 @@ const SETS = {
 
 const ID_LABEL = {
   stallCloseAlmost: '断流90s', stallCloseBase: '断流55s', stallStop: '断流止损', mmShapeBreak: '做市破位',
-  trendLostSell: '下跌趋势确认', downtrendStopA: '下跌止损A', downtrendStopB: '下跌止损B',
+  trendLostSell: '下跌趋势确认', downtrendStopA: '下跌止损A', downtrendStopB: '下跌止损B', downtrendStopF: '下跌止损F',
   hardStopLoss: '硬止损', graduationTakeProfit1: '毕业①', graduationTakeProfit2: '毕业②',
   spikeUpTrim: '尖刺上涨', profitTakeProfit100: '收益100%止盈',
   force_sell: '收尾强平', graduationSell: '毕业全清', stopLossPrice: '引擎级止损', stopLossTime: '引擎级时间止损',
@@ -67,10 +96,13 @@ const ID_LABEL = {
 /** v77 包无 id 腿（位置命名） */
 const IDX_LABEL_V77 = { 4: '硬止损', 5: '毕业①', 6: 'pump失衡', 7: '收益100%止盈', 8: '毕业②', 9: '-25全清', 10: '-25减1卡', 11: '-35全清', 12: '市值拱形', 13: '高点停滞', 14: '-15锁盈', 15: '时间止损', 16: 'famous进场撤离', 17: '高浮盈保护', 18: 'trimA', 19: 'trimB' };
 const STOP_LEGS = {
+  v79: ['下跌止损A', '下跌止损B', '下跌止损F', '硬止损'],
   v78: ['下跌止损A', '下跌止损B', '硬止损'],
   v77: ['下跌趋势确认', '硬止损', '-25全清', '-35全清', '高浮盈保护'],
 };
-const GATE_LABEL = { pump_arm_hold: '泵失衡臂', famous_hold: 'famous在场', smart_hold: '聪明钱在场', machine_hold: '机器吸筹', recovery_hold: '低位回涨' };
+const GATE_LABEL = { pump_arm_hold: '泵失衡臂', famous_hold: 'famous在场', smart_hold: '聪明钱在场', machine_hold: '机器吸筹', recovery_hold: '低位回涨',
+  strong_downtrend_hold: '强下跌趋势', stall_quiet_hold: '低活跃度断流过滤' };
+const SPT_LABEL = { ultra_cap: '超高市值', high_cap: '高市值', mid_cap: '中等市值', low_cap: '低市值', normal: '地板市值' };
 
 const argv = process.argv.slice(2);
 const argOf = (k) => { const i = argv.indexOf(k); return i >= 0 ? argv[i + 1] : null; };
@@ -153,6 +185,9 @@ async function loadArm(db, key, a) {
   const tradeRows = await fetchAll(() => db.from('trades').select('id, token_address, token_symbol, trade_direction, input_amount, output_amount, unit_price, created_at, success, signal_id, metadata').eq('experiment_id', a.id));
   const sigRows = await fetchAll(() => db.from('strategy_signals').select('id, token_address, token_symbol, reason, created_at, executed, metadata').eq('experiment_id', a.id).eq('action', 'sell'));
   const legs = {}; const gate = {}; const sigLeg = new Map();
+  const sqToks = new Map(); // T265 续二：被第七门（低活跃度断流过滤）拦过的票 → 拦截次数
+  const winByType = {}; // T265 续二：确认窗按类型覆盖（metadata.sellDebounce.type）→ 笔数/强制/等待
+  const legBySpt = {}; // 下跌止损腿成交按卖出点位类型分布
   const legOf = (id) => legs[id] = legs[id] || { rows: 0, exec: 0, blocked: 0, pp: [], wait: [], over: 0, forced: 0, bnb: 0, hold: [], fsec: [], fdep: [], tok: new Set(), btok: new Set(), peak: [] };
   for (const s of sigRows) {
     const m = s.metadata || {};
@@ -167,6 +202,7 @@ async function loadArm(db, key, a) {
       const G = gate[id] = gate[id] || {};
       const E = G[g] = G[g] || { n: 0, tok: new Set() };
       E.n++; E.tok.add(tok);
+      if (g === 'stall_quiet_hold') sqToks.set(tok, (sqToks.get(tok) || 0) + 1);
       continue;
     }
     const ex = s.executed === true || s.executed === 'true' || m.execution_status === 'executed';
@@ -176,7 +212,15 @@ async function loadArm(db, key, a) {
     const pk = Number(m.trendFactors && m.trendFactors.peakProfitPct); if (Number.isFinite(pk)) L.peak.push(pk);
     const hd = Number(m.holdDuration); if (Number.isFinite(hd)) L.hold.push(hd);
     const d = m.sellDebounce;
-    if (d && d.mode === 'window') { const w = Number(d.waitMs); L.wait.push(w); if (w > Number(d.debounceMs)) L.over++; if (d.forced === true) L.forced++; }
+    if (d && d.mode === 'window') {
+      const w = Number(d.waitMs); L.wait.push(w); if (w > Number(d.debounceMs)) L.over++; if (d.forced === true) L.forced++;
+      // T265 续二：按类型覆盖窗（留痕带 type）与全部确认窗按卖出点位类型分布
+      const spt = (m.sellPointType && m.sellPointType.type) || '—';
+      const W = winByType[spt] = winByType[spt] || { n: 0, forced: 0, wait: [], byLeg: {} };
+      W.n++; if (d.forced === true) W.forced++; if (Number.isFinite(w)) W.wait.push(w);
+      W.byLeg[legName(id)] = (W.byLeg[legName(id)] || 0) + 1;
+      if (/下跌止损/.test(legName(id))) { const s = legBySpt[legName(id)] = legBySpt[legName(id)] || {}; s[spt] = (s[spt] || 0) + 1; }
+    }
     if (/下跌止损|下跌趋势/.test(legName(id))) {
       const fs = Number(m.trendFactors && m.trendFactors.fallLegSec); const fd = Number(m.trendFactors && m.trendFactors.fallLegDepthPct);
       if (Number.isFinite(fs)) L.fsec.push(fs); if (Number.isFinite(fd)) L.fdep.push(fd);
@@ -222,7 +266,7 @@ async function loadArm(db, key, a) {
   }
   const pnl = sellBnb - buyBnb;
   const wins = toks.filter(([, P]) => P.pnl > 1e-9).length;
-  return { key, id: a.id, family: a.family, label: a.label, pack, nLegs, LEG, legName, legs, gate, sigN: sigRows.length, perTok, toks, seqStats,
+  return { key, id: a.id, family: a.family, label: a.label, pack, nLegs, LEG, legName, legs, gate, sigN: sigRows.length, perTok, toks, seqStats, sqToks, winByType, legBySpt,
     buyN, buyBnb, sellBnb, sellN, pnl, roi: buyBnb > 0 ? (pnl / buyBnb) * 100 : 0, tokens: toks.length, wins, winRate: toks.length ? (wins / toks.length) * 100 : 0, unlinked };
 }
 
@@ -376,7 +420,7 @@ const fwdRow = (name, arr) => {
       console.log(`      持有时长分布 ${hb}｜浮盈分布 ${[[20, 30], [30, 50], [50, 100], [100, 1e9]].map(([lo, hi]) => `${lo}~${hi >= 1e9 ? '∞' : hi}%:${S.pp.filter((p) => p >= lo && p < hi).length}`).join(' ')}`);
     } else console.log('  5b 尖刺上涨：本臂无此腿');
     // 5c 下跌止损 A/B
-    for (const nm of ['下跌止损A', '下跌止损B', '下跌趋势确认']) {
+    for (const nm of ['下跌止损A', '下跌止损B', '下跌止损F', '下跌趋势确认']) {
       const A = legsByName[nm];
       if (!A || !A.exec) { if (A) console.log(`  5c ${nm}：零成交（被拦 ${A.blocked}）`); continue; }
       { const pr = A.pp.filter((p) => p > 0); const ls = A.pp.filter((p) => p <= 0); console.log(`  5c ${nm}：成交 ${A.exec} 笔｜浮盈 均${pt(avg(A.pp))}% 中${pt(med(A.pp))}%｜盈利中卖出 ${pr.length} 笔（均 ${pt(avg(pr))}%）、亏损中 ${ls.length} 笔（均 ${pt(avg(ls))}%）｜腿龄中位 ${A.fsec.length ? Math.round(med(A.fsec)) + 's' : '—'} 腿内跌幅中位 ${A.fdep.length ? pt(med(A.fdep), 0) + '%' : '—'}｜被拦 ${A.blocked}｜所得 ${f(A.bnb, 3)}`); }
@@ -399,6 +443,25 @@ const fwdRow = (name, arr) => {
       const later = r.toks.filter(([t, P]) => btok.has(t));
       const filled = later.filter(([, P]) => P.seqRaw.includes(nm));
       console.log(`  5e ${nm}：成交 ${A.exec} 笔（${A.tok.size} 票）｜被拦 ${A.blocked}（${btok.size} 票：之后仍由本腿卖出 ${filled.length} 票、由其它腿收尾 ${later.length - filled.length} 票）｜浮盈 均${pt(avg(A.pp))}% 中${pt(med(A.pp))}%`);
+    }
+    // 5h T265 续二：第七门「低活跃度断流过滤」影响面——被拦过的票在本臂的去向与盈亏
+    if (r.sqToks && r.sqToks.size) {
+      const sq = r.toks.filter(([t]) => r.sqToks.has(t));
+      const unsold = sq.filter(([, P]) => P.sells.length === 0);
+      const byStall = sq.filter(([, P]) => P.seqRaw.includes('断流止损'));
+      const force = sq.filter(([, P]) => P.seqRaw[P.seqRaw.length - 1] === '收尾强平');
+      console.log(`  5h ★ 第七门影响面：被拦过断流信号的 ${sq.length} 票（拦截事件 ${[...r.sqToks.values()].reduce((a, b) => a + b, 0)}）｜Σ ${sgn(sq.reduce((a, [, P]) => a + P.pnl, 0))} 胜 ${sq.filter(([, P]) => P.pnl > 0).length}`
+        + `｜之后仍由断流止损卖出 ${byStall.length} 票 Σ ${sgn(byStall.reduce((a, [, P]) => a + P.pnl, 0))}`
+        + `｜收尾强平 ${force.length} 票 Σ ${sgn(force.reduce((a, [, P]) => a + P.pnl, 0))}`
+        + `｜无卖出成交 ${unsold.length} 票`);
+    }
+    // 5i T265 续二：确认窗按卖出点位类型的实际等待（按类型覆盖：低/地板 1000ms·1tick·3s；中等 8000ms·5tick·60s）
+    if (r.winByType && Object.keys(r.winByType).length) {
+      const parts = Object.entries(r.winByType).sort((a, b) => b[1].n - a[1].n).map(([spt, W]) =>
+        `${SPT_LABEL[spt] || spt}:${W.n}笔${W.forced ? `(强制${W.forced})` : ''} 等待中${W.wait.length ? (med(W.wait) / 1000).toFixed(1) : '—'}s`);
+      console.log(`  5i 确认窗按卖出点位类型：${parts.join(' ｜ ')}`);
+      const lb = Object.entries(r.legBySpt).map(([nm, m]) => `${nm}[${Object.entries(m).map(([k, n]) => `${SPT_LABEL[k] || k}×${n}`).join(' ')}]`);
+      if (lb.length) console.log(`      下跌止损腿成交按类型：${lb.join(' ')}`);
     }
     // 5f 收尾强平
     const F = legsByName['收尾强平'];
@@ -467,14 +530,14 @@ const fwdRow = (name, arr) => {
     }
     // 7c 全清腿之后：是否卖在局部底
     console.log('  7c 全清类卖出后的 5 分钟最大反弹（≥+20% = 卖后在 5 分钟内大幅反弹）');
-    for (const name of ['下跌止损A', '下跌止损B', '下跌趋势确认', '硬止损', '断流止损', '断流55s', '断流90s', '-25全清', '-35全清', '高浮盈保护', '收尾强平']) {
+    for (const name of ['下跌止损A', '下跌止损B', '下跌止损F', '下跌趋势确认', '硬止损', '断流止损', '断流55s', '断流90s', '-25全清', '-35全清', '高浮盈保护', '收尾强平']) {
       const arr = (byLeg[name] || []).filter((s) => Number.isFinite(s.max5));
       if (!arr.length) continue;
       console.log(`     ${name.padEnd(11)} ${String(arr.length).padStart(4)} 笔｜5min 最大反弹 中位 ${pt(med(arr.map((s) => s.max5)), 0)}%｜≥+10% ${arr.filter((s) => s.max5 >= 10).length}｜≥+20% ${arr.filter((s) => s.max5 >= 20).length}｜≥+50% ${arr.filter((s) => s.max5 >= 50).length}`);
     }
 // 7d 断腿分盈利/亏损侧：卖后 5/30 分钟最高价（≥+20% = 卖在回撤坑里、之后继续涨）
     console.log('  7d 下跌止损分侧：卖出时浮盈>0（盈利中断腿）vs ≤0（真止损）——卖后 5/30 分钟最高价');
-    for (const name of ['下跌止损A', '下跌止损B', '下跌趋势确认']) {
+    for (const name of ['下跌止损A', '下跌止损B', '下跌止损F', '下跌趋势确认']) {
       const all = byLeg[name] || [];
       for (const [label, sel] of [['盈利侧 pp>0', (x) => Number.isFinite(x.pp) && x.pp > 0], ['亏损侧 pp≤0', (x) => Number.isFinite(x.pp) && x.pp <= 0]]) {
         const arr = all.filter(sel);

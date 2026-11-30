@@ -60,8 +60,11 @@
  *     （`drawdownFromHighestSinceLastBuy` > −类型线，缺省 −3%）；
  *   - mode='filter'：命中即过滤该断流信号（价格跌了 / 别的腿触发才走）；mode='extend'：只接纳更长的断流
  *     （idle ≥ extendIdleSec 才放行）；
- *   - 缺省对所有类型激活（类型 policy.stallQuietHold 未列=激活；'skip'=关）；参数取
- *     STALL_QUIET_HOLD_DEFAULTS ← 类型 policy ← 实验级 config.sellPointTypes.policy（对拍只差实验 config）。
+ *   - **缺省关闭（A/B 否证，2026-11-30 集合窗 090d2d6d：filter −1.24pt / 胜率 −8.97pt、extend −0.78pt / −7.18pt；
+ *     用户举例的 FLAP人生 0x7955…7777 开门后 +0.004 → −0.043 B——「价格未跌的断流」之后多数继续下跌）**：与
+ *     strongDowntrend 同为对象维度，缺席 = 不激活；启用 = 类型 policy 或实验级 config.sellPointTypes.policy 显式写
+ *     参数（{mode:'filter'|'extend',…}）。未激活时原始判定照算只展示不拦（行上如实写「未启用」）；参数取
+ *     STALL_QUIET_HOLD_DEFAULTS ← 类型 policy ← 实验级覆盖。
  *
  * 实验级 policy 覆盖（T265 续二）：classifySellPointType(opts.policyById) 把实验 config.sellPointTypes.policy
  * 逐类型并入注册表 policy——门层各判据一律读**分类产物里的有效 policy**（本模块零处直接读注册表常量做判定）。
@@ -70,7 +73,7 @@
 
 const Legacy = require('./factor-sell-filter');
 const { STALL_SIGNATURE_FACTOR } = require('./stall-sell-leg');
-const { classifySellPointType, STALL_QUIET_HOLD_DEFAULTS, effectivePolicyObject } = require('../../market-analysis/sell-point-type-router');
+const { classifySellPointType, STALL_QUIET_HOLD_DEFAULTS } = require('../../market-analysis/sell-point-type-router');
 
 /** 门层留痕形状版本（metadata.sellGateLayer.v；SG2=五门 + 强下跌趋势门，T265 续；SG3=T265 续二起
  *  加第七门「低活跃度断流过滤」） */
@@ -148,8 +151,8 @@ function resolveSellGateActivation(policy) {
         machineHold: state('machineHold'),
         recoveryHold: state('recoveryHold'),
         strongDowntrend: p.strongDowntrend === 'skip' ? 'skip' : (p.strongDowntrend ? 'active' : 'skip'),
-        // 第七门缺省全类型激活（类型 policy 写 'skip' 才关）
-        stallQuietHold: p.stallQuietHold === 'skip' ? 'skip' : 'active',
+        // 第七门缺省关闭（A/B 否证）：对象维度与 strongDowntrend 同款——在场且非 'skip' 才激活，缺席 = 不激活
+        stallQuietHold: p.stallQuietHold && p.stallQuietHold !== 'skip' ? 'active' : 'skip',
     };
 }
 
@@ -276,8 +279,11 @@ function evaluateSellGateArms(cfg, factors, leg, policy = null) {
     //    mode='extend' 时只接纳更长的断流）──
     // 原始判定恒算（本层原则「每个卖信号恒算全部门，未激活的门算了只展示不拦」）：类型 policy 写 'skip' 只关激活，
     // 判据按缺省参数照算留痕——行上值列照出证据、线列如实写「本类型关闭」
-    const quietPolicy = effectivePolicyObject(policy, 'stallQuietHold', STALL_QUIET_HOLD_DEFAULTS); // 'skip' | 参数对象
-    const quietParams = quietPolicy === 'skip' ? { ...STALL_QUIET_HOLD_DEFAULTS } : quietPolicy;
+    // 维度状态三态：null=未写（缺省关闭）/ 'skip'=显式关 / 对象=显式启用的参数（缺键补缺省）
+    const quietDim = policy ? policy.stallQuietHold : undefined;
+    const quietPolicy = quietDim === undefined || quietDim === null ? null
+        : (quietDim === 'skip' ? 'skip' : { ...STALL_QUIET_HOLD_DEFAULTS, ...quietDim });
+    const quietParams = quietPolicy && quietPolicy !== 'skip' ? quietPolicy : { ...STALL_QUIET_HOLD_DEFAULTS };
     const lowActivityAtEntry = isNum(entryAct) && entryAct < quietParams.lowActBnb30s;
     const priceNotDropped = isNum(sinceBuyDd) && sinceBuyDd > -quietParams.maxDrawdownPct;
     const quietLongEnough = isNum(idleSub) && idleSub >= quietParams.extendIdleSec;
@@ -458,7 +464,7 @@ function rowLine(id, cfg, arms) {
     }
     if (id === 'stall_quiet_hold') {
         const q = arms && arms.stallQuiet && arms.stallQuiet.params;
-        if (!q || q === 'skip') return '本类型关闭低活跃度断流过滤（该门不激活）';
+        if (q == null || q === 'skip') return '本类型未启用低活跃度断流过滤（该门不激活）';
         return `买入点位前 30s 成交 <${q.lowActBnb30s}B ∧ 断流时价格未跌（距买入后峰值回撤 ≤${q.maxDrawdownPct}%）→ 过滤断流信号${q.mode === 'extend' ? `；断流 ≥${q.extendIdleSec}s 才放行` : '（价格跌了才放行）'}`;
     }
     return rh

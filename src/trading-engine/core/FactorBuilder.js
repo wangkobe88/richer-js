@@ -328,6 +328,10 @@ function buildFactorValuesForTimeSeries(factorResults) {
     // T240 做市专属卖腿判臂键（2026-11-27；买成交点写一次，时序快照透传——重启重放
     // 不落库即丢，由引擎恢复路径从 trade metadata 回填）
     boughtByPointType: factorResults.boughtByPointType ?? null,
+    // T265 续二 买入点位活跃度锁存键（2026-11-30；买成交点 markEntryActivity 写一次——买信号 fire
+    // 时刻前 30s 成交额，卖出过滤门第七门「低活跃度断流过滤」判据源；锁存态不可离线重算，
+    // 不落库即丢）；未锁存（手工买 / 重启恢复）→ null 不掩盖
+    entryActTotalBnb30s: factorResults.entryActTotalBnb30s ?? null,
     // T117 信号源 t7 静默段三键（2026-11-05 买入策略整体调整）：FA 状态机不可离线
     // 重算（act* 先例），不落库即丢；quietSurgeSec=波持续秒数（fire 时刻值），
     // 旧 FA 无键 → null 不掩盖

@@ -104,8 +104,8 @@ console.log('A. 注册表形状');
     // ── T265 续二：中等市值强度线 / 低·地板不设线 / 第七门缺省激活 ──
     ok(['ultra_cap', 'high_cap', 'mid_cap'].every((id) => on(act(id), 'strongDowntrend')) && ['low_cap', 'normal'].every((id) => !on(act(id), 'strongDowntrend')),
         'A21 ★ 强下跌趋势门激活集：超高 / 高 / 中等 激活；低 / 地板 未设线=不激活（下跌止损 A/B/F 在低·地板市值不过滤）');
-    ok(types.every((t) => on(act(t.id), 'stallQuietHold')) && types.every((t) => !('stallQuietHold' in t.policy)),
-        'A22 ★ 第七门「低活跃度断流过滤」缺省全类型激活（注册表 policy 不列出=激活，参数取 STALL_QUIET_HOLD_DEFAULTS；写 skip 才关）');
+    ok(types.every((t) => !on(act(t.id), 'stallQuietHold')) && types.every((t) => !('stallQuietHold' in t.policy)),
+        'A22 ★ 第七门「低活跃度断流过滤」缺省全类型关闭（对象维度缺席=不激活，与 strongDowntrend 同款——A/B 否证：集合窗 filter −1.24pt / extend −0.78pt；显式写参数才启用）');
     ok(R.STALL_QUIET_HOLD_MODES.join(',') === 'filter,extend'
         && R.STALL_QUIET_HOLD_DEFAULTS.lowActBnb30s === 0.49 && R.STALL_QUIET_HOLD_DEFAULTS.maxDrawdownPct === 3
         && R.STALL_QUIET_HOLD_DEFAULTS.mode === 'filter' && R.STALL_QUIET_HOLD_DEFAULTS.extendIdleSec === 120

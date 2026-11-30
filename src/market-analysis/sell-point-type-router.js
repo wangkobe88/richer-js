@@ -87,8 +87,8 @@ function sellCapUsdNote(bnb) {
  *  - 对象维度（在场=激活、缺席=不激活；形状由 validatePolicyDims 单独校验，不进开关值域）：
  *      strongDowntrend {minLegSec>0, minDepthPct>0[, blockIfUptrend:布尔]}   第六门「强下跌趋势」本类型强度线
  *      stallQuietHold  {lowActBnb30s?, maxDrawdownPct?, mode?, extendIdleSec?}   第七门「低活跃度断流过滤」
- *                      本类型参数（缺键取 STALL_QUIET_HOLD_DEFAULTS；该门**缺省对所有类型激活**，
- *                      类型 policy 写 'skip' 才关） */
+ *                      本类型参数（缺键取 STALL_QUIET_HOLD_DEFAULTS）——**对象维度缺席 = 不激活**（与
+ *                      strongDowntrend 同款：该门 A/B 否证，缺省关闭；启用须显式写参数） */
 const SELL_POLICY_VALUE_DOMAIN = {
     famousHold: ['skip'],
     smartHold: ['skip'],
@@ -116,7 +116,7 @@ const STRONG_DOWNTREND_LINES = Object.freeze({
  *    extend = 只接纳更长的断流（idle ≥ extendIdleSec 才放行） */
 const STALL_QUIET_HOLD_MODES = Object.freeze(['filter', 'extend']);
 
-/** 第七门缺省参数（类型 policy.stallQuietHold 未写的键取本值）：
+/** 第七门缺省参数（启用该门时，类型 policy.stallQuietHold 未写的键取本值；未启用时原始判定也按本值算、只展示不拦）：
  *  lowActBnb30s=买入点位时刻前 30s 成交额低于此值=「买入前活跃度就很低」（=买入侧 activity_mid 类型线 0.49
  *  BNB/30s，≈1 BNB/分钟；未锁存=null=证据不足不生效）；maxDrawdownPct=「价格基本不降」=距买入后峰值回撤 ≤3%；
  *  extendIdleSec=extend 模式下放行所需的断流时长（缺省 120s=断流腿线 55s 的约 2 倍——须 > 腿线才有「更长」含义）。

@@ -172,6 +172,9 @@ console.log('F. 端到端：锁存值 → 第七门结论');
 {
   const Legacy = require('../src/trading-engine/core/factor-sell-filter');
   const SGL = require('../src/trading-engine/core/sell-gate-layer');
+  const SPTR = require('../src/market-analysis/sell-point-type-router');
+  // 第七门缺省关闭（A/B 否证：集合窗 filter −1.24pt / extend −0.78pt；用户举例的 FLAP人生 0x7955…7777 开门后 +0.004 → −0.043 B）
+  const ON = SPTR.resolveSellPointTypePolicyOverride({ '*': { stallQuietHold: { mode: 'filter' } } }); // 显式启用
   const CFG = Legacy.normalizeFactorSellFilterConfig({ enabled: true }).normalized;
   const STALL = { id: 'sell_0_0', condition: 'idleSecSinceLastSubstantialTick >= 55' };
   const mkF = (latched, extra) => {
@@ -193,27 +196,35 @@ console.log('F. 端到端：锁存值 → 第七门结论');
   const noFA = newFA();
   feed(noFA);
   const noF = noFA.buildFactorMap('0xtoken', T0 + 45000); // 未锁存
-  check('F1 ★ 买入点位前低活跃（0.4B/30s）∧ 价格未跌 → 断流信号被第七门过滤', () => {
+  check('F0 ★ 第七门缺省关闭——同一「买入点位前低活跃 ∧ 价格未跌」的断流信号照常放行（原始判定照算：命中·未激活）', () => {
     const r = SGL.judgeSellGateLayer(CFG, mkF(lowF), STALL);
+    assert.strictEqual(r.blocked, false);
+    const w = r.gateLayer.rows.find((x) => x.id === 'stall_quiet_hold');
+    assert.strictEqual(w.hit, true);
+    assert.strictEqual(w.activated, false);
+    assert.strictEqual(w.offBy.join(','), 'policy_skip');
+  });
+  check('F1 ★ 买入点位前低活跃（0.4B/30s）∧ 价格未跌 → 断流信号被第七门过滤（显式启用时）', () => {
+    const r = SGL.judgeSellGateLayer(CFG, mkF(lowF), STALL, null, ON);
     assert.strictEqual(r.blocked, true);
     assert.strictEqual(r.rule, 'stall_quiet_hold');
     const w = r.gateLayer.rows.find((x) => x.id === 'stall_quiet_hold');
     assert.strictEqual(w.value, '买点前30s成交=0.4B · 距买入后峰值=-1% · 断流=60s');
   });
   check('F2 ★ 买入点位前活跃度不低（0.6B/30s）→ 同一断流信号照常放行', () => {
-    const r = SGL.judgeSellGateLayer(CFG, mkF(highF), STALL);
+    const r = SGL.judgeSellGateLayer(CFG, mkF(highF), STALL, null, ON);
     assert.strictEqual(r.blocked, false);
     assert.strictEqual(r.gateLayer.rows.find((x) => x.id === 'stall_quiet_hold').hit, false);
   });
   check('F3 ★ 未锁存（null=手工买 / 重启恢复）→ 门不生效，断流止损照常（不拿残缺证据放宽保命腿）', () => {
-    const r = SGL.judgeSellGateLayer(CFG, mkF(noF), STALL);
+    const r = SGL.judgeSellGateLayer(CFG, mkF(noF), STALL, null, ON);
     assert.strictEqual(r.blocked, false);
     assert.strictEqual(r.gateLayer.rows.find((x) => x.id === 'stall_quiet_hold').hit, false);
   });
-  check('F4 ★ 事故现场反证（FLAP人生 0x7955…7777 型）：低活跃票断流时价格丝毫未跌——修正前立即全清；修正后被过滤，价格明显下跌（≤−3%）才接受断流卖出', () => {
+  check('F4 ★ FLAP人生 0x7955…7777 型帧（低活跃票断流时价格丝毫未跌）：显式启用后——价格未跌被过滤、价格明显下跌（≤−3%）才接受断流卖出（⚠引擎 A/B：该门启用后在本集合为负，缺省关闭）', () => {
     const before = Legacy.judgeFactorSellFilter(CFG, mkF(lowF, { drawdownFromHighestSinceLastBuy: 1.9 }), STALL); // 修正前门链
-    const held = SGL.judgeSellGateLayer(CFG, mkF(lowF, { drawdownFromHighestSinceLastBuy: 1.9 }), STALL); // 价格 +1.9%（未跌）
-    const sold = SGL.judgeSellGateLayer(CFG, mkF(lowF, { drawdownFromHighestSinceLastBuy: -3.5 }), STALL); // 价格跌 3.5%
+    const held = SGL.judgeSellGateLayer(CFG, mkF(lowF, { drawdownFromHighestSinceLastBuy: 1.9 }), STALL, null, ON); // 价格 +1.9%（未跌）
+    const sold = SGL.judgeSellGateLayer(CFG, mkF(lowF, { drawdownFromHighestSinceLastBuy: -3.5 }), STALL, null, ON); // 价格跌 3.5%
     assert.strictEqual(before.blocked, false);
     assert.strictEqual(held.blocked, true);
     assert.strictEqual(held.rule, 'stall_quiet_hold');
