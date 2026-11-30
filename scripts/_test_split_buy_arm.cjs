@@ -149,13 +149,13 @@ console.log('C. 激活范围（wash 同款显式激活臂：allow 才拦）');
     const reg = R.getPointTypeRegistry ? R.getPointTypeRegistry() : (R.POINT_TYPES || R.registry || null);
     if (reg && typeof reg === 'object') {
         const pts = Array.isArray(reg) ? reg : Object.values(reg);
-        check('C5a 用户裁定：split_buy_mid 仅 steady_trend_climb 激活，其它类型激活集零命中',
+        check('C5a 用户裁定：split_buy_mid 仅 steady_trend_climb/suspected_weak_zhuang 激活，其它类型激活集零命中',
             () => {
                 for (const pt of pts) {
                     if (!pt || !pt.policy) continue;
                     const act = pt.policy.factorCheckArmActivate || [];
-                    if (pt.id === 'steady_trend_climb') {
-                        assert.ok(act.includes('split_buy_mid'), 'steady 必须激活');
+                    if (pt.id === 'steady_trend_climb' || pt.id === 'suspected_weak_zhuang') {
+                        assert.ok(act.includes('split_buy_mid'), 'steady/弱庄 必须激活');
                     } else {
                         assert.ok(!act.includes('split_buy_mid'), `类型 ${pt.id} 激活了 split_buy_mid（用户裁定禁止）`);
                     }

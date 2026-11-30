@@ -332,6 +332,10 @@ function buildFactorValuesForTimeSeries(factorResults) {
     // 时刻前 30s 成交额，卖出过滤门第七门「低活跃度断流过滤」判据源；锁存态不可离线重算，
     // 不落库即丢）；未锁存（手工买 / 重启恢复）→ null 不掩盖
     entryActTotalBnb30s: factorResults.entryActTotalBnb30s ?? null,
+    // T268 疑似弱庄币 latch（2026-11-30；买成交点 markEntryWeakZhuang 写一次——1/0；
+    // 时间触发卖腿条件与卖出过滤门 weak_zhuang_heat_hold 的 domain 键；锁存态不可
+    // 离线重算，不落库即丢）；未锁存（手工买 / 重启恢复）→ null 不掩盖
+    entryWeakZhuangShape: factorResults.entryWeakZhuangShape ?? null,
     // T117 信号源 t7 静默段三键（2026-11-05 买入策略整体调整）：FA 状态机不可离线
     // 重算（act* 先例），不落库即丢；quietSurgeSec=波持续秒数（fire 时刻值），
     // 旧 FA 无键 → null 不掩盖

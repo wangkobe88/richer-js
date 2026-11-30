@@ -3031,6 +3031,9 @@ class FourMemeWssTradingEngine extends AbstractTradingEngine {
         // T265 续二 低活跃度断流过滤门：锁存买入点位时刻（fire）前 30s 成交额（写一次）
         this._factorAggregator.markEntryActivity(token.token,
           signal.timestamp instanceof Date ? signal.timestamp.getTime() : Date.now());
+        // T268 疑似弱庄币：锁存买入成交信号 pointType 是否 suspected_weak_zhuang（写一次）
+        this._factorAggregator.markEntryWeakZhuang(token.token,
+          signal?.metadata?.pointType?.type === 'suspected_weak_zhuang');
 
         // 毕业竞态补卖（盘古案 2026-09-28，virtual）：graduation 事件先于买入到达时
         // _handleGraduation 因 status!=='bought' no-op，买入即断流冻结。买入成功点查

@@ -2693,6 +2693,23 @@ class FourMemeFactorAggregator extends EventEmitter {
         if (Number.isFinite(act30)) state._entryActTotalBnb30s = act30;
     }
 
+    /**
+     * T268 疑似弱庄币 latch（2026-11-30 用户裁定「把这一类代币从持续爬升中拆分出去，
+     * 作为疑似弱庄币」——卖侧消费：时间触发卖腿 + 卖出过滤门 weak_zhuang_heat_hold）：
+     * 锁存**买入成交信号**的 pointType 是否 suspected_weak_zhuang → 因子键
+     * entryWeakZhuangShape（1=弱庄 / 0=非弱庄）。写一次：首买定终身（与
+     * markBoughtByPointType/markEntryActivity 同构，clearBuyState 不重置）。**只有策略
+     * 买成交点调用**（两引擎同款）——手工买 / 重启恢复持仓不锁存 = null = 时间腿
+     * 不触发、门不生效（宁按旧行为也不拿残缺证据）。isWeak 非布尔 → no-op（不写脏值）。
+     */
+    markEntryWeakZhuang(tokenAddress, isWeak) {
+        const state = this._states.get(tokenAddress);
+        if (!state) return;
+        if (state._entryWeakZhuangShape != null) return; // 写一次
+        if (typeof isWeak !== 'boolean') return;
+        state._entryWeakZhuangShape = isWeak ? 1 : 0;
+    }
+
     setBuyState(tokenAddress, buyState, positionKey = 'default') {
         const state = this._states.get(tokenAddress);
         if (!state) return;
@@ -3038,6 +3055,10 @@ class FourMemeFactorAggregator extends EventEmitter {
         // （actTotalBnb30s，写一次——首买定终身；null=未锁存/非策略买路径）。卖出门层
         // stall_quiet_hold 按它判「买入前活跃度就很低」（markEntryActivity）
         _entryActTotalBnb30s: null,
+        // T268 疑似弱庄币原料：买入成交信号的 pointType 是否 suspected_weak_zhuang
+        // （写一次——首买定终身；null=未锁存/非策略买路径）。时间触发卖腿条件与
+        // 卖出过滤门 weak_zhuang_heat_hold 的 domain 键（markEntryWeakZhuang）
+        _entryWeakZhuangShape: null,
 
 
             // ── 回迁批 1 状态 ──
@@ -6110,6 +6131,9 @@ class FourMemeFactorAggregator extends EventEmitter {
             // 买入点位时刻前 30s 成交额（T265 续二 低活跃度断流过滤门判据源；写一次
             // markEntryActivity；null=未锁存=门层不生效——断流止损照常）
             entryActTotalBnb30s: state._entryActTotalBnb30s != null ? state._entryActTotalBnb30s : null,
+            // T268 疑似弱庄币 latch（写一次 markEntryWeakZhuang；1=买入信号点分类
+            // suspected_weak_zhuang / 0=非弱庄 / null=未锁存=时间腿不触发、门不生效）
+            entryWeakZhuangShape: state._entryWeakZhuangShape != null ? state._entryWeakZhuangShape : null,
             // GMGN 画像买家占比（2026-11-27 T240 做市臂「散户包场保护」原料）：
             // 全史买家中库内画像钱包数占比 %（wallet=sender||trader 同 K 组口径；
             // 名单空 Set=保护门全开恒 0；无买家=null——条件须带 IS NULL 臂 fail-open）。

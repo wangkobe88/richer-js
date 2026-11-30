@@ -558,6 +558,74 @@ const PACK_DEFINITION = {
         "maxWaitMs": 3000
       },
       "description": "T265 续二 下跌止损腿 F·短腿快确认（2026-11-30 用户看基线实验 0e30e845 逐票复盘后的反馈：「我觉得对于低市值代币，下跌腿可能 15 秒有点长」；「卖出信号发出偏晚，已经没垫背的才卖」——BOOMPIPI 0x3636…7777 / 김마니 0xaea8…7777 两张地板市值票：A 腿触发后 3tick 证据在成交稀疏票上凑不齐、60s 上限强制才卖在 −22%/−28%）：当前下跌腿自最近确认高点已持续 ≥5s ∧ 腿内跌幅 ≥15% → 全清——**与 A 腿同深度、只把腿龄 15s 缩到 5s**（用户原话说的是「15 秒有点长」=腿龄。首版把深度也降到 10%，引擎 A/B 否证：集合窗对「无 F」−0.31pt / −0.245 B〔变差 26 票 −1.55 B——10~15% 的浅回调里把后来的赢家提前卖了：TEMIR +0.376 → +0.093、不对劲 +0.202 → −0.028〕；改回 15% 后 +0.36pt / +0.284 B〔变好 30 票 +0.552 B / 变差 5 票 −0.268 B / 不变 355〕，修正臂对基线合计 +0.79pt）。去抖 1000ms·≥1tick·上限 3s（快窗——证据门卡的是 tick 数非冻结时间，T263 对拍结论）；冷却 10s。**追加在卖腿数组末尾**（T265 续二）：priority 1，同优先级内评估序=做市破位 → 下跌止损 A → B → F（引擎同优先级按数组序取首条成立腿）——A/B 成立时先评 A/B，F 只在 A/B 都不成立时顶上；排在 A/B 之前会让 F 在中等及以上市值被强下跌门每 10 秒拦一次、把 A 的确认窗清零（被拦=票级清 pending）。既有 9 腿位置 id 不变（v≤v78 实验信号页不漂移），本腿位置 id=sell_9_1。管辖=卖出过滤门「强下跌趋势」（类型 policy，不进包）：中等市值（强度线 15s·15%）与高/超高市值（30s·20%/30%）下本腿须够强才放行（腿龄不够=过滤，被拦=按腿冷却 10s，不挡 A/B）；低/地板市值不设强度线=放行（同深度早 10 秒确认）。条件含 fallLegSec → T257 签名豁免与 A/B 一致；null 语义同 A"
+    },
+    {
+      "id": "weakZhuangTime60",
+      "name": "弱庄时间评估-持仓1分钟",
+      "action": "sell",
+      "priority": 2,
+      "condition": "entryWeakZhuangShape == 1 AND realHoldDuration >= 60",
+      "cards": "all",
+      "maxExecutions": null,
+      "cooldownSec": 60,
+      "bypassDebounce": false,
+      "sellDebounce": {
+        "debounceMs": 1500,
+        "minTicks": 3,
+        "maxWaitMs": 60000
+      },
+      "description": "T268 弱庄时间触发腿 ①（2026-11-30 用户裁定「增加 上涨50%/持仓1分钟/持仓3分钟/持仓5分钟 的卖出触发信号，然后构建一个检测这种形态的门控，如果形态改变了，就保留，没有变化就卖掉」）：疑似弱庄币（买入成交信号分类 suspected_weak_zhuang，FA latch entryWeakZhuangShape==1 首买定终身）持仓满 60s → 触发卖出评估（全清）。触发是触发、过滤是过滤：管辖=卖出过滤门第九门「弱庄形态变热保持」（weak_zhuang_heat_hold）——触发时刻近 30s 成交 ≥0.19B=形态破了且热度持续（有人接力）→ 拦住保留；热度冷却/没破/幻觉破（一次性涌入砸完又冷）→ 放行卖出。每个时间触发点独立评估、无跨信号状态；被拦=按腿冷却 60s 重试（每 60s 一个评估机会）。priority 2=下跌止损 A/B/F（P1）之后、硬止损同优先级（数组序在后——−30 兜底先评）；断流止损/下跌止损/硬止损不经过本门（触发腿特例）。null 语义：entryWeakZhuangShape null（未锁存/手工买/重启恢复）或 realHoldDuration null → 恒 false 不触发（fail-closed 宁不评估不误卖）。去抖=默认确认窗 1500ms·3tick·60s（用户裁定「默认确认窗」）"
+    },
+    {
+      "id": "weakZhuangTime180",
+      "name": "弱庄时间评估-持仓3分钟",
+      "action": "sell",
+      "priority": 2,
+      "condition": "entryWeakZhuangShape == 1 AND realHoldDuration >= 180",
+      "cards": "all",
+      "maxExecutions": null,
+      "cooldownSec": 60,
+      "bypassDebounce": false,
+      "sellDebounce": {
+        "debounceMs": 1500,
+        "minTicks": 3,
+        "maxWaitMs": 60000
+      },
+      "description": "T268 弱庄时间触发腿 ②（2026-11-30 用户裁定「持仓3分钟」评估点）：判据/门控/冷却/去抖与持仓 1 分钟腿同款（详见 weakZhuangTime60）。3min 时点独立评估：1min 被 hold 的票在此重新看形态——幻觉破（热度又冷）则放行卖出；仍热继续 hold。与 ① 腿并存时同 priority 数组序评估（① 在前）"
+    },
+    {
+      "id": "weakZhuangTime300",
+      "name": "弱庄时间评估-持仓5分钟",
+      "action": "sell",
+      "priority": 2,
+      "condition": "entryWeakZhuangShape == 1 AND realHoldDuration >= 300",
+      "cards": "all",
+      "maxExecutions": null,
+      "cooldownSec": 60,
+      "bypassDebounce": false,
+      "sellDebounce": {
+        "debounceMs": 1500,
+        "minTicks": 3,
+        "maxWaitMs": 60000
+      },
+      "description": "T268 弱庄时间触发腿 ③（2026-11-30 用户裁定「持仓5分钟」评估点；「hold 只到某时点，之后交给常规卖腿」）：判据/门控/冷却/去抖与持仓 1 分钟腿同款（详见 weakZhuangTime60）。5min 是最后一个时间评估点——此后仍热的票交给常规卖腿体系（断流止损/下跌止损/硬止损/毕业卖/止盈）自然接管，时间腿不再介入（条件 realHoldDuration >= 300 恒真但冷却 60s 下每 60s 仍有评估——每次独立过门，形态冷了随时放行卖出）"
+    },
+    {
+      "id": "weakZhuangProfit50",
+      "name": "弱庄时间评估-上涨50%",
+      "action": "sell",
+      "priority": 2,
+      "condition": "entryWeakZhuangShape == 1 AND profitPercent >= 50",
+      "cards": "all",
+      "maxExecutions": null,
+      "cooldownSec": 60,
+      "bypassDebounce": false,
+      "sellDebounce": {
+        "debounceMs": 1500,
+        "minTicks": 3,
+        "maxWaitMs": 60000
+      },
+      "description": "T268 弱庄时间触发腿 ④（2026-11-30 用户裁定「上涨50%」评估点）：疑似弱庄币浮盈达 +50% → 触发卖出评估（全清）。判据/门控/冷却/去抖与持仓 1 分钟腿同款（详见 weakZhuangTime60）——浮盈 +50% 时若形态破了且热度持续（有人接力）→ hold 拿住（弱庄变热门的路径，如 0x9cfb +697%）；热度冷却/一次性涌入 → 放行落袋。profitPercent null（无锚）→ 恒 false fail-closed"
     }
   ],
   "modules": {

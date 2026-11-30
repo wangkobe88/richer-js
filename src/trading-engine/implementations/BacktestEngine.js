@@ -3215,6 +3215,9 @@ class BacktestEngine extends AbstractTradingEngine {
         // 的 fireTs 是重评 tick ≠ 原 fire → 取 resume.signalRegisteredAt（原信号登记时刻）
         this._factorAggregator.markEntryActivity(token.token,
           opts.resume && Number.isFinite(opts.resume.signalRegisteredAt) ? opts.resume.signalRegisteredAt : nowTs);
+        // T268 疑似弱庄币：锁存买入成交信号 pointType 是否 suspected_weak_zhuang（写一次）
+        this._factorAggregator.markEntryWeakZhuang(token.token,
+          signal?.metadata?.pointType?.type === 'suspected_weak_zhuang');
         // T189 burst 承接冷盘 arm（t0=虚拟成交时刻；回测无自己链上 tick → own 空）
         // T189b：sbw 未确认 burst 不 arm（资格判定见门链段注释）
         if (this._burstCooldown && t189SbwBurst) {
