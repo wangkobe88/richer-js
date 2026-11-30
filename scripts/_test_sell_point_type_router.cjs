@@ -70,9 +70,9 @@ console.log('A. 注册表形状');
     ok(byId.low_cap.policy !== byId.normal.policy, 'A8 低 / 地板 policy 是各自独立对象（防改一处连带）');
     ok(types.every((t) => !('recoveryHold' in t.policy) && !('pumpArmHold' in t.policy)),
         'A9 低位回涨门与泵失衡臂默认拦门五档全保留（用户裁定——不出现在任何档的 skip 里）');
-    ok(Object.keys(R.SELL_POLICY_VALUE_DOMAIN).sort().join(',') === 'famousHold,machineHold,pumpArmHold,recoveryHold,smartHold,stallQuietHold'
+    ok(Object.keys(R.SELL_POLICY_VALUE_DOMAIN).sort().join(',') === 'famousHold,machineHold,pumpArmHold,recoveryHold,smartHold,spikeExempt,stallQuietHold'
         && Object.values(R.SELL_POLICY_VALUE_DOMAIN).every((v) => v.length === 1 && v[0] === 'skip'),
-        'A10 policy 开关维度白名单=五门 + 第七门 stallQuietHold、仅 skip（对象维度 strongDowntrend / stallQuietHold 参数由 validatePolicyDims 单独校验）');
+        'A10 policy 开关维度白名单=五门 + 第七门 stallQuietHold + T269 spikeExempt、仅 skip（对象维度 strongDowntrend / stallQuietHold / activityHold 参数由 validatePolicyDims 单独校验）');
     ok(R.SELL_CAP_LINES.ultraCapBnb === 27 && R.SELL_CAP_LINES.highCapBnb === 13.4
         && R.SELL_CAP_LINES.midCapBnb === 8.1 && R.SELL_CAP_LINES.lowCapBnb === 6,
         'A11 五档市值线（BNB）= 27 / 13.4 / 8.1 / 6（2026-11-29 用户裁定）');
@@ -243,6 +243,30 @@ console.log('C. 实验级激活覆盖');
         && !('activityHold' in T().mid_cap.policy) && !('activityHold' in T().low_cap.policy)
         && SGL.resolveSellGateActivation(T().mid_cap.policy).activityHold === 'skip',
         'C35 ★ 第八门实验级覆盖（注册表缺省关闭）：{activityHold:{}}=全类型启用（缺键取门层缺省）；类型专属 skip 只关该档；分类产物带有效 policy（注册表对象不被改动）');
+
+    // ── T269（2026-11-30 用户两条裁定）：直线砸盘豁免线 dumpDropPct（第六门强度线可选键）+ 冲高落袋腿豁免开关 spikeExempt ──
+    const LINE_H = { minLegSec: 30, minDepthPct: 20 };
+    const pDump = R.resolveSellPointTypePolicyOverride({ high_cap: { strongDowntrend: { ...LINE_H, dumpDropPct: 25 } } });
+    ok(!!pDump && pDump.high_cap.strongDowntrend.minLegSec === 30 && pDump.high_cap.strongDowntrend.dumpDropPct === 25
+        && !('blockIfUptrend' in pDump.high_cap.strongDowntrend),
+        'C36 T269 dumpDropPct 合法（真数 >0 且 <100）：归一保留；blockIfUptrend 未写不凭空补键');
+    let dumpBad = 0;
+    for (const b of [0, -1, 100, 100.5, '25', null, true, [25]]) {
+        try { R.resolveSellPointTypePolicyOverride({ high_cap: { strongDowntrend: { ...LINE_H, dumpDropPct: b } } }); } catch (e) { if (/strongDowntrend 非法/.test(e.message)) dumpBad++; }
+    }
+    ok(dumpBad === 8, `C36b T269 dumpDropPct 非法形状（0 / 负数 / ≥100 / 字符串 / null / 布尔 / 数组）8 种一律 throw 拒启`, dumpBad);
+    throws(() => R.resolveSellPointTypePolicyOverride({ high_cap: { strongDowntrend: { ...LINE_H, dumpPct: 25 } } }), /strongDowntrend 非法/, 'C36c 强度线未知键仍拒（dumpDropPct 之外的键名不认）');
+    ok(R.effectiveSellPointTypePolicy(T().high_cap, pDump).strongDowntrend.dumpDropPct === 25
+        && !('dumpDropPct' in T().high_cap.policy.strongDowntrend),
+        'C36d ★ 缺省关闭：注册表现行强度线未写 dumpDropPct（直线砸盘豁免不生效）；实验级覆盖写在线上才启用');
+    const pSpike = R.resolveSellPointTypePolicyOverride({ '*': { spikeExempt: 'active' } });
+    ok(!!pSpike && pSpike['*'].spikeExempt === 'active'
+        && R.effectiveSellPointTypePolicy(T().mid_cap, pSpike).spikeExempt === 'active'
+        && !('spikeExempt' in T().mid_cap.policy),
+        'C37 T269 spikeExempt：active 合法并随实验级覆盖进有效 policy；注册表五档皆未列=缺省关闭（冲高落袋腿照常受在场门拦）');
+    ok(R.resolveSellPointTypePolicyOverride({ '*': { spikeExempt: 'skip' } })['*'].spikeExempt === 'skip', 'C37b spikeExempt skip 合法（显式关）');
+    throws(() => R.resolveSellPointTypePolicyOverride({ '*': { spikeExempt: 'on' } }), /spikeExempt 非法值 "on"/, 'C37c spikeExempt 值域外 → throw');
+    throws(() => R.resolveSellPointTypePolicyOverride({ '*': { spikeExempt: true } }), /spikeExempt 非法值/, 'C37d spikeExempt 非字符串 → throw');
 }
 
 // ── D. 启动防线 ──────────────────────────────────────────────────────────────

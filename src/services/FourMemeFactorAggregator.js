@@ -121,6 +121,12 @@ const CHG_LONG_TREND_WINDOW_MS = 300 * 1000;
 // 上涨」=回调 −23.5% 后 +8.7% 缓爬段——10% 阈值首摆不确认恒判下跌腿，5% 识别为
 // 38s 上涨腿与用户视角吻合）
 const TREND_SWING_PCT = 5;
+// T269 直线砸盘窗（2026-11-30 用户裁定「作弊倾向的直线砸盘，不要被强下跌趋势门过滤」；案源 牛牛 0x115f…7777：
+// 一笔 1.27B 卖单把价格从 +62.5% 砸到 +18.2%）：当前下跌腿内**任意 ≤本窗**的窗口上的最大跌幅 %——FA `fallLegMaxDrop3sPct`
+// （腿级锁存：腿内出现过直线砸盘，不随腿龄增长消失；卖出过滤门第六门 strong_downtrend_hold 的豁免判据源）。
+// 按「腿内任意窗口」而不是「自腿起点起算的固定窗」：牛牛那笔砸单出现在腿起点（一个 +63.7% 的小买单）之后 8 秒——
+// 自起点起算的 3 秒窗看不到它
+const FALL_DUMP_WINDOW_MS = 3000;
 // T253 对倒钱包写点尘门（2026-11-28 用户裁定「≥0.02B wash≥4」：单笔 ≥0.02B 才记方向——小额边角去噪）
 const WASH_TICK_MIN_BNB = 0.02;
 // T249 有交易块窗键族（2026-11-28 用户裁定「要看买点之前有交易的 10 个块增长情况……不能只看时间」）：
@@ -4226,6 +4232,32 @@ class FourMemeFactorAggregator extends EventEmitter {
     _trendCognitionFactors(state, now) {
         const arr = state._relPriceTrend;
         const sw = _trendSwingsOf(arr);
+        // T269 直线砸盘：当前下跌腿内任意 ≤FALL_DUMP_WINDOW_MS 的窗口上的最大跌幅 %——腿内每个点取「其后窗内最低价」
+        // （右往左单调双端队列=滑动窗口最小值，O(n)；窗含端点：ts 差 ≤ 窗）。只增不减=腿级锁存：腿内出现过直线砸盘，
+        // 之后腿龄增长、确认窗（中等市值 8 秒）后重评仍成立。无后续点=0 有证据零值（有腿就有值）
+        const fallMaxDropWithin = (startTs) => {
+            let lo = arr.length;
+            while (lo > 0 && arr[lo - 1].ts >= startTs) lo--;
+            const n = arr.length - lo;
+            if (n <= 0) return null;
+            // 单调双端队列（滑动窗口最小值的「右往左」镜像）：队首=时间上最远（最先出窗）且价格最低，队尾=时间上最近（刚进窗）；
+            // 价格从前到后递增。当前点 i 进窗时：先让出窗的点从队首出，再把它之后窗内最低价（=队首）与它比，最后从队尾弹掉
+            // 被它支配的旧点（出窗更早 ∧ 价格更高——这些点对之后的窗口再也不可能是最低价），自己入队尾
+            const dq = [];
+            let maxDrop = 0;
+            for (let i = n - 1; i >= 0; i--) {
+                const pi = arr[lo + i];
+                while (dq.length && arr[lo + dq[0]].ts - pi.ts > FALL_DUMP_WINDOW_MS) dq.shift(); // 出窗（最远）
+                const minP = dq.length ? arr[lo + dq[0]].price : pi.price; // 当前点之后窗内最低价（窗含端点：ts 差 ≤ 窗）
+                if (pi.price > 0) {
+                    const d = (1 - minP / pi.price) * 100;
+                    if (d > maxDrop) maxDrop = d;
+                }
+                while (dq.length && arr[lo + dq[dq.length - 1]].price >= pi.price) dq.pop(); // 被当前点支配
+                dq.push(i);
+            }
+            return parseFloat(maxDrop.toFixed(2));
+        };
         const out = {
             riseLegSec: null,
             surgeStartSec: null,
@@ -4241,6 +4273,8 @@ class FourMemeFactorAggregator extends EventEmitter {
             // 当前下跌腿自最近确认高点累计跌幅 %（正数；无腿=null 缺证据 fail-closed）
             fallLegSec: null,
             fallLegDepthPct: null,
+            // T269 直线砸盘：当前下跌腿内任意 3 秒窗口的最大跌幅 %（腿级锁存；无下跌腿=null）
+            fallLegMaxDrop3sPct: null,
             // T259b 空窗分界形状四键（2026-11-29 用户裁定「落 45s/75%/1.5×」）：
             // 腿内最大块间空窗秒/占腿时长%/空窗前段买额/后段买额（块<2 → 前两键
             // null fail-closed；前后买额 0 有证据零值）
@@ -4277,6 +4311,7 @@ class FourMemeFactorAggregator extends EventEmitter {
                 if (maxP.price > 0 && lastP.price < maxP.price) {
                     out.fallLegDepthPct = parseFloat(((1 - lastP.price / maxP.price) * 100).toFixed(2));
                 }
+                out.fallLegMaxDrop3sPct = fallMaxDropWithin(maxP.ts); // T269：整体下跌的早期腿起点=序列最高点，同款口径
                 return out;
             }
             let minP = arr[0];
@@ -4346,6 +4381,7 @@ class FourMemeFactorAggregator extends EventEmitter {
                 if (fallStart.price > 0 && lastP.price < fallStart.price) {
                     out.fallLegDepthPct = parseFloat(((1 - lastP.price / fallStart.price) * 100).toFixed(2));
                 }
+                out.fallLegMaxDrop3sPct = fallMaxDropWithin(fallStart.ts); // T269 直线砸盘（腿级锁存）
             }
         }
         // surgeStartSec：最近拉升段起点距今秒数（2026-11-28 用户语义校准——「腿」=
@@ -6015,6 +6051,7 @@ class FourMemeFactorAggregator extends EventEmitter {
             riseLegSec: trendCog.riseLegSec,
             fallLegSec: trendCog.fallLegSec,
             fallLegDepthPct: trendCog.fallLegDepthPct,
+            fallLegMaxDrop3sPct: trendCog.fallLegMaxDrop3sPct, // T269 直线砸盘（腿内任意 3 秒窗口最大跌幅；第六门豁免判据源）
             surgeStartSec: trendCog.surgeStartSec,
             riseLegAmplPct: trendCog.riseLegAmplPct,
             riseConcentrationPct: trendCog.riseConcentrationPct,

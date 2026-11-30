@@ -813,6 +813,9 @@ function scenarioFactorKeys(FA, baselineKeys) {
         'splitBuyBnb90', 'splitBuyWallets90', 'splitBuySharePct90',
         // T257 下跌趋势认知两键（上涨腿镜像；卖腿「趋势丧失全清」原料）
         'fallLegSec', 'fallLegDepthPct',
+        // T269 直线砸盘（2026-11-30）：下跌腿自确认高点起 3s 内最大跌幅——卖出过滤门第六门豁免判据源
+        // （_test_uptrend_cognition_factors E 段）；T268 弱庄锁存键 entryWeakZhuangShape 落键时未同步本白名单——一并补登
+        'fallLegMaxDrop3sPct', 'entryWeakZhuangShape',
         // T259b 空窗分界形状五键（2026-11-29 用户三步裁定「45s/75%/1.5×」——
         // 腿内最大块间空窗/占比/空窗前段买额/后段买额/前后买额比）
         'legMaxGapSec', 'legGapRatioPct', 'legPreGapBuyBnb', 'legPostGapBuyBnb', 'legPrePostBuyRatioPct',

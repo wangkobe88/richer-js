@@ -95,10 +95,14 @@ function sellCapUsdNote(bnb) {
  *  - 开关维度（famousHold/smartHold/machineHold/recoveryHold/pumpArmHold/stallQuietHold）：值 'skip'=本类型
  *    不激活该门；未列出 = 激活（实验级覆盖另可写 'active' 显式取消注册表的 skip）。改值域此处+头注同步。
  *  - 对象维度（在场=激活、缺席=不激活；形状由 validatePolicyDims 单独校验，不进开关值域）：
- *      strongDowntrend {minLegSec>0, minDepthPct>0[, blockIfUptrend:布尔]}   第六门「强下跌趋势」本类型强度线
+ *      strongDowntrend {minLegSec>0, minDepthPct>0[, blockIfUptrend:布尔][, dumpDropPct>0且<100]}
+ *                      第六门「强下跌趋势」本类型强度线；dumpDropPct=T269 直线砸盘豁免（腿内任意 3 秒跌幅 ≥ 此值 → 不过滤；
+ *                      未写=不豁免，缺省关闭）
  *      stallQuietHold  {lowActBnb30s?, maxDrawdownPct?, mode?, extendIdleSec?}   第七门「低活跃度断流过滤」
  *                      本类型参数（缺键取 STALL_QUIET_HOLD_DEFAULTS）——**对象维度缺席 = 不激活**（与
  *                      strongDowntrend 同款：该门 A/B 否证，缺省关闭；启用须显式写参数）
+ *      spikeExempt     'active' | 'skip'   T269 冲高落袋腿豁免在场门（'active'=famous/聪明钱/机器三在场门不拦尖刺上涨 1 卡腿；
+ *                      'skip' / 未列=缺省关闭，照常受拦）——开关维度，不是门（不出现在类型卡门 chips 里）
  *      activityHold    {minActBnb30s?, maxLossPct?}   第八门「活跃度尚在不小亏离场」本类型参数（缺键取
  *                      ACTIVITY_HOLD_DEFAULTS）——对象维度缺席 = 不激活（**缺省关闭**，五档皆未列；续三 A/B 否证） */
 const SELL_POLICY_VALUE_DOMAIN = {
@@ -108,6 +112,8 @@ const SELL_POLICY_VALUE_DOMAIN = {
     recoveryHold: ['skip'],
     pumpArmHold: ['skip'],
     stallQuietHold: ['skip'],
+    // T269：'active'=冲高落袋腿（尖刺上涨 1 卡）不受 famous/聪明钱/机器在场门拦；'skip'/未列=照常受拦（缺省关闭）
+    spikeExempt: ['skip'],
 };
 
 /** 第六门「强下跌趋势」各类型强度线（T265 续起；T265 续二 2026-11-30 用户反馈后中等市值补线——待用户按回测数据逐档调整）：
@@ -259,11 +265,17 @@ function validatePolicyDims(dims, where) {
             if (!v || typeof v !== 'object' || Array.isArray(v)
                 || !(typeof v.minLegSec === 'number' && Number.isFinite(v.minLegSec) && v.minLegSec > 0)
                 || !(typeof v.minDepthPct === 'number' && Number.isFinite(v.minDepthPct) && v.minDepthPct > 0)
-                || Object.keys(v).some((k) => !['minLegSec', 'minDepthPct', 'blockIfUptrend'].includes(k))
-                || (v.blockIfUptrend !== undefined && typeof v.blockIfUptrend !== 'boolean')) {
-                throw new Error(`[sellPointType] ${where}.strongDowntrend 非法：须为 {minLegSec>0, minDepthPct>0[, blockIfUptrend:布尔]} 或 'skip'，实际 ${JSON.stringify(v)}`);
+                || Object.keys(v).some((k) => !['minLegSec', 'minDepthPct', 'blockIfUptrend', 'dumpDropPct'].includes(k))
+                || (v.blockIfUptrend !== undefined && typeof v.blockIfUptrend !== 'boolean')
+                // T269 直线砸盘豁免线：真数 >0 且 <100（0/负数=静默关闭、≥100=恒不豁免——都拒启）
+                || (v.dumpDropPct !== undefined && !(typeof v.dumpDropPct === 'number' && Number.isFinite(v.dumpDropPct) && v.dumpDropPct > 0 && v.dumpDropPct < 100))) {
+                throw new Error(`[sellPointType] ${where}.strongDowntrend 非法：须为 {minLegSec>0, minDepthPct>0[, blockIfUptrend:布尔][, dumpDropPct>0且<100]} 或 'skip'，实际 ${JSON.stringify(v)}`);
             }
-            out[dim] = { minLegSec: v.minLegSec, minDepthPct: v.minDepthPct, ...(v.blockIfUptrend !== undefined ? { blockIfUptrend: v.blockIfUptrend } : {}) };
+            out[dim] = {
+                minLegSec: v.minLegSec, minDepthPct: v.minDepthPct,
+                ...(v.blockIfUptrend !== undefined ? { blockIfUptrend: v.blockIfUptrend } : {}),
+                ...(v.dumpDropPct !== undefined ? { dumpDropPct: v.dumpDropPct } : {}),
+            };
             continue;
         }
         if (dim === 'activityHold') {

@@ -54,6 +54,11 @@ const SETS = {
       actmid2: { id: null, family: 'v79', label: '复拍：显式只开中等市值——应与 actmid 逐笔相同' },
       actall2: { id: null, family: 'v79', label: '复拍：全类型启用——应与 actall 逐笔相同' },
       actall3: { id: null, family: 'v79', label: '复拍：全类型启用第三次跑（跑间抖动定性）' },
+      // T269（2026-11-30 用户逐票复盘两条裁定）：driver scripts/tmp-t269-ab-run.sh，日志 logs/t269-ab-driver.log；基底=主包当前版
+      t269base: { id: null, family: 'v79', label: 'T269 同代码基线（主包当前版；两条豁免缺省关闭）' },
+      t269dump25: { id: null, family: 'v79', label: '★ 直线砸盘腿不过强下跌趋势门（dumpDropPct 25）' },
+      t269spkex: { id: null, family: 'v79', label: '★ 尖刺上涨腿不受在场门拦（spikeExempt active；腿条件不变）' },
+      t269spkex2: { id: null, family: 'v79', label: '尖刺腿加 10 秒快速高拉 OR 臂 + 不受在场门拦' },
     },
     pairs: [['v77n', 'v77o', '引擎/代码改动的影响（v77 腿不变）'], ['v78', 'v77n', '卖出体系重整（同代码，只差卖腿）★'], ['v78', 'v77o', '改前 → 改后（用户实际经历的总体差）'],
       ['nodt', 'v78', '去掉两条下跌止损 A+B（负值=下跌止损合计净正贡献）'], ['dtls', 'v78', '下跌止损只在亏损时触发（候选修正①）'], ['dtgd', 'v78', '临近毕业（进度≥60%）豁免回撤止损（候选修正②）'],
@@ -84,6 +89,10 @@ const SETS = {
       ['actall2', 'actall', '缺省改关后复拍：全类型启用 vs 首拍——应逐笔相同'],
       ['actall3', 'actall', '全类型启用第三次跑 vs 首拍（同配置多跑的回测抖动定性）'],
       ['actall3', 'actall2', '全类型启用第三次跑 vs 第二次跑'],
+      ['t269dump25', 't269base', '★ T269 直线砸盘腿豁免的增量（同代码同包，只差三档强度线的 dumpDropPct）'],
+      ['t269spkex', 't269base', '★ T269 冲高落袋腿不受在场门拦的增量（同代码同包，只差 spikeExempt）'],
+      ['t269spkex2', 't269spkex', 'T269 再加 10 秒快速高拉 OR 臂的增量（只差对拍包）'],
+      ['t269spkex2', 't269base', 'T269 冲高落袋（豁免 + 快速高拉臂）合计 vs 同代码基线'],
     ],
   },
   w1003: {
@@ -119,7 +128,8 @@ const STOP_LEGS = {
   v77: ['下跌趋势确认', '硬止损', '-25全清', '-35全清', '高浮盈保护'],
 };
 const GATE_LABEL = { pump_arm_hold: '泵失衡臂', famous_hold: 'famous在场', smart_hold: '聪明钱在场', machine_hold: '机器吸筹', recovery_hold: '低位回涨',
-  strong_downtrend_hold: '强下跌趋势', stall_quiet_hold: '低活跃度断流过滤', activity_hold: '活跃度尚在不小亏离场' };
+  strong_downtrend_hold: '强下跌趋势', stall_quiet_hold: '低活跃度断流过滤', activity_hold: '活跃度尚在不小亏离场',
+  weak_zhuang_heat_hold: '弱庄形态变热保持' };
 const SPT_LABEL = { ultra_cap: '超高市值', high_cap: '高市值', mid_cap: '中等市值', low_cap: '低市值', normal: '地板市值' };
 
 const argv = process.argv.slice(2);

@@ -2618,14 +2618,18 @@ class AbstractTradingEngine extends ITradingEngine {
     const { SELL_GATE_LAYER_VERSION } = require('./sell-gate-layer');
     assertSellPointTypesValid(new (require('../../services/FourMemeFactorAggregator'))({}).getFactorKeys());
     const _spPolicyNote = (p) => {
-      const skip = Object.keys(p).filter((k) => p[k] === 'skip');
-      const strong = p.strongDowntrend && p.strongDowntrend !== 'skip' ? `强下跌线 ${p.strongDowntrend.minLegSec}s·${p.strongDowntrend.minDepthPct}%${p.strongDowntrend.blockIfUptrend === true ? '+短线涨不卖' : ''}` : '';
+      // T269：spikeExempt 是豁免开关不是门——'skip'（=不豁免）不进「不拦」清单，'active' 单独打一句
+      const skip = Object.keys(p).filter((k) => p[k] === 'skip' && k !== 'spikeExempt');
+      const sd = p.strongDowntrend && p.strongDowntrend !== 'skip' ? p.strongDowntrend : null;
+      const strong = sd ? `强下跌线 ${sd.minLegSec}s·${sd.minDepthPct}%${sd.blockIfUptrend === true ? '+短线涨不卖' : ''}${sd.dumpDropPct !== undefined ? `+直线砸盘（腿内3秒跌≥${sd.dumpDropPct}%）不过滤` : ''}` : '';
+      // T269：冲高落袋腿（尖刺上涨 1 卡）不受在场门拦——缺省关闭，显式 'active' 才打
+      const spikeEx = p.spikeExempt === 'active' ? '冲高落袋腿不受在场门拦' : '';
       const quiet = p.stallQuietHold && p.stallQuietHold !== 'skip' ? `断流过滤 ${JSON.stringify(p.stallQuietHold)}` : '断流过滤关'; // 缺省关闭：缺席或 'skip'
       // T265 续三：第八门「活跃度尚在不小亏离场」（对象维度，缺省关闭——五档皆未列，续三 A/B 否证；启用才打）。
       // 实验级覆盖可只给部分键（如 {"*":{"activityHold":{}}}）——缺键取缺省后再打（首版直接读 p.activityHold.minActBnb30s 会打出 undefined）
       const actHoldOn = p.activityHold && p.activityHold !== 'skip' ? { ...ACTIVITY_HOLD_DEFAULTS, ...p.activityHold } : null;
       const actHold = actHoldOn ? `活跃度尚在不小亏离场（30s 成交≥${actHoldOn.minActBnb30s}B ∧ 浮盈 −${actHoldOn.maxLossPct}%~0 时拦）` : '';
-      return [skip.length ? `不拦 ${skip.join('/')}` : '在场门全拦', strong, quiet, actHold].filter(Boolean).join('；');
+      return [skip.length ? `不拦 ${skip.join('/')}` : '在场门全拦', strong, quiet, actHold, spikeEx].filter(Boolean).join('；');
     };
     // T265 续二：逐类型打**有效** policy（注册表 ∪ 实验级覆盖）——部署核对锚一眼看准本实验实际生效的门控
     const sellPtLine = SELL_POINT_TYPES

@@ -23,6 +23,8 @@
  *   C. 回调族：从无回调 0 值 / 三跌腿计数与最深 / 起点 vs 首价三态 / switchN 300s 窗
  *   D. 密度键：0.0499 null / 0.05 出值 / 零独立钱包 0 与 null 分形 / defer 乱序
  *   E. 探针+快照+源码口径（TREND_SWING_PCT=5 / 禁 Date.now / 白名单 ?? null）
+ *   F.(文件内 E) T269 fallLegMaxDrop3sPct：直线砸盘=下跌腿自确认高点起 3s 内最大跌幅——一笔砸出 / 腿级锁存 / 慢跌 /
+ *      窗外跌幅不算 / 腿未满窗 / 无腿 null / dir=0 早期下跌 / 探针+快照+源码口径
  *
  * 用法：node scripts/_test_uptrend_cognition_factors.cjs
  */
@@ -349,6 +351,160 @@ console.log('D. T257 下跌趋势两键（上涨腿镜像；TREND_SWING_PCT=5）
         const snap = FactorBuilder.buildFactorValuesForTimeSeries({});
         assert.strictEqual(snap.fallLegSec, null);
         assert.strictEqual(snap.fallLegDepthPct, null);
+    }
+}
+
+console.log('E. T269 fallLegMaxDrop3sPct（直线砸盘：当前下跌腿内任意 3 秒窗口的最大跌幅 %；腿级锁存）');
+{
+    const d3 = (f) => f.fallLegMaxDrop3sPct;
+    // E1 直线砸盘：高点 120（+2s）→ 3s 后一笔砸到 87（牛牛 0x115f…7777 形状：一笔 1.27B 卖单 3 秒砸掉 1/3）
+    {
+        const fa = newFA();
+        feedPrice(fa, [[T0, P(100)], [T0 + 1000, P(110)], [T0 + 2000, P(120)], [T0 + 5000, P(87)]]);
+        const f = fa.buildFactorMap('0xtoken', T0 + 6000);
+        check('E1 ★ 直线砸盘：高点后 3s 内一笔砸出 (1−87/120)×100=27.5 → fallLegMaxDrop3sPct=27.5（=腿内跌幅；腿龄 4.0）', () => {
+            assert.strictEqual(f.fallLegSec, 4);
+            assert.strictEqual(f.fallLegDepthPct, 27.5);
+            assert.strictEqual(d3(f), 27.5);
+        });
+        // E2 锁存：之后 10 秒继续跌到 80（腿内跌幅涨到 33.33）→ 3s 跌幅仍是 27.5
+        feedPrice(fa, [[T0 + 15000, P(80)]]);
+        const f2 = fa.buildFactorMap('0xtoken', T0 + 16000);
+        check('E2 ★ 腿级锁存：腿龄 14s、腿内跌幅 33.33 → fallLegMaxDrop3sPct 仍 27.5（3 秒内砸出的跌幅不随腿龄增长；第六门 8 秒确认窗后重评仍认得这条腿是直线砸出来的）', () => {
+            assert.strictEqual(f2.fallLegSec, 14);
+            assert.strictEqual(f2.fallLegDepthPct, 33.33);
+            assert.strictEqual(d3(f2), 27.5);
+        });
+    }
+    // E3 慢跌：高点后每秒跌一点（3s 内只跌 5.83）
+    {
+        const fa = newFA();
+        // ⚠zigzag 细节（detectSwings：dir=0 下首个「非新高非新低」的点会先确认前一个低点并把 ext 重置成当前点）：
+        //   +3s 的 118 确认了 T0 的低点 100、ext=118——上涨腿的高点从此按 118 算（120 被让位）；此后逐点缓跌到 112 才确认高点
+        feedPrice(fa, [[T0, P(100)], [T0 + 1000, P(110)], [T0 + 2000, P(120)], [T0 + 3000, P(118)], [T0 + 4000, P(116)], [T0 + 5000, P(112)]]);
+        const f = fa.buildFactorMap('0xtoken', T0 + 6000);
+        check('E3 慢跌：确认高点 118（+3s）后每秒跌一点，窗内最低 112 → 腿内跌幅 5.08、fallLegMaxDrop3sPct=5.08（不算直线砸盘）', () => {
+            assert.strictEqual(f.fallLegSec, 3);
+            assert.strictEqual(f.fallLegDepthPct, 5.08);
+            assert.strictEqual(d3(f), 5.08);
+        });
+    }
+    // E4 窗外的跌幅不算：高点 120（+2s）→ 3s 窗内无后续点 → +6s 才跌到 112
+    {
+        const fa = newFA();
+        feedPrice(fa, [[T0, P(100)], [T0 + 1000, P(110)], [T0 + 2000, P(120)], [T0 + 6000, P(112)]]);
+        const f = fa.buildFactorMap('0xtoken', T0 + 7000);
+        check('E4 跌幅发生在 3s 窗之外：腿内跌幅 6.67、fallLegMaxDrop3sPct=0（有证据零值——窗内只有起点自身）', () => {
+            assert.strictEqual(f.fallLegDepthPct, 6.67);
+            assert.strictEqual(d3(f), 0);
+        });
+    }
+    // E5 腿未满窗：到目前为止的跌幅（窗内再跌会更新）
+    {
+        const fa = newFA();
+        feedPrice(fa, [[T0, P(100)], [T0 + 1000, P(110)], [T0 + 2000, P(120)], [T0 + 4000, P(110)]]);
+        const f = fa.buildFactorMap('0xtoken', T0 + 4500);
+        check('E5 腿未满 3s 窗：fallLegMaxDrop3sPct=到目前为止的跌幅 8.33（窗未走完，只增不减）', () => {
+            assert.strictEqual(d3(f), 8.33);
+            assert.strictEqual(f.fallLegSec, 2.5);
+        });
+        feedPrice(fa, [[T0 + 5000, P(90)]]);
+        const f2 = fa.buildFactorMap('0xtoken', T0 + 5500);
+        // E5b：腿起点是确认高点 120（+2s）——90 出现在 +5s，相距恰 3 秒（窗含端点）→ (1−90/120)×100=25
+        check('E5b 腿内再跌（120→90 相距恰 3 秒：窗含上界端点）→ 更新为 25（只增不减）', () => {
+            assert.strictEqual(d3(f2), 25);
+        });
+    }
+    // E6 上涨腿 / 无下跌腿：null（缺证据 fail-closed——不算直线砸盘）
+    {
+        const fa = newFA();
+        feedPrice(fa, [[T0, P(100)], [T0 + 1000, P(95)], [T0 + 2000, P(90)], [T0 + 3000, P(96)], [T0 + 4000, P(105)]]);
+        const f = fa.buildFactorMap('0xtoken', T0 + 5000);
+        check('E6 上涨腿中：fallLegSec=0、fallLegMaxDrop3sPct=null（无下跌腿）', () => {
+            assert.strictEqual(f.fallLegSec, 0);
+            assert.strictEqual(d3(f), null);
+        });
+        const fa2 = newFA();
+        feedPrice(fa2, [[T0, P(100)], [T0 + 1000, P(105)], [T0 + 2000, P(110)]]);
+        check('E6b 未定向整体上涨（无下跌证据）：null', () => assert.strictEqual(d3(fa2.buildFactorMap('0xtoken', T0 + 3000)), null));
+    }
+    // E7 未定向整体下跌（单调跌、无摆动点）：起点=序列最高点（首点）→ 窗内最低 70 → 30
+    {
+        const fa = newFA();
+        feedPrice(fa, [[T0, P(100)], [T0 + 1000, P(80)], [T0 + 2000, P(70)]]);
+        const f = fa.buildFactorMap('0xtoken', T0 + 3000);
+        check('E7 dir=0 整体下跌：起点=首点（最高）→ 腿内跌幅 30、fallLegMaxDrop3sPct=30（早期下跌腿同款口径）', () => {
+            assert.strictEqual(f.fallLegDepthPct, 30);
+            assert.strictEqual(d3(f), 30);
+        });
+    }
+    // E7b ★ 牛牛形状：腿起点是一个小高点，8 秒后一笔砸单才来——「自腿起点起算的固定 3 秒窗」看不到，「腿内任意 3 秒窗口」看得到
+    {
+        const fa = newFA();
+        // 118（+3s，确认低点后 ext=118）→ 117（+4s）→ 117.5（+7.5s）→ 85（+10s：一笔砸掉 27.66%，距上一个点 2.5 秒）
+        feedPrice(fa, [[T0, P(100)], [T0 + 1000, P(110)], [T0 + 2000, P(120)], [T0 + 3000, P(118)], [T0 + 4000, P(117)], [T0 + 7500, P(117.5)], [T0 + 10000, P(85)]]);
+        const f = fa.buildFactorMap('0xtoken', T0 + 11000);
+        check('E7b ★ 牛牛 0x115f…7777 形状：腿起点（+3s）后 7 秒才出现的那笔直线砸盘——fallLegMaxDrop3sPct=27.66（117.5→85，相距 2.5 秒）；腿龄 8、腿内跌幅 27.97', () => {
+            assert.strictEqual(f.fallLegSec, 8);
+            assert.strictEqual(f.fallLegDepthPct, 27.97);
+            assert.strictEqual(d3(f), 27.66);
+        });
+    }
+    // E7c 暴力对拍：随机价格序列上，滑动窗口最小值实现 ≡ 朴素 O(n²)「腿内任意 ≤3s 窗口最大跌幅」（腿起点取 detectSwings 同款）
+    {
+        const { detectSwings } = require(path.join(ROOT, 'src/market-analysis/buy-point-snapshot.js'));
+        let seed = 269; const r = () => { seed = (seed * 1664525 + 1013904223) >>> 0; return seed / 4294967296; };
+        let checked = 0; let mism = null; let legs = 0;
+        for (let t = 0; t < 300 && !mism; t++) {
+            const seq = []; let ts = T0; let price = P(100);
+            const n = 3 + Math.floor(r() * 40);
+            for (let i = 0; i < n; i++) {
+                ts += 500 + Math.floor(r() * 3000);
+                if (r() < 0.06) price = price * (1 - 0.25 - r() * 0.15); // 偶发直线砸盘
+                else price = price * (1 + (r() - 0.5) * 0.08);
+                seq.push([ts, price]);
+            }
+            const fa = newFA(); feedPrice(fa, seq);
+            const f = fa.buildFactorMap('0xtoken', seq[seq.length - 1][0] + 1);
+            const rel = seq.map(([tts, p]) => ({ dt: tts, priceBnb: p }));
+            const sw = detectSwings(rel, 5);
+            let startTs = null;
+            if (sw.lastDir === -1) startTs = sw.points[sw.points.length - 1].dt;
+            else if (sw.lastDir === 0 && !(rel[rel.length - 1].priceBnb > rel[0].priceBnb)) {
+                let mx = rel[0]; for (const q of rel) if (q.priceBnb > mx.priceBnb) mx = q;
+                startTs = mx.dt;
+            }
+            if (startTs === null) { if (d3(f) !== null && !(sw.lastDir === 0)) mism = { t, got: d3(f), sw: sw.lastDir }; continue; }
+            legs++;
+            const legPts = rel.filter((q) => q.dt >= startTs);
+            let naive = 0;
+            for (let i = 0; i < legPts.length; i++) for (let j = i + 1; j < legPts.length && legPts[j].dt - legPts[i].dt <= 3000; j++) {
+                const d = (1 - legPts[j].priceBnb / legPts[i].priceBnb) * 100; if (d > naive) naive = d;
+            }
+            const got = d3(f);
+            if (!(typeof got === 'number') || Math.abs(got - naive) > 0.011) mism = { t, got, naive: Number(naive.toFixed(2)), startTs: startTs - T0, n: seq.length };
+            checked++;
+        }
+        check(`E7c 暴力对拍：${checked} 条随机序列（含直线砸盘；其中 ${legs} 条处于下跌腿）——滑动窗口最小值实现 ≡ 朴素 O(n²)（容差 0.011=四舍五入）${mism ? '：' + JSON.stringify(mism) : ''}`,
+            () => assert.strictEqual(mism, null));
+    }
+    // E8 探针 + FactorBuilder 快照白名单 + 源码口径（禁 Date.now / 窗常量 3s）
+    {
+        const fa = newFA();
+        const keys = fa.getFactorKeys();
+        check('E8 探针含 fallLegMaxDrop3sPct（条件三防线自动认得）', () => assert.ok(keys.has('fallLegMaxDrop3sPct')));
+        const snap = FactorBuilder.buildFactorValuesForTimeSeries({});
+        check('E8b FactorBuilder 快照白名单透传：缺证据 → null（不是 undefined）', () => {
+            assert.strictEqual(snap.fallLegMaxDrop3sPct, null);
+            assert.ok('fallLegMaxDrop3sPct' in snap);
+        });
+        const src = fs.readFileSync(path.join(ROOT, 'src/services/FourMemeFactorAggregator.js'), 'utf8');
+        const body = src.slice(src.indexOf('_trendCognitionFactors(state, now) {'), src.indexOf('_trendCognitionFactors(state, now) {') + 22000);
+        check('E8c 源码口径：窗常量 FALL_DUMP_WINDOW_MS=3000；_trendCognitionFactors 段内无 Date.now（回测 as-of 由 now 传入）', () => {
+            assert.ok(/const FALL_DUMP_WINDOW_MS = 3000;/.test(src));
+            assert.ok(!/Date\.now\s*\(/.test(body));
+            assert.strictEqual(fa.FALL_DUMP_WINDOW_MS, undefined); // 模块级常量，不挂实例
+        });
     }
 }
 

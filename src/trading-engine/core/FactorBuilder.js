@@ -123,6 +123,8 @@ function buildFactorValuesForTimeSeries(factorResults) {
     // T257 下跌趋势认知两键（上涨腿镜像；卖腿「趋势丧失全清」原料）
     fallLegSec: factorResults.fallLegSec ?? null,
     fallLegDepthPct: factorResults.fallLegDepthPct ?? null,
+    // T269 直线砸盘（2026-11-30）：下跌腿内任意 3 秒窗口最大跌幅——卖出过滤门第六门豁免判据源；信号复盘须落库
+    fallLegMaxDrop3sPct: factorResults.fallLegMaxDrop3sPct ?? null,
     // T245 上涨趋势认知密度三键（2026-11-28 计划）：10s 窗钱包密度——「密度超高」
     // 散户抢筹 vs「低密度」庄对倒；信号复盘需落库；缺证据 → null 不掩盖
     actTradersPerBnb: factorResults.actTradersPerBnb ?? null,
