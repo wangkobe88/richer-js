@@ -11,9 +11,12 @@
 #          bash scripts/tmp-t266-ab-run.sh tpa-id=<expId> | w1003-tpa-id=<expId>   （复用已克隆且已写好 tpaGate 配置的实验行）
 #          bash scripts/tmp-t266-ab-run.sh base tpa-line=2 tpa-line=0.5 w1003-tpa-line=2 w1003-tpa-line=0.5
 #            （实验名 / 日志名后缀 -l<scoreThr>）
-# ⚠ 主包若在各臂启动之间被重新部署，各臂解析到的版本会不同——跑完用 tmp-t266-lines-report.cjs 看「解析包版本」是否一致。
+# ⚠ 主包若在各臂启动之间被重新部署，各臂解析到的版本会不同（或新包引用了本 worktree 代码没有的因子 → 引擎拒启）——
+#    跑完用 tmp-t266-lines-report.cjs 看「解析包版本」是否一致；中途被部署时用 T266_PACK=<冻结包名> 钉住版本补跑缺的臂
+#    （冻结包与已跑臂是否同定义：tmp-t266-pack-verify.cjs <冻结包名> <已跑臂日志>）。
 L=/home/ubuntu/richer-js-t266/logs
 TAG=${T266_TAG:-}   # 可选后缀（如 -fix）：加在实验名与日志名上，用于同一臂的不同补丁版本
+PACK=${T266_PACK:-trading-standard-v1}   # 策略包（缺省主包取库最新版）；主包在批次中途被重新部署时，用冻结包名钉住版本（如 t268-ab-v80-frozen）
 W=/home/ubuntu/richer-js-t266
 COLL_SRC=9c4cf824-27cb-4fda-a90d-183746c46dab
 W1003_SRC=592b9f42-a4d9-47cb-8005-d9339be164c2
@@ -22,7 +25,7 @@ mkdir -p $L
 cd $W || exit 1
 log () { echo "[$(date -u +%m-%d\ %H:%M:%S)] $*" >> $L/t266-ab-driver.log; }
 clone () {  # $1=实验名 $2=克隆源实验 $3=描述 → 输出 NEW_ID
-  node scripts/clone-experiment.cjs --src "$2" --name "$1$TAG" --pack trading-standard-v1 --desc "$3" 2>&1 | grep '^NEW_ID=' | tail -1 | cut -d= -f2
+  node scripts/clone-experiment.cjs --src "$2" --name "$1$TAG" --pack "$PACK" --desc "$3" 2>&1 | grep '^NEW_ID=' | tail -1 | cut -d= -f2
 }
 run_exp () {  # $1=实验 id $2=族名 $3=臂名
   log "START $2-$3$TAG $1"
@@ -46,7 +49,7 @@ tpa_arm () {   # $1=族名 $2=克隆源 $3=描述 $4=臂名后缀（"" | -l<线>
   node scripts/tmp-t266-prep.cjs set-tpa-config "$id" $LOOKBACK_DAYS $5 >> $L/t266-ab-driver.log 2>&1 || { log "SET-CONFIG FAIL $1-tpa$4"; return 1; }
   with_tpa_patch "$1" "$id" "$4"
 }
-log "==== T266 A/B batch begin (worktree $(git rev-parse --short HEAD); tag=${TAG:-none}; arms: $*) ===="
+log "==== T266 A/B batch begin (worktree $(git rev-parse --short HEAD); tag=${TAG:-none}; pack=$PACK; arms: $*) ===="
 for arm in "$@"; do
   case "$arm" in
     base)         base_arm coll $COLL_SRC "T266 引擎 A/B·集合窗同批基线（主包现行版，TPA 门不激活）" ;;
