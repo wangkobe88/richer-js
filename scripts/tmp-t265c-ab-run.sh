@@ -29,5 +29,6 @@ want() { if [ -z "$SELECTED" ]; then return 0; fi; local t; for t in $SELECTED; 
 SELECTED="$*"
 want coll-actoff && arm coll-actoff $C $P '{"*":{"activityHold":"skip"}}' "T265 续三·集合窗：同代码基线（第八门关；主包 v80）——对定稿基线 26700249 的差只应来自其间的代码改动"
 want coll-actmid && arm coll-actmid $C $P "" "T265 续三·集合窗：第八门「活跃度尚在不小亏离场」只开中等市值（注册表缺省；下跌止损腿 ∧ 近30s成交≥0.49B ∧ 浮盈在-10%~0 → 过滤）"
-want coll-actall && arm coll-actall $C $P '{"*":{"activityHold":{}}}' "T265 续三·集合窗：第八门全类型启用（实验级 policy {"*":{"activityHold":{}}}）"
+# ⚠--desc 的值在 bash 双引号里：内层不能再出现双引号（policy 原文只写进 --sell-policy 实参）
+want coll-actall && arm coll-actall $C $P '{"*":{"activityHold":{}}}' "T265 续三·集合窗：第八门全类型启用（实验级 policy 通配 activityHold 空对象=全类型激活）"
 echo "[$(date -u +%m-%d\ %H:%M:%S)] ALL DONE" >> $LOG
