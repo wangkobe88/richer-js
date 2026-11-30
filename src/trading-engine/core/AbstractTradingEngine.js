@@ -2700,7 +2700,7 @@ class AbstractTradingEngine extends ITradingEngine {
     // T233 stall 签名腿：blocked 行附 stallClose 上下文（与触发行同形状）——
     // 信号页「断流: Ns·档」extra-info 对拦截行同样可见（被 famous 拦在断流 93s 时）
     const { isStallSellLeg, stallTriggerContext } = require('./stall-sell-leg');
-    const stallCtx = isStallSellLeg(strategy) ? stallTriggerContext(factors) : null;
+    const stallCtx = isStallSellLeg(strategy) ? stallTriggerContext(factors, strategy) : null;
     const sig = new TradeSignal({
       experimentId: this._experimentId,
       tokenAddress: token?.token,

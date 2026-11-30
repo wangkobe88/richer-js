@@ -24,6 +24,14 @@
 
 const { PACK_DEFINITION } = require('./deploy-trading-strategy.cjs');
 
+// T265 形状守卫（2026-11-30）：本脚本按主包 v77 的 20 腿形状写死数组下标；卖出体系重整后主包是
+// 9 腿——下标全部错位，照跑会建出「改错腿」的对拍包。T263 续对拍已完成（台账留档），脚本留档不再
+// 使用；T265 的对拍包走 scripts/tmp-t265-ab-packs.cjs。
+if (!Array.isArray(PACK_DEFINITION.sellLegs) || PACK_DEFINITION.sellLegs.length !== 20) {
+  throw new Error(`形状守卫：tmp-t263-ab-packs.cjs 只适用于主包 v77（卖 20 腿）；当前部署脚本卖 `
+    + `${PACK_DEFINITION.sellLegs && PACK_DEFINITION.sellLegs.length} 腿（T265 卖出体系重整后）——下标错位，拒绝执行`);
+}
+
 const ORD = { debounceMs: 1500, minTicks: 3, maxWaitMs: 60000 };
 // 主包 sellLegs 数组下标（v77 形状，20 腿）
 const TRENDLOST = 3;

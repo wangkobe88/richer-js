@@ -372,6 +372,74 @@ const evalCond = (cond, f) => new StrategyEngine({}).evaluateCondition(cond, f);
             [true, true, true, true, true, true, true, true, true, true]);
     }
 
+    // ── I. T265 单腿断流（2026-11-30 卖出体系重整：「断流止损，只保留一个发出条件，就是
+    //    idleSecSinceLastSubstantialTick >= 55 即可」）——现有 A~H 段全部不动（旧 builder 保留=存量
+    //    v≤v77 包与回滚基线），本段锁：单腿真值表 / 触发上下文随腿（一笔 55s 卖出不得标成
+    //    「almost_launch 域延长 90s」）/ 三个调用点传腿 ─────────────────────────────
+    console.log('\n[I] T265 单腿断流：buildStallLegConditionSingle 真值表 / stallTriggerContext 随腿 / 调用点源码锁');
+    {
+        const { buildStallLegConditionSingle } = stallLeg;
+        const cond = buildStallLegConditionSingle();
+        const IDLE = 'idleSecSinceLastSubstantialTick';
+        const F = (idle, curVs) => ({ [IDLE]: idle, currentVsLaunchPct: curVs });
+        check('I1 单腿条件串（常量单一真相源）', () => cond, `${IDLE} >= ${STALL_BASE_SEC}`);
+        check('I2 真值表：idle null → false（fail-closed，无 IS NULL 豁免臂）', () => evalCond(cond, F(null, 5)), false);
+        check('I3 真值表：idle 54.9 → false', () => evalCond(cond, F(54.9, 20)), false);
+        check('I4 真值表：idle 55 → true（恰线）', () => evalCond(cond, F(55, 20)), true);
+        check('I5 ★ 真值表：curVs=5（almost_launch 域）idle 55 → true——不再延长到 90s', () => evalCond(cond, F(55, 5)), true);
+        check('I6 真值表：curVs=5 idle 89 → true（旧双臂包此处不触发）', () => evalCond(cond, F(89, 5)), true);
+        check('I7 真值表：curVs=-30（破发）idle 55 → true', () => evalCond(cond, F(55, -30)), true);
+        check('I8 真值表：curVs=null idle 55 → true（单臂不看市值域）', () => evalCond(cond, F(55, null)), true);
+        check('I9 真值表：键缺席 → false', () => evalCond(cond, { currentVsLaunchPct: 20 }), false);
+        check('I10 对照：旧 OR 单腿 curVs=5 idle 89 → false（almost 域延长=历史行为，仅存量包）', () => evalCond(buildStallLegCondition(), F(89, 5)), false);
+        check('I11 对照：旧 OR 单腿 curVs=5 idle 90 → true', () => evalCond(buildStallLegCondition(), F(90, 5)), true);
+        ok(isStallSellLeg({ condition: cond }) === true, 'I12 单腿 isStallSellLeg 签名成立（断流驱动 / filter 管辖照常识别）');
+        check('I13 单腿不含 90 与市值域子句', () => [cond.includes('90'), cond.includes('currentVsLaunchPct'), cond.includes(' OR ')], [false, false, false]);
+
+        // 触发上下文随腿：形状 {stalledSec, tier, effectiveSec}（前端零改动）
+        const singleLeg = { id: 'stallStop', condition: cond };
+        const almostLeg = { id: 'stallCloseAlmost', condition: buildStallLegConditionTier90() };
+        const baseLeg = { id: 'stallCloseBase', condition: buildStallLegConditionTier55() };
+        const ctx = (stalledSec, tier, effectiveSec) => ({ stalledSec, tier, effectiveSec });
+        check('I14 ★ 单腿 + curVs≤10 + idle 56：tier null / effectiveSec 55（不得标成 almost 域 90s）', () => stallTriggerContext(F(56, 5), singleLeg), ctx(56, null, 55));
+        check('I15 单腿 + curVs≤10 + idle 95：仍 null / 55', () => stallTriggerContext(F(95, 5), singleLeg), ctx(95, null, 55));
+        check('I16 单腿 + curVs=20：null / 55', () => stallTriggerContext(F(61, 20), singleLeg), ctx(61, null, 55));
+        check('I17 单腿 + curVs=null：null / 55', () => stallTriggerContext(F(61, null), singleLeg), ctx(61, null, 55));
+        // 存量双臂包（v≤v77）按因子派生不变
+        check('I18 almost 臂 + curVs≤10 → almost / 90（存量包原行为）', () => stallTriggerContext(F(95, 5), almostLeg), ctx(95, 'almost', 90));
+        check('I19 基础臂（条件串不含 idle >= 90）+ curVs=20 → null / 55', () => stallTriggerContext(F(58, 20), baseLeg), ctx(58, null, 55));
+        // leg 缺席（旧调用形状/单测直调）→ 原行为；AST 形状腿同款
+        check('I20 leg 缺席 + curVs≤10 → 按因子派生 almost / 90（原行为）', () => stallTriggerContext(F(56, 5), undefined), ctx(56, 'almost', 90));
+        check('I21 leg 缺席 + curVs=20 → null / 55', () => stallTriggerContext(F(56, 20), undefined), ctx(56, null, 55));
+        check('I22 AST 形状腿（conditionText）单腿 → null / 55', () => stallTriggerContext(F(56, 5), { conditionText: cond }), ctx(56, null, 55));
+        check('I23 AST 形状腿 almost 臂 → almost / 90', () => stallTriggerContext(F(95, 5), { conditionText: buildStallLegConditionTier90() }), ctx(95, 'almost', 90));
+        check('I24 旧 OR 单腿（含 idle >= 90 子句）+ curVs≤10 idle 95 → almost / 90', () => stallTriggerContext(F(95, 5), { condition: buildStallLegCondition() }), ctx(95, 'almost', 90));
+        check('I25 almost 判据=子句全等：腿条件里的其它因子 >= 90 不误判（idle>=55 AND actTraders >= 90 → null / 55）',
+            () => stallTriggerContext(F(60, 5), { condition: `${IDLE} >= 55 AND actTraders >= 90` }), ctx(60, null, 55));
+        check('I26 idle null / 非数 → null（单腿同款）', () => [stallTriggerContext(F(null, 5), singleLeg), stallTriggerContext(F('x', 5), singleLeg)], [null, null]);
+        check('I27 stalledSec 取整', () => stallTriggerContext(F(55.4, 5), singleLeg), ctx(55, null, 55));
+
+        // 源码锁：三个调用点都把腿传进去；旧调用形状零残留；部署脚本断流条件取单腿 builder
+        const live = fs.readFileSync(path.join(__dirname, '../src/trading-engine/implementations/FourMemeWssTradingEngine.js'), 'utf8');
+        const bt = fs.readFileSync(path.join(__dirname, '../src/trading-engine/implementations/BacktestEngine.js'), 'utf8');
+        const abs = fs.readFileSync(path.join(__dirname, '../src/trading-engine/core/AbstractTradingEngine.js'), 'utf8');
+        check('I28 三处调用点 = stallTriggerContext(factors, strategy)（实时 emit / 回测 emit / 基类断流驱动）',
+            () => [live, bt, abs].map((s) => (s.match(/stallTriggerContext\(factors, strategy\)/g) || []).length), [1, 1, 1]);
+        check('I29 旧调用形状 stallTriggerContext(factors) 零残留', () => [live, bt, abs].map((s) => /stallTriggerContext\(factors\)/.test(s)), [false, false, false]);
+        const deploy = fs.readFileSync(path.join(__dirname, './deploy-trading-strategy.cjs'), 'utf8');
+        const pack = require('./deploy-trading-strategy.cjs').PACK_DEFINITION;
+        const packStall = pack.sellLegs.filter((l) => isStallSellLeg(l));
+        check('I30 ★ 主包 stall 签名卖腿恰 1 条 = 单腿条件 · P0 · 全清 · 立即卖 · 冷却 10s · 不限次 · 预扫 45s',
+            () => packStall.map((l) => ({ id: l.id, condition: l.condition, priority: l.priority, cards: l.cards, bypass: l.bypassDebounce,
+                cooldownSec: l.cooldownSec, maxExecutions: l.maxExecutions, stalledScanAfterSec: l.stalledScanAfterSec })),
+            [{ id: 'stallStop', condition: cond, priority: 0, cards: 'all', bypass: true, cooldownSec: 10, maxExecutions: null, stalledScanAfterSec: 45 }]);
+        ok(packStall.length === 1 && packStall[0].condition === buildStallLegConditionSingle()
+            && /"condition": STALL_LEG_CONDITION_SINGLE/.test(deploy) && /const STALL_LEG_CONDITION_SINGLE = buildStallLegConditionSingle\(\);/.test(deploy),
+            'I31 部署脚本：断流条件经 STALL_LEG_CONDITION_SINGLE = buildStallLegConditionSingle()（与引擎常量同源，改阈值只动 stall-sell-leg.js）');
+        ok(!/buildStallLegConditionTier(90|55)\(/.test(deploy), 'I32 部署脚本不再调用旧双臂 builder（旧 builder 仅供存量包/单测/回滚）');
+        check('I33 主包 stall 腿冷却 10s（被门拦截后 10s 重试的包层前提；引擎行为见 _test_sell_block_cooldown）', () => typeof packStall[0].cooldownSec === 'number' && packStall[0].cooldownSec > 0, true);
+    }
+
     console.log(`\n结果: ${pass} 通过, ${fail} 失败`);
     process.exit(fail ? 1 : 0);
 })().catch(e => { console.error('FATAL', e); process.exit(1); });

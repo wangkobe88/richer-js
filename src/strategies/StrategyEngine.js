@@ -490,8 +490,10 @@ class StrategyEngine {
                     // 卡牌仓位（迁自 rich-js）：本腿买/卖张数；卖腿 'all'=全清。实验未配置
                     // positionManagement.perCardBNB 时引擎侧整体忽略（null=旧语义）
                     cards: normalizeCards(config.cards, config.action),
-                    // 冷却（秒，独立于卡牌可用）：本腿成交后 N 秒内不再触发，期满可再触发；
-                    // 与 maxExecutions 共存（限间隔 vs 限总次数）。正数否则 null=不冷却
+                    // 冷却（秒，独立于卡牌可用）：本腿卖信号发出后 N 秒内不再触发，期满可再触发
+                    // （T265：成交 与 被卖出过滤门拦截 都算发出——lastExecuted 由 recordStrategyExecution
+                    // / touchStrategyCooldown 写入）；与 maxExecutions 共存（限间隔 vs 限总次数）。
+                    // 正数否则 null=不冷却
                     cooldownSec: (() => {
                         const n = Number(config.cooldownSec);
                         return Number.isFinite(n) && n > 0 ? n : null;
@@ -588,10 +590,11 @@ class StrategyEngine {
                 }
             }
 
-            // 检查冷却（迁自 rich-js 卡牌机制，独立于卡牌可用）：本腿上次成交后 cooldownSec
-            // 秒内跳过，期满恢复触发。lastExecuted 由 recordStrategyExecution 写入（引擎传
-            // 评估时点——回测为虚拟时钟），timestamp 是本次评估时刻。冷却中跳过与
-            // maxExecutions 跳过同语义：高优先级腿冷却中被跳过 → 低优先级腿可顶上
+            // 检查冷却（迁自 rich-js 卡牌机制，独立于卡牌可用）：本腿上次发出卖信号（成交或被
+            // 卖出过滤门拦截，T265）后 cooldownSec 秒内跳过，期满恢复触发。lastExecuted 由
+            // recordStrategyExecution / touchStrategyCooldown 写入（引擎传评估时点——回测为
+            // 虚拟时钟），timestamp 是本次评估时刻。冷却中跳过与 maxExecutions 跳过同语义：
+            // 高优先级腿冷却中被跳过 → 低优先级腿可顶上
             if (strategy.cooldownSec != null && tokenData && tokenData.strategyExecutions) {
                 const execution = tokenData.strategyExecutions[strategy.id];
                 if (execution && execution.lastExecuted != null

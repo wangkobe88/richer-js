@@ -61,7 +61,8 @@ const SELL_GATES = Object.freeze({
 const PUMP_ARM_SIGNATURE_FACTOR = Legacy.PUMP_ARM_SIGNATURE_FACTOR;
 /** T257 下跌趋势确认腿签名键 */
 const DOWNTREND_LEG_SIGNATURE_FACTOR = 'fallLegSec';
-/** T257b 下跌趋势确认线（与包内 trendLostSell 腿同线——旧模块导出，单一来源） */
+/** T257b 下跌趋势确认线（与包内下跌趋势腿同线——旧模块导出，单一来源；T265 起包内腿 =
+ *  下跌止损A `fallLegSec >= 15 AND fallLegDepthPct >= 15`，深度线 12 → 15 两处同改） */
 const DOWNTREND_CONFIRM_SEC = Legacy.DOWNTREND_CONFIRM_SEC;
 const DOWNTREND_CONFIRM_DEPTH_PCT = Legacy.DOWNTREND_CONFIRM_DEPTH_PCT;
 /** T246 做市亏损形态失去豁免线——与 factor-sell-filter.js 模块内同值常量一致（旧模块为对拍

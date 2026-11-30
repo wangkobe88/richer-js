@@ -76,7 +76,7 @@ const POOLS = {
     blockGapLe1Pct64: [undefined, 60, 74.99, 75, 84],
     idleSecSinceLastSubstantialTick: [undefined, 30, 54.99, 55, 60],
     fallLegSec: [undefined, 9, 14.99, 15],
-    fallLegDepthPct: [undefined, 11, 11.99, 12],
+    fallLegDepthPct: [undefined, 11, 12, 14.99, 15, 25],
 };
 const POOL_KEYS = Object.keys(POOLS);
 
@@ -388,11 +388,19 @@ console.log('E. 现场反证');
         && rowOf(rg, 'smart_hold').exempt === 'mm_loss_broken',
         'E2 T246 GLEAF 帧：高市值档（门激活）但做市亏损形态失去 → 豁免留痕 mm_loss_broken');
     // E3 T257b：下跌趋势确认 ∧ 亏损 → 无签名腿的 famous/聪明钱不拦
-    const dt = { profitPercent: -15, fallLegSec: 15, fallLegDepthPct: 12, ...FAME, currentVsLaunchPct: 15 };
+    const dt = { profitPercent: -15, fallLegSec: 15, fallLegDepthPct: 15, ...FAME, currentVsLaunchPct: 15 };
     const rd = at(20, dt, { id: 'p11', condition: 'peakProfitPct >= 80' });
     ok(!rd.blocked && rd.pointType.type === 'high_cap' && rowOf(rd, 'famous_hold').activated === true
         && rowOf(rd, 'famous_hold').hit === false && rowOf(rd, 'famous_hold').exempt === 'downtrend_confirmed',
         'E3 T257b 帧：高市值档已激活 famous 门，仍被「下跌趋势确认 ∧ 亏损」豁免');
+    // E3b T265 线值边界（深度线 12→15，与包内下跌止损A 腿同线）：14.99 照拦 / 15 豁免 / 旧线 12 照拦
+    for (const [depth, exempt] of [[14.99, false], [12, false], [15, true]]) {
+        const rb = at(20, { ...dt, fallLegDepthPct: depth }, { id: 'p11', condition: 'peakProfitPct >= 80' });
+        ok(rb.pointType.type === 'high_cap' && rowOf(rb, 'famous_hold').activated === true
+            && (exempt ? (!rb.blocked && rowOf(rb, 'famous_hold').exempt === 'downtrend_confirmed')
+                : (rb.blocked && rowOf(rb, 'famous_hold').hit === true && rowOf(rb, 'famous_hold').exempt === null)),
+            `E3b T265 T257b 深度线：fallLegDepthPct ${depth} → ${exempt ? '豁免' : '照拦 famous_hold'}`);
+    }
     // E4 T257 腿签名：下跌趋势确认腿本身不被 famous/聪明钱门拦
     const rf = at(30, { profitPercent: 105, ...FAME }, { id: 'tls', condition: FALL_TXT });
     ok(!rf.blocked && rf.pointType.type === 'ultra_cap' && rowOf(rf, 'famous_hold').hit === false

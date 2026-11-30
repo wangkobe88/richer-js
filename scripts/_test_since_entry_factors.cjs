@@ -429,9 +429,9 @@ console.log('J. T133 famous near_launch 计数（2026-11-10 用户立法「买�
                     assert.ok(src.includes('sinceEntryFamousNearLaunchBuyBnb: positionFactors.sinceEntryFamousNearLaunchBuyBnb ?? null,'));
                 });
                 const dep = read('scripts/deploy-trading-strategy.cjs');
-                const i = dep.indexOf('sinceEntryFamousNearLaunchBuyBnb >= 0.5');
-                check('J8i 策略包卖腿 v2 金额门源码锁：>= 0.5（计数门 v1 已替换；T202 起烘焙条件全文）', () => {
-                    assert.ok(i > 0, 'famous-entry-exit 卖腿缺失');
+                check('J8i 策略包卖腿：famous 进场撤离腿已随 T265 卖出体系重整移出主包（v2 金额门定义留档 af5e0054；v1 计数门零残留）——FA 键照常计算，恢复腿即复用', () => {
+                    assert.ok(!dep.includes("'sinceEntryFamousNearLaunchBuyBnb >= 0.5'") && !/"condition": "sinceEntryFamousNearLaunchBuyBnb >= 0.5"/.test(dep),
+                        `T265 后主包不应再含 famous 进场撤离腿条件（退役腿回滚须按用户裁定重部署 v77 定义）: ${dep.includes('sinceEntryFamousNearLaunchBuyBnb >= 0.5')}`);
                     assert.ok(!dep.includes('sinceEntryFamousNearLaunchBuys >= 1'), 'v1 计数门残留');
                 });
             }

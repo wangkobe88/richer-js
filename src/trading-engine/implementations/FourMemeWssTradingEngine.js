@@ -3728,6 +3728,8 @@ class FourMemeWssTradingEngine extends AbstractTradingEngine {
     const fsf = this._factorSellFilterEvaluate(token, strategy, factors, Date.now());
     if (fsf.blocked) {
       this._sellConfirmDebouncer.clear(tokenAddress);
+      // T265：被拦=一次已发出的卖信号——按腿冷却起算（断流腿 10s 后重试；冷却中低优先级腿可顶上）
+      this._startSellLegCooldown(token, strategy, Date.now());
       return { success: false, reason: `因子卖出过滤拦截（${fsf.rule}）` };
     }
 
@@ -3743,6 +3745,21 @@ class FourMemeWssTradingEngine extends AbstractTradingEngine {
 
     this._sellConfirmDebouncer.touch(tokenAddress, tick, sd.params);
     return { success: false, reason: '卖出确认去抖中' };
+  }
+
+  /**
+   * 卖腿被卖出过滤门拦截后的冷却起算（T265 2026-11-30 用户裁定「如果断流，每 10 秒发出一次
+   * 全卖信号，这个信号可能被后续的因子过滤拒绝」）：被拦 = 一次已发出的卖信号——带
+   * cooldownSec 的腿写 lastExecuted（不计 count），StrategyEngine.evaluate 在冷却内跳过
+   * 该腿（低优先级腿可顶上——被拦的断流腿不再挡住硬止损），期满重试。无 cooldownSec 的腿
+   * 零行为变化（仍每 tick / 每 1s 扫描重试）
+   * @param {Object} token - TokenPool 条目
+   * @param {Object} strategy - 被拦的卖腿（装载后 strategy）
+   * @param {number} now - 评估时刻（ms；实时=墙钟）
+   */
+  _startSellLegCooldown(token, strategy, now) {
+    if (!strategy || strategy.cooldownSec == null) return;
+    this._tokenPool.touchStrategyCooldown(token.token, token.chain, strategy.id, now);
   }
 
   /**
@@ -3774,7 +3791,11 @@ class FourMemeWssTradingEngine extends AbstractTradingEngine {
 
     // T157/T157b 因子卖出过滤门（fire 重评点，与首评同口径：原条件串释放臂参与重评）
     const fsf = this._factorSellFilterEvaluate(token, strategy, factors, now);
-    if (fsf.blocked) return { success: false, reason: `因子卖出过滤拦截（${fsf.rule}）` };
+    if (fsf.blocked) {
+      // T265：fire 重评被拦与首评被拦同款——按腿冷却起算
+      this._startSellLegCooldown(token, strategy, now);
+      return { success: false, reason: `因子卖出过滤拦截（${fsf.rule}）` };
+    }
 
     // 确认窗留痕（entry 快照 × fire 时刻；直接调用方不带 info=不留段）
     const trace = fireInfo ? sellDebounceFireTrace(fireInfo, now) : null;
@@ -3867,7 +3888,7 @@ class FourMemeWssTradingEngine extends AbstractTradingEngine {
         // T170b stallClose 断流上下文透传（processSignal 展开 signal.metadata 落 DB）；
         // T233 stall 签名腿：从触发时刻因子快照重建同形状上下文（前端零改动）
         metadata: {
-          ...(isStallSellLeg(strategy) ? { stallClose: stallTriggerContext(factors) } : {}),
+          ...(isStallSellLeg(strategy) ? { stallClose: stallTriggerContext(factors, strategy) } : {}),
           // SPT/SG1 卖出过滤门层留痕：判断层「卖出点位类型」+ 五门恒算门行（成交的卖信号
           // 同样可查「哪些门算了 / 激活 / 命中」）；sellGate.gateLayer 缺席（硬出口 / 卖出过滤
           // 未启用）不留

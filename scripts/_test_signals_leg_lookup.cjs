@@ -8,6 +8,9 @@
 // 的合成 id 同样走了这条回退——止损信号下面挂的也是断流腿条件。
 // 夹具=真实主包（scripts/deploy-trading-strategy.cjs 的 PACK_DEFINITION）；stub DOM 加载真实
 // experiment_signals.js（与 tmp-signals-sell-gate-smoke 同款）。
+// T265（2026-11-30 卖出体系重整，卖腿 20 → 9）夹具同步：主包 9 条卖腿全部自带库内 id；首腿=断流
+// 止损单腿（55s）；「下跌趋势腿」位置由下跌止损A 接替（sell_2_1）。查询口径（位置 id 恒覆盖包内
+// id / 未命中不回退首腿）一字未改——本测锁的是口径，夹具随包演进。
 const fs = require('fs');
 const path = require('path');
 const read = (p) => fs.readFileSync(path.join(__dirname, '..', p), 'utf8');
@@ -66,6 +69,7 @@ if (!inst) { console.error('❌ 页面实例未创建'); process.exit(1); }
 const { PACK_DEFINITION: PACK } = require('./deploy-trading-strategy.cjs');
 const Legacy = require('../src/trading-engine/core/factor-sell-filter.js');
 const SGL = require('../src/trading-engine/core/sell-gate-layer.js');
+const StallLeg = require('../src/trading-engine/core/stall-sell-leg.js'); // T265：D4b 用真实 stallTriggerContext(单腿) 产 metadata.stallClose
 const CFG = Legacy.normalizeFactorSellFilterConfig({ enabled: true }).normalized;
 
 // 页面自身的 console 输出（逐信号调试日志、stub 环境下 init 拉数失败的告警与堆栈）一律丢弃；
@@ -78,24 +82,24 @@ function ok(cond, label) {
 }
 const posId = (kind, leg, idx) => `${kind}_${idx}_${leg.priority || 0}`;
 const namedIdx = (libId) => PACK.sellLegs.findIndex((l) => l.id === libId);
-const STALL_ALMOST = PACK.sellLegs[0].condition; // 断流 almost 域 90s 臂=首腿=原回退 beneficiary
+const STALL_FIRST = PACK.sellLegs[0].condition; // 断流止损腿=首腿=原回退 beneficiary（T265 起单腿 55s）
 
 (async () => {
   // ── 夹具自检：主包里确有自带 id 的卖腿（否则本单测的「事故面」为空、形同虚设）──
   const named = PACK.sellLegs.map((l, i) => (l.id ? [i, l.id] : null)).filter(Boolean);
   out('\n[A] 夹具：主包自带 id 的卖腿 = ' + named.map(([i, id]) => `${id}@${posId('sell', PACK.sellLegs[i], i)}`).join(' / '));
-  ok(named.length >= 4 && ['stallCloseAlmost', 'stallCloseBase', 'mmShapeBreak', 'trendLostSell'].every((id) => namedIdx(id) >= 0),
-    'A1 主包四条带 id 的卖腿在场（两条断流腿 / 做市破位 / 下跌趋势确认）');
-  ok(named.every(([i]) => i < 4) && STALL_ALMOST.includes('idleSecSinceLastSubstantialTick >= 90'),
-    'A2 首腿=断流 almost 域 90s 臂（即被错挂到别的腿上的那条条件）');
+  ok(named.length === 9 && ['stallStop', 'mmShapeBreak', 'downtrendStopA', 'downtrendStopB'].every((id) => namedIdx(id) >= 0),
+    'A1 主包 9 条卖腿全部自带库内 id（T265 起逐腿命名；断流止损 / 做市破位 / 下跌止损 A·B 在场）');
+  ok(named.every(([i]) => i < 9) && STALL_FIRST === 'idleSecSinceLastSubstantialTick >= 55',
+    'A2 首腿=断流止损单腿 55s（即历史上被错挂到别的腿上的那条「首腿条件」）');
 
   // ── B. 物化：位置 id 恒覆盖包内 id（与引擎组装点同构）──
   fetchCalls = [];
   fetchImpl = async (url) => {
     if (!String(url).startsWith('/api/strategy-library/pack-1')) return { ok: false, status: 500, json: async () => ({}) };
-    return { ok: true, status: 200, json: async () => ({ success: true, data: { id: 'pack-1', name: 'trading-standard-v1', version: 76, definition: PACK } }) };
+    return { ok: true, status: 200, json: async () => ({ success: true, data: { id: 'pack-1', name: 'trading-standard-v1', version: 78, definition: PACK } }) };
   };
-  inst.experimentConfig = { strategyId: 'pack-1', strategiesConfig: {}, strategyResolved: { version: 76 } };
+  inst.experimentConfig = { strategyId: 'pack-1', strategiesConfig: {}, strategyResolved: { version: 78 } };
   await inst._loadStrategyPackLegs();
   const sc = inst.experimentConfig.strategiesConfig;
   const packFetches = () => fetchCalls.filter((u) => u.startsWith('/api/strategy-library/pack-1'));
@@ -104,25 +108,25 @@ const STALL_ALMOST = PACK.sellLegs[0].condition; // 断流 almost 域 90s 臂=�
   ok(sc.sellStrategies.length === PACK.sellLegs.length && sc.buyStrategies.length === PACK.buyLegs.length, 'B2 腿数与包一致（买 ' + PACK.buyLegs.length + ' / 卖 ' + PACK.sellLegs.length + '）');
   ok(sc.sellStrategies.every((l, i) => l.id === posId('sell', PACK.sellLegs[i], i)) && sc.buyStrategies.every((l, i) => l.id === posId('buy', PACK.buyLegs[i], i)),
     'B3 每条腿 id === 引擎位置 id（买/卖全量）');
-  ok(sc.sellStrategies.every((l, i) => l.packLegId === (PACK.sellLegs[i].id || null)) && !sc.sellStrategies.some((l) => l.id === 'trendLostSell'),
+  ok(sc.sellStrategies.every((l, i) => l.packLegId === (PACK.sellLegs[i].id || null)) && !sc.sellStrategies.some((l) => l.id === 'downtrendStopA'),
     'B4 包内原名留 packLegId、不再占用 id 位');
   ok(inst._packVersionNote === '', 'B5 库版本==启动解析版本：无漂移注记');
 
   // ── C. 事故现场反证：查询 ──
-  for (const libId of ['stallCloseAlmost', 'stallCloseBase', 'mmShapeBreak', 'trendLostSell']) {
+  for (const libId of ['stallStop', 'mmShapeBreak', 'downtrendStopA', 'downtrendStopB']) {
     const i = namedIdx(libId);
     const cond = inst._getBuyCondition('sell', posId('sell', PACK.sellLegs[i], i));
     ok(cond === PACK.sellLegs[i].condition && inst._legLookupMiss === null, `C ${libId} → ${posId('sell', PACK.sellLegs[i], i)} 查到自己的条件`);
   }
-  const tl = namedIdx('trendLostSell');
+  const tl = namedIdx('downtrendStopA');
   const TL_ID = posId('sell', PACK.sellLegs[tl], tl);
   const tlCond = inst._getBuyCondition('sell', TL_ID);
-  ok(tlCond.includes('fallLegSec >= 15') && tlCond.includes('fallLegDepthPct >= 12') && !tlCond.includes('idleSecSinceLastSubstantialTick'),
-    `C1 ${TL_ID}（下跌趋势确认）条件含 fallLegSec/fallLegDepthPct、不含断流因子`);
-  const sb = namedIdx('stallCloseBase');
+  ok(TL_ID === 'sell_2_1' && tlCond === 'fallLegSec >= 15 AND fallLegDepthPct >= 15' && !tlCond.includes('idleSecSinceLastSubstantialTick'),
+    `C1 ${TL_ID}（下跌止损A）条件=fallLegSec >= 15 AND fallLegDepthPct >= 15、不含断流因子`);
+  const sb = namedIdx('stallStop');
   const sbCond = inst._getBuyCondition('sell', posId('sell', PACK.sellLegs[sb], sb));
-  ok(sbCond.includes('idleSecSinceLastSubstantialTick >= 55') && sbCond !== STALL_ALMOST,
-    `C2 ${posId('sell', PACK.sellLegs[sb], sb)}（断流 55s 腿）不再被显示成 90s 臂`);
+  ok(posId('sell', PACK.sellLegs[sb], sb) === 'sell_0_0' && sbCond === STALL_FIRST && sbCond === 'idleSecSinceLastSubstantialTick >= 55',
+    `C2 ${posId('sell', PACK.sellLegs[sb], sb)}（断流止损单腿）查到自己的条件`);
   const chips = inst._renderConditionFactorChips(tlCond, { trendFactors: { fallLegSec: 35, fallLegDepthPct: 15.24, profitPercent: -30.81, currentVsLaunchPct: 9.4 } });
   ok(String(chips).includes('fallLegDepthPct') && String(chips).includes('15.24') && !String(chips).includes('idleSecSinceLastSubstantialTick'),
     'C3 因子 chips 按该腿条件取因子（fallLegDepthPct=15.24 在场、断流因子不在场）');
@@ -140,18 +144,20 @@ const STALL_ALMOST = PACK.sellLegs[0].condition; // 断流 almost 域 90s 臂=�
     executed: m.execution_status === 'executed', execution_status: m.execution_status, strategy_name: m.strategyName, price: 1e-8, metadata: m,
   }).innerHTML || ''; } catch (e) { return `__RENDER_ERROR__ ${e.stack}`; } };
   const legObj = (i) => ({ ...sc.sellStrategies[i], conditionText: PACK.sellLegs[i].condition });
-  const hTl = render({ strategyId: TL_ID, strategyName: '下跌趋势确认-趋势丧失全清(steady)', price: 1e-8, profitPercent: -30.81,
+  const hTl = render({ strategyId: TL_ID, strategyName: '下跌止损A-趋势确认全清', price: 1e-8, profitPercent: -30.81,
     execution_status: 'executed', trendFactors: tf, tradeResult: { trade: { success: true } }, ...gateOf(legObj(tl)) });
   ok(!hTl.startsWith('__RENDER_ERROR__'), 'D0 卖信号卡渲染无异常');
-  ok(hTl.includes('📋 卖出条件配置') && hTl.includes('fallLegSec >= 15 AND fallLegDepthPct >= 12'), 'D1 卡内「卖出条件配置」= 下跌趋势确认腿的条件');
-  ok(!hTl.includes(STALL_ALMOST), 'D2 卡内不再出现断流 90s 臂条件（事故串）');
+  ok(hTl.includes('📋 卖出条件配置') && hTl.includes('fallLegSec >= 15 AND fallLegDepthPct >= 15'), 'D1 卡内「卖出条件配置」= 下跌止损A 腿的条件');
+  ok(!hTl.includes(STALL_FIRST), 'D2 卡内不再出现断流腿条件（事故串）');
   ok(!hTl.includes('不展示条件'), 'D3 命中腿不留未命中提示');
-  // 断流 55s 腿的成交卡：55s 臂条件、不是 90s 臂
+  // 断流止损腿的成交卡：单腿 55s 条件
   const sbId = posId('sell', PACK.sellLegs[sb], sb);
-  const hSb = render({ strategyId: sbId, strategyName: '流动性止损-无成交超时(55s基础)', price: 1e-8, profitPercent: 0.2,
-    execution_status: 'executed', trendFactors: { ...tf, idleSecSinceLastSubstantialTick: 56, profitPercent: 0.2 }, tradeResult: { trade: { success: true } }, ...gateOf(legObj(sb)) });
-  ok(hSb.includes('📋 卖出条件配置') && hSb.includes('idleSecSinceLastSubstantialTick >= 55') && !hSb.includes('idleSecSinceLastSubstantialTick >= 90 AND currentVsLaunchPct <= 10'),
-    'D4 断流 55s 腿的卡显示 55s 臂条件（原先显示 90s 臂）');
+  const hSb = render({ strategyId: sbId, strategyName: '断流止损-无成交超时55s全清', price: 1e-8, profitPercent: 0.2,
+    execution_status: 'executed', trendFactors: { ...tf, idleSecSinceLastSubstantialTick: 56, profitPercent: 0.2 }, tradeResult: { trade: { success: true } }, ...gateOf(legObj(sb)),
+    stallClose: StallLeg.stallTriggerContext({ idleSecSinceLastSubstantialTick: 56, currentVsLaunchPct: 5 }, legObj(sb)) });
+  ok(hSb.includes('📋 卖出条件配置') && hSb.includes('idleSecSinceLastSubstantialTick >= 55') && !hSb.includes('>= 90'),
+    'D4 断流止损腿的卡显示单腿 55s 条件');
+  ok(hSb.includes('断流: 56s') && !hSb.includes('almost_launch域延长'), 'D4b 断流止损卡的断流上下文不带「almost_launch 域延长」字样（T265 单腿 tier=null）');
 
   // ── E. 未命中：不再静默回退首腿 ──
   ok(inst._getBuyCondition('sell', 'sell_99_1') === null, 'E1 未知腿 id → null（不回退首腿）');
@@ -162,7 +168,7 @@ const STALL_ALMOST = PACK.sellLegs[0].condition; // 断流 almost 域 90s 臂=�
   ok(inst._takeLegLookupMiss('sell', TL_ID) === null && inst._legLookupMiss === null, 'E4 陈旧留痕不串到别的腿 id（不同 id 取走=null 且清空）');
   inst._getBuyCondition('sell', 'sell_97_1');
   ok(inst._getBuyCondition('sell', TL_ID) === tlCond && inst._legLookupMiss === null, 'E4b 新查询先清陈旧留痕（命中后不留痕）');
-  ok(inst._getBuyCondition('sell', null) === STALL_ALMOST && inst._getBuyCondition('buy') === PACK.buyLegs[0].condition && inst._legLookupMiss === null,
+  ok(inst._getBuyCondition('sell', null) === STALL_FIRST && inst._getBuyCondition('buy') === PACK.buyLegs[0].condition && inst._legLookupMiss === null,
     'E5 不带腿 id 的调用点=有意取首腿条件（观察信号卡「买入条件（对拍）」依赖），不留未命中痕');
   // 观察信号卡（观察票无策略归属，2026-10-25 用户要求）：有意用实验首条买腿条件驱动对拍 chips——收窄修复不得碰坏
   const hObs = renderCard({ strategyName: '观察信号',
@@ -177,16 +183,16 @@ const STALL_ALMOST = PACK.sellLegs[0].condition; // 断流 almost 域 90s 臂=�
   // 未命中的卡：显式提示 + 不出现别的腿的条件
   const hMiss = render({ strategyId: 'sell_40_11', strategyName: '卖出策略 P11', price: 1e-8, profitPercent: -5,
     execution_status: 'executed', trendFactors: tf, tradeResult: { trade: { success: true } } });
-  ok(hMiss.includes('不展示条件') && hMiss.includes('sell_40_11') && !hMiss.includes(STALL_ALMOST) && !hMiss.includes('📋 卖出条件配置'),
+  ok(hMiss.includes('不展示条件') && hMiss.includes('sell_40_11') && !hMiss.includes(STALL_FIRST) && !hMiss.includes('📋 卖出条件配置'),
     'E9 未命中腿的卡：显式「不展示条件」提示、无首腿条件');
   // 无腿 id 的非手工信号：保持原行为（首腿条件）——与观察信号卡同一有意路径，本次不动
   const hNoId = render({ strategyName: '卖出', price: 1e-8, profitPercent: -5, execution_status: 'executed', trendFactors: tf });
-  ok(hNoId.includes('📋 卖出条件配置') && hNoId.includes(STALL_ALMOST) && !hNoId.includes('不展示条件'), 'E10 无腿 id 的非手工信号：保持原行为（首腿条件）、无未命中提示');
+  ok(hNoId.includes('📋 卖出条件配置') && hNoId.includes(STALL_FIRST) && !hNoId.includes('不展示条件'), 'E10 无腿 id 的非手工信号：保持原行为（首腿条件）、无未命中提示');
   // 手工交易（引擎写 strategyId=null、strategyName=手工交易）：按设计不带策略腿——调用点不查询，不提示、不挂条件
   //（事故面：原先经「无腿 id→首腿」回退，手工卖出的卡上挂着断流腿条件）
   const hManual = render({ strategyName: '手工交易', price: 1e-8, profitPercent: 5, execution_status: 'executed',
     trendFactors: { ...tf, profitPercent: 5 }, tradeResult: { trade: { success: true } } });
-  ok(!hManual.includes('不展示条件') && !hManual.includes(STALL_ALMOST) && !hManual.includes('📋 卖出条件配置') && hManual.includes('手工交易'),
+  ok(!hManual.includes('不展示条件') && !hManual.includes(STALL_FIRST) && !hManual.includes('📋 卖出条件配置') && hManual.includes('手工交易'),
     'E13 手工卖出：无未命中提示、不挂任何策略腿条件');
   const hManualBuy = renderCard({ strategyName: '手工交易', execution_status: 'executed', trendFactors: { tradeCount: 7, currentVsLaunchPct: 10 } }, 'buy');
   ok(!hManualBuy.startsWith('__RENDER_ERROR__') && !hManualBuy.includes('不展示条件') && !hManualBuy.includes('买入条件配置') && hManualBuy.includes('手工交易'),
@@ -194,7 +200,7 @@ const STALL_ALMOST = PACK.sellLegs[0].condition; // 断流 almost 域 90s 臂=�
   // 引擎级硬出口（合成 id，不是策略腿）：不提示、也不挂首腿条件
   const hHard = render({ strategyId: 'stopLossPrice', strategyName: '引擎级价格止损', price: 1e-8, profitPercent: -31.5,
     execution_status: 'executed', trendFactors: { ...tf, profitPercent: -31.5 }, tradeResult: { trade: { success: true } } });
-  ok(!hHard.includes('不展示条件') && !hHard.includes(STALL_ALMOST) && !hHard.includes('📋 卖出条件配置') && hHard.includes('引擎级价格止损'),
+  ok(!hHard.includes('不展示条件') && !hHard.includes(STALL_FIRST) && !hHard.includes('📋 卖出条件配置') && hHard.includes('引擎级价格止损'),
     'E11 硬出口信号（stopLossPrice）：无未命中提示、不挂任何策略腿条件、链路行照标硬出口');
   // GMGN 第三层：同口径
   const gm = PACK.buyLegs[0].gmgnCheckCondition;
@@ -203,25 +209,29 @@ const STALL_ALMOST = PACK.sellLegs[0].condition; // 断流 almost 域 90s 臂=�
 
   // ── F. 版本漂移（包在实验启动后改版）：命中腿带醒目注记、未命中腿说明原因 ──
   // 页面每次加载只物化一次（腿已在 config 即早退）——这里重置 config 模拟「另一次页面加载」
-  inst.experimentConfig = { strategyId: 'pack-1', strategiesConfig: {}, strategyResolved: { version: 74 } };
+  inst.experimentConfig = { strategyId: 'pack-1', strategiesConfig: {}, strategyResolved: { version: 77 } };
   fetchCalls = [];
   await inst._loadStrategyPackLegs();
-  ok(inst._packVersionNote.includes('库 v76') && inst._packVersionNote.includes('v74') && inst._packVersionNote.includes('未必是这条信号触发时的腿'),
-    'F1 库 v76 ≠ 启动 v74：漂移注记写明「条件取自当前库版、未必是触发时的腿」');
-  const hDrift = render({ strategyId: 'sell_13_11', strategyName: '卖出策略 P11', price: 1e-8, profitPercent: -5,
+  ok(inst._packVersionNote.includes('库 v78') && inst._packVersionNote.includes('v77') && inst._packVersionNote.includes('未必是这条信号触发时的腿'),
+    'F1 库 v78 ≠ 启动 v77：漂移注记写明「条件取自当前库版、未必是触发时的腿」');
+  const hDrift = render({ strategyId: 'sell_10_11', strategyName: '卖出策略 P11', price: 1e-8, profitPercent: -5,
     execution_status: 'executed', trendFactors: tf, tradeResult: { trade: { success: true } } });
-  ok(hDrift.includes('sell_13_11') && hDrift.includes('策略包在实验启动后改过版') && hDrift.includes('不展示条件') && !hDrift.includes(STALL_ALMOST),
-    'F2 旧版才有的腿 id（v74 的 sell_13_11）：提示「包已改版、触发时的腿已对不上」，不拿首腿条件顶替');
-  const hTlDrift = render({ strategyId: TL_ID, strategyName: '下跌趋势确认-趋势丧失全清(steady)', price: 1e-8, profitPercent: -30.81,
+  ok(hDrift.includes('sell_10_11') && hDrift.includes('策略包在实验启动后改过版') && hDrift.includes('不展示条件') && !hDrift.includes(STALL_FIRST),
+    'F2 旧版才有的腿 id（v77 的 sell_10_11——回撤保护减卡腿，T265 退役）：提示「包已改版、触发时的腿已对不上」，不拿首腿条件顶替');
+  const hTlDrift = render({ strategyId: TL_ID, strategyName: '下跌止损A-趋势确认全清', price: 1e-8, profitPercent: -30.81,
     execution_status: 'executed', trendFactors: tf, ...gateOf(legObj(tl)) });
-  ok(hTlDrift.includes('fallLegSec >= 15 AND fallLegDepthPct >= 12') && hTlDrift.includes('⚠ 策略包已改版'),
+  ok(hTlDrift.includes('fallLegSec >= 15 AND fallLegDepthPct >= 15') && hTlDrift.includes('⚠ 策略包已改版'),
     'F3 漂移下命中腿照常展示条件，并带改版注记');
+  const hSwap = render({ strategyId: 'sell_2_1', strategyName: '做市形态破位-浮亏全清', price: 1e-8, profitPercent: -21,
+    execution_status: 'executed', trendFactors: tf, tradeResult: { trade: { success: true } } });
+  ok(hSwap.includes('fallLegSec >= 15 AND fallLegDepthPct >= 15') && hSwap.includes('⚠ 策略包已改版'),
+    'F3b 位置 id 两版都在但腿已换（v77 的 sell_2_1=做市破位 → 库 v78 同位置=下跌止损A）：展示当前库版条件 + 改版注记（不冒充触发时的腿）');
 
   // ── G. 停用专属腿后的买腿序号（引擎 _buildStrategyConfig 过滤后编号，同构保持）──
   const bound = PACK.buyLegs.map((l, i) => (l.pointType ? i : -1)).filter((i) => i >= 0);
   if (bound.length >= 2) {
     const drop = bound[0];
-    inst.experimentConfig = { strategyId: 'pack-1', strategiesConfig: {}, strategyResolved: { version: 76, pointTypes: { disabledLegs: [PACK.buyLegs[drop].priority] } } };
+    inst.experimentConfig = { strategyId: 'pack-1', strategiesConfig: {}, strategyResolved: { version: 78, pointTypes: { disabledLegs: [PACK.buyLegs[drop].priority] } } };
     await inst._loadStrategyPackLegs();
     const kept = PACK.buyLegs.filter((l) => l.priority !== PACK.buyLegs[drop].priority);
     const sc2 = inst.experimentConfig.strategiesConfig;

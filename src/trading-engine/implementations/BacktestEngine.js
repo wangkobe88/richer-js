@@ -3382,6 +3382,8 @@ class BacktestEngine extends AbstractTradingEngine {
     const fsf = this._factorSellFilterEvaluate(token, strategy, factors, nowTs);
     if (fsf.blocked) {
       this._sellConfirmDebouncer.clear(tokenAddress);
+      // T265：被拦=一次已发出的卖信号——按腿冷却起算（虚拟时钟；冷却中低优先级腿可顶上）
+      this._startSellLegCooldown(token, strategy, nowTs);
       return { success: false, reason: `因子卖出过滤拦截（${fsf.rule}）` };
     }
 
@@ -3397,6 +3399,17 @@ class BacktestEngine extends AbstractTradingEngine {
 
     this._sellConfirmDebouncer.touch(tokenAddress, tick, sd.params);
     return { success: false, reason: '卖出确认去抖中' };
+  }
+
+  /**
+   * 卖腿被卖出过滤门拦截后的冷却起算（T265，与实时引擎 _startSellLegCooldown 同构）：
+   * 被拦 = 一次已发出的卖信号——带 cooldownSec 的腿写 lastExecuted（不计 count），
+   * evaluate 在冷却内跳过该腿（低优先级腿可顶上），期满重试。nowTs 必须是传给 evaluate
+   * 的同一个虚拟时刻（冷却比较 timestamp − lastExecuted 用同一时钟）
+   */
+  _startSellLegCooldown(token, strategy, nowTs) {
+    if (!strategy || strategy.cooldownSec == null) return;
+    this._tokenPool.touchStrategyCooldown(token.token, token.chain, strategy.id, nowTs);
   }
 
   /** 卖出去抖 fire：fireTs 虚拟时刻重读因子重评（窗口内可能已恢复/sold）；
@@ -3425,7 +3438,11 @@ class BacktestEngine extends AbstractTradingEngine {
 
     // T157/T157b 因子卖出过滤门（fire 重评点，与首评同口径：原条件串释放臂参与重评）
     const fsf = this._factorSellFilterEvaluate(token, strategy, factors, nowTs);
-    if (fsf.blocked) return { success: false, reason: `因子卖出过滤拦截（${fsf.rule}）` };
+    if (fsf.blocked) {
+      // T265：fire 重评被拦与首评被拦同款——按腿冷却起算
+      this._startSellLegCooldown(token, strategy, nowTs);
+      return { success: false, reason: `因子卖出过滤拦截（${fsf.rule}）` };
+    }
 
     // 确认窗留痕（entry 快照 × fire 虚拟时刻；直接调用方不带 info=不留段）
     const trace = fireInfo ? sellDebounceFireTrace(fireInfo, nowTs) : null;
@@ -3521,7 +3538,7 @@ class BacktestEngine extends AbstractTradingEngine {
             ...signal.factors,
             // T170b stallClose 断流上下文（显式白名单透传——signals 页「断流: Ns·档位」）；
             // T233 stall 签名腿：从触发时刻因子快照重建同形状上下文（前端零改动）
-            ...(isStallSellLeg(strategy) ? { stallClose: stallTriggerContext(factors) } : {}),
+            ...(isStallSellLeg(strategy) ? { stallClose: stallTriggerContext(factors, strategy) } : {}),
             // SPT/SG1 卖出过滤门层留痕（显式白名单透传——与实时引擎 signal.metadata 同键）：
             // 判断层「卖出点位类型」+ 五门恒算门行；sellGate.gateLayer 缺席（硬出口 / 卖出
             // 过滤未启用）不留

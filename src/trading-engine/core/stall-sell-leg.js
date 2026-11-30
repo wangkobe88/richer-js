@@ -68,6 +68,15 @@ function buildStallLegConditionTier55() {
         + ` AND (currentVsLaunchPct > ${STALL_ALMOST_LAUNCH_PCT} OR currentVsLaunchPct IS NULL)`;
 }
 
+/**
+ * 单腿（T265 2026-11-30 用户裁定卖出体系重整：「断流止损，只保留一个发出条件，就是
+ * idleSecSinceLastSubstantialTick >= 55 即可」）——almost_launch 域 90s 延长退役，全部
+ * curVs 域统一 55s；idleSec null → false（fail-closed）。
+ */
+function buildStallLegConditionSingle() {
+    return `idleSecSinceLastSubstantialTick >= ${STALL_BASE_SEC}`;
+}
+
 /** 腿原文读取（factor-sell-filter legConditionText 同款双形状兼容：AST 腿读
  *  conditionText、字符串腿读 condition） */
 function legConditionTextOf(leg) {
@@ -87,13 +96,21 @@ function isStallSellLeg(leg) {
  * 触发上下文（signal metadata 用，形状与原 stallCloseInfo 一致
  * {stalledSec, tier:'almost'|null, effectiveSec}——前端零改动）。
  * factors.idleSecSinceLastSubstantialTick null → null（未触发场景不给上下文）。
+ * tier 随触发腿（T265）：leg 在场且条件串不含 almost 档子句（单腿
+ * buildStallLegConditionSingle）→ tier null / effectiveSec 55——一笔 55s 卖出不得标成
+ * 「almost_launch 域延长 90s」；leg 缺席或条件串含 almost 档子句 `idle >= 90`（存量双臂包 /
+ * 旧 OR 单腿）→ 按因子的 curVs 派生（原行为）。
  */
-function stallTriggerContext(factors) {
+function stallTriggerContext(factors, leg) {
     if (!factors) return null;
     const idleSec = factors.idleSecSinceLastSubstantialTick;
     if (typeof idleSec !== 'number' || !Number.isFinite(idleSec)) return null;
+    const condText = legConditionTextOf(leg);
+    const hasAlmostTier = !leg || !condText
+        || condText.includes(`${STALL_SIGNATURE_FACTOR} >= ${STALL_ALMOST_SEC}`);
     const curVs = factors.currentVsLaunchPct;
-    const almost = typeof curVs === 'number' && Number.isFinite(curVs) && curVs <= STALL_ALMOST_LAUNCH_PCT;
+    const almost = hasAlmostTier
+        && typeof curVs === 'number' && Number.isFinite(curVs) && curVs <= STALL_ALMOST_LAUNCH_PCT;
     return {
         stalledSec: Math.round(idleSec),
         tier: almost ? 'almost' : null,
@@ -110,6 +127,7 @@ module.exports = {
     buildStallLegCondition,
     buildStallLegConditionTier90,
     buildStallLegConditionTier55,
+    buildStallLegConditionSingle,
     isStallSellLeg,
     stallTriggerContext,
 };

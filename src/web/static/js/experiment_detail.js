@@ -1019,6 +1019,9 @@ class ExperimentDetail {
    * 全部作为卖出策略的一部分」+「debounce 信息需要在各个页面展示清楚」）：每条卖腿一行，「去抖」列
    * 恒在场（立即卖 / 确认窗 冻结时间·证据 tick·等待上限）。腿取自**当前库版**——包在实验启动后
    * 改过版时上方已注记版本差（库不存历史版）。口径模块 sell_debounce.js 未加载=显式提示不缺列。
+   * T265（2026-11-30 卖出体系重整）：卖出策略的另两个腿级参数同表展示——「次数」=maxExecutions
+   * （缺省=不限；只数成交）、「冷却」=cooldownSec（卖出信号发出后——成交或被卖出过滤门拦截——
+   * N 秒内本腿不再触发；缺省=不冷却）。
    * @param {Array<Object>} sellLegs - 包 definition.sellLegs
    * @returns {string}
    */
@@ -1037,8 +1040,13 @@ class ExperimentDetail {
       const name = l && l.name ? esc(l.name) : `卖出腿 #${i + 1}`;
       const lib = l && l.id ? ` <code class="text-gray-400 text-[11px]">${esc(l.id)}</code>` : '';
       const posId = `sell_${i}_${(l && l.priority) || 0}`;
+      const maxEx = l && l.maxExecutions != null ? `${l.maxExecutions} 次` : '不限';
+      const cooldown = l && l.cooldownSec != null ? `${l.cooldownSec}s` : '—';
+      const cooldownTitle = l && l.cooldownSec != null
+        ? ` title="${esc(`卖出信号发出后（成交或被卖出过滤门拦截）${l.cooldownSec} 秒内本腿不再触发，期满重试`)}"` : '';
       return `<tr>${cell('text-gray-400 whitespace-nowrap text-right', String(i + 1))}${cell('', `${name}${lib}<div class="text-gray-400 text-[11px] whitespace-nowrap">信号腿 id <code>${posId}</code></div>`)}`
         + cell('text-gray-700 whitespace-nowrap', String((l && l.priority) ?? '-')) + cell('text-gray-700 whitespace-nowrap', esc(l && l.cards != null ? l.cards : '-'))
+        + cell('text-gray-700 whitespace-nowrap', esc(maxEx)) + `<td class="px-2 py-1 text-xs align-top text-gray-700 whitespace-nowrap"${cooldownTitle}>${esc(cooldown)}</td>`
         + dbCell(l) + cell('font-mono break-all text-gray-600', esc(l && l.condition)) + '</tr>';
     }).join('');
     let summary = '';
@@ -1058,7 +1066,7 @@ class ExperimentDetail {
         ${summary}${warn}
         <div class="overflow-x-auto"><table class="w-full border border-gray-200 bg-white">
           <thead><tr class="bg-gray-50 text-xs text-gray-600 text-left">
-            <th class="px-2 py-1 whitespace-nowrap text-right">#</th><th class="px-2 py-1">卖腿</th><th class="px-2 py-1 whitespace-nowrap">优先级</th><th class="px-2 py-1 whitespace-nowrap">卡牌</th><th class="px-2 py-1">⏱ 去抖</th><th class="px-2 py-1">触发条件</th>
+            <th class="px-2 py-1 whitespace-nowrap text-right">#</th><th class="px-2 py-1">卖腿</th><th class="px-2 py-1 whitespace-nowrap">优先级</th><th class="px-2 py-1 whitespace-nowrap">卡牌</th><th class="px-2 py-1 whitespace-nowrap">次数</th><th class="px-2 py-1 whitespace-nowrap" title="卖出信号发出后（成交或被卖出过滤门拦截）N 秒内本腿不再触发">冷却</th><th class="px-2 py-1">⏱ 去抖</th><th class="px-2 py-1">触发条件</th>
           </tr></thead>
           <tbody>${body}</tbody>
         </table></div>

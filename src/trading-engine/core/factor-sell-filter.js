@@ -133,10 +133,12 @@ const MM_LOSS_BROKEN_IDLE_SEC = 55;
  * 案源 c859cf6c 0x1ecae339…7777：P11 峰值回撤保护腿 10:37:26 pp=-10.6 被 smartHold
  * 拦——smart 9s 前急跌（chg5 -17%）中抄底、趋势尚未到 15s 线；8s 后 trendLostSell
  * 达标成交但 pp 已 -22.8，晚卖 8s 多亏 12pp）：fallLegSec/fallLegDepthPct 达
- * trendLostSell 触发线（与包内腿同线——改线须同改包内腿）∧ 亏损段（pp≤0）→
- * 任何卖腿的 famous/smart 状态臂均不拦。 */
+ * 下跌趋势确认腿触发线（与包内腿同线——改线须同改包内腿）∧ 亏损段（pp≤0）→
+ * 任何卖腿的 famous/smart 状态臂均不拦。
+ * T265（2026-11-30 卖出体系重整）：深度线 12 → 15——包内下跌止损A 腿改
+ * `fallLegSec >= 15 AND fallLegDepthPct >= 15`（用户「12% 有点小，改成 15% 吧」）。 */
 const DOWNTREND_CONFIRM_SEC = 15;
-const DOWNTREND_CONFIRM_DEPTH_PCT = 12;
+const DOWNTREND_CONFIRM_DEPTH_PCT = 15;
 
 /** famousHold/smartHold 默认阈值（T137 研究线 180s + T157 D 修释放线 0.4；T211
  * 管辖线 100→50（2026-11-22，案源 bt-v179 0x4509…7777 pp=92.8 smart 1s 前大买

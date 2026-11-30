@@ -744,6 +744,32 @@ class TokenPool {
     }
 
     /**
+     * 只起卖腿冷却、不计执行次数（T265 2026-11-30 用户裁定「断流……每 10 秒发出一次全卖信号，
+     * 这个信号可能被后续的因子过滤拒绝」）：卖腿被卖出过滤门拦截 = 一次已发出的卖信号——
+     * 引擎调用本方法写 lastExecuted，StrategyEngine.evaluate 在 cooldownSec 内跳过该腿
+     * （低优先级腿可顶上），期满重试。count 不动：maxExecutions 仍只数成交。
+     * @param {string} tokenAddress - Token address
+     * @param {string} chain - Chain
+     * @param {string} strategyId - Strategy ID
+     * @param {number} [timestamp=Date.now()] - 评估时点（ms）。回测引擎传虚拟时钟，实时引擎缺省墙钟
+     * @returns {boolean} True if recorded successfully
+     */
+    touchStrategyCooldown(tokenAddress, chain, strategyId, timestamp = Date.now()) {
+        const token = this.getToken(tokenAddress, chain);
+        if (token && token.strategyExecutions) {
+            if (!token.strategyExecutions[strategyId]) {
+                token.strategyExecutions[strategyId] = {
+                    count: 0,
+                    lastExecuted: null
+                };
+            }
+            token.strategyExecutions[strategyId].lastExecuted = timestamp;
+            return true;
+        }
+        return false;
+    }
+
+    /**
      * Get strategy execution info for a token
      * @param {string} tokenAddress - Token address
      * @param {string} chain - Chain

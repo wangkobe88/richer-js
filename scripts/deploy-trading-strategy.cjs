@@ -3,6 +3,10 @@
 // 条目 = 完整交易策略包（买/卖腿〔断流卖出=T233 腿化 stall 卖腿〕 + burstCooldown + 四检测模块版本键）。
 //
 // 内容来源（provenance，双源烘焙）：
+//  * 卖 9 腿 = **T265 卖出体系重整**（2026-11-30 用户裁定：止盈 3〔毕业①② + 收益100% 止盈 1 卡〕/
+//    止损 4〔断流 55s + 下跌止损 A/B + 硬止损 −30 兜底〕/ 特殊 2〔做市破位 + 尖刺上涨 1 卡〕——
+//    v77 的 20 腿里 12 条退役：回撤保护 6 条、高浮盈保护、pump 失衡、时间止损、famous 三条；
+//    详见 ENTRY_DESC 末段与交易台账 T265。下方「卖 18 腿」条为 T265 前的历史留档）。
 //  * 买 14 腿 = ladder **v39**（v34 十四腿，T201 大户推迟已迁 FP32；v38/T224 黄金坑+v38/T225 独舞两臂并入；v39/T229 十四腿价格门早回场 OR 臂——详见 ENTRY_DESC 与台账 T229）——逐字取自退役前
 //    deploy-signal-source-strategies.cjs 的 LEGS 产物（bt-v163 模板仍带 v33 条件串，
 //    G2 未迁出，故买腿不走模板提取）；cards:4 为烘焙时按「卡牌张数入包」裁定统一补
@@ -27,12 +31,11 @@
 // 用法：node scripts/deploy-trading-strategy.cjs [--commit]（缺省 dry-run 本地可跑；
 //       --commit 须在 182 跑写库——本地 VPN 写库不可靠）
 'use strict';
-const { buildStallLegConditionTier90, buildStallLegConditionTier55 } = require('../src/trading-engine/core/stall-sell-leg');
-const STALL_LEG_CONDITION_TIER90 = buildStallLegConditionTier90();
-const STALL_LEG_CONDITION_TIER55 = buildStallLegConditionTier55();
+const { buildStallLegConditionSingle } = require('../src/trading-engine/core/stall-sell-leg');
+const STALL_LEG_CONDITION_SINGLE = buildStallLegConditionSingle();
 
 const ENTRY_NAME = 'trading-standard-v1';
-const ENTRY_DESC = '现行最优交易策略包：ladder v39 十九腿（v34 十四腿+T224 黄金坑臂+T225 独舞臂 priority 17+T238 famous 参与坑臂 priority 18+T239 持续趋势臂 priority 19+T237 做市节奏臂 priority 20〔2026-11-25 用户提案「做市痕迹票：有庄在搞事，一般来讲会很强势」——金狗集合做市/操控 32 票实证 24 张闪电毕业票，节奏键 tradesPerSecSinceLaunch/blockGapLe1Pct64 识别+深砸坑 curVs≤120 入场〔用户裁定「那就取 120% 试试」〕+pointType market_maker_rhythm_pit active:false 迭代期，详见包腿 description 与交易台账 T237〕〔2026-11-25 用户提案「金狗『上涨趋势形成后一直拉盘』『散户慢速拉升盘』两分类单独成立一个 pointType」——steady_trend_climb 类型（PT41；PT47 act30s 3.9→1.9「砍吧」；PT48 athVsFloor<150「先卡」；PT49 chg30≤30+反磨顶「就这么搞吧」）专属自触发腿，域 30~80%+MA60 斜率带 5~60+act30s≤1.9+ath 幅宽门 双管，policy 全豁+stuffingOnly 先豁再收，详见包腿 description 与交易台账 T239〕〔2026-11-25 用户裁定「增加这个新的 pointType」+同日二修「那就不要要求非要完全离场……famous 持有并不是坏事」——famous_participation_pit 类型（PT38）专属自触发腿，案源来财 0xc84a…7777：famous 参与过+坑位+反弹确认形状，详见包腿 description 与金狗台账 JG-39〕；〔2026-11-23 用户裁定「把这个 pointType 对应的策略正式发布，合并到系统当前的交易策略中」——pointType strongbacker_solo_dance（PT19，policy actFront:pass+cheatCheck:g23NoE+臂豁免 fam_holding_thin/oversell_residual）；bt-v224 验证 LAB +225.81%/개구리씨 +138.48%/6 死盘全拦〕〔2026-11-23 用户裁定「把这个策略正式落定成当前策略的一部分」+「跟当前策略合并在一起」——T213~T223 系好散户币黄金坑买腿并入主包 priority 16 兜底臂〔T231：队列线 0.19+龄上界撤除；T232：冷窗 15s 线 0.4〕〕；T214/v35 初版强庄臂（firstBigBuyerHoldPct≥40 线）经 T215 命中面否证已回退留档——终版独舞九键重立为 T225）+ **T229 早回场 OR 臂**〔2026-11-24 用户指令「给常规的所有臂，也增加一个 earlyReturn 的或条件」——十四腿价格门改 (基线 OR (earlyReturn<15 ∧ curVs≤33.5))，GWC 0xb712 重生波回踩 30.26% 一窗错过案（JG-38 第二生命），常量与黄金坑臂同族〕+ 卖 18 腿（16 现行+famous-trim 两段）+ stall 断流卖腿×2（T233 腿化：55s 基础/almost 域 90s，idleSecSinceLastSubstantialTick 因子表达式，进入 factorSellFilter 统一过滤；2026-11-27 用户指令「可以拆分两臂，不要用 OR 连接」→ 拆成 stallCloseAlmost(90s)/stallCloseBase(55s) 两独立腿互斥等价）+ 五门 v1（FP32/D3.81/AF1/BP69）；T203 fpRetry=2 全买腿（2026-11-22 T203c 用户裁定「重评最多两次，一共 3 次」+「不需要延迟，只要 debounce 过了就行」——FP 拒后门内重评至多两次〔首评+重评共 3 评〕，重评间隔=debounce 节奏 200ms，30s 地平线；原 v2 fpRetry=1+间隔 2s 被 bt-v178 0xb6ee 案源本尊饿死；p18 参与坑臂 fpRetry=0——policy 全豁后 FP 恒过重评无意义）；burstCooldown 段已移除（2026-11-22 用户裁定「对金狗伤害太大」临时关闭 T189 两批卖出——批1/批2 承接窗对慢热承接形状结构性过短〔JG-4/13/19/34 攒批族：ZKind 24s 切+牛屁 29s 切均卖后 ×10 级〕，恢复=definition 加回 burstCooldown:{} 即可）；〔2026-11-26 用户裁定「Jev 已经充值，但系统可以不用再使用了；主包切因子代」（T241 Jev 退役）：cheatCheck/actFrontGate/buyPointCheck 三门 modules 版本键 v1（Jev 代 D3.81/AF1/BP69）→ v2（因子代 CF1/AF2/BPF3〔T243 起 BP 门只评塞单门，crash 形态是因子门 FP48 的一条臂〕，结论出自 factor-responders 纯函数零 Jev；Jev 代代码原样保留——回滚=键改回 v1 重部署）；factorCheck（FP47 本就纯代码）与 pointType 不变〕；〔同日 T242 用户指令「将 pointType 的开关激活改为实验层面可配置项」：专属触发腿 P16~P20 各带 pointType 绑定（腿↔类型绑定是包数据，类型激活是实验 config.pointTypes.active——未激活类型的专属腿不组装）；注册表缺省全激活=本包零行为变化〕；〔2026-11-28 用户提案「把识别上涨趋势的经验用到卖出侧」——T257 下跌趋势确认卖腿 trendLostSell：fallLegSec≥15∧fallLegDepthPct≥8∧（pp≤0∨curVs≤10）全清，bpt=steady 专属、factorSellFilter famous/smart 豁免签名，详见包腿 description 与交易台账 T257〕；〔2026-11-29 用户裁定「debounce 不要搞什么引擎级默认策略，每一个卖腿都要有自己的 debounce 策略跟冻结时间，都得配置，全部作为卖出策略的一部分」——T263：卖腿去抖逐腿显式配置进包（引擎级 sellDebounce* 缺省退役，缺配置即拒启）：立即卖 5 腿=断流双臂/做市破位/高浮盈保护/famous-trim 腿 B（bypassDebounce），确认窗 15 腿=sellDebounce 三键齐全（普通窗 冻结 3500ms·证据 5tick·上限 120s ×12〔含 T257 下跌趋势确认腿——v67~v76 为立即卖，本版改普通窗〕；止损 -30 证据 8tick；pump 失衡 冻结 2000ms·证据 2tick；famous 进场撤离/trim 腿 A 冻结 2000ms 纯时间）；除下跌趋势腿外各腿生效值与 v76 在现行实验配置下逐腿相同，详见交易台账 T263〕';
+const ENTRY_DESC = '现行最优交易策略包：ladder v39 十九腿（v34 十四腿+T224 黄金坑臂+T225 独舞臂 priority 17+T238 famous 参与坑臂 priority 18+T239 持续趋势臂 priority 19+T237 做市节奏臂 priority 20〔2026-11-25 用户提案「做市痕迹票：有庄在搞事，一般来讲会很强势」——金狗集合做市/操控 32 票实证 24 张闪电毕业票，节奏键 tradesPerSecSinceLaunch/blockGapLe1Pct64 识别+深砸坑 curVs≤120 入场〔用户裁定「那就取 120% 试试」〕+pointType market_maker_rhythm_pit active:false 迭代期，详见包腿 description 与交易台账 T237〕〔2026-11-25 用户提案「金狗『上涨趋势形成后一直拉盘』『散户慢速拉升盘』两分类单独成立一个 pointType」——steady_trend_climb 类型（PT41；PT47 act30s 3.9→1.9「砍吧」；PT48 athVsFloor<150「先卡」；PT49 chg30≤30+反磨顶「就这么搞吧」）专属自触发腿，域 30~80%+MA60 斜率带 5~60+act30s≤1.9+ath 幅宽门 双管，policy 全豁+stuffingOnly 先豁再收，详见包腿 description 与交易台账 T239〕〔2026-11-25 用户裁定「增加这个新的 pointType」+同日二修「那就不要要求非要完全离场……famous 持有并不是坏事」——famous_participation_pit 类型（PT38）专属自触发腿，案源来财 0xc84a…7777：famous 参与过+坑位+反弹确认形状，详见包腿 description 与金狗台账 JG-39〕；〔2026-11-23 用户裁定「把这个 pointType 对应的策略正式发布，合并到系统当前的交易策略中」——pointType strongbacker_solo_dance（PT19，policy actFront:pass+cheatCheck:g23NoE+臂豁免 fam_holding_thin/oversell_residual）；bt-v224 验证 LAB +225.81%/개구리씨 +138.48%/6 死盘全拦〕〔2026-11-23 用户裁定「把这个策略正式落定成当前策略的一部分」+「跟当前策略合并在一起」——T213~T223 系好散户币黄金坑买腿并入主包 priority 16 兜底臂〔T231：队列线 0.19+龄上界撤除；T232：冷窗 15s 线 0.4〕〕；T214/v35 初版强庄臂（firstBigBuyerHoldPct≥40 线）经 T215 命中面否证已回退留档——终版独舞九键重立为 T225）+ **T229 早回场 OR 臂**〔2026-11-24 用户指令「给常规的所有臂，也增加一个 earlyReturn 的或条件」——十四腿价格门改 (基线 OR (earlyReturn<15 ∧ curVs≤33.5))，GWC 0xb712 重生波回踩 30.26% 一窗错过案（JG-38 第二生命），常量与黄金坑臂同族〕+ 卖 9 腿（**T265 卖出体系重整** 2026-11-30：止盈 3 = 毕业①② + 收益100% 止盈 1 卡 / 止损 4 = 断流 55s + 下跌止损 A/B + 硬止损 −30 兜底 / 特殊 2 = 做市破位 + 尖刺上涨 1 卡；详见本说明末段）+ 五门 v1（FP32/D3.81/AF1/BP69）；T203 fpRetry=2 全买腿（2026-11-22 T203c 用户裁定「重评最多两次，一共 3 次」+「不需要延迟，只要 debounce 过了就行」——FP 拒后门内重评至多两次〔首评+重评共 3 评〕，重评间隔=debounce 节奏 200ms，30s 地平线；原 v2 fpRetry=1+间隔 2s 被 bt-v178 0xb6ee 案源本尊饿死；p18 参与坑臂 fpRetry=0——policy 全豁后 FP 恒过重评无意义）；burstCooldown 段已移除（2026-11-22 用户裁定「对金狗伤害太大」临时关闭 T189 两批卖出——批1/批2 承接窗对慢热承接形状结构性过短〔JG-4/13/19/34 攒批族：ZKind 24s 切+牛屁 29s 切均卖后 ×10 级〕，恢复=definition 加回 burstCooldown:{} 即可）；〔2026-11-26 用户裁定「Jev 已经充值，但系统可以不用再使用了；主包切因子代」（T241 Jev 退役）：cheatCheck/actFrontGate/buyPointCheck 三门 modules 版本键 v1（Jev 代 D3.81/AF1/BP69）→ v2（因子代 CF1/AF2/BPF3〔T243 起 BP 门只评塞单门，crash 形态是因子门 FP48 的一条臂〕，结论出自 factor-responders 纯函数零 Jev；Jev 代代码原样保留——回滚=键改回 v1 重部署）；factorCheck（FP47 本就纯代码）与 pointType 不变〕；〔同日 T242 用户指令「将 pointType 的开关激活改为实验层面可配置项」：专属触发腿 P16~P20 各带 pointType 绑定（腿↔类型绑定是包数据，类型激活是实验 config.pointTypes.active——未激活类型的专属腿不组装）；注册表缺省全激活=本包零行为变化〕；〔2026-11-28 用户提案「把识别上涨趋势的经验用到卖出侧」——T257 下跌趋势确认卖腿 trendLostSell：fallLegSec≥15∧fallLegDepthPct≥8∧（pp≤0∨curVs≤10）全清，bpt=steady 专属、factorSellFilter famous/smart 豁免签名，详见包腿 description 与交易台账 T257〕；〔2026-11-29 用户裁定「debounce 不要搞什么引擎级默认策略，每一个卖腿都要有自己的 debounce 策略跟冻结时间，都得配置，全部作为卖出策略的一部分」——T263：卖腿去抖逐腿显式配置进包（引擎级 sellDebounce* 缺省退役，缺配置即拒启）：立即卖 5 腿=断流双臂/做市破位/高浮盈保护/famous-trim 腿 B（bypassDebounce），确认窗 15 腿=sellDebounce 三键齐全（普通窗 冻结 3500ms·证据 5tick·上限 120s ×12〔含 T257 下跌趋势确认腿——v67~v76 为立即卖，本版改普通窗〕；止损 -30 证据 8tick；pump 失衡 冻结 2000ms·证据 2tick；famous 进场撤离/trim 腿 A 冻结 2000ms 纯时间）；除下跌趋势腿外各腿生效值与 v76 在现行实验配置下逐腿相同，详见交易台账 T263〕；〔2026-11-30 用户裁定「当前，卖出腿杂而乱，尚未形成一个体系，导致卖出点位本质不可控，不可靠，极难改进……将卖出策略分类，落定，不符合当前理念的细节需要修改」——**T265 卖出体系重整，卖腿 20 → 9（主包 v77 → v78）**：止盈 = 毕业止盈①②（不变）+ 收益100% 止盈 1 卡（chg5/chg30 双负动量门 → 下跌臂检测 fallLegDepthPct >= 5，冷却 80→60s，去抖 1500ms·≥3tick·60s）；止损 = 断流止损（双臂并一腿 55s，almost 域 90s 延长退役，冷却 10s——被过滤门拦截后每 10s 重试，引擎 T265 改动：拦截即起腿冷却）+ 下跌止损 A（fallLegSec >= 15 AND fallLegDepthPct >= 15，全部持仓，原 trendLostSell 的 steady 限定与浮亏/低位限定撤销）+ 下跌止损 B（腿内跌幅 >= 25 不看腿龄）+ 硬止损 −30（保留兜底）；特殊情况 = 尖刺上涨（新腿：5 秒涨幅 >= 30% 且浮盈 >= 20% 卖 1 卡，冷却 60s）+ 做市破位（不变）；退役 12 腿 = 回撤保护 6 条（-25 全清/减卡、-35 全清、-15 锁盈、高点停滞、市值拱形）、高浮盈保护、pump 失衡、时间止损、famous 三条；T257b 全腿豁免线同步 12 → 15；本说明前文关于卖腿的描述（卖 18 腿/断流双臂/T257 下跌趋势腿/立即卖 5 腿 确认窗 15 腿等）自 v78 起为历史留档，详见交易台账 T265〕';
 
 const PACK_DEFINITION = {
   "buyLegs": [
@@ -386,30 +389,17 @@ const PACK_DEFINITION = {
   ],
   "sellLegs": [
     {
-      "id": "stallCloseAlmost",
-      "name": "流动性止损-无成交超时(almost_launch域90s)",
+      "id": "stallStop",
+      "name": "断流止损-无成交超时55s全清",
       "action": "sell",
       "priority": 0,
-      "condition": STALL_LEG_CONDITION_TIER90,
+      "condition": STALL_LEG_CONDITION_SINGLE,
       "cards": "all",
-      "bypassDebounce": true,
-      "cooldownSec": null,
       "maxExecutions": null,
-      "stalledScanAfterSec": 45,
-      "description": "T104/T118/T170b/T228i/T233 断流卖出腿·almost 域 90s 臂（2026-11-27 用户指令「可以拆分两臂，不要用 OR 连接」——原单腿 OR 版拆成两独立腿，各自落信号行=分档统计/分别 review；真值表逐位等价、两臂互斥）：距上笔足额成交 ≥90s 且 curVs≤+10（almost_launch 域）全清；idleSec 水位 null=阈值未注入 fail-closed 不触发；bypassDebounce=true 是机制成立前提（空窗零 tick 确认窗永不凑齐）；priority 0 全卖腿最高=保命方向（T228i 铁律：永久保留只可条件化调参）；进入 factorSellFilter 统一过滤（stall 签名 recoveryHold 豁免防冻结永久拦）。驱动=45s 预扫门+1s 评估（两引擎同款）"
-    },
-    {
-      "id": "stallCloseBase",
-      "name": "流动性止损-无成交超时(55s基础)",
-      "action": "sell",
-      "priority": 0,
-      "condition": STALL_LEG_CONDITION_TIER55,
-      "cards": "all",
+      "cooldownSec": 10,
       "bypassDebounce": true,
-      "cooldownSec": null,
-      "maxExecutions": null,
       "stalledScanAfterSec": 45,
-      "description": "T104/T118/T170b/T228i/T233 断流卖出腿·基础 55s 臂（2026-11-27 用户指令拆分双臂，与 almost 域 90s 臂互斥）：距上笔足额成交 ≥55s 且 (curVs>+10 ∨ curVs null) 全清（破发档 d345c 否证不回迁；curVs null 不延长=基础档）；idleSec 水位 null fail-closed 不触发；bypassDebounce=true 机制成立前提；priority 0 保命方向；stall 签名 recoveryHold 豁免；驱动=45s 预扫门+1s 评估（两引擎同款）"
+      "description": "T265 断流止损腿（2026-11-30 用户裁定卖出体系重整：「断流止损，只保留一个发出条件，就是 idleSecSinceLastSubstantialTick >= 55 即可，冷却时间 10 秒，也就是如果断流，每 10 秒发出一次全卖信号，这个信号可能被后续的因子过滤拒绝」）：距上笔足额成交（≥0.01 BNB，T118 足额门）满 55s 全清，全部 curVs 域统一 55s——T170/T233 的 almost_launch 域 90s 延长随两臂合并退役（原 stallCloseAlmost/stallCloseBase 双臂）。cooldownSec 10 = 被卖出过滤门拦截后按腿起冷却（引擎 T265 改动：拦截 = 一次已发出的卖信号，冷却中该腿被跳过、低优先级腿可顶上，期满重试——此前被拦的 P0 断流腿每秒重试且一直挡住硬止损）；首次放行即全清，冷却不再起作用。idleSec null（足额门未注入/未见足额成交）fail-closed 不触发；bypassDebounce=true 机制成立前提（空窗零 tick 确认窗永不凑齐）；priority 0 保命方向（T228i 铁律：永久保留只可调参）；stall 签名腿进 factorSellFilter 统一过滤（recoveryHold 豁免防永久拦）；驱动=45s 预扫门+1s 评估（两引擎同款）"
     },
     {
       "id": "mmShapeBreak",
@@ -424,171 +414,119 @@ const PACK_DEFINITION = {
       "description": "T240 做市专属卖腿（2026-11-27 用户裁定「走这一臂的，一旦明显失去了做市商形态，就得卖出，不能等流动性彻底枯竭」）：boughtByPointType=本仓买入臂 pointType（FA 写一次键，买成交点引擎标记、重启从 trade metadata 回填；null=非做市臂 → == 比较恒 false 惰性零影响其它臂）∧ blockGapLe1Pct64<60（64-tick 环破位=「每块都有交易」节奏死亡——环要 60+ tick 才衰减到位=天然持续确认）∧ profitPercent≤-20（破位时刻浮亏才卖——赢家洗盘停顿全部发生在浮盈段〔DYOR +65/Faceless +44/币安神学 +122〕，−20 线零误杀：负票 6/7〔Ghost Good −58/mib −54/指哪打哪 −44/企鹅微单 −36/FROGE −33/푸데푸데 −32，Namechanger −12 漏〕价差 +8.6~+40.6%；−10 线会误杀超级智能 −12〔破位持续 345s 后恢复最终 +0.219〕否决）；线 75（bt-v326 后用户质疑范围小——60 线检测滞后于价格崩塌，死票可捞只剩 3~5%/票；75 线扫描负票 10/19 中位 45s 破位价差 +42.1% vs 60 线 16.6%，赢家穿透由 pp 门挡=更早破位价格更高不可能浮亏）；bypassDebounce=true 立即卖（bt-v325 审计：确认窗 2tick 在破位死票上=10~60s 时延——mib 破位 +100s 实际 155s 才卖、Ghost Good 确认失败重来差 96s 反而更晚；gapLe1<60 本身是环级持续形状单 tick 抖动几乎不可能，pp≤−20 挡赢家浮盈停顿，两门即安全）；priority 1=stall 保命腿(0)之后、止损-40(2)之前；null 语义：boughtByPointType/gapLe1/profitPercent 任一 null → 恒 false 不触发（fail-closed）。走 factorSellFilter 统一过滤（pp≤−20<50 管辖不成立恒放行）"
     },
     {
-      "id": "trendLostSell",
-      "name": "下跌趋势确认-趋势丧失全清(steady)",
+      "id": "downtrendStopA",
+      "name": "下跌止损A-趋势确认全清",
       "action": "sell",
       "priority": 1,
-      "condition": "boughtByPointType == 'steady_trend_climb' AND fallLegSec >= 15 AND fallLegDepthPct >= 12 AND (profitPercent <= 0 OR currentVsLaunchPct <= 10)",
+      "condition": "fallLegSec >= 15 AND fallLegDepthPct >= 15",
       "cards": "all",
-      "sellDebounce": { "debounceMs": 3500, "minTicks": 5, "maxWaitMs": 120000 },
-      "bypassDebounce": false,
-      "cooldownSec": null,
       "maxExecutions": null,
-      "description": "T257 下跌趋势确认卖腿（2026-11-28 用户提案「把识别上涨趋势的经验用到卖出侧……当下跌趋势确认且代币价格处于低位的时候（或者处于持平/亏损区间），立即卖出。这个卖出臂暂时仅用于上涨趋势这一个 pointType。这也符合这一臂的特点，一旦失去上涨趋势，就是应该立即卖掉的」+裁定「并且这个卖出臂，不受 famous/聪明钱 买入影响」）：boughtByPointType==steady（本仓买入臂 pointType，写一次键——其它类型持仓恒 false 惰性零影响）∧ fallLegSec≥15（当前下跌腿自最近确认高点已持续）∧ fallLegDepthPct≥12（自高点累计跌幅——A/B 线扫描：8 线 210 次全成交净 −0.60〔正常回调噪音区〕；12 线=甜点 120 次净 +0.74〔获益 75 次 +1.99/伤害 39 次 −1.24〕；时长线刻意不加——sec≥30/45/60 全负，长下跌腿=赢家洗盘形状）∧（profitPercent≤0 持平/亏损 ∨ curVs≤10 低位——双锚互为兜底，profit 锚缺失时 curVs 臂仍可触发）；T257 下跌趋势认知两键=上涨趋势认知（T245）镜像，fire 因子表同源；去抖=普通确认窗（**T263 2026-11-29 用户裁定「这个腿我认为要加上 debounce，普通的卖出腿 debounce」+「每一个卖腿都要有自己的 debounce 策略跟冻结时间，都得配置，全部作为卖出策略的一部分」**：sellDebounce 冻结 3500ms/证据 5tick/上限 120s——条件首次成立起冻结 3.5s 且冻结期间见 ≥5 笔新 tick，到期重评仍真才卖；v67~v76 为 bypassDebounce 立即卖，旁路 vs 确认窗未做引擎对拍）；priority 1=stall 保命腿(0)之后、做市破位腿同级；走 factorSellFilter 统一过滤——**T257 豁免签名（condition 含 fallLegSec）：famousHold/smartHold 不拦**（「不受 famous/聪明钱 买入影响」，famous 180s 大买/在场持仓都不能留住已死趋势）；machine/recovery/pump 臂照拦；pp≤0 恒在 50 管辖线外（不管辖恒放行）；null 语义：bpt/fallLegSec/fallLegDepthPct 任一 null → 恒 false 不触发（fail-closed）"
+      "cooldownSec": 10,
+      "bypassDebounce": false,
+      "sellDebounce": {
+        "debounceMs": 2500,
+        "minTicks": 3,
+        "maxWaitMs": 60000
+      },
+      "description": "T265 下跌止损腿 A·趋势确认（2026-11-30 用户裁定：「下跌止损卖出：基于下跌检测，检测下跌趋势形成，一旦形成全部卖出；（去抖改为2500ms，冷却时间 10 秒）」+「fallLegSec >= 15 AND fallLegDepthPct >= 15 可以作为第一个（12% 有点小，改成 15% 吧）」）：当前下跌腿自最近确认高点已持续 ≥15s ∧ 腿内跌幅 ≥15% → 全清。适用全部持仓（原 T257 trendLostSell 腿限 steady 类型且要求「浮亏或低位」——两限制随体系重整撤销；原腿 v67~v76 立即卖、v77 确认窗 3500ms·5tick·120s）。两键 = zigzag（TREND_SWING_PCT=5）下跌趋势认知（T245 上涨趋势认知的镜像）；条件含 fallLegSec → T257 签名豁免（famous/聪明钱门不拦，用户裁定「这个卖出臂，不受 famous/聪明钱 买入影响」）。去抖 2500ms·≥3tick·60s（用户裁定去抖带 tick 证据门槛）；冷却 10s；priority 1 与做市破位/下跌止损 B 同级。null 语义：fall 键缺席或上涨中（fallLegDepthPct null）→ 恒 false 不触发；T257b 全腿豁免线同步抬到 15/15（factor-sell-filter DOWNTREND_CONFIRM_*）"
     },
     {
+      "id": "downtrendStopB",
+      "name": "下跌止损B-短腿深跌全清",
+      "action": "sell",
+      "priority": 1,
+      "condition": "fallLegSec >= 0 AND fallLegDepthPct >= 25",
+      "cards": "all",
+      "maxExecutions": null,
+      "cooldownSec": 10,
+      "bypassDebounce": false,
+      "sellDebounce": {
+        "debounceMs": 2500,
+        "minTicks": 3,
+        "maxWaitMs": 60000
+      },
+      "description": "T265 下跌止损腿 B·短腿深跌（2026-11-30 用户裁定：「这里恐怕需要一个比较复杂的逻辑，可能是多个腿……例如如果下跌腿很短，但是同样幅度比较大，恐怕也是要卖的，可以慢慢丰富」；B 腿跌幅初值 25% 不看时长——用户选定）：腿内跌幅 ≥25% 不看腿龄 → 全清，补 A 腿的腿龄盲区（T262 诊断 OPENX 0x2220…8888：10 秒内跌完的闪跌永远够不着 15s 线；该形状当时对拍 +0.1005B）。条件写作 fallLegSec >= 0 AND …：fallLegDepthPct 非 null 时 fallLegSec 必 ≥0（下跌腿内或 dir=0 整体下跌），语义 = 只看深度；带 fallLegSec 子串是为了拿到 T257 签名豁免（famous/聪明钱门不拦），与 A 腿一致。去抖 2500ms·≥3tick·60s；冷却 10s；A 在前 B 在后（深度 ≥25% 且腿龄 ≥15s 时先评 A，两者同为全清无行为差异）。null 语义同 A"
+    },
+    {
+      "id": "hardStopLoss",
+      "name": "硬止损-浮亏30%全清(兜底)",
       "cards": "all",
       "priority": 2,
       "condition": "profitPercent <= -30",
       "cooldownSec": null,
-      "description": "止损臂-30（T259 自主研究 2026-11-29：-40→-30——持仓期最大浮亏扫描〔wss_price_ticks 重建 378 票〕dd[-40,-30) 桶 22 票 21 终亏 −0.654/仅 1 收复 +0.063，-30 截断正期望；-25 太浅〔误杀面含 +0.627 大收复〕；历史：2026-11-04 用户指令 P0(-50)/P2(-35) 合并为单一 -40）：fire 时刻成本锚起算浮亏达 30% 全清；profitPercent null（无锚）→ 恒 false fail-closed 同 P0 口径；maxExecutions 刻意不设（卖出失败每轮重试直到清仓）；minTicks 8 继承原 -35 主止损确认门；断流冻结票归 stall 断流卖腿（T233 腿化，55s）管",
-      "sellDebounce": { "debounceMs": 3500, "minTicks": 8, "maxWaitMs": 120000 },
+      "description": "止损臂-30（T259 自主研究 2026-11-29：-40→-30——持仓期最大浮亏扫描〔wss_price_ticks 重建 378 票〕dd[-40,-30) 桶 22 票 21 终亏 −0.654/仅 1 收复 +0.063，-30 截断正期望；-25 太浅〔误杀面含 +0.627 大收复〕；历史：2026-11-04 用户指令 P0(-50)/P2(-35) 合并为单一 -40）：fire 时刻成本锚起算浮亏达 30% 全清；profitPercent null（无锚）→ 恒 false fail-closed 同 P0 口径；maxExecutions 刻意不设（卖出失败每轮重试直到清仓）；minTicks 8 继承原 -35 主止损确认门；断流冻结票归 stall 断流卖腿（T233 腿化，55s）管。T265（2026-11-30 卖出体系重整）：保留作最后兜底（用户裁定「保留硬止损 −30 作兜底」）——下跌止损 A/B 排在它之前（3 tick 证据门比 8 tick 更快），它是价格下限的最后一道",
+      "sellDebounce": {
+        "debounceMs": 3500,
+        "minTicks": 8,
+        "maxWaitMs": 120000
+      },
       "bypassDebounce": false
     },
     {
+      "id": "graduationTakeProfit1",
+      "name": "毕业止盈①-进度90%卖半",
       "cards": 2,
       "priority": 3,
       "condition": "graduationProgress >= 0.9",
       "cooldownSec": null,
-      "description": "毕业臂①（拱形v2 保留腿）：可靠价市值达毕业锚 90% 卖半（起步 0.9 留尘价余量）；迁移自 6f92e2f9 P3 原文，去 cycle==3 全周期可见（2026-10-06 裁定：17 腿唯 P3/P8 保留）；高价发行票 grad 超界（躺赢案 38.9）恒真触发秒卖——卖后 -49%~-74% 实证歪打正着",
+      "description": "毕业臂①（拱形v2 保留腿）：可靠价市值达毕业锚 90% 卖半（起步 0.9 留尘价余量）；迁移自 6f92e2f9 P3 原文，去 cycle==3 全周期可见（2026-10-06 裁定：17 腿唯 P3/P8 保留）；高价发行票 grad 超界（躺赢案 38.9）恒真触发秒卖——卖后 -49%~-74% 实证歪打正着（T265 卖出体系重整：毕业止盈两臂不需要改动）",
       "maxExecutions": 1,
-"sellDebounce": { "debounceMs": 3500, "minTicks": 5, "maxWaitMs": 120000 },
+      "sellDebounce": {
+        "debounceMs": 3500,
+        "minTicks": 5,
+        "maxWaitMs": 120000
+      },
       "bypassDebounce": false
     },
     {
-      "cards": "all",
+      "id": "spikeUpTrim",
+      "name": "尖刺上涨-冲高落袋1卡",
+      "action": "sell",
       "priority": 5,
-      "condition": "realHoldDuration >= 30 AND sinceEntryNetBuyRatio >= 90 AND sinceEntryBuyBnb >= 1",
-      "cooldownSec": null,
-      "description": "T113 pump 失衡全清臂（2026-11-04）：成交后 30s 若盘面仍单边买（自入场累计净买比 >= 90 = 卖占比 <= 5%）→ 全部清仓——无真实对手盘的机器推盘趁推着走，等来的是 CD165/166/175/181/182 五 pump 案的 20 分钟 -50%+ 形状。v70 13 票探针实证：入场后 30s 仍 100% 单边买的 6 票中 4 票 -7%~-37%（比特币银行 -37/蝴蝶喊单 -32/蝴蝶池 -27/共建共赢 -7 全亏），仅 2 票 +4%/+7% 微利（30s 时点 pump 仍在推，早卖同向）；滚动窗载体 tradesNetBuyRatioShortWin 被入场前买潮污染接不住（S12@+30s >= 90 只中 3/6 票）→ 专用自入场语义。FA sinceEntryNetBuyRatio = 本仓成交锚（setBuyState 快照全史累计）以来的 (Σ买−Σ卖)÷(Σ买+Σ卖)×100，补买轮各自重锚；入场后零交易 → null 恒 false fail-closed（死盘归断流扫描/止损管）；与 FLAP世界/MAX 型「入场即反转」（30s 窗 48/21 已现卖压）刻意分轨——该形状由 D3.57 买侧拦截管，本臂只吃持续单边族。插位 rug-exit(2) 与 mcap-arc(10) 之间；maxExecutions 刻意不设（卖出失败每轮重试直到清仓）；bypass=false 走 3.5s+5tick 双门确认；回测差值口径 asOf 无关天然兼容。详档 docs/交易策略改进与Case台账.md T113 T165 v2（2026-11-17，bt-v140 05d2/bea7 双案）：确认窗腿级减弱 3500/5→2000/2——纯买单墙票（bea7 入场后 39 笔零卖 ratio 恒 100）fire 后 5-tick 证据在砸盘 tick 前凑不齐被掐（实跑 -7.9%；2000/2 在砸盘前最后纯买 tick +9.6% 成交，救回 +0.035）；再松档（1500/1 以下/阈值 80）放进有换手拉升票早卖砍利润（bypass 最差 -0.086），127 票矩阵 2000/2 唯一正收益档 +0.027；阈值 90 与全腿 bypass=false 裁定不动。 T168 v3（2026-11-17，bt-v140 fa99 0xfa99d9b5…7777 案）：买入额度门 AND sinceEntryBuyBnb >= 1——用户裁定「至少买入额度要有一定限制，不要一点小额度买就下车」；fa99 案 39s 内他人买仅 0.399B（一笔 0.197+尘埃单）零卖=净买比 100% 触发全清 +14.6%，卖后 10min +214.6%（真 pump 延迟到来，后续买 12.08B）。11 实验全触发面扫描（去重 5 次）：4 次卖早（0.399→+214.6%/0.895→+22.9%/1.183→+60.3%/1.348→+47.1%）、1 次（0.236）持有 10min 末仅差 1pp 非避险；v70 时代的崩盘保护对象（30s 单边买 4/6 崩）已被买侧门链结构性前置拦截，触发面变质为健康票首波拉升。定线 1.0：拦 0.399/0.236/0.895 三次，1.183/1.348 巨量形状保留逃生门；sinceEntryBuyBnb=入场锚以来他人链上买累计（不含本仓虚拟成交），未持仓 null fail-closed。",
-      "sellDebounce": { "debounceMs": 2000, "minTicks": 2, "maxWaitMs": 120000 },
-      "bypassDebounce": false
-    },
-    {
+      "condition": "chg5Pct >= 30 AND profitPercent >= 20",
       "cards": 1,
-      "priority": 7,
-      "condition": "profitPercent > 100 AND chg5Pct < 0 AND chg30Pct < 0",
-      "cooldownSec": 80,
-      "description": "收益臂-100% 趋势化（2026-10-14 用户指令「持有收益超过 100% 卖出一个卡」；2026-11-24 用户裁定「如果还在上涨趋势就延迟，如果已经处于下跌就放行，作为一个盈利落定腿」→ 加 chg5∧chg30 双负动量门）：fire 时刻成本锚起算收益超 100% 且短长双窗动量同负（趋势已转）才卖 1 张卡——上涨中双窗为正延迟让利润跑，转跌即落定；80s 冷却内不再触发本腿；profitPercent/chg 任一 null（无锚/未见可靠价）→ 恒 false fail-closed；maxExecutions 刻意不设（冷却即节奏上限）",
-      "maxExecutions": 2,
-"sellDebounce": { "debounceMs": 3500, "minTicks": 5, "maxWaitMs": 120000 },
-      "bypassDebounce": false
+      "maxExecutions": null,
+      "cooldownSec": 60,
+      "bypassDebounce": false,
+      "sellDebounce": {
+        "debounceMs": 1500,
+        "minTicks": 3,
+        "maxWaitMs": 60000
+      },
+      "description": "T265 尖刺上涨腿（2026-11-30 用户裁定特殊情况处理：「尖刺上涨，检测价格出现超短时间大幅度拉升，卖出1卡，去抖改为 1500ms，冷却 60 秒」；判据初值 = 滚动 5 秒涨幅 chg5Pct >= 30 ∧ 浮盈 profitPercent >= 20——浮盈门槛为用户裁定「要求浮盈 ≥20%」：买入时正值拉升的票不得入场即被卖 1 卡）：冲高落袋 1 张卡；maxExecutions 刻意不设（待调初值——60s 冷却下至多 4 次尖刺清仓）；去抖 1500ms·≥3tick·60s；冷却 60s；priority 5 排毕业①之后、收益100%止盈之前。条件不含 fallLegSec（不继承 T257 签名豁免，卖出过滤门照常管）；null 语义：chg5Pct/profitPercent 缺席 → 恒 false"
     },
     {
+      "id": "profitTakeProfit100",
+      "name": "收益100%止盈-回踩落袋1卡",
+      "action": "sell",
+      "priority": 7,
+      "condition": "profitPercent > 100 AND fallLegDepthPct >= 5",
+      "cards": 1,
+      "maxExecutions": 2,
+      "cooldownSec": 60,
+      "bypassDebounce": false,
+      "sellDebounce": {
+        "debounceMs": 1500,
+        "minTicks": 3,
+        "maxWaitMs": 60000
+      },
+      "description": "T265 收益100%止盈腿（2026-11-30 用户裁定：「收益 100% 止盈1卡，将 chg5Pct < 0 AND chg30Pct < 0 替换为下跌臂检测，检测到小幅度的下跌即可，去抖改为 1500ms，冷却时间改为1分钟；（这一臂止盈，主要为了让利润持续但是又不能下跌太多）」；「小幅度下跌」初值 = 出现确认下跌腿 fallLegDepthPct >= 5（zigzag 确认线 = 价格从最近确认高点跌满 5%；用户选定「出现确认下跌腿即可」））：浮盈 >100% 且出现确认下跌腿 → 卖 1 张卡；最多 2 次；冷却 60s（原 80s）；去抖 1500ms·≥3tick·60s。条件刻意不含 fallLegSec——不继承 T257 签名豁免，famous/聪明钱门照常管（保持原收益臂的门控行为）。null 语义：fallLegDepthPct 上涨中为 null → 恒 false。历史：2026-10-14 用户指令「持有收益超过 100% 卖出一个卡」→ 2026-11-24 加 chg5∧chg30 双负动量门 → T265 改下跌臂检测"
+    },
+    {
+      "id": "graduationTakeProfit2",
+      "name": "毕业止盈②-进度98%卖半",
       "cards": 2,
       "priority": 8,
       "condition": "graduationProgress >= 0.98",
       "cooldownSec": null,
-      "description": "毕业臂②（拱形v2 保留腿）：≥0.98 再卖半（若①已触发余半仓的 50%）；迁移自 6f92e2f9 P8 原文，去 cycle==3 全周期可见",
+      "description": "毕业臂②（拱形v2 保留腿）：≥0.98 再卖半（若①已触发余半仓的 50%）；迁移自 6f92e2f9 P8 原文，去 cycle==3 全周期可见（T265 卖出体系重整：毕业止盈两臂不需要改动）",
       "maxExecutions": 1,
-"sellDebounce": { "debounceMs": 3500, "minTicks": 5, "maxWaitMs": 120000 },
+      "sellDebounce": {
+        "debounceMs": 3500,
+        "minTicks": 5,
+        "maxWaitMs": 120000
+      },
       "bypassDebounce": false
-    },
-    {
-      "cards": "all",
-      "priority": 11,
-      "condition": "peakProfitPct >= 10 AND drawdownFromHighestSinceLastBuy <= -25 AND marketCap >= 27",
-      "cooldownSec": null,
-      "description": "拱形v2-A 纯兜底腿·市值三档（2026-10-16 用户指令，7cat 0xffa4aef3…db7777 案：48s 阴跌 -42.5% 触发后 60s 内 V 反 +97%，卖在 V 底前 1s）：峰值利润 >=10% 武装 + 按当前市值分档回撤容忍全清——marketCap<6000 容忍 -45（低市值波动噪声大）/6000-20000 保持 -35/>=20000 收紧 -25（高市值回撤 25% 更危险快跑）。marketCap=fire 时刻实时市值（USD，同买腿 15K 门因子）；刻意非 peakMarketCapSinceLastBuy（2026-10-06 砍档裁定针对的失真因子不复活）；marketCap=0（无价票）落 <6K 档但 dd null -> 恒 false 不触发（fail-closed 原语义保持）；dd null（未武装/无峰）-> 比较恒 false 不触发（fail-closed）；本臂=高市值档 -25 | 2026-11-29 T262：-25 减 1 卡腿合并去市值域后，本腿在 sellLegs 数组里前移到该腿之前（同 priority 11 数组序先评）——>=27 档仍是 -25 直接全清、不被 1 卡减仓腿抢先",
-      "maxExecutions": 1,
-"sellDebounce": { "debounceMs": 3500, "minTicks": 5, "maxWaitMs": 120000 },
-      "bypassDebounce": false
-    },
-    {
-      "cards": 1,
-      "priority": 11,
-      "condition": "peakProfitPct >= 10 AND drawdownFromHighestSinceLastBuy <= -25",
-      "cooldownSec": 60,
-      "description": "T99 拱形回撤收紧·-25 减 1 卡（全市值档——2026-11-29 T262 合并原低市值档 <8.1 / 中市值档 8.1~27 两条同参数腿；2026-10-29 用户指令加两臂+纠正「只是卖一个卡，不是全清」）：峰值利润 >=10% 武装 + 距峰回撤 25% 卖 1 卡（cards=1 max1 恰一次，dd 回升再落不重卖）。三层梯队：T80 -15 减 1 卡（13.4-27，p10 先评）→ 本腿 -25 减 1 卡（p11）→ 拱形 -35 全清（同 priority 数组序在后=深跌兜底）+ >=27 档 -25 全清。SPERM 案（0x0590…7777）动机：峰 +43.3% 回撤 -35 首真 05:05:31 → 3.5s+5tick 确认窗 fire 时已 -41.1%；-25 首真 05:05:27 早 4s=确认窗前移。低档 <7.4 段 P4 地板臂（p4 全清）同刻双真先评=直接全清，本腿在该段被压制（少卖余 2 卡，观察点）。dd null（未武装/无峰）→ 恒 false fail-closed；marketCap=fire 时刻实时市值（BNB 域，刻意非 peakMarketCapSinceLastBuy） | 2026-11-04 用户指令：maxExecutions 1→4、cooldownSec 60——持续/反复满足回撤条件最多减 4 张卡（4 卡票可打光），每 60s 一张；原 max1 恰一次语义退役；同批 P4 地板族退役，低档 <7.4 段 P4 同刻压制关系解除 | 2026-11-29 T262 用户指令「peakProfitPct >= 10 AND drawdownFromHighestSinceLastBuy <= -25 AND marketCap < 8.1 中 marketCap < 8.1 可以删除」：去掉低档市值域限定，与中档孪生腿（8.1~27，同 cards 1 / cooldown 60 / maxExecutions 4）合并为一条全市值档腿（中档腿整腿删除——两腿参数逐字相同，仅 condition 市值域不同）；>=27 档 -25 全清腿在数组里前移到本腿之前（同 priority 数组序先评），保持「超高市值回撤 25% 直接全清」原语义；引擎对拍见交易台账 T262",
-      "maxExecutions": 4,
-"sellDebounce": { "debounceMs": 3500, "minTicks": 5, "maxWaitMs": 120000 },
-      "bypassDebounce": false
-    },
-    {
-      "cards": "all",
-      "priority": 11,
-      "condition": "peakProfitPct >= 10 AND drawdownFromHighestSinceLastBuy <= -35",
-      "cooldownSec": null,
-      "description": "拱形v2-A 纯兜底腿·市值三档（2026-10-16 用户指令，7cat 0xffa4aef3…db7777 案：48s 阴跌 -42.5% 触发后 60s 内 V 反 +97%，卖在 V 底前 1s）：峰值利润 >=10% 武装 + 按当前市值分档回撤容忍全清——marketCap<6000 容忍 -45（低市值波动噪声大）/6000-20000 保持 -35/>=20000 收紧 -25（高市值回撤 25% 更危险快跑）。marketCap=fire 时刻实时市值（USD，同买腿 15K 门因子）；刻意非 peakMarketCapSinceLastBuy（2026-10-06 砍档裁定针对的失真因子不复活）；marketCap=0（无价票）落 <6K 档但 dd null -> 恒 false 不触发（fail-closed 原语义保持）；dd null（未武装/无峰）-> 比较恒 false 不触发（fail-closed）；本臂=中市值档 -35（原 2026-10-06 单臂口径） | 2026-11-29 T262 续（用户「好，落吧」）：深回撤全清三档并两档——低市值档 -45 腿（2026-11-04 用户指令由 -35 调深至 -45）整腿退役、本腿去掉市值域限定（<27 一律 -35；>=27 档仍由 -25 全清腿数组序先评）；引擎对拍见交易台账 T262",
-      "maxExecutions": 1,
-"sellDebounce": { "debounceMs": 3500, "minTicks": 5, "maxWaitMs": 120000 },
-      "bypassDebounce": false
-    },
-    {
-      "cards": "all",
-      "priority": 10,
-      "condition": "mcapPeakBnb > 20.1 AND secSinceMcapPeak >= mcapRiseHalfSec AND mcapRiseHalfSec >= 60 AND chg5Pct < 0 AND chg30Pct < 0",
-      "cooldownSec": null,
-      "description": "T107 市值拱形时间全清臂（2026-10-29 用户裁定）：X=首次交易→最高市值耗时（token 全生命口径，首 tick 锚 write-once）；峰值市值超 15K USD（=20.1 BNB，T84 换算率 745）后，距峰已流逝 ≥ X/2 秒且未再破新高 → 全部清仓——涨多久跌多久没新高=拱形走完，时间维度与 T99 回撤深度维度互补（浅回落阴跌票 -25/-35 永远够不着，本臂按「再等半个涨程还没新高」截断）。峰=任意接受价轨（outlier/chainLate 不推、尘价照推，与 drawdownFromHighest 同峰同价流）；再破高 → 峰推进=计时归零+X 变大（X/2 只会长不会缩）；无接受价/totalSupply 缺失 → null 恒 false fail-closed（marketCap 族惯例）；首峰即首 tick（开跌即峰）X=0 → 过门即清（忠实口径）；**T228f（2026-11-24 用户裁定补丁）X 下限 60s：mcapRiseHalfSec >= 60——入场即峰（X<60s）不武装，由 P11 回撤族/毕业卖接管**（金狗集合 9/9 笔 arc 卖出全为 X=0 天花板秒清、7/9 卖后 +77~619%，T107「形状罕见」假设被数据打穿）；**T228h（2026-11-24 用户裁定「也可以改为上涨趋势不卖」）加 chg5∧chg30 双负动量门**——拱形走完但仍在涨势（MOYNOK 案 60s 均价 +22%）不卖，转跌才清；进程晚接管/回测窗口晚于真实首交易的票 X 低估 → 提前触发（保守出场方向）。maxExecutions 刻意不设（卖出失败每轮重试直到清仓）；bypass=false 走 3.5s+5tick 双门确认。FA 三键 mcapPeakBnb/secSinceMcapPeak/mcapRiseHalfSec（X/2 预计算——求值器无算术文法）。插位=T97 secSincePeak 腿前（p10 同档首中即赢：拱形完成全清 ⊃ T97/T80 减 1 卡）。详档 docs/交易策略改进与Case台账.md T107",
-"sellDebounce": { "debounceMs": 3500, "minTicks": 5, "maxWaitMs": 120000 },
-      "bypassDebounce": false
-    },
-    {
-      "cards": 1,
-      "priority": 10,
-      "condition": "peakProfitPct >= 10 AND secSincePeak > 60",
-      "cooldownSec": 60,
-      "description": "T97 高点停滞减仓臂（2026-10-29 用户拍板：峰值利润>=10% 且距峰 >60s → 卖 1 卡，冷却 60s，最多 2 张）。定位=盈转亏主通道（P13 全清）前的时间停滞层先手减仓，与 T80 回撤锁盈（幅度层）同 priority 10 数组序在前=同 tick 双真先评时间层。secSincePeak 峰推进走任意接受价轨（outlier 不推峰、尘 tick 不卡尘门）与武装门 peakProfitPct 可靠价轨分轨。定标：5 天 113 episode 反事实 N=60 最优 +0.0109 BNB。",
-      "maxExecutions": 2,
-"sellDebounce": { "debounceMs": 3500, "minTicks": 5, "maxWaitMs": 120000 },
-      "bypassDebounce": false
-    },
-    {
-      "cards": 1,
-      "priority": 10,
-      "condition": "peakProfitPct >= 10 AND drawdownFromHighestSinceLastBuy <= -15 AND marketCap >= 13.4 AND marketCap < 27",
-      "cooldownSec": 300,
-      "description": "回撤锁盈减仓臂·中档-15（2026-10-28 用户指令「增加 peakProfitPct >= 10 AND drawdownFromHighestSinceLastBuy <= -15 AND marketCap >= 10000 AND marketCap < 20000 卖臂，冷却时间5分钟」）：峰值利润 >=10% 武装 + 从峰回撤 15% 在中高市值档（2026-10-28 用户修订 6K→10K）先减 1 张卡锁盈，持续满足每 5min 逐张减仓直到回落或清卡（P9 同款冷却节奏）；与拱形中档 -35 全清（priority 11）成梯队——本腿 priority 10 先评减仓保 V 反余仓，深跌 -35 由全清兜底；peakProfitPct=fire 价起算 running max（拱形臂同源）；dd null（未武装/无峰）→ 恒 false fail-closed；marketCap=fire 时刻实时市值同拱形臂口径（刻意非 peakMarketCapSinceLastBuy）；cards=1 为 P9 同款推断（带冷却的现役腿均为逐卡减仓；若意图为全清改本腿 cards）；maxExecutions 刻意不设（冷却即节奏上限）；bypass=false 走 3.5s+5tick 双门",
-"sellDebounce": { "debounceMs": 3500, "minTicks": 5, "maxWaitMs": 120000 },
-      "bypassDebounce": false
-    },
-    {
-      "cards": "all",
-      "priority": 1,
-      "condition": "holdDuration > 3600 AND profitPercent <= 0",
-      "cooldownSec": null,
-      "description": "止损臂-时间（2026-10-13 迁自引擎级 stopLoss.timeStopMinutes=60）：持有超 60min 仍浮亏或持平全清（<=0 与引擎口径一致：断流冻结票 profit 恒 0 也要能触发）；断流票由 30s 持仓卖腿兜底扫描评估（同日上线）",
-"sellDebounce": { "debounceMs": 3500, "minTicks": 5, "maxWaitMs": 120000 },
-      "bypassDebounce": false
-    },
-    {
-      "cards": "all",
-      "action": "sell",
-      "priority": 1,
-      "condition": "sinceEntryFamousNearLaunchBuyBnb >= 0.5",
-      "description": "famous 进场撤离臂 v3（T162 2026-11-17 2s 延迟，案 0xa32a8fd1…272477 FOM 跟单潮）：触发后等 2s 再全清——famous 进场引来跟单追买（触发面 2 票数据：+1s +7~12%/+2s +3~23% 皆正/+3s 潮头逝转负/+7s 峰 +35%），bypass:false+腿级 sellDebounce{minTicks:0,debounceMs:2000}（时间锚=0.5 线过线那刻；fire 重评 BuyBnb 单调 latch 恒真必卖；表达式拼 sinceLastFamousBigBuySec 路线被小笔过线案否决——过线笔 0.0736<0.1 大买线不刷新锚=零延迟失效）。金额门与区间 (10,40] 沿袭 v2（T136 来财案 0.5 线），T161 发行价上方域 (10,60] 三键与本腿两域并存",
-      "sellDebounce": { "debounceMs": 2000, "minTicks": 0, "maxWaitMs": 120000 },
-      "maxExecutions": null,
-      "bypassDebounce": false
-    },
-    {
-      "cards": "all",
-      "action": "sell",
-      "priority": 1,
-      "condition": "peakProfitPct >= 80 AND drawdownFromHighestSinceLastBuy <= -35",
-      "cooldownSec": null,
-      "description": "高浮盈保护全清臂 v1（bt-v107 卖侧模拟立法 2026-11-12）：peakProfitPct >= 80 武装（期内可靠价轨峰浮盈曾达 80%+——大票专属资格）AND drawdownFromHighestSinceLastBuy <= -35（当前价距持仓期峰回撤 ≥35%，与峰同源离群剔除链负值）→ bypass 立即全清不等确认窗。bt-v107 52 轮 trailing 矩阵：无条件 15/20% 大负（洗掉拉升途中票）、25% 单票主导；G80/R35 Δ+0.86（+31%）误伤面最小——两波拉盘（来财）-0.014 零伤、慢拉（谷谷）未触发零伤、87%/92% 浮盈变亏票（b881/13d7）救回；28ad 锁利 +0.69。与 P11 族（10% 低武装+市值分桶+确认窗）分轨：P11 管低浮盈常态回撤分卡卖，本臂只管高浮盈大票快速锁利全清；未持仓两键恒 null fail-closed；maxExecutions 不设（卖出失败每轮重试直到清仓）",
-      "maxExecutions": null,
-      "bypassDebounce": true
-    },
-    {
-      "cards": 2,
-      "action": "sell",
-      "priority": 1,
-      "condition": "sinceEntryFamousLaunchZoneBuyBnb >= 0.2",
-      "description": "腿 A famous 域内进场→2s 后卖 2 卡（T161/T162）：FA 因子 sinceEntryFamousLaunchZoneBuyBnb=本仓入场锚以来 famous roster 在发行价上方域（curVs ∈ (+10,+60] 地板锚，首版 80 收窄 60 防误伤好票）的可靠价买入 BNB 累计（T133 旧域 (10,40] 对低开票拉升段零命中盲区——Qmini 0x7008466b 案 famous 买 +52% 不计；两域并存互不污染）。≥0.2 即减半仓（低于 famous-entry-exit 0.5 全清门=阶梯：0.2 卖 2 卡→(10,40] 内 ≥0.5 全清）；T162 2s 延迟砸跟单潮头（bypass:false+sellDebounce 2000ms）；maxExecutions=1 成交口径一次即止（失败重试兼容）；未持仓 null fail-closed",
-      "sellDebounce": { "debounceMs": 2000, "minTicks": 0, "maxWaitMs": 120000 },
-      "maxExecutions": 1,
-      "bypassDebounce": false
-    },
-    {
-      "cards": 2,
-      "action": "sell",
-      "priority": 1,
-      "condition": "sinceEntryFamousLaunchZoneBuyBnb >= 0.2 AND sinceEntryFamousLaunchZoneNetBnb <= 0",
-      "description": "腿 B famous 域内全部砸光→立即再卖 2 卡（T161）：Net=域内买−域内卖 ≤0=famous 净清仓（砸存量老底仓同计=净撤退语义；Qmini 案 0.3456 买 55s 后砸 0.3576→Net=−0.012→阴跌 −6→−19.5% 四段止损引出）。刻意不加延迟（T162：famous 已在砸=跌势，等 2s 逆势）——bypass 立即路径；maxExecutions=1 同 A；A+B=4 卡全离场",
-      "maxExecutions": 1,
-      "bypassDebounce": true
     }
   ],
   "modules": {
