@@ -36,6 +36,16 @@
  *       · 断流腿不被低位回涨门拦（T233——断流期价格键冻结，不豁免会永久拦）。
  *     后三条本质是「分类依赖触发腿」，与按因子归类不同构，所以留在门内；将来是否改成独立
  *     类型另案。
+ *
+ * 第六门「强下跌趋势」（SG2，T265 续 2026-11-30 用户裁定「给高市值增加一个『强下跌趋势』的
+ * 因子门，如果这个门检测到下跌趋势不够，那么就把这个信号过滤掉。还是维持 信号触发是触发，
+ * 过滤是过滤的原则」）：
+ *   - 管辖=触发腿是下跌止损腿（condition 引用 fallLegSec：下跌止损A 15s·15% / 下跌止损B 任意腿龄·25%）；
+ *   - 判据=卖出评估时刻的下跌腿强度 `fallLegSec >= minLegSec ∧ fallLegDepthPct >= minDepthPct`，
+ *     强度线取自**本信号卖出点位类型的 policy.strongDowntrend**（注册表；未设=本类型不激活该门）；
+ *   - 下跌趋势不够强（含因子缺失——无证据不算强）→ 过滤掉该卖信号（被拦=视同腿未触发，
+ *     T265 冷却 10s 后重试；强度够了再放行——腿本身不动，触发条件与过滤判据分离）。
+ *   - 恒开随类型 policy（无实验级开关——与 famous_hold 同款：是否生效、强度线多少都是类型的事）。
  */
 'use strict';
 
@@ -43,18 +53,21 @@ const Legacy = require('./factor-sell-filter');
 const { STALL_SIGNATURE_FACTOR } = require('./stall-sell-leg');
 const { classifySellPointType } = require('../../market-analysis/sell-point-type-router');
 
-/** 门层留痕形状版本（metadata.sellGateLayer.v） */
-const SELL_GATE_LAYER_VERSION = 'SG1';
-/** 门链序（primary = 链序首个「激活 ∧ 命中」；与旧链留痕序 pump>famous>smart>machine>recovery 相同） */
-const SELL_GATE_CHAIN = Object.freeze(['pump_arm_hold', 'famous_hold', 'smart_hold', 'machine_hold', 'recovery_hold']);
+/** 门层留痕形状版本（metadata.sellGateLayer.v；SG2=五门 + 强下跌趋势门，T265 续） */
+const SELL_GATE_LAYER_VERSION = 'SG2';
+/** 门链序（primary = 链序首个「激活 ∧ 命中」；前五门与旧链留痕序 pump>famous>smart>machine>recovery
+ *  相同；第六门「强下跌趋势」排末位——下跌止损腿本就不受 famous/聪明钱门管，链序对它无影响） */
+const SELL_GATE_CHAIN = Object.freeze(['pump_arm_hold', 'famous_hold', 'smart_hold', 'machine_hold', 'recovery_hold', 'strong_downtrend_hold']);
 
-/** 门注册表：id → 名称 + 类型 policy 维度键（=实验级 fourmemeWs.factorSellFilter 段名） */
+/** 门注册表：id → 名称 + 类型 policy 维度键（前五门=实验级 fourmemeWs.factorSellFilter 段名；
+ *  strong_downtrend_hold 的维度键=类型 policy.strongDowntrend {minLegSec,minDepthPct}，无实验级段） */
 const SELL_GATES = Object.freeze({
     pump_arm_hold: Object.freeze({ label: '泵失衡臂默认拦截', policyKey: 'pumpArmHold' }),
     famous_hold: Object.freeze({ label: 'famous 在场不卖', policyKey: 'famousHold' }),
     smart_hold: Object.freeze({ label: '聪明钱在场不卖', policyKey: 'smartHold' }),
     machine_hold: Object.freeze({ label: '机器回调吸筹不卖', policyKey: 'machineHold' }),
     recovery_hold: Object.freeze({ label: '低位回涨（买点）不卖', policyKey: 'recoveryHold' }),
+    strong_downtrend_hold: Object.freeze({ label: '强下跌趋势（下跌止损信号须够强）', policyKey: 'strongDowntrend' }),
 });
 
 /** T183 泵失衡臂签名键（condition 引用该因子=泵失衡全清家族 T113 腿） */
@@ -98,8 +111,11 @@ function legConditionText(leg) {
 /**
  * 卖出点位类型 policy → 门激活集。policy 维度=实验级配置段名；值 'skip'=本类型不激活该门，
  * 未列出的维度 = 激活（SELL_POLICY_VALUE_DOMAIN 白名单由 assertSellPointTypesValid 锁）。
+ * 第六门 strongDowntrend 是对象维度 {minLegSec,minDepthPct}（本类型的下跌强度线）：在场=激活、
+ * 缺席=本类型不激活（该类型下所有下跌止损信号照常放行）。
  * @param {Object|null} policy - classifySellPointType 产物的 policy
- * @returns {{pumpArmHold:'active'|'skip', famousHold:…, smartHold:…, machineHold:…, recoveryHold:…}}
+ * @returns {{pumpArmHold:'active'|'skip', famousHold:…, smartHold:…, machineHold:…, recoveryHold:…,
+ *   strongDowntrend:'active'|'skip'}}（维度键与门注册表 policyKey 同名——页面 chips 按 policyKey 取）
  */
 function resolveSellGateActivation(policy) {
     const p = policy || {};
@@ -110,6 +126,7 @@ function resolveSellGateActivation(policy) {
         smartHold: state('smartHold'),
         machineHold: state('machineHold'),
         recoveryHold: state('recoveryHold'),
+        strongDowntrend: p.strongDowntrend ? 'active' : 'skip',
     };
 }
 
@@ -126,13 +143,14 @@ const fmt = (v) => (isNum(v) ? String(Math.round(v * 1e4) / 1e4) : '—');
 
 /**
  * 五门判据恒算（policy 无关的原始判定 + 证据）。各配置段按缺席守卫——未激活的门也要算判据，
- * 不能因为实验级关了某臂就抛异常。
+ * 不能因为实验级关了某臂就抛异常。第六门「强下跌趋势」的判据依赖本类型强度线（policy.strongDowntrend），
+ * 经第四参传入（缺省 null=无强度线 → 该门 hit 恒假）。
  * @returns {{pumpArmLeg:boolean, stallLeg:boolean, downtrendLeg:boolean,
  *   mmLossBrokenExempt:boolean, downtrendConfirmedExempt:boolean,
  *   famous:{hit:boolean,exempt:string|null}, smart:{…}, machine:{hit:boolean,exempt:null},
- *   recovery:{hit:boolean,exempt:null}}}
+ *   recovery:{hit:boolean,exempt:null}, strongDowntrend:{hit:boolean,line:Object|null,strong:boolean|null}}}
  */
-function evaluateSellGateArms(cfg, factors, leg) {
+function evaluateSellGateArms(cfg, factors, leg, policy = null) {
     const f = factors || {};
     const fh = cfg && cfg.famousHold;
     const sh = cfg && cfg.smartHold;
@@ -212,6 +230,13 @@ function evaluateSellGateArms(cfg, factors, leg) {
         && isNum(chg5) && chg5 > rh.minChg5Pct;
     const recoveryHit = recoveryEvidence && !stallLeg;
 
+    // ── strong_downtrend_hold（SG2：下跌止损腿须达到本类型的下跌强度线；因子缺失=无证据不算强）──
+    const sd = policy && policy.strongDowntrend;
+    const strongLine = sd && isNum(sd.minLegSec) && isNum(sd.minDepthPct) ? { minLegSec: sd.minLegSec, minDepthPct: sd.minDepthPct } : null;
+    const downtrendStrong = !strongLine ? null
+        : (isNum(fallSec) && fallSec >= strongLine.minLegSec && isNum(fallDepth) && fallDepth >= strongLine.minDepthPct);
+    const strongDowntrendHit = !!strongLine && downtrendLeg && downtrendStrong !== true;
+
     return {
         pumpArmLeg, stallLeg, downtrendLeg,
         mmLossBrokenExempt, downtrendConfirmedExempt,
@@ -219,9 +244,10 @@ function evaluateSellGateArms(cfg, factors, leg) {
         smart: { hit: smartHit, exempt: smartExempt },
         machine: { hit: machineHit, exempt: null },
         recovery: { hit: recoveryHit, exempt: null },
+        strongDowntrend: { hit: strongDowntrendHit, line: strongLine, strong: downtrendStrong },
         // 证据值（门行「值」列）
         ev: { pp, curVs, peakPct, chg5, chg30, sinceLast, recentSell, famousCirc, sinceAnyBuy,
-            smartSinceLast, smartRecentSell, smartCirc, smartAnyBuy, machNet },
+            smartSinceLast, smartRecentSell, smartCirc, smartAnyBuy, machNet, fallSec, fallDepth },
     };
 }
 
@@ -237,7 +263,7 @@ function evaluateSellGateArms(cfg, factors, leg) {
  */
 function decideSellGateLayer({ cfg, factors, leg, policy }) {
     const activation = resolveSellGateActivation(policy);
-    const arms = evaluateSellGateArms(cfg, factors, leg);
+    const arms = evaluateSellGateArms(cfg, factors, leg, policy);
     const hasCfg = !!(cfg && cfg.famousHold);
     const sec = (k) => (cfg && cfg[k]) || null;
     const policyOn = (gateId) => activation[SELL_GATES[gateId].policyKey] === 'active';
@@ -262,6 +288,10 @@ function decideSellGateLayer({ cfg, factors, leg, policy }) {
             ...(!policyOn('recovery_hold') ? ['policy_skip'] : []),
             ...(!(sec('recoveryHold') && sec('recoveryHold').enabled) ? ['config_off'] : []),
         ],
+        // 强下跌趋势门：恒开随类型 policy（无实验级段）——未设强度线=本类型不激活
+        strong_downtrend_hold: [
+            ...(!policyOn('strong_downtrend_hold') ? ['policy_skip'] : []),
+        ],
     };
     const activated = {
         pump_arm_hold: offBy.pump_arm_hold.length === 0,
@@ -269,6 +299,7 @@ function decideSellGateLayer({ cfg, factors, leg, policy }) {
         smart_hold: offBy.smart_hold.length === 0,
         machine_hold: offBy.machine_hold.length === 0,
         recovery_hold: offBy.recovery_hold.length === 0,
+        strong_downtrend_hold: offBy.strong_downtrend_hold.length === 0,
     };
     // 归一化契约外的配置（缺 famousHold 段）= 旧链早退恒放行：全门不激活
     if (!hasCfg) {
@@ -281,13 +312,14 @@ function decideSellGateLayer({ cfg, factors, leg, policy }) {
         smart_hold: arms.smart.hit,
         machine_hold: arms.machine.hit,
         recovery_hold: arms.recovery.hit,
+        strong_downtrend_hold: arms.strongDowntrend.hit,
     };
     const rows = SELL_GATE_CHAIN.map((id) => {
         const blocked = hasCfg && hits[id] && activated[id];
         return {
             id, label: SELL_GATES[id].label, group: 'sell', source: 'gate',
             value: rowValue(id, cfg, arms),
-            line: rowLine(id, cfg),
+            line: rowLine(id, cfg, arms),
             hit: hasCfg ? hits[id] : false,
             activated: activated[id],
             blocked,
@@ -330,11 +362,16 @@ function rowValue(id, cfg, arms) {
         return `大买距今=${fmt(e.smartSinceLast)}s · 60s卖出=${fmt(e.smartRecentSell)}B · 持仓占比=${fmt(e.smartCirc)}% · 任意买距今=${fmt(e.smartAnyBuy)}s`;
     }
     if (id === 'machine_hold') return `180s机器净买=${fmt(e.machNet)}B · chg30=${fmt(e.chg30)}%`;
+    if (id === 'strong_downtrend_hold') {
+        if (!arms.downtrendLeg) return '触发腿=非下跌止损腿';
+        return `腿龄=${fmt(e.fallSec)}s · 腿内跌幅=${fmt(e.fallDepth)}% · 强度=${arms.strongDowntrend.strong === true ? '够' : (arms.strongDowntrend.strong === false ? '不够' : '—')}`;
+    }
     return `峰值浮盈=${fmt(e.peakPct)}% · 现价较发行价=${fmt(e.curVs)}% · chg5=${fmt(e.chg5)}%`;
 }
 
-/** 门行「线」列（判据与阈值；配置段缺席时只给判据骨架） */
-function rowLine(id, cfg) {
+/** 门行「线」列（判据与阈值；配置段缺席时只给判据骨架。arms=判据产物——强下跌趋势门的强度线
+ *  来自本类型 policy，随判据传入） */
+function rowLine(id, cfg, arms) {
     const sec = (k) => (cfg && cfg[k]) || null;
     const fh = sec('famousHold');
     const sh = sec('smartHold');
@@ -350,6 +387,12 @@ function rowLine(id, cfg) {
     if (id === 'machine_hold') return mh
         ? `180s 机器净买 ≥${mh.minNetBuyBnb} ∧ chg30 ≤${mh.maxChg30Pct}`
         : '机器回调吸筹（配置段缺席）';
+    if (id === 'strong_downtrend_hold') {
+        const l = arms && arms.strongDowntrend && arms.strongDowntrend.line;
+        return l
+            ? `下跌止损腿须达到本类型强度线：腿龄 ≥${l.minLegSec}s ∧ 腿内跌幅 ≥${l.minDepthPct}%（不够强=过滤掉该卖信号）`
+            : '本类型未设下跌强度线（该门不激活）';
+    }
     return rh
         ? `峰值浮盈 ≥${rh.minPeakProfitPct} ∧ 现价较发行价 ≤${rh.maxLaunchPct} ∧ chg5 >${rh.minChg5Pct}`
         : '低位回涨（配置段缺席）';

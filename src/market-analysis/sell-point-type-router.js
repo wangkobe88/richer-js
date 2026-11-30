@@ -16,14 +16,22 @@
  * 因子表达式使用 BNB 市值，但是备注中补充一下美元市值」）：
  *
  *   档位     判据（FA marketCap，BNB）   ≈美元（745 USD/BNB，只作备注）   门控
- *   超高     >= 27                       >= $20.1K   基本确认金狗         famous+聪明钱+机器在场门拦
- *   高       >= 13.4                     $10K~$20K   已经大涨             同上
+ *   超高     >= 27                       >= $20.1K   基本确认金狗         famous+聪明钱+机器在场门拦 + 强下跌趋势（30s·30%）
+ *   高       >= 13.4                     $10K~$20K   已经大涨             同上 + 强下跌趋势（30s·20%）
  *   中等     >= 8.1                      $6K~$10K    小涨幅               只被 famous 在场拦
  *   低       >= 6                        $4.5K~$6K   尚未脱离地面         不被在场门拦
  *   地板     兜底（< 6 或市值不可得）      < $4.5K    接近发行价           不被在场门拦
  *
  * 低位回涨门与泵失衡臂默认拦门五档全激活（用户裁定）——它们不是「大户在场」类门：低位回涨=
  * 「这是买点不卖」，且只可能在地板/低市值档命中。
+ *
+ * 第六门「强下跌趋势」（T265 续，2026-11-30 用户裁定「给高市值增加一个『强下跌趋势』的因子门，
+ * 如果这个门检测到下跌趋势不够，那么就把这个信号过滤掉。还是维持 信号触发是触发，过滤是
+ * 过滤的原则」）：policy.strongDowntrend = {minLegSec, minDepthPct}（本类型的下跌强度线）——
+ * 下跌止损腿（condition 引用 fallLegSec）的卖信号须 `fallLegSec >= minLegSec ∧ fallLegDepthPct >=
+ * minDepthPct` 才放行，不够强就过滤（判据在 core/sell-gate-layer.js）。现行初值：高市值 30s·20%、
+ * 超高市值 30s·30%（用户原话里的三条强度线 30s·20%/25%/30%——中等/低/地板未设=不激活，下跌止损
+ * 照 15s·15% 触发即放行）；线值是待调初值，由用户看回测数据后逐档调整。
  *
  * 线的依据（集合 090d2d6d：382 张成交票 / 725 条卖信号，全档交易台账 T261）：
  *   - 入场市值 p5~p95 = 6.0~9.1（中位 7.5）→ 入场基本落在「低市值」档；6.0 以下 = 跌回发行价
@@ -65,7 +73,9 @@ function sellCapUsdNote(bnb) {
 }
 
 /** policy 值域白名单（维度=卖出过滤门的实验级配置段名；仅 'skip'=本类型不激活该门；
- *  未列出的门 = 激活。改值域此处+头注同步） */
+ *  未列出的门 = 激活。改值域此处+头注同步）。
+ *  例外：strongDowntrend 是对象维度 {minLegSec>0, minDepthPct>0}（本类型的下跌强度线；在场=激活
+ *  第六门、缺席=不激活）——形状由 assertSellPointTypesValid 单独校验，不进本白名单。 */
 const SELL_POLICY_VALUE_DOMAIN = {
     famousHold: ['skip'],
     smartHold: ['skip'],
@@ -73,6 +83,13 @@ const SELL_POLICY_VALUE_DOMAIN = {
     recoveryHold: ['skip'],
     pumpArmHold: ['skip'],
 };
+
+/** 第六门「强下跌趋势」各类型强度线初值（T265 续；待用户按回测数据逐档调整）：
+ *  下跌止损腿的卖信号须 腿龄 ≥ minLegSec ∧ 腿内跌幅 ≥ minDepthPct 才放行 */
+const STRONG_DOWNTREND_LINES = Object.freeze({
+    ultra_cap: Object.freeze({ minLegSec: 30, minDepthPct: 30 }),
+    high_cap: Object.freeze({ minLegSec: 30, minDepthPct: 20 }),
+});
 
 /** 「不被大户在场门拦」policy（低 / 地板两档共用语义；各自独立字面量防共享引用） */
 const NO_PRESENCE_HOLD = () => ({ famousHold: 'skip', smartHold: 'skip', machineHold: 'skip' });
@@ -88,8 +105,8 @@ const SELL_POINT_TYPES = [
         label: '超高市值（基本确认金狗）',
         condition: () => `marketCap >= ${SELL_CAP_LINES.ultraCapBnb}`,
         note: `≥ ${SELL_CAP_LINES.ultraCapBnb} BNB ≈ ${sellCapUsdNote(SELL_CAP_LINES.ultraCapBnb)}`,
-        // 全门激活（未列出的维度 = 该门激活）
-        policy: {},
+        // 全门激活（未列出的维度 = 该门激活）+ 强下跌趋势门（下跌止损信号须 ≥30s ∧ ≥30%）
+        policy: { strongDowntrend: STRONG_DOWNTREND_LINES.ultra_cap },
     },
     {
         id: 'high_cap',
@@ -97,7 +114,8 @@ const SELL_POINT_TYPES = [
         label: '高市值（已经大涨）',
         condition: () => `marketCap >= ${SELL_CAP_LINES.highCapBnb}`,
         note: `${SELL_CAP_LINES.highCapBnb} ~ ${SELL_CAP_LINES.ultraCapBnb} BNB ≈ ${sellCapUsdNote(SELL_CAP_LINES.highCapBnb)} ~ ${sellCapUsdNote(SELL_CAP_LINES.ultraCapBnb)}`,
-        policy: {},
+        // 全门激活 + 强下跌趋势门（下跌止损信号须 ≥30s ∧ ≥20%）
+        policy: { strongDowntrend: STRONG_DOWNTREND_LINES.high_cap },
     },
     {
         id: 'mid_cap',
@@ -182,6 +200,16 @@ function assertSellPointTypesValid(factorKeys) {
             throw new Error(`[sellPointType] 类型 ${type.id} condition 非法：${(v.errors || []).join('；')}`);
         }
         for (const dim of Object.keys(type.policy)) {
+            if (dim === 'strongDowntrend') {
+                // 对象维度（第六门强度线）：两键皆正数——非法线静默生效=门形同虚设或恒拦，拒启
+                const v = type.policy[dim];
+                if (!v || typeof v !== 'object' || Array.isArray(v)
+                    || !(typeof v.minLegSec === 'number' && Number.isFinite(v.minLegSec) && v.minLegSec > 0)
+                    || !(typeof v.minDepthPct === 'number' && Number.isFinite(v.minDepthPct) && v.minDepthPct > 0)) {
+                    throw new Error(`[sellPointType] 类型 ${type.id} policy.strongDowntrend 非法：须为 {minLegSec>0, minDepthPct>0}，实际 ${JSON.stringify(v)}`);
+                }
+                continue;
+            }
             if (!SELL_POLICY_VALUE_DOMAIN[dim]) {
                 throw new Error(`[sellPointType] 类型 ${type.id} policy 携带未知维度 ${dim}`);
             }
@@ -300,6 +328,7 @@ module.exports = {
     SELL_CAP_LINES,
     SELL_CAP_USD_PER_BNB,
     SELL_POLICY_VALUE_DOMAIN,
+    STRONG_DOWNTREND_LINES,
     SELL_POINT_TYPES,
     sellCapUsdNote,
     sellPointTypeConditionText,

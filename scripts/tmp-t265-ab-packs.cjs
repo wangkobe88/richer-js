@@ -8,6 +8,11 @@
  *                              不再有 v77，库不存历史版）。断言：买腿与 modules 同当前部署脚本逐键相同（对拍只差卖腿）
  *   nspk t265-ab-v78-nospike   v78 去掉尖刺上涨腿（归因：尖刺腿净贡献）
  *   nstb t265-ab-v78-nostopB   v78 去掉下跌止损B（归因：短腿深跌腿净贡献）
+ *   ——第二批（集合窗首拍：v78 − v77 = −2.42pt，头部赢家被下跌止损在正常回撤里清仓）——
+ *   nodt t265-ab-v78-nodowntrend  v78 去掉下跌止损 A+B（两条下跌止损的合计净贡献）
+ *   dtls t265-ab-v78-downtrend-lossonly  下跌止损 A/B 加 profitPercent <= 0（只在亏损时止损=原 T257 腿的亏损语义；候选修正①）
+ *   dtgd t265-ab-v78-downtrend-gradexempt  下跌止损 A/B 加 (graduationProgress IS NULL OR graduationProgress < 0.6)（临近毕业的强势票
+ *                                      不吃 15%/25% 回撤止损——w1003 首拍变差前 7 票里 6 票在 v77 是毕业离场；候选修正②）
  *
  * 引擎语义说明：T265 引擎改动「被卖出过滤门拦截的卖腿按 cooldownSec 起冷却」是全局的——v77 冻结包里
  * 带 cooldownSec 的 4 条腿（收益100%止盈 80s / -25 减 1 卡 60s / 高点停滞 60s / -15 锁盈 300s）在**新代码**上
@@ -64,15 +69,42 @@ const ARMS = {
   } },
   nspk: { name: 't265-ab-v78-nospike', build: () => dropLeg('spikeUpTrim') },
   nstb: { name: 't265-ab-v78-nostopB', build: () => dropLeg('downtrendStopB') },
+  nodt: { name: 't265-ab-v78-nodowntrend', build: () => { const r = dropLeg('downtrendStopB'); const a = dropLegIn(r.definition, 'downtrendStopA'); return { definition: r.definition, changed: [...a.changed, ...r.changed] }; } },
+  dtls: { name: 't265-ab-v78-downtrend-lossonly', build: () => {
+    const def = clone(PACK_DEFINITION);
+    const changed = [];
+    for (const [legId, base] of [['downtrendStopA', 'fallLegSec >= 15 AND fallLegDepthPct >= 15'], ['downtrendStopB', 'fallLegSec >= 0 AND fallLegDepthPct >= 25']]) {
+      const l = def.sellLegs.find((x) => x.id === legId);
+      if (!l || l.condition !== base) throw new Error(legId + ' 条件不是 T265 首版形状：' + (l && l.condition));
+      l.condition = base + ' AND profitPercent <= 0';
+      l.description = '[T265 归因臂·只在亏损时止损] ' + l.description;
+      changed.push(legId + ' 条件 → ' + l.condition);
+    }
+    return { definition: def, changed };
+  } },
+  dtgd: { name: 't265-ab-v78-downtrend-gradexempt', build: () => {
+    const def = clone(PACK_DEFINITION);
+    const changed = [];
+    for (const [legId, base] of [['downtrendStopA', 'fallLegSec >= 15 AND fallLegDepthPct >= 15'], ['downtrendStopB', 'fallLegSec >= 0 AND fallLegDepthPct >= 25']]) {
+      const l = def.sellLegs.find((x) => x.id === legId);
+      if (!l || l.condition !== base) throw new Error(legId + ' 条件不是 T265 首版形状：' + (l && l.condition));
+      l.condition = base + ' AND (graduationProgress IS NULL OR graduationProgress < 0.6)';
+      l.description = '[T265 归因臂·临近毕业豁免回撤止损] ' + l.description;
+      changed.push(legId + ' 条件 → ' + l.condition);
+    }
+    return { definition: def, changed };
+  } },
 };
 
+function dropLegIn(def, legId) {
+  const i = def.sellLegs.findIndex((l) => l.id === legId);
+  if (i < 0) throw new Error(`包内无腿 ${legId}`);
+  const removed = def.sellLegs.splice(i, 1)[0];
+  return { changed: [`删 [${i}]${legId}（${removed.name}；${removed.condition}）→ 余 ${def.sellLegs.length} 腿`] };
+}
 function dropLeg(legId) {
   const def = clone(PACK_DEFINITION);
-  const i = def.sellLegs.findIndex((l) => l.id === legId);
-  if (i < 0) throw new Error(`主包无腿 ${legId}`);
-  const removed = def.sellLegs.splice(i, 1)[0];
-  const changed = [`删 [${i}]${legId}（${removed.name}；${removed.condition}）→ 余 ${def.sellLegs.length} 腿`];
-  return { definition: def, changed };
+  return { definition: def, changed: dropLegIn(def, legId).changed };
 }
 
 /** 纯函数：当前部署脚本 PACK_DEFINITION → 臂 definition（深拷贝） */

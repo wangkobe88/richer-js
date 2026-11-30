@@ -44,8 +44,16 @@ console.log('A. 注册表形状');
     ok(types.map((t) => t.id).join(',') === 'ultra_cap,high_cap,mid_cap,low_cap,normal', 'A2 五档阶梯顺序（首匹配：超高→高→中等→低→地板兜底）');
     ok(types[types.length - 1].id === 'normal' && types[types.length - 1].condition === null, 'A3 normal 兜底末位且无判据');
     ok(types.every((t) => t.active === true), 'A4 全类型 active 布尔且初版全激活');
-    ok(Object.keys(byId.ultra_cap.policy).length === 0 && Object.keys(byId.high_cap.policy).length === 0,
-        'A5 超高 / 高市值 = 全门激活（famous+聪明钱+机器在场门都拦）');
+    // T265 续（SG2）：超高 / 高市值 policy 只多一个对象维度 strongDowntrend（第六门「强下跌趋势」的强度线）——
+    // 在场门仍全激活（无任何 'skip'）
+    ok(Object.keys(byId.ultra_cap.policy).join(',') === 'strongDowntrend' && Object.keys(byId.high_cap.policy).join(',') === 'strongDowntrend'
+        && byId.ultra_cap.policy.strongDowntrend === R.STRONG_DOWNTREND_LINES.ultra_cap
+        && byId.high_cap.policy.strongDowntrend === R.STRONG_DOWNTREND_LINES.high_cap,
+        'A5 超高 / 高市值 = 在场门全激活（famous+聪明钱+机器在场门都拦，无 skip）+ 强下跌趋势线');
+    ok(R.STRONG_DOWNTREND_LINES.ultra_cap.minLegSec === 30 && R.STRONG_DOWNTREND_LINES.ultra_cap.minDepthPct === 30
+        && R.STRONG_DOWNTREND_LINES.high_cap.minLegSec === 30 && R.STRONG_DOWNTREND_LINES.high_cap.minDepthPct === 20
+        && ['mid_cap', 'low_cap', 'normal'].every((id) => !('strongDowntrend' in byId[id].policy)),
+        'A5b 强下跌趋势线初值：超高市值 30s·30%、高市值 30s·20%；中等 / 低 / 地板未设（T265 续，待调初值）');
     const skip = (p, keys) => Object.keys(p).sort().join(',') === keys.slice().sort().join(',')
         && Object.values(p).every((v) => v === 'skip');
     ok(skip(byId.mid_cap.policy, ['smartHold', 'machineHold']),
@@ -192,6 +200,24 @@ console.log('D. 启动防线 assertSellPointTypesValid');
     let okAfter = true;
     try { R.assertSellPointTypesValid(faKeys); } catch (e) { okAfter = false; }
     ok(okAfter, 'D7 还原后重新通过（篡改反证不留痕）');
+    // D8 T265 续：strongDowntrend 强度线形状——非法一律 throw（静默生效=门形同虚设或恒拦）
+    {
+        const hp = R.SELL_POINT_TYPES.find((t) => t.id === 'high_cap').policy;
+        const saved = hp.strongDowntrend;
+        const bads = [null, {}, { minLegSec: 0, minDepthPct: 20 }, { minLegSec: 30 }, { minLegSec: 30, minDepthPct: 'x' }, [30, 20]];
+        let nThrew = 0; let first = null;
+        try {
+            for (const b of bads) {
+                hp.strongDowntrend = b;
+                try { R.assertSellPointTypesValid(faKeys); } catch (e) { nThrew++; if (!first) first = e.message; }
+            }
+            hp.strongDowntrend = { minLegSec: 25, minDepthPct: 25 };
+            let okV = true;
+            try { R.assertSellPointTypesValid(faKeys); } catch (e) { okV = false; }
+            ok(nThrew === bads.length && /policy\.strongDowntrend 非法/.test(first || '') && okV,
+                'D8 强度线形状非法（null/空/0/缺键/字符串/数组）→ throw 拒启；合法线通过', first);
+        } finally { hp.strongDowntrend = saved; }
+    }
 }
 
 // ── E. 源码锁 ────────────────────────────────────────────────────────────────
