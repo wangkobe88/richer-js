@@ -52,20 +52,26 @@ console.log('A. 注册表形状');
         'A5 超高 / 高市值 = 在场门全激活（famous+聪明钱+机器在场门都拦，无 skip）+ 强下跌趋势线');
     ok(R.STRONG_DOWNTREND_LINES.ultra_cap.minLegSec === 30 && R.STRONG_DOWNTREND_LINES.ultra_cap.minDepthPct === 30
         && R.STRONG_DOWNTREND_LINES.high_cap.minLegSec === 30 && R.STRONG_DOWNTREND_LINES.high_cap.minDepthPct === 20
-        && ['mid_cap', 'low_cap', 'normal'].every((id) => !('strongDowntrend' in byId[id].policy)),
-        'A5b 强下跌趋势线初值：超高市值 30s·30%、高市值 30s·20%；中等 / 低 / 地板未设（T265 续，待调初值）');
+        && R.STRONG_DOWNTREND_LINES.mid_cap.minLegSec === 15 && R.STRONG_DOWNTREND_LINES.mid_cap.minDepthPct === 15
+        && R.STRONG_DOWNTREND_LINES.mid_cap.blockIfUptrend === true
+        && !('blockIfUptrend' in R.STRONG_DOWNTREND_LINES.ultra_cap) && !('blockIfUptrend' in R.STRONG_DOWNTREND_LINES.high_cap)
+        && ['low_cap', 'normal'].every((id) => !('strongDowntrend' in byId[id].policy))
+        && !('low_cap' in R.STRONG_DOWNTREND_LINES) && !('normal' in R.STRONG_DOWNTREND_LINES),
+        'A5b 强下跌趋势线：超高市值 30s·30%、高市值 30s·20%（T265 续，待调初值）；中等市值 15s·15% + blockIfUptrend（T265 续二）；低 / 地板不设=门不激活（要的是快）');
     const skip = (p, keys) => Object.keys(p).sort().join(',') === keys.slice().sort().join(',')
         && Object.values(p).every((v) => v === 'skip');
-    ok(skip(byId.mid_cap.policy, ['smartHold', 'machineHold']),
-        'A6 中等市值 = 只不激活 聪明钱 / 机器（famous 在场照拦——用户裁定「中等市值只被 famous 临近买入 block」）');
+    ok(Object.keys(byId.mid_cap.policy).sort().join(',') === 'machineHold,smartHold,strongDowntrend'
+        && byId.mid_cap.policy.smartHold === 'skip' && byId.mid_cap.policy.machineHold === 'skip'
+        && byId.mid_cap.policy.strongDowntrend === R.STRONG_DOWNTREND_LINES.mid_cap,
+        'A6 中等市值 = 不激活 聪明钱 / 机器（famous 在场照拦——用户裁定「中等市值只被 famous 临近买入 block」）+ 强下跌线 15s·15%');
     ok(skip(byId.low_cap.policy, PRESENCE) && skip(byId.normal.policy, PRESENCE),
         'A7 低市值 / 地板市值 = 不激活 famous / 聪明钱 / 机器三门');
     ok(byId.low_cap.policy !== byId.normal.policy, 'A8 低 / 地板 policy 是各自独立对象（防改一处连带）');
     ok(types.every((t) => !('recoveryHold' in t.policy) && !('pumpArmHold' in t.policy)),
         'A9 低位回涨门与泵失衡臂默认拦门五档全保留（用户裁定——不出现在任何档的 skip 里）');
-    ok(Object.keys(R.SELL_POLICY_VALUE_DOMAIN).sort().join(',') === 'famousHold,machineHold,pumpArmHold,recoveryHold,smartHold'
+    ok(Object.keys(R.SELL_POLICY_VALUE_DOMAIN).sort().join(',') === 'famousHold,machineHold,pumpArmHold,recoveryHold,smartHold,stallQuietHold'
         && Object.values(R.SELL_POLICY_VALUE_DOMAIN).every((v) => v.length === 1 && v[0] === 'skip'),
-        'A10 policy 值域白名单=五门、仅 skip');
+        'A10 policy 开关维度白名单=五门 + 第七门 stallQuietHold、仅 skip（对象维度 strongDowntrend / stallQuietHold 参数由 validatePolicyDims 单独校验）');
     ok(R.SELL_CAP_LINES.ultraCapBnb === 27 && R.SELL_CAP_LINES.highCapBnb === 13.4
         && R.SELL_CAP_LINES.midCapBnb === 8.1 && R.SELL_CAP_LINES.lowCapBnb === 6,
         'A11 五档市值线（BNB）= 27 / 13.4 / 8.1 / 6（2026-11-29 用户裁定）');
@@ -95,6 +101,22 @@ console.log('A. 注册表形状');
         'A19 低 / 地板：在场门全不激活');
     ok(types.every((t) => on(act(t.id), 'recoveryHold') && on(act(t.id), 'pumpArmHold')),
         'A20 五档的低位回涨门 / 泵失衡默认拦门恒激活');
+    // ── T265 续二：中等市值强度线 / 低·地板不设线 / 第七门缺省激活 ──
+    ok(['ultra_cap', 'high_cap', 'mid_cap'].every((id) => on(act(id), 'strongDowntrend')) && ['low_cap', 'normal'].every((id) => !on(act(id), 'strongDowntrend')),
+        'A21 ★ 强下跌趋势门激活集：超高 / 高 / 中等 激活；低 / 地板 未设线=不激活（下跌止损 A/B/F 在低·地板市值不过滤）');
+    ok(types.every((t) => on(act(t.id), 'stallQuietHold')) && types.every((t) => !('stallQuietHold' in t.policy)),
+        'A22 ★ 第七门「低活跃度断流过滤」缺省全类型激活（注册表 policy 不列出=激活，参数取 STALL_QUIET_HOLD_DEFAULTS；写 skip 才关）');
+    ok(R.STALL_QUIET_HOLD_MODES.join(',') === 'filter,extend'
+        && R.STALL_QUIET_HOLD_DEFAULTS.lowActBnb30s === 0.49 && R.STALL_QUIET_HOLD_DEFAULTS.maxDrawdownPct === 3
+        && R.STALL_QUIET_HOLD_DEFAULTS.mode === 'filter' && R.STALL_QUIET_HOLD_DEFAULTS.extendIdleSec === 120
+        && Object.isFrozen(R.STALL_QUIET_HOLD_DEFAULTS),
+        'A23 第七门缺省参数：买入点位前 30s 成交 <0.49 BNB（=买入侧 activity_mid 线）∧ 距买入后峰值回撤 ≤3% = 价格基本未跌；filter；extend 需断流 ≥120s');
+    ok(R.effectivePolicyObject(byId.normal.policy, 'stallQuietHold', R.STALL_QUIET_HOLD_DEFAULTS).mode === 'filter'
+        && R.effectivePolicyObject({ stallQuietHold: { mode: 'extend' } }, 'stallQuietHold', R.STALL_QUIET_HOLD_DEFAULTS).extendIdleSec === 120
+        && R.effectivePolicyObject({ stallQuietHold: { mode: 'extend' } }, 'stallQuietHold', R.STALL_QUIET_HOLD_DEFAULTS).lowActBnb30s === 0.49
+        && R.effectivePolicyObject({ stallQuietHold: 'skip' }, 'stallQuietHold', R.STALL_QUIET_HOLD_DEFAULTS) === 'skip'
+        && R.effectivePolicyObject({}, 'strongDowntrend', null) === null,
+        'A24 effectivePolicyObject：未列=缺省；列了缺键补缺省；skip 原样；无缺省的对象维度缺席=null（门不激活）');
 }
 
 // ── B. 分类真值表 ────────────────────────────────────────────────────────────
@@ -159,6 +181,43 @@ console.log('C. 实验级激活覆盖');
     // 停用超高档：≥27 回落高档（门控相同，只变分类）
     const eff2 = R.effectiveSellPointTypeActive({ ultra_cap: false });
     ok(R.classifySellPointType({ marketCap: 40 }, { activeById: eff2 }).type === 'high_cap', 'C13 停用 ultra_cap：回落 high_cap（门控相同）');
+    // ── T265 续二：实验级类型 policy 覆盖（config.sellPointTypes.policy）——对拍只差实验 config ──
+    ok(R.resolveSellPointTypePolicyOverride(undefined) === null && R.resolveSellPointTypePolicyOverride(null) === null, 'C14 无 policy 覆盖 → null');
+    throws(() => R.resolveSellPointTypePolicyOverride([]), /须为对象/, 'C15 policy 非对象 → throw');
+    throws(() => R.resolveSellPointTypePolicyOverride({}), /为空/, 'C16 policy 空对象 → throw（无覆盖请删除该键）');
+    throws(() => R.resolveSellPointTypePolicyOverride({ big_profit: { famousHold: 'skip' } }), /未知类型或通配 "big_profit"/, 'C17 policy 未知类型 → throw');
+    throws(() => R.resolveSellPointTypePolicyOverride({ mid_cap: {} }), /为空对象/, 'C18 某类型空对象 → throw');
+    throws(() => R.resolveSellPointTypePolicyOverride({ '*': { nope: 'skip' } }), /未知维度 nope/, 'C19 未知维度 → throw');
+    throws(() => R.resolveSellPointTypePolicyOverride({ '*': { famousHold: 'off' } }), /非法值 "off"/, 'C20 开关维度值域外 → throw');
+    throws(() => R.resolveSellPointTypePolicyOverride({ '*': { stallQuietHold: { mode: 'hold' } } }), /mode 非法值 "hold"/, 'C21 第七门模式非法 → throw');
+    throws(() => R.resolveSellPointTypePolicyOverride({ '*': { stallQuietHold: { lowActBnb30s: -1 } } }), /非法值/, 'C22 第七门参数负数 → throw');
+    throws(() => R.resolveSellPointTypePolicyOverride({ '*': { stallQuietHold: { extendIdleSec: 0 } } }), /extendIdleSec 非法值/, 'C23 extendIdleSec 须 >0（≤ 断流腿线 55s 的延长没有「更长」含义）');
+    throws(() => R.resolveSellPointTypePolicyOverride({ '*': { stallQuietHold: { foo: 1 } } }), /未知键 "foo"/, 'C24 第七门未知键 → throw');
+    throws(() => R.resolveSellPointTypePolicyOverride({ high_cap: { strongDowntrend: { minLegSec: 30, minDepthPct: 20, blockIfUptrend: 'yes' } } }), /strongDowntrend 非法/, 'C25 强度线 blockIfUptrend 非布尔 → throw');
+    throws(() => R.resolveSellPointTypePolicyOverride({ high_cap: { strongDowntrend: { minLegSec: '20', minDepthPct: 18 } } }), /strongDowntrend 非法/, 'C25b 强度线数值写成字符串 → throw（只认真数）');
+    const pol = R.resolveSellPointTypePolicyOverride({ '*': { stallQuietHold: 'skip' }, mid_cap: { strongDowntrend: { minLegSec: 20, minDepthPct: 18, blockIfUptrend: true } } });
+    ok(!!pol && pol['*'].stallQuietHold === 'skip' && pol.mid_cap.strongDowntrend.minLegSec === 20 && pol.mid_cap.strongDowntrend.blockIfUptrend === true,
+        'C26 合法覆盖归一返回', pol);
+    // 有效 policy：注册表 ← '*' ← 类型专属；无覆盖=注册表对象原样
+    const effMid = R.effectiveSellPointTypePolicy(T().mid_cap, pol);
+    ok(effMid.smartHold === 'skip' && effMid.machineHold === 'skip' && effMid.strongDowntrend.minLegSec === 20 && effMid.stallQuietHold === 'skip'
+        && effMid !== T().mid_cap.policy && T().mid_cap.policy.strongDowntrend.minLegSec === 15,
+        'C27 ★ 有效 policy=注册表 ∪ 覆盖（注册表对象不被改动）');
+    ok(R.effectiveSellPointTypePolicy(T().mid_cap, null) === T().mid_cap.policy, 'C28 无覆盖 → 注册表 policy 对象原样');
+    const cls = R.classifySellPointType({ marketCap: 10 }, { policyById: pol });
+    const clsLow = R.classifySellPointType({ marketCap: 7 }, { policyById: pol });
+    ok(cls.type === 'mid_cap' && cls.policy.strongDowntrend.minLegSec === 20 && cls.policy.stallQuietHold === 'skip'
+        && clsLow.type === 'low_cap' && clsLow.policy.famousHold === 'skip' && clsLow.policy.stallQuietHold === 'skip'
+        && R.classifySellPointType({ marketCap: 10 }).policy === T().mid_cap.policy,
+        'C29 ★ 分类产物带有效 policy（门层各判据读它）：类型专属覆盖 + * 通配；不带覆盖=注册表');
+    // 只给 policy：激活表无覆盖（null）——审计 source 不误标；顶层未知键照拦
+    ok(R.resolveSellPointTypeOverride({ policy: { '*': { stallQuietHold: 'skip' } } }) === null
+        && R.resolveSellPointTypeOverride({ active: {}, policy: { '*': { stallQuietHold: 'skip' } } }) === null,
+        'C30 只覆盖 policy → 激活覆盖 null（激活表=注册表缺省）');
+    throws(() => R.resolveSellPointTypePolicyOverride({}), /为空/, 'C31 policy 空对象（引擎随后调 policy 解析）→ throw');
+    throws(() => R.resolveSellPointTypeOverride({ active: { mid_cap: true }, foo: 1 }), /未知键 foo/, 'C32 激活+policy 段携带其它键 → throw');
+    throws(() => R.resolveSellPointTypePolicyOverride('x'), /须为对象/, 'C33 policy 非对象 → throw');
+    throws(() => R.resolveSellPointTypePolicyOverride({ '*': { stallQuietHold: 'active' } }), /stallQuietHold 非法/, 'C34 第七门不是开关维度（只认对象或 skip）→ throw');
 }
 
 // ── D. 启动防线 ──────────────────────────────────────────────────────────────
@@ -217,6 +276,28 @@ console.log('D. 启动防线 assertSellPointTypesValid');
             ok(nThrew === bads.length && /policy\.strongDowntrend 非法/.test(first || '') && okV,
                 'D8 强度线形状非法（null/空/0/缺键/字符串/数组）→ throw 拒启；合法线通过', first);
         } finally { hp.strongDowntrend = saved; }
+    }
+    ok(faKeys.has('entryActTotalBnb30s') && faKeys.has('drawdownFromHighestSinceLastBuy') && faKeys.has('idleSecSinceLastSubstantialTick')
+        && faKeys.has('fallLegSec') && faKeys.has('chg5Pct') && faKeys.has('actBuyBnb') && faKeys.has('actSellBnb'),
+        'D10 FA 探针收键：entryActTotalBnb30s（第七门判据源，T265 续二新增）与门层读取的其余键全在因子集');
+    // D9 T265 续二：启动防线对**全部类型**（含无判据的 normal）跑 policy 维度校验——第七门参数非法 throw，还原后通过
+    {
+        const np = R.SELL_POINT_TYPES.find((t) => t.id === 'normal').policy;
+        const savedPolicy = { ...np };
+        let nThrew = 0;
+        try {
+            for (const bad of [{ stallQuietHold: { mode: 'x' } }, { stallQuietHold: 7 }, { strongDowntrend: 'skip', stallQuietHold: { extendIdleSec: 0 } }]) {
+                Object.keys(np).forEach((k) => { delete np[k]; });
+                Object.assign(np, savedPolicy, bad);
+                try { R.assertSellPointTypesValid(faKeys); } catch (e) { nThrew++; }
+            }
+        } finally {
+            Object.keys(np).forEach((k) => { delete np[k]; });
+            Object.assign(np, savedPolicy);
+        }
+        let okAgain = true;
+        try { R.assertSellPointTypesValid(faKeys); } catch (e) { okAgain = false; }
+        ok(nThrew === 3 && okAgain, 'D9 ★ 启动防线对全部类型（含无判据的 normal）跑 policy 维度校验：第七门参数非法 → throw；还原后通过', nThrew);
     }
 }
 

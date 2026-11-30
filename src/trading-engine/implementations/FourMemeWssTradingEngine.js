@@ -3028,6 +3028,9 @@ class FourMemeWssTradingEngine extends AbstractTradingEngine {
         // T240 做市专属卖腿：买入臂 pointType 写一次（买成交点；写失败/无类型 no-op）
         this._factorAggregator.markBoughtByPointType(token.token,
           signal?.metadata?.pointType?.type || null);
+        // T265 续二 低活跃度断流过滤门：锁存买入点位时刻（fire）前 30s 成交额（写一次）
+        this._factorAggregator.markEntryActivity(token.token,
+          signal.timestamp instanceof Date ? signal.timestamp.getTime() : Date.now());
 
         // 毕业竞态补卖（盘古案 2026-09-28，virtual）：graduation 事件先于买入到达时
         // _handleGraduation 因 status!=='bought' no-op，买入即断流冻结。买入成功点查
@@ -3735,7 +3738,8 @@ class FourMemeWssTradingEngine extends AbstractTradingEngine {
 
     // B/C 分流（T263：腿级显式配置，无引擎级缺省——配置非法即 throw，不兜底）：
     // 旁路腿 → 立即卖；确认窗腿 → 进确认去抖（三键首真固化）
-    const sd = resolveSellLegDebounce(strategy);
+    // T265 续二：腿带按类型覆盖（sellDebounce.byType）时按本信号卖出点位类型取确认窗三键
+    const sd = resolveSellLegDebounce(strategy, this._sellDebounceTypeKey(factors, fsf, strategy));
     if (sd.immediate) {
       this._sellConfirmDebouncer.clear(tokenAddress);
       // SPT/SG1：门层留痕随卖信号落库（fsf.gateLayer 缺席=卖出过滤未启用=不留）；
@@ -3743,7 +3747,7 @@ class FourMemeWssTradingEngine extends AbstractTradingEngine {
       return this._emitSellSignal(token, strategy, factors, tick, fsf, sellDebounceBypassTrace());
     }
 
-    this._sellConfirmDebouncer.touch(tokenAddress, tick, sd.params);
+    this._sellConfirmDebouncer.touch(tokenAddress, tick, sd.typeKey ? { ...sd.params, typeKey: sd.typeKey } : sd.params);
     return { success: false, reason: '卖出确认去抖中' };
   }
 

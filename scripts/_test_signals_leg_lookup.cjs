@@ -88,9 +88,9 @@ const STALL_FIRST = PACK.sellLegs[0].condition; // 断流止损腿=首腿=原回
   // ── 夹具自检：主包里确有自带 id 的卖腿（否则本单测的「事故面」为空、形同虚设）──
   const named = PACK.sellLegs.map((l, i) => (l.id ? [i, l.id] : null)).filter(Boolean);
   out('\n[A] 夹具：主包自带 id 的卖腿 = ' + named.map(([i, id]) => `${id}@${posId('sell', PACK.sellLegs[i], i)}`).join(' / '));
-  ok(named.length === 9 && ['stallStop', 'mmShapeBreak', 'downtrendStopA', 'downtrendStopB'].every((id) => namedIdx(id) >= 0),
-    'A1 主包 9 条卖腿全部自带库内 id（T265 起逐腿命名；断流止损 / 做市破位 / 下跌止损 A·B 在场）');
-  ok(named.every(([i]) => i < 9) && STALL_FIRST === 'idleSecSinceLastSubstantialTick >= 55',
+  ok(named.length === 10 && ['stallStop', 'mmShapeBreak', 'downtrendStopA', 'downtrendStopB', 'downtrendStopF'].every((id) => namedIdx(id) >= 0),
+    'A1 主包 10 条卖腿全部自带库内 id（T265 起逐腿命名；断流止损 / 做市破位 / 下跌止损 A·B + T265 续二 下跌止损F 在场）');
+  ok(named.every(([i]) => i < 10) && STALL_FIRST === 'idleSecSinceLastSubstantialTick >= 55',
     'A2 首腿=断流止损单腿 55s（即历史上被错挂到别的腿上的那条「首腿条件」）');
 
   // ── B. 物化：位置 id 恒覆盖包内 id（与引擎组装点同构）──

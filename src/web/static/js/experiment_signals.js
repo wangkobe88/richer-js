@@ -5751,6 +5751,8 @@ class ExperimentSignals {
    *   ② 本信号实际（metadata.sellDebounce，信号产生时引擎留痕：旁路 / 确认窗实际冻结时长与证据数）
    * 历史信号（T263 前无留痕）：只出 ① 并明示「该信号产生时未留痕」；包已改版时随 _packVersionNote
    * 注记（库不存历史版——旧包腿可能仍是旁路）。硬出口=不经过确认窗；手工交易无策略腿=不出行。
+   * T265 续二：腿带按类型覆盖（sellDebounce.byType）且本信号类型（metadata.sellPointType）命中 → ① 展示
+   * 该类型实际生效的三键；② 留痕带 metadata.sellDebounce.type 时文案标出类型。
    * @private
    */
   _sellDebounceRowHtml({ strategyId, metadata, isManualTrade, hardExit, legHit }) {
@@ -5770,8 +5772,19 @@ class ExperimentSignals {
       } else {
         const d = SellDebounceInfo.describe(leg);
         if (d.state !== 'invalid') {
-          // 行首已有「⏱ 去抖」——chip 文案去掉自带的前缀图标
-          cfg = chip(d.state === 'bypass' ? 'bg-gray-100 text-gray-800 border-gray-400' : 'bg-blue-200 text-blue-900 border-blue-400', d.text.replace(/^⏱ /, ''), d.title);
+          // T265 续二：腿带按类型覆盖（sellDebounce.byType）且本信号卖出点位类型（判断层留痕
+          // metadata.sellPointType.type）命中其中一条 → 腿配置段展示**该类型实际生效的三键**，
+          // 基础三键并陈（留痕只说当前库版腿；本信号实际看右侧留痕段）
+          const sigType = metadata && metadata.sellPointType && typeof metadata.sellPointType.type === 'string'
+            ? metadata.sellPointType.type : null;
+          const eff = sigType ? SellDebounceInfo.effectiveForType(leg, sigType) : null;
+          if (eff && eff.state === 'window' && eff.typeKey) {
+            cfg = chip('bg-blue-200 text-blue-900 border-blue-400',
+              `${SellDebounceInfo.windowText(eff.params)}（${eff.label}覆盖；基础 ${SellDebounceInfo.windowText(d.params)}）`, d.title);
+          } else {
+            // 行首已有「⏱ 去抖」——chip 文案去掉自带的前缀图标
+            cfg = chip(d.state === 'bypass' ? 'bg-gray-100 text-gray-800 border-gray-400' : 'bg-blue-200 text-blue-900 border-blue-400', d.text.replace(/^⏱ /, ''), d.title);
+          }
         } else {
           // 未按新口径配置的腿=信号产生于旧口径（T109 腿级逐键覆盖、缺键回落实验级缺省）——如实标旧口径，
           // 不拿新规则文案冒充当时的配置
@@ -5904,7 +5917,7 @@ class ExperimentSignals {
 
   /**
    * SPT/SG1 🛡 卖出过滤门卡（每个经门层的卖信号都渲染——成交放行与被拦同样）：
-   * 汇总行 + 全部门行（门 | 值 | 线 | 算 / 拦；SG1 五门，SG2=T265 续起加第六门「强下跌趋势」）。数据源=metadata.sellGateLayer.rows（后端门层
+   * 汇总行 + 全部门行（门 | 值 | 线 | 算 / 拦；SG1 五门，SG2=T265 续起加第六门「强下跌趋势」，SG3=T265 续二起加第七门「低活跃度断流过滤」）。数据源=metadata.sellGateLayer.rows（后端门层
    * 决策核产出的全集，行自带 label / value / line——门卡不依赖注册表；豁免与未激活原因文案
    * 取注册表 labels，未加载时退回原因码本身）。深色底面板（卖信号块是浅蓝底，配色沿用买侧
    * 因子过滤门卡）。
@@ -5973,15 +5986,24 @@ class ExperimentSignals {
       : '';
     const chips = (reg && Array.isArray(reg.gates))
       ? reg.gates.map((g) => {
+        // T265 续二：门集合随门层版本增长（SG3 加第七门）——信号留痕的 activation 没有该键=该信号产生时
+        // 尚无此门，如实标出，不按「未列=激活」冒充
+        if (!Object.prototype.hasOwnProperty.call(act, g.policyKey)) {
+          return `<span class="px-1.5 py-0.5 rounded border text-xs border-gray-700 bg-gray-800 text-gray-500" title="该信号产生时门层尚无此门">${esc(g.label)} —</span>`;
+        }
         const on = act[g.policyKey] !== 'skip';
         return `<span class="px-1.5 py-0.5 rounded border text-xs ${on ? 'border-indigo-400 bg-indigo-900 text-indigo-100' : 'border-gray-500 bg-gray-800 text-gray-400'}" title="${on ? '本类型激活的门' : '本类型未激活这道门——算了只展示不拦'}">${esc(g.label)} ${on ? '✓' : '✗'}</span>`;
       }).join(' ')
       : '';
-    // SG2（T265 续）：本类型的下跌强度线（强下跌趋势门）——注册表 policy.strongDowntrend；线取**当前注册表**
-    // （本信号实际判据以门卡「强下跌趋势」行的「线」列为准，那里是信号时刻的类型线）
-    const sdLine = entry && entry.policy && entry.policy.strongDowntrend;
+    // SG2（T265 续）：本类型的下跌强度线（强下跌趋势门）。T265 续二：优先取**信号留痕里的有效 policy**
+    // （st.policy=分类时刻 注册表∪实验级覆盖，含 blockIfUptrend）——线是信号时刻的事实；留痕无该键
+    // （T265 续二前的信号）才退回当前注册表（带注记；本信号实际判据仍以门卡该行「线」列为准）
+    const stLine = st && st.policy && st.policy.strongDowntrend && st.policy.strongDowntrend !== 'skip' ? st.policy.strongDowntrend : null;
+    const regLine = entry && entry.policy && entry.policy.strongDowntrend && entry.policy.strongDowntrend !== 'skip' ? entry.policy.strongDowntrend : null;
+    const sdLine = stLine || regLine;
+    const sdFromReg = !stLine && !!regLine;
     const sdHtml = sdLine && sdLine.minLegSec > 0 && sdLine.minDepthPct > 0
-      ? `<span class="px-1.5 py-0.5 rounded border border-amber-400 bg-amber-900 text-amber-100" title="强下跌趋势门：下跌止损腿的卖信号须达到本类型强度线才放行，不够强=过滤掉（本标签取当前注册表；本信号实际判据见门卡「强下跌趋势」行）">下跌强度线：腿龄 ≥${esc(sdLine.minLegSec)}s ∧ 跌幅 ≥${esc(sdLine.minDepthPct)}%</span>`
+      ? `<span class="px-1.5 py-0.5 rounded border border-amber-400 bg-amber-900 text-amber-100" title="强下跌趋势门：下跌止损腿的卖信号须达到本类型强度线才放行，不够强=过滤掉（${sdFromReg ? '信号留痕未带该线，本标签取当前注册表' : '本信号时刻的有效类型线'}；本信号实际判据见门卡「强下跌趋势」行）">下跌强度线：腿龄 ≥${esc(sdLine.minLegSec)}s ∧ 跌幅 ≥${esc(sdLine.minDepthPct)}%${sdLine.blockIfUptrend === true ? '；短线在涨/主动买占优同样过滤' : ''}${sdFromReg ? '（当前注册表）' : ''}</span>`
       : '';
     const drift = (st.version && reg && st.version !== reg.version)
       ? `<span class="ml-2 text-yellow-600">（注册表 ${esc(reg.version)} ≠ 信号分类版 ${esc(st.version)}，表达式为当前注册表版判据）</span>` : '';

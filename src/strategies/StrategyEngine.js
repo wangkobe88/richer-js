@@ -31,8 +31,11 @@ function normalizeCards(raw, action) {
 /**
  * 卖腿确认去抖段归一化（T109 2026-11-03 0x89e4 flap 止损臂案；T263 2026-11-29 起
  * 段是卖腿去抖的唯一载体——引擎级缺省已退役，整腿口径见 normalizeSellLegDebounce）：
- * 形状：plain object，键白名单 {minTicks, debounceMs, maxWaitMs}，值为数值
+ * 形状：plain object，键白名单 {minTicks, debounceMs, maxWaitMs, byType}，值为数值
  * （UI 字符串归 Number）；null/undefined 值键剔除。空段 {} / null → normalized=null。
+ * byType（T265 续二 2026-11-30 用户「卖早了，市值中等，debounce 需要久一点」）= 按卖出点位
+ * 类型的确认窗覆盖 `{类型 id: {debounceMs, minTicks, maxWaitMs}}`——某类型的卖信号用该类型的
+ * 三键，其余类型用基础三键（引擎 touch 时按本信号卖出点位类型取，resolveSellLegDebounce）。
  * 本函数只做**段内**形状/值域归一（三键是否齐全由 normalizeSellLegDebounce 判）。
  * 非法形状/未知键/越界值 → error 字符串（loadStrategies throw 拒启 /
  * StrategyLibraryService.validateLegs 400，与 buyPhase T100 同款 fail-fast：
@@ -53,9 +56,15 @@ function normalizeSellDebounce(raw) {
     };
     const out = {};
     for (const k of Object.keys(raw)) {
+        if (k === 'byType') {
+            const bt = normalizeSellDebounceByType(raw.byType);
+            if (bt.error) return { normalized: null, error: bt.error };
+            if (bt.normalized) out.byType = bt.normalized;
+            continue;
+        }
         const lim = LIMITS[k];
         if (!lim) {
-            return { normalized: null, error: `sellDebounce 未知键 "${k}"（仅支持 minTicks/debounceMs/maxWaitMs）` };
+            return { normalized: null, error: `sellDebounce 未知键 "${k}"（仅支持 minTicks/debounceMs/maxWaitMs/byType）` };
         }
         const v = raw[k];
         if (v == null) continue; // 显式 null/undefined=值键剔除（段内缺键）
@@ -73,6 +82,55 @@ function normalizeSellDebounce(raw) {
 const SELL_DEBOUNCE_KEYS = ['debounceMs', 'minTicks', 'maxWaitMs'];
 
 /**
+ * sellDebounce.byType 归一化（T265 续二）：{卖出点位类型 id: 三键}——键须为卖出点位类型注册表内的
+ * 类型 id；每条三键齐全且 debounceMs > 0（覆盖条目必须是完整确认窗，不做逐键合并——写了就须自洽）；
+ * 未知键 / 未知类型 / 缺键 / 越界 → error（loadStrategies 拒启 / validateLegs 400）。
+ * @param {*} raw - sellDebounce.byType 原始值
+ * @returns {{normalized: Object|null, error: string|null}}
+ */
+function normalizeSellDebounceByType(raw) {
+    if (raw == null) return { normalized: null, error: null };
+    if (typeof raw !== 'object' || Array.isArray(raw)) {
+        return { normalized: null, error: `sellDebounce.byType 必须是对象 {卖出点位类型 id: {debounceMs,minTicks,maxWaitMs}}，实际 ${JSON.stringify(raw)}` };
+    }
+    const { SELL_POINT_TYPES } = require('../market-analysis/sell-point-type-router');
+    const known = SELL_POINT_TYPES.map((t) => t.id);
+    const LIMITS = { minTicks: [0, 1000, true], debounceMs: [0, 600000, false], maxWaitMs: [0, 600000, false] };
+    const out = {};
+    for (const id of Object.keys(raw)) {
+        const entry = raw[id];
+        if (!known.includes(id)) {
+            return { normalized: null, error: `sellDebounce.byType 未知卖出点位类型 "${id}"（可用：${known.join('/')}）` };
+        }
+        if (!entry || typeof entry !== 'object' || Array.isArray(entry)) {
+            return { normalized: null, error: `sellDebounce.byType.${id} 必须是对象 {debounceMs,minTicks,maxWaitMs}，实际 ${JSON.stringify(entry)}` };
+        }
+        const missing = SELL_DEBOUNCE_KEYS.filter((k) => entry[k] == null);
+        if (missing.length > 0) {
+            return { normalized: null, error: `sellDebounce.byType.${id} 三键须齐全（覆盖条目是完整确认窗），缺：${missing.join('/')}` };
+        }
+        if (!(Number(entry.debounceMs) > 0)) {
+            return { normalized: null, error: `sellDebounce.byType.${id}.debounceMs=${entry.debounceMs}（确认窗冻结时间须 >0）` };
+        }
+        const o = {};
+        for (const k of Object.keys(entry)) {
+            const lim = LIMITS[k];
+            if (!lim) {
+                return { normalized: null, error: `sellDebounce.byType.${id} 未知键 "${k}"（仅支持 minTicks/debounceMs/maxWaitMs）` };
+            }
+            const n = Number(entry[k]);
+            const [lo, hi, intOnly] = lim;
+            if (!Number.isFinite(n) || n < lo || n > hi || (intOnly && !Number.isInteger(n))) {
+                return { normalized: null, error: `sellDebounce.byType.${id}.${k} 非法值 ${JSON.stringify(entry[k])}（须${intOnly ? '整数' : '数值'} ∈ [${lo}, ${hi}]）` };
+            }
+            o[k] = n;
+        }
+        out[id] = o;
+    }
+    return { normalized: Object.keys(out).length > 0 ? out : null, error: null };
+}
+
+/**
  * 卖腿去抖整腿归一化（T263 2026-11-29 用户裁定「debounce 不要搞什么引擎级默认策略，
  * 每一个卖腿都要有自己的 debounce 策略跟冻结时间，都得配置，全部作为卖出策略的一部分」）：
  * 卖腿去抖是**卖出策略的一部分**——每条卖腿必须显式二选一，没有引擎级缺省可回落：
@@ -86,7 +144,10 @@ const SELL_DEBOUNCE_KEYS = ['debounceMs', 'minTicks', 'maxWaitMs'];
  * 与 sellPercentage 退役字段同款 fail-fast——静默回落=行为不可见，危险方向）。
  * 仅卖腿调用（买腿无逐腿去抖：买评估去抖是引擎级 signalDebounceMs，不在本案）。
  * @param {Object} leg - 腿配置原始值
- * @returns {{bypass: boolean, params: {debounceMs: number, minTicks: number, maxWaitMs: number}|null, error: string|null}}
+ * byType（T265 续二）：sellDebounce.byType = 按卖出点位类型的确认窗覆盖（键=类型 id、值=三键齐全）——
+ * 装载后挂 strategy.sellDebounceByType，引擎 touch 时按本信号类型取（无该类型条目=基础三键）。
+ * @returns {{bypass: boolean, params: {debounceMs: number, minTicks: number, maxWaitMs: number}|null,
+ *   byType: Object|null, error: string|null}}
  */
 function normalizeSellLegDebounce(leg) {
     const bypass = !!leg && leg.bypassDebounce === true;
@@ -108,7 +169,7 @@ function normalizeSellLegDebounce(leg) {
     }
     const params = {};
     for (const k of SELL_DEBOUNCE_KEYS) params[k] = sd.normalized[k];
-    return { bypass: false, params, error: null };
+    return { bypass: false, params, byType: sd.normalized.byType || null, error: null };
 }
 
 /** signalGate 允许的 BP 综合判定桶全集（与 buy-point 题集综合题四桶同域） */
@@ -482,6 +543,8 @@ class StrategyEngine {
                     // signalDebounceMs，不在 T263 范围）
                     bypassDebounce: sellLegDebounce ? sellLegDebounce.bypass : false,
                     sellDebounce: sellLegDebounce ? sellLegDebounce.params : null,
+                    // T265 续二：按卖出点位类型的确认窗覆盖 {类型 id: 三键}（无=null=只用基础三键）
+                    sellDebounceByType: sellLegDebounce ? (sellLegDebounce.byType || null) : null,
                     lockTokenAfterSell: !!config.lockTokenAfterSell,
                     cumulativeLossLockPct: typeof config.cumulativeLossLockPct === 'number'
                         ? config.cumulativeLossLockPct : null,
@@ -737,6 +800,7 @@ module.exports = {
     StrategyEngine,
     normalizeSellDebounce,
     normalizeSellLegDebounce,
+    normalizeSellDebounceByType,
     normalizeSignalGate,
     SIGNAL_GATE_BP_LEVELS,
     SELL_DEBOUNCE_KEYS,

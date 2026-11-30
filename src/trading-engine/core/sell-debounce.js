@@ -15,6 +15,11 @@
  * T109 时代的引擎级缺省（实验配置 ws 段 sellDebounceMs/sellDebounceMinTicks/sellDebounceMaxWaitMs）
  * 已退役：SellConfirmDebouncer 构造值只是中性占位，每次 touch 必带腿级三键。
  *
+ * 按卖出点位类型的确认窗覆盖（T265 续二 2026-11-30 用户「卖早了，市值中等，debounce 需要久一点」）：
+ * sellDebounce.byType = {类型 id: 三键}——引擎 touch 时按**本信号卖出点位类型**取该类型的三键，
+ * 无该类型条目=基础三键（resolveSellLegDebounce(strategy, typeKey)）。首真起算时固化的三键进 pending
+ * entry（窗口内不改门），所用类型随 entry 带进 fire 留痕（metadata.sellDebounce.type）。
+ *
  * ⚠ 不设兜底：装载后的卖腿既非旁路也无三键齐全确认窗 = 只可能是绕过 loadStrategies 的手构
  *   对象——resolveSellLegDebounce 直接 throw（静默回落=行为不可见，危险方向）。
  */
@@ -44,19 +49,39 @@ function sellDebouncerCtorParams(mode, onFire) {
   return { debounceMs: 0, minTicks: 0, maxWaitMs: 120000, mode, onFire };
 }
 
+/** 确认窗三键形状（>0 冻结 / ≥0 证据 / ≥0 上限，皆有限数） */
+function _isWindowParams(p) {
+  return !!(p && typeof p === 'object' && Number.isFinite(p.debounceMs) && p.debounceMs > 0
+    && Number.isFinite(p.minTicks) && p.minTicks >= 0 && Number.isFinite(p.maxWaitMs) && p.maxWaitMs >= 0);
+}
+
+/** 腿的按类型覆盖表：装载后 strategy.sellDebounceByType（loadStrategies 归一产物）；原始腿/手构腿读段内
+ * sellDebounce.byType（形状由 normalizeSellLegDebounce 校验，这里只读不验——非法条目视同无覆盖回落基础三键） */
+function sellLegDebounceByType(strategy) {
+  if (!strategy || typeof strategy !== 'object') return null;
+  if (strategy.sellDebounceByType && typeof strategy.sellDebounceByType === 'object') return strategy.sellDebounceByType;
+  const p = strategy.sellDebounce;
+  return p && typeof p === 'object' && p.byType && typeof p.byType === 'object' ? p.byType : null;
+}
+
 /**
  * 装载后卖腿 → 去抖分流结论（两引擎 _evaluateSellPath 同款）。
- * @param {Object} strategy - loadStrategies 装载后的 strategy（bypassDebounce / sellDebounce）
- * @returns {{immediate: boolean, params: {debounceMs: number, minTicks: number, maxWaitMs: number}|null}}
- *   immediate=true 立即卖（params=null）；false=确认窗（params=touch 用的三键）
+ * @param {Object} strategy - loadStrategies 装载后的 strategy（bypassDebounce / sellDebounce [/ sellDebounceByType]）
+ * @param {string|null} [typeKey] - 本信号卖出点位类型 id（T265 续二）：有该类型的覆盖条目 → 用其三键；
+ *          null / 无条目 → 基础三键
+ * @returns {{immediate: boolean, params: {debounceMs: number, minTicks: number, maxWaitMs: number}|null, typeKey: string|null}}
+ *   immediate=true 立即卖（params=null）；false=确认窗（params=touch 用的三键）；typeKey=本次生效的覆盖类型
+ *   （null=基础三键）
  * @throws {Error} 既非旁路也无三键齐全确认窗（loadStrategies 应已拒启——不兜底）
  */
-function resolveSellLegDebounce(strategy) {
-  if (strategy && strategy.bypassDebounce === true) return { immediate: true, params: null };
-  const p = strategy ? strategy.sellDebounce : null;
-  if (p && typeof p === 'object' && Number.isFinite(p.debounceMs) && p.debounceMs > 0
-    && Number.isFinite(p.minTicks) && p.minTicks >= 0 && Number.isFinite(p.maxWaitMs) && p.maxWaitMs >= 0) {
-    return { immediate: false, params: { debounceMs: p.debounceMs, minTicks: p.minTicks, maxWaitMs: p.maxWaitMs } };
+function resolveSellLegDebounce(strategy, typeKey = null) {
+  if (strategy && strategy.bypassDebounce === true) return { immediate: true, params: null, typeKey: null };
+  const bt = typeKey ? sellLegDebounceByType(strategy) : null;
+  const ov = bt && Object.prototype.hasOwnProperty.call(bt, typeKey) ? bt[typeKey] : null;
+  const useOv = _isWindowParams(ov);
+  const p = useOv ? ov : (strategy ? strategy.sellDebounce : null);
+  if (_isWindowParams(p)) {
+    return { immediate: false, params: { debounceMs: p.debounceMs, minTicks: p.minTicks, maxWaitMs: p.maxWaitMs }, typeKey: useOv ? typeKey : null };
   }
   throw new Error(
     `卖腿[${strategy ? strategy.id : '?'}] 去抖配置非法（T263：卖腿去抖是卖出策略的一部分——须 bypassDebounce:true 立即卖，`
@@ -78,7 +103,8 @@ function sellDebounceBypassTrace() {
  * 到等待上限强制 fire）→ 实际冻结时长与证据数。fire 后仍重评，条件翻假不发卖信号=本段不落。
  * @param {Object} info - SellConfirmDebouncer fire entry 快照
  * @param {number} fireTs - fire 时刻（ms；real=Date.now、virtual=虚拟时钟）
- * @returns {{mode: 'window', debounceMs: number, minTicks: number, maxWaitMs: number, waitMs: number, ticks: number, forced?: true}}
+ * @returns {{mode: 'window', debounceMs: number, minTicks: number, maxWaitMs: number, waitMs: number, ticks: number,
+ *   type?: string, forced?: true}} type=本次生效的按类型覆盖（T265 续二；基础三键不带该键）
  */
 function sellDebounceFireTrace(info, fireTs) {
   const out = {
@@ -89,8 +115,14 @@ function sellDebounceFireTrace(info, fireTs) {
     waitMs: Math.max(0, Math.round(fireTs - info.startTs)),
     ticks: info.ticksSeen,
   };
+  if (info.typeKey) out.type = info.typeKey;
   if (info.forced === true) out.forced = true;
   return out;
+}
+
+/** 窗口标签（启动摘要用）：冻结{ms}ms·证据{n}tick·上限{s}s */
+function _windowLabel(p) {
+  return `冻结${p.debounceMs}ms·证据${p.minTicks}tick·上限${Math.round(p.maxWaitMs / 1000)}s`;
 }
 
 /**
@@ -108,12 +140,26 @@ function summarizeSellLegDebounce(strategies) {
     const r = resolveSellLegDebounce(s);
     if (r.immediate) { bypass++; continue; }
     const p = r.params;
-    const label = `冻结${p.debounceMs}ms·证据${p.minTicks}tick·上限${Math.round(p.maxWaitMs / 1000)}s`;
+    const label = _windowLabel(p);
     groups.set(label, (groups.get(label) || 0) + 1);
   }
   const parts = [];
   if (bypass > 0) parts.push(`立即卖×${bypass}`);
   for (const [label, n] of [...groups].sort((a, b) => a[0].localeCompare(b[0]))) parts.push(`${label}×${n}`);
+  // T265 续二：按类型的确认窗覆盖（类型:窗口×条数）
+  const byType = new Map();
+  for (const s of strategies || []) {
+    if (!s || s.action !== 'sell' || s.bypassDebounce === true) continue;
+    const bt = sellLegDebounceByType(s);
+    for (const [k, v] of Object.entries(bt || {})) {
+      if (!_isWindowParams(v)) continue;
+      const key = `${k}:${_windowLabel(v)}`;
+      byType.set(key, (byType.get(key) || 0) + 1);
+    }
+  }
+  if (byType.size > 0) {
+    parts.push('按类型覆盖 ' + [...byType].sort((a, b) => a[0].localeCompare(b[0])).map(([k, n]) => `${k}×${n}`).join(' + '));
+  }
   return parts.join(' ｜ ');
 }
 
@@ -129,6 +175,10 @@ function maxSellDebounceMs(strategies) {
     if (!s || s.action !== 'sell') continue;
     const r = resolveSellLegDebounce(s);
     if (!r.immediate && r.params.debounceMs > max) max = r.params.debounceMs;
+    // T265 续二：按类型的覆盖窗口同样计入（收尾推进须覆盖最长的那个）
+    for (const v of Object.values(sellLegDebounceByType(s) || {})) {
+      if (_isWindowParams(v) && v.debounceMs > max) max = v.debounceMs;
+    }
   }
   return max;
 }
@@ -138,6 +188,7 @@ module.exports = {
   retiredSellDebounceKeys,
   sellDebouncerCtorParams,
   resolveSellLegDebounce,
+  sellLegDebounceByType,
   sellDebounceBypassTrace,
   sellDebounceFireTrace,
   summarizeSellLegDebounce,

@@ -1013,7 +1013,7 @@
     <script src="/static/js/point_types_picker.js?v=1"></script>
     <!-- T263 卖腿去抖口径（UMD：浏览器挂 window.SellDebounce，Node 下可单测）——腿 → 描述 / 留痕 → 文案；
          规则是服务端 normalizeSellLegDebounce 的镜像（单测对锁）。改一次 bump 一次 ?v= -->
-    <script src="/static/js/sell_debounce.js?v=1"></script>
+    <script src="/static/js/sell_debounce.js?v=2"></script>
     <script>
         // 全局变量（T202 策略库二期）：交易策略=策略库策略包，实验只存 strategyId
         let strategyPackList = [];       // GET /api/strategy-library 结果缓存
@@ -1849,6 +1849,8 @@
          * 全部作为卖出策略的一部分」+「debounce 信息需要在各个页面展示清楚」）：所选包每条卖腿的去抖一行一条
          * （立即卖 / 确认窗 冻结时间·证据 tick·等待上限）。口径模块 /static/js/sell_debounce.js（UMD，规则=
          * 服务端 normalizeSellLegDebounce 的镜像）。未按新口径配置的包=创建会被服务端拒绝，红字明示。
+         * T265 续二：腿带按类型覆盖（sellDebounce.byType）时汇总行带「按类型覆盖」、逐腿行下各类型一行
+         * （该类型下本腿实际生效的确认窗）。
          */
         function sellDebounceInfoHtml(def) {
             const esc = (v) => String(v == null ? '' : v).replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
@@ -1857,14 +1859,16 @@
             if (!SD) return '<div class="text-xs text-amber-700 mt-1">⏱ 卖腿去抖：口径模块未加载（sell_debounce.js）——无法展示</div>';
             const sm = SD.summarize(legs);
             const groups = sm.groups.map((g) => `${esc(g.label)} ×${g.n}`).join(' ｜ ');
+            const btText = SD.byTypeSummaryText(sm);
             const rows = legs.map((l, i) => {
                 const d = SD.describe(l);
                 const tone = d.state === 'invalid' ? 'text-amber-700 font-medium' : (d.state === 'bypass' ? 'text-gray-600' : 'text-indigo-800');
                 const name = l.name ? esc(l.name) : `卖出腿 #${i + 1}`;
-                return `<div class="flex items-start gap-2 flex-wrap"><code class="text-gray-400 w-10 shrink-0">[${i}]</code><span class="flex-1 min-w-[180px]">${name}</span><span class="${tone}" title="${esc(d.title)}">${esc(d.text)}</span></div>`;
+                const btLines = (d.byType || []).map((b) => `<div class="text-[11px] text-indigo-700 pl-12">↳ ${esc(b.label)}：${esc(SD.windowText(b.params))}</div>`).join('');
+                return `<div><div class="flex items-start gap-2 flex-wrap"><code class="text-gray-400 w-10 shrink-0">[${i}]</code><span class="flex-1 min-w-[180px]">${name}</span><span class="${tone}" title="${esc(d.title)}">${esc(d.text)}</span></div>${btLines}</div>`;
             }).join('');
             return `<div class="mt-1">
-                <div class="text-xs text-gray-700"><span class="font-medium">⏱ 卖腿去抖（卖出策略的一部分）：</span>立即卖 ×${sm.bypass}${groups ? ` ｜ 确认窗 ×${sm.window}（${groups}）` : ''}</div>
+                <div class="text-xs text-gray-700"><span class="font-medium">⏱ 卖腿去抖（卖出策略的一部分）：</span>立即卖 ×${sm.bypass}${groups ? ` ｜ 确认窗 ×${sm.window}（${groups}）` : ''}${btText ? ` ｜ 按类型覆盖 ${esc(btText)}` : ''}</div>
                 ${sm.invalid > 0 ? `<div class="text-xs text-red-700 mt-0.5">⚠ ${sm.invalid} 条卖腿未按新口径显式配置去抖——引用本包创建实验会被拒绝（请在策略库页逐腿配置）</div>` : ''}
                 <details class="mt-0.5"><summary class="text-xs text-gray-500 cursor-pointer">卖腿去抖逐腿一览（${legs.length} 腿）</summary>
                     <div class="mt-1 space-y-0.5 text-xs">${rows}</div></details>

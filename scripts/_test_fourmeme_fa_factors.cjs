@@ -816,6 +816,10 @@ function scenarioFactorKeys(FA, baselineKeys) {
         // T259b 空窗分界形状五键（2026-11-29 用户三步裁定「45s/75%/1.5×」——
         // 腿内最大块间空窗/占比/空窗前段买额/后段买额/前后买额比）
         'legMaxGapSec', 'legGapRatioPct', 'legPreGapBuyBnb', 'legPostGapBuyBnb', 'legPrePostBuyRatioPct',
+        // T265 续二 买入点位活跃度锁存键（2026-11-30 用户裁定「增加一个低活跃度代币断流信号
+        // 过滤门，如果代币在买入点位之前，活跃度就很低……」——买成交点锁存 fire 时刻前 30s
+        // 成交额；卖出门层第七门 stall_quiet_hold 判据源；详见 _test_entry_activity_latch.cjs）
+        'entryActTotalBnb30s',
     ];
     const added = [...keys].filter(k => !baselineKeys.has(k));
     // T71（2026-10-26）防复活反证：earlyTrades* 出生锚 90s 冻结窗十键整族已删

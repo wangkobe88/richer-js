@@ -18,9 +18,18 @@
  *   档位     判据（FA marketCap，BNB）   ≈美元（745 USD/BNB，只作备注）   门控
  *   超高     >= 27                       >= $20.1K   基本确认金狗         famous+聪明钱+机器在场门拦 + 强下跌趋势（30s·30%）
  *   高       >= 13.4                     $10K~$20K   已经大涨             同上 + 强下跌趋势（30s·20%）
- *   中等     >= 8.1                      $6K~$10K    小涨幅               只被 famous 在场拦
- *   低       >= 6                        $4.5K~$6K   尚未脱离地面         不被在场门拦
- *   地板     兜底（< 6 或市值不可得）      < $4.5K    接近发行价           不被在场门拦
+ *   中等     >= 8.1                      $6K~$10K    小涨幅               只被 famous 在场拦 + 强下跌趋势（15s·15%，短线涨/主动买占优时过滤）
+ *   低       >= 6                        $4.5K~$6K   尚未脱离地面         不被在场门拦；下跌止损不过滤（含短腿快跌 F）
+ *   地板     兜底（< 6 或市值不可得）      < $4.5K    接近发行价           同上
+ *   （全部类型）低活跃度断流过滤门缺省激活：买入点位前 30s 成交额 <0.49 BNB ∧ 断流时价格未跌 → 过滤断流信号（见
+ *    STALL_QUIET_HOLD_DEFAULTS）；实验级可逐类型覆盖 config.sellPointTypes.policy（resolveSellPointTypePolicyOverride）
+ *
+ * T265 续二（2026-11-30 用户看基线实验逐票复盘后的反馈修正）：卖腿「菜单」= 下跌止损 A（15s·15%）/ B（深跌 ≥25%
+ * 不看腿龄）/ F（短腿 5s·10%，主包 v79 追加）；各市值档接纳哪些腿由本类型强度线决定——
+ *   低 / 地板：**不设强度线**（门不激活）= 三条下跌止损腿都放行（要的是快：「对于低市值代币，下跌腿
+ *   可能 15 秒有点长」「卖出信号发出偏晚，已经没垫背的才卖」；B 的「深跌不看腿龄」原意保留）；
+ *   中等：15s·15% + blockIfUptrend（F 被过滤；A/B 须短线不在涨、主动买不占优）；
+ *   高 / 超高：30s·20% / 30s·30%（F 与未满 30s 的 A/B 都被过滤——「B 是否受管」仍待用户裁定）。
  *
  * 低位回涨门与泵失衡臂默认拦门五档全激活（用户裁定）——它们不是「大户在场」类门：低位回涨=
  * 「这是买点不卖」，且只可能在地板/低市值档命中。
@@ -30,8 +39,8 @@
  * 过滤的原则」）：policy.strongDowntrend = {minLegSec, minDepthPct}（本类型的下跌强度线）——
  * 下跌止损腿（condition 引用 fallLegSec）的卖信号须 `fallLegSec >= minLegSec ∧ fallLegDepthPct >=
  * minDepthPct` 才放行，不够强就过滤（判据在 core/sell-gate-layer.js）。现行初值：高市值 30s·20%、
- * 超高市值 30s·30%（用户原话里的三条强度线 30s·20%/25%/30%——中等/低/地板未设=不激活，下跌止损
- * 照 15s·15% 触发即放行）；线值是待调初值，由用户看回测数据后逐档调整。
+ * 超高市值 30s·30%（用户原话里的三条强度线 30s·20%/25%/30%）；中等市值 15s·15% + blockIfUptrend
+ * （T265 续二）；低/地板未设=不激活。线值是待调初值，由用户看回测数据后逐档调整。
  *
  * 线的依据（集合 090d2d6d：382 张成交票 / 725 条卖信号，全档交易台账 T261）：
  *   - 入场市值 p5~p95 = 6.0~9.1（中位 7.5）→ 入场基本落在「低市值」档；6.0 以下 = 跌回发行价
@@ -72,24 +81,47 @@ function sellCapUsdNote(bnb) {
     return `$${k}K`;
 }
 
-/** policy 值域白名单（维度=卖出过滤门的实验级配置段名；仅 'skip'=本类型不激活该门；
- *  未列出的门 = 激活。改值域此处+头注同步）。
- *  例外：strongDowntrend 是对象维度 {minLegSec>0, minDepthPct>0}（本类型的下跌强度线；在场=激活
- *  第六门、缺席=不激活）——形状由 assertSellPointTypesValid 单独校验，不进本白名单。 */
+/** policy 维度（维度=卖出过滤门注册表的 policyKey；注册表类型 policy 与实验级 policy 覆盖同口径）：
+ *  - 开关维度（famousHold/smartHold/machineHold/recoveryHold/pumpArmHold/stallQuietHold）：值 'skip'=本类型
+ *    不激活该门；未列出 = 激活（实验级覆盖另可写 'active' 显式取消注册表的 skip）。改值域此处+头注同步。
+ *  - 对象维度（在场=激活、缺席=不激活；形状由 validatePolicyDims 单独校验，不进开关值域）：
+ *      strongDowntrend {minLegSec>0, minDepthPct>0[, blockIfUptrend:布尔]}   第六门「强下跌趋势」本类型强度线
+ *      stallQuietHold  {lowActBnb30s?, maxDrawdownPct?, mode?, extendIdleSec?}   第七门「低活跃度断流过滤」
+ *                      本类型参数（缺键取 STALL_QUIET_HOLD_DEFAULTS；该门**缺省对所有类型激活**，
+ *                      类型 policy 写 'skip' 才关） */
 const SELL_POLICY_VALUE_DOMAIN = {
     famousHold: ['skip'],
     smartHold: ['skip'],
     machineHold: ['skip'],
     recoveryHold: ['skip'],
     pumpArmHold: ['skip'],
+    stallQuietHold: ['skip'],
 };
 
-/** 第六门「强下跌趋势」各类型强度线初值（T265 续；待用户按回测数据逐档调整）：
- *  下跌止损腿的卖信号须 腿龄 ≥ minLegSec ∧ 腿内跌幅 ≥ minDepthPct 才放行 */
+/** 第六门「强下跌趋势」各类型强度线（T265 续起；T265 续二 2026-11-30 用户反馈后中等市值补线——待用户按回测数据逐档调整）：
+ *  下跌止损腿的卖信号须 腿龄 ≥ minLegSec ∧ 腿内跌幅 ≥ minDepthPct 才放行。
+ *    超高 / 高：比腿更严（30s·30% / 30s·20%——赢家正常回撤不当趋势结束）
+ *    中等：=A 腿线 15s·15% + blockIfUptrend（「卖出的时候不能是买入/或者短线上涨趋势」——短线涨 / 主动买占优时过滤）
+ *    低 / 地板：**不设**（类型 policy 不带 strongDowntrend=门不激活——三条下跌止损腿都放行，要的是快） */
 const STRONG_DOWNTREND_LINES = Object.freeze({
     ultra_cap: Object.freeze({ minLegSec: 30, minDepthPct: 30 }),
     high_cap: Object.freeze({ minLegSec: 30, minDepthPct: 20 }),
+    mid_cap: Object.freeze({ minLegSec: 15, minDepthPct: 15, blockIfUptrend: true }),
 });
+
+/** 第七门「低活跃度断流过滤」模式（T265 续二 2026-11-30 用户裁定「增加一个低活跃度代币断流信号过滤门，如果代币在
+ *  买入点位之前，活跃度就很低，那么它的断流在价格基本不降的前提下，就要宽松些。价格不降低直接过滤断流信号
+ *  （或者只接纳时间更长的断流卖出，需要数据支持），价格如果降低明显，则接受断流卖出」）：
+ *    filter = 价格未跌即过滤（断流不再触发卖出，直到价格跌或别的腿触发）
+ *    extend = 只接纳更长的断流（idle ≥ extendIdleSec 才放行） */
+const STALL_QUIET_HOLD_MODES = Object.freeze(['filter', 'extend']);
+
+/** 第七门缺省参数（类型 policy.stallQuietHold 未写的键取本值）：
+ *  lowActBnb30s=买入点位时刻前 30s 成交额低于此值=「买入前活跃度就很低」（=买入侧 activity_mid 类型线 0.49
+ *  BNB/30s，≈1 BNB/分钟；未锁存=null=证据不足不生效）；maxDrawdownPct=「价格基本不降」=距买入后峰值回撤 ≤3%；
+ *  extendIdleSec=extend 模式下放行所需的断流时长（缺省 120s=断流腿线 55s 的约 2 倍——须 > 腿线才有「更长」含义）。
+ *  ⚠filter 模式无上界：买入前低活跃 ∧ 价格一直不跌 ∧ 再无足额成交的票会一直持有（实盘=占仓到人工处置） */
+const STALL_QUIET_HOLD_DEFAULTS = Object.freeze({ lowActBnb30s: 0.49, maxDrawdownPct: 3, mode: 'filter', extendIdleSec: 120 });
 
 /** 「不被大户在场门拦」policy（低 / 地板两档共用语义；各自独立字面量防共享引用） */
 const NO_PRESENCE_HOLD = () => ({ famousHold: 'skip', smartHold: 'skip', machineHold: 'skip' });
@@ -123,8 +155,9 @@ const SELL_POINT_TYPES = [
         label: '中等市值（小涨幅）',
         condition: () => `marketCap >= ${SELL_CAP_LINES.midCapBnb}`,
         note: `${SELL_CAP_LINES.midCapBnb} ~ ${SELL_CAP_LINES.highCapBnb} BNB ≈ ${sellCapUsdNote(SELL_CAP_LINES.midCapBnb)} ~ ${sellCapUsdNote(SELL_CAP_LINES.highCapBnb)}`,
-        // 只被 famous 在场拦（用户裁定「中等市值只被 famous 临近买入 block」）
-        policy: { smartHold: 'skip', machineHold: 'skip' },
+        // 只被 famous 在场拦（用户裁定「中等市值只被 famous 临近买入 block」）+ 强下跌趋势门
+        // （=腿线 15s·15%；短线涨 / 主动买占优时过滤）
+        policy: { smartHold: 'skip', machineHold: 'skip', strongDowntrend: STRONG_DOWNTREND_LINES.mid_cap },
     },
     {
         id: 'low_cap',
@@ -132,7 +165,8 @@ const SELL_POINT_TYPES = [
         label: '低市值（尚未脱离地面）',
         condition: () => `marketCap >= ${SELL_CAP_LINES.lowCapBnb}`,
         note: `${SELL_CAP_LINES.lowCapBnb} ~ ${SELL_CAP_LINES.midCapBnb} BNB ≈ ${sellCapUsdNote(SELL_CAP_LINES.lowCapBnb)} ~ ${sellCapUsdNote(SELL_CAP_LINES.midCapBnb)}`,
-        policy: NO_PRESENCE_HOLD(),
+        // 不被在场门拦；不设强下跌线=下跌止损（A/B/F）不过滤（T265 续二：低市值要的是快）
+        policy: { ...NO_PRESENCE_HOLD() },
     },
     {
         id: 'normal',
@@ -142,7 +176,8 @@ const SELL_POINT_TYPES = [
         // 兜底：低于低市值线，或 marketCap 不可得（totalSupply 缺失 → 0 / null）——
         // 条件表达式对 0 / null 比较恒假，自然落本档，不受在场门拦（fail-open 方向与原 pp 尺一致）
         note: `< ${SELL_CAP_LINES.lowCapBnb} BNB ≈ ${sellCapUsdNote(SELL_CAP_LINES.lowCapBnb)} 以下（或市值不可得）`,
-        policy: NO_PRESENCE_HOLD(),
+        // 不被在场门拦；不设强下跌线=下跌止损（A/B/F）不过滤（T265 续二）
+        policy: { ...NO_PRESENCE_HOLD() },
     },
 ];
 
@@ -184,6 +219,73 @@ function _refsOf(type) {
  * 拒启（绝不静默恒真/恒假）。引擎 _initFactorSellFilter 在卖出过滤启用时调用。
  * @param {Iterable<string>} factorKeys - FA getFactorKeys() 产物
  */
+/**
+ * policy 维度逐键校验+归一（注册表类型 policy 与实验级 policy 覆盖同一出口；纯函数）。
+ * @param {Object} dims - {维度: 值}
+ * @param {string} where - 报错定位串（如 `类型 ultra_cap policy` / `实验 config.sellPointTypes.policy.mid_cap`）
+ * @returns {Object} 归一后的新对象（逐键拷贝；原对象不动）
+ * @throws {Error} 非对象 / 未知维度 / 值域外 / 对象维度形状非法
+ */
+function validatePolicyDims(dims, where) {
+    if (!dims || typeof dims !== 'object' || Array.isArray(dims)) {
+        throw new Error(`[sellPointType] ${where} 须为对象 {维度: 值}，实际 ${JSON.stringify(dims)}`);
+    }
+    const out = {};
+    for (const dim of Object.keys(dims)) {
+        const v = dims[dim];
+        if (dim === 'strongDowntrend') {
+            if (v === 'skip') { out[dim] = 'skip'; continue; }
+            // 对象维度（第六门强度线）：非法线静默生效=门形同虚设或恒拦，拒启
+            if (!v || typeof v !== 'object' || Array.isArray(v)
+                || !(typeof v.minLegSec === 'number' && Number.isFinite(v.minLegSec) && v.minLegSec > 0)
+                || !(typeof v.minDepthPct === 'number' && Number.isFinite(v.minDepthPct) && v.minDepthPct > 0)
+                || Object.keys(v).some((k) => !['minLegSec', 'minDepthPct', 'blockIfUptrend'].includes(k))
+                || (v.blockIfUptrend !== undefined && typeof v.blockIfUptrend !== 'boolean')) {
+                throw new Error(`[sellPointType] ${where}.strongDowntrend 非法：须为 {minLegSec>0, minDepthPct>0[, blockIfUptrend:布尔]} 或 'skip'，实际 ${JSON.stringify(v)}`);
+            }
+            out[dim] = { minLegSec: v.minLegSec, minDepthPct: v.minDepthPct, ...(v.blockIfUptrend !== undefined ? { blockIfUptrend: v.blockIfUptrend } : {}) };
+            continue;
+        }
+        if (dim === 'stallQuietHold') {
+            if (v === 'skip') { out[dim] = 'skip'; continue; }
+            if (!v || typeof v !== 'object' || Array.isArray(v)) {
+                throw new Error(`[sellPointType] ${where}.stallQuietHold 非法：须为 {lowActBnb30s?, maxDrawdownPct?, mode?, extendIdleSec?} 或 'skip'，实际 ${JSON.stringify(v)}`);
+            }
+            const o = {};
+            for (const k of Object.keys(v)) {
+                const val = v[k];
+                const isNum = (x) => typeof x === 'number' && Number.isFinite(x);
+                if (k === 'lowActBnb30s' || k === 'maxDrawdownPct') {
+                    if (!isNum(val) || val < 0) throw new Error(`[sellPointType] ${where}.stallQuietHold.${k} 非法值 ${JSON.stringify(val)}（须有限数 ≥0）`);
+                } else if (k === 'extendIdleSec') {
+                    if (!isNum(val) || val <= 0) throw new Error(`[sellPointType] ${where}.stallQuietHold.extendIdleSec 非法值 ${JSON.stringify(val)}（须有限数 >0）`);
+                } else if (k === 'mode') {
+                    if (!STALL_QUIET_HOLD_MODES.includes(val)) throw new Error(`[sellPointType] ${where}.stallQuietHold.mode 非法值 "${val}"（可用：${STALL_QUIET_HOLD_MODES.join('/')}）`);
+                } else {
+                    throw new Error(`[sellPointType] ${where}.stallQuietHold 携带未知键 "${k}"（仅支持 lowActBnb30s/maxDrawdownPct/mode/extendIdleSec）`);
+                }
+                o[k] = val;
+            }
+            out[dim] = o;
+            continue;
+        }
+        if (!SELL_POLICY_VALUE_DOMAIN[dim]) {
+            throw new Error(`[sellPointType] ${where} 携带未知维度 ${dim}`);
+        }
+        if (typeof v !== 'string' || !([...SELL_POLICY_VALUE_DOMAIN[dim], 'active'].includes(v))) {
+            throw new Error(`[sellPointType] ${where}.${dim} 非法值 "${v}"（可用：${[...SELL_POLICY_VALUE_DOMAIN[dim], 'active'].join('/')}）`);
+        }
+        out[dim] = v;
+    }
+    return out;
+}
+
+/**
+ * 启动防线（三防线同款）：全类型 condition 跑 validateCondition——未知因子/语法 throw
+ * 拒启（绝不静默恒真/恒假）+ 全类型 policy 逐维校验（含无判据的 normal 兜底）。
+ * 引擎 _initFactorSellFilter 在卖出过滤启用时调用。
+ * @param {Iterable<string>} factorKeys - FA getFactorKeys() 产物
+ */
 function assertSellPointTypesValid(factorKeys) {
     const known = new Set(factorKeys);
     for (const type of SELL_POINT_TYPES) {
@@ -193,29 +295,12 @@ function assertSellPointTypesValid(factorKeys) {
         if (typeof type.note !== 'string' || !type.note) {
             throw new Error(`[sellPointType] 类型 ${type.id} 缺 note（美元备注——用户裁定「备注中补充美元市值」）`);
         }
+        validatePolicyDims(type.policy, `类型 ${type.id} policy`);
         if (type.condition == null) continue;
         const ast = _astOf(type);
         const v = _evaluator.validateCondition(ast, known);
         if (v && v.valid === false) {
             throw new Error(`[sellPointType] 类型 ${type.id} condition 非法：${(v.errors || []).join('；')}`);
-        }
-        for (const dim of Object.keys(type.policy)) {
-            if (dim === 'strongDowntrend') {
-                // 对象维度（第六门强度线）：两键皆正数——非法线静默生效=门形同虚设或恒拦，拒启
-                const v = type.policy[dim];
-                if (!v || typeof v !== 'object' || Array.isArray(v)
-                    || !(typeof v.minLegSec === 'number' && Number.isFinite(v.minLegSec) && v.minLegSec > 0)
-                    || !(typeof v.minDepthPct === 'number' && Number.isFinite(v.minDepthPct) && v.minDepthPct > 0)) {
-                    throw new Error(`[sellPointType] 类型 ${type.id} policy.strongDowntrend 非法：须为 {minLegSec>0, minDepthPct>0}，实际 ${JSON.stringify(v)}`);
-                }
-                continue;
-            }
-            if (!SELL_POLICY_VALUE_DOMAIN[dim]) {
-                throw new Error(`[sellPointType] 类型 ${type.id} policy 携带未知维度 ${dim}`);
-            }
-            if (!SELL_POLICY_VALUE_DOMAIN[dim].includes(type.policy[dim])) {
-                throw new Error(`[sellPointType] 类型 ${type.id} policy.${dim} 非法值 "${type.policy[dim]}"（可用：${SELL_POLICY_VALUE_DOMAIN[dim].join('/')}）`);
-            }
         }
     }
     if (SELL_POINT_TYPES[SELL_POINT_TYPES.length - 1].id !== 'normal') {
@@ -234,19 +319,25 @@ function assertSellPointTypesValid(factorKeys) {
 function resolveSellPointTypeOverride(cfgSellPointTypes) {
     if (cfgSellPointTypes === undefined || cfgSellPointTypes === null) return null;
     if (typeof cfgSellPointTypes !== 'object' || Array.isArray(cfgSellPointTypes)) {
-        throw new Error('[sellPointType] 实验 config.sellPointTypes 须为对象 {active: {类型 id: 布尔}}');
+        throw new Error('[sellPointType] 实验 config.sellPointTypes 须为对象 {active: {类型 id: 布尔}, policy: {类型 id 或 *: {维度: 值}}}');
     }
-    const unknownKeys = Object.keys(cfgSellPointTypes).filter((k) => k !== 'active');
+    const unknownKeys = Object.keys(cfgSellPointTypes).filter((k) => k !== 'active' && k !== 'policy');
     if (unknownKeys.length > 0) {
-        throw new Error(`[sellPointType] 实验 config.sellPointTypes 携带未知键 ${unknownKeys.join('/')}（仅支持 active）`);
+        throw new Error(`[sellPointType] 实验 config.sellPointTypes 携带未知键 ${unknownKeys.join('/')}（仅支持 active/policy）`);
     }
+    const hasPolicy = cfgSellPointTypes.policy !== undefined && cfgSellPointTypes.policy !== null;
     const active = cfgSellPointTypes.active;
+    if (active === undefined || active === null) {
+        if (!hasPolicy) throw new Error('[sellPointType] 实验 config.sellPointTypes 为空（无覆盖请删除该段）');
+        return null; // 只覆盖 policy：激活表无覆盖（null=注册表缺省，审计 source 不误标 experiment）
+    }
     if (!active || typeof active !== 'object' || Array.isArray(active)) {
         throw new Error('[sellPointType] 实验 config.sellPointTypes.active 须为对象 {类型 id: 布尔}');
     }
     const ids = Object.keys(active);
     if (ids.length === 0) {
-        throw new Error('[sellPointType] 实验 config.sellPointTypes.active 为空（无覆盖请删除该段）');
+        if (!hasPolicy) throw new Error('[sellPointType] 实验 config.sellPointTypes.active 为空（无覆盖请删除该段）');
+        return null; // active 显式空对象 + 只覆盖 policy：激活表无覆盖
     }
     const known = SELL_POINT_TYPES.map((t) => t.id);
     for (const id of ids) {
@@ -262,6 +353,59 @@ function resolveSellPointTypeOverride(cfgSellPointTypes) {
             + '停用只会丢分类留痕（要停的是各类型时 normal 恒保留）');
     }
     return { ...active };
+}
+
+/**
+ * 实验级类型 policy 覆盖解析（纯函数；引擎启动解析，启动防线同款 throw 拒启——脏覆盖静默生效=
+ * 实验跑的不是所配的门控）。T265 续二（2026-11-30）：卖出过滤门的类型策略（强度线 / 断流过滤门参数 /
+ * 各门启停）可在**实验层**逐类型覆盖——对拍 = 两个实验只差 config.sellPointTypes.policy，不必改代码。
+ * 形状：`{类型 id 或 '*': {维度: 值}}`——'*' 对全部类型生效（类型专属条目后覆盖）；维度与值域见
+ * validatePolicyDims（与注册表类型 policy 同口径）。
+ * @param {*} cfgPolicy - 实验 config.sellPointTypes.policy（undefined/null = 无覆盖）
+ * @returns {Object|null} null=无覆盖；否则 {类型 id 或 '*': 归一后的维度对象}（仅实验列出的键）
+ * @throws {Error} 非对象 / 空 / 未知类型 id / 维度或值非法
+ */
+function resolveSellPointTypePolicyOverride(cfgPolicy) {
+    if (cfgPolicy === undefined || cfgPolicy === null) return null;
+    if (typeof cfgPolicy !== 'object' || Array.isArray(cfgPolicy)) {
+        throw new Error('[sellPointType] 实验 config.sellPointTypes.policy 须为对象 {类型 id 或 *: {维度: 值}}');
+    }
+    const entries = Object.entries(cfgPolicy);
+    if (entries.length === 0) {
+        throw new Error('[sellPointType] 实验 config.sellPointTypes.policy 为空（无覆盖请删除该键）');
+    }
+    const known = SELL_POINT_TYPES.map((t) => t.id);
+    const out = {};
+    for (const [id, dims] of entries) {
+        if (id !== '*' && !known.includes(id)) {
+            throw new Error(`[sellPointType] 实验 config.sellPointTypes.policy 未知类型或通配 "${id}"（可用：*/${known.join('/')}）`);
+        }
+        const clean = validatePolicyDims(dims, `实验 config.sellPointTypes.policy.${id}`);
+        if (Object.keys(clean).length === 0) {
+            throw new Error(`[sellPointType] 实验 config.sellPointTypes.policy.${id} 为空对象（无覆盖请删除该键）`);
+        }
+        out[id] = clean;
+    }
+    return out;
+}
+
+/** 注册表类型 policy ∪ 实验级覆盖（'*' 先、类型专属后）→ 本类型的有效 policy（无覆盖=注册表对象原样） */
+function effectiveSellPointTypePolicy(type, policyById) {
+    const ov = policyById || null;
+    const star = ov && ov['*'];
+    const own = ov && Object.prototype.hasOwnProperty.call(ov, type.id) ? ov[type.id] : null;
+    if (!star && !own) return type.policy;
+    return { ...type.policy, ...(star || {}), ...(own || {}) };
+}
+
+/** 有效参数（对象维度）：缺省 ← 类型 policy ← 实验级覆盖。实验级/注册表的对象维度**整体覆盖不逐键
+ *  合并**（写了就须自洽——如覆盖 strongDowntrend 须连 blockIfUptrend 一起写），覆盖对象里**缺的键**
+ *  取 defaults（STALL_QUIET_HOLD_DEFAULTS）；'skip' 原样返回由调用方处理 */
+function effectivePolicyObject(policy, dim, defaults) {
+    const v = policy ? policy[dim] : undefined;
+    if (v === undefined || v === null) return defaults ? { ...defaults } : null;
+    if (v === 'skip') return 'skip';
+    return defaults ? { ...defaults, ...v } : { ...v };
 }
 
 /**
@@ -291,6 +435,7 @@ function effectiveSellPointTypeActive(override) {
  */
 function classifySellPointType(factorResults, opts = {}) {
     const activeById = opts.activeById || null;
+    const policyById = opts.policyById || null;
     const f = factorResults || {};
     for (const type of SELL_POINT_TYPES) {
         const active = activeById && Object.prototype.hasOwnProperty.call(activeById, type.id)
@@ -313,7 +458,7 @@ function classifySellPointType(factorResults, opts = {}) {
             return {
                 type: type.id,
                 label: type.label,
-                policy: type.policy,
+                policy: effectiveSellPointTypePolicy(type, policyById),
                 version: SELL_POINT_TYPE_VERSION,
                 snapshot,
                 note: type.note,
@@ -329,11 +474,17 @@ module.exports = {
     SELL_CAP_USD_PER_BNB,
     SELL_POLICY_VALUE_DOMAIN,
     STRONG_DOWNTREND_LINES,
+    STALL_QUIET_HOLD_MODES,
+    STALL_QUIET_HOLD_DEFAULTS,
     SELL_POINT_TYPES,
     sellCapUsdNote,
     sellPointTypeConditionText,
     classifySellPointType,
     assertSellPointTypesValid,
     resolveSellPointTypeOverride,
+    resolveSellPointTypePolicyOverride,
     effectiveSellPointTypeActive,
+    effectiveSellPointTypePolicy,
+    effectivePolicyObject,
+    validatePolicyDims,
 };

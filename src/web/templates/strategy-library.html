@@ -184,7 +184,7 @@
 
     <!-- T263 卖腿去抖口径（UMD：浏览器挂 window.SellDebounce，Node 下可单测）——腿 → 描述 / 留痕 → 文案；
          规则是服务端 normalizeSellLegDebounce 的镜像（单测对锁）。改一次 bump 一次 ?v= -->
-    <script src="/static/js/sell_debounce.js?v=1"></script>
+    <script src="/static/js/sell_debounce.js?v=2"></script>
     <script>
         'use strict';
 
@@ -228,21 +228,27 @@
         // 都得配置，全部作为卖出策略的一部分」）——口径模块 /static/js/sell_debounce.js（UMD；规则=服务端
         // normalizeSellLegDebounce 的镜像，单测对锁）：列表行 / 卡片汇总 / 编辑器必填二选一 / 保存预检 ============
         const SD = () => (typeof SellDebounce !== 'undefined' ? SellDebounce : null);
-        /** 卖腿 → 去抖短文案（每条卖腿恒出） */
+        /** 卖腿 → 去抖短文案（每条卖腿恒出；T265 续二：带按类型覆盖时追加短标记，明细看悬停与卡片汇总） */
         function sellDebounceText(l) {
             const m = SD();
-            return m ? m.describe(l).text : '⏱ 去抖：口径模块未加载（sell_debounce.js）';
+            if (!m) return '⏱ 去抖：口径模块未加载（sell_debounce.js）';
+            const d = m.describe(l);
+            return d.state === 'invalid' ? d.text : `${d.text}${d.byTypeShort ? ` ${d.byTypeShort}` : ''}`;
         }
-        /** 包卖腿 → 卡片汇总行（立即卖条数 / 各确认窗组合条数 / 未合规警示） */
+        /** 包卖腿 → 卡片汇总行（立即卖条数 / 各确认窗组合条数 / 按类型覆盖 / 未合规警示） */
         function packSellDebounceLineHtml(sellLegs) {
             const m = SD();
             if (!m) return '<div class="text-xs text-amber-700 mt-0.5">⏱ 卖腿去抖：口径模块未加载（sell_debounce.js）——无法展示</div>';
             const sm = m.summarize(sellLegs);
             const groups = sm.groups.map((g) => `${escapeHtml(g.label)} ×${g.n}`).join(' ｜ ');
-            return `<div class="text-xs text-gray-600 mt-0.5">⏱ 卖腿去抖（卖出策略的一部分）：<b>立即卖 ×${sm.bypass}</b>${groups ? ` ｜ 确认窗 ×${sm.window}（${groups}）` : ''}</div>`
+            const bt = m.byTypeSummaryText(sm);
+            return `<div class="text-xs text-gray-600 mt-0.5">⏱ 卖腿去抖（卖出策略的一部分）：<b>立即卖 ×${sm.bypass}</b>${groups ? ` ｜ 确认窗 ×${sm.window}（${groups}）` : ''}${bt ? ` ｜ 按类型覆盖 ${escapeHtml(bt)}` : ''}</div>`
+                + (bt ? '<div class="text-[11px] text-gray-400 mt-0.5">按类型覆盖（T265 续二）：卖信号属于哪个卖出点位类型，就用该类型的确认窗；无该类型条目用基础三键</div>' : '')
                 + (sm.invalid > 0 ? `<div class="text-xs text-amber-700 mt-0.5">⚠ ${sm.invalid} 条卖腿未按新口径显式配置去抖——引用本包<b>新启动</b>的实验会被引擎拒启（点「编辑」逐腿配置，或跑 scripts/migrate-sell-debounce-legs.cjs 补齐）</div>` : '');
         }
-        /** 编辑器一行卖腿 → 当前输入的腿去抖字段（{bypassDebounce:true} / {sellDebounce:{…}} / {} 未配置） */
+        /** 编辑器一行卖腿 → 当前输入的腿去抖字段（{bypassDebounce:true} / {sellDebounce:{…[/byType]}} / {} 未配置）。
+         *  T265 续二：按类型覆盖 JSON 框（data-k="sdByTypeJson"）——留空=不带 byType；JSON 非法 → throw（保存收集
+         *  与 signalGate JSON 同款点名；状态行 catch 后红字显示）。确认窗模式下 byType 随基础三键一起带出 */
         function readSellDebounceInputs(row) {
             const checked = row.querySelector('input[data-k="sdMode"]:checked');
             const mode = checked ? checked.value : '';
@@ -254,6 +260,12 @@
                 const v = el ? el.value.trim() : '';
                 if (v !== '') sd[jsonKey] = Number(v);
             }
+            const btEl = row.querySelector('[data-k="sdByTypeJson"]');
+            const btRaw = btEl ? btEl.value.trim() : '';
+            if (btRaw !== '') {
+                try { sd.byType = JSON.parse(btRaw); }
+                catch (e) { throw new Error(`按类型覆盖 JSON 解析失败: ${e.message}（形如 {"mid_cap":{"debounceMs":8000,"minTicks":5,"maxWaitMs":60000}}，键=卖出点位类型 id）`); }
+            }
             return { sellDebounce: sd };
         }
         /** 编辑器一行卖腿 → 去抖状态行（按当前输入预检；规则与服务端同源） */
@@ -262,13 +274,16 @@
             if (!box) return;
             const m = SD();
             if (!m) { box.innerHTML = '<span class="text-amber-700">口径模块未加载（sell_debounce.js）——无法预检，保存时以服务端校验为准</span>'; return; }
-            const leg = readSellDebounceInputs(row);
-            const inputs = row.querySelector('[data-sd-inputs]');
-            if (inputs) inputs.classList.toggle('hidden', leg.bypassDebounce === true);
+            let leg;
+            try { leg = readSellDebounceInputs(row); }
+            catch (e) { box.innerHTML = `<span class="text-red-700">⚠ ${escapeHtml(e.message)}</span>`; return; }
+            // 确认窗三框 + 按类型覆盖框同组收放（两个 [data-sd-inputs]）
+            row.querySelectorAll('[data-sd-inputs]').forEach((el) => el.classList.toggle('hidden', leg.bypassDebounce === true));
             const err = m.error(leg);
             if (err) { box.innerHTML = `<span class="text-red-700">⚠ ${escapeHtml(err)}</span>`; return; }
             const d = m.describe(leg);
-            box.innerHTML = `<span class="text-green-800">✓ ${escapeHtml(d.text.replace(/^⏱ /, ''))}</span><span class="text-gray-500">——${escapeHtml(d.title)}</span>`;
+            box.innerHTML = `<span class="text-green-800">✓ ${escapeHtml(d.text.replace(/^⏱ /, ''))}</span><span class="text-gray-500">——${escapeHtml(d.title)}</span>`
+                + (d.byTypeText ? `<div class="text-indigo-700">↳ 按类型覆盖：${escapeHtml(d.byTypeText)}</div>` : '');
         }
 
         function legLine(l, side) {
@@ -543,6 +558,11 @@
                                        class="w-full px-2 py-1.5 border border-gray-300 rounded-md text-xs">
                             </div>
                         </div>
+                        <div class="mt-2${sdMode === 'bypass' ? ' hidden' : ''}" data-sd-inputs>
+                            <label class="block text-xs font-medium text-gray-600 mb-0.5">按卖出点位类型覆盖 JSON（可选；T265 续二——留空=全部类型用上方三键）</label>
+                            <input type="text" data-k="sdByTypeJson" value="${escapeAttr(leg.sellDebounce && leg.sellDebounce.byType != null ? JSON.stringify(leg.sellDebounce.byType) : '')}" placeholder='{"mid_cap":{"debounceMs":8000,"minTicks":5,"maxWaitMs":60000}}'
+                                   class="w-full px-2 py-1.5 border border-gray-300 rounded-md text-xs font-mono">
+                        </div>
                         <div data-sd-status class="text-xs mt-1"></div>
                     </div>` : ''}
                     <details class="text-xs">
@@ -638,7 +658,10 @@
                 if (containerId === 'lib-sell-legs') {
                     delete merged.bypassDebounce;
                     delete merged.sellDebounce;
-                    Object.assign(merged, readSellDebounceInputs(row));
+                    let sdFields;
+                    try { sdFields = readSellDebounceInputs(row); }
+                    catch (e) { throw new Error(`卖腿 #${i + 1} ${e.message}`); }
+                    Object.assign(merged, sdFields);
                 } else {
                     merged.bypassDebounce = get('bypassDebounce').checked;
                     if (!merged.bypassDebounce) delete merged.bypassDebounce;

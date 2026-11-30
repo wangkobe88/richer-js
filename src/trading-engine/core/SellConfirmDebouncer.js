@@ -68,6 +68,12 @@ function tickIdentity(tick) {
     return `${tx}:${li}`;
 }
 
+/** T265 续二：touch 第三参携带的按类型覆盖类型 id（缺省 null=基础三键）——固化为 entry.typeKey，
+ * 随 fire 快照带出（metadata.sellDebounce.type） */
+function _touchTypeKey(opt) {
+    return opt && opt.typeKey != null ? String(opt.typeKey) : null;
+}
+
 class SellConfirmDebouncer {
   /**
    * @param {Object} opts
@@ -94,7 +100,8 @@ class SellConfirmDebouncer {
    * @param {Object|null} tick - virtual 模式必须带 timestamp(ms)；real 模式任意（透传给 onFire）；
    *   null=扫描兜底路径的快照评估（非 tick 证据，T109）
    * @param {Object} [legOpts] - 腿级覆盖（T109 sellDebounce 段）：{minTicks, debounceMs,
-   *   maxWaitMs} 逐键回落构造缺省；首真起算时固化进 entry，已 pending 的 touch 忽略
+   *   maxWaitMs} 逐键回落构造缺省；首真起算时固化进 entry，已 pending 的 touch 忽略；
+   *   typeKey（T265 续二）=本次生效的按类型覆盖类型 id（引擎 resolveSellLegDebounce 第二参产物），固化进 entry
    */
   touch(tokenAddress, tick, legOpts) {
     const opt = legOpts || {};
@@ -138,7 +145,7 @@ class SellConfirmDebouncer {
       if (tick == null) return; // 扫描快照评估无 timestamp：virtual 时钟无法起算，no-op
       this.pending.set(tokenAddress, {
         startTs: tick.timestamp, ticksSeen: 0, tick, seenKeys: new Set(key != null ? [key] : []),
-        debounceMs, minTicks, maxWaitMs, armed: minTicks > 0,
+        debounceMs, minTicks, maxWaitMs, armed: minTicks > 0, typeKey: _touchTypeKey(opt),
       });
       return;
     }
@@ -146,7 +153,7 @@ class SellConfirmDebouncer {
     // real 模式：timer 驱动；entry 固化腿级 effective 门（T109）
     const now = Date.now();
     const entry = { startTs: now, ticksSeen: 0, tick, debounceTimer: null, maxTimer: null,
-      seenKeys: new Set(key != null ? [key] : []), debounceMs, minTicks, maxWaitMs, armed: minTicks > 0 };
+      seenKeys: new Set(key != null ? [key] : []), debounceMs, minTicks, maxWaitMs, armed: minTicks > 0, typeKey: _touchTypeKey(opt) };
     entry.debounceTimer = setTimeout(() => {
       // 时间窗到点：证据已凑齐 → fire；不足 → 转等待（后续 touch 补 fire，maxTimer 兜底）
       this._tryFire(tokenAddress, entry, Date.now(), false);
@@ -187,6 +194,7 @@ class SellConfirmDebouncer {
       minTicks: entry.minTicks,
       maxWaitMs: entry.maxWaitMs,
       forced: force === true,
+      typeKey: entry.typeKey != null ? entry.typeKey : null,
     });
   }
 

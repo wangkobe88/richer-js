@@ -38,6 +38,8 @@
 //                                       须含 normal；缺省继承基底 config.pointTypes）
 //                                     [--sell-point-types <default|类型id,…>]（SPT1 卖出点位类型激活：只激活列出的卖出类型，
 //                                       须含 normal；缺省继承基底 config.sellPointTypes——按卖出类型做 A/B 的杠杆）
+//                                     [--sell-policy '<json>']（T265 续二 卖出点位类型 policy 实验级覆盖：{类型id或*: {维度: 值}}
+//                                       ——强下跌线 strongDowntrend / 低活跃度断流过滤门 stallQuietHold / 各门启停；与激活覆盖互不影响）
 //                                     [--reserve-native 0.01] [--slippage 20] [--max-gas 10] [--max-position-tokens 0]
 // 示例：
 //   node scripts/clone-experiment.cjs --src c73b62be-... --name bt-v164-xxx-36h --dry
@@ -246,7 +248,8 @@ function applyPointTypes(cfg, spec, changes) {
  *  {类型 id: 布尔} 逐类型覆盖卖出注册表 active 缺省（引擎 _resolveStrategyPack 解析；类型
  *  policy 即卖出信号的门激活集——未激活类型的卖出信号回落后续类型，门控随之改变）。
  *  卖出类型注册表代码侧恒生效，不依赖策略包 modules 键，故无「包未启用模块」防线。
- *  spec = 'default'      → 剥 cfg.sellPointTypes（回落注册表缺省；克隆基底带覆盖段时可用来还原）
+ *  spec = 'default'      → 剥 cfg.sellPointTypes.active（回落注册表缺省；克隆基底带覆盖段时可用来还原；
+ *                          T265 续二：同段的 policy 覆盖〔--sell-policy〕保留不动）
  *  spec = 'a,b,…'        → 「只激活这些类型」：写全注册表类型布尔表——列出的 true、
  *                          未列出的显式 false（含注册表当前 active:true 者）
  *  fail-fast：未知类型 id / 漏 normal 兜底 / 空串 → throw。
@@ -254,10 +257,14 @@ function applyPointTypes(cfg, spec, changes) {
 function applySellPointTypes(cfg, spec, changes) {
   const { SELL_POINT_TYPES } = require('../src/market-analysis/sell-point-type-router');
   const ids = SELL_POINT_TYPES.map((t) => t.id);
+  // 同段的 policy 覆盖（--sell-policy，T265 续二）与本函数互不相干：改激活只动 active 键
+  const keepPolicy = cfg.sellPointTypes && typeof cfg.sellPointTypes === 'object' && cfg.sellPointTypes.policy != null
+    ? { policy: cfg.sellPointTypes.policy } : {};
   if (spec === 'default') {
-    if ('sellPointTypes' in cfg) {
-      delete cfg.sellPointTypes;
-      changes.push('剥 config.sellPointTypes（卖出点位类型激活回落注册表缺省）');
+    if (cfg.sellPointTypes && Object.prototype.hasOwnProperty.call(cfg.sellPointTypes, 'active')) {
+      delete cfg.sellPointTypes.active;
+      if (Object.keys(cfg.sellPointTypes).length === 0) delete cfg.sellPointTypes;
+      changes.push('剥 config.sellPointTypes.active（卖出点位类型激活回落注册表缺省）');
     }
     return null;
   }
@@ -274,14 +281,38 @@ function applySellPointTypes(cfg, spec, changes) {
   }
   const active = {};
   for (const id of ids) active[id] = list.includes(id);
-  cfg.sellPointTypes = { active };
+  cfg.sellPointTypes = { ...keepPolicy, active };
   changes.push('config.sellPointTypes.active=' + JSON.stringify(active));
   return active;
 }
 
+/** SPT 实验级类型 policy 覆盖（T265 续二 2026-11-30；纯函数，单测覆盖）：--sell-policy '<json>' =
+ *  {类型 id 或 '*': {维度: 值}}——卖出过滤门的类型策略在实验层逐类型覆盖（强下跌趋势强度线 /
+ *  低活跃度断流过滤门参数 / 各门启停），引擎 _resolveStrategyPack 解析后门层各判据读分类产物里的
+ *  有效 policy；'*' 对全部类型生效，类型专属条目后覆盖。对拍 = 两个实验只差这一段。
+ *  与 --sell-point-types（激活覆盖）互不影响：各自只写 config.sellPointTypes 的 policy / active 键。
+ *  fail-fast：JSON 非法 / 未知类型 / 维度或值非法 → throw（resolveSellPointTypePolicyOverride 引擎同口径）。
+ *  返回归一后的覆盖表。 */
+function applySellPointTypePolicy(cfg, spec, changes) {
+  let parsed;
+  try {
+    parsed = JSON.parse(spec);
+  } catch (e) {
+    throw new Error('--sell-policy 须为 JSON 对象 {类型 id 或 *: {维度: 值}}：' + e.message);
+  }
+  const { resolveSellPointTypePolicyOverride } = require('../src/market-analysis/sell-point-type-router');
+  const clean = resolveSellPointTypePolicyOverride(parsed);
+  cfg.sellPointTypes = {
+    ...(cfg.sellPointTypes && typeof cfg.sellPointTypes === 'object' && !Array.isArray(cfg.sellPointTypes) ? cfg.sellPointTypes : {}),
+    policy: clean,
+  };
+  changes.push('config.sellPointTypes.policy=' + JSON.stringify(clean));
+  return clean;
+}
+
 module.exports = {
   LIVE_STD_WS, LIVE_STD_TOP, ensureLiveStandardSections, convertMode, stripPackOwnedKeys, applyPackReference,
-  applyPointTypes, applySellPointTypes,
+  applyPointTypes, applySellPointTypes, applySellPointTypePolicy,
 };
 
 async function main() {
@@ -294,6 +325,7 @@ async function main() {
   const modeArg = arg('mode');
   const pointTypesArg = arg('point-types');
   const sellPointTypesArg = arg('sell-point-types');
+  const sellPolicyArg = arg('sell-policy');
   const executorId = arg('executor');
   const reuseWalletExp = arg('reuse-wallet');
   if (process.argv.includes('--no-gates')) {
@@ -305,6 +337,7 @@ async function main() {
       '                       [--mode live|virtual] [--executor <executorId> | --reuse-wallet <expId>]\n' +
       '                       [--point-types <default|类型id,…>]（T242 点位类型激活：只激活列出的类型，须含 normal）\n' +
       '                       [--sell-point-types <default|类型id,…>]（SPT1 卖出点位类型激活：只激活列出的卖出类型，须含 normal）\n' +
+      "                       [--sell-policy '<json>']（T265 续二 卖出点位类型 policy 实验级覆盖：{类型id或*: {维度: 值}}——强下跌线/断流过滤门/各门启停）\n" +
       '                       [--reserve-native N] [--slippage N] [--max-gas N] [--max-position-tokens N]');
     process.exit(1);
   }
@@ -357,10 +390,15 @@ async function main() {
 
   // ── SPT1 卖出点位类型激活覆盖（--sell-point-types；纯函数抛错 fail-fast）──
   const sellPointTypesActive = sellPointTypesArg !== undefined ? applySellPointTypes(cfg, sellPointTypesArg, changes) : null;
+  // ── T265 续二 卖出点位类型 policy 实验级覆盖（--sell-policy；纯函数抛错 fail-fast；排在激活覆盖之后
+  //    ——两键互不覆盖）──
+  const sellPolicyOverride = sellPolicyArg !== undefined ? applySellPointTypePolicy(cfg, sellPolicyArg, changes) : null;
   // 覆盖段形状（含基底继承来的陈旧类型 id）走引擎同口径校验——卖出类型注册表代码侧恒生效、
   // 不依赖策略包，故与包无关；脏段在克隆阶段就拦（不出拒启产物）
   if (cfg.sellPointTypes !== undefined && cfg.sellPointTypes !== null) {
-    require('../src/market-analysis/sell-point-type-router').resolveSellPointTypeOverride(cfg.sellPointTypes);
+    const _r = require('../src/market-analysis/sell-point-type-router');
+    _r.resolveSellPointTypeOverride(cfg.sellPointTypes);
+    if (cfg.sellPointTypes.policy !== undefined && cfg.sellPointTypes.policy !== null) _r.resolveSellPointTypePolicyOverride(cfg.sellPointTypes.policy);
   }
 
   // ── 钱包/live 参数解析（DB/文件读取在 main；形状照抄 web-server live 创建段）──
@@ -478,6 +516,12 @@ async function main() {
     console.log('卖出点位类型激活（实验级覆盖' + (sellPointTypesActive ? '' : '：继承基底') + '）: 激活 ' + on.join('/')
       + ' | 未激活 ' + (off.join('/') || '无')
       + (off.length ? '（未激活类型的卖出信号回落后续类型——门控随之改变）' : ''));
+  }
+  // T265 续二 可观测性：卖出点位类型 policy 实验级覆盖（强下跌线 / 断流过滤门 / 各门启停）
+  if (cfg.sellPointTypes && cfg.sellPointTypes.policy) {
+    console.log('卖出点位类型 policy 覆盖（实验级' + (sellPolicyOverride ? '' : '：继承基底') + '）: '
+      + JSON.stringify(cfg.sellPointTypes.policy)
+      + '（门层各判据读有效 policy：注册表 ← \'*\' ← 类型专属）');
   }
   console.log('修正 ' + changes.length + ' 处' + (changes.length ? '：\n  - ' + changes.join('\n  - ') : '（零改动）'));
 

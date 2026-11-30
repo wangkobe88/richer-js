@@ -350,6 +350,75 @@ console.log('J. applyPackReference（策略包引用转换）');
   }
 }
 
+// N. SPT 实验级类型 policy 覆盖（T265 续二 2026-11-30；clone --sell-policy '<json>'——对拍只差实验 config；
+//    强度线 / 低活跃度断流过滤门参数 / 各门启停在实验层逐类型覆盖，与 --sell-point-types〔激活〕互不影响）
+{
+  console.log('N. T265 续二 applySellPointTypePolicy：--sell-policy 实验级卖出点位类型 policy 覆盖');
+  const { applySellPointTypePolicy, applySellPointTypes } = require('./clone-experiment.cjs');
+  const { resolveSellPointTypeOverride, resolveSellPointTypePolicyOverride, classifySellPointType } = require('../src/market-analysis/sell-point-type-router');
+  {
+    const cfg = {}; const changes = [];
+    const p = applySellPointTypePolicy(cfg, '{"*":{"stallQuietHold":"skip"},"mid_cap":{"strongDowntrend":{"minLegSec":20,"minDepthPct":18,"blockIfUptrend":true}}}', changes);
+    ok('N1 落 config.sellPointTypes.policy（只写 policy 键，无 active）+ 留痕',
+      p['*'].stallQuietHold === 'skip' && p.mid_cap.strongDowntrend.minLegSec === 20 && p.mid_cap.strongDowntrend.blockIfUptrend === true
+      && cfg.sellPointTypes.policy === p && !('active' in cfg.sellPointTypes) && changes.length === 1 && changes[0].startsWith('config.sellPointTypes.policy='));
+    ok('N2 产物过引擎同口径校验：激活表无覆盖（resolveSellPointTypeOverride=null）、policy 归一',
+      resolveSellPointTypeOverride(cfg.sellPointTypes) === null
+      && resolveSellPointTypePolicyOverride(cfg.sellPointTypes.policy).mid_cap.strongDowntrend.minLegSec === 20);
+    const cls = classifySellPointType({ marketCap: 10 }, { policyById: resolveSellPointTypePolicyOverride(cfg.sellPointTypes.policy) });
+    const clsLow = classifySellPointType({ marketCap: 7 }, { policyById: resolveSellPointTypePolicyOverride(cfg.sellPointTypes.policy) });
+    ok('N3 分类产物带有效 policy（门层各判据读它）：类型专属覆盖 + * 通配',
+      cls.type === 'mid_cap' && cls.policy.strongDowntrend.blockIfUptrend === true && cls.policy.smartHold === 'skip'
+      && clsLow.type === 'low_cap' && clsLow.policy.stallQuietHold === 'skip');
+  }
+  throwsWith('N4 JSON 非法 throw（点名）', () => applySellPointTypePolicy({}, '{bad', []), 'JSON');
+  throwsWith('N5 空对象 throw', () => applySellPointTypePolicy({}, '{}', []), '为空');
+  throwsWith('N6 未知类型 throw', () => applySellPointTypePolicy({}, '{"big_profit":{"famousHold":"skip"}}', []), '未知类型或通配');
+  throwsWith('N7 维度非法 throw', () => applySellPointTypePolicy({}, '{"*":{"stallQuietHold":{"mode":"x"}}}', []), 'mode 非法值');
+  throwsWith('N8 数组 JSON throw', () => applySellPointTypePolicy({}, '[1]', []), '须为对象');
+  throwsWith('N9 标量 JSON throw', () => applySellPointTypePolicy({}, '5', []), '须为对象');
+  throwsWith('N9b 某类型空对象 throw', () => applySellPointTypePolicy({}, '{"mid_cap":{}}', []), '为空对象');
+  {
+    // 与 --sell-point-types（激活覆盖）互不影响：各写各键
+    const cfg = {}; const changes = [];
+    applySellPointTypes(cfg, 'normal,mid_cap', changes);
+    applySellPointTypePolicy(cfg, '{"*":{"stallQuietHold":"skip"}}', changes);
+    ok('N10 激活覆盖 + policy 覆盖共存（同段两键）', cfg.sellPointTypes.active.mid_cap === true && cfg.sellPointTypes.policy['*'].stallQuietHold === 'skip');
+    const ov = resolveSellPointTypeOverride(cfg.sellPointTypes);
+    ok('N11 产物过引擎校验（激活表 + policy）', !!ov && ov.mid_cap === true
+      && resolveSellPointTypePolicyOverride(cfg.sellPointTypes.policy)['*'].stallQuietHold === 'skip');
+    applySellPointTypes(cfg, 'normal', changes);
+    ok('N12 ★ 改激活覆盖不动 policy', cfg.sellPointTypes.active.mid_cap === false && cfg.sellPointTypes.policy['*'].stallQuietHold === 'skip');
+    applySellPointTypes(cfg, 'default', changes);
+    ok('N13 ★ default 只剥 active、policy 保留（段不删）', !('active' in cfg.sellPointTypes) && cfg.sellPointTypes.policy['*'].stallQuietHold === 'skip');
+    const cfg2 = {}; applySellPointTypes(cfg2, 'default', []);
+    ok('N14 基底无段 + default → 零改动', !('sellPointTypes' in cfg2));
+    // 事故现场反证：旧 applySellPointTypes 整段重建 / 整段删除——带 policy 的基底克隆时覆盖被静默丢掉
+    // （实验跑的不是所配的门控）；现行：改激活只动 active 键
+    const cfg3 = { sellPointTypes: { policy: { '*': { stallQuietHold: 'skip' } } } }; const ch3 = [];
+    applySellPointTypes(cfg3, 'mid_cap,normal', ch3);
+    ok('N15 ★★ 事故现场反证：继承基底的 policy 覆盖在显式激活清单下保留（旧实现 cfg.sellPointTypes={active} 整段重建=覆盖静默丢失）',
+      cfg3.sellPointTypes.policy['*'].stallQuietHold === 'skip' && cfg3.sellPointTypes.active.mid_cap === true);
+    const cfg4 = { sellPointTypes: { active: { mid_cap: false }, policy: { '*': { stallQuietHold: 'skip' } } } }; const ch4 = [];
+    applySellPointTypes(cfg4, 'default', ch4);
+    ok('N16 ★ default 剥激活后段内只剩 policy（不为空、不删段）', !('active' in cfg4.sellPointTypes) && Object.keys(cfg4.sellPointTypes).join(',') === 'policy');
+    const cfg5 = { strategyId: 'x', pointTypes: { active: {} }, backtest: { startTime: 'a', endTime: 'b' } };
+    const before5 = JSON.stringify(cfg5);
+    applySellPointTypePolicy(cfg5, '{"high_cap":{"strongDowntrend":"skip"}}', []);
+    ok('N17 只动 sellPointTypes.policy（买入 pointTypes 段与其余 config 原样）', JSON.stringify({ ...cfg5, sellPointTypes: undefined }) === before5);
+  }
+  {
+    const fs = require('fs');
+    const src = fs.readFileSync(path.join(__dirname, 'clone-experiment.cjs'), 'utf8');
+    ok('N18 源码锁：--sell-policy 接线（排在激活覆盖之后）+ 引擎同口径校验 + 可观测性输出',
+      /const sellPolicyArg = arg\('sell-policy'\);/.test(src)
+      && /const sellPolicyOverride = sellPolicyArg !== undefined \? applySellPointTypePolicy\(cfg, sellPolicyArg, changes\) : null;/.test(src)
+      && /_r\.resolveSellPointTypePolicyOverride\(cfg\.sellPointTypes\.policy\)/.test(src)
+      && /卖出点位类型 policy 覆盖（实验级/.test(src)
+      && /--sell-policy '<json>'/.test(src));
+  }
+}
+
 console.log(`\n${'='.repeat(60)}`);
 console.log(`clone-experiment 转换链单测：${pass} 通过，${fail} 失败`);
 process.exit(fail ? 1 : 0);

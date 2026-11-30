@@ -3184,6 +3184,11 @@ class BacktestEngine extends AbstractTradingEngine {
         // =信号页 pointType 段同源；null=非 pointType 路径 → no-op）
         this._factorAggregator.markBoughtByPointType(token.token,
           signal?.metadata?.pointType?.type || null);
+        // T265 续二 低活跃度断流过滤门：锁存**买入点位（信号 fire）时刻**前 30s 成交额（写一次；
+        // 与实时 signal.timestamp 同语义）。回测首评 fire==成交同 tick → asOf=nowTs；T203 续跑路径
+        // 的 fireTs 是重评 tick ≠ 原 fire → 取 resume.signalRegisteredAt（原信号登记时刻）
+        this._factorAggregator.markEntryActivity(token.token,
+          opts.resume && Number.isFinite(opts.resume.signalRegisteredAt) ? opts.resume.signalRegisteredAt : nowTs);
         // T189 burst 承接冷盘 arm（t0=虚拟成交时刻；回测无自己链上 tick → own 空）
         // T189b：sbw 未确认 burst 不 arm（资格判定见门链段注释）
         if (this._burstCooldown && t189SbwBurst) {
@@ -3389,7 +3394,8 @@ class BacktestEngine extends AbstractTradingEngine {
 
     // T263 分流（腿级显式配置，无引擎级缺省——配置非法即 throw，不兜底）：
     // 旁路腿 → 立即卖；确认窗腿 → 进确认去抖（三键首真固化）
-    const sd = resolveSellLegDebounce(strategy);
+    // T265 续二：腿带按类型覆盖（sellDebounce.byType）时按本信号卖出点位类型取确认窗三键（与实时同构）
+    const sd = resolveSellLegDebounce(strategy, this._sellDebounceTypeKey(factors, fsf, strategy));
     if (sd.immediate) {
       this._sellConfirmDebouncer.clear(tokenAddress);
       // SPT/SG1：门层留痕随卖信号落库（fsf.gateLayer 缺席=卖出过滤未启用=不留）；
@@ -3397,7 +3403,7 @@ class BacktestEngine extends AbstractTradingEngine {
       return this._emitSellSignal(token, strategy, factors, nowTs, tick, fsf, sellDebounceBypassTrace());
     }
 
-    this._sellConfirmDebouncer.touch(tokenAddress, tick, sd.params);
+    this._sellConfirmDebouncer.touch(tokenAddress, tick, sd.typeKey ? { ...sd.params, typeKey: sd.typeKey } : sd.params);
     return { success: false, reason: '卖出确认去抖中' };
   }
 

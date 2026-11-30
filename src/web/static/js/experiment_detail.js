@@ -1034,7 +1034,9 @@ class ExperimentDetail {
       if (!SD) return cell('text-amber-700', '⚠ 口径模块未加载（sell_debounce.js）');
       const d = SD.describe(l);
       const tone = d.state === 'invalid' ? 'text-amber-700 font-medium' : (d.state === 'bypass' ? 'text-gray-700' : 'text-blue-800');
-      return cell(`${tone} whitespace-nowrap`, `<span title="${esc(d.title)}">${esc(d.text)}</span>`);
+      // T265 续二：按类型覆盖逐类型一行（该类型下本腿实际生效的确认窗）
+      const btLines = (d.byType || []).map((b) => `<div class="text-[11px] text-indigo-700">↳ ${esc(b.label)}：${esc(SD.windowText(b.params))}</div>`).join('');
+      return cell(`${tone} whitespace-nowrap`, `<span title="${esc(d.title)}">${esc(d.text)}</span>${btLines}`);
     };
     const body = legs.map((l, i) => {
       const name = l && l.name ? esc(l.name) : `卖出腿 #${i + 1}`;
@@ -1054,8 +1056,10 @@ class ExperimentDetail {
     if (SD) {
       const sm = SD.summarize(legs);
       const groups = sm.groups.map((g) => `${esc(g.label)} ×${g.n}`).join(' ｜ ');
+      const btText = SD.byTypeSummaryText(sm);
       summary = `<div class="text-xs text-gray-700 mb-1"><span class="font-medium">卖腿去抖（策略的一部分）：</span>立即卖 ×${sm.bypass}`
-        + (groups ? ` ｜ 确认窗 ×${sm.window}（${groups}）` : '') + '</div>';
+        + (groups ? ` ｜ 确认窗 ×${sm.window}（${groups}）` : '')
+        + (btText ? ` ｜ 按类型覆盖 ${esc(btText)}` : '') + '</div>';
       if (sm.invalid > 0) {
         warn = `<div class="text-xs text-amber-700 mb-1">⚠ ${sm.invalid} 条卖腿未按新口径显式配置去抖——引用本包当前版本的<b>新启动</b>实验会被引擎拒启（运行中/已完成实验不受影响）</div>`;
       }
