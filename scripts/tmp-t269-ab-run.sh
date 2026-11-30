@@ -8,6 +8,9 @@
 #     coll-t269-dump25  三档强度线加 dumpDropPct:25                  直线砸盘腿（腿内任意 3 秒跌 ≥25%）不过第六门
 #     coll-t269-spkex   {"*":{"spikeExempt":"active"}}               尖刺上涨腿（条件不变）不受 famous/聪明钱/机器在场门拦
 #     coll-t269-spkex2  对拍包 t269-ab-main-spk + spikeExempt        再加 10 秒快速高拉 OR 臂（chg10≥20 ∧ pp≥50）
+#   ——复拍（冲高落袋腿豁免 A/B +0.31pt → 注册表缺省启用后）——
+#     coll-t269-dflt   无覆盖（注册表缺省=豁免开）                       应与 coll-t269-spkex 逐笔相同
+#     coll-t269-spoff  {"*":{"spikeExempt":"skip"}}                      应与 coll-t269-base 逐笔相同
 #   实验 id 从 driver 日志的 NEW 行读：logs/t269-ab-driver.log；引擎输出 logs/t269-ab-<tag>.out
 # 用法：cd /home/ubuntu/richer-js-t265 && (setsid nohup bash scripts/tmp-t269-ab-run.sh [tag …] > /dev/null 2>&1 < /dev/null &)
 # ⚠--desc 的值在 bash 双引号里：内层不能再出现双引号；policy 原文只写进 --sell-policy 实参
@@ -35,4 +38,9 @@ want coll-t269-base && arm coll-t269-base $C $P "" "T269·集合窗：同代码�
 want coll-t269-dump25 && arm coll-t269-dump25 $C $P "$DUMP" "T269·集合窗：直线砸盘腿不过强下跌趋势门（三档强度线加 dumpDropPct 25=腿内任意 3 秒跌 25% 以上；牛牛 0x115f 案）"
 want coll-t269-spkex && arm coll-t269-spkex $C $P "$SPK" "T269·集合窗：尖刺上涨腿不受 famous/聪明钱/机器在场门拦（spikeExempt active；Gigacz 0x6aa1 案）"
 want coll-t269-spkex2 && arm coll-t269-spkex2 $C t269-ab-main-spk "$SPK" "T269·集合窗：尖刺腿加 10 秒快速高拉 OR 臂（chg10≥20 且 pp≥50）+ 不受在场门拦（너드 캣 0xe7e8 案）"
+# ——复拍（冲高落袋腿豁免改为注册表缺省启用之后）——
+#     coll-t269-dflt   无覆盖（注册表缺省=冲高落袋腿豁免开）           应与 coll-t269-spkex 逐笔相同（+10.0557 B）
+#     coll-t269-spoff  {"*":{"spikeExempt":"skip"}}（显式关）            应与 coll-t269-base 逐笔相同（+9.8512 B）=新缺省下的同代码基线
+want coll-t269-dflt && arm coll-t269-dflt $C $P "" "T269·集合窗复拍：注册表缺省（冲高落袋腿豁免三档启用；直线砸盘豁免关）——应与 coll-t269-spkex 逐笔相同"
+want coll-t269-spoff && arm coll-t269-spoff $C $P '{"*":{"spikeExempt":"skip"}}' "T269·集合窗复拍：冲高落袋腿豁免显式关——应与 coll-t269-base 逐笔相同（新缺省下的同代码基线）"
 echo "[$(date -u +%m-%d\ %H:%M:%S)] ALL DONE" >> $LOG

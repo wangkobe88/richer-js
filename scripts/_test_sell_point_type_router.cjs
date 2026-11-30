@@ -46,10 +46,11 @@ console.log('A. 注册表形状');
     ok(types.every((t) => t.active === true), 'A4 全类型 active 布尔且初版全激活');
     // T265 续（SG2）：超高 / 高市值 policy 只多一个对象维度 strongDowntrend（第六门「强下跌趋势」的强度线）——
     // 在场门仍全激活（无任何 'skip'）
-    ok(Object.keys(byId.ultra_cap.policy).join(',') === 'strongDowntrend' && Object.keys(byId.high_cap.policy).join(',') === 'strongDowntrend'
+    ok(Object.keys(byId.ultra_cap.policy).join(',') === 'strongDowntrend,spikeExempt' && Object.keys(byId.high_cap.policy).join(',') === 'strongDowntrend,spikeExempt'
+        && byId.ultra_cap.policy.spikeExempt === 'active' && byId.high_cap.policy.spikeExempt === 'active'
         && byId.ultra_cap.policy.strongDowntrend === R.STRONG_DOWNTREND_LINES.ultra_cap
         && byId.high_cap.policy.strongDowntrend === R.STRONG_DOWNTREND_LINES.high_cap,
-        'A5 超高 / 高市值 = 在场门全激活（famous+聪明钱+机器在场门都拦，无 skip）+ 强下跌趋势线');
+        'A5 超高 / 高市值 = 在场门全激活（famous+聪明钱+机器在场门都拦，无 skip）+ 强下跌趋势线 + T269 冲高落袋腿豁免（缺省启用）');
     ok(R.STRONG_DOWNTREND_LINES.ultra_cap.minLegSec === 30 && R.STRONG_DOWNTREND_LINES.ultra_cap.minDepthPct === 30
         && R.STRONG_DOWNTREND_LINES.high_cap.minLegSec === 30 && R.STRONG_DOWNTREND_LINES.high_cap.minDepthPct === 20
         && R.STRONG_DOWNTREND_LINES.mid_cap.minLegSec === 15 && R.STRONG_DOWNTREND_LINES.mid_cap.minDepthPct === 15
@@ -60,11 +61,11 @@ console.log('A. 注册表形状');
         'A5b 强下跌趋势线：超高市值 30s·30%、高市值 30s·20%（T265 续，待调初值）；中等市值 15s·15% + blockIfUptrend（T265 续二）；低 / 地板不设=门不激活（要的是快）');
     const skip = (p, keys) => Object.keys(p).sort().join(',') === keys.slice().sort().join(',')
         && Object.values(p).every((v) => v === 'skip');
-    ok(Object.keys(byId.mid_cap.policy).sort().join(',') === 'machineHold,smartHold,strongDowntrend'
+    ok(Object.keys(byId.mid_cap.policy).sort().join(',') === 'machineHold,smartHold,spikeExempt,strongDowntrend'
         && byId.mid_cap.policy.smartHold === 'skip' && byId.mid_cap.policy.machineHold === 'skip'
         && byId.mid_cap.policy.strongDowntrend === R.STRONG_DOWNTREND_LINES.mid_cap
-        && !('activityHold' in byId.mid_cap.policy),
-        'A6 中等市值 = 不激活 聪明钱 / 机器（famous 在场照拦——用户裁定「中等市值只被 famous 临近买入 block」）+ 强下跌线 15s·15%（第八门缺省关闭、未列——T265 续三）');
+        && byId.mid_cap.policy.spikeExempt === 'active' && !('activityHold' in byId.mid_cap.policy),
+        'A6 中等市值 = 不激活 聪明钱 / 机器（famous 在场照拦——用户裁定「中等市值只被 famous 临近买入 block」）+ 强下跌线 15s·15% + T269 冲高落袋腿豁免（缺省启用）；第八门缺省关闭、未列——T265 续三');
     ok(skip(byId.low_cap.policy, PRESENCE) && skip(byId.normal.policy, PRESENCE),
         'A7 低市值 / 地板市值 = 不激活 famous / 聪明钱 / 机器三门');
     ok(byId.low_cap.policy !== byId.normal.policy, 'A8 低 / 地板 policy 是各自独立对象（防改一处连带）');
@@ -261,10 +262,13 @@ console.log('C. 实验级激活覆盖');
         'C36d ★ 缺省关闭：注册表现行强度线未写 dumpDropPct（直线砸盘豁免不生效）；实验级覆盖写在线上才启用');
     const pSpike = R.resolveSellPointTypePolicyOverride({ '*': { spikeExempt: 'active' } });
     ok(!!pSpike && pSpike['*'].spikeExempt === 'active'
-        && R.effectiveSellPointTypePolicy(T().mid_cap, pSpike).spikeExempt === 'active'
-        && !('spikeExempt' in T().mid_cap.policy),
-        'C37 T269 spikeExempt：active 合法并随实验级覆盖进有效 policy；注册表五档皆未列=缺省关闭（冲高落袋腿照常受在场门拦）');
-    ok(R.resolveSellPointTypePolicyOverride({ '*': { spikeExempt: 'skip' } })['*'].spikeExempt === 'skip', 'C37b spikeExempt skip 合法（显式关）');
+        && ['ultra_cap', 'high_cap', 'mid_cap'].every((id) => T()[id].policy.spikeExempt === 'active')
+        && ['low_cap', 'normal'].every((id) => !('spikeExempt' in T()[id].policy)),
+        'C37 T269 spikeExempt：active 合法；注册表超高 / 高 / 中等市值三档缺省 active（引擎 A/B +0.31pt）；低 / 地板市值未列（在场门本就不激活）');
+    const pSpikeOff = R.resolveSellPointTypePolicyOverride({ '*': { spikeExempt: 'skip' } });
+    ok(pSpikeOff['*'].spikeExempt === 'skip' && R.effectiveSellPointTypePolicy(T().high_cap, pSpikeOff).spikeExempt === 'skip'
+        && T().high_cap.policy.spikeExempt === 'active',
+        'C37b ★ spikeExempt skip 合法（显式关=对拍基线）：实验级覆盖压过注册表的 active；注册表对象不被改动');
     throws(() => R.resolveSellPointTypePolicyOverride({ '*': { spikeExempt: 'on' } }), /spikeExempt 非法值 "on"/, 'C37c spikeExempt 值域外 → throw');
     throws(() => R.resolveSellPointTypePolicyOverride({ '*': { spikeExempt: true } }), /spikeExempt 非法值/, 'C37d spikeExempt 非字符串 → throw');
 }
