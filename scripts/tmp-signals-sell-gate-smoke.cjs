@@ -78,9 +78,9 @@ const count = (s, sub) => s.split(sub).length - 1;
     return out;
   })();
   ok(routeJson && routeJson.success === true && routeJson.data.version === 'SPT2' && routeJson.data.types.length === 5
-    && routeJson.data.gates.length === 5 && routeJson.data.types.every((t) => typeof t.note === 'string' && t.note.includes('≈ $'))
+    && routeJson.data.gates.length === 6 && routeJson.data.types.every((t) => typeof t.note === 'string' && t.note.includes('≈ $'))
     && routeJson.data.lines.ultraCapBnb === 27 && routeJson.data.lines.usdPerBnb === 745,
-    'R1 路由 GET /sell-point-types：五档 + 五门注册表 + 每档美元备注 + 市值线');
+    'R1 路由 GET /sell-point-types：五档 + 六门注册表（SG2：五门 + 强下跌趋势）+ 每档美元备注 + 市值线');
 
   fetchImpl = async (url) => {
     if (!String(url).includes('/api/strategy-library/sell-point-types')) return { ok: false, status: 500, json: async () => ({}) };
@@ -88,7 +88,7 @@ const count = (s, sub) => s.split(sub).length - 1;
   };
   await inst._loadSellPointTypeRegistry();
   ok(inst._sellPointTypeRegistry && inst._sellPointTypeRegistry.version === 'SPT2'
-    && inst._sellPointTypeRegistry.byId.size === 5 && inst._sellPointTypeRegistry.gates.length === 5
+    && inst._sellPointTypeRegistry.byId.size === 5 && inst._sellPointTypeRegistry.gates.length === 6
     && inst._sellPointTypeRegistryError === '',
     'R2 页面 loader：注册表装进实例（version/byId/gates）');
   ok(/await sellPointTypeRegistryLoaded;/.test(src) && /const sellPointTypeRegistryLoaded = this\._loadSellPointTypeRegistry\(\);/.test(src),
@@ -121,26 +121,27 @@ const count = (s, sub) => s.split(sub).length - 1;
   const sumLine = (m) => `共 ${m.sellGateLayer.summary.total} 门 · 本信号激活 ${m.sellGateLayer.summary.activated}`
     + ` · 命中 ${m.sellGateLayer.summary.hit}${m.sellGateLayer.summary.exempt > 0 ? ` · 豁免 ${m.sellGateLayer.summary.exempt}` : ''}`
     + ` · 拦 ${m.sellGateLayer.summary.blocked}`;
-  const sumIs = (m, a, h, b) => m.sellGateLayer.summary.total === 5 && m.sellGateLayer.summary.activated === a
+  const sumIs = (m, a, h, b) => m.sellGateLayer.summary.total === 6 && m.sellGateLayer.summary.activated === a
     && m.sellGateLayer.summary.hit === h && m.sellGateLayer.summary.blocked === b;
 
-  // S1 成交放行（超高市值档；famous 超窗未入场 → 五门全激活全通过）
+  // S1 成交放行（超高市值档；famous 超窗未入场 → 六门全激活全通过；SG2 起超高市值多一道强下跌趋势门〔非下跌止损腿=不命中〕）
   {
     const m = md({ marketCap: 30, profitPercent: 105, currentVsLaunchPct: 60, sinceLastFamousBigBuySec: 200, recentFamousSellBnb: 0 }, null);
     m.tradeResult = { trade: { success: true, inputAmount: 1000, outputAmount: 0.012, unitPrice: 1.2e-8 } };
     const h = render(m);
-    ok(m.sellGateLayer.pass === true && m.sellPointType.type === 'ultra_cap' && sumIs(m, 5, 0, 0), 'S1 夹具：超高市值档 · 五门激活 · 命中 0 · 拦 0');
+    ok(m.sellGateLayer.pass === true && m.sellPointType.type === 'ultra_cap' && sumIs(m, 6, 0, 0), 'S1 夹具：超高市值档 · 六门激活 · 命中 0 · 拦 0');
     ok(h.includes('卖信号链路（三层）') && h.includes('① 卖出触发 · 条件成立') && h.includes('② 判断层 · 超高市值（基本确认金狗）')
-      && h.includes('③ 卖出过滤门 · 放行（激活 5 门）') && h.includes('④ 执行 · 已卖出'),
+      && h.includes('③ 卖出过滤门 · 放行（激活 6 门）') && h.includes('④ 执行 · 已卖出'),
       'S1 成交放行：三层流水线（卖出触发 → 判断层·超高市值 → 卖出过滤门·放行 → 执行·已卖出）');
     ok(h.includes('🛡 卖出过滤门') && h.includes('✅ 放行') && h.includes(sumLine(m))
-      && count(h, '✓ 通过') === 5 && !h.includes('🚫 拦'),
-      'S1 门卡：汇总行 + 五行全 ✓ 通过（激活且未命中）+ 无拦');
+      && count(h, '✓ 通过') === 6 && !h.includes('🚫 拦'),
+      'S1 门卡：汇总行 + 六行全 ✓ 通过（激活且未命中；强下跌趋势门对非下跌止损腿=通过）+ 无拦');
     ok(h.includes('🧭 判断层 · 卖出点位类型') && h.includes('卖出类型判据:')
       && h.includes('break-all">marketCap >= 27</code>')
       && h.includes('famous 在场不卖 ✓') && h.includes('聪明钱在场不卖 ✓') && h.includes('机器回调吸筹不卖 ✓')
-      && h.includes('低位回涨（买点）不卖 ✓') && h.includes('泵失衡臂默认拦截 ✓'),
-      'S1 ⓪类型卡：超高市值档 + 五门激活 chips + 注册表判据全文（BNB 市值）');
+      && h.includes('低位回涨（买点）不卖 ✓') && h.includes('泵失衡臂默认拦截 ✓') && h.includes('强下跌趋势（下跌止损信号须够强） ✓')
+      && h.includes('>下跌强度线：腿龄 ≥30s ∧ 跌幅 ≥30%</span>'),
+      'S1 ⓪类型卡：超高市值档 + 六门激活 chips（含强下跌趋势）+ 下跌强度线标签 30s·30%（SG2）+ 注册表判据全文（BNB 市值）');
     ok(h.includes('title="美元备注（判据本身是 BNB 市值）">≥ 27 BNB ≈ $20.1K</span>'),
       'S1a 类型卡带美元备注 chip（判据用 BNB 市值、备注补美元——用户裁定）');
     ok(h.includes('marketCap = 30.00 >= 27') && noLegacyBox(h) && h.includes('✅ 已执行'),
@@ -155,7 +156,7 @@ const count = (s, sub) => s.split(sub).length - 1;
     const m = md({ marketCap: 20, profitPercent: 105, sinceLastFamousBigBuySec: 42, recentFamousSellBnb: 0.287 }, null);
     const h = render(m);
     ok(m.execution_status === 'blocked' && m.sellGateLayer.pass === false && m.sellGateLayer.primary.code === 'famous_hold'
-      && sumIs(m, 5, 1, 1),
+      && sumIs(m, 6, 1, 1),
       'S2 夹具：被拦行 · 主拦门 famous_hold · 命中 1 · 拦 1');
     ok(h.includes('③ 卖出过滤门 · 拦 famous_hold') && h.includes('🚫 拦 famous_hold')
       && h.includes('④ 执行 · 未卖出') && h.includes('🛡 被 famous_hold 拦截'),
@@ -300,6 +301,36 @@ const count = (s, sub) => s.split(sub).length - 1;
     const h2 = oldRow({ type: 'normal', label: '浮亏·贴近或破发', policy: {}, version: 'SPT1', snapshot: {} });
     ok(h2.includes('兜底类型无判据表达式') && !h2.includes('$4.5K'),
       'S10b SPT1 旧兜底行（当时的语义是「浮亏」）：只给通用兜底说明，不套新版「地板市值」备注');
+  }
+
+  // S11 SG2（T265 续 2026-11-30 用户裁定「给高市值增加一个『强下跌趋势』的因子门，如果这个门检测到下跌趋势不够，
+  //     那么就把这个信号过滤掉。还是维持 信号触发是触发，过滤是过滤的原则」）：高市值档下跌止损腿 15s·15%（不够强）被过滤；40s·22% 放行
+  {
+    const A = { id: 'sell_2_1', conditionText: 'fallLegSec >= 15 AND fallLegDepthPct >= 15' };
+    const mk = (cap, f) => {
+      const m = md({ marketCap: cap, profitPercent: 60, currentVsLaunchPct: 200, peakProfitPct: 70, chg5Pct: -3, chg30Pct: -9, ...f }, A);
+      m.strategyName = '下跌止损A-趋势确认全清';
+      return m;
+    };
+    const weak = mk(20, { fallLegSec: 15, fallLegDepthPct: 15 });
+    const h = render(weak);
+    ok(weak.execution_status === 'blocked' && weak.sellGateLayer.primary.code === 'strong_downtrend_hold' && sumIs(weak, 6, 1, 1)
+      && weak.factorSellFilter && weak.execution_reason === '因子卖出过滤拦截（strong_downtrend_hold）',
+      'S11 夹具：高市值档 · 下跌止损A 15s·15% 被强下跌趋势门过滤（六门激活 · 命中 1 · 拦 1 · rule strong_downtrend_hold）');
+    ok(h.includes('③ 卖出过滤门 · 拦 strong_downtrend_hold') && h.includes('🚫 拦 strong_downtrend_hold') && h.includes('④ 执行 · 未卖出')
+      && h.includes('强度</span><span class="font-mono font-semibold">不够</span>')
+      && h.includes('腿龄 ≥30s ∧ 腿内跌幅 ≥20%') && h.includes('>下跌强度线：腿龄 ≥30s ∧ 跌幅 ≥20%</span>'),
+      'S11 被过滤：流水线标拦 strong_downtrend_hold + 执行·未卖出 + 门行「强度 不够」+ 线=本类型强度线 + 类型卡强度线标签 30s·20%');
+    const strong = mk(20, { fallLegSec: 40, fallLegDepthPct: 22 });
+    const h2 = render(strong, { executed: true });
+    ok(strong.sellGateLayer.pass === true && sumIs(strong, 6, 0, 0) && h2.includes('③ 卖出过滤门 · 放行（激活 6 门）')
+      && h2.includes('强度</span><span class="font-mono font-semibold">够</span>'),
+      'S11b 同腿 40s·22%（够强）→ 放行（腿不动，只是过滤判据变了）');
+    const mid = mk(10, { fallLegSec: 15, fallLegDepthPct: 15 });
+    const h3 = render(mid, { executed: true });
+    ok(mid.sellGateLayer.pass === true && mid.sellGateLayer.summary.activated === 3 && h3.includes('③ 卖出过滤门 · 放行（激活 3 门）')
+      && !h3.includes('>下跌强度线：') && h3.includes('本类型未设下跌强度线（该门不激活）'),
+      'S11c 中等市值档（未设强度线）：同一 15s·15% 信号照常放行，类型卡无强度线标签、门行如实写未设线（门只在高/超高市值生效）');
   }
 
   console.log(`\n${failed === 0 ? '✅' : '❌'} 卖信号链路三层展示冒烟：${passed} 通过 / ${failed} 失败`);

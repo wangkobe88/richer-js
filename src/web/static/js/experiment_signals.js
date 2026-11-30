@@ -5820,7 +5820,7 @@ class ExperimentSignals {
    * point Type 分类是分类，门控是门控」——与买信号三层同构）：
    *   ① 卖出触发 · 条件成立（卖腿 condition，策略包）
    *   → ② 判断层 · <卖出点位类型>（同一份卖出评估时刻因子表归类；类型 policy 即门激活集）
-   *   → ③ 卖出过滤门 · 放行 / 拦 <code>（五门恒算，未激活=算了只展示不拦）
+   *   → ③ 卖出过滤门 · 放行 / 拦 <code>（全部门恒算，未激活=算了只展示不拦）
    *   → ④ 执行
    * 硬出口（合成腿）只出一条「触发 → 卖出过滤门·不经过 → 执行」；无门层留痕的普通卖腿行不出
    * （历史行 / 卖出过滤未启用——原渲染不变）。
@@ -5904,7 +5904,7 @@ class ExperimentSignals {
 
   /**
    * SPT/SG1 🛡 卖出过滤门卡（每个经门层的卖信号都渲染——成交放行与被拦同样）：
-   * 汇总行 + 五门全行（门 | 值 | 线 | 算 / 拦）。数据源=metadata.sellGateLayer.rows（后端门层
+   * 汇总行 + 全部门行（门 | 值 | 线 | 算 / 拦；SG1 五门，SG2=T265 续起加第六门「强下跌趋势」）。数据源=metadata.sellGateLayer.rows（后端门层
    * 决策核产出的全集，行自带 label / value / line——门卡不依赖注册表；豁免与未激活原因文案
    * 取注册表 labels，未加载时退回原因码本身）。深色底面板（卖信号块是浅蓝底，配色沿用买侧
    * 因子过滤门卡）。
@@ -5948,7 +5948,7 @@ class ExperimentSignals {
   }
 
   /**
-   * SPT/SG1 卖信号⓪判断层卡：卖出点位类型徽章 + 美元备注 + 本类型激活的门 chips + 注册表判据
+   * SPT/SG1 卖信号⓪判断层卡：卖出点位类型徽章 + 美元备注 + 本类型激活的门 chips + 下跌强度线标签（SG2）+ 注册表判据
    * 全文与逐子句因子 chips（值取 metadata.sellPointType.snapshot——卖出评估时刻分类因子快照；
    * 与 📋 卖出条件配置同一渲染器 _renderConditionFactorChips）。
    * SPT2（T261）起类型按市值五档，判据=FA marketCap（BNB）；每档带美元备注（用户裁定「因子
@@ -5976,6 +5976,12 @@ class ExperimentSignals {
         const on = act[g.policyKey] !== 'skip';
         return `<span class="px-1.5 py-0.5 rounded border text-xs ${on ? 'border-indigo-400 bg-indigo-900 text-indigo-100' : 'border-gray-500 bg-gray-800 text-gray-400'}" title="${on ? '本类型激活的门' : '本类型未激活这道门——算了只展示不拦'}">${esc(g.label)} ${on ? '✓' : '✗'}</span>`;
       }).join(' ')
+      : '';
+    // SG2（T265 续）：本类型的下跌强度线（强下跌趋势门）——注册表 policy.strongDowntrend；线取**当前注册表**
+    // （本信号实际判据以门卡「强下跌趋势」行的「线」列为准，那里是信号时刻的类型线）
+    const sdLine = entry && entry.policy && entry.policy.strongDowntrend;
+    const sdHtml = sdLine && sdLine.minLegSec > 0 && sdLine.minDepthPct > 0
+      ? `<span class="px-1.5 py-0.5 rounded border border-amber-400 bg-amber-900 text-amber-100" title="强下跌趋势门：下跌止损腿的卖信号须达到本类型强度线才放行，不够强=过滤掉（本标签取当前注册表；本信号实际判据见门卡「强下跌趋势」行）">下跌强度线：腿龄 ≥${esc(sdLine.minLegSec)}s ∧ 跌幅 ≥${esc(sdLine.minDepthPct)}%</span>`
       : '';
     const drift = (st.version && reg && st.version !== reg.version)
       ? `<span class="ml-2 text-yellow-600">（注册表 ${esc(reg.version)} ≠ 信号分类版 ${esc(st.version)}，表达式为当前注册表版判据）</span>` : '';
@@ -6010,6 +6016,7 @@ class ExperimentSignals {
               ${noteHtml}
               <span class="text-gray-500">${esc(st.version || '')}</span>
               ${chips}
+              ${sdHtml}
             </div>
             ${condHtml}
           </div>`;
