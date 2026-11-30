@@ -121,9 +121,13 @@ const check = (name, ok, detail) => { if (ok) { pass++; console.log(`  ✓ ${nam
         if (r.gate && r.gateRows.length !== (info.sgv === 'SG4' ? 8 : 7)) A.gateBad.push({ tok, n: r.gateRows.length, sgv: info.sgv });
         const act = /放行（激活 (\d+) 门）/.exec(r.chain);
         const gateOn = /"stallQuietHold":\{/.test(info.policy); // 第七门缺省关闭：实验级 policy 写了参数对象才算开
-        // T265 续三：第八门「活跃度尚在不小亏离场」只有中等市值激活——SG4 信号中等市值多 1 门
-        const act8 = info.sgv === 'SG4' ? 1 : 0;
-        const okN = gateOn ? { '地板市值': 3, '低市值': 3, '中等市值': 5 + act8, '高市值': 7, '超高市值': 7 } : { '地板市值': 2, '低市值': 2, '中等市值': 4 + act8, '高市值': 6, '超高市值': 6 };
+        // T265 续三：第八门「活跃度尚在不小亏离场」**缺省关闭**——注册表缺省下各档门数不变；实验显式启用才多出门数，
+        // 按实验实际配置用环境变量 ACT8 指定：mid=只开中等市值（对拍臂 coll-actmid）/ all=全类型（coll-actall）/ 缺省 off
+        const ACT8 = { off: {}, mid: { '中等市值': 1 }, all: { '地板市值': 1, '低市值': 1, '中等市值': 1, '高市值': 1, '超高市值': 1 } }[process.env.ACT8 || 'off'] || {};
+        const okN = {};
+        for (const k of ['地板市值', '低市值', '中等市值', '高市值', '超高市值']) {
+          okN[k] = (gateOn ? { '地板市值': 3, '低市值': 3, '中等市值': 5, '高市值': 7, '超高市值': 7 } : { '地板市值': 2, '低市值': 2, '中等市值': 4, '高市值': 6, '超高市值': 6 })[k] + (ACT8[k] || 0);
+        }
         const tier = /^(超高|高|中等|低|地板)市值/.exec(r.type);
         if (act && (!tier || Number(act[1]) !== okN[tier[1] + '市值'])) A.actBad.push({ tok, chain: r.chain, type: r.type });
         const spt = /② 判断层 · (超高|高|中等|低|地板)市值/.exec(r.type);
@@ -138,7 +142,7 @@ const check = (name, ok, detail) => { if (ok) { pass++; console.log(`  ✓ ${nam
     }
     check('A3 卖信号卡数 === 去抖行数（每张策略卖信号卡恒出一行；硬出口卡除外——本实验策略卖腿为主）', A.sellCards > 0 && A.bad.length === 0, A.bad);
     check('A4 ★ 门卡行数与信号留痕版本一致（SG3 七行 / SG4 八行=五门 + 低活跃度断流过滤 + 强下跌趋势 + 活跃度尚在不小亏离场）', A.gateBad.length === 0, A.gateBad);
-    check('A5 流水线「放行（激活 N 门）」的门数与类型、实验级 policy 一致（第七门开：低·地板 3 / 中等 5〔SG4 +1〕/ 高·超高 7；关：2 / 4〔SG4 +1〕/ 6）', A.actBad.length === 0, JSON.stringify(A.actBad));
+    check('A5 流水线「放行（激活 N 门）」的门数与类型、实验级 policy 一致（第七门开：低·地板 3 / 中等 5 / 高·超高 7；关：2 / 4 / 6；第八门显式启用时按 ACT8 加）', A.actBad.length === 0, JSON.stringify(A.actBad));
     check('A6 ★ 中等 / 低 / 地板市值的下跌止损 A·B 卖信号：去抖行展示「（某市值覆盖；基础 2500ms…）」或留痕类型标记', A.byTypeBad.length === 0, A.byTypeBad.slice(0, 4));
 
     // ── B. 实验详情页 ──

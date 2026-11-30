@@ -24,6 +24,8 @@
  *   （全部类型）低活跃度断流过滤门**缺省关闭**（续二引擎 A/B 两模式皆负；显式写参数才启用——买入点位前 30s 成交额
  *    <0.49 BNB ∧ 断流时价格未跌 → 过滤断流信号，参数见 STALL_QUIET_HOLD_DEFAULTS）；实验级可逐类型覆盖
  *    config.sellPointTypes.policy（resolveSellPointTypePolicyOverride）
+ *   （全部类型）活跃度尚在不小亏离场门**缺省关闭**（续三引擎 A/B 否证；显式写参数才启用——下跌止损腿 ∧ 卖出评估时刻
+ *    近 30s 成交额 ≥0.49 BNB ∧ 浮盈在 0~−10% → 过滤，参数见 ACTIVITY_HOLD_DEFAULTS）
  *
  * T265 续二（2026-11-30 用户看基线实验逐票复盘后的反馈修正）：卖腿「菜单」= 下跌止损 A（15s·15%）/ B（深跌 ≥25%
  * 不看腿龄）/ F（短腿 5s·15%——只缩腿龄不降深度，续二定稿；主包 v80 追加）；各市值档接纳哪些腿由本类型强度线决定——
@@ -34,8 +36,10 @@
  *
  * T265 续三（2026-11-30 用户裁定「『中等市值卖早了』，如果活跃度失去了，我认为卖了也对，但是活跃度尚在则不应该接受
  * 小亏离场」）：第八门「活跃度尚在不小亏离场」——policy.activityHold = {minActBnb30s, maxLossPct}（对象维度，
- * 缺席=不激活；判据在 core/sell-gate-layer.js）。中等市值现行激活（30s 成交额 ≥0.49 BNB ∧ 浮盈在 0~−10% → 下跌止损
- * 信号过滤；活跃度失去或亏得更多=照常放行）；其余市值档未列=不激活（是否推广待用户看对拍数据后裁定）。
+ * 缺席=不激活；判据在 core/sell-gate-layer.js）：下跌止损腿 ∧ 卖出评估时刻近 30s 成交额 ≥0.49 BNB ∧ 浮盈在 0~−10% →
+ * 下跌止损信号过滤（活跃度失去或亏得更多=照常放行）。**缺省关闭（五档皆未列）**——续三引擎 A/B 否证：只开中等市值
+ * −0.14pt（变好 0 / 变差 4）、全类型 −0.43pt（9 / 35）；「活跃度尚在」按成交总额算，识别出的多是单边出货进行中，
+ * 被拦后约 20s 价格继续跌到 −13% 才放行。启用须类型 policy 或实验级覆盖显式写参数（clone --sell-policy）。
  *
  * 低位回涨门与泵失衡臂默认拦门五档全激活（用户裁定）——它们不是「大户在场」类门：低位回涨=
  * 「这是买点不卖」，且只可能在地板/低市值档命中。
@@ -96,7 +100,7 @@ function sellCapUsdNote(bnb) {
  *                      本类型参数（缺键取 STALL_QUIET_HOLD_DEFAULTS）——**对象维度缺席 = 不激活**（与
  *                      strongDowntrend 同款：该门 A/B 否证，缺省关闭；启用须显式写参数）
  *      activityHold    {minActBnb30s?, maxLossPct?}   第八门「活跃度尚在不小亏离场」本类型参数（缺键取
- *                      ACTIVITY_HOLD_DEFAULTS）——对象维度缺席 = 不激活（中等市值现行激活） */
+ *                      ACTIVITY_HOLD_DEFAULTS）——对象维度缺席 = 不激活（**缺省关闭**，五档皆未列；续三 A/B 否证） */
 const SELL_POLICY_VALUE_DOMAIN = {
     famousHold: ['skip'],
     smartHold: ['skip'],
@@ -171,9 +175,9 @@ const SELL_POINT_TYPES = [
         note: `${SELL_CAP_LINES.midCapBnb} ~ ${SELL_CAP_LINES.highCapBnb} BNB ≈ ${sellCapUsdNote(SELL_CAP_LINES.midCapBnb)} ~ ${sellCapUsdNote(SELL_CAP_LINES.highCapBnb)}`,
         // 只被 famous 在场拦（用户裁定「中等市值只被 famous 临近买入 block」）+ 强下跌趋势门
         // （=腿线 15s·15%；短线涨 / 主动买占优时过滤）
-        // T265 续三：第八门「活跃度尚在不小亏离场」——中等市值现行激活（用户：「活跃度尚在则不应该接受小亏离场」；
-        // 活跃度失去=卖了也对=照常放行）；其余市值档未列=不激活（待用户看对拍数据后裁定是否推广）
-        policy: { smartHold: 'skip', machineHold: 'skip', strongDowntrend: STRONG_DOWNTREND_LINES.mid_cap, activityHold: { ...ACTIVITY_HOLD_DEFAULTS } },
+        // T265 续三：第八门「活跃度尚在不小亏离场」**缺省关闭**（续三引擎 A/B 否证：只开中等市值 −0.14pt、变好 0 / 变差 4——
+        // CCTV −0.2% 被拦后 −24.7%、SXSI −7.9% → −25.1%、八嘎狗 −0.6% → −9.0%）；启用须显式写 activityHold 参数
+        policy: { smartHold: 'skip', machineHold: 'skip', strongDowntrend: STRONG_DOWNTREND_LINES.mid_cap },
     },
     {
         id: 'low_cap',

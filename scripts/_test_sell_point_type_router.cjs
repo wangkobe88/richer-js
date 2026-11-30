@@ -60,12 +60,11 @@ console.log('A. 注册表形状');
         'A5b 强下跌趋势线：超高市值 30s·30%、高市值 30s·20%（T265 续，待调初值）；中等市值 15s·15% + blockIfUptrend（T265 续二）；低 / 地板不设=门不激活（要的是快）');
     const skip = (p, keys) => Object.keys(p).sort().join(',') === keys.slice().sort().join(',')
         && Object.values(p).every((v) => v === 'skip');
-    ok(Object.keys(byId.mid_cap.policy).sort().join(',') === 'activityHold,machineHold,smartHold,strongDowntrend'
+    ok(Object.keys(byId.mid_cap.policy).sort().join(',') === 'machineHold,smartHold,strongDowntrend'
         && byId.mid_cap.policy.smartHold === 'skip' && byId.mid_cap.policy.machineHold === 'skip'
         && byId.mid_cap.policy.strongDowntrend === R.STRONG_DOWNTREND_LINES.mid_cap
-        && byId.mid_cap.policy.activityHold.minActBnb30s === 0.49 && byId.mid_cap.policy.activityHold.maxLossPct === 10
-        && byId.mid_cap.policy.activityHold !== R.ACTIVITY_HOLD_DEFAULTS,
-        'A6 中等市值 = 不激活 聪明钱 / 机器（famous 在场照拦——用户裁定「中等市值只被 famous 临近买入 block」）+ 强下跌线 15s·15% + 第八门「活跃度尚在不小亏离场」（T265 续三；独立字面量防共享引用）');
+        && !('activityHold' in byId.mid_cap.policy),
+        'A6 中等市值 = 不激活 聪明钱 / 机器（famous 在场照拦——用户裁定「中等市值只被 famous 临近买入 block」）+ 强下跌线 15s·15%（第八门缺省关闭、未列——T265 续三）');
     ok(skip(byId.low_cap.policy, PRESENCE) && skip(byId.normal.policy, PRESENCE),
         'A7 低市值 / 地板市值 = 不激活 famous / 聪明钱 / 机器三门');
     ok(byId.low_cap.policy !== byId.normal.policy, 'A8 低 / 地板 policy 是各自独立对象（防改一处连带）');
@@ -120,9 +119,8 @@ console.log('A. 注册表形状');
         && R.effectivePolicyObject({}, 'strongDowntrend', null) === null,
         'A24 effectivePolicyObject：未列=缺省；列了缺键补缺省；skip 原样；无缺省的对象维度缺席=null（门不激活）');
     // ── T265 续三：第八门「活跃度尚在不小亏离场」（用户裁定「活跃度失去了，卖了也对；活跃度尚在则不应该接受小亏离场」）──
-    ok(on(act('mid_cap'), 'activityHold') && ['ultra_cap', 'high_cap', 'low_cap', 'normal'].every((id) => !on(act(id), 'activityHold'))
-        && ['ultra_cap', 'high_cap', 'low_cap', 'normal'].every((id) => !('activityHold' in byId[id].policy)),
-        'A22b ★ 第八门「活跃度尚在不小亏离场」激活集：只有中等市值（对象维度在场=激活）；其余四档未列=不激活（是否推广待用户看对拍数据后裁定）');
+    ok(types.every((t) => !on(act(t.id), 'activityHold')) && types.every((t) => !('activityHold' in t.policy)),
+        'A22b ★ 第八门「活跃度尚在不小亏离场」缺省全类型关闭（对象维度缺席=不激活——续三引擎 A/B 否证：只开中等市值 −0.14pt〔变好 0 / 变差 4〕、全类型 −0.43pt〔9 / 35〕；显式写参数才启用）');
     ok(R.ACTIVITY_HOLD_DEFAULTS.minActBnb30s === 0.49 && R.ACTIVITY_HOLD_DEFAULTS.maxLossPct === 10 && Object.isFrozen(R.ACTIVITY_HOLD_DEFAULTS)
         && R.ACTIVITY_HOLD_DEFAULTS.minActBnb30s === R.STALL_QUIET_HOLD_DEFAULTS.lowActBnb30s && SGL.ACTIVITY_HOLD_DEFAULTS === R.ACTIVITY_HOLD_DEFAULTS,
         'A23b 第八门缺省参数：卖出评估时刻近 30s 成交 ≥0.49 BNB=活跃度尚在（与第七门 / 买入侧 activity_mid 同一把尺）∧ 浮盈在 (−10%, 0)=小亏；门层与路由同一常量对象');
@@ -242,9 +240,9 @@ console.log('C. 实验级激活覆盖');
         && !!clsA2.policy.activityHold && clsA2.policy.activityHold.minActBnb30s === undefined
         && SGL.resolveSellGateActivation(clsA2.policy).activityHold === 'active'
         && clsA3.type === 'mid_cap' && SGL.resolveSellGateActivation(clsA3.policy).activityHold === 'active'
-        && T().mid_cap.policy.activityHold.minActBnb30s === 0.49 && T().mid_cap.policy.activityHold.maxLossPct === 10
-        && !('activityHold' in T().low_cap.policy) && polA['*'].activityHold !== T().mid_cap.policy.activityHold,
-        'C35 ★ 第八门实验级覆盖：{activityHold:{}}=全类型启用（缺键取门层缺省）；类型专属 skip 只关该档；分类产物带有效 policy（注册表对象不被改动）');
+        && !('activityHold' in T().mid_cap.policy) && !('activityHold' in T().low_cap.policy)
+        && SGL.resolveSellGateActivation(T().mid_cap.policy).activityHold === 'skip',
+        'C35 ★ 第八门实验级覆盖（注册表缺省关闭）：{activityHold:{}}=全类型启用（缺键取门层缺省）；类型专属 skip 只关该档；分类产物带有效 policy（注册表对象不被改动）');
 }
 
 // ── D. 启动防线 ──────────────────────────────────────────────────────────────

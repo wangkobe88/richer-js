@@ -16,7 +16,7 @@ const BEFORE = num('--before', 60); const AFTER = num('--after', 120); const ALL
 if (!EXP || !TOK) { console.error('用法：node scripts/tmp-t265-case-dump.cjs <实验id> <token地址> [--before 60] [--after 120] [--all]'); process.exit(2); }
 const f = (x, n = 4) => (Number.isFinite(x) ? x.toFixed(n) : '—');
 const pct = (x, n = 1) => (Number.isFinite(x) ? (x >= 0 ? '+' : '') + x.toFixed(n) + '%' : '—');
-const GATE_LABEL = { pump_arm_hold: '泵失衡臂', famous_hold: 'famous在场', smart_hold: '聪明钱在场', machine_hold: '机器吸筹', recovery_hold: '低位回涨', strong_downtrend_hold: '强下跌趋势', stall_quiet_hold: '低活跃度断流过滤' };
+const GATE_LABEL = { pump_arm_hold: '泵失衡臂', famous_hold: 'famous在场', smart_hold: '聪明钱在场', machine_hold: '机器吸筹', recovery_hold: '低位回涨', strong_downtrend_hold: '强下跌趋势', stall_quiet_hold: '低活跃度断流过滤', activity_hold: '活跃度尚在不小亏离场' };
 const SPT_SHORT = { ultra_cap: '超高市值', high_cap: '高市值', mid_cap: '中等市值', low_cap: '低市值', normal: '地板市值' };
 
 (async () => {
@@ -76,6 +76,9 @@ const SPT_SHORT = { ultra_cap: '超高市值', high_cap: '高市值', mid_cap: '
     if (m.sellGateLayer && Array.isArray(m.sellGateLayer.rows)) {
       const rows = m.sellGateLayer.rows.map((r) => `${GATE_LABEL[r.id] || r.id}:${r.blocked ? '🚫拦' : (r.hit ? (r.activated ? '命中' : '命中·未激活') : (r.activated ? '通过' : '—'))}`);
       console.log(`      门层（v${m.sellGateLayer.v}）：${rows.join(' ｜ ')}`);
+      // T265 续三：第八门行（活跃度尚在不小亏离场）的值列=卖出评估时刻近 30s 成交额 · 活跃度 · 浮盈
+      const actRow = m.sellGateLayer.rows.find((r) => r.id === 'activity_hold');
+      if (actRow) console.log(`      第八门：${actRow.value} ｜ ${actRow.blocked ? '🚫 拦' : actRow.hit ? (actRow.activated ? '命中' : '命中·未激活') : '不命中'}｜线：${actRow.line}`);
     }
   }
   for (const t of trades) {

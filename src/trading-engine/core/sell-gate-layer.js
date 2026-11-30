@@ -71,7 +71,8 @@
  *   - 管辖=下跌止损腿（A/B/F，与强下跌趋势门同管辖）∧ 活跃度尚在（FA `actTotalBnb30s` ≥ 类型线，缺省 0.49 BNB/30s
  *     =买入侧 activity_mid 线；缺证据 null=不算尚在）∧ 小亏（`profitPercent` 在 (−maxLossPct, 0)，缺省上界 10%）→ 过滤掉
  *     该卖信号（被拦=T265 冷却 10s 后重试；活跃度失去 / 亏得更多时放行；硬止损 −30 不是下跌止损腿，照常兜底）；
- *   - 对象维度 policy.activityHold {minActBnb30s, maxLossPct}：在场=激活、缺席=不激活（注册表现行只有中等市值激活）；
+ *   - 对象维度 policy.activityHold {minActBnb30s, maxLossPct}：在场=激活、缺席=不激活（**缺省关闭**，注册表五档皆未列——
+ *     续三引擎 A/B 否证：只开中等市值 −0.14pt〔变好 0 / 变差 4〕、全类型 −0.43pt〔9 / 35〕；启用须显式写参数）；
  *     参数 ACTIVITY_HOLD_DEFAULTS ← 类型 policy ← 实验级 config.sellPointTypes.policy。
  *
  * 实验级 policy 覆盖（T265 续二）：classifySellPointType(opts.policyById) 把实验 config.sellPointTypes.policy
@@ -162,7 +163,7 @@ function resolveSellGateActivation(policy) {
         strongDowntrend: p.strongDowntrend === 'skip' ? 'skip' : (p.strongDowntrend ? 'active' : 'skip'),
         // 第七门缺省关闭（A/B 否证）：对象维度与 strongDowntrend 同款——在场且非 'skip' 才激活，缺席 = 不激活
         stallQuietHold: p.stallQuietHold && p.stallQuietHold !== 'skip' ? 'active' : 'skip',
-        // 第八门（T265 续三）：对象维度缺席=不激活——注册表现行只有中等市值带 activityHold
+        // 第八门（T265 续三）：对象维度缺席=不激活——缺省关闭（五档皆未列，续三 A/B 否证），显式写参数才激活
         activityHold: p.activityHold && p.activityHold !== 'skip' ? 'active' : 'skip',
     };
 }
