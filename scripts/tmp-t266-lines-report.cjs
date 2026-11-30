@@ -6,7 +6,8 @@
  *   2) 每个 TPA 臂的门段：买信号 / tpaGate.status 分布 / assessed / hit / 放行 / 分数分位
  *   3) 每个 TPA 臂 × 基线逐票对拍：
  *      a. TPA 臂成交票：基线也成交（其中盈亏逐位相同）/ 仅 TPA 臂成交
- *      b. 基线成交而 TPA 臂未成交：亏/赢（基线盈亏），其中「首个买信号被 TPA 拦（assessed/low_score）」的子集
+ *      b. 基线成交而 TPA 臂未成交：亏/赢（基线盈亏），按该票在本臂全部买信号的 TPA 结论归因
+ *         （TPA 全拦 / TPA 放行过但没买成 / 没到 TPA）
  *      c. 同一批票的口径对照：TPA 臂放行集按「基线盈亏」计 vs 按「本臂盈亏」计
  * 用法：node scripts/tmp-t266-lines-report.cjs <基线 expId> <TPA 臂 expId> [<TPA 臂 expId> …]
  */
@@ -67,13 +68,13 @@ const q = (arr, p) => { const a = arr.filter((v) => v != null && Number.isFinite
     const c = typeof e.config === 'string' ? JSON.parse(e.config) : (e.config || {});
     const sr = c.strategyResolved || {};
     const g = c.tpaGate || null;
-    a.exp = e.experiment_name; a.status = e.status; a.pack = sr.version ?? null; a.resolvedAt = sr.resolvedAt || null; a.tpaGate = g; a.bt = c.backtest;
-    packs.add(String(a.pack));
+    a.exp = e.experiment_name; a.status = e.status; a.pack = sr.version ?? null; a.packName = sr.name || sr.id || null; a.resolvedAt = sr.resolvedAt || null; a.tpaGate = g; a.bt = c.backtest;
+    packs.add(`${a.packName}#${a.pack}`);
     a.label = g && g.lines && g.lines.scoreThr != null ? `TPA 线 ${g.lines.scoreThr}` : (g ? 'TPA 缺省线' : 'TPA 不激活');
   }
   console.log('══ 0) 各臂配置 ══');
-  for (const a of arms) console.log(`   ${a.id.slice(0, 8)} ${a.exp} [${a.status}] | ${a.label}（tpaGate ${JSON.stringify(a.tpaGate)}）| 主包 v${a.pack}（${a.resolvedAt}）| 回测 ${JSON.stringify(a.bt)}`);
-  if (packs.size !== 1) console.log('   ⚠⚠ 各臂解析到的主包版本不同——对拍无效');
+  for (const a of arms) console.log(`   ${a.id.slice(0, 8)} ${a.exp} [${a.status}] | ${a.label}（tpaGate ${JSON.stringify(a.tpaGate)}）| 包 ${a.packName} v${a.pack}（${a.resolvedAt}）| 回测 ${JSON.stringify(a.bt)}`);
+  if (packs.size !== 1) console.log('   ⚠ 各臂解析到的包不同（名称#版本）——除非是冻结包与原包同定义（tmp-t266-pack-verify.cjs 核对过），否则对拍无效');
   // ── 数据装载 ──
   for (const a of arms) {
     const [trades, sigs] = await Promise.all([
@@ -114,10 +115,23 @@ const q = (arr, p) => { const a = arr.filter((v) => v != null && Number.isFinite
   // ── 3) 逐票对拍 ──
   console.log('\n══ 3) TPA 各臂 × 基线 逐票对拍 ══');
   for (const a of arms.slice(1)) {
-    // 每票首个买信号的 TPA 结论
-    const first = new Map();
-    for (const s of a.buys) { const tok = LOWER(s.token_address); if (!first.has(tok)) first.set(tok, s); }
-    const firstVerdict = (tok) => { const s = first.get(tok); const g = s && s.metadata && s.metadata.tpaGate; return g ? g.status === 'assessed' ? (g.hit ? 'tpa_blocked' : 'tpa_passed') : g.status : 'no_signal'; };
+    // 每票全部买信号的 TPA 结论汇总（只看首个信号会把「后被 TPA 拦」的票算成 not_reached）
+    const verdict = new Map();
+    for (const s of a.buys) {
+      const tok = LOWER(s.token_address);
+      let v = verdict.get(tok);
+      if (!v) { v = { n: 0, assessed: 0, hit: 0, pass: 0 }; verdict.set(tok, v); }
+      const g = s.metadata && s.metadata.tpaGate;
+      v.n++;
+      if (g && g.status === 'assessed') { v.assessed++; if (g.hit) v.hit++; else v.pass++; }
+    }
+    // 未成交票的归因：TPA 全拦（有评估、有拦、无放行）/ TPA 放行过但没买成（被后门拒或耗尽）/ 没到 TPA（前门 FP 全拦）
+    const firstVerdict = (tok) => {
+      const v = verdict.get(tok);
+      if (!v || !v.assessed) return 'not_reached';
+      if (v.pass > 0) return 'tpa_passed_not_bought';
+      return 'tpa_blocked_only';
+    };
     const aToks = [...a.map.values()], bToks = [...b.map.values()];
     const inB = aToks.filter((e) => b.map.has(e.tok)), onlyA = aToks.filter((e) => !b.map.has(e.tok));
     const same = inB.filter((e) => Math.abs(b.map.get(e.tok).pnl - e.pnl) < 1e-9);
@@ -138,7 +152,7 @@ const q = (arr, p) => { const a = arr.filter((v) => v != null && Number.isFinite
       byV[v].n++; if (e.pnl < -1e-9) byV[v].lose++; else if (e.pnl > 1e-9) byV[v].win++; byV[v].sum += e.pnl;
     }
     const lost = notA.filter((e) => e.pnl < -1e-9), won = notA.filter((e) => e.pnl > 1e-9);
-    console.log(`   b. 基线成交而本臂未成交 ${notA.length} 票：亏 ${lost.length}（Σ${ls(lost).toFixed(4)}）/ 赢 ${won.length}（Σ+${ls(won).toFixed(4)}）| 按首买信号结论: ${Object.entries(byV).map(([k, v]) => `${k} ${v.n} 票（亏 ${v.lose} / 赢 ${v.win}，基线净额 ${SIG(v.sum)}）`).join('；')}`);
+    console.log(`   b. 基线成交而本臂未成交 ${notA.length} 票：亏 ${lost.length}（Σ${ls(lost).toFixed(4)}）/ 赢 ${won.length}（Σ+${ls(won).toFixed(4)}）| 归因（该票在本臂全部买信号的 TPA 结论）: ${Object.entries(byV).map(([k, v]) => `${k} ${v.n} 票（亏 ${v.lose} / 赢 ${v.win}，亏损率 ${pct(v.lose, v.lose + v.win)}，基线净额 ${SIG(v.sum)}）`).join('；')}`);
     console.log(`      基线成交票中本臂也成交（放行）的比例：${pct(inB.length, b.sum.n)}`);
   }
   console.log(`\n   基线全部成交票：${b.sum.n} 票，赢 ${b.sum.win} / 亏 ${b.sum.lose}（亏损率 ${pct(b.sum.lose, b.sum.win + b.sum.lose)}），净额 ${SIG(b.sum.pnl)} B，赢的合计 +${b.sum.winSum.toFixed(4)} / 亏的合计 ${b.sum.loseSum.toFixed(4)} → 平均赢 ${(b.sum.winSum / Math.max(1, b.sum.win)).toFixed(4)} / 平均亏 ${(Math.abs(b.sum.loseSum) / Math.max(1, b.sum.lose)).toFixed(4)} B → 盈亏平衡亏损率 ${(b.sum.winSum / Math.max(1, b.sum.win) / (b.sum.winSum / Math.max(1, b.sum.win) + Math.abs(b.sum.loseSum) / Math.max(1, b.sum.lose)) * 100).toFixed(1)}%`);
