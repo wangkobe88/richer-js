@@ -175,13 +175,16 @@ function buildLabels(variant) {
     const s = shape.get(tok);
     let cat = s ? s.cat : 'low_activity';
     let period = s && s.flash ? { peakTime: info.t0 + s.flash[0] * 1000, peakPrice: null, floorTime: info.t0 + s.flash[1] * 1000, floorPrice: null } : null;
-    if (variant && s && s.maxMC >= MC_FLOOR && cat !== 'wash') {
+    if (variant && s) {
       const bd = blockDump(tok, variant.maxBlocks, variant.thr);
-      if (bd) {
+      if (bd && s.maxMC >= MC_FLOOR && cat !== 'wash') {
         if (cat === 'high_mcap_wash') stat.toWashFromNeutral++; else { stat.toWashNew++; period = { peakTime: bd.peakTime, peakPrice: bd.peakPrice, floorTime: bd.floorTime, floorPrice: bd.floorPrice }; }
         cat = 'wash';
         if (bd.afterPeak) stat.afterPeak++;
       }
+      // 生产 classifyToken 对齐：归因窗口=闪崩段优先，无闪崩段时回落块砸盘段——**不限市值**（<4K 的块砸盘票
+      // 类别不变，但 flash_crash_period 仍记块砸盘段 → 段内卖出进靶向率分母）。首版模拟只给转 wash 的票记了窗口。
+      if (bd && !period) period = { peakTime: bd.peakTime, peakPrice: bd.peakPrice, floorTime: bd.floorTime, floorPrice: bd.floorPrice };
     }
     const vis = visibleAt(tok);
     labels.set(tok, { category: cat, flashCrashPeriod: period, violentCrashBlocks: [], firstTickTime: info.t0, classifiedAtMs: vis, categoryVisibleAtMs: vis });
@@ -251,40 +254,31 @@ function faStateOf(tok, at) {
 
 // 规则 = [名称, 买线, 卖线, 买入窗 ms, wash 放宽 [最多块数, 跌幅%], 买入案底类别集合(null=现行四类)]
 const MANIP = ['wash', 'pump_dump']; // 买入案底只认操纵类票（不含 low_quality/low_activity）
+// 规则表 = 台账 T266 效果表 + 买入侧单杠杆 + 决策网格（--step=tpa 可复现台账数字）
 const RULES = [
-  // —— 复核表 1：卖出线（买侧不动、标签不动、合并比率）——
-  ['T1 R0 现行', 1.0, 2.0, 3000, null, null, 'pooled'],
-  ['T1 卖出线 0.1', 1.0, 0.1, 3000, null, null, 'pooled'],
-  ['T1 卖出线 0.02', 1.0, 0.02, 3000, null, null, 'pooled'],
-  ['T1 卖出线 0.005', 1.0, 0.005, 3000, null, null, 'pooled'],
-  // —— 复核表 2：买入侧（卖线 2.0 不动、合并比率）——
-  ['T2 买入线 0.2', 0.2, 2.0, 3000, null, null, 'pooled'],
-  ['T2 买入线 0.1', 0.1, 2.0, 3000, null, null, 'pooled'],
-  ['T2 买入窗 60s', 1.0, 2.0, 60000, null, null, 'pooled'],
-  ['T2 买 0.1·窗 60s', 0.1, 2.0, 60000, null, null, 'pooled'],
-  ['T2 卖0.02 + 买0.1·窗60s', 0.1, 0.02, 60000, null, null, 'pooled'],
-  // —— 复核表 3：wash 放宽（叠加卖线 0.02，买侧不动）——
-  ['T3 卖0.02 + 放宽 ≤1块-30%', 1.0, 0.02, 3000, [1, -30], null, 'pooled'],
-  ['T3 卖0.02 + 放宽 ≤2块-30%', 1.0, 0.02, 3000, [2, -30], null, 'pooled'],
-  ['T3 卖0.02 + 放宽 ≤2块-25%', 1.0, 0.02, 3000, [2, -25], null, 'pooled'],
-  // —— 买入侧决策（叠加 卖0.02 + ≤2块-30%）——
-  ['D-A 买侧不动 1.0/3s（合并比率）', 1.0, 0.02, 3000, [2, -30], null, 'pooled'],
-  ['D-B 去掉买入案底·卖侧独立', 1.0, 0.02, 3000, [2, -30], [], 'sell'],
-  ['D-C 去掉买入案底·合并比率', 1.0, 0.02, 3000, [2, -30], [], 'pooled'],
-  ['D-G 买0.2/30s（合并比率）', 0.2, 0.02, 30000, [2, -30], null, 'pooled'],
-  ['D-I 买侧不动（独立比率）', 1.0, 0.02, 3000, [2, -30], null, 'max'],
-  // —— 买入侧网格（独立比率）——
-  ['G 买0.2/30s', 0.2, 0.02, 30000, [2, -30], null, 'max'],
-  ['G 买0.2/60s', 0.2, 0.02, 60000, [2, -30], null, 'max'],
-  ['G 买0.2/120s', 0.2, 0.02, 120000, [2, -30], null, 'max'],
-  ['G 买0.1/30s', 0.1, 0.02, 30000, [2, -30], null, 'max'],
-  ['G 买0.1/60s（=落码值）', 0.1, 0.02, 60000, [2, -30], null, 'max'],
-  ['G 买0.1/120s', 0.1, 0.02, 120000, [2, -30], null, 'max'],
-  ['G 买0.05/30s', 0.05, 0.02, 30000, [2, -30], null, 'max'],
-  ['G 买0.05/60s', 0.05, 0.02, 60000, [2, -30], null, 'max'],
-  ['G 买0.05/120s', 0.05, 0.02, 120000, [2, -30], null, 'max'],
-  // —— 落码值直接用生产常量（不注入任何替换；ratioMode=null=生产现行=两侧独立）——
-  ['F 落码值·生产常量直跑', 0.1, 0.02, 60000, [2, -30], null, null],
+  ['现行', 1.0, 2.0, 3000, null, null, 'pooled'],
+  ['只降卖出线 0.1', 1.0, 0.1, 3000, null, null, 'pooled'],
+  ['只降卖出线 0.02', 1.0, 0.02, 3000, null, null, 'pooled'],
+  ['卖0.02 + wash 放宽 ≤2块-30%（买侧不动）', 1.0, 0.02, 3000, [2, -30], null, 'pooled'],
+  ['买侧不动·只改两侧独立', 1.0, 0.02, 3000, [2, -30], null, null],
+  ['落码值：买0.1·60s + 两侧独立', 0.1, 0.02, 60000, [2, -30], null, null],
+  ['对照·落码值但靶向率保持合并', 0.1, 0.02, 60000, [2, -30], null, 'pooled'],
+  ['对照·去掉买入案底', 1.0, 0.02, 3000, [2, -30], [], 'sell'],
+  // —— 买入侧单杠杆（卖线 2.0 不动、标签不动、合并比率）——
+  ['买入线 0.2', 0.2, 2.0, 3000, null, null, 'pooled'],
+  ['买入线 0.1', 0.1, 2.0, 3000, null, null, 'pooled'],
+  ['买入窗 60s', 1.0, 2.0, 60000, null, null, 'pooled'],
+  ['买0.1·窗60s（卖线 2.0）', 0.1, 2.0, 60000, null, null, 'pooled'],
+  ['卖0.02 + 买0.1·窗60s（合并比率、标签不动）', 0.1, 0.02, 60000, null, null, 'pooled'],
+  // —— 买入侧网格（两侧独立；落码值 0.1/60s）——
+  ['G 买0.2/30s', 0.2, 0.02, 30000, [2, -30], null, null],
+  ['G 买0.2/60s', 0.2, 0.02, 60000, [2, -30], null, null],
+  ['G 买0.2/120s', 0.2, 0.02, 120000, [2, -30], null, null],
+  ['G 买0.1/30s', 0.1, 0.02, 30000, [2, -30], null, null],
+  ['G 买0.1/120s', 0.1, 0.02, 120000, [2, -30], null, null],
+  ['G 买0.05/30s', 0.05, 0.02, 30000, [2, -30], null, null],
+  ['G 买0.05/60s', 0.05, 0.02, 60000, [2, -30], null, null],
+  ['G 买0.05/120s', 0.05, 0.02, 120000, [2, -30], null, null],
 ];
 const fmt2 = (v) => (v == null ? '-' : v.toFixed(2));
 const sumP = (arr) => arr.reduce((s, x) => s + x, 0);
