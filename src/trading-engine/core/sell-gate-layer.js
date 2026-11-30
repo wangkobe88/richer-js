@@ -85,8 +85,8 @@
  *   - 恒开无 policy 维度、无实验级段；非弱庄时间腿的卖信号本门不参与决策（offBy=leg_not_weak_zhuang_time）。
  *
  * T269 两条判据内豁免（2026-11-30 用户看缺省臂实验 c1f5ccc9 逐票复盘后的两条裁定；都是「触发腿 / 下跌腿的身份事实」，
- * 写在门里、不进策略包；是否生效由类型 policy 决定——注册表缺省以引擎 A/B 裁定：
- *   直线砸盘豁免**缺省关闭**（A/B −0.48pt）、冲高落袋腿豁免超高 / 高 / 中等市值三档**缺省启用**（A/B +0.31pt））：
+ * 写在门里、不进策略包；是否生效由类型 policy 决定——**两条注册表缺省都关闭**（2026-11-30 用户看完引擎 A/B 后裁定
+ *   「都不开」：直线砸盘豁免 A/B −0.48pt；冲高落袋腿豁免 A/B +0.31pt 但变差 5 张全是毕业级大赢家被提前卖卡）：
  *   - **直线砸盘腿不被强下跌趋势门过滤**（用户「这种作弊倾向的直线砸盘，不要被强下跌趋势门过滤」；案源 牛牛 0x115f…7777：
  *     一笔 1.27B 卖单 3 秒把价格从 +62.5% 砸到 +18.2%，下跌止损 B/F/A 三次被第六门以「腿龄不够」拦下，最后 −2.4% 离场）：
  *     判据=FA `fallLegMaxDrop3sPct`（当前下跌腿内任意 3 秒窗口的最大跌幅，腿级锁存）≥ 本类型强度线里的 `dumpDropPct`
@@ -96,7 +96,7 @@
  *   - **冲高落袋腿不受在场门拦**（用户「这种快速拉升点位，要卖一张卡」；案源 Gigacz 0x6aa1…7777：+82s 尖刺上涨腿触发，
  *     被 famous_hold 以「famous 在场不卖」拦下，峰值 +128% 最后 +70.4% 离场）：判据=触发腿是冲高落袋腿（condition 引用
  *     `chg5Pct >=`——短窗上涨签名，主包=尖刺上涨「冲高落袋 1 卡」）∧ 类型 policy `spikeExempt == 'active'`
- *     （超高 / 高 / 中等市值三档注册表缺省启用——引擎 A/B +0.31pt / +0.2046 B，变好 8 / 变差 5；低 / 地板市值不列）→
+ *     （引擎 A/B +0.31pt / +0.2046 B，变好 8 / 变差 5；**缺省关闭**——五档注册表皆未列，显式写 'active' 才启用）→
  *     famous / 聪明钱 / 机器三个在场门不拦该卖信号（低位回涨门与泵失衡臂照常；腿只卖 1 卡，其余仓位仍受全部在场门保护）。
  *
  * 实验级 policy 覆盖（T265 续二）：classifySellPointType(opts.policyById) 把实验 config.sellPointTypes.policy
@@ -270,8 +270,8 @@ function evaluateSellGateArms(cfg, factors, leg, policy = null) {
     const stallLeg = !!(condText && condText.includes(STALL_SIGNATURE_FACTOR));
     const downtrendLeg = !!(condText && condText.includes(DOWNTREND_LEG_SIGNATURE_FACTOR));
     const weakZhuangLeg = !!(condText && condText.includes(WEAK_ZHUANG_LEG_SIGNATURE_FACTOR));
-    // T269 冲高落袋腿（短窗上涨签名）∧ 类型 policy spikeExempt='active' → 三个在场门不拦（超高 / 高 / 中等市值注册表缺省启用；
-    // 低 / 地板市值未列=不豁免——这两档在场门本就不激活，实验级 'skip' 可整体关掉=对拍基线）
+    // T269 冲高落袋腿（短窗上涨签名）∧ 类型 policy spikeExempt='active' → 三个在场门不拦（缺省关闭：注册表五档皆未列；
+    // 类型 policy 或实验级覆盖显式写 'active' 才启用）
     const spikeLeg = !!(condText && SPIKE_LEG_SIGNATURE_RE.test(condText));
     const spikeTrimExempt = spikeLeg && !!policy && policy.spikeExempt === 'active';
 

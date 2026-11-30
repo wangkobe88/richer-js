@@ -518,7 +518,8 @@ const count = (s, sub) => s.split(sub).length - 1;
   }
 
   // S16 T269 两条判据内豁免（2026-11-30 用户逐票复盘：「这种作弊倾向的直线砸盘，不要被强下跌趋势门过滤」「这种快速拉升点位，要卖一张卡」）
-  //     冲高落袋腿豁免：超高 / 高 / 中等市值注册表缺省启用（引擎 A/B +0.31pt）；直线砸盘豁免：缺省关闭（A/B −0.48pt），实验级显式启用后才出豁免行
+  //     两条都**缺省关闭**（2026-11-30 用户看完引擎 A/B〔冲高落袋腿豁免 +0.31pt、直线砸盘豁免 −0.48pt〕后裁定「都不开」）——
+  //     经实验级 policy 显式启用后才出豁免行
   {
     const SPK = { id: 'sell_6_5', conditionText: 'chg5Pct >= 30 AND profitPercent >= 20' };
     const BL = { id: 'sell_3_1', conditionText: 'fallLegSec >= 0 AND fallLegDepthPct >= 25' };
@@ -531,16 +532,11 @@ const count = (s, sub) => s.split(sub).length - 1;
     ok(!onSpike.blocked && h.includes('⏭ 豁免') && h.includes('冲高落袋 1 卡腿（T269）') && h.includes('豁免：冲高落袋 1 卡腿（T269）')
       && h.includes('famous 在场不卖') && !h.includes('🚫 拦 famous_hold') && h.includes('③ 卖出过滤门 · 放行') && h.includes('触发腿 <code>sell_6_5</code>'),
       'S16 ★ 冲高落袋腿豁免（显式启用）：famous 在场行=⏭ 豁免「冲高落袋 1 卡腿（T269）」，信号放行，流水线标触发腿 sell_6_5');
-    const offSpike = md({ ...gigacz }, SPK, CFG, SPTR.resolveSellPointTypePolicyOverride({ '*': { spikeExempt: 'skip' } })); // T269 之前的缺省行为
+    const offSpike = md({ ...gigacz }, SPK); // 注册表缺省（无覆盖）
     offSpike.strategyName = '尖刺上涨-冲高落袋1卡';
     const h0 = render(offSpike);
     ok(offSpike.execution_status === 'blocked' && h0.includes('🚫 拦 famous_hold') && !h0.includes('豁免：冲高落袋 1 卡腿（T269）') && offSpike.sellGateLayer.rows.every((r) => r.exempt === null),
-      'S16b 实验级 skip（= T269 之前的缺省）：同一帧照旧被 famous_hold 拦，门行无豁免码（对拍基线的页面表现；豁免码图例照常列出全部码）');
-    const dfltSpike = md({ ...gigacz }, SPK); // 注册表缺省
-    dfltSpike.strategyName = '尖刺上涨-冲高落袋1卡';
-    const h0b = render(dfltSpike, { executed: true });
-    ok(dfltSpike.execution_status === 'executed' && h0b.includes('豁免：冲高落袋 1 卡腿（T269）') && dfltSpike.sellGateLayer.rows.find((r) => r.id === 'famous_hold').exempt === 'spike_trim',
-      'S16a2 ★ 注册表缺省（无覆盖）：同一帧已是豁免放行——冲高落袋腿豁免超高 / 高 / 中等市值三档缺省启用（引擎 A/B +0.31pt）');
+      'S16b ★ 缺省（未启用）：同一帧照旧被 famous_hold 拦，门行无豁免码（用户裁定「都不开」后的缺省表现；豁免码图例照常列出全部码）');
     // 牛牛 现场帧：中等市值、下跌腿龄 3s、腿内跌幅 27.3%（全部在腿内一个 3 秒窗口里砸出）
     const L = SPTR.STRONG_DOWNTREND_LINES;
     const niuniu = { marketCap: 10, profitPercent: 16.6, currentVsLaunchPct: 60, peakProfitPct: 61.5, chg5Pct: -30, chg30Pct: -20,

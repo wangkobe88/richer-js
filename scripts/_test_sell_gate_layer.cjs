@@ -25,10 +25,9 @@
  *     =五档注册表皆未列，显式写参数才启用**；启用后的真值表（下跌止损腿 ∧ 卖出评估时刻近 30s 成交 ≥ 线 ∧ 浮盈在小亏带 → 过滤；
  *     活跃度失去 / 亏得更多 / 缺证据 → 放行）/ 参数与开关（实验级覆盖）/ 只增一行不改旧行 / 链序 / 门行文案 / 两引擎行为
  *     （显式启用被拦；缺省照常）/ 启动防线 / 现场帧（CCTV）
- *   L T269 两条判据内豁免（2026-11-30 用户逐票复盘两条裁定；注册表缺省以引擎 A/B 裁定）——① 直线砸盘腿不过强下跌趋势门
- *     （强度线可选键 dumpDropPct：腿内任意 3 秒跌幅 ≥ 线 → 第六门不拦，随腿锁存；牛牛 0x115f…7777；**缺省关闭**，A/B −0.48pt）
- *     ② 冲高落袋腿（尖刺上涨 1 卡）不受 famous/聪明钱/机器在场门拦（policy.spikeExempt='active'；Gigacz 0x6aa1…7777；
- *     **超高 / 高 / 中等市值缺省启用**，A/B +0.31pt）：真值表 / 只改豁免行 / 门行文案 / 包装层透传 /
+ *   L T269 两条判据内豁免（2026-11-30 用户逐票复盘两条裁定）：**缺省关闭**——① 直线砸盘腿不过强下跌趋势门（强度线可选键
+ *     dumpDropPct：腿内任意 3 秒跌幅 ≥ 线 → 第六门不拦，随腿锁存；牛牛 0x115f…7777）② 冲高落袋腿（尖刺上涨 1 卡）不受
+ *     famous/聪明钱/机器在场门拦（policy.spikeExempt='active'；Gigacz 0x6aa1…7777）：真值表 / 只改豁免行 / 门行文案 / 包装层透传 /
  *     两引擎行为（8 秒确认窗后重评仍豁免）/ 缺省现场反证
  */
 'use strict';
@@ -1497,9 +1496,8 @@ console.log('H. 行为级端到端接线');
             && !SGL.SPIKE_LEG_SIGNATURE_RE.test(TP.conditionText) && !SGL.SPIKE_LEG_SIGNATURE_RE.test(A.conditionText),
             'L0 冲高落袋腿签名=条件含 chg5Pct >=（主包尖刺上涨腿）；`chg5Pct < 0` 的旧腿与其它腿不匹配');
         ok(SPTR.SELL_POINT_TYPES.every((t) => !(t.policy.strongDowntrend && 'dumpDropPct' in t.policy.strongDowntrend))
-            && ['ultra_cap', 'high_cap', 'mid_cap'].every((id) => byId[id].policy.spikeExempt === 'active')
-            && ['low_cap', 'normal'].every((id) => !('spikeExempt' in byId[id].policy)),
-            'L0b ★★ 注册表缺省（以引擎 A/B 裁定）：直线砸盘豁免五档强度线皆未写 dumpDropPct=关闭（A/B −0.48pt）；冲高落袋腿豁免超高 / 高 / 中等市值三档 active=启用（A/B +0.31pt），低 / 地板市值未列（在场门本就不激活）');
+            && SPTR.SELL_POINT_TYPES.every((t) => !('spikeExempt' in t.policy)),
+            'L0b ★★ 缺省关闭：注册表各档强度线未写 dumpDropPct、各档 policy 未列 spikeExempt（两条豁免都不生效——现行卖侧行为不变）');
         const d0 = J({}, BL);
         ok(d0.blocked && d0.rule === 'strong_downtrend_hold' && rowOf(d0, 'strong_downtrend_hold').exempt === null
             && !rowOf(d0, 'strong_downtrend_hold').value.includes('腿内3秒最大跌幅'),
@@ -1568,15 +1566,11 @@ console.log('H. 行为级端到端接线');
         const gigacz = { marketCap: 20, profitPercent: 92.9, currentVsLaunchPct: 150, peakProfitPct: 95, chg5Pct: 35, chg30Pct: 40,
             sinceLastFamousBigBuySec: 42, recentFamousSellBnb: 0.1 };
         const G = (f, leg, pol) => SGL.judgeSellGateLayer(CFG, { ...gigacz, ...f }, leg === undefined ? SPK : leg, null, pol ? SPTR.resolveSellPointTypePolicyOverride(pol) : null);
-        const g0 = G({}); // 注册表缺省（高市值 spikeExempt=active）
-        ok(!g0.blocked && g0.rule === null && rowOf(g0, 'famous_hold').exempt === 'spike_trim' && rowOf(g0, 'famous_hold').hit === false,
-            'L4 ★ Gigacz 现场帧在缺省下放行：famous 在场行=豁免「冲高落袋 1 卡腿（T269）」——尖刺上涨腿照常卖 1 卡', g0.rule);
-        const gOff = G({}, undefined, { '*': { spikeExempt: 'skip' } }); // T269 之前的缺省行为
-        ok(gOff.blocked && gOff.rule === 'famous_hold' && rowOf(gOff, 'famous_hold').exempt === null && rowOf(gOff, 'famous_hold').blocked === true,
-            'L4a ★ 事故现场：实验级 skip（= T269 之前的缺省）同一帧被 famous_hold 拦下（尖刺上涨腿触发、famous 在场不卖；同代码基线臂 Gigacz 0.141 → 豁免臂 0.168 B）', gOff.rule);
+        const g0 = G({});
+        ok(g0.blocked && g0.rule === 'famous_hold' && rowOf(g0, 'famous_hold').exempt === null,
+            'L4 ★ Gigacz 现场帧在缺省下被 famous_hold 拦下（事故现场：尖刺上涨腿触发，famous 在场不卖）', g0.rule);
         const scases = [
-            ['尖刺上涨腿 ∧ famous 在场：注册表缺省（无任何覆盖）', {}, null, false],
-            ['尖刺上涨腿 ∧ famous 在场：实验级 active', {}, SPK_ON, false],
+            ['尖刺上涨腿 ∧ famous 在场（42s 前大买、60s 卖 0.1）', {}, SPK_ON, false],
             ['尖刺上涨腿 ∧ 聪明钱 + 机器同时在場', { sinceLastSmartBigBuySec: 5, recentSmartSellBnb: 0, machineNetBuy180: 0.5, chg30Pct: -2 }, SPK_ON, false],
             ['尖刺上涨腿 ∧ spikeExempt=skip（显式关）', {}, { '*': { spikeExempt: 'skip' } }, true],
             ['非冲高腿（收益100%止盈）∧ famous 在场：豁免不扩散', { profitPercent: 115, fallLegDepthPct: 6 }, SPK_ON, true, TP],
@@ -1596,9 +1590,9 @@ console.log('H. 行为级端到端接线');
             ok(!g1.blocked && ['famous_hold', 'smart_hold', 'machine_hold'].every((id) => rowOf(g1, id).exempt === 'spike_trim' && rowOf(g1, id).hit === false && rowOf(g1, id).blocked === false)
                 && SGL.SELL_GATE_EXEMPT_LABELS.spike_trim === '冲高落袋 1 卡腿（T269）' && g1.gateLayer.summary.exempt === 3,
                 'L4c ★ 三个在场门同时有证据：三行都是「⏭ 豁免：冲高落袋 1 卡腿（T269）」、汇总豁免 3、信号放行');
-            const off = G({}, undefined, { '*': { spikeExempt: 'skip' } }); const on = G({}); // 关（T269 之前的缺省）vs 开（注册表缺省）
+            const off = G({}); const on = G({}, undefined, SPK_ON);
             const strip = (d) => d.gateLayer.rows.filter((r) => !['famous_hold', 'smart_hold', 'machine_hold'].includes(r.id)).map((r) => [r.id, r.hit, r.activated, r.blocked, r.exempt, r.triggerRule, r.value, r.line]);
-            ok(off.blocked && !on.blocked && JSON.stringify(strip(off)) === JSON.stringify(strip(on)),
+            ok(JSON.stringify(strip(off)) === JSON.stringify(strip(on)),
                 'L4d 冲高落袋腿豁免只改三个在场门行：其余六门逐位相同（低位回涨门 / 泵失衡臂 / 强下跌趋势门 / 第七·八·九门不受影响）');
         }
         // L5 两引擎行为（显式启用后）
@@ -1623,13 +1617,13 @@ console.log('H. 行为级端到端接线');
                 return { eng, calls };
             };
             // ② 冲高落袋腿：实时引擎——缺省被 famous_hold 拦（起腿冷却 60s）；启用后进去抖
-            const lv0 = mk(FourMemeWssTradingEngine, SPK, { '*': { spikeExempt: 'skip' } }); // T269 之前的缺省
+            const lv0 = mk(FourMemeWssTradingEngine, SPK, null);
             const s0 = await lv0.eng._evaluateSellPath('0xl9', gigacz, { timestamp: 1000 });
-            const lv1 = mk(FourMemeWssTradingEngine, SPK, null); // 注册表缺省
+            const lv1 = mk(FourMemeWssTradingEngine, SPK, SPK_ON);
             const s1 = await lv1.eng._evaluateSellPath('0xl9', gigacz, { timestamp: 1000 });
             ok(s0.success === false && s0.reason === '因子卖出过滤拦截（famous_hold）' && lv0.calls.touched === 0 && lv0.calls.touch.length === 1
                 && s1.success === false && s1.reason === '卖出确认去抖中' && lv1.calls.touched === 1 && lv1.calls.touch.length === 0 && lv1.calls.persist === 0,
-                'L5a ★ 实时引擎：尖刺上涨腿在实验级 skip 下被 famous_hold 拦（事故现场：起腿冷却）；注册表缺省下过门进确认窗（不拦、不起冷却、不留拦截行）', { s0: s0.reason, s1: s1.reason });
+                'L5a ★ 实时引擎：尖刺上涨腿缺省被 famous_hold 拦（起腿冷却）；启用后过门进确认窗（不拦、不起冷却、不留拦截行）', { s0: s0.reason, s1: s1.reason });
             // ① 直线砸盘腿：回测引擎——首评（腿龄 3s）与 8 秒确认窗后的重评（腿龄 12s、短线已开始反弹）两处都要豁免（腿级锁存）
             const bt0 = mk(BacktestEngine, BL, null);
             const b0 = await bt0.eng._evaluateSellPathAt(tok, niuniu, 1000, null);
@@ -1647,27 +1641,24 @@ console.log('H. 行为级端到端接线');
                 'L5b ★★ 回测引擎：直线砸盘腿——缺省首评即被拦；启用后首评过门进 8 秒确认窗，重评时（腿龄 12s、短线反弹 chg5 +2）仍凭腿级锁存豁免并卖出；缺省下同一重评帧被拦（事故现场反证=不锁存则中等市值 8 秒窗后重评仍被 blockIfUptrend 拦）',
                 { b0: b0.reason, b1: b1.reason, b2: b2.success, b3: b3.reason });
         }
-        // L6 缺省现场反证：两条豁免的缺省值就是它们各自的全部开关量——
-        //    直线砸盘：把 dumpDropPct 写进注册表强度线 → 牛牛帧由拦变放（缺省关闭）；
-        //    冲高落袋：把 spikeExempt 从注册表拿掉 → Gigacz 帧由放变拦（缺省启用的反证）
+        // L6 缺省现场反证：把豁免写进注册表即改变行为（缺省值就是两条豁免的全部开关量）
         {
             const hpolicy = byId.high_cap.policy; const savedLine = hpolicy.strongDowntrend; // 线常量是冻结对象——整条替换而不是改键
-            const savedSpike = hpolicy.spikeExempt; // Gigacz 帧是高市值档——开关写在该档 policy 上
-            let onDump = null; let noSpike = null; let threw = null;
+            const mp = byId.high_cap.policy; const savedSpike = mp.spikeExempt; // Gigacz 帧是高市值档——开关写在该档 policy 上
+            let onDump = null; let onSpike = null; let threw = null;
             try {
                 hpolicy.strongDowntrend = { ...savedLine, dumpDropPct: 25 };
                 onDump = SGL.judgeSellGateLayer(CFG, { ...niuniu, marketCap: 16 }, FL, null);
-                hpolicy.strongDowntrend = savedLine;
-                delete hpolicy.spikeExempt;
-                noSpike = SGL.judgeSellGateLayer(CFG, gigacz, SPK, null);
+                mp.spikeExempt = 'active';
+                onSpike = SGL.judgeSellGateLayer(CFG, gigacz, SPK, null);
             } catch (e) { threw = e; }
             finally {
                 hpolicy.strongDowntrend = savedLine;
-                if (savedSpike === undefined) delete hpolicy.spikeExempt; else hpolicy.spikeExempt = savedSpike;
+                if (savedSpike === undefined) delete mp.spikeExempt; else mp.spikeExempt = savedSpike;
             }
-            ok(!threw && d0.blocked && !onDump.blocked && gOff.blocked && !g0.blocked && noSpike.blocked && noSpike.rule === 'famous_hold'
-                && byId.high_cap.policy.strongDowntrend === savedLine && !('dumpDropPct' in savedLine) && byId.high_cap.policy.spikeExempt === 'active',
-                'L6 ★ 缺省现场反证：强度线写回 dumpDropPct → 牛牛帧由拦变放（直线砸盘豁免缺省关闭）；高市值 policy 拿掉 spikeExempt → Gigacz 帧由放变拦（冲高落袋腿豁免缺省启用的反证）；还原后各归各位', threw && threw.message);
+            ok(!threw && d0.blocked && !onDump.blocked && g0.blocked && !onSpike.blocked
+                && byId.high_cap.policy.strongDowntrend === savedLine && !('dumpDropPct' in savedLine) && !('spikeExempt' in byId.high_cap.policy),
+                'L6 ★ 缺省现场反证：注册表强度线写回 dumpDropPct / 高市值 policy 写回 spikeExempt=active → 同两帧由拦变放；还原后未列（缺省关闭）', threw && threw.message);
         }
     }
 

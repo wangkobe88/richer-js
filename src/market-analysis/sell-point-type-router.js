@@ -36,9 +36,9 @@
  *
  * T269（2026-11-30 用户看缺省臂实验逐票复盘的两条裁定）：
  *   ① **冲高落袋腿不受在场门拦**（「这种快速拉升点位，要卖一张卡」；Gigacz 0x6aa1…7777 +82s 尖刺上涨腿触发、被 famous_hold 拦下）：
- *      policy.spikeExempt='active'——超高 / 高 / 中等市值三档（在场门激活的档）**缺省启用**；引擎 A/B 集合窗
- *      ROI 15.16% → 15.47%（+0.31pt / +0.2046 B，变好 8 / 变差 5）。低 / 地板市值在场门本就不激活，不列。
- *      实验级覆盖写 'skip' 可关（对拍基线）。
+ *      policy.spikeExempt='active'——引擎 A/B 集合窗 ROI 15.16% → 15.47%（+0.31pt / +0.2046 B，变好 8 / 变差 5，
+ *      变差 5 张全是毕业级大赢家被提前卖 1~3 卡）。**缺省关闭**（五档注册表皆未列；曾短暂设为三档缺省启用，用户看完
+ *      数据后裁定「都不开」——2026-11-30）；启用=类型 policy 或实验级覆盖显式写 'active'。
  *   ② 直线砸盘腿不过强下跌趋势门（「这种作弊倾向的直线砸盘，不要被强下跌趋势门过滤」；牛牛 0x115f…7777）：强度线可选键
  *      dumpDropPct——**缺省关闭**（引擎 A/B −0.48pt / −0.3144 B，变好 3 / 变差 4：同样的形状在强势票上是洗盘，
  *      TEMIR +49% → +188%、阿丑 +219% → 毕业 +546%、宝宝咪 +160% → +221% 都被提前卖出）。
@@ -111,7 +111,7 @@ function sellCapUsdNote(bnb) {
  *                      本类型参数（缺键取 STALL_QUIET_HOLD_DEFAULTS）——**对象维度缺席 = 不激活**（与
  *                      strongDowntrend 同款：该门 A/B 否证，缺省关闭；启用须显式写参数）
  *      spikeExempt     'active' | 'skip'   T269 冲高落袋腿豁免在场门（'active'=famous/聪明钱/机器三在场门不拦尖刺上涨 1 卡腿；
- *                      'skip' / 未列=不豁免，照常受拦；超高 / 高 / 中等市值三档注册表缺省 'active'）——开关维度，不是门
+ *                      'skip' / 未列=不豁免，照常受拦；注册表五档皆未列=缺省关闭）——开关维度，不是门
  *                      （不出现在类型卡门 chips 里）
  *      activityHold    {minActBnb30s?, maxLossPct?}   第八门「活跃度尚在不小亏离场」本类型参数（缺键取
  *                      ACTIVITY_HOLD_DEFAULTS）——对象维度缺席 = 不激活（**缺省关闭**，五档皆未列；续三 A/B 否证） */
@@ -123,7 +123,7 @@ const SELL_POLICY_VALUE_DOMAIN = {
     pumpArmHold: ['skip'],
     stallQuietHold: ['skip'],
     // T269：'active'=冲高落袋腿（尖刺上涨 1 卡）不受 famous/聪明钱/机器在场门拦；'skip'/未列=照常受拦
-    // （超高 / 高 / 中等市值三档注册表缺省 'active'——引擎 A/B +0.31pt；低 / 地板市值在场门本就不激活）
+    // （注册表五档皆未列=缺省关闭——引擎 A/B +0.31pt 但用户裁定不开；低 / 地板市值在场门本就不激活）
     spikeExempt: ['skip'],
 };
 
@@ -173,8 +173,7 @@ const SELL_POINT_TYPES = [
         condition: () => `marketCap >= ${SELL_CAP_LINES.ultraCapBnb}`,
         note: `≥ ${SELL_CAP_LINES.ultraCapBnb} BNB ≈ ${sellCapUsdNote(SELL_CAP_LINES.ultraCapBnb)}`,
         // 全门激活（未列出的维度 = 该门激活）+ 强下跌趋势门（下跌止损信号须 ≥30s ∧ ≥30%）
-        // + T269 冲高落袋腿豁免（尖刺上涨 1 卡腿不受在场门拦——三档在场门激活的市值档缺省启用）
-        policy: { strongDowntrend: STRONG_DOWNTREND_LINES.ultra_cap, spikeExempt: 'active' },
+        policy: { strongDowntrend: STRONG_DOWNTREND_LINES.ultra_cap },
     },
     {
         id: 'high_cap',
@@ -182,8 +181,8 @@ const SELL_POINT_TYPES = [
         label: '高市值（已经大涨）',
         condition: () => `marketCap >= ${SELL_CAP_LINES.highCapBnb}`,
         note: `${SELL_CAP_LINES.highCapBnb} ~ ${SELL_CAP_LINES.ultraCapBnb} BNB ≈ ${sellCapUsdNote(SELL_CAP_LINES.highCapBnb)} ~ ${sellCapUsdNote(SELL_CAP_LINES.ultraCapBnb)}`,
-        // 全门激活 + 强下跌趋势门（下跌止损信号须 ≥30s ∧ ≥20%）+ T269 冲高落袋腿豁免（缺省启用）
-        policy: { strongDowntrend: STRONG_DOWNTREND_LINES.high_cap, spikeExempt: 'active' },
+        // 全门激活 + 强下跌趋势门（下跌止损信号须 ≥30s ∧ ≥20%）
+        policy: { strongDowntrend: STRONG_DOWNTREND_LINES.high_cap },
     },
     {
         id: 'mid_cap',
@@ -195,9 +194,7 @@ const SELL_POINT_TYPES = [
         // （=腿线 15s·15%；短线涨 / 主动买占优时过滤）
         // T265 续三：第八门「活跃度尚在不小亏离场」**缺省关闭**（续三引擎 A/B 否证：只开中等市值 −0.14pt、变好 0 / 变差 4——
         // CCTV −0.2% 被拦后 −24.7%、SXSI −7.9% → −25.1%、八嘎狗 −0.6% → −9.0%）；启用须显式写 activityHold 参数
-        // + T269 冲高落袋腿豁免（尖刺上涨 1 卡腿不被 famous 在场拦——缺省启用；引擎 A/B +0.31pt，变好 8 / 变差 5；
-        //   Gigacz 0x6aa1…7777 +82s 尖刺腿曾被 famous_hold 拦下）；直线砸盘豁免（dumpDropPct）本档未列=缺省关（A/B −0.48pt）
-        policy: { smartHold: 'skip', machineHold: 'skip', strongDowntrend: STRONG_DOWNTREND_LINES.mid_cap, spikeExempt: 'active' },
+        policy: { smartHold: 'skip', machineHold: 'skip', strongDowntrend: STRONG_DOWNTREND_LINES.mid_cap },
     },
     {
         id: 'low_cap',
