@@ -181,12 +181,16 @@ const check = (name, ok, detail) => { if (ok) { pass++; console.log(`  ✓ ${nam
     })()`);
     console.log('  主包卡片版本: ' + infoC.ver + ' | 汇总: ' + infoC.summary);
     for (const l of (infoC.lines || []).filter((x) => /下跌止损|断流止损/.test(x))) console.log('    例: ' + l);
-    check('C1 ★ 主包卡片=库 v79、汇总行=立即卖 ×2 ｜ 确认窗 ×8（…｜冻结 1000ms · ≥1 tick ×1）｜ 按类型覆盖（中等市值 ×2 / 低市值·地板市值 ×2）', infoC.found && infoC.ver === 'v79'
+    check('C1 ★ 主包卡片=库 v80、汇总行=立即卖 ×2 ｜ 确认窗 ×8（…｜冻结 1000ms · ≥1 tick ×1）｜ 按类型覆盖（中等市值 ×2 / 低市值·地板市值 ×2）', infoC.found && infoC.ver === 'v80'
       && infoC.summary.includes('立即卖 ×2') && infoC.summary.includes('确认窗 ×8') && infoC.summary.includes('冻结 1000ms · ≥1 tick ×1')
       && infoC.summary.includes('按类型覆盖 冻结 8000ms · ≥5 tick · 上限 60s（中等市值）×2 ｜ 冻结 1000ms · ≥1 tick · 上限 3000ms（低市值·地板市值）×2'), infoC);
     const sellLines = (infoC.lines || []).filter((x) => x.includes('⏱'));
+    console.log(`  逐腿行（带 ⏱）${sellLines.length} 条｜含「＋按类型 ×3」${sellLines.filter((x) => x.includes('＋按类型 ×3')).length} 条（列表行按条件文本识别 A/B）`);
     check('C2 ★ 逐腿行：卖 10 行全带去抖短文案；下跌止损A/B 带「＋按类型 ×3」、其余腿不带', sellLines.length === 10 && sellLines.filter((x) => x.includes('＋按类型 ×3')).length === 2
-      && sellLines.filter((x) => /下跌止损[AB]/.test(x)).every((x) => x.includes('＋按类型 ×3')) && sellLines.filter((x) => !/下跌止损[AB]/.test(x)).every((x) => !x.includes('按类型')), sellLines);
+      && sellLines.filter((x) => /fallLegSec >= 15 AND fallLegDepthPct >= 15|fallLegSec >= 0 AND fallLegDepthPct >= 25/.test(x)).length === 2
+      && sellLines.filter((x) => /fallLegSec >= 15 AND fallLegDepthPct >= 15|fallLegSec >= 0 AND fallLegDepthPct >= 25/.test(x)).every((x) => x.includes('＋按类型 ×3'))
+      && sellLines.filter((x) => !/fallLegSec >= 15 AND fallLegDepthPct >= 15|fallLegSec >= 0 AND fallLegDepthPct >= 25/.test(x)).every((x) => !x.includes('按类型'))
+      && sellLines.some((x) => /fallLegSec >= 5 AND fallLegDepthPct >= 15/.test(x) && !x.includes('按类型')), sellLines.map((x) => x.slice(0, 70)));
     await ev(`(() => { const main = ${MAINF}; [...main.querySelectorAll('button')].find((b) => /编辑/.test(b.textContent)).click(); return true; })()`);
     await waitFor(`!document.getElementById('lib-form-card').classList.contains('hidden') && document.querySelectorAll('#lib-sell-legs > div').length > 0`, '编辑表单卖腿');
     await sleep(800);
@@ -208,9 +212,13 @@ const check = (name, ok, detail) => { if (ok) { pass++; console.log(`  ✓ ${nam
     const BT_JSON = '{"low_cap":{"debounceMs":1000,"minTicks":1,"maxWaitMs":3000},"normal":{"debounceMs":1000,"minTicks":1,"maxWaitMs":3000},"mid_cap":{"debounceMs":8000,"minTicks":5,"maxWaitMs":60000}}';
     const aIdx = infoC3.cond.findIndex((c) => c === 'fallLegSec >= 15 AND fallLegDepthPct >= 15');
     const bIdx = infoC3.cond.findIndex((c) => c === 'fallLegSec >= 0 AND fallLegDepthPct >= 25');
-    const fIdx = infoC3.cond.findIndex((c) => c === 'fallLegSec >= 5 AND fallLegDepthPct >= 10');
-    check('C4 ★★ 编辑器保真：下跌止损A/B 行 byType JSON 框初值 = 包内 byType（保存时由该框重建——没有它，页面保存一次就把主包的覆盖静默丢掉）', aIdx >= 0 && bIdx >= 0 && infoC3.bt[aIdx] === BT_JSON && infoC3.bt[bIdx] === BT_JSON
+    const fIdx = infoC3.cond.findIndex((c) => c === 'fallLegSec >= 5 AND fallLegDepthPct >= 15');
+    const sortKeys = (v) => (Array.isArray(v) ? v.map(sortKeys) : (v && typeof v === 'object') ? Object.fromEntries(Object.keys(v).sort().map((k) => [k, sortKeys(v[k])])) : v);
+    const sameJson = (txt, exp) => { try { return JSON.stringify(sortKeys(JSON.parse(txt))) === JSON.stringify(sortKeys(exp)); } catch (e) { return false; } }; // 库是 jsonb：键序被重排，按解析后的内容比
+    console.log(`  A 行 byType 框初值: ${infoC3.bt[aIdx]}`);
+    check('C4 ★★ 编辑器保真：下跌止损A/B 行 byType JSON 框初值 = 包内 byType（保存时由该框重建——没有它，页面保存一次就把主包的覆盖静默丢掉）', aIdx >= 0 && bIdx >= 0 && sameJson(infoC3.bt[aIdx], JSON.parse(BT_JSON)) && sameJson(infoC3.bt[bIdx], JSON.parse(BT_JSON))
       && infoC3.st[aIdx].includes('↳ 按类型覆盖：中等市值 冻结 8000ms · ≥5 tick · 上限 60s；低市值·地板市值 冻结 1000ms · ≥1 tick · 上限 3000ms'), { a: infoC3.bt[aIdx], b: infoC3.bt[bIdx], st: infoC3.st[aIdx] });
+    console.log(`  F 行下标 ${fIdx}｜条件[9]=${JSON.stringify(infoC3.cond[9])}｜byType=${JSON.stringify(infoC3.bt[9])}｜状态=${infoC3.st[9]}`);
     check('C5 下跌止损F 行：无覆盖（框空）、快窗 1000ms·≥1tick', fIdx >= 0 && infoC3.bt[fIdx] === '' && infoC3.st[fIdx].startsWith('✓ 冻结 1000ms · ≥1 tick · 上限 3000ms'), fIdx >= 0 ? { bt: infoC3.bt[fIdx], st: infoC3.st[fIdx] } : 'F 行未找到');
     const p3 = await shot('C-library-editor-A', `document.querySelectorAll('#lib-sell-legs > div')[${aIdx}]`);
     console.log('  截图 ' + p3);
