@@ -551,8 +551,12 @@ const count = (s, sub) => s.split(sub).length - 1;
     const h2 = render(onDump, { executed: true });
     ok(!onDump.blocked && h2.includes('⏭ 豁免') && h2.includes('直线砸盘腿（T269）') && h2.includes('豁免：直线砸盘腿（T269）')
       && h2.includes('腿内3秒最大跌幅</span><span class="font-mono font-semibold">27.3%</span>')
-      && h2.includes('直线砸盘（腿内任意 3 秒跌幅 ≥25%）不过滤') && !h2.includes('🚫 拦 strong_downtrend_hold'),
-      'S16c ★ 直线砸盘腿豁免（显式启用）：强下跌趋势行=⏭ 豁免「直线砸盘腿（T269）」，值列带「腿内3秒最大跌幅 27.3%」chip、线列带豁免说明，信号放行');
+      && h2.includes('直线砸盘（腿内任意 3 秒跌幅 ≥25%）不过滤') && !h2.includes('🚫 拦 strong_downtrend_hold')
+      && h2.includes('>下跌强度线：腿龄 ≥15s ∧ 跌幅 ≥15%；短线在涨/主动买占优同样过滤；直线砸盘（腿内任意 3 秒跌幅 ≥25%）不过滤</span>'),
+      'S16c ★ 直线砸盘腿豁免（显式启用）：强下跌趋势行=⏭ 豁免「直线砸盘腿（T269）」，值列带「腿内3秒最大跌幅 27.3%」chip、线列带豁免说明，⓪ 类型卡强度线标签带豁免后缀，信号放行');
+    const hOff = render(md({ ...niuniu }, BL));
+    ok(hOff.includes('>下跌强度线：腿龄 ≥15s ∧ 跌幅 ≥15%；短线在涨/主动买占优同样过滤</span>'),
+      'S16e 缺省（未启用）：⓪ 类型卡强度线标签不带直线砸盘后缀');
     const offDump = md({ ...niuniu }, BL);
     offDump.strategyName = '下跌止损B-短腿深跌全清';
     const h3 = render(offDump);

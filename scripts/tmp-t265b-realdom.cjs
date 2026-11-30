@@ -62,7 +62,7 @@ const check = (name, ok, detail) => { if (ok) { pass++; console.log(`  ✓ ${nam
     };
     // ── A. 信号页（逐票；每票一页）──
     console.log('A. 信号页（真实 DOM）');
-    const READY = `!!(window.experimentSignals && window.experimentSignals.experimentConfig && window.experimentSignals.experimentConfig.strategiesConfig && Array.isArray(window.experimentSignals.experimentConfig.strategiesConfig.sellStrategies) && window.experimentSignals.experimentConfig.strategiesConfig.sellStrategies.length > 0 && window.experimentSignals._sellPointTypeRegistry && window.experimentSignals._sellPointTypeRegistry.gates.length === 8 && Array.isArray(window.experimentSignals.signals) && window.experimentSignals.signals.length > 0 && [...document.querySelectorAll('div.bg-blue-100')].some((d) => d.innerText.includes('📤 卖出策略检查') && d.offsetParent !== null))`;
+    const READY = `!!(window.experimentSignals && window.experimentSignals.experimentConfig && window.experimentSignals.experimentConfig.strategiesConfig && Array.isArray(window.experimentSignals.experimentConfig.strategiesConfig.sellStrategies) && window.experimentSignals.experimentConfig.strategiesConfig.sellStrategies.length > 0 && window.experimentSignals._sellPointTypeRegistry && window.experimentSignals._sellPointTypeRegistry.gates.length === 9 && Array.isArray(window.experimentSignals.signals) && window.experimentSignals.signals.length > 0 && [...document.querySelectorAll('div.bg-blue-100')].some((d) => d.innerText.includes('📤 卖出策略检查') && d.offsetParent !== null))`;
     // 信号列表分页/异步渲染：条数连续三次轮询不变才算装载完（首屏只到部分信号时 DOM 还会继续长）
     const settle = async () => {
       let last = -1; let same = 0;
