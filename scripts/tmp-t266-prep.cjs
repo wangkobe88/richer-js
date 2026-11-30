@@ -2,7 +2,9 @@
 // T266 引擎 A/B 准备工具（182；worktree richer-js-t266 内用）
 //   inspect                         基线实验配置 / 集合成员 / token_profiles 现状 取证
 //   backup                          集合票 token_profiles 重跑前备份（logs/token-profiles-before-t266-coll.json）
-//   set-tpa-config <expId> <days>   写实验配置 tpaGate.profileLookbackDays（jsonb 对象整体写回；把误存成字符串的 config 一并修正）
+//   set-tpa-config <expId> <days> [scoreThr] [ratioThr=0.3]
+//                                    写实验配置 tpaGate.profileLookbackDays（jsonb 对象整体写回；把误存成字符串的 config 一并修正）；
+//                                    给 scoreThr 时同时写 tpaGate.lines（门线=实验级配置 resolveTpaLines，不需要改代码）
 //   show-config <expId>             读回实验 config（校验是对象而不是字符串）
 'use strict';
 require('dotenv').config({ path: require('path').join(__dirname, '../config/.env') });
@@ -45,12 +47,17 @@ const parseCfg = (raw) => (raw != null && typeof raw === 'string' ? JSON.parse(r
     console.log('备份', rows.length, '行 →', out);
   } else if (cmd === 'set-tpa-config') {
     const id = a[1]; const days = Number(a[2]);
-    if (!id || !Number.isFinite(days)) throw new Error('用法: set-tpa-config <experimentId> <profileLookbackDays>');
+    const thr = a[3] != null ? Number(a[3]) : null;          // 缺省不写 lines（=服务缺省线 2 / 0.3）
+    const rthr = a[4] != null ? Number(a[4]) : null;
+    if (!id || !Number.isFinite(days)) throw new Error('用法: set-tpa-config <experimentId> <profileLookbackDays> [scoreThr] [ratioThr]');
+    if (thr != null && !Number.isFinite(thr)) throw new Error('scoreThr 非法: ' + a[3]);
+    if (rthr != null && !Number.isFinite(rthr)) throw new Error('ratioThr 非法: ' + a[4]);
     const { data: cur } = await db.from('experiments').select('config').eq('id', id).limit(1);
     if (!cur || !cur[0]) throw new Error('实验不存在 ' + id);
     const wasString = typeof cur[0].config === 'string';
     const c = parseCfg(cur[0].config);
     c.tpaGate = { ...(c.tpaGate || {}), profileLookbackDays: days };
+    if (thr != null) c.tpaGate.lines = { scoreThr: thr, ratioThr: rthr != null ? rthr : 0.3 };
     // ★config 以 jsonb 对象整体写回（首版误用 JSON.stringify → 整份 config 存成字符串，引擎读不到 backtest 口径启动即败）
     const { data, error } = await db.from('experiments').update({ config: c }).eq('id', id).select('id,config');
     if (error) throw new Error(error.message);
