@@ -54,7 +54,7 @@ function tags(m) {
         buyTick: tf.anchorTickIsBuy === 1,
         rise: Number.isFinite(tf.chg5Pct) && tf.chg5Pct > 0,
         buyDom: Number.isFinite(tf.actBuyBnb) && Number.isFinite(tf.actSellBnb) && tf.actBuyBnb > tf.actSellBnb,
-        wait: d.waitMs, ticks: d.ticks, forced: d.forced === true,
+        waitMs: d.waitMs, ticks: d.ticks, forced: d.forced === true,
     };
 }
 const tagTxt = (t) => [t.blind ? `盲卖(等待${t.waitMs}ms·证据${t.ticks})` : `窗(${t.waitMs}ms·${t.ticks}tick${t.forced ? '·强制' : ''})`,
@@ -85,13 +85,15 @@ async function load(db, expId) {
             P.sell += Number(t.output_amount);
             const s = t.signal_id ? sigById.get(t.signal_id) : null;
             const m = (s && s.metadata) || {};
-            P.sells.push({ ts: t.created_at, bnb: Number(t.output_amount), id: m.strategyId || null, name: m.strategyId ? legName(m.strategyId) : ((t.metadata && t.metadata.signalId) ? '收尾强平' : '强平/无信号'),
+            // strategyId 是位置 id（sell_<序号>_<优先级>）——腿 id 经包定义映射（T262b 同款）
+            P.sells.push({ ts: t.created_at, bnb: Number(t.output_amount), id: m.strategyId || null, legId: LEG[m.strategyId] || null,
+                name: m.strategyId ? legName(m.strategyId) : ((t.metadata && t.metadata.signalId) ? '收尾强平' : '强平/无信号'),
                 pp: Number.isFinite(Number(m.profitPercent)) ? Number(m.profitPercent) : NaN, spt: m.sellPointType && m.sellPointType.type, tags: tags(m) });
         }
     }
     for (const P of Object.values(perTok)) P.sells.sort((x, y) => x.ts.localeCompare(y.ts));
     const rel = (P, iso) => (P && P.firstBuy ? (new Date(iso).getTime() - new Date(P.firstBuy).getTime()) / 1000 : NaN);
-    return { name: e.data && e.data[0] && e.data[0].experiment_name, pack: row ? `${row.name} v${row.version}` : '?', policy: cfg.sellPointTypes && cfg.sellPointTypes.policy ? JSON.stringify(cfg.sellPointTypes.policy) : '(无覆盖)',
+    return { name: e.data && e.data[0] && e.data[0].experiment_name, pack: row ? `${row.name} v${row.version}` : '?', legIdOf: (posId) => LEG[posId] || null, policy: cfg.sellPointTypes && cfg.sellPointTypes.policy ? JSON.stringify(cfg.sellPointTypes.policy) : '(无覆盖)',
         sigs, perTok, legName, rel };
 }
 
@@ -101,7 +103,8 @@ async function load(db, expId) {
     const A = await load(db, EXP);
     const B = BASE ? await load(db, BASE) : null;
     console.log(`══ 实验 ${A.name}（${EXP.slice(0, 8)}）｜包 ${A.pack}｜实验级 policy ${BASE ? '' : A.policy}` + (B ? `｜对照 ${B.name}（${BASE.slice(0, 8)}）｜对照包 ${B.pack}` : ''));
-    const dtSells = A.sigs.filter((s) => { const m = s.metadata || {}; return DT.has(m.strategyId) && (m.execution_status === 'executed' || (m.execution_status === undefined && (s.executed === true || s.executed === 'true'))); });
+    const isExec = (s) => { const m = s.metadata || {}; return m.execution_status === 'executed' || (m.execution_status === undefined && (s.executed === true || s.executed === 'true')); };
+    const dtSells = A.sigs.filter((s) => DT.has(A.legIdOf((s.metadata || {}).strategyId)) && isExec(s));
     const bySpt = {}; let nBlind = 0; let nBuy = 0; let nRise = 0; let nBuyDom = 0; let nBlindBuy = 0; const blindSpt = {};
     for (const s of dtSells) {
         const t = tags(s.metadata); const spt = (s.metadata.sellPointType || {}).type || '-';
@@ -129,7 +132,7 @@ async function load(db, expId) {
     }
     console.log(`    被第六门拦的留痕行 ${blocked.length}（首拦；最近一笔是买入 ${bk.buyArm} / 短线在涨或买占优 ${bk.riseArm} / 强度不够线 ${bk.strength}；类型 ${Object.entries(bk.bySpt).map(([k, v]) => `${k} ${v}`).join(' / ') || '—'}；腿 ${Object.entries(bk.byLeg).map(([k, v]) => `${k} ${v}`).join(' / ') || '—'}）`);
     if (B) {
-        const bdt = B.sigs.filter((s) => { const m = s.metadata || {}; return DT.has(m.strategyId) && (m.execution_status === 'executed' || (m.execution_status === undefined && (s.executed === true || s.executed === 'true'))); });
+        const bdt = B.sigs.filter((s) => DT.has(B.legIdOf((s.metadata || {}).strategyId)) && isExec(s));
         let bBlind = 0; let bBuy = 0;
         for (const s of bdt) { const t = tags(s.metadata); if (t.blind) bBlind++; if (t.buyTick) bBuy++; }
         console.log(`    对照：下跌止损成交 ${bdt.length} 笔｜盲卖 ${bBlind}｜fire 时最近一笔=买入 ${bBuy}`);
@@ -153,7 +156,7 @@ async function load(db, expId) {
             const last = P.sells[P.sells.length - 1];
             return `${relTxt(X.rel(P, last.ts))} ${P.sells.map((x) => x.name).join('→')}｜末笔浮盈 ${pct(last.pp)}｜盈亏 ${last && P.sell - P.buy >= 0 ? '+' : ''}${f(P.sell - P.buy)} B`;
         };
-        const dtSellsOf = (P) => (P ? P.sells.filter((x) => DT.has(x.id)) : []);
+        const dtSellsOf = (P) => (P ? P.sells.filter((x) => DT.has(x.legId)) : []);
         const head = TOKEN ? changed.filter((r) => r.tok === String(TOKEN).toLowerCase()) : changed.slice(0, TOP);
         for (const r of head) {
             console.log(`\n${r.symbol} ${short(r.tok)}｜差 ${Number.isFinite(r.delta) ? (r.delta >= 0 ? '+' : '') + f(r.delta) + ' B' : '—'}`);

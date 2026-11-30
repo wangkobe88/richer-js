@@ -9,6 +9,13 @@
 #     coll-t270-nb     对拍包 t270-ab-main-noblind，无覆盖                 ① 零证据不盲卖（下跌止损 A/B/F 确认窗上限 3s → 60s）
 #     coll-t270-gate   主包当前版 + 五档过滤臂                              ② 短线在涨/主动买占优 + 最近一笔是买入 → 下跌止损信号过滤
 #     coll-t270-both   对拍包 + 五档过滤臂                                  ① + ②
+#   ——追加一（首拍四臂后；⚠这两臂的 policy 写错——'*' 是**维度级整体覆盖**：{"*":{"strongDowntrend":两臂}} 把中 / 高 / 超高三档
+#     注册表强度线也一并换成了两臂，实际=「五档两臂、不设强度线」，不是「只开低 / 地板」。实验描述已更正，留档不删）——
+#     coll-t270-glow   主包当前版 + {"*":{两臂}} = 五档两臂、不设强度线      误配臂（对照用）
+#     coll-t270-nbglow 对拍包 + 同上                                      误配臂（对照用）
+#   ——追加二（只开低 / 地板市值的正确写法：逐类型写，三档强度线保持注册表；案源 U23 是低市值）——
+#     coll-t270-glow2   主包当前版 + 低 / 地板市值两臂                       ② 的最小范围
+#     coll-t270-nbglow2 对拍包 + 低 / 地板市值两臂                          ① + ②（最小范围）
 #   实验 id 从 driver 日志的 NEW 行读：logs/t270-ab-driver.log；引擎输出 logs/t270-ab-<tag>.out
 # 用法：cd /home/ubuntu/richer-js-t265 && (setsid nohup bash scripts/tmp-t270-ab-run.sh [tag …] > /dev/null 2>&1 < /dev/null &)
 # ⚠--desc 的值在 bash 双引号里：内层不能再出现双引号；policy 原文只写进 --sell-policy 实参
@@ -37,4 +44,12 @@ want coll-t270-base && arm coll-t270-base $C $P "" "T270·集合窗：同代码�
 want coll-t270-nb && arm coll-t270-nb $C $NP "" "T270·集合窗：零证据不盲卖（对拍包：下跌止损 A/B/F 确认窗上限 3s 改 60s；票 0xb96de1cf 案）"
 want coll-t270-gate && arm coll-t270-gate $C $P "$GATE" "T270·集合窗：下跌止损过滤臂（五档：短线在涨/主动买占优 + 最近一笔是买入 → 过滤）"
 want coll-t270-both && arm coll-t270-both $C $NP "$GATE" "T270·集合窗：零证据不盲卖 + 下跌止损过滤臂（两者都开）"
+# ⚠误配臂（追加一）：'*' 通配是维度级整体覆盖——这三档的强度线被一并替换（=五档两臂、不设强度线）；保留 tag 供复现，描述按实际写
+GLOW_WRONG='{"*":{"strongDowntrend":{"blockIfUptrend":true,"blockIfBuyTick":true}}}'
+want coll-t270-glow && arm coll-t270-glow $C $P "$GLOW_WRONG" "T270·集合窗：下跌止损两臂开到五档且不设强度线（星号覆盖连带替换三档强度线；非只开低/地板）"
+want coll-t270-nbglow && arm coll-t270-nbglow $C $NP "$GLOW_WRONG" "T270·集合窗：零证据不盲卖 + 下跌止损两臂开到五档且不设强度线（星号覆盖；非只开低/地板）"
+# 只开低 / 地板市值（追加二）：逐类型写——'*' 会连带替换三档强度线，不能用
+GLOW='{"low_cap":{"strongDowntrend":{"blockIfUptrend":true,"blockIfBuyTick":true}},"normal":{"strongDowntrend":{"blockIfUptrend":true,"blockIfBuyTick":true}}}'
+want coll-t270-glow2 && arm coll-t270-glow2 $C $P "$GLOW" "T270·集合窗：下跌止损过滤臂只开低/地板市值（短线在涨/主动买占优 + 最近一笔是买入 → 过滤；三档强度线保持注册表）"
+want coll-t270-nbglow2 && arm coll-t270-nbglow2 $C $NP "$GLOW" "T270·集合窗：零证据不盲卖 + 下跌止损过滤臂只开低/地板市值"
 echo "[$(date -u +%m-%d\ %H:%M:%S)] ALL DONE" >> $LOG

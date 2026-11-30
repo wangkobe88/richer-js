@@ -90,8 +90,11 @@ const check = (name, ok, detail) => { if (ok) { pass++; console.log(`  ✓ ${nam
     if (MODE === 'none') {
       check('R2 该票没有卖信号卡（没卖）', sells.length === 0 && !/执行 · 已卖出|🚫 拦/.test(t), `sells=${sells.length}`);
     } else if (MODE === 'executed') {
-      check('R2 该票卖信号=已卖出，且没有被第六门拦的卡（事故现场缺省表现 / 陈旧快照盲卖）', sells.length > 0 && sells.some((x) => x.status === 'executed')
-        && !sells.some((x) => x.status === 'blocked') && t.includes('④ 执行 · 已卖出') && !t.includes('🚫 拦 strong_downtrend_hold'), t.slice(0, 600));
+      // 缺省 / 未开买入臂时，同一票可以有被第六门**强度线**拦的卡（注册表既有行为）——这里只要求：有成交卖信号、
+      // 没有任何一张卡是被「最近一笔是买入」拦的（买入臂未启用 / 陈旧快照盲卖的表现）
+      check('R2 该票卖信号=已卖出，且没有被「最近一笔是买入」拦的卡（事故现场缺省表现 / 陈旧快照盲卖）', sells.length > 0 && sells.some((x) => x.status === 'executed')
+        && !sells.some((x) => x.status === 'blocked' && /最近一笔=买入/.test(x.gate || '')) && t.includes('④ 执行 · 已卖出'),
+        t.slice(0, 600).replace(/\s+/g, ' ').slice(0, 300));
       check('R3 缺省 / 陈旧快照：⓪ 类型卡无「最近一笔是买入」标签或第六门行写「最近一笔=卖出」', !t.includes('最近一笔是买入同样过滤') || /最近一笔\s*卖出/.test(t), '');
     } else {
       const blk = sells.filter((x) => x.status === 'blocked' && /最近一笔=买入/.test(x.gate || ''));
