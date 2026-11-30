@@ -13,6 +13,9 @@
  *   断流（再无 tick）交给断流止损腿（55s，优先级 0 立即卖）。冻结时间 / 证据数 / 其余卖腿 / 买腿 / modules 逐键相同（断言）。
  * 用法：node scripts/tmp-t270-ab-packs.cjs            本地 dry-run：以当前部署脚本 PACK_DEFINITION 为底预览
  *       node scripts/tmp-t270-ab-packs.cjs --commit   182：以库内主包当前版为底，写库（同名 definition 相同=SKIP，不同=版本 +1）
+ * ※ 主包 v82（2026-11-30 用户看完八臂对拍后裁定采用「零证据不盲卖」）起已含本改动：此后以库内主包为底再跑，会因
+ *   「确认窗不是现行 1000ms·1tick·上限 3000ms」拒绝建包（预期行为——主包已是 60s）；对拍包 v1（id 2cdc625f）留档，
+ *   buildNoBlindPack 另作部署前置校验用（新主包定义 ≡ v81 + 本改动）。
  */
 'use strict';
 const path = require('path');
@@ -84,7 +87,13 @@ async function main() {
     } else {
         mainDef = require('./deploy-trading-strategy.cjs').PACK_DEFINITION;
     }
-    const { def, changes } = buildNoBlindPack(mainDef);
+    let built;
+    try { built = buildNoBlindPack(mainDef); } catch (e) {
+        // 底包已含本改动（主包 v82 起）或形状不符：干净退出，不抛堆栈
+        console.error(`拒绝建包：${e.message}`);
+        process.exit(1);
+    }
+    const { def, changes } = built;
     const v = validatePack(def);
     console.log(`底=主包 ${mainVersion}（买 ${mainDef.buyLegs.length} / 卖 ${mainDef.sellLegs.length} 腿）→ ${PACK_NAME}`);
     console.log(`  下跌止损腿确认窗上限 ${OLD_MAX_WAIT} → ${NEW_MAX_WAIT} ms（${changes.length} 处）：${changes.join(' / ')}`);

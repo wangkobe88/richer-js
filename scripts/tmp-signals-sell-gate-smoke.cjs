@@ -450,11 +450,11 @@ const count = (s, sub) => s.split(sub).length - 1;
       && hMid.includes('>冻结 8000ms · ≥5 tick · 上限 60s（中等市值覆盖；基础 冻结 2500ms · ≥3 tick · 上限 60s）<')
       && hMid.includes('本信号：确认窗［中等市值］8000ms · 实际冻结 8012ms · 证据 6 / ≥5 tick · 到期重评仍成立'),
       'S14 ★ 按类型覆盖的去抖行：中等市值信号 → 腿配置=该类型实际生效窗（8000ms·≥5tick·60s）+ 基础窗并陈；本信号留痕标出类型', rowMid);
-    const lowTr = { mode: 'window', debounceMs: 1000, minTicks: 1, maxWaitMs: 3000, waitMs: 1102, ticks: 2, type: 'low_cap' };
+    const lowTr = { mode: 'window', debounceMs: 1000, minTicks: 1, maxWaitMs: 60000, waitMs: 1102, ticks: 2, type: 'low_cap' }; // T270：主包 v82 起等待上限 60s
     const hLow = render(mkD(7, lowTr), { executed: true });
-    ok(hLow.includes('>冻结 1000ms · ≥1 tick · 上限 3000ms（低市值覆盖；基础 冻结 2500ms · ≥3 tick · 上限 60s）<')
+    ok(hLow.includes('>冻结 1000ms · ≥1 tick · 上限 60s（低市值覆盖；基础 冻结 2500ms · ≥3 tick · 上限 60s）<')
       && hLow.includes('本信号：确认窗［低市值］1000ms · 实际冻结 1102ms · 证据 2 / ≥1 tick · 到期重评仍成立'),
-      'S14b 低市值信号 → 快窗 1000ms·≥1tick·上限 3000ms（「卖出信号发出偏晚」的修正面）');
+      'S14b 低市值信号 → 快窗 1000ms·≥1tick·上限 60s（T265 续二快窗 + T270 等待上限 3s → 60s）');
     const hHigh = render(mkD(20, { mode: 'window', debounceMs: 2500, minTicks: 3, maxWaitMs: 60000, waitMs: 2512, ticks: 4 }), { executed: true });
     ok(hHigh.includes('>冻结 2500ms · ≥3 tick · 上限 60s<') && !hHigh.includes('覆盖；基础')
       && hHigh.includes('本信号：确认窗 2500ms · 实际冻结 2512ms · 证据 4 / ≥3 tick · 到期重评仍成立'),
@@ -462,11 +462,11 @@ const count = (s, sub) => s.split(sub).length - 1;
     const fLeg = { id: 'sell_9_1', conditionText: 'fallLegSec >= 5 AND fallLegDepthPct >= 15' };
     const mF = md({ marketCap: 5, profitPercent: -8, currentVsLaunchPct: -2, chg5Pct: -3, chg30Pct: -5, fallLegSec: 6, fallLegDepthPct: 16 }, fLeg);
     mF.strategyName = '下跌止损F-短腿快跌全清';
-    mF.sellDebounce = { mode: 'window', debounceMs: 1000, minTicks: 1, maxWaitMs: 3000, waitMs: 1300, ticks: 1, forced: true };
+    mF.sellDebounce = { mode: 'window', debounceMs: 1000, minTicks: 1, maxWaitMs: 60000, waitMs: 1300, ticks: 1 }; // T270：零证据不再强制（主包 v82）
     const hF = render(mF, { executed: true });
-    ok(hF.includes('>冻结 1000ms · ≥1 tick · 上限 3000ms<') && hF.includes('本信号：确认窗 1000ms · 实际冻结 1300ms · 证据 1 / ≥1 tick · 到期重评仍成立')
+    ok(hF.includes('>冻结 1000ms · ≥1 tick · 上限 60s<') && hF.includes('本信号：确认窗 1000ms · 实际冻结 1300ms · 证据 1 / ≥1 tick · 到期重评仍成立')
       && hF.includes('触发腿 <code>sell_9_1</code>'),
-      'S14d 地板市值 · 下跌止损F（短腿快确认 5s·15%）：腿位置 id sell_9_1 + 快窗留痕');
+      'S14d 地板市值 · 下跌止损F（短腿快确认 5s·15%）：腿位置 id sell_9_1 + 快窗留痕（上限 60s）');
   }
 
   // S15 T265 续三 第八门「活跃度尚在不小亏离场」（用户裁定「『中等市值卖早了』，如果活跃度失去了，我认为卖了也对，但是
