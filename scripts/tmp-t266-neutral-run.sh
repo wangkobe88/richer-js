@@ -12,8 +12,8 @@ T266_TAG=-nofix bash scripts/tmp-t266-ab-run.sh w1003-base
 node scripts/tmp-t266-bt-revert.cjs off
 grep -c "const annotated = ensureTicksBlockTime(this._ticks);" src/trading-engine/implementations/BacktestEngine.js
 T266_TAG=-fix bash scripts/tmp-t266-ab-run.sh w1003-base
-nofix=$(grep "NEW w1003-base " $L/t266-ab-driver.log | tail -2 | head -1 | awk '{print $4}')
-fix=$(grep "NEW w1003-base " $L/t266-ab-driver.log | tail -1 | awk '{print $4}')
+nofix=$(grep "NEW w1003-base " $L/t266-ab-driver.log | tail -2 | head -1 | awk '{print $NF}')
+fix=$(grep "NEW w1003-base " $L/t266-ab-driver.log | tail -1 | awk '{print $NF}')
 echo "nofix=$nofix fix=$fix"
 node scripts/tmp-t266-neutral-cmp.cjs "$nofix" "$fix"
 echo "cmp exit=$?"
