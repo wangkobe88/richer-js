@@ -18,7 +18,10 @@
         .badge-failed { background: #fee2e2; color: #991b1b; }
     </style>
 </head>
-<body class="bg-gray-100 text-gray-800">
+<!-- 深色页（body 与 experiments.html 同款）：本页 body 与卡片实际都是深底——.bg-gray-100 → #1f2937、卡片 .bg-white → var(--bg-primary)
+     被 style.css 覆写为 #111827；main.css 的亮灰文字规则（text-gray-500~800）只对 body.bg-gray-900 生效——原先 bg-gray-100 + text-gray-800
+     让直接落在深底上的文字（集合名字/计数/表格）成了深字深底不可读。自带浅底的 chips/徽章须用范围外的深色类（text-gray-900）。 -->
+<body class="bg-gray-900 text-gray-100">
     <div class="min-h-screen">
         <!-- 导航栏（复制 experiments.html，深色） -->
         <nav class="bg-gray-800 border-b border-gray-700">
@@ -315,9 +318,9 @@
                 const row = document.createElement('div');
                 row.className = 'flex items-center gap-2 flex-wrap text-xs';
                 const cols = t.collections.length
-                    ? t.collections.map((c) => `<a href="/case-collections?id=${encodeURIComponent(c.collectionId)}" class="text-blue-600 hover:underline">${escapeHtml(c.collectionName || c.collectionId)}</a>${c.syncState === 'synced' ? '' : ` <span class="text-gray-400">(${escapeHtml(c.syncState)})</span>`}`).join('、')
+                    ? t.collections.map((c) => `<a href="/case-collections?id=${encodeURIComponent(c.collectionId)}" class="text-blue-400 hover:underline">${escapeHtml(c.collectionName || c.collectionId)}</a>${c.syncState === 'synced' ? '' : ` <span class="text-gray-400">(${escapeHtml(c.syncState)})</span>`}`).join('、')
                     : '<span class="text-gray-400">未入集合</span>';
-                row.innerHTML = `<a href="/token-ticks?token=${encodeURIComponent(t.tokenAddress)}" target="_blank" class="mono text-blue-600 hover:underline">${escapeHtml(t.tokenAddress)}</a><span class="text-gray-500">所在集合：</span>${cols}`;
+                row.innerHTML = `<a href="/token-ticks?token=${encodeURIComponent(t.tokenAddress)}" target="_blank" class="mono text-blue-400 hover:underline">${escapeHtml(t.tokenAddress)}</a><span class="text-gray-500">所在集合：</span>${cols}`;
                 box.appendChild(row);
             }
         } catch (err) {
@@ -361,7 +364,7 @@
             btn.type = 'button';
             btn.className = `px-2 py-0.5 rounded-full text-xs border ${active
                 ? 'bg-indigo-600 text-white border-indigo-600'
-                : 'bg-gray-50 text-gray-600 border-gray-200 hover:border-indigo-300'}`;
+                : 'bg-gray-50 text-gray-900 border-gray-200 hover:border-indigo-300'}`;
             btn.textContent = label;
             btn.addEventListener('click', () => {
                 activeTagFilter = value;
@@ -403,7 +406,7 @@
             : detailTokens.filter((t) => (detailTags.tokenTags[t.token_address] || []).includes(activeTagFilter));
         for (const t of tokens) {
             const tr = document.createElement('tr');
-            tr.className = 'hover:bg-gray-50';
+            tr.className = 'hover:bg-gray-800';
             const meta = (t.token_meta && t.token_meta.payload) || {};
             const badge = {
                 synced: 'badge-synced', pending: 'badge-pending',
@@ -423,9 +426,9 @@
             tr.innerHTML = `
                 <td class="px-3 py-2">
                     <a href="/token-ticks?token=${encodeURIComponent(t.token_address)}" target="_blank"
-                       class="mono text-blue-600 hover:underline text-xs" title="Ticks 浏览页（价格图 / famous / 聪明钱标记）">${escapeHtml(t.token_address)}</a>
+                       class="mono text-blue-400 hover:underline text-xs" title="Ticks 浏览页（价格图 / famous / 聪明钱标记）">${escapeHtml(t.token_address)}</a>
                     <a href="/token-detail?address=${encodeURIComponent(t.token_address)}" target="_blank"
-                       class="ml-1 text-[10px] text-gray-400 hover:text-blue-600" title="代币详情页">详情</a>
+                       class="ml-1 text-[10px] text-gray-400 hover:text-blue-400" title="代币详情页">详情</a>
                     ${meta.symbol ? `<div class="text-xs text-gray-400">${escapeHtml(meta.symbol)}${meta.name ? ' · ' + escapeHtml(meta.name) : ''}</div>` : ''}
                 </td>
                 <td class="px-3 py-2 text-xs">${escapeHtml(t.platform)}</td>
@@ -434,7 +437,7 @@
                     <div class="flex items-center gap-1 flex-wrap max-w-[300px]">
                         ${tagChips}
                         <button type="button" data-act="tag-add"
-                                class="px-2 py-0.5 rounded-full text-xs bg-gray-50 text-gray-500 border border-dashed border-gray-300 hover:border-indigo-400 hover:text-indigo-600" title="添加标签">+</button>
+                                class="px-2 py-0.5 rounded-full text-xs bg-gray-50 text-gray-900 border border-dashed border-gray-300 hover:border-indigo-400 hover:text-indigo-600" title="添加标签">+</button>
                     </div>
                 </td>
                 <td class="px-3 py-2">
@@ -535,7 +538,7 @@
             box.innerHTML = list.length ? '' : '<span class="text-gray-400">尚无以该集合为数据来源的回测实验。</span>';
             for (const exp of list) {
                 const div = document.createElement('div');
-                div.innerHTML = `<a href="/experiment/${exp.id}" target="_blank" class="text-blue-600 hover:underline">${escapeHtml(exp.name || exp.id)}</a>
+                div.innerHTML = `<a href="/experiment/${exp.id}" target="_blank" class="text-blue-400 hover:underline">${escapeHtml(exp.name || exp.id)}</a>
                     <span class="text-gray-400 ml-2 text-xs">${escapeHtml(exp.status || '')} · ${escapeHtml((exp.created_at || '').replace('T', ' ').slice(0, 19))}</span>`;
                 box.appendChild(div);
             }
