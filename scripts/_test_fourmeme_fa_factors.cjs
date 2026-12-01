@@ -764,7 +764,7 @@ function scenarioFactorKeys(FA, baselineKeys) {
         // PT45（2026-11-25 用户裁定「只控拉升斜率」）：陡升检测两键
         // （5s 窗历史最大涨幅+famous 早期买占比）
         'max5sRisePct', 'famousEarlyBuySharePct',
-        // T276（2026-12-01 用户意见「在第二次购入前，出现了作弊式砸盘，不要买」）：全史急跌窗最大跌幅
+        // T278（2026-12-01 用户意见「在第二次购入前，出现了作弊式砸盘，不要买」）：全史急跌窗最大跌幅
         // （任意 ≤10 秒窗 窗内最高→末价；再点火回补腿判据——单块 maxBlockDropPct 挡不住跨块的几秒级急跌）
         'max10sDropPct',
         // 2026-11-25 存量补登（同批核对，共 8 键零漏登）：athVsFloorPct（T234 六修

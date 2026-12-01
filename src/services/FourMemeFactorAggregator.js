@@ -127,7 +127,7 @@ const TREND_SWING_PCT = 5;
 // 按「腿内任意窗口」而不是「自腿起点起算的固定窗」：牛牛那笔砸单出现在腿起点（一个 +63.7% 的小买单）之后 8 秒——
 // 自起点起算的 3 秒窗看不到它
 const FALL_DUMP_WINDOW_MS = 3000;
-// T276 全史急跌窗（2026-12-01 用户看完「再点火回补」D 版 20 张形态后的意见「这种在第二次购入前，出现了作弊式砸盘，
+// T278 全史急跌窗（2026-12-01 用户看完「再点火回补」D 版 20 张形态后的意见「这种在第二次购入前，出现了作弊式砸盘，
 // 不要买」；案源 重生之我在币安广场赚了100个亿 0x640a…7777〔1.9B 卖单 10 秒 −43.6%〕/ 币安分红 0x7c1e…7777〔1.64B 单笔 −35.9%〕/
 // 진돗개 0xde54…7777〔几笔 0.3~0.38B 分散在多个块、10 秒 −37.2%——单块最大跌幅只有 9.25%，maxBlockDropPct 挡不住〕）：
 // **任意 ≤本窗**的时间窗内自窗内最高价到窗内末价的最大跌幅 %——FA `max10sDropPct`（全史锁存不回退）。
@@ -214,7 +214,7 @@ function _max5sRiseOf(arr, curMax) {
 }
 
 /**
- * T276 全史急跌窗（纯函数）：任意 ≤MAX_DROP_WINDOW_MS 的时间窗内「窗内最高价 → 窗内末价」的最大跌幅 %
+ * T278 全史急跌窗（纯函数）：任意 ≤MAX_DROP_WINDOW_MS 的时间窗内「窗内最高价 → 窗内末价」的最大跌幅 %
  * （curMax 传入持久化历史值=全史锁存，单调不回退）。任一窗口的跌幅都在该窗末点定型——写点每笔可靠价只需
  * 以本笔为窗末评估一次（自序列末倒扫窗内最高价，遇首个出窗点即停 O(k)，k=窗内点数）；早于本笔的窗口
  * 已在当时评估并锁存，不随 _relPriceTrend 裁剪丢失。
@@ -1698,7 +1698,7 @@ class FourMemeFactorAggregator extends EventEmitter {
             }
             // PT45 陡升历史最大（写点单调 max——历史陡升不随窗滑出回退）
             state._max5sRisePct = _max5sRiseOf(state._relPriceTrend, state._max5sRisePct);
-            // T276 全史急跌窗最大跌幅 %（写点单调 max——以本笔为窗末评估一次，全史锁存不回退）
+            // T278 全史急跌窗最大跌幅 %（写点单调 max——以本笔为窗末评估一次，全史锁存不回退）
             state._max10sDropPct = _max10sDropOf(state._relPriceTrend, state._max10sDropPct);
             this._pruneRelPriceTrend(state, ts);
             // T245 回调族增量（drawdown 口径，写点单调累计——zigzag legs 依赖
@@ -2971,7 +2971,7 @@ class FourMemeFactorAggregator extends EventEmitter {
             _tradedBlockPrices: [], // T249 有交易块末价链 {blockNumber,ts,price}（块窗键原料；同块末笔更新/push 新块；保留最近 40 块）
             _tradedBlockCount: 0, // T249 全史有交易块数（观察键——「撑不起趋势」的块数不足形状）
             _max5sRisePct: 0,  // PT45 陡升历史最大（5s 窗 min→max 涨幅单调 max——开源圣人 2s +74% 垂直拉案；famous 主导豁免原料）
-            _max10sDropPct: 0, // T276 全史急跌窗最大跌幅 %（任意 ≤10s 窗 窗内最高→末价；全史锁存——再点火回补腿「作弊式砸盘不买」判据）
+            _max10sDropPct: 0, // T278 全史急跌窗最大跌幅 %（任意 ≤10s 窗 窗内最高→末价；全史锁存——再点火回补腿「作弊式砸盘不买」判据）
             _earlyBuyBnb: 0,   // PT45 前 10s 总买额（famous 早期占比分母）
             _earlyFamousBuyBnb: 0, // PT45 前 10s famous 买额（占比分子）
             _holderSeries: [],   // blockNumber 桶持有者序列（holderTrend* 因子，8 块 ≈4s，2026-10-14 slot 化）
@@ -6497,7 +6497,7 @@ class FourMemeFactorAggregator extends EventEmitter {
             // PT45（2026-11-25 用户裁定「只控拉升斜率」）：5s 窗历史最大涨幅 %
             // （单调 max 不回退；0=无可靠价基线 fail-open）
             max5sRisePct: state._max5sRisePct ? parseFloat((state._max5sRisePct * 100).toFixed(2)) : 0,
-            // T276（2026-12-01 用户意见「这种在第二次购入前，出现了作弊式砸盘，不要买」）：任意 ≤10 秒窗
+            // T278（2026-12-01 用户意见「这种在第二次购入前，出现了作弊式砸盘，不要买」）：任意 ≤10 秒窗
             // 自窗内最高价的最大跌幅 %（全史锁存不回退；0=无下跌 有证据零值）——与 maxBlockDropPct（单块）
             // 的区别=跨块的几秒级急跌也算（진돗개 10 秒 −37.2% 分散在多个块、单块最大跌幅仅 9.25%）
             max10sDropPct: state._max10sDropPct ? parseFloat(state._max10sDropPct.toFixed(2)) : 0,
