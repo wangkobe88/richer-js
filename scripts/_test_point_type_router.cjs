@@ -54,9 +54,9 @@ console.log('A. classifyPointType 分类');
   check('A1 黄金坑因子表命中（MOYNOK t+562s 真值；龄门 v6 起 ≥90→v7 收紧 ≥160——tokenAgeSec 600 过线）', () => {
     const r = classifyPointType(GOLDEN);
     assert.strictEqual(r.type, 'famous_holder_cold_pit');
+    // T280b：FP 门 cheatOnly 一刀切 → 全门+精准豁免（防御臂恢复管辖；豁免=形状必需项）
     assert.deepStrictEqual(r.policy, {
-      factorCheckArms: 'cheatOnly',
-      factorCheckArmExempt: ['slow_pump_unload', 'arb_bot_holdings'],
+      factorCheckArmExempt: ['act_low', 'holder_trend_loss', 'slow_pump_unload', 'arb_bot_holdings'],
       actFront: 'pass',
       cheatCheck: 'g23NoSlowGrind',
       buyPoint: 'stuffingOnly',
@@ -601,8 +601,8 @@ console.log('H. T244 活跃度三类型（2026-11-26 用户指令「之前的 no
   const HIGH = { actTotalBnb30s: 1.2, actTraders: 5, max5sRisePct: 20 }; // T273 起 high 判据要求非尖刺
   const MID = { actTotalBnb30s: 0.6, actTraders: 2 };
   const BURST = { actTotalBnb30s: 0.3, actTraders: 3, burstStallMs: 45000, burstWaveSec: 4, burstWaveBuyBnb: 0.35, burstWaveBuyN: 3, burstWaveSellBnb: 0 };
-  check('H1 版本 PT99（T244 立 PT53 / T268 PT93 / T272 PT94 / T273 非尖刺 PT95 / T274 独立化+丢弃 PT96 / T275 下架 PT97 / T279 回补类型立版 PT98 / T280 尚未过火改造 PT99）；三类型全下架、排位=全部形状类型之后（首匹配阶梯里形状类型优先认领）', () => {
-    assert.strictEqual(R.POINT_TYPE_VERSION, 'PT99');
+  check('H1 版本 PT99（T244 立 PT53 / T268 PT93 / T272 PT94 / T273 非尖刺 PT95 / T274 独立化+丢弃 PT96 / T275 下架 PT97 / T279 回补类型立版 PT98 / T280 尚未过火改造 PT99 / T280b 冷寂坑 FP 门治理对齐 PT100）；三类型全下架、排位=全部形状类型之后（首匹配阶梯里形状类型优先认领）', () => {
+    assert.strictEqual(R.POINT_TYPE_VERSION, 'PT100');
     assert.deepStrictEqual(IDS.slice(-5), [...ACT, 'unfired_low_activity', 'normal']);
     for (const id of ACT) assert.strictEqual(R.POINT_TYPES.find((t) => t.id === id).active, false, `${id} T275 起下架`);
     assert.ok(IDS.indexOf('activity_high') > IDS.indexOf('market_maker_rhythm_pit'), '须排在做市节奏之后');
