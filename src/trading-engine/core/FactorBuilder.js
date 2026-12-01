@@ -123,6 +123,8 @@ function buildFactorValuesForTimeSeries(factorResults) {
     // T257 下跌趋势认知两键（上涨腿镜像；卖腿「趋势丧失全清」原料）
     fallLegSec: factorResults.fallLegSec ?? null,
     fallLegDepthPct: factorResults.fallLegDepthPct ?? null,
+    // T280c 全史最长 tick 静默秒（冷寂坑「买前存在过 ≥5 分钟断流段」判据键；单调锁存）
+    maxTickGapSec: factorResults.maxTickGapSec ?? null,
     // T277 买入后有效腿两键（2026-12-01）：止损 A/B/F 腿与门判据现行键——腿龄只计买入后、深度只算买入后新增
     fallLegSecAfterEntry: factorResults.fallLegSecAfterEntry ?? null,
     fallLegDepthPctAfterEntry: factorResults.fallLegDepthPctAfterEntry ?? null,

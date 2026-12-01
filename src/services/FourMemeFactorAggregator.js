@@ -1961,7 +1961,17 @@ class FourMemeFactorAggregator extends EventEmitter {
 
         // Math.max 防回拨（2026-10-14 鸡蛋案）：迟到旧 tick 的 ts 会把 lastTickAt 拉回
         // （实测 50.0→48.0 → idleSecSinceLastTick 虚高 3.593 假断流触发 P11 全清）
+        const _prevTickAt = state.lastTickAt;
         state.lastTickAt = state.lastTickAt === null ? ts : Math.max(state.lastTickAt, ts);
+        // T280c 全史最长 tick 静默（2026-12-01 用户裁定冷寂坑形状「本质上临近买入存在一段
+        // [≥5 分钟断流] 就可以。但是这些票，我觉得一半根本没空窗，就是活跃度降低了」——
+        // 近窗活跃度键（act15/30/60）只量「现在冷」，量不出「曾经死寂过」；本键=fire 前
+        // 历史上任意一段最长 tick 间隔的单调锁存（防回拨：只认 ts > lastTickAt 的新 tick
+        // 的间隔——迟到旧 tick 不产生假 gap）。首笔 tick 无前笔 → 不更新（保持 null）
+        if (_prevTickAt !== null && ts > _prevTickAt) {
+            const _gapSec = (ts - _prevTickAt) / 1000;
+            if (state._maxTickGapSec === null || _gapSec > state._maxTickGapSec) state._maxTickGapSec = _gapSec;
+        }
 
         // ── T118 断流足额门水位（0x48ce 案 2026-11-05 用户指令「这个级别的交易就
         //    给忽略掉吧，至少 0.02 吧」）：微量成交不算流动性证据——bnbAmount ≥ 阈值
@@ -2952,6 +2962,7 @@ class FourMemeFactorAggregator extends EventEmitter {
             firstTickAt: null,
             firstBlockNumber: null, // 首 tick 所在块（bigHolder early 判定基准 s0，write-once）
             lastTickAt: null,
+            _maxTickGapSec: null, // T280c 全史最长 tick 静默秒（单调锁存；首笔前 null）
             lastSubstantialTickAt: null, // T118 断流足额门水位（≥ stallClose.minTickBnb 的最近 tick；阈值未注入恒 null）
             tickCount: 0,
 
@@ -6654,6 +6665,9 @@ class FourMemeFactorAggregator extends EventEmitter {
 
             // E 组：断流防御（无 tick 记录 → null）
             idleSecSinceLastTick: state.lastTickAt !== null ? Math.max((now - state.lastTickAt) / 1000, 0) : null,
+            // T280c 全史最长 tick 静默秒（单调锁存——fire 前历史里「存在过 ≥N 断流段」的判据键；
+            // null=票史不足两笔 tick）
+            maxTickGapSec: state._maxTickGapSec != null ? parseFloat(state._maxTickGapSec.toFixed(2)) : null,
             // T233 stall 卖腿水位键（2026-11-24 stallClose 腿化）：距上笔足额 tick
             // 秒数（lastSubstantialTickAt 水位，阈值=substantialTickBnb factorParam）。
             // null=水位缺失（阈值未注入/本进程未见足额 tick）→ 比较恒 false

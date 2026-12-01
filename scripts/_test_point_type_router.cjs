@@ -22,6 +22,7 @@ const {
   POINT_TYPE_VERSION, classifyPointType, assertPointTypesValid,
 } = require(path.join(ROOT, 'src/market-analysis/point-type-router.js'));
 const FourMemeFactorAggregator = require(path.join(ROOT, 'src/services/FourMemeFactorAggregator.js'));
+const PTR = require(path.join(ROOT, 'src/market-analysis/point-type-router.js')); // A1b 用（顶部区无 R/byId）
 
 let passed = 0;
 function check(name, fn) { try { fn(); passed++; console.log(`  ✓ ${name}`); } catch (e) { console.error(`  ✗ ${name}\n    ${e.message}`); process.exit(1); } }
@@ -43,6 +44,8 @@ const GOLDEN = {
   anchorTickIsBuy: 1, anchor15sMaxBuyBnb: 0.006,
   // PT11 价格域双尺（A 分支地板尺过线即够；earlyReturn 键须在快照）
   earlyReturn: 25.7,
+  // T280c 买前断流段线（MOYNOK 形状=长冷寂后的坑，取 600s 足值过 300 线）
+  maxTickGapSec: 600,
 };
 const PARTIAL = { ...GOLDEN, athVsLaunchPct: 120 }; // ATH 出带（>100）
 
@@ -65,6 +68,14 @@ console.log('A. classifyPointType 分类');
     for (const k of ['tokenAgeSec', 'buyVolumeBnb', 'currentVsLaunchPct', 'athVsLaunchPct', 'mcapFromPeakPct', 'bigBuyersCount', 'bigBuyersHeldDust', 'famousCopyWalletCircPct', 'actTotalBnb90s', 'actTotalBnb60Ex15Buy', 'actTotalBnb90Ex60Buy', 'famousFollowSlotMaxWallets', 'notoriousWalletCircPct', 'anchorTickIsBuy', 'anchor15sMaxBuyBnb', 'earlyReturn']) {
       assert.ok(k in r.snapshot, `snapshot 缺 ${k}`);
     }
+  });
+  check('A1b ★ T280c 冷寂坑「买前存在过 ≥5 分钟断流段」线：判据含 maxTickGapSec >= 300（FA 全史最长 tick 静默单调锁存键）；MOYNOK 真值表带键足值过线、键缺席 → 不命中（fail-closed 宁不冒充冷寂）', () => {
+    const pit = PTR.POINT_TYPES.find((t) => t.id === 'famous_holder_cold_pit');
+    assert.ok(pit.condition.includes('maxTickGapSec >= 300'), '判据含断流线');
+    const r0 = classifyPointType({ ...GOLDEN, maxTickGapSec: 300 });
+    assert.strictEqual(r0.type, 'famous_holder_cold_pit');
+    const rNone = classifyPointType({ ...GOLDEN, maxTickGapSec: null });
+    assert.strictEqual(rNone.type, 'unfired_low_activity', 'maxTickGapSec null → 判据恒 false → 落后续类型（fail-closed 宁不冒充冷寂）');
   });
   check('A2 条件不满足（ATH 出带 120≥80 火过）→ normal 丢弃（T280：unfired_low_activity 分类加 athVsLaunchPct<80「尚未过火」线——火过又冷的票不再归本类型，落 normal 丢弃；改造前此类落 activity_low 再被门层 act_low 拦=名实不符）', () => {
     const r = classifyPointType(PARTIAL);
@@ -601,8 +612,8 @@ console.log('H. T244 活跃度三类型（2026-11-26 用户指令「之前的 no
   const HIGH = { actTotalBnb30s: 1.2, actTraders: 5, max5sRisePct: 20 }; // T273 起 high 判据要求非尖刺
   const MID = { actTotalBnb30s: 0.6, actTraders: 2 };
   const BURST = { actTotalBnb30s: 0.3, actTraders: 3, burstStallMs: 45000, burstWaveSec: 4, burstWaveBuyBnb: 0.35, burstWaveBuyN: 3, burstWaveSellBnb: 0 };
-  check('H1 版本 PT99（T244 立 PT53 / T268 PT93 / T272 PT94 / T273 非尖刺 PT95 / T274 独立化+丢弃 PT96 / T275 下架 PT97 / T279 回补类型立版 PT98 / T280 尚未过火改造 PT99 / T280b 冷寂坑 FP 门治理对齐 PT100）；三类型全下架、排位=全部形状类型之后（首匹配阶梯里形状类型优先认领）', () => {
-    assert.strictEqual(R.POINT_TYPE_VERSION, 'PT100');
+  check('H1 版本 PT101（T244 立 PT53 / T268 PT93 / T272 PT94 / T273 非尖刺 PT95 / T274 独立化+丢弃 PT96 / T275 下架 PT97 / T279 回补类型立版 PT98 / T280 尚未过火改造 PT99 / T280b 冷寂坑 FP 门治理对齐 PT100 / T280c 冷寂坑买前断流段 PT101）；三类型全下架、排位=全部形状类型之后（首匹配阶梯里形状类型优先认领）', () => {
+    assert.strictEqual(R.POINT_TYPE_VERSION, 'PT101');
     assert.deepStrictEqual(IDS.slice(-5), [...ACT, 'unfired_low_activity', 'normal']);
     for (const id of ACT) assert.strictEqual(R.POINT_TYPES.find((t) => t.id === id).active, false, `${id} T275 起下架`);
     assert.ok(IDS.indexOf('activity_high') > IDS.indexOf('market_maker_rhythm_pit'), '须排在做市节奏之后');

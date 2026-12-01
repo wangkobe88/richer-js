@@ -53,7 +53,7 @@ console.log('A. 注册表条目与激活表');
     check('A1 类型在场、排位=阶梯首位（启用时首匹配认领）、版本 PT98', () => {
         assert.ok(t, '类型缺失');
         assert.strictEqual(R.POINT_TYPES[0].id, T);
-        assert.strictEqual(R.POINT_TYPE_VERSION, 'PT100');
+        assert.strictEqual(R.POINT_TYPE_VERSION, 'PT101');
         assert.strictEqual(R.POINT_TYPES[R.POINT_TYPES.length - 1].id, 'normal', 'normal 仍须末位');
     });
     check('A2 ★active:false（用户裁定「先把代码落了，但是先不激活」）——缺省有效激活表=未激活', () => {
@@ -84,7 +84,7 @@ console.log('B. 分类真值表');
         assert.strictEqual(r.type, T);
         assert.strictEqual(r.label, R.POINT_TYPES[0].label);
         assert.deepStrictEqual(r.policy, POLICY);
-        assert.strictEqual(r.version, 'PT100');
+        assert.strictEqual(r.version, 'PT101');
         for (const k of ['boughtByPointType', 'quietSpanMs', 'quietSurgeSec', 'anchor15sMaxBuyBnb', 'anchorTickIsBuy']) {
             assert.ok(Object.prototype.hasOwnProperty.call(r.snapshot, k), `快照缺 ${k}`);
         }
