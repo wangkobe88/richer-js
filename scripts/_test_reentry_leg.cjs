@@ -53,7 +53,7 @@ console.log('A. 注册表条目与激活表');
     check('A1 类型在场、排位=阶梯首位（启用时首匹配认领）、版本 PT98', () => {
         assert.ok(t, '类型缺失');
         assert.strictEqual(R.POINT_TYPES[0].id, T);
-        assert.strictEqual(R.POINT_TYPE_VERSION, 'PT106');
+        assert.strictEqual(R.POINT_TYPE_VERSION, 'PT107');
         assert.strictEqual(R.POINT_TYPES[R.POINT_TYPES.length - 1].id, 'normal', 'normal 仍须末位');
     });
     check('A2 ★active:false（用户裁定「先把代码落了，但是先不激活」）——缺省有效激活表=未激活', () => {
@@ -84,7 +84,7 @@ console.log('B. 分类真值表');
         assert.strictEqual(r.type, T);
         assert.strictEqual(r.label, R.POINT_TYPES[0].label);
         assert.deepStrictEqual(r.policy, POLICY);
-        assert.strictEqual(r.version, 'PT106');
+        assert.strictEqual(r.version, 'PT107');
         for (const k of ['boughtByPointType', 'quietSpanMs', 'quietSurgeSec', 'anchor15sMaxBuyBnb', 'anchorTickIsBuy']) {
             assert.ok(Object.prototype.hasOwnProperty.call(r.snapshot, k), `快照缺 ${k}`);
         }
@@ -107,7 +107,7 @@ console.log('B. 分类真值表');
         assert.strictEqual(cls({ boughtByPointType: 'steady_trend_climb' }), false);
     });
     check('B5 首匹配优先：同时满足后面的低活跃度类型形状 → 仍归本类型（阶梯首位）', () => {
-        const fx = { ...REIGN, actTotalBnb30s: 0.1, actTraders: 1, athVsLaunchPct: 27 };
+        const fx = { ...REIGN, actTotalBnb30s: 0.1, actTraders: 1, athVsLaunchPct: 27, tradeCount: 20 };
         assert.strictEqual(R.classifyPointType(fx, R.effectivePointTypeActive(null)).type, 'unfired_low_activity');
         assert.strictEqual(R.classifyPointType(fx, ON).type, T);
     });
