@@ -475,11 +475,11 @@ console.log('\nD. ⓪点位类型通路卡：判据表达式 + 逐子句因子 c
     && h1.includes('分类因子快照（14 键）') && h1.includes('⓪ 类型通路 🧭'));
 
   setReg(full);
-  const h2 = cardPt(ptMeta('activity_high', { actTotalBnb30s: 1.23, actTraders: 18 }, { policy: {} }));
+  const h2 = cardPt(ptMeta('activity_high', { actTotalBnb30s: 1.23, actTraders: 18, max5sRisePct: 21 }, { policy: {} }));
   const seg2 = condSeg(h2);
-  ok('D2 活跃度类型（纯 AND 两子句）：表达式 + 两枚绿 chip',
-    seg2.includes('actTotalBnb30s >= 0.99 AND actTraders >= 4') && seg2.includes(chip(GREEN, 'actTotalBnb30s = 1.23 >= 0.99 ✓'))
-    && seg2.includes(chip(GREEN, 'actTraders = 18.00 >= 4 ✓')) && (seg2.match(/<code class="px-1\.5/g) || []).length === 2);
+  ok('D2 活跃度类型（纯 AND 三子句，T273 起含非尖刺上界）：表达式 + 三枚绿 chip',
+    seg2.includes('actTotalBnb30s >= 0.99 AND actTraders >= 4 AND max5sRisePct <= 29.9') && seg2.includes(chip(GREEN, 'actTotalBnb30s = 1.23 >= 0.99 ✓'))
+    && seg2.includes(chip(GREEN, 'actTraders = 18.00 >= 4 ✓')) && seg2.includes(chip(GREEN, 'max5sRisePct = 21.00 <= 29.9 ✓')) && (seg2.match(/<code class="px-1\.5/g) || []).length === 3);
 
   setReg(full);
   const h3 = cardPt(ptMeta('normal', {}));
