@@ -4160,3 +4160,18 @@ TPA 门分布：集合窗 assessed 523 / hit 484（全 low_score；ratio 臂 482
 ## T279 再点火回补腿（未激活）：买过并清仓的票安静 ≥60s 后再点火时回补一次 + 全史急跌窗因子 max10sDropPct + FA preFilter 区间并集事故（2026-12-01 用户裁定「这一臂先把代码落了，但是先不激活（ROI 不到 15% 且收益聚焦，我觉得风险略高，之后再优化一轮再说吧）」；注册表 PT97 → PT98，主包定义加 P21 未激活腿，未发版）
 
 （占号——本节正文随文档同步提交补齐：研究全链 / 三条形态门 / 现状对拍 / preFilter 并集事故两轮定位 / 工件清单。）
+
+## T280 activity_low 名实相符改造：分类判据加「尚未过火」ATH<80% + 改名 unfired_low_activity + 类型内关闭 FP act_low 臂（2026-12-01 用户裁定「那也就是说，除了未火过的 activity_low point type，其它的都会被拦截？那何苦不把 ATH<80% 作为 point Type 的触发条件呢，把 point type 由 低活跃度 改为 尚未过火的低活跃度票，然后把低活跃度的因子门在这个臂里头关闭。否则也太别扭了」+「activity_low 名字也改一下哈」；commit 本节所在提交，注册表 PT98 → PT99）
+
+**治理动机（名实相符）**：改造前 activity_low 分类（act30<0.49 或 traders<2 ∧ 非 burst）下 FP act_low 臂仍激活，能否成交取决于 **T205 阶段前提（ATH<80% 让位）这条隐藏条件**——同分类的票「未火过成交 / 火过被拒」。实证：T276 三窗低活跃度桶 68 票成交里 59 张未火过（中位 ATH=27%，Σ+2.34 B）、9 张火过靠其它豁免零星通过（Σ+0.14 B）；反事实「下雨了」（ATH=99% 火过）五次 fire 分类同为 activity_low、全部被 act_low 拒（`838c8a9e`）。分类标签与门行为脱节=「太别扭」。
+
+**改造三件**：
+1. **分类判据加 `athVsLaunchPct < 80`**——与 T205 isColdStage 同线（`ACT_STAGE_HOT_MIN_ATH_VS_PCT=80`，act-stage.js 单一真相源 require 进注册表）；ATH null=无证据不冒充未过火 → 落 normal 丢弃（不写 IS NULL 臂，与 T272 两键同纪律）；恰线 80 → normal（严格小于）。
+2. **改名**：id `activity_low` → **`unfired_low_activity`**；label「低活跃度低价票：成交稀疏、未达中活跃度线（也非 burst 涌入）」→「**尚未过火的低活跃度票：成交稀疏、发行以来从未大涨（也非 burst 涌入）**」。⚠旧实验 config 激活表里的 `'activity_low'` 键自 PT99 起为未知键=启动防线 fail-fast 拒启（存量 completed 实验不重启不受影响；克隆复现须用新 id）。
+3. **policy 加 `factorCheckArmExempt: ['act_low']`**（独舞臂豁免同款机制）——类型内关闭 act_low 臂：分类已声明「尚未过火」，act_low 拦截对该形状重复且矛盾。对未火过票行为零变化（T205 本就让位）=纯语义收口；其余 FP 臂（pvp/对倒族/famous 等）与 AF/cheat/BP 照走。
+
+**影响面**：火过又冷的票（ATH≥80 ∧ act30<0.49）不再归本类型 → 落 normal 丢弃——它们原本也买不进（act_low 拦），**成交面零变化、信号统计从拒行变丢弃行**；火过又冷的坑由冷寂坑臂接（判据 athVsLaunchPct 40~100 覆盖）。前端 POINT_TYPE_SHORT 键同步（`unfired_low_activity: '未火低活'`）。
+
+**单测**：`_test_point_type_router` 123/123（A2 出带夹具改期望 normal / H1 版本 PT99 / H5 夹具补 ATH + **H5b 新断言**〔未过火线单一真相源 / 火过 99→normal / 恰线 80→normal / null→normal / 79.9→low / policy 豁免断言〕/ H7·H14·I3·I5·I6·I9·I11·I12 夹具补 ATH 维度 / I2 policy 断言重写 / I9 加 ATH 缺席→normal 第三线纪律 / I13 八键）；`_test_reentry_leg` 23/23（id 改名+PT99+B5 夹具补 ATH）；`_test_weak_zhuang_system` 27/27（PT99）；strategy_pack 91 / point_types_picker 41 / sell_point_type_router 102 / clone_experiment 93 / factor_gate_categories 120 全绿。行为五例验证：未火过 27→low、火过 99→normal、null→normal、恰线 80→normal、79.9→low。
+
+**余留**：① 182 主树仍在 e28407d2（PT94）——T272~T280 全部注册表变更待快进；② 新建实验 `--point-types` 清单须写 `unfired_low_activity`（旧清单里的 activity_low 会拒启）；③ 三窗重测（PT99 口径：低活跃度桶 68→59 票、9 张火过票落丢弃）待用户指示是否重跑。
