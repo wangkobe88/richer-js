@@ -46,6 +46,7 @@ const GOLDEN = {
 };
 const PARTIAL = { ...GOLDEN, athVsLaunchPct: 120 }; // ATH 出带（>100）
 
+const ALL_ON_H = Object.fromEntries(['famous_holder_cold_pit','strongbacker_solo_dance','famous_conviction_pit','famous_participation_pit','suspected_weak_zhuang','steady_trend_climb','slow_develop_early','market_maker_rhythm_pit','activity_high','activity_mid','activity_burst','activity_low','normal'].map(id => [id, true]));
 console.log('A. classifyPointType 分类');
   // T272 起：GOLDEN / PARTIAL 夹具的买前 30s 成交额 0.174（A2l3 0.41）未达中活跃度线——「不命中被测形状类型」
   // 的落点是 activity_low（此前是 normal 兜底）；活跃度两键都缺席的夹具仍落 normal。期望值按夹具活跃度取，断言保持精确落点。
@@ -290,7 +291,7 @@ console.log('E. T236 slow_develop_early（缓慢发育潜力币早期点位，ac
   check('E6 激活参数机制：全类型带 active 布尔字段；slow_develop_early 与 famous_participation_pit 未激活（PT72 用户裁定），其余全 true', () => {
     const { POINT_TYPES } = require(path.join(ROOT, 'src/market-analysis/point-type-router.js'));
     const ids = new Set();
-    const inactive = ['slow_develop_early', 'famous_participation_pit'];
+    const inactive = ['slow_develop_early', 'famous_participation_pit', 'activity_high', 'activity_mid', 'activity_burst'];
     for (const t of POINT_TYPES) {
       assert.ok(!ids.has(t.id), `类型 id 重复 ${t.id}`);
       ids.add(t.id);
@@ -574,7 +575,7 @@ console.log('G. T242 实验级点位类型激活（2026-11-26 用户指令「将
     throwsWith(() => assertLegPointTypeBindings([{ priority: 19, pointType: 'steady_trend_climb' }], false), '未启用 modules.pointType');
   });
   check('G12 注册表自洽：注册表缺省下全部类型激活除 slow_develop_early 与 famous_participation_pit（PT72）；normal 末位', () => {
-    assert.deepStrictEqual(IDS.filter((id) => !registryDefault[id]), ['famous_participation_pit', 'slow_develop_early']);
+    assert.deepStrictEqual(IDS.filter((id) => !registryDefault[id]), ['famous_participation_pit', 'slow_develop_early', 'activity_high', 'activity_mid', 'activity_burst']);
     assert.strictEqual(IDS[IDS.length - 1], 'normal');
   });
   check('G13 源码锁：引擎三处消费（_resolveStrategyPack 解析+绑定防线 / _buildStrategyConfig 过滤 / _classifyPointType 传表）', () => {
@@ -600,10 +601,10 @@ console.log('H. T244 活跃度三类型（2026-11-26 用户指令「之前的 no
   const HIGH = { actTotalBnb30s: 1.2, actTraders: 5, max5sRisePct: 20 }; // T273 起 high 判据要求非尖刺
   const MID = { actTotalBnb30s: 0.6, actTraders: 2 };
   const BURST = { actTotalBnb30s: 0.3, actTraders: 3, burstStallMs: 45000, burstWaveSec: 4, burstWaveBuyBnb: 0.35, burstWaveBuyN: 3, burstWaveSellBnb: 0 };
-  check('H1 版本 PT96（T244 立 PT53 / T268 PT93 / T272 PT94 / T273 非尖刺 PT95 / T274 独立化+丢弃 PT96）；三类型全激活、排位=全部形状类型之后（首匹配阶梯里形状类型优先认领）', () => {
-    assert.strictEqual(R.POINT_TYPE_VERSION, 'PT96');
+  check('H1 版本 PT97（T244 立 PT53 / T268 PT93 / T272 PT94 / T273 非尖刺 PT95 / T274 独立化+丢弃 PT96）；三类型全激活、排位=全部形状类型之后（首匹配阶梯里形状类型优先认领）', () => {
+    assert.strictEqual(R.POINT_TYPE_VERSION, 'PT97');
     assert.deepStrictEqual(IDS.slice(-5), [...ACT, 'activity_low', 'normal']);
-    for (const id of ACT) assert.strictEqual(R.POINT_TYPES.find((t) => t.id === id).active, true, `${id} 须激活`);
+    for (const id of ACT) assert.strictEqual(R.POINT_TYPES.find((t) => t.id === id).active, false, `${id} T275 起下架`);
     assert.ok(IDS.indexOf('activity_high') > IDS.indexOf('market_maker_rhythm_pit'), '须排在做市节奏之后');
   });
   check('H2 三类型 policy：high/mid/normal 全 = {}；burst=T254 差集撤 act_low + AF 直通（用户裁定「burst 豁免 act_low 门的」）', () => {
@@ -612,27 +613,27 @@ console.log('H. T244 活跃度三类型（2026-11-26 用户指令「之前的 no
       { factorCheckArmExempt: ['act_low'], actFront: 'pass' }, 'activity_burst policy');
   });
   check('H3 高/中/burst 各自命中 + 标签以用户命名打头（T273 起 high=非尖刺）', () => {
-    assert.strictEqual(classifyPointType(HIGH).type, 'activity_high');
-    assert.ok(classifyPointType(HIGH).label.startsWith('高活跃度非尖刺低价票'));
-    assert.strictEqual(classifyPointType(MID).type, 'activity_mid');
-    assert.ok(classifyPointType(MID).label.startsWith('中活跃度低价票'));
-    assert.strictEqual(classifyPointType(BURST).type, 'activity_burst');
-    assert.ok(classifyPointType(BURST).label.startsWith('burst 涌入低价票'));
+    assert.strictEqual(classifyPointType(HIGH, ALL_ON_H).type, 'activity_high');
+    assert.ok(classifyPointType(HIGH, ALL_ON_H).label.startsWith('高活跃度非尖刺低价票'));
+    assert.strictEqual(classifyPointType(MID, ALL_ON_H).type, 'activity_mid');
+    assert.ok(classifyPointType(MID, ALL_ON_H).label.startsWith('中活跃度低价票'));
+    assert.strictEqual(classifyPointType(BURST, ALL_ON_H).type, 'activity_burst');
+    assert.ok(classifyPointType(BURST, ALL_ON_H).label.startsWith('burst 涌入低价票'));
   });
   check('H4 高线边界：T30 恰 0.99 ∧ 交易者恰 4 ∧ m5s ≤29.9 → 高；T30 0.989 → 中；交易者 3 → 中；m5s 30 → normal；m5s 缺席 → normal（T273 非尖刺 + T274 mid 上界/丢弃）', () => {
-    assert.strictEqual(classifyPointType({ actTotalBnb30s: 0.99, actTraders: 4, max5sRisePct: 29.9 }).type, 'activity_high');
-    assert.strictEqual(classifyPointType({ actTotalBnb30s: 0.989, actTraders: 9 }).type, 'activity_mid');
-    assert.strictEqual(classifyPointType({ actTotalBnb30s: 5, actTraders: 3 }).type, 'normal', 'T274 起 mid 有显式上界 <0.99——高档吞吐低钱包票不被 mid 捕捉（丢弃）');
-    assert.strictEqual(classifyPointType({ actTotalBnb30s: 1.2, actTraders: 5 }).type, 'normal', 'T274 起 m5s 缺席=null → normal（丢弃）');
-    assert.strictEqual(classifyPointType({ actTotalBnb30s: 1.2, actTraders: 5, max5sRisePct: 30 }).type, 'normal', 'm5s 恰出线 30 → normal（T274 丢弃）');
+    assert.strictEqual(classifyPointType({ actTotalBnb30s: 0.99, actTraders: 4, max5sRisePct: 29.9 }, ALL_ON_H).type, 'activity_high');
+    assert.strictEqual(classifyPointType({ actTotalBnb30s: 0.989, actTraders: 9 }, ALL_ON_H).type, 'activity_mid');
+    assert.strictEqual(classifyPointType({ actTotalBnb30s: 5, actTraders: 3 }, ALL_ON_H).type, 'normal', 'T274 起 mid 有显式上界 <0.99——高档吞吐低钱包票不被 mid 捕捉（丢弃）');
+    assert.strictEqual(classifyPointType({ actTotalBnb30s: 1.2, actTraders: 5 }, ALL_ON_H).type, 'normal', 'T274 起 m5s 缺席=null → normal（丢弃）');
+    assert.strictEqual(classifyPointType({ actTotalBnb30s: 1.2, actTraders: 5, max5sRisePct: 30 }, ALL_ON_H).type, 'normal', 'm5s 恰出线 30 → normal（T274 丢弃）');
   });
   check('H5 中线边界：T30 恰 0.49 ∧ 交易者恰 2 → 中；T30 0.489 → activity_low；交易者 1 → activity_low（T272 起低活跃度立成类型，此前落 normal）', () => {
-    assert.strictEqual(classifyPointType({ actTotalBnb30s: 0.49, actTraders: 2 }).type, 'activity_mid');
-    assert.strictEqual(classifyPointType({ actTotalBnb30s: 0.489, actTraders: 9 }).type, 'activity_low');
-    assert.strictEqual(classifyPointType({ actTotalBnb30s: 3, actTraders: 1 }).type, 'activity_low');
+    assert.strictEqual(classifyPointType({ actTotalBnb30s: 0.49, actTraders: 2 }, ALL_ON_H).type, 'activity_mid');
+    assert.strictEqual(classifyPointType({ actTotalBnb30s: 0.489, actTraders: 9 }, ALL_ON_H).type, 'activity_low');
+    assert.strictEqual(classifyPointType({ actTotalBnb30s: 3, actTraders: 1 }, ALL_ON_H).type, 'activity_low');
   });
   check('H6 burst 五腿边界（恰值过线、线外一档不中）：stall 30000/29999 · sec 30/30.1 · buy 0.29/0.289 · 笔数 3/2 · 卖 0.048/0.049', () => {
-    const ok = (o) => classifyPointType({ ...BURST, ...o }).type === 'activity_burst';
+    const ok = (o) => classifyPointType({ ...BURST, ...o }, ALL_ON_H).type === 'activity_burst';
     assert.deepStrictEqual([
       ok({ burstStallMs: 30000 }), ok({ burstStallMs: 29999 }),
       ok({ burstWaveSec: 30 }), ok({ burstWaveSec: 30.1 }),
@@ -643,59 +644,59 @@ console.log('H. T244 活跃度三类型（2026-11-26 用户指令「之前的 no
   });
   check('H7 burst 键缺席/null → 不冒充 burst 命中；落 activity_low（T272：burst 键缺席=「非 burst」的 IS NULL 臂放行 ∧ 低活跃度两臂成立；此前落 normal）', () => {
     for (const k of ['burstStallMs', 'burstWaveSec', 'burstWaveBuyBnb', 'burstWaveBuyN', 'burstWaveSellBnb']) {
-      assert.strictEqual(classifyPointType({ ...BURST, [k]: null }).type, 'activity_low', `${k} null`);
+      assert.strictEqual(classifyPointType({ ...BURST, [k]: null }, ALL_ON_H).type, 'activity_low', `${k} null`);
     }
-    assert.strictEqual(classifyPointType({ actTotalBnb30s: 0.3, actTraders: 3 }).type, 'activity_low');
+    assert.strictEqual(classifyPointType({ actTotalBnb30s: 0.3, actTraders: 3 }, ALL_ON_H).type, 'activity_low');
   });
   check('H8 排序 高→中→burst：吞吐达高线的强 burst 归高、达中线归中（Jev high|burst→high_skip / mid|burst→mid_full 同理）；T273 起 high 还须非尖刺——高吞吐+尖刺+burst 形状 → burst（mid 上界不再拦截；burst 优先级捕获=policy 变化面）', () => {
-    assert.strictEqual(classifyPointType({ ...BURST, actTotalBnb30s: 1.3, actTraders: 6, max5sRisePct: 20 }).type, 'activity_high');
-    assert.strictEqual(classifyPointType({ ...BURST, actTotalBnb30s: 0.7 }).type, 'activity_mid');
-    assert.strictEqual(classifyPointType({ ...BURST, actTotalBnb30s: 1.3, actTraders: 6, max5sRisePct: 99 }).type, 'activity_burst', '高吞吐+尖刺 99 + burst 形状 → burst（优先级捕获；policy 变化=act_low 豁免+AF 直通）');
-    assert.strictEqual(classifyPointType({ ...BURST, actTotalBnb30s: 1.3, actTraders: 6 }).type, 'activity_burst', '同上（m5s 缺席）→ burst');
+    assert.strictEqual(classifyPointType({ ...BURST, actTotalBnb30s: 1.3, actTraders: 6, max5sRisePct: 20 }, ALL_ON_H).type, 'activity_high');
+    assert.strictEqual(classifyPointType({ ...BURST, actTotalBnb30s: 0.7 }, ALL_ON_H).type, 'activity_mid');
+    assert.strictEqual(classifyPointType({ ...BURST, actTotalBnb30s: 1.3, actTraders: 6, max5sRisePct: 99 }, ALL_ON_H).type, 'activity_burst', '高吞吐+尖刺 99 + burst 形状 → burst（优先级捕获；policy 变化=act_low 豁免+AF 直通）');
+    assert.strictEqual(classifyPointType({ ...BURST, actTotalBnb30s: 1.3, actTraders: 6 }, ALL_ON_H).type, 'activity_burst', '同上（m5s 缺席）→ burst');
   });
   check('H9 形状类型优先：同一因子表同时满足做市节奏 / 持续趋势形状 → 归形状类型，不被活跃度桶抢走', () => {
     // v3 条件：mcapFP≥40 ∧ curVs≤200 ∧ (athVs<400 ∨ chg30>20) ∧ (mcapFP≥50 ∨ chg30≥40) ∧ act30s≤40
     const MM = { tokenAgeSec: 30, actTotalBnb: 0.2, tradesPerSecSinceLaunch: 2, blockGapLe1Pct64: 90, mcapFromPeakPct: 55, currentVsLaunchPct: 150, athVsLaunchPct: 200, chg30Pct: 50, chg10Pct: 10, chg5Pct: -5, chg3Pct: 0, chg60Pct: 20, chg300Pct: 30, actTotalBnb30s: 2, actTraders: 8, actNewTraders: 20, tradesNetBuyRatioShortWin: -50, gmgnProfiledBuyerPct: 50, ...BURST };
-    assert.strictEqual(classifyPointType(MM).type, 'market_maker_rhythm_pit');
+    assert.strictEqual(classifyPointType(MM, ALL_ON_H).type, 'market_maker_rhythm_pit');
     // v5 深坑冷却豁免臂：mcapFP≥50 时 gapLe1 75-84 也命中
     const MM2 = { ...MM, blockGapLe1Pct64: 78 };
-    assert.strictEqual(classifyPointType(MM2).type, 'market_maker_rhythm_pit');
+    assert.strictEqual(classifyPointType(MM2, ALL_ON_H).type, 'market_maker_rhythm_pit');
     // 浅坑票 78 不豁免（mcapFP 55 改 45）
     const MM3 = { ...MM, blockGapLe1Pct64: 78, mcapFromPeakPct: 45 };
-    assert.notStrictEqual(classifyPointType(MM3).type, 'market_maker_rhythm_pit');
+    assert.notStrictEqual(classifyPointType(MM3, ALL_ON_H).type, 'market_maker_rhythm_pit');
     // PT63 v9 回滚反证锁：chg3Pct 秒级暴跌地板已撤（bt-v318 A/B 否决——切 22 票含
     // 7 正 −2.36 vs 15 负只省 +0.90，深坑票 chg3 回正时龄窗/节奏键已衰减永久错过），
     // chg3 极端负值不得影响 MM 分类；「买入前 block 涨跌」rbd 地板同轮扫描否决不入条件
     const MM4 = { ...MM, chg3Pct: -20 };
-    assert.strictEqual(classifyPointType(MM4).type, 'market_maker_rhythm_pit');
+    assert.strictEqual(classifyPointType(MM4, ALL_ON_H).type, 'market_maker_rhythm_pit');
     const MM5 = { ...MM, recentBlockDropPct: 63.4 };
-    assert.strictEqual(classifyPointType(MM5).type, 'market_maker_rhythm_pit');
+    assert.strictEqual(classifyPointType(MM5, ALL_ON_H).type, 'market_maker_rhythm_pit');
     // PT64 v10 curVs 下界 50：离发行价太近的坑不做（fire 点扫描正票中位 102 vs 负票 58，
     // curVs<50 切 21 票净 +0.70）；50 恰在线上通过、49 出线回落、null fail-closed
     const MM6 = { ...MM, currentVsLaunchPct: 50 };
-    assert.strictEqual(classifyPointType(MM6).type, 'market_maker_rhythm_pit');
+    assert.strictEqual(classifyPointType(MM6, ALL_ON_H).type, 'market_maker_rhythm_pit');
     const MM7 = { ...MM, currentVsLaunchPct: 49 };
-    assert.notStrictEqual(classifyPointType(MM7).type, 'market_maker_rhythm_pit');
+    assert.notStrictEqual(classifyPointType(MM7, ALL_ON_H).type, 'market_maker_rhythm_pit');
     const MM8 = { ...MM, currentVsLaunchPct: null };
-    assert.notStrictEqual(classifyPointType(MM8).type, 'market_maker_rhythm_pit');
+    assert.notStrictEqual(classifyPointType(MM8, ALL_ON_H).type, 'market_maker_rhythm_pit');
     // PT66 v11 回滚反证锁（bt-v320 A/B 否决：DYOR +0.962 fire 点 actNewTraders=14
     // 被 15 线切掉永不回，净 −0.145）：actNewTraders 极端值不得影响 MM 分类
     const MM9 = { ...MM, actNewTraders: 14 };
-    assert.strictEqual(classifyPointType(MM9).type, 'market_maker_rhythm_pit');
+    assert.strictEqual(classifyPointType(MM9, ALL_ON_H).type, 'market_maker_rhythm_pit');
     // PT68 v12 回滚反证锁（bt-v321 A/B 否决：DYOR 又被切——引擎 fire 时刻 shortWin
     // 51.07 vs 重放 23.98，净买环到达序尾 20 笔快变量 fire 点重放无法对齐引擎）：
     // shortWin 极端值不得影响 MM 分类
     const MM10 = { ...MM, tradesNetBuyRatioShortWin: 100 };
-    assert.strictEqual(classifyPointType(MM10).type, 'market_maker_rhythm_pit');
+    assert.strictEqual(classifyPointType(MM10, ALL_ON_H).type, 'market_maker_rhythm_pit');
     const MM11 = { ...MM, tradesNetBuyRatioShortWin: null };
-    assert.strictEqual(classifyPointType(MM11).type, 'market_maker_rhythm_pit');
+    assert.strictEqual(classifyPointType(MM11, ALL_ON_H).type, 'market_maker_rhythm_pit');
     // PT69 v13 GMGN 散户包场保护臂（≤80 ∨ IS NULL）：80 恰过 / 81 出线 / null 放行
     const MM12 = { ...MM, gmgnProfiledBuyerPct: 80 };
-    assert.strictEqual(classifyPointType(MM12).type, 'market_maker_rhythm_pit');
+    assert.strictEqual(classifyPointType(MM12, ALL_ON_H).type, 'market_maker_rhythm_pit');
     const MM13 = { ...MM, gmgnProfiledBuyerPct: 81 };
-    assert.notStrictEqual(classifyPointType(MM13).type, 'market_maker_rhythm_pit');
+    assert.notStrictEqual(classifyPointType(MM13, ALL_ON_H).type, 'market_maker_rhythm_pit');
     const MM14 = { ...MM, gmgnProfiledBuyerPct: null };
-    assert.strictEqual(classifyPointType(MM14).type, 'market_maker_rhythm_pit');
+    assert.strictEqual(classifyPointType(MM14, ALL_ON_H).type, 'market_maker_rhythm_pit');
     // PT73 判据对齐腿条件：夹具补全 p19 腿全部键（同 F 段 TREND）
     const TR = {
       tokenAgeSec: 120, currentVsLaunchPct: 55, priceMa60SlopePct: 20, actTotalBnb30s: 1.0, actTotalBnb: 0.2, athVsFloorPct: 100, actTraders: 6,
@@ -705,12 +706,12 @@ console.log('H. T244 活跃度三类型（2026-11-26 用户指令「之前的 no
       maxBlockBuyCircPct: 5, tradesRouterPct: 40, freshWalletHoldPct: 30,
       riseLegSec: 40, chg5Pct: 3, surgeStartSec: 40, tradedBlkConcPct: 20, tradedBlkChg5Pct: 10, famousFollowSlotMaxWallets: 3, gmgnRouterBuySharePct: 50, riseConcentrationPct: 30, riseConcentrationPct: 30, gmgnRouterBuySharePct: 50, famousFollowSlotMaxWallets: 3, tradedBlkChg5Pct: 10, tradedBlkConcPct: 20,
     };
-    assert.strictEqual(classifyPointType(TR).type, 'steady_trend_climb');
+    assert.strictEqual(classifyPointType(TR, ALL_ON_H).type, 'steady_trend_climb');
   });
   check('H10 分类因子快照只带本类型条件引用键（信号页类型卡直读）', () => {
-    assert.deepStrictEqual(Object.keys(classifyPointType(HIGH).snapshot), ['actTotalBnb30s', 'actTraders', 'max5sRisePct']);
-    assert.deepStrictEqual(Object.keys(classifyPointType(MID).snapshot), ['actTotalBnb30s', 'actTraders']);
-    assert.deepStrictEqual(Object.keys(classifyPointType(BURST).snapshot), ['burstStallMs', 'burstWaveSec', 'burstWaveBuyBnb', 'burstWaveBuyN', 'burstWaveSellBnb']);
+    assert.deepStrictEqual(Object.keys(classifyPointType(HIGH, ALL_ON_H).snapshot), ['actTotalBnb30s', 'actTraders', 'max5sRisePct']);
+    assert.deepStrictEqual(Object.keys(classifyPointType(MID, ALL_ON_H).snapshot), ['actTotalBnb30s', 'actTraders']);
+    assert.deepStrictEqual(Object.keys(classifyPointType(BURST, ALL_ON_H).snapshot), ['burstStallMs', 'burstWaveSec', 'burstWaveBuyBnb', 'burstWaveBuyN', 'burstWaveSellBnb']);
   });
   check('H11 normal 标签如实=未归入任何类型（丢弃不交易）（T274 起 normal 兜底语义从全门照走改为丢弃）', () => assert.strictEqual(R.POINT_TYPES.find((t) => t.id === 'normal').label, '未归入任何类型（丢弃不交易）'));
   check('H12 实验级激活开关同样管三类型：只激活 normal 时原高/中/burst 形状全落 normal', () => {
@@ -731,7 +732,7 @@ console.log('H. T244 活跃度三类型（2026-11-26 用户指令「之前的 no
     let claimed = 0, onShape = 0;
     for (let i = 0; i < 2000; i++) {
       const fx = { actTotalBnb30s: (i * 37 % 200) / 100, actTraders: i * 7 % 12, burstStallMs: (i % 3) * 45000, burstWaveSec: (i * 13 % 60) / 2, burstWaveBuyBnb: (i * 11 % 80) / 100, burstWaveBuyN: i % 6, burstWaveSellBnb: (i % 4) * 0.02, tokenAgeSec: (i * 17 % 900) + 3 };
-      const r = classifyPointType(fx);
+      const r = classifyPointType(fx, ALL_ON_H);
       const isAct = ACT.includes(r.type);
       const anyShape = shapeAst.some((ast) => { try { return ev.evaluate(ast, fx) === true; } catch (e) { return false; } });
       const anyAct = activityAst.some((ast) => { try { return ev.evaluate(ast, fx) === true; } catch (e) { return false; } });
@@ -764,17 +765,17 @@ console.log('I. T272 低活跃度类型 activity_low（2026-12-01 用户指令�
     assert.deepStrictEqual(byId('activity_low').policy, byId('normal').policy);
   });
   check('I3 判据=中活跃度线的未达线两臂 OR：边界 0.489/0.49、钱包 1/2；OR 关系（成交额够线但钱包 1 → 低；钱包够但成交额 0.489 → 低；两键都达线 → 不进低活跃度）', () => {
-    assert.strictEqual(classifyPointType({ actTotalBnb30s: 0.489, actTraders: 9 }).type, 'activity_low');
-    assert.strictEqual(classifyPointType({ actTotalBnb30s: 3, actTraders: 1 }).type, 'activity_low');
-    assert.strictEqual(classifyPointType({ actTotalBnb30s: 0.49, actTraders: 2 }).type, 'activity_mid');
-    assert.strictEqual(classifyPointType({ actTotalBnb30s: 0.1, actTraders: 0 }).type, 'activity_low');
+    assert.strictEqual(classifyPointType({ actTotalBnb30s: 0.489, actTraders: 9 }, ALL_ON_H).type, 'activity_low');
+    assert.strictEqual(classifyPointType({ actTotalBnb30s: 3, actTraders: 1 }, ALL_ON_H).type, 'activity_low');
+    assert.strictEqual(classifyPointType({ actTotalBnb30s: 0.49, actTraders: 2 }, ALL_ON_H).type, 'activity_mid');
+    assert.strictEqual(classifyPointType({ actTotalBnb30s: 0.1, actTraders: 0 }, ALL_ON_H).type, 'activity_low');
   });
   check('I4 ★显式排除 burst：burst 五键全满足 ∧ 低活跃度——burst 启用时归 activity_burst；burst **停用时落 normal 兜底、不进 activity_low**（不靠排位；用户裁定「任何一类都在未来都有可能下掉或者不激活」）', () => {
-    assert.strictEqual(classifyPointType(BURST).type, 'activity_burst');
-    assert.strictEqual(classifyPointType(BURST, { ...Object.fromEntries(IDS.map((id) => [id, true])), activity_burst: false }).type, 'normal');
+    assert.strictEqual(classifyPointType(BURST, ALL_ON_H).type, 'activity_burst');
+    assert.strictEqual(classifyPointType(BURST, { ...Object.fromEntries(IDS.map((id) => [id, true])), activity_burst: false }, ALL_ON_H).type, 'normal');
     // 恰在线上的 burst 形状（H6 五腿边界全过）同样被显式排除
     const EDGE = { actTotalBnb30s: 0.3, actTraders: 3, burstStallMs: 30000, burstWaveSec: 30, burstWaveBuyBnb: 0.29, burstWaveBuyN: 3, burstWaveSellBnb: 0.048 };
-    assert.strictEqual(classifyPointType(EDGE).type, 'activity_burst');
+    assert.strictEqual(classifyPointType(EDGE, ALL_ON_H).type, 'activity_burst');
     assert.strictEqual(classifyPointType(EDGE, { activity_burst: false }).type, 'normal');
   });
   check('I5 非 burst ∧ 低活跃度 → activity_low：burst 五键任一键不满足（含恰出线一档）或缺席/null（补集逐子句取补 + IS NULL 臂）', () => {
@@ -785,9 +786,9 @@ console.log('I. T272 低活跃度类型 activity_low（2026-12-01 用户指令�
     for (const o of out) {
       const fx = { ...BURST, ...o };
       for (const k of Object.keys(o)) if (o[k] === undefined) delete fx[k];
-      assert.strictEqual(classifyPointType(fx).type, 'activity_low', `${JSON.stringify(o)} 应落 activity_low`);
+      assert.strictEqual(classifyPointType(fx, ALL_ON_H).type, 'activity_low', `${JSON.stringify(o)} 应落 activity_low`);
     }
-    assert.strictEqual(classifyPointType({ actTotalBnb30s: 0.3, actTraders: 3 }).type, 'activity_low');
+    assert.strictEqual(classifyPointType({ actTotalBnb30s: 0.3, actTraders: 3 }, ALL_ON_H).type, 'activity_low');
   });
   check('I6 ★事故现场反证：五个 IS NULL 臂缺一不可——事故现场=其余四键都满足 burst 正向条件、只缺这一个键 ∧ 低活跃度（=没被 burst 类型认领的 burst 形状票）：完整补集判「非 burst」→ 落 activity_low；去掉该键的 IS NULL 臂 → 空值比较恒 false、补集整体为假 → 票被挡在低活跃度之外（求值器语义；T271 断流卖腿补集同款教训）', () => {
     for (const k of BURST_KEYS) {
@@ -796,7 +797,7 @@ console.log('I. T272 低活跃度类型 activity_low（2026-12-01 用户指令�
       const fx = { actTotalBnb30s: 0.3, actTraders: 3 };
       for (const j of BURST_KEYS) if (j !== k) fx[j] = BURST[j];
       assert.strictEqual(ev.evaluate(`(${R.NOT_BURST_CONDITION})`, fx), true, `${k}: 完整补集=非 burst`);
-      assert.strictEqual(classifyPointType(fx).type, 'activity_low', `${k}: 完整补集下落 activity_low`);
+      assert.strictEqual(classifyPointType(fx, ALL_ON_H).type, 'activity_low', `${k}: 完整补集下落 activity_low`);
       assert.strictEqual(ev.evaluate(`(${dropped})`, fx), false, `${k}: 去掉 IS NULL 臂 → 非 burst 判为假（票被挡在低活跃度之外）`);
     }
   });
@@ -814,7 +815,7 @@ console.log('I. T272 低活跃度类型 activity_low（2026-12-01 用户指令�
         if (hit.activity_low) { assert.strictEqual(hit.activity_burst, false); assert.strictEqual(hit.activity_mid, false); }
         if (hit.activity_high) assert.strictEqual(hit.activity_mid, true);
         const want = hit.activity_high ? 'activity_high' : hit.activity_mid ? 'activity_mid' : hit.activity_burst ? 'activity_burst' : hit.activity_low ? 'activity_low' : 'normal';
-        assert.strictEqual(classifyPointType(fx).type, want, `分类 ${JSON.stringify(fx)}`);
+        assert.strictEqual(classifyPointType(fx, ALL_ON_H).type, want, `分类 ${JSON.stringify(fx)}`);
         return;
       }
       const k = keys[i];
@@ -838,10 +839,10 @@ console.log('I. T272 低活跃度类型 activity_low（2026-12-01 用户指令�
     assert.ok(byId('activity_low').condition.startsWith(`(actTotalBnb30s < ${R.ACTIVITY_LINES.midBnb} OR actTraders < ${R.ACTIVITY_LINES.midTraders}) AND (`));
   });
   check('I9 低活跃度两键不写 IS NULL 臂：两键都缺席 → normal 兜底（宁走兜底不误配）；只有一键在场且未达线 → 低活跃度', () => {
-    assert.strictEqual(classifyPointType({ burstStallMs: 45000 }).type, 'normal');
-    assert.strictEqual(classifyPointType({ actTraders: 5 }).type, 'normal');
-    assert.strictEqual(classifyPointType({ actTraders: 1 }).type, 'activity_low');
-    assert.strictEqual(classifyPointType({ actTotalBnb30s: 0.3 }).type, 'activity_low');
+    assert.strictEqual(classifyPointType({ burstStallMs: 45000 }, ALL_ON_H).type, 'normal');
+    assert.strictEqual(classifyPointType({ actTraders: 5 }, ALL_ON_H).type, 'normal');
+    assert.strictEqual(classifyPointType({ actTraders: 1 }, ALL_ON_H).type, 'activity_low');
+    assert.strictEqual(classifyPointType({ actTotalBnb30s: 0.3 }, ALL_ON_H).type, 'activity_low');
   });
   check('I10 实验级激活开关同样管 activity_low：只激活 normal 时低活跃度形状落 normal；显式停用 activity_low 时落 normal', () => {
     const onlyNormal = Object.fromEntries(IDS.map((id) => [id, id === 'normal']));
@@ -849,10 +850,10 @@ console.log('I. T272 低活跃度类型 activity_low（2026-12-01 用户指令�
     assert.strictEqual(classifyPointType({ actTotalBnb30s: 0.3, actTraders: 3 }, { activity_low: false }).type, 'normal');
   });
   check('I11 分类快照=条件引用键 ∩ 因子表已有的键（两活跃度键 + burst 五键，按条件出现序；因子表缺的键不进快照）；标签以「低活跃度低价票」打头', () => {
-    const full = classifyPointType({ actTotalBnb30s: 0.3, actTraders: 3, burstStallMs: 45000, burstWaveSec: 60, burstWaveBuyBnb: 0.1, burstWaveBuyN: 1, burstWaveSellBnb: 0.2 });
+    const full = classifyPointType({ actTotalBnb30s: 0.3, actTraders: 3, burstStallMs: 45000, burstWaveSec: 60, burstWaveBuyBnb: 0.1, burstWaveBuyN: 1, burstWaveSellBnb: 0.2 }, ALL_ON_H);
     assert.strictEqual(full.type, 'activity_low');
     assert.deepStrictEqual(Object.keys(full.snapshot), ['actTotalBnb30s', 'actTraders', 'burstStallMs', 'burstWaveSec', 'burstWaveBuyBnb', 'burstWaveBuyN', 'burstWaveSellBnb']);
-    const r = classifyPointType({ actTotalBnb30s: 0.3, actTraders: 3, burstStallMs: 45000, burstWaveSec: 60 });
+    const r = classifyPointType({ actTotalBnb30s: 0.3, actTraders: 3, burstStallMs: 45000, burstWaveSec: 60 }, ALL_ON_H);
     assert.strictEqual(r.type, 'activity_low');
     assert.deepStrictEqual(Object.keys(r.snapshot), ['actTotalBnb30s', 'actTraders', 'burstStallMs', 'burstWaveSec']);
     assert.strictEqual(r.version, R.POINT_TYPE_VERSION);
@@ -865,7 +866,7 @@ console.log('I. T272 低活跃度类型 activity_low（2026-12-01 用户指令�
     for (let i = 0; i < 4000; i++) {
       const fx = { actTotalBnb30s: (i * 37 % 200) / 100, actTraders: i * 7 % 12, burstStallMs: (i % 3) * 45000, burstWaveSec: (i * 13 % 60) / 2, burstWaveBuyBnb: (i * 11 % 80) / 100, burstWaveBuyN: i % 6, burstWaveSellBnb: (i % 4) * 0.02, tokenAgeSec: (i * 17 % 900) + 3 };
       if (i % 7 === 0) fx.burstStallMs = null; // 掺入空值
-      const r = classifyPointType(fx);
+      const r = classifyPointType(fx, ALL_ON_H);
       const isAct = ACT4.includes(r.type);
       if (r.type === 'activity_low') lowN++;
       const anyShape = shapeAst.some((ast) => { try { return ev.evaluate(ast, fx) === true; } catch (e) { return false; } });
@@ -895,26 +896,26 @@ console.log('J. T273 高活跃度非尖刺子句（2026-12-01 用户指令「标
     assert.ok(byId('activity_high').label.startsWith('高活跃度非尖刺低价票'));
   });
   check('J2 边界：m5s 29.9 恰线过 → high；恰出线 30 / 缺席 null → normal（T274 起 mid 有上界不再接住、丢弃）；吞吐不够与 m5s 无关 → mid', () => {
-    assert.strictEqual(classifyPointType({ ...HI, max5sRisePct: 29.9 }).type, 'activity_high');
-    assert.strictEqual(classifyPointType({ ...HI, max5sRisePct: 30 }).type, 'normal', 'T274 起 m5s 出线 → normal（丢弃）');
-    assert.strictEqual(classifyPointType({ ...HI }).type, 'normal', 'T274 起 m5s 缺席=null → normal（丢弃）');
-    assert.strictEqual(classifyPointType({ ...HI, max5sRisePct: null }).type, 'normal', 'T274 起 m5s 显式 null → normal（丢弃）');
-    assert.strictEqual(classifyPointType({ actTotalBnb30s: 0.989, actTraders: 9, max5sRisePct: 5 }).type, 'activity_mid');
-    assert.strictEqual(classifyPointType({ actTotalBnb30s: 5, actTraders: 3, max5sRisePct: 5 }).type, 'normal', 'T274 起 mid 上界 <0.99——高档吞吐低钱包 → normal（丢弃）');
+    assert.strictEqual(classifyPointType({ ...HI, max5sRisePct: 29.9 }, ALL_ON_H).type, 'activity_high');
+    assert.strictEqual(classifyPointType({ ...HI, max5sRisePct: 30 }, ALL_ON_H).type, 'normal', 'T274 起 m5s 出线 → normal（丢弃）');
+    assert.strictEqual(classifyPointType({ ...HI }, ALL_ON_H).type, 'normal', 'T274 起 m5s 缺席=null → normal（丢弃）');
+    assert.strictEqual(classifyPointType({ ...HI, max5sRisePct: null }, ALL_ON_H).type, 'normal', 'T274 起 m5s 显式 null → normal（丢弃）');
+    assert.strictEqual(classifyPointType({ actTotalBnb30s: 0.989, actTraders: 9, max5sRisePct: 5 }, ALL_ON_H).type, 'activity_mid');
+    assert.strictEqual(classifyPointType({ actTotalBnb30s: 5, actTraders: 3, max5sRisePct: 5 }, ALL_ON_H).type, 'normal', 'T274 起 mid 上界 <0.99——高档吞吐低钱包 → normal（丢弃）');
   });
   check('J3 无 burst 形状的尖刺票 → normal（丢弃）；⚠有 burst 形状的尖刺票 → burst（优先级捕获，policy 变化=act_low 豁免+AF 直通——PT96 真实行为变化面）', () => {
     const spike = { ...HI, max5sRisePct: 99 };
-    const r = classifyPointType(spike);
+    const r = classifyPointType(spike, ALL_ON_H);
     assert.strictEqual(r.type, 'normal', 'T274 起尖刺高吞吐不被 mid 捕捉（mid 显式上界）→ normal=丢弃不交易');
     assert.deepStrictEqual(byId('activity_mid').policy, byId('activity_high').policy, 'mid policy ≡ high policy（T244 起同为 {}）');
     // 高吞吐 + 尖刺 + burst 形状 → burst（mid 上界不再拦截；burst 优先级捕获）
     const burstShape = { ...spike, burstStallMs: 45000, burstWaveSec: 4, burstWaveBuyBnb: 0.35, burstWaveBuyN: 3, burstWaveSellBnb: 0 };
-    assert.strictEqual(classifyPointType(burstShape).type, 'activity_burst', '高吞吐+尖刺+burst 形状 → burst（优先级捕获；policy 变化=act_low 豁免+AF 直通——PT96 真实行为变化面）');
+    assert.strictEqual(classifyPointType(burstShape, ALL_ON_H).type, 'activity_burst', '高吞吐+尖刺+burst 形状 → burst（优先级捕获；policy 变化=act_low 豁免+AF 直通——PT96 真实行为变化面）');
     // 非尖刺 + burst 形状 + 高吞吐 → 仍 high（吞吐达线优先）
-    assert.strictEqual(classifyPointType({ ...burstShape, max5sRisePct: 10 }).type, 'activity_high');
+    assert.strictEqual(classifyPointType({ ...burstShape, max5sRisePct: 10 }, ALL_ON_H).type, 'activity_high');
   });
   check('J4 分类快照含 max5sRisePct（条件引用键 ∩ 因子表已有键，按条件引用序）', () => {
-    const r = classifyPointType({ ...HI, max5sRisePct: 20 });
+    const r = classifyPointType({ ...HI, max5sRisePct: 20 }, ALL_ON_H);
     assert.strictEqual(r.type, 'activity_high');
     assert.deepStrictEqual(Object.keys(r.snapshot), ['actTotalBnb30s', 'actTraders', 'max5sRisePct']);
   });
@@ -953,7 +954,7 @@ console.log('K. T274 四活动类型完全独立化+未捕捉形态丢弃（2026
         n++;
         const hits = conds.filter((c) => { try { return ev.evaluate(c.ast, fx) === true; } catch (e) { return false; } });
         const want = hits.length ? hits[0].id : 'normal';
-        assert.strictEqual(classifyPointType(fx).type, want, `分类 ${JSON.stringify(fx)}`);
+        assert.strictEqual(classifyPointType(fx, ALL_ON_H).type, want, `分类 ${JSON.stringify(fx)}`);
         return;
       }
       const k = keys[i];

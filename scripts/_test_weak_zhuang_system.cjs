@@ -67,9 +67,9 @@ console.log('A. 买侧 pointType 判据真值表');
             const idx = (id) => pts.findIndex((p) => p.id === id);
             assert.ok(idx('suspected_weak_zhuang') >= 0 && idx('suspected_weak_zhuang') < idx('steady_trend_climb'));
         });
-    check('A7 版本号 ≥PT93（弱庄立版；T274 起 PT96）且新类型 active:true、policy 同 steady（全豁+显式激活臂集）',
+    check('A7 版本号 ≥PT93（弱庄立版；T275 起 PT97）且新类型 active:true、policy 同 steady（全豁+显式激活臂集）',
         () => {
-            assert.strictEqual(R.POINT_TYPE_VERSION, 'PT96'); // T274 起版本号 PT96（PT93=弱庄类型立版）
+            assert.strictEqual(R.POINT_TYPE_VERSION, 'PT97'); // T274 起版本号 PT96（PT93=弱庄类型立版）
             const pts = Array.isArray(R.POINT_TYPES) ? R.POINT_TYPES : Object.values(R.POINT_TYPES);
             const wz = pts.find((p) => p.id === 'suspected_weak_zhuang');
             const st = pts.find((p) => p.id === 'steady_trend_climb');
