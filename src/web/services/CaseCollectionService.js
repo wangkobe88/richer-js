@@ -33,7 +33,8 @@ const SYNC_TICK_PAGE = 500;          // ticks keyset 页大小（< Supabase max-
 const SYNC_EVENT_LIMIT = 1000;       // 事件步无序拉取上限（= max-rows 硬上限）
 const SYNC_MAX_ROWS_PER_RUN = 200000; // 单次同步护栏（超限置 failed 带进度，重点续传）
 const SYNC_LEASE_MS = 10 * 60 * 1000; // 租约陈旧阈值（syncing 超时视为残留可接管）
-const LIST_TOKENS_LIMIT = 10000;     // list() 聚合拉取上限（count 对账防静默截断）
+const LIST_PAGE_ROWS = 1000;       // list() 翻页页大小（= PostgREST max-rows 硬上限：超它的 limit 被静默截断）
+const LIST_TOKENS_LIMIT = 10000;     // list() 全量拉取的总量护栏（翻页累计超过=fail-loud）
 const TAG_MAX_LEN = 40;              // 标签长度上限（中文标签 40 字符足够；对齐 name ≤120 的收紧）
 const TAG_ADDR_BATCH = 50;           // 标签按地址批 .in 上限（红线：Supabase .in() URL 超 8KB）
 
@@ -186,13 +187,32 @@ class CaseCollectionService {
       .select('id, name, description, created_at, updated_at')
       .order('created_at', { ascending: false });
     if (error) throw this._dbError('读取集合列表失败', error);
-    // token 聚合：轻列一次拉全（集合=人管理量级；count 对账防 max-rows 静默截断）
-    const { data: toks, count, error: terr } = await c.from('case_collection_tokens')
-      .select('collection_id, sync_state, tick_count, event_count', { count: 'exact' })
-      .limit(LIST_TOKENS_LIMIT);
-    if (terr) throw this._dbError('读取集合成员失败', terr);
-    if (count != null && count > LIST_TOKENS_LIMIT) {
-      const e = new Error(`集合成员行数 ${count} 超拉取上限 ${LIST_TOKENS_LIMIT}（数据形状异常，fail-loud）`);
+    // token 聚合：轻列按 id keyset 翻页拉全（页 = PostgREST max-rows）。⚠ 旧写法「limit(10000)
+    // 一次拉 + count>上限 对账」防不住截断：服务端 max-rows=1000 先把响应静默截到 1000 行，
+    // 而总数远小于 10000 → 对账恒过——2026-12-01 全库 5,598 行成员只聚合了前 1000 行，
+    // 6 个集合显示 0 票、其余偏小。对账口径=「取回行数 vs count」。
+    const toks = [];
+    let cursor = null;
+    let total = null;
+    for (;;) {
+      let q = c.from('case_collection_tokens')
+        .select('id, collection_id, sync_state, tick_count, event_count', { count: 'exact' })
+        .order('id');
+      if (cursor) q = q.gt('id', cursor);
+      const { data, count, error: terr } = await q.limit(LIST_PAGE_ROWS);
+      if (terr) throw this._dbError('读取集合成员失败', terr);
+      if (total == null) total = count;
+      toks.push(...(data || []));
+      if (!data || data.length < LIST_PAGE_ROWS) break;
+      cursor = data[data.length - 1].id;
+    }
+    if (total != null && total > LIST_TOKENS_LIMIT) {
+      const e = new Error(`集合成员行数 ${total} 超拉取上限 ${LIST_TOKENS_LIMIT}（数据形状异常，fail-loud）`);
+      e.status = 500;
+      throw e;
+    }
+    if (total != null && toks.length < total) {
+      const e = new Error(`集合成员聚合被截断：取回 ${toks.length} 行 < count ${total}（翻页期间成员有变动，fail-loud 不出残缺汇总）`);
       e.status = 500;
       throw e;
     }
@@ -802,8 +822,10 @@ class CaseCollectionService {
   /** 派生回测实验反查（experiments 量级小，jsonb 路径过滤无性能顾虑） */
   async listDerivedExperiments(collectionId) {
     const c = this._client();
+    // ⚠ 列名=experiment_name（experiments 表没有 name 列——旧写法 select('…, name, …') 自上线起恒 500，
+    //   2026-12-01 修集合页时暴露；单测 I 段源码锁）
     const { data, error } = await c.from('experiments')
-      .select('id, name, status, trading_mode, created_at')
+      .select('id, experiment_name, status, trading_mode, created_at')
       .eq('config->backtest->>caseCollectionId', collectionId)
       .order('created_at', { ascending: false })
       .limit(200);

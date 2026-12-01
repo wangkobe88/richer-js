@@ -15,7 +15,11 @@
  *   F. 异常→failed+sync_error 落盘（水位保留=重试续传）；零 tick 合法 synced
  *   G. 串行链：enqueueSync 两个任务按入队序执行（IDENTITY 分配序=提交序裁定）
  *   H. 重启 sweep：进程启动前的 syncing → failed；启动后的不动
- *   I. 派生实验反查（config->backtest->>caseCollectionId 路径过滤语义由 fake 呈现）
+ *   I. 派生实验反查（config->backtest->>caseCollectionId 路径过滤语义由 fake 呈现；
+ *      select 列=experiment_name 源码锁）
+ *   J. list() 成员聚合按 id 翻页拉全（2026-12-01 事故现场反证：PostgREST max-rows=1000
+ *      静默截断，旧写法「limit(10000)+count>上限 对账」恒过 → 全库只聚合前 1000 行、
+ *      6 个集合显示 0 票；fake 加 maxRows/BeforeExec 忠实模拟服务端截断）
  *
  * 打桩惯例对齐 _test_backtest_window_token_universe.cjs（fake builder + 直调）。
  */
@@ -79,11 +83,16 @@ function makeFakeDb(tables, opts = {}) {
       then(res, rej) { guard('then'); exec().then(res, rej); },
     };
 
-    // 数值列直比；时间戳（ISO 串）列走 Date 解析（Number(ISO)=NaN 会静默全 false）
+    // 数值列直比；时间戳（ISO 串）列走 Date 解析（Number(ISO)=NaN 会静默全 false）；
+    // 其余纯字符串（uuid / 地址）按字典序——PostgREST 对 text/uuid 的比较语义（keyset 翻页依赖）。
+    // ⚠ Date 解析只认 ISO 形状：V8 的宽松解析把 'id-00001' 这类串也读成日期（2001-01-01），
+    //   不设形状门的「NaN 才回落字符串」会让字符串 keyset 在 fake 里翻错页。
+    const ISO_LIKE = /^\d{4}-\d{2}-\d{2}/;
     function cmp(a, b) {
       const na = Number(a), nb = Number(b);
       if (!Number.isNaN(na) && !Number.isNaN(nb) && String(a).trim() !== '' && String(b).trim() !== '') return na - nb;
-      return new Date(a).getTime() - new Date(b).getTime();
+      if (ISO_LIKE.test(String(a)) && ISO_LIKE.test(String(b))) return new Date(a).getTime() - new Date(b).getTime();
+      return String(a) < String(b) ? -1 : String(a) > String(b) ? 1 : 0;
     }
     function applyFilters(rows) {
       let out = rows.slice();
@@ -99,6 +108,8 @@ function makeFakeDb(tables, opts = {}) {
     }
 
     async function exec() {
+      // 可选钩子：每次真执行前回调（模拟翻页期间并发的成员增删）
+      if (opts.beforeExec) await opts.beforeExec({ table: t, mode });
       const errKey = t + ':' + mode;
       if (state.errors[errKey]) return { data: null, count: null, error: { message: state.errors[errKey], code: 'XX000' } };
       const rows = record(t);
@@ -109,6 +120,8 @@ function makeFakeDb(tables, opts = {}) {
         if (orderBy) out.sort((a, b) => (orderBy.asc ? 1 : -1) * (Number(a[orderBy.c]) - Number(b[orderBy.c]) || String(a[orderBy.c]).localeCompare(String(b[orderBy.c]))));
         if (rangePair) out = out.slice(rangePair[0], rangePair[1] + 1);
         if (limitN != null) out = out.slice(0, limitN);
+        // PostgREST db-max-rows：服务端对任何响应静默截断（不报错、count 仍是总数）——limit 再大也拦不住
+        if (opts.maxRows != null) out = out.slice(0, opts.maxRows);
         const data = single ? (out[0] || null) : maybe ? (out[0] || null) : headOnly ? [] : out;
         return { data, count: countMode === 'exact' ? total : null, error: null };
       }
@@ -372,8 +385,8 @@ console.log('I. 派生实验反查');
 {
   const db = makeFakeDb({
     experiments: [
-      { id: 'e1', name: 'bt-v200', status: 'completed', trading_mode: 'backtest', created_at: 'x', config: { backtest: { caseCollectionId: 'col-1' } } },
-      { id: 'e2', name: 'bt-v201', status: 'running', trading_mode: 'backtest', created_at: 'y', config: { backtest: { caseCollectionId: 'col-9' } } },
+      { id: 'e1', experiment_name: 'bt-v200', status: 'completed', trading_mode: 'backtest', created_at: 'x', config: { backtest: { caseCollectionId: 'col-1' } } },
+      { id: 'e2', experiment_name: 'bt-v201', status: 'running', trading_mode: 'backtest', created_at: 'y', config: { backtest: { caseCollectionId: 'col-9' } } },
     ],
   });
   const svc = new CaseCollectionService({ client: db });
@@ -382,6 +395,82 @@ console.log('I. 派生实验反查');
   const src = require('fs').readFileSync(path.join(__dirname, '..', 'src', 'web', 'services', 'CaseCollectionService.js'), 'utf8');
   ok(src.includes(".eq('config->backtest->>caseCollectionId'"),
     'I1 派生实验反查走 jsonb 路径过滤（源码锁；fake 不模拟路径列）');
+  // 2026-12-01 事故：experiments 表没有 name 列（真列=experiment_name），旧 select 自 11-20 上线起恒 500
+  // 「column experiments.name does not exist」——详情页「派生回测实验」面板一直只显示报错。
+  // （只锁 experiments 查询：case_collections 自己有 name 列，别的一处无关。）
+  const expSelects = [...src.matchAll(/from\('experiments'\)\s*\.select\('([^']*)'\)/g)].map((m) => m[1]);
+  ok(expSelects.length === 1 && expSelects[0] === 'id, experiment_name, status, trading_mode, created_at',
+    `I2 反查 select 列=experiment_name（源码锁：experiments 表无 name 列；现=${JSON.stringify(expSelects)}）`);
+}
+
+// ───────────────── J. list() 成员聚合翻页（2026-12-01 事故现场反证）─────────────────
+console.log('J. list() 成员聚合翻页（max-rows 截断事故反证）');
+{
+  // 两个集合共 2,500 行成员（> PostgREST max-rows 1000）：c-big 1,800 / c-small 700
+  let n = 0;
+  const rows = [];
+  for (let i = 0; i < 1800; i += 1) {
+    n += 1;
+    rows.push({
+      id: `id-${String(n).padStart(5, '0')}`, collection_id: 'c-big', token_address: `0x${n}`,
+      sync_state: i < 1700 ? 'synced' : i < 1750 ? 'failed' : i < 1780 ? 'pending' : 'syncing',
+      tick_count: 10, event_count: 1,
+    });
+  }
+  for (let i = 0; i < 700; i += 1) {
+    n += 1;
+    rows.push({ id: `id-${String(n).padStart(5, '0')}`, collection_id: 'c-small', token_address: `0x${n}`, sync_state: 'synced', tick_count: 100, event_count: 1 });
+  }
+  const cols = [
+    { id: 'c-big', name: '大集合', description: null, created_at: '2026-11-01', updated_at: '2026-11-01' },
+    { id: 'c-small', name: '小集合', description: null, created_at: '2026-11-02', updated_at: '2026-11-02' },
+    { id: 'c-empty', name: '空集合', description: null, created_at: '2026-11-03', updated_at: '2026-11-03' },
+  ];
+  const db = makeFakeDb({ case_collections: cols, case_collection_tokens: rows }, { maxRows: 1000 });
+  const svc = new CaseCollectionService({ client: db });
+
+  // 事故现场：旧写法（limit(10000) 一次拉 + count>上限 对账）在服务端截断下静默丢行
+  const legacy = await db.from('case_collection_tokens')
+    .select('collection_id, sync_state, tick_count, event_count', { count: 'exact' }).limit(10000);
+  ok(legacy.data.length === 1000 && legacy.count === 2500 && !(legacy.count > 10000),
+    'J0 事故现场复现：旧写法只取回 1000/2500 行，而「count>上限」对账恒过（静默截断）');
+  const legacyEmpty = cols.filter((c) => !legacy.data.some((r) => r.collection_id === c.id)).length;
+  ok(legacyEmpty >= 1, `J1 旧口径下有 ${legacyEmpty} 个集合被聚合成 0 票（页面「0 票 0 ticks」的成因）`);
+
+  const list = await svc.list();
+  const big = list.find((x) => x.id === 'c-big');
+  const small = list.find((x) => x.id === 'c-small');
+  const empty = list.find((x) => x.id === 'c-empty');
+  ok(big.tokenCount === 1800 && small.tokenCount === 700,
+    `J2 list() 票数取全（c-big ${big.tokenCount}/1800，c-small ${small.tokenCount}/700）`);
+  ok(big.synced === 1700 && big.failed === 50 && big.pending === 30 && big.syncing === 20,
+    `J3 sync 分状态计数取全（${big.synced}/${big.failed}/${big.pending}/${big.syncing}）`);
+  ok(big.tickTotal === 18000 && big.eventTotal === 1800 && small.tickTotal === 70000 && small.eventTotal === 700,
+    'J4 ticks / events 汇总取全');
+  ok(empty.tokenCount === 0 && empty.tickTotal === 0 && empty.eventTotal === 0 && empty.synced === 0,
+    'J5 无成员集合全 0（返回形状不变）');
+  ok(list.length === 3 && list.every((x) => ['tokenCount', 'synced', 'failed', 'pending', 'syncing', 'tickTotal', 'eventTotal'].every((k) => k in x)),
+    'J6 返回字段齐全');
+
+  // 翻页期间成员被并发删掉（取回 < count）→ fail-loud，不出残缺汇总
+  const tables2 = {
+    case_collections: [{ id: 'c', name: 'x', description: null, created_at: 'a', updated_at: 'a' }],
+    case_collection_tokens: rows.slice(0, 1500).map((r) => ({ ...r, collection_id: 'c' })),
+  };
+  let selects = 0;
+  const db2 = makeFakeDb(tables2, {
+    maxRows: 1000,
+    beforeExec: async ({ table, mode }) => {
+      if (table === 'case_collection_tokens' && mode === 'select') {
+        selects += 1;
+        if (selects === 2) tables2.case_collection_tokens.splice(-3, 3); // 第 1 页取走后、第 2 页取之前，还没翻到的 3 行被删
+      }
+    },
+  });
+  let threw = null;
+  try { await new CaseCollectionService({ client: db2 }).list(); } catch (e) { threw = e; }
+  ok(threw && /取回 1497 行 < count 1500/.test(threw.message) && threw.status === 500,
+    'J7 翻页期间未翻到的成员被删（取回 1497 < count 1500）→ fail-loud 500，不出残缺汇总');
 }
 
 console.log(`\n${'='.repeat(60)}`);

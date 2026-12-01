@@ -538,7 +538,7 @@
             box.innerHTML = list.length ? '' : '<span class="text-gray-400">尚无以该集合为数据来源的回测实验。</span>';
             for (const exp of list) {
                 const div = document.createElement('div');
-                div.innerHTML = `<a href="/experiment/${exp.id}" target="_blank" class="text-blue-400 hover:underline">${escapeHtml(exp.name || exp.id)}</a>
+                div.innerHTML = `<a href="/experiment/${exp.id}" target="_blank" class="text-blue-400 hover:underline">${escapeHtml(exp.experiment_name || exp.id)}</a>
                     <span class="text-gray-400 ml-2 text-xs">${escapeHtml(exp.status || '')} · ${escapeHtml((exp.created_at || '').replace('T', ' ').slice(0, 19))}</span>`;
                 box.appendChild(div);
             }
