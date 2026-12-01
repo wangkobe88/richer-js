@@ -40,7 +40,7 @@ const { buildStallLegConditionSparseHold } = require('../src/trading-engine/core
 const STALL_LEG_CONDITION = buildStallLegConditionSparseHold();
 
 const ENTRY_NAME = 'trading-standard-v1';
-const ENTRY_DESC = '现行最优交易策略包：ladder v39 十九腿（v34 十四腿+T224 黄金坑臂+T225 独舞臂 priority 17+T238 famous 参与坑臂 priority 18+T239 持续趋势臂 priority 19+T237 做市节奏臂 priority 20〔2026-11-25 用户提案「做市痕迹票：有庄在搞事，一般来讲会很强势」——金狗集合做市/操控 32 票实证 24 张闪电毕业票，节奏键 tradesPerSecSinceLaunch/blockGapLe1Pct64 识别+深砸坑 curVs≤120 入场〔用户裁定「那就取 120% 试试」〕+pointType market_maker_rhythm_pit active:false 迭代期，详见包腿 description 与交易台账 T237〕〔2026-11-25 用户提案「金狗『上涨趋势形成后一直拉盘』『散户慢速拉升盘』两分类单独成立一个 pointType」——steady_trend_climb 类型（PT41；PT47 act30s 3.9→1.9「砍吧」；PT48 athVsFloor<150「先卡」；PT49 chg30≤30+反磨顶「就这么搞吧」）专属自触发腿，域 30~80%+MA60 斜率带 5~60+act30s≤1.9+ath 幅宽门 双管，policy 全豁+stuffingOnly 先豁再收，详见包腿 description 与交易台账 T239〕〔2026-11-25 用户裁定「增加这个新的 pointType」+同日二修「那就不要要求非要完全离场……famous 持有并不是坏事」——famous_participation_pit 类型（PT38）专属自触发腿，案源来财 0xc84a…7777：famous 参与过+坑位+反弹确认形状，详见包腿 description 与金狗台账 JG-39〕；〔2026-11-23 用户裁定「把这个 pointType 对应的策略正式发布，合并到系统当前的交易策略中」——pointType strongbacker_solo_dance（PT19，policy actFront:pass+cheatCheck:g23NoE+臂豁免 fam_holding_thin/oversell_residual）；bt-v224 验证 LAB +225.81%/개구리씨 +138.48%/6 死盘全拦〕〔2026-11-23 用户裁定「把这个策略正式落定成当前策略的一部分」+「跟当前策略合并在一起」——T213~T223 系好散户币黄金坑买腿并入主包 priority 16 兜底臂〔T231：队列线 0.19+龄上界撤除；T232：冷窗 15s 线 0.4〕〕；T214/v35 初版强庄臂（firstBigBuyerHoldPct≥40 线）经 T215 命中面否证已回退留档——终版独舞九键重立为 T225）+ **T229 早回场 OR 臂**〔2026-11-24 用户指令「给常规的所有臂，也增加一个 earlyReturn 的或条件」——十四腿价格门改 (基线 OR (earlyReturn<15 ∧ curVs≤33.5))，GWC 0xb712 重生波回踩 30.26% 一窗错过案（JG-38 第二生命），常量与黄金坑臂同族〕+ 卖 10 腿（**T265 卖出体系重整** 2026-11-30：止盈 3 = 毕业①② + 收益100% 止盈 1 卡 / 止损 4 = 断流 55s + 下跌止损 A/B + 硬止损 −30 兜底 / 特殊 2 = 做市破位 + 尖刺上涨 1 卡；详见本说明末段）+ 五门 v1（FP32/D3.81/AF1/BP69）；T203 fpRetry=2 全买腿（2026-11-22 T203c 用户裁定「重评最多两次，一共 3 次」+「不需要延迟，只要 debounce 过了就行」——FP 拒后门内重评至多两次〔首评+重评共 3 评〕，重评间隔=debounce 节奏 200ms，30s 地平线；原 v2 fpRetry=1+间隔 2s 被 bt-v178 0xb6ee 案源本尊饿死；p18 参与坑臂 fpRetry=0——policy 全豁后 FP 恒过重评无意义）；burstCooldown 段已移除（2026-11-22 用户裁定「对金狗伤害太大」临时关闭 T189 两批卖出——批1/批2 承接窗对慢热承接形状结构性过短〔JG-4/13/19/34 攒批族：ZKind 24s 切+牛屁 29s 切均卖后 ×10 级〕，恢复=definition 加回 burstCooldown:{} 即可）；〔2026-11-26 用户裁定「Jev 已经充值，但系统可以不用再使用了；主包切因子代」（T241 Jev 退役）：cheatCheck/actFrontGate/buyPointCheck 三门 modules 版本键 v1（Jev 代 D3.81/AF1/BP69）→ v2（因子代 CF1/AF2/BPF3〔T243 起 BP 门只评塞单门，crash 形态是因子门 FP48 的一条臂〕，结论出自 factor-responders 纯函数零 Jev；Jev 代代码原样保留——回滚=键改回 v1 重部署）；factorCheck（FP47 本就纯代码）与 pointType 不变〕；〔同日 T242 用户指令「将 pointType 的开关激活改为实验层面可配置项」：专属触发腿 P16~P20 各带 pointType 绑定（腿↔类型绑定是包数据，类型激活是实验 config.pointTypes.active——未激活类型的专属腿不组装）；注册表缺省全激活=本包零行为变化〕；〔2026-11-28 用户提案「把识别上涨趋势的经验用到卖出侧」——T257 下跌趋势确认卖腿 trendLostSell：fallLegSec≥15∧fallLegDepthPct≥8∧（pp≤0∨curVs≤10）全清，bpt=steady 专属、factorSellFilter famous/smart 豁免签名，详见包腿 description 与交易台账 T257〕；〔2026-11-29 用户裁定「debounce 不要搞什么引擎级默认策略，每一个卖腿都要有自己的 debounce 策略跟冻结时间，都得配置，全部作为卖出策略的一部分」——T263：卖腿去抖逐腿显式配置进包（引擎级 sellDebounce* 缺省退役，缺配置即拒启）：立即卖 5 腿=断流双臂/做市破位/高浮盈保护/famous-trim 腿 B（bypassDebounce），确认窗 15 腿=sellDebounce 三键齐全（普通窗 冻结 3500ms·证据 5tick·上限 120s ×12〔含 T257 下跌趋势确认腿——v67~v76 为立即卖，本版改普通窗〕；止损 -30 证据 8tick；pump 失衡 冻结 2000ms·证据 2tick；famous 进场撤离/trim 腿 A 冻结 2000ms 纯时间）；除下跌趋势腿外各腿生效值与 v76 在现行实验配置下逐腿相同，详见交易台账 T263〕；〔2026-11-30 用户裁定「当前，卖出腿杂而乱，尚未形成一个体系，导致卖出点位本质不可控，不可靠，极难改进……将卖出策略分类，落定，不符合当前理念的细节需要修改」——**T265 卖出体系重整，卖腿 20 → 9（主包 v77 → v78）**：止盈 = 毕业止盈①②（不变）+ 收益100% 止盈 1 卡（chg5/chg30 双负动量门 → 下跌臂检测 fallLegDepthPct >= 5，冷却 80→60s，去抖 1500ms·≥3tick·60s）；止损 = 断流止损（双臂并一腿 55s，almost 域 90s 延长退役，冷却 10s——被过滤门拦截后每 10s 重试，引擎 T265 改动：拦截即起腿冷却）+ 下跌止损 A（fallLegSec >= 15 AND fallLegDepthPct >= 15，全部持仓，原 trendLostSell 的 steady 限定与浮亏/低位限定撤销）+ 下跌止损 B（腿内跌幅 >= 25 不看腿龄）+ 硬止损 −30（保留兜底）；特殊情况 = 尖刺上涨（新腿：5 秒涨幅 >= 30% 且浮盈 >= 20% 卖 1 卡，冷却 60s）+ 做市破位（不变）；退役 12 腿 = 回撤保护 6 条（-25 全清/减卡、-35 全清、-15 锁盈、高点停滞、市值拱形）、高浮盈保护、pump 失衡、时间止损、famous 三条；T257b 全腿豁免线同步 12 → 15；**T265 续二（2026-11-30 用户看基线实验逐票复盘后的反馈修正，主包 v78 → v79）**：① 新增下跌止损 F（追加在卖腿数组末尾——priority 1、同优先级内评估序在做市破位/下跌止损 A·B 之后，既有 9 腿位置 id 不变：当前下跌腿持续 >= 5s ∧ 腿内跌幅 >= 15% 全清〔**只缩腿龄不降深度**——用户原话「我觉得对于低市值代币，下跌腿可能 15 秒有点长」说的是腿龄；首版把深度也降到 10%，在 10~15% 的浅回调里把后来的赢家提前卖了（集合窗对拍相对无 F −0.31pt），改回 15% 后 +0.36pt〕，去抖 1000ms·证据 1tick·上限 3s，冷却 10s；「卖出信号发出偏晚，已经没垫背的才卖」）；② 下跌止损 A/B 确认窗按卖出点位类型覆盖 sellDebounce.byType（中等市值 mid_cap 冻结 8000ms·证据 5tick·上限 60s——「卖早了，市值中等，debounce 需要久一点，卖出的时候不能是买入/或者短线上涨趋势」；低市值 low_cap 与地板市值 normal 冻结 1000ms·证据 1tick·上限 3s——成交稀疏票上 3tick 证据凑不齐、60s 上限强制才卖；其余类型基础三键 2500ms·3tick·60s 不变）；门侧（卖出点位类型 policy，不进包——触发是触发、过滤是过滤）：中等市值强下跌线 15s·15% + 短线在涨/主动买占优同样过滤，低/地板市值不设强度线（下跌止损不过滤），新增第七门「低活跃度断流过滤」（买入点位前 30s 成交额低 ∧ 断流时价格基本未跌 → 断流信号过滤/只接纳更长断流；**缺省关闭**——引擎 A/B 两种模式皆负：集合窗 filter −1.24pt / extend −0.78pt，实验级或类型 policy 显式写参数才启用）；本说明前文关于卖腿的描述（卖 18 腿/断流双臂/T257 下跌趋势腿/立即卖 5 腿 确认窗 15 腿等）自 v78 起为历史留档，详见交易台账 T265〕；〔**T270（2026-11-30，主包 v81 → v82）**：下跌止损 A/B 低 / 地板市值 byType 与全类型 F 腿的确认窗等待上限 3s → 60s——零证据不盲卖（窗内零新 tick 不按陈旧快照强制卖，等下一笔 tick 当证据；断流交给断流止损腿 55s）；用户看完八臂对拍后裁定采用：集合窗 ROI 15.16% → 16.07%（+0.92pt / +0.5965 B，变好 15 / 变差 21，收益集中在一张票）。T268 弱庄四腿见各腿说明。详见交易台账 T268 / T270〕〔**T277（2026-12-01，主包 v83 → v84）**：用户裁定「本质上就是买入点位不能在下跌腿里，下跌必须是新一轮下跌，或者持续下跌」——案源 w1019 问·九天 0xa7d0fe…7777（信念坑抄底买点天然处于旧腿中，fire 时腿龄 4.2s/深度 20.45% 全是买入前跌出来的，持有 2.8s 腿龄凑满 F 腿线即平盘止损、39s 后 +122%；9 票信念坑 6 票同形状、买后新增深度 ≈0）+ 用户点名 BIGNANCE 0x2b8afe…7777 同形状确认。下跌止损 A/B/F 三腿判据键换买入后有效腿两键 fallLegSecAfterEntry/fallLegDepthPctAfterEntry（FA `_trendCognitionFactors` 评估时现算零锁存零引擎接线）：SecAfterEntry=min(腿龄, 持有时长)、DepthAfterEntry=新腿（腿起点在买入后）取全腿跌幅 / 旧腿延续取「买入后新增跌幅」（全腿跌幅−买入时刻已存在跌幅，fire 价锚→腿起点价反推）——「新一轮下跌」全腿算、「持续下跌」只算买入后新增、旧腿停滞/反弹恒不过线；持仓锚缺失 → null 不触发（与 profit 族同款降级，硬止损 −30 兜底）。第六门强度线判据与 T257b 豁免判据同批换键（sell-gate-layer/factor-sell-filter 两处同步、对拍转录一致）；腿签名 includes fallLegSec 子串匹配天然兼容两代条件串；收益100%止盈腿不改（浮盈 >100% 必已确认摆动反转、旧腿必已重置）。详见交易台账 T277〕';
+const ENTRY_DESC = '现行最优交易策略包：ladder v39 十九腿（v34 十四腿+T224 黄金坑臂+T225 独舞臂 priority 17+T238 famous 参与坑臂 priority 18+T239 持续趋势臂 priority 19+T237 做市节奏臂 priority 20〔2026-11-25 用户提案「做市痕迹票：有庄在搞事，一般来讲会很强势」——金狗集合做市/操控 32 票实证 24 张闪电毕业票，节奏键 tradesPerSecSinceLaunch/blockGapLe1Pct64 识别+深砸坑 curVs≤120 入场〔用户裁定「那就取 120% 试试」〕+pointType market_maker_rhythm_pit active:false 迭代期，详见包腿 description 与交易台账 T237〕〔2026-11-25 用户提案「金狗『上涨趋势形成后一直拉盘』『散户慢速拉升盘』两分类单独成立一个 pointType」——steady_trend_climb 类型（PT41；PT47 act30s 3.9→1.9「砍吧」；PT48 athVsFloor<150「先卡」；PT49 chg30≤30+反磨顶「就这么搞吧」）专属自触发腿，域 30~80%+MA60 斜率带 5~60+act30s≤1.9+ath 幅宽门 双管，policy 全豁+stuffingOnly 先豁再收，详见包腿 description 与交易台账 T239〕〔2026-11-25 用户裁定「增加这个新的 pointType」+同日二修「那就不要要求非要完全离场……famous 持有并不是坏事」——famous_participation_pit 类型（PT38）专属自触发腿，案源来财 0xc84a…7777：famous 参与过+坑位+反弹确认形状，详见包腿 description 与金狗台账 JG-39〕；〔2026-11-23 用户裁定「把这个 pointType 对应的策略正式发布，合并到系统当前的交易策略中」——pointType strongbacker_solo_dance（PT19，policy actFront:pass+cheatCheck:g23NoE+臂豁免 fam_holding_thin/oversell_residual）；bt-v224 验证 LAB +225.81%/개구리씨 +138.48%/6 死盘全拦〕〔2026-11-23 用户裁定「把这个策略正式落定成当前策略的一部分」+「跟当前策略合并在一起」——T213~T223 系好散户币黄金坑买腿并入主包 priority 16 兜底臂〔T231：队列线 0.19+龄上界撤除；T232：冷窗 15s 线 0.4〕〕；T214/v35 初版强庄臂（firstBigBuyerHoldPct≥40 线）经 T215 命中面否证已回退留档——终版独舞九键重立为 T225）+ **T229 早回场 OR 臂**〔2026-11-24 用户指令「给常规的所有臂，也增加一个 earlyReturn 的或条件」——十四腿价格门改 (基线 OR (earlyReturn<15 ∧ curVs≤33.5))，GWC 0xb712 重生波回踩 30.26% 一窗错过案（JG-38 第二生命），常量与黄金坑臂同族〕+ 卖 10 腿（**T265 卖出体系重整** 2026-11-30：止盈 3 = 毕业①② + 收益100% 止盈 1 卡 / 止损 4 = 断流 55s + 下跌止损 A/B + 硬止损 −30 兜底 / 特殊 2 = 做市破位 + 尖刺上涨 1 卡；详见本说明末段）+ 五门 v1（FP32/D3.81/AF1/BP69）；T203 fpRetry=2 全买腿（2026-11-22 T203c 用户裁定「重评最多两次，一共 3 次」+「不需要延迟，只要 debounce 过了就行」——FP 拒后门内重评至多两次〔首评+重评共 3 评〕，重评间隔=debounce 节奏 200ms，30s 地平线；原 v2 fpRetry=1+间隔 2s 被 bt-v178 0xb6ee 案源本尊饿死；p18 参与坑臂 fpRetry=0——policy 全豁后 FP 恒过重评无意义）；burstCooldown 段已移除（2026-11-22 用户裁定「对金狗伤害太大」临时关闭 T189 两批卖出——批1/批2 承接窗对慢热承接形状结构性过短〔JG-4/13/19/34 攒批族：ZKind 24s 切+牛屁 29s 切均卖后 ×10 级〕，恢复=definition 加回 burstCooldown:{} 即可）；〔2026-11-26 用户裁定「Jev 已经充值，但系统可以不用再使用了；主包切因子代」（T241 Jev 退役）：cheatCheck/actFrontGate/buyPointCheck 三门 modules 版本键 v1（Jev 代 D3.81/AF1/BP69）→ v2（因子代 CF1/AF2/BPF3〔T243 起 BP 门只评塞单门，crash 形态是因子门 FP48 的一条臂〕，结论出自 factor-responders 纯函数零 Jev；Jev 代代码原样保留——回滚=键改回 v1 重部署）；factorCheck（FP47 本就纯代码）与 pointType 不变〕；〔同日 T242 用户指令「将 pointType 的开关激活改为实验层面可配置项」：专属触发腿 P16~P20 各带 pointType 绑定（腿↔类型绑定是包数据，类型激活是实验 config.pointTypes.active——未激活类型的专属腿不组装）；注册表缺省全激活=本包零行为变化〕；〔2026-11-28 用户提案「把识别上涨趋势的经验用到卖出侧」——T257 下跌趋势确认卖腿 trendLostSell：fallLegSec≥15∧fallLegDepthPct≥8∧（pp≤0∨curVs≤10）全清，bpt=steady 专属、factorSellFilter famous/smart 豁免签名，详见包腿 description 与交易台账 T257〕；〔2026-11-29 用户裁定「debounce 不要搞什么引擎级默认策略，每一个卖腿都要有自己的 debounce 策略跟冻结时间，都得配置，全部作为卖出策略的一部分」——T263：卖腿去抖逐腿显式配置进包（引擎级 sellDebounce* 缺省退役，缺配置即拒启）：立即卖 5 腿=断流双臂/做市破位/高浮盈保护/famous-trim 腿 B（bypassDebounce），确认窗 15 腿=sellDebounce 三键齐全（普通窗 冻结 3500ms·证据 5tick·上限 120s ×12〔含 T257 下跌趋势确认腿——v67~v76 为立即卖，本版改普通窗〕；止损 -30 证据 8tick；pump 失衡 冻结 2000ms·证据 2tick；famous 进场撤离/trim 腿 A 冻结 2000ms 纯时间）；除下跌趋势腿外各腿生效值与 v76 在现行实验配置下逐腿相同，详见交易台账 T263〕；〔2026-11-30 用户裁定「当前，卖出腿杂而乱，尚未形成一个体系，导致卖出点位本质不可控，不可靠，极难改进……将卖出策略分类，落定，不符合当前理念的细节需要修改」——**T265 卖出体系重整，卖腿 20 → 9（主包 v77 → v78）**：止盈 = 毕业止盈①②（不变）+ 收益100% 止盈 1 卡（chg5/chg30 双负动量门 → 下跌臂检测 fallLegDepthPct >= 5，冷却 80→60s，去抖 1500ms·≥3tick·60s）；止损 = 断流止损（双臂并一腿 55s，almost 域 90s 延长退役，冷却 10s——被过滤门拦截后每 10s 重试，引擎 T265 改动：拦截即起腿冷却）+ 下跌止损 A（fallLegSec >= 15 AND fallLegDepthPct >= 15，全部持仓，原 trendLostSell 的 steady 限定与浮亏/低位限定撤销）+ 下跌止损 B（腿内跌幅 >= 25 不看腿龄）+ 硬止损 −30（保留兜底）；特殊情况 = 尖刺上涨（新腿：5 秒涨幅 >= 30% 且浮盈 >= 20% 卖 1 卡，冷却 60s）+ 做市破位（不变）；退役 12 腿 = 回撤保护 6 条（-25 全清/减卡、-35 全清、-15 锁盈、高点停滞、市值拱形）、高浮盈保护、pump 失衡、时间止损、famous 三条；T257b 全腿豁免线同步 12 → 15；**T265 续二（2026-11-30 用户看基线实验逐票复盘后的反馈修正，主包 v78 → v79）**：① 新增下跌止损 F（追加在卖腿数组末尾——priority 1、同优先级内评估序在做市破位/下跌止损 A·B 之后，既有 9 腿位置 id 不变：当前下跌腿持续 >= 5s ∧ 腿内跌幅 >= 15% 全清〔**只缩腿龄不降深度**——用户原话「我觉得对于低市值代币，下跌腿可能 15 秒有点长」说的是腿龄；首版把深度也降到 10%，在 10~15% 的浅回调里把后来的赢家提前卖了（集合窗对拍相对无 F −0.31pt），改回 15% 后 +0.36pt〕，去抖 1000ms·证据 1tick·上限 3s，冷却 10s；「卖出信号发出偏晚，已经没垫背的才卖」）；② 下跌止损 A/B 确认窗按卖出点位类型覆盖 sellDebounce.byType（中等市值 mid_cap 冻结 8000ms·证据 5tick·上限 60s——「卖早了，市值中等，debounce 需要久一点，卖出的时候不能是买入/或者短线上涨趋势」；低市值 low_cap 与地板市值 normal 冻结 1000ms·证据 1tick·上限 3s——成交稀疏票上 3tick 证据凑不齐、60s 上限强制才卖；其余类型基础三键 2500ms·3tick·60s 不变）；门侧（卖出点位类型 policy，不进包——触发是触发、过滤是过滤）：中等市值强下跌线 15s·15% + 短线在涨/主动买占优同样过滤，低/地板市值不设强度线（下跌止损不过滤），新增第七门「低活跃度断流过滤」（买入点位前 30s 成交额低 ∧ 断流时价格基本未跌 → 断流信号过滤/只接纳更长断流；**缺省关闭**——引擎 A/B 两种模式皆负：集合窗 filter −1.24pt / extend −0.78pt，实验级或类型 policy 显式写参数才启用）；本说明前文关于卖腿的描述（卖 18 腿/断流双臂/T257 下跌趋势腿/立即卖 5 腿 确认窗 15 腿等）自 v78 起为历史留档，详见交易台账 T265〕；〔**T270（2026-11-30，主包 v81 → v82）**：下跌止损 A/B 低 / 地板市值 byType 与全类型 F 腿的确认窗等待上限 3s → 60s——零证据不盲卖（窗内零新 tick 不按陈旧快照强制卖，等下一笔 tick 当证据；断流交给断流止损腿 55s）；用户看完八臂对拍后裁定采用：集合窗 ROI 15.16% → 16.07%（+0.92pt / +0.5965 B，变好 15 / 变差 21，收益集中在一张票）。T268 弱庄四腿见各腿说明。详见交易台账 T268 / T270〕〔**T277（2026-12-01，主包 v83 → v84）**：用户裁定「本质上就是买入点位不能在下跌腿里，下跌必须是新一轮下跌，或者持续下跌」——案源 w1019 问·九天 0xa7d0fe…7777（信念坑抄底买点天然处于旧腿中，fire 时腿龄 4.2s/深度 20.45% 全是买入前跌出来的，持有 2.8s 腿龄凑满 F 腿线即平盘止损、39s 后 +122%；9 票信念坑 6 票同形状、买后新增深度 ≈0）+ 用户点名 BIGNANCE 0x2b8afe…7777 同形状确认。下跌止损 A/B/F 三腿判据键换买入后有效腿两键 fallLegSecAfterEntry/fallLegDepthPctAfterEntry（FA `_trendCognitionFactors` 评估时现算零锁存零引擎接线）：SecAfterEntry=min(腿龄, 持有时长)、DepthAfterEntry=新腿（腿起点在买入后）取全腿跌幅 / 旧腿延续取「买入后新增跌幅」（全腿跌幅−买入时刻已存在跌幅，fire 价锚→腿起点价反推）——「新一轮下跌」全腿算、「持续下跌」只算买入后新增、旧腿停滞/反弹恒不过线；持仓锚缺失 → null 不触发（与 profit 族同款降级，硬止损 −30 兜底）。第六门强度线判据与 T257b 豁免判据同批换键（sell-gate-layer/factor-sell-filter 两处同步、对拍转录一致）；腿签名 includes fallLegSec 子串匹配天然兼容两代条件串；收益100%止盈腿不改（浮盈 >100% 必已确认摆动反转、旧腿必已重置）。详见交易台账 T277〕〔**T278（2026-12-01，主包 v84 → v85）**：用户看 9 票小集合对拍 v84 臂 KASUMI 0x13029196…7777 信号页后裁定「地板市值的止损卖出不需要着急了，debounce 可以加一些（都跌到这里了，适当多等一小会儿几乎不会亏，但是可能价格弹回去）。具体修改我觉得可以把触发层的下跌卖出臂，通过市值拆分成两个下跌卖出臂，地板市值 debounce 多一些，至少这个 case 救回来」——下跌卖出臂按市值拆两组：A/B 腿加 marketCap >= 6（byType 去 normal 档）、F 腿加 marketCap >= 6（地板票不快斩——F 的存在理由就是低市值要快）、新增 A 地板臂/B 地板臂追加卖腿数组末位〔条件 (marketCap < 6 OR marketCap IS NULL) ∧ 同线 AfterEntry 判据；确认窗 8000ms·≥5tick·60s 慢窗与中等市值同档〕——地板臂与非地板臂互斥完备（地板 = normal 档 <6 或市值不可得，与 SPT2 归档同口径）；既有位置 id 零漂移。小集合对拍：v84 臂 299b7527 +0.3085 B / ROI 17.14% 为基线，KASUMI 在 v83/v84 均被快窗斩在 −12.4%@25s。详见交易台账 T278〕';
 
 const PACK_DEFINITION = {
   "buyLegs": [
@@ -423,7 +423,7 @@ const PACK_DEFINITION = {
       "name": "下跌止损A-趋势确认全清",
       "action": "sell",
       "priority": 1,
-      "condition": "fallLegSecAfterEntry >= 15 AND fallLegDepthPctAfterEntry >= 15",
+      "condition": "marketCap >= 6 AND fallLegSecAfterEntry >= 15 AND fallLegDepthPctAfterEntry >= 15",
       "cards": "all",
       "maxExecutions": null,
       "cooldownSec": 10,
@@ -434,7 +434,6 @@ const PACK_DEFINITION = {
         "maxWaitMs": 60000,
         "byType": {
           "low_cap": { "debounceMs": 1000, "minTicks": 1, "maxWaitMs": 60000 },
-          "normal": { "debounceMs": 1000, "minTicks": 1, "maxWaitMs": 60000 },
           "mid_cap": { "debounceMs": 8000, "minTicks": 5, "maxWaitMs": 60000 }
         }
       },
@@ -445,7 +444,7 @@ const PACK_DEFINITION = {
       "name": "下跌止损B-短腿深跌全清",
       "action": "sell",
       "priority": 1,
-      "condition": "fallLegSecAfterEntry >= 0 AND fallLegDepthPctAfterEntry >= 25",
+      "condition": "marketCap >= 6 AND fallLegSecAfterEntry >= 0 AND fallLegDepthPctAfterEntry >= 25",
       "cards": "all",
       "maxExecutions": null,
       "cooldownSec": 10,
@@ -456,7 +455,6 @@ const PACK_DEFINITION = {
         "maxWaitMs": 60000,
         "byType": {
           "low_cap": { "debounceMs": 1000, "minTicks": 1, "maxWaitMs": 60000 },
-          "normal": { "debounceMs": 1000, "minTicks": 1, "maxWaitMs": 60000 },
           "mid_cap": { "debounceMs": 8000, "minTicks": 5, "maxWaitMs": 60000 }
         }
       },
@@ -548,7 +546,7 @@ const PACK_DEFINITION = {
       "name": "下跌止损F-短腿快确认全清",
       "action": "sell",
       "priority": 1,
-      "condition": "fallLegSecAfterEntry >= 5 AND fallLegDepthPctAfterEntry >= 15",
+      "condition": "marketCap >= 6 AND fallLegSecAfterEntry >= 5 AND fallLegDepthPctAfterEntry >= 15",
       "cards": "all",
       "maxExecutions": null,
       "cooldownSec": 10,
@@ -627,6 +625,40 @@ const PACK_DEFINITION = {
         "maxWaitMs": 60000
       },
       "description": "T268 弱庄时间触发腿 ④（2026-11-30 用户裁定「上涨50%」评估点）：疑似弱庄币浮盈达 +50% → 触发卖出评估（全清）。判据/门控/冷却/去抖与持仓 1 分钟腿同款（详见 weakZhuangTime60）——浮盈 +50% 时若形态破了且热度持续（有人接力）→ hold 拿住（弱庄变热门的路径，如 0x9cfb +697%）；热度冷却/一次性涌入 → 放行落袋。profitPercent null（无锚）→ 恒 false fail-closed"
+    },
+    {
+      "id": "downtrendStopAFloor",
+      "name": "下跌止损A地板-趋势确认全清",
+      "action": "sell",
+      "priority": 1,
+      "condition": "(marketCap < 6 OR marketCap IS NULL) AND fallLegSecAfterEntry >= 15 AND fallLegDepthPctAfterEntry >= 15",
+      "cards": "all",
+      "maxExecutions": null,
+      "cooldownSec": 10,
+      "bypassDebounce": false,
+      "sellDebounce": {
+        "debounceMs": 8000,
+        "minTicks": 5,
+        "maxWaitMs": 60000
+      },
+      "description": "T278 下跌止损腿 A·地板市值慢窗臂（2026-12-01 用户看 v84 臂 KASUMI 0x13029196…7777 信号页后裁定「地板市值的止损卖出不需要着急了，debounce 可以加一些（都跌到这里了，适当多等一小会儿几乎不会亏，但是可能价格弹回去）。具体修改我觉得可以把触发层的下跌卖出臂，通过市值拆分成两个下跌卖出臂，地板市值 debounce 多一些，至少这个 case 救回来」）：地板市值（marketCap < 6 BNB 或市值不可得——与卖出点位类型 normal 档同口径）的买入后有效下跌腿确认臂。判据与 A 腿同线（AfterEntry 15s·15%），确认窗换慢窗 8000ms·≥5tick·60s（与中等市值慢窗同档——已深亏的票多等几乎不亏、可能弹回；KASUMI 案 v83/v84 在 −12.4%@25s 被快窗 1s·1tick 斩出）。与非地板臂互斥完备：A 腿条件加 marketCap >= 6（T278 起地板票不进 A/B/F，本臂+A地板B 臂接管）；条件含 fallLegSec 子串 → T257 签名豁免与 A 一致；第六门 normal 档无强度线 → 本臂不被强下跌门拦（低/地板不设线原意保留）。**追加在卖腿数组末位**（弱庄四腿之后）——既有全部位置 id 零漂移；与非地板臂条件互斥，同优先级评估序无歧义。null 语义同 A（锚缺失 → AfterEntry null 不触发，硬止损 −30 兜底）。详见交易台账 T278"
+    },
+    {
+      "id": "downtrendStopBFloor",
+      "name": "下跌止损B地板-短腿深跌全清",
+      "action": "sell",
+      "priority": 1,
+      "condition": "(marketCap < 6 OR marketCap IS NULL) AND fallLegSecAfterEntry >= 0 AND fallLegDepthPctAfterEntry >= 25",
+      "cards": "all",
+      "maxExecutions": null,
+      "cooldownSec": 10,
+      "bypassDebounce": false,
+      "sellDebounce": {
+        "debounceMs": 8000,
+        "minTicks": 5,
+        "maxWaitMs": 60000
+      },
+      "description": "T278 下跌止损腿 B·地板市值慢窗臂（同 A 地板臂裁定，2026-12-01）：地板市值的买入后新增深跌 ≥25% 臂——判据与 B 腿同线，确认窗换慢窗 8000ms·≥5tick·60s。B 腿加 marketCap >= 6 后地板票归本臂；条件含 fallLegSec 子串 → T257 签名豁免。A 地板臂在前 B 地板臂在后（深度 ≥25% 且腿龄 ≥15s 先评 A，两者同为全清无行为差异）。**追加在卖腿数组末位**——既有位置 id 零漂移。详见交易台账 T278"
     }
   ],
   "modules": {
