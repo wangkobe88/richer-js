@@ -29,7 +29,9 @@ function check(name, fn) { try { fn(); passed++; console.log(`  ✓ ${name}`); }
 
 const GOLDEN = {
   tokenAgeSec: 600, buyVolumeBnb: 8, currentVsLaunchPct: 25.7, athVsLaunchPct: 76.9,
-  mcapFromPeakPct: 28.8, bigBuyersCount: 9, bigBuyersHeldDust: 7, famousCopyWalletCircPct: 0.5,
+  mcapFromPeakPct: 28.8, bigBuyersCount: 9, bigBuyersHeldDust: 7, famousCopyWalletCircPct: 6.44,
+  // T280d famous 参与收紧（真在场 ≥5% + 剔臭名参与钱包 ≥2——下雨了真值 6.06%/2 钱包）
+  famousParticipantWallets: 2,
   // T218 三窗冷门（MOYNOK bt-v204 引擎锚真值 0.072/0.174/0.180——v11 线 0.12/0.25/0.5 过）
   actTotalBnb15s: 0.072, actTotalBnb30s: 0.174, actTotalBnb60s: 0.180,
   // PT7 两键（v12 腿同款）：90s 冷窗 ≤1.0（MOYNOK 锚 90s≈0.18 过线）；
@@ -72,6 +74,8 @@ console.log('A. classifyPointType 分类');
   check('A1b ★ T280c 冷寂坑「买前存在过 ≥5 分钟断流段」线：判据含 maxTickGapSec >= 300（FA 全史最长 tick 静默单调锁存键）；MOYNOK 真值表带键足值过线、键缺席 → 不命中（fail-closed 宁不冒充冷寂）', () => {
     const pit = PTR.POINT_TYPES.find((t) => t.id === 'famous_holder_cold_pit');
     assert.ok(pit.condition.includes('maxTickGapSec >= 300'), '判据含断流线');
+    assert.ok(pit.condition.includes('famousCopyWalletCircPct >= 5'), 'T280d 判据含 famous 在场下界 ≥5');
+    assert.ok(pit.condition.includes('famousParticipantWallets >= 2'), 'T280d 判据含剔臭名 famous 参与钱包 ≥2');
     const r0 = classifyPointType({ ...GOLDEN, maxTickGapSec: 300 });
     assert.strictEqual(r0.type, 'famous_holder_cold_pit');
     const rNone = classifyPointType({ ...GOLDEN, maxTickGapSec: null });
@@ -612,8 +616,8 @@ console.log('H. T244 活跃度三类型（2026-11-26 用户指令「之前的 no
   const HIGH = { actTotalBnb30s: 1.2, actTraders: 5, max5sRisePct: 20 }; // T273 起 high 判据要求非尖刺
   const MID = { actTotalBnb30s: 0.6, actTraders: 2 };
   const BURST = { actTotalBnb30s: 0.3, actTraders: 3, burstStallMs: 45000, burstWaveSec: 4, burstWaveBuyBnb: 0.35, burstWaveBuyN: 3, burstWaveSellBnb: 0 };
-  check('H1 版本 PT101（T244 立 PT53 / T268 PT93 / T272 PT94 / T273 非尖刺 PT95 / T274 独立化+丢弃 PT96 / T275 下架 PT97 / T279 回补类型立版 PT98 / T280 尚未过火改造 PT99 / T280b 冷寂坑 FP 门治理对齐 PT100 / T280c 冷寂坑买前断流段 PT101）；三类型全下架、排位=全部形状类型之后（首匹配阶梯里形状类型优先认领）', () => {
-    assert.strictEqual(R.POINT_TYPE_VERSION, 'PT101');
+  check('H1 版本 PT101（T244 立 PT53 / T268 PT93 / T272 PT94 / T273 非尖刺 PT95 / T274 独立化+丢弃 PT96 / T275 下架 PT97 / T279 回补类型立版 PT98 / T280 尚未过火改造 PT99 / T280b 冷寂坑 FP 门治理对齐 PT100 / T280c 冷寂坑买前断流段 PT101 / T280d famous 参与收紧 PT102）；三类型全下架、排位=全部形状类型之后（首匹配阶梯里形状类型优先认领）', () => {
+    assert.strictEqual(R.POINT_TYPE_VERSION, 'PT102');
     assert.deepStrictEqual(IDS.slice(-5), [...ACT, 'unfired_low_activity', 'normal']);
     for (const id of ACT) assert.strictEqual(R.POINT_TYPES.find((t) => t.id === id).active, false, `${id} T275 起下架`);
     assert.ok(IDS.indexOf('activity_high') > IDS.indexOf('market_maker_rhythm_pit'), '须排在做市节奏之后');

@@ -3168,6 +3168,8 @@ class FourMemeFactorAggregator extends EventEmitter {
             // 参与钱包数（独立地址 Set，与上式同写点同口径单调累计）——famous
             // ≥5 票豁免锚买盘门（famous 众多=最强买盘确认，比等一笔 0.03B 买单强）
             _famousLifetimeBuyWallets: new Set(),
+            // T280d：剔 notorious 后的 famous 参与钱包 Set（同 famous 买入写点；冷寂坑判据 ≥2）
+            _famousBuyWalletsExNotorious: new Set(),
             // PT43（2026-11-25 用户裁定「N 为 2 的话，看看聪明钱的购买数量，如果
             // 超过 2，也可以豁免」）：smart 名单全史参与钱包数（独立地址单调累计，
             // 同 famousLifetimeBuyN 口径）——famous N=2 ∧ smart N≥3 时 N 必要条件
@@ -3789,6 +3791,11 @@ class FourMemeFactorAggregator extends EventEmitter {
         // PT39：参与钱包数（独立地址单调累计——famous ≥5 豁免锚买盘门）
         if (!state._famousLifetimeBuyWallets) state._famousLifetimeBuyWallets = new Set();
         state._famousLifetimeBuyWallets.add(w);
+        // T280d（2026-12-01 用户裁定冷寂坑「去除臭名昭著钱包，至少要有 2 个 famous 参与」）：
+        // 剔除 notorious 名单后的 famous 参与钱包数（独立 Set 同点追加——臭名钱包与 famous
+        // 重叠时不计入本键；notorious 集合未加载=null 视为空集不剔）
+        if (!state._famousBuyWalletsExNotorious) state._famousBuyWalletsExNotorious = new Set();
+        if (_notoriousWallets === null || !_notoriousWallets.has(w)) state._famousBuyWalletsExNotorious.add(w);
     }
 
     /**
@@ -5867,6 +5874,8 @@ class FourMemeFactorAggregator extends EventEmitter {
         // PT39（2026-11-25 用户裁定）：famous 全史参与钱包数（独立地址单调累计；
         // 0=无命中 fail-open）——famous ≥5 票豁免 p18 锚买盘门
         const famousLifetimeBuyN = state._famousLifetimeBuyWallets ? state._famousLifetimeBuyWallets.size : 0;
+        // T280d 剔 notorious 后的 famous 参与钱包数（0=无命中 fail-open——同 famousLifetimeBuyN 族）
+        const famousParticipantWallets = state._famousBuyWalletsExNotorious ? state._famousBuyWalletsExNotorious.size : 0;
         // PT43（2026-11-25 用户裁定）：smart 名单全史参与钱包数（0=无命中 fail-open）
         const smartLifetimeBuyN = state._smartLifetimeBuyWallets ? state._smartLifetimeBuyWallets.size : 0;
         // famous_conviction_pit（PT24）块口径跟单键（同块语义全生命周期单调 max——读点=
@@ -6502,6 +6511,7 @@ class FourMemeFactorAggregator extends EventEmitter {
             // PT39（2026-11-25 用户裁定「豁免 famous 特别多的（5 个或以上）」）：
             // famous 全史参与钱包数（独立地址单调累计；0=无命中 fail-open）
             famousLifetimeBuyN,
+            famousParticipantWallets,
             // PT43（2026-11-25 用户裁定「N 为 2 的话，看看聪明钱的购买数量」）：
             // smart 名单全史参与钱包数（0=无命中 fail-open）
             smartLifetimeBuyN,
