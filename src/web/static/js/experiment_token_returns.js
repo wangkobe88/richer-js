@@ -58,6 +58,8 @@ const POINT_TYPE_SHORT = {
   activity_burst:           '突发涌入',
   // T272 低活跃度类型（2026-12-01；原 normal 兜底里的低活跃面立成明确类型）
   activity_low:             '低活跃',
+  // T279 再点火回补类型（2026-12-01；active:false 未激活——每个类型都要有短名，与注册表对锁）
+  stall_reignition_reentry: '再点火',
   normal:                   '普通',
 };
 

@@ -291,7 +291,7 @@ console.log('E. T236 slow_develop_early（缓慢发育潜力币早期点位，ac
   check('E6 激活参数机制：全类型带 active 布尔字段；slow_develop_early 与 famous_participation_pit 未激活（PT72 用户裁定），其余全 true', () => {
     const { POINT_TYPES } = require(path.join(ROOT, 'src/market-analysis/point-type-router.js'));
     const ids = new Set();
-    const inactive = ['slow_develop_early', 'famous_participation_pit', 'activity_high', 'activity_mid', 'activity_burst'];
+    const inactive = ['slow_develop_early', 'famous_participation_pit', 'activity_high', 'activity_mid', 'activity_burst', 'stall_reignition_reentry']; // T279 回补类型未激活
     for (const t of POINT_TYPES) {
       assert.ok(!ids.has(t.id), `类型 id 重复 ${t.id}`);
       ids.add(t.id);
@@ -574,8 +574,8 @@ console.log('G. T242 实验级点位类型激活（2026-11-26 用户指令「将
     throwsWith(() => assertLegPointTypeBindings([{ priority: 16, pointType: 'nope' }], true), '绑定非法 "nope"');
     throwsWith(() => assertLegPointTypeBindings([{ priority: 19, pointType: 'steady_trend_climb' }], false), '未启用 modules.pointType');
   });
-  check('G12 注册表自洽：注册表缺省下全部类型激活除 slow_develop_early 与 famous_participation_pit（PT72）；normal 末位', () => {
-    assert.deepStrictEqual(IDS.filter((id) => !registryDefault[id]), ['famous_participation_pit', 'slow_develop_early', 'activity_high', 'activity_mid', 'activity_burst']);
+  check('G12 注册表自洽：注册表缺省下未激活=slow_develop_early / famous_participation_pit（PT72）/ 三活动类型（T275）/ 再点火回补（T279，阶梯首位）；normal 末位', () => {
+    assert.deepStrictEqual(IDS.filter((id) => !registryDefault[id]), ['stall_reignition_reentry', 'famous_participation_pit', 'slow_develop_early', 'activity_high', 'activity_mid', 'activity_burst']);
     assert.strictEqual(IDS[IDS.length - 1], 'normal');
   });
   check('G13 源码锁：引擎三处消费（_resolveStrategyPack 解析+绑定防线 / _buildStrategyConfig 过滤 / _classifyPointType 传表）', () => {
@@ -601,8 +601,8 @@ console.log('H. T244 活跃度三类型（2026-11-26 用户指令「之前的 no
   const HIGH = { actTotalBnb30s: 1.2, actTraders: 5, max5sRisePct: 20 }; // T273 起 high 判据要求非尖刺
   const MID = { actTotalBnb30s: 0.6, actTraders: 2 };
   const BURST = { actTotalBnb30s: 0.3, actTraders: 3, burstStallMs: 45000, burstWaveSec: 4, burstWaveBuyBnb: 0.35, burstWaveBuyN: 3, burstWaveSellBnb: 0 };
-  check('H1 版本 PT97（T244 立 PT53 / T268 PT93 / T272 PT94 / T273 非尖刺 PT95 / T274 独立化+丢弃 PT96）；三类型全激活、排位=全部形状类型之后（首匹配阶梯里形状类型优先认领）', () => {
-    assert.strictEqual(R.POINT_TYPE_VERSION, 'PT97');
+  check('H1 版本 PT98（T244 立 PT53 / T268 PT93 / T272 PT94 / T273 非尖刺 PT95 / T274 独立化+丢弃 PT96 / T275 下架 PT97 / T279 回补类型立版 PT98）；三类型全下架、排位=全部形状类型之后（首匹配阶梯里形状类型优先认领）', () => {
+    assert.strictEqual(R.POINT_TYPE_VERSION, 'PT98');
     assert.deepStrictEqual(IDS.slice(-5), [...ACT, 'activity_low', 'normal']);
     for (const id of ACT) assert.strictEqual(R.POINT_TYPES.find((t) => t.id === id).active, false, `${id} T275 起下架`);
     assert.ok(IDS.indexOf('activity_high') > IDS.indexOf('market_maker_rhythm_pit'), '须排在做市节奏之后');

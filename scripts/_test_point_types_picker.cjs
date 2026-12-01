@@ -49,8 +49,8 @@ const BOUND = P.boundLegsByType(PACK_DEFINITION);
 
 function testA() {
   console.log('A. 纯函数核');
-  check('A1 专属腿绑定：主包 P16~P20 各绑其类型，ladder 十四腿不出现', BOUND,
-    { famous_holder_cold_pit: ['P16'], strongbacker_solo_dance: ['P17'], famous_participation_pit: ['P18'], steady_trend_climb: ['P19'], market_maker_rhythm_pit: ['P20'] });
+  check('A1 专属腿绑定：主包 P16~P21 各绑其类型（T279 起含再点火回补腿 P21），ladder 十四腿不出现', BOUND,
+    { famous_holder_cold_pit: ['P16'], strongbacker_solo_dance: ['P17'], famous_participation_pit: ['P18'], steady_trend_climb: ['P19'], market_maker_rhythm_pit: ['P20'], stall_reignition_reentry: ['P21'] });
   check('A1 无绑定 / 空定义 / 非数组 → {}', [P.boundLegsByType({ buyLegs: [{ priority: 1 }] }), P.boundLegsByType({}), P.boundLegsByType(null), P.boundLegsByType({ buyLegs: 'x' })], [{}, {}, {}, {}]);
   check('A2 初值=注册表缺省（normal 恒 true）', P.initialChecks(TYPES, null), defaults);
   const ov = { ...defaults, steady_trend_climb: false, slow_develop_early: true };
@@ -68,10 +68,10 @@ function testA() {
   const rows = P.rows(TYPES, BOUND, { ...defaults, steady_trend_climb: false });
   check('A8 行模型：注册表顺序 / normal 标记 / 专属腿挂到对应类型 / 未勾如实 / 未激活缺省如实',
     [rows.map((r) => r.id), rows.filter((r) => r.isNormal).map((r) => r.id), rows.filter((r) => r.legs.length).map((r) => [r.id, r.legs]), rows.find((r) => r.id === 'steady_trend_climb').checked, rows.filter((r) => !r.registryActive).map((r) => r.id)],
-    [IDS, ['normal'], [['famous_holder_cold_pit', ['P16']], ['strongbacker_solo_dance', ['P17']], ['famous_participation_pit', ['P18']], ['steady_trend_climb', ['P19']], ['market_maker_rhythm_pit', ['P20']]], false, ['famous_participation_pit', 'slow_develop_early', 'activity_high', 'activity_mid', 'activity_burst']]);
-  check('A9 摘要：缺省态（slow_develop_early + 三活动类型未激活；专属腿全在）', P.summary(TYPES, BOUND, defaults), { activeN: IDS.length - 5, inactiveN: 5, disabledLegs: ['P18'] });
-  check('A10 摘要：只激活 normal → 专属腿 P16~P20 全停', P.summary(TYPES, BOUND, onlyOn()), { activeN: 1, inactiveN: IDS.length - 1, disabledLegs: ['P16', 'P17', 'P18', 'P19', 'P20'] });
-  check('A11 摘要：无专属腿的类型停用不进停用腿清单（famous_conviction_pit；缺省态 P18 已因 participation 未激活停用）', P.summary(TYPES, BOUND, { ...defaults, famous_conviction_pit: false }).disabledLegs, ['P18']);
+    [IDS, ['normal'], [['stall_reignition_reentry', ['P21']], ['famous_holder_cold_pit', ['P16']], ['strongbacker_solo_dance', ['P17']], ['famous_participation_pit', ['P18']], ['steady_trend_climb', ['P19']], ['market_maker_rhythm_pit', ['P20']]], false, ['stall_reignition_reentry', 'famous_participation_pit', 'slow_develop_early', 'activity_high', 'activity_mid', 'activity_burst']]);
+  check('A9 摘要：缺省态（slow_develop_early + 三活动类型 + 再点火回补未激活；T279 起回补腿 P21 随类型停用）', P.summary(TYPES, BOUND, defaults), { activeN: IDS.length - 6, inactiveN: 6, disabledLegs: ['P18', 'P21'] });
+  check('A10 摘要：只激活 normal → 专属腿 P16~P21 全停', P.summary(TYPES, BOUND, onlyOn()), { activeN: 1, inactiveN: IDS.length - 1, disabledLegs: ['P16', 'P17', 'P18', 'P19', 'P20', 'P21'] });
+  check('A11 摘要：无专属腿的类型停用不进停用腿清单（famous_conviction_pit；缺省态 P18 已因 participation 未激活停用、P21 因回补类型未激活停用）', P.summary(TYPES, BOUND, { ...defaults, famous_conviction_pit: false }).disabledLegs, ['P18', 'P21']);
 }
 
 function testB() {

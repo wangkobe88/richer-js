@@ -411,9 +411,9 @@ async function testE() {
         check('E1c 买腿全组装（3 条）且包缓存数组不被改写',
             out.buyStrategies.length === 3 && self._strategyDefinition.buyLegs.length === 3
             && out.sellStrategies === self._strategyDefinition.sellLegs);
-        check('E1d 审计 strategyResolved.pointTypes：source=registry / 未激活=famous_participation_pit,slow_develop_early,activity_high,activity_mid,activity_burst（PT72/T275）/ 无停用腿',
+        check('E1d 审计 strategyResolved.pointTypes：source=registry / 未激活=stall_reignition_reentry,famous_participation_pit,slow_develop_early,activity_high,activity_mid,activity_burst（PT72/T275/T279）/ 无停用腿',
             self._strategyResolved.pointTypes.source === 'registry'
-            && self._strategyResolved.pointTypes.inactive.join(',') === 'famous_participation_pit,slow_develop_early,activity_high,activity_mid,activity_burst'
+            && self._strategyResolved.pointTypes.inactive.join(',') === 'stall_reignition_reentry,famous_participation_pit,slow_develop_early,activity_high,activity_mid,activity_burst'
             && self._strategyResolved.pointTypes.disabledLegs.length === 0
             && self._strategyResolved.pointTypes.active[0] !== 'normal'
             && self._strategyResolved.pointTypes.active[self._strategyResolved.pointTypes.active.length - 1] === 'normal');
@@ -487,6 +487,41 @@ async function testE() {
             self5._pointTypeActiveById === null && build(self5).buyStrategies === self5._strategyDefinition.buyLegs
             && self5._strategyResolved.pointTypes === undefined && classify(self5, TREND) === null);
 
+        // E7 T279 再点火回补腿（主包 P21 绑定 stall_reignition_reentry，注册表 active:false）：缺省不组装、实验覆盖显式启用才组装
+        const { PACK_DEFINITION: MAIN } = require('../scripts/deploy-trading-strategy.cjs');
+        const idM = setPack(JSON.parse(JSON.stringify({ buyLegs: MAIN.buyLegs, sellLegs: MAIN.sellLegs, modules: MAIN.modules })));
+        const REIGN = { boughtByPointType: 'steady_trend_climb', quietSpanMs: 70000, quietSurgeSec: 5, anchor15sMaxBuyBnb: 0.12, anchorTickIsBuy: 1 };
+        const selfM = fakeThis({ strategyId: idM });
+        await call(selfM);
+        {
+            const outM = build(selfM);
+            // 主包缺省未激活的专属腿有两条：P18（famous_participation_pit，PT72）+ P21（T279）
+            check('E7a 主包缺省（无覆盖）：回补腿 P21 不组装（买腿数=主包买腿数−2〔P18+P21〕、无 repeat 腿）；审计 disabledLegs=[18,21] / inactive 首位=stall_reignition_reentry / source=registry',
+                outM.buyStrategies.length === MAIN.buyLegs.length - 2
+                && outM.buyStrategies.every((l) => l.buyPhase !== 'repeat')
+                && JSON.stringify(selfM._pointTypeDisabledLegs) === '[18,21]'
+                && selfM._strategyResolved.pointTypes.inactive[0] === 'stall_reignition_reentry'
+                && selfM._strategyResolved.pointTypes.source === 'registry');
+            check('E7b 包缓存原样（主包买腿数组不被过滤落盘）', selfM._strategyDefinition.buyLegs.length === MAIN.buyLegs.length);
+            check('E7e 缺省时引擎分类：再点火形状不归本类型（未激活=分类跳过）', classify(selfM, REIGN).type !== 'stall_reignition_reentry');
+        }
+        const selfM2 = fakeThis({ strategyId: idM, pointTypes: { active: { stall_reignition_reentry: true } } });
+        await call(selfM2);
+        {
+            const outM2 = build(selfM2);
+            const last = outM2.buyStrategies[outM2.buyStrategies.length - 1];
+            check('E7c 实验覆盖显式启用本类型：回补腿组装（买腿数=主包买腿数−1〔只剩 P18 未激活〕、末位 priority 21 / buyPhase repeat / maxExecutions 1 / pointType 绑定）；停用腿只剩 P18；审计 source=experiment',
+                outM2.buyStrategies.length === MAIN.buyLegs.length - 1
+                && last.priority === 21 && last.buyPhase === 'repeat' && last.maxExecutions === 1 && last.pointType === 'stall_reignition_reentry'
+                && JSON.stringify(selfM2._pointTypeDisabledLegs) === '[18]'
+                && selfM2._strategyResolved.pointTypes.source === 'experiment'
+                && selfM2._strategyResolved.pointTypes.active.includes('stall_reignition_reentry'));
+            check('E7d 启用后引擎分类：再点火形状首匹配归本类型、policy 全豁+塞单门；boughtByPointType 缺席 → 不命中（首回合信号永不归本类型）',
+                classify(selfM2, REIGN).type === 'stall_reignition_reentry'
+                && JSON.stringify(classify(selfM2, REIGN).policy) === JSON.stringify({ factorCheckArms: 'skip', actFront: 'pass', cheatCheck: 'skip', buyPoint: 'stuffingOnly' })
+                && classify(selfM2, { ...REIGN, boughtByPointType: null }).type !== 'stall_reignition_reentry');
+        }
+
         // E6 早退路径（无 strategyId）同样归零——防复用对象残留上一轮激活表
         const self6 = {
             _pointTypeActiveById: { normal: true }, _pointTypeDisabledLegs: [99],
@@ -509,18 +544,27 @@ function testF() {
     const BIND = {
         16: 'famous_holder_cold_pit', 17: 'strongbacker_solo_dance', 18: 'famous_participation_pit',
         19: 'steady_trend_climb', 20: 'market_maker_rhythm_pit',
+        21: 'stall_reignition_reentry', // T279 再点火回补腿（buyPhase:'repeat'，类型未激活=不组装）
     };
     const legs = PACK_DEFINITION.buyLegs;
     const bound = legs.filter((l) => l.pointType !== undefined);
-    check('F1 专属腿恰 P16~P20 携带绑定且类型逐条正确；ladder 十四腿无绑定',
-        bound.length === 5
+    check('F1 专属腿恰 P16~P21 携带绑定且类型逐条正确；ladder 十四腿无绑定',
+        bound.length === 6
         && legs.every((l) => (l.priority in BIND) === (l.pointType !== undefined) && (l.pointType === undefined || l.pointType === BIND[l.priority]))
         && legs.filter((l) => l.pointType === undefined).map((l) => l.priority).join(',') === '1,2,3,4,5,6,7,8,9,10,11,12,13,14',
         JSON.stringify(bound.map((l) => [l.priority, l.pointType])));
-    check('F2 绑定类型全在注册表；缺省激活除 P18（famous_participation_pit 未激活=PT72 裁定，主包静默丢 P18 腿=去激活语义）',
+    check('F2 绑定类型全在注册表；缺省激活除 P18（famous_participation_pit 未激活=PT72 裁定）与 P21（T279 再点火回补腿未激活——主包静默丢未激活类型的专属腿=去激活语义）',
         bound.every((l) => POINT_TYPES.some((t) => t.id === l.pointType))
         && bound.filter((l) => POINT_TYPES.some((t) => t.id === l.pointType && t.active === true)).map((l) => l.pointType).join(',') === 'famous_holder_cold_pit,strongbacker_solo_dance,steady_trend_climb,market_maker_rhythm_pit'
-        && bound.filter((l) => POINT_TYPES.some((t) => t.id === l.pointType && t.active === false)).map((l) => l.pointType).join(',') === 'famous_participation_pit');
+        && bound.filter((l) => POINT_TYPES.some((t) => t.id === l.pointType && t.active === false)).map((l) => l.pointType).join(',') === 'famous_participation_pit,stall_reignition_reentry');
+    {
+        const p21 = legs[legs.length - 1];
+        check('F2b T279 回补腿 P21 形状：末位 / priority 21 / buyPhase repeat / maxExecutions 1 / cards 4 / signalGate(maxTriggers 1·fpRetry 0) / 票龄子句双边（tokenAgeSec >= 15 AND tokenAgeSec <= 1200）',
+            p21.priority === 21 && p21.buyPhase === 'repeat' && p21.maxExecutions === 1 && p21.cards === 4
+            && p21.signalGate.maxTriggers === 1 && p21.signalGate.fpRetry === 0
+            && /\btokenAgeSec >= 15 AND tokenAgeSec <= 1200\b/.test(p21.condition)
+            && legs.slice(0, -1).every((l) => l.buyPhase === 'first'));
+    }
     const mods = PACK_DEFINITION.modules;
     check('F3 主包启用 pointType 模块且 validatePack 通过', mods.pointType === 'v1' && validatePack(PACK_DEFINITION).valid === true);
     check('F4 主包门链 = 因子代（T241 用户裁定「主包切因子代」）：三门 v2，factorCheck/pointType v1',
