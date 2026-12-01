@@ -94,8 +94,8 @@ const POOLS = {
     boughtByPointType: [undefined, 'market_maker_rhythm_pit', 'steady_trend_climb'],
     blockGapLe1Pct64: [undefined, 60, 74.99, 75, 84],
     idleSecSinceLastSubstantialTick: [undefined, 30, 54.99, 55, 60, 119.99, 120],
-    fallLegSec: [undefined, 4.99, 5, 9, 14.99, 15, 29.99, 30, 45],
-    fallLegDepthPct: [undefined, 9.99, 10, 11, 12, 14.99, 15, 19.99, 20, 25, 29.99, 30, 35],
+    fallLegSecAfterEntry: [undefined, 4.99, 5, 9, 14.99, 15, 29.99, 30, 45],
+    fallLegDepthPctAfterEntry: [undefined, 9.99, 10, 11, 12, 14.99, 15, 19.99, 20, 25, 29.99, 30, 35],
     // T265 续二：第七门 / blockIfUptrend 读取的键（前五门不读——只走新门臂的代码路径；对拍夹具显式关掉两新门）
     entryActTotalBnb30s: [undefined, 0, 0.3, 0.4899, 0.49, 1],
     // T268 第九门 domain 键（null=未锁存 / 0=非弱庄 / 1=弱庄）
@@ -487,14 +487,14 @@ console.log('E. 现场反证');
         && rowOf(rg, 'smart_hold').exempt === 'mm_loss_broken',
         'E2 T246 GLEAF 帧：高市值档（门激活）但做市亏损形态失去 → 豁免留痕 mm_loss_broken');
     // E3 T257b：下跌趋势确认 ∧ 亏损 → 无签名腿的 famous/聪明钱不拦
-    const dt = { profitPercent: -15, fallLegSec: 15, fallLegDepthPct: 15, ...FAME, currentVsLaunchPct: 15 };
+    const dt = { profitPercent: -15, fallLegSecAfterEntry: 15, fallLegDepthPctAfterEntry: 15, ...FAME, currentVsLaunchPct: 15 };
     const rd = at(20, dt, { id: 'p11', condition: 'peakProfitPct >= 80' });
     ok(!rd.blocked && rd.pointType.type === 'high_cap' && rowOf(rd, 'famous_hold').activated === true
         && rowOf(rd, 'famous_hold').hit === false && rowOf(rd, 'famous_hold').exempt === 'downtrend_confirmed',
         'E3 T257b 帧：高市值档已激活 famous 门，仍被「下跌趋势确认 ∧ 亏损」豁免');
     // E3b T265 线值边界（深度线 12→15，与包内下跌止损A 腿同线）：14.99 照拦 / 15 豁免 / 旧线 12 照拦
     for (const [depth, exempt] of [[14.99, false], [12, false], [15, true]]) {
-        const rb = at(20, { ...dt, fallLegDepthPct: depth }, { id: 'p11', condition: 'peakProfitPct >= 80' });
+        const rb = at(20, { ...dt, fallLegDepthPctAfterEntry: depth }, { id: 'p11', condition: 'peakProfitPct >= 80' });
         ok(rb.pointType.type === 'high_cap' && rowOf(rb, 'famous_hold').activated === true
             && (exempt ? (!rb.blocked && rowOf(rb, 'famous_hold').exempt === 'downtrend_confirmed')
                 : (rb.blocked && rowOf(rb, 'famous_hold').hit === true && rowOf(rb, 'famous_hold').exempt === null)),
@@ -502,11 +502,11 @@ console.log('E. 现场反证');
     }
     // E4 T257 腿签名：下跌趋势确认腿本身不被 famous/聪明钱门拦（SG2 起超高市值档另有强下跌趋势门——
     // 本帧给够强的下跌腿 40s·35%，使放行只归因于 T257 豁免；I 段专测强下跌趋势门）
-    const rf = at(30, { profitPercent: 105, ...FAME, fallLegSec: 40, fallLegDepthPct: 35 }, { id: 'tls', condition: FALL_TXT });
+    const rf = at(30, { profitPercent: 105, ...FAME, fallLegSecAfterEntry: 40, fallLegDepthPctAfterEntry: 35 }, { id: 'tls', condition: FALL_TXT });
     ok(!rf.blocked && rf.pointType.type === 'ultra_cap' && rowOf(rf, 'famous_hold').hit === false
         && /T257/.test(rowOf(rf, 'famous_hold').triggerRule),
         'E4 T257 下跌趋势确认腿：超高市值档仍不被 famous 门拦（判据内按腿签名豁免；下跌腿 40s·35% 够强）');
-    const rfWeak = at(30, { profitPercent: 105, ...FAME, fallLegSec: 15, fallLegDepthPct: 12 }, { id: 'tls', condition: FALL_TXT });
+    const rfWeak = at(30, { profitPercent: 105, ...FAME, fallLegSecAfterEntry: 15, fallLegDepthPctAfterEntry: 12 }, { id: 'tls', condition: FALL_TXT });
     ok(rfWeak.blocked === true && rfWeak.rule === 'strong_downtrend_hold' && rowOf(rfWeak, 'famous_hold').blocked === false
         && rowOf(rfWeak, 'famous_hold').hit === false,
         'E4b 同帧弱下跌（15s·12%）：超高市值档被强下跌趋势门过滤（SG2）——famous 门照旧不拦 T257 腿');
@@ -608,10 +608,10 @@ console.log('F. 引擎包装层');
     eng._sellPointTypePolicyById = SPTR.resolveSellPointTypePolicyOverride({ '*': { stallQuietHold: 'skip' } });
     const qOff = eng._factorSellFilterEvaluate(token, quietLeg, quietF, 300001);
     const qMid = eng._factorSellFilterEvaluate(token, { id: 'sell_2_1', condition: 'fallLegSec >= 15 AND fallLegDepthPct >= 15' },
-        { marketCap: 10, profitPercent: 5, fallLegSec: 25, fallLegDepthPct: 20, chg5Pct: 3 }, 300002);
+        { marketCap: 10, profitPercent: 5, fallLegSecAfterEntry: 25, fallLegDepthPctAfterEntry: 20, chg5Pct: 3 }, 300002);
     eng._sellPointTypePolicyById = SPTR.resolveSellPointTypePolicyOverride({ mid_cap: { strongDowntrend: { minLegSec: 15, minDepthPct: 15 } } });
     const qMid2 = eng._factorSellFilterEvaluate(token, { id: 'sell_2_1', condition: 'fallLegSec >= 15 AND fallLegDepthPct >= 15' },
-        { marketCap: 10, profitPercent: 5, fallLegSec: 25, fallLegDepthPct: 20, chg5Pct: 3 }, 300003);
+        { marketCap: 10, profitPercent: 5, fallLegSecAfterEntry: 25, fallLegDepthPctAfterEntry: 20, chg5Pct: 3 }, 300003);
     eng._sellPointTypePolicyById = null;
     ok(qOn.blocked && qOn.rule === 'stall_quiet_hold' && !qOff.blocked && qOff.rule === null
         && qOff.gateLayer.activation.stallQuietHold === 'skip' && qOff.pointType.policy.stallQuietHold === 'skip'
@@ -895,29 +895,29 @@ console.log('H. 行为级端到端接线');
             'I2 强度线：高 / 超高市值 30s·20% / 30s·30%（T265 续）；中等市值 15s·15% + blockIfUptrend（T265 续二）；低 / 地板未设=门不激活（下跌止损 A/B/F 照常放行）');
         // I3 真值表
         const cases = [
-            ['高市值 A 15s·15%（=腿触发线，不够强）', 16, { fallLegSec: 15, fallLegDepthPct: 15 }, A, true],
-            ['高市值 A 29.99s·25%（腿龄差一点）', 16, { fallLegSec: 29.99, fallLegDepthPct: 25 }, A, true],
-            ['高市值 A 30s·19.99%（深度差一点）', 16, { fallLegSec: 30, fallLegDepthPct: 19.99 }, A, true],
-            ['高市值 A 30s·20%（恰线=够强）', 16, { fallLegSec: 30, fallLegDepthPct: 20 }, A, false],
-            ['高市值 B 闪跌 10s·35%（腿龄不够）', 16, { fallLegSec: 10, fallLegDepthPct: 35 }, BL, true],
-            ['高市值 B 40s·25%（够强）', 16, { fallLegSec: 40, fallLegDepthPct: 25 }, BL, false],
-            ['超高市值 A 40s·29.99%（<30）', 27, { fallLegSec: 40, fallLegDepthPct: 29.99 }, A, true],
-            ['超高市值 A 40s·30%（恰线）', 27, { fallLegSec: 40, fallLegDepthPct: 30 }, A, false],
-            ['高市值 A 因子缺失（无证据不算强）', 16, { fallLegSec: null, fallLegDepthPct: null }, A, true],
-            ['高市值 A 腿龄缺失 · 深度 40%', 16, { fallLegDepthPct: 40 }, A, true],
-            ['高市值 收益100%止盈腿（非下跌止损腿，不管）', 16, { fallLegSec: 3, fallLegDepthPct: 6, profitPercent: 120 }, TP, false],
-            ['中等市值 A 15s·15%（=线，未在涨）', 10, { fallLegSec: 15, fallLegDepthPct: 15 }, A, false],
-            ['中等市值 A 15s·15% 短线在涨（chg5Pct>0）', 10, { fallLegSec: 15, fallLegDepthPct: 15, chg5Pct: 0.5 }, A, true],
-            ['中等市值 A 30s·25% 主动买占优（10s 买额>卖额）', 10, { fallLegSec: 30, fallLegDepthPct: 25, actBuyBnb: 0.5, actSellBnb: 0.1 }, A, true],
-            ['中等市值 A 15s·15% chg5=0 ∧ 买卖相等（不算在涨）', 10, { fallLegSec: 15, fallLegDepthPct: 15, chg5Pct: 0, actBuyBnb: 0.1, actSellBnb: 0.1 }, A, false],
-            ['中等市值 A 15s·15% chg5 缺席 ∧ 买卖键缺席（无证据不算在涨）', 10, { fallLegSec: 15, fallLegDepthPct: 15, chg5Pct: null, actBuyBnb: null, actSellBnb: null }, A, false],
-            ['中等市值 B 闪跌 5s·30%（腿龄不够 15s）', 10, { fallLegSec: 5, fallLegDepthPct: 30 }, BL, true],
-            ['高市值 A 40s·22% 短线在涨（blockIfUptrend 只在中等市值）', 16, { fallLegSec: 40, fallLegDepthPct: 22, chg5Pct: 3 }, A, false],
-            ['低市值 F 闪跌 5s·10%（未设线=不过滤）', 7, { fallLegSec: 5, fallLegDepthPct: 10 }, FL, false],
-            ['低市值 B 闪跌 3s·30%（未设线=深跌不看腿龄的原意保留）', 7, { fallLegSec: 3, fallLegDepthPct: 30 }, BL, false],
-            ['低市值 亏损 A 15s·15%（未设线）', 7, { fallLegSec: 15, fallLegDepthPct: 15, profitPercent: -5, currentVsLaunchPct: 5 }, A, false],
-            ['地板 A 15s·15%（未设线）', 5, { fallLegSec: 15, fallLegDepthPct: 15 }, A, false],
-            ['高市值 A 亏损 15s·15%（亏损票也要够强）', 16, { fallLegSec: 15, fallLegDepthPct: 15, profitPercent: -5, currentVsLaunchPct: 150 }, A, true],
+            ['高市值 A 15s·15%（=腿触发线，不够强）', 16, { fallLegSecAfterEntry: 15, fallLegDepthPctAfterEntry: 15 }, A, true],
+            ['高市值 A 29.99s·25%（腿龄差一点）', 16, { fallLegSecAfterEntry: 29.99, fallLegDepthPctAfterEntry: 25 }, A, true],
+            ['高市值 A 30s·19.99%（深度差一点）', 16, { fallLegSecAfterEntry: 30, fallLegDepthPctAfterEntry: 19.99 }, A, true],
+            ['高市值 A 30s·20%（恰线=够强）', 16, { fallLegSecAfterEntry: 30, fallLegDepthPctAfterEntry: 20 }, A, false],
+            ['高市值 B 闪跌 10s·35%（腿龄不够）', 16, { fallLegSecAfterEntry: 10, fallLegDepthPctAfterEntry: 35 }, BL, true],
+            ['高市值 B 40s·25%（够强）', 16, { fallLegSecAfterEntry: 40, fallLegDepthPctAfterEntry: 25 }, BL, false],
+            ['超高市值 A 40s·29.99%（<30）', 27, { fallLegSecAfterEntry: 40, fallLegDepthPctAfterEntry: 29.99 }, A, true],
+            ['超高市值 A 40s·30%（恰线）', 27, { fallLegSecAfterEntry: 40, fallLegDepthPctAfterEntry: 30 }, A, false],
+            ['高市值 A 因子缺失（无证据不算强）', 16, { fallLegSecAfterEntry: null, fallLegDepthPctAfterEntry: null }, A, true],
+            ['高市值 A 腿龄缺失 · 深度 40%', 16, { fallLegDepthPctAfterEntry: 40 }, A, true],
+            ['高市值 收益100%止盈腿（非下跌止损腿，不管）', 16, { fallLegSecAfterEntry: 3, fallLegDepthPctAfterEntry: 6, profitPercent: 120 }, TP, false],
+            ['中等市值 A 15s·15%（=线，未在涨）', 10, { fallLegSecAfterEntry: 15, fallLegDepthPctAfterEntry: 15 }, A, false],
+            ['中等市值 A 15s·15% 短线在涨（chg5Pct>0）', 10, { fallLegSecAfterEntry: 15, fallLegDepthPctAfterEntry: 15, chg5Pct: 0.5 }, A, true],
+            ['中等市值 A 30s·25% 主动买占优（10s 买额>卖额）', 10, { fallLegSecAfterEntry: 30, fallLegDepthPctAfterEntry: 25, actBuyBnb: 0.5, actSellBnb: 0.1 }, A, true],
+            ['中等市值 A 15s·15% chg5=0 ∧ 买卖相等（不算在涨）', 10, { fallLegSecAfterEntry: 15, fallLegDepthPctAfterEntry: 15, chg5Pct: 0, actBuyBnb: 0.1, actSellBnb: 0.1 }, A, false],
+            ['中等市值 A 15s·15% chg5 缺席 ∧ 买卖键缺席（无证据不算在涨）', 10, { fallLegSecAfterEntry: 15, fallLegDepthPctAfterEntry: 15, chg5Pct: null, actBuyBnb: null, actSellBnb: null }, A, false],
+            ['中等市值 B 闪跌 5s·30%（腿龄不够 15s）', 10, { fallLegSecAfterEntry: 5, fallLegDepthPctAfterEntry: 30 }, BL, true],
+            ['高市值 A 40s·22% 短线在涨（blockIfUptrend 只在中等市值）', 16, { fallLegSecAfterEntry: 40, fallLegDepthPctAfterEntry: 22, chg5Pct: 3 }, A, false],
+            ['低市值 F 闪跌 5s·10%（未设线=不过滤）', 7, { fallLegSecAfterEntry: 5, fallLegDepthPctAfterEntry: 10 }, FL, false],
+            ['低市值 B 闪跌 3s·30%（未设线=深跌不看腿龄的原意保留）', 7, { fallLegSecAfterEntry: 3, fallLegDepthPctAfterEntry: 30 }, BL, false],
+            ['低市值 亏损 A 15s·15%（未设线）', 7, { fallLegSecAfterEntry: 15, fallLegDepthPctAfterEntry: 15, profitPercent: -5, currentVsLaunchPct: 5 }, A, false],
+            ['地板 A 15s·15%（未设线）', 5, { fallLegSecAfterEntry: 15, fallLegDepthPctAfterEntry: 15 }, A, false],
+            ['高市值 A 亏损 15s·15%（亏损票也要够强）', 16, { fallLegSecAfterEntry: 15, fallLegDepthPctAfterEntry: 15, profitPercent: -5, currentVsLaunchPct: 150 }, A, true],
         ];
         let bad = null;
         for (const [name, cap, f, leg, expBlocked] of cases) {
@@ -931,7 +931,7 @@ console.log('H. 行为级端到端接线');
         ok(bad === null, `I3 真值表 ${cases.length} 例（拦=rule strong_downtrend_hold；放行=rule null；未激活类型 hit/activated/blocked 全假；非下跌止损腿 hit 恒假）${bad ? '：' + bad : ''}`);
         // I4 只增一行不改旧行
         {
-            const f = { ...base, marketCap: 16, fallLegSec: 15, fallLegDepthPct: 15, sinceLastFamousBigBuySec: 5, recentFamousSellBnb: 0 };
+            const f = { ...base, marketCap: 16, fallLegSecAfterEntry: 15, fallLegDepthPctAfterEntry: 15, sinceLastFamousBigBuySec: 5, recentFamousSellBnb: 0 };
             const withLine = SGL.decideSellGateLayer({ cfg: CFG, factors: f, leg: TP, policy: { strongDowntrend: L.high_cap } });
             const noLine = SGL.decideSellGateLayer({ cfg: CFG, factors: f, leg: TP, policy: {} });
             const strip = (d) => d.rows.slice(0, 5).map((r) => [r.id, r.hit, r.activated, r.blocked, r.exempt, r.value, r.line]);
@@ -945,28 +945,28 @@ console.log('H. 行为级端到端接线');
         }
         // I5 门行文案
         {
-            const r = at(16, { fallLegSec: 15, fallLegDepthPct: 15 }, A);
+            const r = at(16, { fallLegSecAfterEntry: 15, fallLegDepthPctAfterEntry: 15 }, A);
             const w = rowOf(r, 'strong_downtrend_hold');
             ok(r.blocked === true && r.rule === 'strong_downtrend_hold' && r.gateLayer.primary && r.gateLayer.primary.gate === 'strong_downtrend_hold' && r.gateLayer.primary.code === 'strong_downtrend_hold'
-                && w.value === '腿龄=15s · 腿内跌幅=15% · 强度=不够'
+                && w.value === '买入后腿龄=15s · 买入后新增跌幅=15% · 强度=不够'
                 && w.line === '下跌止损腿须达到本类型强度线：腿龄 ≥30s ∧ 腿内跌幅 ≥20%（不够强=过滤掉该卖信号）'
                 && rowOf(r, 'famous_hold').triggerRule === 'T257 下跌趋势确认腿：不受本门管'
                 && r.gateLayer.summary.total === 9 && r.gateLayer.summary.blocked === 1 && r.gateLayer.v === 'SG5'
                 && r.gateLayer.activation.strongDowntrend === 'active',
                 'I5 门行文案：值=腿龄·腿内跌幅·强度；线=本类型强度线；被拦行 code/primary=strong_downtrend_hold；留痕 v=SG4', w && w.value);
             // I5d T265 续二：中等市值行的值列带短线 / 主动买卖证据，线列带 blockIfUptrend 说明
-            const rm = at(10, { fallLegSec: 15, fallLegDepthPct: 15, chg5Pct: 0.5, actBuyBnb: 0.2, actSellBnb: 0.35 }, A);
+            const rm = at(10, { fallLegSecAfterEntry: 15, fallLegDepthPctAfterEntry: 15, chg5Pct: 0.5, actBuyBnb: 0.2, actSellBnb: 0.35 }, A);
             const wm = rowOf(rm, 'strong_downtrend_hold');
             ok(rm.blocked && rm.rule === 'strong_downtrend_hold'
-                && wm.value === '腿龄=15s · 腿内跌幅=15% · 强度=够 · 短线=上涨 · 主动买/卖10s=0.2/0.35B'
+                && wm.value === '买入后腿龄=15s · 买入后新增跌幅=15% · 强度=够 · 短线=上涨 · 主动买/卖10s=0.2/0.35B'
                 && wm.line === '下跌止损腿须达到本类型强度线：腿龄 ≥15s ∧ 腿内跌幅 ≥15%（不够强=过滤掉该卖信号）；短线在涨或主动买占优时同样过滤',
                 'I5d ★ 中等市值门行文案：强度够但短线在涨 → 仍过滤（值列带「短线=上涨 · 主动买/卖10s」；线列带 blockIfUptrend 说明）', wm && wm.value);
-            const r2 = at(7, { fallLegSec: 15, fallLegDepthPct: 15 }, A);
+            const r2 = at(7, { fallLegSecAfterEntry: 15, fallLegDepthPctAfterEntry: 15 }, A);
             const w2 = rowOf(r2, 'strong_downtrend_hold');
             ok(w2.hit === false && w2.activated === false && w2.value.includes('强度=—') && w2.line === '本类型未设下跌强度线（该门不激活）'
                 && r2.gateLayer.activation.strongDowntrend === 'skip',
                 'I5b 未设强度线的类型：门行如实写「未设强度线（该门不激活）」，activation.strongDowntrend=skip');
-            const r3 = at(16, { fallLegSec: 3, fallLegDepthPct: 6, profitPercent: 120 }, TP);
+            const r3 = at(16, { fallLegSecAfterEntry: 3, fallLegDepthPctAfterEntry: 6, profitPercent: 120 }, TP);
             ok(rowOf(r3, 'strong_downtrend_hold').value === '触发腿=非下跌止损腿' && rowOf(r3, 'strong_downtrend_hold').hit === false && r3.blocked === false,
                 'I5c 非下跌止损腿：值列=触发腿=非下跌止损腿，hit 恒假（门管不到它）');
         }
@@ -975,8 +975,8 @@ console.log('H. 行为级端到端接线');
             const { FourMemeWssTradingEngine } = require('../src/trading-engine/implementations/FourMemeWssTradingEngine');
             const { BacktestEngine } = require('../src/trading-engine/implementations/BacktestEngine');
             const tok = { token: '0xt265', symbol: 'T265', chain: 'bsc', status: 'bought' };
-            const weak = { ...base, marketCap: 16, fallLegSec: 15, fallLegDepthPct: 15 };
-            const strong = { ...base, marketCap: 16, fallLegSec: 40, fallLegDepthPct: 22 };
+            const weak = { ...base, marketCap: 16, fallLegSecAfterEntry: 15, fallLegDepthPctAfterEntry: 15 };
+            const strong = { ...base, marketCap: 16, fallLegSecAfterEntry: 40, fallLegDepthPctAfterEntry: 22 };
             const mk = (Proto) => {
                 const calls = { touch: [], persist: 0, emitted: 0, touched: 0 };
                 const eng = Object.create(Proto.prototype);
@@ -1081,7 +1081,7 @@ console.log('H. 行为级端到端接线');
             ['回撤证据 null（无证据不拦）', { drawdownFromHighestSinceLastBuy: null }, false],
             ['回撤恰在线内 −2.99%', { drawdownFromHighestSinceLastBuy: -2.99 }, true],
             ['回到峰值上方（回撤 0%）', { drawdownFromHighestSinceLastBuy: 0 }, true],
-            ['非断流腿（下跌止损F）同帧不管', { fallLegSec: 6, fallLegDepthPct: 11 }, false, FL],
+            ['非断流腿（下跌止损F）同帧不管', { fallLegSecAfterEntry: 6, fallLegDepthPctAfterEntry: 11 }, false, FL],
             ['超高市值同样生效（缺省全类型激活）', { marketCap: 40 }, true],
             ['中等市值同样生效', { marketCap: 10 }, true],
         ];
@@ -1138,7 +1138,7 @@ console.log('H. 行为级端到端接线');
                 'J4 门行文案：值=买点前30s成交·距买入后峰值·断流秒数；线=判据；被拦行 code/primary；留痕 v=SG5 九门', w && w.value);
             const weRow = rowOf(J({}, undefined, EXT), 'stall_quiet_hold');
             ok(weRow.line.endsWith('；断流 ≥120s 才放行') && weRow.blocked === true, 'J4b extend 模式线文案：…；断流 ≥120s 才放行', weRow.line);
-            const wnRow = rowOf(J({ fallLegSec: 6, fallLegDepthPct: 11 }, FL), 'stall_quiet_hold');
+            const wnRow = rowOf(J({ fallLegSecAfterEntry: 6, fallLegDepthPctAfterEntry: 11 }, FL), 'stall_quiet_hold');
             ok(wnRow.value === '触发腿=非断流腿' && wnRow.hit === false && wnRow.line.includes('买入点位前 30s 成交 <0.49B'),
                 'J4c 非断流腿：值列=触发腿=非断流腿，hit 恒假（线列照写判据）');
             const wsRow = rowOf(J({}, undefined, { '*': { stallQuietHold: 'skip' } }), 'stall_quiet_hold');
@@ -1218,7 +1218,7 @@ console.log('H. 行为级端到端接线');
         const isMid = (cap) => cap >= 8.1 && cap < 13.4;
         // 基准帧：中等市值、下跌止损 A 20s·20%（过强下跌线 15s·15%、短线不在涨、主动买不占优）、小亏 −5%、近 30s 成交 1.14B（活跃度尚在）
         const base = { marketCap: 10, profitPercent: -5, currentVsLaunchPct: 60, peakProfitPct: 12, chg5Pct: -1, chg30Pct: -6,
-            fallLegSec: 20, fallLegDepthPct: 20, actTotalBnb30s: 1.14 };
+            fallLegSecAfterEntry: 20, fallLegDepthPctAfterEntry: 20, actTotalBnb30s: 1.14 };
         // 显式启用=实验级 policy 覆盖只开中等市值（缺键取门层缺省）；on=false 且无覆盖=注册表缺省（关）
         const MIDON = { mid_cap: { activityHold: {} } };
         const K = (f, leg, policyById, on = true) => {
@@ -1264,14 +1264,14 @@ console.log('H. 行为级端到端接线');
             ['中等市值 A 活跃度失去 0B', { actTotalBnb30s: 0 }, false],
             ['中等市值 A 成交额证据 null（缺证据=不算尚在 → 放行）', { actTotalBnb30s: null }, false],
             ['中等市值 A 成交额键缺席', { actTotalBnb30s: undefined }, false],
-            ['中等市值 B 腿 5s·26% 小亏：先被强下跌趋势门拦（链序在前）', { fallLegSec: 5, fallLegDepthPct: 26 }, true, BL, null, 'strong_downtrend_hold'],
-            ['中等市值 B 腿：关掉强度线后由第八门拦（同受管）', { fallLegSec: 5, fallLegDepthPct: 26 }, true, BL, { mid_cap: { strongDowntrend: 'skip', activityHold: {} } }, 'activity_hold'],
-            ['中等市值 F 腿 8s·16% 小亏：关掉强度线后由第八门拦', { fallLegSec: 8, fallLegDepthPct: 16 }, true, FL, { mid_cap: { strongDowntrend: 'skip', activityHold: {} } }, 'activity_hold'],
+            ['中等市值 B 腿 5s·26% 小亏：先被强下跌趋势门拦（链序在前）', { fallLegSecAfterEntry: 5, fallLegDepthPctAfterEntry: 26 }, true, BL, null, 'strong_downtrend_hold'],
+            ['中等市值 B 腿：关掉强度线后由第八门拦（同受管）', { fallLegSecAfterEntry: 5, fallLegDepthPctAfterEntry: 26 }, true, BL, { mid_cap: { strongDowntrend: 'skip', activityHold: {} } }, 'activity_hold'],
+            ['中等市值 F 腿 8s·16% 小亏：关掉强度线后由第八门拦', { fallLegSecAfterEntry: 8, fallLegDepthPctAfterEntry: 16 }, true, FL, { mid_cap: { strongDowntrend: 'skip', activityHold: {} } }, 'activity_hold'],
             ['断流腿同帧（小亏 ∧ 成交尚在）不受管——断流归第七门', { idleSecSinceLastSubstantialTick: 60 }, false, STALL],
             ['低市值同帧（未启用；原始判定照算只展示）', { marketCap: 7 }, false, A, null, null, true],
             ['地板市值同帧', { marketCap: 5 }, false, A, null, null, true],
-            ['高市值同帧（腿 35s·25% 过强度线；第八门未启用）', { marketCap: 16, fallLegSec: 35, fallLegDepthPct: 25 }, false, A, null, null, true],
-            ['超高市值同帧（腿 35s·32%）', { marketCap: 27, fallLegSec: 35, fallLegDepthPct: 32 }, false, A, null, null, true],
+            ['高市值同帧（腿 35s·25% 过强度线；第八门未启用）', { marketCap: 16, fallLegSecAfterEntry: 35, fallLegDepthPctAfterEntry: 25 }, false, A, null, null, true],
+            ['超高市值同帧（腿 35s·32%）', { marketCap: 27, fallLegSecAfterEntry: 35, fallLegDepthPctAfterEntry: 32 }, false, A, null, null, true],
         ];
         let bad = null;
         for (const [name, f, expBlocked, leg, policyById, expRuleIn, expHitIn] of cases) {
@@ -1291,7 +1291,7 @@ console.log('H. 行为级端到端接线');
             ['缺省（无任何覆盖）：同帧不拦（原始判定照算）——A/B 否证后的缺省', {}, null, false, true],
             ['中等市值显式启用 {}：同帧拦', {}, { mid_cap: { activityHold: {} } }, true, true],
             ['全类型启用 {activityHold:{}}：低市值同帧也拦', { marketCap: 7 }, { '*': { activityHold: {} } }, true, true],
-            ['全类型启用：高市值同帧（腿 35s·25%）也拦', { marketCap: 16, fallLegSec: 35, fallLegDepthPct: 25 }, { '*': { activityHold: {} } }, true, true],
+            ['全类型启用：高市值同帧（腿 35s·25%）也拦', { marketCap: 16, fallLegSecAfterEntry: 35, fallLegDepthPctAfterEntry: 25 }, { '*': { activityHold: {} } }, true, true],
             ['全类型启用：地板市值同帧也拦', { marketCap: 5 }, { '*': { activityHold: {} } }, true, true],
             ['全类型启用、只关低市值：低市值不拦', { marketCap: 7 }, { '*': { activityHold: {} }, low_cap: { activityHold: 'skip' } }, false, true],
             ['自定义小亏上界 20%：亏 −12% 也拦', { profitPercent: -12 }, { '*': { activityHold: { maxLossPct: 20 } } }, true, true],
@@ -1321,7 +1321,7 @@ console.log('H. 行为级端到端接线');
         }
         // K4 链序：弱下跌腿 ∧ 活跃尚在 ∧ 小亏——两门同时命中，primary=链序首拦
         {
-            const r = K({ fallLegSec: 10, fallLegDepthPct: 18 });
+            const r = K({ fallLegSecAfterEntry: 10, fallLegDepthPctAfterEntry: 18 });
             ok(r.blocked && r.rule === 'strong_downtrend_hold' && r.gateLayer.primary.gate === 'strong_downtrend_hold'
                 && rowOf(r, 'strong_downtrend_hold').blocked === true && rowOf(r, 'activity_hold').hit === true && rowOf(r, 'activity_hold').blocked === true
                 && r.gateLayer.summary.blocked === 2 && r.gateLayer.rows[7].id === 'activity_hold' && r.gateLayer.rows[8].id === 'weak_zhuang_heat_hold',
@@ -1454,7 +1454,7 @@ console.log('H. 行为级端到端接线');
         {
             // ★ CCTV 0x5cb5…7777：+87s 下跌止损B 在中等市值、浮盈 −0.2%、近 30s 成交 1.39B 被第八门拦 → +193s 由下跌止损F 以 −24.7% 卖出
             //   （同代码基线：+95s 下跌止损A 以 +0.2% 卖出）——只开中等市值臂变差最多的一张（−0.050 B）
-            const cctv = { marketCap: 10, profitPercent: -0.2, chg5Pct: -3, actTotalBnb30s: 1.39, fallLegSec: 20, fallLegDepthPct: 18 };
+            const cctv = { marketCap: 10, profitPercent: -0.2, chg5Pct: -3, actTotalBnb30s: 1.39, fallLegSecAfterEntry: 20, fallLegDepthPctAfterEntry: 18 };
             const rc = SGL.judgeSellGateLayer(CFG, cctv, A);
             const rcOn = SGL.judgeSellGateLayer(CFG, cctv, A, null, SPTR.resolveSellPointTypePolicyOverride(MIDON));
             ok(rcOn.blocked && rcOn.rule === 'activity_hold' && rowOf(rcOn, 'strong_downtrend_hold').blocked === false
@@ -1463,7 +1463,7 @@ console.log('H. 行为级端到端接线');
             ok(!rc.blocked && rc.rule === null && rowOf(rc, 'activity_hold').hit === true && rowOf(rc, 'activity_hold').activated === false,
                 'K8a2 ★ 同一帧在缺省（关）下照常放行——这就是缺省关闭的理由（只开中等市值 −0.14pt：变好 0 / 变差 4）');
             // 草台班子 0x6e86…7777：−9.4% 卖出时已是低市值（卖后 30 分钟 +21.4%、最高 +111.8%）——全类型启用才拦得到
-            const caotai = { marketCap: 7, profitPercent: -9.4, chg5Pct: -8.7, actBuyBnb: 0, actSellBnb: 0.33, actTotalBnb30s: 1.07, fallLegSec: 20, fallLegDepthPct: 18 };
+            const caotai = { marketCap: 7, profitPercent: -9.4, chg5Pct: -8.7, actBuyBnb: 0, actSellBnb: 0.33, actTotalBnb30s: 1.07, fallLegSecAfterEntry: 20, fallLegDepthPctAfterEntry: 18 };
             const r2 = SGL.judgeSellGateLayer(CFG, caotai, A);
             const r3 = SGL.judgeSellGateLayer(CFG, caotai, A, null, SPTR.resolveSellPointTypePolicyOverride({ '*': { activityHold: {} } }));
             ok(!r2.blocked && r2.rule === null && rowOf(r2, 'activity_hold').hit === true && rowOf(r2, 'activity_hold').activated === false
@@ -1500,7 +1500,7 @@ console.log('H. 行为级端到端接线');
         });
         // 牛牛现场帧（+145s 那笔 1.27B 砸盘后的第一个评估点）：中等市值、浮盈 +16.6%、下跌腿龄 3s、腿内跌幅 27.3%（全部在起点后 3s 内砸出）
         const niuniu = { marketCap: 10, profitPercent: 16.6, currentVsLaunchPct: 60, peakProfitPct: 61.5, chg5Pct: -30, chg30Pct: -20,
-            actBuyBnb: 0, actSellBnb: 1.3, fallLegSec: 3, fallLegDepthPct: 27.3, fallLegMaxDrop3sPct: 27.3 };
+            actBuyBnb: 0, actSellBnb: 1.3, fallLegSecAfterEntry: 3, fallLegDepthPctAfterEntry: 27.3, fallLegMaxDrop3sPct: 27.3 };
         const J = (f, leg, pol) => SGL.judgeSellGateLayer(CFG, { ...niuniu, ...f }, leg, null, pol ? SPTR.resolveSellPointTypePolicyOverride(pol) : null);
 
         // L0 缺省关闭（两条都是）
@@ -1518,15 +1518,15 @@ console.log('H. 行为级端到端接线');
         // L1 直线砸盘豁免真值表（显式写 dumpDropPct 后）
         const cases = [
             ['中等市值 B 3s·27.3%，腿内 3 秒窗口跌 27.3', {}, BL, withDump(25), false, 'straight_dump'],
-            ['高市值 F 4s·27%（线 30s·20%），任意 3 秒窗口跌 27', { marketCap: 16, fallLegSec: 4, fallLegDepthPct: 27, fallLegMaxDrop3sPct: 27 }, FL, withDump(25), false, 'straight_dump'],
-            ['超高市值 B 2s·40%（线 30s·30%），任意 3 秒窗口跌 40', { marketCap: 27, fallLegSec: 2, fallLegDepthPct: 40, fallLegMaxDrop3sPct: 40 }, BL, withDump(25), false, 'straight_dump'],
+            ['高市值 F 4s·27%（线 30s·20%），任意 3 秒窗口跌 27', { marketCap: 16, fallLegSecAfterEntry: 4, fallLegDepthPctAfterEntry: 27, fallLegMaxDrop3sPct: 27 }, FL, withDump(25), false, 'straight_dump'],
+            ['超高市值 B 2s·40%（线 30s·30%），任意 3 秒窗口跌 40', { marketCap: 27, fallLegSecAfterEntry: 2, fallLegDepthPctAfterEntry: 40, fallLegMaxDrop3sPct: 40 }, BL, withDump(25), false, 'straight_dump'],
             ['中等市值 B 3s·27.3% 但腿内任意 3 秒窗口最多只跌 20（27.3 是 10 秒里跌出来的）', { fallLegMaxDrop3sPct: 20 }, BL, withDump(25), true, null],
             ['中等市值 B 3s·27.3% 但 3 秒窗口跌幅证据 null', { fallLegMaxDrop3sPct: null }, BL, withDump(25), true, null],
             ['豁免线 35：3 秒窗口跌 27.3 不够', {}, BL, withDump(35), true, null],
             ['豁免线 25：3 秒窗口恰 24.99 不够', { fallLegMaxDrop3sPct: 24.99 }, BL, withDump(25), true, null],
-            ['锁存：中等市值 A 腿龄 12s·27.3%（3 秒窗口跌 27.3）且短线在涨 chg5 +2', { fallLegSec: 12, chg5Pct: 2 }, A, withDump(25), false, 'straight_dump'],
-            ['慢跌：中等市值 A 20s·20%（任意 3 秒最多跌 5）且短线在涨', { fallLegSec: 20, fallLegDepthPct: 20, fallLegMaxDrop3sPct: 5, chg5Pct: 2 }, A, withDump(25), true, null],
-            ['非下跌止损腿（收益100%止盈）同帧不管', { profitPercent: 120, fallLegSec: 3, fallLegDepthPct: 6 }, TP, withDump(25), false, null],
+            ['锁存：中等市值 A 腿龄 12s·27.3%（3 秒窗口跌 27.3）且短线在涨 chg5 +2', { fallLegSecAfterEntry: 12, chg5Pct: 2 }, A, withDump(25), false, 'straight_dump'],
+            ['慢跌：中等市值 A 20s·20%（任意 3 秒最多跌 5）且短线在涨', { fallLegSecAfterEntry: 20, fallLegDepthPctAfterEntry: 20, fallLegMaxDrop3sPct: 5, chg5Pct: 2 }, A, withDump(25), true, null],
+            ['非下跌止损腿（收益100%止盈）同帧不管', { profitPercent: 120, fallLegSecAfterEntry: 3, fallLegDepthPctAfterEntry: 6 }, TP, withDump(25), false, null],
         ];
         let bad = null;
         for (const [name, f, leg, pol, expBlocked, expExempt] of cases) {
@@ -1541,7 +1541,7 @@ console.log('H. 行为级端到端接线');
             ok(!on.blocked && on.rule === null && on.pointType.type === 'mid_cap' && w.hit === false && w.activated === true && w.blocked === false
                 && w.exempt === 'straight_dump' && SGL.SELL_GATE_EXEMPT_LABELS.straight_dump === '直线砸盘腿（T269）'
                 && w.triggerRule === 'T269 直线砸盘腿：不受本门管'
-                && w.value === '腿龄=3s · 腿内跌幅=27.3% · 强度=不够 · 短线=未涨 · 主动买/卖10s=0/1.3B · 腿内3秒最大跌幅=27.3%'
+                && w.value === '买入后腿龄=3s · 买入后新增跌幅=27.3% · 强度=不够 · 短线=未涨 · 主动买/卖10s=0/1.3B · 腿内3秒最大跌幅=27.3%'
                 && w.line === '下跌止损腿须达到本类型强度线：腿龄 ≥15s ∧ 腿内跌幅 ≥15%（不够强=过滤掉该卖信号）；短线在涨或主动买占优时同样过滤；直线砸盘（腿内任意 3 秒跌幅 ≥25%）不过滤',
                 'L1b ★ 牛牛现场帧启用后：直线砸盘腿放行——门行如实写「强度=不够 · 腿内3秒最大跌幅=27.3%」+ 豁免码 straight_dump + 线列带豁免说明');
         }
@@ -1585,7 +1585,7 @@ console.log('H. 行为级端到端接线');
             ['尖刺上涨腿 ∧ famous 在场（42s 前大买、60s 卖 0.1）', {}, SPK_ON, false],
             ['尖刺上涨腿 ∧ 聪明钱 + 机器同时在場', { sinceLastSmartBigBuySec: 5, recentSmartSellBnb: 0, machineNetBuy180: 0.5, chg30Pct: -2 }, SPK_ON, false],
             ['尖刺上涨腿 ∧ spikeExempt=skip（显式关）', {}, { '*': { spikeExempt: 'skip' } }, true],
-            ['非冲高腿（收益100%止盈）∧ famous 在场：豁免不扩散', { profitPercent: 115, fallLegDepthPct: 6 }, SPK_ON, true, TP],
+            ['非冲高腿（收益100%止盈）∧ famous 在场：豁免不扩散', { profitPercent: 115, fallLegDepthPctAfterEntry: 6 }, SPK_ON, true, TP],
             ['`chg5Pct < 0` 的旧腿（下跌才卖）不算冲高落袋腿', {}, SPK_ON, true, { id: 'p7', conditionText: 'profitPercent > 100 AND chg5Pct < 0 AND chg30Pct < 0' }],
             ['冲高落袋腿 ∧ 低位回涨门命中（峰值 ≥80 ∧ 低位 ∧ chg5>0）：该门不豁免', { peakProfitPct: 118, currentVsLaunchPct: 20, chg5Pct: 3 }, SPK_ON, true],
             ['低市值档：在场门本就不激活', { marketCap: 7 }, SPK_ON, false],
@@ -1642,7 +1642,7 @@ console.log('H. 行为级端到端接线');
             const bt1 = mk(BacktestEngine, BL, withDump(25));
             const b1 = await bt1.eng._evaluateSellPathAt(tok, niuniu, 1000, null);
             // 确认窗（中等市值 8000ms）后重评：腿内跌幅仍是那 27.3，但腿龄已 12s、价格开始小幅反弹（chg5 +2）——blockIfUptrend 本会拦
-            const later = { ...niuniu, fallLegSec: 12, chg5Pct: 2, chg30Pct: -10 };
+            const later = { ...niuniu, fallLegSecAfterEntry: 12, chg5Pct: 2, chg30Pct: -10 };
             const b2 = await bt1.eng._reconfirmAndSell(tok, later, 9000);
             const bt2 = mk(BacktestEngine, BL, null);
             const b3 = await bt2.eng._evaluateSellPathAt(tok, later, 9000, null);
@@ -1695,10 +1695,10 @@ console.log('H. 行为级端到端接线');
         // 案源帧（实验 4fba02a1 卖信号 94910868 留痕 trendFactors 原值 = 零证据强制 fire 重评的陈旧快照）：低市值 6.57、
         // 浮盈 +9.19%、峰值 +30.0%、现价较发行价 +51.97%、下跌腿 17s·16.02%、chg5 −16.02%、10s 主动买 0 / 卖 0.5261、最近一笔=卖出
         const scene = { marketCap: 6.5676, profitPercent: 9.1939, currentVsLaunchPct: 51.97, peakProfitPct: 30.0165, chg5Pct: -16.02, chg30Pct: 22.83,
-            actBuyBnb: 0, actSellBnb: 0.5261, anchorTickIsBuy: 0, fallLegSec: 17, fallLegDepthPct: 16.02 };
+            actBuyBnb: 0, actSellBnb: 0.5261, anchorTickIsBuy: 0, fallLegSecAfterEntry: 17, fallLegDepthPctAfterEntry: 16.02 };
         // 深跌 + 最新一笔是小买入：腿 17s·27.3%，chg5 仍 −9.5、10s 买 0.30 < 卖 0.53——「短线在涨 / 主动买占优」都不成立，
         // 只有「最近一笔=买入」成立（一笔小买在 chg5 里被前几秒的跌幅盖住）
-        const smallBuy = { ...scene, fallLegDepthPct: 27.3, chg5Pct: -9.5, actBuyBnb: 0.30, actSellBnb: 0.53, anchorTickIsBuy: 1 };
+        const smallBuy = { ...scene, fallLegDepthPctAfterEntry: 27.3, chg5Pct: -9.5, actBuyBnb: 0.30, actSellBnb: 0.53, anchorTickIsBuy: 1 };
         const ARMS = { blockIfUptrend: true, blockIfBuyTick: true };
         const P_ALL = {
             '*': { strongDowntrend: ARMS },
@@ -1720,13 +1720,13 @@ console.log('H. 行为级端到端接线');
         const s0 = J(scene, A);
         const w0 = rowOf(s0, 'strong_downtrend_hold');
         ok(!s0.blocked && s0.rule === null && s0.pointType.type === 'low_cap' && w0.activated === false && w0.hit === false
-            && w0.value === '腿龄=17s · 腿内跌幅=16.02% · 强度=—' && w0.line === '本类型未设下跌强度线（该门不激活）'
+            && w0.value === '买入后腿龄=17s · 买入后新增跌幅=16.02% · 强度=—' && w0.line === '本类型未设下跌强度线（该门不激活）'
             && s0.gateLayer.activation.strongDowntrend === 'skip' && s0.gateLayer.v === 'SG5',
             'M0b ★ 事故现场：案源帧（强制 fire 的陈旧快照：腿 17s·16.02%、最近一笔=卖、chg5 −16%）缺省放行——低市值未设线，下跌止损A 按 +9.19% 全卖（之后两分钟 +141%）', w0 && w0.value);
         const s0on = J(scene, A, P_ALL);
         const w0on = rowOf(s0on, 'strong_downtrend_hold');
         ok(!s0on.blocked && s0on.rule === null && w0on.activated === true && w0on.hit === false && w0on.blocked === false
-            && w0on.value === '腿龄=17s · 腿内跌幅=16.02% · 强度=— · 短线=未涨 · 主动买/卖10s=0/0.5261B · 最近一笔=卖出',
+            && w0on.value === '买入后腿龄=17s · 买入后新增跌幅=16.02% · 强度=— · 短线=未涨 · 主动买/卖10s=0/0.5261B · 最近一笔=卖出',
             'M0c ★ 边界如实：同一帧显式启用两条过滤臂后仍放行——门在陈旧快照上看到的是「最近一笔=卖出、短线未涨」，拦不住零证据强制 fire（那一半由策略包确认窗上限承担）', w0on && w0on.value);
 
         // M1 真值表
@@ -1737,7 +1737,7 @@ console.log('H. 行为级端到端接线');
             ['同上——两臂全开', smallBuy, BL, P_ALL, true],
             ['同上——只开「最近一笔是买入」臂', smallBuy, BL, P_BUY, true],
             ['同上——只开「短线在涨/主动买占优」臂（小买被前几秒跌幅盖住，不拦）', smallBuy, BL, P_UP, false],
-            ['低市值 F 12s·16%（案源首次成立的那条腿）最新一笔买入——两臂全开', { ...smallBuy, fallLegSec: 12, fallLegDepthPct: 16.02 }, FL, P_ALL, true],
+            ['低市值 F 12s·16%（案源首次成立的那条腿）最新一笔买入——两臂全开', { ...smallBuy, fallLegSecAfterEntry: 12, fallLegDepthPctAfterEntry: 16.02 }, FL, P_ALL, true],
             ['低市值 B 短线在涨 chg5 +0.5、最近一笔=卖出——只开买入臂', { ...sellTick, chg5Pct: 0.5 }, BL, P_BUY, false],
             ['同上——只开短线臂', { ...sellTick, chg5Pct: 0.5 }, BL, P_UP, true],
             ['同上——两臂全开', { ...sellTick, chg5Pct: 0.5 }, BL, P_ALL, true],
@@ -1747,13 +1747,13 @@ console.log('H. 行为级端到端接线');
             ['低市值 B anchorTickIsBuy 缺席（无证据不算买入）、chg5 −3——两臂全开', { ...smallBuy, anchorTickIsBuy: null, chg5Pct: -3 }, BL, P_ALL, false],
             ['地板市值（cap 5）B 最新一笔买入——两臂全开', { ...smallBuy, marketCap: 5 }, BL, P_ALL, true],
             ['地板市值（市值键缺失→兜底）B 最新一笔买入——两臂全开', noCap, BL, P_ALL, true],
-            ['中等市值 注册表缺省（线 15s·15% + 短线臂、无买入臂）：B 20s·27.3% 最新一笔小买——放行（既有判定一字不改）', { ...smallBuy, marketCap: 10, fallLegSec: 20 }, BL, null, false],
-            ['中等市值 两臂全开：同上', { ...smallBuy, marketCap: 10, fallLegSec: 20 }, BL, P_ALL, true],
-            ['中等市值 两臂全开：B 5s·27.3%（腿龄不够线）', { ...smallBuy, marketCap: 10, fallLegSec: 5 }, BL, P_ALL, true],
-            ['高市值 注册表缺省（线 30s·20%、无臂）：A 40s·22% 最新一笔买入——放行', { ...smallBuy, marketCap: 16, fallLegSec: 40, fallLegDepthPct: 22 }, A, null, false],
-            ['高市值 两臂全开：同上', { ...smallBuy, marketCap: 16, fallLegSec: 40, fallLegDepthPct: 22 }, A, P_ALL, true],
-            ['超高市值 注册表缺省（线 30s·30%）：A 40s·31% 最新一笔买入——放行', { ...smallBuy, marketCap: 27, fallLegSec: 40, fallLegDepthPct: 31 }, A, null, false],
-            ['超高市值 两臂全开：同上', { ...smallBuy, marketCap: 27, fallLegSec: 40, fallLegDepthPct: 31 }, A, P_ALL, true],
+            ['中等市值 注册表缺省（线 15s·15% + 短线臂、无买入臂）：B 20s·27.3% 最新一笔小买——放行（既有判定一字不改）', { ...smallBuy, marketCap: 10, fallLegSecAfterEntry: 20 }, BL, null, false],
+            ['中等市值 两臂全开：同上', { ...smallBuy, marketCap: 10, fallLegSecAfterEntry: 20 }, BL, P_ALL, true],
+            ['中等市值 两臂全开：B 5s·27.3%（腿龄不够线）', { ...smallBuy, marketCap: 10, fallLegSecAfterEntry: 5 }, BL, P_ALL, true],
+            ['高市值 注册表缺省（线 30s·20%、无臂）：A 40s·22% 最新一笔买入——放行', { ...smallBuy, marketCap: 16, fallLegSecAfterEntry: 40, fallLegDepthPctAfterEntry: 22 }, A, null, false],
+            ['高市值 两臂全开：同上', { ...smallBuy, marketCap: 16, fallLegSecAfterEntry: 40, fallLegDepthPctAfterEntry: 22 }, A, P_ALL, true],
+            ['超高市值 注册表缺省（线 30s·30%）：A 40s·31% 最新一笔买入——放行', { ...smallBuy, marketCap: 27, fallLegSecAfterEntry: 40, fallLegDepthPctAfterEntry: 31 }, A, null, false],
+            ['超高市值 两臂全开：同上', { ...smallBuy, marketCap: 27, fallLegSecAfterEntry: 40, fallLegDepthPctAfterEntry: 31 }, A, P_ALL, true],
             ['高市值 两臂全开：A 17s·27.3%（强度不够线）', { ...smallBuy, marketCap: 16 }, A, P_ALL, true],
             ['非下跌止损腿（收益100%止盈）最新一笔买入——两臂全开：不管', { ...smallBuy, marketCap: 16, profitPercent: 120 }, TP, P_ALL, false],
         ];
@@ -1784,27 +1784,27 @@ console.log('H. 行为级端到端接线');
         {
             const on = J(smallBuy, BL, P_ALL); const w = rowOf(on, 'strong_downtrend_hold');
             ok(w.blocked && w.code === 'strong_downtrend_hold' && on.gateLayer.primary.code === 'strong_downtrend_hold'
-                && w.value === '腿龄=17s · 腿内跌幅=27.3% · 强度=— · 短线=未涨 · 主动买/卖10s=0.3/0.53B · 最近一笔=买入'
+                && w.value === '买入后腿龄=17s · 买入后新增跌幅=27.3% · 强度=— · 短线=未涨 · 主动买/卖10s=0.3/0.53B · 最近一笔=买入'
                 && w.line === '本类型未设强度线（不按强度过滤）；短线在涨或主动买占优时过滤；最近一笔是买入时过滤',
                 'M3 ★ 门行文案（只开过滤臂）：值=腿龄·腿内跌幅·强度 —（未设线）· 短线 · 主动买/卖 · 最近一笔=买入；线=「本类型未设强度线（不按强度过滤）；…时过滤」', w && w.value);
             const wb = rowOf(J(smallBuy, BL, P_BUY), 'strong_downtrend_hold');
             const wu = rowOf(J(smallBuy, BL, P_UP), 'strong_downtrend_hold');
-            ok(wb.value === '腿龄=17s · 腿内跌幅=27.3% · 强度=— · 最近一笔=买入' && wb.line === '本类型未设强度线（不按强度过滤）；最近一笔是买入时过滤'
-                && wu.value === '腿龄=17s · 腿内跌幅=27.3% · 强度=— · 短线=未涨 · 主动买/卖10s=0.3/0.53B' && wu.line === '本类型未设强度线（不按强度过滤）；短线在涨或主动买占优时过滤' && wu.hit === false,
+            ok(wb.value === '买入后腿龄=17s · 买入后新增跌幅=27.3% · 强度=— · 最近一笔=买入' && wb.line === '本类型未设强度线（不按强度过滤）；最近一笔是买入时过滤'
+                && wu.value === '买入后腿龄=17s · 买入后新增跌幅=27.3% · 强度=— · 短线=未涨 · 主动买/卖10s=0.3/0.53B' && wu.line === '本类型未设强度线（不按强度过滤）；短线在涨或主动买占优时过滤' && wu.hit === false,
                 'M3b 单臂文案：只开买入臂 / 只开短线臂各出各的证据 chip 与线列');
-            const wm = rowOf(J({ ...smallBuy, marketCap: 10, fallLegSec: 20 }, BL, P_ALL), 'strong_downtrend_hold');
-            ok(wm.value === '腿龄=20s · 腿内跌幅=27.3% · 强度=够 · 短线=未涨 · 主动买/卖10s=0.3/0.53B · 最近一笔=买入' && wm.blocked
+            const wm = rowOf(J({ ...smallBuy, marketCap: 10, fallLegSecAfterEntry: 20 }, BL, P_ALL), 'strong_downtrend_hold');
+            ok(wm.value === '买入后腿龄=20s · 买入后新增跌幅=27.3% · 强度=够 · 短线=未涨 · 主动买/卖10s=0.3/0.53B · 最近一笔=买入' && wm.blocked
                 && wm.line === '下跌止损腿须达到本类型强度线：腿龄 ≥15s ∧ 腿内跌幅 ≥15%（不够强=过滤掉该卖信号）；短线在涨或主动买占优时同样过滤；最近一笔是买入时同样过滤',
                 'M3c 设了强度线 + 两臂：既有线列文案原样、后接「最近一笔是买入时同样过滤」');
             const wn = rowOf(J({ ...smallBuy, anchorTickIsBuy: undefined }, BL, P_BUY), 'strong_downtrend_hold');
             ok(wn.value.endsWith('最近一笔=—') && wn.hit === false, 'M3d 最近一笔键缺失：值列写「—」，不算买入不拦');
             // 直线砸盘豁免（T269）管的是整道门——买入臂同样不再管
             const P_DUMP = { '*': { strongDowntrend: { ...ARMS, dumpDropPct: 25 } } };
-            const dOn = J({ ...smallBuy, fallLegSec: 3, fallLegMaxDrop3sPct: 27.3 }, BL, P_DUMP);
+            const dOn = J({ ...smallBuy, fallLegSecAfterEntry: 3, fallLegMaxDrop3sPct: 27.3 }, BL, P_DUMP);
             const wd = rowOf(dOn, 'strong_downtrend_hold');
             ok(!dOn.blocked && wd.hit === false && wd.exempt === 'straight_dump' && wd.triggerRule === 'T269 直线砸盘腿：不受本门管'
                 && wd.line === '本类型未设强度线（不按强度过滤）；短线在涨或主动买占优时过滤；最近一笔是买入时过滤；直线砸盘（腿内任意 3 秒跌幅 ≥25%）不过滤'
-                && J({ ...smallBuy, fallLegSec: 3, fallLegMaxDrop3sPct: 5 }, BL, P_DUMP).blocked,
+                && J({ ...smallBuy, fallLegSecAfterEntry: 3, fallLegMaxDrop3sPct: 5 }, BL, P_DUMP).blocked,
                 'M3e 直线砸盘豁免覆盖买入臂（豁免的是整道门）：腿内 3 秒跌 ≥ 线 → 最新一笔是买入也放行；不够线 → 照拦');
         }
         // M4 引擎包装层透传（实验级 policyById；对拍=两个实验只差 config.sellPointTypes.policy）

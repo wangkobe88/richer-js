@@ -4092,3 +4092,30 @@ TPA 门分布：集合窗 assessed 523 / hit 484（全 low_score；ratio 臂 482
 **normal 丢弃**：三窗丢弃信号 6463 行——窗口内绝大多数 token 无形状归属 → 正确丢弃。
 
 **余留**：① 182 主树仍在 `e28407d2`（PT94——T272~T275 全部类型变更在主树上不生效，需快进）；② 验证实验行（T273 `6c679006` / T274 `32fe2f67` / T275 `479877ce` / T276 `2f68a703`+`ff7a44a1`+`ca942dab`）去留待用户裁定；③ steady 桶内 55 张阶梯溢出票（原高/中活跃度）对 ROI 的稀释度分析未做。
+
+## T277 买入后有效腿：下跌止损 A/B/F 与第六门/T257b 豁免判据换键 fallLegSecAfterEntry/fallLegDepthPctAfterEntry——「买入点位不能在下跌腿里」（2026-12-01 用户裁定「我觉得 2 吧，本质上就是买入点位不能在下跌腿里，下跌必须是新一轮下跌，或者持续下跌」；案源 w1019 问·九天 0xa7d0feed…7777 + 用户点名 BIGNANCE 0x2b8afe03…7777 同形状确认；主包 v83 → v84）
+
+**发现过程**：T276 信念坑 9 票信号页逐票复盘，用户看问·九天页提出「买入点位本来就是抄底，怎么又马上被下跌腿给卖出了？下跌腿至少不能包括买入点位吧」。
+
+**案源事实链（问·九天，w1019）**：全史高点 09:45:38 → 下跌腿形成（09:45:49 起腿龄 4.2s 时买入信号 fire，`fallLegSec=4.2`/`fallLegDepthPct=20.45%`——**深度全部是买入前跌出来的**）→ 09:45:53 信念坑 P1 抄底买入（7.02nB）→ 持有 2.8s 腿龄凑满 F 腿线（≥5s）→ 下跌止损F触发、低市值 1s·1tick 确认窗后卖出——**profit −0.003% 平盘止损**（`drawdownFromHighestSinceLastBuy`=−0.003%，买入后价格根本没跌）→ **卖出后 39 秒冲到 15.55nB（+122%）**。
+
+**普遍性（9 票信念坑统计）**：6/9 腿起点在买入之前（买前腿龄 4.2~58.2s），买入后新增深度 ≈0（0~4.4%，含 2 票已反弹为负），A/B/F 三腿都有份，profit 全在 −7.4%~+0.2% 平盘区；BIGNANCE 用户点名确认（买前腿龄 6.2s、买入时深度已 40.55% 过线、只差 1.8s 腿龄=持有时长）。对照组：躺赢人生买入后直接上涨打断旧腿正常持有到 +140% 止盈；KASUMI/二郎买入后真跌出深腿止损合理。**机制根源：fallLeg 两键是纯价格形态键（与持仓无关）× 信念坑买的就是深回撤坑位（买入时刻天然处于旧腿中）= 深度线买入即满足、只等腿龄凑数 → 抄底买点被系统性快斩。**
+
+**方案裁定**：用户三选一（①加 drawdownFromHighestSinceLastBuy 约束 ②FA 新键 ③按 boughtByPointType 类型豁免）选 **②**，语义=「买入点位不能在下跌腿里，下跌必须是新一轮下跌，或者持续下跌」。
+
+**实现（零锁存零引擎接线——纯评估时现算）**：FA `_trendCognitionFactors`（`src/services/FourMemeFactorAggregator.js`）新增两键：
+- `fallLegSecAfterEntry` = min(fallLegSec, 持有时长)——腿起点在买入后（fallLegSec ≤ hold ⟺ 腿起点晚于买入）=整条腿龄；买入点在腿里=只计买入后部分。持仓锚 `pos.buySignalAt ?? pos.buyTime`（与 holdDuration 口径一致，重启恢复锚回落 buyTime）。
+- `fallLegDepthPctAfterEntry`：新腿=全腿跌幅；旧腿延续=全腿跌幅 − 买入时刻已存在跌幅（fire 价锚 `pos.buyPriceBnb`→腿起点价由全腿跌幅反推 `lastP/(1−depth/100)`）——买入后继续跌（持续下跌）为正、停滞 ≈0、反弹为负。**锚缺失（fire 价 ≤0/持仓锚缺）→ DepthAfterEntry=null 不冒充**（与 profit 族同款降级，硬止损 −30 兜底）；buySignalAt 缺 → 两键 null（止损腿不触发）。
+- null/零值语义：无下跌腿（fallLegSec null）→ null；上涨中（fallLegSec=0）→ SecAfterEntry=0 有证据零值、DepthAfterEntry=null；恰等边界（腿起点=买入 tick）两分支无缝衔接。
+
+**联动换键（六处）**：
+1. 主包 A/B/F 三腿 condition（v83 → v84，`scripts/deploy-trading-strategy.cjs`）：`fallLegSecAfterEntry >= 15/0/5 AND fallLegDepthPctAfterEntry >= 15/25/15`；包说明 ENTRY_DESC 加 T277 段。
+2. 第六门 strong_downtrend_hold（`src/trading-engine/core/sell-gate-layer.js`）：强度线判据 + 门行值列文案（「买入后腿龄=… · 买入后新增跌幅=…」）。
+3. T257b 下跌趋势确认豁免（`src/trading-engine/core/factor-sell-filter.js` + gate 层转录）：判据键换 AfterEntry（两处同步=转录一致，旧链对拍段逐位保持）——「下跌趋势确认」收敛为买入后确认。
+4. FactorBuilder 快照白名单两键透传。
+5. 腿签名 `includes('fallLegSec')` 子串匹配天然兼容两代条件串（v≤v83 存量腿亦命中，零迁移成本）。
+6. 收益100%止盈腿**不改**（浮盈 >100% 必已确认摆动反转、旧腿必已重置）；fallLegMaxDrop3sPct 直线砸盘豁免不改（腿级锁存；旧腿停滞时第六门强度判据本就不过线，豁免只对新腿有意义）。
+
+**单测**：`_test_uptrend_cognition_factors` N 段 9 断言（无持仓 null/旧腿停滞 0/持续下跌 6.67/反弹重置/新腿全腿/锚缺失降级/buyTime 回落/腿形成晚于买入/FactorBuilder 透传）；`_test_sell_gate_layer` 192（因子输入换键+值列文案）；`_test_factor_sell_filter` 272（T257f~n 换键）；`_test_sell_debounce_leg_config` 279（主包内容锁 F9/F10/F10b/f/I4/I5f/F26/J1/J2）；`_test_sell_point_type_router` 102 / `_test_strategy_pack` 85 / `_test_weak_zhuang_system` 27 / `_test_stall_sell_leg` 133 / `_test_point_type_router` 122 / `_test_factor_gate_categories` 120 / `_test_sell_debounce_mechanisms` 全过；三防线验证（getFactorKeys 探针含两键 ×354、三条新腿条件 validateCondition OK）；部署脚本本地 dry-run 校验通过。
+
+**对拍验证（待跑）**：集合窗 090d2d6d @ PT97：v83 基线臂 + v84 臂 + 同代码复拍噪声底三跑（PT97 后集合窗尚无基线）；预期=信念坑类抄底买点的平盘快斩消失（问·九天形状），其余票腿龄/深度读数下降（买入后口径）可能推迟部分止损——净效应看数据。

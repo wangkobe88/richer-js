@@ -40,8 +40,10 @@
  * 第六门「强下跌趋势」（SG2，T265 续 2026-11-30 用户裁定「给高市值增加一个『强下跌趋势』的
  * 因子门，如果这个门检测到下跌趋势不够，那么就把这个信号过滤掉。还是维持 信号触发是触发，
  * 过滤是过滤的原则」）：
- *   - 管辖=触发腿是下跌止损腿（condition 引用 fallLegSec：下跌止损A 15s·15% / 下跌止损B 任意腿龄·25%）；
- *   - 判据=卖出评估时刻的下跌腿强度 `fallLegSec >= minLegSec ∧ fallLegDepthPct >= minDepthPct`，
+ *   - 管辖=触发腿是下跌止损腿（condition 引用 fallLegSec〔T277 起为 fallLegSecAfterEntry，子串兼容〕：
+ *     下跌止损A 15s·15% / 下跌止损B 任意腿龄·25%）；
+ *   - 判据=卖出评估时刻的买入后有效腿强度〔T277：`fallLegSecAfterEntry >= minLegSec ∧ fallLegDepthPctAfterEntry
+ *     >= minDepthPct`——「买入点位不能在下跌腿里」，旧键全腿口径退役〕，
  *     强度线取自**本信号卖出点位类型的 policy.strongDowntrend**（注册表；未设=本类型不激活该门）；
  *   - 下跌趋势不够强（含因子缺失——无证据不算强）→ 过滤掉该卖信号（被拦=视同腿未触发，
  *     T265 冷却 10s 后重试；强度够了再放行——腿本身不动，触发条件与过滤判据分离）。
@@ -145,7 +147,8 @@ const SELL_GATES = Object.freeze({
 
 /** T183 泵失衡臂签名键（condition 引用该因子=泵失衡全清家族 T113 腿） */
 const PUMP_ARM_SIGNATURE_FACTOR = Legacy.PUMP_ARM_SIGNATURE_FACTOR;
-/** T257 下跌趋势确认腿签名键 */
+/** T257 下跌趋势确认腿签名键（includes 子串匹配——T277 起腿条件换 `fallLegSecAfterEntry`，
+ *  含 `fallLegSec` 子串天然命中；旧版腿条件串〔v≤v83 存量实验/重放〕亦命中，两者都算签名腿） */
 const DOWNTREND_LEG_SIGNATURE_FACTOR = 'fallLegSec';
 /** T268 弱庄时间触发腿签名键（condition 引用 entryWeakZhuangShape——持仓 1/3/5min、上涨 50% 四腿） */
 const WEAK_ZHUANG_LEG_SIGNATURE_FACTOR = 'entryWeakZhuangShape';
@@ -159,7 +162,8 @@ const BUY_TICK_ARM_POLICY_KEY = 'blockIfBuyTick';
 /** T268 弱庄形态变热线：触发时刻近 30s 成交 ≥0.19 BNB（类整数线纪律 0.2→0.19）——热度持续=有人接力 */
 const WEAK_ZHUANG_HEAT_MIN_ACT30_BNB = 0.19;
 /** T257b 下跌趋势确认线（与包内下跌趋势腿同线——旧模块导出，单一来源；T265 起包内腿 =
- *  下跌止损A `fallLegSec >= 15 AND fallLegDepthPct >= 15`，深度线 12 → 15 两处同改） */
+ *  下跌止损A `fallLegSecAfterEntry >= 15 AND fallLegDepthPctAfterEntry >= 15`〔T277 起换买入后
+ *  有效腿键〕，深度线 12 → 15 两处同改；T277 判据键同步换——豁免判据「买入后确认的下跌趋势」） */
 const DOWNTREND_CONFIRM_SEC = Legacy.DOWNTREND_CONFIRM_SEC;
 const DOWNTREND_CONFIRM_DEPTH_PCT = Legacy.DOWNTREND_CONFIRM_DEPTH_PCT;
 /** T246 做市亏损形态失去豁免线——与 factor-sell-filter.js 模块内同值常量一致（旧模块为对拍
@@ -268,8 +272,14 @@ function evaluateSellGateArms(cfg, factors, leg, policy = null) {
     const boughtPType = f.boughtByPointType;
     const gap64 = f.blockGapLe1Pct64;
     const idleSub = f.idleSecSinceLastSubstantialTick;
-    const fallSec = f.fallLegSec;
-    const fallDepth = f.fallLegDepthPct;
+    // T277（2026-12-01 用户裁定「本质上就是买入点位不能在下跌腿里，下跌必须是新一轮下跌，
+    // 或者持续下跌」——w1019 问·九天 0xa7d0fe…7777：信念坑抄底买点天然处于旧腿中，fire 时
+    // 腿龄 4.2s/深度 20.45% 全是买入前跌出来的，持有 2.8s 腿龄凑满 F 腿线即平盘止损、39s 后
+    // +122%）：判据换买入后有效腿两键——腿龄只计买入后（新一轮下跌=腿起点在买入后全腿算；
+    // 买入点在腿里只算买入后部分）、深度只算买入后新增（旧腿停滞≈0 恒不过线）。旧键
+    // fallLegSec/fallLegDepthPct（全腿口径）仍在 factor 表供观察，不再进门判据
+    const fallSec = f.fallLegSecAfterEntry;
+    const fallDepth = f.fallLegDepthPctAfterEntry;
     const fallMaxDrop3s = f.fallLegMaxDrop3sPct;
     const entryAct = f.entryActTotalBnb30s;
     const sinceBuyDd = f.drawdownFromHighestSinceLastBuy;
@@ -561,7 +571,8 @@ function rowValue(id, cfg, arms) {
         if (!arms.downtrendLeg) return '触发腿=非下跌止损腿';
         const sda = arms.strongDowntrend;
         // T270：未设强度线（只开过滤臂）时强度不参与判定——如实写「—」（线列说明不按强度过滤）
-        let v = `腿龄=${fmt(e.fallSec)}s · 腿内跌幅=${fmt(e.fallDepth)}% · 强度=${!sda.strengthLine ? '—' : (sda.strong === true ? '够' : '不够')}`;
+        // T277：值列换买入后有效腿口径（fallSec/fallDepth 已是 AfterEntry 键）
+        let v = `买入后腿龄=${fmt(e.fallSec)}s · 买入后新增跌幅=${fmt(e.fallDepth)}% · 强度=${!sda.strengthLine ? '—' : (sda.strong === true ? '够' : '不够')}`;
         if (sda.blockIfUptrend) {
             v += ` · 短线=${!isNum(e.chg5) ? '—' : (e.chg5 > 0 ? '上涨' : '未涨')} · 主动买/卖10s=${fmt(e.actBuy)}/${fmt(e.actSell)}B`;
         }

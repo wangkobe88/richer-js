@@ -4305,6 +4305,20 @@ class FourMemeFactorAggregator extends EventEmitter {
             // 当前下跌腿自最近确认高点累计跌幅 %（正数；无腿=null 缺证据 fail-closed）
             fallLegSec: null,
             fallLegDepthPct: null,
+            // T277 买入后有效腿两键（2026-12-01 用户裁定「本质上就是买入点位不能在下跌
+            // 腿里，下跌必须是新一轮下跌，或者持续下跌」——w1019 问·九天 0xa7d0fe…7777
+            // 案：信念坑抄底买点天然处于旧腿中，fire 时 fallLegSec=4.2/深度 20.45% 全是
+            // 买入前跌出来的，持有 2.8s 腿龄凑满 F 腿线即平盘止损、39s 后 +122%）：
+            // fallLegSecAfterEntry=买入时刻之后的腿龄=min(fallLegSec, 持有时长)——腿起
+            // 点在买入后（新一轮下跌）=整条腿、腿起点在买入前（买入点在腿里）=只计买入后
+            // 部分；fallLegDepthPctAfterEntry=买入时刻之后的新增跌幅——新腿=全腿跌幅、
+            // 旧腿延续=全腿跌幅−买入时刻已存在的跌幅（fire 价锚→(1−buyPxBnb/腿起点价)
+            // ×100，腿起点价由全腿跌幅反推）；买入后继续跌（持续下跌）为正、停滞≈0、
+            // 反弹为负。持仓锚缺失（buySignalAt/buyPriceBnb 缺或 ≤0）或 now<锚 → 两键
+            // null——与 profit 族同款降级（锚缺失下止损腿不触发，硬止损 −30 仍兜底）；
+            // 无下跌腿（fallLegSec null）→ null；上涨中（fallLegSec=0）→ 0 有证据零值
+            fallLegSecAfterEntry: null,
+            fallLegDepthPctAfterEntry: null,
             // T269 直线砸盘：当前下跌腿内任意 3 秒窗口的最大跌幅 %（腿级锁存；无下跌腿=null）
             fallLegMaxDrop3sPct: null,
             // T259b 空窗分界形状四键（2026-11-29 用户裁定「落 45s/75%/1.5×」）：
@@ -4327,6 +4341,33 @@ class FourMemeFactorAggregator extends EventEmitter {
         // 序列 lastDir 恒 0）：整体上涨（末价>首价）→ 视为早期上涨趋势，腿起点=序列
         // 最低点（首摆未确认前的谷）；整体不涨 → 全 null（无上涨证据）。
         const lastP = arr[arr.length - 1];
+        // T277 买入后有效腿两键：持仓锚与「腿起点是否在买入后」的判定/换算（见 out 注释）。
+        // 主仓锚取法 = positionFactors 同款（state._lastPositionKey）；buySignalAt 缺失回落
+        // buyTime（重启恢复锚=恢复时刻近似，与 holdDuration 口径一致）
+        const _pos = state._lastPositionKey ? state._positions.get(state._lastPositionKey) : null;
+        const buyAt = _pos ? (_pos.buySignalAt ?? _pos.buyTime ?? null) : null;
+        const buyPxBnb = (_pos && typeof _pos.buyPriceBnb === 'number' && Number.isFinite(_pos.buyPriceBnb) && _pos.buyPriceBnb > 0)
+            ? _pos.buyPriceBnb : null;
+        const applyFallAfterEntry = () => {
+            if (out.fallLegSec == null || buyAt == null || typeof now !== 'number' || !Number.isFinite(now) || now < buyAt) return;
+            const holdSec = Math.max(0, parseFloat(((now - buyAt) / 1000).toFixed(2)));
+            // 腿起点在买入后 ⟺ fallLegSec ≤ holdSec（腿起点晚于买入 → 腿龄必 < 持有时长）；
+            // 恰等边界（腿起点=买入 tick）两分支无缝衔接：旧腿臂的「买入时刻已存在跌幅」此时=全腿跌幅
+            const isNewLeg = out.fallLegSec <= holdSec;
+            out.fallLegSecAfterEntry = parseFloat(Math.min(out.fallLegSec, holdSec).toFixed(2));
+            if (out.fallLegDepthPct != null && Number.isFinite(out.fallLegDepthPct)) {
+                if (isNewLeg) {
+                    out.fallLegDepthPctAfterEntry = out.fallLegDepthPct;
+                } else if (buyPxBnb != null && out.fallLegDepthPct < 100 && lastP.price > 0) {
+                    // 旧腿延续：腿起点价 = 现价 ÷ (1 − 全腿跌幅/100) 反推；深度 100%（现价=0）不可反推 → null 不冒充
+                    const fallStartPrice = lastP.price / (1 - out.fallLegDepthPct / 100);
+                    if (fallStartPrice > 0) {
+                        const depthAtBuy = (1 - buyPxBnb / fallStartPrice) * 100;
+                        out.fallLegDepthPctAfterEntry = parseFloat((out.fallLegDepthPct - depthAtBuy).toFixed(2));
+                    }
+                }
+            }
+        };
         let legStart = null;
         if (sw.lastDir === 1) {
             const lp = sw.points[sw.points.length - 1]; // 最近确认低点 {dt,price,kind}
@@ -4344,6 +4385,7 @@ class FourMemeFactorAggregator extends EventEmitter {
                     out.fallLegDepthPct = parseFloat(((1 - lastP.price / maxP.price) * 100).toFixed(2));
                 }
                 out.fallLegMaxDrop3sPct = fallMaxDropWithin(maxP.ts); // T269：整体下跌的早期腿起点=序列最高点，同款口径
+                applyFallAfterEntry(); // T277：早期下跌腿同样换算买入后有效腿两键
                 return out;
             }
             let minP = arr[0];
@@ -4414,6 +4456,10 @@ class FourMemeFactorAggregator extends EventEmitter {
                     out.fallLegDepthPct = parseFloat(((1 - lastP.price / fallStart.price) * 100).toFixed(2));
                 }
                 out.fallLegMaxDrop3sPct = fallMaxDropWithin(fallStart.ts); // T269 直线砸盘（腿级锁存）
+                applyFallAfterEntry(); // T277：买入后有效腿两键（见 out 注释——「新一轮下跌」全腿算、「旧腿延续」只算买入后新增）
+            } else if (out.fallLegSec === 0) {
+                // lastDir==1 上涨中：fallLegSec=0（有证据零值）→ SecAfterEntry=min(0, hold)=0、DepthAfterEntry=null
+                applyFallAfterEntry();
             }
         }
         // surgeStartSec：最近拉升段起点距今秒数（2026-11-28 用户语义校准——「腿」=
@@ -6083,6 +6129,10 @@ class FourMemeFactorAggregator extends EventEmitter {
             riseLegSec: trendCog.riseLegSec,
             fallLegSec: trendCog.fallLegSec,
             fallLegDepthPct: trendCog.fallLegDepthPct,
+            // T277 买入后有效腿两键（止损 A/B/F 腿与第六门/T257b 豁免判据现行键——「买入点位
+            // 不能在下跌腿里」：腿龄只计买入后、深度只算买入后新增；null 语义见 _trendCognitionFactors）
+            fallLegSecAfterEntry: trendCog.fallLegSecAfterEntry,
+            fallLegDepthPctAfterEntry: trendCog.fallLegDepthPctAfterEntry,
             fallLegMaxDrop3sPct: trendCog.fallLegMaxDrop3sPct, // T269 直线砸盘（腿内任意 3 秒窗口最大跌幅；第六门豁免判据源）
             surgeStartSec: trendCog.surgeStartSec,
             riseLegAmplPct: trendCog.riseLegAmplPct,

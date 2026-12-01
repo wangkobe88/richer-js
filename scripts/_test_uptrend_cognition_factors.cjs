@@ -508,6 +508,104 @@ console.log('E. T269 fallLegMaxDrop3sPct（直线砸盘：当前下跌腿内任�
     }
 }
 
+console.log('N. T277 买入后有效腿两键（fallLegSecAfterEntry/fallLegDepthPctAfterEntry，2026-12-01 用户裁定「买入点位不能在下跌腿里，下跌必须是新一轮下跌，或者持续下跌」）');
+{
+    // 夹具：爬 100→120（T0+1s~+16s）→ 浅回调不分段 → 回 120 → 跌 10% 到 108（T0+31s，
+    // 切峰 @120、dir=-1：腿起点=T0+16s、腿龄 15s、深度 10%）
+    const fa = newFA();
+    feedPrice(fa, [[T0 + 1000, P(100)], [T0 + 6000, P(106)], [T0 + 11000, P(112)], [T0 + 16000, P(120)]]);
+    fa.processTick(mkTick({ timestamp: T0 + 21000, price_bnb: P(114.4) }));
+    fa.processTick(mkTick({ timestamp: T0 + 26000, price_bnb: P(120) }));
+    fa.processTick(mkTick({ timestamp: T0 + 31000, price_bnb: P(108) }));
+    let f = fa.buildFactorMap('0xtoken', T0 + 33000);
+    check('N0 无持仓：全腿键 fallLegSec=7/depth=10（w1019 问·九天案形状——旧腿与持仓无关；腿起点=回撤前最近高点 120@T0+26s），AfterEntry 两键 null', () => {
+        assert.strictEqual(f.fallLegSec, 7);
+        assert.strictEqual(f.fallLegDepthPct, 10);
+        assert.strictEqual(f.fallLegSecAfterEntry, null);
+        assert.strictEqual(f.fallLegDepthPctAfterEntry, null);
+    });
+    // 持仓锚：T0+33s 买入（腿起点后 17s=旧腿）、fire 价 108（此时深度已 10%）
+    fa.setBuyState('0xtoken', { buyPriceBnb: P(108), buyTime: T0 + 33000, buySignalAt: T0 + 33000, buyPriceUsd: null });
+    f = fa.buildFactorMap('0xtoken', T0 + 35000);
+    check('N1 旧腿停滞（买入后 2s 价格没动 108）：SecAfterEntry=2、DepthAfterEntry=0（「旧腿不算数」——问·九天案核心形状，平盘不止损）', () => {
+        assert.strictEqual(f.fallLegSec, 9); // 全腿键不受持仓影响（观察口径保留）
+        assert.strictEqual(f.fallLegSecAfterEntry, 2); // = min(19, hold 2)
+        assert.strictEqual(f.fallLegDepthPctAfterEntry, 0); // 全腿 10 − 买入时刻已存在 10 = 0
+    });
+    fa.processTick(mkTick({ timestamp: T0 + 40000, price_bnb: P(100) }));
+    f = fa.buildFactorMap('0xtoken', T0 + 40000);
+    check('N2 旧腿延续·持续下跌（买入后 108→100）：SecAfterEntry=7、DepthAfterEntry=6.67（买入后新增 (108−100)/120×100）——「持续下跌」照常触发', () => {
+        assert.strictEqual(f.fallLegSec, 14);
+        assert.strictEqual(f.fallLegDepthPct, 16.67);
+        assert.strictEqual(f.fallLegSecAfterEntry, 7);
+        assert.strictEqual(f.fallLegDepthPctAfterEntry, 6.67);
+    });
+    // 反弹出新高：100→130（+30% 确认谷@100 切 dir=1 上涨腿）→ fallLegSec=0
+    fa.processTick(mkTick({ timestamp: T0 + 45000, price_bnb: P(130) }));
+    f = fa.buildFactorMap('0xtoken', T0 + 45000);
+    check('N3 反弹确认（dir=1 上涨中）：fallLegSec=0 有证据零值 → SecAfterEntry=0、DepthAfterEntry=null（腿已重置）', () => {
+        assert.strictEqual(f.fallLegSec, 0);
+        assert.strictEqual(f.fallLegDepthPct, null);
+        assert.strictEqual(f.fallLegSecAfterEntry, 0);
+        assert.strictEqual(f.fallLegDepthPctAfterEntry, null);
+    });
+    // 再跌 130→120（−7.7% ≥5% 确认峰 @130）：新腿（腿起点 T0+45s 晚于买入 T0+33s）→ 全腿算
+    fa.processTick(mkTick({ timestamp: T0 + 50000, price_bnb: P(120) }));
+    f = fa.buildFactorMap('0xtoken', T0 + 50000);
+    check('N4 新一轮下跌（腿起点在买入后）：SecAfterEntry=整条腿龄 5、DepthAfterEntry=全腿深度 7.69——「新一轮下跌」不受买入锚影响', () => {
+        assert.strictEqual(f.fallLegSec, 5);
+        assert.strictEqual(f.fallLegDepthPct, 7.69);
+        assert.strictEqual(f.fallLegSecAfterEntry, 5);
+        assert.strictEqual(f.fallLegDepthPctAfterEntry, 7.69);
+    });
+    // 锚缺失：fire 价 0（回测串行/缺可靠价形状）→ DepthAfterEntry null（不冒充），SecAfterEntry 照算
+    const fa2 = newFA();
+    feedPrice(fa2, [[T0 + 1000, P(100)], [T0 + 6000, P(106)], [T0 + 11000, P(112)], [T0 + 16000, P(120)]]);
+    fa2.processTick(mkTick({ timestamp: T0 + 21000, price_bnb: P(114.4) }));
+    fa2.processTick(mkTick({ timestamp: T0 + 26000, price_bnb: P(120) }));
+    fa2.processTick(mkTick({ timestamp: T0 + 31000, price_bnb: P(108) }));
+    fa2.setBuyState('0xtoken', { buyPriceBnb: 0, buyTime: T0 + 33000, buySignalAt: T0 + 33000, buyPriceUsd: null });
+    const f2 = fa2.buildFactorMap('0xtoken', T0 + 40000);
+    check('N5 持仓锚 fire 价缺失（0）：SecAfterEntry 照算（时间锚独立）、DepthAfterEntry=null 不冒充（与 profit 族同款降级；硬止损 −30 兜底）', () => {
+        assert.strictEqual(f2.fallLegSecAfterEntry, 7);
+        assert.strictEqual(f2.fallLegDepthPctAfterEntry, null);
+    });
+    // buySignalAt 缺失回落 buyTime（重启恢复锚）
+    const fa3 = newFA();
+    feedPrice(fa3, [[T0 + 1000, P(100)], [T0 + 6000, P(106)], [T0 + 11000, P(112)], [T0 + 16000, P(120)]]);
+    fa3.processTick(mkTick({ timestamp: T0 + 21000, price_bnb: P(114.4) }));
+    fa3.processTick(mkTick({ timestamp: T0 + 26000, price_bnb: P(120) }));
+    fa3.processTick(mkTick({ timestamp: T0 + 31000, price_bnb: P(108) }));
+    fa3.setBuyState('0xtoken', { buyPriceBnb: P(108), buyTime: T0 + 35000, buySignalAt: null, buyPriceUsd: null });
+    const f3 = fa3.buildFactorMap('0xtoken', T0 + 40000);
+    check('N6 buySignalAt 缺失回落 buyTime（重启恢复锚=恢复时刻近似，holdDuration 口径一致）：hold=5 → SecAfterEntry=5', () => {
+        assert.strictEqual(f3.fallLegSecAfterEntry, 5);
+    });
+    // 腿形成晚于买入：买在第一个峰点 120@T0+16s，但摆动确认的腿起点=回撤前最近高点 120@T0+26s
+    // （> 买入时刻）→ 新腿臂（fallLegSec 5 ≤ hold 15）= 全腿算、DepthAfterEntry=全腿深度（「新一轮下跌」）
+    const fa4 = newFA();
+    feedPrice(fa4, [[T0 + 1000, P(100)], [T0 + 6000, P(106)], [T0 + 11000, P(112)], [T0 + 16000, P(120)]]);
+    fa4.processTick(mkTick({ timestamp: T0 + 21000, price_bnb: P(114.4) }));
+    fa4.processTick(mkTick({ timestamp: T0 + 26000, price_bnb: P(120) }));
+    fa4.processTick(mkTick({ timestamp: T0 + 31000, price_bnb: P(108) }));
+    fa4.setBuyState('0xtoken', { buyPriceBnb: P(120), buyTime: T0 + 16000, buySignalAt: T0 + 16000, buyPriceUsd: null });
+    const f4 = fa4.buildFactorMap('0xtoken', T0 + 31000);
+    check('N7 腿形成晚于买入（买入后价格才走出这条腿）：SecAfterEntry=整条腿龄 5、DepthAfterEntry=全腿深度 10——腿起点在买入后=新腿臂', () => {
+        assert.strictEqual(f4.fallLegSec, 5);
+        assert.strictEqual(f4.fallLegSecAfterEntry, 5); // fallLegSec 5 ≤ hold 15 → 新腿臂
+        assert.strictEqual(f4.fallLegDepthPctAfterEntry, 10);
+    });
+    // FactorBuilder 快照投影两键在位（时序快照不落库即丢——两处透传锁一处）
+    check('N8 FactorBuilder 快照：两键透传；缺键 → null 不掩盖', () => {
+        const snap = FactorBuilder.buildFactorValuesForTimeSeries({ fallLegSecAfterEntry: 5, fallLegDepthPctAfterEntry: 6.67 });
+        assert.strictEqual(snap.fallLegSecAfterEntry, 5);
+        assert.strictEqual(snap.fallLegDepthPctAfterEntry, 6.67);
+        const snap2 = FactorBuilder.buildFactorValuesForTimeSeries({});
+        assert.strictEqual(snap2.fallLegSecAfterEntry, null);
+        assert.strictEqual(snap2.fallLegDepthPctAfterEntry, null);
+    });
+}
+
 console.log(`\n============================================================`);
 console.log(`上涨趋势认知因子族单测：${passed} 通过，${failed} 失败`);
 process.exit(failed ? 1 : 0);
