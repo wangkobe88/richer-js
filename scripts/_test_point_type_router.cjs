@@ -619,8 +619,8 @@ console.log('H. T244 活跃度三类型（2026-11-26 用户指令「之前的 no
   const MID = { actTotalBnb30s: 0.6, actTraders: 2 };
   const BURST = { actTotalBnb30s: 0.3, actTraders: 3, burstStallMs: 45000, burstWaveSec: 4, burstWaveBuyBnb: 0.35, burstWaveBuyN: 3, burstWaveSellBnb: 0 };
 BURST.tradeCount = 20; // T281 unfired 线夹具
-  check('H1 版本 PT104（T244 立 PT53 / T268 PT93 / T272 PT94 / T273 非尖刺 PT95 / T274 独立化+丢弃 PT96 / T275 下架 PT97 / T279 回补类型立版 PT98 / T280 尚未过火改造 PT99 / T280b 冷寂坑 FP 门治理对齐 PT100 / T280c 冷寂坑买前断流段 PT101 / T280d famous 参与收紧 PT102 / T280e steady 涌入臂 PT103 / T281 unfired 第一刀 tradeCount<=35 PT104）；三类型全下架、排位=全部形状类型之后（首匹配阶梯里形状类型优先认领）', () => {
-    assert.strictEqual(R.POINT_TYPE_VERSION, 'PT104');
+  check('H1 版本 PT105（T244 立 PT53 / T268 PT93 / T272 PT94 / T273 非尖刺 PT95 / T274 独立化+丢弃 PT96 / T275 下架 PT97 / T279 回补类型立版 PT98 / T280 尚未过火改造 PT99 / T280b 冷寂坑 FP 门治理对齐 PT100 / T280c 冷寂坑买前断流段 PT101 / T280d famous 参与收紧 PT102 / T280e steady 涌入臂 PT103 / T281 tradeCount 刀 PT104→T282 撤回+unfired 激活涌入臂 PT105）；三类型全下架、排位=全部形状类型之后（首匹配阶梯里形状类型优先认领）', () => {
+    assert.strictEqual(R.POINT_TYPE_VERSION, 'PT105');
     assert.deepStrictEqual(IDS.slice(-5), [...ACT, 'unfired_low_activity', 'normal']);
     for (const id of ACT) assert.strictEqual(R.POINT_TYPES.find((t) => t.id === id).active, false, `${id} T275 起下架`);
     assert.ok(IDS.indexOf('activity_high') > IDS.indexOf('market_maker_rhythm_pit'), '须排在做市节奏之后');
@@ -791,7 +791,7 @@ console.log('I. T272 低活跃度类型 activity_low（2026-12-01 用户指令�
     assert.strictEqual(new Set(IDS).size, IDS.length);
   });
   check('I2 policy = factorCheckArmExempt:[\'act_low\']（T280 起：类型内关闭 FP act_low 臂——分类已声明「尚未过火」，门层不再重复拦；改造前靠 T205 让位实现同一效果；其余 FP 臂与 AF/cheat/BP 照走，与 normal 全门语义不再相同）', () => {
-    assert.deepStrictEqual(byId('unfired_low_activity').policy, { factorCheckArmExempt: ['act_low'] });
+    assert.deepStrictEqual(byId('unfired_low_activity').policy, { factorCheckArmExempt: ['act_low'], factorCheckArmActivate: ['crowd_buy_in'] }); // T282 加涌入臂激活
     assert.notDeepStrictEqual(byId('unfired_low_activity').policy, byId('normal').policy);
   });
   check('I3 判据=中活跃度线的未达线两臂 OR：边界 0.489/0.49、钱包 1/2；OR 关系（成交额够线但钱包 1 → 低；钱包够但成交额 0.489 → 低；两键都达线 → 不进低活跃度）', () => {
@@ -880,13 +880,13 @@ console.log('I. T272 低活跃度类型 activity_low（2026-12-01 用户指令�
     assert.strictEqual(classifyPointType({ actTotalBnb30s: 0.3, actTraders: 3 }, onlyNormal).type, 'normal');
     assert.strictEqual(classifyPointType({ actTotalBnb30s: 0.3, actTraders: 3 }, { activity_low: false }).type, 'normal');
   });
-  check('I11 分类快照=条件引用键 ∩ 因子表已有的键（两活跃度键 + burst 五键 + athVsLaunchPct〔T280〕+ tradeCount〔T281〕，按条件出现序；因子表缺的键不进快照）；标签以「尚未过火的低活跃度票」打头', () => {
+  check('I11 分类快照=条件引用键 ∩ 因子表已有的键（两活跃度键 + burst 五键 + athVsLaunchPct〔T280；T281 tradeCount 线已撤——不进快照〕，按条件出现序；因子表缺的键不进快照）；标签以「尚未过火的低活跃度票」打头', () => {
     const full = classifyPointType({ actTotalBnb30s: 0.3, actTraders: 3, burstStallMs: 45000, burstWaveSec: 60, burstWaveBuyBnb: 0.1, burstWaveBuyN: 1, burstWaveSellBnb: 0.2, athVsLaunchPct: 27, tradeCount: 20 }, ALL_ON_H);
     assert.strictEqual(full.type, 'unfired_low_activity');
-    assert.deepStrictEqual(Object.keys(full.snapshot), ['actTotalBnb30s', 'actTraders', 'burstStallMs', 'burstWaveSec', 'burstWaveBuyBnb', 'burstWaveBuyN', 'burstWaveSellBnb', 'athVsLaunchPct', 'tradeCount']);
+    assert.deepStrictEqual(Object.keys(full.snapshot), ['actTotalBnb30s', 'actTraders', 'burstStallMs', 'burstWaveSec', 'burstWaveBuyBnb', 'burstWaveBuyN', 'burstWaveSellBnb', 'athVsLaunchPct']);
     const r = classifyPointType({ actTotalBnb30s: 0.3, actTraders: 3, burstStallMs: 45000, burstWaveSec: 60, athVsLaunchPct: 27, tradeCount: 20 }, ALL_ON_H);
     assert.strictEqual(r.type, 'unfired_low_activity');
-    assert.deepStrictEqual(Object.keys(r.snapshot), ['actTotalBnb30s', 'actTraders', 'burstStallMs', 'burstWaveSec', 'athVsLaunchPct', 'tradeCount']);
+    assert.deepStrictEqual(Object.keys(r.snapshot), ['actTotalBnb30s', 'actTraders', 'burstStallMs', 'burstWaveSec', 'athVsLaunchPct']);
     assert.strictEqual(r.version, R.POINT_TYPE_VERSION);
     assert.ok(r.label.startsWith('尚未过火的低活跃度票'));
   });
