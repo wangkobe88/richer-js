@@ -400,7 +400,7 @@ Token URL → URL 分类（含 IPFS metadata 解包）→ 数据抓取 → Pre-C
 12. collector stop 顺序 eventWriter → senderResolver → collectors，不可换
 13. 新机制一律配零 DB 零网络单测；事故修复配「事故现场反证」断言（源码口径断言锁定防线）
 14. **买腿 condition 里的 age 子句（`tokenAgeSec`/`age`）= FA preFilter 区间并集的一部分**（T279 事故）：并集决定未持仓票「出生多少秒后才进因子构建与买腿去抖评估」——只有上界的子句把下界拉到 -∞；回补腿（`buyPhase:'repeat'`）等非首回合腿的下界须 ≥ 同包首回合买腿的最小下界（主包 15s），否则改变首回合。改完看引擎日志「FA preFilter 已启用…age∈[…]」行并核对对拍两臂 `preFilterSkipped` 计数相同；跑 `_test_reentry_leg` D 段
-15. **182 工作树上的任何跑批（部署 / 回测 / 抽取 / 单测）前，必须 checkout 到目标提交并硬断言，且在工作树内打印并断言与本次改动相关的版本**（注册表 `POINT_TYPE_VERSION` / `FACTOR_PREBUY_VERSION` / 主包版本 / 判据里是否含新键）——跑在旧代码上的验证比不跑更糟（T281 事故：两轮回测跑在旧提交上，得出「新判据零拦截」的假结论并错误撤回判据）；结果出现「零效应 / 与对照逐位相同」时，第一怀疑对象是代码版本而不是市场机制
+15. **182 工作树上的任何跑批（部署 / 回测 / 抽取 / 单测）前，必须 checkout 到目标提交并硬断言，且在工作树内打印并断言与本次改动相关的版本**（注册表 `POINT_TYPE_VERSION` / `FACTOR_PREBUY_VERSION` / 主包版本 / 判据里是否含新键）——跑在旧代码上的验证比不跑更糟（T281 事故：两轮回测跑在旧提交上，得出「新判据零拦截」的假结论并错误撤回判据）；结果出现「零效应 / 与对照逐位相同」时，第一怀疑对象是代码版本而不是市场机制；**182 主树（`/home/ubuntu/richer-js`，`node main.js start-experiment` 的启动树）由 daily cron 每天 06:30/22:30 自动 `git pull --rebase origin main`——HEAD 会自己变：从主树启动实验前先核对 HEAD，要立刻吃到刚 push 的提交就带闸门 `git pull --ff-only`（已跟踪文件干净 ∧ 无引擎进程 ∧ HEAD 硬断言 ∧ 主树内打印版本）**
 16. **回测跑完的完整性检查三条全为 0**：`grep -ac '\[ERROR\]'`、`grep -ac '落库失败'`、`grep -ac '因子门异常'`（因子门评估抛异常被 fail-open 放行只打 WARN——T286 事故：三轮回测各 105 / 105 / 72 条没被发现，「新臂零拦截」其实是门根本没算）；新门 / 新臂的「零拦截」必须做逐票归因（到信号行看门行三元组与 `factorCheck.pass/reason`），不能只看成交数
 
 ## 操作指南
