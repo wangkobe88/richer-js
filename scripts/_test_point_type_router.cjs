@@ -331,7 +331,7 @@ console.log('F. T239 steady_trend_climb（趋势成形-中低速持续拉盘，2
     const r = classifyPointType(TREND);
     assert.strictEqual(r.type, 'steady_trend_climb');
     assert.strictEqual(r.label, '趋势成形-中低速持续拉盘-低位域入场-持续上涨币');
-    assert.deepStrictEqual(r.policy, { factorCheckArms: 'skip', factorCheckArmActivate: ['wash_wallet_cluster', 'fam_holding_thin', 'fam_holding_dumping', 'holder_trend_loss', 'bundle_extreme', 'split_buy_mid', 'gap_split_shape', 'late_reheat'], actFront: 'pass', cheatCheck: 'skip', buyPoint: 'stuffingOnly' });
+    assert.deepStrictEqual(r.policy, { factorCheckArms: 'skip', factorCheckArmActivate: ['wash_wallet_cluster', 'fam_holding_thin', 'fam_holding_dumping', 'holder_trend_loss', 'bundle_extreme', 'split_buy_mid', 'gap_split_shape', 'late_reheat', 'crowd_buy_in'], actFront: 'pass', cheatCheck: 'skip', buyPoint: 'stuffingOnly' });
     assert.strictEqual(r.version, POINT_TYPE_VERSION);
     assert.deepStrictEqual(Object.keys(r.snapshot).sort(), [
       'actTotalBnb', 'actTotalBnb300s', 'actTotalBnb30s', 'anchorTickIsBuy', 'athVsFloorPct', 'chg10Pct', 'chg30Pct',
@@ -563,7 +563,7 @@ console.log('G. T242 实验级点位类型激活（2026-11-26 用户指令「将
     const effOff = effectivePointTypeActive({ famous_participation_pit: false });
     const r = classifyPointType(overlap, effOff);
     assert.strictEqual(r.type, 'steady_trend_climb');
-    assert.deepStrictEqual(r.policy, { factorCheckArms: 'skip', factorCheckArmActivate: ['wash_wallet_cluster', 'fam_holding_thin', 'fam_holding_dumping', 'holder_trend_loss', 'bundle_extreme', 'split_buy_mid', 'gap_split_shape', 'late_reheat'], actFront: 'pass', cheatCheck: 'skip', buyPoint: 'stuffingOnly' });
+    assert.deepStrictEqual(r.policy, { factorCheckArms: 'skip', factorCheckArmActivate: ['wash_wallet_cluster', 'fam_holding_thin', 'fam_holding_dumping', 'holder_trend_loss', 'bundle_extreme', 'split_buy_mid', 'gap_split_shape', 'late_reheat', 'crowd_buy_in'], actFront: 'pass', cheatCheck: 'skip', buyPoint: 'stuffingOnly' });
   });
   check('G9 表里缺某类型键 → 该类型沿用注册表缺省（不静默当未激活）', () => {
     assert.strictEqual(classifyPointType(GOLDEN, {}).type, 'famous_holder_cold_pit');
@@ -617,7 +617,7 @@ console.log('H. T244 活跃度三类型（2026-11-26 用户指令「之前的 no
   const MID = { actTotalBnb30s: 0.6, actTraders: 2 };
   const BURST = { actTotalBnb30s: 0.3, actTraders: 3, burstStallMs: 45000, burstWaveSec: 4, burstWaveBuyBnb: 0.35, burstWaveBuyN: 3, burstWaveSellBnb: 0 };
   check('H1 版本 PT101（T244 立 PT53 / T268 PT93 / T272 PT94 / T273 非尖刺 PT95 / T274 独立化+丢弃 PT96 / T275 下架 PT97 / T279 回补类型立版 PT98 / T280 尚未过火改造 PT99 / T280b 冷寂坑 FP 门治理对齐 PT100 / T280c 冷寂坑买前断流段 PT101 / T280d famous 参与收紧 PT102）；三类型全下架、排位=全部形状类型之后（首匹配阶梯里形状类型优先认领）', () => {
-    assert.strictEqual(R.POINT_TYPE_VERSION, 'PT102');
+    assert.strictEqual(R.POINT_TYPE_VERSION, 'PT103');
     assert.deepStrictEqual(IDS.slice(-5), [...ACT, 'unfired_low_activity', 'normal']);
     for (const id of ACT) assert.strictEqual(R.POINT_TYPES.find((t) => t.id === id).active, false, `${id} T275 起下架`);
     assert.ok(IDS.indexOf('activity_high') > IDS.indexOf('market_maker_rhythm_pit'), '须排在做市节奏之后');

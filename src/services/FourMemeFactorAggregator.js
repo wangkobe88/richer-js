@@ -2304,7 +2304,9 @@ class FourMemeFactorAggregator extends EventEmitter {
         //    过滤，与 tradeCount/_recentTicks 同口径——活跃度看的是「有人动了」）；
         //    wallet null 行照计交易量、不进人数集。本方法每 tick 恰跑一次（直推或 defer
         //    回推），事件不重不漏 ──
-        state._activityEvents.push({ ts: tick.timestamp, w: walletAddr, buy: isBuy, bnb: bnbAmount });
+        // T280e：bn=块号（crowdWallets30s「买前涌入钱包过多」的同块等额捆绑合一判定原料——
+        //        事件环此前无块号；只加字段不动消费方=act* 族 bit 不变）
+        state._activityEvents.push({ ts: tick.timestamp, w: walletAddr, buy: isBuy, bnb: bnbAmount, bn: tick.block_number });
         if (walletAddr) {
             const _fs = state._walletFirstSeenTs.get(walletAddr);
             if (_fs === undefined || tick.timestamp < _fs) {
@@ -6377,6 +6379,21 @@ class FourMemeFactorAggregator extends EventEmitter {
             // 冷却经过考验——黄金坑腿条件载体；300s=观察键不进条件）
             actTotalBnb15s: activity.actTotalBnb15s,
             actTotalBnb30s: activity.actTotalBnb30s,
+            // T280e 买前涌入钱包过多（2026-12-01 用户裁定「作为 BP 过滤因子，就说 买前涌入钱包过多」）：
+            // 买前 30s 买入参与钱包数，**捆绑合一**（同块+同额的多地址算 1 个参与者——有组织扫筹
+            // 不冒充散户蜂拥）。分组键 (bn, bnb.toFixed(6)) 与诊断口径一致（steady 三窗 16 票负桶
+            // 按此口径标定线值 12：仅 1 赢家、三窗全负、大亏率 80%）。null=窗内无买入（无涌入证据）
+            crowdWallets30s: (() => {
+                const lo = now - 30000;
+                const grp = new Map();
+                for (const e of state._activityEvents) {
+                    if (!e.buy || e.ts < lo || e.ts > now || e.bn == null) continue;
+                    const k = e.bn + '|' + Number(e.bnb).toFixed(6);
+                    if (!grp.has(k)) grp.set(k, new Set());
+                    if (e.w != null) grp.get(k).add(e.w);
+                }
+                return grp.size > 0 ? grp.size : null;
+            })(),
             actTotalBnb60s: activity.actTotalBnb60s,
             // T225 段值键（用户口径「一分钟活跃度≈15 秒活跃度」：拉盘点前 (15s,60s]
             // 段成交≈0=卖完后死透直到此刻；独舞腿/pointType 条件载体）

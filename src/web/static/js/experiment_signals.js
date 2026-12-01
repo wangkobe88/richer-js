@@ -165,6 +165,7 @@ const FACTOR_GATE_CATEGORY_BY_ID = {
   af_act_level: 'liquidity',
   // T267 老票临买复热（2026-11-30：票龄≥300s ∧ 近30s成交≥0.3B）
   late_reheat: 'liquidity',
+  crowd_buy_in: 'participation',
   tail_dip_knife: 'entry', malicious_dump: 'entry', crash_numeric: 'entry', crash_form: 'entry',
   // T259b 空窗分界形状（2026-11-29）
   gap_split: 'entry',
