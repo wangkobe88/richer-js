@@ -2715,6 +2715,27 @@ class BacktestEngine extends AbstractTradingEngine {
               `更新信号元数据失败 | ${token.symbol} ${updateError.message}`);
           }
         }
+        // T274 未归入任何点位类型 → 丢弃不交易（2026-12-01 用户裁定「没有被任何一个
+        // pointType 捕捉到的形态，丢弃掉，不进行交易」；PT96 起 normal 兜底语义从
+        // 「全门照走」改为「丢弃」）：触发预算照常消耗（与门拒同位），信号照记
+        // （execution_status=blocked 可观测），不进门层不执行。pointType 模块未启用
+        // （_ptInfo=null）的存量实验全现行不受影响。
+        if (_ptInfo && _ptInfo.type === 'normal') {
+          if (!opts.resume) this._sgRecordTrigger(tokenAddress, strategy.id);
+          if (signal) {
+            signal.metadata = { ...(signal.metadata || {}), execution_status: 'blocked', execution_reason: '未归入任何点位类型（丢弃不交易）' };
+          }
+          if (signalId) {
+            try {
+              await this._updateSignalMetadata(signalId, { execution_status: 'blocked', execution_reason: '未归入任何点位类型（丢弃不交易）' });
+            } catch (updateError) {
+              this.logger.warn(this._experimentId, 'SignalGate',
+                `更新信号元数据失败 | ${token.symbol} ${updateError.message}`);
+            }
+          }
+          this.logger.info(this._experimentId, 'BuyEval', `🚫 点位类型未捕捉，丢弃不交易 | ${token.symbol || tokenAddress.slice(0, 10)}`);
+          return { success: false, reason: '未归入任何点位类型（丢弃不交易）' };
+        }
         const pointTypePolicy = _ptInfo ? _ptInfo.policy : null;
         // ── T253 因子过滤门层统一编排（全因子代包；与实时引擎同款）：一次内存取数 → 四门
         // 恒算 → 激活集决策；metadata 五段恒在场；续跑直传重评结果=零二次取数 ──
