@@ -261,6 +261,9 @@ class BuyPointCheckService {
         // T253b 反作弊识别臂显式激活集（skip+factorCheckArmActivate——wash_wallet_cluster
         // 唯一激活通道；缺省 undefined=常规臂链 bit 不变）
         ...(Array.isArray(opts.armAllow) && opts.armAllow.length ? { armAllow: opts.armAllow } : {}),
+        // T286 叠加式显式激活（全臂链 / cheatOnly 类型 + factorCheckArmActivate——常规臂链照常，
+        // 显式激活臂命中码并入有效拦截集；缺省 undefined=bit 不变）
+        ...(Array.isArray(opts.armAdd) && opts.armAdd.length ? { armAdd: opts.armAdd } : {}),
         // T245 上涨趋势十键观察门（fire 因子表透传；缺省 undefined=零行 bit 不变）
         ...(opts.trendFactors ? { trendFactors: opts.trendFactors } : {}),
       });

@@ -200,7 +200,7 @@ console.log('C+. T256 参与结构三臂真值表（slope∧ratio 联立 / bundl
 
 console.log('D. 版本 / 探针 / 快照透传 / 源码口径');
 {
-    check('D1 FP 版本=FP58（T267 老票临买复热现行；wash 线 FP52）', () => assert.strictEqual(FP.FACTOR_PREBUY_VERSION, 'FP58'));
+    check('D1 FP 版本=FP61（FP52 wash 线 → FP58 T267 老票临买复热 → FP59 T280e 买前涌入 → FP60 T283 买点下跌腿 → FP61 T286 差集×激活同类型修复；本断言 FP59 起漏同步，T286 补）', () => assert.strictEqual(FP.FACTOR_PREBUY_VERSION, 'FP61'));
     check('D2 getFactorKeys 探针含两键（条件三防线自动认得）', () => {
         const fa = newFA();
         const keys = fa.getFactorKeys();

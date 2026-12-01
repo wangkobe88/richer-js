@@ -1936,8 +1936,12 @@ class AbstractTradingEngine extends ITradingEngine {
         prebuilt: prep,
         ...(activation.fp === 'cheatOnly' ? { armClass: 'cheat' } : {}),
         ...(activation.fp !== 'skip' && activation.fpExempt.length ? { armExempt: activation.fpExempt } : {}),
-        // T253b：skip+显式激活臂集（factorCheckArmActivate）——反作弊识别臂唯一激活通道
-        ...(activation.fpActiveArms.length ? { armAllow: activation.fpActiveArms } : {}),
+        // T253b：skip+显式激活臂集（factorCheckArmActivate）——反作弊识别臂唯一激活通道（替换式：只拦 allow 内臂码）
+        // T286：按 fp 模式分派——此前不分成见就传 armAllow，全臂链类型（unfired，T282 起）带激活清单时
+        //   ①因子门评估抛 TypeError 被 fail-open 放行 ②即便不崩也是常规臂链被整条替换；现全臂链/cheatOnly
+        //   类型改走 armAdd（叠加式：常规臂链照常 + 显式激活臂并入有效拦截集）
+        ...(activation.fp === 'skip' && activation.fpActiveArms.length ? { armAllow: activation.fpActiveArms } : {}),
+        ...(activation.fp !== 'skip' && activation.fpActiveArms.length ? { armAdd: activation.fpActiveArms } : {}),
         trendFactors: ctx.fireFactors,
       });
       if (this._actFrontGateEnabled === true) {
