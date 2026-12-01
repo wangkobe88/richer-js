@@ -334,7 +334,7 @@ console.log('F. T239 steady_trend_climb（趋势成形-中低速持续拉盘，2
     const r = classifyPointType(TREND);
     assert.strictEqual(r.type, 'steady_trend_climb');
     assert.strictEqual(r.label, '趋势成形-中低速持续拉盘-低位域入场-持续上涨币');
-    assert.deepStrictEqual(r.policy, { factorCheckArms: 'skip', factorCheckArmActivate: ['wash_wallet_cluster', 'fam_holding_thin', 'fam_holding_dumping', 'holder_trend_loss', 'bundle_extreme', 'split_buy_mid', 'gap_split_shape', 'late_reheat', 'crowd_buy_in', 'rise_leg_absent'], actFront: 'pass', cheatCheck: 'skip', buyPoint: 'stuffingOnly' });
+    assert.deepStrictEqual(r.policy, { factorCheckArms: 'skip', factorCheckArmActivate: ['wash_wallet_cluster', 'fam_holding_thin', 'fam_holding_dumping', 'holder_trend_loss', 'bundle_extreme', 'split_buy_mid', 'gap_split_shape', 'late_reheat', 'crowd_buy_in'], actFront: 'pass', cheatCheck: 'skip', buyPoint: 'stuffingOnly' });
     assert.strictEqual(r.version, POINT_TYPE_VERSION);
     assert.deepStrictEqual(Object.keys(r.snapshot).sort(), [
       'actTotalBnb', 'actTotalBnb300s', 'actTotalBnb30s', 'anchorTickIsBuy', 'athVsFloorPct', 'chg10Pct', 'chg30Pct',
@@ -416,13 +416,13 @@ console.log('F. T239 steady_trend_climb（趋势成形-中低速持续拉盘，2
     assert.strictEqual(classifyPointType({ ...TREND, riseLegSec: null, chg5Pct: null }).type, 'normal', '两臂全 null fail-closed');
   });
   check('F8e T248 豁免臂 surge 门槛（PT74）：chg 全正豁免再 AND surgeStartSec>=15——短脉冲起点不豁免（恶心票 0x9f196c surge=4.2 案）', () => {
-    assert.strictEqual(classifyPointType({ ...TREND, riseLegSec: 29.9, surgeStartSec: 15 }).type, 'steady_trend_climb', 'surge 恰 15 豁免过');
-    assert.strictEqual(classifyPointType({ ...TREND, riseLegSec: 29.9, surgeStartSec: 14.9 }).type, 'normal', 'surge 14.9 短脉冲起点不豁免');
+    assert.strictEqual(classifyPointType({ ...TREND, riseLegSec: 14.9, surgeStartSec: 15 }).type, 'steady_trend_climb', 'surge 恰 15 豁免过');
+    assert.strictEqual(classifyPointType({ ...TREND, riseLegSec: 14.9, surgeStartSec: 14.9 }).type, 'normal', 'surge 14.9 短脉冲起点不豁免');
     assert.strictEqual(classifyPointType({ ...TREND, riseLegSec: 0, surgeStartSec: 4.2 }).type, 'normal', '恶心票形状（rl=0+surge=4.2）拦');
     assert.strictEqual(classifyPointType({ ...TREND, riseLegSec: 0, surgeStartSec: 35.2 }).type, 'steady_trend_climb', '范德彪形状（rl=0+surge=35.2）豁免过');
     assert.strictEqual(classifyPointType({ ...TREND, riseLegSec: 0, surgeStartSec: 132.2 }).type, 'steady_trend_climb', '蝴蝶形状（rl=0+surge=132.2）豁免过');
-    assert.strictEqual(classifyPointType({ ...TREND, riseLegSec: 29.9, surgeStartSec: null }).type, 'normal', 'surge null fail-closed 豁免臂失效');
-    assert.strictEqual(classifyPointType({ ...TREND, riseLegSec: 30, surgeStartSec: null }).type, 'steady_trend_climb', '主门不依赖 surge');
+    assert.strictEqual(classifyPointType({ ...TREND, riseLegSec: 14.9, surgeStartSec: null }).type, 'normal', 'surge null fail-closed 豁免臂失效');
+    assert.strictEqual(classifyPointType({ ...TREND, riseLegSec: 15, surgeStartSec: null }).type, 'steady_trend_climb', '主门不依赖 surge');
   });
   check('F8f T249 块版集中度门（PT75）：bc≥60 拦；IS NULL 放行（无当前上涨腿=范德彪/蝴蝶回调形状）', () => {
     assert.strictEqual(classifyPointType({ ...TREND, tradedBlkConcPct: 59.9 }).type, 'steady_trend_climb', 'bc 59.9 过');
@@ -567,7 +567,7 @@ console.log('G. T242 实验级点位类型激活（2026-11-26 用户指令「将
     const effOff = effectivePointTypeActive({ famous_participation_pit: false });
     const r = classifyPointType(overlap, effOff);
     assert.strictEqual(r.type, 'steady_trend_climb');
-    assert.deepStrictEqual(r.policy, { factorCheckArms: 'skip', factorCheckArmActivate: ['wash_wallet_cluster', 'fam_holding_thin', 'fam_holding_dumping', 'holder_trend_loss', 'bundle_extreme', 'split_buy_mid', 'gap_split_shape', 'late_reheat', 'crowd_buy_in', 'rise_leg_absent'], actFront: 'pass', cheatCheck: 'skip', buyPoint: 'stuffingOnly' });
+    assert.deepStrictEqual(r.policy, { factorCheckArms: 'skip', factorCheckArmActivate: ['wash_wallet_cluster', 'fam_holding_thin', 'fam_holding_dumping', 'holder_trend_loss', 'bundle_extreme', 'split_buy_mid', 'gap_split_shape', 'late_reheat', 'crowd_buy_in'], actFront: 'pass', cheatCheck: 'skip', buyPoint: 'stuffingOnly' });
   });
   check('G9 表里缺某类型键 → 该类型沿用注册表缺省（不静默当未激活）', () => {
     assert.strictEqual(classifyPointType(GOLDEN, {}).type, 'famous_holder_cold_pit');
@@ -622,7 +622,7 @@ console.log('H. T244 活跃度三类型（2026-11-26 用户指令「之前的 no
   const BURST = { actTotalBnb30s: 0.3, actTraders: 3, burstStallMs: 45000, burstWaveSec: 4, burstWaveBuyBnb: 0.35, burstWaveBuyN: 3, burstWaveSellBnb: 0 };
 BURST.tradeCount = 20; // T281 unfired 线夹具
   check('H1 版本 PT105（T244 立 PT53 / T268 PT93 / T272 PT94 / T273 非尖刺 PT95 / T274 独立化+丢弃 PT96 / T275 下架 PT97 / T279 回补类型立版 PT98 / T280 尚未过火改造 PT99 / T280b 冷寂坑 FP 门治理对齐 PT100 / T280c 冷寂坑买前断流段 PT101 / T280d famous 参与收紧 PT102 / T280e steady 涌入臂 PT103 / T281 tradeCount 刀 PT104→T282 撤回+unfired 激活涌入臂 PT105）；三类型全下架、排位=全部形状类型之后（首匹配阶梯里形状类型优先认领）', () => {
-    assert.strictEqual(R.POINT_TYPE_VERSION, 'PT107');
+    assert.strictEqual(R.POINT_TYPE_VERSION, 'PT108');
     assert.deepStrictEqual(IDS.slice(-5), [...ACT, 'unfired_low_activity', 'normal']);
     for (const id of ACT) assert.strictEqual(R.POINT_TYPES.find((t) => t.id === id).active, false, `${id} T275 起下架`);
     assert.ok(IDS.indexOf('activity_high') > IDS.indexOf('market_maker_rhythm_pit'), '须排在做市节奏之后');
@@ -793,7 +793,7 @@ console.log('I. T272 低活跃度类型 activity_low（2026-12-01 用户指令�
     assert.strictEqual(new Set(IDS).size, IDS.length);
   });
   check('I2 policy = factorCheckArmExempt:[\'act_low\']（T280 起：类型内关闭 FP act_low 臂——分类已声明「尚未过火」，门层不再重复拦；改造前靠 T205 让位实现同一效果；其余 FP 臂与 AF/cheat/BP 照走，与 normal 全门语义不再相同）', () => {
-    assert.deepStrictEqual(byId('unfired_low_activity').policy, { factorCheckArmExempt: ['act_low'], factorCheckArmActivate: ['crowd_buy_in'] }); // T282 加涌入臂激活
+    assert.deepStrictEqual(byId('unfired_low_activity').policy, { factorCheckArmExempt: ['act_low'], factorCheckArmActivate: ['crowd_buy_in', 'rise_leg_absent'] }); // T282 涌入臂 + T285 下跌腿臂（unfired 唯一激活方）
     assert.notDeepStrictEqual(byId('unfired_low_activity').policy, byId('normal').policy);
   });
   check('I3 判据=中活跃度线的未达线两臂 OR：边界 0.489/0.49、钱包 1/2；OR 关系（成交额够线但钱包 1 → 低；钱包够但成交额 0.489 → 低；两键都达线 → 不进低活跃度）', () => {
