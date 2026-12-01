@@ -2299,6 +2299,24 @@ class FourMemeFactorAggregator extends EventEmitter {
             }
         }
 
+        // ── T280g 捆绑买入簇计数（2026-12-01 用户裁定 0x8ea194 案「买入后有非常明显的作弊行为，
+        //    两次连续大数量捆绑买入（应该立即卖出），可以增加一个卖腿」）：持仓期间（首买后）
+        //    出现「同块 ≥5 钱包买入、簇合计 ≥0.2B」的捆绑拉盘簇 → 单调计数。实现=买入 tick
+        //    聚合到当前块聚合器、块号切换时 flush 判定。不等额也认（T147 等额簇检测在本案
+        //    9 钱包异额两簇上漏检的补位）；首买前出现的簇不计（锚=lastSubstantialTickAt 无关，
+        //    用 _bundleCountingSince=首买时刻 setBuyState 写入）──
+        if (isBuy) {
+            if (!state._bundleBuyAgg || state._bundleBuyAgg.bn !== tick.block_number) {
+                if (state._bundleBuyAgg && state._bundleBuyAgg.wallets.size >= 5 && state._bundleBuyAgg.total >= 0.2
+                    && state._bundleCountingSince != null && state._bundleBuyAgg.firstTs >= state._bundleCountingSince) {
+                    state._entryBundleBuyClusters = (state._entryBundleBuyClusters || 0) + 1;
+                }
+                state._bundleBuyAgg = { bn: tick.block_number, wallets: new Set(), total: 0, firstTs: tick.timestamp };
+            }
+            if (walletAddr) state._bundleBuyAgg.wallets.add(walletAddr);
+            state._bundleBuyAgg.total += bnbAmount;
+        }
+
         // ── act* 8 键原料（2026-10-15 交易活跃度滑窗，取代已删的 cycle 分桶路由）：
         //    到达序 push + 首见 min 更新 + 摊销裁剪。照计语义（无 priceReliable/chainLate
         //    过滤，与 tradeCount/_recentTicks 同口径——活跃度看的是「有人动了」）；
@@ -2820,6 +2838,8 @@ class FourMemeFactorAggregator extends EventEmitter {
         // T147 等额捆绑簇入场清零（per-仓计数器语义：本仓入场以来最大簇——max 型
         // 差值会被入场前历史簇淹没，C1 夹具反证；清零点先于 set，本仓读数从 0 起）
         state._maxEqualBundleWallets = 0;
+        // T280e：捆绑拉盘簇计数起点（首买锚——之前的簇不计）
+        if (state._bundleCountingSince == null) state._bundleCountingSince = pos.buyTime || Date.now();
         state._positions.set(positionKey, pos);
         state._lastPositionKey = positionKey;
         state._pendingBuyFire = null; // 消费即清（失败重 fire 由引擎 finally clearBuyFire 兜底）
@@ -2965,6 +2985,9 @@ class FourMemeFactorAggregator extends EventEmitter {
             firstBlockNumber: null, // 首 tick 所在块（bigHolder early 判定基准 s0，write-once）
             lastTickAt: null,
             _maxTickGapSec: null, // T280c 全史最长 tick 静默秒（单调锁存；首笔前 null）
+            _entryBundleBuyClusters: 0, // T280g 入场后捆绑买入拉盘簇计数（单调；判据 ≥2 触发卖腿）
+            _bundleCountingSince: null, // T280g 首买时刻（setBuyState 写入；之前的簇不计）
+            _bundleBuyAgg: null, // T280g 当前块捆绑聚合器 { bn, wallets, total, firstTs }
             lastSubstantialTickAt: null, // T118 断流足额门水位（≥ stallClose.minTickBnb 的最近 tick；阈值未注入恒 null）
             tickCount: 0,
 
@@ -6695,6 +6718,8 @@ class FourMemeFactorAggregator extends EventEmitter {
             // T280c 全史最长 tick 静默秒（单调锁存——fire 前历史里「存在过 ≥N 断流段」的判据键；
             // null=票史不足两笔 tick）
             maxTickGapSec: state._maxTickGapSec != null ? parseFloat(state._maxTickGapSec.toFixed(2)) : null,
+            // T280g 入场后捆绑买入拉盘簇计数（0=未出现；判据 ≥2 触发捆绑拉盘撤离腿）
+            entryBundleBuyClusters: state._entryBundleBuyClusters || 0,
             // T233 stall 卖腿水位键（2026-11-24 stallClose 腿化）：距上笔足额 tick
             // 秒数（lastSubstantialTickAt 水位，阈值=substantialTickBnb factorParam）。
             // null=水位缺失（阈值未注入/本进程未见足额 tick）→ 比较恒 false
