@@ -48,12 +48,16 @@ const POINT_TYPE_SHORT = {
   famous_conviction_pit:    '强认同坑',
   famous_participation_pit: '参与坑',
   steady_trend_climb:       '持续趋势',
+  // T268 疑似弱庄币类型立版时漏补短名（对锁单测存量失败，T272 顺手补齐）
+  suspected_weak_zhuang:    '弱庄',
   slow_develop_early:       '缓慢发育',
   market_maker_rhythm_pit:  '做市节奏',
   // T244 活跃度三类型（2026-11-26；注册表每个类型都要有短名——本表与注册表对锁）
   activity_high:            '高活跃',
   activity_mid:             '中活跃',
   activity_burst:           '突发涌入',
+  // T272 低活跃度类型（2026-12-01；原 normal 兜底里的低活跃面立成明确类型）
+  activity_low:             '低活跃',
   normal:                   '普通',
 };
 

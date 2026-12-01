@@ -11,7 +11,7 @@
  *   C. 第九门 weak_zhuang_heat_hold 真值表：domain（entryWeakZhuangShape==1）/ 触发腿签名
  *      （condition 引用 entryWeakZhuangShape）/ 热度线 0.19（0.189 不拦 / 0.19 拦）/ null fail-open /
  *      非弱庄腿 offBy=leg_not_weak_zhuang_time / 恒开无 policy 维度 / 断流·下跌腿不受拦
- *   D. 版本 / 源码口径（PT93、SG5、两引擎 markEntryWeakZhuang 调用点、卖腿四条在部署包）
+ *   D. 版本 / 源码口径（版本号≥PT93、SG5、两引擎 markEntryWeakZhuang 调用点、卖腿四条在部署包）
  */
 'use strict';
 
@@ -67,9 +67,9 @@ console.log('A. 买侧 pointType 判据真值表');
             const idx = (id) => pts.findIndex((p) => p.id === id);
             assert.ok(idx('suspected_weak_zhuang') >= 0 && idx('suspected_weak_zhuang') < idx('steady_trend_climb'));
         });
-    check('A7 版本 PT93 且新类型 active:true、policy 同 steady（全豁+显式激活臂集）',
+    check('A7 版本号 ≥PT93（弱庄立版；T272 起 PT94）且新类型 active:true、policy 同 steady（全豁+显式激活臂集）',
         () => {
-            assert.strictEqual(R.POINT_TYPE_VERSION, 'PT93');
+            assert.strictEqual(R.POINT_TYPE_VERSION, 'PT94'); // T272 起版本号 PT94（PT93=弱庄类型立版）
             const pts = Array.isArray(R.POINT_TYPES) ? R.POINT_TYPES : Object.values(R.POINT_TYPES);
             const wz = pts.find((p) => p.id === 'suspected_weak_zhuang');
             const st = pts.find((p) => p.id === 'steady_trend_climb');
