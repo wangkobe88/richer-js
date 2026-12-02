@@ -41,9 +41,21 @@ function check(name, fn) {
 const DOWN = 'downtrend_recovery_reentry';
 const STALL = 'stall_recovery_reentry';
 const POLICY = { factorCheckArms: 'skip', actFront: 'pass', cheatCheck: 'skip', buyPoint: 'stuffingOnly' };
-const DOWN_TYPE_COND = 'boughtByPointType IS NOT NULL AND lastExitKind == \'downtrend\' AND riseLegSec >= 5 AND riseLegAmplPct >= 5 AND secSinceLastExit <= 300 AND currentVsLaunchPct <= 120';
+const DOWN_TYPE_COND = 'boughtByPointType IS NOT NULL AND lastExitKind == \'downtrend\' '
+    + 'AND (riseLegSec >= 15 OR (chg5Pct > 0 AND chg10Pct > 0 AND chg30Pct > 0 AND surgeStartSec >= 15)) '
+    + 'AND riseLegAmplPct >= 5 '
+    + 'AND (riseConcentrationPct < 85 OR riseConcentrationPct IS NULL) '
+    + 'AND (tradedBlkConcPct < 60 OR tradedBlkConcPct IS NULL) '
+    + 'AND (tradedBlkChg5Pct >= 0 AND (tradedBlkChg5Pct < 40 OR tradedBlkConcPct < 60) OR tradedBlkChg5Pct IS NULL) '
+    + 'AND secSinceLastExit <= 300 AND currentVsLaunchPct <= 120';
 const STALL_TYPE_COND = 'boughtByPointType IS NOT NULL AND lastExitKind == \'stall\' '
-    + 'AND anchorTickIsBuy == 1 AND anchor15sMaxBuyBnb >= 0.05 AND riseLegSec >= 5 AND riseLegAmplPct >= 5 AND secSinceLastExit <= 300';
+    + 'AND anchorTickIsBuy == 1 AND anchor15sMaxBuyBnb >= 0.05 '
+    + 'AND (riseLegSec >= 15 OR (chg5Pct > 0 AND chg10Pct > 0 AND chg30Pct > 0 AND surgeStartSec >= 15)) '
+    + 'AND riseLegAmplPct >= 5 '
+    + 'AND (riseConcentrationPct < 85 OR riseConcentrationPct IS NULL) '
+    + 'AND (tradedBlkConcPct < 60 OR tradedBlkConcPct IS NULL) '
+    + 'AND (tradedBlkChg5Pct >= 0 AND (tradedBlkChg5Pct < 40 OR tradedBlkConcPct < 60) OR tradedBlkChg5Pct IS NULL) '
+    + 'AND secSinceLastExit <= 300';
 
 console.log('A. classifyExitKind 纯函数（离场腿签名 → kind）');
 {
@@ -161,7 +173,7 @@ console.log('D. 注册表两类型逐字锁');
             assert.strictEqual(s.active, false);
             assert.strictEqual(R.POINT_TYPES[0].id, DOWN);
             assert.strictEqual(R.POINT_TYPES[1].id, STALL);
-            assert.strictEqual(R.POINT_TYPE_VERSION, 'PT119');
+            assert.strictEqual(R.POINT_TYPE_VERSION, 'PT120');
         });
     check('D2 判据 / policy 逐字',
         () => {

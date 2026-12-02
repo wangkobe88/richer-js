@@ -414,7 +414,7 @@ const PACK_DEFINITION = {
       "action": "buy",
       "priority": 22,
       "pointType": "downtrend_recovery_reentry",
-      "condition": "boughtByPointType IS NOT NULL AND lastExitKind == 'downtrend' AND riseLegSec >= 5 AND riseLegAmplPct >= 5 AND secSinceLastExit <= 300 AND currentVsLaunchPct <= 120 AND rebought IS NULL AND max10sDropPct <= 30 AND tokenAgeSec >= 15 AND tokenAgeSec <= 1200",
+      "condition": "boughtByPointType IS NOT NULL AND lastExitKind == 'downtrend' AND (riseLegSec >= 15 OR (chg5Pct > 0 AND chg10Pct > 0 AND chg30Pct > 0 AND surgeStartSec >= 15)) AND riseLegAmplPct >= 5 AND (riseConcentrationPct < 85 OR riseConcentrationPct IS NULL) AND (tradedBlkConcPct < 60 OR tradedBlkConcPct IS NULL) AND (tradedBlkChg5Pct >= 0 AND (tradedBlkChg5Pct < 40 OR tradedBlkConcPct < 60) OR tradedBlkChg5Pct IS NULL) AND secSinceLastExit <= 300 AND currentVsLaunchPct <= 120 AND rebought IS NULL AND max10sDropPct <= 30 AND tokenAgeSec >= 15 AND tokenAgeSec <= 1200",
       "maxExecutions": 1,
       "buyPhase": "repeat",
       "signalGate": {
@@ -426,14 +426,14 @@ const PACK_DEFINITION = {
           "neutral"
         ]
       },
-      "description": "纠正过错式买入·臂1「下跌止损后·涨势恢复回补」（T？2026-12-02 用户「如果是因为止损卖出，那么就因为涨势恢复买入」；pointType 类型 downtrend_recovery_reentry active:false 未激活=本腿缺省不组装，实验级 --point-types 显式列出才启用）。形状=下跌止损清仓（lastExitKind=='downtrend'，FA 锁存最近一次策略卖出腿 kind、卖出成交点覆盖写）后，票重新走出确认上涨腿（riseLegSec>=5 且 riseLegAmplPct>=5——「下跌后恢复上涨」；riseLegAmplPct 无上涨腿时 null fail-closed、riseLegSec 下跌腿时 0 有证据零值，两者 AND 只认确认上涨，不追还在跌的票）。buyPhase:'repeat'=首回合买→全卖完成后才可见、每票至多一次（maxExecutions:1）；rebought IS NULL=跨腿每票补一次去重（与臂2 共用 rebought 锁存）。门=T279 P21 同款三道（价≤+50% / 未大火 athVsFloorPct≤120 / 无作弊式砸盘 max10sDropPct≤30）+ 票龄 15~1200s 双边（下界 15s=首回合买腿最小下界，preFilter 并集红线）。门控全在本腿条件、类型 policy 全豁+塞单门（回补信号锚前窗天然低活跃，常规门链必拦——T210 停滞再启动同款结构性冲突）。离线探索（通用回补 421 回合）：下跌卖出后回补 181 回合 +1.62B（边际 +4.47%），加「恢复上涨」门 riseLegSec>0 把边际提到 +6.11%（=0 还在跌只有 +1.88%）——引擎 A/B 待跑。详见交易台账",
+      "description": "纠正过错式买入·臂1「下跌止损后·涨势恢复回补」（T？2026-12-02 用户「如果是因为止损卖出，那么就因为涨势恢复买入」；pointType 类型 downtrend_recovery_reentry active:false 未激活=本腿缺省不组装，实验级 --point-types 显式列出才启用）。形状=下跌止损清仓（lastExitKind=='downtrend'，FA 锁存最近一次策略卖出腿 kind、卖出成交点覆盖写）后，票重新走出确认上涨腿（**T296 续二 PT120**：riseLegSec>=15 OR (chg5/10/30 全正 AND surgeStartSec>=15)——「下跌后恢复上涨」且腿持续一段时间；再叠首买持续上涨臂 P19 同款三道（时间版集中度 riseConcentrationPct<85、块版集中度 tradedBlkConcPct<60、块窗涨幅带 tradedBlkChg5Pct∈[0,40)）四道上涨腿质量门；riseLegAmplPct>=5 保留——无上涨腿 null fail-closed、下跌腿 riseLegSec=0 有证据零值，只认确认上涨，不追还在跌的票）。buyPhase:'repeat'=首回合买→全卖完成后才可见、每票至多一次（maxExecutions:1）；rebought IS NULL=跨腿每票补一次去重（与臂2 共用 rebought 锁存）。门=T279 P21 同款三道（价≤+50% / 未大火 athVsFloorPct≤120 / 无作弊式砸盘 max10sDropPct≤30）+ 票龄 15~1200s 双边（下界 15s=首回合买腿最小下界，preFilter 并集红线）。门控全在本腿条件、类型 policy 全豁+塞单门（回补信号锚前窗天然低活跃，常规门链必拦——T210 停滞再启动同款结构性冲突）。离线探索（通用回补 421 回合）：下跌卖出后回补 181 回合 +1.62B（边际 +4.47%），加「恢复上涨」门 riseLegSec>0 把边际提到 +6.11%（=0 还在跌只有 +1.88%）——引擎 A/B 待跑。详见交易台账",
       "cards": 4
     },
     {
       "action": "buy",
       "priority": 23,
       "pointType": "stall_recovery_reentry",
-      "condition": "boughtByPointType IS NOT NULL AND lastExitKind == 'stall' AND anchorTickIsBuy == 1 AND anchor15sMaxBuyBnb >= 0.09 AND riseLegSec >= 5 AND riseLegAmplPct >= 5 AND secSinceLastExit <= 300 AND rebought IS NULL AND max10sDropPct <= 30 AND tokenAgeSec >= 15 AND tokenAgeSec <= 1200",
+      "condition": "boughtByPointType IS NOT NULL AND lastExitKind == 'stall' AND anchorTickIsBuy == 1 AND anchor15sMaxBuyBnb >= 0.09 AND (riseLegSec >= 15 OR (chg5Pct > 0 AND chg10Pct > 0 AND chg30Pct > 0 AND surgeStartSec >= 15)) AND riseLegAmplPct >= 5 AND (riseConcentrationPct < 85 OR riseConcentrationPct IS NULL) AND (tradedBlkConcPct < 60 OR tradedBlkConcPct IS NULL) AND (tradedBlkChg5Pct >= 0 AND (tradedBlkChg5Pct < 40 OR tradedBlkConcPct < 60) OR tradedBlkChg5Pct IS NULL) AND secSinceLastExit <= 300 AND rebought IS NULL AND max10sDropPct <= 30 AND tokenAgeSec >= 15 AND tokenAgeSec <= 1200",
       "maxExecutions": 1,
       "buyPhase": "repeat",
       "signalGate": {
@@ -445,7 +445,7 @@ const PACK_DEFINITION = {
           "neutral"
         ]
       },
-      "description": "纠正过错式买入·臂2「断流后·交易流恢复回补」（T？2026-12-02 用户「如果是因为断流卖出，那么就因为交易流恢复买入」+「断流后恢复的交易趋势是下跌，那么也不行，恢复上涨才买」；pointType 类型 stall_recovery_reentry active:false 未激活）。形状=断流止损清仓（lastExitKind=='stall'）后交易流恢复（quietSpanMs>=60s 安静再点火：最新一笔是买入 ∧ 15s 内最大单笔买 ≥0.09B）且恢复是上涨（riseLegSec>=5 ∧ riseLegAmplPct>=5）。相对 T279 P21（stall_reignition_reentry，不区分离场原因）是本腿的收紧版：加 lastExitKind 离场锁存 + 恢复上涨门（T279 的「一根点火买单」形状对应 riseLegSec (0,5]s 桶、离线实测 −8.97%，确认上涨腿才是 +6.2% 桶）。buyPhase:'repeat'/maxExecutions:1/rebought IS NULL 跨腿去重同臂1。门与票龄子句同 P21/P22。离线探索（通用回补 421 回合）：断流卖出后回补 214 回合 +2.44B（边际 +5.70%），加「恢复上涨」门 riseLegAmplPct>=5 边际 +6.41%、>=10 边际 +10.71%（大赢家保留 89%/61%）——引擎 A/B 待跑。详见交易台账",
+      "description": "纠正过错式买入·臂2「断流后·交易流恢复回补」（T？2026-12-02 用户「如果是因为断流卖出，那么就因为交易流恢复买入」+「断流后恢复的交易趋势是下跌，那么也不行，恢复上涨才买」；pointType 类型 stall_recovery_reentry active:false 未激活）。形状=断流止损清仓（lastExitKind=='stall'）后交易流恢复（quietSpanMs>=60s 安静再点火：最新一笔是买入 ∧ 15s 内最大单笔买 ≥0.09B）且恢复是上涨（**T296 续二 PT120**：riseLegSec>=15 OR (chg5/10/30 全正 AND surgeStartSec>=15) + 时间版/块版集中度 + 块窗涨幅带四道上涨腿质量门，对齐首买 P19；riseLegAmplPct>=5 保留）。相对 T279 P21（stall_reignition_reentry，不区分离场原因）是本腿的收紧版：加 lastExitKind 离场锁存 + 恢复上涨门（T279 的「一根点火买单」形状对应 riseLegSec (0,5]s 桶、离线实测 −8.97%，确认上涨腿才是 +6.2% 桶）。buyPhase:'repeat'/maxExecutions:1/rebought IS NULL 跨腿去重同臂1。门与票龄子句同 P21/P22。离线探索（通用回补 421 回合）：断流卖出后回补 214 回合 +2.44B（边际 +5.70%），加「恢复上涨」门 riseLegAmplPct>=5 边际 +6.41%、>=10 边际 +10.71%（大赢家保留 89%/61%）——引擎 A/B 待跑。详见交易台账",
       "cards": 4
     }
   ],
