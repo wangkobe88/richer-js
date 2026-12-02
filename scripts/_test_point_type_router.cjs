@@ -624,8 +624,8 @@ console.log('H. T244 活跃度三类型（2026-11-26 用户指令「之前的 no
   const MID = { actTotalBnb30s: 0.6, actTraders: 2 };
   const BURST = { actTotalBnb30s: 0.3, actTraders: 3, burstStallMs: 45000, burstWaveSec: 4, burstWaveBuyBnb: 0.35, burstWaveBuyN: 3, burstWaveSellBnb: 0 };
 BURST.tradeCount = 20; // T281 unfired 线夹具
-  check('H1 版本 PT111（T244 立 PT53 / T268 PT93 / T272 PT94 / T273 非尖刺 PT95 / T274 独立化+丢弃 PT96 / T275 下架 PT97 / T279 回补类型立版 PT98 / T280 尚未过火改造 PT99 / T280b 冷寂坑 FP 门治理对齐 PT100 / T280c 冷寂坑买前断流段 PT101 / T280d famous 参与收紧 PT102 / T280e steady 涌入臂 PT103 / T281 tradeCount 刀 PT104→T282 撤回+unfired 激活涌入臂 PT105 / T285 下跌腿臂改 unfired 激活 PT108 / T287 高活跃度重新激活为回调低点 PT109 / T287 续 大上涨趋势背景三子句 PT110 / T287 续二 持续交易中票龄上限 PT111）；高活跃度 T287 起重新激活、中/burst 仍下架（T275）、排位=全部形状类型之后（首匹配阶梯里形状类型优先认领）', () => {
-    assert.strictEqual(R.POINT_TYPE_VERSION, 'PT111');
+  check('H1 版本 PT112（T289 买点最后一跳臂 spike_end_entry 在 unfired 激活；T244 立 PT53 / T268 PT93 / T272 PT94 / T273 非尖刺 PT95 / T274 独立化+丢弃 PT96 / T275 下架 PT97 / T279 回补类型立版 PT98 / T280 尚未过火改造 PT99 / T280b 冷寂坑 FP 门治理对齐 PT100 / T280c 冷寂坑买前断流段 PT101 / T280d famous 参与收紧 PT102 / T280e steady 涌入臂 PT103 / T281 tradeCount 刀 PT104→T282 撤回+unfired 激活涌入臂 PT105 / T285 下跌腿臂改 unfired 激活 PT108 / T287 高活跃度重新激活为回调低点 PT109 / T287 续 大上涨趋势背景三子句 PT110 / T287 续二 持续交易中票龄上限 PT111）；高活跃度 T287 起重新激活、中/burst 仍下架（T275）、排位=全部形状类型之后（首匹配阶梯里形状类型优先认领）', () => {
+    assert.strictEqual(R.POINT_TYPE_VERSION, 'PT112');
     assert.deepStrictEqual(IDS.slice(-5), [...ACT, 'unfired_low_activity', 'normal']);
     assert.strictEqual(R.POINT_TYPES.find((t) => t.id === 'high_activity_pullback_low').active, true, 'activity_high T287 起重新激活（缺省开）');
     for (const id of ['activity_mid', 'activity_burst']) assert.strictEqual(R.POINT_TYPES.find((t) => t.id === id).active, false, `${id} T275 起下架`);
@@ -797,7 +797,7 @@ console.log('I. T272 低活跃度类型 activity_low（2026-12-01 用户指令�
     assert.strictEqual(new Set(IDS).size, IDS.length);
   });
   check('I2 policy = factorCheckArmExempt:[\'act_low\']（T280 起：类型内关闭 FP act_low 臂——分类已声明「尚未过火」，门层不再重复拦；改造前靠 T205 让位实现同一效果；其余 FP 臂与 AF/cheat/BP 照走，与 normal 全门语义不再相同）', () => {
-    assert.deepStrictEqual(byId('unfired_low_activity').policy, { factorCheckArmExempt: ['act_low'], factorCheckArmActivate: ['crowd_buy_in', 'rise_leg_absent'] }); // T282 涌入臂 + T285 下跌腿臂（unfired 唯一激活方）
+    assert.deepStrictEqual(byId('unfired_low_activity').policy, { factorCheckArmExempt: ['act_low'], factorCheckArmActivate: ['crowd_buy_in', 'rise_leg_absent', 'spike_end_entry'] }); // T282 涌入臂 + T285 下跌腿臂 + T289 买点最后一跳臂（三者的唯一激活方都是 unfired）
     assert.notDeepStrictEqual(byId('unfired_low_activity').policy, byId('normal').policy);
   });
   check('I3 判据=中活跃度线的未达线两臂 OR：边界 0.489/0.49、钱包 1/2；OR 关系（成交额够线但钱包 1 → 低；钱包够但成交额 0.489 → 低；两键都达线 → 不进低活跃度）', () => {
@@ -1200,7 +1200,7 @@ console.log('M. T287 续 高活跃度回调低点加「大上涨趋势」背景�
   const B = { actTotalBnb30s: 1.2, actTraders: 5, max5sRisePct: 20, riseLegSec: 0, fallLegSec: 4, earlyReturn: 20, chg5Pct: 0, chg30Pct: 0, tokenAgeSec: 30 }; // 回调低点形状 + 趋势背景足值 + 票龄在线内
   const of = (o) => classifyPointType({ tokenAgeSec: 30, ...B, ...o }, ALL_ON_H).type; // M 段只检验趋势三子句：票龄恒给足值 30（票龄上限见 N 段）
   check('M1（版本断言见 N1）线值单一真相源 UPTREND_CONTEXT_LINES={9.9,-9.9,-9.9}（类整数线纪律 10→9.9）与生成产物逐字；判据=PT109 全文 AND 三子句（AND 票龄上限，见 N 段）；三键全是既有 FA 键', () => {
-    assert.strictEqual(R.POINT_TYPE_VERSION, 'PT111');
+    assert.strictEqual(R.POINT_TYPE_VERSION, 'PT112');
     assert.deepStrictEqual(R.UPTREND_CONTEXT_LINES, { minEarlyReturnPct: 9.9, minChg5Pct: -9.9, minChg30Pct: -9.9 });
     assert.strictEqual(R.UPTREND_CONTEXT_CONDITION, 'earlyReturn >= 9.9 AND chg5Pct >= -9.9 AND chg30Pct >= -9.9');
     assert.strictEqual(byId(NEWID).condition,
@@ -1295,8 +1295,8 @@ console.log('N. T287 续二 高活跃度回调低点加「持续交易中」票�
   const NEWID = 'high_activity_pullback_low';
   const B = { actTotalBnb30s: 1.2, actTraders: 5, max5sRisePct: 20, riseLegSec: 0, fallLegSec: 4, earlyReturn: 20, chg5Pct: 0, chg30Pct: 0, tokenAgeSec: 30 }; // 回调低点形状 + 趋势背景足值 + 票龄在线内
   const of = (o) => classifyPointType({ ...B, ...o }, ALL_ON_H).type;
-  check('N1 版本 PT111；CONTINUOUS_TRADE_MAX_AGE_SEC === 59.9（类整数线纪律 60→59.9）；判据全文=PT110 全文 AND tokenAgeSec <= 59.9（票龄子句在末位、由常量生成）；label / policy / active 不变', () => {
-    assert.strictEqual(R.POINT_TYPE_VERSION, 'PT111');
+  check('N1 版本 PT112（T289 起；PT111=T287 续二）；CONTINUOUS_TRADE_MAX_AGE_SEC === 59.9（类整数线纪律 60→59.9）；判据全文=PT110 全文 AND tokenAgeSec <= 59.9（票龄子句在末位、由常量生成）；label / policy / active 不变', () => {
+    assert.strictEqual(R.POINT_TYPE_VERSION, 'PT112');
     assert.strictEqual(R.CONTINUOUS_TRADE_MAX_AGE_SEC, 59.9);
     const t = byId(NEWID);
     assert.strictEqual(t.condition,
