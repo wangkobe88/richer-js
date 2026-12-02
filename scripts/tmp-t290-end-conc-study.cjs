@@ -127,6 +127,29 @@ for (const [name, f] of [
     const med = (x) => { const s = x.filter(isNum).sort((p, q2) => p - q2); return s.length ? s[s.length >> 1] : null; };
     console.log(`\n腿龄 vs 实际拉升时长（surgeStartSec）：可比 ${a.length} 票；腿龄 − 拉升时长 ≥10s 的 ${stretched.length} 票（${(stretched.length / a.length * 100).toFixed(0)}%）；中位腿龄 ${med(a.map((r) => r.legSec))}s / 中位拉升 ${med(a.map((r) => r.surge))}s；腿幅中位 ${med(rows.map((r) => r.ampl))}%`);
 }
+// ── 阈值扫描（用户「可以把阈值再极端一些，90/95/100 试试」）：三口径 × 线 85/90/95/100 ──
+{
+    const val = { '终点切（新键）': (r) => (isNum(r.ce) ? r.ce : 0), '两键取大': (r) => Math.max(isNum(r.cs) ? r.cs : 0, isNum(r.ce) ? r.ce : 0), '滑动窗（全相位上界）': (r) => (isNum(r.sl) ? r.sl : 0) };
+    // bootstrap：被拦组按票有放回重采样 10000 次，净额 >0 的比例（样本内不确定性，不是样本外概率）
+    let seed = 20261202; const rnd = () => { seed = (seed * 1103515245 + 12345) & 0x7fffffff; return seed / 0x7fffffff; };
+    const bootPos = (a) => { if (!a.length) return null; let pos = 0; for (let k = 0; k < 10000; k++) { let s = 0; for (let i = 0; i < a.length; i++) s += a[Math.floor(rnd() * a.length)].pnl; if (s > 0) pos++; } return pos / 100; };
+    for (const [name, v] of Object.entries(val)) {
+        console.log(`\n阈值扫描·${name}：`);
+        for (const line of [85, 90, 95, 100]) {
+            const hit = rows.filter((r) => v(r) >= line), keep = rows.filter((r) => v(r) < line);
+            const pnl = sum(hit, (r) => r.pnl), buy = sum(hit, (r) => r.buy), kpnl = sum(keep, (r) => r.pnl), kbuy = sum(keep, (r) => r.buy);
+            const bigWin = hit.filter((r) => r.roi >= 150).length, rest = hit.filter((r) => r.roi < 150);
+            console.log(`  线 ${line}：拦 ${String(hit.length).padStart(2)} 票｜被拦组 净额 ${(pnl >= 0 ? '+' : '') + pnl.toFixed(4)} B｜ROI ${buy > 0 ? (pnl / buy * 100).toFixed(2) : '—'}%｜胜 ${hit.filter((r) => r.pnl > 0).length}｜大亏 ${hit.filter((r) => r.roi <= -10).length}｜≥+150% ${bigWin}｜去掉 ≥+150% 后 ${rest.length} 张 Σ ${(sum(rest, (r) => r.pnl) >= 0 ? '+' : '') + sum(rest, (r) => r.pnl).toFixed(4)} B｜bootstrap 净额>0 ${bootPos(hit) === null ? '—' : bootPos(hit).toFixed(1) + '%'}`);
+            console.log(`          留下 ${keep.length} 票｜净额 ${(kpnl >= 0 ? '+' : '') + kpnl.toFixed(4)} B｜ROI ${kbuy > 0 ? (kpnl / kbuy * 100).toFixed(2) : '—'}%｜vs 全体 ROI ${(sum(rows, (r) => r.pnl) / sum(rows, (r) => r.buy) * 100).toFixed(2)}%`);
+            const byWin = FILES.map(([win]) => { const a = hit.filter((r) => r.win === win); const s2 = sum(a, (r) => r.pnl); return `${win} ${a.length} 张 ${(s2 >= 0 ? '+' : '') + s2.toFixed(4)}`; });
+            console.log(`          逐窗：${byWin.join('｜')}`);
+        }
+    }
+    console.log('\n终点切分档逐票（85 ≤ x < 100 的票）：');
+    for (const r of rows.filter((x) => isNum(x.ce) && x.ce >= 85 && x.ce < 100).sort((a, b) => a.ce - b.ce)) console.log(`  ${r.win} ${(r.sym || '').slice(0, 14).padEnd(14)} ${r.addr.slice(0, 8)}…${r.addr.slice(-4)} 终点切 ${String(r.ce).padStart(6)}｜roi ${(r.roi >= 0 ? '+' : '') + r.roi.toFixed(1).padStart(6)}% pnl ${r.pnl.toFixed(4).padStart(8)}｜腿龄 ${String(r.legSec).padStart(6)}s 腿幅 ${String(r.ampl).padStart(6)}%｜起点切 ${String(r.snap).padStart(6)} 滑动 ${String(r.sl).padStart(6)}`);
+    console.log('\n终点切 =100 的 15 票之外的「滑动窗 ≥85 ∧ 终点切 <85」6 票（读数）：');
+    for (const r of rows.filter((x) => isNum(x.sl) && x.sl >= 85 && !(isNum(x.ce) && x.ce >= 85)).sort((a, b) => a.pnl - b.pnl)) console.log(`  ${r.win} ${(r.sym || '').slice(0, 14).padEnd(14)} ${r.addr.slice(0, 8)}…${r.addr.slice(-4)} 滑动 ${String(r.sl).padStart(6)}｜终点切 ${String(r.ce).padStart(6)}｜roi ${(r.roi >= 0 ? '+' : '') + r.roi.toFixed(1).padStart(6)}% pnl ${r.pnl.toFixed(4).padStart(8)}`);
+}
 if (DETAIL) {
     console.log('\n逐票（终点切 ≥85 的票）：');
     for (const r of rows.filter((x) => isNum(x.ce) && x.ce >= 85).sort((a, b) => a.pnl - b.pnl)) console.log(`  ${r.win} ${(r.sym || '').slice(0, 14).padEnd(14)} ${r.addr.slice(0, 8)}…${r.addr.slice(-4)} ${String(r.leg).padEnd(10)} roi ${(r.roi >= 0 ? '+' : '') + r.roi.toFixed(1).padStart(6)}% pnl ${r.pnl.toFixed(4).padStart(8)}｜腿龄 ${String(r.legSec).padStart(6)}s 拉升 ${String(r.surge).padStart(5)}s 腿幅 ${String(r.ampl).padStart(6)}%｜起点切 ${String(r.snap).padStart(6)} 终点切 ${String(r.ce).padStart(6)} 滑动 ${String(r.sl).padStart(6)}`);
