@@ -143,6 +143,10 @@ const TRADED_BLOCK_PRUNE_AT = 60;
 const TREND_CONC_BUCKET_SEC = 10;
 // 均匀性出值下限：当前上涨腿总涨幅 <5% 时浓度无意义（防除零噪声）→ null
 const TREND_CONC_MIN_LEG_RISE_PCT = 5;
+// T289 上涨腿「涨幅不平衡」窗口（2026-12-02 用户：「『腿的涨幅有一半以上发生在买入前最后 3 秒』这就是我的
+// 涨幅不平衡的问题」）：买入前最后 3 秒内完成的涨幅占整条当前上涨腿涨幅的百分比 riseLegTailJumpSharePct。
+// unfired 臂现行成交 43 张里全部 5 张大亏都出在占比 ≥50% 的买点上（整条腿的涨幅就是最后这一跳）。
+const RISE_LEG_TAIL_WINDOW_MS = 3000;
 // 明确性方向切换计数窗（秒）：swingDirSwitchN 只数最近 300s 内的段
 const TREND_SWITCH_WIN_SEC = 300;
 // 钱包密度分母下限（BNB）：10s 窗成交额 <0.05B 时比值失真 → null（缺证据）
@@ -4412,6 +4416,8 @@ class FourMemeFactorAggregator extends EventEmitter {
             launchPullbackN: null,
             launchMaxPullbackPct: null,
             riseLegStartVsFirstPct: null,
+            // T289 买入前最后 RISE_LEG_TAIL_WINDOW_MS 内完成的涨幅占整条腿涨幅的百分比（无上涨腿 / 腿无涨幅=null）
+            riseLegTailJumpSharePct: null,
             swingDirSwitchN: null,
             tradedBlkConcPct: null,
             // T257 下跌趋势认知两键（上涨腿镜像，2026-11-28 用户提案「把识别上涨趋势的
@@ -4546,6 +4552,23 @@ class FourMemeFactorAggregator extends EventEmitter {
                 }
                 if (maxBucketRise !== null && out.riseLegAmplPct > 0) {
                     out.riseConcentrationPct = parseFloat((maxBucketRise / out.riseLegAmplPct * 100).toFixed(2));
+                }
+            }
+            // ⑦riseLegTailJumpSharePct（T289「涨幅不平衡」）：窗口=[末价点−3s, 末价点]（锚在链上末价点而不是
+            //    now——评估延迟 / 断流走钟不改变读数；买入价=末价），取窗内最低价 m，占比=(末价−m)÷(末价−腿起点价)×100，
+            //    夹 [0,100]。腿龄不足 3 秒 → 窗覆盖整条腿 → 100（整条腿的涨幅全在最后 3 秒内）。腿无涨幅=null。
+            //    与 ③riseConcentrationPct 的区别：③量「整条腿是不是一个 10 秒桶拉起来的」，不分桶在腿头还是腿尾；
+            //    ⑦专量涨幅压在**买入点前最后一跳**上的比例。
+            if (lastP.price > legStart.price) {
+                const winStart = lastP.ts - RISE_LEG_TAIL_WINDOW_MS;
+                let minTail = Infinity;
+                for (const p of arr) {
+                    if (p.ts < winStart) continue;
+                    if (p.ts > lastP.ts) break;
+                    if (p.price > 0 && p.price < minTail) minTail = p.price;
+                }
+                if (minTail !== Infinity) {
+                    out.riseLegTailJumpSharePct = parseFloat(Math.max(0, Math.min(100, (lastP.price - minTail) / (lastP.price - legStart.price) * 100)).toFixed(2));
                 }
             }
         }
@@ -6256,6 +6279,8 @@ class FourMemeFactorAggregator extends EventEmitter {
             launchPullbackN: trendCog.launchPullbackN,
             launchMaxPullbackPct: trendCog.launchMaxPullbackPct,
             riseLegStartVsFirstPct: trendCog.riseLegStartVsFirstPct,
+            // T289 买入前最后 3 秒完成的涨幅占当前上涨腿涨幅的百分比（FP62 spike_end_entry 判据键）
+            riseLegTailJumpSharePct: trendCog.riseLegTailJumpSharePct,
             swingDirSwitchN: trendCog.swingDirSwitchN,
             tradedBlkConcPct: trendCog.tradedBlkConcPct,
             // ── T249 有交易块窗族（2026-11-28 用户裁定「不能只看时间」）：块窗

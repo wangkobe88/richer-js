@@ -97,6 +97,8 @@ function buildFactorValuesForTimeSeries(factorResults) {
     launchPullbackN: factorResults.launchPullbackN ?? null,
     launchMaxPullbackPct: factorResults.launchMaxPullbackPct ?? null,
     riseLegStartVsFirstPct: factorResults.riseLegStartVsFirstPct ?? null,
+    // T289 买入前最后 3 秒完成的涨幅占当前上涨腿涨幅的百分比（「涨幅不平衡」——买点是腿的最后一跳）
+    riseLegTailJumpSharePct: factorResults.riseLegTailJumpSharePct ?? null,
     swingDirSwitchN: factorResults.swingDirSwitchN ?? null,
     // T249 有交易块窗族（2026-11-28 用户裁定「不能只看时间」）：块窗涨幅三键+块版
     // 集中度+块数观察键——冷票交易稀薄时块数不足=null 不掩盖

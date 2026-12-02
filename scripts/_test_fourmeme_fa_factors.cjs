@@ -837,6 +837,8 @@ function scenarioFactorKeys(FA, baselineKeys) {
         'crowdWallets30s',
         // T280g 入场后捆绑买入拉盘簇计数 + T288 相邻两簇最小间距（bundlePumpExit 卖腿两键）
         'entryBundleBuyClusters', 'entryBundlePairGapSec',
+        // T289 买入前最后 3 秒完成的涨幅占当前上涨腿涨幅的百分比（FP62 spike_end_entry 判据键——「涨幅不平衡」）
+        'riseLegTailJumpSharePct',
     ];
     const added = [...keys].filter(k => !baselineKeys.has(k));
     // T71（2026-10-26）防复活反证：earlyTrades* 出生锚 90s 冻结窗十键整族已删

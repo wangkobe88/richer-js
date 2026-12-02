@@ -21,6 +21,7 @@
  *   C. 既有三种形状零变化（替换式 / 全臂链+exempt / 纯全臂链）
  *   D. 全类型 policy 防线（任何注册表形状都不得抛）+ 引擎分派源码锁
  *   E. 结构锁（无混合门）+ 版本
+ *   F. T289 spike_end_entry 买点是上涨腿的最后一跳（只落臂不激活：默认恒只展示 / 叠加式·替换式激活后拦 / 差集可撤 / 结构锁）
  *
  * 用法：node scripts/_test_fp_arm_add_mix.cjs
  */
@@ -262,11 +263,74 @@ console.log('E. 结构锁 + 版本');
             assert.ok(n === 0 || n === codes.length, `混合门 ${id}: ${codes.join(',')}`);
         }
     });
-    check('E2 显式激活臂集含现行六臂；FP 版本 FP61', () => {
+    check('E2 显式激活臂集含现行七臂；FP 版本 FP62', () => {
         for (const c of ['wash_wallet_cluster', 'split_buy_mid', 'gap_split_shape', 'late_reheat', 'crowd_buy_in', 'rise_leg_absent']) assert.ok(FP.ACTIVATION_ONLY_ARM_CODES.has(c), c);
-        assert.strictEqual(FP.FACTOR_PREBUY_VERSION, 'FP61');
+        assert.strictEqual(FP.FACTOR_PREBUY_VERSION, 'FP62');
     });
 }
 
-console.log(`\nT286 因子门差集×激活同类型修复+叠加式显式激活单测：${passed} 通过，${failed} 失败`);
+console.log('F. T289 spike_end_entry 买点是上涨腿的最后一跳（FP62，2026-12-02 用户「『腿的涨幅有一半以上发生在买入前最后 3 秒』这就是我的涨幅不平衡的问题」；本提交只落臂不激活——对拍后由用户裁定）');
+{
+    const SPIKE = { riseLegSec: 30, riseLegAmplPct: 14, riseLegTailJumpSharePct: 60 }; // 命中（相机 / MOYNOK 形状）
+    const SPIKE_NO = { riseLegSec: 30, riseLegAmplPct: 14, riseLegTailJumpSharePct: 49 };
+    check('F1 判据真值表：线=50；恰线命中；49.99 / 0 不命中；null / undefined / NaN / 字符串 / Infinity → 不命中且值如实 null（因子表缺席 fail-open）', () => {
+        assert.strictEqual(FP.SPIKE_END_ENTRY_MIN_SHARE_PCT, 50);
+        const h = (v) => FP.armSpikeEndEntry({ riseLegTailJumpSharePct: v });
+        assert.deepStrictEqual([h(50).hit, h(100).hit, h(49.99).hit, h(0).hit], [true, true, false, false]);
+        assert.strictEqual(h(67.55).tailSharePct, 67.55);
+        for (const v of [null, undefined, NaN, '60', Infinity]) { assert.strictEqual(h(v).hit, false, String(v)); assert.strictEqual(h(v).tailSharePct, null, String(v)); }
+        assert.strictEqual(FP.armSpikeEndEntry(null).hit, false, '因子表缺席');
+    });
+    check('F2 ★未激活=恒只展示：现行注册表没有任何类型激活 spike_end_entry → 门行 hit=true / activated=false / blocked=false；全臂链与 unfired 现行形状都放行（主行为不变）', () => {
+        const act = PTR.POINT_TYPES.filter((t) => ((t.policy || {}).factorCheckArmActivate || []).includes('spike_end_entry')).map((t) => t.id);
+        assert.deepStrictEqual(act, [], '本提交不得有任何激活方');
+        const a = FP.evaluateFactorPreBuy(clean(), { trendFactors: SPIKE });
+        assert.deepStrictEqual([a.pass, a.reason, ...triple(a, 'spike_end_entry')], [true, null, true, false, false]);
+        assert.ok(a.rawHits.includes('spike_end_entry'), '原始命中码留痕（研究用）');
+        assert.deepStrictEqual(a.arms, [], '不进有效拦截集');
+        const u = FP.evaluateFactorPreBuy(clean(), { armExempt: ['act_low'], armAdd: ['crowd_buy_in', 'rise_leg_absent'], trendFactors: SPIKE });
+        assert.deepStrictEqual([u.pass, ...triple(u, 'spike_end_entry')], [true, true, false, false]);
+    });
+    check('F3 叠加式激活（对拍臂形状：unfired 差集 + armAdd 含 spike_end_entry）→ 拦：reason=spike_end_entry、三元组全真、不变式成立；49 不拦', () => {
+        const r = FP.evaluateFactorPreBuy(clean(), { armExempt: ['act_low'], armAdd: ['crowd_buy_in', 'rise_leg_absent', 'spike_end_entry'], trendFactors: SPIKE });
+        assert.deepStrictEqual([r.pass, r.reason, ...triple(r, 'spike_end_entry')], [false, 'spike_end_entry', true, true, true]);
+        assert.deepStrictEqual(r.arms, ['spike_end_entry']);
+        assert.ok(inv(r));
+        const n = FP.evaluateFactorPreBuy(clean(), { armExempt: ['act_low'], armAdd: ['crowd_buy_in', 'rise_leg_absent', 'spike_end_entry'], trendFactors: SPIKE_NO });
+        assert.deepStrictEqual([n.pass, ...triple(n, 'spike_end_entry')], [true, false, true, false]);
+    });
+    check('F4 替换式激活（armAllow）→ 拦；与 rise_leg_absent 同命中 → 链序 rise_leg_absent 领拒因、两门行皆 blocked', () => {
+        const r = FP.evaluateFactorPreBuy(clean(), { armAllow: ['spike_end_entry'], trendFactors: SPIKE });
+        assert.deepStrictEqual([r.pass, r.reason], [false, 'spike_end_entry']);
+        const both = FP.evaluateFactorPreBuy(clean(), { armExempt: ['act_low'], armAdd: ['rise_leg_absent', 'spike_end_entry'], trendFactors: { ...RISE, riseLegTailJumpSharePct: 60 } });
+        assert.deepStrictEqual([both.pass, both.reason], [false, 'rise_leg_absent']);
+        assert.deepStrictEqual([...triple(both, 'rise_leg_absent'), ...triple(both, 'spike_end_entry')], [true, true, true, true, true, true]);
+    });
+    check('F5 差集仍可撤 / 无激活清单不拦：armExempt 撤掉 spike_end_entry → 命中也不拦；gateActivated 无 allow/add → false', () => {
+        const r = FP.evaluateFactorPreBuy(clean(), { armExempt: ['act_low', 'spike_end_entry'], armAdd: ['spike_end_entry'], trendFactors: SPIKE });
+        assert.deepStrictEqual([r.pass, r.reason, ...triple(r, 'spike_end_entry')], [true, null, true, false, false]);
+        assert.strictEqual(FP.gateActivated('spike_end_entry', null, new Set(['act_low']), null), false, '无 allow/add=不激活');
+        assert.strictEqual(FP.gateActivated('spike_end_entry', null, new Set(['act_low']), ['crowd_buy_in']), false, '激活清单未列=不激活');
+        assert.strictEqual(FP.gateActivated('spike_end_entry', null, new Set(['act_low']), ['crowd_buy_in', 'spike_end_entry']), true, '叠加式激活');
+    });
+    check('F6 结构锁：显式激活臂集 / 门键 / 类别=entry / 信号页镜像 / 门行文案带线值与读数', () => {
+        assert.ok(FP.ACTIVATION_ONLY_ARM_CODES.has('spike_end_entry'));
+        assert.deepStrictEqual(FP.GATE_ARM_CODES.spike_end_entry, ['spike_end_entry']);
+        assert.strictEqual(FP.factorGateCategory('spike_end_entry'), 'entry');
+        const js = fs.readFileSync(path.join(ROOT, 'src', 'web', 'static', 'js', 'experiment_signals.js'), 'utf8');
+        assert.ok(/\n\s*spike_end_entry: 'entry',/.test(js), '信号页镜像缺 spike_end_entry');
+        const g = row(FP.evaluateFactorPreBuy(clean(), { trendFactors: SPIKE }), 'spike_end_entry');
+        assert.ok(g.label.includes('买点是上涨腿的最后一跳') && g.line.includes('riseLegTailJumpSharePct>=50') && String(g.value).includes('60') && g.category === 'entry', JSON.stringify(g).slice(0, 240));
+        const g0 = row(FP.evaluateFactorPreBuy(clean(), { trendFactors: {} }), 'spike_end_entry');
+        assert.deepStrictEqual([g0.hit, g0.blocked], [false, false], '键缺席 → 不命中不拦');
+    });
+    check('F7 ★与「整条腿是不是一笔拉起来」不是一回事：riseConcentrationPct=100（单桶拉起）但末 3 秒占比 0（腿头一跳后走稳再买）→ 激活也不命中；反之占比 100 但集中度低 → 命中', () => {
+        const a = FP.evaluateFactorPreBuy(clean(), { armAdd: ['spike_end_entry'], trendFactors: { riseLegSec: 120, riseLegAmplPct: 12, riseConcentrationPct: 100, riseLegTailJumpSharePct: 0 } });
+        assert.deepStrictEqual([a.pass, ...triple(a, 'spike_end_entry')], [true, false, true, false]);
+        const b = FP.evaluateFactorPreBuy(clean(), { armAdd: ['spike_end_entry'], trendFactors: { riseLegSec: 20, riseLegAmplPct: 12, riseConcentrationPct: 30, riseLegTailJumpSharePct: 100 } });
+        assert.deepStrictEqual([b.pass, b.reason, ...triple(b, 'spike_end_entry')], [false, 'spike_end_entry', true, true, true]);
+    });
+}
+
+console.log(`\nT286 因子门差集×激活同类型修复+叠加式显式激活 & T289 买点最后一跳臂单测：${passed} 通过，${failed} 失败`);
 process.exit(failed ? 1 : 0);

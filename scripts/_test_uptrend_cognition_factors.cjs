@@ -606,6 +606,97 @@ console.log('N. T277 买入后有效腿两键（fallLegSecAfterEntry/fallLegDept
     });
 }
 
+console.log('O. T289 riseLegTailJumpSharePct（买入前最后 3 秒完成的涨幅占当前上涨腿涨幅的百分比——「涨幅不平衡」：买点是腿的最后一跳；2026-12-02 用户「『腿的涨幅有一半以上发生在买入前最后 3 秒』这就是我的涨幅不平衡的问题」）');
+{
+    const tail = (f) => f.riseLegTailJumpSharePct;
+    check('O0 无上涨腿 → null（单点 / 下跌腿 riseLegSec=0）', () => {
+        const fa = newFA();
+        feedPrice(fa, [[T0 + 1000, P(100)]]);
+        assert.strictEqual(tail(fa.buildFactorMap('0xtoken', T0 + 2000)), null);
+        feedPrice(fa, [[T0 + 6000, P(120)], [T0 + 11000, P(108)]]); // 跌 10% 确认峰 → 下跌腿
+        const f = fa.buildFactorMap('0xtoken', T0 + 12000);
+        assert.strictEqual(f.riseLegSec, 0);
+        assert.strictEqual(tail(f), null);
+    });
+    check('O1 匀速爬升、最后 3 秒没涨（100→103→106→109→112，每 5 秒一步）→ 0（买点不在一跳上）', () => {
+        const fa = newFA();
+        feedPrice(fa, [[T0 + 1000, P(100)], [T0 + 6000, P(103)], [T0 + 11000, P(106)], [T0 + 16000, P(109)], [T0 + 21000, P(112)]]);
+        const f = fa.buildFactorMap('0xtoken', T0 + 21000);
+        assert.strictEqual(f.riseLegAmplPct, 12);
+        assert.strictEqual(tail(f), 0);
+    });
+    check('O2 ★事故形状·前三秒还在成交、最后一跳拉开（100→102→104→105(+20s)→106(+21.5s)→112(+22s)）：窗内最低 105 → (112−105)÷(112−100)=58.33 ≥50', () => {
+        const fa = newFA();
+        feedPrice(fa, [[T0 + 1000, P(100)], [T0 + 6000, P(102)], [T0 + 11000, P(104)], [T0 + 20000, P(105)], [T0 + 21500, P(106)], [T0 + 22000, P(112)]]);
+        const f = fa.buildFactorMap('0xtoken', T0 + 22000);
+        assert.strictEqual(f.riseLegAmplPct, 12);
+        assert.strictEqual(tail(f), 58.33);
+    });
+    check('O3 ★对照·静默后的第一跳（100→102→104(+11s)→〔静默 11 秒〕→112(+22s)）：窗内只有买点这一笔 → 0——现行大赢家（咆哮小猫 / 铁匠 / MAJOR / 中文房间 / 牢猫）都是这样买到的，不算「不平衡」', () => {
+        const fa = newFA();
+        feedPrice(fa, [[T0 + 1000, P(100)], [T0 + 6000, P(102)], [T0 + 11000, P(104)], [T0 + 22000, P(112)]]);
+        const f = fa.buildFactorMap('0xtoken', T0 + 22000);
+        assert.strictEqual(f.riseLegAmplPct, 12);
+        assert.strictEqual(tail(f), 0);
+    });
+    check('O4 腿龄不足 3 秒（100(+1s)→108(+2s)）：窗覆盖整条腿 → 100（整条腿的涨幅全在最后 3 秒内）', () => {
+        const fa = newFA();
+        feedPrice(fa, [[T0 + 1000, P(100)], [T0 + 2000, P(108)]]);
+        const f = fa.buildFactorMap('0xtoken', T0 + 2000);
+        assert.strictEqual(f.riseLegSec, 1);
+        assert.strictEqual(tail(f), 100);
+    });
+    check('O5 窗内先跌后拉（…→110(+20s)→108(+21s)→112(+22s)）：窗内最低 108 → (112−108)÷12=33.33', () => {
+        const fa = newFA();
+        feedPrice(fa, [[T0 + 1000, P(100)], [T0 + 6000, P(103)], [T0 + 11000, P(106)], [T0 + 16000, P(109)], [T0 + 20000, P(110)], [T0 + 21000, P(108)], [T0 + 22000, P(112)]]);
+        assert.strictEqual(tail(fa.buildFactorMap('0xtoken', T0 + 22000)), 33.33);
+    });
+    check('O6 锚在链上末价点而不是 now：之后没有新 tick、asOf 推进 40 秒 → 读数不变（评估延迟 / 断流走钟不改读数）', () => {
+        const fa = newFA();
+        feedPrice(fa, [[T0 + 1000, P(100)], [T0 + 6000, P(102)], [T0 + 11000, P(104)], [T0 + 20000, P(105)], [T0 + 21500, P(106)], [T0 + 22000, P(112)]]);
+        assert.strictEqual(tail(fa.buildFactorMap('0xtoken', T0 + 62000)), 58.33);
+    });
+    check('O7 随机游走不变式（300 条序列逐 tick 读取）：有上涨腿且腿有涨幅 → 必有值且 ∈[0,100]，并与朴素实现（链上取窗内最低价）逐位相同；下跌腿 / 无腿 / 腿无涨幅 → null', () => {
+        let seed = 20261202; const rnd = () => { seed = (seed * 1103515245 + 12345) & 0x7fffffff; return seed / 0x7fffffff; };
+        let vals = 0;
+        for (let k = 0; k < 300; k++) {
+            const fa = newFA(); let p = P(100); let t = T0 + 1000;
+            for (let i = 0; i < 40; i++) {
+                p = p * (1 + (rnd() - 0.48) * 0.08); t += 500 + Math.floor(rnd() * 3000);
+                fa.processTick(mkTick({ timestamp: t, price_bnb: p }));
+                const f = fa.buildFactorMap('0xtoken', t);
+                const v = f.riseLegTailJumpSharePct;
+                const ctx = `k${k} i${i} leg=${f.riseLegSec} ampl=${f.riseLegAmplPct} v=${v}`;
+                if (!(f.riseLegSec > 0) || !(f.riseLegAmplPct > 0)) { assert.strictEqual(v, null, ctx); continue; }
+                assert.ok(typeof v === 'number' && v >= 0 && v <= 100, ctx);
+                // 朴素实现：腿起点价由腿幅反推（腿幅已四舍五入到 0.01 → 起点价带误差，比较留 0.06 的容差）；窗=[末价点−3s, 末价点]
+                const chain = fa._states.get('0xtoken')._relPriceTrend; const last = chain[chain.length - 1];
+                const legStartPrice = last.price / (1 + f.riseLegAmplPct / 100);
+                let m = Infinity; for (const c of chain) { if (c.ts < last.ts - 3000) continue; if (c.ts > last.ts) break; if (c.price > 0 && c.price < m) m = c.price; }
+                if (m !== Infinity && last.price > legStartPrice) {
+                    const naive = Math.max(0, Math.min(100, (last.price - m) / (last.price - legStartPrice) * 100)); // 同样夹 [0,100]：边界处起点价的舍入误差会被夹平
+                    // 容差随腿幅缩放：腿幅四舍五入到 0.01 → 反推起点价的误差最多 0.005÷腿幅×100 个百分点（腿幅 3.34% 时 ≈0.15）
+                    const tol = Math.max(0.06, 0.6 / f.riseLegAmplPct);
+                    assert.ok(Math.abs(v - naive) <= tol, `${ctx} naive=${naive.toFixed(3)} tol=${tol.toFixed(3)}`);
+                }
+                vals++;
+            }
+        }
+        assert.ok(vals > 1500, `有值读数 ${vals}`);
+    });
+    check('O8 FactorBuilder 快照透传 / 探针收键 / 源码口径（窗口常量 3000；锚=末价点 lastP.ts；禁 Date.now）', () => {
+        const snap = FactorBuilder.buildFactorValuesForTimeSeries({ riseLegTailJumpSharePct: 58.33 });
+        assert.strictEqual(snap.riseLegTailJumpSharePct, 58.33);
+        assert.strictEqual(FactorBuilder.buildFactorValuesForTimeSeries({}).riseLegTailJumpSharePct, null);
+        assert.ok(newFA().getFactorKeys().has('riseLegTailJumpSharePct'));
+        const src = fs.readFileSync(path.join(ROOT, 'src', 'services', 'FourMemeFactorAggregator.js'), 'utf8');
+        assert.ok(src.includes('const RISE_LEG_TAIL_WINDOW_MS = 3000;'), '窗口常量');
+        assert.ok(src.includes('const winStart = lastP.ts - RISE_LEG_TAIL_WINDOW_MS;'), '窗口锚=末价点');
+        const i = src.indexOf('_trendCognitionFactors(state, now) {'); const seg = src.slice(i, src.indexOf('\n    /**', i + 40) > 0 ? src.indexOf('\n    /**', i + 40) : i + 40000);
+        assert.ok(!/Date\.now\(\)/.test(seg.slice(0, 30000)), '认知因子段禁 Date.now');
+    });
+}
+
 console.log(`\n============================================================`);
 console.log(`上涨趋势认知因子族单测：${passed} 通过，${failed} 失败`);
 process.exit(failed ? 1 : 0);
