@@ -1,0 +1,135 @@
+#!/usr/bin/env node
+/**
+ * T290 涨幅聚焦度·终点切（riseConcentrationEndPct）静态效果粗筛（零 DB：读本地已抽取的成交票快照）
+ *   样本=三窗 T280g 基线实验（主包 v88）里 steady 类型（steady_trend_climb / suspected_weak_zhuang）的**执行交易**的票。
+ *   每票在 fire 帧（可靠价链截到 fire tick）用引擎同款 detectSwings 复刻腿起点，现算三个读数：
+ *     起点切=FA riseConcentrationPct 朴素复刻（与信号快照值对拍验证复刻）/ 终点切=朴素镜像 / 滑动窗=任意 ≤10s 窗最大覆盖（上界参照）。
+ *   ⚠静态直接账只作粗筛：腿条件不满足=不触发，之后条件再满足仍可触发（换点 / 路径连锁看不见）——门效果须引擎 A/B。
+ * 用法：node scripts/tmp-t290-end-conc-study.cjs [--detail]
+ */
+'use strict';
+const path = require('path');
+const L = require('./tmp-golden-steady-lib.cjs');
+const { detectSwings } = require(path.join(__dirname, '..', 'src', 'market-analysis', 'buy-point-snapshot.js'));
+
+const D = path.join(__dirname, '..', 'data', 'type-study');
+const FILES = [['w1003', 'riseleg-43227afc.json.gz'], ['w1019', 'riseleg-ced31084.json.gz'], ['w1102', 'riseleg-a47a80a9.json.gz']];
+const W = 10000;
+const isNum = (v) => typeof v === 'number' && Number.isFinite(v);
+const DETAIL = process.argv.includes('--detail');
+
+function legStartOf(chain) {
+    if (chain.length < 2) return null;
+    const sw = detectSwings(chain.map((c) => ({ dt: c.ts, priceBnb: c.price })), 5);
+    const last = chain[chain.length - 1];
+    if (sw.lastDir === 1) { const lp = sw.points[sw.points.length - 1]; return { ts: lp.dt, price: lp.price }; }
+    if (sw.lastDir === 0) {
+        if (!(last.price > chain[0].price)) return null;
+        let m = chain[0]; for (const c of chain) if (c.price < m.price) m = c;
+        return { ts: m.ts, price: m.price };
+    }
+    return null;
+}
+const pxAt = (chain, t) => { let lo = 0, hi = chain.length - 1, ans = -1; while (lo <= hi) { const mid = (lo + hi) >> 1; if (chain[mid].ts <= t) { ans = mid; lo = mid + 1; } else hi = mid - 1; } return ans >= 0 ? chain[ans].price : null; };
+// 起点：FA ③ 逐字
+function concStart(chain, ls, lastTs, ampl) {
+    let mx = null;
+    for (let k = 0; ; k++) {
+        const lo = ls.ts + k * W, hi = lo + W;
+        if (lastTs <= lo) break;
+        let base = ls.price, end = null;
+        for (const p of chain) { if (p.ts <= lo) base = p.price; if (p.ts <= hi) end = p.price; }
+        if (end === null) break;
+        if (base > 0) { const rise = parseFloat(((end / base - 1) * 100).toFixed(2)); if (mx === null || rise > mx) mx = rise; }
+        if (hi >= lastTs) break;
+    }
+    return mx !== null && ampl > 0 ? parseFloat((mx / ampl * 100).toFixed(2)) : null;
+}
+// 终点：镜像
+function concEnd(chain, ls, lastTs, ampl) {
+    let mx = null;
+    for (let k = 0; ; k++) {
+        const hi = lastTs - k * W;
+        if (hi <= ls.ts) break;
+        const lo = Math.max(hi - W, ls.ts);
+        let base = ls.price, end = null;
+        for (const p of chain) { if (p.ts <= lo) base = p.price; if (p.ts <= hi) end = p.price; }
+        if (end === null) break;
+        if (base > 0) { const rise = parseFloat(((end / base - 1) * 100).toFixed(2)); if (mx === null || rise > mx) mx = rise; }
+        if (hi - W <= ls.ts) break;
+    }
+    return mx !== null && ampl > 0 ? parseFloat((mx / ampl * 100).toFixed(2)) : null;
+}
+// 滑动窗上界：任意 ≤10s 窗内自最低现价到窗末 tick 价的涨幅 ÷ 腿幅
+function slideUpper(chain, ls, lastTs, ampl) {
+    let mx = null;
+    for (const p of chain) {
+        if (p.ts < ls.ts || p.ts > lastTs) continue;
+        const ws = Math.max(p.ts - W, ls.ts);
+        let m = pxAt(chain, ws);
+        for (const c of chain) { if (c.ts <= ws || c.ts > p.ts) continue; if (c.price < m) m = c.price; }
+        if (!(m > 0)) continue;
+        const cover = (p.price / m - 1) * 100;
+        if (mx === null || cover > mx) mx = cover;
+    }
+    return mx !== null && ampl > 0 ? parseFloat((mx / ampl * 100).toFixed(2)) : null;
+}
+
+const rows = [];
+let execTotal = 0, steadyTotal = 0, noLeg = 0, snapMismatch = 0, snapCompared = 0;
+for (const [win, file] of FILES) {
+    let built; try { built = L.build(path.join(D, file)); } catch (e) { console.log(`跳过 ${win}：${e.message}`); continue; }
+    for (const r of built.tokens) {
+        if (!r.exec) continue;
+        execTotal++;
+        if (!r.steady) continue;
+        steadyTotal++;
+        if (!(r.fireIdx >= 0) || !(r.p0 > 0) || !isNum(r.pnl)) { noLeg++; continue; }
+        const chain = r.chain.slice(0, r.fireIdx + 1).map((c) => ({ ts: c.t, price: c.p }));
+        const lastTs = chain[chain.length - 1].ts;
+        const ls = legStartOf(chain);
+        const ampl = isNum(r.tf.riseLegAmplPct) ? r.tf.riseLegAmplPct : null;
+        if (!ls || !(ampl > 0)) { noLeg++; continue; }
+        const cs = concStart(chain, ls, lastTs, ampl), ce = concEnd(chain, ls, lastTs, ampl), sl = slideUpper(chain, ls, lastTs, ampl);
+        if (isNum(r.tf.riseConcentrationPct)) { snapCompared++; if (Math.abs(cs - r.tf.riseConcentrationPct) > 0.011) snapMismatch++; }
+        rows.push({ win, sym: r.sym, addr: r.addr, leg: r.legId, pnl: r.pnl, buy: r.buy, roi: isNum(r.roi) ? r.roi * 100 : null, legSec: r.tf.riseLegSec, surge: r.tf.surgeStartSec, ampl, cs, ce, sl, snap: r.tf.riseConcentrationPct, type: r.type });
+    }
+}
+const sum = (a, f) => a.reduce((x, r) => x + (f(r) || 0), 0);
+function stat(a) {
+    if (!a.length) return '0 票';
+    const pnl = sum(a, (r) => r.pnl), buy = sum(a, (r) => r.buy);
+    const wins = a.filter((r) => r.pnl > 0).length, big = a.filter((r) => r.roi <= -10).length, bigWin = a.filter((r) => r.roi >= 50).length;
+    return `${String(a.length).padStart(3)} 票｜净额 ${(pnl >= 0 ? '+' : '') + pnl.toFixed(4)} B｜买入 ${buy.toFixed(2)} B｜ROI ${buy > 0 ? (pnl / buy * 100).toFixed(2) : '—'}%｜胜 ${wins}（${(wins / a.length * 100).toFixed(1)}%）｜大亏(≤−10%) ${big}｜大赢(≥+50%) ${bigWin}`;
+}
+console.log(`执行交易 ${execTotal} 票，其中 steady 类型 ${steadyTotal} 票；可复算 ${rows.length} 票（无 fire 帧/腿 ${noLeg}）`);
+console.log(`复刻校验：起点切朴素实现 vs 信号快照 riseConcentrationPct——比对 ${snapCompared} 票，不一致 ${snapMismatch} 票`);
+console.log('\n按窗口：');
+for (const [win] of FILES) console.log(`  ${win}: ${stat(rows.filter((r) => r.win === win))}`);
+console.log('\n按触发腿：');
+for (const leg of [...new Set(rows.map((r) => r.leg))].sort()) console.log(`  ${leg}: ${stat(rows.filter((r) => r.leg === leg))}`);
+console.log('\n起点切（现行键，快照值）分布：');
+for (const [name, f] of [['null', (r) => !isNum(r.snap)], ['<50', (r) => isNum(r.snap) && r.snap < 50], ['50~70', (r) => isNum(r.snap) && r.snap >= 50 && r.snap < 70], ['70~85', (r) => isNum(r.snap) && r.snap >= 70 && r.snap < 85], ['≥85（本应被尾门拦）', (r) => isNum(r.snap) && r.snap >= 85]]) console.log(`  ${name.padEnd(16)} ${stat(rows.filter(f))}`);
+console.log('\n终点切（新键）分布：');
+for (const [name, f] of [['null', (r) => !isNum(r.ce)], ['<50', (r) => isNum(r.ce) && r.ce < 50], ['50~70', (r) => isNum(r.ce) && r.ce >= 50 && r.ce < 70], ['70~85', (r) => isNum(r.ce) && r.ce >= 70 && r.ce < 85], ['85~<100', (r) => isNum(r.ce) && r.ce >= 85 && r.ce < 100], ['=100', (r) => r.ce === 100]]) console.log(`  ${name.padEnd(16)} ${stat(rows.filter(f))}`);
+console.log('\n尾门线 85 下的四种切法（静态直接账=被拦票的盈亏；引擎里会换点，只作粗筛）：');
+for (const [name, f] of [
+    ['起点切 ≥85（现行已拦，此处应为空或 IS NULL 放行）', (r) => isNum(r.cs) && r.cs >= 85],
+    ['终点切 ≥85（新键会拦）', (r) => isNum(r.ce) && r.ce >= 85],
+    ['两键取大 ≥85（结合）', (r) => Math.max(isNum(r.cs) ? r.cs : 0, isNum(r.ce) ? r.ce : 0) >= 85],
+    ['两键都 <85 但滑动窗 ≥85（两键仍漏）', (r) => (isNum(r.cs) ? r.cs : 0) < 85 && (isNum(r.ce) ? r.ce : 0) < 85 && isNum(r.sl) && r.sl >= 85],
+    ['滑动窗 ≥85（全相位口径）', (r) => isNum(r.sl) && r.sl >= 85],
+]) { const a = rows.filter(f); console.log(`  ${name}\n      → ${stat(a)}\n      留下 ${stat(rows.filter((r) => !f(r)))}`); }
+// 腿龄被断流撑长
+{
+    const a = rows.filter((r) => isNum(r.legSec) && isNum(r.surge));
+    const stretched = a.filter((r) => r.legSec - r.surge >= 10);
+    const med = (x) => { const s = x.filter(isNum).sort((p, q2) => p - q2); return s.length ? s[s.length >> 1] : null; };
+    console.log(`\n腿龄 vs 实际拉升时长（surgeStartSec）：可比 ${a.length} 票；腿龄 − 拉升时长 ≥10s 的 ${stretched.length} 票（${(stretched.length / a.length * 100).toFixed(0)}%）；中位腿龄 ${med(a.map((r) => r.legSec))}s / 中位拉升 ${med(a.map((r) => r.surge))}s；腿幅中位 ${med(rows.map((r) => r.ampl))}%`);
+}
+if (DETAIL) {
+    console.log('\n逐票（终点切 ≥85 的票）：');
+    for (const r of rows.filter((x) => isNum(x.ce) && x.ce >= 85).sort((a, b) => a.pnl - b.pnl)) console.log(`  ${r.win} ${(r.sym || '').slice(0, 14).padEnd(14)} ${r.addr.slice(0, 8)}…${r.addr.slice(-4)} ${String(r.leg).padEnd(10)} roi ${(r.roi >= 0 ? '+' : '') + r.roi.toFixed(1).padStart(6)}% pnl ${r.pnl.toFixed(4).padStart(8)}｜腿龄 ${String(r.legSec).padStart(6)}s 拉升 ${String(r.surge).padStart(5)}s 腿幅 ${String(r.ampl).padStart(6)}%｜起点切 ${String(r.snap).padStart(6)} 终点切 ${String(r.ce).padStart(6)} 滑动 ${String(r.sl).padStart(6)}`);
+    console.log('\n逐票（两键都 <85 但滑动窗 ≥85）：');
+    for (const r of rows.filter((x) => (isNum(x.cs) ? x.cs : 0) < 85 && (isNum(x.ce) ? x.ce : 0) < 85 && isNum(x.sl) && x.sl >= 85).sort((a, b) => a.pnl - b.pnl)) console.log(`  ${r.win} ${(r.sym || '').slice(0, 14).padEnd(14)} ${r.addr.slice(0, 8)}…${r.addr.slice(-4)} ${String(r.leg).padEnd(10)} roi ${(r.roi >= 0 ? '+' : '') + r.roi.toFixed(1).padStart(6)}% pnl ${r.pnl.toFixed(4).padStart(8)}｜腿龄 ${String(r.legSec).padStart(6)}s 拉升 ${String(r.surge).padStart(5)}s 腿幅 ${String(r.ampl).padStart(6)}%｜起点切 ${String(r.snap).padStart(6)} 终点切 ${String(r.ce).padStart(6)} 滑动 ${String(r.sl).padStart(6)}`);
+}

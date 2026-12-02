@@ -697,6 +697,262 @@ console.log('O. T289 riseLegTailJumpSharePct（买入前最后 3 秒完成的涨
     });
 }
 
+console.log('P. T290 riseConcentrationEndPct（涨幅聚焦度·终点切：桶自链上末价点往回切——riseConcentrationPct〔起点切〕的镜像；2026-12-02 用户「用两种算法，一种从腿起点算，一种从腿终点算，两个结合着用，算法应该更加 solid 一些」）');
+{
+    const endc = (f) => f.riseConcentrationEndPct;
+    const { detectSwings } = require(path.join(ROOT, 'src', 'market-analysis', 'buy-point-snapshot.js'));
+    const W = 10000;
+    // 引擎同款腿起点复刻（_trendCognitionFactors：lastDir==1 → 最近确认低点；dir==0 整体上涨 → 序列最低点；下跌腿 / 单点=null）
+    const legStartOf = (chain) => {
+        if (chain.length < 2) return null;
+        const sw = detectSwings(chain.map((c) => ({ dt: c.ts, priceBnb: c.price })), 5);
+        const last = chain[chain.length - 1];
+        if (sw.lastDir === 1) { const lp = sw.points[sw.points.length - 1]; return { ts: lp.dt, price: lp.price }; }
+        if (sw.lastDir === 0) {
+            if (!(last.price > chain[0].price)) return null;
+            let m = chain[0]; for (const c of chain) if (c.price < m.price) m = c;
+            return { ts: m.ts, price: m.price };
+        }
+        return null;
+    };
+    // 朴素镜像（B 段起点切算法逐字翻成的「从末价点往回切」：每桶扫一遍链）
+    const naiveEnd = (chain, ls, lastTs, ampl) => {
+        let mx = null;
+        for (let k = 0; ; k++) {
+            const hi = lastTs - k * W;
+            if (hi <= ls.ts) break;
+            const lo = Math.max(hi - W, ls.ts); // 越过腿起点的那一桶半窗截断
+            let base = ls.price, end = null;
+            for (const p of chain) { if (p.ts <= lo) base = p.price; if (p.ts <= hi) end = p.price; }
+            if (end === null) break;
+            if (base > 0) {
+                const rise = parseFloat(((end / base - 1) * 100).toFixed(2));
+                if (mx === null || rise > mx) mx = rise;
+            }
+            if (hi - W <= ls.ts) break;
+        }
+        return mx !== null && ampl > 0 ? parseFloat((mx / ampl * 100).toFixed(2)) : null;
+    };
+    // 滑动窗上界（测试内参照，不在 FA 里）：任意 ≤10s 窗内「自窗内最低现价到窗末 tick 价」的涨幅 ÷ 腿幅——
+    // 两种固定切法的每个桶都是它的一个候选窗（桶终点 tick 的窗 ⊇ 该桶），所以两键读数恒 ≤ 它
+    const slideUpper = (chain, ls, lastTs, ampl) => {
+        const at = (t) => { let lo = 0, hi = chain.length - 1, ans = -1; while (lo <= hi) { const mid = (lo + hi) >> 1; if (chain[mid].ts <= t) { ans = mid; lo = mid + 1; } else hi = mid - 1; } return ans >= 0 ? chain[ans].price : null; };
+        let mx = null;
+        for (const p of chain) {
+            if (p.ts < ls.ts || p.ts > lastTs) continue;
+            const ws = Math.max(p.ts - W, ls.ts);
+            let m = at(ws);
+            for (const c of chain) { if (c.ts <= ws || c.ts > p.ts) continue; if (c.price < m) m = c.price; }
+            if (!(m > 0)) continue;
+            const cover = (p.price / m - 1) * 100;
+            if (mx === null || cover > mx) mx = cover;
+        }
+        return mx !== null && ampl > 0 ? (mx / ampl) * 100 : null;
+    };
+    // ★案源 김마니 0xaea8666d…7777（w1102 实验 a47a80a9，P19 首买，−27.95%）全部 34 笔可靠价，链上真序转写：
+    //   [首笔后秒数, 方向, price_bnb, bnb_amount]
+    const KMM = [
+        [0, "Buy", 5.5352588624477425e-9, 0.6995],
+        [20, "Buy", 5.878517247381452e-9, 0.1645],
+        [20, "Buy", 6.232058306768213e-9, 0.1645],
+        [20, "Buy", 6.595878350867266e-9, 0.1644],
+        [27, "Sell", 4.8771149503771206e-9, 0.7992],
+        [31, "Buy", 4.972815075722091e-9, 0.0494],
+        [36, "Sell", 4.704795401822315e-9, 0.1353],
+        [36, "Sell", 4.471580903512122e-9, 0.1209],
+        [36, "Sell", 4.266992133157416e-9, 0.1087],
+        [36, "Buy", 4.314673144636261e-9, 0.0263],
+        [36, "Sell", 4.266992133157416e-9, 0.0256],
+        [61, "Sell", 4.190844683600737e-9, 0.0411], // ← 当前上涨腿起点（低点）
+        [94, "Buy", 4.644056435382115e-9, 0.2469],
+        [95, "Buy", 5.0233099186217365e-9, 0.1975],
+        [95, "Buy", 5.42197702799647e-9, 0.1997],
+        [95, "Buy", 5.626998562776768e-9, 0.0998],
+        [96, "Sell", 5.42197702799647e-9, 0.0969],
+        [100, "Buy", 5.624929788997052e-9, 0.0988],
+        [100, "Buy", 5.831598126322215e-9, 0.0988],
+        [102, "Buy", 5.873374492529462e-9, 0.0198],
+        [103, "Buy", 6.298779976125694e-9, 0.1974], // ← 买点（引擎信号 14:51:49.200）
+        [104, "Sell", 5.769904388739644e-9, 0.2391],
+        [108, "Buy", 5.832291951034905e-9, 0.0296],
+        [108, "Sell", 5.388445640615461e-9, 0.2081],
+        [123, "Buy", 5.476964470163027e-9, 0.0435],
+        [156, "Sell", 5.130839654367462e-9, 0.1669],
+        [166, "Sell", 4.606529592033899e-9, 0.2640],
+        [167, "Sell", 4.538181823838466e-9, 0.0355],
+        [216, "Sell", 4.495319706396009e-9, 0.0224],
+        [235, "Sell", 4.3549891799003265e-9, 0.0741],
+        [235, "Sell", 4.216274712658196e-9, 0.0744],
+        [235, "Buy", 4.2364872212407e-9, 0.0113],
+        [235, "Sell", 4.216274712658196e-9, 0.0109],
+        [252, "Sell", 4.190844683600737e-9, 0.0138],
+    ];
+    // 喂到第 stopSec 秒（含）为止，在 asOf 读
+    const kmmAt = (stopSec, asOffMs) => {
+        const fa = newFA();
+        for (const [sec, type, price, bnb] of KMM) {
+            if (sec > stopSec) break;
+            fa.processTick(mkTick({ timestamp: T0 + 1000 + sec * 1000, price_bnb: price, bnb_amount: bnb, trade_type: type.toLowerCase(), block_number: 200 + sec * 10 }));
+        }
+        return fa.buildFactorMap('0xtoken', T0 + 1000 + stopSec * 1000 + asOffMs);
+    };
+    check('P0 null 条件与起点切逐项相同（单点 / 下跌腿 / 腿幅 4.99 / 腿龄 0 两点同刻）', () => {
+        const fa = newFA();
+        feedPrice(fa, [[T0 + 1000, P(100)]]);
+        assert.strictEqual(endc(fa.buildFactorMap('0xtoken', T0 + 2000)), null);
+        feedPrice(fa, [[T0 + 6000, P(120)], [T0 + 11000, P(108)]]); // 跌 10% 确认峰 → 下跌腿
+        let f = fa.buildFactorMap('0xtoken', T0 + 12000);
+        assert.strictEqual(f.riseLegSec, 0);
+        assert.strictEqual(f.riseConcentrationPct, null);
+        assert.strictEqual(endc(f), null);
+        const fa3 = newFA();
+        feedPrice(fa3, [[T0 + 1000, P(100)], [T0 + 2000, P(104.99)]]);
+        f = fa3.buildFactorMap('0xtoken', T0 + 2000);
+        assert.strictEqual(f.riseConcentrationPct, null);
+        assert.strictEqual(endc(f), null);
+        const fa5 = newFA(); // 腿起点=末价点（同刻两笔）：起点切 k=0 即 break=null → 终点切同 null
+        feedPrice(fa5, [[T0 + 1000, P(100)], [T0 + 1000, P(110)]]);
+        f = fa5.buildFactorMap('0xtoken', T0 + 1000);
+        assert.strictEqual(f.riseLegAmplPct, 10);
+        assert.strictEqual(f.riseConcentrationPct, null);
+        assert.strictEqual(endc(f), null);
+    });
+    check('P1 ★事故形状（真实样本喂到买点）：起点切 77.83 <85 → T252 尾门放行；终点切 100——同一条腿、同一时刻', () => {
+        const f = kmmAt(103, 200);
+        assert.strictEqual(f.riseLegSec, 42.2);
+        assert.strictEqual(f.riseLegAmplPct, 50.3);
+        assert.strictEqual(f.surgeStartSec, 9.2);
+        assert.strictEqual(f.riseConcentrationPct, 77.83); // = 引擎信号快照值
+        assert.strictEqual(endc(f), 100);
+        // 买点前一秒（+102s，最后一跳之前）：起点切 97.51 ≥85 本会被拦——最后一跳落进新桶拉大腿幅、摊低占比才放行
+        const g = kmmAt(102, 200);
+        assert.strictEqual(g.riseLegAmplPct, 40.15);
+        assert.strictEqual(g.riseConcentrationPct, 97.51);
+        assert.strictEqual(endc(g), 100);
+    });
+    check('P2 ★事故现场反证（桶相位）：同一波流只改「腿起点后的断流时长」0~59s——起点切随相位在 <85 与 ≥85 之间摆（只看它会漏），终点切恒 100', () => {
+        // 波内 9 笔相对首笔的偏移（案源 +33/+34×3/+35/+39×2/+41/+42 秒；同秒笔错开 0.2s 不跨桶）与相对腿起点价
+        const WAVE = [[0, 110.83, 'buy'], [0.8, 119.84, 'buy'], [1.0, 129.34, 'buy'], [1.2, 134.26, 'buy'], [2, 129.34, 'sell'],
+            [6, 134.16, 'buy'], [6.2, 139.10, 'buy'], [8, 140.10, 'buy'], [9, 150.30, 'buy']];
+        let mn = Infinity, mx = -Infinity, endMismatch = 0, below = 0, above = 0;
+        const readAt = (d) => {
+            const LEG0 = T0 + 60000; // 腿起点（低点 100）时刻
+            const fa = newFA(); // 前置峰 → 低点 100@LEG0（=腿起点）→ 断流 d 秒 → 一波流
+            feedPrice(fa, [[T0 + 11000, P(140)], [T0 + 12000, P(170)], [T0 + 13000, P(150)], [LEG0, P(100)]]); // 150 不创新高 / 新低 → 确认峰 170；100=低点
+            for (const [off, m, type] of WAVE) fa.processTick(mkTick({ timestamp: LEG0 + Math.round((d + off) * 1000), price_bnb: P(m), bnb_amount: 0.1, trade_type: type }));
+            return fa.buildFactorMap('0xtoken', LEG0 + (d + 9) * 1000 + 200);
+        };
+        for (let d = 1; d < 60; d++) {
+            const f = readAt(d);
+            assert.strictEqual(f.riseLegAmplPct, 50.3, `d=${d} ampl=${f.riseLegAmplPct}`);
+            if (endc(f) !== 100) endMismatch++;
+            mn = Math.min(mn, f.riseConcentrationPct); mx = Math.max(mx, f.riseConcentrationPct);
+            if (f.riseConcentrationPct < 85) below++; else above++;
+        }
+        // d=0：波首笔与低点同刻——「≤腿起点时刻最近价」取到同刻的后一笔（110.83），两键同为单桶 → 相等（镜像对称，同刻多笔口径与 B 段起点切一致）
+        const f0 = readAt(0);
+        assert.strictEqual(f0.riseLegAmplPct, 50.3);
+        assert.strictEqual(f0.riseConcentrationPct, f0.riseConcentrationEndPct);
+        assert.strictEqual(endMismatch, 0, '终点切应恒 100');
+        // 实测（本形状）：起点切 d≡1 (mod 10) 时 100，其余 9 个相位 58.33~79.72——59 个相位里只有 6 个 ≥85
+        assert.strictEqual(mn, 58.33);
+        assert.strictEqual(mx, 100);
+        assert.strictEqual(above, 6, `≥85 的相位 ${above} 个`);
+        assert.strictEqual(below, 53, `<85 的相位 ${below} 个`);
+        // 案源相位 d=33：起点切 77.73 <85（真实样本 77.83，差异来自同秒笔错开 0.2s 与价格舍入）
+        assert.ok(readAt(33).riseConcentrationPct < 85 && endc(readAt(33)) === 100);
+    });
+    check('P3 镜像对称：腿长恰为 10s 整数倍 → 两键读数相等（节点集合相同）；不为整数倍 → 各是一个相位采样', () => {
+        const fa = newFA(); // 腿长 20s
+        feedPrice(fa, [[T0 + 1000, P(100)], [T0 + 8000, P(105)], [T0 + 14000, P(110)], [T0 + 21000, P(120)]]);
+        let f = fa.buildFactorMap('0xtoken', T0 + 21000);
+        assert.strictEqual(f.riseConcentrationPct, 71.45);
+        assert.strictEqual(endc(f), 71.45);
+        const fa2 = newFA(); // 腿长 15s：同一价格路径整体平移到 0/7/13/15s——起点切仍 71.43，终点切 100
+        feedPrice(fa2, [[T0 + 1000, P(100)], [T0 + 8000, P(105)], [T0 + 14000, P(110)], [T0 + 16000, P(120)]]);
+        f = fa2.buildFactorMap('0xtoken', T0 + 16000);
+        assert.strictEqual(f.riseConcentrationPct, 71.45);
+        assert.strictEqual(endc(f), 100);
+    });
+    check('P3b 镜像对称·随机整数秒序列（300 条逐 tick）：腿长恰为 10s 整数倍的每一刻两键相等', () => {
+        let seed = 20261203; const rnd = () => { seed = (seed * 1103515245 + 12345) & 0x7fffffff; return seed / 0x7fffffff; };
+        let sym = 0;
+        for (let k = 0; k < 300; k++) {
+            const fa = newFA(); let p = P(100); let t = T0 + 1000;
+            for (let i = 0; i < 40; i++) {
+                p = p * (1 + (rnd() - 0.48) * 0.08); t += 1000 * (1 + Math.floor(rnd() * 3));
+                fa.processTick(mkTick({ timestamp: t, price_bnb: p }));
+                const f = fa.buildFactorMap('0xtoken', t);
+                if (f.riseConcentrationPct === null) continue;
+                const chain = fa._states.get('0xtoken')._relPriceTrend; const last = chain[chain.length - 1]; const ls = legStartOf(chain);
+                if ((last.ts - ls.ts) % W !== 0) continue;
+                assert.strictEqual(endc(f), f.riseConcentrationPct, `k${k} i${i} leg=${f.riseLegSec} conc=${f.riseConcentrationPct} end=${endc(f)}`);
+                sym++;
+            }
+        }
+        assert.ok(sym >= 20, `腿长恰为 10s 整数倍的样本 ${sym}`);
+    });
+    check('P4 两键互补的另一面：一波流在腿头（0→10s 每 1s 涨 2%）、之后横盘、25s 才买——起点切 97.56、终点切 48.78', () => {
+        const fa = newFA();
+        const seq = [[T0 + 1000, P(100)]];
+        for (let i = 1; i <= 10; i++) seq.push([T0 + 1000 + i * 1000, P(100 + 2 * i)]);
+        seq.push([T0 + 26000, P(120.5)]); // 买点 tick（横盘 15 秒后的第一笔）
+        feedPrice(fa, seq);
+        const f = fa.buildFactorMap('0xtoken', T0 + 26000);
+        assert.strictEqual(f.riseLegAmplPct, 20.5);
+        assert.strictEqual(f.riseConcentrationPct, 97.56); // 桶 (0,10]=100→120 +20 / (10,20]=0 / (20,30]=+0.42 → 20÷20.5
+        assert.strictEqual(endc(f), 48.78); // 桶 [15,25)=120→120.5 +0.42 / [5,15)=110→120 +9.09 / [0,5)=100→110 +10 → 10÷20.5
+    });
+    check('P5 随机游走不变式（300 条序列逐 tick）：与朴素镜像逐位相同 / null ⟺ 起点切 null / 两键 ≤ 滑动窗上界', () => {
+        let seed = 20261202; const rnd = () => { seed = (seed * 1103515245 + 12345) & 0x7fffffff; return seed / 0x7fffffff; };
+        let vals = 0, sym = 0;
+        for (let k = 0; k < 300; k++) {
+            const fa = newFA(); let p = P(100); let t = T0 + 1000;
+            for (let i = 0; i < 40; i++) {
+                p = p * (1 + (rnd() - 0.48) * 0.08); t += 500 + Math.floor(rnd() * 3000);
+                fa.processTick(mkTick({ timestamp: t, price_bnb: p }));
+                const f = fa.buildFactorMap('0xtoken', t);
+                const v = endc(f);
+                const ctx = `k${k} i${i} leg=${f.riseLegSec} ampl=${f.riseLegAmplPct} conc=${f.riseConcentrationPct} end=${v}`;
+                const chain = fa._states.get('0xtoken')._relPriceTrend; const last = chain[chain.length - 1]; const ls = legStartOf(chain);
+                if (f.riseConcentrationPct === null) {
+                    assert.strictEqual(v, null, ctx);
+                    continue;
+                }
+                assert.ok(typeof v === 'number' && v >= 0, ctx);
+                assert.strictEqual(v, naiveEnd(chain, ls, last.ts, f.riseLegAmplPct), ctx);
+                if ((last.ts - ls.ts) % W === 0) { assert.strictEqual(v, f.riseConcentrationPct, ctx + ' 腿长=10s 整数倍'); sym++; } // 整数秒序列的专测见 P3b
+                const s = slideUpper(chain, ls, last.ts, f.riseLegAmplPct);
+                // 两键=舍入后的桶涨幅 ÷ 舍入后的腿幅（腿幅 ≥5 → 舍入误差 ≤0.005÷腿幅×100 个百分点），滑动窗未舍入
+                const tol = 0.8 / f.riseLegAmplPct + 0.02;
+                assert.ok(v <= s + tol && f.riseConcentrationPct <= s + tol, `${ctx} slide=${s && s.toFixed(3)} tol=${tol.toFixed(3)}`);
+                vals++;
+            }
+        }
+        assert.ok(vals > 3000, `有值读数 ${vals}`);
+        assert.ok(sym >= 0, `腿长恰为 10s 整数倍的样本 ${sym}`);
+    });
+    check('P6 锚在链上末价点而不是 now：事故样本喂到买点后 asOf 再推进 40 秒（无新 tick）→ 两键读数不变', () => {
+        const f = kmmAt(103, 40200);
+        assert.strictEqual(f.riseConcentrationPct, 77.83);
+        assert.strictEqual(endc(f), 100);
+    });
+    check('P7 探针收键 / FactorBuilder 快照透传 / 源码口径（锚=末价点 lastP.ts；桶宽=TREND_CONC_BUCKET_SEC；禁 Date.now）', () => {
+        const snap = FactorBuilder.buildFactorValuesForTimeSeries({ riseConcentrationEndPct: 100 });
+        assert.strictEqual(snap.riseConcentrationEndPct, 100);
+        assert.strictEqual(FactorBuilder.buildFactorValuesForTimeSeries({}).riseConcentrationEndPct, null);
+        assert.ok(newFA().getFactorKeys().has('riseConcentrationEndPct'));
+        const src = fs.readFileSync(path.join(ROOT, 'src', 'services', 'FourMemeFactorAggregator.js'), 'utf8');
+        assert.ok(src.includes('riseConcentrationEndPct: trendCog.riseConcentrationEndPct,'), '_buildFactorMap 发射');
+        const i = src.indexOf("③'riseConcentrationEndPct");
+        assert.ok(i > 0, '③\' 段在位');
+        const seg = src.slice(i, src.indexOf('⑦riseLegTailJumpSharePct', i));
+        assert.ok(seg.includes('for (let t = lastTs; t > legStart.ts; t -= W) nodes.push(t);'), '节点自末价点往回到腿起点');
+        assert.ok(seg.includes('const W = TREND_CONC_BUCKET_SEC * 1000;'), '桶宽常量');
+        assert.ok(!/Date\.now\(\)/.test(seg), '禁 Date.now');
+    });
+}
+
 console.log(`\n============================================================`);
 console.log(`上涨趋势认知因子族单测：${passed} 通过，${failed} 失败`);
 process.exit(failed ? 1 : 0);

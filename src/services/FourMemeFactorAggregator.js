@@ -4413,6 +4413,8 @@ class FourMemeFactorAggregator extends EventEmitter {
             surgeStartSec: null,
             riseLegAmplPct: null,
             riseConcentrationPct: null,
+            // T290 涨幅聚焦度·终点切：与 riseConcentrationPct 同口径的镜像（桶自链上末价点往回切；null 条件逐项相同）
+            riseConcentrationEndPct: null,
             launchPullbackN: null,
             launchMaxPullbackPct: null,
             riseLegStartVsFirstPct: null,
@@ -4552,6 +4554,42 @@ class FourMemeFactorAggregator extends EventEmitter {
                 }
                 if (maxBucketRise !== null && out.riseLegAmplPct > 0) {
                     out.riseConcentrationPct = parseFloat((maxBucketRise / out.riseLegAmplPct * 100).toFixed(2));
+                }
+            }
+            // ③'riseConcentrationEndPct（T290 涨幅聚焦度·终点切，2026-12-02 用户「用两种算法，一种从腿起点算，
+            //    一种从腿终点算，两个结合着用，算法应该更加 solid 一些」）：与③同口径的镜像——桶从**链上末价点
+            //    往回**切：桶 k=[末价点−(k+1)W, 末价点−kW)，越过腿起点的那一桶半窗截断（桶起价=腿起点时刻现价）；
+            //    桶涨幅=(桶末现价/桶起现价−1)×100，现价=≤该时刻的最近一笔（与③「≤lo / ≤hi 最近价」同款）。
+            //    ③的桶自腿起点起切：腿起点后先断流再一波流时，桶边界落在一波流中间把它切成两段（案源 김마니
+            //    0xaea8666d…7777：低点后断流 33s、9.2s 内 8 笔买入拉完 +50.3%——③=77.83 <85 放行；终点切=100）
+            //    ——读数随「断流时长 mod 10s」摆动；本键最后一个桶恒对齐末价点（≤10s 且贴着买点的一波流恒 100）。
+            //    两键各是一个相位采样，取大仍不是全相位上的确界（一波流在腿中段时两边都可能切在中间）。
+            //    锚=末价点 lastP.ts 而不是 now（评估延迟 / 断流走钟不改读数）；null/出值条件与③逐项相同。
+            if (out.riseLegAmplPct !== null && out.riseLegAmplPct >= TREND_CONC_MIN_LEG_RISE_PCT) {
+                const W = TREND_CONC_BUCKET_SEC * 1000;
+                const lastTs = lastP.ts;
+                // 节点时刻自末价点往回到腿起点（降序入列）：末价点、末价点−W、…、腿起点（末节点=截断桶的起点）
+                const nodes = [];
+                for (let t = lastTs; t > legStart.ts; t -= W) nodes.push(t);
+                nodes.push(legStart.ts);
+                const priceAtNode = (t) => {
+                    let lo = 0, hi = arr.length - 1, ans = -1;
+                    while (lo <= hi) {
+                        const mid = (lo + hi) >> 1;
+                        if (arr[mid].ts <= t) { ans = mid; lo = mid + 1; } else hi = mid - 1;
+                    }
+                    return ans >= 0 ? arr[ans].price : null;
+                };
+                let maxBucketRise = null;
+                for (let k = 0; k + 1 < nodes.length; k++) {
+                    const end = priceAtNode(nodes[k]); // 桶终点（不含）时刻现价
+                    const base = priceAtNode(nodes[k + 1]); // 桶起点（含）时刻现价
+                    if (!(end > 0) || !(base > 0)) continue;
+                    const rise = parseFloat(((end / base - 1) * 100).toFixed(2));
+                    if (maxBucketRise === null || rise > maxBucketRise) maxBucketRise = rise;
+                }
+                if (maxBucketRise !== null && out.riseLegAmplPct > 0) {
+                    out.riseConcentrationEndPct = parseFloat((maxBucketRise / out.riseLegAmplPct * 100).toFixed(2));
                 }
             }
             // ⑦riseLegTailJumpSharePct（T289「涨幅不平衡」）：窗口=[末价点−3s, 末价点]（锚在链上末价点而不是
@@ -6276,6 +6314,8 @@ class FourMemeFactorAggregator extends EventEmitter {
             surgeStartSec: trendCog.surgeStartSec,
             riseLegAmplPct: trendCog.riseLegAmplPct,
             riseConcentrationPct: trendCog.riseConcentrationPct,
+            // T290 涨幅聚焦度·终点切（桶自末价点往回切的最大桶涨幅占比——riseConcentrationPct 的镜像）
+            riseConcentrationEndPct: trendCog.riseConcentrationEndPct,
             launchPullbackN: trendCog.launchPullbackN,
             launchMaxPullbackPct: trendCog.launchMaxPullbackPct,
             riseLegStartVsFirstPct: trendCog.riseLegStartVsFirstPct,

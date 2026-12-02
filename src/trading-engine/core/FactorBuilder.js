@@ -94,6 +94,8 @@ function buildFactorValuesForTimeSeries(factorResults) {
     surgeStartSec: factorResults.surgeStartSec ?? null,
     riseLegAmplPct: factorResults.riseLegAmplPct ?? null,
     riseConcentrationPct: factorResults.riseConcentrationPct ?? null,
+    // T290 涨幅聚焦度·终点切（桶自末价点往回切——riseConcentrationPct 的镜像，两键结合判「一波流」）
+    riseConcentrationEndPct: factorResults.riseConcentrationEndPct ?? null,
     launchPullbackN: factorResults.launchPullbackN ?? null,
     launchMaxPullbackPct: factorResults.launchMaxPullbackPct ?? null,
     riseLegStartVsFirstPct: factorResults.riseLegStartVsFirstPct ?? null,

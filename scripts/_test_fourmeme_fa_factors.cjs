@@ -839,6 +839,8 @@ function scenarioFactorKeys(FA, baselineKeys) {
         'entryBundleBuyClusters', 'entryBundlePairGapSec',
         // T289 买入前最后 3 秒完成的涨幅占当前上涨腿涨幅的百分比（FP62 spike_end_entry 判据键——「涨幅不平衡」）
         'riseLegTailJumpSharePct',
+        // T290 涨幅聚焦度·终点切：桶自末价点往回切的最大桶涨幅占比（riseConcentrationPct 起点切的镜像）
+        'riseConcentrationEndPct',
     ];
     const added = [...keys].filter(k => !baselineKeys.has(k));
     // T71（2026-10-26）防复活反证：earlyTrades* 出生锚 90s 冻结窗十键整族已删
