@@ -360,6 +360,53 @@ if (want('J')) {
   for (const X of [15, 25, 30, 35, 40, 45, 50, 60]) { const c = base.filter((o) => o.legSec < X); const st = stat(c); const r = stat(base.filter((o) => o.legSec >= X)); P(`    <${String(X).padStart(2)}s：拦 ${String(st.n).padStart(2)} 票｜胜 ${st.wins}｜被拦Σ ${f4(st.pnl).padStart(9)} B｜大赢 ${st.bigWin} 大亏 ${st.bigLoss}｜留下 ROI ${sPct(r.roi, 2)}（基线 +15.52%）｜逐窗 ${WINS.map((w) => { const x = c.filter((o) => o.window === w); return `${f4(stat(x).pnl)}(${x.length})`; }).join(' ')}`); }
 }
 
+// ───────────────────────── K 「等腿长到 30 秒再买」粗估 + surgeStartSec 对照（持续上涨） ─────────────────────────
+if (want('K')) {
+  const base = ALL.filter(isSteady);
+  P(`\n${'━'.repeat(20)} K 短腿票的腿能不能活到 30 秒（粗估：腿起点=fire−腿龄、起点价由腿幅反推；可靠价链上自腿起点起任一笔较运行最高价回落 ≥5% 即判腿断）+ surgeStartSec 对照 ━`);
+  const short = base.filter((o) => o.legSec > 0 && o.legSec < 30);
+  const recs = new Map(); for (const [win, exp8, file] of FILES) { const { tokens } = L.build(path.join(D, file)); for (const t of tokens) if (t.exec) recs.set(t.addr, t); }
+  const out = [];
+  for (const o of short) {
+    const t = recs.get(o.addr); const legStartTs = o.fireTs - o.legSec * 1000; const legP = t.p0 / (1 + o.ampl / 100);
+    let mx = legP; let brokenAt = null; let px30 = null;
+    for (let i = 0; i < t.chain.length; i++) { const c = t.chain[i]; if (c.t <= legStartTs) continue; if (c.t > legStartTs + 30000) break; if (c.p > mx) mx = c.p; if (brokenAt === null && c.p <= mx * 0.95) brokenAt = (c.t - legStartTs) / 1000; px30 = c.p; }
+    // 30 秒处的最近价（含恰在 30 秒前的最后一笔）
+    let last = null; for (const c of t.chain) { if (c.t > legStartTs + 30000) break; last = c; }
+    out.push({ o, brokenAt, survived: brokenAt === null, px30: last ? last.p : null, t30: last ? (last.t - legStartTs) / 1000 : null });
+  }
+  const S = (a) => { const st = stat(a.map((x) => x.o)); return `${String(a.length).padStart(2)} 张｜胜 ${String(st.wins).padStart(2)}｜Σ ${f4(st.pnl).padStart(9)} B｜大赢 ${st.bigWin}｜大亏 ${st.bigLoss}`; };
+  P(`  短腿（0<腿龄<30s）持续上涨 ${short.length} 张：`);
+  P(`    腿在 30 秒前就断（≥5% 回落）的：${S(out.filter((x) => !x.survived))}`);
+  P(`    腿活到 30 秒的　　　　　　　　：${S(out.filter((x) => x.survived))}`);
+  P('  逐票（按原收益降序）：');
+  for (const x of [...out].sort((a, b) => b.o.ret - a.o.ret)) {
+    P(`    ${x.o.sym.padEnd(12).slice(0, 12)} ${x.o.window} 腿龄 ${String(Math.round(x.o.legSec)).padStart(3)}s 腿幅 ${f1(x.o.ampl, 0).padStart(3)}% → 原收益 ${sPct(x.o.ret, 1).padStart(7)}｜${x.survived ? `腿活到 30s，30s 处价较原买价 ${sPct((x.px30 / recs.get(x.o.addr).p0 - 1) * 100, 1)}` : `腿在 ${f1(x.brokenAt, 0)}s 断`}｜原离场 ${x.o.exit}`);
+  }
+  P('\n· 对照：改用 surgeStartSec（最近拉升段起点距今）当「短」的量——持续上涨·有腿');
+  { const a = base.filter(hasLeg); const s = (o) => o.surgeStart; for (const [lo, hi] of [[0, 15], [15, 30], [30, 45], [45, 60], [60, 90], [90, 120], [120, Infinity]]) P(rowStat(`surgeStartSec ${lo}~${hi === Infinity ? '∞' : hi}s`, a.filter((o) => isNum(s(o)) && s(o) >= lo && s(o) < hi), base)); P(rowStat('surgeStartSec 缺失（null）', a.filter((o) => !isNum(s(o))), base)); }
+  P('  腿龄与 surgeStartSec 的关系（持续上涨·有腿）：');
+  { const a = base.filter(hasLeg); const same = a.filter((o) => isNum(o.surgeStart) && Math.abs(o.surgeStart - o.legSec) < 0.05); const surgeShorter = a.filter((o) => isNum(o.surgeStart) && o.surgeStart < o.legSec - 0.05); P(`    两者相等 ${same.length} 张｜surgeStartSec 更短（腿龄含断流撑长）${surgeShorter.length} 张｜surgeStartSec 更长 ${a.filter((o) => isNum(o.surgeStart) && o.surgeStart > o.legSec + 0.05).length} 张`); }
+  P('\n· 「腿龄<30s」与「surgeStartSec<30s」两种拦法的静态对比（持续上涨 260）：');
+  P(rowStat('腿龄<30s（含无腿）', base.filter((o) => o.legSec < 30), base));
+  P(rowStat('surgeStartSec<30s（含缺失不拦）', base.filter((o) => isNum(o.surgeStart) && o.surgeStart < 30), base));
+  P(rowStat('两者任一 <30s', base.filter((o) => o.legSec < 30 || (isNum(o.surgeStart) && o.surgeStart < 30)), base));
+  P(rowStat('腿龄≥30s 但 surgeStartSec<30s（腿龄被断流撑长的短腿）', base.filter((o) => o.legSec >= 30 && isNum(o.surgeStart) && o.surgeStart < 30), base));
+}
+
+// ───────────────────────── L 腿龄 × surgeStartSec 交叉（持续上涨·有腿） ─────────────────────────
+if (want('L')) {
+  const a = ALL.filter((o) => isSteady(o) && hasLeg(o));
+  P(`\n${'━'.repeat(20)} L 腿龄 × surgeStartSec 交叉（持续上涨·有腿 ${a.length} 张；surgeStartSec 缺失 ${a.filter((o) => !isNum(o.surgeStart)).length} 张不列） ━`);
+  const ce = (c) => (c.length ? `${String(c.length).padStart(3)} 张｜胜 ${f1(stat(c).winRate, 0).padStart(3)}%｜中位 ${sPct(stat(c).medRet, 0).padStart(5)}｜Σ ${f4(stat(c).pnl).padStart(9)}｜大赢 ${stat(c).bigWin} 大亏 ${stat(c).bigLoss}`.padStart(58) : '·'.padStart(58));
+  P(`  ${'腿龄 ＼ 拉升时长'.padEnd(16)}${'<15s'.padStart(58)}${'15~30s'.padStart(58)}${'30~60s'.padStart(58)}${'≥60s'.padStart(58)}`);
+  for (const [ln, lf] of [['<30s', (o) => o.legSec < 30], ['30~45s', (o) => o.legSec >= 30 && o.legSec < 45], ['45~90s', (o) => o.legSec >= 45 && o.legSec < 90], ['≥90s', (o) => o.legSec >= 90]]) {
+    let line = `  ${ln.padEnd(16)}`;
+    for (const [sn, sf] of [['<15', (o) => o.surgeStart < 15], ['15~30', (o) => o.surgeStart >= 15 && o.surgeStart < 30], ['30~60', (o) => o.surgeStart >= 30 && o.surgeStart < 60], ['≥60', (o) => o.surgeStart >= 60]]) line += ce(a.filter((o) => lf(o) && isNum(o.surgeStart) && sf(o)));
+    P(line);
+  }
+}
+
 const OUT = path.join(D, 'out-tallshort.txt');
 fs.writeFileSync(OUT, lines.join('\n'));
 console.log(`\n已写 ${OUT}`);
