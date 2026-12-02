@@ -271,6 +271,17 @@ function _trendSwingsOf(arr) {
 const EQUAL_BUNDLE_EXIT_MIN_WALLETS = 8;
 // 簇内单钱包尘门（CD405 burst 捆绑收割臂同线 0.01）：尘埃单堆凑的钱包数不构成组织性
 const EQUAL_BUNDLE_WALLET_DUST_BNB = 0.01;
+// T280g 捆绑拉盘簇（卖腿 bundlePumpExit 原料，2026-12-01 用户裁定 0x8ea194 案「买入后有非常明显的作弊行为，
+// 两次连续大数量捆绑买入（应该立即卖出）」——案源两簇各 9 钱包、间隔 2s）：持仓期间「同块买入钱包数 ≥ 下限
+// ∧ 簇合计 ≥ 下限」的簇。T288 收紧钱包数 5 → 8（2026-12-02 用户裁定「这两个捆绑块，需要间隔很近，并且捆绑
+// 钱包数量再大一些」——铁匠 0x39ed13cc…7777 案：8/9 钱包两簇间隔 213s，现行规则不问间距 → 卖在 +129%、
+// 之后又涨一倍多）；「间隔很近」由新键 entryBundlePairGapSec + 卖腿条件里的间距线判定，见下方计数段。
+const BUNDLE_PUMP_MIN_WALLETS = 8;
+const BUNDLE_PUMP_MIN_TOTAL_BNB = 0.2;
+// T288 买入块表上限（裁剪最老的块——早已闭合；实时两阶段喂食下钱包段回填在秒级内完成，远小于此）
+const BUNDLE_PUMP_BLOCK_KEEP = 256;
+// T288 已计簇首笔时刻留存上限（相邻间距取最小值锁存，移出最老的不影响已锁存的 min）
+const BUNDLE_PUMP_CLUSTER_TS_KEEP = 64;
 
 // 滑窗速率窗口（分钟）
 const RATE_WINDOW_MS = 5 * 60 * 1000;
@@ -1538,6 +1549,12 @@ class FourMemeFactorAggregator extends EventEmitter {
             // uniqueTraders 是 classifier metrics 契约字段（与离线 classifyToken/
             // token-classifier 口径锁定）——刻意保留 trader 口径，勿混 wallet 聚合
         }
+        // ── T280g/T288 担绑拉盘簇·价格段（直推 / defer 两路径都走：价格段按到达序喂，块闭合判据放这里）──
+        //    买入 tick 所在块登记首笔时刻并推进「已见过的最大买入块号」；块号 < 最大买入块号 = 已闭合。
+        //    钱包与金额在钱包段写入（_applyWalletAggregation——真实 sender 的唯一汇合点）。簇的判定
+        //    「已闭合 ∧ 首笔 ≥ 首买锚 ∧ 钱包数/合计过线」在两个时点各判一次（块闭合时 / 钱包段更新时），幂等。
+        if (isBuy && blockNumber !== null) this._bundleTrackBlock(state, blockNumber, ts);
+
         // ── wallet 聚合段（2026-10-14 鸡蛋案两阶段喂食抽出 → _applyWalletAggregation）：holders/
         //    K 组/TPA 基准/GMGN routedBuy/holderTrend 桶——全部依赖 sender 真值。defer 时整段
         //    推迟到 applyWalletTick 补喂（collector sender 回查完成后），价格段零 wallet 依赖 ──
@@ -2023,9 +2040,63 @@ class FourMemeFactorAggregator extends EventEmitter {
      *   由 applyWalletTick 按 price_accepted 透传重算）；非 defer 调用恒 undefined=不跑（价格段原位已跑）。
      *   deferred：true=defer 补喂（holderTrend 走事件缓冲+重放）；缺省=非 defer 正序路径
      */
+    /**
+     * T280g/T288 捆绑拉盘簇（卖腿 bundlePumpExit 原料）。订单无关的两段式实现：
+     *   价格段 _bundleTrackBlock：登记买入块首笔时刻、推进最大买入块号；块号前进 → 判定所有「已闭合且未计过」的块。
+     *   钱包段（_applyWalletAggregation）：写入该块的钱包与金额，再判一次本块（晚到钱包段把已闭合块推过线时补计）。
+     *   簇 = 已闭合 ∧ 首笔时刻 ≥ 首买锚（_bundleCountingSince）∧ 钱包数 ≥ BUNDLE_PUMP_MIN_WALLETS ∧ 合计 ≥ BUNDLE_PUMP_MIN_TOTAL_BNB。
+     *   直推路径（回测 / 无 resolver）下每块的判定时刻 = 下一块首笔买入 tick（与 T280g 首版 flush 时刻逐位相同）。
+     *   entryBundlePairGapSec = 相邻两簇（按首笔时刻排序）的最小间距，单调锁存取小——评估顺序≠块序时
+     *   （晚到钱包段让较早的块后成簇）结果不变。
+     */
+    _bundleTrackBlock(state, bn, ts) {
+        if (!state._bundleBlocks) state._bundleBlocks = new Map();
+        if (!state._bundleBlocks.has(bn)) state._bundleBlocks.set(bn, { firstTs: ts, wallets: new Set(), total: 0, counted: false });
+        if (state._bundleMaxBuyBlock == null || bn > state._bundleMaxBuyBlock) {
+            state._bundleMaxBuyBlock = bn;
+            for (const [b2, e2] of state._bundleBlocks) { if (b2 < bn) this._bundleEvalBlock(state, b2, e2); }
+        }
+        if (state._bundleBlocks.size > BUNDLE_PUMP_BLOCK_KEEP) {
+            // 裁剪最老的块（早已闭合）：已计的簇不可撤销；未过线的块此后再来晚到的钱包段也不再补判
+            const keys = [...state._bundleBlocks.keys()].sort((x, y) => x - y);
+            for (const k of keys.slice(0, keys.length - BUNDLE_PUMP_BLOCK_KEEP)) state._bundleBlocks.delete(k);
+        }
+    }
+
+    _bundleEvalBlock(state, bn, e) {
+        if (!e || e.counted) return;
+        if (state._bundleMaxBuyBlock == null || bn >= state._bundleMaxBuyBlock) return; // 未闭合
+        if (state._bundleCountingSince == null || e.firstTs < state._bundleCountingSince) return; // 首买前的块不计
+        if (e.wallets.size < BUNDLE_PUMP_MIN_WALLETS || e.total < BUNDLE_PUMP_MIN_TOTAL_BNB) return;
+        e.counted = true;
+        state._entryBundleBuyClusters = (state._entryBundleBuyClusters || 0) + 1;
+        if (!state._bundleClusterTs) state._bundleClusterTs = [];
+        const arr = state._bundleClusterTs; let i = arr.length;
+        while (i > 0 && arr[i - 1] > e.firstTs) i--;
+        arr.splice(i, 0, e.firstTs);
+        for (const j of [i - 1, i + 1]) {
+            if (j < 0 || j >= arr.length) continue;
+            const gapSec = Math.abs(arr[j] - e.firstTs) / 1000;
+            if (state._entryBundlePairMinGapSec == null || gapSec < state._entryBundlePairMinGapSec) state._entryBundlePairMinGapSec = gapSec;
+        }
+        if (arr.length > BUNDLE_PUMP_CLUSTER_TS_KEEP) arr.shift(); // 最老的簇时间移出（它参与过的相邻间距已锁存进 min）
+    }
+
     _applyWalletAggregation(state, tick, vars) {
         const walletAddr = tick.sender_address || tick.trader_address || null;
         const { isBuy, bnbAmount, tokenAmount, blockNumber } = vars;
+
+        // ── T280g/T288 担绑拉盘簇·钱包段（直推 / defer 唯一汇合点：真实 sender 到这里才齐）──
+        //    块表由价格段登记（_bundleTrackBlock，同一 tick 的价格段必先于钱包段——两阶段契约）；
+        //    写入钱包与金额后立刻判一次本块：实时两阶段下晚到的钱包段可能把「已闭合但此前没过线」
+        //    的块推过线，此刻补计（直推路径块闭合时钱包数据已齐，这里恒 no-op）。
+        if (isBuy && blockNumber !== null) {
+            const e = state._bundleBlocks && state._bundleBlocks.get(blockNumber);
+            if (!e) throw new Error(`[FA] 捆绑拉盘簇：钱包段先于价格段登记（token ${tick.token_address} 块 ${blockNumber} 不在块表）——两阶段喂食契约被破坏`);
+            if (walletAddr) e.wallets.add(walletAddr);
+            e.total += bnbAmount;
+            this._bundleEvalBlock(state, blockNumber, e);
+        }
 
         // ── T236 缓慢发育点位原料（2026-11-24 用户提案）：本函数是直推/defer 两路径
         //    唯一汇合点每行恰计一次。总笔数单调计数（序无关）；买环供捆绑平均交易额
@@ -2299,23 +2370,10 @@ class FourMemeFactorAggregator extends EventEmitter {
             }
         }
 
-        // ── T280g 捆绑买入簇计数（2026-12-01 用户裁定 0x8ea194 案「买入后有非常明显的作弊行为，
-        //    两次连续大数量捆绑买入（应该立即卖出），可以增加一个卖腿」）：持仓期间（首买后）
-        //    出现「同块 ≥5 钱包买入、簇合计 ≥0.2B」的捆绑拉盘簇 → 单调计数。实现=买入 tick
-        //    聚合到当前块聚合器、块号切换时 flush 判定。不等额也认（T147 等额簇检测在本案
-        //    9 钱包异额两簇上漏检的补位）；首买前出现的簇不计（锚=lastSubstantialTickAt 无关，
-        //    用 _bundleCountingSince=首买时刻 setBuyState 写入）──
-        if (isBuy) {
-            if (!state._bundleBuyAgg || state._bundleBuyAgg.bn !== tick.block_number) {
-                if (state._bundleBuyAgg && state._bundleBuyAgg.wallets.size >= 5 && state._bundleBuyAgg.total >= 0.2
-                    && state._bundleCountingSince != null && state._bundleBuyAgg.firstTs >= state._bundleCountingSince) {
-                    state._entryBundleBuyClusters = (state._entryBundleBuyClusters || 0) + 1;
-                }
-                state._bundleBuyAgg = { bn: tick.block_number, wallets: new Set(), total: 0, firstTs: tick.timestamp };
-            }
-            if (walletAddr) state._bundleBuyAgg.wallets.add(walletAddr);
-            state._bundleBuyAgg.total += bnbAmount;
-        }
+        // （T280g 捆绑拉盘簇的顺序聚合器原在此处〔钱包段〕：块号一变即 flush——位置对（真实 sender 在钱包段
+        //   才齐），但实时两阶段喂食下钱包段是乱序回推的：不同块的 tick 交错到达时，同一个块会被拆进
+        //   两个聚合器（4+4 钱包）而漏计。T288 起改为订单无关的块表：_bundleTrackBlock〔价格段〕登记块、
+        //   _applyWalletAggregation 顶部〔钱包段〕写钱包与金额，见那两处。）
 
         // ── act* 8 键原料（2026-10-15 交易活跃度滑窗，取代已删的 cycle 分桶路由）：
         //    到达序 push + 首见 min 更新 + 摊销裁剪。照计语义（无 priceReliable/chainLate
@@ -2987,7 +3045,10 @@ class FourMemeFactorAggregator extends EventEmitter {
             _maxTickGapSec: null, // T280c 全史最长 tick 静默秒（单调锁存；首笔前 null）
             _entryBundleBuyClusters: 0, // T280g 入场后捆绑买入拉盘簇计数（单调；判据 ≥2 触发卖腿）
             _bundleCountingSince: null, // T280g 首买时刻（setBuyState 写入；之前的簇不计）
-            _bundleBuyAgg: null, // T280g 当前块捆绑聚合器 { bn, wallets, total, firstTs }
+            _bundleBlocks: null, // T288 买入块表 Map<块号, { firstTs, wallets, total, counted }>（价格段登记、钱包段写入；上限 BUNDLE_PUMP_BLOCK_KEEP）
+            _bundleMaxBuyBlock: null, // T288 已见过的最大买入块号（块闭合判据：块号 < 它 = 已闭合）
+            _entryBundlePairMinGapSec: null, // T288 相邻两簇首笔时刻的最小间距（秒；不足两簇 null；单调锁存取小）
+            _bundleClusterTs: null, // T288 已计簇的首笔时刻（升序；评估顺序≠块序时插入排序保证相邻间距口径不变）
             lastSubstantialTickAt: null, // T118 断流足额门水位（≥ stallClose.minTickBnb 的最近 tick；阈值未注入恒 null）
             tickCount: 0,
 
@@ -6720,6 +6781,8 @@ class FourMemeFactorAggregator extends EventEmitter {
             maxTickGapSec: state._maxTickGapSec != null ? parseFloat(state._maxTickGapSec.toFixed(2)) : null,
             // T280g 入场后捆绑买入拉盘簇计数（0=未出现；判据 ≥2 触发捆绑拉盘撤离腿）
             entryBundleBuyClusters: state._entryBundleBuyClusters || 0,
+            // T288 相邻两个捆绑簇首笔时刻的最小间距（秒；不足两簇=null → 裸比较恒 false=不触发 fail-closed）
+            entryBundlePairGapSec: state._entryBundlePairMinGapSec == null ? null : parseFloat(state._entryBundlePairMinGapSec.toFixed(2)),
             // T233 stall 卖腿水位键（2026-11-24 stallClose 腿化）：距上笔足额 tick
             // 秒数（lastSubstantialTickAt 水位，阈值=substantialTickBnb factorParam）。
             // null=水位缺失（阈值未注入/本进程未见足额 tick）→ 比较恒 false

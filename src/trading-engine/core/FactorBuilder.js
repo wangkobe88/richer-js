@@ -129,6 +129,8 @@ function buildFactorValuesForTimeSeries(factorResults) {
     famousParticipantWallets: factorResults.famousParticipantWallets ?? null,
     // T280g 入场后捆绑买入拉盘簇计数（「两次连续大数量捆绑买入」卖腿判据键）
     entryBundleBuyClusters: factorResults.entryBundleBuyClusters ?? null,
+    // T288 相邻两个捆绑簇首笔时刻的最小间距（秒；不足两簇 null——「两次连续」的间距判据键）
+    entryBundlePairGapSec: factorResults.entryBundlePairGapSec ?? null,
     // T280e 买前 30s 涌入钱包数（捆绑合一；FP59 crowd_buy_in 判据键）
     crowdWallets30s: factorResults.crowdWallets30s ?? null,
     // T277 买入后有效腿两键（2026-12-01）：止损 A/B/F 腿与门判据现行键——腿龄只计买入后、深度只算买入后新增

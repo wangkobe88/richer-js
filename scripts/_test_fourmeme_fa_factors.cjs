@@ -826,6 +826,17 @@ function scenarioFactorKeys(FA, baselineKeys) {
         // 过滤门，如果代币在买入点位之前，活跃度就很低……」——买成交点锁存 fire 时刻前 30s
         // 成交额；卖出门层第七门 stall_quiet_hold 判据源；详见 _test_entry_activity_latch.cjs）
         'entryActTotalBnb30s',
+        // ── 2026-12-02 清点补登（T277~T280g 落键时均未同步本白名单，T288 清点发现）──
+        // T277 买入后有效腿两键（2026-12-01 用户裁定「买入点位不能在下跌腿里」；止损 A/B/F 与门判据现行键）
+        'fallLegSecAfterEntry', 'fallLegDepthPctAfterEntry',
+        // T280c 全史最长 tick 静默秒（冷寂坑「买前存在过 ≥5 分钟断流段」判据键）
+        'maxTickGapSec',
+        // T280d 剔 notorious 后的 famous 参与钱包数（冷寂坑「≥2 个 famous 参与」判据键）
+        'famousParticipantWallets',
+        // T280e 买前 30s 涌入钱包数（捆绑合一；FP59 crowd_buy_in 判据键）
+        'crowdWallets30s',
+        // T280g 入场后捆绑买入拉盘簇计数 + T288 相邻两簇最小间距（bundlePumpExit 卖腿两键）
+        'entryBundleBuyClusters', 'entryBundlePairGapSec',
     ];
     const added = [...keys].filter(k => !baselineKeys.has(k));
     // T71（2026-10-26）防复活反证：earlyTrades* 出生锚 90s 冻结窗十键整族已删
@@ -833,7 +844,9 @@ function scenarioFactorKeys(FA, baselineKeys) {
         'T71 防复活：getFactorKeys 不含任何 earlyTrades* 键',
         [...keys].filter(k => k.startsWith('earlyTrades')));
     const addedOk = added.length === ADDED_KEYS.length && ADDED_KEYS.every(k => added.includes(k));
-    ok(addedOk, `键集新增恰 = ${ADDED_KEYS.length} 白名单键（无意外键）`, added);
+    // 失败详情给双向差集（T288 清点：此前只打全量 added，看不出缺哪几个）
+    ok(addedOk, `键集新增恰 = ${ADDED_KEYS.length} 白名单键（无意外键）`,
+        addedOk ? added : { 未登记: added.filter(k => !ADDED_KEYS.includes(k)), 白名单里已不存在: ADDED_KEYS.filter(k => !added.includes(k)) });
     const lost = [...baselineKeys].filter(k => !keys.has(k)).sort();
     const expect = [...DELETED_KEYS].sort();
     const same = lost.length === expect.length && lost.every((k, i) => k === expect[i]);

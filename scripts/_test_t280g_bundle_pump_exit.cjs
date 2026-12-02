@@ -1,89 +1,260 @@
 #!/usr/bin/env node
 /** T280g 捆绑拉盘作弊离场（2026-12-01 用户裁定 0x8ea194 案「两次连续大数量捆绑买入应该立即卖出」）
- *  零 DB 零网络：FA entryBundleBuyClusters 计数真值表 / 首买锚 / 小簇不计 / 快照透传 / 部署包腿在位 */
+ *  + T288 收紧（2026-12-02 用户裁定「这两个捆绑块，需要间隔很近，并且捆绑钱包数量再大一些」）
+ *  零 DB 零网络：
+ *   A. FA entryBundleBuyClusters 计数真值表（首买锚 / flush 语义 / T288 钱包数线 8 / 金额线 / 卖出不进聚合器）
+ *   B. T288 相邻簇最小间距键 entryBundlePairGapSec 真值表 + 事故现场反证（铁匠形状不触发、案源形状触发）
+ *   C. 快照透传 / 部署包腿在位与条件可被三防线认得 */
 'use strict';
 const assert = require('assert');
 const path = require('path');
 const FA = require(path.join(__dirname, '..', 'src', 'services', 'FourMemeFactorAggregator.js'));
 const FactorBuilder = require(path.join(__dirname, '..', 'src', 'trading-engine', 'core', 'FactorBuilder.js'));
+const { ConditionEvaluator } = require(path.join(__dirname, '..', 'src', 'strategies', 'ConditionEvaluator.js'));
+const EV = new ConditionEvaluator();
+const PACK = require(path.join(__dirname, '..', 'scripts', 'deploy-trading-strategy.cjs')).PACK_DEFINITION;
+const LEG = PACK.sellLegs.find((l) => l.id === 'bundlePumpExit');
 let passed = 0, failed = 0;
 const check = (name, fn) => { try { fn(); passed++; console.log(`  ✓ ${name}`); } catch (e) { failed++; console.log(`  ✗ ${name}\n    ${e.message}`); } };
 const T0 = 1790802000000;
 let li = 0;
-const mk = (ts, bn, bnb, w, buy = true) => ({ token_address: '0xt', trade_type: buy ? 'buy' : 'sell', trader_address: w, sender_address: null, price_bnb: 0.000001, price_usd: 0, bnb_amount: bnb, token_amount: 100000, block_number: bn, timestamp: ts, tx_hash: '0x' + (li++), log_index: li });
+const mk = (addr, ts, bn, bnb, w, buy = true) => ({ token_address: addr, trade_type: buy ? 'buy' : 'sell', trader_address: w, sender_address: null, price_bnb: 0.000001, price_usd: 0, bnb_amount: bnb, token_amount: 100000, block_number: bn, timestamp: ts, tx_hash: '0x' + (li++), log_index: li });
+const newFa = (addr) => { const fa = new FA({ fourmemeWs: {} }, { info() {}, warn() {}, error() {} }); fa.registerToken(addr, { createdAtMs: T0, totalSupply: 1e9, symbol: 'B', creatorAddress: null }); return fa; };
+/** 一个簇：块 bn、首笔时刻 ts、n 个钱包各买 per BNB（每笔相隔 100ms——flush 判定看块号，不看块内时长） */
+const cluster = (fa, addr, ts, bn, n, per = 0.1) => { for (let i = 0; i < n; i++) fa.processTick(mk(addr, ts + i * 100, bn, per, `w${bn}_${i}`)); };
+/** 下一块的一笔散买 → flush 上一块聚合器（引擎是惰性 flush：后续没有买入 tick 就不会判簇） */
+const flushAt = (fa, addr, ts, bn) => fa.processTick(mk(addr, ts, bn, 0.01, `wflush${bn}`));
+const buyAt = (fa, addr, t) => fa.setBuyState(addr, { buyPriceBnb: 0.000001, buyTime: t, buySignalAt: t, buyPriceUsd: null });
+const fm = (fa, addr, t) => fa.buildFactorMap(addr, t);
+const fire = (m) => EV.evaluate(LEG.condition, m);
 
-console.log('A. FA entryBundleBuyClusters 计数');
+console.log('A. FA entryBundleBuyClusters 计数（T288 起簇 = 同块 ≥8 钱包买入 ∧ 合计 ≥0.2B）');
 {
-  const fa = new FA({ fourmemeWs: {} }, { info() {}, warn() {}, error() {} });
-  fa.registerToken('0xt', { createdAtMs: T0, totalSupply: 1e9, symbol: 'B', creatorAddress: null });
-  fa.processTick(mk(T0 + 1000, 100, 0.05, '0xa1'));
-  fa.processTick(mk(T0 + 1100, 100, 0.04, '0xa2'));
-  fa.processTick(mk(T0 + 2000, 101, 0.06, '0xa3'));
-  check('A1 首买锚缺失（_bundleCountingSince=null）→ 簇全不计（0）', () => {
-    assert.strictEqual(fa.buildFactorMap('0xt', T0 + 2500).entryBundleBuyClusters, 0);
+  const A = '0xt'; const fa = newFa(A);
+  fa.processTick(mk(A, T0 + 1000, 100, 0.05, '0xa1'));
+  fa.processTick(mk(A, T0 + 1100, 100, 0.04, '0xa2'));
+  fa.processTick(mk(A, T0 + 2000, 101, 0.06, '0xa3'));
+  check('A1 首买锚缺失（_bundleCountingSince=null）→ 簇全不计（0）、间距键 null', () => {
+    const m = fm(fa, A, T0 + 2500);
+    assert.strictEqual(m.entryBundleBuyClusters, 0); assert.strictEqual(m.entryBundlePairGapSec, null);
   });
-  fa.setBuyState('0xt', { buyPriceBnb: 0.000001, buyTime: T0 + 3000, buySignalAt: T0 + 3000, buyPriceUsd: null });
-  fa.processTick(mk(T0 + 5000, 200, 0.10, '0xb1'));
-  fa.processTick(mk(T0 + 5100, 200, 0.12, '0xb2'));
-  fa.processTick(mk(T0 + 5200, 200, 0.11, '0xb3'));
-  fa.processTick(mk(T0 + 5300, 200, 0.09, '0xb4'));
-  fa.processTick(mk(T0 + 5400, 200, 0.08, '0xb5')); // 簇1：5 钱包异额 0.5B（同块聚合中）
+  buyAt(fa, A, T0 + 3000);
+  cluster(fa, A, T0 + 5000, 200, 8, 0.09); // 簇1：8 钱包 0.72B（同块聚合中）
   check('A2 同块聚合中不计数（flush 前后语义）', () => {
-    assert.strictEqual(fa.buildFactorMap('0xt', T0 + 5500).entryBundleBuyClusters, 0);
+    const m = fm(fa, A, T0 + 5500);
+    assert.strictEqual(m.entryBundleBuyClusters, 0); assert.strictEqual(m.entryBundlePairGapSec, null);
   });
-  fa.processTick(mk(T0 + 5600, 201, 0.02, '0xb6')); // flush 簇1
-  check('A3 簇1 flush：5 钱包异额 0.5B ≥(5, 0.2) → 1（**不等额也认**——T147 等额检测漏检面补位）', () => {
-    assert.strictEqual(fa.buildFactorMap('0xt', T0 + 5700).entryBundleBuyClusters, 1);
+  flushAt(fa, A, T0 + 6000, 201);
+  check('A3 簇1 flush：8 钱包 0.72B ≥(8, 0.2) → 1；只有一个簇 → 间距 null → 卖腿条件 false', () => {
+    const m = fm(fa, A, T0 + 6500);
+    assert.strictEqual(m.entryBundleBuyClusters, 1); assert.strictEqual(m.entryBundlePairGapSec, null); assert.strictEqual(fire(m), false);
   });
-  fa.processTick(mk(T0 + 7000, 202, 0.10, '0xc1'));
-  fa.processTick(mk(T0 + 7100, 202, 0.10, '0xc2'));
-  fa.processTick(mk(T0 + 7200, 202, 0.10, '0xc3'));
-  fa.processTick(mk(T0 + 7300, 202, 0.08, '0xc4'));
-  fa.processTick(mk(T0 + 7400, 202, 0.07, '0xc5'));
-  fa.processTick(mk(T0 + 7500, 203, 0.01, '0xc6')); // flush 簇2
-  check('A4 簇2 flush → 2（触发线=用户「两次连续」字面）', () => {
-    assert.strictEqual(fa.buildFactorMap('0xt', T0 + 7600).entryBundleBuyClusters, 2);
+  cluster(fa, A, T0 + 7000, 202, 8, 0.06); // 簇2：8 钱包 0.48B
+  flushAt(fa, A, T0 + 9500, 203);
+  check('A4 簇2 flush → 2；相邻间距 = 2.0s（7000−5000）→ 卖腿条件 true（≤30）', () => {
+    const m = fm(fa, A, T0 + 10000);
+    assert.strictEqual(m.entryBundleBuyClusters, 2); assert.strictEqual(m.entryBundlePairGapSec, 2); assert.strictEqual(fire(m), true);
   });
-  fa.processTick(mk(T0 + 9000, 204, 0.04, '0xd1'));
-  fa.processTick(mk(T0 + 9100, 204, 0.03, '0xd2'));
-  fa.processTick(mk(T0 + 9200, 204, 0.03, '0xd3'));
-  fa.processTick(mk(T0 + 9300, 205, 0.01, '0xd4'));
-  check('A5 小簇（3 钱包 0.1B）不计（防正常散买误报）', () => {
-    assert.strictEqual(fa.buildFactorMap('0xt', T0 + 9400).entryBundleBuyClusters, 2);
+  cluster(fa, A, T0 + 11000, 204, 7, 0.1); flushAt(fa, A, T0 + 12000, 205);
+  check('A5 T288 钱包数线：7 钱包 0.7B 的簇不计（T280g 首版 5 钱包口径下会计成第 3 簇）', () => {
+    const m = fm(fa, A, T0 + 12500);
+    assert.strictEqual(m.entryBundleBuyClusters, 2); assert.strictEqual(m.entryBundlePairGapSec, 2);
   });
-  check('A6 卖出 tick 不进聚合器', () => {
-    const fa2 = new FA({ fourmemeWs: {} }, { info() {}, warn() {}, error() {} });
-    fa2.registerToken('0xq', { createdAtMs: T0, totalSupply: 1e9, symbol: 'Q', creatorAddress: null });
-    fa2.setBuyState('0xq', { buyPriceBnb: 0.000001, buyTime: T0 + 1000, buySignalAt: T0 + 1000, buyPriceUsd: null });
-    fa2.processTick(mk(T0 + 2000, 100, 0.10, '0xa1', false)); // 卖出
-    fa2.processTick(mk(T0 + 2100, 100, 0.10, '0xa2', false));
-    fa2.processTick(mk(T0 + 2200, 100, 0.10, '0xa3', false));
-    fa2.processTick(mk(T0 + 2300, 100, 0.10, '0xa4', false));
-    fa2.processTick(mk(T0 + 2400, 100, 0.10, '0xa5', false));
-    fa2.processTick(mk(T0 + 2500, 101, 0.01, '0xa6', true));
-    assert.strictEqual(fa2.buildFactorMap('0xq', T0 + 2600).entryBundleBuyClusters, 0);
+  cluster(fa, A, T0 + 13000, 206, 8, 0.02); flushAt(fa, A, T0 + 14000, 207);
+  check('A6 金额线：8 钱包合计 0.16B < 0.2B 不计', () => { assert.strictEqual(fm(fa, A, T0 + 14500).entryBundleBuyClusters, 2); });
+  check('A7 卖出 tick 不进聚合器', () => {
+    const Q = '0xq'; const fa2 = newFa(Q); buyAt(fa2, Q, T0 + 1000);
+    for (let i = 0; i < 5; i++) fa2.processTick(mk(Q, T0 + 2000 + i * 100, 100, 0.10, `s${i}`, false));
+    flushAt(fa2, Q, T0 + 2500, 101);
+    assert.strictEqual(fm(fa2, Q, T0 + 2600).entryBundleBuyClusters, 0);
   });
 }
-console.log('B. 投影与包');
+
+console.log('B. T288 相邻簇最小间距键 entryBundlePairGapSec（秒；不足两簇 null；单调锁存取小）');
 {
-  check('B1 FactorBuilder 快照透传', () => {
-    assert.strictEqual(FactorBuilder.buildFactorValuesForTimeSeries({ entryBundleBuyClusters: 2 }).entryBundleBuyClusters, 2);
-    assert.strictEqual(FactorBuilder.buildFactorValuesForTimeSeries({}).entryBundleBuyClusters, null);
+  check('B1 ★事故现场反证·铁匠形状：8 钱包（+142.8s）与 9 钱包（+355.8s）两簇间隔 213s → 计数 2、间距 213 → 卖腿条件 false（T280g 首版条件 entryBundleBuyClusters >= 2 在同一张因子表上是 true）', () => {
+    const X = '0xb1'; const fa = newFa(X); buyAt(fa, X, T0);
+    cluster(fa, X, T0 + 142800, 300, 8, 0.1); flushAt(fa, X, T0 + 143000, 301);
+    cluster(fa, X, T0 + 355800, 302, 9, 0.1); flushAt(fa, X, T0 + 356000, 303);
+    const m = fm(fa, X, T0 + 357000);
+    assert.strictEqual(m.entryBundleBuyClusters, 2); assert.strictEqual(m.entryBundlePairGapSec, 213);
+    assert.strictEqual(fire(m), false);
+    assert.strictEqual(EV.evaluate('entryBundleBuyClusters >= 2', m), true);
   });
-  check('B2 部署包 bundlePumpExit 腿在位：entryBundleBuyClusters >= 2 全清 bypass P2 冷却 10s（追加末位）', () => {
-    const PACK = require(path.join(__dirname, '..', 'scripts', 'deploy-trading-strategy.cjs')).PACK_DEFINITION;
-    const leg = PACK.sellLegs.find((l) => l.id === 'bundlePumpExit');
-    assert.ok(leg, '腿在位');
-    assert.strictEqual(leg.condition, 'entryBundleBuyClusters >= 2');
-    assert.strictEqual(leg.bypassDebounce, true);
-    assert.strictEqual(leg.priority, 2);
-    assert.strictEqual(leg.cooldownSec, 10);
+  check('B2 ★案源形状·0x8ea194：9 钱包（+12s）/ 9 钱包（+14s）间隔 2s → 条件 true', () => {
+    const X = '0xb2'; const fa = newFa(X); buyAt(fa, X, T0);
+    cluster(fa, X, T0 + 12000, 300, 9, 0.11); flushAt(fa, X, T0 + 13000, 301);
+    cluster(fa, X, T0 + 14000, 302, 9, 0.06); flushAt(fa, X, T0 + 15000, 303);
+    const m = fm(fa, X, T0 + 16000);
+    assert.strictEqual(m.entryBundleBuyClusters, 2); assert.strictEqual(m.entryBundlePairGapSec, 2); assert.strictEqual(fire(m), true);
+  });
+  check('B3 最小间距锁存：簇 A(+0) → B(+100s) → C(+105s)——A、B 相距 100s 不成对，B、C 相距 5s → 键=5（取小，不被前面的 100 顶住）→ true', () => {
+    const X = '0xb3'; const fa = newFa(X); buyAt(fa, X, T0);
+    cluster(fa, X, T0 + 1000, 300, 8, 0.1); flushAt(fa, X, T0 + 2000, 301);
+    const m1 = fm(fa, X, T0 + 2500); assert.strictEqual(m1.entryBundlePairGapSec, null); assert.strictEqual(fire(m1), false);
+    cluster(fa, X, T0 + 101000, 302, 8, 0.1); flushAt(fa, X, T0 + 102000, 303);
+    const m2 = fm(fa, X, T0 + 103000); assert.strictEqual(m2.entryBundleBuyClusters, 2); assert.strictEqual(m2.entryBundlePairGapSec, 100); assert.strictEqual(fire(m2), false);
+    cluster(fa, X, T0 + 106000, 304, 8, 0.1); flushAt(fa, X, T0 + 107000, 305);
+    const m3 = fm(fa, X, T0 + 108000); assert.strictEqual(m3.entryBundleBuyClusters, 3); assert.strictEqual(m3.entryBundlePairGapSec, 5); assert.strictEqual(fire(m3), true);
+  });
+  check('B4 单调取小：两对都远（213s 之后 300s）→ 键仍 213（不被更大的 300 顶掉）→ false', () => {
+    const X = '0xb4'; const fa = newFa(X); buyAt(fa, X, T0);
+    cluster(fa, X, T0 + 1000, 300, 8, 0.1); flushAt(fa, X, T0 + 2000, 301);
+    cluster(fa, X, T0 + 214000, 302, 8, 0.1); flushAt(fa, X, T0 + 215000, 303);
+    cluster(fa, X, T0 + 514000, 304, 8, 0.1); flushAt(fa, X, T0 + 515000, 305);
+    const m = fm(fa, X, T0 + 516000);
+    assert.strictEqual(m.entryBundleBuyClusters, 3); assert.strictEqual(m.entryBundlePairGapSec, 213); assert.strictEqual(fire(m), false);
+  });
+  check('B5 相邻=在「够格的簇」序列里相邻：9 钱包(+0) → 5 钱包小簇(+3s，不计、不打断) → 9 钱包(+47s) → 计数 2、间距 47（페비콘形状；按 30s 线不触发、60s 线触发）', () => {
+    const X = '0xb5'; const fa = newFa(X); buyAt(fa, X, T0);
+    cluster(fa, X, T0 + 1000, 300, 9, 0.08); flushAt(fa, X, T0 + 2000, 301);
+    cluster(fa, X, T0 + 4000, 302, 5, 0.1); flushAt(fa, X, T0 + 5000, 303);
+    cluster(fa, X, T0 + 48000, 304, 9, 0.1); flushAt(fa, X, T0 + 49000, 305);
+    const m = fm(fa, X, T0 + 50000);
+    assert.strictEqual(m.entryBundleBuyClusters, 2); assert.strictEqual(m.entryBundlePairGapSec, 47);
+    assert.strictEqual(fire(m), false);
+    assert.strictEqual(EV.evaluate('entryBundleBuyClusters >= 2 AND entryBundlePairGapSec <= 60', m), true);
+  });
+  check('B6 首买前的簇不参与配对：首买前 8 钱包簇 + 首买后 2s 的 8 钱包簇 → 计数 1、间距 null → false', () => {
+    const X = '0xb6'; const fa = newFa(X);
+    cluster(fa, X, T0 + 1000, 300, 8, 0.1); flushAt(fa, X, T0 + 2000, 301);
+    buyAt(fa, X, T0 + 3000);
+    cluster(fa, X, T0 + 5000, 302, 8, 0.1); flushAt(fa, X, T0 + 6000, 303);
+    const m = fm(fa, X, T0 + 7000);
+    assert.strictEqual(m.entryBundleBuyClusters, 1); assert.strictEqual(m.entryBundlePairGapSec, null); assert.strictEqual(fire(m), false);
+  });
+  check('B7 跨首买时刻的那个块：聚合器首笔早于首买 → flush 后也不计（锚看块内首笔时刻）', () => {
+    const X = '0xb7'; const fa = newFa(X);
+    cluster(fa, X, T0 + 2000, 300, 4, 0.1);
+    buyAt(fa, X, T0 + 2500);
+    cluster(fa, X, T0 + 2600, 300, 4, 0.1); // 同块续 4 钱包 → 块内共 8 钱包 0.8B，但首笔 T0+2000 < 首买 T0+2500
+    flushAt(fa, X, T0 + 3000, 301);
+    const m = fm(fa, X, T0 + 3500);
+    assert.strictEqual(m.entryBundleBuyClusters, 0); assert.strictEqual(m.entryBundlePairGapSec, null);
+  });
+  check('B8 间距恰线：30.0s → true；30.5s → false', () => {
+    assert.strictEqual(EV.evaluate(LEG.condition, { entryBundleBuyClusters: 2, entryBundlePairGapSec: 30 }), true);
+    assert.strictEqual(EV.evaluate(LEG.condition, { entryBundleBuyClusters: 2, entryBundlePairGapSec: 30.5 }), false);
+    assert.strictEqual(EV.evaluate(LEG.condition, { entryBundleBuyClusters: 1, entryBundlePairGapSec: 2 }), false);
+    assert.strictEqual(EV.evaluate(LEG.condition, { entryBundleBuyClusters: 2, entryBundlePairGapSec: null }), false);
+  });
+  check('B9 T288 行为变化留档·牛屁形状：7 钱包 → 5 钱包 → 6 钱包（后两簇间隔 1s）→ 全部不够格 → 计数 0（T280g 首版在第三簇触发）', () => {
+    const X = '0xb9'; const fa = newFa(X); buyAt(fa, X, T0);
+    cluster(fa, X, T0 + 110800, 300, 7, 0.06); flushAt(fa, X, T0 + 111000, 301);
+    cluster(fa, X, T0 + 206800, 302, 5, 0.1); flushAt(fa, X, T0 + 207000, 303);
+    cluster(fa, X, T0 + 207800, 304, 6, 0.07); flushAt(fa, X, T0 + 208000, 305);
+    const m = fm(fa, X, T0 + 209000);
+    assert.strictEqual(m.entryBundleBuyClusters, 0); assert.strictEqual(m.entryBundlePairGapSec, null); assert.strictEqual(fire(m), false);
+  });
+  check('B10 小数间距：1234ms → 1.23', () => {
+    const X = '0xc0'; const fa = newFa(X); buyAt(fa, X, T0);
+    cluster(fa, X, T0 + 1000, 300, 8, 0.1); flushAt(fa, X, T0 + 2000, 301);
+    cluster(fa, X, T0 + 2234, 302, 8, 0.1); flushAt(fa, X, T0 + 3000, 303);
+    assert.strictEqual(fm(fa, X, T0 + 3500).entryBundlePairGapSec, 1.23);
+  });
+}
+
+console.log('D. 实时两阶段喂食（价格段先到、钱包段后回填且可乱序）——T288 顺序聚合器 → 订单无关块表');
+{
+  const ROUTER = '0xrouter';
+  const mkArrival = (addr, ts, bn, bnb) => mk(addr, ts, bn, bnb, ROUTER); // 到站：sender 未知，只有聚合路由
+  const mkWallet = (addr, ts, bn, bnb, w) => ({ ...mk(addr, ts, bn, bnb, ROUTER), sender_address: w }); // 回填：真实 sender
+  // 两个 8 钱包簇（+12s / +14s，间隔 2s），各跟一个散买块让它闭合
+  const scenario = () => {
+    const rows = [];
+    for (let i = 0; i < 8; i++) rows.push([T0 + 12000 + i * 100, 910, 0.11, `a${i}`]);
+    rows.push([T0 + 13000, 911, 0.03, 'x1']);
+    for (let i = 0; i < 8; i++) rows.push([T0 + 14000 + i * 100, 912, 0.06, `b${i}`]);
+    rows.push([T0 + 15000, 913, 0.02, 'x2']);
+    return rows;
+  };
+  const direct = (addr) => { const fa = newFa(addr); buyAt(fa, addr, T0); for (const [ts, bn, bnb, w] of scenario()) fa.processTick(mk(addr, ts, bn, bnb, w)); return { fa, m: fm(fa, addr, T0 + 20000) }; };
+  /** 价格段按到达序全喂（sender 未知），返回 fa 与「钱包段回填前」的因子表 */
+  const priceOnly = (addr) => { const fa = newFa(addr); buyAt(fa, addr, T0); for (const [ts, bn, bnb] of scenario()) fa.processTick(mkArrival(addr, ts, bn, bnb), { deferWallet: true, emitFactors: false }); return { fa, mid: fm(fa, addr, T0 + 16000) }; };
+  const applyWallet = (fa, addr, rows) => { for (const [ts, bn, bnb, w] of rows) fa.applyWalletTick(mkWallet(addr, ts, bn, bnb, w), { emitFactors: false }); };
+  const D0 = direct('0xd0');
+  check('D0 直推路径基准：两簇计数 2、间距 2 → 条件 true', () => {
+    assert.strictEqual(D0.m.entryBundleBuyClusters, 2); assert.strictEqual(D0.m.entryBundlePairGapSec, 2); assert.strictEqual(fire(D0.m), true);
+  });
+  const P0 = priceOnly('0xd2');
+  check('D2 价格段全到齐、钱包段一笔未回填：块表已登记（首笔时刻在）但钱包数为 0 → 簇计数 0、间距 null（钱包未知时绝不冒充成簇）', () => {
+    const st = P0.fa._states.get('0xd2');
+    const block910 = st._bundleBlocks.get(910);
+    assert.strictEqual(block910.firstTs, T0 + 12000, '价格段登记的首笔时刻');
+    assert.strictEqual(block910.wallets.size, 0, '钱包段未到：块表里还没有任何钱包');
+    assert.strictEqual(P0.mid.entryBundleBuyClusters, 0); assert.strictEqual(P0.mid.entryBundlePairGapSec, null); assert.strictEqual(fire(P0.mid), false);
+  });
+  /** T280g 首版顺序聚合器（钱包段内、块号一变即 flush）的逐字复刻——只用于事故现场反证 */
+  const legacySeq = (rows) => { let agg = null; let n = 0; for (const [, bn, bnb, w] of rows) { if (!agg || agg.bn !== bn) { if (agg && agg.wallets.size >= 8 && agg.total >= 0.2) n++; agg = { bn, wallets: new Set(), total: 0 }; } if (w) agg.wallets.add(w); agg.total += bnb; } return n; };
+  check('D8 ★事故现场反证·钱包段跨块交错回推（910×4 → 912×4 → 910×4 → 912×4）：T280g 首版顺序聚合器把每个块拆成两个 4 钱包的半块 → 计数 0（漏检）；现行块表实现 → 计数 2、间距 2', () => {
+    const X = '0xd8'; const rows = scenario(); const first = rows.filter((r) => r[1] === 910); const second = rows.filter((r) => r[1] === 912); const rest = rows.filter((r) => r[1] !== 910 && r[1] !== 912);
+    const order = [...rest, ...first.slice(0, 4), ...second.slice(0, 4), ...first.slice(4), ...second.slice(4)];
+    assert.strictEqual(legacySeq(order), 0, '首版算法逐字复刻：应漏检');
+    const fa = priceOnly(X).fa; applyWallet(fa, X, order);
+    const m = fm(fa, X, T0 + 20000);
+    assert.strictEqual(m.entryBundleBuyClusters, 2); assert.strictEqual(m.entryBundlePairGapSec, 2); assert.strictEqual(fire(m), true);
+  });
+  check('D3 钱包段回填后（倒序回填）≡ 直推：计数 2、间距 2 → 条件 true', () => {
+    applyWallet(P0.fa, '0xd2', [...scenario()].reverse());
+    const m = fm(P0.fa, '0xd2', T0 + 20000);
+    assert.strictEqual(m.entryBundleBuyClusters, 2); assert.strictEqual(m.entryBundlePairGapSec, 2); assert.strictEqual(fire(m), true);
+  });
+  check('D4 钱包段跨块乱序（第二簇整块先回填、第一簇整块后回填）≡ 间距仍 2（相邻间距按首笔时刻排序，与评估顺序无关）', () => {
+    const X = '0xd4'; const fa = priceOnly(X).fa; const rows = scenario();
+    applyWallet(fa, X, rows.filter((r) => r[1] >= 912)); // 第二簇及其后的散买块先回填
+    const m1 = fm(fa, X, T0 + 16000); assert.strictEqual(m1.entryBundleBuyClusters, 1); assert.strictEqual(m1.entryBundlePairGapSec, null);
+    applyWallet(fa, X, rows.filter((r) => r[1] < 912)); // 第一簇后回填
+    const m2 = fm(fa, X, T0 + 16000); assert.strictEqual(m2.entryBundleBuyClusters, 2); assert.strictEqual(m2.entryBundlePairGapSec, 2);
+  });
+  check('D5 晚到的钱包段补判：第一簇只回填 7 个（<8）不算；第 8 个到 → 此刻计簇', () => {
+    const X = '0xd5'; const fa = priceOnly(X).fa; const rows = scenario(); const first = rows.filter((r) => r[1] === 910);
+    applyWallet(fa, X, rows.filter((r) => r[1] !== 910));
+    applyWallet(fa, X, first.slice(0, 7));
+    assert.strictEqual(fm(fa, X, T0 + 16000).entryBundleBuyClusters, 1);
+    applyWallet(fa, X, first.slice(7));
+    const m = fm(fa, X, T0 + 16000); assert.strictEqual(m.entryBundleBuyClusters, 2); assert.strictEqual(m.entryBundlePairGapSec, 2);
+  });
+  check('D6 契约反证：钱包段的块号不是价格段登记过的块 → fail-loud 抛错（不静默建块）', () => {
+    const X = '0xd6'; const fa = newFa(X); buyAt(fa, X, T0);
+    fa.processTick(mkArrival(X, T0 + 1000, 700, 0.1), { deferWallet: true, emitFactors: false });
+    assert.throws(() => fa.applyWalletTick(mkWallet(X, T0 + 1000, 701, 0.1, 'wz'), { emitFactors: false }), /两阶段喂食契约被破坏/);
+  });
+  check('D7 块表裁剪：300 个单笔买入块之后块表 ≤256；已计的簇与间距不回退', () => {
+    const X = '0xd7'; const fa = newFa(X); buyAt(fa, X, T0);
+    for (const [ts, bn, bnb, w] of scenario()) fa.processTick(mk(X, ts, bn, bnb, w));
+    for (let i = 0; i < 300; i++) fa.processTick(mk(X, T0 + 20000 + i * 500, 1000 + i, 0.05, `s${i}`));
+    const st = fa._states.get(X);
+    assert.ok(st._bundleBlocks.size <= 256, `块表 ${st._bundleBlocks.size}`);
+    const m = fm(fa, X, T0 + 200000);
+    assert.strictEqual(m.entryBundleBuyClusters, 2); assert.strictEqual(m.entryBundlePairGapSec, 2);
+  });
+}
+
+console.log('C. 投影与包');
+{
+  check('C1 FactorBuilder 快照透传（两键；缺键=null）', () => {
+    const o = FactorBuilder.buildFactorValuesForTimeSeries({ entryBundleBuyClusters: 2, entryBundlePairGapSec: 2 });
+    assert.strictEqual(o.entryBundleBuyClusters, 2); assert.strictEqual(o.entryBundlePairGapSec, 2);
+    const e = FactorBuilder.buildFactorValuesForTimeSeries({});
+    assert.strictEqual(e.entryBundleBuyClusters, null); assert.strictEqual(e.entryBundlePairGapSec, null);
+  });
+  check('C2 部署包 bundlePumpExit 腿：两簇 ∧ 相邻间距 ≤30s 全清 bypass P2 冷却 10s（追加末位）', () => {
+    assert.ok(LEG, '腿在位');
+    assert.strictEqual(LEG.condition, 'entryBundleBuyClusters >= 2 AND entryBundlePairGapSec <= 30');
+    assert.strictEqual(LEG.bypassDebounce, true);
+    assert.strictEqual(LEG.priority, 2);
+    assert.strictEqual(LEG.cooldownSec, 10);
     assert.strictEqual(PACK.sellLegs[PACK.sellLegs.length - 1].id, 'bundlePumpExit', '追加在末位');
   });
-  check('B3 getFactorKeys 探针含键（三防线自动认得）', () => {
+  check('C3 getFactorKeys 探针含两键 + 腿条件过三防线校验（未知因子被拦的反证一并）', () => {
     const fa = new FA({ fourmemeWs: {} }, { info() {}, warn() {}, error() {} });
-    assert.ok(fa.getFactorKeys().has('entryBundleBuyClusters'));
+    const KEYS = fa.getFactorKeys();
+    assert.ok(KEYS.has('entryBundleBuyClusters') && KEYS.has('entryBundlePairGapSec'));
+    const ev = new ConditionEvaluator();
+    assert.deepStrictEqual(ev.validateCondition(ev.parseCondition(LEG.condition), KEYS).errors, []);
+    const bad = ev.validateCondition(ev.parseCondition(LEG.condition.replace('entryBundlePairGapSec', 'entryBundlePairGap')), KEYS).errors;
+    assert.ok(Array.isArray(bad) && bad.length > 0, '未知键应被拦');
   });
 }
-console.log(`\nT280g 捆绑拉盘离场单测：${passed} 通过，${failed} 失败`);
+console.log(`\nT280g+T288 捆绑拉盘离场单测：${passed} 通过，${failed} 失败`);
 process.exit(failed ? 1 : 0);
