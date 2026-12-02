@@ -53,7 +53,7 @@ console.log('A. 注册表条目与激活表');
     check('A1 类型在场、排位=阶梯首位（启用时首匹配认领）、版本 PT98', () => {
         assert.ok(t, '类型缺失');
         assert.strictEqual(R.POINT_TYPES[0].id, T);
-        assert.strictEqual(R.POINT_TYPE_VERSION, 'PT112'); // PT112=T289 买点最后一跳臂 unfired 激活；PT109=T287 高活跃度重新激活并改名 high_activity_pullback_low；PT110=T287 续 大上涨趋势背景三子句；PT111=T287 续二 持续交易中票龄上限
+        assert.strictEqual(R.POINT_TYPE_VERSION, 'PT113'); // PT113=T292 持续上涨「高而短的上涨腿」两条显式激活臂（steady / 弱庄 激活）；PT112=T289 买点最后一跳臂 unfired 激活；PT109=T287 高活跃度重新激活并改名 high_activity_pullback_low；PT110=T287 续 大上涨趋势背景三子句；PT111=T287 续二 持续交易中票龄上限
         assert.strictEqual(R.POINT_TYPES[R.POINT_TYPES.length - 1].id, 'normal', 'normal 仍须末位');
     });
     check('A2 ★active:false（用户裁定「先把代码落了，但是先不激活」）——缺省有效激活表=未激活', () => {
@@ -84,7 +84,7 @@ console.log('B. 分类真值表');
         assert.strictEqual(r.type, T);
         assert.strictEqual(r.label, R.POINT_TYPES[0].label);
         assert.deepStrictEqual(r.policy, POLICY);
-        assert.strictEqual(r.version, 'PT112');
+        assert.strictEqual(r.version, 'PT113');
         for (const k of ['boughtByPointType', 'quietSpanMs', 'quietSurgeSec', 'anchor15sMaxBuyBnb', 'anchorTickIsBuy']) {
             assert.ok(Object.prototype.hasOwnProperty.call(r.snapshot, k), `快照缺 ${k}`);
         }

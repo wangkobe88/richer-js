@@ -22,6 +22,8 @@
  *   D. 全类型 policy 防线（任何注册表形状都不得抛）+ 引擎分派源码锁
  *   E. 结构锁（无混合门）+ 版本
  *   F. T289 spike_end_entry 买点是上涨腿的最后一跳（判据真值表 / 激活面=仅 unfired〔PT112〕：unfired 现行形状拦、steady·弱庄 与其余类型只展示 / 叠加式·替换式语义 / 差集可撤 / 结构锁 / 夹具=注册表对锁）
+ *   G. T292 持续上涨「高而短的上涨腿」两条显式激活臂 rise_leg_too_short / rise_leg_start_high（判据真值表 / 激活面=steady+弱庄〔PT113〕：
+ *      steady·弱庄 现行形状拦、其余类型只展示 / 两臂同命中的链序 / 与 rise_leg_absent 的区别 / 替换式·叠加式·差集可撤 / 结构锁 / 案源帧回归 / 版本与源码锁）
  *
  * 用法：node scripts/_test_fp_arm_add_mix.cjs
  */
@@ -265,9 +267,9 @@ console.log('E. 结构锁 + 版本');
             assert.ok(n === 0 || n === codes.length, `混合门 ${id}: ${codes.join(',')}`);
         }
     });
-    check('E2 显式激活臂集含现行七臂；FP 版本 FP62', () => {
-        for (const c of ['wash_wallet_cluster', 'split_buy_mid', 'gap_split_shape', 'late_reheat', 'crowd_buy_in', 'rise_leg_absent']) assert.ok(FP.ACTIVATION_ONLY_ARM_CODES.has(c), c);
-        assert.strictEqual(FP.FACTOR_PREBUY_VERSION, 'FP62');
+    check('E2 显式激活臂集含现行九臂；FP 版本 FP63', () => {
+        for (const c of ['wash_wallet_cluster', 'split_buy_mid', 'gap_split_shape', 'late_reheat', 'crowd_buy_in', 'rise_leg_absent', 'spike_end_entry', 'rise_leg_too_short', 'rise_leg_start_high']) assert.ok(FP.ACTIVATION_ONLY_ARM_CODES.has(c), c);
+        assert.strictEqual(FP.FACTOR_PREBUY_VERSION, 'FP63');
     });
 }
 
@@ -310,7 +312,7 @@ console.log('F. T289 spike_end_entry 买点是上涨腿的最后一跳（FP62，
         for (const id of ['steady_trend_climb', 'suspected_weak_zhuang']) {
             const p = PTR.POINT_TYPES.find((t) => t.id === id).policy;
             assert.ok(!p.factorCheckArmActivate.includes('spike_end_entry'), `${id} 不得激活 spike_end_entry`);
-            assert.deepStrictEqual(p.factorCheckArmActivate, ['wash_wallet_cluster', 'fam_holding_thin', 'fam_holding_dumping', 'holder_trend_loss', 'bundle_extreme', 'split_buy_mid', 'gap_split_shape', 'late_reheat', 'crowd_buy_in'], `${id} allow 清单须与 PT111 逐字相同`);
+            assert.deepStrictEqual(p.factorCheckArmActivate, ['wash_wallet_cluster', 'fam_holding_thin', 'fam_holding_dumping', 'holder_trend_loss', 'bundle_extreme', 'split_buy_mid', 'gap_split_shape', 'late_reheat', 'crowd_buy_in', 'rise_leg_too_short', 'rise_leg_start_high'], `${id} allow 清单须与 PT113 逐字相同（PT112 清单 + T292 两臂；不含 spike_end_entry）`);
             const r = FP.evaluateFactorPreBuy(clean(), { ...engineOpts(p), trendFactors: SPIKE });
             assert.deepStrictEqual([r.pass, r.reason, ...triple(r, 'spike_end_entry')], [true, null, true, false, false], id);
         }
@@ -361,8 +363,8 @@ console.log('F. T289 spike_end_entry 买点是上涨腿的最后一跳（FP62，
         const b = FP.evaluateFactorPreBuy(clean(), { armAdd: ['spike_end_entry'], trendFactors: { riseLegSec: 20, riseLegAmplPct: 12, riseConcentrationPct: 30, riseLegTailJumpSharePct: 100 } });
         assert.deepStrictEqual([b.pass, b.reason, ...triple(b, 'spike_end_entry')], [false, 'spike_end_entry', true, true, true]);
     });
-    check('F8 版本与源码锁：注册表 PT112；unfired policy 全文；版本注记含 T289；注册表源码里激活串只出现一次（steady / 弱庄 的替换式清单一字未动）', () => {
-        assert.strictEqual(PTR.POINT_TYPE_VERSION, 'PT112');
+    check('F8 版本与源码锁：注册表 PT113；unfired policy 全文；版本注记含 T289；注册表源码里激活串只出现一次（steady / 弱庄 的替换式清单不含本臂）', () => {
+        assert.strictEqual(PTR.POINT_TYPE_VERSION, 'PT113');
         assert.deepStrictEqual(PTR.POINT_TYPES.find((t) => t.id === 'unfired_low_activity').policy,
             { factorCheckArmExempt: ['act_low'], factorCheckArmActivate: ['crowd_buy_in', 'rise_leg_absent', 'spike_end_entry'] });
         const src = fs.readFileSync(path.join(ROOT, 'src', 'market-analysis', 'point-type-router.js'), 'utf8');
@@ -377,5 +379,162 @@ console.log('F. T289 spike_end_entry 买点是上涨腿的最后一跳（FP62，
     });
 }
 
-console.log(`\nT286 因子门差集×激活同类型修复+叠加式显式激活 & T289 买点最后一跳臂单测：${passed} 通过，${failed} 失败`);
+console.log('G. T292 持续上涨「高而短的上涨腿」两条显式激活臂（FP63 / PT113，2026-12-02 用户裁定「那就把『腿龄 <30s，不分起点』干掉，以及把腿高度超过 30% 干掉」→ rise_leg_too_short / rise_leg_start_high 仅 steady / 弱庄 激活〔替换式〕）');
+{
+    const SHORT = { riseLegSec: 24, riseLegAmplPct: 16, riseLegStartVsFirstPct: 5 };    // 腿龄 <30s（起点不高）
+    const HIGH = { riseLegSec: 111, riseLegAmplPct: 15, riseLegStartVsFirstPct: 32 };    // 腿起点 >+30%（腿龄足）
+    const BOTH = { riseLegSec: 24, riseLegAmplPct: 16, riseLegStartVsFirstPct: 47 };     // 两臂同命中（마찌 形状）
+    const LONG = { riseLegSec: 89, riseLegAmplPct: 31, riseLegStartVsFirstPct: 1 };      // 两臂都不命中
+    const steadyPolicy = PTR.POINT_TYPES.find((t) => t.id === 'steady_trend_climb').policy;
+    const weakPolicy = PTR.POINT_TYPES.find((t) => t.id === 'suspected_weak_zhuang').policy;
+    const STEADY = engineOpts(steadyPolicy);
+    const UNFIRED_NOW = engineOpts(PTR.POINT_TYPES.find((t) => t.id === 'unfired_low_activity').policy);
+    const STEADY_ALLOW = ['wash_wallet_cluster', 'fam_holding_thin', 'fam_holding_dumping', 'holder_trend_loss', 'bundle_extreme', 'split_buy_mid', 'gap_split_shape', 'late_reheat', 'crowd_buy_in', 'rise_leg_too_short', 'rise_leg_start_high'];
+    check('G1 判据真值表：腿龄线=30 严格小于（29.99 / 15 / 0 命中，30 不命中）；起点线=30 严格大于（30.01 / 30.29 命中，30 / 29.96 / 负值不命中）；null / undefined / NaN / 字符串 / Infinity → 不命中且值如实 null（因子表缺席 fail-open）', () => {
+        assert.strictEqual(FP.RISE_LEG_TOO_SHORT_SEC, 30);
+        assert.strictEqual(FP.RISE_LEG_START_HIGH_PCT, 30);
+        const s = (v) => FP.armRiseLegTooShort({ riseLegSec: v });
+        assert.deepStrictEqual([s(29.99).hit, s(15).hit, s(0).hit, s(30).hit, s(89).hit], [true, true, true, false, false]);
+        assert.strictEqual(s(24.2).riseLegSec, 24.2);
+        for (const v of [null, undefined, NaN, '24', Infinity]) { assert.strictEqual(s(v).hit, false, String(v)); assert.strictEqual(s(v).riseLegSec, null, String(v)); }
+        assert.strictEqual(FP.armRiseLegTooShort(null).hit, false, '因子表缺席');
+        const h = (v) => FP.armRiseLegStartHigh({ riseLegStartVsFirstPct: v });
+        assert.deepStrictEqual([h(30.01).hit, h(30.29).hit, h(46.82).hit, h(30).hit, h(29.96).hit, h(-13.63).hit], [true, true, true, false, false, false]);
+        assert.strictEqual(h(31.8).startVsFirstPct, 31.8);
+        for (const v of [null, undefined, NaN, '32', Infinity]) { assert.strictEqual(h(v).hit, false, String(v)); assert.strictEqual(h(v).startVsFirstPct, null, String(v)); }
+        assert.strictEqual(FP.armRiseLegStartHigh(null).hit, false, '因子表缺席');
+    });
+    check('G2 ★激活面=steady + 弱庄（注册表激活方恰为这两个）；全臂链（无 policy）只展示——hit=true / activated=false / blocked=false', () => {
+        for (const code of ['rise_leg_too_short', 'rise_leg_start_high']) {
+            const act = PTR.POINT_TYPES.filter((t) => ((t.policy || {}).factorCheckArmActivate || []).includes(code)).map((t) => t.id).sort();
+            assert.deepStrictEqual(act, ['steady_trend_climb', 'suspected_weak_zhuang'], `${code} 激活方必须恰为 steady / 弱庄`);
+        }
+        const a = FP.evaluateFactorPreBuy(clean(), { trendFactors: BOTH });
+        assert.deepStrictEqual([a.pass, a.reason, ...triple(a, 'rise_leg_too_short'), ...triple(a, 'rise_leg_start_high')], [true, null, true, false, false, true, false, false]);
+        assert.ok(a.rawHits.includes('rise_leg_too_short') && a.rawHits.includes('rise_leg_start_high'), '原始命中码留痕（研究用）');
+        assert.deepStrictEqual(a.arms, []);
+    });
+    check('G2b ★★ steady 现行形状（注册表 PT113 policy 经引擎分派）命中 → 拦：腿龄 <30s → reason=rise_leg_too_short；起点 >30% → reason=rise_leg_start_high；三元组全真、不变式成立（事故现场反证：把注册表里的激活撤掉=本条失败）；腿龄足且起点不高 / 键缺席不拦', () => {
+        assert.deepStrictEqual(STEADY, { armAllow: STEADY_ALLOW }, '引擎分派形状（替换式 armAllow）');
+        const s = FP.evaluateFactorPreBuy(clean(), { ...STEADY, trendFactors: SHORT });
+        assert.deepStrictEqual([s.pass, s.reason, ...triple(s, 'rise_leg_too_short')], [false, 'rise_leg_too_short', true, true, true]);
+        assert.deepStrictEqual(triple(s, 'rise_leg_start_high'), [false, true, false], '起点臂：已激活但本帧未命中');
+        assert.deepStrictEqual(s.arms, ['rise_leg_too_short']);
+        assert.ok(inv(s));
+        const h = FP.evaluateFactorPreBuy(clean(), { ...STEADY, trendFactors: HIGH });
+        assert.deepStrictEqual([h.pass, h.reason, ...triple(h, 'rise_leg_start_high')], [false, 'rise_leg_start_high', true, true, true]);
+        assert.deepStrictEqual(triple(h, 'rise_leg_too_short'), [false, true, false]);
+        assert.deepStrictEqual(h.arms, ['rise_leg_start_high']);
+        assert.ok(inv(h));
+        const n = FP.evaluateFactorPreBuy(clean(), { ...STEADY, trendFactors: LONG });
+        assert.deepStrictEqual([n.pass, ...triple(n, 'rise_leg_too_short'), ...triple(n, 'rise_leg_start_high')], [true, false, true, false, false, true, false]);
+        const z = FP.evaluateFactorPreBuy(clean(), { ...STEADY, trendFactors: {} });
+        assert.deepStrictEqual([z.pass, ...triple(z, 'rise_leg_too_short'), ...triple(z, 'rise_leg_start_high')], [true, false, true, false, false, true, false]);
+    });
+    check('G2c 弱庄 policy 与 steady 逐字相同（弱庄=steady 子集形状）→ 同样拦；其判据 launchPullbackN==0 使两臂结构性不命中（三窗 61 张 0 命中）', () => {
+        assert.deepStrictEqual(weakPolicy, steadyPolicy);
+        assert.deepStrictEqual(engineOpts(weakPolicy), { armAllow: STEADY_ALLOW });
+        const r = FP.evaluateFactorPreBuy(clean(), { ...engineOpts(weakPolicy), trendFactors: SHORT });
+        assert.deepStrictEqual([r.pass, r.reason, ...triple(r, 'rise_leg_too_short')], [false, 'rise_leg_too_short', true, true, true]);
+        // 弱庄形状帧：发行以来无回调 → 当前腿起点≈首价、腿龄≈票龄（≥60s）→ 两臂都不命中
+        const w = FP.evaluateFactorPreBuy(clean(), { ...engineOpts(weakPolicy), trendFactors: { riseLegSec: 128, riseLegStartVsFirstPct: 0.02, launchPullbackN: 0 } });
+        assert.deepStrictEqual([w.pass, ...triple(w, 'rise_leg_too_short'), ...triple(w, 'rise_leg_start_high')], [true, false, true, false, false, true, false]);
+    });
+    check('G3 两臂同命中（起点高且腿短，如 마찌 24.2s / +46.82%）→ 链序 rise_leg_too_short 领拒因（腿龄证据更强）、两门行皆 blocked、arms 两码、不变式成立', () => {
+        const r = FP.evaluateFactorPreBuy(clean(), { ...STEADY, trendFactors: BOTH });
+        assert.deepStrictEqual([r.pass, r.reason, r.arms], [false, 'rise_leg_too_short', ['rise_leg_too_short', 'rise_leg_start_high']]);
+        assert.deepStrictEqual([...triple(r, 'rise_leg_too_short'), ...triple(r, 'rise_leg_start_high')], [true, true, true, true, true, true]);
+        assert.ok(inv(r));
+    });
+    check('G4 ★与 rise_leg_absent（FP60，仅 unfired 激活）的区别：riseLegSec=0 ∧ fallLegSec>0（买点在下跌腿里）在 steady 现行形状下——rise_leg_absent 只展示（未激活），rise_leg_too_short 三元组全真领拒（三窗 4 张 riseLegSec=0 的持续上涨票 0 胜 Σ −0.15 B）；unfired 现行形状下同一帧仍由 rise_leg_absent 领拒、rise_leg_too_short 只展示', () => {
+        const r = FP.evaluateFactorPreBuy(clean(), { ...STEADY, trendFactors: RISE });
+        assert.deepStrictEqual([r.pass, r.reason, ...triple(r, 'rise_leg_absent'), ...triple(r, 'rise_leg_too_short')], [false, 'rise_leg_too_short', true, false, false, true, true, true]);
+        assert.strictEqual(FP.gateActivated('rise_leg_absent', null, new Set(['act_low']), STEADY.armAllow), false, 'steady allow 不含 rise_leg_absent');
+        const u = FP.evaluateFactorPreBuy(clean(), { ...UNFIRED_NOW, trendFactors: RISE });
+        assert.deepStrictEqual([u.pass, u.reason, ...triple(u, 'rise_leg_too_short')], [false, 'rise_leg_absent', true, false, false]);
+    });
+    check('G5 ★其余类型不激活（用户裁定只针对持续上涨）：逐类型扫描——腿龄 <30s / 起点 >30% 帧命中时拦的恰为 steady / 弱庄（unfired 现行形状下短腿是常态：三窗 23 张 48% 胜 +0.0973 B；信念坑 9 张全是 7 秒腿 78% 胜）', () => {
+        for (const tf of [SHORT, HIGH, BOTH]) {
+            const blockers = [];
+            for (const t of PTR.POINT_TYPES) {
+                const r = FP.evaluateFactorPreBuy(clean(), { ...engineOpts(t.policy || {}), trendFactors: tf });
+                if (r.gates.some((g) => g.blocked)) blockers.push(t.id);
+                assert.ok(inv(r), `${t.id} 不变式破坏`);
+            }
+            assert.deepStrictEqual(blockers.sort(), ['steady_trend_climb', 'suspected_weak_zhuang'], JSON.stringify(tf));
+        }
+        const u = FP.evaluateFactorPreBuy(clean(), { ...UNFIRED_NOW, trendFactors: SHORT });
+        assert.deepStrictEqual([u.pass, u.reason, ...triple(u, 'rise_leg_too_short')], [true, null, true, false, false]);
+    });
+    check('G6 替换式 armAllow / 叠加式 armAdd / 差集可撤：armAllow 只列 rise_leg_start_high → 起点臂拦；全臂链类型 armAdd 含两臂 → 拦；armExempt 撤掉 → 命中也只展示；gateActivated 直调各臂独立', () => {
+        const a = FP.evaluateFactorPreBuy(clean(), { armAllow: ['rise_leg_start_high'], trendFactors: BOTH });
+        assert.deepStrictEqual([a.pass, a.reason, ...triple(a, 'rise_leg_too_short'), ...triple(a, 'rise_leg_start_high')], [false, 'rise_leg_start_high', true, false, false, true, true, true]);
+        const b = FP.evaluateFactorPreBuy(clean(), { armExempt: ['act_low'], armAdd: ['crowd_buy_in', 'rise_leg_too_short', 'rise_leg_start_high'], trendFactors: SHORT });
+        assert.deepStrictEqual([b.pass, b.reason, ...triple(b, 'rise_leg_too_short')], [false, 'rise_leg_too_short', true, true, true]);
+        const c = FP.evaluateFactorPreBuy(clean(), { armExempt: ['act_low', 'rise_leg_too_short'], armAdd: ['rise_leg_too_short', 'rise_leg_start_high'], trendFactors: SHORT });
+        assert.deepStrictEqual([c.pass, c.reason, ...triple(c, 'rise_leg_too_short')], [true, null, true, false, false]);
+        const ex = new Set(['act_low']);
+        assert.strictEqual(FP.gateActivated('rise_leg_too_short', null, ex, null), false, '无 allow/add=不激活');
+        assert.strictEqual(FP.gateActivated('rise_leg_too_short', null, ex, ['crowd_buy_in']), false, '替换式清单未列=不激活');
+        assert.strictEqual(FP.gateActivated('rise_leg_too_short', null, ex, ['crowd_buy_in', 'rise_leg_too_short']), true, '替换式激活');
+        assert.strictEqual(FP.gateActivated('rise_leg_start_high', null, ex, ['crowd_buy_in', 'rise_leg_too_short']), false, '各臂独立');
+        assert.strictEqual(FP.gateActivated('rise_leg_too_short', null, new Set(['rise_leg_too_short']), ['rise_leg_too_short']), false, '差集撤掉激活臂');
+    });
+    check('G7 结构锁：显式激活臂集 / 门键 / 类别=entry / 信号页镜像 / 门行文案带线值与读数 / 门行顺序（不足 30 秒在起点过高之前）', () => {
+        for (const code of ['rise_leg_too_short', 'rise_leg_start_high']) {
+            assert.ok(FP.ACTIVATION_ONLY_ARM_CODES.has(code), code);
+            assert.deepStrictEqual(FP.GATE_ARM_CODES[code], [code]);
+            assert.strictEqual(FP.factorGateCategory(code), 'entry');
+        }
+        const js = fs.readFileSync(path.join(ROOT, 'src', 'web', 'static', 'js', 'experiment_signals.js'), 'utf8');
+        assert.ok(/\n\s*rise_leg_too_short: 'entry',/.test(js) && /\n\s*rise_leg_start_high: 'entry',/.test(js), '信号页镜像缺两臂');
+        const r = FP.evaluateFactorPreBuy(clean(), { trendFactors: BOTH });
+        const gs = row(r, 'rise_leg_too_short'); const gh = row(r, 'rise_leg_start_high');
+        assert.ok(gs.label.includes('上涨腿不足 30 秒') && gs.line.includes('riseLegSec<30') && String(gs.value).includes('24') && gs.category === 'entry', JSON.stringify(gs).slice(0, 240));
+        assert.ok(gh.label.includes('上涨腿起点过高') && gh.line.includes('riseLegStartVsFirstPct>30') && String(gh.value).includes('47') && gh.category === 'entry', JSON.stringify(gh).slice(0, 240));
+        const ids = r.gates.map((g) => g.id);
+        assert.ok(ids.indexOf('rise_leg_too_short') < ids.indexOf('rise_leg_start_high'), '门行顺序');
+        const g0 = FP.evaluateFactorPreBuy(clean(), { trendFactors: {} });
+        assert.deepStrictEqual([row(g0, 'rise_leg_too_short').hit, row(g0, 'rise_leg_start_high').hit, String(row(g0, 'rise_leg_too_short').value), String(row(g0, 'rise_leg_start_high').value)], [false, false, '腿龄-', '腿起点较首价-'], '键缺席 → 不命中、读数如实「-」');
+    });
+    check('G8 ★案源帧回归（三窗 v88 持续上涨成交票 fire 帧两键转写；steady 现行形状）：腿龄 <30s 27 张 / 起点 >30% 17 张里的代表票——拦谁、不拦谁逐票对账', () => {
+        const run = (legSec, svf) => { const r = FP.evaluateFactorPreBuy(clean(), { ...STEADY, trendFactors: { riseLegSec: legSec, riseLegStartVsFirstPct: svf, riseLegAmplPct: 15 } }); return r.pass ? 'pass' : r.reason; };
+        // 拦
+        assert.strictEqual(run(15.2, 30.29), 'rise_leg_too_short', '重生 0x0c654269…7777（两臂同命中，腿龄领拒）');
+        assert.strictEqual(run(24.2, 46.82), 'rise_leg_too_short', '마찌 0x176c64a2…7777');
+        assert.strictEqual(run(20.2, 41.33), 'rise_leg_too_short', 'NP 0x68430dc7…7777');
+        assert.strictEqual(run(21.2, 37.66), 'rise_leg_too_short', 'Anus 0xb60c21ac…7777');
+        assert.strictEqual(run(18.2, 37.39), 'rise_leg_too_short', '빵쏭 0x160328bd…7777');
+        assert.strictEqual(run(23.2, 36.07), 'rise_leg_too_short', 'SA 0x14840615…7777');
+        assert.strictEqual(run(20.2, 13.47), 'rise_leg_too_short', 'TEMIR 0xf098d388…7777（已知代价 +79.1%）');
+        assert.strictEqual(run(111.2, 31.8), 'rise_leg_start_high', '페비콘 0xd73e07b5…7777（已知代价 +205.1%）');
+        assert.strictEqual(run(37.2, 31.02), 'rise_leg_start_high', '.ai 0xe63adf2d…7777（已知代价 +60.7%）');
+        assert.strictEqual(run(43.2, 39.16), 'rise_leg_start_high', '莫伊诺克 0xcd08a01c…7777');
+        assert.strictEqual(run(34.2, 34.46), 'rise_leg_start_high', '中国功夫 0xe5cd2dcb…7777（已知代价 +18.3%）');
+        // 不拦
+        assert.strictEqual(run(40.2, 19.89), 'pass', 'Moonbix 0xdf4059f6…7777（用户点名的「高而短」案源：40.2s / +19.89% 在 30s 线与 30% 线之外——知情边界，30~45s ∧ +15~20% 档 7 张 3 胜 Σ +0.32 B 不动）');
+        assert.strictEqual(run(30.2, -13.63), 'pass', '大脸妹 0xd136aa91…7777（恰在线外 30.2s）');
+        assert.strictEqual(run(30.2, -6.71), 'pass', 'Cashless 0xfd571fd6…7777（恰在线外 30.2s）');
+        assert.strictEqual(run(57.2, 29.96), 'pass', '宝宝咪 0xb2ada41a…7777（恰在线外 +29.96%）');
+        assert.strictEqual(run(38.2, 8.6), 'pass', '김현식 0x16d66818…7777（+558.4% 大赢保留）');
+        assert.strictEqual(run(43.2, 15.22), 'pass', '折叠桌 0x9f2b8080…7777（+159.1% 大赢保留）');
+    });
+    check('G9 版本与源码锁：注册表 PT113；steady / 弱庄 policy 全文且逐字相同；版本注记含 T292（PT113 / FP63）；注册表源码里两臂码各恰出现 2 次（steady + 弱庄）；因子门源码=两臂函数 / 线值 30 / onlyHits 与 buildFactorGates 接线', () => {
+        assert.strictEqual(FP.FACTOR_PREBUY_VERSION, 'FP63');
+        assert.strictEqual(PTR.POINT_TYPE_VERSION, 'PT113');
+        assert.deepStrictEqual(steadyPolicy, { factorCheckArms: 'skip', factorCheckArmActivate: STEADY_ALLOW, actFront: 'pass', cheatCheck: 'skip', buyPoint: 'stuffingOnly' });
+        assert.deepStrictEqual(weakPolicy, steadyPolicy, '弱庄 policy 同 steady');
+        const rsrc = fs.readFileSync(path.join(ROOT, 'src', 'market-analysis', 'point-type-router.js'), 'utf8');
+        assert.ok(/\/\/ PT113=T292 持续上涨「高而短的上涨腿」两条显式激活臂/.test(rsrc), '缺 PT113 版本注记');
+        for (const code of ['rise_leg_too_short', 'rise_leg_start_high']) assert.strictEqual((rsrc.match(new RegExp(`'${code}'`, 'g')) || []).length, 2, `注册表源码里 '${code}' 应恰出现 2 次`);
+        const fsrc = fs.readFileSync(path.join(ROOT, 'src', 'market-analysis', 'factor-pre-buy-check.js'), 'utf8');
+        assert.ok(/\/\/ FP63=T292 持续上涨「高而短的上涨腿」两条显式激活臂/.test(fsrc), '缺 FP63 版本注记');
+        assert.ok(fsrc.includes('function armRiseLegTooShort(tf)') && fsrc.includes('function armRiseLegStartHigh(tf)'), '臂函数');
+        assert.ok(fsrc.includes('const RISE_LEG_TOO_SHORT_SEC = 30;') && fsrc.includes('const RISE_LEG_START_HIGH_PCT = 30;'), '线值单一真相源');
+        assert.ok(fsrc.includes('...spikeEndEntryCode, ...riseLegTooShortCode, ...riseLegStartHighCode];'), 'onlyHits 接线（腿龄在前=领拒因）');
+        assert.ok(fsrc.includes('spikeEndEntry, riseLegTooShort, riseLegStartHigh, holderTrendLoss, bundleExtreme,'), 'buildFactorGates 接线');
+    });
+}
+
+console.log(`\nT286 因子门差集×激活同类型修复+叠加式显式激活 & T289 买点最后一跳臂 & T292 持续上涨高而短两臂单测：${passed} 通过，${failed} 失败`);
 process.exit(failed ? 1 : 0);

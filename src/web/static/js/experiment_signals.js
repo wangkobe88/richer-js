@@ -168,6 +168,9 @@ const FACTOR_GATE_CATEGORY_BY_ID = {
   crowd_buy_in: 'participation',
   rise_leg_absent: 'entry',
   spike_end_entry: 'entry',
+  // T292 上涨腿不足 30 秒 / 上涨腿起点过高（显式激活臂，仅持续上涨 / 弱庄激活）
+  rise_leg_too_short: 'entry',
+  rise_leg_start_high: 'entry',
   tail_dip_knife: 'entry', malicious_dump: 'entry', crash_numeric: 'entry', crash_form: 'entry',
   // T259b 空窗分界形状（2026-11-29）
   gap_split: 'entry',
