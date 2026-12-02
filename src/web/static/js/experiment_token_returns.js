@@ -53,7 +53,9 @@ const POINT_TYPE_SHORT = {
   slow_develop_early:       '缓慢发育',
   market_maker_rhythm_pit:  '做市节奏',
   // T244 活跃度三类型（2026-11-26；注册表每个类型都要有短名——本表与注册表对锁）
-  activity_high:            '高活跃',
+  // T287（2026-12-02）：activity_high 改名 high_activity_pullback_low「高活跃度票持续交易中的回调低点」——短名跟着换
+  //   （旧 id 的历史信号行不在本表，按既有规则直接显示信号自带 label）
+  high_activity_pullback_low: '高活回调',
   activity_mid:             '中活跃',
   activity_burst:           '突发涌入',
   // T272 低活跃度类型（2026-12-01；原 normal 兜底里的低活跃面立成明确类型）

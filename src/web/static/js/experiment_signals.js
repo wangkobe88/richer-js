@@ -6373,6 +6373,7 @@ class ExperimentSignals {
   _fmtFactorVal(v) {
     const n = Number(v);
     if (!Number.isFinite(n)) return String(v);
+    if (n === 0) return '0'; // T287：精确零不再渲染成 0.000e+0（回调中子句 riseLegSec == 0 是类型定义，每张卡都会出现）
     return (Math.abs(n) >= 0.001 && Math.abs(n) < 100000) ? n.toFixed(2) : n.toExponential(3);
   }
 

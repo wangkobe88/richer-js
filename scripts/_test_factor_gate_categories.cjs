@@ -475,11 +475,15 @@ console.log('\nD. ⓪点位类型通路卡：判据表达式 + 逐子句因子 c
     && h1.includes('分类因子快照（14 键）') && h1.includes('⓪ 类型通路 🧭'));
 
   setReg(full);
-  const h2 = cardPt(ptMeta('activity_high', { actTotalBnb30s: 1.23, actTraders: 18, max5sRisePct: 21 }, { policy: {} }));
+  const h2 = cardPt(ptMeta('high_activity_pullback_low', { actTotalBnb30s: 1.23, actTraders: 18, max5sRisePct: 21, riseLegSec: 0, fallLegSec: 4.2 }, { policy: {} }));
   const seg2 = condSeg(h2);
-  ok('D2 活跃度类型（纯 AND 三子句，T273 起含非尖刺上界）：表达式 + 三枚绿 chip',
-    seg2.includes('actTotalBnb30s >= 0.99 AND actTraders >= 4 AND max5sRisePct <= 29.9') && seg2.includes(chip(GREEN, 'actTotalBnb30s = 1.23 >= 0.99 ✓'))
-    && seg2.includes(chip(GREEN, 'actTraders = 18.00 >= 4 ✓')) && seg2.includes(chip(GREEN, 'max5sRisePct = 21.00 <= 29.9 ✓')) && (seg2.match(/<code class="px-1\.5/g) || []).length === 3);
+  ok('D2 活跃度类型（纯 AND 五子句，T273 起含非尖刺上界、T287 起含回调中两子句）：表达式 + 五枚绿 chip',
+    seg2.includes('actTotalBnb30s >= 0.99 AND actTraders >= 4 AND max5sRisePct <= 29.9 AND riseLegSec == 0 AND fallLegSec > 0') && seg2.includes(chip(GREEN, 'actTotalBnb30s = 1.23 >= 0.99 ✓'))
+    && seg2.includes(chip(GREEN, 'actTraders = 18.00 >= 4 ✓')) && seg2.includes(chip(GREEN, 'max5sRisePct = 21.00 <= 29.9 ✓'))
+    && seg2.includes(chip(GREEN, 'riseLegSec = 0 == 0 ✓')) && seg2.includes(chip(GREEN, 'fallLegSec = 4.20 > 0 ✓')) && (seg2.match(/<code class="px-1\.5/g) || []).length === 5);
+  // T287 顺手修：精确零不再渲染成 0.000e+0（回调中子句 riseLegSec == 0 是类型定义，每张卡都会出现）；非零微小值仍走科学计数
+  ok('D2b 因子值格式化：0 → "0"（不再 0.000e+0）；1e-9 → 科学计数；18 → 18.00',
+    inst._fmtFactorVal(0) === '0' && inst._fmtFactorVal(-0) === '0' && inst._fmtFactorVal(1e-9) === '1.000e-9' && inst._fmtFactorVal(18) === '18.00');
 
   setReg(full);
   const h3 = cardPt(ptMeta('normal', {}));
@@ -596,7 +600,7 @@ console.log('\nD. ⓪点位类型通路卡：判据表达式 + 逐子句因子 c
     setReg(registryFrom([{ id: 't_red', label: '红样本', active: true, condition: 'a >= 1 AND b >= 5 AND (b >= 5 OR c IS NULL)' }]));
     const hr = condSeg(cardPt({ type: 't_red', label: '红样本', policy: {}, version: 'PT0', snapshot: { a: 1, b: 1, c: 0 } }));
     ok('D11c OR 组两臂皆假=真不满足：标红 ✗（无覆盖注明）+ 漂移注记在场',
-      hr.includes(chip(GREEN, 'a = 1.00 >= 1 ✓')) && hr.includes(chip(RED, 'b = 1.00 >= 5 ✗')) && hr.includes(chip(RED, 'c IS NULL ✗（实际 0.000e+0）'))
+      hr.includes(chip(GREEN, 'a = 1.00 >= 1 ✓')) && hr.includes(chip(RED, 'b = 1.00 >= 5 ✗')) && hr.includes(chip(RED, 'c IS NULL ✗（实际 0）'))
       && !hr.includes(OR_NOTE) && !hr.includes(DIM) && hr.includes(`≠ 信号分类版 PT0`));
     // 解析失败分支：表达式照常展示，chips 退回逐子句平铺着色（=买入条件配置同款），console.warn 一声
     setReg(registryFrom([{ id: 't_pf', label: '解析失败样本', active: true, condition: 'a >= 1 AND (b >= 3 OR c IS NULL) AND platform != \'flap\'' }]));
@@ -619,9 +623,9 @@ console.log('\nD. ⓪点位类型通路卡：判据表达式 + 逐子句因子 c
     check('D12b IS NULL 臂为假照标红；布尔 true 值按 Number 口径比较',
       inst._renderConditionFactorChips('(gmgnProfiledBuyerPct <= 80 OR gmgnProfiledBuyerPct IS NULL) AND chg5Pct >= -10 AND anchorTickIsBuy == 1', { trendFactors: { gmgnProfiledBuyerPct: 37.14, chg5Pct: 36.46, anchorTickIsBuy: true } }),
       H(chip(G, 'gmgnProfiledBuyerPct = 37.14 <= 80 ✓'), chip(G, 'chg5Pct = 36.46 >= -10 ✓'), chip(G, 'anchorTickIsBuy = 1.00 == 1 ✓'), chip(R, 'gmgnProfiledBuyerPct IS NULL ✗（实际 37.14）')));
-    check('D12c tokenAgeSec age×60 推导 / 缺键灰「无快照」/ 0 值科学计数',
+    check('D12c tokenAgeSec age×60 推导 / 缺键灰「无快照」/ 0 值显 0（T287 起不再 0.000e+0）',
       inst._renderConditionFactorChips('tokenAgeSec >= 160 AND buyVolumeBnb >= 4 AND cheatCrewBuyBnb == 0 AND famousCopyWalletCircPct > 0', { trendFactors: { age: 6.2, cheatCrewBuyBnb: 0 } }),
-      H(chip(G, 'tokenAgeSec ≈ 372.00 >= 160 ✓（age×60 推导）'), chip(GRAY, 'buyVolumeBnb = 无快照(历史信号)'), chip(G, 'cheatCrewBuyBnb = 0.000e+0 == 0 ✓'), chip(GRAY, 'famousCopyWalletCircPct = 无快照(历史信号)')));
+      H(chip(G, 'tokenAgeSec ≈ 372.00 >= 160 ✓（age×60 推导）'), chip(GRAY, 'buyVolumeBnb = 无快照(历史信号)'), chip(G, 'cheatCrewBuyBnb = 0 == 0 ✓'), chip(GRAY, 'famousCopyWalletCircPct = 无快照(历史信号)')));
     check('D12d null 值=红底「null(未触发/未就绪)」',
       inst._renderConditionFactorChips('a >= 1 AND b IS NOT NULL', { trendFactors: { a: null } }),
       H(chip('bg-red-50 text-red-700 border border-red-200', 'a = null(未触发/未就绪)'), chip(GRAY, 'b = 无快照(历史信号)')));

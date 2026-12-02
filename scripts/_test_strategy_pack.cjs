@@ -411,9 +411,10 @@ async function testE() {
         check('E1c 买腿全组装（3 条）且包缓存数组不被改写',
             out.buyStrategies.length === 3 && self._strategyDefinition.buyLegs.length === 3
             && out.sellStrategies === self._strategyDefinition.sellLegs);
-        check('E1d 审计 strategyResolved.pointTypes：source=registry / 未激活=stall_reignition_reentry,famous_participation_pit,slow_develop_early,activity_high,activity_mid,activity_burst（PT72/T275/T279）/ 无停用腿',
+        check('E1d 审计 strategyResolved.pointTypes：source=registry / 未激活=stall_reignition_reentry,famous_participation_pit,slow_develop_early,activity_mid,activity_burst（PT72/T275/T279；高活跃度 T287 起重新激活=改名 high_activity_pullback_low）/ 无停用腿',
             self._strategyResolved.pointTypes.source === 'registry'
-            && self._strategyResolved.pointTypes.inactive.join(',') === 'stall_reignition_reentry,famous_participation_pit,slow_develop_early,activity_high,activity_mid,activity_burst'
+            && self._strategyResolved.pointTypes.inactive.join(',') === 'stall_reignition_reentry,famous_participation_pit,slow_develop_early,activity_mid,activity_burst'
+            && self._strategyResolved.pointTypes.active.includes('high_activity_pullback_low')
             && self._strategyResolved.pointTypes.disabledLegs.length === 0
             && self._strategyResolved.pointTypes.active[0] !== 'normal'
             && self._strategyResolved.pointTypes.active[self._strategyResolved.pointTypes.active.length - 1] === 'normal');

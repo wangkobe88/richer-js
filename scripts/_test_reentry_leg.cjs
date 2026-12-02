@@ -53,7 +53,7 @@ console.log('A. 注册表条目与激活表');
     check('A1 类型在场、排位=阶梯首位（启用时首匹配认领）、版本 PT98', () => {
         assert.ok(t, '类型缺失');
         assert.strictEqual(R.POINT_TYPES[0].id, T);
-        assert.strictEqual(R.POINT_TYPE_VERSION, 'PT108');
+        assert.strictEqual(R.POINT_TYPE_VERSION, 'PT109'); // PT109=T287 高活跃度重新激活并改名 high_activity_pullback_low
         assert.strictEqual(R.POINT_TYPES[R.POINT_TYPES.length - 1].id, 'normal', 'normal 仍须末位');
     });
     check('A2 ★active:false（用户裁定「先把代码落了，但是先不激活」）——缺省有效激活表=未激活', () => {
@@ -68,7 +68,7 @@ console.log('A. 注册表条目与激活表');
     check('A4 注册表自校验过 FA 真键集；实验级覆盖显式启用后有效表=true（未列类型保持注册表缺省）', () => {
         R.assertPointTypesValid(FA_KEYS);
         assert.strictEqual(ON[T], true);
-        assert.strictEqual(ON.activity_high, false, '未列出的类型保持注册表缺省');
+        assert.strictEqual(ON.high_activity_pullback_low, true, '未列出的类型保持注册表缺省（T287 起高活跃度回调低点缺省激活）');
         assert.strictEqual(ON.normal, true);
     });
 }
@@ -84,7 +84,7 @@ console.log('B. 分类真值表');
         assert.strictEqual(r.type, T);
         assert.strictEqual(r.label, R.POINT_TYPES[0].label);
         assert.deepStrictEqual(r.policy, POLICY);
-        assert.strictEqual(r.version, 'PT108');
+        assert.strictEqual(r.version, 'PT109');
         for (const k of ['boughtByPointType', 'quietSpanMs', 'quietSurgeSec', 'anchor15sMaxBuyBnb', 'anchorTickIsBuy']) {
             assert.ok(Object.prototype.hasOwnProperty.call(r.snapshot, k), `快照缺 ${k}`);
         }
