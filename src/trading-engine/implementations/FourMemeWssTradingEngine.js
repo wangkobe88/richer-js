@@ -3940,10 +3940,11 @@ class FourMemeWssTradingEngine extends AbstractTradingEngine {
         this._tokenPool.recordStrategyExecution(token.token, token.chain, strategy.id);
         this._sellConfirmDebouncer.clear(tokenAddress);
 
-        // 纠正过错式买入（2026-12-02）：锁存最近一次策略卖出腿 kind（覆盖写）——回补腿
-        // 按 lastExitKind 区分「止损后回补」vs「断流后回补」；引擎级止损/毕业卖构造的
-        // 等价 strategy 无 condition → classifyExitKind 归 'other'（不触发纠错回补）
-        this._factorAggregator.markLastExitKind(tokenAddress, classifyExitKind(strategy));
+        // 纠正过错式买入（2026-12-02）：锁存最近一次策略卖出腿 kind（覆盖写）+ 卖出时刻
+        // （secSinceLastExit 现算原料）——回补腿按 lastExitKind 区分「止损后回补」vs「断流后回补」；
+        // 引擎级止损/毕业卖构造的等价 strategy 无 condition → classifyExitKind 归 'other'（不触发纠错回补）
+        this._factorAggregator.markLastExitKind(tokenAddress, classifyExitKind(strategy),
+          signal.timestamp instanceof Date ? signal.timestamp.getTime() : Date.now());
 
         // 累亏闩锁记账：卖出成交 → 该 token 已平仓轮 profitPercent 累计（盈亏同记）。
         // signal.profitPercent 缺失时从 token.buyPrice 现算（双缺失才跳过记账）；

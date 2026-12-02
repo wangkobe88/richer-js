@@ -366,7 +366,7 @@ console.log('F. T289 spike_end_entry 买点是上涨腿的最后一跳（FP62，
         assert.deepStrictEqual([b.pass, b.reason, ...triple(b, 'spike_end_entry')], [false, 'spike_end_entry', true, true, true]);
     });
     check('F8 版本与源码锁：注册表 PT117；unfired policy 全文；版本注记含 T289；注册表源码里激活串只出现一次（steady / 弱庄 的替换式清单不含本臂）', () => {
-        assert.strictEqual(PTR.POINT_TYPE_VERSION, 'PT117');
+        assert.strictEqual(PTR.POINT_TYPE_VERSION, 'PT119');
         assert.deepStrictEqual(PTR.POINT_TYPES.find((t) => t.id === 'unfired_low_activity').policy,
             { factorCheckArmExempt: ['act_low'], factorCheckArmActivate: ['crowd_buy_in', 'rise_leg_absent', 'spike_end_entry'] });
         const src = fs.readFileSync(path.join(ROOT, 'src', 'market-analysis', 'point-type-router.js'), 'utf8');
@@ -523,7 +523,7 @@ console.log('G. T292 持续上涨「高而短的上涨腿」两条显式激活�
     });
     check('G9 版本与源码锁：注册表 PT115；steady / 弱庄 policy 全文且逐字相同；版本注记含 T292（PT113 / FP63；现行 PT115 / FP65=T294）；注册表源码里两臂码各恰出现 2 次（steady + 弱庄）；因子门源码=两臂函数 / 线值 30 / onlyHits 与 buildFactorGates 接线', () => {
         assert.strictEqual(FP.FACTOR_PREBUY_VERSION, 'FP66');
-        assert.strictEqual(PTR.POINT_TYPE_VERSION, 'PT117');
+        assert.strictEqual(PTR.POINT_TYPE_VERSION, 'PT119');
         assert.deepStrictEqual(steadyPolicy, { factorCheckArms: 'skip', factorCheckArmActivate: STEADY_ALLOW, actFront: 'pass', cheatCheck: 'skip', buyPoint: 'stuffingOnly' });
         assert.deepStrictEqual(weakPolicy, steadyPolicy, '弱庄 policy 同 steady');
         const rsrc = fs.readFileSync(path.join(ROOT, 'src', 'market-analysis', 'point-type-router.js'), 'utf8');
@@ -639,7 +639,7 @@ console.log('H. T293 最后一分钟涌入的买单大多是超小额臂 tiny_bu
     });
     check('H8 版本与源码锁：FP65 / 注册表 PT115；steady / 弱庄 policy 全文且逐字相同；版本注记含 T293（PT114 / FP64）与 T294（PT115 / FP65）；注册表源码里本臂码恰出现 2 次（steady + 弱庄）；因子门源码=臂函数 / 线值 5·75 / onlyHits 与 buildFactorGates 接线；FA 常量（窗 60s / 尘线 0.0029 / 小额线 0.049）', () => {
         assert.strictEqual(FP.FACTOR_PREBUY_VERSION, 'FP66');
-        assert.strictEqual(PTR.POINT_TYPE_VERSION, 'PT117');
+        assert.strictEqual(PTR.POINT_TYPE_VERSION, 'PT119');
         assert.deepStrictEqual(steadyPolicy, { factorCheckArms: 'skip', factorCheckArmActivate: STEADY_ALLOW, actFront: 'pass', cheatCheck: 'skip', buyPoint: 'stuffingOnly' });
         assert.deepStrictEqual(weakPolicy, steadyPolicy, '弱庄 policy 同 steady');
         const rsrc = fs.readFileSync(path.join(ROOT, 'src', 'market-analysis', 'point-type-router.js'), 'utf8');

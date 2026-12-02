@@ -41,9 +41,9 @@ function check(name, fn) {
 const DOWN = 'downtrend_recovery_reentry';
 const STALL = 'stall_recovery_reentry';
 const POLICY = { factorCheckArms: 'skip', actFront: 'pass', cheatCheck: 'skip', buyPoint: 'stuffingOnly' };
-const DOWN_TYPE_COND = 'boughtByPointType IS NOT NULL AND lastExitKind == \'downtrend\' AND riseLegSec >= 5 AND riseLegAmplPct >= 5';
-const STALL_TYPE_COND = 'boughtByPointType IS NOT NULL AND lastExitKind == \'stall\' AND quietSpanMs >= 60000 AND quietSurgeSec <= 30 '
-    + 'AND anchorTickIsBuy == 1 AND anchor15sMaxBuyBnb >= 0.05 AND riseLegSec >= 5 AND riseLegAmplPct >= 5';
+const DOWN_TYPE_COND = 'boughtByPointType IS NOT NULL AND lastExitKind == \'downtrend\' AND riseLegSec >= 5 AND riseLegAmplPct >= 5 AND secSinceLastExit <= 300';
+const STALL_TYPE_COND = 'boughtByPointType IS NOT NULL AND lastExitKind == \'stall\' '
+    + 'AND anchorTickIsBuy == 1 AND anchor15sMaxBuyBnb >= 0.05 AND riseLegSec >= 5 AND riseLegAmplPct >= 5 AND secSinceLastExit <= 300';
 
 console.log('A. classifyExitKind 纯函数（离场腿签名 → kind）');
 {
@@ -78,7 +78,7 @@ console.log('A. classifyExitKind 纯函数（离场腿签名 → kind）');
         });
 }
 
-console.log('B. markLastExitKind 锁存（覆盖写）');
+console.log('B. markLastExitKind 锁存（覆盖写）+ secSinceLastExit（卖出后秒数现算）');
 {
     const T0 = 1790802000000;
     const mkFA = () => {
@@ -86,31 +86,45 @@ console.log('B. markLastExitKind 锁存（覆盖写）');
         fa.registerToken('0xt', { createdAtMs: T0, totalSupply: 1e9, symbol: 'T', creatorAddress: null });
         return fa;
     };
-    check('B1 未卖出：lastExitKind=null（两臂都不触发）',
-        () => assert.strictEqual(mkFA().buildFactorMap('0xt', T0 + 1000).lastExitKind, null));
-    const fa1 = mkFA();
-    fa1.markLastExitKind('0xt', 'stall');
-    check('B2 写 stall → 发射 stall',
-        () => assert.strictEqual(fa1.buildFactorMap('0xt', T0 + 1000).lastExitKind, 'stall'));
-    check('B3 覆盖写：再写 downtrend → 发射 downtrend（取最后一次卖出腿=离场原因）',
+    check('B1 未卖出：lastExitKind=null、secSinceLastExit=null（两臂都不触发）',
         () => {
-            fa1.markLastExitKind('0xt', 'downtrend');
-            assert.strictEqual(fa1.buildFactorMap('0xt', T0 + 2000).lastExitKind, 'downtrend');
+            const f = mkFA().buildFactorMap('0xt', T0 + 1000);
+            assert.strictEqual(f.lastExitKind, null);
+            assert.strictEqual(f.secSinceLastExit, null);
+        });
+    const fa1 = mkFA();
+    fa1.markLastExitKind('0xt', 'stall', T0 + 100);
+    check('B2 写 stall(+atMs) → 发射 stall + secSinceLastExit=0.9（(now−atMs)/1000）',
+        () => {
+            const f = fa1.buildFactorMap('0xt', T0 + 1000);
+            assert.strictEqual(f.lastExitKind, 'stall');
+            assert.strictEqual(f.secSinceLastExit, 0.9);
+        });
+    check('B3 覆盖写：再写 downtrend(+atMs) → 发射 downtrend，secSinceLastExit 同步更新',
+        () => {
+            fa1.markLastExitKind('0xt', 'downtrend', T0 + 1500);
+            const f = fa1.buildFactorMap('0xt', T0 + 2000);
+            assert.strictEqual(f.lastExitKind, 'downtrend');
+            assert.strictEqual(f.secSinceLastExit, 0.5);
         });
     check('B4 非白名单 kind no-op 不写脏值；未知 token no-op 不 throw',
         () => {
             const fa2 = mkFA();
-            fa2.markLastExitKind('0xt', 'nope');
-            assert.strictEqual(fa2.buildFactorMap('0xt', T0 + 1000).lastExitKind, null);
-            assert.doesNotThrow(() => mkFA().markLastExitKind('0xnope', 'stall'));
+            fa2.markLastExitKind('0xt', 'nope', T0);
+            const f = fa2.buildFactorMap('0xt', T0 + 1000);
+            assert.strictEqual(f.lastExitKind, null);
+            assert.strictEqual(f.secSinceLastExit, null);
+            assert.doesNotThrow(() => mkFA().markLastExitKind('0xnope', 'stall', T0));
         });
-    check('B5 weak_zhuang / other 白名单也写（四类全覆盖）',
+    check('B5 weak_zhuang / other 白名单也写；atMs 缺失不覆盖时刻（secSinceLastExit 保持上一次）',
         () => {
             const fa3 = mkFA();
-            fa3.markLastExitKind('0xt', 'weak_zhuang');
+            fa3.markLastExitKind('0xt', 'weak_zhuang', T0 + 500);
             assert.strictEqual(fa3.buildFactorMap('0xt', T0 + 1000).lastExitKind, 'weak_zhuang');
-            fa3.markLastExitKind('0xt', 'other');
+            assert.strictEqual(fa3.buildFactorMap('0xt', T0 + 1000).secSinceLastExit, 0.5);
+            fa3.markLastExitKind('0xt', 'other');  // 无 atMs → 不覆盖时刻
             assert.strictEqual(fa3.buildFactorMap('0xt', T0 + 2000).lastExitKind, 'other');
+            assert.strictEqual(fa3.buildFactorMap('0xt', T0 + 2000).secSinceLastExit, 1.5);
         });
 }
 
@@ -147,7 +161,7 @@ console.log('D. 注册表两类型逐字锁');
             assert.strictEqual(s.active, false);
             assert.strictEqual(R.POINT_TYPES[0].id, DOWN);
             assert.strictEqual(R.POINT_TYPES[1].id, STALL);
-            assert.strictEqual(R.POINT_TYPE_VERSION, 'PT118');
+            assert.strictEqual(R.POINT_TYPE_VERSION, 'PT119');
         });
     check('D2 判据 / policy 逐字',
         () => {
@@ -180,7 +194,7 @@ console.log('E. 主包 P22/P23 腿形状锁');
                 assert.deepStrictEqual(l.signalGate, { maxTriggers: 1, recheckCondition: null, fpRetry: 0, bpPassLevels: ['good', 'neutral'] });
             }
         });
-    check('E2 腿条件=类型判据加严版（类型子句全在腿条件里）+ 五道门 + rebought 跨腿去重 + 票龄双边',
+    check('E2 腿条件=类型判据加严版（类型子句全在腿条件里）+ 无作弊式砸盘门 + rebought 跨腿去重 + 票龄双边（已去 athVs/vsL 两道门）',
         () => {
             for (const [l, typeCond] of [[p22, DOWN_TYPE_COND], [p23, STALL_TYPE_COND]]) {
                 const clauses = new Set(l.condition.split(' AND '));
@@ -189,11 +203,14 @@ console.log('E. 主包 P22/P23 腿形状锁');
                     assert.ok(clauses.has(c), `腿 ${l.priority} 缺类型子句 ${c}`);
                 }
                 assert.ok(clauses.has('rebought IS NULL'), `腿 ${l.priority} 缺 rebought 去重门`);
-                for (const c of ['currentVsLaunchPct <= 50', 'athVsFloorPct <= 120', 'max10sDropPct <= 30']) assert.ok(clauses.has(c), `腿 ${l.priority} 缺门 ${c}`);
+                for (const c of ['max10sDropPct <= 30']) assert.ok(clauses.has(c), `腿 ${l.priority} 缺门 ${c}`);
                 assert.ok(/\btokenAgeSec >= 15 AND tokenAgeSec <= 1200\b/.test(l.condition), `腿 ${l.priority} 票龄子句须双边`);
+                // 纠错式：无 athVsFloorPct / currentVsLaunchPct 门（用户「慢金狗被这两道门挡了」）
+                assert.ok(!l.condition.includes('athVsFloorPct') && !l.condition.includes('currentVsLaunchPct'), `腿 ${l.priority} 不应含 athVs/vsL 门`);
             }
-            // 臂2 的点火线 0.09 严于类型 0.05（T279 同款）
+            // 臂2 的点火线 0.09 严于类型 0.05（T279 同款）；臂2 无 quietSpan（纠错式=卖出后很快买回）
             assert.ok(p23.condition.includes('anchor15sMaxBuyBnb >= 0.09'));
+            assert.ok(!p23.condition.includes('quietSpanMs'), '纠错式断流回补不应要求安静 60s');
         });
     check('E3 validatePack 通过；腿绑定断言含 P22↔DOWN / P23↔STALL',
         () => {
@@ -228,8 +245,8 @@ console.log('G. 未知因子三防线');
     const FA_KEYS = fa.getFactorKeys();
     const ev = new ConditionEvaluator();
     const errs = (cond) => ev.validateCondition(ev.parseCondition(cond), FA_KEYS).errors;
-    check('G1 lastExitKind / rebought 在 FA 键集（条件三防线自动认得）',
-        () => assert.ok(FA_KEYS.has('lastExitKind') && FA_KEYS.has('rebought')));
+    check('G1 lastExitKind / secSinceLastExit / rebought 在 FA 键集（条件三防线自动认得）',
+        () => assert.ok(FA_KEYS.has('lastExitKind') && FA_KEYS.has('secSinceLastExit') && FA_KEYS.has('rebought')));
     check('G2 两腿与两类型判据的键全在 FA 键集',
         () => {
             for (const l of PACK_DEFINITION.buyLegs.filter((x) => x.buyPhase === 'repeat')) assert.deepStrictEqual(errs(l.condition), []);

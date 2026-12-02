@@ -3631,8 +3631,9 @@ class BacktestEngine extends AbstractTradingEngine {
         this._tokenPool.recordStrategyExecution(token.token, token.chain, strategy.id, nowTs);
         this._sellConfirmDebouncer.clear(tokenAddress);
 
-        // 纠正过错式买入（2026-12-02）：锁存最近一次策略卖出腿 kind（覆盖写）——与实时引擎同款
-        this._factorAggregator.markLastExitKind(tokenAddress, classifyExitKind(strategy));
+        // 纠正过错式买入（2026-12-02）：锁存最近一次策略卖出腿 kind（覆盖写）+ 卖出时刻
+        // （secSinceLastExit 现算原料）——与实时引擎同款；回测用虚拟时钟 nowTs
+        this._factorAggregator.markLastExitKind(tokenAddress, classifyExitKind(strategy), nowTs);
 
         // 累亏闩锁记账：卖出成交 → 该 token 已平仓轮 profitPercent 累计（盈亏同记）。
         // signal.profitPercent 缺失时从 token.buyPrice 现算（双缺失才跳过记账）；

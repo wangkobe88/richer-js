@@ -844,8 +844,8 @@ function scenarioFactorKeys(FA, baselineKeys) {
         // T293 买前最后 60s 买入笔数（原始笔数、≥ 尘线 0.0029B 才计）与其中超小额（<0.049B）占比（FP64 tiny_buy_crowd 判据键——「最后一分钟涌入的买单大多是超小额」）
         'buyCount60s', 'tinyBuySharePct60s',
         // 纠正过错式买入两键（2026-12-02 用户「止损卖出→涨势恢复买入 / 断流卖出→交易流恢复买入」）：
-        // lastExitKind=最近一次策略卖出腿 kind（覆盖写）/ rebought=已回补标志（写一次，跨腿每票补一次去重）
-        'lastExitKind', 'rebought',
+        // lastExitKind=最近一次策略卖出腿 kind（覆盖写）/ secSinceLastExit=卖出后秒数（现算）/ rebought=已回补标志（写一次，跨腿每票补一次去重）
+        'lastExitKind', 'secSinceLastExit', 'rebought',
     ];
     const added = [...keys].filter(k => !baselineKeys.has(k));
     // T71（2026-10-26）防复活反证：earlyTrades* 出生锚 90s 冻结窗十键整族已删

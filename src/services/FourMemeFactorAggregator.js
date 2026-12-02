@@ -2878,11 +2878,12 @@ class FourMemeFactorAggregator extends EventEmitter {
      * @param {string} tokenAddress
      * @param {string|null} kind - 'stall' | 'downtrend' | 'weak_zhuang' | 'other'
      */
-    markLastExitKind(tokenAddress, kind) {
+    markLastExitKind(tokenAddress, kind, atMs) {
         const state = this._states.get(tokenAddress);
         if (!state) return;
         if (kind !== 'stall' && kind !== 'downtrend' && kind !== 'weak_zhuang' && kind !== 'other') return;
         state._lastExitKind = kind;
+        if (typeof atMs === 'number' && Number.isFinite(atMs)) state._lastExitAt = atMs;
     }
 
     /**
@@ -3262,6 +3263,10 @@ class FourMemeFactorAggregator extends EventEmitter {
         // 'stall'/'downtrend'/'weak_zhuang'/'other'；null=从未策略卖出）。回补腿 condition
         // 按它区分「止损后回补」vs「断流后回补」。
         _lastExitKind: null,
+        // 纠正过错式买入：最近一次策略卖出成交时刻（ms；markLastExitKind 同点覆盖写——
+        // 卖出后秒数 secSinceLastExit 的现算原料：纠错式回补要求「卖出后很快买回」，
+        // 间隔太久=不是纠错是另一次判断。null=从未策略卖出）。
+        _lastExitAt: null,
         // 纠正过错式买入：已回补标志（写一次 markRebought，1=已回补/null=未回补）。
         // 跨腿每票补一次去重。
         _rebought: null,
@@ -6538,6 +6543,10 @@ class FourMemeFactorAggregator extends EventEmitter {
             // 纠正过错式买入：最近一次策略卖出腿 kind（覆盖写 markLastExitKind；
             // 'stall'/'downtrend'/'weak_zhuang'/'other'/null）。回补腿按它区分触发源。
             lastExitKind: state._lastExitKind != null ? state._lastExitKind : null,
+            // 纠正过错式买入：卖出后秒数（现算 = now − 卖出成交时刻；null=从未策略卖出）。
+            // 纠错式回补要求「卖出后很快买回」——间隔太久不是纠错是另一次判断。
+            secSinceLastExit: (state._lastExitAt != null && typeof now === 'number' && Number.isFinite(now))
+                ? Math.max(0, parseFloat(((now - state._lastExitAt) / 1000).toFixed(2))) : null,
             // 纠正过错式买入：已回补标志（写一次 markRebought；1=已回补/null=未回补）。
             // 跨腿每票补一次去重（两回补腿 condition 前置 rebought == null）。
             rebought: state._rebought != null ? state._rebought : null,
