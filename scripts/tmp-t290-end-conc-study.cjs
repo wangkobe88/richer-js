@@ -92,7 +92,7 @@ for (const [win, file] of FILES) {
         if (!ls || !(ampl > 0)) { noLeg++; continue; }
         const cs = concStart(chain, ls, lastTs, ampl), ce = concEnd(chain, ls, lastTs, ampl), sl = slideUpper(chain, ls, lastTs, ampl);
         if (isNum(r.tf.riseConcentrationPct)) { snapCompared++; if (Math.abs(cs - r.tf.riseConcentrationPct) > 0.011) snapMismatch++; }
-        rows.push({ win, sym: r.sym, addr: r.addr, leg: r.legId, pnl: r.pnl, buy: r.buy, roi: isNum(r.roi) ? r.roi * 100 : null, legSec: r.tf.riseLegSec, surge: r.tf.surgeStartSec, ampl, cs, ce, sl, snap: r.tf.riseConcentrationPct, type: r.type });
+        rows.push({ win, sym: r.sym, addr: r.addr, leg: r.legId, pnl: r.pnl, buy: r.buy, roi: isNum(r.roi) ? r.roi * 100 : null, legSec: r.tf.riseLegSec, surge: r.tf.surgeStartSec, ampl, cs, ce, sl, snap: r.tf.riseConcentrationPct, type: r.type, chain, fireTs: r.fireTs });
     }
 }
 const sum = (a, f) => a.reduce((x, r) => x + (f(r) || 0), 0);
@@ -149,6 +149,49 @@ for (const [name, f] of [
     for (const r of rows.filter((x) => isNum(x.ce) && x.ce >= 85 && x.ce < 100).sort((a, b) => a.ce - b.ce)) console.log(`  ${r.win} ${(r.sym || '').slice(0, 14).padEnd(14)} ${r.addr.slice(0, 8)}…${r.addr.slice(-4)} 终点切 ${String(r.ce).padStart(6)}｜roi ${(r.roi >= 0 ? '+' : '') + r.roi.toFixed(1).padStart(6)}% pnl ${r.pnl.toFixed(4).padStart(8)}｜腿龄 ${String(r.legSec).padStart(6)}s 腿幅 ${String(r.ampl).padStart(6)}%｜起点切 ${String(r.snap).padStart(6)} 滑动 ${String(r.sl).padStart(6)}`);
     console.log('\n终点切 =100 的 15 票之外的「滑动窗 ≥85 ∧ 终点切 <85」6 票（读数）：');
     for (const r of rows.filter((x) => isNum(x.sl) && x.sl >= 85 && !(isNum(x.ce) && x.ce >= 85)).sort((a, b) => a.pnl - b.pnl)) console.log(`  ${r.win} ${(r.sym || '').slice(0, 14).padEnd(14)} ${r.addr.slice(0, 8)}…${r.addr.slice(-4)} 滑动 ${String(r.sl).padStart(6)}｜终点切 ${String(r.ce).padStart(6)}｜roi ${(r.roi >= 0 ? '+' : '') + r.roi.toFixed(1).padStart(6)}% pnl ${r.pnl.toFixed(4).padStart(8)}`);
+}
+// ── 相位重放（用户「之前的算法是不是有可能误伤『涨幅靠近尾巴』的好票」）：思想实验——同一波流形状，只把「腿起点后的
+//    断流时长」换成 d=1..59 秒（= 把桶相对一波流的相位转一圈），T252 起点切尾门（<85 放行）会拦掉的相位占比 = 这张票的误伤概率
+//    （假设真实断流时长相对 10 秒桶近似均匀）。d=真实断流时长时读数须回等于信号快照里的起点切（自检）。──
+{
+    const pxAtMs = (chain, t) => { let lo = 0, hi = chain.length - 1, ans = -1; while (lo <= hi) { const mid = (lo + hi) >> 1; if (chain[mid].ts <= t) { ans = mid; lo = mid + 1; } else hi = mid - 1; } return ans >= 0 ? chain[ans].price : null; };
+    const phaseScan = (r) => {
+        const chain = r.chain; const ls = legStartOf(chain); const last = chain[chain.length - 1];
+        if (!ls || !(r.ampl > 0)) return null;
+        let s = null; // 断流结束=腿内首笔价格离开低点价的 tick 距腿起点秒数
+        for (const p of chain) { if (p.ts < ls.ts) continue; if (p.ts > last.ts) break; if (p.price !== ls.price) { s = p.ts - ls.ts; break; } }
+        if (s === null) return null;
+        const T = last.ts - ls.ts; let hit = 0, n = 0, selfOk = null;
+        for (let d = 1000; d <= 59000; d += 1000) {
+            const nodes = [ls.ts]; // 反事实节点（原链时间）= 腿起点 + 10k + s − d（k≥1，≤ 末价点）；落在断流段的节点现价=低点价
+            for (let k = 1; ; k++) { const t = ls.ts + k * W + s - d; if (t > last.ts) break; if (t > ls.ts) nodes.push(t); }
+            if (nodes[nodes.length - 1] < last.ts) nodes.push(last.ts); // 末桶半窗截断：桶末价=末价点
+            let mx = null;
+            for (let i = 1; i < nodes.length; i++) {
+                const base = pxAtMs(chain, nodes[i - 1]), end = pxAtMs(chain, nodes[i]);
+                if (!(end > 0) || !(base > 0)) continue;
+                const rise = parseFloat(((end / base - 1) * 100).toFixed(2));
+                if (mx === null || rise > mx) mx = rise;
+            }
+            if (mx === null) continue;
+            const share = parseFloat((mx / r.ampl * 100).toFixed(2));
+            n++; if (share >= 85) hit++;
+            if (s % 1000 === 0 && d === s) selfOk = Math.abs(share - r.snap) <= 0.02;
+        }
+        return { s, T, hit, n, selfOk };
+    };
+    for (const [title, pick] of [['滑动窗 ≥85 的票（10 秒一波流贴买点）', (r) => isNum(r.sl) && r.sl >= 85], ['对照：滑动窗 <85 的票', (r) => isNum(r.sl) && r.sl < 85]]) {
+        const a = rows.filter(pick).map((r) => ({ r, ph: phaseScan(r) })).filter((x) => x.ph);
+        const expLoss = sum(a, (x) => x.r.pnl * x.ph.hit / x.ph.n);
+        const meanP = a.length ? sum(a, (x) => x.ph.hit / x.ph.n) / a.length : 0;
+        const selfBad = a.filter((x) => x.ph.selfOk === false).length, selfN = a.filter((x) => x.ph.selfOk !== null).length;
+        console.log(`\n相位重放·${title}：${a.length} 票｜起点切 ≥85 的相位占比 平均 ${(meanP * 100).toFixed(1)}%｜按此概率的期望误伤（Σ 盈亏×概率）${(expLoss >= 0 ? '+' : '') + expLoss.toFixed(4)} B｜自检（d=真实断流时长时读数=快照）${selfN - selfBad}/${selfN} 一致`);
+        if (pick(rows.find((r) => isNum(r.sl) && r.sl >= 85)) === true) {
+            for (const { r, ph } of a.sort((x, y) => y.r.pnl - x.r.pnl)) console.log(`  ${r.win} ${(r.sym || '').slice(0, 12).padEnd(12)} roi ${(r.roi >= 0 ? '+' : '') + r.roi.toFixed(1).padStart(6)}% pnl ${r.pnl.toFixed(4).padStart(8)}｜断流 ${String(ph.s / 1000).padStart(3)}s 腿长 ${String((ph.T / 1000).toFixed(1)).padStart(6)}s｜真实起点切 ${String(r.snap).padStart(6)} 终点切 ${String(r.ce).padStart(6)} 滑动 ${String(r.sl).padStart(6)}｜被拦相位 ${String(ph.hit).padStart(2)}/${ph.n} = ${(ph.hit / ph.n * 100).toFixed(0)}%`);
+            const big = a.filter((x) => x.r.roi >= 150), loss = a.filter((x) => x.r.roi <= -10);
+            console.log(`  拆开：≥+150% 的 ${big.length} 张 期望被拦金额 ${(-sum(big, (x) => x.r.pnl * x.ph.hit / x.ph.n)).toFixed(4)} B（损失）｜大亏 ≤−10% 的 ${loss.length} 张 期望被拦金额 ${(-sum(loss, (x) => x.r.pnl * x.ph.hit / x.ph.n)).toFixed(4)} B（=少亏）`);
+        }
+    }
 }
 if (DETAIL) {
     console.log('\n逐票（终点切 ≥85 的票）：');
