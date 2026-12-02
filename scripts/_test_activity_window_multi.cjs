@@ -69,6 +69,8 @@ console.log('A. 窗口边界精确值');
   });
 }
 
+// T291：锚 tick=链上最新一笔——同秒并列定序（块号·logIndex）、乱序回推序无关、事故现场反证见
+// _test_anchor_tick_chain_order.cjs；本段 A+2/A+3/A+5 只覆盖不同时间戳的 max ts 行
 console.log('A+. T223 锚点买盘存在两键');
 {
   const fa = newFA();

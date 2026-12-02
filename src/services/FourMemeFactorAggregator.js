@@ -2396,7 +2396,9 @@ class FourMemeFactorAggregator extends EventEmitter {
         //    回推），事件不重不漏 ──
         // T280e：bn=块号（crowdWallets30s「买前涌入钱包过多」的同块等额捆绑合一判定原料——
         //        事件环此前无块号；只加字段不动消费方=act* 族 bit 不变）
-        state._activityEvents.push({ ts: tick.timestamp, w: walletAddr, buy: isBuy, bnb: bnbAmount, bn: tick.block_number });
+        // T291：li=logIndex（anchorTickIsBuy 同秒并列按块号、块内按 logIndex 定序的原料——
+        //        三 collector _feedFa/_feedWallet 与回测 tick 恒带；同样只加字段不动其它消费方）
+        state._activityEvents.push({ ts: tick.timestamp, w: walletAddr, buy: isBuy, bnb: bnbAmount, bn: tick.block_number, li: tick.log_index });
         if (walletAddr) {
             const _fs = state._walletFirstSeenTs.get(walletAddr);
             if (_fs === undefined || tick.timestamp < _fs) {
@@ -3131,8 +3133,9 @@ class FourMemeFactorAggregator extends EventEmitter {
             _blockGapLast: null,   // 上一 tick 块号（间隔基准；null=无前件）
 
             _recentTicks: [],    // 滑窗速率原料 {ts, isBuy, bnb, priceBnb, priceReliable, blockNumber}
-            _activityEvents: [], // act* 8 键原料 {ts, w, buy, bnb}（到达序 push，读点按 ts 过滤容忍
-                                 // defer 乱序回推；摊销裁剪 _pruneActivityEvents，2026-10-15）
+            _activityEvents: [], // act* 8 键原料 {ts, w, buy, bnb, bn, li}（到达序 push，读点按 ts 过滤容忍
+                                 // defer 乱序回推；摊销裁剪 _pruneActivityEvents，2026-10-15；bn=块号〔T280e〕
+                                 // / li=logIndex〔T291〕=锚 tick 同秒并列定序原料）
             _walletFirstSeenTs: new Map(), // wallet → 首次参与时刻（min 语义保链上真相；actNewTraders 判据）
 
             // ── bundle* 6 键原料（2026-10-16 BITCAT 案同 block 首买簇捆绑检测）──
@@ -4251,12 +4254,24 @@ class FourMemeFactorAggregator extends EventEmitter {
         // 一笔还算说的过去的买入 → 完全死寂不回弹概率大降」；用户后续点明机制
         // 精髓=「所有后面要上涨的币都需要有买入」——被挡票在更晚点位重 fire 即
         // 「等第一笔像样买盘落地再买」的反弹确认等价形式）：anchorTickIsBuy=环中
-        // max ts 行（=锚 tick，链上最新）是买入 1/0（无行=0 fail-closed）；
+        // 链上最新一笔（=锚 tick）是买入 1/0（无行=0 fail-closed）；
         // anchor15sMaxBuyBnb=15s 窗内最大单笔买入额（0=无买有证据零值）。同趟
         // 扫描零额外成本；乱序回推无害（max ts/最大值均为序无关聚合）
-        let t15MaxBuy = 0, maxTsBuy = 0, maxTsSeen = -Infinity;
+        // **T291 锚 tick 定序（2026-12-02，GCB 0x0f06…7777「买点由同秒砸盘卖单触发」案）**：原
+        // `e.ts > maxTsSeen` 严格大于在「同一秒多笔 tick」——BSC 亚秒出块下是常态——取的是该秒
+        // **先入环的一笔**而不是链上最新一笔：买→卖同秒报「买入」（GCB：块 131253818 买单见顶、
+        // 块 131253819 同秒砸 0.34B，fire 帧 anchorTickIsBuy=1 → 持续趋势臂的
+        // `anchorTickIsBuy == 1` 子句过关，买在下跌腿起点，−33.8%）；卖→买同秒反过来报「卖出」
+        // （该买的不买）。现行：ts 最大；同秒并列按块号、块内按 logIndex（事件 bn/li）；完全同位
+        // =后入环者胜（回放喂序即链序）；无坐标行（单测裸 tick）不抢带坐标行。defer 乱序回推下
+        // bn/li 在场即序无关。单测 _test_anchor_tick_chain_order
+        let t15MaxBuy = 0, maxTsBuy = 0, maxTsSeen = -Infinity, anchorBlk = -Infinity, anchorLog = -Infinity;
         for (const e of state._activityEvents) {
-            if (e.ts > maxTsSeen) { maxTsSeen = e.ts; maxTsBuy = e.buy ? 1 : 0; }
+            const eb = Number.isFinite(e.bn) ? e.bn : -Infinity, el = Number.isFinite(e.li) ? e.li : -Infinity;
+            if (e.ts > maxTsSeen
+                || (e.ts === maxTsSeen && (eb > anchorBlk || (eb === anchorBlk && el >= anchorLog)))) {
+                maxTsSeen = e.ts; anchorBlk = eb; anchorLog = el; maxTsBuy = e.buy ? 1 : 0;
+            }
             if (e.buy && e.ts >= W15 && e.bnb > t15MaxBuy) t15MaxBuy = e.bnb;
             if (e.ts >= W300) {
                 t300 += e.bnb;
