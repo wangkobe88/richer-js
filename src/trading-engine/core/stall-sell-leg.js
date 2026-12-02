@@ -93,6 +93,22 @@ function isStallSellLeg(leg) {
 }
 
 /**
+ * 离场腿 kind（纠正过错式买入·lastExitKind 锁存源，2026-12-02）：
+ * 按卖腿 condition 签名归四类——stall（断流）/ downtrend（下跌止损）/ weak_zhuang（弱庄时间）/ other。
+ * 判据与 factorSellFilter 的 stall/下跌签名、T268 弱庄 domain 同源（includes 子串，兼容新旧条件串）；
+ * 签名互斥（断流腿只含 idleSecSinceLastSubstantialTick、下跌腿只含 fallLegSecAfterEntry、
+ * 弱庄腿只含 entryWeakZhuangShape），顺序无关但 stall 放最前（签名最独特）。
+ * 无 condition（引擎级止损/毕业卖/硬出口构造的等价 strategy）→ 'other'（不触发纠错回补）。
+ */
+function classifyExitKind(leg) {
+    const text = legConditionTextOf(leg) || '';
+    if (text.includes(STALL_SIGNATURE_FACTOR)) return 'stall';
+    if (text.includes('fallLegSecAfterEntry') || text.includes('fallLegSec')) return 'downtrend';
+    if (text.includes('entryWeakZhuangShape')) return 'weak_zhuang';
+    return 'other';
+}
+
+/**
  * 稀疏盘豁免（T271，2026-11-30 用户读票 김여정 0xa1a38fa8…7777 三轮修正后的裁定
  * 「直接落吧」）：「没热 ∧ 没人卖 ∧ 人少」的票断流阈值 55s → 120s——
  * 这票本身交易量很少、没有几个人持有，所以它没有开始传播没有热，但也没有人卖出
@@ -182,5 +198,6 @@ module.exports = {
     buildStallLegConditionSparseHold,
     stallSparseShapeHolds,
     isStallSellLeg,
+    classifyExitKind,
     stallTriggerContext,
 };

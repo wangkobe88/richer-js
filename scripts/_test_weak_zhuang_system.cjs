@@ -69,7 +69,7 @@ console.log('A. 买侧 pointType 判据真值表');
         });
     check('A7 版本号 ≥PT93（弱庄立版；T275 PT97、T279 PT98 / T280 PT99）且新类型 active:true、policy 同 steady（全豁+显式激活臂集）',
         () => {
-            assert.strictEqual(R.POINT_TYPE_VERSION, 'PT108'); // T274 起 PT96、T275 PT97、T279 回补类型立版 PT98（PT93=弱庄类型立版）
+            assert.strictEqual(R.POINT_TYPE_VERSION, 'PT117'); // T274 起 PT96、T275 PT97、T279 回补类型立版 PT98、T289 PT112、纠正过错式买入两臂 PT113（PT93=弱庄类型立版）
             const pts = Array.isArray(R.POINT_TYPES) ? R.POINT_TYPES : Object.values(R.POINT_TYPES);
             const wz = pts.find((p) => p.id === 'suspected_weak_zhuang');
             const st = pts.find((p) => p.id === 'steady_trend_climb');

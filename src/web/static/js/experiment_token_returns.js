@@ -62,6 +62,9 @@ const POINT_TYPE_SHORT = {
   unfired_low_activity:     '未火低活',
   // T279 再点火回补类型（2026-12-01；active:false 未激活——每个类型都要有短名，与注册表对锁）
   stall_reignition_reentry: '再点火',
+  // 纠正过错式买入两臂（2026-12-02；active:false 未激活——短名与注册表对锁）
+  downtrend_recovery_reentry: '跌后回补',
+  stall_recovery_reentry:     '断流回补',
   normal:                   '普通',
 };
 

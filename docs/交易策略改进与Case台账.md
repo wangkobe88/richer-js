@@ -4947,3 +4947,32 @@ TPA 门分布：集合窗 assessed 523 / hit 484（全 low_score；ratio 臂 482
 - **⚠样本内、未跑引擎对拍**：本臂按用户裁定先落码；静态口径=三窗 steady 成交 226 张里 dom≥30 的 11 张净 −0.058B（拦 11 张、其中 5 张最终盈利会一起被拦——用户知情「断头台盘形即使深 V 拉回也不买」）。三窗 / 542 集合 / 集合窗全量引擎 A/B 待用户指示。
 - 本臂与 `launch_squad` 互补：wave≥8 ∧ dom≥30 的票两臂都命中（`launch_squad` 常规臂链序在前、非 steady 类型仍由它拦）；steady/弱庄 里 `launch_squad` 被 skip，靠本臂显式激活拦 dom≥30 单轴。`launch_squad` 判据本身未动（非 steady 类型行为 bit 不变）。
 - 主包不变（v91），无需发版；注册表 policy 是代码——提交在 origin/main，182 主树下一次 pull 即对新实验生效。
+
+---
+
+**T296 纠正过错式买入两臂（未激活）：下跌止损后·涨势恢复回补 + 断流后·交易流恢复回补（2026-12-02 用户「很多地方卖飞了」+「如果是因为止损卖出，那么就因为涨势恢复买入，如果是因为断流卖出，那么就因为交易流恢复买入」；commit 本节所在提交）**
+
+*来意*：延续首次买入判断、对卖出及时纠错——机械止损（断流 / 下跌）卖飞后允许再上车一次。两条触发各自独立成臂（两个 pointType 类型 + 两条 `buyPhase:'repeat'` 买腿），每票最多补一次、回补额度=卡牌上限 4 卡。
+
+*前期定位*：T279 已落「通用再点火回补」（`stall_reignition_reentry`，P21，active:false 未激活——ROI 摊薄 + 收益聚焦）。本两臂是它的**细分收紧**：加离场锁存（`lastExitKind` 区分触发源）+「恢复上涨」确认门（`riseLegAmplPct >= 5`），对症 T279 弱点。
+
+*离线探索（本地零 DB，通用回补臂四窗 421 回合；脚本 `scripts/tmp-reentry-recovery-study.cjs`）*：
+- 回补对象 100% 机械止损：断流 214（54% 胜 / +2.44B / 边际 +5.70%）+ 下跌 181（41% / +1.62B / +4.47%）+ 弱庄 26（54% / +0.14B / +2.79%）+ **其它 0**（止盈/毕业零回补=quiet-reignition 天然只在机械止损后触发，本质就是纠错式）。
+- 「恢复上涨」门强分离好坏：fire 时 `riseLegSec>0` 292 回合边际 **+6.20%** vs `=0` 129 回合 **+2.26%**；`riseLegAmplPct` 单调（5~10% +3.4% → 10~20% +8.1% → ≥20% +9.1%）。
+- 加门 `riseLegAmplPct>=5`：边际 +4.99% → +6.20%、四窗净额保留 88~99.9%、大赢家保 89%（ampl>=10 只保 61%——甜蜜点 ≈5）。
+- 分对象不对称：断流门提升大（→ +10.71%@ampl>=10）；下跌核心是「已涨回 vs 还在跌」（riseLegSec>0 +6.11% vs =0 +1.88%）。
+
+*机制*：
+- **FA 两键**：`lastExitKind`（最近一次策略卖出腿 kind，**覆盖写**——'stall'/'downtrend'/'weak_zhuang'/'other'；`classifyExitKind` 按卖腿 condition 签名判定：stall=`idleSecSinceLastSubstantialTick`、downtrend=`fallLegSecAfterEntry`、weak_zhuang=`entryWeakZhuangShape`、其余 other，无 condition 的引擎级止损/毕业卖归 other）/ `rebought`（已回补，**写一次**=跨腿每票补一次去重）。两键都进 FactorBuilder 时序快照白名单（锁存态不可离线重算，不落库即丢）。
+- **引擎接线**（两引擎同款）：卖出成交点 `markLastExitKind(token, classifyExitKind(strategy))`；买入成交点 `buyPhase==='repeat'` → `markRebought(token)`。
+- **注册表 PT113 两类型**（active:false，阶梯前两位）：
+  - `downtrend_recovery_reentry`「下跌止损后·涨势恢复回补」判据 `boughtByPointType IS NOT NULL AND lastExitKind == 'downtrend' AND riseLegSec >= 5 AND riseLegAmplPct >= 5`；
+  - `stall_recovery_reentry`「断流后·交易流恢复回补」判据 `boughtByPointType IS NOT NULL AND lastExitKind == 'stall' AND quietSpanMs >= 60000 AND quietSurgeSec <= 30 AND anchorTickIsBuy == 1 AND anchor15sMaxBuyBnb >= 0.05 AND riseLegSec >= 5 AND riseLegAmplPct >= 5`。
+  - policy 全豁+塞单门（同 T279：回补信号锚前窗天然低活跃、常规门链必拦——T210 停滞再启动同款结构性冲突）。
+- **主包 P22/P23**（priority 22/23，`buyPhase:'repeat'`、`maxExecutions:1`、`cards:4`），condition=类型判据 + `rebought IS NULL` + 三道门（价 ≤+50% / `athVsFloorPct<=120` / `max10sDropPct<=30`）+ 票龄 15~1200s 双边（下界 15s=首回合买腿最小下界，preFilter 区间并集红线）。
+
+*卡牌额度*：止损/断流卖出=全清（`cards:'all'`），回补时持仓恒 0、额度恒满 4 卡。用户提的「卖 2 卡剩 2 卡最多补 2 卡」=部分减仓后补仓，是新的 buyPhase 语义，本案不做（用户「先搞 A，减仓后补仓之后再说」）。
+
+*单测*：新 `_test_corrective_reentry.cjs` 30 项（classifyExitKind 真值表 / 两锁存 / 注册表逐字 / 腿形状 / preFilter 并集不变 / 未知因子 / 引擎接线源码锁）；改 `_test_reentry_leg`（排位+买腿数 20→22）、`_test_strategy_pack`（内容锁 P16~P23）、`_test_point_type_router`、`_test_point_types_picker`、`_test_weak_zhuang_system`、`_test_fp_arm_add_mix`（版本 PT112→PT113）、`_test_sell_debounce_leg_config`（买腿数+桩补 markLastExitKind）、`_test_fourmeme_fa_factors`（键白名单）、`_test_token_returns_point_type`（短名「跌后回补」「断流回补」）。
+
+*现状与余留*：落码未激活（两类型 active:false、主包 P22/P23 未发版），现行买卖零行为变化（deploy dry-run 通过）。引擎 A/B 待跑（先小集合，542/三窗等用户指示）：现行现状基线 vs 臂1 vs 臂2 vs 两臂合。⚠样本内（同三批日期窗）、离线是条件分析非引擎 A/B、现行 P21 已带 ignition+价门增量可能更小。详档 memory `reentry-corrective-rebuy-study`。

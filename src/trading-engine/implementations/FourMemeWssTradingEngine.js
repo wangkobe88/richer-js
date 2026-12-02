@@ -43,7 +43,7 @@ const { BURST_COOLDOWN_DEFAULTS, evaluateBurstCooldown } = require('../core/burs
 // 补存量缺失的 import：8a1fb3d2 起本文件 _initializeDataSources/_executeSell 使用这三个
 // 标识符却从未引入，实时/虚拟引擎一初始化即 ReferenceError（回测引擎有 import 故回测
 // 一直正常、问题被掩盖四天；_test_stall_sell_leg H 段源码锁）
-const { isStallSellLeg, stallTriggerContext, DEFAULT_STALLED_SCAN_AFTER_SEC } = require('../core/stall-sell-leg');
+const { isStallSellLeg, classifyExitKind, stallTriggerContext, DEFAULT_STALLED_SCAN_AFTER_SEC } = require('../core/stall-sell-leg');
 // T263 卖腿去抖口径（腿级显式配置，无引擎级缺省）：分流结论 / 留痕段 / 启动摘要
 const {
   resolveSellLegDebounce, sellDebounceBypassTrace, sellDebounceFireTrace, summarizeSellLegDebounce,
@@ -3055,6 +3055,11 @@ class FourMemeWssTradingEngine extends AbstractTradingEngine {
         // T268 疑似弱庄币：锁存买入成交信号 pointType 是否 suspected_weak_zhuang（写一次）
         this._factorAggregator.markEntryWeakZhuang(token.token,
           signal?.metadata?.pointType?.type === 'suspected_weak_zhuang');
+        // 纠正过错式买入：回补腿（buyPhase=repeat）成交 → 置 rebought（跨腿每票补一次去重；
+        // 两回补腿 condition 前置 rebought == null 拦截第二次）
+        if (strategy.buyPhase === 'repeat') {
+          this._factorAggregator.markRebought(token.token);
+        }
 
         // 毕业竞态补卖（盘古案 2026-09-28，virtual）：graduation 事件先于买入到达时
         // _handleGraduation 因 status!=='bought' no-op，买入即断流冻结。买入成功点查
@@ -3934,6 +3939,11 @@ class FourMemeWssTradingEngine extends AbstractTradingEngine {
       if (result && result.success) {
         this._tokenPool.recordStrategyExecution(token.token, token.chain, strategy.id);
         this._sellConfirmDebouncer.clear(tokenAddress);
+
+        // 纠正过错式买入（2026-12-02）：锁存最近一次策略卖出腿 kind（覆盖写）——回补腿
+        // 按 lastExitKind 区分「止损后回补」vs「断流后回补」；引擎级止损/毕业卖构造的
+        // 等价 strategy 无 condition → classifyExitKind 归 'other'（不触发纠错回补）
+        this._factorAggregator.markLastExitKind(tokenAddress, classifyExitKind(strategy));
 
         // 累亏闩锁记账：卖出成交 → 该 token 已平仓轮 profitPercent 累计（盈亏同记）。
         // signal.profitPercent 缺失时从 token.buyPrice 现算（双缺失才跳过记账）；

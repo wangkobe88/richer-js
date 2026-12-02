@@ -2866,6 +2866,38 @@ class FourMemeFactorAggregator extends EventEmitter {
         state._entryWeakZhuangShape = isWeak ? 1 : 0;
     }
 
+    /**
+     * 纠正过错式买入（2026-12-02 用户「如果是因为止损卖出，那么就因为涨势恢复买入，
+     * 如果是因为断流卖出，那么就因为交易流恢复买入」）：锁存**最近一次策略卖出成交**的
+     * 离场腿 kind → 因子键 lastExitKind（'stall' 断流 / 'downtrend' 下跌止损 /
+     * 'weak_zhuang' 弱庄时间 / 'other' 止盈·毕业·做市·尖刺·硬止损等）。**覆盖写**
+     * （与 markBoughtByPointType 写一次不同）：取「最后一次卖出腿」=离场原因（首回合
+     * 全清前可能多条腿参与，最后归零的那条才是离场原因）。补仓后再次离场会覆盖，但
+     * rebought 已置位、回补腿不再触发（跨腿每票补一次去重）。kind 由引擎 classifyExitKind
+     * （stall-sell-leg.js）按卖腿 condition 签名判定；非白名单字符串 → no-op（不写脏值）。
+     * @param {string} tokenAddress
+     * @param {string|null} kind - 'stall' | 'downtrend' | 'weak_zhuang' | 'other'
+     */
+    markLastExitKind(tokenAddress, kind) {
+        const state = this._states.get(tokenAddress);
+        if (!state) return;
+        if (kind !== 'stall' && kind !== 'downtrend' && kind !== 'weak_zhuang' && kind !== 'other') return;
+        state._lastExitKind = kind;
+    }
+
+    /**
+     * 纠正过错式买入：锁存「已回补」→ 因子键 rebought（1=已回补 / null=未回补）。写一次：
+     * 回补腿成交点调用（两引擎同款）；跨腿每票补一次去重（臂1 止损后回补 / 臂2 断流后回补
+     * 各自 maxExecutions 只数本腿，同一票可能先臂1 后臂2 各补一次——两条回补腿 condition
+     * 前置 rebought == null 拦截第二次）。非回补成交（首买/其它腿）不调用=恒 null 不拦截。
+     */
+    markRebought(tokenAddress) {
+        const state = this._states.get(tokenAddress);
+        if (!state) return;
+        if (state._rebought != null) return; // 写一次
+        state._rebought = 1;
+    }
+
     setBuyState(tokenAddress, buyState, positionKey = 'default') {
         const state = this._states.get(tokenAddress);
         if (!state) return;
@@ -3226,6 +3258,13 @@ class FourMemeFactorAggregator extends EventEmitter {
         // （写一次——首买定终身；null=未锁存/非策略买路径）。时间触发卖腿条件与
         // 卖出过滤门 weak_zhuang_heat_hold 的 domain 键（markEntryWeakZhuang）
         _entryWeakZhuangShape: null,
+        // 纠正过错式买入（2026-12-02）：最近一次策略卖出腿 kind（覆盖写 markLastExitKind，
+        // 'stall'/'downtrend'/'weak_zhuang'/'other'；null=从未策略卖出）。回补腿 condition
+        // 按它区分「止损后回补」vs「断流后回补」。
+        _lastExitKind: null,
+        // 纠正过错式买入：已回补标志（写一次 markRebought，1=已回补/null=未回补）。
+        // 跨腿每票补一次去重。
+        _rebought: null,
 
 
             // ── 回迁批 1 状态 ──
@@ -6496,6 +6535,12 @@ class FourMemeFactorAggregator extends EventEmitter {
             // T268 疑似弱庄币 latch（写一次 markEntryWeakZhuang；1=买入信号点分类
             // suspected_weak_zhuang / 0=非弱庄 / null=未锁存=时间腿不触发、门不生效）
             entryWeakZhuangShape: state._entryWeakZhuangShape != null ? state._entryWeakZhuangShape : null,
+            // 纠正过错式买入：最近一次策略卖出腿 kind（覆盖写 markLastExitKind；
+            // 'stall'/'downtrend'/'weak_zhuang'/'other'/null）。回补腿按它区分触发源。
+            lastExitKind: state._lastExitKind != null ? state._lastExitKind : null,
+            // 纠正过错式买入：已回补标志（写一次 markRebought；1=已回补/null=未回补）。
+            // 跨腿每票补一次去重（两回补腿 condition 前置 rebought == null）。
+            rebought: state._rebought != null ? state._rebought : null,
             // GMGN 画像买家占比（2026-11-27 T240 做市臂「散户包场保护」原料）：
             // 全史买家中库内画像钱包数占比 %（wallet=sender||trader 同 K 组口径；
             // 名单空 Set=保护门全开恒 0；无买家=null——条件须带 IS NULL 臂 fail-open）。

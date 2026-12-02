@@ -409,6 +409,44 @@ const PACK_DEFINITION = {
       },
       "description": "再点火回补腿（T279 2026-12-01；★未激活——用户裁定「这一臂先把代码落了，但是先不激活（ROI 不到 15% 且收益聚焦，我觉得风险略高，之后再优化一轮再说吧）」：pointType 类型 stall_reignition_reentry〔PT98，active:false〕未激活=本腿不组装，现行买卖零行为变化；实验级 --point-types 显式列出该类型才启用）。形状=买过并清仓的票（buyPhase:'repeat'——首回合买→全卖完成后才可见，每票至多一次）安静 ≥60s 后再出现点火：最新一笔是买入 ∧ 15s 内最大单笔买 ≥0.09B（用户「点火强度（买入额度）至少不能是很小的数额」——0.1B 档放进来，0.19 线实测太严〔48h 三窗 +0.67B vs 0.09 线 +3.34B〕）∧ 现价较发行价 ≤+50%（用户「点位的价格肯定不能多高都上（我甚至认为只能是比较低的价格）」）。用户看完 D 版 20 张形态后的三条意见各落一道门：①未大火 athVsFloorPct ≤120（「第二次购入之前，如果票已经大火，则基本上这是尾声，如果前一次不够强，这一次才有机会起来」——+120~200% 段 51 回合仅 +0.04B）②无作弊式砸盘 max10sDropPct ≤30（「在第二次购入前，出现了作弊式砸盘，不要买」——全史任意 10 秒窗最大跌幅，单块 maxBlockDropPct 挡不住跨块的几秒级急跌〔진돗개 10 秒 −37% 分散在多个块、单块仅 9.25%〕；代价=首回合持仓期间急跌过的票也挡〔CMC +0.24B〕）③非活跃度变低 tokenAgeSec 15~1200s（「纯粹就是活跃度变低，不是冷寂后再次启动」——回补时票龄 >20 分钟的 148 回合每回合 +1.8% vs 20 分钟内 +11.6%）。⚠tokenAgeSec 子句必须双边且下界 ≥ 首回合买腿的最小 age 下界（现行 P1/P2/P17 的 15s）：FA preFilter 的区间并集决定「票出生多少秒后才进因子构建与买腿去抖评估」——只有上界会把并集下界拉到 -∞（w1019 对拍实测：preFilterSkipped 45099 → 0，2 张票首回合改变）；下界写 3s 在关掉做市类型的实验里仍把下界从 15s 拉到 3s（同样 2 票改变）；15s 对回补逻辑是空条件（回补最早也要首回合清仓后再安静 60s）。门控全部在本腿条件、类型 policy 全豁+塞单门（再点火信号锚前窗天然低活跃，常规门链必拦——T210 停滞再启动同款结构性冲突）。引擎对拍（未激活前的验证；对拍工作树 @ 主包 v83·PT93，落地定义）：四窗回补 107 回合 +2.7797B / 每回合 +13.0%（不设门 282 回合 +4.20B / +7.4%），总 ROI 集合窗 15.72% / w1102 8.67% / w1019 11.01% / w1003 13.95%（基线 16.52 / 7.00 / 10.56 / 14.43）；现行主包现状（T275 之后 542 票集合）+0.5124B / 18 回合、其中 Books 一张 +0.3859（去掉后 17 回合 +0.1265B、每回合 +3.7%）——收益聚焦=不激活的原因。详见交易台账 T279",
       "cards": 4
+    },
+    {
+      "action": "buy",
+      "priority": 22,
+      "pointType": "downtrend_recovery_reentry",
+      "condition": "boughtByPointType IS NOT NULL AND lastExitKind == 'downtrend' AND riseLegSec >= 5 AND riseLegAmplPct >= 5 AND rebought IS NULL AND currentVsLaunchPct <= 50 AND athVsFloorPct <= 120 AND max10sDropPct <= 30 AND tokenAgeSec >= 15 AND tokenAgeSec <= 1200",
+      "maxExecutions": 1,
+      "buyPhase": "repeat",
+      "signalGate": {
+        "maxTriggers": 1,
+        "recheckCondition": null,
+        "fpRetry": 0,
+        "bpPassLevels": [
+          "good",
+          "neutral"
+        ]
+      },
+      "description": "纠正过错式买入·臂1「下跌止损后·涨势恢复回补」（T？2026-12-02 用户「如果是因为止损卖出，那么就因为涨势恢复买入」；pointType 类型 downtrend_recovery_reentry active:false 未激活=本腿缺省不组装，实验级 --point-types 显式列出才启用）。形状=下跌止损清仓（lastExitKind=='downtrend'，FA 锁存最近一次策略卖出腿 kind、卖出成交点覆盖写）后，票重新走出确认上涨腿（riseLegSec>=5 且 riseLegAmplPct>=5——「下跌后恢复上涨」；riseLegAmplPct 无上涨腿时 null fail-closed、riseLegSec 下跌腿时 0 有证据零值，两者 AND 只认确认上涨，不追还在跌的票）。buyPhase:'repeat'=首回合买→全卖完成后才可见、每票至多一次（maxExecutions:1）；rebought IS NULL=跨腿每票补一次去重（与臂2 共用 rebought 锁存）。门=T279 P21 同款三道（价≤+50% / 未大火 athVsFloorPct≤120 / 无作弊式砸盘 max10sDropPct≤30）+ 票龄 15~1200s 双边（下界 15s=首回合买腿最小下界，preFilter 并集红线）。门控全在本腿条件、类型 policy 全豁+塞单门（回补信号锚前窗天然低活跃，常规门链必拦——T210 停滞再启动同款结构性冲突）。离线探索（通用回补 421 回合）：下跌卖出后回补 181 回合 +1.62B（边际 +4.47%），加「恢复上涨」门 riseLegSec>0 把边际提到 +6.11%（=0 还在跌只有 +1.88%）——引擎 A/B 待跑。详见交易台账",
+      "cards": 4
+    },
+    {
+      "action": "buy",
+      "priority": 23,
+      "pointType": "stall_recovery_reentry",
+      "condition": "boughtByPointType IS NOT NULL AND lastExitKind == 'stall' AND quietSpanMs >= 60000 AND quietSurgeSec <= 30 AND anchorTickIsBuy == 1 AND anchor15sMaxBuyBnb >= 0.09 AND riseLegSec >= 5 AND riseLegAmplPct >= 5 AND rebought IS NULL AND currentVsLaunchPct <= 50 AND athVsFloorPct <= 120 AND max10sDropPct <= 30 AND tokenAgeSec >= 15 AND tokenAgeSec <= 1200",
+      "maxExecutions": 1,
+      "buyPhase": "repeat",
+      "signalGate": {
+        "maxTriggers": 1,
+        "recheckCondition": null,
+        "fpRetry": 0,
+        "bpPassLevels": [
+          "good",
+          "neutral"
+        ]
+      },
+      "description": "纠正过错式买入·臂2「断流后·交易流恢复回补」（T？2026-12-02 用户「如果是因为断流卖出，那么就因为交易流恢复买入」+「断流后恢复的交易趋势是下跌，那么也不行，恢复上涨才买」；pointType 类型 stall_recovery_reentry active:false 未激活）。形状=断流止损清仓（lastExitKind=='stall'）后交易流恢复（quietSpanMs>=60s 安静再点火：最新一笔是买入 ∧ 15s 内最大单笔买 ≥0.09B）且恢复是上涨（riseLegSec>=5 ∧ riseLegAmplPct>=5）。相对 T279 P21（stall_reignition_reentry，不区分离场原因）是本腿的收紧版：加 lastExitKind 离场锁存 + 恢复上涨门（T279 的「一根点火买单」形状对应 riseLegSec (0,5]s 桶、离线实测 −8.97%，确认上涨腿才是 +6.2% 桶）。buyPhase:'repeat'/maxExecutions:1/rebought IS NULL 跨腿去重同臂1。门与票龄子句同 P21/P22。离线探索（通用回补 421 回合）：断流卖出后回补 214 回合 +2.44B（边际 +5.70%），加「恢复上涨」门 riseLegAmplPct>=5 边际 +6.41%、>=10 边际 +10.71%（大赢家保留 89%/61%）——引擎 A/B 待跑。详见交易台账",
+      "cards": 4
     }
   ],
   "sellLegs": [

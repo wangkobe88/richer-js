@@ -27,7 +27,7 @@
 
 const { TradingMode, EngineStatus } = require('../interfaces/ITradingEngine');
 const { AbstractTradingEngine } = require('../core/AbstractTradingEngine');
-const { isStallSellLeg, DEFAULT_STALLED_SCAN_AFTER_SEC, stallTriggerContext } = require('../core/stall-sell-leg');
+const { isStallSellLeg, classifyExitKind, DEFAULT_STALLED_SCAN_AFTER_SEC, stallTriggerContext } = require('../core/stall-sell-leg');
 const { BURST_COOLDOWN_DEFAULTS, evaluateBurstCooldown } = require('../core/burst-cooldown-exit');
 // T263 卖腿去抖口径（腿级显式配置，无引擎级缺省）：分流结论 / 留痕段 / 启动摘要
 const {
@@ -3239,6 +3239,10 @@ class BacktestEngine extends AbstractTradingEngine {
         // T268 疑似弱庄币：锁存买入成交信号 pointType 是否 suspected_weak_zhuang（写一次）
         this._factorAggregator.markEntryWeakZhuang(token.token,
           signal?.metadata?.pointType?.type === 'suspected_weak_zhuang');
+        // 纠正过错式买入：回补腿（buyPhase=repeat）成交 → 置 rebought（跨腿每票补一次去重）
+        if (strategy.buyPhase === 'repeat') {
+          this._factorAggregator.markRebought(token.token);
+        }
         // T189 burst 承接冷盘 arm（t0=虚拟成交时刻；回测无自己链上 tick → own 空）
         // T189b：sbw 未确认 burst 不 arm（资格判定见门链段注释）
         if (this._burstCooldown && t189SbwBurst) {
@@ -3626,6 +3630,9 @@ class BacktestEngine extends AbstractTradingEngine {
         // 虚拟时钟：冷却判据（lastExecuted）必须记回放时点
         this._tokenPool.recordStrategyExecution(token.token, token.chain, strategy.id, nowTs);
         this._sellConfirmDebouncer.clear(tokenAddress);
+
+        // 纠正过错式买入（2026-12-02）：锁存最近一次策略卖出腿 kind（覆盖写）——与实时引擎同款
+        this._factorAggregator.markLastExitKind(tokenAddress, classifyExitKind(strategy));
 
         // 累亏闩锁记账：卖出成交 → 该 token 已平仓轮 profitPercent 累计（盈亏同记）。
         // signal.profitPercent 缺失时从 token.buyPrice 现算（双缺失才跳过记账）；

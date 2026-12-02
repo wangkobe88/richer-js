@@ -337,7 +337,7 @@ const BT = { low_cap: WF, mid_cap: WM }; // T278 起 A/B byType 去 normal 档�
       Object.assign(eng, {
         _experimentId: 't', logger: silent, _manualSellLocks: new Set(), _sellingTokens: new Set(),
         _isLive: false, _sellCooldownUntil: new Map(), _cardsEnabled: false, _getHolding: () => null,
-        _tokenPool: { recordStrategyExecution() {} }, _sellConfirmDebouncer: { clear() {} },
+        _tokenPool: { recordStrategyExecution() {} }, _sellConfirmDebouncer: { clear() {} }, _factorAggregator: { markLastExitKind() {} },
         _cumLossTotals: new Map(), _cumLossLockPct: null, _tokenLocks: new Set(),
         processSignal: async (signal) => { st.captured = signal; return { success: true }; },
       });
@@ -361,7 +361,7 @@ const BT = { low_cap: WF, mid_cap: WM }; // T278 起 A/B byType 去 normal 档�
     try {
       const mkBt = () => Object.assign(Object.create(BacktestEngine.prototype), {
         _experimentId: 't', logger: silent, _sellingTokens: new Set(), _cardsEnabled: false, _getHolding: () => null,
-        _tokenPool: { recordStrategyExecution() {} }, _sellConfirmDebouncer: { clear() {} },
+        _tokenPool: { recordStrategyExecution() {} }, _sellConfirmDebouncer: { clear() {} }, _factorAggregator: { markLastExitKind() {} },
         _cumLossTotals: new Map(), _cumLossLockPct: null, _tokenLocks: new Set(), _loopCount: 0,
         _writeBufferEnabled: false, metrics: {}, _bufferSignalUpdate() {},
         _executeSell: async () => ({ success: true }),
@@ -381,7 +381,7 @@ const BT = { low_cap: WF, mid_cap: WM }; // T278 起 A/B byType 去 normal 档�
   out('\n[F] 主包内容锁（deploy-trading-strategy.cjs PACK_DEFINITION）——T265 卖出体系重整：卖 9 腿 + T265 续二 下跌止损F 与按类型覆盖（主包 v79 共 10 腿）');
   {
     const legs = PACK.sellLegs;
-    ok(legs.length === 17 && PACK.buyLegs.length === 20, `F1 卖 ${legs.length} 腿（止盈 / 止损 / 特殊情况三类 + T265 续二 下跌止损F + T268 弱庄时间触发四腿 + T278 地板臂两条 + T280g 捆绑拉盘离场）/ 买 ${PACK.buyLegs.length} 腿（T279 起含未激活回补腿 P21）`, [legs.length, PACK.buyLegs.length]);
+    ok(legs.length === 17 && PACK.buyLegs.length === 22, `F1 卖 ${legs.length} 腿（止盈 / 止损 / 特殊情况三类 + T265 续二 下跌止损F + T268 弱庄时间触发四腿 + T278 地板臂两条 + T280g 捆绑拉盘离场）/ 买 ${PACK.buyLegs.length} 腿（T279 起含未激活回补腿 P21 + 纠正过错式买入两臂 P22/P23）`, [legs.length, PACK.buyLegs.length]);
     ok(legs.every((l, i) => normalizeSellLegDebounce(l).error === null), 'F2 10 条卖腿全部显式配置去抖（新口径合规；byType 归一零 error）',
       legs.map((l, i) => normalizeSellLegDebounce(l).error && `腿[${i}] ${normalizeSellLegDebounce(l).error}`).filter(Boolean));
     ok(PACK.buyLegs.every((l) => l.sellDebounce == null && l.bypassDebounce !== true), 'F3 买腿不带卖腿去抖字段（买评估去抖是引擎级 signalDebounceMs，不在本案）');
