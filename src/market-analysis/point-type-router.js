@@ -168,7 +168,7 @@ const POINT_TYPES = [
         active: false,
         label: '下跌止损后·涨势恢复回补：下跌止损清仓后重新走出确认上涨腿',
         condition: 'boughtByPointType IS NOT NULL AND lastExitKind == \'downtrend\' '
-            + 'AND riseLegSec >= 5 AND riseLegAmplPct >= 5 AND secSinceLastExit <= 300',
+            + 'AND riseLegSec >= 5 AND riseLegAmplPct >= 5 AND secSinceLastExit <= 300 AND currentVsLaunchPct <= 120',
         policy: {
             factorCheckArms: 'skip',
             actFront: 'pass',

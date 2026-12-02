@@ -41,7 +41,7 @@ function check(name, fn) {
 const DOWN = 'downtrend_recovery_reentry';
 const STALL = 'stall_recovery_reentry';
 const POLICY = { factorCheckArms: 'skip', actFront: 'pass', cheatCheck: 'skip', buyPoint: 'stuffingOnly' };
-const DOWN_TYPE_COND = 'boughtByPointType IS NOT NULL AND lastExitKind == \'downtrend\' AND riseLegSec >= 5 AND riseLegAmplPct >= 5 AND secSinceLastExit <= 300';
+const DOWN_TYPE_COND = 'boughtByPointType IS NOT NULL AND lastExitKind == \'downtrend\' AND riseLegSec >= 5 AND riseLegAmplPct >= 5 AND secSinceLastExit <= 300 AND currentVsLaunchPct <= 120';
 const STALL_TYPE_COND = 'boughtByPointType IS NOT NULL AND lastExitKind == \'stall\' '
     + 'AND anchorTickIsBuy == 1 AND anchor15sMaxBuyBnb >= 0.05 AND riseLegSec >= 5 AND riseLegAmplPct >= 5 AND secSinceLastExit <= 300';
 
@@ -194,7 +194,7 @@ console.log('E. 主包 P22/P23 腿形状锁');
                 assert.deepStrictEqual(l.signalGate, { maxTriggers: 1, recheckCondition: null, fpRetry: 0, bpPassLevels: ['good', 'neutral'] });
             }
         });
-    check('E2 腿条件=类型判据加严版（类型子句全在腿条件里）+ 无作弊式砸盘门 + rebought 跨腿去重 + 票龄双边（已去 athVs/vsL 两道门）',
+    check('E2 腿条件=类型判据加严版（类型子句全在腿条件里）+ 无作弊式砸盘门 + rebought 跨腿去重 + 票龄双边（臂1 带价格门 vsL<=120、两臂均无 athVs）',
         () => {
             for (const [l, typeCond] of [[p22, DOWN_TYPE_COND], [p23, STALL_TYPE_COND]]) {
                 const clauses = new Set(l.condition.split(' AND '));
@@ -205,9 +205,12 @@ console.log('E. 主包 P22/P23 腿形状锁');
                 assert.ok(clauses.has('rebought IS NULL'), `腿 ${l.priority} 缺 rebought 去重门`);
                 for (const c of ['max10sDropPct <= 30']) assert.ok(clauses.has(c), `腿 ${l.priority} 缺门 ${c}`);
                 assert.ok(/\btokenAgeSec >= 15 AND tokenAgeSec <= 1200\b/.test(l.condition), `腿 ${l.priority} 票龄子句须双边`);
-                // 纠错式：无 athVsFloorPct / currentVsLaunchPct 门（用户「慢金狗被这两道门挡了」）
-                assert.ok(!l.condition.includes('athVsFloorPct') && !l.condition.includes('currentVsLaunchPct'), `腿 ${l.priority} 不应含 athVs/vsL 门`);
+                // 纠错式：两臂均无 athVsFloorPct 门（用户「慢金狗被未大火门挡了」）
+                assert.ok(!l.condition.includes('athVsFloorPct'), `腿 ${l.priority} 不应含 athVs 门`);
             }
+            // 臂1 带价格门 vsL<=120（用户「止损币二次买回高价不接回」）；臂2 无价格门（断流回补不受）
+            assert.ok(p22.condition.includes('currentVsLaunchPct <= 120'), '臂1 应带价格门 currentVsLaunchPct<=120');
+            assert.ok(!p23.condition.includes('currentVsLaunchPct'), '臂2 不应含价格门');
             // 臂2 的点火线 0.09 严于类型 0.05（T279 同款）；臂2 无 quietSpan（纠错式=卖出后很快买回）
             assert.ok(p23.condition.includes('anchor15sMaxBuyBnb >= 0.09'));
             assert.ok(!p23.condition.includes('quietSpanMs'), '纠错式断流回补不应要求安静 60s');

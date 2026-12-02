@@ -414,7 +414,7 @@ const PACK_DEFINITION = {
       "action": "buy",
       "priority": 22,
       "pointType": "downtrend_recovery_reentry",
-      "condition": "boughtByPointType IS NOT NULL AND lastExitKind == 'downtrend' AND riseLegSec >= 5 AND riseLegAmplPct >= 5 AND secSinceLastExit <= 300 AND rebought IS NULL AND max10sDropPct <= 30 AND tokenAgeSec >= 15 AND tokenAgeSec <= 1200",
+      "condition": "boughtByPointType IS NOT NULL AND lastExitKind == 'downtrend' AND riseLegSec >= 5 AND riseLegAmplPct >= 5 AND secSinceLastExit <= 300 AND currentVsLaunchPct <= 120 AND rebought IS NULL AND max10sDropPct <= 30 AND tokenAgeSec >= 15 AND tokenAgeSec <= 1200",
       "maxExecutions": 1,
       "buyPhase": "repeat",
       "signalGate": {
