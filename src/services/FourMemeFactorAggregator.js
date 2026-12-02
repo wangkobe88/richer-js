@@ -293,6 +293,21 @@ const BUNDLE_PUMP_MIN_TOTAL_BNB = 0.2;
 const BUNDLE_PUMP_BLOCK_KEEP = 256;
 // T288 已计簇首笔时刻留存上限（相邻间距取最小值锁存，移出最老的不影响已锁存的 min）
 const BUNDLE_PUMP_CLUSTER_TS_KEEP = 64;
+// T293 最后一分钟超小额买单簇两键（FP64 tiny_buy_crowd 判据源；2026-12-02 用户看 w1102 实验 a47a80a9 票 链上领头羊
+// 0xc2867c3e…7777 信号页：「3 个大额交易，加上一大堆的小交易……能不能用『腿内后期全部都是超小额』拦一下」→「或者说
+// 大多数都是超小额」→「那就按照 原始笔数 >=5 落吧」）：买前 TINY_BUY_CROWD_WIN_MS 内、单笔 ≥ TINY_BUY_CROWD_DUST_BNB
+// 的买入笔数 buyCount60s，与其中单笔 < TINY_BUY_CROWD_TINY_BNB 的占比 tinyBuySharePct60s（≥5 笔 ∧ 占比 ≥75% 拦——
+// 线值与判据在 factor-pre-buy-check.js armTinyBuyCrowd）。全档=交易台账 T293 +「上涨腿内钱包数 × 结果诊断·续」。
+//   · 原始笔数口径：不去重钱包、不合并同块同额捆绑（用户裁定「原始笔数 >=5」；捆绑合一 ≥8 的口径三窗 13 张 Σ −0.1891 B
+//     同向，见诊断）。
+//   · 尘线 0.0029（用户「minTickBnb = 0.001 感觉可以稍微大一点」「在这个因子里头」）：collector 的尘 tick（< minTickBnb 0.001）
+//     实时不进因子、回放主循环却对全部行调 processTick → 活动环在两端形状不同；本键自带「≥ 尘线」过滤=回放≡实时。
+//     含尘口径三窗 20 张 Σ −0.3343 B → 尘线 0.001 为 13 张 −0.2285 B → 0.0029 为 12 张 −0.1916 B（三窗皆负、0 大赢）——
+//     尘线每抬一档只少拦亏票，被挡在外面的是靠 0.001~0.003 尘买单凑笔数的票。
+//   · 三线皆模块常量（调线=改常量 + bump FP 版本，T280e crowdWallets30s 同款；静态挂载 TINY_BUY_CROWD_LINES 供单测与对锁）。
+const TINY_BUY_CROWD_WIN_MS = 60000;
+const TINY_BUY_CROWD_DUST_BNB = 0.0029;
+const TINY_BUY_CROWD_TINY_BNB = 0.049;
 
 // 滑窗速率窗口（分钟）
 const RATE_WINDOW_MS = 5 * 60 * 1000;
@@ -3652,6 +3667,30 @@ class FourMemeFactorAggregator extends EventEmitter {
     }
 
     /**
+     * T293 最后一分钟超小额买单簇原料（FP64 tiny_buy_crowd 判据源）：买前 TINY_BUY_CROWD_WIN_MS 内单笔
+     * ≥ TINY_BUY_CROWD_DUST_BNB 的买入笔数 count，与其中单笔 < TINY_BUY_CROWD_TINY_BNB 的占比 tinySharePct（%）。
+     * 原料=_activityEvents（照计语义：无 priceReliable / chainLate 过滤——「谁在买」看的是成交本身）；
+     * now=buildFactorMap 入参（禁 Date.now）；窗口闭区间 [now−窗, now]（crowdWallets30s 同款上下界）。
+     *   · 原始笔数：不去重钱包、不合并同块同额捆绑。
+     *   · 尘线过滤在键内而不只靠 collector：实时 collector 对 < minTickBnb(0.001) 的尘 tick 不喂 FA、回放主循环
+     *     对全部行调 processTick——两端活动环形状不同；键内统一按「≥ 尘线」过滤后回放≡实时。
+     *   · 占比：窗内 0 笔=null（缺证据）；否则 parseFloat(toFixed(2))。
+     */
+    _tinyBuyCrowdFactors(state, now) {
+        const lo = now - TINY_BUY_CROWD_WIN_MS;
+        let count = 0;
+        let tiny = 0;
+        for (const e of state._activityEvents) {
+            if (!e.buy || e.ts < lo || e.ts > now) continue;
+            const b = Number(e.bnb);
+            if (!(b >= TINY_BUY_CROWD_DUST_BNB)) continue; // NaN / 尘买单 / 缺金额行一律不计
+            count++;
+            if (b < TINY_BUY_CROWD_TINY_BNB) tiny++;
+        }
+        return { count, tinySharePct: count > 0 ? parseFloat((tiny / count * 100).toFixed(2)) : null };
+    }
+
+    /**
      * bundle* 原料裁剪（2026-10-16，_pruneActivityEvents 同款摊销）：
      * - _bundleEvents：长度>64 且头部 ts 已滑出 2×bundleWinMs 才批量 splice（从头连续判，
      *   遇首个未出局即停——min 替换追加的更早事件可停在尾部，滞留无害：读点 ts 过滤
@@ -5914,6 +5953,8 @@ class FourMemeFactorAggregator extends EventEmitter {
 
         // 交易活跃度滑窗（act* 8 键，2026-10-15；取代已删的 cycle 分桶路由）
         const activity = this._activityFactors(state, now);
+        // T293 最后一分钟超小额买单簇两键（FP64 tiny_buy_crowd 判据源）：活动环纯读，一次遍历
+        const tinyBuyCrowd = this._tinyBuyCrowdFactors(state, now);
         // T245 上涨趋势认知 7 键（2026-11-28 计划）：纯读聚合零新状态——一次 zigzag
         // 摆动检测派生（趋势长度/均匀性/发出后回调/明确性强化）；null=缺证据 fail-closed
         const trendCog = this._trendCognitionFactors(state, now);
@@ -6568,6 +6609,11 @@ class FourMemeFactorAggregator extends EventEmitter {
                 }
                 return grp.size > 0 ? grp.size : null;
             })(),
+            // T293 最后一分钟超小额买单簇两键（FP64 tiny_buy_crowd 判据源）：buyCount60s=买前 60s 内单笔 ≥ 尘线
+            // （TINY_BUY_CROWD_DUST_BNB）的买入笔数——原始笔数口径、有证据零值（窗内 0 笔=0）；
+            // tinyBuySharePct60s=其中单笔 <0.049B 的占比 %（窗内 0 笔=null 缺证据，臂 fail-open 不冒充）
+            buyCount60s: tinyBuyCrowd.count,
+            tinyBuySharePct60s: tinyBuyCrowd.tinySharePct,
             actTotalBnb60s: activity.actTotalBnb60s,
             // T225 段值键（用户口径「一分钟活跃度≈15 秒活跃度」：拉盘点前 (15s,60s]
             // 段成交≈0=卖完后死透直到此刻；独舞腿/pointType 条件载体）
@@ -7532,5 +7578,9 @@ class FourMemeFactorAggregator extends EventEmitter {
 
 // 静态挂载：单测用（FACTOR_PARAM_DEFAULTS 默认值对拍；实验级覆盖走 fourmemeWs.factorParams）
 FourMemeFactorAggregator.FACTOR_PARAM_DEFAULTS = FACTOR_PARAM_DEFAULTS;
+// 静态挂载：T293 最后一分钟超小额买单簇三线（单一真相源——因子门臂文案 / 单测对锁读这里）
+FourMemeFactorAggregator.TINY_BUY_CROWD_LINES = Object.freeze({
+    windowMs: TINY_BUY_CROWD_WIN_MS, dustBnb: TINY_BUY_CROWD_DUST_BNB, tinyBnb: TINY_BUY_CROWD_TINY_BNB,
+});
 
 module.exports = FourMemeFactorAggregator;

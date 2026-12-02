@@ -137,6 +137,9 @@ function buildFactorValuesForTimeSeries(factorResults) {
     entryBundlePairGapSec: factorResults.entryBundlePairGapSec ?? null,
     // T280e 买前 30s 涌入钱包数（捆绑合一；FP59 crowd_buy_in 判据键）
     crowdWallets30s: factorResults.crowdWallets30s ?? null,
+    // T293 买前最后 60s 买入笔数（原始笔数、≥ 尘线）与其中超小额（<0.049B）占比（FP64 tiny_buy_crowd 判据键——「最后一分钟大多数买入是超小额」）
+    buyCount60s: factorResults.buyCount60s ?? null,
+    tinyBuySharePct60s: factorResults.tinyBuySharePct60s ?? null,
     // T277 买入后有效腿两键（2026-12-01）：止损 A/B/F 腿与门判据现行键——腿龄只计买入后、深度只算买入后新增
     fallLegSecAfterEntry: factorResults.fallLegSecAfterEntry ?? null,
     fallLegDepthPctAfterEntry: factorResults.fallLegDepthPctAfterEntry ?? null,

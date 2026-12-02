@@ -841,6 +841,8 @@ function scenarioFactorKeys(FA, baselineKeys) {
         'riseLegTailJumpSharePct',
         // T290 涨幅聚焦度·终点切：桶自末价点往回切的最大桶涨幅占比（riseConcentrationPct 起点切的镜像）
         'riseConcentrationEndPct',
+        // T293 买前最后 60s 买入笔数（原始笔数、≥ 尘线 0.0029B 才计）与其中超小额（<0.049B）占比（FP64 tiny_buy_crowd 判据键——「最后一分钟涌入的买单大多是超小额」）
+        'buyCount60s', 'tinyBuySharePct60s',
     ];
     const added = [...keys].filter(k => !baselineKeys.has(k));
     // T71（2026-10-26）防复活反证：earlyTrades* 出生锚 90s 冻结窗十键整族已删
