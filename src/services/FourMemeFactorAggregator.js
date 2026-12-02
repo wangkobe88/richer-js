@@ -273,13 +273,17 @@ const EQUAL_BUNDLE_EXIT_MIN_WALLETS = 8;
 const EQUAL_BUNDLE_WALLET_DUST_BNB = 0.01;
 // T280g 捆绑拉盘簇（卖腿 bundlePumpExit 原料，2026-12-01 用户裁定 0x8ea194 案「买入后有非常明显的作弊行为，
 // 两次连续大数量捆绑买入（应该立即卖出）」——案源两簇各 9 钱包、间隔 2s）：持仓期间「同块买入钱包数 ≥ 下限
-// ∧ 簇合计 ≥ 下限」的簇。T288 收紧钱包数 5 → 8（2026-12-02 用户裁定「这两个捆绑块，需要间隔很近，并且捆绑
-// 钱包数量再大一些」——铁匠 0x39ed13cc…7777 案：8/9 钱包两簇间隔 213s，现行规则不问间距 → 卖在 +129%、
-// 之后又涨一倍多）；「间隔很近」由新键 entryBundlePairGapSec + 卖腿条件里的间距线判定，见下方计数段。
-// 钱包数线是 FA 参数（FACTOR_PARAM_DEFAULTS.bundlePumpMinWallets，缺省=本常量）——实验级
-// config.fourmemeWs.factorParams.bundlePumpMinWallets 可覆盖：调线 / 对拍臂（如「只加间距、钱包数线
-// 不动」=5）不用改代码；间距线在策略包腿条件里。
-const BUNDLE_PUMP_MIN_WALLETS = 8;
+// ∧ 簇合计 ≥ 下限」的簇。
+// T288（2026-12-02 用户裁定「这两个捆绑块，需要间隔很近，并且捆绑钱包数量再大一些」——铁匠 0x39ed13cc…7777 案：
+// 8/9 钱包两簇间隔 213s，首版规则不问间距 → 卖在 +129%、之后又涨一倍多）：
+//   ① 间距：新键 entryBundlePairGapSec（相邻两簇首笔时刻的最小间距）+ 卖腿条件里的间距线（线归策略包）；
+//   ② 钱包数线做成 FA 参数 FACTOR_PARAM_DEFAULTS.bundlePumpMinWallets（实验级 factorParams 可覆盖——调线 / 对拍不改代码）。
+//   ⚠ 缺省维持首版的 5，不是 8：22 票小集合（这条腿在三窗 / 69 票集合回测里实际卖掉的票）七臂引擎对拍——
+//   钱包数线 5→6 / 7 / 8（间距线 30s 不变）净额 +6.9170 → +6.1831 / +5.7232 / +5.7232 B，抬得越高越差：
+//   这条腿卖对的票多数是 5~6 钱包的近邻簇（梗 6→9、WEIPAY 5→5、章鱼 5→5、牛屁 5→6、Gigacz 5→7），
+//   线一抬这些票不再触发、被别的腿在更低价位卖掉（梗 +207% → +53%、WEIPAY +165% → +4%）。
+//   「再大一些」的取值待用户看完对拍裁定；裁定为 N 时改本常量（或部署时写进实验级 factorParams）。
+const BUNDLE_PUMP_MIN_WALLETS = 5;
 const BUNDLE_PUMP_MIN_TOTAL_BNB = 0.2;
 // T288 买入块表上限（裁剪最老的块——早已闭合；实时两阶段喂食下钱包段回填在秒级内完成，远小于此）
 const BUNDLE_PUMP_BLOCK_KEEP = 256;
