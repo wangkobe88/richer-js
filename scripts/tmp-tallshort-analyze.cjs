@@ -469,6 +469,56 @@ if (want('M')) {
   }
 }
 
+// ───────────────────────── N 「高」的阈值上扫（用户：「riseLegStartVsFirstPct 10% 我直观感觉，不算高了，你试过更高阈值吗」） ─────────────────────────
+if (want('N')) {
+  const base = ALL.filter(isSteady); const b = stat(base);
+  P(`\n${'━'.repeat(20)} N 「高」阈值上扫（持续上涨 260 票；两个基准：腿起点较首价 / 腿起点较地板价〔最低价〕） ━`);
+  P(`  基线：${b.n} 票｜Σ ${f4(b.pnl)} B｜ROI ${sPct(b.roi, 2)}｜胜率 ${f1(b.winRate, 1)}%`);
+  const HI = [5, 10, 15, 20, 25, 30, 35, 40];
+  for (const [key, lbl] of [['startVsFirst', '腿起点较首价'], ['startVsFloor', '腿起点较地板价']]) {
+    P(`\n· 基准=${lbl}（${lbl === '腿起点较首价' ? 'riseLegStartVsFirstPct' : '由 currentVsLaunchPct 与腿幅反推，非 FA 键'}）：各阈值以上共有多少票 / 结果（不限腿龄）`);
+    P(`  ${'阈值'.padEnd(10)}${'票'.padStart(4)}${'占类型'.padStart(7)}${'胜'.padStart(5)}${'胜率'.padStart(7)}${'Σ PnL B'.padStart(11)}${'ROI'.padStart(9)}${'中位'.padStart(8)}${'大赢'.padStart(5)}${'大亏'.padStart(5)}  逐窗 Σ(票)`);
+    for (const h of HI) {
+      const c = base.filter((o) => hasLeg(o) && isNum(o[key]) && o[key] >= h); const st = stat(c);
+      P(`  ${(`≥+${h}%`).padEnd(10)}${String(st.n).padStart(4)}${(st.n / b.n * 100).toFixed(0).padStart(6)}%${String(st.wins).padStart(5)}${(f1(st.winRate, 0) + '%').padStart(7)}${f4(st.pnl).padStart(11)}${sPct(st.roi, 1).padStart(9)}${sPct(st.medRet, 0).padStart(8)}${String(st.bigWin).padStart(5)}${String(st.bigLoss).padStart(5)}  ${WINS.map((w) => { const x = c.filter((o) => o.window === w); return `${f4(stat(x).pnl)}(${x.length})`; }).join(' ')}`);
+    }
+    for (const sCut of [30, 45, 60]) {
+      P(`\n  「高 ∧ 腿龄<${sCut}s」拦掉的票（静态：这些票不买）`);
+      P(`  ${'阈值'.padEnd(10)}${'拦掉'.padStart(5)}${'其中胜'.padStart(6)}${'大赢'.padStart(5)}${'大亏'.padStart(5)}${'被拦Σ PnL'.padStart(12)}${'被拦中位'.padStart(10)}${'拦后ROI'.padStart(10)}${'ROI 变化'.padStart(10)}  逐窗被拦Σ(票/胜)`);
+      for (const h of HI) {
+        const hit = base.filter((o) => hasLeg(o) && isNum(o[key]) && o[key] >= h && o.legSec < sCut); const rest = base.filter((o) => !(hasLeg(o) && isNum(o[key]) && o[key] >= h && o.legSec < sCut)); const sh = stat(hit); const sr = stat(rest);
+        const pw = WINS.map((w) => { const c = hit.filter((o) => o.window === w); return `${f4(stat(c).pnl)}(${c.length}/${stat(c).wins})`; });
+        P(`  ${(`≥+${h}%`).padEnd(10)}${String(sh.n).padStart(5)}${String(sh.wins).padStart(6)}${String(sh.bigWin).padStart(5)}${String(sh.bigLoss).padStart(5)}${f4(sh.pnl).padStart(12)}${sPct(sh.medRet, 0).padStart(10)}${sPct(sr.roi, 2).padStart(10)}${sPct(sr.roi - b.roi, 2).padStart(10)}  ${pw.join(' ')}`);
+      }
+    }
+    P(`\n  「高」（不限腿龄）拦掉的票`);
+    P(`  ${'阈值'.padEnd(10)}${'拦掉'.padStart(5)}${'其中胜'.padStart(6)}${'大赢'.padStart(5)}${'大亏'.padStart(5)}${'被拦Σ PnL'.padStart(12)}${'被拦中位'.padStart(10)}${'拦后ROI'.padStart(10)}${'ROI 变化'.padStart(10)}  逐窗被拦Σ(票/胜)`);
+    for (const h of [15, 20, 25, 30, 35, 40]) {
+      const f = (o) => hasLeg(o) && isNum(o[key]) && o[key] >= h; const hit = base.filter(f); const rest = base.filter((o) => !f(o)); const sh = stat(hit); const sr = stat(rest);
+      const pw = WINS.map((w) => { const c = hit.filter((o) => o.window === w); return `${f4(stat(c).pnl)}(${c.length}/${stat(c).wins})`; });
+      P(`  ${(`≥+${h}%`).padEnd(10)}${String(sh.n).padStart(5)}${String(sh.wins).padStart(6)}${String(sh.bigWin).padStart(5)}${String(sh.bigLoss).padStart(5)}${f4(sh.pnl).padStart(12)}${sPct(sh.medRet, 0).padStart(10)}${sPct(sr.roi, 2).padStart(10)}${sPct(sr.roi - b.roi, 2).padStart(10)}  ${pw.join(' ')}`);
+    }
+    // 短腿内部按起点高度分档：高阈值能不能把短腿里的亏家再切出来
+    for (const sCut of [30, 45]) {
+      P(`\n  腿龄<${sCut}s 的票内部，按${lbl}分档（看「高」在短腿里还分不分得出好坏）：`);
+      const ed = key === 'startVsFirst' ? [-Infinity, 5, 10, 15, 20, 30, Infinity] : [-Infinity, 10, 20, 30, 40, Infinity];
+      P(`  ${'档'.padEnd(16)}${'票'.padStart(4)}${'胜'.padStart(5)}${'胜率'.padStart(7)}${'Σ PnL B'.padStart(11)}${'中位'.padStart(8)}${'大赢'.padStart(5)}${'大亏'.padStart(5)}`);
+      for (let i = 0; i < ed.length - 1; i++) {
+        const c = base.filter((o) => hasLeg(o) && o.legSec < sCut && isNum(o[key]) && o[key] >= ed[i] && o[key] < ed[i + 1]); const st = stat(c);
+        if (!st.n) continue;
+        P(`  ${(i === 0 ? `<${ed[1]}%` : ed[i + 1] === Infinity ? `≥${ed[i]}%` : `${ed[i]}~${ed[i + 1]}%`).padEnd(16)}${String(st.n).padStart(4)}${String(st.wins).padStart(5)}${(f1(st.winRate, 0) + '%').padStart(7)}${f4(st.pnl).padStart(11)}${sPct(st.medRet, 0).padStart(8)}${String(st.bigWin).padStart(5)}${String(st.bigLoss).padStart(5)}`);
+      }
+    }
+    P('');
+  }
+  P('· 对照：不带「高」条件，只按腿龄拦（同样格式）');
+  P(`  ${'规则'.padEnd(10)}${'拦掉'.padStart(5)}${'其中胜'.padStart(6)}${'大赢'.padStart(5)}${'大亏'.padStart(5)}${'被拦Σ PnL'.padStart(12)}${'被拦中位'.padStart(10)}${'拦后ROI'.padStart(10)}${'ROI 变化'.padStart(10)}  逐窗被拦Σ(票/胜)`);
+  for (const sCut of [30, 35, 45, 60]) {
+    const hit = base.filter((o) => o.legSec < sCut); const rest = base.filter((o) => !(o.legSec < sCut)); const sh = stat(hit); const sr = stat(rest);
+    P(`  ${(`腿龄<${sCut}s`).padEnd(10)}${String(sh.n).padStart(5)}${String(sh.wins).padStart(6)}${String(sh.bigWin).padStart(5)}${String(sh.bigLoss).padStart(5)}${f4(sh.pnl).padStart(12)}${sPct(sh.medRet, 0).padStart(10)}${sPct(sr.roi, 2).padStart(10)}${sPct(sr.roi - b.roi, 2).padStart(10)}  ${WINS.map((w) => { const c = hit.filter((o) => o.window === w); return `${f4(stat(c).pnl)}(${c.length}/${stat(c).wins})`; }).join(' ')}`);
+  }
+}
+
 const OUT = path.join(D, 'out-tallshort.txt');
 fs.writeFileSync(OUT, lines.join('\n'));
 console.log(`\n已写 ${OUT}`);
