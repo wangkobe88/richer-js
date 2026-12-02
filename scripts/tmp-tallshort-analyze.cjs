@@ -407,6 +407,68 @@ if (want('L')) {
   }
 }
 
+// ───────────────────────── M 腿起点高度 × 腿幅（用户追加：「腿起点高度 × 腿幅 也可以看看」） ─────────────────────────
+function grid2(title, a, rowKey, rowEdges, rowLbl, colKey, colEdges, colLbl) {
+  P(`\n· ${title}（${a.length} 票）——行=${rowLbl}，列=${colLbl}；格内：票数｜胜率｜中位收益｜Σ PnL B｜大赢/大亏`);
+  const colW = 30;
+  const lblOf = (edges, i, unit) => (i === 0 ? `<${edges[1]}` : i === edges.length - 2 ? `≥${edges[i]}` : `${edges[i]}~${edges[i + 1]}`) + unit;
+  P(`  ${`${rowLbl} ＼ ${colLbl}`.padEnd(20)}${Array.from({ length: colEdges.length - 1 }, (_, j) => lblOf(colEdges, j, '%').padStart(colW)).join('')}${'合计'.padStart(colW)}`);
+  const inEdge = (v, edges, i) => v >= (i === 0 ? -Infinity : edges[i]) && v < (i === edges.length - 2 ? Infinity : edges[i + 1]);
+  const cell = (c, full = true) => (c.length ? `${full ? c.length + '｜' : ''}${f1(stat(c).winRate, 0)}%｜${sPct(stat(c).medRet, 0)}｜${f4(stat(c).pnl)}${full ? '｜' + stat(c).bigWin + '/' + stat(c).bigLoss : ''}` : '·');
+  for (let i = 0; i < rowEdges.length - 1; i++) {
+    const row = a.filter((o) => isNum(o[rowKey]) && inEdge(o[rowKey], rowEdges, i));
+    let line = `  ${lblOf(rowEdges, i, '%').padEnd(20)}`;
+    for (let j = 0; j < colEdges.length - 1; j++) line += cell(row.filter((o) => isNum(o[colKey]) && inEdge(o[colKey], colEdges, j))).padStart(colW);
+    P(line + cell(row, false).padStart(colW));
+  }
+  let line = `  ${'合计'.padEnd(20)}`;
+  for (let j = 0; j < colEdges.length - 1; j++) line += cell(a.filter((o) => isNum(o[colKey]) && inEdge(o[colKey], colEdges, j)), false).padStart(colW);
+  P(line);
+}
+if (want('M')) {
+  const STE = ALL.filter((o) => isSteady(o) && hasLeg(o));
+  const ROWS = [0, 5, 10, 15, 20, 30]; const COLS = [5, 10, 15, 20, 25, 30, 40];
+  P(`\n${'━'.repeat(20)} M 腿起点高度（riseLegStartVsFirstPct，腿起点较首价涨幅）× 腿幅（riseLegAmplPct，腿自身涨幅） ━`);
+  grid2('持续上涨·买点处于上涨腿（全部腿龄）', STE, 'startVsFirst', ROWS, '腿起点', 'ampl', COLS, '腿幅');
+  grid2('持续上涨·只看腿龄 ≥30s（排除短腿效应）', STE.filter((o) => o.legSec >= 30), 'startVsFirst', ROWS, '腿起点', 'ampl', COLS, '腿幅');
+  grid2('持续上涨·只看腿龄 <30s', STE.filter((o) => o.legSec < 30), 'startVsFirst', ROWS, '腿起点', 'ampl', COLS, '腿幅');
+  grid2('全部类型·买点处于上涨腿', ALL.filter(hasLeg), 'startVsFirst', [0, 10, 20, 30], '腿起点', 'ampl', [5, 10, 15, 20, 30, 40], '腿幅');
+  P('\n· 规则静态效果（持续上涨 260：命中的票不买）');
+  const base = ALL.filter(isSteady); const b = stat(base);
+  P(`  基线 ${b.n} 票｜Σ ${f4(b.pnl)} B｜ROI ${sPct(b.roi, 2)}｜胜率 ${f1(b.winRate, 1)}%`);
+  P(`  ${'规则'.padEnd(30)}${'拦掉'.padStart(5)}${'其中胜'.padStart(6)}${'大赢'.padStart(5)}${'大亏'.padStart(5)}${'被拦Σ PnL'.padStart(12)}${'被拦中位'.padStart(10)}${'拦后ROI'.padStart(10)}${'ROI 变化'.padStart(10)}  逐窗被拦Σ(票数/其中胜)`);
+  const rules = [];
+  for (const h of [10, 15, 20]) for (const a of [10, 15, 20, 25]) rules.push([`起点≥+${h}% ∧ 腿幅<${a}%`, (o) => hasLeg(o) && o.startVsFirst >= h && o.ampl < a]);
+  for (const h of [10, 15, 20]) for (const a of [20, 25, 30]) rules.push([`起点≥+${h}% ∧ 腿幅≥${a}%`, (o) => hasLeg(o) && o.startVsFirst >= h && o.ampl >= a]);
+  for (const a of [10, 15, 20, 25]) rules.push([`腿幅<${a}%（不限起点）`, (o) => hasLeg(o) && o.ampl < a]);
+  for (const h of [10, 15]) for (const a of [15, 20]) rules.push([`起点≥+${h}% ∧ 腿幅<${a}% ∧ 腿龄≥30s`, (o) => hasLeg(o) && o.startVsFirst >= h && o.ampl < a && o.legSec >= 30]);
+  for (const [nm, f] of rules) {
+    const hit = base.filter(f); const rest = base.filter((o) => !f(o)); const sh = stat(hit); const sr = stat(rest);
+    const pw = WINS.map((w) => { const c = hit.filter((o) => o.window === w); return `${f4(stat(c).pnl)}(${c.length}/${stat(c).wins})`; });
+    P(`  ${nm.padEnd(30)}${String(sh.n).padStart(5)}${String(sh.wins).padStart(6)}${String(sh.bigWin).padStart(5)}${String(sh.bigLoss).padStart(5)}${f4(sh.pnl).padStart(12)}${sPct(sh.medRet, 0).padStart(10)}${sPct(sr.roi, 2).padStart(10)}${sPct(sr.roi - b.roi, 2).padStart(10)}  ${pw.join(' ')}`);
+  }
+  P('\n· 收成 3×3 看整体形态（行=腿起点，列=腿幅；格内：票数｜胜率｜Σ PnL B｜大赢/大亏）');
+  grid2('持续上涨·3×3', STE, 'startVsFirst', [0, 5, 15, 20], '腿起点', 'ampl', [5, 15, 25, 30], '腿幅');
+  grid2('持续上涨·3×3·只看腿龄 ≥30s', STE.filter((o) => o.legSec >= 30), 'startVsFirst', [0, 5, 15, 20], '腿起点', 'ampl', [5, 15, 25, 30], '腿幅');
+  P('\n· 唯一 Σ 为负的格子拆腿龄：起点≥+15% ∧ 腿幅 15~25%（持续上涨）');
+  const pocket = (o) => hasLeg(o) && o.startVsFirst >= 15 && o.ampl >= 15 && o.ampl < 25;
+  for (const [nm, f] of [['口袋全部', pocket], ['  其中 腿龄<30s', (o) => pocket(o) && o.legSec < 30], ['  其中 腿龄≥30s', (o) => pocket(o) && o.legSec >= 30], ['  其中 腿龄<45s', (o) => pocket(o) && o.legSec < 45], ['  其中 腿龄≥45s', (o) => pocket(o) && o.legSec >= 45]]) {
+    const hit = base.filter(f); const sh = stat(hit);
+    P(`  ${nm.padEnd(22)}${String(sh.n).padStart(3)} 票｜胜 ${String(sh.wins).padStart(2)}（${f1(sh.winRate, 0)}%）｜Σ ${f4(sh.pnl).padStart(9)} B｜中位 ${sPct(sh.medRet).padStart(7)}｜大赢 ${sh.bigWin}｜大亏 ${sh.bigLoss}｜逐窗 ${WINS.map((w) => { const c = hit.filter((o) => o.window === w); return `${f4(stat(c).pnl)}(${c.length})`; }).join(' ')}`);
+  }
+  P('  口袋逐票：');
+  for (const o of [...base.filter(pocket)].sort((x, y) => x.legSec - y.legSec)) P(`    ${o.sym.padEnd(12).slice(0, 12)} ${o.addr.slice(0, 8)}…${o.addr.slice(-4)} ${o.window} 腿起点 ${sPct(o.startVsFirst, 0).padStart(5)} 腿幅 ${f1(o.ampl, 0).padStart(3)}% 腿龄 ${String(Math.round(o.legSec)).padStart(4)}s → ${sPct(o.ret, 1).padStart(7)}｜${o.exit}`);
+  P('\n· 秩相关（持续上涨·有腿）：起点 / 腿幅 各自与收益；控制腿龄后（腿龄三分层内）');
+  for (const k of ['startVsFirst', 'ampl']) {
+    const parts = ['ALL', ...WINS].map((w) => { const aw = w === 'ALL' ? STE : STE.filter((o) => o.window === w); const r = L.spearman(aw.map((o) => o[k]), aw.map((o) => o.ret)); return `${w} ${r == null ? '—' : (r >= 0 ? '+' : '') + r.toFixed(2)}`; });
+    P(`    ${k.padEnd(14)} ${parts.join('｜')}`);
+  }
+  for (const [nm, g] of [['腿龄<30s', STE.filter((o) => o.legSec < 30)], ['腿龄 30~60s', STE.filter((o) => o.legSec >= 30 && o.legSec < 60)], ['腿龄 60~120s', STE.filter((o) => o.legSec >= 60 && o.legSec < 120)], ['腿龄≥120s', STE.filter((o) => o.legSec >= 120)]]) {
+    const r1 = L.spearman(g.map((o) => o.startVsFirst), g.map((o) => o.ret)); const r2 = L.spearman(g.map((o) => o.ampl), g.map((o) => o.ret)); const r3 = L.spearman(g.map((o) => o.startVsFirst), g.map((o) => o.ampl));
+    P(`    ${nm.padEnd(12)} ${String(g.length).padStart(3)} 张｜起点~收益 ${r1 == null ? '—' : r1.toFixed(2)}｜腿幅~收益 ${r2 == null ? '—' : r2.toFixed(2)}｜起点~腿幅 ${r3 == null ? '—' : r3.toFixed(2)}`);
+  }
+}
+
 const OUT = path.join(D, 'out-tallshort.txt');
 fs.writeFileSync(OUT, lines.join('\n'));
 console.log(`\n已写 ${OUT}`);
