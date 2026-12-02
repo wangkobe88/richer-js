@@ -168,6 +168,8 @@ const FACTOR_GATE_CATEGORY_BY_ID = {
   crowd_buy_in: 'participation',
   // T293 最后一分钟涌入的买单大多是超小额（显式激活臂，仅持续上涨 / 弱庄激活）
   tiny_buy_crowd: 'participation',
+  // T294 最后一分钟买入多为超小额·靠尘埃单凑够（T293 的含尘口径互补臂，仅持续上涨 / 弱庄激活）
+  dust_padded_crowd: 'participation',
   rise_leg_absent: 'entry',
   spike_end_entry: 'entry',
   // T292 上涨腿不足 30 秒 / 上涨腿起点过高（显式激活臂，仅持续上涨 / 弱庄激活）
