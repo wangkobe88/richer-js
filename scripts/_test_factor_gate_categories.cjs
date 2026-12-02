@@ -475,14 +475,14 @@ console.log('\nD. ⓪点位类型通路卡：判据表达式 + 逐子句因子 c
     && h1.includes('分类因子快照（14 键）') && h1.includes('⓪ 类型通路 🧭'));
 
   setReg(full);
-  const h2 = cardPt(ptMeta('high_activity_pullback_low', { actTotalBnb30s: 1.23, actTraders: 18, max5sRisePct: 21, riseLegSec: 0, fallLegSec: 4.2, earlyReturn: 15, chg5Pct: -2, chg30Pct: 6 }, { policy: {} }));
+  const h2 = cardPt(ptMeta('high_activity_pullback_low', { actTotalBnb30s: 1.23, actTraders: 18, max5sRisePct: 21, riseLegSec: 0, fallLegSec: 4.2, earlyReturn: 15, chg5Pct: -2, chg30Pct: 6, tokenAgeSec: 33 }, { policy: {} }));
   const seg2 = condSeg(h2);
-  ok('D2 活跃度类型（纯 AND 八子句，T273 起含非尖刺上界、T287 起含回调中两子句、T287 续起含趋势背景三子句）：表达式 + 八枚绿 chip',
-    seg2.includes('actTotalBnb30s >= 0.99 AND actTraders >= 4 AND max5sRisePct <= 29.9 AND riseLegSec == 0 AND fallLegSec > 0 AND earlyReturn >= 9.9 AND chg5Pct >= -9.9 AND chg30Pct >= -9.9') && seg2.includes(chip(GREEN, 'actTotalBnb30s = 1.23 >= 0.99 ✓'))
+  ok('D2 活跃度类型（纯 AND 九子句，T273 起含非尖刺上界、T287 起含回调中两子句、T287 续起含趋势背景三子句、T287 续二起含票龄上限）：表达式 + 九枚绿 chip',
+    seg2.includes('actTotalBnb30s >= 0.99 AND actTraders >= 4 AND max5sRisePct <= 29.9 AND riseLegSec == 0 AND fallLegSec > 0 AND earlyReturn >= 9.9 AND chg5Pct >= -9.9 AND chg30Pct >= -9.9 AND tokenAgeSec <= 59.9') && seg2.includes(chip(GREEN, 'actTotalBnb30s = 1.23 >= 0.99 ✓'))
     && seg2.includes(chip(GREEN, 'actTraders = 18.00 >= 4 ✓')) && seg2.includes(chip(GREEN, 'max5sRisePct = 21.00 <= 29.9 ✓'))
     && seg2.includes(chip(GREEN, 'riseLegSec = 0 == 0 ✓')) && seg2.includes(chip(GREEN, 'fallLegSec = 4.20 > 0 ✓'))
-    && seg2.includes(chip(GREEN, 'earlyReturn = 15.00 >= 9.9 ✓')) && seg2.includes(chip(GREEN, 'chg5Pct = -2.00 >= -9.9 ✓')) && seg2.includes(chip(GREEN, 'chg30Pct = 6.00 >= -9.9 ✓'))
-    && (seg2.match(/<code class="px-1\.5/g) || []).length === 8);
+    && seg2.includes(chip(GREEN, 'earlyReturn = 15.00 >= 9.9 ✓')) && seg2.includes(chip(GREEN, 'chg5Pct = -2.00 >= -9.9 ✓')) && seg2.includes(chip(GREEN, 'chg30Pct = 6.00 >= -9.9 ✓')) && seg2.includes(chip(GREEN, 'tokenAgeSec = 33.00 <= 59.9 ✓'))
+    && (seg2.match(/<code class="px-1\.5/g) || []).length === 9);
   // T287 顺手修：精确零不再渲染成 0.000e+0（回调中子句 riseLegSec == 0 是类型定义，每张卡都会出现）；非零微小值仍走科学计数
   ok('D2b 因子值格式化：0 → "0"（不再 0.000e+0）；1e-9 → 科学计数；18 → 18.00',
     inst._fmtFactorVal(0) === '0' && inst._fmtFactorVal(-0) === '0' && inst._fmtFactorVal(1e-9) === '1.000e-9' && inst._fmtFactorVal(18) === '18.00');

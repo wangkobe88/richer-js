@@ -10,6 +10,7 @@
  *      合成 / classifyPointType 带表（零行为变化锁·只激活 normal·实验级启用·阶梯回落）/
  *      assertLegPointTypeBindings 腿↔类型绑定防线 / 引擎三处消费源码锁
  *   M. T287 续 高活跃度回调低点加「大上涨趋势」背景三子句（线值单一真相源 / 边界真值表 / ★案源帧回归〔用户读图分组 15 票逐键转写〕/ ★事故现场反证〔逐条拆子句〕/ 启动防线）
+ *   N. T287 续二 高活跃度回调低点加「持续交易中」票龄上限 tokenAgeSec<=59.9（线值对锁 / ★边界真值表 / ★案源帧回归〔PT110 小集合 11 票〕/ ★事故现场反证〔去掉票龄子句=PT110 判据，四张老票回到本类型〕/ ★迷你暴力对拍 / 启动防线 / ★红线 14 源码锁〔preFilter 只读买腿〕）
  *   L. T287 高活跃度重新激活并改名为「高活跃度票持续交易中的回调低点」（id activity_high → high_activity_pullback_low：注册表条目 / 回调中子句真值表 / 与 FP60 同谓词源码锁 / 实验级开关 / 分区对拍）
  *   H. T244 活跃度三类型（activity_high〔T287 起改名 high_activity_pullback_low〕/mid/burst）：排位与零行为变化（policy={}）/
  *   I. T272 低活跃度类型 activity_low：排位 / 零行为变化 / 判据边界 / ★显式排除 burst（含 burst 类型停用场景）/ 互补性暴力对拍 /
@@ -619,12 +620,12 @@ console.log('H. T244 活跃度三类型（2026-11-26 用户指令「之前的 no
   const R = require(path.join(ROOT, 'src/market-analysis/point-type-router.js'));
   const IDS = R.POINT_TYPES.map((t) => t.id);
   const ACT = ['high_activity_pullback_low', 'activity_mid', 'activity_burst'];
-  const HIGH = { actTotalBnb30s: 1.2, actTraders: 5, max5sRisePct: 20, riseLegSec: 0, fallLegSec: 4.2, earlyReturn: 20, chg5Pct: -3, chg30Pct: 12 }; // T273 起 high 判据要求非尖刺；T287 起要求买点在回调中（下跌腿）；T287 续起要求大上涨趋势背景三子句
+  const HIGH = { actTotalBnb30s: 1.2, actTraders: 5, max5sRisePct: 20, riseLegSec: 0, fallLegSec: 4.2, earlyReturn: 20, chg5Pct: -3, chg30Pct: 12, tokenAgeSec: 30 }; // T273 起 high 判据要求非尖刺；T287 起要求买点在回调中（下跌腿）；T287 续起要求大上涨趋势背景三子句
   const MID = { actTotalBnb30s: 0.6, actTraders: 2 };
   const BURST = { actTotalBnb30s: 0.3, actTraders: 3, burstStallMs: 45000, burstWaveSec: 4, burstWaveBuyBnb: 0.35, burstWaveBuyN: 3, burstWaveSellBnb: 0 };
 BURST.tradeCount = 20; // T281 unfired 线夹具
-  check('H1 版本 PT110（T244 立 PT53 / T268 PT93 / T272 PT94 / T273 非尖刺 PT95 / T274 独立化+丢弃 PT96 / T275 下架 PT97 / T279 回补类型立版 PT98 / T280 尚未过火改造 PT99 / T280b 冷寂坑 FP 门治理对齐 PT100 / T280c 冷寂坑买前断流段 PT101 / T280d famous 参与收紧 PT102 / T280e steady 涌入臂 PT103 / T281 tradeCount 刀 PT104→T282 撤回+unfired 激活涌入臂 PT105 / T285 下跌腿臂改 unfired 激活 PT108 / T287 高活跃度重新激活为回调低点 PT109 / T287 续 大上涨趋势背景三子句 PT110）；高活跃度 T287 起重新激活、中/burst 仍下架（T275）、排位=全部形状类型之后（首匹配阶梯里形状类型优先认领）', () => {
-    assert.strictEqual(R.POINT_TYPE_VERSION, 'PT110');
+  check('H1 版本 PT111（T244 立 PT53 / T268 PT93 / T272 PT94 / T273 非尖刺 PT95 / T274 独立化+丢弃 PT96 / T275 下架 PT97 / T279 回补类型立版 PT98 / T280 尚未过火改造 PT99 / T280b 冷寂坑 FP 门治理对齐 PT100 / T280c 冷寂坑买前断流段 PT101 / T280d famous 参与收紧 PT102 / T280e steady 涌入臂 PT103 / T281 tradeCount 刀 PT104→T282 撤回+unfired 激活涌入臂 PT105 / T285 下跌腿臂改 unfired 激活 PT108 / T287 高活跃度重新激活为回调低点 PT109 / T287 续 大上涨趋势背景三子句 PT110 / T287 续二 持续交易中票龄上限 PT111）；高活跃度 T287 起重新激活、中/burst 仍下架（T275）、排位=全部形状类型之后（首匹配阶梯里形状类型优先认领）', () => {
+    assert.strictEqual(R.POINT_TYPE_VERSION, 'PT111');
     assert.deepStrictEqual(IDS.slice(-5), [...ACT, 'unfired_low_activity', 'normal']);
     assert.strictEqual(R.POINT_TYPES.find((t) => t.id === 'high_activity_pullback_low').active, true, 'activity_high T287 起重新激活（缺省开）');
     for (const id of ['activity_mid', 'activity_burst']) assert.strictEqual(R.POINT_TYPES.find((t) => t.id === id).active, false, `${id} T275 起下架`);
@@ -644,7 +645,7 @@ BURST.tradeCount = 20; // T281 unfired 线夹具
     assert.ok(classifyPointType(BURST, ALL_ON_H).label.startsWith('burst 涌入低价票'));
   });
   check('H4 高线边界：T30 恰 0.99 ∧ 交易者恰 4 ∧ m5s ≤29.9 ∧ 回调中 ∧ 趋势背景三子句恰线 → 高；T30 0.989 → 中；交易者 3 → 中；m5s 30 → normal；m5s 缺席 → normal（T273 非尖刺 + T274 mid 上界/丢弃 + T287 回调中子句）', () => {
-    assert.strictEqual(classifyPointType({ actTotalBnb30s: 0.99, actTraders: 4, max5sRisePct: 29.9, riseLegSec: 0, fallLegSec: 3.2, earlyReturn: 9.9, chg5Pct: -9.9, chg30Pct: -9.9 }, ALL_ON_H).type, 'high_activity_pullback_low');
+    assert.strictEqual(classifyPointType({ actTotalBnb30s: 0.99, actTraders: 4, max5sRisePct: 29.9, riseLegSec: 0, fallLegSec: 3.2, earlyReturn: 9.9, chg5Pct: -9.9, chg30Pct: -9.9, tokenAgeSec: 59.9 }, ALL_ON_H).type, 'high_activity_pullback_low');
     assert.strictEqual(classifyPointType({ actTotalBnb30s: 0.989, actTraders: 9 }, ALL_ON_H).type, 'activity_mid');
     assert.strictEqual(classifyPointType({ actTotalBnb30s: 5, actTraders: 3 }, ALL_ON_H).type, 'normal', 'T274 起 mid 有显式上界 <0.99——高档吞吐低钱包票不被 mid 捕捉（丢弃）');
     assert.strictEqual(classifyPointType({ actTotalBnb30s: 1.2, actTraders: 5 }, ALL_ON_H).type, 'normal', 'T274 起 m5s 缺席=null → normal（丢弃）');
@@ -684,7 +685,7 @@ BURST.tradeCount = 20; // T281 unfired 线夹具
     assert.strictEqual(classifyPointType({ actTotalBnb30s: 0.3, actTraders: 3, athVsLaunchPct: 27, tradeCount: 20 }, ALL_ON_H).type, 'unfired_low_activity');
   });
   check('H8 排序 高→中→burst：吞吐达高线的强 burst 归高、达中线归中（Jev high|burst→high_skip / mid|burst→mid_full 同理）；T273 起 high 还须非尖刺——高吞吐+尖刺+burst 形状 → burst（mid 上界不再拦截；burst 优先级捕获=policy 变化面）', () => {
-    assert.strictEqual(classifyPointType({ ...BURST, actTotalBnb30s: 1.3, actTraders: 6, max5sRisePct: 20, riseLegSec: 0, fallLegSec: 4, earlyReturn: 20, chg5Pct: 0, chg30Pct: 0 }, ALL_ON_H).type, 'high_activity_pullback_low');
+    assert.strictEqual(classifyPointType({ ...BURST, actTotalBnb30s: 1.3, actTraders: 6, max5sRisePct: 20, riseLegSec: 0, fallLegSec: 4, earlyReturn: 20, chg5Pct: 0, chg30Pct: 0, tokenAgeSec: 30 }, ALL_ON_H).type, 'high_activity_pullback_low');
     assert.strictEqual(classifyPointType({ ...BURST, actTotalBnb30s: 0.7 }, ALL_ON_H).type, 'activity_mid');
     assert.strictEqual(classifyPointType({ ...BURST, actTotalBnb30s: 1.3, actTraders: 6, max5sRisePct: 99 }, ALL_ON_H).type, 'activity_burst', '高吞吐+尖刺 99 + burst 形状 → burst（优先级捕获；policy 变化=act_low 豁免+AF 直通）');
     assert.strictEqual(classifyPointType({ ...BURST, actTotalBnb30s: 1.3, actTraders: 6 }, ALL_ON_H).type, 'activity_burst', '同上（m5s 缺席）→ burst');
@@ -744,7 +745,7 @@ BURST.tradeCount = 20; // T281 unfired 线夹具
     assert.strictEqual(classifyPointType(TR, ALL_ON_H).type, 'steady_trend_climb');
   });
   check('H10 分类因子快照只带本类型条件引用键（信号页类型卡直读）', () => {
-    assert.deepStrictEqual(Object.keys(classifyPointType(HIGH, ALL_ON_H).snapshot), ['actTotalBnb30s', 'actTraders', 'max5sRisePct', 'riseLegSec', 'fallLegSec', 'earlyReturn', 'chg5Pct', 'chg30Pct']); // T287 起含回调中两键；T287 续起含趋势背景三键
+    assert.deepStrictEqual(Object.keys(classifyPointType(HIGH, ALL_ON_H).snapshot), ['actTotalBnb30s', 'actTraders', 'max5sRisePct', 'riseLegSec', 'fallLegSec', 'earlyReturn', 'chg5Pct', 'chg30Pct', 'tokenAgeSec']); // T287 起含回调中两键；T287 续起含趋势背景三键
     assert.deepStrictEqual(Object.keys(classifyPointType(MID, ALL_ON_H).snapshot), ['actTotalBnb30s', 'actTraders']);
     assert.deepStrictEqual(Object.keys(classifyPointType(BURST, ALL_ON_H).snapshot), ['burstStallMs', 'burstWaveSec', 'burstWaveBuyBnb', 'burstWaveBuyN', 'burstWaveSellBnb']);
   });
@@ -864,7 +865,7 @@ console.log('I. T272 低活跃度类型 activity_low（2026-12-01 用户指令�
     assert.strictEqual(byId('activity_burst').condition, R.BURST_CONDITION);
     assert.strictEqual(R.BURST_CONDITION, 'burstStallMs >= 30000 AND burstWaveSec <= 30 AND burstWaveBuyBnb >= 0.29 AND burstWaveBuyN >= 3 AND burstWaveSellBnb < 0.049');
     assert.strictEqual(R.PULLBACK_IN_FALL_LEG, 'riseLegSec == 0 AND fallLegSec > 0'); // T287 回调中子句单一真相源
-    assert.strictEqual(byId('high_activity_pullback_low').condition, `actTotalBnb30s >= ${R.ACTIVITY_LINES.highBnb} AND actTraders >= ${R.ACTIVITY_LINES.highTraders} AND max5sRisePct <= ${R.ACTIVITY_LINES.highMax5sRise} AND ${R.PULLBACK_IN_FALL_LEG} AND ${R.UPTREND_CONTEXT_CONDITION}`); // T273 起含非尖刺子句；T287 起含回调中子句；T287 续起含趋势背景三子句
+    assert.strictEqual(byId('high_activity_pullback_low').condition, `actTotalBnb30s >= ${R.ACTIVITY_LINES.highBnb} AND actTraders >= ${R.ACTIVITY_LINES.highTraders} AND max5sRisePct <= ${R.ACTIVITY_LINES.highMax5sRise} AND ${R.PULLBACK_IN_FALL_LEG} AND ${R.UPTREND_CONTEXT_CONDITION} AND tokenAgeSec <= ${R.CONTINUOUS_TRADE_MAX_AGE_SEC}`); // T273 起含非尖刺子句；T287 起含回调中子句；T287 续起含趋势背景三子句；T287 续二起含票龄上限
     assert.strictEqual(byId('activity_mid').condition, `actTotalBnb30s >= ${R.ACTIVITY_LINES.midBnb} AND actTotalBnb30s < ${R.ACTIVITY_LINES.highBnb} AND actTraders >= ${R.ACTIVITY_LINES.midTraders}`); // T274 起含显式上界
     assert.deepStrictEqual(R.BURST_LINES.map((l) => l.key), BURST_KEYS);
     const clauses = R.NOT_BURST_CONDITION.split(' OR ');
@@ -926,9 +927,9 @@ console.log('J. T273 高活跃度非尖刺子句（2026-12-01 用户指令「标
   const R = require(path.join(ROOT, 'src/market-analysis/point-type-router.js'));
   const IDS = R.POINT_TYPES.map((t) => t.id);
   const byId = (id) => R.POINT_TYPES.find((t) => t.id === id);
-  const HI = { actTotalBnb30s: 1.2, actTraders: 5, riseLegSec: 0, fallLegSec: 4.2, earlyReturn: 20, chg5Pct: -3, chg30Pct: 12 }; // T287 起高活跃度还须买点在回调中；T287 续起还须趋势背景三子句
+  const HI = { actTotalBnb30s: 1.2, actTraders: 5, riseLegSec: 0, fallLegSec: 4.2, earlyReturn: 20, chg5Pct: -3, chg30Pct: 12, tokenAgeSec: 30 }; // T287 起高活跃度还须买点在回调中；T287 续起还须趋势背景三子句
   check('J1 判据=吞吐两键 AND 非尖刺上界（AND T287 回调中子句），线值来自 ACTIVITY_LINES.highMax5sRise 单一真相源；label=T287 用户命名「高活跃度票持续交易中的回调低点」（非尖刺子句保留、只在 label 里不再出现）', () => {
-    assert.strictEqual(byId('high_activity_pullback_low').condition, `actTotalBnb30s >= ${R.ACTIVITY_LINES.highBnb} AND actTraders >= ${R.ACTIVITY_LINES.highTraders} AND max5sRisePct <= ${R.ACTIVITY_LINES.highMax5sRise} AND ${R.PULLBACK_IN_FALL_LEG} AND ${R.UPTREND_CONTEXT_CONDITION}`);
+    assert.strictEqual(byId('high_activity_pullback_low').condition, `actTotalBnb30s >= ${R.ACTIVITY_LINES.highBnb} AND actTraders >= ${R.ACTIVITY_LINES.highTraders} AND max5sRisePct <= ${R.ACTIVITY_LINES.highMax5sRise} AND ${R.PULLBACK_IN_FALL_LEG} AND ${R.UPTREND_CONTEXT_CONDITION} AND tokenAgeSec <= ${R.CONTINUOUS_TRADE_MAX_AGE_SEC}`);
     assert.strictEqual(R.ACTIVITY_LINES.highMax5sRise, 29.9);
     assert.strictEqual(byId('high_activity_pullback_low').label, '高活跃度票持续交易中的回调低点');
   });
@@ -951,10 +952,10 @@ console.log('J. T273 高活跃度非尖刺子句（2026-12-01 用户指令「标
     // 非尖刺 + burst 形状 + 高吞吐 → 仍 high（吞吐达线优先）
     assert.strictEqual(classifyPointType({ ...burstShape, max5sRisePct: 10 }, ALL_ON_H).type, 'high_activity_pullback_low');
   });
-  check('J4 分类快照含 max5sRisePct（条件引用键 ∩ 因子表已有键，按条件引用序；T287 起再含 riseLegSec/fallLegSec；T287 续起再含趋势背景三键）', () => {
+  check('J4 分类快照含 max5sRisePct（条件引用键 ∩ 因子表已有键，按条件引用序；T287 起再含 riseLegSec/fallLegSec；T287 续起再含趋势背景三键；T287 续二起末位再含票龄）', () => {
     const r = classifyPointType({ ...HI, max5sRisePct: 20 }, ALL_ON_H);
     assert.strictEqual(r.type, 'high_activity_pullback_low');
-    assert.deepStrictEqual(Object.keys(r.snapshot), ['actTotalBnb30s', 'actTraders', 'max5sRisePct', 'riseLegSec', 'fallLegSec', 'earlyReturn', 'chg5Pct', 'chg30Pct']);
+    assert.deepStrictEqual(Object.keys(r.snapshot), ['actTotalBnb30s', 'actTraders', 'max5sRisePct', 'riseLegSec', 'fallLegSec', 'earlyReturn', 'chg5Pct', 'chg30Pct', 'tokenAgeSec']);
     // 因子表不带腿键的旧信号：快照只带在场的三键（信号页类型卡按当前注册表渲染历史行同款）
     const old = classifyPointType({ actTotalBnb30s: 1.2, actTraders: 5, max5sRisePct: 20 }, ALL_ON_H);
     assert.strictEqual(old.type, 'normal', 'T287 起腿键缺席=无法判定回调中 → 不归本类型（丢弃）');
@@ -1043,16 +1044,16 @@ console.log('L. T287 高活跃度重新激活为「高活跃度票持续交易�
   const { ConditionEvaluator } = require(path.join(ROOT, 'src/strategies/ConditionEvaluator'));
   const ev = new ConditionEvaluator();
   const byId = (id) => R.POINT_TYPES.find((t) => t.id === id);
-  const HIGH0 = { actTotalBnb30s: 1.2, actTraders: 5, max5sRisePct: 20, earlyReturn: 20, chg5Pct: -3, chg30Pct: 12 }; // T275 前的「高活跃度」形状（不含腿键）+ T287 续趋势背景三键（足值）
+  const HIGH0 = { actTotalBnb30s: 1.2, actTraders: 5, max5sRisePct: 20, earlyReturn: 20, chg5Pct: -3, chg30Pct: 12, tokenAgeSec: 30 }; // T275 前的「高活跃度」形状（不含腿键）+ T287 续趋势背景三键（足值）
   const PULL = { riseLegSec: 0, fallLegSec: 3.2 };
   const of = (leg) => classifyPointType({ ...HIGH0, ...leg }, ALL_ON_H).type;
   const throwsWith = (fn, needle) => { try { fn(); } catch (e) { assert.ok(String(e && e.message).includes(needle), `报错须含「${needle}」：${e && e.message}`); return; } throw new Error('应抛错未抛'); };
-  check('L1 注册表条目：active:true / label 逐字=用户命名 / policy={}（现行全门语义、不加豁免）/ 判据=T275 前三子句 AND 回调中子句 AND 趋势背景三子句（T287 续）', () => {
+  check('L1 注册表条目：active:true / label 逐字=用户命名 / policy={}（现行全门语义、不加豁免）/ 判据=T275 前三子句 AND 回调中子句 AND 趋势背景三子句 AND 票龄上限（T287 续 / T287 续二）', () => {
     const t = byId('high_activity_pullback_low');
     assert.strictEqual(t.active, true, 'T287 重新激活');
     assert.strictEqual(t.label, '高活跃度票持续交易中的回调低点');
     assert.deepStrictEqual(t.policy, {});
-    assert.strictEqual(t.condition, 'actTotalBnb30s >= 0.99 AND actTraders >= 4 AND max5sRisePct <= 29.9 AND riseLegSec == 0 AND fallLegSec > 0 AND earlyReturn >= 9.9 AND chg5Pct >= -9.9 AND chg30Pct >= -9.9');
+    assert.strictEqual(t.condition, 'actTotalBnb30s >= 0.99 AND actTraders >= 4 AND max5sRisePct <= 29.9 AND riseLegSec == 0 AND fallLegSec > 0 AND earlyReturn >= 9.9 AND chg5Pct >= -9.9 AND chg30Pct >= -9.9 AND tokenAgeSec <= 59.9');
   });
   check('L2 ★policy 永不激活 rise_leg_absent（FP60 的判据=本类型的定义子句，激活即把整个类型拦死）——缺省 policy 无激活清单；unfired 仍是该臂唯一激活方（T285）', () => {
     const t = byId('high_activity_pullback_low');
@@ -1145,14 +1146,14 @@ console.log('L. T287 高活跃度重新激活为「高活跃度票持续交易�
     const r = classifyPointType({ ...HIGH0, ...PULL }, ALL_ON_H);
     assert.strictEqual(r.type, 'high_activity_pullback_low');
     assert.strictEqual(r.version, R.POINT_TYPE_VERSION);
-    assert.deepStrictEqual(Object.keys(r.snapshot), ['actTotalBnb30s', 'actTraders', 'max5sRisePct', 'riseLegSec', 'fallLegSec', 'earlyReturn', 'chg5Pct', 'chg30Pct']);
+    assert.deepStrictEqual(Object.keys(r.snapshot), ['actTotalBnb30s', 'actTraders', 'max5sRisePct', 'riseLegSec', 'fallLegSec', 'earlyReturn', 'chg5Pct', 'chg30Pct', 'tokenAgeSec']);
   });
   check('L8 ★分区暴力对拍（活跃度四类判据，13 键网格含 null/缺席/边界，burst 形状固定为「非 burst」）：分类=四类阶梯首个命中否则 normal；high ⇒ 回调中 ∧ 高线三子句 ∧ mid 吞吐子句；high 不命中的表与「本类型停用」世界逐张相同（新类型只认领回调中高活跃度票）', () => {
     const ACT4 = ['high_activity_pullback_low', 'activity_mid', 'activity_burst', 'unfired_low_activity'];
     const cond = Object.fromEntries(ACT4.map((id) => [id, ev.parseCondition(byId(id).condition)]));
     const UNDEF = Symbol('absent');
     const vals = { actTotalBnb30s: [null, 0.1, 0.489, 0.49, 0.989, 0.99, 1.2], actTraders: [null, 1, 2, 3, 4, 9], max5sRisePct: [UNDEF, null, 10, 29.9, 30], riseLegSec: [UNDEF, null, 0, 0.5, 40], fallLegSec: [UNDEF, null, 0, 0.2, 12],
-      earlyReturn: [UNDEF, null, 0, 9.89, 9.9, 20], chg5Pct: [UNDEF, null, -9.91, -9.9, 0], chg30Pct: [UNDEF, null, -9.91, -9.9, 0],
+      earlyReturn: [UNDEF, null, 0, 9.89, 9.9, 20], chg5Pct: [UNDEF, null, -9.91, -9.9, 0], chg30Pct: [UNDEF, null, -9.91, -9.9, 0], tokenAgeSec: [30], // T287 续二：票龄固定过线值（票龄维度见 N 段迷你网格）
       burstStallMs: [45000], burstWaveSec: [4], burstWaveBuyBnb: [0.35], burstWaveBuyN: [3], burstWaveSellBnb: [0] };
     const keys = Object.keys(vals);
     let n = 0, highN = 0;
@@ -1183,9 +1184,10 @@ console.log('L. T287 高活跃度重新激活为「高活跃度票持续交易�
           const passN = (k, pred) => vals[k].filter((v) => v !== UNDEF && typeof v === 'number' && pred(v)).length;
           const expectHigh = passN('actTotalBnb30s', (v) => v >= 0.99) * passN('actTraders', (v) => v >= 4) * passN('max5sRisePct', (v) => v <= 29.9)
             * passN('riseLegSec', (v) => v === 0) * passN('fallLegSec', (v) => v > 0)
-            * passN('earlyReturn', (v) => v >= 9.9) * passN('chg5Pct', (v) => v >= -9.9) * passN('chg30Pct', (v) => v >= -9.9);
+            * passN('earlyReturn', (v) => v >= 9.9) * passN('chg5Pct', (v) => v >= -9.9) * passN('chg30Pct', (v) => v >= -9.9)
+            * passN('tokenAgeSec', (v) => v <= 59.9);
           assert.ok(expectHigh > 100, `期望命中数 ${expectHigh}`);
-          assert.strictEqual(highN, expectHigh, `high 命中数 ${highN} ≠ 八键各自过线取值数之积 ${expectHigh}`);
+          assert.strictEqual(highN, expectHigh, `high 命中数 ${highN} ≠ 九键各自过线取值数之积 ${expectHigh}`);
   });
 }
 console.log('M. T287 续 高活跃度回调低点加「大上涨趋势」背景三子句（2026-12-02 用户读图分组「这个臂针对的应该是大的上涨趋势中的回调点……有的是大上涨趋势失去了：跌破大的上涨趋势 / 下跌不是闪跌在持续了 / 大趋势不上涨……还是盈亏非常分明的，试试看能不能落定成一个具体策略」+「也可以再读一下它们的 ticks」+ 裁定「落吧，不过先不着急跑 3 窗」；注册表 PT109 → PT110）');
@@ -1195,15 +1197,15 @@ console.log('M. T287 续 高活跃度回调低点加「大上涨趋势」背景�
   const ev = new ConditionEvaluator();
   const byId = (id) => R.POINT_TYPES.find((t) => t.id === id);
   const NEWID = 'high_activity_pullback_low';
-  const B = { actTotalBnb30s: 1.2, actTraders: 5, max5sRisePct: 20, riseLegSec: 0, fallLegSec: 4, earlyReturn: 20, chg5Pct: 0, chg30Pct: 0 }; // 回调低点形状 + 趋势背景足值
-  const of = (o) => classifyPointType({ ...B, ...o }, ALL_ON_H).type;
-  check('M1 版本 PT110；线值单一真相源 UPTREND_CONTEXT_LINES={9.9,-9.9,-9.9}（类整数线纪律 10→9.9）与生成产物逐字；判据=PT109 全文 AND 三子句；三键全是既有 FA 键', () => {
-    assert.strictEqual(R.POINT_TYPE_VERSION, 'PT110');
+  const B = { actTotalBnb30s: 1.2, actTraders: 5, max5sRisePct: 20, riseLegSec: 0, fallLegSec: 4, earlyReturn: 20, chg5Pct: 0, chg30Pct: 0, tokenAgeSec: 30 }; // 回调低点形状 + 趋势背景足值 + 票龄在线内
+  const of = (o) => classifyPointType({ tokenAgeSec: 30, ...B, ...o }, ALL_ON_H).type; // M 段只检验趋势三子句：票龄恒给足值 30（票龄上限见 N 段）
+  check('M1（版本断言见 N1）线值单一真相源 UPTREND_CONTEXT_LINES={9.9,-9.9,-9.9}（类整数线纪律 10→9.9）与生成产物逐字；判据=PT109 全文 AND 三子句（AND 票龄上限，见 N 段）；三键全是既有 FA 键', () => {
+    assert.strictEqual(R.POINT_TYPE_VERSION, 'PT111');
     assert.deepStrictEqual(R.UPTREND_CONTEXT_LINES, { minEarlyReturnPct: 9.9, minChg5Pct: -9.9, minChg30Pct: -9.9 });
     assert.strictEqual(R.UPTREND_CONTEXT_CONDITION, 'earlyReturn >= 9.9 AND chg5Pct >= -9.9 AND chg30Pct >= -9.9');
     assert.strictEqual(byId(NEWID).condition,
-      'actTotalBnb30s >= 0.99 AND actTraders >= 4 AND max5sRisePct <= 29.9 AND riseLegSec == 0 AND fallLegSec > 0 AND earlyReturn >= 9.9 AND chg5Pct >= -9.9 AND chg30Pct >= -9.9');
-    assert.ok(byId(NEWID).condition.endsWith(`AND ${R.UPTREND_CONTEXT_CONDITION}`), '判据末段=常量产物');
+      'actTotalBnb30s >= 0.99 AND actTraders >= 4 AND max5sRisePct <= 29.9 AND riseLegSec == 0 AND fallLegSec > 0 AND earlyReturn >= 9.9 AND chg5Pct >= -9.9 AND chg30Pct >= -9.9 AND tokenAgeSec <= 59.9');
+    assert.ok(byId(NEWID).condition.includes(`AND ${R.UPTREND_CONTEXT_CONDITION} AND tokenAgeSec <= ${R.CONTINUOUS_TRADE_MAX_AGE_SEC}`), '趋势三子句与票龄上限段=常量产物');
     assert.strictEqual(byId(NEWID).label, '高活跃度票持续交易中的回调低点', 'label 不变（用户未改名）');
     assert.strictEqual(byId(NEWID).active, true);
   });
@@ -1245,7 +1247,7 @@ console.log('M. T287 续 高活跃度回调低点加「大上涨趋势」背景�
     let pass = 0;
     for (const [sym, lab, er, c5, c30, want] of FR) {
       const got = of({ earlyReturn: er, chg5Pct: c5, chg30Pct: c30 });
-      assert.strictEqual(got === NEWID ? 1 : 0, want, `${sym}〔${lab}〕earlyReturn=${er} chg5=${c5} chg30=${c30}`);
+      assert.strictEqual(got === NEWID ? 1 : 0, want, `${sym}〔${lab}〕earlyReturn=${er} chg5=${c5} chg30=${c30}（票龄足值 30）`);
       pass += want;
     }
     assert.strictEqual(pass, 11, '过线 11 张（=集合 11002ace 样本内「留 11 票」）');
@@ -1255,12 +1257,14 @@ console.log('M. T287 续 高活跃度回调低点加「大上涨趋势」背景�
   check('M4 ★事故现场反证：三条子句各管一类「趋势已失去」——去掉 earlyReturn 线 → 루피〔B3 大趋势不上涨〕/ 猫车 回到本类型；去掉 chg5 线 → 5 秒闪崩票只剩别的子句挡（뿌까〔B1〕靠 earlyReturn）；去掉 chg30 线 → 下跌成势票只剩别的子句挡（SC〔B2〕靠 earlyReturn）——本样本内三条互为冗余面，独立样本（被门拦的另一批票）上 chg5/chg30 是主泛化项，故三条都保留', () => {
     const cond = byId(NEWID).condition;
     const clauses = cond.split(' AND ');
-    assert.deepStrictEqual(clauses.slice(-3), ['earlyReturn >= 9.9', 'chg5Pct >= -9.9', 'chg30Pct >= -9.9'], '末三子句=趋势背景三条（顺序锁）');
-    const three = clauses.slice(-3);
-    const head = clauses.slice(0, -3).join(' AND ');
+    // T287 续二起末位是票龄上限（N 段）；趋势背景三条位于倒数第四~第二子句
+    assert.deepStrictEqual(clauses.slice(-4, -1), ['earlyReturn >= 9.9', 'chg5Pct >= -9.9', 'chg30Pct >= -9.9'], '趋势背景三条（倒数第四~第二子句，顺序锁）');
+    assert.strictEqual(clauses[clauses.length - 1], `tokenAgeSec <= ${R.CONTINUOUS_TRADE_MAX_AGE_SEC}`, '末位=票龄上限');
+    const three = clauses.slice(-4, -1);
+    const head = clauses.slice(0, -4).join(' AND ') + ' AND ' + clauses[clauses.length - 1]; // 其余子句（回调低点形状 + 票龄上限）
     const withDrop = (drop, fx) => ev.evaluate(ev.parseCondition([head].concat(three.filter((_, i) => i !== drop)).join(' AND ')), fx) === true;
     const full = (fx) => ev.evaluate(ev.parseCondition(cond), fx) === true;
-    const fxOf = (er, c5, c30) => ({ actTotalBnb30s: 1.2, actTraders: 5, max5sRisePct: 20, riseLegSec: 0, fallLegSec: 4, earlyReturn: er, chg5Pct: c5, chg30Pct: c30 });
+    const fxOf = (er, c5, c30) => ({ actTotalBnb30s: 1.2, actTraders: 5, max5sRisePct: 20, riseLegSec: 0, fallLegSec: 4, earlyReturn: er, chg5Pct: c5, chg30Pct: c30, tokenAgeSec: 30 });
     const cases = { '루피': fxOf(6.5, 0.7, 6.5), '猫车': fxOf(9.2, 1.9, 5.2), '뿌까': fxOf(1.1, -17.0, 1.1), 'Yuki': fxOf(-4.3, -14.3, -4.3), '登天牛': fxOf(-20.2, -12.1, -19.3), 'Maggie': fxOf(-0.2, -24.0, -7.7), 'SC': fxOf(6.9, 2.8, -26.4), '蝴蝶人生2.0': fxOf(5.0, 2.0, -18.7) };
     for (const [sym, fx] of Object.entries(cases)) assert.strictEqual(full(fx), false, `${sym} 完整判据不过线`);
     assert.strictEqual(withDrop(0, cases['루피']), true, '去掉 earlyReturn 线 → 루피〔大趋势不上涨〕回到本类型');
@@ -1269,17 +1273,134 @@ console.log('M. T287 续 高活跃度回调低点加「大上涨趋势」背景�
     assert.strictEqual(withDrop(1, cases['Maggie']), false, 'Maggie 去掉 chg5 线仍被 earlyReturn 挡');
     assert.strictEqual(withDrop(2, cases['SC']), false, 'SC〔下跌在持续〕去掉 chg30 线仍被 earlyReturn 挡');
     assert.strictEqual(withDrop(2, cases['蝴蝶人生2.0']), false, '蝴蝶人生2.0 去掉 chg30 线仍被 earlyReturn 挡');
-    // 三条同时去掉=回到 PT109 判据 → 全部回到本类型（T287 续 之前的成交面）
-    assert.strictEqual(ev.evaluate(ev.parseCondition(head), cases['뿌까']), true, 'PT109 判据下 뿌까命中');
+    // 三条同时去掉=回到「PT109 判据 + 票龄上限」 → 被趋势线挡的票回到本类型（T287 续 之前的成交面）
+    assert.strictEqual(ev.evaluate(ev.parseCondition(head), cases['뿌까']), true, '去掉趋势三条后 뿌까命中（票龄足值）');
   });
-  check('M5 启动防线：earlyReturn / chg5Pct / chg30Pct 在 FA 键域；assertPointTypesValid 通过；分类快照八键按判据序', () => {
+  check('M5 启动防线：earlyReturn / chg5Pct / chg30Pct 在 FA 键域；assertPointTypesValid 通过；分类快照九键按判据序（末位 tokenAgeSec）', () => {
     const FourMemeFactorAggregator = require(path.join(ROOT, 'src/services/FourMemeFactorAggregator.js'));
     const keys = new FourMemeFactorAggregator({}).getFactorKeys();
     R.assertPointTypesValid(keys);
     for (const k of ['earlyReturn', 'chg5Pct', 'chg30Pct']) assert.ok(keys.has(k), `FA 缺 ${k}`);
     const r = classifyPointType(B, ALL_ON_H);
     assert.strictEqual(r.type, NEWID);
-    assert.deepStrictEqual(Object.keys(r.snapshot), ['actTotalBnb30s', 'actTraders', 'max5sRisePct', 'riseLegSec', 'fallLegSec', 'earlyReturn', 'chg5Pct', 'chg30Pct']);
+    assert.deepStrictEqual(Object.keys(r.snapshot), ['actTotalBnb30s', 'actTraders', 'max5sRisePct', 'riseLegSec', 'fallLegSec', 'earlyReturn', 'chg5Pct', 'chg30Pct', 'tokenAgeSec']);
+  });
+}
+console.log('N. T287 续二 高活跃度回调低点加「持续交易中」票龄上限 tokenAgeSec <= 59.9（2026-12-02 用户看完 PT110 小集合 11 票：「0xba6a027e… / 0xf44bf42d… / 0xc993a552… 从我的角度，并不认为它们属于活跃票，就是活跃度出现断档或者总体不算活跃。这一臂的好票，基本就是一直活跃拉盘（我们趁着回调进场），不属于这个趋势的都不行」→ 研究「持续活跃」→ 裁定「好，落」；注册表 PT110 → PT111）');
+{
+  const R = require(path.join(ROOT, 'src/market-analysis/point-type-router.js'));
+  const { ConditionEvaluator } = require(path.join(ROOT, 'src/strategies/ConditionEvaluator'));
+  const ev = new ConditionEvaluator();
+  const byId = (id) => R.POINT_TYPES.find((t) => t.id === id);
+  const NEWID = 'high_activity_pullback_low';
+  const B = { actTotalBnb30s: 1.2, actTraders: 5, max5sRisePct: 20, riseLegSec: 0, fallLegSec: 4, earlyReturn: 20, chg5Pct: 0, chg30Pct: 0, tokenAgeSec: 30 }; // 回调低点形状 + 趋势背景足值 + 票龄在线内
+  const of = (o) => classifyPointType({ ...B, ...o }, ALL_ON_H).type;
+  check('N1 版本 PT111；CONTINUOUS_TRADE_MAX_AGE_SEC === 59.9（类整数线纪律 60→59.9）；判据全文=PT110 全文 AND tokenAgeSec <= 59.9（票龄子句在末位、由常量生成）；label / policy / active 不变', () => {
+    assert.strictEqual(R.POINT_TYPE_VERSION, 'PT111');
+    assert.strictEqual(R.CONTINUOUS_TRADE_MAX_AGE_SEC, 59.9);
+    const t = byId(NEWID);
+    assert.strictEqual(t.condition,
+      'actTotalBnb30s >= 0.99 AND actTraders >= 4 AND max5sRisePct <= 29.9 AND riseLegSec == 0 AND fallLegSec > 0 AND earlyReturn >= 9.9 AND chg5Pct >= -9.9 AND chg30Pct >= -9.9 AND tokenAgeSec <= 59.9');
+    assert.ok(t.condition.endsWith(`AND ${R.UPTREND_CONTEXT_CONDITION} AND tokenAgeSec <= ${R.CONTINUOUS_TRADE_MAX_AGE_SEC}`), '末两段=常量产物（趋势三子句 + 票龄上限）');
+    assert.strictEqual(t.label, '高活跃度票持续交易中的回调低点');
+    assert.deepStrictEqual(t.policy, {});
+    assert.strictEqual(t.active, true);
+  });
+  check('N2 ★票龄边界真值表（其余八键足值）：59.9 恰线过 / 60 落 normal / 60.01 落 normal / 0 过（刚出生）/ 缺席 · null · NaN 落 normal（fail-closed 不冒充）', () => {
+    assert.strictEqual(of({ tokenAgeSec: 59.9 }), NEWID);
+    assert.strictEqual(of({ tokenAgeSec: 60 }), 'normal');
+    assert.strictEqual(of({ tokenAgeSec: 60.01 }), 'normal');
+    assert.strictEqual(of({ tokenAgeSec: 0 }), NEWID);
+    for (const v of [undefined, null, NaN]) { const fx = { ...B }; if (v === undefined) delete fx.tokenAgeSec; else fx.tokenAgeSec = v; assert.strictEqual(classifyPointType(fx, ALL_ON_H).type, 'normal', `tokenAgeSec=${v}`); }
+    for (const age of [61, 84.2, 97.2, 104.2, 251.2, 3600]) assert.strictEqual(of({ tokenAgeSec: age }), 'normal', `票龄 ${age}`);
+  });
+  check('N2b 票龄与其余子句独立：票龄过线但趋势三子句 / 回调中 / 高活跃度任一不过 → normal；票龄不过线 → 其余多漂亮都 normal', () => {
+    assert.strictEqual(of({ earlyReturn: -5 }), 'normal');
+    assert.strictEqual(of({ chg5Pct: -30 }), 'normal');
+    assert.strictEqual(of({ chg30Pct: -30 }), 'normal');
+    assert.strictEqual(of({ riseLegSec: 20, fallLegSec: 0 }), 'normal');
+    assert.strictEqual(of({ actTraders: 3 }), 'normal', '近 10 秒独立交易者不足（高档吞吐低钱包 → mid 上界也不接 → normal 丢弃）');
+    assert.strictEqual(of({ tokenAgeSec: 90, earlyReturn: 60, chg5Pct: 20, chg30Pct: 40, actTotalBnb30s: 9, actTraders: 30 }), 'normal', '老票：其余全部漂亮也不归本类型');
+  });
+  check('N3 ★案源帧回归（PT110 小集合成交 11 票的 fire 因子逐键转写）：6 张赢家（票龄 19~53s）+ FROGE（17s）过线；用户点名的 金融SI（251s）/ 펭수（104s）/ PETS（97s）与同形的 金小川（84s）被挡 → 过线 7 张（=PT111 小集合预期成交面）', () => {
+    // [symbol, 用户说明, earlyReturn, chg5Pct, chg30Pct, tokenAgeSec, 期望(1=过线)]
+    const FR = [
+      ['登天猫', '赢家', 23.1, -0.6, 23.1, 19.2, 1], ['テスラSI能飞', '赢家', 19.0, -2.5, 19.0, 26.2, 1], ['Grеg', '赢家', 12.2, -9.3, 12.1, 46.2, 1],
+      ['麦麦', '赢家', 19.1, -5.6, 19.1, 29.2, 1], ['RSI', '赢家', 26.4, 5.5, 26.4, 30.2, 1], ['芒果超媒', '赢家', 14.1, -1.6, 11.4, 53.2, 1],
+      ['FROGE', '输家·买入帧与 A 同形', 23.9, -6.5, 23.9, 17.2, 1],
+      ['金融SI', '用户点名·不算活跃（全程稀疏，69 秒无成交后两笔闪一下）', 13.0, -5.9, 22.9, 251.2, 0],
+      ['펭수', '用户点名·不算活跃（全程每 10~15 秒一笔）', 13.9, 4.9, 21.6, 104.2, 0],
+      ['金小川', '同形·前 44 秒零成交最后 30 秒才活跃', 22.7, -9.3, 22.6, 84.2, 0],
+      ['PETS', '用户点名·不算活跃（前 59 秒只有 3 笔、32 秒空窗）', 28.2, -7.3, 14.1, 97.2, 0],
+    ];
+    let pass = 0;
+    for (const [sym, note, er, c5, c30, age, want] of FR) {
+      const got = of({ earlyReturn: er, chg5Pct: c5, chg30Pct: c30, tokenAgeSec: age });
+      assert.strictEqual(got === NEWID ? 1 : 0, want, `${sym}〔${note}〕票龄 ${age}s`);
+      pass += want;
+    }
+    assert.strictEqual(pass, 7, '过线 7 张');
+  });
+  check('N4 ★事故现场反证：去掉票龄子句（=PT110 判据）→ 四张老票（金融SI / 펭수 / 金小川 / PETS）全部回到本类型——PT110 小集合实测成交的正是这 11 张；加回即挡。趋势三子句对这四张全部放行=票龄线是它们在本判据里唯一的拦截点', () => {
+    const cond = byId(NEWID).condition;
+    const withoutAge = cond.replace(` AND tokenAgeSec <= ${R.CONTINUOUS_TRADE_MAX_AGE_SEC}`, '');
+    assert.notStrictEqual(withoutAge, cond, '票龄子句须在判据里');
+    assert.strictEqual(withoutAge, 'actTotalBnb30s >= 0.99 AND actTraders >= 4 AND max5sRisePct <= 29.9 AND riseLegSec == 0 AND fallLegSec > 0 AND earlyReturn >= 9.9 AND chg5Pct >= -9.9 AND chg30Pct >= -9.9', '去掉票龄子句=PT110 判据全文');
+    const full = ev.parseCondition(cond), pt110 = ev.parseCondition(withoutAge);
+    for (const [sym, er, c5, c30, age] of [['金融SI', 13.0, -5.9, 22.9, 251.2], ['펭수', 13.9, 4.9, 21.6, 104.2], ['金小川', 22.7, -9.3, 22.6, 84.2], ['PETS', 28.2, -7.3, 14.1, 97.2]]) {
+      const fx = { actTotalBnb30s: 1.2, actTraders: 5, max5sRisePct: 20, riseLegSec: 0, fallLegSec: 4, earlyReturn: er, chg5Pct: c5, chg30Pct: c30, tokenAgeSec: age };
+      assert.strictEqual(ev.evaluate(pt110, fx), true, `${sym}：PT110 判据下命中（=PT110 小集合成交）`);
+      assert.strictEqual(ev.evaluate(full, fx), false, `${sym}：PT111 判据下不命中`);
+    }
+  });
+  check('N5 ★迷你暴力对拍（票龄 7 值〔缺席/null/0/30/59.9/60/300〕× act30 3 × riseLegSec 3 × earlyReturn 3 = 189 组）：分类=四类阶梯首个命中否则 normal；high ⇒ 票龄 ≤59.9；high 命中数=各键过线取值数之积；票龄不过线的表与「本类型停用」世界逐张相同（票龄线只做减法）', () => {
+    const ACT4 = ['activity_high', 'activity_mid', 'activity_burst', 'unfired_low_activity'].map((id) => (id === 'activity_high' ? NEWID : id));
+    const cond = Object.fromEntries(ACT4.map((id) => [id, ev.parseCondition(byId(id).condition)]));
+    const UNDEF = Symbol('absent');
+    const vals = { tokenAgeSec: [UNDEF, null, 0, 30, 59.9, 60, 300], actTotalBnb30s: [0.5, 1.2], riseLegSec: [0, 20], earlyReturn: [5, 20] };
+    const keys = Object.keys(vals);
+    let n = 0, highN = 0;
+    const rec = (i, fx) => {
+      if (i === keys.length) {
+        n++;
+        const hit = ACT4.find((id) => ev.evaluate(cond[id], fx) === true); const want = hit || 'normal';
+        assert.strictEqual(classifyPointType(fx, ALL_ON_H).type, want, `分类 ${JSON.stringify(fx)}`);
+        if (hit === NEWID) { highN++; assert.ok(fx.tokenAgeSec <= 59.9, `high ⇒ 票龄 ≤59.9 ${JSON.stringify(fx)}`); }
+        else assert.strictEqual(classifyPointType(fx, { ...ALL_ON_H, [NEWID]: false }).type, want, `票龄或其余不过线的表须与停用世界相同 ${JSON.stringify(fx)}`);
+        return;
+      }
+      const k = keys[i];
+      for (const v of vals[k]) { if (v === UNDEF) delete fx[k]; else fx[k] = v; rec(i + 1, fx); }
+      delete fx[k];
+    };
+    rec(0, { actTraders: 5, max5sRisePct: 20, fallLegSec: 4, chg5Pct: 0, chg30Pct: 0 });
+    const passN = (k, pred) => vals[k].filter((v) => v !== UNDEF && typeof v === 'number' && pred(v)).length;
+    const expectHigh = passN('tokenAgeSec', (v) => v <= 59.9) * passN('actTotalBnb30s', (v) => v >= 0.99) * passN('riseLegSec', (v) => v === 0) * passN('earlyReturn', (v) => v >= 9.9);
+    assert.strictEqual(n, 7 * 2 * 2 * 2);
+    assert.strictEqual(highN, expectHigh);
+  });
+  check('N6 启动防线：tokenAgeSec 在 FA 键域；assertPointTypesValid 通过；分类快照九键按判据序（末位 tokenAgeSec）；票龄缺席的信号（历史行）快照只带在场键', () => {
+    const FourMemeFactorAggregator = require(path.join(ROOT, 'src/services/FourMemeFactorAggregator.js'));
+    const keys = new FourMemeFactorAggregator({}).getFactorKeys();
+    R.assertPointTypesValid(keys);
+    assert.ok(keys.has('tokenAgeSec'), 'FA 缺 tokenAgeSec');
+    const r = classifyPointType(B, ALL_ON_H);
+    assert.strictEqual(r.type, NEWID);
+    assert.deepStrictEqual(Object.keys(r.snapshot), ['actTotalBnb30s', 'actTraders', 'max5sRisePct', 'riseLegSec', 'fallLegSec', 'earlyReturn', 'chg5Pct', 'chg30Pct', 'tokenAgeSec']);
+    assert.strictEqual(r.version, R.POINT_TYPE_VERSION);
+    const noAge = { ...B }; delete noAge.tokenAgeSec;
+    assert.strictEqual(classifyPointType(noAge, ALL_ON_H).type, 'normal');
+  });
+  check('N7 ★红线 14 源码锁：FA preFilter 的 age 区间并集只读**买腿** condition——两引擎的 extractBuyRangeFromCondition 调用点吃的是 s.condition（买腿），注册表类型判据不进 preFilter（本子句写在类型判据里，不改变任何票「出生多少秒后进因子构建」）', () => {
+    const fs = require('fs');
+    for (const f of ['src/trading-engine/implementations/BacktestEngine.js', 'src/trading-engine/implementations/FourMemeWssTradingEngine.js']) {
+      const src = fs.readFileSync(path.join(ROOT, f), 'utf8');
+      const calls = src.match(/extractBuyRangeFromCondition\(([^)]*)\)/g) || [];
+      assert.ok(calls.length >= 1, `${f} 须有 extractBuyRangeFromCondition 调用点`);
+      for (const c of calls) assert.ok(/extractBuyRangeFromCondition\(s\.condition\)$/.test(c), `${f} 调用点须只吃买腿 s.condition（实得 ${c}）——若改成也读类型判据，红线 14 的并集会被本票龄上界拉宽下界`);
+    }
+    const routerSrc = fs.readFileSync(path.join(ROOT, 'src/market-analysis/point-type-router.js'), 'utf8');
+    assert.ok(!/extractBuyRangeFromCondition|setPreFilter/.test(routerSrc), '注册表模块不得触碰 preFilter');
   });
 }
 console.log(`\n全部通过 ${passed}/${passed}`);
