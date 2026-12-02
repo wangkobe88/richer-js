@@ -80,7 +80,7 @@ console.log('\nB. 后端分类完备');
   });
   const r = FP.evaluateFactorPreBuy(snap({ chg30Pct: 0 }, {}));
   check('B1 每条门行都带 category（无一 null）', r.gates.filter((g) => !g.category).map((g) => g.id), []);
-  ok('B2 门行数（37 存量 + FP47a/b 两条 + FP48 crash 形态一条 + T253b 对倒钱包簇一条 + T256 参与结构两臂〔top2_extreme FP57 退役〕 + T259b 拆单撑盘带 + T259b 空窗分界形状 + T267 老票临买复热 + T280e 买前涌入钱包过多 + T283 买点正在下跌腿 + T289 买点最后一跳 + T292 上涨腿不足 30 秒 + T292 上涨腿起点过高 + T293 最后一分钟涌入的买单大多是超小额 + T294 最后一分钟买入靠尘埃单凑够）', r.gates.length === 53, r.gates.length);
+  ok('B2 门行数（37 存量 + FP47a/b 两条 + FP48 crash 形态一条 + T253b 对倒钱包簇一条 + T256 参与结构两臂〔top2_extreme FP57 退役〕 + T259b 拆单撑盘带 + T259b 空窗分界形状 + T267 老票临买复热 + T280e 买前涌入钱包过多 + T283 买点正在下跌腿 + T289 买点最后一跳 + T292 上涨腿不足 30 秒 + T292 上涨腿起点过高 + T293 最后一分钟涌入的买单大多是超小额 + T294 最后一分钟买入靠尘埃单凑够 + T295 开盘捆绑块占比过高→断头台）', r.gates.length === 54, r.gates.length);
   const gateIds = new Set(r.gates.map((g) => g.id));
   const mapKeys = Object.keys(FP.FACTOR_GATE_CATEGORY_BY_ID);
   check('B3 映射键 = 因子门门行 ∪ BP 塞单门 ∪ 门层追加行（活跃度门/作弊门，T253；TPA 持仓门行，TPA 重构 2026-11-29；crash_form 自 FP48 起是因子门门行）',

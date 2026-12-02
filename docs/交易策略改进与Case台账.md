@@ -4929,3 +4929,21 @@ TPA 门分布：集合窗 assessed 523 / hit 484（全 low_score；ratio 臂 482
 - **⚠v91 + PT115 下的三窗 / 542 集合 / 集合窗 090d2d6d 全量基线未重跑（等用户指示）；样本内。**
 - 本臂是 T293 的姊妹臂：并集恒等于「含尘口径的 T293」；T293 挡的是「单笔 ≥0.0029 的超小额顶价盘」，本臂补上「尘埃单把笔数 / 占比凑过线」的那一族。
 - 主包不变（v91），无需发版；注册表 policy 是代码——提交在 origin/main，182 主树下一次 pull 即对新实验生效。
+
+## T295 开盘捆绑块占比过高→断头台：launch_bundle_dom（出生窗捆绑块占窗买 dom≥30 单轴）——仅 steady / 弱庄 激活（因子门 FP65 → FP66，注册表 PT115 → PT116；2026-12-02 用户看 dom≥30 的 steady 成交票信号页「卧槽，这一个策略居然命中了这么多断头台的票」「所谓断头台就是快速瀑布砸盘」→「形成一个新的因子门控吧，落到持续上涨臂」；主包不动）
+
+*形状与依据*：用户看 steady 成交票信号页，发现「开盘密集拿筹码 → 拉高 → 断头台（快速瀑布砸盘）」一族。三窗现行基线（`t290-base` w1003/w1019/w1102，主包 v91 + PT113）steady 成交 226 张里，`dom`（= launchBuyBundleDominancePct / T178 口径：出生窗内「≥5 尘线钱包同块买入」的尘线钱包买入合计 ÷ 出生窗总买入 ×100）≥30 的 11 张：6 负 5 胜、净 −0.058B、ROI −2.64%。**买入后快速瀑布砸盘**（10s 窗最大跌幅）验证了用户直觉：dom≥30 的 11 张买入后 10s 窗跌幅均值 28.4%、跌≥15% 9/11、跌≥20% 7/11；对照组 dom<30 的 214 张跌≥20% 仅 50%（107 张）——dom 高是「快速瀑布砸盘」的集中前兆。
+
+- **两轴拆解（为何是 dom 单轴，不是 wave 或直线拉）**：①`wave`（首2s 钱包数）单轴不成立——wave≥8 的 7 张里 dom=0（纯散户自然挤入）的 3 张全赚 +11.31%，dom>0 的 4 张 −6.65%（`launch_squad` T180 设计注释「占比轴才分离」同款结论）；②`riseConcentrationPct`（腿内最大 10s 桶涨幅占比=直线拉）在 steady 里**反而正相关**（≥60 的 52 张 ROI 30.63% vs <40 的 80 张 14.60%）——「直接往上拉」本身是好形状，坏的是「开盘团伙同块扫筹」。
+- 大亏 3 张：BNB时代 0xbfe80d15…7777 −16.94%（dom 33.1）/ 链上领头羊 0xc2867c3e…7777 −15.25%（dom 50）/ SXSI 0xc3cda407…7777 −14.48%（dom 38.6）。同档也有赚的（BNB国库 dom 65.6 +10.5%、圣火喵喵教 dom 44 +13.4% 但经历深回调）——用户判定基于**盘形**（断头台/快速瀑布砸盘）而非最终盈亏：深 V 拉回也是危险盘形，一起拦。dom 不是单调负桶（dom≥40 打平），但「开盘团伙扫筹→瀑布砸盘」的机制先验清楚，按用户裁定落。
+
+*落码*：
+- 因子门 **FP65 → FP66**（`factor-pre-buy-check.js`）：新增显式激活臂 `launch_bundle_dom`「组织性·开盘捆绑块占比过高（断头台前兆）」——判据 `snapshot.buyDerived.launchSquad.domPct >= 30` **单轴（不看 wave）**，与 `launch_squad`（wave≥8 ∧ dom≥30 常规臂）的分野=首波钱包数不足 8 但 dom 高的票（团伙分块分批扫筹）同样拦。键源与 `launch_squad` 同数据源同 null 语义（截窗未覆盖出生段/零买 → fail-open 不冒充）；常量 `LAUNCH_BUNDLE_DOM_MIN_PCT=30` 与 `LAUNCH_SQUAD_MIN_DOM_PCT` 同线（T178 dom 口径单一真相源）。ACTIVATION_ONLY，追加显式激活臂末位；类别 organized。
+- 注册表 **PT115 → PT116**（`point-type-router.js`）：`steady_trend_climb` 与 `suspected_weak_zhuang` 的 `factorCheckArmActivate` 末尾各加本臂（替换式清单 13 → 14）。弱庄 policy 同 steady 的不变式保持；与 T292/T293/T294 同激活面。
+- 判据（类型命中条件）/ 主包（v91）零改动；FA preFilter 区间并集不受影响（红线 14）；信号页镜像 `experiment_signals.js` 加 `launch_bundle_dom: 'organized'`。
+- 单测：新增 `_test_launch_bundle_dom` 26 条（判据真值表 domPct 29.9/30/30.1/0 / ★不看 wave / launchSquad 缺失与 domPct 非数字与 snapshot 缺失 fail-open / 注册锁 / ★注册表全类型防线〔仅 steady / 弱庄 激活〕/ resolveGateActivation 映射 fp=skip / 经真门层分派拒 / 突变撤激活=放行 / ★wave<8 但 dom 高=本臂拦 launch_squad 不命中〔互补〕/ 门行文案对锁 / 信号页镜像）；`_test_fp_arm_add_mix` / `_test_factor_prebuy_check` / `_test_gate_layer` / `_test_point_type_router` / `_test_crash_form_gate` / `_test_dust_padded_crowd_arm` / `_test_tiny_buy_crowd_arm` / `_test_leg_gap_split_shape` 等版本钉与计数钉同步（FP65→FP66、PT115→PT116、显式激活臂 11→12、GATE_ARM_CODES 53→54 门、门行 68→69）。
+
+*读法与余留*：
+- **⚠样本内、未跑引擎对拍**：本臂按用户裁定先落码；静态口径=三窗 steady 成交 226 张里 dom≥30 的 11 张净 −0.058B（拦 11 张、其中 5 张最终盈利会一起被拦——用户知情「断头台盘形即使深 V 拉回也不买」）。三窗 / 542 集合 / 集合窗全量引擎 A/B 待用户指示。
+- 本臂与 `launch_squad` 互补：wave≥8 ∧ dom≥30 的票两臂都命中（`launch_squad` 常规臂链序在前、非 steady 类型仍由它拦）；steady/弱庄 里 `launch_squad` 被 skip，靠本臂显式激活拦 dom≥30 单轴。`launch_squad` 判据本身未动（非 steady 类型行为 bit 不变）。
+- 主包不变（v91），无需发版；注册表 policy 是代码——提交在 origin/main，182 主树下一次 pull 即对新实验生效。
