@@ -234,7 +234,7 @@ Jev 驱动**买信号驱动同步式盘面检测门（GMGN 式，作弊模块=�
 - **`tradesRouterPct`（T70）与净买窗三键**为现行流量门载体（见 preBuy 段）；`buyWallets`（T76）=K 组 `_buyerAddresses` 全史 Set size
 - **`currentVsLaunchPct`（T122/T127/T130/T134/T139 现行口径）**=现价较发行价涨幅。**launch=T139 完整地板 `floorLaunchPriceBnb(平台常量, 滚动最低||首买价)`**：four.meme 主流档常量 4496173469e-18、flap（含 quote 盘）FL 常量 ≈5.546e-9；`_firstBuyPriceBnb` write-once（只认 BUY）+`_minRelPriceBnb` 滚动最低（BUY/SELL 皆更，乱序回放收敛）；null（gang/未知平台）才回落首可靠价。`priceBackToAlmostLaunch` 经此键自动吃新锚；BP/CD snapshot 地板原料同源；**null=未见可靠价 fail-closed 裸比较恒 false**
 - **`holdersExDust`（T98）=人气门现行载体**：净持仓按首可靠价折算 ≥ `holderDustBnb`（默认 0.015）的钱包数；首价冻结点固化；无可靠价票退化=holders fail-open；holders 旧键保留纯观察
-- **`anchorTickIsBuy`（T223，T291 修）**=活动环里**链上最新一笔 tick** 是否买入（1/0；无行=0 fail-closed）：ts 最大，**同秒多笔按块号、块内按 logIndex 定序**（事件带 bn/li；完全同位后入环者胜；defer 乱序回推序无关）——T291 前取的是「该秒先入环的一笔」（GCB 0x0f06…7777：见顶买单同秒被砸 0.34B，键报买入→P19 买在下跌腿起点 −33.8%）。消费方=P19 持续趋势腿 / P16·P18 的 OR 臂、类型 steady_trend_climb·suspected_weak_zhuang（必备子句）与三个 famous 坑类型（OR 臂）、T270 blockIfBuyTick；`anchor15sMaxBuyBnb` 不受影响
+- **`anchorTickIsBuy`（T223，T291 修）**=活动环里**链上最新一笔 tick** 是否买入（1/0；无行=0 fail-closed）：ts 最大，**同秒多笔按块号、块内按 logIndex 定序**（事件带 bn/li；完全同位后入环者胜；defer 乱序回推序无关）——T291 前取的是「该秒先入环的一笔」（GCB 0x0f06…7777：见顶买单同秒被砸 0.34B，键报买入→P19 买在下跌腿起点 −33.8%）。消费方=P19 持续趋势腿 / P16·P18 的 OR 臂、类型 steady_trend_climb·suspected_weak_zhuang（必备子句）与三个 famous 坑类型（OR 臂）、T270 blockIfBuyTick；`anchor15sMaxBuyBnb` 不受影响。影响面与小集合对拍见交易台账 T291
 
 ### 策略库（T202：交易策略唯一来源）
 
