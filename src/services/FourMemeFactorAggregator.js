@@ -276,6 +276,9 @@ const EQUAL_BUNDLE_WALLET_DUST_BNB = 0.01;
 // ∧ 簇合计 ≥ 下限」的簇。T288 收紧钱包数 5 → 8（2026-12-02 用户裁定「这两个捆绑块，需要间隔很近，并且捆绑
 // 钱包数量再大一些」——铁匠 0x39ed13cc…7777 案：8/9 钱包两簇间隔 213s，现行规则不问间距 → 卖在 +129%、
 // 之后又涨一倍多）；「间隔很近」由新键 entryBundlePairGapSec + 卖腿条件里的间距线判定，见下方计数段。
+// 钱包数线是 FA 参数（FACTOR_PARAM_DEFAULTS.bundlePumpMinWallets，缺省=本常量）——实验级
+// config.fourmemeWs.factorParams.bundlePumpMinWallets 可覆盖：调线 / 对拍臂（如「只加间距、钱包数线
+// 不动」=5）不用改代码；间距线在策略包腿条件里。
 const BUNDLE_PUMP_MIN_WALLETS = 8;
 const BUNDLE_PUMP_MIN_TOTAL_BNB = 0.2;
 // T288 买入块表上限（裁剪最老的块——早已闭合；实时两阶段喂食下钱包段回填在秒级内完成，远小于此）
@@ -383,6 +386,9 @@ const FACTOR_PARAM_DEFAULTS = {
                                  //   0xdf7a 82.0）+全量池 197 活跃票 peak≤0 最低 11%；N=10 含
                                  //   集中卖压形状（0xdf7a fire 帧 -531）排除）；复用
                                  //   _activityEvents 事件环，裁剪须条数保底（见 _pruneActivityEvents）
+    // ── T288 捆绑拉盘簇钱包数线（2026-12-02 用户裁定「捆绑钱包数量再大一些」；T280g 首版 5）：卖腿 bundlePumpExit 的簇判据之一；
+    //    实验级覆盖用于调线 / 对拍（如 5=只留间距线）；间距线 entryBundlePairGapSec <= N 在策略包腿条件里 ──
+    bundlePumpMinWallets: BUNDLE_PUMP_MIN_WALLETS,
     holderDustBnb: 0.015,       // holdersExDust 尘埃门 BNB 值（T98 2026-10-29 用户裁定
                                  //   「极小持仓者剔除——这样不会让假活跃票进门」；同日追裁定
                                  //   0.002→0.015——Jenner 0xa3362c21…7777 实查 16 钱包仅 4 个
@@ -2044,7 +2050,7 @@ class FourMemeFactorAggregator extends EventEmitter {
      * T280g/T288 捆绑拉盘簇（卖腿 bundlePumpExit 原料）。订单无关的两段式实现：
      *   价格段 _bundleTrackBlock：登记买入块首笔时刻、推进最大买入块号；块号前进 → 判定所有「已闭合且未计过」的块。
      *   钱包段（_applyWalletAggregation）：写入该块的钱包与金额，再判一次本块（晚到钱包段把已闭合块推过线时补计）。
-     *   簇 = 已闭合 ∧ 首笔时刻 ≥ 首买锚（_bundleCountingSince）∧ 钱包数 ≥ BUNDLE_PUMP_MIN_WALLETS ∧ 合计 ≥ BUNDLE_PUMP_MIN_TOTAL_BNB。
+     *   簇 = 已闭合 ∧ 首笔时刻 ≥ 首买锚（_bundleCountingSince）∧ 钱包数 ≥ factorParams.bundlePumpMinWallets（缺省 8）∧ 合计 ≥ BUNDLE_PUMP_MIN_TOTAL_BNB。
      *   直推路径（回测 / 无 resolver）下每块的判定时刻 = 下一块首笔买入 tick（与 T280g 首版 flush 时刻逐位相同）。
      *   entryBundlePairGapSec = 相邻两簇（按首笔时刻排序）的最小间距，单调锁存取小——评估顺序≠块序时
      *   （晚到钱包段让较早的块后成簇）结果不变。
@@ -2067,7 +2073,7 @@ class FourMemeFactorAggregator extends EventEmitter {
         if (!e || e.counted) return;
         if (state._bundleMaxBuyBlock == null || bn >= state._bundleMaxBuyBlock) return; // 未闭合
         if (state._bundleCountingSince == null || e.firstTs < state._bundleCountingSince) return; // 首买前的块不计
-        if (e.wallets.size < BUNDLE_PUMP_MIN_WALLETS || e.total < BUNDLE_PUMP_MIN_TOTAL_BNB) return;
+        if (e.wallets.size < this._fp.bundlePumpMinWallets || e.total < BUNDLE_PUMP_MIN_TOTAL_BNB) return;
         e.counted = true;
         state._entryBundleBuyClusters = (state._entryBundleBuyClusters || 0) + 1;
         if (!state._bundleClusterTs) state._bundleClusterTs = [];

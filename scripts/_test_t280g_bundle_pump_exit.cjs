@@ -230,6 +230,28 @@ console.log('D. 实时两阶段喂食（价格段先到、钱包段后回填且�
   });
 }
 
+console.log('E. 钱包数线是 FA 参数（factorParams.bundlePumpMinWallets，缺省 8；实验级可覆盖——调线 / 对拍臂不改代码）');
+{
+  const run = (cfg) => { const fa = new FA(cfg, { info() {}, warn() {}, error() {} }); fa.registerToken('0xe', { createdAtMs: T0, totalSupply: 1e9, symbol: 'E', creatorAddress: null }); buyAt(fa, '0xe', T0); cluster(fa, '0xe', T0 + 1000, 800, 5, 0.1); flushAt(fa, '0xe', T0 + 2000, 801); cluster(fa, '0xe', T0 + 3000, 802, 6, 0.1); flushAt(fa, '0xe', T0 + 4000, 803); return fm(fa, '0xe', T0 + 5000); };
+  check('E1 缺省（无 factorParams）：5/6 钱包两簇不计（钱包数线 8）', () => {
+    const m = run({ fourmemeWs: {} });
+    assert.strictEqual(m.entryBundleBuyClusters, 0); assert.strictEqual(m.entryBundlePairGapSec, null); assert.strictEqual(fire(m), false);
+  });
+  check('E2 实验级覆盖 5（「只加间距线」对拍臂）：5/6 钱包两簇间隔 2s → 计数 2、间距 2 → 条件 true（= T280g 首版计数口径）', () => {
+    const m = run({ fourmemeWs: { factorParams: { bundlePumpMinWallets: 5 } } });
+    assert.strictEqual(m.entryBundleBuyClusters, 2); assert.strictEqual(m.entryBundlePairGapSec, 2); assert.strictEqual(fire(m), true);
+  });
+  check('E3 部分覆盖不影响缺省：实验只带别的 factorParams（如 netBuyWinTrades:12）→ 钱包数线仍 8', () => {
+    const m = run({ fourmemeWs: { factorParams: { netBuyWinTrades: 12 } } });
+    assert.strictEqual(m.entryBundleBuyClusters, 0);
+  });
+  check('E4 覆盖 7：7 钱包够格、6 钱包不够格 → 只有 1 簇、间距 null → false', () => {
+    const fa = new FA({ fourmemeWs: { factorParams: { bundlePumpMinWallets: 7 } } }, { info() {}, warn() {}, error() {} }); fa.registerToken('0xe7', { createdAtMs: T0, totalSupply: 1e9, symbol: 'E7', creatorAddress: null }); buyAt(fa, '0xe7', T0);
+    cluster(fa, '0xe7', T0 + 1000, 800, 7, 0.1); flushAt(fa, '0xe7', T0 + 2000, 801); cluster(fa, '0xe7', T0 + 3000, 802, 6, 0.1); flushAt(fa, '0xe7', T0 + 4000, 803);
+    const m = fm(fa, '0xe7', T0 + 5000); assert.strictEqual(m.entryBundleBuyClusters, 1); assert.strictEqual(m.entryBundlePairGapSec, null); assert.strictEqual(fire(m), false);
+  });
+}
+
 console.log('C. 投影与包');
 {
   check('C1 FactorBuilder 快照透传（两键；缺键=null）', () => {
