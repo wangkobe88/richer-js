@@ -3670,7 +3670,9 @@ class FourMemeFactorAggregator extends EventEmitter {
      * T293 最后一分钟超小额买单簇原料（FP64 tiny_buy_crowd 判据源）：买前 TINY_BUY_CROWD_WIN_MS 内单笔
      * ≥ TINY_BUY_CROWD_DUST_BNB 的买入笔数 count，与其中单笔 < TINY_BUY_CROWD_TINY_BNB 的占比 tinySharePct（%）。
      * 原料=_activityEvents（照计语义：无 priceReliable / chainLate 过滤——「谁在买」看的是成交本身）；
-     * now=buildFactorMap 入参（禁 Date.now）；窗口闭区间 [now−窗, now]（crowdWallets30s 同款上下界）。
+     * now=buildFactorMap 入参（禁 Date.now）；窗口=ts ≥ now−窗（下界闭），**无上界**——实时买评估的 now 是墙钟、
+     * tick.ts 是区块时间，墙钟略滞后时上界会把刚到达的 fire tick 自己排除（act* 窗同款「无上界容忍」；
+     * 回放 now=当前 tick 时刻、环内恒无更晚的行，对回放零变化）。
      *   · 原始笔数：不去重钱包、不合并同块同额捆绑。
      *   · 尘线过滤在键内而不只靠 collector：实时 collector 对 < minTickBnb(0.001) 的尘 tick 不喂 FA、回放主循环
      *     对全部行调 processTick——两端活动环形状不同；键内统一按「≥ 尘线」过滤后回放≡实时。
@@ -3681,7 +3683,11 @@ class FourMemeFactorAggregator extends EventEmitter {
         let count = 0;
         let tiny = 0;
         for (const e of state._activityEvents) {
-            if (!e.buy || e.ts < lo || e.ts > now) continue;
+            // 无上界（与 act* 窗同款「无上界容忍」，不照 crowdWallets30s 的 e.ts > now）：实时买评估走
+            // buildFactorMap(token, Date.now())——now 是墙钟，tick.ts 是区块时间；墙钟略滞后时带 上界会把
+            // 刚到达的 fire tick 自己排除（本键比回测少数笔）。环里只有已到达的行（不存在前视）：回放按链序
+            // 逐行喂、now=当前 tick 时刻，环内恒无更晚的行 → 去上界对回放零变化。
+            if (!e.buy || e.ts < lo) continue;
             const b = Number(e.bnb);
             if (!(b >= TINY_BUY_CROWD_DUST_BNB)) continue; // NaN / 尘买单 / 缺金额行一律不计
             count++;

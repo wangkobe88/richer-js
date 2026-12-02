@@ -78,12 +78,14 @@ console.log('A. FA 两键 buyCount60s / tinyBuySharePct60s');
     check('A2 ★案源本尊逐笔转写：最后 60s 13 笔、其中 11 笔 <0.049 → buyCount60s=13 / tinyBuySharePct60s=84.62（63.2s / 71.2s 两笔窗外不计）',
         () => assert.deepStrictEqual([f.buyCount60s, f.tinyBuySharePct60s], [13, 84.62]));
 
-    // 窗口闭区间与上界（crowdWallets30s 同款：ts∈[now−W, now]）
+    // 窗口下界闭区间 + ★无上界（act* 窗同款「无上界容忍」——不照 crowdWallets30s 的 e.ts > now）：
+    //   实时买评估 buildFactorMap(token, Date.now()) 的 now 是墙钟、tick.ts 是区块时间；墙钟略滞后时带上界会把刚到达的
+    //   fire tick 自己排除（本键比回测少数笔）；环里只有已到达的行，无前视。回放 now=当前 tick 时刻、环内恒无更晚的行 → 零变化
     const fa3 = newFA();
-    buyAgo(fa3, 60000, 0.03); buyAgo(fa3, 60001, 0.03); buyAgo(fa3, 59999, 0.03); tk(fa3, { timestamp: NOW + 1, bnb_amount: 0.03 });
+    buyAgo(fa3, 60000, 0.03); buyAgo(fa3, 60001, 0.03); buyAgo(fa3, 59999, 0.03); tk(fa3, { timestamp: NOW + 700, bnb_amount: 0.03 });
     const f3 = fa3.buildFactorMap('0xtoken', NOW);
-    check('A3 窗口闭区间：恰 now−60000 计入、now−60001 不计、now+1（晚于 now）不计 → 2 笔 100%',
-        () => assert.deepStrictEqual([f3.buyCount60s, f3.tinyBuySharePct60s], [2, 100]));
+    check('A3 ★窗口下界闭区间：恰 now−60000 计入、now−60001 不计；ts 晚于 now 的已到达行（墙钟滞后 0.7s 的 fire tick）照计 → 3 笔 100%（事故现场反证：恢复 e.ts > now 上界=本条失败，实时比回测少数笔）',
+        () => assert.deepStrictEqual([f3.buyCount60s, f3.tinyBuySharePct60s], [3, 100]));
 
     // 尘线 / 小额线边界
     const fa4 = newFA();
@@ -115,12 +117,15 @@ console.log('A. FA 两键 buyCount60s / tinyBuySharePct60s');
     const f7 = fa7.buildFactorMap('0xtoken', NOW);
     check('A7 窗内 0 笔：buyCount60s=0（有证据零值）/ tinyBuySharePct60s=null（缺证据）', () => assert.deepStrictEqual([f7.buyCount60s, f7.tinyBuySharePct60s], [0, null]));
 
+    // 引擎时序=先喂后读：回放每笔 tick 喂完立刻按该 tick 时刻取因子，环里恒无更晚的行
     const fa8 = newFA();
-    for (const [ago, b] of CASE_TICKS) buyAgo(fa8, ago * 1000, b);
+    for (const [ago, b] of CASE_TICKS) { if (ago >= 45.2) buyAgo(fa8, ago * 1000, b); } // 只喂到 45.2s 前的那一笔（共 7 笔）
+    const fa8c = fa8.buildFactorMap('0xtoken', NOW - 40000); // as-of=此刻（NOW−40s）：窗=[NOW−100s, ∞)，只见已喂的 7 笔
+    for (const [ago, b] of CASE_TICKS) { if (ago < 45.2) buyAgo(fa8, ago * 1000, b); } // 再喂其余 8 笔
+    const fa8a = fa8.buildFactorMap('0xtoken', NOW);
     const fa8b = fa8.buildFactorMap('0xtoken', NOW + 61000);
-    const fa8c = fa8.buildFactorMap('0xtoken', NOW - 40000); // as-of 提前 40s：此刻窗=[NOW−100s, NOW−40s]，只见当时已发生的 7 笔（45.2~71.2s 前）
-    check('A8 ★as-of 注入防前视：同一批 tick 不同 now 读数不同（now+61s → 0 笔 null；now−40s 只见当时已发生的 7 笔 85.71%）',
-        () => assert.deepStrictEqual([fa8b.buyCount60s, fa8b.tinyBuySharePct60s, fa8c.buyCount60s, fa8c.tinyBuySharePct60s], [0, null, 7, 85.71]));
+    check('A8 ★now 注入防前视（先喂后读的引擎时序）：只喂前 7 笔、as-of=NOW−40s → 7 笔 85.71%；喂完全部后 as-of=NOW → 13 笔 84.62%；as-of=NOW+61s → 0 笔 null（读点无 Date.now，读数只由入参 now 与环内容决定）',
+        () => assert.deepStrictEqual([fa8c.buyCount60s, fa8c.tinyBuySharePct60s, fa8a.buyCount60s, fa8a.tinyBuySharePct60s, fa8b.buyCount60s, fa8b.tinyBuySharePct60s], [7, 85.71, 13, 84.62, 0, null]));
 
     // 环裁剪不穿窗：_pruneActivityEvents 的 cutoff=max(2×activityWinMs, activityWinLongMs)=6 分钟 ≫ 60s
     const fa9 = newFA();
@@ -136,8 +141,10 @@ console.log('A. FA 两键 buyCount60s / tinyBuySharePct60s');
     const fnBody = srcFa.slice(srcFa.indexOf('_tinyBuyCrowdFactors(state, now) {'), srcFa.indexOf('bundle* 原料裁剪'));
     check('A11 源码口径：读点禁 Date.now / 键内显式「≥ 尘线」过滤（回放≡实时——回放主循环对全部行调 processTick，实时 collector 不喂 <0.001 的尘 tick）/ 两键发射在场',
         () => {
-            assert.ok(!/Date\.now/.test(fnBody), '读点出现 Date.now');
+            const fnCode = fnBody.split('\n').map((l) => l.replace(/\/\/.*$/, '')).join('\n'); // 去注释后查代码（注释里可以提到墙钟）
+            assert.ok(!/Date\.now/.test(fnCode), '读点代码出现 Date.now');
             assert.ok(fnBody.includes('if (!(b >= TINY_BUY_CROWD_DUST_BNB)) continue;'));
+            assert.ok(fnBody.includes('if (!e.buy || e.ts < lo) continue;') && !/e\.ts\s*>\s*now/.test(fnCode), '读点代码须无上界（实时墙钟口径：带上界=墙钟滞后时 fire tick 被自己排除；注释里可提到上界）');
             assert.ok(srcFa.includes('buyCount60s: tinyBuyCrowd.count,') && srcFa.includes('tinyBuySharePct60s: tinyBuyCrowd.tinySharePct,'));
         });
 }
