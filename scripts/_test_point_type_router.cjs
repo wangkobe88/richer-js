@@ -625,7 +625,7 @@ console.log('H. T244 活跃度三类型（2026-11-26 用户指令「之前的 no
   const BURST = { actTotalBnb30s: 0.3, actTraders: 3, burstStallMs: 45000, burstWaveSec: 4, burstWaveBuyBnb: 0.35, burstWaveBuyN: 3, burstWaveSellBnb: 0 };
 BURST.tradeCount = 20; // T281 unfired 线夹具
   check('H1 版本 PT115（T294 最后一分钟买入靠尘埃单凑够臂 dust_padded_crowd 在 steady / 弱庄 激活；PT114=T293 最后一分钟涌入的买单大多是超小额臂 tiny_buy_crowd 在 steady / 弱庄 激活；PT113=T292 持续上涨「高而短的上涨腿」两条显式激活臂 rise_leg_too_short / rise_leg_start_high 在 steady / 弱庄 激活；T289 买点最后一跳臂 spike_end_entry 在 unfired 激活；T244 立 PT53 / T268 PT93 / T272 PT94 / T273 非尖刺 PT95 / T274 独立化+丢弃 PT96 / T275 下架 PT97 / T279 回补类型立版 PT98 / T280 尚未过火改造 PT99 / T280b 冷寂坑 FP 门治理对齐 PT100 / T280c 冷寂坑买前断流段 PT101 / T280d famous 参与收紧 PT102 / T280e steady 涌入臂 PT103 / T281 tradeCount 刀 PT104→T282 撤回+unfired 激活涌入臂 PT105 / T285 下跌腿臂改 unfired 激活 PT108 / T287 高活跃度重新激活为回调低点 PT109 / T287 续 大上涨趋势背景三子句 PT110 / T287 续二 持续交易中票龄上限 PT111）；高活跃度 T287 起重新激活、中/burst 仍下架（T275）、排位=全部形状类型之后（首匹配阶梯里形状类型优先认领）', () => {
-    assert.strictEqual(R.POINT_TYPE_VERSION, 'PT125');
+    assert.strictEqual(R.POINT_TYPE_VERSION, 'PT126');
     assert.deepStrictEqual(IDS.slice(-5), [...ACT, 'unfired_low_activity', 'normal']);
     assert.strictEqual(R.POINT_TYPES.find((t) => t.id === 'high_activity_pullback_low').active, true, 'activity_high T287 起重新激活（缺省开）');
     for (const id of ['activity_mid', 'activity_burst']) assert.strictEqual(R.POINT_TYPES.find((t) => t.id === id).active, false, `${id} T275 起下架`);
@@ -692,13 +692,13 @@ BURST.tradeCount = 20; // T281 unfired 线夹具
   });
   check('H9 形状类型优先：同一因子表同时满足做市节奏 / 持续趋势形状 → 归形状类型，不被活跃度桶抢走', () => {
     // v3 条件：mcapFP≥40 ∧ curVs≤200 ∧ (athVs<400 ∨ chg30>20) ∧ (mcapFP≥50 ∨ chg30≥40) ∧ act30s≤40
-    const MM = { tokenAgeSec: 30, actTotalBnb: 3, tradesPerSecSinceLaunch: 2, blockGapLe1Pct16: 90, bundleBlockDensityPct: 55, flexibleRiseLegSec: 15, currentVsLaunchPct: 150, firstBlockBuyShare: 0.3, launchBundleClusterSharePct: 20, mcapFromPeakPct: 55, athVsLaunchPct: 200, chg30Pct: 50, chg10Pct: 10, chg5Pct: -5, chg3Pct: 0, chg60Pct: 20, chg300Pct: 30, actTotalBnb30s: 2, actTraders: 8, actNewTraders: 20, tradesNetBuyRatioShortWin: -50, gmgnProfiledBuyerPct: 50, ...BURST };
+    const MM = { tokenAgeSec: 30, actTotalBnb: 3, tradesPerSecSinceLaunch: 2, blockGapLe1Pct16: 90, bundleBlockDensityPct: 55, currentVsLaunchPct: 150, mcapFromPeakPct: 55, athVsLaunchPct: 200, chg30Pct: 50, chg10Pct: 10, chg5Pct: -5, chg3Pct: 0, chg60Pct: 20, chg300Pct: 30, actTotalBnb30s: 2, actTraders: 8, actNewTraders: 20, tradesNetBuyRatioShortWin: -50, gmgnProfiledBuyerPct: 50, ...BURST };
     assert.strictEqual(classifyPointType(MM, ALL_ON_H).type, 'market_maker_rhythm_pit');
     // ★PT119 采集版节奏键（2026-12-02 用户裁定「把这几个句子先删掉，先把该是做市商的票找出来」）：
     //   只留 tokenAgeSec≥3 ∧ actTotalBnb ∧ tps ∧ blockGapLe1Pct16 四键，删深坑/趋势/价格域/热帽等；
     //   ★PT123 改以「捆绑钱包」为本（T298，2026-12-03 用户「非等额捆绑也没问题，捆绑+大额一切算比例」）：
     //   新增 bundleBlockDensityPct≥50（做市块=大额单≥0.3B∨同块≥3钱包）；tps/act 回退 1.5/2.5 轻量门。
-    //   ★PT125 买入规则三条（T299）：flexibleRiseLegSec≥10 ∧ currentVsLaunchPct≤300 ∧ firstBlockBuyShare≤0.5 ∧ launchBundleClusterSharePct≤40。
+    //   ★PT126 撤销买入规则三条阈值（回纯识别口径：三规则集合回测 121→3 票、净额 -0.02%，用户裁定「先去掉所有阈值再跑，再基于数据划分阈值」）。
     const MM_AGE = { ...MM, tokenAgeSec: 2.9 };
     assert.notStrictEqual(classifyPointType(MM_AGE, ALL_ON_H).type, 'market_maker_rhythm_pit');
     const MM_ACT = { ...MM, actTotalBnb: 2.49 };
@@ -711,17 +711,6 @@ BURST.tradeCount = 20; // T281 unfired 线夹具
     assert.notStrictEqual(classifyPointType(MM_BUNDLE, ALL_ON_H).type, 'market_maker_rhythm_pit');
     const MM_BUNDLE_NULL = { ...MM, bundleBlockDensityPct: null };
     assert.notStrictEqual(classifyPointType(MM_BUNDLE_NULL, ALL_ON_H).type, 'market_maker_rhythm_pit');
-    // T299 三条买入规则负例
-    const MM_RISE = { ...MM, flexibleRiseLegSec: 9.9 };
-    assert.notStrictEqual(classifyPointType(MM_RISE, ALL_ON_H).type, 'market_maker_rhythm_pit');
-    const MM_RISE_NULL = { ...MM, flexibleRiseLegSec: null };
-    assert.notStrictEqual(classifyPointType(MM_RISE_NULL, ALL_ON_H).type, 'market_maker_rhythm_pit');
-    const MM_PRICE = { ...MM, currentVsLaunchPct: 301 };
-    assert.notStrictEqual(classifyPointType(MM_PRICE, ALL_ON_H).type, 'market_maker_rhythm_pit');
-    const MM_FB = { ...MM, firstBlockBuyShare: 0.51 };
-    assert.notStrictEqual(classifyPointType(MM_FB, ALL_ON_H).type, 'market_maker_rhythm_pit');
-    const MM_LBC = { ...MM, launchBundleClusterSharePct: 41 };
-    assert.notStrictEqual(classifyPointType(MM_LBC, ALL_ON_H).type, 'market_maker_rhythm_pit');
     // PT73 判据对齐腿条件：夹具补全 p19 腿全部键（同 F 段 TREND）
     const TR = {
       tokenAgeSec: 120, currentVsLaunchPct: 55, priceMa60SlopePct: 20, actTotalBnb30s: 1.0, actTotalBnb: 0.2, athVsFloorPct: 100, actTraders: 6,
@@ -1189,7 +1178,7 @@ console.log('M. T287 续 高活跃度回调低点加「大上涨趋势」背景�
   const B = { actTotalBnb30s: 1.2, actTraders: 5, max5sRisePct: 20, riseLegSec: 0, fallLegSec: 4, earlyReturn: 20, chg5Pct: 0, chg30Pct: 0, tokenAgeSec: 30 }; // 回调低点形状 + 趋势背景足值 + 票龄在线内
   const of = (o) => classifyPointType({ tokenAgeSec: 30, ...B, ...o }, ALL_ON_H).type; // M 段只检验趋势三子句：票龄恒给足值 30（票龄上限见 N 段）
   check('M1（版本断言见 N1）线值单一真相源 UPTREND_CONTEXT_LINES={9.9,-9.9,-9.9}（类整数线纪律 10→9.9）与生成产物逐字；判据=PT109 全文 AND 三子句（AND 票龄上限，见 N 段）；三键全是既有 FA 键', () => {
-    assert.strictEqual(R.POINT_TYPE_VERSION, 'PT125');
+    assert.strictEqual(R.POINT_TYPE_VERSION, 'PT126');
     assert.deepStrictEqual(R.UPTREND_CONTEXT_LINES, { minEarlyReturnPct: 9.9, minChg5Pct: -9.9, minChg30Pct: -9.9 });
     assert.strictEqual(R.UPTREND_CONTEXT_CONDITION, 'earlyReturn >= 9.9 AND chg5Pct >= -9.9 AND chg30Pct >= -9.9');
     assert.strictEqual(byId(NEWID).condition,
@@ -1285,7 +1274,7 @@ console.log('N. T287 续二 高活跃度回调低点加「持续交易中」票�
   const B = { actTotalBnb30s: 1.2, actTraders: 5, max5sRisePct: 20, riseLegSec: 0, fallLegSec: 4, earlyReturn: 20, chg5Pct: 0, chg30Pct: 0, tokenAgeSec: 30 }; // 回调低点形状 + 趋势背景足值 + 票龄在线内
   const of = (o) => classifyPointType({ ...B, ...o }, ALL_ON_H).type;
   check('N1 版本 PT115（T294 起；PT114=T293；PT113=T292；PT112=T289 unfired 激活 spike_end_entry；PT111=T287 续二）；CONTINUOUS_TRADE_MAX_AGE_SEC === 59.9（类整数线纪律 60→59.9）；判据全文=PT110 全文 AND tokenAgeSec <= 59.9（票龄子句在末位、由常量生成）；label / policy / active 不变', () => {
-    assert.strictEqual(R.POINT_TYPE_VERSION, 'PT125');
+    assert.strictEqual(R.POINT_TYPE_VERSION, 'PT126');
     assert.strictEqual(R.CONTINUOUS_TRADE_MAX_AGE_SEC, 59.9);
     const t = byId(NEWID);
     assert.strictEqual(t.condition,
