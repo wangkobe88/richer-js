@@ -62,18 +62,19 @@ async function fetchDistinctTokens(db) {
 async function fetchTradedTokensFromExperiments(db, expIds) {
     const tokens = new Set();
     for (const expId of expIds) {
-        let lastId = 0;
+        let from = 0;
+        const PAGE = 5000;
         while (true) {
+            // trades.id 是 uuid（不能用 gt(id) keyset）；成交票量级小，用 range 分页
             const { data, error } = await db.from('trades')
-                .select('id, token_address')
+                .select('token_address')
                 .eq('experiment_id', expId)
-                .gt('id', lastId)
-                .order('id', { ascending: true })
-                .limit(5000);
+                .range(from, from + PAGE - 1);
             if (error) throw new Error(`拉取成交 token 失败 ${expId}: ${error.message}`);
             if (!data || data.length === 0) break;
-            for (const r of data) { tokens.add(String(r.token_address).toLowerCase()); lastId = r.id; }
-            if (data.length < 5000) break;
+            for (const r of data) tokens.add(String(r.token_address).toLowerCase());
+            if (data.length < PAGE) break;
+            from += PAGE;
         }
     }
     return tokens;
