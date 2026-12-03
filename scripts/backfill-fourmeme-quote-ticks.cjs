@@ -66,12 +66,12 @@ async function countTicks(db, token) {
 }
 
 async function backfillToken(db, token, quote, rate, bnbUsd) {
-    // 分页拉取该 token 的 ticks，JS 算新值，按 id 批量 upsert
+    // 分页拉取该 token 的 ticks，JS 算新值，按 (tx_hash, log_index) 唯一键批量 upsert
     let lastId = 0;
     let updated = 0;
     while (true) {
         const { data, error } = await db.from('wss_price_ticks')
-            .select('id, price_bnb, bnb_amount, price_usd')
+            .select('id, tx_hash, log_index, price_bnb, bnb_amount, price_usd')
             .eq('platform', 'fourmeme')
             .eq('token_address', token)
             .gt('id', lastId)
@@ -85,7 +85,8 @@ async function backfillToken(db, token, quote, rate, bnbUsd) {
             const oldPriceBnb = r.price_bnb;
             const oldBnbAmount = r.bnb_amount;
             if (oldPriceBnb == null && oldBnbAmount == null) continue; // 无金额行跳过
-            const row = { id: r.id, quote_token: quote };
+            // 不传 id（identity 列，upsert 显式 id 报 non-DEFAULT）；用 (tx_hash, log_index) 唯一键定位
+            const row = { tx_hash: r.tx_hash, log_index: r.log_index, quote_token: quote };
             if (oldPriceBnb != null) {
                 row.price_bnb = oldPriceBnb * rate;
                 row.price_usd = oldPriceBnb * rate * bnbUsd;
@@ -94,7 +95,7 @@ async function backfillToken(db, token, quote, rate, bnbUsd) {
             rows.push(row);
         }
         if (rows.length > 0) {
-            const { error: upErr } = await db.from('wss_price_ticks').upsert(rows, { onConflict: 'id' });
+            const { error: upErr } = await db.from('wss_price_ticks').upsert(rows, { onConflict: 'tx_hash,log_index' });
             if (upErr) throw new Error(`upsert 失败 token=${token}: ${upErr.message}`);
             updated += rows.length;
         }
@@ -105,53 +106,69 @@ async function backfillToken(db, token, quote, rate, bnbUsd) {
 
 (async () => {
     const commit = process.argv.includes('--commit');
-
-    const { FourMemeAnkrWsCollector } = require('../src/collectors/fourmeme-ankr-ws-collector.js');
-    const collector = new FourMemeAnkrWsCollector({ fourmemeWs: {} }, makeLogger(), null, null, {}, null);
-    await collector._fetchBnbUsd();
-    const bnbUsd = collector._bnbUsd;
-    console.log(`bnbUsd = ${bnbUsd}${bnbUsd <= 0 ? '（未就绪，price_usd 回填将跳过）' : ''}`);
+    const resumeIdx = process.argv.indexOf('--resume');
+    const resumePath = resumeIdx !== -1 ? process.argv[resumeIdx + 1] : null;
 
     const { dbManager } = require('../src/services/dbManager');
     const db = dbManager.getClient();
 
-    const tokens = await fetchDistinctTokens(db);
-    console.log(`fourmeme distinct token 共 ${tokens.size} 个`);
+    let bnbUsd;
+    let plan;   // { token, quote, rate, tickCount }
+    let skipped; // { token, quote, reason }
 
-    const plan = [];   // { token, quote, rate, tickCount }
-    const skipped = []; // { token, quote, reason }
+    if (resumePath) {
+        // --resume：从备份读 plan（跳过扫描 distinct + 逐 token 查 quote/rate 的 20 分钟）
+        const backup = JSON.parse(fs.readFileSync(resumePath, 'utf8'));
+        bnbUsd = backup.bnbUsd;
+        plan = backup.plan;
+        skipped = backup.skipped || [];
+        console.log(`--resume ${resumePath}: plan=${plan.length} skipped=${skipped.length} bnbUsd=${bnbUsd}`);
+    } else {
+        const { FourMemeAnkrWsCollector } = require('../src/collectors/fourmeme-ankr-ws-collector.js');
+        const collector = new FourMemeAnkrWsCollector({ fourmemeWs: {} }, makeLogger(), null, null, {}, null);
+        await collector._fetchBnbUsd();
+        bnbUsd = collector._bnbUsd;
+        console.log(`bnbUsd = ${bnbUsd}${bnbUsd <= 0 ? '（未就绪，price_usd 回填将跳过）' : ''}`);
 
-    for (const token of tokens) {
-        const quote = await collector._getTokenQuote(token);
-        if (quote == null) { skipped.push({ token, quote: null, reason: '盘型查询失败' }); continue; }
-        if (quote === ZERO) continue; // BNB 盘
-        const conv = await collector._getQuoteConversion(quote);
-        if (!conv) { skipped.push({ token, quote, reason: '汇率不可得（三级源+多跳全 miss）' }); continue; }
-        const tickCount = await countTicks(db, token);
-        plan.push({ token, quote, rate: conv.rate, tickCount });
-    }
+        const tokens = await fetchDistinctTokens(db);
+        console.log(`fourmeme distinct token 共 ${tokens.size} 个`);
 
-    console.log(`\n回填计划：quote 盘 token ${plan.length} 个 / 跳过 ${skipped.length} 个`);
-    let totalTicks = 0;
-    for (const p of plan) {
-        totalTicks += p.tickCount;
-        console.log(`  ${p.token}  quote=${p.quote}  rate=${p.rate}  ticks=${p.tickCount}`);
+        plan = [];
+        skipped = [];
+        for (const token of tokens) {
+            const quote = await collector._getTokenQuote(token);
+            if (quote == null) { skipped.push({ token, quote: null, reason: '盘型查询失败' }); continue; }
+            if (quote === ZERO) continue; // BNB 盘
+            const conv = await collector._getQuoteConversion(quote);
+            if (!conv) { skipped.push({ token, quote, reason: '汇率不可得（三级源+多跳全 miss）' }); continue; }
+            const tickCount = await countTicks(db, token);
+            plan.push({ token, quote, rate: conv.rate, tickCount });
+        }
+
+        console.log(`\n回填计划：quote 盘 token ${plan.length} 个 / 跳过 ${skipped.length} 个`);
+        let totalTicks = 0;
+        for (const p of plan) {
+            totalTicks += p.tickCount;
+            console.log(`  ${p.token}  quote=${p.quote}  rate=${p.rate}  ticks=${p.tickCount}`);
+        }
+        for (const s of skipped) {
+            console.log(`  [跳过] ${s.token}  quote=${s.quote}  原因=${s.reason}`);
+        }
+        console.log(`\n合计回填 tick ${totalTicks} 行`);
     }
-    for (const s of skipped) {
-        console.log(`  [跳过] ${s.token}  quote=${s.quote}  原因=${s.reason}`);
-    }
-    console.log(`\n合计回填 tick ${totalTicks} 行`);
 
     if (!commit) {
         console.log('[dry-run] 未落库；加 --commit 执行');
         return;
     }
 
-    // 备份回填计划（回滚按 rate 反向）
-    const backupPath = path.join('logs', `fourmeme-quote-backfill-${Date.now()}.json`);
-    fs.mkdirSync('logs', { recursive: true });
-    fs.writeFileSync(backupPath, JSON.stringify({ bnbUsd, plan, skipped, at: new Date().toISOString() }, null, 2));
-    console.log(`备份写入 ${backupPath}`);
+    if (!resumePath) {
+        // 备份回填计划（回滚按 rate 反向）
+        const backupPath = path.join('logs', `fourmeme-quote-backfill-${Date.now()}.json`);
+        fs.mkdirSync('logs', { recursive: true });
+        fs.writeFileSync(backupPath, JSON.stringify({ bnbUsd, plan, skipped, at: new Date().toISOString() }, null, 2));
+        console.log(`备份写入 ${backupPath}`);
+    }
 
     let grand = 0;
     for (const p of plan) {
