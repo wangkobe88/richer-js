@@ -6853,9 +6853,10 @@ class FourMemeFactorAggregator extends EventEmitter {
                 : null,
             // ── T298 做市同块捆绑钱包块密度（2026-12-03 用户「有些做市者不用等额捆绑，就是
             //    捆绑钱包；等额捆绑是明显特征，但非等额捆绑也没问题」→ 捆绑+大额一切算比例）：
-            //    做市块（大额单≥0.3B ∨ 同块≥3钱包）÷ 买入块数。null=闭合块<8 证据不足 fail-closed
-            //    （8=密度稳定最小块数，早于它噪声大——首几块 1/2=50% 假阳性）──
-            bundleBlockDensityPct: state._buyBlockCount >= 8
+            //    做市块（大额单≥0.3B ∨ 同块≥3钱包）÷ 买入块数。null=闭合块<阈值 证据不足 fail-closed
+            //    （阈值=密度稳定最小块数；2026-12-03 用户「看看能不能尽量提前」→ 8→4 试测，
+            //     离线重建证 114/121 票密度在第 3 块就 ≥50%，8 块门槛过度保守；但 57 票会振荡掉回）──
+            bundleBlockDensityPct: state._buyBlockCount >= 4
                 ? parseFloat((100 * state._bundleBlockCount / state._buyBlockCount).toFixed(2))
                 : null,
 
