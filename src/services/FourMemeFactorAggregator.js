@@ -121,6 +121,9 @@ const CHG_LONG_TREND_WINDOW_MS = 300 * 1000;
 // 上涨」=回调 −23.5% 后 +8.7% 缓爬段——10% 阈值首摆不确认恒判下跌腿，5% 识别为
 // 38s 上涨腿与用户视角吻合）
 const TREND_SWING_PCT = 5;
+// T299 灵活块级上涨腿的回撤容忍度（%）：flexibleRiseLegSec 允许上涨腿内自峰回撤 < 本值的轻微回调不断腿，
+// 回撤 ≥ 本值才断腿。取 5 与 TREND_SWING_PCT 同线（「轻微」的上界；严格腿 blockRiseLegSec 任何回撤都断）。
+const FLEX_RISE_PULLBACK_PCT = 5;
 // T269 直线砸盘窗（2026-11-30 用户裁定「作弊倾向的直线砸盘，不要被强下跌趋势门过滤」；案源 牛牛 0x115f…7777：
 // 一笔 1.27B 卖单把价格从 +62.5% 砸到 +18.2%）：当前下跌腿内**任意 ≤本窗**的窗口上的最大跌幅 %——FA `fallLegMaxDrop3sPct`
 // （腿级锁存：腿内出现过直线砸盘，不随腿龄增长消失；卖出过滤门第六门 strong_downtrend_hold 的豁免判据源）。
@@ -4543,6 +4546,49 @@ class FourMemeFactorAggregator extends EventEmitter {
         return { tokens: r, wallet: w };
     }
 
+    /**
+     * T299 块级上涨腿两键（2026-12-03 用户「做市票也需要检测上涨趋势（使用上涨腿），
+     * 拒绝非上涨趋势，否则容易接盘；把单个区块作为一个交易，里面出现的卖出就不会影响
+     * 这个腿了」+「flexibleRiseLegSec 允许上涨腿中途出现轻微的回撤」）：
+     * 原料=_tradedBlockPrices（T249 有交易块末价链——同块末笔更新、新块 push、保留 40 块；
+     * 块末价=块内到达序最后一笔可靠价，块内买卖自然抵消=「单块=一笔」）。
+     *   blockRiseLegSec   = 严格块级上涨腿：末块起往回连续「price[i]>=price[i-1]」的腿长秒（末块即跌→0 有证据零值）
+     *   flexibleRiseLegSec= 灵活块级上涨腿：末块起往回、自腿内峰回撤 < FLEX_RISE_PULLBACK_PCT 不断腿的腿长秒（回撤达线断）
+     * 块 <2 → 两键 null（证据不足 fail-closed）。now 由 buildFactorMap 传入（禁 Date.now）。
+     */
+    _blockRiseLegFactors(state, now) {
+        const chain = state._tradedBlockPrices;
+        const out = { blockRiseLegSec: null, flexibleRiseLegSec: null };
+        if (!Array.isArray(chain) || chain.length < 2 || typeof now !== 'number' || !Number.isFinite(now)) return out;
+        const last = chain[chain.length - 1];
+        // 严格块级上涨腿：末块起往回连续「price>=前一块」的块对数（末块即跌 → 0 腿刚断=有证据零值）
+        let strictSteps = 0;
+        for (let i = chain.length - 1; i >= 1; i--) {
+            if (chain[i].price >= chain[i - 1].price) strictSteps++;
+            else break;
+        }
+        if (strictSteps === 0) {
+            out.blockRiseLegSec = 0;
+        } else {
+            const strictStart = chain[chain.length - 1 - strictSteps];
+            out.blockRiseLegSec = parseFloat(Math.max(0, (now - strictStart.ts) / 1000).toFixed(2));
+        }
+        // 灵活块级上涨腿：最长后缀 [start,end]，使后缀内每点相对「后缀内到该点为止的运行峰」的
+        // 回撤恒 < FLEX_RISE_PULLBACK_PCT（轻微回调不断腿，大回撤断腿）。O(n²) 但链仅 40 块。
+        let flexStartIdx = 0;
+        for (let start = 0; start < chain.length; start++) {
+            let peak = -Infinity;
+            let ok = true;
+            for (let i = start; i < chain.length; i++) {
+                if (chain[i].price > peak) peak = chain[i].price;
+                if (peak > 0 && (1 - chain[i].price / peak) * 100 >= FLEX_RISE_PULLBACK_PCT) { ok = false; break; }
+            }
+            if (ok) { flexStartIdx = start; break; }
+        }
+        out.flexibleRiseLegSec = parseFloat(Math.max(0, (now - chain[flexStartIdx].ts) / 1000).toFixed(2));
+        return out;
+    }
+
     _trendCognitionFactors(state, now) {
         const arr = state._relPriceTrend;
         const sw = _trendSwingsOf(arr);
@@ -6068,6 +6114,7 @@ class FourMemeFactorAggregator extends EventEmitter {
         // T245 上涨趋势认知 7 键（2026-11-28 计划）：纯读聚合零新状态——一次 zigzag
         // 摆动检测派生（趋势长度/均匀性/发出后回调/明确性强化）；null=缺证据 fail-closed
         const trendCog = this._trendCognitionFactors(state, now);
+        const blockRiseLeg = this._blockRiseLegFactors(state, now);
         const blkChg = this._tradedBlockChgFactors(state);
 
         // 滚动净买窗两键（T77 MUSK2028 案 W=10s；OR 臂早进场载体）
@@ -6470,6 +6517,10 @@ class FourMemeFactorAggregator extends EventEmitter {
             // ── T245 上涨趋势认知 7 键（2026-11-28 计划；口径/null 语义见
             // _trendCognitionFactors；TREND_SWING_PCT=10 摆动阈值 phase 2 校准）──
             riseLegSec: trendCog.riseLegSec,
+            // ── T299 块级上涨腿两键（2026-12-03 用户「单块=一笔，块内卖出不影响腿」；
+            //    口径/null 语义见 _blockRiseLegFactors）──
+            blockRiseLegSec: blockRiseLeg.blockRiseLegSec,
+            flexibleRiseLegSec: blockRiseLeg.flexibleRiseLegSec,
             fallLegSec: trendCog.fallLegSec,
             fallLegDepthPct: trendCog.fallLegDepthPct,
             // T277 买入后有效腿两键（止损 A/B/F 腿与第六门/T257b 豁免判据现行键——「买入点位

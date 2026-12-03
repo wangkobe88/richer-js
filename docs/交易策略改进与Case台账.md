@@ -5024,3 +5024,19 @@ TPA 门分布：集合窗 assessed 523 / hit 484（全 low_score；ratio 臂 482
 *单测*：新增 `_test_bundle_block_density`（捆绑钱包口径：≥3钱包等额/非等额、大额下界 0.3、块闭合、min8 null）；改 `_test_point_type_router`（H9 MM 夹具+负例）、`_test_fourmeme_fa_factors`（新键 bundleBlockDensityPct/blockGapLe1Pct16 登记）；版本断言随 PT124 同步。全过。
 
 *余留*：①「慢涨价格门」未加——用户点名易盈利形态「价格增长偏缓」，精确率仍 43%，涨得快的 famous/闪电票漏进 NEG 待加价格上界；②做市交易策略腿（第二步）待识别稳定后单独立项。
+
+---
+
+**T299 做市买入规则三条 + 块级上涨腿两键（2026-12-03 用户看 20 张做市成交票信号页后「买入策略改进意见」）**
+
+*来意*：识别（T298 bundleBlockDensityPct）已落定，但做市票的买入没做趋势/价格/开盘形状约束，易接盘。用户三条：①做市票也要检测上涨趋势（用上涨腿），拒绝非上涨趋势——做市币把单个区块当作一笔交易，块内卖出不影响腿，衡量腿质量（长度）②限制价格，太高点位不接（4% 0x52deaa2d）③缓慢拉盘/逐块逐步拉盘可接受，「迅速拉盘+首块巨量买入」不接受（꽁꽁 0x9c588f8b、币安生活 0x2e9a908e）。
+
+*新 FA 键（块级上涨腿两键，T299）*：原料复用 T249 `_tradedBlockPrices`（有交易块末价链，同块末笔更新/新块 push，块内买卖自然抵消=「单块=一笔」）。`blockRiseLegSec`=严格块级上涨腿（末块起往回连续 price≥前一块的腿长，末块即跌→0）；`flexibleRiseLegSec`=灵活块级上涨腿（最长后缀内每点相对后缀内运行峰回撤 <FLEX_RISE_PULLBACK_PCT=5 的腿长，轻微回撤不断腿）。块<2 两键 null fail-closed。
+
+*判据（PT125）*：`market_maker_rhythm_pit` 追加 `flexibleRiseLegSec>=10 ∧ currentVsLaunchPct<=300 ∧ firstBlockBuyShare<=0.5 ∧ launchBundleClusterSharePct<=40`。⚠阈值=「先砍一刀」的轻线（反例：币安生活 riseLegSec=0 下跌腿、4% curVs 58140% 数据 bug〔首笔 bnb_amount 已修，case_ticks 重同步〕、꽁꽁 首块占比 0.8/开盘簇 67.1），待三窗对拍后调。
+
+*数据修复*：3 个 token（Мерген 0x5b5ec057 / 顺宝 0x75201498 / 4% 0x52deaa2d）首笔 bnb_amount 错误已修（110.95/99.86/13.62 → 0.603/0.343/0.208 B），case 集合 `mm-collect-t298-3w`（eace3644，121 票）已重同步。
+
+*单测*：新增 `_test_block_rise_leg`（5 项：null/整腿/末块跌=0/轻微回撤不断/大回撤断）；改 `_test_point_type_router`（H9 MM 夹具+5 负例）、`_test_fourmeme_fa_factors`（两键登记）；版本断言 PT124→PT125（5 文件 10 处）。全过。
+
+*余留*：三窗重跑对拍（阈值调优）；做市卖出腿优化（大赢家拿住/亏损票早走）待单独立项。

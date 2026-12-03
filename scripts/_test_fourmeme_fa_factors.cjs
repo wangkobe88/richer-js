@@ -778,6 +778,8 @@ function scenarioFactorKeys(FA, baselineKeys) {
         'priceMa60SlopePct',
         // T245 上涨趋势认知十键（2026-11-28 计划：zigzag 七键+密度三键）
         'riseLegSec', 'surgeStartSec', 'riseLegAmplPct', 'riseConcentrationPct', 'launchPullbackN',
+        // T299 块级上涨腿两键（2026-12-03 用户「单块=一笔，块内卖出不影响腿」）
+        'blockRiseLegSec', 'flexibleRiseLegSec',
         'launchMaxPullbackPct', 'riseLegStartVsFirstPct', 'swingDirSwitchN',
         'actTradersPerBnb', 'actNewTradersRatio', 'actAvgTradeBnb',
         // 2026-11-28 存量补登 16 键（历轮落键时未同步本白名单，T245 落键时一并

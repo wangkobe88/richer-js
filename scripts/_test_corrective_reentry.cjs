@@ -187,7 +187,7 @@ console.log('D. 注册表两类型逐字锁');
             assert.strictEqual(s.active, true);
             assert.strictEqual(R.POINT_TYPES[0].id, DOWN);
             assert.strictEqual(R.POINT_TYPES[1].id, STALL);
-            assert.strictEqual(R.POINT_TYPE_VERSION, 'PT124');
+            assert.strictEqual(R.POINT_TYPE_VERSION, 'PT125');
         });
     check('D2 判据 / policy 逐字',
         () => {
