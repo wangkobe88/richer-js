@@ -5966,9 +5966,9 @@ class ExperimentSignals {
       if (offBy.includes('bound_to_other_pass_gate')) return `触发腿=绑定其它通过门 · ${core}`;
       return core;
     };
-    const badge = pass
-      ? '<span class="text-xs px-2 py-1 bg-green-200 text-green-900 rounded-full font-bold">✅ 放行</span>'
-      : `<span class="text-xs px-2 py-1 bg-red-200 text-red-900 rounded-full font-bold">🚫 拦 ${this._escapeHtml(primary ? primary.code : '')}</span>`;
+    // 拆分：通过门（kind='pass'，检测型）与过滤门（拒绝型）两类对等，分两张卡
+    const passRows = rows.filter((r) => r.kind === 'pass');
+    const filterRows = rows.filter((r) => r.kind !== 'pass');
     // 值列：后端 value 是「键=值 · 键=值」串——拆成紧凑 chip（真实浏览器里整串塞一列会折成
     // 六七行，列宽固定占四成让线列拿其余宽度）
     const valChips = (r) => String(r.value || '')
@@ -5987,15 +5987,44 @@ class ExperimentSignals {
       const value = wzValue(r) || r.value;
       return `<tr class="${st.cls}"><td class="px-2 py-0.5 border-t border-gray-600 whitespace-nowrap align-top">${this._escapeHtml(r.label || r.id)}</td><td class="px-2 py-0.5 border-t border-gray-600 w-2/5 align-top"><div class="flex flex-wrap gap-1">${value ? valChips({ value }) : '—'}</div></td><td class="px-2 py-0.5 border-t border-gray-600 text-gray-400 align-top">${this._escapeHtml(r.line || '')}${rule}${exempt}</td><td class="px-2 py-0.5 border-t border-gray-600 whitespace-nowrap align-top ${st.tcls}" title="${this._escapeHtml(st.title || '')}">${st.text}</td></tr>`;
     };
-    return `
-          <div class="mt-2 mb-2 p-2 bg-gray-900 rounded border ${pass ? 'border-emerald-300' : 'border-red-400'}">
+    // 卡片渲染（过滤门 / 通过门 两类对等，分两张卡）
+    const card = (title, titleCls, borderCls, gRows, badgeHtml, summaryHtml) => `
+          <div class="mt-2 mb-2 p-2 bg-gray-900 rounded border ${borderCls}">
             <div class="flex items-center justify-between mb-1">
-              <div class="text-xs font-semibold ${pass ? 'text-emerald-300' : 'text-red-300'}">🛡 卖出过滤门</div>
-              ${badge}
+              <div class="text-xs font-semibold ${titleCls}">${title}</div>
+              ${badgeHtml}
             </div>
-            <div class="text-xs text-gray-300 mb-1">共 ${sm.total ?? rows.length} 门 · 本信号激活 ${sm.activated ?? '-'} · 命中 ${sm.hit ?? '-'}${sm.exempt > 0 ? ` · 豁免 ${sm.exempt}` : ''} · 拦 ${sm.blocked ?? '-'} · 判据取自卖出评估时刻因子表</div>
-            <div class="mt-1 overflow-x-auto"><table class="w-full text-xs border border-gray-600"><thead><tr class="bg-gray-200"><th class="text-left px-2 py-0.5 whitespace-nowrap">门</th><th class="text-left px-2 py-0.5 w-2/5">值</th><th class="text-left px-2 py-0.5">线</th><th class="text-left px-2 py-0.5 whitespace-nowrap">算 / 拦</th></tr></thead><tbody>${rows.map(rowHtml).join('')}</tbody></table></div>
+            <div class="text-xs text-gray-300 mb-1">${summaryHtml}</div>
+            <div class="mt-1 overflow-x-auto"><table class="w-full text-xs border border-gray-600"><thead><tr class="bg-gray-200"><th class="text-left px-2 py-0.5 whitespace-nowrap">门</th><th class="text-left px-2 py-0.5 w-2/5">值</th><th class="text-left px-2 py-0.5">线</th><th class="text-left px-2 py-0.5 whitespace-nowrap">算 / 拦</th></tr></thead><tbody>${gRows.map(rowHtml).join('')}</tbody></table></div>
           </div>`;
+
+    // ── 通过门卡（检测型门：弱庄等形态的「应不应卖」检测）——放「卖出过滤门」卡下面，两类对等 ──
+    let passCard = '';
+    if (passRows.length > 0) {
+      const pr = passRows;
+      const ps = this._sellGateRowState(pr[0], labels);
+      const passBadge = `<span class="text-xs px-2 py-1 ${ps.tcls} bg-gray-700 rounded-full font-bold" title="${this._escapeHtml(ps.title || '')}">${ps.text}</span>`;
+      const pHit = pr.filter((r) => r.hit).length;
+      const pBlocked = pr.filter((r) => r.blocked).length;
+      passCard = card('✅ 通过门（状态检测）', ps.blocked ? 'text-red-300' : (ps.hit ? 'text-emerald-300' : 'text-sky-300'),
+        ps.blocked ? 'border-red-400' : (ps.hit ? 'border-emerald-300' : 'border-sky-500'),
+        pr, passBadge, `通过门（检测型：状态检测·异常即卖）· ${pr.length} 门 · 检出 ${pHit} · 拦截留痕 ${pBlocked} · 判据取自卖出评估时刻因子表`);
+    }
+
+    // ── 卖出过滤门卡（拒绝型门）──
+    const fr = filterRows;
+    const fActivated = fr.filter((r) => r.activated).length;
+    const fHit = fr.filter((r) => r.hit).length;
+    const fBlocked = fr.filter((r) => r.blocked).length;
+    const fExempt = fr.filter((r) => r.exempt).length;
+    const fBlockedRow = fr.find((r) => r.blocked);
+    const filterBadge = fBlockedRow
+      ? `<span class="text-xs px-2 py-1 bg-red-200 text-red-900 rounded-full font-bold">🚫 拦 ${this._escapeHtml(fBlockedRow.id)}</span>`
+      : '<span class="text-xs px-2 py-1 bg-green-200 text-green-900 rounded-full font-bold">✅ 放行</span>';
+    const filterCard = card('🛡 卖出过滤门', fBlockedRow ? 'text-red-300' : 'text-emerald-300', fBlockedRow ? 'border-red-400' : 'border-emerald-300',
+      fr, filterBadge, `过滤门（拒绝型：在场/趋势等不卖）· 共 ${fr.length} 门 · 本信号激活 ${fActivated} · 命中 ${fHit}${fExempt > 0 ? ` · 豁免 ${fExempt}` : ''} · 拦 ${fBlocked} · 判据取自卖出评估时刻因子表`);
+
+    return filterCard + passCard;
   }
 
   /**

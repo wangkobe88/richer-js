@@ -126,10 +126,15 @@ const count = (s, sub) => s.split(sub).length - 1;
   };
   const LEGACY_BOX = ['🛡 famous HOLD 拦截:', '🧠 聪明钱 HOLD 拦截:', '🤖 机器钱包 HOLD 拦截:', '🛡 因子卖出过滤拦截:'];
   const noLegacyBox = (h) => LEGACY_BOX.every((s) => !h.includes(s));
-  // 汇总行预期从夹具的真实 summary 推导（不手抄数字）；夹具数值本身另行断言
-  const sumLine = (m) => `共 ${m.sellGateLayer.summary.total} 门 · 本信号激活 ${m.sellGateLayer.summary.activated}`
-    + ` · 命中 ${m.sellGateLayer.summary.hit}${m.sellGateLayer.summary.exempt > 0 ? ` · 豁免 ${m.sellGateLayer.summary.exempt}` : ''}`
-    + ` · 拦 ${m.sellGateLayer.summary.blocked}`;
+  // 汇总行预期从夹具的真实 rows 推导（过滤门卡只统计 kind!=='pass' 的门；不手抄数字）
+  const sumLine = (m) => {
+    const fr = (m.sellGateLayer.rows || []).filter((r) => r.kind !== 'pass');
+    const act = fr.filter((r) => r.activated).length;
+    const hit = fr.filter((r) => r.hit).length;
+    const blk = fr.filter((r) => r.blocked).length;
+    const ex = fr.filter((r) => r.exempt).length;
+    return `过滤门（拒绝型：在场/趋势等不卖）· 共 ${fr.length} 门 · 本信号激活 ${act} · 命中 ${hit}${ex > 0 ? ` · 豁免 ${ex}` : ''} · 拦 ${blk} · 判据取自卖出评估时刻因子表`;
+  };
   const sumIs = (m, a, h, b) => m.sellGateLayer.summary.total === 9 && m.sellGateLayer.summary.activated === a // 九门=T268 起（非弱庄时间腿第九门不参与决策）
     && m.sellGateLayer.summary.hit === h && m.sellGateLayer.summary.blocked === b;
 
