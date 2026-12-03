@@ -177,10 +177,11 @@ console.log('C. 通过门 weak_zhuang 真值表');
             assert.ok(row.value.includes('弱庄标记=是') && row.value.includes('近30s成交=0.1B') && row.value.includes('未热（卖出）'));
             assert.ok(row.line.includes('0.19') && row.line.includes('未热'));
         });
-    check('C9 非检测腿门行值=触发腿=非检测信号',
+    check('C9 非检测腿门行值=触发腿=非检测信号 + 判据值恒展示（弱庄标记/近30s成交/热度）',
         () => {
             const { row } = gate({ entryWeakZhuangShape: 1, actTotalBnb30s: 1, marketCap: 10 }, PROACTIVE_LEG);
-            assert.strictEqual(row.value, '触发腿=非检测信号');
+            assert.ok(row.value.startsWith('触发腿=非检测信号 · '));
+            assert.ok(row.value.includes('弱庄标记=是') && row.value.includes('近30s成交=1B') && row.value.includes('热度=变热（持有）'));
         });
     check('C10 版本：SELL_GATE_LAYER_VERSION=SG6、链首=weak_zhuang（通过门）',
         () => assert.deepStrictEqual([SGL.SELL_GATE_LAYER_VERSION, SGL.SELL_GATE_CHAIN[0]],

@@ -956,7 +956,7 @@ console.log('H. 行为级端到端接线');
                 && noLine.rows[7].offBy.join(',') === 'policy_skip'
                 && withLine.rows[6].id === 'stall_quiet_hold' && withLine.rows[6].hit === false
                 && withLine.rows[8].id === 'activity_hold' && withLine.rows[8].hit === false && withLine.rows[8].value === '触发腿=非下跌止损腿'
-                && withLine.rows[0].id === 'weak_zhuang' && withLine.rows[0].value === '触发腿=非检测信号',
+                && withLine.rows[0].id === 'weak_zhuang' && withLine.rows[0].value.startsWith('触发腿=非检测信号'),
                 'I4 强下跌趋势门只增一行不改旧行：同一帧下其余八门 hit/activated/blocked/exempt/值/线 与「无强度线」逐位相同（触发是触发，过滤是过滤——腿与其余门不受影响）');
         }
         // I5 门行文案

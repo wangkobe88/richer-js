@@ -606,9 +606,12 @@ function rowValue(id, cfg, arms) {
         return `买点前30s成交=${fmt(e.entryAct)}B · 距买入后峰值=${fmt(e.sinceBuyDd)}% · 断流=${fmt(e.idleSub)}s`;
     }
     if (id === 'weak_zhuang') {
-        if (!arms.detectionLeg) return '触发腿=非检测信号';
-        if (arms.passGate !== 'weak_zhuang') return '触发腿=绑定其它通过门';
-        return `弱庄标记=${e.entryWeakZhuang === 1 ? '是' : (e.entryWeakZhuang === 0 ? '否' : '—')} · 近30s成交=${fmt(e.act30)}B · 热度=${!isNum(e.act30) ? '—' : (arms.weakZhuang.heatPresent ? '变热（持有）' : '未热（卖出）')}`;
+        // 判据值恒展示（即使非检测腿/绑定其它通过门——通过门是「弱庄币且未热」的检测，
+        // 用户要求每次卖出都看到它的判据）；触发腿身份作为前缀提示
+        const core = `弱庄标记=${e.entryWeakZhuang === 1 ? '是' : (e.entryWeakZhuang === 0 ? '否' : '—')} · 近30s成交=${fmt(e.act30)}B · 热度=${!isNum(e.act30) ? '—' : (arms.weakZhuang.heatPresent ? '变热（持有）' : '未热（卖出）')}`;
+        if (!arms.detectionLeg) return `触发腿=非检测信号 · ${core}`;
+        if (arms.passGate !== 'weak_zhuang') return `触发腿=绑定其它通过门 · ${core}`;
+        return core;
     }
     return `峰值浮盈=${fmt(e.peakPct)}% · 现价较发行价=${fmt(e.curVs)}% · chg5=${fmt(e.chg5)}%`;
 }
