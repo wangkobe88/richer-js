@@ -5856,6 +5856,22 @@
       "addedAt": "2026-11-20",
       "expectSince": "2026-11-20",
       "expectBecause": "--add 基线快照（CD423 立法案：sbw 量级线 0.3→0.29 净额口径（名义 0.3 扣费落地 0.29x）；波买 0.297/2 钱包/距锚 0s 应翻 burst——锚=信号#1 12:15:19 时刻 tick 数 42）"
+    },
+    {
+      "caseId": "CD425",
+      "symbol": "Qmini",
+      "addr": "0xbd02010785c4dd5e0899a2c0478c82ed9c517777",
+      "platform": "flap",
+      "anchor": {
+        "tickCount": 14
+      },
+      "expect": {
+        "verdict": "unclear"
+      },
+      "note": "吸筹阶段协作对倒盘：21钱包token级精确往返，买点as-of零大额对倒证据（Qmini案）",
+      "addedAt": "2026-12-03",
+      "expectSince": "2026-12-03",
+      "expectBecause": "--add 基线快照（吸筹阶段协作对倒盘：21钱包token级精确往返，买点as-of零大额对倒证据（Qmini案））"
     }
   ]
 }
