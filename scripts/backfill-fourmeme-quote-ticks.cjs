@@ -178,7 +178,7 @@ async function backfillToken(db, token, quote, rate, bnbUsd) {
         // 内部有 inflight 去重 + 永久缓存，并发安全）。plan/skipped 乱序无碍（回填幂等）
         const tokenArr = [...tokens];
         let qi = 0;
-        const QUOTE_CONCURRENCY = 40;
+        const QUOTE_CONCURRENCY = 10; // 并发 10：dataseed eth_call 单发限流，过高触发 -32005
         async function quoteWorker() {
             while (qi < tokenArr.length) {
                 const token = tokenArr[qi++];

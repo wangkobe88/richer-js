@@ -1133,7 +1133,9 @@ class FourMemeAnkrWsCollector {
         if (this._pcsProvider) return;
         const { BlockchainConfig } = require('../utils/BlockchainConfig');
         const rpcUrl = BlockchainConfig.CHAIN_CONFIGS.bsc.network.rpcUrl;
-        this._pcsProvider = new ethers.JsonRpcProvider(rpcUrl);
+        // batchMaxCount=1：不打 JSON-RPC batch——dataseed 对 batch eth_call 限流（-32005），
+        // 并发回填/换算时单发 eth_call 走独立请求不被合并限流（flap 回放 provider 同款）
+        this._pcsProvider = new ethers.JsonRpcProvider(rpcUrl, 56, { batchMaxCount: 1 });
         this._pcsFactoryContract = new ethers.Contract(PCS_V2_FACTORY, FACTORY_ABI, this._pcsProvider);
         this._pcsV3FactoryContract = new ethers.Contract(PCS_V3_FACTORY, V3_FACTORY_ABI, this._pcsProvider);
         this._helperContract = new ethers.Contract(TOKEN_MANAGER_HELPER3, HELPER_GET_TOKEN_INFO_ABI, this._pcsProvider);
