@@ -220,6 +220,14 @@ console.log('D. 源码口径');
             assert.ok(!g.includes('weak_zhuang_heat_hold: Object.freeze'));
             assert.ok(g.includes("const SELL_PASS_GATE_IDS = Object.freeze(['weak_zhuang']);"));
         });
+    check('D6 两引擎卖腿白名单透传 sellKind/passGate（漏透传=检测腿退化主动腿、通过门失效、宽条件无条件卖出——T297 回测事故）',
+        () => {
+            for (const p of ['src/trading-engine/implementations/FourMemeWssTradingEngine.js', 'src/trading-engine/implementations/BacktestEngine.js']) {
+                const s = src(p);
+                assert.ok(s.includes('sellKind: s.sellKind || null,'), p + ' 缺 sellKind 透传');
+                assert.ok(s.includes('passGate: s.passGate || null,'), p + ' 缺 passGate 透传');
+            }
+        });
     check('D4 买侧判据=steady 全文 ∧ 三键（源码含 launchPullbackN == 0 ∧ lvb < 1.49 ∧ conc < 30）',
         () => {
             const r = src('src/market-analysis/point-type-router.js');

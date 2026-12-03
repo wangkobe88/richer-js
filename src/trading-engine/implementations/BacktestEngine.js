@@ -635,6 +635,13 @@ class BacktestEngine extends AbstractTradingEngine {
           //（正整数/卖腿 'all'，脏值 → null=旧语义）；cooldownSec 独立于卡牌机制生效
           cards: s.cards,
           cooldownSec: s.cooldownSec,
+          // T29X 卖出信号二分类（2026-12-03）：sellKind（proactive/detection）+ passGate
+          //（通过门 id）——★白名单漏透传 = 检测腿退化为主动腿、通过门恒 offBy=
+          // not_detection_signal、弱庄检测腿（宽条件 realHoldDuration>=60）对一切持仓票
+          // 无条件卖出（T297 回测事故：AMC 非弱庄票 80s 被 weakZhuangTime60 全清 −0.69B），
+          // 与 v15 gmgnCheckCondition 透传事故同款形状——单测锁两处透传
+          sellKind: s.sellKind || null,
+          passGate: s.passGate || null,
           // 已删除机制的 legacy 字段（cycle 分桶路由 2026-10-15 删除）刻意原样透传：
           // loadStrategies fail-fast 靠它识别携带旧字段的存量实验并拒启（剥掉这里
           // = fail-fast 失明 = 腿静默恒可见，危险方向）
