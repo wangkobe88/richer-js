@@ -1,0 +1,3477 @@
+{
+ "snapshots": 48,
+ "startedAt": "2026-11-17T13:23:42.026Z",
+ "sources": {
+  "smartmoney": {
+   "0xbca42062068ee20056bae8534d78afc4ddcaefa9": {
+    "name": null,
+    "twitter": "PrettifunLOVE",
+    "tags": [
+     "gmgn_go",
+     "gmgn"
+    ],
+    "hits": 37,
+    "usd": 5184.4040357499,
+    "firstSeen": "2026-11-17T13:23:42.027Z",
+    "lastSeen": "2026-11-17T16:16:09.047Z"
+   },
+   "0xb750f03e86980a3dffdfad269a88f008bb78ea51": {
+    "name": null,
+    "twitter": "Nicole623910",
+    "tags": [
+     "gmgn_go",
+     "top_followed",
+     "gmgn"
+    ],
+    "hits": 183,
+    "usd": 14487.413506890276,
+    "firstSeen": "2026-11-17T13:23:42.027Z",
+    "lastSeen": "2026-11-24T05:01:02.760Z"
+   },
+   "0x89d281650c3c7cae020324381cb2d8d866351f61": {
+    "name": null,
+    "twitter": "NOVINCURIOSO3",
+    "tags": [
+     "gmgn_go",
+     "gmgn"
+    ],
+    "hits": 254,
+    "usd": 8200.774152681415,
+    "firstSeen": "2026-11-17T13:23:42.027Z",
+    "lastSeen": "2026-11-24T04:50:54.145Z"
+   },
+   "0xfe2aaa63539959eb1f083b0b567da8f6b1c3a8c6": {
+    "name": null,
+    "twitter": "havetobeearly",
+    "tags": [
+     "gmgn_go",
+     "gmgn"
+    ],
+    "hits": 17,
+    "usd": 1933.65597548783,
+    "firstSeen": "2026-11-17T13:23:42.027Z",
+    "lastSeen": "2026-11-17T14:34:42.184Z"
+   },
+   "0x7c586937757598b8a456e90cf2a733db38d6c4e9": {
+    "name": null,
+    "twitter": null,
+    "tags": [],
+    "hits": 14,
+    "usd": 3166.065993759375,
+    "firstSeen": "2026-11-17T13:23:42.027Z",
+    "lastSeen": "2026-11-24T02:28:53.457Z"
+   },
+   "0xc82d11a990aabf34b0f7eb960a85908416f36f0d": {
+    "name": null,
+    "twitter": null,
+    "tags": [
+     "gmgn"
+    ],
+    "hits": 2,
+    "usd": 1.525607803768264,
+    "firstSeen": "2026-11-17T13:23:42.027Z",
+    "lastSeen": "2026-11-17T13:33:50.636Z"
+   },
+   "0x58d2ddc2da610ff16860771a0742cbcda7180092": {
+    "name": null,
+    "twitter": null,
+    "tags": [
+     "fomo",
+     "gmgn"
+    ],
+    "hits": 30,
+    "usd": 89.86772683739704,
+    "firstSeen": "2026-11-17T13:23:42.027Z",
+    "lastSeen": "2026-11-17T13:43:59.252Z"
+   },
+   "0xd7fec8a82afc596f5e05428e4345b83bb131545d": {
+    "name": null,
+    "twitter": null,
+    "tags": [
+     "gmgn"
+    ],
+    "hits": 2,
+    "usd": 0.6953371490308816,
+    "firstSeen": "2026-11-17T13:23:42.027Z",
+    "lastSeen": "2026-11-17T13:33:50.636Z"
+   },
+   "0xaa8450f755a8a9bc8b2fb111a11fe2dbc7c59eeb": {
+    "name": null,
+    "twitter": "Gap2026_Dev",
+    "tags": [
+     "gmgn_go",
+     "launchpad_smart",
+     "gmgn"
+    ],
+    "hits": 44,
+    "usd": 3974.759951709711,
+    "firstSeen": "2026-11-17T13:23:42.027Z",
+    "lastSeen": "2026-11-24T04:40:45.547Z"
+   },
+   "0x78038e1c0bf1894343c0fd5b18778fed3c035ddc": {
+    "name": null,
+    "twitter": null,
+    "tags": [],
+    "hits": 6,
+    "usd": 278.20864901106285,
+    "firstSeen": "2026-11-17T13:23:42.027Z",
+    "lastSeen": "2026-11-24T03:50:02.297Z"
+   },
+   "0xc414044d5a42a31a4c40aecd5e49f832915b6dc1": {
+    "name": null,
+    "twitter": null,
+    "tags": [],
+    "hits": 57,
+    "usd": 3042.8390380011265,
+    "firstSeen": "2026-11-17T13:23:42.027Z",
+    "lastSeen": "2026-11-24T05:01:02.760Z"
+   },
+   "0x90adf1059ba38a4be43fad51e881d709285c6d33": {
+    "name": null,
+    "twitter": "SusabMJE0p78850",
+    "tags": [
+     "gmgn_go",
+     "gmgn"
+    ],
+    "hits": 18,
+    "usd": 1418.819593797741,
+    "firstSeen": "2026-11-17T13:23:42.027Z",
+    "lastSeen": "2026-11-17T17:17:00.781Z"
+   },
+   "0xc4d655cb5ee3818e3ae846247ae9f9fd2d9b7921": {
+    "name": null,
+    "twitter": null,
+    "tags": [],
+    "hits": 3,
+    "usd": 508.5149552507797,
+    "firstSeen": "2026-11-17T13:23:42.027Z",
+    "lastSeen": "2026-11-17T14:14:24.926Z"
+   },
+   "0x9e44967396a78f5324fe8a14d5389b267908b0be": {
+    "name": null,
+    "twitter": null,
+    "tags": [
+     "gmgn"
+    ],
+    "hits": 26,
+    "usd": 15069.06499751046,
+    "firstSeen": "2026-11-17T13:23:42.027Z",
+    "lastSeen": "2026-11-24T03:39:53.681Z"
+   },
+   "0xb5df35f1d8e40514819603198edfed2c1884edbc": {
+    "name": null,
+    "twitter": "king1883560",
+    "tags": [
+     "gmgn_go",
+     "gmgn"
+    ],
+    "hits": 15,
+    "usd": 2443.57269290328,
+    "firstSeen": "2026-11-17T13:23:42.027Z",
+    "lastSeen": "2026-11-17T14:34:42.184Z"
+   },
+   "0x99ca58021f82bd8592652869cca392031b3a0e46": {
+    "name": null,
+    "twitter": "HZletsgo",
+    "tags": [
+     "gmgn_go",
+     "fomo",
+     "gmgn"
+    ],
+    "hits": 87,
+    "usd": 7326.567618322672,
+    "firstSeen": "2026-11-17T13:23:42.027Z",
+    "lastSeen": "2026-11-24T04:50:54.145Z"
+   },
+   "0x5501c9471bad074e44fdc1208db96e3ccdb89020": {
+    "name": null,
+    "twitter": null,
+    "tags": [
+     "fomo",
+     "gmgn"
+    ],
+    "hits": 33,
+    "usd": 1490.8613640349927,
+    "firstSeen": "2026-11-17T13:23:42.027Z",
+    "lastSeen": "2026-11-17T17:06:52.177Z"
+   },
+   "0x5e95797eeb79c1519a97eab7d368c0fc23c507b6": {
+    "name": null,
+    "twitter": null,
+    "tags": [
+     "gmgn"
+    ],
+    "hits": 2,
+    "usd": 35.71742379585259,
+    "firstSeen": "2026-11-17T13:23:42.027Z",
+    "lastSeen": "2026-11-17T13:33:50.636Z"
+   },
+   "0xec1e5db246faaa9057fd01c6882df0433e6711a3": {
+    "name": null,
+    "twitter": "First_believer_",
+    "tags": [
+     "gmgn_go",
+     "gmgn"
+    ],
+    "hits": 48,
+    "usd": 11721.788074948661,
+    "firstSeen": "2026-11-17T13:23:42.027Z",
+    "lastSeen": "2026-11-24T05:01:02.760Z"
+   },
+   "0x49082c7b42a1204153155168d47cbe423b9d4115": {
+    "name": null,
+    "twitter": null,
+    "tags": [],
+    "hits": 23,
+    "usd": 1398.1976412854433,
+    "firstSeen": "2026-11-17T13:23:42.027Z",
+    "lastSeen": "2026-11-24T05:01:02.760Z"
+   },
+   "0x6e960ba6e0fb3d0da9f6be603a777b5dcca93d63": {
+    "name": null,
+    "twitter": null,
+    "tags": [],
+    "hits": 88,
+    "usd": 6538.6147636356645,
+    "firstSeen": "2026-11-17T13:23:42.027Z",
+    "lastSeen": "2026-11-24T05:01:02.760Z"
+   },
+   "0x9775c0ad08f7ed590a33c9ee59a1307bc870d877": {
+    "name": null,
+    "twitter": "YatOzgur",
+    "tags": [
+     "gmgn_go",
+     "gmgn"
+    ],
+    "hits": 11,
+    "usd": 399.8019786972256,
+    "firstSeen": "2026-11-17T13:23:42.027Z",
+    "lastSeen": "2026-11-17T16:16:09.047Z"
+   },
+   "0xabd1133ad26e49f878a3fc59d67e3661416d5ff9": {
+    "name": null,
+    "twitter": null,
+    "tags": [],
+    "hits": 9,
+    "usd": 2679.036430152163,
+    "firstSeen": "2026-11-17T13:23:42.027Z",
+    "lastSeen": "2026-11-17T17:17:00.781Z"
+   },
+   "0x3aa00bab924cc0c36452c3cbefbf0c9e77d7db7a": {
+    "name": null,
+    "twitter": null,
+    "tags": [],
+    "hits": 5,
+    "usd": 333.31977525395615,
+    "firstSeen": "2026-11-17T13:23:42.027Z",
+    "lastSeen": "2026-11-24T01:17:53.016Z"
+   },
+   "0x0c02267155a2fc01b75e87dc20a89915e1a05c0b": {
+    "name": null,
+    "twitter": null,
+    "tags": [],
+    "hits": 1,
+    "usd": 324.80338173268615,
+    "firstSeen": "2026-11-17T13:23:42.027Z",
+    "lastSeen": "2026-11-17T13:23:42.027Z"
+   },
+   "0x5a5eefb3e27a08c93d09a5866261ca35bcd2be98": {
+    "name": null,
+    "twitter": null,
+    "tags": [
+     "gmgn"
+    ],
+    "hits": 19,
+    "usd": 258.9608014872288,
+    "firstSeen": "2026-11-17T13:23:42.027Z",
+    "lastSeen": "2026-11-17T17:17:00.781Z"
+   },
+   "0x4790895eea7a7cc72d6d078ae065d48bcb6acf49": {
+    "name": null,
+    "twitter": null,
+    "tags": [],
+    "hits": 34,
+    "usd": 1495.6543947617242,
+    "firstSeen": "2026-11-17T13:23:42.027Z",
+    "lastSeen": "2026-11-17T16:36:26.257Z"
+   },
+   "0xdd69cbbda92c0191bd52d5150a1b9f970606670b": {
+    "name": null,
+    "twitter": null,
+    "tags": [
+     "smart_degen"
+    ],
+    "hits": 7,
+    "usd": 324.90988527569255,
+    "firstSeen": "2026-11-17T13:23:42.027Z",
+    "lastSeen": "2026-11-17T13:54:07.845Z"
+   },
+   "0x5c5e58d28d18c4139e90675de1e87aec4c8a8109": {
+    "name": null,
+    "twitter": null,
+    "tags": [],
+    "hits": 40,
+    "usd": 3080.391951273298,
+    "firstSeen": "2026-11-17T13:23:42.027Z",
+    "lastSeen": "2026-11-24T05:01:02.760Z"
+   },
+   "0xd44e17d5daeab4ec126e2c8395758b55f959298b": {
+    "name": null,
+    "twitter": "zhaocaidev",
+    "tags": [
+     "gmgn"
+    ],
+    "hits": 8,
+    "usd": 1819.0283505755688,
+    "firstSeen": "2026-11-17T13:23:42.027Z",
+    "lastSeen": "2026-11-24T04:00:11.007Z"
+   },
+   "0x666207cdaba5312651ea69dabf79196669ea1999": {
+    "name": null,
+    "twitter": null,
+    "tags": [],
+    "hits": 8,
+    "usd": 3199.0849888947887,
+    "firstSeen": "2026-11-17T13:23:42.027Z",
+    "lastSeen": "2026-11-17T14:44:50.747Z"
+   },
+   "0x89757896ef5e1660823dbc336691304b7cbbfb32": {
+    "name": null,
+    "twitter": "doudouojbk",
+    "tags": [
+     "gmgn_go",
+     "gmgn"
+    ],
+    "hits": 21,
+    "usd": 914.3892505559728,
+    "firstSeen": "2026-11-17T13:23:42.027Z",
+    "lastSeen": "2026-11-17T16:06:00.081Z"
+   },
+   "0xbad1772ffff47b87915d88124d20ba44364acd0f": {
+    "name": null,
+    "twitter": "degen_ak",
+    "tags": [
+     "gmgn_go",
+     "gmgn"
+    ],
+    "hits": 33,
+    "usd": 4429.413228445509,
+    "firstSeen": "2026-11-17T13:23:42.027Z",
+    "lastSeen": "2026-11-17T16:36:26.257Z"
+   },
+   "0x1c2bffb85341275feb01986241e5067feac16e3f": {
+    "name": null,
+    "twitter": null,
+    "tags": [
+     "gmgn"
+    ],
+    "hits": 12,
+    "usd": 1653.1329155938456,
+    "firstSeen": "2026-11-17T13:23:42.027Z",
+    "lastSeen": "2026-11-17T17:17:00.781Z"
+   },
+   "0x34791440b825e4a2c60328ad5f8c577ccbd456a6": {
+    "name": null,
+    "twitter": null,
+    "tags": [],
+    "hits": 1,
+    "usd": 0.8306306535419679,
+    "firstSeen": "2026-11-17T13:23:42.027Z",
+    "lastSeen": "2026-11-17T13:23:42.027Z"
+   },
+   "0x73c8d95b58f48a135a8ef12ba240b2a7ff853599": {
+    "name": null,
+    "twitter": null,
+    "tags": [],
+    "hits": 13,
+    "usd": 556.1060999994907,
+    "firstSeen": "2026-11-17T13:23:42.027Z",
+    "lastSeen": "2026-11-24T02:08:35.904Z"
+   },
+   "0xadf471da503c9be8d6b51b22a142747216da94a5": {
+    "name": null,
+    "twitter": null,
+    "tags": [
+     "fomo",
+     "gmgn"
+    ],
+    "hits": 24,
+    "usd": 6262.671664198345,
+    "firstSeen": "2026-11-17T13:23:42.027Z",
+    "lastSeen": "2026-11-24T04:00:11.007Z"
+   },
+   "0x134e30a708b7be7c49b5a99f3b63f391881edb3a": {
+    "name": null,
+    "twitter": null,
+    "tags": [
+     "gmgn"
+    ],
+    "hits": 109,
+    "usd": 10280.331375895246,
+    "firstSeen": "2026-11-17T13:23:42.027Z",
+    "lastSeen": "2026-11-24T05:01:02.760Z"
+   },
+   "0xa774e10e95fac129e1b063513931b5a7c93fca36": {
+    "name": null,
+    "twitter": null,
+    "tags": [],
+    "hits": 37,
+    "usd": 4226.4678010828975,
+    "firstSeen": "2026-11-17T13:23:42.027Z",
+    "lastSeen": "2026-11-24T05:01:02.760Z"
+   },
+   "0x914e8893763d3a63a4d58e842504737898663992": {
+    "name": null,
+    "twitter": "turzz26",
+    "tags": [
+     "fomo",
+     "gmgn_go",
+     "top_followed",
+     "gmgn"
+    ],
+    "hits": 67,
+    "usd": 5626.482943259421,
+    "firstSeen": "2026-11-17T13:23:42.027Z",
+    "lastSeen": "2026-11-17T17:17:00.781Z"
+   },
+   "0x7eaf232fff53499fd3ead3c93924671b149e4837": {
+    "name": null,
+    "twitter": "83fs732ts8236",
+    "tags": [
+     "gmgn_go",
+     "axiom",
+     "gmgn"
+    ],
+    "hits": 3,
+    "usd": 32.65776875118105,
+    "firstSeen": "2026-11-17T13:23:42.027Z",
+    "lastSeen": "2026-11-24T01:28:01.604Z"
+   },
+   "0x47f8797f0dbdc4a75dcb66cedba2e9e2dd62b8b0": {
+    "name": null,
+    "twitter": null,
+    "tags": [],
+    "hits": 34,
+    "usd": 2162.3152911369966,
+    "firstSeen": "2026-11-17T13:23:42.027Z",
+    "lastSeen": "2026-11-24T01:38:10.192Z"
+   },
+   "0x3a87c19862d53c23b55556cbf65b539dac44db4a": {
+    "name": null,
+    "twitter": null,
+    "tags": [
+     "gmgn_go",
+     "gmgn"
+    ],
+    "hits": 11,
+    "usd": 333.1886108221404,
+    "firstSeen": "2026-11-17T13:23:42.027Z",
+    "lastSeen": "2026-11-17T14:54:59.404Z"
+   },
+   "0xc4090b33e7077fa04275fea1807f365432e6d5cb": {
+    "name": null,
+    "twitter": null,
+    "tags": [
+     "smart_degen"
+    ],
+    "hits": 12,
+    "usd": 3418.6639478410752,
+    "firstSeen": "2026-11-17T13:23:42.027Z",
+    "lastSeen": "2026-11-17T17:17:00.781Z"
+   },
+   "0x10dbacd088fad79c3c66ee82f1cd1c002e74740a": {
+    "name": null,
+    "twitter": "rizcaynkderry",
+    "tags": [
+     "gmgn_go",
+     "gmgn"
+    ],
+    "hits": 1,
+    "usd": 0.2829510498402192,
+    "firstSeen": "2026-11-17T13:23:42.027Z",
+    "lastSeen": "2026-11-17T13:23:42.027Z"
+   },
+   "0x3288c4d8c58a9325cc4ae4f388fd7eea47ab0d6e": {
+    "name": null,
+    "twitter": null,
+    "tags": [],
+    "hits": 98,
+    "usd": 122198.58289371023,
+    "firstSeen": "2026-11-17T13:33:50.636Z",
+    "lastSeen": "2026-11-24T05:01:02.760Z"
+   },
+   "0x3269f3cccc877e6f1f9ca671e5a735345dee4940": {
+    "name": null,
+    "twitter": null,
+    "tags": [
+     "gmgn"
+    ],
+    "hits": 24,
+    "usd": 4043.751697045796,
+    "firstSeen": "2026-11-17T13:33:50.636Z",
+    "lastSeen": "2026-11-17T15:35:33.912Z"
+   },
+   "0x14c8de276386391d205d13b2e19cf1f3d39f4b34": {
+    "name": null,
+    "twitter": "changch87782213",
+    "tags": [
+     "gmgn_go",
+     "gmgn"
+    ],
+    "hits": 8,
+    "usd": 173.52826463505232,
+    "firstSeen": "2026-11-17T13:33:50.636Z",
+    "lastSeen": "2026-11-17T14:14:24.926Z"
+   },
+   "0x88669768e431ad1e6861982309cc694ced330903": {
+    "name": null,
+    "twitter": null,
+    "tags": [
+     "gmgn"
+    ],
+    "hits": 10,
+    "usd": 1198.4210377577833,
+    "firstSeen": "2026-11-17T13:33:50.636Z",
+    "lastSeen": "2026-11-17T17:17:00.781Z"
+   },
+   "0x29935ef1417e1c3b1fec68dd666ea9baac31d4ed": {
+    "name": null,
+    "twitter": "poopinyourhands",
+    "tags": [
+     "gmgn_go",
+     "top_followed",
+     "gmgn"
+    ],
+    "hits": 9,
+    "usd": 1105.0629970907698,
+    "firstSeen": "2026-11-17T13:33:50.636Z",
+    "lastSeen": "2026-11-17T17:17:00.781Z"
+   },
+   "0x28f9bb629d1c92aa8a375279e5b8e4258af0e7ee": {
+    "name": null,
+    "twitter": null,
+    "tags": [],
+    "hits": 4,
+    "usd": 1220.3876120803905,
+    "firstSeen": "2026-11-17T13:33:50.636Z",
+    "lastSeen": "2026-11-17T15:05:08.086Z"
+   },
+   "0x8731836e5e293204f0a046e869f1a8010a341a1a": {
+    "name": null,
+    "twitter": "Qiutianne",
+    "tags": [
+     "gmgn_go",
+     "gmgn"
+    ],
+    "hits": 6,
+    "usd": 456.4132586565652,
+    "firstSeen": "2026-11-17T13:33:50.636Z",
+    "lastSeen": "2026-11-17T16:26:17.665Z"
+   },
+   "0x28257c600b0f61c1b13e236f822cebf95a36a712": {
+    "name": null,
+    "twitter": "guodaxianamg",
+    "tags": [
+     "gmgn_go",
+     "gmgn"
+    ],
+    "hits": 45,
+    "usd": 5333.271217422339,
+    "firstSeen": "2026-11-17T13:33:50.636Z",
+    "lastSeen": "2026-11-24T04:50:54.145Z"
+   },
+   "0x988fb842f25836fc4bbf269d7d8be08e92fb7e98": {
+    "name": null,
+    "twitter": null,
+    "tags": [
+     "gmgn",
+     "axiom"
+    ],
+    "hits": 2,
+    "usd": 174.13218458125874,
+    "firstSeen": "2026-11-17T13:33:50.636Z",
+    "lastSeen": "2026-11-17T13:43:59.252Z"
+   },
+   "0x0f93496909e0f93424a9db8cfa141b1094c9abb3": {
+    "name": null,
+    "twitter": null,
+    "tags": [
+     "gmgn_go",
+     "top_renamed",
+     "gmgn"
+    ],
+    "hits": 108,
+    "usd": 31978.833073800484,
+    "firstSeen": "2026-11-17T13:33:50.636Z",
+    "lastSeen": "2026-11-24T05:01:02.760Z"
+   },
+   "0xee1004f6dd86674b9d0bc7ceab0d91d791989fe3": {
+    "name": null,
+    "twitter": null,
+    "tags": [
+     "gmgn"
+    ],
+    "hits": 66,
+    "usd": 8627.546175906791,
+    "firstSeen": "2026-11-17T13:33:50.636Z",
+    "lastSeen": "2026-11-24T05:01:02.760Z"
+   },
+   "0x610ff379bd26c80be232323a989f6928c081bef9": {
+    "name": null,
+    "twitter": null,
+    "tags": [],
+    "hits": 38,
+    "usd": 275.5153864324289,
+    "firstSeen": "2026-11-17T13:33:50.636Z",
+    "lastSeen": "2026-11-24T04:20:28.225Z"
+   },
+   "0x877af245c61289b24f0c619a4346cdbc68f1aaac": {
+    "name": null,
+    "twitter": "hzjxhcyy",
+    "tags": [
+     "kol",
+     "gmgn_go",
+     "wash_trader",
+     "top_followed",
+     "top_renamed",
+     "gmgn"
+    ],
+    "hits": 82,
+    "usd": 39909.945669016575,
+    "firstSeen": "2026-11-17T13:33:50.636Z",
+    "lastSeen": "2026-11-17T17:17:00.781Z"
+   },
+   "0xd05dcccb6bb6801491345101ae5b96c2de84e2bc": {
+    "name": null,
+    "twitter": "podcto",
+    "tags": [
+     "gmgn_go",
+     "gmgn"
+    ],
+    "hits": 4,
+    "usd": 138.1856181945305,
+    "firstSeen": "2026-11-17T13:43:59.252Z",
+    "lastSeen": "2026-11-17T13:54:07.845Z"
+   },
+   "0xb9bb761aaac23b31089efac7bb7d49e44ac2761c": {
+    "name": null,
+    "twitter": null,
+    "tags": [
+     "gmgn"
+    ],
+    "hits": 2,
+    "usd": 13.763969234262474,
+    "firstSeen": "2026-11-17T13:43:59.252Z",
+    "lastSeen": "2026-11-17T13:54:07.845Z"
+   },
+   "0x7bc6e4e8df4be62d5c00394705b889f991b227a6": {
+    "name": null,
+    "twitter": null,
+    "tags": [
+     "gmgn"
+    ],
+    "hits": 2,
+    "usd": 22.17844202167724,
+    "firstSeen": "2026-11-17T13:43:59.252Z",
+    "lastSeen": "2026-11-17T13:54:07.845Z"
+   },
+   "0xbfec50586eda3f3c9bbc25615b13212a1dfd4216": {
+    "name": null,
+    "twitter": null,
+    "tags": [
+     "gmgn_go",
+     "gmgn"
+    ],
+    "hits": 2,
+    "usd": 109.51632806756625,
+    "firstSeen": "2026-11-17T13:43:59.252Z",
+    "lastSeen": "2026-11-17T13:54:07.845Z"
+   },
+   "0x0f91af175d297f954e8a663dfded76c790ebd328": {
+    "name": null,
+    "twitter": null,
+    "tags": [
+     "gmgn"
+    ],
+    "hits": 8,
+    "usd": 461.2751212832479,
+    "firstSeen": "2026-11-17T13:43:59.252Z",
+    "lastSeen": "2026-11-17T14:34:42.184Z"
+   },
+   "0xe16c2296f257710971697550053c69a6805285cb": {
+    "name": null,
+    "twitter": "Luckly_yu",
+    "tags": [
+     "gmgn_go",
+     "gmgn"
+    ],
+    "hits": 23,
+    "usd": 2522.691737557665,
+    "firstSeen": "2026-11-17T13:43:59.252Z",
+    "lastSeen": "2026-11-17T15:25:25.361Z"
+   },
+   "0x1824a0207206136f0c69bd48c13633996a8f0f80": {
+    "name": null,
+    "twitter": null,
+    "tags": [
+     "gmgn"
+    ],
+    "hits": 6,
+    "usd": 543.5220150972605,
+    "firstSeen": "2026-11-17T13:43:59.252Z",
+    "lastSeen": "2026-11-17T14:04:16.392Z"
+   },
+   "0x8bf0d94b33058ad620c757b2d35c7fa6663d89ec": {
+    "name": null,
+    "twitter": null,
+    "tags": [
+     "gmgn"
+    ],
+    "hits": 3,
+    "usd": 1265.1301693738064,
+    "firstSeen": "2026-11-17T13:43:59.252Z",
+    "lastSeen": "2026-11-24T05:01:02.760Z"
+   },
+   "0xf79574d204c24c351e2e43108aaa573f7651ffa4": {
+    "name": null,
+    "twitter": null,
+    "tags": [],
+    "hits": 12,
+    "usd": 1767.0943701877811,
+    "firstSeen": "2026-11-17T13:43:59.252Z",
+    "lastSeen": "2026-11-24T04:00:11.007Z"
+   },
+   "0x84dc5bd4fd241ca5b3d1a5bb71f15ddc2d4a8d0c": {
+    "name": null,
+    "twitter": null,
+    "tags": [
+     "gmgn_go",
+     "gmgn"
+    ],
+    "hits": 24,
+    "usd": 472.7172751710365,
+    "firstSeen": "2026-11-17T13:43:59.252Z",
+    "lastSeen": "2026-11-24T04:30:36.900Z"
+   },
+   "0xd1a17a9f68896c6825fb894568c1837084487a09": {
+    "name": null,
+    "twitter": null,
+    "tags": [
+     "gmgn"
+    ],
+    "hits": 4,
+    "usd": 102.08977642980639,
+    "firstSeen": "2026-11-17T13:43:59.252Z",
+    "lastSeen": "2026-11-17T13:54:07.845Z"
+   },
+   "0xd5ac55f2f3e276caac5a2e97900a7b46cd4f434a": {
+    "name": null,
+    "twitter": null,
+    "tags": [
+     "fomo",
+     "gmgn_go",
+     "gmgn"
+    ],
+    "hits": 51,
+    "usd": 3987.3526262292776,
+    "firstSeen": "2026-11-17T13:43:59.252Z",
+    "lastSeen": "2026-11-17T17:17:00.781Z"
+   },
+   "0xb71df51f94bbc0a91027871d9ee0a8a4bf28888a": {
+    "name": null,
+    "twitter": "Tyg780",
+    "tags": [
+     "gmgn_go",
+     "gmgn"
+    ],
+    "hits": 6,
+    "usd": 48.89108874468698,
+    "firstSeen": "2026-11-17T13:43:59.252Z",
+    "lastSeen": "2026-11-17T15:05:08.086Z"
+   },
+   "0x668fdb6c1e663026293e335ce1511bcf4ea05483": {
+    "name": null,
+    "twitter": null,
+    "tags": [],
+    "hits": 6,
+    "usd": 404.1091955114083,
+    "firstSeen": "2026-11-17T13:43:59.252Z",
+    "lastSeen": "2026-11-17T13:54:07.845Z"
+   },
+   "0xb959d86f790350a79c9e1fed706aeafc73fc0ad7": {
+    "name": null,
+    "twitter": null,
+    "tags": [
+     "gmgn_go",
+     "arbitrager",
+     "gmgn"
+    ],
+    "hits": 158,
+    "usd": 7451.742297311318,
+    "firstSeen": "2026-11-17T13:43:59.252Z",
+    "lastSeen": "2026-11-24T04:20:28.225Z"
+   },
+   "0x95657b8a4b37caa05e4b74bdb48c7e3f094c85dc": {
+    "name": null,
+    "twitter": null,
+    "tags": [
+     "gmgn"
+    ],
+    "hits": 4,
+    "usd": 270.79297967251796,
+    "firstSeen": "2026-11-17T13:43:59.252Z",
+    "lastSeen": "2026-11-17T16:16:09.047Z"
+   },
+   "0xfa948f2513259f510e91772114339074a1b626fc": {
+    "name": null,
+    "twitter": null,
+    "tags": [
+     "fomo",
+     "gmgn_go",
+     "gmgn"
+    ],
+    "hits": 11,
+    "usd": 162.45131030531542,
+    "firstSeen": "2026-11-17T13:43:59.252Z",
+    "lastSeen": "2026-11-24T04:40:45.547Z"
+   },
+   "0x532f47492d7cfec571faaf8167215972ef206478": {
+    "name": null,
+    "twitter": "Lu_memed",
+    "tags": [
+     "gmgn_go",
+     "gmgn"
+    ],
+    "hits": 56,
+    "usd": 7081.239812392839,
+    "firstSeen": "2026-11-17T13:43:59.252Z",
+    "lastSeen": "2026-11-24T05:01:02.760Z"
+   },
+   "0xe682a492cb696cd1de2d0ae2abaf0320f2f66f84": {
+    "name": null,
+    "twitter": null,
+    "tags": [],
+    "hits": 2,
+    "usd": 11.665103123224235,
+    "firstSeen": "2026-11-17T13:43:59.252Z",
+    "lastSeen": "2026-11-17T13:54:07.845Z"
+   },
+   "0x2ed7b456c90871c7286c5ffd1c6e5c1bc2c3fec6": {
+    "name": null,
+    "twitter": null,
+    "tags": [
+     "gmgn_go",
+     "fomo",
+     "gmgn"
+    ],
+    "hits": 14,
+    "usd": 1101.5189701038141,
+    "firstSeen": "2026-11-17T13:43:59.252Z",
+    "lastSeen": "2026-11-17T17:17:00.781Z"
+   },
+   "0x1b272bb3ac76ee10f6d3251f7429fc5cc6f788d9": {
+    "name": null,
+    "twitter": null,
+    "tags": [
+     "gmgn"
+    ],
+    "hits": 4,
+    "usd": 234.36967540505805,
+    "firstSeen": "2026-11-17T13:54:07.845Z",
+    "lastSeen": "2026-11-17T14:04:16.392Z"
+   },
+   "0x1ff54f07fc355364f7a2a755b22f0aaa35be26fc": {
+    "name": null,
+    "twitter": null,
+    "tags": [],
+    "hits": 117,
+    "usd": 2626.465793848431,
+    "firstSeen": "2026-11-17T13:54:07.845Z",
+    "lastSeen": "2026-11-24T04:50:54.145Z"
+   },
+   "0x2c26f58bba087d83c43c19b4761042320c5beaf4": {
+    "name": null,
+    "twitter": "melo1000X",
+    "tags": [
+     "fomo",
+     "gmgn_go",
+     "top_followed",
+     "gmgn"
+    ],
+    "hits": 30,
+    "usd": 3073.589527578775,
+    "firstSeen": "2026-11-17T13:54:07.845Z",
+    "lastSeen": "2026-11-17T17:06:52.177Z"
+   },
+   "0xf7a934528d38e2f2865a7cd30c335c6d115928b8": {
+    "name": null,
+    "twitter": "CCPiggy_",
+    "tags": [
+     "kol",
+     "gmgn_go",
+     "gmgn",
+     "top_followed",
+     "top_renamed"
+    ],
+    "hits": 84,
+    "usd": 5136.321342638875,
+    "firstSeen": "2026-11-17T13:54:07.845Z",
+    "lastSeen": "2026-11-24T05:01:02.760Z"
+   },
+   "0xd4faf0d4a9b33e383806497bc40748160ce12991": {
+    "name": null,
+    "twitter": null,
+    "tags": [
+     "gmgn"
+    ],
+    "hits": 6,
+    "usd": 52.522010671435496,
+    "firstSeen": "2026-11-17T13:54:07.845Z",
+    "lastSeen": "2026-11-17T14:04:16.392Z"
+   },
+   "0x1db6483b11c76ae608259e99bd4afd80e0efb221": {
+    "name": null,
+    "twitter": null,
+    "tags": [
+     "gmgn"
+    ],
+    "hits": 10,
+    "usd": 385.4185146751285,
+    "firstSeen": "2026-11-17T13:54:07.845Z",
+    "lastSeen": "2026-11-17T17:06:52.177Z"
+   },
+   "0xf9f877b402eaeefca06d532cd7b67eb24728a3a9": {
+    "name": null,
+    "twitter": null,
+    "tags": [
+     "gmgn"
+    ],
+    "hits": 10,
+    "usd": 392.0264816300011,
+    "firstSeen": "2026-11-17T13:54:07.845Z",
+    "lastSeen": "2026-11-17T17:06:52.177Z"
+   },
+   "0x193c4badffe2b7a6a39b9164e272c022c9e77888": {
+    "name": null,
+    "twitter": null,
+    "tags": [],
+    "hits": 10,
+    "usd": 13.171683427800621,
+    "firstSeen": "2026-11-17T14:04:16.392Z",
+    "lastSeen": "2026-11-17T14:14:24.926Z"
+   },
+   "0x7587810ee1522c51f1f9df3ec418ae3505c0cf89": {
+    "name": null,
+    "twitter": "ChestnutH913",
+    "tags": [
+     "gmgn_go",
+     "gmgn"
+    ],
+    "hits": 56,
+    "usd": 7605.903343036462,
+    "firstSeen": "2026-11-17T14:04:16.392Z",
+    "lastSeen": "2026-11-17T17:17:00.781Z"
+   },
+   "0x4af2561ba7b7b7a61c975b6560bd1d94df657563": {
+    "name": null,
+    "twitter": "ox_wei67833",
+    "tags": [
+     "gmgn_go",
+     "gmgn"
+    ],
+    "hits": 46,
+    "usd": 2556.4815461549174,
+    "firstSeen": "2026-11-17T14:04:16.392Z",
+    "lastSeen": "2026-11-24T04:20:28.225Z"
+   },
+   "0x3e3b14226e43d3f711243aa7b5e61485074cbdb3": {
+    "name": null,
+    "twitter": null,
+    "tags": [
+     "fomo"
+    ],
+    "hits": 9,
+    "usd": 1427.7180413404392,
+    "firstSeen": "2026-11-17T14:04:16.392Z",
+    "lastSeen": "2026-11-24T04:40:45.547Z"
+   },
+   "0xda8b777a40bab2de75bce6793b0cbb5e0482cec6": {
+    "name": null,
+    "twitter": null,
+    "tags": [
+     "gmgn"
+    ],
+    "hits": 13,
+    "usd": 3734.317782376827,
+    "firstSeen": "2026-11-17T14:04:16.392Z",
+    "lastSeen": "2026-11-24T04:10:19.609Z"
+   },
+   "0x85b64c3a3160163bb0b3dedc21bc4055dc0e9891": {
+    "name": null,
+    "twitter": null,
+    "tags": [],
+    "hits": 2,
+    "usd": 1588.0228679709835,
+    "firstSeen": "2026-11-17T14:04:16.392Z",
+    "lastSeen": "2026-11-17T14:14:24.926Z"
+   },
+   "0x18d2707d77eb90d5ce7d2faaf79e977b01aa0901": {
+    "name": null,
+    "twitter": null,
+    "tags": [
+     "gmgn_go",
+     "gmgn"
+    ],
+    "hits": 10,
+    "usd": 2529.4645046690835,
+    "firstSeen": "2026-11-17T14:04:16.392Z",
+    "lastSeen": "2026-11-17T17:06:52.177Z"
+   },
+   "0x314e6555bd6b8775101965959324f5ab8a049494": {
+    "name": null,
+    "twitter": null,
+    "tags": [],
+    "hits": 8,
+    "usd": 439.706787454938,
+    "firstSeen": "2026-11-17T14:04:16.392Z",
+    "lastSeen": "2026-11-24T04:40:45.547Z"
+   },
+   "0x7470cd82544109104c6513750e6d2d91912ef34f": {
+    "name": null,
+    "twitter": null,
+    "tags": [],
+    "hits": 3,
+    "usd": 932.002464412659,
+    "firstSeen": "2026-11-17T14:04:16.392Z",
+    "lastSeen": "2026-11-17T16:06:00.081Z"
+   },
+   "0x2359476e2d454a27bc5c07e4b5854fdc59c56336": {
+    "name": null,
+    "twitter": "zhangxuanhui",
+    "tags": [
+     "gmgn_go",
+     "gmgn"
+    ],
+    "hits": 7,
+    "usd": 465.6598548899334,
+    "firstSeen": "2026-11-17T14:14:24.926Z",
+    "lastSeen": "2026-11-24T02:39:01.963Z"
+   },
+   "0x57a01234c07902722dca5c7363c4cdde6b059f9d": {
+    "name": null,
+    "twitter": null,
+    "tags": [
+     "fomo",
+     "gmgn_go",
+     "gmgn"
+    ],
+    "hits": 63,
+    "usd": 10189.407677472478,
+    "firstSeen": "2026-11-17T14:14:24.926Z",
+    "lastSeen": "2026-11-24T05:01:02.760Z"
+   },
+   "0x89eda54d22485a8cd746d9779cfd2b5e50864448": {
+    "name": null,
+    "twitter": "EMBERBNB7777",
+    "tags": [
+     "gmgn_go",
+     "gmgn"
+    ],
+    "hits": 11,
+    "usd": 1540.1052947406506,
+    "firstSeen": "2026-11-17T14:14:24.926Z",
+    "lastSeen": "2026-11-17T16:36:26.257Z"
+   },
+   "0xd53b231a2b2f6f0a243e4ec3dadf0f97984374c7": {
+    "name": null,
+    "twitter": null,
+    "tags": [],
+    "hits": 6,
+    "usd": 429.0290246938997,
+    "firstSeen": "2026-11-17T14:14:24.926Z",
+    "lastSeen": "2026-11-24T03:50:02.297Z"
+   },
+   "0x3781c8fe412b1b34cd1acbd20b100a7f03c67ffd": {
+    "name": null,
+    "twitter": null,
+    "tags": [
+     "gmgn"
+    ],
+    "hits": 60,
+    "usd": 5437.875479459419,
+    "firstSeen": "2026-11-17T14:14:24.926Z",
+    "lastSeen": "2026-11-24T04:10:19.609Z"
+   },
+   "0x0143c153035dd5061f237a9eddd722940718d1c8": {
+    "name": null,
+    "twitter": "yue581",
+    "tags": [
+     "fomo",
+     "gmgn_go",
+     "gmgn"
+    ],
+    "hits": 59,
+    "usd": 5456.835990830833,
+    "firstSeen": "2026-11-17T14:14:24.926Z",
+    "lastSeen": "2026-11-24T04:10:19.609Z"
+   },
+   "0x6ed306d48de4e0a034accf66f042a37fc6dd2123": {
+    "name": null,
+    "twitter": null,
+    "tags": [],
+    "hits": 34,
+    "usd": 2068.312634483948,
+    "firstSeen": "2026-11-17T14:24:33.567Z",
+    "lastSeen": "2026-11-17T17:17:00.781Z"
+   },
+   "0xd9dde43b994c4d80d539df191040496b75a62e6e": {
+    "name": null,
+    "twitter": "TrenchLearner",
+    "tags": [
+     "gmgn_go",
+     "gmgn"
+    ],
+    "hits": 23,
+    "usd": 563.5276557883477,
+    "firstSeen": "2026-11-17T14:24:33.567Z",
+    "lastSeen": "2026-11-17T15:55:51.231Z"
+   },
+   "0x785e87783b5237796639114ffd50fd29453bec41": {
+    "name": null,
+    "twitter": "hwxBTC",
+    "tags": [
+     "gmgn_go",
+     "gmgn"
+    ],
+    "hits": 17,
+    "usd": 691.2236640993133,
+    "firstSeen": "2026-11-17T14:24:33.567Z",
+    "lastSeen": "2026-11-17T16:16:09.047Z"
+   },
+   "0x18fc8c883cf730787e308ccf8519e5ecc004e244": {
+    "name": null,
+    "twitter": null,
+    "tags": [
+     "gmgn"
+    ],
+    "hits": 4,
+    "usd": 1126.2982134900983,
+    "firstSeen": "2026-11-17T14:24:33.567Z",
+    "lastSeen": "2026-11-17T14:34:42.184Z"
+   },
+   "0x8460adf145cb75ee443285cced603cc5f6bddf9f": {
+    "name": null,
+    "twitter": null,
+    "tags": [
+     "smart_degen",
+     "gmgn",
+     "axiom"
+    ],
+    "hits": 6,
+    "usd": 3862.6874640929477,
+    "firstSeen": "2026-11-17T14:24:33.567Z",
+    "lastSeen": "2026-11-17T14:34:42.184Z"
+   },
+   "0xc0bdf5385434d69f8fb87c6e01a5b6527be2468b": {
+    "name": null,
+    "twitter": null,
+    "tags": [],
+    "hits": 7,
+    "usd": 1654.4783409715383,
+    "firstSeen": "2026-11-17T14:34:42.184Z",
+    "lastSeen": "2026-11-17T15:05:08.086Z"
+   },
+   "0xc3dd91e1ffdea2fcdb504debd55828e086289091": {
+    "name": null,
+    "twitter": null,
+    "tags": [
+     "gmgn_go",
+     "gmgn"
+    ],
+    "hits": 7,
+    "usd": 811.3903376308897,
+    "firstSeen": "2026-11-17T14:44:50.747Z",
+    "lastSeen": "2026-11-17T15:05:08.086Z"
+   },
+   "0x5435160b31bef8f40fcd2a7eaf408dfe060a8a44": {
+    "name": null,
+    "twitter": null,
+    "tags": [
+     "gmgn"
+    ],
+    "hits": 17,
+    "usd": 1308.8634370609632,
+    "firstSeen": "2026-11-17T14:44:50.747Z",
+    "lastSeen": "2026-11-24T03:09:27.878Z"
+   },
+   "0x4e85377b24b82bb219aa94cf16ac823864c295af": {
+    "name": null,
+    "twitter": null,
+    "tags": [
+     "gmgn_go",
+     "gmgn"
+    ],
+    "hits": 5,
+    "usd": 801.2988325197406,
+    "firstSeen": "2026-11-17T14:44:50.747Z",
+    "lastSeen": "2026-11-17T16:46:34.905Z"
+   },
+   "0x9a2a1daca07556faca114b8e8485d4b1d9ab873a": {
+    "name": null,
+    "twitter": null,
+    "tags": [
+     "gmgn"
+    ],
+    "hits": 10,
+    "usd": 5017.2774316998575,
+    "firstSeen": "2026-11-17T14:44:50.747Z",
+    "lastSeen": "2026-11-17T14:54:59.404Z"
+   },
+   "0x17bb3f846ef1dd12d42a25475f75f2225f24039b": {
+    "name": null,
+    "twitter": "DtaroLuffy",
+    "tags": [
+     "fomo",
+     "gmgn_go",
+     "gmgn"
+    ],
+    "hits": 23,
+    "usd": 2108.83902513886,
+    "firstSeen": "2026-11-17T14:44:50.747Z",
+    "lastSeen": "2026-11-17T15:55:51.231Z"
+   },
+   "0x3f1a1e0c37e00c3d985aa6338eb8bca007f5ed62": {
+    "name": null,
+    "twitter": null,
+    "tags": [],
+    "hits": 8,
+    "usd": 958.6322495115387,
+    "firstSeen": "2026-11-17T14:54:59.404Z",
+    "lastSeen": "2026-11-17T15:35:33.912Z"
+   },
+   "0x1b9ef52bd9af1b6d3a0c4db63c211930447f1c42": {
+    "name": null,
+    "twitter": null,
+    "tags": [],
+    "hits": 8,
+    "usd": 967.4983469215862,
+    "firstSeen": "2026-11-17T14:54:59.404Z",
+    "lastSeen": "2026-11-17T15:35:33.912Z"
+   },
+   "0xac2722ab173142eaf33adeb78e79cb31db0e2a96": {
+    "name": null,
+    "twitter": "JGrerg_",
+    "tags": [
+     "gmgn_go",
+     "gmgn"
+    ],
+    "hits": 4,
+    "usd": 612.8462596275126,
+    "firstSeen": "2026-11-17T14:54:59.404Z",
+    "lastSeen": "2026-11-17T15:05:08.086Z"
+   },
+   "0x55bcb0e975c2cc51deb07e6a08815b955941f237": {
+    "name": null,
+    "twitter": null,
+    "tags": [
+     "arbitrager",
+     "fomo",
+     "gmgn"
+    ],
+    "hits": 2,
+    "usd": 198.981971184105,
+    "firstSeen": "2026-11-17T15:05:08.086Z",
+    "lastSeen": "2026-11-17T15:15:16.803Z"
+   },
+   "0xd62226394fd10b0415b65c7e14c9b9782ffd3d91": {
+    "name": null,
+    "twitter": "zeroedthegame",
+    "tags": [
+     "fomo",
+     "gmgn_go",
+     "gmgn"
+    ],
+    "hits": 12,
+    "usd": 808.1726097365329,
+    "firstSeen": "2026-11-17T15:05:08.086Z",
+    "lastSeen": "2026-11-17T17:06:52.177Z"
+   },
+   "0xf77011e5c66815fafed85b8b19e85e45611ed7a5": {
+    "name": null,
+    "twitter": "0xbullivor",
+    "tags": [
+     "fomo",
+     "gmgn_go",
+     "gmgn"
+    ],
+    "hits": 1,
+    "usd": 322.6706425472135,
+    "firstSeen": "2026-11-17T15:05:08.086Z",
+    "lastSeen": "2026-11-17T15:05:08.086Z"
+   },
+   "0x6795f7eeaf2745700009e759ecd31dcbfb2a6767": {
+    "name": null,
+    "twitter": "pissmogger67",
+    "tags": [
+     "gmgn_go",
+     "gmgn"
+    ],
+    "hits": 6,
+    "usd": 812.9094239261997,
+    "firstSeen": "2026-11-17T15:15:16.803Z",
+    "lastSeen": "2026-11-17T15:35:33.912Z"
+   },
+   "0x6620f205f94884c920b372112b4bb8cf2a2930ea": {
+    "name": null,
+    "twitter": null,
+    "tags": [
+     "gmgn"
+    ],
+    "hits": 11,
+    "usd": 1323.5399492163058,
+    "firstSeen": "2026-11-17T15:15:16.803Z",
+    "lastSeen": "2026-11-17T16:26:17.665Z"
+   },
+   "0xc0a2def2655e327bc5f8b8bb376ec2fa07ce4465": {
+    "name": null,
+    "twitter": null,
+    "tags": [],
+    "hits": 38,
+    "usd": 24726.220264826185,
+    "firstSeen": "2026-11-17T15:15:16.803Z",
+    "lastSeen": "2026-11-24T05:01:02.760Z"
+   },
+   "0xcf4dbd0e979100f0ba9e2080ad9c9cc88dd49b3c": {
+    "name": null,
+    "twitter": null,
+    "tags": [
+     "gmgn_go"
+    ],
+    "hits": 27,
+    "usd": 707.8261685381,
+    "firstSeen": "2026-11-17T15:25:25.361Z",
+    "lastSeen": "2026-11-24T04:20:28.225Z"
+   },
+   "0x3dff71430eb9e7cba59eef9095b1c2fcb85f5832": {
+    "name": null,
+    "twitter": null,
+    "tags": [],
+    "hits": 14,
+    "usd": 6519.383877176607,
+    "firstSeen": "2026-11-17T15:25:25.361Z",
+    "lastSeen": "2026-11-17T17:17:00.781Z"
+   },
+   "0xbb1556dc0ca0383ba72f637e910f2ba9c1ccc601": {
+    "name": null,
+    "twitter": "0xTomie23",
+    "tags": [
+     "gmgn_go",
+     "gmgn"
+    ],
+    "hits": 18,
+    "usd": 2650.0710199862924,
+    "firstSeen": "2026-11-17T15:25:25.361Z",
+    "lastSeen": "2026-11-17T16:46:34.905Z"
+   },
+   "0xd9174e8d44febf7576530af900cc311abb185dd0": {
+    "name": null,
+    "twitter": null,
+    "tags": [
+     "gmgn"
+    ],
+    "hits": 6,
+    "usd": 123.41992003769322,
+    "firstSeen": "2026-11-17T15:35:33.912Z",
+    "lastSeen": "2026-11-17T16:16:09.047Z"
+   },
+   "0x538eae3017ef7e48af53f7a4d0b1f4d23d68df35": {
+    "name": null,
+    "twitter": "fleytaw",
+    "tags": [
+     "gmgn_go",
+     "gmgn"
+    ],
+    "hits": 13,
+    "usd": 1068.3644727938492,
+    "firstSeen": "2026-11-17T15:45:42.537Z",
+    "lastSeen": "2026-11-17T17:17:00.781Z"
+   },
+   "0xc77b5585ca3cd4beec6051cca89921a2f01d9a5c": {
+    "name": null,
+    "twitter": "bai_su72011",
+    "tags": [
+     "gmgn_go",
+     "gmgn"
+    ],
+    "hits": 8,
+    "usd": 1604.6113543765907,
+    "firstSeen": "2026-11-17T15:45:42.537Z",
+    "lastSeen": "2026-11-24T01:48:18.740Z"
+   },
+   "0x473f4f07bc94ab6a188594d162b67afe42605d0b": {
+    "name": null,
+    "twitter": null,
+    "tags": [
+     "gmgn"
+    ],
+    "hits": 4,
+    "usd": 2631.1070607405345,
+    "firstSeen": "2026-11-17T15:45:42.537Z",
+    "lastSeen": "2026-11-17T15:55:51.231Z"
+   },
+   "0x9cd581ff7804f5f3caf35f55d3cf73fbf42f0072": {
+    "name": null,
+    "twitter": "xuxubaobao0819",
+    "tags": [
+     "kol",
+     "gmgn_go",
+     "gmgn"
+    ],
+    "hits": 6,
+    "usd": 22.351642496548877,
+    "firstSeen": "2026-11-17T15:45:42.537Z",
+    "lastSeen": "2026-11-17T15:55:51.231Z"
+   },
+   "0xdf2237114d595e0bf4d35cbcdebcdf43c55c4669": {
+    "name": null,
+    "twitter": null,
+    "tags": [
+     "gmgn"
+    ],
+    "hits": 31,
+    "usd": 6729.983114678748,
+    "firstSeen": "2026-11-17T15:45:42.537Z",
+    "lastSeen": "2026-11-24T02:49:10.523Z"
+   },
+   "0x0f6fbb464f9c06da4500d3d625b2276236879c7e": {
+    "name": null,
+    "twitter": null,
+    "tags": [
+     "gmgn"
+    ],
+    "hits": 2,
+    "usd": 115.4740221594295,
+    "firstSeen": "2026-11-17T15:45:42.537Z",
+    "lastSeen": "2026-11-17T15:55:51.231Z"
+   },
+   "0x267b1b36fbd07c0689803d1797075de8dffbb969": {
+    "name": null,
+    "twitter": "Official_Mtee_",
+    "tags": [
+     "fomo",
+     "gmgn_go",
+     "axiom",
+     "gmgn"
+    ],
+    "hits": 6,
+    "usd": 1221.512288553839,
+    "firstSeen": "2026-11-17T15:45:42.537Z",
+    "lastSeen": "2026-11-17T15:55:51.231Z"
+   },
+   "0x8d6d623a057a367e7e170995986211de95d65df8": {
+    "name": null,
+    "twitter": null,
+    "tags": [
+     "gmgn_go",
+     "smart_degen",
+     "gmgn"
+    ],
+    "hits": 2,
+    "usd": 312.29253235988483,
+    "firstSeen": "2026-11-17T15:55:51.231Z",
+    "lastSeen": "2026-11-17T16:06:00.081Z"
+   },
+   "0x00b7a082636d8c2d1eb1f371296e032ec4a8c204": {
+    "name": null,
+    "twitter": null,
+    "tags": [
+     "fomo"
+    ],
+    "hits": 11,
+    "usd": 282.03154459413054,
+    "firstSeen": "2026-11-17T16:06:00.081Z",
+    "lastSeen": "2026-11-24T04:00:11.007Z"
+   },
+   "0xc6a304cad64c1c6922fbf320eb93ebc4307b4321": {
+    "name": null,
+    "twitter": null,
+    "tags": [
+     "gmgn"
+    ],
+    "hits": 7,
+    "usd": 2090.8439588924857,
+    "firstSeen": "2026-11-17T16:06:00.081Z",
+    "lastSeen": "2026-11-17T16:16:09.047Z"
+   },
+   "0xf5b90417ba9a6d5495f5d65555e51e5064e503cb": {
+    "name": null,
+    "twitter": null,
+    "tags": [
+     "gmgn"
+    ],
+    "hits": 3,
+    "usd": 23.717259721350405,
+    "firstSeen": "2026-11-17T16:06:00.081Z",
+    "lastSeen": "2026-11-17T16:16:09.047Z"
+   },
+   "0x388f6076d72b080680e111992bdb4777bd4fb42e": {
+    "name": null,
+    "twitter": null,
+    "tags": [],
+    "hits": 3,
+    "usd": 24.30386640789492,
+    "firstSeen": "2026-11-17T16:06:00.081Z",
+    "lastSeen": "2026-11-17T16:16:09.047Z"
+   },
+   "0xaa63c878b3f141fc48c96c6e6c087c81baf8a7c7": {
+    "name": null,
+    "twitter": "fk4otb",
+    "tags": [
+     "gmgn_go",
+     "gmgn"
+    ],
+    "hits": 129,
+    "usd": 8357.319322670608,
+    "firstSeen": "2026-11-17T16:06:00.081Z",
+    "lastSeen": "2026-11-24T05:01:02.760Z"
+   },
+   "0xb62daf1371b62596ffc7168f1dd328132920d063": {
+    "name": null,
+    "twitter": "0xPGOne",
+    "tags": [
+     "gmgn_go",
+     "fomo",
+     "gmgn"
+    ],
+    "hits": 19,
+    "usd": 1111.272123424301,
+    "firstSeen": "2026-11-17T16:06:00.081Z",
+    "lastSeen": "2026-11-24T04:40:45.547Z"
+   },
+   "0x023ebb1f04fbfc37f0047097e970a6a466808df9": {
+    "name": null,
+    "twitter": null,
+    "tags": [],
+    "hits": 19,
+    "usd": 2303.0738284038157,
+    "firstSeen": "2026-11-17T16:16:09.047Z",
+    "lastSeen": "2026-11-24T04:50:54.145Z"
+   },
+   "0x3bc82d3d920208f5f0590319494012599768b1fe": {
+    "name": null,
+    "twitter": null,
+    "tags": [],
+    "hits": 12,
+    "usd": 1212.1323125437823,
+    "firstSeen": "2026-11-17T16:26:17.665Z",
+    "lastSeen": "2026-11-17T16:46:34.905Z"
+   },
+   "0xf519010a662418b55098d11d6460b99705d9df14": {
+    "name": null,
+    "twitter": null,
+    "tags": [
+     "gmgn"
+    ],
+    "hits": 8,
+    "usd": 562.1996361851991,
+    "firstSeen": "2026-11-17T16:26:17.665Z",
+    "lastSeen": "2026-11-17T16:46:34.905Z"
+   },
+   "0xca6e47761754514020e9f6e1f5e8c4824c9313b2": {
+    "name": null,
+    "twitter": null,
+    "tags": [
+     "smart_degen"
+    ],
+    "hits": 7,
+    "usd": 1341.6728654686667,
+    "firstSeen": "2026-11-17T16:26:17.665Z",
+    "lastSeen": "2026-11-17T16:36:26.257Z"
+   },
+   "0x3306c13181c197c4f3b2d1e0ffc27aeba0c4fddd": {
+    "name": null,
+    "twitter": null,
+    "tags": [],
+    "hits": 5,
+    "usd": 31.48635081249699,
+    "firstSeen": "2026-11-17T16:26:17.665Z",
+    "lastSeen": "2026-11-24T04:00:11.007Z"
+   },
+   "0x7d0e1935a52768375ca5af290fdc0d408591f097": {
+    "name": null,
+    "twitter": null,
+    "tags": [],
+    "hits": 12,
+    "usd": 2111.654315376049,
+    "firstSeen": "2026-11-17T16:26:17.665Z",
+    "lastSeen": "2026-11-17T17:17:00.781Z"
+   },
+   "0x2afc1126cecca84a519a6173767bd25a96189bea": {
+    "name": null,
+    "twitter": null,
+    "tags": [],
+    "hits": 10,
+    "usd": 857.372457780827,
+    "firstSeen": "2026-11-17T16:26:17.665Z",
+    "lastSeen": "2026-11-17T16:46:34.905Z"
+   },
+   "0x8258481fbc76e355f021a1a1c89ee8436a3fea47": {
+    "name": null,
+    "twitter": null,
+    "tags": [
+     "gmgn"
+    ],
+    "hits": 2,
+    "usd": 228.3273626604782,
+    "firstSeen": "2026-11-17T16:26:17.665Z",
+    "lastSeen": "2026-11-17T16:36:26.257Z"
+   },
+   "0xd137469da61b84aa489058229dfe54c63a30faa0": {
+    "name": null,
+    "twitter": "DarkLight0023",
+    "tags": [
+     "gmgn_go",
+     "gmgn"
+    ],
+    "hits": 4,
+    "usd": 1908.8795570012076,
+    "firstSeen": "2026-11-17T16:26:17.665Z",
+    "lastSeen": "2026-11-17T16:36:26.257Z"
+   },
+   "0x27574268800a7cf72a750a13df8730c9dfe956b4": {
+    "name": null,
+    "twitter": null,
+    "tags": [
+     "bluechip_owner"
+    ],
+    "hits": 53,
+    "usd": 4255.244712738649,
+    "firstSeen": "2026-11-17T16:26:17.665Z",
+    "lastSeen": "2026-11-24T03:19:36.452Z"
+   },
+   "0xa90f33b037ec332a67c4aa251863fe425b9a0cea": {
+    "name": null,
+    "twitter": null,
+    "tags": [],
+    "hits": 1,
+    "usd": 230.31200353021052,
+    "firstSeen": "2026-11-17T16:26:17.665Z",
+    "lastSeen": "2026-11-17T16:26:17.665Z"
+   },
+   "0x2f062dbfc663ab52d373b754090b33390c8ae342": {
+    "name": null,
+    "twitter": null,
+    "tags": [
+     "gmgn"
+    ],
+    "hits": 17,
+    "usd": 437.7405258938407,
+    "firstSeen": "2026-11-17T16:36:26.257Z",
+    "lastSeen": "2026-11-17T17:17:00.781Z"
+   },
+   "0x97e3170bbd6eedfadbe85a0678dabaa2c3c47038": {
+    "name": null,
+    "twitter": null,
+    "tags": [],
+    "hits": 42,
+    "usd": 3820.547873775129,
+    "firstSeen": "2026-11-17T16:36:26.257Z",
+    "lastSeen": "2026-11-24T05:01:02.760Z"
+   },
+   "0xf857b69686cca09049d7732e9d21a5fe7752f919": {
+    "name": null,
+    "twitter": null,
+    "tags": [],
+    "hits": 79,
+    "usd": 7049.419767548109,
+    "firstSeen": "2026-11-17T16:36:26.257Z",
+    "lastSeen": "2026-11-24T05:01:02.760Z"
+   },
+   "0xdadca49e762abb5c904223d73388eb9dcceba21c": {
+    "name": null,
+    "twitter": null,
+    "tags": [
+     "fomo",
+     "gmgn_go",
+     "gmgn"
+    ],
+    "hits": 6,
+    "usd": 1051.495823388349,
+    "firstSeen": "2026-11-17T16:36:26.257Z",
+    "lastSeen": "2026-11-17T16:56:43.537Z"
+   },
+   "0x3df4571173ea191811e6e5d1c24192ee6b8d6c1f": {
+    "name": null,
+    "twitter": null,
+    "tags": [],
+    "hits": 2,
+    "usd": 721.9736203207195,
+    "firstSeen": "2026-11-17T16:36:26.257Z",
+    "lastSeen": "2026-11-17T16:46:34.905Z"
+   },
+   "0x3e34b6e489ec40987fc4d0cbf2b3a7f37d312adb": {
+    "name": null,
+    "twitter": null,
+    "tags": [],
+    "hits": 50,
+    "usd": 2165.3154570360266,
+    "firstSeen": "2026-11-17T16:46:34.905Z",
+    "lastSeen": "2026-11-24T02:39:01.963Z"
+   },
+   "0xe4de67b38842c3ad475264161c68c71bd68474fb": {
+    "name": null,
+    "twitter": null,
+    "tags": [
+     "arbitrager"
+    ],
+    "hits": 4,
+    "usd": 2368.8724958049097,
+    "firstSeen": "2026-11-17T16:46:34.905Z",
+    "lastSeen": "2026-11-17T17:17:00.781Z"
+   },
+   "0x50fa7197d4d1933023200516feeab8334f34c6c9": {
+    "name": null,
+    "twitter": null,
+    "tags": [],
+    "hits": 4,
+    "usd": 460.9108725176798,
+    "firstSeen": "2026-11-17T16:46:34.905Z",
+    "lastSeen": "2026-11-17T17:17:00.781Z"
+   },
+   "0xd9273f62b1c190175fbbde89b8fcbd828f2153a9": {
+    "name": null,
+    "twitter": null,
+    "tags": [],
+    "hits": 13,
+    "usd": 2987.6607217453293,
+    "firstSeen": "2026-11-17T16:56:43.537Z",
+    "lastSeen": "2026-11-24T04:00:11.007Z"
+   },
+   "0x1f811ba357960be83c278e160c5f7f83a8030dff": {
+    "name": null,
+    "twitter": null,
+    "tags": [],
+    "hits": 12,
+    "usd": 1109.889536966127,
+    "firstSeen": "2026-11-24T01:07:44.422Z",
+    "lastSeen": "2026-11-24T02:08:35.904Z"
+   },
+   "0x3b66a1c5c5658f7cd22620d4a699a7ad0d2f5018": {
+    "name": null,
+    "twitter": "znsabc25",
+    "tags": [
+     "gmgn_go",
+     "gmgn"
+    ],
+    "hits": 65,
+    "usd": 1168.4617285623963,
+    "firstSeen": "2026-11-24T01:07:44.422Z",
+    "lastSeen": "2026-11-24T03:09:27.878Z"
+   },
+   "0x199776730d88cfa1aa54e7f41df386b80ac150c5": {
+    "name": null,
+    "twitter": "pxj888",
+    "tags": [
+     "gmgn_go",
+     "kol",
+     "top_followed",
+     "gmgn"
+    ],
+    "hits": 312,
+    "usd": 23943.92748704547,
+    "firstSeen": "2026-11-24T01:07:44.422Z",
+    "lastSeen": "2026-11-24T05:01:02.760Z"
+   },
+   "0x1de9dd772681c605f704b82d99e7c576dc802423": {
+    "name": null,
+    "twitter": null,
+    "tags": [
+     "gmgn"
+    ],
+    "hits": 3,
+    "usd": 58.2545131049137,
+    "firstSeen": "2026-11-24T01:07:44.422Z",
+    "lastSeen": "2026-11-24T04:40:45.547Z"
+   },
+   "0x8ca9aac52f010f939103b460a962d01dbc40b3f4": {
+    "name": null,
+    "twitter": null,
+    "tags": [],
+    "hits": 14,
+    "usd": 6154.027168540941,
+    "firstSeen": "2026-11-24T01:07:44.422Z",
+    "lastSeen": "2026-11-24T02:28:53.457Z"
+   },
+   "0x51b2fd7b62c708350729a48495364f1fd367257a": {
+    "name": null,
+    "twitter": "0xzsaw1",
+    "tags": [
+     "axiom",
+     "fomo",
+     "gmgn_go",
+     "gmgn"
+    ],
+    "hits": 6,
+    "usd": 450.780663104067,
+    "firstSeen": "2026-11-24T01:07:44.422Z",
+    "lastSeen": "2026-11-24T05:01:02.760Z"
+   },
+   "0x13086564974b5f772f57aa9bf67af8e775a9022b": {
+    "name": null,
+    "twitter": null,
+    "tags": [],
+    "hits": 29,
+    "usd": 5410.473221757037,
+    "firstSeen": "2026-11-24T01:07:44.422Z",
+    "lastSeen": "2026-11-24T05:01:02.760Z"
+   },
+   "0x3831fe5ec6766b15667e4515e0b1f4070204f0bd": {
+    "name": null,
+    "twitter": "j17k_cripto",
+    "tags": [
+     "gmgn_go",
+     "gmgn"
+    ],
+    "hits": 4,
+    "usd": 570.1915449461562,
+    "firstSeen": "2026-11-24T01:07:44.422Z",
+    "lastSeen": "2026-11-24T01:38:10.192Z"
+   },
+   "0xffdbc291c2f4c0dd17233297a49ebdc233f8ef23": {
+    "name": null,
+    "twitter": null,
+    "tags": [],
+    "hits": 1,
+    "usd": 2647.0774596860347,
+    "firstSeen": "2026-11-24T01:07:44.422Z",
+    "lastSeen": "2026-11-24T01:07:44.422Z"
+   },
+   "0x3d5d860eda90c80acaa34996da4b5baea7b414c3": {
+    "name": null,
+    "twitter": null,
+    "tags": [
+     "fomo",
+     "gmgn"
+    ],
+    "hits": 14,
+    "usd": 1553.6846509254408,
+    "firstSeen": "2026-11-24T01:07:44.422Z",
+    "lastSeen": "2026-11-24T03:19:36.452Z"
+   },
+   "0xde038e8c19139b072acc93153da2e4ccee8c0578": {
+    "name": null,
+    "twitter": null,
+    "tags": [],
+    "hits": 6,
+    "usd": 878.9235067444648,
+    "firstSeen": "2026-11-24T01:07:44.422Z",
+    "lastSeen": "2026-11-24T04:40:45.547Z"
+   },
+   "0x3cb27446998f202d4650609ff839db787bb89e29": {
+    "name": null,
+    "twitter": null,
+    "tags": [
+     "axiom",
+     "gmgn"
+    ],
+    "hits": 3,
+    "usd": 10.78166281245086,
+    "firstSeen": "2026-11-24T01:07:44.422Z",
+    "lastSeen": "2026-11-24T01:07:44.422Z"
+   },
+   "0x416fd2d99f0c3f8c3f9d87030bb6712c87dbed6b": {
+    "name": null,
+    "twitter": null,
+    "tags": [
+     "arbitrager"
+    ],
+    "hits": 4,
+    "usd": 33.86595236730464,
+    "firstSeen": "2026-11-24T01:07:44.422Z",
+    "lastSeen": "2026-11-24T01:07:44.422Z"
+   },
+   "0x1ad30ecfb4b4916ea4df960d03721313586af8c6": {
+    "name": null,
+    "twitter": "Victo1159259",
+    "tags": [
+     "gmgn_go",
+     "gmgn"
+    ],
+    "hits": 1,
+    "usd": 57.296765145059766,
+    "firstSeen": "2026-11-24T01:07:44.422Z",
+    "lastSeen": "2026-11-24T01:07:44.422Z"
+   },
+   "0xeadfc1274b4313e769e4723bf9d673d99beb6e30": {
+    "name": null,
+    "twitter": null,
+    "tags": [
+     "gmgn_go",
+     "gmgn"
+    ],
+    "hits": 25,
+    "usd": 883.4672851334367,
+    "firstSeen": "2026-11-24T01:17:53.016Z",
+    "lastSeen": "2026-11-24T01:58:27.322Z"
+   },
+   "0x12c0f1760d470f5b9c1ecdd2055718b4871c74b1": {
+    "name": null,
+    "twitter": null,
+    "tags": [
+     "gmgn_go",
+     "gmgn",
+     "axiom"
+    ],
+    "hits": 12,
+    "usd": 65.53962076215969,
+    "firstSeen": "2026-11-24T01:17:53.016Z",
+    "lastSeen": "2026-11-24T01:48:18.740Z"
+   },
+   "0x260ac171499323201b781b14b7b2ea679db18339": {
+    "name": null,
+    "twitter": null,
+    "tags": [
+     "gmgn_go",
+     "gmgn"
+    ],
+    "hits": 9,
+    "usd": 325.7632861765103,
+    "firstSeen": "2026-11-24T01:17:53.016Z",
+    "lastSeen": "2026-11-24T03:09:27.878Z"
+   },
+   "0x4d73f3e453f089ee077e32a25fc169e2ecc0b3ab": {
+    "name": null,
+    "twitter": null,
+    "tags": [],
+    "hits": 3,
+    "usd": 635.1274424316258,
+    "firstSeen": "2026-11-24T01:17:53.016Z",
+    "lastSeen": "2026-11-24T01:38:10.192Z"
+   },
+   "0xd4f77b8ba2433dd6d1dd3983c2e5151e688fda00": {
+    "name": null,
+    "twitter": null,
+    "tags": [],
+    "hits": 5,
+    "usd": 793.8472891744507,
+    "firstSeen": "2026-11-24T01:28:01.604Z",
+    "lastSeen": "2026-11-24T02:08:35.904Z"
+   },
+   "0xee190b5beb2703a8087a02fab90bc9ce17b4ca76": {
+    "name": null,
+    "twitter": "RetirementAr",
+    "tags": [
+     "fomo",
+     "gmgn_go",
+     "gmgn"
+    ],
+    "hits": 18,
+    "usd": 3283.9406648564013,
+    "firstSeen": "2026-11-24T01:28:01.604Z",
+    "lastSeen": "2026-11-24T05:01:02.760Z"
+   },
+   "0xaa4e9e8f1e9c03e6de9f5f78680a0f8ae5908709": {
+    "name": null,
+    "twitter": "cz_binancein",
+    "tags": [
+     "fomo",
+     "gmgn_go",
+     "top_followed",
+     "gmgn"
+    ],
+    "hits": 8,
+    "usd": 600.5128695353272,
+    "firstSeen": "2026-11-24T01:28:01.604Z",
+    "lastSeen": "2026-11-24T04:30:36.900Z"
+   },
+   "0x4be3c60ca4bc907aa0baf260361fe09d87173813": {
+    "name": null,
+    "twitter": null,
+    "tags": [
+     "fomo",
+     "smart_degen",
+     "gmgn"
+    ],
+    "hits": 17,
+    "usd": 2264.3261155921973,
+    "firstSeen": "2026-11-24T01:28:01.604Z",
+    "lastSeen": "2026-11-24T04:00:11.007Z"
+   },
+   "0x55bcb84849bb0bbc9599318bcc22181b047e1433": {
+    "name": null,
+    "twitter": null,
+    "tags": [
+     "smart_degen"
+    ],
+    "hits": 41,
+    "usd": 3046.6288767069555,
+    "firstSeen": "2026-11-24T01:38:10.192Z",
+    "lastSeen": "2026-11-24T05:01:02.760Z"
+   },
+   "0x8b5203408f23e70c6ef72302fa682cc634a43d47": {
+    "name": null,
+    "twitter": null,
+    "tags": [],
+    "hits": 4,
+    "usd": 1084.2889904008755,
+    "firstSeen": "2026-11-24T01:48:18.740Z",
+    "lastSeen": "2026-11-24T02:18:44.624Z"
+   },
+   "0x92c18b468cc4fbfb08ddbd1896beb61c61a4f188": {
+    "name": null,
+    "twitter": null,
+    "tags": [
+     "gmgn_go",
+     "gmgn"
+    ],
+    "hits": 27,
+    "usd": 1916.77221104049,
+    "firstSeen": "2026-11-24T01:48:18.740Z",
+    "lastSeen": "2026-11-24T05:01:02.760Z"
+   },
+   "0x11e6c8bc912427fc258f3a726e703f9b7d824055": {
+    "name": null,
+    "twitter": null,
+    "tags": [],
+    "hits": 3,
+    "usd": 22.13915844939677,
+    "firstSeen": "2026-11-24T02:08:35.904Z",
+    "lastSeen": "2026-11-24T02:28:53.457Z"
+   },
+   "0xc9c3a84dc9ac316c1d65ec5afc7da259621b9115": {
+    "name": null,
+    "twitter": null,
+    "tags": [
+     "fomo",
+     "gmgn"
+    ],
+    "hits": 12,
+    "usd": 416.29896281025617,
+    "firstSeen": "2026-11-24T02:18:44.624Z",
+    "lastSeen": "2026-11-24T05:01:02.760Z"
+   },
+   "0x7ed766ac63fc95c9aada9b1c549ecb07d8e37a7c": {
+    "name": null,
+    "twitter": null,
+    "tags": [
+     "gmgn"
+    ],
+    "hits": 16,
+    "usd": 481.7838073200313,
+    "firstSeen": "2026-11-24T02:18:44.624Z",
+    "lastSeen": "2026-11-24T02:49:10.523Z"
+   },
+   "0x1ad8a638a1269cd2a4d2c9a31a14ef428f434e1c": {
+    "name": null,
+    "twitter": null,
+    "tags": [
+     "gmgn"
+    ],
+    "hits": 1,
+    "usd": 5.50267254075,
+    "firstSeen": "2026-11-24T02:39:01.963Z",
+    "lastSeen": "2026-11-24T02:39:01.963Z"
+   },
+   "0xc91063fd2fee0970c108dba2eb273524546c0a3e": {
+    "name": null,
+    "twitter": null,
+    "tags": [],
+    "hits": 4,
+    "usd": 19.83464906971354,
+    "firstSeen": "2026-11-24T02:39:01.963Z",
+    "lastSeen": "2026-11-24T02:49:10.523Z"
+   },
+   "0x42678cf15dbc2332dd6d4d3b0be32e7071f8f46f": {
+    "name": null,
+    "twitter": null,
+    "tags": [],
+    "hits": 3,
+    "usd": 529.4712071899129,
+    "firstSeen": "2026-11-24T02:39:01.963Z",
+    "lastSeen": "2026-11-24T04:00:11.007Z"
+   },
+   "0x7ff5e4250c65eb549aea7e7fd1d02dbc4c35c01a": {
+    "name": null,
+    "twitter": null,
+    "tags": [
+     "gmgn"
+    ],
+    "hits": 6,
+    "usd": 444.26558300242925,
+    "firstSeen": "2026-11-24T02:49:10.523Z",
+    "lastSeen": "2026-11-24T03:09:27.878Z"
+   },
+   "0x5f010d0aa83bad8c4e7d09c486e7a2c685411ea0": {
+    "name": null,
+    "twitter": null,
+    "tags": [
+     "gmgn"
+    ],
+    "hits": 6,
+    "usd": 388.63535554994553,
+    "firstSeen": "2026-11-24T02:49:10.523Z",
+    "lastSeen": "2026-11-24T03:09:27.878Z"
+   },
+   "0x0f84d2da979180394fbf9c4499febd0f602a6767": {
+    "name": null,
+    "twitter": "CupseyV",
+    "tags": [
+     "kol",
+     "fomo",
+     "gmgn_go",
+     "top_renamed",
+     "gmgn"
+    ],
+    "hits": 6,
+    "usd": 1033.9588049859028,
+    "firstSeen": "2026-11-24T02:49:10.523Z",
+    "lastSeen": "2026-11-24T02:59:19.076Z"
+   },
+   "0x926b631451983a79c543f47bb92dc71618e32d0e": {
+    "name": null,
+    "twitter": "pluvplub",
+    "tags": [
+     "gmgn_go",
+     "gmgn"
+    ],
+    "hits": 2,
+    "usd": 18.890892358383628,
+    "firstSeen": "2026-11-24T02:49:10.523Z",
+    "lastSeen": "2026-11-24T02:59:19.076Z"
+   },
+   "0x999978e04fd20ec289cc44eea6920769eb5e9999": {
+    "name": null,
+    "twitter": null,
+    "tags": [
+     "gmgn"
+    ],
+    "hits": 1,
+    "usd": 5.184949119110439,
+    "firstSeen": "2026-11-24T02:49:10.523Z",
+    "lastSeen": "2026-11-24T02:49:10.523Z"
+   },
+   "0x07283248aaf0daa99ed0e5d8c072c11d90dc6dc9": {
+    "name": null,
+    "twitter": null,
+    "tags": [
+     "fomo",
+     "gmgn"
+    ],
+    "hits": 9,
+    "usd": 490.2420604424078,
+    "firstSeen": "2026-11-24T02:59:19.076Z",
+    "lastSeen": "2026-11-24T03:29:45.025Z"
+   },
+   "0x08d87e0c977672f7f7cce615cd6636eb67445468": {
+    "name": null,
+    "twitter": null,
+    "tags": [
+     "fomo"
+    ],
+    "hits": 6,
+    "usd": 309.17842805314683,
+    "firstSeen": "2026-11-24T03:09:27.878Z",
+    "lastSeen": "2026-11-24T03:29:45.025Z"
+   },
+   "0x264cccc1466ebe65a44df3d157bc9b3abae047b0": {
+    "name": null,
+    "twitter": null,
+    "tags": [
+     "gmgn_go",
+     "gmgn"
+    ],
+    "hits": 6,
+    "usd": 2368.36553454272,
+    "firstSeen": "2026-11-24T03:09:27.878Z",
+    "lastSeen": "2026-11-24T05:01:02.760Z"
+   },
+   "0xac3cfcdbb70642ff9a978c5984de159ed19a3415": {
+    "name": null,
+    "twitter": null,
+    "tags": [
+     "fresh_wallet",
+     "smart_degen"
+    ],
+    "hits": 64,
+    "usd": 992.2022875239048,
+    "firstSeen": "2026-11-24T03:19:36.452Z",
+    "lastSeen": "2026-11-24T04:50:54.145Z"
+   },
+   "0xaf249a32cae6262e0ea5af6f5b302c835c029d08": {
+    "name": null,
+    "twitter": null,
+    "tags": [
+     "gmgn"
+    ],
+    "hits": 13,
+    "usd": 955.6526177774131,
+    "firstSeen": "2026-11-24T03:29:45.025Z",
+    "lastSeen": "2026-11-24T03:50:02.297Z"
+   },
+   "0xc694bc91de4b6397abfbabc9d1293c4ffc2f2863": {
+    "name": null,
+    "twitter": null,
+    "tags": [
+     "gmgn_go",
+     "top_followed",
+     "top_renamed",
+     "gmgn"
+    ],
+    "hits": 12,
+    "usd": 1610.1689078146815,
+    "firstSeen": "2026-11-24T03:29:45.025Z",
+    "lastSeen": "2026-11-24T03:50:02.297Z"
+   },
+   "0xf78201616d6ae8cd7a63be1930e6639ba67e109e": {
+    "name": null,
+    "twitter": null,
+    "tags": [
+     "fomo",
+     "gmgn"
+    ],
+    "hits": 4,
+    "usd": 437.60213349403966,
+    "firstSeen": "2026-11-24T03:39:53.681Z",
+    "lastSeen": "2026-11-24T03:50:02.297Z"
+   },
+   "0x8e6312070cb323915dfebacbdfb43efad8b2f81b": {
+    "name": null,
+    "twitter": null,
+    "tags": [
+     "gmgn"
+    ],
+    "hits": 32,
+    "usd": 2504.063937806015,
+    "firstSeen": "2026-11-24T03:50:02.297Z",
+    "lastSeen": "2026-11-24T05:01:02.760Z"
+   },
+   "0xd60819c2b8744dd9bcb70f26a37559292f1c5bff": {
+    "name": null,
+    "twitter": null,
+    "tags": [
+     "gmgn"
+    ],
+    "hits": 5,
+    "usd": 596.5439490367887,
+    "firstSeen": "2026-11-24T03:50:02.297Z",
+    "lastSeen": "2026-11-24T05:01:02.760Z"
+   },
+   "0x3b6c1b7cf63b0f8c2c3899150dd201cb63fabffd": {
+    "name": null,
+    "twitter": null,
+    "tags": [],
+    "hits": 2,
+    "usd": 228.57402060938057,
+    "firstSeen": "2026-11-24T03:50:02.297Z",
+    "lastSeen": "2026-11-24T04:00:11.007Z"
+   },
+   "0xd5aa559da15e87e3f478af14afcc08ef55acbf1e": {
+    "name": null,
+    "twitter": null,
+    "tags": [
+     "gmgn"
+    ],
+    "hits": 3,
+    "usd": 256.729370131424,
+    "firstSeen": "2026-11-24T04:40:45.547Z",
+    "lastSeen": "2026-11-24T04:50:54.145Z"
+   },
+   "0xc2d2af8fb150cbda21065e1914ddcfa959b23dcf": {
+    "name": null,
+    "twitter": "Crypto_Tristan3",
+    "tags": [
+     "gmgn_go",
+     "gmgn"
+    ],
+    "hits": 4,
+    "usd": 452.77516935403287,
+    "firstSeen": "2026-11-24T04:40:45.547Z",
+    "lastSeen": "2026-11-24T04:50:54.145Z"
+   },
+   "0xb58a450213952881766da6eaa4c88fdbad650d6a": {
+    "name": null,
+    "twitter": null,
+    "tags": [],
+    "hits": 2,
+    "usd": 136.61596142736585,
+    "firstSeen": "2026-11-24T04:50:54.145Z",
+    "lastSeen": "2026-11-24T05:01:02.760Z"
+   },
+   "0x1355375f10f4f44256fbef50c8bbefa75839d706": {
+    "name": null,
+    "twitter": "mrsmyc_crypt",
+    "tags": [
+     "fomo",
+     "gmgn_go",
+     "gmgn"
+    ],
+    "hits": 1,
+    "usd": 136.15527081952155,
+    "firstSeen": "2026-11-24T05:01:02.760Z",
+    "lastSeen": "2026-11-24T05:01:02.760Z"
+   },
+   "0x6477243b6b05ca9a84a89059d02383c5fd8096cd": {
+    "name": null,
+    "twitter": null,
+    "tags": [
+     "smart_degen",
+     "gmgn"
+    ],
+    "hits": 1,
+    "usd": 10.80644857867575,
+    "firstSeen": "2026-11-24T05:01:02.760Z",
+    "lastSeen": "2026-11-24T05:01:02.760Z"
+   }
+  },
+  "kol": {
+   "0xbf004bff64725914ee36d03b87d6965b0ced4903": {
+    "name": null,
+    "twitter": "aa_AFeng",
+    "tags": [
+     "kol",
+     "wash_trader",
+     "gmgn_go",
+     "top_followed",
+     "top_renamed",
+     "gmgn"
+    ],
+    "hits": 388,
+    "usd": 92971.65502196799,
+    "firstSeen": "2026-11-17T13:23:42.027Z",
+    "lastSeen": "2026-11-24T05:01:02.760Z"
+   },
+   "0xef395d6a8ef0fa4f2593ee3e10b9fd4df1fa9c2e": {
+    "name": null,
+    "twitter": "okmetom",
+    "tags": [
+     "gmgn_go",
+     "kol",
+     "gmgn"
+    ],
+    "hits": 96,
+    "usd": 9304.382928636101,
+    "firstSeen": "2026-11-17T13:23:42.027Z",
+    "lastSeen": "2026-11-24T05:01:02.760Z"
+   },
+   "0x550647e8faf10116f0367526080c1005809b4653": {
+    "name": null,
+    "twitter": "yesp999",
+    "tags": [
+     "kol",
+     "gmgn_go",
+     "top_followed",
+     "gmgn"
+    ],
+    "hits": 94,
+    "usd": 33325.31505200506,
+    "firstSeen": "2026-11-17T13:23:42.027Z",
+    "lastSeen": "2026-11-24T05:01:02.760Z"
+   },
+   "0x77e5efcf4d14f6136242dc2f5618d1854761deef": {
+    "name": null,
+    "twitter": "shenshou888",
+    "tags": [
+     "kol",
+     "wash_trader",
+     "gmgn_go",
+     "top_followed",
+     "gmgn"
+    ],
+    "hits": 41,
+    "usd": 3729.562426723143,
+    "firstSeen": "2026-11-17T13:23:42.027Z",
+    "lastSeen": "2026-11-17T17:17:00.781Z"
+   },
+   "0x0c1eadcaa8e668952514c61ad0a88350dacf43cd": {
+    "name": null,
+    "twitter": "Yizhimao_super",
+    "tags": [
+     "kol",
+     "gmgn_go",
+     "gmgn"
+    ],
+    "hits": 130,
+    "usd": 10159.175373238664,
+    "firstSeen": "2026-11-17T13:23:42.027Z",
+    "lastSeen": "2026-11-24T04:20:28.225Z"
+   },
+   "0xb226f97bc5b01978848dc440b40c70faea7c006e": {
+    "name": null,
+    "twitter": "sadd_asd77675",
+    "tags": [
+     "app_smart_money",
+     "kol",
+     "arbitrager",
+     "gmgn_go",
+     "top_followed",
+     "top_renamed",
+     "gmgn"
+    ],
+    "hits": 121,
+    "usd": 11465.406135683883,
+    "firstSeen": "2026-11-17T13:23:42.027Z",
+    "lastSeen": "2026-11-24T05:01:02.760Z"
+   },
+   "0x57825f68fc7b32eaaa1e90db1fd6cd997b5a4035": {
+    "name": null,
+    "twitter": "tiger_web3",
+    "tags": [
+     "kol",
+     "fomo",
+     "gmgn_go",
+     "gmgn"
+    ],
+    "hits": 110,
+    "usd": 7104.349188632028,
+    "firstSeen": "2026-11-17T13:23:42.027Z",
+    "lastSeen": "2026-11-24T01:07:44.422Z"
+   },
+   "0x94cf7ed19901eb7d487c779e6d1baa87157b2d01": {
+    "name": null,
+    "twitter": "888upupup",
+    "tags": [
+     "kol",
+     "wash_trader",
+     "gmgn_go",
+     "top_followed",
+     "top_renamed",
+     "gmgn"
+    ],
+    "hits": 162,
+    "usd": 7187.128684777623,
+    "firstSeen": "2026-11-17T13:23:42.027Z",
+    "lastSeen": "2026-11-24T05:01:02.760Z"
+   },
+   "0xffbd5a03e1e936bfae82c567f8b41e0a95296dcc": {
+    "name": null,
+    "twitter": "0xLuckHK",
+    "tags": [
+     "gmgn_go",
+     "kol",
+     "top_followed",
+     "gmgn"
+    ],
+    "hits": 116,
+    "usd": 21103.375780824343,
+    "firstSeen": "2026-11-17T13:23:42.027Z",
+    "lastSeen": "2026-11-24T05:01:02.760Z"
+   },
+   "0xf38ce55fe4e517e77e1056a54e64f22d43d88c3a": {
+    "name": null,
+    "twitter": "0xossalivan",
+    "tags": [
+     "kol",
+     "wash_trader",
+     "fomo",
+     "gmgn_go",
+     "top_followed",
+     "gmgn"
+    ],
+    "hits": 62,
+    "usd": 11117.630412137196,
+    "firstSeen": "2026-11-17T13:23:42.027Z",
+    "lastSeen": "2026-11-24T01:38:10.192Z"
+   },
+   "0xb1e65ccc2f5d68e447bf321ba9bfba35a94f5ad5": {
+    "name": null,
+    "twitter": "dong7da7",
+    "tags": [
+     "kol",
+     "gmgn_go",
+     "top_followed",
+     "top_renamed",
+     "gmgn"
+    ],
+    "hits": 18,
+    "usd": 2280.323943613498,
+    "firstSeen": "2026-11-17T13:23:42.027Z",
+    "lastSeen": "2026-11-17T15:15:16.803Z"
+   },
+   "0xc2c6acd377458010713e733e1b21dd6f670d091c": {
+    "name": null,
+    "twitter": "Ed_x0101",
+    "tags": [
+     "axiom",
+     "kol",
+     "gmgn_go",
+     "gmgn"
+    ],
+    "hits": 228,
+    "usd": 47340.217440118104,
+    "firstSeen": "2026-11-17T13:23:42.027Z",
+    "lastSeen": "2026-11-24T05:01:02.760Z"
+   },
+   "0xa1426c6f65fe804e05ce3c07a42412d735ef78bc": {
+    "name": null,
+    "twitter": "0xrap9",
+    "tags": [
+     "kol",
+     "wash_trader",
+     "fomo",
+     "gmgn_go",
+     "top_followed",
+     "top_renamed",
+     "gmgn"
+    ],
+    "hits": 133,
+    "usd": 6467.520524276662,
+    "firstSeen": "2026-11-17T13:23:42.027Z",
+    "lastSeen": "2026-11-17T17:17:00.781Z"
+   },
+   "0x00a5fa3008a180dc25f0399a5678d38642bcaeb6": {
+    "name": null,
+    "twitter": null,
+    "tags": [
+     "kol",
+     "gmgn"
+    ],
+    "hits": 23,
+    "usd": 546.1951475829801,
+    "firstSeen": "2026-11-17T13:23:42.027Z",
+    "lastSeen": "2026-11-17T15:05:08.086Z"
+   },
+   "0x0a2e3c168a20b2516c86943b089515f58c424552": {
+    "name": null,
+    "twitter": null,
+    "tags": [
+     "kol",
+     "gmgn"
+    ],
+    "hits": 26,
+    "usd": 634.1512223815776,
+    "firstSeen": "2026-11-17T13:23:42.027Z",
+    "lastSeen": "2026-11-17T15:15:16.803Z"
+   },
+   "0xa83b73f5644cde337b61da79589f10ea15548811": {
+    "name": null,
+    "twitter": "antpositions",
+    "tags": [
+     "app_smart_money",
+     "wash_trader",
+     "kol",
+     "axiom",
+     "gmgn_go",
+     "top_followed",
+     "top_renamed",
+     "gmgn"
+    ],
+    "hits": 272,
+    "usd": 60567.59616164371,
+    "firstSeen": "2026-11-17T13:23:42.027Z",
+    "lastSeen": "2026-11-24T05:01:02.760Z"
+   },
+   "0xd216cf8ee73da8438a3e57dc63703043cfb6e075": {
+    "name": null,
+    "twitter": "Web3shenqing",
+    "tags": [
+     "kol",
+     "wash_trader",
+     "gmgn_go",
+     "top_followed",
+     "top_renamed",
+     "gmgn"
+    ],
+    "hits": 153,
+    "usd": 23495.195478775153,
+    "firstSeen": "2026-11-17T13:23:42.027Z",
+    "lastSeen": "2026-11-24T05:01:02.760Z"
+   },
+   "0xcca4b4d75775f8942f2c98adfa15c4a57c9a912d": {
+    "name": null,
+    "twitter": "gemlaicai",
+    "tags": [
+     "gmgn_go",
+     "kol",
+     "gmgn"
+    ],
+    "hits": 7,
+    "usd": 137.3076982940246,
+    "firstSeen": "2026-11-17T13:23:42.027Z",
+    "lastSeen": "2026-11-17T15:15:16.803Z"
+   },
+   "0xe3577dd395e5adf2b0ffac3b2f0efa47c6bb77c3": {
+    "name": null,
+    "twitter": "boring616888",
+    "tags": [
+     "kol",
+     "gmgn_go",
+     "top_followed",
+     "gmgn"
+    ],
+    "hits": 59,
+    "usd": 6052.1969455287,
+    "firstSeen": "2026-11-17T13:23:42.027Z",
+    "lastSeen": "2026-11-17T16:36:26.257Z"
+   },
+   "0xb4e1e589f5a5cb7f4c5d3bb0179dd678e421fee9": {
+    "name": null,
+    "twitter": "CryptoKobe92",
+    "tags": [
+     "gmgn_go",
+     "kol",
+     "top_followed",
+     "gmgn"
+    ],
+    "hits": 101,
+    "usd": 4040.7810769215776,
+    "firstSeen": "2026-11-17T13:23:42.027Z",
+    "lastSeen": "2026-11-24T04:30:36.900Z"
+   },
+   "0xb2d1af0746c410e146272e804b1741f07f83b851": {
+    "name": null,
+    "twitter": "ZephyrTrading",
+    "tags": [
+     "kol",
+     "wash_trader",
+     "gmgn_go",
+     "top_followed",
+     "top_renamed",
+     "gmgn"
+    ],
+    "hits": 31,
+    "usd": 6099.095078100678,
+    "firstSeen": "2026-11-17T13:23:42.027Z",
+    "lastSeen": "2026-11-17T14:54:59.404Z"
+   },
+   "0xc5606cde16fb8c39cc68d1d97700883ae951ff56": {
+    "name": null,
+    "twitter": "0xAdamsCrypto",
+    "tags": [
+     "gmgn_go",
+     "kol",
+     "gmgn"
+    ],
+    "hits": 3,
+    "usd": 13.080143257390036,
+    "firstSeen": "2026-11-17T13:23:42.027Z",
+    "lastSeen": "2026-11-17T13:23:42.027Z"
+   },
+   "0x1dde452ba18505865deaa29b84be2191943579ab": {
+    "name": null,
+    "twitter": "EdisonZz798",
+    "tags": [
+     "kol",
+     "wash_trader",
+     "gmgn_go",
+     "gmgn"
+    ],
+    "hits": 215,
+    "usd": 15321.739350130856,
+    "firstSeen": "2026-11-17T13:33:50.636Z",
+    "lastSeen": "2026-11-24T05:01:02.760Z"
+   },
+   "0x7f282a3313bc8e375f2f0893a8518b4b00ed6e55": {
+    "name": null,
+    "twitter": "0xzhy",
+    "tags": [
+     "kol",
+     "wash_trader",
+     "gmgn_go",
+     "top_followed",
+     "gmgn"
+    ],
+    "hits": 171,
+    "usd": 81781.93770547479,
+    "firstSeen": "2026-11-17T13:33:50.636Z",
+    "lastSeen": "2026-11-17T17:17:00.781Z"
+   },
+   "0x5b2dda1f006a10bd894b308aaaf2309cbea1419f": {
+    "name": null,
+    "twitter": "0xXian",
+    "tags": [
+     "kol",
+     "fomo",
+     "gmgn_go",
+     "gmgn"
+    ],
+    "hits": 64,
+    "usd": 6630.573379795743,
+    "firstSeen": "2026-11-17T13:33:50.636Z",
+    "lastSeen": "2026-11-24T05:01:02.760Z"
+   },
+   "0x877af245c61289b24f0c619a4346cdbc68f1aaac": {
+    "name": null,
+    "twitter": "hzjxhcyy",
+    "tags": [
+     "kol",
+     "gmgn_go",
+     "wash_trader",
+     "top_followed",
+     "top_renamed",
+     "gmgn"
+    ],
+    "hits": 130,
+    "usd": 65240.637999908606,
+    "firstSeen": "2026-11-17T13:33:50.636Z",
+    "lastSeen": "2026-11-17T17:17:00.781Z"
+   },
+   "0xa05ec35f7d1eba823cff2ed26aeaed419683742f": {
+    "name": null,
+    "twitter": "0xyukaz",
+    "tags": [
+     "kol",
+     "gmgn_go",
+     "top_followed",
+     "top_renamed",
+     "gmgn"
+    ],
+    "hits": 5,
+    "usd": 1266.7171227437505,
+    "firstSeen": "2026-11-17T13:43:59.252Z",
+    "lastSeen": "2026-11-17T14:14:24.926Z"
+   },
+   "0xed0ffebb4342c814947c27c2e00df6fd18bf81b8": {
+    "name": null,
+    "twitter": "Ash_RS9",
+    "tags": [
+     "kol",
+     "gmgn_go",
+     "top_followed",
+     "gmgn"
+    ],
+    "hits": 57,
+    "usd": 4174.776883465654,
+    "firstSeen": "2026-11-17T13:54:07.845Z",
+    "lastSeen": "2026-11-24T03:09:27.878Z"
+   },
+   "0x739206ee25e427ffa2bb4a7e79031adf243f6ab3": {
+    "name": null,
+    "twitter": "CryptoPilot3226",
+    "tags": [
+     "kol",
+     "arbitrager",
+     "gmgn_go",
+     "gmgn"
+    ],
+    "hits": 4,
+    "usd": 47.392694069260926,
+    "firstSeen": "2026-11-17T13:54:07.845Z",
+    "lastSeen": "2026-11-17T14:04:16.392Z"
+   },
+   "0xf7a934528d38e2f2865a7cd30c335c6d115928b8": {
+    "name": null,
+    "twitter": "CCPiggy_",
+    "tags": [
+     "kol",
+     "gmgn_go",
+     "gmgn",
+     "top_followed",
+     "top_renamed"
+    ],
+    "hits": 92,
+    "usd": 5559.738969357022,
+    "firstSeen": "2026-11-17T13:54:07.845Z",
+    "lastSeen": "2026-11-24T05:01:02.760Z"
+   },
+   "0xcc291dcd83bd9f2600cca4d65ae3b724eaf4f5a9": {
+    "name": null,
+    "twitter": "CryptoCharming",
+    "tags": [
+     "gmgn_go",
+     "kol",
+     "top_followed",
+     "gmgn"
+    ],
+    "hits": 2,
+    "usd": 5853.406308749999,
+    "firstSeen": "2026-11-17T14:04:16.392Z",
+    "lastSeen": "2026-11-17T14:14:24.926Z"
+   },
+   "0x55fade80e573c4594b0dd73041297024f1f2ee95": {
+    "name": null,
+    "twitter": "0Xcaishen_2",
+    "tags": [
+     "kol",
+     "gmgn_go",
+     "gmgn"
+    ],
+    "hits": 10,
+    "usd": 315.8201367518625,
+    "firstSeen": "2026-11-17T14:04:16.392Z",
+    "lastSeen": "2026-11-24T01:58:27.322Z"
+   },
+   "0x00241901735b6fd9a8c7e2a0448ee09d01cd767e": {
+    "name": null,
+    "twitter": "s1mple_s1mple",
+    "tags": [
+     "kol",
+     "axiom",
+     "top_renamed",
+     "gmgn"
+    ],
+    "hits": 7,
+    "usd": 1201.6335290526706,
+    "firstSeen": "2026-11-17T14:14:24.926Z",
+    "lastSeen": "2026-11-17T14:34:42.184Z"
+   },
+   "0xddac928a240bdace3994c2cc0783d4e29a002127": {
+    "name": null,
+    "twitter": "oooooyoung11",
+    "tags": [
+     "kol",
+     "wash_trader",
+     "top_followed",
+     "top_renamed",
+     "gmgn"
+    ],
+    "hits": 65,
+    "usd": 7834.925315162429,
+    "firstSeen": "2026-11-17T14:14:24.926Z",
+    "lastSeen": "2026-11-24T04:50:54.145Z"
+   },
+   "0x7a2363a401b2340c7941dd2eeff0196a5078d2e6": {
+    "name": null,
+    "twitter": "HunterOnlyETH",
+    "tags": [
+     "app_smart_money",
+     "kol",
+     "wash_trader",
+     "fomo",
+     "gmgn_go",
+     "top_followed",
+     "top_renamed",
+     "gmgn"
+    ],
+    "hits": 36,
+    "usd": 8343.462908003881,
+    "firstSeen": "2026-11-17T14:14:24.926Z",
+    "lastSeen": "2026-11-17T17:17:00.781Z"
+   },
+   "0xb999da0ab2cb8fbf493d0ca73672924ad1d111e5": {
+    "name": null,
+    "twitter": "shanheBTC888",
+    "tags": [
+     "kol",
+     "gmgn_go",
+     "fomo",
+     "top_followed",
+     "gmgn"
+    ],
+    "hits": 28,
+    "usd": 697.1183756093182,
+    "firstSeen": "2026-11-17T14:24:33.567Z",
+    "lastSeen": "2026-11-17T15:55:51.231Z"
+   },
+   "0xc58686fedf9504576fc06199ebca62cee00750b3": {
+    "name": null,
+    "twitter": "sweet919268",
+    "tags": [
+     "kol",
+     "gmgn"
+    ],
+    "hits": 11,
+    "usd": 614.8066584641899,
+    "firstSeen": "2026-11-17T14:34:42.184Z",
+    "lastSeen": "2026-11-17T15:15:16.803Z"
+   },
+   "0x85f30a12840985eed55be14134b6ef0b34d38c2d": {
+    "name": null,
+    "twitter": "ArisDwiPradipta",
+    "tags": [
+     "kol",
+     "gmgn_go",
+     "gmgn"
+    ],
+    "hits": 6,
+    "usd": 704.4383769037825,
+    "firstSeen": "2026-11-17T14:44:50.747Z",
+    "lastSeen": "2026-11-17T14:54:59.404Z"
+   },
+   "0x20ff275ee89cbf0ece757d1691325b653dd4e756": {
+    "name": null,
+    "twitter": "YYzzy_diamond",
+    "tags": [
+     "fomo",
+     "kol",
+     "gmgn_go",
+     "gmgn",
+     "top_followed"
+    ],
+    "hits": 41,
+    "usd": 3020.8952098287705,
+    "firstSeen": "2026-11-17T14:44:50.747Z",
+    "lastSeen": "2026-11-24T02:08:35.904Z"
+   },
+   "0x2ce9d43d1cba6ae31d7f07bfe0098dfa2d833373": {
+    "name": null,
+    "twitter": "rob02643673_rob",
+    "tags": [
+     "kol",
+     "fomo",
+     "gmgn_go",
+     "top_followed",
+     "top_renamed",
+     "gmgn"
+    ],
+    "hits": 17,
+    "usd": 3801.3786035250405,
+    "firstSeen": "2026-11-17T14:44:50.747Z",
+    "lastSeen": "2026-11-17T15:55:51.231Z"
+   },
+   "0xa7d4ffc4eca3c71af150ce302560a9d04a1d2b9f": {
+    "name": null,
+    "twitter": "Mirro7777",
+    "tags": [
+     "app_smart_money",
+     "kol",
+     "wash_trader",
+     "gmgn_go",
+     "gmgn"
+    ],
+    "hits": 7,
+    "usd": 3271.773965916367,
+    "firstSeen": "2026-11-17T14:44:50.747Z",
+    "lastSeen": "2026-11-17T17:17:00.781Z"
+   },
+   "0xf8456bca2358a904d95b498f3b3c26ecaffb6553": {
+    "name": null,
+    "twitter": "izukki",
+    "tags": [
+     "kol",
+     "gmgn_go",
+     "gmgn"
+    ],
+    "hits": 129,
+    "usd": 13198.355354333333,
+    "firstSeen": "2026-11-17T15:05:08.086Z",
+    "lastSeen": "2026-11-24T03:50:02.297Z"
+   },
+   "0xef0e3689d96754d9532978671d9b5cdedd8d7cde": {
+    "name": null,
+    "twitter": "FenxinBuilder",
+    "tags": [
+     "kol",
+     "wash_trader",
+     "gmgn_go",
+     "gmgn"
+    ],
+    "hits": 2,
+    "usd": 32.038081391981024,
+    "firstSeen": "2026-11-17T15:05:08.086Z",
+    "lastSeen": "2026-11-17T15:15:16.803Z"
+   },
+   "0x7e8fb0392542812476d9f2d0d71c01d1fa0776c5": {
+    "name": null,
+    "twitter": "SuperL9",
+    "tags": [
+     "app_smart_money",
+     "kol",
+     "gmgn_go",
+     "fomo",
+     "gmgn"
+    ],
+    "hits": 13,
+    "usd": 2081.760937228639,
+    "firstSeen": "2026-11-17T15:25:25.361Z",
+    "lastSeen": "2026-11-17T16:06:00.081Z"
+   },
+   "0xdb3a65a512dee57cbf4d8c797fcbad290dcde953": {
+    "name": null,
+    "twitter": "gold_burger",
+    "tags": [
+     "kol",
+     "gmgn_go",
+     "gmgn"
+    ],
+    "hits": 4,
+    "usd": 139.14802024981037,
+    "firstSeen": "2026-11-17T15:25:25.361Z",
+    "lastSeen": "2026-11-17T15:55:51.231Z"
+   },
+   "0x9cd581ff7804f5f3caf35f55d3cf73fbf42f0072": {
+    "name": null,
+    "twitter": "xuxubaobao0819",
+    "tags": [
+     "kol",
+     "gmgn_go",
+     "gmgn"
+    ],
+    "hits": 12,
+    "usd": 44.70328499309776,
+    "firstSeen": "2026-11-17T15:45:42.537Z",
+    "lastSeen": "2026-11-17T16:16:09.047Z"
+   },
+   "0x7942262a7a5637e6eb0eec9b91b55ec232141f87": {
+    "name": null,
+    "twitter": "Lesliex886",
+    "tags": [
+     "arbitrager",
+     "wash_trader",
+     "fomo",
+     "gmgn_go",
+     "gmgn"
+    ],
+    "hits": 76,
+    "usd": 13968.983196629722,
+    "firstSeen": "2026-11-17T16:06:00.081Z",
+    "lastSeen": "2026-11-17T17:17:00.781Z"
+   },
+   "0x5e8343066704cea8f254b637b3e4fc9be6ab318a": {
+    "name": null,
+    "twitter": "gheezfn",
+    "tags": [
+     "kol",
+     "gmgn_go",
+     "top_followed",
+     "gmgn",
+     "axiom"
+    ],
+    "hits": 4,
+    "usd": 6686.679292327036,
+    "firstSeen": "2026-11-17T16:06:00.081Z",
+    "lastSeen": "2026-11-17T16:16:09.047Z"
+   },
+   "0xdd6f338b91f40e5a02c468b7cb49cccc569a3134": {
+    "name": null,
+    "twitter": "Stigman__",
+    "tags": [
+     "kol",
+     "fomo",
+     "gmgn_go",
+     "gmgn"
+    ],
+    "hits": 15,
+    "usd": 6533.354162298731,
+    "firstSeen": "2026-11-17T16:16:09.047Z",
+    "lastSeen": "2026-11-17T17:06:52.177Z"
+   },
+   "0x38d24d54fd78edb195f75dd4e2c85021590cc833": {
+    "name": null,
+    "twitter": "0xcrypto_max",
+    "tags": [
+     "fomo",
+     "gmgn_go",
+     "kol",
+     "gmgn"
+    ],
+    "hits": 42,
+    "usd": 2476.021470379146,
+    "firstSeen": "2026-11-17T16:16:09.047Z",
+    "lastSeen": "2026-11-24T02:59:19.076Z"
+   },
+   "0xdb7bdc871f95773853d2b0230d30179b980570b2": {
+    "name": null,
+    "twitter": "R99_999z",
+    "tags": [
+     "kol",
+     "gmgn_go",
+     "gmgn"
+    ],
+    "hits": 17,
+    "usd": 4753.45269548527,
+    "firstSeen": "2026-11-17T16:16:09.047Z",
+    "lastSeen": "2026-11-17T17:17:00.781Z"
+   },
+   "0x64b23c2987aca16b3d3c55ad6f694058783c72ea": {
+    "name": null,
+    "twitter": "CyptoVVV",
+    "tags": [
+     "app_smart_money",
+     "kol",
+     "wash_trader",
+     "gmgn_go",
+     "top_followed",
+     "top_renamed",
+     "gmgn"
+    ],
+    "hits": 6,
+    "usd": 3455.0876974268876,
+    "firstSeen": "2026-11-17T16:26:17.665Z",
+    "lastSeen": "2026-11-17T17:17:00.781Z"
+   },
+   "0x7f7cfb554704357395ed3a9fd6a7fdee4cd89457": {
+    "name": null,
+    "twitter": "michelMX65",
+    "tags": [
+     "kol",
+     "fomo",
+     "gmgn_go",
+     "gmgn"
+    ],
+    "hits": 7,
+    "usd": 173.34161895353748,
+    "firstSeen": "2026-11-17T16:26:17.665Z",
+    "lastSeen": "2026-11-17T17:17:00.781Z"
+   },
+   "0x54d209d9d224a615e0e5f0476644886897b75e45": {
+    "name": null,
+    "twitter": "yeon__",
+    "tags": [
+     "kol",
+     "gmgn_go",
+     "fomo",
+     "top_followed",
+     "top_renamed",
+     "gmgn"
+    ],
+    "hits": 7,
+    "usd": 9360.774315975072,
+    "firstSeen": "2026-11-17T16:26:17.665Z",
+    "lastSeen": "2026-11-17T17:17:00.781Z"
+   },
+   "0x629fe6d73d5ca48c1b5e4ef35bb7319080c4aba5": {
+    "name": null,
+    "twitter": "Huang2024",
+    "tags": [
+     "kol",
+     "gmgn_go",
+     "gmgn"
+    ],
+    "hits": 5,
+    "usd": 20.739396993282632,
+    "firstSeen": "2026-11-17T16:36:26.257Z",
+    "lastSeen": "2026-11-17T17:17:00.781Z"
+   },
+   "0x65ff911a8eb3a07cfeb7c8009af9b0f6158e7640": {
+    "name": null,
+    "twitter": "Real0xLiam",
+    "tags": [
+     "kol",
+     "gmgn_go",
+     "gmgn"
+    ],
+    "hits": 4,
+    "usd": 77.00919790659049,
+    "firstSeen": "2026-11-17T16:46:34.905Z",
+    "lastSeen": "2026-11-17T17:17:00.781Z"
+   },
+   "0xd9a9ad838b0c3409cfaa6f9a053a1c740f8ba038": {
+    "name": null,
+    "twitter": "Tradelixing",
+    "tags": [
+     "kol",
+     "arbitrager"
+    ],
+    "hits": 6,
+    "usd": 1109.9345216908005,
+    "firstSeen": "2026-11-17T17:06:52.177Z",
+    "lastSeen": "2026-11-24T03:50:02.297Z"
+   },
+   "0xfb4e4fa492217d8401aa9e893c78707b61923953": {
+    "name": null,
+    "twitter": "0xZhangCrypto1",
+    "tags": [
+     "wash_trader",
+     "kol",
+     "arbitrager",
+     "gmgn_go",
+     "gmgn"
+    ],
+    "hits": 162,
+    "usd": 16932.639759218928,
+    "firstSeen": "2026-11-17T17:17:00.781Z",
+    "lastSeen": "2026-11-24T05:01:02.760Z"
+   },
+   "0x3f1c0ea76342cc3427962452891f8de8649a301b": {
+    "name": null,
+    "twitter": "zachxbt",
+    "tags": [
+     "kol",
+     "fomo",
+     "top_followed",
+     "pumpfun"
+    ],
+    "hits": 45,
+    "usd": 6292.027066797039,
+    "firstSeen": "2026-11-24T01:07:44.422Z",
+    "lastSeen": "2026-11-24T05:01:02.760Z"
+   },
+   "0xe1e3252b8b2f9bf2a8335389ba8ee62e6ea29407": {
+    "name": null,
+    "twitter": "feibo03",
+    "tags": [
+     "kol",
+     "gmgn_go",
+     "top_followed",
+     "top_renamed",
+     "gmgn"
+    ],
+    "hits": 65,
+    "usd": 10357.262227726984,
+    "firstSeen": "2026-11-24T01:07:44.422Z",
+    "lastSeen": "2026-11-24T05:01:02.760Z"
+   },
+   "0x199776730d88cfa1aa54e7f41df386b80ac150c5": {
+    "name": null,
+    "twitter": "pxj888",
+    "tags": [
+     "gmgn_go",
+     "kol",
+     "top_followed",
+     "gmgn"
+    ],
+    "hits": 413,
+    "usd": 35141.744883318206,
+    "firstSeen": "2026-11-24T01:07:44.422Z",
+    "lastSeen": "2026-11-24T05:01:02.760Z"
+   },
+   "0xd3a71f80906876d063321ccb125f2f214993de17": {
+    "name": null,
+    "twitter": "czcz42049382444",
+    "tags": [
+     "kol",
+     "fomo",
+     "gmgn_go",
+     "gmgn"
+    ],
+    "hits": 13,
+    "usd": 1483.4672864370314,
+    "firstSeen": "2026-11-24T01:07:44.422Z",
+    "lastSeen": "2026-11-24T04:00:11.007Z"
+   },
+   "0x07cdaf0140c60a0c34681065abf49bb8d85b8cbe": {
+    "name": null,
+    "twitter": "ohzarke",
+    "tags": [
+     "app_smart_money",
+     "kol",
+     "axiom",
+     "gmgn_go",
+     "gmgn",
+     "top_followed",
+     "top_renamed"
+    ],
+    "hits": 2,
+    "usd": 150.12755248643748,
+    "firstSeen": "2026-11-24T01:07:44.422Z",
+    "lastSeen": "2026-11-24T01:07:44.422Z"
+   },
+   "0x63eca9be1346c32cc685fde9b5043f7c3459834c": {
+    "name": null,
+    "twitter": "Nobita_Chain",
+    "tags": [
+     "kol",
+     "fomo",
+     "gmgn_go",
+     "gmgn"
+    ],
+    "hits": 34,
+    "usd": 4077.1811960501072,
+    "firstSeen": "2026-11-24T01:48:18.740Z",
+    "lastSeen": "2026-11-24T04:40:45.547Z"
+   },
+   "0x53c60e312c7f3d9fc15c7c021c6348364f1bafd1": {
+    "name": null,
+    "twitter": "money_let7",
+    "tags": [
+     "kol",
+     "gmgn_go",
+     "gmgn"
+    ],
+    "hits": 20,
+    "usd": 734.283338668901,
+    "firstSeen": "2026-11-24T02:08:35.904Z",
+    "lastSeen": "2026-11-24T02:39:01.963Z"
+   },
+   "0x9897b49174dc565730ef1d116d80081574ccb3ec": {
+    "name": null,
+    "twitter": "Gs97z",
+    "tags": [
+     "kol",
+     "gmgn_go",
+     "gmgn",
+     "top_renamed",
+     "top_followed"
+    ],
+    "hits": 4,
+    "usd": 484.8849129089459,
+    "firstSeen": "2026-11-24T02:18:44.624Z",
+    "lastSeen": "2026-11-24T02:28:53.457Z"
+   },
+   "0x40e569e9b5458c89b4910f3ecfade0f650e92a40": {
+    "name": null,
+    "twitter": "277422149x",
+    "tags": [
+     "kol",
+     "gmgn_go",
+     "gmgn"
+    ],
+    "hits": 285,
+    "usd": 18246.065952232486,
+    "firstSeen": "2026-11-24T02:28:53.457Z",
+    "lastSeen": "2026-11-24T05:01:02.760Z"
+   },
+   "0x2e846962822c6b5510da214d0760409c7b2c2dc4": {
+    "name": null,
+    "twitter": "VIP8888883",
+    "tags": [
+     "kol",
+     "gmgn_go",
+     "gmgn"
+    ],
+    "hits": 2,
+    "usd": 10.617355287,
+    "firstSeen": "2026-11-24T02:39:01.963Z",
+    "lastSeen": "2026-11-24T02:49:10.523Z"
+   },
+   "0x0f84d2da979180394fbf9c4499febd0f602a6767": {
+    "name": null,
+    "twitter": "CupseyV",
+    "tags": [
+     "kol",
+     "fomo",
+     "gmgn_go",
+     "top_renamed",
+     "gmgn"
+    ],
+    "hits": 10,
+    "usd": 1729.5200372256445,
+    "firstSeen": "2026-11-24T02:49:10.523Z",
+    "lastSeen": "2026-11-24T03:09:27.878Z"
+   },
+   "0xb1808c03886fc1fa716cadd40024957dda219628": {
+    "name": null,
+    "twitter": "0xkuidian",
+    "tags": [
+     "kol",
+     "gmgn_go",
+     "gmgn",
+     "axiom"
+    ],
+    "hits": 16,
+    "usd": 1004.6575873493803,
+    "firstSeen": "2026-11-24T02:59:19.076Z",
+    "lastSeen": "2026-11-24T04:20:28.225Z"
+   },
+   "0xcb099f7d28dc611bde3b0f58e9194b621eeee8ed": {
+    "name": null,
+    "twitter": "ARICHCOO",
+    "tags": [
+     "kol",
+     "arbitrager",
+     "wash_trader",
+     "fomo",
+     "gmgn_go",
+     "gmgn"
+    ],
+    "hits": 2,
+    "usd": 35.65997736400109,
+    "firstSeen": "2026-11-24T03:50:02.297Z",
+    "lastSeen": "2026-11-24T04:00:11.007Z"
+   },
+   "0xd3abaa759af897122c876b87cf386f748cb213a8": {
+    "name": null,
+    "twitter": "teddi_speaks",
+    "tags": [
+     "kol",
+     "arbitrager"
+    ],
+    "hits": 3,
+    "usd": 146.619919440225,
+    "firstSeen": "2026-11-24T04:00:11.007Z",
+    "lastSeen": "2026-11-24T04:20:28.225Z"
+   },
+   "0x9db43bb875e10bad12cdf798b14f279e3775ddff": {
+    "name": null,
+    "twitter": "nineteen_888",
+    "tags": [
+     "kol",
+     "fomo",
+     "gmgn_go",
+     "gmgn"
+    ],
+    "hits": 7,
+    "usd": 691.9771809932488,
+    "firstSeen": "2026-11-24T04:00:11.007Z",
+    "lastSeen": "2026-11-24T05:01:02.760Z"
+   },
+   "0x04ced40ea4dfc03ffaf917db8d73ce116b18a857": {
+    "name": null,
+    "twitter": "Crypto77qi",
+    "tags": [
+     "kol",
+     "gmgn_go",
+     "gmgn"
+    ],
+    "hits": 4,
+    "usd": 37.25792154978205,
+    "firstSeen": "2026-11-24T04:00:11.007Z",
+    "lastSeen": "2026-11-24T04:10:19.609Z"
+   },
+   "0xd1d0675d425d33d429c1de0ac10a9b3b30b34168": {
+    "name": null,
+    "twitter": "greenhandwe",
+    "tags": [
+     "kol",
+     "arbitrager",
+     "gmgn"
+    ],
+    "hits": 2,
+    "usd": 19.26441825,
+    "firstSeen": "2026-11-24T04:00:11.007Z",
+    "lastSeen": "2026-11-24T04:10:19.609Z"
+   },
+   "0xda9f482ea717384af879597303e8b67968afcde2": {
+    "name": null,
+    "twitter": "_pogai_",
+    "tags": [
+     "kol",
+     "fomo",
+     "gmgn_go",
+     "gmgn"
+    ],
+    "hits": 4,
+    "usd": 395.76591287022023,
+    "firstSeen": "2026-11-24T04:10:19.609Z",
+    "lastSeen": "2026-11-24T04:40:45.547Z"
+   },
+   "0xe28601398a5448d1147e6e8b0e0c6d686f0d216d": {
+    "name": null,
+    "twitter": "NeoCallss",
+    "tags": [
+     "kol",
+     "arbitrager",
+     "gmgn_go",
+     "top_followed",
+     "top_renamed",
+     "gmgn"
+    ],
+    "hits": 6,
+    "usd": 399.0199172334654,
+    "firstSeen": "2026-11-24T04:20:28.225Z",
+    "lastSeen": "2026-11-24T04:30:36.900Z"
+   },
+   "0xa54a4fa7c944e716ff437e32d972004621b5134e": {
+    "name": null,
+    "twitter": "0x404page",
+    "tags": [
+     "kol",
+     "gmgn_go",
+     "gmgn"
+    ],
+    "hits": 5,
+    "usd": 318.1925772209371,
+    "firstSeen": "2026-11-24T04:30:36.900Z",
+    "lastSeen": "2026-11-24T04:40:45.547Z"
+   },
+   "0x2f5eb3f35df41a6bfbd17faaf0130b3d4228759e": {
+    "name": null,
+    "twitter": "Connoreo",
+    "tags": [
+     "kol",
+     "fomo",
+     "gmgn_go",
+     "axiom",
+     "gmgn"
+    ],
+    "hits": 2,
+    "usd": 785.0897802332619,
+    "firstSeen": "2026-11-24T04:40:45.547Z",
+    "lastSeen": "2026-11-24T04:50:54.145Z"
+   },
+   "0x609f2c912175f8cd4438c1882f291fa6a4b4c735": {
+    "name": null,
+    "twitter": "whashywash",
+    "tags": [
+     "kol",
+     "gmgn_go",
+     "gmgn"
+    ],
+    "hits": 3,
+    "usd": 1635.1081334631235,
+    "firstSeen": "2026-11-24T05:01:02.760Z",
+    "lastSeen": "2026-11-24T05:01:02.760Z"
+   }
+  }
+ }
+}

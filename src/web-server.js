@@ -2880,15 +2880,15 @@ class RicherJsWebServer {
       }
     });
 
-    // 🧠 聪明钱钱包名单（data/kol-study/smartmoney-accum.json——GMGN /v1/user/smartmoney
-    // 流快照 union 累积，scripts/gmgn-kol/tmp-smartmoney-accumulate.cjs 182 持续采集，
-    // 文件下载到本地即生效）：signals 页价格图聪明钱操作标记的数据源（famous 同款机制）。
+    // 🧠 聪明钱钱包名单（config/rosters/smartmoney-accum.json——GMGN /v1/user/smartmoney
+    // 流快照 union 累积，scripts/gmgn-kol/tmp-smartmoney-accumulate.cjs 182 持续采集；
+    // 2026-12-03 起随其他 roster 进 git）：signals 页价格图聪明钱操作标记的数据源（famous 同款机制）。
     // sources.kol 为对照流计数进 meta 不进名单（KOL 载体=famous roster，防止双语义）；
-    // 文件缺席=空名单 200（data 研究工件非必配，前端零标记 fail-open）；mtime 缓存
+    // 文件缺席=空名单 200（研究工件非必配，前端零标记 fail-open）；mtime 缓存
     // （累积器重跑/换文件重启不必）。
     this.app.get('/api/rosters/smart-money-wallets', (req, res) => {
       try {
-        const dataPath = path.resolve(__dirname, '..', 'data', 'kol-study', 'smartmoney-accum.json');
+        const dataPath = path.resolve(__dirname, '..', 'config', 'rosters', 'smartmoney-accum.json');
         if (!fs.existsSync(dataPath)) {
           return res.json({ success: true, data: { wallets: [], profiles: {}, meta: { reason: 'file_missing' } } });
         }

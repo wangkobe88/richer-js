@@ -381,7 +381,7 @@ const FACTOR_PARAM_DEFAULTS = {
     famousSellWinMs: 60000,      // recentFamousSellBnb 滑窗（释放臂「60s 内 famous 卖出
                                  //   合计 ≥0.2」的原料窗）
     // ── T183 聪明钱流两参数（smartHold 卖出过滤臂原料；名单=
-    //    data/kol-study/smartmoney-accum.json，见 loadSmartMoneyWallets）──
+    //    config/rosters/smartmoney-accum.json，见 loadSmartMoneyWallets）──
     smartBigBuyBnb: 0.02,        // sinceLastSmartBigBuySec 的聪明钱大买判定线（BNB）。
                                  //   刻意低于 famous（0.09）：GMGN smartmoney 流钱包单笔
                                  //   规模小于 KOL（立法案 0x2f17 唯一窗内命中 0.0494，
@@ -569,7 +569,7 @@ let _notoriousWallets = null;
 let _notoriousLoadPromise = null;
 // ── 聪明钱名单（T183 2026-11-18 bt-v150 0x2f17 案用户立法「卖出过滤除 famous 外
 // 也把聪明钱买入放进去」）──
-// 来源=data/kol-study/smartmoney-accum.json（GMGN /v1/user/smartmoney 流快照 union
+// 来源=config/rosters/smartmoney-accum.json（GMGN /v1/user/smartmoney 流快照 union
 // 累积，scripts/gmgn-kol/tmp-smartmoney-accumulate.cjs 182 持续采集；signals 页
 // 🧠聪明钱标记 /api/rosters/smart-money-wallets 同源单一真相）。sources.smartmoney
 // 键集（sources.kol 是对照流计数刻意不进——KOL 载体=famous roster 防双语义）。
@@ -1126,9 +1126,11 @@ class FourMemeFactorAggregator extends EventEmitter {
 
     /**
      * 聪明钱名单（T183 smartHold 卖出过滤臂原料）：读
-     * data/kol-study/smartmoney-accum.json 的 sources.smartmoney 键集（GMGN
-     * smartmoney 流快照 union 累积，182 持续采集）。幂等+在途去重（loadFamousCopyWallets
-     * 模板）。两处刻意语义：①文件缺失 → 不抛错解析为空 Set（data/ 研究工件非必配，
+     * config/rosters/smartmoney-accum.json 的 sources.smartmoney 键集（GMGN
+     * smartmoney 流快照 union 累积，182 持续采集；2026-12-03 起随其他 roster 进 git——
+     * 此前在 data/kol-study/ 不进 git 致本地/182 名单漂移，famousSmartHighBuyBnb 因子值
+     * 两机不一致）。幂等+在途去重（loadFamousCopyWallets
+     * 模板）。两处刻意语义：①文件缺失 → 不抛错解析为空 Set（研究工件非必配，
      * 实验机没有该文件=功能未启用——smartHold 恒放行 fail-open 不锁死卖出）；
      * ②schema 不符（parsed 非 object / sources.smartmoney 非 object）才抛错（调用方
      * fail-open warn）。名单为静态快照：进程启动加载一次，累积器更新须重启实验进程。
@@ -1139,7 +1141,7 @@ class FourMemeFactorAggregator extends EventEmitter {
         _smartMoneyLoadPromise = (async () => {
             const fs = require('fs');
             const path = require('path');
-            const dataPath = path.resolve(__dirname, '..', '..', 'data', 'kol-study', 'smartmoney-accum.json');
+            const dataPath = path.resolve(__dirname, '..', '..', 'config', 'rosters', 'smartmoney-accum.json');
             let parsed = null;
             try {
                 parsed = JSON.parse(fs.readFileSync(dataPath, 'utf8'));

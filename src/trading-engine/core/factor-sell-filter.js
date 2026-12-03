@@ -47,7 +47,7 @@
  *
  * 规则二 smartHold（T183 2026-11-18 用户立法「卖出信号过滤中，除了基于 famous，
  * 也把聪明钱的买入行为放进去，如果聪明钱也在买入，那么挡住卖出」；名单=
- * data/kol-study/smartmoney-accum.json GMGN smartmoney 流 union 累积——signals
+ * config/rosters/smartmoney-accum.json GMGN smartmoney 流 union 累积——signals
  * 页 🧠 标记同源单一真相，FA loadSmartMoneyWallets 装载）：
  *   拦截（拒绝卖出）= 管辖内 AND sinceLastSmartBigBuySec <= 180
  *                     AND recentSmartSellBnb < 0.4

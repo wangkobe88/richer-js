@@ -5,7 +5,8 @@
 //   两端点均只有最近 ~24min 流窗、无翻页（snapshot-kol-stream.cjs 已实测），
 //   全局名单只能靠持续快照 union 累积。本脚本按 --interval-min 周期快照，
 //   每个 maker 记 {name, twitter, tags, hits, usd, firstSeen, lastSeen}，
-//   幂等落盘 data/kol-study/smartmoney-accum.json（tmp+rename 原子写），
+//   幂等落盘 config/rosters/smartmoney-accum.json（tmp+rename 原子写；2026-12-03
+//   起随其他 roster 进 git——此前 data/kol-study/ 不进 git 致本地/182 名单漂移），
 //   到 --duration-min 自动退出。
 //
 // 用法（182）：setsid nohup node scripts/gmgn-kol/tmp-smartmoney-accumulate.cjs \
@@ -15,7 +16,7 @@ const path = require('path');
 const fs = require('fs');
 require('dotenv').config({ path: path.join(__dirname, '../../config/.env') });
 
-const OUT = path.join(__dirname, '../../data/kol-study/smartmoney-accum.json');
+const OUT = path.join(__dirname, '../../config/rosters/smartmoney-accum.json');
 const args = process.argv.slice(2);
 function argVal(k, dflt) { const i = args.indexOf(k); return i >= 0 && args[i + 1] ? Number(args[i + 1]) : dflt; }
 const INTERVAL_MIN = argVal('--interval-min', 10);
