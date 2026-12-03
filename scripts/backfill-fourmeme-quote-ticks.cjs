@@ -36,11 +36,12 @@ async function fetchDistinctTokens(db) {
     let lastId = 0;
     let scanned = 0;
     while (true) {
+        // 锚定无序形状（红线 11）：platform 等值 + id > 锚 + 无序 limit，不 ORDER BY id
+        // （低选择性 platform + ORDER BY id = planner 全段 sort 超时；无序走 id 主键索引天然升序）
         const { data, error } = await db.from('wss_price_ticks')
             .select('id, token_address')
             .eq('platform', 'fourmeme')
             .gt('id', lastId)
-            .order('id', { ascending: true })
             .limit(5000);
         if (error) throw new Error(`拉取 fourmeme token 失败: ${error.message}`);
         if (!data || data.length === 0) break;
