@@ -58,6 +58,27 @@ async function fetchDistinctTokens(db) {
     return tokens;
 }
 
+// 从指定实验的成交票枚举 token（「只补 3 窗有真实交易的票」：trades 表 distinct token）
+async function fetchTradedTokensFromExperiments(db, expIds) {
+    const tokens = new Set();
+    for (const expId of expIds) {
+        let lastId = 0;
+        while (true) {
+            const { data, error } = await db.from('trades')
+                .select('id, token_address')
+                .eq('experiment_id', expId)
+                .gt('id', lastId)
+                .order('id', { ascending: true })
+                .limit(5000);
+            if (error) throw new Error(`拉取成交 token 失败 ${expId}: ${error.message}`);
+            if (!data || data.length === 0) break;
+            for (const r of data) { tokens.add(String(r.token_address).toLowerCase()); lastId = r.id; }
+            if (data.length < 5000) break;
+        }
+    }
+    return tokens;
+}
+
 async function countTicks(db, token) {
     const { count, error } = await db.from('wss_price_ticks')
         .select('id', { count: 'exact', head: true })
@@ -119,6 +140,8 @@ async function backfillToken(db, token, quote, rate, bnbUsd) {
     const commit = process.argv.includes('--commit');
     const resumeIdx = process.argv.indexOf('--resume');
     const resumePath = resumeIdx !== -1 ? process.argv[resumeIdx + 1] : null;
+    const expsIdx = process.argv.indexOf('--experiments');
+    const exps = expsIdx !== -1 ? process.argv[expsIdx + 1].split(',').map(s => s.trim()).filter(Boolean) : null;
 
     const { dbManager } = require('../src/services/dbManager');
     const db = dbManager.getClient();
@@ -141,8 +164,12 @@ async function backfillToken(db, token, quote, rate, bnbUsd) {
         bnbUsd = collector._bnbUsd;
         console.log(`bnbUsd = ${bnbUsd}${bnbUsd <= 0 ? '（未就绪，price_usd 回填将跳过）' : ''}`);
 
-        const tokens = await fetchDistinctTokens(db);
-        console.log(`fourmeme distinct token 共 ${tokens.size} 个`);
+        const tokens = exps
+            ? await fetchTradedTokensFromExperiments(db, exps)
+            : await fetchDistinctTokens(db);
+        console.log(exps
+            ? `${exps.length} 个实验成交 token 共 ${tokens.size} 个（只补有真实交易的票）`
+            : `fourmeme distinct token 共 ${tokens.size} 个`);
 
         plan = [];
         skipped = [];
