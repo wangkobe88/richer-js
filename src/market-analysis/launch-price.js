@@ -31,7 +31,7 @@
  *
  * ## 接口语义
  * resolveLaunchPriceBnb(platform, quoteToken) → number|null：
- * - 'fourmeme' → 主流档常量（quote 盘概念不存在于 four.meme）
+ * - 'fourmeme' → 主流档常量（2026-12-03 起含 ERC20 quote 盘同主流档常量，quoteToken 不分流）
  * - 'flap' → 主力档常量（2026-11-09 起 quote 盘同常量，quoteToken 不再分流）
  * - 其余（gang/未知/null）→ null=调用方走旧口径（首可靠价）
  *

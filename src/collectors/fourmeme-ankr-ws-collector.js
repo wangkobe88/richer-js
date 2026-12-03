@@ -58,6 +58,33 @@ const WBNB_BSC = '0xbb4CdB9CBd36B01bD1cBaEBF2De08d9173bc095c';
 const USDT_BSC = '0x55d398326f99059fF775485246999027B3197955'; // BSC 上 18 decimals
 const ROUTER_ABI = ['function getAmountsOut(uint amountIn, address[] path) view returns (uint[] amounts)'];
 
+// ── four.meme ERC20 quote 盘换算（2026-12-03 44 BNCB→44 BNB 案）──
+// TokenManager2 支持 ERC20 quote 盘：quote=0x0 为 BNB 盘（事件 price/amount/cost 是 BNB），
+// quote=非零为 ERC20 quote 盘（事件 price/amount/cost 是 quote 币单位）。TokenCreate 事件
+// 不含 quote，盘型必须经 TokenManagerHelper3.getTokenInfo 按需查；quote 盘 tick 须 quote→BNB
+// 换算后再落库（对齐 flap collector 三级源 + 多跳源④，见 [[fourmeme-quote-pool-semantics]]）。
+const TOKEN_MANAGER_HELPER3 = '0xF251F83e40a78868FcfA3FA4599Dad6494E46034'; // live trader 同源
+const HELPER_GET_TOKEN_INFO_ABI = [
+    'function getTokenInfo(address token) view returns (uint256 version, address tokenManager, address quote, uint256 lastPrice, uint256 tradingFeeRate, uint256 minTradingFee, uint256 launchTime, uint256 offers, uint256 maxOffers, uint256 funds, uint256 maxFunds, bool liquidityAdded)',
+];
+const ZERO_ADDRESS = '0x0000000000000000000000000000000000000000';
+// PancakeSwap V2/V3 汇率源（复制自 flap collector，机制层同款；见 [[flap-usd-bnb-denomination]]）
+const PCS_V2_FACTORY = '0xcA143Ce32Fe78f1f7019d7d551a6402fC5350c73';
+const FACTORY_ABI = ['function getPair(address,address) view returns (address)'];
+const PAIR_ABI = [
+    'function getReserves() view returns (uint112,uint112,uint32)',
+    'function token0() view returns (address)',
+];
+const PCS_V3_FACTORY = '0x0BFbCF9fa4f9C56B0F40a671Ad40E0805A091865';
+const V3_FEE_TIERS = [100, 500, 2500, 10000];
+const V3_FACTORY_ABI = ['function getPool(address,address,uint24) view returns (address)'];
+const V3_POOL_ABI = [
+    'function slot0() view returns (uint160 sqrtPriceX96, int24 tick, uint16 observationIndex, uint16 observationCardinality, uint16 observationCardinalityNext, uint8 feeProtocol, bool unlocked)',
+    'function liquidity() view returns (uint128)',
+    'function token0() view returns (address)',
+];
+const ERC20_DECIMALS_ABI = ['function decimals() view returns (uint8)'];
+
 // logs 事件可能先于对应 newHeads 到达：未知块时间的 log 进 pending 队列，
 // 由后续 head 回填；超过 15s 仍无 head 的走 RPC eth_getBlockByNumber 兜底
 const PENDING_LOG_MAX_WAIT_MS = 15000;
@@ -154,6 +181,25 @@ class FourMemeAnkrWsCollector {
         this._bnbUsdTimer = null;
         this._routerContract = null;
 
+        // quote 盘换算状态（2026-12-03）：token → quote 币地址（quote=0x0 也缓存=BNB 盘终态；
+        // 永久缓存，quote 终态定终身）。查询/换算 provider 与 PCS 合约惰性建（_ensurePcsContracts）
+        this._tokenQuote = new Map();
+        this._tokenQuoteInflight = new Map(); // token → Promise（同 token 并发共享，注册序即完成序）
+        this._quoteRates = new Map();         // quote → {rate, fetchedAtMs, negative}
+        this._quoteRateInflight = new Map();  // quote → Promise（同 quote 的 tick 序列保序）
+        this._quoteDecimalsCache = new Map(); // quote → decimals
+        this._pcsProvider = null;
+        this._pcsFactoryContract = null;      // 惰性（首次换算时建）
+        this._pcsV3FactoryContract = null;    // 惰性（V2 miss 时 V3 fallback 用）
+        this._helperContract = null;          // 惰性（首次查 quote 时建）
+        this._pcsRouterContract = null;       // 惰性（多跳源④ quote→WBNB）
+        const qrCfg = this.config.quoteRate || {};
+        this._quoteRateTtlMs = qrCfg.ttlMs ?? 30000;
+        this._quoteRateStaleMaxMs = qrCfg.staleMaxMs ?? 300000;
+        this._quoteRateNegTtlMs = qrCfg.negTtlMs ?? 60000;
+        // V2 灰尘池防线（T111 同款）：WBNB 侧储备 < 该值（BNB）= 残池挂价不可信，降级 V3
+        this._v2MinWbnbReserve = qrCfg.v2MinWbnbReserve ?? 0.01;
+
         this._experimentId = null;
 
         this.stats = {
@@ -181,6 +227,11 @@ class FourMemeAnkrWsCollector {
             tickBufferHighWatermarkPeak: 0,
             tickBufferHighWatermarkAlerts: 0,
             bnbUsdUpdates: 0,
+            quoteTokenQueried: 0,      // getTokenInfo 成功查得盘型的 token 数（含 0x0=BNB 盘）
+            quoteTokenQueryFailed: 0,   // getTokenInfo eth_call 失败（RPC 故障，tick 跳过）
+            quoteConverted: 0,          // quote 盘 tick 成功换算成 BNB
+            quoteRateUnavailable: 0,    // 换算汇率不可得（三级源+多跳全 miss / 负缓存期内）
+            nonBnbQuoteSkipped: 0,      // 盘型未知或汇率不可得被跳过的 tick（宁漏不污染）
             reconnects: 0,
             routerEvents: 0,
             routerEventUsers: 0,
@@ -446,7 +497,9 @@ class FourMemeAnkrWsCollector {
             for (const item of this._pendingLogs) {
                 if (this._blockTimes.has(item.blockNumber)) {
                     this.stats.pendingLogsResolved++;
-                    this._processLog(item.logEntry, this._blockTimes.get(item.blockNumber));
+                    this._processLog(item.logEntry, this._blockTimes.get(item.blockNumber)).catch((err) => {
+                        this.logger.error('', 'FourMemeAnkrWsCollector', `pending log 回放处理异常: ${err.message}`);
+                    });
                 } else {
                     remain.push(item);
                 }
@@ -520,10 +573,13 @@ class FourMemeAnkrWsCollector {
             this._maybeFallbackPendingBlocks();
             return;
         }
-        this._processLog(logEntry, blockTimeSec);
+        this._processLog(logEntry, blockTimeSec).catch((err) => {
+            // _processLog 内部全 catch；此为防御层（async 换算段的 unhandled rejection 兜底）
+            this.logger.error('', 'FourMemeAnkrWsCollector', `log 处理异常: ${err.message}`);
+        });
     }
 
-    _processLog(logEntry, blockTimeSec) {
+    async _processLog(logEntry, blockTimeSec) {
         const eventName = TOPIC0_MAP.get(logEntry.topics[0]);
         if (!eventName) return;
         const data = logEntry.data || '0x';
@@ -554,9 +610,33 @@ class FourMemeAnkrWsCollector {
                 if (eventName === 'TokenPurchase') this.stats.purchaseDecoded++;
                 else this.stats.saleDecoded++;
 
-                const priceBnb = Number(ethers.formatEther(d[2]));
+                const token = lowerAddr(d[0]);
+                let priceBnb = Number(ethers.formatEther(d[2]));
                 const tokenAmount = Number(ethers.formatEther(d[3]));
-                const bnbAmount = Number(ethers.formatEther(d[4]));
+                let bnbAmount = Number(ethers.formatEther(d[4]));
+                let fundsBnb = Number(ethers.formatEther(d[7]));
+
+                // ERC20 quote 盘换算（2026-12-03 44 BNCB→44 BNB 案）：盘型未知（eth_call 失败）或
+                // 汇率不可得 → 跳过该 tick（宁漏不污染 price_bnb/bnb_amount 口径）
+                let quoteToken = null;
+                const quote = await this._getTokenQuote(token);
+                if (quote == null) {
+                    this.stats.nonBnbQuoteSkipped++;
+                    return;
+                }
+                if (quote !== ZERO_ADDRESS) {
+                    const conv = await this._getQuoteConversion(quote);
+                    if (!conv) {
+                        this.stats.quoteRateUnavailable++;
+                        this.stats.nonBnbQuoteSkipped++;
+                        return;
+                    }
+                    priceBnb *= conv.rate;
+                    bnbAmount *= conv.rate;
+                    fundsBnb *= conv.rate;
+                    quoteToken = quote;
+                    this.stats.quoteConverted++;
+                }
 
                 const tickKey = `${logEntry.transactionHash}-${parseInt(logEntry.logIndex, 16)}`;
                 if (this._processedTickKeys.has(tickKey)) {
@@ -570,14 +650,15 @@ class FourMemeAnkrWsCollector {
                 }
 
                 this._emitTick({
-                    token: lowerAddr(d[0]),
+                    token,
                     tradeType: eventName === 'TokenPurchase' ? 'buy' : 'sell',
                     trader: lowerAddr(d[1]),
                     priceBnb,
                     tokenAmount,
                     bnbAmount,
                     offers: Number(ethers.formatEther(d[6])),
-                    fundsBnb: Number(ethers.formatEther(d[7])),
+                    fundsBnb,
+                    quoteToken,
                     blockNumber,
                     blockTimeMs,
                     txHash: logEntry.transactionHash,
@@ -590,14 +671,33 @@ class FourMemeAnkrWsCollector {
                 const d = ethers.AbiCoder.defaultAbiCoder().decode(LIQ_ADDED_DATA_TYPES, data);
                 this.stats.liquidityAdded++;
                 // ⚠ Phase 0 未观察到样本，签名来自官方文档；上线后自然验证
+                // ERC20 quote 盘毕业：funds（d[3]）是 quote 币金额，换算成 BNB；不可得 → null（诚实语义）
+                const gradToken = lowerAddr(d[0]);
+                const quote = lowerAddr(d[2]); // 事件自带 quote（address(0)=BNB 计价）
+                let fundsBnb = Number(ethers.formatEther(d[3]));
+                let quoteToken = null;
+                if (quote !== ZERO_ADDRESS) {
+                    quoteToken = quote;
+                    const conv = await this._getQuoteConversion(quote);
+                    if (conv) {
+                        fundsBnb *= conv.rate;
+                        this.stats.quoteConverted++;
+                    } else {
+                        fundsBnb = null;
+                        this.stats.quoteRateUnavailable++;
+                    }
+                }
+                const fundsDesc = fundsBnb != null
+                    ? `${fundsBnb.toFixed(6)} BNB`
+                    : `${ethers.formatEther(d[3])} ${quoteToken}(未换算)`;
                 this.logger.info('', 'FourMemeAnkrWsCollector',
-                    `毕业事件: token=${lowerAddr(d[0])} funds=${ethers.formatEther(d[3])} BNB tx=${logEntry.transactionHash}`);
+                    `毕业事件: token=${gradToken} funds=${fundsDesc} tx=${logEntry.transactionHash}`);
                 if (this._callbacks.onGraduation) {
                     this._callbacks.onGraduation({
-                        token: lowerAddr(d[0]),
+                        token: gradToken,
                         offers: Number(ethers.formatEther(d[1])),
-                        quote: lowerAddr(d[2]), // address(0) 表示 BNB 计价
-                        fundsBnb: Number(ethers.formatEther(d[3])),
+                        quote,
+                        fundsBnb,
                         blockNumber,
                         blockTimeMs,
                         txHash: logEntry.transactionHash,
@@ -713,6 +813,7 @@ class FourMemeAnkrWsCollector {
             block_time: new Date(decoded.blockTimeMs).toISOString(),
             received_at: new Date(receivedAt).toISOString(),
             platform: 'fourmeme',
+            quote_token: decoded.quoteToken ?? null,
         };
         if (this._senderResolver) {
             // 两阶段喂食（2026-10-14 鸡蛋案）：价格段 WSS 到达即喂（零回查依赖——fire 价/
@@ -772,6 +873,7 @@ class FourMemeAnkrWsCollector {
             timestamp: decoded.blockTimeMs,
             tx_hash: decoded.txHash,
             log_index: decoded.logIndex,
+            quote_token: decoded.quoteToken || null,
         }, opts);
         // FA 离群价判定回写落表行（行入 buffer 前定值 → INSERT 携带最终 flag）
         if (faResult && faResult.priceOutlier) {
@@ -802,6 +904,7 @@ class FourMemeAnkrWsCollector {
             timestamp: decoded.blockTimeMs,
             tx_hash: decoded.txHash,
             log_index: decoded.logIndex,
+            quote_token: decoded.quoteToken || null,
             price_accepted: priceFa ? priceFa.priceAccepted === true : false,
         });
     }
@@ -1015,6 +1118,219 @@ class FourMemeAnkrWsCollector {
         } catch (err) {
             this.logger.warn('', 'FourMemeAnkrWsCollector', `BNB/USD 获取失败(沿用缓存 ${this._bnbUsd}): ${err.message}`);
         }
+    }
+
+    // ═══════════════ ERC20 quote 盘换算 ═══════════════
+
+    /** V2 池 WBNB 侧储备（wei）是否低于灰尘门槛（minBnb 单位 BNB）。纯函数，单测锁边界（flap 同款）。 */
+    static isDustV2WbnbReserve(wbnbReserveWei, minBnb = 0.01) {
+        const minWei = BigInt(Math.round(Number(minBnb) * 1e18));
+        return BigInt(wbnbReserveWei) < minWei;
+    }
+
+    /** 惰性创建换算用 provider + V2/V3 factory + helper + router（单测打桩点） */
+    _ensurePcsContracts() {
+        if (this._pcsProvider) return;
+        const { BlockchainConfig } = require('../utils/BlockchainConfig');
+        const rpcUrl = BlockchainConfig.CHAIN_CONFIGS.bsc.network.rpcUrl;
+        this._pcsProvider = new ethers.JsonRpcProvider(rpcUrl);
+        this._pcsFactoryContract = new ethers.Contract(PCS_V2_FACTORY, FACTORY_ABI, this._pcsProvider);
+        this._pcsV3FactoryContract = new ethers.Contract(PCS_V3_FACTORY, V3_FACTORY_ABI, this._pcsProvider);
+        this._helperContract = new ethers.Contract(TOKEN_MANAGER_HELPER3, HELPER_GET_TOKEN_INFO_ABI, this._pcsProvider);
+        this._pcsRouterContract = new ethers.Contract(PANCAKE_V2_ROUTER, ROUTER_ABI, this._pcsProvider);
+    }
+
+    /**
+     * 查 token 盘型（惰性首笔查 + 永久缓存 + inflight 去重）。
+     * @returns {Promise<string|null>} quote 币地址（0x0=BNB 盘）；null=eth_call 失败（RPC 故障，
+     *          调用方跳过该 tick 宁漏不污染；不缓存失败，下笔 tick 重试）
+     */
+    async _getTokenQuote(token) {
+        const cached = this._tokenQuote.get(token);
+        if (cached !== undefined) return cached;
+        const inflight = this._tokenQuoteInflight.get(token);
+        if (inflight) return inflight;
+
+        const p = (async () => {
+            try {
+                this._ensurePcsContracts();
+                const info = await this._helperContract.getTokenInfo(token);
+                const quote = lowerAddr(info.quote); // 第 3 字段（getTokenInfo 13 元组）
+                this._tokenQuote.set(token, quote);
+                this.stats.quoteTokenQueried++;
+                return quote;
+            } catch (err) {
+                this.stats.quoteTokenQueryFailed++;
+                this.logger.warn('', 'FourMemeAnkrWsCollector',
+                    `盘型查询失败(tick 将跳过): token=${token} ${err.message}`);
+                return null;
+            }
+        })();
+
+        this._tokenQuoteInflight.set(token, p);
+        try {
+            return await p;
+        } finally {
+            this._tokenQuoteInflight.delete(token);
+        }
+    }
+
+    /**
+     * 取 quote→BNB 汇率（TTL 缓存 + stale-while-revalidate + 负缓存 + inflight 去重；flap 同款）。
+     * @returns {Promise<{rate:number}|null>} null=无池/无储备/负缓存期内（调用方跳过该 tick）
+     */
+    async _getQuoteConversion(quote) {
+        const now = Date.now();
+        const cached = this._quoteRates.get(quote);
+        if (cached) {
+            const age = now - cached.fetchedAtMs;
+            if (cached.negative) {
+                if (age < this._quoteRateNegTtlMs) return null;
+            } else if (age < this._quoteRateTtlMs) {
+                return { rate: cached.rate };
+            } else if (age < this._quoteRateStaleMaxMs) {
+                this._refreshQuoteRate(quote).catch(() => {});
+                return { rate: cached.rate };
+            }
+        }
+        return this._refreshQuoteRate(quote);
+    }
+
+    /**
+     * 刷新汇率（inflight 去重；同 quote 并发共享同一 Promise——注册序即完成序，
+     * 同 token 的 tick 序列在换算点保序）。内部全 catch 绝不 reject。
+     */
+    async _refreshQuoteRate(quote) {
+        const inflight = this._quoteRateInflight.get(quote);
+        if (inflight) return inflight;
+
+        const p = (async () => {
+            try {
+                const rate = await this._fetchQuoteRateFromRpc(quote);
+                this._quoteRates.set(quote, { rate, fetchedAtMs: Date.now(), negative: rate == null });
+                return rate == null ? null : { rate };
+            } catch (err) {
+                this.logger.warn('', 'FourMemeAnkrWsCollector',
+                    `quote 汇率获取失败(负缓存${Math.round(this._quoteRateNegTtlMs / 1000)}s): quote=${quote} ${err.message}`);
+                this._quoteRates.set(quote, { rate: null, fetchedAtMs: Date.now(), negative: true });
+                return null;
+            }
+        })();
+
+        this._quoteRateInflight.set(quote, p);
+        try {
+            return await p;
+        } finally {
+            this._quoteRateInflight.delete(quote);
+        }
+    }
+
+    /**
+     * 链上汇率三级源 + 多跳源④（复制自 flap，加源④）：
+     * ① PancakeSwap V2 quote/WBNB getPair → getReserves（灰尘池降级）
+     * ② V3 quote/WBNB 各 fee 档 → liquidity>0 中最深池 slot0
+     * ③ V3 quote/USDT 各 fee 档（同上门槛）→ USDT 价 ÷ bnbUsd → BNB 价
+     * ④ PCS V2 Router getAmountsOut(1 quote → WBNB)（覆盖 BNCB 等无直连池的 quote 币）
+     * rate = 1 quote 值多少 BNB；全 miss → null。
+     */
+    async _fetchQuoteRateFromRpc(quote) {
+        if (quote === WBNB_BSC) return 1; // WBNB 计价盘等价 BNB（防御；four.meme BNB 盘实际用 0x0）
+        this._ensurePcsContracts();
+        const rateV2 = await this._fetchQuoteRateV2(quote);
+        if (rateV2 != null) return rateV2;
+        const rateV3Wbnb = await this._fetchQuoteRateV3(quote, WBNB_BSC);
+        if (rateV3Wbnb != null) return rateV3Wbnb;
+        const bnbUsd = this._bnbUsd;
+        if (bnbUsd > 0) {
+            const usdtPerQuote = await this._fetchQuoteRateV3(quote, USDT_BSC);
+            if (usdtPerQuote != null) return usdtPerQuote / bnbUsd;
+        }
+        const rateMultiHop = await this._fetchQuoteRateMultiHop(quote);
+        if (rateMultiHop != null) return rateMultiHop;
+        return null;
+    }
+
+    /**
+     * 源①：PancakeSwap V2 quote/WBNB 池 reserves。
+     * rate = WBNB 储备 / quote 储备（各自按 decimals 归一）。无池/储备 0/灰尘池 → null。
+     */
+    async _fetchQuoteRateV2(quote) {
+        const pair = await this._pcsFactoryContract.getPair(quote, WBNB_BSC);
+        if (!pair || pair === ethers.ZeroAddress) return null;
+        const pairContract = new ethers.Contract(pair, PAIR_ABI, this._pcsProvider);
+        const [reserves, token0] = await Promise.all([pairContract.getReserves(), pairContract.token0()]);
+        const [reserve0, reserve1] = reserves;
+        if (reserve0 === 0n || reserve1 === 0n) return null;
+        const quoteIsToken0 = lowerAddr(token0) === quote;
+        const wbnbReserve = quoteIsToken0 ? reserve1 : reserve0;
+        if (FourMemeAnkrWsCollector.isDustV2WbnbReserve(wbnbReserve, this._v2MinWbnbReserve)) {
+            this.logger.debug('', 'FourMemeAnkrWsCollector',
+                `V2 pair WBNB 储备过小（灰尘池降级 V3）: quote=${quote} wbnbReserve=${ethers.formatEther(wbnbReserve)}`);
+            return null;
+        }
+        const decimals = await this._quoteDecimalsOf(quote);
+        const decExp = 10n ** BigInt(decimals);
+        const rate = quoteIsToken0
+            ? Number(reserve1 * decExp) / Number(reserve0 * 10n ** 18n)
+            : Number(reserve0 * decExp) / Number(reserve1 * 10n ** 18n);
+        return rate > 0 ? rate : null;
+    }
+
+    /**
+     * 源②③：PancakeSwap V3 quote/other（WBNB 或 USDT）各 fee 档。
+     * liquidity>0 的池中取 liquidity 最大者，slot0 sqrtPriceX96 换算 other-per-quote。
+     */
+    async _fetchQuoteRateV3(quote, other) {
+        const candidates = [];
+        for (const fee of V3_FEE_TIERS) {
+            const pool = await this._pcsV3FactoryContract.getPool(quote, other, fee);
+            if (!pool || pool === ethers.ZeroAddress) continue;
+            const poolContract = new ethers.Contract(pool, V3_POOL_ABI, this._pcsProvider);
+            const liq = await poolContract.liquidity();
+            if (liq > 0n) candidates.push({ pool, fee, liq, poolContract });
+        }
+        if (candidates.length === 0) return null;
+        candidates.sort((a, b) => (b.liq > a.liq ? 1 : b.liq < a.liq ? -1 : 0));
+        const best = candidates[0];
+        const [slot0, token0] = await Promise.all([best.poolContract.slot0(), best.poolContract.token0()]);
+        const sqrtP = slot0.sqrtPriceX96;
+        if (!sqrtP || sqrtP <= 0n) return null;
+        const raw = Math.pow(Number(sqrtP) / Math.pow(2, 96), 2);
+        const decimals = await this._quoteDecimalsOf(quote);
+        const otherDecimals = 18; // WBNB 恒 18；BSC USDT(0x55d3…) 也是 18
+        let otherPerQuote;
+        if (lowerAddr(token0) === quote) {
+            otherPerQuote = raw * Math.pow(10, decimals - otherDecimals);
+        } else {
+            otherPerQuote = 1 / (raw * Math.pow(10, otherDecimals - decimals));
+        }
+        if (!(otherPerQuote > 0)) return null;
+        return otherPerQuote;
+    }
+
+    /** 源④：PCS V2 Router getAmountsOut 多跳（quote→WBNB），覆盖无直连池的 quote 币（如 BNCB）。 */
+    async _fetchQuoteRateMultiHop(quote) {
+        try {
+            const quoteDecimals = await this._quoteDecimalsOf(quote);
+            const oneQuote = 10n ** BigInt(quoteDecimals);
+            const amounts = await this._pcsRouterContract.getAmountsOut(oneQuote, [quote, WBNB_BSC]);
+            if (!amounts || amounts.length < 2) return null;
+            const wbnbOut = Number(ethers.formatEther(amounts[amounts.length - 1])); // WBNB 18 decimals
+            return wbnbOut > 0 ? wbnbOut : null;
+        } catch (err) {
+            // PancakeRouter getAmountsOut 对无 pair 路径 revert → 视为无路径（null，全 miss 下次重试）
+            return null;
+        }
+    }
+
+    /** quote 币 decimals（缓存；provider 由 _ensurePcsContracts 先行创建） */
+    async _quoteDecimalsOf(quote) {
+        let dec = this._quoteDecimalsCache.get(quote);
+        if (dec !== undefined) return dec;
+        const erc20 = new ethers.Contract(quote, ERC20_DECIMALS_ABI, this._pcsProvider);
+        dec = Number(await erc20.decimals());
+        this._quoteDecimalsCache.set(quote, dec);
+        return dec;
     }
 
     // ═══════════════ 心跳与重连 ═══════════════

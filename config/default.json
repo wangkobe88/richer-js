@@ -106,6 +106,12 @@
     "pruneMaxAgeMs": 1800000,
     "portfolioSnapshotIntervalMs": 30000,
     "minTickBnb": 0.001,
+    "quoteRate": {
+      "ttlMs": 30000,
+      "staleMaxMs": 300000,
+      "negTtlMs": 60000,
+      "v2MinWbnbReserve": 0.01
+    },
     "factorParams": {
       "minPriceUpdateBnb": 0.002,
       "firstBlockWindowMs": 3000,
