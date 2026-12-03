@@ -780,6 +780,8 @@ function scenarioFactorKeys(FA, baselineKeys) {
         'riseLegSec', 'surgeStartSec', 'riseLegAmplPct', 'riseConcentrationPct', 'launchPullbackN',
         // T299 块级上涨腿两键（2026-12-03 用户「单块=一笔，块内卖出不影响腿」）
         'blockRiseLegSec', 'flexibleRiseLegSec',
+        // PT131 从最低价块到买点前最高价块的块跨度（T299 续：破发后一秒爆拉票跨度小、慢涨票跨度大）
+        'minMaxBlockSpan',
         'launchMaxPullbackPct', 'riseLegStartVsFirstPct', 'swingDirSwitchN',
         'actTradersPerBnb', 'actNewTradersRatio', 'actAvgTradeBnb',
         // 2026-11-28 存量补登 16 键（历轮落键时未同步本白名单，T245 落键时一并

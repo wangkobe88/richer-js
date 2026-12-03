@@ -4558,9 +4558,17 @@ class FourMemeFactorAggregator extends EventEmitter {
      */
     _blockRiseLegFactors(state, now) {
         const chain = state._tradedBlockPrices;
-        const out = { blockRiseLegSec: null, flexibleRiseLegSec: null };
+        const out = { blockRiseLegSec: null, flexibleRiseLegSec: null, minMaxBlockSpan: null };
         if (!Array.isArray(chain) || chain.length < 2 || typeof now !== 'number' || !Number.isFinite(now)) return out;
         const last = chain[chain.length - 1];
+        // minMaxBlockSpan = 有交易块链里「最低价块 ↔ 最高价块」的块跨度（含两端）。
+        //   慢涨票=底早峰晚、跨度大；破发后一秒爆拉票=底峰相邻、跨度小（T299 续 PT131）。
+        let minIdx = 0, maxIdx = 0;
+        for (let i = 1; i < chain.length; i++) {
+            if (chain[i].price < chain[minIdx].price) minIdx = i;
+            if (chain[i].price > chain[maxIdx].price) maxIdx = i;
+        }
+        out.minMaxBlockSpan = Math.abs(maxIdx - minIdx) + 1;
         // 严格块级上涨腿：末块起往回连续「price>=前一块」的块对数（末块即跌 → 0 腿刚断=有证据零值）
         let strictSteps = 0;
         for (let i = chain.length - 1; i >= 1; i--) {
@@ -6521,6 +6529,8 @@ class FourMemeFactorAggregator extends EventEmitter {
             //    口径/null 语义见 _blockRiseLegFactors）──
             blockRiseLegSec: blockRiseLeg.blockRiseLegSec,
             flexibleRiseLegSec: blockRiseLeg.flexibleRiseLegSec,
+            // ── PT131 从最低价块到最高价块的块跨度（破发后一秒爆拉票跨度小；慢涨票跨度大）──
+            minMaxBlockSpan: blockRiseLeg.minMaxBlockSpan,
             fallLegSec: trendCog.fallLegSec,
             fallLegDepthPct: trendCog.fallLegDepthPct,
             // T277 买入后有效腿两键（止损 A/B/F 腿与第六门/T257b 豁免判据现行键——「买入点位
