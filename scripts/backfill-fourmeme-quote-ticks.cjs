@@ -58,26 +58,39 @@ async function fetchDistinctTokens(db) {
     return tokens;
 }
 
-// 从指定实验的成交票枚举 token（「只补 3 窗有真实交易的票」：trades 表 distinct token）
-async function fetchTradedTokensFromExperiments(db, expIds) {
+// 从指定实验的 experiment_tokens 枚举「有 fourmeme tick」的 token（3 窗 token 宇宙，
+// 只补有真实交易的票；无 tick 的 token 跳过不查 quote）
+async function fetchTokensFromExperiments(db, expIds) {
     const tokens = new Set();
     for (const expId of expIds) {
         let from = 0;
         const PAGE = 5000;
         while (true) {
-            // trades.id 是 uuid（不能用 gt(id) keyset）；成交票量级小，用 range 分页
-            const { data, error } = await db.from('trades')
+            const { data, error } = await db.from('experiment_tokens')
                 .select('token_address')
                 .eq('experiment_id', expId)
                 .range(from, from + PAGE - 1);
-            if (error) throw new Error(`拉取成交 token 失败 ${expId}: ${error.message}`);
+            if (error) throw new Error(`拉取 experiment_tokens 失败 ${expId}: ${error.message}`);
             if (!data || data.length === 0) break;
             for (const r of data) tokens.add(String(r.token_address).toLowerCase());
             if (data.length < PAGE) break;
             from += PAGE;
         }
     }
-    return tokens;
+    // 过滤「在 wss_price_ticks 有 fourmeme tick」的 token（.in 50 批量）
+    const arr = [...tokens];
+    const withTicks = new Set();
+    for (let i = 0; i < arr.length; i += 50) {
+        const chunk = arr.slice(i, i + 50);
+        const { data, error } = await db.from('wss_price_ticks')
+            .select('token_address')
+            .in('token_address', chunk)
+            .eq('platform', 'fourmeme')
+            .limit(5000);
+        if (error) throw new Error(`查有 tick 失败: ${error.message}`);
+        for (const r of data) withTicks.add(String(r.token_address).toLowerCase());
+    }
+    return withTicks;
 }
 
 async function countTicks(db, token) {
@@ -166,7 +179,7 @@ async function backfillToken(db, token, quote, rate, bnbUsd) {
         console.log(`bnbUsd = ${bnbUsd}${bnbUsd <= 0 ? '（未就绪，price_usd 回填将跳过）' : ''}`);
 
         const tokens = exps
-            ? await fetchTradedTokensFromExperiments(db, exps)
+            ? await fetchTokensFromExperiments(db, exps)
             : await fetchDistinctTokens(db);
         console.log(exps
             ? `${exps.length} 个实验成交 token 共 ${tokens.size} 个（只补有真实交易的票）`
