@@ -66,12 +66,12 @@ async function countTicks(db, token) {
 }
 
 async function backfillToken(db, token, quote, rate, bnbUsd) {
-    // 分页拉取该 token 的 ticks，JS 算新值，按 (tx_hash, log_index) 唯一键批量 upsert
+    // 拉全该 token 的 ticks，并发逐行 UPDATE（不依赖 unique 约束的 upsert，避免 onConflict 匹配坑）
+    const allRows = [];
     let lastId = 0;
-    let updated = 0;
     while (true) {
         const { data, error } = await db.from('wss_price_ticks')
-            .select('id, tx_hash, log_index, price_bnb, bnb_amount, price_usd')
+            .select('id, price_bnb, bnb_amount, price_usd, quote_token')
             .eq('platform', 'fourmeme')
             .eq('token_address', token)
             .gt('id', lastId)
@@ -79,28 +79,37 @@ async function backfillToken(db, token, quote, rate, bnbUsd) {
             .limit(1000);
         if (error) throw new Error(`拉取 tick 失败 token=${token}: ${error.message}`);
         if (!data || data.length === 0) break;
-        const rows = [];
-        for (const r of data) {
-            lastId = r.id;
-            const oldPriceBnb = r.price_bnb;
-            const oldBnbAmount = r.bnb_amount;
-            if (oldPriceBnb == null && oldBnbAmount == null) continue; // 无金额行跳过
-            // 不传 id（identity 列，upsert 显式 id 报 non-DEFAULT）；用 (tx_hash, log_index) 唯一键定位
-            const row = { tx_hash: r.tx_hash, log_index: r.log_index, quote_token: quote };
-            if (oldPriceBnb != null) {
-                row.price_bnb = oldPriceBnb * rate;
-                row.price_usd = oldPriceBnb * rate * bnbUsd;
-            }
-            if (oldBnbAmount != null) row.bnb_amount = oldBnbAmount * rate;
-            rows.push(row);
-        }
-        if (rows.length > 0) {
-            const { error: upErr } = await db.from('wss_price_ticks').upsert(rows, { onConflict: 'tx_hash,log_index' });
-            if (upErr) throw new Error(`upsert 失败 token=${token}: ${upErr.message}`);
-            updated += rows.length;
-        }
+        for (const r of data) { lastId = r.id; allRows.push(r); }
         if (data.length < 1000) break;
     }
+
+    // 幂等保护：quote_token 已设置 = 已回填（重跑跳过，防二次 × rate 污染）
+    const pending = allRows.filter((r) => r.quote_token == null);
+    if (pending.length === 0) return 0;
+
+    const CONCURRENCY = 50;
+    let idx = 0;
+    let updated = 0;
+    let failed = null;
+    async function worker() {
+        while (idx < pending.length && !failed) {
+            const r = pending[idx++];
+            const oldPriceBnb = r.price_bnb;
+            const oldBnbAmount = r.bnb_amount;
+            if (oldPriceBnb == null && oldBnbAmount == null) continue;
+            const patch = { quote_token: quote };
+            if (oldPriceBnb != null) {
+                patch.price_bnb = oldPriceBnb * rate;
+                patch.price_usd = oldPriceBnb * rate * bnbUsd;
+            }
+            if (oldBnbAmount != null) patch.bnb_amount = oldBnbAmount * rate;
+            const { error } = await db.from('wss_price_ticks').update(patch).eq('id', r.id);
+            if (error) { failed = new Error(`update 失败 id=${r.id}: ${error.message}`); return; }
+            updated++;
+        }
+    }
+    await Promise.all(Array.from({ length: CONCURRENCY }, () => worker()));
+    if (failed) throw failed;
     return updated;
 }
 
