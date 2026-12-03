@@ -541,10 +541,10 @@ const BT = { low_cap: WF, mid_cap: WM }; // T278 起 A/B byType 去 normal 档�
     // 装载后冷却字段归一（引擎读的是装载后 strategy.cooldownSec）
     const loadedStrategies = se.getAllStrategies().filter((s) => s.action === 'sell');
     // 装载后 _strategies 按 priority 稳定排序：P0 断流 → P1（做市破位 / A / B / F）→ P2 硬止损 → …——同优先级内数组序
-    ok(same(loadedStrategies.map((s) => s.cooldownSec), [10, null, 10, 10, 10, 10, 10, null, 60, 60, 60, 60, 10, null, 60, 60, null])
+    ok(same(loadedStrategies.map((s) => s.cooldownSec), [10, null, 10, 10, 10, 10, 10, null, 3600, 3600, 3600, 3600, 10, null, 60, 60, null])
       && same(loadedStrategies.slice(1, 7).map((s) => s.id), ['sell_1_1', 'sell_2_1', 'sell_3_1', 'sell_9_1', 'sell_14_1', 'sell_15_1'])
       && same(loadedStrategies.slice(7, 13).map((s) => s.id), ['sell_4_2', 'sell_10_2', 'sell_11_2', 'sell_12_2', 'sell_13_2', 'sell_16_2']),
-      'F24b 装载后 cooldownSec 与评估序：断流 10 / P1=做市破位 → 下跌止损 A → B → F → A 地板 → B 地板（各 10；地板臂与非地板臂条件互斥、数组序无歧义）/ P2=硬止损 → 弱庄四腿 / 尖刺 60 / 止盈 60 / 其余 null', loadedStrategies.map((s) => s.id));
+      'F24b 装载后 cooldownSec 与评估序：断流 10 / P1=做市破位 → 下跌止损 A → B → F → A 地板 → B 地板（各 10；地板臂与非地板臂条件互斥、数组序无歧义）/ P2=硬止损 → 弱庄四腿（各 3600=只检测一次不反复重试）/ 尖刺 60 / 止盈 60 / 其余 null', loadedStrategies.map((s) => s.id));
     // T265 续二：装载后按类型覆盖表 + 引擎按类型取窗（装载对象是引擎真正读的形状）
     const lsA = loadedStrategies.find((s) => s.id === 'sell_2_1');
     ok(lsA && same(lsA.sellDebounceByType, BT) && same(CORE.resolveSellLegDebounce(lsA, 'mid_cap'), { immediate: false, params: WM, typeKey: 'mid_cap' })

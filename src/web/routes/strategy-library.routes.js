@@ -113,7 +113,7 @@ router.get('/sell-point-types', async (req, res) => {
                     note: t.note,
                     ...(withCondition ? { condition: sellPointTypeConditionText(t) } : {}),
                 })),
-                gates: SELL_GATE_CHAIN.map((id) => ({ id, label: SELL_GATES[id].label, policyKey: SELL_GATES[id].policyKey })),
+                gates: SELL_GATE_CHAIN.map((id) => ({ id, label: SELL_GATES[id].label, policyKey: SELL_GATES[id].policyKey, kind: SELL_GATES[id].kind || 'filter' })),
                 lines: { ...SELL_CAP_LINES, usdPerBnb: SELL_CAP_USD_PER_BNB },
                 labels: { exempt: { ...SELL_GATE_EXEMPT_LABELS }, offBy: { ...SELL_GATE_OFFBY_LABELS } },
             },

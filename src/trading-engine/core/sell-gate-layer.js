@@ -77,14 +77,15 @@
  *     续三引擎 A/B 否证：只开中等市值 −0.14pt〔变好 0 / 变差 4〕、全类型 −0.43pt〔9 / 35〕；启用须显式写参数）；
  *     参数 ACTIVITY_HOLD_DEFAULTS ← 类型 policy ← 实验级 config.sellPointTypes.policy。
  *
- * 第九门「弱庄形态变热保持」weak_zhuang_heat_hold（T268 2026-11-30 用户裁定「直接增加一个门就好了，就是检测这种不良的
- * 弱庄形态是否持续，持续则卖出，否则出现变热的情况，就拦住」）：
- *   - 管辖=弱庄时间触发卖腿（condition 引用 `entryWeakZhuangShape`——T268 四腿：持仓 1/3/5min、上涨 50%）；
- *   - 判据=弱庄 domain（FA `entryWeakZhuangShape` == 1，买入成交点锁存）∧ 触发时刻近 30s 仍在放量
- *     （`actTotalBnb30s` ≥ 0.19 BNB/30s，类整数线纪律 0.2→0.19）→ 过滤掉该卖信号（形态破了且热度持续=有人接力，保留；
- *     幻觉破〔涌入一次性砸完又冷〕/ 形态没变 → 放行卖——每个时间触发点独立评估，无跨信号状态）；
- *   - 触发腿特例：只拦弱庄时间腿——断流止损 / 下跌止损 / 硬止损 / 毕业卖照常（弱庄票真跌起来不受本门保护）；
- *   - 恒开无 policy 维度、无实验级段；非弱庄时间腿的卖信号本门不参与决策（offBy=leg_not_weak_zhuang_time）。
+ * 通过门「弱庄币且未变热」weak_zhuang（T29X 2026-12-03 用户裁定「卖出触发信号分为两类：主动卖出 vs 卖出状态检测」，
+ * 把原第九门 weak_zhuang_heat_hold〔变热→拦住〕改为通过门〔弱庄且未变热→通过〕——T268 四腿 condition 去掉
+ * `entryWeakZhuangShape == 1 AND` 前缀，改标记 `sellKind:'detection'` + `passGate:'weak_zhuang'`）：
+ *   - 通过门语义（kind:'pass'）：`blocked = activated ∧ !hit`——hit=异常检出（弱庄且未热），未检出 → 拦截留痕（持有）；
+ *     过滤门语义不变：`blocked = hit ∧ activated`（拒绝）。不变式 `pass === !rows.some(blocked)` 两类统一。
+ *   - 判据=弱庄 domain（FA `entryWeakZhuangShape` == 1，买入成交点锁存）∧ 触发时刻近 30s 未再放量
+ *     （`actTotalBnb30s` < 0.19 BNB/30s，类整数线纪律 0.2→0.19；act30 缺失 fail-open 归「未热」——与旧 SG5 一致）；
+ *   - binding=检测腿（leg.sellKind==='detection'）且 leg.passGate==='weak_zhuang'；主动信号本门不参与（offBy=not_detection_signal）；
+ *   - 恒开无 policy 维度、无实验级段、不随 factorSellFilter 配置关闭（检测腿的宽条件须恒过通过门，否则无条件卖出）。
  *
  * T269 两条判据内豁免（2026-11-30 用户看缺省臂实验 c1f5ccc9 逐票复盘后的两条裁定；都是「触发腿 / 下跌腿的身份事实」，
  * 写在门里、不进策略包；是否生效由类型 policy 决定——**两条注册表缺省都关闭**（2026-11-30 用户看完引擎 A/B 后裁定
@@ -123,17 +124,20 @@ const { STALL_SIGNATURE_FACTOR } = require('./stall-sell-leg');
 const { classifySellPointType, STALL_QUIET_HOLD_DEFAULTS, ACTIVITY_HOLD_DEFAULTS } = require('../../market-analysis/sell-point-type-router');
 
 /** 门层留痕形状版本（metadata.sellGateLayer.v；SG2=五门 + 强下跌趋势门，T265 续；SG3=T265 续二起
- *  加第七门「低活跃度断流过滤」；SG4=T265 续三加第八门「活跃度尚在不小亏离场」；SG5=T268 加第九门「弱庄形态变热保持」） */
-const SELL_GATE_LAYER_VERSION = 'SG5';
-/** 门链序（primary = 链序首个「激活 ∧ 命中」；前五门与旧链留痕序 pump>famous>smart>machine>recovery
- *  相同；第六门「强下跌趋势」排末位——下跌止损腿本就不受 famous/聪明钱门管，链序对它无影响；
- *  第九门「弱庄形态变热保持」排末位——管辖=弱庄时间腿，与前八门管辖零重叠） */
-const SELL_GATE_CHAIN = Object.freeze(['pump_arm_hold', 'famous_hold', 'smart_hold', 'machine_hold', 'recovery_hold', 'stall_quiet_hold', 'strong_downtrend_hold', 'activity_hold', 'weak_zhuang_heat_hold']);
+ *  加第七门「低活跃度断流过滤」；SG4=T265 续三加第八门「活跃度尚在不小亏离场」；SG5=T268 加第九门「弱庄形态变热保持」；
+ *  SG6=T29X 卖出信号二分类：第九门改为通过门「弱庄币且未变热」〔过滤门=拒绝 / 通过门=通过 两类〕） */
+const SELL_GATE_LAYER_VERSION = 'SG6';
+/** 门链序（primary = 链序首个 blocked 门；前八过滤门与旧链留痕序 pump>famous>smart>machine>recovery>stall>downtrend>activity
+ *  相同；通过门「weak_zhuang」排**链首**——检测信号「未检出」是首要拦因（弱庄且未热才放行卖出），须先于过滤门；
+ *  主动信号下通过门不激活（offBy=not_detection_signal）零影响） */
+const SELL_GATE_CHAIN = Object.freeze(['weak_zhuang', 'pump_arm_hold', 'famous_hold', 'smart_hold', 'machine_hold', 'recovery_hold', 'stall_quiet_hold', 'strong_downtrend_hold', 'activity_hold']);
 
-/** 门注册表：id → 名称 + 类型 policy 维度键（前五门=实验级 fourmemeWs.factorSellFilter 段名；
- *  strong_downtrend_hold 的维度键=类型 policy.strongDowntrend {minLegSec,minDepthPct}，无实验级段；
- *  第九门无 policy 维度（恒开）——policyKey 置 null） */
+/** 门注册表：id → 名称 + 类型 policy 维度键 + 门类型（kind:'pass'=通过门 / 缺省='filter'=过滤门）。
+ *  前五过滤门=实验级 fourmemeWs.factorSellFilter 段名；strong_downtrend_hold 的维度键=类型
+ *  policy.strongDowntrend {minLegSec,minDepthPct}，无实验级段；通过门 weak_zhuang 无 policy 维度
+ *  （恒开随检测腿 binding）——policyKey 置 null） */
 const SELL_GATES = Object.freeze({
+    weak_zhuang: Object.freeze({ label: '弱庄币且未变热（检测通过）', policyKey: null, kind: 'pass' }),
     pump_arm_hold: Object.freeze({ label: '泵失衡臂默认拦截', policyKey: 'pumpArmHold' }),
     famous_hold: Object.freeze({ label: 'famous 在场不卖', policyKey: 'famousHold' }),
     smart_hold: Object.freeze({ label: '聪明钱在场不卖', policyKey: 'smartHold' }),
@@ -142,7 +146,6 @@ const SELL_GATES = Object.freeze({
     strong_downtrend_hold: Object.freeze({ label: '强下跌趋势（下跌止损信号须够强）', policyKey: 'strongDowntrend' }),
     stall_quiet_hold: Object.freeze({ label: '低活跃度断流过滤（价格未跌先不卖）', policyKey: 'stallQuietHold' }),
     activity_hold: Object.freeze({ label: '活跃度尚在不小亏离场', policyKey: 'activityHold' }),
-    weak_zhuang_heat_hold: Object.freeze({ label: '弱庄形态·变热保持', policyKey: null }),
 });
 
 /** T183 泵失衡臂签名键（condition 引用该因子=泵失衡全清家族 T113 腿） */
@@ -150,8 +153,8 @@ const PUMP_ARM_SIGNATURE_FACTOR = Legacy.PUMP_ARM_SIGNATURE_FACTOR;
 /** T257 下跌趋势确认腿签名键（includes 子串匹配——T277 起腿条件换 `fallLegSecAfterEntry`，
  *  含 `fallLegSec` 子串天然命中；旧版腿条件串〔v≤v83 存量实验/重放〕亦命中，两者都算签名腿） */
 const DOWNTREND_LEG_SIGNATURE_FACTOR = 'fallLegSec';
-/** T268 弱庄时间触发腿签名键（condition 引用 entryWeakZhuangShape——持仓 1/3/5min、上涨 50% 四腿） */
-const WEAK_ZHUANG_LEG_SIGNATURE_FACTOR = 'entryWeakZhuangShape';
+/** 通过门 id 白名单（供 loadStrategies/validateLegs 校验检测腿 passGate 引用；与 SELL_GATES 里 kind:'pass' 的门 id 一致） */
+const SELL_PASS_GATE_IDS = Object.freeze(['weak_zhuang']);
 /** T269 冲高落袋腿签名（condition 引用 `chg5Pct >=`——短窗上涨；主包=尖刺上涨「冲高落袋 1 卡」。
  *  `chg5Pct < 0` 一类「下跌才卖」的旧腿不匹配（正则要求 >= 比较）） */
 const SPIKE_LEG_SIGNATURE_RE = /\bchg5Pct\s*>=/;
@@ -185,7 +188,8 @@ const SELL_GATE_EXEMPT_LABELS = Object.freeze({
 const SELL_GATE_OFFBY_LABELS = Object.freeze({
     policy_skip: '本类型未激活该门',
     config_off: '实验级配置关闭',
-    leg_not_weak_zhuang_time: '本信号非弱庄时间触发腿（门不参与）',
+    not_detection_signal: '本信号非检测信号（通过门不参与）',
+    bound_to_other_pass_gate: '本信号绑定了其它通过门',
 });
 
 /**
@@ -294,7 +298,10 @@ function evaluateSellGateArms(cfg, factors, leg, policy = null) {
     const pumpArmLeg = !!(condText && condText.includes(PUMP_ARM_SIGNATURE_FACTOR));
     const stallLeg = !!(condText && condText.includes(STALL_SIGNATURE_FACTOR));
     const downtrendLeg = !!(condText && condText.includes(DOWNTREND_LEG_SIGNATURE_FACTOR));
-    const weakZhuangLeg = !!(condText && condText.includes(WEAK_ZHUANG_LEG_SIGNATURE_FACTOR));
+    // 通过门 binding（T29X）：检测腿身份由 strategy 对象字段承载（loadStrategies 装载 sellKind/passGate），
+    // 不再用 condition 子串匹配（检测腿 condition 已去掉 entryWeakZhuangShape 前缀）
+    const detectionLeg = !!(leg && leg.sellKind === 'detection');
+    const passGate = (leg && leg.passGate) || null;
     // T269 冲高落袋腿（短窗上涨签名）∧ 类型 policy spikeExempt='active' → 三个在场门不拦（缺省关闭：注册表五档皆未列；
     // 类型 policy 或实验级覆盖显式写 'active' 才启用）
     const spikeLeg = !!(condText && SPIKE_LEG_SIGNATURE_RE.test(condText));
@@ -409,14 +416,15 @@ function evaluateSellGateArms(cfg, factors, leg, policy = null) {
     const atSmallLoss = isNum(pp) && pp < 0 && pp > -actParams.maxLossPct;
     const activityHoldHit = downtrendLeg && activityPresent && atSmallLoss;
 
-    // ── weak_zhuang_heat_hold（T268 第九门：弱庄时间腿 ∧ 弱庄 domain ∧ 触发时刻近 30s 仍放量 → 过滤；
-    //    null 键 fail-open 放行〔宁卖不冒充热度〕；domain 检查防呆〔腿条件本身含 latch==1，理论恒真〕）──
-    const weakZhuangDomain = entryWeakZhuang === 1;
+    // ── weak_zhuang 通过门（T29X：检测腿「弱庄币且未变热」→ 通过卖出；未检出 → 拦截留痕；
+    //    act30 缺失 fail-open 归「未热」——与旧 SG5 一致〔宁卖不冒充热度〕）──
+    const weakZhuangDetected = entryWeakZhuang === 1;
     const weakHeatPresent = isNum(act30) && act30 >= WEAK_ZHUANG_HEAT_MIN_ACT30_BNB;
-    const weakZhuangHeatHit = weakZhuangLeg && weakZhuangDomain && weakHeatPresent;
+    const weakZhuangPassHit = weakZhuangDetected && !weakHeatPresent;
 
     return {
-        pumpArmLeg, stallLeg, downtrendLeg, weakZhuangLeg, spikeLeg, spikeTrimExempt,
+        pumpArmLeg, stallLeg, downtrendLeg, spikeLeg, spikeTrimExempt,
+        detectionLeg, passGate,
         mmLossBrokenExempt, downtrendConfirmedExempt,
         famous: { hit: famousHit, exempt: famousExempt },
         smart: { hit: smartHit, exempt: smartExempt },
@@ -427,7 +435,7 @@ function evaluateSellGateArms(cfg, factors, leg, policy = null) {
             dumpDropPct, maxDrop3s: fallMaxDrop3s, straightDump },
         stallQuiet: { hit: stallQuietHit, params: quietPolicy, lowActivityAtEntry, priceNotDropped, quietLongEnough },
         activityHold: { hit: activityHoldHit, params: actPolicy, activityPresent, atSmallLoss },
-        weakZhuangHeat: { hit: weakZhuangHeatHit, domain: weakZhuangDomain, heatPresent: weakHeatPresent },
+        weakZhuang: { hit: weakZhuangPassHit, detected: weakZhuangDetected, notHot: !weakHeatPresent, heatPresent: weakHeatPresent },
         // 证据值（门行「值」列）
         ev: { pp, curVs, peakPct, chg5, chg30, sinceLast, recentSell, famousCirc, sinceAnyBuy,
             smartSinceLast, smartRecentSell, smartCirc, smartAnyBuy, machNet, fallSec, fallDepth, fallMaxDrop3s,
@@ -455,6 +463,11 @@ function decideSellGateLayer({ cfg, factors, leg, policy }) {
     const presenceForced = arms.pumpArmLeg;
 
     const offBy = {
+        // 通过门：binding=检测腿且绑定本通过门；主动信号 / 绑定其它通过门 → 不参与（诚实 offBy）
+        weak_zhuang: [
+            ...(!arms.detectionLeg ? ['not_detection_signal'] : []),
+            ...(arms.detectionLeg && arms.passGate !== 'weak_zhuang' ? ['bound_to_other_pass_gate'] : []),
+        ],
         pump_arm_hold: [
             ...(!policyOn('pump_arm_hold') ? ['policy_skip'] : []),
             ...(!(sec('pumpArmHold') && sec('pumpArmHold').enabled) ? ['config_off'] : []),
@@ -484,12 +497,9 @@ function decideSellGateLayer({ cfg, factors, leg, policy }) {
         activity_hold: [
             ...(!policyOn('activity_hold') ? ['policy_skip'] : []),
         ],
-        // 第九门：恒开无 policy 维度——非弱庄时间触发腿的信号不参与决策（诚实 offBy）
-        weak_zhuang_heat_hold: [
-            ...(!arms.weakZhuangLeg ? ['leg_not_weak_zhuang_time'] : []),
-        ],
     };
     const activated = {
+        weak_zhuang: offBy.weak_zhuang.length === 0,
         pump_arm_hold: offBy.pump_arm_hold.length === 0,
         famous_hold: offBy.famous_hold.length === 0,
         smart_hold: offBy.smart_hold.length === 0,
@@ -498,14 +508,17 @@ function decideSellGateLayer({ cfg, factors, leg, policy }) {
         strong_downtrend_hold: offBy.strong_downtrend_hold.length === 0,
         stall_quiet_hold: offBy.stall_quiet_hold.length === 0,
         activity_hold: offBy.activity_hold.length === 0,
-        weak_zhuang_heat_hold: offBy.weak_zhuang_heat_hold.length === 0,
     };
-    // 归一化契约外的配置（缺 famousHold 段）= 旧链早退恒放行：全门不激活
+    // 归一化契约外的配置（缺 famousHold 段）= 过滤门不激活恒放行；通过门不随配置关闭（检测腿宽条件须恒过通过门）
     if (!hasCfg) {
-        for (const id of SELL_GATE_CHAIN) { activated[id] = false; offBy[id] = ['config_off']; }
+        for (const id of SELL_GATE_CHAIN) {
+            if (SELL_GATES[id].kind === 'pass') continue;
+            activated[id] = false; offBy[id] = ['config_off'];
+        }
     }
 
     const hits = {
+        weak_zhuang: arms.weakZhuang.hit,
         pump_arm_hold: arms.pumpArmLeg,
         famous_hold: arms.famous.hit,
         smart_hold: arms.smart.hit,
@@ -514,16 +527,20 @@ function decideSellGateLayer({ cfg, factors, leg, policy }) {
         strong_downtrend_hold: arms.strongDowntrend.hit,
         stall_quiet_hold: arms.stallQuiet.hit,
         activity_hold: arms.activityHold.hit,
-        weak_zhuang_heat_hold: arms.weakZhuangHeat.hit,
     };
     const rows = SELL_GATE_CHAIN.map((id) => {
-        const blocked = hasCfg && hits[id] && activated[id];
+        const gate = SELL_GATES[id];
+        const isPass = gate.kind === 'pass';
+        const hit = hits[id];
+        const act = activated[id];
+        // 过滤门：blocked = hit ∧ activated（拒绝）；通过门：blocked = activated ∧ !hit（未检出 → 拦截留痕）
+        const blocked = isPass ? (act && !hit) : (hasCfg && act && hit);
         return {
-            id, label: SELL_GATES[id].label, group: 'sell', source: 'gate',
+            id, label: gate.label, group: 'sell', source: 'gate', kind: gate.kind || 'filter',
             value: rowValue(id, cfg, arms),
             line: rowLine(id, cfg, arms),
-            hit: hasCfg ? hits[id] : false,
-            activated: activated[id],
+            hit: isPass ? hit : (hasCfg ? hit : false),
+            activated: act,
             blocked,
             offBy: offBy[id],
             exempt: id === 'famous_hold' ? arms.famous.exempt : (id === 'smart_hold' ? arms.smart.exempt
@@ -588,9 +605,10 @@ function rowValue(id, cfg, arms) {
         if (!arms.stallLeg) return '触发腿=非断流腿';
         return `买点前30s成交=${fmt(e.entryAct)}B · 距买入后峰值=${fmt(e.sinceBuyDd)}% · 断流=${fmt(e.idleSub)}s`;
     }
-    if (id === 'weak_zhuang_heat_hold') {
-        if (!arms.weakZhuangLeg) return '触发腿=非弱庄时间腿';
-        return `弱庄标记=${e.entryWeakZhuang === 1 ? '是' : (e.entryWeakZhuang === 0 ? '否' : '—')} · 近30s成交=${fmt(e.act30)}B · 热度=${!isNum(e.act30) ? '—' : (arms.weakZhuangHeat.heatPresent ? '持续（有人接力）' : '冷却（放行卖出）')}`;
+    if (id === 'weak_zhuang') {
+        if (!arms.detectionLeg) return '触发腿=非检测信号';
+        if (arms.passGate !== 'weak_zhuang') return '触发腿=绑定其它通过门';
+        return `弱庄标记=${e.entryWeakZhuang === 1 ? '是' : (e.entryWeakZhuang === 0 ? '否' : '—')} · 近30s成交=${fmt(e.act30)}B · 热度=${!isNum(e.act30) ? '—' : (arms.weakZhuang.heatPresent ? '变热（持有）' : '未热（卖出）')}`;
     }
     return `峰值浮盈=${fmt(e.peakPct)}% · 现价较发行价=${fmt(e.curVs)}% · chg5=${fmt(e.chg5)}%`;
 }
@@ -637,8 +655,8 @@ function rowLine(id, cfg, arms) {
         if (q == null || q === 'skip') return '本类型未启用低活跃度断流过滤（该门不激活）';
         return `买入点位前 30s 成交 <${q.lowActBnb30s}B ∧ 断流时价格未跌（距买入后峰值回撤 ≤${q.maxDrawdownPct}%）→ 过滤断流信号${q.mode === 'extend' ? `；断流 ≥${q.extendIdleSec}s 才放行` : '（价格跌了才放行）'}`;
     }
-    if (id === 'weak_zhuang_heat_hold') {
-        return `弱庄时间腿（condition 引用 entryWeakZhuangShape）∧ 买入点分类=疑似弱庄币 ∧ 触发时刻近 30s 成交 ≥${WEAK_ZHUANG_HEAT_MIN_ACT30_BNB}B → 形态变热=拦住不卖（有人接力）；热度冷却/幻觉破=放行卖出`;
+    if (id === 'weak_zhuang') {
+        return `检测腿绑定本通过门 ∧ 买入点分类=疑似弱庄币 ∧ 触发时刻近 30s 成交 <${WEAK_ZHUANG_HEAT_MIN_ACT30_BNB}B（未热）→ 检测通过=卖出；未检出 / 变热=拦截留痕持有`;
     }
     return rh
         ? `峰值浮盈 ≥${rh.minPeakProfitPct} ∧ 现价较发行价 ≤${rh.maxLaunchPct} ∧ chg5 >${rh.minChg5Pct}`
@@ -698,11 +716,14 @@ function buildSellGateLayerSection(dec, pointType) {
 function judgeSellGateLayer(cfg, factors, leg, activeById = null, policyById = null) {
     const legacy = Legacy.judgeFactorSellFilter(cfg, factors, leg);
     const fh = cfg && cfg.famousHold;
-    if (!fh) {
+    const hasDetectionLeg = !!(leg && leg.sellKind === 'detection');
+    // 无 famousHold 段（过滤门全不激活）且非检测腿 → 旧早退恒放行无留痕；检测腿即使无配置也须过通过门
+    // （宽条件检测腿若不恒过通过门会无条件卖出——通过门是检测腿语义的一部分，不随 factorSellFilter 配置开关）
+    if (!fh && !hasDetectionLeg) {
         return { blocked: false, rule: null, info: legacy.info, pointType: null, gateLayer: null };
     }
     // SPT2：按市值五档归类（判据=注册表市值线，BNB；不再读实验配置的 pp / curVs 管辖线）
-    const pointType = classifySellPointType(factors || {}, { activeById, policyById });
+    const pointType = fh ? classifySellPointType(factors || {}, { activeById, policyById }) : null;
     const dec = decideSellGateLayer({ cfg, factors, leg, policy: pointType ? pointType.policy : null });
     return {
         blocked: !dec.pass,
@@ -716,9 +737,10 @@ function judgeSellGateLayer(cfg, factors, leg, activeById = null, policyById = n
 module.exports = {
     SELL_GATE_LAYER_VERSION, SELL_GATE_CHAIN, SELL_GATES,
     SELL_GATE_EXEMPT_LABELS, SELL_GATE_OFFBY_LABELS,
+    SELL_PASS_GATE_IDS,
     MM_LOSS_BROKEN_GAP64_PCT, MM_LOSS_BROKEN_IDLE_SEC,
     PUMP_ARM_SIGNATURE_FACTOR, DOWNTREND_LEG_SIGNATURE_FACTOR,
-    WEAK_ZHUANG_LEG_SIGNATURE_FACTOR, WEAK_ZHUANG_HEAT_MIN_ACT30_BNB,
+    WEAK_ZHUANG_HEAT_MIN_ACT30_BNB,
     SPIKE_LEG_SIGNATURE_RE, STRAIGHT_DUMP_POLICY_KEY, BUY_TICK_ARM_POLICY_KEY,
     STALL_QUIET_HOLD_DEFAULTS,
     ACTIVITY_HOLD_DEFAULTS,

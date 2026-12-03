@@ -5920,6 +5920,12 @@ class ExperimentSignals {
   _sellGateRowState(r, labels) {
     const lb = labels || { exempt: {}, offBy: {} };
     const offText = (r.offBy || []).map((c) => lb.offBy[c] || c).join('、');
+    // 通过门（kind='pass'）：hit=异常检出（应卖），blocked=未检出（拦截留痕持有）——与过滤门语义相反
+    if (r.kind === 'pass') {
+      if (r.blocked === true) return { cls: 'bg-red-900/40', text: '❌ 检测未通过·持有', tcls: 'text-red-300 font-bold', title: '通过门判据未检出（如非弱庄币 / 弱庄变热）→ 该检测信号被拦截留痕（不卖）' };
+      if (r.hit === true) return { cls: 'bg-emerald-900/40', text: '✅ 检测通过·应卖', tcls: 'text-emerald-300 font-bold', title: '通过门检出异常（弱庄且未热）→ 放行进入过滤门' };
+      return { cls: '', text: '—', tcls: 'text-gray-500', title: `本通过门未参与（非检测信号 / 绑定其它通过门${offText ? `：${offText}` : ''}）` };
+    }
     if (r.blocked === true) return { cls: 'bg-red-900/40', text: '🚫 拦', tcls: 'text-red-300 font-bold', title: '判据命中且本信号激活这道门=有效拦截' };
     if (r.hit === true) {
       if (r.activated !== true) return { cls: 'bg-amber-900/30', text: '命中·未激活', tcls: 'text-amber-300', title: `判据成立，但本信号未激活这道门——算了只展示不拦${offText ? `（${offText}）` : ''}` };

@@ -65,8 +65,10 @@ console.log('A. classifyExitKind 纯函数（离场腿签名 → kind）');
         () => assert.strictEqual(f('marketCap >= 6 AND fallLegSecAfterEntry >= 15 AND fallLegDepthPctAfterEntry >= 15'), 'downtrend'));
     check('A3 地板慢窗臂（marketCap<6 同款 AfterEntry 键）→ downtrend',
         () => assert.strictEqual(f('(marketCap < 6 OR marketCap IS NULL) AND fallLegSecAfterEntry >= 15 AND fallLegDepthPctAfterEntry >= 15'), 'downtrend'));
-    check('A4 弱庄时间腿（entryWeakZhuangShape）→ weak_zhuang',
+    check('A4 弱庄时间腿（entryWeakZhuangShape 旧条件串）→ weak_zhuang',
         () => assert.strictEqual(f('entryWeakZhuangShape == 1 AND realHoldDuration >= 60'), 'weak_zhuang'));
+    check('A4b 弱庄检测腿（T29X sellKind=detection + passGate=weak_zhuang，条件串已无 entryWeakZhuangShape）→ weak_zhuang',
+        () => assert.strictEqual(classifyExitKind({ sellKind: 'detection', passGate: 'weak_zhuang', condition: 'realHoldDuration >= 60' }), 'weak_zhuang'));
     check('A5 做市破位 / 尖刺 / 收益100%止盈（fallLegDepthPct 不含 fallLegSec）→ other',
         () => {
             assert.strictEqual(f("boughtByPointType == 'market_maker_rhythm_pit' AND blockGapLe1Pct64 < 75 AND profitPercent <= -20"), 'other');

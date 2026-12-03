@@ -2851,7 +2851,7 @@ class FourMemeFactorAggregator extends EventEmitter {
 
     /**
      * T268 疑似弱庄币 latch（2026-11-30 用户裁定「把这一类代币从持续爬升中拆分出去，
-     * 作为疑似弱庄币」——卖侧消费：时间触发卖腿 + 卖出过滤门 weak_zhuang_heat_hold）：
+     * 作为疑似弱庄币」——卖侧消费：弱庄检测腿 + 通过门 weak_zhuang）：
      * 锁存**买入成交信号**的 pointType 是否 suspected_weak_zhuang → 因子键
      * entryWeakZhuangShape（1=弱庄 / 0=非弱庄）。写一次：首买定终身（与
      * markBoughtByPointType/markEntryActivity 同构，clearBuyState 不重置）。**只有策略
@@ -3256,8 +3256,8 @@ class FourMemeFactorAggregator extends EventEmitter {
         // stall_quiet_hold 按它判「买入前活跃度就很低」（markEntryActivity）
         _entryActTotalBnb30s: null,
         // T268 疑似弱庄币原料：买入成交信号的 pointType 是否 suspected_weak_zhuang
-        // （写一次——首买定终身；null=未锁存/非策略买路径）。时间触发卖腿条件与
-        // 卖出过滤门 weak_zhuang_heat_hold 的 domain 键（markEntryWeakZhuang）
+        // （写一次——首买定终身；null=未锁存/非策略买路径）。弱庄检测腿条件与
+        // 通过门 weak_zhuang 的 domain 键（markEntryWeakZhuang）
         _entryWeakZhuangShape: null,
         // 纠正过错式买入（2026-12-02）：最近一次策略卖出腿 kind（覆盖写 markLastExitKind，
         // 'stall'/'downtrend'/'weak_zhuang'/'other'；null=从未策略卖出）。回补腿 condition

@@ -277,5 +277,20 @@ console.log('H. T263 卖腿去抖入库校验（缺配置 / 缺键 / 并存 → 
   check('买腿携带 sellDebounce（即便三键齐全）→ 400（仅卖腿可配）', validateLegs('buy', [{ condition: 'x >= 1', sellDebounce: { debounceMs: 3500, minTicks: 5, maxWaitMs: 120000 } }]).errors.some((e) => e.includes('非卖腿携带 sellDebounce')), true);
 }
 
+// ═══ I. T29X 卖出信号二分类（sellKind / passGate；与引擎 loadStrategies normalizeSellKind 同源）═══
+console.log('I. T29X 卖出信号二分类入库校验（主动卖出 vs 状态检测）');
+{
+  const base = { condition: 'profitPercent >= 20', cards: 'all', bypassDebounce: true };
+  const errs = (leg) => validateLegs('sell', [{ ...base, ...leg }]).errors;
+  check('卖腿缺省（无 sellKind）→ proactive 放行', validateLegs('sell', [{ ...base }]).valid, true);
+  check("卖腿 sellKind='proactive' → 放行", validateLegs('sell', [{ ...base, sellKind: 'proactive' }]).valid, true);
+  check("卖腿 sellKind='detection' + passGate='weak_zhuang' → 放行", validateLegs('sell', [{ ...base, sellKind: 'detection', passGate: 'weak_zhuang' }]).valid, true);
+  check("检测腿缺 passGate → 400", errs({ sellKind: 'detection' }).some((e) => e.includes('必须指定 passGate')), true);
+  check("检测腿 passGate 未知 → 400（白名单 weak_zhuang）", errs({ sellKind: 'detection', passGate: 'nope' }).some((e) => e.includes('passGate 未知通过门')), true);
+  check("主动腿携带 passGate → 400（通过门仅检测腿可用）", errs({ sellKind: 'proactive', passGate: 'weak_zhuang' }).some((e) => e.includes('不得携带 passGate')), true);
+  check("sellKind 非法值 → 400", errs({ sellKind: 'nope' }).some((e) => e.includes('sellKind 非法值')), true);
+  check('买腿携带 sellKind/passGate → 400（仅卖腿可配）', validateLegs('buy', [{ condition: 'tradeCount >= 8', sellKind: 'detection', passGate: 'weak_zhuang' }]).errors.some((e) => e.includes('非卖腿携带 sellKind/passGate')), true);
+}
+
 console.log(`\n结果: ${pass} 通过, ${fail} 失败`);
 process.exitCode = fail === 0 ? 0 : 1;

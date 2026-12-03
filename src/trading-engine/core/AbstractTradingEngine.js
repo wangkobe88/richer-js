@@ -568,6 +568,20 @@ class AbstractTradingEngine extends ITradingEngine {
           + `\n（存量包可用 scripts/migrate-sell-debounce-legs.cjs 补齐，或在策略库页逐腿配置）`);
       }
     }
+    // T29X 卖出信号二分类启动防线（2026-12-03 用户裁定「卖出触发信号分为两类：主动卖出 vs 状态检测」）：
+    // 检测腿（sellKind='detection'）必须指定已注册通过门（passGate）、主动腿不得携带；整包逐腿过一遍打齐全部坏腿
+    {
+      const { normalizeSellKind } = require('../../strategies/StrategyEngine');
+      const bad = [];
+      (def.sellLegs || []).forEach((leg, i) => {
+        const r = normalizeSellKind(leg || {}, 'sell');
+        if (r.error) bad.push(`卖腿[${i}]${leg && leg.id ? `(${leg.id})` : ''} ${r.error}`);
+      });
+      if (bad.length > 0) {
+        throw new Error(
+          `[T29X] 策略包 ${data.name} v${data.version} 有 ${bad.length} 条卖腿卖出信号二分类配置非法——拒绝启动：\n  ${bad.join('\n  ')}`);
+      }
+    }
     this._strategyDefinition = def;
     this._strategyResolved = {
       id: data.id,

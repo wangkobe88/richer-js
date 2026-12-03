@@ -172,6 +172,47 @@ function normalizeSellLegDebounce(leg) {
     return { bypass: false, params, byType: sd.normalized.byType || null, error: null };
 }
 
+/**
+ * 卖出信号二分类归一化（T29X 2026-12-03 用户裁定「卖出触发信号分为两类：主动卖出 vs 卖出状态检测」）：
+ * 卖腿 `sellKind` 缺省 'proactive'（主动卖出——过滤门不拦即可通过）；'detection'=状态检测（过滤门不拦
+ * 且通过门发现异常才执行）。检测腿须指定 `passGate`（通过门 id，白名单 SELL_PASS_GATE_IDS）；主动腿不得
+ * 携带 passGate。非卖腿携带即 error（loadStrategies throw 拒启 / validateLegs 400 同源，防静默漂移）。
+ * @param {Object} leg - 腿配置原始值
+ * @param {string} action - 'buy' | 'sell'（loadStrategies 传 config.action / validateLegs 传 side）
+ * @returns {{normalized: {sellKind:'proactive'|'detection', passGate:string|null}|null, error: string|null}}
+ */
+function normalizeSellKind(leg, action) {
+    const rawKind = leg ? leg.sellKind : null;
+    const rawPass = leg ? leg.passGate : null;
+    const hasMarker = (rawKind != null && rawKind !== '') || (rawPass != null && rawPass !== '');
+    if (action !== 'sell') {
+        if (hasMarker) {
+            return { normalized: null, error: `非卖腿携带 sellKind/passGate（卖出信号二分类）：该字段仅卖腿可配，拒绝启动` };
+        }
+        return { normalized: null, error: null };
+    }
+    const kind = (rawKind == null || rawKind === '' || rawKind === 'proactive') ? 'proactive'
+        : (rawKind === 'detection' ? 'detection' : null);
+    if (kind == null) {
+        return { normalized: null, error: `sellKind 非法值 "${rawKind}"（仅支持 'proactive' | 'detection'）` };
+    }
+    const pass = (rawPass == null || rawPass === '') ? null : rawPass;
+    if (kind === 'detection') {
+        if (pass == null) {
+            return { normalized: null, error: `检测腿（sellKind='detection'）必须指定 passGate（通过门 id）` };
+        }
+        const { SELL_PASS_GATE_IDS } = require('../trading-engine/core/sell-gate-layer');
+        if (!SELL_PASS_GATE_IDS.includes(pass)) {
+            return { normalized: null, error: `passGate 未知通过门 "${pass}"（可用：${SELL_PASS_GATE_IDS.join('/')}）` };
+        }
+        return { normalized: { sellKind: 'detection', passGate: pass }, error: null };
+    }
+    if (pass != null) {
+        return { normalized: null, error: `主动腿（sellKind='proactive'）不得携带 passGate（通过门仅检测腿可用）` };
+    }
+    return { normalized: { sellKind: 'proactive', passGate: null }, error: null };
+}
+
 /** signalGate 允许的 BP 综合判定桶全集（与 buy-point 题集综合题四桶同域） */
 const SIGNAL_GATE_BP_LEVELS = ['good', 'neutral', 'poor', 'insufficient'];
 
@@ -489,6 +530,14 @@ class StrategyEngine {
                     throw new Error(`策略[${config.id}] 携带已退役字段 factorSellFilter（T157b 全腿化：卖出过滤=实验级 fourmemeWs.factorSellFilter 配置全腿生效，管辖臂清单在模块 arms 内圈定，不逐腿标记），拒绝启动`);
                 }
 
+                // 卖出信号二分类（T29X）：卖腿 sellKind='proactive'|'detection' + 检测腿 passGate（通过门 id）。
+                // 缺省 proactive；检测腿必须指定已注册通过门、主动腿不得携带 passGate（normalizeSellKind
+                // 单点，与 validateLegs 同源）
+                const sellKindNorm = normalizeSellKind(config, config.action);
+                if (sellKindNorm.error) {
+                    throw new Error(`策略[${config.id}] ${sellKindNorm.error}（T29X 卖出信号二分类），拒绝启动`);
+                }
+
                 // 构建策略对象
                 const strategy = {
                     id: config.id,
@@ -566,7 +615,11 @@ class StrategyEngine {
                     stalledScanAfterSec: (() => {
                         const n = Number(config.stalledScanAfterSec);
                         return Number.isFinite(n) && n > 0 ? n : null;
-                    })()
+                    })(),
+                    // T29X 卖出信号二分类：主动卖出（proactive）vs 状态检测（detection）+ 通过门 binding。
+                    // 检测腿的宽条件须恒过通过门（弱庄且未热）才执行；主动腿零变化
+                    sellKind: sellKindNorm.normalized ? sellKindNorm.normalized.sellKind : 'proactive',
+                    passGate: sellKindNorm.normalized ? sellKindNorm.normalized.passGate : null,
                 };
 
                 this._strategies.push(strategy);
@@ -801,6 +854,7 @@ module.exports = {
     normalizeSellDebounce,
     normalizeSellLegDebounce,
     normalizeSellDebounceByType,
+    normalizeSellKind,
     normalizeSignalGate,
     SIGNAL_GATE_BP_LEVELS,
     SELL_DEBOUNCE_KEYS,

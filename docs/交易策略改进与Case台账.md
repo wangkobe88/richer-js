@@ -4981,3 +4981,23 @@ TPA 门分布：集合窗 assessed 523 / hit 484（全 low_score；ratio 臂 482
 - **v2（PT119）**：去 athVsFloorPct / currentVsLaunchPct 门（用户「athVsFloorPct<=200、currentVsLaunchPct<=100 可以去掉试试」+「再次买入点位距离卖出不能间隔太多交易，否则不是纠错」）→ 加 `secSinceLastExit <= 300` 纠错时效（卖出后 300s 内才回补）。
 - **v3**：臂1 加回 `currentVsLaunchPct <= 120`（用户「止损币二次买回需要控制价格区间，高价不接回」——vsL>120 三笔全是接刀 −0.084B）。v3 A/B（w1104 窗口 11-02 14:00~11-04 22:00 北京时间，87 票）：base +1.1596B/6.66% vs both +1.4245B/5.84%（both 净额 +0.265B、ROI 略降）。
 - **续二（PT120，本节）**：用户「止损后再次购入的时候，也同样需要检测上涨腿的质量。这个基本理念跟第一次购入一致」。把两回补类型判据与主包 P22/P23 腿条件里的「恢复上涨」从裸 `riseLegSec >= 5` 加严为首买持续上涨臂 P19 同款四道上涨腿质量门：① `riseLegSec >= 15 OR (chg5/10/30 全正 AND surgeStartSec >= 15)`（T246/T248 趋势确认，腿要持续）② `riseConcentrationPct < 85 OR IS NULL`（T252 时间版集中度）③ `tradedBlkConcPct < 60 OR IS NULL`（T249 块版集中度）④ `tradedBlkChg5Pct ∈ [0,40) OR bc<60 OR IS NULL`（T250 块窗涨幅带）；保留 `riseLegAmplPct >= 5`（回补的恢复上涨确认）。⚠数据（v2 17 笔跌后回补）接刀多为 conc=100 单桶集中短腿，但最大赢家 Muu-chan（+0.1310）是 leg 8.2s conc 100 短腿集中=反例，机械套首买 riseLegSec>=15 / conc<85 会误杀——17 笔样本太小不可拟合，落地原则性方案后回测看数据。单测判据常量对齐 + PT119→PT120（五文件版本断言同步）。余留：续二回测待跑（w1104 窗口 11-02 14:00 ~ 11-04 22:00 北京时间）。
+
+**T297 卖出信号二分类：主动卖出 vs 状态检测 + 通过门机制（弱庄币重构，2026-12-03 用户裁定「为了支持进一步的策略，对卖出策略再做一个调整，将卖出触发的信号分为两类：①主动要求卖出 ②卖出状态检测」；commit 本节所在提交）**
+
+*来意*：当前卖出体系只有一类信号 + 一类门（过滤门只拒绝）。弱庄币（T268）靠把 `entryWeakZhuangShape == 1` 写进卖腿 condition + 第九门 `weak_zhuang_heat_hold` 判断「变热→拦住」，无法扩展成统一的「持有一段时间后检查异常」体系。弱庄不一定是唯一要尽快卖出的形态，之后还会加更多形态。
+
+*用户已确认的两条决策*：① 通过门发现「无异常」→ **记录留痕**（落「检测未通过·持有」信号，走现有 blocked 去重）；② SG5「弱庄变热保持」→ **并入通过门条件**，改为「弱庄币且未变热」的通过门（用户补充裁定「『弱庄变热保持』这个门改为『弱庄币且未变热』的通过门」）。
+
+*机制（卖腿两类信号 + 门层两类门）*：
+- **卖腿字段**（策略包，三防线同源 `normalizeSellKind`——loadStrategies 拒启 / validateLegs 400 / `_resolveStrategyPack` 启动防线）：`sellKind` 缺省 `'proactive'`（主动卖出，过滤门不拦即可通过）| `'detection'`（状态检测，过滤门不拦且通过门发现异常才执行）；检测腿必填 `passGate`（通过门 id，白名单 `SELL_PASS_GATE_IDS`），主动腿禁带、非卖腿禁带。
+- **门层两类门**（`sell-gate-layer.js`）：过滤门 `blocked = hit ∧ activated`（拒绝）；通过门（`kind:'pass'`）`blocked = activated ∧ !hit`——hit=异常检出（应卖）、未检出→拦截留痕持有。不变式 `pass === !rows.some(blocked)` 两类统一。所有信号仍恒算全部门、只用法不同（主动信号下通过门不参与，offBy=not_detection_signal）。
+- **弱庄币重构（首个检测形态）**：4 条腿 condition 去掉 `entryWeakZhuangShape == 1 AND` 前缀 → 检测腿（`realHoldDuration >= 60/180/300`、`profitPercent >= 50`）；新增通过门 `weak_zhuang` 判据 = `entryWeakZhuangShape == 1 ∧ actTotalBnb30s < 0.19`（弱庄且未热；act30 缺失 fail-open 归未热，与旧 SG5 一致）；删除过滤门 `weak_zhuang_heat_hold`。通过门排链首（检测信号「未检出」是首要拦因，须先于过滤门）。
+- **行为等价 + 留痕**：弱庄·未热·到时→卖 / 弱庄·变热→拦（现经通过门不过+留痕）/ 非弱庄·到时→拦（通过门不过+留痕，**新增**——旧实现是腿不触发无痕）。「未通过」走现有 blocked 去重（连续拦截 per (token,腿) 只落首行）+ **照常起冷却**——既避免每 tick 重复检查，也避免宽条件检测腿（`realHoldDuration>=60` 对一切持仓真）长期遮蔽同优先级 `bundlePumpExit`（仅触发那一 tick 遮蔽、冷却窗口内让位）。**续（同日用户裁定「profitPercent>=50 这一臂只检测一次（或者把冷却时间改为1小时）realHoldDuration>=60/180/300 也是各检测一次（或者冷却1小时），这样每个代币一般情况最多也就四次主动检测」）**：四条检测腿 `cooldownSec` 60 → **3600（1 小时）**——四个检测点（60/180/300/profit50）各只检测一次、被拦后不反复重试（留痕最多四次；meme 币持有周期远短于 1 小时，实践等价于「只检测一次」）。语义变化：弱庄币变热被 hold 后不再每 60s 重新评估一次（1 小时后才再看），改由 180/300/profit50 三个后续检测点独立评估 + 5min 后交给常规卖腿体系。
+- **classifyExitKind 同步**（T296 lastExitKind 锁存源）：弱庄签名由 condition 子串 `entryWeakZhuangShape` 改 `sellKind==='detection' && passGate==='weak_zhuang'`，保留 condition 子串兼容旧腿。
+
+*版本*：门层 `SELL_GATE_LAYER_VERSION` SG5 → SG6；主包 v91 → v92（deploy dry-run 校验通过，`--commit` 在 182 执行）。通过门恒开（无 policy 维度、不随 factorSellFilter 配置开关——检测腿宽条件须恒过通过门，否则无条件卖出）。
+
+*单测*：改 `_test_weak_zhuang_system`（C/D 段改通过门真值表 + D3/D5 源码锁）、`_test_sell_gate_layer`（链序 / 通过门 blocked=activated∧!hit / D1 随机不变式混检测腿 / G 段源码锁）、`_test_strategy_library_validate_legs`（新增 I 段 sellKind/passGate 真值表）、`_test_corrective_reentry`（A4b 弱庄检测腿新签名）、`_test_sell_debounce_leg_config`；冒烟 `tmp-signals-sell-gate-smoke`（R1 链序 + 通过门行渲染 + 补 T277 遗留的 fallLegSecAfterEntry 旧键）。
+
+*余留*：主包 v92 尚未部署（182 `--commit`，前置校验按红线 15 硬断言）；行为等价对拍（弱庄·未热→卖 / 变热→持有 两类逐笔一致）+「非弱庄币」新增留痕行为核查待跑（先小集合，542/三窗等用户指示）。
+

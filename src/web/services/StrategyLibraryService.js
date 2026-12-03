@@ -90,7 +90,7 @@ function validateLegs(side, legs) {
     }
     // lazy require：保持「require 本文件零依赖」的可测性；require 缓存后无重复开销
     const { ConditionEvaluator } = require('../../strategies/ConditionEvaluator');
-    const { normalizeSellDebounce, normalizeSellLegDebounce, normalizeSignalGate } = require('../../strategies/StrategyEngine');
+    const { normalizeSellDebounce, normalizeSellLegDebounce, normalizeSellKind, normalizeSignalGate } = require('../../strategies/StrategyEngine');
     const { getAvailableFactorIds } = require('../../trading-engine/core/FactorBuilder');
     const { PreBuyCheckService } = require('../../trading-engine/pre-check/PreBuyCheckService');
     const { GmgnRiskCheckService } = require('../../trading-engine/pre-check/GmgnRiskCheckService');
@@ -158,6 +158,12 @@ function validateLegs(side, legs) {
         // 因子卖出过滤门（T157/T157b）：腿字段已退役，携带即 400
         if (leg.factorSellFilter !== undefined && leg.factorSellFilter !== null) {
             errors.push(`腿[${i}] 携带已退役字段 factorSellFilter（T157b 全腿化：卖出过滤=实验级 fourmemeWs.factorSellFilter 配置全腿生效，不逐腿标记）`);
+        }
+        // 卖出信号二分类（T29X）：sellKind='proactive'|'detection' + 检测腿 passGate（通过门 id）。
+        // 与 loadStrategies normalizeSellKind 同源（三防线同源）
+        const sellKindNorm = normalizeSellKind(leg, side);
+        if (sellKindNorm.error) {
+            errors.push(`腿[${i}] ${sellKindNorm.error}（T29X 卖出信号二分类）`);
         }
         // 买信号驱动作弊门条件（CD158）：仅买腿可配
         if (String(leg.cheatCheckCondition || '').trim() !== '' && side !== 'buy') {

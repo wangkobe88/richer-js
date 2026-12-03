@@ -620,68 +620,76 @@ const PACK_DEFINITION = {
       "name": "弱庄时间评估-持仓1分钟",
       "action": "sell",
       "priority": 2,
-      "condition": "entryWeakZhuangShape == 1 AND realHoldDuration >= 60",
+      "condition": "realHoldDuration >= 60",
+      "sellKind": "detection",
+      "passGate": "weak_zhuang",
       "cards": "all",
       "maxExecutions": null,
-      "cooldownSec": 60,
+      "cooldownSec": 3600,
       "bypassDebounce": false,
       "sellDebounce": {
         "debounceMs": 1500,
         "minTicks": 3,
         "maxWaitMs": 60000
       },
-      "description": "T268 弱庄时间触发腿 ①（2026-11-30 用户裁定「增加 上涨50%/持仓1分钟/持仓3分钟/持仓5分钟 的卖出触发信号，然后构建一个检测这种形态的门控，如果形态改变了，就保留，没有变化就卖掉」）：疑似弱庄币（买入成交信号分类 suspected_weak_zhuang，FA latch entryWeakZhuangShape==1 首买定终身）持仓满 60s → 触发卖出评估（全清）。触发是触发、过滤是过滤：管辖=卖出过滤门第九门「弱庄形态变热保持」（weak_zhuang_heat_hold）——触发时刻近 30s 成交 ≥0.19B=形态破了且热度持续（有人接力）→ 拦住保留；热度冷却/没破/幻觉破（一次性涌入砸完又冷）→ 放行卖出。每个时间触发点独立评估、无跨信号状态；被拦=按腿冷却 60s 重试（每 60s 一个评估机会）。priority 2=下跌止损 A/B/F（P1）之后、硬止损同优先级（数组序在后——−30 兜底先评）；断流止损/下跌止损/硬止损不经过本门（触发腿特例）。null 语义：entryWeakZhuangShape null（未锁存/手工买/重启恢复）或 realHoldDuration null → 恒 false 不触发（fail-closed 宁不评估不误卖）。去抖=默认确认窗 1500ms·3tick·60s（用户裁定「默认确认窗」）"
+      "description": "T268 弱庄时间触发腿 ① + T29X 改检测腿（2026-11-30 用户裁定「增加 上涨50%/持仓1/3/5分钟 的卖出触发信号」；2026-12-03 用户裁定卖出信号二分类——condition 去掉 entryWeakZhuangShape 前缀、改 sellKind=detection + passGate=weak_zhuang；同日用户裁定「各只检测一次（或冷却 1 小时），每个代币一般最多四次主动检测」——cooldownSec 60 → 3600）：持仓满 60s → 触发「检测」评估（全清）。触发是触发、检测是检测：管辖=卖出通过门「弱庄币且未变热」（weak_zhuang，kind='pass'）——FA latch entryWeakZhuangShape==1 ∧ 触发时刻近 30s 成交 <0.19B（未热）→ 通过卖出；未检出/变热 → 拦截留痕持有。四个时间触发点（60/180/300/profit50）各只检测一次、被拦=冷却 1 小时不反复重试（留痕最多四次）。priority 2。null 语义：entryWeakZhuangShape null（未锁存/手工买/重启恢复）→ 通过门不过、留痕持有（fail-closed 宁不评估不误卖）。去抖=默认确认窗 1500ms·3tick·60s"
     },
     {
       "id": "weakZhuangTime180",
       "name": "弱庄时间评估-持仓3分钟",
       "action": "sell",
       "priority": 2,
-      "condition": "entryWeakZhuangShape == 1 AND realHoldDuration >= 180",
+      "condition": "realHoldDuration >= 180",
+      "sellKind": "detection",
+      "passGate": "weak_zhuang",
       "cards": "all",
       "maxExecutions": null,
-      "cooldownSec": 60,
+      "cooldownSec": 3600,
       "bypassDebounce": false,
       "sellDebounce": {
         "debounceMs": 1500,
         "minTicks": 3,
         "maxWaitMs": 60000
       },
-      "description": "T268 弱庄时间触发腿 ②（2026-11-30 用户裁定「持仓3分钟」评估点）：判据/门控/冷却/去抖与持仓 1 分钟腿同款（详见 weakZhuangTime60）。3min 时点独立评估：1min 被 hold 的票在此重新看形态——幻觉破（热度又冷）则放行卖出；仍热继续 hold。与 ① 腿并存时同 priority 数组序评估（① 在前）"
+      "description": "T268 弱庄时间触发腿 ② + T29X 改检测腿（2026-11-30 用户裁定「持仓3分钟」评估点）：判据/门控/冷却/去抖与持仓 1 分钟腿同款（详见 weakZhuangTime60）。3min 时点独立评估：1min 被 hold 的票在此重新看形态——形态又冷（通过门过）则放行卖出；仍热继续 hold。与 ① 腿并存时同 priority 数组序评估（① 在前）"
     },
     {
       "id": "weakZhuangTime300",
       "name": "弱庄时间评估-持仓5分钟",
       "action": "sell",
       "priority": 2,
-      "condition": "entryWeakZhuangShape == 1 AND realHoldDuration >= 300",
+      "condition": "realHoldDuration >= 300",
+      "sellKind": "detection",
+      "passGate": "weak_zhuang",
       "cards": "all",
       "maxExecutions": null,
-      "cooldownSec": 60,
+      "cooldownSec": 3600,
       "bypassDebounce": false,
       "sellDebounce": {
         "debounceMs": 1500,
         "minTicks": 3,
         "maxWaitMs": 60000
       },
-      "description": "T268 弱庄时间触发腿 ③（2026-11-30 用户裁定「持仓5分钟」评估点；「hold 只到某时点，之后交给常规卖腿」）：判据/门控/冷却/去抖与持仓 1 分钟腿同款（详见 weakZhuangTime60）。5min 是最后一个时间评估点——此后仍热的票交给常规卖腿体系（断流止损/下跌止损/硬止损/毕业卖/止盈）自然接管，时间腿不再介入（条件 realHoldDuration >= 300 恒真但冷却 60s 下每 60s 仍有评估——每次独立过门，形态冷了随时放行卖出）"
+      "description": "T268 弱庄时间触发腿 ③ + T29X 改检测腿（2026-11-30 用户裁定「持仓5分钟」评估点；「hold 只到某时点，之后交给常规卖腿」）：判据/门控/冷却/去抖与持仓 1 分钟腿同款（详见 weakZhuangTime60）。5min 是最后一个时间评估点——四个检测点（60/180/300/profit50）各只检测一次、冷却 1 小时不反复重试，此后仍热的票交给常规卖腿体系自然接管"
     },
     {
       "id": "weakZhuangProfit50",
       "name": "弱庄时间评估-上涨50%",
       "action": "sell",
       "priority": 2,
-      "condition": "entryWeakZhuangShape == 1 AND profitPercent >= 50",
+      "condition": "profitPercent >= 50",
+      "sellKind": "detection",
+      "passGate": "weak_zhuang",
       "cards": "all",
       "maxExecutions": null,
-      "cooldownSec": 60,
+      "cooldownSec": 3600,
       "bypassDebounce": false,
       "sellDebounce": {
         "debounceMs": 1500,
         "minTicks": 3,
         "maxWaitMs": 60000
       },
-      "description": "T268 弱庄时间触发腿 ④（2026-11-30 用户裁定「上涨50%」评估点）：疑似弱庄币浮盈达 +50% → 触发卖出评估（全清）。判据/门控/冷却/去抖与持仓 1 分钟腿同款（详见 weakZhuangTime60）——浮盈 +50% 时若形态破了且热度持续（有人接力）→ hold 拿住（弱庄变热门的路径，如 0x9cfb +697%）；热度冷却/一次性涌入 → 放行落袋。profitPercent null（无锚）→ 恒 false fail-closed"
+      "description": "T268 弱庄时间触发腿 ④ + T29X 改检测腿（2026-11-30 用户裁定「上涨50%」评估点）：浮盈达 +50% → 触发「检测」评估（全清）。判据/门控/冷却/去抖与持仓 1 分钟腿同款（详见 weakZhuangTime60）——浮盈 +50% 时若弱庄且未热（通过门过）→ 卖出落袋；弱庄变热（有人接力）→ hold 拿住（如 0x9cfb +697%）；非弱庄 → 留痕持有。profitPercent null（无锚）→ 恒 false fail-closed"
     },
     {
       "id": "downtrendStopAFloor",
