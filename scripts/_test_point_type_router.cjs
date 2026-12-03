@@ -730,8 +730,8 @@ BURST.tradeCount = 20; // T281 unfired 线夹具
     assert.notStrictEqual(classifyPointType(MM_SPAN_LOW, ALL_ON_H).type, 'market_maker_rhythm_pit');
     const MM_SPAN_NULL = { ...MM, minMaxBlockSpan: null };
     assert.notStrictEqual(classifyPointType(MM_SPAN_NULL, ALL_ON_H).type, 'market_maker_rhythm_pit');
-    // PT132 捆绑 BNB 占比下限 63（同块≥2钱包块的 BNB 占比）：62.9（恰线下方）与 null 都不归做市（超活跃散户大额单稀释捆绑）
-    const MM_B2W_LOW = { ...MM, bundle2WalletBnbSharePct: 62.9 };
+    // PT132 捆绑 BNB 占比下限 60（同块≥2钱包块的 BNB 占比）：59.9（恰线下方）与 null 都不归做市（超活跃散户大额单稀释捆绑）
+    const MM_B2W_LOW = { ...MM, bundle2WalletBnbSharePct: 59.9 };
     assert.notStrictEqual(classifyPointType(MM_B2W_LOW, ALL_ON_H).type, 'market_maker_rhythm_pit');
     const MM_B2W_NULL = { ...MM, bundle2WalletBnbSharePct: null };
     assert.notStrictEqual(classifyPointType(MM_B2W_NULL, ALL_ON_H).type, 'market_maker_rhythm_pit');
