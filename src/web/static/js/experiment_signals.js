@@ -5233,7 +5233,7 @@ class ExperimentSignals {
       const sellDebounceHtml = this._sellDebounceRowHtml({ strategyId, metadata, isManualTrade: sellIsManualTrade,
         hardExit: hardExitLabel, legHit: !!sellCondition && !sellLegMiss });
       const sellTypeCardHtml = (sellGateInfo && sellTypeInfo) ? this._sellTypeCardHtml(sellTypeInfo, sellGateInfo, metadata) : '';
-      const sellGateHtml = sellGateInfo ? this._sellGateCardHtml(sellGateInfo) : '';
+      const sellGateHtml = sellGateInfo ? this._sellGateCardHtml(sellGateInfo, metadata.trendFactors || null) : '';
       const sellBadge = tradeResult.trade && tradeResult.trade.success
         ? '<span class="text-xs px-2 py-1 bg-green-100 text-green-800 rounded-full">✅ 已执行</span>'
         : (isBlocked && sellGateInfo
@@ -5943,12 +5943,29 @@ class ExperimentSignals {
    * 因子过滤门卡）。
    * @private
    */
-  _sellGateCardHtml(gl) {
+  _sellGateCardHtml(gl, trendFactors) {
     const rows = Array.isArray(gl.rows) ? gl.rows : [];
     const sm = gl.summary || {};
     const pass = gl.pass === true;
     const primary = gl.primary || null;
     const labels = (this._sellPointTypeRegistry && this._sellPointTypeRegistry.labels) || { exempt: {}, offBy: {} };
+    // 通过门 weak_zhuang 判据值实时从 trendFactors 算（覆盖落库 value——旧信号行 value 只有
+    // 简略「触发腿=非检测信号」，因子快照在 metadata.trendFactors；实时算保证「每次卖出都展示
+    // 通过门判据」。判据口径与后端 sell-gate-layer rowValue 同源：弱庄=entryWeakZhuangShape===1、
+    // 热度线 0.19、act30 缺失归「—」）
+    const wzValue = (r) => {
+      if (r.id !== 'weak_zhuang') return null;
+      const tf = trendFactors || {};
+      const ez = tf.entryWeakZhuangShape;
+      const a30 = tf.actTotalBnb30s;
+      const a30num = typeof a30 === 'number' && Number.isFinite(a30);
+      const a30txt = a30num ? String(Math.round(a30 * 1e4) / 1e4) : '—';
+      const core = `弱庄标记=${ez === 1 ? '是' : (ez === 0 ? '否' : '—')} · 近30s成交=${a30txt}B · 热度=${a30num ? (a30 >= 0.19 ? '变热（持有）' : '未热（卖出）') : '—'}`;
+      const offBy = r.offBy || [];
+      if (offBy.includes('not_detection_signal')) return `触发腿=非检测信号 · ${core}`;
+      if (offBy.includes('bound_to_other_pass_gate')) return `触发腿=绑定其它通过门 · ${core}`;
+      return core;
+    };
     const badge = pass
       ? '<span class="text-xs px-2 py-1 bg-green-200 text-green-900 rounded-full font-bold">✅ 放行</span>'
       : `<span class="text-xs px-2 py-1 bg-red-200 text-red-900 rounded-full font-bold">🚫 拦 ${this._escapeHtml(primary ? primary.code : '')}</span>`;
@@ -5967,7 +5984,8 @@ class ExperimentSignals {
       const st = this._sellGateRowState(r, labels);
       const rule = r.triggerRule ? `<div class="text-indigo-300">${this._escapeHtml(r.triggerRule)}</div>` : '';
       const exempt = r.exempt ? `<div class="text-indigo-400">豁免：${this._escapeHtml(labels.exempt[r.exempt] || r.exempt)}</div>` : '';
-      return `<tr class="${st.cls}"><td class="px-2 py-0.5 border-t border-gray-600 whitespace-nowrap align-top">${this._escapeHtml(r.label || r.id)}</td><td class="px-2 py-0.5 border-t border-gray-600 w-2/5 align-top"><div class="flex flex-wrap gap-1">${r.value ? valChips(r) : '—'}</div></td><td class="px-2 py-0.5 border-t border-gray-600 text-gray-400 align-top">${this._escapeHtml(r.line || '')}${rule}${exempt}</td><td class="px-2 py-0.5 border-t border-gray-600 whitespace-nowrap align-top ${st.tcls}" title="${this._escapeHtml(st.title || '')}">${st.text}</td></tr>`;
+      const value = wzValue(r) || r.value;
+      return `<tr class="${st.cls}"><td class="px-2 py-0.5 border-t border-gray-600 whitespace-nowrap align-top">${this._escapeHtml(r.label || r.id)}</td><td class="px-2 py-0.5 border-t border-gray-600 w-2/5 align-top"><div class="flex flex-wrap gap-1">${value ? valChips({ value }) : '—'}</div></td><td class="px-2 py-0.5 border-t border-gray-600 text-gray-400 align-top">${this._escapeHtml(r.line || '')}${rule}${exempt}</td><td class="px-2 py-0.5 border-t border-gray-600 whitespace-nowrap align-top ${st.tcls}" title="${this._escapeHtml(st.title || '')}">${st.text}</td></tr>`;
     };
     return `
           <div class="mt-2 mb-2 p-2 bg-gray-900 rounded border ${pass ? 'border-emerald-300' : 'border-red-400'}">
