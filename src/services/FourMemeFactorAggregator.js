@@ -2526,12 +2526,19 @@ class FourMemeFactorAggregator extends EventEmitter {
                     const _bn = Number(blockNumber);
                     if (state._curBuyBlock !== null && state._curBuyBlock !== _bn) {
                         if (state._curBuyWallets.size >= 3 || state._curBuyHasLarge) state._bundleBlockCount++;
+                        // ── T299 续 bundle2WalletBnbSharePct：同块 ≥2 钱包块的合计 BNB ÷
+                        //    全部买入块合计 BNB（BNB 加权=热散户大额单稀释捆绑，块数口径不分离；
+                        //    详见交易台账 T299 续 PT132）──
+                        if (state._curBuyWallets.size >= 2) state._bundle2WalletBnb += state._curBuyBlockBnb;
+                        state._totalBuyBlockBnb += state._curBuyBlockBnb;
                         state._buyBlockCount++;
                         state._curBuyWallets.clear();
                         state._curBuyHasLarge = false;
+                        state._curBuyBlockBnb = 0;
                     }
                     state._curBuyBlock = _bn;
                     state._curBuyWallets.add(walletAddr);
+                    state._curBuyBlockBnb += bnbAmount;
                     if (bnbAmount >= 0.3) state._curBuyHasLarge = true;
                 }
             }
@@ -3238,6 +3245,9 @@ class FourMemeFactorAggregator extends EventEmitter {
             _curBuyBlock: null,    // 当前打开（未闭合）的买入块号
             _curBuyWallets: new Set(), // 当前买入块内 distinct 钱包（做市块=≥3钱包 捆绑）
             _curBuyHasLarge: false, // 当前买入块内是否含大额单（≥0.3B）
+            _curBuyBlockBnb: 0,    // T299 续 当前买入块内合计 BNB（bundle2WalletBnbSharePct 原料）
+            _bundle2WalletBnb: 0,  // 已闭合「同块 ≥2 钱包」块的合计 BNB（分子）
+            _totalBuyBlockBnb: 0,  // 已闭合买入块的合计 BNB（分母）
 
             _recentTicks: [],    // 滑窗速率原料 {ts, isBuy, bnb, priceBnb, priceReliable, blockNumber}
             _activityEvents: [], // act* 8 键原料 {ts, w, buy, bnb, bn, li}（到达序 push，读点按 ts 过滤容忍
@@ -6868,6 +6878,15 @@ class FourMemeFactorAggregator extends EventEmitter {
             //     离线重建证 114/121 票密度在第 3 块就 ≥50%，8 块门槛过度保守；但 57 票会振荡掉回）──
             bundleBlockDensityPct: state._buyBlockCount >= 4
                 ? parseFloat((100 * state._bundleBlockCount / state._buyBlockCount).toFixed(2))
+                : null,
+
+            // ── T299 续 bundle2WalletBnbSharePct（PT132）：同块 ≥2 钱包块的合计 BNB ÷
+            //    全部已闭合买入块合计 BNB ×100。BNB 加权口径——块数口径不分离（热散户票
+            //    单笔大额单 0.4~1.0B 的 BNB 占比高，几个大额单就把捆绑比例稀释掉）；
+            //    「捆绑≥2钱包 BNB 占比 <63」= 超活跃散户（大额单主导、捆绑缺失），
+            //    做市币逐块多钱包协同 ≥63。null=无已闭合买入块 证据不足 fail-closed ──
+            bundle2WalletBnbSharePct: state._totalBuyBlockBnb > 0
+                ? parseFloat((100 * state._bundle2WalletBnb / state._totalBuyBlockBnb).toFixed(2))
                 : null,
 
             // （首窗累计 earlyTrades* 10 键已随 T71 2026-10-26 删除——冻结窗族整族退役，

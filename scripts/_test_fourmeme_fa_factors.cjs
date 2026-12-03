@@ -799,6 +799,9 @@ function scenarioFactorKeys(FA, baselineKeys) {
         // T298 做市同块等额捆绑块密度（2026-12-03 用户「同块等额捆绑现象很多、占据主导；
         //   tps 太重不是本质」——同块 ≥2 钱包同额块数 ÷ 买入块数）
         'bundleBlockDensityPct',
+        // PT132 做市捆绑 BNB 占比（2026-12-03 用户「热票额度大但捆绑缺失→超活跃散户」：
+        //   同块 ≥2 钱包块的合计 BNB ÷ 全部买入块 BNB，BNB 加权口径）
+        'bundle2WalletBnbSharePct',
         'burstStallMs', 'burstWaveSec', 'burstWaveBuyBnb', 'burstWaveSellBnb', 'burstWaveBuyN',
         // 2026-11-28 T249 有交易块窗族五键（用户裁定「不能只看时间」——块窗涨幅
         // 三键+块版集中度+块数观察键；详见 _test_traded_block_chg.cjs）

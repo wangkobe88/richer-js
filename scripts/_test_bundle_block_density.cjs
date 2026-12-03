@@ -4,6 +4,7 @@
  * bundleBlockDensityPct = 做市块（大额单≥0.3B ∨ 同块≥3钱包〔等额非等额都算〕）÷ 买入块数。
  * 闭合块 ≥8 才出值，否则 null。
  * 事故现场反证：①块闭合判定缺失=密度恒0 ②大额支漏接 ③捆绑门槛误写「等额」=非等额捆绑漏检。
+ * PT132 bundle2WalletBnbSharePct = 同块 ≥2 钱包块的合计 BNB ÷ 全部闭合买入块 BNB ×100（BNB 加权）。
  */
 'use strict';
 const assert = require('assert');
@@ -23,6 +24,10 @@ function make() { const fa = new FA({}); const T = '0x11111111111111111111111111
 function densityAfter(fa, T, t0, ticks) {
   ticks.forEach((t, i) => fa.processTick(mkTick(T, t0 + i * 1000, true, t.amt, t.w, t.blk), { emitFactors: false }));
   return fa.buildFactorMap(T, t0 + ticks.length * 1000).bundleBlockDensityPct;
+}
+function b2wAfter(fa, T, t0, ticks) {
+  ticks.forEach((t, i) => fa.processTick(mkTick(T, t0 + i * 1000, true, t.amt, t.w, t.blk), { emitFactors: false }));
+  return fa.buildFactorMap(T, t0 + ticks.length * 1000).bundle2WalletBnbSharePct;
 }
 let pass = 0, fail = 0;
 function check(name, fn) { try { fn(); pass++; console.log('  ✓ ' + name); } catch (e) { fail++; console.log('  ✗ ' + name + '\n    ' + e.message); } }
@@ -87,5 +92,57 @@ check('大额下界：0.299 非做市、0.3 做市', () => {
   assert.strictEqual(d, 12.5, '0.3 大额 → 12.5%，得 ' + d);
 });
 
-console.log(`\nT298 bundleBlockDensityPct 单测：${pass} 通过，${fail} 失败`);
+// ── PT132 bundle2WalletBnbSharePct = 同块 ≥2 钱包块的合计 BNB ÷ 全部闭合买入块 BNB ×100（BNB 加权）──
+check('PT132 无闭合块 → null', () => {
+  const { fa, T, t0 } = make();
+  const d = b2wAfter(fa, T, t0, [{ amt: 0.2, w: 'A', blk: 100 }]);
+  assert.strictEqual(d, null, '无闭合块 → null，得 ' + d);
+});
+
+check('PT132 单钱包大额块 vs ≥2钱包块的 BNB 加权占比', () => {
+  // 热散户形状：大额单块（单钱包 0.5/0.3）BNB 占比高 → 捆绑占比被稀释
+  const { fa, T, t0 } = make();
+  const d = b2wAfter(fa, T, t0, [
+    { amt: 0.5, w: 'A', blk: 100 },                                   // 单钱包大额（非捆绑，入分母）
+    { amt: 0.2, w: 'B', blk: 101 }, { amt: 0.2, w: 'C', blk: 101 },   // ≥2钱包（入分子分母 0.4）
+    { amt: 0.3, w: 'D', blk: 102 },                                   // 单钱包大额（非捆绑，入分母）
+    { amt: 0.1, w: 'E', blk: 103 },                                   // 触发 102 闭合
+  ]);
+  // 分子=0.4，分母=0.5+0.4+0.3=1.2 → 33.33%
+  assert.strictEqual(d, 33.33, '应 33.33%，得 ' + d);
+});
+
+check('PT132 全 ≥2钱包块 → 100%；全单钱包块 → 0%', () => {
+  const { fa, T, t0 } = make();
+  let d = b2wAfter(fa, T, t0, [
+    { amt: 0.1, w: 'A', blk: 200 }, { amt: 0.2, w: 'B', blk: 200 },   // ≥2钱包
+    { amt: 0.1, w: 'C', blk: 201 }, { amt: 0.1, w: 'D', blk: 201 },   // ≥2钱包
+    { amt: 0.1, w: 'E', blk: 202 },                                   // 触发闭合
+  ]);
+  assert.strictEqual(d, 100, '全 ≥2钱包 → 100%，得 ' + d);
+  const { fa: fa2, T: T2, t0: t02 } = make();
+  d = b2wAfter(fa2, T2, t02, [
+    { amt: 0.5, w: 'A', blk: 300 },
+    { amt: 0.4, w: 'B', blk: 301 },
+    { amt: 0.3, w: 'C', blk: 302 },
+    { amt: 0.1, w: 'D', blk: 303 },   // 触发闭合
+  ]);
+  assert.strictEqual(d, 0, '全单钱包 → 0%，得 ' + d);
+});
+
+check('PT132 尘埃门：<0.01 的买单不入捆绑 BNB（与做市密度同门）', () => {
+  // 单钱包块 0.5B + 尘买 0.005×2 钱包——尘 tick 不进块闭合 → 该块仍按 1 钱包计（非捆绑）
+  const { fa, T, t0 } = make();
+  const d = b2wAfter(fa, T, t0, [
+    { amt: 0.5, w: 'A', blk: 100 },
+    { amt: 0.005, w: 'dust1', blk: 100 },  // <0.01 尘埃门 → 不入 _curBuyWallets/_curBuyBlockBnb
+    { amt: 0.005, w: 'dust2', blk: 100 },
+    { amt: 0.2, w: 'B', blk: 101 },        // 触发 100 闭合；100 按 1 钱包（非捆绑）
+    { amt: 0.1, w: 'C', blk: 102 },        // 触发 101 闭合
+  ]);
+  // 分母=0.5+0.2=0.7，分子=0（100/101 都是单钱包）→ 0%
+  assert.strictEqual(d, 0, '尘埃单不进块 → 0%，得 ' + d);
+});
+
+console.log(`\nT298 bundleBlockDensityPct / PT132 bundle2WalletBnbSharePct 单测：${pass} 通过，${fail} 失败`);
 if (fail > 0) process.exit(1);
