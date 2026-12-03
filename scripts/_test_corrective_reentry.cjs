@@ -180,14 +180,14 @@ console.log('D. 注册表两类型逐字锁');
 {
     const d = R.POINT_TYPES.find((t) => t.id === DOWN);
     const s = R.POINT_TYPES.find((t) => t.id === STALL);
-    check('D1 两类型在场、active:false、排位前两位（downtrend[0] / stall[1]）',
+    check('D1 两类型在场、active:true、排位前两位（downtrend[0] / stall[1]）',
         () => {
             assert.ok(d && s);
-            assert.strictEqual(d.active, false);
-            assert.strictEqual(s.active, false);
+            assert.strictEqual(d.active, true);
+            assert.strictEqual(s.active, true);
             assert.strictEqual(R.POINT_TYPES[0].id, DOWN);
             assert.strictEqual(R.POINT_TYPES[1].id, STALL);
-            assert.strictEqual(R.POINT_TYPE_VERSION, 'PT122');
+            assert.strictEqual(R.POINT_TYPE_VERSION, 'PT124');
         });
     check('D2 判据 / policy 逐字',
         () => {
@@ -196,10 +196,10 @@ console.log('D. 注册表两类型逐字锁');
             assert.deepStrictEqual(d.policy, POLICY);
             assert.deepStrictEqual(s.policy, POLICY);
         });
-    check('D3 缺省激活表：两类型未激活',
+    check('D3 缺省激活表：两类型已激活（active:true 落定开启）',
         () => {
-            assert.strictEqual(R.effectivePointTypeActive(null)[DOWN], false);
-            assert.strictEqual(R.effectivePointTypeActive(null)[STALL], false);
+            assert.strictEqual(R.effectivePointTypeActive(null)[DOWN], true);
+            assert.strictEqual(R.effectivePointTypeActive(null)[STALL], true);
         });
 }
 

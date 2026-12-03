@@ -2515,6 +2515,22 @@ class FourMemeFactorAggregator extends EventEmitter {
                     state._evenBuyBuckets.set(_ek, _ew);
                 }
                 _ew.add(walletAddr);
+                // ── T298 做市同块捆绑钱包块密度原料（2026-12-03 用户「有些做市者不用等额捆绑，
+                //    就是捆绑钱包；等额捆绑是明显特征，但非等额捆绑也没问题」→ 做市块 =
+                //    大额单（≥0.3B）∨ 同块 ≥3 钱包（等额非等额都算，即机器钱包簇）。
+                //    新买入块号到达即闭合上一块判定；Set.add 幂等 → defer 乱序回推收敛 ──
+                if (blockNumber != null) {
+                    const _bn = Number(blockNumber);
+                    if (state._curBuyBlock !== null && state._curBuyBlock !== _bn) {
+                        if (state._curBuyWallets.size >= 3 || state._curBuyHasLarge) state._bundleBlockCount++;
+                        state._buyBlockCount++;
+                        state._curBuyWallets.clear();
+                        state._curBuyHasLarge = false;
+                    }
+                    state._curBuyBlock = _bn;
+                    state._curBuyWallets.add(walletAddr);
+                    if (bnbAmount >= 0.3) state._curBuyHasLarge = true;
+                }
             }
             if (walletAddr) {
                 // T151 出生窗累计买入（大户判据原料——与首买 map 分开：分单 0.15+0.15 也累计；
@@ -3207,8 +3223,18 @@ class FourMemeFactorAggregator extends EventEmitter {
             _blockGapRing: [],     // 相邻 tick 块间隔序列（到达序 push 截尾 64；processTick
                                    //   每行恰推一个——链序喂入时=块间隔真相，乱序回推=到达序
                                    //   近似（act* 同款序列不可重建语义，FactorBuilder 快照透传）；
-                                   //   首 tick 无前件不推）
+                                   //   首 tick 无前件不推）。T298 的 blockGapLe1Pct16 从末尾 16 个取）
             _blockGapLast: null,   // 上一 tick 块号（间隔基准；null=无前件）
+
+            // ── T298 做市同块捆绑钱包块密度（2026-12-03 用户「有些做市者不用等额捆绑，就是
+            //    捆绑钱包；等额捆绑是明显特征，但非等额捆绑也没问题」→ 捆绑+大额一切算比例）：
+            //    做市块 = 大额单（≥0.3B）∨ 同块 ≥3 钱包（等额非等额都算）。块闭合判定——
+            //    新买入块号到达即闭合上一块（defer 乱序回推=到达序近似，与 _blockGapLast 同款）──
+            _buyBlockCount: 0,     // 已闭合买入块数（distinct buy block）
+            _bundleBlockCount: 0,  // 其中「做市块」（大额单 或 同块 ≥3 钱包捆绑）的块数
+            _curBuyBlock: null,    // 当前打开（未闭合）的买入块号
+            _curBuyWallets: new Set(), // 当前买入块内 distinct 钱包（做市块=≥3钱包 捆绑）
+            _curBuyHasLarge: false, // 当前买入块内是否含大额单（≥0.3B）
 
             _recentTicks: [],    // 滑窗速率原料 {ts, isBuy, bnb, priceBnb, priceReliable, blockNumber}
             _activityEvents: [], // act* 8 键原料 {ts, w, buy, bnb, bn, li}（到达序 push，读点按 ts 过滤容忍
@@ -6755,7 +6781,7 @@ class FourMemeFactorAggregator extends EventEmitter {
             bundledAvgTradeBnb300: Number((bundledAvg.winBuyBnb / bundledAvg.effBuyers).toFixed(4)),
             bundledEffBuyers300: bundledAvg.effBuyers,
 
-            // ── T237 做市节奏两键（2026-11-25 用户提案「做市痕迹票识别」：
+            // ── T237 做市节奏两键（2026-11-25 用户提案「做市痕迹票识别」）：
             //    tradesPerSecSinceLaunch=全史总笔数÷秒龄（做市票 ≥1.5 级 vs 对照
             //    ≤0.57 级；null=龄为 0 fail-closed）；
             //    blockGapLe1Pct64=最近 64 个相邻 tick 块间隔 ≤1 的占比 %（做市票
@@ -6765,6 +6791,21 @@ class FourMemeFactorAggregator extends EventEmitter {
                 ? parseFloat((state._totalTrades / tokenAgeSec).toFixed(4)) : null,
             blockGapLe1Pct64: state._blockGapRing.length >= 2
                 ? parseFloat((100 * state._blockGapRing.reduce((acc, g) => acc + (g <= 1 ? 1 : 0), 0) / state._blockGapRing.length).toFixed(2))
+                : null,
+            // ── T298 做市近期节奏键（2026-12-03 用户「前期允许更大比例空缺，做市也要启动阶段，
+            //    形态形成后没有太大空缺就好」=低价区空缺豁免）：blockGapLe1Pct16=最近 16 个相邻
+            //    tick 块间隔 ≤1 的占比 %——只看近期节奏，把启动阶段的空窗滚出窗口（否则 SIF/cz4/1/.AI
+            //    这类「启动有空窗、成形后无空窗」的做市票被 64 窗里的早期空窗误拦）。从同一 ring 的
+            //    末尾 16 个取（ring 上限 64 不裁小，旧键 blockGapLe1Pct64 语义不变）──
+            blockGapLe1Pct16: state._blockGapRing.length >= 2
+                ? parseFloat((100 * state._blockGapRing.slice(-16).reduce((acc, g) => acc + (g <= 1 ? 1 : 0), 0) / state._blockGapRing.slice(-16).length).toFixed(2))
+                : null,
+            // ── T298 做市同块捆绑钱包块密度（2026-12-03 用户「有些做市者不用等额捆绑，就是
+            //    捆绑钱包；等额捆绑是明显特征，但非等额捆绑也没问题」→ 捆绑+大额一切算比例）：
+            //    做市块（大额单≥0.3B ∨ 同块≥3钱包）÷ 买入块数。null=闭合块<8 证据不足 fail-closed
+            //    （8=密度稳定最小块数，早于它噪声大——首几块 1/2=50% 假阳性）──
+            bundleBlockDensityPct: state._buyBlockCount >= 8
+                ? parseFloat((100 * state._bundleBlockCount / state._buyBlockCount).toFixed(2))
                 : null,
 
             // （首窗累计 earlyTrades* 10 键已随 T71 2026-10-26 删除——冻结窗族整族退役，

@@ -55,7 +55,7 @@ console.log('A. 注册表条目与激活表');
         assert.strictEqual(R.POINT_TYPES[0].id, 'downtrend_recovery_reentry');
         assert.strictEqual(R.POINT_TYPES[1].id, 'stall_recovery_reentry');
         assert.strictEqual(R.POINT_TYPES[2].id, T);
-        assert.strictEqual(R.POINT_TYPE_VERSION, 'PT122'); // PT116=纠正过错式买入两臂（downtrend_recovery_reentry / stall_recovery_reentry）；PT115=T294 最后一分钟买入靠尘埃单凑够臂 dust_padded_crowd；PT114=T293 最后一分钟涌入的买单大多是超小额臂 tiny_buy_crowd；PT113=T292 持续上涨「高而短的上涨腿」两条显式激活臂；PT112=T289 买点最后一跳臂 unfired 激活；PT109=T287 高活跃度重新激活并改名 high_activity_pullback_low；PT110=T287 续 大上涨趋势背景三子句；PT111=T287 续二 持续交易中票龄上限
+        assert.strictEqual(R.POINT_TYPE_VERSION, 'PT124'); // PT116=纠正过错式买入两臂（downtrend_recovery_reentry / stall_recovery_reentry）；PT115=T294 最后一分钟买入靠尘埃单凑够臂 dust_padded_crowd；PT114=T293 最后一分钟涌入的买单大多是超小额臂 tiny_buy_crowd；PT113=T292 持续上涨「高而短的上涨腿」两条显式激活臂；PT112=T289 买点最后一跳臂 unfired 激活；PT109=T287 高活跃度重新激活并改名 high_activity_pullback_low；PT110=T287 续 大上涨趋势背景三子句；PT111=T287 续二 持续交易中票龄上限
         assert.strictEqual(R.POINT_TYPES[R.POINT_TYPES.length - 1].id, 'normal', 'normal 仍须末位');
     });
     check('A2 ★active:false（用户裁定「先把代码落了，但是先不激活」）——缺省有效激活表=未激活', () => {
@@ -86,7 +86,7 @@ console.log('B. 分类真值表');
         assert.strictEqual(r.type, T);
         assert.strictEqual(r.label, R.POINT_TYPES.find((x) => x.id === T).label);
         assert.deepStrictEqual(r.policy, POLICY);
-        assert.strictEqual(r.version, 'PT122');
+        assert.strictEqual(r.version, 'PT124');
         for (const k of ['boughtByPointType', 'quietSpanMs', 'quietSurgeSec', 'anchor15sMaxBuyBnb', 'anchorTickIsBuy']) {
             assert.ok(Object.prototype.hasOwnProperty.call(r.snapshot, k), `快照缺 ${k}`);
         }

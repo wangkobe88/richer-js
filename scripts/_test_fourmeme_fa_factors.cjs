@@ -785,12 +785,16 @@ function scenarioFactorKeys(FA, baselineKeys) {
         // 趋势三键）、lifetime{Buy,Sell,Trade}VolumeBnb（T239 V2 三键）、
         // freshWalletHoldPct（T239 V3.2 新钱包持仓刀）、boughtByPointType
         // （T240 做市形态破位卖腿）、gmgnProfiledBuyerPct（T240 PT69 散户画像
-        // 保护）、tradesPerSecSinceLaunch/blockGapLe1Pct64（T240 节奏两键）、
+        // 保护）、tradesPerSecSinceLaunch/blockGapLe1Pct64（T240 节奏两键）、blockGapLe1Pct16（T298 近期节奏键）、
         // burst 波五键（T244 activity_burst 类型判据键）
         'chg3Pct', 'chg60Pct', 'chg300Pct',
         'lifetimeBuyVolumeBnb', 'lifetimeSellVolumeBnb', 'lifetimeTradeVolumeBnb',
         'freshWalletHoldPct', 'boughtByPointType', 'gmgnProfiledBuyerPct',
         'tradesPerSecSinceLaunch', 'blockGapLe1Pct64',
+        'blockGapLe1Pct16',
+        // T298 做市同块等额捆绑块密度（2026-12-03 用户「同块等额捆绑现象很多、占据主导；
+        //   tps 太重不是本质」——同块 ≥2 钱包同额块数 ÷ 买入块数）
+        'bundleBlockDensityPct',
         'burstStallMs', 'burstWaveSec', 'burstWaveBuyBnb', 'burstWaveSellBnb', 'burstWaveBuyN',
         // 2026-11-28 T249 有交易块窗族五键（用户裁定「不能只看时间」——块窗涨幅
         // 三键+块版集中度+块数观察键；详见 _test_traded_block_chg.cjs）
