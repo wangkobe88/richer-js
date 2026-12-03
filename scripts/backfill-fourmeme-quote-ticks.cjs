@@ -146,15 +146,25 @@ async function backfillToken(db, token, quote, rate, bnbUsd) {
 
         plan = [];
         skipped = [];
-        for (const token of tokens) {
-            const quote = await collector._getTokenQuote(token);
-            if (quote == null) { skipped.push({ token, quote: null, reason: '盘型查询失败' }); continue; }
-            if (quote === ZERO) continue; // BNB 盘
-            const conv = await collector._getQuoteConversion(quote);
-            if (!conv) { skipped.push({ token, quote, reason: '汇率不可得（三级源+多跳全 miss）' }); continue; }
-            const tickCount = await countTicks(db, token);
-            plan.push({ token, quote, rate: conv.rate, tickCount });
+        // 并发查 quote/rate（103k 个 distinct token 串行要 5h+；_getTokenQuote/_getQuoteConversion
+        // 内部有 inflight 去重 + 永久缓存，并发安全）。plan/skipped 乱序无碍（回填幂等）
+        const tokenArr = [...tokens];
+        let qi = 0;
+        const QUOTE_CONCURRENCY = 40;
+        async function quoteWorker() {
+            while (qi < tokenArr.length) {
+                const token = tokenArr[qi++];
+                const quote = await collector._getTokenQuote(token);
+                if (quote == null) { skipped.push({ token, quote: null, reason: '盘型查询失败' }); continue; }
+                if (quote === ZERO) continue; // BNB 盘
+                const conv = await collector._getQuoteConversion(quote);
+                if (!conv) { skipped.push({ token, quote, reason: '汇率不可得（三级源+多跳全 miss）' }); continue; }
+                const tickCount = await countTicks(db, token);
+                plan.push({ token, quote, rate: conv.rate, tickCount });
+                if (qi % 5000 === 0) console.log(`  查盘进度 ${qi}/${tokenArr.length}（quote 盘 ${plan.length}）`);
+            }
         }
+        await Promise.all(Array.from({ length: QUOTE_CONCURRENCY }, () => quoteWorker()));
 
         console.log(`\n回填计划：quote 盘 token ${plan.length} 个 / 跳过 ${skipped.length} 个`);
         let totalTicks = 0;
