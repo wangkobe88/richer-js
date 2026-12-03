@@ -2019,13 +2019,26 @@ class FourMemeFactorAggregator extends EventEmitter {
             if (state._maxTickGapSec === null || _gapSec > state._maxTickGapSec) state._maxTickGapSec = _gapSec;
         }
 
-        // ── T118 断流足额门水位（0x48ce 案 2026-11-05 用户指令「这个级别的交易就
-        //    给忽略掉吧，至少 0.02 吧」）：微量成交不算流动性证据——bnbAmount ≥ 阈值
-        //    才推 lastSubstantialTickAt。与 lastTickAt 同点同 Math.max 防回拨；阈值
-        //    null（缺省）= 水位恒 null，零消费者零影响 ──
-        if (this._substantialTickBnb != null && bnbAmount >= this._substantialTickBnb) {
-            state.lastSubstantialTickAt = state.lastSubstantialTickAt === null
-                ? ts : Math.max(state.lastSubstantialTickAt, ts);
+        // ── T118/T233 断流足额门水位（0x48ce 案 2026-11-05 用户指令「这个级别的交易就
+        //    给忽略掉吧，至少 0.02 吧」+ 2026-12-03 用户「断流判定改一下，55 秒窗口出现的
+        //    交易总额大于一定阈值即可，不一定非要一个交易」）：微量成交不算流动性证据——
+        //    从上次推水位后累计 bnbAmount（buy+sell 都算），累计 ≥ 阈值才推 lastSubstantialTickAt
+        //    并重置累计（小交易凑够也算有交易流，不再要求单笔达标）。与 lastTickAt 同点同
+        //    Math.max 防回拨；阈值 null（缺省）= 水位恒 null，零消费者零影响 ──
+        if (this._substantialTickBnb != null) {
+            // 累计窗口过期（超过 55s 未达标）→ 重置累计，避免跨窗凑额（严格「55 秒窗口」语义）
+            if (state._recentCumStartTs != null && ts - state._recentCumStartTs > 55000) {
+                state._recentCumBnb = 0;
+                state._recentCumStartTs = ts;
+            }
+            state._recentCumBnb = (state._recentCumBnb || 0) + bnbAmount;
+            if (state._recentCumStartTs == null) state._recentCumStartTs = ts;
+            if (state._recentCumBnb >= this._substantialTickBnb) {
+                state.lastSubstantialTickAt = state.lastSubstantialTickAt === null
+                    ? ts : Math.max(state.lastSubstantialTickAt, ts);
+                state._recentCumBnb = 0;
+                state._recentCumStartTs = ts;
+            }
         }
 
         // ── 因子构建与事件发射 ──
@@ -6981,8 +6994,9 @@ class FourMemeFactorAggregator extends EventEmitter {
             entryBundlePairGapSec: state._entryBundlePairMinGapSec == null ? null : parseFloat(state._entryBundlePairMinGapSec.toFixed(2)),
             // T233 stall 卖腿水位键（2026-11-24 stallClose 腿化）：距上笔足额 tick
             // 秒数（lastSubstantialTickAt 水位，阈值=substantialTickBnb factorParam）。
-            // null=水位缺失（阈值未注入/本进程未见足额 tick）→ 比较恒 false
-            // fail-closed 不触发；断流期随 now 入参走钟（实时墙钟/回测虚拟钟）
+            // 足额口径 2026-12-03 起=累计（从上次推水位后 buy+sell 合计 ≥ 阈值才推，
+            // 小交易凑够也算有交易流）。null=水位缺失（阈值未注入/本进程未见足额 tick）
+            // → 比较恒 false fail-closed 不触发；断流期随 now 入参走钟（实时墙钟/回测虚拟钟）
             idleSecSinceLastSubstantialTick: state.lastSubstantialTickAt !== null
                 ? Math.max((now - state.lastSubstantialTickAt) / 1000, 0) : null,
 

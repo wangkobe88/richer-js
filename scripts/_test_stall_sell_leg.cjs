@@ -130,6 +130,15 @@ const evalCond = (cond, f) => new StrategyEngine({}).evaluateCondition(cond, f);
             const f3 = fa.buildFactorMap('0xt', T0 + 63000);
             check('B1c 足额卖行也推水位 → 1.0', () => f3.idleSecSinceLastSubstantialTick, 1);
         }
+        // B1d 新语义（2026-12-03 用户「55 秒窗口内交易总额大于阈值即可，不一定非要一个交易」）：
+        // 两笔小交易累计 ≥ 阈值也算有交易流（不再要求单笔达标）
+        {
+            const fa = newFA();
+            fa.processTick(mkTick({ bnb_amount: 0.006, timestamp: T0 + 1000 }));
+            fa.processTick(mkTick({ bnb_amount: 0.006, timestamp: T0 + 3000 }));
+            const f = fa.buildFactorMap('0xt', T0 + 31000);
+            check('B1d 两笔 0.006 累计 ≥0.01 推水位 → idle=28', () => f.idleSecSinceLastSubstantialTick, 28);
+        }
         // B2 探针收键 + FactorBuilder 白名单 + getFactorKeys
         {
             const fa = newFA();
