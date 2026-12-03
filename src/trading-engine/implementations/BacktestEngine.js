@@ -3640,7 +3640,15 @@ class BacktestEngine extends AbstractTradingEngine {
 
         // 纠正过错式买入（2026-12-02）：锁存最近一次策略卖出腿 kind（覆盖写）+ 卖出时刻
         // （secSinceLastExit 现算原料）——与实时引擎同款；回测用虚拟时钟 nowTs
-        this._factorAggregator.markLastExitKind(tokenAddress, classifyExitKind(strategy), nowTs);
+        const _exitKind = classifyExitKind(strategy);
+        this._factorAggregator.markLastExitKind(tokenAddress, _exitKind, nowTs);
+        // T296 续三（2026-12-03）：断流卖出时锁存弱庄无承接通过门命中（weak_zhuang hit）
+        // ——断流回补腿据此排除「卖出时确认弱庄无承接」的票。
+        if (_exitKind === 'stall') {
+          const _wzHit = !!(sellGate && sellGate.gateLayer && Array.isArray(sellGate.gateLayer.rows)
+            && sellGate.gateLayer.rows.some((r) => r.id === 'weak_zhuang' && r.hit === true));
+          this._factorAggregator.markLastExitWeakZhuang(tokenAddress, _wzHit);
+        }
 
         // 累亏闩锁记账：卖出成交 → 该 token 已平仓轮 profitPercent 累计（盈亏同记）。
         // signal.profitPercent 缺失时从 token.buyPrice 现算（双缺失才跳过记账）；

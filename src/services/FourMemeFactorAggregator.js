@@ -2902,6 +2902,21 @@ class FourMemeFactorAggregator extends EventEmitter {
     }
 
     /**
+     * 纠正过错式买入·续三（2026-12-03 用户「断流卖出时若确认弱庄无承接就不再买回」）：
+     * 锁存**最近一次断流卖出**时弱庄无承接通过门（weak_zhuang pass gate）是否命中——
+     * 因子键 lastExitWeakZhuang（1=弱庄无承接命中 / 0=未命中 / null=未发生过断流卖出）。
+     * 只在断流卖出成交点调用（引擎按 classifyExitKind==='stall' 判断）；覆盖写。
+     * 弱庄无承接门 hit 由引擎从卖出过滤门层产物 sellGate.gateLayer.rows 提取（weak_zhuang 门 hit）。
+     * @param {string} tokenAddress
+     * @param {boolean} hit - weak_zhuang 通过门是否命中（弱庄无承接）
+     */
+    markLastExitWeakZhuang(tokenAddress, hit) {
+        const state = this._states.get(tokenAddress);
+        if (!state) return;
+        state._lastExitWeakZhuang = hit ? 1 : 0;
+    }
+
+    /**
      * 纠正过错式买入：锁存「已回补」→ 因子键 rebought（1=已回补 / null=未回补）。写一次：
      * 回补腿成交点调用（两引擎同款）；跨腿每票补一次去重（臂1 止损后回补 / 臂2 断流后回补
      * 各自 maxExecutions 只数本腿，同一票可能先臂1 后臂2 各补一次——两条回补腿 condition
@@ -3285,6 +3300,10 @@ class FourMemeFactorAggregator extends EventEmitter {
         // 纠正过错式买入：已回补标志（写一次 markRebought，1=已回补/null=未回补）。
         // 跨腿每票补一次去重。
         _rebought: null,
+        // 纠正过错式买入·续三：最近一次断流卖出时弱庄无承接通过门命中（覆盖写
+        // markLastExitWeakZhuang，1=弱庄无承接/null=未发生过断流卖出）。断流回补腿
+        // 据此排除「卖出时确认弱庄无承接」的票。
+        _lastExitWeakZhuang: null,
 
 
             // ── 回迁批 1 状态 ──
@@ -6565,6 +6584,10 @@ class FourMemeFactorAggregator extends EventEmitter {
             // 纠正过错式买入：已回补标志（写一次 markRebought；1=已回补/null=未回补）。
             // 跨腿每票补一次去重（两回补腿 condition 前置 rebought == null）。
             rebought: state._rebought != null ? state._rebought : null,
+            // 纠正过错式买入·续三：最近一次断流卖出时弱庄无承接通过门命中（覆盖写
+            // markLastExitWeakZhuang；1=弱庄无承接/null=未发生过断流卖出）。断流回补腿
+            // 据此排除「卖出时确认弱庄无承接」的票。
+            lastExitWeakZhuang: state._lastExitWeakZhuang != null ? state._lastExitWeakZhuang : null,
             // GMGN 画像买家占比（2026-11-27 T240 做市臂「散户包场保护」原料）：
             // 全史买家中库内画像钱包数占比 %（wallet=sender||trader 同 K 组口径；
             // 名单空 Set=保护门全开恒 0；无买家=null——条件须带 IS NULL 臂 fail-open）。

@@ -49,6 +49,7 @@ const DOWN_TYPE_COND = 'boughtByPointType IS NOT NULL AND lastExitKind == \'down
     + 'AND (tradedBlkChg5Pct >= 0 AND (tradedBlkChg5Pct < 40 OR tradedBlkConcPct < 60) OR tradedBlkChg5Pct IS NULL) '
     + 'AND secSinceLastExit <= 300 AND currentVsLaunchPct <= 120';
 const STALL_TYPE_COND = 'boughtByPointType IS NOT NULL AND lastExitKind == \'stall\' '
+    + 'AND (lastExitWeakZhuang != 1 OR lastExitWeakZhuang IS NULL) '
     + 'AND anchorTickIsBuy == 1 AND anchor15sMaxBuyBnb >= 0.05 '
     + 'AND (riseLegSec >= 15 OR (chg5Pct > 0 AND chg10Pct > 0 AND chg30Pct > 0 AND surgeStartSec >= 15)) '
     + 'AND riseLegAmplPct >= 5 '
@@ -162,6 +163,17 @@ console.log('C. markRebought 锁存（写一次=跨腿每票补一次去重）')
         });
     check('C3 未知 token no-op 不 throw',
         () => assert.doesNotThrow(() => mkFA().markRebought('0xnope')));
+    const faW = mkFA();
+    check('C4 markLastExitWeakZhuang 锁存（覆盖写）：未写=null / true→1 / false→0',
+        () => {
+            assert.strictEqual(faW.buildFactorMap('0xt', T0 + 1000).lastExitWeakZhuang, null);
+            faW.markLastExitWeakZhuang('0xt', true);
+            assert.strictEqual(faW.buildFactorMap('0xt', T0 + 2000).lastExitWeakZhuang, 1);
+            faW.markLastExitWeakZhuang('0xt', false);
+            assert.strictEqual(faW.buildFactorMap('0xt', T0 + 3000).lastExitWeakZhuang, 0);
+        });
+    check('C5 未知 token no-op 不 throw',
+        () => assert.doesNotThrow(() => mkFA().markLastExitWeakZhuang('0xnope', true)));
 }
 
 console.log('D. 注册表两类型逐字锁');
@@ -175,7 +187,7 @@ console.log('D. 注册表两类型逐字锁');
             assert.strictEqual(s.active, false);
             assert.strictEqual(R.POINT_TYPES[0].id, DOWN);
             assert.strictEqual(R.POINT_TYPES[1].id, STALL);
-            assert.strictEqual(R.POINT_TYPE_VERSION, 'PT121');
+            assert.strictEqual(R.POINT_TYPE_VERSION, 'PT122');
         });
     check('D2 判据 / policy 逐字',
         () => {
@@ -262,8 +274,8 @@ console.log('G. 未知因子三防线');
     const FA_KEYS = fa.getFactorKeys();
     const ev = new ConditionEvaluator();
     const errs = (cond) => ev.validateCondition(ev.parseCondition(cond), FA_KEYS).errors;
-    check('G1 lastExitKind / secSinceLastExit / rebought 在 FA 键集（条件三防线自动认得）',
-        () => assert.ok(FA_KEYS.has('lastExitKind') && FA_KEYS.has('secSinceLastExit') && FA_KEYS.has('rebought')));
+    check('G1 lastExitKind / secSinceLastExit / rebought / lastExitWeakZhuang 在 FA 键集（条件三防线自动认得）',
+        () => assert.ok(FA_KEYS.has('lastExitKind') && FA_KEYS.has('secSinceLastExit') && FA_KEYS.has('rebought') && FA_KEYS.has('lastExitWeakZhuang')));
     check('G2 两腿与两类型判据的键全在 FA 键集',
         () => {
             for (const l of PACK_DEFINITION.buyLegs.filter((x) => x.buyPhase === 'repeat')) assert.deepStrictEqual(errs(l.condition), []);
@@ -281,10 +293,13 @@ console.log('H. 引擎接线源码锁');
 {
     const rt = fs.readFileSync(path.join(ROOT, 'src/trading-engine/implementations/FourMemeWssTradingEngine.js'), 'utf8');
     const bt = fs.readFileSync(path.join(ROOT, 'src/trading-engine/implementations/BacktestEngine.js'), 'utf8');
-    check('H1 两引擎卖出成交点调 markLastExitKind(classifyExitKind(strategy))',
+    check('H1 两引擎卖出成交点：classifyExitKind → markLastExitKind（覆盖写 kind）+ stall 分支 markLastExitWeakZhuang（弱庄无承接门 hit）',
         () => {
             for (const src of [rt, bt]) {
-                assert.ok(/markLastExitKind\([^)]*classifyExitKind\(strategy\)/.test(src), '卖出成交点缺 markLastExitKind(classifyExitKind)');
+                assert.ok(/markLastExitKind\(/.test(src), '卖出成交点缺 markLastExitKind');
+                assert.ok(/markLastExitWeakZhuang\(/.test(src), '卖出成交点缺 markLastExitWeakZhuang（弱庄无承接锁存）');
+                assert.ok(/_exitKind === 'stall'/.test(src), '缺 stall 分支判断');
+                assert.ok(/id === 'weak_zhuang'/.test(src), '缺 weak_zhuang 门 hit 提取');
             }
         });
     check('H2 两引擎买入成交点 buyPhase===\'repeat\' → markRebought',

@@ -3949,8 +3949,16 @@ class FourMemeWssTradingEngine extends AbstractTradingEngine {
         // 纠正过错式买入（2026-12-02）：锁存最近一次策略卖出腿 kind（覆盖写）+ 卖出时刻
         // （secSinceLastExit 现算原料）——回补腿按 lastExitKind 区分「止损后回补」vs「断流后回补」；
         // 引擎级止损/毕业卖构造的等价 strategy 无 condition → classifyExitKind 归 'other'（不触发纠错回补）
-        this._factorAggregator.markLastExitKind(tokenAddress, classifyExitKind(strategy),
+        const _exitKind = classifyExitKind(strategy);
+        this._factorAggregator.markLastExitKind(tokenAddress, _exitKind,
           signal.timestamp instanceof Date ? signal.timestamp.getTime() : Date.now());
+        // T296 续三（2026-12-03）：断流卖出时锁存弱庄无承接通过门命中（weak_zhuang hit）
+        // ——断流回补腿据此排除「卖出时确认弱庄无承接」的票。
+        if (_exitKind === 'stall') {
+          const _wzHit = !!(sellGate && sellGate.gateLayer && Array.isArray(sellGate.gateLayer.rows)
+            && sellGate.gateLayer.rows.some((r) => r.id === 'weak_zhuang' && r.hit === true));
+          this._factorAggregator.markLastExitWeakZhuang(tokenAddress, _wzHit);
+        }
 
         // 累亏闩锁记账：卖出成交 → 该 token 已平仓轮 profitPercent 累计（盈亏同记）。
         // signal.profitPercent 缺失时从 token.buyPrice 现算（双缺失才跳过记账）；

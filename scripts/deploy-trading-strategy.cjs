@@ -433,7 +433,7 @@ const PACK_DEFINITION = {
       "action": "buy",
       "priority": 23,
       "pointType": "stall_recovery_reentry",
-      "condition": "boughtByPointType IS NOT NULL AND lastExitKind == 'stall' AND anchorTickIsBuy == 1 AND anchor15sMaxBuyBnb >= 0.09 AND (riseLegSec >= 15 OR (chg5Pct > 0 AND chg10Pct > 0 AND chg30Pct > 0 AND surgeStartSec >= 15)) AND riseLegAmplPct >= 5 AND (riseConcentrationPct < 85 OR riseConcentrationPct IS NULL) AND (tradedBlkConcPct < 60 OR tradedBlkConcPct IS NULL) AND (tradedBlkChg5Pct >= 0 AND (tradedBlkChg5Pct < 40 OR tradedBlkConcPct < 60) OR tradedBlkChg5Pct IS NULL) AND secSinceLastExit <= 300 AND rebought IS NULL AND max10sDropPct <= 30 AND tokenAgeSec >= 15 AND tokenAgeSec <= 1200",
+      "condition": "boughtByPointType IS NOT NULL AND lastExitKind == 'stall' AND (lastExitWeakZhuang != 1 OR lastExitWeakZhuang IS NULL) AND anchorTickIsBuy == 1 AND anchor15sMaxBuyBnb >= 0.09 AND (riseLegSec >= 15 OR (chg5Pct > 0 AND chg10Pct > 0 AND chg30Pct > 0 AND surgeStartSec >= 15)) AND riseLegAmplPct >= 5 AND (riseConcentrationPct < 85 OR riseConcentrationPct IS NULL) AND (tradedBlkConcPct < 60 OR tradedBlkConcPct IS NULL) AND (tradedBlkChg5Pct >= 0 AND (tradedBlkChg5Pct < 40 OR tradedBlkConcPct < 60) OR tradedBlkChg5Pct IS NULL) AND secSinceLastExit <= 300 AND rebought IS NULL AND max10sDropPct <= 30 AND tokenAgeSec >= 15 AND tokenAgeSec <= 1200",
       "maxExecutions": 1,
       "buyPhase": "repeat",
       "signalGate": {

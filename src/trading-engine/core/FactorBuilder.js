@@ -360,10 +360,12 @@ function buildFactorValuesForTimeSeries(factorResults) {
     entryWeakZhuangShape: factorResults.entryWeakZhuangShape ?? null,
     // 纠正过错式买入三键（2026-12-02；锁存态不可离线重算，不落库即丢）：
     // lastExitKind=最近一次策略卖出腿 kind（覆盖写）/ secSinceLastExit=卖出后秒数（现算）
-    // / rebought=已回补标志（写一次）。回补腿按它区分触发源 + 纠错时效 + 跨腿去重
+    // / rebought=已回补标志（写一次）/ lastExitWeakZhuang=断流卖出时弱庄无承接门命中（覆盖写）。
+    // 回补腿按它区分触发源 + 纠错时效 + 跨腿去重 + 弱庄无承接排除
     lastExitKind: factorResults.lastExitKind ?? null,
     secSinceLastExit: factorResults.secSinceLastExit ?? null,
     rebought: factorResults.rebought ?? null,
+    lastExitWeakZhuang: factorResults.lastExitWeakZhuang ?? null,
     // T117 信号源 t7 静默段三键（2026-11-05 买入策略整体调整）：FA 状态机不可离线
     // 重算（act* 先例），不落库即丢；quietSurgeSec=波持续秒数（fire 时刻值），
     // 旧 FA 无键 → null 不掩盖
