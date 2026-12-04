@@ -492,14 +492,14 @@ console.log('E. 现场反证');
         && rowOf(rStall, 'recovery_hold').activated === true
         && /T233/.test(rowOf(rStall, 'recovery_hold').triggerRule),
         'E1b 断流腿同帧 → 不拦（门仍激活，判据内按腿签名豁免并留痕 T233）');
-    // E2 SPT3 GLEAF 帧：做市币亏损档（boughtByPointType==mm ∧ pp<0）→ famous/聪明钱/机器 三门不激活=skip → 破位卖不因大户在场被拦
-    const gleaf = { boughtByPointType: 'market_maker_rhythm_pit', profitPercent: -64.09, idleSecSinceLastSubstantialTick: 90,
+    // E2 SPT3 GLEAF 帧：做市币深回撤档（boughtByPointType==mm ∧ drawdown≤-50）→ famous/聪明钱/机器 三门不激活=skip → 破位卖不因大户在场被拦
+    const gleaf = { boughtByPointType: 'market_maker_rhythm_pit', profitPercent: -64.09, drawdownFromHighestSinceLastBuy: -64, idleSecSinceLastSubstantialTick: 90,
         currentVsLaunchPct: 30, ...FAME, ...SMART };
     const rg = at(20, gleaf, { id: 'p11', condition: 'peakProfitPct >= 80' });
     ok(!rg.blocked && rg.pointType.type === 'market_maker_loss'
         && rowOf(rg, 'famous_hold').activated === false && rowOf(rg, 'smart_hold').activated === false
         && rowOf(rg, 'machine_hold').activated === false,
-        'E2 SPT3 GLEAF 帧：做市币亏损档（famous/聪明钱/机器 三门不激活=skip）→ 破位卖不因大户在场被拦');
+        'E2 SPT3 GLEAF 帧：做市币深回撤档（famous/聪明钱/机器 三门不激活=skip）→ 破位卖不因大户在场被拦');
     // E3 T257b：下跌趋势确认 ∧ 亏损 → 无签名腿的 famous/聪明钱不拦
     const dt = { profitPercent: -15, fallLegSecAfterEntry: 15, fallLegDepthPctAfterEntry: 15, ...FAME, currentVsLaunchPct: 15 };
     const rd = at(20, dt, { id: 'p11', condition: 'peakProfitPct >= 80' });

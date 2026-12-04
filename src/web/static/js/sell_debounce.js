@@ -34,7 +34,7 @@
   var KEY_LABEL = { debounceMs: '冻结时间', minTicks: '证据 tick 数', maxWaitMs: '等待上限' };
   /** 卖出点位类型 id → 短名（键集与顺序镜像 src/market-analysis/sell-point-type-router.js SELL_POINT_TYPES；
    *  单测对锁；byType 的合法键即此处的键） */
-  var TYPE_SHORT = { market_maker_loss: '做市币亏损', ultra_cap: '超高市值', high_cap: '高市值', mid_cap: '中等市值', low_cap: '低市值', normal: '地板市值' };
+  var TYPE_SHORT = { market_maker_loss: '做市币深回撤', ultra_cap: '超高市值', high_cap: '高市值', mid_cap: '中等市值', low_cap: '低市值', normal: '地板市值' };
   var TYPES = Object.keys(TYPE_SHORT);
 
   // 与服务端同款 Number() 归一（null/undefined=键缺席由调用方剔除；其余一律 Number——'' → 0、true → 1 与服务端一致）
