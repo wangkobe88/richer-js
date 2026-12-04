@@ -473,8 +473,8 @@ const BT = { low_cap: WF, mid_cap: WM }; // T278 起 A/B byType 去 normal 档�
     ok(legs[14] === stopAFloor && legs[15] === stopBFloor && legs[16].id === 'bundlePumpExit' && legs.length === 18,
       'F11e ★ 地板臂在弱庄四腿之后（idx16/17）、T280g bundlePumpExit 追加真正末位——既有位置 id 零漂移');
     const hard = byId('hardStopLoss');
-    ok(hard && hard.condition === 'profitPercent <= -30' && hard.priority === 2 && hard.cards === 'all' && hard.cooldownSec == null
-      && same(eff(hard), W8), 'F12 硬止损 −30（兜底，v77 原样）：冻结 3500ms · 证据 8 tick · 上限 120s · 无冷却', hard && { c: hard.condition, sd: hard.sellDebounce });
+    ok(hard && hard.condition === "profitPercent <= -30 AND (boughtByPointType != 'market_maker_rhythm_pit' OR boughtByPointType IS NULL)" && hard.priority === 2 && hard.cards === 'all' && hard.cooldownSec == null
+      && same(eff(hard), W8), 'F12 硬止损 −30（兜底，T299 续六排做市）：冻结 3500ms · 证据 8 tick · 上限 120s · 无冷却', hard && { c: hard.condition, sd: hard.sellDebounce });
 
     // 止盈类
     const g1 = byId('graduationTakeProfit1');
