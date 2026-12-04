@@ -492,14 +492,14 @@ console.log('E. 现场反证');
         && rowOf(rStall, 'recovery_hold').activated === true
         && /T233/.test(rowOf(rStall, 'recovery_hold').triggerRule),
         'E1b 断流腿同帧 → 不拦（门仍激活，判据内按腿签名豁免并留痕 T233）');
-    // E2 SPT3 GLEAF 帧：做市票 → 做市币档（famous/聪明钱/机器 三门不激活）→ 破位卖不因大户在场被拦
+    // E2 SPT3 GLEAF 帧：做市币亏损档（boughtByPointType==mm ∧ pp<0）→ famous/聪明钱/机器 三门不激活=skip → 破位卖不因大户在场被拦
     const gleaf = { boughtByPointType: 'market_maker_rhythm_pit', profitPercent: -64.09, idleSecSinceLastSubstantialTick: 90,
         currentVsLaunchPct: 30, ...FAME, ...SMART };
     const rg = at(20, gleaf, { id: 'p11', condition: 'peakProfitPct >= 80' });
-    ok(!rg.blocked && rg.pointType.type === 'market_maker_coin'
+    ok(!rg.blocked && rg.pointType.type === 'market_maker_loss'
         && rowOf(rg, 'famous_hold').activated === false && rowOf(rg, 'smart_hold').activated === false
         && rowOf(rg, 'machine_hold').activated === false,
-        'E2 SPT3 GLEAF 帧：做市币档（famous/聪明钱/机器 三门不激活=skip）→ 破位卖不因大户在场被拦');
+        'E2 SPT3 GLEAF 帧：做市币亏损档（famous/聪明钱/机器 三门不激活=skip）→ 破位卖不因大户在场被拦');
     // E3 T257b：下跌趋势确认 ∧ 亏损 → 无签名腿的 famous/聪明钱不拦
     const dt = { profitPercent: -15, fallLegSecAfterEntry: 15, fallLegDepthPctAfterEntry: 15, ...FAME, currentVsLaunchPct: 15 };
     const rd = at(20, dt, { id: 'p11', condition: 'peakProfitPct >= 80' });
@@ -538,14 +538,14 @@ console.log('E. 现场反证');
         && rowOf(rt, 'smart_hold').activated === true && rowOf(rt, 'smart_hold').offBy.length === 0
         && /T183/.test(rowOf(rt, 'smart_hold').triggerRule),
         'E6b T183：低市值档本不激活聪明钱门，泵失衡臂触发腿恒受管（默认拦门关闭时可达）');
-    // E7 T246 线值行为探针（market_maker_coin 停用 → 回落高市值档 famous 门激活；T246 豁免兜底仍生效）
-    const actNoMM = SPTR.effectiveSellPointTypeActive({ market_maker_coin: false });
+    // E7 T246 线值行为探针（market_maker_loss 停用 → 回落高市值档 famous 门激活；T246 豁免兜底仍生效）
+    const actNoMM = SPTR.effectiveSellPointTypeActive({ market_maker_loss: false });
     const atNoMM = (cap, extra, leg) => SGL.judgeSellGateLayer(CFG, { marketCap: cap, ...extra }, leg, actNoMM);
     const base = { boughtByPointType: 'market_maker_rhythm_pit', profitPercent: -5, currentVsLaunchPct: 15, ...FAME };
     const probe = (extra) => atNoMM(20, { ...base, ...extra }, null).blocked;
     ok(probe({ blockGapLe1Pct64: 75 }) === true && probe({ blockGapLe1Pct64: 74.99 }) === false
         && probe({ idleSecSinceLastSubstantialTick: 55 }) === false && probe({ idleSecSinceLastSubstantialTick: 54.99 }) === true,
-        'E7 T246 线值（market_maker_coin 停用回落高市值档时兜底生效）：gap64=75 不豁免/74.99 豁免；idle=55 豁免/54.99 不豁免');
+        'E7 T246 线值（market_maker_loss 停用回落高市值档时兜底生效）：gap64=75 不豁免/74.99 豁免；idle=55 豁免/54.99 不豁免');
     // E8 留痕段形状
     const rn = at(7, FAME, null);
     const g = rn.gateLayer;
