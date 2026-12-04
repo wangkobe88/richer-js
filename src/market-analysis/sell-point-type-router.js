@@ -81,7 +81,7 @@
 
 const { ConditionEvaluator } = require('../strategies/ConditionEvaluator');
 
-const SELL_POINT_TYPE_VERSION = 'SPT2'; // SPT2=市值五档（2026-11-29 用户裁定）；SPT1=浮盈/发行价四类（T260 初版）
+const SELL_POINT_TYPE_VERSION = 'SPT3'; // SPT3=加「做市币」首档（boughtByPointType==market_maker_rhythm_pit → 大户在场门不拦，2026-12-04 用户「做市币冲内盘不会长久持平，−20% 破位卖没问题但被 famous 等在场门挡住→单独 point Type 直接基于买入 point Type，famous 入场等过滤门不要阻挡」）；SPT2=市值五档（2026-11-29 用户裁定）；SPT1=浮盈/发行价四类（T260 初版）
 
 /** 五档市值线（BNB 市值 = FA `marketCap` = 现价 BNB × totalSupply，T84 量纲；改线须同步台账 T261） */
 const SELL_CAP_LINES = Object.freeze({
@@ -176,6 +176,15 @@ const NO_PRESENCE_HOLD = () => ({ famousHold: 'skip', smartHold: 'skip', machine
  * condition 读注册表市值线；每条带 note（美元备注，随分类产物落 metadata.sellPointType.note）。
  */
 const SELL_POINT_TYPES = [
+    {
+        id: 'market_maker_coin',
+        active: true,
+        label: '做市币（买入点位=做市节奏盘）',
+        condition: () => "boughtByPointType == 'market_maker_rhythm_pit'",
+        note: '买入点位类型=做市节奏盘的票——大户在场门（famous/聪明钱/机器）不拦',
+        // SPT3：做市币冲内盘、不会长久持平或降低，破位/止损卖出不受「大户还在场」门拦（用户 2026-12-04 裁定）
+        policy: { ...NO_PRESENCE_HOLD() },
+    },
     {
         id: 'ultra_cap',
         active: true,

@@ -1,6 +1,6 @@
 #!/usr/bin/env node
 /**
- * 单测：卖出点位类型注册表（SPT2=按市值五档，T261）——零 DB 零网络。
+ * 单测：卖出点位类型注册表（SPT2=按市值五档，T261；SPT3=加做市币首档，2026-12-04）——零 DB 零网络。
  *
  *   A 注册表（五档阶梯 / normal 末位 / policy 分档门控 / 线常量 / 美元备注）
  *   B 分类真值表（线的边界值；marketCap 不可得 → 兜底；快照只含 marketCap；备注随产物）
@@ -40,8 +40,8 @@ console.log('A. 注册表形状');
 {
     const types = R.SELL_POINT_TYPES;
     const byId = T();
-    ok(R.SELL_POINT_TYPE_VERSION === 'SPT2', 'A1 版本常量 SPT2');
-    ok(types.map((t) => t.id).join(',') === 'ultra_cap,high_cap,mid_cap,low_cap,normal', 'A2 五档阶梯顺序（首匹配：超高→高→中等→低→地板兜底）');
+    ok(R.SELL_POINT_TYPE_VERSION === 'SPT3', 'A1 版本常量 SPT3');
+    ok(types.map((t) => t.id).join(',') === 'market_maker_coin,ultra_cap,high_cap,mid_cap,low_cap,normal', 'A2 阶梯顺序（首匹配：做市币→超高→高→中等→低→地板兜底；SPT3 做市币档前置）');
     ok(types[types.length - 1].id === 'normal' && types[types.length - 1].condition === null, 'A3 normal 兜底末位且无判据');
     ok(types.every((t) => t.active === true), 'A4 全类型 active 布尔且初版全激活');
     // T265 续（SG2）：超高 / 高市值 policy 只多一个对象维度 strongDowntrend（第六门「强下跌趋势」的强度线）——
@@ -67,6 +67,8 @@ console.log('A. 注册表形状');
         'A6 中等市值 = 不激活 聪明钱 / 机器（famous 在场照拦——用户裁定「中等市值只被 famous 临近买入 block」）+ 强下跌线 15s·15%（第八门缺省关闭、未列——T265 续三）');
     ok(skip(byId.low_cap.policy, PRESENCE) && skip(byId.normal.policy, PRESENCE),
         'A7 低市值 / 地板市值 = 不激活 famous / 聪明钱 / 机器三门');
+    ok(skip(byId.market_maker_coin.policy, PRESENCE),
+        'A7b SPT3 做市币 = 不激活 famous / 聪明钱 / 机器三门（做市币冲内盘，破位/止损卖出不受大户在场门拦）');
     ok(byId.low_cap.policy !== byId.normal.policy, 'A8 低 / 地板 policy 是各自独立对象（防改一处连带）');
     ok(types.every((t) => !('recoveryHold' in t.policy) && !('pumpArmHold' in t.policy)),
         'A9 低位回涨门与泵失衡臂默认拦门五档全保留（用户裁定——不出现在任何档的 skip 里）');
@@ -84,10 +86,12 @@ console.log('A. 注册表形状');
         && R.sellPointTypeConditionText(byId.high_cap) === 'marketCap >= 13.4'
         && R.sellPointTypeConditionText(byId.mid_cap) === 'marketCap >= 8.1'
         && R.sellPointTypeConditionText(byId.low_cap) === 'marketCap >= 6'
-        && R.sellPointTypeConditionText(byId.normal) === null,
-        'A14 判据文本=FA marketCap（BNB 市值）——用户裁定「因子表达式使用 BNB 市值」');
-    ok(types.every((t) => typeof t.note === 'string' && t.note.includes('BNB') && t.note.includes('≈ $')),
-        'A15 每档带美元备注（含 BNB 与 ≈ $ 两段）——用户裁定「备注中补充一下美元市值」');
+        && R.sellPointTypeConditionText(byId.normal) === null
+        && R.sellPointTypeConditionText(byId.market_maker_coin) === "boughtByPointType == 'market_maker_rhythm_pit'",
+        'A14 判据文本=FA marketCap（BNB 市值）——用户裁定「因子表达式使用 BNB 市值」；SPT3 做市币档=买入点位类型');
+    ok(types.every((t) => typeof t.note === 'string')
+        && ['ultra_cap', 'high_cap', 'mid_cap', 'low_cap', 'normal'].every((id) => byId[id].note.includes('BNB') && byId[id].note.includes('≈ $')),
+        'A15 每档带美元备注（含 BNB 与 ≈ $ 两段）——用户裁定「备注中补充一下美元市值」；SPT3 做市币档无市值备注（判据=买入点位类型）');
     const labels = types.map((t) => t.label).join('|');
     ok(['超高市值', '高市值', '中等市值', '低市值', '地板市值'].every((w) => labels.includes(w)),
         `A16 名称用用户口径：${labels}`);
@@ -100,6 +104,8 @@ console.log('A. 注册表形状');
         'A18 中等：只激活 famous');
     ok(['low_cap', 'normal'].every((id) => PRESENCE.every((k) => !on(act(id), k))),
         'A19 低 / 地板：在场门全不激活');
+    ok(PRESENCE.every((k) => !on(act('market_maker_coin'), k)),
+        'A19b SPT3 做市币：在场门（famous/聪明钱/机器）全不激活——破位/止损卖出不因大户在场被拦');
     ok(types.every((t) => on(act(t.id), 'recoveryHold') && on(act(t.id), 'pumpArmHold')),
         'A20 五档的低位回涨门 / 泵失衡默认拦门恒激活');
     // ── T265 续二：中等市值强度线 / 低·地板不设线 / 第七门缺省激活 ──
@@ -139,7 +145,7 @@ console.log('B. 分类真值表');
         const f = {}; if (cap !== undefined) f.marketCap = cap;
         frames++;
         const c = R.classifySellPointType(f);
-        if (c.type !== expectedOf(cap) || c.version !== 'SPT2' || c.label !== T()[c.type].label
+        if (c.type !== expectedOf(cap) || c.version !== 'SPT3' || c.label !== T()[c.type].label
             || c.policy !== T()[c.type].policy || c.note !== T()[c.type].note) { allOk = false; bad = cap; break; }
     }
     ok(allOk, `B1 分类真值表 ${frames} 帧（含 null / NaN / 0 / 负数与四条线的两侧）${bad !== null ? '：cap=' + bad : ''}`);
@@ -160,6 +166,18 @@ console.log('B. 分类真值表');
         'B8 浮盈 / 现价较发行价不再参与分类（SPT1 口径已取代——只看市值）');
     ok(R.classifySellPointType({ marketCap: 12 }, { activeById: R.effectiveSellPointTypeActive(null) }).type === 'mid_cap',
         'B9 有效激活表（全激活）≡ 注册表缺省');
+    // ── SPT3 做市币档（boughtByPointType==market_maker_rhythm_pit → 首匹配，与市值无关）──
+    const mm = R.classifySellPointType({ boughtByPointType: 'market_maker_rhythm_pit', marketCap: 10 });
+    ok(mm.type === 'market_maker_coin' && mm.policy.famousHold === 'skip' && mm.policy.smartHold === 'skip' && mm.policy.machineHold === 'skip',
+        'B10 SPT3 做市币：boughtByPointType==market_maker_rhythm_pit 首匹配（市值 10 本会落 mid_cap）；policy 在场门全 skip');
+    ok(R.classifySellPointType({ boughtByPointType: 'market_maker_rhythm_pit', marketCap: 100 }).type === 'market_maker_coin',
+        'B11 SPT3 做市币：市值 100 也仍归做市币（与市值无关）');
+    ok(R.classifySellPointType({ boughtByPointType: 'steady_trend_climb', marketCap: 10 }).type === 'mid_cap'
+        && R.classifySellPointType({ marketCap: 10 }).type === 'mid_cap'
+        && R.classifySellPointType({ boughtByPointType: null, marketCap: 10 }).type === 'mid_cap'
+        && R.classifySellPointType({ boughtByPointType: 'market_maker_rhythm_pit', marketCap: null }).type === 'market_maker_coin',
+        'B12 SPT3 其它买入类型 / 无 boughtByPointType / null → 回落市值档；做市币即便 marketCap 缺失也归做市币');
+    ok(Object.keys(mm.snapshot).join(',') === 'boughtByPointType', 'B13 SPT3 做市币快照只含判据引用键 boughtByPointType');
 }
 
 // ── C. 实验级激活覆盖 ────────────────────────────────────────────────────────
