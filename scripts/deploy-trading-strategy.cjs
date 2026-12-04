@@ -736,6 +736,23 @@ const PACK_DEFINITION = {
       "cooldownSec": 10,
       "bypassDebounce": true,
       "description": "T280g 捆绑拉盘作弊离场腿（2026-12-01 用户裁定 0x8ea194 案「买入后有非常明显的作弊行为，两次连续大数量捆绑买入（应该立即卖出），可以增加一个卖腿」——案源形状：买入后 12s/14s 两个 block 各 9 钱包捆绑买入 0.991B/0.495B、两秒内拉价 +31%；现有机制全漏检〔T147 等额簇检测要求同块等额——异额两簇=null〕，尖刺 +30.6% 与断流 +48.2% 两次被卖出过滤门拦、最后 −2.6% 才离场）：入场后出现 ≥2 个捆绑拉盘簇且相邻两簇间隔 ≤30 秒 → 立即全清（bypassDebounce）。FA 键 entryBundleBuyClusters（同块聚合器 flush 单调计数；首买锚 _bundleCountingSince 之前的簇不计）+ entryBundlePairGapSec（相邻两簇首笔时刻的最小间距，秒；不足两簇=null → 裸比较恒 false 不触发）。T288（2026-12-02 用户裁定「这两个捆绑块，需要间隔很近，并且捆绑钱包数量再大一些」——铁匠 0x39ed13cc…7777 案：8/9 钱包两簇间隔 213s 被卖在 +129%、之后又涨一倍多）：① 加间距线 ≤30 秒（线在本腿条件里，改线=改包）② 簇的钱包数下限做成 FA 参数 factorParams.bundlePumpMinWallets（簇合计线 BUNDLE_PUMP_MIN_TOTAL_BNB=0.2 不变）——⚠取值待用户裁定：22 票小集合（这条腿实际卖掉的票）七臂引擎对拍，间距 30s 下钱包数线 5 / 6 / 7 / 8 = 净额 +6.9170 / +6.1831 / +5.7232 / +5.7232 B（首版 +6.4013 B），抬得越高越差，缺省暂维持 5。**追加在卖腿数组末位**——既有位置 id 零漂移。null/0 语义=无簇不触发 fail-closed；硬止损 −30 与断流腿照旧兜底。详见交易台账 T280g / T288"
+    },
+    {
+      "id": "mmStopLoss",
+      "name": "做市币止损-亏损全清",
+      "action": "sell",
+      "priority": 1,
+      "condition": "boughtByPointType == 'market_maker_rhythm_pit' AND profitPercent <= -25",
+      "cards": "all",
+      "maxExecutions": null,
+      "cooldownSec": 10,
+      "bypassDebounce": false,
+      "sellDebounce": {
+        "debounceMs": 2500,
+        "minTicks": 3,
+        "maxWaitMs": 60000
+      },
+      "description": "T299 续 做市币止损腿（2026-12-04 用户裁定「做市币冲内盘不会长久持平，亏过一定幅度就该止损」+「亏损比例 ≤-25 + 确认窗，本策略不完全针对这一批数据」+「条件满足全清」）：boughtByPointType=本仓买入点类型（=market_maker_rhythm_pit，FA 写一次键）∧ 亏损比例 ≥25% → 全清。浅亏/洗盘 <25% 不卖（出内盘前常有回撤）；亏过 25% 大概率做市者已跑。确认窗 2500ms·≥3tick·上限 60s（适当 debounce 防瞬时砸破 25% 又拉回的误伤——用户「误伤代价偏大、稍微保收益」）；冷却 10s。卖出点类型 market_maker_loss（判据同款 mm∧pp≤-25）跳过 famous/聪明钱/机器三门在场门（做市币止损不因大户在场被拦）。追加卖腿数组末位（位置 id sell_17_1）。null 语义：boughtByPointType 非做市 / profitPercent null → 恒 false 不触发 fail-closed"
     }
   ],
   "modules": {

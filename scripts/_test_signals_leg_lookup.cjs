@@ -92,9 +92,9 @@ const SELL_N = PACK.sellLegs.length; // 17 = T265 续二十腿 + T268 弱庄四�
   // ── 夹具自检：主包里确有自带 id 的卖腿（否则本单测的「事故面」为空、形同虚设）──
   const named = PACK.sellLegs.map((l, i) => (l.id ? [i, l.id] : null)).filter(Boolean);
   out('\n[A] 夹具：主包自带 id 的卖腿 = ' + named.map(([i, id]) => `${id}@${posId('sell', PACK.sellLegs[i], i)}`).join(' / '));
-  ok(named.length === 17 && SELL_N === 17 && ['stallStop', 'mmShapeBreak', 'downtrendStopA', 'downtrendStopB', 'downtrendStopF',
-    'weakZhuangTime60', 'weakZhuangTime180', 'weakZhuangTime300', 'weakZhuangProfit50', 'downtrendStopAFloor', 'downtrendStopBFloor', 'bundlePumpExit'].every((id) => namedIdx(id) >= 0),
-    'A1 主包 17 条卖腿全部自带库内 id（T265 十腿 + T268 弱庄四腿 + T278 地板两腿 + T280g 捆绑拉盘离场腿）');
+  ok(named.length === 18 && SELL_N === 18 && ['stallStop', 'mmShapeBreak', 'downtrendStopA', 'downtrendStopB', 'downtrendStopF',
+    'weakZhuangTime60', 'weakZhuangTime180', 'weakZhuangTime300', 'weakZhuangProfit50', 'downtrendStopAFloor', 'downtrendStopBFloor', 'bundlePumpExit', 'mmStopLoss'].every((id) => namedIdx(id) >= 0),
+    'A1 主包 18 条卖腿全部自带库内 id（T265 十腿 + T268 弱庄四腿 + T278 地板两腿 + T280g 捆绑拉盘离场腿 + T299 续 做市币止损腿）');
   ok(named.every(([i]) => i < SELL_N) && STALL_FIRST === STALL_COND,
     'A2 首腿=断流止损腿，条件===buildStallLegConditionSparseHold()（T271 稀疏盘豁免两段式——历史上被错挂到别的腿上的那条「首腿条件」');
 

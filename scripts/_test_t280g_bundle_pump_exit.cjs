@@ -272,7 +272,8 @@ console.log('C. 投影与包');
     assert.strictEqual(LEG.bypassDebounce, true);
     assert.strictEqual(LEG.priority, 2);
     assert.strictEqual(LEG.cooldownSec, 10);
-    assert.strictEqual(PACK.sellLegs[PACK.sellLegs.length - 1].id, 'bundlePumpExit', '追加在末位');
+    assert.strictEqual(PACK.sellLegs[16].id, 'bundlePumpExit', '捆绑拉盘腿位置 id 16 不变');
+    assert.strictEqual(PACK.sellLegs[PACK.sellLegs.length - 1].id, 'mmStopLoss', '做市币止损追加在末位（T299 续）');
   });
   check('C3 getFactorKeys 探针含两键 + 腿条件过三防线校验（未知因子被拦的反证一并）', () => {
     const fa = new FA({ fourmemeWs: {} }, { info() {}, warn() {}, error() {} });
