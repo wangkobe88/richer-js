@@ -57,7 +57,9 @@ const norm = (raw) => {
     assert.strictEqual(r.error, undefined, `夹具配置非法: ${r.error}`);
     return r.normalized;
 };
-const CFG = norm({ enabled: true });
+// 判据测试夹具：machineHold **显式开**（T300 D7 后段缺席=缺省关；C4/C5/D 段对拍测的是开着时的
+// 判据与门行三元组——缺省关的门行留痕见 C 段末 M 系列）
+const CFG = norm({ enabled: true, machineHold: { enabled: true } });
 /** T269 冲高落袋腿（主包尖刺上涨腿同款条件；只混进 D 段随机腿，不进 B 段对拍帧集） */
 const SPIKE_LEG = { id: 'spike', conditionText: 'chg5Pct >= 30 AND profitPercent >= 20' };
 const STALL_TXT = 'idleSecSinceLastSubstantialTick >= 55 AND (currentVsLaunchPct > 10 OR currentVsLaunchPct IS NULL)';
@@ -332,6 +334,19 @@ console.log('C. SPT2 策略真值表（经引擎入口 judgeSellGateLayer，缺�
             `C4 市值 ${cap}：famous → famous_hold / 聪明钱 → smart_hold / 机器 → machine_hold`);
     }
     ok(at(10, { ...FAME, ...SMART }, null).rule === 'famous_hold', 'C5 中等档 famous 与聪明钱同时在场：链序 famous 先');
+    // ── M1~M4 ★T300 D7 machineHold 缺省关在门层的事故现场反证（2026-12-04 用户裁定）──
+    {
+        const DEF = norm({ enabled: true }); // 段缺席=缺省关（C4 夹具是显式开的，这里不能用 CFG）
+        const rm = SGL.judgeSellGateLayer(DEF, { marketCap: 27, ...MACHINE }, null);
+        const row = rowOf(rm, 'machine_hold');
+        ok(rm.blocked === false && rm.rule === null, 'M1 ★缺省配置下超高市值（policy 激活该门）+ 机器净买 0.5 ∧ chg30 −2 → 不拦（C4 同帧显式开=拦；改回缺省开即复现拦截）');
+        ok(row && row.hit === true && row.activated === false && row.blocked === false && row.offBy.join() === 'config_off',
+            'M2 门行三元组如实留痕：hit=true（判据照算）/ activated=false / blocked=false / offBy=config_off（页面「命中·未参与决策」）', row && { hit: row.hit, act: row.activated, off: row.offBy });
+        ok(DEF.machineHold.enabled === false && DEF.smartHold.enabled === true && DEF.recoveryHold.enabled === true,
+            'M3 缺省关只动 machineHold（smartHold / recoveryHold 缺省仍开）');
+        const rOn = SGL.judgeSellGateLayer(norm({ enabled: true, machineHold: {} }), { marketCap: 27, ...MACHINE }, null);
+        ok(rOn.blocked === true && rOn.rule === 'machine_hold', 'M4 显式写空段 {machineHold:{}} = 开（段在场即开，阈值缺省 0.2/0）→ 照拦');
+    }
     const frozen = { peakProfitPct: 118, currentVsLaunchPct: 20, chg5Pct: 3 };
     ok(at(5, frozen, null).rule === 'recovery_hold' && at(7, frozen, null).rule === 'recovery_hold'
         && rowOf(at(7, frozen, null), 'recovery_hold').activated === true,

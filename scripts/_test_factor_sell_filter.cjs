@@ -44,7 +44,9 @@ function ok(cond, msg) {
     passed++;
 }
 
-const CFG = normalizeFactorSellFilterConfig({ enabled: true }).normalized;
+// 判据测试夹具：machineHold **显式开**（T300 D7 后段缺席=缺省关——本文件 U 段 / T246k / T257l 测的是
+// 「开着时的判据」，与缺省无关；缺省关的事故现场反证见 U14~U17）
+const CFG = normalizeFactorSellFilterConfig({ enabled: true, machineHold: { enabled: true } }).normalized;
 
 // ── A. 配置归一化 ─────────────────────────────────────────
 {
@@ -377,6 +379,25 @@ const CFG = normalizeFactorSellFilterConfig({ enabled: true }).normalized;
     ok(both.blocked === true && both.rule === 'famous_hold', 'U12 双中 famous 优先留痕');
     // U13 info 留痕三键
     ok(r.info.machineNetBuy180 === 0.3 && r.info.chg30Pct === -2 && r.info.machineMinNetBuyBnb === 0.2 && r.info.machineMaxChg30Pct === 0 && r.info.machineHoldEnabled === true, 'U13 info 留痕（net/chg30/阈值/enabled）');
+    // ── U14~U17 ★T300 D7 machineHold 缺省关（2026-12-04 用户裁定「把 machine_hold 做成缺省关闭吧」）──
+    // 事故现场：T300 D7 把机器钱包名单接进回测前，回测 machine_hold 恒不拦、live 在 ultra/high 档生效——
+    // 缺省口径两边不一致；接上后三窗全量 A/B 开比关差（−0.1430 / −0.1750 / −0.1755 B，合计 −0.4935 B，
+    // 票数胜率不变）→ 缺省关，显式写才开。
+    const cDefault = normalizeFactorSellFilterConfig({ enabled: true }).normalized;
+    ok(cDefault.machineHold.enabled === false, 'U14 ★段缺席 → machineHold.enabled=false（缺省关）');
+    ok(cDefault.enabled === true && cDefault.famousHold && cDefault.smartHold.enabled === true && cDefault.recoveryHold.enabled === true,
+        'U15 缺省关只动 machineHold：factorSellFilter 总开关 / famousHold / smartHold / recoveryHold 缺省不变（仍开）');
+    const rDef = judgeFactorSellFilter(cDefault, { profitPercent: 105, machineNetBuy180: 0.3, chg30Pct: -2 });
+    ok(rDef.blocked === false && rDef.info && rDef.info.machineHoldEnabled === false,
+        'U16 ★事故现场反证：缺省配置下 net 0.3 ∧ chg30 −2（U1 判据命中形状）不拦——改回 enabled:true 即复现拦截');
+    const cNull = normalizeFactorSellFilterConfig({ enabled: true, machineHold: null }).normalized;
+    ok(cNull.machineHold.enabled === false, 'U17 machineHold:null 与缺席同义（缺省关）');
+    const cExplicit = normalizeFactorSellFilterConfig({ enabled: true, machineHold: { enabled: true } }).normalized;
+    ok(cExplicit.machineHold.enabled === true && cExplicit.machineHold.minNetBuyBnb === 0.2 && cExplicit.machineHold.maxChg30Pct === 0
+        && judgeFactorSellFilter(cExplicit, { profitPercent: 105, machineNetBuy180: 0.3, chg30Pct: -2 }).rule === 'machine_hold',
+        'U18 显式 {enabled:true} → 开且阈值缺省 0.2/0，判据照拦');
+    // U9/U10 已锁「只写阈值键（minNetBuyBnb:0.5）= 开」：段在场即用户要开，不因缺省关而静默失效
+    ok(cOv.machineHold.enabled === true, 'U19 只写阈值键（段在场、未写 enabled）→ enabled=true（与 U10 拦截断言同源）');
 }
 
 // ── K. T183 配置归一化扩展（smartHold 段）────────────────────────────

@@ -305,15 +305,20 @@ function _normalizeSmartHold(raw) {
     return { normalized: out };
 }
 
-/** machineHold 段归一化（T228k）：省略/null=全默认开；{enabled:false}=单关；
- *  键校验同 smartHold（minNetBuyBnb ≥0；maxChg30Pct 任意有限数——可为负）。 */
+/** machineHold 段归一化（T228k）：省略/null=**缺省关**（T300 D7 对拍 2026-12-04 用户裁定「把
+ *  machine_hold 做成缺省关闭吧」——回测接上名单后三窗全量 A/B 开比关差：w1003 −0.1430 /
+ *  w1019 −0.1750 / w1102 −0.1755 B，合计 −0.4935 B，票数胜率不变）；显式 {enabled:true}
+ *  或任一阈值键（如 {minNetBuyBnb:0.2}）才开启；{enabled:false}=单关。键校验同 smartHold
+ *  （minNetBuyBnb ≥0；maxChg30Pct 任意有限数——可为负）。 */
 function _normalizeMachineHold(raw) {
     if (raw == null) {
-        return { normalized: { enabled: true, ...MACHINE_HOLD_DEFAULTS } };
+        return { normalized: { enabled: false, ...MACHINE_HOLD_DEFAULTS } };
     }
     if (typeof raw !== 'object' || Array.isArray(raw)) {
         return { error: `factorSellFilter.machineHold 必须是对象（enabled/${Object.keys(MACHINE_HOLD_DEFAULTS).join('/')}），实际 ${JSON.stringify(raw)}` };
     }
+    // 显式写了段（含阈值键）=用户要开：缺省 enabled 随「段在场」为 true，与 smartHold /
+    // recoveryHold 的「省略=开」只在「整段缺席」这一档上不同
     const out = { enabled: true, ...MACHINE_HOLD_DEFAULTS };
     for (const [k, v] of Object.entries(raw)) {
         if (k === 'enabled') {

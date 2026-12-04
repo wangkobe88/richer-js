@@ -241,7 +241,8 @@ const evalCond = (cond, f) => new StrategyEngine({}).evaluateCondition(cond, f);
     // ═══════════════ E. factorSellFilter 集成 ═══════════════
     console.log('E. filter 集成（stall 签名）');
     {
-        const CFG = normalizeFactorSellFilterConfig({ enabled: true }).normalized;
+        // machineHold **显式开**（T300 D7 后段缺席=缺省关——E2 测的是开着时 stall 腿的拦截与衰减，与缺省无关）
+        const CFG = normalizeFactorSellFilterConfig({ enabled: true, machineHold: { enabled: true } }).normalized;
         const stallLegObj = { conditionText: buildStallLegCondition(), condition: null };
         // E1 famous 状态臂拦 stall 腿（180s 内）→ 超窗放行（时间键随 now 走钟自然衰减）
         {
@@ -261,6 +262,9 @@ const evalCond = (cond, f) => new StrategyEngine({}).evaluateCondition(cond, f);
             ok(r.blocked === true && r.rule === 'machine_hold', 'E2a stall 腿被 machineHold 拦（net 0.3∧chg30 −2，管辖 pp≥50）');
             const r2 = judgeFactorSellFilter(CFG, { profitPercent: 105, currentVsLaunchPct: 5, machineNetBuy180: 0, chg30Pct: -2 }, stallLegObj);
             ok(r2.blocked === false, 'E2b net 归零（断流 180s 流环空）→ 放行');
+            // E2c ★T300 D7 缺省关的事故现场反证：同一帧换缺省配置（段缺席）→ 不拦（E2a 是显式开的）
+            const rDef = judgeFactorSellFilter(normalizeFactorSellFilterConfig({ enabled: true }).normalized, { profitPercent: 105, currentVsLaunchPct: 5, machineNetBuy180: 0.3, chg30Pct: -2 }, stallLegObj);
+            ok(rDef.blocked === false && rDef.rule !== 'machine_hold', 'E2c 缺省配置（machineHold 段缺席=关）同帧不拦——改回缺省开即复现 E2a');
         }
         // E3 ★反证（保命语义核心）：冻结 recovery 形状——stall 腿放行、普通腿照拦
         {
