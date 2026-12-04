@@ -191,6 +191,30 @@ function _chgOfWindow(arr, winSec) {
 }
 
 /**
+ * T299 续六 近期低点反弹幅度（纯函数，2026-12-04 用户「止损的时候，价格已经回弹，并且是买入，这不行」）：
+ * 最近 winSec 秒可靠价窗口（ts ∈ [末ts - winSec*1000, 末ts]）内，当前可靠价相对窗口最低价的
+ * 反弹百分比 `(last / min - 1) * 100`（≥0）。
+ * 口径（与 _chgOfWindow 逐字同源）：
+ *   - 原料=_relPriceTrend（chainLate/outlier/尘不进，链序升序）
+ *   - cutoff 基准=序列末 ts（断流票冻结=不随 now 漂移，零 Date.now 防前视）
+ *   - 窗外更早的低点不计入（避免更早一次深插针把后续正常阴跌永久锁住）
+ *   - 空序列/非正价 → null（fail-closed：裸比较 `< N` 恒 false）
+ */
+function _reboundFromWindowLow(arr, winSec) {
+    if (!arr || arr.length === 0) return null;
+    const last = arr[arr.length - 1];
+    if (!(last.price > 0)) return null;
+    const cutoff = last.ts - winSec * 1000;
+    let minPrice = Infinity;
+    for (let i = arr.length - 1; i >= 0; i--) {
+        if (arr[i].ts < cutoff) break;
+        if (arr[i].price > 0 && arr[i].price < minPrice) minPrice = arr[i].price;
+    }
+    if (!(minPrice > 0) || !Number.isFinite(minPrice)) return null;
+    return parseFloat(((last.price / minPrice - 1) * 100).toFixed(2));
+}
+
+/**
  * T239 持续趋势斜率（纯函数，2026-11-25 金狗「上涨趋势形成后一直拉盘/散户慢速
  * 拉升盘」两分类提案——用户方法「价格均值回归线：线往上，拒绝太陡也拒绝太平」）：
  * MA60 = 最近 60s 可靠价均值；键值 = MA60(末) 较 MA60(末-60s) 的涨跌 %
@@ -6508,6 +6532,9 @@ class FourMemeFactorAggregator extends EventEmitter {
             // chg5Pct=recoveryHold 主判据；chg10Pct/chg30Pct 纯观察（阈值待分布
             // 裁定）；序列空=未见可靠价 null fail-closed（裸比较恒 false 不拦）
             chg5Pct: _chgOfWindow(state._relPriceTrend, 5),
+            // T299 续六 5 秒低点反弹幅度 %（≥0；与 chg5Pct 同源 _relPriceTrend，
+            // 末价即 5s 最低价时=0，先砸后弹时为正；无可靠价=null fail-closed）
+            reboundFromLow5sPct: _reboundFromWindowLow(state._relPriceTrend, 5),
             // T240 v9 微观动量（2026-11-27 用户裁定「临近买入的数秒在暴跌，或者
             // 买入时在暴跌」）：3s 窗动量——fire 时刻秒级暴跌形状的唯一分离键
             // （正票中位 +11.4 vs 负票 −3.0；地板 −5 切 18 票零正票）。

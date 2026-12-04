@@ -82,6 +82,7 @@ function buildFactorValuesForTimeSeries(factorResults) {
     // 链 5/10/30s 窗动量（序列不可重建）；卖出拦截/触发复盘需 fire 时刻值；
     // chg5Pct=recoveryHold 主判据、chg10/30 观察；旧 FA/无可靠价 → null 不掩盖
     chg5Pct: factorResults.chg5Pct ?? null,
+    reboundFromLow5sPct: factorResults.reboundFromLow5sPct ?? null,
     chg10Pct: factorResults.chg10Pct ?? null,
     chg30Pct: factorResults.chg30Pct ?? null,
     // T239 持续趋势斜率（2026-11-25 金狗两分类提案）：MA60 均线 60s 地平线涨跌 %

@@ -860,6 +860,9 @@ function scenarioFactorKeys(FA, baselineKeys) {
         // 「famous 占比 >20% … 也可以上」）：买额流量口径 / 当前持仓存量口径——
         // 详见 _test_famous_share_factors.cjs
         'famousBuySharePct', 'famousHoldSharePct',
+        // T299 续六 5 秒低点反弹幅度 %（2026-12-04 用户「止损的时候，价格已经回弹，并且是买入，这不行」）：
+        // 详见 _test_rebound_from_low5s.cjs
+        'reboundFromLow5sPct',
     ];
     const added = [...keys].filter(k => !baselineKeys.has(k));
     // T71（2026-10-26）防复活反证：earlyTrades* 出生锚 90s 冻结窗十键整族已删
