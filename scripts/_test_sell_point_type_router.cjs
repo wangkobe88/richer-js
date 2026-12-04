@@ -87,8 +87,8 @@ console.log('A. 注册表形状');
         && R.sellPointTypeConditionText(byId.mid_cap) === 'marketCap >= 8.1'
         && R.sellPointTypeConditionText(byId.low_cap) === 'marketCap >= 6'
         && R.sellPointTypeConditionText(byId.normal) === null
-        && R.sellPointTypeConditionText(byId.market_maker_loss) === "boughtByPointType == 'market_maker_rhythm_pit' AND drawdownFromHighestSinceLastBuy <= -50",
-        'A14 判据文本=FA marketCap（BNB 市值）——用户裁定「因子表达式使用 BNB 市值」；SPT3 做市币深回撤档=买入点位类型 ∧ 回撤≥50%');
+        && R.sellPointTypeConditionText(byId.market_maker_loss) === "boughtByPointType == 'market_maker_rhythm_pit' AND profitPercent <= -25",
+        'A14 判据文本=FA marketCap（BNB 市值）——用户裁定「因子表达式使用 BNB 市值」；SPT3 做市币止损档=买入点位类型 ∧ 亏损≥25%');
     ok(types.every((t) => typeof t.note === 'string')
         && ['ultra_cap', 'high_cap', 'mid_cap', 'low_cap', 'normal'].every((id) => byId[id].note.includes('BNB') && byId[id].note.includes('≈ $')),
         'A15 每档带美元备注（含 BNB 与 ≈ $ 两段）——用户裁定「备注中补充一下美元市值」；SPT3 做市币档无市值备注（判据=买入点位类型）');
@@ -166,20 +166,20 @@ console.log('B. 分类真值表');
         'B8 浮盈 / 现价较发行价不再参与分类（SPT1 口径已取代——只看市值）');
     ok(R.classifySellPointType({ marketCap: 12 }, { activeById: R.effectiveSellPointTypeActive(null) }).type === 'mid_cap',
         'B9 有效激活表（全激活）≡ 注册表缺省');
-    // ── SPT3 做市币深回撤档（boughtByPointType==market_maker_rhythm_pit ∧ drawdown≤-50 → 首匹配，与市值无关）──
-    const mm = R.classifySellPointType({ boughtByPointType: 'market_maker_rhythm_pit', drawdownFromHighestSinceLastBuy: -60, marketCap: 10 });
+    // ── SPT3 做市币止损档（boughtByPointType==market_maker_rhythm_pit ∧ profitPercent≤-25 → 首匹配，与市值无关）──
+    const mm = R.classifySellPointType({ boughtByPointType: 'market_maker_rhythm_pit', profitPercent: -30, marketCap: 10 });
     ok(mm.type === 'market_maker_loss' && mm.policy.famousHold === 'skip' && mm.policy.smartHold === 'skip' && mm.policy.machineHold === 'skip',
-        'B10 SPT3 做市币深回撤：boughtByPointType==market_maker_rhythm_pit ∧ 回撤≥50% 首匹配（市值 10 本会落 mid_cap）；policy 在场门全 skip');
-    ok(R.classifySellPointType({ boughtByPointType: 'market_maker_rhythm_pit', drawdownFromHighestSinceLastBuy: -60, marketCap: 100 }).type === 'market_maker_loss',
-        'B11 SPT3 做市币深回撤：市值 100 也仍归做市币（与市值无关）');
-    ok(R.classifySellPointType({ boughtByPointType: 'steady_trend_climb', drawdownFromHighestSinceLastBuy: -60, marketCap: 10 }).type === 'mid_cap'
+        'B10 SPT3 做市币止损：boughtByPointType==market_maker_rhythm_pit ∧ 亏损≥25% 首匹配（市值 10 本会落 mid_cap）；policy 在场门全 skip');
+    ok(R.classifySellPointType({ boughtByPointType: 'market_maker_rhythm_pit', profitPercent: -30, marketCap: 100 }).type === 'market_maker_loss',
+        'B11 SPT3 做市币止损：市值 100 也仍归做市币（与市值无关）');
+    ok(R.classifySellPointType({ boughtByPointType: 'steady_trend_climb', profitPercent: -30, marketCap: 10 }).type === 'mid_cap'
         && R.classifySellPointType({ marketCap: 10 }).type === 'mid_cap'
-        && R.classifySellPointType({ boughtByPointType: null, drawdownFromHighestSinceLastBuy: -60, marketCap: 10 }).type === 'mid_cap'
-        && R.classifySellPointType({ boughtByPointType: 'market_maker_rhythm_pit', drawdownFromHighestSinceLastBuy: -60, marketCap: null }).type === 'market_maker_loss'
-        && R.classifySellPointType({ boughtByPointType: 'market_maker_rhythm_pit', drawdownFromHighestSinceLastBuy: -49.99, marketCap: 10 }).type === 'mid_cap'
-        && R.classifySellPointType({ boughtByPointType: 'market_maker_rhythm_pit', drawdownFromHighestSinceLastBuy: -50, marketCap: 10 }).type === 'market_maker_loss',
-        'B12 SPT3 其它买入类型 / 无 boughtByPointType / null → 回落市值档；做市币深回撤即便 marketCap 缺失也归做市币；回撤 <50%（洗盘）→ 回落市值档（护赢家）；恰线 -50 归做市币');
-    ok(Object.keys(mm.snapshot).join(',') === 'boughtByPointType,drawdownFromHighestSinceLastBuy', 'B13 SPT3 做市币快照含判据引用键 boughtByPointType + drawdownFromHighestSinceLastBuy');
+        && R.classifySellPointType({ boughtByPointType: null, profitPercent: -30, marketCap: 10 }).type === 'mid_cap'
+        && R.classifySellPointType({ boughtByPointType: 'market_maker_rhythm_pit', profitPercent: -30, marketCap: null }).type === 'market_maker_loss'
+        && R.classifySellPointType({ boughtByPointType: 'market_maker_rhythm_pit', profitPercent: -24.99, marketCap: 10 }).type === 'mid_cap'
+        && R.classifySellPointType({ boughtByPointType: 'market_maker_rhythm_pit', profitPercent: -25, marketCap: 10 }).type === 'market_maker_loss',
+        'B12 SPT3 其它买入类型 / 无 boughtByPointType / null → 回落市值档；做市币止损即便 marketCap 缺失也归做市币；亏损 <25%（洗盘）→ 回落市值档（护赢家）；恰线 -25 归做市币');
+    ok(Object.keys(mm.snapshot).join(',') === 'boughtByPointType,profitPercent', 'B13 SPT3 做市币快照含判据引用键 boughtByPointType + drawdownFromHighestSinceLastBuy');
 }
 
 // ── C. 实验级激活覆盖 ────────────────────────────────────────────────────────
@@ -399,10 +399,10 @@ console.log('E. 源码锁');
     ok(!/Date\.now\s*\(/.test(src), 'E1 纯模块无 Date.now（回测 as-of 由上游因子表透传）');
     ok(/module\.exports = \{[\s\S]*classifySellPointType[\s\S]*assertSellPointTypesValid[\s\S]*resolveSellPointTypeOverride[\s\S]*effectiveSellPointTypeActive[\s\S]*\};/.test(src),
         'E2 导出面齐全（引擎/克隆脚本/web 路由消费点）');
-    // 市值五档的判据尺=marketCap（不看自己的盈亏）；SPT3 做市币深回撤档另用 drawdownFromHighestSinceLastBuy（只圈回撤过半的输家）
+    // 市值五档的判据尺=marketCap（不看自己的盈亏）；SPT3 做市币止损档另用 drawdownFromHighestSinceLastBuy（只圈回撤过半的输家）
     const capTypes = R.SELL_POINT_TYPES.filter((t) => t.id !== 'market_maker_loss');
     ok(!/profitPercent|currentVsLaunchPct/.test(capTypes.map((t) => R.sellPointTypeConditionText(t) || '').join(' ')),
-        'E3 市值五档判据文本不含 profitPercent / currentVsLaunchPct（分类尺=市值，不是自己的盈亏；SPT3 做市币深回撤档另用 drawdown≤-50 圈输家）');
+        'E3 市值五档判据文本不含 profitPercent / currentVsLaunchPct（分类尺=市值，不是自己的盈亏；SPT3 做市币止损档另用 profitPercent≤-25 圈输家）');
 }
 
 console.log(`\n卖出点位类型注册表单测：${pass} 通过, ${fail} 失败`);
