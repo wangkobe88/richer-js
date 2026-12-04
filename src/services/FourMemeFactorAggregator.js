@@ -6277,6 +6277,31 @@ class FourMemeFactorAggregator extends EventEmitter {
             // 0 语义同流通版（名单空/无命中 → 0 放行）；totalSupply 缺失 → 0
             famousCopyWalletSupplyPct = state.totalSupply > 0 ? _famousNet / state.totalSupply * 100 : 0;
         }
+        // ── T299 续五 famous 占比两键（2026-12-04 用户「对 famous，也可以计算当前持仓比例」
+        //    +「famous 占比 >20% … 也可以上」；做市买点「famous 占比特别大」极端控制的载体）──
+        //    famousBuySharePct  = famous 名单钱包全史累计买入额 ÷ 全史总买入额 ×100
+        //      （流量口径：到目前为止的买入里有多少是 famous 买的；单调累计不随卖出回退）
+        //    famousHoldSharePct = famous 名单钱包**合计**正净持仓 ÷ 全部钱包正净持仓合计 ×100
+        //      （存量口径：当前在场筹码里 famous 占多少；随 famous 卖出下降——买过已清仓的不计）
+        //    0 语义（两键同 famousLifetimeBuyBnb / famousCopyWalletCircPct 族）：名单未加载/
+        //    空/无命中/分母为 0 → 0（裸比较；`> 20` 恒 false=不拦）。持仓口径分母=_posNetSum
+        //    （T91a 同一个 Σ正净持仓，上方单趟已算）；负净持仓（净卖者）分子分母都不计。
+        //    键域小写对齐（_walletNetTokens 键=sender||trader 原样，命中侧 toLowerCase）。
+        //    单测 scripts/_test_famous_share_factors.cjs。
+        let famousBuySharePct = 0;
+        let famousHoldSharePct = 0;
+        if (_famousCopyWallets && _famousCopyWallets.size > 0) {
+            if (state.totalBuyBnb > 0) {
+                famousBuySharePct = parseFloat(((state._famousLifetimeBuyBnb || 0) / state.totalBuyBnb * 100).toFixed(2));
+            }
+            if (_posNetSum > 0) {
+                let _famousHoldNet = 0;
+                for (const [addr, v] of state._walletNetTokens) {
+                    if (v > 0 && _famousCopyWallets.has(addr.toLowerCase())) _famousHoldNet += v;
+                }
+                famousHoldSharePct = parseFloat((_famousHoldNet / _posNetSum * 100).toFixed(2));
+            }
+        }
         // ── T228 smart 持仓占比（famousCopyWalletCircPct 逐行镜像，smartHold 状态臂
         //    持仓腿）：smart 名单钱包**单钱包最大**正净持仓 ÷ 流通 ×100。0 语义同
         //    famous（名单未加载/空/无命中 → 0 放行；负净持仓自然出局）──
@@ -6924,6 +6949,9 @@ class FourMemeFactorAggregator extends EventEmitter {
             // T220 famous 总供应占比观察键（0 语义同流通版；3%/5% 帽随金鲨号案
             // 否证不立法，只发不进门——见计算处注释块）
             famousCopyWalletSupplyPct,
+            // T299 续五 famous 占比两键（买额流量口径 / 当前持仓存量口径；0=名单未启用/
+            // 无命中/分母为 0——见计算处注释块；单测 _test_famous_share_factors.cjs）
+            famousBuySharePct, famousHoldSharePct,
             // T221 famous 跟单拥挤键（famous 买后 2s 窗非 famous 买入钱包数，
             // 全生命周期单调 max；0=无 famous 买 fail-open——见计算处注释块）
             famousFollowSlotMaxWallets,

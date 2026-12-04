@@ -856,6 +856,10 @@ function scenarioFactorKeys(FA, baselineKeys) {
         // lastExitKind=最近一次策略卖出腿 kind（覆盖写）/ secSinceLastExit=卖出后秒数（现算）/ rebought=已回补标志（写一次，跨腿每票补一次去重）
         // / lastExitWeakZhuang=断流卖出时弱庄无承接门命中（覆盖写）
         'lastExitKind', 'secSinceLastExit', 'rebought', 'lastExitWeakZhuang',
+        // T299 续五 famous 占比两键（2026-12-04 用户「对 famous，也可以计算当前持仓比例」+
+        // 「famous 占比 >20% … 也可以上」）：买额流量口径 / 当前持仓存量口径——
+        // 详见 _test_famous_share_factors.cjs
+        'famousBuySharePct', 'famousHoldSharePct',
     ];
     const added = [...keys].filter(k => !baselineKeys.has(k));
     // T71（2026-10-26）防复活反证：earlyTrades* 出生锚 90s 冻结窗十键整族已删
