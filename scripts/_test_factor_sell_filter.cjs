@@ -293,7 +293,6 @@ const CFG = normalizeFactorSellFilterConfig({ enabled: true }).normalized;
     ok(r.blocked === true && r.rule === 'smart_hold', 'I1 smart 命中拦截 rule=smart_hold');
     ok(r.info.sinceLastSmartBigBuySec === 12.3 && r.info.recentSmartSellBnb === 0.05, 'I2 info smart 判据值');
     ok(r.info.smartHoldEnabled === true && r.info.smartMaxSinceBuySec === 180 && r.info.smartSellReleaseBnb === 0.4, 'I3 info smart 阈值快照');
-    ok(r.info.pumpArmJurisdiction === false, 'I4 无腿=pump 臂管辖 false');
     // smart 出窗/达释放线/null → 放行
     ok(judgeFactorSellFilter(CFG, { profitPercent: 105, sinceLastSmartBigBuySec: 180.1, recentSmartSellBnb: 0 }).blocked === false, 'I5 smart 出窗放行');
     ok(judgeFactorSellFilter(CFG, { profitPercent: 105, sinceLastSmartBigBuySec: 5, recentSmartSellBnb: 0.4 }).blocked === false, 'I6 smart 释放线恰达放行（>=）');
@@ -380,60 +379,6 @@ const CFG = normalizeFactorSellFilterConfig({ enabled: true }).normalized;
     ok(r.info.machineNetBuy180 === 0.3 && r.info.chg30Pct === -2 && r.info.machineMinNetBuyBnb === 0.2 && r.info.machineMaxChg30Pct === 0 && r.info.machineHoldEnabled === true, 'U13 info 留痕（net/chg30/阈值/enabled）');
 }
 
-// ── J. T183 pump 臂签名管辖（pump-imbalance-exit 腿无论 pp 过门）──────────
-// 案源：bt-v150 0x2f17 P5 腿（realHoldDuration>=30 AND sinceEntryNetBuyRatio>=90
-// AND sinceEntryBuyBnb>=1）pp=57.5<100 被 T157c 管辖门放走 → 全清后卖后 +350%。
-// 识别=condition 引用 sinceEntryNetBuyRatio（T113 家族唯一签名键，子串匹配抗
-// 阈值漂移）；非 pump 腿 pp<50 恒放行（T211 起；100 时代放行带 [50,100) 已入管辖）。
-// T186 起 pumpArmHold 默认开（臂级默认拦截遮蔽 famous/smart 证据型留痕）——
-// 本段锁 T183 形态语义（pump 臂仅 HOLD 证据才拦），块内遮蔽 CFG 为回滚形态。
-{
-    const CFG = normalizeFactorSellFilterConfig({ enabled: true, pumpArmHold: { enabled: false } }).normalized;
-    const PUMP_LEG = { id: 'sell_pump', name: 'P5', condition: 'realHoldDuration >= 30 AND sinceEntryNetBuyRatio >= 90 AND sinceEntryBuyBnb >= 1' };
-    const OTHER_LEG = { id: 'sell_7', name: 'P7', condition: 'profitPercent > 100 AND peakProfitPct > 50' };
-    // 本案帧：pp=57.5 + smart 2s 前大买 → pump 臂管辖下拦截
-    const caseF = { profitPercent: 57.5, sinceLastFamousBigBuySec: null, recentFamousSellBnb: 0, sinceLastSmartBigBuySec: 2, recentSmartSellBnb: 0 };
-    const rCase = judgeFactorSellFilter(CFG, caseF, PUMP_LEG);
-    ok(rCase.blocked === true && rCase.rule === 'smart_hold', 'J1 立法案帧：pump 腿 pp=57.5 + smart 2s → 拦截');
-    ok(rCase.info.pumpArmJurisdiction === true, 'J2 info.pumpArmJurisdiction=true');
-    ok(judgeFactorSellFilter(CFG, { ...caseF, profitPercent: 45 }, OTHER_LEG).blocked === false, 'J3 同帧非 pump 腿 pp<50 放行（管辖门外，T211）');
-    ok(judgeFactorSellFilter(CFG, caseF, OTHER_LEG).blocked === true, 'J3b 同帧非 pump 腿 pp=57.5 入 T211 管辖拦截（刻意收紧带）');
-    ok(judgeFactorSellFilter(CFG, { ...caseF, profitPercent: 45 }).blocked === false, 'J4 同帧无腿（两参调用）放行——向后兼容');
-    // pump 腿 pp 缺失也管（腿自身触发=明确卖出意志，pp 不构成放行）
-    ok(judgeFactorSellFilter(CFG, { sinceLastSmartBigBuySec: 5, recentSmartSellBnb: 0 }, PUMP_LEG).blocked === true, 'J5 pump 腿 pp 缺失仍管');
-    // pump 腿两臂均无在场证据 → 放行（smart null=fail-open 不锁死）
-    ok(judgeFactorSellFilter(CFG, { profitPercent: 57.5, sinceLastSmartBigBuySec: null, recentSmartSellBnb: 0 }, PUMP_LEG).blocked === false, 'J6 pump 腿无 HOLD 证据放行');
-    // pump 腿 smart 出窗/释放达线 → 放行
-    ok(judgeFactorSellFilter(CFG, { profitPercent: 57.5, sinceLastSmartBigBuySec: 300, recentSmartSellBnb: 0 }, PUMP_LEG).blocked === false, 'J7 pump 腿 smart 出窗放行');
-    ok(judgeFactorSellFilter(CFG, { profitPercent: 57.5, sinceLastSmartBigBuySec: 5, recentSmartSellBnb: 0.5 }, PUMP_LEG).blocked === false, 'J8 pump 腿 smart 撤退达线放行');
-    // 签名匹配只认 sinceEntryNetBuyRatio：引用 sinceEntryBuyBnb 单键（观察键）不算
-    //（帧移 pp=45 门外：caseF pp=57.5 在 T211 辖内会被 smart 证据拦=混淆签名匹配断言）
-    const rJ9 = judgeFactorSellFilter(CFG, { ...caseF, profitPercent: 45 }, { id: 'x', name: 'x', condition: 'sinceEntryBuyBnb >= 1' });
-    ok(rJ9.blocked === false && rJ9.info.pumpArmJurisdiction === false, 'J9 观察键单引用不触发 pump 管辖');
-    // famous 臂同受 pump 管辖扩展（pump 腿 pp<100 + famous 在场也拦）
-    ok(judgeFactorSellFilter(CFG, { profitPercent: 57.5, sinceLastFamousBigBuySec: 10, recentFamousSellBnb: 0 }, PUMP_LEG).blocked === true, 'J10 pump 腿 famous 臂同样管辖');
-    // 阈值漂移抗性：v4 改线（>=95/>=1.5）仍识别
-    ok(judgeFactorSellFilter(CFG, caseF, { id: 'x', name: 'x', condition: 'realHoldDuration >= 30 AND sinceEntryNetBuyRatio >= 95 AND sinceEntryBuyBnb >= 1.5' }).info.pumpArmJurisdiction === true, 'J11 签名键匹配抗阈值漂移');
-    // 引擎包装层透传腿：G 段同款 fake 验证
-    {
-        const { AbstractTradingEngine } = require('../src/trading-engine/core/AbstractTradingEngine');
-        const logs = [];
-        const persisted = [];
-        const fake = {
-            _experimentId: 'test',
-            logger: { info: (...a) => logs.push(a.join(' ')), warn: () => {} },
-            _persistFactorSellFilterSignal: async (token, strategy, factors, res, nowTs) => {
-                persisted.push({ rule: res.rule, nowTs });
-            },
-        };
-        const res = AbstractTradingEngine.prototype._factorSellFilterEvaluate.call(
-            { ...fake, _factorSellFilterCfg: CFG },
-            { token: '0x2f17', symbol: 'CASE' }, PUMP_LEG, caseF, 999);
-        ok(res.blocked === true && persisted.length === 1 && persisted[0].rule === 'smart_hold', 'J12 引擎包装透传腿=pump 管辖拦截落行');
-        ok(logs[0].includes('pump臂管辖'), 'J13 拦截日志带 pump 臂管辖标记');
-    }
-}
-
 // ── K. T183 配置归一化扩展（smartHold 段）────────────────────────────
 {
     const d = normalizeFactorSellFilterConfig({ enabled: true }).normalized;
@@ -445,9 +390,8 @@ const CFG = normalizeFactorSellFilterConfig({ enabled: true }).normalized;
     ok(normalizeFactorSellFilterConfig({ enabled: true, smartHold: 42 }).error, 'K6 smartHold 非对象 → error');
     // famousHold 省略+smartHold 非法：早退分支也须报错（首版早退漏检反证）
     ok(normalizeFactorSellFilterConfig({ enabled: true, smartHold: { nope: 1 } }).error != null, 'K7 famousHold 省略时 smartHold 非法同报错');
-    const { SMART_HOLD_DEFAULTS, PUMP_ARM_SIGNATURE_FACTOR } = require('../src/trading-engine/core/factor-sell-filter');
+    const { SMART_HOLD_DEFAULTS } = require('../src/trading-engine/core/factor-sell-filter');
     ok(SMART_HOLD_DEFAULTS.maxSinceBuySec === 180 && SMART_HOLD_DEFAULTS.sellReleaseBnb === 0.4, 'K8 SMART_HOLD_DEFAULTS 常量');
-    ok(PUMP_ARM_SIGNATURE_FACTOR === 'sinceEntryNetBuyRatio', 'K9 pump 签名键常量');
 }
 
 // ── L. T185 recoveryHold 低位回涨臂（2026-11-18 bt-v153 0x89aa…7777 案）──
@@ -520,83 +464,6 @@ const CFG = normalizeFactorSellFilterConfig({ enabled: true }).normalized;
     }
 }
 
-// ── M. T183a AST 腿签名管辖（2026-11-18 d345 熊二/狸花猫漏拦案）──────────
-// 事故：StrategyEngine loadStrategies 构建腿对象 condition=parseCondition 的
-// **AST 对象**（非字符串）→ 首版 `typeof leg.condition === 'string'` 恒 false
-// → pump 臂签名管辖在引擎实跑中从未生效（d345 六笔 P5 全漏：熊二 pp=57.5
-// smart 2s 前大买/狸花猫 pp=86 famous 29s 前大买均应拦；pp≥100 走 pp 管辖
-// 不受影响=同进程 Tiltpad 拦截成功的反证）。T183 离线重放用手构字符串腿
-// =测试盲区。修复=loadStrategies 腿对象保留原始条件串 conditionText +
-// legConditionText 双形状兼容。
-// T186 同 J 段：块内 CFG 遮蔽为 T183 回滚形态（本段锁 T183a 修复语义的 rule 留痕）。
-{
-    const CFG = normalizeFactorSellFilterConfig({ enabled: true, pumpArmHold: { enabled: false } }).normalized;
-    // 事故现场反证：AST 腿无 conditionText → 签名管辖 false（修复前引擎腿恒此形状=漏拦根源）
-    const AST_LEG_BROKEN = { id: 'p5', name: 'P5', condition: { type: 'AND', left: {}, right: {} } };
-    ok(judgeFactorSellFilter(CFG, { profitPercent: 57.5, sinceLastSmartBigBuySec: 2, recentSmartSellBnb: 0 }, AST_LEG_BROKEN).info.pumpArmJurisdiction === false,
-        'M1 事故反证：AST 腿无 conditionText=签名管辖 false（修复前引擎形状恒漏拦）');
-
-    // 修复形状：AST condition + conditionText 原文 → 签名管辖命中
-    const ENGINE_LEG = { id: 'p5', name: 'P5', condition: { type: 'AND' }, conditionText: 'realHoldDuration >= 30 AND sinceEntryNetBuyRatio >= 90 AND sinceEntryBuyBnb >= 1' };
-    const rM = judgeFactorSellFilter(CFG, { profitPercent: 57.5, sinceLastSmartBigBuySec: 2, recentSmartSellBnb: 0 }, ENGINE_LEG);
-    ok(rM.info.pumpArmJurisdiction === true, 'M2 AST 腿带 conditionText=签名管辖 true');
-    ok(rM.blocked === true && rM.rule === 'smart_hold', 'M3 d345 熊二帧（pp=57.5+smart 2s）AST 腿拦截');
-    const rM2 = judgeFactorSellFilter(CFG, { profitPercent: 86.0, sinceLastFamousBigBuySec: 29, recentFamousSellBnb: 0 }, ENGINE_LEG);
-    ok(rM2.blocked === true && rM2.rule === 'famous_hold', 'M4 d345 狸花猫帧（pp=86+famous 29s）AST 腿拦截');
-
-    // 端到端：真实 StrategyEngine loadStrategies 装载的腿形状锁定（防再漂移）
-    const { StrategyEngine } = require('../src/strategies/StrategyEngine');
-    const se = new StrategyEngine();
-    se.loadStrategies([{ id: 'p5', name: '卖出策略 P5', action: 'sell', priority: 5, bypassDebounce: true, condition: 'realHoldDuration >= 30 AND sinceEntryNetBuyRatio >= 90 AND sinceEntryBuyBnb >= 1' }]);
-    const leg0 = se._strategies[0];
-    ok(leg0.condition != null && typeof leg0.condition === 'object', 'M5 装载腿 condition=AST 对象（事故根源形状锁定）');
-    ok(typeof leg0.conditionText === 'string' && leg0.conditionText.includes('sinceEntryNetBuyRatio'), 'M6 装载腿 conditionText=原始条件串（T183a）');
-    ok(judgeFactorSellFilter(CFG, { profitPercent: 57.5, sinceLastSmartBigBuySec: 2, recentSmartSellBnb: 0 }, leg0).blocked === true, 'M7 真实装载腿端到端拦截（d345 熊二案兑现）');
-    // evaluate 返回的腿对象（引擎实跑消费点）同拦截
-    const trig = se.evaluate({ realHoldDuration: 34, sinceEntryNetBuyRatio: 100, sinceEntryBuyBnb: 1.5, profitPercent: 57.5 }, '0x2f17', 0, { completedPairs: [] }, 'sell');
-    ok(!!trig && judgeFactorSellFilter(CFG, { profitPercent: 57.5, sinceLastSmartBigBuySec: 2, recentSmartSellBnb: 0 }, trig).blocked === true, 'M8 evaluate 返回腿端到端拦截（引擎实跑链路）');
-}
-
-// ── N. T186 pumpArmHold 泵失衡臂默认拦截（2026-11-18 用户裁定）──────────
-// 用户原话「这一臂卖出默认过滤掉，等我找到应该卖出的作弊票再提供过来构建
-// 信号通过的策略，没有的话这一臂就相当于废了」。立法依据：d345 六笔+bt-v150
-// 同窗九笔 P5 触发全部 pp<100 且卖后 15min 峰全正（+7%~+479%）=触发面 100%
-// 误伤；T168 复盘 4/5 卖早 0/5 避险。默认（pumpArmHold 省略=开）下 pump 签名
-// 腿无需 HOLD 证据直接拦，rule='pump_arm_hold'（臂级主因留痕，优先于
-// famous/smart 证据型）；enabled:false 回滚 T183 形态。
-{
-    const PUMP_LEG = { id: 'sell_pump', name: 'P5', condition: 'realHoldDuration >= 30 AND sinceEntryNetBuyRatio >= 90 AND sinceEntryBuyBnb >= 1' };
-    // N1 BIBI 帧（用户点名「BIBI 也应该拦住卖出」）：pp=80.9 无任何 famous/smart 证据 → 默认拦
-    const bibiF = { profitPercent: 80.9, sinceLastFamousBigBuySec: null, recentFamousSellBnb: 0, sinceLastSmartBigBuySec: null, recentSmartSellBnb: 0 };
-    const rN1 = judgeFactorSellFilter(CFG, bibiF, PUMP_LEG);
-    ok(rN1.blocked === true && rN1.rule === 'pump_arm_hold', 'N1 BIBI 帧（pp<100 零 HOLD 证据）默认拦截 pump_arm_hold');
-    ok(rN1.info.pumpArmHoldEnabled === true, 'N2 info.pumpArmHoldEnabled=true');
-    // N3 pp≥100 域同拦（臂级默认无 pp 豁免理由）
-    ok(judgeFactorSellFilter(CFG, { ...bibiF, profitPercent: 250 }, PUMP_LEG).rule === 'pump_arm_hold', 'N3 pp≥100 域 pump 腿同拦（臂级主因）');
-    // N4 famous 证据在场也记 pump_arm_hold（臂级默认=主因，证据型留痕让位）
-    ok(judgeFactorSellFilter(CFG, { ...bibiF, sinceLastFamousBigBuySec: 29 }, PUMP_LEG).rule === 'pump_arm_hold', 'N4 famous 证据在场留痕=pump_arm_hold（臂级主因优先）');
-    // N5 非 pump 腿不受默认拦截影响（pp=80.9 已在 T211 管辖内，famous/smart 双 null 无 HOLD 证据 → 放行）
-    ok(judgeFactorSellFilter(CFG, bibiF, { id: 'p7', name: 'P7', condition: 'profitPercent > 100 AND peakProfitPct > 50' }).blocked === false, 'N5 非 pump 腿零 HOLD 证据放行（pp=80.9 辖内但证据缺席）');
-    // N6 非 pump 腿 pp≥100 走 famous/smart 照旧（默认拦截只作用于 pump 签名腿）
-    const rN6 = judgeFactorSellFilter(CFG, { ...bibiF, profitPercent: 150, sinceLastSmartBigBuySec: 5 }, { id: 'p7', name: 'P7', condition: 'profitPercent > 100' });
-    ok(rN6.blocked === true && rN6.rule === 'smart_hold', 'N6 非 pump 腿 pp≥100 smart 臂照旧');
-    // N7 回滚开关：enabled:false → T183 形态（零 HOLD 证据放行）
-    const CFG183N = normalizeFactorSellFilterConfig({ enabled: true, pumpArmHold: { enabled: false } }).normalized;
-    ok(judgeFactorSellFilter(CFG183N, bibiF, PUMP_LEG).blocked === false, 'N7 enabled:false 回滚 T183 形态（BIBI 帧放行）');
-    // N8 AST 腿（引擎实跑形状）默认拦截端到端
-    const AST_LEG = { id: 'p5', name: 'P5', condition: { type: 'AND' }, conditionText: 'realHoldDuration >= 30 AND sinceEntryNetBuyRatio >= 90 AND sinceEntryBuyBnb >= 1' };
-    ok(judgeFactorSellFilter(CFG, bibiF, AST_LEG).rule === 'pump_arm_hold', 'N8 AST 腿端到端默认拦截');
-    // N9 归一化：省略=默认开；enabled 非法值/未知键拒绝
-    ok(normalizeFactorSellFilterConfig({ enabled: true }).normalized.pumpArmHold.enabled === true, 'N9a 省略 pumpArmHold=默认开');
-    ok(normalizeFactorSellFilterConfig({ enabled: true, pumpArmHold: { enabled: false } }).normalized.pumpArmHold.enabled === false, 'N9b 显式 false=关');
-    ok(!!normalizeFactorSellFilterConfig({ enabled: true, pumpArmHold: { enabled: 'yes' } }).error, 'N9c enabled 非 bool 拒绝');
-    ok(!!normalizeFactorSellFilterConfig({ enabled: true, pumpArmHold: { minBuyBnb: 1 } }).error, 'N9d 未知键拒绝（放行判据待案例立法后扩键）');
-    // N10 引擎真实装载腿端到端（T183a conditionText × T186 默认拦）
-    const { StrategyEngine } = require('../src/strategies/StrategyEngine');
-    const seN = new StrategyEngine();
-    seN.loadStrategies([{ id: 'p5', name: '卖出策略 P5', action: 'sell', priority: 5, bypassDebounce: true, condition: 'realHoldDuration >= 30 AND sinceEntryNetBuyRatio >= 90 AND sinceEntryBuyBnb >= 1' }]);
-    ok(judgeFactorSellFilter(CFG, bibiF, seN._strategies[0]).rule === 'pump_arm_hold', 'N10 真实装载腿端到端默认拦截（BIBI 案兑现）');
-}
 
 // ── O. T211 管辖线 100→50（2026-11-22 bt-v179 0x4509…7777 金狗案源四帧）──────────
 // 案源：15:09:02 P10（prio10 族，镜像取 mcap-arc）卖出 pp=92.8 差 7.2 点在旧 100 线门外，smart
@@ -606,7 +473,7 @@ const CFG = normalizeFactorSellFilterConfig({ enabled: true }).normalized;
 // 线，释放线/新鲜窗不动）。四帧因子值=ticks 离线重放（与引擎留痕逐位对拍：
 // 15:05:20 被拦帧 sinceSmart=92/smartSell60=0.1246 复现一致）；腿条件=现行包
 // trading-standard-v1 v4 真实卖腿镜像（P 编号=priority 字段：P10=prio10 族任一、
-// P11=prio11 peak-protect 族、P7=profitPercent>100 主了结 1 卡；均非 pump 签名）。
+// P11=prio11 peak-protect 族、P7=profitPercent>100 主了结 1 卡）。
 {
     const P10 = { id: 'sell_mcap_arc', name: 'P10', condition: 'mcapPeakBnb > 20.1 AND secSinceMcapPeak >= mcapRiseHalfSec' };
     const P11 = { id: 'sell_dd', name: 'P11', condition: 'peakProfitPct >= 10 AND drawdownFromHighestSinceLastBuy <= -25 AND marketCap >= 8.1 AND marketCap < 27' };
@@ -622,8 +489,6 @@ const CFG = normalizeFactorSellFilterConfig({ enabled: true }).normalized;
     ok(judgeFactorSellFilter(CFG, { ...base, profitPercent: 55.0, sinceLastSmartBigBuySec: 235, recentSmartSellBnb: 0 }, P10).blocked === false, 'O3 15:07:43 帧：smart 出窗 235s 放行（辖内但证据缺席）');
     // 15:10:51 帧：pp=195.1 辖内 + smart 110s 在窗，但 60s 自卖 0.4104 ≥ 释放线 0.4 → 放行（释放臂不动）
     ok(judgeFactorSellFilter(CFG, { ...base, profitPercent: 195.1, sinceLastSmartBigBuySec: 110, recentSmartSellBnb: 0.4104 }, P7).blocked === false, 'O4 15:10:51 帧：smart 自卖 0.4104≥0.4 释放放行（T211 只动管辖线）');
-    // 案源腿均非 pump 签名（mcap-arc/峰后滞涨/回撤域——不触发 T186 默认拦）
-    ok(f1.info.pumpArmJurisdiction === false && f2.info.pumpArmJurisdiction === false, 'O5 案源腿均非 pump 签名管辖');
 }
 
 // ═══════════════ T219 管辖扩展 + famous 低价止盈豁免 ═══════════════
@@ -677,7 +542,7 @@ const CFG = normalizeFactorSellFilterConfig({ enabled: true }).normalized;
 // rhythm_pit）∧ pp<0 ∧（gap64<75 节奏破位 ∨ idle≥55 断流）→ famous/smart 不拦。
 // 注意：豁免只在**管辖内**有意义（T219 第二把尺：curVs<10 不管辖恒放行——GLEAF
 // 破发后 stall 帧 curVs=5.04 本就放行，豁免的受益面=「亏损+形态失去但价格还在
-// 发行价上方 curVs≥10」与「有成交阴跌型做市死票」）。machine/recovery/pump 不受
+// 发行价上方 curVs≥10」与「有成交阴跌型做市死票」）。machine/recovery 不受
 // 豁免。null fail-closed 于豁免（证据缺席照拦）。
 {
     const MM = 'market_maker_rhythm_pit';
@@ -730,8 +595,8 @@ const CFG = normalizeFactorSellFilterConfig({ enabled: true }).normalized;
 // ═══════════════ T257 下跌趋势确认卖腿豁免（2026-11-28 用户裁定「这个卖出臂，
 // 不受 famous/聪明钱 买入影响」）═══════════════
 // 触发腿 condition 引用 fallLegSec（下跌趋势认知键）→ famousHold/smartHold 状态臂
-// 不拦（famous 180s 内大买/在场持仓都不能留住已死趋势）；machineHold/recoveryHold/
-// pumpArmHold 不受豁免（裁定范围=famous+smart）；签名识别读 legConditionText
+// 不拦（famous 180s 内大买/在场持仓都不能留住已死趋势）；machineHold/recoveryHold
+// 不受豁免（裁定范围=famous+smart）；签名识别读 legConditionText
 // 双形状兼容（AST 或条件文本）。
 {
     const DT_LEG = { id: 'trendLostSell', name: '下跌趋势确认-趋势丧失全清(steady)', condition: "boughtByPointType == 'steady_trend_climb' AND fallLegSec >= 15 AND fallLegDepthPct >= 8 AND (profitPercent <= 0 OR currentVsLaunchPct <= 10)" };
@@ -798,7 +663,7 @@ const CFG = normalizeFactorSellFilterConfig({ enabled: true }).normalized;
     // info 留痕：fall 两判据键透传（信号页对拍）
     ok(g.info.fallLegSecAfterEntry === 15 && g.info.fallLegDepthPctAfterEntry === 15,
         'T257n info 带 fallLegSecAfterEntry/fallLegDepthPctAfterEntry 判据键（T277；旧键全腿口径并存透传）');
-    // 管辖门外（curVs<10 ∧ pp<50 ∧ 非 pump）提前 return——确认豁免键照样留痕
+    // 管辖门外（curVs<10 ∧ pp<50）提前 return——确认豁免键照样留痕
     const gOut = judgeFactorSellFilter(CFG, { ...conf, currentVsLaunchPct: 5, sinceLastFamousBigBuySec: 60, recentFamousSellBnb: 0, sinceLastSmartBigBuySec: null }, OTHER);
     ok(gOut.blocked === false && gOut.info.downtrendJurisdiction === true,
         'T257o 不管辖提前 return 也带豁免键（信号页留痕）');

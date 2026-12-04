@@ -4000,13 +4000,12 @@ class ExperimentSignals {
           <div class="flex items-center space-x-2">
             <span class="text-indigo-700 font-medium text-sm">${armLabel}:</span>
             <span class="text-indigo-900 text-sm">${armDesc}</span>
-            ${fsf.pumpArmJurisdiction ? '<span class="text-indigo-500 text-xs">〔pump 失衡臂管辖·不论浮盈〕</span>' : ''}
           </div>
           <div class="text-xs text-indigo-900 mt-1 space-y-0.5">
             <div>浮盈=${fmt(fsf.profitPercent)}%（保护域 ≥${fmt(fsf.minProfitPct)}%）· 距 famous 大买=${fmt(fsf.sinceLastFamousBigBuySec)}s（窗 ≤${fmt(fsf.maxSinceBuySec)}s）· 60s 内 famous 卖出=${fmt(fsf.recentFamousSellBnb)} BNB（释放线 ≥${fmt(fsf.sellReleaseBnb)}）</div>
             ${smartLine}
             ${fsf.arm ? `<div class="text-indigo-700">管辖臂: ${this._escapeHtml(fsf.arm)}</div>` : ''}
-            <div class="text-indigo-600">放行条件：famous/聪明钱超窗未入场 / 60s 卖出达释放线 / 浮盈跌破保护域（pump 臂不论浮盈）</div>
+            <div class="text-indigo-600">放行条件：famous/聪明钱超窗未入场 / 60s 卖出达释放线 / 浮盈跌破保护域</div>
           </div>
         </div>`;
       } else {

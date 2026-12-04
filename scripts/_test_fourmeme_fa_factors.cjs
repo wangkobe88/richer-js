@@ -646,8 +646,6 @@ function scenarioFactorKeys(FA, baselineKeys) {
         // ── 存量补登（2026-11-05 清点：前批加键未同步本白名单，共 73 键零漏登核对）──
         // T107 市值拱形三键（峰市值锚/距峰秒/半程秒）
         'mcapPeakBnb', 'secSinceMcapPeak', 'mcapRiseHalfSec',
-        // T113 自入场累计净买三键（2026-11-04 pump 失衡全清臂）
-        'sinceEntryNetBuyRatio', 'sinceEntryBuyBnb', 'sinceEntrySellBnb',
         // T116 GMGN 进场验证五键（2026-11-05）
         'gmgnEntryChecked', 'gmgnEntryPresent', 'gmgnEntrySmartWallets',
         'gmgnEntryWhaleWallets', 'gmgnEntryRenownedWallets',

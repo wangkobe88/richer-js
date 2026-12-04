@@ -50,7 +50,7 @@
  * −0.14pt（变好 0 / 变差 4）、全类型 −0.43pt（9 / 35）；「活跃度尚在」按成交总额算，识别出的多是单边出货进行中，
  * 被拦后约 20s 价格继续跌到 −13% 才放行。启用须类型 policy 或实验级覆盖显式写参数（clone --sell-policy）。
  *
- * 低位回涨门与泵失衡臂默认拦门五档全激活（用户裁定）——它们不是「大户在场」类门：低位回涨=
+ * 低位回涨门五档全激活（用户裁定）——它不是「大户在场」类门：低位回涨=
  * 「这是买点不卖」，且只可能在地板/低市值档命中。
  *
  * 第六门「强下跌趋势」（T265 续，2026-11-30 用户裁定「给高市值增加一个『强下跌趋势』的因子门，
@@ -101,7 +101,7 @@ function sellCapUsdNote(bnb) {
 }
 
 /** policy 维度（维度=卖出过滤门注册表的 policyKey；注册表类型 policy 与实验级 policy 覆盖同口径）：
- *  - 开关维度（famousHold/smartHold/machineHold/recoveryHold/pumpArmHold/stallQuietHold）：值 'skip'=本类型
+ *  - 开关维度（famousHold/smartHold/machineHold/recoveryHold/stallQuietHold）：值 'skip'=本类型
  *    不激活该门；未列出 = 激活（实验级覆盖另可写 'active' 显式取消注册表的 skip）。改值域此处+头注同步。
  *  - 对象维度（在场=激活、缺席=不激活；形状由 validatePolicyDims 单独校验，不进开关值域）：
  *      strongDowntrend {minLegSec>0, minDepthPct>0[, blockIfUptrend:布尔][, blockIfBuyTick:布尔][, dumpDropPct>0且<100]}
@@ -124,7 +124,6 @@ const SELL_POLICY_VALUE_DOMAIN = {
     smartHold: ['skip'],
     machineHold: ['skip'],
     recoveryHold: ['skip'],
-    pumpArmHold: ['skip'],
     stallQuietHold: ['skip'],
     // T269：'active'=冲高落袋腿（尖刺上涨 1 卡）不受 famous/聪明钱/机器在场门拦；'skip'/未列=照常受拦
     // （注册表五档皆未列=缺省关闭——引擎 A/B +0.31pt 但用户裁定不开；低 / 地板市值在场门本就不激活）

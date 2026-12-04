@@ -276,11 +276,6 @@ const evalCond = (cond, f) => new StrategyEngine({}).evaluateCondition(cond, f);
             ok(r.info.stallArmJurisdiction === true, 'E4a 字符串腿签名识别（condition 双形状兼容）');
             ok(r.info.stallArmJurisdiction === true, 'E4b AST 腿签名识别（conditionText）——上一行已验');
         }
-        // E5 签名互斥：pump 腿不误判 stall 签名
-        {
-            const r = judgeFactorSellFilter(CFG, { profitPercent: 105, machineNetBuy180: 0.3, chg30Pct: -2 }, { conditionText: 'sinceEntryNetBuyRatio >= 90' });
-            ok(r.info.stallArmJurisdiction === false, 'E5 pump 签名腿 stallArmJurisdiction=false（互斥）');
-        }
     }
 
     // ═══════════════ F. 信号形状 / 上下文 / 签名工具 ═══════════════

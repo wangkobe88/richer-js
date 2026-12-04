@@ -70,11 +70,11 @@ console.log('A. 注册表形状');
     ok(skip(byId.market_maker_loss.policy, PRESENCE),
         'A7b SPT3 做市币 = 不激活 famous / 聪明钱 / 机器三门（做市币冲内盘，破位/止损卖出不受大户在场门拦）');
     ok(byId.low_cap.policy !== byId.normal.policy, 'A8 低 / 地板 policy 是各自独立对象（防改一处连带）');
-    ok(types.every((t) => !('recoveryHold' in t.policy) && !('pumpArmHold' in t.policy)),
-        'A9 低位回涨门与泵失衡臂默认拦门五档全保留（用户裁定——不出现在任何档的 skip 里）');
-    ok(Object.keys(R.SELL_POLICY_VALUE_DOMAIN).sort().join(',') === 'famousHold,machineHold,pumpArmHold,recoveryHold,smartHold,spikeExempt,stallQuietHold'
+    ok(types.every((t) => !('recoveryHold' in t.policy)),
+        'A9 低位回涨门五档全保留（用户裁定——不出现在任何档的 skip 里）');
+    ok(Object.keys(R.SELL_POLICY_VALUE_DOMAIN).sort().join(',') === 'famousHold,machineHold,recoveryHold,smartHold,spikeExempt,stallQuietHold'
         && Object.values(R.SELL_POLICY_VALUE_DOMAIN).every((v) => v.length === 1 && v[0] === 'skip'),
-        'A10 policy 开关维度白名单=五门 + 第七门 stallQuietHold + T269 spikeExempt、仅 skip（对象维度 strongDowntrend / stallQuietHold / activityHold 参数由 validatePolicyDims 单独校验）');
+        'A10 policy 开关维度白名单=四门 + 第七门 stallQuietHold + T269 spikeExempt、仅 skip（对象维度 strongDowntrend / stallQuietHold / activityHold 参数由 validatePolicyDims 单独校验）');
     ok(R.SELL_CAP_LINES.ultraCapBnb === 27 && R.SELL_CAP_LINES.highCapBnb === 13.4
         && R.SELL_CAP_LINES.midCapBnb === 8.1 && R.SELL_CAP_LINES.lowCapBnb === 6,
         'A11 五档市值线（BNB）= 27 / 13.4 / 8.1 / 6（2026-11-29 用户裁定）');
@@ -106,8 +106,8 @@ console.log('A. 注册表形状');
         'A19 低 / 地板：在场门全不激活');
     ok(PRESENCE.every((k) => !on(act('market_maker_loss'), k)),
         'A19b SPT3 做市币：在场门（famous/聪明钱/机器）全不激活——破位/止损卖出不因大户在场被拦');
-    ok(types.every((t) => on(act(t.id), 'recoveryHold') && on(act(t.id), 'pumpArmHold')),
-        'A20 五档的低位回涨门 / 泵失衡默认拦门恒激活');
+    ok(types.every((t) => on(act(t.id), 'recoveryHold')),
+        'A20 五档的低位回涨门恒激活');
     // ── T265 续二：中等市值强度线 / 低·地板不设线 / 第七门缺省激活 ──
     ok(['ultra_cap', 'high_cap', 'mid_cap'].every((id) => on(act(id), 'strongDowntrend')) && ['low_cap', 'normal'].every((id) => !on(act(id), 'strongDowntrend')),
         'A21 ★ 强下跌趋势门激活集：超高 / 高 / 中等 激活；低 / 地板 未设线=不激活（下跌止损 A/B/F 在低·地板市值不过滤）');

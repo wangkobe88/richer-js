@@ -1,6 +1,6 @@
 /**
  * T157 因子卖出过滤门（famous HOLD 迁移案，2026-11-17；T157b 全腿化→T157c 管辖
- * 门简化同日三修；T183 聪明钱臂+pump 臂管辖扩展 2026-11-18；T185 低位回涨臂
+ * 门简化同日三修；T183 聪明钱臂管辖扩展 2026-11-18；T185 低位回涨臂
  * recoveryHold 同日）
  *
  * 定位：卖出环节的「基于因子的卖出信号过滤模块」——对标买侧 T143 因子购买前
@@ -21,16 +21,8 @@
  * 点在管辖门外，smart 0x2c26f58b 1s 前大买 0.3292B 照卖；15:08:15 pp=77.3、
  * smart 23s 前大买 0.0988B 同形状）——famous/smart 两臂共用的 minProfitPct
  * 缺省 100→50（famous 自 T157、smart 自 T183 均继承 100 线，本案一并放低）；
- * pump 臂签名管辖（无论 pp）与 recoveryHold 独立管辖（peak≥80）不受影响；
+ * recoveryHold 独立管辖（peak≥80）不受影响；
  * 止损域 pp<50 恒放行不变；释放线/新鲜窗（0.4/180s）不动。
- *
- * T183 管辖扩展（用户裁定 2026-11-18，案源 bt-v150 0x2f17…7777：P5 泵失衡臂
- * 买入 34s 后 pp=57.5 全清、卖后 +350%）：**pump-imbalance-exit 臂（T113 泵失衡
- * 全清家族）无论 pp 过门**——识别载体=触发腿 condition 引用 `sinceEntryNetBuyRatio`
- * （该家族唯一签名因子键：三防线保证真键；子串匹配抗阈值漂移——v3→v4 改线
- * 不影响识别；T157b 全文匹配退役不复活，此为单键签名非条件文本清单）。语义：
- * 泵失衡臂「他人净买极失衡→顺势兑现」的卖出意志恰与 HOLD 证据同源——famous/
- * 聪明钱还在入场时该臂最不该卖（本案正是聪明钱买 2s 后被全清）。
  *
  * 规则一 famousHold（自 bt-v115~v140 克隆链 5 条 HOLD 释放腿迁移，案源
  * 0x29921a53…7777 bt-v140 复盘）：
@@ -42,8 +34,7 @@
  *   并存时「买优先于卖」——释放线 0.2 → 0.4。
  *   null 语义与原条件串 bit 对齐（否定形状实现）：recentFamousSellBnb null/
  *   非有限数 → 不构成释放 → 保持拦截（FA 键恒 Number，纯防御）；profitPercent
- *   缺失 → 非 pump 臂 fail-open 放行（防锁死卖出）/ pump 臂仍管（腿自身触发
- *   已是明确卖出意志，pp 不构成放行条件）。
+ *   缺失 → fail-open 放行（防锁死卖出）。
  *
  * 规则二 smartHold（T183 2026-11-18 用户立法「卖出信号过滤中，除了基于 famous，
  * 也把聪明钱的买入行为放进去，如果聪明钱也在买入，那么挡住卖出」；名单=
@@ -67,24 +58,14 @@
  *                     AND currentVsLaunchPct ≤ maxLaunchPct(40)
  *                     （买入区间 28.5 或略高=near_launch 上界，含破发）
  *                     AND chg5Pct > minChg5Pct(0)（FA T185 短窗动量「正在回涨」）
- *   独立于 pp/pump 管辖的原因：深回撤卖出的 pp 常 <100（立法案 +20）——挂 T157c
+ *   独立于 pp 管辖的原因：深回撤卖出的 pp 常 <100（立法案 +20）——挂 T157c
  *   pp 管辖下本臂永远不生效；peak 武装门本身即「曾高浮盈现深跌」的场景圈定。
  *   null 语义 fail-open 放行（照卖）：peak/curVs/chg5 任一缺席不拦（低位回涨
  *   证据不全宁卖不冒充「买点」，与 T157 不锁死卖出同向）。
  *   recoveryHold.enabled=false 一键回滚 T183 形态；chg10Pct/chg30Pct 纯观察
  *   落 metadata（阈值待触发分布裁定）。
  *
- * 规则四 pumpArmHold（T186 2026-11-18 用户裁定「这一臂卖出默认过滤掉，等我找到
- * 应该卖出的作弊票再提供过来构建信号通过的策略，没有的话这一臂就相当于废了」）：
- *   拦截（拒绝卖出）= pump 臂签名管辖（condition 引用 sinceEntryNetBuyRatio）
- *                     → **默认全部拦截**，无需 famous/smart HOLD 证据
- *   立法依据：d345 六笔+bt-v150 同窗九笔 P5 触发全部 pp<100 且卖后 15min 峰全正
- *   （+7%~+479%）=当前触发面 100% 误伤；T168 复盘十一实验 5 次触发 4/5 卖早
- *   0/5 避险（v70 时代机器推盘对象已被买侧门链前置拦截，触发面变质为健康票
- *   首波拉升）。放行判据（真作弊票「应该卖出」的信号特征）待案例立法后扩键。
- *   pumpArmHold.enabled=false 一键回滚 T183 形态（pump 臂仅 HOLD 证据才拦）。
- *
- * 规则五 做市亏损形态失去豁免（T246 2026-11-27 用户裁定，案源 bt-v337 GLEAF
+ * 规则四 做市亏损形态失去豁免（T246 2026-11-27 用户裁定，案源 bt-v337 GLEAF
  * 0x691c…7777：23:16:43 P20 做市腿买入，23:17:44 大卖砸穿地板（curVs 71.8→5.0）
  * 后断流 331s——23:18:40 起 stall 断流卖腿应触发，被 smartHold 压到 180s 衰减；
  * 「卖出臂，破发+做市形态失去，不能被聪明钱还在场挡住」+「处于亏损就算（措辞
@@ -94,7 +75,7 @@
  *     AND (blockGapLe1Pct64 < 75（节奏破位） OR idleSecSinceLastSubstantialTick >= 55（断流）)
  *   语义：做市形态失去=做市腿自己的退出判据（做市形态破位卖腿 gap64<75+pp≤-20
  *   正是此形状）——形态已死的票，聪明钱/famous 在场不为卖出背书。
- *   machineHold/recoveryHold/pumpArmHold 不受本豁免（用户裁定范围=famous+smart）；
+ *   machineHold/recoveryHold 不受本豁免（用户裁定范围=famous+smart）；
  *   null fail-closed 于豁免：证据缺席不豁免照常拦。
  *
  * 与 bypass 卖臂的关系（T157c 全臂管辖知情面）：peak-protect 深回撤/famous-
@@ -148,8 +129,7 @@ const DOWNTREND_CONFIRM_DEPTH_PCT = 15;
  * 0.33B 照卖——差 7.2 点被 T157c 100 线放走）；配置可覆盖） */
 const FACTOR_SELL_FILTER_DEFAULTS = Object.freeze({
     // 管辖门+HOLD 保护域下限：当前浮盈 ≥50% 的卖信号才受 famous/smart 卖出门管
-    //（pp<50 恒放行——T157c：管辖判定即本键，不再按腿条件文本圈定；T183 起
-    // pump-imbalance 家族腿（condition 引用 sinceEntryNetBuyRatio）无论 pp 过门）
+    //（pp<50 恒放行——T157c：管辖判定即本键，不再按腿条件文本圈定）
     minProfitPct: 50,
     // T219（2026-11-23 用户裁定「基于聪明钱/famous 卖出阻挡，扩展到 almost
     // launch 价格往上的所有情况」）：管辖第二把尺——curVs ≥ 此值即受门管
@@ -205,16 +185,12 @@ const RECOVERY_HOLD_DEFAULTS = Object.freeze({
     minChg5Pct: 0,
 });
 
-/** T183 pump 臂管辖签名键：condition 引用该因子=泵失衡全清家族（T113）腿 */
-const PUMP_ARM_SIGNATURE_FACTOR = 'sinceEntryNetBuyRatio';
-
-/**
- * T183a 腿条件原文读取（2026-11-18 d345 熊二/狸花猫漏拦案）：引擎 StrategyEngine
+/** 腿条件原文读取（2026-11-18 d345 熊二/狸花猫漏拦案）：引擎 StrategyEngine
  * loadStrategies 构建的腿对象 condition 字段是 parseCondition() 的 **AST 对象**
- * （非字符串）——T183 首版 `typeof leg.condition === 'string'` 在引擎实跑中恒
- * false → pump 臂签名管辖（pp<100 域）从未生效（d345 六笔 P5 全漏；pp≥100 域
- * 走 pp 管辖不受影响）。修复=loadStrategies 腿对象保留原始条件串 conditionText，
- * 本函数双形状兼容：字符串腿（手构/重放）读 condition，AST 腿读 conditionText。
+ * （非字符串）——`typeof leg.condition === 'string'` 在引擎实跑中恒 false，
+ * 靠 condition 文本做的腿签名匹配从未生效。修复=loadStrategies 腿对象保留
+ * 原始条件串 conditionText，本函数双形状兼容：字符串腿（手构/重放）读 condition，
+ * AST 腿读 conditionText。
  */
 function legConditionText(leg) {
     if (leg == null) return null;
@@ -242,11 +218,11 @@ function legConditionText(leg) {
 function normalizeFactorSellFilterConfig(raw) {
     if (raw == null) return { normalized: null };
     if (typeof raw !== 'object' || Array.isArray(raw)) {
-        return { error: `factorSellFilter 必须是对象（键：enabled/famousHold/smartHold/recoveryHold/pumpArmHold），实际 ${JSON.stringify(raw)}` };
+        return { error: `factorSellFilter 必须是对象（键：enabled/famousHold/smartHold/recoveryHold/machineHold），实际 ${JSON.stringify(raw)}` };
     }
     for (const k of Object.keys(raw)) {
-        if (k !== 'enabled' && k !== 'famousHold' && k !== 'smartHold' && k !== 'recoveryHold' && k !== 'pumpArmHold' && k !== 'machineHold') {
-            return { error: `factorSellFilter 未知键 "${k}"（仅支持 enabled/famousHold/smartHold/recoveryHold/pumpArmHold/machineHold）` };
+        if (k !== 'enabled' && k !== 'famousHold' && k !== 'smartHold' && k !== 'recoveryHold' && k !== 'machineHold') {
+            return { error: `factorSellFilter 未知键 "${k}"（仅支持 enabled/famousHold/smartHold/recoveryHold/machineHold）` };
         }
     }
     if (raw.enabled === undefined || raw.enabled === null) {
@@ -263,8 +239,6 @@ function normalizeFactorSellFilterConfig(raw) {
         if (sh0.error) return { error: sh0.error };
         const rh0 = _normalizeRecoveryHold(raw.recoveryHold);
         if (rh0.error) return { error: rh0.error };
-        const pa0 = _normalizePumpArmHold(raw.pumpArmHold);
-        if (pa0.error) return { error: pa0.error };
         const mh0 = _normalizeMachineHold(raw.machineHold);
         if (mh0.error) return { error: mh0.error };
         return {
@@ -273,7 +247,6 @@ function normalizeFactorSellFilterConfig(raw) {
                 famousHold: { ...FACTOR_SELL_FILTER_DEFAULTS },
                 smartHold: sh0.normalized,
                 recoveryHold: rh0.normalized,
-                pumpArmHold: pa0.normalized,
                 machineHold: mh0.normalized,
             },
         };
@@ -298,29 +271,9 @@ function normalizeFactorSellFilterConfig(raw) {
     if (sh.error) return { error: sh.error };
     const rh = _normalizeRecoveryHold(raw.recoveryHold);
     if (rh.error) return { error: rh.error };
-    const pa = _normalizePumpArmHold(raw.pumpArmHold);
-    if (pa.error) return { error: pa.error };
     const mh = _normalizeMachineHold(raw.machineHold);
     if (mh.error) return { error: mh.error };
-    return { normalized: { enabled: true, famousHold: out, smartHold: sh.normalized, recoveryHold: rh.normalized, pumpArmHold: pa.normalized, machineHold: mh.normalized } };
-}
-
-/** pumpArmHold 段归一化（T186）：省略/null=默认开（用户裁定「这一臂卖出默认过滤掉」）；
- *  {enabled:false}=回滚 T183 形态（pump 臂仅 famous/smart HOLD 证据才拦）；仅 enabled 一键。 */
-function _normalizePumpArmHold(raw) {
-    if (raw == null) return { normalized: { enabled: true } };
-    if (typeof raw !== 'object' || Array.isArray(raw)) {
-        return { error: `factorSellFilter.pumpArmHold 必须是对象（enabled），实际 ${JSON.stringify(raw)}` };
-    }
-    for (const k of Object.keys(raw)) {
-        if (k !== 'enabled') {
-            return { error: `factorSellFilter.pumpArmHold 未知键 "${k}"（仅支持 enabled——放行判据待真作弊票案例立法后再扩键）` };
-        }
-    }
-    if (typeof raw.enabled !== 'boolean') {
-        return { error: `factorSellFilter.pumpArmHold.enabled 非法值 ${JSON.stringify(raw.enabled)}（须 bool）` };
-    }
-    return { normalized: { enabled: raw.enabled } };
+    return { normalized: { enabled: true, famousHold: out, smartHold: sh.normalized, recoveryHold: rh.normalized, machineHold: mh.normalized } };
 }
 
 /** smartHold 段归一化（T183）：省略/null=全默认开；{enabled:false}=单关（回滚
@@ -426,15 +379,15 @@ function _released(recentSell, releaseBnb) {
 
 /**
  * 因子卖出过滤判定（纯函数；fire 时刻因子表直评，**全臂统一调用**——T157c：
- * 管辖判定=minProfitPct 本身 ∨ T183 pump 臂签名；拦截=famousHold ∨ smartHold
- * 任一命中，双中 famous 优先留痕）。
+ * 管辖判定=minProfitPct 本身 ∨ recoveryHold 独立管辖；拦截=famousHold ∨
+ * smartHold ∨ machineHold ∨ recoveryHold 任一命中，famous 优先留痕）。
  *   @param {Object|null} config — normalizeFactorSellFilterConfig 归一化产物
  *     （引擎 ctor 初始化持有；null/关=恒放行零行为）
  *   @param {Object} factors — fire 时刻 FA 因子表（profitPercent/
  *     sinceLastFamousBigBuySec/recentFamousSellBnb/sinceLastSmartBigBuySec/
  *     recentSmartSellBnb 消费）
- *   @param {Object|null} [leg] — 触发卖腿对象（T183 管辖扩展：condition 引用
- *     sinceEntryNetBuyRatio=泵失衡家族 → 无论 pp 过门；缺省/null=仅 pp 管辖）
+ *   @param {Object|null} [leg] — 触发卖腿对象（用于 stall/下跌趋势腿签名识别；
+ *     缺省/null=仅 pp 管辖）
  *   @returns {{blocked:boolean, rule:string|null, info:Object|null}}
  *     blocked=true 时 rule='famous_hold'|'smart_hold'；info=判据因子值+阈值快照
  */
@@ -442,7 +395,6 @@ function judgeFactorSellFilter(config, factors, leg) {
     const fh = config && config.famousHold;
     const sh = config && config.smartHold;
     const rh = config && config.recoveryHold;
-    const ph = config && config.pumpArmHold;
     const mh = config && config.machineHold;
     if (!fh) return { blocked: false, rule: null, info: null };
     const pp = factors ? factors.profitPercent : undefined;
@@ -471,19 +423,13 @@ function judgeFactorSellFilter(config, factors, leg) {
         smartHoldEnabled: !!(sh && sh.enabled),
         smartMaxSinceBuySec: sh ? sh.maxSinceBuySec : null,
         smartSellReleaseBnb: sh ? sh.sellReleaseBnb : null,
-        pumpArmJurisdiction: (() => {
-            // T183a：引擎腿 condition=AST（非字符串），签名匹配读 conditionText 双形状兼容
-            const condText = legConditionText(leg);
-            return !!(condText && condText.includes(PUMP_ARM_SIGNATURE_FACTOR));
-        })(),
-        // T233 stall 断流卖腿签名（recoveryHold 对 stall 腿放行——冻结形状永久拦截
-        // 风险；与 pump 签名互斥：sinceEntryNetBuyRatio 与 idleSec 条件文本无交集）
+        // T233 stall 断流卖腿签名（recoveryHold 对 stall 腿放行——冻结形状永久拦截风险）
         stallArmJurisdiction: (() => {
             const condText = legConditionText(leg);
             return !!(condText && condText.includes(STALL_SIGNATURE_FACTOR));
         })(),
-        // T185 recoveryHold 判据段（独立管辖：peak≥80 武装在场——不依赖 pp/pump
-        // 管辖，深回撤卖出的 pp 常 <100〔立法案 +20〕，挂 pp 管辖下永远不生效）
+        // T185 recoveryHold 判据段（独立管辖：peak≥80 武装在场——不依赖 pp 管辖，
+        // 深回撤卖出的 pp 常 <100〔立法案 +20〕，挂 pp 管辖下永远不生效）
         recoveryHoldEnabled: !!(rh && rh.enabled),
         peakProfitPct: peakPct ?? null,
         currentVsLaunchPct: curVsLaunch ?? null,
@@ -491,7 +437,6 @@ function judgeFactorSellFilter(config, factors, leg) {
         recoveryMinPeakProfitPct: rh ? rh.minPeakProfitPct : null,
         recoveryMaxLaunchPct: rh ? rh.maxLaunchPct : null,
         recoveryMinChg5Pct: rh ? rh.minChg5Pct : null,
-        pumpArmHoldEnabled: !!(ph && ph.enabled),
         // T228k machineHold 判据段（机器回调吸筹 hold——零 Jev 零网络，流轴探针立法）
         machineHoldEnabled: !!(mh && mh.enabled),
         machineNetBuy180: machNet ?? null,
@@ -528,7 +473,7 @@ function judgeFactorSellFilter(config, factors, leg) {
     // famous/聪明钱 买入影响」）：触发腿 condition 引用 fallLegSec（下跌趋势认知
     // 键）→ famous/smart 状态臂不拦——「一旦失去上涨趋势立即卖掉」不为大户在场
     // 背书（famous 180s 内大买/SMART 接货都不能留住已死趋势）。machineHold/
-    // recoveryHold/pumpArmHold 不受本豁免（用户裁定范围=famous+smart）。
+    // recoveryHold 不受本豁免（用户裁定范围=famous+smart）。
     // T257b 全腿豁免（2026-11-29 用户裁定 B「趋势确认时全腿豁免」，案源见常量
     // 注释）：趋势已确认（fallLegSec≥15 ∧ fallLegDepthPct≥12）∧ 亏损段（pp≤0）
     // → 无签名腿（峰值保护/止损域等）的 famous/smart 状态臂同样不拦——「下跌
@@ -568,31 +513,17 @@ function judgeFactorSellFilter(config, factors, leg) {
             && typeof curVsLaunch === 'number' && Number.isFinite(curVsLaunch) && curVsLaunch <= rh.maxLaunchPct
             && typeof chg5 === 'number' && Number.isFinite(chg5) && chg5 > rh.minChg5Pct;
     }
-    // 管辖判定（T157c + T183 扩展）：
+    // 管辖判定（T157c）：
     // ① pp ≥ minProfitPct（一般管辖——pp<50 的卖信号〔止损/低盈亏减仓〕恒放行；
     //    pp 缺失 fail-open 放行防锁死卖出）
-    // ② pump 臂签名（T183）：触发腿 condition 引用 sinceEntryNetBuyRatio
-    //    （T113 泵失衡全清家族）→ 无论 pp 过门（该臂常在 pp<100 触发=立法案
-    //    pp=57.5 被 T157c 缝隙放走的形状；腿自身触发已是明确卖出意志）
     const ppGoverned = typeof pp === 'number' && Number.isFinite(pp) && pp >= fh.minProfitPct;
     // T219 管辖第二把尺：curVs ≥ almostLaunchPct（almost launch 往上全域）——
     // 「价格已经拉起来了，卖出必须过 famous/smart 阻挡」；null fail-open 不管辖
     const curVsGoverned = typeof curVsLaunch === 'number' && Number.isFinite(curVsLaunch)
         && curVsLaunch >= fh.almostLaunchPct;
-    if (!ppGoverned && !info.pumpArmJurisdiction && !curVsGoverned) {
+    if (!ppGoverned && !curVsGoverned) {
         if (recoveryHit) return { blocked: true, rule: 'recovery_hold', info };
         return { blocked: false, rule: null, info };
-    }
-    // T186 pumpArmHold（2026-11-18 用户裁定「这一臂卖出默认过滤掉」）：泵失衡家族腿
-    //（condition 引用 sinceEntryNetBuyRatio）**默认拦截**——d345 六笔+bt-v150 同窗
-    // 九笔 P5 全部 pp<100 且卖后 15min 峰全正（+7%~+479%），T168 复盘「触发面变质
-    // 为健康票首波拉升」（11 实验 5 次触发 4/5 卖早 0/5 避险）——臂本意的机器推盘
-    // 对象已被买侧门链前置拦截，当前触发面=纯误伤。放行判据（真作弊票案例的
-    // 「应该卖出」信号）待用户提供案例后立法；enabled:false 一键回滚 T183 形态
-    //（pump 臂仅 famous/smart HOLD 证据才拦）。留痕 rule='pump_arm_hold'（臂级
-    // 默认拦截=主因，优先于 famous/smart 证据型留痕）。
-    if (info.pumpArmJurisdiction && ph && ph.enabled) {
-        return { blocked: true, rule: 'pump_arm_hold', info };
     }
     // famousHold 命中（原三键去掉 pp 门——管辖已上方判定，逐位同 T157c）：
     // famous 仍在入场（180s 内大买）且卖出未达释放线（<0.4）
@@ -662,7 +593,6 @@ module.exports = {
     SMART_HOLD_DEFAULTS,
     MACHINE_HOLD_DEFAULTS,
     RECOVERY_HOLD_DEFAULTS,
-    PUMP_ARM_SIGNATURE_FACTOR,
     DOWNTREND_CONFIRM_SEC,
     DOWNTREND_CONFIRM_DEPTH_PCT,
     normalizeFactorSellFilterConfig,

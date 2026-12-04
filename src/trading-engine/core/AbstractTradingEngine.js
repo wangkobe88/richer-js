@@ -2662,18 +2662,13 @@ class AbstractTradingEngine extends ITradingEngine {
       + (this._sellPointTypePolicyById ? ` ｜ 实验级 policy 覆盖: ${JSON.stringify(this._sellPointTypePolicyById)}` : '');
     const sh = r.normalized.smartHold;
     const rh = r.normalized.recoveryHold;
-    const ph = r.normalized.pumpArmHold;
     const fh = r.normalized.famousHold;
     this.logger.info(this._experimentId, 'SellEval',
       `卖出点位类型 ${SELL_POINT_TYPE_VERSION}（按市值五档，判据=marketCap BNB）：${sellPtLine}` +
       ` | 因子卖出过滤门启用：famousHold（${fh.maxSinceBuySec}s 内大买 ∧ 60s 卖出 <${fh.sellReleaseBnb} → 拦截；或仍持仓 ∧ ${fh.releaseNoBuySec}s 内任意新入场）` +
       ` | smartHold${sh && sh.enabled ? `（聪明钱 ${sh.maxSinceBuySec}s 内大买 ∧ 60s 卖出 <${sh.sellReleaseBnb} → 拦截，T183）` : ' 关'}` +
-      ` | 泵失衡臂触发腿恒受 famous/聪明钱/机器门管（T183）` +
-      (ph && ph.enabled
-        ? ' | pumpArmHold（泵失衡家族腿默认全拦 rule=pump_arm_hold，T186——放行判据待真作弊票案例立法）'
-        : ' | pumpArmHold 关（回滚 T183 形态：pump 臂仅 HOLD 证据才拦）') +
       ` | recoveryHold${rh && rh.enabled ? `（peak≥${rh.minPeakProfitPct} ∧ curVs≤${rh.maxLaunchPct} ∧ chg5>${rh.minChg5Pct}=暴跌后低位回涨=买点不卖，T185）` : ' 关'}` +
-      ` | 过滤门层 ${SELL_GATE_LAYER_VERSION}（五门恒算，类型 policy 未激活的门只展示不拦；实验配置 famousHold.minProfitPct/almostLaunchPct 自 SPT2 起不参与门控）`);
+      ` | 过滤门层 ${SELL_GATE_LAYER_VERSION}（各门恒算，类型 policy 未激活的门只展示不拦；实验配置 famousHold.minProfitPct/almostLaunchPct 自 SPT2 起不参与门控）`);
   }
 
   /**
@@ -2683,8 +2678,7 @@ class AbstractTradingEngine extends ITradingEngine {
    * 与 _reconfirmAndSell（去抖 fire 重评）——拦截=视同腿未触发（与原条件串释放
    * 臂假=evaluate 不返回该腿 bit 对齐：首评拦截清 pending、放行后重新首真起算）。
    * T157c 管辖门：**所有卖出臂统一过门**——管辖判定=profitPercent ≥ minProfitPct
-   * (50，T211 2026-11-22 起 100→50) 本身（pp<50 的卖信号恒放行）；T183 扩展：pump-imbalance 家族腿
-   * （condition 引用 sinceEntryNetBuyRatio）无论 pp 过门 + smartHold 聪明钱臂
+   * (50，T211 2026-11-22 起 100→50) 本身（pp<50 的卖信号恒放行）+ smartHold 聪明钱臂
    * （famousHold 同构，FA sinceLastSmartBigBuySec/recentSmartSellBnb 载体）。
    * bypass 保命腿同样受管（famous 还在入场=HOLD 语义一致适用）。拦截留痕：连续拦截 per (token,腿)
    * 只落首行 SELL 信号行（execution_status='blocked'+factorSellFilter 判据段，
@@ -2744,7 +2738,7 @@ class AbstractTradingEngine extends ITradingEngine {
       `🛡 因子卖出过滤拦截（${res.rule}）| ${token?.symbol || String(token?.token || '').slice(0, 10)} 腿=${strategy?.name}` +
       ` | pp=${i.profitPercent} sinceLastFamousBigBuySec=${i.sinceLastFamousBigBuySec} recentFamousSellBnb=${i.recentFamousSellBnb}` +
       ` sinceLastSmartBigBuySec=${i.sinceLastSmartBigBuySec} recentSmartSellBnb=${i.recentSmartSellBnb}` +
-      `${i.pumpArmJurisdiction ? ' [pump臂管辖]' : ''} ${recoveryLine}`);
+      `${recoveryLine}`);
     // 拦截留痕：落 SELL blocked 行（fire-and-forget——失败 warn 不阻塞卖评估路径）
     try {
       this._persistFactorSellFilterSignal(token, strategy, factors, res, nowTs)

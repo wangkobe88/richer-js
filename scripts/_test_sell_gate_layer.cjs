@@ -5,14 +5,14 @@
  *   A 门注册表与激活解析
  *   B 判据对拍：五门判据与合成逻辑 vs factor-sell-filter.judgeFactorSellFilter（旧链原函数=
  *     对拍基线）。SPT2（T261）起默认策略按市值五档分档、与旧链**不再**等价，故由测试侧按旧链
- *     管辖规则注入 policy（pp≥min ∨ curVs≥almost ∨ 泵失衡腿 → 在场门激活）——核心键全交叉 +
+ *     管辖规则注入 policy（pp≥min ∨ curVs≥almost → 在场门激活）——核心键全交叉 +
  *     种子随机帧 × 配置变体 × 腿变体，blocked 与 rule 逐位相同；另锁「对拍抓得住」（注入偏差必报）
  *   C SPT2 策略真值表：市值五档 × 在场组合的预期结论（经引擎入口 judgeSellGateLayer，缺省注册表）
  *     + 与旧链的差异方向留证 + 实验配置 pp/curVs 管辖线不再参与门控
  *   D 不变式：pass === !rows.some(blocked)；blocked === hit ∧ activated；类型 policy 只改
  *     activated 不改 hit
  *   E 现场反证：T233 断流腿冻结帧 / T246 GLEAF 帧 / T257b 帧 / T257 腿签名 / T219 低价建仓
- *     止盈 / T183 可达性 / T246 线值行为探针
+ *     止盈 / T246 线值行为探针
  *   F 引擎包装层：配置关无留痕；拦截落行带两新段；去重；实验级类型停用杠杆；手构 res 零污染
  *   G 接线源码锁：四挂点 / 两处 _emitSellSignal / 包装层决策来源唯一 / 旧模块原样
  *   H 行为级端到端接线（两引擎：评估 → 门层 → _emitSellSignal → 落库 metadata）
@@ -58,7 +58,6 @@ const norm = (raw) => {
     return r.normalized;
 };
 const CFG = norm({ enabled: true });
-const PUMP_TXT = 'realHoldDuration >= 30 AND sinceEntryNetBuyRatio >= 90 AND sinceEntryBuyBnb >= 1';
 /** T269 冲高落袋腿（主包尖刺上涨腿同款条件；只混进 D 段随机腿，不进 B 段对拍帧集） */
 const SPIKE_LEG = { id: 'spike', conditionText: 'chg5Pct >= 30 AND profitPercent >= 20' };
 const STALL_TXT = 'idleSecSinceLastSubstantialTick >= 55 AND (currentVsLaunchPct > 10 OR currentVsLaunchPct IS NULL)';
@@ -98,7 +97,7 @@ const POOLS = {
     fallLegDepthPctAfterEntry: [undefined, 9.99, 10, 11, 12, 14.99, 15, 19.99, 20, 25, 29.99, 30, 35],
     // T265 续二：第七门 / blockIfUptrend 读取的键（前五门不读——只走新门臂的代码路径；对拍夹具显式关掉两新门）
     entryActTotalBnb30s: [undefined, 0, 0.3, 0.4899, 0.49, 1],
-    // T268 第九门 domain 键（null=未锁存 / 0=非弱庄 / 1=弱庄）
+    // T268 通过门 weak_zhuang domain 键（null=未锁存 / 0=非弱庄 / 1=弱庄）
     entryWeakZhuangShape: [undefined, 0, 1],
     drawdownFromHighestSinceLastBuy: [undefined, 0, -2.99, -3, -5, -20],
     actBuyBnb: [undefined, 0, 0.1, 0.5],
@@ -128,11 +127,10 @@ const CFG_VARIANTS = [
     norm({ enabled: true, famousHold: { releaseNoBuySec: 0 } }),
     norm({ enabled: true, famousHold: { cheapExitBuyBnb: 0 } }),
     norm({ enabled: true, famousHold: { maxSinceBuySec: 300, sellReleaseBnb: 0.2 } }),
-    norm({ enabled: true, pumpArmHold: { enabled: false } }),
     norm({ enabled: true, smartHold: { enabled: false } }),
     norm({ enabled: true, machineHold: { enabled: false } }),
     norm({ enabled: true, recoveryHold: { enabled: false } }),
-    norm({ enabled: true, smartHold: { enabled: false }, machineHold: { enabled: false }, recoveryHold: { enabled: false }, pumpArmHold: { enabled: false } }),
+    norm({ enabled: true, smartHold: { enabled: false }, machineHold: { enabled: false }, recoveryHold: { enabled: false } }),
     norm({ enabled: true, recoveryHold: { minPeakProfitPct: 20, maxLaunchPct: 60, minChg5Pct: -1 }, machineHold: { minNetBuyBnb: 0.05, maxChg30Pct: 0.5 }, smartHold: { maxSinceBuySec: 60, sellReleaseBnb: 0.2, releaseNoBuySec: 60 } }),
     norm({ enabled: false }),
 ];
@@ -141,14 +139,10 @@ const LEG_VARIANTS = [
     undefined,
     { id: 'p7', condition: 'profitPercent > 100 AND chg5Pct < 0 AND chg30Pct < 0' },
     { id: 'ast-plain', condition: { type: 'and' }, conditionText: 'peakProfitPct >= 10 AND drawdownFromHighestSinceLastBuy <= -25' },
-    { id: 'pump-str', condition: PUMP_TXT },
-    { id: 'pump-ast', condition: {}, conditionText: PUMP_TXT },
-    { id: 'ast-no-text-pump', condition: {} }, // 纯 AST 无原文=签名失效（T183a 盲区形状）
     { id: 'stall-str', condition: STALL_TXT },
     { id: 'stall-ast', condition: {}, conditionText: STALL_TXT },
     { id: 'fall-str', condition: FALL_TXT },
     { id: 'fall-ast', condition: {}, conditionText: FALL_TXT },
-    { id: 'buybn-only', condition: 'sinceEntryBuyBnb >= 1' }, // 不构成泵失衡签名
     { id: 'stop', condition: 'profitPercent <= -30' },
     // T268 弱庄时间触发腿（签名=entryWeakZhuangShape；str/ast 两形状）
     { id: 'wz-str', condition: 'entryWeakZhuangShape == 1 AND realHoldDuration >= 60' },
@@ -156,16 +150,14 @@ const LEG_VARIANTS = [
 ];
 
 /** 测试侧按旧链管辖规则注入 policy（T260 的 SPT1 等价口径）：pp≥minProfitPct ∨ curVs≥almostLaunchPct
- *  ∨ 泵失衡腿 → 三在场门激活，否则跳过（泵失衡腿的强制激活在 decideSellGateLayer 内部，T183）。
- *  SPT2 起默认策略已按市值五档分档，不再与旧链等价——本函数只用于锁「五门判据与合成逻辑没被改坏」。 */
+ *  → 三在场门激活，否则跳过。SPT2 起默认策略已按市值五档分档，不再与旧链等价——
+ *  本函数只用于锁「五门判据与合成逻辑没被改坏」。 */
 function legacyPolicy(cfg, factors, leg) {
     const fh = cfg && cfg.famousHold;
     if (!fh) return null;
     const pp = factors && factors.profitPercent;
     const cur = factors && factors.currentVsLaunchPct;
-    const condText = leg ? (typeof leg.condition === 'string' ? leg.condition : leg.conditionText || '') : '';
-    const pumpLeg = condText.includes('sinceEntryNetBuyRatio');
-    const governed = (isNum(pp) && pp >= fh.minProfitPct) || (isNum(cur) && cur >= fh.almostLaunchPct) || pumpLeg;
+    const governed = (isNum(pp) && pp >= fh.minProfitPct) || (isNum(cur) && cur >= fh.almostLaunchPct);
     // T265 续二：第七门（低活跃度断流过滤）与强下跌趋势门是旧链没有的新门——对拍时显式关掉，本段只锁
     // 「前五门判据与合成逻辑没被改坏」（新门的判据另由 I / J / K 段真值表锁）；随机帧仍带它们读取的键=代码路径被走到
     // T265 续三：第八门（活跃度尚在不小亏离场）同款显式关掉——B 段对拍帧集不带市值键，显式 skip 让本段与注册表怎么演进无关
@@ -186,32 +178,32 @@ function same(cfg, factors, leg) {
 // ── A. 门注册表与激活解析 ────────────────────────────────────────────────────
 console.log('A. 门注册表与激活解析');
 {
-    ok(SGL.SELL_GATE_CHAIN.join(',') === 'weak_zhuang,pump_arm_hold,famous_hold,smart_hold,machine_hold,recovery_hold,stall_quiet_hold,strong_downtrend_hold,activity_hold'
-        && SGL.SELL_GATE_LAYER_VERSION === 'SG6',
-        'A1 门链序与留痕版本（SG6=T29X 卖出信号二分类：通过门 weak_zhuang 排链首——检测信号「未检出」是首要拦因，先于八过滤门；SG5 的第九门 weak_zhuang_heat_hold 已改为通过门）');
+    ok(SGL.SELL_GATE_CHAIN.join(',') === 'weak_zhuang,famous_hold,smart_hold,machine_hold,recovery_hold,stall_quiet_hold,strong_downtrend_hold,activity_hold'
+        && SGL.SELL_GATE_LAYER_VERSION === 'SG7',
+        'A1 门链序与留痕版本（SG7=删泵失衡臂门 pump_arm_hold（T113/T183/T186 整族退役）；此前 SG6=T29X 卖出信号二分类：通过门 weak_zhuang 排链首——检测信号「未检出」是首要拦因，先于七过滤门；SG5 的第九门 weak_zhuang_heat_hold 已改为通过门）');
     ok(SGL.SELL_GATE_CHAIN.every((id) => SGL.SELL_GATES[id] && SGL.SELL_GATES[id].label), 'A2 每门有注册表条目与名称');
     const keys = SGL.SELL_GATE_CHAIN.map((id) => SGL.SELL_GATES[id].policyKey).sort().join(',');
-    ok(keys === 'activityHold,famousHold,machineHold,,pumpArmHold,recoveryHold,smartHold,stallQuietHold,strongDowntrend'
-        && ['pump_arm_hold', 'famous_hold', 'smart_hold', 'machine_hold', 'recovery_hold'].every((id) => SGL.SELL_GATES[id].policyKey in CFG)
+    ok(keys === 'activityHold,famousHold,machineHold,,recoveryHold,smartHold,stallQuietHold,strongDowntrend'
+        && ['famous_hold', 'smart_hold', 'machine_hold', 'recovery_hold'].every((id) => SGL.SELL_GATES[id].policyKey in CFG)
         && SGL.SELL_GATES.weak_zhuang.policyKey === null && SGL.SELL_GATES.weak_zhuang.kind === 'pass'
         && SGL.SELL_GATES.strong_downtrend_hold.policyKey === 'strongDowntrend' && !('strongDowntrend' in CFG)
         && SGL.SELL_GATES.stall_quiet_hold.policyKey === 'stallQuietHold' && !('stallQuietHold' in CFG)
         && SGL.SELL_GATES.activity_hold.policyKey === 'activityHold' && !('activityHold' in CFG),
-        'A3 policy 维度键：前五过滤门=实验级配置段名各一；通过门 weak_zhuang 无 policy 维度（policyKey=null、kind=pass，恒开随检测腿 binding）；强下跌趋势门 / 低活跃度断流过滤门 / 活跃度尚在不小亏离场门=类型 policy 维度 strongDowntrend / stallQuietHold / activityHold（无实验级配置段，恒开随类型）');
+        'A3 policy 维度键：前四过滤门=实验级配置段名各一；通过门 weak_zhuang 无 policy 维度（policyKey=null、kind=pass，恒开随检测腿 binding）；强下跌趋势门 / 低活跃度断流过滤门 / 活跃度尚在不小亏离场门=类型 policy 维度 strongDowntrend / stallQuietHold / activityHold（无实验级配置段，恒开随类型）');
     const a0 = SGL.resolveSellGateActivation(null);
     ok(Object.entries(a0).filter(([k]) => k !== 'strongDowntrend' && k !== 'stallQuietHold' && k !== 'activityHold').every(([, v]) => v === 'active')
         && a0.strongDowntrend === 'skip' && a0.stallQuietHold === 'skip' && a0.activityHold === 'skip',
-        'A4 空 policy=前五门全激活；强下跌趋势门 / 第七门 / 第八门（三个对象维度）未激活（缺席=不激活——第七门 A/B 否证后缺省关闭；第八门=类型未列）');
+        'A4 空 policy=前四门全激活；强下跌趋势门 / 第七门 / 第八门（三个对象维度）未激活（缺席=不激活——第七门 A/B 否证后缺省关闭；第八门=类型未列）');
     const a1 = SGL.resolveSellGateActivation({ famousHold: 'skip', recoveryHold: 'skip', nope: 'skip' });
     ok(a1.famousHold === 'skip' && a1.recoveryHold === 'skip' && a1.smartHold === 'active'
-        && a1.machineHold === 'active' && a1.pumpArmHold === 'active' && !('nope' in a1),
+        && a1.machineHold === 'active' && !('nope' in a1),
         'A5 skip 只作用于列出的门；未知维度不进激活集');
     const a2 = SGL.resolveSellGateActivation({ stallQuietHold: 'skip', strongDowntrend: { minLegSec: 15, minDepthPct: 15, blockIfUptrend: true } });
-    ok(a2.stallQuietHold === 'skip' && a2.strongDowntrend === 'active' && a2.famousHold === 'active' && Object.keys(a2).length === 8,
-        'A6 T265 续二：第七门写 skip=关；强度线对象（含 blockIfUptrend）=激活；对象维度的参数不进激活集（恰 8 键——T265 续三起含第八门 activityHold）');
+    ok(a2.stallQuietHold === 'skip' && a2.strongDowntrend === 'active' && a2.famousHold === 'active' && Object.keys(a2).length === 7,
+        'A6 T265 续二：第七门写 skip=关；强度线对象（含 blockIfUptrend）=激活；对象维度的参数不进激活集（恰 7 键——T265 续三起含第八门 activityHold）');
     const a2b = SGL.resolveSellGateActivation({ activityHold: { minActBnb30s: 0.49, maxLossPct: 10 }, famousHold: 'skip' });
-    ok(a2b.activityHold === 'active' && a2b.famousHold === 'skip' && a2b.strongDowntrend === 'skip' && Object.keys(a2b).length === 8,
-        'A6b T265 续三：第八门带参数对象=激活；参数不进激活集；不影响其余对象维度（恰 8 键）');
+    ok(a2b.activityHold === 'active' && a2b.famousHold === 'skip' && a2b.strongDowntrend === 'skip' && Object.keys(a2b).length === 7,
+        'A6b T265 续三：第八门带参数对象=激活；参数不进激活集；不影响其余对象维度（恰 7 键）');
     const a2c = SGL.resolveSellGateActivation({ activityHold: 'skip', strongDowntrend: { minLegSec: 15, minDepthPct: 15 } });
     ok(a2c.activityHold === 'skip' && a2c.strongDowntrend === 'active', 'A6c T265 续三：第八门写 skip=只关它自己（强度线对象仍激活）');
     const a3 = SGL.resolveSellGateActivation({ stallQuietHold: { mode: 'extend', extendIdleSec: 120 }, strongDowntrend: 'skip' });
@@ -258,20 +250,19 @@ console.log('B. 判据对拍（注入旧管辖 policy 的决策核 vs 旧链 jud
     let mism = 0;
     let badSample = null;
     let blockedCount = 0;
-    let pumpBlocked = 0;
     for (let i = 0; i < N; i++) {
         const cfg = CFG_VARIANTS[Math.floor(rnd() * CFG_VARIANTS.length)];
         const leg = LEG_VARIANTS[Math.floor(rnd() * LEG_VARIANTS.length)];
         const f = randomFrame(rnd);
         const l = Legacy.judgeFactorSellFilter(cfg, f, leg);
-        if (l.blocked) { blockedCount++; if (l.rule === 'pump_arm_hold') pumpBlocked++; }
+        if (l.blocked) blockedCount++;
         if (!same(cfg, f, leg)) {
             mism++;
             if (!badSample) badSample = { cfg, f, leg };
         }
     }
-    ok(mism === 0, `B2 随机 ${N} 帧（${CFG_VARIANTS.length} 配置 × ${LEG_VARIANTS.length} 腿；含拦截 ${blockedCount} 帧、泵失衡默认拦 ${pumpBlocked} 帧）逐位相同${badSample ? '：' + JSON.stringify(badSample) : ''}`);
-    ok(blockedCount > N * 0.05, `B3 对拍样本有肉（拦截帧占比 ${(100 * blockedCount / N).toFixed(1)}%，五类 rule 均须出现）`);
+    ok(mism === 0, `B2 随机 ${N} 帧（${CFG_VARIANTS.length} 配置 × ${LEG_VARIANTS.length} 腿；含拦截 ${blockedCount} 帧）逐位相同${badSample ? '：' + JSON.stringify(badSample) : ''}`);
+    ok(blockedCount > N * 0.05, `B3 对拍样本有肉（拦截帧占比 ${(100 * blockedCount / N).toFixed(1)}%，四类 rule 均须出现）`);
     const rulesSeen = new Set();
     for (let i = 0; i < 60000; i++) {
         const cfg = CFG_VARIANTS[Math.floor(rnd() * CFG_VARIANTS.length)];
@@ -279,8 +270,8 @@ console.log('B. 判据对拍（注入旧管辖 policy 的决策核 vs 旧链 jud
         const l = Legacy.judgeFactorSellFilter(cfg, randomFrame(rnd), leg);
         if (l.blocked) rulesSeen.add(l.rule);
     }
-    ok(rulesSeen.size === 5, `B4 五类拦截 rule 全覆盖（出现：${[...rulesSeen].join(',')}）`);
-    console.log(`   覆盖：B2 随机 ${N.toLocaleString('en-US')} 帧 × ${CFG_VARIANTS.length} 配置 × ${LEG_VARIANTS.length} 腿（拦截 ${blockedCount.toLocaleString('en-US')} 帧 = ${(100 * blockedCount / N).toFixed(1)}%，其中泵失衡默认拦 ${pumpBlocked.toLocaleString('en-US')}）· B4 rule 分布 ${[...rulesSeen].join('/')}`);
+    ok(rulesSeen.size === 4, `B4 四类拦截 rule 全覆盖（出现：${[...rulesSeen].join(',')}）`);
+    console.log(`   覆盖：B2 随机 ${N.toLocaleString('en-US')} 帧 × ${CFG_VARIANTS.length} 配置 × ${LEG_VARIANTS.length} 腿（拦截 ${blockedCount.toLocaleString('en-US')} 帧 = ${(100 * blockedCount / N).toFixed(1)}%）· B4 rule 分布 ${[...rulesSeen].join('/')}`);
 
     // B5 对拍抓得住（常驻反证）：给决策核注入一个偏差（machine_hold 命中时误放行），
     // 对拍必须报出分歧——只在自己失败时才说话的测试，须证明它真的会失败
@@ -345,9 +336,6 @@ console.log('C. SPT2 策略真值表（经引擎入口 judgeSellGateLayer，缺�
     ok(at(5, frozen, null).rule === 'recovery_hold' && at(7, frozen, null).rule === 'recovery_hold'
         && rowOf(at(7, frozen, null), 'recovery_hold').activated === true,
         'C6 低位回涨门在地板 / 低市值档同样激活并拦截（用户裁定五档保留）');
-    const pumpLeg = { id: 'p5', condition: PUMP_TXT };
-    ok([5, 7, 10, 20, 40].every((cap) => at(cap, {}, pumpLeg).rule === 'pump_arm_hold'),
-        'C7 泵失衡臂触发腿在五档都默认拦（用户裁定五档保留）');
     const cfgNoSmart = norm({ enabled: true, smartHold: { enabled: false } });
     const r8 = SGL.judgeSellGateLayer(cfgNoSmart, { marketCap: 20, ...SMART }, null);
     ok(!r8.blocked && rowOf(r8, 'smart_hold').hit === true && rowOf(r8, 'smart_hold').offBy.join() === 'config_off',
@@ -365,15 +353,15 @@ console.log('C. SPT2 策略真值表（经引擎入口 judgeSellGateLayer，缺�
     const rHigh = SGL.judgeSellGateLayer(cfgLines, { marketCap: 20, ...FAME }, null);
     ok(!rLow.blocked && rHigh.blocked && rLow.pointType.type === 'low_cap' && rHigh.pointType.type === 'high_cap',
         'C11 famousHold.minProfitPct / almostLaunchPct 不再影响卖出门控（只看市值）');
-    ok(SGL.SELL_GATE_LAYER_VERSION === 'SG6' && SPTR.SELL_POINT_TYPE_VERSION === 'SPT3'
+    ok(SGL.SELL_GATE_LAYER_VERSION === 'SG7' && SPTR.SELL_POINT_TYPE_VERSION === 'SPT3'
         && at(20, {}, null).gateLayer.sellPointType.version === 'SPT3',
-        'C12 版本：门层留痕形状 SG6（通过门 weak_zhuang + 八过滤门），分类版本 SPT2 随 sellGateLayer.sellPointType 落档');
+        'C12 版本：门层留痕形状 SG7（通过门 weak_zhuang + 七过滤门），分类版本 SPT2 随 sellGateLayer.sellPointType 落档');
 }
 
 // ── D. 不变式 ────────────────────────────────────────────────────────────────
 console.log('D. 不变式（随机 policy 下）');
 {
-    const DIMS = ['famousHold', 'smartHold', 'machineHold', 'recoveryHold', 'pumpArmHold'];
+    const DIMS = ['famousHold', 'smartHold', 'machineHold', 'recoveryHold'];
     // T29X：检测腿变体（通过门 weak_zhuang 的 binding）——只混进 D 段不变式帧，不进 LEG_VARIANTS（B 段对拍锁的是
     // 前五门判据与合成逻辑，通过门是 B 段对拍之外的新门；检测腿在旧链恒不拦，混进 B 段会破坏对拍）
     const DETECTION_LEGS = [
@@ -440,29 +428,29 @@ console.log('D. 不变式（随机 policy 下）');
         const d2 = SGL.decideSellGateLayer({ cfg, factors: f, leg, policy: p2 });
         const rows = d1.rows;
         const good = d1.pass === !rows.some((r) => r.blocked)
-            && rows.length === 9
+            && rows.length === 8
             && rows.every((r, k) => r.id === SGL.SELL_GATE_CHAIN[k]
                 && (r.kind === 'pass' ? (r.blocked === (r.activated && !r.hit)) : (r.blocked === (r.hit && r.activated)))
                 && (!r.exempt || r.hit === false))
             && (d1.rule === (rows.find((r) => r.blocked) || { id: null }).id)
-            && d1.summary.total === 9
+            && d1.summary.total === 8
             && d1.summary.blocked === rows.filter((r) => r.blocked).length
             && d1.summary.activated === rows.filter((r) => r.activated).length
             && d1.summary.hit === rows.filter((r) => r.hit).length
             && d1.summary.exempt === rows.filter((r) => r.exempt).length
-            // 通过门（第 0 行）与 pump 臂（第 1 行）判据与 policy 无关；famous/聪明钱/机器（第 2~4 行）在冲高落袋腿上
-            // 随 spikeExempt 开关改变 hit；recovery（第 5 行）与 policy 无关；第七门（第 6 行）依赖断流过滤参数、
-            // 强下跌趋势门（第 7 行）依赖强度线、第八门（第 8 行）依赖 activityHold 参数——对应维度相同的两次随机才要求该门 hit 相同
+            // 通过门（第 0 行）判据与 policy 无关；famous/聪明钱/机器（第 1~3 行）在冲高落袋腿上
+            // 随 spikeExempt 开关改变 hit；recovery（第 4 行）与 policy 无关；第七门（第 5 行）依赖断流过滤参数、
+            // 强下跌趋势门（第 6 行）依赖强度线、第八门（第 7 行）依赖 activityHold 参数——对应维度相同的两次随机才要求该门 hit 相同
             && rows.every((r, k) => r.hit === d2.rows[k].hit
-                || (k === 6 && JSON.stringify(p1.stallQuietHold) !== JSON.stringify(p2.stallQuietHold))
-                || (k === 7 && JSON.stringify(p1.strongDowntrend) !== JSON.stringify(p2.strongDowntrend))
-                || (k === 8 && JSON.stringify(p1.activityHold) !== JSON.stringify(p2.activityHold))
-                // T269：三个在场门（第 2~4 行）在冲高落袋腿上随 spikeExempt 开关改变 hit
-                || (k >= 2 && k <= 4 && p1.spikeExempt !== p2.spikeExempt));
+                || (k === 5 && JSON.stringify(p1.stallQuietHold) !== JSON.stringify(p2.stallQuietHold))
+                || (k === 6 && JSON.stringify(p1.strongDowntrend) !== JSON.stringify(p2.strongDowntrend))
+                || (k === 7 && JSON.stringify(p1.activityHold) !== JSON.stringify(p2.activityHold))
+                // T269：三个在场门（第 1~3 行）在冲高落袋腿上随 spikeExempt 开关改变 hit
+                || (k >= 1 && k <= 3 && p1.spikeExempt !== p2.spikeExempt));
         if (!good) { invFail++; if (checkedBlocked === 0 && rows.some((r) => r.blocked)) checkedBlocked = -1; }
         if (rows.some((r) => r.blocked)) checkedBlocked++;
-        // 引擎入口 judgeSellGateLayer ≡ decideSellGateLayer(本帧归类类型的注册表 policy)：八门 hit 逐门相同
-        // （前五门判据与 policy 无关；第六~八门取该类型的 policy 参数）
+        // 引擎入口 judgeSellGateLayer ≡ decideSellGateLayer(本帧归类类型的注册表 policy)：七门 hit 逐门相同
+        // （前四门判据与 policy 无关；第六~八门取该类型的 policy 参数）
         if (i % 97 === 0 && cfg && cfg.famousHold) {
             const j = SGL.judgeSellGateLayer(cfg, f, leg);
             const pt = SPTR.classifySellPointType(f);
@@ -470,8 +458,8 @@ console.log('D. 不变式（随机 policy 下）');
             if (j.gateLayer && j.gateLayer.rows.some((r, k) => r.hit !== dd.rows[k].hit)) hitDrift++;
         }
     }
-    ok(invFail === 0, `D1 ${N} 帧随机 policy（含第七门开关/模式/参数、blockIfUptrend、第八门开关/参数、T269 直线砸盘豁免线与冲高落袋腿豁免开关、T270 未设强度线的过滤臂与 blockIfBuyTick、T29X 检测腿与通过门判据键；腿含冲高落袋腿与检测腿）：pass===!some(blocked) / 过滤门 blocked===hit∧activated·通过门 blocked===activated∧!hit / 豁免行不计命中 / 链序首拦=rule / 汇总自洽 / 九门不变式（通过门·pump·recovery 与 policy 无关；第 2~4 行只在 spikeExempt 不同时可变；第 6~8 行依赖各自维度）（失败 ${invFail}）`);
-    ok(hitDrift === 0, 'D2 引擎入口（注册表 policy）与决策核直调（同一 policy）九门 hit 逐门相同');
+    ok(invFail === 0, `D1 ${N} 帧随机 policy（含第七门开关/模式/参数、blockIfUptrend、第八门开关/参数、T269 直线砸盘豁免线与冲高落袋腿豁免开关、T270 未设强度线的过滤臂与 blockIfBuyTick、T29X 检测腿与通过门判据键；腿含冲高落袋腿与检测腿）：pass===!some(blocked) / 过滤门 blocked===hit∧activated·通过门 blocked===activated∧!hit / 豁免行不计命中 / 链序首拦=rule / 汇总自洽 / 八门不变式（通过门·recovery 与 policy 无关；第 1~3 行只在 spikeExempt 不同时可变；第 5~7 行依赖各自维度）（失败 ${invFail}）`);
+    ok(hitDrift === 0, 'D2 引擎入口（注册表 policy）与决策核直调（同一 policy）八门 hit 逐门相同');
     ok(checkedBlocked > 0, `D3 不变式样本含拦截帧（${checkedBlocked}）`);
 }
 
@@ -528,16 +516,6 @@ console.log('E. 现场反证');
     const ce = { profitPercent: 30, sinceEntryFamousNearLaunchBuyBnb: 0.25, recentFamousSellBnb: 0.1, sinceLastFamousBigBuySec: 5 };
     const rc = at(20, ce, null);
     ok(!rc.blocked && rowOf(rc, 'famous_hold').exempt === 'famous_cheap_exit', 'E5 T219 famous 低价建仓止盈豁免留痕（高市值档）');
-    // E6 泵失衡臂：无浮盈键仍默认拦；实验级关闭默认拦时 T183「无论类型门控恒受管」可达
-    const rp = at(5, {}, { id: 'p5', condition: PUMP_TXT });
-    ok(rp.blocked && rp.rule === 'pump_arm_hold' && rowOf(rp, 'pump_arm_hold').blocked === true,
-        'E6a 泵失衡臂（地板档、无浮盈键）→ pump_arm_hold 拦');
-    const cfgNoPump = norm({ enabled: true, pumpArmHold: { enabled: false } });
-    const rt = SGL.judgeSellGateLayer(cfgNoPump, { marketCap: 7, profitPercent: 20, currentVsLaunchPct: 5, ...SMART }, { id: 'p5', condition: PUMP_TXT });
-    ok(rt.pointType.type === 'low_cap' && rt.blocked && rt.rule === 'smart_hold'
-        && rowOf(rt, 'smart_hold').activated === true && rowOf(rt, 'smart_hold').offBy.length === 0
-        && /T183/.test(rowOf(rt, 'smart_hold').triggerRule),
-        'E6b T183：低市值档本不激活聪明钱门，泵失衡臂触发腿恒受管（默认拦门关闭时可达）');
     // E7 T246 线值行为探针（market_maker_loss 停用 → 回落高市值档 famous 门激活；T246 豁免兜底仍生效）
     const actNoMM = SPTR.effectiveSellPointTypeActive({ market_maker_loss: false });
     const atNoMM = (cap, extra, leg) => SGL.judgeSellGateLayer(CFG, { marketCap: cap, ...extra }, leg, actNoMM);
@@ -549,13 +527,13 @@ console.log('E. 现场反证');
     // E8 留痕段形状
     const rn = at(7, FAME, null);
     const g = rn.gateLayer;
-    ok(g.v === 'SG6' && g.pass === true && g.primary === null && Array.isArray(g.rows) && g.rows.length === 9
+    ok(g.v === 'SG7' && g.pass === true && g.primary === null && Array.isArray(g.rows) && g.rows.length === 8
         && g.sellPointType.type === 'low_cap' && g.sellPointType.version === 'SPT3'
         && rn.pointType.note.includes('BNB') && rn.pointType.snapshot.marketCap === 7
         && rn.pointType.policy === SPTR.SELL_POINT_TYPES.find((t) => t.id === 'low_cap').policy
-        && g.activation && g.summary.total === 9 && g.rows.every((r) => typeof r.value === 'string' && typeof r.line === 'string'
+        && g.activation && g.summary.total === 8 && g.rows.every((r) => typeof r.value === 'string' && typeof r.line === 'string'
             && typeof r.label === 'string' && Array.isArray(r.offBy)),
-        'E8 metadata.sellGateLayer 形状（v=SG6/pass/primary/sellPointType(SPT2，带有效 policy)/activation/summary/rows 九行带 label·value·line·offBy；分类产物带美元备注与 marketCap 快照）');
+        'E8 metadata.sellGateLayer 形状（v=SG7/pass/primary/sellPointType(SPT2，带有效 policy)/activation/summary/rows 八行带 label·value·line·offBy；分类产物带美元备注与 marketCap 快照）');
     // E9 配置关/缺段：恒放行无留痕
     const r0 = SGL.judgeSellGateLayer(null, { marketCap: 7, ...FAME }, null);
     const r0b = SGL.judgeSellGateLayer({}, { marketCap: 7, ...FAME }, null);
@@ -953,13 +931,13 @@ console.log('H. 行为级端到端接线');
             const withLine = SGL.decideSellGateLayer({ cfg: CFG, factors: f, leg: TP, policy: { strongDowntrend: L.high_cap } });
             const noLine = SGL.decideSellGateLayer({ cfg: CFG, factors: f, leg: TP, policy: {} });
             const strip = (d) => d.rows.filter((r) => r.id !== 'strong_downtrend_hold').map((r) => [r.id, r.hit, r.activated, r.blocked, r.exempt, r.value, r.line]);
-            ok(JSON.stringify(strip(withLine)) === JSON.stringify(strip(noLine)) && withLine.rows.length === 9 && noLine.rows.length === 9
-                && withLine.rows[7].id === 'strong_downtrend_hold' && withLine.rows[7].activated === true && noLine.rows[7].activated === false
-                && noLine.rows[7].offBy.join(',') === 'policy_skip'
-                && withLine.rows[6].id === 'stall_quiet_hold' && withLine.rows[6].hit === false
-                && withLine.rows[8].id === 'activity_hold' && withLine.rows[8].hit === false && withLine.rows[8].value === '触发腿=非下跌止损腿'
+            ok(JSON.stringify(strip(withLine)) === JSON.stringify(strip(noLine)) && withLine.rows.length === 8 && noLine.rows.length === 8
+                && withLine.rows[6].id === 'strong_downtrend_hold' && withLine.rows[6].activated === true && noLine.rows[6].activated === false
+                && noLine.rows[6].offBy.join(',') === 'policy_skip'
+                && withLine.rows[5].id === 'stall_quiet_hold' && withLine.rows[5].hit === false
+                && withLine.rows[7].id === 'activity_hold' && withLine.rows[7].hit === false && withLine.rows[7].value === '触发腿=非下跌止损腿'
                 && withLine.rows[0].id === 'weak_zhuang' && withLine.rows[0].value.startsWith('触发腿=非检测信号'),
-                'I4 强下跌趋势门只增一行不改旧行：同一帧下其余八门 hit/activated/blocked/exempt/值/线 与「无强度线」逐位相同（触发是触发，过滤是过滤——腿与其余门不受影响）');
+                'I4 强下跌趋势门只增一行不改旧行：同一帧下其余七门 hit/activated/blocked/exempt/值/线 与「无强度线」逐位相同（触发是触发，过滤是过滤——腿与其余门不受影响）');
         }
         // I5 门行文案
         {
@@ -969,9 +947,9 @@ console.log('H. 行为级端到端接线');
                 && w.value === '买入后腿龄=15s · 买入后新增跌幅=15% · 强度=不够'
                 && w.line === '下跌止损腿须达到本类型强度线：腿龄 ≥30s ∧ 腿内跌幅 ≥20%（不够强=过滤掉该卖信号）'
                 && rowOf(r, 'famous_hold').triggerRule === 'T257 下跌趋势确认腿：不受本门管'
-                && r.gateLayer.summary.total === 9 && r.gateLayer.summary.blocked === 1 && r.gateLayer.v === 'SG6'
+                && r.gateLayer.summary.total === 8 && r.gateLayer.summary.blocked === 1 && r.gateLayer.v === 'SG7'
                 && r.gateLayer.activation.strongDowntrend === 'active',
-                'I5 门行文案：值=腿龄·腿内跌幅·强度；线=本类型强度线；被拦行 code/primary=strong_downtrend_hold；留痕 v=SG6', w && w.value);
+                'I5 门行文案：值=腿龄·腿内跌幅·强度；线=本类型强度线；被拦行 code/primary=strong_downtrend_hold；留痕 v=SG7', w && w.value);
             // I5d T265 续二：中等市值行的值列带短线 / 主动买卖证据，线列带 blockIfUptrend 说明
             const rm = at(10, { fallLegSecAfterEntry: 15, fallLegDepthPctAfterEntry: 15, chg5Pct: 0.5, actBuyBnb: 0.2, actSellBnb: 0.35 }, A);
             const wm = rowOf(rm, 'strong_downtrend_hold');
@@ -1135,25 +1113,25 @@ console.log('H. 行为级端到端接线');
             if (r.blocked !== expBlocked || w.hit !== expHit || w.blocked !== expBlocked || (expBlocked && r.rule !== 'stall_quiet_hold')) { bad = `${name} → ${JSON.stringify({ blocked: r.blocked, rule: r.rule, hit: w.hit, blk: w.blocked })}`; break; }
         }
         ok(bad === null, `J2 ★ 两模式（实验级覆盖）：filter=未跌即过滤（无上界）；extend=断流 ≥120s 才放行（价格已跌 / 活跃度不低=不等）；线可调；skip=关${bad ? '：' + bad : ''}`, bad);
-        // J3 只增一行不改旧行：同一断流帧开关第七门，其余六门 hit/activated/blocked/豁免/特例/值/线 逐位相同
+        // J3 只增一行不改旧行：同一断流帧开关第七门，其余七门 hit/activated/blocked/豁免/特例/值/线 逐位相同
         {
             const on = J({});
             const off = J({}, undefined, { '*': { stallQuietHold: 'skip' } });
             const strip = (d) => d.rows.filter((r) => r.id !== 'stall_quiet_hold').map((r) => [r.id, r.hit, r.activated, r.blocked, r.exempt, r.triggerRule, r.value, r.line]);
-            ok(JSON.stringify(strip(on.gateLayer)) === JSON.stringify(strip(off.gateLayer)) && on.gateLayer.rows.length === 9
+            ok(JSON.stringify(strip(on.gateLayer)) === JSON.stringify(strip(off.gateLayer)) && on.gateLayer.rows.length === 8
                 && rowOf(off, 'stall_quiet_hold').hit === true && rowOf(off, 'stall_quiet_hold').blocked === false && rowOf(off, 'stall_quiet_hold').offBy.join(',') === 'policy_skip'
                 && on.gateLayer.rows.map((r) => r.id).join(',') === SGL.SELL_GATE_CHAIN.join(','),
-                'J3 第七门只增一行不改旧行：开关第七门，其余八门逐位相同（未激活=算了只展示不拦；触发是触发、过滤是过滤）');
+                'J3 第七门只增一行不改旧行：开关第七门，其余七门逐位相同（未激活=算了只展示不拦；触发是触发、过滤是过滤）');
         }
         // J4 门行文案
         {
             const r = J({}); const w = rowOf(r, 'stall_quiet_hold');
-            ok(r.blocked && r.gateLayer.primary.gate === 'stall_quiet_hold' && r.gateLayer.primary.code === 'stall_quiet_hold' && r.gateLayer.v === 'SG6'
-                && r.gateLayer.summary.total === 9 && r.gateLayer.summary.blocked === 1 && r.gateLayer.activation.stallQuietHold === 'active'
+            ok(r.blocked && r.gateLayer.primary.gate === 'stall_quiet_hold' && r.gateLayer.primary.code === 'stall_quiet_hold' && r.gateLayer.v === 'SG7'
+                && r.gateLayer.summary.total === 8 && r.gateLayer.summary.blocked === 1 && r.gateLayer.activation.stallQuietHold === 'active'
                 && w.label === '低活跃度断流过滤（价格未跌先不卖）'
                 && w.value === '买点前30s成交=0.3B · 距买入后峰值=-1% · 断流=60s'
                 && w.line === '买入点位前 30s 成交 <0.49B ∧ 断流时价格未跌（距买入后峰值回撤 ≤3%）→ 过滤断流信号（价格跌了才放行）',
-                'J4 门行文案：值=买点前30s成交·距买入后峰值·断流秒数；线=判据；被拦行 code/primary；留痕 v=SG6 九门', w && w.value);
+                'J4 门行文案：值=买点前30s成交·距买入后峰值·断流秒数；线=判据；被拦行 code/primary；留痕 v=SG7 八门', w && w.value);
             const weRow = rowOf(J({}, undefined, EXT), 'stall_quiet_hold');
             ok(weRow.line.endsWith('；断流 ≥120s 才放行') && weRow.blocked === true, 'J4b extend 模式线文案：…；断流 ≥120s 才放行', weRow.line);
             const wnRow = rowOf(J({ fallLegSecAfterEntry: 6, fallLegDepthPctAfterEntry: 11 }, FL), 'stall_quiet_hold');
@@ -1331,29 +1309,29 @@ console.log('H. 行为级端到端接线');
             const off = K({}, undefined, null, false); // 注册表缺省（关）
             const strip = (d) => d.rows.filter((r) => r.id !== 'activity_hold').map((r) => [r.id, r.hit, r.activated, r.blocked, r.exempt, r.triggerRule, r.value, r.line]);
             ok(on.blocked && on.rule === 'activity_hold' && JSON.stringify(strip(on.gateLayer)) === JSON.stringify(strip(off.gateLayer))
-                && off.blocked === false && off.rule === null && on.gateLayer.rows.length === 9
+                && off.blocked === false && off.rule === null && on.gateLayer.rows.length === 8
                 && rowOf(off, 'activity_hold').hit === true && rowOf(off, 'activity_hold').blocked === false
                 && rowOf(off, 'activity_hold').offBy.join(',') === 'policy_skip' && rowOf(off, 'activity_hold').line === '本类型未启用「活跃度尚在不小亏离场」（该门不激活）'
                 && on.gateLayer.rows.map((r) => r.id).join(',') === SGL.SELL_GATE_CHAIN.join(','),
-                'K3 ★ 只增一行不改旧行：开关第八门，其余八门逐位相同；关闭时原始判定照算只展示（触发是触发，过滤是过滤——腿与其余门不受影响）');
+                'K3 ★ 只增一行不改旧行：开关第八门，其余七门逐位相同；关闭时原始判定照算只展示（触发是触发，过滤是过滤——腿与其余门不受影响）');
         }
         // K4 链序：弱下跌腿 ∧ 活跃尚在 ∧ 小亏——两门同时命中，primary=链序首拦
         {
             const r = K({ fallLegSecAfterEntry: 10, fallLegDepthPctAfterEntry: 18 });
             ok(r.blocked && r.rule === 'strong_downtrend_hold' && r.gateLayer.primary.gate === 'strong_downtrend_hold'
                 && rowOf(r, 'strong_downtrend_hold').blocked === true && rowOf(r, 'activity_hold').hit === true && rowOf(r, 'activity_hold').blocked === true
-                && r.gateLayer.summary.blocked === 2 && r.gateLayer.rows[8].id === 'activity_hold' && r.gateLayer.rows[0].id === 'weak_zhuang',
-                'K4 链序：弱下跌腿（10s·18%，未达中等市值强度线）∧ 活跃度尚在 ∧ 小亏——两门同时命中，primary=strong_downtrend_hold（第八门排第八行，通过门弱庄排链首且非检测腿不参与）；汇总 blocked=2');
+                && r.gateLayer.summary.blocked === 2 && r.gateLayer.rows[7].id === 'activity_hold' && r.gateLayer.rows[0].id === 'weak_zhuang',
+                'K4 链序：弱下跌腿（10s·18%，未达中等市值强度线）∧ 活跃度尚在 ∧ 小亏——两门同时命中，primary=strong_downtrend_hold（第八门排第七行，通过门弱庄排链首且非检测腿不参与）；汇总 blocked=2');
         }
         // K5 门行文案
         {
             const r = K({ actTotalBnb30s: 0.49, profitPercent: -5 }); const w = rowOf(r, 'activity_hold');
             ok(r.blocked && r.rule === 'activity_hold' && r.gateLayer.primary.gate === 'activity_hold' && r.gateLayer.primary.code === 'activity_hold'
-                && r.gateLayer.v === 'SG6' && r.gateLayer.summary.total === 9 && r.gateLayer.activation.activityHold === 'active'
+                && r.gateLayer.v === 'SG7' && r.gateLayer.summary.total === 8 && r.gateLayer.activation.activityHold === 'active'
                 && w.label === '活跃度尚在不小亏离场'
                 && w.value === '近30s成交=0.49B · 活跃度=尚在 · 浮盈=-5%'
                 && w.line === '活跃度尚在（近 30s 成交 ≥0.49B）且小亏（浮盈在 -10%~0）→ 不接受下跌止损离场；活跃度失去或亏损超过 -10% 才放行',
-                'K5 门行文案：值=近30s成交·活跃度·浮盈；线=判据；被拦行 code/primary=activity_hold；留痕 v=SG6 九门', w && w.value);
+                'K5 门行文案：值=近30s成交·活跃度·浮盈；线=判据；被拦行 code/primary=activity_hold；留痕 v=SG7 八门', w && w.value);
             const wl = rowOf(K({ actTotalBnb30s: 0.2 }), 'activity_hold');
             ok(wl.hit === false && wl.blocked === false && wl.value === '近30s成交=0.2B · 活跃度=失去 · 浮盈=-5%' && wl.line.includes('活跃度尚在（近 30s 成交 ≥0.49B）'),
                 'K5b 活跃度失去：值列如实写「失去」，不拦（线列照写判据）', wl && wl.value);
@@ -1507,7 +1485,6 @@ console.log('H. 行为级端到端接线');
         const SPK = { id: 'sell_6_5', name: '尖刺上涨-冲高落袋1卡', cards: 1, cooldownSec: 60, bypassDebounce: false,
             sellDebounce: { debounceMs: 1500, minTicks: 3, maxWaitMs: 60000 }, conditionText: 'chg5Pct >= 30 AND profitPercent >= 20' };
         const TP = { id: 'sell_7_7', name: '收益100%止盈-回踩落袋1卡', cooldownSec: 60, conditionText: 'profitPercent > 100 AND fallLegDepthPct >= 5' };
-        const PUMP_LEG = { id: 'p5', conditionText: PUMP_TXT };
         const rowOf = (res, id) => res.gateLayer.rows.find((r) => r.id === id);
         const byId = Object.fromEntries(SPTR.SELL_POINT_TYPES.map((t) => [t.id, t]));
         const L = SPTR.STRONG_DOWNTREND_LINES;
@@ -1563,13 +1540,13 @@ console.log('H. 行为级端到端接线');
                 && w.line === '下跌止损腿须达到本类型强度线：腿龄 ≥15s ∧ 腿内跌幅 ≥15%（不够强=过滤掉该卖信号）；短线在涨或主动买占优时同样过滤；直线砸盘（腿内任意 3 秒跌幅 ≥25%）不过滤',
                 'L1b ★ 牛牛现场帧启用后：直线砸盘腿放行——门行如实写「强度=不够 · 腿内3秒最大跌幅=27.3%」+ 豁免码 straight_dump + 线列带豁免说明');
         }
-        // L2 只改豁免行：同一帧开 / 关直线砸盘豁免，其余八门逐位相同
+        // L2 只改豁免行：同一帧开 / 关直线砸盘豁免，其余七门逐位相同
         {
             const off = J({}, BL); const on = J({}, BL, withDump(25));
             const strip = (d) => d.gateLayer.rows.filter((r) => r.id !== 'strong_downtrend_hold').map((r) => [r.id, r.hit, r.activated, r.blocked, r.exempt, r.triggerRule, r.value, r.line]);
             ok(JSON.stringify(strip(off)) === JSON.stringify(strip(on)) && off.blocked && !on.blocked
                 && off.gateLayer.summary.exempt === 0 && on.gateLayer.summary.exempt === 1,
-                'L2 ★ 直线砸盘豁免只改第六门这一行：其余八门 hit/activated/blocked/豁免/特例/值/线 逐位相同；汇总「豁免 1」');
+                'L2 ★ 直线砸盘豁免只改第六门这一行：其余七门 hit/activated/blocked/豁免/特例/值/线 逐位相同；汇总「豁免 1」');
         }
         // L3 引擎包装层透传（实验级 policyById）
         {
@@ -1623,7 +1600,7 @@ console.log('H. 行为级端到端接线');
             const off = G({}); const on = G({}, undefined, SPK_ON);
             const strip = (d) => d.gateLayer.rows.filter((r) => !['famous_hold', 'smart_hold', 'machine_hold'].includes(r.id)).map((r) => [r.id, r.hit, r.activated, r.blocked, r.exempt, r.triggerRule, r.value, r.line]);
             ok(JSON.stringify(strip(off)) === JSON.stringify(strip(on)),
-                'L4d 冲高落袋腿豁免只改三个在场门行：其余六门逐位相同（低位回涨门 / 泵失衡臂 / 强下跌趋势门 / 第七·八·九门不受影响）');
+                'L4d 冲高落袋腿豁免只改三个在场门行：其余五门逐位相同（低位回涨门 / 强下跌趋势门 / 第七·八·九门不受影响）');
         }
         // L5 两引擎行为（显式启用后）
         {
@@ -1739,7 +1716,7 @@ console.log('H. 行为级端到端接线');
         const w0 = rowOf(s0, 'strong_downtrend_hold');
         ok(!s0.blocked && s0.rule === null && s0.pointType.type === 'low_cap' && w0.activated === false && w0.hit === false
             && w0.value === '买入后腿龄=17s · 买入后新增跌幅=16.02% · 强度=—' && w0.line === '本类型未设下跌强度线（该门不激活）'
-            && s0.gateLayer.activation.strongDowntrend === 'skip' && s0.gateLayer.v === 'SG6',
+            && s0.gateLayer.activation.strongDowntrend === 'skip' && s0.gateLayer.v === 'SG7',
             'M0b ★ 事故现场：案源帧（强制 fire 的陈旧快照：腿 17s·16.02%、最近一笔=卖、chg5 −16%）缺省放行——低市值未设线，下跌止损A 按 +9.19% 全卖（之后两分钟 +141%）', w0 && w0.value);
         const s0on = J(scene, A, P_ALL);
         const w0on = rowOf(s0on, 'strong_downtrend_hold');
@@ -1789,14 +1766,14 @@ console.log('H. 行为级端到端接线');
         }
         ok(bad === null, `M1 ★ 真值表 ${cases.length} 例：最新一笔是买入 / 短线在涨 / 主动买占优 → 下跌止损信号过滤（rule strong_downtrend_hold）；两臂互补（小买入只有买入臂认得、卖出 tick 上的上涨只有短线臂认得）；缺证据不算；注册表缺省下低 / 地板不拦、中 / 高 / 超高判定与此前逐位相同${bad ? '：' + bad : ''}`, bad);
 
-        // M2 只改第六门一行：同一帧开 / 关两臂，其余八门逐位相同
+        // M2 只改第六门一行：同一帧开 / 关两臂，其余七门逐位相同
         {
             const off = J(smallBuy, BL); const on = J(smallBuy, BL, P_ALL);
             const strip = (d) => d.gateLayer.rows.filter((r) => r.id !== 'strong_downtrend_hold').map((r) => [r.id, r.hit, r.activated, r.blocked, r.exempt, r.triggerRule, r.value, r.line]);
             ok(JSON.stringify(strip(off)) === JSON.stringify(strip(on)) && !off.blocked && on.blocked
-                && off.gateLayer.summary.activated === 2 && on.gateLayer.summary.activated === 3 && on.gateLayer.summary.blocked === 1
-                && on.gateLayer.rows.length === 9 && rowOf(on, 'famous_hold').triggerRule === 'T257 下跌趋势确认腿：不受本门管',
-                'M2 ★ 过滤臂只改第六门这一行：其余八门 hit/activated/blocked/豁免/特例/值/线 逐位相同；门数仍 9、留痕 v 仍 SG5；激活 2 → 3');
+                && off.gateLayer.summary.activated === 1 && on.gateLayer.summary.activated === 2 && on.gateLayer.summary.blocked === 1
+                && on.gateLayer.rows.length === 8 && rowOf(on, 'famous_hold').triggerRule === 'T257 下跌趋势确认腿：不受本门管',
+                'M2 ★ 过滤臂只改第六门这一行：其余七门 hit/activated/blocked/豁免/特例/值/线 逐位相同；门数仍 8、留痕 v 仍 SG5；激活 1 → 2');
         }
         // M3 门行文案
         {

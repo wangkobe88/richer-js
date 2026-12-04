@@ -800,7 +800,7 @@ const BT = { low_cap: WF, mid_cap: WM }; // T278 起 A/B byType 去 normal 档�
         { id: 'strong_downtrend_hold', label: '强下跌趋势（下跌止损信号须够强）', policyKey: 'strongDowntrend' },
         { id: 'famous_hold', label: 'famous 在场不卖', policyKey: 'famousHold' },
       ] };
-    const glSg2 = { v: 'SG2', pass: true, primary: null, activation: { pumpArmHold: 'active', famousHold: 'skip', smartHold: 'skip', machineHold: 'skip', recoveryHold: 'active', strongDowntrend: 'active' },
+    const glSg2 = { v: 'SG2', pass: true, primary: null, activation: { famousHold: 'skip', smartHold: 'skip', machineHold: 'skip', recoveryHold: 'active', strongDowntrend: 'active' },
       summary: { total: 6, activated: 3, hit: 0, exempt: 0, blocked: 0 }, rows: [] };
     const hT1 = render({ strategyId: TL, strategyName: '下跌止损A-趋势确认全清', execution_status: 'executed', trendFactors: tf, sellGateLayer: glSg2,
       sellPointType: { type: 'mid_cap', label: '中等市值（小涨幅）', version: 'SPT2', snapshot: {}, policy: { smartHold: 'skip', machineHold: 'skip', strongDowntrend: { minLegSec: 15, minDepthPct: 15 } } } });
@@ -808,7 +808,7 @@ const BT = { low_cap: WF, mid_cap: WM }; // T278 起 A/B byType 去 normal 档�
       && hT1.includes('下跌强度线：腿龄 ≥15s ∧ 跌幅 ≥15%</span>') && !hT1.includes('短线在涨/主动买占优同样过滤'),
       'H17b ★ 类型卡门 chips：SG2 信号（留痕无第七门键）→「低活跃度断流过滤 —」如实标出；强度线取信号留痕 policy（当时无 blockIfUptrend）', hT1.match(/下跌强度线[^<]*/) && hT1.match(/下跌强度线[^<]*/)[0]);
     const glSg3 = { v: 'SG3', pass: false, primary: { gate: 'stall_quiet_hold', code: 'stall_quiet_hold' },
-      activation: { pumpArmHold: 'active', famousHold: 'skip', smartHold: 'skip', machineHold: 'skip', recoveryHold: 'active', stallQuietHold: 'active', strongDowntrend: 'skip' },
+      activation: { famousHold: 'skip', smartHold: 'skip', machineHold: 'skip', recoveryHold: 'active', stallQuietHold: 'active', strongDowntrend: 'skip' },
       summary: { total: 7, activated: 3, hit: 1, exempt: 0, blocked: 1 }, rows: [] };
     const hT2 = render({ strategyId: SB, strategyName: '断流止损-无成交超时55s全清', execution_status: 'failed', trendFactors: tf, sellGateLayer: glSg3,
       sellPointType: { type: 'normal', label: '地板市值（接近发行价）', version: 'SPT2', snapshot: {}, policy: { famousHold: 'skip', smartHold: 'skip', machineHold: 'skip' } } });

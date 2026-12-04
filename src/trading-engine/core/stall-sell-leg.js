@@ -20,8 +20,7 @@
 
 'use strict';
 
-/** stall 卖腿签名因子（filter/驱动识别的唯一判据——conditionText 子串匹配，
- *  pump 签名 sinceEntryNetBuyRatio 同款机制） */
+/** stall 卖腿签名因子（filter/驱动识别的唯一判据——conditionText 子串匹配） */
 const STALL_SIGNATURE_FACTOR = 'idleSecSinceLastSubstantialTick';
 
 /** 基础断流阈值（秒）——v13 包 stallMs=55000 的腿化载体 */

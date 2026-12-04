@@ -13,7 +13,7 @@
  *      检测腿 binding（sellKind='detection' + passGate='weak_zhuang'）；blocked=activated∧!hit；
  *      未检出/变热→拦截留痕；act30 缺失 fail-open 归未热；entryWeakZhuangShape null fail-closed；
  *      主动信号 offBy=not_detection_signal / 绑定其它通过门 offBy=bound_to_other_pass_gate
- *   D. 版本 / 源码口径（版本号≥PT93、SG6、两引擎 markEntryWeakZhuang 调用点、卖腿四条检测腿在部署包）
+ *   D. 版本 / 源码口径（版本号≥PT93、SG7、两引擎 markEntryWeakZhuang 调用点、卖腿四条检测腿在部署包）
  */
 'use strict';
 
@@ -71,7 +71,7 @@ console.log('A. 买侧 pointType 判据真值表');
         });
     check('A7 版本号 ≥PT93（弱庄立版；T275 PT97、T279 PT98 / T280 PT99）且新类型 active:true、policy 同 steady（全豁+显式激活臂集）',
         () => {
-            assert.strictEqual(R.POINT_TYPE_VERSION, 'PT125'); // PT121=做市节奏盘收严 actTotalBnb 下界 0.1→2.5；PT120=T296 续二回补上涨腿质量门（PT93=弱庄类型立版）
+            assert.strictEqual(R.POINT_TYPE_VERSION, 'PT133'); // PT121=做市节奏盘收严 actTotalBnb 下界 0.1→2.5；PT120=T296 续二回补上涨腿质量门（PT93=弱庄类型立版）
             const pts = Array.isArray(R.POINT_TYPES) ? R.POINT_TYPES : Object.values(R.POINT_TYPES);
             const wz = pts.find((p) => p.id === 'suspected_weak_zhuang');
             const st = pts.find((p) => p.id === 'steady_trend_climb');
@@ -122,7 +122,7 @@ console.log('B. latch 键 entryWeakZhuangShape');
 
 console.log('C. 通过门 weak_zhuang 真值表');
 {
-    const CFG = { famousHold: { maxSinceBuySec: 50, sellReleaseBnb: 10, releaseNoBuySec: 0 }, smartHold: { maxSinceBuySec: 0, sellReleaseBnb: 10, releaseNoBuySec: 0 }, machineHold: { minNetBuyBnb: 10, maxChg30Pct: 0 }, recoveryHold: { minPeakProfitPct: 100, maxLaunchPct: 100, minChg5Pct: -100 }, pumpArmHold: { enabled: true } };
+    const CFG = { famousHold: { maxSinceBuySec: 50, sellReleaseBnb: 10, releaseNoBuySec: 0 }, smartHold: { maxSinceBuySec: 0, sellReleaseBnb: 10, releaseNoBuySec: 0 }, machineHold: { minNetBuyBnb: 10, maxChg30Pct: 0 }, recoveryHold: { minPeakProfitPct: 100, maxLaunchPct: 100, minChg5Pct: -100 } };
     const WZ_LEG = { id: 'weakZhuangTime60', sellKind: 'detection', passGate: 'weak_zhuang', condition: 'realHoldDuration >= 60' };
     const PROACTIVE_LEG = { id: 'downtrendStopA', condition: 'fallLegSec >= 15 AND fallLegDepthPct >= 15' };
     const OTHER_PASS_LEG = { id: 'someDetection', sellKind: 'detection', passGate: 'other_form', condition: 'realHoldDuration >= 60' };
@@ -183,9 +183,9 @@ console.log('C. 通过门 weak_zhuang 真值表');
             assert.ok(row.value.startsWith('触发腿=非检测信号 · '));
             assert.ok(row.value.includes('弱庄标记=是') && row.value.includes('近30s成交=1B') && row.value.includes('热度=变热（持有）'));
         });
-    check('C10 版本：SELL_GATE_LAYER_VERSION=SG6、链首=weak_zhuang（通过门）',
+    check('C10 版本：SELL_GATE_LAYER_VERSION=SG7、链首=weak_zhuang（通过门）',
         () => assert.deepStrictEqual([SGL.SELL_GATE_LAYER_VERSION, SGL.SELL_GATE_CHAIN[0]],
-            ['SG6', 'weak_zhuang']));
+            ['SG7', 'weak_zhuang']));
 }
 
 console.log('D. 源码口径');
