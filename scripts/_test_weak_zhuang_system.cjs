@@ -236,5 +236,125 @@ console.log('D. 源码口径');
         });
 }
 
+console.log('E. 包装层无配置绕过（D2 2026-12-04 事故现场反证）');
+{
+    const { AbstractTradingEngine } = require(path.join(ROOT, 'src', 'trading-engine', 'core', 'AbstractTradingEngine.js'));
+    const FSF = require(path.join(ROOT, 'src', 'trading-engine', 'core', 'factor-sell-filter.js'));
+    const mkBare = (cfg) => {
+        const infos = [], warns = [], persisted = [];
+        const obj = Object.create(AbstractTradingEngine.prototype);
+        obj._experimentId = 'test-d2';
+        obj._factorSellFilterCfg = cfg;
+        obj._sellPointTypeActiveById = null;
+        obj._sellPointTypePolicyById = null;
+        obj.logger = {
+            info: (...a) => infos.push(a.join(' ')),
+            warn: (...a) => warns.push(a.join(' ')),
+        };
+        obj._persistFactorSellFilterSignal = async (token, strategy, factors, res, nowTs) => {
+            persisted.push({ token, strategy, factors, res, nowTs });
+        };
+        return { obj, infos, warns, persisted };
+    };
+    const TOK = { token: '0xd200000000000000000000000000000000007777', symbol: 'NORMAL' };
+    const WZ60 = { id: 'weakZhuangTime60', name: '弱庄60秒检测', sellKind: 'detection', passGate: 'weak_zhuang', condition: 'realHoldDuration >= 60' };
+    const PRO = { id: 'downtrendStopA', name: '下跌止损A', condition: 'fallLegSecAfterEntry >= 15 AND fallLegDepthPctAfterEntry >= 15' };
+    const nonWeakFx = { realHoldDuration: 61, profitPercent: 12, entryWeakZhuangShape: 0, actTotalBnb30s: 0.05, marketCap: 7 };
+    const weakColdFx = { realHoldDuration: 61, profitPercent: 12, entryWeakZhuangShape: 1, actTotalBnb30s: 0.1, marketCap: 7 };
+
+    check('E1 ★事故现场反证：factorSellFilterCfg=null + 非弱庄正常票持有 61s → weakZhuangTime60 必须被通过门拦（修复前早退 blocked=false 导致 61s 全清）',
+        () => {
+            const { obj } = mkBare(null);
+            const r = obj._factorSellFilterEvaluate(TOK, WZ60, nonWeakFx, 1700000000000);
+            assert.strictEqual(r.blocked, true);
+            assert.strictEqual(r.rule, 'weak_zhuang');
+            assert.ok(r.gateLayer && r.gateLayer.pass === false);
+        });
+    check('E2 无配置 + 弱庄未热票（entryWeakZhuangShape=1 ∧ act30=0.1<0.19）→ 通过门放行卖出',
+        () => {
+            const { obj, infos, persisted } = mkBare(null);
+            const r = obj._factorSellFilterEvaluate(TOK, WZ60, weakColdFx, 1700000000000);
+            assert.strictEqual(r.blocked, false);
+            assert.ok(r.gateLayer && r.gateLayer.pass === true);
+            assert.strictEqual(infos.length, 0);
+            assert.strictEqual(persisted.length, 0);
+        });
+    check('E3 无配置 + 非检测腿 → 保持旧早退原形状 {blocked:false,rule:null,info:null}、零日志零落库',
+        () => {
+            const { obj, infos, warns, persisted } = mkBare(null);
+            const r = obj._factorSellFilterEvaluate(TOK, PRO, nonWeakFx, 1700000000000);
+            assert.deepStrictEqual(r, { blocked: false, rule: null, info: null });
+            assert.strictEqual('gateLayer' in r, false);
+            assert.strictEqual('pointType' in r, false);
+            assert.strictEqual(infos.length, 0);
+            assert.strictEqual(warns.length, 0);
+            assert.strictEqual(persisted.length, 0);
+        });
+    check('E4 显式 {enabled:false} 归一化成 null + 检测腿 → 同 E1 照样拦非弱庄票',
+        () => {
+            const norm = FSF.normalizeFactorSellFilterConfig({ enabled: false }).normalized;
+            assert.strictEqual(norm, null);
+            const { obj } = mkBare(norm);
+            const r = obj._factorSellFilterEvaluate(TOK, WZ60, nonWeakFx, 1700000000000);
+            assert.strictEqual(r.blocked, true);
+            assert.strictEqual(r.rule, 'weak_zhuang');
+        });
+    check('E5 无配置拦截日志清晰可读（含 weak_zhuang 与 弱庄标记=否，无 undefined 串；warns=0）',
+        () => {
+            const { obj, infos, warns } = mkBare(null);
+            obj._factorSellFilterEvaluate(TOK, WZ60, nonWeakFx, 1700000000000);
+            assert.strictEqual(infos.length, 1);
+            assert.ok(infos[0].includes('weak_zhuang'), infos[0]);
+            assert.ok(infos[0].includes('弱庄标记=否'), infos[0]);
+            assert.ok(!infos[0].includes('undefined'), `日志含 undefined: ${infos[0]}`);
+            assert.strictEqual(warns.length, 0);
+        });
+    check('E6 无配置拦截留痕：persist 收到 res.info===null + gateLayer.rows weak_zhuang blocked=true；真 _persistFactorSellFilterSignal 落行不崩且缺 sellPointType',
+        () => {
+            const { obj, persisted } = mkBare(null);
+            obj._factorSellFilterEvaluate(TOK, WZ60, nonWeakFx, 1700000000000);
+            assert.strictEqual(persisted.length, 1);
+            assert.strictEqual(persisted[0].res.info, null);
+            const wz = persisted[0].res.gateLayer.rows.find((x) => x.id === 'weak_zhuang');
+            assert.ok(wz && wz.blocked === true);
+            // 同步验证真 _persistFactorSellFilterSignal（打桩 TradeSignal 拦截落库对象）
+            const tsModPath = require.resolve(path.join(ROOT, 'src', 'trading-engine', 'entities', 'TradeSignal.js'));
+            const tsMod = require(tsModPath);
+            const RealTS = tsMod.TradeSignal;
+            const saved = [];
+            tsMod.TradeSignal = class {
+                constructor(d) { Object.assign(this, d); saved.push(this); }
+                async save() { return 'sig-d2'; }
+            };
+            try {
+                AbstractTradingEngine.prototype._persistFactorSellFilterSignal.call(obj, TOK, WZ60, nonWeakFx, persisted[0].res, 1700000000000);
+                assert.strictEqual(saved.length, 1);
+                assert.strictEqual(saved[0].metadata.execution_status, 'blocked');
+                assert.ok(saved[0].metadata.sellGateLayer && saved[0].metadata.sellGateLayer.pass === false);
+                assert.strictEqual('sellPointType' in saved[0].metadata, false);
+            } finally {
+                tsMod.TradeSignal = RealTS;
+            }
+        });
+    check('E7 同 (token|leg) 连续拦截去重（不重复打日志/落行）；放行一次后清键可再记',
+        () => {
+            const { obj, infos, persisted } = mkBare(null);
+            obj._factorSellFilterEvaluate(TOK, WZ60, nonWeakFx, 1700000000000);
+            obj._factorSellFilterEvaluate(TOK, WZ60, nonWeakFx, 1700000005000);
+            assert.strictEqual(infos.length, 1);
+            assert.strictEqual(persisted.length, 1);
+            obj._factorSellFilterEvaluate(TOK, WZ60, weakColdFx, 1700000010000); // 放行清键
+            obj._factorSellFilterEvaluate(TOK, WZ60, nonWeakFx, 1700000015000);
+            assert.strictEqual(infos.length, 2);
+            assert.strictEqual(persisted.length, 2);
+        });
+    check('E8 源码锁：包装层早退带 && !_detectionLeg 且保留原 judgeSellGateLayer 5 参调用',
+        () => {
+            const ab = fs.readFileSync(path.join(ROOT, 'src', 'trading-engine', 'core', 'AbstractTradingEngine.js'), 'utf8');
+            assert.ok(ab.includes('if (!this._factorSellFilterCfg && !_detectionLeg) return { blocked: false, rule: null, info: null };'));
+            assert.ok(ab.includes('judgeSellGateLayer(this._factorSellFilterCfg, factors, strategy, this._sellPointTypeActiveById, this._sellPointTypePolicyById)'));
+        });
+}
+
 console.log(`\n疑似弱庄币体系单测：${passed} 通过，${failed} 失败`);
 process.exit(failed > 0 ? 1 : 0);

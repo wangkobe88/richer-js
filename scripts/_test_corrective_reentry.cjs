@@ -1,9 +1,9 @@
 #!/usr/bin/env node
 /**
- * 纠正过错式买入两臂（未激活）单测——零 DB 零网络。
+ * 纠正过错式买入两臂单测——零 DB 零网络。
  *   2026-12-02 用户「如果是因为止损卖出，那么就因为涨势恢复买入，如果是因为断流卖出，那么就因为交易流恢复买入」：
  *   注册表新类型 downtrend_recovery_reentry（下跌止损后·涨势恢复回补）+ stall_recovery_reentry（断流后·交易流恢复回补），
- *   均 active:false；主包 P22/P23（buyPhase:'repeat'、maxExecutions:1、绑定本类型）。
+ *   初版 active:false（PT117）→ 续四落定开启 active:true（PT124）；主包 P22/P23（buyPhase:'repeat'、maxExecutions:1、绑定本类型）。
  *   配套 FA 两键：lastExitKind（最近一次策略卖出腿 kind，覆盖写）/ rebought（已回补标志，写一次=跨腿每票补一次去重）。
  *
  * 覆盖：
@@ -187,7 +187,8 @@ console.log('D. 注册表两类型逐字锁');
             assert.strictEqual(s.active, true);
             assert.strictEqual(R.POINT_TYPES[0].id, DOWN);
             assert.strictEqual(R.POINT_TYPES[1].id, STALL);
-            assert.strictEqual(R.POINT_TYPE_VERSION, 'PT125');
+            // 版本锁随注册表 bump 同步（2026-12-04：PT125→PT133，PT126~PT133=做市买入规则逐刀）
+            assert.strictEqual(R.POINT_TYPE_VERSION, 'PT133');
         });
     check('D2 判据 / policy 逐字',
         () => {

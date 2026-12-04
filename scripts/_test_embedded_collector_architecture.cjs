@@ -481,6 +481,156 @@ function testF() {
         !!statsMatch && /_collectors/.test(statsMatch[0]) && /_senderResolver/.test(statsMatch[0]) && /_eventWriter/.test(statsMatch[0]));
 }
 
+// ═══════════════ G 节：启动接线三件（D1 0c748efd 误删复归）+ 两引擎名单对锁（D7） ═══════════════
+
+async function testG() {
+    console.log('\n━━━ G. 启动接线三件（D1 0c748efd 误删复归）+ 两引擎名单对锁（D7） ━━━');
+    const fs = require('fs');
+    const path = require('path');
+    const read = (p) => fs.readFileSync(path.join(__dirname, '..', p), 'utf8');
+    const eng = read('src/trading-engine/implementations/FourMemeWssTradingEngine.js');
+    const bt = read('src/trading-engine/implementations/BacktestEngine.js');
+
+    // G1 源码锁：精确切片 _initializeDataSources 方法体（H5 风格），三件各出现恰一次
+    const fnStart = eng.indexOf('async _initializeDataSources() {');
+    const fnEnd = eng.indexOf('\n  }\n', fnStart);
+    const body = fnStart >= 0 && fnEnd > fnStart ? eng.slice(fnStart, fnEnd + 4) : '';
+    const countIn = (s, sub) => s.split(sub).length - 1;
+    check('G1 源码锁：_initializeDataSources 内三段调用各出现恰一次（burstCooldown 赋值 / _initializeLiveTrader / _loadHoldingsLive|_loadHoldings）',
+        body.length > 0
+        && countIn(body, 'this._burstCooldown = _bcCfg ? {') === 1
+        && countIn(body, 'await this._initializeLiveTrader();') === 1
+        && countIn(body, 'await (this._isLive ? this._loadHoldingsLive() : this._loadHoldings());') === 1,
+        `bc=${countIn(body, 'this._burstCooldown = _bcCfg ? {')} live=${countIn(body, 'await this._initializeLiveTrader();')} hold=${countIn(body, 'await (this._isLive ? this._loadHoldingsLive() : this._loadHoldings());')}`);
+
+    // G2 相对顺序锁：burst 赋值 < setBurstCrewRingEnabled < burst interval < _initializeLiveTrader < _loadHoldings* < 🚀 启动日志
+    const iBcAssign = body.indexOf('this._burstCooldown = _bcCfg ? {');
+    const iBcRing = body.indexOf('this._factorAggregator.setBurstCrewRingEnabled(true);');
+    const iBcIntv = body.indexOf('this._intervals.burstCooldown = setInterval');
+    const iLiveInit = body.indexOf('await this._initializeLiveTrader();');
+    const iHold = body.indexOf('await (this._isLive ? this._loadHoldingsLive() : this._loadHoldings());');
+    const iStarted = body.indexOf('🚀 事件循环已启动');
+    check('G2 顺序锁：burst赋值 < ring启用 < burst定时器 < _initializeLiveTrader < 持仓恢复 < 🚀启动日志',
+        iBcAssign > 0 && iBcRing > iBcAssign && iBcIntv > iBcRing
+        && iLiveInit > iBcIntv && iHold > iLiveInit && iStarted > iHold,
+        `idx=${[iBcAssign, iBcRing, iBcIntv, iLiveInit, iHold, iStarted].join(',')}`);
+
+    // G3 ★事故现场反证（virtual 重启持仓恢复）：getTrades 含一笔成功买单 → 初始化后 PM 持仓且 _restoreAnchors=1（修复前=0）
+    {
+        const { FourMemeWssTradingEngine } = require('../src/trading-engine/implementations/FourMemeWssTradingEngine');
+        const e = new FourMemeWssTradingEngine({ tradingMode: 'virtual', initialBalance: 100 });
+        e._experiment = {
+            id: 'g3-virtual-restore',
+            config: { platform: 'fourmeme', tradeAmount: 0.1, fourmemeWs: { corpusEnrich: { enabled: false } } },
+        };
+        e._strategyDefinition = {
+            buyLegs: [{ priority: 1, condition: 'earlyReturn > 100 AND age < 10' }],
+            sellLegs: [{ priority: 1, condition: 'profitPercent > 40', bypassDebounce: true }],
+            modules: { cheatCheck: 'v1', actFrontGate: 'v1', buyPointCheck: 'v1', factorCheck: 'v1' },
+        };
+        e._experimentId = 'g3-virtual-restore';
+        e.logger = silentLogger; e._logger = silentLogger;
+        const tokAddr = '0xg300000000000000000000000000000000007777';
+        e.dataService = {
+            saveToken: async () => true,
+            updateTokenStatus: async () => true,
+            getTrades: async () => [{
+                success: true, tradeDirection: 'buy', tokenAddress: tokAddr,
+                outputAmount: 1000, unitPrice: 0.01, createdAt: '2026-12-04T00:00:00.000Z',
+                metadata: { pointType: 'market_maker_rhythm_pit' },
+            }],
+        };
+        e._updateSignalStatus = async () => {};
+        e._updateSignalMetadata = async () => {};
+        await e._initializeComponents();
+        await e._initializeDataSources();
+        const pos = e._portfolioManager.getPortfolio(e._portfolioId)?.positions?.get(tokAddr);
+        const anchor = e._restoreAnchors.get(tokAddr);
+        check('G3 ★事故现场反证（virtual 持仓恢复）：_initializeDataSources 后 PM 持仓就绪且 _restoreAnchors 含 pointType（修复前持仓与锚点全空）',
+            !!pos && Number(pos.amount) === 1000 && e._restoreAnchors.size === 1
+            && anchor && anchor.pointType === 'market_maker_rhythm_pit',
+            `pos=${pos && pos.amount} anchors=${e._restoreAnchors.size} pt=${anchor && anchor.pointType}`);
+        await stopQuietly(e);
+    }
+
+    // G4 ★事故现场反证（T189 burstCooldown 启用）：包带 burstCooldown:{} → _burstCooldown 解析落位且定时器挂上（修复前 undefined）
+    {
+        const { FourMemeWssTradingEngine } = require('../src/trading-engine/implementations/FourMemeWssTradingEngine');
+        const { BURST_COOLDOWN_DEFAULTS } = require('../src/trading-engine/core/burst-cooldown-exit');
+        const e = new FourMemeWssTradingEngine({ tradingMode: 'virtual', initialBalance: 10 });
+        e._experiment = {
+            id: 'g4-burst',
+            config: { platform: 'fourmeme', tradeAmount: 0.1, fourmemeWs: { corpusEnrich: { enabled: false } } },
+        };
+        e._strategyDefinition = {
+            buyLegs: [{ priority: 1, condition: 'earlyReturn > 100 AND age < 10' }],
+            sellLegs: [{ priority: 1, condition: 'profitPercent > 40', bypassDebounce: true }],
+            burstCooldown: {},
+            modules: { cheatCheck: 'v1', actFrontGate: 'v1', buyPointCheck: 'v1', factorCheck: 'v1' },
+        };
+        e._experimentId = 'g4-burst';
+        e.logger = silentLogger; e._logger = silentLogger;
+        e.dataService = { saveToken: async () => true, updateTokenStatus: async () => true, getTrades: async () => [] };
+        e._updateSignalStatus = async () => {};
+        e._updateSignalMetadata = async () => {};
+        await e._initializeComponents();
+        await e._initializeDataSources();
+        const bcOk = e._burstCooldown
+            && e._burstCooldown.check1Sec === BURST_COOLDOWN_DEFAULTS.check1Sec
+            && e._burstCooldown.check1MinAbsorbBnb === BURST_COOLDOWN_DEFAULTS.check1MinAbsorbBnb
+            && e._burstCooldown.check2ConfirmSec === BURST_COOLDOWN_DEFAULTS.check2ConfirmSec
+            && e._burstCooldown.check2Sec === BURST_COOLDOWN_DEFAULTS.check2Sec
+            && e._burstCooldown.check2MinAbsorbBnb === BURST_COOLDOWN_DEFAULTS.check2MinAbsorbBnb;
+        check('G4 ★事故现场反证（T189 burstCooldown）：包配 burstCooldown:{} → 缺省值就位、ring 开启、1s 定时器挂载（修复前恒 undefined）',
+            !!bcOk && e._factorAggregator._bcRingEnabled === true && !!e._intervals.burstCooldown,
+            `bc=${JSON.stringify(e._burstCooldown)} ring=${e._factorAggregator._bcRingEnabled} intv=${!!e._intervals.burstCooldown}`);
+        await stopQuietly(e);
+    }
+
+    // G5 ★事故现场反证（live 初始化顺序）：live 引擎先调 _initializeLiveTrader 再调 _loadHoldingsLive，绝不调 _loadHoldings（修复前顺序=[]）
+    {
+        const { FourMemeWssTradingEngine } = require('../src/trading-engine/implementations/FourMemeWssTradingEngine');
+        const e = new FourMemeWssTradingEngine({ tradingMode: 'live', initialBalance: 10 });
+        e._experiment = {
+            id: 'g5-live-order',
+            config: { platform: 'fourmeme', tradeAmount: 0.1, fourmemeWs: { corpusEnrich: { enabled: false } } },
+        };
+        e._strategyDefinition = {
+            buyLegs: [{ priority: 1, condition: 'earlyReturn > 100 AND age < 10' }],
+            sellLegs: [{ priority: 1, condition: 'profitPercent > 40', bypassDebounce: true }],
+            modules: { cheatCheck: 'v1', actFrontGate: 'v1', buyPointCheck: 'v1', factorCheck: 'v1' },
+        };
+        e._experimentId = 'g5-live-order';
+        e.logger = silentLogger; e._logger = silentLogger;
+        e.dataService = { saveToken: async () => true, updateTokenStatus: async () => true, getTrades: async () => [] };
+        e._updateSignalStatus = async () => {};
+        e._updateSignalMetadata = async () => {};
+        const order = [];
+        e._initializeLiveTrader = async () => { order.push('trader'); e._trader = { mock: true }; };
+        e._loadHoldingsLive = async () => {
+            if (!e._trader) throw new Error('持仓恢复早于 trader 就绪');
+            order.push('holdingsLive');
+        };
+        e._loadHoldings = async () => { order.push('holdingsVirtual'); };
+        await e._initializeComponents();
+        await e._initializeDataSources();
+        check('G5 ★事故现场反证（live 启动顺序）：先 _initializeLiveTrader 后 _loadHoldingsLive，且 trader 先就绪（修复前 []）',
+            order.join(',') === 'trader,holdingsLive',
+            `order=[${order.join(',')}]`);
+        await stopQuietly(e);
+    }
+
+    // G6 ★D7 两引擎名单装载对锁：FourMemeFactorAggregator.load<X>( 调用集合完全相等（含 loadMachineWallets）
+    {
+        const extractLoaders = (s) => [...new Set([...s.matchAll(/FourMemeFactorAggregator\.(load[A-Za-z0-9_]+)\(/g)].map(m => m[1]))].sort();
+        const wssLoaders = extractLoaders(eng);
+        const btLoaders = extractLoaders(bt);
+        check('G6 ★D7 两引擎 FA 名单装载集合完全相等且含 loadMachineWallets（修复前回测漏 loadMachineWallets → machine_hold 恒不拦）',
+            JSON.stringify(wssLoaders) === JSON.stringify(btLoaders) && btLoaders.includes('loadMachineWallets'),
+            `wss=[${wssLoaders.join(',')}] vs bt=[${btLoaders.join(',')}]`);
+    }
+}
+
 (async () => {
     await testA();
     await testB();
@@ -488,6 +638,7 @@ function testF() {
     await testD();
     await testE();
     testF();
+    await testG();
     console.log(`\n结果: ${passed} 通过, ${failed} 失败`);
     process.exit(failed ? 1 : 0);
 })().catch((err) => {

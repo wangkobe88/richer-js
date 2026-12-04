@@ -151,12 +151,17 @@ console.log('E. 两引擎买成交点接线（源码锁）');
   const BT = SRC('src/trading-engine/implementations/BacktestEngine.js');
   const AB = SRC('src/trading-engine/core/AbstractTradingEngine.js');
   const count = (s, sub) => s.split(sub).length - 1;
-  check('E1 ★ 实时引擎策略买成交点：markBoughtByPointType 之后 markEntryActivity(token, signal.timestamp=fire 时刻)', () => {
+  check('E1 ★ 实时引擎策略买成交点：markBoughtByPointType 之后 markEntryActivity——续跑取 resume.signalRegisteredAt（原信号登记时刻）、缺省取 signal.timestamp（fire 时刻）', () => {
     const i = FM.indexOf('this._factorAggregator.markEntryActivity(token.token,');
     const j = FM.lastIndexOf('this._factorAggregator.markBoughtByPointType(token.token,', i);
-    assert.ok(i > 0 && j > 0 && i - j < 400, `锚点距离 ${i - j}`);
-    assert.ok(/markEntryActivity\(token\.token,\s*signal\.timestamp instanceof Date \? signal\.timestamp\.getTime\(\) : Date\.now\(\)\);/.test(FM));
+    assert.ok(i > 0 && j > 0 && i - j < 700, `锚点距离 ${i - j}`);
+    assert.ok(/markEntryActivity\(token\.token,\s*opts\.resume && Number\.isFinite\(opts\.resume\.signalRegisteredAt\)\s*\? opts\.resume\.signalRegisteredAt\s*:\s*\(signal\.timestamp instanceof Date \? signal\.timestamp\.getTime\(\) : Date\.now\(\)\)\);/.test(FM),
+      '实时买成交点 markEntryActivity 须为「续跑取 signalRegisteredAt / 缺省取 signal.timestamp」形状');
     assert.strictEqual(count(FM, 'markEntryActivity('), 1); // 手工买 / 重启恢复不锁存（=null=门不生效）
+  });
+  check('E1b ★事故现场反证：续跑路径锁存到重试时刻的旧形状（裸 signal.timestamp）不得回潮', () => {
+    assert.ok(!/markEntryActivity\(token\.token,\s*signal\.timestamp instanceof Date/.test(FM),
+      'markEntryActivity 裸读 signal.timestamp：T203 续跑时 signal 每次重建=new Date()=重试时刻≠原 fire');
   });
   check('E2 ★ 回测买成交点：首评 asOf=成交虚拟时刻（fire==成交同 tick）；续跑取原信号登记时刻', () => {
     assert.ok(BT.includes('this._factorAggregator.markEntryActivity(token.token,'));

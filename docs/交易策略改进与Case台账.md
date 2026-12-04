@@ -5110,3 +5110,24 @@ TPA 门分布：集合窗 assessed 523 / hit 484（全 low_score；ratio 臂 482
 *单测*：`_test_sell_point_type_router`（SPT3 首位排位 + market_maker_loss 判据 + policy skip）、`_test_sell_debounce_leg_config`（18 腿 + mmStopLoss 确认窗三键）、`_test_sell_gate_layer`、`_test_signals_leg_lookup`、`_test_point_type_router`（版本断言 PT133）、`_test_fourmeme_fa_factors`（boughtByPointType 键）。
 
 *余留*：① 本轮三窗回测跑在含 `pump_arm_hold` 门的 SG6 代码上——并行会话已另行提交「删除泵失衡臂整族」（commit 02d22205，SELL_GATE_LAYER_VERSION SG6→SG7、删泵失衡臂门 + T113 自入场累计净买三键 sinceEntryNetBuyRatio 族），若采用需对三窗重跑；② `token_symbol` 列加宽待裁定。
+
+---
+
+## T300 实盘开启前引擎全链路 Review 与九项缺陷收口（D1–D9，2026-12-04）
+
+*背景*：系统自 2026-11-05（v74 旧形状）停止实盘后，T120~T299 全部演进均在 `BacktestEngine` 上验证，现形状主包（`trading-standard-v1`）从未在 live 运行。实盘重开前逐项对拍 `FourMemeWssTradingEngine`（live/virtual）与 `BacktestEngine`，确认策略/门层核心逻辑全部经 `AbstractTradingEngine`/FA 共享无遗漏，同时暴露 2 处致命、5 处高危、2 处低危缺陷；用户裁定「D1–D9 全部修 + machine_hold 接进回测（基线之后重跑）+ 链上成功后记账失败保持成功语义并大声报错」。
+
+*九项修复*：
+1. **D1（致命）`_initializeDataSources` 丢失三段启动调用**：`0c748efd`（11-24 T233 P2 清理）误删、`ec8ce382`（11-28）只恢复方法体未恢复调用（发生在 11-20 实盘对齐审计之后）→ `this._trader` 恒 null（每笔 `_executeBuyLive` 抛 TypeError、3 次拉黑）、`_loadHoldingsLive`/`_loadHoldings` 永不调用（重启后持仓变死仓）、`this._burstCooldown` 恒 undefined；且引擎日志照常打印「🚀 事件循环已启动」不自曝。修复：按 `0c748efd~1` 原文补回 `this._burstCooldown` 解析段（置于 `burstCooldown` interval 守卫之前）、`if (this._isLive) await this._initializeLiveTrader()` 与 `await (this._isLive ? this._loadHoldingsLive() : this._loadHoldings())`（置于启动汇总行之前，顺序由源码锁锁定）。
+2. **D2（致命）`factorSellFilter` 缺失/关时 `weak_zhuang` 通过门被早退绕过**：`AbstractTradingEngine._factorSellFilterEvaluate` 首行 `if (!this._factorSellFilterCfg) return {blocked:false}` 在调用 `judgeSellGateLayer` 前即早退（`judgeSellGateLayer` 本身已支持无配置下检测腿仍过通过门）→ 无 `factorSellFilter` 实验（如 web 创建页建的 live 实验）里，非弱庄 +12% 正常持仓持有 61s 即被 `weakZhuangTime60`（`realHoldDuration>=60`）全清。修复：早退收窄为 `if (!this._factorSellFilterCfg && !_detectionLeg)`；拦截日志对 `weak_zhuang` 走专属格式避免 `info=null` 吐 `undefined`；非检测腿零日志原形状保持。
+3. **D3（高）live 买入成交行缺 `metadata.pointType` 且重启恢复断链**：virtual `_executeBuy` 写了 `pointType` 但 live `_executeBuyLive` 漏写；`_loadHoldingsLive` 构造 `lastBuy` 漏带 `metadata`；virtual `_loadHoldings` 亦漏带 `pointType` → 重启后做市仓位 `mmShapeBreak`/`mmStopLoss` 永不触发。修复：三处补齐透传 + 落锚日志追加 `买入臂=`；`entryWeakZhuangShape` 按 FA 既定契约重启不伪造锁存保持 fail-closed。
+4. **D4（高）fpRetry 续跑成交 `markEntryActivity` 时间锚错**：WSS `_evaluateBuyPath` 每次重建 `signal`（`timestamp: new Date()`），续跑成交锁存到重试时刻而非原 fire（ABS 注释称「实时持原 signal 对象」与代码不符）。修复：WSS 续跑分支取 `opts.resume.signalRegisteredAt`，缺省保持 `signal.timestamp`（fire 时刻）；更正 ABS 注释。
+5. **D5（高）链上成交后 `trade.save()` 抛异常把真实成交判成失败（买卖对称）**：卖出 `_executeSellLive` 无 try/catch 穿透到 `_executeSell` catch → 跳过 `markAsSold`/卡账本/轮账本/`clearBuyState` = 僵尸仓；买入 `_executeBuyLive` catch 调 `_registerBuyFailure` 返回 false → 不 `markAsBought`/`setBuyState`、重复买入 3 次误报买入熔断。现实触发=长名/zalgo 票 `trades.{token_symbol,input_currency,output_currency}` varchar 溢出。修复：模块级 `_liveSaveTradeRow(self, trade, direction, signal, txHash)` 接住 `save()` 异常（覆盖 buy/sell/dust 三处），保持成功语义不触发连败/熔断，大声打 `logger.error` 专属可 grep 标签 `[LIVE_TRADE_ROW_LOST][buy|sell|dust]` 并写明「需人工核对」与重启恢复后果；配套 `scripts/sql/migrate-token-symbol-width.sql` 纳入版本管理（须在开实盘前于 Supabase SQL Editor 执行）。
+6. **D6（中）回测引擎缺失 `_scanBurstCooldown` / `_emitBurstCooldownSell`**：`0c748efd` 误删两方法体但保留主循环调用点与配置块（主包 `burstCooldown:null` 掩盖）。修复：从 `0c748efd~1` 原文恢复两方法至 `BacktestEngine`。
+7. **D7（高）回测从未加载 `machine_hold` 机器钱包名单**：`FourMemeFactorAggregator.loadMachineWallets()` 全仓只在 WSS 调用，回测里 `machineNetBuy180≡0`、`machine_hold` 门从未拦截而 live 在 ultra/high 档生效。修复：`BacktestEngine` 补调 `loadMachineWallets()`，并立两引擎 `load*` 集合对锁。⚠行为变更：此前全部回测基线的卖侧结论皆在 `machine_hold` 关闭下产出，新旧回测不可直接对比，三窗基线待用户另行重跑。
+8. **D8（低）单测过期版本锁同步**：`_test_reentry_leg`、`_test_corrective_reentry` 的 `POINT_TYPE_VERSION` 断言从 `PT125` 同步到现行 `PT133`（排位断言仍成立未动）。
+9. **D9（低）FA 模块级三张按 token 键控 Map 迁入实例级**：`_tradedBlockChainsByToken`、`_tradedBlockCountsByToken`、`_lifetimeVolumes` 从模块级迁为构造函数实例字段（`pruneStaleTokens` 只删 `this._states`，跨 prune 存活与单实例语义逐位不变），消除同进程双 FA 实例串扰（`_test_live_prefilter_parity` 4 处失败自然转绿 24/0）；同步更新 `_test_traded_block_prune_survival` / `_test_lifetime_volume_keys` 源码锁并增双实例隔离反证。
+
+*知情项留档（未在本次改动）*：① PCS V2 二跳 `[token,quote,WBNB]` 卖出 `amountOutMin` 按 token/quote 储备计算（quote 量纲）传给 WBNB 终点，flap 非 BNB 盘毕业票必 revert（fail-closed 不丢本金，须人工）；② live 毕业 Telegram 告警文案与 55s 后断流腿自动走 PCS 卖出存在抢跑矛盾；③ 断流票确认窗 `touch(null)` 在 real 模式起窗 60s 强 fire、virtual 模式 no-op；④ T259d creator 预留筹码 live 采集侧未拉 receipt；⑤ 重启前已创建的票 collector 行环 `partial:true` → BP 门拒买（只影响老票、不影响持仓卖出）。
+
+*单测*：新增 `_test_live_trade_row_lost`、`_test_live_restore_point_type`；扩充 `_test_embedded_collector_architecture`（G1~G6）、`_test_weak_zhuang_system`（E1~E8）、`_test_entry_activity_latch`（E1/E1b）、`_test_burst_cooldown_exit`（U1~U2c）、`_test_traded_block_prune_survival`（C1/D1~D3）、`_test_lifetime_volume_keys`（D1/E1~E3）；更新 `_test_reentry_leg`/`_test_corrective_reentry`。34 件相关单测全部通过；`docs/live-acceptance-runbook.md` §4b 与 `CLAUDE.md` 同步。

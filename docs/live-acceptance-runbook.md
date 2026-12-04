@@ -104,31 +104,37 @@ node main.js start-experiment ... 停止后状态自动置 stopped
 - [ ] 实收与预期偏差在 gas 量级（<0.0005 BNB/笔）
 - 验收实验处置：**置 stopped 保留**，不删除。
 
-## 4b. 恢复实盘 checklist（2026-11-20 对齐审计立——上次实盘 2026-11-05 v74，其后改进全部只在回测验证）
+## 4b. 恢复实盘 checklist（2026-11-20 对齐审计立；2026-12-04 T300 实盘前 Review 更新）
 
-> 正式 live 实验建法：`node scripts/clone-experiment.cjs --src <引用库 v33 的回测基底> --name live-vNN-… --mode live --executor <executorId> [--dry]`
-> （copy-in 快照语义：**不能从旧实盘 v74 克隆**——那会永远停在十三腿旧库；--mode live 自动：剥 backtest 段/注入钱包+live 段/剥回测专用 settleDelayMs:0/Tier2 live 标准段全套，基准=docs/当前最优买卖策略.md 第四节）。
+> 正式 live 实验建法：`node scripts/clone-experiment.cjs --src <引用主包的最新回测基底> --name live-vNN-… --mode live --executor <executorId> [--dry]`
+> （**绝不用 web 创建页建 live 实验**——`web-server.js` 不接受 `factorSellFilter`、`signalGatePerTickEval`、`sellPointTypes`，创建出的实验会偏离回测口径；也不能从 11-05 旧实盘 v74 克隆。`--mode live` 自动：剥 backtest 段/注入钱包+live 段/剥回测专用 `settleDelayMs`/注入标准段 `factorSellFilter:{enabled:true}`、`signalGatePerTickEval:false`、`netBuyWinTrades:12`、`perCardBNB:0.05` 等；另确认是否开启做市臂与 `buySignalMaxPerToken`）。
 
-**A. 182 代码与数据**
-- [ ] `git pull`（`git log -1` 确认落点）——roster 名单（cheat-crew-wallets G5 门/famous-copy-wallets/copy-wallet-roster/sybil）随 pull 更新，**重启实验进程才装载**
-- [ ] `data/kol-study/smartmoney-accum.json` 在场且新鲜（不进 git；182 采集器常跑应比本地新——若采集器已死修采集，**不要**从本地拷旧文件；缺席=T183 smartHold 卖过滤臂静默恒放行）
-- [ ] `config/.env`：ENCRYPTION_KEY + TELEGRAM_BOT_TOKEN/CHAT_ID（告警通道，缺变量静默禁用）
-- [ ] `node scripts/scan-unknown-factor-conditions.cjs` 退出码 0
+**A. 182 代码、DDL 与配置**
+- [ ] **Supabase SQL Editor 先跑 DDL（红线 4）**：执行 `scripts/sql/migrate-token-symbol-width.sql`，确认 `strategy_signals.token_symbol` 与 `trades.{token_symbol,input_currency,output_currency}` 均为 `text`（防长名/zalgo 票 `trade.save()` 溢出丢成交行）
+- [ ] 182 主树同步并硬断言（红线 15）：确认无冲突引擎进程 → `git pull --ff-only` → `git rev-parse HEAD` 核对目标提交 → 确认 `POINT_TYPE_VERSION === 'PT133'`；roster 名单（`config/rosters/smartmoney-accum.json`、`cheat-crew-wallets.json`、`machine-wallets.json`、`famous-copy-wallets.json`、`copy-wallet-roster.json`、`sybil-clusters.json` 等均已进 git）随 pull 更新，**重启实验进程才装载**
+- [ ] `node scripts/deploy-trading-strategy.cjs`（dry-run）核对库里 `trading-standard-v1` 版本与 HEAD 定义一致
+- [ ] `config/default.json` 确认 `telegram.liveAlerts.enabled === true`（默认 `false` 会让熔断/毕业/外部处置告警全部静默）；`config/.env` 核对 `ENCRYPTION_KEY` + `TELEGRAM_BOT_TOKEN`/`CHAT_ID`
+- [ ] `node scripts/scan-unknown-factor-conditions.cjs` 退出码 0；182 跑核心 live 单测子集全绿
 
 **B. 冒烟（强烈建议，live 前最后一道零资金验证）**
-- [ ] 同基底 `--mode virtual` 克隆（同腿同标准段）跑 1-2h：signals 页门链五层徽章顺序（触发→FP→AF1→cheat→BP）与拒因域、🛡 卖过滤拦截行、卖确认 5-tick 形态
-- [ ] 重点观察 docs 明言「未回测验证」三件首跑：T157 factorSellFilter / T161 famous-trim 两段减仓 / T163 famous-entry 2s 短窗
+- [ ] 同基底 `--mode virtual` 克隆跑 1-2h：signals 页统一门层三层流水线（①触发→②点位类型→③因子过滤门→④执行）、卖出三层（SPT3/SG7）与 🛡 卖过滤拦截行、去抖留痕行
 
-**C. 启动与日志核对（grep 目标行；任一缺席=对应机制静默失效）**
-- [ ] `📦 策略包解析 | trading-standard-v1 v<版> | 买14/卖18 腿 | stallClose=on burstCooldown=on | modules=…`（T202 策略库二期新增——live 启动即查库解析当前包版本并写回 strategyResolved；缺席/报错=策略包链路断裂拒启）
-- [ ] `⛓ 门链配置 | cheat=on(FPxx)(awaitMs=60s,recheck=on) AF1=on(FPxx) FP=on(FPxx) BP=on(FPxx)(awaitMs=60s) maxPerToken=15 perTick=off 卖过滤=on`（T202 起四门 on/off+括号内具体代码版本均来自策略包 modules——四门全 on 才是对齐形态；实验 config 携带四 enabled 键会被创建/克隆层拒收）
-- [ ] `加载做市/作弊团队名单: N 个（…cheat-crew-wallets.json`（G5 门，期望 N≥6；缺席行=cheatCrewBuyBnb 恒 0）
-- [ ] `加载聪明钱名单: N 个（…smartmoney-accum.json`（smartHold 臂；缺席=恒放行）
-- [ ] `加载极著名钱包名单: N 个（…famous-copy-wallets.json`（famous 因子源）
-- [ ] `因子卖出过滤门启用`（T157/T183/T186；缺席=factorSellFilter 段缺失=关）
-- [ ] `卖确认=3500ms/5tick/`（`/0tick`=丢 5-tick 双门）
-- [ ] `流动性止损已启用`+`断流`行（stallClose 50s）；`卡牌模式 perCardBNB=0.05`；`观察信号已启用`；`策略引擎初始化完成，加载了 32 个策略`（14 买+18 卖）
-- [ ] 初始 live 持仓恢复行（预期为空；非空先核对再继续）
+**C. 启动与日志核对（必须 grep，不能肉眼扫——接线缺失时引擎也会照常打出「🚀 事件循环已启动」，T300 D1 教训）**
+
+```bash
+L=logs/experiment-<id>-$(date -u +%F).log
+grep -n "发单 RPC\|live 交易器就绪\|恢复跳过\|恢复数量偏差\|live 持仓恢复完成\|策略包解析\|门链配置\|事件循环已启动\|LIVE_TRADE_ROW_LOST" "$L"
+```
+
+逐条核对（**按序出现，任一缺席即停机排查**）：
+- [ ] `📦 策略包解析 | trading-standard-v1 v<版> | 买20/卖18 腿`（缺省激活下 P18/P21 未组装，22→20；`pointType` 启用 `PT133`、`卖出点位类型 SPT3`、`过滤门层 SG7`）
+- [ ] `发单 RPC: ANKR HTTP（与 WSS 同源账号）` 与 `✅ live 交易器就绪 | 钱包 <执行器地址> 链上 <N> BNB（reserve …）`（**缺席=D1 回归，立刻停机**）
+- [ ] `📦 live 持仓恢复完成: <N> 个代币, cash=… USD 名义`（**即使 N=0 也必须出现该行，缺行≠空持仓**；N 须与启动前链上持仓一致；每条 `⚠️ 恢复跳过：链上余额为 0` 须人工核对）
+- [ ] 上述两行均位于 `⛓ 门链配置` 与 `🚀 事件循环已启动` **之前**
+- [ ] `⛓ 门链配置 | cheat=on(CF1)(因子代·无竞速/粘滞) AF1=on(AF3) FP=on(FP66) BP=on(BPF3)(因子代·无竞速) maxPerToken=… perTick=off 卖过滤=on`
+- [ ] 名单装载行齐备：`cheat-crew-wallets.json` / `smartmoney-accum.json` / `machine-wallets.json` / `famous-copy-wallets.json`
+- [ ] 卖确认去抖=腿级配置（T263）；断流卖腿 1s 驱动已启用；`卡牌模式 perCardBNB=…`
+- [ ] 首笔小额成交后：单行查 `trades` 确认 `metadata->>'pointType'` 非空；`grep -c LIVE_TRADE_ROW_LOST "$L"` = 0（>0 必须按日志指引人工补 trades 行，引擎不自愈）；首小时 `grep -ac '\[ERROR\]' "$L"` = 0
 
 **D. 纪律**
 - [ ] 重启/启动前查持仓：链上 balanceOf 终裁（trades 行计数会误报，中国龙/Pingus/v35 三案教训）

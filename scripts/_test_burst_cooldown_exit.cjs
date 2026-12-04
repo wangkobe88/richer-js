@@ -346,5 +346,76 @@ T('T189b 源码锁：两引擎 arm 点资格线在场（sbw 未确认不 arm）'
   }
 });
 
-console.log(`\n结果: ${passed} 通过 / ${failed} 失败`);
-process.exit(failed ? 1 : 0);
+// ── D6 回测引擎 _scanBurstCooldown / _emitBurstCooldownSell 恢复（0c748efd 误删复归）──
+console.log('== 5. D6 回测引擎 _scanBurstCooldown 存在性与虚拟时钟行为 ==');
+const { BacktestEngine } = require('../src/trading-engine/implementations/BacktestEngine');
+
+T('U1 ★事故现场反证：BacktestEngine.prototype 定义 _scanBurstCooldown 与 _emitBurstCooldownSell（修复前 undefined → 首个节流 tick 即 TypeError）', () => {
+  const fs = require('fs');
+  const btSrc = fs.readFileSync(path.join(__dirname, '..', 'src/trading-engine/implementations/BacktestEngine.js'), 'utf8');
+  assert.strictEqual(typeof BacktestEngine.prototype._scanBurstCooldown, 'function');
+  assert.strictEqual(typeof BacktestEngine.prototype._emitBurstCooldownSell, 'function');
+  assert.strictEqual(btSrc.split('await this._scanBurstCooldown(tickTs);').length - 1, 1);
+});
+
+(async () => {
+  const tok = '0xbc00000000000000000000000000000000007777';
+  const mkSelf = (view, bcCfg = CFG) => {
+    const emitted = [], cleared = [];
+    const self = {
+      _experimentId: 'bt-d6',
+      _burstCooldown: bcCfg,
+      _sellingTokens: new Set(),
+      _buyingTokens: new Set(),
+      _getAllHoldings: () => [{ tokenAddress: tok }],
+      _tokenPool: { getToken: () => ({ token: tok, symbol: 'BC', status: 'bought' }) },
+      _factorAggregator: {
+        getBurstCooldownView: () => view,
+        clearBurstCooldown: (a) => cleared.push(a),
+        buildFactorMap: () => ({ profitPercent: -5.2 }),
+      },
+      logger: { info() {}, warn() {}, error() {} },
+      _emitBurstCooldownSell: BacktestEngine.prototype._emitBurstCooldownSell,
+      _emitSellSignal: async (token, strategy, factors, nowTs, tick) => {
+        emitted.push({ token, strategy, factors, nowTs, tick });
+        return { success: true };
+      },
+    };
+    return { self, emitted, cleared };
+  };
+
+  try {
+    // U2a sell 批1：w1 承接不足 → bypass 全清，传虚拟时钟 nowTs
+    const a = mkSelf({ t0Ms: t0, crewSize: 5, crewBnb: 0.8, w1Bnb: 0, w2Bnb: 0, w2SoFarBnb: 0, lastAbs1Ms: null, lastAbs2Ms: null });
+    await BacktestEngine.prototype._scanBurstCooldown.call(a.self, t0 + 16000);
+    assert.strictEqual(a.emitted.length, 1);
+    assert.strictEqual(a.emitted[0].strategy.id, 'burstCooldown');
+    assert.strictEqual(a.emitted[0].strategy.bypassDebounce, true);
+    assert.strictEqual(a.emitted[0].strategy.cards, 'all');
+    assert.strictEqual(a.emitted[0].nowTs, t0 + 16000);
+    assert.strictEqual(a.emitted[0].tick, null);
+    console.log('  ✅ U2a 回测 _scanBurstCooldown w1 触发 → bypass 全清且透传虚拟时钟 nowTs');
+    passed++;
+
+    // U2b release：30s 承接足够 → clearBurstCooldown 且不卖
+    const b = mkSelf({ t0Ms: t0, crewSize: 5, crewBnb: 0.8, w1Bnb: 0.2, w2Bnb: 0.1, w2SoFarBnb: 0.1, lastAbs1Ms: t0 + 3000, lastAbs2Ms: t0 + 20000 });
+    await BacktestEngine.prototype._scanBurstCooldown.call(b.self, t0 + 30000);
+    assert.strictEqual(b.emitted.length, 0);
+    assert.deepStrictEqual(b.cleared, [tok]);
+    console.log('  ✅ U2b 回测 _scanBurstCooldown release → clearBurstCooldown 不卖');
+    passed++;
+
+    // U2c _burstCooldown == null → no-op
+    const c = mkSelf({ t0Ms: t0, crewSize: 5, crewBnb: 0.8, w1Bnb: 0, w2Bnb: 0, w2SoFarBnb: 0, lastAbs1Ms: null, lastAbs2Ms: null }, null);
+    await BacktestEngine.prototype._scanBurstCooldown.call(c.self, t0 + 16000);
+    assert.strictEqual(c.emitted.length, 0);
+    console.log('  ✅ U2c 回测 _burstCooldown=null → no-op');
+    passed++;
+  } catch (e) {
+    failed++;
+    console.error('  ❌ U2 回测 _scanBurstCooldown 行为失败:', e.message);
+  }
+
+  console.log(`\n结果: ${passed} 通过 / ${failed} 失败`);
+  process.exit(failed ? 1 : 0);
+})();

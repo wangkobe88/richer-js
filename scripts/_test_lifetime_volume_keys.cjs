@@ -4,14 +4,16 @@
  * 买入前交易额显示 1.9B 而全史 27B+）：pruneStaleTokens 30min 无活动整删 state、
  * 复流重建 totalBuyBnb 归零重计 → buyVolumeBnb 只含重启后量。「生命周期结束」
  * 判据需要全史口径 → 新增 lifetimeBuyVolumeBnb/lifetimeSellVolumeBnb/
- * lifetimeTradeVolumeBnb（模块级 _lifetimeVolumes Map，prune 不清、跨 state 生命）。
+ * lifetimeTradeVolumeBnb（实例级 this._lifetimeVolumes Map——2026-12-04 由模块级迁入，
+ * prune 不清、跨 state 生命、同进程多 FA 实例互不串扰）。
  *
  * 覆盖：
  *   A. 累积正确性（买卖混排精确值；有证据零值语义=未 tick 时 0 非 null）
  *   B. prune 重建后 lifetime 不回零（事故现场反证：buyVolumeBnb=重启后量、
  *      lifetime*=全史累计）
  *   C. 三键进 getFactorKeys 探针（未知因子三防线自动认得）
- *   D. 源码口径断言（写点与 totalBuyBnb 同位 / 模块级 Map prune 不清）
+ *   D. 源码口径断言（写点与 totalBuyBnb 同位 / 实例级 Map prune 不清）
+ *   E. 双实例隔离（模块级时代同地址跨实例双倍累计的事故现场反证）
  *
  * 用法：node scripts/_test_lifetime_volume_keys.cjs（零 DB 零网络）
  */
@@ -31,8 +33,8 @@ function check(name, fn) {
 }
 
 const T0 = 1790802000000;
-// ⚠模块级 _lifetimeVolumes 跨 FA 实例共享（设计如此，单实验进程常态）——各测试段
-// 用独立地址隔离，防跨段污染
+// 2026-12-04 起 _lifetimeVolumes 为 FA 实例字段（跨实例不共享）；地址仍按段隔离——
+// 各段独立 newFA，防「同实例内」跨段污染
 const mkTick = (o, addr) => Object.assign({
   token_address: addr, trade_type: 'buy', trader_address: '0xw1', sender_address: '0xw1',
   price_bnb: 0.00001, price_usd: 5, bnb_amount: 1, token_amount: 1000,
@@ -113,16 +115,39 @@ console.log('D. 源码口径');
   const src = fs.readFileSync(path.join(ROOT, 'src', 'services', 'FourMemeFactorAggregator.js'), 'utf8');
   check('D1 累积写点与 totalBuyBnb 同位（计数段无 skip）', () => {
     const i = src.indexOf('state.totalBuyBnb += isBuy ? bnbAmount : 0;');
-    const j = src.indexOf('const lv = _lifetimeVolumes.get(state.tokenAddress)');
+    const j = src.indexOf('const lv = this._lifetimeVolumes.get(state.tokenAddress)');
     assert.ok(i > 0 && j > 0 && j - i < 400, '写点不在 totalBuyBnb 邻近');
   });
-  check('D2 模块级 Map prune 不清（pruneStaleTokens 不引用 _lifetimeVolumes）', () => {
+  check('D2 实例级 Map prune 不清（pruneStaleTokens 不引用 _lifetimeVolumes）', () => {
     const p = src.indexOf('pruneStaleTokens(maxAgeMs');
     const lv = src.indexOf('_lifetimeVolumes', p);
     const nextFn = src.indexOf('\n    ', p);
     // _lifetimeVolumes 在 pruneStaleTokens 函数体内不出现
     assert.ok(lv < 0 || lv > nextFn, 'pruneStaleTokens 内引用 _lifetimeVolumes 了');
   });
+}
+
+// ═══════════════ E. 双实例隔离（2026-12-04 事故现场反证） ═══════════════
+console.log('E. 双实例隔离');
+{
+  // 修复前：模块级 _lifetimeVolumes 跨实例共享——同地址喂 b 实例会把 a 实例的累计翻倍
+  const ADDR = '0xcccc79aba81911fdec13af0173d08c45bc057777';
+  const mk = () => {
+    const fa = newFA();
+    fa.registerToken(ADDR, { createdAtMs: T0, totalSupply: 1e9, symbol: 'T', creatorAddress: null });
+    return fa;
+  };
+  const a = mk();
+  feed(a, ADDR, { trade_type: 'buy', bnb_amount: 0.3, timestamp: T0 + 1000, block_number: 101 });
+  feed(a, ADDR, { trade_type: 'buy', bnb_amount: 0.3, timestamp: T0 + 2000, block_number: 102 });
+  const before = a.buildFactorMap(ADDR, T0 + 60000).lifetimeBuyVolumeBnb;
+  const b = mk(); // 同进程第二实例、同票
+  feed(b, ADDR, { trade_type: 'buy', bnb_amount: 0.6, timestamp: T0 + 1000, block_number: 101 });
+  const afterA = a.buildFactorMap(ADDR, T0 + 60000).lifetimeBuyVolumeBnb;
+  const fb = b.buildFactorMap(ADDR, T0 + 60000).lifetimeBuyVolumeBnb;
+  check('E1 ★ a 实例累计不因 b 实例喂同票而变（修复前 0.6 → 1.2）', () => assert.ok(Math.abs(afterA - 0.6) < 1e-9, `实际 ${afterA}`));
+  check('E2 ★ b 实例只看到自己的累计 0.6（修复前读到 a+b=1.2）', () => assert.ok(Math.abs(fb - 0.6) < 1e-9, `实际 ${fb}`));
+  check('E3 before 快照不受影响', () => assert.ok(Math.abs(before - 0.6) < 1e-9, `实际 ${before}`));
 }
 
 console.log(`\n${failed === 0 ? '✅' : '❌'} lifetime 三键单测：${passed} 通过 / ${failed} 失败`);

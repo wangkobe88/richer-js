@@ -546,6 +546,15 @@ class BacktestEngine extends AbstractTradingEngine {
     } catch (e) {
       this.logger.warn(this._experimentId, 'BacktestEngine', `聪明钱名单加载失败(fail-open, smartHold 卖出过滤臂恒放行): ${e.message}`);
     }
+    // 机器钱包名单（T228k machineHold 卖出过滤臂原料）：与 WSS 引擎同入口同名单（parity）；
+    // fail-open 同 smart（文件缺失 → 空 Set → machineNetBuy180 恒 0 → 臂不命中放行）。
+    // ★2026-12-04 补接：T228k 立法（11-24）起回测一直没装载名单 → machine_hold 在回测恒不拦、
+    //   实盘会拦（ultra_cap/high_cap policy）——此前全部回测基线的卖侧结论皆在该门关闭下产出
+    try {
+      await FourMemeFactorAggregator.loadMachineWallets();
+    } catch (e) {
+      this.logger.warn(this._experimentId, 'BacktestEngine', `机器钱包名单加载失败(fail-open, machineHold 卖出过滤臂恒放行): ${e.message}`);
+    }
     // sybil 大簇钱包并集（2026-10-20 乌龟案用户裁定）：与 WSS 引擎同入口同集合（parity）；
     // fail-open 同款（加载失败/文件缺失 → 因子恒 0=裸比较放行，2026-10-22 去 NULL 同批）
     try {
@@ -3353,6 +3362,53 @@ class BacktestEngine extends AbstractTradingEngine {
         await this._emitStopLossSell(token, factors, hit, nowTs, null);
       }
     }
+  }
+
+  /**
+   * T189 burst 承接冷盘扫描（虚拟时钟版，与实时引擎同判据；主循环 1s 节流驱动）：
+   * per 持仓票回溯视图 → 状态机 → sell=bypass 全清 / release=解除。因子 asOf=
+   * 检测时点 tickTs（与 stallClose 的检测点重锚同语义）。
+   * ★0c748efd 误删本方法与 _emitBurstCooldownSell（主循环调用点与配置块仍在）——
+   *   主包 burstCooldown:null 掩盖；任何带 burstCooldown 段的包首个节流 tick 即 TypeError。2026-12-04 补回
+   */
+  async _scanBurstCooldown(nowTs) {
+    if (this._burstCooldown == null) return;
+    for (const holding of this._getAllHoldings()) {
+      const tokenAddress = holding.tokenAddress;
+      if (!tokenAddress) continue;
+      if (this._sellingTokens.has(tokenAddress) || this._buyingTokens.has(tokenAddress)) continue;
+      const token = this._tokenPool.getToken(tokenAddress, 'bsc');
+      if (!token || token.status !== 'bought') continue;
+      const view = this._factorAggregator.getBurstCooldownView(tokenAddress, this._burstCooldown);
+      if (!view) continue;
+      const verdict = evaluateBurstCooldown(view, nowTs, this._burstCooldown);
+      if (!verdict) continue;
+      if (verdict.action === 'release') {
+        this._factorAggregator.clearBurstCooldown(tokenAddress);
+        continue;
+      }
+      const factors = this._factorAggregator.buildFactorMap(tokenAddress, nowTs);
+      if (!factors) continue;
+      await this._emitBurstCooldownSell(token, factors, verdict, nowTs);
+    }
+  }
+
+  /** T189 卖出（回测版，stallClose 回放版同构：bypass 立即全清） */
+  async _emitBurstCooldownSell(token, factors, verdict, nowTs) {
+    const strategy = {
+      id: 'burstCooldown',
+      name: `burst承接冷盘(${verdict.batch === 'w1'
+        ? `${this._burstCooldown.check1Sec}s承接${verdict.info.w1Bnb}<${this._burstCooldown.check1MinAbsorbBnb}B`
+        : verdict.batch === 'w2-fast'
+          ? `段内承接枯竭${this._burstCooldown.check2ConfirmSec}s`
+          : `${this._burstCooldown.check2Sec}s承接${verdict.info.w2Bnb}<${this._burstCooldown.check2MinAbsorbBnb}B`})`,
+      action: 'sell', sellPercentage: 1, cards: 'all', bypassDebounce: true,
+      priority: 0, lockTokenAfterSell: false, maxExecutions: null, cumulativeLossLockPct: null,
+      burstCooldownInfo: { ...verdict.info, reason: verdict.reason },
+    };
+    this.logger.info(this._experimentId, 'BurstCooldown',
+      `${token.symbol || token.token.slice(0, 10)} 触发${strategy.name}(回放) | 波成员=${verdict.info.crewSize} 承接w1=${verdict.info.w1Bnb}B/w2=${verdict.info.w2Bnb}B | profitPercent=${factors.profitPercent?.toFixed(1)}%`);
+    return this._emitSellSignal(token, strategy, factors, nowTs, null);
   }
 
   /**

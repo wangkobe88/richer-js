@@ -59,6 +59,33 @@ const baseConfig = require('../../../config/default.json');
 // tick new Function。FIFO 1000 上限纯防呆（实际条目数=distinct(条件,键集)，极小）
 const _permBlockFnCache = new Map();
 
+/**
+ * live 成交行落库（链上事实优先——文件头注「记账异常不改变交易成功语义」）：trade.save()
+ * 失败只大声留痕并返回 null，**不抛**——调用方按成功收口，上层成功分支（卡账本/轮账本/
+ * markAsSold·markAsBought/setBuyState/清连败/清冷却）照常执行，绝不把已上链的成交判成失败。
+ * 可 grep 标签：[LIVE_TRADE_ROW_LOST]。行缺失的后果（须人工处置，引擎不自愈）：
+ *   buy  —— 重启恢复 _loadHoldingsLive 只重放 trades 行、不扫链上余额：缺行=该仓位重启后
+ *           不可见（_syncHoldings 也只对账账面持仓）→ 须对照 txHash 补 trades 行；
+ *   sell —— 重启后按账面仍持仓（对账见链上余额 0 跳过并告警）、盈亏统计缺此笔 → 须补 trades 行；
+ *   dust —— 粉尘清账行缺失=重启后该粉尘仓复活并再走一次粉尘清理 → 须补 trades 行。
+ * 模块级声明=兼容现有 prototype._executeSellLive.call(fakeThis) 单测无需补桩。
+ */
+async function _liveSaveTradeRow(self, trade, direction, signal, txHash) {
+  try {
+    return await trade.save();
+  } catch (e) {
+    const consequence = direction === 'buy'
+      ? '⚠需人工核对：买入行缺失=重启恢复看不到该仓位（_loadHoldingsLive 只重放 trades 行，不扫链上余额），请对照 txHash 补 trades 行'
+      : (direction === 'dust'
+        ? '⚠需人工核对：粉尘清账行缺失=重启后该粉尘仓会复活并再走一次粉尘清理，请补 trades 行'
+        : '⚠需人工核对：卖出行缺失=重启恢复会按账面仍持仓（对账见链上余额 0 跳过并告警）、盈亏统计缺此笔，请对照 txHash 补 trades 行');
+    self.logger.error(self._experimentId, '_liveTradeRow',
+      `📛 [LIVE_TRADE_ROW_LOST][${direction}] 链上已成交但 trade 行落库失败（交易按成功收口，不回滚不重发）`
+      + ` | ${signal?.symbol || ''} ${signal?.tokenAddress || ''} tx=${txHash || '-'} | 异常: ${e?.message} | ${consequence}`);
+    return null;
+  }
+}
+
 class FourMemeWssTradingEngine extends AbstractTradingEngine {
   /**
    * @param {Object} engineConfig
@@ -999,6 +1026,30 @@ class FourMemeWssTradingEngine extends AbstractTradingEngine {
       }, 1000);
     }
 
+    // 6.9 T189 burst 承接冷盘两批卖出（2026-11-19 立法，四窗 98 票对拍 Δ+0.57）：
+    //     burst 触发买入成交后观测「承接」=非 burst 成员钱包的买额——批1（15s 承接
+    //     <0.1B）立即 bypass 全清；批2（15~30s 段承接 <0.05B ∧ 枯竭确认/段末兜底）
+    //     补卖；30s 承接在场解除。与 stallClose 互补（管「有成交但无新钱包承接」，
+    //     577c/583a 死时全是卖单 tick=stallClose 盲区）。段在场即启用（{}=全默认）；
+    //     不配段=机制关闭零变化。详见 core/burst-cooldown-exit.js 头注。
+    //     ★必须在下方 T189 interval 守卫（if (this._burstCooldown)）之前赋值——0c748efd
+    //     误删本段后 this._burstCooldown 恒 undefined，interval 挂不上（2026-12-04 补回）
+    const _bcCfg = this._strategyDefinition ? this._strategyDefinition.burstCooldown : undefined;
+    this._burstCooldown = _bcCfg ? {
+      check1Sec: Number.isFinite(Number(_bcCfg.check1Sec)) ? Number(_bcCfg.check1Sec) : BURST_COOLDOWN_DEFAULTS.check1Sec,
+      check1MinAbsorbBnb: Number.isFinite(Number(_bcCfg.check1MinAbsorbBnb)) ? Number(_bcCfg.check1MinAbsorbBnb) : BURST_COOLDOWN_DEFAULTS.check1MinAbsorbBnb,
+      check2ConfirmSec: Number.isFinite(Number(_bcCfg.check2ConfirmSec)) ? Number(_bcCfg.check2ConfirmSec) : BURST_COOLDOWN_DEFAULTS.check2ConfirmSec,
+      check2Sec: Number.isFinite(Number(_bcCfg.check2Sec)) ? Number(_bcCfg.check2Sec) : BURST_COOLDOWN_DEFAULTS.check2Sec,
+      check2MinAbsorbBnb: Number.isFinite(Number(_bcCfg.check2MinAbsorbBnb)) ? Number(_bcCfg.check2MinAbsorbBnb) : BURST_COOLDOWN_DEFAULTS.check2MinAbsorbBnb,
+    } : null;
+    if (this._burstCooldown) {
+      this._factorAggregator.setBurstCrewRingEnabled(true);
+      this.logger.info(this._experimentId, 'FourMemeWssTradingEngine',
+        `🛡️ burst承接冷盘已启用 | 批1:${this._burstCooldown.check1Sec}s承接<${this._burstCooldown.check1MinAbsorbBnb}B 立即清仓` +
+        `｜批2:${this._burstCooldown.check1Sec}~${this._burstCooldown.check2Sec}s承接<${this._burstCooldown.check2MinAbsorbBnb}B` +
+        `（枯竭${this._burstCooldown.check2ConfirmSec}s确认+段末兜底）｜承接=非波成员钱包买额（ring 回溯视图）`);
+    }
+
     // T189 burst 承接冷盘扫描：与 stallClose 同款 1s 墙钟定时器（承接观测期
     // （30s 内）盘面可能仍有卖单 tick 但引擎扫描点不依赖 tick 到达；30s 后解除）
     if (this._burstCooldown) {
@@ -1028,6 +1079,19 @@ class FourMemeWssTradingEngine extends AbstractTradingEngine {
         });
       }, this._gmgnEntryScanMs);
     }
+
+    // 7. live 执行层（FourMemeDirectTrader + 钱包），必须在重启恢复之前就绪
+    //    ★0c748efd 误删本调用（ec8ce382 只恢复了方法体没恢复调用点）→ this._trader 恒 null
+    //    → 每笔 _executeBuyLive 在链上余额检查处 TypeError；2026-12-04 补回
+    if (this._isLive) {
+      await this._initializeLiveTrader();
+    }
+
+    // 8. 重启恢复：重放 trades 重建 PortfolioManager 持仓 + 记录 FA 锚点
+    //    live：以链上余额为准对账（cash=链上 BNB 等值，持仓数量=balanceOf）
+    //    ★同上误删：重启后持仓全丢（死仓、卖腿永不评估）。必须在 7 之后——
+    //    _loadHoldingsLive → _reconcileLiveCash/_getOnChainTokenBalance 读 this._trader
+    await (this._isLive ? this._loadHoldingsLive() : this._loadHoldings());
 
     // 不阻塞：main.js 在 start() 返回后注册优雅退出；WSS 连接 + intervals 保活事件循环
     // 门链开关汇总行（2026-11-20 实盘恢复审计立；T202 起四门 enabled 归策略包
@@ -1880,7 +1944,7 @@ class FourMemeWssTradingEngine extends AbstractTradingEngine {
         this._restoreAnchors.delete(tokenAddress);
         this.logger.info(this._experimentId, 'FourMemeWssTradingEngine',
           `重启持仓锚点已落位 | ${token.symbol || tokenAddress} buyPriceUsd=${anchor.buyPriceUsd} ` +
-          `buyPriceBnb≈${state.currentPriceBnb.toExponential(4)}（BNB 锚点为重启后首价近似）`);
+          `buyPriceBnb≈${state.currentPriceBnb.toExponential(4)} 买入臂=${anchor.pointType || '无'}（BNB 锚点为重启后首价近似）`);
       }
     }
 
@@ -3055,9 +3119,15 @@ class FourMemeWssTradingEngine extends AbstractTradingEngine {
         // T240 做市专属卖腿：买入臂 pointType 写一次（买成交点；写失败/无类型 no-op）
         this._factorAggregator.markBoughtByPointType(token.token,
           signal?.metadata?.pointType?.type || null);
-        // T265 续二 低活跃度断流过滤门：锁存买入点位时刻（fire）前 30s 成交额（写一次）
+        // T265 续二 低活跃度断流过滤门：锁存买入点位时刻（fire）前 30s 成交额（写一次）。
+        // 首评=signal.timestamp（fire 时刻）；T203 续跑路径的 signal.timestamp 是**重试时刻**
+        // （_evaluateBuyPath 每次调用重建 signal）≠ 原 fire → 取 resume.signalRegisteredAt
+        // （原信号登记时刻，ABS __fpRetryTickInner 派发；与回测 BT 同款镜像）。缺省分支保持
+        // signal.timestamp——实时 fire≠成交（门链 10~17s），换成 Date.now() 会把窗口整体后移
         this._factorAggregator.markEntryActivity(token.token,
-          signal.timestamp instanceof Date ? signal.timestamp.getTime() : Date.now());
+          opts.resume && Number.isFinite(opts.resume.signalRegisteredAt)
+            ? opts.resume.signalRegisteredAt
+            : (signal.timestamp instanceof Date ? signal.timestamp.getTime() : Date.now()));
         // T268 疑似弱庄币：锁存买入成交信号 pointType 是否 suspected_weak_zhuang（写一次）
         this._factorAggregator.markEntryWeakZhuang(token.token,
           signal?.metadata?.pointType?.type === 'suspected_weak_zhuang');
@@ -4321,6 +4391,10 @@ class FourMemeWssTradingEngine extends AbstractTradingEngine {
         executedAt: new Date(),
         metadata: {
           ...metadata,
+          // T240 做市专属卖腿：买入臂 pointType 落 trade 行（与虚拟路径 _executeBuy 同款）——
+          // 重启恢复经 _loadHoldingsLive → _restoreLiveTokens → _restoreAnchors 回填
+          // boughtByPointType；缺此键=重启后 mmShapeBreak(T240)/mmStopLoss(T299) 永不触发
+          ...(signal?.metadata?.pointType?.type ? { pointType: signal.metadata.pointType.type } : {}),
           txHash: buyResult.transactionHash || buyResult.txHash || null,
           bnbUsd,
           amountInBnb: String(amountInBNB),
@@ -4329,7 +4403,7 @@ class FourMemeWssTradingEngine extends AbstractTradingEngine {
           method: buyResult.method || 'buyTokenAMAP',
         },
       });
-      const tradeId = await trade.save();
+      const tradeId = await _liveSaveTradeRow(this, trade, 'buy', signal, buyResult.transactionHash || buyResult.txHash || null);
 
       this.logger.info(this._experimentId, '_executeBuyLive',
         `✅ live 买入成交 | ${signal.symbol} tx=${trade.txHash} 得 ${actualTokenAmount} @ ${actualPriceUsd.toExponential(4)} USD`);
@@ -4532,7 +4606,7 @@ class FourMemeWssTradingEngine extends AbstractTradingEngine {
         method: sellResult.method || 'sellToken',
       },
     });
-    const tradeId = await trade.save();
+    const tradeId = await _liveSaveTradeRow(this, trade, 'sell', signal, sellResult.transactionHash || sellResult.txHash || null);
 
     this.logger.info(this._experimentId, '_executeSellLive',
       `✅ live 卖出成交 | ${signal.symbol} ${(sellPct * 100).toFixed(0)}%腿 tx=${trade.txHash} 得 ${bnbReceived} BNB @ ${actualPriceUsd.toExponential(4)} USD`);
@@ -4577,7 +4651,7 @@ class FourMemeWssTradingEngine extends AbstractTradingEngine {
         reason: `粉尘残仓清理：预期卖出所得 ${expectedNativeOut} BNB < 清理价值线 ${this._dustCloseValueBnb} BNB（不值 gas，就地清账）`,
       },
     });
-    const tradeId = await trade.save();
+    const tradeId = await _liveSaveTradeRow(this, trade, 'dust', signal, null);
 
     this.logger.warn(this._experimentId, '_executeSellLive',
       `🧹 粉尘残仓清理 | ${signal.symbol} 账面 ${ledgerQty.toString()} 预期所得 ${expectedNativeOut} BNB < ${this._dustCloseValueBnb}，不发链上卖单直接清仓 | ${signal.tokenAddress}`);
@@ -5427,7 +5501,11 @@ class FourMemeWssTradingEngine extends AbstractTradingEngine {
         if (trade.tradeDirection === 'buy' || trade.direction === 'buy') {
           tokenAmount = trade.outputAmount || 0;
           tokenPrice = trade.unitPrice || 0;
-          lastBuyByToken.set(trade.tokenAddress, { price: tokenPrice, time: trade.createdAt });
+          lastBuyByToken.set(trade.tokenAddress, {
+            price: tokenPrice,
+            time: trade.createdAt,
+            pointType: trade.metadata?.pointType ?? null,
+          });
         } else {
           tokenAmount = trade.inputAmount || 0;
           tokenPrice = trade.unitPrice || 0;
@@ -5493,6 +5571,7 @@ class FourMemeWssTradingEngine extends AbstractTradingEngine {
             this._restoreAnchors.set(addrLower, {
               buyPriceUsd: lastBuy.price,
               buyTime: new Date(lastBuy.time).getTime(),
+              pointType: lastBuy.pointType ?? null,
             });
           }
         }
@@ -5534,7 +5613,8 @@ class FourMemeWssTradingEngine extends AbstractTradingEngine {
       if (isBuy) {
         entry.qty += qty;
         entry.costUsd += qty * price;
-        entry.lastBuy = { priceUsd: price, timeMs: new Date(trade.createdAt).getTime() };
+        // trade metadata 随 lastBuy 带下去（_restoreLiveTokens 读 lastBuy.metadata.pointType 回填买入臂）
+        entry.lastBuy = { priceUsd: price, timeMs: new Date(trade.createdAt).getTime(), metadata: trade.metadata || null };
       } else if (entry.qty > 0) {
         // 卖出按剩余比例摊减成本（与 PortfolioManager 卖出记账语义一致）
         const remainRatio = Math.max(0, (entry.qty - qty) / entry.qty);

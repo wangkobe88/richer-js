@@ -1769,8 +1769,9 @@ class AbstractTradingEngine extends ITradingEngine {
       this.logger.info(this._experimentId, 'FpRetry',
         `${(p.strategyName || tokenAddress.slice(0, 10))} FP 重评通过（第 ${rec.attempts.length} 次）→ 续跑门链`);
       // signalRegisteredAt（T265 续二）=原信号的登记时刻（两引擎各自的时钟）：续跑成交点的
-      // 「买入点位时刻」锚——回测续跑的 fireTs 是**重评 tick**，不带回去则实盘（signal.timestamp
-      // =原 fire）与回测的 entryActTotalBnb30s 窗口错位。实时引擎持原 signal 对象不消费该键
+      // 「买入点位时刻」锚。两引擎续跑都重建 signal（回测 fireTs=重评 tick；实时 _evaluateBuyPath
+      // 每次调用 signal.timestamp=new Date()=重试时刻），不带回去则 entryActTotalBnb30s 锁存到
+      // 重试时刻的 30s 窗（2026-12-04 修实时侧漏消费——此前注释称「实时持原 signal 对象不消费」不实）
       dispatchResume({ strategy, signalId: p.signalId, ...(gateLayerEval ? { gateLayer: gateLayerEval } : {}), signalRegisteredAt: p.registeredAt });
       return true;
     }
@@ -2713,7 +2714,13 @@ class AbstractTradingEngine extends ITradingEngine {
   }
 
   _factorSellFilterEvaluate(token, strategy, factors, nowTs) {
-    if (!this._factorSellFilterCfg) return { blocked: false, rule: null, info: null };
+    // 无配置早退只对**非检测腿**成立：检测腿（sellKind==='detection'）恒过通过门 weak_zhuang——
+    // 通过门是检测腿语义的一部分，不随 factorSellFilter 配置开关（judgeSellGateLayer 对
+    // 「无配置 + 检测腿」形状同样进决策核）。事故现场（2026-12-04）：web 创建页建的 live 实验
+    // 无 factorSellFilter 段 → 本早退把通过门一并短路 → 非弱庄票 +12% 持有 61s 被
+    // weakZhuangTime60（realHoldDuration >= 60 宽条件）全清。非检测腿保持逐键原形状、零日志。
+    const _detectionLeg = !!(strategy && strategy.sellKind === 'detection');
+    if (!this._factorSellFilterCfg && !_detectionLeg) return { blocked: false, rule: null, info: null };
     // SPT/SG1：卖出点位类型归类（同一份卖出评估时刻因子表）→ 类型 policy 进门层五门恒算
     // 决策（未激活的门算了只展示不拦）；有效激活表=this._sellPointTypeActiveById（实验级覆盖
     // ∪ 注册表缺省；裸对象调用时 undefined=注册表缺省）。strategy 腿对象原样透传（evaluate
@@ -2729,16 +2736,25 @@ class AbstractTradingEngine extends ITradingEngine {
     if (!this._factorSellFilterLogSeen) this._factorSellFilterLogSeen = new Map();
     if (this._factorSellFilterLogSeen.get(key) === res.rule) return res; // 持续拦截静默（日志+落行同 key 去重）
     this._factorSellFilterLogSeen.set(key, res.rule);
-    const i = res.info || {};
-    const recoveryLine = res.rule === 'recovery_hold'
-      ? `（T185 低位回涨=买点不卖：peak=${i.peakProfitPct}≥${i.recoveryMinPeakProfitPct} ∧ curVs=${i.currentVsLaunchPct}≤${i.recoveryMaxLaunchPct} ∧ chg5=${i.chg5Pct}>${i.recoveryMinChg5Pct}——放行=证据缺席/非低位/未回涨）`
-      : `${i.recoveryHoldEnabled ? ` [recoveryHold peak=${i.peakProfitPct} curVs=${i.currentVsLaunchPct} chg5=${i.chg5Pct} 未中]` : ''}` +
-        `（HOLD=famous ${i.maxSinceBuySec}s 内大买 ∧ 60s 卖出 <${i.sellReleaseBnb} ∧ pp≥${i.minProfitPct}${i.smartHoldEnabled ? ` ∨ 聪明钱 ${i.smartMaxSinceBuySec}s 内大买 ∧ 卖出 <${i.smartSellReleaseBnb}` : ''}——放行=出窗/撤退达线/跌破保护域）`;
-    this.logger.info(this._experimentId, 'SellEval',
-      `🛡 因子卖出过滤拦截（${res.rule}）| ${token?.symbol || String(token?.token || '').slice(0, 10)} 腿=${strategy?.name}` +
-      ` | pp=${i.profitPercent} sinceLastFamousBigBuySec=${i.sinceLastFamousBigBuySec} recentFamousSellBnb=${i.recentFamousSellBnb}` +
-      ` sinceLastSmartBigBuySec=${i.sinceLastSmartBigBuySec} recentSmartSellBnb=${i.recentSmartSellBnb}` +
-      `${recoveryLine}`);
+    const _wzRow = res.rule === 'weak_zhuang' && res.gateLayer && Array.isArray(res.gateLayer.rows)
+      ? res.gateLayer.rows.find((r) => r.id === 'weak_zhuang') : null;
+    if (_wzRow) {
+      // 通过门拦截行（无配置时 info=null，旧 info 形状面向过滤门判据值）：值列取门层通过门行
+      this.logger.info(this._experimentId, 'SellEval',
+        `🛡 弱庄检测腿未通过通过门（weak_zhuang）| ${token?.symbol || String(token?.token || '').slice(0, 10)} 腿=${strategy?.name}` +
+        ` | ${_wzRow.value}——未检出弱庄 / 已变热=拦截留痕持有`);
+    } else {
+      const i = res.info || {};
+      const recoveryLine = res.rule === 'recovery_hold'
+        ? `（T185 低位回涨=买点不卖：peak=${i.peakProfitPct}≥${i.recoveryMinPeakProfitPct} ∧ curVs=${i.currentVsLaunchPct}≤${i.recoveryMaxLaunchPct} ∧ chg5=${i.chg5Pct}>${i.recoveryMinChg5Pct}——放行=证据缺席/非低位/未回涨）`
+        : `${i.recoveryHoldEnabled ? ` [recoveryHold peak=${i.peakProfitPct} curVs=${i.currentVsLaunchPct} chg5=${i.chg5Pct} 未中]` : ''}` +
+          `（HOLD=famous ${i.maxSinceBuySec}s 内大买 ∧ 60s 卖出 <${i.sellReleaseBnb} ∧ pp≥${i.minProfitPct}${i.smartHoldEnabled ? ` ∨ 聪明钱 ${i.smartMaxSinceBuySec}s 内大买 ∧ 卖出 <${i.smartSellReleaseBnb}` : ''}——放行=出窗/撤退达线/跌破保护域）`;
+      this.logger.info(this._experimentId, 'SellEval',
+        `🛡 因子卖出过滤拦截（${res.rule}）| ${token?.symbol || String(token?.token || '').slice(0, 10)} 腿=${strategy?.name}` +
+        ` | pp=${i.profitPercent} sinceLastFamousBigBuySec=${i.sinceLastFamousBigBuySec} recentFamousSellBnb=${i.recentFamousSellBnb}` +
+        ` sinceLastSmartBigBuySec=${i.sinceLastSmartBigBuySec} recentSmartSellBnb=${i.recentSmartSellBnb}` +
+        `${recoveryLine}`);
+    }
     // 拦截留痕：落 SELL blocked 行（fire-and-forget——失败 warn 不阻塞卖评估路径）
     try {
       this._persistFactorSellFilterSignal(token, strategy, factors, res, nowTs)

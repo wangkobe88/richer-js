@@ -163,10 +163,11 @@ const SPLIT_BUY_MIN_N = 3;
 // （块窗键专为冷票设计），但 P17 prune 清 token state 后复流重注册把链清零——
 // 开盘 4 块 + 112min 静默 + 5 拉升块的票在引擎里只剩 5 块（blk5 null、tradedBlkCount=5）
 // 而 FA 重放应有 9 块 blk5=51.14。决策级影响：steady 腿 T249/T250 三门（bc<60 /
-// c5∈[0,40) / c5≥40∧bc≥60）在复流票上吃残缺链。模块级 Map 跨 prune 存活：
-// 链数组引用共享（push/splice 原地同步），计数在写点同步。
-const _tradedBlockChainsByToken = new Map();
-const _tradedBlockCountsByToken = new Map();
+// c5∈[0,40) / c5≥40∧bc≥60）在复流票上吃残缺链。
+// 实例级 Map（2026-12-04 由模块级迁入构造函数 this._tradedBlockChainsByToken /
+// this._tradedBlockCountsByToken）：模块级按 tokenAddress 键控=同进程第二个 FA 实例
+// 注册同票时拿到第一实例数组引用并共享计数（污染双实例对拍单测）；prune 只删 this._states
+// → 跨 prune 存活与单实例语义逐位不变。
 
 /**
  * T185 短窗价格动量（纯函数）：arr=[{ts,price}] 链序可靠价时序，返回末价相对
@@ -484,13 +485,11 @@ const LAUNCH_BUNDLE_WAVE_MIN_WALLETS = 5;
 // 注入所有 token）。★红线：观察版——任何交易策略 condition 不得引用 market* 键
 // （audit-strategy-factor-keys.js 对引用报错；null 过 ConditionEvaluator 恒 false 是二道保险）。
 // 模块级单例（跨 FA 实例共享，pruneStaleTokens 不清）。
-// ⚠写路径显式 opt-in：仅两引擎（Wss/Backtest）构 FA 后调 setMarketFeedEnabled(true)——web 侧
-//   裸 FA 实例不 feed → 读恒 null，零污染零误计；引擎 stop 关 feed 清单例（防同进程下一实验继承）。
-// 跨 prune 全史累计（2026-11-26 用户发现 캐시덕 0xe48e 案：冷寂重启票 30min prune 整删
-// state 后复流重建，totalBuyBnb 归零重计——buyVolumeBnb 只含重启后量、全史口径系统性
-// 低估；lifetime* 三键存本 Map，prune 不清、跨 state 生命；跨进程重启丢失=已知限制
-// （同 graduationProgress）。addr 小写；写点=processTick 计数段（与 totalBuyBnb 同位）。
-const _lifetimeVolumes = new Map(); // addr -> { buy: number, sell: number }
+// ⚠market* 截面写路径显式 opt-in：仅两引擎（Wss/Backtest）构 FA 后调 setMarketFeedEnabled(true)——
+//   web 侧裸 FA 实例不 feed → 读恒 null，零污染零误计；引擎 stop 关 feed 清单例（防同进程下一实验继承）。
+// （注：lifetime* 三键的跨 prune 全史累计 Map 原声明于此处，2026-12-04 迁入构造函数实例字段
+//   this._lifetimeVolumes，消除同进程双 FA 实例串扰；其写路径在 processTick 计数段无条件累计，
+//   不受 _marketFeedEnabled 门控，pruneStaleTokens 只删 this._states 故仍跨 prune 存活。）
 // 新钱包判定画像集（2026-11-26 用户裁定「无 GMGN 画像/胜率为 0 全部视为新钱包」）：
 // addr -> winrate（gmgn_wallet_profiles 30d 快照，引擎启动一次性注入）；
 // fresh = 集内无该地址 ∨ winrate===0。⚠注入必须在首 tick 之前（增量维护依赖归属不变，
@@ -712,6 +711,13 @@ class FourMemeFactorAggregator extends EventEmitter {
         this._maintainCls = config.maintainClassifierTracks !== false;
 
         this._states = new Map(); // tokenAddress → state
+        // 跨 prune 存活的实例级 Map（pruneStaleTokens 只删 this._states，单实例语义逐位不变；
+        // 2026-12-04 由模块级迁入实例，消除同进程双 FA 实例注册同票时的数组引用/计数串扰）：
+        // - _tradedBlockChainsByToken / _tradedBlockCountsByToken（T259b 块链/块数）
+        // - _lifetimeVolumes（2026-11-26 캐시덕 0xe48e 案：lifetime* 全史累计，addr -> { buy, sell }）
+        this._tradedBlockChainsByToken = new Map();
+        this._tradedBlockCountsByToken = new Map();
+        this._lifetimeVolumes = new Map();
 
         // flap 资金口径毕业阈值学习表（2026-10-24）：quoteToken(小写|null=BNB盘) → 毕业时刻
         // fundsBnb 快照，noteGraduation write-once 首次毕业定格（实测同 quote 恒值）。
@@ -766,16 +772,16 @@ class FourMemeFactorAggregator extends EventEmitter {
             state = this._createEmptyState(tokenAddress, info.createdAtMs || Date.now());
             this._states.set(tokenAddress, state);
         }
-        // T259b 复流重锚保留：prune 后重注册回填 T249 块链/块数（模块 Map 跨 prune
+        // T259b 复流重锚保留：prune 后重注册回填 T249 块链/块数（实例级 Map 跨 prune
         // 存活；首注时把 state 引用登记进 Map——此后 push/splice 原地同步）
         {
-            const saved = _tradedBlockChainsByToken.get(tokenAddress);
+            const saved = this._tradedBlockChainsByToken.get(tokenAddress);
             if (saved) {
                 state._tradedBlockPrices = saved;
-                state._tradedBlockCount = _tradedBlockCountsByToken.get(tokenAddress) || 0;
+                state._tradedBlockCount = this._tradedBlockCountsByToken.get(tokenAddress) || 0;
             } else {
-                _tradedBlockChainsByToken.set(tokenAddress, state._tradedBlockPrices);
-                _tradedBlockCountsByToken.set(tokenAddress, state._tradedBlockCount);
+                this._tradedBlockChainsByToken.set(tokenAddress, state._tradedBlockPrices);
+                this._tradedBlockCountsByToken.set(tokenAddress, state._tradedBlockCount);
             }
         }
         state.registered = true;
@@ -1527,11 +1533,11 @@ class FourMemeFactorAggregator extends EventEmitter {
         state.totalBuyBnb += isBuy ? bnbAmount : 0;
         state.totalSellBnb += isBuy ? 0 : bnbAmount;
         if (isBuy) state.totalBuyTokens += tokenAmount; else state.totalSellTokens += tokenAmount;
-        // 跨 prune 全史累计（lifetime* 键原料，2026-11-26 캐시덕 案——见模块级声明注释）
+        // 跨 prune 全史累计（lifetime* 键原料，2026-11-26 캐시덕 案——实例级 Map 跨 prune 存活）
         {
-            const lv = _lifetimeVolumes.get(state.tokenAddress) || { buy: 0, sell: 0 };
+            const lv = this._lifetimeVolumes.get(state.tokenAddress) || { buy: 0, sell: 0 };
             if (isBuy) lv.buy += bnbAmount; else lv.sell += bnbAmount;
-            _lifetimeVolumes.set(state.tokenAddress, lv);
+            this._lifetimeVolumes.set(state.tokenAddress, lv);
         }
         // ── T227d 任意买键推进（全量区写点——尘门豁免）：价格段 priceReliable 尘门
         //    （minPriceUpdateBnb 0.002）会把 famous 尘埃买整段滤掉（개구리씨 0xa38b 案
@@ -1741,7 +1747,7 @@ class FourMemeFactorAggregator extends EventEmitter {
                 } else {
                     blkChain.push({ blockNumber, ts, price: priceBnb });
                     state._tradedBlockCount++;
-                    _tradedBlockCountsByToken.set(tokenAddress, state._tradedBlockCount);
+                    this._tradedBlockCountsByToken.set(tokenAddress, state._tradedBlockCount);
                     if (blkChain.length > TRADED_BLOCK_PRUNE_AT) {
                         blkChain.splice(0, blkChain.length - TRADED_BLOCK_KEEP);
                     }
@@ -6606,12 +6612,12 @@ class FourMemeFactorAggregator extends EventEmitter {
             uniqueTraderCount: state.uniqueTraders.size,
             buyVolumeBnb: state.totalBuyBnb,
             // 跨 prune 全史累计三键（2026-11-26 캐시덕 0xe48e 案：冷寂重启票 prune 重建
-            // 后 buyVolumeBnb 只含重启后量，「生命周期结束」判据需要全史口径——存模块级
-            // _lifetimeVolumes，prune 不清；有证据零值语义（0=累计至今确为 0）
-            lifetimeBuyVolumeBnb: (_lifetimeVolumes.get(state.tokenAddress) || { buy: 0 }).buy,
-            lifetimeSellVolumeBnb: (_lifetimeVolumes.get(state.tokenAddress) || { sell: 0 }).sell,
+            // 后 buyVolumeBnb 只含重启后量，「生命周期结束」判据需要全史口径——存实例级
+            // this._lifetimeVolumes，prune 不清；有证据零值语义（0=累计至今确为 0）
+            lifetimeBuyVolumeBnb: (this._lifetimeVolumes.get(state.tokenAddress) || { buy: 0 }).buy,
+            lifetimeSellVolumeBnb: (this._lifetimeVolumes.get(state.tokenAddress) || { sell: 0 }).sell,
             lifetimeTradeVolumeBnb: (() => {
-                const lv = _lifetimeVolumes.get(state.tokenAddress);
+                const lv = this._lifetimeVolumes.get(state.tokenAddress);
                 return lv ? lv.buy + lv.sell : 0;
             })(),
             // 新钱包持仓占比（2026-11-26 用户裁定「无 GMGN 画像/胜率为 0 全部视为新钱包」

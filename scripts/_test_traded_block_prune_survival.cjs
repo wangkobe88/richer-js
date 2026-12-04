@@ -67,7 +67,7 @@ console.log('A. 事故现场反证（未修复形状=链清零）语义与修复
 
 console.log('B. 幂等 / 首注 / 同块更新语义');
 {
-    // 模块 Map 跨实例共享（设计语义）——用独立地址避免 A 段残留
+    // 实例级 Map（2026-12-04 由模块级迁入构造函数——双实例注册同票不再共享数组引用）
     const fa2 = new FA({}, { info() {}, warn() {}, error() {} });
     fa2.registerToken('0xtoken2', { createdAtMs: T0, totalSupply: 1e9, symbol: 'T2', creatorAddress: null });
     fa2.processTick(mkTick({ token_address: '0xtoken2', block_number: 100, timestamp: T0 + 1000, price_bnb: 1e-9 }));
@@ -82,12 +82,46 @@ console.log('B. 幂等 / 首注 / 同块更新语义');
 console.log('C. 源码口径');
 {
     const src = require('fs').readFileSync(path.join(ROOT, 'src', 'services', 'FourMemeFactorAggregator.js'), 'utf8');
-    check('C1 模块级 Map 在场（_tradedBlockChainsByToken/_tradedBlockCountsByToken）+ registerToken 回填 + 写点同步',
+    check('C1 实例级 Map 在场（this._tradedBlockChainsByToken/_tradedBlockCountsByToken，模块级声明零残留）+ registerToken 回填 + 写点同步',
         () => {
-            assert.ok(src.includes('const _tradedBlockChainsByToken = new Map();'));
-            assert.ok(src.includes('const _tradedBlockCountsByToken = new Map();'));
+            assert.ok(src.includes('this._tradedBlockChainsByToken = new Map();'));
+            assert.ok(src.includes('this._tradedBlockCountsByToken = new Map();'));
+            assert.ok(!src.includes('const _tradedBlockChainsByToken = new Map();'), '模块级声明回潮');
+            assert.ok(!src.includes('const _tradedBlockCountsByToken = new Map();'), '模块级声明回潮');
             assert.ok(src.includes('state._tradedBlockPrices = saved;'));
-            assert.ok(src.includes('_tradedBlockCountsByToken.set(tokenAddress, state._tradedBlockCount);'));
+            assert.ok(src.includes('this._tradedBlockCountsByToken.set(tokenAddress, state._tradedBlockCount);'));
+        });
+}
+
+console.log('D. ★双实例隔离（2026-12-04 事故现场反证：模块级 Map 按 tokenAddress 键控 → 第二实例拿到第一实例链数组引用）');
+{
+    const script = [
+        { block_number: 200, timestamp: T0 + 1000, price_bnb: 1e-9 },
+        { block_number: 201, timestamp: T0 + 2000, price_bnb: 1.5e-9 },
+        { block_number: 202, timestamp: T0 + 3000, price_bnb: 2e-9 },
+    ];
+    const mk = () => {
+        const fa = new FA({}, { info() {}, warn() {}, error() {} });
+        fa.registerToken('0xsame', { createdAtMs: T0, totalSupply: 1e9, symbol: 'S', creatorAddress: null });
+        for (const x of script) fa.processTick(mkTick({ token_address: '0xsame', ...x }));
+        return fa;
+    };
+    const a = mk();
+    const b = mk(); // 同进程第二实例、同票、同 tick 脚本（修复前：链数组被替换成 a 的引用）
+    const sa = a.getTokenState('0xsame');
+    const sb = b.getTokenState('0xsame');
+    check('D1 两实例块链是不同数组（不共享引用）',
+        () => assert.notStrictEqual(sa._tradedBlockPrices, sb._tradedBlockPrices));
+    check('D2 各自链长=块数=3（修复前 b._tradedBlockCount=0 而 a 链被两实例 tick 混推）',
+        () => assert.deepStrictEqual([sa._tradedBlockPrices.length, sa._tradedBlockCount, sb._tradedBlockPrices.length, sb._tradedBlockCount], [3, 3, 3, 3]));
+    check('D3 同刻因子快照两实例逐位相同（修复前 tradedBlkChg5Pct / tradedBlkCount 分叉）',
+        () => {
+            const fa1 = a.buildFactorMap('0xsame', T0 + 4000);
+            const fb1 = b.buildFactorMap('0xsame', T0 + 4000);
+            for (const k of ['tradedBlkCount', 'tradedBlkChg5Pct', 'tradedBlkChg10Pct', 'tradedBlkChg20Pct']) {
+                assert.strictEqual(JSON.stringify(fa1[k]), JSON.stringify(fb1[k]), k);
+            }
+            assert.strictEqual(fa1.tradedBlkCount, 3);
         });
 }
 
