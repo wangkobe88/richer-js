@@ -5058,3 +5058,55 @@ TPA 门分布：集合窗 assessed 523 / hit 484（全 low_score；ratio 臂 482
 *PT127 定稿*：`market_maker_rhythm_pit` 判据追加 `launchBundleClusterSharePct<=40 ∧ currentVsLaunchPct<=600`，砍掉块级上涨腿两键与 firstBlockBuyShare。集合回测（3aaf2dde）**102 票 +3.1051 B / 15.22% / 34.3%**（砍 15 票 −0.761 B，全部命中 lbc>40 或 curVs≥600，零误杀）；净额 +2.344 → +3.105（+0.761 B）。⚠样本=117 票、尾部桶（5/11 票）偏小，属样本内结论，未做留出验证。
 
 *单测*：`_test_point_type_router` H9 夹具补 `launchBundleClusterSharePct:20` + 两规则负例（lbc 41/null、curVs 601/null）；版本断言 PT126→PT127。全过 148/148。`_test_block_rise_leg` 两键保留（仍计算、仅判据不再引用）。
+
+---
+
+**T299 续二（PT128~PT133 做市买入判据逐刀收紧，2026-12-03 用户继续逐票订正 + 落定最终条件）**
+
+*来意*：PT127 两条规则（lbc≤40 + curVs≤600）落定后，用户在信号页继续逐票订正做市识别，指出三类仍漏进/误纳的面：①做市币不会太靠近发行价（curVs 下界）②做市=慢涨强做市（首块占比不能过高、捆绑密度要更严）③「代币很热额度大但捆绑交易缺失」的超活跃散户盘被误选进来。每刀都基于 fire 帧 trendFactors × 盈亏的桶分析边落边回测。
+
+*判据演进（均落在 `market_maker_rhythm_pit` 类型判据，逐版 bump POINT_TYPE_VERSION）*：
+- **PT128 curVs 加下限 ≥80**：做市商还没把价格做上去的坑是死坑（离发行价太近不做）——与 PT127 的 ≤600 构成价格带 [80,600]。
+- **PT129 慢涨强做市**：加 `firstBlockBuyShare < 0.25`（首块买入占比不能过高=不是「首块巨量买入」的迅速拉盘）+ `bundleBlockDensityPct` 50→55。
+- **PT130 块数下限 `tradedBlkCount >= 8`**（用户「下限定8，落进去」）：44 票内 <8 的 6 票 17% 胜率 −0.123 vs ≥16 的 23 票 48% 胜率 +0.666。
+- **PT131 块跨度 `minMaxBlockSpan >= 8`**（用户「破发后一秒爆拉砍掉」）：从最低价块到买点前最高价块的块跨度（含两端）；NIGGALON 一秒爆拉底峰相邻跨度 5、3 张输家全部跨度 ≤6 净额 −0.136，慢涨票跨度大；tradedBlkCount≥8 不变。
+- **PT132 捆绑 BNB 占比 `bundle2WalletBnbSharePct >= 60`**（用户「代币很热额度大但捆绑交易缺失→超活跃散户也会被选进来」）：同块 ≥2 钱包块的合计 BNB ÷ 买入块合计 BNB（BNB 加权，块数口径不分离）。初版线 63：35 票样本 <63 的 8 张全负 −0.645B、引擎实砍 11 张含 1 张边界赢家 0xf8f219cd → 用户裁定降到 60。
+- **PT133 庄无钱门 `(actTotalBnb >= 3.75 OR currentVsLaunchPct <= 100)`**（用户「弱庄/分仓太小/庄无钱」+「弱庄币+低价也可以」）：强庄（actTotalBnb≥3.75）随便买、弱庄只在低价（curVs∈[80,100]，因下界已 80）买——0x5cca 弱庄+低价 +0.422 豁免召回、0x578a/0x3f7e/0xaec0/0x0ec2 弱庄+高价四张全负 −0.261 砍掉；下界 3.75 卡在赢家 0x5867=3.88 之下防误砍。
+
+*最终判据（PT133）*：`tokenAgeSec>=3 ∧ (actTotalBnb>=3.75 ∨ curVs<=100) ∧ tradesPerSecSinceLaunch>=1.5 ∧ blockGapLe1Pct16>=85 ∧ bundleBlockDensityPct>=55 ∧ firstBlockBuyShare<0.25 ∧ tradedBlkCount>=8 ∧ minMaxBlockSpan>=8 ∧ bundle2WalletBnbSharePct>=60 ∧ launchBundleClusterSharePct<=40 ∧ curVs∈[80,600]`（policy 不变：factorCheckArms skip / actFront pass / cheatCheck skip / buyPoint stuffingOnly）。
+
+*新 FA 键（三个）*：`tradedBlkCount`=全史有交易块数；`minMaxBlockSpan`=有交易块链里「最低价块↔最高价块」块跨度（含两端）；`bundle2WalletBnbSharePct`=同块≥2钱包块的合计 BNB÷买入块合计 BNB（与 bundleBlockDensityPct 同块闭合路径，0.01 尘门）。
+
+*单测*：`_test_point_type_router` H9 MM 夹具同步补各新键；`_test_fourmeme_fa_factors` 登记三新键；`_test_bundle_block_density`/`_test_block_rise_leg` 补 minMaxBlockSpan/tradedBlkCount；版本断言 PT127→PT133（跨 PT128~PT133）。全过。
+
+*余留*：三窗全量回测 + 做市卖出侧优化（下一步，见 T299 续三）。
+
+---
+
+**T299 续三（SPT3 做市币止损卖出体系 + mmStopLoss 卖腿，2026-12-04 用户「给做市商币单独卖出 point Type」）**
+
+*来意*：做市币买入判据（PT128~PT133）落定后看卖出侧——做市票的 −20% 止损信号被卖出过滤门（famous/聪明钱/机器在场）挡住卖不掉。用户裁定「给做市商币一个新的卖出 point Type（直接基于买入 point Type 就可以），然后例如 famous 入场之类的过滤门就不要阻挡了」。
+
+*SPT3 四修（判据演进）*：
+1. **SPT3 初版**：做市币首档，famous/聪明钱/机器在场门全部跳过（skip）。引擎 A/B **−1.28B 负**——这三个在场门其实在**保护赢家**（做市票涨势中 famous/聪明钱在场，跳过=把赢家也卖了）。用户「就是应该『只在亏损时跳过』」。
+2. **SPT3 续**：改名 `market_maker_loss`「只把输家划分进来」。初判据 `profitPercent < 0`（浮亏即卖）引擎 A/B **−0.13B 负**——「pp<0」分不开「回调中的赢家」和「真输家」。用户「不能 pp<0 就卖，所谓输家也不是这么简单判断的」。
+3. **SPT3 续二**：改用回撤深度 `drawdown ≤ -50`。用户「回撤深度参数…合理区间 30%~40%」「还是要基于数据看的」→ 随即「等一下，这里的回撤深度，不如改为亏损比例」——回撤深度被否，改亏损比例。
+4. **SPT3 续三（定稿）**：`profitPercent <= -25`。用户「后期快要出内盘往往还有一波回撤，其实这个快卖策略，只是针对止损罢了」+「亏损比例阈值 ≤-25，适当 debounce，本策略不完全针对这一批数据」（阈值扫描峰值在 ≤-20，用户取更稳健的 −25）。浅亏/洗盘 <25% 不卖，走市值档照常护盘。
+
+*机制（两条通道，判据同款）*：
+- **卖出点位类型 `market_maker_loss`（SELL_POINT_TYPE_VERSION SPT3）**：排在市值五档**首位**（阶梯首匹配优先认领）。判据 `boughtByPointType == 'market_maker_rhythm_pit' AND profitPercent <= -25`；policy=`{famousHold:'skip', smartHold:'skip', machineHold:'skip'}`——亏过 25% 大概率做市者已跑，大户在场门不拦（三个在场门仍保护其它卖出信号）。`boughtByPointType`=FA 写一次键（买入成交点 `markBoughtByPointType` 按信号点类型锁存、首买定终身，复用既有键），卖腿条件引用它不影响其它策略（用户「可以把买入 point Type 放入到因子条件中，这样不会影响到其它策略」）。
+- **卖出腿 `mmStopLoss`（T299 续，追加卖腿数组末位，位置 id sell_17_1）**：同判据、`cards:'all'` 全清（用户「条件满足全清没有问题」）、priority 1、冷却 10s、确认窗 `sellDebounce` 2500ms·≥3tick·上限 60s（用户「如果定 ≤−20 的话，那我认为是要确认窗的…误伤代价偏大…适当 debounce」）。null 语义：boughtByPointType 非做市 / profitPercent null → 恒 false 不触发 fail-closed。
+- **配套**：T246 做市形态失去豁免（famous/smart 不拦）的签名从触发腿 condition 迁移到 `boughtByPointType == 'market_maker_rhythm_pit'`（与 SPT3 判据同源，判据形状 gap64<75 ∨ idle≥55 保持原样）。
+
+*主包版本*：trading-standard-v1 → **v99**（182 `--commit`，deploy dry-run 校验通过）。
+
+*验证（三窗全量回测，v99 + 做市臂激活；用户「不用对比基线，只跑最新的策略就好了」= 本轮为最新策略单臂，无同窗基线 A/B）*：
+- w1003 **147 票 / 胜率 57.1% / +8.8779 B / +26.42%**；
+- w1019 **94 票 / 54.3% / +4.3050 B / +18.72%**；
+- w1102 **93 票 / 55.9% / +3.4912 B / +15.18%**；
+- 合计 **334 票 / +16.6741 B**。
+- 完整性：w1019/w1102 三条全 0；w1003 有 29 条 `[ERROR]` = `strategy_signals.token_symbol varchar(100)` 溢出（37 个 zalgo/unicode 乱码 symbol 票的 BUY 信号行插入被拒丢弃，全部 status=monitoring 从未买入、0 成交，**盈亏不受影响**）——既有 schema 问题，待后续加宽 token_symbol 列或写入侧截断。
+
+*单测*：`_test_sell_point_type_router`（SPT3 首位排位 + market_maker_loss 判据 + policy skip）、`_test_sell_debounce_leg_config`（18 腿 + mmStopLoss 确认窗三键）、`_test_sell_gate_layer`、`_test_signals_leg_lookup`、`_test_point_type_router`（版本断言 PT133）、`_test_fourmeme_fa_factors`（boughtByPointType 键）。
+
+*余留*：① 本轮三窗回测跑在含 `pump_arm_hold` 门的 SG6 代码上——并行会话已另行提交「删除泵失衡臂整族」（commit 02d22205，SELL_GATE_LAYER_VERSION SG6→SG7、删泵失衡臂门 + T113 自入场累计净买三键 sinceEntryNetBuyRatio 族），若采用需对三窗重跑；② `token_symbol` 列加宽待裁定。
