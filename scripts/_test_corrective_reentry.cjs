@@ -3,14 +3,14 @@
  * 纠正过错式买入两臂单测——零 DB 零网络。
  *   2026-12-02 用户「如果是因为止损卖出，那么就因为涨势恢复买入，如果是因为断流卖出，那么就因为交易流恢复买入」：
  *   注册表新类型 downtrend_recovery_reentry（下跌止损后·涨势恢复回补）+ stall_recovery_reentry（断流后·交易流恢复回补），
- *   初版 active:false（PT117）→ 续四落定开启 active:true（PT124）；主包 P22/P23（buyPhase:'repeat'、maxExecutions:1、绑定本类型）。
+ *   初版 active:false（PT117）→ 续四落定开启 active:true（PT124）→ 臂1 下线 active:false（PT135，臂2 不动）；主包 P22/P23（buyPhase:'repeat'、maxExecutions:1、绑定本类型）。
  *   配套 FA 两键：lastExitKind（最近一次策略卖出腿 kind，覆盖写）/ rebought（已回补标志，写一次=跨腿每票补一次去重）。
  *
  * 覆盖：
  *   A. classifyExitKind 纯函数（stall/downtrend/weak_zhuang/other 签名真值表 + AST 腿 conditionText 形状 + 无 condition 引擎级 → other）
  *   B. markLastExitKind 锁存（覆盖写 / 白名单 kind / 非白名单 no-op / 发射键 / null 语义）
  *   C. markRebought 锁存（写一次 / 发射键 / null 语义）
- *   D. 注册表两类型逐字锁（判据 / policy / active:false / 排位前两位）
+ *   D. 注册表两类型逐字锁（判据 / policy / active:downtrend=false·stall=true / 排位前两位）
  *   E. 主包 P22/P23 腿形状锁 + validatePack + 腿绑定断言 + 腿条件=类型判据加严版 + 票龄双边
  *   F. ★FA preFilter 区间并集不变（两回补腿 age [15s,1200s] 在首买并集内，加腿不改变并集）
  *   G. 未知因子三防线（lastExitKind/rebought 在 FA 键集；反证=未知键被拦）
@@ -180,15 +180,20 @@ console.log('D. 注册表两类型逐字锁');
 {
     const d = R.POINT_TYPES.find((t) => t.id === DOWN);
     const s = R.POINT_TYPES.find((t) => t.id === STALL);
-    check('D1 两类型在场、active:true、排位前两位（downtrend[0] / stall[1]）',
+    check('D1 两类型在场、排位前两位（downtrend[0] / stall[1]）；active：downtrend=false（PT135 下线）/ stall=true',
         () => {
             assert.ok(d && s);
-            assert.strictEqual(d.active, true);
-            assert.strictEqual(s.active, true);
+            // ★PT135（2026-12-05 用户裁定「把 downtrend_recovery_reentry 下掉」）：臂1 下线、臂2 不动。
+            // 事故现场：PT124 的立版依据按「首买信号类型」归类整张票净额——回补轮盈亏记到首买类型头上；
+            // 独立买卖轮口径重算三窗 33 轮 / 胜率 33% / 中位 −6.4% / −0.1163B，三窗算术与复利全负。
+            assert.strictEqual(d.active, false, 'PT135：downtrend_recovery_reentry 须 active:false');
+            assert.strictEqual(s.active, true, 'PT135：stall_recovery_reentry 不动，仍 active:true');
+            assert.strictEqual(R.effectivePointTypeActive(null)[DOWN], false, '缺省有效激活表：臂1 未激活');
+            assert.strictEqual(R.effectivePointTypeActive(null)[STALL], true, '缺省有效激活表：臂2 仍激活');
             assert.strictEqual(R.POINT_TYPES[0].id, DOWN);
             assert.strictEqual(R.POINT_TYPES[1].id, STALL);
-            // 版本锁随注册表 bump 同步（2026-12-04：PT125→PT133，PT126~PT133=做市买入规则逐刀）
-            assert.strictEqual(R.POINT_TYPE_VERSION, 'PT134');
+            // 版本锁随注册表 bump 同步（2026-12-05：PT134→PT135，臂1 下线）
+            assert.strictEqual(R.POINT_TYPE_VERSION, 'PT135');
         });
     check('D2 判据 / policy 逐字',
         () => {
@@ -197,10 +202,20 @@ console.log('D. 注册表两类型逐字锁');
             assert.deepStrictEqual(d.policy, POLICY);
             assert.deepStrictEqual(s.policy, POLICY);
         });
-    check('D3 缺省激活表：两类型已激活（active:true 落定开启）',
+    check('D3 缺省激活表：臂1 downtrend 未激活（PT135 下线）/ 臂2 stall 仍激活；显式覆盖可单开臂1（定义保留）',
         () => {
-            assert.strictEqual(R.effectivePointTypeActive(null)[DOWN], true);
+            assert.strictEqual(R.effectivePointTypeActive(null)[DOWN], false);
             assert.strictEqual(R.effectivePointTypeActive(null)[STALL], true);
+            // 定义保留：实验级显式启用仍可分类命中（判据/锁存链未被拆除）。
+            // 夹具逐条对齐 d.condition：买过 ∧ 上次离场=下跌止损 ∧ 腿龄 20s ∧ 幅度 8% ∧ 集中度/块窗在线内 ∧ 离场 60s ∧ curVs 80
+            const DOWN_SHAPE = { boughtByPointType: 'steady_trend_climb', lastExitKind: 'downtrend', riseLegSec: 20, chg5Pct: 1, chg10Pct: 1, chg30Pct: 1, surgeStartSec: 20, riseLegAmplPct: 8, riseConcentrationPct: 40, tradedBlkConcPct: 30, tradedBlkChg5Pct: 10, secSinceLastExit: 60, currentVsLaunchPct: 80 };
+            // 入参=resolvePointTypeOverride 产物（扁平表 {类型id:布尔}），与引擎 _resolveStrategyPack 同款——
+            // 直接传原始 config 形状 {active:{…}} 查不到键会静默回落注册表缺省（本断言首版即踩此坑）
+            const on = R.effectivePointTypeActive(R.resolvePointTypeOverride({ active: { [DOWN]: true } }));
+            assert.strictEqual(on[DOWN], true);
+            assert.strictEqual(on[STALL], true, '显式启用臂1 不影响臂2（未列类型保持注册表缺省）');
+            assert.strictEqual(R.classifyPointType(DOWN_SHAPE, on).type, DOWN, '显式启用后下跌止损回补形状归本类型');
+            assert.notStrictEqual(R.classifyPointType(DOWN_SHAPE, R.effectivePointTypeActive(null)).type, DOWN, '缺省（下线）同一形状不归本类型——PT124 时归本类型，改回 active:true 即复现');
         });
 }
 
