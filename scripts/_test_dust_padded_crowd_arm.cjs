@@ -222,14 +222,14 @@ console.log('C. 激活范围（T293 同款显式激活臂：policy factorCheckAr
 
     const R = require(path.join(ROOT, 'src', 'market-analysis', 'point-type-router.js'));
     const pts = R.POINT_TYPES;
-    check('C5a ★用户裁定防线：dust_padded_crowd 仅 steady_trend_climb / suspected_weak_zhuang 激活，其它类型（含 unfired）激活集零命中；激活方恰为这两个',
+    check('C5a ★用户裁定防线：dust_padded_crowd 仅 steady 家族（steady_trend_climb / suspected_weak_zhuang / smart_money_trend_climb〔T305 起 steady 子集类型〕）激活，其它类型（含 unfired）激活集零命中；激活方恰为这三个',
         () => {
             const act = pts.filter((t) => ((t.policy || {}).factorCheckArmActivate || []).includes('dust_padded_crowd')).map((t) => t.id).sort();
-            assert.deepStrictEqual(act, ['steady_trend_climb', 'suspected_weak_zhuang']);
+            assert.deepStrictEqual(act, ['smart_money_trend_climb', 'steady_trend_climb', 'suspected_weak_zhuang']);
             for (const pt of pts) {
                 if (!pt || !pt.policy) continue;
                 const a = pt.policy.factorCheckArmActivate || [];
-                if (pt.id === 'steady_trend_climb' || pt.id === 'suspected_weak_zhuang') assert.ok(a.includes('dust_padded_crowd'), `${pt.id} 必须激活`);
+                if (pt.id === 'smart_money_trend_climb' || pt.id === 'steady_trend_climb' || pt.id === 'suspected_weak_zhuang') assert.ok(a.includes('dust_padded_crowd'), `${pt.id} 必须激活`);
                 else assert.ok(!a.includes('dust_padded_crowd'), `类型 ${pt.id} 激活了 dust_padded_crowd`);
             }
         });
@@ -335,9 +335,9 @@ console.log('D. 版本 / 常量对锁 / 源码口径 / 镜像 / 接线');
             for (const id of Object.keys(FP.GATE_ARM_CODES)) assert.ok(FP.factorGateCategory(id), `门 ${id} 无类别`);
         });
     const srcRouter = fs.readFileSync(path.join(ROOT, 'src', 'market-analysis', 'point-type-router.js'), 'utf8');
-    check('D4 注册表版本（T304 起钉 PT137；本臂落地时 PT115）+ 版本注记含 T294 + 本臂码恰出现 2 次（steady + 弱庄）',
+    check('D4 注册表版本（T305 起钉 PT138〔T304 PT137〕；本臂落地时 PT115）+ 版本注记含 T294 + 本臂码恰出现 2 次（steady + 弱庄）',
         () => {
-            assert.strictEqual(require(path.join(ROOT, 'src', 'market-analysis', 'point-type-router.js')).POINT_TYPE_VERSION, 'PT137');
+            assert.strictEqual(require(path.join(ROOT, 'src', 'market-analysis', 'point-type-router.js')).POINT_TYPE_VERSION, 'PT138');
             assert.ok(srcRouter.includes('// PT115=T294'));
             assert.strictEqual((srcRouter.match(/'dust_padded_crowd'/g) || []).length, 2);
         });

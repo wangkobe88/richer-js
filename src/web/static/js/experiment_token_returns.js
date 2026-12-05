@@ -50,6 +50,8 @@ const POINT_TYPE_SHORT = {
   steady_trend_climb:       '持续趋势',
   // T268 疑似弱庄币类型立版时漏补短名（对锁单测存量失败，T272 顺手补齐）
   suspected_weak_zhuang:    '弱庄',
+  // T305 聪明钱已买入的持续上涨（steady 子集类型：steady 判据全文 ∧ 聪明钱买过，排 steady 前优先认领；2026-12-05）
+  smart_money_trend_climb:  '聪明钱',
   slow_develop_early:       '缓慢发育',
   market_maker_rhythm_pit:  '做市节奏',
   // T244 活跃度三类型（2026-11-26；注册表每个类型都要有短名——本表与注册表对锁）

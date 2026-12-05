@@ -218,12 +218,12 @@ console.log('C. 激活范围（wash 同款显式激活臂：policy factorCheckAr
 
     const R = require(path.join(ROOT, 'src', 'market-analysis', 'point-type-router.js'));
     const pts = R.POINT_TYPES;
-    check('C5a ★用户裁定防线：tiny_buy_crowd 仅 steady_trend_climb / suspected_weak_zhuang 激活，其它类型（含 unfired——其唯一命中是一张赢家）激活集零命中',
+    check('C5a ★用户裁定防线：tiny_buy_crowd 仅 steady 家族（steady_trend_climb / suspected_weak_zhuang / smart_money_trend_climb〔T305 起 steady 子集类型〕）激活，其它类型（含 unfired——其唯一命中是一张赢家）激活集零命中',
         () => {
             for (const pt of pts) {
                 if (!pt || !pt.policy) continue;
                 const act = pt.policy.factorCheckArmActivate || [];
-                if (pt.id === 'steady_trend_climb' || pt.id === 'suspected_weak_zhuang') assert.ok(act.includes('tiny_buy_crowd'), `${pt.id} 必须激活`);
+                if (pt.id === 'smart_money_trend_climb' || pt.id === 'steady_trend_climb' || pt.id === 'suspected_weak_zhuang') assert.ok(act.includes('tiny_buy_crowd'), `${pt.id} 必须激活`);
                 else assert.ok(!act.includes('tiny_buy_crowd'), `类型 ${pt.id} 激活了 tiny_buy_crowd`);
             }
         });
@@ -293,7 +293,7 @@ console.log('D. 版本 / 常量 / 快照透传 / 源码口径 / 对锁');
     const srcRouter = fs.readFileSync(path.join(ROOT, 'src', 'market-analysis', 'point-type-router.js'), 'utf8');
     check('D7 注册表版本 PT115 + 版本注记含 T293 + 两臂码各恰出现 2 次（steady + 弱庄）',
         () => {
-            assert.strictEqual(require(path.join(ROOT, 'src', 'market-analysis', 'point-type-router.js')).POINT_TYPE_VERSION, 'PT137');
+            assert.strictEqual(require(path.join(ROOT, 'src', 'market-analysis', 'point-type-router.js')).POINT_TYPE_VERSION, 'PT138');
             assert.ok(srcRouter.includes('// PT114=T293'));
             assert.strictEqual((srcRouter.match(/'tiny_buy_crowd'/g) || []).length, 2);
         });

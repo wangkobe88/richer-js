@@ -97,12 +97,12 @@ console.log('C. 激活范围（wash 同款显式激活臂：allow 才拦）');
     const reg = R.getPointTypeRegistry ? R.getPointTypeRegistry() : (R.POINT_TYPES || R.registry || null);
     if (reg && typeof reg === 'object') {
         const pts = Array.isArray(reg) ? reg : Object.values(reg);
-        check('C5a 用户裁定：late_reheat 仅 steady_trend_climb/suspected_weak_zhuang 激活，其它类型激活集零命中',
+        check('C5a 用户裁定：late_reheat 仅 steady 家族（steady_trend_climb/suspected_weak_zhuang/smart_money_trend_climb〔T305 起 steady 子集类型〕）激活，其它类型激活集零命中',
             () => {
                 for (const pt of pts) {
                     if (!pt || !pt.policy) continue;
                     const act = pt.policy.factorCheckArmActivate || [];
-                    if (pt.id === 'steady_trend_climb' || pt.id === 'suspected_weak_zhuang') {
+                    if (pt.id === 'smart_money_trend_climb' || pt.id === 'steady_trend_climb' || pt.id === 'suspected_weak_zhuang') {
                         assert.ok(act.includes('late_reheat'), 'steady/弱庄 必须激活');
                     } else {
                         assert.ok(!act.includes('late_reheat'), `类型 ${pt.id} 激活了 late_reheat（用户裁定禁止）`);

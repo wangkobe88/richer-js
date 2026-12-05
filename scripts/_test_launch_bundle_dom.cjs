@@ -68,12 +68,12 @@ console.log('C. 激活范围 + 门行');
             [false, 'launch_bundle_dom', ['launch_bundle_dom'], true, true, true]));
     const R = require(path.join(ROOT, 'src', 'market-analysis', 'point-type-router.js'));
     const pts = R.POINT_TYPES;
-    check('C4 ★用户裁定防线：launch_bundle_dom 仅 steady / 弱庄 激活，其它类型零命中',
+    check('C4 ★用户裁定防线：launch_bundle_dom 仅 steady / 弱庄 / 聪明钱持续上涨（T305 起 steady 子集类型）激活，其它类型零命中',
         () => {
             for (const pt of pts) {
                 if (!pt || !pt.policy) continue;
                 const act = pt.policy.factorCheckArmActivate || [];
-                if (pt.id === 'steady_trend_climb' || pt.id === 'suspected_weak_zhuang') assert.ok(act.includes('launch_bundle_dom'), `${pt.id} 必须激活`);
+                if (pt.id === 'smart_money_trend_climb' || pt.id === 'steady_trend_climb' || pt.id === 'suspected_weak_zhuang') assert.ok(act.includes('launch_bundle_dom'), `${pt.id} 必须激活`);
                 else assert.ok(!act.includes('launch_bundle_dom'), `类型 ${pt.id} 激活了 launch_bundle_dom`);
             }
         });
@@ -116,9 +116,9 @@ console.log('D. 版本 / 源码口径 / 镜像');
         assert.ok(src.includes("launch_bundle_dom: 'organized'"));
     });
     const srcRouter = fs.readFileSync(path.join(ROOT, 'src', 'market-analysis', 'point-type-router.js'), 'utf8');
-    check('D3 注册表版本（T304 起钉 PT137；本臂落地时 PT116）+ 臂码各恰出现 2 次（steady + 弱庄）',
+    check('D3 注册表版本（T305 起钉 PT138〔T304 PT137〕；本臂落地时 PT116）+ 臂码各恰出现 2 次（steady + 弱庄）',
         () => {
-            assert.strictEqual(require(path.join(ROOT, 'src', 'market-analysis', 'point-type-router.js')).POINT_TYPE_VERSION, 'PT137');
+            assert.strictEqual(require(path.join(ROOT, 'src', 'market-analysis', 'point-type-router.js')).POINT_TYPE_VERSION, 'PT138');
             assert.strictEqual((srcRouter.match(/'launch_bundle_dom'/g) || []).length, 2);
         });
     const srcWeb = fs.readFileSync(path.join(ROOT, 'src', 'web', 'static', 'js', 'experiment_signals.js'), 'utf8');

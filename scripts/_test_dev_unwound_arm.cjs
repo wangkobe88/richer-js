@@ -231,8 +231,8 @@ console.log('C. ★不变式：新键不改任何既有键 + 读取点序无关'
 console.log('D. 臂判据真值表 armDevUnwound');
 {
     const arm = FP.armDevUnwound;
-    check('D1 常量 7.5；FP 版本 FP67；注册表版本 PT137', () => {
-        assert.strictEqual(FP.DEV_UNWOUND_MIN_SELFBUY_PCT, 7.5); assert.strictEqual(FP.FACTOR_PREBUY_VERSION, 'FP67'); assert.strictEqual(PTR.POINT_TYPE_VERSION, 'PT137');
+    check('D1 常量 7.5；FP 版本 FP67；注册表版本 PT138（本臂落地时 PT137）', () => {
+        assert.strictEqual(FP.DEV_UNWOUND_MIN_SELFBUY_PCT, 7.5); assert.strictEqual(FP.FACTOR_PREBUY_VERSION, 'FP67'); assert.strictEqual(PTR.POINT_TYPE_VERSION, 'PT138');
     });
     check('D2 自买恰线 7.5 ∧ 持仓 0.001 → hit（>=7.5 ∧ >0）', () => assert.deepStrictEqual(arm({ devSelfBuySupplyPct: 7.5, devHoldSupplyPct: 0.001 }), { hit: true, selfBuyPct: 7.5, holdPct: 0.001 }));
     check('D3 自买 7.49 ∧ 持仓 30 → 不命中（持仓单独不预测）', () => assert.strictEqual(arm({ devSelfBuySupplyPct: 7.49, devHoldSupplyPct: 30 }).hit, false));
@@ -299,9 +299,9 @@ console.log('E. 激活范围与门层');
     const viaReg = (policy, tf) => FP.evaluateFactorPreBuy(clean(), { ...engineOpts(policy), trendFactors: tf || HIT });
     const steady = PTR.POINT_TYPES.find((t) => t.id === 'steady_trend_climb').policy;
     const weak = PTR.POINT_TYPES.find((t) => t.id === 'suspected_weak_zhuang').policy;
-    check('E7 ★激活范围=恰 steady / 弱庄 两类型（注册表全类型防线）；两 policy 逐字相同；清单末位=dev_unwound', () => {
+    check('E7 ★激活范围=恰 steady / 弱庄 / 聪明钱持续上涨 三类型（注册表全类型防线；T305 起第三个=steady 子集类型，policy 同一份常量）；steady / 弱庄 两 policy 逐字相同；清单末位=dev_unwound', () => {
         const who = PTR.POINT_TYPES.filter((t) => t && t.policy && (t.policy.factorCheckArmActivate || []).includes('dev_unwound')).map((t) => t.id).sort();
-        assert.deepStrictEqual(who, ['steady_trend_climb', 'suspected_weak_zhuang']);
+        assert.deepStrictEqual(who, ['smart_money_trend_climb', 'steady_trend_climb', 'suspected_weak_zhuang']);
         assert.deepStrictEqual(weak, steady);
         assert.strictEqual(steady.factorCheckArmActivate[steady.factorCheckArmActivate.length - 1], 'dev_unwound');
         assert.strictEqual(steady.factorCheckArmActivate.length, 15);
@@ -316,7 +316,7 @@ console.log('E. 激活范围与门层');
         const r = viaReg({ ...steady, factorCheckArmExempt: ['dev_unwound'] });
         assert.deepStrictEqual([r.pass, ...triple(r, 'dev_unwound')], [true, true, false, false]);
     });
-    const others = PTR.POINT_TYPES.filter((t) => t && t.policy && t.id !== 'steady_trend_climb' && t.id !== 'suspected_weak_zhuang');
+    const others = PTR.POINT_TYPES.filter((t) => t && t.policy && t.id !== 'steady_trend_climb' && t.id !== 'suspected_weak_zhuang' && t.id !== 'smart_money_trend_climb');
     check('E11 其余类型逐个经真门层分派：同一帧一律放行且本臂不激活（含 unfired 叠加式 / 做市 / normal）', () => {
         for (const t of others) {
             const r = viaReg(t.policy);

@@ -5524,3 +5524,7 @@ A 挡 36 张（7 胜 6 毕业 −1.57 B，老 4 键那条的 24 张全留）；B
 5. 已知降级面：源实验通道（`backtest.sourceExperimentId`）存量 `experiment_tokens.raw_api_data` 无 `txHash` → 两规则在该通道恒不命中；进程重启 / prune 复流后创建交易不重放 → 自买键从 0 起。均为放行方向。
 
 *工件*（留库未删，删除由用户裁定）：验收实验行 `79ea5cc7` / `40bfbb01` / `63a487fe` / `c6a563f7`；182 `/home/ubuntu/scratch-t302/`：`gate304.sh`（闸门）、`deploy-check304.cjs`（部署内容断言）、`verify-deploy304.cjs`、`run304.sh`（串行跑批：闸门 → 起引擎 → 等完成 → 完整性三条）、`t304-compare.cjs`（两实验票级差集 + 新臂拒因）、`t304-devkeys.cjs`（dev 两键逐票重放归因）、`t304-token-trades.cjs`、`t304-cmp-*.json` / `t304-devkeys-*.json`、`t304-types-{base,new}.txt`；日志 `richer-js-t302/logs/t304-*.log`。坑：① `strategy_signals` 没有 `execution_status` 列（在 `metadata.execution_status` / `metadata.execution_reason`）、`trades` 的方向列是 `trade_direction`；② `experiments.id` 是 uuid，前缀查找用 `.gte/.lte` 区间（`.like` / `id::text` 都不行）；③ scratch 目录脚本 `require('dotenv')` 要写 `path.join(WT, 'node_modules/dotenv')`。
+
+## T305「聪明钱买过的持续上涨」独立点位类型 smart_money_trend_climb：持续趋势判据全文 ∧ 聪明钱买过，排疑似弱庄币之后 / 持续上涨之前，policy ≡ 持续趋势——纯观测拆分、买侧零行为变化（注册表 PT137 → PT138；2026-12-05 用户裁定「如果说有聪明钱的币还是效果明显高一截，那可以把聪明钱买过后形成上涨趋势，单独拎出来作为一个 point Type（持续上涨臂的判断条件，增加聪明钱买过作为条件就好），单独进行观测，其它再逐步找优化空间」；commit=本节所在提交）
+
+（占号——正文随 182 引擎验收〔三窗 mm-v102-t304 逐笔对账〕补齐；落地内容与数据见 `docs/当前最优买卖策略.md`「聪明钱买过的持续上涨」一节与注册表条目注释）
