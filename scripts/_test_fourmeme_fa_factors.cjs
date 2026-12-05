@@ -863,6 +863,9 @@ function scenarioFactorKeys(FA, baselineKeys) {
         // T299 续六 5 秒低点反弹幅度 %（2026-12-04 用户「止损的时候，价格已经回弹，并且是买入，这不行」）：
         // 详见 _test_rebound_from_low5s.cjs
         'reboundFromLow5sPct',
+        // T304 dev 筹码两键（2026-12-05 用户裁定「两处都落」：创建交易内 dev 自买 ÷ 总量〔单调累计〕/
+        // dev 钱包集合当前正净持仓 ÷ 总量〔随卖出下降〕）——详见 _test_dev_unwound_arm.cjs
+        'devSelfBuySupplyPct', 'devHoldSupplyPct',
     ];
     const added = [...keys].filter(k => !baselineKeys.has(k));
     // T71（2026-10-26）防复活反证：earlyTrades* 出生锚 90s 冻结窗十键整族已删

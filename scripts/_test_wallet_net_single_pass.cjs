@@ -91,6 +91,8 @@ console.log('A. 随机 400 组（四门组合 × 多形状 wallet map）：逐�
     const state = {
       _walletNetTokens: new Map(),
       _walletRoutedBuyBnb: new Map(),
+      // T304 起单趟段读 state._devWallets（dev 钱包集合；空集=本趟零累加——与无 dev 时逐位相同）
+      _devWallets: new Set(),
       creatorAddress: rnd() < 0.5 ? null : `0xw${Math.floor(rnd() * 8)}`,
     };
     const snipers = new Set();
@@ -119,7 +121,7 @@ console.log('A. 随机 400 组（四门组合 × 多形状 wallet map）：逐�
 console.log('B. 门矩阵（null 语义锁定）');
 {
   const mkState = () => {
-    const s = { _walletNetTokens: new Map([['a', 5], ['b', 3], ['c', -1], ['d', 0], ['e', 7.5]]), _walletRoutedBuyBnb: new Map([['a', 1]]), creatorAddress: null };
+    const s = { _walletNetTokens: new Map([['a', 5], ['b', 3], ['c', -1], ['d', 0], ['e', 7.5]]), _walletRoutedBuyBnb: new Map([['a', 1]]), _devWallets: new Set(), creatorAddress: null };
     return s;
   };
   check('B1 无名单 → gmgn 恒可算（旧「无 TPA → null」语义已随重构废止）/ sniper null',
@@ -131,7 +133,7 @@ console.log('B. 门矩阵（null 语义锁定）');
   const sn = new Set(['e']);
   check('B3 名单含非 creator 大户 → share=7.5/(7.5+5+3)×100（分母=top20 全体净和）',
     newSinglePass(s3, false, sn).sniperHolderShare, 7.5 / 15.5 * 100);
-  const s4 = { _walletNetTokens: new Map([['x', 2], ['y', 2]]), _walletRoutedBuyBnb: new Map(), creatorAddress: 'x' };
+  const s4 = { _walletNetTokens: new Map([['x', 2], ['y', 2]]), _walletRoutedBuyBnb: new Map(), _devWallets: new Set(), creatorAddress: 'x' };
   const sn2 = new Set(['x', 'y']);
   check('B4 creator 豁免（x 剔除）→ share=2/4*100',
     newSinglePass(s4, false, sn2).sniperHolderShare, 50);
@@ -139,7 +141,7 @@ console.log('B. 门矩阵（null 语义锁定）');
 
 console.log('C. >20 钱包 top20 截断 + top5 派生正确性（浮点陷阱专项）');
 {
-  const state = { _walletNetTokens: new Map(), _walletRoutedBuyBnb: new Map(), creatorAddress: null };
+  const state = { _walletNetTokens: new Map(), _walletRoutedBuyBnb: new Map(), _devWallets: new Set(), creatorAddress: null };
   const vals = [1e16, 1, 0.1, 3.3, 7, 1e-9, 5, 5, 5, 2.2, 9.9, 4, 8, 6, 0.5, 12, 11, 10, 0.3, 0.7, 13, 14];
   vals.forEach((v, i) => state._walletNetTokens.set(`w${i}`, v));
   const got = newSinglePass(state, false, null), want = refThreePass(state, false, null);

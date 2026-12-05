@@ -443,6 +443,10 @@ function buildFactorValuesForTimeSeries(factorResults) {
     // 条件串（阈值待票池分布裁定）；supply 缺失 → null；旧 FA 无键 → null 不掩盖
     top1HolderSupplyPct: factorResults.top1HolderSupplyPct ?? null,
     top2HolderSupplyPct: factorResults.top2HolderSupplyPct ?? null,
+    // T304 dev 筹码两键（创建交易内 dev 自买 ÷ 总量 / dev 钱包集合当前净持仓 ÷ 总量）——devHoldSupplyPct
+    // 不可离线重算（随 dev 卖出下降，读取点聚合），不落库即丢；随快照透传供 signals 页与判据复盘
+    devSelfBuySupplyPct: factorResults.devSelfBuySupplyPct ?? null,
+    devHoldSupplyPct: factorResults.devHoldSupplyPct ?? null,
     // 跟单簇名单是进程级静态 Set，名单缺失=null（fail-closed 语义随快照透传，不掩盖）
     maxCopyWalletHolderCircPct: factorResults.maxCopyWalletHolderCircPct ?? null,
     // 极著名钱包子集（2026-10-18 用户点名）：null=未启用（IS NULL 臂放行），随快照透传

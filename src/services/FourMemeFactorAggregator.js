@@ -816,6 +816,15 @@ class FourMemeFactorAggregator extends EventEmitter {
         if (info.name) state.name = info.name;
         if (info.symbol) state.symbol = info.symbol;
         if (info.creatorAddress) state.creatorAddress = info.creatorAddress;
+        // T304 dev 筹码两键原料（2026-12-05 用户裁定两处都落——持续上涨 / 弱庄显式激活臂 + 做市判据子句）：
+        // 创建交易哈希=dev 自买识别锚（write-once：首个非空值胜出——创建时刻不可变事实，重复注册幂等）；
+        // dev 钱包集合种子=creator（token_create 的 creator 字段）。创建交易内买入 tick 的钱包在
+        // _applyWalletAggregation 并入集合（真实 sender 的唯一汇合点）。缺键（旧行 / 源实验通道无
+        // txHash）→ 两键 devSelfBuySupplyPct 恒 0=规则不命中（fail-open 放行）。
+        if (typeof info.createTxHash === 'string' && info.createTxHash && !state.createTxHash) {
+            state.createTxHash = info.createTxHash;
+        }
+        if (info.creatorAddress) state._devWallets.add(String(info.creatorAddress).toLowerCase());
         if (info.platform) state.platform = info.platform; // 平台维度（flap/gang 资金口径毕业进度/阈值学习门用；write-once 语义，平台不变）
         // gang 毕业阈值 BNB 化（2026-10-27 gang 接入）：Created gradAmt 事件硬性携带
         //（WNB 盘=gradAmt/1e18 实测恒 15；非 WNB 盘 collector refPair/三级源换算一次，
@@ -2168,6 +2177,19 @@ class FourMemeFactorAggregator extends EventEmitter {
             this._bundleEvalBlock(state, blockNumber, e);
         }
 
+        // ── T304 dev 筹码两键·原料写点（直推 / defer 唯一汇合点：每 tick 钱包段恰一次）──
+        //    创建交易（tick.tx_hash === 创建 txHash）内的买入 = dev（创建者侧）自买：token 量累计进
+        //    _devSelfBuyTokens（devSelfBuySupplyPct 分子），钱包并入 _devWallets（devHoldSupplyPct
+        //    按钱包净持仓读取点聚合）。口径注记：经发币服务合约创建的票 creator 字段是合约地址，
+        //    真实 dev 钱包 = 该笔买入的 sender（tx.from）——走这里并入集合；尘 tick（< minTickBnb）
+        //    实时不喂、回放照喂（dev 自买量级远在尘线之上，两端一致）。prune 后复流重注册：
+        //    _devSelfBuyTokens 从 0 起（创建交易已过去不再有该 tx 的 tick）→ devSelfBuySupplyPct
+        //    恒 0 = 规则不命中（fail-open 方向；steady 买点前被 prune 的票=断流 30min，极罕见）。
+        if (isBuy && state.createTxHash && tick.tx_hash === state.createTxHash) {
+            state._devSelfBuyTokens += tokenAmount;
+            if (walletAddr) state._devWallets.add(String(walletAddr).toLowerCase());
+        }
+
         // ── T236 缓慢发育点位原料（2026-11-24 用户提案）：本函数是直推/defer 两路径
         //    唯一汇合点每行恰计一次。总笔数单调计数（序无关）；买环供捆绑平均交易额
         //    读点（wallet null 行不进环——捆绑并钱包是钱包维；环内行为「买行」全收，
@@ -3164,6 +3186,10 @@ class FourMemeFactorAggregator extends EventEmitter {
             name: null,
             symbol: null,
             creatorAddress: null,
+            // T304 dev 筹码两键原料：创建交易哈希 / 创建交易内 dev 自买 token 累计 / dev 钱包集合（小写）
+            createTxHash: null,
+            _devSelfBuyTokens: 0,
+            _devWallets: new Set(),
             platform: null,
             graduated: false,
             quoteToken: null,      // flap 非 BNB 计价盘 quote（write-once，tick 捕获）：PCS 二跳路由/毕业阈值学习键
@@ -5955,10 +5981,12 @@ class FourMemeFactorAggregator extends EventEmitter {
         // P 组口径：净持仓集中度（v<=0 跳过——净口径免疫拆单；wallet 口径 _walletNetTokens
         // ——trader 口径下 GMGN 盘全员合并成单一巨户，集中度虚高）
         const _top20 = [];
-        let _posTotal = 0, _gmgnPos = 0;
+        let _posTotal = 0, _gmgnPos = 0, _devHoldNet = 0; // T304：dev 钱包集合正净持仓合计（同循环累加，序无关）
+        const _hasDev = state._devWallets.size > 0;
         for (const [addr, v] of state._walletNetTokens) {
             if (v <= 0) continue;
             _posTotal += v;
+            if (_hasDev && state._devWallets.has(String(addr).toLowerCase())) _devHoldNet += v;
             if ((state._walletRoutedBuyBnb.get(addr) || 0) > 0) _gmgnPos += v;
             let i = _top20.length;
             while (i > 0 && _top20[i - 1][1] < v) i--;
@@ -6172,6 +6200,19 @@ class FourMemeFactorAggregator extends EventEmitter {
         // 恒 ≤100（正净钱包持仓源自池内买入，Σ正净 ⊆ 池累计流出 ≤ supply）
         const top1HolderSupplyPct = state.totalSupply > 0 ? _top1Net / state.totalSupply * 100 : null;
         const top2HolderSupplyPct = state.totalSupply > 0 ? (_nA + _nB) / state.totalSupply * 100 : null;
+
+        // ═══ T304 dev 筹码两键（2026-12-05 用户裁定「两处都落」）═══
+        //   devSelfBuySupplyPct = 创建交易内 dev 自买 token ÷ totalSupply×100（单调累计、不随卖出回退）
+        //   devHoldSupplyPct    = dev 钱包集合（creator ∪ 创建交易内买入钱包）当前正净持仓合计
+        //                         ÷ totalSupply×100（随 dev 卖出下降；清仓=0）
+        //   依据（T302 续三/续四，现行三窗持续上涨 208 票 / 历史 260 票）：旧口径 top1/top2 的判别力来自
+        //   修正项把 dev 创建时自买叠进持仓——「dev 创建时自买 ≥7.5% ∧ 到买点仍未清仓」现行 25 张 /
+        //   历史 31 张零大赢、嵌套留一窗 p 0.007 / 0.003；纯持仓集中度不区分最大持仓者是谁（非 dev
+        //   大户持有多不预测亏损）。分母缺失（totalSupply=0）→ null；无创建交易信息 / dev 未自买
+        //   → 0（有证据零值）。⚠不跟踪普通转账（同伙钱包间归集 / 分发不是买卖事件——tick 口径
+        //   的固有边界，与 top1/top2 四键同）。
+        const devSelfBuySupplyPct = state.totalSupply > 0 ? state._devSelfBuyTokens / state.totalSupply * 100 : null;
+        const devHoldSupplyPct = state.totalSupply > 0 ? _devHoldNet / state.totalSupply * 100 : null;
 
         // 最大跟单钱包持仓（2026-10-16 FLY 案用户正式方案）：名单钱包（协同簇：持续有
         // 跟单、同步买/卖）在当前票的**单钱包最大**净持仓 ÷ 流通 ×100。刻意取 max 而非
@@ -6927,6 +6968,8 @@ class FourMemeFactorAggregator extends EventEmitter {
             // （不受流通进度污染）；supply 缺失 → null fail-closed，见上方注释块
             top1HolderSupplyPct,
             top2HolderSupplyPct,
+            // T304 dev 筹码两键（创建交易内 dev 自买 ÷ 总量 / dev 钱包集合当前净持仓 ÷ 总量；口径见计算段）
+            devSelfBuySupplyPct, devHoldSupplyPct,
             maxCopyWalletHolderCircPct,
             // 极著名钱包单钱包最大净持仓占比（2026-10-18 用户点名集合；null=未启用
             // IS NULL 臂放行 / 0 起=有证据零值；见上方注释块）

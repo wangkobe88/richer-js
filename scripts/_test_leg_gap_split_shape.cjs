@@ -161,7 +161,7 @@ console.log('C. 源码口径（FP55：腿子句已撤，判据只在因子门臂
             assert.ok(fpSrc.includes('GAP_SPLIT_MAX_PRE_POST_RATIO_PCT = 400'));
             assert.ok(fpSrc.includes('function armGapSplitShape'));
             assert.ok(fpSrc.includes("gap_split: ['gap_split_shape']"));
-            assert.ok(fpSrc.includes("new Set(['wash_wallet_cluster', 'split_buy_mid', 'gap_split_shape', 'late_reheat', 'crowd_buy_in', 'rise_leg_absent', 'spike_end_entry', 'rise_leg_too_short', 'rise_leg_start_high', 'tiny_buy_crowd', 'dust_padded_crowd', 'launch_bundle_dom'])"), '显式激活集字面量（FP58 +late_reheat、FP59 +crowd_buy_in、FP60 +rise_leg_absent——本锁 FP59 起漏同步，T286 补；FP64 +tiny_buy_crowd；FP65 +dust_padded_crowd；FP66 +launch_bundle_dom）');
+            assert.ok(fpSrc.includes("new Set(['wash_wallet_cluster', 'split_buy_mid', 'gap_split_shape', 'late_reheat', 'crowd_buy_in', 'rise_leg_absent', 'spike_end_entry', 'rise_leg_too_short', 'rise_leg_start_high', 'tiny_buy_crowd', 'dust_padded_crowd', 'launch_bundle_dom', 'dev_unwound'])"), '显式激活集字面量（FP58 +late_reheat、FP59 +crowd_buy_in、FP60 +rise_leg_absent——本锁 FP59 起漏同步，T286 补；FP64 +tiny_buy_crowd；FP65 +dust_padded_crowd；FP66 +launch_bundle_dom；FP67 +dev_unwound）');
         });
     check('C3 steady policy 唯一激活方（PT89 factorCheckArmActivate 含 gap_split_shape）',
         () => {

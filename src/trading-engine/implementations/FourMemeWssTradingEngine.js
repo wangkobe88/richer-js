@@ -5684,6 +5684,10 @@ class FourMemeWssTradingEngine extends AbstractTradingEngine {
         totalSupply: Number(meta.raw_api_data?.totalSupply) || 0,
         symbol: meta.token_symbol || '',
         creatorAddress: meta.creator_address || meta.raw_api_data?.creator || null,
+        // T304 dev 筹码两键识别锚：raw_api_data=collector info 本体（txHash 原生字段；缺键=null fail-open）。
+        // ⚠重启后创建交易的 tick 不会重放 → _devSelfBuyTokens 仍从 0 起（devSelfBuySupplyPct=0 规则不命中），
+        // 此处透传只为与其它 registerToken 调用点同口径（回放窗覆盖到创建交易时才可能有值）
+        createTxHash: meta.raw_api_data?.txHash || null,
         platform: meta.platform || undefined, // 平台真值（write-once；DB 缺列=不写与旧行为一致）
       });
       // platform 口径（우땅이 卖出分派错案 2026-10-14）：恢复持仓的平台归属取 DB 真值

@@ -189,7 +189,7 @@ console.log('F. fourmeme 逐键对齐旧通道 _tokenMeta 形状');
 {
   const tMs = T0 + 1234;
   const events = [ev(7, '0xfm', 'fourmeme',
-    { symbol: 'FM', name: 'FourMeme 票', totalSupply: '1e9', creator: '0xcc' }, tMs)];
+    { symbol: 'FM', name: 'FourMeme 票', totalSupply: '1e9', creator: '0xcc', txHash: '0xtxfm' }, tMs)];
   const eng = makeStub({ platforms: ['fourmeme'], startMs: T0, endMs: T0 + DAY });
   await eng._loadTokenMetadataFromEvents(makeFakeSupabase(events));
   const meta = eng._tokenMeta.get('0xfm');
@@ -203,7 +203,8 @@ console.log('F. fourmeme 逐键对齐旧通道 _tokenMeta 形状');
   // T302 回撤反证：T259d 两键已随「creator 预留并入」整链退场（回填量实为 dev 创建交易内自买，详见 _test_creator_reserve_retired）
   ok(!('creatorReserveTokens' in meta) && !('creatorReserveTransferTo' in meta), 'F8 T259d 两键不在 meta（T302 回撤）');
   // payload.platform 列缺席时行 platform 列兜底（行 platform 列即真相源）
-  ok(Object.keys(meta).length === 7, `F9 恰七键（得 ${Object.keys(meta).length}）`);
+  ok(meta.createTxHash === '0xtxfm', `F9 createTxHash=payload.txHash（T304 dev 筹码两键识别锚；得 ${meta.createTxHash}）`);
+  ok(Object.keys(meta).length === 8, `F10 恰八键（T304 起=原七键+createTxHash；得 ${Object.keys(meta).length}）`);
 }
 
 console.log('G. tokenAddresses 裁剪在路由层汇合点共存');

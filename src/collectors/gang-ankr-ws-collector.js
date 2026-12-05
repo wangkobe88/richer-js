@@ -1225,6 +1225,8 @@ class GangAnkrWsCollector {
                 name: info.name,
                 symbol: info.symbol,
                 creatorAddress: info.creator,
+                // T304 dev 筹码两键识别锚：创建交易哈希（创建交易内买入 tick 的钱包=dev 钱包）
+                createTxHash: info.txHash || null,
                 platform: 'gang',
                 graduationThresholdBnb: info.gradAmtBnb,
             });

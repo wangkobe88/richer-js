@@ -1212,6 +1212,8 @@ class BacktestEngine extends AbstractTradingEngine {
           // _buildGangTokenRecord 落档；非 gang 行无此键 → null 不影响 flap/fourmeme）
           graduationThresholdBnb: Number(row.raw_api_data?.gradAmtBnb) > 0
             ? Number(row.raw_api_data?.gradAmtBnb) : null,
+          // T304 dev 筹码两键识别锚：raw_api_data=collector info 本体（txHash 原生字段；缺键=null fail-open）
+          createTxHash: row.raw_api_data?.txHash || null,
         });
       }
       if (!data || data.length < TICK_PAGE_SIZE) break;
@@ -1873,6 +1875,8 @@ class BacktestEngine extends AbstractTradingEngine {
             creatorAddress: meta.creator || null,
             platform: tick.platform || null,
             graduationThresholdBnb: meta.graduationThresholdBnb ?? null, // gang 毕业阈值（同 _registerToken）
+            // T304 同 _registerToken 主路径：创建交易哈希透传（⚠复流后 _devSelfBuyTokens 从 0 起——见 FA 写点注记）
+            createTxHash: meta.createTxHash || null,
           });
         }
         perf.other += Date.now() - _p0;
@@ -2364,6 +2368,8 @@ class BacktestEngine extends AbstractTradingEngine {
       totalSupply: meta.totalSupply || 0,
       symbol: meta.symbol || '',
       creatorAddress: meta.creator || null,
+      // T304 dev 筹码两键识别锚（创建交易哈希；窗口 / Case 通道经 token-create-meta 映射、源实验通道取 raw_api_data.txHash）
+      createTxHash: meta.createTxHash || null,
       // 平台透传（FA platform 因子 + preBuy 分门）：tick 行级权威（分平台 .eq 装载
       // 恒有值）。刻意不兜 meta.platform——_loadTokenMetadata 是 `row.platform ||
       // 'fourmeme'` 兜底，并集容器行 platform 多为 null 时会把 flap 票错标

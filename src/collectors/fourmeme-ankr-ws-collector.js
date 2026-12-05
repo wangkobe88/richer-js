@@ -738,6 +738,8 @@ class FourMemeAnkrWsCollector {
                 name: info.name,
                 symbol: info.symbol,
                 creatorAddress: info.creator,
+                // T304 dev 筹码两键识别锚：创建交易哈希（创建交易内买入 tick 的钱包=dev 钱包）
+                createTxHash: info.txHash || null,
                 // 平台维度（factors.platform 路由门 / FA per-token 毕业锚判 state.platform）：
                 // watcher 时代由 SharedTickConsumer._applyEvent 注入，collector 直喂 FA 后自带
                 platform: 'fourmeme',

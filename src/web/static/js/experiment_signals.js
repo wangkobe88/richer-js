@@ -177,6 +177,8 @@ const FACTOR_GATE_CATEGORY_BY_ID = {
   rise_leg_start_high: 'entry',
   // T295 开盘捆绑块占比过高→断头台（显式激活臂，仅持续上涨 / 弱庄激活；与 launch_squad 同族）
   launch_bundle_dom: 'organized',
+  // T304 dev 自买未清仓（显式激活臂，仅持续上涨 / 弱庄激活；dev 在创建交易里自买 ≥7.5% 总量且到买点仍未清仓）
+  dev_unwound: 'participation',
   tail_dip_knife: 'entry', malicious_dump: 'entry', crash_numeric: 'entry', crash_form: 'entry',
   // T259b 空窗分界形状（2026-11-29）
   gap_split: 'entry',

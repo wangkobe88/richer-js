@@ -83,11 +83,11 @@ console.log('C. ★真实形状最小复刻：dev 创建交易内自买（有 ti
         () => { assert.ok(Math.abs(f.top1HolderCircPct - 55.88 / 85.88 * 100) < 1e-9, `top1c=${f.top1HolderCircPct}`); });
 }
 
-console.log('D. 窗口通道映射：payload 带回填键也不再产出 T259d 两键（七键形状）');
+console.log('D. 窗口通道映射：payload 带回填键也不再产出 T259d 两键（T304 起八键=原七键 + createTxHash）');
 {
     const meta = tokenMetaFromCreatePayload('flap', { symbol: 'S', name: 'N', creator: '0xcc', txHash: '0xtx', creatorReserveRaw: '55884598109295630951647826', creatorReservePct: 5.5884, creatorReserveTransferTo: '0xglove', mintTotalSupply: '1e27' }, '2026-10-19T00:00:00Z');
-    check('D1 恰七键且不含 creatorReserveTokens / creatorReserveTransferTo',
-        () => { assert.strictEqual(Object.keys(meta).length, 7); assert.ok(!('creatorReserveTokens' in meta)); assert.ok(!('creatorReserveTransferTo' in meta)); });
+    check('D1 恰八键（T304 起含 createTxHash；T259d 前为七键）且不含 creatorReserveTokens / creatorReserveTransferTo',
+        () => { assert.strictEqual(Object.keys(meta).length, 8); assert.ok(!('creatorReserveTokens' in meta)); assert.ok(!('creatorReserveTransferTo' in meta)); assert.strictEqual(meta.createTxHash, '0xtx'); });
 }
 
 console.log('E. 源码锁：并入整链不在场');
