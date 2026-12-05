@@ -56,7 +56,7 @@ console.log('A. 注册表条目与激活表');
         assert.strictEqual(R.POINT_TYPES[1].id, 'stall_recovery_reentry');
         assert.strictEqual(R.POINT_TYPES[2].id, T);
         // 版本锁随注册表 bump 同步（2026-12-04：PT125→PT133，PT126~PT133=做市买入规则逐刀）
-        assert.strictEqual(R.POINT_TYPE_VERSION, 'PT135'); // PT135=downtrend_recovery_reentry 下线；PT134=做市规则成熟落定（早熟+famous+集中度）；PT132~PT126=做市买入规则演进；PT125=做市三条阈值初版；PT124=回补两臂开启；PT116=纠正过错式买入两臂（downtrend_recovery_reentry / stall_recovery_reentry）；PT115=T294 dust_padded_crowd；PT114=T293 tiny_buy_crowd；PT113=T292 持续上涨「高而短的上涨腿」两条显式激活臂；PT112=T289 买点最后一跳臂 unfired 激活；PT109=T287 高活跃度重新激活并改名 high_activity_pullback_low；PT110=T287 续 大上涨趋势背景三子句；PT111=T287 续二 持续交易中票龄上限
+        assert.strictEqual(R.POINT_TYPE_VERSION, 'PT134'); // PT134=做市规则成熟落定（早熟+famous+集中度）；PT132~PT126=做市买入规则演进；PT125=做市三条阈值初版；PT124=回补两臂开启；PT116=纠正过错式买入两臂（downtrend_recovery_reentry / stall_recovery_reentry）；PT115=T294 dust_padded_crowd；PT114=T293 tiny_buy_crowd；PT113=T292 持续上涨「高而短的上涨腿」两条显式激活臂；PT112=T289 买点最后一跳臂 unfired 激活；PT109=T287 高活跃度重新激活并改名 high_activity_pullback_low；PT110=T287 续 大上涨趋势背景三子句；PT111=T287 续二 持续交易中票龄上限
         assert.strictEqual(R.POINT_TYPES[R.POINT_TYPES.length - 1].id, 'normal', 'normal 仍须末位');
     });
     check('A2 ★active:false（用户裁定「先把代码落了，但是先不激活」）——缺省有效激活表=未激活', () => {
@@ -82,12 +82,12 @@ console.log('B. 分类真值表');
         assert.notStrictEqual(R.classifyPointType(REIGN).type, T);
         assert.notStrictEqual(R.classifyPointType(REIGN).policy, undefined);
     });
-    check('B2 显式启用：再点火形状命中——type / label / policy / version=PT135 / 快照含判据五键', () => {
+    check('B2 显式启用：再点火形状命中——type / label / policy / version=PT133 / 快照含判据五键', () => {
         const r = R.classifyPointType(REIGN, ON);
         assert.strictEqual(r.type, T);
         assert.strictEqual(r.label, R.POINT_TYPES.find((x) => x.id === T).label);
         assert.deepStrictEqual(r.policy, POLICY);
-        assert.strictEqual(r.version, 'PT135');
+        assert.strictEqual(r.version, 'PT134');
         for (const k of ['boughtByPointType', 'quietSpanMs', 'quietSurgeSec', 'anchor15sMaxBuyBnb', 'anchorTickIsBuy']) {
             assert.ok(Object.prototype.hasOwnProperty.call(r.snapshot, k), `快照缺 ${k}`);
         }
