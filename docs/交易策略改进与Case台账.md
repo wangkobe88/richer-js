@@ -5341,3 +5341,29 @@ A 挡 36 张（7 胜 6 毕业 −1.57 B，老 4 键那条的 24 张全留）；B
 *余留（待用户裁定）*：A 维持现状（孤例不立法；T301 同款前向观察——v102 每张信号快照已带 `riseLegStartVsFirstPct` / `blockRiseLegSec`，工具可直接对虚拟实验出同一张表）；B 把「上涨腿起点在首价之下」做成 steady / 弱庄的显式激活臂（判据 `riseLegStartVsFirstPct < 0` 或 `<= -10`，与 `rise_leg_start_high` 对偶；落法 = 因子门 FP66 → FP67、policy `factorCheckArmActivate` 追加、注册表 bump + 单测）——静态 ROI 约 +4pt、净额约 −0.48 B，**须引擎 A/B，且对拍为正也不自行设缺省**；C 仅给「时间腿被静默撑长」补块级腿龄臂（`blockRiseLegSec < 10 ∧ riseLegSec >= 20` ∧ 起点<0）——三窗全部买信号里只多拦 4 条，价值很小，不建议。本轮未改任何策略。
 
 *工具*（未提交，同既往 tmp 研究脚本）：`scripts/tmp-vshape-extract.cjs`（182 只读抽取：已成交买信号全量快照 + 成交 + 卖信号 + 逐票 ticks [首笔, 首买+10min]，keyset 翻页 + 逐票行数对账 + 主键去重；`<输出.json.gz> <实验 id 或前缀>…`，可对虚拟实验跑）、`tmp-vshape-build.cjs`（本地零 DB：ticks → 前高/低点/反弹/涌入特征 + 首回合与整票盈亏；案源对账 `--show <token>`）。数据：182 `/home/ubuntu/scratch-fsm/vshape-*`、本地 `/tmp/t303/`（临时）。口径注意：FA `launchMinVsFloorPct` 分母是 min(平台常量, 首买价)，与「前高之后跌破首价」不是同一集合（65 vs 50 张，交集 28）；`blockRiseLegSec`（T299 块级上涨腿）是「时间腿被静默撑长」的直接度量。
+
+### T302 续二 ★复核确认（用户「谨慎对待你关于『实盘的值才是对的，回测是错的』的这个判断，当时应该是做了不少分析定位问题的」）：重复计数成立——真实 FA 重放 + 链上 Transfer 日志 + 全市场抽样三重独立验证；但上一轮两处表述需更正（2026-12-05；**仍零改动，处置待用户裁定**）
+
+*复核方法*（不再依赖现算反推，三路独立证据）：① **真实 FA 重放**（182 主树 `90513953` 的 `FourMemeFactorAggregator` + `wss_price_ticks` 真实行，19 张票；带 / 不带 `creatorReserveTokens` 两臂注册，tick 对象形状逐字同 `BacktestEngine._loadWssTicks`；`processTick` 入口无 age 门槛、preFilter 只在 build 层，创建交易内的 tick 恒进 state）——带修正一臂与信号快照**逐位相同**（19 张 top1c 差值全 0，仅慈善CZ 因帧错位差 4.35），重放可信；② **链上余额**（`eth_getLogs` 拉本币 `Transfer` 里 from / to ∈ {creator, 白手套} 的全部日志，逐条累加）；③ **全市场等间隔抽样**（三窗 `token_create` 行 300 个，不限于成交票）。
+
+*结论一：重复计数成立*
+
+| 票 | 创建交易内 creator 收到本币 R | 对应的 `TokenBought` ↔ tick 行 | FA 池内 dev 方向持仓（不带修正） | 链上 fire 时刻余额 | top1HolderCircPct 带修正 → 不带 |
+|---|---|---|---|---|---|
+| SILO `0x6e12872452a51ba784127f62a3de912873137777`（T259d 案源） | 55.88M（5.59%） | #107 BUY trader=creator 付 0.308 BNB ↔ tick #107 55.88M | **64.62M** | **64.62M** | **44.25 → 29.86** |
+| 币安金狗 `0x72875527f15154a9a140328f2d0f2e5ff0897777`（T259d 案源） | 81.04M（8.10%） | #242 BUY trader=creator 付 0.5 BNB ↔ tick #242；同交易转给 `0x466544a7…87976` | 白手套 **81.04M** | 白手套 **81.04M** | **62.30 → 45.25** |
+| 运气 `0xe6b854961ab2e449b230ca42a93de3090b5a7777` | 81.82M | #323 ↔ tick #323 | 81.82M | 81.82M | 71.17 → 55.24 |
+| FELIX `0x0e68a2c6a51ec0d9b12d6066dc7692fc123f7777` | 112.28M | #618 ↔ tick #618 | 112.28M | 112.28M | 63.02 → 46.01 |
+| zCAT `0x872432e1ac07995a47edd981b9a65ad26cd17777` | 134.95M | #503 ↔ tick #503 | 0（已清仓） | 0 | 35.57 → 20.63 |
+| 重生之我在币安广场赚了100个亿 `0x640ab5508a2933880a17f7d226f449949e0e7777` | 121.32M | #185 ↔ tick #185 | 0（已清仓） | 0 | 34.22 → 44.19 |
+
+- R = 同一交易里 creator 名下 `TokenBought`（four.meme 为 `TokenPurchase`）的买入量——dev 付了钱的买入，有事件、有 tick、已在 `_walletNetTokens`。T259d 案源 SILO 的「FA 29.2% vs 真实 43.7%」：重放不带修正 29.86%、带修正 44.25%——「真实」=（池内 64.62M + 再加一次自买 55.88M）÷（流通 + 55.88M），自买算了两遍；链上 fire 时刻 creator 真实余额 64.62M = **不带修正**的 FA 池内值。
+- 全市场抽样 300 个创建交易：R = 创建交易内自买 150、R = 0 150、**无买入事件的直得 0**。flap 两种创建路径（calldata selector）：`0x8cb5772c`（tx.from = creator，直接调 portal）/ `0xf752ef6c`（经发币服务合约——`TokenCreated.creator` 是该合约 `0x90497450…`，真实 dev = tx.from，币最终转给 tx.from；回填脚本把这个 tx.from 标成「白手套」——**所谓白手套 = 经服务合约发币的真实 dev 钱包**，不是代持）。
+
+*结论二：T259d 当时观察到的现象是真的，但根因是「普通转账」，不是「预留」*（更正上一轮「根因不成立」的笼统说法）。SILO 完整链上轨迹：创建块自买 55.88M → 块 128806195 再买 8.74M（余额 64.62M，我方 fire，FA 原口径看得见它是最大持仓者）→ fire 后约 65 秒 **从 `0x763137fc…`（池内第二大持仓者）收到 55.03M** → 随即一次性砸出 120.41M。「砸出的量 > 自己买的量」成立；多出来的是同伙钱包**普通转账**转入的，不是预 mint（推断：这笔 55.03M 恰与创建时自买量 55.88M 接近，容易被读成「预留筹码一并砸出」）。同款：AGI `0x898af40efeadb41fd0b6f8990dc44898266e7777` 的 creator 把 70M 普通转账分发给三个钱包（其一 `0xa6784185…` 是 FELIX 的 creator；链上余额 0，FA 池内仍记 70.03M）；小武 `0x37d131b930e53dfc830ede12fd0ac728363b7777` 的 creator 把 70.39M 转给 `0xc1dc1500…`（「重生…」的 creator；链上 69.39M，FA 池内 139.78M）。**普通转账不是买卖事件、不进 tick，FA 的持仓口径看不到**——这才是 T259d 原始动机（dev 实际掌控的筹码被低估）指向的真实缺口；它的修正没有补这个缺口，反而把自买重复计入。⇒ 「实盘的值才是对的」应读作：**不带修正时实盘 = 回测且无重复计数；但它也不是完整的链上真相（不跟踪转账归集 / 分发）**。
+
+*结论三：带修正相对不带修正的三种失真*（更正上一轮「做市判据实盘比回测宽松一倍」的过度简化）：① dev 仍持有自买且 tick 钱包 = R 归属钱包 → top1 翻倍（运气 16.36 → 8.18、币安金狗 16.21 → 8.10、齐齐哈尔 11.40 → 5.70；做市票 SI 12.64 → 7.86、太空熊 9.77 → 4.53〔后者是 dev 已清仓、回测按 R 静态计入〕）；② dev 已卖出 / 清仓 → 回测仍按创建时自买量静态计入（zCAT、重生——重生的 top1c 反而由 44.19 降到 34.22，因为分母也多加了 R）；③ tick 钱包 ≠ R 归属钱包（经服务合约发币且 sender 解析落在 creator 上）→ top1 不变、top2 多一份（做市票 kawaii：top1s 9.49 不变、top2s 18.98 → 14.29；1、HOME 同款）。做市判据 `top1HolderSupplyPct <= 15 AND top2HolderCircPct <= 40` 在回测里是这三种失真的混合，实盘 / 虚拟（零修正）没有；撤不撤、怎么重校准，须在 151 集合上用引擎 A/B 定。
+
+*处置（待用户裁定）*：A **撤销回测里的重复计数**（T259d 并入退场，回测 = 实盘）；B 做市判据两条集中度子句按不带修正的口径重校准（151 集合 M2 / C1 / C4 重跑）；C（新增）**「dev 团伙实际掌控的筹码」若要识别**，是另一个课题——需要跟踪 creator 及关联钱包的 `Transfer` 归集 / 分发（买点前就能看到「第一大持仓者把币转给了谁 / 从谁收到」），与创建时自买量无关；D 持续上涨 `top2HolderSupplyPct > 16` 不落。本轮零改动。
+
+*工具 / 数据*（未提交；182 `/home/ubuntu/scratch-steadyhold/`）：`fa-replay.cjs`（真实 FA 两臂重放 + 回执 `TokenBought` ↔ tick 行对应 + `eth_getLogs` 余额轨迹 → `fa-replay.json`）、`market-sample.cjs`（等间隔抽样 + calldata selector）、`transfer-detail.cjs`（creator 相关 Transfer 逐条对照 ticks）。坑：重放脚本 select 列漏 `token_address` → `processTick` 全部 return，两臂输出成「无 tick」状态（100% / 0%）——带修正臂与信号快照逐位对账是发现它的办法；`eth_getLogs` 单批失败会让余额算成负数，须逐条打印核对。
