@@ -1172,13 +1172,8 @@ class BacktestEngine extends AbstractTradingEngine {
     const supabase = this._getClient();
     if (this._sourceExperimentId) {
       await this._loadTokenMetadataFromSourceExperiment(supabase);
-      // T259d 预留筹码修正合并：raw_api_data 不含创建 tx receipt 回填键 →
-      // 按 token 地址批量读 wss_events payload 补键（键为创建时刻不可变事实，
-      // 合并稳定）。窗口通道 mapper 已带键无需此步；Case 通道同补。
-      await this._mergeCreatorReserveMeta(supabase);
     } else if (this._caseCollectionId) {
       await this._loadTokenMetadataFromCaseSet(supabase);
-      await this._mergeCreatorReserveMeta(supabase);
     } else {
       await this._loadTokenMetadataFromEvents(supabase);
     }
@@ -1191,47 +1186,6 @@ class BacktestEngine extends AbstractTradingEngine {
         : '';
       this.logger.warn(this._experimentId, 'BacktestEngine',
         `token 集限定 (backtest.tokenAddresses): token 集 ${res.before} 票 → ${res.kept} 票${missNote}`);
-    }
-  }
-
-  /** T259d 预留筹码修正合并：wss_events token_create payload（回填键
-   *  creatorReserveRaw/creatorReserveTransferTo）→ _tokenMeta 逐票补键。
-   *  批量 .in ≤100（红线）；缺失行=零修正跳过；键在场才覆盖（幂等）。 */
-  async _mergeCreatorReserveMeta(supabase) {
-    const addrs = [...this._tokenMeta.keys()];
-    if (!addrs.length) return;
-    let merged = 0;
-    for (let i = 0; i < addrs.length; i += 100) {
-      const chunk = addrs.slice(i, i + 100);
-      const { data, error } = await supabase
-        .from('wss_events')
-        .select('token_address, payload')
-        .eq('kind', 'token_create')
-        .in('token_address', chunk)
-        .limit(1000);
-      if (error) throw new Error(`预留筹码修正合并读取失败: ${error.message}`);
-      const byAddr = new Map();
-      for (const row of data || []) {
-        if (!byAddr.has(row.token_address)) byAddr.set(row.token_address, row.payload || {});
-      }
-      for (const addr of chunk) {
-        const payload = byAddr.get(addr);
-        if (!payload) continue;
-        const meta = this._tokenMeta.get(addr);
-        if (!meta) continue;
-        if (meta.creatorReserveTokens > 0) continue; // 已有键不覆盖（幂等）
-        if (payload.creatorReserveRaw) {
-          meta.creatorReserveTokens = Number(payload.creatorReserveRaw) / 1e18;
-          merged++;
-        }
-        if (payload.creatorReserveTransferTo && !meta.creatorReserveTransferTo) {
-          meta.creatorReserveTransferTo = String(payload.creatorReserveTransferTo).toLowerCase();
-        }
-      }
-    }
-    if (merged > 0) {
-      this.logger.info(this._experimentId, 'BacktestEngine',
-        `T259d 预留筹码修正合并: ${merged} 票（creatorReserveTokens/白手套标签）`);
     }
   }
 
@@ -1917,9 +1871,6 @@ class BacktestEngine extends AbstractTradingEngine {
             totalSupply: meta.totalSupply || 0,
             symbol: meta.symbol || '',
             creatorAddress: meta.creator || null,
-            // T259d 预留筹码修正（同 _registerToken 主路径）
-            creatorReserveTokens: meta.creatorReserveTokens || 0,
-            creatorReserveTransferTo: meta.creatorReserveTransferTo || null,
             platform: tick.platform || null,
             graduationThresholdBnb: meta.graduationThresholdBnb ?? null, // gang 毕业阈值（同 _registerToken）
           });
@@ -2413,9 +2364,6 @@ class BacktestEngine extends AbstractTradingEngine {
       totalSupply: meta.totalSupply || 0,
       symbol: meta.symbol || '',
       creatorAddress: meta.creator || null,
-      // T259d 预留筹码修正（creatorReserveTransferTo 白手套标签；缺键=0/null 零修正）
-      creatorReserveTokens: meta.creatorReserveTokens || 0,
-      creatorReserveTransferTo: meta.creatorReserveTransferTo || null,
       // 平台透传（FA platform 因子 + preBuy 分门）：tick 行级权威（分平台 .eq 装载
       // 恒有值）。刻意不兜 meta.platform——_loadTokenMetadata 是 `row.platform ||
       // 'fourmeme'` 兜底，并集容器行 platform 多为 null 时会把 flap 票错标

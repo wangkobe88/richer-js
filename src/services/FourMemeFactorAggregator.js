@@ -816,13 +816,6 @@ class FourMemeFactorAggregator extends EventEmitter {
         if (info.name) state.name = info.name;
         if (info.symbol) state.symbol = info.symbol;
         if (info.creatorAddress) state.creatorAddress = info.creatorAddress;
-        // T259d：预留筹码修正（set-once 语义同 totalSupply——幂等重复注册不覆盖）
-        if (typeof info.creatorReserveTokens === 'number' && Number.isFinite(info.creatorReserveTokens) && info.creatorReserveTokens > 0) {
-            state.creatorReserveTokens = info.creatorReserveTokens;
-        }
-        if (typeof info.creatorReserveTransferTo === 'string' && info.creatorReserveTransferTo) {
-            state.creatorReserveTransferTo = info.creatorReserveTransferTo.toLowerCase();
-        }
         if (info.platform) state.platform = info.platform; // 平台维度（flap/gang 资金口径毕业进度/阈值学习门用；write-once 语义，平台不变）
         // gang 毕业阈值 BNB 化（2026-10-27 gang 接入）：Created gradAmt 事件硬性携带
         //（WNB 盘=gradAmt/1e18 实测恒 15；非 WNB 盘 collector refPair/三级源换算一次，
@@ -3171,11 +3164,6 @@ class FourMemeFactorAggregator extends EventEmitter {
             name: null,
             symbol: null,
             creatorAddress: null,
-            // T259d creator 预留筹码修正（2026-11-29 用户指令「通过修正，进一步修正
-            // top1 持仓的因子」）：创建 tx receipt 解析——creator 直得份额（token 数）
-            // + 白手套标签（创建即 ≥80% 直得转出的收款钱包）。0/null=无数据零修正。
-            creatorReserveTokens: 0,
-            creatorReserveTransferTo: null,
             platform: null,
             graduated: false,
             quoteToken: null,      // flap 非 BNB 计价盘 quote（write-once，tick 捕获）：PCS 二跳路由/毕业阈值学习键
@@ -4569,16 +4557,6 @@ class FourMemeFactorAggregator extends EventEmitter {
      * burst 同款：断流期腿龄随虚拟钟走，与「趋势仍在」语义一致）。
      * null 语义=缺证据 fail-closed；有证据零值（下跌腿/从无回调/300s 单向）照出。
      */
-    /** T259d 预留筹码修正条目：{ tokens, wallet }——wallet=白手套（标签在场）否则
-     *  creator（小写）；无数据 → { tokens: 0, wallet: null } 零修正。 */
-    _creatorReserveAdjustment(state) {
-        const r = state.creatorReserveTokens;
-        if (!(typeof r === 'number' && Number.isFinite(r) && r > 0)) return { tokens: 0, wallet: null };
-        const w = state.creatorReserveTransferTo
-            || (state.creatorAddress ? String(state.creatorAddress).toLowerCase() : null);
-        return { tokens: r, wallet: w };
-    }
-
     /**
      * T299 块级上涨腿两键（2026-12-03 用户「做市票也需要检测上涨趋势（使用上涨腿），
      * 拒绝非上涨趋势，否则容易接盘；把单个区块作为一个交易，里面出现的卖出就不会影响
@@ -6160,31 +6138,11 @@ class FourMemeFactorAggregator extends EventEmitter {
         // 出生锚定捆绑簇（launch* 4 键，2026-10-17 Agentum 案方向 C；出窗后恒返回冻结快照）
         const launch = this._launchBundleFactors(state);
 
-        // T259d creator 预留筹码修正（2026-11-29 用户指令「通过修正，进一步修正
-        // top1 持仓的因子」——案源 6e1287/7287：creator 预 mint 无 buy tick 不进
-        // _walletNetTokens，FA top1 29.9%/45.2% vs 真实 57.6%/82.7% 系统性低估 rug
-        // 盘浓度）：预留 tokens 并入账本——白手套标签在场加给白手套钱包、否则加给
-        // creator 钱包（与池内净买合并成同一钱包条目，非并列）；_circDen 同加保持
-        // T91a ≤100 不变量；supply 键同分子（预留本就是 totalSupply 一部分）。
-        // 无预留数据（旧行/live 未回填）→ 0 加数、修正值逐位=原值（bit 不变）。
-        const _reserveAdj = this._creatorReserveAdjustment(state);
-        let _top1NetC = _nA, _top2NetC = _nA + _nB; // _nA 与 _top1Net 恒等（top20 首位=池内最大）
-        if (_reserveAdj.tokens > 0) {
-            let _wNet = 0;
-            for (const [addr, v] of state._walletNetTokens) {
-                if (v > 0 && String(addr).toLowerCase() === _reserveAdj.wallet) { _wNet = v; break; }
-            }
-            const _adjTotal = _wNet + _reserveAdj.tokens;
-            const _same1 = _top20[0] !== undefined && String(_top20[0][0]).toLowerCase() === _reserveAdj.wallet;
-            const _same2 = _top20[1] !== undefined && String(_top20[1][0]).toLowerCase() === _reserveAdj.wallet;
-            const _a = _same1 ? _adjTotal : _nA;
-            const _b = _same2 ? _adjTotal : _nB;
-            const _c = (_same1 || _same2) ? 0 : _adjTotal; // 池内 top2 之外的钱包=独立合成条目
-            const _arr = [_a, _b, _c].sort((x, y) => y - x);
-            _top1NetC = _arr[0];
-            _top2NetC = _arr[0] + _arr[1];
-        }
-        const _circDenC = _circDen + _reserveAdj.tokens;
+        // T302 回撤（2026-12-05 用户裁定）：T259d「creator 预留筹码并入」整链退场——回填键
+        // creatorReserveRaw 实为 dev 创建交易内的自买量（同交易内有 TokenBought/TokenPurchase
+        // 事件=有 tick，本就在 _walletNetTokens 里），并入=同一笔筹码计两次、且 dev 卖出后仍按
+        // 创建时的量静态计入。下四键恒为纯池内买家净持仓口径（= 实时/虚拟路径一直以来的值）。
+        // ⚠本口径不跟踪普通转账（同伙钱包间归集/分发不是买卖事件、不进 tick）。
 
         // TOP1 持仓集中度（2026-10-16 用户裁定：门键，单巨鲸/团伙囤筹拦截；
         // maxBlockBuyCircPct 的存量替代——不受「早期流通分母小」的流量假象污染）：
@@ -6193,7 +6151,7 @@ class FourMemeFactorAggregator extends EventEmitter {
         // （净卖者）自然出局；单趟扫 max 序无关（_walletNetTokens 任意序收敛前提）
         let _top1Net = 0;
         for (const v of state._walletNetTokens.values()) if (v > _top1Net) _top1Net = v;
-        const top1HolderCircPct = _circDenC > 0 ? _top1NetC / _circDenC * 100 : 0;
+        const top1HolderCircPct = _circDen > 0 ? _top1Net / _circDen * 100 : 0;
 
         // T92 top2 持有人门（2026-10-29 BI/Meecot 迟买案用户裁定「top2 块簇门改为
         // top2 持有者的门」）：前两大净持仓**合计** ÷ 同一 _circDen ×100——与 top1 同
@@ -6202,7 +6160,7 @@ class FourMemeFactorAggregator extends EventEmitter {
         // bit 一致性=top20 段注释不变量，仅消费值求和序无关）；<2 个正持仓持有人时
         // _nB=0 退化=top1 值（bundle top2「不足两块退化 top1」同款语义）；0=有证据
         // 零值非 null；负净持仓（净卖者）自然出局（_walletNetTokens 口径同 top1）
-        const top2HolderCircPct = _circDenC > 0 ? _top2NetC / _circDenC * 100 : 0;
+        const top2HolderCircPct = _circDen > 0 ? (_nA + _nB) / _circDen * 100 : 0;
 
         // 前 1/2 大净持仓占**总量**比例（2026-10-29 用户裁定「先新增占总量比例的因子
         // 再观察一段时间」，纯观察键不进条件串，阈值待票池分布裁定——T74/T76 先例）：
@@ -6212,8 +6170,8 @@ class FourMemeFactorAggregator extends EventEmitter {
         // supply 口径度量「买到总量的多大比例」不受流通进度污染。supply 缺失(=0) → null
         // （marketCap/shares 族同惯例 fail-closed）；恒 ≤ 同名 circ 键（supply ≥ _circDen）；
         // 恒 ≤100（正净钱包持仓源自池内买入，Σ正净 ⊆ 池累计流出 ≤ supply）
-        const top1HolderSupplyPct = state.totalSupply > 0 ? _top1NetC / state.totalSupply * 100 : null;
-        const top2HolderSupplyPct = state.totalSupply > 0 ? _top2NetC / state.totalSupply * 100 : null;
+        const top1HolderSupplyPct = state.totalSupply > 0 ? _top1Net / state.totalSupply * 100 : null;
+        const top2HolderSupplyPct = state.totalSupply > 0 ? (_nA + _nB) / state.totalSupply * 100 : null;
 
         // 最大跟单钱包持仓（2026-10-16 FLY 案用户正式方案）：名单钱包（协同簇：持续有
         // 跟单、同步买/卖）在当前票的**单钱包最大**净持仓 ÷ 流通 ×100。刻意取 max 而非
