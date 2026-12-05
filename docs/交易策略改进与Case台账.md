@@ -5216,3 +5216,5 @@ A 挡 36 张（7 胜 6 毕业 −1.57 B，老 4 键那条的 24 张全留）；B
 *余留（待用户裁定）*：A 维持现状，用 v102 虚拟实验前向观察（每张 steady 信号快照已带 `famousLifetimeBuyN` / `smartLifetimeBuyN` / `sinceLastFamous*` / `sinceLastSmart*`，工具可直接对虚拟实验出同一张表；≥60~80 张再看）；B 另起一条并行虚拟对照臂（P19 腿 + 注册表判据同文追加 `AND (famousLifetimeBuyN >= 1 OR smartLifetimeBuyN >= 1)`，182 独立工作树本地提交不进 main）专门收前向对照；C 无名单票减半仓（需引擎 A/B，卡牌口径联动卖出，未展开）。本轮未改任何策略。
 
 *工具*（未提交，同既往 tmp 研究脚本）：`scripts/tmp-fsm-steady-extract.cjs`（182 只读抽取：已成交买信号 fire 快照 + 成交 + 卖信号；`<输出目录> <实验 id 或前缀>…`）、`tmp-fsm-steady-ticks.cjs`（208 票 [首笔, fire+10min] ticks）、`tmp-fsm-steady-analyze.cjs`（本地零 DB：`check` 对账 / `split` 名单切分 / `arms` 逐门 / `dist` 分布 / `xtab` 出货比交叉 / `share` 占比 / `loss` 亏损侧 / `roster` as-of 名单）。数据：182 `/home/ubuntu/scratch-fsm/`、本地 `/tmp/ddac/fsm*`（临时）。教训：① 名单类因子的回测结论先核对窗口 vs 名单建集时间（`git log -- config/rosters/*.json` + smartmoney `startedAt`）；② 分析脚本里 `Number(null) === 0` 会把「从未有名单钱包买」的 null 当成 0 秒（首版「180s 内有买」202/208 的假结果由此而来）。
+
+## T302 持续上涨 × 持仓均衡性（top 持仓占比）：现行三窗 208 票诊断——筹码集中尾部（前两大持仓合计÷总量 > 15~16%）零大赢、期望≈0（2026-12-05 用户「请帮忙进一步研究下『持续上涨』这一个 point type，基于持仓均衡性（top 持仓占比）有没有可以优化的空间」；仅诊断、策略零改动、待裁定——占号，正文随后补齐）
