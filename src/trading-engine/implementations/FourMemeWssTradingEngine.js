@@ -221,11 +221,14 @@ class FourMemeWssTradingEngine extends AbstractTradingEngine {
     this._wssDownThresholdMs = this._wsConfig.wssDownGuardMs ?? 15 * 60 * 1000;
     // 断流自愈阈值（消息静默 ≥ 此值每轮踢 forceReconnect；自 watcher 迁回实验进程，2026-10-09）
     this._wssSelfHealMs = this._wsConfig.downGuardSelfHealMs ?? 5 * 60 * 1000;
-    // T132 per-tick 评估开关（2026-11-20 实盘对齐裁定）：缺省 true=存量实验零变化；
-    // false=触发腿统一走 debounce（对齐回测——BacktestEngine 2026-11-17 T154 裁定
-    // 「debounce 是对的」已撤 per-tick，bt-v15x 验证效果均为无 per-tick 形态；
-    // live 实验经 clone-experiment.cjs --mode live 标准段显式注入 false）
-    this._signalGatePerTickEval = this._wsConfig.signalGatePerTickEval !== false;
+    // T132 per-tick 评估开关：2026-12-06 用户裁定「虚拟/实盘关掉 per-tick 对齐回测，去抖这个
+    // 机制本来就是针对实盘的实际情况（无法在同 block 中插入交易）去设计的」——缺省 false=触发腿
+    // 统一走 debounce（对齐回测 BacktestEngine T154「debounce 是对的」统一去抖形态）；
+    // 显式 true 才恢复 per-tick（研究/对照用）。依据=两个虚拟窗口严格 A/B + 真 FA 评估方式
+    // 重放：per-tick 的虚拟在开盘捆绑簇的第 2~3 笔就评估成交、回测整簇后才评估，是虚拟↔回测
+    // 成交集合不一致的主因（7 张不一致票里 6 张只靠这一个差异即可复现）。2026-11-20 起缺省
+    // 曾为 true（存量零变化），live 实验经 clone-experiment.cjs --mode live 标准段显式注入 false。
+    this._signalGatePerTickEval = this._wsConfig.signalGatePerTickEval === true;
 
     // live 执行层参数（实验级覆盖在 _initializeLiveTrader 中重读 trading 段）
     const liveConfig = this._wsConfig.live || {};
@@ -1999,8 +2002,8 @@ class FourMemeWssTradingEngine extends AbstractTradingEngine {
       // T132 signalGate 触发腿 per-tick 评估（绕 debounce burst 合并——单 tick 真窗
       // 形状：burst 末笔重读因子语义对 ea78 t0 案「真窗只存在于一笔 tick」结构性
       // 失明，实时/回测同形状同 miss；动机与语义详基类 _signalGatePerTickExcludedIds）。
-      // 2026-11-20 实盘对齐裁定：fourmemeWs.signalGatePerTickEval=false 时整段跳过
-      // （对齐回测 T154 统一 debounce 形态；缺省 true 存量零变化）。
+      // 2026-12-06 用户裁定起缺省关（_applyWsConfig：显式 true 才开）——整段跳过，触发腿
+      // 统一走 debounce（对齐回测 T154 统一 debounce 形态）。2026-11-20~12-05 期间缺省为 true。
       // 本 tick 因子直评触发腿（fire-and-forget；_evaluateBuyPath 入口同步
       // buyingTokens.add → 门链 await 期后续 tick 天然全跳过）；触发则 clear 该
       // token 的 debounce pending（burst 已由 per-tick 路径接管，防下次 advance

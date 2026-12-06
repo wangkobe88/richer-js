@@ -33,24 +33,28 @@ class TickDebouncer {
    * 注册/重置一笔 tick 的买评估去抖。
    * @param {string} tokenAddress
    * @param {Object} tick - virtual 模式必须带 timestamp(ms)；real 模式任意（透传给 onFire）
+   * @param {number} [touchTs] - virtual 模式可选：本笔 tick 的虚拟时刻（ms）。缺席=tick.timestamp。
+   *   T308 续（2026-12-06）回测亚秒块时钟：同一块的 tick 共享一个亚秒时刻（core/block-clock），
+   *   去抖器按它计时——整秒 block_time 下同一秒的 tick「同时」到达，去抖参数形同虚设。
    */
-  touch(tokenAddress, tick) {
+  touch(tokenAddress, tick, touchTs) {
     if (this._debounceMs <= 0) {
       this.stats.fired++;
-      this._onFire(tokenAddress, tick, this._mode === 'virtual' ? tick.timestamp : Date.now());
+      this._onFire(tokenAddress, tick, this._mode === 'virtual' ? (touchTs === undefined ? tick.timestamp : touchTs) : Date.now());
       return;
     }
 
     if (this._mode === 'virtual') {
+      const ts = touchTs === undefined ? tick.timestamp : touchTs;
       let entry = this.pending.get(tokenAddress);
       if (entry) {
         this.stats.suppressed++;
-        entry.lastTouch = tick.timestamp;
+        entry.lastTouch = ts;
         entry.tick = tick;
       } else {
         this.pending.set(tokenAddress, {
-          burstStart: tick.timestamp,
-          lastTouch: tick.timestamp,
+          burstStart: ts,
+          lastTouch: ts,
           tick,
         });
       }

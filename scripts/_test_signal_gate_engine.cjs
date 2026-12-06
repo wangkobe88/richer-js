@@ -719,14 +719,14 @@ console.log('E. 引擎侧源码口径锁（事故形状反证）');
     ENG.includes('const _sgPerTickExcl = this._signalGatePerTickEval ? this._signalGatePerTickExcludedIds() : null;') &&
     ENG.includes('this._buyDebouncer.clear(tokenAddress);') &&
     ENG.includes("{ evalExcludeIds: _sgPerTickExcl }"));
-  ok('per-tick 开关（2026-11-20 实盘对齐裁定：signalGatePerTickEval 缺省 true=存量零变化；' +
-    'false=触发腿统一 debounce 对齐回测 T154 形态——clone --mode live 标准段显式注入 false）',
-    ENG.includes('this._signalGatePerTickEval = this._wsConfig.signalGatePerTickEval !== false;'));
+  ok('per-tick 开关（2026-12-06 用户裁定「虚拟/实盘关掉 per-tick 对齐回测」：signalGatePerTickEval 缺省 false=' +
+    '触发腿统一 debounce 对齐回测 T154 形态；显式 true 才恢复 per-tick——2026-11-20~12-05 期间缺省曾为 true）',
+    ENG.includes('this._signalGatePerTickEval = this._wsConfig.signalGatePerTickEval === true;'));
   ok('回测引擎 signalGate 腿统一走 debounce（T132 per-tick 已撤销 2026-11-17）',
     !BT.includes('this._buyDebouncer.clear(tick.token_address);') &&
-    BT.includes('this._buyDebouncer.touch(tick.token_address, tick);'));
+    BT.includes('this._buyDebouncer.touch(tick.token_address, tick, tickNow);'));
   ok('legacy 腿不受影响（所有腿统一 debounce touch）',
-    BT.includes('this._buyDebouncer.touch(tick.token_address, tick);') &&
+    BT.includes('this._buyDebouncer.touch(tick.token_address, tick, tickNow);') &&
     ENG.includes('this._scheduleDebouncedBuy(tokenAddress, tick);'));
   ok('signalGateReal 门链挂点（signal 落库后先记账→FP 门→作弊门→BP 门；T203 后记账/FP 包在 if(!opts.resume)——FP 重试续跑不重复记账不重评 FP）',
     BT.includes('strategy.signalGate && this._signalGateReal') &&

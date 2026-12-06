@@ -192,7 +192,7 @@ console.log('D. ★FA preFilter 区间并集不变（事故现场反证）');
     check('D4 引擎 tick 路径源码锁：出窗票在 shouldSkipTickBuild 处 continue，先于买腿去抖 touch（出窗=不进去抖评估；区间一动评估时点就变）', () => {
         const src = fs.readFileSync(path.join(ROOT, 'src/trading-engine/implementations/BacktestEngine.js'), 'utf8');
         const iSkip = src.indexOf('this._factorAggregator.shouldSkipTickBuild(tick.token_address, tick.timestamp)');
-        const iTouch = src.indexOf('this._buyDebouncer.touch(tick.token_address, tick)');
+        const iTouch = src.indexOf('this._buyDebouncer.touch(tick.token_address, tick, tickNow)');
         assert.ok(iSkip > 0 && iTouch > iSkip, '调用点缺失或顺序不对');
         assert.ok(/continue;/.test(src.slice(iSkip, iTouch)), '出窗分支须 continue');
     });

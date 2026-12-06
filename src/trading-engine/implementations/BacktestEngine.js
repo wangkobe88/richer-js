@@ -175,7 +175,9 @@ function memPullTicksFromIndex(index, tokenAddress, anchorMs) {
     // 属性（cache 行有但 _ticks 数组的变换对象没有），字符串比较 undefined<=iso
     // 恒 false → 全部行被过滤 → miss → 600ms sleep × 259 次/2h = 155s 性能损失
     for (let i = rows.length - 1; i >= 0; i--) {
-      const ts = rows[i].timestamp ?? (rows[i].block_time ? Date.parse(rows[i].block_time) : Infinity);
+      // T308 续：亚秒块时钟开着时行上带 vt（块级时刻）——按它截，否则同秒的后续块（timestamp 同为
+      // 整秒）会被整秒 anchor 提前拉进来；行上没有 vt（时钟关 / 实时注入的行）回落 timestamp
+      const ts = rows[i].vt ?? rows[i].timestamp ?? (rows[i].block_time ? Date.parse(rows[i].block_time) : Infinity);
       if (ts <= anchorMs) break;
       cut = i;
     }
@@ -878,15 +880,30 @@ class BacktestEngine extends AbstractTradingEngine {
     // 开=true：喂 FA 前按同一判式（< minTickBnb，阈值取 ws 段同键，缺省 0.001）跳过。
     // ★只跳过 processTick 这一行——主循环其余部分（首见注册/入池/落库/卖腿扫描/
     // 止损扫描/门层取数）照常，与实时「tick 三路输出、只有 FA 不喂」逐字对齐。
-    // 旧回测基线不受影响（缺省关）；三窗 A/B 后由用户裁定是否翻缺省。
-    this._dustTickGate = backtestConfig.dustTickGate === true;
+    // 2026-12-06 用户裁定「尘门缺省翻开」：缺省开（= 实时 collector 口径）；三窗 A/B
+    // 324 票 +19.2394 B → 327 票 +19.1842 B（−0.0552 B，几乎中性），两个虚拟窗口严格 A/B
+    // 显示尘 tick 不是虚拟↔回测的主要区别（主因=买腿评估时机，见 block-clock）。要回到旧行为
+    // （全量喂，2026-12-06 之前的全部回测基线口径）须显式 backtest.dustTickGate=false。
+    this._dustTickGate = backtestConfig.dustTickGate !== false;
     this._minTickBnb = Number.isFinite(Number(wsConfig.minTickBnb)) && Number(wsConfig.minTickBnb) >= 0
       ? Number(wsConfig.minTickBnb) : 0.001;
     this._dustTicksSkipped = 0;
-    if (this._dustTickGate) {
-      this.logger.info(this._experimentId, 'BacktestEngine',
-        `🧹 回测尘 tick 门已启用（backtest.dustTickGate=true）：bnb_amount < ${this._minTickBnb} 的 tick 不进因子（与实时 collector 同判式），其余路径照常`);
-    }
+    this.logger.info(this._experimentId, 'BacktestEngine', this._dustTickGate
+      ? `🧹 回测尘 tick 门已启用（缺省；backtest.dustTickGate=false 可关）：bnb_amount < ${this._minTickBnb} 的 tick 不进因子（与实时 collector 同判式），其余路径照常`
+      : '🧹 回测尘 tick 门：关（backtest.dustTickGate=false=旧行为，尘 tick 全量喂 FA——2026-12-06 之前的回测基线口径）');
+
+    // ── 回测亚秒块时钟（backtest.blockClock，T308 续 2026-12-06 用户裁定「虚拟/实盘关掉 per-tick
+    // 对齐回测；去抖取 200ms，实盘/回测同一参数」；缺省 false=旧行为）──
+    // tick.timestamp 是整秒 block_time：同一秒的 tick 在去抖器时钟上「同时」到达，买评估去抖
+    // 的评估单位是一秒（signalDebounceMs 在 (0,1000) 内取任何值行为都一样）；实盘是墙钟尾随
+    // 去抖，去抖 < 块间隔（450ms）时评估单位是一个块——两个虚拟窗口严格 A/B 的主因。
+    // 开=true：按 core/block-clock 给每个块一个亚秒时刻（同块同刻、相邻块间隔 450ms），买评估
+    // 去抖 / FP 重评节拍 / 门层内存拉数 as-of 截窗都用它；卖侧时钟不变（仍用整秒 tickTs）。
+    this._blockClockOn = backtestConfig.blockClock === true;
+    this._blockClock = null;
+    this.logger.info(this._experimentId, 'BacktestEngine', this._blockClockOn
+      ? `⏱ 回测亚秒块时钟已启用（backtest.blockClock=true）：同一块 tick 同一时刻、相邻块间隔 450ms——买评估去抖 ${wsConfig.signalDebounceMs ?? 1500}ms < 块间隔即按块评估（对齐实盘墙钟尾随去抖）`
+      : `⏱ 回测亚秒块时钟：关（缺省=旧行为：买评估去抖 ${wsConfig.signalDebounceMs ?? 1500}ms 按整秒合并评估，参数在 (0,1000) 内不改变行为）`);
 
     // 6.7 引擎级止损双腿（虚拟↔回测一致性 2026-10-10 对齐，a21fa102 配对案）：语义
     //     与实时引擎 FourMemeWssTradingEngine 完全一致——不配 stopLoss 段 = 机制完全
@@ -1046,6 +1063,22 @@ class BacktestEngine extends AbstractTradingEngine {
     // 线性回扫尾行计数——服务侧锚语义=block_time≤anchorMs 行数宁多勿少近似）。
     // anchorMs 参数=毫秒时间戳（服务侧 _pullTicks 传法）；行格式=cache 原始行
     // 与 DB 查询返回逐位一致（buildBuyPointSnapshot/buildSnapshotFromRows 直消费）。
+    // T308 续 亚秒块时钟标注：开关开 → 给全量回放数组逐笔写 t.vt（块级亚秒时刻）。必须在
+    // per-token 索引构建之前——索引行与 _ticks 是同一批对象，门层内存拉数的 as-of 截窗按 vt
+    // 截（memPullTicksFromIndex），晚于评估时刻的同秒后续块不得被拉进来。
+    if (this._blockClockOn) {
+      const { BlockClock, estimateBlockIntervalMs, DEFAULT_BLOCK_INTERVAL_MS } = require('../core/block-clock');
+      // 块间隔取本回放流的实测值（块号对 block_time 最小二乘）；实测不出（流太短）才用缺省 450——
+      // 固定节拍遇到略慢的真实出块会累计超前，实测口径才不漂
+      const _est = estimateBlockIntervalMs(this._ticks);
+      this._blockClock = new BlockClock({ blockIntervalMs: _est === null ? DEFAULT_BLOCK_INTERVAL_MS : _est });
+      const n = this._blockClock.annotate(this._ticks);
+      const st = this._blockClock.stats;
+      this.logger.info(this._experimentId, 'BacktestEngine',
+        `⏱ 亚秒块时钟标注完成: ${n} tick / ${st.blocks} 块（块间隔 ${_est === null ? `缺省 ${this._blockClock.blockIntervalMs}ms（流内实测不出）` : `流内实测 ${this._blockClock.blockIntervalMs.toFixed(3)}ms`}；` +
+        `秒边界对齐 ${st.clampUp} 次 / 回钳 ${st.clampDown} 次 / 块号倒退重锚 ${st.reanchored} 次` +
+        `${st.timeRegress ? ` / block_time 倒退 ${st.timeRegress} 次` : ''}${st.noBlock ? ` / 缺块号回落整秒 ${st.noBlock} 行` : ''}）`);
+    }
     this._tokenTickIndex = new Map();
     for (const t of this._ticks) {
       const addr = String(t.token_address || '').toLowerCase();
@@ -1813,6 +1846,9 @@ class BacktestEngine extends AbstractTradingEngine {
       let processed = 0;
       for (const tick of this._ticks) {
         const tickTs = tick.timestamp;
+        // T308 续 买侧虚拟时刻：亚秒块时钟开着时=tick.vt（块级亚秒时刻；缺省关=tickTs 整秒）。
+        // 只用于买评估去抖 / FP 重评节拍 / 门层 as-of 锚；卖侧（卖确认窗/止损/断流扫描）恒用 tickTs
+        const tickNow = tick.vt ?? tickTs;
 
         // T253 事件循环协同让出（事故根因=主循环纯微任务链饿死事件循环，见 core/replay-yield.js）：
         // tick 体最顶=先于本函数内一切 continue 路径，每 tick 必经；未到时间片返回
@@ -1849,8 +1885,9 @@ class BacktestEngine extends AbstractTradingEngine {
         }
 
         // 虚拟时钟推进：fire 到期的买评估（用截至上一笔 tick 的状态 + 本 tick 时刻）
+        // T308 续：买去抖器按 tickNow（块时钟开=亚秒，评估单位=块；关=整秒）推进，卖确认窗仍按 tickTs
         _p0 = Date.now();
-        await this._advanceDebouncer(tickTs);
+        await this._advanceDebouncer(tickTs, tickNow);
         perf.advance += Date.now() - _p0;
 
         _p0 = Date.now();
@@ -1964,11 +2001,13 @@ class BacktestEngine extends AbstractTradingEngine {
           // 驱动——本类禁 Date.now 前视红线；到点本 tick 由重试路径接管防同 tick 双
           // 路径竞发，spacing 未到照常 debounce。tickBuildSkip 跳过 build 的 C 类票
           // pending 在场时补 build——pending ≤30s 地平线内罕见票，性能面可忽略）
+          // T308 续：FP 重评的节拍 / 因子 as-of / 门层锚一律用买侧虚拟时刻 tickNow（与首次评估
+          // 的 fireTs 同一时钟——首次评估在块级亚秒时刻到期，重评节拍 200ms 也须按块时钟量）
           if (this._fpRetryEnsure().pendingOf(tick.token_address)
-              && this._fpRetryEnsure().tickCheck(tick.token_address, tickTs)) {
-            const _frFactors = factors || this._factorAggregator.buildFactorMap(tick.token_address, tickTs);
+              && this._fpRetryEnsure().tickCheck(tick.token_address, tickNow)) {
+            const _frFactors = factors || this._factorAggregator.buildFactorMap(tick.token_address, tickNow);
             if (_frFactors) {
-              const _frP = this._fpRetryTickBacktest(tick.token_address, token, _frFactors, tick, tickTs)
+              const _frP = this._fpRetryTickBacktest(tick.token_address, token, _frFactors, tick, tickNow)
                 .catch(e => this.logger.error(this._experimentId, 'FpRetry',
                   `${token.symbol || tick.token_address.slice(0, 10)} FP 重评异常(回放): ${e.message}`));
               this._inflightEvals.add(_frP);
@@ -1981,7 +2020,7 @@ class BacktestEngine extends AbstractTradingEngine {
           // 已撤销（2026-11-17 用户裁定「debounce 是对的，只是加了预检不应改架构」）：
           // per-tick 使信号量 ×3 → 门链阻塞 ×3 = 54min 性能事故的第二因子
           if (this._buyDebouncer.pending.has(tick.token_address)) this.metrics.debounceSuppressed++;
-          this._buyDebouncer.touch(tick.token_address, tick);
+          this._buyDebouncer.touch(tick.token_address, tick, tickNow);
           perf.other += Date.now() - _p0;
         }
 
@@ -2375,8 +2414,9 @@ class BacktestEngine extends AbstractTradingEngine {
    */
   // 效率终极仪表：主循环阻塞 vs tick 处理累计
 
-  async _advanceDebouncer(tickTs) {
-    this._buyDebouncer.advance(tickTs);
+  async _advanceDebouncer(tickTs, buyNowTs) {
+    // T308 续：买去抖器按 buyNowTs（亚秒块时钟开=tick.vt；缺席/关=tickTs）推进；卖确认窗恒按 tickTs
+    this._buyDebouncer.advance(buyNowTs === undefined ? tickTs : buyNowTs);
     this._sellConfirmDebouncer.advance(tickTs);
     if (this._inflightEvals.size > 0) {
       await Promise.all([...this._inflightEvals]);

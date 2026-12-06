@@ -12,10 +12,11 @@
  * 覆盖：
  *  A. 真实 FA 行为：同一批 tick（足额 + 尘）在「门关 / 门开」下 sinceLaunchTrades 等计数因子
  *     的值 —— 门开 = 只喂足额 tick 的结果（与实时逐字等价）；价格类因子两臂一致（尘不进可靠价链）
- *  B. 主循环行为（打桩驱动真实 _runMainLoop）：门关全喂 / 门开只喂足额 / 计数器累计 /
- *     缺省关 / 首见注册与入池不受门影响（只跳过 processTick 这一行）/ 恰线不跳（严格小于）
+ *  B. 主循环行为（打桩驱动真实 _runMainLoop）：显式关全喂 / 开只喂足额 / 计数器累计 /
+ *     缺省=开（2026-12-06 用户裁定「尘门缺省翻开」）/ 首见注册与入池不受门影响（只跳过 processTick
+ *     这一行）/ 恰线不跳（严格小于）
  *  C. 源码口径防线：与 collector 同判式（< this._minTickBnb）/ 阈值取 ws 段同键 /
- *     只包 processTick 一行（registerToken 与后续路径在门外）/ 缺省 === false 形状
+ *     只包 processTick 一行（registerToken 与后续路径在门外）/ 缺省 !== false 形状
  *  D. 事故现场反证：同一批 tick 下「正确的门 / 没有门 / 门写反」三种喂法的真实 FA 笔数两两不同（5 / 9 / 4）——A 段期望能同时抓住「没门」与「方向写反」
  */
 'use strict';
@@ -159,7 +160,7 @@ function feedWith(fa, tick, gateOn, minTick) {
   ];
   const mkFakeFA = () => { const fed = []; return { fed, processTick: (t) => { fed.push(t); }, buildFactorMap: () => null, shouldSkipTickBuild: () => true, getTokenState: () => ({}), getPreFilterSkipped: () => 0, getStats: () => ({}) }; };
   {
-    // B1 门关：6 行全喂
+    // B1 显式关（backtest.dustTickGate=false，2026-12-06 之前的回测基线口径）：6 行全喂
     const fa = mkFakeFA();
     const eng = makeLoopEngine({ _ticks: loopTicks.map((t) => ({ ...t })), _seenTokens: new Set(['0xmm']), _factorAggregator: fa, _tokenPool: { getToken: () => ({ token: '0xmm', symbol: 'MM', status: 'monitoring' }) }, _dustTickGate: false, _minTickBnb: MIN_TICK, _dustTicksSkipped: 0 });
     await runLoop(eng);
@@ -192,11 +193,18 @@ function feedWith(fa, tick, gateOn, minTick) {
     ok(fa.fed.length === 1 && fa.fed[0].bnb_amount === 0.3, 'B3b 门开：首见的尘 tick 不喂 FA，第二笔足额喂', fa.fed.map((t) => t.bnb_amount));
   }
   {
-    // B4 缺省：构造器形状 `backtestConfig.dustTickGate === true` → 缺省 false（见 C6）；此处验证 false 时即便 bnb_amount 极小也全喂
+    // B4 缺省=开（2026-12-06 用户裁定「尘门缺省翻开」）：构造器里的真实赋值表达式从源码取出来求值
+    //    （不手抄），再把求值结果当主循环的门状态跑——缺省配置下尘 tick 被跳过
+    const m = beSrc.match(/this\._dustTickGate = ([^;\n]+);/);
+    ok(!!m, 'B4a 构造器里找到尘门开关的赋值表达式');
+    const evalGate = new Function('backtestConfig', 'return (' + m[1] + ');');
+    ok(evalGate({}) === true, 'B4b ★缺省（未配 dustTickGate）→ 开', evalGate({}));
+    ok(evalGate({ dustTickGate: false }) === false, 'B4c 显式 false → 关（回到 2026-12-06 之前的全量喂口径）', evalGate({ dustTickGate: false }));
+    ok(evalGate({ dustTickGate: true }) === true, 'B4d 显式 true → 开', evalGate({ dustTickGate: true }));
     const fa = mkFakeFA();
-    const eng = makeLoopEngine({ _ticks: [mkTick('0xmm', T0 + 100, 0.000001)], _seenTokens: new Set(['0xmm']), _factorAggregator: fa, _tokenPool: { getToken: () => ({ token: '0xmm', symbol: 'MM', status: 'monitoring' }) }, _dustTickGate: undefined, _minTickBnb: MIN_TICK, _dustTicksSkipped: 0 });
+    const eng = makeLoopEngine({ _ticks: [mkTick('0xmm', T0 + 100, 0.000001), mkTick('0xmm', T0 + 200, 0.5)], _seenTokens: new Set(['0xmm']), _factorAggregator: fa, _tokenPool: { getToken: () => ({ token: '0xmm', symbol: 'MM', status: 'monitoring' }) }, _dustTickGate: evalGate({}), _minTickBnb: MIN_TICK, _dustTicksSkipped: 0 });
     await runLoop(eng);
-    ok(fa.fed.length === 1, 'B4 门未开启（undefined）：全喂（存量实验零变化）', fa.fed.length);
+    ok(fa.fed.length === 1 && fa.fed[0].bnb_amount === 0.5 && eng._dustTicksSkipped === 1, 'B4e ★缺省配置下主循环跳过尘 tick（跳 1 行、喂 1 行足额）', { fed: fa.fed.map((t) => t.bnb_amount), skipped: eng._dustTicksSkipped });
   }
 
   // ═══════════════ C. 源码口径防线 ═══════════════
@@ -212,7 +220,7 @@ function feedWith(fa, tick, gateOn, minTick) {
   ok(/bnb_amount: decoded\.bnbAmount,/.test(colF) && /bnb_amount: decoded\.bnbAmount,/.test(colM), 'C3c ★collector 落表的 bnb_amount 与喂 FA/尘门比较的是同一个 decoded.bnbAmount（回测用表列做判式与实时等价的前提）');
   ok(/this\._minTickBnb = Number\.isFinite\(Number\(wsConfig\.minTickBnb\)\) && Number\(wsConfig\.minTickBnb\) >= 0\s*\n\s*\? Number\(wsConfig\.minTickBnb\) : 0\.001;/.test(beSrc), 'C4 阈值取 ws 段同键 minTickBnb（缺省 0.001 = collector 缺省）');
   ok(/this\._minTickBnb = this\.config\.minTickBnb \?\? 0\.001;/.test(colF) && /this\._minTickBnb = this\.config\.minTickBnb \?\? 0\.001;/.test(colM), 'C4b collector 缺省 0.001（两处同值）');
-  ok(/this\._dustTickGate = backtestConfig\.dustTickGate === true;/.test(beSrc), 'C5 开关形状 `backtestConfig.dustTickGate === true`（显式 true 才开）');
+  ok(/this\._dustTickGate = backtestConfig\.dustTickGate !== false;/.test(beSrc), 'C5 开关形状 `backtestConfig.dustTickGate !== false`（缺省开；显式 false 才关——2026-12-06 用户裁定）');
   ok(/this\._dustTicksSkipped \+= 1;|this\._dustTicksSkipped\+\+;/.test(beSrc), 'C6 跳过计数累计（收尾可观测）');
   // 门在 registerToken 分支之后：首见注册不受门影响
   const regIdx = mainBody.indexOf('await this._registerToken(tick);');

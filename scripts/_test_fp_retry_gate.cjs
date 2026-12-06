@@ -262,13 +262,13 @@ console.log('\n[D] 引擎胶水源码锁');
     '回测：resume 块内无 const _fp4T0（防撕裂回潮）');
   // D6 回测：挂点决策时钟=虚拟 tickTs（tickCheck/重评/续跑全链；perf 仪表的
   // 墙钟计数与主循环既有形状一致不算决策时钟）
-  const hookIdx = bt.indexOf('_fpRetryTickBacktest(tick.token_address, token, _frFactors, tick, tickTs)');
+  const hookIdx = bt.indexOf('_fpRetryTickBacktest(tick.token_address, token, _frFactors, tick, tickNow)');
   ok(hookIdx > 0, '回测：主循环挂点存在');
   const hookStart = bt.lastIndexOf('if (this._fpRetryEnsure().pendingOf(tick.token_address)', hookIdx);
   const hookBlock = bt.slice(hookStart, hookIdx + 120);
-  ok(hookBlock.includes('tickCheck(tick.token_address, tickTs)'), '回测：挂点 spacing 判定用 tickTs 虚拟时钟');
-  ok(hookBlock.includes('buildFactorMap(tick.token_address, tickTs)'), '回测：补 build 用 tickTs');
-  ok(hookBlock.includes('_fpRetryTickBacktest(tick.token_address, token, _frFactors, tick, tickTs)'), '回测：重评入口传 tickTs');
+  ok(hookBlock.includes('tickCheck(tick.token_address, tickNow)'), '回测：挂点 spacing 判定用 tickNow 买侧虚拟时钟（T308 续：块时钟开=亚秒，关=整秒 tickTs）');
+  ok(hookBlock.includes('buildFactorMap(tick.token_address, tickNow)'), '回测：补 build 用 tickNow（买侧虚拟时钟）');
+  ok(hookBlock.includes('_fpRetryTickBacktest(tick.token_address, token, _frFactors, tick, tickNow)'), '回测：重评入口传 tickNow（与首次评估 fireTs 同一时钟）');
   ok(bt.includes('anchorMs: tickTs }'), '回测：重评 anchorMs=tickTs（as-of 截窗防前视）');
   // D7 共享 glue：登记/重评锚语义
   ok(abs.includes('async _fpRetryOnReject(') && abs.includes('async _fpRetryTick('), '共享 glue 两方法在场');

@@ -229,7 +229,7 @@ function makeHarness(sliceMs) {
     const forIdx = body.indexOf('for (const tick of this._ticks) {');
     const tickCallIdx = body.indexOf('this._replayYield.tick()', forIdx);
     const awaitIdx = body.indexOf('if (_yieldP) await _yieldP;', tickCallIdx);
-    const advanceIdx = body.indexOf('await this._advanceDebouncer(tickTs);', forIdx);
+    const advanceIdx = body.indexOf('await this._advanceDebouncer(tickTs, tickNow);', forIdx);
     const firstContinueIdx = body.indexOf('continue;', forIdx);
     assert('D2 调用点在主循环 for 内', forIdx > 0 && tickCallIdx > forIdx && awaitIdx > tickCallIdx);
     assert('D2 让出先于本 tick 首个 await（_advanceDebouncer）与首个 continue 路径',

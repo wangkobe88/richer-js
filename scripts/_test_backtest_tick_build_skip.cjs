@@ -332,7 +332,7 @@ console.log('C. 源码口径防线');
   const skipIdx = mainLoop.indexOf('shouldSkipTickBuild(tick.token_address, tick.timestamp)');
   const buildIdx = mainLoop.indexOf('buildFactorMap(tick.token_address, tick.timestamp)');
   const tpaIdx = mainLoop.indexOf('checkAndTrigger');
-  const touchIdx = mainLoop.indexOf('this._buyDebouncer.touch(tick.token_address, tick)');
+  const touchIdx = mainLoop.indexOf('this._buyDebouncer.touch(tick.token_address, tick, tickNow)');
   ok(skipIdx > buildIdx && tpaIdx === -1 && touchIdx > skipIdx,
     'C3 顺序：build 分支 → skip 谓词 → touch（skip continue 全跳；TPA 挂点零残留）');
   ok(mainLoop.includes('if (heldTick || !this._tickBuildSkip) {')
