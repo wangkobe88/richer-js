@@ -110,7 +110,9 @@
       "ttlMs": 30000,
       "staleMaxMs": 300000,
       "negTtlMs": 60000,
-      "v2MinWbnbReserve": 0.01
+      "v2MinWbnbReserve": 0.01,
+      "retryDelayMs": 1000,
+      "retryMaxAttempts": 3
     },
     "factorParams": {
       "minPriceUpdateBnb": 0.002,

@@ -185,12 +185,14 @@ class FourMemeAnkrWsCollector {
         // 永久缓存，quote 终态定终身）。查询/换算 provider 与 PCS 合约惰性建（_ensurePcsContracts）
         this._tokenQuote = new Map();
         this._tokenQuoteInflight = new Map(); // token → Promise（同 token 并发共享，注册序即完成序）
+        this._tokenCreateBlock = new Map();   // token → 创建块号（C：盘型按创建块归档查询，确定性无竞态）
         this._quoteRates = new Map();         // quote → {rate, fetchedAtMs, negative}
         this._quoteRateInflight = new Map();  // quote → Promise（同 quote 的 tick 序列保序）
         this._quoteDecimalsCache = new Map(); // quote → decimals
         this._pcsProvider = null;
         this._pcsFactoryContract = null;      // 惰性（首次换算时建）
         this._pcsV3FactoryContract = null;    // 惰性（V2 miss 时 V3 fallback 用）
+        this._helperProvider = null;          // 惰性（盘型查询独立走 Ankr HTTP 归档，与 WSS 同源）
         this._helperContract = null;          // 惰性（首次查 quote 时建）
         this._pcsRouterContract = null;       // 惰性（多跳源④ quote→WBNB）
         const qrCfg = this.config.quoteRate || {};
@@ -199,6 +201,9 @@ class FourMemeAnkrWsCollector {
         this._quoteRateNegTtlMs = qrCfg.negTtlMs ?? 60000;
         // V2 灰尘池防线（T111 同款）：WBNB 侧储备 < 该值（BNB）= 残池挂价不可信，降级 V3
         this._v2MinWbnbReserve = qrCfg.v2MinWbnbReserve ?? 0.01;
+        // A：盘型创建块竞态短时重试（RPC/归档尚未见刚创建的 token 时，等待后重查，首笔 tick 不丢）
+        this._quoteRetryDelayMs = qrCfg.retryDelayMs ?? 1000;
+        this._quoteRetryMaxAttempts = qrCfg.retryMaxAttempts ?? 3;
 
         this._experimentId = null;
 
@@ -229,6 +234,7 @@ class FourMemeAnkrWsCollector {
             bnbUsdUpdates: 0,
             quoteTokenQueried: 0,      // getTokenInfo 成功查得盘型的 token 数（含 0x0=BNB 盘）
             quoteTokenQueryFailed: 0,   // getTokenInfo eth_call 失败（RPC 故障，tick 跳过）
+            quoteTokenQueryRetried: 0,  // getTokenInfo 竞态/瞬时失败后短时重试次数（A）
             quoteTokenNotVisible: 0,    // getTokenInfo 返回全零结构（tokenManager=0x0）=创建块竞态 RPC 尚不可见，tick 跳过
             quoteConverted: 0,          // quote 盘 tick 成功换算成 BNB
             quoteRateUnavailable: 0,    // 换算汇率不可得（三级源+多跳全 miss / 负缓存期内）
@@ -723,6 +729,10 @@ class FourMemeAnkrWsCollector {
     // ═══════════════ TokenCreate：发现 ═══════════════
 
     _handleTokenCreate(info) {
+        // C：记录创建块号——盘型按创建块归档查询（quote 在创建块即不可变终态，确定性无竞态）
+        if (info.blockNumber != null) {
+            this._tokenCreateBlock.set(String(info.token || '').toLowerCase(), Number(info.blockNumber));
+        }
         // T253 D4 行环播种：由 TokenCreate 建的条目=历史完整（partial:false）。完整性规则
         // 「条目完整 ⇔ 由 TokenCreate 播种且未被清扫」——非播种条目（重启前出生的票 /
         // 断流被清扫后复活的票，由 _ringPush 惰性新建）一律 partial:true，门层不拿残缺
@@ -1141,14 +1151,43 @@ class FourMemeAnkrWsCollector {
         this._pcsProvider = new ethers.JsonRpcProvider(rpcUrl, 56, { batchMaxCount: 1 });
         this._pcsFactoryContract = new ethers.Contract(PCS_V2_FACTORY, FACTORY_ABI, this._pcsProvider);
         this._pcsV3FactoryContract = new ethers.Contract(PCS_V3_FACTORY, V3_FACTORY_ABI, this._pcsProvider);
-        this._helperContract = new ethers.Contract(TOKEN_MANAGER_HELPER3, HELPER_GET_TOKEN_INFO_ABI, this._pcsProvider);
+        // B：盘型查询独立走 Ankr HTTP（与 WSS 同源 + 归档能力）——getTokenInfo 需按创建块查
+        // 历史状态（C），dataseed 无归档（历史 blockTag eth_call 恒「missing revert data」）。
+        // 汇率换算（V2/V3/router）仍走 dataseed（不涉及竞态，避免吃 Ankr 配额）。
+        const helperRpcUrl = this._resolveAnkrHttpUrl() || rpcUrl;
+        this._helperProvider = new ethers.JsonRpcProvider(helperRpcUrl, 56, { batchMaxCount: 1 });
+        this._helperContract = new ethers.Contract(TOKEN_MANAGER_HELPER3, HELPER_GET_TOKEN_INFO_ABI, this._helperProvider);
         this._pcsRouterContract = new ethers.Contract(PANCAKE_V2_ROUTER, ROUTER_ABI, this._pcsProvider);
     }
 
     /**
-     * 查 token 盘型（惰性首笔查 + 永久缓存 + inflight 去重）。
-     * @returns {Promise<string|null>} quote 币地址（0x0=BNB 盘）；null=eth_call 失败（RPC 故障，
-     *          调用方跳过该 tick 宁漏不污染；不缓存失败，下笔 tick 重试）
+     * 从 ANKR_WS_URL / ANKR_API_KEY 推导 Ankr HTTP 端点（与 WSS 同源；flap _resolveBackfillRpcUrl 同款）。
+     * @returns {string|null} https://rpc.ankr.com/bsc/<key>；无 key 时 null（回落主 rpcUrl）
+     */
+    _resolveAnkrHttpUrl() {
+        const wsUrl = process.env.ANKR_WS_URL || '';
+        const wsKey = wsUrl.split('/').pop();
+        // 无 key 的 wss://rpc.ankr.com/bsc/ws 尾段 'ws' 不是 key——合格才用，否则回退 ANKR_API_KEY
+        const key = (wsKey && wsKey.length >= 20 ? wsKey : '')
+            || (process.env.ANKR_API_KEY && process.env.ANKR_API_KEY.length >= 20 ? process.env.ANKR_API_KEY : '');
+        if (key) return `https://rpc.ankr.com/bsc/${key}`;
+        return null;
+    }
+
+    /**
+     * 查 token 盘型（惰性首笔查 + 永久缓存 + inflight 去重 + 创建块竞态三重根治 A/B/C）。
+     * @returns {Promise<string|null>} quote 币地址（0x0=BNB 盘）；null=盘型不可得（调用方跳过该 tick
+     *          宁漏不污染；不缓存失败，下笔 tick 重试）
+     *
+     * 2026-12-06 抗量子攻击 660 USDT→660 BNB 案：TokenCreate 与首笔 TokenPurchase 同块时，
+     * WSS 日志先到而「latest」RPC 尚未见该 token，getTokenInfo 对未注册 token 不 revert 而是返回
+     * 全零默认结构（version=0/tokenManager=0x0/quote=0x0），旧逻辑把 quote=0x0 永久缓存成「BNB 盘
+     * 终态」→ 该 token 后续所有 tick 按 BNB 盘落库、USDT 金额冒充 BNB。
+     *
+     * 三重根治：
+     *   B 统一数据源——盘型查询走 Ankr HTTP（与 WSS 同源，非 dataseed），压缩跨供应商时滞；
+     *   C 按创建块归档查询——quote 在创建块即不可变终态，用 { blockTag: 创建块 } 确定性取到正确值；
+     *   A 短时重试——归档块尚未就绪 / tokenManager=0x0 时 wait retryDelayMs 重查（首笔 tick 不丢）。
      */
     async _getTokenQuote(token) {
         const cached = this._tokenQuote.get(token);
@@ -1157,32 +1196,43 @@ class FourMemeAnkrWsCollector {
         if (inflight) return inflight;
 
         const p = (async () => {
-            try {
-                this._ensurePcsContracts();
-                const info = await this._helperContract.getTokenInfo(token);
-                const quote = lowerAddr(info.quote); // 第 3 字段（getTokenInfo 13 元组）
-                // ★创建块竞态（2026-12-06 抗量子攻击 660 USDT→660 BNB 案）：TokenCreate 与首笔
-                // TokenPurchase 同块时，WSS 日志先到而 RPC（dataseed「latest」）尚未见该 token，
-                // getTokenInfo 对未注册 token 不 revert，而是返回全零默认结构（version=0/tokenManager=0x0/
-                // quote=0x0）。此时 quote=0x0 不是「BNB 盘终态」而是「未知」——若照旧永久缓存 0x0，
-                // 该 token 后续所有 tick 都按 BNB 盘落库，USDT 金额冒充 BNB（首笔 660 USDT 显示成 660 BNB）。
-                // 判据用 tokenManager（已注册 token 恒指向 TokenManager 非零地址）：全零=不可见→跳过不缓存，
-                // 下笔 tick 重查，RPC 追上后即正确查到 USDT 盘并永久缓存。
-                const tokenManager = lowerAddr(info.tokenManager);
-                if (tokenManager === ZERO_ADDRESS) {
-                    this.stats.quoteTokenNotVisible++;
-                    this.logger.debug('', 'FourMemeAnkrWsCollector',
-                        `盘型查询 token 尚未可见(RPC 落后于 WSS，本 tick 跳过下笔重查): token=${token}`);
+            this._ensurePcsContracts();
+            const createBlock = this._tokenCreateBlock.get(token);
+            const overrides = createBlock != null ? { blockTag: createBlock } : undefined;
+            const maxAttempts = 1 + this._quoteRetryMaxAttempts;
+            for (let attempt = 0; attempt < maxAttempts; attempt++) {
+                try {
+                    const info = await this._helperContract.getTokenInfo(token, overrides);
+                    const tokenManager = lowerAddr(info.tokenManager);
+                    if (tokenManager === ZERO_ADDRESS) {
+                        // A：RPC/归档尚未见该 token（全零默认）→ 短时重试，首笔 tick 不丢
+                        this.stats.quoteTokenNotVisible++;
+                        if (attempt + 1 < maxAttempts) {
+                            this.logger.debug('', 'FourMemeAnkrWsCollector',
+                                `盘型查询 token 尚未可见(第${attempt + 1}次，${this._quoteRetryDelayMs}ms 后重试): token=${token}`);
+                            await this._sleep(this._quoteRetryDelayMs);
+                            continue;
+                        }
+                        this.logger.debug('', 'FourMemeAnkrWsCollector',
+                            `盘型查询 token 重试耗尽仍不可见(本 tick 跳过): token=${token}`);
+                        return null;
+                    }
+                    const quote = lowerAddr(info.quote); // 第 3 字段（getTokenInfo 13 元组）
+                    this._tokenQuote.set(token, quote);
+                    this.stats.quoteTokenQueried++;
+                    return quote;
+                } catch (err) {
+                    // A：瞬时失败（归档块未就绪 / 网络抖动）→ 重试；重试耗尽才落失败计数
+                    if (attempt + 1 < maxAttempts) {
+                        this.stats.quoteTokenQueryRetried++;
+                        await this._sleep(this._quoteRetryDelayMs);
+                        continue;
+                    }
+                    this.stats.quoteTokenQueryFailed++;
+                    this.logger.warn('', 'FourMemeAnkrWsCollector',
+                        `盘型查询失败(tick 将跳过): token=${token} ${err.message}`);
                     return null;
                 }
-                this._tokenQuote.set(token, quote);
-                this.stats.quoteTokenQueried++;
-                return quote;
-            } catch (err) {
-                this.stats.quoteTokenQueryFailed++;
-                this.logger.warn('', 'FourMemeAnkrWsCollector',
-                    `盘型查询失败(tick 将跳过): token=${token} ${err.message}`);
-                return null;
             }
         })();
 
@@ -1192,6 +1242,11 @@ class FourMemeAnkrWsCollector {
         } finally {
             this._tokenQuoteInflight.delete(token);
         }
+    }
+
+    /** 短时等待（A 重试用；抽出便于单测打桩）。 */
+    _sleep(ms) {
+        return new Promise((resolve) => setTimeout(resolve, ms));
     }
 
     /**

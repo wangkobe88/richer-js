@@ -78,13 +78,15 @@ function testDustReserve() {
     console.log('A. isDustV2WbnbReserve 边界 ✓');
 }
 
-// ── B. _getTokenQuote 缓存 / 失败 / 小写化 / 创建块竞态 ──
+// ── B. _getTokenQuote 缓存 / 失败 / 小写化 / A重试 / C创建块 ──
 async function testGetTokenQuote() {
     const c = makeCollector();
     c._ensurePcsContracts = () => {}; // no-op，_helperContract 手动打桩
+    c._sleep = async () => {};        // 打桩：跳过 A 重试的真实等待
     const TM = '0x5c952063c7fc8610FFDB798152D69F0B9550762b';
-    c._helperContract = { getTokenInfo: async () => ({ quote: USDT, tokenManager: TM }) };
 
+    // 小写化 + 无创建块（走 latest 查询）
+    c._helperContract = { getTokenInfo: async () => ({ quote: USDT, tokenManager: TM }) };
     const q1 = await c._getTokenQuote('0xtoken1');
     assert.strictEqual(q1, USDT_LOWER, 'quote 小写化');
 
@@ -95,26 +97,60 @@ async function testGetTokenQuote() {
     assert.strictEqual(q2, USDT_LOWER, '缓存命中返回原值');
     assert.strictEqual(calls, 0, '缓存命中不再查 getTokenInfo');
 
-    // 失败 → null（不缓存，下笔重试）
+    // 失败（重试耗尽）→ null（不缓存，下笔重试）
     c._helperContract = { getTokenInfo: async () => { throw new Error('rpc down'); } };
     const q3 = await c._getTokenQuote('0xtoken2');
     assert.strictEqual(q3, null, '查询失败返回 null');
     assert.strictEqual(c._tokenQuote.has('0xtoken2'), false, '失败不缓存');
+    assert.strictEqual(c.stats.quoteTokenQueryRetried, 3, '失败重试 3 次');
+    assert.strictEqual(c.stats.quoteTokenQueryFailed, 1, '最终失败计数 1');
 
-    // ★创建块竞态（2026-12-06 抗量子攻击 660 USDT→660 BNB 案）：tokenManager=0x0（全零默认结构）
-    // = RPC 落后于 WSS、token 尚未可见 → null 不缓存，下笔 tick 重查（绝不把 0x0 永久缓存成 BNB 盘终态）
+    // ★A 重试成功：前 2 次 tokenManager=0x0（不可见），第 3 次返回真实 USDT → 首笔 tick 不丢
+    let attempt = 0;
+    c._helperContract = { getTokenInfo: async () => {
+        attempt++;
+        return attempt <= 2 ? { quote: ZERO, tokenManager: ZERO, version: 0n } : { quote: USDT, tokenManager: TM };
+    } };
+    const q4 = await c._getTokenQuote('0xtoken4');
+    assert.strictEqual(q4, USDT_LOWER, 'A 重试后成功查到 USDT 盘');
+    assert.strictEqual(c._tokenQuote.get('0xtoken4'), USDT_LOWER, '重试成功后已缓存');
+    assert.strictEqual(attempt, 3, '共查询 3 次（2 次不可见 + 1 次成功）');
+
+    // ★竞态重试耗尽仍不可见 → null 不缓存（绝不把 0x0 永久缓存成 BNB 盘终态）
     c._helperContract = { getTokenInfo: async () => ({ quote: ZERO, tokenManager: ZERO, version: 0n }) };
-    const q4 = await c._getTokenQuote('0xtoken3');
-    assert.strictEqual(q4, null, 'tokenManager=0x0 返回 null（跳过不缓存）');
-    assert.strictEqual(c._tokenQuote.has('0xtoken3'), false, '竞态不缓存');
-    assert.strictEqual(c.stats.quoteTokenNotVisible, 1, 'quoteTokenNotVisible 计数');
-    assert.strictEqual(c.stats.quoteTokenQueried, 1, 'quoteTokenQueried 不增（token1 只查一次）');
+    const q5 = await c._getTokenQuote('0xtoken5');
+    assert.strictEqual(q5, null, '重试耗尽返回 null');
+    assert.strictEqual(c._tokenQuote.has('0xtoken5'), false, '竞态不缓存');
 
-    // 下笔 tick 重查：RPC 追上后返回真实 quote → 正常缓存
-    c._helperContract = { getTokenInfo: async () => ({ quote: USDT, tokenManager: TM }) };
-    const q5 = await c._getTokenQuote('0xtoken3');
-    assert.strictEqual(q5, USDT_LOWER, '竞态后重查正确查到 USDT 盘');
-    console.log('B. _getTokenQuote 缓存/失败/小写化/创建块竞态 ✓');
+    // ★C：有创建块时，getTokenInfo 收到 { blockTag: 创建块 }（按创建块归档查询，确定性无竞态）
+    let capturedOverrides;
+    c._helperContract = { getTokenInfo: async (t, overrides) => { capturedOverrides = overrides; return { quote: USDT, tokenManager: TM }; } };
+    c._tokenCreateBlock.set('0xtoken6', 137732139);
+    await c._getTokenQuote('0xtoken6');
+    assert.deepStrictEqual(capturedOverrides, { blockTag: 137732139 }, 'C 按创建块归档查询');
+    console.log('B. _getTokenQuote 缓存/失败/小写化/A重试/C创建块 ✓');
+}
+
+// ── B2. _resolveAnkrHttpUrl（B 统一数据源：从 ANKR_WS_URL/ANKR_API_KEY 推导 Ankr HTTP）──
+function testResolveAnkrHttpUrl() {
+    const c = makeCollector();
+    const oldWs = process.env.ANKR_WS_URL;
+    const oldKey = process.env.ANKR_API_KEY;
+    const KEY = '4d263b0f06e673f5ce9d0b826b5cbcfa779861447b04c1ecb263938506a8abb9';
+    try {
+        process.env.ANKR_WS_URL = `wss://rpc.ankr.com/bsc/ws/${KEY}`;
+        process.env.ANKR_API_KEY = '';
+        assert.strictEqual(c._resolveAnkrHttpUrl(), `https://rpc.ankr.com/bsc/${KEY}`, 'ANKR_WS_URL → HTTP');
+        process.env.ANKR_WS_URL = 'wss://rpc.ankr.com/bsc/ws'; // 尾段 'ws' 非 key
+        assert.strictEqual(c._resolveAnkrHttpUrl(), null, '无 key 回落 null');
+        process.env.ANKR_WS_URL = '';
+        process.env.ANKR_API_KEY = KEY;
+        assert.strictEqual(c._resolveAnkrHttpUrl(), `https://rpc.ankr.com/bsc/${KEY}`, 'ANKR_API_KEY 兜底');
+    } finally {
+        process.env.ANKR_WS_URL = oldWs;
+        process.env.ANKR_API_KEY = oldKey;
+    }
+    console.log('B2. _resolveAnkrHttpUrl ✓');
 }
 
 // ── C. _fetchQuoteRateFromRpc 源顺序 + WBNB 特判 + 全 miss ──
@@ -276,6 +312,7 @@ Promise.all([
     testTradeBranch(),
     testGradBranch(),
 ]).then(() => {
+    testResolveAnkrHttpUrl();
     console.log('\n✅ _test_fourmeme_quote_conversion 全部通过');
 }).catch((e) => {
     console.error(e);
