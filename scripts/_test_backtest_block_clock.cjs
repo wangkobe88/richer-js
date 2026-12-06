@@ -18,7 +18,8 @@
  *     时钟关=整秒合并评估（2 次评估：4 笔 / 5 笔）、时钟开=按块评估（3 次：3 / 4 / 5 笔）；去抖 600ms >
  *     块间隔时跨块合并（与实盘同参数的行为一致）；卖确认窗恒用整秒 tickTs；门层内存拉数 as-of 按 vt 截
  *  C. 源码口径防线：主循环 tickNow 只进买侧（去抖推进 / FP 重评 / touch）、卖侧仍 tickTs；标注先于
- *     per-token 索引构建；memPullTicksFromIndex 优先 vt；TickDebouncer.touch 第三参；开关缺省关；
+ *     per-token 索引构建；memPullTicksFromIndex 优先 vt；TickDebouncer.touch 第三参；开关缺省开
+ *     （2026-12-06 用户裁定「翻开」，显式 false 才回旧行为——对构造器里的真实表达式求值）；
  *     实盘 per-tick 缺省关；default.json 去抖 200/1000（2026-12-06 用户裁定取 200ms）
  *  D. 实盘 ↔ 回测一致性（合成真值流）：真实出块 450ms 节拍 + 到达延迟（200~1100ms）+ 块内散布下，
  *     「实盘墙钟尾随去抖」与「回测块时钟 + 虚拟去抖」的评估分段逐票对比——首轮评估分段一致率 ≥ 97%
@@ -267,7 +268,16 @@ const S = 1_700_000_000_000; // 整秒对齐的基准时刻
     const annBody = beSrc.slice(beSrc.indexOf('this._blockClock.annotate(this._ticks);'), beSrc.indexOf('this._tokenTickIndex = new Map();'));
     ok(/const _cad = this\._blockClock\.checkCadence\(\);/.test(annBody) && /if \(!_cad\.ok\) \{\s*this\.logger\.error\(/.test(annBody), 'C6d ★节拍校验：回钳占比 > 1% 打 ERROR（跑批后完整性检查能抓到），且在索引构建之前');
   }
-  ok(/this\._blockClockOn = backtestConfig\.blockClock === true;/.test(beSrc), 'C7 开关形状 `backtestConfig.blockClock === true`（显式 true 才开；缺省关=旧行为，待 A/B 后裁定是否翻缺省）');
+  ok(/this\._blockClockOn = backtestConfig\.blockClock !== false;/.test(beSrc), 'C7 ★开关形状 `backtestConfig.blockClock !== false`（缺省开=实盘同一评估形态，2026-12-06 用户裁定「翻开」；显式 false 才回旧行为整秒合并）');
+  {
+    // 缺省语义：构造器里的真实赋值表达式从源码取出来求值（不手抄）
+    const mClock = beSrc.match(/this\._blockClockOn = ([^;\n]+);/);
+    ok(!!mClock, 'C7a 构造器里找到块时钟开关的赋值表达式');
+    const evalClock = new Function('backtestConfig', 'return (' + mClock[1] + ');');
+    ok(evalClock({}) === true, 'C7b ★缺省（未配 blockClock）→ 开', evalClock({}));
+    ok(evalClock({ blockClock: false }) === false, 'C7c 显式 false → 关（回到整秒合并=2026-12-06 之前的回测基线口径）', evalClock({ blockClock: false }));
+    ok(evalClock({ blockClock: true }) === true, 'C7d 显式 true → 开', evalClock({ blockClock: true }));
+  }
   ok(/const ts = rows\[i\]\.vt \?\? rows\[i\]\.timestamp \?\?/.test(beSrc), 'C8 memPullTicksFromIndex as-of 优先 vt、回落 timestamp');
   const tdSrc = fs.readFileSync(TD_PATH, 'utf8');
   ok(/touch\(tokenAddress, tick, touchTs\) \{/.test(tdSrc) && /const ts = touchTs === undefined \? tick\.timestamp : touchTs;/.test(tdSrc), 'C9 TickDebouncer.touch 第三参 touchTs（virtual 模式计时用；缺席=tick.timestamp）');

@@ -892,21 +892,23 @@ class BacktestEngine extends AbstractTradingEngine {
       ? `🧹 回测尘 tick 门已启用（缺省；backtest.dustTickGate=false 可关）：bnb_amount < ${this._minTickBnb} 的 tick 不进因子（与实时 collector 同判式），其余路径照常`
       : '🧹 回测尘 tick 门：关（backtest.dustTickGate=false=旧行为，尘 tick 全量喂 FA——2026-12-06 之前的回测基线口径）');
 
-    // ── 回测亚秒块时钟（backtest.blockClock，T308 续 2026-12-06 用户裁定「虚拟/实盘关掉 per-tick
-    // 对齐回测；去抖取 200ms，实盘/回测同一参数」；缺省 false=旧行为）──
+    // ── 回测亚秒块时钟（backtest.blockClock；T308 续 2026-12-06）──
     // tick.timestamp 是整秒 block_time：同一秒的 tick 在去抖器时钟上「同时」到达，买评估去抖
     // 的评估单位是一秒（signalDebounceMs 在 (0,1000) 内取任何值行为都一样）；实盘是墙钟尾随
     // 去抖，去抖 < 块间隔（450ms）时评估单位是一个块——两个虚拟窗口严格 A/B 的主因。
-    // 开=true：按 core/block-clock 给每个块一个亚秒时刻（同块同刻、相邻块间隔 450ms），买评估
+    // 开（缺省）：按 core/block-clock 给每个块一个亚秒时刻（同块同刻、相邻块间隔 450ms），买评估
     // 去抖 / FP 重评节拍 / 门层内存拉数 as-of 截窗都用它；卖侧时钟不变（仍用整秒 tickTs）。
-    this._blockClockOn = backtestConfig.blockClock === true;
+    // 2026-12-06 用户裁定「翻开」（先看效率代价）：缺省开 = 回测采用与实盘同一评估形态；
+    // 三窗 A/B 整秒合并 327 票 +19.1842 B → 按块评估 343 票 +18.8497 B。显式
+    // backtest.blockClock=false 才回到旧行为（整秒合并评估 = 2026-12-06 之前全部回测基线的口径）。
+    this._blockClockOn = backtestConfig.blockClock !== false;
     this._blockClock = null;
     // 块间隔：缺省协议出环节拍 450ms（core/block-clock 头注：流内平均间隔被偶发停顿撑大，不能当节拍用）；
     // 实验级 backtest.blockIntervalMs 显式覆盖（链上出块速度变了才需要；非法值 BlockClock 构造即抛）
     this._blockIntervalMs = backtestConfig.blockIntervalMs;
     this.logger.info(this._experimentId, 'BacktestEngine', this._blockClockOn
-      ? `⏱ 回测亚秒块时钟已启用（backtest.blockClock=true）：同一块 tick 同一时刻、相邻块间隔 ${this._blockIntervalMs === undefined ? '协议节拍 450' : this._blockIntervalMs}ms——买评估去抖 ${wsConfig.signalDebounceMs ?? 1500}ms < 块间隔即按块评估（对齐实盘墙钟尾随去抖）`
-      : `⏱ 回测亚秒块时钟：关（缺省=旧行为：买评估去抖 ${wsConfig.signalDebounceMs ?? 1500}ms 按整秒合并评估，参数在 (0,1000) 内不改变行为）`);
+      ? `⏱ 回测亚秒块时钟已启用（缺省；backtest.blockClock=false 可关）：同一块 tick 同一时刻、相邻块间隔 ${this._blockIntervalMs === undefined ? '协议节拍 450' : this._blockIntervalMs}ms——买评估去抖 ${wsConfig.signalDebounceMs ?? 1500}ms < 块间隔即按块评估（对齐实盘墙钟尾随去抖）`
+      : `⏱ 回测亚秒块时钟：关（backtest.blockClock=false=旧行为：买评估去抖 ${wsConfig.signalDebounceMs ?? 1500}ms 按整秒合并评估，参数在 (0,1000) 内不改变行为——2026-12-06 之前的回测基线口径）`);
 
     // 6.7 引擎级止损双腿（虚拟↔回测一致性 2026-10-10 对齐，a21fa102 配对案）：语义
     //     与实时引擎 FourMemeWssTradingEngine 完全一致——不配 stopLoss 段 = 机制完全
