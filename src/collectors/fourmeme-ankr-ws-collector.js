@@ -1198,11 +1198,14 @@ class FourMemeAnkrWsCollector {
         const p = (async () => {
             this._ensurePcsContracts();
             const createBlock = this._tokenCreateBlock.get(token);
-            const overrides = createBlock != null ? { blockTag: createBlock } : undefined;
             const maxAttempts = 1 + this._quoteRetryMaxAttempts;
             for (let attempt = 0; attempt < maxAttempts; attempt++) {
                 try {
-                    const info = await this._helperContract.getTokenInfo(token, overrides);
+                    // C：有创建块则按创建块归档查询；无则 latest（不显式传 undefined——ethers v6 会
+                    // 把显式 undefined 当第二实参解析成 overrides 触发「no matching fragment」）
+                    const info = createBlock != null
+                        ? await this._helperContract.getTokenInfo(token, { blockTag: createBlock })
+                        : await this._helperContract.getTokenInfo(token);
                     const tokenManager = lowerAddr(info.tokenManager);
                     if (tokenManager === ZERO_ADDRESS) {
                         // A：RPC/归档尚未见该 token（全零默认）→ 短时重试，首笔 tick 不丢
