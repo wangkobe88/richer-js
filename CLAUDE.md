@@ -114,6 +114,8 @@ node scripts/gmgn-token-forensics.cjs --token <addr> [--anchor <ISO> --window <s
 - **`backtest.stripSenderAddress` 对照臂**：剥内存 tick 的 sender → 消费侧 COALESCE 回退 trader（=修正前 bit-identical）
 - **`backtest.tickBuildSkip` 默认开**：出窗票跳过 build；显式 `false` 恢复旧行为
 - **回放 tick 对象的时间字段（T266 续事故修复）**：`_loadWssTicks` 组装的 tick 对象只带 `timestamp`（FA 只读它）、不带 `block_time`；凡按 `t.block_time` 取时间的 `_ticks` 消费方（TPA 钱包索引 → `_fetchWalletTicksBatch` as-of 截窗 + `buildProfileFromTicks`）必须先有该字段——缺字段的行 `new Date(undefined)`=NaN、比较恒 false，被**静默过滤**（不抛错；T264 起的全部回测 TPA 臂钱包画像残缺，只剩被门层 `memPullTicksFromIndex`（T148d）就地补过的票上的 ticks）。现行：`_runLoadPipeline` 在 `tpa.setWalletTicksIndex` 前调 `ensureTicksBlockTime` 按 timestamp 就地补（与 T148d 同款 ISO 格式），`setWalletTicksIndex` 对缺字段行告警计数不改写。**新增读 `block_time` 的消费方一律在取数前走该补写，不得依赖门层 mem pull 的惰性补**；单测 `_test_backtest_tpa_tick_time`。
+- **回测尘 tick 门（T308，实验级 `backtest.dustTickGate`，缺省关；代码 `b42457fc`）**：开=喂 FA 前按 collector 同判式跳过 `bnb_amount < minTickBnb`（缺省 0.001）的尘 tick（实时/虚拟/live 本就不喂），**只跳过 `processTick` 一行**（首见注册 / 入池 / 落库 / 卖腿扫描 / 门层取数照常）；缺省关=旧行为全量喂，存量回测基线零变化。三窗 A/B −0.0552 B（几乎中性）；是否翻缺省待用户裁定。单测 `_test_backtest_dust_tick_gate`
+- **⚠回测买腿评估时机 ≠ 实时（T308）**：回测所有买腿统一走 `_buyDebouncer`——`block_time` 整秒，**同一秒的 tick 全部喂完、去抖到期（首触 tick 时刻 +200ms）才评估一次**；实时/虚拟的触发腿是 **per-tick**（`fourmemeWs.signalGatePerTickEval` 缺省 true：每笔 tick 到达立刻评估，且第一次评估在本笔 wallet 段补喂之前）。开盘捆绑簇上两者看到的状态不同 → 虚拟与同窗回测成交集合不一致的主因（远大于尘 tick；7 张不一致票里 6 张只靠这一差异即可用真 FA 重放复现）；**回测成绩=去抖形态，现行虚拟/实盘缺省不是**。拿虚拟/实盘对拍回测前先确认该键；是否对齐待用户裁定。详档交易台账 T308
 - 回测不嵌 OPB；`_alignClassifiedAsOf=true`（TPA 防前视）；叙事直调同链路（时漏已知，只比相对增量）
 
 ### Case 集合管理（多层面问题 Case 资产统一维护）
