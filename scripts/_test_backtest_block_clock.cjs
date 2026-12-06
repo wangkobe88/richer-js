@@ -11,7 +11,9 @@
  * 覆盖：
  *  A. BlockClock 纯函数真值表：首块锚秒初 / 同块同刻 / 相邻块 +450 / 秒边界以 block_time 为准（抬到秒初、
  *     压到秒末）/ 块号倒退重锚 / block_time 倒退单调 / 缺块号回落 / 构造护栏 / 随机真值流：整数秒恒等于
- *     block_time、单调、相邻块间隔 ≥ 块间隔、20 块内收敛到真实时刻 50ms 内
+ *     block_time、单调、相邻块间隔 ≥ 块间隔、20 块内收敛到真实时刻 60ms 内 / ★含停顿的真实流：协议节拍 450
+ *     回钳为 0、停顿由秒边界抬升重新对齐；「流内平均间隔」当节拍用会超前（回钳 > 1%，节拍校验失败）；节拍不符时
+ *     checkCadence 报错、显式覆盖后恢复
  *  B. 主循环行为（打桩驱动真实 _runMainLoop + 真实 TickDebouncer）：★事故现场反证——同一批 tick
  *     时钟关=整秒合并评估（2 次评估：4 笔 / 5 笔）、时钟开=按块评估（3 次：3 / 4 / 5 笔）；去抖 600ms >
  *     块间隔时跨块合并（与实盘同参数的行为一致）；卖确认窗恒用整秒 tickTs；门层内存拉数 as-of 按 vt 截
@@ -31,7 +33,7 @@ const BC_PATH = path.join(__dirname, '..', 'src', 'trading-engine', 'core', 'blo
 const TD_PATH = path.join(__dirname, '..', 'src', 'trading-engine', 'core', 'TickDebouncer.js');
 const DEF_PATH = path.join(__dirname, '..', 'config', 'default.json');
 const { createReplayYielder } = require(path.join(__dirname, '..', 'src', 'trading-engine', 'core', 'replay-yield.js'));
-const { BlockClock, DEFAULT_BLOCK_INTERVAL_MS, estimateBlockIntervalMs } = require(BC_PATH);
+const { BlockClock, DEFAULT_BLOCK_INTERVAL_MS } = require(BC_PATH);
 const { TickDebouncer } = require(TD_PATH);
 
 let passed = 0, failed = 0;
@@ -120,22 +122,30 @@ const S = 1_700_000_000_000; // 整秒对齐的基准时刻
   }
 
   {
-    // 块间隔实测：真实 450.3ms × 10 万块 → 估计误差 < 0.02ms；短流 / 缺块号 / 空流 → null
-    let t = S + 300; const big = [];
-    for (let b = 0; b < 100000; b++) { big.push({ block_number: 50000000 + b, timestamp: Math.floor(t / 1000) * 1000 }); t += 450.3; }
-    const est = estimateBlockIntervalMs(big);
-    ok(Math.abs(est - 450.3) < 0.02, 'A16 ★块间隔实测：真实 450.3ms × 10 万块 → 估计误差 < 0.02ms', est);
-    ok(estimateBlockIntervalMs(big.slice(0, 500)) === null && estimateBlockIntervalMs(big.slice(0, 5000).map((x) => ({ timestamp: x.timestamp }))) === null && estimateBlockIntervalMs([]) === null, 'A16b 流太短（跨度不足 1000 块）/ 缺块号 / 空流 → null（调用方用缺省）');
-    // 节拍与真实出块有偏差时（真实 450.3 / 449.7）：相邻块间隔被压到 < 去抖 200ms 的次数恒为 0（按块评估
-    // 不依赖节拍精确）；实测节拍让秒边界校正次数显著减少（相位更准）
-    const mkStream = (truthInterval, n) => { const arr = []; let tt = S + 300; for (let b = 0; b < n; b++) { arr.push({ block_number: 60000000 + b, timestamp: Math.floor(tt / 1000) * 1000 }); tt += truthInterval; } return arr; };
-    const runStream = (intervalMs, arr) => { const c = new BlockClock({ blockIntervalMs: intervalMs }); let prev = null, small = 0; for (const x of arr) { const vt = c.timeOf(x.block_number, x.timestamp); if (prev !== null && vt - prev < 200) small++; prev = vt; } return { small, corrections: c.stats.clampUp + c.stats.clampDown }; };
-    for (const truthInterval of [450.3, 449.7]) {
-      const arr = mkStream(truthInterval, 20000);
-      const fixed = runStream(450, arr), estd = runStream(estimateBlockIntervalMs(arr), arr);
-      ok(fixed.small === 0 && estd.small === 0, `A16c ★真实出块 ${truthInterval}ms：固定 450 节拍与实测节拍下，相邻块间隔 < 200ms 的次数均为 0`, { fixed, estd });
-      ok(estd.corrections < fixed.corrections, `A16d 真实出块 ${truthInterval}ms：实测节拍的秒边界校正次数更少（相位更准）`, { fixed: fixed.corrections, estd: estd.corrections });
-    }
+    // ★含停顿的真实流：真实节拍 450ms + 每 400 个块一次约 1 秒的链上停顿（block_time 多跳 1 秒）。
+    //   协议节拍 450：回钳 0、相邻块间隔恒 ≥ 450、每次停顿由秒边界抬升重新对齐。
+    //   「流内平均间隔」（时间跨度 ÷ 块号跨度）= 450 + 停顿摊薄 ≈ 452.5ms：拿它当节拍会略微超前 → 回钳占比 > 1%。
+    //   ——首版（af36201b）正是用了流内最小二乘估计：真实流回钳 4.2%~4.9%、相邻块间隔被压到最小 225~352ms，已撤。
+    const N = 20000, STALL_EVERY = 400;
+    const mkStallStream = () => { const arr = []; let t = S + 300, extra = 0; for (let b = 0; b < N; b++) { arr.push({ block_number: 70000000 + b, timestamp: Math.floor((t + extra) / 1000) * 1000 }); t += 450; if ((b + 1) % STALL_EVERY === 0) extra += 1000; } return arr; };
+    const runStream = (intervalMs, arr) => { const c = new BlockClock({ blockIntervalMs: intervalMs }); let prev = null, minGap = Infinity; for (const x of arr) { const vt = c.timeOf(x.block_number, x.timestamp); if (prev !== null) minGap = Math.min(minGap, vt - prev); prev = vt; } return { c, minGap }; };
+    const stall = mkStallStream();
+    const avgInterval = (stall[stall.length - 1].timestamp - stall[0].timestamp) / (stall[N - 1].block_number - stall[0].block_number);
+    ok(avgInterval > 452 && avgInterval < 453, 'A16 夹具自检：含停顿流的「平均间隔」≈ 452.5ms（被停顿撑大）', avgInterval);
+    const proto = runStream(undefined, stall);
+    ok(proto.c.blockIntervalMs === DEFAULT_BLOCK_INTERVAL_MS && proto.c.stats.clampDown === 0, 'A16b ★协议节拍 450 在含停顿流上回钳 0 次', proto.c.stats);
+    // 每次停顿让节拍落后约 1 秒，随后几个周期里逐次由秒边界抬升收敛（每次抬升把落后量压到当拍真实相位）——
+    // 抬升只会拉大间隔，所以间隔下界不受影响
+    ok(proto.minGap >= 450 && proto.c.stats.clampUp >= Math.floor(N / STALL_EVERY) && proto.c.stats.clampUp <= 20 * Math.floor(N / STALL_EVERY), 'A16c ★相邻块间隔恒 ≥ 450ms；停顿后由秒边界抬升重新对齐（每次停顿 1~20 次，有界）', { minGap: proto.minGap, clampUp: proto.c.stats.clampUp, stalls: Math.floor(N / STALL_EVERY) });
+    ok(proto.c.checkCadence().ok === true, 'A16d 节拍校验通过', proto.c.checkCadence());
+    const avgRun = runStream(avgInterval, stall);
+    ok(!avgRun.c.checkCadence().ok && avgRun.c.checkCadence().clampDownRatio > 0.01 && avgRun.c.stats.clampDown > 0, 'A16e ★事故现场反证：把「流内平均间隔」当节拍 → 节拍超前、回钳 > 1%、节拍校验失败', avgRun.c.checkCadence());
+    // 节拍不符（真实出块 440ms）：缺省 450 回钳超限 → 校验失败；显式覆盖 440 → 恢复
+    let t = S + 300; const fast = []; for (let b = 0; b < 8000; b++) { fast.push({ block_number: 80000000 + b, timestamp: Math.floor(t / 1000) * 1000 }); t += 440; }
+    ok(!runStream(undefined, fast).c.checkCadence().ok, 'A17 ★真实出块 440ms 而节拍仍用 450：节拍校验失败（回钳 > 1%）', runStream(undefined, fast).c.checkCadence());
+    ok(runStream(440, fast).c.checkCadence().ok, 'A17b 显式覆盖 blockIntervalMs=440：校验通过', runStream(440, fast).c.checkCadence());
+    threw = false; try { new BlockClock({ blockIntervalMs: 1500 }); } catch (_e) { threw = true; }
+    ok(threw, 'A17c 覆盖值非法（≥1000）构造即抛（拒启）');
   }
 
   // ═══════════════ B. 主循环行为 ═══════════════
@@ -251,7 +261,12 @@ const S = 1_700_000_000_000; // 整秒对齐的基准时刻
   const annIdx = beSrc.indexOf('this._blockClock.annotate(this._ticks);');
   const idxIdx = beSrc.indexOf('this._tokenTickIndex = new Map();');
   ok(annIdx > 0 && idxIdx > annIdx && idxIdx - annIdx < 1500, 'C6 ★标注先于 per-token 索引构建（索引行必须带 vt 才能按块截窗）');
-  ok(/const _est = estimateBlockIntervalMs\(this\._ticks\);/.test(beSrc) && /new BlockClock\(\{ blockIntervalMs: _est === null \? DEFAULT_BLOCK_INTERVAL_MS : _est \}\);/.test(beSrc), 'C6b ★块间隔取本回放流实测值（实测不出才用缺省 450）');
+  ok(/this\._blockIntervalMs = backtestConfig\.blockIntervalMs;/.test(beSrc) && /new BlockClock\(\{ blockIntervalMs: this\._blockIntervalMs \}\);/.test(beSrc), 'C6b ★块间隔=协议节拍 450（缺省）/ 实验级 backtest.blockIntervalMs 显式覆盖；引擎不再用「流内平均间隔」当节拍');
+  ok(!/estimateBlockIntervalMs/.test(beSrc) && !/estimateBlockIntervalMs/.test(fs.readFileSync(BC_PATH, 'utf8')), 'C6c 流内最小二乘估计已撤（首版事故：被偶发停顿撑大的平均值让节拍超前）');
+  {
+    const annBody = beSrc.slice(beSrc.indexOf('this._blockClock.annotate(this._ticks);'), beSrc.indexOf('this._tokenTickIndex = new Map();'));
+    ok(/const _cad = this\._blockClock\.checkCadence\(\);/.test(annBody) && /if \(!_cad\.ok\) \{\s*this\.logger\.error\(/.test(annBody), 'C6d ★节拍校验：回钳占比 > 1% 打 ERROR（跑批后完整性检查能抓到），且在索引构建之前');
+  }
   ok(/this\._blockClockOn = backtestConfig\.blockClock === true;/.test(beSrc), 'C7 开关形状 `backtestConfig.blockClock === true`（显式 true 才开；缺省关=旧行为，待 A/B 后裁定是否翻缺省）');
   ok(/const ts = rows\[i\]\.vt \?\? rows\[i\]\.timestamp \?\?/.test(beSrc), 'C8 memPullTicksFromIndex as-of 优先 vt、回落 timestamp');
   const tdSrc = fs.readFileSync(TD_PATH, 'utf8');

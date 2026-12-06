@@ -901,8 +901,11 @@ class BacktestEngine extends AbstractTradingEngine {
     // 去抖 / FP 重评节拍 / 门层内存拉数 as-of 截窗都用它；卖侧时钟不变（仍用整秒 tickTs）。
     this._blockClockOn = backtestConfig.blockClock === true;
     this._blockClock = null;
+    // 块间隔：缺省协议出环节拍 450ms（core/block-clock 头注：流内平均间隔被偶发停顿撑大，不能当节拍用）；
+    // 实验级 backtest.blockIntervalMs 显式覆盖（链上出块速度变了才需要；非法值 BlockClock 构造即抛）
+    this._blockIntervalMs = backtestConfig.blockIntervalMs;
     this.logger.info(this._experimentId, 'BacktestEngine', this._blockClockOn
-      ? `⏱ 回测亚秒块时钟已启用（backtest.blockClock=true）：同一块 tick 同一时刻、相邻块间隔 450ms——买评估去抖 ${wsConfig.signalDebounceMs ?? 1500}ms < 块间隔即按块评估（对齐实盘墙钟尾随去抖）`
+      ? `⏱ 回测亚秒块时钟已启用（backtest.blockClock=true）：同一块 tick 同一时刻、相邻块间隔 ${this._blockIntervalMs === undefined ? '协议节拍 450' : this._blockIntervalMs}ms——买评估去抖 ${wsConfig.signalDebounceMs ?? 1500}ms < 块间隔即按块评估（对齐实盘墙钟尾随去抖）`
       : `⏱ 回测亚秒块时钟：关（缺省=旧行为：买评估去抖 ${wsConfig.signalDebounceMs ?? 1500}ms 按整秒合并评估，参数在 (0,1000) 内不改变行为）`);
 
     // 6.7 引擎级止损双腿（虚拟↔回测一致性 2026-10-10 对齐，a21fa102 配对案）：语义
@@ -1067,17 +1070,25 @@ class BacktestEngine extends AbstractTradingEngine {
     // per-token 索引构建之前——索引行与 _ticks 是同一批对象，门层内存拉数的 as-of 截窗按 vt
     // 截（memPullTicksFromIndex），晚于评估时刻的同秒后续块不得被拉进来。
     if (this._blockClockOn) {
-      const { BlockClock, estimateBlockIntervalMs, DEFAULT_BLOCK_INTERVAL_MS } = require('../core/block-clock');
-      // 块间隔取本回放流的实测值（块号对 block_time 最小二乘）；实测不出（流太短）才用缺省 450——
-      // 固定节拍遇到略慢的真实出块会累计超前，实测口径才不漂
-      const _est = estimateBlockIntervalMs(this._ticks);
-      this._blockClock = new BlockClock({ blockIntervalMs: _est === null ? DEFAULT_BLOCK_INTERVAL_MS : _est });
+      const { BlockClock } = require('../core/block-clock');
+      // ⚠块间隔=协议节拍 450ms（首版曾用「流内最小二乘实测」450.1~450.2ms：被偶发停顿撑大的平均值，节拍
+      // 略微超前 → 回钳 4.2%~4.9%、相邻块间隔被压到最小 225~352ms；固定 450 在三个时期真实流上回钳为 0）
+      this._blockClock = new BlockClock({ blockIntervalMs: this._blockIntervalMs });
       const n = this._blockClock.annotate(this._ticks);
       const st = this._blockClock.stats;
       this.logger.info(this._experimentId, 'BacktestEngine',
-        `⏱ 亚秒块时钟标注完成: ${n} tick / ${st.blocks} 块（块间隔 ${_est === null ? `缺省 ${this._blockClock.blockIntervalMs}ms（流内实测不出）` : `流内实测 ${this._blockClock.blockIntervalMs.toFixed(3)}ms`}；` +
+        `⏱ 亚秒块时钟标注完成: ${n} tick / ${st.blocks} 块（块间隔 ${this._blockClock.blockIntervalMs}ms${this._blockIntervalMs === undefined ? '=协议节拍' : '=实验级覆盖'}；` +
         `秒边界对齐 ${st.clampUp} 次 / 回钳 ${st.clampDown} 次 / 块号倒退重锚 ${st.reanchored} 次` +
         `${st.timeRegress ? ` / block_time 倒退 ${st.timeRegress} 次` : ''}${st.noBlock ? ` / 缺块号回落整秒 ${st.noBlock} 行` : ''}）`);
+      // 节拍校验：回钳占比 > 1% = 所用块间隔与这条流的真实出环节拍不符——ERROR 留痕（不中断回放；
+      // 跑批后的完整性检查「ERROR 全为 0」会抓到）
+      const _cad = this._blockClock.checkCadence();
+      if (!_cad.ok) {
+        this.logger.error(this._experimentId, 'BacktestEngine',
+          `⏱ 亚秒块时钟节拍校验失败：回钳 ${_cad.clampDown} / ${_cad.blocks} 块 = ${(_cad.clampDownRatio * 100).toFixed(2)}%（> 1%）——` +
+          `块间隔 ${this._blockClock.blockIntervalMs}ms 与该窗口的真实出环节拍不符，按块评估的语义可能退化（回钳把相邻块间隔压小）。` +
+          `核对链上出块速度；确需覆盖用 backtest.blockIntervalMs 显式给出`);
+      }
     }
     this._tokenTickIndex = new Map();
     for (const t of this._ticks) {

@@ -18,8 +18,11 @@
  *   - vt 的整数秒部分恒等于 block_time：相位钳在 [0,1000) 内，只在秒边界按 block_time 重新对齐
  *     （出块节拍估计与 block_time 不一致时，以 block_time 为准：节拍落后于秒边界 → 抬到秒初；
  *     节拍越过秒末 → 压到该秒最后一毫秒）。
- * 块间隔由 estimateBlockIntervalMs 从回放流实测（缺省 450）；真实出块略慢于所用节拍时节拍会累计超前，
- * 所以回测引擎恒用实测值。
+ * 块间隔 = 协议出环节拍 450ms（常量；实验级 backtest.blockIntervalMs 可显式覆盖）。⚠不要用「流内平均间隔」
+ * （块号差 ÷ 时间差，或最小二乘）当节拍——真实流上它是 450.1~450.2ms，多出来的是链上偶发停顿（每几分钟一次、
+ * 一次约 1 秒）：按它走节拍会略微超前，把块压到所在秒的最后一毫秒（回钳），相邻块间隔被压小（实测回钳
+ * 4.2%~4.9%、最小间隔 225~352ms）。固定 450 在 w1003 / w1102 / 12-05 两窗的真实流上回钳次数全为 0、
+ * 相邻块间隔恒 ≥ 450ms；停顿由秒边界抬升（以 block_time 为准）自动重新对齐。
  * 首块的相位未知（block_time 只有整秒）→ 锚在该秒起点；此后每经过一次秒边界抬升，与真实时刻的
  * 差距缩小，最多 20 个块（9 秒）内收敛到 < blockIntervalMs 的公因数 granularity（450ms 节拍下
  * ≤ 50ms）。**相邻块间隔恒 ≥ blockIntervalMs**（抬升只会把间隔拉大），所以
@@ -30,37 +33,7 @@
  * 写 `t.vt`。纯计算、零 DB 零网络。
  */
 
-const DEFAULT_BLOCK_INTERVAL_MS = 450; // BSC 出块间隔缺省（2026-12-05/06 两窗 95,321 笔 tick + w1102 抽样实测 2.221~2.222 块/秒）
-
-/**
- * 从回放 tick 流实测出块间隔（ms）：等距抽样 ≤ 256 笔，块号对 block_time 最小二乘斜率 dt/db。
- * block_time 只有整秒——单个采样点的量化误差 ≤ 1s，最小二乘在整条流上平均后可忽略
- * （单测：真实 450.3ms × 10 万块 → 估计误差 < 0.02ms）。固定 450 的节拍遇到略慢的真实出块
- * （450.3ms）会每块超前 0.3ms、每 1500 块（约 11 分钟）累积到半个块——按实测值走才不漂。
- * 估不出来（流太短 / 缺块号 / 跨度不足 1000 块）→ null，调用方用缺省值。
- * @param {Array<Object>} ticks 已按链上真序排好的回放数组
- * @returns {number|null}
- */
-function estimateBlockIntervalMs(ticks) {
-  if (!Array.isArray(ticks) || ticks.length < 2) return null;
-  const n = ticks.length, step = Math.max(1, Math.floor(n / 256));
-  const pts = [];
-  for (let i = 0; i < n; i += step) {
-    const t = ticks[i];
-    const blk = Number(t && t.block_number);
-    if (t && t.timestamp != null && Number.isFinite(blk)) pts.push([blk, Number(t.timestamp)]);
-  }
-  if (pts.length < 2) return null;
-  const db = pts[pts.length - 1][0] - pts[0][0];
-  if (!(db >= 1000)) return null;
-  let mb = 0, mt = 0;
-  for (const [b, t] of pts) { mb += b; mt += t; }
-  mb /= pts.length; mt /= pts.length;
-  let num = 0, den = 0;
-  for (const [b, t] of pts) { num += (b - mb) * (t - mt); den += (b - mb) * (b - mb); }
-  if (!(den > 0) || !(num > 0)) return null;
-  return num / den;
-}
+const DEFAULT_BLOCK_INTERVAL_MS = 450; // BSC 协议出环节拍 0.45s
 
 class BlockClock {
   /**
@@ -115,6 +88,18 @@ class BlockClock {
   }
 
   /**
+   * 节拍校验：回钳（节拍越过 block_time 所在秒的末尾）占比 > 1% = 所用块间隔与这条流的真实出环节拍不符
+   * （链上出块速度变了 / 数据形状异常）——按块评估的语义可能退化（回钳把相邻块间隔压小）。
+   * 回测引擎据此打 ERROR 留痕（跑批后的完整性检查「ERROR 全为 0」能抓到）。
+   * @returns {{ok: boolean, clampDownRatio: number, blocks: number, clampDown: number}}
+   */
+  checkCadence() {
+    const blocks = this.stats.blocks;
+    const clampDownRatio = blocks > 0 ? this.stats.clampDown / blocks : 0;
+    return { ok: clampDownRatio <= 0.01, clampDownRatio, blocks, clampDown: this.stats.clampDown };
+  }
+
+  /**
    * 给已按链上真序排好的回放 tick 数组逐笔写 `t.vt`。
    * @param {Array<Object>} ticks
    * @returns {number} 写入的 tick 数
@@ -130,4 +115,4 @@ class BlockClock {
   }
 }
 
-module.exports = { BlockClock, DEFAULT_BLOCK_INTERVAL_MS, estimateBlockIntervalMs };
+module.exports = { BlockClock, DEFAULT_BLOCK_INTERVAL_MS };
