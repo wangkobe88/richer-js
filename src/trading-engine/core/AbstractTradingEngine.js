@@ -1474,9 +1474,12 @@ class AbstractTradingEngine extends ITradingEngine {
     };
 
     // 切到 running 时写开始时间（对齐 ExperimentFactory.updateStatus 口径，
-    // run-engine.js 路径此前漏写导致 started_at=null）
+    // run-engine.js 路径此前漏写导致 started_at=null）；并清掉上一次停机的
+    // stopped_at——重启时若不清，running 实验残留 stopped_at < started_at，
+    // 统计监控页窗口 end<=start 恒空、详情页 duration 恒负
     if (status === 'running') {
       updateData.started_at = new Date().toISOString();
+      updateData.stopped_at = null;
     }
 
     if (status === 'stopped' || status === 'completed' || status === 'error') {

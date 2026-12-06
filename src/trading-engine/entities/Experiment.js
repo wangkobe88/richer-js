@@ -140,6 +140,7 @@ class Experiment {
   start() {
     this.status = 'running';
     this.startedAt = new Date();
+    this.stoppedAt = null;
     return this;
   }
 
