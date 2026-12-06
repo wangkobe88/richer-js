@@ -50,6 +50,7 @@ function arg(name, def) {
   return (v && !v.startsWith('--')) ? v : true;
 }
 const DAYS = parseFloat(arg('days', '14'));
+const SINCE_ID = parseInt(arg('since-id', '0'), 10);   // >0 时用 id 下界扫描（替代 block_time 大窗过滤——block_time 索引对 >1 天窗超时，见 supabase-big-table-query-traps）
 const LIMIT = parseInt(arg('limit', '1000'), 10);
 const MIN_BNB = parseFloat(arg('min-bnb', '0.01'));
 const RANK_BY = String(arg('rank-by', 'tokens'));   // tokens | trades | bnb
@@ -83,11 +84,12 @@ async function collectWallets() {
   while (!done) {
     let q = sb.from('wss_price_ticks')
       .select('id,token_address,sender_address,trader_address,bnb_amount')
-      .gt('block_time', since)
       .in('trade_type', ['buy', 'sell'])
       .gte('bnb_amount', MIN_BNB)
       .order('id', { ascending: true })
       .limit(PAGE_SIZE);
+    if (SINCE_ID > 0) q = q.gte('id', SINCE_ID);
+    else q = q.gt('block_time', since);
     if (afterId != null) q = q.gt('id', afterId);
     const res = await q;
     if (res.error) throw new Error(`ticks 拉取失败: ${res.error.message}`);
@@ -171,7 +173,7 @@ async function upsert(rows) {
 }
 
 (async () => {
-  console.log(`[build-gmgn-wallet-profiles] days=${DAYS} limit=${LIMIT} min-bnb=${MIN_BNB} ` +
+  console.log(`[build-gmgn-wallet-profiles] days=${DAYS} since-id=${SINCE_ID} limit=${LIMIT} min-bnb=${MIN_BNB} ` +
     `rank-by=${RANK_BY} period=${PERIOD} refresh-days=${REFRESH_DAYS} interval=${INTERVAL_MS}ms commit=${COMMIT}`);
   const t0 = Date.now();
   // 表结构预检（--commit 时）：旧结构表（buy_7d 时代）DROP 重建后再跑——2026-11-19 首跑
