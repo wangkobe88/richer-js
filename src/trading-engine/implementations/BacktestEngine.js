@@ -866,6 +866,28 @@ class BacktestEngine extends AbstractTradingEngine {
     // 序列等价）。旧 cycle 分桶互斥防线已随机制删除（2026-10-15）
     this._tickBuildSkip = backtestConfig.tickBuildSkip !== false;
 
+    // ── 回测尘 tick 门（backtest.dustTickGate，2026-12-06 用户裁定「可以先加这个尘 tick
+    // 门，然后回测 3 窗看看」；缺省 false=旧行为全量喂 FA）──
+    // 实时/虚拟/live：collector `_feedFa`/`_feedWallet` 对 bnbAmount < minTickBnb 的
+    // 尘 tick 直接 return null——**尘 tick 只落表不进因子**（flap-ankr-ws-collector /
+    // four.meme-ankr-ws-collector 同一句）。回测此前从表读到的每一行都喂 processTick，
+    // 没有这道门 → 计数类因子（sinceLaunchTrades / tradeCount / actTraders…）比实时多算
+    // 了尘单；带笔数上限的判据（unfired_low_activity 的 tradeCount <= 35 等）在回测里
+    // 系统性更严。实证（虚拟↔回测同策略同数据对拍，臂 A）：𓃵²⁰²⁷ 03:32:17 表里 75 行 =
+    // 足额 32 + 尘 43；虚拟 sinceLaunchTrades=32（成交）、回测=74（落 normal 丢弃）。
+    // 开=true：喂 FA 前按同一判式（< minTickBnb，阈值取 ws 段同键，缺省 0.001）跳过。
+    // ★只跳过 processTick 这一行——主循环其余部分（首见注册/入池/落库/卖腿扫描/
+    // 止损扫描/门层取数）照常，与实时「tick 三路输出、只有 FA 不喂」逐字对齐。
+    // 旧回测基线不受影响（缺省关）；三窗 A/B 后由用户裁定是否翻缺省。
+    this._dustTickGate = backtestConfig.dustTickGate === true;
+    this._minTickBnb = Number.isFinite(Number(wsConfig.minTickBnb)) && Number(wsConfig.minTickBnb) >= 0
+      ? Number(wsConfig.minTickBnb) : 0.001;
+    this._dustTicksSkipped = 0;
+    if (this._dustTickGate) {
+      this.logger.info(this._experimentId, 'BacktestEngine',
+        `🧹 回测尘 tick 门已启用（backtest.dustTickGate=true）：bnb_amount < ${this._minTickBnb} 的 tick 不进因子（与实时 collector 同判式），其余路径照常`);
+    }
+
     // 6.7 引擎级止损双腿（虚拟↔回测一致性 2026-10-10 对齐，a21fa102 配对案）：语义
     //     与实时引擎 FourMemeWssTradingEngine 完全一致——不配 stopLoss 段 = 机制完全
     //     关闭（存量回测实验零变化）。回测形态差异：触发时刻全部用 tick 虚拟时钟
@@ -1893,7 +1915,13 @@ class BacktestEngine extends AbstractTradingEngine {
         // 因子增量（emitFactors:false 只推进状态不构建），随后 buildFactorMap 按
         // tick 虚拟时刻取因子快照——与实时引擎 _runBuyEvaluation 同一取数路径
         _p0 = Date.now();
-        this._factorAggregator.processTick(tick, { emitFactors: false });
+        // 回测尘 tick 门（backtest.dustTickGate，缺省关）：实时 collector 对尘 tick
+        // （bnbAmount < minTickBnb）不喂 FA——开启时回测同款跳过，只跳过这一行
+        if (this._dustTickGate && Number(tick.bnb_amount) < this._minTickBnb) {
+          this._dustTicksSkipped++;
+        } else {
+          this._factorAggregator.processTick(tick, { emitFactors: false });
+        }
         perf.processTick += Date.now() - _p0;
 
         // P18 tick 路径 build 条件化（backtest.tickBuildSkip，默认 false=现状恒
