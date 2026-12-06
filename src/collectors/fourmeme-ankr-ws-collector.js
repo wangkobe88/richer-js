@@ -229,6 +229,7 @@ class FourMemeAnkrWsCollector {
             bnbUsdUpdates: 0,
             quoteTokenQueried: 0,      // getTokenInfo 成功查得盘型的 token 数（含 0x0=BNB 盘）
             quoteTokenQueryFailed: 0,   // getTokenInfo eth_call 失败（RPC 故障，tick 跳过）
+            quoteTokenNotVisible: 0,    // getTokenInfo 返回全零结构（tokenManager=0x0）=创建块竞态 RPC 尚不可见，tick 跳过
             quoteConverted: 0,          // quote 盘 tick 成功换算成 BNB
             quoteRateUnavailable: 0,    // 换算汇率不可得（三级源+多跳全 miss / 负缓存期内）
             nonBnbQuoteSkipped: 0,      // 盘型未知或汇率不可得被跳过的 tick（宁漏不污染）
@@ -1160,6 +1161,20 @@ class FourMemeAnkrWsCollector {
                 this._ensurePcsContracts();
                 const info = await this._helperContract.getTokenInfo(token);
                 const quote = lowerAddr(info.quote); // 第 3 字段（getTokenInfo 13 元组）
+                // ★创建块竞态（2026-12-06 抗量子攻击 660 USDT→660 BNB 案）：TokenCreate 与首笔
+                // TokenPurchase 同块时，WSS 日志先到而 RPC（dataseed「latest」）尚未见该 token，
+                // getTokenInfo 对未注册 token 不 revert，而是返回全零默认结构（version=0/tokenManager=0x0/
+                // quote=0x0）。此时 quote=0x0 不是「BNB 盘终态」而是「未知」——若照旧永久缓存 0x0，
+                // 该 token 后续所有 tick 都按 BNB 盘落库，USDT 金额冒充 BNB（首笔 660 USDT 显示成 660 BNB）。
+                // 判据用 tokenManager（已注册 token 恒指向 TokenManager 非零地址）：全零=不可见→跳过不缓存，
+                // 下笔 tick 重查，RPC 追上后即正确查到 USDT 盘并永久缓存。
+                const tokenManager = lowerAddr(info.tokenManager);
+                if (tokenManager === ZERO_ADDRESS) {
+                    this.stats.quoteTokenNotVisible++;
+                    this.logger.debug('', 'FourMemeAnkrWsCollector',
+                        `盘型查询 token 尚未可见(RPC 落后于 WSS，本 tick 跳过下笔重查): token=${token}`);
+                    return null;
+                }
                 this._tokenQuote.set(token, quote);
                 this.stats.quoteTokenQueried++;
                 return quote;

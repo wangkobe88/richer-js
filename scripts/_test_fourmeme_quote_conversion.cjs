@@ -78,18 +78,19 @@ function testDustReserve() {
     console.log('A. isDustV2WbnbReserve 边界 ✓');
 }
 
-// ── B. _getTokenQuote 缓存 / 失败 / 小写化 ──
+// ── B. _getTokenQuote 缓存 / 失败 / 小写化 / 创建块竞态 ──
 async function testGetTokenQuote() {
     const c = makeCollector();
     c._ensurePcsContracts = () => {}; // no-op，_helperContract 手动打桩
-    c._helperContract = { getTokenInfo: async () => ({ quote: USDT }) };
+    const TM = '0x5c952063c7fc8610FFDB798152D69F0B9550762b';
+    c._helperContract = { getTokenInfo: async () => ({ quote: USDT, tokenManager: TM }) };
 
     const q1 = await c._getTokenQuote('0xtoken1');
     assert.strictEqual(q1, USDT_LOWER, 'quote 小写化');
 
     // 缓存命中：第二次不调 getTokenInfo
     let calls = 0;
-    c._helperContract = { getTokenInfo: async () => { calls++; return { quote: ZERO }; } };
+    c._helperContract = { getTokenInfo: async () => { calls++; return { quote: ZERO, tokenManager: TM }; } };
     const q2 = await c._getTokenQuote('0xtoken1');
     assert.strictEqual(q2, USDT_LOWER, '缓存命中返回原值');
     assert.strictEqual(calls, 0, '缓存命中不再查 getTokenInfo');
@@ -99,7 +100,21 @@ async function testGetTokenQuote() {
     const q3 = await c._getTokenQuote('0xtoken2');
     assert.strictEqual(q3, null, '查询失败返回 null');
     assert.strictEqual(c._tokenQuote.has('0xtoken2'), false, '失败不缓存');
-    console.log('B. _getTokenQuote 缓存/失败/小写化 ✓');
+
+    // ★创建块竞态（2026-12-06 抗量子攻击 660 USDT→660 BNB 案）：tokenManager=0x0（全零默认结构）
+    // = RPC 落后于 WSS、token 尚未可见 → null 不缓存，下笔 tick 重查（绝不把 0x0 永久缓存成 BNB 盘终态）
+    c._helperContract = { getTokenInfo: async () => ({ quote: ZERO, tokenManager: ZERO, version: 0n }) };
+    const q4 = await c._getTokenQuote('0xtoken3');
+    assert.strictEqual(q4, null, 'tokenManager=0x0 返回 null（跳过不缓存）');
+    assert.strictEqual(c._tokenQuote.has('0xtoken3'), false, '竞态不缓存');
+    assert.strictEqual(c.stats.quoteTokenNotVisible, 1, 'quoteTokenNotVisible 计数');
+    assert.strictEqual(c.stats.quoteTokenQueried, 1, 'quoteTokenQueried 不增（token1 只查一次）');
+
+    // 下笔 tick 重查：RPC 追上后返回真实 quote → 正常缓存
+    c._helperContract = { getTokenInfo: async () => ({ quote: USDT, tokenManager: TM }) };
+    const q5 = await c._getTokenQuote('0xtoken3');
+    assert.strictEqual(q5, USDT_LOWER, '竞态后重查正确查到 USDT 盘');
+    console.log('B. _getTokenQuote 缓存/失败/小写化/创建块竞态 ✓');
 }
 
 // ── C. _fetchQuoteRateFromRpc 源顺序 + WBNB 特判 + 全 miss ──
