@@ -1263,7 +1263,7 @@ class BacktestEngine extends AbstractTradingEngine {
     for (;;) {
       const { data, error } = await supabase
         .from('experiment_tokens')
-        .select('token_address, token_symbol, created_at, raw_api_data, creator_address, platform')
+        .select('token_address, token_symbol, created_at, raw_api_data, creator_address, platform, launch_price_bnb')
         .eq('experiment_id', this._sourceExperimentId)
         .order('created_at', { ascending: true })
         .range(from, from + TICK_PAGE_SIZE - 1);
@@ -1282,6 +1282,8 @@ class BacktestEngine extends AbstractTradingEngine {
             ? Number(row.raw_api_data?.gradAmtBnb) : null,
           // T304 dev 筹码两键识别锚：raw_api_data=collector info 本体（txHash 原生字段；缺键=null fail-open）
           createTxHash: row.raw_api_data?.txHash || null,
+          // 每票真实发行价 P₀（回填列；null → FA 回落平台常量）
+          launchPriceBnb: Number(row.launch_price_bnb) > 0 ? Number(row.launch_price_bnb) : null,
         });
       }
       if (!data || data.length < TICK_PAGE_SIZE) break;
@@ -1949,6 +1951,7 @@ class BacktestEngine extends AbstractTradingEngine {
             graduationThresholdBnb: meta.graduationThresholdBnb ?? null, // gang 毕业阈值（同 _registerToken）
             // T304 同 _registerToken 主路径：创建交易哈希透传（⚠复流后 _devSelfBuyTokens 从 0 起——见 FA 写点注记）
             createTxHash: meta.createTxHash || null,
+            launchPriceBnb: meta.launchPriceBnb ?? null,
           });
         }
         perf.other += Date.now() - _p0;
@@ -2459,6 +2462,8 @@ class BacktestEngine extends AbstractTradingEngine {
       platform: tick.platform || null,
       // gang 毕业阈值透传（FA registerToken set-once >0 才写；非 gang 行 null 零影响）
       graduationThresholdBnb: meta.graduationThresholdBnb ?? null,
+      // 每票真实发行价 P₀（源实验通道回填列；窗口/Case 通道 null → FA 回落平台常量）
+      launchPriceBnb: meta.launchPriceBnb ?? null,
     });
     this._tokenPool.addToken({
       token: tokenAddress,

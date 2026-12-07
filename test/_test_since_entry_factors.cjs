@@ -161,7 +161,7 @@ console.log('J. T133 famous near_launch 计数（2026-11-10 用户立法「买�
                 assert.ok(cntSeg.includes('curVs > 10 && curVs <= 40')));
             check('J7c 锚链与 currentVsLaunchPct 同源（_floorLaunchPriceBnb(_resolveLaunchPriceBnb…, _firstBuyPriceBnb)）', () => {
                 assert.ok(cntSeg.includes('_floorLaunchPriceBnb('));
-                assert.ok(cntSeg.includes('_resolveLaunchPriceBnb(state.platform, state.quoteToken)'));
+                assert.ok(cntSeg.includes('this._perTokenLaunch(state)'));
                 assert.ok(cntSeg.includes('state._firstBuyPriceBnb'));
                 assert.ok(cntSeg.includes('?? state._relFirstPriceBnb'));
             });

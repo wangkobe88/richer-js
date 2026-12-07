@@ -594,7 +594,7 @@ console.log('T. launchMinVsFloorPct 键（T145「经历过破发」历史锚：�
   check('T7 源码锁：分母=首买价（T130 口径），不得含滚动最低（含则 ≤0 恒真废门）', () => {
     const m = src.match(/launchMinVsFloorPct: \(\(\) => \{[\s\S]*?\}\)\(\),/);
     assert.ok(m, '发射块缺失');
-    assert.ok(/_floorLaunchPriceBnb\(\s*_resolveLaunchPriceBnb\(state\.platform, state\.quoteToken\),\s*state\._firstBuyPriceBnb,?\s*\)/.test(m[0]), '分母必须=常量×首买价地板');
+    assert.ok(/_floorLaunchPriceBnb\(\s*this\._perTokenLaunch\(state\),\s*state\._firstBuyPriceBnb,?\s*\)/.test(m[0]), '分母必须=真实P₀×首买价地板');
     const assign = m[0].match(/const floor = _floorLaunchPriceBnb\([\s\S]*?\);/);
     assert.ok(assign, 'floor 赋值行缺失');
     assert.ok(!/state\._minRelPriceBnb/.test(assign[0]), '分母不得消费滚动最低');

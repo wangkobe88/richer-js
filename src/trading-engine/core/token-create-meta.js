@@ -1,10 +1,10 @@
 /**
- * token_create payload → 回测 _tokenMeta 八键映射（单一真相源；T304 起含 createTxHash——原七键）
+ * token_create payload → 回测 _tokenMeta 九键映射（单一真相源；T304 起含 createTxHash、2026-12-07 起含 launchPriceBnb——原七键）
  *
  * 2026-11-20 Case 集合管理系统引入：原逻辑内嵌于 BacktestEngine
  * _loadTokenMetadataFromEvents（时间范围通道），Case 集合通道
  * （_loadTokenMetadataFromCaseSet，token_meta=wss_events token_create 原始
- * payload 冻结快照）须产出**逐字节相同**的键形状（T304 前七键、T304 起八键）——抽此处共享，防两通道
+ * payload 冻结快照）须产出**逐字节相同**的键形状（T304 前七键、T304 起八键、2026-12-07 起九键）——抽此处共享，防两通道
  * 映射漂移（改这里两通道同步生效；改任何键名/哨兵逻辑须跑
  * _test_backtest_window_token_universe + _test_backtest_case_channel 对拍）。
  *
@@ -21,7 +21,7 @@
  * @param {string|Date|null} blockTime token_create 行 block_time（ISO 串或 Date）
  * @returns {{symbol:string, name:string, platform:string, createdAtSec:number|null,
  *            totalSupply:number, creator:string|null, graduationThresholdBnb:number|null,
- *            createTxHash:string|null}}
+ *            createTxHash:string|null, launchPriceBnb:number|null}}
  */
 function tokenMetaFromCreatePayload(platform, payload, blockTime) {
   const plat = platform || 'fourmeme';
@@ -46,6 +46,8 @@ function tokenMetaFromCreatePayload(platform, payload, blockTime) {
     // T304 dev 筹码两键识别锚：创建交易哈希（collector info 原生字段 txHash；缺键=null →
     // FA devSelfBuySupplyPct 恒 0 = 规则不命中，fail-open）
     createTxHash: p.txHash || null,
+    // 每票真实发行价 P₀（BNB 域，回填/collector 注入；缺键=null → FA 回落平台常量）
+    launchPriceBnb: (typeof p.launchPriceBnb === 'number' && p.launchPriceBnb > 0) ? p.launchPriceBnb : null,
   };
 }
 

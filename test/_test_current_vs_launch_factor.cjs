@@ -397,10 +397,14 @@ console.log('E. FactorBuilder 快照透传（缺键 → null 不掩盖）');
 console.log('G. 源码口径断言');
 {
     const src = read('src/services/FourMemeFactorAggregator.js');
-    ok('G 发射公式=分母常量锚优先（platform curve 常量 ?? 首可靠价回退；分子 _relPriceBnb>0 哨兵——不用任意价轨 currentPriceBnb）',
+    ok('G 发射公式=每票真实P₀优先（_perTokenLaunch；分子 _relPriceBnb>0 哨兵——不用任意价轨 currentPriceBnb）',
         src.includes('currentVsLaunchPct: (() => {')
-        && src.includes('_resolveLaunchPriceBnb(state.platform, state.quoteToken)')
+        && src.includes('this._perTokenLaunch(state)')
         && src.includes('?? state._relFirstPriceBnb'));
+    ok('G2 每票真实P₀回落常量（_perTokenLaunch: launchPriceBnb>0 优先，否则 resolveLaunchPriceBnb 常量）',
+        src.includes('_perTokenLaunch(state) {')
+        && src.includes('if (state.launchPriceBnb > 0) return state.launchPriceBnb;')
+        && src.includes('_resolveLaunchPriceBnb(state.platform, state.quoteToken)'));
     ok('G 常量模块锁（four.meme 主流档 raw 4496173469 wei / flap BNB 盘 r=6.14,h=107036752——零依赖叶子防循环依赖）',
         read('src/market-analysis/launch-price.js').includes('4496173469e-18')
         && read('src/market-analysis/launch-price.js').includes('6.14 / (107036752 + 1e9)'));

@@ -93,9 +93,99 @@ function floorLaunchPriceBnb(launchConstBnb, minRelPriceBnb) {
   return launchConstBnb;
 }
 
+// four.meme 逐票 P₀ 系数：P₀_quote = maxRaising(quote 域) × coef（143 档五档全验 <0.01%）
+const FOURMEME_P0_MAXRAISING_COEF = 3.1888e-10;
+
+/**
+ * four.meme 逐票真实发行价（BNB 域）。
+ * P₀_quote = maxRaising_wei × 3.1888e-10 / 1e18（quote 域）；再乘 quote→BNB 汇率。
+ * @param {bigint|number|string} maxRaisingWei TokenManager2 `_tokenInfos` 的 maxRaising（wei）
+ * @param {number} quoteBnbRate quote→BNB 汇率（BNB 盘=1；USDT/USDC=1/bnbUsd；
+ *   其它 quote=该 quote 币的 BNB 价，复用 collector 的 quote→BNB 换算）
+ * @returns {number|null} 真实发行价（BNB）；入参非法返回 null
+ */
+function p0BnbFromMaxRaising(maxRaisingWei, quoteBnbRate) {
+  if (maxRaisingWei == null || !(Number(maxRaisingWei) > 0)) return null;
+  if (quoteBnbRate == null || !(quoteBnbRate > 0)) return null;
+  return Number(maxRaisingWei) * FOURMEME_P0_MAXRAISING_COEF / 1e18 * quoteBnbRate;
+}
+
+// 确定性 PRNG（fit 坐标下降的随机扰动源；同输入同输出，便于回填/回测 as-of 干净）
+function mulberry32(a) {
+  return function () {
+    a |= 0; a = (a + 0x6D2B79F5) | 0;
+    let t = Math.imul(a ^ (a >>> 15), 1 | a);
+    t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t;
+    return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
+  };
+}
+
+/**
+ * flap 逐票真实发行价（BNB 域）：首 ~30 笔 tick 恒积曲线反解 P₀。
+ * 曲线 N×(eth+R)=k，N₀=1e9+h，k=N₀R；buy de=lb·g → eth+=de；N2=k/(eth+R)；
+ * tokens=N−N2（sell 取 N2−N）；post=k/N2²。坐标下降拟合 R,h,lb,ls，P₀=R/(1e9+h)。
+ * 误差 <1%（对照组：표표 主档拟合 R=6.14、P₀=5.51e-9 ≈ FL 常量 5.546e-9）。
+ * @param {Array<{trade_type:string, bnb_amount:number, token_amount:number, price_bnb:number}>} ticks
+ * @returns {number|null} P₀（BNB）；ticks 不足 2 条返回 null
+ */
+function fitFlapP0Bnb(ticks) {
+  if (!Array.isArray(ticks) || ticks.length < 2) return null;
+  const simulate = (R, h, lb, ls) => {
+    const N0 = 1e9 + h, k = N0 * R;
+    let eth = 0, N = N0;
+    const out = [];
+    for (const t of ticks) {
+      const g = t.bnb_amount;
+      const de = t.trade_type === 'buy' ? lb * g : ls * g;
+      eth += (t.trade_type === 'buy' ? de : -de);
+      const N2 = k / (eth + R);
+      const ds = t.trade_type === 'buy' ? N - N2 : N2 - N;
+      out.push({ ds, post: k / (N2 * N2) });
+      N = N2;
+    }
+    return out;
+  };
+  const loss = (R, h, lb, ls) => {
+    if (!(R > 0 && h > -1e9 && lb > 0.5 && lb < 1.5 && ls > 0.5 && ls < 1.5)) return 1e18;
+    let out;
+    try { out = simulate(R, h, lb, ls); } catch { return 1e18; }
+    let s = 0;
+    for (let i = 0; i < ticks.length; i++) {
+      const e1 = Math.log(out[i].ds / ticks[i].token_amount);
+      const e2 = Math.log(out[i].post / ticks[i].price_bnb);
+      s += e1 * e1 + e2 * e2 * 4;
+    }
+    return s;
+  };
+  // 确定性种子：由首笔 tick 的 price_bnb/token_amount 位型派生
+  let seed = 0;
+  for (const c of String(ticks[0].price_bnb) + '|' + String(ticks[0].token_amount)) {
+    seed = (seed * 31 + c.charCodeAt(0)) % 1000003;
+  }
+  const rnd = mulberry32(seed);
+  let best = [6.14, 107036752, 0.99, 1.01];
+  let bestL = loss(...best);
+  let step = [1.0, 2e7, 0.02, 0.02];
+  for (let it = 0; it < 1800; it++) {
+    for (let j = 0; j < 4; j++) {
+      for (const d of [1, -1]) {
+        const c = best.slice();
+        c[j] += d * step[j] * (0.3 + rnd());
+        const l = loss(...c);
+        if (l < bestL) { best = c; bestL = l; }
+      }
+    }
+    if (it % 300 === 299) step = step.map(s => s * 0.5);
+  }
+  return best[0] / (1e9 + best[1]);
+}
+
 module.exports = {
   FOURMEME_LAUNCH_PRICE_BNB,
   FLAP_LAUNCH_PRICE_BNB,
+  FOURMEME_P0_MAXRAISING_COEF,
   resolveLaunchPriceBnb,
   floorLaunchPriceBnb,
+  p0BnbFromMaxRaising,
+  fitFlapP0Bnb,
 };

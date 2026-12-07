@@ -204,7 +204,7 @@ console.log('F. fourmeme 逐键对齐旧通道 _tokenMeta 形状');
   ok(!('creatorReserveTokens' in meta) && !('creatorReserveTransferTo' in meta), 'F8 T259d 两键不在 meta（T302 回撤）');
   // payload.platform 列缺席时行 platform 列兜底（行 platform 列即真相源）
   ok(meta.createTxHash === '0xtxfm', `F9 createTxHash=payload.txHash（T304 dev 筹码两键识别锚；得 ${meta.createTxHash}）`);
-  ok(Object.keys(meta).length === 8, `F10 恰八键（T304 起=原七键+createTxHash；得 ${Object.keys(meta).length}）`);
+  ok(Object.keys(meta).length === 9, `F10 恰九键（2026-12-07 起=原八键+launchPriceBnb；得 ${Object.keys(meta).length}）`);
 }
 
 console.log('G. tokenAddresses 裁剪在路由层汇合点共存');

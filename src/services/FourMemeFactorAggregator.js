@@ -81,7 +81,7 @@ const HolderTrendDetector = require('../trading-engine/HolderTrendDetector');
 const { AGGREGATOR_ROUTER_ADDRS, GMGN_ROUTER_ADDR } = require('../trading-engine/pre-check/aggregator-routers');
 // G1 作弊盘因子化：grade 档位→数值出口映射（levelsFromObservation 同源表；无环——market-analysis 不反向 require FA）
 const { CHEAT_LEVEL_SCORES: _CHEAT_LEVEL_SCORES } = require('../market-analysis/cheat-grade');
-const { resolveLaunchPriceBnb: _resolveLaunchPriceBnb, floorLaunchPriceBnb: _floorLaunchPriceBnb } = require('../market-analysis/launch-price');
+const { resolveLaunchPriceBnb: _resolveLaunchPriceBnb, floorLaunchPriceBnb: _floorLaunchPriceBnb, fitFlapP0Bnb: _fitFlapP0Bnb } = require('../market-analysis/launch-price');
 const { BURST_COOLDOWN_DEFAULTS, BURST_CREW_RING_MAX, buildBurstCooldownView } = require('../trading-engine/core/burst-cooldown-exit');
 // 上涨趋势认知因子族（T245 计划「上涨趋势认知」）：zigzag 摆动检测纯函数复用（BP8
 // 圣诞树同款事实原料——阈值化峰谷交替，纯事实不判形状；无环：buy-point-snapshot
@@ -826,6 +826,10 @@ class FourMemeFactorAggregator extends EventEmitter {
         }
         if (info.creatorAddress) state._devWallets.add(String(info.creatorAddress).toLowerCase());
         if (info.platform) state.platform = info.platform; // 平台维度（flap/gang 资金口径毕业进度/阈值学习门用；write-once 语义，平台不变）
+        // 每票真实发行价 P₀（write-once：创建后不变，重复注册幂等；>0 才覆盖默认 0）
+        if (typeof info.launchPriceBnb === 'number' && info.launchPriceBnb > 0 && !(state.launchPriceBnb > 0)) {
+            state.launchPriceBnb = info.launchPriceBnb;
+        }
         // gang 毕业阈值 BNB 化（2026-10-27 gang 接入）：Created gradAmt 事件硬性携带
         //（WNB 盘=gradAmt/1e18 实测恒 15；非 WNB 盘 collector refPair/三级源换算一次，
         // 失败传 null → _graduationFundsThreshold 侧 ?? 15 兜底）。set-once：重复
@@ -871,6 +875,31 @@ class FourMemeFactorAggregator extends EventEmitter {
 
     getTokenState(tokenAddress) {
         return this._states.get(tokenAddress) || null;
+    }
+
+    /**
+     * 每票发行价锚（优先真实 P₀，缺席回落平台常量）。
+     * currentVsLaunchPct 族换锚点：把「统一常量」升级为「每票真实 P₀」，地板 min(P₀, 滚动最低) 保留。
+     * @param {object} state per-token state
+     * @returns {number|null} 发行价（BNB）；P₀ 缺席且平台无常量 → null（旧口径首可靠价）
+     */
+    _perTokenLaunch(state) {
+        if (state.launchPriceBnb > 0) return state.launchPriceBnb;
+        return _resolveLaunchPriceBnb(state.platform, state.quoteToken);
+    }
+
+    /**
+     * live 每票真实发行价 P₀ 回填（four.meme collector 链上读 fire-and-forget 后写）。
+     * write-once：首个 >0 值胜出（P₀ 创建后不变，重复写幂等）。
+     * @param {string} tokenAddress 归一化代币地址
+     * @param {number} p0Bnb 真实发行价（BNB 域）
+     */
+    setLaunchPriceBnb(tokenAddress, p0Bnb) {
+        if (!tokenAddress || !(p0Bnb > 0)) return;
+        const state = this._states.get(tokenAddress);
+        if (state && !(state.launchPriceBnb > 0)) {
+            state.launchPriceBnb = p0Bnb;
+        }
     }
 
     // getEarlyTopBuyers（C89 GMGN 钱包画像层数据口）已随 earlyTrades* 族删除（T71
@@ -1749,6 +1778,25 @@ class FourMemeFactorAggregator extends EventEmitter {
             //    （两处必须同锚，T133 立法）──
             if (state._minRelPriceBnb === 0 || priceBnb < state._minRelPriceBnb) {
                 state._minRelPriceBnb = priceBnb;
+            }
+
+            // flap 惰性发行价拟合（live 新票缺口闭环）：launchPriceBnb 未注入（回填/registerToken 都无）时，
+            // 攒首 ~35 笔可靠 tick（买+卖，priceReliable 已滤尘/离群/chainLate）→ 曲线反解 P₀ 落 state。
+            // 每票一生只跑一次（launchPriceBnb 落定后条件恒 false）；four.meme 走 collector 链上读、
+            // gang 无 P₀ 口径，这里只看 flap。token_amount>0 守卫（拟合除它）。
+            if (state.platform === 'flap' && !(state.launchPriceBnb > 0)
+                && state._launchFitTicks.length < 35 && tokenAmount > 0) {
+                state._launchFitTicks.push({
+                    trade_type: tick.trade_type,
+                    bnb_amount: bnbAmount,
+                    token_amount: tokenAmount,
+                    price_bnb: priceBnb,
+                });
+                if (state._launchFitTicks.length >= 35) {
+                    const p0 = _fitFlapP0Bnb(state._launchFitTicks);
+                    state._launchFitTicks = [];
+                    if (p0 != null && p0 > 0) state.launchPriceBnb = p0;
+                }
             }
 
             // ── T185 可靠价短窗动量原料（2026-11-18 用户立法 recoveryHold「正在
@@ -3193,6 +3241,8 @@ class FourMemeFactorAggregator extends EventEmitter {
             platform: null,
             graduated: false,
             quoteToken: null,      // flap 非 BNB 计价盘 quote（write-once，tick 捕获）：PCS 二跳路由/毕业阈值学习键
+            launchPriceBnb: 0,     // 每票真实发行价 P₀（write-once，registerToken 注入；0=未注入 → currentVsLaunchPct 回落平台常量）
+            _launchFitTicks: [],   // flap 惰性 P₀ 拟合缓冲（首 ~35 笔可靠 tick；launchPriceBnb 落定后不再用）
             poolInflowBnb: 0,      // flap/gang 毕业资金口径累积器（flap: Σ(0.98×buy)−Σ(1.0204×sell)；gang: Σbuy−Σsell 净额直计，BNB 域）
             graduationThresholdBnb: null, // gang 毕业阈值 BNB 化（registerToken set-once；flap 不用——学习表路径）
 
@@ -3958,7 +4008,7 @@ class FourMemeFactorAggregator extends EventEmitter {
         // `_minRelPriceBnb || _firstBuyPriceBnb` 后者实为 0 兜底（min 恒 ≤ 首买价），
         // 价格段滚动更新先于本计数写点（同块序）→ 同 tick 锚已含本笔价
         const launch = _floorLaunchPriceBnb(
-            _resolveLaunchPriceBnb(state.platform, state.quoteToken),
+            this._perTokenLaunch(state),
             state._minRelPriceBnb || state._firstBuyPriceBnb,
         ) ?? state._relFirstPriceBnb;
         if (!(launch > 0)) return;
@@ -4364,7 +4414,7 @@ class FourMemeFactorAggregator extends EventEmitter {
     _noteFamousLaunchZoneFlow(state, priceBnb, isBuy, bnbAmount = 0) {
         if (!(priceBnb > 0) || !(bnbAmount > 0)) return;
         const launch = _floorLaunchPriceBnb(
-            _resolveLaunchPriceBnb(state.platform, state.quoteToken),
+            this._perTokenLaunch(state),
             state._minRelPriceBnb || state._firstBuyPriceBnb,
         ) ?? state._relFirstPriceBnb;
         if (!(launch > 0)) return;
@@ -6499,7 +6549,7 @@ class FourMemeFactorAggregator extends EventEmitter {
                 // T134（2026-11-11 族一 9/9 案）：地板原料推广为滚动最低可靠价
                 // _minRelPriceBnb（运行期新低同修——sell 低价也算；min 恒 ≤ 首买价）
                 const launch = _floorLaunchPriceBnb(
-                    _resolveLaunchPriceBnb(state.platform, state.quoteToken),
+                    this._perTokenLaunch(state),
                     state._minRelPriceBnb || state._firstBuyPriceBnb,
                 ) ?? state._relFirstPriceBnb;
                 return (launch > 0)
@@ -6517,7 +6567,7 @@ class FourMemeFactorAggregator extends EventEmitter {
             athVsFloorPct: (() => {
                 if (!(state._relHighestPriceBnb > 0)) return null;
                 const launch = _floorLaunchPriceBnb(
-                    _resolveLaunchPriceBnb(state.platform, state.quoteToken),
+                    this._perTokenLaunch(state),
                     state._minRelPriceBnb || state._firstBuyPriceBnb,
                 ) ?? state._relFirstPriceBnb;
                 return (launch > 0)
@@ -6616,7 +6666,7 @@ class FourMemeFactorAggregator extends EventEmitter {
             launchMinVsFloorPct: (() => {
                 if (!(state._minRelPriceBnb > 0)) return null;
                 const floor = _floorLaunchPriceBnb(
-                    _resolveLaunchPriceBnb(state.platform, state.quoteToken),
+                    this._perTokenLaunch(state),
                     state._firstBuyPriceBnb,
                 );
                 return (floor > 0)
@@ -6635,7 +6685,7 @@ class FourMemeFactorAggregator extends EventEmitter {
             currentVsFloorPct: (() => {
                 if (!(state._relPriceBnb > 0)) return null;
                 const floor = _floorLaunchPriceBnb(
-                    _resolveLaunchPriceBnb(state.platform, state.quoteToken),
+                    this._perTokenLaunch(state),
                     state._firstBuyPriceBnb,
                 );
                 return (floor > 0)
@@ -7100,7 +7150,7 @@ class FourMemeFactorAggregator extends EventEmitter {
             quietExitVsLaunchPct: (() => {
                 if (!(state._quietExitPriceBnb > 0)) return null;
                 const floor = _floorLaunchPriceBnb(
-                    _resolveLaunchPriceBnb(state.platform, state.quoteToken),
+                    this._perTokenLaunch(state),
                     state._firstBuyPriceBnb,
                 );
                 return (floor > 0)

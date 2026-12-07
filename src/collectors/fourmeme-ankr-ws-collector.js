@@ -23,6 +23,7 @@
 const WebSocket = require('ws');
 const { ethers } = require('ethers');
 const { ROUTER_EVENT_SUBSCRIPTION, extractRouterEventUsers } = require('./router-events.js');
+const { p0BnbFromMaxRaising } = require('../market-analysis/launch-price');
 
 // ── 事件签名（Phase 0 验证，全 data 无 indexed）──
 const EVENT_SIGS = {
@@ -66,6 +67,11 @@ const ROUTER_ABI = ['function getAmountsOut(uint amountIn, address[] path) view 
 const TOKEN_MANAGER_HELPER3 = '0xF251F83e40a78868FcfA3FA4599Dad6494E46034'; // live trader 同源
 const HELPER_GET_TOKEN_INFO_ABI = [
     'function getTokenInfo(address token) view returns (uint256 version, address tokenManager, address quote, uint256 lastPrice, uint256 tradingFeeRate, uint256 minTradingFee, uint256 launchTime, uint256 offers, uint256 maxOffers, uint256 funds, uint256 maxFunds, bool liquidityAdded)',
+];
+// TokenManager2 _tokenInfos：逐票 curve 参数（maxRaising=发行价反解原料，P₀=maxRaising×3.1888e-10）。
+// 与 live 交易器 FourMemeDirectTrader 同 ABI；maxRaising 创建后不变 → 任何时刻读=历史真值。
+const TM2_TOKEN_INFOS_ABI = [
+    'function _tokenInfos(address) view returns (address base, address quote, uint256 template, uint256 totalSupply, uint256 maxOffers, uint256 maxRaising, uint256 launchTime, uint256 offers, uint256 funds, uint256 lastPrice, uint256 K, uint256 T, uint256 status)',
 ];
 const ZERO_ADDRESS = '0x0000000000000000000000000000000000000000';
 // PancakeSwap V2/V3 汇率源（复制自 flap collector，机制层同款；见 [[flap-usd-bnb-denomination]]）
@@ -780,6 +786,37 @@ class FourMemeAnkrWsCollector {
         if (this._callbacks.onTokenCreate) {
             this._callbacks.onTokenCreate(info);
         }
+
+        // 每票真实发行价 P₀：链上读 maxRaising（fire-and-forget，不阻塞 tick 处理；失败静默回落平台常量）
+        this._fetchLaunchPriceBnb(info.token).catch(() => {});
+    }
+
+    /**
+     * 每票真实发行价 P₀（BNB 域）：TokenManager2 `_tokenInfos` 读 maxRaising，quote 盘再按
+     * quote→BNB 汇率折算（复用 `_fetchQuoteRateFromRpc`）。写 FA state（write-once）。
+     * 读失败/汇率不可得 → 静默（FA `_perTokenLaunch` 回落平台常量，非致命路径）。
+     */
+    async _fetchLaunchPriceBnb(token) {
+        try {
+            this._ensurePcsContracts();
+            const info = await this._tm2Contract._tokenInfos(token);
+            const maxRaisingWei = info.maxRaising;
+            if (!(Number(maxRaisingWei) > 0)) return;
+            const quote = (info.quote || ZERO_ADDRESS).toLowerCase();
+            let quoteBnbRate = 1;
+            if (quote !== ZERO_ADDRESS) {
+                const rate = await this._fetchQuoteRateFromRpc(quote);
+                if (rate == null || !(rate > 0)) return; // 汇率不可得：回落常量
+                quoteBnbRate = rate;
+            }
+            const p0 = p0BnbFromMaxRaising(maxRaisingWei, quoteBnbRate);
+            if (p0 != null && this._factorAggregator) {
+                this._factorAggregator.setLaunchPriceBnb(String(token).toLowerCase(), p0);
+            }
+        } catch (err) {
+            this.logger.debug('', 'FourMemeAnkrWsCollector',
+                `发行价反解失败(回落常量): token=${token} ${err.message}`);
+        }
     }
 
     // ═══════════════ tick：单一咽喉点三路输出 ═══════════════
@@ -1151,6 +1188,7 @@ class FourMemeAnkrWsCollector {
         this._pcsProvider = new ethers.JsonRpcProvider(rpcUrl, 56, { batchMaxCount: 1 });
         this._pcsFactoryContract = new ethers.Contract(PCS_V2_FACTORY, FACTORY_ABI, this._pcsProvider);
         this._pcsV3FactoryContract = new ethers.Contract(PCS_V3_FACTORY, V3_FACTORY_ABI, this._pcsProvider);
+        this._tm2Contract = new ethers.Contract(this._tokenManagerV2, TM2_TOKEN_INFOS_ABI, this._pcsProvider);
         // B：盘型查询独立走 Ankr HTTP（与 WSS 同源 + 归档能力）——getTokenInfo 需按创建块查
         // 历史状态（C），dataseed 无归档（历史 blockTag eth_call 恒「missing revert data」）。
         // 汇率换算（V2/V3/router）仍走 dataseed（不涉及竞态，避免吃 Ankr 配额）。

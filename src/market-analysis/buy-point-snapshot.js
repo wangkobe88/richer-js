@@ -854,8 +854,13 @@ function computeBuyPointDerived(snapshot, famousRoster, arbBotWallets) {
     // quote 判定=rows 行 quote_token（flap collector write 行级标记，2026-11-09 起
     // quote 盘同 FL 常量不再分流，传参保留）
     const quoteToken = ticks.some((t) => t.quote) ? 'quote' : null;
-    const constLaunch = resolveLaunchPriceBnb(
-      snapshot.tokenMeta ? snapshot.tokenMeta.platform : null, quoteToken);
+    // 每票真实发行价 P₀ 优先（tokenMeta.launchPriceBnb，回填/回测注入），缺席回落平台常量
+    const perTokenP0 = (snapshot.tokenMeta && snapshot.tokenMeta.launchPriceBnb > 0)
+      ? snapshot.tokenMeta.launchPriceBnb : null;
+    const constLaunch = perTokenP0 !== null
+      ? perTokenP0
+      : resolveLaunchPriceBnb(
+        snapshot.tokenMeta ? snapshot.tokenMeta.platform : null, quoteToken);
     if (launchCovered && rel[0].priceBnb > 0) {
       famousEntryLaunchBnb = rel[0].priceBnb; // BP63 二修：研究口径=票自身首可靠价（原值精度，toFixed(10) 对 e-9 量级只留 1 位有效数字不可用——同 toFixed 磨常量锚事故反证）
     } else if (constLaunch !== null) {
