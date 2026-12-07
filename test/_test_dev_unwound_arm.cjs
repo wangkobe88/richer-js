@@ -1,7 +1,7 @@
 #!/usr/bin/env node
 /**
  * T304「dev 自买未清仓」单测（FP67 dev_unwound 显式激活臂 + PT137 做市判据子句 + FA 两键；2026-12-05 用户裁定
- * 「两处都落」）——零 DB 零网络。
+ * 「两处都落」；FP69 起臂改 U 型：留存 ≥50% ∧ ≤1% 两头拦、中间豁免，2026-12-07 用户裁定）——零 DB 零网络。
  *
  * 背景（交易台账 T302 / T304）：T259d「creator 预留并入」回撤后 top1/top2 四键=纯池内买家净持仓口径，旧口径
  * top1/top2 的判别力来自修正项把 dev 创建时自买叠进持仓——正确口径对应物=「dev 在创建交易里自买 ≥7.5% 总量
@@ -14,10 +14,10 @@
  *   B. ★两阶段喂食（实时路径）：钱包段恰计一次、真实 sender 并入集合；与直推路径（回放）两键逐位相同
  *   C. ★不变式：新键不改任何既有键（同一 tick 序列，带 / 不带 createTxHash 注册，除两新键外全因子表逐位相同）
  *      ——T259d 事故（并入改写 top1/top2）的反向锁；读取点序无关（随机排列暴力对拍）
- *   D. 臂判据真值表 armDevUnwound（7.5 恰线 / dev 清仓不命中 / null fail-open / 非数字）
+ *   D. 臂判据真值表 armDevUnwound（FP69 U 型：留存 ≥50% 拦 / ≤尘埃 1% 拦 / 中间豁免；null fail-open / 非数字）
  *   E. 激活范围与门层：仅 steady / 弱庄 激活（注册表全类型防线）；真门层分派拒 reason=dev_unwound；未激活=只展示不拦；
  *      突变撤激活 / 差集可撤=放行；链序（launch_bundle_dom 在前）；不变式 pass === !blocked
- *   F. ★做市判据子句 ≡ NOT 臂（全输入域暴力对锁）+ 两层同文（主包 P20 ≡ 注册表判据）+ 注册表启动防线
+ *   F. ★做市判据子句 ≡ 二值版 NOT 臂（全输入域暴力对锁；与 U 型臂有意分叉）+ 两层同文（主包 P20 ≡ 注册表判据）+ 注册表启动防线
  *   G. 接线源码锁：FA 写点 / 读点 / 发射；三 collector + token-create-meta + BacktestEngine 三处 createTxHash 透传；
  *      FactorBuilder 白名单；门层读 fire 因子表；信号页镜像 / 模板版本
  */
@@ -231,28 +231,37 @@ console.log('C. ★不变式：新键不改任何既有键 + 读取点序无关'
 console.log('D. 臂判据真值表 armDevUnwound');
 {
     const arm = FP.armDevUnwound;
-    check('D1 常量 7.5；FP 版本 FP67；注册表版本 PT138（本臂落地时 PT137）', () => {
-        assert.strictEqual(FP.DEV_UNWOUND_MIN_SELFBUY_PCT, 7.5); assert.strictEqual(FP.FACTOR_PREBUY_VERSION, 'FP68'); assert.strictEqual(PTR.POINT_TYPE_VERSION, 'PT138');
+    check('D1 常量 7.5 / 留存上界 50 / 尘埃 1；FP 版本 FP69；注册表版本 PT138（本臂落地时 PT137）', () => {
+        assert.strictEqual(FP.DEV_UNWOUND_MIN_SELFBUY_PCT, 7.5); assert.strictEqual(FP.DEV_UNWOUND_RETAIN_HIGH_PCT, 50); assert.strictEqual(FP.DEV_UNWOUND_RETAIN_DUST_PCT, 1);
+        assert.strictEqual(FP.FACTOR_PREBUY_VERSION, 'FP69'); assert.strictEqual(PTR.POINT_TYPE_VERSION, 'PT138');
     });
-    check('D2 自买恰线 7.5 ∧ 持仓 0.001 → hit（>=7.5 ∧ >0）', () => assert.deepStrictEqual(arm({ devSelfBuySupplyPct: 7.5, devHoldSupplyPct: 0.001 }), { hit: true, selfBuyPct: 7.5, holdPct: 0.001 }));
+    check('D2 ★U 型真值表：留存 ≥50%（还没走）拦 / 中间（卖一部分仍留一部分）放 / 尘埃（≤1% 全卖光）拦', () => {
+        // 留存比 = devHold/devSelfBuy；尘埃线 = devHoldSupplyPct ≤ 1%（总量）
+        assert.strictEqual(arm({ devSelfBuySupplyPct: 7.5, devHoldSupplyPct: 7.5 }).hit, true, '留存 100% → 拦');
+        assert.strictEqual(arm({ devSelfBuySupplyPct: 7.5, devHoldSupplyPct: 3.75 }).hit, true, '留存恰 50% → 拦');
+        assert.strictEqual(arm({ devSelfBuySupplyPct: 7.5, devHoldSupplyPct: 3.0 }).hit, false, '留存 40% → 放（中间）');
+        assert.strictEqual(arm({ devSelfBuySupplyPct: 7.5, devHoldSupplyPct: 1.1 }).hit, false, '持仓 1.1%（>尘埃 1%）→ 放（中间）');
+        assert.strictEqual(arm({ devSelfBuySupplyPct: 7.5, devHoldSupplyPct: 1 }).hit, true, '持仓恰 1%（≤尘埃）→ 拦（全卖光）');
+        assert.strictEqual(arm({ devSelfBuySupplyPct: 7.5, devHoldSupplyPct: 0 }).hit, true, '持仓 0 → 拦（全卖光）');
+    });
     check('D3 自买 7.49 ∧ 持仓 30 → 不命中（持仓单独不预测）', () => assert.strictEqual(arm({ devSelfBuySupplyPct: 7.49, devHoldSupplyPct: 30 }).hit, false));
-    check('D4 ★dev 已清仓：自买 20 ∧ 持仓 0 → 不命中（旧口径静态计入的事故面——dev 卖光后不再拦）', () => assert.strictEqual(arm({ devSelfBuySupplyPct: 20, devHoldSupplyPct: 0 }).hit, false));
-    check('D5 负持仓 / 自买 0 → 不命中', () => {
-        assert.strictEqual(arm({ devSelfBuySupplyPct: 20, devHoldSupplyPct: -1 }).hit, false);
+    check('D4 ★留存比字段：自买 20 ∧ 持仓 8 → 留存 40%（展示用）', () => assert.deepStrictEqual(arm({ devSelfBuySupplyPct: 20, devHoldSupplyPct: 8 }), { hit: false, selfBuyPct: 20, holdPct: 8, retainedPct: 40 }));
+    check('D5 负持仓 / 自买 0 → 拦（负净=卖得比买的多，属全卖光族）', () => {
+        assert.strictEqual(arm({ devSelfBuySupplyPct: 20, devHoldSupplyPct: -1 }).hit, true);
         assert.strictEqual(arm({ devSelfBuySupplyPct: 0, devHoldSupplyPct: 50 }).hit, false);
     });
     check('D6 null / undefined / NaN / 字符串 / Infinity → 不命中且值如实 null（fail-open）', () => {
-        assert.deepStrictEqual(arm({ devSelfBuySupplyPct: null, devHoldSupplyPct: 9 }), { hit: false, selfBuyPct: null, holdPct: null });
-        assert.deepStrictEqual(arm({ devSelfBuySupplyPct: undefined, devHoldSupplyPct: 9 }), { hit: false, selfBuyPct: null, holdPct: null });
-        assert.deepStrictEqual(arm({ devSelfBuySupplyPct: NaN, devHoldSupplyPct: 9 }), { hit: false, selfBuyPct: null, holdPct: null });
-        assert.deepStrictEqual(arm({ devSelfBuySupplyPct: '9', devHoldSupplyPct: 9 }), { hit: false, selfBuyPct: null, holdPct: null });
+        assert.deepStrictEqual(arm({ devSelfBuySupplyPct: null, devHoldSupplyPct: 9 }), { hit: false, selfBuyPct: null, holdPct: null, retainedPct: null });
+        assert.deepStrictEqual(arm({ devSelfBuySupplyPct: undefined, devHoldSupplyPct: 9 }), { hit: false, selfBuyPct: null, holdPct: null, retainedPct: null });
+        assert.deepStrictEqual(arm({ devSelfBuySupplyPct: NaN, devHoldSupplyPct: 9 }), { hit: false, selfBuyPct: null, holdPct: null, retainedPct: null });
+        assert.deepStrictEqual(arm({ devSelfBuySupplyPct: '9', devHoldSupplyPct: 9 }), { hit: false, selfBuyPct: null, holdPct: null, retainedPct: null });
         assert.strictEqual(arm({ devSelfBuySupplyPct: Infinity, devHoldSupplyPct: 9 }).hit, false);
         assert.strictEqual(arm({ devSelfBuySupplyPct: 9, devHoldSupplyPct: null }).hit, false);
         assert.strictEqual(arm({ devSelfBuySupplyPct: 9, devHoldSupplyPct: NaN }).hit, false);
-        assert.deepStrictEqual(arm(null), { hit: false, selfBuyPct: null, holdPct: null });
-        assert.deepStrictEqual(arm(undefined), { hit: false, selfBuyPct: null, holdPct: null });
+        assert.deepStrictEqual(arm(null), { hit: false, selfBuyPct: null, holdPct: null, retainedPct: null });
+        assert.deepStrictEqual(arm(undefined), { hit: false, selfBuyPct: null, holdPct: null, retainedPct: null });
     });
-    check('D7 持仓 null 时如实返回 null（非数字化）', () => assert.deepStrictEqual(arm({ devSelfBuySupplyPct: 9, devHoldSupplyPct: null }), { hit: false, selfBuyPct: 9, holdPct: null }));
+    check('D7 持仓 null 时如实返回 null（非数字化）', () => assert.deepStrictEqual(arm({ devSelfBuySupplyPct: 9, devHoldSupplyPct: null }), { hit: false, selfBuyPct: 9, holdPct: null, retainedPct: null }));
 }
 
 console.log('E. 激活范围与门层');
@@ -324,9 +333,10 @@ console.log('E. 激活范围与门层');
             assert.strictEqual(row(r, 'dev_unwound').activated, false, `${t.id} 不应激活本臂`);
         }
     });
-    check('E12 ★事故现场式反证：dev 自买 9.1% 仍在场的持续上涨帧——基线（因子表无两键）放行 → 本臂拦；dev 清仓 / 自买不足线放行', () => {
+    check('E12 ★事故现场式反证：dev 自买 9.1% 仍在场的持续上涨帧——基线（因子表无两键）放行 → 本臂拦；中间留存 / 自买不足线放行；全卖光拦', () => {
         assert.strictEqual(viaReg(steady, {}).pass, true, '无两键=现行基线行为');
-        assert.strictEqual(viaReg(steady, { devSelfBuySupplyPct: 9.1, devHoldSupplyPct: 0 }).pass, true);
+        assert.strictEqual(viaReg(steady, { devSelfBuySupplyPct: 9.1, devHoldSupplyPct: 0 }).pass, false, '全卖光（hold=0）→ 拦');
+        assert.strictEqual(viaReg(steady, { devSelfBuySupplyPct: 9.1, devHoldSupplyPct: 3.5 }).pass, true, '中间留存（3.5/9.1≈38%）→ 放行');
         assert.strictEqual(viaReg(steady, { devSelfBuySupplyPct: 7.4, devHoldSupplyPct: 9 }).pass, true);
         assert.strictEqual(viaReg(steady, { devSelfBuySupplyPct: null, devHoldSupplyPct: null }).pass, true);
         assert.strictEqual(viaReg(steady, HIT).reason, 'dev_unwound');
@@ -340,15 +350,16 @@ console.log('F. ★做市判据子句 ≡ NOT 臂 + 两层同文');
         tradedBlkCount: 10, minMaxBlockSpan: 10, bundle2WalletBnbSharePct: 70, launchBundleClusterSharePct: 20, currentVsLaunchPct: 200, sinceLaunchTrades: 50,
         famousBuySharePct: 0, famousHoldSharePct: 0, famousLifetimeBuyN: 1, top1HolderSupplyPct: 5, top2HolderCircPct: 30 };
     const ev = new ConditionEvaluator();
-    check('F1 ★暴力对锁：做市判据 ≡ NOT 臂（70 组输入域：null / undefined / 0 / 恰线 / 越线 / 负值）', () => {
+    check('F1 ★暴力对锁：做市判据 ≡ 二值版 NOT（自买≥7.5 ∧ 持仓>0）——做市子句维持二值，与 U 型臂有意分叉（2026-12-07 用户裁定 B）', () => {
         const A = [null, undefined, 0, 0.001, 7.49, 7.5, 7.51, 9, 30, -1];
         const H = [null, undefined, 0, 0.0001, 5, 20, -3];
+        const binaryHit = (a, h) => (typeof a === 'number' && Number.isFinite(a) && a >= 7.5) && (typeof h === 'number' && Number.isFinite(h) && h > 0);
         let n = 0;
         for (const a of A) for (const h of H) {
             const f = { ...MM, devSelfBuySupplyPct: a, devHoldSupplyPct: h };
             const pass = ev.evaluate(mmType.condition, f);
-            const hit = FP.armDevUnwound(f).hit;
-            assert.strictEqual(pass, !hit, `自买 ${a} / 持仓 ${h}: 子句 ${pass} vs 臂命中 ${hit}`);
+            const hit = binaryHit(a, h);
+            assert.strictEqual(pass, !hit, `自买 ${a} / 持仓 ${h}: 子句 ${pass} vs 二值臂命中 ${hit}`);
             n++;
         }
         assert.strictEqual(n, 70);
@@ -405,8 +416,8 @@ console.log('G. 接线源码锁');
         assert.ok(fp.includes('launchBundleDom, devUnwound, holderTrendLoss, bundleExtreme,'));
         assert.ok(fp.includes("dev_unwound: 'participation'") && fp.includes("dev_unwound: ['dev_unwound']"));
         assert.ok(fp.includes("id: 'dev_unwound', label: '参与结构·dev 自买未清仓',"));
-        assert.ok(fp.includes('DEV_UNWOUND_MIN_SELFBUY_PCT, armDevUnwound,'));
-        assert.ok(fp.includes('// FP67=T304'));
+        assert.ok(fp.includes('DEV_UNWOUND_MIN_SELFBUY_PCT, DEV_UNWOUND_RETAIN_HIGH_PCT, DEV_UNWOUND_RETAIN_DUST_PCT, armDevUnwound,'));
+        assert.ok(fp.includes('FP69 改 U 型'));
     });
     check('G4 注册表版本注记 + 两类型臂码各恰出现 2 次', () => {
         const r = read('src', 'market-analysis', 'point-type-router.js');

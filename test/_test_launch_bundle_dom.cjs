@@ -106,7 +106,7 @@ console.log('C. 激活范围 + 门行');
 console.log('D. 版本 / 源码口径 / 镜像');
 {
     const src = fs.readFileSync(path.join(ROOT, 'src', 'market-analysis', 'factor-pre-buy-check.js'), 'utf8');
-    check('D1 FP 版本（T304 起钉 FP67；本臂落地时 FP66）', () => assert.strictEqual(FP.FACTOR_PREBUY_VERSION, 'FP68'));
+    check('D1 FP 版本（T304 起钉 FP67；本臂落地时 FP66）', () => assert.strictEqual(FP.FACTOR_PREBUY_VERSION, 'FP69'));
     check('D2 源码口径：臂函数 + 接线 + 注册', () => {
         assert.ok(src.includes('const LAUNCH_BUNDLE_DOM_MIN_PCT = 30;'));
         assert.ok(src.includes('function armLaunchBundleDom(snapshot)'));

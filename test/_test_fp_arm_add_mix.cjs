@@ -271,7 +271,7 @@ console.log('E. 结构锁 + 版本');
     });
     check('E2 显式激活臂集含现行十二臂；FP 版本（T304 起钉 FP67）', () => {
         for (const c of ['wash_wallet_cluster', 'split_buy_mid', 'gap_split_shape', 'late_reheat', 'crowd_buy_in', 'rise_leg_absent', 'spike_end_entry', 'rise_leg_too_short', 'rise_leg_start_high', 'tiny_buy_crowd', 'dust_padded_crowd', 'launch_bundle_dom', 'dev_unwound']) assert.ok(FP.ACTIVATION_ONLY_ARM_CODES.has(c), c);
-        assert.strictEqual(FP.FACTOR_PREBUY_VERSION, 'FP68');
+        assert.strictEqual(FP.FACTOR_PREBUY_VERSION, 'FP69');
     });
 }
 
@@ -522,7 +522,7 @@ console.log('G. T292 持续上涨「高而短的上涨腿」两条显式激活�
         assert.strictEqual(run(43.2, 15.22), 'pass', '折叠桌 0x9f2b8080…7777（+159.1% 大赢保留）');
     });
     check('G9 版本与源码锁：注册表 PT115；steady / 弱庄 policy 全文且逐字相同；版本注记含 T292（PT113 / FP63；现行 PT115 / FP65=T294）；注册表源码里两臂码各恰出现 2 次（steady + 弱庄）；因子门源码=两臂函数 / 线值 30 / onlyHits 与 buildFactorGates 接线', () => {
-        assert.strictEqual(FP.FACTOR_PREBUY_VERSION, 'FP68');
+        assert.strictEqual(FP.FACTOR_PREBUY_VERSION, 'FP69');
         assert.strictEqual(PTR.POINT_TYPE_VERSION, 'PT138');
         assert.deepStrictEqual(steadyPolicy, { factorCheckArms: 'skip', factorCheckArmActivate: STEADY_ALLOW, actFront: 'pass', cheatCheck: 'skip', buyPoint: 'stuffingOnly' });
         assert.deepStrictEqual(weakPolicy, steadyPolicy, '弱庄 policy 同 steady');
@@ -638,7 +638,7 @@ console.log('H. T293 最后一分钟涌入的买单大多是超小额臂 tiny_bu
         for (const [n, tiny] of [[24, 11], [50, 20], [9, 4], [13, 6], [30, 15]]) assert.strictEqual(run(n, tiny), 'pass', `${n}笔/${tiny}小 不应拦`);
     });
     check('H8 版本与源码锁：FP65 / 注册表 PT115；steady / 弱庄 policy 全文且逐字相同；版本注记含 T293（PT114 / FP64）与 T294（PT115 / FP65）；注册表源码里本臂码恰出现 2 次（steady + 弱庄）；因子门源码=臂函数 / 线值 5·75 / onlyHits 与 buildFactorGates 接线；FA 常量（窗 60s / 尘线 0.0029 / 小额线 0.049）', () => {
-        assert.strictEqual(FP.FACTOR_PREBUY_VERSION, 'FP68');
+        assert.strictEqual(FP.FACTOR_PREBUY_VERSION, 'FP69');
         assert.strictEqual(PTR.POINT_TYPE_VERSION, 'PT138');
         assert.deepStrictEqual(steadyPolicy, { factorCheckArms: 'skip', factorCheckArmActivate: STEADY_ALLOW, actFront: 'pass', cheatCheck: 'skip', buyPoint: 'stuffingOnly' });
         assert.deepStrictEqual(weakPolicy, steadyPolicy, '弱庄 policy 同 steady');
