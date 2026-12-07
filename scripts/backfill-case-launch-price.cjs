@@ -46,9 +46,9 @@ const WBNB = '0xbb4cdb9cbd36b01bd1cbaebf2de08d9173bc095c';
 const STABLES = new Set([USDT.toLowerCase(), USDC.toLowerCase()]);
 
 const SUPABASE_URL = process.env.SUPABASE_URL;
-const SUPABASE_KEY = process.env.SUPABASE_KEY;
+const SUPABASE_KEY = process.env.SUPABASE_SERVICE_KEY || process.env.SUPABASE_KEY;
 if (!SUPABASE_URL || !SUPABASE_KEY) {
-  console.error('缺少 SUPABASE_URL / SUPABASE_KEY');
+  console.error('缺少 SUPABASE_URL / SUPABASE_SERVICE_KEY');
   process.exit(1);
 }
 async function sq(pathAndQuery) {

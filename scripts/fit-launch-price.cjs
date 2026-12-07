@@ -57,9 +57,9 @@ function parseArgs() {
 
 // ── Supabase REST ──
 const SUPABASE_URL = process.env.SUPABASE_URL;
-const SUPABASE_KEY = process.env.SUPABASE_KEY;
+const SUPABASE_KEY = process.env.SUPABASE_SERVICE_KEY || process.env.SUPABASE_KEY;
 if (!SUPABASE_URL || !SUPABASE_KEY) {
-  console.error('缺少 SUPABASE_URL / SUPABASE_KEY（config/.env 或环境变量）');
+  console.error('缺少 SUPABASE_URL / SUPABASE_SERVICE_KEY（config/.env 或环境变量）');
   process.exit(1);
 }
 async function sq(pathAndQuery) {

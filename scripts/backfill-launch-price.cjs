@@ -47,9 +47,11 @@ const WBNB = '0xbb4cdb9cbd36b01bd1cbaebf2de08d9173bc095c';
 const STABLES = new Set([USDT.toLowerCase(), USDC.toLowerCase()]);
 
 const SUPABASE_URL = process.env.SUPABASE_URL;
-const SUPABASE_KEY = process.env.SUPABASE_KEY;
+// 必须 service key：wss_price_ticks 有 RLS，anon key 读不到 → flap 拟合拉不到 ticks 全 skip
+//（fourmeme BNB 盘走链上读不碰这表，才误显「部分成功」）。与 dbManager 同序。
+const SUPABASE_KEY = process.env.SUPABASE_SERVICE_KEY || process.env.SUPABASE_KEY;
 if (!SUPABASE_URL || !SUPABASE_KEY) {
-  console.error('缺少 SUPABASE_URL / SUPABASE_KEY');
+  console.error('缺少 SUPABASE_URL / SUPABASE_SERVICE_KEY');
   process.exit(1);
 }
 async function sq(pathAndQuery) {
