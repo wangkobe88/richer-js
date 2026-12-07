@@ -24,6 +24,7 @@ const path = require('path');
 const ROOT = path.resolve(__dirname, '..');
 const Decimal = require(path.join(ROOT, 'node_modules/decimal.js'));
 const { PortfolioManager } = require(path.join(ROOT, 'src/portfolio/core/PortfolioManager'));
+const TokenPool = require(path.join(ROOT, 'src/core/token-pool'));
 const { FourMemeWssTradingEngine } = require(path.join(ROOT, 'src/trading-engine/implementations/FourMemeWssTradingEngine'));
 
 let passed = 0, failed = 0;
@@ -36,24 +37,41 @@ function ok(cond, msg, got) {
     console.error(line);
 }
 
-/** 构造 fakeThis + 真 PM（每用例独立账本） */
+/** 构造 fakeThis + 真 PM + 真 TokenPool（每用例独立账本）；FA/dataService 元数据打桩（零 DB） */
 async function mkSelf(trades) {
     const pm = new PortfolioManager();
     const portfolioId = await pm.createPortfolio(100, { blockchain: 'bsc' });
     const errorLogs = [];
     const infoLogs = [];
+    const logger = {
+        debug: () => {},
+        info: (...a) => infoLogs.push(a.join(' ')),
+        warn: (...a) => infoLogs.push(a.join(' ')),
+        error: (...a) => errorLogs.push(a.join(' ')),
+    };
+    const tokenPool = new TokenPool(logger);
+    const registered = []; // FA registerToken 调用留痕（断言「持仓 token 恢复进 FA」）
     const self = {
-        dataService: { getTrades: async () => trades },
+        _experimentId: 'test-exp',
+        dataService: {
+            getTrades: async () => trades,
+            // 零 DB：恢复元数据打桩为空 → meta 缺失回落（进池断言不依赖元数据，platform 回退 _wsPlatforms()[0]）
+            getTokensMetaForRestore: async () => [],
+        },
         _portfolioManager: pm,
         _portfolioId: portfolioId,
         _tokenCards: new Map(),
         _restoreAnchors: new Map(),
-        logger: {
-            info: (...a) => infoLogs.push(a.join(' ')),
-            error: (...a) => errorLogs.push(a.join(' ')),
+        _wsPlatforms: () => ['fourmeme'],
+        _factorAggregator: {
+            registerToken: (addr, info) => { registered.push({ addr, info }); },
         },
+        _tokenPool: tokenPool,
+        // 真方法（_loadHoldings 内部 this._restoreHeldTokenPoolState 走真实链路，依赖上方打桩）
+        _restoreHeldTokenPoolState: FourMemeWssTradingEngine.prototype._restoreHeldTokenPoolState,
+        logger,
     };
-    return { self, pm, portfolioId, errorLogs, infoLogs };
+    return { self, pm, portfolioId, errorLogs, infoLogs, tokenPool, registered };
 }
 
 const T = (dir, token, outAmt, inAmt, price, extra = {}) => ({
@@ -181,6 +199,27 @@ const T = (dir, token, outAmt, inAmt, price, extra = {}) => ({
         await FourMemeWssTradingEngine.prototype._loadHoldings.call(self);
         ok(!self._tokenCards.has(TOK), 'T5 卡账本照常重放（after=0 删卡，先于成交门执行）', [...self._tokenCards.keys()]);
         ok(errorLogs.length === 1, 'T5 成交重放仍失败留痕（两者独立）', errorLogs.length);
+    }
+
+    // ═══ T6 事故现场反证：virtual 重启后持仓 token 必须恢复进池（否则断流驱动跳过）═══
+    // 案情：SpaceX人生 0x0549…7777 在 virtual 实验重启后，_loadHoldings 只重放 PM 持仓
+    // 不恢复 tokenPool → 断流驱动 _scanStalledSellLegs / 兜底扫描 _scanHoldingsStopLoss 的
+    // tokenPool.getToken(...).status==='bought' 门永久跳过 → 重启后 10h 断流零卖出。
+    // 反证：去掉 _restoreHeldTokenPoolState 调用，下方「恢复进池 status=bought」即失败。
+    {
+        const TOK = '0xeee6';
+        const trades = [T('buy', TOK, 10000, 0.4, 0.00004)];
+        const { self, pm, portfolioId, tokenPool, registered, errorLogs } = await mkSelf(trades);
+        await FourMemeWssTradingEngine.prototype._loadHoldings.call(self);
+        const pos = pm.getPortfolio(portfolioId).positions.get(TOK);
+        ok(pos !== undefined && pos.amount.eq(10000), 'T6 持仓重放成功', pos && pos.amount.toString());
+        const pooled = tokenPool.getToken(TOK, 'bsc');
+        ok(pooled !== null && pooled.status === 'bought',
+            'T6 持仓 token 恢复进池 status=bought（断流驱动 status 门依赖此）', pooled && pooled.status);
+        ok(registered.some(r => r.addr === TOK), 'T6 FA registerToken 已调用（断流因子 state 依赖此）',
+            registered.map(r => r.addr));
+        ok(self._restoreAnchors.has(TOK), 'T6 重启锚点已挂（等重启后首 tick 落位）', [...self._restoreAnchors.keys()]);
+        ok(errorLogs.length === 0, 'T6 零 error', errorLogs);
     }
 
     console.log(`\n_holdings_replay_precision: ${passed} passed, ${failed} failed`);

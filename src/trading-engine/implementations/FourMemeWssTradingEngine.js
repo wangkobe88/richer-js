@@ -4395,7 +4395,7 @@ class FourMemeWssTradingEngine extends AbstractTradingEngine {
         metadata: {
           ...metadata,
           // T240 做市专属卖腿：买入臂 pointType 落 trade 行（与虚拟路径 _executeBuy 同款）——
-          // 重启恢复经 _loadHoldingsLive → _restoreLiveTokens → _restoreAnchors 回填
+          // 重启恢复经 _loadHoldingsLive → _restoreHeldTokenPoolState → _restoreAnchors 回填
           // boughtByPointType；缺此键=重启后 mmShapeBreak(T240)/mmStopLoss(T299) 永不触发
           ...(signal?.metadata?.pointType?.type ? { pointType: signal.metadata.pointType.type } : {}),
           txHash: buyResult.transactionHash || buyResult.txHash || null,
@@ -5568,16 +5568,22 @@ class FourMemeWssTradingEngine extends AbstractTradingEngine {
 
       const portfolio = this._portfolioManager.getPortfolio(this._portfolioId);
       if (portfolio && portfolio.positions.size > 0) {
+        const heldTokens = [];
         for (const [addrLower] of portfolio.positions) {
           const lastBuy = lastBuyByToken.get(addrLower);
           if (lastBuy) {
-            this._restoreAnchors.set(addrLower, {
-              buyPriceUsd: lastBuy.price,
+            heldTokens.push({
+              tokenAddress: addrLower,
+              buyPriceUsd: lastBuy.price || 0,
               buyTime: new Date(lastBuy.time).getTime(),
               pointType: lastBuy.pointType ?? null,
             });
           }
         }
+        // 恢复持仓 token 进池/FA（与 live 同款）：不进池则断流驱动 _scanStalledSellLegs
+        // 与持仓兜底扫描 _scanHoldingsStopLoss 的 tokenPool.getToken(...).status==='bought'
+        // 门永久跳过 → 断流腿（及全部卖腿/止损）重启后失效
+        await this._restoreHeldTokenPoolState(heldTokens);
         this.logger.info(this._experimentId, 'FourMemeWssTradingEngine',
           `📦 持仓加载完成: ${portfolio.positions.size} 个代币, 余额 ${portfolio.cashBalance.toFixed(4)}` +
           `（FA 锚点待重启后首个 tick 落位: ${this._restoreAnchors.size} 个）`);
@@ -5616,7 +5622,7 @@ class FourMemeWssTradingEngine extends AbstractTradingEngine {
       if (isBuy) {
         entry.qty += qty;
         entry.costUsd += qty * price;
-        // trade metadata 随 lastBuy 带下去（_restoreLiveTokens 读 lastBuy.metadata.pointType 回填买入臂）
+        // trade metadata 随 lastBuy 带下去（_restoreHeldTokenPoolState 读 lastBuy.metadata.pointType 回填买入臂）
         entry.lastBuy = { priceUsd: price, timeMs: new Date(trade.createdAt).getTime(), metadata: trade.metadata || null };
       } else if (entry.qty > 0) {
         // 卖出按剩余比例摊减成本（与 PortfolioManager 卖出记账语义一致）
@@ -5658,7 +5664,12 @@ class FourMemeWssTradingEngine extends AbstractTradingEngine {
 
     if (positions.length > 0) {
       await this._portfolioManager.setInitialPositions(this._portfolioId, positions);
-      await this._restoreLiveTokens(anchorSources);
+      await this._restoreHeldTokenPoolState(anchorSources.map(a => ({
+        tokenAddress: a.tokenAddress,
+        buyPriceUsd: a.avgPriceUsd || a.lastBuy?.priceUsd || 0,
+        buyTime: a.lastBuy?.timeMs || Date.now(),
+        pointType: a.lastBuy?.metadata?.pointType ?? null,
+      })));
     }
 
     const portfolio = this._portfolioManager.getPortfolio(this._portfolioId);
@@ -5667,18 +5678,23 @@ class FourMemeWssTradingEngine extends AbstractTradingEngine {
       `📦 live 持仓恢复完成: ${positions.length} 个代币, cash=${cashStr} USD 名义（BNB/USD≈${this._getBnbUsd()}）`);
   }
 
-  /** 恢复代币的池/FA 状态：experiment_tokens 元数据 → registerToken / addToken / markAsBought / 锚点 */
-  async _restoreLiveTokens(anchorSources) {
-    const { dbManager } = require('../../services/dbManager');
-    const supabase = dbManager.getClient();
-    const { data: metaRows } = await supabase
-      .from('experiment_tokens')
-      .select('token_address, token_symbol, created_at, raw_api_data, creator_address, platform')
-      .eq('experiment_id', this._experimentId)
-      .in('token_address', anchorSources.map(a => a.tokenAddress));
+  /**
+   * 恢复持仓代币的池/FA 状态（virtual + live 共用）：experiment_tokens 元数据 →
+   * registerToken / addToken / markAsBought / 锚点。virtual 模式重启后若不把持仓
+   * token 恢复进池，断流驱动 _scanStalledSellLegs / 持仓兜底扫描 _scanHoldingsStopLoss
+   * 的 tokenPool.getToken(...).status==='bought' 门会永久跳过它（SpaceX人生 0x0549…
+   * 案：重启后 10h 断流零卖出）。
+   * @param {{tokenAddress:string, buyPriceUsd:number, buyTime:number, pointType:* }[]} heldTokens
+   */
+  async _restoreHeldTokenPoolState(heldTokens) {
+    if (!heldTokens || heldTokens.length === 0) return;
+    const metaRows = await this.dataService.getTokensMetaForRestore(
+      this._experimentId,
+      heldTokens.map(h => h.tokenAddress),
+    );
     const metaByAddr = new Map((metaRows || []).map(r => [r.token_address, r]));
 
-    for (const { tokenAddress, avgPriceUsd, lastBuy } of anchorSources) {
+    for (const { tokenAddress, buyPriceUsd, buyTime: _buyTime, pointType } of heldTokens) {
       const meta = metaByAddr.get(tokenAddress) || {};
       const createdAtSec = meta.created_at ? new Date(meta.created_at).getTime() / 1000 : null;
 
@@ -5713,11 +5729,11 @@ class FourMemeWssTradingEngine extends AbstractTradingEngine {
         creator_address: meta.creator_address || meta.raw_api_data?.creator || null,
       });
 
-      const buyTime = lastBuy?.timeMs || Date.now();
-      const buyPriceUsd = avgPriceUsd || lastBuy?.priceUsd || 0;
-      this._tokenPool.markAsBought(tokenAddress, 'bsc', { buyPrice: buyPriceUsd, buyTime });
+      const buyTime = _buyTime || Date.now();
+      const bpu = buyPriceUsd || 0;
+      this._tokenPool.markAsBought(tokenAddress, 'bsc', { buyPrice: bpu, buyTime });
       // FA 锚点：USD 价用账面记录，BNB 锚点等重启后首个可靠 tick 落位（_onFactorsUpdated 内处理）
-      this._restoreAnchors.set(tokenAddress, { buyPriceUsd, buyTime, pointType: lastBuy?.metadata?.pointType ?? null });
+      this._restoreAnchors.set(tokenAddress, { buyPriceUsd: bpu, buyTime, pointType: pointType ?? null });
     }
   }
 

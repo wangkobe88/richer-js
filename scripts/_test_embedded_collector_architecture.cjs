@@ -539,6 +539,7 @@ async function testG() {
                 outputAmount: 1000, unitPrice: 0.01, createdAt: '2026-12-04T00:00:00.000Z',
                 metadata: { pointType: 'market_maker_rhythm_pit' },
             }],
+            getTokensMetaForRestore: async () => [],
         };
         e._updateSignalStatus = async () => {};
         e._updateSignalMetadata = async () => {};

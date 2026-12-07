@@ -16,7 +16,7 @@
  * 5. BaseTrader.shareSignerFrom：源未初始化 throw；共享后 wallet/signer 引用相等（===）
  * 6. FlapPortalTrader.shareSignerFrom：portalContract 重绑共享 signer（prepare 重建——
  *    覆盖后发单仍走旧 NonceManager 的事故防线）
- * 7. _restoreLiveTokens platform 恢复（우땅이 卖出分派错案 2026-10-14）：恢复持仓平台
+ * 7. _restoreHeldTokenPoolState platform 恢复（우땅이 卖出分派错案 2026-10-14）：恢复持仓平台
  *    归属取 DB 真值（experiment_tokens.platform）——修复前恒 _wsPlatforms()[0]，双平台
  *    实验把 flap 票冒充 fourmeme → 卖出分派 FourMemeDirectTrader → four.meme 合约
  *    revert「代币由不同的 TokenManager 管理」。DB 缺列：单平台回退唯一平台，双平台
@@ -234,8 +234,8 @@ async function main() {
             'portalContract 重绑共享 signer（prepare 重建——发单不再走旧 NonceManager）');
     }
 
-    // ═══════════════ 6. _restoreLiveTokens 平台恢复（우땅이 卖出分派错案）═══════════════
-    console.log('\n[6] _restoreLiveTokens platform 恢复');
+    // ═══════════════ 6. _restoreHeldTokenPoolState 平台恢复（우땅이 卖出分派错案）═══════════════
+    console.log('\n[6] _restoreHeldTokenPoolState platform 恢复');
     {
         const TOKEN = '0x14ea81254dd8f14774f71a7278a91156f2027777';
         const mkRestoreEngine = (EngineCls, platform) => {
@@ -255,7 +255,7 @@ async function main() {
             created_at: '2026-10-14T03:32:00Z', creator_address: null, raw_api_data: {},
         }];
         const { engine: both, calls: bothCalls } = mkRestoreEngine(FourMemeWssTradingEngine, 'both');
-        await both._restoreLiveTokens([{ tokenAddress: TOKEN, avgPriceUsd: 0.01, lastBuy: null }]);
+        await both._restoreHeldTokenPoolState([{ tokenAddress: TOKEN, buyPriceUsd: 0.01, buyTime: 1, pointType: null }]);
         ok(bothCalls.addToken[0]?.platform === 'flap',
             `双平台：DB platform='flap' → addToken platform='flap'（修复前恒 'fourmeme' 冒充；实际 ${bothCalls.addToken[0]?.platform}）`);
         ok(bothCalls.register[0]?.meta?.platform === 'flap',
@@ -264,7 +264,7 @@ async function main() {
         // 7b. 双平台 + DB 无 platform → null 不冒充（卖侧分派 fail-closed throw，绝不发错协议）
         db.tables.experiment_tokens = [{ token_address: TOKEN, token_symbol: 'X', experiment_id: null, created_at: null, raw_api_data: {} }];
         const { engine: noPlat, calls: noPlatCalls } = mkRestoreEngine(FourMemeWssTradingEngine, 'both');
-        await noPlat._restoreLiveTokens([{ tokenAddress: TOKEN, avgPriceUsd: 0.01, lastBuy: null }]);
+        await noPlat._restoreHeldTokenPoolState([{ tokenAddress: TOKEN, buyPriceUsd: 0.01, buyTime: 1, pointType: null }]);
         ok(noPlatCalls.addToken[0]?.platform === null,
             `双平台：DB 缺 platform → null 不冒充（实际 ${noPlatCalls.addToken[0]?.platform}）`);
         ok(noPlatCalls.register[0]?.meta?.platform === undefined,
@@ -272,7 +272,7 @@ async function main() {
 
         // 7c. 单平台 + DB 无 platform → 回退唯一平台（=语义无损）
         const { engine: single, calls: singleCalls } = mkRestoreEngine(FlapWssTradingEngine, null);
-        await single._restoreLiveTokens([{ tokenAddress: TOKEN, avgPriceUsd: 0.01, lastBuy: null }]);
+        await single._restoreHeldTokenPoolState([{ tokenAddress: TOKEN, buyPriceUsd: 0.01, buyTime: 1, pointType: null }]);
         ok(singleCalls.addToken[0]?.platform === 'flap',
             `flap-only：DB 缺 platform → 回退唯一平台 'flap'（实际 ${singleCalls.addToken[0]?.platform}）`);
 
@@ -328,8 +328,9 @@ async function main() {
 
         // 7f. 恢复路径 platform 源码锁（우땅이 案防线）：select 含 platform 列 +
         //     restorePlatform 单平台回退形状（恒 [0] 冒充写法零回归）
-        ok(/experiment_tokens'\)[\s\S]{0,120}select\('[^']*platform[^']*'\)/.test(engineSrc),
-            "_restoreLiveTokens select 列含 platform（DB 真值进恢复链）");
+        const dataServiceSrc = fs.readFileSync(path.join(ROOT, 'src/web/services/ExperimentDataService.js'), 'utf8');
+        ok(/getTokensMetaForRestore\(experimentId, addresses\)[\s\S]{0,1000}select\('[^']*platform[^']*'\)/.test(dataServiceSrc),
+            "getTokensMetaForRestore select 列含 platform（DB 真值进恢复链）");
         ok(/const restorePlatform = meta\.platform\s*\|\|\s*\(this\._wsPlatforms\(\)\.length === 1 \? this\._wsPlatforms\(\)\[0\] : null\);/.test(engineSrc),
             'restorePlatform 形状：DB 真值优先，仅单平台实验回退 [0]，双平台缺列 null 不冒充');
         ok(!/platform: this\._wsPlatforms\(\)\[0\],/.test(engineSrc),

@@ -988,6 +988,38 @@ class ExperimentDataService {
   }
 
   /**
+   * 重启恢复专用：按地址批量查持仓代币的元数据（registerToken/addToken 所需字段）。
+   * 刻意不走 getTokenMetadataByAddresses：① 不做回测源实验重定向（恢复持仓只发生在
+   * virtual/live，回测无此路径）；② 不 join token_profiles（恢复链路零页面展示口径，
+   * 避免被 profile 查询拖慢）。失败 fail-soft 返回 []（与 getTokenMetadataByAddresses
+   * 同款）——恢复不因元数据查询失败而中断启动，token 以空 meta 降级进池。
+   * @param {string} experimentId - 实验 ID
+   * @param {string[]} addresses - 代币地址列表
+   * @returns {Promise<Object[]>} 元数据行（token_address/token_symbol/created_at/raw_api_data/creator_address/platform）
+   */
+  async getTokensMetaForRestore(experimentId, addresses) {
+    if (!addresses || addresses.length === 0) return [];
+    try {
+      // 分批查询（.in 超长 URL 触发 undici UND_ERR_HEADERS_OVERFLOW，同 getTokenMetadataByAddresses）
+      const BATCH_SIZE = 200;
+      const all = [];
+      for (let i = 0; i < addresses.length; i += BATCH_SIZE) {
+        const { data, error } = await this.supabase
+          .from('experiment_tokens')
+          .select('token_address, token_symbol, created_at, raw_api_data, creator_address, platform')
+          .eq('experiment_id', experimentId)
+          .in('token_address', addresses.slice(i, i + BATCH_SIZE));
+        if (error) throw error;
+        if (data) all.push(...data);
+      }
+      return all;
+    } catch (error) {
+      this.logger.error('DataService', '恢复持仓元数据查询失败:', { details: error });
+      return [];
+    }
+  }
+
+  /**
    * 获取代币数据的实际实验ID（回测实验使用源实验ID）
    * @private
    * @param {string} experimentId - 实验ID
