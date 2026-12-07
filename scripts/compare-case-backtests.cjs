@@ -23,7 +23,7 @@ async function main() {
   }
   const sb = createClient(process.env.SUPABASE_URL, process.env.SUPABASE_KEY);
   const loadExp = async (id) => {
-    const { data, error } = await sb.from('experiments').select('name, stats, status').eq('id', id).single();
+    const { data, error } = await sb.from('experiments').select('experiment_name, stats, status').eq('id', id).single();
     if (error) throw new Error(error.message);
     return data;
   };
@@ -41,8 +41,8 @@ async function main() {
 
   const fmt = (x) => (x == null ? '-' : (typeof x === 'number' ? x.toFixed(4) : x));
   console.log('=================== P₀ A/B 对比 ===================');
-  console.log(`before(常量)   : ${BEFORE}  [${bExp.status}]  name=${bExp.name}`);
-  console.log(`after (真实P₀) : ${AFTER}  [${aExp.status}]  name=${aExp.name}`);
+  console.log(`before(常量)   : ${BEFORE}  [${bExp.status}]  name=${bExp.experiment_name}`);
+  console.log(`after (真实P₀) : ${AFTER}  [${aExp.status}]  name=${aExp.experiment_name}`);
   console.log();
   console.log('| 指标 | before(常量) | after(真实P0) |');
   console.log('|---|---:|---:|');
@@ -50,8 +50,8 @@ async function main() {
   const keys = ['tokenCount', 'profitCount', 'lossCount', 'totalSpent', 'totalReturn', 'totalReceived', 'winRate', 'bnbChange'];
   for (const k of keys) {
     const bv = s(bExp.stats, k); const av = s(aExp.stats, k);
-    const b = k === 'winRate' ? (typeof bv === 'number' ? (bv * 100).toFixed(1) + '%' : bv) : fmt(bv);
-    const a = k === 'winRate' ? (typeof av === 'number' ? (av * 100).toFixed(1) + '%' : av) : fmt(av);
+    const b = k === 'winRate' ? (typeof bv === 'number' ? bv.toFixed(1) + '%' : bv) : fmt(bv);
+    const a = k === 'winRate' ? (typeof av === 'number' ? av.toFixed(1) + '%' : av) : fmt(av);
     console.log(`| ${k} | ${b} | ${a} |`);
   }
   console.log();
