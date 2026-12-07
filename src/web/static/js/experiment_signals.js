@@ -6473,6 +6473,14 @@ class ExperimentSignals {
    * ⚠调用方须先处理 null/undefined 原值（Number(null)=0 会误判为满足 0 值比较）
    */
   _cmpFactorOp(op, v, threshold) {
+    // 字符串字面量比较（回补腿 lastExitKind == 'downtrend' / 'stall'）：仅 == / != 有意义
+    if (typeof threshold === 'string') {
+      switch (op) {
+        case '=': case '==': return String(v) === threshold;
+        case '!=': return String(v) !== threshold;
+        default: return null;
+      }
+    }
     const n = Number(v);
     if (!Number.isFinite(n)) return false;
     switch (op) {
@@ -6513,6 +6521,11 @@ class ExperimentSignals {
     const reCmp = /([A-Za-z_][A-Za-z0-9_]*)\s*(>=|<=|!=|==|=|>|<)\s*(-?\d+\.?\d*)/g;
     while ((m = reCmp.exec(condition)) !== null) {
       push({ name: m[1], op: m[2], value: parseFloat(m[3]), isNull: false, notNull: false });
+    }
+    // 字符串字面量比较（回补腿 lastExitKind == 'downtrend' / 'stall'）
+    const reCmpStr = /([A-Za-z_][A-Za-z0-9_]*)\s*(>=|<=|!=|==|=|>|<)\s*'([^']*)'/g;
+    while ((m = reCmpStr.exec(condition)) !== null) {
+      push({ name: m[1], op: m[2], value: m[3], isNull: false, notNull: false });
     }
     const reNull = /([A-Za-z_][A-Za-z0-9_]*)\s+IS\s+(NOT\s+)?NULL/gi;
     while ((m = reNull.exec(condition)) !== null) {
@@ -6658,9 +6671,10 @@ class ExperimentSignals {
 
   /**
    * 条件表达式 → 布尔结构树（OR 臂覆盖集用）。文法与引擎 ConditionEvaluator._parseCondition
-   * 同构：OR 优先级最低、AND 次之、括号分组；叶子=因子比较（右操作数=数字字面量）|
+   * 同构：OR 优先级最低、AND 次之、括号分组；叶子=因子比较（右操作数=数字或字符串
+   * 字面量——回补腿 lastExitKind == 'downtrend'/'stall' 同款）|
    * 因子 IS [NOT] NULL（关键字大小写不敏感）。叶子 clause 形状与 _parseConditionClauses
-   * 产物一致（_clauseKey 可直接标识）。覆盖域外语法（字符串字面量 / 因子对因子比较 /
+   * 产物一致（_clauseKey 可直接标识）。覆盖域外语法（因子对因子比较 /
    * 多余记号）→ null，不抛。
    * @private
    * @param {string} condition
@@ -6670,7 +6684,7 @@ class ExperimentSignals {
     if (!condition || typeof condition !== 'string') return null;
     // 词法：括号 / 比较运算符（双字符优先）/ 标识符 / 数字字面量；遇到其它字符=解析失败
     const tokens = [];
-    const TOKEN_RE = /\(|\)|>=|<=|!=|==|=|>|<|[A-Za-z_][A-Za-z0-9_]*|-?\d+\.?\d*/y;
+    const TOKEN_RE = /\(|\)|>=|<=|!=|==|=|>|<|[A-Za-z_][A-Za-z0-9_]*|-?\d+\.?\d*|'[^']*'/y;
     let i = 0;
     while (i < condition.length) {
       if (/\s/.test(condition[i])) { i++; continue; }
@@ -6681,7 +6695,8 @@ class ExperimentSignals {
       tokens.push(t === '(' ? { type: 'lparen' }
         : t === ')' ? { type: 'rparen' }
           : /^[A-Za-z_]/.test(t) ? { type: 'ident', value: t }
-            : /^[-\d]/.test(t) ? { type: 'num', value: parseFloat(t) } : { type: 'op', value: t });
+            : /^[-\d]/.test(t) ? { type: 'num', value: parseFloat(t) }
+              : t.charAt(0) === "'" ? { type: 'str', value: t.slice(1, -1) } : { type: 'op', value: t });
       i += t.length;
     }
     const KEYWORDS = ['AND', 'OR', 'IS', 'NOT', 'NULL'];
@@ -6724,10 +6739,10 @@ class ExperimentSignals {
       const opTok = peek();
       if (!opTok || opTok.type !== 'op') throw new Error('期望比较运算符');
       pos++;
-      const numTok = peek();
-      if (!numTok || numTok.type !== 'num') throw new Error('期望数字字面量右操作数');
+      const rhsTok = peek();
+      if (!rhsTok || (rhsTok.type !== 'num' && rhsTok.type !== 'str')) throw new Error('期望数字或字符串字面量右操作数');
       pos++;
-      return { type: 'leaf', clause: { name: t.value, op: opTok.value, value: numTok.value, isNull: false, notNull: false } };
+      return { type: 'leaf', clause: { name: t.value, op: opTok.value, value: rhsTok.value, isNull: false, notNull: false } };
     };
     try {
       const root = parseOr();

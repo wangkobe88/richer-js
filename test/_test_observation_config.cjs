@@ -38,8 +38,8 @@ const includes = (src, needle) => src.includes(needle);
   check('A4 init 失败降级置 null', /catch[\s\S]{0,200}this\._observationService = null/.test(eng), true);
   // 挂载点在买腿分支：与 _scheduleDebouncedBuy 同分支且在叙事触发检查之后
   // （锚点 _walletProfilePrefetchCheck 已随 T71 画像预取退役→换 _narrativeTriggerCheck；
-  //  窗口 700→2600：分支内注释/机制块随演进增长（per-tick 开关注释后实测 2123），2026-11-20 修存量漂移）
-  const buyBranch = eng.match(/this\._narrativeTriggerCheck\(tokenAddress, factors, token\);[\s\S]{0,2600}?_scheduleDebouncedBuy\(tokenAddress, tick\);/);
+  //  窗口 700→2600（2026-11-20）→3600（2026-12-07，T308 per-tick 开关注释后实测 2999）：分支内注释/机制块随演进增长）
+  const buyBranch = eng.match(/this\._narrativeTriggerCheck\(tokenAddress, factors, token\);[\s\S]{0,3600}?_scheduleDebouncedBuy\(tokenAddress, tick\);/);
   check('A5 挂载点在买腿分支内', buyBranch !== null, true);
   if (buyBranch) {
     check('A6 evaluate 同步直调（无 await）', includes(buyBranch[0], "this._observationService.evaluate(token, factors, tick.timestamp)"), true);

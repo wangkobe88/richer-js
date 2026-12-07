@@ -427,9 +427,13 @@ console.log('\nD. ⓪点位类型通路卡：判据表达式 + 逐子句因子 c
   const OR_NOTE = '（OR 另一臂已满足）';
   const chip = (cls, text) => `<code class="px-1.5 py-0.5 rounded text-xs ${cls}">${text}</code>`;
   // 真实快照：bt 实验 3cc285ba 的 0x8861…7777（market_maker_rhythm_pit，PT72 命中票）
-  const SNAP_MM = { chg5Pct: 36.46, chg10Pct: 24.13, chg30Pct: 2.36, chg60Pct: 91.77, chg300Pct: 91.77, actTotalBnb: 2.8995699611759993,
-    tokenAgeSec: 36.2, actTotalBnb30s: 20.41815856024987, athVsLaunchPct: 384.25, mcapFromPeakPct: 60.4, blockGapLe1Pct64: 89.06,
-    currentVsLaunchPct: 150.58, gmgnProfiledBuyerPct: 37.14, tradesPerSecSinceLaunch: 4.3094 };
+  const SNAP_MM = { tokenAgeSec: 36.2, actTotalBnb: 4.5, currentVsLaunchPct: 150.58,
+    tradesPerSecSinceLaunch: 2.5, blockGapLe1Pct16: 90, bundleBlockDensityPct: 60,
+    firstBlockBuyShare: 0.15, tradedBlkCount: 12, minMaxBlockSpan: 12,
+    bundle2WalletBnbSharePct: 70, launchBundleClusterSharePct: 20,
+    sinceLaunchTrades: 40, famousBuySharePct: 5, famousHoldSharePct: 3,
+    famousLifetimeBuyN: 2, top1HolderSupplyPct: 8, top2HolderCircPct: 25,
+    devSelfBuySupplyPct: 0, devHoldSupplyPct: 0 };
 
   // ── D0 / D5 / D6 / D7：显式降级，不静默缺表达式 ──
   setReg(null);
@@ -459,20 +463,21 @@ console.log('\nD. ⓪点位类型通路卡：判据表达式 + 逐子句因子 c
     && seg1.includes('ml-2 px-2 py-0.5 bg-gray-900 rounded text-xs text-indigo-200 break-all'));
   ok('D1 逐子句 chips：正则子句数=chip 数（无一漏渲染）',
     (seg1.match(/<code class="px-1\.5 py-0\.5 rounded text-xs /g) || []).length, inst._parseConditionClauses(mm.condition).length);
-  ok('D1 chips 取值=pointType.snapshot（fire 时刻分类快照）',
-    seg1.includes(chip(GREEN, 'tokenAgeSec = 36.20 >= 3 ✓')) && seg1.includes(chip(GREEN, 'tokenAgeSec = 36.20 <= 60 ✓'))
-    && seg1.includes(chip(GREEN, 'tradesPerSecSinceLaunch = 4.31 >= 1.5 ✓')) && seg1.includes(chip(GREEN, 'actTotalBnb30s = 20.42 <= 40 ✓'))
-    && seg1.includes(chip(GREEN, 'blockGapLe1Pct64 = 89.06 >= 85 ✓')) && seg1.includes(chip(GREEN, 'blockGapLe1Pct64 = 89.06 >= 75 ✓'))
-    && seg1.includes(chip(GREEN, 'athVsLaunchPct = 384.25 < 400 ✓')));
-  ok('D1 OR 臂降灰：chg30Pct > 20 ✗（athVs<400 臂已满足）与 gmgnProfiledBuyerPct IS NULL ✗（<=80 臂已满足）',
-    seg1.includes(chip(DIM, `chg30Pct = 2.36 > 20 ✗${OR_NOTE}`)) && seg1.includes(chip(DIM, `gmgnProfiledBuyerPct IS NULL ✗${OR_NOTE}（实际 37.14）`))
-    && seg1.includes(chip(GREEN, 'gmgnProfiledBuyerPct = 37.14 <= 80 ✓')));
+  ok('D1 chips 取值=pointType.snapshot（fire 时刻分类快照；PT137 判据）',
+    seg1.includes(chip(GREEN, 'tokenAgeSec = 36.20 >= 3 ✓')) && seg1.includes(chip(GREEN, 'actTotalBnb = 4.50 >= 3.75 ✓'))
+    && seg1.includes(chip(GREEN, 'tradesPerSecSinceLaunch = 2.50 >= 1.5 ✓')) && seg1.includes(chip(GREEN, 'blockGapLe1Pct16 = 90.00 >= 85 ✓'))
+    && seg1.includes(chip(GREEN, 'tradedBlkCount = 12.00 >= 8 ✓')) && seg1.includes(chip(GREEN, 'top1HolderSupplyPct = 8.00 <= 15 ✓'))
+    && seg1.includes(chip(GREEN, 'famousLifetimeBuyN = 2.00 >= 1 ✓')));
+  ok('D1 OR 臂降灰：currentVsLaunchPct <= 100 ✗（actTotalBnb≥3.75 / famousLifetimeBuyN≥1 两臂已满足）与 dev 自买未清仓两条 IS NULL ✗',
+    seg1.includes(chip(DIM, `currentVsLaunchPct = 150.58 <= 100 ✗${OR_NOTE}`))
+    && seg1.includes(chip(DIM, `devSelfBuySupplyPct IS NULL ✗${OR_NOTE}（实际 0）`)) && seg1.includes(chip(DIM, `devHoldSupplyPct IS NULL ✗${OR_NOTE}（实际 0）`))
+    && seg1.includes(chip(GREEN, 'devSelfBuySupplyPct = 0 < 7.5 ✓')) && seg1.includes(chip(GREEN, 'devHoldSupplyPct = 0 <= 0 ✓')));
   ok('D1 命中票判据区无红 ✗（全部子句满足或属 OR 另一臂——做市类型每张命中票带两臂，照标红=永久红鲱鱼）',
     !seg1.includes(RED) && !seg1.includes('bg-red-50 text-red-700') && !seg1.includes('无快照'));
   ok('D1 版本一致（信号 PT=注册表 PT）：无漂移注记', !h1.includes('≠ 信号分类版'));
   ok('D1 卡片其余部分不变：类型徽章行 + policy chips + 分类因子快照折叠块照常',
     h1.includes('🧭 点位类型通路') && h1.includes('FP：直通') && h1.includes('做市节奏盘-每块有交易-机械阶梯拉盘-中途深砸次低价坑-闪电毕业暴拉币')
-    && h1.includes('分类因子快照（14 键）') && h1.includes('⓪ 类型通路 🧭'));
+    && h1.includes('分类因子快照（19 键）') && h1.includes('⓪ 类型通路 🧭'));
 
   setReg(full);
   const h2 = cardPt(ptMeta('high_activity_pullback_low', { actTotalBnb30s: 1.23, actTraders: 18, max5sRisePct: 21, riseLegSec: 0, fallLegSec: 4.2, earlyReturn: 15, chg5Pct: -2, chg30Pct: 6, tokenAgeSec: 33 }, { policy: {} }));
@@ -546,7 +551,7 @@ console.log('\nD. ⓪点位类型通路卡：判据表达式 + 逐子句因子 c
       if (JSON.stringify(treeKeys) !== JSON.stringify(reKeys)) bad.push(`${t.id}: 叶子键集 ≠ 正则子句键集`);
       // 叶子因子名集 = 判据文本里的因子引用（引擎 _refsOf 同款提取：标识符剔关键字）
       const leafNames = [...new Set(leavesOf(tree).map((c) => c.name))].sort();
-      const refNames = [...new Set((t.condition.match(/[A-Za-z_][A-Za-z0-9_]*/g) || []).filter((k) => !['AND', 'OR', 'IS', 'NOT', 'NULL'].includes(k)))].sort();
+      const refNames = [...new Set((t.condition.replace(/'[^']*'/g, '').match(/[A-Za-z_][A-Za-z0-9_]*/g) || []).filter((k) => !['AND', 'OR', 'IS', 'NOT', 'NULL'].includes(k)))].sort();
       if (JSON.stringify(leafNames) !== JSON.stringify(refNames)) bad.push(`${t.id}: 叶子因子名集 ≠ 判据引用因子集`);
     }
     check('D9a 注册表全部判据页面可解析（OR 臂降灰不落「解析失败」分支），叶子键集 = 正则子句键集，叶子因子 = 判据引用因子', bad, []);
@@ -581,9 +586,10 @@ console.log('\nD. ⓪点位类型通路卡：判据表达式 + 逐子句因子 c
     check('D10i 同一子句多次出现：任一次未被覆盖即不算覆盖', [cov('a >= 5 AND (a >= 5 OR b >= 1)', { a: 0, b: 1 }), cov('(a >= 5 OR b >= 1) AND (a >= 5 OR c >= 1)', { a: 0, b: 1, c: 1 })], [[], ['a|>=|5']]);
     check('D10j null 值叶子为假可被覆盖；tokenAgeSec 由 age 推导的叶子同口径', [cov('(a IS NULL OR a >= 0) AND b >= 1', { a: null, b: 1 }), cov('(tokenAgeSec >= 60 OR x >= 1) AND y >= 1', { age: 0.5, x: 2, y: 1 })], [['a|>=|0'], ['tokenAgeSec|>=|60']]);
     check('D10k 关键字大小写不敏感（与引擎同）', cov('a >= 1 or b >= 1', { a: 0, b: 2 }), ['a|>=|1']);
-    const fail = ['platform != \'flap\'', 'a >= b', '(a >= 1', 'a >= 1)', 'a >= 1 AND', 'AND a >= 1', '5 >= a', 'a >= 1 b', 'a > = 1', 'a IS 5', 'a IS NOT', 'a.b >= 1', 'a >= ', ''];
-    check('D10l 覆盖域外语法一律 null（不抛）：字符串字面量 / 因子对因子 / 括号与记号残缺', fail.map((c) => inst._orCoveredClauseKeys(c, [{ a: 1, b: 1 }]) === null), fail.map(() => true));
+    const fail = ['a >= b', '(a >= 1', 'a >= 1)', 'a >= 1 AND', 'AND a >= 1', '5 >= a', 'a >= 1 b', 'a > = 1', 'a IS 5', 'a IS NOT', 'a.b >= 1', 'a >= ', ''];
+    check('D10l 覆盖域外语法一律 null（不抛）：因子对因子 / 括号与记号残缺（字符串字面量自 T296 回补腿起解析成功，不再列此）', fail.map((c) => inst._orCoveredClauseKeys(c, [{ a: 1, b: 1 }]) === null), fail.map(() => true));
     check('D10m 单叶子表达式（无 OR）为假 → 空集', cov('a >= 5', { a: 1 }), []);
+    check('D10n 字符串字面量比较（回补腿 lastExitKind == \'downtrend\'）：解析成功、覆盖集键含字符串值、比较同款', [[...inst._orCoveredClauseKeys('a >= 1 OR lastExitKind == \'downtrend\'', [{ a: 1, lastExitKind: 'stall' }])].sort(), inst._cmpFactorOp('==', 'downtrend', 'downtrend'), inst._cmpFactorOp('==', 'stall', 'downtrend'), inst._cmpFactorOp('!=', 'stall', 'downtrend')], [['lastExitKind|==|downtrend'], true, false, true]);
   }
 
   // ── D11：覆盖集端到端着色（走真实卡片渲染） ──
@@ -605,12 +611,12 @@ console.log('\nD. ⓪点位类型通路卡：判据表达式 + 逐子句因子 c
       hr.includes(chip(GREEN, 'a = 1.00 >= 1 ✓')) && hr.includes(chip(RED, 'b = 1.00 >= 5 ✗')) && hr.includes(chip(RED, 'c IS NULL ✗（实际 0）'))
       && !hr.includes(OR_NOTE) && !hr.includes(DIM) && hr.includes(`≠ 信号分类版 PT0`));
     // 解析失败分支：表达式照常展示，chips 退回逐子句平铺着色（=买入条件配置同款），console.warn 一声
-    setReg(registryFrom([{ id: 't_pf', label: '解析失败样本', active: true, condition: 'a >= 1 AND (b >= 3 OR c IS NULL) AND platform != \'flap\'' }]));
+    setReg(registryFrom([{ id: 't_pf', label: '解析失败样本', active: true, condition: 'a >= 1 AND (b >= 3 OR c IS NULL) AND a >= b' }]));
     const _warn = console.warn; const warns = []; console.warn = (m) => warns.push(String(m));
-    const hp = cardPt({ type: 't_pf', label: '解析失败样本', policy: {}, version: V, snapshot: { a: 1, b: 1, c: 5, platform: 'bsc' } });
+    const hp = cardPt({ type: 't_pf', label: '解析失败样本', policy: {}, version: V, snapshot: { a: 1, b: 1, c: 5 } });
     console.warn = _warn;
     ok('D11d 表达式解析失败：不崩、表达式照常、chips 平铺着色（b >= 3 ✗ 标红=买入条件配置同款）、warn 一声',
-      !hp.includes('__RENDER_ERROR__') && condSeg(hp).includes('a >= 1 AND (b >= 3 OR c IS NULL) AND platform') && condSeg(hp).includes(chip(RED, 'b = 1.00 >= 3 ✗'))
+      !hp.includes('__RENDER_ERROR__') && condSeg(hp).includes('a >= 1 AND (b >= 3 OR c IS NULL) AND a >= b') && condSeg(hp).includes(chip(RED, 'b = 1.00 >= 3 ✗'))
       && condSeg(hp).includes(chip(RED, 'c IS NULL ✗（实际 5.00）')) && warns.length === 1 && warns[0].includes('解析失败'));
   }
 
