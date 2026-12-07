@@ -17,10 +17,13 @@
 const path = require('path');
 require('dotenv').config({ path: path.join(__dirname, '../config/.env') });
 
-const SOURCE = 'e52f509c-da0d-411b-9a70-2ca0f19c016e'; // 恢复后的虚拟盘（running）
-const START_TIME = '2026-12-07T00:23:51Z';            // e52f509c.started_at（恢复时刻）
-const END_TIME = '2026-12-07T09:00:00Z';              // 数据最新 ~08:44，留余量
-const DRY = process.argv.includes('--dry-run');
+const argv = process.argv.slice(2);
+const arg = (k, dflt) => { const i = argv.indexOf(k); return i >= 0 ? argv[i + 1] : dflt; };
+const SOURCE = arg('--source', 'e52f509c-da0d-411b-9a70-2ca0f19c016e');
+const START_TIME = arg('--start', '2026-12-07T00:23:51Z');
+const END_TIME = arg('--end', '2026-12-07T09:00:00Z');
+const TAG = arg('--tag', '窗口');
+const DRY = argv.includes('--dry-run');
 
 async function main() {
   const { ExperimentFactory } = require('../src/trading-engine/factories/ExperimentFactory');
@@ -31,7 +34,7 @@ async function main() {
   for (const [tag, ignore] of [['before-常量', true], ['after-真实P0', false]]) {
     const cfg = JSON.parse(JSON.stringify(src.config));
     delete cfg.virtual;
-    cfg.name = `近期窗口P0对比-${tag}`;
+    cfg.name = `${TAG}P0对比-${tag}`;
     cfg.description = `${tag}口径（strategy=${src.config.strategyId}，源实验=${SOURCE}，窗口=${START_TIME}~${END_TIME}）`;
     cfg.backtest = {
       sourceExperimentId: SOURCE,
