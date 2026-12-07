@@ -20,7 +20,9 @@ const check = (name, fn) => { try { fn(); passed++; console.log(`  ✓ ${name}`)
 const T0 = 1790802000000;
 let li = 0;
 const mk = (addr, ts, bn, bnb, w, buy = true) => ({ token_address: addr, trade_type: buy ? 'buy' : 'sell', trader_address: w, sender_address: null, price_bnb: 0.000001, price_usd: 0, bnb_amount: bnb, token_amount: 100000, block_number: bn, timestamp: ts, tx_hash: '0x' + (li++), log_index: li });
-const newFa = (addr) => { const fa = new FA({ fourmemeWs: {} }, { info() {}, warn() {}, error() {} }); fa.registerToken(addr, { createdAtMs: T0, totalSupply: 1e9, symbol: 'B', creatorAddress: null }); return fa; };
+// totalSupply=1e7 × price_bnb=1e-6 → marketCap=10 BNB（<27 非超高市值）——T288 续「豁免超高市值」后，
+// fire 真值表须落在非豁免域；超高豁免本身由 B8b 直接以 marketCap 维度专测（不改 price 常量以免牵动其它键）
+const newFa = (addr) => { const fa = new FA({ fourmemeWs: {} }, { info() {}, warn() {}, error() {} }); fa.registerToken(addr, { createdAtMs: T0, totalSupply: 1e7, symbol: 'B', creatorAddress: null }); return fa; };
 /** 一个簇：块 bn、首笔时刻 ts、n 个钱包各买 per BNB（每笔相隔 100ms——flush 判定看块号，不看块内时长） */
 const cluster = (fa, addr, ts, bn, n, per = 0.1) => { for (let i = 0; i < n; i++) fa.processTick(mk(addr, ts + i * 100, bn, per, `w${bn}_${i}`)); };
 /** 下一块的一笔散买 → flush 上一块聚合器（引擎是惰性 flush：后续没有买入 tick 就不会判簇） */
@@ -139,6 +141,14 @@ console.log('B. T288 相邻簇最小间距键 entryBundlePairGapSec（秒；不�
     assert.strictEqual(EV.evaluate(LEG.condition, { entryBundleBuyClusters: 1, entryBundlePairGapSec: 2 }), false);
     assert.strictEqual(EV.evaluate(LEG.condition, { entryBundleBuyClusters: 2, entryBundlePairGapSec: null }), false);
   });
+  check('B8b 超高市值豁免（T288 续 2026-12-07 用户裁定「豁免超高市值」）：marketCap >= 27 → 不触发；<27 / null / 0=未知 → 照触发', () => {
+    const fire2 = (mc) => EV.evaluate(LEG.condition, { entryBundleBuyClusters: 2, entryBundlePairGapSec: 2, marketCap: mc });
+    assert.strictEqual(fire2(26.99), true, '线下一分照触发');
+    assert.strictEqual(fire2(27), false, '恰线=超高市值豁免');
+    assert.strictEqual(fire2(100), false, '远超高不触发');
+    assert.strictEqual(fire2(0), true, '市值不可得=0（totalSupply/价格缺失）→ fail-open 照触发');
+    assert.strictEqual(fire2(null), true, 'IS NULL 臂照触发');
+  });
   check('B9 牛屁形状：7 钱包(+110.8s) → 5 钱包(+206.8s) → 6 钱包(+207.8s)——缺省钱包数线 5 下三簇都够格：计数 3、最小间距 1（后两簇）→ 条件 true（首版在第三簇触发，口径一致；间距线不起作用是因为后两簇本来就相邻）', () => {
     const X = '0xb9'; const fa = newFa(X); buyAt(fa, X, T0);
     cluster(fa, X, T0 + 110800, 300, 7, 0.06); flushAt(fa, X, T0 + 111000, 301);
@@ -233,7 +243,7 @@ console.log('D. 实时两阶段喂食（价格段先到、钱包段后回填且�
 
 console.log('E. 钱包数线是 FA 参数（factorParams.bundlePumpMinWallets，缺省 5；实验级可覆盖——调线 / 对拍臂不改代码）');
 {
-  const run = (addr, cfg) => { const fa = new FA(cfg, { info() {}, warn() {}, error() {} }); fa.registerToken(addr, { createdAtMs: T0, totalSupply: 1e9, symbol: 'E', creatorAddress: null }); buyAt(fa, addr, T0); cluster(fa, addr, T0 + 1000, 800, 5, 0.1); flushAt(fa, addr, T0 + 2000, 801); cluster(fa, addr, T0 + 3000, 802, 6, 0.1); flushAt(fa, addr, T0 + 4000, 803); return fm(fa, addr, T0 + 5000); };
+  const run = (addr, cfg) => { const fa = new FA(cfg, { info() {}, warn() {}, error() {} }); fa.registerToken(addr, { createdAtMs: T0, totalSupply: 1e7, symbol: 'E', creatorAddress: null }); buyAt(fa, addr, T0); cluster(fa, addr, T0 + 1000, 800, 5, 0.1); flushAt(fa, addr, T0 + 2000, 801); cluster(fa, addr, T0 + 3000, 802, 6, 0.1); flushAt(fa, addr, T0 + 4000, 803); return fm(fa, addr, T0 + 5000); };
   check('E1 缺省（无 factorParams）：5/6 钱包两簇间隔 2s → 计数 2、间距 2 → 条件 true（= T280g 首版计数口径——22 票集合七臂对拍里钱包数线 5 是最好的一档）', () => {
     const m = run('0xe1', { fourmemeWs: {} });
     assert.strictEqual(m.entryBundleBuyClusters, 2); assert.strictEqual(m.entryBundlePairGapSec, 2); assert.strictEqual(fire(m), true);
@@ -247,12 +257,12 @@ console.log('E. 钱包数线是 FA 参数（factorParams.bundlePumpMinWallets，
     assert.strictEqual(m.entryBundleBuyClusters, 2); assert.strictEqual(fire(m), true);
   });
   check('E4 覆盖 7：7 钱包够格、6 钱包不够格 → 只有 1 簇、间距 null → false', () => {
-    const fa = new FA({ fourmemeWs: { factorParams: { bundlePumpMinWallets: 7 } } }, { info() {}, warn() {}, error() {} }); fa.registerToken('0xe4', { createdAtMs: T0, totalSupply: 1e9, symbol: 'E4', creatorAddress: null }); buyAt(fa, '0xe4', T0);
+    const fa = new FA({ fourmemeWs: { factorParams: { bundlePumpMinWallets: 7 } } }, { info() {}, warn() {}, error() {} }); fa.registerToken('0xe4', { createdAtMs: T0, totalSupply: 1e7, symbol: 'E4', creatorAddress: null }); buyAt(fa, '0xe4', T0);
     cluster(fa, '0xe4', T0 + 1000, 800, 7, 0.1); flushAt(fa, '0xe4', T0 + 2000, 801); cluster(fa, '0xe4', T0 + 3000, 802, 6, 0.1); flushAt(fa, '0xe4', T0 + 4000, 803);
     const m = fm(fa, '0xe4', T0 + 5000); assert.strictEqual(m.entryBundleBuyClusters, 1); assert.strictEqual(m.entryBundlePairGapSec, null); assert.strictEqual(fire(m), false);
   });
   check('E5 覆盖 8 下牛屁形状（7 → 5 → 6 钱包）全部不够格 → 计数 0（对拍里该票改由尖刺 / 百%止盈落袋，+268% → +226%）', () => {
-    const X = '0xe5'; const fa = new FA({ fourmemeWs: { factorParams: { bundlePumpMinWallets: 8 } } }, { info() {}, warn() {}, error() {} }); fa.registerToken(X, { createdAtMs: T0, totalSupply: 1e9, symbol: 'E5', creatorAddress: null }); buyAt(fa, X, T0);
+    const X = '0xe5'; const fa = new FA({ fourmemeWs: { factorParams: { bundlePumpMinWallets: 8 } } }, { info() {}, warn() {}, error() {} }); fa.registerToken(X, { createdAtMs: T0, totalSupply: 1e7, symbol: 'E5', creatorAddress: null }); buyAt(fa, X, T0);
     cluster(fa, X, T0 + 110800, 300, 7, 0.06); flushAt(fa, X, T0 + 111000, 301); cluster(fa, X, T0 + 206800, 302, 5, 0.1); flushAt(fa, X, T0 + 207000, 303); cluster(fa, X, T0 + 207800, 304, 6, 0.07); flushAt(fa, X, T0 + 208000, 305);
     const m = fm(fa, X, T0 + 209000); assert.strictEqual(m.entryBundleBuyClusters, 0); assert.strictEqual(fire(m), false);
   });
@@ -268,7 +278,7 @@ console.log('C. 投影与包');
   });
   check('C2 部署包 bundlePumpExit 腿：两簇 ∧ 相邻间距 ≤30s 全清 bypass P2 冷却 10s（追加末位）', () => {
     assert.ok(LEG, '腿在位');
-    assert.strictEqual(LEG.condition, 'entryBundleBuyClusters >= 2 AND entryBundlePairGapSec <= 30');
+    assert.strictEqual(LEG.condition, 'entryBundleBuyClusters >= 2 AND entryBundlePairGapSec <= 30 AND (marketCap < 27 OR marketCap IS NULL)');
     assert.strictEqual(LEG.bypassDebounce, true);
     assert.strictEqual(LEG.priority, 2);
     assert.strictEqual(LEG.cooldownSec, 10);

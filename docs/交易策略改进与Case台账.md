@@ -5863,3 +5863,11 @@ N 块内价格有变动的买点只占 17.5%（1 块）~53.8%（10 块），变�
 *留档（不落码）*：抖动丢票缺口——Supabase 抖动窗口内出生的新票被 `_handleNewToken` 在 `saveToken` 失败后永久放弃（12-05~12-06 五次抖动共丢 9 张，详 T308 续）；回测成交延迟建模——现行回测按决策时的价成交，实盘晚约 2 个块 ≈ 多付 0.74 B / 三窗（≈利润的 3.9%，详 T308 续延迟成本表），以实盘效果为准。
 
 *新增实验行（均留档）*：计时臂 `perf-off-w1102-a` `a31401fd` / `perf-on-w1102-a` `65e68df7` / `perf-on-w1102-b` `03c8fa56` / `perf-off-w1102-b` `3a13e579` / `perf-off-w1003` `0274a539` / `perf-on-w1003` `42594cb3`；对齐臂 `bf40b48c` / `8c5ca534`。工具（未提交；182 主树 scripts/）：`tmp-bclock-perf-exp.cjs`、`tmp-valign-exp.cjs`、`tmp-bclock-ab-run.sh`（开关判式已随 `b7aa77a4` 更新）。
+
+## T288 续 捆绑拉盘离场腿超高市值豁免（2026-12-07 用户裁定「entryBundleBuyClusters >= 2 AND entryBundlePairGapSec <= 30 豁免超高市值」；主包 version+1，纯策略包改动零代码）
+
+*裁定与理由*：T280g/T288 的 bundlePumpExit 腿在「入场后 ≥2 个近邻捆绑拉盘簇（间距 ≤30s）」上无条件立即全清。但到超高市值（marketCap >= 27 = SPT2 ultra_cap 线、基本确认金狗）这一步的票，两次近邻捆绑簇更可能是鲸鱼正常扫货而非作弊，无条件全清会把已确认金狗卖飞 → 条件加 `AND (marketCap < 27 OR marketCap IS NULL)`：marketCap >= 27 不触发；市值不可得（marketCap=0 或 null）照触发 fail-open——bundlePumpExit 是作弊检测离场腿，宁抓不纵（不可因市值未知漏抓）。
+
+*改动（零代码）*：`scripts/deploy-trading-strategy.cjs` bundlePumpExit 腿 condition + description 加注（阈值 27 硬编码在腿条件里，与 T278 地板臂 `marketCap < 6` 同款，改线=改包）。单测 `_test_t280g_bundle_pump_exit.cjs`：新增 B8b 超高市值豁免真值表（恰线 27 / 远超高 100 → 不触发；26.99 / 0 / null → 触发）；夹具 totalSupply 1e9→1e7（price 1e-6 下 marketCap 1000→10，落回非豁免域，既有 fire 真值表零牵动）。
+
+*验证*：T280g/T288 单测 34 通过；卖腿去抖 283 / 信号页腿查询 53 / 策略包 91 / 断流卖腿 134 全绿；部署脚本 dry-run validatePack 通过。**引擎 A/B / 三窗回测待跑**（本豁免是否真挡下卖飞的金狗、是否漏放真作弊）。
