@@ -5870,4 +5870,4 @@ N 块内价格有变动的买点只占 17.5%（1 块）~53.8%（10 块），变�
 
 *改动（零代码）*：`scripts/deploy-trading-strategy.cjs` bundlePumpExit 腿 condition + description 加注（阈值 27 硬编码在腿条件里，与 T278 地板臂 `marketCap < 6` 同款，改线=改包）。单测 `_test_t280g_bundle_pump_exit.cjs`：新增 B8b 超高市值豁免真值表（恰线 27 / 远超高 100 → 不触发；26.99 / 0 / null → 触发）；夹具 totalSupply 1e9→1e7（price 1e-6 下 marketCap 1000→10，落回非豁免域，既有 fire 真值表零牵动）。
 
-*验证*：T280g/T288 单测 34 通过；卖腿去抖 283 / 信号页腿查询 53 / 策略包 91 / 断流卖腿 134 全绿；部署脚本 dry-run validatePack 通过。**引擎 A/B / 三窗回测待跑**（本豁免是否真挡下卖飞的金狗、是否漏放真作弊）。
+*验证*：T280g/T288 单测 34 通过；卖腿去抖 283 / 信号页腿查询 53 / 策略包 91 / 断流卖腿 134 全绿；部署脚本 dry-run validatePack 通过。**已部署 182（v103 → v104）；用户裁定不需要回测（2026-12-07「直接改了就行」）。**
