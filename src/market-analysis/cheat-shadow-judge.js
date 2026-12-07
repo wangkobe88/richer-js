@@ -13,7 +13,7 @@
  * null=锚全缺失不可评（fail-closed 方向——条件串裸比较恒 false）。
  * ⓟ=候选定线（题面无硬线，全部对拍校准后用户裁定）。
  *
- * 单测：scripts/_test_cheat_shadow_judge.cjs
+ * 单测：test/_test_cheat_shadow_judge.cjs
  */
 
 /** wash_pair 占比档位线（ⓟ 对拍校准；题面正例 95%/反例 1.9%、「偶发 1~2 对=碰撞」） */

@@ -30,7 +30,7 @@
  *
  * 纯函数（module 级导出）：computeHeatLabel / bucketTokensByHour /
  * bucketGraduationsByHour / buildHourSeries / mergeHourBuckets——
- * 单测 scripts/_test_experiment_hourly_stats.cjs 直接消费。
+ * 单测 test/_test_experiment_hourly_stats.cjs 直接消费。
  */
 
 'use strict';

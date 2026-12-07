@@ -55,7 +55,7 @@ function argOf(name, dflt) {
 }
 
 /**
- * 簇构建纯函数（单测 scripts/_test_sybil_build_clusters.cjs 锁定真值表）。
+ * 簇构建纯函数（单测 test/_test_sybil_build_clusters.cjs 锁定真值表）。
  * @param {Array<{k:string, co:number, sellSync?:number, even?:number}>} pairsArr pair 统计数组
  * @param {Object<string,{tokens:number,buys:number,sells:number}>|null} walletsStat 钱包级统计
  *   （老缓存无此段=null：分发号通道跳过，一二档照常——fail-open 不炸）

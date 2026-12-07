@@ -25,7 +25,7 @@
  *
  * 线值=题面参考线直译+类整数线纪律（1.0/0.5/0.3/0.05→0.99/0.49/0.29/0.049 同族）；
  * 标定=182 act-calib 的 1361 个 Jev AF1 带标签信号（见 scripts/tmp-act-judge-calib.cjs）。
- * 零 DB 零网络纯函数（单测 `scripts/_test_act_judge.cjs`：题面真实样本转写断言）。
+ * 零 DB 零网络纯函数（单测 `test/_test_act_judge.cjs`：题面真实样本转写断言）。
  */
 
 'use strict';

@@ -292,4 +292,4 @@ async function main() {
 if (require.main === module) {
   main().then(() => process.exit(0)).catch(e => { console.error('[fatal]', e); process.exit(1); });
 }
-module.exports = { replayToken };   // 零 DB 口径自测消费（scripts/_test_replay_observation_factors.cjs）
+module.exports = { replayToken };   // 零 DB 口径自测消费（test/_test_replay_observation_factors.cjs）

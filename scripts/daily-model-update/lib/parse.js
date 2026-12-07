@@ -6,7 +6,7 @@
  *   scripts/build-wallet-profiles.cjs 的 console.log 文案（行号见各正则注释）。
  *   改子进程输出格式必须同步此处 + 单测 fixture，否则 metrics 静默变 null（不崩、页面显 —）。
  *
- * 全字段 null 容错（格式漂移不抛错）；正则 fixture 见 scripts/_test_daily_parse_summary.cjs。
+ * 全字段 null 容错（格式漂移不抛错）；正则 fixture 见 test/_test_daily_parse_summary.cjs。
  */
 'use strict';
 

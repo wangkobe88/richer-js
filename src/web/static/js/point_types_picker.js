@@ -9,7 +9,7 @@
  *
  * 本文件零 DOM 零网络：创建页（create_experiment.html）负责取数与渲染，这里只算
  * 「初值 / 汇总 / 行模型 / 摘要」。UMD 形态——浏览器挂 window.PointTypesPicker，
- * Node 下 module.exports 供单测（scripts/_test_point_types_picker.cjs）。
+ * Node 下 module.exports 供单测（test/_test_point_types_picker.cjs）。
  */
 (function (root, factory) {
   if (typeof module === 'object' && module.exports) module.exports = factory();

@@ -18,7 +18,7 @@
  *
  * 429 连续 ban 5 轮 exit(2)（wallet-profiles 脚本同款）；EXCLUDE_ADDRS 稳定币剔除。
  * 纯函数（normalizeRankRow/extractAthMarketCapUsd/buildBluechipEntry/mergeRankRecords/
- * autoCorpusTriggerForEntry）零 DB 零网络，单测 scripts/_test_knowledge_builder_core.cjs 锚定。
+ * autoCorpusTriggerForEntry）零 DB 零网络，单测 test/_test_knowledge_builder_core.cjs 锚定。
  */
 
 import fs from 'node:fs';

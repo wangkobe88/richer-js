@@ -69,8 +69,8 @@ node scripts/narrative/build-knowledge-quasi.mjs --commit       # 写 data/knowl
 
 ## 单测（零 DB 零网络，改到哪块跑哪块）
 
-- `scripts/_test_knowledge_matcher.cjs` — 6 级规则/归一化/denylist/concept 门/封顶
-- `scripts/_test_knowledge_section.cjs` — 段形状/截断/bit-parity（标准+prestate 两 builder）
-- `scripts/_test_knowledge_loader.cjs` — 五文件合并/损坏跳过/mtime 热载/配置门
-- `scripts/_test_knowledge_feedback.cjs` — _shouldCapture/upsert 驱逐/原子写/毕业点查口径
-- `scripts/_test_knowledge_builder_core.cjs` — normalizeRankRow/ATH 两形态/窗口过滤/id 域
+- `test/_test_knowledge_matcher.cjs` — 6 级规则/归一化/denylist/concept 门/封顶
+- `test/_test_knowledge_section.cjs` — 段形状/截断/bit-parity（标准+prestate 两 builder）
+- `test/_test_knowledge_loader.cjs` — 五文件合并/损坏跳过/mtime 热载/配置门
+- `test/_test_knowledge_feedback.cjs` — _shouldCapture/upsert 驱逐/原子写/毕业点查口径
+- `test/_test_knowledge_builder_core.cjs` — normalizeRankRow/ATH 两形态/窗口过滤/id 域

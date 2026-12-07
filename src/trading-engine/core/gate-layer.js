@@ -15,7 +15,7 @@
  *   - 首个有效拒之后的门：照算、留痕 status:'not_reached'、不参与决策；
  *   - 取数不足：FP / AF fail-open 放行，BP fail-closed 拒（BP10「数据不够就挡住」）；
  *   - 副作用产出（FA 投影 / BP 落行 / burst 资格）与旧挂点同规则。
- * 不变式由 scripts/_test_gate_layer.cjs C 段穷举对拍锁定（旧链决策函数转录为基线）。
+ * 不变式由 test/_test_gate_layer.cjs C 段穷举对拍锁定（旧链决策函数转录为基线）。
  */
 'use strict';
 

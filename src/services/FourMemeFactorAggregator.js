@@ -6310,7 +6310,7 @@ class FourMemeFactorAggregator extends EventEmitter {
         //    空/无命中/分母为 0 → 0（裸比较；`> 20` 恒 false=不拦）。持仓口径分母=_posNetSum
         //    （T91a 同一个 Σ正净持仓，上方单趟已算）；负净持仓（净卖者）分子分母都不计。
         //    键域小写对齐（_walletNetTokens 键=sender||trader 原样，命中侧 toLowerCase）。
-        //    单测 scripts/_test_famous_share_factors.cjs。
+        //    单测 test/_test_famous_share_factors.cjs。
         let famousBuySharePct = 0;
         let famousHoldSharePct = 0;
         if (_famousCopyWallets && _famousCopyWallets.size > 0) {

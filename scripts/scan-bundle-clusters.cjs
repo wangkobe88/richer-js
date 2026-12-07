@@ -882,7 +882,7 @@ async function main() {
   process.exit(0);
 }
 
-// 离线单测入口（scripts/_test_scan_bundle_report.cjs 复用；main 仅直跑时执行）
+// 离线单测入口（test/_test_scan_bundle_report.cjs 复用；main 仅直跑时执行）
 module.exports = { rowToTick, cmpChain, scanToken, buildReport, spearman, pct, mean, extractHolderAddresses, hashOf };
 
 if (require.main === module) {

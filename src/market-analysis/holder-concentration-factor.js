@@ -23,7 +23,7 @@
  * `IS NULL OR` 臂，cheatGrade 先例）。
  * ⓟ=候选定线（题面无硬线，对拍校准后用户裁定）。
  *
- * 单测：scripts/_test_holder_concentration_factor.cjs
+ * 单测：test/_test_holder_concentration_factor.cjs
  */
 
 /** 垄断坐实三线（题面直供：>45/>55/>70） */

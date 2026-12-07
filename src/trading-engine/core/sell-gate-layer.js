@@ -10,7 +10,7 @@
  *      不拦；结论 = 链序首个「激活 ∧ 命中」的门。
  *
  * 本模块零 DB 零网络、禁 Date.now。门的判据是 factor-sell-filter.js
- * `judgeFactorSellFilter` 的逐条转录，判据本身自 T260 起未改（scripts/_test_sell_gate_layer.cjs
+ * `judgeFactorSellFilter` 的逐条转录，判据本身自 T260 起未改（test/_test_sell_gate_layer.cjs
  * B 段：测试侧按旧管辖规则注入 policy，与旧链 201,600+400,000 帧逐位对拍）；旧模块一行不改，
  * 留作对拍基线并继续提供配置归一化与拦截行 info 形状。
  *

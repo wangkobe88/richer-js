@@ -15,7 +15,7 @@
  * 本文件零 DOM 零网络：只做「腿 → 去抖描述」「腿 → 保存前预检」「腿 × 类型 → 生效三键」「信号留痕 → 文案」。
  * ⚠ 预检规则是服务端的镜像（真相源 = src/strategies/StrategyEngine.js normalizeSellLegDebounce /
  *   normalizeSellDebounceByType；生效窗 = src/trading-engine/core/sell-debounce.js resolveSellLegDebounce；
- *   loadStrategies 拒启 / validateLegs 400 同源）——单测 scripts/_test_sell_debounce_leg_config.cjs
+ *   loadStrategies 拒启 / validateLegs 400 同源）——单测 test/_test_sell_debounce_leg_config.cjs
  *   对锁两侧逐形状一致；改规则两侧同步。
  * UMD 形态——浏览器挂 window.SellDebounce，Node 下 module.exports 供单测。
  */

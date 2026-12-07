@@ -1541,7 +1541,7 @@ function judgeFamousDominanceFall(snapshot) {
 // 按「这道门回答买家的什么问题」归类——同一道门只归
 // 一类；顺序 = 信号页分块顺序。门行 buildFactorGates 逐行带 category；信号页
 // experiment_signals.js 持同份镜像（历史信号行无 category 字段，按门 id 归类）——
-// 两份由 scripts/_test_factor_gate_categories.cjs 对锁，改分类两侧同步。
+// 两份由 test/_test_factor_gate_categories.cjs 对锁，改分类两侧同步。
 const FACTOR_GATE_CATEGORIES = Object.freeze([
   Object.freeze({ id: 'participation', label: '参与结构', question: '有没有像样的买家和主力' }),
   Object.freeze({ id: 'organized', label: '组织性协同', question: '是不是有组织的人在做事（捆绑 / 分仓 / 机器）' }),

@@ -9,7 +9,7 @@
 | `scripts/narrative/case-regression/fixtures.json` | 票集本体（caseId=台账编号；一票一 case，addr 全局唯一） |
 | `scripts/narrative/case-regression/lib.mjs` | 判读/断言/收录/预期更新/涨幅分层抽样纯函数（零 DB 零网络） |
 | `scripts/narrative/case-regression/run.mjs` | runner（重析对拍 + `--list`/`--add`/`--update-expect`） |
-| `scripts/_test_case_regression_lib.cjs` | 断言器单测（44 断言，改 lib 必跑） |
+| `test/_test_case_regression_lib.cjs` | 断言器单测（44 断言，改 lib 必跑） |
 | `scripts/narrative/case-regression/data/` | 对拍结果存档（CSV+JSON，期望/基线/当前同表；**进 git 的长期维护资产**，.gitignore 否定规则保入；C111 首轮=`case-regression-result-2026-10-19.csv` 29 PASS/4 OBSERVE） |
 | `scripts/narrative/case-regression/build-sample.mjs` | 抽样集构建器（182 跑：实验并集→涨幅已知池→分层落盘 sample-sets/） |
 | `scripts/narrative/case-regression/run-sample.mjs` | 抽样集 runner（182 跑：整链重析→分层×评级矩阵→data/ 存档；无 expect 断言） |
@@ -65,7 +65,7 @@ CLAUDE.md「修改 Jev 题集」流程第 6 步：先跑全量对拍（预期变
 
 - caseId=台账 case 编号（C 编号），新增前先 grep 台账防撞号（C107 教训：并行会话可能已占用下一个编号）
 - 集合只增不删——票的语义过时就改 expect 配 observe 说明，案票本身是历史资产
-- 改 lib 任何判读/断言语义 → 跑 `node scripts/_test_case_regression_lib.cjs`（36 断言）+ 事故形状反证仍在
+- 改 lib 任何判读/断言语义 → 跑 `node test/_test_case_regression_lib.cjs`（36 断言）+ 事故形状反证仍在
 - 重析会覆盖 `token_narrative` 行（跑前自动整行备份）；fixtures 写回原子化，撕裂=丢弃 tmp 重来
 
 ## 姊妹资产：叙事抽样测试集（C136，2026-10-21 建）

@@ -34,7 +34,7 @@
  * 与全局表 question_version 列，是独立的版本域——与 Jev 代的 D3.x / AF1 / BPxx
  * 天然隔离，两代的粘滞与 bootstrap 状态不串。
  *
- * 单测：scripts/_test_factor_responders.cjs
+ * 单测：test/_test_factor_responders.cjs
  */
 'use strict';
 

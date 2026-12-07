@@ -30,6 +30,8 @@ node scripts/buy-point/build-set.mjs --name <set> [--source trades|signals] [--l
                                            # 买入点位测试集构建（182 跑）。trades 源=最近 live 实验成交买点+ladder 腿 FA 重放挖掘（per token×leg 首触发，--legs-lib 缺省 signal-source-ladder-v1）；signals 源=旧口径 BUY 信号 60s 去重
 node scripts/buy-point/run.mjs --set <set> [--only BP-S001 | --limit N | --dry]
                                            # 买入点位重析（182 跑真调 Jev；--dry 只组装；`sets/*-ticks/` 不进 git）
+node scripts/golden-dog-miss/run.mjs --exp <expId> | --window <startIso> <endIso> [--min-gain 500] [--exclude-cat wash,high_mcap_wash,pump_dump] [--deep] [--only <addr>] [--list] [--dry]
+                                           # 金狗漏买定位工具（182 跑重查询；工具文档 docs/golden-dog-miss.md）：圈出实验/窗口内「最高涨幅≥--min-gain 且分类∉剔除集」的金狗（涨幅/分类与代币页同源同值）→ 逐只分桶 A 已买入 / B 有信号被门链拒（主拒门 code）/ C 过门未成交 / D 零信号（--deep 用 mine-ladder FA 重放找「该买腿/点位类型」）；产出喂 docs/金狗Case集合台账.md 的 JG 立法流程
 node scripts/deploy-trading-strategy.cjs [--commit]
                                            # 交易策略包部署（T202 唯一部署通道：条目=完整策略包 trading-standard-v1；本地 dry-run/182 --commit；validatePack 预检；同名 upsert 键序无关比较 SKIP/version+1；旧 deploy-signal-source-strategies.cjs 已退役）
 node scripts/deploy-factor-generation-pack.cjs [--src trading-standard-v1] [--name <产物包名>] [--only cheatCheck,actFrontGate,buyPointCheck] [--to v1|v2] [--commit]
@@ -55,7 +57,7 @@ node scripts/gmgn-token-forensics.cjs --token <addr> [--anchor <ISO> --window <s
 
 ## 单测
 
-无测试框架/CI。单测文件=`scripts/_test_<名>.cjs`，**零 DB 零网络**（打桩 dbManager/provider/fetch），直接跑、断言失败退出非零；**改到哪块跑哪块**（名字自述；每键口径/事故现场反证断言在文件内，案史与版本演进见四台账与 auto-memory）：
+无测试框架/CI。单测文件=`test/_test_<名>.cjs`，**零 DB 零网络**（打桩 dbManager/provider/fetch），直接跑、断言失败退出非零；**改到哪块跑哪块**（名字自述；每键口径/事故现场反证断言在文件内，案史与版本演进见四台账与 auto-memory）：
 
 - **采集/直连**：embedded_collector_architecture、run_engine_graceful_stop、experiment_instance_lock、sender_resolver（router-events 纯函数+三 collector 订阅锁+WSS 单笔通道+源码锁）、fa_deferred_wallet_feeding、watcher_quote_conversion、flap_session_created_backfill_bypass、recent_ticks_scan、early_replay_index、tick_buffer_watermark、wss_event_writer_retry、gang 六件（gang_collector_decode、gang_graduation_progress、gang_architecture、gang_corpus_enrich、gang_baw_trader、gang_live_wiring）
 - **回测**：backtest_block_clock（T308 续：亚秒块时钟真值表〔秒边界以 block_time 为准 / 单调 / 相邻块间隔 ≥ 块间隔 / 20 块内收敛〕+ ★含停顿真实流〔协议节拍 450 回钳 0、停顿由秒边界抬升重新对齐、把流内平均间隔当节拍会被校验拒绝〕+ ★事故现场反证〔sats 形状：时钟关=同秒两块合并评估、开=按块评估；去抖 600ms>块间隔跨块合并〕+ 卖侧恒用整秒 + 门层拉数按 vt 截 + ★实盘尾随去抖 vs 回测块时钟合成流逐块一致率 + 源码锁〔含实盘 per-tick 缺省关 / default.json 去抖 200 / 块时钟缺省开〕）、backtest_dust_tick_gate（T308：尘 tick 门——真 FA 行为 / 主循环 / 缺省开 / 源码锁 / 三种喂法反证）、backtest_tick_cache、backtest_chain_order、backtest_narrative_gate、backtest_perf_probe、backtest_write_buffer_async、replay_yield（T253 回放主循环事件循环让出：饿死事故现场反证+时间片语义+决策中性+引擎源码锁）、backtest_load_pool、backtest_preload_overlap、backtest_platform_parallel、fa_prefilter、backtest_fa_prune、backtest_tick_build_skip、backtest_trigger_leg、backtest_keyset_paging（⚠锚定无序重构后存量失败待裁定，新形状由 tick_cache 覆盖）、backtest_window_token_universe（双通道 token 宇宙）、backtest_case_channel（Case 集合通道+表源 select 先行形状锁）、backtest_tpa_tick_time（T266 续：回放 tick 缺 block_time 的事故现场反证〔钱包画像恒空 / 只见门层 mem pull 过的票 / 空画像分数签名 0.25〕+ ensureTicksBlockTime 修复〔行数/ISO 格式/幂等〕+ as-of 截窗严格 + 与 mem pull 互不干扰 + 源码锁〔去掉修复调用即失败〕+ 服务侧缺字段告警计数）、case_collections_service（集合服务全链：复制执行器/串行链/租约）、case_routes
@@ -398,7 +400,7 @@ Token URL → URL 分类（含 IPFS metadata 解包）→ 数据抓取 → Pre-C
 ### 新增买腿因子（C84 起一律先进 FA）
 
 1. 因子计算加进 `FourMemeFactorAggregator`（累计态挂 token state 或模块级 Map，周期判定禁 Date.now——now 由 `buildFactorMap(state, asOf)` 传入）；2. `_buildFactorMap` 发射键（无数据=有证据零值非 null，缺证据=null——fail-closed 方向想清楚）；3. `getFactorKeys()` 探针自动收键（未知因子三防线自动认得，勿手维护清单）；4. FactorBuilder 时序快照白名单两处透传（不落库即丢）；5. 配零 DB 零网络单测（公式精确值+口径反证）。legacy preBuy 注入五步仅旧腿维护用，**勿再新增**。
-6. 新键登记 `scripts/_test_fourmeme_fa_factors.cjs` 的「键集新增恰」白名单（不登=该测试挂；信号快照 `trendFactors` 白名单外全量透传、无需另接）。
+6. 新键登记 `test/_test_fourmeme_fa_factors.cjs` 的「键集新增恰」白名单（不登=该测试挂；信号快照 `trendFactors` 白名单外全量透传、无需另接）。
 7. 新增/改写买腿时若 condition 含 age 子句，按红线 14 核对 preFilter 区间并集（对拍两臂 `preFilterSkipped` 须相同）。
 8. 给点位类型 policy 新增键或新的键组合（差集 / 激活 / 模式）、新增显式激活臂后，跑 `_test_fp_arm_add_mix`（全类型 policy 防线）与 `_test_gate_layer`；验证按红线 15、16。
 

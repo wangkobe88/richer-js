@@ -15,7 +15,7 @@
  *   node scripts/narrative/build-knowledge-quasi.mjs --commit   # 窗口过滤+毕业点查+叙事富化 → quasi-graduations.json（缺省 dry-run）
  *
  * 纯函数（normalizeTrenchRow/filterQuasiByWindow/buildQuasiEntry）零 DB 零网络，
- * 单测 scripts/_test_knowledge_builder_core.cjs 锚定。
+ * 单测 test/_test_knowledge_builder_core.cjs 锚定。
  */
 
 import fs from 'node:fs';

@@ -44,7 +44,7 @@ step4  钱包画像     高频钱包（tick≥3，--days 14）离线全历史 pr
 
 - **stdout 是协议**：step3/step4 靠 `lib/parse.js` 正则从子进程 stdout 提取指标。改
   build-token-profiles / build-wallet-profiles 的 console.log 文案必须同步 parse.js +
-  `scripts/_test_daily_parse_summary.cjs` fixture（漂移后果：指标静默 null，页面显 —，不崩）
+  `test/_test_daily_parse_summary.cjs` fixture（漂移后果：指标静默 null，页面显 —，不崩）
 - 日志：`logs/daily-cron-YYYYMMDD-HHMM.log`（每触发一个文件）
 - flock 锁 `/tmp/richer-daily.lock`（与 182 同机母版 pumpfun 的 `/tmp/daily-model.lock` 互相独立）
 - step3 逐实验循环可能小时级（跨实验重复 token 重复拉）；间隔 15.5h + flock 不会叠跑，

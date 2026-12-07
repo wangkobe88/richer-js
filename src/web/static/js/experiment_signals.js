@@ -126,7 +126,7 @@ const BP_CRASHFORM_TRACE_LABELS = [
 // 因子门分类（T241b，2026-11-26 用户提案「因子门就很多了，建议进行一下因子分类。在信号
 // 页面，也已分类为分块展示数据」）——镜像自 src/market-analysis/factor-pre-buy-check.js
 // FACTOR_GATE_CATEGORIES / FACTOR_GATE_CATEGORY_BY_ID（单一真相源在后端，
-// scripts/_test_factor_gate_categories.cjs 对锁两份，改分类两侧同步）。
+// test/_test_factor_gate_categories.cjs 对锁两份，改分类两侧同步）。
 // 历史信号行的门行无 category 字段 → 页面按门 id 归类；④BP 门的塞单门（stuffing_gate）
 // 由页面按 metadata.buyPoint 合成门行并入同一分块视图（crash_form 自 FP48 起是后端因子
 // 门门行；历史 BPF2 行仍按 buyPoint.factorTrace 合成）。
@@ -1344,12 +1344,12 @@ class ExperimentSignals {
       if (exclude && exclude.size > 0 && exclude.has(wallet)) continue;
       const bnbAmount = parseFloat(tick.bnb_amount) || 0;
       if (bnbAmount < MIN_BNB) continue;
-      const priceUsd = parseFloat(tick.price_usd);
-      if (!priceUsd || priceUsd <= 0) continue;
+      const priceBnb = parseFloat(tick.price_bnb);
+      if (!priceBnb || priceBnb <= 0) continue;
       const tradeType = tick.trade_type === 'buy' ? '买' : '卖';
       (tick.trade_type === 'buy' ? buyPoints : sellPoints).push({
         x: new Date(tick.block_time).getTime(),
-        y: priceUsd,
+        y: priceBnb,
         r: this._mapTickRadius(bnbAmount),
         [kind]: { wallet, bnb: bnbAmount, tradeType, ...metaFn(wallet) },
       });
@@ -2075,8 +2075,8 @@ class ExperimentSignals {
         const bnbAmount = parseFloat(tick.bnb_amount) || 0;
         if (bnbAmount < MIN_BNB) continue;
 
-        const priceUsd = parseFloat(tick.price_usd);
-        if (!priceUsd || priceUsd <= 0) continue;
+        const priceBnb = parseFloat(tick.price_bnb);
+        if (!priceBnb || priceBnb <= 0) continue;
 
         const timestamp = new Date(tick.block_time).getTime();
 
@@ -2086,7 +2086,7 @@ class ExperimentSignals {
 
         const point = {
           x: timestamp,
-          y: priceUsd,
+          y: priceBnb,
           r: this._mapTickRadius(bnbAmount),
           _raw: tick,
         };

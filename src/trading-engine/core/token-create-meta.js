@@ -12,7 +12,7 @@
  * raw_api_data 字段名刻意一致）。flap/gang info 不带 totalSupply 键 → 固定
  * 常量（从两 collector 模块 lazy require，避免顶层引入重依赖——对齐原实现）。
  *
- * 纯函数零 DB 零网络（单测 scripts/_test_backtest_case_channel.cjs 直调）。
+ * 纯函数零 DB 零网络（单测 test/_test_backtest_case_channel.cjs 直调）。
  */
 
 /**

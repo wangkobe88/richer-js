@@ -13,7 +13,7 @@
  * - 跑前备份全部票现行 token_narrative 整行到 backup-dir JSON（重析 upsert 覆盖，
  *   备份留档可对查/回滚，符合「跑过的数据绝不丢」精神——整行含完整 state 大文件，刻意留 /tmp 不进 git）
  * - 写回 fixtures（--add/--update-expect）：tmp+rename 原子写 + 写前备份到 backup-dir
- * - 断言器=同目录 lib.mjs（零 DB 零网络单测 scripts/_test_case_regression_lib.cjs 锁定）
+ * - 断言器=同目录 lib.mjs（零 DB 零网络单测 test/_test_case_regression_lib.cjs 锁定）
  * - 退出码：0=全过；1=存在非 observe 票断言失败 / 收录或更新校验失败；2=存在重析异常（数据源不可用）
  * - observe 票（fixtures 带 observe 键）：断言失败只 ⚠️ 警示不计失败（已知分数移动面）
  */

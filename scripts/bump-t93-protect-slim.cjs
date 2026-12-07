@@ -15,7 +15,7 @@
 //     ②删『 AND sybilClusterHolderCircPct < 60』（sybil 门整段去）
 //     ③『top2BundleClusterHoldCircPct < 55/65』→『top2HolderCircPct < 55/65』
 //       （块簇门换 top2 持有人门，阈值承接——新键=前两大净持仓合计 ÷ 同 _circDen，
-//       与 top1 同口径；单测 scripts/_test_top2_holder_circ.cjs）
+//       与 top1 同口径；单测 test/_test_top2_holder_circ.cjs）
 //   ⚠️ copy-in 快照语义：需新建实验引用 v48/v7（create-v52.cjs）。
 // 防呆：断言两策略当前版本 + 删除段恰一次 → 删换后三旧键零残留 / top1 门与
 //   top2Holder 新门恰一次在场 / 其余兄弟门锚定（T89/T90/T91 形状）/ trigger 与
