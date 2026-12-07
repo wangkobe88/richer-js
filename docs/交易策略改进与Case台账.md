@@ -5871,3 +5871,15 @@ N 块内价格有变动的买点只占 17.5%（1 块）~53.8%（10 块），变�
 *改动（零代码）*：`scripts/deploy-trading-strategy.cjs` bundlePumpExit 腿 condition + description 加注（阈值 27 硬编码在腿条件里，与 T278 地板臂 `marketCap < 6` 同款，改线=改包）。单测 `_test_t280g_bundle_pump_exit.cjs`：新增 B8b 超高市值豁免真值表（恰线 27 / 远超高 100 → 不触发；26.99 / 0 / null → 触发）；夹具 totalSupply 1e9→1e7（price 1e-6 下 marketCap 1000→10，落回非豁免域，既有 fire 真值表零牵动）。
 
 *验证*：T280g/T288 单测 34 通过；卖腿去抖 283 / 信号页腿查询 53 / 策略包 91 / 断流卖腿 134 全绿；部署脚本 dry-run validatePack 通过。**已部署 182（v103 → v104）；用户裁定不需要回测（2026-12-07「直接改了就行」）。**
+
+## T310 回补腿「防接盘」门槛加小盘子豁免臂（2026-12-07 用户裁定「tokenAgeSec 不合适，限制交易总额/交易总数上限更好」→ 标定后裁定「保留年龄 + 小盘子豁免」；主包 v104 → v105，纯策略包改动零代码）
+
+*案源*：P0 对比回测 e539b9db 票 CZ人生 0xb08c82…7777——断流止损卖出时 tokenAgeSec=2763s（46min），但全史仅 35 笔 / 3.16 BNB（冷寂坑），被三条回补腿的 `tokenAgeSec <= 1200` 门槛误判「生命周期后期」，卖出后一路 +956% 未买回。
+
+*裁定与理由*：三条回补腿（P21 再点火 stall_reignition / P22 下跌回补 downtrend_recovery / P23 断流回补 stall_recovery）末尾的「防接盘」门槛 `tokenAgeSec >= 15 AND tokenAgeSec <= 1200`，本意是 T279「区分冷寂后再次启动 vs 活跃度变低」。tokenAgeSec（时间）不是好代理：46 分钟却只成交 3.16 B 的冷寂坑，生命周期远没到「后期」。用户先提「改用交易总额/交易总数上限」；标定三窗基线 353 个断流/下跌止损离场事件后发现 **lifetimeTradeVolumeBnb 维度也无区分度**——「被 age 挡掉、卖出后涨≥10%」的 11 张（该回补）vol 中位 12.3 B 反而高于「卖对」的 24 张（6.6 B）：「卖出后还能恢复上涨」的票多半是流动性好的大盘子，交易额大 ≠ 接盘风险高。故不替换、保留年龄上限 + 给小盘子加 OR 豁免臂：`tokenAgeSec >= 15 AND (tokenAgeSec <= 1200 OR lifetimeTradeVolumeBnb <= 10)`。
+
+*线值 10 B*：覆盖 CZ人生（3.16 B）+ 组2 冷寂坑 5/11 张（厉娜 2.9 / 全球冰封 4.4 / 牛屁 4.77 / mini-drama 5.7 / 哭泣奶龙 6.3，卖出后 +10%~+103%）；vol 10~16 的（野猪ins 12.3 / YIHECOIN 12.6 / 大芒果 16.3）已不算「冷寂」，仍被年龄拦住。
+
+*改动（零代码）*：`scripts/deploy-trading-strategy.cjs` 三条回补腿 condition 末尾 `tokenAgeSec <= 1200` → `(tokenAgeSec <= 1200 OR lifetimeTradeVolumeBnb <= 10)` + description 追加 T310 + ENTRY_DESC 追加。preFilter 影响：OR 臂含非 age 比较 → `extractBuyRangeFromCondition` 该 OR 返回 null，age 区间上界变 ∞（下界 15s 保留，红线 14 满足——只放宽不拉低下界）。
+
+*验证*：部署脚本 dry-run validatePack 通过；对拍待跑（v104 vs v105 三窗，观察新增回补票）。
