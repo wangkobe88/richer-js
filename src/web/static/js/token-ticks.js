@@ -226,7 +226,7 @@ class TokenTicksPage {
   /**
    * 名单钱包操作点位通用构建器（famous/聪明钱共用；气泡图气泡/K线图 scatter 双图表）：
    * wallet 口径 = sender_address || trader_address（与 FA/引擎、signals 页一致）；
-   * 名单缺席=空数组；价格/金额门槛与主气泡同口径（MIN_BNB=0.005、price_usd 有效）。
+   * 名单缺席=空数组；价格/金额门槛与主气泡同口径（MIN_BNB=0.005、price_bnb 有效）。
    * exclude=更高优先级名单地址集合（famous）——交集钱包行归高优先级标记防双计。
    */
   _buildRosterMarkPoints(tickData, wallets, kind, metaFn, exclude) {
@@ -239,12 +239,12 @@ class TokenTicksPage {
       if (exclude && exclude.size > 0 && exclude.has(wallet)) continue;
       const bnbAmount = parseFloat(tick.bnb_amount) || 0;
       if (bnbAmount < MIN_BNB) continue;
-      const priceUsd = parseFloat(tick.price_usd);
-      if (!priceUsd || priceUsd <= 0) continue;
+      const priceBnb = parseFloat(tick.price_bnb);
+      if (!priceBnb || priceBnb <= 0) continue;
       const tradeType = tick.trade_type === 'buy' ? '买' : '卖';
       (tick.trade_type === 'buy' ? buyPoints : sellPoints).push({
         x: new Date(tick.block_time).getTime(),
-        y: priceUsd,
+        y: priceBnb,
         r: this._mapRadius(bnbAmount),
         [kind]: { wallet, bnb: bnbAmount, tradeType, ...metaFn(wallet) },
       });
@@ -445,7 +445,7 @@ class TokenTicksPage {
       </tr>`).join('');
   }
 
-  /** 点位叠画 dataset（scatter 三角/菱形；y=锚时刻最近 tick 的 price_usd——USD 轴对齐） */
+  /** 点位叠画 dataset（scatter 三角/菱形；y=锚时刻最近 tick 的 price_bnb——BNB 轴对齐） */
   _bpScatterDatasets(tickData) {
     if (!this.bpPoints || !this.bpPoints.length) return [];
     // 时间窗（「只显示代币发出后 N 秒内的 ticks」）启用时窗外点位不叠画：
@@ -457,7 +457,7 @@ class TokenTicksPage {
       const ts = new Date(p.signalCreatedAt).getTime();
       if (!Number.isFinite(ts)) continue;
       if (winEndMs != null && ts > winEndMs) continue; // 窗外点位——不展示
-      const y = this._anchorPriceUsd(tickData, ts);
+      const y = this._anchorPriceBnb(tickData, ts);
       if (y == null) continue; // 图窗内无价格行（点位在窗外）——不冒充
       const raw = { _bp: true, pointId: p.pointId, source: p.source, strategy: (p.signalInfo && p.signalInfo.strategyName) || (p.ladder && p.ladder.legId) || '-', anchor: p.anchorTickCount, fwd: p.forwardReturns, ladder: p.ladder };
       const pt = { x: ts, y, _bpRaw: raw };
@@ -475,7 +475,7 @@ class TokenTicksPage {
         const ts = new Date(s.at).getTime();
         if (!Number.isFinite(ts)) continue;
         if (winEndMs != null && ts > winEndMs) continue;
-        const y = this._anchorPriceUsd(tickData, ts);
+        const y = this._anchorPriceBnb(tickData, ts);
         if (y == null) continue;
         sigPts.push({ x: ts, y, _sigRaw: s });
       }
@@ -489,8 +489,8 @@ class TokenTicksPage {
     return out;
   }
 
-  /** 二分找 ≤ts 最近 tick 的 price_usd（tickData block_time 升序） */
-  _anchorPriceUsd(tickData, tsMs) {
+  /** 二分找 ≤ts 最近 tick 的 price_bnb（tickData block_time 升序） */
+  _anchorPriceBnb(tickData, tsMs) {
     if (!tickData || !tickData.length) return null;
     let lo = 0, hi = tickData.length - 1, best = -1;
     while (lo <= hi) {
@@ -499,9 +499,9 @@ class TokenTicksPage {
       if (Number.isFinite(t) && t <= tsMs) { best = mid; lo = mid + 1; }
       else hi = mid - 1;
     }
-    // best 起回扫最近的有效价（个别行 price_usd 空）
+    // best 起回扫最近的有效价（个别行 price_bnb 空）
     for (let i = best; i >= 0 && i > best - 20; i--) {
-      const v = parseFloat(tickData[i].price_usd);
+      const v = parseFloat(tickData[i].price_bnb);
       if (Number.isFinite(v) && v > 0) return v;
     }
     return null;
@@ -627,13 +627,13 @@ class TokenTicksPage {
     for (const tick of tickData) {
       const bnbAmount = parseFloat(tick.bnb_amount) || 0;
       if (bnbAmount < MIN_BNB) continue;
-      const priceUsd = parseFloat(tick.price_usd);
-      if (!priceUsd || priceUsd <= 0) continue;
+      const priceBnb = parseFloat(tick.price_bnb);
+      if (!priceBnb || priceBnb <= 0) continue;
       const timestamp = new Date(tick.block_time).getTime();
       // famous/聪明钱行已进独立数据集，主数据集跳过
       const wallet = (tick.sender_address || tick.trader_address || '').toLowerCase();
       if (markedKeys.has(`${timestamp}|${wallet}`)) continue;
-      const point = { x: timestamp, y: priceUsd, r: this._mapRadius(bnbAmount), _raw: tick };
+      const point = { x: timestamp, y: priceBnb, r: this._mapRadius(bnbAmount), _raw: tick };
       if (tick.trade_type === 'buy') buys.push(point); else sells.push(point);
     }
     // 🎯 钱包聚焦（与 signals 页同款）：气泡颜色走 scriptable——聚焦激活时非该钱包
@@ -725,7 +725,7 @@ class TokenTicksPage {
                 const f = item.raw._famous;
                 const lines = [
                   `⭐Famous ${f.tradeType || ''} | ${f.bnb.toFixed(4)} BNB`,
-                  `Price: $${item.raw.y.toExponential(3)}`,
+                  `市值: ${(item.raw.y * 1e9).toFixed(2)} BNB`,
                 ];
                 if (f.label) lines.push(f.label);
                 lines.push(`钱包: ${f.wallet.slice(0, 8)}…${f.wallet.slice(-6)}`);
@@ -736,7 +736,7 @@ class TokenTicksPage {
                 const f = item.raw._smart;
                 const lines = [
                   `🧠聪明钱 ${f.tradeType || ''} | ${f.bnb.toFixed(4)} BNB`,
-                  `Price: $${item.raw.y.toExponential(3)}`,
+                  `市值: ${(item.raw.y * 1e9).toFixed(2)} BNB`,
                 ];
                 if (f.label) lines.push(f.label);
                 if (f.tags && f.tags.length) lines.push(`标签: ${f.tags.join(',')}`);
@@ -749,7 +749,7 @@ class TokenTicksPage {
                 const f = item.raw._arbbot;
                 const lines = [
                   `⚙️机器钱包 ${f.tradeType || ''} | ${f.bnb.toFixed(4)} BNB`,
-                  `Price: $${item.raw.y.toExponential(3)}`,
+                  `市值: ${(item.raw.y * 1e9).toFixed(2)} BNB`,
                 ];
                 if (f.tags && f.tags.length) lines.push(`标签: ${f.tags.join(',')}`);
                 const s = f.stats;
@@ -766,16 +766,16 @@ class TokenTicksPage {
               if (bp) return bp;
               const raw = item.raw._raw;
               const bnb = (parseFloat(raw.bnb_amount) || 0).toFixed(4);
-              const price = parseFloat(raw.price_usd || 0);
+              const price = parseFloat(raw.price_bnb || 0);
               // 钱包显示=发送者优先：sender_address（tx.from 真实 EOA）→ trader_address 回落
               const wallet = (raw.sender_address || raw.trader_address || '').slice(0, 8) + '...';
-              return [`${raw.trade_type === 'buy' ? 'BUY' : 'SELL'} | ${bnb} BNB`, `Price: $${price.toExponential(3)}`, `钱包: ${wallet}`];
+              return [`${raw.trade_type === 'buy' ? 'BUY' : 'SELL'} | ${bnb} BNB`, `市值: ${(price * 1e9).toFixed(2)} BNB`, `钱包: ${wallet}`];
             },
           } },
         },
         scales: {
           x: { type: 'time', time: { tooltipFormat: 'HH:mm:ss', displayFormats: { second: 'HH:mm:ss', minute: 'HH:mm' } }, ticks: { font: { size: 10 }, maxTicksLimit: 12 }, title: { display: true, text: '时间' } },
-          y: { type: 'logarithmic', title: { display: true, text: 'Price (USD)' }, ticks: { font: { size: 10 }, callback(v) { if (v >= 1) return '$' + v.toFixed(2); if (v >= 0.001) return '$' + v.toPrecision(2); return '$' + v.toExponential(1); } } },
+          y: { type: 'logarithmic', title: { display: true, text: '市值 (BNB)' }, ticks: { font: { size: 10 }, callback(v) { const m = v * 1e9; if (m >= 100) return m.toFixed(0); if (m >= 1) return m.toFixed(1); return m.toFixed(2); } } },
         },
       },
     });
@@ -926,7 +926,7 @@ class TokenTicksPage {
     const map = new Map();   // blockNumber -> {t, open, high, low, close, buyVol, sellVol}
     for (const t of tickData) {
       if (t.block_number == null) continue;
-      const price = parseFloat(t.price_usd);
+      const price = parseFloat(t.price_bnb);
       if (!price || price <= 0) continue;
       const bnb = parseFloat(t.bnb_amount) || 0;
       const block = t.block_number;
@@ -966,7 +966,7 @@ class TokenTicksPage {
     // 主图：candlestick（time x 轴 + 每根=一个区块；价格 logarithmic，与气泡图同轴类型）
     this.candleChart = new Chart(document.getElementById('candle-chart'), {
       type: 'candlestick',
-      data: { datasets: [{ label: 'OHLC(USD)', data: data.ohlc,
+      data: { datasets: [{ label: 'OHLC(BNB)', data: data.ohlc,
         backgroundColors: { up, down, unchanged: up }, borderColors: { up, down, unchanged: up } }] },
       options: {
         responsive: true, maintainAspectRatio: false, animation: { duration: 400 },
@@ -987,7 +987,7 @@ class TokenTicksPage {
                 const f = it.raw._famous;
                 const lines = [
                   `⭐Famous ${f.tradeType || ''} | ${f.bnb.toFixed(4)} BNB`,
-                  `Price: $${it.raw.y.toExponential(3)}`,
+                  `市值: ${(it.raw.y * 1e9).toFixed(2)} BNB`,
                 ];
                 if (f.label) lines.push(f.label);
                 lines.push(`钱包: ${f.wallet.slice(0, 8)}…${f.wallet.slice(-6)}`);
@@ -998,7 +998,7 @@ class TokenTicksPage {
                 const f = it.raw._smart;
                 const lines = [
                   `🧠聪明钱 ${f.tradeType || ''} | ${f.bnb.toFixed(4)} BNB`,
-                  `Price: $${it.raw.y.toExponential(3)}`,
+                  `市值: ${(it.raw.y * 1e9).toFixed(2)} BNB`,
                 ];
                 if (f.label) lines.push(f.label);
                 if (f.tags && f.tags.length) lines.push(`标签: ${f.tags.join(',')}`);
@@ -1011,7 +1011,7 @@ class TokenTicksPage {
                 const f = it.raw._arbbot;
                 const lines = [
                   `⚙️机器钱包 ${f.tradeType || ''} | ${f.bnb.toFixed(4)} BNB`,
-                  `Price: $${it.raw.y.toExponential(3)}`,
+                  `市值: ${(it.raw.y * 1e9).toFixed(2)} BNB`,
                 ];
                 if (f.tags && f.tags.length) lines.push(`标签: ${f.tags.join(',')}`);
                 const s = f.stats;
@@ -1028,7 +1028,7 @@ class TokenTicksPage {
               const bp = this._bpTooltip(it);
               if (bp) return bp;
               const p = it.raw, dir = p.c >= p.o ? '▲' : '▼';
-              return [`${dir} O $${p.o.toExponential(2)}  H $${p.h.toExponential(2)}`, `   L $${p.l.toExponential(2)}  C $${p.c.toExponential(2)}`];
+              return [`${dir} O ${(p.o * 1e9).toFixed(2)}  H ${(p.h * 1e9).toFixed(2)}`, `   L ${(p.l * 1e9).toFixed(2)}  C ${(p.c * 1e9).toFixed(2)} BNB`];
             },
           } },
         },
@@ -1037,8 +1037,8 @@ class TokenTicksPage {
                // candlestick 控制器泄漏 ticks.source:'data'/major/autoSkipPadding:75（刻度=数据点时间戳，跳选后轴末端整段无刻度）→ 恢复 time 轴默认整刻度
                ticks: { font: { size: 10 }, maxTicksLimit: 12, source: 'auto', major: { enabled: false }, autoSkipPadding: 3 },
                title: { display: true, text: '时间' } },
-          y: { type: 'logarithmic', title: { display: true, text: 'Price (USD)' },
-               ticks: { font: { size: 10 }, callback(v) { if (v >= 1) return '$' + v.toFixed(2); if (v >= 0.001) return '$' + v.toPrecision(2); return '$' + v.toExponential(1); } } },
+          y: { type: 'logarithmic', title: { display: true, text: '市值 (BNB)' },
+               ticks: { font: { size: 10 }, callback(v) { const m = v * 1e9; if (m >= 100) return m.toFixed(0); if (m >= 1) return m.toFixed(1); return m.toFixed(2); } } },
         },
       },
     });
@@ -1119,7 +1119,7 @@ class TokenTicksPage {
         const elapsed = Math.floor((new Date(tick.block_time).getTime() - this.firstTickTime) / 1000);
         phaseBadge = `<span class="px-2 py-0.5 text-xs rounded-full bg-gray-700 text-gray-300">${elapsed}s</span>`;
       }
-      const price = parseFloat(tick.price_usd || 0);
+      const price = parseFloat(tick.price_bnb || 0);
       const priceStr = price > 0 ? price.toExponential(3) : '-';
       const bnbStr = this._fmtBnb(parseFloat(tick.bnb_amount || 0));
       const tokenAmount = tick.token_amount != null ? this._formatNum(parseFloat(tick.token_amount)) : '-';

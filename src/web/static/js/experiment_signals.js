@@ -1325,7 +1325,7 @@ class ExperimentSignals {
   /**
    * 🔥 名单钱包操作点位通用构建器（famous/聪明钱共用；散点图气泡/K线图 scatter 双图表）：
    * wallet 口径 = sender_address || trader_address（与 FA/引擎一致）；名单缺席=空数组。
-   * 价格/金额门槛与散点图主气泡同口径（MIN_BNB=0.005、price_usd 有效）。
+   * 价格/金额门槛与散点图主气泡同口径（MIN_BNB=0.005、price_bnb 有效）。
    * exclude=更高优先级名单地址集合（famous）——交集钱包行归高优先级标记防双计。
    * @param {Array} trimmedTickData - 已过窗口裁剪的 ticks（含 sender_address）
    * @param {Set<string>} wallets - 名单（小写地址）
@@ -2109,7 +2109,7 @@ class ExperimentSignals {
       // + 叙事轮次标注（C84）：析起/析毕虚线
       // + 观察信号时刻标注（OBSERVE）：青虚线
       const annotations = this._buildSignalAnnotations(tokenSignals, trimStart, trimEnd);
-      const tradeMarks = this._buildTradeAnnotations(this._lastTokenTrades, tokenSignals, trimStart, trimEnd);
+      const tradeMarks = this._buildTradeAnnotations(this._lastTokenTrades, tokenSignals, trimStart, trimEnd, tickData);
       annotations.push(...tradeMarks.annotations);
       annotations.push(...this._buildNarrativeRoundAnnotations(this._lastNarrativeRounds, trimStart, trimEnd));
       annotations.push(...this._buildObserveAnnotations(this._lastObserveSignals, trimStart, trimEnd));
@@ -2246,9 +2246,9 @@ class ExperimentSignals {
                     const t = item.raw;
                     const price = t.y;
                     const lines = [
-                      `${t._trade.trade_direction === 'buy' ? '成交▲ BUY' : '成交▼ SELL'} | $${price.toExponential(3)}`,
+                      `${t._trade.trade_direction === 'buy' ? '成交▲ BUY' : '成交▼ SELL'} | ${(price * 1e9).toFixed(2)} BNB`,
                     ];
-                    if (t._signalPrice != null) lines.push(`信号价: $${t._signalPrice.toExponential(3)}`);
+                    if (t._signalPrice != null) lines.push(`信号价: ${(t._signalPrice * 1e9).toFixed(2)} BNB`);
                     if (t._delaySec != null) lines.push(`信号→成交延迟: ${t._delaySec.toFixed(1)}s`);
                     if (t._slipPct != null) lines.push(`价差: ${t._slipPct >= 0 ? '+' : ''}${t._slipPct.toFixed(2)}%`);
                     return lines;
@@ -2259,7 +2259,7 @@ class ExperimentSignals {
                     const w = f.wallet;
                     const lines = [
                       `⭐Famous ${f.tradeType || ''} | ${f.bnb.toFixed(4)} BNB`,
-                      `Price: $${item.raw.y.toExponential(3)}`,
+                      `市值: ${(item.raw.y * 1e9).toFixed(2)} BNB`,
                     ];
                     if (f.label) lines.push(f.label);
                     lines.push(`钱包: ${w.slice(0, 8)}…${w.slice(-6)}`);
@@ -2271,7 +2271,7 @@ class ExperimentSignals {
                     const w = f.wallet;
                     const lines = [
                       `🧠聪明钱 ${f.tradeType || ''} | ${f.bnb.toFixed(4)} BNB`,
-                      `Price: $${item.raw.y.toExponential(3)}`,
+                      `市值: ${(item.raw.y * 1e9).toFixed(2)} BNB`,
                     ];
                     if (f.label) lines.push(f.label);
                     if (f.tags && f.tags.length) lines.push(`标签: ${f.tags.join(',')}`);
@@ -2285,7 +2285,7 @@ class ExperimentSignals {
                     const w = f.wallet;
                     const lines = [
                       `⚙️机器钱包 ${f.tradeType || ''} | ${f.bnb.toFixed(4)} BNB`,
-                      `Price: $${item.raw.y.toExponential(3)}`,
+                      `市值: ${(item.raw.y * 1e9).toFixed(2)} BNB`,
                     ];
                     if (f.tags && f.tags.length) lines.push(`标签: ${f.tags.join(',')}`);
                     const s = f.stats;
@@ -2300,13 +2300,13 @@ class ExperimentSignals {
                   }
                   const raw = item.raw._raw;
                   const bnb = (parseFloat(raw.bnb_amount) || 0).toFixed(4);
-                  const price = parseFloat(raw.price_usd || 0);
+                  const price = parseFloat(raw.price_bnb || 0);
                   // 钱包显示=发送者优先：sender_address（tx.from 真实 EOA）→ trader_address 回落
                   const walletFull = (raw.sender_address || raw.trader_address || '').toLowerCase();
                   const wallet = walletFull ? walletFull.slice(0, 8) + '...' : '';
                   const lines = [
                     `${raw.trade_type === 'buy' ? 'BUY' : 'SELL'} | ${bnb} BNB`,
-                    `Price: $${price.toExponential(3)}`,
+                    `市值: ${(price * 1e9).toFixed(2)} BNB`,
                     `钱包: ${wallet}`,
                   ];
                   // GMGN 画像（2026-11-26 作弊盘 review：hover 交易圆圈即看买家画像）
@@ -2341,13 +2341,14 @@ class ExperimentSignals {
             },
             y: {
               type: 'logarithmic',
-              title: { display: true, text: 'Price (USD)' },
+              title: { display: true, text: '市值 (BNB)' },
               ticks: {
                 font: { size: 10 },
                 callback(v) {
-                  if (v >= 1) return '$' + v.toFixed(2);
-                  if (v >= 0.001) return '$' + v.toPrecision(2);
-                  return '$' + v.toExponential(1);
+                  const m = v * 1e9;
+                  if (m >= 100) return m.toFixed(0);
+                  if (m >= 1) return m.toFixed(1);
+                  return m.toFixed(2);
                 },
               },
             },
@@ -2700,10 +2701,10 @@ class ExperimentSignals {
    * 时刻 = _tradeTimeMs（按实验模式取列：回测 created_at=回放历史时间 / 虚拟·实盘 executed_at=
    * 成交当刻；metadata.executed_at 回测=墙钟不可用）。窗口外剔除（防撑开 X 轴，
    * 与信号标注同门）。返回 {annotations, buyPoints, sellPoints}——点位 y=unit_price
-   * （USD，与散点图气泡/K线价格轴同刻度）；Holder 图 Y 轴是 holders 数，只取
-   * annotations（细线）不放点位。
+   * （USD 落库，此处按最近 tick 隐含汇率换算成 BNB，与散点图气泡/K线价格轴同刻度）；
+   * Holder 图 Y 轴是 holders 数，只取 annotations（细线）不放点位。
    */
-  _buildTradeAnnotations(trades, tokenSignals, trimStart, trimEnd) {
+  _buildTradeAnnotations(trades, tokenSignals, trimStart, trimEnd, tickData) {
     const annotations = [];
     const buyPoints = [], sellPoints = [];
     if (!Array.isArray(trades)) return { annotations, buyPoints, sellPoints };
@@ -2713,6 +2714,28 @@ class ExperimentSignals {
     for (const s of (tokenSignals || [])) {
       if (s && s.id) signalById.set(s.id, s);
     }
+
+    // 预计算 tick 隐含汇率序列（按 block_time 升序，rate=price_bnb/price_usd）：
+    // unit_price/signal.price 落库口径是 USD，图上价格轴已切 BNB，用成交时刻最近的
+    // tick 汇率换算（与引擎 FourMemeFactorAggregator 同口径 price_usd/price_bnb）。
+    const ratePts = [];
+    if (Array.isArray(tickData)) {
+      for (const t of tickData) {
+        const pu = parseFloat(t.price_usd), pb = parseFloat(t.price_bnb);
+        if (!(pu > 0) || !(pb > 0)) continue;
+        const tt = new Date(t.block_time).getTime();
+        if (Number.isFinite(tt)) ratePts.push({ t: tt, rate: pb / pu });
+      }
+      ratePts.sort((a, b) => a.t - b.t);
+    }
+    const usdToBnb = (usd, tsMs) => {
+      if (!(usd > 0) || !ratePts.length || !Number.isFinite(tsMs)) return usd;
+      let lo = 0, hi = ratePts.length - 1, best = 0;
+      while (lo <= hi) { const mid = (lo + hi) >> 1; if (ratePts[mid].t <= tsMs) { best = mid; lo = mid + 1; } else hi = mid - 1; }
+      let idx = best;
+      if (best + 1 < ratePts.length && Math.abs(ratePts[best + 1].t - tsMs) < Math.abs(ratePts[best].t - tsMs)) idx = best + 1;
+      return usd * ratePts[idx].rate;
+    };
 
     // 窗口校验带 ±5min 缓冲：窗口边界=窗内 ticks 边界，而断流票的止损卖出可能发生在
     // 最后一个 tick 之后（0xc7fe 案实测晚 8.2s）——成交紧随信号且条数极少（≤几条），
@@ -2738,19 +2761,23 @@ class ExperimentSignals {
         borderDash: [2, 3],
       });
 
-      // 成交价点位（tooltip 展示两套时间/价格分叉）
-      const price = parseFloat(trade.unit_price);
-      if (!Number.isFinite(price) || price <= 0) return;
+      // 成交价点位（tooltip 展示两套时间/价格分叉）；unit_price 落库=USD → 换算 BNB
+      const priceUsd = parseFloat(trade.unit_price);
+      if (!Number.isFinite(priceUsd) || priceUsd <= 0) return;
       const signal = trade.signal_id ? signalById.get(trade.signal_id) : null;
       const signalMs = signal
         ? new Date(signal.timestamp || signal.created_at).getTime() : null;
-      const signalPrice = signal ? parseFloat(signal.metadata?.price) : NaN;
+      const signalPriceUsd = signal ? parseFloat(signal.metadata?.price) : NaN;
       const delaySec = Number.isFinite(signalMs) ? (execMs - signalMs) / 1000 : null;
-      const slipPct = (Number.isFinite(signalPrice) && signalPrice > 0)
-        ? ((price - signalPrice) / signalPrice) * 100 : null;
+      // 滑移是比值，USD/BNB 同口径一致（先算，再换算）
+      const slipPct = (Number.isFinite(signalPriceUsd) && signalPriceUsd > 0)
+        ? ((priceUsd - signalPriceUsd) / signalPriceUsd) * 100 : null;
+      const priceBnb = usdToBnb(priceUsd, execMs);
+      const signalPriceBnb = (Number.isFinite(signalPriceUsd) && signalPriceUsd > 0)
+        ? usdToBnb(signalPriceUsd, signalMs ?? execMs) : null;
       (isBuy ? buyPoints : sellPoints).push({
-        x: execMs, y: price, _trade: trade,
-        _signalPrice: Number.isFinite(signalPrice) ? signalPrice : null,
+        x: execMs, y: priceBnb, _trade: trade,
+        _signalPrice: signalPriceBnb,
         _delaySec: delaySec, _slipPct: slipPct,
       });
     });
@@ -2772,7 +2799,7 @@ class ExperimentSignals {
     const map = new Map(); // blockNumber -> {t, open, high, low, close, buyVol, sellVol}
     for (const t of sorted) {
       if (t.block_number == null) continue;
-      const price = parseFloat(t.price_usd);
+      const price = parseFloat(t.price_bnb);
       if (!price || price <= 0) continue;
       const bnb = parseFloat(t.bnb_amount) || 0;
       const block = t.block_number;
@@ -2815,7 +2842,7 @@ class ExperimentSignals {
 
     const signalAnnotations = this._buildSignalAnnotations(tokenSignals, trimStart, trimEnd);
     // 成交标注（双口径）：细点线 + 成交价点位（与散点图同款）
-    const tradeMarks = this._buildTradeAnnotations(this._lastTokenTrades, tokenSignals, trimStart, trimEnd);
+    const tradeMarks = this._buildTradeAnnotations(this._lastTokenTrades, tokenSignals, trimStart, trimEnd, tickData);
     signalAnnotations.push(...tradeMarks.annotations);
     // 叙事轮次标注（C84）：析起/析毕虚线（与散点图同款）
     signalAnnotations.push(...this._buildNarrativeRoundAnnotations(this._lastNarrativeRounds, trimStart, trimEnd));
@@ -2837,7 +2864,7 @@ class ExperimentSignals {
     this.candleChart = new Chart(canvas, {
       type: 'candlestick',
       data: { datasets: [
-        { label: 'OHLC(USD)', data: data.ohlc,
+        { label: 'OHLC(BNB)', data: data.ohlc,
           backgroundColors: { up, down, unchanged: up }, borderColors: { up, down, unchanged: up } },
         { label: `⭐Famous买 (${famousMarks.buyPoints.length})`, data: famousMarks.buyPoints, type: 'scatter',
           pointStyle: 'triangle', radius: 8, hoverRadius: 10,
@@ -2875,8 +2902,8 @@ class ExperimentSignals {
               // 成交点（双口径标注）：成交价/信号价/延迟/滑移
               if (it.raw._trade) {
                 const t = it.raw;
-                const lines = [`${t._trade.trade_direction === 'buy' ? '成交▲ BUY' : '成交▼ SELL'} | $${t.y.toExponential(3)}`];
-                if (t._signalPrice != null) lines.push(`信号价: $${t._signalPrice.toExponential(3)}`);
+                const lines = [`${t._trade.trade_direction === 'buy' ? '成交▲ BUY' : '成交▼ SELL'} | ${(t.y * 1e9).toFixed(2)} BNB`];
+                if (t._signalPrice != null) lines.push(`信号价: ${(t._signalPrice * 1e9).toFixed(2)} BNB`);
                 if (t._delaySec != null) lines.push(`信号→成交延迟: ${t._delaySec.toFixed(1)}s`);
                 if (t._slipPct != null) lines.push(`价差: ${t._slipPct >= 0 ? '+' : ''}${t._slipPct.toFixed(2)}%`);
                 return lines;
@@ -2887,7 +2914,7 @@ class ExperimentSignals {
                 const w = f.wallet;
                 const lines = [
                   `⭐Famous ${f.tradeType || ''} | ${f.bnb.toFixed(4)} BNB`,
-                  `Price: $${it.raw.y.toExponential(3)}`,
+                  `市值: ${(it.raw.y * 1e9).toFixed(2)} BNB`,
                 ];
                 if (f.label) lines.push(f.label);
                 lines.push(`钱包: ${w.slice(0, 8)}…${w.slice(-6)}`);
@@ -2899,7 +2926,7 @@ class ExperimentSignals {
                 const w = f.wallet;
                 const lines = [
                   `🧠聪明钱 ${f.tradeType || ''} | ${f.bnb.toFixed(4)} BNB`,
-                  `Price: $${it.raw.y.toExponential(3)}`,
+                  `市值: ${(it.raw.y * 1e9).toFixed(2)} BNB`,
                 ];
                 if (f.label) lines.push(f.label);
                 if (f.tags && f.tags.length) lines.push(`标签: ${f.tags.join(',')}`);
@@ -2913,7 +2940,7 @@ class ExperimentSignals {
                 const w = f.wallet;
                 const lines = [
                   `⚙️机器钱包 ${f.tradeType || ''} | ${f.bnb.toFixed(4)} BNB`,
-                  `Price: $${it.raw.y.toExponential(3)}`,
+                  `市值: ${(it.raw.y * 1e9).toFixed(2)} BNB`,
                 ];
                 if (f.tags && f.tags.length) lines.push(`标签: ${f.tags.join(',')}`);
                 const s = f.stats;
@@ -2927,7 +2954,7 @@ class ExperimentSignals {
                 return lines;
               }
               const p = it.raw, dir = p.c >= p.o ? '▲' : '▼';
-              return [`${dir} O $${p.o.toExponential(2)}  H $${p.h.toExponential(2)}`, `   L $${p.l.toExponential(2)}  C $${p.c.toExponential(2)}`];
+              return [`${dir} O ${(p.o * 1e9).toFixed(2)}  H ${(p.h * 1e9).toFixed(2)}`, `   L ${(p.l * 1e9).toFixed(2)}  C ${(p.c * 1e9).toFixed(2)} BNB`];
             },
           } },
         },
@@ -2938,8 +2965,8 @@ class ExperimentSignals {
                // 显式恢复 time 轴默认整刻度，保证铺满全轴（与散点图同口径）
                ticks: { font: { size: 10 }, maxTicksLimit: 12, source: 'auto', major: { enabled: false }, autoSkipPadding: 3 },
                title: { display: true, text: '时间' } },
-          y: { type: 'logarithmic', title: { display: true, text: 'Price (USD)' },
-               ticks: { font: { size: 10 }, callback(v) { if (v >= 1) return '$' + v.toFixed(2); if (v >= 0.001) return '$' + v.toPrecision(2); return '$' + v.toExponential(1); } } },
+          y: { type: 'logarithmic', title: { display: true, text: '市值 (BNB)' },
+               ticks: { font: { size: 10 }, callback(v) { const m = v * 1e9; if (m >= 100) return m.toFixed(0); if (m >= 1) return m.toFixed(1); return m.toFixed(2); } } },
         },
       },
     });
