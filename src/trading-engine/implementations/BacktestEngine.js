@@ -337,6 +337,10 @@ class BacktestEngine extends AbstractTradingEngine {
     // 起止必填 fail-fast；两口径皆缺=配置错误拒启。
     const backtestConfig = this._experiment.config?.backtest || {};
     this._sourceExperimentId = backtestConfig.sourceExperimentId;
+    // 每票真实发行价 P₀ 忽略开关（A/B 对比 before 侧）：true=回测不载入 launchPriceBnb
+    // （tokenMeta 置 null）→ FA/BP/CD 全回落平台常量，模拟旧口径；同时透传给 FA
+    // 关掉 flap 惰性拟合（否则拟合会把 P₀ 重新落回 state 破坏对比）。
+    this._ignoreLaunchPriceBnb = backtestConfig.ignoreLaunchPriceBnb === true;
     // Case 集合通道（2026-11-20 Case 集合管理系统）：backtest.caseCollectionId
     // 在场=代币宇宙取自集合成员快照（case_collection_tokens.token_meta），
     // ticks 改读集合专属副本表 case_ticks（快照语义：原 wss_price_ticks 被清理/
@@ -482,6 +486,7 @@ class BacktestEngine extends AbstractTradingEngine {
     this._factorAggregator = new FourMemeFactorAggregator({
       fourmemeWs: wsConfig,
       maintainClassifierTracks: false,
+      ignoreLaunchPriceBnb: this._ignoreLaunchPriceBnb,
     }, this.logger);
 
     // 新钱包判定画像集注入（2026-11-26 用户裁定「无 GMGN 画像/胜率为 0 全部视为
@@ -1282,8 +1287,8 @@ class BacktestEngine extends AbstractTradingEngine {
             ? Number(row.raw_api_data?.gradAmtBnb) : null,
           // T304 dev 筹码两键识别锚：raw_api_data=collector info 本体（txHash 原生字段；缺键=null fail-open）
           createTxHash: row.raw_api_data?.txHash || null,
-          // 每票真实发行价 P₀（回填列；null → FA 回落平台常量）
-          launchPriceBnb: Number(row.launch_price_bnb) > 0 ? Number(row.launch_price_bnb) : null,
+          // 每票真实发行价 P₀（回填列；null → FA 回落平台常量；ignoreLaunchPriceBnb 时强制 null）
+          launchPriceBnb: this._ignoreLaunchPriceBnb ? null : (Number(row.launch_price_bnb) > 0 ? Number(row.launch_price_bnb) : null),
         });
       }
       if (!data || data.length < TICK_PAGE_SIZE) break;
@@ -1428,9 +1433,12 @@ class BacktestEngine extends AbstractTradingEngine {
       if (!meta.payload || !('blockTimeIso' in meta)) {
         throw new Error(`Case 集合成员 token_meta 非正式快照形状（缺 payload/blockTimeIso 键）: ${row.token_address}——旧扁平直铺形状会让装载静默落空（symbol=Unknown+出生锚回落首 tick），先跑 scripts/migrate-jg6-token-meta.cjs --collection <集合uuid|name> 迁移（宁拒不漏）`);
       }
+      const casePayload = (this._ignoreLaunchPriceBnb && meta.payload)
+        ? { ...meta.payload, launchPriceBnb: null }
+        : (meta.payload || {});
       this._tokenMeta.set(row.token_address, tokenMetaFromCreatePayload(
         meta.platform || row.platform,
-        meta.payload || {},
+        casePayload,
         meta.blockTimeIso || null,
       ));
     }

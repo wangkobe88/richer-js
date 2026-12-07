@@ -739,6 +739,8 @@ class RicherJsWebServer {
               });
             }
             backtestConfig.caseCollectionId = backtest.caseCollectionId;
+            // 每票真实发行价 P₀ 忽略开关（A/B 对比 before 侧）：true=回落平台常量模拟旧口径
+            if (backtest?.ignoreLaunchPriceBnb === true) backtestConfig.ignoreLaunchPriceBnb = true;
             const caseStartMs = backtest?.startTime ? new Date(backtest.startTime).getTime() : null;
             const caseEndMs = backtest?.endTime ? new Date(backtest.endTime).getTime() : null;
             if (Number.isFinite(caseStartMs)) backtestConfig.startTime = new Date(caseStartMs).toISOString();

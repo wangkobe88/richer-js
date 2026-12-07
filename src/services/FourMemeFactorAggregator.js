@@ -734,6 +734,10 @@ class FourMemeFactorAggregator extends EventEmitter {
         //     随 retention 机制整体删除）
         this._maintainCls = config.maintainClassifierTracks !== false;
 
+        // 每票真实发行价 P₀ 忽略开关（回测 A/B 对比用）：true=恒回落平台常量，
+        // 模拟「旧口径」——_perTokenLaunch 不看 launchPriceBnb、flap 惰性拟合不跑。
+        this._ignoreLaunchPriceBnb = config.ignoreLaunchPriceBnb === true;
+
         this._states = new Map(); // tokenAddress → state
         // 跨 prune 存活的实例级 Map（pruneStaleTokens 只删 this._states，单实例语义逐位不变；
         // 2026-12-04 由模块级迁入实例，消除同进程双 FA 实例注册同票时的数组引用/计数串扰）：
@@ -884,6 +888,7 @@ class FourMemeFactorAggregator extends EventEmitter {
      * @returns {number|null} 发行价（BNB）；P₀ 缺席且平台无常量 → null（旧口径首可靠价）
      */
     _perTokenLaunch(state) {
+        if (this._ignoreLaunchPriceBnb) return _resolveLaunchPriceBnb(state.platform, state.quoteToken);
         if (state.launchPriceBnb > 0) return state.launchPriceBnb;
         return _resolveLaunchPriceBnb(state.platform, state.quoteToken);
     }
@@ -1784,7 +1789,7 @@ class FourMemeFactorAggregator extends EventEmitter {
             // 攒首 ~35 笔可靠 tick（买+卖，priceReliable 已滤尘/离群/chainLate）→ 曲线反解 P₀ 落 state。
             // 每票一生只跑一次（launchPriceBnb 落定后条件恒 false）；four.meme 走 collector 链上读、
             // gang 无 P₀ 口径，这里只看 flap。token_amount>0 守卫（拟合除它）。
-            if (state.platform === 'flap' && !(state.launchPriceBnb > 0)
+            if (!this._ignoreLaunchPriceBnb && state.platform === 'flap' && !(state.launchPriceBnb > 0)
                 && state._launchFitTicks.length < 35 && tokenAmount > 0) {
                 state._launchFitTicks.push({
                     trade_type: tick.trade_type,
