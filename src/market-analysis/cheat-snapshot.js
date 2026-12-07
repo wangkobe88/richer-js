@@ -52,6 +52,14 @@ const ACTIVITY_IDLE_GAP_SEC = 20;
 const ACTIVITY_BUCKET_SEC = 30;
 const ACTIVITY_CV_MIN_BUCKETS = 3;
 const ACTIVITY_UNEVEN_CV = 1.0;
+/**
+ * 拉砸次数（zigzag 反转计数）噪音阈值：θ = max(MIN_PCT, SIGMA_MULT × σ)，σ=可靠价
+ * 序列对数收益标准差。MIN_PCT 兜底死盘（σ→0 时不把单笔抖动当拉砸），SIGMA_MULT×σ
+ * 自适应高波动币（不把正常波动当砸盘）。三案标定（Jimmy/Qmini 对倒拉砸均 ≥5% 不受
+ * 影响；麦麦善意拉盘的 3~5% 轻微回调被滤掉 14→8 次）。
+ */
+const PUMP_DUMP_MIN_PCT = 5;
+const PUMP_DUMP_SIGMA_MULT = 1.5;
 // D3.59（CD184）临近买点段窗口长（秒）：锚窗末端固定 30s（BSC 0.75s 出块≈40 块）。
 // 「开盘密集→临近只剩尘单滴答」形状里尘单不断打破时间静默，idlePct/maxGap 对临近
 // 死盘失明，须段内中位/吞吐单独度量；spanSec ≤本值不出临近段（临近=全窗无对比
@@ -1055,6 +1063,9 @@ function computeDerived(snapshot, famousRoster) {
   // （尘埃判读方向保守）；最大回撤=可靠价序列运行峰回撤（≥2 可靠价才有证据，
   // 单调序列=0 有证据零值）。grade 零新增消费。──
   let buyMedianBnb = null, throughputBnbPerMin = null, maxDrawdownPct = null;
+  // 拉砸次数（zigzag 反转计数 + 波动率自适应噪音阈值；可靠价序列 ≥3 点才有证据，
+  // 无波动 null 不冒充——对倒盘「原地拉砸」形状的振荡度量，观察锚零新增消费）
+  let pumpDumpPumps = null, pumpDumpDumps = null;
   let nearSegTickN = null, nearSegTicksPerMin = null, nearSegBuyMedianBnb = null;
   let nearSegBnbPerMin = null, nearSegMaxGapSec = null, nearSegBuyN = null, nearSegSellN = null;
   // CD394 尾窗键（头注见计算段）：短窗票临近段主锚判读原料
@@ -1117,6 +1128,8 @@ function computeDerived(snapshot, famousRoster) {
       }
       maxDrawdownPct = +(dd * 100).toFixed(1);
     }
+    const pd = countPumpDumps(relPx);
+    if (pd !== null) { pumpDumpPumps = pd.pumps; pumpDumpDumps = pd.dumps; }
     if (spanSec > NEAR_SEG_SEC) {
       const fromDt = dts[dts.length - 1] - NEAR_SEG_SEC;
       let segN = 0, segBuyN = 0, segSellN = 0, segBnbSum = 0;
@@ -1367,8 +1380,9 @@ function computeDerived(snapshot, famousRoster) {
       // **T134 滚动地板（2026-11-11 族一 9/9 案，用户方案三）**：地板原料推广为
       // 锚窗 waveTicksAll 全量最低可靠价（运行期新低同修、sell 低价也算；截窗窗内
       // min ≥ 全局 min=锚只偏高不冒充）——与 FA `_minRelPriceBnb`/BP rel min 三点同源
-      const _constLaunch = resolveLaunchPriceBnb(
-        snapshot.tokenMeta ? snapshot.tokenMeta.platform : null, _quoteTk);
+      const _constLaunch = (snapshot.tokenMeta && snapshot.tokenMeta.launchPriceBnb > 0)
+        ? snapshot.tokenMeta.launchPriceBnb
+        : resolveLaunchPriceBnb(snapshot.tokenMeta ? snapshot.tokenMeta.platform : null, _quoteTk);
       let _minRel = 0;
       for (const t of waveTicksAll) {
         if (!t.outlier && t.priceBnb > 0 && (_minRel === 0 || t.priceBnb < _minRel)) _minRel = t.priceBnb;
@@ -2030,8 +2044,9 @@ function computeDerived(snapshot, famousRoster) {
     for (const t of ticks) {
       if (!t.outlier && t.priceBnb > 0 && (_minRelStage === 0 || t.priceBnb < _minRelStage)) _minRelStage = t.priceBnb;
     }
-    const _constStage = resolveLaunchPriceBnb(
-      snapshot.tokenMeta ? snapshot.tokenMeta.platform : null, null);
+    const _constStage = (snapshot.tokenMeta && snapshot.tokenMeta.launchPriceBnb > 0)
+      ? snapshot.tokenMeta.launchPriceBnb
+      : resolveLaunchPriceBnb(snapshot.tokenMeta ? snapshot.tokenMeta.platform : null, null);
     const _launchStage = _constStage !== null && _constStage > 0
       ? floorLaunchPriceBnb(_constStage, _minRelStage) : null;
     if (_launchStage !== null && _launchStage > 0 && ath !== null && ath > 0) {
@@ -2176,6 +2191,8 @@ function computeDerived(snapshot, famousRoster) {
     // D3.59 全窗金额三锚+临近段七键（act 题④③⑤/⑦判读原料——CD184 临近段尘单
     // 滴答形状：全窗密度/笔均被开盘段与单笔大额拉高，段内中位/吞吐暴露金额死寂）
     buyMedianBnb, throughputBnbPerMin, maxDrawdownPct,
+    // 拉砸次数（zigzag 反转 + 波动率自适应噪音阈值；观察锚零新增消费）
+    pumpDumpPumps, pumpDumpDumps,
     nearSegTickN, nearSegTicksPerMin, nearSegBuyMedianBnb, nearSegBnbPerMin,
     nearSegMaxGapSec, nearSegBuyN, nearSegSellN,
     nearSegBuyBnb, nearSegSellBnb,
@@ -2263,6 +2280,56 @@ function computeDerived(snapshot, famousRoster) {
   };
 }
 
+/**
+ * 拉砸次数（zigzag 反转计数 + 波动率自适应噪音阈值）。
+ * 「拉」= 从确认波谷涨到波峰的幅度 ≥θ；「砸」= 从确认波峰跌到波谷的幅度 ≥θ。
+ * θ = max(minPct/100, sigmaMult×σ)，σ=可靠价序列对数收益标准差——死盘用 minPct
+ * 兜底防单笔抖动，高波动币用 sigmaMult×σ 自适应，不把正常波动当「砸盘」。
+ * 价格点 <3 或对数收益 <2（无波动证据）→ null（轴不适用，不冒充 0）。
+ * @param {number[]} prices 可靠价序列（时间有序、须 >0）
+ * @param {{minPct?:number, sigmaMult?:number}} [opts]
+ * @returns {{pumps:number, dumps:number, total:number}|null}
+ */
+function countPumpDumps(prices, opts = {}) {
+  const minPct = Number.isFinite(opts.minPct) && opts.minPct > 0 ? opts.minPct : PUMP_DUMP_MIN_PCT;
+  const sigmaMult = Number.isFinite(opts.sigmaMult) && opts.sigmaMult > 0 ? opts.sigmaMult : PUMP_DUMP_SIGMA_MULT;
+  if (!Array.isArray(prices) || prices.length < 3) return null;
+  const lr = [];
+  for (let i = 1; i < prices.length; i++) {
+    const a = prices[i - 1];
+    const b = prices[i];
+    if (a > 0 && b > 0) lr.push(Math.log(b / a));
+  }
+  if (lr.length < 2) return null;
+  let mean = 0;
+  for (const v of lr) mean += v;
+  mean /= lr.length;
+  let variance = 0;
+  for (const v of lr) variance += (v - mean) * (v - mean);
+  variance /= lr.length;
+  const sigma = Math.sqrt(variance);
+  const theta = Math.max(minPct / 100, sigmaMult * sigma);
+  if (!(theta > 0) || !Number.isFinite(theta)) return null;
+  let ext = prices[0];
+  let trend = 0; // 0=无方向，+1=上升（追踪波峰），-1=下降（追踪波谷）
+  let pumps = 0;
+  let dumps = 0;
+  for (let i = 1; i < prices.length; i++) {
+    const p = prices[i];
+    if (trend === 0) {
+      if (p >= ext * (1 + theta)) trend = 1;
+      else if (p <= ext * (1 - theta)) trend = -1;
+    } else if (trend === 1) {
+      if (p > ext) ext = p;
+      else if (p <= ext * (1 - theta)) { pumps++; ext = p; trend = -1; }
+    } else {
+      if (p < ext) ext = p;
+      else if (p >= ext * (1 + theta)) { dumps++; ext = p; trend = 1; }
+    }
+  }
+  return { pumps, dumps, total: pumps + dumps };
+}
+
 /** 伪钱包判定（wallet 命中聚合路由地址——未解析 sender 的 GMGN 行回退产物） */
 function isRouterWallet(wallet) {
   return wallet !== null && AGGREGATOR_ROUTER_ADDRS.has(String(wallet).toLowerCase());
@@ -2280,6 +2347,7 @@ module.exports = {
   aggregateWallets,
   walletOf,
   isRouterWallet,
+  countPumpDumps,
   loadFamousRoster,
   EQUAL_AMOUNT_MIN_BNB,
   EQUAL_BAND_PCT,
@@ -2296,6 +2364,8 @@ module.exports = {
   ACTIVITY_BUCKET_SEC,
   ACTIVITY_CV_MIN_BUCKETS,
   ACTIVITY_UNEVEN_CV,
+  PUMP_DUMP_MIN_PCT,
+  PUMP_DUMP_SIGMA_MULT,
   PUMP_STABLE_R2,
   PUMP_STABLE_MIN_POINTS,
   POST_STALL_GAP_SEC,

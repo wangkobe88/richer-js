@@ -1309,6 +1309,9 @@ class CheatCheckService {
           washPairCount: snapshot.derived.washPairCount,
           washPairSellPct: snapshot.derived.washPairSellPct,
           washPairBuyPct: snapshot.derived.washPairBuyPct,
+          // 拉砸次数（zigzag 反转 + 波动率自适应噪音阈值；观察锚零新增消费）
+          pumpDumpPumps: snapshot.derived.pumpDumpPumps,
+          pumpDumpDumps: snapshot.derived.pumpDumpDumps,
           // D3.20 单一钱包持仓集中双锚（观测记录/digest 留痕）
           top1HoldSupplyPct: snapshot.derived.top1HoldSupplyPct,
           top1HoldCircPct: snapshot.derived.top1HoldCircPct,

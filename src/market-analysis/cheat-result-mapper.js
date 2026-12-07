@@ -203,6 +203,9 @@ function buildObservation(answers, anchors = null) {
       washPairCount: _anchorPct(anchors, 'washPairCount'),
       washPairSellPct: _anchorPct(anchors, 'washPairSellPct'),
       washPairBuyPct: _anchorPct(anchors, 'washPairBuyPct'),
+      // 拉砸次数（zigzag 反转计数 + 波动率自适应噪音阈值；整数计数观察锚，无波动→null）
+      pumpDumpPumps: _anchorNum(anchors, 'pumpDumpPumps'),
+      pumpDumpDumps: _anchorNum(anchors, 'pumpDumpDumps'),
       // D3.20 单一钱包持仓集中双锚（占总供应量/占在场流通；supply 缺失→null 不冒充）
       top1HoldSupplyPct: _anchorPct(anchors, 'top1HoldSupplyPct'),
       top1HoldCircPct: _anchorPct(anchors, 'top1HoldCircPct'),
