@@ -262,7 +262,7 @@ console.log('C. 激活范围（wash 同款显式激活臂：policy factorCheckAr
 
 console.log('D. 版本 / 常量 / 快照透传 / 源码口径 / 对锁');
 {
-    check('D1 FP 版本=FP65（T294 起；T293 最后一分钟涌入的买单大多是超小额臂现行）', () => assert.strictEqual(FP.FACTOR_PREBUY_VERSION, 'FP67'));
+    check('D1 FP 版本=FP65（T294 起；T293 最后一分钟涌入的买单大多是超小额臂现行）', () => assert.strictEqual(FP.FACTOR_PREBUY_VERSION, 'FP68'));
     check('D2 臂常量：笔数 5 / 占比 75', () => assert.deepStrictEqual([FP.TINY_BUY_CROWD_MIN_BUYS, FP.TINY_BUY_CROWD_MIN_SHARE_PCT], [5, 75]));
     const fb = FactorBuilder.buildFactorValuesForTimeSeries({ buyCount60s: 13, tinyBuySharePct60s: 84.62 });
     const fbNull = FactorBuilder.buildFactorValuesForTimeSeries({});

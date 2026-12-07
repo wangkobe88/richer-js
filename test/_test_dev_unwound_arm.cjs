@@ -232,7 +232,7 @@ console.log('D. 臂判据真值表 armDevUnwound');
 {
     const arm = FP.armDevUnwound;
     check('D1 常量 7.5；FP 版本 FP67；注册表版本 PT138（本臂落地时 PT137）', () => {
-        assert.strictEqual(FP.DEV_UNWOUND_MIN_SELFBUY_PCT, 7.5); assert.strictEqual(FP.FACTOR_PREBUY_VERSION, 'FP67'); assert.strictEqual(PTR.POINT_TYPE_VERSION, 'PT138');
+        assert.strictEqual(FP.DEV_UNWOUND_MIN_SELFBUY_PCT, 7.5); assert.strictEqual(FP.FACTOR_PREBUY_VERSION, 'FP68'); assert.strictEqual(PTR.POINT_TYPE_VERSION, 'PT138');
     });
     check('D2 自买恰线 7.5 ∧ 持仓 0.001 → hit（>=7.5 ∧ >0）', () => assert.deepStrictEqual(arm({ devSelfBuySupplyPct: 7.5, devHoldSupplyPct: 0.001 }), { hit: true, selfBuyPct: 7.5, holdPct: 0.001 }));
     check('D3 自买 7.49 ∧ 持仓 30 → 不命中（持仓单独不预测）', () => assert.strictEqual(arm({ devSelfBuySupplyPct: 7.49, devHoldSupplyPct: 30 }).hit, false));
@@ -427,7 +427,7 @@ console.log('G. 接线源码锁');
         assert.strictEqual((read('src', 'services', 'FourMemeFactorAggregator.js').match(/info\.createTxHash/g) || []).length, 3, 'FA 的 info.createTxHash 读取恰在 registerToken write-once 块（判空 + 赋值三处），别处不得再读');
         // token-create-meta 行为：八键、txHash 透传、缺键 null
         const m = tokenMetaFromCreatePayload('fourmeme', { symbol: 'S', txHash: '0xtx1', totalSupply: '1e9' }, '2026-12-05T00:00:00Z');
-        assert.deepStrictEqual(Object.keys(m), ['symbol', 'name', 'platform', 'createdAtSec', 'totalSupply', 'creator', 'graduationThresholdBnb', 'createTxHash']);
+        assert.deepStrictEqual(Object.keys(m), ['symbol', 'name', 'platform', 'createdAtSec', 'totalSupply', 'creator', 'graduationThresholdBnb', 'createTxHash', 'launchPriceBnb']);
         assert.strictEqual(m.createTxHash, '0xtx1');
         assert.strictEqual(tokenMetaFromCreatePayload('flap', { symbol: 'S' }, null).createTxHash, null);
     });

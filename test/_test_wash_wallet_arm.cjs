@@ -173,16 +173,17 @@ console.log('C+. T256 参与结构三臂真值表（slope∧ratio 联立 / bundl
             assert.strictEqual(a({ holderTrendSlope: -0.06, holderTrendGrowthRatio: null }).hit, false); // null 缺席
             assert.strictEqual(a({}).hit, false);
         });
-    check('C+2 bundle≥70：恰值过线、69.9 不拦、null fail-open（top2_extreme FP57 退役不再断言）',
+    check('C+2 bundle≥70：恰值过线、69.9 不拦、null fail-open（top2_extreme FP57 退役不再断言；T311 起带流通量门槛 lifetimeBuyVolumeBnb）',
         () => {
-            assert.strictEqual(FP.armBundleExtreme({ bundleClusterHoldCircPct: 70 }).hit, true);
-            assert.strictEqual(FP.armBundleExtreme({ bundleClusterHoldCircPct: 69.9 }).hit, false);
+            assert.strictEqual(FP.armBundleExtreme({ bundleClusterHoldCircPct: 70, lifetimeBuyVolumeBnb: 50 }).hit, true);
+            assert.strictEqual(FP.armBundleExtreme({ bundleClusterHoldCircPct: 69.9, lifetimeBuyVolumeBnb: 50 }).hit, false);
             assert.strictEqual(FP.armBundleExtreme({}).hit, false);
+            assert.strictEqual(FP.armBundleExtreme({ bundleClusterHoldCircPct: 70, lifetimeBuyVolumeBnb: 1.35 }).hit, false); // T311 薄票不拦
             assert.strictEqual(FP.armTop2Extreme, undefined, 'armTop2Extreme 已整链删除');
         });
     check('C+3 全链：命中进 arms（' + "'all' 类型照拦" + '）；armed（steady 激活集含两码）命中拦',
         () => {
-            const FIX = { holderTrendSlope: -0.06, holderTrendGrowthRatio: -30, bundleClusterHoldCircPct: 75, top2HolderCircPct: 80 };
+            const FIX = { holderTrendSlope: -0.06, holderTrendGrowthRatio: -30, bundleClusterHoldCircPct: 75, top2HolderCircPct: 80, lifetimeBuyVolumeBnb: 50 };
             const base = () => ({ ticks: [{ dt: 400 }], wallets: [{ maxBuyBnb: 0.2994 }], buyDerived: { activity: { nearTail10BuyN: 3 } }, cheatDerived: {} });
             const r1 = FP.evaluateFactorPreBuy(base(), { trendFactors: FIX });
             assert.deepStrictEqual([r1.pass, r1.arms], [false, ['holder_trend_loss', 'bundle_extreme']]);
@@ -200,7 +201,7 @@ console.log('C+. T256 参与结构三臂真值表（slope∧ratio 联立 / bundl
 
 console.log('D. 版本 / 探针 / 快照透传 / 源码口径');
 {
-    check('D1 FP 版本=FP62（FP52 wash 线 → FP58 T267 老票临买复热 → FP59 T280e 买前涌入 → FP60 T283 买点下跌腿 → FP61 T286 差集×激活同类型修复 → FP62 T289 买点是上涨腿的最后一跳 → FP63 T292 上涨腿不足 30 秒 + 上涨腿起点过高 → FP64 T293 最后一分钟涌入的买单大多是超小额）', () => assert.strictEqual(FP.FACTOR_PREBUY_VERSION, 'FP67'));
+    check('D1 FP 版本=FP62（FP52 wash 线 → FP58 T267 老票临买复热 → FP59 T280e 买前涌入 → FP60 T283 买点下跌腿 → FP61 T286 差集×激活同类型修复 → FP62 T289 买点是上涨腿的最后一跳 → FP63 T292 上涨腿不足 30 秒 + 上涨腿起点过高 → FP64 T293 最后一分钟涌入的买单大多是超小额）', () => assert.strictEqual(FP.FACTOR_PREBUY_VERSION, 'FP68'));
     check('D2 getFactorKeys 探针含两键（条件三防线自动认得）', () => {
         const fa = newFA();
         const keys = fa.getFactorKeys();

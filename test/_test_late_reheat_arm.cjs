@@ -122,7 +122,7 @@ console.log('C. 激活范围（wash 同款显式激活臂：allow 才拦）');
 
 console.log('D. 版本 / 常量 / 快照透传 / 源码口径');
 {
-    check('D1 FP 版本=FP58（T267 老票临买复热现行）', () => assert.strictEqual(FP.FACTOR_PREBUY_VERSION, 'FP67'));
+    check('D1 FP 版本=FP58（T267 老票临买复热现行）', () => assert.strictEqual(FP.FACTOR_PREBUY_VERSION, 'FP68'));
     check('D2 常量线值：age=300 / act30=0.3',
         () => assert.deepStrictEqual([FP.LATE_REHEAT_MIN_AGE_SEC, FP.LATE_REHEAT_MIN_ACT30_BNB], [300, 0.3]));
     const fb = FactorBuilder.buildFactorValuesForTimeSeries({ tokenAgeSec: 395.2, actTotalBnb30s: 0.8055 });

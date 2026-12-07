@@ -564,10 +564,10 @@ function testF() {
         && bound.filter((l) => POINT_TYPES.some((t) => t.id === l.pointType && t.active === false)).map((l) => l.pointType).join(',') === 'famous_participation_pit,stall_reignition_reentry');
     {
         const p21 = legs.find((l) => l.priority === 21);
-        check('F2b T279 回补腿 P21 形状：priority 21 / buyPhase repeat / maxExecutions 1 / cards 4 / signalGate(maxTriggers 1·fpRetry 0) / 票龄子句双边（tokenAgeSec >= 15 AND tokenAgeSec <= 1200）',
+        check('F2b T279 回补腿 P21 形状：priority 21 / buyPhase repeat / maxExecutions 1 / cards 4 / signalGate(maxTriggers 1·fpRetry 0) / 票龄子句双边+小盘子豁免（tokenAgeSec >= 15 AND (tokenAgeSec <= 1200 OR lifetimeTradeVolumeBnb <= 10)，T310）',
             p21.priority === 21 && p21.buyPhase === 'repeat' && p21.maxExecutions === 1 && p21.cards === 4
             && p21.signalGate.maxTriggers === 1 && p21.signalGate.fpRetry === 0
-            && /\btokenAgeSec >= 15 AND tokenAgeSec <= 1200\b/.test(p21.condition)
+            && /tokenAgeSec >= 15 AND \(tokenAgeSec <= 1200 OR lifetimeTradeVolumeBnb <= 10\)/.test(p21.condition)
             && legs.filter((l) => l.buyPhase === 'first').every((l) => l.priority <= 20));
     }
     const mods = PACK_DEFINITION.modules;

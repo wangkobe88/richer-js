@@ -5883,3 +5883,13 @@ N 块内价格有变动的买点只占 17.5%（1 块）~53.8%（10 块），变�
 *改动（零代码）*：`scripts/deploy-trading-strategy.cjs` 三条回补腿 condition 末尾 `tokenAgeSec <= 1200` → `(tokenAgeSec <= 1200 OR lifetimeTradeVolumeBnb <= 10)` + description 追加 T310 + ENTRY_DESC 追加。preFilter 影响：OR 臂含非 age 比较 → `extractBuyRangeFromCondition` 该 OR 返回 null，age 区间上界变 ∞（下界 15s 保留，红线 14 满足——只放宽不拉低下界）。
 
 *验证*：部署脚本 dry-run validatePack 通过；对拍待跑（v104 vs v105 三窗，观察新增回补票）。
+
+## T311 集中度/静默卸货族流通量门槛（2026-12-07 用户裁定「流通量小但是持仓集中，这并非是坏事」；FP67 → FP68，纯因子门代码改动零策略包）
+
+*案源*：P0 对比回测 e539b9db 票 0x813b9c936c55f080500f4107d74a632679667777——统一门层被 `bundle_extreme`（bundleClusterHoldCircPct 84.8% ≥ 70）与 `holder_quiet_unload`（top5 60s 卖 0.2703 B ∈[0.1,0.3) ∧ ath<80）双拦。但这是**庄扫筹后拉盘**：一生买入仅 1.35 B / 流通 ~0.75 B / 4 个 holder（极薄票）——08:07:02 同块 4 钱包各 0.2229 B（=0.89 B 捆绑）→ trim 0.27 B（≈流通 36%，实为庄 trim 三成非抽血）→ 继续加仓 → 最后 **12.5×**。fire 时刻 `bundleClusterSize=0`（近窗无活跃捆绑簇）——84.8% 是「全史最大块买家当前持仓 ÷ 流通」在小分母上的比例饱和，非团伙坐庄。
+
+*裁定与理由*：「流通量小但是持仓集中」是薄票的天然形状（谁买谁就是高占比），不是「庄坐庄待砸」的证据；薄票 top5 大比例出货是跟进的散户离场，非庄家抽血。故给两条集中度/静默卸货臂加**流通量门槛**：`lifetimeBuyVolumeBnb >= 10`（一生累计买入 BNB，fire 因子表透传零取数）才拦。与 T310 的「小盘子豁免」（`lifetimeTradeVolumeBnb <= 10`）是同一「10 B 小盘」量级线、方向相反（本臂=小盘不拦；T310=小盘豁免回补）。
+
+*改动（`factor-pre-buy-check.js`）*：新纯函数 `concentrationMeaningful(factors)`（lifetimeBuyVolumeBnb ≥ CONCENTRATION_MIN_LIFETIME_BUY_BNB=10；null/非数 fail-open 不拦）；`armBundleExtreme` 与 `armHolderQuietUnload` 各加该门槛（后者加第二参 `factors`，调用点透传 `opts.trendFactors`）；两门行 value/line 加「流通买」展示。`FACTOR_PREBUY_VERSION` FP67 → FP68。**线值 10=初始值待校准**（须 182 扫「薄票误杀面 vs T256/T194 保护面」后定线）。
+
+*验证*：单测 `_test_factor_prebuy_check.cjs` 366 通过（Y10 流通量边界 + Y+ bundle_extreme 事故现场反证：84.8%/1.35B 不拦、9.99 不拦、10 拦、null fail-open）；相关 arm 单测全绿（gate_layer 131 / fp_arm_add_mix 59 / wash_wallet_arm 24 / tiny_buy_crowd 38 / dust_padded_crowd 40 / smart_money_trend_climb 31 / bundle_cluster_factors 92）；版本钉 FP67→FP68 同步 14 处。

@@ -250,10 +250,10 @@ console.log('A. FP 纯函数层：全臂恒算 + 门行三元组');
   const withBomb = (cd) => ({ ticks: [{ dt: 400 }], wallets: [{ maxBuyBnb: 0.2994 }], buyDerived: bombBd, cheatDerived: cd });
   // 原链可达（无前臂命中）：判定抛错上抛=旧链同向（service catch → error → fail-open）
   let threw = null;
-  try { FP.evaluateFactorPreBuy(withBomb({})); } catch (e) { threw = e.message; }
+  try { FP.evaluateFactorPreBuy(withBomb({}), { trendFactors: { lifetimeBuyVolumeBnb: 50 } }); } catch (e) { threw = e.message; }
   check('A3a 原链可达的判定抛错 → 上抛（与旧链同向）', threw, 'boom');
   // 原链不可达（cd400 已认领）：后续判定抛错吞掉按未命中，决策=cd400 不变
-  const rq = FP.evaluateFactorPreBuy(withBomb({ nearDumpQualBlocks: 1, nearDumpMinAbsorbBnb: 0.01 }));
+  const rq = FP.evaluateFactorPreBuy(withBomb({ nearDumpQualBlocks: 1, nearDumpMinAbsorbBnb: 0.01 }), { trendFactors: { lifetimeBuyVolumeBnb: 50 } });
   check('A3b 前臂已认领时后续判定抛错 → 吞（按未命中），决策不变', [rq.pass, rq.reason, row(rq, 'holder_quiet_unload').hit], [false, 'cd400_dump_no_absorption', false]);
 
   // ── A4 上涨趋势值门 ──
