@@ -5882,7 +5882,7 @@ N 块内价格有变动的买点只占 17.5%（1 块）~53.8%（10 块），变�
 
 *改动（零代码）*：`scripts/deploy-trading-strategy.cjs` 三条回补腿 condition 末尾 `tokenAgeSec <= 1200` → `(tokenAgeSec <= 1200 OR lifetimeTradeVolumeBnb <= 10)` + description 追加 T310 + ENTRY_DESC 追加。preFilter 影响：OR 臂含非 age 比较 → `extractBuyRangeFromCondition` 该 OR 返回 null，age 区间上界变 ∞（下界 15s 保留，红线 14 满足——只放宽不拉低下界）。
 
-*验证*：部署脚本 dry-run validatePack 通过；对拍待跑（v104 vs v105 三窗，观察新增回补票）。
+*验证*：部署脚本 dry-run validatePack 通过；w1003 单窗对拍（v102 基线 `73aa4d3b` vs v105 新实验 `2323b170`）：回补腿新增 4 回合（태강 −0.012 / 哭泣奶龙 +0.018 / 치즈볼 +0.043 / 牛屁 +0.074）净 +0.12 B（3 正 1 微负，其中哭泣奶龙/牛屁=标定预测的冷寂坑）；整体 −1.0584 B 逐票归因=发行价 P₀ 锚重构（`51e2a01b` 等，`b7aa77a4→6284ea15` 引擎改动）致下雨了/锦宝 等首回合 `currentVsLaunchPct` 判定翻转，**与 T310 无关**（回补腿改动纯策略包、零引擎代码，且不依赖发行价锚）。用户裁定「直接落定，不用再做同一代码 v104 vs v105 对拍」。**已部署 182（v104 → v105）**。
 
 ## T311 集中度/静默卸货族流通量门槛（2026-12-07 用户裁定「流通量小但是持仓集中，这并非是坏事」；FP67 → FP68，纯因子门代码改动零策略包）
 
