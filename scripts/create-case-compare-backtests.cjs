@@ -30,6 +30,7 @@ async function main() {
     cfg.backtest = {
       caseCollectionId: COLLECTION,
       initialBalance: 100,
+      signalGateReal: true, // ⚠ 必须：trading-standard-v1 的 22 买腿全 signalGate，缺省 false=回测恒拒 → 0 信号
       ...(ignore ? { ignoreLaunchPriceBnb: true } : {}),
     };
 
