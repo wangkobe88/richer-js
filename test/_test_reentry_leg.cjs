@@ -39,7 +39,7 @@ const TYPE_COND = 'boughtByPointType IS NOT NULL AND quietSpanMs >= 60000 AND qu
     + 'AND anchor15sMaxBuyBnb >= 0.05 AND anchorTickIsBuy == 1';
 const LEG_COND = 'boughtByPointType IS NOT NULL AND quietSpanMs >= 60000 AND quietSurgeSec <= 30 AND anchorTickIsBuy == 1 '
     + 'AND anchor15sMaxBuyBnb >= 0.09 AND currentVsLaunchPct <= 50 AND athVsFloorPct <= 120 AND max10sDropPct <= 30 '
-    + 'AND tokenAgeSec >= 15 AND tokenAgeSec <= 1200';
+    + 'AND tokenAgeSec >= 15 AND (tokenAgeSec <= 1200 OR lifetimeTradeVolumeBnb <= 10)';
 const POLICY = { factorCheckArms: 'skip', actFront: 'pass', cheatCheck: 'skip', buyPoint: 'stuffingOnly' };
 const fa = new FourMemeFactorAggregator({}, { info() {}, warn() {}, error() {} });
 const FA_KEYS = fa.getFactorKeys();
@@ -141,7 +141,7 @@ console.log('C. 主包 P21 腿形状');
         const clauses = new Set(p21.condition.split(' AND '));
         for (const c of ['boughtByPointType IS NOT NULL', 'quietSpanMs >= 60000', 'quietSurgeSec <= 30', 'anchorTickIsBuy == 1']) assert.ok(clauses.has(c), `腿条件缺子句 ${c}`);
         assert.ok(clauses.has('anchor15sMaxBuyBnb >= 0.09'));
-        for (const c of ['currentVsLaunchPct <= 50', 'athVsFloorPct <= 120', 'max10sDropPct <= 30', 'tokenAgeSec >= 15', 'tokenAgeSec <= 1200']) assert.ok(clauses.has(c), `腿条件缺门 ${c}`);
+        for (const c of ['currentVsLaunchPct <= 50', 'athVsFloorPct <= 120', 'max10sDropPct <= 30', 'tokenAgeSec >= 15', '(tokenAgeSec <= 1200 OR lifetimeTradeVolumeBnb <= 10)']) assert.ok(clauses.has(c), `腿条件缺门 ${c}`);
     });
 }
 
@@ -166,15 +166,15 @@ console.log('D. ★FA preFilter 区间并集不变（事故现场反证）');
     check('D1 注册表缺省配置：含 P21 与不含 P21 的并集逐点相同（-600~3000 分钟，步长 0.01 分钟=0.6 秒）', () => {
         assert.strictEqual(countDiff(rangesOf(legs), rangesOf(firstDefault)), 0);
     });
-    check('D2 P21 的 age 区间 = [0.25, 20] 分钟（下界 15 秒，对回补逻辑是空条件：回补最早也要首回合清仓后再安静 60s）', () => {
-        assert.deepStrictEqual(CE.extractBuyRangeFromCondition(P21.condition), { minAgeMinutes: 0.25, maxAgeMinutes: 20 });
+    check('D2 P21 的 age 区间 = 下界 0.25 分钟、无上界（下界 15 秒；T310 起票龄上界换成小盘子豁免臂 → OR 含非 age 比较、上界变 ∞）', () => {
+        assert.deepStrictEqual(CE.extractBuyRangeFromCondition(P21.condition), { minAgeMinutes: 0.25 });
     });
     check('D2b ★关掉做市类型的实验配置：并集同样逐点不变——15 秒下界不改变任何票「出生多少秒才进评估」', () => {
         assert.strictEqual(countDiff(rangesOf(firstNoMM.concat([P21])), rangesOf(firstNoMM)), 0);
         assert.strictEqual(inAny(rangesOf(firstNoMM.concat([P21])), 0.12), false, '出生 7.2 秒仍不进评估');
     });
     check('D3 ★事故现场反证之一：③ 票龄子句写成只有上界 `tokenAgeSec <= 1200` → 并集下界被拉到 -∞（w1019 对拍 8e40fc8c：preFilterSkipped 45099 → 0，2 张票首回合改变）', () => {
-        const bad = LEG_COND.replace('tokenAgeSec >= 15 AND tokenAgeSec <= 1200', 'tokenAgeSec <= 1200');
+        const bad = LEG_COND.replace('tokenAgeSec >= 15 AND (tokenAgeSec <= 1200 OR lifetimeTradeVolumeBnb <= 10)', 'tokenAgeSec <= 1200');
         assert.notStrictEqual(bad, LEG_COND);
         const badRange = CE.extractBuyRangeFromCondition(bad);
         assert.strictEqual(badRange.minAgeMinutes, undefined, '只有上界的子句不贡献下界 → setPreFilter 填 -Infinity');
@@ -184,7 +184,7 @@ console.log('D. ★FA preFilter 区间并集不变（事故现场反证）');
     });
     check('D3b ★事故现场反证之二（真实现场）：下界写 3 秒在关掉做市类型的实验里仍把并集下界从 15 秒拉到 3 秒（w1019 对拍 46001fa2：preFilterSkipped 45099 → 25624，同样 2 张票首回合改变——首版「修法」只按注册表缺省配置校准）', () => {
         const badRange = CE.extractBuyRangeFromCondition(LEG_COND.replace('tokenAgeSec >= 15 AND', 'tokenAgeSec >= 3 AND'));
-        assert.deepStrictEqual(badRange, { minAgeMinutes: 0.05, maxAgeMinutes: 20 });
+        assert.deepStrictEqual(badRange, { minAgeMinutes: 0.05 });
         assert.strictEqual(inAny(rangesOf(firstNoMM), 0.12), false, '关掉做市的配置里出生 7.2 秒不进评估（下界 15 秒）');
         assert.strictEqual(inAny(rangesOf(firstNoMM).concat([badRange]), 0.12), true, '下界 3 秒的回补腿让出生 7.2 秒进评估');
         assert.strictEqual(inAny(rangesOf(firstNoMM).concat([CE.extractBuyRangeFromCondition(P21.condition)]), 0.12), false, '落地写法（下界 15 秒）不改变');

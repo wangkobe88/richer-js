@@ -231,7 +231,7 @@ console.log('E. 主包 P22/P23 腿形状锁');
                 }
                 assert.ok(clauses.has('rebought IS NULL'), `腿 ${l.priority} 缺 rebought 去重门`);
                 for (const c of ['max10sDropPct <= 30']) assert.ok(clauses.has(c), `腿 ${l.priority} 缺门 ${c}`);
-                assert.ok(/\btokenAgeSec >= 15 AND tokenAgeSec <= 1200\b/.test(l.condition), `腿 ${l.priority} 票龄子句须双边`);
+                assert.ok(l.condition.includes('tokenAgeSec >= 15 AND (tokenAgeSec <= 1200 OR lifetimeTradeVolumeBnb <= 10)'), `腿 ${l.priority} 票龄子句须 15s 下界 + 小盘子豁免臂`);
                 // 纠错式：两臂均无 athVsFloorPct 门（用户「慢金狗被未大火门挡了」）
                 assert.ok(!l.condition.includes('athVsFloorPct'), `腿 ${l.priority} 不应含 athVs 门`);
             }
@@ -260,10 +260,10 @@ console.log('F. ★FA preFilter 区间并集不变');
     const rangesOf = (ls) => ls.map((l) => CE.extractBuyRangeFromCondition(l.condition)).filter(Boolean);
     const inAny = (rs, ageMin) => rs.some((r) => !(ageMin < (r.minAgeMinutes ?? -Infinity)) && !(ageMin > (r.maxAgeMinutes ?? Infinity)));
     const countDiff = (ra, rb) => { let d = 0; for (let x = -600; x <= 3000; x += 0.01) if (inAny(ra, x) !== inAny(rb, x)) d++; return d; };
-    check('F1 三条回补腿（P21/P22/P23）的 age 区间都=[0.25,20] 分钟（下界 15s）',
+    check('F1 三条回补腿（P21/P22/P23）的 age 区间都=下界 0.25 分钟、无上界（下界 15s；T310 起小盘子豁免臂让上界变 ∞）',
         () => {
             assert.strictEqual(reentry.length, 3);
-            for (const l of reentry) assert.deepStrictEqual(CE.extractBuyRangeFromCondition(l.condition), { minAgeMinutes: 0.25, maxAgeMinutes: 20 });
+            for (const l of reentry) assert.deepStrictEqual(CE.extractBuyRangeFromCondition(l.condition), { minAgeMinutes: 0.25 });
         });
     check('F2 含回补腿与只首买腿的并集逐点相同（回补 age 区间在首买并集内）',
         () => assert.strictEqual(countDiff(rangesOf(legs), rangesOf(first)), 0));
