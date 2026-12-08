@@ -77,6 +77,10 @@ const VARIANT_ATOMS = {
   V_CUR_NO_DENSITY: ['age3', 'actOrCheap', 'tps', 'gap16', 'firstBlk', 'blkCntGe8', 'span', 'bundle2', 'lbc', 'cvGe80', 'cvLe600', 'tradesLe80', 'blkCntLe20', 'famBuy', 'famHold', 'famOrCheap', 'top1', 'top2', 'dev'],
   V_ID2_BAND_SHAPE_WIN: ['age3', 'actGe2.5', 'tps', 'gap16', 'bundle2', 'lbc', 'cvGe80', 'cvLe600', 'blkCntGe8', 'span', 'tradesLe80', 'blkCntLe20'],
   V_PT126_ONLY_DENSITY2: ['age3', 'actGe2.5', 'tps', 'gap16', 'bundle2'],
+  // T313 续 B 臂：A2（识别层换口径）+ 逐条加回旧买点子句（按块重放=与引擎触发同语义，用来预估触发面）
+  V_B1_FIRSTBLK: ['age3', 'actGe2.5', 'tps', 'gap16', 'bundle2', 'firstBlk', 'lbc', 'cvGe80', 'cvLe600', 'blkCntGe8', 'span'],
+  V_TOP12: ['age3', 'actGe2.5', 'tps', 'gap16', 'bundle2', 'top1', 'top2', 'lbc', 'cvGe80', 'cvLe600', 'blkCntGe8', 'span'],
+  V_B1_TOP12: ['age3', 'actGe2.5', 'tps', 'gap16', 'bundle2', 'firstBlk', 'top1', 'top2', 'lbc', 'cvGe80', 'cvLe600', 'blkCntGe8', 'span'],
 };
 const EVAL_VERSIONS = [...VERSION_ORDER.filter((v) => v !== 'PT69'), ...Object.keys(VARIANT_ATOMS)];
 const EXTRA_ATOMS = [

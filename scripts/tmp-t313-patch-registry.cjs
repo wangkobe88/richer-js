@@ -32,10 +32,27 @@ const VARIANTS = {
     + 'AND launchBundleClusterSharePct <= 40 '
     + 'AND currentVsLaunchPct >= 80 AND currentVsLaunchPct <= 600 '
     + 'AND tradedBlkCount >= 8 AND minMaxBlockSpan >= 8',
+  // B1：A2 加回首块占比 <0.25（2026-12-08 用户「那就一步步走吧，先加回首块占比 <0.25」）
+  b1: 'tokenAgeSec >= 3 AND actTotalBnb >= 2.5 '
+    + 'AND tradesPerSecSinceLaunch >= 1.5 AND blockGapLe1Pct16 >= 85 '
+    + 'AND bundle2WalletBnbSharePct >= 60 '
+    + 'AND firstBlockBuyShare < 0.25 '
+    + 'AND launchBundleClusterSharePct <= 40 '
+    + 'AND currentVsLaunchPct >= 80 AND currentVsLaunchPct <= 600 '
+    + 'AND tradedBlkCount >= 8 AND minMaxBlockSpan >= 8',
+  // B3：B1 再加集中度 top1/top2（候选，未跑；用户点名才用）
+  b3: 'tokenAgeSec >= 3 AND actTotalBnb >= 2.5 '
+    + 'AND tradesPerSecSinceLaunch >= 1.5 AND blockGapLe1Pct16 >= 85 '
+    + 'AND bundle2WalletBnbSharePct >= 60 '
+    + 'AND firstBlockBuyShare < 0.25 '
+    + 'AND launchBundleClusterSharePct <= 40 '
+    + 'AND currentVsLaunchPct >= 80 AND currentVsLaunchPct <= 600 '
+    + 'AND tradedBlkCount >= 8 AND minMaxBlockSpan >= 8 '
+    + 'AND top1HolderSupplyPct <= 15 AND top2HolderCircPct <= 40',
 };
 
 const name = process.argv[2];
-if (!VARIANTS[name]) { console.error('用法：node scripts/tmp-t313-patch-registry.cjs <a0|a2>'); process.exit(1); }
+if (!VARIANTS[name]) { console.error('用法：node scripts/tmp-t313-patch-registry.cjs <a0|a2|b1|b3>'); process.exit(1); }
 const text = VARIANTS[name];
 
 let s = fs.readFileSync(FILE, 'utf8');
@@ -57,5 +74,7 @@ if (mm.condition !== text) throw new Error('回读判据 ≠ 变体全文');
 if (mm.condition.includes('bundleBlockDensityPct')) throw new Error('判据仍含 bundleBlockDensityPct');
 if (name === 'a2' && /firstBlockBuyShare|sinceLaunchTrades|famous|top1Holder|top2Holder|devSelfBuy/.test(mm.condition)) throw new Error('a2 不应含买点过滤子句');
 if (name === 'a0' && !/firstBlockBuyShare < 0.25/.test(mm.condition)) throw new Error('a0 应保留首块占比子句');
+if (name === 'b1' && (!/firstBlockBuyShare < 0.25/.test(mm.condition) || /sinceLaunchTrades|famous|top1Holder|top2Holder|devSelfBuy|actTotalBnb >= 3.75/.test(mm.condition))) throw new Error('b1 应只比 a2 多首块占比子句');
+if (name === 'b3' && (!/firstBlockBuyShare < 0.25/.test(mm.condition) || !/top1HolderSupplyPct <= 15 AND top2HolderCircPct <= 40/.test(mm.condition) || /sinceLaunchTrades|famous|devSelfBuy|actTotalBnb >= 3.75/.test(mm.condition))) throw new Error('b3 应只比 b1 多集中度子句');
 console.log(`PATCH_OK variant=${name} POINT_TYPE_VERSION=${reg.POINT_TYPE_VERSION} active=${mm.active}`);
 console.log(`PATCH_COND=${mm.condition}`);
