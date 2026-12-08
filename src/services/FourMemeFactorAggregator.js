@@ -1644,6 +1644,13 @@ class FourMemeFactorAggregator extends EventEmitter {
             if (state._firstBuyAt === null) state._firstBuyAt = ts;
             if (ts - state._firstBuyAt < this._fp.firstBlockWindowMs) state._firstBlockBuyBnb += bnbAmount;
         }
+        // T313 续三 首块买入占总供应量 % 原料（2026-12-08 用户「拒绝第一个块买太多，能不能用供应量占比？」）：
+        //   只在首个成交块（state.firstBlockNumber）的买入 tick 上累计 token 量——首块闭合即永久锁死、
+        //   绝不随时间稀释（不会像 firstBlockBuyShare 那样写成触发条件后把买点推迟）。写点在价格段、
+        //   不依赖 sender 真值 → 直推与两阶段喂食（deferWallet）每 tick 恰计一次且零回查延迟。
+        if (isBuy && blockNumber !== null && blockNumber === state.firstBlockNumber) {
+            state._firstBlockBuyTokens += Number(tokenAmount) || 0;
+        }
         if (tick.trader_address) {
             state.uniqueTraders.add(tick.trader_address);
             // uniqueTraders 是 classifier metrics 契约字段（与离线 classifyToken/
@@ -3253,6 +3260,7 @@ class FourMemeFactorAggregator extends EventEmitter {
 
             firstTickAt: null,
             firstBlockNumber: null, // 首 tick 所在块（bigHolder early 判定基准 s0，write-once）
+            _firstBlockBuyTokens: 0, // T313 续三 首个成交块（firstBlockNumber）内买入 token 量累计（firstBlockBuySupplyPct 分子；首块闭合即锁定）
             lastTickAt: null,
             _maxTickGapSec: null, // T280c 全史最长 tick 静默秒（单调锁存；首笔前 null）
             _entryBundleBuyClusters: 0, // T280g 入场后捆绑买入拉盘簇计数（单调；判据 ≥2 触发卖腿）
@@ -7196,6 +7204,11 @@ class FourMemeFactorAggregator extends EventEmitter {
                 && (now - state._firstBuyAt) >= this._fp.firstBlockWindowMs
                 && state.totalBuyBnb > 0)
                 ? state._firstBlockBuyBnb / state.totalBuyBnb
+                : null,
+            // T313 续三 首块买入占总供应量 %（首个成交块内买入 token 量 ÷ totalSupply × 100；
+            // 首块闭合即锁定、永不随时间稀释；totalSupply 缺失或未见带块号 tick → null）
+            firstBlockBuySupplyPct: (state.totalSupply > 0 && state.firstBlockNumber !== null)
+                ? parseFloat((state._firstBlockBuyTokens / state.totalSupply * 100).toFixed(4))
                 : null,
 
             // R 组：RSI 存留键（已闭合桶=因果；warmup null fail-closed）

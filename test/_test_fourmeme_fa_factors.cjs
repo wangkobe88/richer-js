@@ -866,6 +866,9 @@ function scenarioFactorKeys(FA, baselineKeys) {
         // T304 dev 筹码两键（2026-12-05 用户裁定「两处都落」：创建交易内 dev 自买 ÷ 总量〔单调累计〕/
         // dev 钱包集合当前正净持仓 ÷ 总量〔随卖出下降〕）——详见 _test_dev_unwound_arm.cjs
         'devSelfBuySupplyPct', 'devHoldSupplyPct',
+        // T313 续三 首块买入占总供应量 %（首个成交块内买入 token 量 ÷ totalSupply × 100；首块闭合即锁定）
+        // ——详见 _test_first_block_buy_supply_pct.cjs
+        'firstBlockBuySupplyPct',
     ];
     const added = [...keys].filter(k => !baselineKeys.has(k));
     // T71（2026-10-26）防复活反证：earlyTrades* 出生锚 90s 冻结窗十键整族已删
