@@ -5,8 +5,16 @@
  *
  * 前置：本地 web 实例已在跑（严禁在远程服务器起 web）。只读 GET，零落库。
  * 用法：node scripts/tmp-signals-trade-focus-smoke.cjs [baseUrl=http://localhost:3010] [expId] [tokenAddress]
- *       缺省实验/代币=2026-11-28 用户案源（回测 bt-v340：14 信号跨 10h、成交 69s；回测 executed_at=墙钟）
  *       期望值一律按接口数据现算（成交锚=已执行信号时刻 ∪ 成交记录 created_at），不写死。
+ *       缺省实验/代币=2026-12-08 换到金狗集合回测 a890427c 的哈基仙人 0xe469fbad…（买 2/卖 2、单页覆盖成交
+ *       窗口；原 11-28 案源 bt-v340 8b7850d5 已在 12-06 清理中删除，旧缺省跑不动）。
+ *       ⚠选票前提（K1~K5 无桩段）：①单页 ticks 覆盖「末成交锚 + 最大测试秒数」——不覆盖则每次改秒数都要真补拉，
+ *       固定 sleep 读到上一步的状态（领头羊那种成交窗口跨出单页的票不适用）；②信号跨度明显大于成交跨度
+ *       （K2「成交段不再被撑扁」的前提）。600s 窗口末 tick 之后 5min 缓冲带内有成交时气泡轴会被成交散点
+ *       撑宽（_buildTradeAnnotations 存量语义），K5 的轴断言按 X600 现算。
+ *       2026-12-08「展示窗口区间补拉」（信号页默认/N 秒窗口在基数未覆盖时自动按窗口时间范围补拉，
+ *       test/_test_signals_window_ticks.cjs）起：截断基数下**非聚焦**的默认窗口也会补拉——本脚本 K6/K7b 里
+ *       「补拉请求」的断言一律按 from/to 认领聚焦窗口那次，默认窗口那次另行断言；K8 的预期报错豁免两条文案。
  * 覆盖：K1 初始态（回测票成交▲▼ 在场=created_at 修复）/ K2 开关→窗口·四图钉轴·窗内标注·状态条·
  *       排版不折行 / K3 前后秒数（含非法值回 60）/ K4 关闭回到原窗口 / K5 与「应用/重置/加载全量」互斥 /
  *       K6 基数截断→按窗口 from/to 自动补拉 + 接口忽略时间范围=显式报错不画假数据 /
@@ -19,8 +27,8 @@ const fs = require('fs');
 const CHROME = '/Applications/Google Chrome.app/Contents/MacOS/Google Chrome';
 const PORT = 9333 + Math.floor(Math.random() * 400);
 const BASE = process.argv[2] || 'http://localhost:3010';
-const EXP = process.argv[3] || '8b7850d5-bcd6-49be-89ef-c97c7672c801';
-const TOK = (process.argv[4] || '0xb28547c77bc4c4a3e5a631fd0e7eb500eb6e7777').toLowerCase();
+const EXP = process.argv[3] || 'a890427c-93bc-4e00-bdb3-217229427be7';
+const TOK = (process.argv[4] || '0xe469fbad03e211e04a81d9a856e6bf72440e7777').toLowerCase();
 const VIEW = { width: 1440, height: 1000 };
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 const log = (...a) => console.log(...a);
@@ -75,8 +83,15 @@ const iso = (ms) => new Date(ms).toISOString();
   // 图上 tick 气泡点总数（主买/卖 + famous/聪明钱/机器 标记，互斥分区）：窗口内足额 ticks（与页面 MIN_BNB=0.005 同口径）
   const ptsIn = (arr, padSec) => { const [a, b] = expWin(padSec).map(Date.parse); return arr.filter((t) => { const ms = Date.parse(t.block_time); return ms >= a && ms <= b && (parseFloat(t.bnb_amount) || 0) >= 0.005 && (parseFloat(t.price_usd) || 0) > 0; }).length; };
   const tickPts = (st) => Object.entries(st.legend).filter(([k]) => !k.startsWith('成交')).reduce((n, [, v]) => n + v, 0);
+  // 任意 [fromIso, toIso] 内的足额 ticks 数（默认窗口=首末信号±5min 用；门槛与 ptsIn 相同）
+  const ptsWithin = (arr, fromIso, toIso) => { const a = Date.parse(fromIso), b = Date.parse(toIso); return arr.filter((t) => { const ms = Date.parse(t.block_time); return ms >= a && ms <= b && (parseFloat(t.bnb_amount) || 0) >= 0.005 && (parseFloat(t.price_usd) || 0) > 0; }).length; };
+  const DEF_PAGES = Math.ceil(ptsWithin(ticksA, FULL_WIN[0], FULL_WIN[1]) / 1000); // 默认窗口补拉页数（接口现算）
   const firstTick = Math.min(...tickMs);
   const in600 = tickMs.filter((ms) => ms <= firstTick + 600 * 1000);
+  // 600s 窗口气泡图 X 轴右端=窗内末 tick；成交▲▼散点落在其后 5min 缓冲带内会撑轴（_buildTradeAnnotations 存量语义）
+  const in600End = Math.max(...in600);
+  const padTradeEnd = tradesA.map(tradeMs).filter((t) => t > in600End && t <= in600End + 5 * 60 * 1000);
+  const X600 = [iso(Math.min(...in600)), iso(padTradeEnd.length ? Math.max(...padTradeEnd) : in600End)];
   // K7 的第二张票：有真实 ticks 的另一张成交票（页面内桩把它的成交剥掉=「无成交信号」形状）
   const tradeAll = (await j(`${BASE}/api/experiment/${EXP}/trades?limit=1000`)).data || [];
   const tok2 = tradeAll.map((t) => t.token_address).find((a) => a && a.toLowerCase() !== TOK);
@@ -192,6 +207,8 @@ const iso = (ms) => new Date(ms).toISOString();
       const bar = document.querySelector('#kline-chart-wrapper .p-4.flex-wrap.items-center.justify-between > div.flex');
       return {
         focus: s._tradeFocus, pad: s._tradeFocusPadSec, complete: s._tickDataComplete, full: s._fullTickRange, tickWindowSec: s.tickWindowSec,
+        winTicks: s._windowTicks,
+        winStatus: (() => { const el = document.getElementById('window-ticks-status'); return [!el.classList.contains('hidden'), el.textContent, getComputedStyle(el).color]; })(),
         baseTicks: (s._lastTickData || []).length,
         focusTicks: s._tradeFocusTicks ? s._tradeFocusTicks.ticks.length : null,
         win: w ? [iso(w.trimStart), iso(w.trimEnd), !!w.pinned] : null,
@@ -299,7 +316,8 @@ const iso = (ms) => new Date(ms).toISOString();
     await waitFor('window.experimentSignals.tickWindowSec === 600', 'N 秒窗口生效');
     await sleep(500);
     st = await state();
-    check('K5 开启中点「应用」→ 退出聚焦、窗口=代币发出后 600s 内 ticks 边界', [st.focus, st.pressed, st.win, st.x.bubble], [false, 'false', [iso(Math.min(...in600)), iso(Math.max(...in600)), false], [iso(Math.min(...in600)), iso(Math.max(...in600))]]);
+    check('K5 开启中点「应用」→ 退出聚焦、窗口=代币发出后 600s 内 ticks 边界（气泡图轴右端可被缓冲带内的成交散点撑宽）',
+      [st.focus, st.pressed, st.win, st.x.bubble], [false, 'false', [iso(Math.min(...in600)), iso(in600End), false], X600]);
     await click('trade-focus-toggle');
     await waitFor('window.experimentSignals._tradeFocus && window.experimentSignals._lastWindow && window.experimentSignals._lastWindow.pinned', '聚焦开启');
     await click('reset-tick-window');
@@ -323,14 +341,27 @@ const iso = (ms) => new Date(ms).toISOString();
     await nav(`${SIG_PAGE}?token=${TOK}&_cb=${Date.now()}`);
     st = await state();
     const WIN_TRUNC = st.win;
-    check('K6 桩生效：基数=前 40 条、判为不完整、截断基数不覆盖成交窗口尾（补拉前提成立）', [st.baseTicks, st.complete, Date.parse(st.win[1]) < Date.parse(expWin(60)[1])], [Math.min(40, ticksA.length), false, true]);
+    const LEG_TRUNC = st.legend;
+    // 「截断基数不覆盖成交窗口尾」按基数末条 tick 判——2026-12-08 起默认窗口自己会补拉，_lastWindow 已是完整默认窗口
+    const pageLast = Date.parse(ticksA[Math.min(40, ticksA.length) - 1].block_time);
+    check('K6 桩生效：基数=前 40 条、判为不完整、截断基数末条 tick 早于成交窗口尾（补拉前提成立）',
+      [st.baseTicks, st.complete, pageLast < Date.parse(expWin(60)[1])], [Math.min(40, ticksA.length), false, true]);
+    // 2026-12-08 展示窗口区间补拉：未开聚焦时默认窗口在截断基数下自己补拉（首末信号±5min），图=完整默认窗口
+    const defReqs0 = (await ev('window.__smoke.tickReqs')).filter((r) => r.from === FULL_WIN[0] && r.to === FULL_WIN[1]);
+    check('K6 默认窗口（未开聚焦）区间补拉：请求 from/to=首末信号±5min、窗口状态条隐藏、图上点数=完整默认窗口（接口现算）',
+      [defReqs0.map((r) => [r.from, r.to]), st.winStatus[0], st.statusShown, tickPts(st), !!(st.winTicks && st.winTicks.ticks.length)],
+      [Array.from({ length: DEF_PAGES }, () => [FULL_WIN[0], FULL_WIN[1]]), false, false, ptsWithin(ticksA, FULL_WIN[0], FULL_WIN[1]), true]);
     await click('trade-focus-toggle');
     await waitFor('window.experimentSignals._tradeFocus && window.experimentSignals._lastWindow && window.experimentSignals._lastWindow.pinned', '聚焦窗口生效');
     await waitFor('window.experimentSignals._tradeFocusTicks !== null', '区间补拉落缓存');
     await sleep(700);
     st = await state();
-    const reqs = await ev('window.__smoke.tickReqs');
-    check('K6 补拉请求带 from/to=窗口两端（逐字）', reqs.map((r) => [r.from, r.to]), [expWin(60)]);
+      const reqsAll = await ev('window.__smoke.tickReqs');
+      // 请求记录里含页面加载时默认窗口那次——聚焦窗口的请求按 from/to 认领
+      const reqs = reqsAll.filter((r) => r.from === expWin(60)[0] && r.to === expWin(60)[1]);
+      check('K6 聚焦补拉请求=窗口两端（逐字；其余恰为默认窗口那次的页数）',
+        [reqs.map((r) => [r.from, r.to]), reqsAll.length - reqs.length],
+        [Array.from({ length: Math.ceil(expTicksInWin(60) / 1000) }, () => expWin(60)), DEF_PAGES]);
     check('K6 窗口/四图钉轴', [st.win, st.x], [W60, { bubble: expWin(60), candle: expWin(60), vol: expWin(60), holder: expWin(60) }]);
     check('K6 补拉条数=窗口内 ticks 数（接口现算；不是整页也不是最早一页）', st.focusTicks, expTicksInWin(60));
     check('K6 补拉后画出的图与完整基数下的聚焦图逐项同计数（数据集计数+标注条数）', [st.legend, st.annX.length], [K2_LEGEND, ANN60]);
@@ -338,18 +369,27 @@ const iso = (ms) => new Date(ms).toISOString();
     await waitFor('!window.experimentSignals._tradeFocus', '聚焦关闭');
     await sleep(600);
     st = await state();
-    check('K6 关闭 → 回单页截断默认视图（补拉缓存不混入）', st.win, WIN_TRUNC);
+    // 聚焦补拉缓存按既有行为保留（按 key 隔离）——「不混入」的证据=窗口与图例同初始默认视图逐位一致
+    check('K6 关闭 → 回默认窗口（默认窗口自己的区间补拉数据；聚焦补拉缓存不混入）', [st.win, st.legend], [WIN_TRUNC, LEG_TRUNC]);
     // 失败注入须在新文档上做：同一文档里同窗口的补拉缓存还在，不会再发请求
     await ev(`sessionStorage.setItem('rj-smoke-ignore-range', '1'); true`);
+    const beforeNav = pageErrors.length;
     await nav(`${SIG_PAGE}?token=${TOK}&_cb=${Date.now()}`);
     const before = pageErrors.length;
+    st = await state();
+    // 默认窗口机制在页面加载时的区间补拉同样撞上「接口忽略时间范围」→ 显式报错、不落缓存（不拿最早一页冒充窗口数据）、
+    // 图上只有基数里本就落在窗内的 ticks；点开聚焦时该状态条按设计清掉（见 _applyTradeFocus），所以在这里断言
+    check('K6 默认窗口补拉同样不冒充：加载时恰一条 console.error（展示窗口 ticks 补拉失败）、窗口状态条红字、不落缓存、图上只有基数里落在窗内的 ticks',
+      [pageErrors.length - beforeNav, pageErrors.slice(beforeNav, before).every((e) => e.includes('展示窗口 ticks 补拉失败')), st.winStatus, st.winTicks, tickPts(st)],
+      [1, true, [true, '⚠ 展示窗口 ticks 补拉失败：ticks 接口未按时间范围过滤（web-server 进程可能过旧，需重启后重试）', 'rgb(248, 113, 113)'], null,
+        ptsWithin(ticksA.slice(0, 40), FULL_WIN[0], FULL_WIN[1])]);
     await click('trade-focus-toggle');
     await waitFor('window.experimentSignals._tradeFocus && window.experimentSignals._tradeFocusError', '接口异常被显式捕获');
     await sleep(500);
     st = await state();
     check('K6 接口忽略 from/to → 不落缓存、状态条红色报错', [st.focusTicks, st.status.includes('⚠'), st.status.includes('未按时间范围过滤'), st.statusColor === 'rgb(248, 113, 113)'], [null, true, true, true]);
     check('K6 报错时只画基数里本就落在窗内的 ticks（伪响应不采用）', tickPts(st), ptsIn(ticksA.slice(0, 40), 60));
-    check('K6 该步恰好一条 console.error（补拉失败）', pageErrors.length - before, 1);
+    check('K6 该步恰好一条 console.error（聚焦补拉失败；默认窗口那条发生在加载时，已在上一步断言）', pageErrors.length - before, 1);
     check('K6 报错文案是预期那条', pageErrors.slice(before).every((e) => e.includes('成交区间 ticks 补拉失败')), true);
     await ev(`sessionStorage.removeItem('rj-smoke-ignore-range'); true`);
     await click('trade-focus-toggle');
@@ -395,20 +435,24 @@ const iso = (ms) => new Date(ms).toISOString();
       await waitFor(`window.experimentSignals._lastToken && String(window.experimentSignals._lastToken.address).toLowerCase() === ${JSON.stringify(tok3.address.toLowerCase())} && window.experimentSignals._lastWindow && window.experimentSignals._lastWindow.pinned`, '切到前段成交票');
       await sleep(700);
       st = await state();
-      check('K7b 截断基数已覆盖窗尾的票：零补拉请求、窗口=其成交锚 ±60s', [await ev('window.__smoke.tickReqs.length'), st.win, st.complete], [0, [...tok3.win, true], false]);
+        // 2026-12-08 起默认窗口自己会补拉：这里只断言「成交窗口那次请求=0」（其成交窗口已被截断基数覆盖）
+        const reqs3 = await ev('window.__smoke.tickReqs');
+        check('K7b 截断基数已覆盖窗尾的票：成交窗口零补拉请求（不落聚焦缓存）、窗口=其成交锚 ±60s',
+          [reqs3.filter((r) => r.from === tok3.win[0] && r.to === tok3.win[1]).length, st.focusTicks, st.win, st.complete], [0, null, [...tok3.win, true], false]);
       await select(TOK);
       await waitFor(`window.experimentSignals._lastToken && String(window.experimentSignals._lastToken.address).toLowerCase() === ${JSON.stringify(TOK)} && window.experimentSignals._lastWindow && window.experimentSignals._lastWindow.pinned`, '切回案源票');
       await waitFor('window.experimentSignals._tradeFocusTicks !== null', '案源票补拉落缓存');
       await sleep(500);
-      check('K7b 截断基数未覆盖窗尾的案源票：恰好补拉一次、from/to=窗口两端', await ev('window.__smoke.tickReqs'), [{ from: expWin(60)[0], to: expWin(60)[1] }]);
+        const reqsBack = (await ev('window.__smoke.tickReqs')).filter((r) => r.from === expWin(60)[0] && r.to === expWin(60)[1]);
+        check('K7b 截断基数未覆盖窗尾的案源票：成交窗口恰好补拉一次、from/to=窗口两端', reqsBack, [{ from: expWin(60)[0], to: expWin(60)[1] }]);
     } else {
       log('\n[K7b] 跳过：实验里找不到「成交在生命周期前段且 ticks>40」的票');
     }
 
     // ════════ K8 ════════
     log('\n[K8] 页面异常');
-    const unexpected = pageErrors.filter((e) => !e.includes('成交区间 ticks 补拉失败'));
-    check('K8 全程无未预期页面异常（K6 失败注入的那条除外）', unexpected, []);
+    const unexpected = pageErrors.filter((e) => !e.includes('成交区间 ticks 补拉失败') && !e.includes('展示窗口 ticks 补拉失败'));
+    check('K8 全程无未预期页面异常（K6 失败注入的两条除外：聚焦补拉失败 + 默认窗口补拉失败）', unexpected, []);
 
     log(`\n${fail === 0 ? '✅' : '❌'} 成交聚焦冒烟：${pass} 通过 / ${fail} 失败`);
     if (fail) process.exitCode = 1;

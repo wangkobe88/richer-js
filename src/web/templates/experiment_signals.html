@@ -287,6 +287,10 @@
                             <button id="trade-focus-toggle" aria-pressed="false" class="px-3 py-1 bg-gray-600 hover:bg-gray-500 rounded text-white transition-colors whitespace-nowrap" title="只展示成交信号附近数据：窗口=首末成交时刻前后各 60 秒（开启后可调），未成交信号不再撑开窗口；三图同窗">🎯 只展示成交信号附近数据</button>
                             <label id="trade-focus-pad-wrap" class="hidden items-center gap-1 text-gray-400 whitespace-nowrap" title="成交时刻前后各展示多少秒的 ticks（改完回车或点别处生效）">前后 <input type="number" id="trade-focus-pad" min="1" step="1" value="60" class="w-16 px-2 py-1 bg-gray-700 border border-gray-600 rounded text-white text-sm focus:outline-none focus:ring-2 focus:ring-blue-500"> 秒</label>
                             <span id="trade-focus-status" class="hidden text-xs text-gray-400 whitespace-nowrap"></span>
+                            <!-- 🎯 展示窗口区间补拉状态（默认/N 秒窗口）：已加载的 ticks 只是最早一页（单页上限），展示窗口
+                                 （首末信号±5min）落在页外/跨越页尾时自动按窗口时间范围补拉——补拉中给进度提示、失败红字带
+                                 原因（窗口照画基数里落在窗内的部分）；成功不打扰 -->
+                            <span id="window-ticks-status" class="hidden text-xs text-gray-400 whitespace-nowrap"></span>
                             <button id="load-full-ticks" class="px-3 py-1 bg-purple-600 hover:bg-purple-700 rounded text-white transition-colors whitespace-nowrap" title="分页拉取该代币全量 ticks（突破单页上限），展示窗口只框住交易区间=首末信号±5分钟，窗口外长尾 ticks 不画">加载全量（含所有信号）</button>
                             <a id="token-ticks-link" href="#" target="_blank" class="px-3 py-1 bg-green-700 hover:bg-green-600 rounded text-white transition-colors whitespace-nowrap" title="打开该代币的 Ticks 浏览页（全历史气泡图/区块K线/交易明细，与实验无关）">Ticks 浏览 ↗</a>
                         </div>
@@ -456,6 +460,6 @@
     <!-- T263 卖腿去抖口径（UMD：浏览器挂 window.SellDebounce，Node 下可单测）——腿 → 描述 / 留痕 → 文案；
          规则是服务端 normalizeSellLegDebounce 的镜像（单测对锁）。改一次 bump 一次 ?v= -->
     <script src="/static/js/sell_debounce.js?v=2"></script>
-    <script src="/static/js/experiment_signals.js?v=448"></script>
+    <script src="/static/js/experiment_signals.js?v=449"></script>
 </body>
 </html>

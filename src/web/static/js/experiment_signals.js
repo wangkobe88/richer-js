@@ -214,6 +214,13 @@ function gateBucketSortKey(bucket) {
   return i === -1 ? order.length : i;
 }
 
+// 🔥 Tick 图默认窗口口径（散点图/K线图/Holder 三图同窗）：首末信号 ±5min；窗内 ticks 不足
+// 10 条放宽到 ±10min。_displayWindowBounds（窗口界，唯一公式）/ _trimTicksByWindow（裁剪）/
+// _ensureWindowTicks（区间补拉）三处共用同一份常量（防窗口界与裁剪界漂移）
+const TICK_WINDOW_MS = 5 * 60 * 1000;
+const TICK_WINDOW_WIDE_MS = 10 * 60 * 1000;
+const TICK_WINDOW_MIN_TICKS = 10;
+
 class ExperimentSignals {
   constructor() {
     this.experimentId = null;
@@ -251,6 +258,17 @@ class ExperimentSignals {
     this._tradeFocusFetch = null;     // { key, promise } 进行中的区间补拉（同 key 请求去重）
     this._tradeFocusSeq = 0;          // _prepareTradeFocus 调用序号（只有最后一次调用可写状态条/报错）
     this._tickDataComplete = false;   // 当前 ticks 基数是否完整（全量分页拉完 / 单页即全量）
+    // 🎯 展示窗口区间补拉（默认窗口 / N 秒窗口；成交聚焦窗口走上方 _tradeFocusTicks）：
+    // ticks 基数=最早一页（单页上限 1000 条，block_time 升序），而默认窗口=首末信号 ±5min、
+    // 与页范围无关——信号落在页外（出生数小时后才启动的长生命周期票）时窗口内一条 tick 都
+    // 没有：Chart.js 零数据点=时间轴退化成假 24h 范围、对数市值轴刻度到 1e10（2026-12-08
+    // 逆袭羊/Troll/￥/myCoin 案「X 轴/市值轴异常」）；页尾落在窗口中途=窗口后段 ticks 静默
+    // 缺失（领头羊/小鼠航天员：卖出成交标在空白处）。基数未覆盖展示窗口 → 按窗口时间范围
+    // 精准补拉（不拉全量），补拉的 ticks 作窗口数据源；失败显式提示不静默
+    this._windowTicks = null;      // { token, trimStart, trimEnd, ticks } 窗口区间 ticks（范围=展示窗口的超集）
+    this._windowTicksFetch = null; // { key, promise } 进行中的区间补拉（同窗口并发请求合一）
+    this._windowTicksError = '';   // 区间补拉失败原因（空串=正常；状态条显式提示）
+    this._windowTicksSeq = 0;      // _prepareWindowTicks 调用序号（只有最后一次可写状态条/报错/重绘）
     this.candleChart = null;
     this.candleVolumeChart = null;
 
@@ -450,11 +468,7 @@ class ExperimentSignals {
     this.tickWindowSec = (raw !== '' && Number.isFinite(val) && val > 0) ? val : null;
     this._fullTickRange = false; // 显式窗口模式与全量模式互斥
     this._setTradeFocus(false); // 显式窗口模式与成交聚焦互斥（聚焦优先级最高，不退出=应用后窗口不变）
-    if (this._lastTickData && this._lastToken) {
-      this.initBubbleChart(this._lastTickData, this._lastToken);
-      this.initCandleChart(this._lastTickData, this._lastToken);
-      this._renderHolderForWindow();
-    }
+    this._renderWindowMode();
   }
 
   /**
@@ -466,11 +480,18 @@ class ExperimentSignals {
     this.tickWindowSec = null;
     this._fullTickRange = false; // 重置回默认（首信号±5min）窗口
     this._setTradeFocus(false); // 重置=恢复默认全貌视图，成交聚焦一并退出
-    if (this._lastTickData && this._lastToken) {
-      this.initBubbleChart(this._lastTickData, this._lastToken);
-      this.initCandleChart(this._lastTickData, this._lastToken);
-      this._renderHolderForWindow();
-    }
+    this._renderWindowMode();
+  }
+
+  /**
+   * 🎯 窗口模式切换（应用 N 秒窗口 / 重置）后的重绘：先保证新展示窗口有 ticks（基数未覆盖
+   * =按窗口时间范围区间补拉，见 _prepareWindowTicks），再重绘三图。等待期间又换票/换模式=
+   * 放弃本次重绘（最新的那次调用负责重绘，不在中途按旧进度画一张缺数据的图）
+   */
+  async _renderWindowMode() {
+    if (!this._lastTickData || !this._lastToken) return;
+    if (!(await this._prepareWindowTicks(this._lastToken, this._lastTickData))) return;
+    this._rerenderTickCharts();
   }
 
   /**
@@ -532,6 +553,8 @@ class ExperimentSignals {
       this._lastToken = token;
       this._tickDataComplete = true; // 分页拉完=基数完整（成交聚焦窗口恒被覆盖，无需区间补拉）
       this._tradeFocusTicks = null;  // 区间补拉缓存随基数更换作废
+      this._windowTicks = null;      // 同上：全量基数覆盖任何展示窗口，默认/N 秒窗口的区间补拉缓存作废
+      this._clearWindowTicksStatus(); // 补拉中提示/失败报错随基数换全量清除
       this._setTradeFocus(false); // 「含所有信号」=全貌视图，成交聚焦一并退出（否则窗口仍只框成交段）
 
       this.initBubbleChart(all, token);
@@ -580,8 +603,15 @@ class ExperimentSignals {
   /** 🎯 按当前开关状态重绘三图（开关/秒数改动的统一入口） */
   async _applyTradeFocus() {
     const token = this._lastToken;
-    if (this._tradeFocus && token) {
-      if (!(await this._prepareTradeFocus(token, this._lastTickData))) return; // 等待期间已换票：新票加载链自行重绘
+    // 开启=保证成交聚焦窗口有 ticks；关闭=回到默认/N 秒窗口，该窗口的 ticks 同样要保证
+    // （基数未覆盖时问题被聚焦模式掩盖，关闭后直接重绘=窗口内 ticks 缺失/空图）
+    if (token) {
+      // 进聚焦：默认窗口若正在区间补拉，其调用过期后不再写状态条——补拉中提示在此清掉防残留
+      if (this._tradeFocus) this._clearWindowTicksStatus();
+      const ok = this._tradeFocus
+        ? await this._prepareTradeFocus(token, this._lastTickData)
+        : await this._prepareWindowTicks(token, this._lastTickData);
+      if (!ok) return; // 等待期间已换票/换模式：最新那次调用负责重绘
     }
     this._updateTradeFocusUi();
     this._rerenderTickCharts();
@@ -644,18 +674,19 @@ class ExperimentSignals {
   }
 
   /**
-   * 🎯 按成交聚焦窗口时间范围拉 ticks（分页口径同 loadFullTickRange：offset 按实际返回条数推进）
-   * @returns {Promise<Array>} 窗口内全部 ticks（block_time 升序）
+   * 🎯 按时间范围拉 ticks（分页口径同 loadFullTickRange：offset 按实际返回条数推进）。
+   * 成交聚焦窗口与默认/N 秒展示窗口的区间补拉共用（_fetchTradeFocusTicks / _ensureWindowTicks）
+   * @returns {Promise<Array>} [startMs, endMs] 内全部 ticks（block_time 升序）
    */
-  async _fetchTradeFocusTicks(token, focus) {
+  async _fetchTicksRange(token, startMs, endMs) {
     const PAGE = 5000;
     const all = [];
     let offset = 0;
     while (true) {
       const params = new URLSearchParams({
         tokenAddress: token.address,
-        from: new Date(focus.trimStart).toISOString(),
-        to: new Date(focus.trimEnd).toISOString(),
+        from: new Date(startMs).toISOString(),
+        to: new Date(endMs).toISOString(),
         limit: String(PAGE), offset: String(offset)
       });
       const response = await fetch(`/api/ticks?${params}`);
@@ -663,20 +694,26 @@ class ExperimentSignals {
       const result = await response.json();
       if (!result?.success) throw new Error(result?.error || 'ticks 接口返回失败');
       const page = result?.data || [];
+      // 接口形状防线（逐页即检）：from/to 未生效（web 进程仍是旧代码）会回最早一页——与窗口
+      // 无关的 ticks 静默画进窗口=假数据，宁可报错不冒充。第一页就拦，不等整轮分页拉完才验
+      // （旧进程下那样会把该票全史翻完才报错）
+      for (const t of page) {
+        const ms = new Date(t.block_time).getTime();
+        if (!Number.isFinite(ms) || ms < startMs || ms > endMs) {
+          throw new Error('ticks 接口未按时间范围过滤（web-server 进程可能过旧，需重启后重试）');
+        }
+      }
       all.push(...page);
       offset += page.length;
       const total = result?.pagination?.total;
       if (!page.length || (Number.isFinite(total) && all.length >= total)) break;
     }
-    // 接口形状防线：from/to 未生效（web 进程仍是旧代码）会回最早一页——与成交窗口无关的 ticks
-    // 静默画进成交窗口=假数据，宁可报错不冒充
-    for (const t of all) {
-      const ms = new Date(t.block_time).getTime();
-      if (!Number.isFinite(ms) || ms < focus.trimStart || ms > focus.trimEnd) {
-        throw new Error('ticks 接口未按时间范围过滤（web-server 进程可能过旧，需重启后重试）');
-      }
-    }
     return all;
+  }
+
+  /** 🎯 按成交聚焦窗口时间范围拉 ticks（区间补拉通用核 _fetchTicksRange） */
+  async _fetchTradeFocusTicks(token, focus) {
+    return this._fetchTicksRange(token, focus.trimStart, focus.trimEnd);
   }
 
   /** 🎯 成交锚时刻（ms 升序）：该 token 已执行的买卖信号时刻 ∪ 成交记录时刻 */
@@ -713,10 +750,11 @@ class ExperimentSignals {
   }
 
   /**
-   * 🎯 ticks 基数是否覆盖成交聚焦窗口：完整基数恒覆盖；单页基数=最早一页连续前缀
+   * 🎯 ticks 基数是否覆盖时间窗口：完整基数恒覆盖；单页基数=最早一页连续前缀
    * （block_time 升序取前 N 条）——窗尾不晚于末条 tick 即窗内 ticks 全在手上
+   * （成交聚焦窗口与默认/N 秒展示窗口共用）
    */
-  _tradeFocusCovered(focus, tickData) {
+  _rangeCovered(win, tickData) {
     if (this._tickDataComplete) return true;
     if (!Array.isArray(tickData) || !tickData.length) return false;
     let lastMs = -Infinity;
@@ -724,84 +762,172 @@ class ExperimentSignals {
       const ms = new Date(t.block_time).getTime();
       if (Number.isFinite(ms) && ms > lastMs) lastMs = ms;
     }
-    return lastMs >= focus.trimEnd;
+    return lastMs >= win.trimEnd;
   }
+
+  /** 🎯 成交聚焦窗口的覆盖判定（口径=_rangeCovered） */
+  _tradeFocusCovered(focus, tickData) {
+    return this._rangeCovered(focus, tickData);
+  }
+
+  // ─────────── 🎯 展示窗口区间补拉（默认窗口 / N 秒窗口；成交聚焦见上） ───────────
 
   /**
-   * 🎯 成交聚焦开关的界面状态：按钮高亮/前后秒数/状态条（进行中·失败·无成交信号）
-   * @param {{loading?:boolean}} [state]
-   * @param {Object} [token] 状态条按哪个 token 算（缺省=当前图上的 token）
+   * 本 token 的信号时刻（ms 升序）：买卖信号（this.signals 内本 token 行）∪ 观察信号时刻
+   * （观察行在筛选视图不在 this.signals 里——窗口框架须并入，否则观察标注被窗口剔掉）
    */
-  _updateTradeFocusUi(state = {}, token = this._lastToken) {
-    const btn = document.getElementById('trade-focus-toggle');
-    if (!btn) return;
-    const on = this._tradeFocus;
-    btn.classList.toggle('bg-gray-600', !on);
-    btn.classList.toggle('hover:bg-gray-500', !on);
-    btn.classList.toggle('bg-amber-600', on);
-    btn.classList.toggle('hover:bg-amber-700', on);
-    btn.setAttribute('aria-pressed', on ? 'true' : 'false');
-    const padWrap = document.getElementById('trade-focus-pad-wrap');
-    if (padWrap) {
-      padWrap.classList.toggle('hidden', !on);
-      padWrap.classList.toggle('flex', on);
-    }
-    const status = document.getElementById('trade-focus-status');
-    if (!status) return;
-    const text = on ? this._tradeFocusStatusText(state, token) : '';
-    status.textContent = text;
-    status.classList.toggle('hidden', !text);
-    const failed = !!this._tradeFocusError && !state.loading;
-    status.classList.toggle('text-red-400', failed);
-    status.classList.toggle('text-gray-400', !failed);
-  }
-
-  _tradeFocusStatusText(state, token = this._lastToken) {
-    if (!token) return '';
-    const focus = this._tradeFocusWindow(token);
-    if (!focus) return '无成交信号 · 仍显示全部信号窗口';
-    const tradesN = (this._lastTokenTrades || []).length;
-    const head = tradesN > 0
-      ? `成交 ${tradesN} 笔`
-      : `已执行信号 ${this._tradeAnchorTimes(token).length} 条`;
-    const text = `${head} · ${this._fmtClock(focus.trimStart)} ~ ${this._fmtClock(focus.trimEnd)}`;
-    if (state.loading) return `${text} · 补拉成交区间 ticks…`;
-    if (this._tradeFocusError) return `${text} · ⚠ ${this._tradeFocusError}`;
-    return text;
-  }
-
-  /** 时刻 → 本地 HH:mm:ss（状态条用；与图表 X 轴同为浏览器本地时区） */
-  _fmtClock(ms) {
-    const d = new Date(ms);
-    const p = (n) => String(n).padStart(2, '0');
-    return `${p(d.getHours())}:${p(d.getMinutes())}:${p(d.getSeconds())}`;
-  }
-
-  /** 三图按当前窗口模式重绘（散点图/K线图/Holder 走势——X 轴同窗） */
-  _rerenderTickCharts() {
-    if (!this._lastTickData || !this._lastToken) return;
-    this.initBubbleChart(this._lastTickData, this._lastToken);
-    this.initCandleChart(this._lastTickData, this._lastToken);
-    this._renderHolderForWindow();
-  }
-
-  /** ticks 按 [startMs, endMs] 闭区间筛选（单趟解析 block_time） */
-  _ticksInRange(ticks, startMs, endMs) {
+  _signalTimes(token) {
     const out = [];
-    for (const t of ticks) {
-      const ms = new Date(t.block_time).getTime();
-      if (Number.isFinite(ms) && ms >= startMs && ms <= endMs) out.push(t);
+    for (const s of (this.signals || [])) {
+      if ((s.token_address || s.tokenAddress) !== token.address) continue;
+      const ms = new Date(s.timestamp || s.created_at).getTime();
+      if (Number.isFinite(ms)) out.push(ms);
     }
-    return out;
+    for (const s of (this._lastObserveSignals || [])) {
+      const ms = new Date(s.timestamp || s.created_at).getTime();
+      if (Number.isFinite(ms)) out.push(ms);
+    }
+    return out.sort((a, b) => a - b);
   }
 
   /**
-   * 🎯 成交聚焦窗口把 X 轴钉死到窗口两端（pad 内无 tick 的空白段照实留白=「这段时间没有
-   * 成交」，不因边缘无数据而收缩）；其余窗口模式=数据驱动（原行为，返回空对象）
+   * 展示窗口时间范围（数据无关口径；非成交聚焦模式）——窗口界的唯一公式：
+   *   N 秒窗口 → [代币首 tick, 首 tick + N 秒]（首 tick 取自基数=最早一页；不看 padMs）；
+   *   默认     → [首信号 − padMs, 末信号 + padMs]（买卖信号 ∪ 观察信号；padMs 缺省 5min，
+   *              放宽档 10min）；无信号=null。
+   * _trimTicksByWindow 按此界裁剪、_prepareWindowTicks 按此界判覆盖/补拉——同一份界
+   * @param {Object} token
+   * @param {Array} tickData ticks 基数（N 秒窗口取首 tick 时刻）
+   * @param {number} [padMs=TICK_WINDOW_MS] 默认窗口首末信号两侧留白
+   * @returns {{trimStart:number, trimEnd:number}|null}
    */
-  _pinnedXRange() {
-    const win = this._lastWindow;
-    return (win && win.pinned) ? { min: win.trimStart, max: win.trimEnd } : {};
+  _displayWindowBounds(token, tickData, padMs = TICK_WINDOW_MS) {
+    if (this.tickWindowSec != null && this.tickWindowSec > 0) {
+      let first = null;
+      for (const t of (tickData || [])) {
+        const ms = new Date(t.block_time).getTime();
+        if (Number.isFinite(ms) && (first == null || ms < first)) first = ms;
+      }
+      return first == null ? null : { trimStart: first, trimEnd: first + this.tickWindowSec * 1000 };
+    }
+    const times = this._signalTimes(token);
+    if (!times.length) return null;
+    return { trimStart: times[0] - padMs, trimEnd: times[times.length - 1] + padMs };
+  }
+
+  /** 🎯 区间补拉缓存是否覆盖该 token 的展示窗口（缓存范围=窗口的超集即覆盖） */
+  _windowTicksCovers(token, win) {
+    const c = this._windowTicks;
+    return !!c && !!win && c.token === token.address
+      && c.trimStart <= win.trimStart && c.trimEnd >= win.trimEnd;
+  }
+
+  /**
+   * 🎯 窗口裁剪的数据源：区间补拉的 ticks 覆盖当前展示窗口时用它（基数=最早一页，窗内
+   * ticks 不全），否则用基数。仅默认/N 秒窗口模式生效（成交聚焦走 _tradeFocusTicks；
+   * 全量基数完整）；未补拉/补拉失败/窗口已变=仍用基数（失败时状态条显式报错，不冒充）
+   */
+  _windowTicksSource(token, tickData) {
+    if (this._tradeFocus || this._fullTickRange || !this._windowTicks) return tickData;
+    const win = this._displayWindowBounds(token, tickData);
+    return this._windowTicksCovers(token, win) ? this._windowTicks.ticks : tickData;
+  }
+
+  /**
+   * 🎯 渲染前保证展示窗口有 ticks（默认窗口 / N 秒窗口模式；成交聚焦窗口由 _prepareTradeFocus
+   * 负责、全量基数恒覆盖——两者直接放行）：基数未覆盖展示窗口 → 按窗口时间范围精准补拉并落
+   * 缓存（见 _ensureWindowTicks）。失败显式提示不静默：窗口照画（基数里落在窗内的 ticks 照常
+   * 显示）、状态条给出失败原因；「重置」/重开页面=重试
+   * @param {Object} token
+   * @param {Array} [tickData] 本次要画的 ticks 基数（换票加载链里 _lastTickData 仍是旧票的，须显式传）
+   * @returns {Promise<boolean>} false=等待期间已换票/换窗口模式（调用方放弃本次渲染，
+   *   最新那次调用负责重绘）
+   */
+  async _prepareWindowTicks(token, tickData) {
+    if (this.selectedToken !== token.address) return false;
+    if (this._tradeFocus) return true; // 成交聚焦窗口由 _prepareTradeFocus 负责
+    if (this._fullTickRange) return true; // 全量基数覆盖任何窗口，无需补拉
+    // 并发调用（快速连点应用/重置/开关）只有最后一次可写状态条、报错与重绘——先发起后完成的
+    // 旧调用不得把按旧进度算出的缺数据的图盖上去。isCurrent 含「仍在默认/N 秒窗口模式」
+    // （等待期间进了成交聚焦或全量=本次作废，那条调用链自己重绘）
+    const seq = ++this._windowTicksSeq;
+    const isCurrent = () => seq === this._windowTicksSeq && this.selectedToken === token.address
+      && !this._tradeFocus && !this._fullTickRange;
+    this._windowTicksError = '';
+    const win = this._displayWindowBounds(token, tickData);
+    if (win && !this._rangeCovered(win, tickData)) {
+      if (isCurrent()) this._updateWindowTicksUi({ loading: true });
+      try {
+        await this._ensureWindowTicks(token, win, tickData);
+      } catch (error) {
+        console.error('❌ 展示窗口 ticks 补拉失败:', error);
+        if (isCurrent()) this._windowTicksError = error.message || String(error);
+      }
+    }
+    if (isCurrent()) this._updateWindowTicksUi();
+    return isCurrent();
+  }
+
+  /**
+   * 🎯 保证展示窗口有 ticks：按窗口时间范围精准补拉（/api/ticks from/to——不拉全量）；
+   * 缓存已覆盖=零请求，同窗口并发请求合一。默认窗口窗内不足 10 条时连放宽后的 ±10min
+   * 一并补拉（_trimTicksByWindow 的放宽规则要落在补拉数据上，否则放宽后仍是那几条）。
+   * 等待期间换票/改窗口模式的过期响应不落缓存
+   */
+  async _ensureWindowTicks(token, win, tickData) {
+    if (this._windowTicksCovers(token, win)) return;
+    // 默认窗口的放宽界（±10min；N 秒窗口无放宽规则）
+    const wide = (this.tickWindowSec != null && this.tickWindowSec > 0)
+      ? null : this._displayWindowBounds(token, tickData, TICK_WINDOW_WIDE_MS);
+    const key = `${token.address}|${win.trimStart}|${win.trimEnd}`;
+    if (!this._windowTicksFetch || this._windowTicksFetch.key !== key) {
+      this._windowTicksFetch = {
+        key,
+        promise: (async () => {
+          const narrow = await this._fetchTicksRange(token, win.trimStart, win.trimEnd);
+          if (!wide || narrow.length >= TICK_WINDOW_MIN_TICKS) return { range: win, ticks: narrow };
+          return { range: wide, ticks: await this._fetchTicksRange(token, wide.trimStart, wide.trimEnd) };
+        })(),
+      };
+    }
+    const pending = this._windowTicksFetch;
+    let res;
+    try {
+      res = await pending.promise;
+    } finally {
+      if (this._windowTicksFetch === pending) this._windowTicksFetch = null;
+    }
+    // 过期响应不落缓存：等待期间换票 / 改窗口模式（展示窗口已不在补拉范围内）/ 进了成交聚焦或全量
+    if (this.selectedToken !== token.address || this._tradeFocus || this._fullTickRange) return;
+    const now = this._displayWindowBounds(token, tickData);
+    if (!now || now.trimStart < win.trimStart || now.trimEnd > win.trimEnd) return;
+    this._windowTicks = {
+      token: token.address, trimStart: res.range.trimStart, trimEnd: res.range.trimEnd, ticks: res.ticks,
+    };
+  }
+
+  /**
+   * 🎯 展示窗口区间补拉状态条（工具栏）：补拉中给进度提示；只在补拉失败时常驻（红字带
+   * 原因）——成功=窗口 ticks 已在图上，不打扰
+   * @param {{loading?: boolean}} [state]
+   */
+  _updateWindowTicksUi(state = {}) {
+    const el = document.getElementById('window-ticks-status');
+    if (!el) return;
+    const err = this._windowTicksError;
+    const text = err
+      ? `⚠ 展示窗口 ticks 补拉失败：${err}`
+      : (state.loading ? '⏳ 展示窗口 ticks 不在已加载页内，按时间范围补拉中…' : '');
+    el.textContent = text;
+    el.classList.toggle('hidden', !text);
+    el.classList.toggle('text-red-400', !!err);
+    el.classList.toggle('text-gray-400', !err);
+  }
+
+  /** 🎯 清展示窗口补拉状态（换票/进成交聚焦/加载全量——旧窗口的补拉中提示与报错不跨窗口残留） */
+  _clearWindowTicksStatus() {
+    this._windowTicksError = '';
+    this._updateWindowTicksUi();
   }
 
   async loadData() {
@@ -965,6 +1091,136 @@ class ExperimentSignals {
       placeholder.querySelector('.text-gray-400, .text-gray-600').textContent = message;
       placeholder.style.display = 'flex';
     }
+  }
+
+  /**
+   * 🎯 展示窗口内没有 tick：显式占位，不画空图——Chart.js 零数据点时时间轴退化成假 24h
+   * 范围、对数市值轴刻度到 1e10（「X 轴/市值轴异常」就是这张空图）。窗口时刻与原因写明：
+   * 补拉失败 / 按窗口时间范围查到 0 条 / 已加载 ticks 均不在窗口内
+   * @param {Object} token
+   * @param {Array} tickData ticks 基数
+   */
+  _showEmptyWindowPlaceholder(token, tickData) {
+    const inFocus = this._tradeFocus;
+    const focus = inFocus ? this._tradeFocusWindow(token) : null;
+    const win = focus || this._displayWindowBounds(token, tickData);
+    const fmt = (ms) => new Date(ms).toLocaleString('zh-CN', { hour12: false });
+    const span = (win && Number.isFinite(win.trimStart) && Number.isFinite(win.trimEnd))
+      ? `（${fmt(win.trimStart)} ~ ${fmt(win.trimEnd)}）` : '';
+    // 区间补拉结果是否就是「窗口内 0 条」（缓存对得上当前窗口且为空）——区别于「没补拉/数据没加载」
+    const fetchedEmpty = inFocus
+      ? !!(focus && this._tradeFocusTicks
+        && this._tradeFocusTicks.key === this._tradeFocusKey(token, focus)
+        && !this._tradeFocusTicks.ticks.length)
+      : !!(win && this._windowTicksCovers(token, win) && !this._windowTicks.ticks.length);
+    const err = inFocus ? this._tradeFocusError : this._windowTicksError;
+    let why;
+    if (err) {
+      why = `⚠ 窗口 ticks 补拉失败：${err}`;
+    } else if (fetchedEmpty) {
+      why = '已按窗口时间范围查询 wss_price_ticks，区间内没有记录';
+    } else {
+      why = `已加载的 ${tickData.length} 条 ticks 均不在窗口内`;
+    }
+    this.showKlinePlaceholder(`展示窗口内没有 tick 数据${span} · ${why}`);
+  }
+
+  /**
+   * 🎯 成交聚焦开关的界面状态：按钮高亮/前后秒数/状态条（进行中·失败·无成交信号）
+   * @param {{loading?:boolean}} [state]
+   * @param {Object} [token] 状态条按哪个 token 算（缺省=当前图上的 token）
+   */
+  _updateTradeFocusUi(state = {}, token = this._lastToken) {
+    const btn = document.getElementById('trade-focus-toggle');
+    if (!btn) return;
+    const on = this._tradeFocus;
+    btn.classList.toggle('bg-gray-600', !on);
+    btn.classList.toggle('hover:bg-gray-500', !on);
+    btn.classList.toggle('bg-amber-600', on);
+    btn.classList.toggle('hover:bg-amber-700', on);
+    btn.setAttribute('aria-pressed', on ? 'true' : 'false');
+    const padWrap = document.getElementById('trade-focus-pad-wrap');
+    if (padWrap) {
+      padWrap.classList.toggle('hidden', !on);
+      padWrap.classList.toggle('flex', on);
+    }
+    const status = document.getElementById('trade-focus-status');
+    if (!status) return;
+    const text = on ? this._tradeFocusStatusText(state, token) : '';
+    status.textContent = text;
+    status.classList.toggle('hidden', !text);
+    const failed = !!this._tradeFocusError && !state.loading;
+    status.classList.toggle('text-red-400', failed);
+    status.classList.toggle('text-gray-400', !failed);
+  }
+
+  _tradeFocusStatusText(state, token = this._lastToken) {
+    if (!token) return '';
+    const focus = this._tradeFocusWindow(token);
+    if (!focus) return '无成交信号 · 仍显示全部信号窗口';
+    const tradesN = (this._lastTokenTrades || []).length;
+    const head = tradesN > 0
+      ? `成交 ${tradesN} 笔`
+      : `已执行信号 ${this._tradeAnchorTimes(token).length} 条`;
+    const text = `${head} · ${this._fmtClock(focus.trimStart)} ~ ${this._fmtClock(focus.trimEnd)}`;
+    if (state.loading) return `${text} · 补拉成交区间 ticks…`;
+    if (this._tradeFocusError) return `${text} · ⚠ ${this._tradeFocusError}`;
+    return text;
+  }
+
+  /** 时刻 → 本地 HH:mm:ss（状态条用；与图表 X 轴同为浏览器本地时区） */
+  _fmtClock(ms) {
+    const d = new Date(ms);
+    const p = (n) => String(n).padStart(2, '0');
+    return `${p(d.getHours())}:${p(d.getMinutes())}:${p(d.getSeconds())}`;
+  }
+
+  /** 三图按当前窗口模式重绘（散点图/K线图/Holder 走势——X 轴同窗） */
+  _rerenderTickCharts() {
+    if (!this._lastTickData || !this._lastToken) return;
+    this.initBubbleChart(this._lastTickData, this._lastToken);
+    this.initCandleChart(this._lastTickData, this._lastToken);
+    this._renderHolderForWindow();
+  }
+
+  /** ticks 按 [startMs, endMs] 闭区间筛选（单趟解析 block_time） */
+  _ticksInRange(ticks, startMs, endMs) {
+    const out = [];
+    for (const t of ticks) {
+      const ms = new Date(t.block_time).getTime();
+      if (Number.isFinite(ms) && ms >= startMs && ms <= endMs) out.push(t);
+    }
+    return out;
+  }
+
+  /**
+   * 🎯 成交聚焦窗口把 X 轴钉死到窗口两端（pad 内无 tick 的空白段照实留白=「这段时间没有
+   * 成交」，不因边缘无数据而收缩）；其余窗口模式=数据驱动（原行为，返回空对象）
+   */
+  _pinnedXRange() {
+    const win = this._lastWindow;
+    return (win && win.pinned) ? { min: win.trimStart, max: win.trimEnd } : {};
+  }
+
+  /**
+   * 🎯 非钉轴模式下三图（散点/K 线/Holder）X 轴的建议范围 = 窗内 ticks 界 ∪ 本图全部时间标注的位置：
+   * ① 散点图只画足额 ticks（MIN_BNB=0.005），窗口两端只剩尘额 tick 时轴会比 K 线图窄——
+   *    Troll 0x91159c73：±10min 窗口里只有 2 笔 tick（1 笔尘额），散点图轴缩成 1 秒宽的毫秒刻度；
+   * ② Holder 序列点只在持有人变化处，轴两端会比窗内 ticks 界短。
+   * suggestedMin/Max 只外扩不内缩。⚠标注插件（chartjs-plugin-annotation 3.0.1）见到 min/suggestedMin
+   * 就不再把轴外扩到标注处（adjustScaleRange 跳过用户给了界的轴）——所以建议范围必须自己把标注
+   * 位置并进来，否则落在末笔 tick 之后的信号线（Troll：信号比末笔 tick 晚 1s）会被挡在轴外
+   * @param {Array} [annotations] 本图的时间标注（取 xMin；无 xMin 的标注不计）
+   */
+  _suggestedXRange(annotations) {
+    const win = this._lastWindow;
+    if (!win || win.pinned || win.trimStart == null || win.trimEnd == null) return {};
+    let lo = win.trimStart, hi = win.trimEnd;
+    for (const a of (annotations || [])) {
+      const x = a && a.xMin;
+      if (Number.isFinite(x)) { if (x < lo) lo = x; if (x > hi) hi = x; }
+    }
+    return { suggestedMin: lo, suggestedMax: hi };
   }
 
   async fetchExperiment() {
@@ -1162,6 +1418,8 @@ class ExperimentSignals {
         ? tickTotal <= (tickResponse.data || []).length
         : false;
       this._tradeFocusTicks = null;
+      this._windowTicks = null; // 展示窗口区间补拉缓存同样随基数更换作废
+      this._clearWindowTicksStatus(); // 上一张票的补拉中提示/报错不带到新票
       if (!(await this._prepareTradeFocus(token, tickResponse.data))) return;
 
       if (!tickResponse?.success || !tickResponse?.data?.length) {
@@ -1174,6 +1432,9 @@ class ExperimentSignals {
         return;
       }
 
+      // 🎯 默认/N 秒窗口：基数（最早一页）未覆盖展示窗口时先按窗口时间范围补拉再渲染
+      // （成交聚焦开启时上一步已保证其窗口；等待期间换票=放弃，由新票加载链渲染）
+      if (!(await this._prepareWindowTicks(token, tickResponse.data))) return;
       this.initBubbleChart(tickResponse.data, token);
       this.initCandleChart(tickResponse.data, token);
       this._renderHolderForWindow();
@@ -1840,13 +2101,17 @@ class ExperimentSignals {
       const tokenSignals = this.signals.filter(s =>
         (s.token_address || s.tokenAddress) === token.address
       );
+      // 时间标注窗（买卖信号线/观察/轮次/反作弊按它过滤）：与散点图/K 线图同口径——有展示窗口取
+      // 窗口界（信号可能落在末笔 tick 之后，见 _trimTicksByWindow），否则回落 ticks 界；成交标注仍用 ticks 界
+      const annStart = win ? (win.annStart != null ? win.annStart : win.trimStart) : null;
+      const annEnd = win ? (win.annEnd != null ? win.annEnd : win.trimEnd) : null;
       tokenSignals.forEach(signal => {
         const signalTime = new Date(signal.timestamp || signal.created_at).getTime();
         if (!Number.isFinite(signalTime)) return;
         // 观察行不画买卖线（此前落 isBuy=false 被误标「卖出 ✗」）——
         // 由下方 _buildObserveAnnotations 专门画青虚线
         if (signal.signal_type === 'OBSERVE') return;
-        if (win && (signalTime < win.trimStart || signalTime > win.trimEnd)) return;
+        if (annStart != null && annEnd != null && (signalTime < annStart || signalTime > annEnd)) return;
 
         const signalType = signal.signal_type || signal.action?.toUpperCase();
         const isBuy = signalType === 'BUY';
@@ -1897,23 +2162,17 @@ class ExperimentSignals {
       annotations.push(...tradeMarks.annotations);
 
       // 叙事分析轮次标注（C84）：析起/析毕虚线（Y 轴同款全幅）
-      const narrativeMarks = this._buildNarrativeRoundAnnotations(
-        this._lastNarrativeRounds, win ? win.trimStart : null, win ? win.trimEnd : null
-      );
+      const narrativeMarks = this._buildNarrativeRoundAnnotations(this._lastNarrativeRounds, annStart, annEnd);
       narrativeMarks.forEach(a => { a.yMin = 0; a.yMax = 'max'; });
       annotations.push(...narrativeMarks);
 
       // 观察信号时刻标注（OBSERVE）：青虚线（Y 轴同款全幅）
-      const observeMarks = this._buildObserveAnnotations(
-        this._lastObserveSignals, win ? win.trimStart : null, win ? win.trimEnd : null
-      );
+      const observeMarks = this._buildObserveAnnotations(this._lastObserveSignals, annStart, annEnd);
       observeMarks.forEach(a => { a.yMin = 0; a.yMax = 'max'; });
       annotations.push(...observeMarks);
 
       // 反作弊判定时刻标注（G12）：点虚线按 grade 着色（Y 轴同款全幅）
-      const cheatMarks = this._buildCheatAnnotations(
-        this._lastCheatDetections, win ? win.trimStart : null, win ? win.trimEnd : null
-      );
+      const cheatMarks = this._buildCheatAnnotations(this._lastCheatDetections, annStart, annEnd);
       cheatMarks.forEach(a => { a.yMin = 0; a.yMax = 'max'; });
       annotations.push(...cheatMarks);
 
@@ -1964,8 +2223,11 @@ class ExperimentSignals {
           scales: {
             x: {
               type: 'time',
-              // 🎯 成交聚焦窗口钉轴（_renderHolderForWindow 窗口内无点回退全量时置 pinned=false）
+              // 🎯 成交聚焦窗口钉轴（_renderHolderForWindow 窗口内无点回退全量时置 pinned=false）；
+              //    其余窗口模式轴至少铺满窗内 ticks 界 ∪ 标注位置（Holder 序列点只在持有人变化处，
+              //    不设则轴两端比散点图/K 线图短——三图同窗）
               ...(win && win.pinned ? { min: win.trimStart, max: win.trimEnd } : {}),
+              ...this._suggestedXRange(annotations),
               time: {
                 // 秒级刻度格式与散点图/K线图同款（短窗不落 date-fns 默认「HH:mm:ss a」）
                 displayFormats: {
@@ -2048,15 +2310,26 @@ class ExperimentSignals {
 
       if (this.chart) { this.chart.destroy(); this.chart = null; }
 
-      const ctx = canvas.getContext('2d');
-
       // 缓存原始数据，供 tick 时间窗口切换时重渲染（不重新 fetch）
       this._lastTickData = tickData;
       this._lastToken = token;
 
       // 窗口裁剪 + 信号时间范围由共享 helper 计算（K线图与散点图同口径）
-      const { trimmed: trimmedTickData, trimStart, trimEnd, tokenSignals } =
+      const { trimmed: trimmedTickData, trimStart, trimEnd, annStart, annEnd, tokenSignals, source } =
         this._trimTicksByWindow(tickData, token);
+
+      // 🎯 展示窗口内一条 tick 都没有 → 显式占位，不画空图：Chart.js 零数据点时时间轴
+      // 退化成假 24h 范围、对数市值轴刻度到 1e10（2026-12-08 逆袭羊/Troll/￥/myCoin
+      // 「X 轴/市值轴异常」事故现场——窗口落在已加载页之外）
+      if (!trimmedTickData.length) {
+        console.warn(`⚠️ 展示窗口内没有 tick，散点图显示占位 | ${token.symbol || token.address}`);
+        // 上一张票的钱包聚焦条不跨票残留（建图路径在图建好后清，这里提前返回须自己清）
+        if (this._walletFocus && this._walletFocusToken !== token.address) this._clearWalletFocus();
+        this._showEmptyWindowPlaceholder(token, tickData);
+        return;
+      }
+
+      const ctx = canvas.getContext('2d');
 
       // 分离买卖 tick（过滤极小交易，价格精度不足）
       const buys = [], sells = [];
@@ -2108,12 +2381,16 @@ class ExperimentSignals {
       // + 成交标注（双口径）：细点线并入；成交价点位（▲买/▼卖）以 scatter 叠加
       // + 叙事轮次标注（C84）：析起/析毕虚线
       // + 观察信号时刻标注（OBSERVE）：青虚线
-      const annotations = this._buildSignalAnnotations(tokenSignals, trimStart, trimEnd);
-      const tradeMarks = this._buildTradeAnnotations(this._lastTokenTrades, tokenSignals, trimStart, trimEnd, tickData);
+      // 时间标注（信号线/观察/轮次/反作弊）按时间标注窗过滤（=展示窗口界：信号可能落在末笔 tick
+      // 之后，按 tick 界过滤会丢线——见 _trimTicksByWindow）；成交标注仍按窗内 ticks 界 +5min 缓冲
+      const annotations = this._buildSignalAnnotations(tokenSignals, annStart, annEnd);
+      // 成交标注汇率序列取窗口数据源 source（窗口 ticks 来自区间补拉时，页外成交的 USD→BNB
+      // 换算用窗口内最近 tick 的汇率，不借用基数页尾数小时前的 tick）
+      const tradeMarks = this._buildTradeAnnotations(this._lastTokenTrades, tokenSignals, trimStart, trimEnd, source);
       annotations.push(...tradeMarks.annotations);
-      annotations.push(...this._buildNarrativeRoundAnnotations(this._lastNarrativeRounds, trimStart, trimEnd));
-      annotations.push(...this._buildObserveAnnotations(this._lastObserveSignals, trimStart, trimEnd));
-      annotations.push(...this._buildCheatAnnotations(this._lastCheatDetections, trimStart, trimEnd));
+      annotations.push(...this._buildNarrativeRoundAnnotations(this._lastNarrativeRounds, annStart, annEnd));
+      annotations.push(...this._buildObserveAnnotations(this._lastObserveSignals, annStart, annEnd));
+      annotations.push(...this._buildCheatAnnotations(this._lastCheatDetections, annStart, annEnd));
 
       // 🎯 钱包聚焦（2026-11-22）：气泡颜色走 scriptable——聚焦激活时非该钱包
       // 气泡统一灰淡、命中气泡原色加浓（alpha→1），图例（dataset 级 context 无 raw）
@@ -2332,6 +2609,7 @@ class ExperimentSignals {
             x: {
               type: 'time',
               ...this._pinnedXRange(), // 🎯 成交聚焦窗口钉轴（其余窗口模式=空对象）
+              ...this._suggestedXRange(annotations), // 🎯 其余窗口模式：轴至少铺满窗内 ticks 界 ∪ 标注位置（三图同窗）
               time: {
                 tooltipFormat: 'HH:mm:ss',
                 displayFormats: { second: 'HH:mm:ss', minute: 'HH:mm' },
@@ -2531,7 +2809,15 @@ class ExperimentSignals {
    *   1) 用户设了 tickWindowSec → 只保留代币发出后 [0, N秒] 内的 ticks
    *   2) 否则有信号 → 以首次信号为中心 ±5 分钟（不足 10 条放宽到 ±10 分钟）
    *   3) 都没有 → 全量
-   * @returns {{trimmed:Array, trimStart:number|null, trimEnd:number|null, tokenSignals:Array}}
+   * trimStart/trimEnd=窗内 ticks 的首末时刻（X 轴数据范围、Holder 序列裁剪、成交标注窗 +5min 缓冲）；
+   * annStart/annEnd=时间标注窗（买卖信号线/观察/叙事轮次/反作弊按它过滤）：有展示窗口=展示窗口界
+   * （与裁剪同界），无展示窗口=窗内 ticks 界。信号是时间驱动的，可能落在末笔 tick 之后——去抖
+   * 等满 1000ms 上限才结算的信号比触发它的 tick 晚 ≤1s（Troll 0x91159c73 案：末笔 tick 23:10:40、
+   * 信号 23:10:41、其后 5 分钟无 tick → 唯一的 BUY 信号线被 tick 界当「窗口外」剔掉）、断流卖腿
+   * 由 1s 驱动在无 tick 时发出——按 tick 界过滤会丢这些线
+   * @returns {{trimmed:Array, trimStart:number|null, trimEnd:number|null, annStart:number|null,
+   *   annEnd:number|null, tokenSignals:Array, source:Array}} source=窗口 ticks 的数据源（基数或
+   *   区间补拉的 ticks；成交标注的 USD→BNB 汇率序列取它——页外成交不再借用数小时前的 tick 汇率）
    */
   _trimTicksByWindow(tickData, token) {
     const tokenSignals = (this.signals || []).filter(s =>
@@ -2547,10 +2833,14 @@ class ExperimentSignals {
         const cached = this._tradeFocusTicks;
         const source = (cached && cached.key === this._tradeFocusKey(token, focus)) ? cached.ticks : tickData;
         const trimmed = this._ticksInRange(source, focus.trimStart, focus.trimEnd);
-        this._lastWindow = { trimStart: focus.trimStart, trimEnd: focus.trimEnd, pinned: true };
-        return { trimmed, trimStart: focus.trimStart, trimEnd: focus.trimEnd, tokenSignals };
+        this._lastWindow = { trimStart: focus.trimStart, trimEnd: focus.trimEnd, pinned: true, annStart: focus.trimStart, annEnd: focus.trimEnd };
+        return { trimmed, trimStart: focus.trimStart, trimEnd: focus.trimEnd, annStart: focus.trimStart, annEnd: focus.trimEnd, tokenSignals, source: source.length ? source : tickData };
       }
     }
+    // 🎯 默认/N 秒窗口的数据源：基数=最早一页（单页上限），展示窗口落在页外/跨越页尾时窗内
+    // ticks 不全——区间补拉的 ticks（_prepareWindowTicks 落缓存）覆盖当前展示窗口时用它
+    const base = tickData;
+    tickData = this._windowTicksSource(token, base);
     // 观察信号时刻也是本 token 的信号时刻：并入窗口框架（首末信号±5min）——
     // action 筛选视图 this.signals 无 OBSERVE 行，不并入则观察标注会被窗口过滤剔掉
     const observeTimes = (this._lastObserveSignals || [])
@@ -2559,6 +2849,8 @@ class ExperimentSignals {
     const firstTickTime = tickData.length > 0
       ? Math.min(...tickData.map(t => new Date(t.block_time).getTime()))
       : null;
+    // 汇率序列的数据源不能是空数组（空=USD 价当 BNB 价画）：窗口数据源为空时回落基数
+    const rateSource = tickData.length ? tickData : base;
 
     if (this._fullTickRange) {
       // 全量模式：数据已分页拉全（信号区间的 ticks 可能在单页之后），
@@ -2576,8 +2868,8 @@ class ExperimentSignals {
           const ms = new Date(t.block_time).getTime();
           return Number.isFinite(ms) && ms >= trimStart && ms <= trimEnd;
         });
-        this._lastWindow = { trimStart, trimEnd };
-        return { trimmed, trimStart, trimEnd, tokenSignals };
+        this._lastWindow = { trimStart, trimEnd, annStart: trimStart, annEnd: trimEnd };
+        return { trimmed, trimStart, trimEnd, annStart: trimStart, annEnd: trimEnd, tokenSignals, source: rateSource };
       }
       // 无信号：退化为全量展示（几万条 ticks 用循环求 min/max——Math.min(...arr) spread 会栈溢出）
       let trimStart = firstTickTime;
@@ -2588,37 +2880,33 @@ class ExperimentSignals {
         if (trimStart == null || ms < trimStart) trimStart = ms;
         if (trimEnd == null || ms > trimEnd) trimEnd = ms;
       }
-      this._lastWindow = { trimStart, trimEnd };
-      return { trimmed: tickData, trimStart, trimEnd, tokenSignals };
+      this._lastWindow = { trimStart, trimEnd, annStart: trimStart, annEnd: trimEnd };
+      return { trimmed: tickData, trimStart, trimEnd, annStart: trimStart, annEnd: trimEnd, tokenSignals, source: rateSource };
     }
 
     let trimmed = tickData;
+    let win = null; // 展示窗口界（时间标注窗与裁剪同界；无展示窗口=null → 标注窗回落窗内 ticks 界）
     if (this.tickWindowSec != null && this.tickWindowSec > 0 && firstTickTime != null) {
       // 用户指定时间窗口：只展示代币发出后 [0, N秒] 内的 ticks
-      const windowEnd = firstTickTime + this.tickWindowSec * 1000;
+      win = this._displayWindowBounds(token, tickData); // [首 tick, 首 tick + N 秒]
+      const windowEnd = win ? win.trimEnd : NaN;
       trimmed = tickData.filter(t => new Date(t.block_time).getTime() <= windowEnd);
     } else if ((tokenSignals.length > 0 || observeTimes.length > 0) && tickData.length > 0) {
       // 默认：首末信号区间 ±5 分钟（覆盖全部轮次信号；只取首信号±5min 会漏掉
       // 稍晚于首信号+5min 的卖出信号——4PAY 场景末信号恰在首信号+5min 之外；
       // 纯观察票无买卖信号时以观察时刻定窗）
-      const signalTimes = tokenSignals
-        .map(s => new Date(s.timestamp || s.created_at).getTime())
-        .filter(Number.isFinite)
-        .concat(observeTimes);
-      const firstSignalTime = signalTimes.length ? Math.min(...signalTimes) : null;
-      const lastSignalTime = signalTimes.length ? Math.max(...signalTimes) : null;
-      if (firstSignalTime != null && lastSignalTime != null) {
-        const WINDOW_MS = 5 * 60 * 1000;
+      win = this._displayWindowBounds(token, tickData); // 首末信号 ±5min
+      if (win) {
         trimmed = tickData.filter(t => {
           const tTime = new Date(t.block_time).getTime();
-          return tTime >= firstSignalTime - WINDOW_MS && tTime <= lastSignalTime + WINDOW_MS;
+          return tTime >= win.trimStart && tTime <= win.trimEnd;
         });
         // 窗口内数据太少（<10 条），放宽到 ±10 分钟
-        if (trimmed.length < 10) {
-          const wideWindow = 10 * 60 * 1000;
+        if (trimmed.length < TICK_WINDOW_MIN_TICKS) {
+          win = this._displayWindowBounds(token, tickData, TICK_WINDOW_WIDE_MS);
           trimmed = tickData.filter(t => {
             const tTime = new Date(t.block_time).getTime();
-            return tTime >= firstSignalTime - wideWindow && tTime <= lastSignalTime + wideWindow;
+            return tTime >= win.trimStart && tTime <= win.trimEnd;
           });
         }
       }
@@ -2627,8 +2915,10 @@ class ExperimentSignals {
     const trimTimes = trimmed.map(t => new Date(t.block_time).getTime());
     const trimStart = trimTimes.length > 0 ? Math.min(...trimTimes) : null;
     const trimEnd = trimTimes.length > 0 ? Math.max(...trimTimes) : null;
-    this._lastWindow = { trimStart, trimEnd };
-    return { trimmed, trimStart, trimEnd, tokenSignals };
+    const annStart = win ? win.trimStart : trimStart;
+    const annEnd = win ? win.trimEnd : trimEnd;
+    this._lastWindow = { trimStart, trimEnd, annStart, annEnd };
+    return { trimmed, trimStart, trimEnd, annStart, annEnd, tokenSignals, source: rateSource };
   }
 
   /**
@@ -2832,7 +3122,7 @@ class ExperimentSignals {
     const wrapper = document.getElementById('candle-chart-wrapper');
     if (!tickData || !tickData.length) { if (wrapper) wrapper.classList.add('hidden'); return; }
 
-    const { trimmed, trimStart, trimEnd, tokenSignals } = this._trimTicksByWindow(tickData, token);
+    const { trimmed, trimStart, trimEnd, annStart, annEnd, tokenSignals, source } = this._trimTicksByWindow(tickData, token);
     const data = this._buildBlockCandles(trimmed);
     if (!data) { if (wrapper) wrapper.classList.add('hidden'); return; }
     if (wrapper) wrapper.classList.remove('hidden');
@@ -2840,16 +3130,17 @@ class ExperimentSignals {
     if (this.candleChart) { this.candleChart.destroy(); this.candleChart = null; }
     if (this.candleVolumeChart) { this.candleVolumeChart.destroy(); this.candleVolumeChart = null; }
 
-    const signalAnnotations = this._buildSignalAnnotations(tokenSignals, trimStart, trimEnd);
-    // 成交标注（双口径）：细点线 + 成交价点位（与散点图同款）
-    const tradeMarks = this._buildTradeAnnotations(this._lastTokenTrades, tokenSignals, trimStart, trimEnd, tickData);
+    // 时间标注（信号线/观察/轮次/反作弊）按时间标注窗过滤（与散点图同口径）；成交标注按窗内 ticks 界 +5min 缓冲
+    const signalAnnotations = this._buildSignalAnnotations(tokenSignals, annStart, annEnd);
+    // 成交标注（双口径）：细点线 + 成交价点位（与散点图同款；汇率序列取窗口数据源 source）
+    const tradeMarks = this._buildTradeAnnotations(this._lastTokenTrades, tokenSignals, trimStart, trimEnd, source);
     signalAnnotations.push(...tradeMarks.annotations);
     // 叙事轮次标注（C84）：析起/析毕虚线（与散点图同款）
-    signalAnnotations.push(...this._buildNarrativeRoundAnnotations(this._lastNarrativeRounds, trimStart, trimEnd));
+    signalAnnotations.push(...this._buildNarrativeRoundAnnotations(this._lastNarrativeRounds, annStart, annEnd));
     // 观察信号时刻标注（OBSERVE）：青虚线（与散点图同款）
-    signalAnnotations.push(...this._buildObserveAnnotations(this._lastObserveSignals, trimStart, trimEnd));
+    signalAnnotations.push(...this._buildObserveAnnotations(this._lastObserveSignals, annStart, annEnd));
     // 反作弊判定时刻标注（G12）：点虚线按 grade 着色（与散点图同款）
-    signalAnnotations.push(...this._buildCheatAnnotations(this._lastCheatDetections, trimStart, trimEnd));
+    signalAnnotations.push(...this._buildCheatAnnotations(this._lastCheatDetections, annStart, annEnd));
     // ⭐ famous 操作点位（金▲买/紫▼卖，与散点图同款口径与配色）
     const famousMarks = this._buildFamousPoints(trimmed);
     // 🧠 聪明钱操作点位（青▲买/粉▼卖，与散点图同款口径与配色；famous 优先防双计）
@@ -2959,8 +3250,9 @@ class ExperimentSignals {
           } },
         },
         scales: {
-          // 🎯 _pinnedXRange()：成交聚焦窗口钉轴（主图/量图同钉保持上下对齐；其余窗口模式=空对象）
-          x: { type: 'time', ...this._pinnedXRange(), time: { tooltipFormat: 'HH:mm:ss', displayFormats: { second: 'HH:mm:ss', minute: 'HH:mm' } },
+          // 🎯 _pinnedXRange()：成交聚焦窗口钉轴（主图/量图同钉保持上下对齐；其余窗口模式=空对象）；
+          //    _suggestedXRange()：其余窗口模式轴至少铺满窗内 ticks 界 ∪ 标注位置（与散点图/Holder 图同窗）
+          x: { type: 'time', ...this._pinnedXRange(), ...this._suggestedXRange(signalAnnotations), time: { tooltipFormat: 'HH:mm:ss', displayFormats: { second: 'HH:mm:ss', minute: 'HH:mm' } },
                // candlestick 控制器给 x 轴泄漏 ticks.source:'data'/major/autoSkipPadding:75（刻度=数据点时间戳，跳选后轴末端整段无刻度），
                // 显式恢复 time 轴默认整刻度，保证铺满全轴（与散点图同口径）
                ticks: { font: { size: 10 }, maxTicksLimit: 12, source: 'auto', major: { enabled: false }, autoSkipPadding: 3 },
