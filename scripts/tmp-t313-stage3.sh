@@ -26,6 +26,8 @@ run_one() { # <tag> <基底 expId> <实验名> <超时秒>
 }
 
 node scripts/tmp-t313-patch-registry.cjs "$V" > "logs/t313-patch-$V.out" 2>&1 || { note "FAIL 注册表补丁 $V"; echo "STAGE3_DONE $V rc=1" >> "$SUM"; exit 1; }
+# 对拍包：从「本工作树注册表」取判据全文写进 P20（两层同文）；同名同定义已存在 → SKIP，同名不同义 → 退出码 2 中止
+node scripts/tmp-t313-pack.cjs "$PACK" "$DESC（对拍包，非生产）" 2>&1 | grep '^PACK_RESULT=' | tee -a "$SUM" || { note "FAIL 建包 $PACK"; echo "STAGE3_DONE $V rc=1" >> "$SUM"; exit 1; }
 note "T313 阶段 3 开始 变体=$V 包=$PACK HEAD=$(git rev-parse --short HEAD)｜$DESC"
 run_one coll a890427c-93bc-4e00-bdb3-217229427be7 "t313$(echo $V | tr a-z A-Z)-金狗68" 1800; RC=$?
 run_one w1 a086efe1-00d4-403f-a5e6-0af0a9d7c2c8 "t313$(echo $V | tr a-z A-Z)-w1-36h-1205-1206" 3600 || RC=1
