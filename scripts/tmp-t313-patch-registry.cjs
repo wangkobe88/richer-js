@@ -77,6 +77,17 @@ const VARIANTS = {
       + 'AND tradedBlkCount >= 8 AND tradedBlkCount <= 70 AND minMaxBlockSpan >= 8',
     activateArms: ['mm_heavy_sell_pressure'],
   },
+  // A2G80F20_SP110_B70_NOT10：同触发判据，门层再激活臭名昭著钱包重仓臂 mm_notorious_holder（notoriousWalletCircPct>=10%）
+  a2g80f20_sp110_b70_not10: {
+    condition: 'tokenAgeSec >= 3 AND actTotalBnb >= 2.5 '
+      + 'AND tradesPerSecSinceLaunch >= 1.5 AND blockGapLe1Pct16 >= 80 '
+      + 'AND bundle2WalletBnbSharePct >= 60 '
+      + 'AND firstBlockBuySupplyPct < 20 '
+      + 'AND launchBundleClusterSharePct <= 40 '
+      + 'AND currentVsLaunchPct >= 80 AND currentVsLaunchPct <= 600 '
+      + 'AND tradedBlkCount >= 8 AND tradedBlkCount <= 70 AND minMaxBlockSpan >= 8',
+    activateArms: ['mm_heavy_sell_pressure', 'mm_notorious_holder'],
+  },
   // B3：B1 再加集中度 top1/top2（候选，未跑；用户点名才用）
   b3: 'tokenAgeSec >= 3 AND actTotalBnb >= 2.5 '
     + 'AND tradesPerSecSinceLaunch >= 1.5 AND blockGapLe1Pct16 >= 85 '

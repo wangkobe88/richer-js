@@ -174,7 +174,7 @@ console.log('C. 激活范围（wash 同款显式激活臂：allow 才拦）');
 
 console.log('D. 版本 / 探针 / 快照透传 / 源码口径');
 {
-    check('D1 FP 版本=FP58（T267 老票临买复热现行；FP57=T256 top2_extreme 退役）', () => assert.strictEqual(FP.FACTOR_PREBUY_VERSION, 'FP70'));
+    check('D1 FP 版本=FP58（T267 老票临买复热现行；FP57=T256 top2_extreme 退役）', () => assert.strictEqual(FP.FACTOR_PREBUY_VERSION, 'FP71'));
     check('D2 常量线值：N=3 / 绝对值带 [0.3,1)',
         () => assert.deepStrictEqual([FP.SPLIT_BUY_MIN_N, FP.SPLIT_BUY_MIN_BNB, FP.SPLIT_BUY_MAX_BNB], [3, 0.3, 1]));
     const fa = newFA();
