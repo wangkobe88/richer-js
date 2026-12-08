@@ -40,6 +40,13 @@ const VARIANTS = {
     + 'AND launchBundleClusterSharePct <= 40 '
     + 'AND currentVsLaunchPct >= 80 AND currentVsLaunchPct <= 600 '
     + 'AND tradedBlkCount >= 8 AND minMaxBlockSpan >= 8',
+  // A2G80：A2 将 blockGapLe1Pct16 >= 85 放松一格到 >= 80（2026-12-08 用户拍板引擎对拍）
+  a2g80: 'tokenAgeSec >= 3 AND actTotalBnb >= 2.5 '
+    + 'AND tradesPerSecSinceLaunch >= 1.5 AND blockGapLe1Pct16 >= 80 '
+    + 'AND bundle2WalletBnbSharePct >= 60 '
+    + 'AND launchBundleClusterSharePct <= 40 '
+    + 'AND currentVsLaunchPct >= 80 AND currentVsLaunchPct <= 600 '
+    + 'AND tradedBlkCount >= 8 AND minMaxBlockSpan >= 8',
   // B3：B1 再加集中度 top1/top2（候选，未跑；用户点名才用）
   b3: 'tokenAgeSec >= 3 AND actTotalBnb >= 2.5 '
     + 'AND tradesPerSecSinceLaunch >= 1.5 AND blockGapLe1Pct16 >= 85 '
