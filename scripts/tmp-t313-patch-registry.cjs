@@ -66,6 +66,17 @@ const VARIANTS = {
       + 'AND tradedBlkCount >= 8 AND minMaxBlockSpan >= 8',
     activateArms: ['mm_heavy_sell_pressure'],
   },
+  // A2G80F20_SP110_B70：在 a2g80f20_sp110 基础上加 tradedBlkCount <= 70（2026-12-08 用户拍板）
+  a2g80f20_sp110_b70: {
+    condition: 'tokenAgeSec >= 3 AND actTotalBnb >= 2.5 '
+      + 'AND tradesPerSecSinceLaunch >= 1.5 AND blockGapLe1Pct16 >= 80 '
+      + 'AND bundle2WalletBnbSharePct >= 60 '
+      + 'AND firstBlockBuySupplyPct < 20 '
+      + 'AND launchBundleClusterSharePct <= 40 '
+      + 'AND currentVsLaunchPct >= 80 AND currentVsLaunchPct <= 600 '
+      + 'AND tradedBlkCount >= 8 AND tradedBlkCount <= 70 AND minMaxBlockSpan >= 8',
+    activateArms: ['mm_heavy_sell_pressure'],
+  },
   // B3：B1 再加集中度 top1/top2（候选，未跑；用户点名才用）
   b3: 'tokenAgeSec >= 3 AND actTotalBnb >= 2.5 '
     + 'AND tradesPerSecSinceLaunch >= 1.5 AND blockGapLe1Pct16 >= 85 '
