@@ -144,6 +144,11 @@ function buildFactorValuesForTimeSeries(factorResults) {
     // T277 买入后有效腿两键（2026-12-01）：止损 A/B/F 腿与门判据现行键——腿龄只计买入后、深度只算买入后新增
     fallLegSecAfterEntry: factorResults.fallLegSecAfterEntry ?? null,
     fallLegDepthPctAfterEntry: factorResults.fallLegDepthPctAfterEntry ?? null,
+    // T313 续六 块级柔性下跌腿四键（同块末价抗夹子 + 轻度回弹不重置）
+    fallLegSecFlex: factorResults.fallLegSecFlex ?? null,
+    fallLegDepthPctFlex: factorResults.fallLegDepthPctFlex ?? null,
+    fallLegSecFlexAfterEntry: factorResults.fallLegSecFlexAfterEntry ?? null,
+    fallLegDepthPctFlexAfterEntry: factorResults.fallLegDepthPctFlexAfterEntry ?? null,
     // T269 直线砸盘（2026-11-30）：下跌腿内任意 3 秒窗口最大跌幅——卖出过滤门第六门豁免判据源；信号复盘须落库
     fallLegMaxDrop3sPct: factorResults.fallLegMaxDrop3sPct ?? null,
     // T245 上涨趋势认知密度三键（2026-11-28 计划）：10s 窗钱包密度——「密度超高」

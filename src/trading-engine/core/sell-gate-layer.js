@@ -277,8 +277,15 @@ function evaluateSellGateArms(cfg, factors, leg, policy = null) {
     // +122%）：判据换买入后有效腿两键——腿龄只计买入后（新一轮下跌=腿起点在买入后全腿算；
     // 买入点在腿里只算买入后部分）、深度只算买入后新增（旧腿停滞≈0 恒不过线）。旧键
     // fallLegSec/fallLegDepthPct（全腿口径）仍在 factor 表供观察，不再进门判据
-    const fallSec = f.fallLegSecAfterEntry;
-    const fallDepth = f.fallLegDepthPctAfterEntry;
+    // ── 触发腿签名（腿身份事实：头注「触发腿特例」）──
+    const condText = legConditionText(leg);
+    const stallLeg = !!(condText && condText.includes(STALL_SIGNATURE_FACTOR));
+    const downtrendLeg = !!(condText && condText.includes(DOWNTREND_LEG_SIGNATURE_FACTOR));
+    // T313 续六 柔性下跌腿适配：触发腿引用 fallLegSecFlex 时，第六门强下跌趋势与 T257b 确认豁免同步读柔性两键；
+    // 存量腿（仍用 fallLegSecAfterEntry）读原两键，行为 100% 不变。
+    const useFlexFall = !!(condText && condText.includes('fallLegSecFlex'));
+    const fallSec = useFlexFall ? f.fallLegSecFlexAfterEntry : f.fallLegSecAfterEntry;
+    const fallDepth = useFlexFall ? f.fallLegDepthPctFlexAfterEntry : f.fallLegDepthPctAfterEntry;
     const fallMaxDrop3s = f.fallLegMaxDrop3sPct;
     const entryAct = f.entryActTotalBnb30s;
     const sinceBuyDd = f.drawdownFromHighestSinceLastBuy;
@@ -287,11 +294,6 @@ function evaluateSellGateArms(cfg, factors, leg, policy = null) {
     const act30 = f.actTotalBnb30s;
     const entryWeakZhuang = f.entryWeakZhuangShape;
     const lastTickBuy = f.anchorTickIsBuy;
-
-    // ── 触发腿签名（腿身份事实：头注「触发腿特例」）──
-    const condText = legConditionText(leg);
-    const stallLeg = !!(condText && condText.includes(STALL_SIGNATURE_FACTOR));
-    const downtrendLeg = !!(condText && condText.includes(DOWNTREND_LEG_SIGNATURE_FACTOR));
     // 通过门 binding（T29X）：检测腿身份由 strategy 对象字段承载（loadStrategies 装载 sellKind/passGate），
     // 不再用 condition 子串匹配（检测腿 condition 已去掉 entryWeakZhuangShape 前缀）
     const detectionLeg = !!(leg && leg.sellKind === 'detection');

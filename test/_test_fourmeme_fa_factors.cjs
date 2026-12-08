@@ -869,6 +869,9 @@ function scenarioFactorKeys(FA, baselineKeys) {
         // T313 续三 首块买入占总供应量 %（首个成交块内买入 token 量 ÷ totalSupply × 100；首块闭合即锁定）
         // ——详见 _test_first_block_buy_supply_pct.cjs
         'firstBlockBuySupplyPct',
+        // T313 续六 块级柔性下跌腿四键（同块末价抗夹子 + 轻度回弹 <flexFallSwingPct 不重置）
+        // ——详见 _test_flex_fall_leg.cjs
+        'fallLegSecFlex', 'fallLegDepthPctFlex', 'fallLegSecFlexAfterEntry', 'fallLegDepthPctFlexAfterEntry',
     ];
     const added = [...keys].filter(k => !baselineKeys.has(k));
     // T71（2026-10-26）防复活反证：earlyTrades* 出生锚 90s 冻结窗十键整族已删

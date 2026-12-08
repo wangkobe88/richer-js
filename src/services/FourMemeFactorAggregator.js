@@ -357,6 +357,7 @@ const FACTOR_PARAM_DEFAULTS = {
     trendAbsMinTicks: 3,         // widened fallback 最少总数（母版同）
     crashSpeedWindowMs: 10000,   // 砸速窗（母版 2500ms）
     crashSpeedMinDtMs: 3000,     // 砸速分母下限（母版 500ms≈1 slot；BSC≈1 block）
+    flexFallSwingPct: 8,         // T313 续六 卖侧块级柔性下跌腿反弹容忍 %（同块末价归并抗夹子 + <本值轻度回弹不重置下跌腿）
     bigHolderMinCumBuyBnb: 1.0,  // 大户门槛=累计买入（母版 2.9 SOL；BSC tradeAmount 0.1 的 10×）
     secRsiMaxBars: 60,           // 秒收盘环形窗（母版同）
     // ── 市场截面 cohort 三参数（回迁批 2.6；母版 config 顶层级，此处并入 factorParams 统一覆盖）──
@@ -1817,7 +1818,7 @@ class FourMemeFactorAggregator extends EventEmitter {
             //    只迟 wallet 段，价格段 WSS 到达即喂不受影响）。读点发射
             //    chg5Pct/chg10Pct/chg30Pct；_pruneRelPriceTrend 摊销裁剪（65s 窗
             //    三键共用原料，2× 窗余量）──
-            state._relPriceTrend.push({ ts, price: priceBnb });
+            state._relPriceTrend.push({ ts, price: priceBnb, blk: blockNumber });
             // ── T249 有交易块末价链（2026-11-28 用户裁定「要看买点之前有交易的 10 个块
             //    增长情况……不能只看时间」——时间窗对冷票失真：0x5287 案 fire 前 30s
             //    只有 3 笔买、时间窗 chg30=+13.9 照过，块窗键 null fail-closed 拦）：
@@ -4697,6 +4698,86 @@ class FourMemeFactorAggregator extends EventEmitter {
         return out;
     }
 
+    /**
+     * T313 续六 块级柔性下跌腿四键（2026-12-08 用户看 AI 0x6f01 卖晚案「核心问题还是下跌腿被重置了，
+     * 能不能使用一个 flexible 的算法，轻度回弹不要重置」）：
+     *   1) 同块末价归并（同 blk 保留最后一笔可靠价，天然免疫同区块 MEV 夹子先买后卖造成的虚假反弹）；
+     *   2) 摆动阈值取 factorParams.flexFallSwingPct（缺省 8%，轻度回弹 <8% 不断腿、≥8% 实质反弹才重置）；
+     *   3) 不动既有 fallLeg* / riseLeg* 键（买侧上涨趋势认知 100% 零影响）；
+     *   4) AfterEntry 两键与 T277 fallLeg*AfterEntry 完全同构（新腿全腿算、旧腿延续只算买入后新增、无锚 null、上涨中 Sec=0/Depth=null）。
+     */
+    _flexFallLegFactors(state, now) {
+        const out = {
+            fallLegSecFlex: null,
+            fallLegDepthPctFlex: null,
+            fallLegSecFlexAfterEntry: null,
+            fallLegDepthPctFlexAfterEntry: null,
+        };
+        const arr = state._relPriceTrend;
+        if (!Array.isArray(arr) || arr.length < 2) return out;
+        // 1. 按块号归并同块末价（无 blk 的点原样保留，兼容无块号夹具）
+        const blkArr = [];
+        for (const p of arr) {
+            if (blkArr.length && p.blk != null && blkArr[blkArr.length - 1].blk === p.blk) {
+                blkArr[blkArr.length - 1] = p;
+            } else {
+                blkArr.push(p);
+            }
+        }
+        if (blkArr.length < 2) return out;
+        const swingPct = (typeof this._fp.flexFallSwingPct === 'number' && Number.isFinite(this._fp.flexFallSwingPct) && this._fp.flexFallSwingPct > 0)
+            ? this._fp.flexFallSwingPct : 8;
+        const rel = blkArr.map((p) => ({ dt: p.ts, priceBnb: p.price }));
+        const sw = detectSwings(rel, swingPct);
+        if (sw.lastDir === null) return out;
+
+        const lastP = blkArr[blkArr.length - 1];
+        if (sw.lastDir === -1) {
+            const hp = sw.points[sw.points.length - 1];
+            out.fallLegSecFlex = Math.max(0, parseFloat(((now - hp.dt) / 1000).toFixed(2)));
+            if (hp.price > 0 && lastP.price < hp.price) {
+                out.fallLegDepthPctFlex = parseFloat(((1 - lastP.price / hp.price) * 100).toFixed(2));
+            }
+        } else if (sw.lastDir === 0) {
+            if (lastP.price > blkArr[0].price) {
+                out.fallLegSecFlex = 0;
+            } else {
+                let maxP = blkArr[0];
+                for (const p of blkArr) if (p.price > maxP.price) maxP = p;
+                out.fallLegSecFlex = Math.max(0, parseFloat(((now - maxP.ts) / 1000).toFixed(2)));
+                if (maxP.price > 0 && lastP.price < maxP.price) {
+                    out.fallLegDepthPctFlex = parseFloat(((1 - lastP.price / maxP.price) * 100).toFixed(2));
+                }
+            }
+        } else {
+            // sw.lastDir === 1：上涨中，有证据零值
+            out.fallLegSecFlex = 0;
+        }
+
+        // 买入后有效腿换算（与 T277 applyFallAfterEntry 同构）
+        const _pos = state._lastPositionKey ? state._positions.get(state._lastPositionKey) : null;
+        const buyAt = _pos ? (_pos.buySignalAt ?? _pos.buyTime ?? null) : null;
+        const buyPxBnb = (_pos && typeof _pos.buyPriceBnb === 'number' && Number.isFinite(_pos.buyPriceBnb) && _pos.buyPriceBnb > 0)
+            ? _pos.buyPriceBnb : null;
+        if (out.fallLegSecFlex != null && buyAt != null && typeof now === 'number' && Number.isFinite(now) && now >= buyAt) {
+            const holdSec = Math.max(0, parseFloat(((now - buyAt) / 1000).toFixed(2)));
+            const isNewLeg = out.fallLegSecFlex <= holdSec;
+            out.fallLegSecFlexAfterEntry = parseFloat(Math.min(out.fallLegSecFlex, holdSec).toFixed(2));
+            if (out.fallLegDepthPctFlex != null && Number.isFinite(out.fallLegDepthPctFlex)) {
+                if (isNewLeg) {
+                    out.fallLegDepthPctFlexAfterEntry = out.fallLegDepthPctFlex;
+                } else if (buyPxBnb != null && out.fallLegDepthPctFlex < 100 && lastP.price > 0) {
+                    const fallStartPrice = lastP.price / (1 - out.fallLegDepthPctFlex / 100);
+                    if (fallStartPrice > 0) {
+                        const depthAtBuy = (1 - buyPxBnb / fallStartPrice) * 100;
+                        out.fallLegDepthPctFlexAfterEntry = parseFloat((out.fallLegDepthPctFlex - depthAtBuy).toFixed(2));
+                    }
+                }
+            }
+        }
+        return out;
+    }
+
     _trendCognitionFactors(state, now) {
         const arr = state._relPriceTrend;
         const sw = _trendSwingsOf(arr);
@@ -6200,6 +6281,7 @@ class FourMemeFactorAggregator extends EventEmitter {
         // T245 上涨趋势认知 7 键（2026-11-28 计划）：纯读聚合零新状态——一次 zigzag
         // 摆动检测派生（趋势长度/均匀性/发出后回调/明确性强化）；null=缺证据 fail-closed
         const trendCog = this._trendCognitionFactors(state, now);
+        const flexFall = this._flexFallLegFactors(state, now);
         const blockRiseLeg = this._blockRiseLegFactors(state, now);
         const blkChg = this._tradedBlockChgFactors(state);
 
@@ -6631,6 +6713,11 @@ class FourMemeFactorAggregator extends EventEmitter {
             // 不能在下跌腿里」：腿龄只计买入后、深度只算买入后新增；null 语义见 _trendCognitionFactors）
             fallLegSecAfterEntry: trendCog.fallLegSecAfterEntry,
             fallLegDepthPctAfterEntry: trendCog.fallLegDepthPctAfterEntry,
+            // T313 续六 块级柔性下跌腿四键（同块末价抗夹子 + 轻度回弹 <flexFallSwingPct 不重置）
+            fallLegSecFlex: flexFall.fallLegSecFlex,
+            fallLegDepthPctFlex: flexFall.fallLegDepthPctFlex,
+            fallLegSecFlexAfterEntry: flexFall.fallLegSecFlexAfterEntry,
+            fallLegDepthPctFlexAfterEntry: flexFall.fallLegDepthPctFlexAfterEntry,
             fallLegMaxDrop3sPct: trendCog.fallLegMaxDrop3sPct, // T269 直线砸盘（腿内任意 3 秒窗口最大跌幅；第六门豁免判据源）
             surgeStartSec: trendCog.surgeStartSec,
             riseLegAmplPct: trendCog.riseLegAmplPct,
