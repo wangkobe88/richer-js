@@ -89,6 +89,24 @@ const line = (label, rows) => console.log(`  ${label.padEnd(30)} ${String(rows.l
     }
     const allOld = rows.filter((r) => r.old && r.old.firstBlk && r.old.early && r.old.rich && r.old.fam && r.old.famOrCheap && r.old.top && r.old.dev);
     line('  全部旧子句都真（≈只删密度的 A0）', allOld);
+    // 「买点帧门」语义的组合（买点那一帧判、拒了不再买=无推迟）：在识别层换口径的触发时刻叠加若干过滤
+    if (process.argv.includes('--combos') && name === '两窗合计') {
+      const ok = (r) => r.old && r.old.v.cv != null;
+      const G = {
+        '首块占比<0.25': (r) => r.old.firstBlk,
+        '价格≥100%': (r) => r.old.v.cv >= 100,
+        '价格≥150%': (r) => r.old.v.cv >= 150,
+        '首块占比<0.25 ∧ 价格≥100%': (r) => r.old.firstBlk && r.old.v.cv >= 100,
+        '首块占比<0.25 ∧ 价格≥150%': (r) => r.old.firstBlk && r.old.v.cv >= 150,
+        '首块占比<0.25 ∧ 集中度 top1/top2': (r) => r.old.firstBlk && r.old.top,
+        '首块占比<0.25 ∧ famous 双占比': (r) => r.old.firstBlk && r.old.fam,
+        '首块占比<0.25 ∧ dev 放行': (r) => r.old.firstBlk && r.old.dev,
+        '首块占比<0.25 ∧ 价格≥100% ∧ 集中度': (r) => r.old.firstBlk && r.old.v.cv >= 100 && r.old.top,
+      };
+      console.log('  —— 买点帧门语义（触发时刻判、拒=不买；静态，不建模被拒后别的类型会不会再买）');
+      line('不设门（识别层换口径原样）', rows.filter(ok));
+      for (const [k, fn] of Object.entries(G)) line('门：' + k, rows.filter((r) => ok(r) && fn(r)));
+    }
     const noEarly = rows.filter((r) => r.old && !r.old.early); const yesEarly = rows.filter((r) => r.old && r.old.early);
     console.log(`  （早熟窗两边的大赢票〔做市回合 ≥ +0.15 B〕：窗内 ${yesEarly.filter((r) => r.pnl >= 0.15).length} 张｜窗外 ${noEarly.filter((r) => r.pnl >= 0.15).length} 张）`);
     // 因子门层「只算不拦」的命中臂
