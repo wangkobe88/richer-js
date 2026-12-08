@@ -55,6 +55,17 @@ const VARIANTS = {
     + 'AND launchBundleClusterSharePct <= 40 '
     + 'AND currentVsLaunchPct >= 80 AND currentVsLaunchPct <= 600 '
     + 'AND tradedBlkCount >= 8 AND minMaxBlockSpan >= 8',
+  // A2G80F20_SP110：触发判据与 a2g80f20 逐字相同，门层激活做市卖压偏重臂 mm_heavy_sell_pressure（netLong<=50 ∧ curVs>110%）
+  a2g80f20_sp110: {
+    condition: 'tokenAgeSec >= 3 AND actTotalBnb >= 2.5 '
+      + 'AND tradesPerSecSinceLaunch >= 1.5 AND blockGapLe1Pct16 >= 80 '
+      + 'AND bundle2WalletBnbSharePct >= 60 '
+      + 'AND firstBlockBuySupplyPct < 20 '
+      + 'AND launchBundleClusterSharePct <= 40 '
+      + 'AND currentVsLaunchPct >= 80 AND currentVsLaunchPct <= 600 '
+      + 'AND tradedBlkCount >= 8 AND minMaxBlockSpan >= 8',
+    activateArms: ['mm_heavy_sell_pressure'],
+  },
   // B3：B1 再加集中度 top1/top2（候选，未跑；用户点名才用）
   b3: 'tokenAgeSec >= 3 AND actTotalBnb >= 2.5 '
     + 'AND tradesPerSecSinceLaunch >= 1.5 AND blockGapLe1Pct16 >= 85 '
@@ -67,29 +78,38 @@ const VARIANTS = {
 };
 
 const name = process.argv[2];
-if (!VARIANTS[name]) { console.error('用法：node scripts/tmp-t313-patch-registry.cjs <a0|a2|b1|b3>'); process.exit(1); }
-const text = VARIANTS[name];
+if (!VARIANTS[name]) { console.error('用法：node scripts/tmp-t313-patch-registry.cjs <' + Object.keys(VARIANTS).join('|') + '>'); process.exit(1); }
+const spec = typeof VARIANTS[name] === 'string' ? { condition: VARIANTS[name], activateArms: null } : VARIANTS[name];
+const text = spec.condition;
+const activateArms = Array.isArray(spec.activateArms) && spec.activateArms.length ? spec.activateArms : null;
 
 let s = fs.readFileSync(FILE, 'utf8');
 const idIdx = s.indexOf("id: 'market_maker_rhythm_pit'");
 if (idIdx < 0) throw new Error('找不到 market_maker_rhythm_pit 条目');
 const cIdx = s.indexOf('\n        condition:', idIdx);
 const pIdx = s.indexOf('\n        policy:', cIdx);
-if (cIdx < 0 || pIdx < 0 || pIdx < cIdx) throw new Error('找不到判据/政策的边界');
+const pEndIdx = s.indexOf('\n        },', pIdx);
+if (cIdx < 0 || pIdx < 0 || pEndIdx < 0 || pIdx < cIdx) throw new Error('找不到判据/政策的边界');
+const policyBlock = activateArms
+  ? `\n        policy: {\n            factorCheckArms: 'skip',\n            factorCheckArmActivate: ${JSON.stringify(activateArms)},\n            actFront: 'pass',\n            cheatCheck: 'skip',\n            buyPoint: 'stuffingOnly',\n        },`
+  : `\n        policy: {\n            factorCheckArms: 'skip',\n            actFront: 'pass',\n            cheatCheck: 'skip',\n            buyPoint: 'stuffingOnly',\n        },`;
 s = s.slice(0, cIdx)
-    + `\n        condition: '${text}', // T313 A 臂 ${name}：对拍工作树临时补丁（未提交）；原文见 git`
-    + s.slice(pIdx);
+    + `\n        condition: '${text}', // T313 臂 ${name}：对拍工作树临时补丁（未提交）；原文见 git`
+    + policyBlock
+    + s.slice(pEndIdx + '\n        },'.length);
 fs.writeFileSync(FILE, s);
 
-// 回读断言：模块里的判据必须逐字等于变体全文
+// 回读断言：模块里的判据与 policy 必须逐字等于变体定义
 delete require.cache[require.resolve(path.join(ROOT, 'src', 'market-analysis', 'point-type-router.js'))];
 const reg = require(path.join(ROOT, 'src', 'market-analysis', 'point-type-router.js'));
 const mm = reg.POINT_TYPES.find((t) => t.id === 'market_maker_rhythm_pit');
 if (mm.condition !== text) throw new Error('回读判据 ≠ 变体全文');
+const gotAct = Array.isArray(mm.policy && mm.policy.factorCheckArmActivate) ? mm.policy.factorCheckArmActivate : null;
+if (JSON.stringify(gotAct) !== JSON.stringify(activateArms)) throw new Error(`回读 policy.factorCheckArmActivate=${JSON.stringify(gotAct)} ≠ ${JSON.stringify(activateArms)}`);
 if (mm.condition.includes('bundleBlockDensityPct')) throw new Error('判据仍含 bundleBlockDensityPct');
 if (name === 'a2' && /firstBlockBuyShare|sinceLaunchTrades|famous|top1Holder|top2Holder|devSelfBuy/.test(mm.condition)) throw new Error('a2 不应含买点过滤子句');
 if (name === 'a0' && !/firstBlockBuyShare < 0.25/.test(mm.condition)) throw new Error('a0 应保留首块占比子句');
 if (name === 'b1' && (!/firstBlockBuyShare < 0.25/.test(mm.condition) || /sinceLaunchTrades|famous|top1Holder|top2Holder|devSelfBuy|actTotalBnb >= 3.75/.test(mm.condition))) throw new Error('b1 应只比 a2 多首块占比子句');
 if (name === 'b3' && (!/firstBlockBuyShare < 0.25/.test(mm.condition) || !/top1HolderSupplyPct <= 15 AND top2HolderCircPct <= 40/.test(mm.condition) || /sinceLaunchTrades|famous|devSelfBuy|actTotalBnb >= 3.75/.test(mm.condition))) throw new Error('b3 应只比 b1 多集中度子句');
-console.log(`PATCH_OK variant=${name} POINT_TYPE_VERSION=${reg.POINT_TYPE_VERSION} active=${mm.active}`);
+console.log(`PATCH_OK variant=${name} POINT_TYPE_VERSION=${reg.POINT_TYPE_VERSION} active=${mm.active} activateArms=${JSON.stringify(gotAct)}`);
 console.log(`PATCH_COND=${mm.condition}`);
