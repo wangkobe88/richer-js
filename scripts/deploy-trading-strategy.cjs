@@ -483,7 +483,7 @@ const PACK_DEFINITION = {
       "condition": "marketCap >= 6 AND fallLegSecAfterEntry >= 15 AND fallLegDepthPctAfterEntry >= 15",
       "cards": "all",
       "maxExecutions": null,
-      "cooldownSec": 10,
+      "cooldownSec": 3,
       "bypassDebounce": false,
       "sellDebounce": {
         "debounceMs": 2500,
@@ -504,7 +504,7 @@ const PACK_DEFINITION = {
       "condition": "marketCap >= 6 AND fallLegSecAfterEntry >= 0 AND fallLegDepthPctAfterEntry >= 25",
       "cards": "all",
       "maxExecutions": null,
-      "cooldownSec": 10,
+      "cooldownSec": 3,
       "bypassDebounce": false,
       "sellDebounce": {
         "debounceMs": 2500,
@@ -606,7 +606,7 @@ const PACK_DEFINITION = {
       "condition": "marketCap >= 6 AND fallLegSecAfterEntry >= 5 AND fallLegDepthPctAfterEntry >= 15 AND anchorTickIsBuy == 0",
       "cards": "all",
       "maxExecutions": null,
-      "cooldownSec": 10,
+      "cooldownSec": 3,
       "bypassDebounce": false,
       "sellDebounce": {
         "debounceMs": 1000,
@@ -699,7 +699,7 @@ const PACK_DEFINITION = {
       "condition": "(marketCap < 6 OR marketCap IS NULL) AND fallLegSecAfterEntry >= 15 AND fallLegDepthPctAfterEntry >= 15",
       "cards": "all",
       "maxExecutions": null,
-      "cooldownSec": 10,
+      "cooldownSec": 3,
       "bypassDebounce": false,
       "sellDebounce": {
         "debounceMs": 8000,
@@ -716,7 +716,7 @@ const PACK_DEFINITION = {
       "condition": "(marketCap < 6 OR marketCap IS NULL) AND fallLegSecAfterEntry >= 0 AND fallLegDepthPctAfterEntry >= 25",
       "cards": "all",
       "maxExecutions": null,
-      "cooldownSec": 10,
+      "cooldownSec": 3,
       "bypassDebounce": false,
       "sellDebounce": {
         "debounceMs": 8000,
