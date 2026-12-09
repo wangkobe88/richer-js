@@ -4,7 +4,8 @@
 // 覆盖：
 //   A. FA 键 postPeakLiqPct（峰后流动性比 %）：纯函数真值表 / 真 FA 端到端 / ★两阶段喂食恰计一次 /
 //      首 10 分钟后冻结 / 负秒不计 / 探针收键
-//   B. 注册表条目：id / label / active:false / 判据全文 / policy ≡ early_liquidity_entry（逐字） / PT140
+//   B. 注册表条目：id / label / active:false / 判据全文 / policy = 原臂全豁免四键 + factorCheckArmActivate ['recent_buy_surge']
+//      （T315 续十三 买点前短窗买入额过猛臂，PT141）/ 版本
 //   C. ★排位：unfired_low_activity → 本类型 → early_liquidity_entry → normal（本类型判据是原臂的超集，
 //      首匹配须排在它前面，排后面永远轮不到）
 //   D. 判据真值表：六子句边界 / null 拒（fail-closed）
@@ -143,8 +144,16 @@ check('B3 ★基线版不带三条亏损标记（用户「先不加测试一个�
   // 三条标记命中的帧仍能命中本类型（标记未进判据）
   assert.strictEqual(ev.evaluate(T.condition, { tokenAgeSec: 8, currentVsLaunchPct: 80, launchBigBuySharePct: 70, buyVolumeBnb: 6, marketCap: 14, postPeakLiqPct: 30, bundleBlockDensityPct: 80, actTotalBnb30s: 6 }), true);
 });
-check('B4 policy ≡ early_liquidity_entry 逐字（全豁免，测试口径）', () => assert.deepStrictEqual(T.policy, BASE.policy));
-check('B5 版本 PT140', () => assert.strictEqual(POINT_TYPE_VERSION, 'PT140'));
+// PT141 起（T315 续十三）：原臂的全豁免四键原样 + 显式激活臂 recent_buy_surge（买点前最近 20 笔成交里的买入额 ≥2.8 B 当帧拒）；
+// 判据不动（触发是触发、过滤是过滤）。臂本体见 test/_test_recent_buy_surge_arm.cjs。
+const FULL_EXEMPT = { factorCheckArms: 'skip', actFront: 'pass', cheatCheck: 'skip', buyPoint: 'stuffingOnly' };
+check('B4 policy = 原臂全豁免四键 + factorCheckArmActivate [recent_buy_surge]（PT141；原臂 policy 不变）', () => {
+  assert.deepStrictEqual(BASE.policy, FULL_EXEMPT);
+  const { factorCheckArmActivate, ...rest } = T.policy;
+  assert.deepStrictEqual(rest, FULL_EXEMPT);
+  assert.deepStrictEqual(factorCheckArmActivate, ['recent_buy_surge']);
+});
+check('B5 版本 PT141', () => assert.strictEqual(POINT_TYPE_VERSION, 'PT141'));
 
 console.log('C. ★排位');
 check('C1 unfired_low_activity → 本类型 → early_liquidity_entry → normal', () => {
@@ -242,10 +251,10 @@ const ALL = {}; for (const k of mkFA().getFactorKeys()) ALL[k] = null;
 const HIT = { ...ALL, tokenAgeSec: 10, currentVsLaunchPct: 80, launchBigBuySharePct: 70, buyVolumeBnb: 3, marketCap: 12, postPeakLiqPct: 30 };
 const on = (list) => { const o = {}; for (const t of POINT_TYPES) o[t.id] = false; for (const id of list) o[id] = true; o.normal = true; return o; };
 check('G1 注册表缺省（未激活）：命中形状落 normal 丢弃', () => assert.strictEqual(classifyPointType(HIT).type, 'normal'));
-check('G2 只激活本臂：命中形状归本类型、policy=全豁免、快照含判据六键', () => {
+check('G2 只激活本臂：命中形状归本类型、policy=全豁免四键 + recent_buy_surge、快照含判据六键', () => {
   const r = classifyPointType(HIT, on([ID]));
   assert.strictEqual(r.type, ID);
-  assert.deepStrictEqual(r.policy, { factorCheckArms: 'skip', actFront: 'pass', cheatCheck: 'skip', buyPoint: 'stuffingOnly' });
+  assert.deepStrictEqual(r.policy, { ...FULL_EXEMPT, factorCheckArmActivate: ['recent_buy_surge'] });
   for (const k of KEYS6) assert.ok(k in (r.snapshot || {}), '快照缺键 ' + k);
 });
 check('G3 ★两臂都激活：命中形状先归本类型（排位在前），不被原臂抢走；只激活原臂 → 同一形状归原臂', () => {

@@ -212,7 +212,7 @@ async function main() {
   // ═══════════════ E. 版本钉+源码锁 ═══════════════
   console.log('E. 版本钉+源码锁');
   {
-    ok(FACTOR_PREBUY_VERSION === 'FP71', 'FP 版本=FP51（T255 修正 fam 3B→2B；断言随版本演进同步——历史：FP46 沉寂豁免、FP47 Jev 死板计算题因子化、FP48 crash 形态迁因子门、FP49 对倒钱包簇臂、FP50 参与结构三臂）');
+    ok(FACTOR_PREBUY_VERSION === 'FP72', 'FP 版本=FP51（T255 修正 fam 3B→2B；断言随版本演进同步——历史：FP46 沉寂豁免、FP47 Jev 死板计算题因子化、FP48 crash 形态迁因子门、FP49 对倒钱包簇臂、FP50 参与结构三臂）');
     const fp = fs.readFileSync(path.join(__dirname, '../src/market-analysis/factor-pre-buy-check.js'), 'utf8');
     ok(fp.includes('!stallRestart.hit && armBurstWeakWave('), '源码锁：弱波臂调用点受形状守卫');
     ok(/if \(!burstCtx && !tailActive && !stageCold && !stallRestartHit\) \{/.test(fp), '源码锁：low 五臂入口含 stallRestartHit 让位条件');
