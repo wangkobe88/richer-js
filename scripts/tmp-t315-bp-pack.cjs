@@ -6,7 +6,7 @@
 //   selltick 两簇不变，加 anchorTickIsBuy == 0（最新一笔 tick 是卖出才离场——拉盘后出现回落才认）
 //   none     entryBundleBuyClusters >= 999999（这条腿不触发；参照上限）
 // 用法：cd <工作树> && RJ_ROOT=<工作树> node scripts/tmp-t315-bp-pack.cjs <c3|selltick|none>     幂等：同名同定义 → SKIP；输出 PACK_RESULT=<json>
-// ⚠本工具以主包 v107（≥2 簇）为基底：主包已部署 v108（≥3 簇）后 CURRENT 断言会直接抛错（一次性对拍工具，留档）
+// ⚠本工具以主包 v107（≥2 簇、无 anchorTickIsBuy 子句）为基底：主包已是 v109（两簇 + anchorTickIsBuy == 0，= selltick 臂）——CURRENT 断言会直接抛错（一次性对拍工具，留档）
 'use strict';
 const path = require('path');
 const ROOT = process.env.RJ_ROOT || path.join(__dirname, '..');
