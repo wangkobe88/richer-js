@@ -86,7 +86,18 @@ check('B1 条目在场 / id / label / active:false（用户「设置为不激活
   assert.strictEqual(T.active, false);
 });
 check('B2 判据全文（票龄>=5 ∧ 涨幅>=60 ∧ 大户占比>=30 ∧ 累计买额>=1）', () => assert.strictEqual(T.condition, COND));
-check('B3 policy = {}（正常门链：FP 全臂 → AF3 → CF1 → BP 全链；不做市类型的全豁免——用户「用正常门链」）', () => assert.deepStrictEqual(T.policy, {}));
+check('B3 ★policy = 全豁免（与做市类型逐字相同：因子门/活跃度门/作弊门跳过、买点门只留塞单门）——2026-12-09 用户「把门链关了吧，先跑裸数据看看情况，金狗召回率太低了」→「先全关，先跑」', () => {
+  const MM = POINT_TYPES.find((t) => t.id === 'market_maker_rhythm_pit');
+  assert.deepStrictEqual(T.policy, { factorCheckArms: 'skip', actFront: 'pass', cheatCheck: 'skip', buyPoint: 'stuffingOnly' });
+  assert.deepStrictEqual(T.policy, MM.policy);
+});
+check('B3b ★决策依据（事故现场留档）：首版正常门链下新腿信号 73% 被因子门 big_buy_defer 拦——该臂「刚出现大买单先别追」与判据「大户买额占比>=30%」的选票方向直接冲突', () => {
+  // 三窗引擎实测（182 实验 d95b825a / f04863f4 / 6f51e245，scripts/tmp-t315-gates.cjs）：
+  //   金狗68 未成交 47 张 → big_buy_defer 34；w1 263 → 191；w2 244 → 181（各 72%~74%）
+  // 判据里的 launchBigBuySharePct 键正是「有大户大额买入」的度量——不是巧合，是结构性冲突。
+  // ⚠首版（正常门链）结果：新腿净额 w1 +0.5254 / w2 −0.4026 B，金狗 68 只买到 3 张。
+  assert.ok(/launchBigBuySharePct >= 30/.test(T.condition));
+});
 check('B4 版本 PT139', () => assert.strictEqual(POINT_TYPE_VERSION, 'PT139'));
 
 console.log('C. ★排位');
@@ -176,12 +187,12 @@ console.log('G. 分类');
 const ALL = {}; for (const k of mkFA().getFactorKeys()) ALL[k] = null;
 const HIT = { ...ALL, tokenAgeSec: 10, currentVsLaunchPct: 80, launchBigBuySharePct: 70, buyVolumeBnb: 3 };
 check('G1 注册表缺省（本类型未激活）：命中形状落 normal 丢弃（分类跳过）', () => assert.strictEqual(classifyPointType(HIT).type, 'normal'));
-check('G2 实验级显式激活：命中形状归本类型、policy={}、快照含四键', () => {
+check('G2 实验级显式激活：命中形状归本类型、policy=全豁免、快照含四键', () => {
   const on = {}; for (const t of POINT_TYPES) on[t.id] = false;
   on[ID] = true; on.normal = true;
   const r = classifyPointType(HIT, on);
   assert.strictEqual(r.type, ID);
-  assert.deepStrictEqual(r.policy, {});
+  assert.deepStrictEqual(r.policy, { factorCheckArms: 'skip', actFront: 'pass', cheatCheck: 'skip', buyPoint: 'stuffingOnly' });
   for (const k of ['tokenAgeSec', 'currentVsLaunchPct', 'launchBigBuySharePct', 'buyVolumeBnb']) {
     assert.ok(k in (r.snapshot || {}), '快照缺键 ' + k);
   }

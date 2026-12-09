@@ -1067,8 +1067,8 @@ const POINT_TYPES = [
     //      launchBigBuyBnb=出生窗内累计买 ≥0.19B 的钱包 ∪ 同块等额首买组合计（FA T151/T172）。
     //   ④ buyVolumeBnb >= 1：累计买额下限（量能；重放里 T=5/V=1 为固定值）。
     //   「不大降」（距峰回撤上限）用户裁定不要求（重放：回撤 ≤15% 仅 +0.4B、少触发 14 次）。
-    // policy = {}（**正常门链，用户「用正常门链」**）：不做市类型的全豁免——本类型触发远宽于做市
-    //   （不看节奏/捆绑形态），全豁免会让本该拦烂票的门全部失效；FP 全臂 → AF3 → CF1 → BP 全链照走。
+    // policy：首版 = {}（正常门链，用户「用正常门链」）——首轮引擎对拍 73% 信号死在 big_buy_defer
+    //   （见条目内 policy 注释）；**现行 = 全豁免**（用户「先全关，先跑」，见条目内 policy 注释）。
     // **排位**：置 unfired_low_activity 之后、normal 之前——价位域（≥60%）与 steady_trend_climb /
     //   suspected_weak_zhuang（30~70%）重叠，类型靠首匹配认领，必须排在其后以免抢走现行类型的票。
     // active:false（用户「可以把新增的做市买入臂也设置为不激活，然后构建一个策略后试试新的理念」——
@@ -1079,7 +1079,12 @@ const POINT_TYPES = [
         label: '前期流动性充裕-涨后站稳-低位入场',
         condition: 'tokenAgeSec >= 5 AND currentVsLaunchPct >= 60 '
             + 'AND launchBigBuySharePct >= 30 AND buyVolumeBnb >= 1',
-        policy: {},
+        // policy（2026-12-09 用户裁定「那我觉得把门链关了吧，先跑裸数据看看情况，金狗召回率太低了」）：
+        //   首轮正常门链下新腿信号 73% 死在因子门 big_buy_defer（「刚出现大买单先别追」——与
+        //   本类型「大户买额占比 ≥30%」的选票方向直接冲突：新腿挑的正是这条臂要拦的形状），
+        //   金狗 68 里 45 张触发未成交。→ 改为与做市类型相同的全豁免（因子门 / 活跃度门 /
+        //   作弊门跳过，买点门只留塞单门），先拿裸数据。
+        policy: { factorCheckArms: 'skip', actFront: 'pass', cheatCheck: 'skip', buyPoint: 'stuffingOnly' },
     },
     {
         id: 'normal',
