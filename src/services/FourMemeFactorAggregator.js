@@ -317,6 +317,28 @@ const EQUAL_BUNDLE_WALLET_DUST_BNB = 0.01;
 //   「再大一些」的取值待用户看完对拍裁定；裁定为 N 时改本常量（或部署时写进实验级 factorParams）。
 const BUNDLE_PUMP_MIN_WALLETS = 5;
 const BUNDLE_PUMP_MIN_TOTAL_BNB = 0.2;
+// ── T315 续七 峰后流动性比 postPeakLiqPct（%）（2026-12-09 用户拆子类型「强流动性均匀释放」：
+//    「好票的流动性是逐步释放的，就是每个区块都比较饱满……流动性不能集中在购买前」）：自首笔 tick
+//    起逐秒成交额（买+卖 BNB）里，峰值那一秒之后、有成交各秒成交额的中位数 ÷ 峰值秒成交额 ×100
+//    = 「最大的一波过去之后，每一秒还剩峰值的多少」。逐秒变异系数 / 基尼等「均匀度」在两窗 + 留出窗
+//    方向不一致（不可用），本量三窗同向（T315 续五）。
+//    null = 峰值秒之后没有任何有成交的秒（流动性正集中在此刻）→ 裸比较恒 false = fail-closed 不买；
+//    之后各秒继续有成交才出值（非单调：后续再出现更大的峰值会重算）。
+const POST_PEAK_LIQ_MAX_SEC = 600;   // 只累计首 10 分钟（买点因子；之后冻结不再累计）
+/** 峰后流动性比纯函数：secVol = 以「距首笔 tick 的整秒」为下标的逐秒成交额稀疏数组（缺项 = 该秒无成交） */
+function postPeakLiqPctOf(secVol) {
+    if (!Array.isArray(secVol)) return null;
+    let peak = 0, peakIdx = -1;
+    for (let i = 0; i < secVol.length; i++) { const v = secVol[i]; if (v > peak) { peak = v; peakIdx = i; } }
+    if (peakIdx < 0 || peak <= 0) return null;
+    const after = [];
+    for (let i = peakIdx + 1; i < secVol.length; i++) if (secVol[i] > 0) after.push(secVol[i]);
+    if (!after.length) return null;
+    after.sort((a, b) => a - b);
+    const n = after.length;
+    const median = n % 2 ? after[(n - 1) / 2] : (after[n / 2 - 1] + after[n / 2]) / 2;
+    return parseFloat((median / peak * 100).toFixed(2));
+}
 // T288 买入块表上限（裁剪最老的块——早已闭合；实时两阶段喂食下钱包段回填在秒级内完成，远小于此）
 const BUNDLE_PUMP_BLOCK_KEEP = 256;
 // T288 已计簇首笔时刻留存上限（相邻间距取最小值锁存，移出最老的不影响已锁存的 min）
@@ -1599,6 +1621,17 @@ class FourMemeFactorAggregator extends EventEmitter {
             const lv = this._lifetimeVolumes.get(state.tokenAddress) || { buy: 0, sell: 0 };
             if (isBuy) lv.buy += bnbAmount; else lv.sell += bnbAmount;
             this._lifetimeVolumes.set(state.tokenAddress, lv);
+        }
+        // ── T315 续七 峰后流动性比原料（postPeakLiqPct）：自首笔 tick 起逐秒成交额（买+卖 BNB）累计。
+        //    写点在价格段、不依赖 sender 真值 → 直推与两阶段喂食（deferWallet）每 tick 恰计一次
+        //    （累加=订单无关，乱序回推收敛）；chainLate 旧行照计（流量段语义）。只累计首 10 分钟。
+        //    ⚠prune 复流重注册 / 进程重启后首笔锚重置 → 逐秒表从零起（买点因子，买前短窗内评估）。
+        if (bnbAmount > 0) {
+            const sec = Math.floor((ts - state.firstTickAt) / 1000);
+            if (sec >= 0 && sec <= POST_PEAK_LIQ_MAX_SEC) {
+                if (!state._secVol) state._secVol = [];
+                state._secVol[sec] = (state._secVol[sec] || 0) + bnbAmount;
+            }
         }
         // ── T227d 任意买键推进（全量区写点——尘门豁免）：价格段 priceReliable 尘门
         //    （minPriceUpdateBnb 0.002）会把 famous 尘埃买整段滤掉（개구리씨 0xa38b 案
@@ -3262,6 +3295,7 @@ class FourMemeFactorAggregator extends EventEmitter {
             firstTickAt: null,
             firstBlockNumber: null, // 首 tick 所在块（bigHolder early 判定基准 s0，write-once）
             _firstBlockBuyTokens: 0, // T313 续三 首个成交块（firstBlockNumber）内买入 token 量累计（firstBlockBuySupplyPct 分子；首块闭合即锁定）
+            _secVol: [], // T315 续七 自首笔 tick 起逐秒成交额稀疏数组（下标=距首笔的整秒；postPeakLiqPct 原料；只累计首 10 分钟）
             lastTickAt: null,
             _maxTickGapSec: null, // T280c 全史最长 tick 静默秒（单调锁存；首笔前 null）
             _entryBundleBuyClusters: 0, // T280g 入场后捆绑买入拉盘簇计数（单调；判据 ≥2 触发卖腿）
@@ -7106,6 +7140,9 @@ class FourMemeFactorAggregator extends EventEmitter {
             //   （launchBigBuyBnb 出窗冻结、buyVolumeBnb 继续累加 → 占比可随时间下降，非单调）。
             launchBigBuySharePct: (typeof launch.launchBigBuyBnb === 'number' && state.totalBuyBnb > 0)
                 ? parseFloat((launch.launchBigBuyBnb / state.totalBuyBnb * 100).toFixed(2)) : null,
+            // T315 续七 峰后流动性比（%）：峰值秒之后有成交各秒成交额中位数 ÷ 峰值秒成交额 ×100
+            //   （流动性不是集中在购买前的一瞬间）；峰值秒之后没有有成交的秒 → null（fail-closed）
+            postPeakLiqPct: postPeakLiqPctOf(state._secVol),
             launchFirstBlockWallets: launch.launchFirstBlockWallets,
             launchFirstWaveWallets: launch.launchFirstWaveWallets,
             // T177（2026-11-18 0x6510…7777 案用户立法）出生窗最大同块卖出簇钱包数——
@@ -7992,4 +8029,6 @@ FourMemeFactorAggregator.TINY_BUY_CROWD_LINES = Object.freeze({
     windowMs: TINY_BUY_CROWD_WIN_MS, dustBnb: TINY_BUY_CROWD_DUST_BNB, tinyBnb: TINY_BUY_CROWD_TINY_BNB,
 });
 
+FourMemeFactorAggregator.postPeakLiqPctOf = postPeakLiqPctOf;   // T315 续七 纯函数（单测直调）
+FourMemeFactorAggregator.POST_PEAK_LIQ_MAX_SEC = POST_PEAK_LIQ_MAX_SEC;
 module.exports = FourMemeFactorAggregator;

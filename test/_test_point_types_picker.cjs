@@ -49,8 +49,8 @@ const BOUND = P.boundLegsByType(PACK_DEFINITION);
 
 function testA() {
   console.log('A. 纯函数核');
-  check('A1 专属腿绑定：主包 P16~P24 各绑其类型（T279 起含再点火回补腿 P21，纠正过错式买入两臂 P22/P23，T315 前期流动性充裕 P24），ladder 十四腿不出现', BOUND,
-    { famous_holder_cold_pit: ['P16'], strongbacker_solo_dance: ['P17'], famous_participation_pit: ['P18'], steady_trend_climb: ['P19'], market_maker_rhythm_pit: ['P20'], stall_reignition_reentry: ['P21'], downtrend_recovery_reentry: ['P22'], stall_recovery_reentry: ['P23'], early_liquidity_entry: ['P24'] });
+  check('A1 专属腿绑定：主包 P16~P25 各绑其类型（T279 起含再点火回补腿 P21，纠正过错式买入两臂 P22/P23，T315 前期流动性充裕 P24，T315 续七 流动性均匀释放 P25），ladder 十四腿不出现', BOUND,
+    { famous_holder_cold_pit: ['P16'], strongbacker_solo_dance: ['P17'], famous_participation_pit: ['P18'], steady_trend_climb: ['P19'], market_maker_rhythm_pit: ['P20'], stall_reignition_reentry: ['P21'], downtrend_recovery_reentry: ['P22'], stall_recovery_reentry: ['P23'], early_liquidity_entry: ['P24'], even_liquidity_release: ['P25'] });
   check('A1 无绑定 / 空定义 / 非数组 → {}', [P.boundLegsByType({ buyLegs: [{ priority: 1 }] }), P.boundLegsByType({}), P.boundLegsByType(null), P.boundLegsByType({ buyLegs: 'x' })], [{}, {}, {}, {}]);
   check('A2 初值=注册表缺省（normal 恒 true）', P.initialChecks(TYPES, null), defaults);
   const ov = { ...defaults, steady_trend_climb: false, slow_develop_early: true };
@@ -68,10 +68,10 @@ function testA() {
   const rows = P.rows(TYPES, BOUND, { ...defaults, steady_trend_climb: false });
   check('A8 行模型：注册表顺序 / normal 标记 / 专属腿挂到对应类型 / 未勾如实 / 未激活缺省如实',
     [rows.map((r) => r.id), rows.filter((r) => r.isNormal).map((r) => r.id), rows.filter((r) => r.legs.length).map((r) => [r.id, r.legs]), rows.find((r) => r.id === 'steady_trend_climb').checked, rows.filter((r) => !r.registryActive).map((r) => r.id)],
-    [IDS, ['normal'], [['downtrend_recovery_reentry', ['P22']], ['stall_recovery_reentry', ['P23']], ['stall_reignition_reentry', ['P21']], ['famous_holder_cold_pit', ['P16']], ['strongbacker_solo_dance', ['P17']], ['famous_participation_pit', ['P18']], ['steady_trend_climb', ['P19']], ['market_maker_rhythm_pit', ['P20']], ['early_liquidity_entry', ['P24']]], false, ['stall_reignition_reentry', 'famous_participation_pit', 'slow_develop_early', 'activity_mid', 'activity_burst', 'early_liquidity_entry']]); // T287 起高活跃度注册表缺省激活；★存量修正（T315 同步时发现本条在之前 HEAD 即失败）：P22/P23 自 T296 续四起已激活、downtrend/stall_recovery 不在未激活清单；T315 +early_liquidity_entry
-  check('A9 摘要：缺省态（slow_develop_early + 中活跃度/burst〔T275〕+ 再点火回补未激活 + T315 前期流动性充裕未激活；高活跃度 T287 起缺省激活；回补腿 P21 与 P18/P24 随类型停用，P22/P23 自 T296 续四起已组装）', P.summary(TYPES, BOUND, defaults), { activeN: 12, inactiveN: 6, disabledLegs: ['P18', 'P21', 'P24'] }); // ★存量修正：旧期望（7/7、P22/P23 停用）在 T315 之前的 HEAD 上即失败
-  check('A10 摘要：只激活 normal → 专属腿 P16~P24 全停', P.summary(TYPES, BOUND, onlyOn()), { activeN: 1, inactiveN: IDS.length - 1, disabledLegs: ['P16', 'P17', 'P18', 'P19', 'P20', 'P21', 'P22', 'P23', 'P24'] });
-  check('A11 摘要：无专属腿的类型停用不进停用腿清单（famous_conviction_pit；缺省态 P18 已因 participation 未激活停用、P21 因再点火类型未激活停用、P24 因 T315 类型未激活停用）', P.summary(TYPES, BOUND, { ...defaults, famous_conviction_pit: false }).disabledLegs, ['P18', 'P21', 'P24']); // ★存量修正：旧期望含 P22/P23 在 T315 之前的 HEAD 上即失败
+    [IDS, ['normal'], [['downtrend_recovery_reentry', ['P22']], ['stall_recovery_reentry', ['P23']], ['stall_reignition_reentry', ['P21']], ['famous_holder_cold_pit', ['P16']], ['strongbacker_solo_dance', ['P17']], ['famous_participation_pit', ['P18']], ['steady_trend_climb', ['P19']], ['market_maker_rhythm_pit', ['P20']], ['even_liquidity_release', ['P25']], ['early_liquidity_entry', ['P24']]], false, ['stall_reignition_reentry', 'famous_participation_pit', 'slow_develop_early', 'activity_mid', 'activity_burst', 'even_liquidity_release', 'early_liquidity_entry']]); // T315 续七：+子类型 even_liquidity_release（注册表排 unfired 之后、early_liquidity_entry 之前） // T287 起高活跃度注册表缺省激活；★存量修正（T315 同步时发现本条在之前 HEAD 即失败）：P22/P23 自 T296 续四起已激活、downtrend/stall_recovery 不在未激活清单；T315 +early_liquidity_entry
+  check('A9 摘要：缺省态（slow_develop_early + 中活跃度/burst〔T275〕+ 再点火回补未激活 + T315 前期流动性充裕未激活 + T315 续七 子类型未激活；高活跃度 T287 起缺省激活；回补腿 P21 与 P18/P24/P25 随类型停用，P22/P23 自 T296 续四起已组装）', P.summary(TYPES, BOUND, defaults), { activeN: 12, inactiveN: 7, disabledLegs: ['P18', 'P21', 'P24', 'P25'] }); // ★存量修正：旧期望（7/7、P22/P23 停用）在 T315 之前的 HEAD 上即失败
+  check('A10 摘要：只激活 normal → 专属腿 P16~P25 全停', P.summary(TYPES, BOUND, onlyOn()), { activeN: 1, inactiveN: IDS.length - 1, disabledLegs: ['P16', 'P17', 'P18', 'P19', 'P20', 'P21', 'P22', 'P23', 'P24', 'P25'] });
+  check('A11 摘要：无专属腿的类型停用不进停用腿清单（famous_conviction_pit；缺省态 P18 已因 participation 未激活停用、P21 因再点火类型未激活停用、P24 因 T315 类型未激活停用、P25 因 T315 续七 子类型未激活停用）', P.summary(TYPES, BOUND, { ...defaults, famous_conviction_pit: false }).disabledLegs, ['P18', 'P21', 'P24', 'P25']); // ★存量修正：旧期望含 P22/P23 在 T315 之前的 HEAD 上即失败
 }
 
 function testB() {

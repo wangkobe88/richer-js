@@ -98,12 +98,13 @@ check('B3b ★决策依据（事故现场留档）：首版正常门链下新腿
   // ⚠首版（正常门链）结果：新腿净额 w1 +0.5254 / w2 −0.4026 B，金狗 68 只买到 3 张。
   assert.ok(/launchBigBuySharePct >= 30/.test(T.condition));
 });
-check('B4 版本 PT139', () => assert.strictEqual(POINT_TYPE_VERSION, 'PT139'));
+check('B4 版本 ≥ PT139（PT139=本类型；PT140=T315 续七 子类型 even_liquidity_release）', () => assert.ok(['PT139', 'PT140'].includes(POINT_TYPE_VERSION), POINT_TYPE_VERSION));
 
 console.log('C. ★排位');
-check('C1 紧随 unfired_low_activity 之后、normal 之前', () => {
+check('C1 排 unfired_low_activity 之后、normal 之前（T315 续七起紧随其后的是子类型 even_liquidity_release：unfired → 子类型 → 本类型 → normal）', () => {
   const i = IDS.indexOf(ID);
-  assert.strictEqual(IDS[i - 1], 'unfired_low_activity');
+  assert.strictEqual(IDS[i - 1], 'even_liquidity_release');
+  assert.strictEqual(IDS[IDS.indexOf('even_liquidity_release') - 1], 'unfired_low_activity');
   assert.strictEqual(IDS[i + 1], 'normal');
   assert.strictEqual(IDS[IDS.length - 1], 'normal', 'normal 仍末位');
 });
@@ -165,10 +166,11 @@ check('F1 priority 24 / buyPhase first / maxExecutions null / cards 4', () => {
 check('F2 signalGate：maxTriggers 1 / fpRetry 0 / recheckCondition null / bpPassLevels good+neutral', () => {
   assert.deepStrictEqual(LEG.signalGate, { maxTriggers: 1, recheckCondition: null, fpRetry: 0, bpPassLevels: ['good', 'neutral'] });
 });
-check('F3 ★追加买腿数组末位（既有 22 腿位置 id 不变）；买腿总数 23', () => {
+check('F3 ★追加在既有 22 腿之后（位置 id 不变）；买腿总数 24（T315 续七起末位是 P25 even_liquidity_release）', () => {
   const B = PACK_DEFINITION.buyLegs;
-  assert.strictEqual(B.length, 23);
-  assert.strictEqual(B[B.length - 1], LEG);
+  assert.strictEqual(B.length, 24);
+  assert.strictEqual(B[B.length - 1], B.find((l) => l.pointType === 'even_liquidity_release'));
+  assert.strictEqual(B[B.length - 2], LEG);
   // 既有专属腿按 priority 查（★数组下标 ≠ priority：P15 无腿，下标比 priority 小 1——不凭印象写下标）
   const byPri = (p) => B.find((l) => l.priority === p);
   assert.strictEqual(byPri(21).pointType, 'stall_reignition_reentry');

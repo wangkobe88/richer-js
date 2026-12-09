@@ -339,7 +339,7 @@ console.log('D. 版本 / 常量对锁 / 源码口径 / 镜像 / 接线');
     const srcRouter = fs.readFileSync(path.join(ROOT, 'src', 'market-analysis', 'point-type-router.js'), 'utf8');
     check('D4 注册表版本（T305 起钉 PT138〔T304 PT137〕；本臂落地时 PT115）+ 版本注记含 T294 + 本臂码恰出现 2 次（steady + 弱庄）',
         () => {
-            assert.strictEqual(require(path.join(ROOT, 'src', 'market-analysis', 'point-type-router.js')).POINT_TYPE_VERSION, 'PT139');
+            assert.strictEqual(require(path.join(ROOT, 'src', 'market-analysis', 'point-type-router.js')).POINT_TYPE_VERSION, 'PT140');
             assert.ok(srcRouter.includes('// PT115=T294'));
             assert.strictEqual((srcRouter.match(/'dust_padded_crowd'/g) || []).length, 2);
         });

@@ -875,6 +875,9 @@ function scenarioFactorKeys(FA, baselineKeys) {
         // T315 前期流动性充裕：大户∪等额捆绑合计买额占累计买额 %（launchBigBuyBnb ÷ buyVolumeBnb ×100）
         // ——详见 _test_early_liquidity_entry.cjs
         'launchBigBuySharePct',
+        // T315 续七 流动性均匀释放：峰后流动性比 %（峰值秒之后有成交各秒成交额中位数 ÷ 峰值秒 ×100）
+        // ——详见 _test_even_liquidity_release.cjs
+        'postPeakLiqPct',
     ];
     const added = [...keys].filter(k => !baselineKeys.has(k));
     // T71（2026-10-26）防复活反证：earlyTrades* 出生锚 90s 冻结窗十键整族已删

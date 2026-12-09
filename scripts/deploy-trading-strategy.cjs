@@ -466,6 +466,25 @@ const PACK_DEFINITION = {
       },
       "description": "前期流动性充裕·低位入场（T315 2026-12-09 用户裁定「不去纠结『流动性的来源』，现在看来，庄操盘手段各异，流动性来自普通用户也未尝不可。能否基于这个理念，增加『前期流动性充裕』的买入臂，尽可能以低价买入」；pointType 类型 early_liquidity_entry active:false 未激活）。理念=代币创建后一段时间，流动性相当部分来自大户/捆绑，并且价格上涨一定幅度后不大降或持续慢速上涨——不检测流动性形态（与做市类型的区别），只看三个买入时可见的事实。判据四子句（满足即买、不等待回踩——用户「满足条件即买吧」）：①tokenAgeSec>=5 票龄下限（用户「可以」；不设上限）②currentVsLaunchPct>=60 涨幅下限（用户初值 40% → 全市场按块重放 2927 票/48 组线值后改 60%：+40~60% 段贡献 73% 触发但模拟 ROI 仅 0.8%，+60~80% 段 ROI 19.5%——「涨了 40%」信号太弱）③launchBigBuySharePct>=30 大户∪等额捆绑合计买额占比 ≥30%（FA 键=launchBigBuyBnb÷buyVolumeBnb×100；（**低门槛**，用户「那就留个低门槛」——重放显示占比 30→60% 净额不变、金狗少 14 只：只要票涨了大户占比普遍 ~80%，本子句不筛盈亏，只挡「完全没大户、纯散户小单」；⚠不写成乘法/除法——引擎求值器只认「常数 * 因子」，且信号页判据解析器只认「因子 比较运算符 字面量」，算术写法会让页面解析失败=两层不同文）④buyVolumeBnb>=1 累计买额下限。「不大降」（距峰回撤上限）用户裁定不要求。门链=**正常门链**（用户「用正常门链」；类型 policy={}）：不做市类型的全豁免——本腿触发远宽于做市，全豁免会让本该拦烂票的门全部失效。排位：追加买腿数组末位（位置 id buy_<n>_24），既有腿位置 id 不变；类型在注册表置 unfired_low_activity 之后 normal 之前（价位域与持续上涨/弱庄 30~70% 重叠，首匹配须排其后）。离线（极简离场模拟、每票固定 0.2B、不考虑资金占用——绝对数不可与引擎对拍比）：L=60/S=30 两窗 319+286 票、模拟净额 +7.4/+5.1B、29~30% 胜——**引擎 A/B 待跑**。全市场重放工具 scripts/mm-shape-study/t30-early-liquidity-arm.cjs + t30b-early-liq-report.cjs",
       "cards": 4
+    },
+    {
+      "action": "buy",
+      "priority": 25,
+      "pointType": "even_liquidity_release",
+      "condition": "tokenAgeSec >= 5 AND currentVsLaunchPct >= 60 AND launchBigBuySharePct >= 30 AND buyVolumeBnb >= 1 AND marketCap >= 10 AND postPeakLiqPct >= 25",
+      "maxExecutions": null,
+      "buyPhase": "first",
+      "signalGate": {
+        "maxTriggers": 1,
+        "recheckCondition": null,
+        "fpRetry": 0,
+        "bpPassLevels": [
+          "good",
+          "neutral"
+        ]
+      },
+      "description": "流动性均匀释放·低位入场（T315 续七 2026-12-09 用户拆分前期流动性充裕臂：「可以把新增的这个热门臂再拆分一下，其中之一是我说的“强流动性均匀释放”…把入场市值拉高，过滤掉这些弱势的币；也增加流动性均匀释放要求」→「一步步的做吧，先不加测试一个基线，然后把它们命中的票向我展示几轮，我 review 没问题后再加上或者调整」；pointType 类型 even_liquidity_release active:false 未激活；用户裁定原臂其余票「暂时就先不买」、另一臂「拉盘后价格横住」晚点搞）。判据=原臂四子句（①tokenAgeSec>=5 ②currentVsLaunchPct>=60 ③launchBigBuySharePct>=30 ④buyVolumeBnb>=1）+⑤marketCap>=10 入场市值下限（BNB；<9 B 三窗死区、12~15 B 留出窗为负 → 线取 10）+⑥postPeakLiqPct>=25 峰后流动性比（FA 键=自首笔起逐秒成交额里，峰值那一秒之后有成交各秒成交额中位数÷峰值秒成交额×100——「流动性不能集中在购买前」的可量化载体；逐秒变异系数/基尼三窗不同向不可用；null=峰值秒之后还没有成交=不触发）。⚠基线版不带三条亏损标记（做市块密度≥60 / 买前30s成交额≥4.56 / 快速拉升∧买前回撤≥12%）——用户要先 review 命中票再决定并上或调整。三窗（含留出窗 w3 12-08 03:19~16:00）静态切分：70/90/68 票 +1.03/+1.41/+1.23 B（成本收益率 7~9%）。",
+      "cards": 4
     }
   ],
   "sellLegs": [
