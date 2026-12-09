@@ -1,15 +1,26 @@
-// T315：某实验里 early_liquidity_entry 买信号的门链状态分布。
-// select 写法照抄已验证的 tmp-t313-collect.cjs：`metadata->pointType->>type`（->> 取标量、不加别名，返回键名就是 type）。
-require('dotenv').config({ path: require('path').join(__dirname, '..', 'config', '.env') });
-const { dbManager } = require(require('path').join(__dirname, '..', 'src', 'services', 'dbManager.js'));
+#!/usr/bin/env node
+// T315：某实验里「点位类型 = early_liquidity_entry」买信号的门链状态分布（按信号条数 / 按票去重）。
+// ⚠ 按类型筛会把「P24 发出、但被前序类型先认领」的信号漏掉——腿级归因一律用 scripts/tmp-t315-p24.cjs（按 signalGate.legId）。
+// PostgREST select 坑：返回对象的键 = 路径末段名，**同名键互相覆盖**（后者胜）——
+//   表列 reason 与 factorCheck.reason / buyPoint.reason 同名；actFrontGate.status 与 buyPoint.status 同名。
+//   首版把三者都选进来，打印的「fp 拒因」其实是买点门的 reason、「af 状态」其实是买点门的 status（主拒 primary.code 不受影响）。
+//   现行：只选互不重名的键。
+// 用法：node scripts/tmp-t315-gates.cjs <expId>
+//       放在仓库外运行：cd <工作树> && RJ_ROOT=<工作树> node /tmp/tmp-t315-gates.cjs <expId>
+'use strict';
+const path = require('path');
+const ROOT = process.env.RJ_ROOT || path.join(__dirname, '..');
+require(require.resolve('dotenv', { paths: [ROOT] })).config({ path: path.join(ROOT, 'config', '.env') });
+const { dbManager } = require(path.join(ROOT, 'src', 'services', 'dbManager.js'));
 (async () => {
   const db = dbManager.getClient();
   const EXP = process.argv[2];
+  if (!EXP) { console.error('用法：node tmp-t315-gates.cjs <expId>'); process.exit(2); }
   const rows = [];
   for (let off = 0; ; off += 1000) {
     const r = await db.from('strategy_signals')
-      .select("token_address,executed,reason,metadata->pointType->>type,metadata->gateLayer->primary,metadata->factorCheck->pass,metadata->factorCheck->reason,metadata->actFrontGate->path,metadata->actFrontGate->status,metadata->buyPoint->status,metadata->buyPoint->reason")
-      .eq('experiment_id', EXP).eq('action', 'buy').range(off, off + 999);
+      .select('token_address,executed,metadata->pointType->>type,metadata->gateLayer->primary,metadata->factorCheck->pass,metadata->factorCheck->reason,metadata->actFrontGate->path,metadata->buyPoint->status')
+      .eq('experiment_id', EXP).eq('action', 'buy').order('id').range(off, off + 999);
     if (r.error) { console.error('ERR', r.error.message); process.exit(1); }
     rows.push(...r.data);
     if (r.data.length < 1000) break;
@@ -21,7 +32,7 @@ const { dbManager } = require(require('path').join(__dirname, '..', 'src', 'serv
   const by = {};
   for (const x of nx) {
     const p = x.primary && x.primary.code ? `${x.primary.code}@${x.primary.gate || '?'}` : '(无 primary)';
-    const k = [p, `fp=${x.pass == null ? '-' : x.pass}${x.reason ? '/' + x.reason : ''}`, `af=${x.status || '-'}${x.path ? '/' + x.path : ''}`].join(' | ');
+    const k = [p, `fp=${x.pass == null ? '-' : x.pass}${x.reason ? '/' + x.reason : ''}`, `af=${x.path || '-'}`, `bp=${x.status || '-'}`].join(' | ');
     by[k] = (by[k] || 0) + 1;
   }
   console.log('未执行信号的门链状态（按信号条数）：');
