@@ -50,6 +50,14 @@ class TokenTicksPage {
     this.bpPoints = null;      // 当前 token 的点位（[{pointId, source, signalInfo, anchorTickCount, forwardReturns, ladder, ...}]）
     this.bpSetMeta = null;     // {name, builtAt, sampleRule, counts}
 
+    // ⏱ URL 直达时间窗（?within=<秒>）：只显示代币发出后 N 秒内的 ticks——打开即应用，
+    // 输入框同步回填（2026-12-09 用户「ticks 页面增加一个 ticks 时间范围的参数」：
+    // 信号页时间跨度太久看不清前期形态，看买点前形态一律用 ticks 页 + 本参数）。
+    // 非法值（非正数/NaN）=忽略，等同不带参数
+    const withinRaw = new URLSearchParams(window.location.search).get('within');
+    const withinNum = withinRaw != null ? Number(withinRaw) : NaN;
+    this.urlWindowSec = (withinRaw != null && withinRaw.trim() !== '' && Number.isFinite(withinNum) && withinNum > 0) ? withinNum : null;
+
     // 交易明细
     this.currentPage = 1;
     this.pageSize = 50;
@@ -82,6 +90,14 @@ class TokenTicksPage {
 
     this._bindEvents();
     await this._waitForChartJS();
+
+    // ⏱ URL 直达时间窗：先于首次取数就位（_loadChartData/_loadTableData 都读 this.tickWindowSec），
+    // 并回填输入框——页面一打开就是窗口内视图，无需手敲
+    if (this.urlWindowSec != null) {
+      this.tickWindowSec = this.urlWindowSec;
+      const input = document.getElementById('tick-time-window');
+      if (input) input.value = String(this.urlWindowSec);
+    }
 
     this._loadTokenInfo();
     // ⭐famous/🧠聪明钱/⚙️机器 名单先就位（图表标记依赖；memoized，失败=空集零标记
