@@ -447,6 +447,25 @@ const PACK_DEFINITION = {
       },
       "description": "纠正过错式买入·臂2「断流后·交易流恢复回补」（T？2026-12-02 用户「如果是因为断流卖出，那么就因为交易流恢复买入」+「断流后恢复的交易趋势是下跌，那么也不行，恢复上涨才买」；pointType 类型 stall_recovery_reentry active:false 未激活）。形状=断流止损清仓（lastExitKind=='stall'）后交易流恢复（quietSpanMs>=60s 安静再点火：最新一笔是买入 ∧ 15s 内最大单笔买 ≥0.09B）且恢复是上涨（**T296 续二 PT120**：riseLegSec>=15 OR (chg5/10/30 全正 AND surgeStartSec>=15) + 时间版/块版集中度 + 块窗涨幅带四道上涨腿质量门，对齐首买 P19；riseLegAmplPct>=5 保留）。相对 T279 P21（stall_reignition_reentry，不区分离场原因）是本腿的收紧版：加 lastExitKind 离场锁存 + 恢复上涨门（T279 的「一根点火买单」形状对应 riseLegSec (0,5]s 桶、离线实测 −8.97%，确认上涨腿才是 +6.2% 桶）。buyPhase:'repeat'/maxExecutions:1/rebought IS NULL 跨腿去重同臂1。门与票龄子句同 P21/P22。离线探索（通用回补 421 回合）：断流卖出后回补 214 回合 +2.44B（边际 +5.70%），加「恢复上涨」门 riseLegAmplPct>=5 边际 +6.41%、>=10 边际 +10.71%（大赢家保留 89%/61%）——引擎 A/B 待跑。详见交易台账〔T310（2026-12-07 用户裁定）小盘子豁免臂：防接盘门槛 tokenAgeSec 15~1200s → tokenAgeSec>=15 ∧ (tokenAgeSec<=1200 ∨ lifetimeTradeVolumeBnb<=10)——CZ人生 0xb08c82…7777 断流卖出时 46min 却仅 35 笔/3.16B（冷寂坑）被年龄误判「后期」、卖出后 +956% 未回补；标定三窗 353 离场事件显示「交易额」维度无区分度（该回补票 vol 中位 12.3B 反而高于卖对票 6.6B）→ 保留年龄上限、仅小盘子豁免；线值 10B。详见交易台账 T310〕",
       "cards": 4
+    },
+    {
+      "action": "buy",
+      "priority": 24,
+      "pointType": "early_liquidity_entry",
+      "condition": "tokenAgeSec >= 5 AND currentVsLaunchPct >= 60 AND launchBigBuySharePct >= 30 AND buyVolumeBnb >= 1",
+      "maxExecutions": null,
+      "buyPhase": "first",
+      "signalGate": {
+        "maxTriggers": 1,
+        "recheckCondition": null,
+        "fpRetry": 0,
+        "bpPassLevels": [
+          "good",
+          "neutral"
+        ]
+      },
+      "description": "前期流动性充裕·低位入场（T315 2026-12-09 用户裁定「不去纠结『流动性的来源』，现在看来，庄操盘手段各异，流动性来自普通用户也未尝不可。能否基于这个理念，增加『前期流动性充裕』的买入臂，尽可能以低价买入」；pointType 类型 early_liquidity_entry active:false 未激活）。理念=代币创建后一段时间，流动性相当部分来自大户/捆绑，并且价格上涨一定幅度后不大降或持续慢速上涨——不检测流动性形态（与做市类型的区别），只看三个买入时可见的事实。判据四子句（满足即买、不等待回踩——用户「满足条件即买吧」）：①tokenAgeSec>=5 票龄下限（用户「可以」；不设上限）②currentVsLaunchPct>=60 涨幅下限（用户初值 40% → 全市场按块重放 2927 票/48 组线值后改 60%：+40~60% 段贡献 73% 触发但模拟 ROI 仅 0.8%，+60~80% 段 ROI 19.5%——「涨了 40%」信号太弱）③launchBigBuySharePct>=30 大户∪等额捆绑合计买额占比 ≥30%（FA 键=launchBigBuyBnb÷buyVolumeBnb×100；（**低门槛**，用户「那就留个低门槛」——重放显示占比 30→60% 净额不变、金狗少 14 只：只要票涨了大户占比普遍 ~80%，本子句不筛盈亏，只挡「完全没大户、纯散户小单」；⚠不写成乘法/除法——引擎求值器只认「常数 * 因子」，且信号页判据解析器只认「因子 比较运算符 字面量」，算术写法会让页面解析失败=两层不同文）④buyVolumeBnb>=1 累计买额下限。「不大降」（距峰回撤上限）用户裁定不要求。门链=**正常门链**（用户「用正常门链」；类型 policy={}）：不做市类型的全豁免——本腿触发远宽于做市，全豁免会让本该拦烂票的门全部失效。排位：追加买腿数组末位（位置 id buy_<n>_24），既有腿位置 id 不变；类型在注册表置 unfired_low_activity 之后 normal 之前（价位域与持续上涨/弱庄 30~70% 重叠，首匹配须排其后）。离线（极简离场模拟、每票固定 0.2B、不考虑资金占用——绝对数不可与引擎对拍比）：L=60/S=30 两窗 319+286 票、模拟净额 +7.4/+5.1B、29~30% 胜——**引擎 A/B 待跑**。全市场重放工具 scripts/mm-shape-study/t30-early-liquidity-arm.cjs + t30b-early-liq-report.cjs",
+      "cards": 4
     }
   ],
   "sellLegs": [

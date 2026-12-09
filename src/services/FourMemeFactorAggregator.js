@@ -7099,6 +7099,13 @@ class FourMemeFactorAggregator extends EventEmitter {
             launchEqualClusterWallets: launch.launchEqualClusterWallets,
             launchEqualClusterBnb: launch.launchEqualClusterBnb,
             launchBigBuyBnb: launch.launchBigBuyBnb,
+            // T315 前期流动性充裕（2026-12-09）：大户∪等额捆绑合计买额占累计买额 % = launchBigBuyBnb ÷ buyVolumeBnb ×100。
+            //   做成独立键而不在判据里写乘法/除法——信号页判据解析器只认「因子 比较运算符 字面量」，
+            //   `launchBigBuyBnb >= 0.3 * buyVolumeBnb` 引擎能算但页面解析失败（两层不同文，D9a/D9b 抓到）。
+            //   分母 buyVolumeBnb（全史累计买额）=0 → null（无买入证据 fail-closed）；否则 0~100+
+            //   （launchBigBuyBnb 出窗冻结、buyVolumeBnb 继续累加 → 占比可随时间下降，非单调）。
+            launchBigBuySharePct: (typeof launch.launchBigBuyBnb === 'number' && state.totalBuyBnb > 0)
+                ? parseFloat((launch.launchBigBuyBnb / state.totalBuyBnb * 100).toFixed(2)) : null,
             launchFirstBlockWallets: launch.launchFirstBlockWallets,
             launchFirstWaveWallets: launch.launchFirstWaveWallets,
             // T177（2026-11-18 0x6510…7777 案用户立法）出生窗最大同块卖出簇钱包数——
