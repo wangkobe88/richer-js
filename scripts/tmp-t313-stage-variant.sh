@@ -78,9 +78,14 @@ run_one() { # <tag> <基底 not10 expId> <实验名> <超时秒>
   local T="$1" BASE="$2" NAME="$3" TO="$4" OUT ID RC=0
   note "━━ $T 开始（克隆 not10 基底 $BASE，沿用包 $PACK）"
   OUT=$(node scripts/clone-experiment.cjs --src "$BASE" --name "$NAME" --desc "$DESC" ${PTCSV:+--point-types "$PTCSV"} 2>&1) || { echo "$OUT" | tail -5 | tee -a "$SUM"; note "FAIL $T 克隆"; return 1; }
-  [ -z "$PTCSV" ] || { node scripts/tmp-noconv-exptypes.cjs "$ID" "$PTCSV" 2>&1 | tail -2 | tee -a "$SUM" || { note "FAIL $T 克隆产物的点位类型激活表 ≠ 期望"; return 1; }; }
   ID=$(echo "$OUT" | grep -a '^NEW_ID=' | tail -1 | cut -d= -f2)
   [ -n "$ID" ] || { echo "$OUT" | tail -5 | tee -a "$SUM"; note "FAIL $T 克隆无 NEW_ID"; return 1; }
+  # 带了 --point-types：克隆后、起跑前核对产物的有效激活表（★要在 ID 取到之后再查——首版把核对放在取 ID 之前，
+  #   set -u 下 ID 未绑定直接判失败，白建三条从未起跑的实验行）
+  if [ -n "$PTCSV" ]; then
+    node scripts/tmp-noconv-exptypes.cjs "$ID" "$PTCSV" > "logs/t313-$TAG-$T-exptypes.out" 2>&1 || { grep -a '^EXP_POINTTYPES' "logs/t313-$TAG-$T-exptypes.out" | tee -a "$SUM"; note "FAIL $T 克隆产物的点位类型激活表 ≠ 期望（实验 $ID 未起跑）"; return 1; }
+    grep -a '^EXP_POINTTYPES' "logs/t313-$TAG-$T-exptypes.out" | tee -a "$SUM"
+  fi
   note "$T 实验=$ID 名称=$NAME 包=$PACK"
   bash scripts/tmp-t313-run-one.sh "$ID" "$PACK" "$TO" > "logs/t313-run-$TAG-$T.out" 2>&1 || RC=$?
   cat "logs/t313-done-$ID.txt" 2>/dev/null | tee -a "$SUM"
@@ -94,3 +99,4 @@ run_one w1 4da72246-43c0-454d-86f6-cfca28fba14d "t313B70_CD3_$TAG-w1-36h-1205-12
 run_one w2 c45de7ca-63d0-4ce9-a3cb-57c04ff3df94 "t313B70_CD3_$TAG-w2-36h-1206-1208" 3600 || RC=1
 note "T313 续十 对拍结束 variant=$V rc=$RC"
 echo "STAGE_VARIANT_DONE $TAG rc=$RC" >> "$SUM"
+exit "$RC" # 任一窗失败退出码非 0（此前无论成败都返回 0，编排器读不到失败）
