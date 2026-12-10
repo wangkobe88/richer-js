@@ -33,7 +33,7 @@ const DATA_DIR = path.join(ROOT, 'logs', 'mmstudy-data');
 const DUST = 0.001;
 const W_MS = 120 * 1000;                    // 早期窗：创建后 120 秒（我们的买点都在这一段）
 const HORIZONS = [['m5', 5 * 60 * 1000], ['m30', 30 * 60 * 1000]];
-const THRESH = [10, 15, 20, 25, 30, 35];
+const THRESH = [10, 15, 20, 25, 30, 35, 40, 45, 50, 60];   // 2026-12-10 续：加 40 / 45 / 50 / 60（用户问「五成以上是不是只有 7TVM」）
 const ACTIVE_BUY_BNB = 2.5;                 // 活跃票：早期窗内非尘买入合计 ≥ 2.5 B
 
 const W1_START = Date.parse('2026-12-05T11:19:00Z');   // 与两个 36h 回测窗同界
@@ -222,7 +222,7 @@ function statLine(items, h) {
     // ── 2. 按早期窗内「最高 famous 持仓占比」分档（起算 = 占比最高的那一刻）──
     console.log('\n═══ 2. 活跃票按「达标后 ~ 创建后 120 秒内 famous 持仓占比最高到过多少」分档；从占比最高的那一刻起算 30 分钟（对照 = 没有 famous 买过的活跃票，从达标那一刻起算） ═══');
     console.log('   （只统计起算后 30 分钟完整落在快照内的票）');
-    const buckets = [[35, Infinity, '≥ 35%'], [30, 35, '30% ~ 35%'], [25, 30, '25% ~ 30%'], [20, 25, '20% ~ 25%'], [15, 20, '15% ~ 20%'], [10, 15, '10% ~ 15%'], [0.0001, 10, '(0, 10%)'], [-1, 0.0001, '0（没有 famous 买过）']];
+    const buckets = [[50, Infinity, '≥ 50%'], [45, 50, '45% ~ 50%'], [40, 45, '40% ~ 45%'], [35, 40, '35% ~ 40%'], [30, 35, '30% ~ 35%'], [25, 30, '25% ~ 30%'], [20, 25, '20% ~ 25%'], [15, 20, '15% ~ 20%'], [10, 15, '10% ~ 15%'], [0.0001, 10, '(0, 10%)'], [-1, 0.0001, '0（没有 famous 买过）']];
     const bucketRows = {};
     for (const [lo, hi, name] of buckets) {
         const sel = (lo < 0) ? active.filter((x) => x.famBuy.size === 0) : withFam.filter((x) => x.maxShare > lo && x.maxShare < hi);
@@ -276,7 +276,7 @@ function statLine(items, h) {
     }
     // 合并档 + 按窗（两窗是否同向）
     console.log('   合并档（同一口径）：');
-    for (const [lo, name] of [[20, '到过 ≥ 20%'], [25, '到过 ≥ 25%'], [30, '到过 ≥ 30%'], [35, '到过 ≥ 35%'], [0.0001, '有 famous 买过（任意占比）']]) {
+    for (const [lo, name] of [[20, '到过 ≥ 20%'], [30, '到过 ≥ 30%'], [40, '到过 ≥ 40%'], [45, '到过 ≥ 45%'], [50, '到过 ≥ 50%'], [0.0001, '有 famous 买过（任意占比）']]) {
         const sel = withFam.filter((x) => x.maxShare >= lo);
         const got = [];
         for (const x of sel) { if (!x.actAt) continue; const o = at(x, x.actAt.t, x.actAt.p); if (o.c30) got.push(o); }

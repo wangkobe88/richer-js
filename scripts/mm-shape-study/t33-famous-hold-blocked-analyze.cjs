@@ -147,6 +147,44 @@ function tokenTable(title, expsUsed) {
         const oneCard = g.filter((b) => b.leg === 'sell_6_5').reduce((s, b) => s + 0.05 * (1 + b.profit / 100) * (1 - b.next.r), 0);
         console.log(`   ${k.padEnd(22)}｜${String(g.length).padStart(4)}（${new Set(g.map((b) => b.token)).size}）｜${med(r).toFixed(2)}｜${r.filter((v) => v < 0.95).length} / ${r.filter((v) => v > 1.05).length}｜${sgn(oneCard)} B`);
     }
+    // ── 10. 口径自检：tick 比值浮盈 vs 引擎留痕浮盈（被拦那一刻）；被拦时占比与留痕单钱包口径的一致性 ──
+    {
+        const d = S.filter((b) => b.tickProfit != null).map((b) => Math.abs(b.tickProfit - b.profit));
+        const bad = S.filter((b) => b.famCirc > b.famSum + 0.05);
+        console.log(`\n═══ 10. 口径自检 ═══`);
+        console.log(`   被拦那一刻「tick 比值浮盈」与「引擎留痕浮盈」的差：中位 ${med(d).toFixed(1)} 个百分点（${d.length} 条；历史完整 ${S.filter((b) => b.histComplete).length} 条）`);
+        console.log(`   合计占比 < 单钱包留痕占比 的信号：${bad.length} 条（应为 0）`);
+    }
+
+    // ── 11. 持仓期间 famous 合计持仓占比首次触及 X% 的那一刻「全部卖出」（硬出口，不管在场门）vs 实际 ──
+    const sh = (es) => es.flatMap((j) => Object.entries(j.share).map(([a, x]) => ({ ...x, a, win: NAME[j.exp.slice(0, 8)] })));
+    console.log('\n═══ 11. 第一轮持仓期间，famous 合计持仓占比首次触及 X% 的那一刻把剩余仓位全部卖出（不管在场门）vs 实际 ═══');
+    console.log('   （主样本 = 同提交对照臂 w1 + w2 + 金狗集合；每张票只在第一轮持仓里算一次；卖价 = 触及那一刻的 tick 价）');
+    const SH = sh(main);
+    for (const X of [30, 40, 50, 60, 70]) {
+        const g = SH.filter((x) => x.cross[X]);
+        if (!g.length) { console.log(`   触及 ≥ ${X}%：0 张`); continue; }
+        const dl = g.map((x) => x.cross[X].delta);
+        const better = g.filter((x) => x.cross[X].delta > 0.005), worse = g.filter((x) => x.cross[X].delta < -0.005);
+        const w1 = g.filter((x) => x.win === 'w1'), w2 = g.filter((x) => x.win === 'w2'), gc = g.filter((x) => x.win === '金狗集合');
+        console.log(`   触及 ≥ ${String(X).padStart(2)}%：${String(g.length).padStart(3)} 张（w1 ${w1.length} / w2 ${w2.length} / 金狗集合 ${gc.length}）｜Δ 合计 ${sgn(dl.reduce((p, q) => p + q, 0))} B（w1 ${sgn(w1.reduce((p, x) => p + x.cross[X].delta, 0))} / w2 ${sgn(w2.reduce((p, x) => p + x.cross[X].delta, 0))} / 集合 ${sgn(gc.reduce((p, x) => p + x.cross[X].delta, 0))}）｜卖了更好 ${better.length} / 拿着更好 ${worse.length}｜触及时刻 买入后中位 ${med(g.map((x) => x.cross[X].ageSec)).toFixed(0)} 秒、浮盈中位 ${sgn(med(g.map((x) => (x.cross[X].ratio - 1) * 100)), 1)}%`);
+    }
+    // ── 12. 买点那一刻占比 ≥ X%（「≥X% 不买」的静态面）──
+    console.log('\n═══ 12. 买入那一刻 famous 合计持仓占比 ≥ X% 的票（=「≥X% 就不买」的静态面；数字 = 这些票的实际盈亏合计，不买就省下 / 少赚这么多）═══');
+    for (const X of [20, 25, 30, 40, 50]) {
+        const g = SH.filter((x) => x.shareAtBuy != null && x.shareAtBuy >= X);
+        if (!g.length) { console.log(`   买点时 ≥ ${X}%：0 张`); continue; }
+        const w1 = g.filter((x) => x.win === 'w1'), w2 = g.filter((x) => x.win === 'w2'), gc = g.filter((x) => x.win === '金狗集合');
+        console.log(`   买点时 ≥ ${String(X).padStart(2)}%：${String(g.length).padStart(3)} 张｜实际盈亏合计 ${sgn(g.reduce((p, x) => p + x.actual, 0))} B（w1 ${sgn(w1.reduce((p, x) => p + x.actual, 0))} / w2 ${sgn(w2.reduce((p, x) => p + x.actual, 0))} / 集合 ${sgn(gc.reduce((p, x) => p + x.actual, 0))}）`);
+    }
+
+    // ── 13. 持仓期间占比到过 ≥ 30% 的票逐张 ──
+    console.log('\n═══ 13. 第一轮持仓期间 famous 合计持仓占比到过 ≥ 30% 的票逐张（主样本；按最高占比降序）═══');
+    console.log('   代号 | 地址 | 窗 | 买入时占比 → 持仓期间最高（买入后第几秒）| 首次触及 50%（买入后秒 / 浮盈）| 实际盈亏 | 触及 30% / 50% 时全卖');
+    for (const x of SH.filter((x) => x.maxFirst >= 30).sort((p, q) => q.maxFirst - p.maxFirst)) {
+        const c30 = x.cross[30], c50 = x.cross[50];
+        console.log(`   ${String(x.sym).slice(0, 12).padEnd(12)} ${x.a}｜${x.win}｜${x.shareAtBuy == null ? '-' : x.shareAtBuy.toFixed(1) + '%'} → ${x.maxFirst.toFixed(1)}%（第 ${x.maxFirstAt ? ((x.maxFirstAt.t - x.firstBuyT) / 1000).toFixed(0) : '?'} 秒）｜${c50 ? '第 ' + c50.ageSec.toFixed(0) + ' 秒 / ' + sgn((c50.ratio - 1) * 100, 1) + '%' : '没到 50%' }｜实际 ${sgn(x.actual)}｜${c30 ? sgn(c30.pnlSellAll) + '（差 ' + sgn(c30.delta) + '）' : '—'} / ${c50 ? sgn(c50.pnlSellAll) + '（差 ' + sgn(c50.delta) + '）' : '—'}`);
+    }
     const mid = rows.filter((x) => Math.abs(x.cf - x.actual) < 0.02);
     console.log(`   （其余 ${mid.length} 票两种结果相差不到 0.02 B）`);
 })();
