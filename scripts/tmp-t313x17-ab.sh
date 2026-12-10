@@ -22,12 +22,13 @@ fail() { note "FAIL $*"; echo "T313X17_DONE $TAG rc=1" >> "$SUM"; exit 1; }
 ARM=mm_pure_pair_share
 MM4="mm_heavy_sell_pressure,mm_notorious_holder,mm_giant_buy_block,mm_big_buyer_dumping"
 # 树内读数：PT / FP / 普通做市币激活清单 / 激活本臂的类型
+# ⚠探针输出是「PROBE PT=…」（PROBE 后有空格）——取行按 '^PROBE PT='；首版按 '^PROBE=' 取行恒空、闸门 A 误判不过
 probe() { node -e "
 const R=require('./src/market-analysis/point-type-router.js');const FP=require('./src/market-analysis/factor-pre-buy-check.js');
 const mm=R.POINT_TYPES.find(t=>t.id==='market_maker_regular_pit');
 const on=R.POINT_TYPES.filter(t=>((t.policy||{}).factorCheckArmActivate||[]).includes('$ARM')).map(t=>t.id);
 console.log('PROBE PT='+R.POINT_TYPE_VERSION+' FP='+FP.FACTOR_PREBUY_VERSION+' ARMS='+(mm.policy.factorCheckArmActivate||[]).join(',')+' ON='+on.join(',')+' HASARM='+FP.ACTIVATION_ONLY_ARM_CODES.has('$ARM'));
-" 2>/dev/null | grep -a '^PROBE=' | tail -1; }
+" 2>/dev/null | grep -a '^PROBE PT=' | tail -1; }
 
 note "━━ 闸门 A：HEAD == 基底提交；已跟踪文件干净；树内 PT145 / FP75、普通做市币激活清单 = 四条臂（没有本臂）"
 [ -z "$(git status --short | grep -v '^??')" ] || fail "工作树有已跟踪文件改动：$(git status --short | grep -v '^??' | head -5)"
