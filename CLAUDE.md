@@ -402,7 +402,7 @@ Token URL → URL 分类（含 IPFS metadata 解包）→ 数据抓取 → Pre-C
 
 ### 新增买腿因子（C84 起一律先进 FA）
 
-1. 因子计算加进 `FourMemeFactorAggregator`（累计态挂 token state 或模块级 Map，周期判定禁 Date.now——now 由 `buildFactorMap(state, asOf)` 传入）；2. `_buildFactorMap` 发射键（无数据=有证据零值非 null，缺证据=null——fail-closed 方向想清楚）；3. `getFactorKeys()` 探针自动收键（未知因子三防线自动认得，勿手维护清单）；4. FactorBuilder 时序快照白名单两处透传（不落库即丢）；5. 配零 DB 零网络单测（公式精确值+口径反证）。legacy preBuy 注入五步仅旧腿维护用，**勿再新增**。
+1. 因子计算加进 `FourMemeFactorAggregator`（累计态挂 token state 或模块级 Map，周期判定禁 Date.now——now 由 `buildFactorMap(state, asOf)` 传入）；2. `_buildFactorMap` 发射键（无数据=有证据零值非 null，缺证据=null——fail-closed 方向想清楚；**只写普通键，不得在因子表字面量里放对象展开**——`...this._x()` 插进几百键的字面量会让 V8 放弃快路径、FA 热路径慢一个数量级而功能单测全绿，先算好存 `const` 再写键，回归锁 `_test_fa_factor_map_hot_path`）；3. `getFactorKeys()` 探针自动收键（未知因子三防线自动认得，勿手维护清单）；4. FactorBuilder 时序快照白名单两处透传（不落库即丢）；5. 配零 DB 零网络单测（公式精确值+口径反证）。legacy preBuy 注入五步仅旧腿维护用，**勿再新增**。
 6. 新键登记 `test/_test_fourmeme_fa_factors.cjs` 的「键集新增恰」白名单（不登=该测试挂；信号快照 `trendFactors` 白名单外全量透传、无需另接）。
 7. 新增/改写买腿时若 condition 含 age 子句，按红线 14 核对 preFilter 区间并集（对拍两臂 `preFilterSkipped` 须相同）。
 8. 给点位类型 policy 新增键或新的键组合（差集 / 激活 / 模式）、新增显式激活臂后，跑 `_test_fp_arm_add_mix`（全类型 policy 防线）与 `_test_gate_layer`；验证按红线 15、16。
