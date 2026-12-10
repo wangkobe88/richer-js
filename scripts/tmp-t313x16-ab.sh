@@ -5,7 +5,8 @@
 # 用法（182，对拍工作树 /home/ubuntu/richer-js-t313a，须先 checkout 到含买入尘线的提交）：
 #   setsid nohup bash scripts/tmp-t313x16-ab.sh <须等于 HEAD 的提交短 sha> <标签> > logs/t313x16-ab-<标签>.out 2>&1 &
 # 闸门（红线 15）：HEAD == 指定提交 ∧ 已跟踪文件干净 ∧ 树内买入尘线在场（三个 collector + 回测门）∧ 尘门单测全绿 ∧ 树内无引擎进程。
-# 建行后逐窗核对（tmp-t313x16-verify.cjs），任一不过即中止不启动；跑批走 tmp-run-backtests-serial.sh（版本横幅 + 完整性三条）。
+# 建行可重入：按名字查已有行（tmp-t313x16-find.cjs），上一次建到一半的行直接复用、不重复建；建行后逐窗核对（tmp-t313x16-verify.cjs），任一不过即中止不启动；
+# 跑批走 tmp-run-backtests-serial.sh（版本横幅 + 完整性三条）。
 set -uo pipefail
 WT="$(cd "$(dirname "$0")/.." && pwd)"
 cd "$WT" || exit 1
@@ -39,15 +40,30 @@ clone() { # <src> <name> <desc> → stdout 只输出 NEW_ID（调用方捕获）
   echo "$OUT" | grep -a "NEW_ID=\|policy 覆盖\|⚠" | grep -av ExperimentalWarning | cut -c1-200 | head -4 >&2
   echo "$OUT" | grep -a '^NEW_ID=' | tail -1 | cut -d= -f2
 }
+find_row() { # <实验名> → ROW=<id>|status|mode|key=Y/N 或 ROW=NONE；查不到输出（库故障）即失败
+  local R; R=$(node scripts/tmp-t313x16-find.cjs "$1" 2>/dev/null | grep -a '^ROW=' | tail -1)
+  [ -n "$R" ] || fail "按名字查实验行失败：$1"
+  echo "$R"
+}
+ensure() { # <名> <基底id> <描述> → stdout 只输出实验 id；已有同名行就复用（上一次建到一半的），没有才克隆
+  local NAME="$1" SRC_ID="$2" DESC="$3" ROW ID
+  ROW=$(find_row "$NAME"); echo "  已有行 $NAME → $ROW" >&2
+  if [ "$ROW" = "ROW=NONE" ]; then ID=$(clone "$SRC_ID" "$NAME" "$DESC" 2>> "$SUM") || return 1; else ID=${ROW#ROW=}; ID=${ID%%|*}; fi
+  [ -n "$ID" ] || return 1
+  echo "$ID"
+}
 stage() { # <基底id> <窗标签>
-  local SRC_ID="$1" W="$2" C B
-  note "━━ 建行 $W：对照臂（克隆 $SRC_ID + famousHold 关）"
-  C=$(clone "$SRC_ID" "t313x16-$TAG-ctrl-$W" "$NOTE｜对照臂：不配买入尘线｜窗口 $W" 2>> "$SUM") || fail "$W 对照臂克隆失败"
-  [ -n "$C" ] || fail "$W 对照臂没取到实验 id"
+  local SRC_ID="$1" W="$2" C B ROW
+  note "━━ 建行 $W：对照臂（克隆 $SRC_ID + famousHold 关；已有同名行则复用）"
+  C=$(ensure "t313x16-$TAG-ctrl-$W" "$SRC_ID" "$NOTE｜对照臂：不配买入尘线｜窗口 $W") || fail "$W 对照臂建行失败"
   note "━━ 建行 $W：实验臂（同上 + minBuyTickBnb=0.09）"
-  B=$(clone "$SRC_ID" "t313x16-$TAG-b09-$W" "$NOTE｜实验臂：买入且 < 0.09 B 的 tick 不进因子｜窗口 $W" 2>> "$SUM") || fail "$W 实验臂克隆失败"
-  [ -n "$B" ] || fail "$W 实验臂没取到实验 id"
-  node scripts/tmp-set-ws-key.cjs "$B" minBuyTickBnb 0.09 "t313x16-$TAG-b09-$W" "$NOTE｜实验臂：买入且 < 0.09 B 的 tick 不进因子（卖出不受影响）｜窗口 $W" 2>&1 | grep -a "SET_WS_KEY_OK\|ABORT\|FATAL" | cut -c1-240 | tee -a "$SUM"
+  B=$(ensure "t313x16-$TAG-b09-$W" "$SRC_ID" "$NOTE｜实验臂：买入且 < 0.09 B 的 tick 不进因子｜窗口 $W") || fail "$W 实验臂建行失败"
+  ROW=$(find_row "t313x16-$TAG-b09-$W")
+  case "$ROW" in
+    *"|key=Y") note "实验臂 $B 已带 minBuyTickBnb（复用），不再写" ;;
+    *) node scripts/tmp-set-ws-key.cjs "$B" minBuyTickBnb 0.09 "t313x16-$TAG-b09-$W" "$NOTE｜实验臂：买入且 < 0.09 B 的 tick 不进因子（卖出不受影响）｜窗口 $W" 2>&1 | grep -a "SET_WS_KEY_OK\|ABORT\|FATAL" | cut -c1-240 | tee -a "$SUM"
+       grep -qa "SET_WS_KEY_OK $B" "$SUM" || fail "$W 实验臂写 minBuyTickBnb 失败" ;;
+  esac
   node scripts/tmp-set-ws-key.cjs "$B" minBuyTickBnb 0.09 x x > /dev/null 2>&1 && fail "叠写防线没拦住（同一键第二次写应当 ABORT）"
   node scripts/tmp-t313x16-verify.cjs "$C" "$B" "$SRC_ID" 2>&1 | grep -a "VERIFY_OK\|VERIFY_FAIL\|FATAL" | cut -c1-260 | tee -a "$SUM"
   node scripts/tmp-t313x16-verify.cjs "$C" "$B" "$SRC_ID" > /dev/null 2>&1 || fail "$W 建行核对不过"
