@@ -136,7 +136,7 @@ check('C1 ★激活方恰 even_liquidity_release 一类（注册表全类型防�
   assert.deepStrictEqual(who, ['even_liquidity_release']);
   assert.deepStrictEqual(TYPE.policy.factorCheckArmActivate, [ARM]);
   assert.strictEqual(TYPE.policy.factorCheckArms, 'skip');
-  assert.strictEqual(PTR.POINT_TYPE_VERSION, 'PT144');
+  assert.strictEqual(PTR.POINT_TYPE_VERSION, 'PT145');
   assert.ok(!(BASE.policy.factorCheckArmActivate || []).length, '原臂不激活');
   const a = GL.resolveGateActivation(TYPE.policy);
   assert.strictEqual(a.fp, 'skip');

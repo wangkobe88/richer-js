@@ -1,15 +1,16 @@
 #!/bin/bash
 # 串行回测跑批器（182，对拍工作树内；由 ssh 里 setsid nohup 调用）：闸门 → 逐个实验起跑到结束 → 完整性三条 → 汇总文件。
-#   用法：setsid nohup bash scripts/tmp-run-backtests-serial.sh <须是 HEAD 祖先的提交> <标签> <超时秒> <实验id> [<实验id> …] > logs/run-serial-<标签>.out 2>&1 &
-#   闸门（红线 15）：指定提交是 HEAD 的祖先 ∧ 工作树已跟踪文件干净 ∧ 树内打印并断言版本（PT / FP / SPT）∧ 树内没有别的引擎进程。
+#   用法：setsid nohup bash scripts/tmp-run-backtests-serial.sh <须是 HEAD 祖先的提交> <标签> <超时秒> <期望的注册表版本 PT…> <期望的主包版本 v…> <实验id> [<实验id> …] > logs/run-serial-<标签>.out 2>&1 &
+#   闸门（红线 15）：指定提交是 HEAD 的祖先 ∧ 工作树已跟踪文件干净 ∧ 树内打印并断言版本（注册表 = 期望 PT、普通做市币激活、强势做市币不激活）∧ 树内没有别的引擎进程；
+#   每个实验的引擎横幅须含期望的 PT 与主包版本。
 #   每个实验：起跑后等到进程退出 → 日志须有「收益统计已写入」→ [ERROR] / 落库失败 / 因子门异常 三条为 0 → 引擎横幅里的版本串留档。
 #   回测跑没跑完不能看 experiments.status——看日志「收益统计已写入」+ 进程是否退出（T288 教训）。
 set -uo pipefail
 WT="$(cd "$(dirname "$0")/.." && pwd)"
 cd "$WT" || exit 1
 mkdir -p logs
-ANCESTOR="${1:-}"; TAG="${2:-}"; TIMEOUT_S="${3:-3600}"; shift 3 2>/dev/null || true
-[ -n "$ANCESTOR" ] && [ -n "$TAG" ] && [ "$#" -ge 1 ] || { echo "用法：tmp-run-backtests-serial.sh <须是 HEAD 祖先的提交> <标签> <超时秒> <实验id>…"; exit 1; }
+ANCESTOR="${1:-}"; TAG="${2:-}"; TIMEOUT_S="${3:-3600}"; EXPECT_PT="${4:-}"; EXPECT_PACK="${5:-}"; shift 5 2>/dev/null || true
+[ -n "$ANCESTOR" ] && [ -n "$TAG" ] && [ -n "$EXPECT_PT" ] && [ -n "$EXPECT_PACK" ] && [ "$#" -ge 1 ] || { echo "用法：tmp-run-backtests-serial.sh <须是 HEAD 祖先的提交> <标签> <超时秒> <期望 PT> <期望主包版本> <实验id>…"; exit 1; }
 SUM="logs/run-serial-$TAG-summary.txt"
 rm -f "$SUM"
 note() { echo "[$(date -u +%FT%TZ)] $*" | tee -a "$SUM"; }
@@ -27,9 +28,10 @@ const S=require('./src/market-analysis/sell-point-type-router.js');
 console.log('VERSION_CHECK HEAD='+process.argv[1]+' PT='+R.POINT_TYPE_VERSION+' FP='+FP.FACTOR_PREBUY_VERSION+' SPT='+S.SELL_POINT_TYPE_VERSION
   +' active='+R.POINT_TYPES.filter(t=>t.active!==false).map(t=>t.id).join(','));
 const mm=R.POINT_TYPES.find(t=>t.id==='market_maker_regular_pit');
-const ok=R.POINT_TYPE_VERSION==='PT144'&&!!mm&&mm.active===true&&R.POINT_TYPES.find(t=>t.id==='market_maker_rhythm_pit').active===false&&FP.FACTOR_PREBUY_VERSION==='FP75';
+const ok=R.POINT_TYPE_VERSION===process.argv[2]&&!!mm&&mm.active===true&&R.POINT_TYPES.find(t=>t.id==='market_maker_rhythm_pit').active===false&&FP.FACTOR_PREBUY_VERSION==='FP75';
+console.log('  普通做市币因子门激活臂='+JSON.stringify(mm.policy.factorCheckArmActivate));
 process.exit(ok?0:3);
-" "$(git rev-parse --short HEAD)" || fail "树内版本断言不过（PT144 / FP75 / 普通做市币激活 / 强势做市币不激活）"
+" "$(git rev-parse --short HEAD)" "$EXPECT_PT" || fail "树内版本断言不过（期望 $EXPECT_PT / FP75 / 普通做市币激活 / 强势做市币不激活）"
 for p in $(pgrep -f "node .*main.js start-experiment|node .*run-engine.js" || true); do
   CWD=$(readlink "/proc/$p/cwd" 2>/dev/null || true)
   case "$CWD" in "$WT"*) fail "对拍工作树里有别的引擎进程 pid=$p";; esac
@@ -59,8 +61,8 @@ for ID in "$@"; do
   [ "$ERC" = "0" ] || { note "FAIL $ID 引擎退出码 $ERC（见 logs/run-serial-$TAG-$ID.out 尾部）"; OK=0; }
   { [ "$E" = "0" ] && [ "$W" = "0" ] && [ "$G" = "0" ]; } || { note "FAIL $ID 完整性三条不为 0"; OK=0; }
   grep -aq '收益统计已写入' "$LOG" || { note "FAIL $ID 日志无「收益统计已写入」"; OK=0; }
-  grep -aq 'v111' "$LOG" || { note "FAIL $ID 引擎横幅没有主包 v111"; OK=0; }
-  grep -aq 'PT144' "$LOG" || { note "FAIL $ID 引擎横幅没有 PT144"; OK=0; }
+  grep -aq "$EXPECT_PACK" "$LOG" || { note "FAIL $ID 引擎横幅没有主包 $EXPECT_PACK"; OK=0; }
+  grep -aq "$EXPECT_PT" "$LOG" || { note "FAIL $ID 引擎横幅没有 $EXPECT_PT"; OK=0; }
   [ "$OK" = "1" ] && note "$ID 跑批完成（用时 $(( $(date +%s) - T0 ))s）" || RC=1
 done
 note "串行回测结束 rc=$RC"
