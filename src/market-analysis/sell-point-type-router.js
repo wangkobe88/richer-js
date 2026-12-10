@@ -80,8 +80,9 @@
 'use strict';
 
 const { ConditionEvaluator } = require('../strategies/ConditionEvaluator');
+const { marketMakerBuyTypeCondition } = require('./market-maker-types');
 
-const SELL_POINT_TYPE_VERSION = 'SPT3'; // SPT3=加「做市币止损」首档（boughtByPointType==market_maker_rhythm_pit ∧ profitPercent<=-25 → 大户在场门不拦，2026-12-04 用户「给做市币单独卖出 point Type」+「只把输家划分进来」+「亏损比例 ≤-25 + 确认窗」）；浅亏/洗盘 <25% 走市值档照常护盘；SPT2=市值五档（2026-11-29 用户裁定）；SPT1=浮盈/发行价四类（T260 初版）
+const SELL_POINT_TYPE_VERSION = 'SPT4'; // SPT4=「做市币止损」档认两个做市买入类型（T313 2026-12-10 做市识别两版并存：boughtByPointType ∈ {强势做市币 market_maker_rhythm_pit, 普通做市币 market_maker_regular_pit}——清单单一真相源 market-maker-types.js；对存量输入〔买入类型不是新类型〕逐位等价于 SPT3）；SPT3=加「做市币止损」首档（boughtByPointType==market_maker_rhythm_pit ∧ profitPercent<=-25 → 大户在场门不拦，2026-12-04 用户「给做市币单独卖出 point Type」+「只把输家划分进来」+「亏损比例 ≤-25 + 确认窗」）；浅亏/洗盘 <25% 走市值档照常护盘；SPT2=市值五档（2026-11-29 用户裁定）；SPT1=浮盈/发行价四类（T260 初版）
 
 /** 五档市值线（BNB 市值 = FA `marketCap` = 现价 BNB × totalSupply，T84 量纲；改线须同步台账 T261） */
 const SELL_CAP_LINES = Object.freeze({
@@ -179,8 +180,8 @@ const SELL_POINT_TYPES = [
         id: 'market_maker_loss',
         active: true,
         label: '做市币止损',
-        condition: () => "boughtByPointType == 'market_maker_rhythm_pit' AND profitPercent <= -25",
-        note: '买入点位类型=做市节奏盘 ∧ 亏损比例 ≥25%——大户在场门（famous/聪明钱/机器）不拦（亏过 25% 大概率做市者已跑）',
+        condition: () => `(${marketMakerBuyTypeCondition()}) AND profitPercent <= -25`,
+        note: '买入点位类型=做市币（强势做市币 / 普通做市币）∧ 亏损比例 ≥25%——大户在场门（famous/聪明钱/机器）不拦（亏过 25% 大概率做市者已跑）',
         // SPT3：只圈「亏损 ≥25%」的做市票（浅亏/洗盘 <25% 不卖、护赢家）；深亏（≥25%）→ 大户在场门不拦
         policy: { ...NO_PRESENCE_HOLD() },
     },

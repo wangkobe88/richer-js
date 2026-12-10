@@ -381,7 +381,7 @@ const BT = { low_cap: WF, mid_cap: WM }; // T278 起 A/B byType 去 normal 档�
   out('\n[F] 主包内容锁（deploy-trading-strategy.cjs PACK_DEFINITION）——T265 卖出体系重整：卖 9 腿 + T265 续二 下跌止损F 与按类型覆盖（主包 v79 共 10 腿）');
   {
     const legs = PACK.sellLegs;
-    ok(legs.length === 18 && PACK.buyLegs.length === 24, `F1 卖 ${legs.length} 腿（止盈 / 止损 / 特殊情况三类 + T265 续二 下跌止损F + T268 弱庄时间触发四腿 + T278 地板臂两条 + T280g 捆绑拉盘离场）/ 买 ${PACK.buyLegs.length} 腿（T279 起含未激活回补腿 P21 + 纠正过错式买入两臂 P22/P23；T315 起 +P24、T315 续七起 +P25）`, [legs.length, PACK.buyLegs.length]);
+    ok(legs.length === 18 && PACK.buyLegs.length === 25, `F1 卖 ${legs.length} 腿（止盈 / 止损 / 特殊情况三类 + T265 续二 下跌止损F + T268 弱庄时间触发四腿 + T278 地板臂两条 + T280g 捆绑拉盘离场）/ 买 ${PACK.buyLegs.length} 腿（T279 起含未激活回补腿 P21 + 纠正过错式买入两臂 P22/P23；T315 起 +P24、T315 续七起 +P25；T313 起末位 +P26 普通做市币）`, [legs.length, PACK.buyLegs.length]);
     ok(legs.every((l, i) => normalizeSellLegDebounce(l).error === null), 'F2 10 条卖腿全部显式配置去抖（新口径合规；byType 归一零 error）',
       legs.map((l, i) => normalizeSellLegDebounce(l).error && `腿[${i}] ${normalizeSellLegDebounce(l).error}`).filter(Boolean));
     ok(PACK.buyLegs.every((l) => l.sellDebounce == null && l.bypassDebounce !== true), 'F3 买腿不带卖腿去抖字段（买评估去抖是引擎级 signalDebounceMs，不在本案）');
@@ -473,7 +473,8 @@ const BT = { low_cap: WF, mid_cap: WM }; // T278 起 A/B byType 去 normal 档�
     ok(legs[14] === stopAFloor && legs[15] === stopBFloor && legs[16].id === 'bundlePumpExit' && legs.length === 18,
       'F11e ★ 地板臂在弱庄四腿之后（idx16/17）、T280g bundlePumpExit 追加真正末位——既有位置 id 零漂移');
     const hard = byId('hardStopLoss');
-    ok(hard && hard.condition === "profitPercent <= -30 AND (boughtByPointType != 'market_maker_rhythm_pit' OR boughtByPointType IS NULL)" && hard.priority === 2 && hard.cards === 'all' && hard.cooldownSec == null
+    ok(hard && hard.condition === "profitPercent <= -30 AND ((boughtByPointType != 'market_maker_rhythm_pit' AND boughtByPointType != 'market_maker_regular_pit') OR boughtByPointType IS NULL)" // T313：排做市扩到两个做市买入类型（强势 / 普通）
+      && hard.priority === 2 && hard.cards === 'all' && hard.cooldownSec == null
       && same(eff(hard), W8), 'F12 硬止损 −30（兜底，T299 续六排做市）：冻结 3500ms · 证据 8 tick · 上限 120s · 无冷却', hard && { c: hard.condition, sd: hard.sellDebounce });
 
     // 止盈类
@@ -492,8 +493,8 @@ const BT = { low_cap: WF, mid_cap: WM }; // T278 起 A/B byType 去 normal 档�
 
     // 特殊情况类
     const mm = byId('mmShapeBreak');
-    ok(mm && mm.condition === "boughtByPointType == 'market_maker_rhythm_pit' AND blockGapLe1Pct64 < 75 AND profitPercent <= -20"
-      && mm.priority === 1 && mm.cards === 'all' && mm.cooldownSec == null && eff(mm) === 'bypass', 'F16 做市形态破位（保留，v77 原样）：全清 · 立即卖', mm && { c: mm.condition });
+    ok(mm && mm.condition === "(boughtByPointType == 'market_maker_rhythm_pit' OR boughtByPointType == 'market_maker_regular_pit') AND blockGapLe1Pct64 < 75 AND profitPercent <= -20" // T313：条件扩到两个做市买入类型（强势 / 普通），其余子句 v77 原样
+      && mm.priority === 1 && mm.cards === 'all' && mm.cooldownSec == null && eff(mm) === 'bypass', 'F16 做市形态破位（保留，v77 原样；T313 做市类型一个扩两个）：全清 · 立即卖', mm && { c: mm.condition });
     const spike = byId('spikeUpTrim');
     ok(spike && spike.condition === 'chg5Pct >= 30 AND profitPercent >= 20' && spike.priority === 5 && spike.cards === 1
       && spike.maxExecutions == null && spike.cooldownSec === 60 && same(eff(spike), W15),

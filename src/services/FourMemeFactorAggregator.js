@@ -3535,7 +3535,7 @@ class FourMemeFactorAggregator extends EventEmitter {
             // pending fire 峰（2026-10-15 双口径裁定，0xc7fe 案）：fire→成交窗内的冲高
             // 追踪，setBuyState 消费回填 highest/peakProfitPct 后即清；null=无进行中 fire
             _pendingBuyFire: null,        // T240 做市专属卖腿原料：本仓买入臂的 pointType（写一次，首买臂定终身——
-        // 补买不覆盖；null=未买/非 pointType 路径）。卖腿条件 == 'market_maker_rhythm_pit' 判臂
+        // 补买不覆盖；null=未买/非 pointType 路径）。卖侧做市专属逻辑按 market-maker-types.js 的做市类型清单判臂
         _boughtByPointType: null,
         // T265 续二 低活跃度断流过滤门原料：买入点位（信号 fire 时刻）前 30s 成交额
         // （actTotalBnb30s，写一次——首买定终身；null=未锁存/非策略买路径）。卖出门层
@@ -6956,8 +6956,9 @@ class FourMemeFactorAggregator extends EventEmitter {
             // buyVolumeBnb 同刻同源；GMGN 层 gmgnVisitorsPerBuyer 比值的分母
             buyWallets: state._buyerAddresses.size,
             // 本仓买入臂 pointType（T240 做市专属卖腿判臂键）：null=未买/非 pointType
-            // 路径；写一次（markBoughtByPointType）。卖腿条件 `boughtByPointType ==
-            // 'market_maker_rhythm_pit'` 判臂——重启恢复由引擎从 trade metadata 回填
+            // 路径；写一次（markBoughtByPointType）。卖侧做市专属逻辑（做市币止损档 /
+            // 做市形态破位 / 做市币止损腿 / 硬止损排除 / 亏损形态失去豁免）按 market-maker-types.js
+            // 的做市类型清单判臂（T313 起两个做市类型）——重启恢复由引擎从 trade metadata 回填
             boughtByPointType: state._boughtByPointType != null ? state._boughtByPointType : null,
             // 买入点位时刻前 30s 成交额（T265 续二 低活跃度断流过滤门判据源；写一次
             // markEntryActivity；null=未锁存=门层不生效——断流止损照常）

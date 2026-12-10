@@ -476,7 +476,7 @@ console.log('\nD. ⓪点位类型通路卡：判据表达式 + 逐子句因子 c
     !seg1.includes(RED) && !seg1.includes('bg-red-50 text-red-700') && !seg1.includes('无快照'));
   ok('D1 版本一致（信号 PT=注册表 PT）：无漂移注记', !h1.includes('≠ 信号分类版'));
   ok('D1 卡片其余部分不变：类型徽章行 + policy chips + 分类因子快照折叠块照常',
-    h1.includes('🧭 点位类型通路') && h1.includes('FP：直通') && h1.includes('做市节奏盘-每块有交易-机械阶梯拉盘-中途深砸次低价坑-闪电毕业暴拉币')
+    h1.includes('🧭 点位类型通路') && h1.includes('FP：直通') && h1.includes(mm.label) // T313：旧做市类型改名「强势做市币-…」——徽章取注册表现名（mm.label），不写死
     && h1.includes('分类因子快照（19 键）') && h1.includes('⓪ 类型通路 🧭'));
 
   setReg(full);

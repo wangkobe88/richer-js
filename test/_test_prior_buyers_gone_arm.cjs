@@ -60,7 +60,7 @@ const snapOf = (c, extra) => buildBuyPointSnapshot(mkRows(c), META_OF(c), { capp
 console.log(`A. 纯函数真值表 armPriorBuyersGone / priorBuyersStats（版本 ${FP.FACTOR_PREBUY_VERSION}）`);
 check('A1 版本 FP75 + 常量（0.03 / 5 / 25 / 3 / 0.001）+ 注册三件（显式激活臂集末位、门码、类别=参与结构）', () => {
   assert.strictEqual(FP.FACTOR_PREBUY_VERSION, 'FP75');
-  assert.strictEqual(PTR.POINT_TYPE_VERSION, 'PT143');
+  assert.strictEqual(PTR.POINT_TYPE_VERSION, 'PT144');
   assert.deepStrictEqual([FP.PRIOR_BUYERS_GONE_DECENT_BNB, FP.PRIOR_BUYERS_GONE_MIN_WALLETS, FP.PRIOR_BUYERS_GONE_MAX_HOLD_PCT, FP.PRIOR_BUYERS_GONE_TRIGGER_SKIP_SEC, FP.PRIOR_BUYERS_GONE_DUST_BNB], [0.03, 5, 25, 3, 0.001]);
   assert.ok(FP.ACTIVATION_ONLY_ARM_CODES.has(ARM));
   assert.deepStrictEqual(FP.GATE_ARM_CODES[ARM], [ARM]);
@@ -292,7 +292,7 @@ check('C7 ★激活面（policy 里列了本臂的类型）恰为 famous 冷寂�
 check('C8 版本注记：注册表 / 因子门源码的版本行都写明本臂（臂码 + T313 续十三）；两个类型条目里激活清单各恰 1 次', () => {
   const rsrc = fs.readFileSync(path.join(ROOT, 'src/market-analysis/point-type-router.js'), 'utf8');
   const fsrc = fs.readFileSync(path.join(ROOT, 'src/market-analysis/factor-pre-buy-check.js'), 'utf8');
-  assert.ok(/const POINT_TYPE_VERSION = 'PT143';.*T313 续十三.*prior_buyers_gone/.test(rsrc));
+  assert.ok(/const POINT_TYPE_VERSION = 'PT144';.*T313 续十三.*prior_buyers_gone/.test(rsrc));
   assert.ok(/const FACTOR_PREBUY_VERSION = 'FP75';.*T313 续十三.*prior_buyers_gone/.test(fsrc));
   const cold = rsrc.slice(rsrc.indexOf("id: 'famous_holder_cold_pit'"), rsrc.indexOf("id: 'strongbacker_solo_dance'"));
   const conv = rsrc.slice(rsrc.indexOf("id: 'famous_conviction_pit'"), rsrc.indexOf("id: 'famous_participation_pit'"));

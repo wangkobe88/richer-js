@@ -153,7 +153,7 @@ check('B4 policy = 原臂全豁免四键 + factorCheckArmActivate [recent_buy_su
   assert.deepStrictEqual(rest, FULL_EXEMPT);
   assert.deepStrictEqual(factorCheckArmActivate, ['recent_buy_surge']);
 });
-check('B5 版本 PT141', () => assert.strictEqual(POINT_TYPE_VERSION, 'PT143'));
+check('B5 版本 PT141', () => assert.strictEqual(POINT_TYPE_VERSION, 'PT144'));
 
 console.log('C. ★排位');
 check('C1 unfired_low_activity → 本类型 → early_liquidity_entry → normal', () => {
@@ -227,10 +227,11 @@ check('F1 priority 25 / buyPhase first / maxExecutions null / cards 4', () => {
 check('F2 signalGate：maxTriggers 1 / fpRetry 0 / recheckCondition null / bpPassLevels good+neutral', () => {
   assert.deepStrictEqual(LEG.signalGate, { maxTriggers: 1, recheckCondition: null, fpRetry: 0, bpPassLevels: ['good', 'neutral'] });
 });
-check('F3 ★追加买腿数组末位（既有 23 腿位置 id 不变）；买腿总数 24', () => {
+check('F3 ★追加买腿数组末位（既有 23 腿位置 id 不变）；买腿总数 25（T313 起末位是 P26 普通做市币臂，本腿退居倒数第二）', () => {
   const B = PACK_DEFINITION.buyLegs;
-  assert.strictEqual(B.length, 24);
-  assert.strictEqual(B[B.length - 1], LEG);
+  assert.strictEqual(B.length, 25);
+  assert.strictEqual(B[B.length - 1], B.find((l) => l.pointType === 'market_maker_regular_pit'));
+  assert.strictEqual(B[B.length - 2], LEG);
   const byPri = (p) => B.find((l) => l.priority === p);
   assert.strictEqual(byPri(24).pointType, BASE_ID);
   assert.strictEqual(byPri(23).pointType, 'stall_recovery_reentry');

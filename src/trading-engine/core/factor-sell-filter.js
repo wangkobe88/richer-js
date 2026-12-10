@@ -70,7 +70,8 @@
  * 后断流 331s——23:18:40 起 stall 断流卖腿应触发，被 smartHold 压到 180s 衰减；
  * 「卖出臂，破发+做市形态失去，不能被聪明钱还在场挡住」+「处于亏损就算（措辞
  * 改为亏损）」+ famousHold 同豁免）：
- *   豁免（famousHold/smartHold 不拦）= boughtByPointType == 'market_maker_rhythm_pit'
+ *   豁免（famousHold/smartHold 不拦）= boughtByPointType ∈ 做市买入类型（T313 起两个做市类型都认：
+ *     market_maker_rhythm_pit 强势做市币 / market_maker_regular_pit 普通做市币，清单见 market-maker-types.js）
  *     AND profitPercent < 0（亏损）
  *     AND (blockGapLe1Pct64 < 75（节奏破位） OR idleSecSinceLastSubstantialTick >= 55（断流）)
  *   语义：做市形态失去=做市腿自己的退出判据（做市形态破位卖腿 gap64<75+pp≤-20
@@ -93,6 +94,7 @@
 
 // T233 stall 断流卖腿签名（recoveryHold 对 stall 腿放行——见 judge 内注释）
 const { STALL_SIGNATURE_FACTOR } = require('./stall-sell-leg');
+const { isMarketMakerBuyType } = require('../../market-analysis/market-maker-types');
 
 /** T246 做市亏损形态失去豁免（2026-11-27 用户裁定，案源 bt-v337 GLEAF 0x691c…7777：
  * 破发后断流 331s 形态早已死亡，stall 卖腿被 smartHold 压到 180s 衰减才放行；
@@ -469,7 +471,7 @@ function judgeFactorSellFilter(config, factors, leg) {
     info.blockGapLe1Pct64 = gap64 ?? null;
     info.idleSecSinceLastSubstantialTick = idleSub ?? null;
     info.mmLossBrokenExempt = false;
-    const mmLossBrokenExempt = boughtPType === 'market_maker_rhythm_pit'
+    const mmLossBrokenExempt = isMarketMakerBuyType(boughtPType) // T313：两个做市买入类型都认（market-maker-types.js）
         && typeof pp === 'number' && Number.isFinite(pp) && pp < 0
         && ((typeof gap64 === 'number' && Number.isFinite(gap64) && gap64 < MM_LOSS_BROKEN_GAP64_PCT)
             || (typeof idleSub === 'number' && Number.isFinite(idleSub) && idleSub >= MM_LOSS_BROKEN_IDLE_SEC));

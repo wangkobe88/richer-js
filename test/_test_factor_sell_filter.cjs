@@ -597,6 +597,35 @@ const CFG = normalizeFactorSellFilterConfig({ enabled: true, machineHold: { enab
         'T246h gap64=90∧idle=10 形态未失去 → 照拦');
     ok(judgeFactorSellFilter(CFG, { ...both, profitPercent: -30, boughtByPointType: MM, blockGapLe1Pct64: 75, idleSecSinceLastSubstantialTick: 54 }).rule === 'famous_hold',
         'T246i 线值边界（gap64=75 不破位∧idle=54 未达）→ 照拦（<75 与 ≥55 严格线）');
+    // ★T313（2026-12-10 做市识别两版并存）：豁免改读 market-maker-types.js 的做市类型清单——「普通做市币」market_maker_regular_pit
+    //   与「强势做市币」market_maker_rhythm_pit 在 T246 全部帧上逐位等价（blocked / rule / info.mmLossBrokenExempt）
+    {
+        const NEW = 'market_maker_regular_pit';
+        const STALL_LEG_T246 = { id: 'stall', name: 'stall', condition: '(idleSecSinceLastSubstantialTick >= 55)' };
+        const P11_LEG = { id: 'p11', name: 'p11', condition: 'peakProfitPct >= 80' };
+        const frames = [
+            [{ ...both, sinceLastSmartBigBuySec: 149, profitPercent: -64.09, blockGapLe1Pct64: 84.38, idleSecSinceLastSubstantialTick: 90 }, STALL_LEG_T246],
+            [{ ...both, profitPercent: -30, blockGapLe1Pct64: 60, idleSecSinceLastSubstantialTick: 0 }, P11_LEG],
+            [{ ...both, profitPercent: 5, blockGapLe1Pct64: 60, idleSecSinceLastSubstantialTick: 90 }, P11_LEG],
+            [{ ...both, profitPercent: 0, blockGapLe1Pct64: 60 }, P11_LEG],
+            [{ ...both, profitPercent: -30, blockGapLe1Pct64: 90, idleSecSinceLastSubstantialTick: 10 }, P11_LEG],
+            [{ ...both, profitPercent: -30, blockGapLe1Pct64: 75, idleSecSinceLastSubstantialTick: 54 }, P11_LEG],
+            [{ ...both, profitPercent: -30 }, P11_LEG],
+            [{ ...both, profitPercent: -64.09, currentVsLaunchPct: 5.04, blockGapLe1Pct64: 84.38, idleSecSinceLastSubstantialTick: 90 }, P11_LEG],
+        ];
+        const strip = (r) => ({ blocked: r.blocked, rule: r.rule, mm: r.info.mmLossBrokenExempt });
+        let bad = null, exemptN = 0;
+        frames.forEach(([f, leg], i) => {
+            const a = judgeFactorSellFilter(CFG, { ...f, boughtByPointType: MM }, leg);
+            const b = judgeFactorSellFilter(CFG, { ...f, boughtByPointType: NEW }, leg);
+            if (a.info.mmLossBrokenExempt) exemptN++;
+            if (JSON.stringify(strip(a)) !== JSON.stringify(strip(b)) || b.info.boughtByPointType !== NEW) bad = '帧 ' + i;
+        });
+        ok(bad === null && exemptN >= 3, 'T246j ★两个做市买入类型在 T246 全部 ' + frames.length + ' 帧上逐位等价（含豁免命中 ' + exemptN + ' 帧 / 盈利不豁免 / 形态未失去照拦 / null 键 fail-closed / 破发帧）' + (bad ? '｜bad=' + bad : ''));
+        ok(judgeFactorSellFilter(CFG, { ...both, profitPercent: -30, boughtByPointType: 'steady_trend_climb', blockGapLe1Pct64: 60 }).rule === 'famous_hold',
+            'T246k 非做市买入类型 → 不豁免照拦（清单没有的类型不被带进豁免）');
+    }
+
     // null fail-closed 于豁免：双键缺席
     ok(judgeFactorSellFilter(CFG, { ...both, profitPercent: -30, boughtByPointType: MM }).rule === 'famous_hold',
         'T246j gap64/idle 双缺席 → 不豁免照拦（豁免是放行，证据缺席不放宽拦截）');

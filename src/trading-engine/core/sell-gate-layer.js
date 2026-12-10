@@ -119,6 +119,7 @@
 const Legacy = require('./factor-sell-filter');
 const { STALL_SIGNATURE_FACTOR } = require('./stall-sell-leg');
 const { classifySellPointType, STALL_QUIET_HOLD_DEFAULTS, ACTIVITY_HOLD_DEFAULTS } = require('../../market-analysis/sell-point-type-router');
+const { isMarketMakerBuyType } = require('../../market-analysis/market-maker-types');
 
 /** 门层留痕形状版本（metadata.sellGateLayer.v；SG2=五门 + 强下跌趋势门，T265 续；SG3=T265 续二起
  *  加第七门「低活跃度断流过滤」；SG4=T265 续三加第八门「活跃度尚在不小亏离场」；SG5=T268 加第九门「弱庄形态变热保持」；
@@ -304,7 +305,7 @@ function evaluateSellGateArms(cfg, factors, leg, policy = null) {
     const spikeTrimExempt = spikeLeg && !!policy && policy.spikeExempt === 'active';
 
     // ── 信号态豁免（T246 做市亏损形态失去 / T257b 下跌趋势确认 ∧ 亏损；null fail-closed 于豁免）──
-    const mmLossBrokenExempt = boughtPType === 'market_maker_rhythm_pit'
+    const mmLossBrokenExempt = isMarketMakerBuyType(boughtPType) // T313：两个做市买入类型都认（market-maker-types.js）
         && isNum(pp) && pp < 0
         && ((isNum(gap64) && gap64 < MM_LOSS_BROKEN_GAP64_PCT) || (isNum(idleSub) && idleSub >= MM_LOSS_BROKEN_IDLE_SEC));
     const downtrendConfirmedExempt = isNum(pp) && pp <= 0

@@ -368,8 +368,8 @@ console.log('C. SPT2 策略真值表（经引擎入口 judgeSellGateLayer，缺�
     const rHigh = SGL.judgeSellGateLayer(cfgLines, { marketCap: 20, ...FAME }, null);
     ok(!rLow.blocked && rHigh.blocked && rLow.pointType.type === 'low_cap' && rHigh.pointType.type === 'high_cap',
         'C11 famousHold.minProfitPct / almostLaunchPct 不再影响卖出门控（只看市值）');
-    ok(SGL.SELL_GATE_LAYER_VERSION === 'SG7' && SPTR.SELL_POINT_TYPE_VERSION === 'SPT3'
-        && at(20, {}, null).gateLayer.sellPointType.version === 'SPT3',
+    ok(SGL.SELL_GATE_LAYER_VERSION === 'SG7' && SPTR.SELL_POINT_TYPE_VERSION === 'SPT4' // SPT4=T313 做市币止损档认两个做市买入类型
+        && at(20, {}, null).gateLayer.sellPointType.version === 'SPT4',
         'C12 版本：门层留痕形状 SG7（通过门 weak_zhuang + 七过滤门），分类版本 SPT2 随 sellGateLayer.sellPointType 落档');
 }
 
@@ -503,6 +503,19 @@ console.log('E. 现场反证');
         && rowOf(rg, 'famous_hold').activated === false && rowOf(rg, 'smart_hold').activated === false
         && rowOf(rg, 'machine_hold').activated === false,
         'E2 SPT3 GLEAF 帧：做市币深回撤档（famous/聪明钱/机器 三门不激活=skip）→ 破位卖不因大户在场被拦');
+    // E2b ★SPT4（T313 做市识别两版并存）：同一帧换成「普通做市币」market_maker_regular_pit → 逐位相同（做市专属档对两版一视同仁）
+    const gleafNew = { ...gleaf, boughtByPointType: 'market_maker_regular_pit' };
+    const rgNew = at(20, gleafNew, { id: 'p11', condition: 'peakProfitPct >= 80' });
+    const rowKey = (r) => [r.id, r.hit, r.activated, r.blocked, r.exempt || null];
+    ok(!rgNew.blocked && rgNew.pointType.type === 'market_maker_loss' && rgNew.pointType.version === 'SPT4'
+        && rowOf(rgNew, 'famous_hold').activated === false && rowOf(rgNew, 'smart_hold').activated === false
+        && rowOf(rgNew, 'machine_hold').activated === false
+        && JSON.stringify(rgNew.gateLayer.rows.map(rowKey)) === JSON.stringify(rg.gateLayer.rows.map(rowKey)),
+        'E2b ★SPT4 普通做市币同帧：同样落做市币止损档、八行 hit/activated/blocked/exempt 与强势做市币逐位相同');
+    // E2c 反证：同一帧换成非做市买入类型 → 不落做市币档、在场门照常激活（做市专属档只认做市类型清单）
+    const rgOther = at(20, { ...gleaf, boughtByPointType: 'steady_trend_climb' }, { id: 'p11', condition: 'peakProfitPct >= 80' });
+    ok(rgOther.pointType.type !== 'market_maker_loss' && rowOf(rgOther, 'famous_hold').activated === true && rowOf(rgOther, 'smart_hold').activated === true,
+        'E2c ★非做市买入类型同帧：不落做市币止损档、famous/聪明钱在场门照常激活（SPT4 只扩做市类型清单）');
     // E3 T257b：下跌趋势确认 ∧ 亏损 → 无签名腿的 famous/聪明钱不拦
     const dt = { profitPercent: -15, fallLegSecAfterEntry: 15, fallLegDepthPctAfterEntry: 15, ...FAME, currentVsLaunchPct: 15 };
     const rd = at(20, dt, { id: 'p11', condition: 'peakProfitPct >= 80' });
@@ -543,7 +556,7 @@ console.log('E. 现场反证');
     const rn = at(7, FAME, null);
     const g = rn.gateLayer;
     ok(g.v === 'SG7' && g.pass === true && g.primary === null && Array.isArray(g.rows) && g.rows.length === 8
-        && g.sellPointType.type === 'low_cap' && g.sellPointType.version === 'SPT3'
+        && g.sellPointType.type === 'low_cap' && g.sellPointType.version === 'SPT4'
         && rn.pointType.note.includes('BNB') && rn.pointType.snapshot.marketCap === 7
         && rn.pointType.policy === SPTR.SELL_POINT_TYPES.find((t) => t.id === 'low_cap').policy
         && g.activation && g.summary.total === 8 && g.rows.every((r) => typeof r.value === 'string' && typeof r.line === 'string'

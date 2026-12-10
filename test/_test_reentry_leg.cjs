@@ -56,7 +56,7 @@ console.log('A. 注册表条目与激活表');
         assert.strictEqual(R.POINT_TYPES[1].id, 'stall_recovery_reentry');
         assert.strictEqual(R.POINT_TYPES[2].id, T);
         // 版本锁随注册表 bump 同步（2026-12-04：PT125→PT133，PT126~PT133=做市买入规则逐刀）
-        assert.strictEqual(R.POINT_TYPE_VERSION, 'PT143'); // PT138=聪明钱买过的持续上涨独立类型（T305）；PT136=撤回 PT135（downtrend 回补恢复激活） // PT136=撤回 PT135（downtrend 回补恢复激活）；PT134=做市规则成熟落定 // PT134=做市规则成熟落定（早熟+famous+集中度）；PT132~PT126=做市买入规则演进；PT125=做市三条阈值初版；PT124=回补两臂开启；PT116=纠正过错式买入两臂（downtrend_recovery_reentry / stall_recovery_reentry）；PT115=T294 dust_padded_crowd；PT114=T293 tiny_buy_crowd；PT113=T292 持续上涨「高而短的上涨腿」两条显式激活臂；PT112=T289 买点最后一跳臂 unfired 激活；PT109=T287 高活跃度重新激活并改名 high_activity_pullback_low；PT110=T287 续 大上涨趋势背景三子句；PT111=T287 续二 持续交易中票龄上限
+        assert.strictEqual(R.POINT_TYPE_VERSION, 'PT144'); // PT138=聪明钱买过的持续上涨独立类型（T305）；PT136=撤回 PT135（downtrend 回补恢复激活） // PT136=撤回 PT135（downtrend 回补恢复激活）；PT134=做市规则成熟落定 // PT134=做市规则成熟落定（早熟+famous+集中度）；PT132~PT126=做市买入规则演进；PT125=做市三条阈值初版；PT124=回补两臂开启；PT116=纠正过错式买入两臂（downtrend_recovery_reentry / stall_recovery_reentry）；PT115=T294 dust_padded_crowd；PT114=T293 tiny_buy_crowd；PT113=T292 持续上涨「高而短的上涨腿」两条显式激活臂；PT112=T289 买点最后一跳臂 unfired 激活；PT109=T287 高活跃度重新激活并改名 high_activity_pullback_low；PT110=T287 续 大上涨趋势背景三子句；PT111=T287 续二 持续交易中票龄上限
         assert.strictEqual(R.POINT_TYPES[R.POINT_TYPES.length - 1].id, 'normal', 'normal 仍须末位');
     });
     check('A2 ★active:false（用户裁定「先把代码落了，但是先不激活」）——缺省有效激活表=未激活', () => {
@@ -87,7 +87,7 @@ console.log('B. 分类真值表');
         assert.strictEqual(r.type, T);
         assert.strictEqual(r.label, R.POINT_TYPES.find((x) => x.id === T).label);
         assert.deepStrictEqual(r.policy, POLICY);
-        assert.strictEqual(r.version, 'PT143');
+        assert.strictEqual(r.version, 'PT144');
         for (const k of ['boughtByPointType', 'quietSpanMs', 'quietSurgeSec', 'anchor15sMaxBuyBnb', 'anchorTickIsBuy']) {
             assert.ok(Object.prototype.hasOwnProperty.call(r.snapshot, k), `快照缺 ${k}`);
         }
@@ -121,7 +121,7 @@ console.log('C. 主包 P21 腿形状');
     const legs = PACK_DEFINITION.buyLegs;
     const p21 = legs.find((l) => l.priority === 21);
     check('C1 P21 priority 21 / 绑定本类型 / buyPhase repeat / maxExecutions 1 / cards 4 / signalGate(maxTriggers 1·fpRetry 0·bpPassLevels good+neutral) / 条件逐字', () => {
-        assert.strictEqual(legs.length, 24); // T315 起 23（+P24 early_liquidity_entry）；T315 续七起 24（+P25 even_liquidity_release，追加末位）
+        assert.strictEqual(legs.length, 25); // T315 起 23（+P24 early_liquidity_entry）；T315 续七起 24（+P25 even_liquidity_release，追加末位）；T313 起 25（+P26 普通做市币，追加末位）
         assert.strictEqual(p21.priority, 21);
         assert.strictEqual(p21.action, 'buy');
         assert.strictEqual(p21.pointType, T);
@@ -130,11 +130,13 @@ console.log('C. 主包 P21 腿形状');
         assert.strictEqual(p21.cards, 4);
         assert.deepStrictEqual(p21.signalGate, { maxTriggers: 1, recheckCondition: null, fpRetry: 0, bpPassLevels: ['good', 'neutral'] });
         assert.strictEqual(p21.condition, LEG_COND);
-        assert.ok(legs.filter((l) => l.buyPhase === 'first' && l.priority !== 24 && l.priority !== 25).every((l) => l.priority <= 20), '首买 20 腿不动（T315 P24 / T315 续七 P25 两条新首买腿追加末位，绑定类型默认未激活）');
+        assert.ok(legs.filter((l) => l.buyPhase === 'first' && l.priority !== 24 && l.priority !== 25 && l.priority !== 26).every((l) => l.priority <= 20), '首买 20 腿不动（T315 P24 / T315 续七 P25 / T313 P26 三条新首买腿追加末位）');
         const p24 = legs.find((l) => l.priority === 24);
         assert.ok(p24 && p24.buyPhase === 'first' && p24.pointType === 'early_liquidity_entry', 'P24=前期流动性充裕首买腿');
         const p25 = legs.find((l) => l.priority === 25);
         assert.ok(p25 && p25.buyPhase === 'first' && p25.pointType === 'even_liquidity_release' && p25.cards === 4, 'P25=流动性均匀释放首买腿（T315 续七）');
+        const p26 = legs.find((l) => l.priority === 26);
+        assert.ok(p26 && p26.buyPhase === 'first' && p26.pointType === 'market_maker_regular_pit' && p26.cards === 4, 'P26=普通做市币首买腿（T313，类型缺省激活）');
     });
     check('C2 validatePack 通过；腿绑定断言含 P21↔本类型', () => {
         assert.strictEqual(validatePack(PACK_DEFINITION).valid, true);
@@ -159,15 +161,24 @@ console.log('D. ★FA preFilter 区间并集不变（事故现场反证）');
     const rangesOf = (ls) => ls.map((l) => CE.extractBuyRangeFromCondition(l.condition)).filter(Boolean);
     const inAny = (rs, ageMin) => rs.some((r) => !(ageMin < (r.minAgeMinutes ?? -Infinity)) && !(ageMin > (r.maxAgeMinutes ?? Infinity)));
     const P21 = legs.find((l) => l.priority === 21);
-    const firstDefault = legs.filter((l) => l.buyPhase === 'first'); // 首买腿 P1~P20（回补腿 P21/P22/P23 的 age 区间 [15s,1200s] 都在首买并集内）
-    // 「做市类型未激活」的实验配置（对拍一律关做市——现行实验惯例）：P18 / P20 两条专属腿不组装
-    const firstNoMM = firstDefault.filter((l) => l.pointType !== 'market_maker_rhythm_pit' && l.pointType !== 'famous_participation_pit'
+    const firstDefault = legs.filter((l) => l.buyPhase === 'first'); // 全部首买腿 P1~P26（回补腿 P21/P22/P23 的 age 区间 [15s,1200s] 都在首买并集内）
+    // 「做市类型未激活」的实验配置（对拍一律关做市——现行实验惯例）：P18 / P20 两条专属腿不组装；T313 起做市两个类型都关（P20 旧 + P26 新）
+    const firstNoMM = firstDefault.filter((l) => l.pointType !== 'market_maker_rhythm_pit' && l.pointType !== 'market_maker_regular_pit' && l.pointType !== 'famous_participation_pit'
       && l.pointType !== 'early_liquidity_entry'   // T315：新臂 P24 绑定类型默认未激活=不组装、不进并集（同 P18 处理）；★激活后其 tokenAgeSec>=5 会把首回合下界拉到 5 秒
       && l.pointType !== 'even_liquidity_release'); // T315 续七：子类型 P25 同款（下界同为 5 秒、无上界——与 P24 同文见 _test_even_liquidity_release F4）
     const countDiff = (ra, rb) => { let d = 0; for (let x = -600; x <= 3000; x += 0.01) if (inAny(ra, x) !== inAny(rb, x)) d++; return d; };
-    check('D0 前提：两种配置的首回合并集下界——注册表缺省 0.05 分钟（做市 P20）/ 关掉做市 0.25 分钟（P1·P2·P17 的 15 秒）', () => {
+    check('D0 前提：两种配置的首回合并集下界——全部首买腿 0.05 分钟（做市腿 3 秒）/ 关掉两个做市类型 0.25 分钟（P1·P2·P17 的 15 秒）', () => {
         assert.strictEqual(Math.min(...rangesOf(firstDefault).map((r) => r.minAgeMinutes ?? -Infinity)), 0.05);
         assert.strictEqual(Math.min(...rangesOf(firstNoMM).map((r) => r.minAgeMinutes ?? -Infinity)), 0.25);
+    });
+    // ★T313（红线 14）：PT144 起注册表缺省下旧做市腿 P20 不组装（旧类型不激活）、新做市腿 P26 组装（新类型激活）——
+    //   缺省实际组装的首买腿并集下界仍是 3 秒（0.05 分钟，由 P26 提供），未持仓票「出生多少秒才进评估」不变
+    const firstRegDefault = firstDefault.filter((l) => l.pointType !== 'famous_participation_pit' && l.pointType !== 'market_maker_rhythm_pit'
+      && l.pointType !== 'early_liquidity_entry' && l.pointType !== 'even_liquidity_release');
+    check('D0b ★注册表缺省组装的首买腿（P18 / P20 / P24 / P25 不组装、P26 组装）：并集下界仍 0.05 分钟且逐点等于全部首买腿的并集', () => {
+        assert.ok(firstRegDefault.some((l) => l.priority === 26) && !firstRegDefault.some((l) => l.priority === 20), '缺省组装含 P26、不含 P20');
+        assert.strictEqual(Math.min(...rangesOf(firstRegDefault).map((r) => r.minAgeMinutes ?? -Infinity)), 0.05);
+        assert.strictEqual(countDiff(rangesOf(firstRegDefault), rangesOf(firstDefault)), 0);
     });
     check('D1 注册表缺省配置：含 P21 与不含 P21 的并集逐点相同（-600~3000 分钟，步长 0.01 分钟=0.6 秒）', () => {
         assert.strictEqual(countDiff(rangesOf(legs), rangesOf(firstDefault)), 0);

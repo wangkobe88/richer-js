@@ -127,6 +127,19 @@ const VARIANTS = {
     + 'AND top1HolderSupplyPct <= 15 AND top2HolderCircPct <= 40',
 };
 
+// ★PT144 起停用（2026-12-10 做市识别两版并存落地）：最后一轮对拍变体 a2g80f20_sp110_b70_not10 已落地为注册表新类型
+//   market_maker_regular_pit「普通做市币」（缺省激活，专属腿=主包 P26）；本脚本打的条目 market_maker_rhythm_pit 已改名
+//   「强势做市币」且缺省不激活——再在本脚本上做对拍 = 改的是一个不参与分类的条目，跑出来的是假结果。
+//   要改做市判据：直接改注册表新类型条目 + 主包 P26（两层同文，单测 _test_mm_regular_type 对锁）并重新部署。
+//   变体定义保留在下方（判据演进留档；_test_mm_regular_type A5 读取变体文本与注册表对锁）。PT144 之前的代码上仍可运行。
+{
+  const cur = require(path.join(ROOT, 'src', 'market-analysis', 'point-type-router.js'));
+  if (cur.POINT_TYPES.some((t) => t.id === 'market_maker_regular_pit')) {
+    console.error('REFUSE: 本对拍变体已落地为 market_maker_regular_pit（PT144，注册表 ' + cur.POINT_TYPE_VERSION + '）——本脚本只服务 PT144 之前的工作树；改做市判据请改注册表新类型条目与主包 P26');
+    process.exit(7);
+  }
+}
+
 const name = process.argv[2];
 if (!VARIANTS[name]) { console.error('用法：node scripts/tmp-t313-patch-registry.cjs <' + Object.keys(VARIANTS).join('|') + '>'); process.exit(1); }
 const spec = typeof VARIANTS[name] === 'string' ? { condition: VARIANTS[name], activateArms: null } : VARIANTS[name];
