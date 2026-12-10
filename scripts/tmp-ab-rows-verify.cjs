@@ -1,7 +1,7 @@
 #!/usr/bin/env node
 // 两臂同配置对拍的建行核对（182 跑，只读；用于「两臂只差代码提交」的对拍——如新增显式激活臂）：
 //   node scripts/tmp-ab-rows-verify.cjs <新行id> <基底id>        新行 = 基底的普通克隆：backtest / stopped / 名下零信号零成交 / 回测段·策略包·
-//                                                               点位类型·卖侧类型等配置与基底逐键相同（只许名字 / 描述不同）
+//                                                               点位类型·卖侧类型等配置与基底逐键相同（只许名字 / 描述 / strategyResolved〔引擎启动时才写〕不同）
 //   node scripts/tmp-ab-rows-verify.cjs --find <实验名>           按名字查行：ROW=<id>|<status>|<trading_mode> 或 ROW=NONE（对拍脚本据此复用已建的行）
 'use strict';
 const path = require('path');
@@ -24,7 +24,8 @@ const same = (a, b) => JSON.stringify(a) === JSON.stringify(b);
     }
     const [NEW, SRC] = args;
     if (!NEW || !SRC) die('用法：tmp-ab-rows-verify.cjs <新行id> <基底id> [--allow-diff key,key,…]');
-    const ALLOW = new Set(['name', 'description', ...(args[2] === '--allow-diff' && args[3] ? args[3].split(',') : [])]);
+    // strategyResolved = 引擎启动时写进配置的「策略解析审计」段（基底跑过所以有、新克隆行启动前没有）
+    const ALLOW = new Set(['name', 'description', 'strategyResolved', ...(args[2] === '--allow-diff' && args[3] ? args[3].split(',') : [])]);
     const q = await db.from('experiments').select('id,experiment_name,status,trading_mode,config').in('id', [NEW, SRC]);
     if (q.error) die('读实验失败：' + q.error.message);
     const by = Object.fromEntries(q.data.map((r) => [r.id, r]));
@@ -40,7 +41,7 @@ const same = (a, b) => JSON.stringify(a) === JSON.stringify(b);
     const keys = [...new Set([...Object.keys(a), ...Object.keys(b)])];
     const diff = keys.filter((k) => !same(a[k], b[k]));
     const bad = diff.filter((k) => !ALLOW.has(k));
-    if (bad.length) die(`${NEW} 与基底 ${SRC} 的配置在这些键上不同：${bad.map((k) => k + '=' + JSON.stringify(a[k]).slice(0, 80) + ' vs ' + JSON.stringify(b[k]).slice(0, 80)).join('；')}`);
+    if (bad.length) die(`${NEW} 与基底 ${SRC} 的配置在这些键上不同：${bad.map((k) => k + '=' + String(JSON.stringify(a[k])).slice(0, 80) + ' vs ' + String(JSON.stringify(b[k])).slice(0, 80)).join('；')}`);
     if (a.backtest && a.backtest.caseCollectionId) {
         const cc = await db.from('case_collections').select('id,name').eq('id', a.backtest.caseCollectionId).maybeSingle();
         if (cc.error || !cc.data) die('集合不在库：' + a.backtest.caseCollectionId);
