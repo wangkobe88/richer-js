@@ -228,6 +228,28 @@ check('B10 无成交 / 只有买入 / 只有卖出 → 0 / null（有证据零�
   }
 });
 
+check('B11 ★★等额并列取链上序更早的那笔（乱序回推序无关）：买 2.0 → 卖 2 笔 → 再买 2.0（同额、之后没卖）——锚留在第一笔上，两笔卖出照算；只写「>」时锚会随后到的那笔走', () => {
+  const run = (order) => {
+    const fa = mkFA(); const A = '0x' + 'b1'.repeat(20);
+    fa.registerToken(A, { createdAtMs: T0, totalSupply: 1e9, symbol: 'B11', platform: 'flap' });
+    const rows = [
+      tick(A, { blk: 1, bnb: 2.0 }), tick(A, { type: 'sell', blk: 2, bnb: 0.3 }), tick(A, { type: 'sell', blk: 3, bnb: 0.3 }),
+      tick(A, { blk: 4, bnb: 2.0 }), // 同额再来一笔（真实形状：同一钱包连买几笔同额）
+    ];
+    feed(fa, rows, { deferWallet: true });
+    for (const t of order(rows)) fa.applyWalletTick(t);
+    return keysOf(fa.buildFactorMap(A, T0 + 1000));
+  };
+  assert.deepStrictEqual(run((x) => x), [2.0, 0], '链上序：锚 = 第一笔 2.0，其后卖了两笔');
+  assert.deepStrictEqual(run((x) => [...x].reverse()), [2.0, 0], '倒序回推：结果必须相同');
+});
+check('B12 对照：那笔同额买单之后再卖才够两笔的形状——两笔卖出都排在锚之后才算（锚不随后来的同额买单走，是「最早那笔之后卖过」的口径）', () => {
+  const fa = mkFA(); const A = '0x' + 'b1'.repeat(20);
+  fa.registerToken(A, { createdAtMs: T0, totalSupply: 1e9, symbol: 'B12', platform: 'flap' });
+  feed(fa, [tick(A, { blk: 1, bnb: 2.0 }), tick(A, { blk: 2, bnb: 2.0 }), tick(A, { type: 'sell', blk: 3, bnb: 0.3 })]);
+  assert.deepStrictEqual(keysOf(fa.buildFactorMap(A, T0 + 1000)), [0, null], '锚之后只卖了一笔：不够');
+});
+
 console.log('C. 显式激活约束 + 与做市三门联调');
 const HIT = { dumpingBuyerMaxBuyBnb: 1.9943, dumpingBuyerLastSellSec: 0.3 };
 check('C1 常规模式（无 armAllow）：只算展示 hit=true / activated=false / blocked=false；加不加本臂键，结论逐位不变', () => {
@@ -321,8 +343,10 @@ check('D4 信号页类别镜像对锁（键序=紧跟 mm_giant_buy_block）+ 接
   assert.ok(src.includes('mmGiantBuyBlock, mmBigBuyerDumping, holderTrendLoss'), 'buildFactorGates 接线');
   assert.ok(src.includes('const mmBigBuyerDumping = armMmBigBuyerDumping(opts.trendFactors || null);'), '臂读 fire 因子表');
   const faSrc = fs.readFileSync(path.join(__dirname, '..', 'src', 'services', 'FourMemeFactorAggregator.js'), 'utf8');
-  assert.ok(faSrc.includes('if (bnbAmount > _r.mb) { _r.mb = bnbAmount; _r.ms = _seq; }'), 'FA 写点：单笔最大买入与其链上序键');
-  assert.ok(faSrc.includes('...this._dumpingBuyerFactors(state, now),'), 'FA 读点');
+  assert.ok(faSrc.includes('if (bnbAmount > _r.mb || (bnbAmount === _r.mb && _seq < _r.ms)) { _r.mb = bnbAmount; _r.ms = _seq; }'), 'FA 写点：单笔最大买入与其链上序键（等额并列取链上序更早的那笔）');
+  assert.ok(faSrc.includes('            this._dumpTouch(state, walletAddr);'), 'FA 写点后维护最佳出货钱包指针');
+  assert.ok(faSrc.includes('const _dumpBest = state._dumpBest;'), 'FA 读点：读指针（O(1)，不扫钱包表）');
+  assert.ok(faSrc.includes('dumpingBuyerMaxBuyBnb: _dumpBest ? parseFloat(_dumpBest.mb.toFixed(4)) : 0,'), 'FA 读点：两键是普通键（字面量里不能放对象展开，见 _test_fa_factor_map_hot_path）');
 });
 
 console.log(`_test_mm_big_buyer_dumping_arm: ${pass} passed, ${fail} failed`);

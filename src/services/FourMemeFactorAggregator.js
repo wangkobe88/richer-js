@@ -2255,20 +2255,47 @@ class FourMemeFactorAggregator extends EventEmitter {
         if (arr.length > BUNDLE_PUMP_CLUSTER_TS_KEEP) arr.shift(); // 最老的簇时间移出（它参与过的相邻间距已锁存进 min）
     }
 
-    /** T313 续十 大单钱包出货两键读点：单笔最大买入之后又卖出 ≥2 笔（最近两笔卖出都排在那笔大买之后）
-     *  的钱包里，取单笔买入额最大的那个。零命中 = { 0, null }。now = buildFactorMap 入参（禁 Date.now）。 */
-    _dumpingBuyerFactors(state, now) {
+    /** T313 续十 出货钱包资格：单笔最大买入之后又卖出 ≥2 笔（最近两笔卖出都排在那笔大买之后）。
+     *  资格值 = { mb: 单笔最大买入额, lastSellTs: 最近一笔卖出时刻 }；不够格 = null。 */
+    _dumpQualOf(r) {
+        if (!r || !(r.mb > 0) || !r.s1 || !r.s2) return null;
+        if (!(r.s1.seq > r.ms && r.s2.seq > r.ms)) return null;
+        return { mb: r.mb, lastSellTs: r.s1.ts };
+    }
+
+    /** 「最佳出货钱包」全序：单笔买入额大者优先，等额按钱包地址升序（与到达顺序无关的确定性全序）。 */
+    static _dumpBetter(q, wallet, best) {
+        return !best || q.mb > best.mb || (q.mb === best.mb && wallet < best.wallet);
+    }
+
+    /** 全量重扫（只在当前最佳钱包失去资格时发生 = 它又出现更大单笔买入）：单测的对拍参照实现。 */
+    _dumpScan(state) {
         let best = null;
-        for (const r of state._walletDump.values()) {
-            if (!(r.mb > 0) || !r.s1 || !r.s2) continue;
-            if (!(r.s1.seq > r.ms && r.s2.seq > r.ms)) continue;
-            if (!best || r.mb > best.mb) best = r;
+        for (const [addr, r] of state._walletDump) {
+            const q = this._dumpQualOf(r);
+            if (q && FourMemeFactorAggregator._dumpBetter(q, addr, best)) best = { wallet: addr, mb: q.mb, lastSellTs: q.lastSellTs };
         }
-        if (!best) return { dumpingBuyerMaxBuyBnb: 0, dumpingBuyerLastSellSec: null };
-        return {
-            dumpingBuyerMaxBuyBnb: parseFloat(best.mb.toFixed(4)),
-            dumpingBuyerLastSellSec: parseFloat(Math.max(0, (now - best.s1.ts) / 1000).toFixed(1)),
-        };
+        return best;
+    }
+
+    /** 某钱包的记录刚被改写后维护 state._dumpBest（O(1)）——读点直接读指针，不再每次构建因子表都全量扫钱包表
+     *  （★首版每次 buildFactorMap 扫一遍全钱包：因子表热路径的线性热点；更糟的是当时把两个键用对象展开
+     *  插进因子表字面量中间——整张几百键的因子表退化成字典对象，FA 热路径慢约 7 倍，回放慢 3~4 倍）。
+     *  不变量：每次写入后 _dumpBest = 全部资格钱包按 _dumpBetter 全序的最大者。
+     *    · 写的是当前最佳：仍够格 → 就地刷新（它的 mb 只增不减、仍是最大）；失去资格 → 全量重扫；
+     *    · 写的是别的钱包：够格且严格更优 → 顶替；否则不变。
+     *  各钱包记录本身与到达顺序无关（链上序键定序）→ 任意序回放后指针相同（单测暴力对拍）。 */
+    _dumpTouch(state, addr) {
+        const q = this._dumpQualOf(state._walletDump.get(addr));
+        const best = state._dumpBest;
+        if (best && best.wallet === addr) {
+            if (q) { best.mb = q.mb; best.lastSellTs = q.lastSellTs; }
+            else state._dumpBest = this._dumpScan(state);
+            return;
+        }
+        if (q && FourMemeFactorAggregator._dumpBetter(q, addr, best)) {
+            state._dumpBest = { wallet: addr, mb: q.mb, lastSellTs: q.lastSellTs };
+        }
     }
 
     _applyWalletAggregation(state, tick, vars) {
@@ -2464,12 +2491,15 @@ class FourMemeFactorAggregator extends EventEmitter {
             let _r = state._walletDump.get(walletAddr);
             if (!_r) { _r = { mb: 0, ms: -Infinity, s1: null, s2: null }; state._walletDump.set(walletAddr, _r); }
             if (isBuy) {
-                if (bnbAmount > _r.mb) { _r.mb = bnbAmount; _r.ms = _seq; }
+                // 等额并列取链上序更早的那笔（★只写「> 」会在乱序回推下随到达顺序变：后到的更早那笔等额买单
+                //   不替换，锚落在后一笔上——单测暴力对拍抓到；真实数据里同一钱包连买几笔同额很常见）
+                if (bnbAmount > _r.mb || (bnbAmount === _r.mb && _seq < _r.ms)) { _r.mb = bnbAmount; _r.ms = _seq; }
             } else {
                 const _s = { seq: _seq, ts: tick.timestamp };
                 if (!_r.s1 || _seq > _r.s1.seq) { _r.s2 = _r.s1; _r.s1 = _s; }
                 else if (!_r.s2 || _seq > _r.s2.seq) { _r.s2 = _s; }
             }
+            this._dumpTouch(state, walletAddr);
         }
 
         // ── smartBot 补跑（defer 专属）：价格段 deferWallet 跳过的名单累计在此用真 sender 补。
@@ -3545,6 +3575,7 @@ class FourMemeFactorAggregator extends EventEmitter {
             _walletDump: new Map(),       // addr → { mb, ms, s1, s2 }（T313 续十 大单钱包出货两键原料：单笔最大买入额 /
                                           //   那一笔的链上序键 / 最近两笔卖出 [seq, ts]；写点同 K 组钱包段）
             _dumpArrivalSeq: 0,           // 上面链上序键的无块号回退（到达序计数）
+            _dumpBest: null,               // 当前「最佳出货钱包」{ wallet, mb, lastSellTs } | null（写入时增量维护，读点 O(1)）
 
             _secCurrent: null,          // 当前墙钟秒收盘（未闭合）
             _secCloses: [],             // 已闭合秒收盘（secRsiMaxBars 环形）
@@ -6617,6 +6648,9 @@ class FourMemeFactorAggregator extends EventEmitter {
 
         // trend*：10s 桶价格序列（8 点窗，与 TrendDetector 固定窗口口径一致）
         const prices = state._priceSeries.map(p => p.price);
+        // T313 续十 最佳出货钱包指针（见 _dumpTouch）——先取出来再进字面量：
+        // ★因子表字面量（几百键）中间不能放对象展开：V8 会放弃字面量快路径、把整张表退化成字典对象，热路径慢约 7 倍
+        const _dumpBest = state._dumpBest;
         const factors = {
             age,
             tokenAgeSec,
@@ -7158,7 +7192,8 @@ class FourMemeFactorAggregator extends EventEmitter {
             //   dumpingBuyerMaxBuyBnb = 它的单笔最大买入额（0=无此类钱包=有证据零值，裸比较恒不命中）；
             //   dumpingBuyerLastSellSec = 它最近一笔卖出距评估时刻的秒数（null=无此类钱包）。
             //   线值不在键里：因子门臂 mm_big_buyer_dumping（≥1.5B ∧ 距今 ≤10s）。
-            ...this._dumpingBuyerFactors(state, now),
+            dumpingBuyerMaxBuyBnb: _dumpBest ? parseFloat(_dumpBest.mb.toFixed(4)) : 0,
+            dumpingBuyerLastSellSec: _dumpBest ? parseFloat(Math.max(0, (now - _dumpBest.lastSellTs) / 1000).toFixed(1)) : null,
 
             // （首窗累计 earlyTrades* 10 键已随 T71 2026-10-26 删除——冻结窗族整族退役，
             //  净买/路由消费键换 tradesNetBuyRatio/tradesRouterPct 全史实时对；legacy
