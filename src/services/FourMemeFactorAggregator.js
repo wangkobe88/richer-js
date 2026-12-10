@@ -2626,6 +2626,16 @@ class FourMemeFactorAggregator extends EventEmitter {
                     state._maxBlockBuyBlk = blockNumber;
                     state._maxBuyBlockWallets = _bbCur.wallets;
                 }
+                // ── T313 续七 巨大购买块原料（2026-12-10 用户看 SAFUPILL 0x3c0e…7777：首笔后 1s 同块
+                //    两笔大买单 1.97B+4.00B 把价格一口气拉 76%、同块两个钱包分七笔出货 3.70B
+                //    「一下子拉盘的形态一般会导致亏损，不能搞」→ 裁定「单块买额 >= 3 B 先干掉这种极端形态」）：
+                //    全史单区块买入额（BNB）最大值。按块号聚合的 _bb.bnbB 只增 → 单调 max、永不遗忘
+                //    （_blockBuyAgg 条目被滑窗淘汰后同块晚到行会新建条目从 0 起算——max 已锁存不受影响）。
+                //    读取点发射 maxBlockBuyBnb；臂在因子过滤门层（mm_giant_buy_block，显式激活臂）。
+                //    与上面 token 量的 _maxBlockBuyTokens 口径刻意分开：那是 token 数（块规模判定基准），
+                //    本键是 BNB 金额——flap 非 BNB 计价盘两者不成比例。尘 tick（< minTickBnb）实时
+                //    不喂 FA、回放尘门缺省开，两端同口径（写点在 processTick 的 isBuy 段，喂到才计）──
+                if (_bbCur.bnbB > state._maxBlockBuyBnb) state._maxBlockBuyBnb = _bbCur.bnbB;
                 // 存量口径原料（2026-10-25 bundleClusterHoldCircPct，A/B 对比用户裁定）：
                 // 全史 blk→买家 Set。刻意不与 _blockBuyAgg 的 wallets 共引用——该条目被
                 // _pruneBundleEvents 滑窗淘汰后，同块晚到回推行会新建条目新 Set，同引用
@@ -3403,6 +3413,8 @@ class FourMemeFactorAggregator extends EventEmitter {
             _maxBlockBuyTokens: 0, // 全史单 block 买入 token 最大值（**块规模判定基准**——哪个块
                                    //   算「最大块」；不再直接进因子分子，2026-10-20 二次裁定；
                                    //   写点同 _blockBuyAgg，单调 max 永不遗忘）
+            _maxBlockBuyBnb: 0,    // T313 续七 全史单 block 买入额（BNB）最大值（maxBlockBuyBnb 原料；
+                                   //   巨大购买块臂 mm_giant_buy_block 的判据源；写点同 _blockBuyAgg 单调 max）
             _maxBlockBuyBlk: null, // 取到全史 max 的 block 号（审计/观察，不进门）
             _maxBuyBlockWallets: null, // 全史最大单 block 的买家钱包集合（Set，与 _blockBuyAgg
                                    //   同块条目同一引用——块内后续买家自动并入）；maxBlockBuyCircPct
@@ -7093,6 +7105,11 @@ class FourMemeFactorAggregator extends EventEmitter {
             bundle2WalletBnbSharePct: state._totalBuyBlockBnb > 0
                 ? parseFloat((100 * state._bundle2WalletBnb / state._totalBuyBlockBnb).toFixed(2))
                 : null,
+            // T313 续七 全史单区块买入额最大值（BNB）：巨大购买块臂 mm_giant_buy_block 的判据源
+            // （SAFUPILL 0x3c0e…7777 案：同块两笔 1.97B+4.00B = 5.97B）。全史单调 max、永不遗忘；
+            // 0=尚无买入（有证据零值；裸比较恒不命中）。尘 tick 不喂故不计（实时/回放尘门两端同口径）
+            maxBlockBuyBnb: state._maxBlockBuyBnb > 0
+                ? parseFloat(state._maxBlockBuyBnb.toFixed(4)) : 0,
 
             // （首窗累计 earlyTrades* 10 键已随 T71 2026-10-26 删除——冻结窗族整族退役，
             //  净买/路由消费键换 tradesNetBuyRatio/tradesRouterPct 全史实时对；legacy

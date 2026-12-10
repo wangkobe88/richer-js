@@ -149,6 +149,8 @@ function buildFactorValuesForTimeSeries(factorResults) {
     fallLegDepthPctFlex: factorResults.fallLegDepthPctFlex ?? null,
     fallLegSecFlexAfterEntry: factorResults.fallLegSecFlexAfterEntry ?? null,
     fallLegDepthPctFlexAfterEntry: factorResults.fallLegDepthPctFlexAfterEntry ?? null,
+    // T313 续七 全史单区块买入额最大值（BNB）：巨大购买块臂 mm_giant_buy_block 的判据源，信号复盘须落库
+    maxBlockBuyBnb: factorResults.maxBlockBuyBnb ?? null,
     // T269 直线砸盘（2026-11-30）：下跌腿内任意 3 秒窗口最大跌幅——卖出过滤门第六门豁免判据源；信号复盘须落库
     fallLegMaxDrop3sPct: factorResults.fallLegMaxDrop3sPct ?? null,
     // T245 上涨趋势认知密度三键（2026-11-28 计划）：10s 窗钱包密度——「密度超高」
