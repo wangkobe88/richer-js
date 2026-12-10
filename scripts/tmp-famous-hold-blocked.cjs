@@ -10,7 +10,9 @@
  *   - blocked：被 famous_hold 拦下的卖信号逐条（时刻 / 腿 / 价格 / 浮盈 / famous 持仓占比 / 同拦的别的门 /
  *     之后 60 秒、300 秒的价格路径 / 下一笔实际成交的卖出）
  *   - share：每张有成交的票，自创建起全量 ticks 上的 famous 合计持仓占比轨迹——买入那一刻的占比、第一轮持仓期间的
- *     最高占比、首次触及 30 / 40 / 50 / 60 / 70% 的时刻与价格（=「达到 X% 就全卖」「买点时 ≥X% 不买」两条规则的评价原料）
+ *     最高占比、首次触及 30 / 40 / 50 / 60 / 70% 的时刻与价格（=「达到 X% 就全卖」「买点时 ≥X% 不买」两条规则的评价原料）；
+ *     三个分母各算一份：÷ Σ正净持仓（famousHoldSharePct 口径，键名不带后缀）/ ÷ 流通量（Σ买 − Σ卖 token，键名带 Circ）/
+ *     ÷ max(流通量, Σ正净持仓)（FA 所有 ÷circ 键的分母，T91a；键名带 Max）
  *   - perToken：被 famous_hold 拦过的票，首次被拦那一刻「全部卖出」的反事实盈亏 vs 实际盈亏
  *
  * ★口径三条（都是踩过的坑）：
@@ -171,11 +173,18 @@ function pathStats(arr, T, P) {
             for (const k of arr) { if (k.t <= firstBuyT) buyTickP = k.p; else break; }
             // 成交事件（推持仓用）
             const evs = [...buys.map((b) => ({ ...b, buy: true })), ...sells.map((s) => ({ ...s, buy: false }))].sort((p, q) => p.t - q.t);
+            // 两个分母：Σ正净持仓（= FA famousHoldSharePct 的分母）与 流通量 = Σ买 − Σ卖 token（= FA _circTokens 的口径）。
+            // FA 的 ÷circ 键分母是 max(流通量, Σ正净持仓)（T91a）；用户问的「占总流通量」是直接 ÷ 流通量——有净卖钱包的票
+            // 流通量 < Σ正净持仓，这个口径下占比更高。
             const net = new Map();
-            let posSum = 0, famNet = 0, s = 0;
+            let posSum = 0, famNet = 0, s = 0, circ = 0, s3 = 0, s2 = 0, circGt = 0;
             let evI = 0, held = 0, bnbIn = 0, bnbOut = 0, round = 0, firstRoundEnd = null, firstRoundActual = null;
             let shareAtBuy = null, maxFirst = 0, maxFirstAt = null;
             const cross = {};
+            let shareAtBuyCirc = null, maxFirstCirc = 0;
+            const crossCirc = {};
+            let shareAtBuyMax = null, maxFirstMax = 0;   // 引擎口径：÷ max(流通量, Σ正净持仓)（FA 所有 ÷circ 键的分母，T91a）
+            const crossMax = {};
             const bs = blockedByTok.get(a) || [];
             let bi = 0;
             // 被拦信号的时刻是整秒，真正触发它的只是这一秒里的某一句 tick。把「有被拦信号的那些秒」里每一句 tick 之后的状态
@@ -186,7 +195,8 @@ function pathStats(arr, T, P) {
             let lastOkP = null;   // 最近一句可靠价（outlier 行不参与定价）
             for (const k of all) {
                 // 这一句 tick 之前还没赋值的被拦信号：此刻的状态 = 截至它那一刻（含同一秒已到的 tick）
-                while (bi < bs.length && bs[bi].T < k.t) { bs[bi].famSum = s; bs[bi].histComplete = histComplete; bi++; }
+                // 没有触发 tick 的卖信号（断流止损这类由扫描驱动、不是 tick 触发）：三个口径都取「此前最后一句 tick 之后」的状态
+                while (bi < bs.length && bs[bi].T < k.t) { bs[bi].famSum = s; bs[bi].famCircMax = s2; bs[bi].famCircLiteral = s3; bs[bi].histComplete = histComplete; bi++; }
                 if (k.ok) lastOkP = k.p;
                 while (evI < evs.length && evs[evI].t <= k.t) {
                     const e = evs[evI++];
@@ -202,9 +212,12 @@ function pathStats(arr, T, P) {
                 if (nw > 0) posSum += nw;
                 if (FAMOUS.has(k.w)) { if (old0 > 0) famNet -= old0; if (nw > 0) famNet += nw; }
                 s = posSum > 0 ? famNet / posSum * 100 : 0;
+                circ += k.buy ? k.tk : -k.tk;
+                s3 = circ > 0 ? famNet / circ * 100 : 0;
+                s2 = Math.max(circ, posSum) > 0 ? famNet / Math.max(circ, posSum) * 100 : 0;
                 if (secWanted.has(k.t)) {
                     if (!secShots.has(k.t)) secShots.set(k.t, []);
-                    secShots.get(k.t).push({ ratio: lastOkP && buyTickP ? lastOkP / buyTickP : null, s });
+                    secShots.get(k.t).push({ ratio: lastOkP && buyTickP ? lastOkP / buyTickP : null, s, s3, s2: Math.max(circ, posSum) > 0 ? famNet / Math.max(circ, posSum) * 100 : 0 });
                 }
                 if (round === 1 && held > 0 && k.t >= firstBuyT && buyTickP && lastOkP) {
                     const ratio = lastOkP / buyTickP;
@@ -214,22 +227,42 @@ function pathStats(arr, T, P) {
                         if (cross[X] || s < X) continue;
                         cross[X] = { t: k.t, ageSec: (k.t - firstBuyT) / 1000, ratio, held, bnbIn, bnbOut, pnlSellAll: bnbOut + held * buys[0].price * ratio - bnbIn };
                     }
+                    if (shareAtBuyCirc === null) shareAtBuyCirc = s3;
+                    if (s3 > maxFirstCirc) maxFirstCirc = s3;
+                    for (const X of CROSS) {
+                        if (crossCirc[X] || s3 < X) continue;
+                        crossCirc[X] = { t: k.t, ageSec: (k.t - firstBuyT) / 1000, ratio, held, bnbIn, bnbOut, pnlSellAll: bnbOut + held * buys[0].price * ratio - bnbIn };
+                    }
+                    if (circ > posSum + 1e-9) circGt++;
+                    if (shareAtBuyMax === null) shareAtBuyMax = s2;
+                    if (s2 > maxFirstMax) maxFirstMax = s2;
+                    for (const X of CROSS) {
+                        if (crossMax[X] || s2 < X) continue;
+                        crossMax[X] = { t: k.t, ageSec: (k.t - firstBuyT) / 1000, ratio, held, bnbIn, bnbOut, pnlSellAll: bnbOut + held * buys[0].price * ratio - bnbIn };
+                    }
                 }
             }
-            for (; bi < bs.length; bi++) { bs[bi].famSum = s; bs[bi].histComplete = histComplete; }
+            for (; bi < bs.length; bi++) { bs[bi].famSum = s; bs[bi].famCircMax = s2; bs[bi].famCircLiteral = s3; bs[bi].histComplete = histComplete; }
             const official = svc.calculateTokenPnL(a, trades);
             const actual = official ? (official.totalReceived + official.remainingCost - official.totalSpent) : null;
             // 第一轮实际盈亏：平仓那刻已记下；到实验结束都没平 = 整票实际盈亏
             const base = firstRoundActual != null ? firstRoundActual : actual;
-            for (const X of CROSS) if (cross[X]) cross[X].delta = base == null ? null : cross[X].pnlSellAll - base;
+            for (const X of CROSS) {
+                if (cross[X]) cross[X].delta = base == null ? null : cross[X].pnlSellAll - base;
+                if (crossCirc[X]) crossCirc[X].delta = base == null ? null : crossCirc[X].pnlSellAll - base;
+                if (crossMax[X]) crossMax[X].delta = base == null ? null : crossMax[X].pnlSellAll - base;
+            }
             // 被拦信号：路径 + 下一笔实际卖出
             for (const b of bs) {
                 const shots = secShots.get(b.T) || [];
                 if (shots.length) {
                     b.famSumEnd = shots[shots.length - 1].s;
+                    b.famCircLiteralEnd = shots[shots.length - 1].s3;
                     let best = null;
                     for (const x of shots) { const d = x.ratio == null ? 1e9 : Math.abs((x.ratio - 1) * 100 - b.profit); if (!best || d < best.d) best = { ...x, d }; }
                     b.famSum = best.s;
+                    b.famCircLiteral = best.s3;   // 同一时刻换成「÷ 流通量」口径
+                    b.famCircMax = best.s2;        // 同一时刻换成引擎口径「÷ max(流通量, Σ正净持仓)」
                     b.matchDiff = best.d;
                 }
                 let pT = null;
@@ -244,7 +277,9 @@ function pathStats(arr, T, P) {
                 b.next = nx ? { dt: (nx.t - b.T) / 1000, r: nx.price / b.price } : null;
             }
             share[a] = { sym: (rows[0] && rows[0].token_symbol) || null, firstBuyT, ageAtBuySec: createMs != null ? (firstBuyT - createMs) / 1000 : null, histComplete, nTicks: arr.length, actual, spent: official ? official.totalSpent : null,
-                shareAtBuy, maxFirst, maxFirstAt, firstRoundClosed: firstRoundEnd != null, base, cross };
+                shareAtBuy, maxFirst, maxFirstAt, firstRoundClosed: firstRoundEnd != null, base, cross,
+                shareAtBuyCirc, maxFirstCirc, crossCirc, circEnd: circ, posEnd: posSum,
+                shareAtBuyMax, maxFirstMax, crossMax, circGtPosTicks: circGt };
         }
         // ── 票级：首次被拦那一刻「全部卖出」的反事实（留痕价 × 成交行 token 数，与成交行同口径）──
         const perToken = {};
