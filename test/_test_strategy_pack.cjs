@@ -413,7 +413,7 @@ async function testE() {
             && out.sellStrategies === self._strategyDefinition.sellLegs);
         check('E1d 审计 strategyResolved.pointTypes：source=registry / 未激活=stall_reignition_reentry,famous_participation_pit,slow_develop_early,activity_mid,activity_burst（PT72/T275/T279；高活跃度 T287 起重新激活=改名 high_activity_pullback_low）/ 无停用腿',
             self._strategyResolved.pointTypes.source === 'registry'
-            && self._strategyResolved.pointTypes.inactive.join(',') === 'stall_reignition_reentry,famous_participation_pit,slow_develop_early,activity_mid,activity_burst,even_liquidity_release,early_liquidity_entry' // T315：+前期流动性充裕；T315 续七：+子类型 even_liquidity_release（注册表排 unfired 之后、early_liquidity_entry 之前）
+            && self._strategyResolved.pointTypes.inactive.join(',') === 'stall_reignition_reentry,famous_conviction_pit,famous_participation_pit,slow_develop_early,activity_mid,activity_burst,even_liquidity_release,early_liquidity_entry' // T313 续十三 续二：+famous_conviction_pit（PT143 类型关闭，2026-12-10 用户裁定「那就关闭这一臂吧」；注册表排独舞之后、参与坑之前） // T315：+前期流动性充裕；T315 续七：+子类型 even_liquidity_release（注册表排 unfired 之后、early_liquidity_entry 之前）
             && self._strategyResolved.pointTypes.active.includes('high_activity_pullback_low')
             && self._strategyResolved.pointTypes.disabledLegs.length === 0
             && self._strategyResolved.pointTypes.active[0] !== 'normal'

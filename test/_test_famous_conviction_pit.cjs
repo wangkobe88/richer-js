@@ -9,7 +9,10 @@
  *      买入钱包数全生命周期单调 max（+1 块不计=同块语义）；bn 推进闭合并入 max；
  *      名单空/无 famous 买=0 fail-open
  *   C. point-type-router：0x2ee9 形状命中 famous_conviction_pit（policy 全套豁免
- *      deep-equal）；龄/域/坑深/臂A/跟单/锚买盘六轴负例全走 normal
+ *      deep-equal）；龄/域/坑深/臂A/跟单/锚买盘六轴负例全走 normal。PT143 起本类型注册表缺省
+ *      关闭（2026-12-10 用户裁定「那就关闭这一臂吧」），判据边界在「实验级覆盖启用」态下锁
+ *   D. 类型关闭语义：缺省跳过回落 normal（零豁免面）/ 覆盖启用通道 / 负例落点不变 /
+ *      无专属腿 / 版本注记
  */
 'use strict';
 const assert = require('assert');
@@ -187,16 +190,19 @@ console.log('B. 块口径跟单键 famousFollowBlockMaxWallets（同块语义）
   });
 }
 
-console.log('C. point-type-router 类型 famous_conviction_pit');
+console.log('C. point-type-router 类型 famous_conviction_pit（PT143 起注册表缺省关闭——判据边界在「实验级覆盖启用」态下锁；缺省态见 D 段）');
 {
+  const { POINT_TYPES, effectivePointTypeActive } = require(path.join(ROOT, 'src/market-analysis/point-type-router.js'));
+  const ON = effectivePointTypeActive({ famous_conviction_pit: true }); // T242 通道：按实验重新启用
+  const cls = (fx) => classifyPointType(fx, ON);
   const PIT = {
     tokenAgeSec: 63, mcapFromPeakPct: 59.9, currentVsLaunchPct: 28.2, earlyReturn: 28.2,
     athVsFloorPct: 114.8, // T234 六修 ath 上限地板口径键（0x2ee9 fire 地板口径 114.8 ≤140 ✓）
     famousSmartHighBuyBnb: 1.335, famousSmartHighBuyN: 5, famousFollowBlockMaxWallets: 3,
     anchorTickIsBuy: 1, anchor15sMaxBuyBnb: 0.025,
   };
-  check('C1 0x2ee9 形状命中（policy 全豁观察版 deep-equal；version=POINT_TYPE_VERSION）', () => {
-    const r = classifyPointType(PIT);
+  check('C1 0x2ee9 形状命中（启用态；policy 全豁 deep-equal；version=POINT_TYPE_VERSION）', () => {
+    const r = cls(PIT);
     assert.strictEqual(r.type, 'famous_conviction_pit');
     assert.deepStrictEqual(r.policy, {
       // T234 定稿（用户裁定「全豁+stuffingOnly」）：FP 整门直通/AF1 直通/cheat 16 题
@@ -216,47 +222,103 @@ console.log('C. point-type-router 类型 famous_conviction_pit');
     }
   });
   check('C1b T234 九修 ath 上限地板口径负例：athVsFloorPct 151 >150 → normal（大热残局切——永生 186 形状）', () => {
-    assert.strictEqual(classifyPointType({ ...PIT, athVsFloorPct: 151 }).type, 'normal');
+    assert.strictEqual(cls({ ...PIT, athVsFloorPct: 151 }).type, 'normal');
   });
   check('C1c T234 九修 ath 上限地板口径正例：athVsFloorPct 137.6 ≤150 → 命中（0x28ea 地板口径案源）', () => {
-    assert.strictEqual(classifyPointType({ ...PIT, athVsFloorPct: 137.6 }).type, 'famous_conviction_pit');
+    assert.strictEqual(cls({ ...PIT, athVsFloorPct: 137.6 }).type, 'famous_conviction_pit');
   });
   check('C1d T234 九修 ath 上限地板口径负例：athVsFloorPct 198.6 >150 → normal（CZCOIN 被切=知情代价，用户裁定「保守一点」）', () => {
-    assert.strictEqual(classifyPointType({ ...PIT, athVsFloorPct: 198.6 }).type, 'normal');
+    assert.strictEqual(cls({ ...PIT, athVsFloorPct: 198.6 }).type, 'normal');
   });
   check('C2 龄 59 <60 → normal', () => {
-    assert.strictEqual(classifyPointType({ ...PIT, tokenAgeSec: 59 }).type, 'normal');
+    assert.strictEqual(cls({ ...PIT, tokenAgeSec: 59 }).type, 'normal');
   });
   check('C2b T234 七修龄上界负例：tokenAgeSec 901 >900 → normal（偏前期语义——15 分钟内）', () => {
-    assert.strictEqual(classifyPointType({ ...PIT, tokenAgeSec: 901 }).type, 'normal');
+    assert.strictEqual(cls({ ...PIT, tokenAgeSec: 901 }).type, 'normal');
   });
   check('C2c T234 七修龄上界正例：tokenAgeSec 899 ≤900 → 命中', () => {
-    assert.strictEqual(classifyPointType({ ...PIT, tokenAgeSec: 899 }).type, 'famous_conviction_pit');
+    assert.strictEqual(cls({ ...PIT, tokenAgeSec: 899 }).type, 'famous_conviction_pit');
   });
   check('C3 坑不够深（mcapFromPeak 63 >62）→ normal', () => {
-    assert.strictEqual(classifyPointType({ ...PIT, mcapFromPeakPct: 63 }).type, 'normal');
+    assert.strictEqual(cls({ ...PIT, mcapFromPeakPct: 63 }).type, 'normal');
   });
   check('C4 域帽破（curVs 34 >33.5，earlyReturn 34 ≥15）→ normal', () => {
-    assert.strictEqual(classifyPointType({ ...PIT, currentVsLaunchPct: 34, earlyReturn: 34 }).type, 'normal');
+    assert.strictEqual(cls({ ...PIT, currentVsLaunchPct: 34, earlyReturn: 34 }).type, 'normal');
   });
   check('C4b 域内 earlyReturn OR 臂（curVs 30 >28.5 但 earlyReturn 8 <15）→ 命中', () => {
-    assert.strictEqual(classifyPointType({ ...PIT, currentVsLaunchPct: 30, earlyReturn: 8 }).type, 'famous_conviction_pit');
+    assert.strictEqual(cls({ ...PIT, currentVsLaunchPct: 30, earlyReturn: 8 }).type, 'famous_conviction_pit');
   });
   check('C5 臂 A 金额 0.49 <0.5 → normal', () => {
-    assert.strictEqual(classifyPointType({ ...PIT, famousSmartHighBuyBnb: 0.49 }).type, 'normal');
+    assert.strictEqual(cls({ ...PIT, famousSmartHighBuyBnb: 0.49 }).type, 'normal');
   });
   check('C6 臂 A 钱包 2 <3 → normal', () => {
-    assert.strictEqual(classifyPointType({ ...PIT, famousSmartHighBuyN: 2 }).type, 'normal');
+    assert.strictEqual(cls({ ...PIT, famousSmartHighBuyN: 2 }).type, 'normal');
   });
   check('C7 同块跟单 9 >8 → normal（宽松形状门）', () => {
-    assert.strictEqual(classifyPointType({ ...PIT, famousFollowBlockMaxWallets: 9 }).type, 'normal');
+    assert.strictEqual(cls({ ...PIT, famousFollowBlockMaxWallets: 9 }).type, 'normal');
   });
   check('C8 无锚买盘（非买锚 ∧ 15s 买 0.02 <0.03）→ normal', () => {
-    assert.strictEqual(classifyPointType({ ...PIT, anchorTickIsBuy: 0, anchor15sMaxBuyBnb: 0.02 }).type, 'normal');
+    assert.strictEqual(cls({ ...PIT, anchorTickIsBuy: 0, anchor15sMaxBuyBnb: 0.02 }).type, 'normal');
   });
   check('C9 assertPointTypesValid 用 FA 真键集全过（新键三防线自动认得）', () => {
     const fa = new FourMemeFactorAggregator({}, { info() {}, warn() {}, error() {} });
     assertPointTypesValid(fa.getFactorKeys());
+  });
+
+  console.log('D. ★类型关闭（PT143，2026-12-10 用户看完六个实验 13 次成交〔10 张不同的票〕全部亏损的信号页后裁定「那就关闭这一臂吧」）');
+  const entry = POINT_TYPES.find((t) => t.id === 'famous_conviction_pit');
+  check('D1 注册表条目 active:false；条目仍在阶梯原位（第 6 位，冷寂坑 / 独舞之后、参与坑之前）且判据与 policy 原样保留', () => {
+    assert.strictEqual(entry.active, false);
+    assert.strictEqual(POINT_TYPES[5].id, 'famous_conviction_pit');
+    assert.strictEqual(POINT_TYPES[3].id, 'famous_holder_cold_pit');
+    assert.strictEqual(POINT_TYPES[4].id, 'strongbacker_solo_dance');
+    assert.strictEqual(POINT_TYPES[6].id, 'famous_participation_pit');
+    assert.strictEqual(entry.condition, 'tokenAgeSec >= 60 AND tokenAgeSec <= 900 '
+      + 'AND mcapFromPeakPct <= 62 '
+      + 'AND athVsFloorPct <= 150 '
+      + 'AND (currentVsLaunchPct <= 28.5 OR earlyReturn < 15) AND currentVsLaunchPct <= 33.5 '
+      + 'AND famousSmartHighBuyBnb >= 0.5 AND famousSmartHighBuyN >= 3 '
+      + 'AND famousFollowBlockMaxWallets <= 8 '
+      + 'AND (anchorTickIsBuy == 1 OR anchor15sMaxBuyBnb >= 0.03)');
+  });
+  check('D2 有效激活表：无覆盖=false；覆盖 true=true（按实验重新启用的通道）；覆盖显式 false=false', () => {
+    assert.strictEqual(effectivePointTypeActive(null).famous_conviction_pit, false);
+    assert.strictEqual(effectivePointTypeActive(undefined).famous_conviction_pit, false);
+    assert.strictEqual(ON.famous_conviction_pit, true);
+    assert.strictEqual(effectivePointTypeActive({ famous_conviction_pit: false }).famous_conviction_pit, false);
+  });
+  check('D3 ★事故现场对照：同一张 0x2ee9 形状的因子表——缺省跳过回落 normal（policy {} / snapshot {}=零豁免面、不交易）；启用态才命中', () => {
+    const off = classifyPointType(PIT), on = cls(PIT);
+    assert.strictEqual(off.type, 'normal');
+    assert.deepStrictEqual(off.policy, {});
+    assert.deepStrictEqual(off.snapshot, {});
+    assert.strictEqual(on.type, 'famous_conviction_pit');
+    assert.strictEqual(on.policy.factorCheckArms, 'skip');
+  });
+  check('D4 关闭不改变「本来就不命中」的因子表：判据六轴负例在缺省态与启用态落点逐一相同（都是 normal）', () => {
+    const neg = [
+      { ...PIT, athVsFloorPct: 151 }, { ...PIT, tokenAgeSec: 59 }, { ...PIT, tokenAgeSec: 901 },
+      { ...PIT, mcapFromPeakPct: 63 }, { ...PIT, currentVsLaunchPct: 34, earlyReturn: 34 },
+      { ...PIT, famousSmartHighBuyBnb: 0.49 }, { ...PIT, famousSmartHighBuyN: 2 },
+      { ...PIT, famousFollowBlockMaxWallets: 9 }, { ...PIT, anchorTickIsBuy: 0, anchor15sMaxBuyBnb: 0.02 },
+    ];
+    for (const fx of neg) assert.deepStrictEqual(classifyPointType(fx), cls(fx), JSON.stringify(fx).slice(0, 80));
+  });
+  check('D5 ★本类型无专属腿（关闭=只关分类，无腿可停）：主包定义里没有任何买腿绑定本类型（专属腿绑定只在 冷寂坑 / 独舞 / 参与坑 / 做市）', () => {
+    const src = require('fs').readFileSync(path.join(ROOT, 'scripts/deploy-trading-strategy.cjs'), 'utf8');
+    const bound = [...src.matchAll(/"pointType":\s*"([a-z_]+)"/g)].map((m) => m[1]);
+    assert.ok(bound.length > 0, '主包定义里应有专属腿绑定');
+    assert.ok(!bound.includes('famous_conviction_pit'), `主包不应有绑定本类型的腿：${bound.join(',')}`);
+    for (const id of ['famous_holder_cold_pit', 'strongbacker_solo_dance', 'famous_participation_pit', 'market_maker_rhythm_pit']) {
+      assert.ok(bound.includes(id), `主包应有绑定 ${id} 的专属腿`);
+    }
+  });
+  check('D6 版本注记：版本行写明 PT143=信念坑类型关闭；条目注释写明用户裁定原话', () => {
+    const src = require('fs').readFileSync(path.join(ROOT, 'src/market-analysis/point-type-router.js'), 'utf8');
+    assert.ok(/const POINT_TYPE_VERSION = 'PT143'; \/\/ PT143=[^\n]*famous_conviction_pit[^\n]*active:false/.test(src));
+    const blk = src.slice(src.indexOf("id: 'famous_conviction_pit'"), src.indexOf("id: 'famous_participation_pit'"));
+    assert.ok(/那就关闭这一臂吧/.test(blk));
+    assert.strictEqual((blk.match(/\n\s*active: false,/g) || []).length, 1);
   });
 }
 

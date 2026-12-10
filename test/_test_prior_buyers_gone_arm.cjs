@@ -9,7 +9,7 @@
 // 裁定（2026-12-10）：用户「代币 0x5b4c… 在流动性方面问题应该是比较大的，从形态上应该是一看就非做市币，
 //   你读读 ticks，看看有什么办法控住没有？（如果真实交易是盈利的也没关系）」→「好，改吧」。
 // 判据：买点前（快照最后一句 tick 之前 3 秒以外的历史）累计买入 >=0.03B 的钱包 >=5 个，其中仍持有（净持仓>0）
-//   的占比 <25% → 拒。显式激活臂（ACTIVATION_ONLY），激活方=famous 冷寂坑 / 信念坑（注册表 PT142）。
+//   的占比 <25% → 拒。显式激活臂（ACTIVATION_ONLY），激活方=famous 冷寂坑 / 信念坑（注册表 PT142；PT143 起信念坑类型关闭，现行有效激活面只剩冷寂坑）。
 process.exitCode = 1; // ★只有全部断言跑完（含异步段）才置 0——待定 promise 不保活时事件循环排空不会假成功
 const assert = require('assert');
 const fs = require('fs');
@@ -60,7 +60,7 @@ const snapOf = (c, extra) => buildBuyPointSnapshot(mkRows(c), META_OF(c), { capp
 console.log(`A. 纯函数真值表 armPriorBuyersGone / priorBuyersStats（版本 ${FP.FACTOR_PREBUY_VERSION}）`);
 check('A1 版本 FP75 + 常量（0.03 / 5 / 25 / 3 / 0.001）+ 注册三件（显式激活臂集末位、门码、类别=参与结构）', () => {
   assert.strictEqual(FP.FACTOR_PREBUY_VERSION, 'FP75');
-  assert.strictEqual(PTR.POINT_TYPE_VERSION, 'PT142');
+  assert.strictEqual(PTR.POINT_TYPE_VERSION, 'PT143');
   assert.deepStrictEqual([FP.PRIOR_BUYERS_GONE_DECENT_BNB, FP.PRIOR_BUYERS_GONE_MIN_WALLETS, FP.PRIOR_BUYERS_GONE_MAX_HOLD_PCT, FP.PRIOR_BUYERS_GONE_TRIGGER_SKIP_SEC, FP.PRIOR_BUYERS_GONE_DUST_BNB], [0.03, 5, 25, 3, 0.001]);
   assert.ok(FP.ACTIVATION_ONLY_ARM_CODES.has(ARM));
   assert.deepStrictEqual(FP.GATE_ARM_CODES[ARM], [ARM]);
@@ -273,9 +273,11 @@ check('C6 ★注册表真 policy 经决策核——Famous 冷寂坑（全门+差
   const ok = decideWith('famous_holder_cold_pit', CASES.JUJUE);
   assert.strictEqual(ok.dec.pass, true, '恰线票在冷寂坑 policy 下也过');
 });
-check('C7 ★激活面恰为 famous 冷寂坑 + 信念坑（都 active:true）；参与坑不激活；其余全部类型在同一命中快照上都不由本臂拒', () => {
+check('C7 ★激活面（policy 里列了本臂的类型）恰为 famous 冷寂坑 + 信念坑；参与坑不激活；其余全部类型在同一命中快照上都不由本臂拒。★PT143 起信念坑类型已关闭（active:false，2026-12-10 用户裁定「那就关闭这一臂吧」）→ 现行有效激活面只剩冷寂坑；信念坑条目的 policy 原样保留（实验级重新启用时本臂照拦）', () => {
   const activated = PTR.POINT_TYPES.filter((t) => ((t.policy && t.policy.factorCheckArmActivate) || []).includes(ARM));
-  assert.deepStrictEqual(activated.map((t) => [t.id, t.active]), [['famous_holder_cold_pit', true], ['famous_conviction_pit', true]]);
+  assert.deepStrictEqual(activated.map((t) => [t.id, t.active]), [['famous_holder_cold_pit', true], ['famous_conviction_pit', false]]);
+  const effOn = PTR.POINT_TYPES.filter((t) => t.active !== false && ((t.policy && t.policy.factorCheckArmActivate) || []).includes(ARM)).map((t) => t.id);
+  assert.deepStrictEqual(effOn, ['famous_holder_cold_pit'], '现行有效激活面只剩冷寂坑');
   const others = PTR.POINT_TYPES.filter((t) => !activated.includes(t) && t.policy);
   assert.ok(others.length >= 15);
   assert.ok(others.some((t) => t.id === 'famous_participation_pit'), '参与坑（不激活的类型）也在清单里');
@@ -290,7 +292,7 @@ check('C7 ★激活面恰为 famous 冷寂坑 + 信念坑（都 active:true）�
 check('C8 版本注记：注册表 / 因子门源码的版本行都写明本臂（臂码 + T313 续十三）；两个类型条目里激活清单各恰 1 次', () => {
   const rsrc = fs.readFileSync(path.join(ROOT, 'src/market-analysis/point-type-router.js'), 'utf8');
   const fsrc = fs.readFileSync(path.join(ROOT, 'src/market-analysis/factor-pre-buy-check.js'), 'utf8');
-  assert.ok(/const POINT_TYPE_VERSION = 'PT142';.*T313 续十三.*prior_buyers_gone/.test(rsrc));
+  assert.ok(/const POINT_TYPE_VERSION = 'PT143';.*T313 续十三.*prior_buyers_gone/.test(rsrc));
   assert.ok(/const FACTOR_PREBUY_VERSION = 'FP75';.*T313 续十三.*prior_buyers_gone/.test(fsrc));
   const cold = rsrc.slice(rsrc.indexOf("id: 'famous_holder_cold_pit'"), rsrc.indexOf("id: 'strongbacker_solo_dance'"));
   const conv = rsrc.slice(rsrc.indexOf("id: 'famous_conviction_pit'"), rsrc.indexOf("id: 'famous_participation_pit'"));
