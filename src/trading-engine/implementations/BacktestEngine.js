@@ -896,21 +896,6 @@ class BacktestEngine extends AbstractTradingEngine {
     this.logger.info(this._experimentId, 'BacktestEngine', this._dustTickGate
       ? `🧹 回测尘 tick 门已启用（缺省；backtest.dustTickGate=false 可关）：bnb_amount < ${this._minTickBnb} 的 tick 不进因子（与实时 collector 同判式），其余路径照常`
       : '🧹 回测尘 tick 门：关（backtest.dustTickGate=false=旧行为，尘 tick 全量喂 FA——2026-12-06 之前的回测基线口径）');
-    // ── 买入尘线（ws 段 minBuyTickBnb；T313 续十六 试验臂，2026-12-10 用户「可以把买入中的小额给
-    // 过滤掉（例如过滤 0.09 以下的交易）」；缺省 null=关）──
-    // 开=「买入且 bnb_amount < 线」的 tick 与尘 tick 同待遇：只跳过 processTick 这一行（不进因子=
-    // 不推价格、不进任何计数、不触发买腿评估）；**卖出不受影响**（仍只看 minTickBnb）。与实时 collector
-    // `_isSmallBuy`（_feedFa / _feedWallet 两处）同判式——两处必须同改。线未配置时主循环零额外开销；
-    // 它叠在尘 tick 门上：显式 backtest.dustTickGate=false（全量喂）时本线同样不生效。
-    const _mbRaw = wsConfig.minBuyTickBnb; // 显式 null / 空串 / 非数字 / 负数 一律 null=关（Number(null)=0，不设防会把「没配」当成线=0）
-    this._minBuyTickBnb = _mbRaw != null && String(_mbRaw).trim() !== '' && Number.isFinite(Number(_mbRaw)) && Number(_mbRaw) >= 0
-      ? Number(_mbRaw) : null;
-    this._smallBuyTicksSkipped = 0;
-    if (this._minBuyTickBnb !== null) {
-      this.logger.info(this._experimentId, 'BacktestEngine', this._dustTickGate
-        ? `🧹 买入尘线已启用（minBuyTickBnb）：买入且 bnb_amount < ${this._minBuyTickBnb} 的 tick 不进因子（卖出不受影响；与实时 collector 同判式）`
-        : `🧹 买入尘线（minBuyTickBnb=${this._minBuyTickBnb}）不生效：尘 tick 门关（backtest.dustTickGate=false=全量喂）`);
-    }
 
     // ── 回测亚秒块时钟（backtest.blockClock；T308 续 2026-12-06）──
     // tick.timestamp 是整秒 block_time：同一秒的 tick 在去抖器时钟上「同时」到达，买评估去抖
@@ -1991,14 +1976,10 @@ class BacktestEngine extends AbstractTradingEngine {
         // 因子增量（emitFactors:false 只推进状态不构建），随后 buildFactorMap 按
         // tick 虚拟时刻取因子快照——与实时引擎 _runBuyEvaluation 同一取数路径
         _p0 = Date.now();
-        // 回测尘 tick 门（backtest.dustTickGate，缺省开）：实时 collector 对尘 tick
-        // （bnbAmount < minTickBnb）不喂 FA——开启时回测同款跳过，只跳过这一行。
-        // 买入尘线（minBuyTickBnb）叠在同一个门上：买入且 < 线的 tick 同待遇（线未配置时
-        // 首个条件即短路，主循环零额外开销）
-        const smallBuy = this._minBuyTickBnb != null && String(tick.trade_type).toLowerCase() === 'buy' && Number(tick.bnb_amount) < this._minBuyTickBnb;
-        if (this._dustTickGate && (Number(tick.bnb_amount) < this._minTickBnb || smallBuy)) {
-          if (Number(tick.bnb_amount) < this._minTickBnb) this._dustTicksSkipped++;
-          else this._smallBuyTicksSkipped++;
+        // 回测尘 tick 门（backtest.dustTickGate，缺省关）：实时 collector 对尘 tick
+        // （bnbAmount < minTickBnb）不喂 FA——开启时回测同款跳过，只跳过这一行
+        if (this._dustTickGate && Number(tick.bnb_amount) < this._minTickBnb) {
+          this._dustTicksSkipped++;
         } else {
           this._factorAggregator.processTick(tick, { emitFactors: false });
         }
@@ -2164,10 +2145,6 @@ class BacktestEngine extends AbstractTradingEngine {
         ` | preFilterSkipped=${this._factorAggregator.getPreFilterSkipped()}` +
         ` | faPruned=${this._faPrunedTotal}` +
         ` | 事件循环让出=${_ry.yields}次(最长占用${_ry.maxGapMs}ms)`);
-      if (this._minBuyTickBnb !== null) {
-        this.logger.info(this._experimentId, 'BacktestEngine',
-          `🧹 买入尘线收尾：买入且 < ${this._minBuyTickBnb} 的 tick 跳过 ${this._smallBuyTicksSkipped} 行（尘 tick 另跳过 ${this._dustTicksSkipped} 行；backtest.dustTickGate=${this._dustTickGate}）`);
-      }
 
       completedSuccessfully = true;
     } catch (error) {
