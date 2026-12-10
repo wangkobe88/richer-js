@@ -159,6 +159,13 @@ class FlapAnkrWsCollector {
 
         // 小额 tick 过滤：低于阈值的交易仍落表但不参与因子计算（尘价污染防护）
         this._minTickBnb = this.config.minTickBnb ?? 0.001;
+        // 买入尘线（minBuyTickBnb；T313 续十六 试验臂，2026-12-10 用户「可以把买入中的小额给过滤掉
+        // （例如过滤 0.09 以下的交易）」；缺省 null=关）：低于此线的买入 tick 与尘 tick 同待遇——只落表、
+        // 不进因子、不触发买腿评估；卖出不受影响（仍只看 minTickBnb）。回测同款判式在 BacktestEngine
+        // 尘 tick 门（两处必须同改，单测 _test_backtest_dust_tick_gate 对锁）。
+        const _mbRaw = this.config.minBuyTickBnb; // 显式 null / 空串 / 非数字 / 负数 一律 null=关（与回测同形状）
+        this._minBuyTickBnb = _mbRaw != null && String(_mbRaw).trim() !== '' && Number.isFinite(Number(_mbRaw)) && Number(_mbRaw) >= 0
+            ? Number(_mbRaw) : null;
 
         this._ws = null;
         this._logSubId = null;
@@ -1338,8 +1345,16 @@ class FlapAnkrWsCollector {
      * 尘 tick（< minTickBnb）不进因子计算，仍照常落表；flap 事件无 offers/funds
      * 字段不传（tvl 恒 0，与回测口径一致）。
      */
+    /**
+     * 买入尘线：本笔是不是「低于买入尘线的买单」（线未配置=恒 false；只管买单，成交类型大小写不敏感）。
+     * 与回测尘 tick 门里的 smallBuy 同判式（单测从源码取出来对拍）。
+     */
+    _isSmallBuy(decoded) {
+        return this._minBuyTickBnb !== null && String(decoded.tradeType).toLowerCase() === 'buy' && decoded.bnbAmount < this._minBuyTickBnb;
+    }
+
     _feedFa(decoded, tickRow, priceUsd, opts = {}) {
-        if (!this._factorAggregator || decoded.bnbAmount < this._minTickBnb) return null;
+        if (!this._factorAggregator || decoded.bnbAmount < this._minTickBnb || this._isSmallBuy(decoded)) return null;
         const faResult = this._factorAggregator.processTick({
             token_address: decoded.token,
             trade_type: decoded.tradeType,
@@ -1374,7 +1389,7 @@ class FlapAnkrWsCollector {
      * 回写行上；尘 tick 与价格段同口径跳过。state 缺失 FA 侧 fail-loud throw（时序错乱）。
      */
     _feedWallet(decoded, tickRow, priceUsd, priceFa) {
-        if (!this._factorAggregator || decoded.bnbAmount < this._minTickBnb) return null;
+        if (!this._factorAggregator || decoded.bnbAmount < this._minTickBnb || this._isSmallBuy(decoded)) return null;
         return this._factorAggregator.applyWalletTick({
             token_address: decoded.token,
             trade_type: decoded.tradeType,

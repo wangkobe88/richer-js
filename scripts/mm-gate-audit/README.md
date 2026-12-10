@@ -53,8 +53,29 @@
 | `36-steady-union.js` | 持续上涨家族三个候选（大单 / 筹码集中）的重叠与并集 |
 | `37-mm-union-stratified.js` | 做市两候选并集的分层检查 |
 
+## 按区块取原料（「区块维度的拉盘速度」分析）
+
+`block-features.cjs`（182 跑，只读、零 DB；上传到审计产物目录即可，不需要进工作树）：对 `audit.cjs` 产物里已成交的信号，从 tick 缓存取该票从首笔到「信号时刻最后一笔可靠 tick」（含）的全部区块，逐块汇总价格 / 买入额 / 卖出额 / 大额买入（≥ 线，缺省 0.09）。
+
+```bash
+node block-features.cjs <audit.jsonl.gz> data/tick-cache/backtest/<scopeKey> <输出目录>/blocks-<窗>.jsonl.gz 0.09 all
+```
+
+本地分析读 `logs/mm-audit-20261210/blocks-<窗>.jsonl.gz`（`blib.js`：`blockPull()` 给每条信号算区块口径——全部口径的逐块涨跌 / 近 N 块累计涨幅 / 回看 M 个区块号，与过滤口径〔买入额 < 线的买单剔掉、卖出全留〕的 `k_*` 序列）。`block-features.selftest.cjs` = 临时目录里造 7 笔 tick 跑一遍真脚本的自检。
+
+| 脚本 | 看什么 |
+|---|---|
+| `40-block-pull-shape.js` | 各区块口径在 死单 / 小涨 / 大涨 三档里的中位数（逐窗） |
+| `41-block-pull-scan.js` `<类型id,…> [最少回合=6] [合计亏=0.15]` | 区块口径扫描：死单对大涨的区分度 AUC + 两窗同向亏损的区间 |
+| `42-block-fire-tick.js` `[类型id,…]` | 按「信号时刻最后一笔非尘 tick」（≈ 触发评估的那笔）是卖单 / 多大的买单 拆结局 |
+| `43-block-pull-attribution.js` | 做市币：小额买单占比、近 3 块的急拉块是哪类块推的、各自结局 |
+| `44-block-fire-tick-detail.js` | 末块有卖出那组逐票的最后几块 + 截止前尾部 tick |
+| `50-ab-tokens-diff.cjs` `<对照输出> <实验输出> [窗口名,…]` | 两个实验的逐票对拍（输入 = `scripts/tmp-noconv-tokens.cjs` 的输出） |
+
 ## 口径与坑
 
+- `block-features.cjs` 的截止 tick 倒序查找在命中后必须 `break`（首版漏了 → 截止落到首笔、只取到 1 个块，自检抓住）；有 `.delta.jsonl` 侧车的缓存必须能读（`new (X())()` 是先调用再 new，PassThrough 类不能不带 new 调用）。
+- **as-of 对齐的自证**：`入场价与审计不一致 0`（截止 tick 价 ≡ audit 的 `oc.entry`）才可信。
 - **回合盈亏必须按票分开调 `attributeRounds`**：它的 FIFO 队列不分票，整个实验的成交一起喂会串票（A 票的卖出吃掉 B 票的买入）。`audit.cjs` 已按票分组，买成交配信号优先用成交行 `metadata.signalId`。
 - `strategy_signals` 没有 `execution_status` / `execution_reason` 列（在 `metadata` 里）；Supabase JSON 路径列不能起别名。
 - **金狗 68 集合不是独立样本**：它的票取自 w1 / w2 同一时段（两窗里有同名同地址的回合）。在这个集合上只看「会不会伤到金狗」，不把「三窗同向」当独立验证。
