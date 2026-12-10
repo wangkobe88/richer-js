@@ -3,7 +3,7 @@
 // T313 续七：巨大购买块臂 mm_giant_buy_block（FP73）零 DB 零网络单测
 // 案源 SAFUPILL 0x3c0e463c95e721df0bcc8267867dadab09287777（w2 实验 c45de7ca，做市首买 −0.0606 B）：
 //   首笔后 1s 的同一区块里两笔大买单 1.9702B + 4.0000B（合计 5.9702B）把价格一口气拉 76%，
-//   同块另两个钱包分七笔出货 3.7016B → 用户裁定「单块买额 >= 3 B，先干掉这种极端形态」。
+//   同块另两个钱包各三笔共六笔出货 3.7021B（原始 ticks 复核）→ 用户裁定「单块买额 >= 3 B，先干掉这种极端形态」。
 const assert = require('assert');
 const fs = require('fs');
 const path = require('path');

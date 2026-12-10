@@ -2627,7 +2627,7 @@ class FourMemeFactorAggregator extends EventEmitter {
                     state._maxBuyBlockWallets = _bbCur.wallets;
                 }
                 // ── T313 续七 巨大购买块原料（2026-12-10 用户看 SAFUPILL 0x3c0e…7777：首笔后 1s 同块
-                //    两笔大买单 1.97B+4.00B 把价格一口气拉 76%、同块两个钱包分七笔出货 3.70B
+                //    两笔大买单 1.97B+4.00B 把价格一口气拉 76%、同块另两个钱包各三笔共六笔出货 3.70B
                 //    「一下子拉盘的形态一般会导致亏损，不能搞」→ 裁定「单块买额 >= 3 B 先干掉这种极端形态」）：
                 //    全史单区块买入额（BNB）最大值。按块号聚合的 _bb.bnbB 只增 → 单调 max、永不遗忘
                 //    （_blockBuyAgg 条目被滑窗淘汰后同块晚到行会新建条目从 0 起算——max 已锁存不受影响）。

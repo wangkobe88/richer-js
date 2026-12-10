@@ -88,6 +88,19 @@ const VARIANTS = {
       + 'AND tradedBlkCount >= 8 AND tradedBlkCount <= 70 AND minMaxBlockSpan >= 8',
     activateArms: ['mm_heavy_sell_pressure', 'mm_notorious_holder'],
   },
+  // A2G80F20_SP110_B70_NOT10_GB：同触发判据，门层激活三臂——卖压偏重 / 臭名昭著钱包重仓 / 巨大购买块
+  // （T313 续七 FP73 mm_giant_buy_block：maxBlockBuyBnb>=3；2026-12-10 用户「先不用回测，因为影响范围小」——
+  //   变体先备好、用户点名再跑。⚠工作树须含 FP73〔提交 ba1cf9ad 及之后〕：下方有硬断言，旧代码上拒跑）
+  a2g80f20_sp110_b70_not10_gb: {
+    condition: 'tokenAgeSec >= 3 AND actTotalBnb >= 2.5 '
+      + 'AND tradesPerSecSinceLaunch >= 1.5 AND blockGapLe1Pct16 >= 80 '
+      + 'AND bundle2WalletBnbSharePct >= 60 '
+      + 'AND firstBlockBuySupplyPct < 20 '
+      + 'AND launchBundleClusterSharePct <= 40 '
+      + 'AND currentVsLaunchPct >= 80 AND currentVsLaunchPct <= 600 '
+      + 'AND tradedBlkCount >= 8 AND tradedBlkCount <= 70 AND minMaxBlockSpan >= 8',
+    activateArms: ['mm_heavy_sell_pressure', 'mm_notorious_holder', 'mm_giant_buy_block'],
+  },
   // B3：B1 再加集中度 top1/top2（候选，未跑；用户点名才用）
   b3: 'tokenAgeSec >= 3 AND actTotalBnb >= 2.5 '
     + 'AND tradesPerSecSinceLaunch >= 1.5 AND blockGapLe1Pct16 >= 85 '
@@ -104,6 +117,16 @@ if (!VARIANTS[name]) { console.error('用法：node scripts/tmp-t313-patch-regis
 const spec = typeof VARIANTS[name] === 'string' ? { condition: VARIANTS[name], activateArms: null } : VARIANTS[name];
 const text = spec.condition;
 const activateArms = Array.isArray(spec.activateArms) && spec.activateArms.length ? spec.activateArms : null;
+
+// 版本硬断言（红线 15）：激活清单里的每个臂码须在本工作树的因子门里真实存在且属显式激活臂。
+// 旧代码上激活一个不存在的臂=静默零拦截，跑出来的「本臂无效」是假结论。
+const FP = require(path.join(ROOT, 'src', 'market-analysis', 'factor-pre-buy-check.js'));
+if (activateArms) {
+  for (const a of activateArms) {
+    if (!FP.GATE_ARM_CODES[a]) throw new Error(`工作树因子门里没有臂 ${a}（FACTOR_PREBUY_VERSION=${FP.FACTOR_PREBUY_VERSION}）——代码版本过旧，先把工作树快进到含该臂的提交`);
+    if (!FP.ACTIVATION_ONLY_ARM_CODES.has(a)) throw new Error(`臂 ${a} 不是显式激活臂（ACTIVATION_ONLY_ARM_CODES）`);
+  }
+}
 
 let s = fs.readFileSync(FILE, 'utf8');
 const idIdx = s.indexOf("id: 'market_maker_rhythm_pit'");
@@ -133,5 +156,5 @@ if (name === 'a2' && /firstBlockBuyShare|sinceLaunchTrades|famous|top1Holder|top
 if (name === 'a0' && !/firstBlockBuyShare < 0.25/.test(mm.condition)) throw new Error('a0 应保留首块占比子句');
 if (name === 'b1' && (!/firstBlockBuyShare < 0.25/.test(mm.condition) || /sinceLaunchTrades|famous|top1Holder|top2Holder|devSelfBuy|actTotalBnb >= 3.75/.test(mm.condition))) throw new Error('b1 应只比 a2 多首块占比子句');
 if (name === 'b3' && (!/firstBlockBuyShare < 0.25/.test(mm.condition) || !/top1HolderSupplyPct <= 15 AND top2HolderCircPct <= 40/.test(mm.condition) || /sinceLaunchTrades|famous|devSelfBuy|actTotalBnb >= 3.75/.test(mm.condition))) throw new Error('b3 应只比 b1 多集中度子句');
-console.log(`PATCH_OK variant=${name} POINT_TYPE_VERSION=${reg.POINT_TYPE_VERSION} active=${mm.active} activateArms=${JSON.stringify(gotAct)}`);
+console.log(`PATCH_OK variant=${name} POINT_TYPE_VERSION=${reg.POINT_TYPE_VERSION} FACTOR_PREBUY_VERSION=${FP.FACTOR_PREBUY_VERSION} active=${mm.active} activateArms=${JSON.stringify(gotAct)}`);
 console.log(`PATCH_COND=${mm.condition}`);
