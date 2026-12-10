@@ -29,31 +29,39 @@ OTHER=$(git status --short | grep -v '^??' || true)
 [ -z "$OTHER" ] || fail "工作树有已跟踪文件改动: $OTHER"
 git merge-base --is-ancestor "$ANCESTOR" HEAD || fail "HEAD $(git rev-parse --short HEAD) 不含指定提交 $ANCESTOR"
 
-note "━━ 闸门② 树内版本断言（FP74 / 本臂注册 / FA 两键 / 性能修复标记）"
+note "━━ 闸门② 树内版本断言（FP75 / PT142 / 出货臂 + 前期买家已跑光臂注册 / 信念坑与冷寂坑激活清单 / FA 两键 / 性能修复标记）"
 node -e "
 const FP=require('./src/market-analysis/factor-pre-buy-check.js');
 const r=require('./src/market-analysis/point-type-router.js');
 const FA=require('./src/services/FourMemeFactorAggregator.js');
 const keys=new FA({},null).getFactorKeys();
-const ok=FP.FACTOR_PREBUY_VERSION==='FP74'&&!!FP.GATE_ARM_CODES.mm_big_buyer_dumping&&FP.ACTIVATION_ONLY_ARM_CODES.has('mm_big_buyer_dumping')
+const armed=(id)=>((r.POINT_TYPES.find(t=>t.id===id)||{}).policy||{}).factorCheckArmActivate||[];
+const ok=FP.FACTOR_PREBUY_VERSION==='FP75'&&r.POINT_TYPE_VERSION==='PT142'
+  &&!!FP.GATE_ARM_CODES.mm_big_buyer_dumping&&FP.ACTIVATION_ONLY_ARM_CODES.has('mm_big_buyer_dumping')
   &&FP.MM_BIG_BUYER_DUMP_MIN_BNB===1.5&&FP.MM_BIG_BUYER_DUMP_MAX_LAST_SELL_SEC===10
+  &&!!FP.GATE_ARM_CODES.prior_buyers_gone&&FP.ACTIVATION_ONLY_ARM_CODES.has('prior_buyers_gone')
+  &&FP.PRIOR_BUYERS_GONE_MAX_HOLD_PCT===25&&FP.PRIOR_BUYERS_GONE_DECENT_BNB===0.03&&FP.PRIOR_BUYERS_GONE_MIN_WALLETS===5
+  &&JSON.stringify(armed('famous_conviction_pit'))==='[\"prior_buyers_gone\"]'&&JSON.stringify(armed('famous_holder_cold_pit'))==='[\"prior_buyers_gone\"]'
   &&keys.has('dumpingBuyerMaxBuyBnb')&&keys.has('dumpingBuyerLastSellSec')
   &&typeof FA.prototype._dumpTouch==='function'&&typeof FA.prototype._dumpScan==='function';
 console.log('VERSION_CHECK HEAD='+process.argv[1]+' FP='+FP.FACTOR_PREBUY_VERSION+' PT='+r.POINT_TYPE_VERSION
   +' gates='+Object.keys(FP.GATE_ARM_CODES).length+' armLines='+FP.MM_BIG_BUYER_DUMP_MIN_BNB+'/'+FP.MM_BIG_BUYER_DUMP_MAX_LAST_SELL_SEC
+  +' goneLines='+FP.PRIOR_BUYERS_GONE_DECENT_BNB+'/'+FP.PRIOR_BUYERS_GONE_MIN_WALLETS+'/'+FP.PRIOR_BUYERS_GONE_MAX_HOLD_PCT
+  +' conviction='+JSON.stringify(armed('famous_conviction_pit'))+' coldPit='+JSON.stringify(armed('famous_holder_cold_pit'))
   +' faKeys='+(keys.has('dumpingBuyerMaxBuyBnb')&&keys.has('dumpingBuyerLastSellSec'))+' perfFix='+(typeof FA.prototype._dumpTouch==='function'));
 process.exit(ok?0:3);
-" "$(git rev-parse --short HEAD)" || fail "树内版本断言不过（含性能修复标记 _dumpTouch）"
+" "$(git rev-parse --short HEAD)" || fail "树内版本断言不过（FP75 / PT142 / 两臂注册 / 信念坑与冷寂坑激活 / 性能修复标记 _dumpTouch）"
 
 note "━━ 闸门③ 回归单测（树内）"
-for t in _test_mm_big_buyer_dumping_arm _test_fa_factor_map_hot_path _test_mm_giant_buy_block_arm _test_mm_notorious_holder_arm _test_mm_heavy_sell_pressure_arm _test_gate_layer _test_factor_prebuy_check _test_fourmeme_fa_factors; do
+for t in _test_prior_buyers_gone_arm _test_famous_conviction_pit _test_point_type_router _test_factor_gate_categories _test_mm_big_buyer_dumping_arm _test_fa_factor_map_hot_path _test_mm_giant_buy_block_arm _test_mm_notorious_holder_arm _test_mm_heavy_sell_pressure_arm _test_gate_layer _test_factor_prebuy_check _test_fourmeme_fa_factors; do
   node "test/$t.cjs" > "logs/t313-$TAG-$t.out" 2>&1 || fail "回归单测红：$t"
 done
-note "回归单测 8 件全绿"
+note "回归单测 12 件全绿"
 
 note "━━ 注册表补丁 $V"
 node scripts/tmp-t313-patch-registry.cjs "$V" > "logs/t313-patch-$V-$TAG.out" 2>&1 || { tail -3 "logs/t313-patch-$V-$TAG.out"; fail "注册表补丁 $V"; }
-grep -aq 'FACTOR_PREBUY_VERSION=FP74' "logs/t313-patch-$V-$TAG.out" || fail "补丁输出里 FP 不是 FP74"
+grep -aq 'FACTOR_PREBUY_VERSION=FP75' "logs/t313-patch-$V-$TAG.out" || fail "补丁输出里 FP 不是 FP75"
+grep -aq 'POINT_TYPE_VERSION=PT142' "logs/t313-patch-$V-$TAG.out" || fail "补丁输出里 PT 不是 PT142"
 ARMS_JSON=$(node -e "console.log(JSON.stringify(process.argv[1].split(',')))" "$ARMS_CSV")
 node -e "
 const mm=require('./src/market-analysis/point-type-router.js').POINT_TYPES.find(t=>t.id==='market_maker_rhythm_pit');

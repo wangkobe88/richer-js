@@ -154,6 +154,8 @@ const FACTOR_GATE_CATEGORY_BY_ID = {
   wash_wallet: 'anti_cheat',
   // T256 参与结构三臂（持有者流失/筹码极端集中）
   holder_trend_loss: 'participation', bundle_extreme: 'participation',
+  // T313 续十三 前期买家已跑光（显式激活臂）
+  prior_buyers_gone: 'participation',
   // FP57 退役（历史信号行归类保留此键）：
   top2_extreme: 'participation',
   split_buy: 'participation',

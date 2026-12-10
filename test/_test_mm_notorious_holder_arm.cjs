@@ -32,7 +32,7 @@ function cleanSnapshot() {
 
 console.log('A. 纯函数真值表 armMmNotoriousHolder');
 check('A1 版本 FP71 + 常量 10 + ACTIVATION_ONLY_ARM_CODES 含 mm_notorious_holder', () => {
-  assert.strictEqual(FP.FACTOR_PREBUY_VERSION, 'FP74');
+  assert.strictEqual(FP.FACTOR_PREBUY_VERSION, 'FP75');
   assert.strictEqual(FP.MM_NOTORIOUS_MIN_CIRC_PCT, 10);
   assert.ok(FP.ACTIVATION_ONLY_ARM_CODES.has('mm_notorious_holder'));
 });

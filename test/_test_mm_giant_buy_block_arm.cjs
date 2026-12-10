@@ -47,13 +47,13 @@ function cleanSnapshot() {
 const triple = (r, id) => { const row = r.gates.find((g) => g.id === id); return [row.hit, row.activated, row.blocked]; };
 
 console.log('A. 纯函数真值表 armMmGiantBuyBlock');
-check('A1 版本=FP74（本臂落地时 FP73；FP74=T313 续十 大单钱包出货臂在其后追加）/ 常量 3 + 注册三件（显式激活臂集次末位、门码、类别=组织性）', () => {
-  assert.strictEqual(FP.FACTOR_PREBUY_VERSION, 'FP74');
+check('A1 版本=FP75（本臂落地时 FP73；FP74=T313 续十 大单钱包出货臂、FP75=T313 续十三 前期买家已跑光臂在其后追加）/ 常量 3 + 注册三件（显式激活臂集第三位、门码、类别=组织性）', () => {
+  assert.strictEqual(FP.FACTOR_PREBUY_VERSION, 'FP75');
   assert.strictEqual(FP.MM_GIANT_BUY_BLOCK_MIN_BNB, 3);
   assert.ok(FP.ACTIVATION_ONLY_ARM_CODES.has(ARM));
   assert.deepStrictEqual(FP.GATE_ARM_CODES[ARM], [ARM]);
   assert.strictEqual(FP.factorGateCategory(ARM), 'organized');
-  assert.strictEqual([...FP.ACTIVATION_ONLY_ARM_CODES].slice(-2)[0], ARM, '显式激活臂集次末位（FP74 起末位=mm_big_buyer_dumping）');
+  assert.strictEqual([...FP.ACTIVATION_ONLY_ARM_CODES].slice(-3)[0], ARM, '显式激活臂集第三位（FP74 起 mm_big_buyer_dumping 次末位、FP75 起 prior_buyers_gone 末位）');
 });
 check('A2 恰线边界：3 → 命中；2.99 → 不命中；案源 5.9702 → 命中；线附近最大 2.59 → 不命中', () => {
   assert.strictEqual(FP.armMmGiantBuyBlock({ maxBlockBuyBnb: 3 }).hit, true);
@@ -191,12 +191,13 @@ check('C5 resolveGateActivation 透传：做市 policy 三臂清单原样进 fpA
 });
 
 console.log('D. 门行展示 / 探针 / 透传 / 镜像');
-check('D1 门行次末位=mm_giant_buy_block（FP74 起末位=大单钱包出货臂；recent_buy_surge 之后）；label / 值保留两位小数 / 判据线含 >=3B 且写明口径 / 类别=组织性', () => {
+check('D1 门行第三位=mm_giant_buy_block（FP74 起末位=大单钱包出货臂、FP75 起=前期买家已跑光臂；recent_buy_surge 之后）；label / 值保留两位小数 / 判据线含 >=3B 且写明口径 / 类别=组织性', () => {
   const r = FP.evaluateFactorPreBuy(cleanSnapshot(), { trendFactors: HIT, armAllow: [ARM] });
   const ids = r.gates.map((g) => g.id);
-  assert.strictEqual(ids[ids.length - 1], 'mm_big_buyer_dumping');
-  assert.strictEqual(ids[ids.length - 2], ARM);
-  assert.strictEqual(ids[ids.length - 3], 'recent_buy_surge');
+  assert.strictEqual(ids[ids.length - 1], 'prior_buyers_gone');
+  assert.strictEqual(ids[ids.length - 2], 'mm_big_buyer_dumping');
+  assert.strictEqual(ids[ids.length - 3], ARM);
+  assert.strictEqual(ids[ids.length - 4], 'recent_buy_surge');
   const row = r.gates.find((g) => g.id === ARM);
   assert.strictEqual(row.label, '组织性·巨大购买块');
   assert.ok(row.value.includes('5.97'), row.value);
@@ -225,8 +226,8 @@ check('D4 信号页类别镜像对锁 + 接线源码锁', () => {
   const js = fs.readFileSync(path.join(__dirname, '..', 'src', 'web', 'static', 'js', 'experiment_signals.js'), 'utf8');
   assert.ok(/mm_giant_buy_block:\s*'organized'/.test(js));
   const src = fs.readFileSync(path.join(__dirname, '..', 'src', 'market-analysis', 'factor-pre-buy-check.js'), 'utf8');
-  assert.ok(src.includes('...recentBuySurgeCode, ...mmGiantBuyBlockCode, ...mmBigBuyerDumpingCode];'), 'onlyHits 接线');
-  assert.ok(src.includes('recentBuySurge, mmGiantBuyBlock, mmBigBuyerDumping, holderTrendLoss'), 'buildFactorGates 接线');
+  assert.ok(src.includes('...recentBuySurgeCode, ...mmGiantBuyBlockCode, ...mmBigBuyerDumpingCode, ...priorBuyersGoneCode];'), 'onlyHits 接线');
+  assert.ok(src.includes('recentBuySurge, mmGiantBuyBlock, mmBigBuyerDumping, priorBuyersGone, holderTrendLoss'), 'buildFactorGates 接线');
   assert.ok(src.includes('const mmGiantBuyBlock = armMmGiantBuyBlock(opts.trendFactors || null);'), '臂读 fire 因子表');
   const faSrc = fs.readFileSync(path.join(__dirname, '..', 'src', 'services', 'FourMemeFactorAggregator.js'), 'utf8');
   assert.ok(faSrc.includes('if (_bbCur.bnbB > state._maxBlockBuyBnb) state._maxBlockBuyBnb = _bbCur.bnbB;'), 'FA 写点');

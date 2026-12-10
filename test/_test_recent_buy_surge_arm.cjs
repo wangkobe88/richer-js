@@ -36,7 +36,7 @@ const triple = (r, id) => { const g = row(r, id); return [g.hit, g.activated, g.
 
 console.log('A. 纯函数真值表 armRecentBuySurge');
 check('A1 版本=FP74（本臂落地时 FP72；FP73=T313 续七 巨大购买块臂、FP74=T313 续十 大单钱包出货臂在其后追加）/ 常量 2.8 / 注册三件（显式激活臂集成员〔FP74 起退为第三位〕、门码、类别=活跃度流动性）', () => {
-  assert.strictEqual(FP.FACTOR_PREBUY_VERSION, 'FP74');
+  assert.strictEqual(FP.FACTOR_PREBUY_VERSION, 'FP75');
   assert.strictEqual(FP.RECENT_BUY_SURGE_MIN_BNB, 2.8);
   assert.ok(FP.ACTIVATION_ONLY_ARM_CODES.has(ARM));
   assert.deepStrictEqual(FP.GATE_ARM_CODES[ARM], [ARM]);
@@ -97,11 +97,12 @@ check('B3 cheatOnly 不激活（显式激活臂不进常规臂链）', () => {
 });
 check('B4 ★门行位置=recent_buy_surge（mm_notorious_holder 之后、mm_giant_buy_block 之前——FP73 起末位让给巨大购买块臂，FP74 起再让给大单钱包出货臂）；展示：label / 值保留两位小数 / 判据线含 >=2.8 且写明口径', () => {
   const ids = r1.gates.map((g) => g.id);
-  assert.strictEqual(ids[ids.length - 1], 'mm_big_buyer_dumping');
-  assert.strictEqual(ids[ids.length - 2], 'mm_giant_buy_block');
-  assert.strictEqual(ids[ids.length - 3], ARM);
-  assert.strictEqual(ids[ids.length - 4], 'mm_notorious_holder');
-  assert.strictEqual(ids[ids.length - 5], 'mm_heavy_sell_pressure');
+  assert.strictEqual(ids[ids.length - 1], 'prior_buyers_gone');
+  assert.strictEqual(ids[ids.length - 2], 'mm_big_buyer_dumping');
+  assert.strictEqual(ids[ids.length - 3], 'mm_giant_buy_block');
+  assert.strictEqual(ids[ids.length - 4], ARM);
+  assert.strictEqual(ids[ids.length - 5], 'mm_notorious_holder');
+  assert.strictEqual(ids[ids.length - 6], 'mm_heavy_sell_pressure');
   assert.strictEqual(row(r1, ARM).label, '活跃度·买点前短窗买入额过猛');
   assert.strictEqual(row(r1, ARM).value, '最近20笔买入额3.96B');
   assert.ok(row(r1, ARM).line.includes('>=2.8B') && row(r1, ARM).line.includes('买入额'), row(r1, ARM).line);
@@ -135,7 +136,7 @@ check('C1 ★激活方恰 even_liquidity_release 一类（注册表全类型防�
   assert.deepStrictEqual(who, ['even_liquidity_release']);
   assert.deepStrictEqual(TYPE.policy.factorCheckArmActivate, [ARM]);
   assert.strictEqual(TYPE.policy.factorCheckArms, 'skip');
-  assert.strictEqual(PTR.POINT_TYPE_VERSION, 'PT141');
+  assert.strictEqual(PTR.POINT_TYPE_VERSION, 'PT142');
   assert.ok(!(BASE.policy.factorCheckArmActivate || []).length, '原臂不激活');
   const a = GL.resolveGateActivation(TYPE.policy);
   assert.strictEqual(a.fp, 'skip');
@@ -227,17 +228,18 @@ console.log('E. 接线源码锁');
 const FP_SRC = fs.readFileSync(path.join(__dirname, '..', 'src', 'market-analysis', 'factor-pre-buy-check.js'), 'utf8');
 check('E1 因子门：臂读 fire 因子表（opts.trendFactors）/ 命中码并入 onlyHits / buildFactorGates parts 含本臂 / 门行 / 导出；常规臂链绝不含', () => {
   assert.ok(/const recentBuySurge = armRecentBuySurge\(opts\.trendFactors \|\| null\);/.test(FP_SRC));
-  assert.ok(/\.\.\.mmNotoriousHolderCode, \.\.\.recentBuySurgeCode, \.\.\.mmGiantBuyBlockCode, \.\.\.mmBigBuyerDumpingCode\]/.test(FP_SRC)); // FP73 起末位让给巨大购买块臂、FP74 起再让给大单钱包出货臂
-  assert.ok(/mmNotoriousHolder, recentBuySurge, mmGiantBuyBlock, mmBigBuyerDumping, holderTrendLoss/.test(FP_SRC));
+  assert.ok(/\.\.\.mmNotoriousHolderCode, \.\.\.recentBuySurgeCode, \.\.\.mmGiantBuyBlockCode, \.\.\.mmBigBuyerDumpingCode, \.\.\.priorBuyersGoneCode\]/.test(FP_SRC)); // FP73 起末位让给巨大购买块臂、FP74 起再让给大单钱包出货臂、FP75 起让给前期买家已跑光臂
+  assert.ok(/mmNotoriousHolder, recentBuySurge, mmGiantBuyBlock, mmBigBuyerDumping, priorBuyersGone, holderTrendLoss/.test(FP_SRC));
   assert.ok(/id: 'recent_buy_surge', label: '活跃度·买点前短窗买入额过猛'/.test(FP_SRC));
   assert.ok(/RECENT_BUY_SURGE_MIN_BNB, armRecentBuySurge,/.test(FP_SRC));
   const set = FP_SRC.match(/const ACTIVATION_ONLY_ARM_CODES = new Set\(\[([^\]]*)\]\)/)[1];
   const codes = [...set.matchAll(/'([a-z0-9_]+)'/g)].map((g) => g[1]);
-  assert.strictEqual(codes[codes.length - 3], ARM); // FP73 起显式激活臂集末位=mm_giant_buy_block、FP74 起=mm_big_buyer_dumping，本臂退为第三位
-  assert.strictEqual(codes[codes.length - 2], 'mm_giant_buy_block');
-  assert.strictEqual(codes[codes.length - 1], 'mm_big_buyer_dumping');
+  assert.strictEqual(codes[codes.length - 4], ARM); // FP73 起显式激活臂集末位=mm_giant_buy_block、FP74 起=mm_big_buyer_dumping、FP75 起=prior_buyers_gone，本臂退为第四位
+  assert.strictEqual(codes[codes.length - 3], 'mm_giant_buy_block');
+  assert.strictEqual(codes[codes.length - 2], 'mm_big_buyer_dumping');
+  assert.strictEqual(codes[codes.length - 1], 'prior_buyers_gone');
   assert.strictEqual(new Set(codes).size, codes.length);
-  assert.strictEqual(FP.FACTOR_PREBUY_VERSION, 'FP74');
+  assert.strictEqual(FP.FACTOR_PREBUY_VERSION, 'FP75');
 });
 check('E2 引擎分派：类型 policy 的 fpActiveArms → skip 走 armAllow（替换式）、其余走 armAdd（叠加式）；两条通用通路源码在场', () => {
   const eng = fs.readFileSync(path.join(__dirname, '..', 'src', 'trading-engine', 'core', 'AbstractTradingEngine.js'), 'utf8');

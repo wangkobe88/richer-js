@@ -200,8 +200,10 @@ console.log('C. point-type-router 类型 famous_conviction_pit');
     assert.strictEqual(r.type, 'famous_conviction_pit');
     assert.deepStrictEqual(r.policy, {
       // T234 定稿（用户裁定「全豁+stuffingOnly」）：FP 整门直通/AF1 直通/cheat 16 题
-      // 跳过/BP 只评塞单门（BP67 明裁机械防线零成本兜底）
+      // 跳过/BP 只评塞单门（BP67 明裁机械防线零成本兜底）；T313 续十三 起在「全豁」之上显式激活
+      // 「前期买家已跑光」臂 prior_buyers_gone（FP75 / PT142：armed 模式只拦这一条臂）
       factorCheckArms: 'skip',
+      factorCheckArmActivate: ['prior_buyers_gone'],
       actFront: 'pass',
       cheatCheck: 'skip',
       buyPoint: 'stuffingOnly',
