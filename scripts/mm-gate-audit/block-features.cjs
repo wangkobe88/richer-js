@@ -4,6 +4,8 @@
 // 「区块维度的拉盘速度」分析。as-of 口径：只用 (block_number, log_index) <= 截止 tick 的行；尘 tick（< 0.001 B，回测尘门同线）不计。
 //   用法：node scripts/mm-gate-audit/block-features.cjs <audit.jsonl.gz> <tick 缓存目录> <输出 jsonl.gz> [大额买入线=0.09] [类型id,…|all]
 //   每条输出：信号id / 票 / 时刻 / 类型 / 回合盈亏 / 入场价 / 全部区块 / 截止前最后 12 笔非尘 tick（tail=过滤口径保留的；tailAll=全部非尘）
+//            / b2w（FA 键 bundle2WalletBnbSharePct 的「同块 ≥2 钱包」复算：raw=现行口径，big=只数买入额 >= 大额线的钱包——
+//              2026-12-10 用户「在这个块里将小额过滤掉后只有一个钱包，那么这个块可能可以不算同块大于等于 2 钱包了」）
 //   区块 = [块号, 首笔时刻ms, 块内首价, 块内末价, 买入额, 卖出额, 买入笔数, 卖出笔数, 大额买入额, 大额买入笔数, 最大单笔买入, 过滤后末价, 保留笔数]
 //     过滤后末价 = 把「买入额 < 大额线的买单」剔掉以后（卖出全留），块内最后一笔的价格；保留笔数 = 这样过滤后块内还剩几笔
 'use strict';
@@ -15,6 +17,7 @@ const [AUDIT, CACHE_DIR, OUT, BIG_RAW, TYPES_RAW] = process.argv.slice(2);
 if (!AUDIT || !CACHE_DIR || !OUT) { console.error('用法：node scripts/mm-gate-audit/block-features.cjs <audit.jsonl.gz> <tick 缓存目录> <输出 jsonl.gz> [大额买入线=0.09] [类型id,…|all]'); process.exit(2); }
 const BIG = Number(BIG_RAW || 0.09);
 const DUST = 0.001;
+const FA_BLOCK_DUST = 0.01; // FA 的 earlyUniformDustBnb 缺省：同块钱包统计只看买入额 >= 0.01 的买单（block-features.cjs:20 附近）
 const TYPES = TYPES_RAW && TYPES_RAW !== 'all' ? new Set(TYPES_RAW.split(',')) : null;
 const num = (v) => (typeof v === 'number' && Number.isFinite(v) ? v : (typeof v === 'string' && v !== '' && Number.isFinite(Number(v)) ? Number(v) : null));
 
@@ -33,7 +36,7 @@ async function loadTicks(dir) {
                 const a = String(t.token_address).toLowerCase();
                 let arr = byToken.get(a);
                 if (!arr) { arr = []; byToken.set(a, arr); }
-                arr.push({ ms: Date.parse(t.block_time), p: num(t.price_bnb), out: t.price_outlier === true, bnb: num(t.bnb_amount), buy: t.trade_type === 'BUY' || t.trade_type === 'buy', bn: num(t.block_number), li: num(t.log_index) });
+                arr.push({ ms: Date.parse(t.block_time), p: num(t.price_bnb), out: t.price_outlier === true, bnb: num(t.bnb_amount), buy: t.trade_type === 'BUY' || t.trade_type === 'buy', bn: num(t.block_number), li: num(t.log_index), w: String(t.sender_address || t.trader_address || '').toLowerCase() });
             }
         }
     }
@@ -57,6 +60,7 @@ function blockRows(arr, tMs) {
     const cutKey = key(cut);
     const blocks = new Map();
     const tail = [], tailAll = [];
+    let cur = { bn: null, bnb: 0, bigBnb: 0, w: new Set(), wb: new Set() }, rawNum = 0, bigNum = 0, rawDen = 0, bigDen = 0, nClosed = 0, n2Raw = 0, n2Big = 0;
     let dust = 0, used = 0;
     for (const t of arr) {
         if (t.ms > tMs + 1500) break;
@@ -64,17 +68,35 @@ function blockRows(arr, tMs) {
         const amt = t.bnb === null ? 0 : t.bnb;
         if (amt < DUST) { dust++; continue; }
         let b = blocks.get(t.bn);
-        if (!b) { b = { bn: t.bn, ms: t.ms, pFirst: null, pLast: null, buy: 0, sell: 0, nBuy: 0, nSell: 0, bigBuy: 0, nBig: 0, maxBuy: 0, pKept: null, nKept: 0 }; blocks.set(t.bn, b); }
+        if (!b) { b = { bn: t.bn, ms: t.ms, pFirst: null, pLast: null, buy: 0, sell: 0, nBuy: 0, nSell: 0, bigBuy: 0, nBig: 0, maxBuy: 0, pKept: null, nKept: 0, w: new Set(), wb: new Set() }; blocks.set(t.bn, b); }
         used++;
         if (t.p > 0 && !t.out) { if (b.pFirst === null) b.pFirst = t.p; b.pLast = t.p; }
         if (t.p > 0 && !t.out) tailAll.push([t.ms - cut.ms, t.buy ? 1 : 0, +amt.toFixed(6), t.p, t.bn, t.li]);
         const kept = !t.buy || amt >= BIG; // 过滤口径保留：卖出全留、买单只留 >= 大额线的
         if (kept) { b.nKept++; if (t.p > 0 && !t.out) b.pKept = t.p; }
-        if (t.buy) { b.buy += amt; b.nBuy++; if (amt >= BIG) { b.bigBuy += amt; b.nBig++; } if (amt > b.maxBuy) b.maxBuy = amt; } else { b.sell += amt; b.nSell++; }
+        if (t.buy) {
+            b.buy += amt; b.nBuy++; if (amt >= BIG) { b.bigBuy += amt; b.nBig++; } if (amt > b.maxBuy) b.maxBuy = amt;
+            // ── FA `_applyWalletAggregation` 的同块钱包块表（bundle2WalletBnbSharePct 原料）逐字复算：
+            //    只看买入额 >= FA_BLOCK_DUST 的买单；新买入块号到达即闭合上一块（钱包数 >=2 → 计入分子；
+            //    分母=全部已闭合买入块）；最后一块在买点是「开着的」不计。big=只数买入额 >= BIG 的钱包。
+            if (t.w && amt >= FA_BLOCK_DUST) {
+                if (cur.bn !== null && cur.bn !== t.bn) {
+                    if (cur.w.size >= 2) rawNum += cur.bnb;
+                    if (cur.wb.size >= 2) bigNum += cur.bnb;
+                    rawDen += cur.bnb; bigDen += cur.bigBnb; nClosed++; if (cur.w.size >= 2) n2Raw++; if (cur.wb.size >= 2) n2Big++;
+                    cur = { bn: null, bnb: 0, bigBnb: 0, w: new Set(), wb: new Set() };
+                }
+                cur.bn = t.bn; cur.bnb += amt; cur.w.add(t.w); if (amt >= BIG) { cur.wb.add(t.w); cur.bigBnb += amt; }
+                b.w.add(t.w); if (amt >= BIG) b.wb.add(t.w);
+            }
+        } else { b.sell += amt; b.nSell++; }
         if (kept && t.p > 0 && !t.out) tail.push([t.ms - cut.ms, t.buy ? 1 : 0, +amt.toFixed(6), t.p, t.bn, t.li]);
     }
     const list = [...blocks.values()].filter((b) => b.bn >= 0).sort((x, y) => x.bn - y.bn);
-    return { entry: cut.p, cutBn: cut.bn, cutMs: cut.ms, dust, used, blocks: list.map((b) => [b.bn, b.ms, b.pFirst, b.pLast, +b.buy.toFixed(6), +b.sell.toFixed(6), b.nBuy, b.nSell, +b.bigBuy.toFixed(6), b.nBig, +b.maxBuy.toFixed(6), b.pKept, b.nKept]), tail: tail.slice(-12), tailAll: tailAll.slice(-12) };
+    return { entry: cut.p, cutBn: cut.bn, cutMs: cut.ms, dust, used, blocks: list.map((b) => [b.bn, b.ms, b.pFirst, b.pLast, +b.buy.toFixed(6), +b.sell.toFixed(6), b.nBuy, b.nSell, +b.bigBuy.toFixed(6), b.nBig, +b.maxBuy.toFixed(6), b.pKept, b.nKept, b.w.size, b.wb.size]),
+        // raw=现行键口径（分母=全部已闭合买入块的买入额）；bigV1=分子只数 >=BIG 的钱包、分母不变；bigV2=分子分母都只算 >=BIG 的买入额（都只算已闭合块）
+        b2w: { raw: rawDen > 0 ? +(100 * rawNum / rawDen).toFixed(2) : null, bigV1: rawDen > 0 ? +(100 * bigNum / rawDen).toFixed(2) : null, bigV2: bigDen > 0 ? +(100 * bigNum / bigDen).toFixed(2) : null, closedBlocks: nClosed, n2Raw, n2Big, openBlock: cur.bn, openWallets: cur.w.size, openBigWallets: cur.wb.size },
+        tail: tail.slice(-12), tailAll: tailAll.slice(-12) };
 }
 
 (async () => {

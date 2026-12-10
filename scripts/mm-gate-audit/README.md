@@ -70,6 +70,8 @@ node block-features.cjs <audit.jsonl.gz> data/tick-cache/backtest/<scopeKey> <�
 | `42-block-fire-tick.js` `[类型id,…]` | 按「信号时刻最后一笔非尘 tick」（≈ 触发评估的那笔）是卖单 / 多大的买单 拆结局 |
 | `43-block-pull-attribution.js` | 做市币：小额买单占比、近 3 块的急拉块是哪类块推的、各自结局 |
 | `44-block-fire-tick-detail.js` | 末块有卖出那组逐票的最后几块 + 截止前尾部 tick |
+| `45-block-fastpull-and-selltick.js` | 做市币：「近 3 块里有单块急拉 ≥X%」与「卖单触发」两条线的阈值细看、路径确认、与候选 C / B 的重叠 |
+| `46-block-fastpull-composition.js` | 做市币急拉回合：急拉块的买单构成（有没有只靠小额买单拉起来的）与买点相对急拉块的位置 |
 | `50-ab-tokens-diff.cjs` `<对照输出> <实验输出> [窗口名,…]` | 两个实验的逐票对拍（输入 = `scripts/tmp-noconv-tokens.cjs` 的输出） |
 
 ## 口径与坑
