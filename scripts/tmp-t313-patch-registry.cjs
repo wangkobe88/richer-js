@@ -101,6 +101,21 @@ const VARIANTS = {
       + 'AND tradedBlkCount >= 8 AND tradedBlkCount <= 70 AND minMaxBlockSpan >= 8',
     activateArms: ['mm_heavy_sell_pressure', 'mm_notorious_holder', 'mm_giant_buy_block'],
   },
+  // A2G80F20_SP110_B70_NOT10_BD：同触发判据，在 not10（卖压偏重 / 臭名昭著钱包重仓）之上只多激活一条
+  // 「大单钱包已开始出货」臂 mm_big_buyer_dumping（T313 续十 FP74：单笔买入>=1.5B 的钱包在那笔之后又卖出>=2笔
+  //   且最近一笔卖出距今<=10s；2026-12-10 用户裁定「1.5 B 吧，卖 2 笔问题不大，也可以考虑再加个限制，距离最后一次
+  //   砸盘不能太近，尽可能避免误伤」）。单变量对拍臂：对照 = not10（同包同判据，只差这一条臂）。
+  //   ⚠工作树须含 FP74：下方有硬断言，旧代码上拒跑。
+  a2g80f20_sp110_b70_not10_bd: {
+    condition: 'tokenAgeSec >= 3 AND actTotalBnb >= 2.5 '
+      + 'AND tradesPerSecSinceLaunch >= 1.5 AND blockGapLe1Pct16 >= 80 '
+      + 'AND bundle2WalletBnbSharePct >= 60 '
+      + 'AND firstBlockBuySupplyPct < 20 '
+      + 'AND launchBundleClusterSharePct <= 40 '
+      + 'AND currentVsLaunchPct >= 80 AND currentVsLaunchPct <= 600 '
+      + 'AND tradedBlkCount >= 8 AND tradedBlkCount <= 70 AND minMaxBlockSpan >= 8',
+    activateArms: ['mm_heavy_sell_pressure', 'mm_notorious_holder', 'mm_big_buyer_dumping'],
+  },
   // B3：B1 再加集中度 top1/top2（候选，未跑；用户点名才用）
   b3: 'tokenAgeSec >= 3 AND actTotalBnb >= 2.5 '
     + 'AND tradesPerSecSinceLaunch >= 1.5 AND blockGapLe1Pct16 >= 85 '

@@ -188,6 +188,7 @@ const FACTOR_GATE_CATEGORY_BY_ID = {
   mm_notorious_holder: 'famous',
   recent_buy_surge: 'liquidity',
   mm_giant_buy_block: 'organized',
+  mm_big_buyer_dumping: 'dumping',
   stall_restart: 'pathway',
   // TPA 持仓因子门行（独立门段 FP 之后：钱包画像版「像样的买家和主力」；2026-11-29）
   tpa_position: 'participation',

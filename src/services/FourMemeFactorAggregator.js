@@ -2255,6 +2255,22 @@ class FourMemeFactorAggregator extends EventEmitter {
         if (arr.length > BUNDLE_PUMP_CLUSTER_TS_KEEP) arr.shift(); // 最老的簇时间移出（它参与过的相邻间距已锁存进 min）
     }
 
+    /** T313 续十 大单钱包出货两键读点：单笔最大买入之后又卖出 ≥2 笔（最近两笔卖出都排在那笔大买之后）
+     *  的钱包里，取单笔买入额最大的那个。零命中 = { 0, null }。now = buildFactorMap 入参（禁 Date.now）。 */
+    _dumpingBuyerFactors(state, now) {
+        let best = null;
+        for (const r of state._walletDump.values()) {
+            if (!(r.mb > 0) || !r.s1 || !r.s2) continue;
+            if (!(r.s1.seq > r.ms && r.s2.seq > r.ms)) continue;
+            if (!best || r.mb > best.mb) best = r;
+        }
+        if (!best) return { dumpingBuyerMaxBuyBnb: 0, dumpingBuyerLastSellSec: null };
+        return {
+            dumpingBuyerMaxBuyBnb: parseFloat(best.mb.toFixed(4)),
+            dumpingBuyerLastSellSec: parseFloat(Math.max(0, (now - best.s1.ts) / 1000).toFixed(1)),
+        };
+    }
+
     _applyWalletAggregation(state, tick, vars) {
         const walletAddr = tick.sender_address || tick.trader_address || null;
         const { isBuy, bnbAmount, tokenAmount, blockNumber } = vars;
@@ -2429,6 +2445,30 @@ class FourMemeFactorAggregator extends EventEmitter {
             } else {
                 state._sellerAddresses.add(addr);
                 state._sellerVolume.set(addr, (state._sellerVolume.get(addr) || 0) + bnbAmount);
+            }
+        }
+
+        // ── T313 续十 大单钱包出货两键原料（直推 / defer 唯一汇合点：钱包段每 tick 恰一次）──
+        //    2026-12-10 用户看 AI / SAFUPILL：「单个钱包买太多了，而且在持续卖出」。per 钱包只留四样：
+        //    mb=单笔最大买入额、ms=那一笔的链上序键、s1/s2=最近两笔卖出（[seq, ts]，按链上序键取最近）。
+        //    判据「单笔大买之后又卖了 ≥2 笔」= 最近两笔卖出都排在那笔大买之后（s.seq > ms）——
+        //    链上序键 (block_number, log_index) 定序，defer 乱序回推结果不变；大买之前卖的、以及
+        //    后来又出现更大单笔买入之前的卖出都不算（锚随新的最大单笔走）。线值（≥1.5B / 最近一笔
+        //    卖出距今 ≤10s）在因子门臂 mm_big_buyer_dumping，这里只出原料。
+        //    ⚠锚必须是「最大单笔买入」，不是首笔大买家 latch（_firstBigBuyer）——SAFUPILL 同块两笔
+        //    大买单（链上序在前的 1.97B 没卖、在后的 4.00B 在卖），latch 锁在前者会把后者漏掉。
+        if (walletAddr && bnbAmount > 0) {
+            const _seq = blockNumber !== null
+                ? blockNumber * 1e7 + (tick.log_index != null ? Number(tick.log_index) : 0)
+                : (state._dumpArrivalSeq = (state._dumpArrivalSeq || 0) + 1);
+            let _r = state._walletDump.get(walletAddr);
+            if (!_r) { _r = { mb: 0, ms: -Infinity, s1: null, s2: null }; state._walletDump.set(walletAddr, _r); }
+            if (isBuy) {
+                if (bnbAmount > _r.mb) { _r.mb = bnbAmount; _r.ms = _seq; }
+            } else {
+                const _s = { seq: _seq, ts: tick.timestamp };
+                if (!_r.s1 || _seq > _r.s1.seq) { _r.s2 = _r.s1; _r.s1 = _s; }
+                else if (!_r.s2 || _seq > _r.s2.seq) { _r.s2 = _s; }
             }
         }
 
@@ -3502,6 +3542,9 @@ class FourMemeFactorAggregator extends EventEmitter {
             _gmgnBuyerProfiled: 0,        // GMGN 画像率分子：买家中有库内画像的钱包数
             _buyerVolume: new Map(),      // addr → 累计买入 BNB（bigHolder W 门槛）
             _sellerVolume: new Map(),     // addr → 累计卖出 BNB
+            _walletDump: new Map(),       // addr → { mb, ms, s1, s2 }（T313 续十 大单钱包出货两键原料：单笔最大买入额 /
+                                          //   那一笔的链上序键 / 最近两笔卖出 [seq, ts]；写点同 K 组钱包段）
+            _dumpArrivalSeq: 0,           // 上面链上序键的无块号回退（到达序计数）
 
             _secCurrent: null,          // 当前墙钟秒收盘（未闭合）
             _secCloses: [],             // 已闭合秒收盘（secRsiMaxBars 环形）
@@ -7110,6 +7153,12 @@ class FourMemeFactorAggregator extends EventEmitter {
             // 0=尚无买入（有证据零值；裸比较恒不命中）。尘 tick 不喂故不计（实时/回放尘门两端同口径）
             maxBlockBuyBnb: state._maxBlockBuyBnb > 0
                 ? parseFloat(state._maxBlockBuyBnb.toFixed(4)) : 0,
+            // T313 续十 大单钱包出货两键（原料与口径见 _applyWalletAggregation 写点）：
+            //   「单笔最大买入之后又卖出 ≥2 笔」的钱包里取单笔买入额最大的那个——
+            //   dumpingBuyerMaxBuyBnb = 它的单笔最大买入额（0=无此类钱包=有证据零值，裸比较恒不命中）；
+            //   dumpingBuyerLastSellSec = 它最近一笔卖出距评估时刻的秒数（null=无此类钱包）。
+            //   线值不在键里：因子门臂 mm_big_buyer_dumping（≥1.5B ∧ 距今 ≤10s）。
+            ...this._dumpingBuyerFactors(state, now),
 
             // （首窗累计 earlyTrades* 10 键已随 T71 2026-10-26 删除——冻结窗族整族退役，
             //  净买/路由消费键换 tradesNetBuyRatio/tradesRouterPct 全史实时对；legacy

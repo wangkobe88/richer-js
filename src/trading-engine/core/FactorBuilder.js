@@ -151,6 +151,10 @@ function buildFactorValuesForTimeSeries(factorResults) {
     fallLegDepthPctFlexAfterEntry: factorResults.fallLegDepthPctFlexAfterEntry ?? null,
     // T313 续七 全史单区块买入额最大值（BNB）：巨大购买块臂 mm_giant_buy_block 的判据源，信号复盘须落库
     maxBlockBuyBnb: factorResults.maxBlockBuyBnb ?? null,
+    // T313 续十 大单钱包出货两键：单笔最大买入之后又卖出 >=2 笔的钱包（取单笔买入额最大者）的单笔买入额
+    // 与最近一笔卖出距评估时刻的秒数——因子门臂 mm_big_buyer_dumping 的判据源，信号复盘须落库
+    dumpingBuyerMaxBuyBnb: factorResults.dumpingBuyerMaxBuyBnb ?? null,
+    dumpingBuyerLastSellSec: factorResults.dumpingBuyerLastSellSec ?? null,
     // T269 直线砸盘（2026-11-30）：下跌腿内任意 3 秒窗口最大跌幅——卖出过滤门第六门豁免判据源；信号复盘须落库
     fallLegMaxDrop3sPct: factorResults.fallLegMaxDrop3sPct ?? null,
     // T245 上涨趋势认知密度三键（2026-11-28 计划）：10s 窗钱包密度——「密度超高」
