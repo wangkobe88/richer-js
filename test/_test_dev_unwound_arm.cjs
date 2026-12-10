@@ -233,7 +233,7 @@ console.log('D. 臂判据真值表 armDevUnwound');
     const arm = FP.armDevUnwound;
     check('D1 常量 7.5 / 留存上界 50 / 尘埃 1；FP 版本 FP69；注册表版本 PT138（本臂落地时 PT137）', () => {
         assert.strictEqual(FP.DEV_UNWOUND_MIN_SELFBUY_PCT, 7.5); assert.strictEqual(FP.DEV_UNWOUND_RETAIN_HIGH_PCT, 50); assert.strictEqual(FP.DEV_UNWOUND_RETAIN_DUST_PCT, 1);
-        assert.strictEqual(FP.FACTOR_PREBUY_VERSION, 'FP75'); assert.strictEqual(PTR.POINT_TYPE_VERSION, 'PT145');
+        assert.strictEqual(FP.FACTOR_PREBUY_VERSION, 'FP76'); assert.strictEqual(PTR.POINT_TYPE_VERSION, 'PT146');
     });
     check('D2 ★U 型真值表：留存 ≥50%（还没走）拦 / 中间（卖一部分仍留一部分）放 / 尘埃（≤1% 全卖光）拦', () => {
         // 留存比 = devHold/devSelfBuy；尘埃线 = devHoldSupplyPct ≤ 1%（总量）
@@ -287,7 +287,7 @@ console.log('E. 激活范围与门层');
     check('E4 cheatOnly 不激活（显式激活臂不进常规臂链）', () => assert.deepStrictEqual([...triple(r2, 'dev_unwound')], [true, false, false]));
     check('E5 ★门行末位=dev_unwound（launch_bundle_dom 之后）；链序：两臂同命中 → 领拒因 launch_bundle_dom', () => {
         const ids = r1.gates.map((g) => g.id);
-        assert.strictEqual(ids[ids.length - 1], 'prior_buyers_gone'); /* FP75 起末位让给前期买家已跑光臂 */ assert.strictEqual(ids[ids.length - 2], 'mm_big_buyer_dumping'); assert.strictEqual(ids[ids.length - 3], 'mm_giant_buy_block'); assert.strictEqual(ids[ids.length - 4], 'recent_buy_surge'); assert.strictEqual(ids[ids.length - 5], 'mm_notorious_holder'); assert.strictEqual(ids[ids.length - 6], 'mm_heavy_sell_pressure'); assert.strictEqual(ids[ids.length - 7], 'dev_unwound'); assert.strictEqual(ids[ids.length - 8], 'launch_bundle_dom');
+        assert.strictEqual(ids[ids.length - 1], 'mm_pure_pair_share'); /* FP76 起末位=同块成对买入占比臂；FP75 起末位让给前期买家已跑光臂 */ assert.strictEqual(ids[ids.length - 2], 'prior_buyers_gone'); assert.strictEqual(ids[ids.length - 3], 'mm_big_buyer_dumping'); assert.strictEqual(ids[ids.length - 4], 'mm_giant_buy_block'); assert.strictEqual(ids[ids.length - 5], 'recent_buy_surge'); assert.strictEqual(ids[ids.length - 6], 'mm_notorious_holder'); assert.strictEqual(ids[ids.length - 7], 'mm_heavy_sell_pressure'); assert.strictEqual(ids[ids.length - 8], 'dev_unwound'); assert.strictEqual(ids[ids.length - 9], 'launch_bundle_dom');
         const both = FP.evaluateFactorPreBuy({ ...clean(), buyDerived: { launchSquad: { domPct: 40, waveWallets: 1 } } }, { armAllow: ['dev_unwound', 'launch_bundle_dom'], trendFactors: HIT });
         assert.strictEqual(both.reason, 'launch_bundle_dom', '领拒因=链序在前的臂');
         assert.deepStrictEqual([...triple(both, 'dev_unwound')], [true, true, true], '因子门内命中臂全部计入拦截集（reason 取链序首臂）');
@@ -415,8 +415,8 @@ console.log('G. 接线源码锁');
     });
     check('G3 因子门：臂读 fire 因子表（trendFactors）/ 接线 onlyHits 与 buildFactorGates / 门行 / 导出', () => {
         assert.ok(fp.includes('const devUnwound = armDevUnwound(opts.trendFactors || null);'));
-        assert.ok(fp.includes('...dustPaddedCrowdCode, ...launchBundleDomCode, ...devUnwoundCode, ...mmHeavySellPressureCode, ...mmNotoriousHolderCode, ...recentBuySurgeCode, ...mmGiantBuyBlockCode, ...mmBigBuyerDumpingCode, ...priorBuyersGoneCode];'));
-        assert.ok(fp.includes('launchBundleDom, devUnwound, mmHeavySellPressure, mmNotoriousHolder, recentBuySurge, mmGiantBuyBlock, mmBigBuyerDumping, priorBuyersGone, holderTrendLoss, bundleExtreme,'));
+        assert.ok(fp.includes('...dustPaddedCrowdCode, ...launchBundleDomCode, ...devUnwoundCode, ...mmHeavySellPressureCode, ...mmNotoriousHolderCode, ...recentBuySurgeCode, ...mmGiantBuyBlockCode, ...mmBigBuyerDumpingCode, ...priorBuyersGoneCode, ...mmPurePairShareCode];'));
+        assert.ok(fp.includes('launchBundleDom, devUnwound, mmHeavySellPressure, mmNotoriousHolder, recentBuySurge, mmGiantBuyBlock, mmBigBuyerDumping, priorBuyersGone, mmPurePairShare, holderTrendLoss, bundleExtreme,'));
         assert.ok(fp.includes("dev_unwound: 'participation'") && fp.includes("dev_unwound: ['dev_unwound']"));
         assert.ok(fp.includes("id: 'dev_unwound', label: '参与结构·dev 自买未清仓',"));
         assert.ok(fp.includes('DEV_UNWOUND_MIN_SELFBUY_PCT, DEV_UNWOUND_RETAIN_HIGH_PCT, DEV_UNWOUND_RETAIN_DUST_PCT, armDevUnwound,'));

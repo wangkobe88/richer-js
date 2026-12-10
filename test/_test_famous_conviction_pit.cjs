@@ -316,7 +316,7 @@ console.log('C. point-type-router 类型 famous_conviction_pit（PT143 起注册
   check('D6 版本注记：版本行写明 PT143=信念坑类型关闭；条目注释写明用户裁定原话', () => {
     const src = require('fs').readFileSync(path.join(ROOT, 'src/market-analysis/point-type-router.js'), 'utf8');
     // PT144 起版本行以「做市两版并存」开头——本类型的关闭注记（PT143=…）仍在版本行里（历史段）
-    assert.ok(/const POINT_TYPE_VERSION = 'PT145';/.test(src), '版本行已推进到 PT144');
+    assert.ok(/const POINT_TYPE_VERSION = 'PT146';/.test(src), '版本行已推进到 PT146');
     assert.ok(/PT143=T313 续十三 续二 信念坑（famous_conviction_pit）类型关闭：active:false/.test(src), '版本行仍写明 PT143=信念坑类型关闭');
     const blk = src.slice(src.indexOf("id: 'famous_conviction_pit'"), src.indexOf("id: 'famous_participation_pit'"));
     assert.ok(/那就关闭这一臂吧/.test(blk));

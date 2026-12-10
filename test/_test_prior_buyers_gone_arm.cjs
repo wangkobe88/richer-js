@@ -59,13 +59,13 @@ const snapOf = (c, extra) => buildBuyPointSnapshot(mkRows(c), META_OF(c), { capp
 
 console.log(`A. 纯函数真值表 armPriorBuyersGone / priorBuyersStats（版本 ${FP.FACTOR_PREBUY_VERSION}）`);
 check('A1 版本 FP75 + 常量（0.03 / 5 / 25 / 3 / 0.001）+ 注册三件（显式激活臂集末位、门码、类别=参与结构）', () => {
-  assert.strictEqual(FP.FACTOR_PREBUY_VERSION, 'FP75');
-  assert.strictEqual(PTR.POINT_TYPE_VERSION, 'PT145');
+  assert.strictEqual(FP.FACTOR_PREBUY_VERSION, 'FP76');
+  assert.strictEqual(PTR.POINT_TYPE_VERSION, 'PT146');
   assert.deepStrictEqual([FP.PRIOR_BUYERS_GONE_DECENT_BNB, FP.PRIOR_BUYERS_GONE_MIN_WALLETS, FP.PRIOR_BUYERS_GONE_MAX_HOLD_PCT, FP.PRIOR_BUYERS_GONE_TRIGGER_SKIP_SEC, FP.PRIOR_BUYERS_GONE_DUST_BNB], [0.03, 5, 25, 3, 0.001]);
   assert.ok(FP.ACTIVATION_ONLY_ARM_CODES.has(ARM));
   assert.deepStrictEqual(FP.GATE_ARM_CODES[ARM], [ARM]);
   assert.strictEqual(FP.factorGateCategory(ARM), 'participation');
-  assert.strictEqual([...FP.ACTIVATION_ONLY_ARM_CODES].slice(-1)[0], ARM, '显式激活臂集末位');
+  assert.strictEqual([...FP.ACTIVATION_ONLY_ARM_CODES].slice(-2)[0], ARM, '显式激活臂集次末位（FP76 起末位=mm_pure_pair_share）');
 });
 /** n 个钱包各买 bnb 再（卖光 / 留下）+ 第 90 秒一句锚 tick（W9，在触发窗内不计） */
 const frame = (n, held, bnb = 0.06) => Array.from({ length: n }, (_, i) => [tk(10 + i, 'BUY', bnb, W(100 + i))].concat(i < held ? [] : [tk(60 + i, 'SELL', bnb, W(100 + i))])).flat()
@@ -292,8 +292,9 @@ check('C7 ★激活面（policy 里列了本臂的类型）恰为 famous 冷寂�
 check('C8 版本注记：注册表 / 因子门源码的版本行都写明本臂（臂码 + T313 续十三）；两个类型条目里激活清单各恰 1 次', () => {
   const rsrc = fs.readFileSync(path.join(ROOT, 'src/market-analysis/point-type-router.js'), 'utf8');
   const fsrc = fs.readFileSync(path.join(ROOT, 'src/market-analysis/factor-pre-buy-check.js'), 'utf8');
-  assert.ok(/const POINT_TYPE_VERSION = 'PT145';.*T313 续十三.*prior_buyers_gone/.test(rsrc));
-  assert.ok(/const FACTOR_PREBUY_VERSION = 'FP75';.*T313 续十三.*prior_buyers_gone/.test(fsrc));
+  // 版本行会随新臂 / 新类型继续前移：只要求「版本行里写明 PT145=T313 续十四（做市两版并存）、PT143=T313 续十三 续二 与 prior_buyers_gone」
+  assert.ok(/const POINT_TYPE_VERSION = 'PT(145|146)';.*T313 续十四.*T313 续十三 续二.*prior_buyers_gone/.test(rsrc), '注册表版本行');
+  assert.ok(/const FACTOR_PREBUY_VERSION = 'FP(75|76)';.*T313 续十三.*prior_buyers_gone/.test(fsrc), '因子门版本行');
   const cold = rsrc.slice(rsrc.indexOf("id: 'famous_holder_cold_pit'"), rsrc.indexOf("id: 'strongbacker_solo_dance'"));
   const conv = rsrc.slice(rsrc.indexOf("id: 'famous_conviction_pit'"), rsrc.indexOf("id: 'famous_participation_pit'"));
   for (const [seg, name] of [[cold, '冷寂坑'], [conv, '信念坑']]) {
@@ -306,8 +307,9 @@ console.log('D. 门行展示 / 镜像 / 接线源码锁');
 check('D1 门行末位=prior_buyers_gone；label=参与结构·前期买家已跑光；读数带像样买家 / 仍持有 / 占比；判据线含 >=0.03B / >=5个 / <25% / 之前 3 秒；缺证据时读数如实「—（原因）」', () => {
   const r = FP.evaluateFactorPreBuy(AMAO_SNAP, { armAllow: [ARM] });
   const ids = r.gates.map((g) => g.id);
-  assert.strictEqual(ids[ids.length - 1], ARM);
-  assert.strictEqual(ids[ids.length - 2], PREV);
+  assert.strictEqual(ids[ids.length - 1], 'mm_pure_pair_share'); /* FP76 起末位=同块成对买入占比臂 */
+  assert.strictEqual(ids[ids.length - 2], ARM);
+  assert.strictEqual(ids[ids.length - 3], PREV);
   const row = r.gates.find((g) => g.id === ARM);
   assert.strictEqual(row.label, '参与结构·前期买家已跑光');
   assert.ok(row.value.includes('买点前像样买家44个 仍持有7个（15.9%'), row.value);
@@ -344,11 +346,11 @@ check('D4 接线源码锁：恒算读的是门层快照（armPriorBuyersGone(sna
   assert.ok(fsrc.includes('const priorBuyersGone = armPriorBuyersGone(snapshot);'), '读门层快照');
   assert.ok(!/armPriorBuyersGone\(opts\.trendFactors/.test(fsrc), '不读 fire 因子表');
   assert.ok(fsrc.includes("const priorBuyersGoneCode = priorBuyersGone.hit ? ['prior_buyers_gone'] : [];"));
-  assert.ok(fsrc.includes('...mmBigBuyerDumpingCode, ...priorBuyersGoneCode];'), 'onlyHits 接线');
-  assert.ok(fsrc.includes('mmBigBuyerDumping, priorBuyersGone, holderTrendLoss'), 'buildFactorGates 接线');
+  assert.ok(fsrc.includes('...mmBigBuyerDumpingCode, ...priorBuyersGoneCode, ...mmPurePairShareCode];'), 'onlyHits 接线');
+  assert.ok(fsrc.includes('mmBigBuyerDumping, priorBuyersGone, mmPurePairShare, holderTrendLoss'), 'buildFactorGates 接线');
   assert.ok(fsrc.includes("id: 'prior_buyers_gone', label: '参与结构·前期买家已跑光'"));
   assert.ok(fsrc.includes("prior_buyers_gone: 'participation'") && fsrc.includes("prior_buyers_gone: ['prior_buyers_gone']"));
-  assert.ok(fsrc.includes("'mm_big_buyer_dumping', 'prior_buyers_gone']);"), '显式激活臂集末位');
+  assert.ok(fsrc.includes("'mm_big_buyer_dumping', 'prior_buyers_gone', 'mm_pure_pair_share']);"), '显式激活臂集：本臂之后只有 mm_pure_pair_share');
   // 判据三值（0.03 / 5 / 25 / 3）在门行 line 文案里用的是常量插值（改线只改常量）
   assert.ok(fsrc.includes('累计买入>=${PRIOR_BUYERS_GONE_DECENT_BNB}B 的钱包>=${PRIOR_BUYERS_GONE_MIN_WALLETS}个'));
   assert.ok(fsrc.includes('的占比<${PRIOR_BUYERS_GONE_MAX_HOLD_PCT}%'));
