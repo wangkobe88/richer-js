@@ -18,7 +18,7 @@ fail() { note "FAIL $*"; echo "T313X16_DONE $TAG rc=1" >> "$SUM"; exit 1; }
 
 note "━━ 闸门① HEAD == $SHA；已跟踪文件干净"
 [ -z "$(git status --short | grep -v '^??')" ] || fail "工作树有已跟踪文件改动：$(git status --short | grep -v '^??' | head -5)"
-[ "$(git rev-parse --short HEAD)" = "$SHA" ] || fail "HEAD $(git rev-parse --short HEAD) ≠ $SHA"
+[ "$(git rev-parse HEAD | cut -c1-${#SHA})" = "$SHA" ] || fail "HEAD $(git rev-parse HEAD) ≠ $SHA"（按前缀比：git --short 的位数随仓库对象而变）
 note "━━ 闸门② 树内买入尘线在场 + 尘门单测全绿"
 for f in src/collectors/fourmeme-ankr-ws-collector.js src/collectors/flap-ankr-ws-collector.js src/collectors/gang-ankr-ws-collector.js; do
   [ "$(grep -c '_isSmallBuy(decoded)) return null;' "$f")" = "2" ] || fail "$f 的买入尘线判式不是两处"
