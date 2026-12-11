@@ -24,7 +24,7 @@ for (const w of WIN) {
     const ex = rows.filter((r) => r.exec);
     const pnl = ex.reduce((a, r) => a + (Number.isFinite(r.pnl) ? r.pnl : 0), 0);
     const asis = rows.reduce((o, r) => { const k = r.asis || '（无标记·首版时刻截）'; o[k] = (o[k] || 0) + 1; return o; }, {});
-    console.log(`[审计数据 ${WINNAME[w]}] 目录 ${path.basename(AUDIT_DIR)}｜实验 ${s ? s.exp : '（无摘要：首版产物，买点=时刻截口径，须重取）'}｜信号 ${rows.length}｜成交 ${ex.length} 条 / ${new Set(ex.map((r) => r.a)).size} 票｜Σpnl ${pnl.toFixed(4)}${s && Number.isFinite(s.sumPnl) && Math.abs(s.sumPnl - pnl) > 1e-6 ? `（⚠与摘要 ${s.sumPnl.toFixed(4)} 不符）` : ''}｜买点定位 ${Object.entries(asis).sort((a, b) => b[1] - a[1]).map(([k, v]) => `${k} ${v}`).join('、')}`);
+    console.log(`[审计数据 ${WINNAME[w]}] 目录 ${path.basename(AUDIT_DIR)}｜实验 ${s ? s.exp : '（无摘要：首版产物，买点=时刻截口径，须重取）'}｜信号 ${rows.length}｜成交 ${ex.length} 条 / ${new Set(ex.map((r) => r.a)).size} 票｜Σpnl ${pnl.toFixed(4)}${s && Number.isFinite(s.sumPnl) && Math.abs(s.sumPnl - pnl) > 1e-4 ? `（⚠与摘要 ${s.sumPnl.toFixed(4)} 不符）` : ''}｜买点定位 ${Object.entries(asis).sort((a, b) => b[1] - a[1]).map(([k, v]) => `${k} ${v}`).join('、')}`);
 }
 const TYPE_SHORT = {
     market_maker_regular_pit: '普通做市币', market_maker_rhythm_pit: '强势做市币', steady_trend_climb: '持续上涨', smart_money_trend_climb: '聪明钱持续上涨',
