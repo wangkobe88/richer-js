@@ -101,6 +101,7 @@
 | `73-other-types.js` `[--scan-min-support 15] [--scan-min-lift 1.8]` | 现行基线上「其它买入 point Type」（做市币与持续上涨家族之外）的现状：A 各类型回合读数 / B 首笔离场腿分布与离场后 5 分钟（读 `path-other-*.jsonl.gz` = 71 号脚本按这些首买类型取的产物）/ C 未火低活被活跃度门拦下的那部分 / D normal 丢弃桶里大涨票的单因子区间扫描（票级 + 信号级 + 追进去的事后走势粗估）（T313 续二十四） |
 | `tmp-x26-trades-dump.cjs` `<实验id…> <输出 jsonl.gz>`（182 跑，只读；`RJ_ROOT` 指向工作树） | 若干实验的成功成交行（买 + 卖）与全部 SELL 信号行（腿位置 id / 卖出点位类型 / 浮盈 / 持有秒）——给「新增买入是怎么离场的」配腿：卖出成交行的 `signal_id` → 卖信号行的腿 |
 | `75-unfired-afpass-ab.js`（`MM_AUDIT_DIR=<对照目录> MM_AUDIT_DIR_FB=<实验目录>`；段 `id,fun,lost,new,same,inv,exit`） | T313 续二十六「未火低活放开活跃度门」对拍拆解：身份与总览 / 未火低活信号漏斗 / 对照臂被活跃度门拒的信号在实验臂的下场 / 新增成交逐条与按活跃度门原始判档分组 / 两臂都买的票 / 不变式（与未火无关的票逐位相同）/ 离场归因（票内 FIFO 配卖腿，读两个目录下 `tmp-x26-trades-dump.cjs` 的产物 `trades-*.jsonl.gz`） |
+| `77-unfired-selltick.js`（`MM_AUDIT_DIR=<现行基线目录> MM_AUDIT_DIR_FB=<只直通实验目录> [MM_AUDIT_DIR_FB2=<直通 + 卖单臂实验目录>]`；段 `split,scan,three`） | T313 续二十六 续：活跃度门直通多召回的未火首买按「买点那一笔是买入 / 卖出」拆（判据 `anchorTickIsBuy`，与 fire tick 方向对账）/ 买入触发内部再做单键扫描并给置换零分布（通过数不高于零分布中位=没有第二条）/ 三方总览（现行 / 只直通 / 直通 + 卖单臂）与自证、不变式 |
 
 ## 按区块取原料（「区块维度的拉盘速度」分析）
 
