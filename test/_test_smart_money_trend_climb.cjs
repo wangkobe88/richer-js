@@ -81,7 +81,7 @@ console.log('A. 注册表形状');
         assert.ok(neo, '注册表缺 smart_money_trend_climb');
         assert.strictEqual(neo.active, true);
         assert.strictEqual(neo.label, '聪明钱已买入-趋势成形-中低速持续拉盘-低位域入场-持续上涨币');
-        assert.strictEqual(R.POINT_TYPE_VERSION, 'PT146');
+        assert.strictEqual(R.POINT_TYPE_VERSION, 'PT147');
         assert.strictEqual(ids[ids.length - 1], 'normal', 'normal 仍末位');
     });
     check('A2 ★排位：疑似弱庄币之后、steady 之前（恰好夹在两者中间）', () => {

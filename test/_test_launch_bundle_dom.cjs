@@ -106,19 +106,19 @@ console.log('C. 激活范围 + 门行');
 console.log('D. 版本 / 源码口径 / 镜像');
 {
     const src = fs.readFileSync(path.join(ROOT, 'src', 'market-analysis', 'factor-pre-buy-check.js'), 'utf8');
-    check('D1 FP 版本（T304 起钉 FP67；本臂落地时 FP66）', () => assert.strictEqual(FP.FACTOR_PREBUY_VERSION, 'FP76'));
+    check('D1 FP 版本（T304 起钉 FP67；本臂落地时 FP66）', () => assert.strictEqual(FP.FACTOR_PREBUY_VERSION, 'FP77'));
     check('D2 源码口径：臂函数 + 接线 + 注册', () => {
         assert.ok(src.includes('const LAUNCH_BUNDLE_DOM_MIN_PCT = 30;'));
         assert.ok(src.includes('function armLaunchBundleDom(snapshot)'));
-        assert.ok(src.includes('...dustPaddedCrowdCode, ...launchBundleDomCode, ...devUnwoundCode, ...mmHeavySellPressureCode, ...mmNotoriousHolderCode, ...recentBuySurgeCode, ...mmGiantBuyBlockCode, ...mmBigBuyerDumpingCode, ...priorBuyersGoneCode, ...mmPurePairShareCode];'));
-        assert.ok(src.includes('dustPaddedCrowd, launchBundleDom, devUnwound, mmHeavySellPressure, mmNotoriousHolder, recentBuySurge, mmGiantBuyBlock, mmBigBuyerDumping, priorBuyersGone, mmPurePairShare, holderTrendLoss, bundleExtreme,'));
+        assert.ok(src.includes('...dustPaddedCrowdCode, ...launchBundleDomCode, ...devUnwoundCode, ...mmHeavySellPressureCode, ...mmNotoriousHolderCode, ...recentBuySurgeCode, ...mmGiantBuyBlockCode, ...mmBigBuyerDumpingCode, ...priorBuyersGoneCode, ...mmPurePairShareCode, ...mmFastBlockPullCode, ...mmPulseLegCode];'));
+        assert.ok(src.includes('dustPaddedCrowd, launchBundleDom, devUnwound, mmHeavySellPressure, mmNotoriousHolder, recentBuySurge, mmGiantBuyBlock, mmBigBuyerDumping, priorBuyersGone, mmPurePairShare, mmFastBlockPull, mmPulseLeg, holderTrendLoss, bundleExtreme,'));
         assert.ok(src.includes("launch_bundle_dom: ['launch_bundle_dom']"));
         assert.ok(src.includes("launch_bundle_dom: 'organized'"));
     });
     const srcRouter = fs.readFileSync(path.join(ROOT, 'src', 'market-analysis', 'point-type-router.js'), 'utf8');
     check('D3 注册表版本（T305 起钉 PT138〔T304 PT137〕；本臂落地时 PT116）+ 臂码各恰出现 2 次（steady + 弱庄）',
         () => {
-            assert.strictEqual(require(path.join(ROOT, 'src', 'market-analysis', 'point-type-router.js')).POINT_TYPE_VERSION, 'PT146');
+            assert.strictEqual(require(path.join(ROOT, 'src', 'market-analysis', 'point-type-router.js')).POINT_TYPE_VERSION, 'PT147');
             assert.strictEqual((srcRouter.match(/'launch_bundle_dom'/g) || []).length, 2);
         });
     const srcWeb = fs.readFileSync(path.join(ROOT, 'src', 'web', 'static', 'js', 'experiment_signals.js'), 'utf8');
