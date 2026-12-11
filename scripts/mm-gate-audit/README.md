@@ -93,6 +93,8 @@ node block-features.cjs <audit.jsonl.gz> data/tick-cache/backtest/<scopeKey> <�
 | `45-block-fastpull-and-selltick.js` | 做市币：「近 3 块里有单块急拉 ≥X%」与「卖单触发」两条线的阈值细看、路径确认、与候选 C / B 的重叠 |
 | `46-block-fastpull-composition.js` | 做市币急拉回合：急拉块的买单构成（有没有只靠小额买单拉起来的）与买点相对急拉块的位置 |
 | `50-ab-tokens-diff.cjs` `<对照输出> <实验输出> [窗口名,…]` | 两个实验的逐票对拍（输入 = `scripts/tmp-noconv-tokens.cjs` 的输出） |
+| `51-ab-decompose.js` `<对照文件> <实验文件> [窗口名,…]` | 两实验逐票对拍的差额拆解：Δ = ①只在对照的票（实验臂没再买）②只在实验的票（新增买入）③两臂都买但有变化（变好 / 变差 / 首买时刻或类型变了） |
+| `52-ab-identical.js` <甲输出> <乙输出> [窗口名,…] | 两个实验「逐票逐位相同」核对（票集合 / 每票盈亏 / 首买时刻与类型）；退出码 1=有差异并逐票列出。典型用途=落地提交 vs 已验证的对拍提交（修实时侧缺陷后回测结果必须不变） |
 
 ## 口径与坑
 
