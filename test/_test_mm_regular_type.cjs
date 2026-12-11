@@ -129,7 +129,7 @@ const decideReal = (typeId, tf, snap) => {
 console.log(`A. 注册表条目（版本 ${R.POINT_TYPE_VERSION}）`);
 check('A1 旧类型「强势做市币」：id 不变、active:false、label 改名、判据与 policy 一字不动', () => {
     assert.ok(OLD, '旧类型缺失');
-    assert.strictEqual(R.POINT_TYPE_VERSION, 'PT147');
+    assert.strictEqual(R.POINT_TYPE_VERSION, 'PT148');
     assert.strictEqual(OLD.active, false);
     assert.strictEqual(OLD.label, OLD_LABEL);
     assert.strictEqual(OLD.condition, OLD_COND);
@@ -399,7 +399,7 @@ check('E1 ★缺省：同时满足两版判据 → 归普通做市币（强势�
     const r = R.classifyPointType(BOTH);
     assert.strictEqual(r.type, NEW_ID);
     assert.deepStrictEqual(r.policy, NEW_POLICY);
-    assert.strictEqual(r.version, 'PT147');
+    assert.strictEqual(r.version, 'PT148');
     assert.strictEqual(r.label, NEW_LABEL);
     assert.deepStrictEqual(Object.keys(r.snapshot).sort(), ['actTotalBnb', 'blockGapLe1Pct16', 'bundle2WalletBnbSharePct', 'currentVsLaunchPct', 'firstBlockBuySupplyPct',
         'launchBundleClusterSharePct', 'minMaxBlockSpan', 'tokenAgeSec', 'tradedBlkCount', 'tradesPerSecSinceLaunch'].sort());

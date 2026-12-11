@@ -233,7 +233,7 @@ console.log('D. 臂判据真值表 armDevUnwound');
     const arm = FP.armDevUnwound;
     check('D1 常量 7.5 / 留存上界 50 / 尘埃 1；FP 版本 FP69；注册表版本 PT138（本臂落地时 PT137）', () => {
         assert.strictEqual(FP.DEV_UNWOUND_MIN_SELFBUY_PCT, 7.5); assert.strictEqual(FP.DEV_UNWOUND_RETAIN_HIGH_PCT, 50); assert.strictEqual(FP.DEV_UNWOUND_RETAIN_DUST_PCT, 1);
-        assert.strictEqual(FP.FACTOR_PREBUY_VERSION, 'FP77'); assert.strictEqual(PTR.POINT_TYPE_VERSION, 'PT147');
+        assert.strictEqual(FP.FACTOR_PREBUY_VERSION, 'FP78'); assert.strictEqual(PTR.POINT_TYPE_VERSION, 'PT148');
     });
     check('D2 ★U 型真值表：留存 ≥50%（还没走）拦 / 中间（卖一部分仍留一部分）放 / 尘埃（≤1% 全卖光）拦', () => {
         // 留存比 = devHold/devSelfBuy；尘埃线 = devHoldSupplyPct ≤ 1%（总量）
@@ -285,11 +285,12 @@ console.log('E. 激活范围与门层');
     check('E3 allow 激活：拒 reason=dev_unwound、门行三元组全真', () => assert.deepStrictEqual([r1.pass, r1.reason, r1.arms, ...triple(r1, 'dev_unwound')], [false, 'dev_unwound', ['dev_unwound'], true, true, true]));
     const r2 = FP.evaluateFactorPreBuy(clean(), { armClass: 'cheat', trendFactors: HIT });
     check('E4 cheatOnly 不激活（显式激活臂不进常规臂链）', () => assert.deepStrictEqual([...triple(r2, 'dev_unwound')], [true, false, false]));
-    check('E5 ★门行末位=dev_unwound（launch_bundle_dom 之后）；链序：两臂同命中 → 领拒因 launch_bundle_dom', () => {
+    check('E5 门行位置链：dev_unwound 在 launch_bundle_dom 之后（FP78 起门行末位=持续上涨家族·大单买入臂）；链序：两臂同命中 → 领拒因 launch_bundle_dom', () => {
         const ids = r1.gates.map((g) => g.id);
-        assert.strictEqual(ids[ids.length - 3], 'mm_pure_pair_share'); /* FP76 起末位=同块成对买入占比臂；FP75 起末位让给前期买家已跑光臂 */ assert.strictEqual(ids[ids.length - 4], 'prior_buyers_gone'); assert.strictEqual(ids[ids.length - 5], 'mm_big_buyer_dumping'); assert.strictEqual(ids[ids.length - 6], 'mm_giant_buy_block'); assert.strictEqual(ids[ids.length - 7], 'recent_buy_surge'); assert.strictEqual(ids[ids.length - 8], 'mm_notorious_holder'); assert.strictEqual(ids[ids.length - 9], 'mm_heavy_sell_pressure'); assert.strictEqual(ids[ids.length - 10], 'dev_unwound'); assert.strictEqual(ids[ids.length - 11], 'launch_bundle_dom');
-        assert.strictEqual(ids[ids.length - 1], 'mm_pulse_leg'); /* FP77 起末位=整条腿一个桶臂 */
-        assert.strictEqual(ids[ids.length - 2], 'mm_fast_block_pull'); /* FP77 起次末位=区块角度拉盘过快臂 */
+        assert.strictEqual(ids[ids.length - 4], 'mm_pure_pair_share'); /* FP76 起末位=同块成对买入占比臂；FP75 起末位让给前期买家已跑光臂 */ assert.strictEqual(ids[ids.length - 5], 'prior_buyers_gone'); assert.strictEqual(ids[ids.length - 6], 'mm_big_buyer_dumping'); assert.strictEqual(ids[ids.length - 7], 'mm_giant_buy_block'); assert.strictEqual(ids[ids.length - 8], 'recent_buy_surge'); assert.strictEqual(ids[ids.length - 9], 'mm_notorious_holder'); assert.strictEqual(ids[ids.length - 10], 'mm_heavy_sell_pressure'); assert.strictEqual(ids[ids.length - 11], 'dev_unwound'); assert.strictEqual(ids[ids.length - 12], 'launch_bundle_dom');
+        assert.strictEqual(ids[ids.length - 2], 'mm_pulse_leg'); /* FP77 起末位=整条腿一个桶臂 */
+        assert.strictEqual(ids[ids.length - 1], 'steady_big_order'); /* FP78 起末位=持续上涨家族·大单买入臂 */
+        assert.strictEqual(ids[ids.length - 3], 'mm_fast_block_pull'); /* FP77 起次末位=区块角度拉盘过快臂 */
         const both = FP.evaluateFactorPreBuy({ ...clean(), buyDerived: { launchSquad: { domPct: 40, waveWallets: 1 } } }, { armAllow: ['dev_unwound', 'launch_bundle_dom'], trendFactors: HIT });
         assert.strictEqual(both.reason, 'launch_bundle_dom', '领拒因=链序在前的臂');
         assert.deepStrictEqual([...triple(both, 'dev_unwound')], [true, true, true], '因子门内命中臂全部计入拦截集（reason 取链序首臂）');
@@ -310,14 +311,15 @@ console.log('E. 激活范围与门层');
     const viaReg = (policy, tf) => FP.evaluateFactorPreBuy(clean(), { ...engineOpts(policy), trendFactors: tf || HIT });
     const steady = PTR.POINT_TYPES.find((t) => t.id === 'steady_trend_climb').policy;
     const weak = PTR.POINT_TYPES.find((t) => t.id === 'suspected_weak_zhuang').policy;
-    check('E7 ★激活范围=恰 steady / 弱庄 / 聪明钱持续上涨 三类型（注册表全类型防线；T305 起第三个=steady 子集类型，policy 同一份常量）；steady / 弱庄 两 policy 逐字相同；清单末位=dev_unwound', () => {
+    check('E7 ★激活范围=恰 steady / 弱庄 / 聪明钱持续上涨 三类型（注册表全类型防线；T305 起第三个=steady 子集类型，policy 同一份常量）；steady / 弱庄 两 policy 逐字相同；清单倒数第二=dev_unwound（PT148 起末位=steady_big_order）', () => {
         const who = PTR.POINT_TYPES.filter((t) => t && t.policy && (t.policy.factorCheckArmActivate || []).includes('dev_unwound')).map((t) => t.id).sort();
         assert.deepStrictEqual(who, ['smart_money_trend_climb', 'steady_trend_climb', 'suspected_weak_zhuang']);
         assert.deepStrictEqual(weak, steady);
-        assert.strictEqual(steady.factorCheckArmActivate[steady.factorCheckArmActivate.length - 1], 'dev_unwound');
-        assert.strictEqual(steady.factorCheckArmActivate.length, 15);
+        assert.strictEqual(steady.factorCheckArmActivate[steady.factorCheckArmActivate.length - 2], 'dev_unwound'); // FP78 起清单末位=持续上涨家族·大单买入臂（T313 续二十一 续），本臂退为倒数第二
+        assert.strictEqual(steady.factorCheckArmActivate[steady.factorCheckArmActivate.length - 1], 'steady_big_order');
+        assert.strictEqual(steady.factorCheckArmActivate.length, 16);
         const a = GL.resolveGateActivation(steady);
-        assert.strictEqual(a.fp, 'skip'); assert.strictEqual(a.fpActiveArms[a.fpActiveArms.length - 1], 'dev_unwound');
+        assert.strictEqual(a.fp, 'skip'); assert.strictEqual(a.fpActiveArms[a.fpActiveArms.length - 2], 'dev_unwound'); assert.strictEqual(a.fpActiveArms[a.fpActiveArms.length - 1], 'steady_big_order');
     });
     const rs = viaReg(steady), rw = viaReg(weak);
     check('E8 ★注册表真 policy 经真门层分派：steady 拒 / 弱庄拒 reason=dev_unwound', () => assert.deepStrictEqual([rs.pass, rs.reason, rw.pass, rw.reason], [false, 'dev_unwound', false, 'dev_unwound']));
@@ -417,8 +419,8 @@ console.log('G. 接线源码锁');
     });
     check('G3 因子门：臂读 fire 因子表（trendFactors）/ 接线 onlyHits 与 buildFactorGates / 门行 / 导出', () => {
         assert.ok(fp.includes('const devUnwound = armDevUnwound(opts.trendFactors || null);'));
-        assert.ok(fp.includes('...dustPaddedCrowdCode, ...launchBundleDomCode, ...devUnwoundCode, ...mmHeavySellPressureCode, ...mmNotoriousHolderCode, ...recentBuySurgeCode, ...mmGiantBuyBlockCode, ...mmBigBuyerDumpingCode, ...priorBuyersGoneCode, ...mmPurePairShareCode, ...mmFastBlockPullCode, ...mmPulseLegCode];'));
-        assert.ok(fp.includes('launchBundleDom, devUnwound, mmHeavySellPressure, mmNotoriousHolder, recentBuySurge, mmGiantBuyBlock, mmBigBuyerDumping, priorBuyersGone, mmPurePairShare, mmFastBlockPull, mmPulseLeg, holderTrendLoss, bundleExtreme,'));
+        assert.ok(fp.includes('...dustPaddedCrowdCode, ...launchBundleDomCode, ...devUnwoundCode, ...mmHeavySellPressureCode, ...mmNotoriousHolderCode, ...recentBuySurgeCode, ...mmGiantBuyBlockCode, ...mmBigBuyerDumpingCode, ...priorBuyersGoneCode, ...mmPurePairShareCode, ...mmFastBlockPullCode, ...mmPulseLegCode, ...steadyBigOrderCode];'));
+        assert.ok(fp.includes('launchBundleDom, devUnwound, mmHeavySellPressure, mmNotoriousHolder, recentBuySurge, mmGiantBuyBlock, mmBigBuyerDumping, priorBuyersGone, mmPurePairShare, mmFastBlockPull, mmPulseLeg, steadyBigOrder, holderTrendLoss, bundleExtreme,'));
         assert.ok(fp.includes("dev_unwound: 'participation'") && fp.includes("dev_unwound: ['dev_unwound']"));
         assert.ok(fp.includes("id: 'dev_unwound', label: '参与结构·dev 自买未清仓',"));
         assert.ok(fp.includes('DEV_UNWOUND_MIN_SELFBUY_PCT, DEV_UNWOUND_RETAIN_HIGH_PCT, DEV_UNWOUND_RETAIN_DUST_PCT, armDevUnwound,'));

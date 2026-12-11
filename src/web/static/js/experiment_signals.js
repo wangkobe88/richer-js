@@ -194,6 +194,8 @@ const FACTOR_GATE_CATEGORY_BY_ID = {
   mm_pure_pair_share: 'organized',
   mm_fast_block_pull: 'entry',
   mm_pulse_leg: 'entry',
+  // T313 续二十一 续 持续上涨家族·大单买入（显式激活臂，仅持续上涨 / 聪明钱持续上涨 / 弱庄激活；买点前 5 分钟买入额 ÷ 捆绑有效实体数 ≥0.168 B）
+  steady_big_order: 'participation',
   stall_restart: 'pathway',
   // TPA 持仓因子门行（独立门段 FP 之后：钱包画像版「像样的买家和主力」；2026-11-29）
   tpa_position: 'participation',
