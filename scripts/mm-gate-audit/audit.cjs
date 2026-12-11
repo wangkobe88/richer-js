@@ -40,7 +40,7 @@ async function loadTicks(dir) {
             const a = String(t.token_address).toLowerCase();
             let arr = byToken.get(a);
             if (!arr) { arr = []; byToken.set(a, arr); }
-            arr.push({ ms: Date.parse(t.block_time), p: num(t.price_bnb), out: t.price_outlier === true, bn: t.block_number, li: t.log_index, bnb: num(t.bnb_amount), buy: t.trade_type === 'BUY' || t.trade_type === 'buy' });
+            arr.push({ ms: Date.parse(t.block_time), p: num(t.price_bnb), pu: num(t.price_usd), out: t.price_outlier === true, bn: t.block_number, li: t.log_index, bnb: num(t.bnb_amount), buy: t.trade_type === 'BUY' || t.trade_type === 'buy' });
         }
         }
     }
@@ -111,7 +111,7 @@ function outcomes(arr, cut) {
             asisCount[loc.asis] = (asisCount[loc.asis] || 0) + 1;
             recs.push({
                 id: s.id, a: String(s.token_address).toLowerCase(), sym: s.token_symbol || (pt.label || ''), at: s.created_at,
-                asis: loc.asis, ft: cut ? [cut.bn, cut.li, cut.buy ? 1 : 0, cut.bnb === undefined ? null : cut.bnb] : null,
+                asis: loc.asis, ft: cut ? [cut.bn, cut.li, cut.buy ? 1 : 0, cut.bnb === undefined ? null : cut.bnb] : null, pu: cut && cut.pu > 0 ? cut.pu : null, // pu=fire tick 的美元价（下面「成交价 ÷ fire tick 价」的分母）
                 type: pt.type || null, leg: (m.signalGate && m.signalGate.legId) || null, exec: s.executed === true,
                 xs: m.execution_status || null, xr: m.execution_reason || null,
                 fp: fc.pass, fr: fc.reason || null, fst: fc.status || null, prim: gl.primary || null, gp: gl.pass,
@@ -183,12 +183,13 @@ function outcomes(arr, cut) {
     for (const x of recs) {
         const b = buyPxOf.get(x.id);
         x.bp = b ? +(b.bnb / b.tok).toPrecision(8) : null;
-        if (x.exec && x.asis === 'verified' && x.oc && x.oc.entry > 0 && b) ratio.push(b.bnb / b.tok / x.oc.entry);
+        // 回测虚拟买卖都按「美元价」记账（买入 input 记 BNB 数、output=数量，见 trades 行）→ 分母用 fire tick 的美元价
+        if (x.exec && x.asis === 'verified' && x.pu > 0 && b) ratio.push(b.bnb / b.tok / x.pu);
     }
     ratio.sort((a, b) => a - b);
     const q = (p) => ratio.length ? ratio[Math.min(ratio.length - 1, Math.floor(p * ratio.length))].toFixed(4) : '-';
-    const near = ratio.length ? ratio.filter((v) => Math.abs(v / ratio[ratio.length >> 1] - 1) <= 0.01).length : 0;
-    const ratioLine = `成交价÷fire tick 价：${ratio.length} 回合｜p5 ${q(0.05)}｜p25 ${q(0.25)}｜中位 ${q(0.5)}｜p75 ${q(0.75)}｜p95 ${q(0.95)}｜落在中位 ±1% 内 ${(near / Math.max(1, ratio.length) * 100).toFixed(1)}%`;
+    const near = ratio.length ? ratio.filter((v) => Math.abs(v - 1) <= 0.01).length : 0;
+    const ratioLine = `成交价÷fire tick 价（美元价）：${ratio.length} 回合｜p5 ${q(0.05)}｜p25 ${q(0.25)}｜中位 ${q(0.5)}｜p75 ${q(0.75)}｜p95 ${q(0.95)}｜落在 1 ±1% 内 ${(near / Math.max(1, ratio.length) * 100).toFixed(1)}%`;
     console.log(`买点定位佐证：${ratioLine}`);
     const execTokens = new Set(recs.filter((x) => x.exec).map((x) => x.a)).size;
     const asisLine = Object.entries(asisCount).sort((a, b) => b[1] - a[1]).map(([k, v]) => `${k} ${v}`).join('｜');
