@@ -229,7 +229,7 @@ console.log('C. 激活范围（wash 同款显式激活臂：policy factorCheckAr
         });
     const steady = pts.find((t) => t.id === 'steady_trend_climb').policy;
     const weak = pts.find((t) => t.id === 'suspected_weak_zhuang').policy;
-    check('C5b 弱庄 policy 与 steady 逐字相同（弱庄=steady 子集形状）', () => assert.deepStrictEqual(weak, steady));
+    check('C5b 弱庄 policy = 持续上涨去掉仅持续上涨激活的臂（PT149 起；弱庄=steady 子集形状）', () => assert.deepStrictEqual(weak, { ...steady, factorCheckArmActivate: steady.factorCheckArmActivate.filter((c) => c !== 'steady_low_density') }, '弱庄 = 持续上涨去掉「仅持续上涨激活」的臂（PT149 起 steady_low_density 只在持续上涨）'));
     const act = GL.resolveGateActivation(steady);
     check('C5 policy 映射：steady policy → fp=skip（替换式）且 fpActiveArms 含 tiny_buy_crowd',
         () => { assert.strictEqual(act.fp, 'skip'); assert.ok(act.fpActiveArms.includes('tiny_buy_crowd')); });
@@ -262,7 +262,7 @@ console.log('C. 激活范围（wash 同款显式激活臂：policy factorCheckAr
 
 console.log('D. 版本 / 常量 / 快照透传 / 源码口径 / 对锁');
 {
-    check('D1 FP 版本=FP65（T294 起；T293 最后一分钟涌入的买单大多是超小额臂现行）', () => assert.strictEqual(FP.FACTOR_PREBUY_VERSION, 'FP78'));
+    check('D1 FP 版本=FP65（T294 起；T293 最后一分钟涌入的买单大多是超小额臂现行）', () => assert.strictEqual(FP.FACTOR_PREBUY_VERSION, 'FP79'));
     check('D2 臂常量：笔数 5 / 占比 75', () => assert.deepStrictEqual([FP.TINY_BUY_CROWD_MIN_BUYS, FP.TINY_BUY_CROWD_MIN_SHARE_PCT], [5, 75]));
     const fb = FactorBuilder.buildFactorValuesForTimeSeries({ buyCount60s: 13, tinyBuySharePct60s: 84.62 });
     const fbNull = FactorBuilder.buildFactorValuesForTimeSeries({});
@@ -276,7 +276,7 @@ console.log('D. 版本 / 常量 / 快照透传 / 源码口径 / 对锁');
         () => {
             assert.ok(src.includes('const TINY_BUY_CROWD_MIN_BUYS = 5;') && src.includes('const TINY_BUY_CROWD_MIN_SHARE_PCT = 75;'));
             assert.ok(src.includes('function armTinyBuyCrowd(tf)'));
-            assert.ok(src.includes('...tinyBuyCrowdCode, ...dustPaddedCrowdCode, ...launchBundleDomCode, ...devUnwoundCode, ...mmHeavySellPressureCode, ...mmNotoriousHolderCode, ...recentBuySurgeCode, ...mmGiantBuyBlockCode, ...mmBigBuyerDumpingCode, ...priorBuyersGoneCode, ...mmPurePairShareCode, ...mmFastBlockPullCode, ...mmPulseLegCode, ...steadyBigOrderCode];') && src.includes('tinyBuyCrowd, dustPaddedCrowd, launchBundleDom, devUnwound, mmHeavySellPressure, mmNotoriousHolder, recentBuySurge, mmGiantBuyBlock, mmBigBuyerDumping, priorBuyersGone, mmPurePairShare, mmFastBlockPull, mmPulseLeg, steadyBigOrder, holderTrendLoss, bundleExtreme,'), 'onlyHits / buildFactorGates 接线（T294 起末位 + dust_padded_crowd；T295 起 + launch_bundle_dom）');
+            assert.ok(src.includes('...tinyBuyCrowdCode, ...dustPaddedCrowdCode, ...launchBundleDomCode, ...devUnwoundCode, ...mmHeavySellPressureCode, ...mmNotoriousHolderCode, ...recentBuySurgeCode, ...mmGiantBuyBlockCode, ...mmBigBuyerDumpingCode, ...priorBuyersGoneCode, ...mmPurePairShareCode, ...mmFastBlockPullCode, ...mmPulseLegCode, ...steadyBigOrderCode, ...steadyLowDensityCode];') && src.includes('tinyBuyCrowd, dustPaddedCrowd, launchBundleDom, devUnwound, mmHeavySellPressure, mmNotoriousHolder, recentBuySurge, mmGiantBuyBlock, mmBigBuyerDumping, priorBuyersGone, mmPurePairShare, mmFastBlockPull, mmPulseLeg, steadyBigOrder, steadyLowDensity, holderTrendLoss, bundleExtreme,'), 'onlyHits / buildFactorGates 接线（T294 起末位 + dust_padded_crowd；T295 起 + launch_bundle_dom）');
             assert.ok(src.includes('tiny_buy_crowd: [\'tiny_buy_crowd\']') && src.includes("tiny_buy_crowd: 'participation'"));
             assert.ok(src.includes('// FP64=T293'));
         });
@@ -293,7 +293,7 @@ console.log('D. 版本 / 常量 / 快照透传 / 源码口径 / 对锁');
     const srcRouter = fs.readFileSync(path.join(ROOT, 'src', 'market-analysis', 'point-type-router.js'), 'utf8');
     check('D7 注册表版本 PT115 + 版本注记含 T293 + 两臂码各恰出现 2 次（steady + 弱庄）',
         () => {
-            assert.strictEqual(require(path.join(ROOT, 'src', 'market-analysis', 'point-type-router.js')).POINT_TYPE_VERSION, 'PT148');
+            assert.strictEqual(require(path.join(ROOT, 'src', 'market-analysis', 'point-type-router.js')).POINT_TYPE_VERSION, 'PT149');
             assert.ok(srcRouter.includes('// PT114=T293'));
             assert.strictEqual((srcRouter.match(/'tiny_buy_crowd'/g) || []).length, 2);
         });

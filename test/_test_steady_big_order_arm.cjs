@@ -66,7 +66,7 @@ console.log('A. 纯函数真值表 + 版本');
     const arm = FP.armSteadyBigOrder;
     check('A1 常量 0.168（B / 实体）；因子门版本 FP78；注册表版本 PT148', () => {
         assert.strictEqual(FP.STEADY_BIG_ORDER_MIN_AVG_BNB, 0.168);
-        assert.strictEqual(FP.FACTOR_PREBUY_VERSION, 'FP78'); assert.strictEqual(PTR.POINT_TYPE_VERSION, 'PT148');
+        assert.strictEqual(FP.FACTOR_PREBUY_VERSION, 'FP79'); assert.strictEqual(PTR.POINT_TYPE_VERSION, 'PT149');
     });
     check('A2 真值表：恰线 0.168 命中 / 0.1679 不命中 / 0.1689 命中 / 空窗零值 0 不命中（有证据零值）', () => {
         assert.deepStrictEqual(arm({ [KEY]: 0.168 }), { hit: true, avgBnb: 0.168 });
@@ -185,23 +185,24 @@ console.log('C. 显式激活约束（注册表）');
 {
     const FAM = ['smart_money_trend_climb', 'steady_trend_climb', 'suspected_weak_zhuang'];
     const pol = (id) => PTR.POINT_TYPES.find((t) => t.id === id).policy;
-    check('C1 ★激活面恰=持续上涨 / 聪明钱持续上涨 / 疑似弱庄 三类型；三份清单逐字相同、16 条、末位=steady_big_order', () => {
+    check('C1 ★激活面恰=持续上涨 / 聪明钱持续上涨 / 疑似弱庄 三类型；聪明钱 ≡ 弱庄 = 家族公共 16 条（末位 steady_big_order），持续上涨 = 家族公共 16 + 仅持续上涨 1（PT149 起末位 steady_low_density，见 _test_steady_low_density_arm）', () => {
         const who = PTR.POINT_TYPES.filter((t) => t && t.policy && (t.policy.factorCheckArmActivate || []).includes('steady_big_order')).map((t) => t.id).sort();
         assert.deepStrictEqual(who, [...FAM].sort());
-        const lists = FAM.map((id) => JSON.stringify(pol(id).factorCheckArmActivate));
-        assert.strictEqual(new Set(lists).size, 1, '三份清单逐字相同');
+        const fam = ['smart_money_trend_climb', 'suspected_weak_zhuang'].map((id) => JSON.stringify(pol(id).factorCheckArmActivate));
+        assert.strictEqual(new Set(fam).size, 1, '聪明钱 / 弱庄 两份清单逐字相同（家族公共清单）');
         const a = pol('steady_trend_climb').factorCheckArmActivate;
-        assert.strictEqual(a.length, 16); assert.strictEqual(a[a.length - 1], 'steady_big_order'); assert.strictEqual(a[a.length - 2], 'dev_unwound');
-        assert.deepStrictEqual(pol('suspected_weak_zhuang'), pol('steady_trend_climb'), '弱庄 policy ≡ steady policy');
-        assert.strictEqual(new Set(a).size, 16, '清单无重复');
+        assert.strictEqual(a.length, 17); assert.strictEqual(a[15], 'steady_big_order'); assert.strictEqual(a[14], 'dev_unwound'); assert.strictEqual(a[16], 'steady_low_density');
+        assert.deepStrictEqual(pol('smart_money_trend_climb').factorCheckArmActivate, a.slice(0, 16), '家族公共清单 = 持续上涨清单前 16 条');
+        assert.deepStrictEqual(pol('suspected_weak_zhuang'), { ...pol('steady_trend_climb'), factorCheckArmActivate: a.slice(0, 16) }, '弱庄 policy = 持续上涨 policy 去掉仅持续上涨激活的臂');
+        assert.strictEqual(new Set(a).size, 17, '清单无重复');
     });
-    check('C2 门层激活解析：三个类型 fp=skip、激活臂末位=本臂；显式激活臂集含本臂且末位', () => {
+    check('C2 门层激活解析：三个类型 fp=skip；聪明钱 / 弱庄 16 条、末位=本臂，持续上涨 17 条、本臂倒数第二（PT149 起末位 steady_low_density）；显式激活臂集含本臂且倒数第二', () => {
         for (const id of FAM) {
             const a = GL.resolveGateActivation(pol(id));
-            assert.strictEqual(a.fp, 'skip'); assert.strictEqual(a.fpActiveArms[a.fpActiveArms.length - 1], 'steady_big_order', id); assert.strictEqual(a.fpActiveArms.length, 16);
+            assert.strictEqual(a.fp, 'skip'); assert.strictEqual(a.fpActiveArms[a.fpActiveArms.length - (id === 'steady_trend_climb' ? 2 : 1)], 'steady_big_order', id); assert.strictEqual(a.fpActiveArms.length, id === 'steady_trend_climb' ? 17 : 16);
         }
         assert.ok(FP.ACTIVATION_ONLY_ARM_CODES.has('steady_big_order'));
-        assert.strictEqual([...FP.ACTIVATION_ONLY_ARM_CODES][FP.ACTIVATION_ONLY_ARM_CODES.size - 1], 'steady_big_order');
+        assert.strictEqual([...FP.ACTIVATION_ONLY_ARM_CODES][FP.ACTIVATION_ONLY_ARM_CODES.size - 2], 'steady_big_order');
     });
     check('C3 普通做市币清单不变（七条、不含本臂）；其余类型逐个不含', () => {
         const mm = pol('market_maker_regular_pit').factorCheckArmActivate;
@@ -234,9 +235,9 @@ console.log('D. 门层分派');
     check('D3 allow 激活：拒 reason=steady_big_order、门行三元组全真', () => assert.deepStrictEqual([r1.pass, r1.reason, r1.arms, ...triple(r1, ARM)], [false, ARM, [ARM], true, true, true]));
     const r2 = FP.evaluateFactorPreBuy(clean(), { armClass: 'cheat', trendFactors: HIT });
     check('D4 cheatOnly 不激活（显式激活臂不进常规臂链）', () => assert.deepStrictEqual([...triple(r2, ARM), r2.pass], [true, false, false, true]));
-    check('D5 ★门行末位=steady_big_order（mm_pulse_leg / mm_fast_block_pull 之后）；链序：与更前的臂同命中 → 领拒因=更前的臂，本臂仍计入拦截集', () => {
+    check('D5 门行位置：steady_big_order 在 mm_pulse_leg / mm_fast_block_pull 之后（PT149 起门行末位=参与密度低臂）；链序：与更前的臂同命中 → 领拒因=更前的臂，本臂仍计入拦截集', () => {
         const ids = r1.gates.map((g) => g.id);
-        assert.deepStrictEqual(ids.slice(-3), ['mm_fast_block_pull', 'mm_pulse_leg', ARM]);
+        assert.deepStrictEqual(ids.slice(-4), ['mm_fast_block_pull', 'mm_pulse_leg', ARM, 'steady_low_density']);
         const both = FP.evaluateFactorPreBuy({ ...clean(), buyDerived: { launchSquad: { domPct: 40, waveWallets: 1 } } }, { armAllow: [ARM, 'launch_bundle_dom'], trendFactors: HIT });
         assert.strictEqual(both.reason, 'launch_bundle_dom', '领拒因=链序在前的臂');
         assert.deepStrictEqual([...triple(both, ARM)], [true, true, true], '因子门内命中臂全部计入拦截集');
@@ -353,21 +354,21 @@ console.log('F. 接线源码锁');
     const fp = read('src', 'market-analysis', 'factor-pre-buy-check.js');
     check('F1 因子门：臂读 fire 因子表 / onlyHits / buildFactorGates / 门行 / 类别 / 门码 / 显式激活臂集末位 / 导出 / 版本注记含用户机制原话', () => {
         assert.ok(fp.includes('const steadyBigOrder = armSteadyBigOrder(opts.trendFactors || null);'));
-        assert.ok(fp.includes('...mmFastBlockPullCode, ...mmPulseLegCode, ...steadyBigOrderCode];'));
-        assert.ok(fp.includes('mmFastBlockPull, mmPulseLeg, steadyBigOrder, holderTrendLoss, bundleExtreme,'));
+        assert.ok(fp.includes('...mmFastBlockPullCode, ...mmPulseLegCode, ...steadyBigOrderCode, ...steadyLowDensityCode];'));
+        assert.ok(fp.includes('mmFastBlockPull, mmPulseLeg, steadyBigOrder, steadyLowDensity, holderTrendLoss, bundleExtreme,'));
         assert.ok(fp.includes("id: 'steady_big_order', label: '参与结构·大单买入',"));
         assert.ok(fp.includes("steady_big_order: 'participation'") && fp.includes("steady_big_order: ['steady_big_order']"));
-        assert.ok(fp.includes("'mm_fast_block_pull', 'mm_pulse_leg', 'steady_big_order']);"));
+        assert.ok(fp.includes("'mm_fast_block_pull', 'mm_pulse_leg', 'steady_big_order', 'steady_low_density']);"));
         assert.ok(fp.includes('STEADY_BIG_ORDER_MIN_AVG_BNB, armSteadyBigOrder,'));
         assert.ok(/FP78=T313 续二十一 续/.test(fp) && fp.includes('买入额度比较大但是整体活跃度又不好') && fp.includes('落这一个门吧'));
         assert.ok(fp.includes("const STEADY_BIG_ORDER_MIN_AVG_BNB = 0.168;") && fp.includes('return { hit: v >= STEADY_BIG_ORDER_MIN_AVG_BNB, avgBnb: v };'));
     });
-    check('F2 注册表：版本注记 PT148；带引号的臂码恰出现 2 次（steady 清单 + 弱庄条目；聪明钱类型展开清单）；版本号已 bump', () => {
+    check('F2 注册表：版本注记 PT148；带引号的臂码恰出现 2 次（steady 清单 + 弱庄条目；聪明钱类型展开清单并剔除仅持续上涨激活的臂）；版本号已 bump', () => {
         const r = read('src', 'market-analysis', 'point-type-router.js');
-        assert.ok(/\/\/ PT148=T313 续二十一 续/.test(r));
+        assert.ok(/PT148=T313 续二十一 续/.test(r), '版本行仍写明 PT148=本臂（PT149 起不再是行首那一段）');
         assert.strictEqual((r.match(/'steady_big_order'/g) || []).length, 2);
-        assert.ok(r.includes("factorCheckArmActivate: [...STEADY_TREND_CLIMB_POLICY.factorCheckArmActivate],"));
-        assert.ok(/const POINT_TYPE_VERSION = 'PT148';/.test(r));
+        assert.ok(r.includes("factorCheckArmActivate: STEADY_TREND_CLIMB_POLICY.factorCheckArmActivate.filter((c) => !STEADY_ONLY_ARM_ACTIVATE.includes(c)),"), '聪明钱类型展开持续上涨清单并剔除仅持续上涨激活的臂（PT149 起）');
+        assert.ok(/const POINT_TYPE_VERSION = 'PT149';/.test(r));
     });
     check('F3 FA：环写点在 _applyWalletAggregation（直推 / defer 唯一汇合点）内、钱包 null 行不进环；读点 now 入参、窗 slowDevAvgWinMs；发射键', () => {
         const fa = read('src', 'services', 'FourMemeFactorAggregator.js');

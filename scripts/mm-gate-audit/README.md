@@ -136,6 +136,7 @@ node preleg-ticks.cjs <audit.jsonl.gz> data/tick-cache/backtest/<scopeKey> <输�
 | 脚本 | 看什么 |
 |---|---|
 | `69-steady-bigorder-exempt.js` `[--list]` | 持续上涨家族「大单」臂（`bundledAvgTradeBnb300 >= 0.168`）的腿前放行条件（T313 续二十一）：大单命中回合按「上涨腿之前」拆三块（A 腿从发行开始 / B 腿前有成交·没大跌 / C 腿前跌过）、放行试算（整族胜率 / 收益率）、对半切、两条线的敏感度、「有一定交易量」的方向、现成键 `max10sDropPct` 与 `bundledEffBuyers300` 能否替代；`--list` 逐条带地址 |
+| `74-steady-pq-bytype.js` | 持续上涨家族按类型拆（T313 续二十五）：持续上涨 / 聪明钱持续上涨 / 疑似弱庄三类里，大单 P 与参与密度低 Q 各自的读数、Q ∧ ¬P（大单臂落地后还能多拦的增量）、密度键在各类型的分布——「一条臂该不该只落在持续上涨」的依据（结论：密度低只落持续上涨） |
 
 ## 口径与坑
 

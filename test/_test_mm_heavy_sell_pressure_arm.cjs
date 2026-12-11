@@ -44,7 +44,7 @@ function cleanSnapshot() {
 
 console.log('A. 纯函数真值表 armMmHeavySellPressure');
 check('A1 版本常量 FP70 + 阈值常量 50 / 110 + 在 ACTIVATION_ONLY_ARM_CODES 中', () => {
-  assert.strictEqual(FP.FACTOR_PREBUY_VERSION, 'FP78');
+  assert.strictEqual(FP.FACTOR_PREBUY_VERSION, 'FP79');
   assert.strictEqual(FP.MM_SELL_PRESSURE_MAX_NET_LONG, 50);
   assert.strictEqual(FP.MM_SELL_PRESSURE_EXEMPT_CV_PCT, 110);
   assert.ok(FP.ACTIVATION_ONLY_ARM_CODES.has('mm_heavy_sell_pressure'));
