@@ -1,5 +1,7 @@
 // 区块原料公共库——读 block-features.cjs 的产物 blocks-<窗>.jsonl.gz，给每条已成交信号算「区块维度的拉盘速度」
 //   原料每块 = [块号, 首笔时刻ms, 块内首价, 块内末价, 买入额, 卖出额, 买入笔数, 卖出笔数, 大额买入额, 大额买入笔数, 最大单笔买入]
+//   ★只保留买点定位过的行（asis=verified / verified_blkdiff：截止 tick=fire tick，asis.js）；定位不到的（回落时刻截）与首版产物（无 asis 字段=时刻截口径）
+//     一律剔除并在装载行里报数——按时刻截会把买点之后同秒的块算进「买点所在块」（2026-12-11 事故）。
 'use strict';
 const fs = require('fs');
 const path = require('path');
@@ -8,7 +10,13 @@ const AUDIT_DIR = process.env.MM_AUDIT_DIR || path.resolve(__dirname, '..', '..'
 const WIN = ['coll', 'w1', 'w2'];
 const WINNAME = { coll: '金狗 68', w1: '窗口一', w2: '窗口二' };
 const load = (w) => zlib.gunzipSync(fs.readFileSync(path.join(AUDIT_DIR, `blocks-${w}.jsonl.gz`))).toString().split('\n').filter(Boolean).map((l) => JSON.parse(l));
-const DATA = Object.fromEntries(WIN.map((w) => [w, load(w)]));
+const RAW = Object.fromEntries(WIN.map((w) => [w, load(w)]));
+const ASIS_OK = new Set(['verified', 'verified_blkdiff']);
+const DATA = Object.fromEntries(WIN.map((w) => [w, RAW[w].filter((r) => ASIS_OK.has(r.asis))]));
+for (const w of WIN) {
+    const dropped = RAW[w].length - DATA[w].length;
+    console.log(`[区块原料 ${WINNAME[w]}] 目录 ${path.basename(AUDIT_DIR)}｜${DATA[w].length} 条 as-of${dropped ? `｜⚠剔除 ${dropped} 条（买点没定位到、回落时刻截，或首版产物无标记）` : ''}`);
+}
 const T = {
     market_maker_regular_pit: '普通做市币', steady_trend_climb: '持续上涨', smart_money_trend_climb: '聪明钱持续上涨', suspected_weak_zhuang: '疑似弱庄',
     unfired_low_activity: '未火低活', high_activity_pullback_low: '高活跃度回调', strongbacker_solo_dance: '独舞', famous_holder_cold_pit: 'Famous 冷寂坑',

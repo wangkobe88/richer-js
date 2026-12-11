@@ -11,7 +11,8 @@ const R = {};
 // 审计行（信号 / 因子表 / 事后走势）与按区块原料（blocks / tailAll / b2w）按信号 id 合并；区块口径算一次挂在 m 上
 const BLOCKS = Object.fromEntries(['coll', 'w1', 'w2'].map((w) => [w, new Map(BDATA[w].filter((b) => b.blocks && b.blocks.length).map((b) => [b.id, b]))]));
 for (const w of ['coll', 'w1', 'w2']) R[w] = DATA[w].filter((r) => r.exec && Number.isFinite(r.pnl)).map((r) => { const b = BLOCKS[w].get(r.id); const merged = b ? { ...r, blocks: b.blocks, tailAll: b.tailAll, tail: b.tail, b2w: b.b2w } : r; return { r: merged, m: b ? blockPull(merged) : {} }; });
-const sellFired = (x) => { const t = (x.r.tailAll || []).slice(-1)[0]; return !!t && t[1] === 0; };
+// 买点最新一笔 tick 是卖出：读引擎键 anchorTickIsBuy（fire 因子表）——首版读 tailAll 末笔是时刻截口径，含买点之后同秒的 tick，已作废（asis.js）
+const sellFired = (x) => x.r.tf.anchorTickIsBuy === 0;
 const wr = (x) => Number.isFinite(x) ? x.toFixed(1) + '%' : '-';
 const roi = (x) => Number.isFinite(x) ? (x >= 0 ? '+' : '') + x.toFixed(1) + '%' : '-';
 const MM = 'market_maker_regular_pit';
@@ -23,7 +24,7 @@ const CAND = {
     ['B 整条上涨腿是 10 秒内一波拉完（riseConcentrationPct≥98）', (x) => x.r.tf.riseConcentrationPct >= 98],
     ['P 近 3 块有单块急拉≥17.7%', (x) => x.m.all_max3 >= 17.7],
     ['P′ 近 3 块有单块急拉≥15%', (x) => x.m.all_max3 >= 15],
-    ['S 信号时刻最后一笔 tick 是卖出', sellFired],
+    ['S 买点最新一笔 tick 是卖出（anchorTickIsBuy==0）', sellFired],
     ['A 捆绑簇钱包持仓占流通≥35%', (x) => x.r.tf.bundleClusterHoldCircPct >= 35],
     ['D 买点前 10 秒新钱包≤12', (x) => x.r.tf.actNewTraders <= 12],
     ['E 近 3 块累计涨幅≥31%', (x) => x.m.all_rise3 >= 31],
@@ -37,12 +38,12 @@ const CAND = {
     ['R 第一持有人持仓≥4.53% 总量', (x) => x.r.tf.top1HolderSupplyPct >= 4.53],
     ['P ∨ Q ∨ R', (x) => x.r.tf.bundledAvgTradeBnb300 >= 0.168 || x.r.tf.actTradersPerBnb <= 6.74 || x.r.tf.top1HolderSupplyPct >= 4.53],
     ['B′ 整条腿 10 秒内拉完（riseConcentrationPct≥98）', (x) => x.r.tf.riseConcentrationPct >= 98],
-    ['S′ 信号时刻最后一笔 tick 是卖出', sellFired],
+    ['S′ 买点最新一笔 tick 是卖出（anchorTickIsBuy==0）', sellFired],
     ['P″ 近 3 块有单块急拉≥17.7%', (x) => x.m.all_max3 >= 17.7],
   ],
   未火: [
     ['burst 波买额≥0.418B', (x) => x.r.tf.burstWaveBuyBnb >= 0.418],
-    ['S′ 信号时刻最后一笔 tick 是卖出', sellFired],
+    ['S′ 买点最新一笔 tick 是卖出（anchorTickIsBuy==0）', sellFired],
     ['P″ 近 3 块有单块急拉≥17.7%', (x) => x.m.all_max3 >= 17.7],
   ],
   回补: [
@@ -51,7 +52,7 @@ const CAND = {
     ['急拉 近 3 块有单块急拉≥17.7%', (x) => x.m.all_max3 >= 17.7],
     ['腿内涨幅集中在单桶 riseConcentrationPct≥50', (x) => x.r.tf.riseConcentrationPct >= 50],
     ['买点前 60 秒成交额≥0.68B', (x) => x.r.tf.actTotalBnb60s >= 0.68],
-    ['S′ 信号时刻最后一笔 tick 是卖出', sellFired],
+    ['S′ 买点最新一笔 tick 是卖出（anchorTickIsBuy==0）', sellFired],
   ],
 };
 const SCOPE = { 做市: [MM], 持续上涨: STEADY, 未火: ['unfired_low_activity'], 回补: REC };

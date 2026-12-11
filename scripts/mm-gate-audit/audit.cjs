@@ -3,8 +3,12 @@
 // 与「已实现回合盈亏」（FIFO 摊卖出，逐笔配对到触发它的买信号）。产物 = gz jsonl，拉回本地做分析。
 //   每条记录：信号id / 票 / 时刻 / 类型 / 腿 / 是否成交 / 因子门结论与主拒因 / 门层主拒 / 全部命中臂 / 被拦臂 / 激活且命中的臂 /
 //            活跃度门读数 / BP 门读数 / fire 因子表（只留数值键）/ 信号留痕价（美元）/
-//            entryBnb（信号时刻最后一笔可靠 tick 价）与事后走势 ret30 / ret60 / ret120 / ret300 / ret600、max600 / min600（信号后 10 分钟内最高 / 最低）、
-//            stale（信号后没有任何 tick）/ 成交信号的回合盈亏 pnl（与 scripts/tmp-round-pnl.cjs 同一套 FIFO 口径）
+//            entryBnb（fire tick 的可靠价）与事后走势 ret30 / ret60 / ret120 / ret300 / ret600、max600 / min600（买点后 10 分钟内最高 / 最低）、
+//            stale（买点后没有任何 tick）/ 成交信号的回合盈亏 pnl（与 scripts/tmp-round-pnl.cjs 同一套 FIFO 口径）/
+//            asis（买点定位口径：verified=对到 fire tick 且自检过；其余取值见 asis.js）/ ft=[块号, log序, 1买0卖, 额度B]（fire tick）
+//   ⚠买点 = fire tick（asis.js：因子表 sinceLaunchTrades 第 N 笔非尘 tick），不是「时刻 ≤ 信号时刻的最后一笔」——后者会吃到同秒后面的块（马后炮）。
+//   结束行带 实验 id / 信号数 / 成交票数 / Σpnl：拉回本地后须与官方口径对上再往下分析（2026-12-11 事故：拉错了目录，
+//   把「没加候选 C 臂」的旧数据当成新基线分析了半天——首版产物不带实验 id，无从发现）。
 // 用法：RJ_ROOT=<工作树> node scripts/mm-gate-audit/audit.cjs <实验id> <tick 缓存目录> <输出 jsonl.gz>
 'use strict';
 const path = require('path');
@@ -15,6 +19,7 @@ const R = process.env.RJ_ROOT || process.cwd();
 require(require.resolve('dotenv', { paths: [R] })).config({ path: path.join(R, 'config/.env') });
 const { dbManager } = require(path.join(R, 'src/services/dbManager.js'));
 const { attributeRounds } = require(path.join(R, 'scripts/tmp-round-pnl.cjs'));
+const { locateFire, cutByTime, keyOf, DUST } = require('./asis.js');
 
 const [EXP, CACHE_DIR, OUT] = process.argv.slice(2);
 if (!EXP || !CACHE_DIR || !OUT) { console.error('用法：node scripts/mm-gate-audit/audit.cjs <实验id> <tick 缓存目录> <输出 jsonl.gz>'); process.exit(2); }
@@ -35,22 +40,23 @@ async function loadTicks(dir) {
             const a = String(t.token_address).toLowerCase();
             let arr = byToken.get(a);
             if (!arr) { arr = []; byToken.set(a, arr); }
-            arr.push({ ms: Date.parse(t.block_time), p: num(t.price_bnb), out: t.price_outlier === true, bn: t.block_number, li: t.log_index });
+            arr.push({ ms: Date.parse(t.block_time), p: num(t.price_bnb), out: t.price_outlier === true, bn: t.block_number, li: t.log_index, bnb: num(t.bnb_amount), buy: t.trade_type === 'BUY' || t.trade_type === 'buy' });
         }
         }
     }
-    for (const arr of byToken.values()) arr.sort((x, y) => x.ms - y.ms || x.bn - y.bn || x.li - y.li);
+    for (const arr of byToken.values()) { arr.forEach((t, i) => { if (t.bn === null) t.bn = -1; if (t.li === null) t.li = i; }); arr.sort((x, y) => x.ms - y.ms || x.bn - y.bn || x.li - y.li); }
     return { byToken, rows };
 }
-/** 信号时刻的入场价 = 时刻 ≤ t 的最后一笔可靠 tick；事后走势只看 (t, t+T] 的可靠 tick */
-function outcomes(arr, tMs) {
+/** 入场价 = 截止 tick（fire tick；定位不到才回落「时刻 ≤ t 的最后一笔」）的可靠价——它本身是 outlier / 尘价缺失再往前找最近一笔**非尘**可靠 tick
+ *  （尘 tick 不喂 FA、不更新现价，fire 价不可能是尘 tick 的价）；事后走势只看链上序在截止 tick之后 (…, t+T] 的可靠 tick（含尘，价格路径） */
+function outcomes(arr, cut) {
     if (!arr || !arr.length) return null;
-    let entry = null, entryIdx = -1;
-    for (let i = arr.length - 1; i >= 0; i--) { if (arr[i].ms <= tMs) { if (arr[i].p > 0 && !arr[i].out) { entry = arr[i].p; entryIdx = i; } break; } }
-    // 上面只看最后一笔：若它是 outlier / 尘价缺失则再往前找最近一笔可靠 tick
-    if (entry === null) { for (let i = arr.length - 1; i >= 0; i--) { if (arr[i].ms <= tMs && arr[i].p > 0 && !arr[i].out) { entry = arr[i].p; entryIdx = i; break; } } }
+    if (!cut) return { entry: null, stale: true };
+    const cutIdx = arr.indexOf(cut), cutKey = keyOf(cut), tMs = cut.ms;
+    let entry = null;
+    for (let i = cutIdx; i >= 0; i--) { if (keyOf(arr[i]) <= cutKey && arr[i].p > 0 && !arr[i].out && (arr[i].bnb === null || arr[i].bnb === undefined ? 0 : arr[i].bnb) >= DUST) { entry = arr[i].p; break; } }
     if (entry === null) return { entry: null, stale: true };
-    const after = arr.filter((x) => x.ms > tMs && x.p > 0 && !x.out);
+    const after = arr.filter((x) => keyOf(x) > cutKey && x.p > 0 && !x.out);
     const o = { entry, stale: after.length === 0 };
     for (const T of [30, 60, 120, 300, 600]) {
         let last = null;
@@ -79,6 +85,7 @@ function outcomes(arr, tMs) {
     }
     // ── 信号（流式分页，逐条压缩）──
     const recs = [];
+    const asisCount = {};
     let lastId = null, pages = 0;
     for (;;) {
         let q = db.from('strategy_signals').select('id,token_address,token_symbol,created_at,executed,reason,metadata').eq('experiment_id', EXP).eq('signal_type', 'BUY').order('id', { ascending: true }).limit(150);
@@ -96,10 +103,15 @@ function outcomes(arr, tMs) {
             const tf = {};
             if (m.trendFactors && typeof m.trendFactors === 'object') for (const [k, v] of Object.entries(m.trendFactors)) { if (typeof v === 'number' && Number.isFinite(v)) tf[k] = v; }
             const gates = Array.isArray(fc.gates) ? fc.gates : [];
-            const tMs = Date.parse(s.created_at);
-            const oc = outcomes(byToken.get(String(s.token_address).toLowerCase()), tMs);
+            // 买点定位：fire tick（asis.js）；定位不到回落时刻截并留痕
+            const ticksOf = byToken.get(String(s.token_address).toLowerCase());
+            const loc = locateFire(ticksOf, m.trendFactors);
+            const cut = loc.fire || cutByTime(ticksOf, Date.parse(s.created_at));
+            const oc = outcomes(ticksOf, cut);
+            asisCount[loc.asis] = (asisCount[loc.asis] || 0) + 1;
             recs.push({
                 id: s.id, a: String(s.token_address).toLowerCase(), sym: s.token_symbol || (pt.label || ''), at: s.created_at,
+                asis: loc.asis, ft: cut ? [cut.bn, cut.li, cut.buy ? 1 : 0, cut.bnb === undefined ? null : cut.bnb] : null,
                 type: pt.type || null, leg: (m.signalGate && m.signalGate.legId) || null, exec: s.executed === true,
                 xs: m.execution_status || null, xr: m.execution_reason || null,
                 fp: fc.pass, fr: fc.reason || null, fst: fc.status || null, prim: gl.primary || null, gp: gl.pass,
@@ -155,11 +167,15 @@ function outcomes(arr, tMs) {
     const stale = recs.filter((x) => x.oc && x.oc.stale).length;
     const execNoPnl = recs.filter((x) => x.exec && x.pnl === null).length;
     const sumPnl = roundsSumPnl; // 官方口径的全体回合净额（= 引擎收益统计的票级净额之和）
+    const execTokens = new Set(recs.filter((x) => x.exec).map((x) => x.a)).size;
+    const asisLine = Object.entries(asisCount).sort((a, b) => b[1] - a[1]).map(([k, v]) => `${k} ${v}`).join('｜');
+    console.log(`买点定位：${asisLine}`);
     console.log(`回合：${rounds.length} 个（Σ ${sumPnl.toFixed(4)} B｜时刻配对不上信号的买入成交 ${unmatchedBuy} 笔｜signalId 与时刻配对不一致 ${sigIdMismatch} 笔｜没配上信号的回合 ${unmatchedRounds}）｜信号无 tick 可定入场价 ${noTick} 条｜信号后无 tick ${stale} 条｜已成交但没配上回合 ${execNoPnl} 条`);
     const gz = zlib.createGzip();
     gz.pipe(fs.createWriteStream(OUT));
     for (const x of recs) gz.write(JSON.stringify(x) + '\n');
     await new Promise((res) => gz.end(res));
-    fs.appendFileSync(OUT + '.summary.json', JSON.stringify({ exp: EXP, cacheDir: CACHE_DIR, cacheRows: rows, signals: recs.length, executed: recs.filter((x) => x.exec).length, rounds: rounds.length, sumPnl: +sumPnl.toFixed(6), unmatchedBuy, unmatchedRounds, sigIdMismatch, noTick, stale, execNoPnl, at: new Date().toISOString() }, null, 1));
-    console.log(`AUDIT_OK ${OUT}｜${recs.length} 条｜ rounds ${rounds.length}｜ Σpnl ${sumPnl.toFixed(4)}｜ 无 tick ${noTick}｜ 无后续 tick ${stale}｜ 成交未配回合 ${execNoPnl}`);
+    const summary = { exp: EXP, cacheDir: CACHE_DIR, cacheRows: rows, signals: recs.length, executed: recs.filter((x) => x.exec).length, execTokens, rounds: rounds.length, sumPnl: +sumPnl.toFixed(6), unmatchedBuy, unmatchedRounds, sigIdMismatch, noTick, stale, execNoPnl, asis: asisCount, at: new Date().toISOString() };
+    fs.writeFileSync(OUT + '.summary.json', JSON.stringify(summary, null, 1)); // 整文件重写（首版 appendFileSync：重跑会叠多份）
+    console.log(`AUDIT_OK ${OUT}｜exp ${EXP}｜信号 ${recs.length} 条｜成交 ${summary.executed} 条 / ${execTokens} 票｜回合 ${rounds.length}｜Σpnl ${sumPnl.toFixed(4)}｜无 tick ${noTick}｜无后续 tick ${stale}｜成交未配回合 ${execNoPnl}｜买点定位 ${asisLine}`);
 })().catch((e) => { console.error('FATAL ' + (e.stack || e.message)); process.exit(1); });

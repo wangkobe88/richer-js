@@ -1,5 +1,7 @@
 // 新三窗「因子过滤」审计·本地分析公共库——读 audit.cjs 的产物 audit-<窗>.jsonl.gz
 //   目录缺省 = 仓库下 logs/mm-audit-20261210/（新基线三窗：金狗 68 e151b162 / w1 6d8ca970 / w2 16e26b91）；换别的实验时用环境变量 MM_AUDIT_DIR 指到新目录
+//   ★装载即打印「数据身份行」（每窗的实验 id / 信号数 / 成交票数 / Σpnl / 买点定位口径）：分析前先跟官方口径对一遍再往下看——
+//     2026-12-11 事故：拉错了目录，把「没加候选 C 臂」的旧数据当成新基线分析了半天，结论全是旧基线的。
 'use strict';
 const fs = require('fs');
 const path = require('path');
@@ -10,6 +12,20 @@ const WIN = ['coll', 'w1', 'w2'];
 const WINNAME = { coll: '金狗 68', w1: '窗口一', w2: '窗口二' };
 const load = (w) => zlib.gunzipSync(fs.readFileSync(path.join(AUDIT_DIR, `audit-${w}.jsonl.gz`))).toString().split('\n').filter(Boolean).map((l) => JSON.parse(l));
 const DATA = Object.fromEntries(WIN.map((w) => [w, load(w)]));
+/** 每窗的取数摘要（audit.cjs 写的 *.summary.json；首版产物没有=旧口径，提示重取） */
+const SUMMARY = Object.fromEntries(WIN.map((w) => {
+    const f = path.join(AUDIT_DIR, `audit-${w}.jsonl.gz.summary.json`);
+    let s = null;
+    try { s = JSON.parse(fs.readFileSync(f, 'utf8')); } catch { s = null; }
+    return [w, s];
+}));
+for (const w of WIN) {
+    const rows = DATA[w], s = SUMMARY[w];
+    const ex = rows.filter((r) => r.exec);
+    const pnl = ex.reduce((a, r) => a + (Number.isFinite(r.pnl) ? r.pnl : 0), 0);
+    const asis = rows.reduce((o, r) => { const k = r.asis || '（无标记·首版时刻截）'; o[k] = (o[k] || 0) + 1; return o; }, {});
+    console.log(`[审计数据 ${WINNAME[w]}] 目录 ${path.basename(AUDIT_DIR)}｜实验 ${s ? s.exp : '（无摘要：首版产物，买点=时刻截口径，须重取）'}｜信号 ${rows.length}｜成交 ${ex.length} 条 / ${new Set(ex.map((r) => r.a)).size} 票｜Σpnl ${pnl.toFixed(4)}${s && Number.isFinite(s.sumPnl) && Math.abs(s.sumPnl - pnl) > 1e-6 ? `（⚠与摘要 ${s.sumPnl.toFixed(4)} 不符）` : ''}｜买点定位 ${Object.entries(asis).sort((a, b) => b[1] - a[1]).map(([k, v]) => `${k} ${v}`).join('、')}`);
+}
 const TYPE_SHORT = {
     market_maker_regular_pit: '普通做市币', market_maker_rhythm_pit: '强势做市币', steady_trend_climb: '持续上涨', smart_money_trend_climb: '聪明钱持续上涨',
     suspected_weak_zhuang: '疑似弱庄', unfired_low_activity: '未火低活', high_activity_pullback_low: '高活跃度回调', strongbacker_solo_dance: '独舞',
@@ -47,4 +63,4 @@ function outcome(r) {
     if (/^cheat/.test(x)) return 'cheat';
     return 'other';
 }
-module.exports = { ROOT, AUDIT_DIR, WIN, WINNAME, DATA, TYPE_SHORT, ts, f4, f1, pct, summarize, outcome };
+module.exports = { ROOT, AUDIT_DIR, WIN, WINNAME, DATA, SUMMARY, TYPE_SHORT, ts, f4, f1, pct, summarize, outcome };

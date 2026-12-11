@@ -10,7 +10,8 @@ const R = {};
 for (const w of ['coll', 'w1', 'w2']) R[w] = DATA[w].filter((r) => r.type === T && r.exec && Number.isFinite(r.pnl)).map((r) => { const b = BLOCKS[w].get(r.id); const merged = b ? { ...r, blocks: b.blocks, tailAll: b.tailAll, tail: b.tail, b2w: b.b2w } : r; return { r: merged, m: b ? blockPull(merged) : {} }; }); // tailAll 必须挂在 x.r 上（sellFired 读它）——首版没挂，S 恒 0 命中
 const ALL = {}; for (const w of ['w1', 'w2']) ALL[w] = DATA[w].filter((r) => r.exec && Number.isFinite(r.pnl));
 const wr = (x) => Number.isFinite(x) ? x.toFixed(1) + '%' : '-', roi = (x) => Number.isFinite(x) ? (x >= 0 ? '+' : '') + x.toFixed(1) + '%' : '-';
-const sellFired = (x) => { const t = (x.r.tailAll || []).slice(-1)[0]; return !!t && t[1] === 0; };
+// 买点最新一笔 tick 是卖出：读引擎键 anchorTickIsBuy（fire 因子表）——首版读 tailAll 末笔是时刻截口径，含买点之后同秒的 tick，已作废（asis.js）
+const sellFired = (x) => x.r.tf.anchorTickIsBuy === 0;
 function show(name, pred) {
     console.log(`■ ${name}`);
     for (const w of ['coll', 'w1', 'w2']) {
