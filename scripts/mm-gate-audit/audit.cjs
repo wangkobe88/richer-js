@@ -5,7 +5,8 @@
 //            活跃度门读数 / BP 门读数 / fire 因子表（只留数值键）/ 信号留痕价（美元）/
 //            entryBnb（fire tick 的可靠价）与事后走势 ret30 / ret60 / ret120 / ret300 / ret600、max600 / min600（买点后 10 分钟内最高 / 最低）、
 //            stale（买点后没有任何 tick）/ 成交信号的回合盈亏 pnl（与 scripts/tmp-round-pnl.cjs 同一套 FIFO 口径）/
-//            asis（买点定位口径：verified=对到 fire tick 且自检过；其余取值见 asis.js）/ ft=[块号, log序, 1买0卖, 额度B]（fire tick）
+//            asis（买点定位口径：verified=对到 fire tick 且自检过；其余取值见 asis.js）/ ft=[块号, log序, 1买0卖, 额度B]（fire tick）/
+//            afr（活跃度门原始判档，全信号带：status/act/arm/sbw/path；T313 续二十六加）/ afa（活跃度门行在本类型下激活与否）/ cost·roi（成交信号的回合成本与收益率%）
 //   ⚠买点 = fire tick（asis.js：因子表 sinceLaunchTrades 第 N 笔非尘 tick），不是「时刻 ≤ 信号时刻的最后一笔」——后者会吃到同秒后面的块（马后炮）。
 //   结束行带 实验 id / 信号数 / 成交票数 / Σpnl：拉回本地后须与官方口径对上再往下分析（2026-12-11：临时核对脚本没带
 //   MM_AUDIT_DIR、读的是缺省目录里的旧基线数据，被当成「加候选 C 臂」的新基线看了一轮——产物当时不带实验 id，看不出来）。
@@ -99,10 +100,14 @@ function outcomes(arr, cut) {
             const gl = m.gateLayer || {};
             const pt = m.pointType || {};
             const af = (m.actFrontGate && m.actFrontGate.computed) || null;
+            // afr = 活跃度门的原始判档（每条信号都带：因子门先拒的取 computed、到达门的取段本身；T313 续二十六加）
+            const AG = m.actFrontGate || null;
+            const afRaw = (AG && AG.computed) || (AG && AG.status === 'assessed' ? AG : null) || null;
             const bp = m.buyPoint || null;
             const tf = {};
             if (m.trendFactors && typeof m.trendFactors === 'object') for (const [k, v] of Object.entries(m.trendFactors)) { if (typeof v === 'number' && Number.isFinite(v)) tf[k] = v; }
             const gates = Array.isArray(fc.gates) ? fc.gates : [];
+            const afRow = gates.find((g) => g && g.id === 'af_act_level') || null;
             // 买点定位：fire tick（asis.js）；定位不到回落时刻截并留痕
             const ticksOf = byToken.get(String(s.token_address).toLowerCase());
             const loc = locateFire(ticksOf, m.trendFactors);
@@ -121,6 +126,8 @@ function outcomes(arr, cut) {
                 rawHits: Array.isArray(fc.rawHits) ? fc.rawHits : [],
                 af: af ? { status: m.actFrontGate.status, act: af.act, arm: af.arm, sbw: af.sbw, path: af.path } : null,
                 bp: bp ? { status: bp.status, passed: bp.passed, bucket: bp.assessment && bp.assessment.bucket, rule: bp.assessment && bp.assessment.rule, eq: bp.stuffingEqWallets } : null,
+                afr: afRaw ? { status: AG.status, act: afRaw.act, arm: afRaw.arm, sbw: afRaw.sbw, path: afRaw.path } : null, // 活跃度门原始判档（全信号）
+                afa: afRow ? afRow.activated === true : null, // 活跃度门行在本类型下是否激活（false=算了只展示不拦）
                 px: num(m.price), tf, oc,
             });
         }
@@ -163,6 +170,10 @@ function outcomes(arr, cut) {
     const pnlOf = new Map();
     for (const r of rounds) pnlOf.set(r.type, (pnlOf.get(r.type) || 0) + r.pnl);
     for (const x of recs) if (x.exec) x.pnl = pnlOf.has(x.id) ? +pnlOf.get(x.id).toFixed(6) : null;
+    // 回合成本与收益率（T313 续二十六加：成交信号的 roi = Σ回合盈亏 ÷ Σ回合买入成本 ×100）
+    const costOf = new Map();
+    for (const r of rounds) costOf.set(r.type, (costOf.get(r.type) || 0) + (Number.isFinite(r.cost) ? r.cost : 0));
+    for (const x of recs) if (x.exec) { x.cost = costOf.has(x.id) ? +costOf.get(x.id).toFixed(6) : null; x.roi = (x.pnl !== null && x.cost > 0) ? +(x.pnl / x.cost * 100).toFixed(2) : null; }
     const noTick = recs.filter((x) => !x.oc || x.oc.entry === null).length;
     const stale = recs.filter((x) => x.oc && x.oc.stale).length;
     const execNoPnl = recs.filter((x) => x.exec && x.pnl === null).length;
