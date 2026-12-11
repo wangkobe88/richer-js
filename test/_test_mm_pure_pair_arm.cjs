@@ -48,6 +48,21 @@ function shareOf(blocks, { defer = false, last = true, order = 'chain' } = {}) {
   }
   return last ? fa.buildFactorMap(addr, T0 + 1000)[KEY] : fa;
 }
+/** 喂一组买入并读两个键：{ share: bundle2WalletBnbSharePct, density: bundleBlockDensityPct }。
+ *  walletOrder = 钱包段回推序（行下标数组：价格段先按链上序喂 deferWallet，再按这个顺序 applyWalletTick）；null = 直推（无两阶段喂食） */
+function tableOf(blocks, walletOrder) {
+  const fa = mkFA(); const addr = '0xc92100000000000000000000000000000007777';
+  fa.registerToken(addr, { createdAtMs: T0, totalSupply: 1e9, symbol: 'C', platform: 'fourmeme' });
+  const rows = [];
+  for (const [blk, buys] of blocks) { let li = 0; for (const [w, bnb] of buys) rows.push(tick(addr, { blk, li: ++li, ts: T0 + 1000, bnb, w })); }
+  if (walletOrder === null) { for (const r of rows) fa.processTick(r, { emitFactors: false }); }
+  else {
+    for (const r of rows) fa.processTick(r, { emitFactors: false, deferWallet: true });
+    for (const i of walletOrder) fa.applyWalletTick(rows[i]);
+  }
+  const f = fa.buildFactorMap(addr, T0 + 1000);
+  return { share: f[KEY], density: f.bundleBlockDensityPct };
+}
 function cleanSnapshot() {
   return {
     ticks: 40, anchorTickCount: 40, ageSec: 25,
@@ -137,14 +152,69 @@ check('B7 两阶段喂食（deferWallet，钱包段按链上序回推）下值�
   const d = shareOf([[100, [[W(1), 0.1], [W(2), 0.1]]], [101, [[W(3), 0.3]]], [102, [[W(4), 0.1]]]], { defer: true, order: 'chain' });
   assert.ok(Math.abs(d - 40) < 1e-9, `两阶段 ${d}`);
 });
-check('B8 ★已知局限留档（本臂落地时发现，未修）：钱包段跨块乱序回推时块表不收敛——块 101 的钱包段晚于块 102 到达，链上最新块 102 被提前闭合、块 101 成了「开着的块」→ 66.67 ≠ 40', () => {
-  // 实时两阶段喂食下 sender 解析有快慢路，相邻块的钱包段可能交错到达；本键的闭合判定按「到达序」而不是「块号」
-  //   （T299 续 的「defer 乱序回推收敛」只对块内钱包集合成立，不对「哪一块最后开着」成立）。
-  //   回测直推恒为链上序 → 回测读数不受影响；实盘 / 虚拟读数可能与回测有差。要上线本臂须先处理（块表按块号判闭合）。
+check('B8 ★★乱序回推收敛（T313 续十九 修复；事故现场反证=修复前读 66.67）：块 101 的钱包段晚于块 102 到达，读数与链上序相同=40', () => {
+  // 实时两阶段喂食下 sender 解析有快慢路，相邻块的钱包段会交错到达。修复前 =「当前打开块」标量按到达序闭合：链上最新块 102
+  //   被提前闭合、块 101 成了「开着的块」永不计入 → 66.67。现行 = 块表按块号闭合（FA `_buyBlockTrack`）：
+  //   块 101 的钱包段晚到时本块已闭合且计过一次 → 按当前内容重判并做差量修正。
   const d = shareOf([[100, [[W(1), 0.1], [W(2), 0.1]]], [101, [[W(3), 0.3]]], [102, [[W(4), 0.1]]]], { defer: true, order: 'late101' });
-  assert.ok(Math.abs(d - 66.67) < 0.01, `乱序 ${d}`);
+  assert.ok(Math.abs(d - 40) < 1e-9, `乱序回推 ${d}`);
+  assert.ok(Math.abs(40 - shareOf([[100, [[W(1), 0.1], [W(2), 0.1]]], [101, [[W(3), 0.3]]], [102, [[W(4), 0.1]]]])) < 1e-9, '直推 = 40');
+});
+check('B9 ★晚到的钱包段把已闭合的单钱包块补成「同块 ≥2 钱包」块 → 分子分母同步修正（不是只加分子）', () => {
+  // 块 101 有两笔：w3 0.3B（先到）、w5 0.2B（钱包段晚到）。先到时块 101 以 {w3} 计入分母 0.3、不计分子；
+  //   w5 晚到 → 块 101 = {w3,w5} 0.5B 成为 ≥2 钱包块：分子 +0.5、分母 +0.2（差量）。链上序真值 = (0.2+0.5)÷(0.2+0.5) = 100
+  const blocks = [[100, [[W(1), 0.1], [W(2), 0.1]]], [101, [[W(3), 0.3], [W(5), 0.2]]], [102, [[W(4), 0.1]]]];
+  const chain = tableOf(blocks, [0, 1, 2, 3, 4]);
+  assert.ok(Math.abs(chain.share - 100) < 1e-9, `链上序 ${chain.share}`);
+  const late = tableOf(blocks, [0, 1, 2, 4, 3]); // 块 101 的 w5 最后到
+  assert.ok(Math.abs(late.share - 100) < 1e-9, `晚到 ${late.share}`);
+});
+check('B10 ★晚到的钱包段落在「从没当过最大块」的已闭合块里 → 立即闭合计一次（不漏计）；密度键同样收敛', () => {
+  // 钱包段序：w1(100) → w3(101) → w4(102) → w5(103) → w6(104) → w2(100，最晚到)。
+  //   w2 到达时块 100 早已闭合（以 {w1} 0.1 计过：分母 0.1、不计分子、块数 1）→ 重判：{w1,w2} 0.2 成为 ≥2 钱包块
+  //   → 分子 +0.2、分母 +0.1（差量，不重计块数）。
+  //   链上序真值：闭合 100（0.2，≥2 钱包）/ 101（0.3，大额=做市块）/ 102（0.1）/ 103（0.1）→ 占比 0.2÷0.7 = 28.57；密度 1÷4 = 25
+  const blocks = [[100, [[W(1), 0.1], [W(2), 0.1]]], [101, [[W(3), 0.3]]], [102, [[W(4), 0.1]]], [103, [[W(5), 0.1]]], [104, [[W(6), 0.05]]]];
+  const chain = tableOf(blocks, [0, 1, 2, 3, 4, 5]);
+  assert.ok(Math.abs(chain.share - 28.57) < 0.01, `链上序占比 ${chain.share}`);
+  assert.ok(Math.abs(chain.density - 25) < 0.01, `链上序密度 ${chain.density}`);
+  const late = tableOf(blocks, [0, 2, 3, 4, 5, 1]);
+  assert.deepStrictEqual(late, chain, `晚到 ${JSON.stringify(late)}`);
+  assert.deepStrictEqual(tableOf(blocks, null), chain, '直推 = 两阶段链上序');
+});
+check('B11 ★★全排列暴力对拍：7 笔买单的钱包段以任意顺序回推（5040 种），同块占比与做市块密度终值都 = 链上序', () => {
+  // 块 100 {w1 0.1, w2 0.1}｜101 {w3 0.3}｜102 {w4 0.1, w5 0.2}｜103 {w6 0.1}｜104 {w7 0.05}（最大买入块，开着不计）
+  //   链上序：闭合 100（0.2，≥2 钱包）/ 101（0.3，大额=做市块）/ 102（0.3，≥2 钱包）/ 103（0.1）
+  //   → 占比 (0.2+0.3)÷(0.2+0.3+0.3+0.1) = 55.56；密度 1÷4 = 25
+  const blocks = [[100, [[W(1), 0.1], [W(2), 0.1]]], [101, [[W(3), 0.3]]], [102, [[W(4), 0.1], [W(5), 0.2]]], [103, [[W(6), 0.1]]], [104, [[W(7), 0.05]]]];
+  const truth = tableOf(blocks, null); // 直推 = 链上序
+  assert.ok(Math.abs(truth.share - 55.56) < 0.01, `直推占比 ${truth.share}`);
+  assert.ok(Math.abs(truth.density - 25) < 0.01, `直推密度 ${truth.density}`);
+  assert.deepStrictEqual(tableOf(blocks, [0, 1, 2, 3, 4, 5, 6]), truth, '两阶段链上序 = 直推');
+  const idx = [0, 1, 2, 3, 4, 5, 6]; let n = 0; const bad = [];
+  const permute = (k) => {
+    if (k === idx.length) { n++; const r = tableOf(blocks, idx); if (Math.abs(r.share - truth.share) > 1e-9 || Math.abs(r.density - truth.density) > 1e-9) bad.push(idx.join(',') + '=' + JSON.stringify(r)); return; }
+    for (let i = k; i < idx.length; i++) { [idx[k], idx[i]] = [idx[i], idx[k]]; permute(k + 1); [idx[k], idx[i]] = [idx[i], idx[k]]; }
+  };
+  permute(0);
+  assert.strictEqual(n, 5040, '排列数');
+  assert.deepStrictEqual(bad.slice(0, 5), [], `${bad.length} 种到达序不收敛`);
 });
 
+check('B12 ★已是做市块 / 已是「≥2 钱包」块的闭合块再来晚到的钱包段 → 计数不双计、新增金额按差量进分子分母', () => {
+  // 行下标：0 w1(100) 1 w2(100) 2 w7(100) 3 w3(101) 4 w4(101) 5 w5(102) 6 w6(103) 7 w8(104)
+  // 钱包段序 [0,1,3,5,6,7,2,4]：w1 w2(100) → w3(101) → w5(102) → w6(103) → w8(104) → w7(100，晚到) → w4(101，最晚到)。
+  //   w7 到达时块 100 已以 {w1,w2} 0.2（≥2 钱包、非做市块）计过 → 变 {w1,w2,w7} 0.3：仍 ≥2 钱包（分子只加差量 +0.1）、成为做市块（计数 +1）。
+  //   w4 到达时块 101 已以 {w3} 0.3（大额=做市块、非 ≥2 钱包）计过 → 变 {w3,w4} 0.35：成为 ≥2 钱包（分子 +0.35）、仍是做市块（计数不变，不双计）。
+  //   链上序真值：闭合 100（0.3）/ 101（0.35）/ 102（0.1）/ 103（0.1）→ 占比 0.65÷0.85 = 76.47；密度 2÷4 = 50
+  const blocks = [[100, [[W(1), 0.1], [W(2), 0.1], [W(7), 0.1]]], [101, [[W(3), 0.3], [W(4), 0.05]]], [102, [[W(5), 0.1]]], [103, [[W(6), 0.1]]], [104, [[W(8), 0.05]]]];
+  const chain = tableOf(blocks, [0, 1, 2, 3, 4, 5, 6, 7]);
+  assert.ok(Math.abs(chain.share - 76.47) < 0.01, `链上序占比 ${chain.share}`);
+  assert.ok(Math.abs(chain.density - 50) < 0.01, `链上序密度 ${chain.density}`);
+  assert.deepStrictEqual(tableOf(blocks, [0, 1, 3, 5, 6, 7, 2, 4]), chain, '晚到 w7 / w4');
+  assert.deepStrictEqual(tableOf(blocks, [0, 1, 3, 5, 6, 7, 4, 2]), chain, '晚到 w4 / w7');
+  assert.deepStrictEqual(tableOf(blocks, null), chain, '直推 = 两阶段链上序');
+});
 console.log('C. 显式激活约束 + 与做市四门联调');
 const HIT = { [KEY]: 95.45 };
 check('C1 常规模式（无 armAllow）：只算展示 hit/activated/blocked = 真/假/假；加不加本臂键，结论逐位不变', () => {
@@ -234,7 +304,10 @@ check('D4 信号页类别镜像对锁 + 接线源码锁', () => {
   assert.ok(src.includes('mmBigBuyerDumping, priorBuyersGone, mmPurePairShare, mmFastBlockPull, mmPulseLeg, holderTrendLoss'), 'buildFactorGates 接线');
   assert.ok(src.includes('const mmPurePairShare = armMmPurePairShare(opts.trendFactors || null);'), '臂读 fire 因子表（不是门层快照）');
   const faSrc = fs.readFileSync(path.join(__dirname, '..', 'src', 'services', 'FourMemeFactorAggregator.js'), 'utf8');
-  assert.ok(faSrc.includes('if (state._curBuyWallets.size >= 2) state._bundle2WalletBnb += state._curBuyBlockBnb;'), 'FA 分子写点');
+  assert.ok(faSrc.includes('this._buyBlockTrack(state, Number(blockNumber), walletAddr, bnbAmount);'), 'FA 买入块表写点（钱包段汇合点）');
+  assert.ok(faSrc.includes('state._bundle2WalletBnb += (after.two ? after.bnb : 0) - (before && before.two ? before.bnb : 0);'), 'FA 分子累计（差量修正）');
+  assert.ok(faSrc.includes('state._bundleBlockCount += (after.bundle ? 1 : 0) - (before && before.bundle ? 1 : 0);'), 'FA 做市块计数（差量修正）');
+  for (const gone of ['_curBuyBlock', '_curBuyWallets', '_curBuyHasLarge', '_curBuyBlockBnb']) assert.ok(!faSrc.includes(gone), `旧的「当前打开块」标量须删净：${gone}`);
   assert.ok(faSrc.includes(`${KEY}: state._totalBuyBlockBnb > 0`), 'FA 读点');
 });
 

@@ -2214,6 +2214,82 @@ class FourMemeFactorAggregator extends EventEmitter {
      *   deferred：true=defer 补喂（holderTrend 走事件缓冲+重放）；缺省=非 defer 正序路径
      */
     /**
+     * 买入块表（T298 bundleBlockDensityPct / T299 续 bundle2WalletBnbSharePct 的共同原料）——按块号闭合、
+     * 订单无关（T313 续十九，2026-12-11；候选 C 臂 mm_pure_pair_share 落地前修）。
+     * 原实现 = 「当前打开块」标量（块号 / 钱包 Set / 合计 BNB / 含大额）：钱包段到达的块号一变就闭合当前块。
+     * 直推路径（回测 / 无 resolver）下钱包段按链上序到达，没有问题；实时两阶段喂食下 sender 解析有快慢路，
+     * 相邻块的钱包段会交错到达（块 101 的钱包段晚于块 102）→ 链上最新块被提前闭合（只带了先到的那部分钱包）、
+     * 真正较早的块反而成了「开着的块」永不计入：同一批 tick，链上序读 40、乱序回推读 66.67（事故现场反证在
+     * test/_test_mm_pure_pair_arm.cjs B8）。而 bundle2WalletBnbSharePct >= 60 是普通做市币类型判据的子句、
+     * >= 92 是 mm_pure_pair_share 臂的判据——实盘 / 虚拟读数与回测有差。
+     * 现行：per-token 块表 Map<块号, {bnb, wallets, large, judged, bundle, two}> + 最大买入块号。
+     *   - 更大的买入块号到达 → 此前的最大块闭合（判定一次并计入累计）；与原实现「新块号到达即闭合上一块」同刻。
+     *   - 块号 < 最大买入块的 tick（晚到的钱包段）落在已闭合的块里：本块已计过 → 按当前内容重判并做差量修正；
+     *     没计过（它从没当过最大块）→ 立即闭合计一次。
+     *   - 闭合块 = 块号 < 最大买入块；最大买入块本身开着不计（与原实现相同）。
+     *   直推 / 链上序下每块的判定时刻、内容与累计的加法序列同原实现逐位相同（回测结果不变）。
+     *   ⚠块表不裁剪（与 _blockBuyWalletsAll 同款全史不裁）：裁掉老块后再来极晚的钱包段会把它当新块重计一次
+     *   （块数与 BNB 双计）；一个 token 的买入块数有限，内存可接受。
+     *   写点只在钱包段（_applyWalletAggregation——直推 / defer 补喂的唯一汇合点），只认买入额 >=
+     *   earlyUniformDustBnb 的买单（原门槛不变）。
+     */
+    _buyBlockTrack(state, bn, walletAddr, bnbAmount) {
+        if (!state._buyBlocks) {
+            state._buyBlocks = new Map();
+            state._buyMaxBlock = null;
+        }
+        if (state._buyMaxBlock === null || bn > state._buyMaxBlock) {
+            const prev = state._buyMaxBlock;
+            state._buyMaxBlock = bn;
+            if (prev !== null) this._buyBlockJudge(state, prev);
+        }
+        let e = state._buyBlocks.get(bn);
+        if (!e) {
+            e = { bnb: 0, wallets: new Set(), large: false, judged: false, bundle: false, two: false };
+            state._buyBlocks.set(bn, e);
+        }
+        const before = e.judged ? this._buyBlockContrib(e) : null;
+        e.bnb += bnbAmount;
+        e.wallets.add(walletAddr);
+        if (bnbAmount >= 0.3) e.large = true;
+        if (bn < state._buyMaxBlock) {
+            // 晚到的钱包段落在已闭合的块里
+            if (!e.judged) {
+                e.judged = true;
+                const c = this._buyBlockContrib(e);
+                e.bundle = c.bundle; e.two = c.two;
+                this._buyBlockApply(state, c, null);
+            } else {
+                const after = this._buyBlockContrib(e);
+                this._buyBlockApply(state, after, before);
+                e.bundle = after.bundle; e.two = after.two;
+            }
+        }
+    }
+
+    _buyBlockJudge(state, bn) {
+        const e = state._buyBlocks.get(bn);
+        if (!e || e.judged) return;
+        e.judged = true;
+        const c = this._buyBlockContrib(e);
+        e.bundle = c.bundle; e.two = c.two;
+        this._buyBlockApply(state, c, null);
+    }
+
+    /** 一个买入块对累计的贡献：块数 / 合计 BNB / 是否做市块（大额单 >=0.3B ∨ 同块 >=3 钱包）/ 是否同块 >=2 钱包块 */
+    _buyBlockContrib(e) {
+        return { n: 1, bnb: e.bnb, bundle: e.wallets.size >= 3 || e.large, two: e.wallets.size >= 2 };
+    }
+
+    /** 把一个块的当前贡献计入累计；before=该块上一次计入时的贡献（null=第一次计入）→ 累计 = 差量修正 */
+    _buyBlockApply(state, after, before) {
+        state._buyBlockCount += after.n - (before ? before.n : 0);
+        state._bundleBlockCount += (after.bundle ? 1 : 0) - (before && before.bundle ? 1 : 0);
+        state._totalBuyBlockBnb += after.bnb - (before ? before.bnb : 0);
+        state._bundle2WalletBnb += (after.two ? after.bnb : 0) - (before && before.two ? before.bnb : 0);
+    }
+
+    /**
      * T280g/T288 捆绑拉盘簇（卖腿 bundlePumpExit 原料）。订单无关的两段式实现：
      *   价格段 _bundleTrackBlock：登记买入块首笔时刻、推进最大买入块号；块号前进 → 判定所有「已闭合且未计过」的块。
      *   钱包段（_applyWalletAggregation）：写入该块的钱包与金额，再判一次本块（晚到钱包段把已闭合块推过线时补计）。
@@ -2740,25 +2816,11 @@ class FourMemeFactorAggregator extends EventEmitter {
                 // ── T298 做市同块捆绑钱包块密度原料（2026-12-03 用户「有些做市者不用等额捆绑，
                 //    就是捆绑钱包；等额捆绑是明显特征，但非等额捆绑也没问题」→ 做市块 =
                 //    大额单（≥0.3B）∨ 同块 ≥3 钱包（等额非等额都算，即机器钱包簇）。
-                //    新买入块号到达即闭合上一块判定；Set.add 幂等 → defer 乱序回推收敛 ──
+                //    新买入块号到达即闭合上一块判定（T313 续十九起块表按块号闭合、订单无关——见 _buyBlockTrack）──
                 if (blockNumber != null) {
-                    const _bn = Number(blockNumber);
-                    if (state._curBuyBlock !== null && state._curBuyBlock !== _bn) {
-                        if (state._curBuyWallets.size >= 3 || state._curBuyHasLarge) state._bundleBlockCount++;
-                        // ── T299 续 bundle2WalletBnbSharePct：同块 ≥2 钱包块的合计 BNB ÷
-                        //    全部买入块合计 BNB（BNB 加权=热散户大额单稀释捆绑，块数口径不分离；
-                        //    详见交易台账 T299 续 PT132）──
-                        if (state._curBuyWallets.size >= 2) state._bundle2WalletBnb += state._curBuyBlockBnb;
-                        state._totalBuyBlockBnb += state._curBuyBlockBnb;
-                        state._buyBlockCount++;
-                        state._curBuyWallets.clear();
-                        state._curBuyHasLarge = false;
-                        state._curBuyBlockBnb = 0;
-                    }
-                    state._curBuyBlock = _bn;
-                    state._curBuyWallets.add(walletAddr);
-                    state._curBuyBlockBnb += bnbAmount;
-                    if (bnbAmount >= 0.3) state._curBuyHasLarge = true;
+                    // T313 续十九（2026-12-11）：块表改为按块号闭合、订单无关（_buyBlockTrack）——原「当前打开块」
+                    // 标量在实时两阶段喂食钱包段乱序回推时不收敛；直推 / 链上序下逐块读数逐位相同
+                    this._buyBlockTrack(state, Number(blockNumber), walletAddr, bnbAmount);
                 }
             }
             if (walletAddr) {
@@ -3457,10 +3519,10 @@ class FourMemeFactorAggregator extends EventEmitter {
             //    新买入块号到达即闭合上一块（defer 乱序回推=到达序近似，与 _blockGapLast 同款）──
             _buyBlockCount: 0,     // 已闭合买入块数（distinct buy block）
             _bundleBlockCount: 0,  // 其中「做市块」（大额单 或 同块 ≥3 钱包捆绑）的块数
-            _curBuyBlock: null,    // 当前打开（未闭合）的买入块号
-            _curBuyWallets: new Set(), // 当前买入块内 distinct 钱包（做市块=≥3钱包 捆绑）
-            _curBuyHasLarge: false, // 当前买入块内是否含大额单（≥0.3B）
-            _curBuyBlockBnb: 0,    // T299 续 当前买入块内合计 BNB（bundle2WalletBnbSharePct 原料）
+            // T313 续十九：买入块表（T298 bundleBlockDensityPct / T299 续 bundle2WalletBnbSharePct 的共同原料）
+            //   惰性建表：Map<块号, {bnb, wallets, large, judged, bundle, two}> + 最大买入块号（见 _buyBlockTrack）
+            _buyBlocks: null,
+            _buyMaxBlock: null,
             _bundle2WalletBnb: 0,  // 已闭合「同块 ≥2 钱包」块的合计 BNB（分子）
             _totalBuyBlockBnb: 0,  // 已闭合买入块的合计 BNB（分母）
 
