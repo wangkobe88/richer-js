@@ -66,7 +66,7 @@ console.log('A. 纯函数真值表 + 版本');
     const arm = FP.armSteadyBigOrder;
     check('A1 常量 0.168（B / 实体）；因子门版本 FP78；注册表版本 PT148', () => {
         assert.strictEqual(FP.STEADY_BIG_ORDER_MIN_AVG_BNB, 0.168);
-        assert.strictEqual(FP.FACTOR_PREBUY_VERSION, 'FP79'); assert.strictEqual(PTR.POINT_TYPE_VERSION, 'PT149');
+        assert.strictEqual(FP.FACTOR_PREBUY_VERSION, 'FP80'); assert.strictEqual(PTR.POINT_TYPE_VERSION, 'PT151');
     });
     check('A2 真值表：恰线 0.168 命中 / 0.1679 不命中 / 0.1689 命中 / 空窗零值 0 不命中（有证据零值）', () => {
         assert.deepStrictEqual(arm({ [KEY]: 0.168 }), { hit: true, avgBnb: 0.168 });
@@ -196,17 +196,17 @@ console.log('C. 显式激活约束（注册表）');
         assert.deepStrictEqual(pol('suspected_weak_zhuang'), { ...pol('steady_trend_climb'), factorCheckArmActivate: a.slice(0, 16) }, '弱庄 policy = 持续上涨 policy 去掉仅持续上涨激活的臂');
         assert.strictEqual(new Set(a).size, 17, '清单无重复');
     });
-    check('C2 门层激活解析：三个类型 fp=skip；聪明钱 / 弱庄 16 条、末位=本臂，持续上涨 17 条、本臂倒数第二（PT149 起末位 steady_low_density）；显式激活臂集含本臂且倒数第二', () => {
+    check('C2 门层激活解析：三个类型 fp=skip；聪明钱 / 弱庄 16 条、末位=本臂，持续上涨 17 条、本臂倒数第二（PT149 起末位 steady_low_density）；显式激活臂集含本臂且倒数第三（FP80 起末位 mm_burst_then_dry、倒数第二 steady_low_density）', () => {
         for (const id of FAM) {
             const a = GL.resolveGateActivation(pol(id));
             assert.strictEqual(a.fp, 'skip'); assert.strictEqual(a.fpActiveArms[a.fpActiveArms.length - (id === 'steady_trend_climb' ? 2 : 1)], 'steady_big_order', id); assert.strictEqual(a.fpActiveArms.length, id === 'steady_trend_climb' ? 17 : 16);
         }
         assert.ok(FP.ACTIVATION_ONLY_ARM_CODES.has('steady_big_order'));
-        assert.strictEqual([...FP.ACTIVATION_ONLY_ARM_CODES][FP.ACTIVATION_ONLY_ARM_CODES.size - 2], 'steady_big_order');
+        assert.strictEqual([...FP.ACTIVATION_ONLY_ARM_CODES][FP.ACTIVATION_ONLY_ARM_CODES.size - 3], 'steady_big_order');
     });
-    check('C3 普通做市币清单不变（七条、不含本臂）；其余类型逐个不含', () => {
+    check('C3 普通做市币清单（八条——PT151 起末位 mm_burst_then_dry、不含本臂）；其余类型逐个不含', () => {
         const mm = pol('market_maker_regular_pit').factorCheckArmActivate;
-        assert.deepStrictEqual(mm, ['mm_heavy_sell_pressure', 'mm_notorious_holder', 'mm_giant_buy_block', 'mm_big_buyer_dumping', 'mm_pure_pair_share', 'mm_fast_block_pull', 'mm_pulse_leg']);
+        assert.deepStrictEqual(mm, ['mm_heavy_sell_pressure', 'mm_notorious_holder', 'mm_giant_buy_block', 'mm_big_buyer_dumping', 'mm_pure_pair_share', 'mm_fast_block_pull', 'mm_pulse_leg', 'mm_burst_then_dry']);
         for (const t of PTR.POINT_TYPES) {
             if (!t || !t.policy || FAM.includes(t.id)) continue;
             assert.ok(!(t.policy.factorCheckArmActivate || []).includes('steady_big_order'), t.id);
@@ -237,7 +237,7 @@ console.log('D. 门层分派');
     check('D4 cheatOnly 不激活（显式激活臂不进常规臂链）', () => assert.deepStrictEqual([...triple(r2, ARM), r2.pass], [true, false, false, true]));
     check('D5 门行位置：steady_big_order 在 mm_pulse_leg / mm_fast_block_pull 之后（PT149 起门行末位=参与密度低臂）；链序：与更前的臂同命中 → 领拒因=更前的臂，本臂仍计入拦截集', () => {
         const ids = r1.gates.map((g) => g.id);
-        assert.deepStrictEqual(ids.slice(-4), ['mm_fast_block_pull', 'mm_pulse_leg', ARM, 'steady_low_density']);
+        assert.deepStrictEqual(ids.slice(-5), ['mm_fast_block_pull', 'mm_pulse_leg', ARM, 'steady_low_density', 'mm_burst_then_dry']);
         const both = FP.evaluateFactorPreBuy({ ...clean(), buyDerived: { launchSquad: { domPct: 40, waveWallets: 1 } } }, { armAllow: [ARM, 'launch_bundle_dom'], trendFactors: HIT });
         assert.strictEqual(both.reason, 'launch_bundle_dom', '领拒因=链序在前的臂');
         assert.deepStrictEqual([...triple(both, ARM)], [true, true, true], '因子门内命中臂全部计入拦截集');
@@ -354,11 +354,11 @@ console.log('F. 接线源码锁');
     const fp = read('src', 'market-analysis', 'factor-pre-buy-check.js');
     check('F1 因子门：臂读 fire 因子表 / onlyHits / buildFactorGates / 门行 / 类别 / 门码 / 显式激活臂集末位 / 导出 / 版本注记含用户机制原话', () => {
         assert.ok(fp.includes('const steadyBigOrder = armSteadyBigOrder(opts.trendFactors || null);'));
-        assert.ok(fp.includes('...mmFastBlockPullCode, ...mmPulseLegCode, ...steadyBigOrderCode, ...steadyLowDensityCode];'));
-        assert.ok(fp.includes('mmFastBlockPull, mmPulseLeg, steadyBigOrder, steadyLowDensity, holderTrendLoss, bundleExtreme,'));
+        assert.ok(fp.includes('...mmFastBlockPullCode, ...mmPulseLegCode, ...steadyBigOrderCode, ...steadyLowDensityCode, ...mmBurstThenDryCode];'));
+        assert.ok(fp.includes('mmFastBlockPull, mmPulseLeg, steadyBigOrder, steadyLowDensity, mmBurstThenDry, holderTrendLoss, bundleExtreme,'));
         assert.ok(fp.includes("id: 'steady_big_order', label: '参与结构·大单买入',"));
         assert.ok(fp.includes("steady_big_order: 'participation'") && fp.includes("steady_big_order: ['steady_big_order']"));
-        assert.ok(fp.includes("'mm_fast_block_pull', 'mm_pulse_leg', 'steady_big_order', 'steady_low_density']);"));
+        assert.ok(fp.includes("'mm_fast_block_pull', 'mm_pulse_leg', 'steady_big_order', 'steady_low_density', 'mm_burst_then_dry']);"));
         assert.ok(fp.includes('STEADY_BIG_ORDER_MIN_AVG_BNB, armSteadyBigOrder,'));
         assert.ok(/FP78=T313 续二十一 续/.test(fp) && fp.includes('买入额度比较大但是整体活跃度又不好') && fp.includes('落这一个门吧'));
         assert.ok(fp.includes("const STEADY_BIG_ORDER_MIN_AVG_BNB = 0.168;") && fp.includes('return { hit: v >= STEADY_BIG_ORDER_MIN_AVG_BNB, avgBnb: v };'));
@@ -368,7 +368,7 @@ console.log('F. 接线源码锁');
         assert.ok(/PT148=T313 续二十一 续/.test(r), '版本行仍写明 PT148=本臂（PT149 起不再是行首那一段）');
         assert.strictEqual((r.match(/'steady_big_order'/g) || []).length, 2);
         assert.ok(r.includes("factorCheckArmActivate: STEADY_TREND_CLIMB_POLICY.factorCheckArmActivate.filter((c) => !STEADY_ONLY_ARM_ACTIVATE.includes(c)),"), '聪明钱类型展开持续上涨清单并剔除仅持续上涨激活的臂（PT149 起）');
-        assert.ok(/const POINT_TYPE_VERSION = 'PT149';/.test(r));
+        assert.ok(/const POINT_TYPE_VERSION = 'PT151';/.test(r));
     });
     check('F3 FA：环写点在 _applyWalletAggregation（直推 / defer 唯一汇合点）内、钱包 null 行不进环；读点 now 入参、窗 slowDevAvgWinMs；发射键', () => {
         const fa = read('src', 'services', 'FourMemeFactorAggregator.js');

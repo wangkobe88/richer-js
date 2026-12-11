@@ -1,6 +1,6 @@
 #!/usr/bin/env node
 /**
- * T313 续二十五「持续上涨·参与密度低」单测（FP79 steady_low_density 显式激活臂 + PT149；2026-12-11 用户「“actTradersPerBnb <= 6.74”
+ * T313 续二十五「持续上涨·参与密度低」单测（FP79 steady_low_density 显式激活臂 + PT149——现行版本号随新臂顺延，断言同步；2026-12-11 用户「“actTradersPerBnb <= 6.74”
  * 可以先落一个门」，此前用户问「类型是不是要局限在 持续上涨 这一类上更合适？」——按类型拆：密度低的证据几乎全在持续上涨一类，
  * 疑似弱庄一类命中的全是赢家、聪明钱一类两窗方向不一 → ★仅持续上涨一个类型激活）——零 DB 零网络。
  *
@@ -65,9 +65,9 @@ const NOW = T0 + 11000; // 夹具里最后一笔 tick 之后
 console.log('A. 纯函数真值表 + 版本');
 {
     const arm = FP.armSteadyLowDensity;
-    check('A1 常量 6.74（独立钱包 / B）；因子门版本 FP79；注册表版本 PT149', () => {
+    check('A1 常量 6.74（独立钱包 / B）；现行因子门 / 注册表版本（本臂落地时 FP79 / PT149）', () => {
         assert.strictEqual(FP.STEADY_LOW_DENSITY_MAX_TRADERS_PER_BNB, 6.74);
-        assert.strictEqual(FP.FACTOR_PREBUY_VERSION, 'FP79'); assert.strictEqual(PTR.POINT_TYPE_VERSION, 'PT149');
+        assert.strictEqual(FP.FACTOR_PREBUY_VERSION, 'FP80'); assert.strictEqual(PTR.POINT_TYPE_VERSION, 'PT151');
     });
     check('A2 真值表：恰线 6.74 命中 / 6.75 不命中 / 0 命中 / 1.16 命中 / 24.6 不命中', () => {
         assert.deepStrictEqual(arm({ [KEY]: 6.74 }), { hit: true, tradersPerBnb: 6.74 });
@@ -200,22 +200,22 @@ console.log('C. 注册表：★仅持续上涨一类激活');
         assert.strictEqual(new Set(arms(STEADY)).size, 17, '清单无重复');
         for (const c of PTR.STEADY_ONLY_ARM_ACTIVATE) assert.ok(!arms(SMART).includes(c) && !arms(WEAK).includes(c), `仅持续上涨的臂 ${c} 不得进另两类`);
     });
-    check('C3 ★家族公共臂不受影响：大单臂等 16 条仍是三个类型同进同出；做市七条臂不变；仅持续上涨那一臂是清单里唯一的三类不同项', () => {
+    check('C3 ★家族公共臂不受影响：大单臂等 16 条仍是三个类型同进同出；做市八条臂（PT151 起末位 mm_burst_then_dry）不变；仅持续上涨那一臂是清单里唯一的三类不同项', () => {
         for (const c of arms(WEAK)) {
             const who = PTR.POINT_TYPES.filter((t) => t && t.policy && (t.policy.factorCheckArmActivate || []).includes(c)).map((t) => t.id);
             for (const id of [SMART, STEADY, WEAK]) assert.ok(who.includes(id), `家族公共臂 ${c} 仍须在 ${id} 的清单里`); // 有的公共臂另有激活方（如 crowd_buy_in 的 unfired 叠加式），这里只锁「三类都含」
         }
         assert.deepStrictEqual(PTR.POINT_TYPES.filter((t) => t.policy && (t.policy.factorCheckArmActivate || []).includes('steady_big_order')).map((t) => t.id).sort(), [SMART, STEADY, WEAK].sort());
-        assert.deepStrictEqual(arms('market_maker_regular_pit'), ['mm_heavy_sell_pressure', 'mm_notorious_holder', 'mm_giant_buy_block', 'mm_big_buyer_dumping', 'mm_pure_pair_share', 'mm_fast_block_pull', 'mm_pulse_leg']);
+        assert.deepStrictEqual(arms('market_maker_regular_pit'), ['mm_heavy_sell_pressure', 'mm_notorious_holder', 'mm_giant_buy_block', 'mm_big_buyer_dumping', 'mm_pure_pair_share', 'mm_fast_block_pull', 'mm_pulse_leg', 'mm_burst_then_dry']);
     });
-    check('C4 门层激活解析：持续上涨 skip + 17 条（末位本臂）；聪明钱 / 弱庄 skip + 16 条（末位 steady_big_order）；显式激活臂集含本臂且末位', () => {
+    check('C4 门层激活解析：持续上涨 skip + 17 条（末位本臂）；聪明钱 / 弱庄 skip + 16 条（末位 steady_big_order）；显式激活臂集含本臂且倒数第二（FP80 起末位=mm_burst_then_dry）', () => {
         const a = GL.resolveGateActivation(pol(STEADY)), b = GL.resolveGateActivation(pol(SMART)), c = GL.resolveGateActivation(pol(WEAK));
         assert.deepStrictEqual([a.fp, a.fpActiveArms.length, a.fpActiveArms[16]], ['skip', 17, 'steady_low_density']);
         assert.deepStrictEqual([b.fp, b.fpActiveArms.length, b.fpActiveArms[15]], ['skip', 16, 'steady_big_order']);
         assert.deepStrictEqual([c.fp, c.fpActiveArms.length, c.fpActiveArms[15]], ['skip', 16, 'steady_big_order']);
         assert.deepStrictEqual(b, c);
         assert.ok(FP.ACTIVATION_ONLY_ARM_CODES.has('steady_low_density'));
-        assert.strictEqual([...FP.ACTIVATION_ONLY_ARM_CODES][FP.ACTIVATION_ONLY_ARM_CODES.size - 1], 'steady_low_density');
+        assert.strictEqual([...FP.ACTIVATION_ONLY_ARM_CODES][FP.ACTIVATION_ONLY_ARM_CODES.size - 2], 'steady_low_density');
     });
     const rsrc = fs.readFileSync(path.join(ROOT, 'src', 'market-analysis', 'point-type-router.js'), 'utf8');
     check('C5 注册表源码形状：带引号的臂码恰出现 1 次；常量在持续上涨 policy 之前定义；持续上涨清单末位展开常量；聪明钱条目展开时剔除；导出在场', () => {
@@ -224,8 +224,8 @@ console.log('C. 注册表：★仅持续上涨一类激活');
         assert.ok(iC > 0 && iC < iP, '常量先于 policy 定义');
         assert.ok(rsrc.includes('...STEADY_ONLY_ARM_ACTIVATE],'), '持续上涨清单末位展开常量');
         assert.ok(rsrc.includes('factorCheckArmActivate: STEADY_TREND_CLIMB_POLICY.factorCheckArmActivate.filter((c) => !STEADY_ONLY_ARM_ACTIVATE.includes(c)),'));
-        assert.ok(/\/\* PT149=T313 续二十五/.test(rsrc) || /\/\/ PT149=T313 续二十五/.test(rsrc));
-        assert.ok(/const POINT_TYPE_VERSION = 'PT149';/.test(rsrc));
+        assert.ok(/PT149=T313 续二十五/.test(rsrc), '版本注记链里仍写明 PT149=T313 续二十五（PT151 起前面还有 PT151=续二十七 与 PT150 的说明）');
+        assert.ok(/const POINT_TYPE_VERSION = 'PT151';/.test(rsrc));
     });
     check('C6 其余类型逐个不含（含 unfired 叠加式 / 做市 / famous 坑 / normal）', () => {
         for (const t of PTR.POINT_TYPES) {
@@ -264,9 +264,9 @@ console.log('D. 门层分派');
     check('D3 allow 激活：拒 reason=steady_low_density、门行三元组全真', () => assert.deepStrictEqual([r1.pass, r1.reason, r1.arms, ...triple(r1, ARM)], [false, ARM, [ARM], true, true, true]));
     const r2 = FP.evaluateFactorPreBuy(clean(), { armClass: 'cheat', trendFactors: HIT });
     check('D4 cheatOnly 不激活（显式激活臂不进常规臂链）', () => assert.deepStrictEqual([...triple(r2, ARM), r2.pass], [true, false, false, true]));
-    check('D5 ★门行末位=steady_low_density（steady_big_order / mm_pulse_leg / mm_fast_block_pull 之后）；链序：与更前的臂同命中 → 领拒因=更前的臂，本臂仍计入拦截集', () => {
+    check('D5 ★门行倒数第二=steady_low_density（steady_big_order / mm_pulse_leg / mm_fast_block_pull 之后；FP80 起末位=做市·短时突拉后流动性消减臂）；链序：与更前的臂同命中 → 领拒因=更前的臂，本臂仍计入拦截集', () => {
         const ids = r1.gates.map((g) => g.id);
-        assert.deepStrictEqual(ids.slice(-4), ['mm_fast_block_pull', 'mm_pulse_leg', 'steady_big_order', ARM]);
+        assert.deepStrictEqual(ids.slice(-5), ['mm_fast_block_pull', 'mm_pulse_leg', 'steady_big_order', ARM, 'mm_burst_then_dry']);
         const both = FP.evaluateFactorPreBuy({ ...clean(), buyDerived: { launchSquad: { domPct: 40, waveWallets: 1 } } }, { armAllow: [ARM, 'launch_bundle_dom'], trendFactors: HIT });
         assert.strictEqual(both.reason, 'launch_bundle_dom', '领拒因=链序在前的臂');
         assert.deepStrictEqual([...triple(both, ARM)], [true, true, true]);
@@ -379,18 +379,18 @@ console.log('F. 接线源码锁');
     const fp = read('src', 'market-analysis', 'factor-pre-buy-check.js');
     check('F1 因子门：臂读 fire 因子表 / onlyHits / buildFactorGates / 门行 / 类别 / 门码 / 显式激活臂集末位 / 导出 / 版本注记含用户原话', () => {
         assert.ok(fp.includes('const steadyLowDensity = armSteadyLowDensity(opts.trendFactors || null);'));
-        assert.ok(fp.includes('...mmPulseLegCode, ...steadyBigOrderCode, ...steadyLowDensityCode];'));
-        assert.ok(fp.includes('mmPulseLeg, steadyBigOrder, steadyLowDensity, holderTrendLoss, bundleExtreme,'));
+        assert.ok(fp.includes('...mmPulseLegCode, ...steadyBigOrderCode, ...steadyLowDensityCode, ...mmBurstThenDryCode];'));
+        assert.ok(fp.includes('mmPulseLeg, steadyBigOrder, steadyLowDensity, mmBurstThenDry, holderTrendLoss, bundleExtreme,'));
         assert.ok(fp.includes("id: 'steady_low_density', label: '参与结构·参与密度低',"));
         assert.ok(fp.includes("steady_low_density: 'participation'") && fp.includes("steady_low_density: ['steady_low_density']"));
-        assert.ok(fp.includes("'steady_big_order', 'steady_low_density']);"));
+        assert.ok(fp.includes("'steady_big_order', 'steady_low_density', 'mm_burst_then_dry']);"));
         assert.ok(fp.includes('STEADY_LOW_DENSITY_MAX_TRADERS_PER_BNB, armSteadyLowDensity,'));
         assert.ok(/FP79=T313 续二十五/.test(fp) && fp.includes('可以先落一个门') && fp.includes('类型是不是要局限在 持续上涨 这一类上更合适'));
         assert.ok(fp.includes("const STEADY_LOW_DENSITY_MAX_TRADERS_PER_BNB = 6.74;") && fp.includes('return { hit: v <= STEADY_LOW_DENSITY_MAX_TRADERS_PER_BNB, tradersPerBnb: v };'));
     });
-    check('F2 注册表：版本 PT149、版本注记写明「仅持续上涨一个类型激活」、臂码恰 1 次、常量定义 / 末位展开 / 聪明钱剔除 / 导出', () => {
+    check('F2 注册表：版本 PT151（PT149=本臂落地时的版本，注记链里仍在）、版本注记写明「仅持续上涨一个类型激活」、臂码恰 1 次、常量定义 / 末位展开 / 聪明钱剔除 / 导出', () => {
         const r = read('src', 'market-analysis', 'point-type-router.js');
-        assert.ok(/const POINT_TYPE_VERSION = 'PT149'; \/\/ PT149=T313 续二十五/.test(r) && r.includes('仅持续上涨一个类型激活'));
+        assert.ok(/const POINT_TYPE_VERSION = 'PT151'; \/\/ PT151=T313 续二十七/.test(r) && /PT149=T313 续二十五/.test(r) && r.includes('仅持续上涨一个类型激活'));
         assert.strictEqual((r.match(/'steady_low_density'/g) || []).length, 1);
         assert.ok(r.includes("const STEADY_ONLY_ARM_ACTIVATE = ['steady_low_density'];"));
         assert.ok(r.includes('...STEADY_ONLY_ARM_ACTIVATE],'));

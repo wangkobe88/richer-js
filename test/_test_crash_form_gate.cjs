@@ -141,7 +141,7 @@ check('A12 判据数值随 trace 透出（信号页展示用）', FP.judgeCrashF
 console.log('\nB. 因子门接线（FP48 臂 crash_form）');
 {
   const r = FP.evaluateFactorPreBuy(snap(base()));
-  check('B1 形态命中 → arms 含 crash_form、拒因 crash_form、pass=false', [r.pass, r.reason, r.arms, r.version], [false, 'crash_form', ['crash_form'], 'FP79']);
+  check('B1 形态命中 → arms 含 crash_form、拒因 crash_form、pass=false', [r.pass, r.reason, r.arms, r.version], [false, 'crash_form', ['crash_form'], 'FP80']);
   check('B2 trace.crashForm 留痕（分支 + 判据八键）', [r.trace.crashForm.branch, r.trace.crashForm.nearTail10BuyN, r.trace.crashForm.nearTail10SellBnb], ['crash_form', 0, 0.11]);
   const g = r.gates.find((x) => x.id === 'crash_form');
   check('B3 门行 crash_form：点位形态类、hit=true、值带分支与判据', [g.category, g.hit, g.label, g.value.startsWith('无回调+无换手 chg5-4.6% vsAth-24.4%'), g.value.includes('尾10s买0笔 卖0.11B')], ['entry', true, 'FP48·crash形态（无回调无换手）', true, true]);
@@ -164,7 +164,7 @@ console.log('\nB. 因子门接线（FP48 臂 crash_form）');
   ok('B10 不在作弊类臂清单（CHEAT_CLASS_ARM_CODES）', !FP.CHEAT_CLASS_ARM_CODES.has('crash_form'));
   // 存量臂不受影响：全臂放行形状的门行数 = 39 存量 + 1（crash_form）
   const plain = FP.evaluateFactorPreBuy(snap({ chg30Pct: 0 }));
-  check('B11 门行数 66（FP48 crash_form + T253b wash + T256 参与结构三臂 + TPA 持仓门行 + T267 老票临买复热 + T280e 买前涌入 + T283 买点下跌腿 + T289 买点最后一跳 + T292 上涨腿不足 30 秒 + T292 上涨腿起点过高 + T293 最后一分钟涌入的买单大多是超小额 + T294 最后一分钟买入靠尘埃单凑够 + T295 开盘捆绑块 + T304 dev 自买未清仓 + T315 续十三 买点前短窗买入额过猛 + T313 续七 巨大购买块 + T313 续十 大单钱包已开始出货 + T313 续十三 前期买家已跑光 + T313 续十七 同块成对买入占比过高 + T313 续十八 做市两条点位形态臂 + T313 续二十一 续 持续上涨家族大单买入臂 + T313 续二十五 持续上涨参与密度低臂）且每行带类别', [plain.gates.length, plain.gates.filter((x) => !x.category).length, plain.version], [66, 0, 'FP79']);
+  check('B11 门行数 67（FP48 crash_form + T253b wash + T256 参与结构三臂 + TPA 持仓门行 + T267 老票临买复热 + T280e 买前涌入 + T283 买点下跌腿 + T289 买点最后一跳 + T292 上涨腿不足 30 秒 + T292 上涨腿起点过高 + T293 最后一分钟涌入的买单大多是超小额 + T294 最后一分钟买入靠尘埃单凑够 + T295 开盘捆绑块 + T304 dev 自买未清仓 + T315 续十三 买点前短窗买入额过猛 + T313 续七 巨大购买块 + T313 续十 大单钱包已开始出货 + T313 续十三 前期买家已跑光 + T313 续十七 同块成对买入占比过高 + T313 续十八 做市两条点位形态臂 + T313 续二十一 续 持续上涨家族大单买入臂 + T313 续二十五 持续上涨参与密度低臂 + T313 续二十七 做市短时突拉后流动性消减臂）且每行带类别', [plain.gates.length, plain.gates.filter((x) => !x.category).length, plain.version], [67, 0, 'FP80']);
 }
 
 console.log('\nC. BP 因子代 BPF3：不再答维度题');
@@ -183,7 +183,7 @@ console.log('\nD. 单一真相源与版本锁');
   const frSrc = fs.readFileSync(path.join(ROOT, 'src/market-analysis/factor-responders.js'), 'utf8');
   const fpSrc = fs.readFileSync(path.join(ROOT, 'src/market-analysis/factor-pre-buy-check.js'), 'utf8');
   ok('D2 factor-responders 体内无判据实现（防两处判据漂移）', !/function judgeCrashForm\(/.test(frSrc) && !/CRASHFORM_VS_ATH_MAX = /.test(frSrc));
-  check('D3 版本常量', [FP.FACTOR_PREBUY_VERSION, FR.BUY_POINT_FACTOR_VERSION, FR.CHEAT_FACTOR_VERSION, FR.ACT_FRONT_FACTOR_VERSION], ['FP79', 'BPF3', 'CF1', 'AF3']);
+  check('D3 版本常量', [FP.FACTOR_PREBUY_VERSION, FR.BUY_POINT_FACTOR_VERSION, FR.CHEAT_FACTOR_VERSION, FR.ACT_FRONT_FACTOR_VERSION], ['FP80', 'BPF3', 'CF1', 'AF3']);
   ok('D4 臂挂点在臂链末位（famous 早窗快闪分支之前、紧邻 else）', /else if \(_crashFormHit\) arms\.push\('crash_form'\);\s*\n\s*else \{ \/\/ FP11 famous 早窗快闪双支/.test(fpSrc));
   const bpSvc = fs.readFileSync(path.join(ROOT, 'src/market-analysis/BuyPointCheckService.js'), 'utf8');
   const eng = fs.readFileSync(path.join(ROOT, 'src/trading-engine/core/AbstractTradingEngine.js'), 'utf8');
@@ -206,7 +206,7 @@ console.log('\nE. 引擎级：真快照 → service 因子门命中（零 DB：d
   const META = { symbol: 'TST', name: 'Test', platform: 'flap', createdAtMs: T0, totalSupply: 1e9, creatorAddress: w(9) };
   const { svc, calls } = mk(pureFormTicks);
   const fg = await svc.evaluateFactorPreBuy('0xtok', META, {}, {});
-  check('E1 纯形态：因子门拒，拒因 crash_form（引擎 execution_reason=factor_gate_crash_form）', [fg.status, fg.pass, fg.reason, fg.version, fg.arms], ['assessed', false, 'crash_form', 'FP79', ['crash_form']]);
+  check('E1 纯形态：因子门拒，拒因 crash_form（引擎 execution_reason=factor_gate_crash_form）', [fg.status, fg.pass, fg.reason, fg.version, fg.arms], ['assessed', false, 'crash_form', 'FP80', ['crash_form']]);
   const g = fg.gates.find((x) => x.id === 'crash_form');
   check('E2 门行 crash_form hit、值带判据（无回调+无换手 / 尾10s买0笔）', [g.hit, g.value.includes('无回调+无换手'), g.value.includes('尾10s买0笔 卖0.06B'), g.category], [true, true, true, 'entry']);
   check('E2b trace.crashForm 判据（真快照数值）', [fg.trace.crashForm.branch, fg.trace.crashForm.nearTail10BuyN, fg.trace.crashForm.currentVsAthPct.toFixed(2), fg.trace.crashForm.nearTail10SellBnb], ['crash_form', 0, '-26.51', 0.06]);

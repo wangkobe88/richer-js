@@ -7570,3 +7570,7 @@ N 块内价格有变动的买点只占 17.5%（1 块）~53.8%（10 块），变�
 *八、若落地要做的事*：同步约十件钉版本的既有测试与信号页类别镜像（`experiment_signals.js` 的门 → 类别表加 `sell_tick_entry: 'entry'`）；`_test_mm_pull_speed_arms` C7 留档锁按类型改写（做市币不变、未火低活例外）；版本号按当时最新顺延（main 上 PT151 / FP80 已归 T313 续二十七）；CLAUDE.md / 当前最优买卖策略同步；现行三窗基线换成带本臂的实验（本节三条实验行的版本串是对拍后缀，正式落地后重跑或注明等价）。对拍臂提交留档 `logs/t313x26-20261211/t313x26b-afpass-selltick.patch`（本地 git 标签 `local/t313x26b-selltick`）。
 
 *九、留档*：驱动 `scripts/tmp-t313x26b-ab.sh`；拆解 `scripts/mm-gate-audit/75-unfired-afpass-ab.js`（离场归因改成合并装载 `trades-*.jsonl.gz`）；审计取数 `logs/mm-audit-20261211-x26b-fb/`（实验臂；对照沿用 `logs/mm-audit-20261211-x26/`），182 `/home/ubuntu/mm-audit-20261211-x26b`、`-x26b-fb`；对拍输出 `logs/t313x26-20261211/t313x26b-selltick-*`；`scripts/mm-gate-audit/77-unfired-selltick.js`（按触发拆 / 买入触发内部单键扫描 + 置换零分布 / 三方总览与自证）。
+
+---
+
+**T313 续二十七 普通做市币「短时突拉后流动性消减」显式激活臂 `mm_burst_then_dry`（FP80 / PT151；判据 `maxBlockBuyBnb >= 1.41` ∧ `postPeakLiqPct < 15`，仅普通做市币激活、清单七条 → 八条）——占号（正文随落地文档提交补齐；2026-12-11 用户看完回测 `ffa15e74-008d-4896-a3a1-e1a4bc002013` 信号页上 LOOP `0xbea9b8e531b1e09f136fdae080915b688d5f7777` 的买点后「买入的点位是不是过高了，不仅如此，这么高的价格，似乎是一个突然的拉盘上来的，我认为这个形态不健康，请帮忙分析一下」→「A/B 同时满足我认为就是一个短时间上涨后流动性消减，把 A/B 同时满足 落成一个门吧」；并行会话已确认案号与版本号归本会话 richer-js-64——PT150 被 续二十六 的 182 本地对拍补丁占用、不回收）**

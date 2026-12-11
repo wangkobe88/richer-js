@@ -140,6 +140,7 @@ node preleg-ticks.cjs <audit.jsonl.gz> data/tick-cache/backtest/<scopeKey> <输�
 |---|---|
 | `69-steady-bigorder-exempt.js` `[--list]` | 持续上涨家族「大单」臂（`bundledAvgTradeBnb300 >= 0.168`）的腿前放行条件（T313 续二十一）：大单命中回合按「上涨腿之前」拆三块（A 腿从发行开始 / B 腿前有成交·没大跌 / C 腿前跌过）、放行试算（整族胜率 / 收益率）、对半切、两条线的敏感度、「有一定交易量」的方向、现成键 `max10sDropPct` 与 `bundledEffBuyers300` 能否替代；`--list` 逐条带地址 |
 | `74-steady-pq-bytype.js` | 持续上涨家族按类型拆（T313 续二十五）：持续上涨 / 聪明钱持续上涨 / 疑似弱庄三类里，大单 P 与参与密度低 Q 各自的读数、Q ∧ ¬P（大单臂落地后还能多拦的增量）、密度键在各类型的分布——「一条臂该不该只落在持续上涨」的依据（结论：密度低只落持续上涨） |
+| `76-mm-burst-then-dry.js` `[--list]` | 普通做市币「短时突拉后流动性消减」臂（T313 续二十七，`mm_burst_then_dry` = `maxBlockBuyBnb >= 1.41` ∧ `postPeakLiqPct < 15`）的静态依据：A / B / A∧B / A∨B 的命中回合战绩与拿掉后的胜率 / 收益率、两条线各自的敏感度、试过不采用的改法留档（腿起点过高 / 尾跳占比 / 点位上限 / 放宽三条近失臂给做市币）、「点位高 / 拉得急」分组读数（两窗方向不一）；`--list` 命中回合逐条带地址。落地时的静态基线 = `logs/mm-audit-20261211-7arms/` |
 
 ## 口径与坑
 

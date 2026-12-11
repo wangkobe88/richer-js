@@ -153,7 +153,7 @@ check('B4 policy = 原臂全豁免四键 + factorCheckArmActivate [recent_buy_su
   assert.deepStrictEqual(rest, FULL_EXEMPT);
   assert.deepStrictEqual(factorCheckArmActivate, ['recent_buy_surge']);
 });
-check('B5 版本 PT141', () => assert.strictEqual(POINT_TYPE_VERSION, 'PT149'));
+check('B5 版本 PT141', () => assert.strictEqual(POINT_TYPE_VERSION, 'PT151'));
 
 console.log('C. ★排位');
 check('C1 unfired_low_activity → 本类型 → early_liquidity_entry → normal', () => {
