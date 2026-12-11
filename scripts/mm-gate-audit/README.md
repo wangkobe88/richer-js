@@ -28,11 +28,11 @@
    | w2 | `983caad8-eb56-4ce9-8d11-28437efbf081` | 142 票 +4.8247 B |
 
    产物拉回本地（不进 git）。换别的实验：放别的目录，分析时带 `MM_AUDIT_DIR=<目录>`。
-   结束行 `AUDIT_OK` 带 **实验 id / 信号数 / 成交条数与票数 / Σpnl / 买点定位各口径条数**，旁边落 `<输出>.summary.json`；本地 `lib.js` 装载时也打印一行同样的身份行——**每次分析先拿它跟官方口径对一遍**（2026-12-11 事故：拉错了目录，把没加候选 C 臂的旧数据当成新基线分析了半天）。
+   结束行 `AUDIT_OK` 带 **实验 id / 信号数 / 成交条数与票数 / Σpnl / 买点定位各口径条数**，旁边落 `<输出>.summary.json`；本地 `lib.js` 装载时也打印一行同样的身份行——**每次分析先拿它跟官方口径对一遍**（2026-12-11：临时核对脚本没带 `MM_AUDIT_DIR`，读的是缺省目录里的旧基线数据，被当成新基线看了一轮）。
 
 ## 买点定位（as-of）：fire tick，不是「信号时刻的最后一笔」
 
-`audit.cjs` / `block-features.cjs` 共用 `asis.js`：把每条买信号对到**触发它的那一笔 tick**（fire tick）——因子表 `sinceLaunchTrades`=喂进 FA 的全史笔数 N，fire tick=该票非尘 tick（≥0.001 B，回测尘门同线）按链上真序的第 N 笔；自检①方向=`anchorTickIsBuy` ②前 N 笔的有成交块数=`tradedBlkCount`。定位不到（`mismatch` / `nofed` / `timecut`）回落时刻截并如实标 `asis`；`blib.js` 只保留定位过的行。
+`audit.cjs` / `block-features.cjs` 共用 `asis.js`：把每条买信号对到**触发它的那一笔 tick**（fire tick）——因子表 `sinceLaunchTrades`=喂进 FA 的全史笔数 N，fire tick=该票非尘 tick（≥0.001 B，回测尘门同线）按链上真序的第 N 笔；自检①方向=`anchorTickIsBuy` ②前 N 笔的有成交块数 − `tradedBlkCount`（块数差）须 ≥ 0——`tradedBlkCount` 只数可靠价 tick 所在的块，只含小额 tick 的块不开块，小正数是正常的；差 < 0=状态被清过（prune 复流后笔数从 0 重计）不认。定位不到（`mismatch` / `prune_suspect` / `nofed` / `timecut`）回落时刻截并如实标 `asis`；`blib.js` 只保留 `verified` 的行。独立佐证=`audit.cjs` 的「成交价÷fire tick 价」分位数行（虚拟买入按 fire 价成交，应集中在中位 ±1% 内）。
 
 为什么不能按信号时刻截：回测买评估是去抖到期后由**下一笔 tick 的到达**触发，因子表 / 门层建在这一笔之上；信号行时刻是到期时刻，落在上一块与这一块之间；而 `block_time` 只有整秒、一秒里有 2~3 个块——「时刻 ≤ 信号时刻的最后一笔」取到的是该秒链上最晚的一笔，常常在 fire tick **之后**（同秒后面的块=马后炮）。首版静态口径「买点最新一笔是卖出」就是这样被污染的：w2 静态 31 回合 vs 引擎键 `anchorTickIsBuy==0` 只有 20 回合、仅 13 回合重合，且静态命中的「亏」有一大半是买点之后才发生的卖出。**凡「买点时刻的状态」一律读 fire 因子表（`tf.*`）或 `asis` 定位过的区块原料**；`42` / `44` / `45` 里的「卖单触发」读数是时刻截口径，已作废。
 

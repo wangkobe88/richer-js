@@ -7,8 +7,8 @@
 //            stale（买点后没有任何 tick）/ 成交信号的回合盈亏 pnl（与 scripts/tmp-round-pnl.cjs 同一套 FIFO 口径）/
 //            asis（买点定位口径：verified=对到 fire tick 且自检过；其余取值见 asis.js）/ ft=[块号, log序, 1买0卖, 额度B]（fire tick）
 //   ⚠买点 = fire tick（asis.js：因子表 sinceLaunchTrades 第 N 笔非尘 tick），不是「时刻 ≤ 信号时刻的最后一笔」——后者会吃到同秒后面的块（马后炮）。
-//   结束行带 实验 id / 信号数 / 成交票数 / Σpnl：拉回本地后须与官方口径对上再往下分析（2026-12-11 事故：拉错了目录，
-//   把「没加候选 C 臂」的旧数据当成新基线分析了半天——首版产物不带实验 id，无从发现）。
+//   结束行带 实验 id / 信号数 / 成交票数 / Σpnl：拉回本地后须与官方口径对上再往下分析（2026-12-11：临时核对脚本没带
+//   MM_AUDIT_DIR、读的是缺省目录里的旧基线数据，被当成「加候选 C 臂」的新基线看了一轮——产物当时不带实验 id，看不出来）。
 // 用法：RJ_ROOT=<工作树> node scripts/mm-gate-audit/audit.cjs <实验id> <tick 缓存目录> <输出 jsonl.gz>
 'use strict';
 const path = require('path');
@@ -167,6 +167,29 @@ function outcomes(arr, cut) {
     const stale = recs.filter((x) => x.oc && x.oc.stale).length;
     const execNoPnl = recs.filter((x) => x.exec && x.pnl === null).length;
     const sumPnl = roundsSumPnl; // 官方口径的全体回合净额（= 引擎收益统计的票级净额之和）
+    // ── 买点定位的独立佐证：已成交回合的成交价（买成交 Σinput÷Σoutput）÷ fire tick 价 的分位数 ──
+    //    定位错了（急拉里差几笔 tick）这个比值会散开；虚拟买入按 fire 价成交 → 应集中在 1 附近
+    const buyPxOf = new Map();
+    for (const t of trades) {
+        if (t.trade_status !== 'success' || !(t.trade_direction === 'buy' || t.trade_direction === 'BUY')) continue;
+        const out = Number(t.output_amount || 0), cost = Number(t.input_amount || 0);
+        if (!(out > 0) || !(cost > 0)) continue;
+        const sid = (t.metadata && t.metadata.signalId) ? String(t.metadata.signalId) : (sigOfTrade.get(t.id) || null);
+        if (!sid) continue;
+        const cur = buyPxOf.get(sid) || { bnb: 0, tok: 0 };
+        cur.bnb += cost; cur.tok += out; buyPxOf.set(sid, cur);
+    }
+    const ratio = [];
+    for (const x of recs) {
+        const b = buyPxOf.get(x.id);
+        x.bp = b ? +(b.bnb / b.tok).toPrecision(8) : null;
+        if (x.exec && x.asis === 'verified' && x.oc && x.oc.entry > 0 && b) ratio.push(b.bnb / b.tok / x.oc.entry);
+    }
+    ratio.sort((a, b) => a - b);
+    const q = (p) => ratio.length ? ratio[Math.min(ratio.length - 1, Math.floor(p * ratio.length))].toFixed(4) : '-';
+    const near = ratio.length ? ratio.filter((v) => Math.abs(v / ratio[ratio.length >> 1] - 1) <= 0.01).length : 0;
+    const ratioLine = `成交价÷fire tick 价：${ratio.length} 回合｜p5 ${q(0.05)}｜p25 ${q(0.25)}｜中位 ${q(0.5)}｜p75 ${q(0.75)}｜p95 ${q(0.95)}｜落在中位 ±1% 内 ${(near / Math.max(1, ratio.length) * 100).toFixed(1)}%`;
+    console.log(`买点定位佐证：${ratioLine}`);
     const execTokens = new Set(recs.filter((x) => x.exec).map((x) => x.a)).size;
     const asisLine = Object.entries(asisCount).sort((a, b) => b[1] - a[1]).map(([k, v]) => `${k} ${v}`).join('｜');
     console.log(`买点定位：${asisLine}`);
@@ -175,7 +198,7 @@ function outcomes(arr, cut) {
     gz.pipe(fs.createWriteStream(OUT));
     for (const x of recs) gz.write(JSON.stringify(x) + '\n');
     await new Promise((res) => gz.end(res));
-    const summary = { exp: EXP, cacheDir: CACHE_DIR, cacheRows: rows, signals: recs.length, executed: recs.filter((x) => x.exec).length, execTokens, rounds: rounds.length, sumPnl: +sumPnl.toFixed(6), unmatchedBuy, unmatchedRounds, sigIdMismatch, noTick, stale, execNoPnl, asis: asisCount, at: new Date().toISOString() };
+    const summary = { exp: EXP, cacheDir: CACHE_DIR, cacheRows: rows, signals: recs.length, executed: recs.filter((x) => x.exec).length, execTokens, rounds: rounds.length, sumPnl: +sumPnl.toFixed(6), unmatchedBuy, unmatchedRounds, sigIdMismatch, noTick, stale, execNoPnl, asis: asisCount, firePriceRatio: { n: ratio.length, p5: q(0.05), p25: q(0.25), p50: q(0.5), p75: q(0.75), p95: q(0.95), nearMedianPct: +(near / Math.max(1, ratio.length) * 100).toFixed(1) }, at: new Date().toISOString() };
     fs.writeFileSync(OUT + '.summary.json', JSON.stringify(summary, null, 1)); // 整文件重写（首版 appendFileSync：重跑会叠多份）
     console.log(`AUDIT_OK ${OUT}｜exp ${EXP}｜信号 ${recs.length} 条｜成交 ${summary.executed} 条 / ${execTokens} 票｜回合 ${rounds.length}｜Σpnl ${sumPnl.toFixed(4)}｜无 tick ${noTick}｜无后续 tick ${stale}｜成交未配回合 ${execNoPnl}｜买点定位 ${asisLine}`);
 })().catch((e) => { console.error('FATAL ' + (e.stack || e.message)); process.exit(1); });
