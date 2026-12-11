@@ -158,12 +158,15 @@ if (SEGS.some((s) => s.startsWith('tok'))) {
     }
 }
 
-// ── exit：新增买入是怎么离场的（原料 = tmp-x26-trades-dump.cjs 的成交 + SELL 信号导出，放在对照目录下 trades-6.jsonl.gz）──
+// ── exit：新增买入是怎么离场的（原料 = tmp-x26-trades-dump.cjs 的成交 + SELL 信号导出，放在对照 / 实验目录下的 trades-*.jsonl.gz）──
 //   按票内 FIFO 把卖出摊到买入回合；腿 = 卖出成交行的 signal_id 对应的卖信号行的位置 id
 const LEGNAME = { sell_0_0: '断流止损', sell_1_1: '做市形态破位', sell_2_1: '下跌止损A', sell_3_1: '下跌止损B', sell_4_2: '硬止损−30', sell_5_3: '毕业①', sell_6_5: '尖刺上涨落袋', sell_7_7: '收益100%止盈', sell_8_8: '毕业②', sell_9_1: '下跌止损F', sell_10_2: '弱庄检测①', sell_11_2: '弱庄检测②', sell_12_2: '弱庄检测③', sell_13_2: '弱庄检测④', sell_14_1: '下跌止损A·地板慢窗', sell_15_1: '下跌止损B·地板慢窗', sell_16_2: '捆绑拉盘离场' };
 if (SEG('exit')) {
-    const TR = path.join(DIR_A, 'trades-6.jsonl.gz');
-    const T = zlib.gunzipSync(fs.readFileSync(TR)).toString().split('\n').filter(Boolean).map((l) => JSON.parse(l));
+    // 成交 / SELL 信号导出（tmp-x26-trades-dump.cjs 的产物）：两个目录下所有 trades-*.jsonl.gz 合并装载（对照与实验臂的实验可以分批导出）
+    const T = [];
+    for (const d of [DIR_A, DIR_B]) {
+        for (const f of fs.readdirSync(d).filter((x) => /^trades-.*\.jsonl\.gz$/.test(x))) T.push(...zlib.gunzipSync(fs.readFileSync(path.join(d, f))).toString().split('\n').filter(Boolean).map((l) => JSON.parse(l)));
+    }
     /** 某实验：买入信号 id → 把它卖掉的卖出行 [{leg, ppt, bnb, at, hold}] */
     const exitsOf = (exp) => {
         const sigLeg = new Map(T.filter((x) => x.sig && x.exp === exp).map((x) => [x.id, x]));
