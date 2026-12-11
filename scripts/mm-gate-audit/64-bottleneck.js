@@ -17,12 +17,14 @@ const B = (r) => num(r, 'riseConcentrationPct') !== null && r.tf.riseConcentrati
 const S = (r) => r.tf.anchorTickIsBuy === 0; // 已否证：买点最新一笔 tick 是卖出——w2 反而是正收益（见文件尾）
 // ② 持续上涨家族：大单（近 300 秒捆绑簇平均单笔买入额 >=0.168B）∨ 参与密度低（每 B 成交额的参与钱包 <=6.74）∨ 筹码集中（第一持仓钱包占总供应 >=4.53%）
 const P2 = (r) => (num(r, 'bundledAvgTradeBnb300') !== null && r.tf.bundledAvgTradeBnb300 >= 0.168) || (num(r, 'actTradersPerBnb') !== null && r.tf.actTradersPerBnb <= 6.74) || (num(r, 'top1HolderSupplyPct') !== null && r.tf.top1HolderSupplyPct >= 4.53);
-// ③ 回补腿：买点处近 64 个区块号里「与上一块间隔 <=1」的占比 >=44%（块块有交易的机器票）
+// ③ 回补腿：回补买点处「最近 65 笔成交里相邻两笔块号差 <=1」的占比 >=44%（G）
+//    ⚠续二十二勘误：不是「块块有交易」——七条做市门臂落地后，回补买点上这个键最高只有 73%（真·每块都有成交是 85~100）；
+//    G 现在选出的是「回补时成交还比较密」的那一半。详查 scripts/mm-gate-audit/70-recovery-blockgap.js
 const G3 = (r) => num(r, 'blockGapLe1Pct64') !== null && r.tf.blockGapLe1Pct64 >= 44;
 const POCKET = {
     '① 普通做市币 · 区块角度拉盘过快（近 10 个有交易块涨 ≥50%）或整条腿一个 10 秒桶拉完（F ∨ B）': [['F ∨ B', (r) => F(r) || B(r)], ['只 F', F], ['只 B', B], ['F ∧ B', (r) => F(r) && B(r)]],
     '② 持续上涨家族 · 大单 / 参与密度低 / 筹码集中（P ∨ Q ∨ R）': [['P ∨ Q ∨ R', P2]],
-    '③ 回补腿 · 买点处近 64 块块块有交易（G）': [['G', G3]],
+    '③ 回补腿 · 回补买点前成交还比较密（近 64 个相邻成交的块间隔 ≤1 占比 ≥44%；G）': [['G', G3]],
 };
 const TYPES = { '①': [MM], '②': STEADY, '③': REC };
 const pocketPred = (all, k) => { const name = Object.keys(POCKET)[k]; return (x) => TYPES[name[0]].includes(x.type) && POCKET[name][0][1](x); };
