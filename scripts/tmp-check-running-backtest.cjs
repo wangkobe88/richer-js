@@ -9,7 +9,11 @@ const path = require('path');
 require('dotenv').config({ path: path.join(__dirname, '../config/.env') });
 const { dbManager } = require('../src/services/dbManager');
 (async () => {
+    // dbManager.getClient() 会往 stdout 打「✅ 数据库客户端已初始化」日志，污染闸门 $(...) 捕获——初始化期间压掉 stdout
+    const origLog = console.log;
+    console.log = () => {};
     const db = dbManager.getClient();
+    console.log = origLog;
     const { data, error } = await db.from('experiments')
         .select('id, experiment_name')
         .in('status', ['running', 'initializing'])
