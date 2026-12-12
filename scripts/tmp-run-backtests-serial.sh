@@ -2,7 +2,7 @@
 # 串行回测跑批器（182，对拍工作树内；由 ssh 里 setsid nohup 调用）：闸门 → 逐个实验起跑到结束 → 完整性三条 → 汇总文件。
 #   用法：[EXPECT_FP=FP75] setsid nohup bash scripts/tmp-run-backtests-serial.sh <须是 HEAD 祖先的提交> <标签> <超时秒> <期望的注册表版本 PT…> <期望的主包版本 v…> <实验id> [<实验id> …] > logs/run-serial-<标签>.out 2>&1 &
 #     EXPECT_FP（可选，缺省 FP75）：树内因子门版本须等于它——对拍臂带着别的因子门版本（如新增显式激活臂的本地补丁提交）时显式给出
-#   闸门（红线 15）：指定提交是 HEAD 的祖先 ∧ 工作树已跟踪文件干净 ∧ 树内打印并断言版本（注册表 = 期望 PT、普通做市币激活、强势做市币不激活）∧ 树内没有别的引擎进程；
+#   闸门（红线 15）：指定提交是 HEAD 的祖先 ∧ 工作树已跟踪文件干净 ∧ 树内打印并断言版本（注册表 = 期望 PT、普通做市币激活、强势做市币不激活）∧ 树内没有别的回测在跑（backtest 模式；虚拟实验 virtual 独立跑、不拦——2026-12-12 用户裁定）；
 #   每个实验的引擎横幅须含期望的 PT 与主包版本。
 #   每个实验：起跑后等到进程退出 → 日志须有「收益统计已写入」→ [ERROR] / 落库失败 / 因子门异常 三条为 0 → 引擎横幅里的版本串留档。
 #   回测跑没跑完不能看 experiments.status——看日志「收益统计已写入」+ 进程是否退出（T288 教训）。
@@ -34,10 +34,10 @@ const ok=R.POINT_TYPE_VERSION===process.argv[2]&&!!mm&&mm.active===true&&R.POINT
 console.log('  普通做市币因子门激活臂='+JSON.stringify(mm.policy.factorCheckArmActivate));
 process.exit(ok?0:3);
 " "$(git rev-parse --short HEAD)" "$EXPECT_PT" "$EXPECT_FP" || fail "树内版本断言不过（期望 $EXPECT_PT / $EXPECT_FP / 普通做市币激活 / 强势做市币不激活）"
-for p in $(pgrep -f "node .*main.js start-experiment|node .*run-engine.js" || true); do
-  CWD=$(readlink "/proc/$p/cwd" 2>/dev/null || true)
-  case "$CWD" in "$WT"*) fail "对拍工作树里有别的引擎进程 pid=$p";; esac
-done
+# 只检查「别的回测在跑」（backtest 模式）——虚拟实验（virtual）独立跑、不拦
+# （2026-12-12 用户裁定「虚拟实验不能被回测影响，回测同一时间只跑一个」）
+RUNNING_BT=$(node scripts/tmp-check-running-backtest.cjs 2>/dev/null || true)
+[ -z "$RUNNING_BT" ] || fail "有别的回测在跑（同一时间只跑一个回测）：$RUNNING_BT"
 note "闸门通过：HEAD=$(git rev-parse --short HEAD)"
 
 RC=0
