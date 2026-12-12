@@ -674,7 +674,7 @@ console.log('\nC. 决策核 gate-layer.js：与旧门链有效结论穷举对拍
   const cheatRowS = rowsS.find((r) => r.id === 'cheat_factor');
   check('C4a armed 类型：FP 原始命中 cd400 但 allow 外臂未激活 → hit 真 / activated 假 / blocked 假（算了不拦）；对倒门+fam_holding 门行激活但未命中；放行',
     [decS.pass, decS.primary, cdRow.hit, cdRow.activated, cdRow.blocked, rowsS.filter((r) => r.group === 'fp' && r.activated).map((r) => r.id),
-      washRowS.hit, washRowS.activated, washRowS.blocked], [true, null, true, false, false, ['fam_holding', 'holder_trend_loss', 'bundle_extreme', 'wash_wallet', 'split_buy', 'gap_split', 'late_reheat', 'crowd_buy_in', 'rise_leg_too_short', 'rise_leg_start_high', 'tiny_buy_crowd', 'dust_padded_crowd', 'launch_bundle_dom', 'dev_unwound', 'steady_big_order', 'steady_low_density'], false, true, false]); // T280e 起 steady 激活清单 + crowd_buy_in；T292 起 + rise_leg_too_short / rise_leg_start_high；T293 起 + tiny_buy_crowd；T294 起 + dust_padded_crowd；T304 起 + dev_unwound（rise_leg_absent 自 T285 起不在 steady）
+      washRowS.hit, washRowS.activated, washRowS.blocked], [true, null, true, false, false, ['fam_holding', 'holder_trend_loss', 'bundle_extreme', 'wash_wallet', 'split_buy', 'gap_split', 'late_reheat', 'crowd_buy_in', 'rise_leg_too_short', 'rise_leg_start_high', 'tiny_buy_crowd', 'dust_padded_crowd', 'launch_bundle_dom', 'dev_unwound'], false, true, false]); // PT152 起 steady_big_order / steady_low_density 回退不激活，恢复 14 条因子门行（15 臂码）
   check('C4b armed 类型：AF 直通——reject_low 原始命中、未激活；作弊门跳过——未激活；塞单门已激活', [afRowS.hit, afRowS.activated, afRowS.blocked, cheatRowS.activated, cheatRowS.value, rowsS.find((r) => r.id === 'stuffing_gate').activated], [true, false, false, false, '恒放行（无专属判据）', true]);
   check('C4c armed 类型的决策留痕：FP=assessed（armed 走有效评估路径，policy_pass ×2 + assessed ×2）',
     [decS.sections.factorCheck.status, decS.sections.factorCheck.pass, decS.sections.factorCheck.computed, decS.sections.actFrontGate.status, decS.sections.actFrontGate.computed.path, decS.sections.cheatCheck.status, decS.sections.buyPoint.status],
@@ -682,7 +682,7 @@ console.log('\nC. 决策核 gate-layer.js：与旧门链有效结论穷举对拍
   const glS = GL.buildGateLayerSection({ activation: actSteady, prep: PREPS.ok, rows: rowsS, primary: decS.primary, pass: decS.pass,
     pointTypeInfo: { type: 'steady_trend_climb', label: '趋势成形', version: 'PT82', policy: steady, snapshot: {} } });
   check('C4e gateLayer.pointType 记本次评估所用类型（首评=触发时刻类型）', glS.pointType, { type: 'steady_trend_climb', label: '趋势成形', version: 'PT82' });
-  check('C4d 汇总：命中 2（cd400+活跃度门原始命中）/ 拦 0 / 激活 15（fam_holding+参与结构两臂+对倒门+拆单门+空窗分界门+老票复热门+买前涌入门+T292 上涨腿不足 30 秒+T292 上涨腿起点过高+T293 最后一分钟超小额买单+T294 尘埃单凑够+T295 开盘捆绑块+T304 dev 自买未清仓+塞单门；TPA 门 skip 不激活）', glS.summary, { total: 82, activated: 17, hit: 2, blocked: 0, valueGates: 11 }); // FP76 起多一行 mm_pure_pair_share（不在 steady 激活清单里 → 不计入 activated）
+  check('C4d 汇总：命中 2（cd400+活跃度门原始命中）/ 拦 0 / 激活 15（fam_holding+参与结构两臂+对倒门+拆单门+空窗分界门+老票复热门+买前涌入门+T292 上涨腿不足 30 秒+T292 上涨腿起点过高+T293 最后一分钟超小额买单+T294 尘埃单凑够+T295 开盘捆绑块+T304 dev 自买未清仓+塞单门；PT152 回退大单/低密度两臂后恢复 15；TPA 门 skip 不激活）', glS.summary, { total: 82, activated: 15, hit: 2, blocked: 0, valueGates: 11 });
   // T253b 对倒臂命中 → 因子门拒（armed 下唯一可拦的 FP 臂）
   const decW = GL.decideGateLayer({ activation: actSteady, prep: PREPS.ok, fp: fpSteady.rejectWash, af: AF_RAW.mid_full, cheat: CHEAT_RAW.healthy, bp: BP_RAW.neutral, trendFactors: {} });
   const washRowW = decW.sections.factorCheck.gates.find((r) => r.id === 'wash_wallet');
@@ -900,7 +900,7 @@ console.log('\nD. 引擎编排器：_gateLayerEvaluate + fpRetry 重评');
     [secOf(h6).factorCheck.gates.filter((r) => r.group === 'fp' && r.activated).map((r) => r.id), secOf(h6).factorCheck.gates.filter((r) => r.blocked).length,
       secOf(h6).factorCheck.gates.filter((r) => r.group === 'fp' && r.hit === true).length > 0, rowOf(h6, 'af_act_level').activated, rowOf(h6, 'stuffing_gate').activated, secOf(h6).gateLayer.summary.blocked,
       [rowOf(h6, 'wash_wallet').hit, rowOf(h6, 'wash_wallet').activated, rowOf(h6, 'wash_wallet').blocked]], // 期望的激活行自 T280e 起含 crowd_buy_in
-    [['fam_holding', 'holder_trend_loss', 'bundle_extreme', 'wash_wallet', 'split_buy', 'gap_split', 'late_reheat', 'crowd_buy_in', 'rise_leg_too_short', 'rise_leg_start_high', 'tiny_buy_crowd', 'dust_padded_crowd', 'launch_bundle_dom', 'dev_unwound', 'steady_big_order', 'steady_low_density'], 0, true, false, true, 0, [false, true, false]]); // T292 起激活行 + rise_leg_too_short / rise_leg_start_high；T293 起 + tiny_buy_crowd；T294 起 + dust_padded_crowd；T295 起 + launch_bundle_dom；T304 起 + dev_unwound
+    [['fam_holding', 'holder_trend_loss', 'bundle_extreme', 'wash_wallet', 'split_buy', 'gap_split', 'late_reheat', 'crowd_buy_in', 'rise_leg_too_short', 'rise_leg_start_high', 'tiny_buy_crowd', 'dust_padded_crowd', 'launch_bundle_dom', 'dev_unwound'], 0, true, false, true, 0, [false, true, false]]); // PT152 回退 steady_big_order / steady_low_density 后恢复 14 因子门行
 
   // ── D6e~g T292 持续上涨「高而短的上涨腿」两臂：引擎编排器端到端（_gateLayerEvaluate + 真 service 因子代）──
   const UNFIRED_POLICY = POINT_TYPES.find((t) => t.id === 'unfired_low_activity').policy;

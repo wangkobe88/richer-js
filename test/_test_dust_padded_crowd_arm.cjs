@@ -235,16 +235,14 @@ console.log('C. 激活范围（T293 同款显式激活臂：policy factorCheckAr
         });
     const steady = pts.find((t) => t.id === 'steady_trend_climb').policy;
     const weak = pts.find((t) => t.id === 'suspected_weak_zhuang').policy;
-    check('C5b 弱庄 policy = 持续上涨去掉仅持续上涨激活的臂（PT149 起；弱庄=steady 子集形状）；policy 映射 fp=skip（替换式）且 fpActiveArms 含本臂、本臂在 launch_bundle_dom 之前（T304 起 dev_unwound 清单末位、PT148 起再让给 steady_big_order）',
+    check('C5b 弱庄 policy ≡ 持续上涨（PT152 回退大单/低密度后恢复 15 条逐字相同）；policy 映射 fp=skip（替换式）且 fpActiveArms 含本臂、本臂在 launch_bundle_dom 之前、dev_unwound 末位',
         () => {
-            assert.deepStrictEqual(weak, { ...steady, factorCheckArmActivate: steady.factorCheckArmActivate.filter((c) => c !== 'steady_low_density') }, '弱庄 = 持续上涨去掉「仅持续上涨激活」的臂（PT149 起 steady_low_density 只在持续上涨）');
+            assert.deepStrictEqual(weak, steady, 'PT152 起三份清单恢复逐字相同');
             const act = GL.resolveGateActivation(steady);
             assert.strictEqual(act.fp, 'skip');
-            assert.strictEqual(act.fpActiveArms[act.fpActiveArms.length - 1], 'steady_low_density'); // PT149 起（T313 续二十五）清单末位=持续上涨·参与密度低臂（仅持续上涨）
-            assert.strictEqual(act.fpActiveArms[act.fpActiveArms.length - 2], 'steady_big_order'); // PT148 起清单末位=持续上涨家族·大单买入臂
-            assert.strictEqual(act.fpActiveArms[act.fpActiveArms.length - 3], 'dev_unwound'); // T304 起显式激活臂末位=dev_unwound（launch_bundle_dom 倒数第二）
-            assert.strictEqual(act.fpActiveArms[act.fpActiveArms.length - 4], 'launch_bundle_dom');
-            assert.strictEqual(act.fpActiveArms[act.fpActiveArms.length - 5], 'dust_padded_crowd');
+            assert.strictEqual(act.fpActiveArms[act.fpActiveArms.length - 1], 'dev_unwound');
+            assert.strictEqual(act.fpActiveArms[act.fpActiveArms.length - 2], 'launch_bundle_dom');
+            assert.strictEqual(act.fpActiveArms[act.fpActiveArms.length - 3], 'dust_padded_crowd');
         });
     check('C6 门行展示值：含尘笔数 / 尘埃单笔数 / 超小额占比 + 不计尘埃单口径读数；判据文案带线值',
         () => {
@@ -351,7 +349,7 @@ console.log('D. 版本 / 常量对锁 / 源码口径 / 镜像 / 接线');
     const srcRouter = fs.readFileSync(path.join(ROOT, 'src', 'market-analysis', 'point-type-router.js'), 'utf8');
     check('D4 注册表版本（T305 起钉 PT138〔T304 PT137〕；本臂落地时 PT115）+ 版本注记含 T294 + 本臂码恰出现 2 次（steady + 弱庄）',
         () => {
-            assert.strictEqual(require(path.join(ROOT, 'src', 'market-analysis', 'point-type-router.js')).POINT_TYPE_VERSION, 'PT151');
+            assert.strictEqual(require(path.join(ROOT, 'src', 'market-analysis', 'point-type-router.js')).POINT_TYPE_VERSION, 'PT152');
             assert.ok(srcRouter.includes('// PT115=T294'));
             assert.strictEqual((srcRouter.match(/'dust_padded_crowd'/g) || []).length, 2);
         });
