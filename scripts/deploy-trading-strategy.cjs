@@ -497,7 +497,7 @@ const PACK_DEFINITION = {
       "action": "buy",
       "priority": 26,
       "pointType": "market_maker_regular_pit",
-      "condition": "tokenAgeSec >= 3 AND actTotalBnb >= 2.5 AND tradesPerSecSinceLaunch >= 1.5 AND blockGapLe1Pct16 >= 80 AND bundle2WalletBnbSharePct >= 60 AND firstBlockBuySupplyPct < 20 AND launchBundleClusterSharePct <= 40 AND currentVsLaunchPct >= 80 AND currentVsLaunchPct <= 200 AND tradedBlkCount >= 8 AND tradedBlkCount <= 70 AND minMaxBlockSpan >= 8",
+      "condition": "tokenAgeSec >= 3 AND actTotalBnb >= 2.5 AND tradesPerSecSinceLaunch >= 1.5 AND blockGapLe1Pct16 >= 80 AND bundle2WalletBnbSharePct >= 60 AND firstBlockBuySupplyPct < 20 AND launchBundleClusterSharePct <= 40 AND currentVsLaunchPct >= 80 AND currentVsLaunchPct <= 200 AND tradedBlkCount >= 8 AND tradedBlkCount <= 70 AND minMaxBlockSpan >= 8 AND anchorTickIsBuy == 1",
       "maxExecutions": null,
       "buyPhase": "first",
       "signalGate": {
@@ -509,7 +509,7 @@ const PACK_DEFINITION = {
           "neutral"
         ]
       },
-      "description": "普通做市币臂（T313 2026-12-08 ~ 12-10；2026-12-10 用户「整理一下当前正在回测的策略，老的做市臂不要删除，可以给一个\"强势做市币\"的名字，然后再增加一个新的 普通做市币 买入臂，也就是正在迭代的新做市臂」）。pointType 类型=market_maker_regular_pit〔PT144，label「普通做市币-每块有交易-同块钱包成对买入-台阶式拉盘-中途回调次低价坑」，active:true〕——**判据与本腿两层同文**（单测对锁；改判据须同步注册表与本腿并重新部署）。背景=做市币形态换代：9~11 月的「闪电毕业」形态（10 秒 10~50 笔 / 9.8 BNB / 生命 26 秒）在 12 月变成「温和首波 → 控盘持有 → 台阶式二波」（14 笔 / 2.8 BNB / 生命 17 分钟，同块两个钱包等额买入的「钱包对」是主特征），旧识别器在新数据区金狗召回 1/29。判据十一子句：龄 ≥3 秒 ∧ 近 10 秒成交 ≥2.5 BNB ∧ 自发行 ≥1.5 笔/秒 ∧ 近 16 tick 块间隔 ≤1 占比 ≥80（每块都有交易）∧ 同块 ≥2 钱包买入块的 BNB 占比 ≥60（同块钱包对）∧ 首块买入占总供应 <20% ∧ 开盘捆绑簇占比 ≤40 ∧ 现价较发行价 +80% ~ +600% ∧ 有交易块数 8 ~ 70 ∧ 最低价块到最高价块跨度 ≥8。门链=类型 policy（FP 整门直通 + 显式激活四条臂：卖压偏重 mm_heavy_sell_pressure / 臭名昭著钱包重仓 mm_notorious_holder / 巨大购买块 mm_giant_buy_block / 大单钱包已出货 mm_big_buyer_dumping〔PT145 补齐落库计划；PT144 首版只带前两条〕；AF1 直通 / cheat 跳过 / BP 只留塞单门）——「触发是触发、过滤是过滤」：识别只管认出来，买点好坏交给门。对拍（182 同提交对照臂 PGONE，2026-12-10）：金狗 68 集合 26 票 +6.2778 B、两个 36h 窗 119 票 +1.1875 B / 108 票 +4.5114 B。signalGate 同旧做市臂（maxTriggers 1 / fpRetry 0——秒级生命不做门内重评）。全档 docs/做市币识别-新旧形态差异分析与调整方案.md + 交易台账 T313。",
+      "description": "普通做市币臂（T313 2026-12-08 ~ 12-10；2026-12-10 用户「整理一下当前正在回测的策略，老的做市臂不要删除，可以给一个\"强势做市币\"的名字，然后再增加一个新的 普通做市币 买入臂，也就是正在迭代的新做市臂」）。pointType 类型=market_maker_regular_pit〔PT144，label「普通做市币-每块有交易-同块钱包成对买入-台阶式拉盘-中途回调次低价坑」，active:true〕——**判据与本腿两层同文**（单测对锁；改判据须同步注册表与本腿并重新部署）。背景=做市币形态换代：9~11 月的「闪电毕业」形态（10 秒 10~50 笔 / 9.8 BNB / 生命 26 秒）在 12 月变成「温和首波 → 控盘持有 → 台阶式二波」（14 笔 / 2.8 BNB / 生命 17 分钟，同块两个钱包等额买入的「钱包对」是主特征），旧识别器在新数据区金狗召回 1/29。判据十二子句：龄 ≥3 秒 ∧ 近 10 秒成交 ≥2.5 BNB ∧ 自发行 ≥1.5 笔/秒 ∧ 近 16 tick 块间隔 ≤1 占比 ≥80（每块都有交易）∧ 同块 ≥2 钱包买入块的 BNB 占比 ≥60（同块钱包对）∧ 首块买入占总供应 <20% ∧ 开盘捆绑簇占比 ≤40 ∧ 现价较发行价 +80% ~ +600% ∧ 有交易块数 8 ~ 70 ∧ 最低价块到最高价块跨度 ≥8 ∧ 最新一笔 tick 是买入（anchorTickIsBuy==1，T313 续三十二 2026-12-12 用户「把买入触发局限于买入这一笔」——其它 11 子句都满足时还要最新一笔是买入才触发：拉高砸盘票 fire 后只有卖等不到买入=不触发，正常票推迟到下一笔买入 tick=买点略高）。门链=类型 policy（FP 整门直通 + 显式激活四条臂：卖压偏重 mm_heavy_sell_pressure / 臭名昭著钱包重仓 mm_notorious_holder / 巨大购买块 mm_giant_buy_block / 大单钱包已出货 mm_big_buyer_dumping〔PT145 补齐落库计划；PT144 首版只带前两条〕；AF1 直通 / cheat 跳过 / BP 只留塞单门）——「触发是触发、过滤是过滤」：识别只管认出来，买点好坏交给门。对拍（182 同提交对照臂 PGONE，2026-12-10）：金狗 68 集合 26 票 +6.2778 B、两个 36h 窗 119 票 +1.1875 B / 108 票 +4.5114 B。signalGate 同旧做市臂（maxTriggers 1 / fpRetry 0——秒级生命不做门内重评）。全档 docs/做市币识别-新旧形态差异分析与调整方案.md + 交易台账 T313。",
       "cards": 4
     }
   ],
