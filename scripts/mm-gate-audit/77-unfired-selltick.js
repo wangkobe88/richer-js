@@ -142,3 +142,40 @@ if (has('three') && B2) {
     console.log(`     未火成交全部回合 ${st(fb2)}｜去掉盈得最多的 5 只后其余 ${fb2.length - 5} 回合 Σ ${f4(sumPnl(fb2) - sumPnl(top))} B（前 5：${top.map((r) => `${r.sym || r.a.slice(0, 10)} ${f4(r.pnl)}`).join('、')}）`);
   }
 }
+
+// ── roi：收益率摊薄归因（用户「新增的买入导致收益率下降比较大」→ 因子过滤救不了）──
+if (has('roi')) {
+  console.log('\n═══ 5. 收益率摊薄归因（票级：只在实验臂买到、对照没买到的票；成本=该票 exec 回合 cost 之和）');
+  const firstBuy = (rows) => { const m = new Map(); for (const r of rows) if (r.exec && isU(r) && (!m.has(r.a) || r.at < m.get(r.a).at)) m.set(r.a, r); return m; };
+  const tokenCost = (rows) => { const m = new Map(); for (const r of rows) if (r.exec && Number.isFinite(r.cost)) m.set(r.a, (m.get(r.a) || 0) + r.cost); return m; };
+  const med = (xs) => { const v = xs.filter(Number.isFinite).sort((a, b) => a - b); return v.length ? v[v.length >> 1] : NaN; };
+  for (const w of WIN) {
+    const pa = tokenPnl(A[w]), pb = tokenPnl(B[w]), ca = tokenCost(A[w]), cb = tokenCost(B[w]);
+    const only = [...pb.keys()].filter((t) => !pa.has(t)).map((t) => ({ t, pnl: pb.get(t), cost: cb.get(t) || 0 }));
+    const win = only.filter((x) => x.pnl > 0.005), flat = only.filter((x) => Math.abs(x.pnl) <= 0.005), loss = only.filter((x) => x.pnl < -0.005);
+    const s = (xs) => xs.reduce((a, x) => a + x.pnl, 0), c = (xs) => xs.reduce((a, x) => a + x.cost, 0);
+    console.log(`【${WINNAME[w]}】只在实验买到的票 ${only.length} 张（成本 ${c(only).toFixed(1)} B）｜净额 ${f4(s(only))} B｜收益率 ${f1(s(only) / c(only) * 100)}%`);
+    console.log(`   盈利 ${win.length} 张（+${f4(s(win))} B，收益率 ${f1(s(win) / c(win) * 100)}%）｜打平 ${flat.length} 张（${f4(s(flat))} B，白占 ${c(flat).toFixed(1)} B 成本）｜亏损 ${loss.length} 张（${f4(s(loss))} B，占 ${c(loss).toFixed(1)} B 成本）`);
+  }
+  const fb = {};
+  for (const w of ['w1', 'w2']) { const pa = tokenPnl(A[w]), pb = tokenPnl(B[w]); const onlyT = new Set([...pb.keys()].filter((t) => !pa.has(t))); const m = firstBuy(B[w]); for (const [t, r] of m) if (onlyT.has(t)) fb[`${w}|${t}`] = { r, pnl: pb.get(t) }; }
+  const ALL = Object.values(fb);
+  const grp = (x) => (x.pnl > 0.005 ? '赢' : x.pnl < -0.005 ? '亏' : '平');
+  const FACTS = ['currentVsLaunchPct', 'athVsLaunchPct', 'actTotalBnb30s', 'actTotalBnb', 'chg5Pct', 'chg30Pct', 'tradesPerSecSinceLaunch', 'sinceLaunchTrades', 'buyVolumeBnb', 'tokenAgeSec', 'anchor15sMaxBuyBnb', 'actBuyers', 'quietSpanMs', 'max5sRisePct', 'anchorTickBnb'];
+  console.log('\n  打平 + 亏损 vs 盈利 的 15 个关键因子中位数（两窗合并，每格=中位｜样本量）：');
+  console.log('  因子'.padEnd(26) + '盈利'.padStart(16) + '打平'.padStart(16) + '亏损'.padStart(16));
+  for (const k of FACTS) {
+    const by = { 赢: [], 平: [], 亏: [] };
+    for (const x of ALL) { const v = num(x.r.tf[k]); if (v !== null) by[grp(x)].push(v); }
+    if (!by['赢'].length && !by['亏'].length) continue;
+    console.log('  ' + k.padEnd(26) + `${f1(med(by['赢']))}(${by['赢'].length})`.padStart(12) + `${f1(med(by['平']))}(${by['平'].length})`.padStart(12) + `${f1(med(by['亏']))}(${by['亏'].length})`.padStart(12));
+  }
+  const wins = ALL.filter((x) => grp(x) === '赢'), flats = ALL.filter((x) => grp(x) === '平'), losses = ALL.filter((x) => grp(x) === '亏');
+  const sPnl = (xs) => xs.reduce((a, x) => a + x.pnl, 0);
+  const tot = (D) => { let pnl = 0, cost = 0; for (const w of WIN) { const p = tokenPnl(D[w]); const c = tokenCost(D[w]); pnl += [...p.values()].reduce((a, x) => a + x, 0); for (const v of c.values()) cost += v; } return { pnl, cost }; };
+  const tA = tot(A), tB = tot(B);
+  const dropped = (flats.length + losses.length) * (0 + 0); // 占位，见下用成本差
+  console.log(`\n  两窗合并：盈利 ${wins.length} / 打平 ${flats.length} / 亏损 ${losses.length} 张，新增票收益率 ${f1(sPnl(ALL) / (ALL.length * 0.2) * 100)}%（按每张 0.2 B 粗算）`);
+  console.log(`  上限：事后完美滤掉打平 + 亏损，只留盈利 → 新增票收益率 ${f1(sPnl(wins) / (wins.length * 0.2) * 100)}%`);
+  console.log(`  整体（三窗）：对照 ${f4(tA.pnl)} B / ${tA.cost.toFixed(1)} B 成本 / 收益率 ${f1(tA.pnl / tA.cost * 100)}%｜实验现状 ${f4(tB.pnl)} B / ${tB.cost.toFixed(1)} B / ${f1(tB.pnl / tB.cost * 100)}%｜实验滤掉打平+亏损后（成本 −${((flats.length + losses.length) * 0.2).toFixed(1)} B、净额 ${f4(tB.pnl - sPnl(flats) - sPnl(losses))}）→ 收益率 ${f1((tB.pnl - sPnl(flats) - sPnl(losses)) / (tB.cost - (flats.length + losses.length) * 0.2) * 100)}%`);
+}

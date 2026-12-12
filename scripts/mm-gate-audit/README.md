@@ -101,7 +101,7 @@
 | `73-other-types.js` `[--scan-min-support 15] [--scan-min-lift 1.8]` | 现行基线上「其它买入 point Type」（做市币与持续上涨家族之外）的现状：A 各类型回合读数 / B 首笔离场腿分布与离场后 5 分钟（读 `path-other-*.jsonl.gz` = 71 号脚本按这些首买类型取的产物）/ C 未火低活被活跃度门拦下的那部分 / D normal 丢弃桶里大涨票的单因子区间扫描（票级 + 信号级 + 追进去的事后走势粗估）（T313 续二十四） |
 | `tmp-x26-trades-dump.cjs` `<实验id…> <输出 jsonl.gz>`（182 跑，只读；`RJ_ROOT` 指向工作树） | 若干实验的成功成交行（买 + 卖）与全部 SELL 信号行（腿位置 id / 卖出点位类型 / 浮盈 / 持有秒）——给「新增买入是怎么离场的」配腿：卖出成交行的 `signal_id` → 卖信号行的腿 |
 | `75-unfired-afpass-ab.js`（`MM_AUDIT_DIR=<对照目录> MM_AUDIT_DIR_FB=<实验目录>`；段 `id,fun,lost,new,same,inv,exit`） | T313 续二十六「未火低活放开活跃度门」对拍拆解：身份与总览 / 未火低活信号漏斗 / 对照臂被活跃度门拒的信号在实验臂的下场 / 新增成交逐条与按活跃度门原始判档分组 / 两臂都买的票 / 不变式（与未火无关的票逐位相同）/ 离场归因（票内 FIFO 配卖腿，读两个目录下 `tmp-x26-trades-dump.cjs` 的产物 `trades-*.jsonl.gz`） |
-| `77-unfired-selltick.js`（`MM_AUDIT_DIR=<现行基线目录> MM_AUDIT_DIR_FB=<只直通实验目录> [MM_AUDIT_DIR_FB2=<直通 + 卖单臂实验目录>]`；段 `split,scan,three`） | T313 续二十六 续：活跃度门直通多召回的未火首买按「买点那一笔是买入 / 卖出」拆（判据 `anchorTickIsBuy`，与 fire tick 方向对账）/ 买入触发内部再做单键扫描并给置换零分布（通过数不高于零分布中位=没有第二条）/ 三方总览（现行 / 只直通 / 直通 + 卖单臂）与自证、不变式 |
+| `77-unfired-selltick.js`（`MM_AUDIT_DIR=<现行基线目录> MM_AUDIT_DIR_FB=<实验目录> [MM_AUDIT_DIR_FB2=<直通 + 卖单臂实验目录>]`；段 `split,scan,three,roi`） | T313 续二十六 续（含方向四）：未火首买按「买点那一笔是买入 / 卖出」拆（判据 `anchorTickIsBuy`，与 fire tick 方向对账）/ 买入触发内部单键扫描 + 置换零分布（通过数不高于零分布中位=没有第二条）/ 三方总览与自证、不变式 / roi=收益率摊薄归因（只在实验买到的票按盈利 / 打平 / 亏损拆成本净额、15 因子三组中位数、事后滤掉打平+亏损的上限——「因子过滤救不了收益率」的留档） |
 
 ## 按区块取原料（「区块维度的拉盘速度」分析）
 
@@ -140,7 +140,6 @@ node preleg-ticks.cjs <audit.jsonl.gz> data/tick-cache/backtest/<scopeKey> <输�
 |---|---|
 | `69-steady-bigorder-exempt.js` `[--list]` | 持续上涨家族「大单」臂（`bundledAvgTradeBnb300 >= 0.168`）的腿前放行条件（T313 续二十一）：大单命中回合按「上涨腿之前」拆三块（A 腿从发行开始 / B 腿前有成交·没大跌 / C 腿前跌过）、放行试算（整族胜率 / 收益率）、对半切、两条线的敏感度、「有一定交易量」的方向、现成键 `max10sDropPct` 与 `bundledEffBuyers300` 能否替代；`--list` 逐条带地址 |
 | `74-steady-pq-bytype.js` | 持续上涨家族按类型拆（T313 续二十五）：持续上涨 / 聪明钱持续上涨 / 疑似弱庄三类里，大单 P 与参与密度低 Q 各自的读数、Q ∧ ¬P（大单臂落地后还能多拦的增量）、密度键在各类型的分布——「一条臂该不该只落在持续上涨」的依据（结论：密度低只落持续上涨） |
-| `76-mm-burst-then-dry.js` `[--list]` | 普通做市币「短时突拉后流动性消减」臂（T313 续二十七，`mm_burst_then_dry` = `maxBlockBuyBnb >= 1.41` ∧ `postPeakLiqPct < 15`）的静态依据：A / B / A∧B / A∨B 的命中回合战绩与拿掉后的胜率 / 收益率、两条线各自的敏感度、试过不采用的改法留档（腿起点过高 / 尾跳占比 / 点位上限 / 放宽三条近失臂给做市币）、「点位高 / 拉得急」分组读数（两窗方向不一）；`--list` 命中回合逐条带地址。落地时的静态基线 = `logs/mm-audit-20261211-7arms/` |
 
 ## 口径与坑
 
