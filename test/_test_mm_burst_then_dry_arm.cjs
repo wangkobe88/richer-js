@@ -93,7 +93,7 @@ console.log('A. 纯函数真值表 + 版本与注册');
 check('A1 常量 1.41 B / 15%；因子门版本 FP80；注册表版本 PT152（PT151=本臂落地版）', () => {
     assert.strictEqual(FP.MM_BURST_THEN_DRY_MIN_BLOCK_BUY_BNB, LINE_A);
     assert.strictEqual(FP.MM_BURST_THEN_DRY_MAX_POST_PEAK_LIQ_PCT, LINE_B);
-    assert.strictEqual(FP.FACTOR_PREBUY_VERSION, 'FP80'); assert.strictEqual(PTR.POINT_TYPE_VERSION, 'PT152');
+    assert.strictEqual(FP.FACTOR_PREBUY_VERSION, 'FP80'); assert.strictEqual(PTR.POINT_TYPE_VERSION, 'PT155');
 });
 check('A2 真值表：LOOP（2.4084 / 3.45）命中；恰线 1.41 ∧ 14.99 命中；1.4099 不命中；峰后 15（恰线）不命中；15.01 不命中', () => {
     assert.deepStrictEqual(arm(LOOP_FRAME), { hit: true, [KEY_A]: 2.4084, [KEY_B]: 3.45 });
@@ -234,7 +234,7 @@ check('C3 门层激活解析：skip + 八条（fpActiveArms ≡ 清单）；显�
 });
 check('C4 注册表源码形状：版本 PT152、版本注记仍保留 PT151 本臂与用户原话', () => {
     const r = fs.readFileSync(path.join(ROOT, 'src', 'market-analysis', 'point-type-router.js'), 'utf8');
-    assert.ok(/const POINT_TYPE_VERSION = 'PT152';/.test(r) && /PT151=T313 续二十七 普通做市币类型的因子门激活清单追加一条臂 mm_burst_then_dry/.test(r));
+    assert.ok(/const POINT_TYPE_VERSION = 'PT155';/.test(r) && /PT151=T313 续二十七 普通做市币类型的因子门激活清单追加一条臂 mm_burst_then_dry/.test(r));
     assert.ok(r.includes('A/B 同时满足我认为就是一个短时间上涨后流动性消减'), '版本注记含用户原话');
     assert.ok(r.includes("'mm_pulse_leg', 'mm_burst_then_dry'],"), '清单末位');
 });

@@ -66,7 +66,7 @@ console.log('A. 纯函数真值表 + 版本');
     const arm = FP.armSteadyBigOrder;
     check('A1 常量 0.168（B / 实体）；因子门版本 FP80；注册表版本 PT152（PT148 落地、PT152 回退不激活）', () => {
         assert.strictEqual(FP.STEADY_BIG_ORDER_MIN_AVG_BNB, 0.168);
-        assert.strictEqual(FP.FACTOR_PREBUY_VERSION, 'FP80'); assert.strictEqual(PTR.POINT_TYPE_VERSION, 'PT152');
+        assert.strictEqual(FP.FACTOR_PREBUY_VERSION, 'FP80'); assert.strictEqual(PTR.POINT_TYPE_VERSION, 'PT155');
     });
     check('A2 真值表：恰线 0.168 命中 / 0.1679 不命中 / 0.1689 命中 / 空窗零值 0 不命中（有证据零值）', () => {
         assert.deepStrictEqual(arm({ [KEY]: 0.168 }), { hit: true, avgBnb: 0.168 });
@@ -373,7 +373,7 @@ console.log('F. 接线源码锁');
         assert.ok(/PT152=T313 续二十八/.test(r) && /PT148=T313 续二十一 续/.test(r));
         assert.strictEqual((r.match(/'steady_big_order'/g) || []).length, 0);
         assert.ok(r.includes("factorCheckArmActivate: STEADY_TREND_CLIMB_POLICY.factorCheckArmActivate.filter((c) => !STEADY_ONLY_ARM_ACTIVATE.includes(c)),"));
-        assert.ok(/const POINT_TYPE_VERSION = 'PT152';/.test(r));
+        assert.ok(/const POINT_TYPE_VERSION = 'PT155';/.test(r));
     });
     check('F3 FA：环写点在 _applyWalletAggregation（直推 / defer 唯一汇合点）内、钱包 null 行不进环；读点 now 入参、窗 slowDevAvgWinMs；发射键', () => {
         const fa = read('src', 'services', 'FourMemeFactorAggregator.js');

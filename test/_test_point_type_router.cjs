@@ -310,10 +310,10 @@ console.log('E. T236 slow_develop_early（缓慢发育潜力币早期点位，ac
   check('E5 空票（0 笔 0 额）→ normal（0 <0.13 有证据零值不命中）', () => {
     assert.strictEqual(classifyPointType({ athVsLaunchPct: 10, tradeCount: 20, sinceLaunchTrades: 0, bundledAvgTradeBnb300: 0 }).type, 'normal');
   });
-  check('E6 激活参数机制：全类型带 active 布尔字段；未激活=slow_develop_early / famous_participation_pit（PT72）/ activity_mid / activity_burst / stall_reignition_reentry / even_liquidity_release / early_liquidity_entry / ★famous_conviction_pit（PT143 类型关闭，2026-12-10 用户裁定「那就关闭这一臂吧」）/ ★market_maker_rhythm_pit（PT144 改名「强势做市币」+ 不激活——T313 做市识别两版并存），其余全 true', () => {
+  check('E6 激活参数机制：全类型带 active 布尔字段；未激活=slow_develop_early / famous_participation_pit（PT72）/ activity_mid / activity_burst / stall_reignition_reentry / even_liquidity_release / early_liquidity_entry / ★famous_conviction_pit（PT143 类型关闭，2026-12-10 用户裁定「那就关闭这一臂吧」）/ ★market_maker_rhythm_pit（PT144 改名「强势做市币」+ 不激活——T313 做市识别两版并存）/ ★high_activity_pullback_low（PT153 类型关闭，2026-12-12 用户裁定「去掉这个买入臂」），其余全 true', () => {
     const { POINT_TYPES } = require(path.join(ROOT, 'src/market-analysis/point-type-router.js'));
     const ids = new Set();
-    const inactive = ['slow_develop_early', 'famous_participation_pit', 'activity_mid', 'activity_burst', 'stall_reignition_reentry', 'even_liquidity_release', 'early_liquidity_entry', 'famous_conviction_pit', 'market_maker_rhythm_pit']; // T313 PT144：旧做市类型改名「强势做市币」+ 缺省不激活（新形态由 market_maker_regular_pit 认） // T313 续十三 续二：信念坑类型关闭（注册表 active:false） // T315 续七：子类型 even_liquidity_release 同款默认未激活 // T315 前期流动性充裕类型默认未激活（用户裁定：构建对拍策略再试新理念） // T279 再点火回补类型未激活；T296 续四起 纠正过错式买入两臂（downtrend/stall recovery reentry）已激活
+    const inactive = ['slow_develop_early', 'famous_participation_pit', 'activity_mid', 'activity_burst', 'stall_reignition_reentry', 'even_liquidity_release', 'early_liquidity_entry', 'famous_conviction_pit', 'market_maker_rhythm_pit', 'high_activity_pullback_low']; // T313 PT144：旧做市类型改名「强势做市币」+ 缺省不激活（新形态由 market_maker_regular_pit 认） // T313 续十三 续二：信念坑类型关闭（注册表 active:false） // T315 续七：子类型 even_liquidity_release 同款默认未激活 // T315 前期流动性充裕类型默认未激活（用户裁定：构建对拍策略再试新理念） // T279 再点火回补类型未激活；T296 续四起 纠正过错式买入两臂（downtrend/stall recovery reentry）已激活
     for (const t of POINT_TYPES) {
       assert.ok(!ids.has(t.id), `类型 id 重复 ${t.id}`);
       ids.add(t.id);
@@ -348,13 +348,13 @@ console.log('F. T239 steady_trend_climb（趋势成形-中低速持续拉盘，2
       'sinceLastFamousBigBuySec', 'surgeStartSec', 'tokenAgeSec', 'tradedBlkChg5Pct', 'tradedBlkConcPct', 'tradesRouterPct',
     ]);
   });
-  check('F2 域上界恰 70 过线 / 70.1 → normal（T258 用户裁定「切」：80→70——70-80 桶 66% 输面）', () => {
-    assert.strictEqual(classifyPointType({ ...TREND, currentVsLaunchPct: 70 }).type, 'steady_trend_climb');
-    assert.strictEqual(classifyPointType({ ...TREND, currentVsLaunchPct: 70.1 }).type, 'normal');
+  check('F2 域上界恰 60 过线 / 60.1 → normal（PT154 用户裁定「把头部/尾部都砍掉一部分」：60 是甜点 55~60 与坑 60~65 的清晰分界）', () => {
+    assert.strictEqual(classifyPointType({ ...TREND, currentVsLaunchPct: 60 }).type, 'steady_trend_climb');
+    assert.strictEqual(classifyPointType({ ...TREND, currentVsLaunchPct: 60.1 }).type, 'normal');
   });
-  check('F3 域下界恰 30 过线 / 29.9 → normal（趋势形成需要一定价格高度）', () => {
-    assert.strictEqual(classifyPointType({ ...TREND, currentVsLaunchPct: 30 }).type, 'steady_trend_climb');
-    assert.strictEqual(classifyPointType({ ...TREND, currentVsLaunchPct: 29.9 }).type, 'normal');
+  check('F3 域下界恰 40 过线 / 39.9 → normal（PT154 用户裁定：30~40 段白干 ROI 1.7% 砍掉）', () => {
+    assert.strictEqual(classifyPointType({ ...TREND, currentVsLaunchPct: 40 }).type, 'steady_trend_climb');
+    assert.strictEqual(classifyPointType({ ...TREND, currentVsLaunchPct: 39.9 }).type, 'normal');
   });
   check('F4 斜率带 5/60 恰过线；4.9 太平 / 60.1 太陡 → normal（用户方法「拒绝太平也拒绝太陡」）', () => {
     assert.strictEqual(classifyPointType({ ...TREND, priceMa60SlopePct: 5 }).type, 'steady_trend_climb');
@@ -373,13 +373,13 @@ console.log('F. T239 steady_trend_climb（趋势成形-中低速持续拉盘，2
   check('F7 priceMa60SlopePct null → normal（前窗空 fail-closed：裸比较恒 false）', () => {
     assert.strictEqual(classifyPointType({ ...TREND, priceMa60SlopePct: null }).type, 'normal');
   });
-  check('F8 排位（PT72 去激活后）：famous_participation_pit 缺省未激活 → 重叠带回落 steady_trend_climb', () => {
+  check('F8 排位（PT72 去激活后）：famous_participation_pit 缺省未激活 → 其低域形状（curVs≤33.5）在 steady 收窄到 ≥40 后落 normal（不再回落 steady）', () => {
     const overlap = {
       ...TREND, currentVsLaunchPct: 32, earlyReturn: 10,
       athVsFloorPct: 100, mcapFromPeakPct: 30,
       famousLifetimeBuyBnb: 0.8, famousFollowBlockMaxWallets: 3, famousLifetimeBuyN: 5, buyVolumeBnb: 5, max5sRisePct: 45, famousEarlyBuySharePct: 60, chg3Pct: 5,
     };
-    assert.strictEqual(classifyPointType(overlap).type, 'steady_trend_climb');
+    assert.strictEqual(classifyPointType(overlap).type, 'normal');
   });
   check('F10 PT72 去激活（2026-11-27 用户裁定「整个这个 pointType 设置为不激活」）：缺省跳过回落；实验级覆盖启用后十修臂照判、十一修 chg3 门已撤销', () => {
     const { effectivePointTypeActive } = require(path.join(ROOT, 'src/market-analysis/point-type-router.js'));
@@ -389,14 +389,14 @@ console.log('F. T239 steady_trend_climb（趋势成形-中低速持续拉盘，2
       famousLifetimeBuyBnb: 0.8, famousFollowBlockMaxWallets: 3, famousLifetimeBuyN: 5, buyVolumeBnb: 5, famousEarlyBuySharePct: 60,
     };
     const effOn = effectivePointTypeActive({ famous_participation_pit: true });
-    // 缺省未激活：形状命中也不落 participation（回落 steady，无豁免面）
-    assert.strictEqual(classifyPointType({ ...base, max5sRisePct: 45, priceMa60SlopePct: 10 }).type, 'steady_trend_climb');
+    // 缺省未激活：形状命中也不落 participation（steady 收窄到 ≥40 后，本低域形状 curVs 32 落 normal，不再回落 steady）
+    assert.strictEqual(classifyPointType({ ...base, max5sRisePct: 45, priceMa60SlopePct: 10 }).type, 'normal');
     // 实验级覆盖启用（T242 G7 同款通道）：十修臂照判——正向（拉升 39 恰过线 + ma60 斜率 0 恰过线）
     assert.strictEqual(classifyPointType({ ...base, max5sRisePct: 39, priceMa60SlopePct: 0 }, effOn).type, 'famous_participation_pit');
     // ma60 null=龄<60s 放行（小狗山 24s 案源锁）
     assert.strictEqual(classifyPointType({ ...base, max5sRisePct: 45, priceMa60SlopePct: null }, effOn).type, 'famous_participation_pit');
-    // 拉升不足 38.9 → 回落 steady（「没被拉起来」的死票拦）
-    assert.strictEqual(classifyPointType({ ...base, max5sRisePct: 38.9, priceMa60SlopePct: 10 }, effOn).type, 'steady_trend_climb');
+    // 拉升不足 38.9 → 回落 normal（「没被拉起来」的死票拦；curVs 32 也不满足 steady ≥40）
+    assert.strictEqual(classifyPointType({ ...base, max5sRisePct: 38.9, priceMa60SlopePct: 10 }, effOn).type, 'normal');
     // ma60 斜率为负 → 回落（临近买点趋势向下=接刀拦；steady 的 [5,60] 斜率带同样不命中 → normal）
     assert.strictEqual(classifyPointType({ ...base, max5sRisePct: 45, priceMa60SlopePct: -1 }, effOn).type, 'normal');
     // 十一修已撤销（PT72 回退）：chg3 负不再拦、curVs 50 放宽不再有（40 超域回落）
@@ -561,18 +561,18 @@ console.log('G. T242 实验级点位类型激活（2026-11-26 用户指令「将
       athVsFloorPct: 100, mcapFromPeakPct: 30,
       famousLifetimeBuyBnb: 0.8, famousFollowBlockMaxWallets: 3, famousLifetimeBuyN: 5, buyVolumeBnb: 5, max5sRisePct: 45, famousEarlyBuySharePct: 60, chg3Pct: 5,
     };
-    // 缺省（注册表未激活）→ 回落 steady
-    assert.strictEqual(classifyPointType(overlap).type, 'steady_trend_climb');
+    // 缺省（注册表未激活）→ 落 normal（steady 收窄到 ≥40，本低域形状 curVs 32 不再回落 steady）
+    assert.strictEqual(classifyPointType(overlap).type, 'normal');
     // 实验级覆盖启用 → 命中 + 全豁 policy（T242 显式启用通道）
     const effOn = effectivePointTypeActive({ famous_participation_pit: true });
     const rOn = classifyPointType(overlap, effOn);
     assert.strictEqual(rOn.type, 'famous_participation_pit');
     assert.deepStrictEqual(rOn.policy, { factorCheckArms: 'skip', actFront: 'pass', cheatCheck: 'skip', buyPoint: 'stuffingOnly' });
-    // 实验级覆盖停用 → 回落 steady
+    // 实验级覆盖停用 → 落 normal（steady 收窄到 ≥40）
     const effOff = effectivePointTypeActive({ famous_participation_pit: false });
     const r = classifyPointType(overlap, effOff);
-    assert.strictEqual(r.type, 'steady_trend_climb');
-    assert.deepStrictEqual(r.policy, { factorCheckArms: 'skip', factorCheckArmActivate: ['wash_wallet_cluster', 'fam_holding_thin', 'fam_holding_dumping', 'holder_trend_loss', 'bundle_extreme', 'split_buy_mid', 'gap_split_shape', 'late_reheat', 'crowd_buy_in', 'rise_leg_too_short', 'rise_leg_start_high', 'tiny_buy_crowd', 'dust_padded_crowd', 'launch_bundle_dom', 'dev_unwound'], actFront: 'pass', cheatCheck: 'skip', buyPoint: 'stuffingOnly' });
+    assert.strictEqual(r.type, 'normal');
+    assert.deepStrictEqual(r.policy, {});
   });
   check('G9 表里缺某类型键 → 该类型沿用注册表缺省（不静默当未激活）', () => {
     assert.strictEqual(classifyPointType(GOLDEN, {}).type, 'famous_holder_cold_pit');
@@ -594,13 +594,10 @@ console.log('G. T242 实验级点位类型激活（2026-11-26 用户指令「将
     assert.strictEqual(on.type, 'famous_conviction_pit');
     assert.deepStrictEqual(on.policy, CONV_POLICY);
     assert.strictEqual(on.policy.factorCheckArms, 'skip');
-    // 缺省：跳过信念坑 → 回落 steady，带的是 steady 自己的 policy（steady 的显式激活臂清单），不是信念坑的「只拦前期买家已跑光」
+    // 缺省：跳过信念坑 → 落 normal（steady 收窄到 ≥40，本低域形状 curVs 32 不再回落 steady、不带任何豁免 policy）
     const off = classifyPointType(both);
-    assert.strictEqual(off.type, 'steady_trend_climb');
-    assert.deepStrictEqual(off.policy, STEADY_POLICY);
-    assert.notDeepStrictEqual(off.policy, CONV_POLICY);
-    assert.notStrictEqual(off.policy.factorCheckArmActivate.join(','), CONV_POLICY.factorCheckArmActivate.join(','));
-    assert.ok(!('famousSmartHighBuyBnb' in off.snapshot), '回落 steady 后快照是 steady 的判据键，不带信念坑的键');
+    assert.strictEqual(off.type, 'normal');
+    assert.deepStrictEqual(off.policy, {});
     // 实验级只开信念坑（其余沿用注册表）：命中 + 豁免 policy 原样生效
     const reOn = classifyPointType(both, effectivePointTypeActive({ famous_conviction_pit: true }));
     assert.strictEqual(reOn.type, 'famous_conviction_pit');
@@ -627,8 +624,8 @@ console.log('G. T242 实验级点位类型激活（2026-11-26 用户指令「将
     throwsWith(() => assertLegPointTypeBindings([{ priority: 16, pointType: 'nope' }], true), '绑定非法 "nope"');
     throwsWith(() => assertLegPointTypeBindings([{ priority: 19, pointType: 'steady_trend_climb' }], false), '未启用 modules.pointType');
   });
-  check('G12 注册表自洽：注册表缺省下未激活=slow_develop_early / famous_participation_pit（PT72）/ ★信念坑 famous_conviction_pit（PT143 关闭，2026-12-10 用户裁定「那就关闭这一臂吧」）/ ★旧做市 market_maker_rhythm_pit（PT144 改名「强势做市币」+ 不激活）/ 中活跃度与 burst（T275；高活跃度自 T287 重新激活=缺省开）/ 再点火回补（T279，阶梯首位）；normal 末位', () => {
-    assert.deepStrictEqual(IDS.filter((id) => !registryDefault[id]), ['stall_reignition_reentry', 'famous_conviction_pit', 'famous_participation_pit', 'slow_develop_early', 'market_maker_rhythm_pit', 'activity_mid', 'activity_burst', 'even_liquidity_release', 'early_liquidity_entry']); // T313 PT144：+market_maker_rhythm_pit（改名「强势做市币」后缺省不激活；注册表排在 slow_develop_early 之后、普通做市币之前） // T313 续十三 续二：+famous_conviction_pit（PT143 类型关闭；注册表排独舞之后、参与坑之前） // T315：+前期流动性充裕；T315 续七：+子类型 even_liquidity_release（注册表排 unfired 之后、early_liquidity_entry 之前）
+  check('G12 注册表自洽：注册表缺省下未激活=slow_develop_early / famous_participation_pit（PT72）/ ★信念坑 famous_conviction_pit（PT143 关闭，2026-12-10 用户裁定「那就关闭这一臂吧」）/ ★旧做市 market_maker_rhythm_pit（PT144 改名「强势做市币」+ 不激活）/ ★高活跃度回调 high_activity_pullback_low（PT153 关闭，2026-12-12 用户裁定「去掉这个买入臂」）/ 中活跃度与 burst（T275）/ 再点火回补（T279，阶梯首位）；normal 末位', () => {
+    assert.deepStrictEqual(IDS.filter((id) => !registryDefault[id]), ['stall_reignition_reentry', 'famous_conviction_pit', 'famous_participation_pit', 'slow_develop_early', 'market_maker_rhythm_pit', 'high_activity_pullback_low', 'activity_mid', 'activity_burst', 'even_liquidity_release', 'early_liquidity_entry']); // T313 PT144：+market_maker_rhythm_pit（改名「强势做市币」后缺省不激活；注册表排在 slow_develop_early 之后、普通做市币之前） // T313 续十三 续二：+famous_conviction_pit（PT143 类型关闭；注册表排独舞之后、参与坑之前） // T313 续二十九：+high_activity_pullback_low（PT153 类型关闭；注册表排普通做市币之后、中活跃度之前） // T315：+前期流动性充裕；T315 续七：+子类型 even_liquidity_release（注册表排 unfired 之后、early_liquidity_entry 之前）
     assert.strictEqual(IDS[IDS.length - 1], 'normal');
   });
   check('G13 源码锁：引擎三处消费（_resolveStrategyPack 解析+绑定防线 / _buildStrategyConfig 过滤 / _classifyPointType 传表）', () => {
@@ -656,9 +653,9 @@ console.log('H. T244 活跃度三类型（2026-11-26 用户指令「之前的 no
   const BURST = { actTotalBnb30s: 0.3, actTraders: 3, burstStallMs: 45000, burstWaveSec: 4, burstWaveBuyBnb: 0.35, burstWaveBuyN: 3, burstWaveSellBnb: 0 };
 BURST.tradeCount = 20; // T281 unfired 线夹具
   check('H1 版本 PT115（T294 最后一分钟买入靠尘埃单凑够臂 dust_padded_crowd 在 steady / 弱庄 激活；PT114=T293 最后一分钟涌入的买单大多是超小额臂 tiny_buy_crowd 在 steady / 弱庄 激活；PT113=T292 持续上涨「高而短的上涨腿」两条显式激活臂 rise_leg_too_short / rise_leg_start_high 在 steady / 弱庄 激活；T289 买点最后一跳臂 spike_end_entry 在 unfired 激活；T244 立 PT53 / T268 PT93 / T272 PT94 / T273 非尖刺 PT95 / T274 独立化+丢弃 PT96 / T275 下架 PT97 / T279 回补类型立版 PT98 / T280 尚未过火改造 PT99 / T280b 冷寂坑 FP 门治理对齐 PT100 / T280c 冷寂坑买前断流段 PT101 / T280d famous 参与收紧 PT102 / T280e steady 涌入臂 PT103 / T281 tradeCount 刀 PT104→T282 撤回+unfired 激活涌入臂 PT105 / T285 下跌腿臂改 unfired 激活 PT108 / T287 高活跃度重新激活为回调低点 PT109 / T287 续 大上涨趋势背景三子句 PT110 / T287 续二 持续交易中票龄上限 PT111）；高活跃度 T287 起重新激活、中/burst 仍下架（T275）、排位=全部形状类型之后（首匹配阶梯里形状类型优先认领）', () => {
-    assert.strictEqual(R.POINT_TYPE_VERSION, 'PT152');
+    assert.strictEqual(R.POINT_TYPE_VERSION, 'PT155');
     assert.deepStrictEqual(IDS.slice(-7), [...ACT, 'unfired_low_activity', 'even_liquidity_release', 'early_liquidity_entry', 'normal']); // T315：前期流动性充裕排 unfired 之后 normal 之前；T315 续七：子类型排在它之前（窗口 6→7）
-    assert.strictEqual(R.POINT_TYPES.find((t) => t.id === 'high_activity_pullback_low').active, true, 'activity_high T287 起重新激活（缺省开）');
+    assert.strictEqual(R.POINT_TYPES.find((t) => t.id === 'high_activity_pullback_low').active, false, 'high_activity_pullback_low PT153 起关闭（缺省不激活）');
     for (const id of ['activity_mid', 'activity_burst']) assert.strictEqual(R.POINT_TYPES.find((t) => t.id === id).active, false, `${id} T275 起下架`);
     assert.ok(IDS.indexOf('high_activity_pullback_low') > IDS.indexOf('market_maker_rhythm_pit'), '须排在做市节奏之后');
   });
@@ -1130,9 +1127,9 @@ console.log('L. T287 高活跃度重新激活为「高活跃度票持续交易�
   const PULL = { riseLegSec: 0, fallLegSec: 3.2 };
   const of = (leg) => classifyPointType({ ...HIGH0, ...leg }, ALL_ON_H).type;
   const throwsWith = (fn, needle) => { try { fn(); } catch (e) { assert.ok(String(e && e.message).includes(needle), `报错须含「${needle}」：${e && e.message}`); return; } throw new Error('应抛错未抛'); };
-  check('L1 注册表条目：active:true / label 逐字=用户命名 / policy={}（现行全门语义、不加豁免）/ 判据=T275 前三子句 AND 回调中子句 AND 趋势背景三子句 AND 票龄上限（T287 续 / T287 续二）', () => {
+  check('L1 注册表条目：active:false（PT153 关闭，2026-12-12 用户裁定「去掉这个买入臂」）/ label 逐字=用户命名 / policy={}（现行全门语义、不加豁免）/ 判据=T275 前三子句 AND 回调中子句 AND 趋势背景三子句 AND 票龄上限（T287 续 / T287 续二）', () => {
     const t = byId('high_activity_pullback_low');
-    assert.strictEqual(t.active, true, 'T287 重新激活');
+    assert.strictEqual(t.active, false, 'PT153 关闭');
     assert.strictEqual(t.label, '高活跃度票持续交易中的回调低点');
     assert.deepStrictEqual(t.policy, {});
     assert.strictEqual(t.condition, 'actTotalBnb30s >= 0.99 AND actTraders >= 4 AND max5sRisePct <= 29.9 AND riseLegSec == 0 AND fallLegSec > 0 AND earlyReturn >= 9.9 AND chg5Pct >= -9.9 AND chg30Pct >= -9.9 AND tokenAgeSec <= 59.9');
@@ -1202,11 +1199,11 @@ console.log('L. T287 高活跃度重新激活为「高活跃度票持续交易�
     assert.strictEqual(classifyPointType({ ...HIGH0, ...PULL, actTraders: 3 }, ALL_ON_H).type, 'normal');
     assert.strictEqual(classifyPointType({ ...HIGH0, ...PULL, ...burst }, ALL_ON_H).type, 'high_activity_pullback_low', '非尖刺回调中 + burst 形状：吞吐达高线 → high（H8 排序不变）');
   });
-  check('L6 实验级激活开关：注册表缺省=true（新建实验不带覆盖段即激活）；显式新 id:false → 回调中形状落 normal 丢弃；不带覆盖段=注册表缺省；★旧 id activity_high 自 PT109 起为未知键（覆盖段校验拒启、不设别名——T280 先例）', () => {
-    assert.strictEqual(R.POINT_TYPES.find((t) => t.id === 'high_activity_pullback_low').active, true);
+  check('L6 实验级激活开关：注册表缺省=false（PT153 起关闭，新建实验不带覆盖段即不激活）；显式新 id:false → 回调中形状落 normal 丢弃；显式新 id:true → 按实验重新启用；不带覆盖段=注册表缺省；★旧 id activity_high 自 PT109 起为未知键（覆盖段校验拒启、不设别名——T280 先例）', () => {
+    assert.strictEqual(R.POINT_TYPES.find((t) => t.id === 'high_activity_pullback_low').active, false);
     assert.strictEqual(classifyPointType({ ...HIGH0, ...PULL }, { high_activity_pullback_low: false }).type, 'normal');
-    assert.strictEqual(classifyPointType({ ...HIGH0, ...PULL }, {}).type, 'high_activity_pullback_low');
-    assert.strictEqual(classifyPointType({ ...HIGH0, ...PULL }, null).type, 'high_activity_pullback_low');
+    assert.strictEqual(classifyPointType({ ...HIGH0, ...PULL }, {}).type, 'normal');
+    assert.strictEqual(classifyPointType({ ...HIGH0, ...PULL }, null).type, 'normal');
     assert.strictEqual(classifyPointType({ ...HIGH0, ...PULL }, { high_activity_pullback_low: true }).type, 'high_activity_pullback_low');
     // 覆盖解析：显式表合法
     R.resolvePointTypeOverride({ active: { normal: true, high_activity_pullback_low: true } });
@@ -1282,14 +1279,14 @@ console.log('M. T287 续 高活跃度回调低点加「大上涨趋势」背景�
   const B = { actTotalBnb30s: 1.2, actTraders: 5, max5sRisePct: 20, riseLegSec: 0, fallLegSec: 4, earlyReturn: 20, chg5Pct: 0, chg30Pct: 0, tokenAgeSec: 30 }; // 回调低点形状 + 趋势背景足值 + 票龄在线内
   const of = (o) => classifyPointType({ tokenAgeSec: 30, ...B, ...o }, ALL_ON_H).type; // M 段只检验趋势三子句：票龄恒给足值 30（票龄上限见 N 段）
   check('M1（版本断言见 N1）线值单一真相源 UPTREND_CONTEXT_LINES={9.9,-9.9,-9.9}（类整数线纪律 10→9.9）与生成产物逐字；判据=PT109 全文 AND 三子句（AND 票龄上限，见 N 段）；三键全是既有 FA 键', () => {
-    assert.strictEqual(R.POINT_TYPE_VERSION, 'PT152');
+    assert.strictEqual(R.POINT_TYPE_VERSION, 'PT155');
     assert.deepStrictEqual(R.UPTREND_CONTEXT_LINES, { minEarlyReturnPct: 9.9, minChg5Pct: -9.9, minChg30Pct: -9.9 });
     assert.strictEqual(R.UPTREND_CONTEXT_CONDITION, 'earlyReturn >= 9.9 AND chg5Pct >= -9.9 AND chg30Pct >= -9.9');
     assert.strictEqual(byId(NEWID).condition,
       'actTotalBnb30s >= 0.99 AND actTraders >= 4 AND max5sRisePct <= 29.9 AND riseLegSec == 0 AND fallLegSec > 0 AND earlyReturn >= 9.9 AND chg5Pct >= -9.9 AND chg30Pct >= -9.9 AND tokenAgeSec <= 59.9');
     assert.ok(byId(NEWID).condition.includes(`AND ${R.UPTREND_CONTEXT_CONDITION} AND tokenAgeSec <= ${R.CONTINUOUS_TRADE_MAX_AGE_SEC}`), '趋势三子句与票龄上限段=常量产物');
     assert.strictEqual(byId(NEWID).label, '高活跃度票持续交易中的回调低点', 'label 不变（用户未改名）');
-    assert.strictEqual(byId(NEWID).active, true);
+    assert.strictEqual(byId(NEWID).active, false);
   });
   check('M2 ★三子句边界真值表（回调低点形状固定）：earlyReturn 9.9 恰线过 / 9.89 落 normal；chg5Pct -9.9 恰线过 / -9.91 落 normal；chg30Pct -9.9 恰线过 / -9.91 落 normal', () => {
     assert.strictEqual(of({ earlyReturn: 9.9 }), NEWID);
@@ -1378,7 +1375,7 @@ console.log('N. T287 续二 高活跃度回调低点加「持续交易中」票�
   const B = { actTotalBnb30s: 1.2, actTraders: 5, max5sRisePct: 20, riseLegSec: 0, fallLegSec: 4, earlyReturn: 20, chg5Pct: 0, chg30Pct: 0, tokenAgeSec: 30 }; // 回调低点形状 + 趋势背景足值 + 票龄在线内
   const of = (o) => classifyPointType({ ...B, ...o }, ALL_ON_H).type;
   check('N1 版本 PT115（T294 起；PT114=T293；PT113=T292；PT112=T289 unfired 激活 spike_end_entry；PT111=T287 续二）；CONTINUOUS_TRADE_MAX_AGE_SEC === 59.9（类整数线纪律 60→59.9）；判据全文=PT110 全文 AND tokenAgeSec <= 59.9（票龄子句在末位、由常量生成）；label / policy / active 不变', () => {
-    assert.strictEqual(R.POINT_TYPE_VERSION, 'PT152');
+    assert.strictEqual(R.POINT_TYPE_VERSION, 'PT155');
     assert.strictEqual(R.CONTINUOUS_TRADE_MAX_AGE_SEC, 59.9);
     const t = byId(NEWID);
     assert.strictEqual(t.condition,
@@ -1386,7 +1383,7 @@ console.log('N. T287 续二 高活跃度回调低点加「持续交易中」票�
     assert.ok(t.condition.endsWith(`AND ${R.UPTREND_CONTEXT_CONDITION} AND tokenAgeSec <= ${R.CONTINUOUS_TRADE_MAX_AGE_SEC}`), '末两段=常量产物（趋势三子句 + 票龄上限）');
     assert.strictEqual(t.label, '高活跃度票持续交易中的回调低点');
     assert.deepStrictEqual(t.policy, {});
-    assert.strictEqual(t.active, true);
+    assert.strictEqual(t.active, false);
   });
   check('N2 ★票龄边界真值表（其余八键足值）：59.9 恰线过 / 60 落 normal / 60.01 落 normal / 0 过（刚出生）/ 缺席 · null · NaN 落 normal（fail-closed 不冒充）', () => {
     assert.strictEqual(of({ tokenAgeSec: 59.9 }), NEWID);

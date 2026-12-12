@@ -47,7 +47,7 @@ const DOWN_TYPE_COND = 'boughtByPointType IS NOT NULL AND lastExitKind == \'down
     + 'AND (riseConcentrationPct < 85 OR riseConcentrationPct IS NULL) '
     + 'AND (tradedBlkConcPct < 60 OR tradedBlkConcPct IS NULL) '
     + 'AND (tradedBlkChg5Pct >= 0 AND (tradedBlkChg5Pct < 40 OR tradedBlkConcPct < 60) OR tradedBlkChg5Pct IS NULL) '
-    + 'AND secSinceLastExit <= 300 AND currentVsLaunchPct <= 120';
+    + 'AND secSinceLastExit <= 300 AND currentVsLaunchPct <= 100';
 const STALL_TYPE_COND = 'boughtByPointType IS NOT NULL AND lastExitKind == \'stall\' '
     + 'AND (lastExitWeakZhuang != 1 OR lastExitWeakZhuang IS NULL) '
     + 'AND anchorTickIsBuy == 1 AND anchor15sMaxBuyBnb >= 0.05 '
@@ -188,7 +188,7 @@ console.log('D. 注册表两类型逐字锁');
             assert.strictEqual(R.POINT_TYPES[0].id, DOWN);
             assert.strictEqual(R.POINT_TYPES[1].id, STALL);
             // 版本锁随注册表 bump 同步（2026-12-04：PT125→PT133，PT126~PT133=做市买入规则逐刀）
-            assert.strictEqual(R.POINT_TYPE_VERSION, 'PT152');
+            assert.strictEqual(R.POINT_TYPE_VERSION, 'PT155');
         });
     check('D2 判据 / policy 逐字',
         () => {
@@ -236,7 +236,7 @@ console.log('E. 主包 P22/P23 腿形状锁');
                 assert.ok(!l.condition.includes('athVsFloorPct'), `腿 ${l.priority} 不应含 athVs 门`);
             }
             // 臂1 带价格门 vsL<=120（用户「止损币二次买回高价不接回」）；臂2 无价格门（断流回补不受）
-            assert.ok(p22.condition.includes('currentVsLaunchPct <= 120'), '臂1 应带价格门 currentVsLaunchPct<=120');
+            assert.ok(p22.condition.includes('currentVsLaunchPct <= 100'), '臂1 应带价格门 currentVsLaunchPct<=100');
             assert.ok(!p23.condition.includes('currentVsLaunchPct'), '臂2 不应含价格门');
             // 臂2 的点火线 0.09 严于类型 0.05（T279 同款）；臂2 无 quietSpan（纠错式=卖出后很快买回）
             assert.ok(p23.condition.includes('anchor15sMaxBuyBnb >= 0.09'));

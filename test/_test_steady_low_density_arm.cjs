@@ -67,7 +67,7 @@ console.log('A. 纯函数真值表 + 版本');
     const arm = FP.armSteadyLowDensity;
     check('A1 常量 6.74（独立钱包 / B）；现行因子门 / 注册表版本（FP79 / PT149 落地、PT152 回退不激活）', () => {
         assert.strictEqual(FP.STEADY_LOW_DENSITY_MAX_TRADERS_PER_BNB, 6.74);
-        assert.strictEqual(FP.FACTOR_PREBUY_VERSION, 'FP80'); assert.strictEqual(PTR.POINT_TYPE_VERSION, 'PT152');
+        assert.strictEqual(FP.FACTOR_PREBUY_VERSION, 'FP80'); assert.strictEqual(PTR.POINT_TYPE_VERSION, 'PT155');
     });
     check('A2 真值表：恰线 6.74 命中 / 6.75 不命中 / 0 命中 / 1.16 命中 / 24.6 不命中', () => {
         assert.deepStrictEqual(arm({ [KEY]: 6.74 }), { hit: true, tradersPerBnb: 6.74 });
@@ -221,7 +221,7 @@ console.log('C. 注册表：★PT152 回退不激活（0 类型激活·休眠态
         assert.ok(rsrc.includes('...STEADY_ONLY_ARM_ACTIVATE],'), '持续上涨清单末位展开常量');
         assert.ok(rsrc.includes('factorCheckArmActivate: STEADY_TREND_CLIMB_POLICY.factorCheckArmActivate.filter((c) => !STEADY_ONLY_ARM_ACTIVATE.includes(c)),'));
         assert.ok(/PT152=T313 续二十八/.test(rsrc) && /PT149=T313 续二十五/.test(rsrc));
-        assert.ok(/const POINT_TYPE_VERSION = 'PT152';/.test(rsrc));
+        assert.ok(/const POINT_TYPE_VERSION = 'PT155';/.test(rsrc));
     });
     check('C6 全类型逐个不含（含持续上涨 / 聪明钱 / 弱庄 / unfired / 做市 / famous 坑 / normal）', () => {
         for (const t of PTR.POINT_TYPES) {
@@ -396,7 +396,7 @@ console.log('F. 接线源码锁');
     });
     check('F2 注册表：版本 PT152（含回退注记与 PT149 历史注记）、STEADY_ONLY_ARM_ACTIVATE=[]、展开 / 聪明钱剔除 / 导出骨架保留', () => {
         const r = read('src', 'market-analysis', 'point-type-router.js');
-        assert.ok(/const POINT_TYPE_VERSION = 'PT152';/.test(r) && /PT152=T313 续二十八/.test(r) && /PT149=T313 续二十五/.test(r));
+        assert.ok(/const POINT_TYPE_VERSION = 'PT155';/.test(r) && /PT152=T313 续二十八/.test(r) && /PT149=T313 续二十五/.test(r));
         assert.strictEqual((r.match(/'steady_low_density'/g) || []).length, 0);
         assert.ok(r.includes("const STEADY_ONLY_ARM_ACTIVATE = [];"));
         assert.ok(r.includes('...STEADY_ONLY_ARM_ACTIVATE],'));

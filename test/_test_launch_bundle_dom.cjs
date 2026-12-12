@@ -118,7 +118,7 @@ console.log('D. 版本 / 源码口径 / 镜像');
     const srcRouter = fs.readFileSync(path.join(ROOT, 'src', 'market-analysis', 'point-type-router.js'), 'utf8');
     check('D3 注册表版本（T305 起钉 PT138〔T304 PT137〕；本臂落地时 PT116）+ 臂码各恰出现 2 次（steady + 弱庄）',
         () => {
-            assert.strictEqual(require(path.join(ROOT, 'src', 'market-analysis', 'point-type-router.js')).POINT_TYPE_VERSION, 'PT152');
+            assert.strictEqual(require(path.join(ROOT, 'src', 'market-analysis', 'point-type-router.js')).POINT_TYPE_VERSION, 'PT155');
             assert.strictEqual((srcRouter.match(/'launch_bundle_dom'/g) || []).length, 2);
         });
     const srcWeb = fs.readFileSync(path.join(ROOT, 'src', 'web', 'static', 'js', 'experiment_signals.js'), 'utf8');

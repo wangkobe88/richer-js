@@ -35,7 +35,7 @@ function check(name, fn) {
 
 // steady 判据全文命中的因子表（弱庄三键可调）
 const WEAK_FRAME = {
-    tokenAgeSec: 120, currentVsLaunchPct: 35, priceMa60SlopePct: 10, actTotalBnb30s: 0.5,
+    tokenAgeSec: 120, currentVsLaunchPct: 45, priceMa60SlopePct: 10, actTotalBnb30s: 0.5,
     athVsFloorPct: 40, actTotalBnb: 0.2, chg10Pct: 1, chg30Pct: 2, anchorTickIsBuy: 1,
     mcapFromPeakPct: 5, lifetimeBuyVolumeBnb: 1.0, sinceLastFamousBigBuySec: 999,
     quietSpanMs: 0, actTotalBnb300s: 1.0, maxBlockBuyCircPct: 0, tradesRouterPct: 50,
@@ -71,7 +71,7 @@ console.log('A. 买侧 pointType 判据真值表');
         });
     check('A7 版本号 ≥PT93（弱庄立版；T275 PT97、T279 PT98 / T280 PT99）且新类型 active:true、policy 同 steady 去掉仅持续上涨激活的臂（全豁+显式激活臂集；PT149 起 steady_low_density 只在持续上涨）',
         () => {
-            assert.strictEqual(R.POINT_TYPE_VERSION, 'PT152'); // PT152=回退大单/低密度两臂，三份清单恢复逐字相同 15 条；PT138=聪明钱买过的持续上涨独立类型（排弱庄之后、steady 之前——弱庄优先认领不变）
+            assert.strictEqual(R.POINT_TYPE_VERSION, 'PT155'); // PT152=回退大单/低密度两臂，三份清单恢复逐字相同 15 条；PT138=聪明钱买过的持续上涨独立类型（排弱庄之后、steady 之前——弱庄优先认领不变）
             const pts = Array.isArray(R.POINT_TYPES) ? R.POINT_TYPES : Object.values(R.POINT_TYPES);
             const wz = pts.find((p) => p.id === 'suspected_weak_zhuang');
             const st = pts.find((p) => p.id === 'steady_trend_climb');
