@@ -235,14 +235,14 @@ console.log('C. 激活范围（T293 同款显式激活臂：policy factorCheckAr
         });
     const steady = pts.find((t) => t.id === 'steady_trend_climb').policy;
     const weak = pts.find((t) => t.id === 'suspected_weak_zhuang').policy;
-    check('C5b 弱庄 policy ≡ 持续上涨（PT152 回退大单/低密度后恢复 15 条逐字相同）；policy 映射 fp=skip（替换式）且 fpActiveArms 含本臂、本臂在 launch_bundle_dom 之前、dev_unwound 末位',
+    check('C5b 弱庄 policy ≡ 持续上涨（T313 续三十五 上涨趋势家族追加 mm_holder_stall 后 16 条逐字相同）；policy 映射 fp=skip（替换式）且 fpActiveArms 含本臂、本臂在 launch_bundle_dom 之前、mm_holder_stall 末位',
         () => {
             assert.deepStrictEqual(weak, steady, 'PT152 起三份清单恢复逐字相同');
             const act = GL.resolveGateActivation(steady);
             assert.strictEqual(act.fp, 'skip');
-            assert.strictEqual(act.fpActiveArms[act.fpActiveArms.length - 1], 'dev_unwound');
-            assert.strictEqual(act.fpActiveArms[act.fpActiveArms.length - 2], 'launch_bundle_dom');
-            assert.strictEqual(act.fpActiveArms[act.fpActiveArms.length - 3], 'dust_padded_crowd');
+            assert.strictEqual(act.fpActiveArms[act.fpActiveArms.length - 1], 'mm_holder_stall');
+            assert.strictEqual(act.fpActiveArms[act.fpActiveArms.length - 2], 'dev_unwound');
+            assert.strictEqual(act.fpActiveArms[act.fpActiveArms.length - 3], 'launch_bundle_dom');
         });
     check('C6 门行展示值：含尘笔数 / 尘埃单笔数 / 超小额占比 + 不计尘埃单口径读数；判据文案带线值',
         () => {
@@ -350,7 +350,7 @@ console.log('D. 版本 / 常量对锁 / 源码口径 / 镜像 / 接线');
     const srcRouter = fs.readFileSync(path.join(ROOT, 'src', 'market-analysis', 'point-type-router.js'), 'utf8');
     check('D4 注册表版本（T305 起钉 PT138〔T304 PT137〕；本臂落地时 PT115）+ 版本注记含 T294 + 本臂码恰出现 2 次（steady + 弱庄）',
         () => {
-            assert.strictEqual(require(path.join(ROOT, 'src', 'market-analysis', 'point-type-router.js')).POINT_TYPE_VERSION, 'PT158');
+            assert.strictEqual(require(path.join(ROOT, 'src', 'market-analysis', 'point-type-router.js')).POINT_TYPE_VERSION, 'PT159');
             assert.ok(srcRouter.includes('// PT115=T294'));
             assert.strictEqual((srcRouter.match(/'dust_padded_crowd'/g) || []).length, 2);
         });

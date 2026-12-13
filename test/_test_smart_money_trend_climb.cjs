@@ -53,10 +53,10 @@ const neo = by[NEW], steady = by[STEADY], weak = by[WEAK];
 // T313 续二十五（PT149）：仅持续上涨激活的臂（R.STEADY_ONLY_ARM_ACTIVATE）不进本类型——本类型 ≡ 持续上涨去掉这些臂（家族公共清单）
 const familyOfSteady = () => ({ ...steady.policy, factorCheckArmActivate: steady.policy.factorCheckArmActivate.filter((c) => !R.STEADY_ONLY_ARM_ACTIVATE.includes(c)) });
 const ids = R.POINT_TYPES.map((t) => t.id);
-/** steady 现行显式激活臂清单（全文锁——T304 起末位 dev_unwound；改清单须同步这里与各臂单测） */
+/** steady 现行显式激活臂清单（全文锁——T313 续三十五起末位 mm_holder_stall；改清单须同步这里与各臂单测） */
 const STEADY_ALLOW = ['wash_wallet_cluster', 'fam_holding_thin', 'fam_holding_dumping', 'holder_trend_loss', 'bundle_extreme',
     'split_buy_mid', 'gap_split_shape', 'late_reheat', 'crowd_buy_in', 'rise_leg_too_short', 'rise_leg_start_high',
-    'tiny_buy_crowd', 'dust_padded_crowd', 'launch_bundle_dom', 'dev_unwound'];
+    'tiny_buy_crowd', 'dust_padded_crowd', 'launch_bundle_dom', 'dev_unwound', 'mm_holder_stall'];
 
 // steady 判据全文命中的因子表（不含聪明钱键——= 名单未加载 / 无聪明钱买过的 steady 帧）
 const TREND = {
@@ -83,7 +83,7 @@ console.log('A. 注册表形状');
         assert.ok(neo, '注册表缺 smart_money_trend_climb');
         assert.strictEqual(neo.active, true);
         assert.strictEqual(neo.label, '聪明钱已买入-趋势成形-中低速持续拉盘-低位域入场-持续上涨币');
-        assert.strictEqual(R.POINT_TYPE_VERSION, 'PT158');
+        assert.strictEqual(R.POINT_TYPE_VERSION, 'PT159');
         assert.strictEqual(ids[ids.length - 1], 'normal', 'normal 仍末位');
     });
     check('A2 ★排位：疑似弱庄币之后、steady 之前（恰好夹在两者中间）', () => {
@@ -117,15 +117,15 @@ console.log('A. 注册表形状');
         copy.pop();
         assert.deepStrictEqual(neo.policy, familyOfSteady(), '还原后仍全等');
     });
-    check('A6 ★显式激活臂清单全文锁：15 条、顺序、末位 dev_unwound（PT152 回退 steady_big_order / steady_low_density 后三类恢复逐字相同 15 条）', () => {
-        assert.strictEqual(neo.policy.factorCheckArmActivate.length, 15);
-        assert.strictEqual(neo.policy.factorCheckArmActivate[neo.policy.factorCheckArmActivate.length - 1], 'dev_unwound');
-        assert.strictEqual(neo.policy.factorCheckArmActivate[neo.policy.factorCheckArmActivate.length - 2], 'launch_bundle_dom');
+    check('A6 ★显式激活臂清单全文锁：16 条、顺序、末位 mm_holder_stall（T313 续三十五 上涨趋势家族追加持有人增长停滞臂后三类恢复逐字相同 16 条）', () => {
+        assert.strictEqual(neo.policy.factorCheckArmActivate.length, 16);
+        assert.strictEqual(neo.policy.factorCheckArmActivate[neo.policy.factorCheckArmActivate.length - 1], 'mm_holder_stall');
+        assert.strictEqual(neo.policy.factorCheckArmActivate[neo.policy.factorCheckArmActivate.length - 2], 'dev_unwound');
         assert.deepStrictEqual(neo.policy.factorCheckArmActivate, STEADY_ALLOW);
     });
     check('A7 ★激活面：steady 激活的每条显式激活臂，新类型与弱庄同样激活（家族三类型同进同出）；家族外的激活方只多出既有的 unfired crowd_buy_in（T280e 叠加式）', () => {
         const FAMILY = [NEW, STEADY, WEAK];
-        const EXTRA = { crowd_buy_in: ['unfired_low_activity'] };   // 改动前即如此（T280e：crowd_buy_in 对 unfired 叠加激活）
+        const EXTRA = { crowd_buy_in: ['unfired_low_activity'], mm_holder_stall: ['market_maker_regular_pit'] };   // crowd_buy_in 对 unfired 叠加激活（T280e）；mm_holder_stall 对做市币激活（T313 续三十五复用同一臂）
         for (const code of STEADY_ALLOW) {
             const act = R.POINT_TYPES.filter((t) => ((t.policy || {}).factorCheckArmActivate || []).includes(code)).map((t) => t.id);
             for (const id of FAMILY) assert.ok(act.includes(id), `${code} 须被 ${id} 激活`);
@@ -312,12 +312,12 @@ console.log('E. ★买侧零行为变化：门层等价');
     };
     const EXPECT = { NEUTRAL: [true, null], SHORT: [false, 'rise_leg_too_short'], HIGH: [false, 'rise_leg_start_high'],
         TINY: [false, 'tiny_buy_crowd'], DEV: [false, 'dev_unwound'], LATE: [false, 'late_reheat'], CROWD: [false, 'crowd_buy_in'] };
-    check('E1 门层激活解析全等：resolveGateActivation(新类型 policy) ≡ steady（PT152 起 STEADY_ONLY_ARM_ACTIVATE=[]，三类均为 fp=skip+15 条显式激活臂 / af=pass / cheat=skip / bp=stuffingOnly）', () => {
+    check('E1 门层激活解析全等：resolveGateActivation(新类型 policy) ≡ steady（T313 续三十五起三类均为 fp=skip+16 条显式激活臂 / af=pass / cheat=skip / bp=stuffingOnly）', () => {
         const a = GL.resolveGateActivation(neo.policy), b = GL.resolveGateActivation(familyOfSteady());
         assert.deepStrictEqual(a, b);
-        assert.deepStrictEqual([a.fp, a.fpActiveArms.length, a.af, a.cheat, a.bp, a.tpa], ['skip', 15, 'pass', 'skip', 'stuffingOnly', 'skip']);
+        assert.deepStrictEqual([a.fp, a.fpActiveArms.length, a.af, a.cheat, a.bp, a.tpa], ['skip', 16, 'pass', 'skip', 'stuffingOnly', 'skip']);
         const s15 = GL.resolveGateActivation(steady.policy);
-        assert.deepStrictEqual([s15.fp, s15.fpActiveArms.length, s15.fpActiveArms[14], s15.fpActiveArms], ['skip', 15, 'dev_unwound', a.fpActiveArms]);
+        assert.deepStrictEqual([s15.fp, s15.fpActiveArms.length, s15.fpActiveArms[15], s15.fpActiveArms], ['skip', 16, 'mm_holder_stall', a.fpActiveArms]);
     });
     check('E2 ★七种帧逐门相同（含六条显式激活臂的命中帧）：pass / reason / 三元组 / arms / rawHits 全等', () => {
         for (const [name, tf] of Object.entries(FRAMES)) {

@@ -93,7 +93,7 @@ console.log('A. 纯函数真值表 + 版本与注册');
 check('A1 常量 1.41 B / 15%；因子门版本 FP80；注册表版本 PT152（PT151=本臂落地版）', () => {
     assert.strictEqual(FP.MM_BURST_THEN_DRY_MIN_BLOCK_BUY_BNB, LINE_A);
     assert.strictEqual(FP.MM_BURST_THEN_DRY_MAX_POST_PEAK_LIQ_PCT, LINE_B);
-    assert.strictEqual(FP.FACTOR_PREBUY_VERSION, 'FP81'); assert.strictEqual(PTR.POINT_TYPE_VERSION, 'PT158');
+    assert.strictEqual(FP.FACTOR_PREBUY_VERSION, 'FP81'); assert.strictEqual(PTR.POINT_TYPE_VERSION, 'PT159');
 });
 check('A2 真值表：LOOP（2.4084 / 3.45）命中；恰线 1.41 ∧ 14.99 命中；1.4099 不命中；峰后 15（恰线）不命中；15.01 不命中', () => {
     assert.deepStrictEqual(arm(LOOP_FRAME), { hit: true, [KEY_A]: 2.4084, [KEY_B]: 3.45 });
@@ -235,13 +235,13 @@ check('C3 门层激活解析：skip + 九条（fpActiveArms ≡ 清单）；本�
 });
 check('C4 注册表源码形状：版本 PT152、版本注记仍保留 PT151 本臂与用户原话', () => {
     const r = fs.readFileSync(path.join(ROOT, 'src', 'market-analysis', 'point-type-router.js'), 'utf8');
-    assert.ok(/const POINT_TYPE_VERSION = 'PT158';/.test(r) && /PT151=T313 续二十七 普通做市币类型的因子门激活清单追加一条臂 mm_burst_then_dry/.test(r));
+    assert.ok(/const POINT_TYPE_VERSION = 'PT159';/.test(r) && /PT151=T313 续二十七 普通做市币类型的因子门激活清单追加一条臂 mm_burst_then_dry/.test(r));
     assert.ok(r.includes('A/B 同时满足我认为就是一个短时间上涨后流动性消减'), '版本注记含用户原话');
     assert.ok(r.includes("'mm_pulse_leg', 'mm_burst_then_dry', 'mm_holder_stall'],"), '清单末位');
 });
-check('C5 持续上涨家族三份清单不受本臂影响（PT152 回退大单/低密度后三份清单恢复逐字相同 15 条、末位 dev_unwound）；unfired 叠加式清单不含本臂', () => {
+check('C5 持续上涨家族三份清单追加持有人增长停滞臂（16 条、末位 mm_holder_stall）；unfired 叠加式清单不含本臂', () => {
     const arms = (id) => pol(id).factorCheckArmActivate;
-    assert.deepStrictEqual([arms('steady_trend_climb').length, arms('steady_trend_climb')[14]], [15, 'dev_unwound']);
+    assert.deepStrictEqual([arms('steady_trend_climb').length, arms('steady_trend_climb')[15]], [16, 'mm_holder_stall']);
     assert.deepStrictEqual(arms('smart_money_trend_climb'), arms('suspected_weak_zhuang'));
     assert.deepStrictEqual(arms('smart_money_trend_climb'), arms('steady_trend_climb'));
     assert.ok(!arms('unfired_low_activity').includes(ARM));

@@ -66,7 +66,7 @@ console.log('A. 纯函数真值表 + 版本');
     const arm = FP.armSteadyBigOrder;
     check('A1 常量 0.168（B / 实体）；因子门版本 FP80；注册表版本 PT152（PT148 落地、PT152 回退不激活）', () => {
         assert.strictEqual(FP.STEADY_BIG_ORDER_MIN_AVG_BNB, 0.168);
-        assert.strictEqual(FP.FACTOR_PREBUY_VERSION, 'FP81'); assert.strictEqual(PTR.POINT_TYPE_VERSION, 'PT158');
+        assert.strictEqual(FP.FACTOR_PREBUY_VERSION, 'FP81'); assert.strictEqual(PTR.POINT_TYPE_VERSION, 'PT159');
     });
     check('A2 真值表：恰线 0.168 命中 / 0.1679 不命中 / 0.1689 命中 / 空窗零值 0 不命中（有证据零值）', () => {
         assert.deepStrictEqual(arm({ [KEY]: 0.168 }), { hit: true, avgBnb: 0.168 });
@@ -185,19 +185,19 @@ console.log('C. 显式激活约束（注册表：PT152 回退不激活·休眠�
 {
     const FAM = ['smart_money_trend_climb', 'steady_trend_climb', 'suspected_weak_zhuang'];
     const pol = (id) => PTR.POINT_TYPES.find((t) => t.id === id).policy;
-    check('C1 ★PT152 回退不激活：注册表全部类型均不含 steady_big_order（0 类型激活）；持续上涨 / 聪明钱 / 弱庄三份清单恢复逐字相同 15 条（末位 dev_unwound）', () => {
+    check('C1 ★PT152 回退不激活：注册表全部类型均不含 steady_big_order（0 类型激活）；持续上涨 / 聪明钱 / 弱庄三份清单恢复逐字相同 16 条（末位 mm_holder_stall）', () => {
         const who = PTR.POINT_TYPES.filter((t) => t && t.policy && (t.policy.factorCheckArmActivate || []).includes('steady_big_order')).map((t) => t.id);
         assert.deepStrictEqual(who, [], 'PT152 起 steady_big_order 休眠不激活');
         const fam = FAM.map((id) => JSON.stringify(pol(id).factorCheckArmActivate));
         assert.strictEqual(new Set(fam).size, 1, '三份清单逐字相同');
         const a = pol('steady_trend_climb').factorCheckArmActivate;
-        assert.strictEqual(a.length, 15); assert.strictEqual(a[14], 'dev_unwound');
-        assert.strictEqual(new Set(a).size, 15, '清单无重复');
+        assert.strictEqual(a.length, 16); assert.strictEqual(a[15], 'mm_holder_stall');
+        assert.strictEqual(new Set(a).size, 16, '清单无重复');
     });
-    check('C2 门层激活解析：三类型 fp=skip、15 条末位 dev_unwound；显式激活臂集仍含本臂（倒数第三，代码保留随时可重开）', () => {
+    check('C2 门层激活解析：三类型 fp=skip、16 条末位 mm_holder_stall；显式激活臂集仍含本臂（倒数第三，代码保留随时可重开）', () => {
         for (const id of FAM) {
             const a = GL.resolveGateActivation(pol(id));
-            assert.strictEqual(a.fp, 'skip'); assert.strictEqual(a.fpActiveArms[a.fpActiveArms.length - 1], 'dev_unwound', id); assert.strictEqual(a.fpActiveArms.length, 15);
+            assert.strictEqual(a.fp, 'skip'); assert.strictEqual(a.fpActiveArms[a.fpActiveArms.length - 1], 'mm_holder_stall', id); assert.strictEqual(a.fpActiveArms.length, 16);
         }
         assert.ok(FP.ACTIVATION_ONLY_ARM_CODES.has('steady_big_order'));
         assert.strictEqual([...FP.ACTIVATION_ONLY_ARM_CODES][FP.ACTIVATION_ONLY_ARM_CODES.size - 4], 'steady_big_order');
@@ -373,7 +373,7 @@ console.log('F. 接线源码锁');
         assert.ok(/PT152=T313 续二十八/.test(r) && /PT148=T313 续二十一 续/.test(r));
         assert.strictEqual((r.match(/'steady_big_order'/g) || []).length, 0);
         assert.ok(r.includes("factorCheckArmActivate: STEADY_TREND_CLIMB_POLICY.factorCheckArmActivate.filter((c) => !STEADY_ONLY_ARM_ACTIVATE.includes(c)),"));
-        assert.ok(/const POINT_TYPE_VERSION = 'PT158';/.test(r));
+        assert.ok(/const POINT_TYPE_VERSION = 'PT159';/.test(r));
     });
     check('F3 FA：环写点在 _applyWalletAggregation（直推 / defer 唯一汇合点）内、钱包 null 行不进环；读点 now 入参、窗 slowDevAvgWinMs；发射键', () => {
         const fa = read('src', 'services', 'FourMemeFactorAggregator.js');
