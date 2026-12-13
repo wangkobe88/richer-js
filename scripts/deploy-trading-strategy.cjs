@@ -817,18 +817,6 @@ const PACK_DEFINITION = {
         "maxWaitMs": 60000
       },
       "description": "T299 续 做市币止损腿（2026-12-04 用户裁定「做市币冲内盘不会长久持平，亏过一定幅度就该止损」+「亏损比例 ≤-25 + 确认窗，本策略不完全针对这一批数据」+「条件满足全清」）：boughtByPointType=本仓买入点类型（=market_maker_rhythm_pit，FA 写一次键）∧ 亏损比例 ≥25% → 全清。浅亏/洗盘 <25% 不卖（出内盘前常有回撤）；亏过 25% 大概率做市者已跑。确认窗 2500ms·≥3tick·上限 60s（适当 debounce 防瞬时砸破 25% 又拉回的误伤——用户「误伤代价偏大、稍微保收益」）；冷却 10s。卖出点类型 market_maker_loss（判据同款 mm∧pp≤-25）跳过 famous/聪明钱/机器三门在场门（做市币止损不因大户在场被拦）。追加卖腿数组末位（位置 id sell_17_1）。null 语义：boughtByPointType 非做市 / profitPercent null → 恒 false 不触发 fail-closed〔T313 2026-12-10 做市两版并存：做市买入类型由一个扩为两个（强势做市币 / 普通做市币）——本腿对两个类型的仓位都生效"
-    },
-    {
-      "id": "mmPostEntrySellShare",
-      "name": "做市币买入后卖出占比过高全清",
-      "action": "sell",
-      "priority": 1,
-      "condition": "(boughtByPointType == 'market_maker_rhythm_pit' OR boughtByPointType == 'market_maker_regular_pit') AND postEntrySellSharePct > 60 AND realHoldDuration >= 30",
-      "cards": "all",
-      "maxExecutions": null,
-      "cooldownSec": 10,
-      "bypassDebounce": true,
-      "description": "T313 续三十三 做市币买入后卖出占比过高全清（2026-12-13 用户裁定「做市币的形态破了，没有散户加入，流动性买入后突然断裂都可以考虑卖出」→ 数据探索找出的最干净买入后信号）：boughtByPointType=本仓买入点类型（两个做市类型都认）∧ 买入后累计卖出占比 >60% ∧ 持有 ≥30s → 全清。依据：做市币 125 回合分桶，买入后 30s「卖出占比」死单(max600<20)中位 66% vs 大涨(≥100%)中位 39%（死单 p25=61% 仍高于大涨 p75=45%，几乎不重叠）——死单买入后是「卖压主导+没人接」，大涨是「买盘主导+散户涌入」；与「买入前 block 集中度」（死单/大涨孪生形状、分不开）不同，这是买入后才有的增量信息。sellShare>60% 命中 37 回合（死单 33/大涨 3）Σpnl −1.71B；60% 卡在死单 p25=61% 与大涨 p75=45% 空档中间。postEntrySellSharePct = FA 新键（入场锚差值 latch：入场后累计卖 ÷ 入场后累计买卖 ×100，null=买入后无成交 fail-closed 不卖）；realHoldDuration>=30 门槛避开买入瞬间对手盘噪音；bypassDebounce 立即卖（与 mmShapeBreak 同款——卖出占比是累计口径、做市形态破了不回来）；cooldownSec 10=被卖出过滤门拦截后重试；priority 1 与做市破位/下跌止损同级、追加卖腿数组末位（位置 id sell_18_1）。null 语义：boughtByPointType 非做市 / postEntrySellSharePct null → 恒 false 不触发。走 factorSellFilter 统一过滤"
     }
   ],
   "modules": {
