@@ -759,6 +759,9 @@ function scenarioFactorKeys(FA, baselineKeys) {
         // PT43（2026-11-25 用户裁定「N 为 2 的话，看看聪明钱的购买数量」）：
         // smart 名单全史参与钱包数（famous N=2 豁免臂原料）
         'smartLifetimeBuyN',
+        // T313 续三十七 做市对倒豁免背书臂（2026-12-13）：聪明钱 + famous 全史参与钱包数合计
+        // （条件求值器不支持算术加法，故合并成单键；0=名单均未命中 fail-open）
+        'smartFamousBuyN',
         // PT45（2026-11-25 用户裁定「只控拉升斜率」）：陡升检测两键
         // （5s 窗历史最大涨幅+famous 早期买占比）
         'max5sRisePct', 'famousEarlyBuySharePct',
@@ -800,6 +803,9 @@ function scenarioFactorKeys(FA, baselineKeys) {
         // PT132 做市捆绑 BNB 占比（2026-12-03 用户「热票额度大但捆绑缺失→超活跃散户」：
         //   同块 ≥2 钱包块的合计 BNB ÷ 全部买入块 BNB，BNB 加权口径）
         'bundle2WalletBnbSharePct',
+        // T313 续三十七 做市对倒豁免后的同块 ≥2 钱包块占比（2026-12-13 用户「豁免最初的一批交易」：
+        //   剔除对倒（买后卖光 80%）钱包的买入 BNB，分子分母都剔）
+        'bundle2WalletExWashPct',
         'burstStallMs', 'burstWaveSec', 'burstWaveBuyBnb', 'burstWaveSellBnb', 'burstWaveBuyN',
         // 2026-11-28 T249 有交易块窗族五键（用户裁定「不能只看时间」——块窗涨幅
         // 三键+块版集中度+块数观察键；详见 _test_traded_block_chg.cjs）

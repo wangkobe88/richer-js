@@ -138,6 +138,13 @@ const FALL_DUMP_WINDOW_MS = 3000;
 const MAX_DROP_WINDOW_MS = 10000;
 // T253 对倒钱包写点尘门（2026-11-28 用户裁定「≥0.02B wash≥4」：单笔 ≥0.02B 才记方向——小额边角去噪）
 const WASH_TICK_MIN_BNB = 0.02;
+// T313 续三十七 做市对倒豁免（2026-12-13 用户「豁免最初的一批交易（不把它们作为分子/分母），
+// 因为这种做市币的前几个交易可能是大额对倒」）：对倒 = 同一钱包累计卖出 ≥ WASH_EXEMPT_SELL_RATIO × 累计买入
+// （token 域净持仓口径——「买后卖光 80%」即自买自卖，不设时间窗：两阶段喂食下钱包段乱序回推，
+// 时间窗配对依赖买卖到达序不收敛，净持仓口径序无关）。bundle2WalletExWashPct = 剔除对倒钱包的
+// 买入 BNB 后的同块 ≥2 钱包块占比（分子分母都剔）。写点=钱包段（_applyWalletAggregation 唯一汇合点）；
+// 跨越判定在买/卖两个方向都做（_maybeMarkWash）：买入后到/卖出后到都不漏——序无关。
+const WASH_EXEMPT_SELL_RATIO = 0.8;
 // T249 有交易块窗键族（2026-11-28 用户裁定「要看买点之前有交易的 10 个块增长情况……不能只看时间」）：
 // 块链保留上限/摊销触发线（chg20 需 21 块，40 留 2× 余量；>60 才裁防高频 splice）
 const TRADED_BLOCK_KEEP = 40;
@@ -2290,6 +2297,29 @@ class FourMemeFactorAggregator extends EventEmitter {
     }
 
     /**
+     * T313 续三十七 对倒豁免·跨越判定：同一钱包累计卖出 ≥ WASH_EXEMPT_SELL_RATIO × 累计买入
+     * （token 域净持仓口径）即判对倒，把该钱包的块表内买入 BNB 全部累进 _washBuyBnb（分母剔除），
+     * 其中落在「同块 ≥2 钱包」块的 BNB 同剔分子（_washBundleBnb）。
+     *   买/卖两个方向都调用（买入后到 / 卖出后到都不漏），_washedWallets 防重复累加 → 序无关
+     *   （两阶段喂食下钱包段乱序回推收敛）。BNB 只作权重，判定看「筹码卖了多少」。
+     */
+    _maybeMarkWash(state, walletAddr) {
+        if (state._washedWallets.has(walletAddr)) return;
+        const buyTok = state._walletBuyTok.get(walletAddr) || 0;
+        if (buyTok <= 0) return;
+        const sellTok = state._walletSellTok.get(walletAddr) || 0;
+        if (sellTok < WASH_EXEMPT_SELL_RATIO * buyTok) return;
+        state._washedWallets.add(walletAddr);
+        const wb = state._walletBlockBuys.get(walletAddr);
+        if (!wb) return;
+        for (const { bn, bnb } of wb) {
+            state._washBuyBnb += bnb;
+            const be = state._buyBlocks && state._buyBlocks.get(bn);
+            if (be && be.two) state._washBundleBnb += bnb;
+        }
+    }
+
+    /**
      * T280g/T288 捆绑拉盘簇（卖腿 bundlePumpExit 原料）。订单无关的两段式实现：
      *   价格段 _bundleTrackBlock：登记买入块首笔时刻、推进最大买入块号；块号前进 → 判定所有「已闭合且未计过」的块。
      *   钱包段（_applyWalletAggregation）：写入该块的钱包与金额，再判一次本块（晚到钱包段把已闭合块推过线时补计）。
@@ -2514,6 +2544,21 @@ class FourMemeFactorAggregator extends EventEmitter {
                         state._walletRoutedBuyBnb.set(walletAddr,
                             (state._walletRoutedBuyBnb.get(walletAddr) || 0) + bnbAmount);
                     }
+                    // T313 续三十七 对倒豁免：买入 token 累计（对倒判定分子）+ 块表内明细（与块表同门：
+                    //   blockNumber != null ∧ bnbAmount >= earlyUniformDustBnb——块表只收这两个条件都满足的
+                    //   买入，明细不同门会从分母多剔 / 漏剔）。买入后到时卖出可能已先在 _walletSellTok，
+                    //   此刻也做跨越判定（序无关）。
+                    state._walletBuyTok.set(walletAddr, (state._walletBuyTok.get(walletAddr) || 0) + tokenAmount);
+                    if (blockNumber != null && bnbAmount >= this._fp.earlyUniformDustBnb) {
+                        let _wb = state._walletBlockBuys.get(walletAddr);
+                        if (!_wb) { _wb = []; state._walletBlockBuys.set(walletAddr, _wb); }
+                        _wb.push({ bn: blockNumber, bnb: bnbAmount });
+                    }
+                    this._maybeMarkWash(state, walletAddr);
+                } else {
+                    // T313 续三十七 对倒豁免：卖出 token 累计 + 跨越判定（净持仓序无关）
+                    state._walletSellTok.set(walletAddr, (state._walletSellTok.get(walletAddr) || 0) + tokenAmount);
+                    this._maybeMarkWash(state, walletAddr);
                 }
             }
         }
@@ -3553,6 +3598,15 @@ class FourMemeFactorAggregator extends EventEmitter {
             _buyMaxBlock: null,
             _bundle2WalletBnb: 0,  // 已闭合「同块 ≥2 钱包」块的合计 BNB（分子）
             _totalBuyBlockBnb: 0,  // 已闭合买入块的合计 BNB（分母）
+            // T313 续三十七 对倒豁免原料（净持仓口径，序无关——两阶段喂食下钱包段乱序回推收敛）。
+            //   对倒判定：同一钱包累计卖出 ≥ 0.8 × 累计买入（token 域）→ 该钱包的块表内买入 BNB
+            //   全部从分子/分母剔除。买/卖两个方向都做跨越判定（_maybeMarkWash）：买入后到也不漏。
+            _walletBuyTok: new Map(),   // 钱包累计买入 token（对倒判定分子；全史不裁）
+            _walletSellTok: new Map(),  // 钱包累计卖出 token（对倒判定）
+            _walletBlockBuys: new Map(), // 钱包块表内买入明细 [{bn,bnb}]（对倒累加用；与块表同门）
+            _washedWallets: new Set(),   // 已判定对倒的钱包（跨越一次，防重复累加）
+            _washBuyBnb: 0,        // 对倒买入 BNB（从 bundle2WalletExWashPct 分母剔除）
+            _washBundleBnb: 0,     // 其中属于「同块 ≥2 钱包」块的 BNB（从分子剔除）
 
             _recentTicks: [],    // 滑窗速率原料 {ts, isBuy, bnb, priceBnb, priceReliable, blockNumber}
             _activityEvents: [], // act* 8 键原料 {ts, w, buy, bnb, bn, li}（到达序 push，读点按 ts 过滤容忍
@@ -6643,6 +6697,9 @@ class FourMemeFactorAggregator extends EventEmitter {
         const famousParticipantWallets = state._famousBuyWalletsExNotorious ? state._famousBuyWalletsExNotorious.size : 0;
         // PT43（2026-11-25 用户裁定）：smart 名单全史参与钱包数（0=无命中 fail-open）
         const smartLifetimeBuyN = state._smartLifetimeBuyWallets ? state._smartLifetimeBuyWallets.size : 0;
+        // T313 续三十七 做市对倒豁免的背书臂：聪明钱 + famous 全史参与钱包数合计
+        // （条件求值器不支持算术加法，故合并成单键；0=名单均未命中 fail-open）
+        const smartFamousBuyN = smartLifetimeBuyN + famousLifetimeBuyN;
         // famous_conviction_pit（PT24）块口径跟单键（同块语义全生命周期单调 max——读点=
         // max(已并入〔锚闭合/逐出时〕, 活跃锚) O(16)；0=无 famous 买/名单未启用 fail-open）
         const famousFollowBlockMaxWallets = (() => {
@@ -7299,6 +7356,14 @@ class FourMemeFactorAggregator extends EventEmitter {
             bundle2WalletBnbSharePct: state._totalBuyBlockBnb > 0
                 ? parseFloat((100 * state._bundle2WalletBnb / state._totalBuyBlockBnb).toFixed(2))
                 : null,
+            // T313 续三十七 对倒豁免后的同块 ≥2 钱包块占比（分子分母都剔对倒买入 BNB）。
+            //   分母 = _totalBuyBlockBnb - _washBuyBnb；分子 = _bundle2WalletBnb - _washBundleBnb。
+            //   null=无已闭合买入块（或全是对倒） 证据不足 fail-closed。与 bundle2WalletBnbSharePct
+            //   同口径（BNB 加权、块级），只是对倒（买后 30s 内卖 ≥80%）的买入不算。
+            bundle2WalletExWashPct: (state._totalBuyBlockBnb - state._washBuyBnb) > 0
+                ? parseFloat((100 * (state._bundle2WalletBnb - state._washBundleBnb)
+                    / (state._totalBuyBlockBnb - state._washBuyBnb)).toFixed(2))
+                : null,
             // T313 续七 全史单区块买入额最大值（BNB）：巨大购买块臂 mm_giant_buy_block 的判据源
             // （SAFUPILL 0x3c0e…7777 案：同块两笔 1.97B+4.00B = 5.97B）。全史单调 max、永不遗忘；
             // 0=尚无买入（有证据零值；裸比较恒不命中）。尘 tick 不喂故不计（实时/回放尘门两端同口径）
@@ -7414,6 +7479,8 @@ class FourMemeFactorAggregator extends EventEmitter {
             // PT43（2026-11-25 用户裁定「N 为 2 的话，看看聪明钱的购买数量」）：
             // smart 名单全史参与钱包数（0=无命中 fail-open）
             smartLifetimeBuyN,
+            // T313 续三十七 做市对倒豁免背书臂：聪明钱 + famous 全史参与钱包数合计（0=无命中 fail-open）
+            smartFamousBuyN,
             // PT45（2026-11-25 用户裁定「只控拉升斜率」）：5s 窗历史最大涨幅 %
             // （单调 max 不回退；0=无可靠价基线 fail-open）
             max5sRisePct: state._max5sRisePct ? parseFloat((state._max5sRisePct * 100).toFixed(2)) : 0,
