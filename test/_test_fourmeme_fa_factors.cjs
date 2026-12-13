@@ -892,6 +892,10 @@ function scenarioFactorKeys(FA, baselineKeys) {
         // 做市币「买入后没人进场还持有」卖腿 mmPostEntryHolderDrop 的判据源）
         // ——详见 _test_mm_post_entry_holder_drop.cjs
         'postEntryHolderDelta',
+        // T313 续三十五 两个最大单块买入额之和（BNB；块号去重，同块多笔累加只算一个块；
+        // 做市币「两个最大捆绑块买入总和」门 mm_double_giant_block 的判据源）
+        // ——详见 _test_mm_double_giant_block.cjs
+        'top2BlockBuyBnb',
     ];
     const added = [...keys].filter(k => !baselineKeys.has(k));
     // T71（2026-10-26）防复活反证：earlyTrades* 出生锚 90s 冻结窗十键整族已删

@@ -74,17 +74,17 @@ const triple = (r, id) => { const row = r.gates.find((g) => g.id === id); return
 const MM_POLICY = () => R.POINT_TYPES.find((t) => t.id === MM_ID).policy.factorCheckArmActivate;
 
 console.log('A. 纯函数真值表 + 注册');
-check('A1 版本=FP77 / 常量 50 与 98 / 注册：显式激活臂集倒数第二、三位（其前一位=mm_pure_pair_share；FP78 起末位=持续上涨家族·大单买入臂）、门码、类别=点位形态、门码总数 67', () => {
-  assert.strictEqual(FP.FACTOR_PREBUY_VERSION, 'FP82');
+check('A1 版本=FP77 / 常量 50 与 98 / 注册：显式激活臂集倒数第二、三位（其前一位=mm_pure_pair_share；FP78 起末位=持续上涨家族·大单买入臂）、门码、类别=点位形态、门码总数 66', () => {
+  assert.strictEqual(FP.FACTOR_PREBUY_VERSION, 'FP83');
   assert.strictEqual(FP.MM_FAST_BLOCK_PULL_MIN_CHG_PCT, 50);
   assert.strictEqual(FP.MM_PULSE_LEG_MIN_CONC_PCT, 98);
-  const tail = [...FP.ACTIVATION_ONLY_ARM_CODES].slice(-10);
-  assert.deepStrictEqual(tail, ['mm_heavy_sell_pressure', 'mm_notorious_holder', 'mm_giant_buy_block', 'mm_big_buyer_dumping', 'prior_buyers_gone', 'mm_pure_pair_share', ARM_F, ARM_B, 'mm_burst_then_dry', 'mm_holder_stall']);
+  const tail = [...FP.ACTIVATION_ONLY_ARM_CODES].slice(-11);
+  assert.deepStrictEqual(tail, ['mm_heavy_sell_pressure', 'mm_notorious_holder', 'mm_giant_buy_block', 'mm_double_giant_block', 'mm_big_buyer_dumping', 'prior_buyers_gone', 'mm_pure_pair_share', ARM_F, ARM_B, 'mm_burst_then_dry', 'mm_holder_stall']);
   assert.deepStrictEqual(FP.GATE_ARM_CODES[ARM_F], [ARM_F]);
   assert.deepStrictEqual(FP.GATE_ARM_CODES[ARM_B], [ARM_B]);
   assert.strictEqual(FP.factorGateCategory(ARM_F), 'entry');
   assert.strictEqual(FP.factorGateCategory(ARM_B), 'entry');
-  assert.strictEqual(Object.keys(FP.GATE_ARM_CODES).length, 65);
+  assert.strictEqual(Object.keys(FP.GATE_ARM_CODES).length, 66);
   const ids = Object.keys(FP.GATE_ARM_CODES);
   assert.deepStrictEqual(ids.slice(-6), ['prior_buyers_gone', 'mm_pure_pair_share', ARM_F, ARM_B, 'mm_burst_then_dry', 'mm_holder_stall'], '门码：本两条之后只有 FP80 短时突拉后流动性消减臂与 FP81 持有人增长停滞臂');
   assert.strictEqual(ids[ids.length - 7], 'mm_big_buyer_dumping');
@@ -232,7 +232,7 @@ check('C4 与做市其余七门同清单（FP81 起九条）：链序=卖压门 
   const allow = MM_POLICY();
   const all = FP.evaluateFactorPreBuy(cleanSnapshot(), {
     armAllow: allow,
-    trendFactors: { ...HIT, tradesNetBuyRatioLongWin: 30, currentVsLaunchPct: 150, notoriousWalletCircPct: 15, maxBlockBuyBnb: 4, postPeakLiqPct: 3, dumpingBuyerMaxBuyBnb: 2, dumpingBuyerLastSellSec: 1, bundle2WalletBnbSharePct: 95.45, holderTrendMedianUp: 0 },
+    trendFactors: { ...HIT, tradesNetBuyRatioLongWin: 30, currentVsLaunchPct: 150, notoriousWalletCircPct: 15, maxBlockBuyBnb: 4, top2BlockBuyBnb: 3, postPeakLiqPct: 3, dumpingBuyerMaxBuyBnb: 2, dumpingBuyerLastSellSec: 1, bundle2WalletBnbSharePct: 95.45, holderTrendMedianUp: 0 },
   });
   assert.strictEqual(all.reason, 'mm_heavy_sell_pressure');
   assert.deepStrictEqual(all.arms, allow);
@@ -245,9 +245,9 @@ check('C4 与做市其余七门同清单（FP81 起九条）：链序=卖压门 
   assert.strictEqual(ex.pass, true);
   assert.deepStrictEqual([triple(ex, ARM_F), triple(ex, ARM_B)], [[true, false, false], [true, false, false]]);
 });
-check('C5 ★注册表真 policy 经决策核：普通做市币的激活清单 ≡ 九条臂（本两条之后是 FP78 / FP79 / FP80 / FP81 四臂）；resolveGateActivation 原样进 fpActiveArms', () => {
-  assert.strictEqual(R.POINT_TYPE_VERSION, 'PT160');
-  assert.deepStrictEqual(MM_POLICY(), ['mm_heavy_sell_pressure', 'mm_notorious_holder', 'mm_giant_buy_block', 'mm_big_buyer_dumping', 'mm_pure_pair_share', ARM_F, ARM_B, 'mm_burst_then_dry', 'mm_holder_stall']);
+check('C5 ★注册表真 policy 经决策核：普通做市币的激活清单 ≡ 十条臂（本两条之后是 FP78 / FP79 / FP80 / FP81 四臂）；resolveGateActivation 原样进 fpActiveArms', () => {
+  assert.strictEqual(R.POINT_TYPE_VERSION, 'PT161');
+  assert.deepStrictEqual(MM_POLICY(), ['mm_heavy_sell_pressure', 'mm_notorious_holder', 'mm_giant_buy_block', 'mm_double_giant_block', 'mm_big_buyer_dumping', 'mm_pure_pair_share', ARM_F, ARM_B, 'mm_burst_then_dry', 'mm_holder_stall']);
   const act = GL.resolveGateActivation(R.POINT_TYPES.find((t) => t.id === MM_ID).policy);
   assert.strictEqual(act.fp, 'skip');
   assert.deepStrictEqual(act.fpActiveArms, MM_POLICY());
@@ -326,8 +326,8 @@ check('D4 信号页类别镜像对锁 + 模板版本号 + 接线源码锁（读 
   assert.ok(src.includes('const mmPulseLeg = armMmPulseLeg(opts.trendFactors || null);'), 'B 臂读 fire 因子表');
   assert.ok(src.includes("'mm_pure_pair_share', 'mm_fast_block_pull', 'mm_pulse_leg', 'mm_burst_then_dry', 'mm_holder_stall']);"), '显式激活臂集：本两条之后只有 FP80 短时突拉后流动性消减臂 + FP81 持有人增长停滞臂');
   const rsrc = fs.readFileSync(path.join(__dirname, '..', 'src', 'market-analysis', 'point-type-router.js'), 'utf8');
-  assert.ok(/const POINT_TYPE_VERSION = 'PT160';.*T313 续十八.*mm_fast_block_pull.*mm_pulse_leg/.test(rsrc), '注册表版本行写明本两条臂');
-  assert.ok(src.includes("const FACTOR_PREBUY_VERSION = 'FP82';") && src.includes('FP77=T313 续十八 做市买点帧门·两条点位形态臂'), '因子门版本行（FP78=T313 续二十一 续；FP77=本两条臂）');
+  assert.ok(/const POINT_TYPE_VERSION = 'PT161';.*T313 续十八.*mm_fast_block_pull.*mm_pulse_leg/.test(rsrc), '注册表版本行写明本两条臂');
+  assert.ok(src.includes("const FACTOR_PREBUY_VERSION = 'FP83';") && src.includes('FP77=T313 续十八 做市买点帧门·两条点位形态臂'), '因子门版本行（FP78=T313 续二十一 续；FP77=本两条臂）');
   // FA 读点口径没动（块窗键 / 聚焦度键的计算一字未改：本臂只读）
   const faSrc = fs.readFileSync(path.join(__dirname, '..', 'src', 'services', 'FourMemeFactorAggregator.js'), 'utf8');
   assert.ok(faSrc.includes('out.tradedBlkChg10Pct = chgOf(10);'));

@@ -80,20 +80,20 @@ function cleanSnapshot() {
   };
 }
 const triple = (r, id) => { const row = r.gates.find((g) => g.id === id); return [row.hit, row.activated, row.blocked]; };
-const MM4 = ['mm_heavy_sell_pressure', 'mm_notorious_holder', 'mm_giant_buy_block', 'mm_big_buyer_dumping'];
+const MM4 = ['mm_heavy_sell_pressure', 'mm_notorious_holder', 'mm_giant_buy_block', 'mm_double_giant_block', 'mm_big_buyer_dumping'];
 const W = (n) => '0x' + String(n).padStart(40, '0');
 
 console.log('A. 纯函数真值表 armMmPurePairShare + 注册');
 check('A1 版本=FP76 / 常量 92 + 注册三件（显式激活臂集末位、门码、类别=组织性）', () => {
-  assert.strictEqual(FP.FACTOR_PREBUY_VERSION, 'FP82');
+  assert.strictEqual(FP.FACTOR_PREBUY_VERSION, 'FP83');
   assert.strictEqual(FP.MM_PURE_PAIR_MIN_SHARE_PCT, 92);
   assert.ok(FP.ACTIVATION_ONLY_ARM_CODES.has(ARM));
   assert.deepStrictEqual(FP.GATE_ARM_CODES[ARM], [ARM]);
   assert.strictEqual(FP.factorGateCategory(ARM), 'organized');
-  const tail = [...FP.ACTIVATION_ONLY_ARM_CODES].slice(-11);
-  assert.strictEqual(tail[6], ARM, '显式激活臂集倒数第五位（其后 FP77 两条点位形态臂、FP80 短时突拉后流动性消减臂、FP81 持有人增长停滞臂）');
-  assert.deepStrictEqual(tail.slice(7), ['mm_fast_block_pull', 'mm_pulse_leg', 'mm_burst_then_dry', 'mm_holder_stall'], 'FP77 起末位两条 + FP80 短时突拉后流动性消减臂 + FP81 持有人增长停滞臂');
-  assert.deepStrictEqual(tail.slice(0, 6), ['dev_unwound', 'mm_heavy_sell_pressure', 'mm_notorious_holder', 'mm_giant_buy_block', 'mm_big_buyer_dumping', 'prior_buyers_gone'], '其前六位（T304 → FP75 的追加次序）');
+  const tail = [...FP.ACTIVATION_ONLY_ARM_CODES].slice(-12);
+  assert.strictEqual(tail[7], ARM, '显式激活臂集倒数第五位（其后 FP77 两条点位形态臂、FP80 短时突拉后流动性消减臂、FP81 持有人增长停滞臂）');
+  assert.deepStrictEqual(tail.slice(8), ['mm_fast_block_pull', 'mm_pulse_leg', 'mm_burst_then_dry', 'mm_holder_stall'], 'FP77 起末位两条 + FP80 短时突拉后流动性消减臂 + FP81 持有人增长停滞臂');
+  assert.deepStrictEqual(tail.slice(0, 7), ['dev_unwound', 'mm_heavy_sell_pressure', 'mm_notorious_holder', 'mm_giant_buy_block', 'mm_double_giant_block', 'mm_big_buyer_dumping', 'prior_buyers_gone'], '其前七位（T304 → FP83 → FP75 的追加次序）');
   for (const a of MM4) assert.ok(FP.ACTIVATION_ONLY_ARM_CODES.has(a), a);
 });
 check('A2 恰线边界：92 → 命中；91.99 → 不命中；100 → 命中；类型判据线 60 / 61.19 → 不命中（本臂只拦极端）', () => {
@@ -240,7 +240,7 @@ check('C4 与做市四门同清单：链序=卖压门 → 臭名门 → 巨大�
   const allow = [...MM4, ARM];
   const all = FP.evaluateFactorPreBuy(cleanSnapshot(), {
     armAllow: allow,
-    trendFactors: { ...HIT, tradesNetBuyRatioLongWin: 30, currentVsLaunchPct: 150, notoriousWalletCircPct: 15, maxBlockBuyBnb: 4, dumpingBuyerMaxBuyBnb: 2, dumpingBuyerLastSellSec: 1 },
+    trendFactors: { ...HIT, tradesNetBuyRatioLongWin: 30, currentVsLaunchPct: 150, notoriousWalletCircPct: 15, maxBlockBuyBnb: 4, top2BlockBuyBnb: 3, dumpingBuyerMaxBuyBnb: 2, dumpingBuyerLastSellSec: 1 },
   });
   assert.strictEqual(all.reason, 'mm_heavy_sell_pressure'); assert.deepStrictEqual(all.arms, allow);
   const only = FP.evaluateFactorPreBuy(cleanSnapshot(), { armAllow: allow, trendFactors: HIT });
@@ -250,7 +250,7 @@ check('C4 与做市四门同清单：链序=卖压门 → 臭名门 → 巨大�
 });
 check('C5 ★注册表真 policy 经决策核：普通做市币的激活清单 ≡ 四臂 + 本臂 + FP77 两条点位形态臂（本臂倒数第三位）；resolveGateActivation 原样进 fpActiveArms', () => {
   const mm = R.POINT_TYPES.find((t) => t.id === 'market_maker_regular_pit');
-  assert.strictEqual(R.POINT_TYPE_VERSION, 'PT160');
+  assert.strictEqual(R.POINT_TYPE_VERSION, 'PT161');
   assert.deepStrictEqual(mm.policy.factorCheckArmActivate, [...MM4, ARM, 'mm_fast_block_pull', 'mm_pulse_leg', 'mm_burst_then_dry', 'mm_holder_stall']);
   const act = GL.resolveGateActivation(mm.policy);
   assert.strictEqual(act.fp, 'skip');

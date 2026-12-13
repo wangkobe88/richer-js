@@ -189,6 +189,8 @@ const FACTOR_GATE_CATEGORY_BY_ID = {
   fam_low_exit: 'famous', fam_early_flip: 'famous', fam_dom_fall: 'famous',
   mm_notorious_holder: 'famous',
   mm_giant_buy_block: 'organized',
+  // T313 续三十六 做市买点帧门·两个最大单块买入额之和（显式激活臂，仅普通做市币激活；top2BlockBuyBnb>=2.6B）
+  mm_double_giant_block: 'organized',
   mm_big_buyer_dumping: 'dumping',
   mm_pure_pair_share: 'organized',
   mm_fast_block_pull: 'entry',

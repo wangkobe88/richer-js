@@ -2781,7 +2781,28 @@ class FourMemeFactorAggregator extends EventEmitter {
                 //    与上面 token 量的 _maxBlockBuyTokens 口径刻意分开：那是 token 数（块规模判定基准），
                 //    本键是 BNB 金额——flap 非 BNB 计价盘两者不成比例。尘 tick（< minTickBnb）实时
                 //    不喂 FA、回放尘门缺省开，两端同口径（写点在 processTick 的 isBuy 段，喂到才计）──
-                if (_bbCur.bnbB > state._maxBlockBuyBnb) state._maxBlockBuyBnb = _bbCur.bnbB;
+                //    与 _maxBlockBuyBnb 同写点、同「块号去重」语义：块买入额只增，但同一块会被多笔 tick 反复更新——
+                //    直接「if 超 top2 就顶替」会把同一个块的中间值当第二块，故按块号去重维护 top1/top2 两个块 ──
+                {
+                    const _curBnbB = _bbCur.bnbB;
+                    if (blockNumber === state._maxBlockBuyBnbBlk) {
+                        // 当前块就是 top1 的块 → top1 增长，top2 不变（两值分属不同块）
+                        state._maxBlockBuyBnb = _curBnbB;
+                    } else if (_curBnbB > state._maxBlockBuyBnb) {
+                        // 当前块（非 top1）超过 top1 → 旧 top1 降为 top2
+                        state._secondBlockBuyBnb = state._maxBlockBuyBnb;
+                        state._secondBlockBuyBlk = state._maxBlockBuyBnbBlk;
+                        state._maxBlockBuyBnb = _curBnbB;
+                        state._maxBlockBuyBnbBlk = blockNumber;
+                    } else if (blockNumber === state._secondBlockBuyBlk) {
+                        // 当前块就是 top2 的块 → top2 增长
+                        state._secondBlockBuyBnb = _curBnbB;
+                    } else if (_curBnbB > state._secondBlockBuyBnb) {
+                        // 当前块（非 top1、非 top2）超过 top2 → 成为新 top2
+                        state._secondBlockBuyBnb = _curBnbB;
+                        state._secondBlockBuyBlk = blockNumber;
+                    }
+                }
                 // 存量口径原料（2026-10-25 bundleClusterHoldCircPct，A/B 对比用户裁定）：
                 // 全史 blk→买家 Set。刻意不与 _blockBuyAgg 的 wallets 共引用——该条目被
                 // _pruneBundleEvents 滑窗淘汰后，同块晚到回推行会新建条目新 Set，同引用
@@ -3555,6 +3576,11 @@ class FourMemeFactorAggregator extends EventEmitter {
             _maxBlockBuyBnb: 0,    // T313 续七 全史单 block 买入额（BNB）最大值（maxBlockBuyBnb 原料；
                                    //   巨大购买块臂 mm_giant_buy_block 的判据源；写点同 _blockBuyAgg 单调 max）
             _maxBlockBuyBlk: null, // 取到全史 max 的 block 号（审计/观察，不进门）
+            _maxBlockBuyBnbBlk: null, // T313 续三十六 取到 BNB 额 top1 的 block 号（top2 块号去重原料——刻意
+                                   //   与 token 量的 _maxBlockBuyBlk 分开：token 量最大块 ≠ BNB 额最大块）
+            _secondBlockBuyBnb: 0,  // T313 续三十六 全史第二大单 block 买入额（BNB；top2BlockBuyBnb = _maxBlockBuyBnb + 本值；
+                                     //   做市币「两个最大捆绑块买入总和」门 mm_double_giant_block 的判据源）
+            _secondBlockBuyBlk: null, // 第二大单 block 的 block 号（审计/观察，不进门）
             _maxBuyBlockWallets: null, // 全史最大单 block 的买家钱包集合（Set，与 _blockBuyAgg
                                    //   同块条目同一引用——块内后续买家自动并入）；maxBlockBuyCircPct
                                    //   分子 = 该集合**当前净持仓**之和（用户裁定：分子分母都随
@@ -7278,6 +7304,10 @@ class FourMemeFactorAggregator extends EventEmitter {
             // 0=尚无买入（有证据零值；裸比较恒不命中）。尘 tick 不喂故不计（实时/回放尘门两端同口径）
             maxBlockBuyBnb: state._maxBlockBuyBnb > 0
                 ? parseFloat(state._maxBlockBuyBnb.toFixed(4)) : 0,
+            // T313 续三十六 两个最大单块买入额之和（BNB）：做市币「两个大捆绑块分两次拉高」门
+            // mm_double_giant_block 的判据源。= top1 + top2 两个不同块的买入额之和；0=不足两个有买入的块。
+            top2BlockBuyBnb: state._maxBlockBuyBnb > 0
+                ? parseFloat((state._maxBlockBuyBnb + (state._secondBlockBuyBnb || 0)).toFixed(4)) : 0,
             // T313 续十 大单钱包出货两键（原料与口径见 _applyWalletAggregation 写点）：
             //   「单笔最大买入之后又卖出 ≥2 笔」的钱包里取单笔买入额最大的那个——
             //   dumpingBuyerMaxBuyBnb = 它的单笔最大买入额（0=无此类钱包=有证据零值，裸比较恒不命中）；
