@@ -139,11 +139,13 @@ const MAX_DROP_WINDOW_MS = 10000;
 // T253 对倒钱包写点尘门（2026-11-28 用户裁定「≥0.02B wash≥4」：单笔 ≥0.02B 才记方向——小额边角去噪）
 const WASH_TICK_MIN_BNB = 0.02;
 // T313 续三十七 做市对倒豁免（2026-12-13 用户「豁免最初的一批交易（不把它们作为分子/分母），
-// 因为这种做市币的前几个交易可能是大额对倒」）：对倒 = 同一钱包累计卖出 ≥ WASH_EXEMPT_SELL_RATIO × 累计买入
-// （token 域净持仓口径——「买后卖光 80%」即自买自卖，不设时间窗：两阶段喂食下钱包段乱序回推，
-// 时间窗配对依赖买卖到达序不收敛，净持仓口径序无关）。bundle2WalletExWashPct = 剔除对倒钱包的
-// 买入 BNB 后的同块 ≥2 钱包块占比（分子分母都剔）。写点=钱包段（_applyWalletAggregation 唯一汇合点）；
-// 跨越判定在买/卖两个方向都做（_maybeMarkWash）：买入后到/卖出后到都不漏——序无关。
+// 因为这种做市币的前几个交易可能是大额对倒」）：对倒 = 同一钱包买后 WASH_EXEMPT_WINDOW_MS 内卖出
+// ≥ WASH_EXEMPT_SELL_RATIO × 该笔买入（token 域）。bundle2WalletExWashPct = 剔除对倒买入 BNB 后的
+// 同块 ≥2 钱包块占比（分子分母都剔）。写点=钱包段（_applyWalletAggregation 唯一汇合点），只记
+// 带链上时间戳的买卖事件；对倒判定在**读点**（_computeWashExemption）按 tick.timestamp 重放配对——
+// 时间窗是链上事实、与钱包段到达序无关（两阶段喂食乱序回推收敛；★2026-12-13 事故：首版误用「净持仓
+// 无时间窗」口径，把「庄家慢慢出货」也当对倒豁免、方向反了——时间窗是「快速对倒 vs 正常出货」的区别核心）。
+const WASH_EXEMPT_WINDOW_MS = 30000;
 const WASH_EXEMPT_SELL_RATIO = 0.8;
 // T249 有交易块窗键族（2026-11-28 用户裁定「要看买点之前有交易的 10 个块增长情况……不能只看时间」）：
 // 块链保留上限/摊销触发线（chg20 需 21 块，40 留 2× 余量；>60 才裁防高频 splice）
@@ -2297,26 +2299,62 @@ class FourMemeFactorAggregator extends EventEmitter {
     }
 
     /**
-     * T313 续三十七 对倒豁免·跨越判定：同一钱包累计卖出 ≥ WASH_EXEMPT_SELL_RATIO × 累计买入
-     * （token 域净持仓口径）即判对倒，把该钱包的块表内买入 BNB 全部累进 _washBuyBnb（分母剔除），
-     * 其中落在「同块 ≥2 钱包」块的 BNB 同剔分子（_washBundleBnb）。
-     *   买/卖两个方向都调用（买入后到 / 卖出后到都不漏），_washedWallets 防重复累加 → 序无关
-     *   （两阶段喂食下钱包段乱序回推收敛）。BNB 只作权重，判定看「筹码卖了多少」。
+     * T313 续三十七 对倒豁免·时间窗口径读点重算（幂等）：遍历每钱包买入，判「买后 WASH_EXEMPT_WINDOW_MS
+     * 内该钱包累计卖出 ≥ WASH_EXEMPT_SELL_RATIO × 该笔买入」即对倒，把该笔买入 BNB 累进 _washBuyBnb
+     * （分母剔除）；若该笔所在块已判定「同块 ≥2 钱包」块则同剔分子（_washBundleBnb）。
+     *   按 tick.timestamp（链上时间）配对，与钱包段到达序无关（两阶段喂食乱序回推收敛）；
+     *   BNB 只作权重、判定看「30s 内筹码卖了多少」。★首版误用「净持仓无时间窗」，把庄家慢慢出货也当对倒——已废。
      */
-    _maybeMarkWash(state, walletAddr) {
-        if (state._washedWallets.has(walletAddr)) return;
-        const buyTok = state._walletBuyTok.get(walletAddr) || 0;
-        if (buyTok <= 0) return;
-        const sellTok = state._walletSellTok.get(walletAddr) || 0;
-        if (sellTok < WASH_EXEMPT_SELL_RATIO * buyTok) return;
-        state._washedWallets.add(walletAddr);
-        const wb = state._walletBlockBuys.get(walletAddr);
-        if (!wb) return;
-        for (const { bn, bnb } of wb) {
-            state._washBuyBnb += bnb;
-            const be = state._buyBlocks && state._buyBlocks.get(bn);
-            if (be && be.two) state._washBundleBnb += bnb;
+    _computeWashExemption(state) {
+        state._washBuyBnb = 0;
+        state._washBundleBnb = 0;
+        const dust = this._fp.earlyUniformDustBnb;
+        for (const [wallet, buys] of state._walletBuys) {
+            const sells = state._walletSells.get(wallet);
+            if (!sells || sells.length === 0) continue;
+            // 卖出前缀和（token 域）
+            const n = sells.length;
+            const prefix = new Array(n + 1);
+            prefix[0] = 0;
+            for (let i = 0; i < n; i++) prefix[i + 1] = prefix[i] + sells[i].tok;
+            for (const buy of buys) {
+                if (buy.tok <= 0) continue;
+                // 买后 30s 内 = (buy.ts, buy.ts + WASH_EXEMPT_WINDOW_MS]
+                const lo = this._upperBoundTs(sells, buy.ts);
+                const hi = this._upperBoundTs(sells, buy.ts + WASH_EXEMPT_WINDOW_MS);
+                const sold = prefix[hi] - prefix[lo];
+                if (sold < WASH_EXEMPT_SELL_RATIO * buy.tok) continue;
+                // 对倒累加只取「已闭合块」的买入（与分母 _totalBuyBlockBnb 同门：分母只含已闭合块；
+                //   最大块未闭合不入分母，对倒也不该从分母剔）
+                if (buy.bn == null || buy.bnb < dust) continue;
+                const be = state._buyBlocks && state._buyBlocks.get(buy.bn);
+                if (!be || !be.judged) continue;
+                state._washBuyBnb += buy.bnb;
+                if (be.two) state._washBundleBnb += buy.bnb;
+            }
         }
+    }
+
+    /** 按 ts 升序插入（二分；乱序回推下新事件插到正确位置，数组恒 ts 有序） */
+    _insertSortedTs(arr, rec) {
+        let lo = 0, hi = arr.length;
+        while (lo < hi) {
+            const mid = (lo + hi) >> 1;
+            if (arr[mid].ts <= rec.ts) lo = mid + 1;
+            else hi = mid;
+        }
+        arr.splice(lo, 0, rec);
+    }
+
+    /** 第一个 ts > target 的下标（sells 数组 ts 升序） */
+    _upperBoundTs(arr, target) {
+        let lo = 0, hi = arr.length;
+        while (lo < hi) {
+            const mid = (lo + hi) >> 1;
+            if (arr[mid].ts <= target) lo = mid + 1;
+            else hi = mid;
+        }
+        return lo;
     }
 
     /**
@@ -2544,21 +2582,20 @@ class FourMemeFactorAggregator extends EventEmitter {
                         state._walletRoutedBuyBnb.set(walletAddr,
                             (state._walletRoutedBuyBnb.get(walletAddr) || 0) + bnbAmount);
                     }
-                    // T313 续三十七 对倒豁免：买入 token 累计（对倒判定分子）+ 块表内明细（与块表同门：
-                    //   blockNumber != null ∧ bnbAmount >= earlyUniformDustBnb——块表只收这两个条件都满足的
-                    //   买入，明细不同门会从分母多剔 / 漏剔）。买入后到时卖出可能已先在 _walletSellTok，
-                    //   此刻也做跨越判定（序无关）。
-                    state._walletBuyTok.set(walletAddr, (state._walletBuyTok.get(walletAddr) || 0) + tokenAmount);
-                    if (blockNumber != null && bnbAmount >= this._fp.earlyUniformDustBnb) {
-                        let _wb = state._walletBlockBuys.get(walletAddr);
-                        if (!_wb) { _wb = []; state._walletBlockBuys.set(walletAddr, _wb); }
-                        _wb.push({ bn: blockNumber, bnb: bnbAmount });
+                    // T313 续三十七 对倒豁免：买入事件入队（按 ts 升序；对倒判定用全部买入 token，
+                    //   对倒累加只取「块表内」= blockNumber != null ∧ bnbAmount >= earlyUniformDustBnb）
+                    {
+                        let _wb = state._walletBuys.get(walletAddr);
+                        if (!_wb) { _wb = []; state._walletBuys.set(walletAddr, _wb); }
+                        this._insertSortedTs(_wb, { ts: tick.timestamp, tok: tokenAmount, bnb: bnbAmount, bn: blockNumber });
                     }
-                    this._maybeMarkWash(state, walletAddr);
                 } else {
-                    // T313 续三十七 对倒豁免：卖出 token 累计 + 跨越判定（净持仓序无关）
-                    state._walletSellTok.set(walletAddr, (state._walletSellTok.get(walletAddr) || 0) + tokenAmount);
-                    this._maybeMarkWash(state, walletAddr);
+                    // T313 续三十七 对倒豁免：卖出事件入队（按 ts 升序）
+                    if (tokenAmount > 0) {
+                        let _ws = state._walletSells.get(walletAddr);
+                        if (!_ws) { _ws = []; state._walletSells.set(walletAddr, _ws); }
+                        this._insertSortedTs(_ws, { ts: tick.timestamp, tok: tokenAmount });
+                    }
                 }
             }
         }
@@ -3598,15 +3635,14 @@ class FourMemeFactorAggregator extends EventEmitter {
             _buyMaxBlock: null,
             _bundle2WalletBnb: 0,  // 已闭合「同块 ≥2 钱包」块的合计 BNB（分子）
             _totalBuyBlockBnb: 0,  // 已闭合买入块的合计 BNB（分母）
-            // T313 续三十七 对倒豁免原料（净持仓口径，序无关——两阶段喂食下钱包段乱序回推收敛）。
-            //   对倒判定：同一钱包累计卖出 ≥ 0.8 × 累计买入（token 域）→ 该钱包的块表内买入 BNB
-            //   全部从分子/分母剔除。买/卖两个方向都做跨越判定（_maybeMarkWash）：买入后到也不漏。
-            _walletBuyTok: new Map(),   // 钱包累计买入 token（对倒判定分子；全史不裁）
-            _walletSellTok: new Map(),  // 钱包累计卖出 token（对倒判定）
-            _walletBlockBuys: new Map(), // 钱包块表内买入明细 [{bn,bnb}]（对倒累加用；与块表同门）
-            _washedWallets: new Set(),   // 已判定对倒的钱包（跨越一次，防重复累加）
-            _washBuyBnb: 0,        // 对倒买入 BNB（从 bundle2WalletExWashPct 分母剔除）
-            _washBundleBnb: 0,     // 其中属于「同块 ≥2 钱包」块的 BNB（从分子剔除）
+            // T313 续三十七 对倒豁免原料（时间窗口径，读点按 ts 重放配对 → 序无关）。
+            //   _walletBuys / _walletSells 按 tick.timestamp 升序插入（_insertSortedTs），全史不裁；
+            //   读点 _computeWashExemption 幂等重算 _washBuyBnb / _washBundleBnb（每笔买入二分「买后
+            //   30s 内」的卖出区间 + 前缀和，判卖光 ≥80%）。「30s 内」是链上事实、与钱包段到达序无关。
+            _walletBuys: new Map(),   // wallet → [{ts,tok,bnb,bn}] 买入（bn=块号，对倒累加只取块表内）
+            _walletSells: new Map(),  // wallet → [{ts,tok}] 卖出
+            _washBuyBnb: 0,        // 对倒买入 BNB（从 bundle2WalletExWashPct 分母剔除；读点重算）
+            _washBundleBnb: 0,     // 其中属于「同块 ≥2 钱包」块的 BNB（从分子剔除；读点重算）
 
             _recentTicks: [],    // 滑窗速率原料 {ts, isBuy, bnb, priceBnb, priceReliable, blockNumber}
             _activityEvents: [], // act* 8 键原料 {ts, w, buy, bnb, bn, li}（到达序 push，读点按 ts 过滤容忍
@@ -7360,10 +7396,14 @@ class FourMemeFactorAggregator extends EventEmitter {
             //   分母 = _totalBuyBlockBnb - _washBuyBnb；分子 = _bundle2WalletBnb - _washBundleBnb。
             //   null=无已闭合买入块（或全是对倒） 证据不足 fail-closed。与 bundle2WalletBnbSharePct
             //   同口径（BNB 加权、块级），只是对倒（买后 30s 内卖 ≥80%）的买入不算。
-            bundle2WalletExWashPct: (state._totalBuyBlockBnb - state._washBuyBnb) > 0
-                ? parseFloat((100 * (state._bundle2WalletBnb - state._washBundleBnb)
-                    / (state._totalBuyBlockBnb - state._washBuyBnb)).toFixed(2))
-                : null,
+            //   ★读点幂等重算（_computeWashExemption）——时间窗口径，按 ts 配对、序无关。
+            bundle2WalletExWashPct: (() => {
+                this._computeWashExemption(state);
+                return (state._totalBuyBlockBnb - state._washBuyBnb) > 0
+                    ? parseFloat((100 * (state._bundle2WalletBnb - state._washBundleBnb)
+                        / (state._totalBuyBlockBnb - state._washBuyBnb)).toFixed(2))
+                    : null;
+            })(),
             // T313 续七 全史单区块买入额最大值（BNB）：巨大购买块臂 mm_giant_buy_block 的判据源
             // （SAFUPILL 0x3c0e…7777 案：同块两笔 1.97B+4.00B = 5.97B）。全史单调 max、永不遗忘；
             // 0=尚无买入（有证据零值；裸比较恒不命中）。尘 tick 不喂故不计（实时/回放尘门两端同口径）

@@ -72,14 +72,23 @@ check('W3 卖 79.9% 不够 80% → 不算对倒', () => {
   assert.strictEqual(r.wash, 50, '卖 79.9% 不够线，不剔');
 });
 
-check('W4 分批卖光凑够 80% → 对倒（跨越判定触发一次、不重复累加）', () => {
-  // 先卖 40% 不够线、再卖 40% 凑够 80% → 对倒；净持仓口径无时间窗限制
+check('W4 30s 内分批卖光凑够 80% → 对倒（读点按 ts 重放，多笔卖出累计）', () => {
+  // 先卖 40% 不够线、再卖 40% 凑够 80%，两笔都在买后 30s 内 → 对倒
   const rows = twoClosedBlocks().concat([
     tick({ type: 'sell', blk: 4, li: 1, ts: T0 + 4000, bnb: 0.4, w: '0xA' }),
     tick({ type: 'sell', blk: 5, li: 1, ts: T0 + 5000, bnb: 0.4, w: '0xA' }),
   ]);
   const r = run(rows);
-  assert.strictEqual(r.wash, 100, '两笔卖出凑够 80% 后判对倒 → 分母剔除');
+  assert.strictEqual(r.wash, 100, '两笔卖出都在买后 30s 内，凑够 80% 判对倒 → 分母剔除');
+});
+
+check('W4b ★买后 >30s 才卖光 → 不算对倒（时间窗是「快速对倒 vs 庄家慢慢出货」的区别核心）', () => {
+  // 卖出发生在买后 30s 之后，不是「快速对倒」，不剔
+  const rows = twoClosedBlocks().concat([
+    tick({ type: 'sell', blk: 4, li: 1, ts: T0 + 1000 + 30001, bnb: 1.0, w: '0xA' }),
+  ]);
+  const r = run(rows);
+  assert.strictEqual(r.wash, 50, '卖出在 30s 之后，非快速对倒，不剔');
 });
 
 check('W5 对倒的是「同块 ≥2 钱包」块：分子分母都剔', () => {
