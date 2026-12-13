@@ -1,12 +1,12 @@
 {
- "version": 9,
- "updatedAt": "2026-11-17T04:27:09.939Z",
+ "version": 17,
+ "updatedAt": "2026-12-13T14:17:34.491Z",
  "profiles": {
   "0xa83b73f5644cde337b61da79589f10ea15548811": {
    "name": "",
    "twitterName": "AntPositions(蚂蚁仓）☄️",
    "twitterUsername": "antpositions",
-   "twitterFans": 6285,
+   "twitterFans": 6360,
    "tags": [
     "app_smart_money",
     "wash_trader",
@@ -14,21 +14,20 @@
     "axiom",
     "gmgn_go",
     "top_followed",
-    "launchpad_smart",
     "top_renamed",
     "gmgn"
    ],
-   "realizedProfit": "119946.86336849990405142946",
-   "winrate": 0.477170993733214,
+   "realizedProfit": "75773.55280861818054175482",
+   "winrate": 0.4073107049608355,
    "tokenNum": 2000,
-   "lastActiveAt": 1794889356,
-   "fetchedAt": "2026-11-17T04:24:32.638Z"
+   "lastActiveAt": 1797170950,
+   "fetchedAt": "2026-12-13T14:13:42.625Z"
   },
   "0xbf004bff64725914ee36d03b87d6965b0ced4903": {
    "name": "",
    "twitterName": "阿峰_Afeng",
    "twitterUsername": "aa_AFeng",
-   "twitterFans": 56168,
+   "twitterFans": 56852,
    "tags": [
     "kol",
     "wash_trader",
@@ -37,17 +36,17 @@
     "top_renamed",
     "gmgn"
    ],
-   "realizedProfit": "188295.04226695188051861465",
-   "winrate": 0.6537180910099889,
+   "realizedProfit": "151244.67171878802393291429",
+   "winrate": 0.638728323699422,
    "tokenNum": 2000,
-   "lastActiveAt": 1794888986,
-   "fetchedAt": "2026-11-17T04:24:37.510Z"
+   "lastActiveAt": 1797171174,
+   "fetchedAt": "2026-12-13T14:13:47.141Z"
   },
   "0x7e8fb0392542812476d9f2d0d71c01d1fa0776c5": {
    "name": "",
    "twitterName": "Wick李🔶 BNB",
    "twitterUsername": "SuperL9",
-   "twitterFans": 39817,
+   "twitterFans": 39482,
    "tags": [
     "app_smart_money",
     "kol",
@@ -55,35 +54,35 @@
     "fomo",
     "gmgn"
    ],
-   "realizedProfit": "-3323.27370144669634850669",
-   "winrate": 0.41389728096676737,
-   "tokenNum": 1727,
-   "lastActiveAt": 1794889307,
-   "fetchedAt": "2026-11-17T04:24:42.121Z"
+   "realizedProfit": "-10915.41247516138380280639",
+   "winrate": 0.4,
+   "tokenNum": 1441,
+   "lastActiveAt": 1797167755,
+   "fetchedAt": "2026-12-13T14:13:51.704Z"
   },
   "0x3472ccf6209925204b9cf352171ee150904fda7e": {
    "name": "",
    "twitterName": "西瓜🔶BNB",
    "twitterUsername": "XIGUA0903",
-   "twitterFans": 7169,
+   "twitterFans": 7104,
    "tags": [
     "kol",
     "gmgn_go",
-    "gmgn",
     "top_followed",
-    "top_renamed"
+    "top_renamed",
+    "gmgn"
    ],
-   "realizedProfit": "36042.99201932901099305581",
-   "winrate": 0.5514124293785311,
-   "tokenNum": 1745,
-   "lastActiveAt": 1794877585,
-   "fetchedAt": "2026-11-17T04:24:46.721Z"
+   "realizedProfit": "12458.04266007257952706117",
+   "winrate": 0.5109489051094891,
+   "tokenNum": 854,
+   "lastActiveAt": 1797170095,
+   "fetchedAt": "2026-12-13T14:13:56.243Z"
   },
   "0xe1e3252b8b2f9bf2a8335389ba8ee62e6ea29407": {
    "name": "",
    "twitterName": "Cowboy🔶BNB ｜版本之牛",
    "twitterUsername": "feibo03",
-   "twitterFans": 42869,
+   "twitterFans": 42771,
    "tags": [
     "kol",
     "gmgn_go",
@@ -91,17 +90,17 @@
     "top_renamed",
     "gmgn"
    ],
-   "realizedProfit": "29979.79416756971088832395",
-   "winrate": 0.4888268156424581,
+   "realizedProfit": "30630.14564928361754574766",
+   "winrate": 0.4740680713128039,
    "tokenNum": 2000,
-   "lastActiveAt": 1794889327,
-   "fetchedAt": "2026-11-17T04:24:51.361Z"
+   "lastActiveAt": 1797170095,
+   "fetchedAt": "2026-12-13T14:14:00.961Z"
   },
   "0x94cf7ed19901eb7d487c779e6d1baa87157b2d01": {
    "name": "",
    "twitterName": "888UP",
    "twitterUsername": "888upupup",
-   "twitterFans": 1560,
+   "twitterFans": 1574,
    "tags": [
     "kol",
     "wash_trader",
@@ -110,17 +109,17 @@
     "top_renamed",
     "gmgn"
    ],
-   "realizedProfit": "22606.96688104396818274274",
-   "winrate": 0.7238805970149254,
-   "tokenNum": 1504,
-   "lastActiveAt": 1794887782,
-   "fetchedAt": "2026-11-17T04:24:56.071Z"
+   "realizedProfit": "26886.24725207462727397909",
+   "winrate": 0.6928104575163399,
+   "tokenNum": 1356,
+   "lastActiveAt": 1797153402,
+   "fetchedAt": "2026-12-13T14:14:05.490Z"
   },
   "0xfb4e4fa492217d8401aa9e893c78707b61923953": {
    "name": "",
-   "twitterName": "小财神🔶BNB（从头再来版）",
+   "twitterName": "小财神🔶BNB（不接外盘版）",
    "twitterUsername": "0xZhangCrypto1",
-   "twitterFans": 7945,
+   "twitterFans": 8168,
    "tags": [
     "wash_trader",
     "kol",
@@ -128,70 +127,68 @@
     "gmgn_go",
     "gmgn"
    ],
-   "realizedProfit": "-742.25911540449205578963",
-   "winrate": 0.3174946004319654,
+   "realizedProfit": "-4659.13385391279820956014",
+   "winrate": 0.29910714285714285,
    "tokenNum": 2000,
-   "lastActiveAt": 1794889323,
-   "fetchedAt": "2026-11-17T04:25:00.772Z"
+   "lastActiveAt": 1797168624,
+   "fetchedAt": "2026-12-13T14:14:10.108Z"
   },
   "0x550647e8faf10116f0367526080c1005809b4653": {
    "name": "",
    "twitterName": "Yesp 🔶",
    "twitterUsername": "yesp999",
-   "twitterFans": 7978,
+   "twitterFans": 7876,
    "tags": [
     "kol",
-    "gmgn_go",
-    "gmgn",
-    "top_followed"
+    "top_followed",
+    "gmgn"
    ],
-   "realizedProfit": "10895.45700225692358704304",
-   "winrate": 0.4444444444444444,
-   "tokenNum": 1404,
-   "lastActiveAt": 1794844351,
-   "fetchedAt": "2026-11-17T04:25:05.439Z"
+   "realizedProfit": "10677.09811875790277060663",
+   "winrate": 0.44673539518900346,
+   "tokenNum": 1658,
+   "lastActiveAt": 1797171080,
+   "fetchedAt": "2026-12-13T14:14:14.649Z"
   },
   "0xf38ce55fe4e517e77e1056a54e64f22d43d88c3a": {
    "name": "",
    "twitterName": "professor",
    "twitterUsername": "0xossalivan",
-   "twitterFans": 115,
+   "twitterFans": 145,
    "tags": [
     "kol",
     "wash_trader",
     "fomo",
     "gmgn_go",
-    "gmgn",
-    "top_followed"
+    "gmgn"
    ],
-   "realizedProfit": "2419.79057671773841001299",
-   "winrate": 0.28205128205128205,
-   "tokenNum": 890,
-   "lastActiveAt": 1794841927,
-   "fetchedAt": "2026-11-17T04:25:10.091Z"
+   "realizedProfit": "-3662.38195897443833137016",
+   "winrate": 0.26575342465753427,
+   "tokenNum": 1122,
+   "lastActiveAt": 1797164884,
+   "fetchedAt": "2026-12-13T14:14:19.173Z"
   },
   "0xffbd5a03e1e936bfae82c567f8b41e0a95296dcc": {
    "name": "",
    "twitterName": "0xLuck",
    "twitterUsername": "0xLuckHK",
-   "twitterFans": 3269,
+   "twitterFans": 3000,
    "tags": [
     "gmgn_go",
     "kol",
-    "gmgn",
-    "top_followed"
+    "top_followed",
+    "gmgn"
    ],
-   "realizedProfit": "5726.05931957588581525317",
-   "winrate": 0.30033557046979864,
+   "realizedProfit": "28780.51657470039669806923",
+   "winrate": 0.29130141604855025,
    "tokenNum": 2000,
-   "lastActiveAt": 1794845973,
-   "fetchedAt": "2026-11-17T04:25:14.853Z"
+   "lastActiveAt": 1797171052,
+   "fetchedAt": "2026-12-13T14:14:23.744Z"
   },
   "0x877af245c61289b24f0c619a4346cdbc68f1aaac": {
    "name": "",
    "twitterName": "古月月",
    "twitterUsername": "hzjxhcyy",
-   "twitterFans": 3274,
+   "twitterFans": 3360,
    "tags": [
     "kol",
     "gmgn_go",
@@ -200,63 +197,63 @@
     "top_renamed",
     "gmgn"
    ],
-   "realizedProfit": "43913.54406098742803044656",
-   "winrate": 0.4021978021978022,
-   "tokenNum": 1624,
-   "lastActiveAt": 1794888671,
-   "fetchedAt": "2026-11-17T04:25:19.515Z"
+   "realizedProfit": "30744.87392058561207490924",
+   "winrate": 0.4774624373956594,
+   "tokenNum": 1607,
+   "lastActiveAt": 1797171104,
+   "fetchedAt": "2026-12-13T14:14:28.297Z"
   },
   "0xb4e1e589f5a5cb7f4c5d3bb0179dd678e421fee9": {
    "name": "",
    "twitterName": "九条命（凡事发生必有利于我）",
    "twitterUsername": "CryptoKobe92",
-   "twitterFans": 30328,
+   "twitterFans": 30020,
    "tags": [
     "gmgn_go",
     "kol",
     "gmgn"
    ],
-   "realizedProfit": "6479.93602191499128252997",
-   "winrate": 0.5412844036697247,
-   "tokenNum": 1187,
-   "lastActiveAt": 1794889371,
-   "fetchedAt": "2026-11-17T04:25:24.136Z"
+   "realizedProfit": "3753.25076337893523196418",
+   "winrate": 0.5281954887218046,
+   "tokenNum": 917,
+   "lastActiveAt": 1796985770,
+   "fetchedAt": "2026-12-13T14:14:32.807Z"
   },
   "0xd44e17d5daeab4ec126e2c8395758b55f959298b": {
    "name": "",
    "twitterName": "招财猫🔶BNB（钻石手）",
    "twitterUsername": "zhaocaidev",
-   "twitterFans": 376,
+   "twitterFans": 384,
    "tags": [
     "gmgn"
    ],
-   "realizedProfit": "476.53872432472700122675",
-   "winrate": 0.3008849557522124,
-   "tokenNum": 814,
-   "lastActiveAt": 1794836811,
-   "fetchedAt": "2026-11-17T04:25:28.861Z"
+   "realizedProfit": "1865.57537937686631354813",
+   "winrate": 0.37058823529411766,
+   "tokenNum": 883,
+   "lastActiveAt": 1797171104,
+   "fetchedAt": "2026-12-13T14:14:37.469Z"
   },
   "0x40e569e9b5458c89b4910f3ecfade0f650e92a40": {
    "name": "",
    "twitterName": "荒大宝",
    "twitterUsername": "277422149x",
-   "twitterFans": 947,
+   "twitterFans": 944,
    "tags": [
     "kol",
     "gmgn_go",
     "gmgn"
    ],
-   "realizedProfit": "1635.39749046724799760251",
-   "winrate": 0.45875251509054327,
-   "tokenNum": 983,
-   "lastActiveAt": 1794810616,
-   "fetchedAt": "2026-11-17T04:25:33.640Z"
+   "realizedProfit": "4694.58858182682511796595",
+   "winrate": 0.44756756756756755,
+   "tokenNum": 1401,
+   "lastActiveAt": 1797170776,
+   "fetchedAt": "2026-12-13T14:14:41.993Z"
   },
   "0xa7d4ffc4eca3c71af150ce302560a9d04a1d2b9f": {
    "name": "",
    "twitterName": "MIRRO",
    "twitterUsername": "Mirro7777",
-   "twitterFans": 42953,
+   "twitterFans": 42941,
    "tags": [
     "app_smart_money",
     "kol",
@@ -264,90 +261,86 @@
     "gmgn_go",
     "gmgn"
    ],
-   "realizedProfit": "-16180.97173897049559467017",
-   "winrate": 0.29411764705882354,
-   "tokenNum": 1198,
-   "lastActiveAt": 1794886768,
-   "fetchedAt": "2026-11-17T04:25:38.312Z"
+   "realizedProfit": "-11267.49786140807707145536",
+   "winrate": 0.42990654205607476,
+   "tokenNum": 1134,
+   "lastActiveAt": 1797168842,
+   "fetchedAt": "2026-12-13T14:14:46.474Z"
   },
   "0x7a2363a401b2340c7941dd2eeff0196a5078d2e6": {
    "name": "",
    "twitterName": "金狗挖掘机 | 0xDavid",
    "twitterUsername": "HunterOnlyETH",
-   "twitterFans": 32490,
+   "twitterFans": 32359,
    "tags": [
     "app_smart_money",
     "kol",
     "wash_trader",
     "fomo",
     "gmgn_go",
-    "gmgn",
-    "top_followed",
-    "top_renamed"
+    "gmgn"
    ],
-   "realizedProfit": "69738.93036754001142463314",
-   "winrate": 0.6253869969040248,
+   "realizedProfit": "-84250.00586760278159388377",
+   "winrate": 0.4961612284069098,
    "tokenNum": 2000,
-   "lastActiveAt": 1794878167,
-   "fetchedAt": "2026-11-17T04:25:42.909Z"
+   "lastActiveAt": 1797167755,
+   "fetchedAt": "2026-12-13T14:14:51.123Z"
   },
   "0x0c1eadcaa8e668952514c61ad0a88350dacf43cd": {
    "name": "",
    "twitterName": "猫叔.𝓒𝓪𝓶𝓮𝓵𝓵𝓲𝓪",
    "twitterUsername": "Yizhimao_super",
-   "twitterFans": 32191,
+   "twitterFans": 32243,
    "tags": [
     "kol",
     "gmgn_go",
     "gmgn"
    ],
-   "realizedProfit": "1044.38215295926120062902",
-   "winrate": 0.09702970297029703,
-   "tokenNum": 1229,
-   "lastActiveAt": 1794888750,
-   "fetchedAt": "2026-11-17T04:25:47.497Z"
+   "realizedProfit": "-2703.61963156351443661643",
+   "winrate": 0.11497326203208556,
+   "tokenNum": 1325,
+   "lastActiveAt": 1797169156,
+   "fetchedAt": "2026-12-13T14:14:55.592Z"
   },
   "0xd216cf8ee73da8438a3e57dc63703043cfb6e075": {
    "name": "",
-   "twitterName": "深情丨先信🔶BNB",
+   "twitterName": "深情all-in 🔶先信资本",
    "twitterUsername": "Web3shenqing",
-   "twitterFans": 29717,
+   "twitterFans": 29311,
    "tags": [
     "kol",
     "wash_trader",
     "gmgn_go",
-    "gmgn",
-    "top_followed",
-    "top_renamed"
+    "gmgn"
    ],
-   "realizedProfit": "3302.48754112440813258302",
-   "winrate": 0.37534246575342467,
-   "tokenNum": 1250,
-   "lastActiveAt": 1794858135,
-   "fetchedAt": "2026-11-17T04:25:52.102Z"
+   "realizedProfit": "-2999.1180672456580992537",
+   "winrate": 0.315,
+   "tokenNum": 1216,
+   "lastActiveAt": 1797162306,
+   "fetchedAt": "2026-12-13T14:15:00.210Z"
   },
   "0x38d24d54fd78edb195f75dd4e2c85021590cc833": {
    "name": "",
    "twitterName": "Max",
-   "twitterUsername": "0xcrypto_max",
-   "twitterFans": 18967,
+   "twitterUsername": "crypto0xxxm",
+   "twitterFans": 18692,
    "tags": [
     "fomo",
-    "gmgn_go",
     "kol",
+    "gmgn_go",
     "gmgn"
    ],
-   "realizedProfit": "-4455.49373002351193854007",
-   "winrate": 0.32167832167832167,
-   "tokenNum": 487,
-   "lastActiveAt": 1794851221,
-   "fetchedAt": "2026-11-17T04:25:56.816Z"
+   "realizedProfit": "3536.91969453145111444758",
+   "winrate": 0.30392156862745096,
+   "tokenNum": 742,
+   "lastActiveAt": 1797169299,
+   "fetchedAt": "2026-12-13T14:15:04.814Z"
   },
   "0xb226f97bc5b01978848dc440b40c70faea7c006e": {
    "name": "",
    "twitterName": "AlexWong 🇭🇰 | 1000X GEM (币有受害者)",
    "twitterUsername": "sadd_asd77675",
-   "twitterFans": 17319,
+   "twitterFans": 17230,
    "tags": [
     "app_smart_money",
     "kol",
@@ -357,35 +350,34 @@
     "top_renamed",
     "gmgn"
    ],
-   "realizedProfit": "30483.91641405733626437593",
-   "winrate": 0.461038961038961,
-   "tokenNum": 1623,
-   "lastActiveAt": 1794887999,
-   "fetchedAt": "2026-11-17T04:26:01.411Z"
+   "realizedProfit": "3007.89520093651942213157",
+   "winrate": 0.44984802431610943,
+   "tokenNum": 1809,
+   "lastActiveAt": 1797157876,
+   "fetchedAt": "2026-12-13T14:15:09.502Z"
   },
   "0x77e5efcf4d14f6136242dc2f5618d1854761deef": {
    "name": "",
-   "twitterName": "Divine hand｜神手",
+   "twitterName": "allincrypto 神手 🇨🇳",
    "twitterUsername": "shenshou888",
-   "twitterFans": 17217,
+   "twitterFans": 17264,
    "tags": [
     "kol",
     "wash_trader",
     "gmgn_go",
-    "gmgn",
-    "top_followed"
+    "gmgn"
    ],
-   "realizedProfit": "7179.53075006023202948075",
-   "winrate": 0.4864864864864865,
-   "tokenNum": 1203,
-   "lastActiveAt": 1794888788,
-   "fetchedAt": "2026-11-17T04:26:06.038Z"
+   "realizedProfit": "-171.78853143804888577443",
+   "winrate": 0.4170305676855895,
+   "tokenNum": 1147,
+   "lastActiveAt": 1797170403,
+   "fetchedAt": "2026-12-13T14:15:14.174Z"
   },
   "0xa05ec35f7d1eba823cff2ed26aeaed419683742f": {
    "name": "",
    "twitterName": "yukaz",
    "twitterUsername": "0xyukaz",
-   "twitterFans": 17078,
+   "twitterFans": 17125,
    "tags": [
     "kol",
     "gmgn_go",
@@ -393,63 +385,63 @@
     "top_renamed",
     "gmgn"
    ],
-   "realizedProfit": "95876.10971927706054478657",
-   "winrate": 0.5867768595041323,
-   "tokenNum": 1446,
-   "lastActiveAt": 1794889507,
-   "fetchedAt": "2026-11-17T04:26:10.712Z"
+   "realizedProfit": "21535.77023886112772906138",
+   "winrate": 0.518348623853211,
+   "tokenNum": 976,
+   "lastActiveAt": 1797168654,
+   "fetchedAt": "2026-12-13T14:15:18.716Z"
   },
   "0xf7ff38f74c8a5b4750e5f65ae74c924a441b7b90": {
    "name": "",
    "twitterName": "剑锋🔶 BNB",
    "twitterUsername": "feng188666",
-   "twitterFans": 13160,
+   "twitterFans": 12462,
    "tags": [
     "kol",
     "arbitrager",
     "gmgn_go",
-    "gmgn",
-    "top_followed",
-    "top_renamed"
+    "gmgn"
    ],
-   "realizedProfit": "1248.61330401364023141334",
-   "winrate": 0.40476190476190477,
-   "tokenNum": 1146,
-   "lastActiveAt": 1794849187,
-   "fetchedAt": "2026-11-17T04:26:15.312Z"
+   "realizedProfit": "-1989.79983293292435435451",
+   "winrate": 0.3614457831325301,
+   "tokenNum": 744,
+   "lastActiveAt": 1797101981,
+   "fetchedAt": "2026-12-13T14:15:23.275Z"
   },
   "0xef395d6a8ef0fa4f2593ee3e10b9fd4df1fa9c2e": {
    "name": "",
    "twitterName": "TOM 🦋🔶🅿️",
    "twitterUsername": "okmetom",
-   "twitterFans": 11456,
+   "twitterFans": 11614,
    "tags": [
     "gmgn_go",
     "kol",
-    "gmgn"
+    "top_followed",
+    "gmgn",
+    "pumpfun"
    ],
-   "realizedProfit": "-106.14222813729476562409",
-   "winrate": 0.37935656836461124,
-   "tokenNum": 1615,
-   "lastActiveAt": 1794852017,
-   "fetchedAt": "2026-11-17T04:26:19.897Z"
+   "realizedProfit": "3202.79784542345206830512",
+   "winrate": 0.404304381245196,
+   "tokenNum": 2000,
+   "lastActiveAt": 1797141748,
+   "fetchedAt": "2026-12-13T14:15:27.804Z"
   },
   "0xed0ffebb4342c814947c27c2e00df6fd18bf81b8": {
    "name": "",
    "twitterName": "A",
-   "twitterUsername": "Ash_RS9",
-   "twitterFans": 10350,
+   "twitterUsername": "Ashen66666",
+   "twitterFans": 10329,
    "tags": [
     "kol",
     "gmgn_go",
     "top_followed",
     "gmgn"
    ],
-   "realizedProfit": "1566.2606402483428090726",
-   "winrate": 0.4275092936802974,
-   "tokenNum": 747,
-   "lastActiveAt": 1794883860,
-   "fetchedAt": "2026-11-17T04:26:24.492Z"
+   "realizedProfit": "6630.63466745608077682691",
+   "winrate": 0.5620608899297423,
+   "tokenNum": 940,
+   "lastActiveAt": 1797169686,
+   "fetchedAt": "2026-12-13T14:15:32.360Z"
   },
   "0x199776730d88cfa1aa54e7f41df386b80ac150c5": {
    "name": "",
@@ -462,104 +454,104 @@
     "top_followed",
     "gmgn"
    ],
-   "realizedProfit": "2198.96630257654874685984",
-   "winrate": 0.4731182795698925,
-   "tokenNum": 1599,
-   "lastActiveAt": 1794889493,
-   "fetchedAt": "2026-11-17T04:26:29.057Z"
+   "realizedProfit": "6626.86824359476880968065",
+   "winrate": 0.5619596541786743,
+   "tokenNum": 1667,
+   "lastActiveAt": 1797168916,
+   "fetchedAt": "2026-12-13T14:15:36.812Z"
   },
   "0xa1426c6f65fe804e05ce3c07a42412d735ef78bc": {
    "name": "",
    "twitterName": "不知名打狗大师🧢",
    "twitterUsername": "0xrap9",
-   "twitterFans": 2056,
+   "twitterFans": 2116,
    "tags": [
     "kol",
     "wash_trader",
     "fomo",
     "gmgn_go",
-    "gmgn",
     "top_followed",
-    "top_renamed"
+    "top_renamed",
+    "gmgn"
    ],
-   "realizedProfit": "25830.22475630988527895575",
-   "winrate": 0.4355400696864111,
-   "tokenNum": 1252,
-   "lastActiveAt": 1794856666,
-   "fetchedAt": "2026-11-17T04:26:33.658Z"
+   "realizedProfit": "24925.29556064788632621191",
+   "winrate": 0.4172876304023845,
+   "tokenNum": 1609,
+   "lastActiveAt": 1797163265,
+   "fetchedAt": "2026-12-13T14:15:41.446Z"
   },
   "0xe3577dd395e5adf2b0ffac3b2f0efa47c6bb77c3": {
    "name": "",
    "twitterName": "boring",
    "twitterUsername": "boring616888",
-   "twitterFans": 4269,
+   "twitterFans": 4342,
    "tags": [
     "kol",
     "gmgn_go",
     "top_followed",
     "gmgn"
    ],
-   "realizedProfit": "10958.35179362285369769549",
-   "winrate": 0.5207877461706784,
-   "tokenNum": 1076,
-   "lastActiveAt": 1794889321,
-   "fetchedAt": "2026-11-17T04:26:38.236Z"
+   "realizedProfit": "21013.06227374113196039962",
+   "winrate": 0.5742154368108566,
+   "tokenNum": 1798,
+   "lastActiveAt": 1797171304,
+   "fetchedAt": "2026-12-13T14:15:45.930Z"
   },
   "0x20ff275ee89cbf0ece757d1691325b653dd4e756": {
    "name": "",
    "twitterName": "YYYzzy | GDC",
    "twitterUsername": "YYzzy_diamond",
-   "twitterFans": 11744,
+   "twitterFans": 11851,
    "tags": [
     "fomo",
     "kol",
     "gmgn_go",
-    "gmgn",
-    "top_followed"
+    "top_followed",
+    "gmgn"
    ],
-   "realizedProfit": "7556.58149604441474510701",
-   "winrate": 0.4373956594323873,
-   "tokenNum": 1585,
-   "lastActiveAt": 1794880687,
-   "fetchedAt": "2026-11-17T04:26:42.866Z"
+   "realizedProfit": "17215.91480153472269249279",
+   "winrate": 0.49317738791423,
+   "tokenNum": 1842,
+   "lastActiveAt": 1797161760,
+   "fetchedAt": "2026-12-13T14:15:50.416Z"
   },
   "0x595acabc80b9ae5757335d929edb5777a15e440e": {
    "name": "",
    "twitterName": "发财日记",
    "twitterUsername": "0xfacairiji",
-   "twitterFans": 27630,
+   "twitterFans": 26781,
    "tags": [
     "gmgn_go",
     "gmgn"
    ],
-   "realizedProfit": "16151.75132282029515105039",
-   "winrate": 0.5263157894736842,
-   "tokenNum": 1151,
-   "lastActiveAt": 1794662994,
-   "fetchedAt": "2026-11-17T04:26:47.478Z"
+   "realizedProfit": "4910.77712213742202763204",
+   "winrate": 0.4828897338403042,
+   "tokenNum": 557,
+   "lastActiveAt": 1797167857,
+   "fetchedAt": "2026-12-13T14:15:55.067Z"
   },
   "0x5576cdaedb94be20f2deba947f3fc8b71d435e81": {
    "name": "",
    "twitterName": "Printer",
    "twitterUsername": "justaprinter1",
-   "twitterFans": 1420,
+   "twitterFans": 1429,
    "tags": [
     "arbitrager",
     "gmgn_go",
     "top_followed",
     "gmgn"
    ],
-   "realizedProfit": "12676.44066741134100143483",
-   "winrate": 0.3462897526501767,
-   "tokenNum": 1132,
-   "lastActiveAt": 1794881587,
-   "fetchedAt": "2026-11-17T04:26:52.085Z"
+   "realizedProfit": "21814.76008707511663687336",
+   "winrate": 0.3544973544973545,
+   "tokenNum": 1066,
+   "lastActiveAt": 1797169440,
+   "fetchedAt": "2026-12-13T14:15:59.549Z"
   },
   "0x2ce9d43d1cba6ae31d7f07bfe0098dfa2d833373": {
    "name": "",
    "twitterName": "枯坐p小将",
    "twitterUsername": "rob02643673_rob",
-   "twitterFans": 15869,
+   "twitterFans": 15800,
    "tags": [
     "kol",
     "fomo",
@@ -568,49 +560,341 @@
     "top_renamed",
     "gmgn"
    ],
-   "realizedProfit": "46263.27031439993714032265",
-   "winrate": 0.6271186440677966,
-   "tokenNum": 1260,
-   "lastActiveAt": 1794889147,
-   "fetchedAt": "2026-11-17T04:26:56.696Z"
+   "realizedProfit": "41675.66539827127358922155",
+   "winrate": 0.6099585062240664,
+   "tokenNum": 912,
+   "lastActiveAt": 1797171153,
+   "fetchedAt": "2026-12-13T14:16:04.050Z"
   },
   "0x077b9981bc8a2ca417cea41861111da63266988b": {
    "name": "",
    "twitterName": "clukz",
    "twitterUsername": "clukz",
-   "twitterFans": 38871,
+   "twitterFans": 38453,
    "tags": [
     "app_smart_money",
     "kol",
     "gmgn_go",
     "gmgn",
-    "top_followed",
-    "axiom",
-    "smart_degen",
-    "top_renamed"
+    "axiom"
    ],
-   "realizedProfit": "43327.85971647718998353747",
-   "winrate": 0.5483870967741935,
-   "tokenNum": 708,
-   "lastActiveAt": 1794881454,
-   "fetchedAt": "2026-11-17T04:27:01.301Z"
+   "realizedProfit": "3794.67934727662294889773",
+   "winrate": 0.4722222222222222,
+   "tokenNum": 178,
+   "lastActiveAt": 1796781561,
+   "fetchedAt": "2026-12-13T14:16:08.702Z"
   },
   "0xdd6f338b91f40e5a02c468b7cb49cccc569a3134": {
    "name": "",
    "twitterName": "Stigman",
    "twitterUsername": "Stigman__",
-   "twitterFans": 9046,
+   "twitterFans": 9066,
    "tags": [
     "kol",
     "fomo",
     "gmgn_go",
+    "gmgn",
+    "axiom"
+   ],
+   "realizedProfit": "-529.87837851250382104314",
+   "winrate": 0.24285714285714285,
+   "tokenNum": 694,
+   "lastActiveAt": 1797137074,
+   "fetchedAt": "2026-12-13T14:16:13.280Z"
+  },
+  "0x85b605b47a5323912615cb8af834bb1c4716b794": {
+   "name": "",
+   "twitterName": "",
+   "twitterUsername": "",
+   "twitterFans": 0,
+   "tags": [
+    "gmgn_go",
     "gmgn"
    ],
-   "realizedProfit": "-612.47299560953135904745",
-   "winrate": 0.2,
-   "tokenNum": 654,
-   "lastActiveAt": 1794841793,
-   "fetchedAt": "2026-11-17T04:27:05.935Z"
+   "realizedProfit": "-9331.40383474218189393595",
+   "winrate": 0.27367205542725176,
+   "tokenNum": 1505,
+   "lastActiveAt": 1797170605,
+   "fetchedAt": "2026-12-13T14:16:17.801Z"
+  },
+  "0xddac928a240bdace3994c2cc0783d4e29a002127": {
+   "name": "",
+   "twitterName": "o大（吸吸喜气欧皇扫链版）",
+   "twitterUsername": "oooooyoung11",
+   "twitterFans": 7271,
+   "tags": [
+    "kol",
+    "wash_trader",
+    "gmgn"
+   ],
+   "realizedProfit": "-2067.93972964737395292138",
+   "winrate": 0.28846153846153844,
+   "tokenNum": 1467,
+   "lastActiveAt": 1797171331,
+   "fetchedAt": "2026-12-13T14:16:22.328Z"
+  },
+  "0x41ccc209d3ba4e81ef0c1fcb6d191127fb5b42f5": {
+   "name": "",
+   "twitterName": "ROCKSTAR",
+   "twitterUsername": "rawrstarxdd",
+   "twitterFans": 2259,
+   "tags": [
+    "kol",
+    "gmgn_go",
+    "pumpfun",
+    "gmgn"
+   ],
+   "realizedProfit": "-3523.58526011004623454708",
+   "winrate": 0.1956521739130435,
+   "tokenNum": 260,
+   "lastActiveAt": 1797128694,
+   "fetchedAt": "2026-12-13T14:16:26.818Z"
+  },
+  "0x7f282a3313bc8e375f2f0893a8518b4b00ed6e55": {
+   "name": "",
+   "twitterName": "0x3🧲",
+   "twitterUsername": "0xzhy",
+   "twitterFans": 1192,
+   "tags": [
+    "kol",
+    "wash_trader",
+    "gmgn_go",
+    "top_followed",
+    "gmgn"
+   ],
+   "realizedProfit": "16917.75969861386430967167",
+   "winrate": 0.44714038128249567,
+   "tokenNum": 1128,
+   "lastActiveAt": 1797167034,
+   "fetchedAt": "2026-12-13T14:16:31.432Z"
+  },
+  "0xf7a934528d38e2f2865a7cd30c335c6d115928b8": {
+   "name": "",
+   "twitterName": "CC 小猪🐷 | Golden.S",
+   "twitterUsername": "CCPiggy_",
+   "twitterFans": 5313,
+   "tags": [
+    "kol",
+    "gmgn_go",
+    "gmgn",
+    "top_followed",
+    "top_renamed"
+   ],
+   "realizedProfit": "6990.55329029766039383267",
+   "winrate": 0.5593667546174143,
+   "tokenNum": 1528,
+   "lastActiveAt": 1797168483,
+   "fetchedAt": "2026-12-13T14:16:35.964Z"
+  },
+  "0xcc291dcd83bd9f2600cca4d65ae3b724eaf4f5a9": {
+   "name": "",
+   "twitterName": "CryptoCharming 🐟",
+   "twitterUsername": "CryptoCharming",
+   "twitterFans": 22027,
+   "tags": [
+    "gmgn_go",
+    "kol",
+    "top_followed",
+    "top_renamed",
+    "gmgn"
+   ],
+   "realizedProfit": "32584.08613273163101791518",
+   "winrate": 0.7111111111111111,
+   "tokenNum": 488,
+   "lastActiveAt": 1797168021,
+   "fetchedAt": "2026-12-13T14:16:40.543Z"
+  },
+  "0xb999da0ab2cb8fbf493d0ca73672924ad1d111e5": {
+   "name": "",
+   "twitterName": "山河",
+   "twitterUsername": "shanheBTC888",
+   "twitterFans": 6979,
+   "tags": [
+    "kol",
+    "gmgn_go",
+    "fomo",
+    "gmgn"
+   ],
+   "realizedProfit": "-1105.87516467625107258255",
+   "winrate": 0.6282051282051282,
+   "tokenNum": 384,
+   "lastActiveAt": 1797146200,
+   "fetchedAt": "2026-12-13T14:16:44.979Z"
+  },
+  "0x54d209d9d224a615e0e5f0476644886897b75e45": {
+   "name": "",
+   "twitterName": "Yeon",
+   "twitterUsername": "yeon__",
+   "twitterFans": 20755,
+   "tags": [
+    "kol",
+    "gmgn_go",
+    "fomo",
+    "gmgn",
+    "top_followed",
+    "top_renamed"
+   ],
+   "realizedProfit": "3386.25190461612926394749",
+   "winrate": 0.46296296296296297,
+   "tokenNum": 669,
+   "lastActiveAt": 1797006721,
+   "fetchedAt": "2026-12-13T14:16:49.590Z"
+  },
+  "0xf8456bca2358a904d95b498f3b3c26ecaffb6553": {
+   "name": "",
+   "twitterName": "izu",
+   "twitterUsername": "izukki",
+   "twitterFans": 8847,
+   "tags": [
+    "kol",
+    "gmgn_go",
+    "launchpad_smart",
+    "gmgn"
+   ],
+   "realizedProfit": "6021.24452827611609498821",
+   "winrate": 0.33940774487471526,
+   "tokenNum": 1530,
+   "lastActiveAt": 1797141387,
+   "fetchedAt": "2026-12-13T14:16:54.127Z"
+  },
+  "0x64b23c2987aca16b3d3c55ad6f694058783c72ea": {
+   "name": "",
+   "twitterName": "打狗棒（奋斗版）",
+   "twitterUsername": "CyptoVVV",
+   "twitterFans": 5914,
+   "tags": [
+    "app_smart_money",
+    "kol",
+    "wash_trader",
+    "gmgn_go",
+    "gmgn"
+   ],
+   "realizedProfit": "-9049.82318052322193023914",
+   "winrate": 0.49635036496350365,
+   "tokenNum": 1367,
+   "lastActiveAt": 1797171061,
+   "fetchedAt": "2026-12-13T14:16:58.573Z"
+  },
+  "0x1dde452ba18505865deaa29b84be2191943579ab": {
+   "name": "",
+   "twitterName": "0xStar.Z（蜕变打狗天才版）",
+   "twitterUsername": "EdisonZz798",
+   "twitterFans": 33095,
+   "tags": [
+    "kol",
+    "wash_trader",
+    "gmgn_go",
+    "gmgn"
+   ],
+   "realizedProfit": "3346.70323128302246010505",
+   "winrate": 0.3859060402684564,
+   "tokenNum": 1206,
+   "lastActiveAt": 1797080722,
+   "fetchedAt": "2026-12-13T14:17:03.226Z"
+  },
+  "0xc5606cde16fb8c39cc68d1d97700883ae951ff56": {
+   "name": "",
+   "twitterName": "Adam",
+   "twitterUsername": "0xAdamsCrypto",
+   "twitterFans": 6606,
+   "tags": [
+    "gmgn_go",
+    "kol",
+    "gmgn"
+   ],
+   "realizedProfit": "-782.67955732824543584828",
+   "winrate": 0.34782608695652173,
+   "tokenNum": 612,
+   "lastActiveAt": 1797155190,
+   "fetchedAt": "2026-12-13T14:17:07.751Z"
+  },
+  "0xdb3a65a512dee57cbf4d8c797fcbad290dcde953": {
+   "name": "",
+   "twitterName": "Hamburger 🍔🔶BNB",
+   "twitterUsername": "gold_burger",
+   "twitterFans": 16490,
+   "tags": [
+    "kol",
+    "gmgn_go",
+    "gmgn"
+   ],
+   "realizedProfit": "-1406.57384652253840588874",
+   "winrate": 0.30538922155688625,
+   "tokenNum": 528,
+   "lastActiveAt": 1797169151,
+   "fetchedAt": "2026-12-13T14:17:12.216Z"
+  },
+  "0xb1e65ccc2f5d68e447bf321ba9bfba35a94f5ad5": {
+   "name": "",
+   "twitterName": "被蜗牛追杀中🥛🐸",
+   "twitterUsername": "dong7da7",
+   "twitterFans": 4117,
+   "tags": [
+    "kol",
+    "gmgn_go",
+    "gmgn",
+    "top_followed",
+    "top_renamed"
+   ],
+   "realizedProfit": "699.46911715341867167596",
+   "winrate": 0.4358974358974359,
+   "tokenNum": 680,
+   "lastActiveAt": 1797101981,
+   "fetchedAt": "2026-12-13T14:17:16.866Z"
+  },
+  "0x07cdaf0140c60a0c34681065abf49bb8d85b8cbe": {
+   "name": "",
+   "twitterName": "ozark",
+   "twitterUsername": "ohzarke",
+   "twitterFans": 21580,
+   "tags": [
+    "app_smart_money",
+    "kol",
+    "axiom",
+    "gmgn_go",
+    "gmgn"
+   ],
+   "realizedProfit": "-317.81807367414311472741",
+   "winrate": 0.25,
+   "tokenNum": 616,
+   "lastActiveAt": 1797156299,
+   "fetchedAt": "2026-12-13T14:17:21.392Z"
+  },
+  "0x3f1c0ea76342cc3427962452891f8de8649a301b": {
+   "name": "",
+   "twitterName": "ZachXBT",
+   "twitterUsername": "zachxbt",
+   "twitterFans": 1121188,
+   "tags": [
+    "kol",
+    "fomo",
+    "top_followed",
+    "pumpfun"
+   ],
+   "realizedProfit": "1105.38479455139027671098",
+   "winrate": 0.4479166666666667,
+   "tokenNum": 111,
+   "lastActiveAt": 1797152233,
+   "fetchedAt": "2026-12-13T14:17:25.864Z"
+  },
+  "0xc2c6acd377458010713e733e1b21dd6f670d091c": {
+   "name": "",
+   "twitterName": "Ed_x區塊日記🇭🇰",
+   "twitterUsername": "Ed_x0101",
+   "twitterFans": 84548,
+   "tags": [
+    "axiom",
+    "kol",
+    "gmgn_go",
+    "top_followed",
+    "top_renamed",
+    "gmgn"
+   ],
+   "realizedProfit": "22359.664039508694743142",
+   "winrate": 0.5335820895522388,
+   "tokenNum": 2000,
+   "lastActiveAt": 1797169735,
+   "fetchedAt": "2026-12-13T14:17:30.488Z"
   }
  }
 }
