@@ -1,5 +1,5 @@
 {
- "snapshots": 48,
+ "snapshots": 72,
  "startedAt": "2026-11-17T13:23:42.026Z",
  "sources": {
   "smartmoney": {
@@ -474,10 +474,10 @@
     "tags": [
      "smart_degen"
     ],
-    "hits": 12,
-    "usd": 3418.6639478410752,
+    "hits": 180,
+    "usd": 36281.29529358602,
     "firstSeen": "2026-11-17T13:23:42.027Z",
-    "lastSeen": "2026-11-17T17:17:00.781Z"
+    "lastSeen": "2026-12-13T18:07:14.418Z"
    },
    "0x10dbacd088fad79c3c66ee82f1cd1c002e74740a": {
     "name": null,
@@ -609,12 +609,13 @@
     "name": null,
     "twitter": null,
     "tags": [
-     "gmgn"
+     "gmgn",
+     "smart_degen"
     ],
-    "hits": 66,
-    "usd": 8627.546175906791,
+    "hits": 359,
+    "usd": 45938.017157808164,
     "firstSeen": "2026-11-17T13:33:50.636Z",
-    "lastSeen": "2026-11-24T05:01:02.760Z"
+    "lastSeen": "2026-12-13T18:07:14.418Z"
    },
    "0x610ff379bd26c80be232323a989f6928c081bef9": {
     "name": null,
@@ -1020,12 +1021,13 @@
     "twitter": null,
     "tags": [
      "gmgn_go",
+     "smart_degen",
      "gmgn"
     ],
-    "hits": 10,
-    "usd": 2529.4645046690835,
+    "hits": 95,
+    "usd": 14085.660635816706,
     "firstSeen": "2026-11-17T14:04:16.392Z",
-    "lastSeen": "2026-11-17T17:06:52.177Z"
+    "lastSeen": "2026-12-13T18:07:14.418Z"
    },
    "0x314e6555bd6b8775101965959324f5ab8a049494": {
     "name": null,
@@ -1583,10 +1585,10 @@
     "tags": [
      "smart_degen"
     ],
-    "hits": 7,
-    "usd": 1341.6728654686667,
+    "hits": 24,
+    "usd": 3431.3985177340705,
     "firstSeen": "2026-11-17T16:26:17.665Z",
-    "lastSeen": "2026-11-17T16:36:26.257Z"
+    "lastSeen": "2026-12-13T14:23:51.412Z"
    },
    "0x3306c13181c197c4f3b2d1e0ffc27aeba0c4fddd": {
     "name": null,
@@ -2321,6 +2323,53 @@
     "usd": 10.80644857867575,
     "firstSeen": "2026-11-24T05:01:02.760Z",
     "lastSeen": "2026-11-24T05:01:02.760Z"
+   },
+   "0xd43e314e471874d7a8047b86ea9664d1e2e59adc": {
+    "name": null,
+    "twitter": "jiuchuan_crypto",
+    "tags": [
+     "gmgn_go",
+     "smart_degen",
+     "gmgn"
+    ],
+    "hits": 1459,
+    "usd": 41522.57114732512,
+    "firstSeen": "2026-12-13T14:13:42.236Z",
+    "lastSeen": "2026-12-13T18:07:14.418Z"
+   },
+   "0xe0c70a5fbf5f29df398720a0780ecd604d20004b": {
+    "name": null,
+    "twitter": null,
+    "tags": [
+     "smart_degen",
+     "gmgn"
+    ],
+    "hits": 140,
+    "usd": 9140.14840711421,
+    "firstSeen": "2026-12-13T14:13:42.236Z",
+    "lastSeen": "2026-12-13T18:07:14.418Z"
+   },
+   "0xecf063aece59ac70d2549ca971cd23c726b47391": {
+    "name": null,
+    "twitter": null,
+    "tags": [
+     "smart_degen"
+    ],
+    "hits": 39,
+    "usd": 2239.615652985054,
+    "firstSeen": "2026-12-13T14:13:42.236Z",
+    "lastSeen": "2026-12-13T15:14:37.893Z"
+   },
+   "0x619d1393c130f15ae65d46c6cb1309ef04197de8": {
+    "name": null,
+    "twitter": null,
+    "tags": [
+     "smart_degen"
+    ],
+    "hits": 199,
+    "usd": 20834.671537992654,
+    "firstSeen": "2026-12-13T14:13:42.236Z",
+    "lastSeen": "2026-12-13T18:07:14.418Z"
    }
   },
   "kol": {
@@ -2335,10 +2384,10 @@
      "top_renamed",
      "gmgn"
     ],
-    "hits": 388,
-    "usd": 92971.65502196799,
+    "hits": 437,
+    "usd": 109860.01227245826,
     "firstSeen": "2026-11-17T13:23:42.027Z",
-    "lastSeen": "2026-11-24T05:01:02.760Z"
+    "lastSeen": "2026-12-13T16:25:42.363Z"
    },
    "0xef395d6a8ef0fa4f2593ee3e10b9fd4df1fa9c2e": {
     "name": null,
@@ -2346,26 +2395,27 @@
     "tags": [
      "gmgn_go",
      "kol",
+     "top_followed",
+     "pumpfun",
      "gmgn"
     ],
-    "hits": 96,
-    "usd": 9304.382928636101,
+    "hits": 115,
+    "usd": 10886.699135004978,
     "firstSeen": "2026-11-17T13:23:42.027Z",
-    "lastSeen": "2026-11-24T05:01:02.760Z"
+    "lastSeen": "2026-12-13T17:16:28.446Z"
    },
    "0x550647e8faf10116f0367526080c1005809b4653": {
     "name": null,
     "twitter": "yesp999",
     "tags": [
      "kol",
-     "gmgn_go",
      "top_followed",
      "gmgn"
     ],
-    "hits": 94,
-    "usd": 33325.31505200506,
+    "hits": 223,
+    "usd": 50824.99345728877,
     "firstSeen": "2026-11-17T13:23:42.027Z",
-    "lastSeen": "2026-11-24T05:01:02.760Z"
+    "lastSeen": "2026-12-13T17:06:19.298Z"
    },
    "0x77e5efcf4d14f6136242dc2f5618d1854761deef": {
     "name": null,
@@ -2374,13 +2424,12 @@
      "kol",
      "wash_trader",
      "gmgn_go",
-     "top_followed",
      "gmgn"
     ],
-    "hits": 41,
-    "usd": 3729.562426723143,
+    "hits": 87,
+    "usd": 7328.49385512172,
     "firstSeen": "2026-11-17T13:23:42.027Z",
-    "lastSeen": "2026-11-17T17:17:00.781Z"
+    "lastSeen": "2026-12-13T18:07:14.418Z"
    },
    "0x0c1eadcaa8e668952514c61ad0a88350dacf43cd": {
     "name": null,
@@ -2407,10 +2456,10 @@
      "top_renamed",
      "gmgn"
     ],
-    "hits": 121,
-    "usd": 11465.406135683883,
+    "hits": 124,
+    "usd": 11477.849501638662,
     "firstSeen": "2026-11-17T13:23:42.027Z",
-    "lastSeen": "2026-11-24T05:01:02.760Z"
+    "lastSeen": "2026-12-13T16:15:33.239Z"
    },
    "0x57825f68fc7b32eaaa1e90db1fd6cd997b5a4035": {
     "name": null,
@@ -2421,10 +2470,10 @@
      "gmgn_go",
      "gmgn"
     ],
-    "hits": 110,
-    "usd": 7104.349188632028,
+    "hits": 114,
+    "usd": 7333.977319714491,
     "firstSeen": "2026-11-17T13:23:42.027Z",
-    "lastSeen": "2026-11-24T01:07:44.422Z"
+    "lastSeen": "2026-12-13T17:06:19.298Z"
    },
    "0x94cf7ed19901eb7d487c779e6d1baa87157b2d01": {
     "name": null,
@@ -2437,10 +2486,10 @@
      "top_renamed",
      "gmgn"
     ],
-    "hits": 162,
-    "usd": 7187.128684777623,
+    "hits": 550,
+    "usd": 8656.356527624388,
     "firstSeen": "2026-11-17T13:23:42.027Z",
-    "lastSeen": "2026-11-24T05:01:02.760Z"
+    "lastSeen": "2026-12-13T18:07:14.418Z"
    },
    "0xffbd5a03e1e936bfae82c567f8b41e0a95296dcc": {
     "name": null,
@@ -2451,10 +2500,10 @@
      "top_followed",
      "gmgn"
     ],
-    "hits": 116,
-    "usd": 21103.375780824343,
+    "hits": 259,
+    "usd": 43038.39702544515,
     "firstSeen": "2026-11-17T13:23:42.027Z",
-    "lastSeen": "2026-11-24T05:01:02.760Z"
+    "lastSeen": "2026-12-13T18:07:14.418Z"
    },
    "0xf38ce55fe4e517e77e1056a54e64f22d43d88c3a": {
     "name": null,
@@ -2464,13 +2513,12 @@
      "wash_trader",
      "fomo",
      "gmgn_go",
-     "top_followed",
      "gmgn"
     ],
-    "hits": 62,
-    "usd": 11117.630412137196,
+    "hits": 149,
+    "usd": 20930.041675609322,
     "firstSeen": "2026-11-17T13:23:42.027Z",
-    "lastSeen": "2026-11-24T01:38:10.192Z"
+    "lastSeen": "2026-12-13T18:07:14.418Z"
    },
    "0xb1e65ccc2f5d68e447bf321ba9bfba35a94f5ad5": {
     "name": null,
@@ -2494,12 +2542,14 @@
      "axiom",
      "kol",
      "gmgn_go",
+     "top_followed",
+     "top_renamed",
      "gmgn"
     ],
-    "hits": 228,
-    "usd": 47340.217440118104,
+    "hits": 275,
+    "usd": 54810.24987707128,
     "firstSeen": "2026-11-17T13:23:42.027Z",
-    "lastSeen": "2026-11-24T05:01:02.760Z"
+    "lastSeen": "2026-12-13T18:07:14.418Z"
    },
    "0xa1426c6f65fe804e05ce3c07a42412d735ef78bc": {
     "name": null,
@@ -2513,10 +2563,10 @@
      "top_renamed",
      "gmgn"
     ],
-    "hits": 133,
-    "usd": 6467.520524276662,
+    "hits": 141,
+    "usd": 7363.043861304419,
     "firstSeen": "2026-11-17T13:23:42.027Z",
-    "lastSeen": "2026-11-17T17:17:00.781Z"
+    "lastSeen": "2026-12-13T16:56:10.096Z"
    },
    "0x00a5fa3008a180dc25f0399a5678d38642bcaeb6": {
     "name": null,
@@ -2555,10 +2605,10 @@
      "top_renamed",
      "gmgn"
     ],
-    "hits": 272,
-    "usd": 60567.59616164371,
+    "hits": 496,
+    "usd": 102965.00544011891,
     "firstSeen": "2026-11-17T13:23:42.027Z",
-    "lastSeen": "2026-11-24T05:01:02.760Z"
+    "lastSeen": "2026-12-13T18:07:14.418Z"
    },
    "0xd216cf8ee73da8438a3e57dc63703043cfb6e075": {
     "name": null,
@@ -2598,10 +2648,10 @@
      "top_followed",
      "gmgn"
     ],
-    "hits": 59,
-    "usd": 6052.1969455287,
+    "hits": 131,
+    "usd": 12429.088644378862,
     "firstSeen": "2026-11-17T13:23:42.027Z",
-    "lastSeen": "2026-11-17T16:36:26.257Z"
+    "lastSeen": "2026-12-13T18:07:14.418Z"
    },
    "0xb4e1e589f5a5cb7f4c5d3bb0179dd678e421fee9": {
     "name": null,
@@ -2628,10 +2678,10 @@
      "top_renamed",
      "gmgn"
     ],
-    "hits": 31,
-    "usd": 6099.095078100678,
+    "hits": 244,
+    "usd": 38407.88222722592,
     "firstSeen": "2026-11-17T13:23:42.027Z",
-    "lastSeen": "2026-11-17T14:54:59.404Z"
+    "lastSeen": "2026-12-13T16:56:10.096Z"
    },
    "0xc5606cde16fb8c39cc68d1d97700883ae951ff56": {
     "name": null,
@@ -2684,10 +2734,10 @@
      "gmgn_go",
      "gmgn"
     ],
-    "hits": 64,
-    "usd": 6630.573379795743,
+    "hits": 88,
+    "usd": 8557.695741225984,
     "firstSeen": "2026-11-17T13:33:50.636Z",
-    "lastSeen": "2026-11-24T05:01:02.760Z"
+    "lastSeen": "2026-12-13T18:07:14.418Z"
    },
    "0x877af245c61289b24f0c619a4346cdbc68f1aaac": {
     "name": null,
@@ -2700,10 +2750,10 @@
      "top_renamed",
      "gmgn"
     ],
-    "hits": 130,
-    "usd": 65240.637999908606,
+    "hits": 164,
+    "usd": 69831.93727456314,
     "firstSeen": "2026-11-17T13:33:50.636Z",
-    "lastSeen": "2026-11-17T17:17:00.781Z"
+    "lastSeen": "2026-12-13T17:06:19.298Z"
    },
    "0xa05ec35f7d1eba823cff2ed26aeaed419683742f": {
     "name": null,
@@ -2715,10 +2765,10 @@
      "top_renamed",
      "gmgn"
     ],
-    "hits": 5,
-    "usd": 1266.7171227437505,
+    "hits": 61,
+    "usd": 11965.276158530844,
     "firstSeen": "2026-11-17T13:43:59.252Z",
-    "lastSeen": "2026-11-17T14:14:24.926Z"
+    "lastSeen": "2026-12-13T15:55:14.792Z"
    },
    "0xed0ffebb4342c814947c27c2e00df6fd18bf81b8": {
     "name": null,
@@ -2729,10 +2779,10 @@
      "top_followed",
      "gmgn"
     ],
-    "hits": 57,
-    "usd": 4174.776883465654,
+    "hits": 59,
+    "usd": 4819.75274056552,
     "firstSeen": "2026-11-17T13:54:07.845Z",
-    "lastSeen": "2026-11-24T03:09:27.878Z"
+    "lastSeen": "2026-12-13T14:13:42.236Z"
    },
    "0x739206ee25e427ffa2bb4a7e79031adf243f6ab3": {
     "name": null,
@@ -2743,10 +2793,10 @@
      "gmgn_go",
      "gmgn"
     ],
-    "hits": 4,
-    "usd": 47.392694069260926,
+    "hits": 10,
+    "usd": 81.32188815402984,
     "firstSeen": "2026-11-17T13:54:07.845Z",
-    "lastSeen": "2026-11-17T14:04:16.392Z"
+    "lastSeen": "2026-12-13T17:06:19.298Z"
    },
    "0xf7a934528d38e2f2865a7cd30c335c6d115928b8": {
     "name": null,
@@ -2770,12 +2820,13 @@
      "gmgn_go",
      "kol",
      "top_followed",
+     "top_renamed",
      "gmgn"
     ],
-    "hits": 2,
-    "usd": 5853.406308749999,
+    "hits": 6,
+    "usd": 7190.771915249999,
     "firstSeen": "2026-11-17T14:04:16.392Z",
-    "lastSeen": "2026-11-17T14:14:24.926Z"
+    "lastSeen": "2026-12-13T15:14:37.893Z"
    },
    "0x55fade80e573c4594b0dd73041297024f1f2ee95": {
     "name": null,
@@ -2810,14 +2861,12 @@
     "tags": [
      "kol",
      "wash_trader",
-     "top_followed",
-     "top_renamed",
      "gmgn"
     ],
-    "hits": 65,
-    "usd": 7834.925315162429,
+    "hits": 90,
+    "usd": 10303.686019817682,
     "firstSeen": "2026-11-17T14:14:24.926Z",
-    "lastSeen": "2026-11-24T04:50:54.145Z"
+    "lastSeen": "2026-12-13T14:54:19.473Z"
    },
    "0x7a2363a401b2340c7941dd2eeff0196a5078d2e6": {
     "name": null,
@@ -2828,14 +2877,12 @@
      "wash_trader",
      "fomo",
      "gmgn_go",
-     "top_followed",
-     "top_renamed",
      "gmgn"
     ],
-    "hits": 36,
-    "usd": 8343.462908003881,
+    "hits": 61,
+    "usd": 10871.203699349897,
     "firstSeen": "2026-11-17T14:14:24.926Z",
-    "lastSeen": "2026-11-17T17:17:00.781Z"
+    "lastSeen": "2026-12-13T16:46:00.858Z"
    },
    "0xb999da0ab2cb8fbf493d0ca73672924ad1d111e5": {
     "name": null,
@@ -2884,13 +2931,13 @@
      "fomo",
      "kol",
      "gmgn_go",
-     "gmgn",
-     "top_followed"
+     "top_followed",
+     "gmgn"
     ],
-    "hits": 41,
-    "usd": 3020.8952098287705,
+    "hits": 132,
+    "usd": 8347.165192506713,
     "firstSeen": "2026-11-17T14:44:50.747Z",
-    "lastSeen": "2026-11-24T02:08:35.904Z"
+    "lastSeen": "2026-12-13T18:07:14.418Z"
    },
    "0x2ce9d43d1cba6ae31d7f07bfe0098dfa2d833373": {
     "name": null,
@@ -2903,10 +2950,10 @@
      "top_renamed",
      "gmgn"
     ],
-    "hits": 17,
-    "usd": 3801.3786035250405,
+    "hits": 32,
+    "usd": 6140.9087686921885,
     "firstSeen": "2026-11-17T14:44:50.747Z",
-    "lastSeen": "2026-11-17T15:55:51.231Z"
+    "lastSeen": "2026-12-13T15:14:37.893Z"
    },
    "0xa7d4ffc4eca3c71af150ce302560a9d04a1d2b9f": {
     "name": null,
@@ -2918,10 +2965,10 @@
      "gmgn_go",
      "gmgn"
     ],
-    "hits": 7,
-    "usd": 3271.773965916367,
+    "hits": 15,
+    "usd": 14501.08805880672,
     "firstSeen": "2026-11-17T14:44:50.747Z",
-    "lastSeen": "2026-11-17T17:17:00.781Z"
+    "lastSeen": "2026-12-13T16:15:33.239Z"
    },
    "0xf8456bca2358a904d95b498f3b3c26ecaffb6553": {
     "name": null,
@@ -2929,12 +2976,13 @@
     "tags": [
      "kol",
      "gmgn_go",
+     "launchpad_smart",
      "gmgn"
     ],
-    "hits": 129,
-    "usd": 13198.355354333333,
+    "hits": 189,
+    "usd": 19515.501007671926,
     "firstSeen": "2026-11-17T15:05:08.086Z",
-    "lastSeen": "2026-11-24T03:50:02.297Z"
+    "lastSeen": "2026-12-13T18:07:14.418Z"
    },
    "0xef0e3689d96754d9532978671d9b5cdedd8d7cde": {
     "name": null,
@@ -2945,10 +2993,10 @@
      "gmgn_go",
      "gmgn"
     ],
-    "hits": 2,
-    "usd": 32.038081391981024,
+    "hits": 8,
+    "usd": 525.5787540994413,
     "firstSeen": "2026-11-17T15:05:08.086Z",
-    "lastSeen": "2026-11-17T15:15:16.803Z"
+    "lastSeen": "2026-12-13T18:07:14.418Z"
    },
    "0x7e8fb0392542812476d9f2d0d71c01d1fa0776c5": {
     "name": null,
@@ -2960,10 +3008,10 @@
      "fomo",
      "gmgn"
     ],
-    "hits": 13,
-    "usd": 2081.760937228639,
+    "hits": 28,
+    "usd": 3221.894312171244,
     "firstSeen": "2026-11-17T15:25:25.361Z",
-    "lastSeen": "2026-11-17T16:06:00.081Z"
+    "lastSeen": "2026-12-13T18:07:14.418Z"
    },
    "0xdb3a65a512dee57cbf4d8c797fcbad290dcde953": {
     "name": null,
@@ -2973,10 +3021,10 @@
      "gmgn_go",
      "gmgn"
     ],
-    "hits": 4,
-    "usd": 139.14802024981037,
+    "hits": 28,
+    "usd": 972.8127199119372,
     "firstSeen": "2026-11-17T15:25:25.361Z",
-    "lastSeen": "2026-11-17T15:55:51.231Z"
+    "lastSeen": "2026-12-13T17:06:19.298Z"
    },
    "0x9cd581ff7804f5f3caf35f55d3cf73fbf42f0072": {
     "name": null,
@@ -2986,10 +3034,10 @@
      "gmgn_go",
      "gmgn"
     ],
-    "hits": 12,
-    "usd": 44.70328499309776,
+    "hits": 19,
+    "usd": 483.9726306859579,
     "firstSeen": "2026-11-17T15:45:42.537Z",
-    "lastSeen": "2026-11-17T16:16:09.047Z"
+    "lastSeen": "2026-12-13T14:54:19.473Z"
    },
    "0x7942262a7a5637e6eb0eec9b91b55ec232141f87": {
     "name": null,
@@ -3028,12 +3076,13 @@
      "kol",
      "fomo",
      "gmgn_go",
-     "gmgn"
+     "gmgn",
+     "axiom"
     ],
-    "hits": 15,
-    "usd": 6533.354162298731,
+    "hits": 23,
+    "usd": 7247.154998492001,
     "firstSeen": "2026-11-17T16:16:09.047Z",
-    "lastSeen": "2026-11-17T17:06:52.177Z"
+    "lastSeen": "2026-12-13T17:06:19.298Z"
    },
    "0x38d24d54fd78edb195f75dd4e2c85021590cc833": {
     "name": null,
@@ -3057,10 +3106,10 @@
      "gmgn_go",
      "gmgn"
     ],
-    "hits": 17,
-    "usd": 4753.45269548527,
+    "hits": 28,
+    "usd": 4815.8058389601565,
     "firstSeen": "2026-11-17T16:16:09.047Z",
-    "lastSeen": "2026-11-17T17:17:00.781Z"
+    "lastSeen": "2026-12-13T17:16:28.446Z"
    },
    "0x64b23c2987aca16b3d3c55ad6f694058783c72ea": {
     "name": null,
@@ -3070,14 +3119,12 @@
      "kol",
      "wash_trader",
      "gmgn_go",
-     "top_followed",
-     "top_renamed",
      "gmgn"
     ],
-    "hits": 6,
-    "usd": 3455.0876974268876,
+    "hits": 67,
+    "usd": 5830.340084284793,
     "firstSeen": "2026-11-17T16:26:17.665Z",
-    "lastSeen": "2026-11-17T17:17:00.781Z"
+    "lastSeen": "2026-12-13T16:05:23.964Z"
    },
    "0x7f7cfb554704357395ed3a9fd6a7fdee4cd89457": {
     "name": null,
@@ -3088,10 +3135,10 @@
      "gmgn_go",
      "gmgn"
     ],
-    "hits": 7,
-    "usd": 173.34161895353748,
+    "hits": 8,
+    "usd": 174.37066731697323,
     "firstSeen": "2026-11-17T16:26:17.665Z",
-    "lastSeen": "2026-11-17T17:17:00.781Z"
+    "lastSeen": "2026-12-13T17:06:19.298Z"
    },
    "0x54d209d9d224a615e0e5f0476644886897b75e45": {
     "name": null,
@@ -3157,10 +3204,10 @@
      "gmgn_go",
      "gmgn"
     ],
-    "hits": 162,
-    "usd": 16932.639759218928,
+    "hits": 168,
+    "usd": 16941.6656982804,
     "firstSeen": "2026-11-17T17:17:00.781Z",
-    "lastSeen": "2026-11-24T05:01:02.760Z"
+    "lastSeen": "2026-12-13T18:07:14.418Z"
    },
    "0x3f1c0ea76342cc3427962452891f8de8649a301b": {
     "name": null,
@@ -3186,10 +3233,10 @@
      "top_renamed",
      "gmgn"
     ],
-    "hits": 65,
-    "usd": 10357.262227726984,
+    "hits": 122,
+    "usd": 20436.04403304585,
     "firstSeen": "2026-11-24T01:07:44.422Z",
-    "lastSeen": "2026-11-24T05:01:02.760Z"
+    "lastSeen": "2026-12-13T16:15:33.239Z"
    },
    "0x199776730d88cfa1aa54e7f41df386b80ac150c5": {
     "name": null,
@@ -3258,10 +3305,10 @@
      "gmgn_go",
      "gmgn"
     ],
-    "hits": 20,
-    "usd": 734.283338668901,
+    "hits": 23,
+    "usd": 1025.1762730074208,
     "firstSeen": "2026-11-24T02:08:35.904Z",
-    "lastSeen": "2026-11-24T02:39:01.963Z"
+    "lastSeen": "2026-12-13T17:06:19.298Z"
    },
    "0x9897b49174dc565730ef1d116d80081574ccb3ec": {
     "name": null,
@@ -3311,13 +3358,14 @@
      "kol",
      "fomo",
      "gmgn_go",
+     "top_followed",
      "top_renamed",
      "gmgn"
     ],
-    "hits": 10,
-    "usd": 1729.5200372256445,
+    "hits": 63,
+    "usd": 4980.392483492362,
     "firstSeen": "2026-11-24T02:49:10.523Z",
-    "lastSeen": "2026-11-24T03:09:27.878Z"
+    "lastSeen": "2026-12-13T17:16:28.446Z"
    },
    "0xb1808c03886fc1fa716cadd40024957dda219628": {
     "name": null,
@@ -3383,10 +3431,10 @@
      "gmgn_go",
      "gmgn"
     ],
-    "hits": 4,
-    "usd": 37.25792154978205,
+    "hits": 5,
+    "usd": 42.33834772992121,
     "firstSeen": "2026-11-24T04:00:11.007Z",
-    "lastSeen": "2026-11-24T04:10:19.609Z"
+    "lastSeen": "2026-12-13T14:34:00.929Z"
    },
    "0xd1d0675d425d33d429c1de0ac10a9b3b30b34168": {
     "name": null,
@@ -3471,6 +3519,221 @@
     "usd": 1635.1081334631235,
     "firstSeen": "2026-11-24T05:01:02.760Z",
     "lastSeen": "2026-11-24T05:01:02.760Z"
+   },
+   "0xdc6b9d500d26ac3dd43f783f4ada4d6c37205232": {
+    "name": null,
+    "twitter": "K99eth",
+    "tags": [
+     "kol",
+     "axiom",
+     "fomo",
+     "top_followed",
+     "top_renamed",
+     "gmgn"
+    ],
+    "hits": 37,
+    "usd": 6855.751514318228,
+    "firstSeen": "2026-12-13T14:13:42.236Z",
+    "lastSeen": "2026-12-13T17:06:19.298Z"
+   },
+   "0x3472ccf6209925204b9cf352171ee150904fda7e": {
+    "name": null,
+    "twitter": "XIGUA0903",
+    "tags": [
+     "kol",
+     "gmgn_go",
+     "top_followed",
+     "top_renamed",
+     "gmgn"
+    ],
+    "hits": 87,
+    "usd": 8207.950622421298,
+    "firstSeen": "2026-12-13T14:13:42.236Z",
+    "lastSeen": "2026-12-13T18:07:14.418Z"
+   },
+   "0x1df3160f73fd6c1bec394c51fc20b7b2a91d6330": {
+    "name": null,
+    "twitter": "alkuap",
+    "tags": [
+     "kol",
+     "arbitrager",
+     "fomo",
+     "gmgn_go",
+     "gmgn",
+     "top_followed"
+    ],
+    "hits": 20,
+    "usd": 1073.5890886286563,
+    "firstSeen": "2026-12-13T14:13:42.236Z",
+    "lastSeen": "2026-12-13T15:55:14.792Z"
+   },
+   "0x61e1de40854cae288a11feb9b28a064df14d29ef": {
+    "name": null,
+    "twitter": "Yolo_7_",
+    "tags": [
+     "axiom",
+     "kol",
+     "wash_trader",
+     "arbitrager",
+     "gmgn_go",
+     "gmgn"
+    ],
+    "hits": 47,
+    "usd": 9829.215993121566,
+    "firstSeen": "2026-12-13T14:34:00.929Z",
+    "lastSeen": "2026-12-13T18:07:14.418Z"
+   },
+   "0xbad1772ffff47b87915d88124d20ba44364acd0f": {
+    "name": null,
+    "twitter": "degen_ak",
+    "tags": [
+     "gmgn_go",
+     "kol",
+     "gmgn"
+    ],
+    "hits": 20,
+    "usd": 2518.7640369613964,
+    "firstSeen": "2026-12-13T14:54:19.473Z",
+    "lastSeen": "2026-12-13T18:07:14.418Z"
+   },
+   "0x5250dbcf6ac11c4c2cbd8dcaf5a6d019f3268ea8": {
+    "name": null,
+    "twitter": "CoCoCookerr",
+    "tags": [
+     "kol",
+     "arbitrager",
+     "gmgn_go",
+     "top_followed",
+     "top_renamed",
+     "gmgn"
+    ],
+    "hits": 26,
+    "usd": 6612.718400263962,
+    "firstSeen": "2026-12-13T15:14:37.893Z",
+    "lastSeen": "2026-12-13T15:55:14.792Z"
+   },
+   "0x76492754a0bebdbdb3b533012239dcb327674042": {
+    "name": null,
+    "twitter": "BCxiongdi",
+    "tags": [
+     "kol",
+     "fomo",
+     "gmgn_go",
+     "gmgn"
+    ],
+    "hits": 7,
+    "usd": 359.2925690790861,
+    "firstSeen": "2026-12-13T15:24:47.082Z",
+    "lastSeen": "2026-12-13T15:55:14.792Z"
+   },
+   "0x38e4203f12b1e74d87deb0083d3c8b51ad9a104e": {
+    "name": null,
+    "twitter": "Loopierr",
+    "tags": [
+     "app_smart_money",
+     "kol",
+     "fomo",
+     "gmgn_go",
+     "gmgn"
+    ],
+    "hits": 7,
+    "usd": 3570.6329077266487,
+    "firstSeen": "2026-12-13T15:24:47.082Z",
+    "lastSeen": "2026-12-13T16:05:23.964Z"
+   },
+   "0x176e6378b7c9010f0456bee76ce3039d36dc37c8": {
+    "name": null,
+    "twitter": "brc20niubi",
+    "tags": [
+     "app_smart_money",
+     "kol",
+     "fomo",
+     "arbitrager",
+     "gmgn_go",
+     "top_followed",
+     "top_renamed",
+     "gmgn"
+    ],
+    "hits": 3,
+    "usd": 655.5799238780146,
+    "firstSeen": "2026-12-13T15:24:47.082Z",
+    "lastSeen": "2026-12-13T15:45:05.565Z"
+   },
+   "0xa52dfc2f716c72a5e37757804a38a12ad0b9c7c6": {
+    "name": null,
+    "twitter": "Asmodeykaa",
+    "tags": [
+     "kol",
+     "gmgn_go",
+     "axiom",
+     "gmgn",
+     "pumpfun"
+    ],
+    "hits": 33,
+    "usd": 1321.6687436766376,
+    "firstSeen": "2026-12-13T15:55:14.792Z",
+    "lastSeen": "2026-12-13T18:07:14.418Z"
+   },
+   "0x037e6b68ca866598d464a370afa060e4583aa0b8": {
+    "name": null,
+    "twitter": "0xSpanny",
+    "tags": [
+     "kol",
+     "arbitrager",
+     "fomo",
+     "gmgn_go",
+     "gmgn",
+     "top_followed"
+    ],
+    "hits": 15,
+    "usd": 3166.4561593292487,
+    "firstSeen": "2026-12-13T15:55:14.792Z",
+    "lastSeen": "2026-12-13T16:25:42.363Z"
+   },
+   "0xd41feaa24dede516a501862cf1f376defb811772": {
+    "name": null,
+    "twitter": "fnmilito",
+    "tags": [
+     "kol",
+     "wash_trader",
+     "gmgn_go",
+     "gmgn",
+     "top_followed",
+     "top_renamed",
+     "axiom"
+    ],
+    "hits": 54,
+    "usd": 4092.5987549880215,
+    "firstSeen": "2026-12-13T16:35:51.584Z",
+    "lastSeen": "2026-12-13T18:07:14.418Z"
+   },
+   "0x13267f77e7241db36f9ee3418dd3069bbc91f2b2": {
+    "name": null,
+    "twitter": "Jack_eth_nft",
+    "tags": [
+     "kol",
+     "gmgn"
+    ],
+    "hits": 4,
+    "usd": 123.78405589216712,
+    "firstSeen": "2026-12-13T16:56:10.096Z",
+    "lastSeen": "2026-12-13T17:06:19.298Z"
+   },
+   "0xf100af33f90445d1d482fb63df3f6cdb475eeb0f": {
+    "name": null,
+    "twitter": "tdmilky",
+    "tags": [
+     "kol",
+     "gmgn_go",
+     "gmgn",
+     "top_followed",
+     "top_renamed",
+     "axiom"
+    ],
+    "hits": 5,
+    "usd": 545.3976497646299,
+    "firstSeen": "2026-12-13T17:16:28.446Z",
+    "lastSeen": "2026-12-13T17:46:55.989Z"
    }
   }
  }
