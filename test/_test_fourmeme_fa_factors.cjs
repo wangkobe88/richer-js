@@ -888,6 +888,10 @@ function scenarioFactorKeys(FA, baselineKeys) {
         // 做市币「流动性断裂/没人接」卖腿 mmPostEntrySellShare 的判据源）
         // ——详见 _test_mm_post_entry_sell_share.cjs
         'postEntrySellSharePct',
+        // T313 续三十四 买入后持有者净变化（入场锚差值 latch：当前 holderCount − 入场快照 entryHolderCount；
+        // 做市币「买入后没人进场还持有」卖腿 mmPostEntryHolderDrop 的判据源）
+        // ——详见 _test_mm_post_entry_holder_drop.cjs
+        'postEntryHolderDelta',
     ];
     const added = [...keys].filter(k => !baselineKeys.has(k));
     // T71（2026-10-26）防复活反证：earlyTrades* 出生锚 90s 冻结窗十键整族已删
