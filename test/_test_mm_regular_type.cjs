@@ -73,7 +73,7 @@ const OLD_COND = 'tokenAgeSec >= 3 AND (actTotalBnb >= 3.75 OR currentVsLaunchPc
 // 新判据（= 对拍变体 a2g80f20_sp110_b70_not10 逐字）
 const NEW_COND = 'tokenAgeSec >= 3 AND actTotalBnb >= 2.5 '
     + 'AND tradesPerSecSinceLaunch >= 1.5 AND blockGapLe1Pct16 >= 80 '
-    + 'AND (bundle2WalletExWashPct >= 60 OR smartFamousBuyN >= 2) '
+    + 'AND bundle2WalletBnbSharePct >= 60 '
     + 'AND firstBlockBuySupplyPct < 20 '
     + 'AND launchBundleClusterSharePct <= 40 '
     + 'AND currentVsLaunchPct >= 80 AND currentVsLaunchPct <= 200 '
@@ -138,7 +138,7 @@ const decideReal = (typeId, tf, snap) => {
 console.log(`A. 注册表条目（版本 ${R.POINT_TYPE_VERSION}）`);
 check('A1 旧类型「强势做市币」：id 不变、active:false、label 改名、判据与 policy 一字不动', () => {
     assert.ok(OLD, '旧类型缺失');
-    assert.strictEqual(R.POINT_TYPE_VERSION, 'PT162');
+    assert.strictEqual(R.POINT_TYPE_VERSION, 'PT163');
     assert.strictEqual(OLD.active, false);
     assert.strictEqual(OLD.label, OLD_LABEL);
     assert.strictEqual(OLD.condition, OLD_COND);
@@ -170,8 +170,8 @@ check('A4 注册表自校验过 FA 真键集；新判据引用的键全在 FA �
     R.assertPointTypesValid([...keys]);
     const used = [...new Set(NEW_COND.match(/[A-Za-z_][A-Za-z0-9_]*/g))].filter((k) => !['AND', 'OR', 'IS', 'NULL', 'NOT'].includes(k));
     for (const k of used) assert.ok(keys.has(k), `新判据引用的键 ${k} 不在 FA 键集`);
-    assert.deepStrictEqual(used.sort(), ['actTotalBnb', 'blockGapLe1Pct16', 'bundle2WalletExWashPct', 'currentVsLaunchPct', 'firstBlockBuySupplyPct',
-        'launchBundleClusterSharePct', 'minMaxBlockSpan', 'smartFamousBuyN', 'tokenAgeSec', 'tradedBlkCount', 'tradesPerSecSinceLaunch'].sort());
+    assert.deepStrictEqual(used.sort(), ['actTotalBnb', 'blockGapLe1Pct16', 'bundle2WalletBnbSharePct', 'currentVsLaunchPct', 'firstBlockBuySupplyPct',
+        'launchBundleClusterSharePct', 'minMaxBlockSpan', 'tokenAgeSec', 'tradedBlkCount', 'tradesPerSecSinceLaunch'].sort());
 });
 check('A5 ★★落地的就是最后一轮对拍的那一份：新判据与激活清单 ≡ scripts/tmp-t313-patch-registry.cjs 的变体 a2g80f20_sp110_b70_not10', () => {
     const src = read('scripts', 'tmp-t313-patch-registry.cjs');
@@ -181,7 +181,7 @@ check('A5 ★★落地的就是最后一轮对拍的那一份：新判据与激�
     const VARIANTS = new Function('return (' + src.slice(a + 'const VARIANTS = '.length, b).replace(/;\s*$/, '') + ')')();
     const v = VARIANTS.a2g80f20_sp110_b70_not10;
     assert.ok(v && typeof v === 'object', '变体缺失');
-    assert.strictEqual(NEW.condition, v.condition.replace('currentVsLaunchPct <= 600', 'currentVsLaunchPct <= 200').replace('bundle2WalletBnbSharePct >= 60', '(bundle2WalletExWashPct >= 60 OR smartFamousBuyN >= 2)'), '新判据 = 对拍变体 + PT155 curVs 上界收窄 600→200 + PT162 bundle 对倒豁免子句');
+    assert.strictEqual(NEW.condition, v.condition.replace('currentVsLaunchPct <= 600', 'currentVsLaunchPct <= 200'), '新判据 = 对拍变体 + PT155 curVs 上界收窄 600→200');
     assert.deepStrictEqual(NEW.policy.factorCheckArmActivate.slice(0, 2), v.activateArms, '激活清单前两条 ≠ 对拍变体（卖压偏重 / 臭名昭著钱包重仓）');
     assert.deepStrictEqual(NEW.policy.factorCheckArmActivate.slice(2, 4), ['mm_giant_buy_block', TENTH], '落库计划补齐的另两条臂 + PT161 插在巨大购买块之后的第十条臂');
     assert.deepStrictEqual(NEW.policy.factorCheckArmActivate.slice(4, 5), ['mm_big_buyer_dumping'], '落库计划第四条臂');
@@ -411,7 +411,7 @@ console.log('E. 阶梯行为');
 // 同时满足新旧两版判据的因子表（旧判据独有的键全给过线值）
 const BOTH = {
     tokenAgeSec: 12, actTotalBnb: 4, tradesPerSecSinceLaunch: 2, blockGapLe1Pct16: 90,
-    bundle2WalletBnbSharePct: 70, bundle2WalletExWashPct: 70, smartFamousBuyN: 0, launchBundleClusterSharePct: 20, currentVsLaunchPct: 200, minMaxBlockSpan: 12,
+    bundle2WalletBnbSharePct: 70, launchBundleClusterSharePct: 20, currentVsLaunchPct: 200, minMaxBlockSpan: 12,
     tradedBlkCount: 20, firstBlockBuySupplyPct: 10,
     bundleBlockDensityPct: 70, firstBlockBuyShare: 0.2, sinceLaunchTrades: 60,
     famousBuySharePct: 5, famousHoldSharePct: 3, famousLifetimeBuyN: 1, top1HolderSupplyPct: 5, top2HolderCircPct: 10,
@@ -422,10 +422,10 @@ check('E1 ★缺省：同时满足两版判据 → 归普通做市币（强势�
     const r = R.classifyPointType(BOTH);
     assert.strictEqual(r.type, NEW_ID);
     assert.deepStrictEqual(r.policy, NEW_POLICY);
-    assert.strictEqual(r.version, 'PT162');
+    assert.strictEqual(r.version, 'PT163');
     assert.strictEqual(r.label, NEW_LABEL);
-    assert.deepStrictEqual(Object.keys(r.snapshot).sort(), ['actTotalBnb', 'blockGapLe1Pct16', 'bundle2WalletExWashPct', 'currentVsLaunchPct', 'firstBlockBuySupplyPct',
-        'launchBundleClusterSharePct', 'minMaxBlockSpan', 'smartFamousBuyN', 'tokenAgeSec', 'tradedBlkCount', 'tradesPerSecSinceLaunch'].sort());
+    assert.deepStrictEqual(Object.keys(r.snapshot).sort(), ['actTotalBnb', 'blockGapLe1Pct16', 'bundle2WalletBnbSharePct', 'currentVsLaunchPct', 'firstBlockBuySupplyPct',
+        'launchBundleClusterSharePct', 'minMaxBlockSpan', 'tokenAgeSec', 'tradedBlkCount', 'tradesPerSecSinceLaunch'].sort());
 });
 check('E2 实验级重新启用强势做市币：同时满足两版 → 强势做市币先认领（排位在前）、带旧类型 policy', () => {
     const r = R.classifyPointType(BOTH, ON_OLD);
@@ -449,16 +449,15 @@ check('E5 实验级停用普通做市币：回落后续类型（与关闭前逐�
     const r = R.classifyPointType(BOTH, OFF_NEW);
     assert.ok(r.type !== NEW_ID && r.type !== OLD_ID);
     assert.deepStrictEqual(r.policy, {});
-    // 新判据十二子句（含 bundle 对倒豁免 OR 背书臂）逐条拆掉：缺省下都不再归普通做市币（没有哪条子句是摆设）
-    const broken = [{ tokenAgeSec: 2.9 }, { actTotalBnb: 2.49 }, { tradesPerSecSinceLaunch: 1.49 }, { blockGapLe1Pct16: 79.99 }, { bundle2WalletExWashPct: 59.99, smartFamousBuyN: 0 },
+    // 新判据十一子句逐条拆掉：缺省下都不再归普通做市币（没有哪条子句是摆设）
+    const broken = [{ tokenAgeSec: 2.9 }, { actTotalBnb: 2.49 }, { tradesPerSecSinceLaunch: 1.49 }, { blockGapLe1Pct16: 79.99 }, { bundle2WalletBnbSharePct: 59.99 },
         { firstBlockBuySupplyPct: 20 }, { launchBundleClusterSharePct: 40.01 }, { currentVsLaunchPct: 79.99 }, { currentVsLaunchPct: 200.01 },
         { tradedBlkCount: 7 }, { tradedBlkCount: 70.01 }, { minMaxBlockSpan: 7.99 }];
     for (const patch of broken) {
         const out = R.classifyPointType({ ...BOTH, ...patch });
         assert.notStrictEqual(out.type, NEW_ID, `子句未起作用：${JSON.stringify(patch)}`);
     }
-    for (const ok of [{ tokenAgeSec: 3 }, { actTotalBnb: 2.5 }, { tradesPerSecSinceLaunch: 1.5 }, { blockGapLe1Pct16: 80 }, { bundle2WalletExWashPct: 60, smartFamousBuyN: 0 },
-        { bundle2WalletExWashPct: 59.99, smartFamousBuyN: 2 }, { smartFamousBuyN: 2 },
+    for (const ok of [{ tokenAgeSec: 3 }, { actTotalBnb: 2.5 }, { tradesPerSecSinceLaunch: 1.5 }, { blockGapLe1Pct16: 80 }, { bundle2WalletBnbSharePct: 60 },
         { firstBlockBuySupplyPct: 19.99 }, { launchBundleClusterSharePct: 40 }, { currentVsLaunchPct: 80 }, { currentVsLaunchPct: 200 },
         { tradedBlkCount: 8 }, { tradedBlkCount: 70 }, { minMaxBlockSpan: 8 }]) {
         assert.strictEqual(R.classifyPointType({ ...BOTH, ...ok }).type, NEW_ID, `恰线应命中：${JSON.stringify(ok)}`);
