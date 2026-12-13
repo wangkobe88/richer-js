@@ -45,8 +45,6 @@ const NARRATIVE_CATEGORY_MAP = {
 const POINT_TYPE_SHORT = {
   famous_holder_cold_pit:   '黄金坑',
   strongbacker_solo_dance:  '独舞',
-  famous_conviction_pit:    '强认同坑',
-  famous_participation_pit: '参与坑',
   steady_trend_climb:       '持续趋势',
   // T268 疑似弱庄币类型立版时漏补短名（对锁单测存量失败，T272 顺手补齐）
   suspected_weak_zhuang:    '弱庄',
@@ -55,7 +53,6 @@ const POINT_TYPE_SHORT = {
   // T315 前期流动性充裕-涨后站稳-低位入场（2026-12-09 用户裁定「不去纠结流动性的来源」；active:false）
   early_liquidity_entry:    '流动性',
   even_liquidity_release: '均匀释放',
-  slow_develop_early:       '缓慢发育',
   // T313 做市识别两版并存（2026-12-10）：旧类型改名「强势做市币」（缺省不激活、留档）；新类型「普通做市币」
   //   （短名表规则=≤4 全角宽：这里去掉「币」字，注册表 label 里是全名）
   market_maker_rhythm_pit:  '强势做市',
@@ -63,13 +60,9 @@ const POINT_TYPE_SHORT = {
   // T244 活跃度三类型（2026-11-26；注册表每个类型都要有短名——本表与注册表对锁）
   // T287（2026-12-02）：activity_high 改名 high_activity_pullback_low「高活跃度票持续交易中的回调低点」——短名跟着换
   //   （旧 id 的历史信号行不在本表，按既有规则直接显示信号自带 label）
-  high_activity_pullback_low: '高活回调',
-  activity_mid:             '中活跃',
-  activity_burst:           '突发涌入',
   // T272 低活跃度类型（2026-12-01；原 normal 兜底里的低活跃面立成明确类型）
   unfired_low_activity:     '未火低活',
   // T279 再点火回补类型（2026-12-01；active:false 未激活——每个类型都要有短名，与注册表对锁）
-  stall_reignition_reentry: '再点火',
   // 纠正过错式买入两臂（2026-12-02；active:false 未激活——短名与注册表对锁）
   downtrend_recovery_reentry: '跌后回补',
   stall_recovery_reentry:     '断流回补',

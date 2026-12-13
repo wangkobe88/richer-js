@@ -7806,3 +7806,21 @@ N 块内价格有变动的买点只占 17.5%（1 块）~53.8%（10 块），变�
 *归因*：独拦 7 票 = 静态 MedianUp==0 的 7 个回合逐票吻合（Ktxx / nothing / NATIVE / Domi / 虾猫 / 开心果 / 小智），全部被 `mm_holder_stall` 拦（引擎 `factorCheck.reason` 实测），**零接盘**（加臂没有多买任何票）、**零误伤**（共同成交票盈亏逐位一致）。引擎实际 +0.1104 B 略低于静态口径 +0.145 B（静态是 steady+smart_money 子集、不计资金让渡与时序，方向一致）。
 
 *收口*：mm_holder_stall 从「做市币专属」泛化为「做市币 + 上涨趋势家族」通用臂，三窗全正落地。判据 holderTrendMedianUp==0 的语义=「持有人数中位数停涨」——比 HolderCountUp（只数人数）更本质（Ktxx 持有人翻倍但中位数不涨=散户涌入实质筹码未增的「假人气」，−31.8%）。数据少（7 回合）是覆盖上限（上涨趋势家族买点结构里 MedianUp==0 本就稀少），不是规律弱。
+
+**简化清理（2026-12-13，用户发起「实验引擎简化分析」后勾选全部删除；PT160 / FP82）**
+
+*背景*：用户问两件事——①哪些 point Type 保留意义已经比较小 ②当前激活的 point Type 里有没有因子门没被使用。只读结构分析后给出候选清单，用户勾选「3 条死臂 + 5 个无专属腿类型 + 2 个带专属腿类型」全部删除。
+
+*删除清单*：
+- **7 个点位类型**（`point-type-router.js` POINT_TYPES 20 → 13）：`famous_participation_pit`（P18）、`stall_reignition_reentry`（P21）、`slow_develop_early`、`high_activity_pullback_low`、`activity_mid`、`activity_burst`、`famous_conviction_pit`。
+- **3 条休眠因子门臂**（`factor-pre-buy-check.js`，均「算了不拦」无激活源）：`recent_buy_surge`（FP72，激活源 even_liquidity_release 已 active:false）、`steady_big_order`（FP78）、`steady_low_density`（FP79，后两者 PT152 经 w3 样本外验证回退置空）。
+- **5 个孤儿常量**：`PULLBACK_IN_FALL_LEG`、`UPTREND_CONTEXT_LINES/CONDITION`、`CONTINUOUS_TRADE_MAX_AGE_SEC`、`BURST_CONDITION`；`ACTIVITY_LINES` 缩减为 `{midBnb, midTraders}`。
+- **2 条策略包买腿** P18/P21（买腿 25 → 23）。
+
+*保留*：`market_maker_rhythm_pit`（卖侧 `market-maker-types.js` 依赖 + 用户「不要删除」）、T315 两试验臂（early_liquidity_entry/even_liquidity_release）。
+
+*版本/计数*：`FACTOR_PREBUY_VERSION` FP81 → FP82；`POINT_TYPE_VERSION` PT159 → **PT160**（PT159 被并行会话 T313 续三十五占用）；GATE_ARM_CODES 68 → 65；ACTIVATION_ONLY_ARM_CODES 26 → 23；因子门行数整体 -3。
+
+*FA 键*：未删（famous_conviction_pit 的 `famousLifetimeBuyBnb` 等、slow_develop_early 的 `bundledAvgTradeBnb300` 等现成孤儿键，只被删掉臂/类型消费，留待后续单独清理）。
+
+*测试同步*：删 6 个死测试文件（3 臂 + famous_conviction_pit + famous_departure_pit + reentry_leg），其余受影响测试改版本/计数/链序/类型引用；既有失败（源码锁漂移等）与本案无关、未动。

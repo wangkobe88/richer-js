@@ -268,7 +268,7 @@ console.log('J. applyPackReference（策略包引用转换）');
     const a = applyPointTypes(cfg, ' normal , steady_trend_climb,steady_trend_climb ', changes);
     ok('L3 多类型+空白+重复 id → normal/steady_trend_climb 激活，其余显式 false（含注册表 active:true 者）',
       a.normal === true && a.steady_trend_climb === true && a.famous_holder_cold_pit === false
-      && a.market_maker_rhythm_pit === false && a.slow_develop_early === false);
+      && a.market_maker_rhythm_pit === false && a.even_liquidity_release === false);
   }
   {
     const cfg = { pointTypes: { active: { normal: true } } }; const changes = [];

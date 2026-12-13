@@ -217,13 +217,13 @@ console.log('I. pointType 腿↔类型绑定（T242 实验级点位类型激活�
   const { validatePack } = require('../src/web/services/StrategyLibraryService');
   const { POINT_TYPES } = require('../src/market-analysis/point-type-router');
   const ids = POINT_TYPES.map((t) => t.id);
-  check('前置：注册表含五大专属类型 + normal', ['famous_holder_cold_pit', 'strongbacker_solo_dance', 'famous_participation_pit',
+  check('前置：注册表含专属类型 + normal', ['famous_holder_cold_pit', 'strongbacker_solo_dance', 'market_maker_regular_pit',
     'steady_trend_climb', 'market_maker_rhythm_pit', 'normal'].every((id) => ids.includes(id)), true);
   check('买腿携带合法绑定通过', validateLegs('buy', [
     { condition: 'tradeCount >= 8', pointType: 'steady_trend_climb' },
   ]).valid, true);
-  check('绑定可为注册表未激活类型（slow_develop_early：入库不拦，激活归实验层）', validateLegs('buy', [
-    { condition: 'tradeCount >= 8', pointType: 'slow_develop_early' },
+  check('绑定可为注册表未激活类型（even_liquidity_release：入库不拦，激活归实验层）', validateLegs('buy', [
+    { condition: 'tradeCount >= 8', pointType: 'even_liquidity_release' },
   ]).valid, true);
   check('绑定 normal 拒（兜底类型无专属腿语义）', validateLegs('buy', [
     { condition: 'tradeCount >= 8', pointType: 'normal' },

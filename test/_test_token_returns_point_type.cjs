@@ -215,8 +215,6 @@ async function testPage() {
     ['sNormal', { type: 'normal', label: '普通点位', policy: {}, version: 'PT47', snapshot: {} }],
     ['sNew', { type: 'brand_new_type', label: '全新类型', version: 'PT99' }],
     ['sLong', { type: 'unregistered_long', label: '做市节奏盘-每块有交易-机械阶梯拉盘-中途深砸次低价坑-闪电毕业暴拉币', version: 'PT99' }],
-    ['sPart', { type: 'famous_participation_pit', label: 'Famous参与-坑位-反弹确认-二波潜力币', version: 'PT47' }],
-    ['sConv', { type: 'famous_conviction_pit', label: 'Famous/聪明钱高位重参与-深回撤低位坑-反弹确认-二波潜力币', version: 'PT47' }],
     ['sEvil', { type: 'x"<>&', label: '<b>标签</b>', version: 'PT1' }],
     ['sNoLabel', { type: 't' }],
     ['sNoVer', { type: 'strongbacker_solo_dance', label: '一个钱包的独舞' }],
@@ -263,9 +261,6 @@ async function testPage() {
   ok(fNew.html.includes('whitespace-nowrap'), 'B2 未收录类型的短 label（全角宽 ≤4）单行', fNew.html);
   const fLong = page._pointTypeFragment('sLong');
   ok(fLong.html.includes('做市节奏盘-每块有交易') && fLong.html.includes('max-w-[7.5rem] whitespace-normal') && !fLong.html.includes('whitespace-nowrap'), 'B2 未收录类型的长 label 限宽折行（列宽不被长 label 撑开）', fLong.html);
-  const fPart = page._pointTypeFragment('sPart');
-  ok(fPart.html.includes('>参与坑<') && fPart.html.includes('whitespace-nowrap'), 'B2 famous_participation_pit 短名「参与坑」单行', fPart.html);
-  ok(page._pointTypeFragment('sConv').html.includes('>强认同坑<'), 'B2 famous_conviction_pit 短名「强认同坑」');
 
   // 短名表形状锁：本表容器宽度恒定（max-w-7xl），加列空间只能从相邻列挤——短名全部
   // ≤4 全角宽且不含拉丁字母（带英文前缀实测把列撑到 117px 并挤竖排相邻表头）；注册表

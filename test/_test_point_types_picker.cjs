@@ -49,12 +49,12 @@ const BOUND = P.boundLegsByType(PACK_DEFINITION);
 
 function testA() {
   console.log('A. 纯函数核');
-  check('A1 专属腿绑定：主包 P16~P26 各绑其类型（T279 起含再点火回补腿 P21，纠正过错式买入两臂 P22/P23，T315 前期流动性充裕 P24，T315 续七 流动性均匀释放 P25，T313 普通做市币 P26），ladder 十四腿不出现', BOUND,
-    { famous_holder_cold_pit: ['P16'], strongbacker_solo_dance: ['P17'], famous_participation_pit: ['P18'], steady_trend_climb: ['P19'], market_maker_rhythm_pit: ['P20'], stall_reignition_reentry: ['P21'], downtrend_recovery_reentry: ['P22'], stall_recovery_reentry: ['P23'], early_liquidity_entry: ['P24'], even_liquidity_release: ['P25'], market_maker_regular_pit: ['P26'] });
+  check('A1 专属腿绑定：主包 P16~P26 各绑其类型（纠正过错式买入两臂 P22/P23，T315 前期流动性充裕 P24，T315 续七 流动性均匀释放 P25，T313 普通做市币 P26；P18/P21 已于简化清理删除），ladder 十四腿不出现', BOUND,
+    { famous_holder_cold_pit: ['P16'], strongbacker_solo_dance: ['P17'], steady_trend_climb: ['P19'], market_maker_rhythm_pit: ['P20'], downtrend_recovery_reentry: ['P22'], stall_recovery_reentry: ['P23'], early_liquidity_entry: ['P24'], even_liquidity_release: ['P25'], market_maker_regular_pit: ['P26'] });
   check('A1 无绑定 / 空定义 / 非数组 → {}', [P.boundLegsByType({ buyLegs: [{ priority: 1 }] }), P.boundLegsByType({}), P.boundLegsByType(null), P.boundLegsByType({ buyLegs: 'x' })], [{}, {}, {}, {}]);
   check('A2 初值=注册表缺省（normal 恒 true）', P.initialChecks(TYPES, null), defaults);
-  const ov = { ...defaults, steady_trend_climb: false, slow_develop_early: true };
-  check('A3 复制携带覆盖优先（关持续趋势 + 开 slow_develop_early）', P.initialChecks(TYPES, ov), { ...defaults, steady_trend_climb: false, slow_develop_early: true });
+  const ov = { ...defaults, steady_trend_climb: false, even_liquidity_release: true };
+  check('A3 复制携带覆盖优先（关持续趋势 + 开 even_liquidity_release）', P.initialChecks(TYPES, ov), { ...defaults, steady_trend_climb: false, even_liquidity_release: true });
   check('A4 覆盖表里的陈旧键 / 非布尔值 / 停用 normal 一概不采（normal 恒 true）',
     P.initialChecks(TYPES, { normal: false, no_such_type: true, steady_trend_climb: 'yes', famous_holder_cold_pit: false }),
     { ...defaults, famous_holder_cold_pit: false });
@@ -63,15 +63,15 @@ function testA() {
   // 另有 null 守卫——此处锁纯函数自身的字面语义，不替调用方兜底）
   check('A5 汇总：空表 / null 勾选表 = 全未勾（只有 normal）→ 写段而非回落缺省', [P.collectConfig(TYPES, {}), P.collectConfig(TYPES, null)], [{ active: onlyOn() }, { active: onlyOn() }]);
   check('A6 汇总：只激活 normal → 全注册表布尔表（仅 normal true）', P.collectConfig(TYPES, onlyOn()), { active: onlyOn() });
-  check('A7 汇总：开一个注册表未激活类型 → 写段（偏离缺省）', P.collectConfig(TYPES, { ...defaults, slow_develop_early: true }), { active: { ...defaults, slow_develop_early: true } });
+  check('A7 汇总：开一个注册表未激活类型 → 写段（偏离缺省）', P.collectConfig(TYPES, { ...defaults, even_liquidity_release: true }), { active: { ...defaults, even_liquidity_release: true } });
   check('A7 汇总：停一个注册表激活类型 → 写段', P.collectConfig(TYPES, { ...defaults, steady_trend_climb: false }), { active: { ...defaults, steady_trend_climb: false } });
   const rows = P.rows(TYPES, BOUND, { ...defaults, steady_trend_climb: false });
   check('A8 行模型：注册表顺序 / normal 标记 / 专属腿挂到对应类型 / 未勾如实 / 未激活缺省如实',
     [rows.map((r) => r.id), rows.filter((r) => r.isNormal).map((r) => r.id), rows.filter((r) => r.legs.length).map((r) => [r.id, r.legs]), rows.find((r) => r.id === 'steady_trend_climb').checked, rows.filter((r) => !r.registryActive).map((r) => r.id)],
-    [IDS, ['normal'], [['downtrend_recovery_reentry', ['P22']], ['stall_recovery_reentry', ['P23']], ['stall_reignition_reentry', ['P21']], ['famous_holder_cold_pit', ['P16']], ['strongbacker_solo_dance', ['P17']], ['famous_participation_pit', ['P18']], ['steady_trend_climb', ['P19']], ['market_maker_rhythm_pit', ['P20']], ['market_maker_regular_pit', ['P26']], ['even_liquidity_release', ['P25']], ['early_liquidity_entry', ['P24']]], false, ['stall_reignition_reentry', 'famous_conviction_pit', 'famous_participation_pit', 'slow_develop_early', 'market_maker_rhythm_pit', 'high_activity_pullback_low', 'activity_mid', 'activity_burst', 'even_liquidity_release', 'early_liquidity_entry']]); // T313 PT144：旧做市类型改名「强势做市币」缺省不激活、新类型「普通做市币」缺省激活（绑 P26） // T313 续十三 续二：+famous_conviction_pit（PT143 类型关闭；注册表排独舞之后、参与坑之前） // T315 续七：+子类型 even_liquidity_release（注册表排 unfired 之后、early_liquidity_entry 之前） // T313 续二十九：+high_activity_pullback_low（PT153 类型关闭）；★存量修正（T315 同步时发现本条在之前 HEAD 即失败）：P22/P23 自 T296 续四起已激活、downtrend/stall_recovery 不在未激活清单；T315 +early_liquidity_entry
-  check('A9 摘要：缺省态（slow_develop_early + 中活跃度/burst〔T275〕+ 再点火回补未激活 + T315 前期流动性充裕未激活 + T315 续七 子类型未激活 + ★信念坑〔PT143 关闭〕+ ★旧做市「强势做市币」〔PT144 改名 + 不激活〕+ ★高活跃度回调〔PT153 关闭〕；★普通做市币〔PT144〕缺省激活；回补腿 P21 与 P18/P20/P24/P25 随类型停用，P22/P23/P26 组装）', P.summary(TYPES, BOUND, defaults), { activeN: 10, inactiveN: 10, disabledLegs: ['P18', 'P20', 'P21', 'P24', 'P25'] }); // ★存量修正：旧期望（7/7、P22/P23 停用）在 T315 之前的 HEAD 上即失败
-  check('A10 摘要：只激活 normal → 专属腿 P16~P26 全停', P.summary(TYPES, BOUND, onlyOn()), { activeN: 1, inactiveN: IDS.length - 1, disabledLegs: ['P16', 'P17', 'P18', 'P19', 'P20', 'P21', 'P22', 'P23', 'P24', 'P25', 'P26'] });
-  check('A11 摘要：无专属腿的类型停用不进停用腿清单（famous_conviction_pit——PT143 起缺省关闭、没有专属腿，关它一条腿都不停；PT144 起缺省态停用腿 = P18〔participation〕/ P20〔旧做市「强势做市币」改名后不激活〕/ P21〔再点火〕/ P24 / P25〔T315 两类型〕）', P.summary(TYPES, BOUND, { ...defaults, famous_conviction_pit: false }).disabledLegs, ['P18', 'P20', 'P21', 'P24', 'P25']); // ★存量修正：旧期望含 P22/P23 在 T315 之前的 HEAD 上即失败
+    [IDS, ['normal'], [['downtrend_recovery_reentry', ['P22']], ['stall_recovery_reentry', ['P23']], ['famous_holder_cold_pit', ['P16']], ['strongbacker_solo_dance', ['P17']], ['steady_trend_climb', ['P19']], ['market_maker_rhythm_pit', ['P20']], ['market_maker_regular_pit', ['P26']], ['even_liquidity_release', ['P25']], ['early_liquidity_entry', ['P24']]], false, ['market_maker_rhythm_pit', 'even_liquidity_release', 'early_liquidity_entry']]);
+  check('A9 摘要：缺省态（★旧做市「强势做市币」〔PT144 改名 + 不激活〕+ T315 前期流动性充裕未激活 + T315 续七 子类型未激活；★普通做市币〔PT144〕缺省激活；P20/P24/P25 随类型停用，P22/P23/P26 组装）', P.summary(TYPES, BOUND, defaults), { activeN: 10, inactiveN: 3, disabledLegs: ['P20', 'P24', 'P25'] });
+  check('A10 摘要：只激活 normal → 专属腿 P16~P26 全停', P.summary(TYPES, BOUND, onlyOn()), { activeN: 1, inactiveN: IDS.length - 1, disabledLegs: ['P16', 'P17', 'P19', 'P20', 'P22', 'P23', 'P24', 'P25', 'P26'] });
+  check('A11 摘要：无专属腿的类型停用不进停用腿清单（缺省态停用腿 = P20〔旧做市「强势做市币」改名后不激活〕/ P24 / P25〔T315 两类型〕）', P.summary(TYPES, BOUND, defaults).disabledLegs, ['P20', 'P24', 'P25']);
 }
 
 function testB() {

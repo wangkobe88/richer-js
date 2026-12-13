@@ -188,16 +188,13 @@ const FACTOR_GATE_CATEGORY_BY_ID = {
   fam_holding: 'famous', fam_harvest: 'famous', fam_harvest_final: 'famous', fam_burst_wave: 'famous',
   fam_low_exit: 'famous', fam_early_flip: 'famous', fam_dom_fall: 'famous',
   mm_notorious_holder: 'famous',
-  recent_buy_surge: 'liquidity',
   mm_giant_buy_block: 'organized',
   mm_big_buyer_dumping: 'dumping',
   mm_pure_pair_share: 'organized',
   mm_fast_block_pull: 'entry',
   mm_pulse_leg: 'entry',
   // T313 续二十一 续 持续上涨家族·大单买入（显式激活臂，仅持续上涨 / 聪明钱持续上涨 / 弱庄激活；买点前 5 分钟买入额 ÷ 捆绑有效实体数 ≥0.168 B）
-  steady_big_order: 'participation',
   // T313 续二十五 持续上涨·参与密度低（显式激活臂，仅持续上涨激活；买点前 10 秒每 1 B 成交额的独立钱包数 ≤6.74）
-  steady_low_density: 'participation',
   // T313 续二十七 做市买点帧门·短时突拉后流动性消减（显式激活臂，仅普通做市币激活；单块买额 ≥1.41 B ∧ 峰后流动性比 <15%）
   mm_burst_then_dry: 'entry',
   // T313 续三十三 做市买点帧门·持有人增长停滞（显式激活臂，仅普通做市币激活；holderTrendMedianUp==0）

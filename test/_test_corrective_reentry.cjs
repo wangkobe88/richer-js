@@ -188,7 +188,7 @@ console.log('D. 注册表两类型逐字锁');
             assert.strictEqual(R.POINT_TYPES[0].id, DOWN);
             assert.strictEqual(R.POINT_TYPES[1].id, STALL);
             // 版本锁随注册表 bump 同步（2026-12-04：PT125→PT133，PT126~PT133=做市买入规则逐刀）
-            assert.strictEqual(R.POINT_TYPE_VERSION, 'PT159');
+            assert.strictEqual(R.POINT_TYPE_VERSION, 'PT160');
         });
     check('D2 判据 / policy 逐字',
         () => {
@@ -246,8 +246,8 @@ console.log('E. 主包 P22/P23 腿形状锁');
         () => {
             assert.strictEqual(validatePack(PACK_DEFINITION).valid, true);
             const bind = R.assertLegPointTypeBindings(legs, true);
-            assert.deepStrictEqual(bind.filter((b) => b.priority === 22), [{ index: 20, priority: 22, pointType: DOWN }]);
-            assert.deepStrictEqual(bind.filter((b) => b.priority === 23), [{ index: 21, priority: 23, pointType: STALL }]);
+            assert.deepStrictEqual(bind.filter((b) => b.priority === 22), [{ index: 18, priority: 22, pointType: DOWN }]);
+            assert.deepStrictEqual(bind.filter((b) => b.priority === 23), [{ index: 19, priority: 23, pointType: STALL }]);
         });
 }
 
@@ -260,9 +260,9 @@ console.log('F. ★FA preFilter 区间并集不变');
     const rangesOf = (ls) => ls.map((l) => CE.extractBuyRangeFromCondition(l.condition)).filter(Boolean);
     const inAny = (rs, ageMin) => rs.some((r) => !(ageMin < (r.minAgeMinutes ?? -Infinity)) && !(ageMin > (r.maxAgeMinutes ?? Infinity)));
     const countDiff = (ra, rb) => { let d = 0; for (let x = -600; x <= 3000; x += 0.01) if (inAny(ra, x) !== inAny(rb, x)) d++; return d; };
-    check('F1 三条回补腿（P21/P22/P23）的 age 区间都=下界 0.25 分钟、无上界（下界 15s；T310 起小盘子豁免臂让上界变 ∞）',
+    check('F1 两条回补腿（P22/P23）的 age 区间都=下界 0.25 分钟、无上界（下界 15s；T310 起小盘子豁免臂让上界变 ∞）',
         () => {
-            assert.strictEqual(reentry.length, 3);
+            assert.strictEqual(reentry.length, 2);
             for (const l of reentry) assert.deepStrictEqual(CE.extractBuyRangeFromCondition(l.condition), { minAgeMinutes: 0.25 });
         });
     check('F2 含回补腿与只首买腿的并集逐点相同（回补 age 区间在首买并集内）',

@@ -135,7 +135,7 @@ const decideReal = (typeId, tf, snap) => {
 console.log(`A. 注册表条目（版本 ${R.POINT_TYPE_VERSION}）`);
 check('A1 旧类型「强势做市币」：id 不变、active:false、label 改名、判据与 policy 一字不动', () => {
     assert.ok(OLD, '旧类型缺失');
-    assert.strictEqual(R.POINT_TYPE_VERSION, 'PT159');
+    assert.strictEqual(R.POINT_TYPE_VERSION, 'PT160');
     assert.strictEqual(OLD.active, false);
     assert.strictEqual(OLD.label, OLD_LABEL);
     assert.strictEqual(OLD.condition, OLD_COND);
@@ -149,17 +149,17 @@ check('A2 新类型「普通做市币」：id / active:true / label / 判据 / p
     assert.strictEqual(NEW.condition, NEW_COND);
     assert.deepStrictEqual(NEW.policy, NEW_POLICY);
 });
-check('A3 ★排位：新类型紧随旧类型之后（slow_develop_early → 旧做市 → 新做市 → 高活跃度回调）；缺省有效阶梯里新类型的位置 = 旧类型原来的位置；normal 仍末位', () => {
+check('A3 ★排位：新类型紧随旧类型之后（持续上涨 → 旧做市 → 新做市 → 未火低活）；缺省有效阶梯里新类型的位置 = 旧类型原来的位置；normal 仍末位', () => {
     const ids = R.POINT_TYPES.map((t) => t.id);
     assert.strictEqual(ids.indexOf(NEW_ID), ids.indexOf(OLD_ID) + 1, '新类型须紧跟旧类型');
-    assert.strictEqual(ids[ids.indexOf(OLD_ID) - 1], 'slow_develop_early');
-    assert.strictEqual(ids[ids.indexOf(NEW_ID) + 1], 'high_activity_pullback_low');
+    assert.strictEqual(ids[ids.indexOf(OLD_ID) - 1], 'steady_trend_climb');
+    assert.strictEqual(ids[ids.indexOf(NEW_ID) + 1], 'unfired_low_activity');
     const eff = R.POINT_TYPES.filter((t) => t.active !== false).map((t) => t.id);
     assert.ok(!eff.includes(OLD_ID), '缺省有效阶梯里没有旧做市类型');
     assert.deepStrictEqual(eff.slice(eff.indexOf(NEW_ID) - 1, eff.indexOf(NEW_ID) + 2), ['steady_trend_climb', NEW_ID, 'unfired_low_activity'],
-        '缺省下新做市类型前一位=持续上涨、后一位=未火低活（PT153 高活跃度回调关闭后跳过）');
+        '缺省下新做市类型前一位=持续上涨、后一位=未火低活');
     assert.strictEqual(ids[ids.length - 1], 'normal');
-    assert.strictEqual(R.POINT_TYPES.length, 20);
+    assert.strictEqual(R.POINT_TYPES.length, 13);
 });
 check('A4 注册表自校验过 FA 真键集；新判据引用的键全在 FA 键集', () => {
     const fa = new FourMemeFactorAggregator({}, { info() {}, warn() {}, error() {} });
@@ -193,7 +193,7 @@ const L26 = byPrio(26);
 const L20 = byPrio(20);
 check('B1 ★新腿 P26：追加在买腿数组末位、绑定新类型、condition ≡ 注册表新判据、首买腿 / 不限次 / 4 卡、signalGate 同 P20', () => {
     assert.ok(L26, '缺 P26');
-    assert.strictEqual(PACK.buyLegs.length, 25);
+    assert.strictEqual(PACK.buyLegs.length, 23);
     assert.strictEqual(PACK.buyLegs[PACK.buyLegs.length - 1], L26, '新腿须在数组末位（既有腿位置 id 不漂移）');
     assert.strictEqual(L26.action, 'buy');
     assert.strictEqual(L26.pointType, NEW_ID);
@@ -213,7 +213,7 @@ check('B3 主包校验通过；腿↔类型绑定清单含 P20↔旧类型与 P2
     assert.strictEqual(validatePack(PACK).valid, true);
     const bind = R.assertLegPointTypeBindings(PACK.buyLegs, true);
     assert.ok(bind.some((b) => b.priority === 20 && b.pointType === OLD_ID));
-    assert.ok(bind.some((b) => b.priority === 26 && b.pointType === NEW_ID && b.index === 24));
+    assert.ok(bind.some((b) => b.priority === 26 && b.pointType === NEW_ID && b.index === 22));
     assert.deepStrictEqual(bind.filter((b) => MM.isMarketMakerBuyType(b.pointType)).map((b) => b.priority), [20, 26]);
 });
 check('B4 ★preFilter 票龄区间（红线 14）：新腿与旧腿同为下界 3 秒、无上界——旧腿随类型停用后并集下界不抬回 15 秒', () => {
@@ -417,7 +417,7 @@ check('E1 ★缺省：同时满足两版判据 → 归普通做市币（强势�
     const r = R.classifyPointType(BOTH);
     assert.strictEqual(r.type, NEW_ID);
     assert.deepStrictEqual(r.policy, NEW_POLICY);
-    assert.strictEqual(r.version, 'PT159');
+    assert.strictEqual(r.version, 'PT160');
     assert.strictEqual(r.label, NEW_LABEL);
     assert.deepStrictEqual(Object.keys(r.snapshot).sort(), ['actTotalBnb', 'blockGapLe1Pct16', 'bundle2WalletBnbSharePct', 'currentVsLaunchPct', 'firstBlockBuySupplyPct',
         'launchBundleClusterSharePct', 'minMaxBlockSpan', 'tokenAgeSec', 'tradedBlkCount', 'tradesPerSecSinceLaunch'].sort());
