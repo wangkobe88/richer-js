@@ -200,6 +200,8 @@ const FACTOR_GATE_CATEGORY_BY_ID = {
   steady_low_density: 'participation',
   // T313 续二十七 做市买点帧门·短时突拉后流动性消减（显式激活臂，仅普通做市币激活；单块买额 ≥1.41 B ∧ 峰后流动性比 <15%）
   mm_burst_then_dry: 'entry',
+  // T313 续三十三 做市买点帧门·持有人增长停滞（显式激活臂，仅普通做市币激活；holderTrendMedianUp==0）
+  mm_holder_stall: 'participation',
   stall_restart: 'pathway',
   // TPA 持仓因子门行（独立门段 FP 之后：钱包画像版「像样的买家和主力」；2026-11-29）
   tpa_position: 'participation',

@@ -93,7 +93,7 @@ console.log('A. 纯函数真值表 + 版本与注册');
 check('A1 常量 1.41 B / 15%；因子门版本 FP80；注册表版本 PT152（PT151=本臂落地版）', () => {
     assert.strictEqual(FP.MM_BURST_THEN_DRY_MIN_BLOCK_BUY_BNB, LINE_A);
     assert.strictEqual(FP.MM_BURST_THEN_DRY_MAX_POST_PEAK_LIQ_PCT, LINE_B);
-    assert.strictEqual(FP.FACTOR_PREBUY_VERSION, 'FP80'); assert.strictEqual(PTR.POINT_TYPE_VERSION, 'PT157');
+    assert.strictEqual(FP.FACTOR_PREBUY_VERSION, 'FP81'); assert.strictEqual(PTR.POINT_TYPE_VERSION, 'PT158');
 });
 check('A2 真值表：LOOP（2.4084 / 3.45）命中；恰线 1.41 ∧ 14.99 命中；1.4099 不命中；峰后 15（恰线）不命中；15.01 不命中', () => {
     assert.deepStrictEqual(arm(LOOP_FRAME), { hit: true, [KEY_A]: 2.4084, [KEY_B]: 3.45 });
@@ -123,12 +123,12 @@ check('A5 有证据零值：单块买额 0（尚无买入）/ 峰后 0 → 读�
     assert.deepStrictEqual(arm({ [KEY_A]: 0, [KEY_B]: 0 }), { hit: false, [KEY_A]: 0, [KEY_B]: 0 });
     assert.strictEqual(arm({ [KEY_A]: 0.9971, [KEY_B]: 0 }).hit, false);
 });
-check('A6 注册：显式激活臂集含本臂且末位（其后无臂）；门码 [本臂]、门码总数 67；类别=点位形态', () => {
+check('A6 注册：显式激活臂集含本臂（其后还有 mm_holder_stall）；门码 [本臂]、门码总数 68；类别=点位形态', () => {
     assert.ok(FP.ACTIVATION_ONLY_ARM_CODES.has(ARM));
-    assert.deepStrictEqual([...FP.ACTIVATION_ONLY_ARM_CODES].slice(-3), ['steady_big_order', 'steady_low_density', ARM]);
+    assert.deepStrictEqual([...FP.ACTIVATION_ONLY_ARM_CODES].slice(-3), ['steady_low_density', ARM, 'mm_holder_stall']);
     assert.deepStrictEqual(FP.GATE_ARM_CODES[ARM], [ARM]);
-    assert.strictEqual(Object.keys(FP.GATE_ARM_CODES).length, 67);
-    assert.deepStrictEqual(Object.keys(FP.GATE_ARM_CODES).slice(-3), ['steady_big_order', 'steady_low_density', ARM]);
+    assert.strictEqual(Object.keys(FP.GATE_ARM_CODES).length, 68);
+    assert.deepStrictEqual(Object.keys(FP.GATE_ARM_CODES).slice(-3), ['steady_low_density', ARM, 'mm_holder_stall']);
     assert.strictEqual(FP.factorGateCategory(ARM), 'entry'); assert.strictEqual(FP.FACTOR_GATE_CATEGORY_BY_ID[ARM], 'entry');
 });
 
@@ -220,23 +220,24 @@ check('C1 ★除普通做市币外没有任何类型激活本臂（逐类型）�
     assert.strictEqual((rsrc.match(/'mm_burst_then_dry'/g) || []).length, 1);
     assert.ok(!rsrc.includes('...MM_BURST') && !/STEADY_ONLY_ARM_ACTIVATE = \[[^\]]*mm_burst_then_dry/.test(rsrc), '本臂不是「仅持续上涨」的臂');
 });
-check('C2 ★普通做市币清单八条 = 七条做市门臂 + 本臂末位；无重复；做市旧类型（强势做市币）不带', () => {
-    assert.deepStrictEqual(MM_POLICY(), [...MM7, ARM]);
-    assert.strictEqual(new Set(MM_POLICY()).size, 8);
+check('C2 ★普通做市币清单九条 = 八条做市门臂 + 本臂 + mm_holder_stall 末位；无重复；做市旧类型（强势做市币）不带', () => {
+    assert.deepStrictEqual(MM_POLICY(), [...MM7, ARM, 'mm_holder_stall']);
+    assert.strictEqual(new Set(MM_POLICY()).size, 9);
     assert.ok(!(pol('market_maker_rhythm_pit').factorCheckArmActivate || []).includes(ARM));
 });
-check('C3 门层激活解析：skip + 八条（fpActiveArms ≡ 清单）；显式激活臂集末位=本臂', () => {
+check('C3 门层激活解析：skip + 九条（fpActiveArms ≡ 清单）；本臂倒数第二位、末位=mm_holder_stall', () => {
     const a = GL.resolveGateActivation(pol(MM_ID));
     assert.strictEqual(a.fp, 'skip');
     assert.deepStrictEqual(a.fpActiveArms, MM_POLICY());
-    assert.strictEqual(a.fpActiveArms[a.fpActiveArms.length - 1], ARM);
-    assert.strictEqual([...FP.ACTIVATION_ONLY_ARM_CODES][FP.ACTIVATION_ONLY_ARM_CODES.size - 1], ARM);
+    assert.strictEqual(a.fpActiveArms[a.fpActiveArms.length - 2], ARM);
+    assert.strictEqual(a.fpActiveArms[a.fpActiveArms.length - 1], 'mm_holder_stall');
+    assert.strictEqual([...FP.ACTIVATION_ONLY_ARM_CODES][FP.ACTIVATION_ONLY_ARM_CODES.size - 1], 'mm_holder_stall');
 });
 check('C4 注册表源码形状：版本 PT152、版本注记仍保留 PT151 本臂与用户原话', () => {
     const r = fs.readFileSync(path.join(ROOT, 'src', 'market-analysis', 'point-type-router.js'), 'utf8');
-    assert.ok(/const POINT_TYPE_VERSION = 'PT157';/.test(r) && /PT151=T313 续二十七 普通做市币类型的因子门激活清单追加一条臂 mm_burst_then_dry/.test(r));
+    assert.ok(/const POINT_TYPE_VERSION = 'PT158';/.test(r) && /PT151=T313 续二十七 普通做市币类型的因子门激活清单追加一条臂 mm_burst_then_dry/.test(r));
     assert.ok(r.includes('A/B 同时满足我认为就是一个短时间上涨后流动性消减'), '版本注记含用户原话');
-    assert.ok(r.includes("'mm_pulse_leg', 'mm_burst_then_dry'],"), '清单末位');
+    assert.ok(r.includes("'mm_pulse_leg', 'mm_burst_then_dry', 'mm_holder_stall'],"), '清单末位');
 });
 check('C5 持续上涨家族三份清单不受本臂影响（PT152 回退大单/低密度后三份清单恢复逐字相同 15 条、末位 dev_unwound）；unfired 叠加式清单不含本臂', () => {
     const arms = (id) => pol(id).factorCheckArmActivate;
@@ -259,10 +260,10 @@ const r1 = FP.evaluateFactorPreBuy(cleanSnapshot(), { armAllow: [ARM], trendFact
 check('D2 allow 激活：拒 reason=mm_burst_then_dry、门行三元组全真', () => assert.deepStrictEqual([r1.pass, r1.reason, r1.arms, ...triple(r1)], [false, ARM, [ARM], true, true, true]));
 const r2 = FP.evaluateFactorPreBuy(cleanSnapshot(), { armClass: 'cheat', trendFactors: LOOP_FRAME });
 check('D3 cheatOnly 不激活（显式激活臂不进常规臂链）', () => assert.deepStrictEqual([...triple(r2), r2.pass], [true, false, false, true]));
-check('D4 ★门行末位=本臂（mm_pulse_leg / steady_big_order / steady_low_density 之后）；链序：做市其余七条臂都排在前面——同命中时领拒因=更前的臂，本臂仍计入拦截集', () => {
+check('D4 ★门行末位=mm_holder_stall（本臂其后）；链序：做市其余七条臂都排在前面——同命中时领拒因=更前的臂，本臂仍计入拦截集', () => {
     const ids = r1.gates.map((g) => g.id);
-    assert.deepStrictEqual(ids.slice(-5), ['mm_fast_block_pull', 'mm_pulse_leg', 'steady_big_order', 'steady_low_density', ARM]);
-    assert.strictEqual(r1.gates.length, 78, `门行数 ${r1.gates.length}`);
+    assert.deepStrictEqual(ids.slice(-5), ['mm_pulse_leg', 'steady_big_order', 'steady_low_density', ARM, 'mm_holder_stall']);
+    assert.strictEqual(r1.gates.length, 79, `门行数 ${r1.gates.length}`);
     const both = FP.evaluateFactorPreBuy(cleanSnapshot(), { armAllow: MM_POLICY(), trendFactors: { ...LOOP_FRAME, tradedBlkChg10Pct: 80, riseConcentrationPct: 100, bundle2WalletBnbSharePct: 95, maxBlockBuyBnb: 4 } });
     assert.strictEqual(both.reason, 'mm_giant_buy_block', '领拒因=链序在前的巨大购买块臂（同一个键、线 3）');
     assert.deepStrictEqual([...triple(both), both.arms.includes(ARM)], [true, true, true, true]);
@@ -399,12 +400,12 @@ console.log('F. 接线源码锁');
     const fp = read('src', 'market-analysis', 'factor-pre-buy-check.js');
     check('F1 因子门：臂读 fire 因子表 / onlyHits / buildFactorGates / 门行 / 类别 / 门码 / 显式激活臂集末位 / 导出 / 版本注记含用户原话', () => {
         assert.ok(fp.includes('const mmBurstThenDry = armMmBurstThenDry(opts.trendFactors || null);'));
-        assert.ok(fp.includes('...steadyBigOrderCode, ...steadyLowDensityCode, ...mmBurstThenDryCode];'));
-        assert.ok(fp.includes('steadyBigOrder, steadyLowDensity, mmBurstThenDry, holderTrendLoss, bundleExtreme,'));
+        assert.ok(fp.includes('...steadyBigOrderCode, ...steadyLowDensityCode, ...mmBurstThenDryCode, ...mmHolderStallCode];'));
+        assert.ok(fp.includes('steadyBigOrder, steadyLowDensity, mmBurstThenDry, mmHolderStall, holderTrendLoss, bundleExtreme,'));
         assert.ok(fp.includes("id: 'mm_burst_then_dry', label: '点位形态·短时突拉后流动性消减',"));
         assert.ok(fp.includes("mm_burst_then_dry: 'entry'") && fp.includes("mm_burst_then_dry: ['mm_burst_then_dry']"));
-        assert.ok(fp.includes("'steady_big_order', 'steady_low_density', 'mm_burst_then_dry']);"));
-        assert.ok(fp.includes('MM_BURST_THEN_DRY_MIN_BLOCK_BUY_BNB, MM_BURST_THEN_DRY_MAX_POST_PEAK_LIQ_PCT, armMmBurstThenDry,'));
+        assert.ok(fp.includes("'steady_low_density', 'mm_burst_then_dry', 'mm_holder_stall']);"));
+        assert.ok(fp.includes('MM_BURST_THEN_DRY_MIN_BLOCK_BUY_BNB, MM_BURST_THEN_DRY_MAX_POST_PEAK_LIQ_PCT, armMmBurstThenDry,') && fp.includes('armMmHolderStall,'));
         assert.ok(/FP80=T313 续二十七 做市买点帧门·短时突拉后流动性消减臂 mm_burst_then_dry/.test(fp) && fp.includes('A/B 同时满足我认为就是一个短时间上涨后流动性消减'));
         assert.ok(fp.includes('const MM_BURST_THEN_DRY_MIN_BLOCK_BUY_BNB = 1.41;') && fp.includes('const MM_BURST_THEN_DRY_MAX_POST_PEAK_LIQ_PCT = 15;'));
         assert.ok(fp.includes('hit: hasMb && hasPl && mb >= MM_BURST_THEN_DRY_MIN_BLOCK_BUY_BNB && pl < MM_BURST_THEN_DRY_MAX_POST_PEAK_LIQ_PCT,'));
