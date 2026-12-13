@@ -1,7 +1,7 @@
 #!/usr/bin/env node
-// 单测：做市币「买入后持有者净变化」FA 键 postEntryHolderDelta + 卖腿 mmPostEntryHolderDrop（T313 续三十四）
+// 单测：做市币「买入后持有者净变化」FA 键 postEntryHolderDelta（T313 续三十四）
 //   FA 键 = 入场锚差值 latch：当前 holderCount − 入场快照 entryHolderCount（死单净流出负、大涨净涌入正）
-//   卖腿 = (做市类型) ∧ postEntryHolderDelta <= 0 ∧ realHoldDuration >= 60 → 全清、立即卖
+//   ★卖腿 mmPostEntryHolderDrop 已回退（三窗 +0.053B 微正但触发面仅 5 条、增量被 mm_holder_stall+现有卖腿吃光）——FA 键保留留档，本文件只锁键。
 'use strict';
 const assert = require('assert');
 const path = require('path');
@@ -9,8 +9,6 @@ const fs = require('fs');
 const ROOT = path.join(__dirname, '..');
 const FourMemeFactorAggregator = require(path.join(ROOT, 'src/services/FourMemeFactorAggregator.js'));
 const { PACK_DEFINITION: PACK } = require(path.join(ROOT, 'scripts/deploy-trading-strategy.cjs'));
-const { ConditionEvaluator } = require(path.join(ROOT, 'src', 'strategies', 'ConditionEvaluator.js'));
-const MM = require(path.join(ROOT, 'src/market-analysis/market-maker-types.js'));
 
 let passed = 0, failed = 0;
 function check(name, fn) { try { fn(); passed++; console.log(`  ✓ ${name}`); } catch (e) { failed++; console.error(`  ✗ ${name}\n    ${e.message}`); } }
@@ -73,39 +71,16 @@ check('A6 探针收键（未知因子三防线自动认得）', () => {
     assert.ok(newFA().getFactorKeys().has('postEntryHolderDelta'));
 });
 
-// ═══════════ B. 卖腿 mmPostEntryHolderDrop 形状 + 两层同文 ═══════════
-console.log('B. 卖腿 mmPostEntryHolderDrop');
-const LEG = PACK.sellLegs[PACK.sellLegs.length - 1];
-const MM_BUY_TYPE = MM.marketMakerBuyTypeCondition();
-check('B1 追加在卖腿数组末位（第 19 条）；id/action/priority/cards/bypassDebounce', () => {
-    assert.strictEqual(PACK.sellLegs.length, 19);
-    assert.strictEqual(LEG.id, 'mmPostEntryHolderDrop');
-    assert.strictEqual(LEG.action, 'sell');
-    assert.strictEqual(LEG.priority, 1);
-    assert.strictEqual(LEG.cards, 'all');
-    assert.strictEqual(LEG.bypassDebounce, true);
-    assert.strictEqual(LEG.maxExecutions, null);
-    assert.strictEqual(LEG.cooldownSec, 10);
+// ═══════════ B. 卖腿 mmPostEntryHolderDrop 已回退（增量被买入帧门+现有卖腿吃光）；FA 键保留留档 ═══════════
+console.log('B. 卖腿 mmPostEntryHolderDrop 已回退；FA 键 postEntryHolderDelta 保留');
+check('B1 mmPostEntryHolderDrop 腿已回退不在包（三窗 +0.053B 微正但触发面仅 5 条、增量被 mm_holder_stall+断流+下跌止损吃光；2026-12-13 用户裁定回退）', () => {
+    assert.ok(!PACK.sellLegs.some((l) => l.id === 'mmPostEntryHolderDrop'), '腿应已回退');
+    assert.strictEqual(PACK.sellLegs.length, 18);
 });
-check('B2 condition ≡ (做市类型 OR) ∧ postEntryHolderDelta <= 0 ∧ realHoldDuration >= 60（两层同文）', () => {
-    assert.strictEqual(LEG.condition, `(${MM_BUY_TYPE}) AND postEntryHolderDelta <= 0 AND realHoldDuration >= 60`);
+check('B2 FA 键 postEntryHolderDelta 保留（getFactorKeys 仍收，无腿引用=零行为影响；后续卖出优化可复用）', () => {
+    assert.ok(newFA().getFactorKeys().has('postEntryHolderDelta'));
 });
-check('B3 condition 引用键都在 FA 键域（未知因子防线）', () => {
-    const keys = new Set(newFA().getFactorKeys());
-    for (const k of ['boughtByPointType', 'postEntryHolderDelta', 'realHoldDuration']) assert.ok(keys.has(k), `${k} 不在 FA 键域`);
-});
-check('B4 判据真值表：做市∧持有者≤0∧持有≥60s → 真；任一不满足 → 假', () => {
-    const ev = new ConditionEvaluator();
-    const base = { boughtByPointType: 'market_maker_regular_pit', postEntryHolderDelta: 0, realHoldDuration: 70 };
-    assert.strictEqual(ev.evaluate(LEG.condition, base), true);
-    assert.strictEqual(ev.evaluate(LEG.condition, { ...base, postEntryHolderDelta: -5 }), true, '净流出更该卖');
-    assert.strictEqual(ev.evaluate(LEG.condition, { ...base, postEntryHolderDelta: 1 }), false, '持有者增加不卖');
-    assert.strictEqual(ev.evaluate(LEG.condition, { ...base, realHoldDuration: 60 }), true, '恰线 60s 通过');
-    assert.strictEqual(ev.evaluate(LEG.condition, { ...base, realHoldDuration: 59.99 }), false);
-    assert.strictEqual(ev.evaluate(LEG.condition, { ...base, boughtByPointType: 'steady_trend_climb' }), false, '非做市类型不触发');
-    assert.strictEqual(ev.evaluate(LEG.condition, { ...base, postEntryHolderDelta: null }), false, 'null fail-closed 不卖');
-});
-check('B5 主包校验通过（validatePack 含未知因子防线）', () => {
+check('B3 主包校验通过（validatePack 含未知因子防线）', () => {
     const { validatePack } = require(path.join(ROOT, 'src/web/services/StrategyLibraryService.js'));
     assert.strictEqual(validatePack(PACK).valid, true);
 });

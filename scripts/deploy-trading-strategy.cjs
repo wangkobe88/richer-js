@@ -817,18 +817,6 @@ const PACK_DEFINITION = {
         "maxWaitMs": 60000
       },
       "description": "T299 续 做市币止损腿（2026-12-04 用户裁定「做市币冲内盘不会长久持平，亏过一定幅度就该止损」+「亏损比例 ≤-25 + 确认窗，本策略不完全针对这一批数据」+「条件满足全清」）：boughtByPointType=本仓买入点类型（=market_maker_rhythm_pit，FA 写一次键）∧ 亏损比例 ≥25% → 全清。浅亏/洗盘 <25% 不卖（出内盘前常有回撤）；亏过 25% 大概率做市者已跑。确认窗 2500ms·≥3tick·上限 60s（适当 debounce 防瞬时砸破 25% 又拉回的误伤——用户「误伤代价偏大、稍微保收益」）；冷却 10s。卖出点类型 market_maker_loss（判据同款 mm∧pp≤-25）跳过 famous/聪明钱/机器三门在场门（做市币止损不因大户在场被拦）。追加卖腿数组末位（位置 id sell_17_1）。null 语义：boughtByPointType 非做市 / profitPercent null → 恒 false 不触发 fail-closed〔T313 2026-12-10 做市两版并存：做市买入类型由一个扩为两个（强势做市币 / 普通做市币）——本腿对两个类型的仓位都生效"
-    },
-    {
-      "id": "mmPostEntryHolderDrop",
-      "name": "做市币买入后持有者未增加全清",
-      "action": "sell",
-      "priority": 1,
-      "condition": "(boughtByPointType == 'market_maker_rhythm_pit' OR boughtByPointType == 'market_maker_regular_pit') AND postEntryHolderDelta <= 0 AND realHoldDuration >= 60",
-      "cards": "all",
-      "maxExecutions": null,
-      "cooldownSec": 10,
-      "bypassDebounce": true,
-      "description": "T313 续三十四 做市币买入后持有者未增加全清（2026-12-13 用户「可以看看 holder 的趋势，对卖的时机有没有指导」→ 数据探索找出的最强买入后信号）：boughtByPointType=本仓买入点类型（两个做市类型都认）∧ 买入后持有者净变化 ≤0 ∧ 持有 ≥60s → 全清。依据：做市币 125 回合分桶，买入后持有者净变化（相对入场时 holderCount）死单(max600<20) 60s 中位 −16% vs 大涨(≥100%) +265%（30s 就 +167% vs 死单 −3%）——死单买入后持有者净流出（离场>进场）、大涨净涌入（新进场>离场），方向相反且随时间越拉越开；持有者净变化≤0 命中 38 回合（死单 30/大涨仅 1）Σpnl −1.85B，误伤面比卖出占比（大涨 3 张）小得多。postEntryHolderDelta = FA 新键（入场锚差值 latch：当前 holderCount − 入场快照 entryHolderCount，零新增取数；null=锚缺失 fail-closed 不卖）；realHoldDuration>=60 门槛避开买入瞬间对手盘噪音（30s 死单仍 −3%、60s 才 −16%）；bypassDebounce 立即卖（持有者数单调、死单持续流出）；cooldownSec 10=被卖出过滤门拦截后重试；priority 1 与做市破位/下跌止损同级、追加卖腿数组末位（位置 id sell_18_1）。null 语义：boughtByPointType 非做市 / postEntryHolderDelta null → 恒 false 不触发。走 factorSellFilter 统一过滤"
     }
   ],
   "modules": {
