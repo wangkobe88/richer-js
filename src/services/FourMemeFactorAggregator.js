@@ -3277,6 +3277,10 @@ class FourMemeFactorAggregator extends EventEmitter {
             // 更大历史簇淹没〔入场后 5 簇在历史 9 簇下不可见，C1 夹具反证〕，清零直读
             // 消灭该缺陷；未持仓段无消费者、补买轮各自重锚=每仓独立。锚快照留审计轨迹
             entryMaxEqualBundleWallets: state._maxEqualBundleWallets || 0,
+            // T313 续三十三 买入后卖出占比（postEntrySellSharePct）入场锚快照：入场时 _lifetimeVolumes
+            // 的买/卖累计（差值 latch——入场后的买卖=当前-快照，补买轮各自重锚，famous sinceEntry 同款）
+            entryLifetimeBuyBnb: (this._lifetimeVolumes.get(state.tokenAddress) || { buy: 0 }).buy,
+            entryLifetimeSellBnb: (this._lifetimeVolumes.get(state.tokenAddress) || { sell: 0 }).sell,
             highestPriceSinceBuyBnb: Math.max(anchorBnb, state.currentPriceBnb || 0, pend ? pend.peakAnyBnb : 0),
             highestPriceSinceBuyAt: (pend && pend.peakAnyAt) || buyState.buyTime || Date.now(),
             highestHoldersSinceBuy: state.holderCount || 0,
@@ -6134,6 +6138,14 @@ class FourMemeFactorAggregator extends EventEmitter {
         // T147 等额捆绑簇（bundle-wave-exit 卖臂主键）：本仓入场以来涌现的最大同块
         // 等额买入簇钱包数——setBuyState 入场清零后直读（0=无新簇有证据零值）
         const sinceEntryEqualBundleWallets = state._maxEqualBundleWallets || 0;
+        // T313 续三十三 买入后卖出占比（postEntrySellSharePct）：入场后累计卖 ÷ 入场后累计买卖 × 100。
+        // 差值 latch：当前 _lifetimeVolumes − 入场快照（entryLifetimeBuyBnb/SellBnb，setBuyState 写入）；
+        // Math.max(0,·) 防锚竞态瞬时负（计数器只增）；分母 0 = null fail-closed（买入后无成交=没证据不卖）。
+        const _postLv = this._lifetimeVolumes.get(state.tokenAddress) || { buy: 0, sell: 0 };
+        const postEntryBuyBnb = Math.max(0, _postLv.buy - (pos.entryLifetimeBuyBnb || 0));
+        const postEntrySellBnb = Math.max(0, _postLv.sell - (pos.entryLifetimeSellBnb || 0));
+        const postEntryVolBnb = postEntryBuyBnb + postEntrySellBnb;
+        const postEntrySellSharePct = postEntryVolBnb > 0 ? (postEntrySellBnb / postEntryVolBnb) * 100 : null;
         return {
             // T133 卖臂主键（0=入场以来无 famous near_launch 进场，有证据零值非 null）
             sinceEntryFamousNearLaunchBuys,
@@ -6146,6 +6158,8 @@ class FourMemeFactorAggregator extends EventEmitter {
             sinceEntryFamousLaunchZoneNetBnb,
             // T147 卖臂主键（bundle-wave-exit：入场后涌现等额捆绑簇钱包数）
             sinceEntryEqualBundleWallets,
+            // T313 续三十三 买入后卖出占比（做市币「流动性断裂/没人接」卖腿主键；null=买入后无成交 fail-closed）
+            postEntrySellSharePct,
             buyPrice: pos.buyPriceUsd || pos.buyPriceBnb, // USD 优先（买入时点锁定），缺 USD 时退 BNB（比值因子不受影响）
             buyPriceBnb: pos.buyPriceBnb,
             buyTime: pos.buyTime,
@@ -6288,6 +6302,8 @@ class FourMemeFactorAggregator extends EventEmitter {
             sinceEntryFamousLaunchZoneNetBnb: null,
             // T147 等额捆绑簇差值（未持仓 → null fail-closed）
             sinceEntryEqualBundleWallets: null,
+            // T313 续三十三 买入后卖出占比（未持仓 → null fail-closed）
+            postEntrySellSharePct: null,
         };
         if (state._lastPositionKey && state._positions.has(state._lastPositionKey)) {
             positionFactors = this._positionFactors(
@@ -6758,6 +6774,7 @@ class FourMemeFactorAggregator extends EventEmitter {
             sinceEntryFamousLaunchZoneNetBnb: positionFactors.sinceEntryFamousLaunchZoneNetBnb ?? null,
             // T147 等额捆绑簇差值（2026-11-16 bundle-wave-exit 卖臂主键；无持仓 → null）
             sinceEntryEqualBundleWallets: positionFactors.sinceEntryEqualBundleWallets ?? null,
+            postEntrySellSharePct: positionFactors.postEntrySellSharePct ?? null,
 
             // ── T107 市值拱形时间全清臂（2026-10-29 立法；2026-11-09 用户裁定持仓期化
             // 「mcapPeakBnb/secSinceMcapPeak/mcapRiseHalfSec 改为持有后的 Peak（其它的

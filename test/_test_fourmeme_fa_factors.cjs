@@ -884,6 +884,10 @@ function scenarioFactorKeys(FA, baselineKeys) {
         // T313 续十 大单钱包出货两键（单笔最大买入之后又卖出 >=2 笔的钱包：单笔买入额 / 最近卖出距今秒数）
         // ——详见 _test_mm_big_buyer_dumping_arm.cjs
         'dumpingBuyerMaxBuyBnb', 'dumpingBuyerLastSellSec',
+        // T313 续三十三 买入后卖出占比 %（入场锚差值 latch：入场后累计卖 ÷ 入场后累计买卖 ×100；
+        // 做市币「流动性断裂/没人接」卖腿 mmPostEntrySellShare 的判据源）
+        // ——详见 _test_mm_post_entry_sell_share.cjs
+        'postEntrySellSharePct',
     ];
     const added = [...keys].filter(k => !baselineKeys.has(k));
     // T71（2026-10-26）防复活反证：earlyTrades* 出生锚 90s 冻结窗十键整族已删
