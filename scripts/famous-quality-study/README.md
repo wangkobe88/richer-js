@@ -1,0 +1,44 @@
+# famous 两课题研究工具（T318）
+
+> 结论与案史在 `docs/交易策略改进与Case台账.md` 的 **T318**；这里只放工具与运行方式。
+
+## 课题
+
+1. **做市臂上 famous 的质量**：普通做市币成交买点前有 famous 抢筹的票明显更差；按行为习惯分组、逐地址看谁好谁坏。
+2. **卖出锁定 × 大持仓剩余比**：`famous_hold` / `smart_hold` 拦下卖信号时，名单钱包的「大持仓」是否已基本卖完——卖完了还锁着就是错。
+
+## 数据与口径
+
+- 基线 = PT163 / FP83 五实验（四窗 w1~w4 + 金狗 190），id 见 `lib.cjs` 的 `BASELINES`（引用前查库核对）。
+- ticks = 回测装载缓存 `data/tick-cache/backtest/win-*`（`CACHE_ROOT`，环境变量 `FQS_TICK_CACHE` 可覆盖）；零 DB。
+- 买点对齐 fire tick（`sinceLaunchTrades` 第 N 笔非尘 tick）；被拦卖信号对齐触发句（信号留痕美元价 = 触发句美元价）。
+- **★金狗 190 集合与 w2 / w3 时间窗重叠：跨实验合并一律按「票 × 时刻 × 腿」去重**（04 / 05 / 06 / 07 已内置）。
+- 钱包口径 sender||trader；持仓 = 池内买卖 tick 净持仓；famous 身份取 `config/rosters/famous-wallet-profiles.json`。
+
+## 脚本（182 隔离工作树内跑；`_push.sh` 把本目录推过去）
+
+| 脚本 | 作用 | 产物 |
+|---|---|---|
+| `lib.cjs` | 时间线 / famous 钱包前缀状态 / 大持仓剩余比 `groupUnwind` / 四窗缓存读取 / FIFO 回合 | — |
+| `01-universe.cjs` | 四窗全市场 famous 逐票事件（持有 / 清仓 / 首买后币价 / 它自己的收益） | `universe.json` |
+| `02-rounds.cjs` | 五基线全部成交买点 as-of 的 famous 状态 + 钱包此前履历 + 回合盈亏（与引擎官方逐票对账） | `rounds.json` |
+| `03-fh-unwind.cjs` | `famous_hold` 拦下的卖信号：触发句、famous 状态、大持仓剩余比、反事实 | `fh.json` |
+| `04-mm-famous-report.cjs` | 报告：做市买点 × famous（总览 / 逐钱包 / as-of 质量分） | 本地读 `out/*.json` |
+| `05-fh-unwind-report.cjs` | 报告：famous_hold 拦截 × 剩余比分桶（`--line 0.2` `--mm-only` `--detail`） | 同上 |
+| `06-behavior-groups.cjs` | 报告：famous 按行为习惯分组 → 做市买点 / 卖出锁定 | 同上 |
+| `07-smart-hold-unwind.cjs` | smart_hold / famous+smart 联合放行的静态分析（`FQS_DUMP_SMART=1` 转写案源帧） | 182 跑 |
+| `08-group-names.cjs` | 分组逐地址名单 + 推特名（`--group G1|G2|G3|G0|ALL`） | 同上 |
+| `t318-run-ab.sh` | 引擎 A/B 编排：逐窗克隆对照臂 → 立即起跑 → 克隆实验臂 → 打补丁 → 立即起跑（可续跑） | `logs/t318-ab-plan.txt` |
+| `t318-patch-config.cjs` | 给未跑过的 `t318-su*` 回测行写 `smartHold.unwoundReleasePct`（防呆 + 键序无关回读 + 幂等） | — |
+| `t318-ab-report.cjs` | A/B 报告：对照 ≡ 旧基线？逐票 Δ、被放行信号逐条归因 | — |
+
+产物落 `logs/famous-study/`（182）与 `out/`（本地副本，不进 git）。
+
+## 运行
+
+```bash
+# 182：cd <工作树> && node scripts/famous-quality-study/01-universe.cjs && node …/02-rounds.cjs && node …/03-fh-unwind.cjs
+# 引擎 A/B（提交须已 push；在隔离工作树内）
+setsid nohup bash scripts/famous-quality-study/t318-run-ab.sh <提交短sha> <主包版本> > logs/t318-ab.out 2>&1 &
+node scripts/famous-quality-study/t318-ab-report.cjs --ctl <对照id> --arm <实验id> --old <旧基线id> --label w1
+```
