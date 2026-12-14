@@ -217,6 +217,11 @@ function buildFactorValuesForTimeSeries(factorResults) {
     // 时刻值，序列不可重建；旧 FA/历史信号 → null 不掩盖
     smartCopyWalletCircPct: factorResults.smartCopyWalletCircPct ?? null,
     sinceLastSmartAnyBuySec: factorResults.sinceLastSmartAnyBuySec ?? null,
+    // T318 smart 大持仓剩余比两键（smartHold「大持仓基本卖完就放行」臂原料：大持仓钱包此刻 Σ正净持仓 ÷
+    // Σ峰值净持仓 ×100〔null=本票从未有过大持仓的 smart 钱包=缺证据〕/ 大持仓钱包数）——释放复盘需
+    // fire 时刻值，序列不可重建；历史信号行 null 不掩盖
+    smartBigPosRemainPct: factorResults.smartBigPosRemainPct ?? null,
+    smartBigPosWallets: factorResults.smartBigPosWallets ?? null,
     // T228k machineHold 臂键（180s 机器净买 BNB）：触发/释放复盘需 fire 时刻值，
     // 序列不可重建；旧 FA/历史信号 → null 不掩盖
     machineNetBuy180: factorResults.machineNetBuy180 ?? null,

@@ -544,6 +544,10 @@ const FACTOR_PARAM_DEFAULTS = {
                                  //   规模小于 KOL（立法案 0x2f17 唯一窗内命中 0.0494，
                                  //   0.1 线漏拦）；与 smartBotMinBuyBnb 参与线同值 0.02
     smartSellWinMs: 60000,       // recentSmartSellBnb 滑窗（释放臂原料窗，famous 同款 60s）
+    // ── T318 聪明钱「大持仓」线（卖出过滤 smart_hold「大持仓基本卖完就放行」臂的原料键；臂缺省关、
+    //    键恒算供留痕 / 对拍）：smart 钱包在本票的持仓成本峰值（净持仓 × 平均价的运行峰值，BNB）
+    //    ≥ 此值才算「大持仓钱包」；smartBigPosRemainPct = 这些钱包此刻 Σ净持仓 token ÷ Σ峰值净持仓 token ×100 ──
+    smartUnwindBigPosBnb: 0.1,
     // ── T184 聪明钱涌入状态机六参数（smart-inflow 备选策略腿原料；名单=
     //    famous-copy-wallets ∪ smartmoney-accum 并集，判据=2026-11-18 涌入研究
     //    事件定义 bit 复现：≥3 实体 600s 接力 ∧ 链额帽，union 140 票 +3.1B/36h）──
@@ -721,6 +725,8 @@ let _notoriousLoadPromise = null;
 // ——smartHold 恒放行不锁死卖出，与 web 端点 file_missing 同款语义）。静态快照
 // 语义（进程启动加载一次，累积器更新须重启实验进程，famous roster 同款）。
 let _smartMoneyWallets = null;
+/** T318 smart 持仓峰值表：每个 smart 钱包未压实的尾部事件保留数（尾部到达它的 2 倍时把最旧的压实进 base） */
+const SMART_POS_KEEP_EVTS = 128;
 let _machineWallets = null;
 let _machineWalletsLoadPromise = null;   // T228k 机器钱包名单（GMGN dex_bot/arbitrager/sandwich_bot 标签静态快照，见 loadMachineWallets）
 let _smartMoneyLoadPromise = null;
@@ -2551,6 +2557,14 @@ class FourMemeFactorAggregator extends EventEmitter {
                 if (this._isFreshWallet(walletAddr)) {
                     state._freshHoldTokens += Math.max(0, _cur) - Math.max(0, _prev);
                 }
+                // T318 聪明钱大持仓峰值（smartHold「大持仓基本卖完就放行」臂原料）：写点=钱包段唯一汇合点——
+                // 直推 / defer 两阶段喂食下每 tick 恰计一次（写进价格段=计两次）；只收 smart 名单钱包
+                if (_smartMoneyWallets && _smartMoneyWallets.size > 0 && _smartMoneyWallets.has(walletAddr.toLowerCase())) {
+                    const _spSeq = blockNumber !== null
+                        ? blockNumber * 1e7 + (tick.log_index != null ? Number(tick.log_index) : 0)
+                        : (state._smartPosArrivalSeq = (state._smartPosArrivalSeq || 0) + 1);
+                    this._noteSmartPosition(state, walletAddr, isBuy, bnbAmount, tokenAmount, _spSeq);
+                }
                 // holderCount 增量维护（P2a 2026-10-12 回测性能案）：跨 0 边界 ±1，
                 // 与全 map 重数 #{net>0} 逐 tick 等价（归纳：每步只动一个钱包的净持仓，
                 // 正↔正/负↔负 计数不变；holderCount 单写点在此、初值 0）——替代每
@@ -3786,6 +3800,8 @@ class FourMemeFactorAggregator extends EventEmitter {
             // 同 famousLifetimeBuyN 口径）——famous N=2 ∧ smart N≥3 时 N 必要条件
             // 豁免（小狗山案：24s 时 famous N=2 但 smart 3 钱包已参与）
             _smartLifetimeBuyWallets: new Set(),
+            _smartPosPeak: new Map(),     // T318 smart 钱包持仓峰值表 wallet→{base,cur,evs,lastSeq}（见 _noteSmartPosition：pk=净持仓 token 运行峰值 / pc=持仓成本运行峰值 BNB；写点=_applyWalletAggregation 钱包段唯一汇合点；只收 smart 名单钱包）
+            _smartPosArrivalSeq: 0,       // T318 无块号 tick 的到达序（链上序键兜底；有块号的 tick 恒用 block×1e7+logIndex）
             _smartBigBuyLastAt: null,   // T183 聪明钱大买（≥smartBigBuyBnb）最后时刻 ms（null=从未/名单空 → sinceLastSmartBigBuySec null → smartHold 不命中 fail-open；双段写点同 famous，见 _noteSmartFlow）
             _smartSellEvents: [],       // T183 聪明钱卖出事件环 [{ts,bnb}]（recentSmartSellBnb 原料；求和交换律=乱序无害；摊销裁剪保 5×窗）
             _smartAnyBuyLastAt: null,   // T228 任意金额 smart 买最后时刻 ms（smartHold 状态臂「新入场」判据——T227d 镜像：小买/尘买也推进，写点=全量区尘门豁免+applyWalletTick 无门补跑）
@@ -4486,6 +4502,73 @@ class FourMemeFactorAggregator extends EventEmitter {
             if (e.ts > cutoff) s += e.bnb;
         }
         return s;
+    }
+
+    /**
+     * T318 聪明钱大持仓峰值登记（2026-12-14 用户假设「famous/聪明钱已经把大持仓基本都卖出了，恐怕还是
+     * 跟着卖更好」的 smart 侧载体；smartHold「大持仓基本卖完就放行」臂的原料）。
+     * 每 smart 名单钱包在本票上按**链上序**维护四个量（全部由该钱包自己的买卖 tick 序列决定）：
+     *   bt / bb = 累计买入 token / BNB（平均买入成本 = bb ÷ bt）
+     *   pk     = 净持仓 token 的运行峰值（净持仓 = 买入 − 卖出，负值按 0）
+     *   pc     = 持仓成本的运行峰值 = 净持仓 × 当时的平均买入成本（BNB）——「大持仓」判据的原料
+     * 读点（_buildFactorMap）：持仓成本峰值 ≥ factorParams.smartUnwindBigPosBnb 的钱包算「大持仓钱包」，
+     * smartBigPosRemainPct = 它们此刻 Σ净持仓 ÷ Σpk ×100；一个都没有 = null（缺证据，释放臂恒不命中）。
+     * 写点=_applyWalletAggregation 的 _walletNetTokens 写点之后（直推 / defer 唯一汇合点，每 tick 钱包段恰一次；
+     * 尘 tick 引擎不喂——与回测尘 tick 门同口径）。
+     * ★运行峰值依赖顺序——按链上序键（block×1e7+logIndex，无块号退到达序）定序，与到达序无关：
+     *   按序到达 = O(1) 增量；迟到行（序键小于本钱包已见的最大序键——实时两阶段喂食下同一钱包的钱包段
+     *   乱序回推）= 把未压实的尾部事件按序键重排后从头重放（T313 续十 _walletDump 同款做法；回测=链上真序
+     *   直推，永不触发）。尾部事件上限 2×SMART_POS_KEEP_EVTS，超出把最旧的压实进 base（base=已按链上序
+     *   重放过的前缀终态）；唯一近似=某行迟到到「本钱包其后已超过 SMART_POS_KEEP_EVTS 笔」之后（压不进
+     *   原位，按到达序重放）。
+     * ⚠prune 复流重注册后表从空起：此前的大持仓峰值丢失 → 新峰=当前持仓 → 剩余比≈100 → 不释放
+     *   （=现行行为，fail 方向保守）。
+     */
+    _noteSmartPosition(state, walletAddr, isBuy, bnbAmount, tokenAmount, seq) {
+        const key = String(walletAddr).toLowerCase();   // 键域小写对齐（同一钱包大小写不同的行并进一条记录）
+        let p = state._smartPosPeak && state._smartPosPeak.get(key);
+        if (!p) {
+            if (!state._smartPosPeak) state._smartPosPeak = new Map();
+            p = { base: { net: 0, pk: 0, pc: 0, bt: 0, bb: 0 }, cur: { net: 0, pk: 0, pc: 0, bt: 0, bb: 0 }, evs: [], lastSeq: -Infinity };
+            state._smartPosPeak.set(key, p);
+        }
+        p.evs.push({ s: seq, d: isBuy ? tokenAmount : -tokenAmount, t: isBuy ? tokenAmount : 0, b: isBuy ? bnbAmount : 0 });
+        const late = seq < p.lastSeq;
+        if (seq > p.lastSeq) p.lastSeq = seq;
+        if (late || p.evs.length > SMART_POS_KEEP_EVTS * 2) {
+            if (late) p.evs.sort((x, y) => x.s - y.s);   // 稳定排序：序键相同保到达序
+            this._smartPosReplay(p);
+            if (p.evs.length > SMART_POS_KEEP_EVTS * 2) {
+                // 压实最旧的一段（evs 已按序键有序）：从 base 起重放到切点，结果即新 base
+                const cut = p.evs.length - SMART_POS_KEEP_EVTS;
+                const nb = { net: p.base.net, pk: p.base.pk, pc: p.base.pc, bt: p.base.bt, bb: p.base.bb };
+                this._smartPosStep(nb, p.evs, 0, cut);
+                p.base = nb;
+                p.evs = p.evs.slice(cut);
+            }
+            return;
+        }
+        this._smartPosStep(p.cur, p.evs, p.evs.length - 1, p.evs.length);
+    }
+
+    /** T318：从游标 c 起按 evs[from,to) 顺序推进（游标字段就地改写；单钱包序列，序键已定序） */
+    _smartPosStep(c, evs, from, to) {
+        for (let i = from; i < to; i++) {
+            const e = evs[i];
+            c.net += e.d;
+            if (e.t > 0) { c.bt += e.t; c.bb += e.b; }
+            const pos = c.net > 0 ? c.net : 0;
+            if (pos > c.pk) c.pk = pos;
+            const pc = pos * (c.bt > 0 ? c.bb / c.bt : 0);
+            if (pc > c.pc) c.pc = pc;
+        }
+    }
+
+    /** T318：cur ← 从 base 起按 evs（须已按序键有序）全量重放 */
+    _smartPosReplay(p) {
+        const c = { net: p.base.net, pk: p.base.pk, pc: p.base.pc, bt: p.base.bt, bb: p.base.bb };
+        this._smartPosStep(c, p.evs, 0, p.evs.length);
+        p.cur = c;
     }
 
     /**
@@ -6672,6 +6755,25 @@ class FourMemeFactorAggregator extends EventEmitter {
             }
             smartCopyWalletCircPct = _circDen > 0 ? _smartNet / _circDen * 100 : 0;
         }
+        // ── T318 smart 大持仓剩余比（smartHold「大持仓基本卖完就放行」臂原料）：大持仓钱包 =
+        //    持仓成本峰值 ≥ factorParams.smartUnwindBigPosBnb 的 smart 钱包（峰值单调——到过线恒算）；
+        //    smartBigPosRemainPct = 它们此刻 Σ正净持仓 token ÷ Σ峰值净持仓 token ×100（100=一点没卖、
+        //    0=全卖完）。null=名单未加载 / 本票从未有过大持仓的 smart 钱包 = 缺证据（释放臂恒不命中——
+        //    不能给 0：0 会被「≤ 线」判成已卖完）。表由名单命中侧建（见 _noteSmartPosition），不读墙钟
+        let smartBigPosRemainPct = null;
+        let smartBigPosWallets = 0;
+        if (_smartMoneyWallets && _smartMoneyWallets.size > 0 && state._smartPosPeak && state._smartPosPeak.size > 0) {
+            const _sbLine = this._fp.smartUnwindBigPosBnb;
+            let _sbPk = 0, _sbNet = 0;
+            for (const p of state._smartPosPeak.values()) {
+                const _c = p.cur;
+                if (!(_c.pc >= _sbLine) || !(_c.pk > 0)) continue;
+                smartBigPosWallets++;
+                _sbPk += _c.pk;
+                if (_c.net > 0) _sbNet += _c.net;
+            }
+            if (smartBigPosWallets > 0 && _sbPk > 0) smartBigPosRemainPct = Number((_sbNet / _sbPk * 100).toFixed(1));
+        }
 
         // sybil 大簇合计净持仓占比（2026-10-20 乌龟案用户裁定）：簇内钱包
         // （sybil-clusters.json 并集）**合计**净持仓 ÷ 流通 ×100——刻意合计非最大：
@@ -7165,6 +7267,11 @@ class FourMemeFactorAggregator extends EventEmitter {
             smartCopyWalletCircPct: smartCopyWalletCircPct,
             sinceLastSmartAnyBuySec: state._smartAnyBuyLastAt === null ? null
                 : Number(((now - state._smartAnyBuyLastAt) / 1000).toFixed(1)),
+            // ── T318 smart 大持仓剩余比两键（smartHold「大持仓基本卖完就放行」臂原料；上方已算好）：
+            //    smartBigPosRemainPct = 大持仓钱包此刻 Σ正净持仓 ÷ Σ峰值净持仓 ×100（null=缺证据）；
+            //    smartBigPosWallets = 大持仓钱包数（0 语义：名单未加载 / 无）──
+            smartBigPosRemainPct: smartBigPosRemainPct,
+            smartBigPosWallets: smartBigPosWallets,
 
             // ── 交易活跃度滑窗 act* 9 键（2026-10-15；取代已删的 cycle 分桶路由。
             //    全史口径 tradeCount 族之外的短窗维度；0=空窗有证据零值非 null；

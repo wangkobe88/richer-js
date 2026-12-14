@@ -2670,7 +2670,7 @@ class AbstractTradingEngine extends ITradingEngine {
     this.logger.info(this._experimentId, 'SellEval',
       `卖出点位类型 ${SELL_POINT_TYPE_VERSION}（按市值五档，判据=marketCap BNB）：${sellPtLine}` +
       ` | 因子卖出过滤门启用：famousHold（${fh.maxSinceBuySec}s 内大买 ∧ 60s 卖出 <${fh.sellReleaseBnb} → 拦截；或仍持仓 ∧ ${fh.releaseNoBuySec}s 内任意新入场）` +
-      ` | smartHold${sh && sh.enabled ? `（聪明钱 ${sh.maxSinceBuySec}s 内大买 ∧ 60s 卖出 <${sh.sellReleaseBnb} → 拦截，T183）` : ' 关'}` +
+      ` | smartHold${sh && sh.enabled ? `（聪明钱 ${sh.maxSinceBuySec}s 内大买 ∧ 60s 卖出 <${sh.sellReleaseBnb} → 拦截，T183）` + (sh.unwoundReleasePct > 0 ? `；大持仓剩余 ≤${sh.unwoundReleasePct}% 时放行（T318）` : '') : ' 关'}` +
       ` | recoveryHold${rh && rh.enabled ? `（peak≥${rh.minPeakProfitPct} ∧ curVs≤${rh.maxLaunchPct} ∧ chg5>${rh.minChg5Pct}=暴跌后低位回涨=买点不卖，T185）` : ' 关'}` +
       ` | 过滤门层 ${SELL_GATE_LAYER_VERSION}（各门恒算，类型 policy 未激活的门只展示不拦；实验配置 famousHold.minProfitPct/almostLaunchPct 自 SPT2 起不参与门控）`);
   }

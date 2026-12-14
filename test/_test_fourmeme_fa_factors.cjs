@@ -884,6 +884,9 @@ function scenarioFactorKeys(FA, baselineKeys) {
         // 高点站住的散户票 high_hold_retail 载体）——详见 _test_high_hold_retail.cjs
         'minMcap180s', 'minCurVs180sPct', 'relTrades180s',
         'minMcap300s', 'minCurVs300sPct', 'relTrades300s',
+        // T318 smart 大持仓剩余比两键（大持仓钱包此刻 Σ正净持仓 ÷ Σ峰值净持仓 ×100〔null=缺证据〕/ 大持仓钱包数；
+        // smartHold「大持仓基本卖完就放行」臂原料）——详见 _test_smart_unwound_release.cjs
+        'smartBigPosRemainPct', 'smartBigPosWallets',
     ];
     const added = [...keys].filter(k => !baselineKeys.has(k));
     // T71（2026-10-26）防复活反证：earlyTrades* 出生锚 90s 冻结窗十键整族已删
