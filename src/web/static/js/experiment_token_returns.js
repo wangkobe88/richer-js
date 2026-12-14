@@ -62,6 +62,8 @@ const POINT_TYPE_SHORT = {
   //   （旧 id 的历史信号行不在本表，按既有规则直接显示信号自带 label）
   // T272 低活跃度类型（2026-12-01；原 normal 兜底里的低活跃面立成明确类型）
   unfired_low_activity:     '未火低活',
+  // T317 高点站住的散户票（2026-12-14；active:false 试验期）
+  high_hold_retail:         '高点站住',
   // T279 再点火回补类型（2026-12-01；active:false 未激活——每个类型都要有短名，与注册表对锁）
   // 纠正过错式买入两臂（2026-12-02；active:false 未激活——短名与注册表对锁）
   downtrend_recovery_reentry: '跌后回补',

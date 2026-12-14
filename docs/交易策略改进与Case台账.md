@@ -7923,3 +7923,22 @@ N 块内价格有变动的买点只占 17.5%（1 块）~53.8%（10 块），变�
 
 *验证*：零 DB 零网络单测 `_test_gmgn_prebuy.cjs`（63/63）、`_test_clone_experiment.cjs`（116/116）、`_test_factor_gate_categories.cjs`（130/130，含 C9 渲染）、`_test_gmgn_check_layer.cjs`（78/78）、`_test_gmgn_entry_check.cjs`（43/43）、`_test_gate_layer.cjs`（128/128）及 live 回归单测全部通过；真实 Chrome Headless DOM 冒烟 `tmp-signals-gmgn-prebuy-smoke.cjs` 14/14 通过（含 raw HTML 注入转义验证）。
 
+## T317 新增点位类型「高点站住的散户票」（`high_hold_retail`，PT164 / 主包 P27，默认 `active:false`；2026-12-14）
+
+*背景*：用户提出新增 point Type「高点站住的散户票」——价格拉升后**不会跌穿一个市值或增长幅度**（持平、慢跌、微涨、短暂停滞均可）、持续长时间站住较高位置的有用户高认可度散户票（无流动性提供方、拉盘较慢），排除拉盘过快的散户票（高点接盘）；并指定 4 张样例（`Troll` `0x91159c731b5309cce8645670c7ca101952307777`、`羊墩墩` `0xb0b67998e691d91634cda83e4164908ea81c7777`、`默` `0x7b2e6d5e4cbe8660bb180c2ee43a916f73087777`、`QBIT` `0x470cdfd4cdfbbfa36df7cd45f2c70e16df077777`）及两阶段路线：**阶段一先在金狗 190 集合 `afd3c34f` 上构建高召回且与做市臂互补的基线，阶段二再在四市场窗迭代高胜率与收益率**。
+
+*调研与机制（182 只读重放，金狗 190 PT163 基线 `180dc898` + w1/w2/w3 三市场窗；w4 保持干净留出）*：
+- 现行激活类型全部锚在低位（≤33.5%）、持续上涨窄带（40~60% ∧ 斜率向上）或开盘高频做市（10~30s），金狗 190 基线 `180dc898` 仅买 33/190（普通做市币 22），4 张样例票均在开盘 7~18s 被普通做市门拦掉后无腿接回。
+- 市值底线 vs 涨幅底线对照（其余子句相同）：纯市值底线 `minMcap180s >= 10`（≈$7.5K，代表池内真实净流入沉淀，跨 four.meme 4.5B / flap 5.55B 标尺一致）在金狗 190（增量胜率 63% / +38.1% vs `curVs>=60%` 55% / +29.2%）和三市场窗（+7.1% vs +4.4%）全面占优；上限 `marketCap <= 25` 相比 `curVs <= 300` 多救回 3~4 张 four.meme 金狗且金狗增量胜率 64.6%。
+- 离线逐 tick 卖出仿真预估（阶段一 V1 判据）：金狗 190 召回 ~115~123/190（纯增量 ~96~102 张，含 ~20 张做市门拦 + ~48 张零信号 + ~28 张 normal 丢弃，4/4 样例全中）；三市场窗纯增量 625 票、未加任何因子门即三窗全正（w1 +6.7% / w2 +5.3% / w3 +9.6%，胜率 42.9% / +7.7%）。
+
+*方案与实现*：
+- **FA 新增滚动窗口地板 6 键**（`src/services/FourMemeFactorAggregator.js`）：复用 `_relPriceTrend`（600s 保留窗、已过滤 `chainLate`/`price_outlier`/尘 tick）+ 单标量 `_relPriceTrendLastPruned`（`_pruneRelPriceTrend` splice 前记末被剪点，解决超 600s 停滞复苏的延续锚），单趟 `_dualWindowFloorStats` 零对象展开计算 `minMcap180s` / `minCurVs180sPct` / `relTrades180s` / `minMcap300s` / `minCurVs300sPct` / `relTrades300s`（未满窗 `min*` 恒 `null` fail-closed；静态挂载 `windowFloorStats` 供单测；底线值全留在条件串中，阶段二调线零 FA 改动）。
+- **注册表 PT164（`src/market-analysis/point-type-router.js`）+ 主包末位买腿 P27（`scripts/deploy-trading-strategy.cjs`）+ 前端短名（`experiment_token_returns.js`）**：
+  - `id: 'high_hold_retail'`，`active: false`，短名 `'高点站住'`，排 `unfired_low_activity` 之后、`even_liquidity_release` 之前（不抢任何现行激活类型）；P27 追加买腿末位（买腿 23→24，既有位置 id 零漂移，`buyPhase:'first'`、`cards:4`、`signalGate` 同 P26）。
+  - 两层同文判据：`tokenAgeSec >= 180 AND minMcap180s >= 10 AND relTrades180s >= 6 AND marketCap <= 25 AND holdersExDust >= 15 AND actTotalBnb30s <= 4.5 AND anchorTickIsBuy == 1 AND (fallLegSec < 15 OR fallLegSec IS NULL)`（下界 180s 不设上界，红线 14 `preFilter` 并集不变）。
+  - 初始 `policy`：`{ factorCheckArms: 'skip', actFront: 'pass', cheatCheck: 'skip', buyPoint: 'stuffingOnly' }`。
+
+*本地验证*：新增 `test/_test_high_hold_retail.cjs`（22/22 全通过，含 200 组随机序列暴力对拍、超 600s 裁剪延续锚、两阶段喂食恰计一次、红线 14 并集不变）；`_test_fa_factor_map_hot_path.cjs`（7/7）；受影响 30 套既有单测全部通过（`_test_mm_pull_speed_arms` 仅余 1 条存量 `?v=457` 不相干失败）；`deploy-trading-strategy.cjs` dry-run 校验通过。182 阶段一金狗 190 引擎回测待本条提交后执行补录。
+
+

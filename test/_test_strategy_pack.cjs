@@ -411,9 +411,9 @@ async function testE() {
         check('E1c 买腿全组装（3 条）且包缓存数组不被改写',
             out.buyStrategies.length === 3 && self._strategyDefinition.buyLegs.length === 3
             && out.sellStrategies === self._strategyDefinition.sellLegs);
-        check('E1d 审计 strategyResolved.pointTypes：source=registry / 未激活=market_maker_rhythm_pit,even_liquidity_release,early_liquidity_entry（PT144/T315；简化清理删 7 类型后仅剩 3 未激活）/ 无停用腿',
+        check('E1d 审计 strategyResolved.pointTypes：source=registry / 未激活=market_maker_rhythm_pit,high_hold_retail,even_liquidity_release,early_liquidity_entry（PT144/T317/T315）/ 无停用腿',
             self._strategyResolved.pointTypes.source === 'registry'
-            && self._strategyResolved.pointTypes.inactive.join(',') === 'market_maker_rhythm_pit,even_liquidity_release,early_liquidity_entry'
+            && self._strategyResolved.pointTypes.inactive.join(',') === 'market_maker_rhythm_pit,high_hold_retail,even_liquidity_release,early_liquidity_entry'
             && !self._strategyResolved.pointTypes.active.includes('market_maker_rhythm_pit')
             && self._strategyResolved.pointTypes.disabledLegs.length === 0
             && self._strategyResolved.pointTypes.active[0] !== 'normal'
@@ -495,12 +495,13 @@ async function testE() {
         await call(selfM);
         {
             const outM = build(selfM);
-            check('E7a 主包缺省（无覆盖）：回补腿 P22/P23 与普通做市币腿 P26 已组装、P20/P24/P25 不组装（买腿数=主包买腿数−3；T313 PT144 起旧做市腿 P20 随类型改名「强势做市币」缺省不组装）；审计 disabledLegs=[20,24,25] / inactive 首位=market_maker_rhythm_pit / source=registry',
-                outM.buyStrategies.length === MAIN.buyLegs.length - 3
+            check('E7a 主包缺省（无覆盖）：回补腿 P22/P23 与普通做市币腿 P26 已组装、P20/P24/P25/P27 不组装（买腿数=主包买腿数−4；T317 新增 P27 缺省未激活）；审计 disabledLegs=[20,24,25,27] / inactive 首位=market_maker_rhythm_pit / source=registry',
+                outM.buyStrategies.length === MAIN.buyLegs.length - 4
                 && outM.buyStrategies.some((l) => l.buyPhase === 'repeat')
                 && outM.buyStrategies.some((l) => l.priority === 26 && l.pointType === 'market_maker_regular_pit')
                 && !outM.buyStrategies.some((l) => l.priority === 20)
-                && JSON.stringify(selfM._pointTypeDisabledLegs) === '[20,24,25]'
+                && !outM.buyStrategies.some((l) => l.priority === 27)
+                && JSON.stringify(selfM._pointTypeDisabledLegs) === '[20,24,25,27]'
                 && selfM._strategyResolved.pointTypes.inactive[0] === 'market_maker_rhythm_pit'
                 && selfM._strategyResolved.pointTypes.source === 'registry');
             check('E7b 包缓存原样（主包买腿数组不被过滤落盘）', selfM._strategyDefinition.buyLegs.length === MAIN.buyLegs.length);
@@ -533,18 +534,19 @@ function testF() {
         24: 'early_liquidity_entry', // T315 前期流动性充裕·低位入场（buyPhase:'first'，类型未激活=不组装）
         25: 'even_liquidity_release', // T315 续七 流动性均匀释放（buyPhase:'first'，类型未激活=不组装）
         26: 'market_maker_regular_pit', // T313 普通做市币（buyPhase:'first'，类型 PT144 起缺省激活；旧做市腿 P20 的类型同批改名「强势做市币」+ 不激活）
+        27: 'high_hold_retail', // T317 高点站住的散户票（buyPhase:'first'，类型 PT164 起默认不激活=不组装）
     };
     const legs = PACK_DEFINITION.buyLegs;
     const bound = legs.filter((l) => l.pointType !== undefined);
-    check('F1 专属腿恰 P16~P26 携带绑定且类型逐条正确；ladder 十四腿无绑定',
-        bound.length === 9
+    check('F1 专属腿恰 P16~P27 携带绑定且类型逐条正确；ladder 十四腿无绑定',
+        bound.length === 10
         && legs.every((l) => (l.priority in BIND) === (l.pointType !== undefined) && (l.pointType === undefined || l.pointType === BIND[l.priority]))
         && legs.filter((l) => l.pointType === undefined).map((l) => l.priority).join(',') === '1,2,3,4,5,6,7,8,9,10,11,12,13,14',
         JSON.stringify(bound.map((l) => [l.priority, l.pointType])));
-    check('F2 绑定类型全在注册表；缺省不激活=P20（旧做市「强势做市币」，PT144）/ P24 / P25（T315 两类型）；缺省激活=P16 / P17 / P19 / P22 / P23 / P26（按包腿顺序）',
+    check('F2 绑定类型全在注册表；缺省不激活=P20（旧做市「强势做市币」，PT144）/ P24 / P25（T315 两类型）/ P27（T317 高点站住）；缺省激活=P16 / P17 / P19 / P22 / P23 / P26（按包腿顺序）',
         bound.every((l) => POINT_TYPES.some((t) => t.id === l.pointType))
         && bound.filter((l) => POINT_TYPES.some((t) => t.id === l.pointType && t.active === true)).map((l) => l.pointType).join(',') === 'famous_holder_cold_pit,strongbacker_solo_dance,steady_trend_climb,downtrend_recovery_reentry,stall_recovery_reentry,market_maker_regular_pit'
-        && bound.filter((l) => POINT_TYPES.some((t) => t.id === l.pointType && t.active === false)).map((l) => l.pointType).join(',') === 'market_maker_rhythm_pit,early_liquidity_entry,even_liquidity_release');
+        && bound.filter((l) => POINT_TYPES.some((t) => t.id === l.pointType && t.active === false)).map((l) => l.pointType).join(',') === 'market_maker_rhythm_pit,early_liquidity_entry,even_liquidity_release,high_hold_retail');
     const mods = PACK_DEFINITION.modules;
     check('F3 主包启用 pointType 模块且 validatePack 通过', mods.pointType === 'v1' && validatePack(PACK_DEFINITION).valid === true);
     check('F4 主包门链 = 因子代（T241 用户裁定「主包切因子代」）：三门 v2，factorCheck/pointType v1',

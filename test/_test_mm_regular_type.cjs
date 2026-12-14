@@ -138,7 +138,7 @@ const decideReal = (typeId, tf, snap) => {
 console.log(`A. 注册表条目（版本 ${R.POINT_TYPE_VERSION}）`);
 check('A1 旧类型「强势做市币」：id 不变、active:false、label 改名、判据与 policy 一字不动', () => {
     assert.ok(OLD, '旧类型缺失');
-    assert.strictEqual(R.POINT_TYPE_VERSION, 'PT163');
+    assert.strictEqual(R.POINT_TYPE_VERSION, 'PT164');
     assert.strictEqual(OLD.active, false);
     assert.strictEqual(OLD.label, OLD_LABEL);
     assert.strictEqual(OLD.condition, OLD_COND);
@@ -162,7 +162,7 @@ check('A3 ★排位：新类型紧随旧类型之后（持续上涨 → 旧做�
     assert.deepStrictEqual(eff.slice(eff.indexOf(NEW_ID) - 1, eff.indexOf(NEW_ID) + 2), ['steady_trend_climb', NEW_ID, 'unfired_low_activity'],
         '缺省下新做市类型前一位=持续上涨、后一位=未火低活');
     assert.strictEqual(ids[ids.length - 1], 'normal');
-    assert.strictEqual(R.POINT_TYPES.length, 13);
+    assert.strictEqual(R.POINT_TYPES.length, 14);
 });
 check('A4 注册表自校验过 FA 真键集；新判据引用的键全在 FA 键集', () => {
     const fa = new FourMemeFactorAggregator({}, { info() {}, warn() {}, error() {} });
@@ -195,10 +195,10 @@ console.log('B. 两层同文（注册表判据 ↔ 主包专属腿）');
 const byPrio = (n) => PACK.buyLegs.find((l) => l.priority === n);
 const L26 = byPrio(26);
 const L20 = byPrio(20);
-check('B1 ★新腿 P26：追加在买腿数组末位、绑定新类型、condition ≡ 注册表新判据、首买腿 / 不限次 / 4 卡、signalGate 同 P20', () => {
+check('B1 ★新腿 P26：绑定新类型、condition ≡ 注册表新判据、首买腿 / 不限次 / 4 卡、signalGate 同 P20（T317 起末位追加 P27 高点站住）', () => {
     assert.ok(L26, '缺 P26');
-    assert.strictEqual(PACK.buyLegs.length, 23);
-    assert.strictEqual(PACK.buyLegs[PACK.buyLegs.length - 1], L26, '新腿须在数组末位（既有腿位置 id 不漂移）');
+    assert.strictEqual(PACK.buyLegs.length, 24);
+    assert.strictEqual(PACK.buyLegs[PACK.buyLegs.length - 2], L26, 'P26 位置不变（末位为 T317 追加的 P27）');
     assert.strictEqual(L26.action, 'buy');
     assert.strictEqual(L26.pointType, NEW_ID);
     assert.strictEqual(L26.condition, NEW.condition);
@@ -422,7 +422,7 @@ check('E1 ★缺省：同时满足两版判据 → 归普通做市币（强势�
     const r = R.classifyPointType(BOTH);
     assert.strictEqual(r.type, NEW_ID);
     assert.deepStrictEqual(r.policy, NEW_POLICY);
-    assert.strictEqual(r.version, 'PT163');
+    assert.strictEqual(r.version, 'PT164');
     assert.strictEqual(r.label, NEW_LABEL);
     assert.deepStrictEqual(Object.keys(r.snapshot).sort(), ['actTotalBnb', 'blockGapLe1Pct16', 'bundle2WalletBnbSharePct', 'currentVsLaunchPct', 'firstBlockBuySupplyPct',
         'launchBundleClusterSharePct', 'minMaxBlockSpan', 'tokenAgeSec', 'tradedBlkCount', 'tradesPerSecSinceLaunch'].sort());

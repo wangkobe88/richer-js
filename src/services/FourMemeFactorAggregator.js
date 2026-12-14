@@ -215,6 +215,112 @@ function _reboundFromWindowLow(arr, winSec) {
 }
 
 /**
+ * T317 滚动时间窗地板统计（纯函数，2026-12-14「高点站住的散户票」`high_hold_retail` 原料）：
+ * 计算 `[now - winSec*1000, now]` 整个时间窗内（含进入窗口时刻的延续价）可靠价的最低值
+ * 以及 `(now - winSec*1000, now]` 窗内实际发生的可靠成交笔数。
+ *
+ * 数学等价性：「价格已连续至少 W 秒未跌穿底线 X」⟺ 窗口内（含进入窗口时刻的延续价）最低值 >= X
+ * 且票首笔可靠价早于或等于 `now - W`。底线值留给策略条件串配置，后续调线零 FA 改动。
+ *
+ * 口径：
+ *   - 原料=_relPriceTrend（chainLate/outlier/尘不进，链序到达=ts 非降，写点在价格段=两阶段喂食恰计一次）
+ *   - lastPruned=_relPriceTrendLastPruned（_pruneRelPriceTrend splice 头段前保存的最后一个被剪点，
+ *     保证停滞超过 600s 保留窗再复苏时进入窗口的延续价仍精确）
+ *   - 严格因果：now 由 buildFactorMap(state, now) 传入，忽略 ts > now 的点（零前视、禁 Date.now）
+ *   - 覆盖性防线：必须存在 ts <= cutoff 的延续价锚点（在 arr 或 lastPruned 中）；未满 winSec →
+ *     minPrice=null（fail-closed：裸比较 `>= X` 恒 false，年轻票绝不伪命中）
+ *   - relTrades=窗口 (cutoff, now] 内实际发生的可靠成交笔数（整数 ≥0；无行=0）
+ */
+function windowFloorStats(arr, lastPruned, now, winSec) {
+    if (!(now > 0) || !(winSec > 0)) return { minPrice: null, relTrades: 0 };
+    const cutoff = now - winSec * 1000;
+    let minPrice = Infinity;
+    let relTrades = 0;
+    let hasAnchor = false;
+    if (arr && arr.length > 0) {
+        for (let i = arr.length - 1; i >= 0; i--) {
+            const pt = arr[i];
+            if (pt.ts > now) continue;
+            if (pt.ts > cutoff) {
+                if (pt.price > 0) {
+                    relTrades++;
+                    if (pt.price < minPrice) minPrice = pt.price;
+                }
+            } else {
+                if (pt.price > 0) {
+                    if (pt.price < minPrice) minPrice = pt.price;
+                    hasAnchor = true;
+                    break;
+                }
+            }
+        }
+    }
+    if (!hasAnchor && lastPruned && lastPruned.ts <= cutoff && lastPruned.price > 0) {
+        if (lastPruned.price < minPrice) minPrice = lastPruned.price;
+        hasAnchor = true;
+    }
+    return {
+        minPrice: (hasAnchor && Number.isFinite(minPrice)) ? minPrice : null,
+        relTrades,
+    };
+}
+
+/**
+ * T317 单趟同时计算 180s（3 分钟）与 300s（5 分钟）两窗地板统计，与分别调用两次
+ * `windowFloorStats(..., 180)` / `windowFloorStats(..., 300)` 逐位等价（零新数组分配，热路径 O(k)）。
+ */
+function _dualWindowFloorStats(arr, lastPruned, now) {
+    if (!(now > 0)) return { min180: null, cnt180: 0, min300: null, cnt300: 0 };
+    const cut180 = now - 180000;
+    const cut300 = now - 300000;
+    let min180 = Infinity, cnt180 = 0, has180 = false;
+    let min300 = Infinity, cnt300 = 0, has300 = false;
+    if (arr && arr.length > 0) {
+        for (let i = arr.length - 1; i >= 0; i--) {
+            const pt = arr[i];
+            if (pt.ts > now) continue;
+            const p = pt.price;
+            if (!(p > 0)) continue;
+            if (pt.ts > cut180) {
+                cnt180++;
+                cnt300++;
+                if (p < min180) min180 = p;
+                if (p < min300) min300 = p;
+            } else {
+                if (!has180) {
+                    if (p < min180) min180 = p;
+                    has180 = true;
+                }
+                if (pt.ts > cut300) {
+                    cnt300++;
+                    if (p < min300) min300 = p;
+                } else {
+                    if (p < min300) min300 = p;
+                    has300 = true;
+                    break;
+                }
+            }
+        }
+    }
+    if (lastPruned && lastPruned.price > 0) {
+        if (!has180 && lastPruned.ts <= cut180) {
+            if (lastPruned.price < min180) min180 = lastPruned.price;
+            has180 = true;
+        }
+        if (!has300 && lastPruned.ts <= cut300) {
+            if (lastPruned.price < min300) min300 = lastPruned.price;
+            has300 = true;
+        }
+    }
+    return {
+        min180: (has180 && Number.isFinite(min180)) ? min180 : null,
+        cnt180,
+        min300: (has300 && Number.isFinite(min300)) ? min300 : null,
+        cnt300,
+    };
+}
+
+/**
  * T239 持续趋势斜率（纯函数，2026-11-25 金狗「上涨趋势形成后一直拉盘/散户慢速
  * 拉升盘」两分类提案——用户方法「价格均值回归线：线往上，拒绝太陡也拒绝太平」）：
  * MA60 = 最近 60s 可靠价均值；键值 = MA60(末) 较 MA60(末-60s) 的涨跌 %
@@ -3449,6 +3555,7 @@ class FourMemeFactorAggregator extends EventEmitter {
             _recentPrices: [],   // 最近 5 笔已接受价（离群中位基准）
             _priceSeries: [],    // 10s 桶价格序列（trend* 因子，8 点）
             _relPriceTrend: [],  // 可靠价时序 {ts,price}（T185 chg5/10/30 短窗动量原料；链序 push+摊销裁剪，见 _pruneRelPriceTrend）
+            _relPriceTrendLastPruned: null, // T317 _pruneRelPriceTrend 裁掉的最后一个点 {ts,price}（超 600s 停滞再复苏时的窗口延续价锚）
             _tradedBlockPrices: [], // T249 有交易块末价链 {blockNumber,ts,price}（块窗键原料；同块末笔更新/push 新块；保留最近 40 块）
             _tradedBlockCount: 0, // T249 全史有交易块数（观察键——「撑不起趋势」的块数不足形状）
             _max5sRisePct: 0,  // PT45 陡升历史最大（5s 窗 min→max 涨幅单调 max——开源圣人 2s +74% 垂直拉案；famous 主导豁免原料）
@@ -4114,7 +4221,14 @@ class FourMemeFactorAggregator extends EventEmitter {
         const cutoff = now - 2 * CHG_LONG_TREND_WINDOW_MS;
         let i = 0;
         while (i < arr.length && arr[i].ts < cutoff) i++;
-        if (i > 0) arr.splice(0, i);
+        if (i > 0) {
+            // T317：记录被裁掉的最后一个有效点，避免停滞超 600s 后窗前延续价丢失
+            const lastCut = arr[i - 1];
+            if (lastCut && lastCut.price > 0) {
+                state._relPriceTrendLastPruned = { ts: lastCut.ts, price: lastCut.price };
+            }
+            arr.splice(0, i);
+        }
     }
 
     /**
@@ -6605,6 +6719,19 @@ class FourMemeFactorAggregator extends EventEmitter {
 
         // trend*：10s 桶价格序列（8 点窗，与 TrendDetector 固定窗口口径一致）
         const prices = state._priceSeries.map(p => p.price);
+        // T317 滚动窗口地板 6 键（180s / 300s 最低市值、最低较发行价涨幅、可靠成交笔数）：
+        // 先单趟预计算成标量再写普通键进字面量（严禁对象展开，保 V8 热路径，见 _test_fa_factor_map_hot_path）
+        const _wfLaunch = _floorLaunchPriceBnb(
+            this._perTokenLaunch(state),
+            state._minRelPriceBnb || state._firstBuyPriceBnb,
+        ) ?? state._relFirstPriceBnb;
+        const _wf = _dualWindowFloorStats(state._relPriceTrend, state._relPriceTrendLastPruned, now);
+        const _minMcap180s = (state.totalSupply > 0 && _wf.min180 !== null) ? _wf.min180 * state.totalSupply : null;
+        const _minCurVs180sPct = (_wfLaunch > 0 && _wf.min180 !== null)
+            ? parseFloat((100 * (_wf.min180 / _wfLaunch - 1)).toFixed(2)) : null;
+        const _minMcap300s = (state.totalSupply > 0 && _wf.min300 !== null) ? _wf.min300 * state.totalSupply : null;
+        const _minCurVs300sPct = (_wfLaunch > 0 && _wf.min300 !== null)
+            ? parseFloat((100 * (_wf.min300 / _wfLaunch - 1)).toFixed(2)) : null;
         // T313 续十 最佳出货钱包指针（见 _dumpTouch）——先取出来再进字面量：
         // ★因子表字面量（几百键）中间不能放对象展开：V8 会放弃字面量快路径、把整张表退化成字典对象，热路径慢约 7 倍
         const _dumpBest = state._dumpBest;
@@ -6748,6 +6875,16 @@ class FourMemeFactorAggregator extends EventEmitter {
                 return (launch > 0)
                     ? parseFloat((100 * (state._relHighestPriceBnb / launch - 1)).toFixed(2)) : null;
             })(),
+            // T317 滚动窗口地板 6 键（2026-12-14「高点站住的散户票」high_hold_retail 载体）：
+            // 过去 180s / 300s 完整窗口（含进入窗口时刻的延续价）的最低市值（BNB）、最低较发行价涨幅 %
+            // 及窗口内实际发生的可靠成交笔数。未满窗 → minMcap* / minCurVs*Pct 恒 null（fail-closed）；
+            // 底线值留给策略条件串配置，调线零 FA 改动。
+            minMcap180s: _minMcap180s,
+            minCurVs180sPct: _minCurVs180sPct,
+            relTrades180s: _wf.cnt180,
+            minMcap300s: _minMcap300s,
+            minCurVs300sPct: _minCurVs300sPct,
+            relTrades300s: _wf.cnt300,
             // T185 价格动量短窗三键（2026-11-18 recoveryHold「正在回涨」判据载体，
             // 案源 bt-v153 0x89aa…7777 闪砸 V 反被 bypass 卖在半山腰）：口径与 BP
             // snapshot chgOf 逐字同源（末可靠价 vs W 秒前最近可靠价，窗内无更早价
@@ -8053,4 +8190,6 @@ FourMemeFactorAggregator.TINY_BUY_CROWD_LINES = Object.freeze({
 
 FourMemeFactorAggregator.postPeakLiqPctOf = postPeakLiqPctOf;   // T315 续七 纯函数（单测直调）
 FourMemeFactorAggregator.POST_PEAK_LIQ_MAX_SEC = POST_PEAK_LIQ_MAX_SEC;
+FourMemeFactorAggregator.windowFloorStats = windowFloorStats;   // T317 滚动窗口地板纯函数（单测直调）
+FourMemeFactorAggregator._dualWindowFloorStats = _dualWindowFloorStats;
 module.exports = FourMemeFactorAggregator;

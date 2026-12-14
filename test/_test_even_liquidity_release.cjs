@@ -151,12 +151,13 @@ check('B4 policy = 原臂全豁免四键（recent_buy_surge 臂已于简化清�
   assert.deepStrictEqual(BASE.policy, FULL_EXEMPT);
   assert.deepStrictEqual(T.policy, FULL_EXEMPT);
 });
-check('B5 版本 PT141', () => assert.strictEqual(POINT_TYPE_VERSION, 'PT163'));
+check('B5 版本 PT164', () => assert.strictEqual(POINT_TYPE_VERSION, 'PT164'));
 
 console.log('C. ★排位');
-check('C1 unfired_low_activity → 本类型 → early_liquidity_entry → normal', () => {
+check('C1 unfired_low_activity → high_hold_retail → 本类型 → early_liquidity_entry → normal', () => {
   const i = IDS.indexOf(ID);
-  assert.strictEqual(IDS[i - 1], 'unfired_low_activity');
+  assert.strictEqual(IDS[i - 1], 'high_hold_retail');
+  assert.strictEqual(IDS[i - 2], 'unfired_low_activity');
   assert.strictEqual(IDS[i + 1], BASE_ID);
   assert.strictEqual(IDS[IDS.indexOf(BASE_ID) + 1], 'normal');
   assert.strictEqual(IDS[IDS.length - 1], 'normal');
@@ -225,11 +226,12 @@ check('F1 priority 25 / buyPhase first / maxExecutions null / cards 4', () => {
 check('F2 signalGate：maxTriggers 1 / fpRetry 0 / recheckCondition null / bpPassLevels good+neutral', () => {
   assert.deepStrictEqual(LEG.signalGate, { maxTriggers: 1, recheckCondition: null, fpRetry: 0, bpPassLevels: ['good', 'neutral'] });
 });
-check('F3 ★追加买腿数组末位（既有 23 腿位置 id 不变）；买腿总数 25（T313 起末位是 P26 普通做市币臂，本腿退居倒数第二）', () => {
+check('F3 ★既有腿位置 id 不变；买腿总数 24（末三位 P25 / P26 / P27）', () => {
   const B = PACK_DEFINITION.buyLegs;
-  assert.strictEqual(B.length, 23);
-  assert.strictEqual(B[B.length - 1], B.find((l) => l.pointType === 'market_maker_regular_pit'));
-  assert.strictEqual(B[B.length - 2], LEG);
+  assert.strictEqual(B.length, 24);
+  assert.strictEqual(B[B.length - 1], B.find((l) => l.pointType === 'high_hold_retail'));
+  assert.strictEqual(B[B.length - 2], B.find((l) => l.pointType === 'market_maker_regular_pit'));
+  assert.strictEqual(B[B.length - 3], LEG);
   const byPri = (p) => B.find((l) => l.priority === p);
   assert.strictEqual(byPri(24).pointType, BASE_ID);
   assert.strictEqual(byPri(23).pointType, 'stall_recovery_reentry');

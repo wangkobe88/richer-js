@@ -880,6 +880,10 @@ function scenarioFactorKeys(FA, baselineKeys) {
         // 做市币「两个最大捆绑块买入总和」门 mm_double_giant_block 的判据源）
         // ——详见 _test_mm_double_giant_block.cjs
         'top2BlockBuyBnb',
+        // T317 滚动窗口地板 6 键（180s / 300s 最低市值 BNB、最低较发行价涨幅 %、窗内可靠成交笔数；
+        // 高点站住的散户票 high_hold_retail 载体）——详见 _test_high_hold_retail.cjs
+        'minMcap180s', 'minCurVs180sPct', 'relTrades180s',
+        'minMcap300s', 'minCurVs300sPct', 'relTrades300s',
     ];
     const added = [...keys].filter(k => !baselineKeys.has(k));
     // T71（2026-10-26）防复活反证：earlyTrades* 出生锚 90s 冻结窗十键整族已删

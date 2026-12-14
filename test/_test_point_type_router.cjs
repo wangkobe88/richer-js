@@ -508,8 +508,8 @@ console.log('G. T242 实验级点位类型激活（2026-11-26 用户指令「将
     throwsWith(() => assertLegPointTypeBindings([{ priority: 16, pointType: 'nope' }], true), '绑定非法 "nope"');
     throwsWith(() => assertLegPointTypeBindings([{ priority: 19, pointType: 'steady_trend_climb' }], false), '未启用 modules.pointType');
   });
-  check('G12 注册表自洽：注册表缺省下未激活=旧做市 market_maker_rhythm_pit（PT144 改名「强势做市币」+ 不激活）/ 前期流动性充裕 even_liquidity_release 与 early_liquidity_entry（T315）；normal 末位', () => {
-    assert.deepStrictEqual(IDS.filter((id) => !registryDefault[id]), ['market_maker_rhythm_pit', 'even_liquidity_release', 'early_liquidity_entry']);
+  check('G12 注册表自洽：注册表缺省下未激活=旧做市 market_maker_rhythm_pit / 高点站住 high_hold_retail（T317）/ 前期流动性充裕 even_liquidity_release 与 early_liquidity_entry（T315）；normal 末位', () => {
+    assert.deepStrictEqual(IDS.filter((id) => !registryDefault[id]), ['market_maker_rhythm_pit', 'high_hold_retail', 'even_liquidity_release', 'early_liquidity_entry']);
     assert.strictEqual(IDS[IDS.length - 1], 'normal');
   });
   check('G13 源码锁：引擎三处消费（_resolveStrategyPack 解析+绑定防线 / _buildStrategyConfig 过滤 / _classifyPointType 传表）', () => {
@@ -536,10 +536,11 @@ console.log('I. T272 低活跃度类型 activity_low（2026-12-01 用户指令�
   const byId = (id) => R.POINT_TYPES.find((t) => t.id === id);
   const BURST = { actTotalBnb30s: 0.3, actTraders: 3, burstStallMs: 45000, burstWaveSec: 4, burstWaveBuyBnb: 0.35, burstWaveBuyN: 3, burstWaveSellBnb: 0 };
   const BURST_KEYS = ['burstStallMs', 'burstWaveSec', 'burstWaveBuyBnb', 'burstWaveBuyN', 'burstWaveSellBnb'];
-  check('I1 排位与激活：unfired_low_activity 紧跟 market_maker_regular_pit、even_liquidity_release 之前且 active:true；normal 仍末位兜底（condition=null）；id 唯一', () => {
-    assert.deepStrictEqual(IDS.slice(-7), ['steady_trend_climb', 'market_maker_rhythm_pit', 'market_maker_regular_pit', 'unfired_low_activity', 'even_liquidity_release', 'early_liquidity_entry', 'normal']);
+  check('I1 排位与激活：unfired_low_activity 紧跟 market_maker_regular_pit、high_hold_retail 之前且 active:true；normal 仍末位兜底（condition=null）；id 唯一', () => {
+    assert.deepStrictEqual(IDS.slice(-8), ['steady_trend_climb', 'market_maker_rhythm_pit', 'market_maker_regular_pit', 'unfired_low_activity', 'high_hold_retail', 'even_liquidity_release', 'early_liquidity_entry', 'normal']);
     assert.strictEqual(IDS[IDS.indexOf('unfired_low_activity') - 1], 'market_maker_regular_pit');
-    assert.strictEqual(IDS[IDS.indexOf('unfired_low_activity') + 1], 'even_liquidity_release', 'T315 续七 子类型须紧随 unfired');
+    assert.strictEqual(IDS[IDS.indexOf('unfired_low_activity') + 1], 'high_hold_retail', 'T317 高点站住须紧随 unfired');
+    assert.strictEqual(IDS[IDS.indexOf('high_hold_retail') + 1], 'even_liquidity_release', 'T315 续七 子类型紧随 high_hold_retail');
     assert.strictEqual(IDS[IDS.indexOf('even_liquidity_release') + 1], 'early_liquidity_entry', 'T315 续七：子类型须排在原臂之前（判据是原臂的超集）');
     assert.strictEqual(IDS[IDS.indexOf('early_liquidity_entry') + 1], 'normal', 'T315 原臂排 unfired 之后 normal 之前（价位域与 steady/弱庄 重叠，首匹配排其后）');
     assert.strictEqual(byId('unfired_low_activity').active, true);
