@@ -98,7 +98,7 @@ check('B3b ★决策依据（事故现场留档）：首版正常门链下新腿
   // ⚠首版（正常门链）结果：新腿净额 w1 +0.5254 / w2 −0.4026 B，金狗 68 只买到 3 张。
   assert.ok(/launchBigBuySharePct >= 30/.test(T.condition));
 });
-check('B4 版本 ≥ PT139（PT139=本类型；PT140=T315 续七 子类型 even_liquidity_release；PT164=T317 high_hold_retail；PT165=T317 续 上限 16 + chg5Pct>=0）', () => assert.ok(['PT139', 'PT159', 'PT163', 'PT164', 'PT165'].includes(POINT_TYPE_VERSION), POINT_TYPE_VERSION));
+check('B4 版本 ≥ PT139（PT139=本类型；PT140=T315 续七 子类型 even_liquidity_release；PT164=T317 high_hold_retail；PT165=T317 续 上限 16 + chg5Pct>=0；PT166=T317 续二 上限放回 25）', () => assert.ok(['PT139', 'PT159', 'PT163', 'PT164', 'PT165', 'PT166'].includes(POINT_TYPE_VERSION), POINT_TYPE_VERSION));
 
 console.log('C. ★排位');
 check('C1 排 unfired_low_activity 之后、normal 之前（unfired → high_hold_retail → 子类型 → 本类型 → normal）', () => {

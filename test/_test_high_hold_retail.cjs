@@ -6,9 +6,9 @@
 //      纯函数 windowFloorStats 真值表 / ★200 组随机序列暴力对拍（_dualWindowFloorStats ≡ 两次 windowFloorStats ≡ 独立参考实现）/
 //      真 FA 端到端（未满窗 null、满 180s/300s 出值、窗内跌穿、尘/outlier 过滤、超 600s 裁剪后走 _relPriceTrendLastPruned 延续价）/
 //      ★两阶段喂食（deferWallet）恰计一次 ≡ 直推 / 探针收键
-//   B. 注册表条目：id / active:false / label / 判据全文 / policy（全豁免+塞单门）/ 版本 PT165 / assertPointTypesValid
+//   B. 注册表条目：id / active:false / label / 判据全文 / policy（全豁免+塞单门）/ 版本 PT166 / assertPointTypesValid
 //   C. ★排位锁：unfired_low_activity → high_hold_retail → even_liquidity_release → early_liquidity_entry → normal；缺省有效阶梯不变
-//   D. 判据 9 子句边界真值表 + null fail-closed + 样例形状正例与高位横住/死尸/接刀/此刻在跌反例（T317 续：上限 16 + chg5Pct >= 0，含「急跌后已回稳」放行）
+//   D. 判据 9 子句边界真值表 + null fail-closed + 样例形状正例与超上限/死尸/接刀/此刻在跌反例（T317 续：买点此刻近 5 秒不跌 chg5Pct >= 0，含「急跌后已回稳」放行；上限 16 已于 T317 续二放回 25）
 //   E. ★★两层同文锁：注册表判据 ≡ 主包 P27 腿判据；不含算术运算符；页面词法可解析
 //   F. 腿形状锁：priority 27 / 末位不漂移 / buyPhase:'first' / cards:4 / signalGate / ★红线 14（FA preFilter 区间并集不变）
 //   G. 分类端到端：未激活落 normal / 实验级激活归 high_hold_retail / 不抢做市与持续上涨 / 真 FA 端到端 180s 站住命中
@@ -26,7 +26,7 @@ const { ConditionEvaluator } = require(path.join(ROOT, 'src/strategies/Condition
 const ID = 'high_hold_retail';
 const LABEL = '高点站住的散户票：拉升后长时间不跌穿市值底线、非快拉接盘';
 const COND = 'tokenAgeSec >= 180 AND minMcap180s >= 10 AND relTrades180s >= 6 '
-  + 'AND marketCap <= 16 AND holdersExDust >= 15 AND actTotalBnb30s <= 4.5 '
+  + 'AND marketCap <= 25 AND holdersExDust >= 15 AND actTotalBnb30s <= 4.5 '
   + 'AND anchorTickIsBuy == 1 AND chg5Pct >= 0 AND (fallLegSec < 15 OR fallLegSec IS NULL)';
 const NEW_FA_KEYS = ['minMcap180s', 'minCurVs180sPct', 'relTrades180s', 'minMcap300s', 'minCurVs300sPct', 'relTrades300s'];
 const T0 = 1700000000000;
@@ -219,8 +219,8 @@ check('B1 条目存在 / active:false / label / 判据全文 / policy 全豁免+
   assert.strictEqual(ENTRY.condition, COND);
   assert.deepStrictEqual(ENTRY.policy, { factorCheckArms: 'skip', actFront: 'pass', cheatCheck: 'skip', buyPoint: 'stuffingOnly' });
 });
-check('B2 版本 PT165 且 assertPointTypesValid 过 FA 真键集', () => {
-  assert.strictEqual(POINT_TYPE_VERSION, 'PT165');
+check('B2 版本 PT166 且 assertPointTypesValid 过 FA 真键集', () => {
+  assert.strictEqual(POINT_TYPE_VERSION, 'PT166');
   assertPointTypesValid([...mkFA().getFactorKeys()]);
 });
 
@@ -243,7 +243,7 @@ console.log('D. 判据真值表与边界');
 const ev = new ConditionEvaluator();
 const ast = ev.parseCondition(COND);
 const GOOD = {
-  tokenAgeSec: 180, minMcap180s: 10, relTrades180s: 6, marketCap: 16,
+  tokenAgeSec: 180, minMcap180s: 10, relTrades180s: 6, marketCap: 25,
   holdersExDust: 15, actTotalBnb30s: 4.5, anchorTickIsBuy: 1, chg5Pct: 0, fallLegSec: 14.9,
 };
 check('D1 全线恰过（含 fallLegSec=0 / null、chg5Pct=0 持平）→ true', () => {
@@ -252,14 +252,16 @@ check('D1 全线恰过（含 fallLegSec=0 / null、chg5Pct=0 持平）→ true',
   assert.strictEqual(ev.evaluate(ast, { ...GOOD, fallLegSec: null }), true);
   assert.strictEqual(ev.evaluate(ast, { ...GOOD, chg5Pct: 0 }), true, '近 5 秒持平=不跌，放行');
   assert.strictEqual(ev.evaluate(ast, { ...GOOD, chg5Pct: 12.5, marketCap: 15.9 }), true, '慢涨/急涨都放行（不封上涨动量）');
+  // T317 续二（PT166）：上限 16 → 25——16~25 B 的高位横住票重新可买（「市值这一刀等优化到最后再砍」）
+  for (const mc of [16.01, 18, 20, 24.99, 25]) assert.strictEqual(ev.evaluate(ast, { ...GOOD, marketCap: mc }), true, `市值 ${mc} B 应放行`);
 });
-check('D2 9 子句逐条破线 → 全部 false（含高位横住 / 死尸零成交 / 少人 / 爆量 / 卖单 / 此刻在跌 / 长下跌腿）', () => {
+check('D2 9 子句逐条破线 → 全部 false（含超上限 / 死尸零成交 / 少人 / 爆量 / 卖单 / 此刻在跌 / 长下跌腿）', () => {
   const badCases = [
     ['票龄不足 180s', { tokenAgeSec: 179.9 }],
     ['180s 曾跌穿 10B', { minMcap180s: 9.99 }],
     ['180s 成交不足 6 笔（死尸冻结）', { relTrades180s: 5 }],
-    ['当前市值 >16B（高位横住——T317 续 上限 25→16）', { marketCap: 16.01 }],
-    ['当前市值 25B（旧上限内、新上限外）', { marketCap: 25 }],
+    ['当前市值 >25B（超出上限）', { marketCap: 25.01 }],
+    ['当前市值 30B', { marketCap: 30 }],
     ['有效持币人不足 15', { holdersExDust: 14 }],
     ['近 30s 成交 >4.5B（爆量脉冲接盘）', { actTotalBnb30s: 4.51 }],
     ['最新一笔是卖出', { anchorTickIsBuy: 0 }],
