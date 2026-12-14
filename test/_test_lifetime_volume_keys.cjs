@@ -1,17 +1,17 @@
 #!/usr/bin/env node
 /**
- * FA 跨 prune 全史累计三键单测（2026-11-26 캐시덕 0xe48e 案——用户发现冷寂重启票
+ * FA 跨 prune 全史累计两键单测（2026-11-26 캐시덕 0xe48e 案——用户发现冷寂重启票
  * 买入前交易额显示 1.9B 而全史 27B+）：pruneStaleTokens 30min 无活动整删 state、
  * 复流重建 totalBuyBnb 归零重计 → buyVolumeBnb 只含重启后量。「生命周期结束」
- * 判据需要全史口径 → 新增 lifetimeBuyVolumeBnb/lifetimeSellVolumeBnb/
- * lifetimeTradeVolumeBnb（实例级 this._lifetimeVolumes Map——2026-12-04 由模块级迁入，
- * prune 不清、跨 state 生命、同进程多 FA 实例互不串扰）。
+ * 判据需要全史口径 → 新增 lifetimeBuyVolumeBnb/lifetimeTradeVolumeBnb
+ * （lifetimeSellVolumeBnb 已随 FA 死键清理删除；实例级 this._lifetimeVolumes Map——
+ * 2026-12-04 由模块级迁入，prune 不清、跨 state 生命、同进程多 FA 实例互不串扰）。
  *
  * 覆盖：
  *   A. 累积正确性（买卖混排精确值；有证据零值语义=未 tick 时 0 非 null）
  *   B. prune 重建后 lifetime 不回零（事故现场反证：buyVolumeBnb=重启后量、
  *      lifetime*=全史累计）
- *   C. 三键进 getFactorKeys 探针（未知因子三防线自动认得）
+ *   C. 两键进 getFactorKeys 探针（未知因子三防线自动认得）
  *   D. 源码口径断言（写点与 totalBuyBnb 同位 / 实例级 Map prune 不清）
  *   E. 双实例隔离（模块级时代同地址跨实例双倍累计的事故现场反证）
  *
@@ -55,9 +55,8 @@ console.log('A. 累积正确性');
   // 未注册未 tick：三键 0 非 null（有证据零值）
   fa.registerToken(ADDR_A, { createdAtMs: T0, totalSupply: 1e9, symbol: 'T', creatorAddress: null });
   let f = fa.buildFactorMap(ADDR_A, T0 + 60000);
-  check('A1 未 tick 三键=0（有证据零值，非 null）', () => {
+  check('A1 未 tick 两键=0（有证据零值，非 null）', () => {
     assert.strictEqual(f.lifetimeBuyVolumeBnb, 0);
-    assert.strictEqual(f.lifetimeSellVolumeBnb, 0);
     assert.strictEqual(f.lifetimeTradeVolumeBnb, 0);
   });
   // 买卖混排
@@ -67,9 +66,8 @@ console.log('A. 累积正确性');
   feed(fa, ADDR_A, { trade_type: 'buy', bnb_amount: 0.6, timestamp: T0 + 4000, block_number: 104 });
   f = fa.buildFactorMap(ADDR_A, T0 + 60000);
   check('A2 lifetimeBuyVolumeBnb = 1.5+2.5+0.6 = 4.6', () => assert.ok(Math.abs(f.lifetimeBuyVolumeBnb - 4.6) < 1e-9));
-  check('A3 lifetimeSellVolumeBnb = 0.4', () => assert.ok(Math.abs(f.lifetimeSellVolumeBnb - 0.4) < 1e-9));
-  check('A4 lifetimeTradeVolumeBnb = 5.0', () => assert.ok(Math.abs(f.lifetimeTradeVolumeBnb - 5.0) < 1e-9));
-  check('A5 与 buyVolumeBnb/sellVolumeBnb 同位一致（无 prune 时两口径相等）', () => {
+  check('A3 lifetimeTradeVolumeBnb = 5.0', () => assert.ok(Math.abs(f.lifetimeTradeVolumeBnb - 5.0) < 1e-9));
+  check('A4 与 buyVolumeBnb/sellVolumeBnb 同位一致（无 prune 时两口径相等）', () => {
     assert.ok(Math.abs(f.buyVolumeBnb - 4.6) < 1e-9);
     assert.ok(Math.abs(f.sellVolumeBnb - 0.4) < 1e-9);
   });
@@ -102,10 +100,11 @@ console.log('C. getFactorKeys 探针');
 {
   const fa = newFA();
   const keys = fa.getFactorKeys();
-  check('C1 三键进探针（未知因子三防线自动认得）', () => {
-    for (const k of ['lifetimeBuyVolumeBnb', 'lifetimeSellVolumeBnb', 'lifetimeTradeVolumeBnb']) {
+  check('C1 两键进探针（未知因子三防线自动认得）', () => {
+    for (const k of ['lifetimeBuyVolumeBnb', 'lifetimeTradeVolumeBnb']) {
       assert.ok(keys.has(k), k + ' 缺失（getFactorKeys 返回 Set）');
     }
+    assert.ok(!keys.has('lifetimeSellVolumeBnb'), 'lifetimeSellVolumeBnb 应已删除');
   });
 }
 
@@ -150,5 +149,5 @@ console.log('E. 双实例隔离');
   check('E3 before 快照不受影响', () => assert.ok(Math.abs(before - 0.6) < 1e-9, `实际 ${before}`));
 }
 
-console.log(`\n${failed === 0 ? '✅' : '❌'} lifetime 三键单测：${passed} 通过 / ${failed} 失败`);
+console.log(`\n${failed === 0 ? '✅' : '❌'} lifetime 两键单测：${passed} 通过 / ${failed} 失败`);
 process.exit(failed === 0 ? 0 : 1);

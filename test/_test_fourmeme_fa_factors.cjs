@@ -640,9 +640,9 @@ function scenarioFactorKeys(FA, baselineKeys) {
         // mcapFromPeakPct 较峰回撤 / quiet 静默段三键——详见 _test_signal_source_factors.cjs）
         'recentBlockDropPct', 'mcapFromPeakPct',
         'quietSpanMs', 'quietSurgeBuyBnb', 'quietSurgeSec',
-        // 2026-11-18 T184 聪明钱涌入状态机三键（smart-inflow 备选策略：实体接力事件
+        // 2026-11-18 T184 聪明钱涌入状态机 ready 键（smart-inflow 备选策略：实体接力事件
         // 锁存 + ready 保持窗——详见 _test_smart_inflow_factors.cjs）
-        'smartInflowReady', 'smartInflowChainSize', 'smartInflowChainBnb',
+        'smartInflowReady',
         // ── 存量补登（2026-11-05 清点：前批加键未同步本白名单，共 73 键零漏登核对）──
         // T107 市值拱形三键（峰市值锚/距峰秒/半程秒）
         'mcapPeakBnb', 'secSinceMcapPeak', 'mcapRiseHalfSec',
@@ -663,15 +663,11 @@ function scenarioFactorKeys(FA, baselineKeys) {
         'cheatWashPairCount', 'cheatWashPairSellPct', 'cheatWashPairBuyPct',
         'cheatTop1HoldSupplyPct', 'cheatTop1HoldCircPct', 'cheatTop2HoldSupplyPct',
         'cheatTop1Top2HoldSupplyPct', 'cheatTop1Top2FirstBuyGapSec',
-        'cheatClusterHoldSupplyPct', 'cheatT1PlusClusterSupplyPct', 'cheatPosHolderCount',
-        'cheatTop1Top2HoldCircPct', 'cheatTop3HoldCircPct',
+        'cheatClusterHoldSupplyPct', 'cheatT1PlusClusterSupplyPct',
         'cheatBurstMaxGapSec', 'cheatBurstWaveBuyBnb', 'cheatBurstWaveWallets',
         'cheatNoBuySellPct', 'cheatSpikeBuyPctInBurst', 'cheatSpikeHoldPctAll',
         'cheatAnchorBuySellRatio', 'cheatStrongbackerLike',
-        'cheatExactEqualBlockBuyPct', 'cheatPulseBlockCount', 'cheatPulseBlockBuyPct',
-        'cheatPulseMaxGapBlocks',
-        'cheatPostStallSpanSec', 'cheatPostStallBuyBnb', 'cheatPostStallBuyerCount',
-        'cheatPostStallFreshBuyerPct', 'cheatPostStallEqualClusterPct', 'cheatPostStallMaxBlockBuyPct',
+        'cheatExactEqualBlockBuyPct',
         // CD416（2026-11-17 cheat 门 famous 整链退役）cheatFamousDominance 两键已随批
         // 从 FA 发射面删除（历史行留档）——白名单同步移除（本件漏更的补登）
         'cheatAbnormalBehaviorRatio',
@@ -749,12 +745,8 @@ function scenarioFactorKeys(FA, baselineKeys) {
         // 不进门）；famous 跟单拥挤键（famous 买后 2s 窗非 famous 买入钱包数全生命
         // 周期单调 max ≤8——详见 _test_famous_follow_slot.cjs）
         'actTotalBnb90s', 'famousCopyWalletSupplyPct', 'famousFollowSlotMaxWallets',
-        // 2026-11-25 存量补登：T234 famous_conviction_pit（PT24）三键——臂 A 两键
-        // （famous∪smart 高位买累计 BNB/独立钱包数）+ 块口径同块跟单键，落键时未同步
-        // 本白名单（2026-11-25 PT37 落 famousLifetimeBuyBnb 时一并核对补登）；
         // famousLifetimeBuyBnb=famous_departure_pit（PT37）臂 A 键（famous 名单全史
         // 累计买入额，0 语义——详见 _test_famous_departure_pit.cjs）
-        'famousSmartHighBuyBnb', 'famousSmartHighBuyN', 'famousFollowBlockMaxWallets',
         'famousLifetimeBuyBnb', 'famousLifetimeBuyN',
         // PT43（2026-11-25 用户裁定「N 为 2 的话，看看聪明钱的购买数量」）：
         // smart 名单全史参与钱包数（famous N=2 豁免臂原料）
@@ -790,7 +782,7 @@ function scenarioFactorKeys(FA, baselineKeys) {
         // 保护）、tradesPerSecSinceLaunch/blockGapLe1Pct64（T240 节奏两键）、blockGapLe1Pct16（T298 近期节奏键）、
         // burst 波五键（T244 activity_burst 类型判据键）
         'chg3Pct', 'chg60Pct', 'chg300Pct',
-        'lifetimeBuyVolumeBnb', 'lifetimeSellVolumeBnb', 'lifetimeTradeVolumeBnb',
+        'lifetimeBuyVolumeBnb', 'lifetimeTradeVolumeBnb',
         'freshWalletHoldPct', 'boughtByPointType', 'gmgnProfiledBuyerPct',
         'tradesPerSecSinceLaunch', 'blockGapLe1Pct64',
         'blockGapLe1Pct16',
@@ -884,14 +876,6 @@ function scenarioFactorKeys(FA, baselineKeys) {
         // T313 续十 大单钱包出货两键（单笔最大买入之后又卖出 >=2 笔的钱包：单笔买入额 / 最近卖出距今秒数）
         // ——详见 _test_mm_big_buyer_dumping_arm.cjs
         'dumpingBuyerMaxBuyBnb', 'dumpingBuyerLastSellSec',
-        // T313 续三十三 买入后卖出占比 %（入场锚差值 latch：入场后累计卖 ÷ 入场后累计买卖 ×100；
-        // 做市币「流动性断裂/没人接」卖腿 mmPostEntrySellShare 的判据源）
-        // ——详见 _test_mm_post_entry_sell_share.cjs
-        'postEntrySellSharePct',
-        // T313 续三十四 买入后持有者净变化（入场锚差值 latch：当前 holderCount − 入场快照 entryHolderCount；
-        // 做市币「买入后没人进场还持有」卖腿 mmPostEntryHolderDrop 的判据源）
-        // ——详见 _test_mm_post_entry_holder_drop.cjs
-        'postEntryHolderDelta',
         // T313 续三十五 两个最大单块买入额之和（BNB；块号去重，同块多笔累加只算一个块；
         // 做市币「两个最大捆绑块买入总和」门 mm_double_giant_block 的判据源）
         // ——详见 _test_mm_double_giant_block.cjs

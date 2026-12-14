@@ -597,17 +597,6 @@ let _famousCopyLoadPromise = null;
 const FOLLOW_WIN_MS = 2000;
 const FOLLOW_ANCHOR_MAX = 16;
 
-// ── famous_conviction_pit 类型（PT24/T234，2026-11-24 用户提案「famous/聪明钱强认同
-//    健康盘深坑」+裁定）新键常量 ──
-// 臂 A 重参与：famous∪smart 名单钱包在**买入时** curVs（地板锚 _minRelPriceBnb）
-// ≥ ROSTER_HIGH_BUY_VS 的买入累计（「点位都不算低」=真金白银的认同；单笔
-// ≥ ROSTER_HIGH_BUY_DUST 剔尘，smartBigBuyBnb 同款 0.02）。
-// 块口径跟单：同块语义（用户裁定「famous 跟单一般看同区块，以及未来 1-2 个区块的
-// 行为，尤其是同区块」——现行键取同块，线值 8 在类型 condition），锚界复用
-// FOLLOW_ANCHOR_MAX、bn 推进闭合（见 _noteFollowCrowdByBlock）
-const ROSTER_HIGH_BUY_VS = 0.40;
-const ROSTER_HIGH_BUY_DUST = 0.02;
-
 // ── 臭名昭著钱包集合（T222 2026-11-23 用户点名「BSC 链上真的用户看到就想躲的
 //   钱包」首个=bf00 大割——0xbf004bff…ced4903）──
 // 来源=config/rosters/notorious-wallets.json（用户维护的特殊集合，先只放一个）。
@@ -1220,8 +1209,7 @@ class FourMemeFactorAggregator extends EventEmitter {
      * 聪明钱名单（T183 smartHold 卖出过滤臂原料）：读
      * config/rosters/smartmoney-accum.json 的 sources.smartmoney 键集（GMGN
      * smartmoney 流快照 union 累积，182 持续采集；2026-12-03 起随其他 roster 进 git——
-     * 此前在 data/kol-study/ 不进 git 致本地/182 名单漂移，famousSmartHighBuyBnb 因子值
-     * 两机不一致）。幂等+在途去重（loadFamousCopyWallets
+     * 此前在 data/kol-study/ 不进 git 致本地/182 名单漂移、因子值两机不一致）。幂等+在途去重（loadFamousCopyWallets
      * 模板）。两处刻意语义：①文件缺失 → 不抛错解析为空 Set（研究工件非必配，
      * 实验机没有该文件=功能未启用——smartHold 恒放行 fail-open 不锁死卖出）；
      * ②schema 不符（parsed 非 object / sources.smartmoney 非 object）才抛错（调用方
@@ -1938,17 +1926,6 @@ class FourMemeFactorAggregator extends EventEmitter {
                 this._noteSmartFlow(state, isBuy, bnbAmount, ts);
             }
 
-            // ── famous_conviction_pit（PT24）臂 A 写点①（2026-11-24 用户提案+裁定
-            //   「参与要重」）：famous∪smart 高位买（买时 curVs≥+40%）累计——价格段
-            //   可靠价块 priceBnb 直用（_minRelPriceBnb 已在本块上方更新，含本 tick）；
-            //   defer 行 walletAddr=sender 未知假值跳过，wallet 段补跑恰一次（T133
-            //   同款双段防双计）──
-            if (!deferWallet && isBuy && walletAddr
-                && ((_famousCopyWallets && _famousCopyWallets.has(walletAddr))
-                    || (_smartMoneyWallets && _smartMoneyWallets.has(walletAddr)))) {
-                this._noteRosterHighBuy(state, walletAddr, priceBnb, bnbAmount);
-            }
-
             // ── famous_departure_pit（PT37）臂 A 写点①（2026-11-25 用户裁定）：
             //    famous 名单全史累计买入（不判价——低价参与即证据）；defer 行
             //    walletAddr=sender 未知假值跳过，wallet 段补跑恰一次（T133 同款
@@ -2635,15 +2612,6 @@ class FourMemeFactorAggregator extends EventEmitter {
             this._noteSmartFlow(state, isBuy, bnbAmount, tick.timestamp);
         }
 
-        // ── famous_conviction_pit（PT24）臂 A 写点②（defer 专属补跑，T133 同款防
-        //    双计：smartBotEligible 仅 defer 路径置位；直推路径价格段已计本段不跑）。
-        //    tick.price_bnb=该行价；priceReliable 重算等价 flag 缺省不跑（保守）──
-        if (vars.smartBotEligible === true && isBuy && walletAddr
-            && ((_famousCopyWallets && _famousCopyWallets.has(walletAddr))
-                || (_smartMoneyWallets && _smartMoneyWallets.has(walletAddr)))) {
-            this._noteRosterHighBuy(state, walletAddr, tick.price_bnb || 0, bnbAmount);
-        }
-
         // ── famous_departure_pit（PT37）臂 A 写点②（defer 专属补跑，T133 同款防
         //    双计：smartBotEligible 仅 defer 路径置位；直推路径价格段已计本段不跑）──
         if (vars.smartBotEligible === true && isBuy && walletAddr) {
@@ -2726,8 +2694,6 @@ class FourMemeFactorAggregator extends EventEmitter {
         // T221 famous 跟单拥挤键写点（_activityEvents push 之后——锚创建时扫环补收
         // 同块已到行依赖本行已入环；本方法每 tick 恰跑一次=事件不重不漏同环）
         this._noteFollowCrowd(state, walletAddr, isBuy, tick.timestamp);
-        // famous_conviction_pit（PT24）块口径跟单键写点（同块语义；同源每 tick 恰一次）
-        this._noteFollowCrowdByBlock(state, walletAddr, isBuy, blockNumber);
         this._pruneActivityEvents(state, tick.timestamp);
 
         // （earlyTrades* wallet 层原料已随 T71 2026-10-26 删除——perWallet/top1/uniform
@@ -3298,13 +3264,6 @@ class FourMemeFactorAggregator extends EventEmitter {
             // 更大历史簇淹没〔入场后 5 簇在历史 9 簇下不可见，C1 夹具反证〕，清零直读
             // 消灭该缺陷；未持仓段无消费者、补买轮各自重锚=每仓独立。锚快照留审计轨迹
             entryMaxEqualBundleWallets: state._maxEqualBundleWallets || 0,
-            // T313 续三十三 买入后卖出占比（postEntrySellSharePct）入场锚快照：入场时 _lifetimeVolumes
-            // 的买/卖累计（差值 latch——入场后的买卖=当前-快照，补买轮各自重锚，famous sinceEntry 同款）
-            entryLifetimeBuyBnb: (this._lifetimeVolumes.get(state.tokenAddress) || { buy: 0 }).buy,
-            entryLifetimeSellBnb: (this._lifetimeVolumes.get(state.tokenAddress) || { sell: 0 }).sell,
-            // T313 续三十四 买入后持有者净变化（postEntryHolderDelta）入场锚快照：入场时 holderCount 固定值
-            //（注意区别于 highestHoldersSinceBuy 的 running max——本键要的是「相对入场时」的净变化，不是相对峰值回撤）
-            entryHolderCount: state.holderCount || 0,
             highestPriceSinceBuyBnb: Math.max(anchorBnb, state.currentPriceBnb || 0, pend ? pend.peakAnyBnb : 0),
             highestPriceSinceBuyAt: (pend && pend.peakAnyAt) || buyState.buyTime || Date.now(),
             highestHoldersSinceBuy: state.holderCount || 0,
@@ -3703,12 +3662,6 @@ class FourMemeFactorAggregator extends EventEmitter {
             // 时间 ≥ 窗尾，同块 16 famous 极端形状由同窗兄弟锚覆盖计数）
             _famousFollowMaxWallets: 0,
             _famousFollowAnchors: [],
-            // famous_conviction_pit（PT24）臂 A 原料：famous∪smart 高位买（买时 curVs
-            // ≥+40%、单笔 ≥0.02B）累计 BNB + 独立钱包集——全生命周期单调累计（「买过」
-            // 口径；JG-40 否证面由坑底+反弹确认+低位域三锚兜底）。写点=_noteRosterHighBuy
-            // 双段（价格段 !deferWallet / wallet 段 smartBotEligible）每 tick 恰计一次
-            _famousSmartHighBuyBnb: 0,
-            _famousSmartHighBuyWallets: new Set(),
             // famous_departure_pit（PT37）臂 A 原料：famous 名单钱包全史累计买入额
             // （不判价不判尘——尘已被 tick 层挡；「参与过」口径，单调累计不随卖出
             // 回退；与 famousCopyWalletCircPct≤1 联立=「参与过但已基本离场」）。
@@ -3726,19 +3679,12 @@ class FourMemeFactorAggregator extends EventEmitter {
             // 同 famousLifetimeBuyN 口径）——famous N=2 ∧ smart N≥3 时 N 必要条件
             // 豁免（小狗山案：24s 时 famous N=2 但 smart 3 钱包已参与）
             _smartLifetimeBuyWallets: new Set(),
-            // famous_conviction_pit（PT24）块口径跟单键原料：famous 买后**同块**非 famous
-            // 买入钱包数全生命周期单调 max（famousFollowBlockMaxWallets；与 T221 2s 键
-            // 并行共存）。锚 [{bn,set}] 容量界 16 + bn 推进闭合（见 _noteFollowCrowdByBlock）
-            _famousFollowBlockMaxWallets: 0,
-            _famousFollowBlockAnchors: [],
             _smartBigBuyLastAt: null,   // T183 聪明钱大买（≥smartBigBuyBnb）最后时刻 ms（null=从未/名单空 → sinceLastSmartBigBuySec null → smartHold 不命中 fail-open；双段写点同 famous，见 _noteSmartFlow）
             _smartSellEvents: [],       // T183 聪明钱卖出事件环 [{ts,bnb}]（recentSmartSellBnb 原料；求和交换律=乱序无害；摊销裁剪保 5×窗）
             _smartAnyBuyLastAt: null,   // T228 任意金额 smart 买最后时刻 ms（smartHold 状态臂「新入场」判据——T227d 镜像：小买/尘买也推进，写点=全量区尘门豁免+applyWalletTick 无门补跑）
             _machineFlowRing: [],       // T228k 机器钱包流环 [{ts,b}]（b=±bnb 符号流，machineNetBuy180 原料；写点=全量区+applyWalletTick 无门补跑〔defer 价格段 wallet=路由不在名单=天然跳过，恰计一次〕；摊销裁剪 180s 窗+60s 余量）
             _inflowEntities: new Map(), // T184 涌入实体表 wallet→entity（首笔 ≥inflowMinFirstBnb 的名单钱包买入建实体；同块同额镜像成员共享实体引用=镜像簇；entity={ts,blk,price,amt,firstTok,boughtTok,soldTok}——SI-5 在场腿原料）
             _inflowEventAt: null,       // T184 首个达标事件时刻 ms（write-once 锁存幂等；null=未达标/名单未加载）
-            _inflowChainSize: 0,        // T184 事件链实体数快照（发射观察键原料）
-            _inflowChainBnb: 0,         // T184 事件链额快照 BNB（发射观察键原料）
             _relHighestPriceBnb: 0,     // 可靠价全时峰（与 highestPriceBnb 双轨）
             _relHighestAt: 0,
 
@@ -4328,33 +4274,6 @@ class FourMemeFactorAggregator extends EventEmitter {
     }
 
     /**
-     * famous_conviction_pit（PT24）臂 A 原料写点（2026-11-24 用户提案「famous/聪明钱
-     * 强认同健康盘深坑」+裁定「参与要重」）：famous∪smart 名单钱包在**买入时**
-     * curVs（地板锚 _minRelPriceBnb）≥ +40% 的买入累计额（ROSTER_HIGH_BUY_DUST
-     * 剔尘）。全生命周期单调累计不随卖出回退（「买过」口径——JG-40 否证面由坑底+
-     * 反弹确认+低位域三锚兜底）。双段写点（价格段 !deferWallet / wallet 段
-     * smartBotEligible）T133 同款每 tick 恰计一次。地板缺失（无可靠价）fail-closed
-     * 不累计；乱序回推时地板可能已含更晚价——阈值判定随写点时刻地板走（与 T139
-     * 全族同构，可接受）。
-     */
-    _noteRosterHighBuy(state, walletAddr, priceBnb, bnbAmount) {
-        if (!(bnbAmount >= ROSTER_HIGH_BUY_DUST)) return;
-        if (!priceBnb || priceBnb <= 0) return;
-        if (!state._minRelPriceBnb || state._minRelPriceBnb <= 0) return;
-        const w = walletAddr.toLowerCase();
-        // T234 三修（2026-11-24 用户裁定「臭名昭著钱包就不算在 famous 命中数量中」）：
-        // 臭名昭著集合（T222）成员的高位买入不构成「好票背书」——a83b 案（famous
-        // roster 同框大割，0x2ee9 +312/+284% 顶部区买入）；w1003 31 类型成交票中
-        // 9 票含 notorious 高位买，剔除后 8 票 N 跌至 2<3 失去类型匹配（免损合计
-        // +0.165：西狑 0.025/顺宝 0.021/小七 0.042/COLE 0.048/穿青人 0.009/FFR
-        // 0.006/Мерген 0.010/SI 0.004），唯一赢家与我相关 N=5→3 仍过线零受损
-        if (_notoriousWallets && _notoriousWallets.has(w)) return;
-        if (priceBnb / state._minRelPriceBnb - 1 < ROSTER_HIGH_BUY_VS) return;
-        state._famousSmartHighBuyBnb = (state._famousSmartHighBuyBnb || 0) + bnbAmount;
-        state._famousSmartHighBuyWallets.add(w);
-    }
-
-    /**
      * famous_departure_pit（PT37）臂 A 写点：famous 名单钱包全史累计买入额
      * （2026-11-25 用户裁定新类型「famous 低价参与后离场的坑」）——不判价不判尘
      * （低价参与即构成「参与过」证据；尘已被 tick 层挡），单调累计不随卖出回退。
@@ -4392,47 +4311,6 @@ class FourMemeFactorAggregator extends EventEmitter {
         if (!_smartMoneyWallets.has(w)) return;
         if (!state._smartLifetimeBuyWallets) state._smartLifetimeBuyWallets = new Set();
         state._smartLifetimeBuyWallets.add(w);
-    }
-
-    /**
-     * famousFollowBlockMaxWallets 写点（2026-11-24 用户裁定「famous 跟单一般看同区块，
-     * 以及未来 1-2 个区块的行为，尤其是同区块」——现行键取**同块**语义，类型
-     * condition 线值 ≤8 宽松形状门）：每笔 famous 买建锚 {bn,set}，其后同 bn 的
-     * 非 famous 买入钱包落入锚（去重；wallet=sender||trader 与 T221 同源）。锚闭合=
-     * 后续 tick bn > 锚 bn 时并入 max 后移除（块口径自然闭合——2s 版 T221 的
-     * 「无时间闭合」不适用：同块窗只收同块行，晚到同块行在 bn 推进后到达=极小概率，
-     * 接受）+ 容量界 FOLLOW_ANCHOR_MAX 逐出最旧并入 max（同块 16 famous 极端形状
-     * 由同窗兄弟锚覆盖计数，T221 同款）。名单未启用/空 → 空操作=键恒 0 fail-open。
-     * 每 tick 恰跑一次（挂 _applyWalletAggregation 尾部唯一汇合点，_noteFollowCrowd
-     * 同源）。
-     */
-    _noteFollowCrowdByBlock(state, walletAddr, isBuy, bn) {
-        if (!isBuy || !walletAddr || bn == null) return;
-        if (!_famousCopyWallets || _famousCopyWallets.size === 0) return;
-        const w = walletAddr.toLowerCase();
-        const anchors = state._famousFollowBlockAnchors;
-        // 闭合：当前 bn 已越过锚块的锚并入 max 后移除（同块窗已不可能再收行）
-        let i = 0;
-        while (i < anchors.length && anchors[i].bn < bn) {
-            if (anchors[i].set.size > state._famousFollowBlockMaxWallets) {
-                state._famousFollowBlockMaxWallets = anchors[i].set.size;
-            }
-            i++;
-        }
-        if (i > 0) anchors.splice(0, i);
-        if (_famousCopyWallets.has(w)) {
-            if (anchors.length >= FOLLOW_ANCHOR_MAX) {
-                const a = anchors.shift();
-                if (a.set.size > state._famousFollowBlockMaxWallets) {
-                    state._famousFollowBlockMaxWallets = a.set.size;
-                }
-            }
-            anchors.push({ bn, set: new Set() });
-        } else {
-            for (const a of anchors) {
-                if (bn === a.bn) a.set.add(w);
-            }
-        }
     }
 
     /**
@@ -4597,7 +4475,7 @@ class FourMemeFactorAggregator extends EventEmitter {
      * 前者 ×(1-inflowPriceTol)）②**在场腿（用户语义核心：链尾首买时刻全部前序实体
      * 净持仓 boughtTok−soldTok ≥ firstTok×inflowPresenceMinRatio——前者已清仓离场=
      * 后者非「明知接盘」，链断）** ③链额 ≤inflowMaxChainBnb；首个达标链锁存（事件
-     * 时刻=链尾实体首买时刻，chainSize/chainBnb 快照）。实体不足/链额超帽/价格断崖/
+     * 时刻=链尾实体首买时刻）。实体不足/链额超帽/价格断崖/
      * 前序离场=不触发（宁漏不冒充）。
      */
     _evalInflowEvent(state) {
@@ -4618,8 +4496,6 @@ class FourMemeFactorAggregator extends EventEmitter {
             const amt = chain.reduce((s, x) => s + x.amt, 0);
             if (amt > this._fp.inflowMaxChainBnb) continue;
             state._inflowEventAt = e.ts;
-            state._inflowChainSize = chain.length;
-            state._inflowChainBnb = amt;
             return;
         }
     }
@@ -6167,17 +6043,6 @@ class FourMemeFactorAggregator extends EventEmitter {
         // T147 等额捆绑簇（bundle-wave-exit 卖臂主键）：本仓入场以来涌现的最大同块
         // 等额买入簇钱包数——setBuyState 入场清零后直读（0=无新簇有证据零值）
         const sinceEntryEqualBundleWallets = state._maxEqualBundleWallets || 0;
-        // T313 续三十三 买入后卖出占比（postEntrySellSharePct）：入场后累计卖 ÷ 入场后累计买卖 × 100。
-        // 差值 latch：当前 _lifetimeVolumes − 入场快照（entryLifetimeBuyBnb/SellBnb，setBuyState 写入）；
-        // Math.max(0,·) 防锚竞态瞬时负（计数器只增）；分母 0 = null fail-closed（买入后无成交=没证据不卖）。
-        const _postLv = this._lifetimeVolumes.get(state.tokenAddress) || { buy: 0, sell: 0 };
-        const postEntryBuyBnb = Math.max(0, _postLv.buy - (pos.entryLifetimeBuyBnb || 0));
-        const postEntrySellBnb = Math.max(0, _postLv.sell - (pos.entryLifetimeSellBnb || 0));
-        const postEntryVolBnb = postEntryBuyBnb + postEntrySellBnb;
-        const postEntrySellSharePct = postEntryVolBnb > 0 ? (postEntrySellBnb / postEntryVolBnb) * 100 : null;
-        // T313 续三十四 买入后持有者净变化（postEntryHolderDelta）：当前 holderCount − 入场快照（entryHolderCount）。
-        // 死单买入后持有者净流出（负）、大涨净涌入（正）——比卖出占比更本质的需求/供给度量；锚缺失 → null fail-closed。
-        const postEntryHolderDelta = pos.entryHolderCount != null ? (state.holderCount || 0) - pos.entryHolderCount : null;
         return {
             // T133 卖臂主键（0=入场以来无 famous near_launch 进场，有证据零值非 null）
             sinceEntryFamousNearLaunchBuys,
@@ -6190,10 +6055,6 @@ class FourMemeFactorAggregator extends EventEmitter {
             sinceEntryFamousLaunchZoneNetBnb,
             // T147 卖臂主键（bundle-wave-exit：入场后涌现等额捆绑簇钱包数）
             sinceEntryEqualBundleWallets,
-            // T313 续三十三 买入后卖出占比（做市币「流动性断裂/没人接」卖腿主键；null=买入后无成交 fail-closed）
-            postEntrySellSharePct,
-            // T313 续三十四 买入后持有者净变化（做市币「买入后没人进场还持有」卖腿主键；null=锚缺失 fail-closed）
-            postEntryHolderDelta,
             buyPrice: pos.buyPriceUsd || pos.buyPriceBnb, // USD 优先（买入时点锁定），缺 USD 时退 BNB（比值因子不受影响）
             buyPriceBnb: pos.buyPriceBnb,
             buyTime: pos.buyTime,
@@ -6336,10 +6197,6 @@ class FourMemeFactorAggregator extends EventEmitter {
             sinceEntryFamousLaunchZoneNetBnb: null,
             // T147 等额捆绑簇差值（未持仓 → null fail-closed）
             sinceEntryEqualBundleWallets: null,
-            // T313 续三十三 买入后卖出占比（未持仓 → null fail-closed）
-            postEntrySellSharePct: null,
-            // T313 续三十四 买入后持有者净变化（未持仓 → null fail-closed）
-            postEntryHolderDelta: null,
         };
         if (state._lastPositionKey && state._positions.has(state._lastPositionKey)) {
             positionFactors = this._positionFactors(
@@ -6627,11 +6484,6 @@ class FourMemeFactorAggregator extends EventEmitter {
             }
             return mx;
         })();
-        // famous_conviction_pit（PT24）臂 A 两键：famous∪smart 高位买累计 BNB 与独立
-        // 钱包数（写点=_noteRosterHighBuy 双段单调累计；0=无命中 fail-closed 裸比较
-        // 恒 false；名单未启用/无可靠价=0 同语义）
-        const famousSmartHighBuyBnb = state._famousSmartHighBuyBnb || 0;
-        const famousSmartHighBuyN = state._famousSmartHighBuyWallets ? state._famousSmartHighBuyWallets.size : 0;
         // famous_departure_pit（PT37）臂 A 键：famous 名单全史累计买入额（「参与过」
         // 口径单调累计；0=无命中/名单未启用 fail-open——与 famousCopyWalletCircPct
         // <= 1 联立=参与过但基本离场，单用不构成证据）
@@ -6643,15 +6495,6 @@ class FourMemeFactorAggregator extends EventEmitter {
         const famousParticipantWallets = state._famousBuyWalletsExNotorious ? state._famousBuyWalletsExNotorious.size : 0;
         // PT43（2026-11-25 用户裁定）：smart 名单全史参与钱包数（0=无命中 fail-open）
         const smartLifetimeBuyN = state._smartLifetimeBuyWallets ? state._smartLifetimeBuyWallets.size : 0;
-        // famous_conviction_pit（PT24）块口径跟单键（同块语义全生命周期单调 max——读点=
-        // max(已并入〔锚闭合/逐出时〕, 活跃锚) O(16)；0=无 famous 买/名单未启用 fail-open）
-        const famousFollowBlockMaxWallets = (() => {
-            let mx = state._famousFollowBlockMaxWallets || 0;
-            for (const a of state._famousFollowBlockAnchors) {
-                if (a.set.size > mx) mx = a.set.size;
-            }
-            return mx;
-        })();
         // T222 臭名昭著钱包总流通持仓占比（2026-11-23 用户点名「真的用户看到就想
         // 躲的钱包」首个=bf00 大割）：集合钱包**合计**正净持仓 ÷ 流通(_circDen)
         // ×100——合计口径（集合=一个团伙印象的整体，与 sybil 簇同构非单钱包 max）。
@@ -6810,8 +6653,6 @@ class FourMemeFactorAggregator extends EventEmitter {
             sinceEntryFamousLaunchZoneNetBnb: positionFactors.sinceEntryFamousLaunchZoneNetBnb ?? null,
             // T147 等额捆绑簇差值（2026-11-16 bundle-wave-exit 卖臂主键；无持仓 → null）
             sinceEntryEqualBundleWallets: positionFactors.sinceEntryEqualBundleWallets ?? null,
-            postEntrySellSharePct: positionFactors.postEntrySellSharePct ?? null,
-            postEntryHolderDelta: positionFactors.postEntryHolderDelta ?? null,
 
             // ── T107 市值拱形时间全清臂（2026-10-29 立法；2026-11-09 用户裁定持仓期化
             // 「mcapPeakBnb/secSinceMcapPeak/mcapRiseHalfSec 改为持有后的 Peak（其它的
@@ -7055,7 +6896,6 @@ class FourMemeFactorAggregator extends EventEmitter {
             // 后 buyVolumeBnb 只含重启后量，「生命周期结束」判据需要全史口径——存实例级
             // this._lifetimeVolumes，prune 不清；有证据零值语义（0=累计至今确为 0）
             lifetimeBuyVolumeBnb: (this._lifetimeVolumes.get(state.tokenAddress) || { buy: 0 }).buy,
-            lifetimeSellVolumeBnb: (this._lifetimeVolumes.get(state.tokenAddress) || { sell: 0 }).sell,
             lifetimeTradeVolumeBnb: (() => {
                 const lv = this._lifetimeVolumes.get(state.tokenAddress);
                 return lv ? lv.buy + lv.sell : 0;
@@ -7399,11 +7239,6 @@ class FourMemeFactorAggregator extends EventEmitter {
             // T221 famous 跟单拥挤键（famous 买后 2s 窗非 famous 买入钱包数，
             // 全生命周期单调 max；0=无 famous 买 fail-open——见计算处注释块）
             famousFollowSlotMaxWallets,
-            // famous_conviction_pit（PT24）臂 A 两键+块口径同块跟单键（famous∪smart
-            // 高位买累计/独立钱包/同块跟单 max——见计算处注释块）
-            famousSmartHighBuyBnb,
-            famousSmartHighBuyN,
-            famousFollowBlockMaxWallets,
             // famous_departure_pit（PT37）臂 A 键：famous 名单全史累计买入额
             // （0=无命中/名单未启用 fail-open——见计算处注释块）
             famousLifetimeBuyBnb,
@@ -7542,16 +7377,12 @@ class FourMemeFactorAggregator extends EventEmitter {
             quietExitTailBuyBnbEx: state._quietExitSnap ? state._quietExitSnap.tailBuyEx : null,
             quietExitEndWithSell: state._quietExitSnap ? state._quietExitSnap.endSell : null,
             quietExitLatchHoldPct: state._quietExitSnap ? state._quietExitSnap.latchHold : null,
-            // T184 聪明钱涌入三键（smart-inflow 备选策略原料）：ready=首个达标事件后
+            // T184 聪明钱涌入 ready 键（smart-inflow 备选策略原料）：首个达标事件后
             //   inflowReadyHoldMs 窗内为 1（事件时刻=链尾实体首买秒，now=buildFactorMap
-            //   入参禁 Date.now——回测虚拟时钟同源）；chainSize/chainBnb=事件链快照
-            //   （null=无事件，区别于有事件的 0）。名单双缺失 → 无实体无事件 → ready
+            //   入参禁 Date.now——回测虚拟时钟同源）。名单双缺失 → 无实体无事件 → ready
             //   恒 0（宁漏不冒充，与研究同向）
             smartInflowReady: state._inflowEventAt !== null
                 && (now - state._inflowEventAt) <= this._fp.inflowReadyHoldMs ? 1 : 0,
-            smartInflowChainSize: state._inflowEventAt !== null ? state._inflowChainSize : null,
-            smartInflowChainBnb: state._inflowEventAt !== null
-                ? parseFloat(state._inflowChainBnb.toFixed(4)) : null,
             // 首块脉冲占比（母版首秒脉冲防钓鱼票；窗口冻结后才出值，null=窗口未过/无买入）
             firstBlockBuyShare: (state._firstBuyAt !== null
                 && (now - state._firstBuyAt) >= this._fp.firstBlockWindowMs
@@ -7820,10 +7651,7 @@ class FourMemeFactorAggregator extends EventEmitter {
         //    cheatTop1Top2FirstBuyGapSec/cheatClusterHoldSupplyPct/
         //    cheatT1PlusClusterSupplyPct（前二/簇合计/并集占总供应量%+前二首买相差
         //    秒，G7 J 通道 holdings_balance 同源数值；<2 正净持有人/无合格簇/
-        //    supply 缺失=null）+ D3.60 持有者基数三键
-        //    cheatPosHolderCount/cheatTop1Top2HoldCircPct/cheatTop3HoldCircPct
-        //    （CD240：在场正净持有者数+前二/前三合计占在场流通%——题面分层判读
-        //    同源数值；<2/<3 持有人合计键 null 轴不适用）
+        //    supply 缺失=null）
         //    + D3.51 三键 cheatBurstSpikeConcentration
         //    cheatSpikeBuyPctInBurst/cheatSpikeHoldPctAll（burst 尖刺集中档位
         //    （G15 A 主判同源）+两锚：尖刺买占簇买%/尖刺钱包正净占全窗正净%）
@@ -7836,11 +7664,6 @@ class FourMemeFactorAggregator extends EventEmitter {
         //    cheatMaxBlockBuyCount/cheatMaxBlockBuyPct/cheatMaxBlockPreGapSec/
         //    cheatSameAmountWalletPct + cheatCreatorPeakHoldSupplyPct（创建者曾持
         //    峰值占总供应量%；abr/holdings 题退役后四键+峰值锚纯观察留档非门槛）
-        //    + D3.58 断流重启段六键 cheatPostStallSpanSec/cheatPostStallBuyBnb/
-        //    cheatPostStallBuyerCount/cheatPostStallFreshBuyerPct/
-        //    cheatPostStallEqualClusterPct/cheatPostStallMaxBlockBuyPct（CD183：
-        //    最长静默 ≥300s 后段内口径——占比分母=段内买入不被断流前流量稀释；
-        //    无断流全族 null）
         //    + D3.62 cheatRouterEntryBuyPct（G17 N 通道源锚：锚窗买入**笔数**走
         //    聚合路由占比——散户入场通道份额，笔数口径防直连单笔大户稀释；
         //    买 <15 笔/零买入 → null 不评 fail-open；router 判定域=
@@ -7905,11 +7728,6 @@ class FourMemeFactorAggregator extends EventEmitter {
             factors.cheatTop1Top2FirstBuyGapSec = _an ? _an.top1Top2FirstBuyGapSec ?? null : null;
             factors.cheatClusterHoldSupplyPct = _an ? _an.clusterHoldSupplyPct ?? null : null;
             factors.cheatT1PlusClusterSupplyPct = _an ? _an.t1PlusClusterSupplyPct ?? null : null;
-            // D3.60 持有者基数三锚（CD240：正净持有者数+前二/前三合计占在场流通
-            // %——题面 holdings_balance 分层判读同源数值；<2/<3 持有人 null 不冒充）
-            factors.cheatPosHolderCount = _an ? _an.posHolderCount ?? null : null;
-            factors.cheatTop1Top2HoldCircPct = _an ? _an.top1Top2HoldCircPct ?? null : null;
-            factors.cheatTop3HoldCircPct = _an ? _an.top3HoldCircPct ?? null : null;
             // G8（2026-11-02 批次六）burst 波强度三键 + 零买纯卖占比（E 通道弱
             // burst 代码臂与 K/L 通道同源数值；总卖=0/dt 缺失=null 不冒充）
             factors.cheatBurstMaxGapSec = _an ? _an.burstMaxGapSec ?? null : null;
@@ -7956,24 +7774,6 @@ class FourMemeFactorAggregator extends EventEmitter {
             // 簇买入合计占窗总买 %——题面判读原料，纯观察可进条件串；无合格簇
             // → null 不冒充）
             factors.cheatExactEqualBlockBuyPct = _an ? _an.exactEqualBlockBuyPct ?? null : null;
-            // D3.54 同块脉冲节拍三键（CD161 MAX 0xbe0d62b9…7777 立项：
-            // 「block 之间间隔时间很久+单块挤多笔」孤立脉冲节拍——abnormal_
-            // behavior_ratio/holdings_balance 题时间形状判读原料，纯观察可进
-            // 条件串；无合格脉冲块/<2 脉冲（maxGap）→ null 不冒充）
-            factors.cheatPulseBlockCount = _an ? _an.pulseBlockCount ?? null : null;
-            factors.cheatPulseBlockBuyPct = _an ? _an.pulseBlockBuyPct ?? null : null;
-            factors.cheatPulseMaxGapBlocks = _an ? _an.pulseMaxGapBlocks ?? null : null;
-            // D3.58 断流重启段六键（CD183：窗内最长完全静默 ≥300s → 段=静默后全部
-            // 行；段长/段内买入额/买入钱包数/新钱包占比/段内等额同块簇占比/段内
-            // 最大单块买入占比——**占比分母=段内买入**（全窗口径被断流前流量稀释，
-            // 与全窗键并存 additive）；eq/same_block_buy_wave 题分段口径判读原料，
-            // 纯观察可进条件串；无 ≥300s 间隙全族 null / 段内无买入占比 null 不冒充）
-            factors.cheatPostStallSpanSec = _an ? _an.postStallSpanSec ?? null : null;
-            factors.cheatPostStallBuyBnb = _an ? _an.postStallBuyBnb ?? null : null;
-            factors.cheatPostStallBuyerCount = _an ? _an.postStallBuyerCount ?? null : null;
-            factors.cheatPostStallFreshBuyerPct = _an ? _an.postStallFreshBuyerPct ?? null : null;
-            factors.cheatPostStallEqualClusterPct = _an ? _an.postStallEqualClusterPct ?? null : null;
-            factors.cheatPostStallMaxBlockBuyPct = _an ? _an.postStallMaxBlockBuyPct ?? null : null;
             // （cheatFamousDominancePct/cheatFamousDominance 两键已随 G20/CD416
             //  cheat 门 famous 锚族退役——库条目与存量实验条件串零引用已核；
             //  旧信号行快照里两键照留档）

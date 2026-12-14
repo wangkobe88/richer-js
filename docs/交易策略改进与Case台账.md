@@ -7825,6 +7825,21 @@ N 块内价格有变动的买点只占 17.5%（1 块）~53.8%（10 块），变�
 
 *测试同步*：删 6 个死测试文件（3 臂 + famous_conviction_pit + famous_departure_pit + reentry_leg），其余受影响测试改版本/计数/链序/类型引用；既有失败（源码锁漂移等）与本案无关、未动。
 
+**FA 死键清理（2026-12-14，简化清理 PT160 的后续收尾；FA 键集变更不进 PT/FP 版本号）**
+
+*背景*：简化清理删了 7 点位类型 + 3 因子门臂 + P18/P21 买腿，但 `FourMemeFactorAggregator._buildFactorMap` 里的孤儿 FA 键未同步删除（上文「FA 键：未删」条）。本次用「注释剥离 + 全仓库逐键词边界交叉引用」清点全部 388 键，删除 20 个「每 tick 计算、零消费者、FactorBuilder 也不落库」的完全死键。
+
+*删除清单（20 键）*：
+- **famous 3 键**（famous_conviction_pit PT24 已删）：`famousSmartHighBuyBnb`/`famousSmartHighBuyN`/`famousFollowBlockMaxWallets`——写点 `_noteRosterHighBuy`、`_noteFollowCrowdByBlock` 整链删除（slot 版 `_noteFollowCrowd` 保留，`famousFollowSlotMaxWallets` 仍活）+ 孤儿常量 `ROSTER_HIGH_BUY_VS`/`ROSTER_HIGH_BUY_DUST`。
+- **cheat 12 键**（`_an` 锚的冗余读——锚仍在，Jev/`bpHolderConcentration` 直读 `_an.*`）：`cheatPosHolderCount`/`cheatTop1Top2HoldCircPct`/`cheatTop3HoldCircPct`（D3.60 三锚）+ `cheatPostStall*` 6 键（D3.58 断流重启段）+ `cheatPulse*` 3 键（D3.54 同块脉冲节拍）。只删 FA 发射行。
+- **smartInflow 2 键**：`smartInflowChainBnb`/`smartInflowChainSize`（`smartInflowReady` 保留）+ 删 `_inflowChainSize`/`_inflowChainBnb` state 字段。
+- **lifetime 1 键**：`lifetimeSellVolumeBnb`（`_lifetimeVolumes.sell` 保留——`lifetimeTradeVolumeBnb`=buy+sell 仍用）。
+- **postEntry 2 键**：`postEntrySellSharePct`/`postEntryHolderDelta`（T313 卖侧探索，卖腿已回退未落地）+ 删入场锚快照 `entryLifetimeBuyBnb`/`entryLifetimeSellBnb`/`entryHolderCount`。
+
+*测试同步*：`_test_fourmeme_fa_factors.cjs` 白名单移除 20 键；`_test_cheat_gate_engine.cjs` 删 3 锚断言（键数 52→49）；`_test_smart_inflow_factors.cjs`/`_test_lifetime_volume_keys.cjs` 删 chain/sell 断言并加「应已删除」防复活反证；整删 `_test_mm_post_entry_sell_share.cjs`/`_test_mm_post_entry_holder_drop.cjs`（两文件只锁已回退卖腿的 FA 键）。
+
+*验证*：4 个受影响测试本地跑绿（fa_factors / cheat_gate_engine / smart_inflow / lifetime）；`getFactorKeys()` 388 → 368。未知因子三防线兜底：若策略库/实验 config 仍引用被删键，`loadStrategies` fail-fast 拒启（deploy 脚本与 point-type-router 已本地核零引用，DB 侧 182 补验）。冗余别名/恒值键（`fdv`/`collectionPrice`/`launchPrice`/`tvl`/`tweetAuthorType`）被落库+web 消费、属 schema 迁移级，本轮刻意不动。
+
 **T313 续三十六：做市买点帧门·「两个最大单块买入额之和」显式激活臂 `mm_double_giant_block`（FP83 / PT161，代码 `edf94f82`，2026-12-13）**
 
 *背景*：用户看 t313x35 实验臂 `fe925a15` 信号页上 YES 0xe6bcb277…7777 的买点后提出「这个票目测有『单次捆绑购买数额过大』的情况，感觉不能接受」。之前已有 `mm_giant_buy_block`（单块买额 ≥3B，FP73），但 YES 的单块买额 2.02B 不够 3B 线、两最大块之和 3.89B 才暴露「两个大捆绑块分两次拉高、买入已是高点」的形状。用户进一步点题「如果是『两个捆绑块买入总和』构建一个阈值呢？单个捆绑块 2B 为阈值，2 个买入量最大的捆绑块买入总和，是不是也可以找到一个阈值」，并明确「top2 是『任意两个最大的买入块』，阈值你再扫扫看，3B 是最合适的吗」。
