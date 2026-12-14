@@ -8039,4 +8039,20 @@ N 块内价格有变动的买点只占 17.5%（1 块）~53.8%（10 块），变�
 
 *背景*：用户看完 PT165 引擎 A/B 逐票归因与「彻底少买 119 张」信号页后裁定：「1. 留 chg5Pct >= 0，把 marketCap 上限放回 25，我认为根本问题并不是市值多高，或者说市值这一刀等优化到最后再砍吧；2. …第一个 block 直接拉起来拉很高，这个形态太恶心了，肯定不能接受」「一个一个控住吧」。
 
-*实现*：注册表 `POINT_TYPE_VERSION` PT165 → PT166、`high_hold_retail` 判据与主包 P27 两层同文将 `marketCap <= 16` 放回 `marketCap <= 25`，保留 `chg5Pct >= 0`（`active:false` 不变）。34 套受影响单测全部通过（`_test_high_hold_retail` 24/24，含 16~25 B 重新放行边界断言）。
+*实现*：注册表 `POINT_TYPE_VERSION` PT165 → PT166、`high_hold_retail` 判据与主包 P27 两层同文将 `marketCap <= 16` 放回 `marketCap <= 25`，保留 `chg5Pct >= 0`（`active:false` 不变）。34 套受影响单测全部通过（`_test_high_hold_retail` 24/24，含 16~25 B 重新放行边界断言）；不单独起五窗回测，与续三合并验收。
+
+## T317 续三 拒绝「首块直接大买拉高」形态（`firstBlockBuySupplyPct < 29`，PT167 / 主包 v126，2026-12-14）
+
+*案源取证*（4 张用户点名票均出自 V1 w1/w2 已执行 `high_hold_retail` 买点，全部命中既有 FA 键 `firstBlockBuySupplyPct >= 29.6%`）：
+- **赵长鹏** `0xd48d94d21276c0e2ab9dc45aef0cd9c8810dffff`（w1）：30 钱包同块买 2.64 B 直拉到 13.1 B（+192%），`firstBlockBuySupplyPct = 32.04%`，断流平盘 −0.15%；
+- **Wojak** `0x7fa2df34b2ab0d624b6b42ae3d8a9cb7feb57777`（w1）：5 钱包买 2.31 B 直拉到 10.3 B（+86%），`firstBlockBuySupplyPct = 29.65%`，硬止损 −63.5%；
+- **牛马人生** `0xf5defc9cf13751583590b9acde95d4a97d1effff`（w1）：30 钱包买 3.24 B 直拉到 14.3 B（+219%），`firstBlockBuySupplyPct = 38.86%`，断流平盘 +0.9%；
+- **BNB DOG** `0xc1b4ed1a070fbbe0bdb45fd6ef3980a7794effff`（w2）：30 钱包买 3.29 B 直拉到 14.6 B（+225%），`firstBlockBuySupplyPct = 38.62%`，无滑点回测断流 +20.7%（同模板 `GOAT` / `加密领头羊` 首块扫 39%~41%，砸盘硬止损 −65%）。
+
+*定线与放置依据*（`chg5 >= 0` 四窗 668 票 + 金狗 190 79 票静态分布）：`< 29` 4/4 全拦点名票与 30 钱包断头台模板，同时保留 26% 档 3 张大赢家（`狗自拉` `0x40907b91fb40f9a69dd445624f52c70b34d17777` 26.37% +192% / `暴力雪球` `0x606bb322360e969906316b4a9188846c45107777` 26.58% +136% / `SEAL` `0xd80b3795569b29ad593d51f565002cb8d9557777` 26.05% +119%）；四窗留 629 票（43% / ROI 7.0% → 7.2% / +9.11 B）、拦 39 票（w1 −0.21 / w2 +0.42 / w3 +0.17 / w4 −0.08 B），金狗留 73/79。`firstBlockBuySupplyPct` 在首个成交块闭合时永久锁定、绝不随后续成交稀释 → 写进触发层零推迟副作用（与普通做市臂 P26 `< 20` 同款）；用户裁定「按照你的建议来吧，清理一下之前跑的回测，然后再跑一轮五窗」。
+
+*实现*：注册表 `POINT_TYPE_VERSION` PT166 → PT167、`high_hold_retail` 判据与主包 P27 买腿两层同文追加 `AND firstBlockBuySupplyPct < 29`（`active:false` 不变；红线 14 preFilter 并集不变）。
+
+*本地验证*：`_test_high_hold_retail.cjs` 24 → **26 条**（10 子句边界真值表含恰线 `29` 与 `null` fail-closed + D2c 案源 4 票 & 26% 档 3 张大赢家引擎真实 fire 帧回归 + 事故现场反证 + F2c 真 FA 首块 30 钱包扫 33% 后再站住 185s 永久锁死不稀释反例）；32 套受影响单测全部通过 + `deploy-trading-strategy.cjs` dry-run 校验通过。
+
+*历史回测清理（第十一轮，2026-12-14）*：按四步通用脚本删本会话 T317 V1/V2 共 11 个回测（`t317-hhr-v1-*` 5 个 + `t317x-v2-*` 6 个；安全核对全 0；归档 md5 `cd2bfbe763cd91011f79b716f0640bcb` + 派生数据 `derived-data.tar.gz` 55M 双备份；独立回读 11 张子表残留全 0、悬空引用 0、实验表 29 → 18）。五窗引擎验证结果待补录。
