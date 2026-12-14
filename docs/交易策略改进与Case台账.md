@@ -7939,6 +7939,21 @@ N 块内价格有变动的买点只占 17.5%（1 块）~53.8%（10 块），变�
   - 两层同文判据：`tokenAgeSec >= 180 AND minMcap180s >= 10 AND relTrades180s >= 6 AND marketCap <= 25 AND holdersExDust >= 15 AND actTotalBnb30s <= 4.5 AND anchorTickIsBuy == 1 AND (fallLegSec < 15 OR fallLegSec IS NULL)`（下界 180s 不设上界，红线 14 `preFilter` 并集不变）。
   - 初始 `policy`：`{ factorCheckArms: 'skip', actFront: 'pass', cheatCheck: 'skip', buyPoint: 'stuffingOnly' }`。
 
-*本地验证*：新增 `test/_test_high_hold_retail.cjs`（22/22 全通过，含 200 组随机序列暴力对拍、超 600s 裁剪延续锚、两阶段喂食恰计一次、红线 14 并集不变）；`_test_fa_factor_map_hot_path.cjs`（7/7）；受影响 30 套既有单测全部通过（`_test_mm_pull_speed_arms` 仅余 1 条存量 `?v=457` 不相干失败）；`deploy-trading-strategy.cjs` dry-run 校验通过。182 阶段一金狗 190 引擎回测待本条提交后执行补录。
+*本地验证*：新增 `test/_test_high_hold_retail.cjs`（22/22 全通过，含 200 组随机序列暴力对拍、超 600s 裁剪延续锚、两阶段喂食恰计一次、红线 14 并集不变）；`_test_fa_factor_map_hot_path.cjs`（7/7）；受影响 30 套既有单测全部通过（`_test_mm_pull_speed_arms` 仅余 1 条存量 `?v=457` 不相干失败）；`deploy-trading-strategy.cjs` dry-run 校验通过。
+
+*182 阶段一引擎实跑验收（金狗 190 集合 `afd3c34f`，工作树 `/home/ubuntu/richer-js-t317` @ `26e587ed`，主包 `trading-standard-v1` v122 → **v123**，注册表 `PT164`，完整性 `[ERROR]`/`落库失败`/`因子门异常` 三条全 0，`tmp-round-pnl.cjs` FIFO 逐票对账全部通过）*：
+
+| 指标 | PT163 基线（`180dc898`） | T317 + `high_hold_retail`（`7776fc77`） | Δ |
+|---|---|---|---|
+| 买到票数 / 190 | 33（17.4%） | **130（68.4%）** | **+97（少买 0）** |
+| 胜率 / 净额 / ROI | 90.9% / +11.3412 B / 145.40% | 76.2% / **+23.9679 B** / 80.97% | **+12.6267 B** |
+| 普通做市币回合 | 24 回合 92% +8.6699 B (180.62%) | **24 回合 92% +8.6699 B (180.62%)** | **逐位不变（零抢票）** |
+| `high_hold_retail` 回合 | — | **98 回合 68% +12.3518 B (ROI +63.02%)** | 纯新增主力臂 |
+
+- **互补拆分（纯增量 97 张）**：原被普通做市币门拦掉 **19 张** / 原现行全臂零信号 **47 张** / 原归 `normal` 丢弃或其它信号未成交 **31 张**；`high_hold_retail` 共触发 103 票（其中 5 条信号被塞单门拦）。
+- **4 张用户样例票（4/4 命中）**：`Troll`（t=256s @13.4B → **+0.2098 B / +104.9%**）、`默`（t=189s @13.3B 止损后 P22 回补 → **+0.1866 B / +46.6%**）、`羊墩墩`（t=195s @13.8B → −0.0052 B / −2.6%）、`QBIT`（t=194s @24.2B 买在离 180s 底线 11.9B 较远的冲高点 → −0.0947 B / −47.4%，全臂最大亏损）。
+- **卖腿分布（新增 `high_hold_retail` 票）**：下跌止损A 44 / 断流止损 31 / 收益100%止盈 22 / 毕业事件 19 / 尖刺上涨 5 / 捆绑离场 4 / 下跌止损F 3 / 硬止损 3 / 下跌止损B 1。
+- **阶段二待迭代**：实验保持 `active:false`；下一步在四市场窗（w1 / w2 / w3 + 留出窗 w4）跑完整引擎基线并迭代显式因子门臂与阈值（重点观察 QBIT 型「现价高出 180s 站住底线过多」与断流 55s 对停滞票的早卖问题）。
+
 
 
