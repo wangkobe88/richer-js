@@ -7908,3 +7908,18 @@ N 块内价格有变动的买点只占 17.5%（1 块）~53.8%（10 块），变�
 *归因（`tmp-w4-diff.cjs`）*：被拦 8 张全是做市币，PT152 口径盈亏 Σ = −0.4161 B，与整个窗口改善幅度**逐位相等**——7 张死单（中国羊能飞 −0.0919 / 코리아 −0.0808 / scatology −0.0805 / FAHH −0.0795 / SHEEP −0.0434 / SituAsian −0.0402 / 比利 −0.0347）+ 1 张误伤（Wow +0.0349）。其余票行为不变。
 
 *判断*：①两条臂在 w4「止血」有效——拦掉最差死单、窗口转正，但做市币 w4 仍 21% 胜率 / −0.074 B（对比 w3 普通做市 64 回合 +2.71 B）；w4 是「羊」叙事热炒窗口（87 票里 25 张羊主题）、无毕业级金狗、最好票只 2~3 倍，做市 on-chain 签名在热炒期失去判别力，窗口本身仍难。②`068306e0` = w4 的 PT163 首基线。
+
+## T316 买前 GMGN Token API 同步采集（仅虚拟/实盘，零影响回测）+ 低额度实盘重启（2026-12-14）
+
+*背景*：用户两项裁定：① 开启实盘实验，交易额度保持很低（参考 11-05 实盘 `c6efed13` 配置：执行器 `98ed90fd` / 钱包 `0xc3c9a4f7…` / `platform='both'` / `reserveNative=0.01` / `slippageTolerance=20` / `maxGasPrice=10` / `maxPositionTokens=0`；`c6efed13` 当时买腿 1 卡 `0.001 BNB`，现行主包 v122 全买腿 `cards=4`，用户拍板 `perCardBNB=0.001` → **0.004 BNB/笔** + 开启 `telegram.liveAlerts.enabled=true` + 停掉 182 现行虚拟 `7ffcee37` 后新虚拟+新实盘并跑）；② 对确认要买入的票在**买入之前**获取 GMGN Token API 数据（含 `visiting_count` 等反作弊潜力特征），前面任一环节拦截绝不调用，只对虚拟/实盘开启、**完全不影响回测实验**，后续可无缝升级为买前过滤门。
+
+*方案与实现*：
+- **新建 `src/trading-engine/core/GmgnPreBuyService.js`**：封装 `GMGNTokenAPI.getTokenInfo('bsc', addr)` 同步拉取，显式 `Promise.race` 硬超时（默认 `3000ms`，防 `BaseGMGNAPI` 429 重试拖长等待；迟到 reject 兜底吞错防 `unhandledRejection`），独立进程内 `perTokenTtlMs=5000` 复用 + `inflight join` + `failCooldownMs=10000` 失败冷却；**当前纯观测模式（`passed:true`，任何失败/超时/429/未索引/无 key 一律 fail-open 不拦买）**。
+- **响应提取对齐 182 实测形状**（2026-12-14 CI `0x4136…7777` 实测 277ms / raw 4.5KB）：不复用旧 `extractGmgnRisk` 的 `hasAny` 限制（旧层在 `dev/wallet_tags_stat` 缺失时会丢弃 `visiting_count`），只要返回非空对象即提取 `visitingCount`、`holderCount`、`priceUsd`/`marketCapUsd`（`price.price × circulating_supply`）、`hotLevel`、`liquidity`、`imageDupCount`、`launchpad*`、`walletTags`（全 9 键 + `bundlerRatio`）、`stat`（`topRatTraderPct`/`topBundlerTraderPct`/`topEntrapmentTraderPct`/`botDegenRate`/`freshWalletRate`/`top10HolderRate`/`devTeamHoldRate`/`creatorHoldRate`/`top70SniperHoldRate` 等反作弊比率）、`dev`（含 `creatorOpenCount`/`issuerTokenCount`）、`link`，并结合 fire 买盘计算 `attention`（访客/买家、访客/BNB），`saveRaw=true` 默认保留完整 `raw`。
+- **实时引擎精确挂点（`FourMemeWssTradingEngine`）**：`fourmemeWs.gmgnPreBuy.enabled === true` 才实例化（`config/default.json` 缺省 `false` 保存量单测与历史配置零副作用）；挂在 `_evaluateBuyPath` 最末端——全部前置门（触发/短路/节流/pointType `normal` 丢弃/统一门层 `_gateLayerEvaluate` / 旧门链 / legacy preBuy·cheat·gmgn / `_manualBuyLocks` 收口）**全部放行后**、`processSignal` 下单**之前**同步 `await`，结果并入既有 `_updateSignalMetadata` 落 `metadata.gmgnPreBuy`（不增额外 DB 往返；`opts.resume` FP 重试救回同走；`stop()` 清理缓存）。**`BacktestEngine.js` 零接线**（源码锁验证）。
+- **克隆脚本（`scripts/clone-experiment.cjs`）**：新增 `--per-card-bnb <N>`（覆盖 `LIVE_STD_TOP.perCardBNB`）、`--gmgn-prebuy <on|off>`（回测传 `on` fail-fast 拒建）；`ensureLiveStandardSections` 尊重基底已显式关闭的 `accountHealthCheck.enabled:false` / `observationSignals.enabled:false`（对齐现行纯盘面主包基底 `7ffcee37`）。
+- **信号页展示（`experiment_signals.js` + `experiment_signals.html` `?v=458`）**：买入信号卡渲染「👁️ GMGN 买前快照」卡（状态徽章、耗时、关键指标、注意力比值、可折叠转义 `raw` JSON）；无该段的回测/历史行零痕迹。
+- **告警开关**：`config/default.json` `telegram.liveAlerts.enabled: false → true`（仅 `live` 模式生效）。
+
+*验证*：零 DB 零网络单测 `_test_gmgn_prebuy.cjs`（63/63）、`_test_clone_experiment.cjs`（116/116）、`_test_factor_gate_categories.cjs`（130/130，含 C9 渲染）、`_test_gmgn_check_layer.cjs`（78/78）、`_test_gmgn_entry_check.cjs`（43/43）、`_test_gate_layer.cjs`（128/128）及 live 回归单测全部通过；真实 Chrome Headless DOM 冒烟 `tmp-signals-gmgn-prebuy-smoke.cjs` 14/14 通过（含 raw HTML 注入转义验证）。
+

@@ -41,6 +41,8 @@
 //                                     [--sell-policy '<json>']（T265 续二 卖出点位类型 policy 实验级覆盖：{类型id或*: {维度: 值}}
 //                                       ——强下跌线 strongDowntrend / 低活跃度断流过滤门 stallQuietHold / 各门启停；与激活覆盖互不影响）
 //                                     [--reserve-native 0.01] [--slippage 20] [--max-gas 10] [--max-position-tokens 0]
+//                                     [--per-card-bnb <N>]（覆盖 positionManagement.perCardBNB，正数）
+//                                     [--gmgn-prebuy <on|off>]（T316 买前 GMGN Token API 观测采集；仅 virtual/live，回测传 on 拒建）
 // 示例：
 //   node scripts/clone-experiment.cjs --src c73b62be-... --name bt-v164-xxx-36h --dry
 //   node scripts/clone-experiment.cjs --src <旧bt> --name bt-v164 --pack trading-standard-v1 --dry
@@ -129,11 +131,17 @@ function applyPackReference(cfg, packId, changes) {
 }
 
 /** ws 段标准注入：LIVE_STD_WS 深一层 merge 进 cfg[sec]（gate/memSource/
- * observationSignals 等嵌套段单独 merge 保基底其余键），逐键留痕。纯函数（单测覆盖）。 */
+ * observationSignals 等嵌套段单独 merge 保基底其余键），逐键留痕。纯函数（单测覆盖）。
+ * 注意：accountHealthCheck / observationSignals 若基底已显式 enabled:false（现行纯盘面
+ * 主包基底如 7ffcee37 均关闭这两项），尊重基底显式 false 不强行翻开。 */
+const LIVE_OPT_PRESERVE_FALSE = new Set(['accountHealthCheck', 'observationSignals']);
 function ensureLiveStandardSections(cfg, sec, changes) {
   cfg[sec] = cfg[sec] || {};
   const ws = cfg[sec];
   for (const [k, v] of Object.entries(LIVE_STD_WS)) {
+    if (LIVE_OPT_PRESERVE_FALSE.has(k) && ws[k] && typeof ws[k] === 'object' && ws[k].enabled === false) {
+      continue;
+    }
     if (v !== null && typeof v === 'object' && !Array.isArray(v)) {
       const base = ws[k] || {};
       const merged = { ...base, ...v };
@@ -310,9 +318,47 @@ function applySellPointTypePolicy(cfg, spec, changes) {
   return clean;
 }
 
+/** 每卡 BNB 额度覆盖（纯函数，单测覆盖）：--per-card-bnb <正数>，排在 convertMode 之后覆盖 LIVE_STD_TOP。 */
+function applyPerCardBnb(cfg, raw, changes) {
+  const n = Number(raw);
+  if (raw === undefined || raw === null || String(raw).trim() === '' || !Number.isFinite(n) || n <= 0) {
+    throw new Error('--per-card-bnb 须为正有限数，实际 ' + JSON.stringify(raw));
+  }
+  const base = (cfg.positionManagement && typeof cfg.positionManagement === 'object' && !Array.isArray(cfg.positionManagement))
+    ? cfg.positionManagement : {};
+  if (base.perCardBNB !== n) {
+    cfg.positionManagement = { ...base, perCardBNB: n };
+    changes.push('positionManagement.perCardBNB=' + n);
+  }
+  return n;
+}
+
+/** T316 买前 GMGN Token API 观测采集开关（纯函数，单测覆盖）：--gmgn-prebuy on|off。
+ *  仅 virtual / live 可开，回测传 on 立即 fail-fast 拒建（完全不影响回测红线）。 */
+function applyGmgnPreBuy(cfg, mode, spec, changes) {
+  if (spec !== 'on' && spec !== 'off') {
+    throw new Error('--gmgn-prebuy 仅支持 on|off，实际 ' + JSON.stringify(spec));
+  }
+  if (spec === 'on' && mode === 'backtest') {
+    throw new Error('--gmgn-prebuy on 仅支持 virtual / live 实验，不得用于回测（回测零接线）');
+  }
+  const plat = cfg.platform || 'fourmeme';
+  const sec = plat === 'flap' ? 'flapWs' : plat === 'gang' ? 'gangWs' : 'fourmemeWs';
+  const { GMGN_PREBUY_DEFAULTS } = require('../src/trading-engine/core/GmgnPreBuyService');
+  cfg[sec] = cfg[sec] || {};
+  const prev = (cfg[sec].gmgnPreBuy && typeof cfg[sec].gmgnPreBuy === 'object' && !Array.isArray(cfg[sec].gmgnPreBuy))
+    ? cfg[sec].gmgnPreBuy : {};
+  const next = spec === 'on'
+    ? { ...GMGN_PREBUY_DEFAULTS, ...prev, enabled: true }
+    : { ...prev, enabled: false };
+  cfg[sec].gmgnPreBuy = next;
+  changes.push(sec + '.gmgnPreBuy=' + JSON.stringify(next));
+  return next;
+}
+
 module.exports = {
   LIVE_STD_WS, LIVE_STD_TOP, ensureLiveStandardSections, convertMode, stripPackOwnedKeys, applyPackReference,
-  applyPointTypes, applySellPointTypes, applySellPointTypePolicy,
+  applyPointTypes, applySellPointTypes, applySellPointTypePolicy, applyPerCardBnb, applyGmgnPreBuy,
 };
 
 async function main() {
@@ -328,6 +374,8 @@ async function main() {
   const sellPolicyArg = arg('sell-policy');
   const executorId = arg('executor');
   const reuseWalletExp = arg('reuse-wallet');
+  const perCardBnbArg = arg('per-card-bnb');
+  const gmgnPreBuyArg = arg('gmgn-prebuy');
   if (process.argv.includes('--no-gates')) {
     console.error('FATAL --no-gates 已随 T202 策略库二期废弃（门链启停归策略包 modules，克隆不再注入）');
     process.exit(1);
@@ -338,7 +386,8 @@ async function main() {
       '                       [--point-types <default|类型id,…>]（T242 点位类型激活：只激活列出的类型，须含 normal）\n' +
       '                       [--sell-point-types <default|类型id,…>]（SPT1 卖出点位类型激活：只激活列出的卖出类型，须含 normal）\n' +
       "                       [--sell-policy '<json>']（T265 续二 卖出点位类型 policy 实验级覆盖：{类型id或*: {维度: 值}}——强下跌线/断流过滤门/各门启停）\n" +
-      '                       [--reserve-native N] [--slippage N] [--max-gas N] [--max-position-tokens N]');
+      '                       [--reserve-native N] [--slippage N] [--max-gas N] [--max-position-tokens N]\n' +
+      '                       [--per-card-bnb N] [--gmgn-prebuy on|off]');
     process.exit(1);
   }
   if (modeArg && modeArg !== 'live' && modeArg !== 'virtual') {
@@ -446,6 +495,10 @@ async function main() {
   const mode = conv.mode;
   for (const ch of conv.changes) changes.push(ch);
 
+  // ── 实验级显式覆盖（排在 convertMode 之后：覆盖 LIVE_STD_TOP.perCardBNB / 启用 T316 gmgnPreBuy）──
+  if (perCardBnbArg !== undefined) applyPerCardBnb(cfg, perCardBnbArg, changes);
+  if (gmgnPreBuyArg !== undefined) applyGmgnPreBuy(cfg, mode, gmgnPreBuyArg, changes);
+
   // trading_mode 陷阱断言（memory clone-script-trading-mode-trap）：仅未转换时按基底断言。
   // 三通道口径（2026-11-20 Case 集合通道接入）：sourceExperimentId / caseCollectionId /
   // startTime+endTime 任一在场即过——旧版只认 startTime/endTime 曾把 sourceExperimentId-only
@@ -533,7 +586,7 @@ async function main() {
     console.log('  4. 启动日志核对「📦 策略包解析」+「⛓ 门链配置」汇总行 + 名单装载行（cheat-crew/famous/smartmoney）');
   }
   if (dry) {
-    if (mode === 'live') {
+    if (mode === 'live' || mode === 'virtual') {
       const plat = cfg.platform || 'fourmeme';
       const sec = plat === 'flap' ? 'flapWs' : plat === 'gang' ? 'gangWs' : 'fourmemeWs';
       console.log('\n===CONFIG_JSON===');

@@ -419,6 +419,125 @@ console.log('J. applyPackReference（策略包引用转换）');
   }
 }
 
+// O. 每卡 BNB 额度覆盖（T316 实盘启动，2026-12-14；clone --per-card-bnb <N>——排在 convertMode 之后
+//    覆盖 LIVE_STD_TOP.perCardBNB=0.05：低额度实盘 perCardBNB=0.001×包腿 4 卡=0.004 BNB/笔）
+{
+  console.log('O. T316 applyPerCardBnb：--per-card-bnb 覆盖每卡 BNB');
+  const { applyPerCardBnb, convertMode } = require('../scripts/clone-experiment.cjs');
+  {
+    const { cfg } = convertMode(btBaseConfig(), 'backtest', 'live', {
+      wallet: { executorId: 'exec-1', address: '0x1234567890abcdef1234567890abcdef12345678' },
+      liveParams: { reserveNative: 0.01, slippageTolerance: 20, maxGasPrice: 10, maxPositionTokens: 0 },
+    });
+    const changes = [];
+    const n = applyPerCardBnb(cfg, '0.001', changes);
+    ok('O1 bt→live 标准段 0.05 被 --per-card-bnb 覆盖为 0.001 + 留痕',
+      n === 0.001 && cfg.positionManagement.perCardBNB === 0.001 && changes.length === 1
+      && changes[0] === 'positionManagement.perCardBNB=0.001', JSON.stringify([cfg.positionManagement, changes]));
+    const changes2 = [];
+    applyPerCardBnb(cfg, '0.001', changes2);
+    ok('O2 等值零噪音', changes2.length === 0);
+  }
+  {
+    const cfg = { positionManagement: { perCardBNB: 0.05, otherKey: 1 } }; const changes = [];
+    applyPerCardBnb(cfg, '0.0005', changes);
+    ok('O3 positionManagement 其它键保留（单键覆盖）', cfg.positionManagement.otherKey === 1 && cfg.positionManagement.perCardBNB === 0.0005);
+    const cfg2 = {}; applyPerCardBnb(cfg2, 0.002, []);
+    ok('O4 基底无 positionManagement → 建段', cfg2.positionManagement.perCardBNB === 0.002);
+  }
+  throwsWith('O5 0 拒', () => applyPerCardBnb({}, '0', []), '须为正有限数');
+  throwsWith('O6 负数拒', () => applyPerCardBnb({}, '-0.001', []), '须为正有限数');
+  throwsWith('O7 非数拒', () => applyPerCardBnb({}, 'abc', []), '须为正有限数');
+  throwsWith('O8 空串拒（--per-card-bnb 后缺值）', () => applyPerCardBnb({}, '', []), '须为正有限数');
+  {
+    const fs = require('fs');
+    const src = fs.readFileSync(path.join(__dirname, '../scripts/clone-experiment.cjs'), 'utf8');
+    const iConv = src.indexOf('const conv = convertMode(cfg, baseMode, modeArg || null');
+    const iApply = src.indexOf('if (perCardBnbArg !== undefined) applyPerCardBnb(cfg, perCardBnbArg, changes);');
+    ok('O9 源码锁：--per-card-bnb 接线且排在 convertMode 之后（覆盖标准段而非被其覆盖）',
+      iConv > 0 && iApply > iConv && /const perCardBnbArg = arg\('per-card-bnb'\);/.test(src));
+  }
+}
+
+// P. 买前 GMGN Token API 观测采集开关（T316；clone --gmgn-prebuy on|off——仅 virtual / live，
+//    回测传 on 立即拒建：回测零接线红线）
+{
+  console.log('P. T316 applyGmgnPreBuy：--gmgn-prebuy on|off');
+  const { applyGmgnPreBuy } = require('../scripts/clone-experiment.cjs');
+  const { GMGN_PREBUY_DEFAULTS } = require('../src/trading-engine/core/GmgnPreBuyService');
+  {
+    const cfg = { platform: 'both', fourmemeWs: { buySignalMaxPerToken: 15 } }; const changes = [];
+    const g = applyGmgnPreBuy(cfg, 'virtual', 'on', changes);
+    ok('P1 on → fourmemeWs.gmgnPreBuy=缺省段 + enabled:true（both 平台写引擎 ws 段）+ 留痕',
+      JSON.stringify(g) === JSON.stringify({ ...GMGN_PREBUY_DEFAULTS, enabled: true })
+      && cfg.fourmemeWs.buySignalMaxPerToken === 15 && changes.length === 1
+      && changes[0].startsWith('fourmemeWs.gmgnPreBuy='), JSON.stringify([g, changes]));
+    applyGmgnPreBuy(cfg, 'virtual', 'off', []);
+    ok('P2 off → enabled:false，其余键保留', cfg.fourmemeWs.gmgnPreBuy.enabled === false && cfg.fourmemeWs.gmgnPreBuy.timeoutMs === 3000);
+    applyGmgnPreBuy(cfg, 'virtual', 'on', []);
+    ok('P3 再开 → enabled:true', cfg.fourmemeWs.gmgnPreBuy.enabled === true);
+  }
+  {
+    const cfg = { platform: 'flap', flapWs: { gmgnPreBuy: { enabled: false, timeoutMs: 1500 } } };
+    applyGmgnPreBuy(cfg, 'live', 'on', []);
+    ok('P4 flap 平台写 flapWs 段；基底已有自定义 timeoutMs=1500 保留（缺省段只补缺键）',
+      cfg.flapWs.gmgnPreBuy.enabled === true && cfg.flapWs.gmgnPreBuy.timeoutMs === 1500
+      && cfg.flapWs.gmgnPreBuy.saveRaw === true && cfg.fourmemeWs === undefined);
+  }
+  {
+    const cfg = { platform: 'fourmeme', backtest: { startTime: 'a', endTime: 'b' } };
+    const before = JSON.stringify(cfg);
+    throwsWith('P5 ★回测传 on 拒建（回测零接线：完全不影响回测实验）',
+      () => applyGmgnPreBuy(cfg, 'backtest', 'on', []), '仅支持 virtual / live');
+    ok('P5b 拒建后 config 未被改写', JSON.stringify(cfg) === before);
+    applyGmgnPreBuy(cfg, 'backtest', 'off', []);
+    ok('P5c 回测传 off 允许（显式关）', cfg.fourmemeWs.gmgnPreBuy.enabled === false);
+  }
+  throwsWith('P6 非法值拒（只认 on|off）', () => applyGmgnPreBuy({}, 'live', 'true', []), '仅支持 on|off');
+  throwsWith('P7 空值拒', () => applyGmgnPreBuy({}, 'live', undefined, []), '仅支持 on|off');
+  {
+    const fs = require('fs');
+    const src = fs.readFileSync(path.join(__dirname, '../scripts/clone-experiment.cjs'), 'utf8');
+    ok('P8 源码锁：--gmgn-prebuy 接线 + 回测拒建防线 + 用法说明',
+      /const gmgnPreBuyArg = arg\('gmgn-prebuy'\);/.test(src)
+      && /if \(gmgnPreBuyArg !== undefined\) applyGmgnPreBuy\(cfg, mode, gmgnPreBuyArg, changes\);/.test(src)
+      && /mode === 'backtest'/.test(src) && /\[--gmgn-prebuy on\|off\]/.test(src));
+  }
+}
+
+// Q. 实盘标准段尊重基底显式关（T316）：accountHealthCheck / observationSignals 基底显式
+//    enabled:false 时保留（现行纯盘面主包基底如虚拟 7ffcee37 两项均关；主包卖腿零消费
+//    issuerAccountState/gmgnEntry 键——live 打开只多烧 apidance 配额与 OBSERVE 行噪声，
+//    不改变交易行为；基底未配置仍按 LIVE_STD_WS 补齐=既有行为）
+{
+  console.log('Q. T316 实盘标准段：基底显式 enabled:false 的 accountHealthCheck/observationSignals 保留');
+  const { convertMode } = require('../scripts/clone-experiment.cjs');
+  {
+    const base = btBaseConfig();
+    base.fourmemeWs.accountHealthCheck = { enabled: false, firstWindowMin: 10 };
+    base.fourmemeWs.observationSignals = { enabled: false, intervalMs: 60000, maxPerToken: 3, marketCapThreshold: 27 };
+    const { cfg: out, changes } = convertMode(base, 'virtual', 'live', {
+      wallet: { executorId: 'e', address: '0x1111111111111111111111111111111111111111' }, liveParams: {},
+    });
+    ok('Q1 ★基底显式 false 保留：bt→live 后两项仍 enabled:false（子键原样）',
+      out.fourmemeWs.accountHealthCheck.enabled === false && out.fourmemeWs.accountHealthCheck.firstWindowMin === 10
+      && out.fourmemeWs.observationSignals.enabled === false && out.fourmemeWs.observationSignals.maxPerToken === 3,
+      JSON.stringify([out.fourmemeWs.accountHealthCheck, out.fourmemeWs.observationSignals]));
+    ok('Q1b 留痕不含这两段被翻开的记录', changes.every((c) => !c.startsWith('fourmemeWs.accountHealthCheck') && !c.startsWith('fourmemeWs.observationSignals')));
+    ok('Q1c 其余标准段照常注入（factorSellFilter / buySignalMaxPerToken / signalGatePerTickEval）',
+      out.fourmemeWs.factorSellFilter.enabled === true && out.fourmemeWs.buySignalMaxPerToken === 15 && out.fourmemeWs.signalGatePerTickEval === false);
+  }
+  {
+    // 基底显式 true：保持 true（不误降级）
+    const base = btBaseConfig();
+    base.fourmemeWs.observationSignals = { enabled: true, intervalMs: 30000 };
+    const { cfg: out } = convertMode(base, 'backtest', 'live', {
+      wallet: { executorId: 'e', address: '0x1111111111111111111111111111111111111111' }, liveParams: {},
+    });
+    ok('Q2 基底显式 true 仍按标准段合并', out.fourmemeWs.observationSignals.enabled === true && out.fourmemeWs.observationSignals.intervalMs === 60000);
+  }
+}
+
 console.log(`\n${'='.repeat(60)}`);
 console.log(`clone-experiment 转换链单测：${pass} 通过，${fail} 失败`);
 process.exit(fail ? 1 : 0);

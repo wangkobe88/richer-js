@@ -4486,6 +4486,8 @@ class ExperimentSignals {
       // 第三层 GMGN 条件（FAKER 团伙盘案 2026-10-14）：因子实时快照在 metadata.gmgnCheck
       const gmgnCheckCondition = this._getGmgnCheckCondition(strategyId);
       const gmgnCheckInfo = metadata.gmgnCheck || null;
+      // T316 买前 GMGN Token API 同步观测快照（仅虚拟/实盘确认买入前采集，回测无此段）
+      const gmgnPreBuyInfo = metadata.gmgnPreBuy || null;
       // 作弊盘检测轨迹（CD1 观察层 / G1 分级门两形状，2026-11-01）
       const cheatCheckInfo = metadata.cheatCheck || null;
       // T117 信号源门链：触发行（signalGate 段）+ BP 门判定（buyPoint 段）——2026-11-07 明细展示
@@ -5283,6 +5285,61 @@ class ExperimentSignals {
         `;
       }
 
+      // T316 买前 GMGN Token API 同步观测快照（metadata.gmgnPreBuy：仅虚拟/实盘启用且确认买入前落，
+      // 历史/回测行无此段零痕迹；深色底纹高对比度样式）
+      let gmgnPreBuyHtml = '';
+      if (gmgnPreBuyInfo && typeof gmgnPreBuyInfo === 'object') {
+        const gStatus = String(gmgnPreBuyInfo.status || 'unknown');
+        const gOk = gStatus === 'ok';
+        const gBadge = gOk
+          ? '<span class="text-xs px-2 py-0.5 bg-emerald-900 text-emerald-200 border border-emerald-500 rounded-full">✅ 已获取</span>'
+          : (gStatus === 'not_indexed'
+            ? '<span class="text-xs px-2 py-0.5 bg-amber-900 text-amber-200 border border-amber-500 rounded-full">⚠️ 未索引·放行</span>'
+            : (gStatus === 'timeout'
+              ? '<span class="text-xs px-2 py-0.5 bg-amber-900 text-amber-200 border border-amber-500 rounded-full">⏱ 超时·放行</span>'
+              : `<span class="text-xs px-2 py-0.5 bg-amber-900 text-amber-200 border border-amber-500 rounded-full">⚠️ ${this._escapeHtml(gStatus)}·放行</span>`));
+        const s = gmgnPreBuyInfo.summary || null;
+        const wt = (s && s.walletTags) || {};
+        const st = (s && s.stat) || {};
+        const dv = (s && s.dev) || {};
+        const att = gmgnPreBuyInfo.attention || null;
+        const fmt = (v, d = 0) => (v == null || !Number.isFinite(Number(v))) ? '—' : Number(v).toFixed(d);
+        const fmtPct = (v) => (v == null || !Number.isFinite(Number(v))) ? '—' : `${(Number(v) * 100).toFixed(1)}%`;
+        const auditBits = [];
+        if (gmgnPreBuyInfo.durationMs != null) auditBits.push(`耗时 ${fmt(gmgnPreBuyInfo.durationMs, 0)}ms`);
+        if (gmgnPreBuyInfo.fromCache) auditBits.push('cache=1');
+        const rawJsonStr = gmgnPreBuyInfo.raw ? JSON.stringify(gmgnPreBuyInfo.raw, null, 2) : null;
+        gmgnPreBuyHtml = `
+          <div class="mt-2 pt-2 border-t border-cyan-700">
+            <div class="flex items-center justify-between gap-2 mb-1.5 flex-wrap">
+              <div class="text-xs font-semibold text-cyan-300">👁️ GMGN 买前快照（Token API · 下单前实时）</div>
+              <div class="flex items-center gap-2">
+                ${auditBits.length > 0 ? `<span class="text-xs text-gray-300">${this._escapeHtml(auditBits.join(' · '))}</span>` : ''}
+                ${gBadge}
+              </div>
+            </div>
+            ${s ? `
+            <div class="grid grid-cols-2 gap-x-3 gap-y-1 text-xs sm:grid-cols-4 bg-gray-900 rounded p-2 border border-gray-700">
+              <div><span class="text-cyan-300">实时观看人数:</span> <span class="text-amber-300 font-semibold font-mono">${fmt(s.visitingCount, 0)}</span></div>
+              <div><span class="text-gray-300">持有人数:</span> <span class="text-gray-100 font-mono">${fmt(s.holderCount, 0)}</span></div>
+              <div><span class="text-gray-300">bundler:</span> <span class="text-gray-100 font-mono">${wt.bundlerWallets == null ? '—' : `${fmt(wt.bundlerWallets, 0)}/${fmt(wt.topWallets, 0)}`}${wt.bundlerRatio != null ? ` (${fmt(wt.bundlerRatio, 1)}%)` : ''}</span></div>
+              <div><span class="text-gray-300">sniper/fresh/rat:</span> <span class="text-gray-100 font-mono">${fmt(wt.sniperWallets, 0)} / ${fmt(wt.freshWallets, 0)} / ${fmt(wt.ratTraderWallets, 0)}</span></div>
+              <div><span class="text-gray-300">smart/whale/KOL:</span> <span class="text-gray-100 font-mono">${fmt(wt.smartWallets, 0)} / ${fmt(wt.whaleWallets, 0)} / ${fmt(wt.renownedWallets, 0)}</span></div>
+              <div><span class="text-gray-300">老鼠仓/捆绑/机器人率:</span> <span class="text-gray-100 font-mono">${fmtPct(st.topRatTraderPct)} / ${fmtPct(st.topBundlerTraderPct)} / ${fmtPct(st.botDegenRate)}</span></div>
+              <div><span class="text-gray-300">dev状态/开盘/发币:</span> <span class="text-gray-100 font-mono">${this._escapeHtml(dv.creatorTokenStatus || '—')} / ${fmt(dv.creatorOpenCount, 0)} / ${fmt(dv.issuerTokenCount, 0)}</span></div>
+              <div><span class="text-gray-300">头像重复/热度:</span> <span class="text-gray-100 font-mono">${fmt(s.imageDupCount, 0)} / ${fmt(s.hotLevel, 0)}</span></div>
+              ${att ? `<div class="col-span-2 sm:col-span-4 text-gray-300">注意力比值：访客/买家 <span class="text-gray-100 font-mono">${fmt(att.visitorsPerBuyer, 1)}</span>（买方 ${fmt(att.buyWallets, 0)}） · 访客/BNB <span class="text-gray-100 font-mono">${fmt(att.visitorsPerBuyBnb, 1)}</span>（买额 ${fmt(att.buyVolumeBnb, 2)}B）</div>` : ''}
+            </div>` : ''}
+            ${gmgnPreBuyInfo.failReason ? `<div class="mt-1 text-xs text-amber-300">📝 ${this._escapeHtml(String(gmgnPreBuyInfo.failReason))}</div>` : ''}
+            ${rawJsonStr ? `
+            <details class="mt-1.5">
+              <summary class="text-xs text-cyan-300 cursor-pointer select-none">📦 GMGN 原始响应 JSON（${rawJsonStr.length} 字符，点开展开）</summary>
+              <pre class="mt-1 p-2 bg-gray-900 text-gray-200 border border-gray-700 rounded text-xs overflow-x-auto max-h-64 font-mono">${this._escapeHtml(rawJsonStr)}</pre>
+            </details>` : ''}
+          </div>
+        `;
+      }
+
       // 作弊盘检测块（CD158，2026-11-03 重构）：买信号驱动作弊门=最后一层买条件——
       // grade 在场=门条件已评估（conditionPassed=false 的拒买路径不落 metadata，
       // 此处只见放行形状）；fail-open 形状（insufficient_ticks/fail/timeout/skipped）
@@ -5448,6 +5505,7 @@ class ExperimentSignals {
           ${actFrontGateHtml}
           ${failedConditionsHtml}
           ${gmgnCheckHtml}
+          ${gmgnPreBuyHtml}
           ${cheatCheckHtml}
           ${buyPointHtml}
           ${tpaFactorsHtml}

@@ -303,6 +303,54 @@ console.log('\nC. 信号页渲染');
   // Jev 六桶判定（用户疑问「现在不是已经没 BP 了吗」）——流水线段显示「塞单门」
   ok('C5c 塞单门拒不冒充 poor 桶名', !htypRej.includes('④ BP 买点 🚫 poor') && htypRej.includes('塞单门') && !htypRej.includes('🚫 poor（拒）'));
 
+  // C9 T316 买前 GMGN Token API 快照卡（metadata.gmgnPreBuy：仅虚拟/实盘启用且确认买入前落；
+  // 回测/历史行无此段零痕迹；快照形状=GmgnPreBuyService.fetchPreBuy 返回值）
+  {
+    const pre = (status, extra = {}) => ({ status, passed: true, reason: null, failReason: null, fetchedAt: 1, durationMs: 277, fromCache: false,
+      summary: { visitingCount: 0, holderCount: 7, priceUsd: 2.35e-6, marketCapUsd: 2350, hotLevel: 0, liquidity: 4.768,
+        imageDupCount: 3, launchpad: 'flap', launchpadStatus: 0, launchpadProgress: 0.0003,
+        walletTags: { topWallets: 17, bundlerWallets: 3, bundlerRatio: 17.6, sniperWallets: 14, freshWallets: 5, smartWallets: 0,
+          whaleWallets: 0, renownedWallets: 1, ratTraderWallets: 0, creatorWallets: 1 },
+        stat: { topRatTraderPct: 0, topBundlerTraderPct: 0.12, botDegenRate: 0.2353 },
+        dev: { creatorTokenStatus: 'creator_close', creatorOpenCount: 35, issuerTokenCount: 0 }, link: {} },
+      attention: { buyWallets: 3, buyVolumeBnb: 1.2, visitorsPerBuyer: 0, visitorsPerBuyBnb: 0 },
+      raw: { address: '0xabc', wallet_tags_stat: { bundler_wallets: 3 }, note: '<script>alert(1)</script>' }, ...extra });
+    const base9 = { signalGate: sgBase, pointType: { type: 'steady_trend_climb', label: '趋势成形币', version: 'PT163', policy: {}, snapshot: { priceMa60SlopePct: 20 } },
+      factorCheck: fc(withCat(GATES_LEGACY)), actFrontGate: AF_F, cheatCheck: CH_F, buyPoint: bpFactor(false) };
+    const h9 = render({ ...base9, gmgnPreBuy: pre('ok') }, exec);
+    ok('C9 渲染无异常', !h9.includes('__RENDER_ERROR__'), h9.slice(0, 300));
+    ok('C9b 卡片在位：标题 + 已获取徽章 + 耗时 + 关键指标（观看人数/持有人/bundler 占比/sniper·fresh·rat/smart·whale·KOL/dev）',
+      h9.includes('👁️ GMGN 买前快照（Token API · 下单前实时）') && h9.includes('✅ 已获取') && h9.includes('耗时 277ms')
+      && h9.includes('实时观看人数:') && h9.includes('持有人数:') && h9.includes('3/17 (17.6%)') && h9.includes('14 / 5 / 0')
+      && h9.includes('0 / 0 / 1') && h9.includes('creator_close / 35 / 0'));
+    ok('C9b2 stat 比率按百分比展示（0.12 → 12.0%）+ 注意力比值行', h9.includes('0.0% / 12.0% / 23.5%') && h9.includes('注意力比值') && h9.includes('买方 3') && h9.includes('买额 1.20B'));
+    // stub DOM 的 _escapeHtml 不做实体转义（只保证不渲染成空串）——转义调用以源码锁断言
+    ok('C9c 原始 JSON 折叠块在位（内容完整）+ 动态值经 _escapeHtml 输出（源码锁，防 raw 注入 HTML）',
+      h9.includes('GMGN 原始响应 JSON') && h9.includes('"bundler_wallets": 3')
+      && JS_SRC.includes('<pre class="mt-1 p-2 bg-gray-900 text-gray-200 border border-gray-700 rounded text-xs overflow-x-auto max-h-64 font-mono">${this._escapeHtml(rawJsonStr)}</pre>'));
+    const h9t = render({ ...base9, gmgnPreBuy: pre('timeout', { summary: null, attention: null, raw: null, failReason: 'timeout(3000ms)' }) }, exec);
+    ok('C9d 超时放行：徽章「⏱ 超时·放行」+ 原因，无指标区无原始块',
+      h9t.includes('⏱ 超时·放行') && h9t.includes('timeout(3000ms)') && !h9t.includes('实时观看人数') && !h9t.includes('GMGN 原始响应 JSON'));
+    ok('C9e 未索引放行徽章', render({ ...base9, gmgnPreBuy: pre('not_indexed', { summary: null, attention: null, raw: null }) }, exec).includes('⚠️ 未索引·放行'));
+    const h9e = render({ ...base9, gmgnPreBuy: pre('error', { summary: null, attention: null, raw: null, failReason: 'error: HTTP 500' }) }, exec);
+    ok('C9f 异常放行徽章带原因', h9e.includes('⚠️ error·放行') && h9e.includes('error: HTTP 500'));
+    ok('C9g 无该段（回测/历史行）零痕迹', !render(base9, exec).includes('GMGN 买前快照'));
+    // Jev 代历史行三卡全渲染时的 DOM 位置：既有 GMGN 第三层审计块之后、作弊门卡之前
+    const jevBase = { signalGate: sgBase,
+      factorCheck: { status: 'assessed', pass: true, version: 'FP47', trace: {}, arms: [], gates: GATES_LEGACY },
+      actFrontGate: { status: 'assessed', act: 'mid', sbw: 'none', wash: 'none', path: 'mid_full', version: 'AF1' },
+      cheatCheck: { status: 'graded', grade: 'healthy', cached: false, reasons: [], levels: {}, buckets: { activityLevel: 'mid' } },
+      buyPoint: { status: 'assessed', passed: true, assessment: { bucket: 'neutral', prob: 0.66, rule: 'gates_passed' },
+        dimensions: { market_pattern: { bucket: 'none', prob: 0.9 } }, anchors: { exactEqualBlockMaxWallets: 0 }, model: 'jev@bp69' } };
+    const h9j = render({ ...jevBase, gmgnCheck: { passed: true, evaluated: true, factors: { gmgnRiskCovered: 1, gmgnBundlerWalletRatio: 20, gmgnVisitingCount: 4 }, reason: null },
+      gmgnPreBuy: pre('ok') }, exec);
+    ok('C9h 卡片位置：旧 GMGN 第三层审计块之后、作弊门卡之前',
+      h9j.indexOf('🛡️ GMGN 风险检查（买前第三层实时）') > 0
+      && h9j.indexOf('🛡️ GMGN 风险检查（买前第三层实时）') < h9j.indexOf('👁️ GMGN 买前快照')
+      && h9j.indexOf('👁️ GMGN 买前快照') < h9j.indexOf('🚨 作弊盘检测门（第 3 层'),
+      [h9j.indexOf('🛡️ GMGN 风险检查'), h9j.indexOf('👁️ GMGN 买前快照'), h9j.indexOf('🚨 作弊盘检测门')].join(','));
+  }
+
   // C6 Jev 代历史行：真判定照常显示、原文案不变
   const hjev = render({
     signalGate: sgBase, factorCheck: { status: 'assessed', pass: true, version: 'FP47', trace: {}, arms: [], gates: GATES_LEGACY },

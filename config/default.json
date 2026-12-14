@@ -5,7 +5,7 @@
   },
   "telegram": {
     "liveAlerts": {
-      "enabled": false
+      "enabled": true
     }
   },
   "narrative": {
@@ -167,6 +167,13 @@
       "timeoutMs": 5000,
       "perTokenTtlMs": 5000,
       "failCooldownMs": 10000
+    },
+    "gmgnPreBuy": {
+      "enabled": false,
+      "timeoutMs": 3000,
+      "perTokenTtlMs": 5000,
+      "failCooldownMs": 10000,
+      "saveRaw": true
     },
     "cheatCheck": {
       "enabled": false,

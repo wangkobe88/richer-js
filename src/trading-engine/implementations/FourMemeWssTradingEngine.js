@@ -525,6 +525,23 @@ class FourMemeWssTradingEngine extends AbstractTradingEngine {
       ? new (require('../core/GmgnEntryCheckService').GmgnEntryCheckService)(gecCfg)
       : null;
 
+    // 1.5.2f 买前 GMGN Token API 同步观测采集（T316，2026-12-14 用户裁定）：
+    // 仅虚拟/实盘按配置启用（BacktestEngine 零接线，完全不影响回测）；挂在买路径
+    // 最末端——前面任一环节拦截绝不调用，只有全部门放行、确认要买入、下单执行
+    // （processSignal）之前才同步 await 调一次 GMGN getTokenInfo（硬超时 3s，
+    // 失败/超时/429/未索引一律 fail-open 放行不拦买），结果落 signal metadata.gmgnPreBuy
+    const gpbCfg = this._mergedWsConfig().gmgnPreBuy || {};
+    this._gmgnPreBuyEnabled = gpbCfg.enabled === true;
+    this._gmgnPreBuyService = this._gmgnPreBuyEnabled
+      ? new (require('../core/GmgnPreBuyService').GmgnPreBuyService)(gpbCfg, this.logger)
+      : null;
+    if (this._gmgnPreBuyEnabled && this._gmgnPreBuyService) {
+      this.logger.info(this._experimentId, 'FourMemeWssTradingEngine',
+        `👁️ GMGN 买前观测已启用 | timeout=${this._gmgnPreBuyService._timeoutMs}ms` +
+        ` ttl=${this._gmgnPreBuyService._ttlMs}ms failCooldown=${this._gmgnPreBuyService._failCooldownMs}ms` +
+        ` saveRaw=${this._gmgnPreBuyService._saveRaw}（仅确认买入前同步获取，fail-open 不拦买）`);
+    }
+
     // T157/T157b 因子卖出过滤门（2026-11-17 famous HOLD 迁移+全腿化）：所有卖出
     // 信号统一过纯代码因子过滤；famous 阻挡的管辖臂清单在配置 arms 内圈定。
     // 缺段=关零行为；配置非法/arms 引用未知因子 → throw 拒启（fail-fast）
@@ -1897,6 +1914,7 @@ class FourMemeWssTradingEngine extends AbstractTradingEngine {
       this._gmgnEntryStates.clear();
     }
     if (this._gmgnEntryService) this._gmgnEntryService.destroy();
+    if (this._gmgnPreBuyService) this._gmgnPreBuyService.destroy();
 
     // CD1 作弊盘检测优雅等流：in-flight 分析链上限等待（settle+Jev 最长几十秒
     // 不值得堵停机；落库行=token 级全局资产，停机后写入无害）
@@ -3068,6 +3086,45 @@ class FourMemeWssTradingEngine extends AbstractTradingEngine {
         return { success: false, reason: '手动买入锁定中（禁止买入）' };
       }
 
+      // ── T316 买前 GMGN Token API 同步采集（仅虚拟/实盘，BacktestEngine 零接线）──
+      // 全部拦截环节均已放行、确认要买入、下单执行（processSignal）之前才调一次
+      // GMGN getTokenInfo；前面任一环节拦截均已提前 return，绝不调用。当前为纯观测
+      // 模式（硬超时 3s，失败/超时/429/未索引一律 fail-open 放行不拦买），结果落
+      // signal metadata.gmgnPreBuy 供后续反作弊分析与过滤门升级。
+      let gmgnPreBuyInfo = null;
+      if (this._gmgnPreBuyEnabled && this._gmgnPreBuyService) {
+        try {
+          gmgnPreBuyInfo = await this._gmgnPreBuyService.fetchPreBuy(
+            token.token, token.chain || 'bsc',
+            {
+              buyWallets: factorResults?.buyWallets ?? 0,
+              buyVolumeBnb: factorResults?.buyVolumeBnb ?? 0,
+            });
+        } catch (e) {
+          this.logger.warn(this._experimentId, 'GmgnPreBuy',
+            `买前 GMGN 采集异常放行 | ${token.symbol} ${e?.message || e}`);
+          gmgnPreBuyInfo = {
+            status: 'error', passed: true, reason: null,
+            failReason: `error: ${e?.message || e}`,
+            fetchedAt: Date.now(), durationMs: 0, fromCache: false,
+            summary: null, attention: null, raw: null,
+          };
+        }
+        if (gmgnPreBuyInfo.status === 'ok' && gmgnPreBuyInfo.summary) {
+          const s = gmgnPreBuyInfo.summary;
+          const wt = s.walletTags || {};
+          this.logger.info(this._experimentId, 'GmgnPreBuy',
+            `👁️ 买前 GMGN 快照 | ${token.symbol} vc=${s.visitingCount ?? '-'} holders=${s.holderCount ?? '-'}` +
+            ` bundler=${wt.bundlerWallets ?? '-'}/${wt.topWallets ?? '-'}` +
+            ` smart=${wt.smartWallets ?? '-'} whale=${wt.whaleWallets ?? '-'} kol=${wt.renownedWallets ?? '-'}` +
+            ` ${gmgnPreBuyInfo.durationMs}ms${gmgnPreBuyInfo.fromCache ? '(cache)' : ''}`);
+        } else {
+          this.logger.warn(this._experimentId, 'GmgnPreBuy',
+            `⚠️ 买前 GMGN 未取到（fail-open 放行）| ${token.symbol} status=${gmgnPreBuyInfo.status}` +
+            ` ${gmgnPreBuyInfo.failReason || ''} ${gmgnPreBuyInfo.durationMs}ms`);
+        }
+      }
+
       if (preBuyCheckResult && signalId) {
         try {
           await this._updateSignalMetadata(signalId, {
@@ -3077,6 +3134,8 @@ class FourMemeWssTradingEngine extends AbstractTradingEngine {
             narrativeLeaderCheck: narrativeLeaderInfo,
             // 第三层轨迹（通过路径；拒买路径在上方已单独落）
             gmgnCheck: gmgnCheckInfo,
+            // T316 买前 GMGN Token API 观测快照（仅启用时落字段）
+            ...(gmgnPreBuyInfo ? { gmgnPreBuy: gmgnPreBuyInfo } : {}),
             // CD1 作弊盘观察轨迹（enabled 时才有值；异步结果落 cheat_detection 不回填）
             ...(cheatCheckInfo ? { cheatCheck: cheatCheckInfo } : {}),
             preBuyCheckFactors: buildPreBuyCheckFactorValues(preBuyCheckResult),
@@ -3089,6 +3148,13 @@ class FourMemeWssTradingEngine extends AbstractTradingEngine {
         } catch (updateError) {
           this.logger.warn(this._experimentId, 'BuyEval',
             `更新信号元数据失败 | ${token.symbol} ${updateError.message}`);
+        }
+      } else if (gmgnPreBuyInfo && signalId) {
+        try {
+          await this._updateSignalMetadata(signalId, { gmgnPreBuy: gmgnPreBuyInfo });
+        } catch (updateError) {
+          this.logger.warn(this._experimentId, 'GmgnPreBuy',
+            `更新信号 gmgnPreBuy 元数据失败 | ${token.symbol} ${updateError.message}`);
         }
       }
 
