@@ -6,9 +6,9 @@
 //      纯函数 windowFloorStats 真值表 / ★200 组随机序列暴力对拍（_dualWindowFloorStats ≡ 两次 windowFloorStats ≡ 独立参考实现）/
 //      真 FA 端到端（未满窗 null、满 180s/300s 出值、窗内跌穿、尘/outlier 过滤、超 600s 裁剪后走 _relPriceTrendLastPruned 延续价）/
 //      ★两阶段喂食（deferWallet）恰计一次 ≡ 直推 / 探针收键
-//   B. 注册表条目：id / active:false / label / 判据全文 / policy（全豁免+塞单门）/ 版本 PT164 / assertPointTypesValid
+//   B. 注册表条目：id / active:false / label / 判据全文 / policy（全豁免+塞单门）/ 版本 PT165 / assertPointTypesValid
 //   C. ★排位锁：unfired_low_activity → high_hold_retail → even_liquidity_release → early_liquidity_entry → normal；缺省有效阶梯不变
-//   D. 判据 8 子句边界真值表 + null fail-closed + 样例形状正例与快拉/死尸/接刀反例
+//   D. 判据 9 子句边界真值表 + null fail-closed + 样例形状正例与高位横住/死尸/接刀/此刻在跌反例（T317 续：上限 16 + chg5Pct >= 0，含「急跌后已回稳」放行）
 //   E. ★★两层同文锁：注册表判据 ≡ 主包 P27 腿判据；不含算术运算符；页面词法可解析
 //   F. 腿形状锁：priority 27 / 末位不漂移 / buyPhase:'first' / cards:4 / signalGate / ★红线 14（FA preFilter 区间并集不变）
 //   G. 分类端到端：未激活落 normal / 实验级激活归 high_hold_retail / 不抢做市与持续上涨 / 真 FA 端到端 180s 站住命中
@@ -26,8 +26,8 @@ const { ConditionEvaluator } = require(path.join(ROOT, 'src/strategies/Condition
 const ID = 'high_hold_retail';
 const LABEL = '高点站住的散户票：拉升后长时间不跌穿市值底线、非快拉接盘';
 const COND = 'tokenAgeSec >= 180 AND minMcap180s >= 10 AND relTrades180s >= 6 '
-  + 'AND marketCap <= 25 AND holdersExDust >= 15 AND actTotalBnb30s <= 4.5 '
-  + 'AND anchorTickIsBuy == 1 AND (fallLegSec < 15 OR fallLegSec IS NULL)';
+  + 'AND marketCap <= 16 AND holdersExDust >= 15 AND actTotalBnb30s <= 4.5 '
+  + 'AND anchorTickIsBuy == 1 AND chg5Pct >= 0 AND (fallLegSec < 15 OR fallLegSec IS NULL)';
 const NEW_FA_KEYS = ['minMcap180s', 'minCurVs180sPct', 'relTrades180s', 'minMcap300s', 'minCurVs300sPct', 'relTrades300s'];
 const T0 = 1700000000000;
 
@@ -219,8 +219,8 @@ check('B1 条目存在 / active:false / label / 判据全文 / policy 全豁免+
   assert.strictEqual(ENTRY.condition, COND);
   assert.deepStrictEqual(ENTRY.policy, { factorCheckArms: 'skip', actFront: 'pass', cheatCheck: 'skip', buyPoint: 'stuffingOnly' });
 });
-check('B2 版本 PT164 且 assertPointTypesValid 过 FA 真键集', () => {
-  assert.strictEqual(POINT_TYPE_VERSION, 'PT164');
+check('B2 版本 PT165 且 assertPointTypesValid 过 FA 真键集', () => {
+  assert.strictEqual(POINT_TYPE_VERSION, 'PT165');
   assertPointTypesValid([...mkFA().getFactorKeys()]);
 });
 
@@ -243,31 +243,40 @@ console.log('D. 判据真值表与边界');
 const ev = new ConditionEvaluator();
 const ast = ev.parseCondition(COND);
 const GOOD = {
-  tokenAgeSec: 180, minMcap180s: 10, relTrades180s: 6, marketCap: 25,
-  holdersExDust: 15, actTotalBnb30s: 4.5, anchorTickIsBuy: 1, fallLegSec: 14.9,
+  tokenAgeSec: 180, minMcap180s: 10, relTrades180s: 6, marketCap: 16,
+  holdersExDust: 15, actTotalBnb30s: 4.5, anchorTickIsBuy: 1, chg5Pct: 0, fallLegSec: 14.9,
 };
-check('D1 全线恰过（含 fallLegSec=0 / null）→ true', () => {
+check('D1 全线恰过（含 fallLegSec=0 / null、chg5Pct=0 持平）→ true', () => {
   assert.strictEqual(ev.evaluate(ast, GOOD), true);
   assert.strictEqual(ev.evaluate(ast, { ...GOOD, fallLegSec: 0 }), true);
   assert.strictEqual(ev.evaluate(ast, { ...GOOD, fallLegSec: null }), true);
+  assert.strictEqual(ev.evaluate(ast, { ...GOOD, chg5Pct: 0 }), true, '近 5 秒持平=不跌，放行');
+  assert.strictEqual(ev.evaluate(ast, { ...GOOD, chg5Pct: 12.5, marketCap: 15.9 }), true, '慢涨/急涨都放行（不封上涨动量）');
 });
-check('D2 8 子句逐条破线 → 全部 false（含快拉高点 / 死尸零成交 / 少人 / 爆量 / 卖单 / 长下跌腿）', () => {
+check('D2 9 子句逐条破线 → 全部 false（含高位横住 / 死尸零成交 / 少人 / 爆量 / 卖单 / 此刻在跌 / 长下跌腿）', () => {
   const badCases = [
     ['票龄不足 180s', { tokenAgeSec: 179.9 }],
     ['180s 曾跌穿 10B', { minMcap180s: 9.99 }],
     ['180s 成交不足 6 笔（死尸冻结）', { relTrades180s: 5 }],
-    ['当前市值 >25B（拉太高接盘）', { marketCap: 25.01 }],
+    ['当前市值 >16B（高位横住——T317 续 上限 25→16）', { marketCap: 16.01 }],
+    ['当前市值 25B（旧上限内、新上限外）', { marketCap: 25 }],
     ['有效持币人不足 15', { holdersExDust: 14 }],
-    ['近 30s 成交 >4.5B（快拉脉冲接盘）', { actTotalBnb30s: 4.51 }],
+    ['近 30s 成交 >4.5B（爆量脉冲接盘）', { actTotalBnb30s: 4.51 }],
     ['最新一笔是卖出', { anchorTickIsBuy: 0 }],
+    ['买点此刻仍在跌（哪怕只跌 0.01%——T317 续）', { chg5Pct: -0.01 }],
+    ['买点此刻微跌 −0.9%', { chg5Pct: -0.9 }],
+    ['买点此刻急跌 −8%', { chg5Pct: -8 }],
     ['持续下跌腿 >=15s', { fallLegSec: 15 }],
   ];
   for (const [desc, patch] of badCases) {
     assert.strictEqual(ev.evaluate(ast, { ...GOOD, ...patch }), false, desc);
   }
 });
+check('D2b ★「急跌后已回稳」放行：30 秒前急跌 −12%，但近 5 秒已不跌 → 规则只看此刻（四窗该类 81 票 +14.1%，全场最好）', () => {
+  assert.strictEqual(ev.evaluate(ast, { ...GOOD, chg30Pct: -12, chg10Pct: 0.8, chg5Pct: 0.3 }), true);
+});
 check('D3 除 fallLegSec 外任意关键因子 null → fail-closed false', () => {
-  for (const k of ['tokenAgeSec', 'minMcap180s', 'relTrades180s', 'marketCap', 'holdersExDust', 'actTotalBnb30s', 'anchorTickIsBuy']) {
+  for (const k of ['tokenAgeSec', 'minMcap180s', 'relTrades180s', 'marketCap', 'holdersExDust', 'actTotalBnb30s', 'anchorTickIsBuy', 'chg5Pct']) {
     assert.strictEqual(ev.evaluate(ast, { ...GOOD, [k]: null }), false, `${k}=null 必须为 false`);
   }
 });
@@ -306,7 +315,7 @@ check('E3 ★红线 14（FA preFilter 区间并集不变）：P27 票龄下界 1
 });
 
 console.log('F. 分类端到端');
-check('F1 缺省未激活 → 同帧落 normal；实验级显式激活 → 归 high_hold_retail 且携带 8 键快照', () => {
+check('F1 缺省未激活 → 同帧落 normal；实验级显式激活 → 归 high_hold_retail 且携带 9 键快照', () => {
   const f = { ...GOOD, marketCap: 14, currentVsLaunchPct: 120, actTotalBnb30s: 1.2, actTraders: 5 };
   assert.strictEqual(classifyPointType(f).type, 'normal');
   const effOn = { ...effectivePointTypeActive(null), [ID]: true };
@@ -330,9 +339,31 @@ check('F2 真 FA 端到端：20 个散户在 180s 内持续把市值稳在 11~14
   const f = fa.buildFactorMap(a, T0 + 19 * 9500);
   assert.ok(f.tokenAgeSec >= 180 && f.minMcap180s >= 11 && f.relTrades180s >= 6 && f.holdersExDust >= 15,
     JSON.stringify({ age: f.tokenAgeSec, minMc: f.minMcap180s, cnt: f.relTrades180s, h: f.holdersExDust, act30: f.actTotalBnb30s }));
+  // 末笔价格 1.3e-8 > 前一笔 1.25e-8 → 近 5 秒在涨（chg5Pct > 0）→ 新子句放行；T317 续 真 FA 端到端
+  assert.ok(f.chg5Pct > 0 && f.marketCap <= 16, JSON.stringify({ chg5: f.chg5Pct, mc: f.marketCap }));
   const effOn = { ...effectivePointTypeActive(null), [ID]: true };
   assert.strictEqual(classifyPointType(f, effOn).type, ID);
   assert.strictEqual(classifyPointType(f).type, 'normal');
+});
+check('F2b ★T317 续 真 FA 反例：同一张票若最后 5 秒价格在跌（末笔低于前一笔）→ 即便其余子句全过也不归本类型（落 normal）', () => {
+  const fa = mkFA();
+  const a = '0xhhr0000000000000000000000000000000000c0de';
+  fa.registerToken(a, { createdAtMs: T0, totalSupply: 1e9, symbol: 'DROP', platform: 'flap' });
+  for (let i = 0; i < 20; i++) {
+    fa.processTick(mkTick(a, {
+      blk: 200 + i * 20, li: 1, ts: T0 + i * 9500,
+      price: (1.25 + (i % 5) * 0.05) * 1e-8, bnb: 0.15, w: `0xretail${i}`,
+    }), { emitFactors: false });
+  }
+  // 站住之后来一笔买入、但价格比 5 秒前低（此刻仍在跌）：买单锚 ∧ 持仓站住不破 → 只差 chg5Pct 一条
+  fa.processTick(mkTick(a, { blk: 700, li: 1, ts: T0 + 19 * 9500 + 2000, price: 1.2e-8, bnb: 0.15, w: '0xretail99' }), { emitFactors: false });
+  const f = fa.buildFactorMap(a, T0 + 19 * 9500 + 2000);
+  const othersOk = f.tokenAgeSec >= 180 && f.minMcap180s >= 11 && f.relTrades180s >= 6 && f.holdersExDust >= 15
+    && f.marketCap <= 16 && f.actTotalBnb30s <= 4.5 && f.anchorTickIsBuy === 1;
+  assert.ok(othersOk, JSON.stringify({ age: f.tokenAgeSec, minMc: f.minMcap180s, cnt: f.relTrades180s, h: f.holdersExDust, aBuy: f.anchorTickIsBuy }));
+  assert.ok(f.chg5Pct < 0, `此刻应在跌，实得 chg5Pct=${f.chg5Pct}`);
+  const effOn = { ...effectivePointTypeActive(null), [ID]: true };
+  assert.strictEqual(classifyPointType(f, effOn).type, 'normal', '买点此刻在跌 → 不归本类型');
 });
 
 console.log('G. 前端短名表');
