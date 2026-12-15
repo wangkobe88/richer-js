@@ -163,6 +163,138 @@ function groupUnwind(states, line) {
     return { R: nt / pk, RB: pc > 0 ? po / pc : null, n: big.length, peakTkSum: pk, netTkSum: nt, peakCostSum: pc, posCostSum: po, bigWallets: big.map((s) => s.w) };
 }
 
+// ── 大户追踪器（T318 续候选的研究参考实现；零 DB、零墙钟；只认非尘 tick、链上序喂入）──
+/**
+ * 「价格处于高位时，确定哪些钱包是大户；大户开始跑了 / 离场程度超过阈值 → 放行卖出锁定、甚至尽快卖出」
+ * （2026-12-15 用户提案）的 as-of 口径。不依赖任何名单：大户 = 此刻持仓按现价折算 ≥ 线（BNB）的钱包。
+ *
+ * 三个读数（线 V ∈ lines，缺省 0.3 / 0.5 / 1.0 / 2.0 B）：
+ *   lines[V]  全程口径离场程度：曾有过「峰值持仓 × 现价 ≥ V」的钱包，exit = 1 − Σ净持仓 ÷ Σ峰值持仓
+ *             （T318 大持仓剩余比的同款算法、换成全市场钱包；卖光的也在内）
+ *   recent[V] 近窗口径离场程度：只看近 recentMs（缺省 300s）内「持仓 × 现价 ≥ V」成立过的钱包——每个钱包一次
+ *             「大户经历」的基准 = 这段经历里的最大净持仓，exit = 1 − Σ净持仓 ÷ Σ基准；卖到 ≤20% 基准之后再
+ *             重新当上大户 = 新一段经历（基准重置）。避免很早就离场的人被现价抬进「大户」污染读数
+ *   flow[V]   大户卖出流：卖出前一刻持仓 × 现价 ≥ V 的卖出，近 30s / 60s 卖出额（BNB）与卖出钱包数
+ *   recent/cur/flow 的占比版（键 s2 / s5 = 净持仓 ÷ Σ正净持仓 ≥ 2% / 5%）：按「占在场筹码的比例」定义大户——
+ *             占比线的「当上大户」在买入当场与快照时刻判定（价格抬升带来的占比变化只在快照时刻看到）
+ *   cur[V]    此刻大户：人数与持仓市值（BNB）
+ *   off       池外筹码卖出：累计卖出超过累计买入（净持仓转负）且单笔 ≥ offPoolMinBnb 的卖出，近 60s 合计
+ *             （筹码经转账分发、池内 tick 看不到其买入——wallet-identity-relayer-blind-spot 的第二种成因）
+ */
+class BigHolderTracker {
+    constructor(opts = {}) {
+        this.lines = (opts.lines || [0.3, 0.5, 1.0, 2.0]).slice().sort((a, b) => a - b);
+        this.shareLines = (opts.shareLines || [0.02, 0.05]).slice().sort((a, b) => a - b);   // 占比线：净持仓 ÷ Σ正净持仓
+        this.nL = this.lines.length + this.shareLines.length;
+        this.posNet = 0;         // Σ正净持仓（占比分母）
+        this.recentMs = opts.recentMs != null ? opts.recentMs : 300000;
+        this.flowWinMs = opts.flowWinMs != null ? opts.flowWinMs : 60000;
+        this.offPoolMinBnb = opts.offPoolMinBnb != null ? opts.offPoolMinBnb : 0.1;
+        this.w = new Map();        // wallet → {net, pk, q, st[]}
+        this.unqual = [];          // 尚未入线的有持仓钱包（峰值持仓 × 现价还没到过最小线）
+        this.qual = [];            // 入过线的钱包（峰值持仓 × 现价到过最小线）
+        this.maxUnqualPk = 0;
+        this.flow = [];            // [{t, bn, w, i}] 大户卖出（i=命中的线下标；一笔可命中多条线）
+        this.off = [];             // [{t, bn}] 池外筹码卖出
+    }
+    /** 喂一笔 tick：t=时刻 ms，price=该笔的成交价（BNB） */
+    apply(t, wallet, isBuy, tk, bn, price) {
+        let s = this.w.get(wallet);
+        if (!s) { s = { net: 0, pk: 0, q: false, st: null }; this.w.set(wallet, s); this.unqual.push(wallet); }
+        const before = s.net;
+        s.net += isBuy ? tk : -tk;
+        this.posNet += (s.net > 0 ? s.net : 0) - (before > 0 ? before : 0);
+        if (s.net > s.pk) { s.pk = s.net; if (!s.q && s.pk > this.maxUnqualPk) this.maxUnqualPk = s.pk; }
+        const nB = this.lines.length, nL = this.nL;
+        // 「当上大户」判定（买入当场；不等快照：两次快照之间买进又砸光的大户也要算进来）——立刻开一段「大户经历」
+        const val = s.net * price, share = this.posNet > 0 ? s.net / this.posNet : 0;
+        if (val >= this.lines[0] || share >= this.shareLines[0]) {
+            if (!s.st) s.st = new Array(nL);
+            for (let i = 0; i < nB; i++) { if (val < this.lines[i]) break; this._openSpell(s, i, t, s.net); }
+            for (let j = 0; j < this.shareLines.length; j++) { if (share < this.shareLines[j]) break; this._openSpell(s, nB + j, t, s.net); }
+        }
+        if (isBuy || !(bn > 0) || !(price > 0)) return;
+        if (before > 0) {
+            const val2 = before * price, share2 = this.posNet > 0 ? before / this.posNet : 0;
+            for (let i = 0; i < nB; i++) if (val2 >= this.lines[i]) this.flow.push({ t, bn, w: wallet, i });
+            for (let j = 0; j < this.shareLines.length; j++) if (share2 >= this.shareLines[j]) this.flow.push({ t, bn, w: wallet, i: nB + j });
+        }
+        if (s.net < 0 && bn >= this.offPoolMinBnb) this.off.push({ t, bn });
+    }
+    /** 开一段「大户经历」（或延续当前这段：基准取这段里的最大净持仓；卖到 ≤20% 后重新当上大户=新一段） */
+    _openSpell(s, i, t, net) {
+        let st = s.st[i];
+        if (!st) st = s.st[i] = { qAt: t, base: net, reset: false };
+        else { if (st.reset) { st.base = net; st.reset = false; } else if (net > st.base) st.base = net; st.qAt = t; }
+    }
+    /** 入线扫描：只在「未入线钱包的最大峰值 × 现价 ≥ 最小线」时才扫（否则不可能有人新入线） */
+    _refreshQual(price) {
+        const byVal = this.maxUnqualPk * price >= this.lines[0];
+        const byShare = this.posNet > 0 && this.maxUnqualPk / this.posNet >= this.shareLines[0];
+        if (!byVal && !byShare) return;
+        const keep = []; let mx = 0;
+        for (const name of this.unqual) {
+            const s = this.w.get(name);
+            if (s.pk * price >= this.lines[0] || (this.posNet > 0 && s.pk / this.posNet >= this.shareLines[0])) { s.q = true; this.qual.push(name); }
+            else { keep.push(name); if (s.pk > mx) mx = s.pk; }
+        }
+        this.unqual = keep; this.maxUnqualPk = mx;
+    }
+    /** as-of 读数：now=时刻 ms，price=现价（BNB） */
+    snapshot(now, price) {
+        this._refreshQual(price);
+        const cut = now - this.flowWinMs;
+        let f0 = 0; while (f0 < this.flow.length && this.flow[f0].t < cut) f0++;
+        if (f0) this.flow.splice(0, f0);
+        let o0 = 0; while (o0 < this.off.length && this.off[o0].t < cut) o0++;
+        if (o0) this.off.splice(0, o0);
+        const nB = this.lines.length, nL = this.nL;
+        const A = this.lines.map(() => ({ n: 0, pk: 0, net: 0 }));
+        const B = this.lines.map(() => ({ n: 0, base: 0, net: 0 }));
+        const C = this.lines.map(() => ({ n: 0, val: 0 }));
+        const S = this.shareLines.map(() => ({ n: 0, base: 0, net: 0, cur: 0, val: 0 }));
+        for (const name of this.qual) {
+            const s = this.w.get(name);
+            const net = s.net > 0 ? s.net : 0;
+            const val = net * price;
+            const share = this.posNet > 0 ? net / this.posNet : 0;
+            if (!s.st) s.st = new Array(nL);
+            for (let i = 0; i < nB; i++) {
+                const V = this.lines[i];
+                if (s.pk * price >= V) { A[i].n++; A[i].pk += s.pk; A[i].net += net; }
+                if (val >= V) { C[i].n++; C[i].val += val; this._openSpell(s, i, now, net); }
+                else { const st = s.st[i]; if (st && st.base > 0 && net <= 0.2 * st.base) st.reset = true; }
+                const st = s.st[i];
+                if (st && st.qAt >= now - this.recentMs && st.base > 0) { B[i].n++; B[i].base += st.base; B[i].net += Math.min(net, st.base); }
+            }
+            for (let j = 0; j < this.shareLines.length; j++) {
+                if (share >= this.shareLines[j]) { S[j].cur++; S[j].val += val; this._openSpell(s, nB + j, now, net); }
+                else { const st = s.st[nB + j]; if (st && st.base > 0 && net <= 0.2 * st.base) st.reset = true; }
+                const st = s.st[nB + j];
+                if (st && st.qAt >= now - this.recentMs && st.base > 0) { S[j].n++; S[j].base += st.base; S[j].net += Math.min(net, st.base); }
+            }
+        }
+        const out = { lines: {}, recent: {}, flow: {}, cur: {}, off: { bnb60: 0, n60: 0 } };
+        for (const e of this.off) { out.off.bnb60 += e.bn; out.off.n60++; }
+        const cut30 = now - 30000;
+        const flowOf = (idx) => { let b60 = 0, b30 = 0; const s60 = new Set(), s30 = new Set(); for (const e of this.flow) { if (e.i !== idx) continue; b60 += e.bn; s60.add(e.w); if (e.t >= cut30) { b30 += e.bn; s30.add(e.w); } } return { bnb60: b60, n60: s60.size, bnb30: b30, n30: s30.size }; };
+        for (let i = 0; i < nB; i++) {
+            const V = String(this.lines[i]);
+            out.lines[V] = { n: A[i].n, exit: A[i].n > 0 ? 1 - A[i].net / A[i].pk : null, remainVal: A[i].net * price };
+            out.recent[V] = { n: B[i].n, exit: B[i].n > 0 ? 1 - B[i].net / B[i].base : null };
+            out.cur[V] = { n: C[i].n, val: C[i].val };
+            out.flow[V] = flowOf(i);
+        }
+        this.shareLines.forEach((sh, j) => {
+            const key = 's' + Math.round(sh * 100);
+            out.recent[key] = { n: S[j].n, exit: S[j].n > 0 ? 1 - S[j].net / S[j].base : null };
+            out.cur[key] = { n: S[j].cur, val: S[j].val };
+            out.flow[key] = flowOf(nB + j);
+        });
+        return out;
+    }
+}
+
 // ── 缓存读取 ──
 async function readCacheFile(file, onRow) {
     const gz = fs.createReadStream(file).pipe(zlib.createGunzip());
@@ -296,5 +428,6 @@ module.exports = {
     normTick, chainCmp, buildTimeline, lastRelAt, firstRelAfter, maxRelBetween, locateTriggerTick,
     famousPrefix, walletStateAtIdx, walletStateAtTime, groupUnwind,
     loadWindowRows, loadTimelines, getDb, fetchAll, fetchCaseTicks,
+    BigHolderTracker,
     isBuyTrade, engineOk, median, mean, pct, r3, r4, r6, sgn, ensureOutDir, saveJson, loadJson, short, roundsOf,
 };
