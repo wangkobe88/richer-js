@@ -8573,3 +8573,32 @@ AND tradedBlkCount >= 3 AND minMaxBlockSpan >= 3
 - ⚠与本案无关的既有红灯（改动前的干净 HEAD 上就红；T319 / T320 的 FA 与引擎改动后源码锁未同步）：`_test_activity_window_factors` / `_test_fa_early_trades_factors` / `_test_fa_issuer_account_state` / `_test_max10s_drop_factor` / `_test_mcap_bnb_domain` / `_test_leg_gap_split_shape` / `_test_narrative_retry_config` / `_test_narrative_trigger_condition` / `_test_signal_gate_engine`。
 
 *引擎验证（四对象 A/B）*：待补录。
+## T320 续 famous 标记浮框显示分组名（信号页 + ticks 页；2026-12-15 用户「信号页和 ticks 页上 famous 标记的浮框要不要显示分组名：要」）
+
+*改动*（纯前端，引擎 / FA / 名单零改动）：价格图（散点气泡 / 区块 K 线）⭐famous 操作标记的浮框，在推特名那一行之后多一行「分组: 中短波段」。例如 ticks 页气泡图真实悬停：
+
+```
+2026/12/6 19:15:12
+⭐Famous 买 | 0.2469 BNB
+市值: 1.07 BNB
+西瓜🔶BNB
+分组: 中短波段
+钱包: 0x3472cc…4fda7e
+```
+
+- **数据源**：T320 已让 `/api/rosters/famous-wallets` 一并返回名单的 `behavior`（钱包 → 分组 id）与 `behaviorTaxonomy`（分组定义），前端零新增接口
+- **口径模块** `src/web/static/js/famous_behavior.js`（UMD，与 `sell_debounce.js` 同款；浏览器挂 `window.FamousBehavior`，Node 下可单测）：只做「接口两段 → 查询表」「钱包 → 分组中文名」「钱包 → 浮框行」。中文名**只认名单 `behaviorTaxonomy.label`**（单一真相源 = 名单文件；模块里刻意不内置回落表——名单改了名页面还显示旧名，比显示分组 id 更糟；taxonomy 缺这个 id 的 label 时原样显示分组 id，看得出来）。样本不足的钱包显示「分组: 样本不足」
+- **两页同款接线**（`experiment_signals.js` v458 → v459、`token-ticks.js` v1.14 → v1.15）：模板先挂口径模块（信号页排在 `sell_debounce.js` 之前）→ `ensureFamousRoster` 里 `normalize` 建查询表 → `_famousGroup(wallet)` → `_buildFamousPoints` 的点位带 `group` → 散点 / K 线两处 famous 浮框分支各加一行 `if (f.group) lines.push(...)`。**不出分组行**的三种情形都按「没这一行」处理、不崩不冒充：口径模块未加载（模板漏挂）/ 名单没有 behavior 段 / 该钱包没有分组；聪明钱 / 机器钱包 / 普通气泡的浮框一字未动
+- 钉着旧版本号的三处同步 +1：`_test_mm_pull_speed_arms`（镜像变了模板版本号必须跟着涨）/ `_test_gmgn_prebuy` / `scripts/tmp-signals-gmgn-prebuy-smoke.cjs`
+
+*验证*：
+
+- 单测 `test/_test_famous_behavior_tooltip.cjs` **25 条**——A 口径模块真值表（★对真名单：51 址全部有中文名、各组计数 10/12/7/12/10、点名钱包；★模块里没有内置回落中文名）/ B 两页模板：口径模块恰一个标签且排在页面脚本之前、版本号已涨 / C 信号页（真实 `experiment_signals.js` 在最小 DOM 桩里加载）：点位带 group、散点气泡浮框与区块 K 线浮框都出分组行且在推特名之后钱包之前、聪明钱与普通气泡不受影响、★口径模块未加载不崩且其余行逐行相同、★名单无 behavior 段 famous 标记照常出 / D ticks 页（真实 `token-ticks.js`）：同款四项。**突变 22 个全抓住**（两页各去掉一处浮框分组行 / 点位不带 group / 不建查询表 / 分组行排到推特名之前 / 模块返回分组 id、键不小写、缺 label 冒充空串、behavior 缺席不返回 null、内置回落表、文案少前缀 / 模板顺序颠倒、漏挂模块、版本号没涨）
+- 真实浏览器冒烟 `scripts/tmp-famous-group-tooltip-realdom.cjs`（本机 Chrome headless + CDP；**自带只服务模板与 /static 的本地 http 服务，/api 在页面里打桩——零 DB、不占 3010、不起 web-server 进程**；名单两段取自真文件按路由形状组装，ticks 为合成夹具含四笔真名单钱包成交）连跑三次 **13 项全绿**：信号页走真实 `loadKlineForToken` 建图后真实鼠标悬停——散点气泡图 famous 点的浮框有且只有一条「分组: 中短波段」（推特名之后、钱包之前），区块 K 线按段核对（买入段中短波段 / 一并带出的卖出段极短收割），普通气泡不出分组行；ticks 页气泡图 / K 线同款、样本不足钱包显示「样本不足」；两页都无未预期的页面脚本异常。浮框是否真画出来 = canvas 位图证据（鼠标不在先存底片，悬停后整幅位图哈希变 ∧ 浮框盒子区域内 ≥30% 像素变；实测四个图都是 ~100%），并导出 canvas PNG 肉眼核对过
+- 相邻单测：`_test_sell_debounce_leg_config` 283 / `_test_mm_pull_speed_arms` 28 / `_test_gmgn_prebuy` 63 / `_test_signals_window_ticks` 160 / `_test_signals_leg_lookup` 53 / `_test_factor_gate_categories` 130 / `_test_sell_gate_layer` 195 全过；全量单测对基线逐文件零差异（见本条末尾补录）
+
+*生效面*：静态 JS 与模板**拉取后即时生效**；但接口里的 behavior 段来自 T320 的路由改动（`03319240`）——本地 3010 web-server **重启后**才返回，在那之前浮框不出分组行（=「名单没有 behavior 段」的同款处理，不报错）。182 无 web。
+
+*本案踩坑*：① 口径模块先插在 `sell_debounce.js` 与页面脚本之间 → `_test_sell_debounce_leg_config` H18 变红（它锁「sell_debounce.js 紧跟页面脚本」）→ 挪到 `sell_debounce.js` 之前（靠逐个跑相邻单测抓到，全量跑之前）；② 真实浏览器冒烟首版去读浮框 DOM——Chart.js 4 的浮框直接画在 canvas 上、没有 DOM 节点（`chart.tooltip` 是模型，不是元素）→ 改读模型 + canvas 位图；③ **headless 页面截图不能当证据**：headless 只在有人要帧时才出帧，合成器对帧外画上去的 canvas 内容不一定刷新（位图已变、截图逐字节相同；连排 rAF 回调重画 + 请求帧都不稳）→ 证据改成 canvas 位图（整幅哈希 + 浮框盒子区域像素差分）；④ K 线图浮框是 Chart.js 缺省的 nearest + intersect：悬停某个 famous 点时同一位置的 K 线（有时还有邻近的 famous 点）会一并带出来——既有行为，断言按「段」写（每个 famous 段各恰好一条分组行）；⑤ Node 23 的 `global.navigator` / `localStorage` 是只读 getter，最小 DOM 桩要 `Object.defineProperty` 覆盖；⑥ 既有三个 stub-DOM 冒烟脚本（`tmp-signals-five-layer-smoke` 58 过 4 败、`tmp-smart-money-marks-smoke` 崩在「聪明钱卖：trader 回退口径」、`tmp-2ee9-arbbot-smoke` 6 过 4 败）在 main 上本来就是红的、两树逐项相同——不是本案引入，也没顺手修（脚本里写死的门数 / 版本早已过期）。
+
+*待裁定*：上面 ⑥ 的三个旧冒烟脚本要不要按现行注册表重写或删除。
