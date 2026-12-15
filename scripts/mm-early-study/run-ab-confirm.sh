@@ -9,6 +9,7 @@
 #   ③ 树内机制在位：entry-premise 模块可加载、两引擎买成交点/持仓路径接线在源码里（引擎机制是已提交代码——跑在旧代码上
 #      = 「待确认」永不被锁存 = 假「零效应」）；FP / SPT 版本；普通做市币激活、强势做市币不激活
 #   ④ 等别的回测跑完再开（回测同一时间只跑一个；虚拟/实盘不拦）
+#   ⑤ 实验行配置预检（preflight-confirm.cjs：角色 / 包 / 机制启用 / 类型激活；同窗口成对 config 只差包与激活）
 # 每个实验：跑到进程退出 → 日志须有「收益统计已写入」→ 完整性三条为 0 → 横幅含 PT168-AB2 → 按角色断言：
 #   arm：对拍包名 + 「买入前提确认已启用」横幅 + 激活段含 mm_early_confirm + 专属腿停用清单不含 P27
 #   base：主包 v122 钉包名 + 无「买入前提确认已启用」+ 未激活段含 mm_early_confirm
@@ -73,6 +74,9 @@ while :; do
   sleep 60
 done
 note "闸门通过：HEAD=$(git rev-parse --short HEAD) + 本臂补丁两处（注册表 + 做市类型清单）"
+note "━━ 闸门⑤ 八条实验行配置预检（角色 / 策略包 / 机制启用 / 类型激活 / 同窗口成对只差包与激活）"
+node scripts/mm-early-study/preflight-confirm.cjs "$@" 2>&1 | grep -v "数据库客户端" | tee -a "$SUM" | tail -5
+[ "${PIPESTATUS[0]}" = "0" ] || fail "实验行配置预检不过（见上）"
 
 RC=0
 for SPEC in "$@"; do
