@@ -704,6 +704,16 @@ class BacktestEngine extends AbstractTradingEngine {
         } catch (_e) { /* 非法条件已由 loadStrategies 拒启；此处保守忽略，缺键时全量兜底 */ }
       }
       this._buyTriggerKeys = _buyTriggerKeySet.size > 0 ? _buyTriggerKeySet : null;
+      // 2026-12-15 回测提速第三批：低成本预筛键集 = 触发键 ∩ FA 标量直接可读键
+      // （跳过活动环/趋势扫描/钱包循环/启动簇/扫块统计等昂贵 helper）。去抖 fire
+      // 先构建这张廉价表做三值预筛，全部买腿确定 false 时直接跳过触发子集构建。
+      const FourMemeFactorAggregator = require('../../services/FourMemeFactorAggregator');
+      const _cheapKeySet = new Set();
+      const _cheapList = FourMemeFactorAggregator.TRIGGER_CHEAP_KEYS || [];
+      for (const _k of _cheapList) {
+        if (_buyTriggerKeySet.has(_k)) _cheapKeySet.add(_k);
+      }
+      this._triggerCheapKeys = _cheapKeySet.size > 0 ? _cheapKeySet : null;
     }
 
     // T117 signalGate 腿回测排除集（2026-11-05 用户裁定「门在回测恒拒」；2026-11-07
@@ -1947,6 +1957,7 @@ class BacktestEngine extends AbstractTradingEngine {
         advance: 0, processTick: 0, buildFactorMap: 0, sell: 0, other: 0,
         fireCalls: 0, fireBuild: 0, fireEval: 0, gateLayer: 0,
         fireFullCount: 0, fireFullBuild: 0,
+        fireCheapBuild: 0, fireCheapEval: 0, fireCheapSkip: 0,
       };
       let _p0;
 
@@ -2272,6 +2283,7 @@ class BacktestEngine extends AbstractTradingEngine {
           ` other=${p.other}` +
           ` | fire=${p.fireCalls} fireBuild=${p.fireBuild}ms fireEval=${p.fireEval}ms gateLayer=${p.gateLayer}ms` +
           ` fireFull=${p.fireFullCount} fireFullBuild=${p.fireFullBuild}ms` +
+          ` fireCheap=${p.fireCheapBuild}ms+${p.fireCheapEval}ms skip=${p.fireCheapSkip}` +
           ` | 叙事直调 ${nc.calls} 次 ${nc.ms}ms（dbCache ${nc.dbCacheHits || 0} / 真跑 ${nc.realRuns || 0}）` +
           ` | preBuy ${pc.calls} 次 ${pc.ms}ms` +
           `（短路 ${pc.shortCircuits} | early ${pc.earlyMs} | 五项并发 ${pc.parallelMs} | 评估 ${pc.evalMs}）` +
@@ -2650,6 +2662,34 @@ class BacktestEngine extends AbstractTradingEngine {
 
     const _useTriggerMap = !!(this._buyTriggerKeys && this._buyTriggerKeys.size > 0
       && token.status !== 'bought' && typeof this._factorAggregator.buildTriggerFactorMap === 'function');
+    // 回测提速第三批：廉价标量因子三值预筛——只在触发子集路径启用；全部买腿确定
+    // false 时不构建昂贵触发子集（与全量评估结果等价：evaluateTri=false 的子句在
+    // 完整因子表上逐位相同，AND/OR 已由确定子句短路）。
+    if (_useTriggerMap && this._triggerCheapKeys && this._strategyEngine
+        && typeof this._strategyEngine.mayTrigger === 'function') {
+      const _cbT0 = this._perf ? Date.now() : 0;
+      const _cheapFactors = this._factorAggregator.buildTriggerFactorMap(
+        tokenAddress, fireTs, this._triggerCheapKeys);
+      if (this._perf) this._perf.fireCheapBuild += Date.now() - _cbT0;
+      if (!_cheapFactors) return Promise.resolve();
+      const _ceT0 = this._perf ? Date.now() : 0;
+      let _cheapPossible = true;
+      try {
+        const _exclCheap = this._signalGateReal
+          ? this._signalGateExcludedIds(tokenAddress)
+          : this._sgExcludedIds;
+        _cheapPossible = this._strategyEngine.mayTrigger(
+          _cheapFactors, tokenAddress, fireTs, token, 'buy',
+          _exclCheap ? { excludeStrategyIds: _exclCheap } : null, this._triggerCheapKeys);
+      } catch (_e) {
+        _cheapPossible = true;
+      }
+      if (this._perf) this._perf.fireCheapEval += Date.now() - _ceT0;
+      if (!_cheapPossible) {
+        if (this._perf) this._perf.fireCheapSkip++;
+        return Promise.resolve();
+      }
+    }
     const _fbT0 = this._perf ? Date.now() : 0;
     const factors = _useTriggerMap
       ? this._factorAggregator.buildTriggerFactorMap(tokenAddress, fireTs, this._buyTriggerKeys)

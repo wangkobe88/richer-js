@@ -139,7 +139,8 @@ function tick(ts, priceBnb, opts = {}) {
   ok(snap.reboundFromLow5sPct === 12.34, 'F7 FactorBuilder 快照透传 reboundFromLow5sPct', snap.reboundFromLow5sPct);
 
   const src = fs.readFileSync(path.join(__dirname, '../src/services/FourMemeFactorAggregator.js'), 'utf8');
-  ok(src.includes('reboundFromLow5sPct: _reboundFromWindowLow(state._relPriceTrend, 5)'), 'F8 源码锁：FA 使用 _reboundFromWindowLow(state._relPriceTrend, 5)');
+  ok(src.includes("reboundFromLow5sPct: _need('reboundFromLow5sPct') ? _reboundFromWindowLow(state._relPriceTrend, 5) : null"),
+    'F8 源码锁：FA 使用 _reboundFromWindowLow(state._relPriceTrend, 5)（按需构建守卫）');
 }
 
 console.log(`reboundFromLow5sPct（T299 续六）单测：${pass} 通过，${fail} 失败`);

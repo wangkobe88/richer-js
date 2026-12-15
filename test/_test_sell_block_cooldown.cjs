@@ -448,8 +448,8 @@ console.log('C. 端到端（真实 TokenPool + StrategyEngine + 引擎桩）');
 
         // F5 StrategyEngine：冷却判据读 lastExecuted、严格小于、cooldownSec==null 不冷却
         const se = SRC('src/strategies/StrategyEngine.js');
-        ok(/if \(strategy\.cooldownSec != null && tokenData && tokenData\.strategyExecutions\) \{\n\s+const execution = tokenData\.strategyExecutions\[strategy\.id\];\n\s+if \(execution && execution\.lastExecuted != null\n\s+&& \(timestamp - execution\.lastExecuted\) < strategy\.cooldownSec \* 1000\) \{\n\s+continue;/.test(se),
-            'F5 StrategyEngine 冷却判据：lastExecuted != null 且 (timestamp − lastExecuted) < cooldownSec×1000 → continue');
+        ok(/if \(strategy\.cooldownSec != null && tokenData && tokenData\.strategyExecutions\) \{\n\s+const execution = tokenData\.strategyExecutions\[strategy\.id\];\n\s+if \(execution && execution\.lastExecuted != null\n\s+&& \(timestamp - execution\.lastExecuted\) < strategy\.cooldownSec \* 1000\) return false;/.test(se),
+            'F5 StrategyEngine 冷却判据（_isStrategyEligible 共用过滤）：lastExecuted != null 且 (timestamp − lastExecuted) < cooldownSec×1000 → false');
         ok(se.includes('recordStrategyExecution\n                    // / touchStrategyCooldown 写入') || se.includes('/ touchStrategyCooldown 写入'),
             'F5b StrategyEngine cooldownSec 注释留痕 T265（成交与被拦都算发出）');
 

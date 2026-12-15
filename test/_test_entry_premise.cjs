@@ -831,7 +831,8 @@ console.log('J. 早买腿不得妨碍确认腿（T319 续二 续：首轮对拍�
     assert.strictEqual(p.getToken(ADDR, 'bsc').completedPairs.length, 2);
   });
   check('J8 ★首买腿可见性（回合路由判据对锁）：首买腿仅 completedPairs==0 可见 → 前提离场撤回回合后首买腿（含普通做市腿）对该票重新可见', () => {
-    assert.ok(SE.includes("if (strategy.buyPhase === 'first' && completedPairs > 0) continue;"), 'StrategyEngine 首买腿路由判据');
+    assert.ok(SE.includes("if (strategy.buyPhase === 'first' && completedPairs > 0) return false;") || SE.includes("if (strategy.buyPhase === 'first' && completedPairs > 0) continue;"), 'StrategyEngine 首买腿路由判据');
+    assert.ok(SE.includes('_isStrategyEligible(strategy, tokenData, timestamp, actionFilter, excludeIds)'), 'evaluate/mayTrigger 共用 _isStrategyEligible 过滤判据');
     const p = mkPool();
     const visibleToFirst = () => !((p.getToken(ADDR, 'bsc').completedPairs || []).length > 0);
     assert.strictEqual(visibleToFirst(), true, 'round 0');

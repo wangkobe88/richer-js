@@ -953,6 +953,70 @@ const _TREND_COG_FACTOR_KEYS = [
     'legPostGapBuyBnb', 'legPrePostBuyRatioPct',
 ];
 
+// ── 回测提速第三批：去抖 fire 低成本预筛因子键组（2026-12-15）──
+// 去抖 fire 先只用这组「直接读 per-token 标量状态」的便宜键构建因子表，配合
+// ConditionEvaluator.evaluateTri（三值逻辑：known=false 的键→UNKNOWN，AND/OR 短路）
+// 判断是否可能触发任一生效买腿；全部腿都确定 false 时跳过触发子集构建。
+// 只收标量直接可读键（不含活动环/趋势扫描/钱包循环/启动簇/扫块统计等昂贵 helper）。
+const _WINDOW_FLOOR_FACTOR_KEYS = [
+    'minMcap180s', 'minCurVs180sPct', 'minMcap300s', 'minCurVs300sPct',
+    'relTrades180s', 'relTrades60s',
+];
+const _ACTIVITY_FACTOR_KEYS = [
+    'actBuyBnb', 'actSellBnb', 'actNetBnb', 'actTotalBnb', 'actTotalBnb15s',
+    'actTotalBnb30s', 'actTotalBnb60s', 'actTotalBnb60Ex15', 'actTotalBnb90s',
+    'actTotalBnb90Ex60', 'actTotalBnb60Ex15Buy', 'actTotalBnb90Ex60Buy',
+    'splitBuyBnb90', 'splitBuyWallets90', 'splitBuySharePct90', 'actTotalBnb300s',
+    'anchorTickIsBuy', 'anchor15sMaxBuyBnb', 'actTrades', 'actTraders',
+    'actBuyers', 'actSellers', 'actNewTraders', 'actTradersPerBnb',
+    'actNewTradersRatio', 'actAvgTradeBnb',
+];
+const _ACTIVITY_FACTOR_EMPTY = Object.freeze({
+    actBuyBnb: 0, actSellBnb: 0, actNetBnb: 0, actTotalBnb: 0, actTotalBnb15s: 0,
+    actTotalBnb30s: 0, actTotalBnb60s: 0, actTotalBnb60Ex15: 0, actTotalBnb90s: 0,
+    actTotalBnb90Ex60: 0, actTotalBnb60Ex15Buy: 0, actTotalBnb90Ex60Buy: 0,
+    splitBuyBnb90: 0, splitBuyWallets90: 0, splitBuySharePct90: null, actTotalBnb300s: 0,
+    anchorTickIsBuy: 0, anchor15sMaxBuyBnb: 0, actTrades: 0, actTraders: 0,
+    actBuyers: 0, actSellers: 0, actNewTraders: 0, actTradersPerBnb: null,
+    actNewTradersRatio: null, actAvgTradeBnb: null,
+});
+const _CIRC_DEN_FACTOR_KEYS = [
+    'top1HolderCircPct', 'top2HolderCircPct',
+    'maxCopyWalletHolderCircPct', 'notoriousWalletCircPct',
+    'famousCopyWalletCircPct', 'famousCopyWalletSupplyPct',
+    'famousHoldSharePct', 'smartCopyWalletCircPct',
+    'sybilClusterHolderCircPct',
+    ..._BUNDLE_CLUSTER_FACTOR_KEYS,
+    ..._FAMOUS_GROUP_FACTOR_KEYS,
+];
+const _TRIGGER_CHEAP_KEY_LIST = [
+    'platform', 'age', 'tokenAgeSec', 'sinceFirstTradeSec', 'earlyReturn', 'riseSpeed',
+    'currentPrice', 'currentPriceBnb', 'firstPrice', 'firstPriceBnb', 'highestPrice',
+    'drawdownFromHighest', 'marketCap', 'mcapFromPeakPct', 'athVsLaunchPct', 'athVsFloorPct',
+    'holders', 'holdersExDust', 'tradeCount', 'buyCount', 'sellCount', 'uniqueTraderCount',
+    'buyVolumeBnb', 'lifetimeBuyVolumeBnb', 'lifetimeTradeVolumeBnb', 'sinceLaunchTrades',
+    'tradesPerSecSinceLaunch', 'buyWallets', 'freshWalletHoldPct', 'tradesRouterPct',
+    'gmgnRouterBuySharePct', 'txVolumeU24h', 'tvl',
+    'boughtByPointType', 'lastExitKind', 'secSinceLastExit', 'rebought',
+    'lastExitWeakZhuang', 'entryWeakZhuangShape', 'entryActTotalBnb30s',
+    'bigBuyersCount', 'bigBuyersHeldDust',
+    'quietSpanMs', 'quietSurgeBuyBnb', 'quietSurgeSellBnb', 'quietSurgeSec',
+    'quietExitVsLaunchPct', 'quietExitBigBuyers', 'quietExitOthersBuyBnb',
+    'quietExitTailBuyBnbEx', 'quietExitEndWithSell', 'quietExitLatchHoldPct',
+    'blockGapLe1Pct16', 'blockGapLe1Pct64', 'bundleBlockDensityPct',
+    'bundle2WalletBnbSharePct', 'maxBlockBuyBnb', 'top2BlockBuyBnb',
+    'maxBlockDropPct', 'max5sRisePct', 'max10sDropPct', 'maxTickGapSec',
+    'entryBundleBuyClusters', 'entryBundlePairGapSec',
+    'firstBlockBuyShare', 'firstBlockBuySupplyPct',
+    'famousLifetimeBuyBnb', 'famousLifetimeBuyN', 'famousParticipantWallets',
+    'smartLifetimeBuyN', 'famousFollowSlotMaxWallets', 'famousEarlyBuySharePct',
+    'famousBuySharePct', 'sinceLastFamousBigBuySec', 'devSelfBuySupplyPct',
+    'launchMinVsFloorPct', 'launchConstVsPct', 'currentVsFloorPct', 'currentVsLaunchPct',
+    'tradedBlkCount', 'tradedBlkChg5Pct', 'tradedBlkChg10Pct', 'tradedBlkChg20Pct',
+    'minMaxBlockSpan',
+];
+const _TRIGGER_CHEAP_KEY_SET = new Set(_TRIGGER_CHEAP_KEY_LIST);
+
 class FourMemeFactorAggregator extends EventEmitter {
     /**
      * @param {Object} config - 全局配置（读取 config.fourmemeWs 段）
@@ -6867,7 +6931,8 @@ class FourMemeFactorAggregator extends EventEmitter {
 
 
         // 交易活跃度滑窗（act* 8 键，2026-10-15；取代已删的 cycle 分桶路由）
-        const activity = this._activityFactors(state, now, _neededKeys);
+        const activity = _needAny(_ACTIVITY_FACTOR_KEYS)
+            ? this._activityFactors(state, now, _neededKeys) : _ACTIVITY_FACTOR_EMPTY;
         // T293 最后一分钟超小额买单簇两键（FP64 tiny_buy_crowd 判据源）：活动环纯读，一次遍历
         const tinyBuyCrowd = _needAny(_TINY_BUY_CROWD_FACTOR_KEYS)
             ? this._tinyBuyCrowdFactors(state, now) : { count: 0, tinySharePct: null };
@@ -6907,7 +6972,9 @@ class FourMemeFactorAggregator extends EventEmitter {
         //    circ = 逐输入 bit 不变（four.meme 全量历史键值零扰动）。读取点单趟求和
         //    序无关（_walletNetTokens 任意序收敛前提同 top1），写点零改动 ──
         let _posNetSum = 0;
-        for (const _v of state._walletNetTokens.values()) if (_v > 0) _posNetSum += _v;
+        if (_needAny(_CIRC_DEN_FACTOR_KEYS)) {
+            for (const _v of state._walletNetTokens.values()) if (_v > 0) _posNetSum += _v;
+        }
         const _circDen = Math.max(state._circTokens, _posNetSum);
 
         // 同 block 首买簇捆绑检测（bundle* 6 键，2026-10-16 BITCAT 案；Phase 1 纯观察键）
@@ -7204,7 +7271,9 @@ class FourMemeFactorAggregator extends EventEmitter {
             this._perTokenLaunch(state),
             state._minRelPriceBnb || state._firstBuyPriceBnb,
         ) ?? state._relFirstPriceBnb;
-        const _wf = _dualWindowFloorStats(state._relPriceTrend, state._relPriceTrendLastPruned, now);
+        const _wf = _needAny(_WINDOW_FLOOR_FACTOR_KEYS)
+            ? _dualWindowFloorStats(state._relPriceTrend, state._relPriceTrendLastPruned, now)
+            : { min180: null, cnt180: 0, min300: null, cnt300: 0, cnt60: 0 };
         const _minMcap180s = (state.totalSupply > 0 && _wf.min180 !== null) ? _wf.min180 * state.totalSupply : null;
         const _minCurVs180sPct = (_wfLaunch > 0 && _wf.min180 !== null)
             ? parseFloat((100 * (_wf.min180 / _wfLaunch - 1)).toFixed(2)) : null;
@@ -7383,29 +7452,29 @@ class FourMemeFactorAggregator extends EventEmitter {
             // 尘不进）；cutoff 基准=序列末 ts（断流票动量冻结=无回涨证据不冒充）。
             // chg5Pct=recoveryHold 主判据；chg10Pct/chg30Pct 纯观察（阈值待分布
             // 裁定）；序列空=未见可靠价 null fail-closed（裸比较恒 false 不拦）
-            chg5Pct: _chgOfWindow(state._relPriceTrend, 5),
+            chg5Pct: _need('chg5Pct') ? _chgOfWindow(state._relPriceTrend, 5) : null,
             // T299 续六 5 秒低点反弹幅度 %（≥0；与 chg5Pct 同源 _relPriceTrend，
             // 末价即 5s 最低价时=0，先砸后弹时为正；无可靠价=null fail-closed）
-            reboundFromLow5sPct: _reboundFromWindowLow(state._relPriceTrend, 5),
+            reboundFromLow5sPct: _need('reboundFromLow5sPct') ? _reboundFromWindowLow(state._relPriceTrend, 5) : null,
             // T240 v9 微观动量（2026-11-27 用户裁定「临近买入的数秒在暴跌，或者
             // 买入时在暴跌」）：3s 窗动量——fire 时刻秒级暴跌形状的唯一分离键
             // （正票中位 +11.4 vs 负票 −3.0；地板 −5 切 18 票零正票）。
             // 年轻票无前窗回落首可靠价（与 chg60/300 同口径）
-            chg3Pct: _chgOfWindow(state._relPriceTrend, 3),
-            chg10Pct: _chgOfWindow(state._relPriceTrend, 10),
-            chg30Pct: _chgOfWindow(state._relPriceTrend, 30),
+            chg3Pct: _need('chg3Pct') ? _chgOfWindow(state._relPriceTrend, 3) : null,
+            chg10Pct: _need('chg10Pct') ? _chgOfWindow(state._relPriceTrend, 10) : null,
+            chg30Pct: _need('chg30Pct') ? _chgOfWindow(state._relPriceTrend, 30) : null,
             // T240 v6 长窗趋势两键（2026-11-27 用户裁定「1 分钟/5 分钟趋势全正，
             // 拒绝接刀」——亏损最大票=短期反弹但长窗仍跌势）：60s/300s 窗动量，
             // 年轻票（无前窗）回落首可靠价=出生以来涨幅口径；null=无可靠价
             // fail-closed（裸比较恒 false 不触发）
-            chg60Pct: _chgOfWindow(state._relPriceTrend, 60),
-            chg300Pct: _chgOfWindow(state._relPriceTrend, 300),
+            chg60Pct: _need('chg60Pct') ? _chgOfWindow(state._relPriceTrend, 60) : null,
+            chg300Pct: _need('chg300Pct') ? _chgOfWindow(state._relPriceTrend, 300) : null,
             // T239 持续趋势斜率（2026-11-25 金狗「上涨趋势形成后一直拉盘/散户慢速
             // 拉升盘」两分类——用户方法「价格均值回归线往上，拒绝太陡也拒绝太平」）：
             // MA60 均线在 60s 地平线上的涨跌 %，校准带 [5,60]（bt 校准：域内点斜率
             // <5=太平、>60=垂直发射）；前窗空=未见足量可靠价 null fail-closed
             // （新类型条件恒不命中）。详见 _priceMaSlopeOf
-            priceMa60SlopePct: _priceMaSlopeOf(state._relPriceTrend),
+            priceMa60SlopePct: _need('priceMa60SlopePct') ? _priceMaSlopeOf(state._relPriceTrend) : null,
             // ── T245 上涨趋势认知 7 键（2026-11-28 计划；口径/null 语义见
             // _trendCognitionFactors；TREND_SWING_PCT=10 摆动阈值 phase 2 校准）──
             riseLegSec: trendCog.riseLegSec,
@@ -8705,4 +8774,5 @@ FourMemeFactorAggregator.POST_PEAK_LIQ_MAX_SEC = POST_PEAK_LIQ_MAX_SEC;
 FourMemeFactorAggregator.windowFloorStats = windowFloorStats;   // T317 滚动窗口地板纯函数（单测直调）
 FourMemeFactorAggregator._dualWindowFloorStats = _dualWindowFloorStats;
 FourMemeFactorAggregator.sweepBlockStats = _sweepBlockStats;   // T317 续四 捆绑块扫筹→小单托价纯函数（单测直调）
+FourMemeFactorAggregator.TRIGGER_CHEAP_KEYS = Object.freeze([..._TRIGGER_CHEAP_KEY_LIST]);
 module.exports = FourMemeFactorAggregator;

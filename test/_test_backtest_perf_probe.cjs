@@ -85,8 +85,8 @@ async function main() {
   console.log('C. BacktestEngine 六段探针源码口径');
   {
     const src = fs.readFileSync(path.join(__dirname, '../src/trading-engine/implementations/BacktestEngine.js'), 'utf8');
-    eq('C1 五段累计器键集 + fire 子计时键（含 fireFull/fireFullBuild）',
-      /const perf = this\._perf = \{\s*advance: 0, processTick: 0, buildFactorMap: 0, sell: 0, other: 0,\s*fireCalls: 0, fireBuild: 0, fireEval: 0, gateLayer: 0,\s*fireFullCount: 0, fireFullBuild: 0,\s*\};/.test(src), true);
+    eq('C1 五段累计器键集 + fire 子计时键（含 fireFull/fireFullBuild/fireCheap）',
+      /const perf = this\._perf = \{\s*advance: 0, processTick: 0, buildFactorMap: 0, sell: 0, other: 0,\s*fireCalls: 0, fireBuild: 0, fireEval: 0, gateLayer: 0,\s*fireFullCount: 0, fireFullBuild: 0,\s*fireCheapBuild: 0, fireCheapEval: 0, fireCheapSkip: 0,\s*\};/.test(src), true);
     // 每段都有配对的计时对（perf.X += Date.now() - _p0；P18 后 buildFactorMap
     // 改独立 _b0 计时器——只包 build 本体，分支路由/谓词耗时归 other，防止
     // buildFactorMap 段虚高吞掉 other）
@@ -111,6 +111,7 @@ async function main() {
     eq('C7 收尾日志输出 fire 子计时字段（含 fireFull 重建）',
       /fire=\$\{p\.fireCalls\} fireBuild=\$\{p\.fireBuild\}ms fireEval=\$\{p\.fireEval\}ms gateLayer=\$\{p\.gateLayer\}ms/.test(src)
       && /fireFull=\$\{p\.fireFullCount\} fireFullBuild=\$\{p\.fireFullBuild\}ms/.test(src), true);
+    eq('C7b 收尾日志输出 fireCheap 字段', /fireCheap=\$\{p\.fireCheapBuild\}ms\+\$\{p\.fireCheapEval\}ms skip=\$\{p\.fireCheapSkip\}/.test(src), true);
     eq('C8 _runBuyEvaluation 状态检查前置：早退检查位于触发因子构建之前（status bought 例外保留在原位）',
       (() => {
         const iStart = src.indexOf('_runBuyEvaluation(tokenAddress, tick, fireTs) {');

@@ -1,19 +1,23 @@
 #!/usr/bin/env node
-// 回测买触发因子子集单测（2026-12-15 回测提速第二批；零 DB 零网络）
+// 回测买触发因子子集单测（2026-12-15 回测提速第二批 + 第三批低成本预筛；零 DB 零网络）
 //   A. ConditionEvaluator.collectFactorKeys：AND/OR / IS NULL / 数值字面量 / 字符串右操作数 / 右操作数因子
+//      A3. evaluateTri 三值逻辑真值表（UNKNOWN 键 + AND/OR 短路）与二值评估一致性
 //   B. FA.buildTriggerFactorMap(neededKeys) 与全量 buildFactorMap 逐键对拍：
 //        · 主包全部买腿 condition 引用键（92 键）逐键 Object.is 一致
 //        · 全部 FA 因子键集合（neededKeys=全键）走完整分支与全量逐键一致
 //        · 混合 roster（famous/smart/notorious/sybil/cheatCrew/behavior）真实状态
+//        · TRIGGER_CHEAP_KEYS 廉价预筛键全部与全量同值
 //        · preFilter 出窗两侧同 null
 //   C. BacktestEngine._runBuyEvaluation 触发子集接线行为（用 trigger map + triggerOnly；
-//      status=bought 仍全量；无 _buyTriggerKeys 时回退全量）
+//      status=bought 仍全量；无 _buyTriggerKeys 时回退全量；第三批 cheap 预筛 skip/continue/异常回退）
+//   D. StrategyEngine.mayTrigger 过滤语义（excludeIds / buyPhase / maxExecutions / 冷却 / 动作）
 // 用法：node test/_test_backtest_trigger_factor_subset.cjs
 'use strict';
 const assert = require('assert');
 const path = require('path');
 const ROOT = path.join(__dirname, '..');
 const { ConditionEvaluator } = require(path.join(ROOT, 'src/strategies/ConditionEvaluator.js'));
+const { StrategyEngine } = require(path.join(ROOT, 'src/strategies/StrategyEngine.js'));
 const FA = require(path.join(ROOT, 'src/services/FourMemeFactorAggregator.js'));
 const { PACK_DEFINITION } = require(path.join(ROOT, 'scripts/deploy-trading-strategy.cjs'));
 const { BacktestEngine } = require(path.join(ROOT, 'src/trading-engine/implementations/BacktestEngine.js'));
@@ -91,6 +95,51 @@ function packKeys() {
     const ast = ce.parseCondition(s);
     assert.deepStrictEqual([...ConditionEvaluator.collectFactorKeys(ast)].sort(), ['actTotalBnb', 'tokenAgeSec']);
     assert.deepStrictEqual([...ConditionEvaluator.collectFactorKeys(s)].sort(), ['actTotalBnb', 'tokenAgeSec']);
+  });
+
+  check('A3 evaluateTri 三值逻辑真值表与二值语义一致', () => {
+    const ce = new ConditionEvaluator();
+    const known = new Set(['a', 'b', 'c', 'platform', 'n']);
+    const factors = { a: 1, b: 2, c: null, n: 5, platform: 'flap' };
+    // 确定真/假
+    assert.strictEqual(ce.evaluateTri('a >= 1', factors, known), true);
+    assert.strictEqual(ce.evaluateTri('a < 0', factors, known), false);
+    // 未知键 → null（除非被确定子句短路）
+    assert.strictEqual(ce.evaluateTri('missing > 1', factors, known), null);
+    assert.strictEqual(ce.evaluateTri('missing IS NULL', factors, known), null);
+    assert.strictEqual(ce.evaluateTri('missing IS NOT NULL', factors, known), null);
+    assert.strictEqual(ce.evaluateTri('missing > 1 AND a < 0', factors, known), false, 'UNKNOWN AND false → false');
+    assert.strictEqual(ce.evaluateTri('a < 0 AND missing > 1', factors, known), false);
+    assert.strictEqual(ce.evaluateTri('missing > 1 AND a >= 1', factors, known), null);
+    assert.strictEqual(ce.evaluateTri('missing > 1 OR a >= 1', factors, known), true, 'UNKNOWN OR true → true');
+    assert.strictEqual(ce.evaluateTri('a >= 1 OR missing > 1', factors, known), true);
+    assert.strictEqual(ce.evaluateTri('missing > 1 OR a < 0', factors, known), null);
+    assert.strictEqual(ce.evaluateTri('(missing > 1 OR a < 0) AND b == 2', factors, known), null);
+    // 已知键值为 null：比较确定 false / IS NULL 确定 true（与 evaluate 一致）
+    assert.strictEqual(ce.evaluateTri('c > 1', factors, known), false);
+    assert.strictEqual(ce.evaluateTri('c IS NULL', factors, known), true);
+    assert.strictEqual(ce.evaluateTri('c IS NOT NULL', factors, known), false);
+    // 字符串等值/非等值运算符语义
+    assert.strictEqual(ce.evaluateTri("platform != 'flap'", factors, known), false);
+    assert.strictEqual(ce.evaluateTri("platform == 'flap'", factors, known), true);
+    assert.strictEqual(ce.evaluateTri("platform > 'a'", factors, known), false);
+    // 已知/未知组合：全键就绪时 evaluateTri 必须与 evaluate 逐位一致（随机布尔组合）
+    const conds = [
+      "a >= 1 AND b < 3 OR c IS NULL",
+      "(missing1 >= 2 OR missing2 <= 4) AND platform == 'flap'",
+      "missing3 != 0 AND (a == 1 OR b == 99)",
+      "c IS NOT NULL AND missing4 >= 1 OR (b <= 2 AND a > 0)",
+    ];
+    for (const cond of conds) {
+      const tri = ce.evaluateTri(cond, factors, known);
+      const fullEval = ce.evaluate(cond, factors);
+      if (tri !== null) assert.strictEqual(tri, fullEval, `cond=${cond}`);
+    }
+    // 全键已知（known=所有引用键）时与 evaluate 相同
+    const all = new Set(['a', 'b', 'c', 'platform', 'missing1', 'missing2', 'missing3', 'missing4']);
+    for (const cond of conds) {
+      assert.strictEqual(ce.evaluateTri(cond, factors, all), ce.evaluate(cond, factors), cond);
+    }
   });
 
   console.log('B. FA.buildTriggerFactorMap 与全量逐键对拍');
@@ -178,6 +227,19 @@ function packKeys() {
       assert.ok(Object.is(full.maxBlockBuyCircPct, sub.maxBlockBuyCircPct));
     }
   });
+  check('B6b 低成本预筛键集 TRIGGER_CHEAP_KEYS：全部键存在且与全量逐键 Object.is 一致', () => {
+    const cheapList = FA.TRIGGER_CHEAP_KEYS;
+    assert.ok(Array.isArray(cheapList) && cheapList.length >= 60, `cheap=${cheapList.length}`);
+    const cheapSet = new Set(cheapList);
+    for (const { ts, i } of samples) {
+      const full = fa.buildFactorMap(token, ts);
+      for (const k of cheapList) assert.ok(Object.prototype.hasOwnProperty.call(full, k), `cheap key missing from full: ${k}`);
+      const cheap = fa.buildTriggerFactorMap(token, ts, cheapSet);
+      for (const k of cheapList) {
+        assert.ok(Object.is(full[k], cheap[k]), `i=${i} cheap key=${k} full=${String(full[k])} cheap=${String(cheap[k])}`);
+      }
+    }
+  });
   check('B6 preFilter 出窗：全量与子集同返回 null（且计数口径相同）', () => {
     const fa2 = new FA({}, { info() {}, warn() {}, error() {} });
     fa2.registerToken(token, { createdAtMs: T0 - 5000, totalSupply: 1e9 });
@@ -194,7 +256,7 @@ function packKeys() {
     const e = Object.create(BacktestEngine.prototype);
     const calls = { trigger: 0, full: 0, evalOpts: null };
     e.metrics = { debounceFired: 0 };
-    e._perf = { fireCalls: 0, fireBuild: 0, fireEval: 0 };
+    e._perf = { fireCalls: 0, fireBuild: 0, fireEval: 0, fireCheapBuild: 0, fireCheapEval: 0, fireCheapSkip: 0 };
     e._buyTriggerKeys = buyTriggerKeys;
     e._tokenPool = { getToken: () => ({ token: '0xabc', symbol: 'T', status: 'monitoring', ...tokenOverrides }) };
     e._buyingTokens = new Set();
@@ -278,6 +340,88 @@ function packKeys() {
     assert.strictEqual(r.success, false);
     assert.strictEqual(calls.full, 0);
     assert.strictEqual(e._seededTradeCount, 3);
+  });
+
+  await checkAsync('C6 低成本预筛：mayTrigger=false 时跳过触发子集构建与评估', async () => {
+    const { e, calls } = mkEvalEngine({ buyTriggerKeys: new Set(['tokenAgeSec', 'tradeCount']) });
+    e._triggerCheapKeys = new Set(['tokenAgeSec']);
+    let cheapCalls = 0, mayCalls = 0, evalCalls = 0;
+    const origBuild = e._factorAggregator.buildTriggerFactorMap;
+    e._factorAggregator.buildTriggerFactorMap = (addr, ts, ks) => {
+      if (ks === e._triggerCheapKeys) { cheapCalls++; return { tokenAgeSec: 5 }; }
+      return origBuild(addr, ts, ks);
+    };
+    e._strategyEngine = {
+      mayTrigger: (factors, addr, ts, tk, action, opts, known) => {
+        mayCalls++; assert.strictEqual(known, e._triggerCheapKeys); return false;
+      },
+      evaluate: () => { evalCalls++; return null; },
+    };
+    e._signalGateReal = false; e._sgExcludedIds = null;
+    await e._runBuyEvaluation('0xabc', {}, 1000);
+    assert.strictEqual(cheapCalls, 1);
+    assert.strictEqual(mayCalls, 1);
+    assert.strictEqual(calls.trigger, 0, 'mayTrigger=false 不应再构建触发子集');
+    assert.strictEqual(evalCalls, 0);
+    assert.strictEqual(e._perf.fireCheapSkip, 1);
+    assert.strictEqual(e._perf.fireCheapBuild >= 0, true);
+    assert.strictEqual(e._perf.fireCheapEval >= 0, true);
+  });
+  await checkAsync('C7 低成本预筛：mayTrigger=true 时继续触发子集构建，预筛失败保守回退', async () => {
+    const { e, calls } = mkEvalEngine({ buyTriggerKeys: new Set(['tokenAgeSec', 'tradeCount']) });
+    e._triggerCheapKeys = new Set(['tokenAgeSec']);
+    const origBuild = e._factorAggregator.buildTriggerFactorMap;
+    e._factorAggregator.buildTriggerFactorMap = (addr, ts, ks) => {
+      if (ks === e._triggerCheapKeys) return { tokenAgeSec: 5 };
+      return origBuild(addr, ts, ks);
+    };
+    e._strategyEngine = {
+      mayTrigger: () => true,
+      evaluate: () => null,
+    };
+    e._signalGateReal = false; e._sgExcludedIds = null;
+    await e._runBuyEvaluation('0xabc', {}, 1000);
+    assert.strictEqual(calls.trigger, 1);
+    assert.strictEqual(e._perf.fireCheapSkip, 0);
+    // mayTrigger 抛异常 → 保守按可能触发继续
+    const r2 = mkEvalEngine({ buyTriggerKeys: new Set(['tokenAgeSec']) });
+    r2.e._triggerCheapKeys = new Set(['tokenAgeSec']);
+    const orig2 = r2.e._factorAggregator.buildTriggerFactorMap;
+    r2.e._factorAggregator.buildTriggerFactorMap = (addr, ts, ks) => {
+      if (ks === r2.e._triggerCheapKeys) return { tokenAgeSec: 5 };
+      return orig2(addr, ts, ks);
+    };
+    r2.e._strategyEngine = { mayTrigger: () => { throw new Error('boom'); }, evaluate: () => null };
+    r2.e._signalGateReal = false; r2.e._sgExcludedIds = null;
+    await r2.e._runBuyEvaluation('0xabc', {}, 1000);
+    assert.strictEqual(r2.calls.trigger, 1, '异常保守走触发子集');
+  });
+  check('D. StrategyEngine.mayTrigger 过滤语义与 evaluate 共用', () => {
+    const se = Object.create(StrategyEngine.prototype);
+    se._evaluator = new ConditionEvaluator();
+    se._strategies = [
+      { id: 's1', action: 'buy', enabled: true, condition: 'missingExpensive >= 1' },
+      { id: 's2', action: 'buy', enabled: true, condition: 'tokenAgeSec >= 15' },
+    ];
+    const cheap = { tokenAgeSec: 5 };
+    const known = new Set(['tokenAgeSec']);
+    // 两条腿：s1 未知（可能）、s2 确定 false → 仍 possible
+    assert.strictEqual(se.mayTrigger(cheap, '0xabc', 1000, {}, 'buy', null, known), true);
+    // 排除 s1 → s2 false → 全部确定 false
+    assert.strictEqual(se.mayTrigger(cheap, '0xabc', 1000, {}, 'buy', { excludeStrategyIds: new Set(['s1']) }, known), false);
+    // buyPhase 路由：repeat 腿在 completedPairs=0 时不可见
+    se._strategies = [{ id: 'r1', action: 'buy', enabled: true, buyPhase: 'repeat', condition: 'missingExpensive >= 1' }];
+    assert.strictEqual(se.mayTrigger(cheap, '0xabc', 1000, { completedPairs: [] }, 'buy', null, known), false);
+    assert.strictEqual(se.mayTrigger(cheap, '0xabc', 1000, { completedPairs: [{}] }, 'buy', null, known), true);
+    // maxExecutions 已达上限 / 冷却中 → 跳过
+    se._strategies = [{ id: 'x1', action: 'buy', enabled: true, maxExecutions: 1, condition: 'missingExpensive >= 1' }];
+    assert.strictEqual(se.mayTrigger(cheap, '0xabc', 1000, { strategyExecutions: { x1: { count: 1 } } }, 'buy', null, known), false);
+    se._strategies = [{ id: 'x2', action: 'buy', enabled: true, cooldownSec: 10, condition: 'missingExpensive >= 1' }];
+    assert.strictEqual(se.mayTrigger(cheap, '0xabc', 1000, { strategyExecutions: { x2: { lastExecuted: 0 } } }, 'buy', null, known), false);
+    assert.strictEqual(se.mayTrigger(cheap, '0xabc', 20000, { strategyExecutions: { x2: { lastExecuted: 0 } } }, 'buy', null, known), true);
+    // 动作过滤
+    se._strategies = [{ id: 'a1', action: 'sell', enabled: true, condition: 'missingExpensive >= 1' }];
+    assert.strictEqual(se.mayTrigger(cheap, '0xabc', 1000, {}, 'buy', null, known), false);
   });
 
   // 复位静态名单（防同进程后续测试串扰）

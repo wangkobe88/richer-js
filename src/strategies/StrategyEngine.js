@@ -668,55 +668,8 @@ class StrategyEngine {
         const excludeIds = opts && opts.excludeStrategyIds ? opts.excludeStrategyIds : null;
 
         for (const strategy of this._strategies) {
-            // 动作过滤（事件驱动引擎分腿评估用：持仓中只看卖腿，避免同优先级买策略遮蔽卖出）
-            if (actionFilter && strategy.action !== actionFilter) {
+            if (!this._isStrategyEligible(strategy, tokenData, timestamp, actionFilter, excludeIds)) {
                 continue;
-            }
-
-            // 触发次数耗尽排除（T117 2026-11-05）：excludeStrategyIds 内的腿直接跳过
-            // （信号源腿 maxTriggers 耗尽集，由引擎组装传入）
-            if (excludeIds && excludeIds.has(strategy.id)) {
-                continue;
-            }
-
-            // 检查是否启用
-            if (!strategy.enabled) {
-                continue;
-            }
-
-            // 首买/再买路由（T100 2026-10-29 Sprout 0x3319 借壳案）：buyPhase='first'
-            // 的腿只在未走完买→卖全清回合（round 0）可见；'repeat' 只在全清后
-            // （round>=1）可见。判据与 repeatBuyCheckCondition 同源
-            // （token.completedPairs 全清成交对数，重启内存归零=现行轮次语义）。
-            // tokenData 缺失视作 round 0：first 可见、repeat 不可见（保守方向——
-            // 防首买轮走再买臂，绕过 GMGN issuer 分档门）。跳过语义与 maxExecutions
-            // 同构：高优先级腿被滤掉 → 次优先级腿可顶上
-            if (strategy.buyPhase != null) {
-                const completedPairs = tokenData && Array.isArray(tokenData.completedPairs)
-                    ? tokenData.completedPairs.length : 0;
-                if (strategy.buyPhase === 'first' && completedPairs > 0) continue;
-                if (strategy.buyPhase === 'repeat' && completedPairs === 0) continue;
-            }
-
-            // 检查执行次数限制
-            if (strategy.maxExecutions && tokenData && tokenData.strategyExecutions) {
-                const execution = tokenData.strategyExecutions[strategy.id];
-                if (execution && execution.count >= strategy.maxExecutions) {
-                    continue;  // 已达到最大执行次数，跳过
-                }
-            }
-
-            // 检查冷却（迁自 rich-js 卡牌机制，独立于卡牌可用）：本腿上次发出卖信号（成交或被
-            // 卖出过滤门拦截，T265）后 cooldownSec 秒内跳过，期满恢复触发。lastExecuted 由
-            // recordStrategyExecution / touchStrategyCooldown 写入（引擎传评估时点——回测为
-            // 虚拟时钟），timestamp 是本次评估时刻。冷却中跳过与 maxExecutions 跳过同语义：
-            // 高优先级腿冷却中被跳过 → 低优先级腿可顶上
-            if (strategy.cooldownSec != null && tokenData && tokenData.strategyExecutions) {
-                const execution = tokenData.strategyExecutions[strategy.id];
-                if (execution && execution.lastExecuted != null
-                    && (timestamp - execution.lastExecuted) < strategy.cooldownSec * 1000) {
-                    continue;  // 冷却期内，跳过
-                }
             }
 
             // 评估条件
@@ -734,6 +687,70 @@ class StrategyEngine {
 
         // 返回优先级最高的策略（数组已排序，第一个就是最高优先级）
         return triggeredStrategies[0];
+    }
+
+    /**
+     * 策略是否具备本次评估资格（evaluate 与三值预筛 mayTrigger 共用，防过滤语义漂移）：
+     * 动作过滤 / T117 信号源腿耗尽排除 / enabled / 首买-再买路由 buyPhase /
+     * maxExecutions 上限 / cooldownSec 冷却（回测虚拟时钟 timestamp）。
+     */
+    _isStrategyEligible(strategy, tokenData, timestamp, actionFilter, excludeIds) {
+        // 动作过滤（事件驱动引擎分腿评估用：持仓中只看卖腿，避免同优先级买策略遮蔽卖出）
+        if (actionFilter && strategy.action !== actionFilter) return false;
+
+        // 触发次数耗尽排除（T117 2026-11-05）：excludeStrategyIds 内的腿直接跳过
+        // （信号源腿 maxTriggers 耗尽集，由引擎组装传入）
+        if (excludeIds && excludeIds.has(strategy.id)) return false;
+
+        // 检查是否启用
+        if (!strategy.enabled) return false;
+
+        // 首买/再买路由（T100 2026-10-29 Sprout 0x3319 借壳案）：与 evaluate 原判据逐字一致
+        if (strategy.buyPhase != null) {
+            const completedPairs = tokenData && Array.isArray(tokenData.completedPairs)
+                ? tokenData.completedPairs.length : 0;
+            if (strategy.buyPhase === 'first' && completedPairs > 0) return false;
+            if (strategy.buyPhase === 'repeat' && completedPairs === 0) return false;
+        }
+
+        // 检查执行次数限制
+        if (strategy.maxExecutions && tokenData && tokenData.strategyExecutions) {
+            const execution = tokenData.strategyExecutions[strategy.id];
+            if (execution && execution.count >= strategy.maxExecutions) return false;
+        }
+
+        // 检查冷却（迁自 rich-js 卡牌机制；timestamp 为本次评估时刻，回测=虚拟时钟）
+        if (strategy.cooldownSec != null && tokenData && tokenData.strategyExecutions) {
+            const execution = tokenData.strategyExecutions[strategy.id];
+            if (execution && execution.lastExecuted != null
+                && (timestamp - execution.lastExecuted) < strategy.cooldownSec * 1000) return false;
+        }
+
+        return true;
+    }
+
+    /**
+     * 三值预筛（回测提速第三批）：用只含低成本键的因子表 + knownKeys 判断是否
+     * 「可能」有任一具备资格的策略条件成立（evaluateTri !== false）。全部策略都
+     * 确定 false 时返回 false，引擎可跳过昂贵的触发因子子集构建；返回 true 时
+     * 仍须构建完整触发因子表再走 evaluate（不会漏触达）。
+     * 过滤语义与 evaluate 共用 _isStrategyEligible；评估异常按可能触发处理（安全侧）。
+     */
+    mayTrigger(factorResults, tokenAddress, timestamp = Date.now(), tokenData = null, actionFilter = null, opts = null, knownKeys = null) {
+        const excludeIds = opts && opts.excludeStrategyIds ? opts.excludeStrategyIds : null;
+        for (const strategy of this._strategies) {
+            if (!this._isStrategyEligible(strategy, tokenData, timestamp, actionFilter, excludeIds)) {
+                continue;
+            }
+            try {
+                if (this._evaluator.evaluateTri(strategy.condition, factorResults, knownKeys) !== false) {
+                    return true;
+                }
+            } catch (_e) {
+                return true;
+            }
+        }
+        return false;
     }
 
     /**

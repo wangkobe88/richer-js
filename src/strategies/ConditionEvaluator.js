@@ -408,6 +408,96 @@ class ConditionEvaluator {
     }
 
     /**
+     * 三值评估（回测提速第三批：低成本因子预筛）：knownKeys 为本次因子表实际计算过
+     * 的键集；条件引用未计算键 → UNKNOWN（null），AND/OR 按 Kleene 三值逻辑短路：
+     * 任一子项确定 false（AND）/ true（OR）即可定论，只有全部子项 UNKNOWN 或无定论
+     * 子项时才返回 null。结果 false 表示「在已计算键与全量因子表一致」的前提下该
+     * 条件绝不可能成立；true/null 表示可能成立（需构建完整触发因子表后复核）。
+     * 与 evaluate 的取值/比较/null/字符串语义逐字一致。
+     * @param {Object|string} condition
+     * @param {Map<string, number>|Object} factorResults
+     * @param {Set<string>|null} knownKeys
+     * @returns {boolean|null} true / false / null(UNKNOWN)
+     */
+    evaluateTri(condition, factorResults, knownKeys) {
+        let ast = condition;
+        if (typeof condition === 'string') {
+            ast = this.parseCondition(condition);
+        }
+        return this._evaluateNodeTri(ast, factorResults, knownKeys);
+    }
+
+    _evaluateNodeTri(node, factorResults, knownKeys) {
+        if (!node) return false;
+        switch (node.type) {
+            case 'AND': {
+                const left = this._evaluateNodeTri(node.left, factorResults, knownKeys);
+                if (left === false) return false;
+                const right = this._evaluateNodeTri(node.right, factorResults, knownKeys);
+                if (right === false) return false;
+                return (left === true && right === true) ? true : null;
+            }
+            case 'OR': {
+                const left = this._evaluateNodeTri(node.left, factorResults, knownKeys);
+                if (left === true) return true;
+                const right = this._evaluateNodeTri(node.right, factorResults, knownKeys);
+                if (right === true) return true;
+                return (left === false && right === false) ? false : null;
+            }
+            case 'IS_NULL': {
+                const v = this._getOperandTri(node.operand, factorResults, knownKeys);
+                return v.known ? (v.value == null) : null;
+            }
+            case 'IS_NOT_NULL': {
+                const v = this._getOperandTri(node.operand, factorResults, knownKeys);
+                return v.known ? (v.value != null) : null;
+            }
+            case 'COMPARISON': {
+                const left = this._getOperandTri(node.left, factorResults, knownKeys);
+                if (!left.known) return null;
+                const right = node.rightString === true
+                    ? { known: true, value: node.right }
+                    : this._getOperandTri(node.right, factorResults, knownKeys);
+                if (!right.known) return null;
+                const leftValue = left.value;
+                const rightValue = right.value;
+                if (leftValue == null || rightValue == null) return false;
+                const isEqOp = node.operator === '==' || node.operator === '=' || node.operator === '!=';
+                if (!isEqOp && (typeof leftValue === 'string' || typeof rightValue === 'string')) return false;
+                switch (node.operator) {
+                    case '>': return leftValue > rightValue;
+                    case '<': return leftValue < rightValue;
+                    case '>=': return leftValue >= rightValue;
+                    case '<=': return leftValue <= rightValue;
+                    case '==':
+                    case '=':
+                        return leftValue === rightValue;
+                    case '!=':
+                        return leftValue !== rightValue;
+                    default:
+                        return false;
+                }
+            }
+            default:
+                return false;
+        }
+    }
+
+    _getOperandTri(operand, factorResults, knownKeys) {
+        if (!isNaN(parseFloat(operand))) {
+            return { known: true, value: parseFloat(operand) };
+        }
+        if (!knownKeys || !knownKeys.has(operand)) {
+            return { known: false, value: undefined };
+        }
+        if (factorResults instanceof Map) {
+            return { known: true, value: factorResults.get(operand) };
+        }
+        const value = factorResults[operand];
+        return { known: true, value: value !== undefined ? value : undefined };
+    }
+
+    /**
      * 评估AST节点
      * @private
      * @param {Object} node - AST节点
