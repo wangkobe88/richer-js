@@ -8,7 +8,7 @@
 #   ② 补丁回读断言（patch-registry-confirm.cjs --check：版本串 PT168-AB2、类型在册且带 premise、判据/policy 逐字、做市清单）
 #   ③ 树内机制在位：entry-premise 模块可加载、两引擎买成交点/持仓路径接线在源码里（引擎机制是已提交代码——跑在旧代码上
 #      = 「待确认」永不被锁存 = 假「零效应」）；FP / SPT 版本；普通做市币激活、强势做市币不激活
-#   ④ 等别的回测跑完再开（回测同一时间只跑一个；虚拟/实盘不拦）
+#   ④ 等别的回测跑完再开（回测同一时间只跑一个；虚拟/实盘不拦）——占用= DB 状态 ∪ 进程级（主树以外的引擎进程），连续两次判空才放行
 #   ⑤ 实验行配置预检（preflight-confirm.cjs：角色 / 包 / 机制启用 / 类型激活；同窗口成对 config 只差包与激活）
 # 每个实验：跑到进程退出 → 日志须有「收益统计已写入」→ 完整性三条为 0 → 横幅含 PT168-AB2 → 按角色断言：
 #   arm：对拍包名 + 「买入前提确认已启用」横幅 + 激活段含 mm_early_confirm + 专属腿停用清单不含 P27
@@ -65,12 +65,39 @@ console.log('VERSION_CHECK PT='+R.POINT_TYPE_VERSION+' FP='+FP.FACTOR_PREBUY_VER
 process.exit(ok?0:3);
 " || fail "树内机制 / 版本断言不过"
 note "━━ 闸门④ 等别的回测跑完（同一时间只跑一个回测；最长等 ${WAIT_MAX_S}s）"
-T0=$(date +%s)
+# ★占用判定取两源的并集：① DB 状态 running/initializing（tmp-check-running-backtest.cjs）；② 进程级——主树
+#   /home/ubuntu/richer-js 以外的 `node main.js start-experiment` / `run-engine` 进程。只查 DB 有盲区：别的跑批器的
+#   引擎进程起来后，实验状态会在 running/initializing 之外停留一阵（2026-12-15 实测：T318 续三 gd190 进程 01:32 起、
+#   01:34 才回到 running——本脚本首版只查 DB，在盲区里放行 = 两个回测并发，已停掉重排）。判空须连续两次（间隔 20s）
+#   都空才放行（防两个回测之间的换档间隙）。
+busy() {
+  local db os="" p cwd cmd
+  db=$(node scripts/tmp-check-running-backtest.cjs 2>/dev/null | grep -av cmdline || true)
+  for p in $(pgrep -f 'node .*(main\.js start-experiment|run-engine\.js)' 2>/dev/null); do
+    [ -r "/proc/$p/cmdline" ] || continue
+    cmd=$(tr "\0" " " < "/proc/$p/cmdline" 2>/dev/null)
+    case "$cmd" in
+      "node main.js start-experiment"*|"node src/run-engine.js"*) ;;
+      *) continue ;;
+    esac
+    cwd=$(readlink "/proc/$p/cwd" 2>/dev/null) || continue
+    case "$cwd" in /home/ubuntu/richer-js|"") continue ;; esac   # 主树=虚拟/实盘（不拦）；读不到 cwd 不算
+    os="$os ${p}@${cwd##*/}"
+  done
+  echo "${db:+$db;}$os"
+}
+T0=$(date +%s); EMPTY=0
 while :; do
-  RUNNING=$(node scripts/tmp-check-running-backtest.cjs 2>/dev/null || true)
-  [ -z "$RUNNING" ] && break
+  RUNNING=$(busy)
+  if [ -z "$(echo "$RUNNING" | tr -d " ;")" ]; then
+    EMPTY=$((EMPTY + 1))
+    [ "$EMPTY" -ge 2 ] && break
+    sleep 20
+    continue
+  fi
+  EMPTY=0
   if [ $(( $(date +%s) - T0 )) -gt "$WAIT_MAX_S" ]; then fail "等待其它回测超时：$RUNNING"; fi
-  note "  … 其它回测在跑：$(echo "$RUNNING" | tr '\n' ';')（已等 $(( $(date +%s) - T0 ))s）"
+  note "  … 其它回测在跑：$(echo "$RUNNING" | tr "\n" ";")（已等 $(( $(date +%s) - T0 ))s）"
   sleep 60
 done
 note "闸门通过：HEAD=$(git rev-parse --short HEAD) + 本臂补丁两处（注册表 + 做市类型清单）"
