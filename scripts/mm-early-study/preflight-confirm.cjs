@@ -3,6 +3,8 @@
  * T319 续二 A/B 跑前预检（182 隔离工作树【打过注册表补丁】；只读 DB）：八条实验行的配置是否就是要对拍的那两臂。
  *   base = 主包 v122 钉包 + 实验级停用 mm_early_confirm → 机制不启用
  *   arm  = 对拍包 + mm_early_confirm 激活 → 机制启用
+ *   done = 该窗口的基线已在上一批跑完（status=completed）：只核「已完成 + 配置与实验臂成对」，**不重跑**——
+ *          重跑已完成的回测行会让它的信号行翻倍（预检的 backtestStopped 正是为此拦的；补跑某窗实验臂时用它配对）
  * 同窗口 base/arm 两条实验的 config 除 strategyId / strategyResolved / pointTypes 外须逐字相同（单变量：只差包 + 类型激活）。
  * 用法：node scripts/mm-early-study/preflight-confirm.cjs base:<id> arm:<id> …   （实验名须为 t319x2-{base|arm}-<窗口>）
  */
@@ -43,16 +45,17 @@ const same = (a, b) => JSON.stringify(sortKeys(a)) === JSON.stringify(sortKeys(b
     const active = R.effectivePointTypeActive(override);
     const en = EP.resolveEnginePremise(R.POINT_TYPES, active, p.definition.buyLegs);
     const expectPackName = role === 'arm' ? DEF.PACK_NAME : 't316bt-main-v122-pt163';
+    const isDone = role === 'done';   // 已跑完的基线：只核已完成，不重跑
     const checks = {
-      role: !!m && m[1] === role,
-      backtestStopped: e.trading_mode === 'backtest' && (e.status === 'stopped' || e.status == null),
+      role: !!m && m[1] === (isDone ? 'base' : role),
+      backtestStopped: e.trading_mode === 'backtest' && (isDone ? e.status === 'completed' : (e.status === 'stopped' || e.status == null)),
       pack: p.name === expectPackName && (role === 'arm' ? p.definition.buyLegs.length === DEF.BASE_BUY + 1 : p.id === DEF.BASE_PACK_ID),
       typeActive: active[DEF.TYPE_ID] === (role === 'arm'),
       mechanism: en.enabled === (role === 'arm'),
       earlyLegBound: role === 'arm' ? p.definition.buyLegs.filter((l) => l.pointType === DEF.TYPE_ID).length === 1 : true,
     };
     if (Object.values(checks).some((v) => !v)) bad++;
-    rows.push({ role, win: m ? m[2] : '?', id, cfg, checks });
+    rows.push({ role: isDone ? 'base' : role, win: m ? m[2] : '?', id, cfg, checks });
     console.log(`PREFLIGHT ${role}:${id} name=${eName} pack=${p.name} v${p.version} 机制启用=${en.enabled} 早买类型激活=${active[DEF.TYPE_ID]} 激活来源=${override ? '实验级覆盖' : '注册表缺省'} `
       + (Object.values(checks).every((v) => v) ? 'OK' : 'BAD ' + JSON.stringify(checks)));
   }

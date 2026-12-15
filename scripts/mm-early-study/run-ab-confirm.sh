@@ -3,7 +3,8 @@
 # 轮次：v2 标签 = 第一轮（原始集成）；v3 标签起 = 第二轮（62fbe935 起：早买腿不占冷却 / 让位 / 前提离场撤回合）。
 #   用法：setsid nohup bash scripts/mm-early-study/run-ab-confirm.sh <期望 HEAD 短 sha> <标签> <超时秒> base:<id> arm:<id> … \
 #         > logs/mm-early-study/run-ab-confirm-<标签>.out 2>&1 &
-#   每个实验带角色前缀：base = 同代码同树基线（主包 v122 钉包 + 实验级停用早买类型）；arm = 实验臂（对拍包 + 注册表缺省激活）
+#   每个实验带角色前缀：base = 同代码同树基线（主包 v122 钉包 + 实验级停用早买类型）；arm = 实验臂（对拍包 + 注册表缺省激活）；
+#   done = 该窗基线已在上一批跑完（补跑某窗实验臂时只做预检配对，不重跑）
 # 闸门（红线 15 的补丁工作树版：跑在什么代码上必须可指认）：
 #   ① HEAD == 期望 sha ∧ 已跟踪改动**恰为**两处（point-type-router.js + market-maker-types.js = 本臂补丁，别无其它）
 #   ② 补丁回读断言（patch-registry-confirm.cjs --check：版本串 <main 版本>-AB2（臂定义给）、类型在册且带 premise、判据/policy 逐字、做市清单）
@@ -121,7 +122,11 @@ node scripts/mm-early-study/preflight-confirm.cjs "$@" 2>&1 | grep -v "数据库
 RC=0
 for SPEC in "$@"; do
   ROLE="${SPEC%%:*}"; ID="${SPEC#*:}"
-  case "$ROLE" in base|arm) ;; *) fail "角色前缀须为 base: 或 arm:（实际 $SPEC）";; esac
+  case "$ROLE" in
+    base|arm) ;;
+    done) note "[$ROLE] $ID 已在上一批跑完（只做预检配对，不重跑——重跑已完成的行会让信号行翻倍）"; continue;;
+    *) fail "角色前缀须为 base: / arm: / done:（实际 $SPEC）";;
+  esac
   note "━━ [$ROLE] $ID 开始"
   node main.js start-experiment -e "$ID" --force > "$OUT_DIR/run-ab-confirm-$TAG-$ID.out" 2>&1 &
   PID=$!; T0=$(date +%s)

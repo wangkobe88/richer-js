@@ -25,19 +25,20 @@ IDS=logs/mm-early-study/ab-confirm-ids${SUF:+.$SUF}.txt
 mk() {
   local role="$1" w="$2" src="$3"; shift 3
   local out id
+  # 窗口键（ids 文件 / 对拍提示用）= 窗口 + 轮次后缀；实验名在下面 --name 里只拼一次
   out=$(node scripts/clone-experiment.cjs --src "$src" --name "t319x2-$role-$w$SUF" --desc "T319 续二 A/B $role（$w$SUF）：做市币-早买待确认 + 3 秒不确认即离场${SUF:+（第 2 轮：早买腿不占冷却 / 让位 / 前提离场撤回合）}" "$@" $DRY 2>&1)
   local rc=$?
   id=$(echo "$out" | sed -n 's/^NEW_ID=//p' | head -1)
   echo "[$role $w] rc=$rc id=${id:-<dry/无>}"
   echo "$out" | grep -a -e '点位类型激活' -e '策略包' -e 'ERROR\|错误\|失败' | cut -c1-260 | sed 's/^/    /'
   [ "$rc" = "0" ] || { echo "$out" | tail -15; return 1; }
-  [ -n "$id" ] && echo "$role $w $id" >> "$IDS"
+  [ -n "$id" ] && echo "$role $w$SUF $id" >> "$IDS"
   return 0
 }
 RC=0
 for w in gd w2 w3 w4; do
-  mk base "$w$SUF" "${SRC[$w]}" --pack "$BASE_PACK" --point-types "$PT_MAIN" || RC=1
-  mk arm  "$w$SUF" "${SRC[$w]}" --pack "$PACK" --point-types default || RC=1
+  mk base "$w" "${SRC[$w]}" --pack "$BASE_PACK" --point-types "$PT_MAIN" || RC=1
+  mk arm  "$w" "${SRC[$w]}" --pack "$PACK" --point-types default || RC=1
 done
 [ "$RC" = "0" ] || { echo "建行有失败（见上）"; exit 1; }
 [ -n "$DRY" ] && { echo "[dry] 未写库"; exit 0; }
@@ -45,7 +46,7 @@ echo "━━ 实验行（$(wc -l < "$IDS" | tr -d ' ') 条）"; cat "$IDS"
 SPECS=$(awk '{printf "%s:%s ", $1, $3}' "$IDS")
 CMP=""
 for w in gd w2 w3 w4; do
-  b=$(awk -v w="$w$SUF" '$1=="base" && $2==w {print $3}' "$IDS"); a=$(awk -v w="$w$SUF" '$1=="arm" && $2==w {print $3}' "$IDS")
+  b=$(awk -v w="$w$SUF" '$1=="base" && $2==w {print $3}' "$IDS"); a=$(awk -v w="$w$SUF" '$1=="arm" && $2==w {print $3}' "$IDS")   # 窗口键含后缀
   CMP="$CMP $w=$b:$a"
 done
 cat <<EOF
