@@ -32,7 +32,7 @@
 | `10-big-holder-exit-report.cjs` | T318 续报告：S1 按大户读数分桶、S2 规则表（`--detail <规则名>` 逐回合） | 本地读 `out/bh.json` |
 | `11-peak-cohort-exit.cjs` | T318 续二：**峰值锚定**的大户——在截至此刻的最高价那一刻确定大户 / 早期买入大户，之后看他们相对峰值时刻卖掉了多少（每创新高重新锚定）。P1 前提（回落同样幅度时，大户卖得多的之后更难回到峰值）/ P2 首次触发即全卖 / P3 放行被拦卖信号 / P4 买点那一刻的读数；追踪器 `lib.cjs` `PeakCohortTracker` | `pc.json` |
 | `13-build-behavior-roster.cjs` | T320：按四窗行为习惯给每个 famous 钱包打分组，写进名单 `behavior` / `behaviorTaxonomy` / `behaviorSnapshot` / `behaviorNotes` 四段（`--dry` 只打印；`--check` 只比对；`behaviorNotes` 里 `manual:true` 的条目保留；分组改判由用户裁定） | `config/rosters/famous-copy-wallets.json`（v18） |
-| `14-behavior-factors-check.cjs` | T320：十六键 `famous<组>{BuyN,BuyBnb,HoldSharePct,SinceBuySec}` 真数据对账——成交买点 fire tick 之前的真实 tick 喂**真 FA**（真名单真分组），① ≡ 独立参考实现 ② 重放的合计键 ≡ 引擎落库 fire 快照 ③ 新代码实验的快照十六键 ≡ 重放；任一不符 = 非零退出；另出「成交买点 × 分组命中」分布表（`--exps <id,…>` 指定实验；`--json` 写 `bf.json`；只支持时间窗通道） | `bf.json`（`--json`） |
+| `14-behavior-factors-check.cjs` | T320：十六键 `famous<组>{BuyN,BuyBnb,HoldSharePct,SinceBuySec}` 真数据对账——成交买点 fire tick 之前的真实 tick 喂**真 FA**（真名单真分组），⓪ 评估时刻（= 回测成交行时刻，亚秒块时钟）自检 ① ≡ 独立参考实现 ② 重放的合计键 ≡ 引擎落库 fire 快照 ③ 新代码实验的快照十六键 ≡ 重放；任一不符 = 非零退出；另出「成交买点 × 分组命中」分布表（`--exps <id,…>` 指定实验；`--json` 写 `bf.json`；只支持时间窗通道） | `bf.json`（`--json`） |
 | `t318-run-ab.sh` | 引擎 A/B 编排：逐窗克隆对照臂 → 立即起跑 → 克隆实验臂 → 打补丁 → 立即起跑（可续跑） | `logs/t318-ab-plan.txt` |
 | `t318-patch-config.cjs` | 给未跑过的 `t318-su*` 回测行写 `smartHold.unwoundReleasePct`（防呆 + 键序无关回读 + 幂等） | — |
 | `t318-ab-report.cjs` | A/B 报告：对照 ≡ 旧基线？逐票 Δ、被放行信号逐条归因 | — |

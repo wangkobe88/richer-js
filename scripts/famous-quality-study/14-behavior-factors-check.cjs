@@ -202,7 +202,7 @@ const r1 = (x) => Number(x.toFixed(1)), r2 = (x) => Number(x.toFixed(2)), r4 = (
     }
 
     console.log(`\n[bf] 成交买点 ${out.length}｜fire 定位：N 口径且方向自检通过 ${stat.fireOk} / 回退 ${stat.fireFallback} / 失败 ${stat.fireBad}｜无 ticks ${stat.noTicks}`);
-    console.log(`[bf] ⓪ 评估时刻 = 信号时刻：自检不过 ${stat.nowBad}（信号时刻 − 创建时间 应 ≈ 快照 tokenAgeSec）`);
+    console.log(`[bf] ⓪ 评估时刻 = 成交行时刻：自检不过 ${stat.nowBad}（成交时刻 − 创建时间 应 ≈ 快照 tokenAgeSec）`);
     for (const b of badNow) console.log(`    ✗ ${b.win} ${b.sym} ${L.short(b.a)} 信号 ${b.sig} 成交 ${b.trade} 快照 age ${b.ageSnap} ≠ 由成交时刻算 ${b.ageFromSig}`);
     console.log(`[bf] ① FA 重放 ≡ 独立参考：不符买点 ${stat.refBad}`);
     for (const b of badSamples) console.log(`    ✗ ${b.win} ${b.sym} ${L.short(b.a)} ${b.bad.join('/')} FA ${JSON.stringify(b.fa)} ≠ 参考 ${JSON.stringify(b.ref)}`);
