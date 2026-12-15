@@ -72,6 +72,66 @@ ok('C2 未满帽（≤3000）→ capped=false 全量', () => {
   assert.strictEqual(m.anchorTickCount, 250);
 });
 
+console.log('C3. 二分截窗与旧线性实现随机对拍（vt/timestamp/同刻重复/边界/超帽）');
+ok('C3 随机序列（含同 vt、同 timestamp、缺字段回落 block_time）新旧实现逐位一致', () => {
+  // 旧实现=逐行回扫（参考实现照搬 2026-11 版逻辑）
+  const legacy = (rows, anchorMs) => {
+    let cut = rows.length;
+    if (anchorMs && Number.isFinite(anchorMs) && anchorMs > 0) {
+      for (let i = rows.length - 1; i >= 0; i--) {
+        const ts = rows[i].vt ?? rows[i].timestamp ?? (rows[i].block_time ? Date.parse(rows[i].block_time) : Infinity);
+        if (ts <= anchorMs) break;
+        cut = i;
+      }
+    }
+    const asOf = rows.slice(0, cut);
+    for (const r of asOf) if (!r.block_time && r.timestamp != null) r.block_time = new Date(r.timestamp).toISOString();
+    if (asOf.length <= 3000) return { rows: asOf, anchorTickCount: asOf.length, capped: false };
+    const tail = asOf.slice(asOf.length - 3000);
+    const headOnly = rows.slice(0, 300);
+    const seen = new Set(tail.map(r => `${r.block_number}:${r.log_index}`));
+    const head = headOnly.filter(r => !seen.has(`${r.block_number}:${r.log_index}`));
+    return { rows: head.concat(tail), anchorTickCount: tail.length, capped: true };
+  };
+  let seed = 123456789;
+  const rand = () => { seed = (seed * 1103515245 + 12345) & 0x7fffffff; return seed / 0x7fffffff; };
+  for (let t = 0; t < 80; t++) {
+    const n = Math.floor(rand() * 60);
+    let ts = T0;
+    const rows = [];
+    for (let i = 0; i < n; i++) {
+      if (rand() < 0.6) ts += Math.floor(rand() * 3) * 1000; // 同刻重复多
+      const style = rand();
+      const r = { block_number: 100 + i, log_index: i };
+      if (style < 0.4) { r.vt = ts + (rand() < 0.1 ? 1 : 0); r.timestamp = ts; }
+      else if (style < 0.8) { r.timestamp = ts; }
+      else { r.block_time = new Date(ts).toISOString(); }
+      rows.push(r);
+    }
+    // 生成严格不减的 vt/timestamp 组合（按实际时间键排序，模拟链序装载）
+    rows.sort((a, b) => {
+      const ka = a.vt ?? a.timestamp ?? Date.parse(a.block_time);
+      const kb = b.vt ?? b.timestamp ?? Date.parse(b.block_time);
+      return (ka - kb) || (a.block_number - b.block_number);
+    });
+    // 排序后同 key 顺序可能变化；参考实现与二分都吃同一数组，结果须一致
+    const anchors = [null, 0, T0 - 1000, T0, ts, ts + 1, T0 + Math.floor(rand() * 5000)];
+    for (const anchor of anchors) {
+      const arrA = rows.map(r => ({ ...r }));
+      const arrB = rows.map(r => ({ ...r }));
+      const idxA = new Map([['0xa', arrA]]);
+      const idxB = new Map([['0xa', arrB]]);
+      const a = memPullTicksFromIndex(idxA, '0xa', anchor);
+      const b = legacy(arrB, anchor);
+      assert.strictEqual(a.rows.length, b.rows.length, `rows len t=${t} anchor=${anchor}`);
+      assert.strictEqual(a.anchorTickCount, b.anchorTickCount);
+      assert.strictEqual(a.capped, b.capped);
+      assert.deepStrictEqual(a.rows, b.rows);
+      assert.deepStrictEqual(arrA, arrB);
+    }
+  }
+});
+
 console.log('D. 服务端锚透传源码锁（两服务 pullMem(token, anchorMs)——漏传=全窗前视）');
 ok('D1 CheatCheckService 锚透传', () => {
   const src = fs.readFileSync(path.join(ROOT, 'src/market-analysis/CheatCheckService.js'), 'utf8');

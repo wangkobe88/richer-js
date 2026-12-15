@@ -53,6 +53,8 @@ function mkEngine() {
   e._ticks = [];
   e._tokenMeta = new Map([['0xtoken1', { symbol: 'A' }], ['0xtoken2', { symbol: 'B' }]]);
   e._getClient = () => ({ __fake: 'client' });
+  // 默认进入 TPA 激活分支（A-D 覆盖原并行/依赖序语义）；新用例显式覆盖为 false 验证跳过
+  e._isTpaGateActiveForLoad = () => true;
   return { e, events };
 }
 
@@ -62,7 +64,10 @@ function wireDeps(e, events, opts = {}) {
   e._strategyEngine = {
     getAllStrategies: () => opts.noNarrative
       ? [{ action: 'buy' }, { action: 'sell' }]
-      : [{ action: 'buy', narrativeCallCondition: 'age > 1' }],
+      : [{
+        action: 'buy', narrativeCallCondition: 'age > 1',
+        ...(opts.noLegacy ? {} : { preBuyCheckCondition: 'age > 1' }),
+      }],
   };
   e._narrativeCaller = {
     preload: opts.narrativeImpl || (async (addrs) => {
@@ -257,16 +262,86 @@ async function main() {
     const iPipe = src.indexOf('async _runLoadPipeline()');
     const iNext = src.indexOf('async _preloadNarrativeRows()', iPipe);
     const pipeBody = src.slice(iPipe, iNext);
-    check('G7 组 A：四项字面量数组 + TPA 条件 push 分类预载一项 + 单点 Promise.all(groupA)',
-      /const groupA = \[\s*this\._loadWssTicks\(\),\s*this\._preloadNarrativeRows\(\),\s*this\._loadSameNameSnapshots\(\),\s*this\._preloadSniperFlagsSafe\(\),\s*\];\s*if \(tpa\) \{\s*groupA\.push\(this\._preloadTpaTokenProfiles\(tpa\)\);\s*\}\s*await Promise\.all\(groupA\);/.test(pipeBody), true);
-    check('G8 组 B 两项同一 Promise.all（graduation + 索引）',
-      /Promise\.all\(\[\s*this\._loadGraduationEvents\(\),\s*this\._buildEarlyReplayIndex\(\),\s*\]\)/.test(pipeBody), true);
+    check('G7 组 A：ticks+叙事字面量 → legacy 条件 push 旧预载 → TPA 条件 push 分类预载 → 单点 Promise.all(groupA)',
+      /const groupA = \[\s*this\._loadWssTicks\(\),\s*this\._preloadNarrativeRows\(\),\s*\];\s*if \(legacyPreBuy\) \{\s*groupA\.push\(this\._loadSameNameSnapshots\(\), this\._preloadSniperFlagsSafe\(\)\);\s*\}[\s\S]*?if \(tpaLoadActive\) \{\s*groupA\.push\(this\._preloadTpaTokenProfiles\(tpa\)\);\s*\}(?:\s*else if \(tpa\) \{[\s\S]*?\})?\s*await Promise\.all\(groupA\);/.test(pipeBody), true);
+    check('G8 组 B：graduation 恒在 + 旧 EarlyParticipant 索引仅 legacyPreBuy 时补入同一 Promise.all',
+      /const groupB = \[this\._loadGraduationEvents\(\)\];\s*if \(legacyPreBuy\) groupB\.push\(this\._buildEarlyReplayIndex\(\)\);\s*await Promise\.all\(groupB\);/.test(pipeBody), true);
     const iReady = pipeBody.indexOf('回放数据就绪');
     const iGradCall = pipeBody.indexOf('this._loadGraduationEvents()');
     check('G9 组 B 在就绪日志之后', iReady > 0 && iGradCall > iReady, true);
     const iIdxCall = pipeBody.indexOf('this._buildEarlyReplayIndex()');
     const iSetHist = pipeBody.indexOf('setWalletTicksIndex');
     check('G10 TPA setWalletTicksIndex 在组 B 之后', iIdxCall > 0 && iSetHist > iIdxCall, true);
+  }
+
+  // ── I. 零 legacy / 无 TPA 激活时跳过无用预载（2026-12-15 回测提速） ──
+  console.log('I. 跳过无用预载');
+  {
+    // I1-I4 _usesLegacyPreBuy 真值表
+    const mkLegacy = (strategies) => {
+      const e = Object.create(BacktestEngine.prototype);
+      e._strategyEngine = { getAllStrategies: () => strategies };
+      return e._usesLegacyPreBuy();
+    };
+    eq('I1 无任何旧字段 → false', mkLegacy([{ action: 'buy', condition: 'x > 1' }, { action: 'sell' }]), false);
+    eq('I2 preBuyCheckCondition 非空 → true', mkLegacy([{ action: 'buy', preBuyCheckCondition: 'a > 1' }]), true);
+    eq('I3 repeatBuyCheckCondition 非空 → true', mkLegacy([{ action: 'buy', repeatBuyCheckCondition: 'b > 1' }]), true);
+    eq('I4 空白/卖腿旧字段 → false', mkLegacy([{ action: 'buy', preBuyCheckCondition: '   ' }, { action: 'sell', repeatBuyCheckCondition: 'x' }]), false);
+
+    // I5-I9 _isTpaGateActiveForLoad 真值表（可选 pointTypes 注入；与分类同一激活表语义）
+    const mkTpa = (modules, activeById, pointTypes) => {
+      const e = Object.create(BacktestEngine.prototype);
+      e._strategyResolved = modules == null ? null : { modules };
+      e._pointTypeActiveById = activeById;
+      return e._isTpaGateActiveForLoad(pointTypes);
+    };
+    const fakeTypes = [
+      { id: 'a', active: true, policy: { tpaCheck: 'skip' } },
+      { id: 'b', active: true, policy: { tpaCheck: 'active' } },
+      { id: 'c', active: false, policy: { tpaCheck: 'active' } },
+    ];
+    eq('I5 包未启用 modules.pointType → false', mkTpa(null, { b: true }, fakeTypes), false);
+    eq('I6 活跃且 policy.tpaCheck=active → true', mkTpa({ pointType: 'v1' }, { a: true, b: true, c: false }, fakeTypes), true);
+    eq('I7 唯一 tpa active 的类型注册表 active:false → false', mkTpa({ pointType: 'v1' }, { a: true, b: true, c: false }, fakeTypes.filter(t => t.id !== 'b')), false);
+    eq('I8 实验覆盖把唯一 tpa active 类型停用 → false', mkTpa({ pointType: 'v1' }, { a: true, b: false, c: false }, fakeTypes), false);
+    eq('I9 注册表缺省但实验覆盖启用 tpa active 类型 → true', mkTpa({ pointType: 'v1' }, { a: true, b: true, c: true }, fakeTypes), true);
+
+    // I10 运行期跳过：无 legacy 买腿 + 无 TPA 激活 → 三个旧预载 + TPA 预载/索引全不调用
+    const { e, events } = mkEngine();
+    wireDeps(e, events, { noLegacy: true });
+    e._isTpaGateActiveForLoad = () => false;
+    const calls = [];
+    e._loadWssTicks = async () => events.push(['start', 'ticks']);
+    e._loadSameNameSnapshots = async () => { calls.push('sameName'); events.push(['start', 'ave']); };
+    e._preloadSniperFlagsSafe = async () => { calls.push('sniper'); events.push(['start', 'sniper']); };
+    e._buildEarlyReplayIndex = async () => { calls.push('earlyIndex'); events.push(['start', 'earlyIdx']); };
+    e._loadGraduationEvents = async () => events.push(['start', 'graduation']);
+    e._tpaGateService = {
+      preloadTokenProfiles: () => { calls.push('tpaPreload'); events.push(['start', 'tpa3']); return Promise.resolve(0); },
+      setWalletTicksIndex: () => { calls.push('tpaIndex'); return 7; },
+    };
+    await e._runLoadPipeline();
+    eq('I10 无 legacy 买腿/无 TPA 激活时零调用旧预载与 TPA 预载/索引', calls, []);
+    check('I11 ticks 与 graduation 照常执行',
+      events.some(x => x[0] === 'start' && x[1] === 'ticks') && events.some(x => x[0] === 'start' && x[1] === 'graduation'), true);
+    check('I12 跳过 legacy 预载有明确日志留痕',
+      events.some(x => x[0] === 'log' && String(x[2]).includes('跳过 legacy preBuy 预载')), true);
+    check('I13 跳过 TPA 预载有明确日志留痕',
+      events.some(x => x[0] === 'log' && String(x[2]).includes('跳过 TPA 门预载与钱包索引')), true);
+
+    // I14 有 legacy 买腿时三件旧预载恢复（对照，不因新开关丢失 legacy 行为）
+    const b = mkEngine();
+    wireDeps(b.e, b.events, { noLegacy: false });
+    b.e._isTpaGateActiveForLoad = () => false;
+    const calls2 = [];
+    b.e._loadWssTicks = async () => {};
+    b.e._loadSameNameSnapshots = async () => { calls2.push('sameName'); };
+    b.e._preloadSniperFlagsSafe = async () => { calls2.push('sniper'); };
+    b.e._buildEarlyReplayIndex = async () => { calls2.push('earlyIndex'); };
+    b.e._loadGraduationEvents = async () => {};
+    b.e._tpaGateService = null;
+    await b.e._runLoadPipeline();
+    eq('I14 legacy 买腿在场 → AVE/sniper/EarlyParticipant 索引三项恢复', calls2, ['sameName', 'sniper', 'earlyIndex']);
   }
 
   eq('H1 全程零 unhandled rejection', unhandled, 0);

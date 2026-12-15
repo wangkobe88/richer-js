@@ -423,7 +423,7 @@ console.log('F. BacktestEngine graduation 事件回放');
   //（含 _loadWssTicks）await 完成后才发起（回放主循环前装载完毕的语义不变）
   const initSrc = src.slice(src.indexOf('async _runLoadPipeline'), src.indexOf('async _runMainLoop'));
   const groupAWait = initSrc.indexOf('await Promise.all(groupA)');
-  const gradCall = initSrc.indexOf('this._loadGraduationEvents(),');
+  const gradCall = initSrc.indexOf('this._loadGraduationEvents()');
   const ticksCall = initSrc.indexOf('this._loadWssTicks(),');
   check('F4 装载挂点在 ticks 装载后（组 B 随组 A await 后发起）',
     ticksCall > -1 && groupAWait > -1 && gradCall > groupAWait, true);

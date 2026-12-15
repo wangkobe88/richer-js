@@ -278,7 +278,7 @@ const S = 1_700_000_000_000; // 整秒对齐的基准时刻
     ok(evalClock({ blockClock: false }) === false, 'C7c 显式 false → 关（回到整秒合并=2026-12-06 之前的回测基线口径）', evalClock({ blockClock: false }));
     ok(evalClock({ blockClock: true }) === true, 'C7d 显式 true → 开', evalClock({ blockClock: true }));
   }
-  ok(/const ts = rows\[i\]\.vt \?\? rows\[i\]\.timestamp \?\?/.test(beSrc), 'C8 memPullTicksFromIndex as-of 优先 vt、回落 timestamp');
+  ok(/const ts = rows\[mid\]\.vt \?\? rows\[mid\]\.timestamp\b/.test(beSrc), 'C8 memPullTicksFromIndex as-of 优先 vt、回落 timestamp（二分上界）');
   const tdSrc = fs.readFileSync(TD_PATH, 'utf8');
   ok(/touch\(tokenAddress, tick, touchTs\) \{/.test(tdSrc) && /const ts = touchTs === undefined \? tick\.timestamp : touchTs;/.test(tdSrc), 'C9 TickDebouncer.touch 第三参 touchTs（virtual 模式计时用；缺席=tick.timestamp）');
   {

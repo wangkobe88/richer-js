@@ -166,21 +166,27 @@ function memPullTicksFromIndex(index, tokenAddress, anchorMs) {
   const token = String(tokenAddress || '').toLowerCase();
   const rows = index ? index.get(token) : null;
   if (!rows || !rows.length) return { rows: [], anchorTickCount: 0, capped: false };
-  // 线性回扫（行数 per token 通常 <500；二分在回测冷启动不值得复杂度）；
-  // anchorMs 缺席=全量（回放主循环恒传 nowTs，缺席=防御形状）
+  // anchorMs 缺席=全量（回放主循环恒传 nowTs，缺席=防御形状）。
+  // 行按链序装载、时间键单调不减（vt/timestamp 均随块前进），按时间键做上界二分：
+  // 每个信号的锚点常远离末行（未来 tick 很多），线性回扫在长票上会白白扫完整个未来段。
   let cut = rows.length;
   if (anchorMs && Number.isFinite(anchorMs) && anchorMs > 0) {
     // T148c（2026-11-17 mem miss 根因修复）：用 timestamp（毫秒数字，主循环保证
     // 存在）替代 block_time（字符串）——tick 对象在引擎装载管线中不带 block_time
     // 属性（cache 行有但 _ticks 数组的变换对象没有），字符串比较 undefined<=iso
     // 恒 false → 全部行被过滤 → miss → 600ms sleep × 259 次/2h = 155s 性能损失
-    for (let i = rows.length - 1; i >= 0; i--) {
+    let lo = 0, hi = rows.length;
+    while (lo < hi) {
+      const mid = (lo + hi) >>> 1;
       // T308 续：亚秒块时钟开着时行上带 vt（块级时刻）——按它截，否则同秒的后续块（timestamp 同为
       // 整秒）会被整秒 anchor 提前拉进来；行上没有 vt（时钟关 / 实时注入的行）回落 timestamp
-      const ts = rows[i].vt ?? rows[i].timestamp ?? (rows[i].block_time ? Date.parse(rows[i].block_time) : Infinity);
-      if (ts <= anchorMs) break;
-      cut = i;
+      const ts = rows[mid].vt ?? rows[mid].timestamp
+        ?? (rows[mid].block_time ? Date.parse(rows[mid].block_time) : Infinity);
+      // 缺失/不可解析按 Infinity 处理（不满足 ts <= anchor → 排除）
+      if (ts <= anchorMs) lo = mid + 1;
+      else hi = mid;
     }
+    cut = lo;
   }
   const asOf = rows.slice(0, cut);
   // T148d：索引行缺 block_time（引擎装载管线只留 timestamp）——cheat/BP 快照
@@ -1057,18 +1063,62 @@ class BacktestEngine extends AbstractTradingEngine {
    * Promise.all 对每个输入挂 handler，无 unhandled rejection 面。
    * DB 并发峰值 = ticks 装载（双平台并行后 5+5）+ 五条预载分页流 ≈ 15（全部
    * 只读页查询；P5 实证 5 并发安全、P3d 龙头 5 并发共存，双平台并发翻倍属
-   * P14b 实证范围，超时重试 PAGE_ATTEMPTS=3 兜底 fail-loud 不静默）
+   * P14b 实证范围，超时重试 PAGE_ATTEMPTS=3 兜底 fail-loud 不静默）。
+   * 2026-12-15 回测提速：无 legacy preBuy 买腿时跳过 AVE 同名快照 / sniper 画像 /
+   * EarlyParticipant 回放索引；无激活点位类型 tpaCheck=active 时跳过 TPA token
+   * 分类预载与钱包索引（两项都只跳过无消费点的预载，运行时链路零变化）。
    */
+  /**
+   * legacy preBuy 链路是否被本实验的买腿使用（旧字段全空 → 三个旧预载白做：
+   * sniper 画像全表扫描 / AVE 同名快照装载 / EarlyParticipant 回放索引）。
+   */
+  _usesLegacyPreBuy() {
+    const strategies = this._strategyEngine && typeof this._strategyEngine.getAllStrategies === 'function'
+      ? this._strategyEngine.getAllStrategies() : [];
+    return strategies.some((s) => s && s.action === 'buy' && (
+      (s.preBuyCheckCondition && String(s.preBuyCheckCondition).trim() !== '')
+      || (s.repeatBuyCheckCondition && String(s.repeatBuyCheckCondition).trim() !== '')
+    ));
+  }
+
+  /**
+   * 有效点位类型里是否存在 tpaCheck === 'active'（与 _classifyPointType 同一份激活表：
+   * 注册表缺省 ∪ 实验 config.pointTypes.active 覆盖）；无 → TPA 预载与钱包索引全部跳过。
+   * 可选 pointTypes 参数仅供单测注入。
+   */
+  _isTpaGateActiveForLoad(pointTypes = null) {
+    if (!this._strategyResolved || !this._strategyResolved.modules || !this._strategyResolved.modules.pointType) {
+      return false;
+    }
+    const types = pointTypes || require('../../market-analysis/point-type-router').POINT_TYPES;
+    const active = this._pointTypeActiveById;
+    for (const t of types || []) {
+      const on = active && Object.prototype.hasOwnProperty.call(active, t.id)
+        ? active[t.id] === true : t.active !== false;
+      if (on && t.policy && t.policy.tpaCheck === 'active') return true;
+    }
+    return false;
+  }
+
   async _runLoadPipeline() {
     const tpa = this._tpaGateService;
+    const legacyPreBuy = this._usesLegacyPreBuy();
+    const tpaLoadActive = !!(tpa && this._isTpaGateActiveForLoad());
     const groupA = [
       this._loadWssTicks(),
       this._preloadNarrativeRows(),
-      this._loadSameNameSnapshots(),
-      this._preloadSniperFlagsSafe(),
     ];
-    if (tpa) {
+    if (legacyPreBuy) {
+      groupA.push(this._loadSameNameSnapshots(), this._preloadSniperFlagsSafe());
+    } else {
+      this.logger.info(this._experimentId, 'BacktestEngine',
+        '🧹 跳过 legacy preBuy 预载（无买腿携带 preBuyCheckCondition/repeatBuyCheckCondition）：AVE 同名快照 / sniper 画像 / EarlyParticipant 回放索引不加载');
+    }
+    if (tpaLoadActive) {
       groupA.push(this._preloadTpaTokenProfiles(tpa));
+    } else if (tpa) {
+      this.logger.info(this._experimentId, 'BacktestEngine',
+        '🧹 跳过 TPA 门预载与钱包索引（无激活点位类型 tpaCheck=active）');
     }
     await Promise.all(groupA);
     this.logger.info(this._experimentId, 'BacktestEngine',
@@ -1116,17 +1166,16 @@ class BacktestEngine extends AbstractTradingEngine {
     this.logger.info(this._experimentId, 'BacktestEngine',
       `📋 per-token tick 索引就绪: ${this._tokenTickIndex.size} tokens（门链 pullTicks 内存源）`);
 
-    await Promise.all([
-      this._loadGraduationEvents(),
-      this._buildEarlyReplayIndex(),
-    ]);
+    const groupB = [this._loadGraduationEvents()];
+    if (legacyPreBuy) groupB.push(this._buildEarlyReplayIndex());
+    await Promise.all(groupB);
 
     // TPA 门钱包索引注入（2026-11-29 重构后唯一消费 _ticks 的 TPA 步）：本实验全量
     // ticks 建 wallet→ticks 索引——注入后信号时刻 DB 分支不可达（零 DB 红线；
     // 口径=注入实验口径 ticks，平台过滤后——架构性偏离 #4 已接受）
     // ★先补 block_time（T266 事故修复）：钱包索引按 t.block_time 取时间，回放 tick 对象只带 timestamp——
     //   缺字段的行被静默过滤，钱包画像只剩「已被门层 mem pull 就地补过的票」上的 ticks（见 ensureTicksBlockTime）
-    if (tpa) {
+    if (tpaLoadActive) {
       const annotated = ensureTicksBlockTime(this._ticks);
       const traders = tpa.setWalletTicksIndex(this._ticks);
       this.logger.info(this._experimentId, 'BacktestEngine',
@@ -1871,7 +1920,10 @@ class BacktestEngine extends AbstractTradingEngine {
       // preBuy 各有子计数器分解，见 NarrativeDirectCaller/PreBuyCheckService）；
       // other=快照/注册/touch/扫描/毕业等主循环杂项；六段总和对账回放总时长。
       // 探针开销：每 tick 6 次 Date.now()（~780 万次 ≈ 0.5s），70min 回放可忽略
-      const perf = this._perf = { advance: 0, processTick: 0, buildFactorMap: 0, sell: 0, other: 0 };
+      const perf = this._perf = {
+        advance: 0, processTick: 0, buildFactorMap: 0, sell: 0, other: 0,
+        fireCalls: 0, fireBuild: 0, fireEval: 0, gateLayer: 0,
+      };
       let _p0;
 
       let processed = 0;
@@ -2194,6 +2246,7 @@ class BacktestEngine extends AbstractTradingEngine {
           `⏱️ 回放耗时分布（段合计 ${perfTotal}ms）: advance=${p.advance}（debounce fire 全链）` +
           ` processTick=${p.processTick} buildFactorMap=${p.buildFactorMap} sell=${p.sell}` +
           ` other=${p.other}` +
+          ` | fire=${p.fireCalls} fireBuild=${p.fireBuild}ms fireEval=${p.fireEval}ms gateLayer=${p.gateLayer}ms` +
           ` | 叙事直调 ${nc.calls} 次 ${nc.ms}ms（dbCache ${nc.dbCacheHits || 0} / 真跑 ${nc.realRuns || 0}）` +
           ` | preBuy ${pc.calls} 次 ${pc.ms}ms` +
           `（短路 ${pc.shortCircuits} | early ${pc.earlyMs} | 五项并发 ${pc.parallelMs} | 评估 ${pc.evalMs}）` +
@@ -2557,20 +2610,24 @@ class BacktestEngine extends AbstractTradingEngine {
 
   _runBuyEvaluation(tokenAddress, tick, fireTs) {
     this.metrics.debounceFired++;
-    const factors = this._factorAggregator.buildFactorMap(tokenAddress, fireTs);
-    if (!factors) return Promise.resolve();
+    if (this._perf) this._perf.fireCalls++;
 
+    // 无需因子的早退检查前置（token 状态/买入中/黑名单/止损·累亏闩锁）——这些情形
+    // 与因子无关，先判掉避免每次 debounce fire 白做一次全量 buildFactorMap；
+    // status === 'bought' 仍留在 build 之后（build 会推进持仓 peakProfitPct，保留原 side-effect 序）。
     const token = this._tokenPool.getToken(tokenAddress, 'bsc');
     if (!token) return Promise.resolve();
     if (this._buyingTokens.has(tokenAddress)) return Promise.resolve();
-    if (token.status === 'bought') return Promise.resolve();
     if (this._tokenBlacklist.has(tokenAddress)) return Promise.resolve();
-
-    // pumpfun 回迁批 2 买腿门：止损闩锁/累亏闩锁（token 级降维，语义同实时引擎；
-    // 置锁与记账在 _emitSellSignal 卖出成功处，日志 tag [stopLossLock]/[cumLossLock]）
     if (this._tokenLocks.has(tokenAddress)) return Promise.resolve();
     if (this._cumLossLockPct != null
         && (this._cumLossTotals.get(tokenAddress) ?? 0) <= this._cumLossLockPct) return Promise.resolve();
+
+    const _fbT0 = this._perf ? Date.now() : 0;
+    const factors = this._factorAggregator.buildFactorMap(tokenAddress, fireTs);
+    if (this._perf) this._perf.fireBuild += Date.now() - _fbT0;
+    if (!factors) return Promise.resolve();
+    if (token.status === 'bought') return Promise.resolve();
 
     const p = this._evaluateBuyPath(token, factors, tick, fireTs)
       .catch(e => this.logger.error(this._experimentId, 'BuyEval',
@@ -2618,6 +2675,7 @@ class BacktestEngine extends AbstractTradingEngine {
     const tokenAddress = token.token;
     const { buildFactorValuesForTimeSeries, buildPreBuyCheckFactorValues } = require('../core/FactorBuilder');
     const nowTs = fireTs;
+    const _evalPerfT0 = this._perf ? Date.now() : 0;
 
     this._buyingTokens.add(tokenAddress);
     try {
@@ -2858,6 +2916,7 @@ class BacktestEngine extends AbstractTradingEngine {
               pointTypeInfo: _ptInfo,
             });
           _fp4Dt = Date.now() - _glT0;
+          if (this._perf) this._perf.gateLayer += _fp4Dt;
           if (_preGl + _fp4Dt > 400) {
             this.logger.info(this._experimentId, 'SignalGate',
               `链路慢分解 preFP4=${_preGl}ms 门层=${_fp4Dt}ms | ${token.symbol || tokenAddress.slice(0, 10)}`);
@@ -3384,6 +3443,7 @@ class BacktestEngine extends AbstractTradingEngine {
       this._bufferSignalUpdate(signalId, { executed: false, metadata: { execution_status: 'failed', tradeResult: result } });
       return { success: false, reason: result?.reason || result?.message || '交易执行失败' };
     } finally {
+      if (this._perf) this._perf.fireEval += Date.now() - _evalPerfT0;
       this._buyingTokens.delete(tokenAddress);
       // pending fire 峰兜底清理（成功路径 setBuyState 已消费；失败/异常防残峰）
       this._factorAggregator.clearBuyFire(tokenAddress);

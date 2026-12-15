@@ -9,6 +9,7 @@ const fs = require('fs');
 const path = require('path');
 const { NarrativeDirectCaller } = require('../src/trading-engine/pre-check/NarrativeDirectCaller');
 const { PreBuyCheckService } = require('../src/trading-engine/pre-check/PreBuyCheckService');
+const { BacktestEngine } = require('../src/trading-engine/implementations/BacktestEngine');
 
 let pass = 0, fail = 0;
 function check(name, actual, expected) {
@@ -84,8 +85,8 @@ async function main() {
   console.log('C. BacktestEngine 六段探针源码口径');
   {
     const src = fs.readFileSync(path.join(__dirname, '../src/trading-engine/implementations/BacktestEngine.js'), 'utf8');
-    eq('C1 五段累计器键集（tpa 段已随 TPA 重构 2026-11-29 删除——旧 TPA 主循环触发链退役）',
-      /const perf = this\._perf = \{ advance: 0, processTick: 0, buildFactorMap: 0, sell: 0, other: 0 \};/.test(src), true);
+    eq('C1 五段累计器键集 + fire 子计时键（2026-12-15 回测提速打点：fireBuild/fireEval/gateLayer/fireCalls）',
+      /const perf = this\._perf = \{\s*advance: 0, processTick: 0, buildFactorMap: 0, sell: 0, other: 0,\s*fireCalls: 0, fireBuild: 0, fireEval: 0, gateLayer: 0,\s*\};/.test(src), true);
     // 每段都有配对的计时对（perf.X += Date.now() - _p0；P18 后 buildFactorMap
     // 改独立 _b0 计时器——只包 build 本体，分支路由/谓词耗时归 other，防止
     // buildFactorMap 段虚高吞掉 other）
@@ -103,6 +104,70 @@ async function main() {
       /\} else if \(this\._factorAggregator\.shouldSkipTickBuild\(tick\.token_address, tick\.timestamp\)\) \{\n          perf\.other \+= Date\.now\(\) - _p0;\n          continue;/.test(src), true);
     eq('C5 无 token continue 同样先结算 other',
       /if \(!token\) \{ perf\.other \+= Date\.now\(\) - _p0; continue; \}/.test(src), true);
+    eq('C6 fire 子计时累计点存在（fireBuild / fireEval / gateLayer）',
+      /perf\.fireCalls\+\+/.test(src) && /perf\.fireBuild \+= Date\.now\(\) - _fbT0;/.test(src)
+      && /perf\.fireEval \+= Date\.now\(\) - _evalPerfT0;/.test(src)
+      && /perf\.gateLayer \+= _fp4Dt;/.test(src), true);
+    eq('C7 收尾日志输出 fire 子计时字段',
+      /fire=\$\{p\.fireCalls\} fireBuild=\$\{p\.fireBuild\}ms fireEval=\$\{p\.fireEval\}ms gateLayer=\$\{p\.gateLayer\}ms/.test(src), true);
+    eq('C8 _runBuyEvaluation 状态检查前置：早退检查位于 buildFactorMap 之前（status bought 例外保留在原位）',
+      (() => {
+        const iStart = src.indexOf('_runBuyEvaluation(tokenAddress, tick, fireTs) {');
+        const iEnd = src.indexOf('async _evaluateBuyPath', iStart);
+        const body = src.slice(iStart, iEnd);
+        const iBuild = body.indexOf('const factors = this._factorAggregator.buildFactorMap');
+        const iBuying = body.indexOf('if (this._buyingTokens.has(tokenAddress))');
+        const iBlack = body.indexOf('if (this._tokenBlacklist.has(tokenAddress))');
+        const iLocks = body.indexOf('if (this._tokenLocks.has(tokenAddress))');
+        const iBought = body.indexOf("if (token.status === 'bought')");
+        return iBuild > 0 && iBuying > 0 && iBuying < iBuild && iBlack > 0 && iBlack < iBuild
+          && iLocks > 0 && iLocks < iBuild && iBought > iBuild;
+      })(), true);
+  }
+
+  // ── D. _runBuyEvaluation 早退检查前置行为（2026-12-15 回测提速） ──
+  console.log('D. _runBuyEvaluation 早退检查前置行为');
+  {
+    const mkEvalEngine = (token, overrides = {}) => {
+      const e = Object.create(BacktestEngine.prototype);
+      let buildCalls = 0;
+      let evalCalls = 0;
+      e.metrics = { debounceFired: 0 };
+      e._perf = { fireCalls: 0, fireBuild: 0, fireEval: 0 };
+      e._tokenPool = { getToken: () => token };
+      e._buyingTokens = new Set();
+      e._tokenBlacklist = new Map();
+      e._tokenLocks = new Set();
+      e._cumLossLockPct = null;
+      e._cumLossTotals = new Map();
+      e._inflightEvals = new Set();
+      e._factorAggregator = { buildFactorMap: () => { buildCalls++; return { currentPrice: 1 }; } };
+      e._evaluateBuyPath = async () => { evalCalls++; return { success: false }; };
+      Object.assign(e, overrides);
+      return { e, counts: () => ({ buildCalls, evalCalls }) };
+    };
+    const token = { token: '0xabc', symbol: 'T', status: 'monitoring' };
+    const cases = [
+      ['token 不存在', null, {}, { buildCalls: 0, evalCalls: 0 }],
+      ['买入中', token, {}, { buildCalls: 0, evalCalls: 0 }, (e) => e._buyingTokens.add('0xabc')],
+      ['黑名单', token, {}, { buildCalls: 0, evalCalls: 0 }, (e) => e._tokenBlacklist.set('0xabc', { reason: 'x' })],
+      ['止损闩锁', token, {}, { buildCalls: 0, evalCalls: 0 }, (e) => e._tokenLocks.add('0xabc')],
+      ['累亏闩锁', token, { _cumLossLockPct: -10 }, { buildCalls: 0, evalCalls: 0 }, (e) => e._cumLossTotals.set('0xabc', -20)],
+      ['已持仓 bought：保留 build 的 peak side-effect 但不再评估', { ...token, status: 'bought' }, {}, { buildCalls: 1, evalCalls: 0 }],
+      ['正常未持仓：build 后进入评估', token, {}, { buildCalls: 1, evalCalls: 1 }],
+    ];
+    for (const [name, tok, overrides, expected, setup] of cases) {
+      const { e, counts } = mkEvalEngine(tok, overrides);
+      if (setup) setup(e);
+      const p = e._runBuyEvaluation('0xabc', {}, 1000);
+      await p;
+      check(`D ${name}`, counts(), expected);
+      eq(`D ${name} debounceFired/fireCalls 保持计数`, [e.metrics.debounceFired, e._perf.fireCalls], [1, 1]);
+    }
+    // `null token` case passes `token=null` to mkEvalEngine（getToken 恒 null）
+    const { e: eNull } = mkEvalEngine(null);
+    await eNull._runBuyEvaluation('0xabc', {}, 1000);
+    eq('D token 不存在时 buildFactorMap 零调用', eNull._perf.fireCalls, 1);
   }
 
   console.log(`\n结果: ${pass} 通过, ${fail} 失败`);
