@@ -15,6 +15,8 @@
  *   G 引擎行为（桩 this 调 AbstractTradingEngine 真方法）：未启用零行为 / 待确认→已确认 / ★时限当刻先判确认 /
  *     ★已确认后不再离场 / 时限离场与执行锁 / 时限扫描只看待确认仓位
  *   H 两引擎接线：买成交点 / 持仓路径 / 时限扫描 / 硬出口形状（源码锁 + 引擎真方法行为）+ 端到端（真 FA 因子表）
+ *   I A/B 对拍包构造纯函数（ab-definition-confirm.cjs）
+ *   J 早买腿不得妨碍确认腿（续：冷却锚撤回 / 让位 / 撤回回合）——首轮对拍三种妨碍的事故现场反证
  *
  * 用法：node test/_test_entry_premise.cjs
  */
@@ -515,8 +517,9 @@ console.log('H. 两引擎接线');
     assert.strictEqual(count(FM, '_emitPremiseExitSell('), 1, '实时定义恰一处');
     assert.ok(bt.includes('this._premiseExitStrategy(token.token)'));
     assert.ok(fm.includes('this._premiseExitStrategy(token.token)'));
-    assert.ok(bt.includes('return this._emitSellSignal(token, strategy, factors, nowTs, null);'));
-    assert.ok(fm.includes('return this._emitSellSignal(token, strategy, factors, null);'));
+    assert.ok(bt.includes('const result = await this._emitSellSignal(token, strategy, factors, nowTs, null);'));
+    assert.ok(fm.includes('const result = await this._emitSellSignal(token, strategy, factors, null);'));
+    assert.ok(/\n    return result;\n/.test(bt) && /\n    return result;\n/.test(fm), '卖出结果原样返回');
     assert.ok(!/sellGate|_factorSellFilterEvaluate|sellDebounce\b/.test(bt) && !/sellGate|_factorSellFilterEvaluate|sellDebounce\b/.test(fm));
   });
   check('H6b 引擎真方法行为：回测把 (token, strategy, factors, nowTs, null) 原样交给 _emitSellSignal；实时交 (token, strategy, factors, null)', async () => {
@@ -659,6 +662,221 @@ console.log('I. A/B 对拍包构造纯函数（scripts/mm-early-study/ab-definit
     assert.strictEqual(MM.isMarketMakerBuyType(DEF.TYPE_ID), false);
     assert.deepStrictEqual([...DEF.MM_TYPES_AB], [...DEF.MM_TYPES_MAIN, DEF.TYPE_ID]);
     assert.strictEqual(MM.marketMakerBuyTypeCondition(), mmMain);
+  });
+}
+
+
+// ───────────────────────── J ─────────────────────────
+console.log('J. 早买腿不得妨碍确认腿（T319 续二 续：首轮对拍三种妨碍的修复）');
+{
+  const { BuySignalThrottle } = require('../src/trading-engine/core/BuySignalThrottle');
+  const TokenPool = require('../src/core/token-pool');
+  const TP = SRC('src/core/token-pool.js');
+  const SE = SRC('src/strategies/StrategyEngine.js');
+  // 对拍包形状的腿数组：钉包腿 + 早买腿；绑定了未激活类型的三条腿在组装时被剔除（序号随之前移）
+  const LEGS = [{ priority: 0 }, { priority: 1 }, { priority: 20, pointType: 'market_maker_rhythm_pit' }, { priority: 19, pointType: 'steady_trend_climb' },
+    { priority: 26, pointType: 'market_maker_regular_pit' }, { priority: 24, pointType: 'early_liquidity_entry' }, { priority: 27, pointType: 'mm_early_confirm' }];
+  const ACTIVE = { market_maker_rhythm_pit: false, steady_trend_climb: true, market_maker_regular_pit: true, early_liquidity_entry: false, mm_early_confirm: true };
+  const BY_TYPE = { mm_early_confirm: { confirmTypeId: 'market_maker_regular_pit', timeoutMs: 3000 } };
+  const LEG_IDS = EP.resolvePremiseLegIds(LEGS, ACTIVE, BY_TYPE);
+  const mkPool = () => {
+    const p = new TokenPool(mkLogger(), null, null, {});
+    p.addToken({ token: ADDR, chain: 'bsc', symbol: 'T' });
+    return p;
+  };
+
+  check('J1 冷却锚撤回（BuySignalThrottle.unanchor）：早买发射后撤回 → 3 秒内确认腿照常发射；次数帽不回退；只能撤一次', () => {
+    const t = new BuySignalThrottle(3000, 5, 0);
+    assert.deepStrictEqual(t.admit(ADDR, 1000), { ok: true, fireCount: 1 });            // 早买腿发射
+    assert.strictEqual(t.unanchor(ADDR, 1000), true);
+    assert.deepStrictEqual(t.admit(ADDR, 1500), { ok: true, fireCount: 2 }, '★早买后 0.5s 确认腿仍能发射（= 基线买点）');
+    assert.strictEqual(t.admit(ADDR, 2000).ok, false, '确认腿自己的发射照常起冷却');
+    assert.strictEqual(t.unanchor(ADDR, 1000), false, '第二次撤回：撤不到');
+    // 帽照算：早买 + 确认腿各占一次
+    const c = new BuySignalThrottle(3000, 2, 0);
+    assert.deepStrictEqual(c.admit(ADDR, 0), { ok: true, fireCount: 1 }); c.unanchor(ADDR, 0);
+    assert.deepStrictEqual(c.admit(ADDR, 1), { ok: true, fireCount: 2 });
+    assert.strictEqual(c.admit(ADDR, 99999).ok, false, '次数帽（2 次）仍封顶');
+  });
+  check('J2 ★事故现场反证（金狗 190 首轮对拍）：不撤回冷却锚 = 早买信号把确认腿在基线买点的发射吞掉（冷却结束后再评估又被别的门臂拒 → 两张大赢家没买到）', () => {
+    const bad = new BuySignalThrottle(3000, 5, 0);
+    bad.admit(ADDR, 1000);                                                            // 早买腿发射（随后被门拒）
+    const r = bad.admit(ADDR, 1600);                                                  // 确认腿 0.6s 后在基线买点发射
+    assert.strictEqual(r.ok, false); assert.match(r.reason, /冷却中/);
+    const good = new BuySignalThrottle(3000, 5, 0);
+    good.admit(ADDR, 1000); good.unanchor(ADDR, 1000);
+    assert.strictEqual(good.admit(ADDR, 1600).ok, true);
+  });
+  check('J2b 撤回只认「刚发射的那一次」：未知票 / 时刻早于锚 / 距锚超过 2s / 非数值 → false 且锚不动', () => {
+    const t = new BuySignalThrottle(3000, 5, 0);
+    assert.strictEqual(t.unanchor('0xnone', 1000), false, '无发射记录');
+    t.admit(ADDR, 1000);                                                              // 一次普通发射（锚=1000）
+    assert.strictEqual(t.unanchor(ADDR, 999), false, '时刻早于锚');
+    assert.strictEqual(t.unanchor(ADDR, 3001), false, '距锚超过 2s（不是刚发射的那一次）');
+    assert.strictEqual(t.unanchor(ADDR, NaN), false); assert.strictEqual(t.unanchor(ADDR, undefined), false);
+    assert.strictEqual(t.admit(ADDR, 2500).ok, false, '锚仍在 → 冷却照拦');
+    assert.strictEqual(t.admit(ADDR, 4000).ok, true, '满 3 秒照常放行');
+  });
+  check('J3 腿 id 规则：前提腿 / 确认腿的引擎腿 id = buy_<组装序号>_<priority>（剔除未激活类型的专属腿后编号）——与两引擎组装模板对锁', () => {
+    assert.deepStrictEqual([...LEG_IDS.premiseLegIds], ['buy_4_27']);
+    assert.deepStrictEqual([...LEG_IDS.confirmLegIdsByType.get('mm_early_confirm')], ['buy_3_26']);
+    assert.strictEqual(LEG_IDS.legTypeById.get('buy_4_27'), 'mm_early_confirm');
+    assert.ok(BT.includes('id: `${kind}_${idx}_${s.priority || 0}`'), '回测引擎腿 id 模板');
+    assert.ok(FM.includes('id: `buy_${idx}_${s.priority || 0}`'), '实时引擎腿 id 模板');
+    assert.ok(AB.includes('buyLegs.filter((leg) => !(leg.pointType && activeById[leg.pointType] === false))'), '_buildStrategyConfig 的剔除规则（腿 id 规则的前提）');
+    // 早买类型被实验级停用 → 它的腿不组装 → 不在任何集合里
+    const off = EP.resolvePremiseLegIds(LEGS, { ...ACTIVE, mm_early_confirm: false }, {});
+    assert.strictEqual(off.premiseLegIds.size, 0);
+    assert.deepStrictEqual([...EP.resolvePremiseLegIds(undefined, ACTIVE, BY_TYPE).premiseLegIds], []);
+  });
+  check('J4 让位判定（纯函数）：前提腿 ∧ 确认腿已对该票发过信号（≥1，被门拒也算）→ 返回确认腿 id；否则 null', () => {
+    const fired = { '0xa': { 'buy_3_26': 1 }, '0xb': {} };
+    const cnt = (tok) => (id) => (fired[tok][id] || 0);
+    assert.strictEqual(EP.premiseLegYields('buy_4_27', '0xa', LEG_IDS, BY_TYPE, cnt('0xa')), 'buy_3_26', '确认腿发过（被门拒）→ 让位');
+    assert.strictEqual(EP.premiseLegYields('buy_4_27', '0xb', LEG_IDS, BY_TYPE, cnt('0xb')), null, '确认腿没发过 → 不让位');
+    assert.strictEqual(EP.premiseLegYields('buy_3_26', '0xa', LEG_IDS, BY_TYPE, cnt('0xa')), null, '确认腿自己不受限');
+    assert.strictEqual(EP.premiseLegYields('buy_0_0', '0xa', LEG_IDS, BY_TYPE, cnt('0xa')), null, '普通腿不受限');
+    assert.strictEqual(EP.premiseLegYields('buy_9_9', '0xa', LEG_IDS, BY_TYPE, cnt('0xa')), null, '未知腿');
+  });
+  const mkYieldCtx = (enabled = true) => {
+    const ctx = {
+      _premiseEnabled: enabled, _premiseByType: BY_TYPE,
+      _premiseLegIds: LEG_IDS.premiseLegIds, _premiseLegTypeByLegId: LEG_IDS.legTypeById, _premiseConfirmLegIds: LEG_IDS.confirmLegIdsByType,
+      _signalSourceTriggerCounts: new Map(),
+    };
+    ctx._sgTriggerCount = AbstractTradingEngine.prototype._sgTriggerCount;
+    ctx._sgRecordTrigger = AbstractTradingEngine.prototype._sgRecordTrigger;
+    ctx._premiseLegYields = AbstractTradingEngine.prototype._premiseLegYields;
+    return ctx;
+  };
+  check('J5 ★引擎让位（真方法 + 真触发记账）：确认腿对该票发过信号后早买腿让位；别的票不受影响；机制未启用恒不让位', () => {
+    const ctx = mkYieldCtx();
+    assert.strictEqual(ctx._premiseLegYields('buy_4_27', ADDR), null, '确认腿还没发过');
+    ctx._sgRecordTrigger(ADDR, 'buy_3_26');                                           // 确认腿发过一次（无论被门拒还是成交）
+    assert.strictEqual(ctx._premiseLegYields('buy_4_27', ADDR), 'buy_3_26');
+    assert.strictEqual(ctx._premiseLegYields('buy_4_27', '0xother'), null, '按票判');
+    assert.strictEqual(ctx._premiseLegYields('buy_3_26', ADDR), null);
+    assert.strictEqual(mkYieldCtx(false)._premiseLegYields('buy_4_27', ADDR), null);
+  });
+  check('J6 ★引擎不占冷却（真方法 + 真节流器）：只有前提腿的发射撤回冷却锚；普通腿的发射照常起冷却；机制未启用不撤', () => {
+    const ctx = { _premiseEnabled: true, _premiseLegIds: LEG_IDS.premiseLegIds, _buySignalThrottle: new BuySignalThrottle(3000, 5, 0),
+      _premiseThrottleUnanchor: AbstractTradingEngine.prototype._premiseThrottleUnanchor };
+    ctx._buySignalThrottle.admit(ADDR, 1000);
+    assert.strictEqual(ctx._premiseThrottleUnanchor({ id: 'buy_4_27' }, ADDR, 1000), true, '前提腿：撤回');
+    assert.strictEqual(ctx._buySignalThrottle.admit(ADDR, 1200).ok, true, '确认腿在 0.2s 后照常发射');
+    assert.strictEqual(ctx._premiseThrottleUnanchor({ id: 'buy_3_26' }, ADDR, 1201), false, '普通腿：不撤（哪怕紧跟着调）');
+    assert.strictEqual(ctx._buySignalThrottle.admit(ADDR, 2000).ok, false, '普通腿的冷却仍在');
+    const off = { _premiseEnabled: false, _premiseLegIds: LEG_IDS.premiseLegIds, _buySignalThrottle: new BuySignalThrottle(3000, 5, 0),
+      _premiseThrottleUnanchor: AbstractTradingEngine.prototype._premiseThrottleUnanchor };
+    off._buySignalThrottle.admit('0xx', 1000);
+    assert.strictEqual(off._premiseThrottleUnanchor({ id: 'buy_4_27' }, '0xx', 1000), false);
+    assert.strictEqual(off._buySignalThrottle.admit('0xx', 1500).ok, false, '机制未启用 = 节流器行为原样');
+    assert.strictEqual(ctx._premiseThrottleUnanchor({ id: 'no-such-leg' }, ADDR, 99999), false);
+    assert.strictEqual(ctx._premiseThrottleUnanchor(null, ADDR, 99999), false);
+  });
+  check('J7 TokenPool.removeLastCompletedPair：只认「该票唯一的一个回合 ∧ 卖出时刻 ≤ 传入时刻 ∧ 距今 ≤5 分钟」；旧回合 / 多回合 / 时刻对不上 → 不动', () => {
+    const p = mkPool();
+    assert.strictEqual(p.removeLastCompletedPair(ADDR, 'bsc', T0), false, '没有回合');
+    p.addCompletedPair(ADDR, 'bsc', { buyTime: T0 - 600000, sellTime: T0 - 600000, returnRate: 50, pnl: 0.1 });
+    assert.strictEqual(p.removeLastCompletedPair(ADDR, 'bsc', T0), false, '是 10 分钟前的旧回合（不是刚成交的这一轮）→ 不动');
+    assert.strictEqual(p.getLastPairReturnRate(ADDR, 'bsc'), 50);
+    p.getToken(ADDR, 'bsc').completedPairs.length = 0;
+    p.addCompletedPair(ADDR, 'bsc', { buyTime: T0, sellTime: T0 + 3600, returnRate: 2.9, pnl: 0.006 });
+    assert.strictEqual(p.removeLastCompletedPair(ADDR, 'bsc', T0 + 3300), false, '传入时刻早于卖出成交时刻 → 不动');
+    assert.strictEqual(p.removeLastCompletedPair(ADDR, 'bsc', T0 + 3600), true, '回测：同一虚拟时刻');
+    assert.strictEqual(p.getToken(ADDR, 'bsc').completedPairs.length, 0);
+    assert.strictEqual(p.removeLastCompletedPair(ADDR, 'bsc', T0 + 3600), false, '已被撤过');
+    p.addCompletedPair(ADDR, 'bsc', { buyTime: T0, sellTime: T0 + 4000, returnRate: 1, pnl: 0 });
+    assert.strictEqual(p.removeLastCompletedPair(ADDR, 'bsc', T0 + 4500), true, '实时：成交后调入（传入时刻晚于成交时刻）');
+    p.addCompletedPair(ADDR, 'bsc', { buyTime: T0, sellTime: T0 + 5000, returnRate: 1, pnl: 0 });
+    assert.strictEqual(p.removeLastCompletedPair(ADDR, 'bsc', NaN), false);
+    assert.strictEqual(p.removeLastCompletedPair('0xnone', 'bsc', T0), false);
+    p.getToken(ADDR, 'bsc').completedPairs.length = 0;
+    p.addCompletedPair(ADDR, 'bsc', { buyTime: T0, sellTime: T0 + 6000, returnRate: 1, pnl: 0 });
+    p.addCompletedPair(ADDR, 'bsc', { buyTime: T0, sellTime: T0 + 7000, returnRate: 1, pnl: 0 });
+    assert.strictEqual(p.removeLastCompletedPair(ADDR, 'bsc', T0 + 7000), false, '不止一个回合 → 不动');
+    assert.strictEqual(p.getToken(ADDR, 'bsc').completedPairs.length, 2);
+  });
+  check('J8 ★首买腿可见性（回合路由判据对锁）：首买腿仅 completedPairs==0 可见 → 前提离场撤回回合后首买腿（含普通做市腿）对该票重新可见', () => {
+    assert.ok(SE.includes("if (strategy.buyPhase === 'first' && completedPairs > 0) continue;"), 'StrategyEngine 首买腿路由判据');
+    const p = mkPool();
+    const visibleToFirst = () => !((p.getToken(ADDR, 'bsc').completedPairs || []).length > 0);
+    assert.strictEqual(visibleToFirst(), true, 'round 0');
+    p.addCompletedPair(ADDR, 'bsc', { buyTime: T0, sellTime: T0 + 3600, returnRate: 2.9, pnl: 0.006 });
+    assert.strictEqual(visibleToFirst(), false, '★事故现场：前提离场记了一个回合 → 首买腿不可见 → 基线靠普通做市腿赚 0.53 B 的票买不回来');
+    assert.strictEqual(p.removeLastCompletedPair(ADDR, 'bsc', T0 + 3600), true);
+    assert.strictEqual(visibleToFirst(), true, '撤回后重新可见');
+    assert.ok(TP.includes('removeLastCompletedPair(tokenAddress, chain, sellTimeMs) {'));
+  });
+  check('J9 ★两引擎接线（源码锁）：让位在 T110 之前；不占冷却在 admit 放行之后、受 _premiseEnabled 门；硬出口成功后撤回回合', () => {
+    for (const [src, now] of [[BT, 'nowTs'], [FM, 'Date.now()']]) {
+      const y = "if (!opts.resume && this._premiseEnabled && this._premiseLegYields(strategy.id, tokenAddress) !== null) {";
+      assert.strictEqual(count(src, y), 1);
+      assert.strictEqual(count(src, "return { success: false, reason: '前提腿让位: 确认腿已对该票发过信号' };"), 1);
+      const iYield = src.indexOf(y);
+      const iNoTrig = src.indexOf("return { success: false, reason: '无触发买入策略' };");
+      const iThrottle = src.indexOf('const _throttleAdmit = this._buySignalThrottle.admit(');
+      assert.ok(iNoTrig < iYield && iYield < iThrottle, '无触发 → 让位 → T110');
+      const u = `if (this._premiseEnabled) this._premiseThrottleUnanchor(strategy, tokenAddress, ${now});`;
+      assert.strictEqual(count(src, u), 1);
+      const iUn = src.indexOf(u);
+      assert.ok(iThrottle < iUn && iUn - iThrottle < 900, '撤回紧随 admit');
+      const blk = src.slice(iThrottle, iUn);
+      assert.ok(/if \(!_throttleAdmit\.ok\) \{[\s\S]*return \{ success: false, reason: `买信号节流拦截:/.test(blk), '只在 admit 放行之后（被拦 return 在前）');
+      assert.ok(src.slice(src.lastIndexOf('\n', src.lastIndexOf('if (!opts.resume) {', iThrottle)), iThrottle).includes('if (!opts.resume) {'), '在 !opts.resume 之内');
+      // 存量零依赖：两处新调用都带 _premiseEnabled 门（机制未启用的实验/桩对象不依赖新方法）
+      assert.strictEqual(count(src, 'this._premiseThrottleUnanchor('), 1);
+      assert.strictEqual(count(src, 'this._revertPremiseRound('), 1);
+      assert.ok(src.includes(`if (result && result.success && this._premiseEnabled) this._revertPremiseRound(token, ${now});`));
+      assert.strictEqual(count(src, '_buySignalThrottle'), 4, 'T110 调用点不增不减（_test_buy_signal_throttle 的锁）');
+    }
+    // 基类：启用时解析腿 id；入口归零
+    assert.ok(AB.includes('const legIds = EP.resolvePremiseLegIds(def.buyLegs, this._pointTypeActiveById, premise.byType);'));
+    assert.strictEqual(count(AB, 'this._premiseLegIds = legIds.premiseLegIds;'), 1, '前提腿 id 集须落到引擎字段');
+    assert.strictEqual(count(AB, 'this._premiseLegTypeByLegId = legIds.legTypeById;'), 1);
+    assert.strictEqual(count(AB, 'this._premiseConfirmLegIds = legIds.confirmLegIdsByType;'), 1, '确认腿 id 集须落到引擎字段');
+    assert.strictEqual(count(AB, 'this._premiseLegIds = new Set();'), 2, '构造函数 + 包解析入口归零');
+  });
+  check('J10 ★硬出口行为（两引擎真方法 × 真 TokenPool）：卖出成功 → 撤回这一轮回合记录；卖出失败 → 不撤；机制未启用 → 不依赖撤回方法', async () => {
+    const run = async (proto, nowMs, enabled, sellOk) => {
+      const fa = newFA(); const pool = mkPool();
+      fa.setEntryPremise(ADDR, { confirmTypeId: 'mm', sinceMs: T0, timeoutMs: 3000 });
+      const token = { token: ADDR, chain: 'bsc', symbol: 'T' };
+      const ctx = {
+        _experimentId: 'e', logger: mkLogger(), _factorAggregator: fa, _tokenPool: pool,
+        _premiseExitStrategy: AbstractTradingEngine.prototype._premiseExitStrategy,
+        _revertPremiseRound: AbstractTradingEngine.prototype._revertPremiseRound,
+        _emitSellSignal: async () => {
+          if (!sellOk) return { success: false, reason: '卖出执行失败' };
+          // 真 _executeSell 全清时的回合记录：回测 sellTime=虚拟时刻 nowTs；实时 sellTime=成交墙钟
+          pool.addCompletedPair(ADDR, 'bsc', { buyTime: T0, sellTime: proto === FourMemeWssTradingEngine.prototype ? Date.now() : nowMs, returnRate: 2.9, pnl: 0.006 });
+          return { success: true };
+        },
+      };
+      if (enabled) ctx._premiseEnabled = true;
+      const r = await proto._emitPremiseExitSell.call(ctx, token, { profitPercent: 2.9 }, nowMs);
+      return { r, pairs: (pool.getToken(ADDR, 'bsc').completedPairs || []).length };
+    };
+    const btOk = await run(BacktestEngine.prototype, T0 + 3600, true, true);
+    assert.deepStrictEqual(btOk.r, { success: true }); assert.strictEqual(btOk.pairs, 0, '回测：前提离场后该票回到 round 0');
+    const fmOk = await run(FourMemeWssTradingEngine.prototype, T0 + 3600, true, true);
+    assert.strictEqual(fmOk.pairs, 0, '实时：同款');
+    const btFail = await run(BacktestEngine.prototype, T0 + 3600, true, false);
+    assert.deepStrictEqual(btFail.r, { success: false, reason: '卖出执行失败' }); assert.strictEqual(btFail.pairs, 0);
+    // 机制未启用（存量实验形状：桩上没有撤回相关字段）→ 硬出口照常返回、不抛
+    const off = await run(BacktestEngine.prototype, T0 + 3600, false, true);
+    assert.deepStrictEqual(off.r, { success: true }); assert.strictEqual(off.pairs, 1, '未启用不撤（该路径本就不可达：无前提=无前提离场）');
+  });
+  check('J11 撤回失败只告警不抛：回合记录对不上（期间又有别的全清）→ false + warn 留痕', () => {
+    const pool = mkPool();
+    pool.addCompletedPair(ADDR, 'bsc', { buyTime: T0, sellTime: T0 + 999999, returnRate: 99, pnl: 1 });
+    const ctx = { _premiseEnabled: true, _experimentId: 'e', logger: mkLogger(), _tokenPool: pool,
+      _revertPremiseRound: AbstractTradingEngine.prototype._revertPremiseRound };
+    assert.strictEqual(ctx._revertPremiseRound({ token: ADDR, chain: 'bsc', symbol: 'T' }, T0 + 3600), false);
+    assert.ok(ctx.logger.lines.some((l) => l.startsWith('warn') && l.includes('撤回「已完成交易对」失败')));
+    assert.strictEqual(pool.getToken(ADDR, 'bsc').completedPairs.length, 1, '别人的回合不动');
+    assert.strictEqual({ _premiseEnabled: false, _revertPremiseRound: AbstractTradingEngine.prototype._revertPremiseRound }
+      ._revertPremiseRound({ token: ADDR }, T0), false);
   });
 }
 

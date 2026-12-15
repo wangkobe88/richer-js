@@ -2429,6 +2429,11 @@ class FourMemeWssTradingEngine extends AbstractTradingEngine {
       if (!strategy) {
         return { success: false, reason: '无触发买入策略' };
       }
+      // T319 续二 续：前提腿让位——它的确认腿已对这一票发过信号（被门拒也算）就不再早买；放在 T110 之前 =
+      // 让位不发射、不占冷却、不耗触发（与另一引擎同构挂点）
+      if (!opts.resume && this._premiseEnabled && this._premiseLegYields(strategy.id, tokenAddress) !== null) {
+        return { success: false, reason: '前提腿让位: 确认腿已对该票发过信号' };
+      }
 
       this.logger.info(this._experimentId, 'BuyEval',
         `${token.symbol} 触发买入策略: ${strategy.name} | price=${factorResults.currentPrice?.toExponential(4)}` +
@@ -2503,6 +2508,9 @@ class FourMemeWssTradingEngine extends AbstractTradingEngine {
             `${token.symbol} 买信号未发射（节流）: ${_throttleAdmit.reason}`);
           return { success: false, reason: `买信号节流拦截: ${_throttleAdmit.reason}` };
         }
+        // T319 续二 续：前提腿（早买腿）的发射不占用该票的 3 秒冷却——撤回本次发射的冷却锚（次数帽不回退）。
+        // 早买信号随后被门拒时，确认腿（普通做市腿）仍能在基线买点发射（与另一引擎同构挂点）；机制未启用不调
+        if (this._premiseEnabled) this._premiseThrottleUnanchor(strategy, tokenAddress, Date.now());
       }
 
       const latestPrice = factorResults.currentPrice || 0;
@@ -3534,7 +3542,10 @@ class FourMemeWssTradingEngine extends AbstractTradingEngine {
     const p = this._factorAggregator.getEntryPremise(token.token);
     this.logger.info(this._experimentId, 'EntryPremise',
       `${token.symbol || token.token.slice(0, 10)} 触发${strategy.name} | 持有=${p ? ((nowMs - p.sinceMs) / 1000).toFixed(1) : '?'}s | profitPercent=${factors.profitPercent?.toFixed(1)}%`);
-    return this._emitSellSignal(token, strategy, factors, null);
+    const result = await this._emitSellSignal(token, strategy, factors, null);
+    // 前提没成立 = 这一轮不算数：撤掉这次全清记下的「已完成交易对」，该票对首买腿（含普通做市腿）重新可见
+    if (result && result.success && this._premiseEnabled) this._revertPremiseRound(token, Date.now());
+    return result;
   }
 
   /** live 自己的钱包地址集（T189 承接排除；虚拟/回测 _walletAddress=null → 空数组） */

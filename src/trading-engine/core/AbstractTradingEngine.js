@@ -83,7 +83,11 @@ class AbstractTradingEngine extends ITradingEngine {
     this._premiseEnabled = false;
     this._premiseByType = null;
     this._premiseEval = null;
-    this._lastPremiseScanTs = null; // 回测时限扫描的虚拟时钟节流锚（与 _lastBurstCdScanTs 同款）
+    this._lastPremiseScanTs = null;
+    // T319 续二 续：前提腿 / 确认腿的引擎腿 id（让位判定 + 早买发射不占冷却）
+    this._premiseLegIds = new Set();
+    this._premiseLegTypeByLegId = new Map();
+    this._premiseConfirmLegIds = new Map(); // 回测时限扫描的虚拟时钟节流锚（与 _lastBurstCdScanTs 同款）
 
     // 实验相关
     this._experiment = null;
@@ -479,6 +483,9 @@ class AbstractTradingEngine extends ITradingEngine {
     this._premiseEnabled = false;
     this._premiseByType = null;
     this._premiseEval = null;
+    this._premiseLegIds = new Set();
+    this._premiseLegTypeByLegId = new Map();
+    this._premiseConfirmLegIds = new Map();
     const legacyLegs = cfg.strategiesConfig
       && (Array.isArray(cfg.strategiesConfig.buyStrategies) || Array.isArray(cfg.strategiesConfig.sellStrategies));
     if (!cfg.strategyId) {
@@ -564,6 +571,11 @@ class AbstractTradingEngine extends ITradingEngine {
       this._premiseByType = premise.byType;
       if (premise.enabled) {
         this._premiseEval = EP.createPremiseEvaluator(POINT_TYPES);
+        // T319 续二 续：前提腿 / 确认腿的引擎腿 id（腿 id 规则 = 两引擎组装点 buy_<组装序号>_<priority>）
+        const legIds = EP.resolvePremiseLegIds(def.buyLegs, this._pointTypeActiveById, premise.byType);
+        this._premiseLegIds = legIds.premiseLegIds;
+        this._premiseLegTypeByLegId = legIds.legTypeById;
+        this._premiseConfirmLegIds = legIds.confirmLegIdsByType;
         this._premiseEnabled = true;
         this._logger.info(this._experimentId, this.constructor.name,
           `🧷 买入前提确认已启用 | ${Object.entries(premise.byType).map(([id, p]) => `${id} → ${p.confirmTypeId} ≤${p.timeoutMs / 1000}s`).join('；')}（买入后前提未在时限内成立 = 硬出口全清）`);
@@ -2900,6 +2912,48 @@ class AbstractTradingEngine extends ITradingEngine {
     if (ok) {
       this.logger.info(this._experimentId, 'EntryPremise',
         `早买待确认 | ${tokenAddress.slice(0, 10)} 前提=${p.confirmTypeId} 时限=${p.timeoutMs / 1000}s（超时未成立=硬出口全清）`);
+    }
+    return ok;
+  }
+
+  /**
+   * T319 续二 续（2026-12-15 首轮对拍后）：前提腿（早买腿）的发射不占用该票的 3 秒冷却——两引擎买路径在 T110
+   * admit 放行后立即调用（撤回本次发射的冷却锚；次数帽不回退）。非前提腿 / 机制未启用 = no-op。
+   * ★为什么：早买信号随后被因子门拒时，确认腿（普通做市腿）须仍能在**基线买点**发射——首轮对拍金狗 190：早买被
+   *   门拒 → 普通做市腿在原买点被冷却吞掉 → 冷却结束后再评估又被别的门臂拒 → 两张基线大赢家（+0.60 / +0.22 B）没买到。
+   * @returns {boolean} 是否撤回了冷却锚
+   */
+  _premiseThrottleUnanchor(strategy, tokenAddress, nowMs) {
+    if (!this._premiseEnabled || !strategy || !this._premiseLegIds.has(strategy.id)) return false;
+    return this._buySignalThrottle.unanchor(tokenAddress, nowMs) === true;
+  }
+
+  /**
+   * T319 续二 续：前提腿让位——它的确认腿已对这一票发过信号（被门拒也算）就不再早买（「触发是触发、过滤是过滤」：
+   * 确认腿拒过的票不从早买侧门再进；确认腿成交过的票已持仓，走不到买评估）。两引擎买路径在 T110 之前调用：
+   * 让位 = 不发射、不占冷却、不耗触发。
+   * @returns {string|null} 让位时的确认腿 id（不让位=null）
+   */
+  _premiseLegYields(legId, tokenAddress) {
+    if (!this._premiseEnabled) return null;
+    return EP.premiseLegYields(legId, tokenAddress, {
+      premiseLegIds: this._premiseLegIds, legTypeById: this._premiseLegTypeByLegId, confirmLegIdsByType: this._premiseConfirmLegIds,
+    }, this._premiseByType, (id) => this._sgTriggerCount(tokenAddress, id));
+  }
+
+  /**
+   * T319 续二 续：前提未确认离场成交后，撤掉这次全清记下的「已完成交易对」——买入前提没成立 = 这一轮不算数，
+   * 该票对首买腿（含普通做市腿）重新可见，之后在它自己的买点照常评估。首轮对拍金狗 190：早买 → 前提离场 → 这一票
+   * 被记成已完成一个回合 → 首买腿对它不可见 → 基线靠普通做市腿赚 0.53 B 的票只拿到 3%。撤不掉只告警不重试
+   *（宁多留一个回合记录 = 少一次回补，也不去动别的回合）。
+   * @returns {boolean} 是否撤回
+   */
+  _revertPremiseRound(token, sellTimeMs) {
+    if (!this._premiseEnabled) return false;
+    const ok = this._tokenPool.removeLastCompletedPair(token.token, token.chain || 'bsc', sellTimeMs);
+    if (!ok) {
+      this.logger.warn(this._experimentId, 'EntryPremise',
+        `${token.symbol || token.token.slice(0, 10)} 前提离场后撤回「已完成交易对」失败（该票对首买腿保持不可见）| sellTime=${sellTimeMs}`);
     }
     return ok;
   }

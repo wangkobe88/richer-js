@@ -89,6 +89,59 @@ function resolveEnginePremise(registry, activeById, buyLegs) {
     return { enabled: Object.keys(bound).length > 0, byType: bound };
 }
 
+/**
+ * 前提腿 / 确认腿的引擎腿 id（T319 续二 续，2026-12-15：早买腿不得妨碍确认腿）。腿 id 规则 = 两引擎组装点的逐腿编号
+ * `buy_<组装序号>_<priority>`（FourMemeWssTradingEngine / BacktestEngine 的 strategyArray 映射）；组装 = 包买腿按序剔除
+ * 「绑定了未激活类型」的腿（与 AbstractTradingEngine._buildStrategyConfig 同一过滤——单测对锁两处模板）。
+ * @param {Array<Object>} buyLegs 策略包买腿数组（库内定义原样）
+ * @param {Object|null} activeById 有效激活表（null=包未启用 pointType）
+ * @param {Object} premiseByType resolveEnginePremise().byType
+ * @returns {{premiseLegIds:Set<string>, legTypeById:Map<string,string>, confirmLegIdsByType:Map<string,Set<string>>}}
+ *   premiseLegIds=带前提的腿 id；legTypeById=腿 id→类型 id；confirmLegIdsByType=类型 id→它的确认腿 id 集
+ */
+function resolvePremiseLegIds(buyLegs, activeById, premiseByType) {
+    const disabled = (leg) => !!(leg && leg.pointType && activeById
+        && Object.prototype.hasOwnProperty.call(activeById, leg.pointType) && activeById[leg.pointType] === false);
+    const premiseLegIds = new Set();
+    const legTypeById = new Map();
+    const confirmLegIdsByType = new Map();
+    for (const typeId of Object.keys(premiseByType)) confirmLegIdsByType.set(typeId, new Set());
+    (buyLegs || []).filter((leg) => !disabled(leg)).forEach((leg, idx) => {
+        const id = `buy_${idx}_${leg.priority || 0}`;
+        const premise = leg.pointType ? premiseByType[leg.pointType] : null;
+        if (premise) {
+            premiseLegIds.add(id);
+            legTypeById.set(id, leg.pointType);
+        }
+        for (const [typeId, p] of Object.entries(premiseByType)) {
+            if (leg.pointType === p.confirmTypeId) confirmLegIdsByType.get(typeId).add(id);
+        }
+    });
+    return { premiseLegIds, legTypeById, confirmLegIdsByType };
+}
+
+/**
+ * 前提腿让位判定（纯函数）：该腿是否带前提 ∧ 它的确认腿已对这一票发过信号（被门拒也算——「触发是触发、过滤是过滤」，
+ * 确认腿拒过的票不从早买侧门再进；成交过的票已持仓走不到买评估）。
+ * @param {string} legId 本次触发的腿 id
+ * @param {string} tokenAddress
+ * @param {{premiseLegIds:Set, legTypeById:Map, confirmLegIdsByType:Map}} legIds resolvePremiseLegIds 产物
+ * @param {Object} premiseByType 类型 id→{confirmTypeId,…}
+ * @param {(legId:string)=>number} triggerCountOf 该票某腿的已发射信号数
+ * @returns {string|null} 让位时的确认腿 id（不让位=null）
+ */
+function premiseLegYields(legId, tokenAddress, legIds, premiseByType, triggerCountOf) {
+    const typeId = legIds.legTypeById.get(legId);
+    if (!typeId) return null;
+    // confirmLegIdsByType 以「带前提的类型」为键（= 它的确认腿 id 集）
+    const confirmLegs = legIds.confirmLegIdsByType.get(typeId);
+    if (!confirmLegs) return null;
+    for (const id of confirmLegs) {
+        if (triggerCountOf(id) > 0) return id;
+    }
+    return null;
+}
+
 /** 时限已过：严格大于——时限当刻先判确认（= 时限的 tick 仍可确认；tick 时间戳整秒时 = 「时限之后第一笔 tick 离场」） */
 function premiseOverdue(premise, nowMs) {
     return !!premise && !premise.confirmed
@@ -132,6 +185,8 @@ module.exports = {
     assertRegistryPremisesValid,
     resolvePremiseByType,
     resolveEnginePremise,
+    resolvePremiseLegIds,
+    premiseLegYields,
     premiseOverdue,
     createPremiseEvaluator,
 };

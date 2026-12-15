@@ -931,6 +931,27 @@ class TokenPool {
     }
 
     /**
+     * 撤回「前提未确认离场」这一轮的已完成交易对（T319 续二 续，2026-12-15）——买入前提没成立 = 这一轮不算数，该票对
+     * 首买腿（buyPhase 'first'：仅 completedPairs 为空可见）须重新可见。前提腿是首买腿 → 前提离场只可能是该票**唯一的**
+     * 一个回合，所以只认这一种形状：恰好一个回合 ∧ 其卖出时刻 ≤ sellTimeMs ∧ 距 sellTimeMs 不超过 5 分钟（回测 = 同一虚拟
+     * 时刻；实时卖出成交时刻早于引擎成交后调入的时刻）。形状不符（不止一个回合 / 是更早的旧回合 / 已被撤过）→ 不动，返回 false。
+     * @param {string} tokenAddress
+     * @param {string} chain
+     * @param {number} sellTimeMs 引擎此刻的时钟（回测=虚拟时刻、实时=墙钟）
+     * @returns {boolean} 是否撤回
+     */
+    removeLastCompletedPair(tokenAddress, chain, sellTimeMs) {
+        const token = this.getToken(tokenAddress, chain);
+        const pairs = token && Array.isArray(token.completedPairs) ? token.completedPairs : null;
+        if (!pairs || pairs.length !== 1) return false;
+        const last = pairs[0];
+        if (!last || typeof sellTimeMs !== 'number' || !Number.isFinite(sellTimeMs)
+            || !(last.sellTime <= sellTimeMs && sellTimeMs - last.sellTime <= 300000)) return false;
+        pairs.pop();
+        return true;
+    }
+
+    /**
      * 记录已完成的交易对
      * @param {string} tokenAddress - Token address
      * @param {string} chain - Chain

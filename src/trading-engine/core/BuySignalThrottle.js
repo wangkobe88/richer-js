@@ -82,11 +82,38 @@ class BuySignalThrottle {
       this.tickDropped++;
       return { ok: false, reason: `买信号冷却中（距上次发射仅 ${Math.max(0, Math.round(tickCount - st.lastFireTicks))} ticks < ${this._cooldownTicks}）` };
     }
+    // T319 续二：记下本次发射**之前**的冷却锚（供 unanchor 撤回本次发射的锚——只有最新一次发射可撤）
+    st.prevFireAt = st.lastFireAt;
+    st.prevFireTicks = st.lastFireTicks;
     st.lastFireAt = now;
     if (Number.isFinite(tickCount)) st.lastFireTicks = tickCount;
     st.fireCount += 1;
     this._states.set(token, st);
     return { ok: true, fireCount: st.fireCount };
+  }
+
+  /**
+   * 撤回**最近一次**发射的冷却锚（T319 续二，2026-12-15）：冷却锚回到该次发射之前的值（此前没有锚 = 回到
+   * 「从未发射」）。用于前提腿（早买腿）的发射——早买信号（随后被门拒 / 成交后前提离场）不该让同一票的确认腿
+   * 在冷却窗内发不出信号：确认腿的买点就是基线买点。金狗 190 首轮对拍实证：早买被门拒 → 普通做市腿在原买点
+   * 被冷却吞掉 → 等冷却结束再评估时又被别的门臂拒 → 两张基线大赢家（+0.60 / +0.22 B）没买到。
+   * 次数帽（fireCount）**不回退**——早买仍占一次发射名额；帽拦截 / 冷却拦截的发射本来就没有锚。
+   * 只认「刚发射的那一次」：emissionMs 须不早于当前冷却锚、且距锚不超过 2s（引擎在发射后立即调用；
+   * 回测传同一虚拟时刻、实时两次 Date.now() 相差毫秒级）——别的腿的发射、更早的发射都撤不到。
+   * @param {string} token
+   * @param {number} emissionMs 调用方此刻的发射时钟（回测=虚拟时刻、实时=墙钟）
+   * @returns {boolean} 是否撤回（该票无发射记录 / 最新一次发射的锚已被撤过 / 时刻对不上当前锚 → false）
+   */
+  unanchor(token, emissionMs) {
+    const st = this._states.get(token);
+    if (!st || !(st.fireCount > 0) || st.prevFireAt === undefined) return false;
+    if (typeof emissionMs !== 'number' || !Number.isFinite(emissionMs)
+      || st.lastFireAt > emissionMs || emissionMs - st.lastFireAt > 2000) return false;
+    st.lastFireAt = st.prevFireAt;
+    st.lastFireTicks = st.prevFireTicks;
+    delete st.prevFireAt;
+    delete st.prevFireTicks;
+    return true;
   }
 
   /** 进程内清空（引擎 stop——main.js 同进程接续实验不继承计数） */
