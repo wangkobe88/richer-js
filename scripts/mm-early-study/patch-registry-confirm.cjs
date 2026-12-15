@@ -2,7 +2,7 @@
 /**
  * T319 续二 A/B 注册表补丁（幂等；只在 182 隔离工作树内使用，**不提交 main**）：
  *   ① src/market-analysis/point-type-router.js：在 market_maker_regular_pit 条目之后插入「做市币-早买待确认」
- *      类型（active:true、带 premise），POINT_TYPE_VERSION 改成带 -AB 后缀的版本串（PT168 → PT168-AB2）；
+ *      类型（active:true、带 premise），POINT_TYPE_VERSION 改成带 -AB 后缀的版本串（<main 版本> → <main 版本>-AB2，臂定义给）；
  *   ② src/market-analysis/market-maker-types.js：做市类型清单末尾追加本类型（卖侧做市专属逻辑一并生效）。
  * 补丁后回读断言（子进程干净加载）：版本串 / 类型在册且激活 / 判据·policy·premise 逐字 = ab-definition-confirm /
  * 排位紧随普通做市币 / 原有激活表不变 / 启动防线放行 / 做市类型清单 = 主库清单 + 本类型。

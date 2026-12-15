@@ -1,11 +1,12 @@
 #!/bin/bash
 # T319 续二 A/B 串行回测跑批器（182 隔离工作树 /home/ubuntu/richer-js-earlymm；注册表 + 做市类型清单带**未提交**的 A/B 补丁）。
+# 轮次：v2 标签 = 第一轮（原始集成）；v3 标签起 = 第二轮（62fbe935 起：早买腿不占冷却 / 让位 / 前提离场撤回合）。
 #   用法：setsid nohup bash scripts/mm-early-study/run-ab-confirm.sh <期望 HEAD 短 sha> <标签> <超时秒> base:<id> arm:<id> … \
 #         > logs/mm-early-study/run-ab-confirm-<标签>.out 2>&1 &
 #   每个实验带角色前缀：base = 同代码同树基线（主包 v122 钉包 + 实验级停用早买类型）；arm = 实验臂（对拍包 + 注册表缺省激活）
 # 闸门（红线 15 的补丁工作树版：跑在什么代码上必须可指认）：
 #   ① HEAD == 期望 sha ∧ 已跟踪改动**恰为**两处（point-type-router.js + market-maker-types.js = 本臂补丁，别无其它）
-#   ② 补丁回读断言（patch-registry-confirm.cjs --check：版本串 PT168-AB2、类型在册且带 premise、判据/policy 逐字、做市清单）
+#   ② 补丁回读断言（patch-registry-confirm.cjs --check：版本串 <main 版本>-AB2（臂定义给）、类型在册且带 premise、判据/policy 逐字、做市清单）
 #   ③ 树内机制在位：entry-premise 模块可加载、两引擎买成交点/持仓路径接线在源码里（引擎机制是已提交代码——跑在旧代码上
 #      = 「待确认」永不被锁存 = 假「零效应」）；FP / SPT 版本；普通做市币激活、强势做市币不激活
 #   ④ 等别的回测跑完再开（回测同一时间只跑一个；虚拟/实盘不拦）——占用= DB 状态 ∪ 进程级（主树以外的引擎进程），连续两次判空才放行
@@ -28,7 +29,7 @@ note() { echo "[$(date -u +%FT%TZ)] $*" | tee -a "$SUM"; }
 fail() { note "FAIL $*"; echo "SERIAL_DONE $TAG rc=1" >> "$SUM"; exit 1; }
 AB_PACK='t319x2-mm-early-confirm-ab'
 BASE_PACK='t316bt-main-v122-pt163'
-PT_AB='PT168-AB2'
+PT_AB=$(node -e "console.log(require('./scripts/mm-early-study/ab-definition-confirm.cjs').POINT_TYPE_VERSION_AB)")   # 跟随臂定义（不写死版本号）
 
 note "━━ 闸门① HEAD 与已跟踪改动"
 [ "$(git rev-parse --short HEAD)" = "$EXPECT_HEAD" ] || fail "HEAD $(git rev-parse --short HEAD) ≠ 期望 $EXPECT_HEAD"
