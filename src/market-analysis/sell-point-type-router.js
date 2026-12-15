@@ -15,8 +15,14 @@
  * SPT2＝按**市值区间**五档（2026-11-29 用户裁定「由基于『自己盈利多少』改为不同的市值区间……
  * 因子表达式使用 BNB 市值，但是备注中补充一下美元市值」）：
  *
+ *   SPT6（2026-12-15 用户看实盘 b2f2c713 票 0x0e13…7777 后的建议「这个票……如果市值过了 40 BNB，
+ *   我的建议是不因为 famous 等阻挡卖出，因为价格已经足够高了」）：最前加「极高市值 >= 40 BNB」一档
+ *   （market_maker_loss 之后、ultra_cap 之前）——famous / 聪明钱 / 机器三个在场门不激活（skip），
+ *   强下跌趋势线沿用超高档 30s·30%（只放开在场门，其余门照旧）。
+ *
  *   档位     判据（FA marketCap，BNB）   ≈美元（745 USD/BNB，只作备注）   门控
- *   超高     >= 27                       >= $20.1K   基本确认金狗         famous+聪明钱+机器在场门拦 + 强下跌趋势（30s·30%）
+ *   极高     >= 40                       >= $29.8K   价格已经足够高        不被在场门拦（三在场门 skip）+ 强下跌趋势（30s·30%）
+ *   超高     >= 27                       $20.1K~$29.8K 基本确认金狗       famous+聪明钱+机器在场门拦 + 强下跌趋势（30s·30%）
  *   高       >= 13.4                     $10K~$20K   已经大涨             同上 + 强下跌趋势（30s·20%）
  *   中等     >= 8.1                      $6K~$10K    小涨幅               只被 famous 在场拦 + 强下跌趋势（15s·15%，短线涨/主动买占优时过滤）
  *   低       >= 6                        $4.5K~$6K   尚未脱离地面         不被在场门拦；下跌止损不过滤（含短腿快跌 F）
@@ -82,10 +88,11 @@
 const { ConditionEvaluator } = require('../strategies/ConditionEvaluator');
 const { marketMakerBuyTypeCondition } = require('./market-maker-types');
 
-const SELL_POINT_TYPE_VERSION = 'SPT5'; // SPT5=「做市币止损」档认三个做市买入类型（T319 续二 2026-12-15 落地：+ 做市币-早买待确认 mm_early_confirm——确认后就是做市币仓位；清单单一真相源 market-maker-types.js；对存量输入逐位等价于 SPT4）；SPT4=「做市币止损」档认两个做市买入类型（T313 2026-12-10 做市识别两版并存：boughtByPointType ∈ {强势做市币 market_maker_rhythm_pit, 普通做市币 market_maker_regular_pit}——清单单一真相源 market-maker-types.js；对存量输入〔买入类型不是新类型〕逐位等价于 SPT3）；SPT3=加「做市币止损」首档（boughtByPointType==market_maker_rhythm_pit ∧ profitPercent<=-25 → 大户在场门不拦，2026-12-04 用户「给做市币单独卖出 point Type」+「只把输家划分进来」+「亏损比例 ≤-25 + 确认窗」）；浅亏/洗盘 <25% 走市值档照常护盘；SPT2=市值五档（2026-11-29 用户裁定）；SPT1=浮盈/发行价四类（T260 初版）
+const SELL_POINT_TYPE_VERSION = 'SPT6'; // SPT6=新增「极高市值（价格已经足够高）」最前市值档（marketCap >= 40：famous/聪明钱/机器三个在场门不激活，强下跌线沿用超高档 30s·30%；2026-12-15 用户裁定「如果市值过了 40 BNB，不因为 famous 等阻挡卖出，因为价格已经足够高了」）；SPT5=「做市币止损」档认三个做市买入类型（T319 续二 2026-12-15 落地：+ 做市币-早买待确认 mm_early_confirm——确认后就是做市币仓位；清单单一真相源 market-maker-types.js；对存量输入逐位等价于 SPT4）；SPT4=「做市币止损」档认两个做市买入类型（T313 2026-12-10 做市识别两版并存：boughtByPointType ∈ {强势做市币 market_maker_rhythm_pit, 普通做市币 market_maker_regular_pit}——清单单一真相源 market-maker-types.js；对存量输入〔买入类型不是新类型〕逐位等价于 SPT3）；SPT3=加「做市币止损」首档（boughtByPointType==market_maker_rhythm_pit ∧ profitPercent<=-25 → 大户在场门不拦，2026-12-04 用户「给做市币单独卖出 point Type」+「只把输家划分进来」+「亏损比例 ≤-25 + 确认窗」）；浅亏/洗盘 <25% 走市值档照常护盘；SPT2=市值五档（2026-11-29 用户裁定）；SPT1=浮盈/发行价四类（T260 初版）
 
-/** 五档市值线（BNB 市值 = FA `marketCap` = 现价 BNB × totalSupply，T84 量纲；改线须同步台账 T261） */
+/** 市值线（BNB 市值 = FA `marketCap` = 现价 BNB × totalSupply，T84 量纲；改线须同步台账 T261） */
 const SELL_CAP_LINES = Object.freeze({
+    megaCapBnb: 40,    // 极高：2026-12-15 用户裁定「如果市值过了 40 BNB，不因为 famous 等阻挡卖出，因为价格已经足够高了」
     ultraCapBnb: 27,   // 超高：到线的票 84% 最终 ≥ 6× 发行
     highCapBnb: 13.4,  // 高：到线的票 64% 最终 ≥ 3× 发行
     midCapBnb: 8.1,    // 中等：入场市值 p75（8.16）附近；现行卖腿 P11 族市值线
@@ -133,7 +140,7 @@ const SELL_POLICY_VALUE_DOMAIN = {
 
 /** 第六门「强下跌趋势」各类型强度线（T265 续起；T265 续二 2026-11-30 用户反馈后中等市值补线——待用户按回测数据逐档调整）：
  *  下跌止损腿的卖信号须 腿龄 ≥ minLegSec ∧ 腿内跌幅 ≥ minDepthPct 才放行。
- *    超高 / 高：比腿更严（30s·30% / 30s·20%——赢家正常回撤不当趋势结束）
+ *    极高 / 超高 / 高：比腿更严（30s·30% / 30s·30% / 30s·20%——赢家正常回撤不当趋势结束；极高市值档 SPT6 只放开在场门，强下跌线沿用超高档）
  *    中等：=A 腿线 15s·15% + blockIfUptrend（「卖出的时候不能是买入/或者短线上涨趋势」——短线涨 / 主动买占优时过滤）
  *    低 / 地板：**不设**（类型 policy 不带 strongDowntrend=门不激活——三条下跌止损腿都放行，要的是快）
  *  T270（2026-11-30 用户看实验 4fba02a1 票 0xb96de1cf…7777：「下跌止损……在 debounce 的时候，价格已经开始回升了。
@@ -143,6 +150,7 @@ const SELL_POLICY_VALUE_DOMAIN = {
  *  "blockIfBuyTick":true}}, …}`（对象维度整体覆盖，设了强度线的三档须整条重写）。**注册表缺省不变**（未列=关）。
  *  同案的另一半在触发层：零证据到上限的强制 fire 按陈旧快照卖——由策略包确认窗上限（maxWaitMs）承担，不在本注册表。 */
 const STRONG_DOWNTREND_LINES = Object.freeze({
+    mega_cap: Object.freeze({ minLegSec: 30, minDepthPct: 30 }),
     ultra_cap: Object.freeze({ minLegSec: 30, minDepthPct: 30 }),
     high_cap: Object.freeze({ minLegSec: 30, minDepthPct: 20 }),
     mid_cap: Object.freeze({ minLegSec: 15, minDepthPct: 15, blockIfUptrend: true }),
@@ -168,7 +176,7 @@ const STALL_QUIET_HOLD_DEFAULTS = Object.freeze({ lowActBnb30s: 0.49, maxDrawdow
  *  （硬止损 −30 仍是兜底） */
 const ACTIVITY_HOLD_DEFAULTS = Object.freeze({ minActBnb30s: 0.49, maxLossPct: 10 });
 
-/** 「不被大户在场门拦」policy（低 / 地板两档共用语义；各自独立字面量防共享引用） */
+/** 「不被大户在场门拦」policy（低 / 地板 / 极高（SPT6）共用语义；各自独立字面量防共享引用） */
 const NO_PRESENCE_HOLD = () => ({ famousHold: 'skip', smartHold: 'skip', machineHold: 'skip' });
 
 /**
@@ -186,11 +194,22 @@ const SELL_POINT_TYPES = [
         policy: { ...NO_PRESENCE_HOLD() },
     },
     {
+        id: 'mega_cap',
+        active: true,
+        label: '极高市值（价格已经足够高）',
+        condition: () => `marketCap >= ${SELL_CAP_LINES.megaCapBnb}`,
+        note: `≥ ${SELL_CAP_LINES.megaCapBnb} BNB ≈ ${sellCapUsdNote(SELL_CAP_LINES.megaCapBnb)}`,
+        // SPT6（2026-12-15 用户裁定「如果市值过了 40 BNB，不因为 famous 等阻挡卖出，因为价格已经足够高了」）：
+        // 市值足够高 = 浮盈已经够厚，不再等大户先走——famous / 聪明钱 / 机器三个在场门不激活（skip）；
+        // 强下跌趋势线沿用超高档 30s·30%（其余门照旧：未列 = 激活）
+        policy: { ...NO_PRESENCE_HOLD(), strongDowntrend: STRONG_DOWNTREND_LINES.mega_cap },
+    },
+    {
         id: 'ultra_cap',
         active: true,
         label: '超高市值（基本确认金狗）',
         condition: () => `marketCap >= ${SELL_CAP_LINES.ultraCapBnb}`,
-        note: `≥ ${SELL_CAP_LINES.ultraCapBnb} BNB ≈ ${sellCapUsdNote(SELL_CAP_LINES.ultraCapBnb)}`,
+        note: `${SELL_CAP_LINES.ultraCapBnb} ~ ${SELL_CAP_LINES.megaCapBnb} BNB ≈ ${sellCapUsdNote(SELL_CAP_LINES.ultraCapBnb)} ~ ${sellCapUsdNote(SELL_CAP_LINES.megaCapBnb)}`,
         // 全门激活（未列出的维度 = 该门激活）+ 强下跌趋势门（下跌止损信号须 ≥30s ∧ ≥30%）
         policy: { strongDowntrend: STRONG_DOWNTREND_LINES.ultra_cap },
     },

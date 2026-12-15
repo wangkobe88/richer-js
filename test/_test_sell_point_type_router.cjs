@@ -41,8 +41,8 @@ console.log('A. 注册表形状');
 {
     const types = R.SELL_POINT_TYPES;
     const byId = T();
-    ok(R.SELL_POINT_TYPE_VERSION === 'SPT5', 'A1 版本常量 SPT5（SPT5=做市币止损档认三个做市买入类型：+ T319 续二 早买待确认 mm_early_confirm；SPT4=T313 两类型）');
-    ok(types.map((t) => t.id).join(',') === 'market_maker_loss,ultra_cap,high_cap,mid_cap,low_cap,normal', 'A2 阶梯顺序（首匹配：做市币→超高→高→中等→低→地板兜底；SPT3 做市币档前置）');
+    ok(R.SELL_POINT_TYPE_VERSION === 'SPT6', 'A1 版本常量 SPT6（SPT6=极高市值档 marketCap>=40 三在场门 skip，2026-12-15 用户裁定；SPT5=做市币止损档认三个做市买入类型）');
+    ok(types.map((t) => t.id).join(',') === 'market_maker_loss,mega_cap,ultra_cap,high_cap,mid_cap,low_cap,normal', 'A2 阶梯顺序（首匹配：做市币→极高≥40→超高≥27→高→中等→低→地板兜底；SPT3 做市币档前置；SPT6 极高档排超高档前）');
     ok(types[types.length - 1].id === 'normal' && types[types.length - 1].condition === null, 'A3 normal 兜底末位且无判据');
     ok(types.every((t) => t.active === true), 'A4 全类型 active 布尔且初版全激活');
     // T265 续（SG2）：超高 / 高市值 policy 只多一个对象维度 strongDowntrend（第六门「强下跌趋势」的强度线）——
@@ -51,14 +51,22 @@ console.log('A. 注册表形状');
         && byId.ultra_cap.policy.strongDowntrend === R.STRONG_DOWNTREND_LINES.ultra_cap
         && byId.high_cap.policy.strongDowntrend === R.STRONG_DOWNTREND_LINES.high_cap,
         'A5 超高 / 高市值 = 在场门全激活（famous+聪明钱+机器在场门都拦，无 skip）+ 强下跌趋势线');
+    // SPT6（2026-12-15 用户裁定「如果市值过了 40 BNB，不因为 famous 等阻挡卖出，因为价格已经足够高了」）
+    ok(byId.mega_cap.condition() === 'marketCap >= 40' && byId.mega_cap.label === '极高市值（价格已经足够高）'
+        && PRESENCE.every((k) => byId.mega_cap.policy[k] === 'skip')
+        && byId.mega_cap.policy.strongDowntrend === R.STRONG_DOWNTREND_LINES.mega_cap
+        && R.STRONG_DOWNTREND_LINES.mega_cap.minLegSec === 30 && R.STRONG_DOWNTREND_LINES.mega_cap.minDepthPct === 30
+        && !('recoveryHold' in byId.mega_cap.policy),
+        'A5c ★SPT6 极高市值（≥40 BNB）：三个在场门不激活（skip）+ 强下跌趋势线沿用超高档 30s·30%；低位回涨门照旧（未列=激活）');
     ok(R.STRONG_DOWNTREND_LINES.ultra_cap.minLegSec === 30 && R.STRONG_DOWNTREND_LINES.ultra_cap.minDepthPct === 30
         && R.STRONG_DOWNTREND_LINES.high_cap.minLegSec === 30 && R.STRONG_DOWNTREND_LINES.high_cap.minDepthPct === 20
         && R.STRONG_DOWNTREND_LINES.mid_cap.minLegSec === 15 && R.STRONG_DOWNTREND_LINES.mid_cap.minDepthPct === 15
         && R.STRONG_DOWNTREND_LINES.mid_cap.blockIfUptrend === true
         && !('blockIfUptrend' in R.STRONG_DOWNTREND_LINES.ultra_cap) && !('blockIfUptrend' in R.STRONG_DOWNTREND_LINES.high_cap)
+        && !('blockIfUptrend' in R.STRONG_DOWNTREND_LINES.mega_cap)
         && ['low_cap', 'normal'].every((id) => !('strongDowntrend' in byId[id].policy))
         && !('low_cap' in R.STRONG_DOWNTREND_LINES) && !('normal' in R.STRONG_DOWNTREND_LINES),
-        'A5b 强下跌趋势线：超高市值 30s·30%、高市值 30s·20%（T265 续，待调初值）；中等市值 15s·15% + blockIfUptrend（T265 续二）；低 / 地板不设=门不激活（要的是快）');
+        'A5b 强下跌趋势线：极高 / 超高市值 30s·30%、高市值 30s·20%（T265 续，待调初值）；中等市值 15s·15% + blockIfUptrend（T265 续二）；低 / 地板不设=门不激活（要的是快）');
     const skip = (p, keys) => Object.keys(p).sort().join(',') === keys.slice().sort().join(',')
         && Object.values(p).every((v) => v === 'skip');
     ok(Object.keys(byId.mid_cap.policy).sort().join(',') === 'machineHold,smartHold,strongDowntrend'
@@ -76,14 +84,16 @@ console.log('A. 注册表形状');
     ok(Object.keys(R.SELL_POLICY_VALUE_DOMAIN).sort().join(',') === 'famousHold,machineHold,recoveryHold,smartHold,spikeExempt,stallQuietHold'
         && Object.values(R.SELL_POLICY_VALUE_DOMAIN).every((v) => v.length === 1 && v[0] === 'skip'),
         'A10 policy 开关维度白名单=四门 + 第七门 stallQuietHold + T269 spikeExempt、仅 skip（对象维度 strongDowntrend / stallQuietHold / activityHold 参数由 validatePolicyDims 单独校验）');
-    ok(R.SELL_CAP_LINES.ultraCapBnb === 27 && R.SELL_CAP_LINES.highCapBnb === 13.4
+    ok(R.SELL_CAP_LINES.megaCapBnb === 40
+        && R.SELL_CAP_LINES.ultraCapBnb === 27 && R.SELL_CAP_LINES.highCapBnb === 13.4
         && R.SELL_CAP_LINES.midCapBnb === 8.1 && R.SELL_CAP_LINES.lowCapBnb === 6,
-        'A11 五档市值线（BNB）= 27 / 13.4 / 8.1 / 6（2026-11-29 用户裁定）');
+        'A11 市值线（BNB）= 40（SPT6 极高，2026-12-15 用户裁定）/ 27 / 13.4 / 8.1 / 6（2026-11-29 用户裁定）');
     ok(R.SELL_CAP_USD_PER_BNB === 745, 'A12 美元备注换算率 745（T84 换算率；只作备注）');
-    ok(R.sellCapUsdNote(27) === '$20.1K' && R.sellCapUsdNote(13.4) === '$10K'
+    ok(R.sellCapUsdNote(40) === '$29.8K' && R.sellCapUsdNote(27) === '$20.1K' && R.sellCapUsdNote(13.4) === '$10K'
         && R.sellCapUsdNote(8.1) === '$6K' && R.sellCapUsdNote(6) === '$4.5K',
-        'A13 美元备注：27→$20.1K · 13.4→$10K · 8.1→$6K · 6→$4.5K');
-    ok(R.sellPointTypeConditionText(byId.ultra_cap) === 'marketCap >= 27'
+        'A13 美元备注：40→$29.8K · 27→$20.1K · 13.4→$10K · 8.1→$6K · 6→$4.5K');
+    ok(R.sellPointTypeConditionText(byId.mega_cap) === 'marketCap >= 40'
+        && R.sellPointTypeConditionText(byId.ultra_cap) === 'marketCap >= 27'
         && R.sellPointTypeConditionText(byId.high_cap) === 'marketCap >= 13.4'
         && R.sellPointTypeConditionText(byId.mid_cap) === 'marketCap >= 8.1'
         && R.sellPointTypeConditionText(byId.low_cap) === 'marketCap >= 6'
@@ -91,20 +101,22 @@ console.log('A. 注册表形状');
         && R.sellPointTypeConditionText(byId.market_maker_loss) === "(boughtByPointType == 'market_maker_rhythm_pit' OR boughtByPointType == 'market_maker_regular_pit' OR boughtByPointType == 'mm_early_confirm') AND profitPercent <= -25",
         'A14 判据文本=FA marketCap（BNB 市值）——用户裁定「因子表达式使用 BNB 市值」；做市币止损档=买入点位类型 ∈ 三个做市类型（SPT5，T319 续二 落地）∧ 亏损≥25%');
     ok(types.every((t) => typeof t.note === 'string')
-        && ['ultra_cap', 'high_cap', 'mid_cap', 'low_cap', 'normal'].every((id) => byId[id].note.includes('BNB') && byId[id].note.includes('≈ $')),
+        && ['mega_cap', 'ultra_cap', 'high_cap', 'mid_cap', 'low_cap', 'normal'].every((id) => byId[id].note.includes('BNB') && byId[id].note.includes('≈ $')),
         'A15 每档带美元备注（含 BNB 与 ≈ $ 两段）——用户裁定「备注中补充一下美元市值」；SPT3 做市币档无市值备注（判据=买入点位类型）');
     const labels = types.map((t) => t.label).join('|');
-    ok(['超高市值', '高市值', '中等市值', '低市值', '地板市值'].every((w) => labels.includes(w)),
+    ok(['极高市值', '超高市值', '高市值', '中等市值', '低市值', '地板市值'].every((w) => labels.includes(w)),
         `A16 名称用用户口径：${labels}`);
     // 分档门控总表（policy → 门激活集），与用户裁定的矩阵逐格对锁
     const act = (id) => SGL.resolveSellGateActivation(byId[id].policy);
     const on = (a, k) => a[k] === 'active';
     ok(['ultra_cap', 'high_cap'].every((id) => PRESENCE.every((k) => on(act(id), k))),
         'A17 超高 / 高：famous · 聪明钱 · 机器 三门全激活');
+    ok(PRESENCE.every((k) => !on(act('mega_cap'), k)),
+        'A17b ★SPT6 极高市值（≥40 BNB）：famous · 聪明钱 · 机器 三门全不激活（价格已足够高，不因在场门阻挡卖出）');
     ok(on(act('mid_cap'), 'famousHold') && !on(act('mid_cap'), 'smartHold') && !on(act('mid_cap'), 'machineHold'),
         'A18 中等：只激活 famous');
-    ok(['low_cap', 'normal'].every((id) => PRESENCE.every((k) => !on(act(id), k))),
-        'A19 低 / 地板：在场门全不激活');
+    ok(['low_cap', 'normal', 'mega_cap'].every((id) => PRESENCE.every((k) => !on(act(id), k))),
+        'A19 低 / 地板 / 极高（SPT6）：在场门全不激活');
     ok(PRESENCE.every((k) => !on(act('market_maker_loss'), k)),
         'A19b SPT3 做市币：在场门（famous/聪明钱/机器）全不激活——破位/止损卖出不因大户在场被拦');
     ok(types.every((t) => on(act(t.id), 'recoveryHold')),
@@ -136,24 +148,26 @@ console.log('A. 注册表形状');
 // ── B. 分类真值表 ────────────────────────────────────────────────────────────
 console.log('B. 分类真值表');
 {
-    const expectedOf = (cap) => (isNum(cap) && cap >= 27) ? 'ultra_cap'
+    const expectedOf = (cap) => (isNum(cap) && cap >= 40) ? 'mega_cap'
+        : (isNum(cap) && cap >= 27) ? 'ultra_cap'
         : (isNum(cap) && cap >= 13.4) ? 'high_cap'
             : (isNum(cap) && cap >= 8.1) ? 'mid_cap'
                 : (isNum(cap) && cap >= 6) ? 'low_cap' : 'normal';
-    const caps = [undefined, null, NaN, 0, -1, 5.99, 6, 6.01, 7.5, 8.099, 8.1, 8.11, 10, 13.39, 13.4, 13.41, 20, 26.99, 27, 27.01, 100];
+    const caps = [undefined, null, NaN, 0, -1, 5.99, 6, 6.01, 7.5, 8.099, 8.1, 8.11, 10, 13.39, 13.4, 13.41, 20, 26.99, 27, 27.01, 39.99, 40, 40.01, 55, 100];
     let allOk = true; let frames = 0; let bad = null;
     for (const cap of caps) {
         const f = {}; if (cap !== undefined) f.marketCap = cap;
         frames++;
         const c = R.classifySellPointType(f);
-        if (c.type !== expectedOf(cap) || c.version !== 'SPT5' || c.label !== T()[c.type].label
+        if (c.type !== expectedOf(cap) || c.version !== 'SPT6' || c.label !== T()[c.type].label
             || c.policy !== T()[c.type].policy || c.note !== T()[c.type].note) { allOk = false; bad = cap; break; }
     }
     ok(allOk, `B1 分类真值表 ${frames} 帧（含 null / NaN / 0 / 负数与四条线的两侧）${bad !== null ? '：cap=' + bad : ''}`);
     const at = (cap) => R.classifySellPointType({ marketCap: cap }).type;
     ok(at(5.99) === 'normal' && at(6) === 'low_cap' && at(8.099) === 'low_cap' && at(8.1) === 'mid_cap'
-        && at(13.39) === 'mid_cap' && at(13.4) === 'high_cap' && at(26.99) === 'high_cap' && at(27) === 'ultra_cap',
-        'B2 四条线边界：线值归上一档（>=）');
+        && at(13.39) === 'mid_cap' && at(13.4) === 'high_cap' && at(26.99) === 'high_cap' && at(27) === 'ultra_cap'
+        && at(39.99) === 'ultra_cap' && at(40) === 'mega_cap' && at(40.01) === 'mega_cap',
+        'B2 五条线边界：线值归上一档（>=）——40 恰线归极高档（SPT6）');
     ok(at(0) === 'normal' && R.classifySellPointType({}).type === 'normal'
         && R.classifySellPointType(null).type === 'normal' && R.classifySellPointType(undefined).type === 'normal'
         && R.classifySellPointType({ marketCap: 'abc' }).type === 'normal',
@@ -233,7 +247,9 @@ console.log('C. 实验级激活覆盖');
         'C12 停用 mid_cap：市值 10 回落低市值档（famous 门也不再拦）——停用类型=门控杠杆');
     // 停用超高档：≥27 回落高档（门控相同，只变分类）
     const eff2 = R.effectiveSellPointTypeActive({ ultra_cap: false });
-    ok(R.classifySellPointType({ marketCap: 40 }, { activeById: eff2 }).type === 'high_cap', 'C13 停用 ultra_cap：回落 high_cap（门控相同）');
+    ok(R.classifySellPointType({ marketCap: 30 }, { activeById: eff2 }).type === 'high_cap', 'C13 停用 ultra_cap：回落 high_cap（门控相同）');
+    ok(R.classifySellPointType({ marketCap: 40 }, { activeById: R.effectiveSellPointTypeActive({ mega_cap: false }) }).type === 'ultra_cap',
+        'C13b 停用 mega_cap：市值 40 回落 ultra_cap（在场门恢复拦截）——新档可停用=门控杠杆');
     // ── T265 续二：实验级类型 policy 覆盖（config.sellPointTypes.policy）——对拍只差实验 config ──
     ok(R.resolveSellPointTypePolicyOverride(undefined) === null && R.resolveSellPointTypePolicyOverride(null) === null, 'C14 无 policy 覆盖 → null');
     throws(() => R.resolveSellPointTypePolicyOverride([]), /须为对象/, 'C15 policy 非对象 → throw');

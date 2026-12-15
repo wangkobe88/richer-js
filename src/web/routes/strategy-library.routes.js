@@ -82,14 +82,14 @@ router.get('/point-types', async (req, res) => {
 
 /**
  * GET /api/strategy-library/sell-point-types
- * 卖出点位类型注册表（代码注册表 sell-point-type-router 单一真相源；SPT2=按市值五档，
+ * 卖出点位类型注册表（代码注册表 sell-point-type-router 单一真相源；SPT2=按市值五档 / SPT6=加极高市值档≥40，
  * 2026-11-29 用户裁定「由基于『自己盈利多少』改为不同的市值区间……因子表达式使用 BNB 市值，
  * 但是备注中补充一下美元市值」）——信号页卖信号⓪类型卡 / 🛡 卖出过滤门卡的数据源
  * （页面硬编码会漂移）：
  *   { version, types: [{id, label, active, policy, note, condition?}], gates, lines, labels }
  * policy=该类型的门激活集（未列出的门=激活）；note=美元备注（判据本身是 BNB 市值）；
  * condition 仅 ?include=condition 时附（判据原文=注册表市值线）；gates=卖出过滤门注册表
- * （门 id → 名称 + policy 维度键）；lines=五档市值线（BNB）；labels=门行豁免/未激活原因码文案。
+ * （门 id → 名称 + policy 维度键）；lines=市值线（BNB：megaCapBnb 40 / ultraCapBnb 27 / highCapBnb 13.4 / midCapBnb 8.1 / lowCapBnb 6）；labels=门行豁免/未激活原因码文案。
  * ⚠ 字面路由须注册在 GET /:id 之前（否则被当作 :id 吞掉）。
  */
 router.get('/sell-point-types', async (req, res) => {

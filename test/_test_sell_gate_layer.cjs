@@ -328,10 +328,27 @@ console.log('C. SPT2 策略真值表（经引擎入口 judgeSellGateLayer，缺�
             && rowOf(rs, 'smart_hold').hit === true && rowOf(rs, 'smart_hold').activated === false,
             `C3 市值 ${cap}（中等）：famous 在场拦 / 聪明钱在场放行 / 机器在场放行`);
     }
-    for (const cap of [13.4, 20, 27, 40]) {
+    for (const cap of [13.4, 20, 27, 39.99]) {
         ok(at(cap, FAME, null).rule === 'famous_hold' && at(cap, SMART, null).rule === 'smart_hold'
             && at(cap, MACHINE, null).rule === 'machine_hold',
             `C4 市值 ${cap}：famous → famous_hold / 聪明钱 → smart_hold / 机器 → machine_hold`);
+    }
+    // ── SPT6（2026-12-15 用户裁定「如果市值过了 40 BNB，不因为 famous 等阻挡卖出，因为价格已经足够高了」）──
+    for (const cap of [40, 40.01, 55, 100]) {
+        ok(at(cap, {}).pointType.type === 'mega_cap'
+            && !at(cap, FAME, null).blocked && at(cap, FAME, null).rule === null && rowOf(at(cap, FAME, null), 'famous_hold').activated === false
+            && !at(cap, SMART, null).blocked && rowOf(at(cap, SMART, null), 'smart_hold').activated === false
+            && !at(cap, MACHINE, null).blocked && rowOf(at(cap, MACHINE, null), 'machine_hold').activated === false
+            && ['famous_hold', 'smart_hold', 'machine_hold'].every((id) => rowOf(at(cap, { ...FAME, ...SMART, ...MACHINE }, null), id).hit === true),
+            `C4b ★SPT6 市值 ${cap}（mega_cap）：famous / 聪明钱 / 机器三个在场门不激活→放行（判据照算 hit 留痕、offBy=policy_skip）；<40 照旧拦（C4）`);
+    }
+    // SPT6 下强下跌趋势门仍激活（只放开在场门）——下跌止损腿帧（leg 引用 fallLegSec）同 30s·30% 线
+    {
+        const rWeakSD = at(50, { marketCap: 50, profitPercent: 30, fallLegSecAfterEntry: 15, fallLegDepthPctAfterEntry: 12 },
+            { id: 'tls', condition: 'fallLegSecAfterEntry >= 15 AND fallLegDepthPctAfterEntry >= 15' });
+        ok(rWeakSD.pointType.type === 'mega_cap' && rWeakSD.blocked && rWeakSD.rule === 'strong_downtrend_hold'
+            && rowOf(rWeakSD, 'strong_downtrend_hold').activated === true,
+            'C4c ★SPT6 mega_cap 强下跌趋势门照旧激活（30s·30% 线，沿用超高档）：弱下跌腿仍被过滤（只放开在场门）');
     }
     ok(at(10, { ...FAME, ...SMART }, null).rule === 'famous_hold', 'C5 中等档 famous 与聪明钱同时在场：链序 famous 先');
     // ── M1~M4 ★T300 D7 machineHold 缺省关在门层的事故现场反证（2026-12-04 用户裁定）──
@@ -368,8 +385,8 @@ console.log('C. SPT2 策略真值表（经引擎入口 judgeSellGateLayer，缺�
     const rHigh = SGL.judgeSellGateLayer(cfgLines, { marketCap: 20, ...FAME }, null);
     ok(!rLow.blocked && rHigh.blocked && rLow.pointType.type === 'low_cap' && rHigh.pointType.type === 'high_cap',
         'C11 famousHold.minProfitPct / almostLaunchPct 不再影响卖出门控（只看市值）');
-    ok(SGL.SELL_GATE_LAYER_VERSION === 'SG7' && SPTR.SELL_POINT_TYPE_VERSION === 'SPT5' // SPT4=T313 做市币止损档认两个做市买入类型
-        && at(20, {}, null).gateLayer.sellPointType.version === 'SPT5',
+    ok(SGL.SELL_GATE_LAYER_VERSION === 'SG7' && SPTR.SELL_POINT_TYPE_VERSION === 'SPT6' // SPT6=极高市值档；SPT4=T313 做市币止损档认两个做市买入类型
+        && at(20, {}, null).gateLayer.sellPointType.version === 'SPT6',
         'C12 版本：门层留痕形状 SG7（通过门 weak_zhuang + 七过滤门），分类版本 SPT2 随 sellGateLayer.sellPointType 落档');
 }
 
@@ -507,7 +524,7 @@ console.log('E. 现场反证');
     const gleafNew = { ...gleaf, boughtByPointType: 'market_maker_regular_pit' };
     const rgNew = at(20, gleafNew, { id: 'p11', condition: 'peakProfitPct >= 80' });
     const rowKey = (r) => [r.id, r.hit, r.activated, r.blocked, r.exempt || null];
-    ok(!rgNew.blocked && rgNew.pointType.type === 'market_maker_loss' && rgNew.pointType.version === 'SPT5'
+    ok(!rgNew.blocked && rgNew.pointType.type === 'market_maker_loss' && rgNew.pointType.version === 'SPT6'
         && rowOf(rgNew, 'famous_hold').activated === false && rowOf(rgNew, 'smart_hold').activated === false
         && rowOf(rgNew, 'machine_hold').activated === false
         && JSON.stringify(rgNew.gateLayer.rows.map(rowKey)) === JSON.stringify(rg.gateLayer.rows.map(rowKey)),
@@ -556,7 +573,7 @@ console.log('E. 现场反证');
     const rn = at(7, FAME, null);
     const g = rn.gateLayer;
     ok(g.v === 'SG7' && g.pass === true && g.primary === null && Array.isArray(g.rows) && g.rows.length === 8
-        && g.sellPointType.type === 'low_cap' && g.sellPointType.version === 'SPT5'
+        && g.sellPointType.type === 'low_cap' && g.sellPointType.version === 'SPT6'
         && rn.pointType.note.includes('BNB') && rn.pointType.snapshot.marketCap === 7
         && rn.pointType.policy === SPTR.SELL_POINT_TYPES.find((t) => t.id === 'low_cap').policy
         && g.activation && g.summary.total === 8 && g.rows.every((r) => typeof r.value === 'string' && typeof r.line === 'string'

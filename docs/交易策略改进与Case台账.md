@@ -8941,3 +8941,19 @@ AND tradedBlkCount >= 3 AND minMaxBlockSpan >= 3
   - **窗3 `w48-3-cand` `9715271e-f06a-4251-9df5-c00f14c99e6f`（12-09 11:20Z~12-11 11:20Z，含 ~12.5h 断流空洞；245s）**：**185 票 / 胜 72（38.9%）/ 净额 +6.0593 B / 收益率 +14.09%**；交易 448 笔全成功。分类型：`high_hold_retail` 106 回合 42% / +3.1843 B（ROI +15.02%）｜`market_maker_regular_pit` 25 回合 36% / +1.8266 B（+36.53%）｜`mm_early_confirm` 35 回合 40% / +0.5621 B｜`steady_trend_climb` 13 回合 31% / +0.3398 B；门臂拦截 peak_dry 27 / long_gap 6。
 - **三窗合计（同代码，窗1 + 窗2 + 窗3）**：**751 票 / 胜 258（34.35%）/ 净额 +7.2951 B / 成本 172.4 B / 收益率 +4.23%**（逐窗：319/31.0%/−1.4422 B/−1.94% → 247/35.2%/+2.6780 B/+4.85% → 185/38.9%/+6.0593 B/+14.09%）；`high_hold_retail` 三窗 440 回合 / 净额 +2.5303 B / 成本 88.0 B / ROI +2.87%；门臂三窗拦截 peak_dry 34+45+27=106 / long_gap 26+21+6=53。
 
+
+---
+
+## T323 卖出点位类型新增「极高市值」档 `mega_cap`（marketCap ≥ 40 BNB → 三个在场门不激活；SPT6；2026-12-15）
+
+*起因*：2026-12-15 用户看实盘 `b2f2c713` 票 `0x0e13ab0ca850f02e188853ea2f451c6e82d37777`（got）信号页：「这个票……如果市值过了 40 BNB，我的建议是不因为 famous 等阻挡卖出，因为价格已经足够高了。」
+
+*现场（实盘 b2f2c713）*：09:43:42 买入 0.004 BNB（普通做市币 P26，市值 ~7.8 BNB）→ 09:44:05~09:48:45 多次卖信号被 weak_zhuang 通过门 / famous_hold / smart_hold 拦（09:46:01 P7 市值 37.6 BNB、浮盈 +117.9% 被 famous_hold 拦；09:44:44 市值 28.9 BNB +67.6% 被 weak_zhuang 拦）→ 09:47:40 峰值 4.12e-8 ≈ 市值 40.05 BNB → 09:48~09:59 下跌止损 P1 被 strong_downtrend_hold（ultra 30s·30% 线）拦 → 10:00:17 断流止损 P1 成交（市值 16.07 BNB）−41% 离场。
+
+*裁定（用户确认两项）*：豁免范围 = 三个在场门（famous_hold / smart_hold / machine_hold，weak_zhuang 通过门与 strong_downtrend 照旧）；落层方式 = 新增卖出点位类型档（不改门层判据）。
+
+*实现（SPT5 → SPT6，main）*：`src/market-analysis/sell-point-type-router.js`：`SELL_CAP_LINES.megaCapBnb = 40`；`STRONG_DOWNTREND_LINES.mega_cap = {minLegSec:30, minDepthPct:30}`（沿用超高档）；`SELL_POINT_TYPES` 在 `market_maker_loss` 后、`ultra_cap` 前插 `mega_cap`（label「极高市值（价格已经足够高）」，condition `marketCap >= 40`，policy `{famousHold:'skip', smartHold:'skip', machineHold:'skip', strongDowntrend: mega_cap 线}`）；`ultra_cap` 档 note 改「27 ~ 40 BNB ≈ $20.1K ~ $29.8K」；版本 bump SPT6。前端短名 `sell_debounce.js` TYPE_SHORT 加 `mega_cap: '极高市值'`（模板 `?v=2`→`?v=3`，四模板）；引擎启动日志文案「按市值五档」→「按市值分档」；`strategy-library.routes.js` 注释同步。
+
+*单测*：`_test_sell_point_type_router`（A1/A2/A5b/A5c/A11/A13/A14/A15/A16/A17b/A19/A19b/A20/B1/B2/C13/C13b，115 通过）、`_test_sell_gate_layer`（C1/C4/C4b/C4c/C12/E2b/E8，200 通过）、`_test_mm_regular_type`（33 通过）、`_test_sell_debounce_leg_config`（283 通过）、`_test_clone_experiment`（116 通过）；`_test_factor_sell_filter` / `_test_sell_block_cooldown` / `_test_stall_sell_leg` / `_test_gate_layer` / `_test_fp_arm_add_mix` / `_test_signals_leg_lookup` / `_test_sell_debounce_mechanisms` / `_test_sell_leg_scan_fallback` / `_test_graduation_sell_and_anchor` / `_test_factor_gate_categories` / `_test_signals_window_ticks` / `_test_mm_heavy_sell_pressure_arm` / `_test_strategy_pack` 全绿。
+
+*引擎 A/B*：待跑（新档 `active:true` 缺省；对拍臂 = `config.sellPointTypes.active.mega_cap:false`，其余类型全列）。
