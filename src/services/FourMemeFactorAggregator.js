@@ -268,19 +268,25 @@ function windowFloorStats(arr, lastPruned, now, winSec) {
 /**
  * T317 单趟同时计算 180s（3 分钟）与 300s（5 分钟）两窗地板统计，与分别调用两次
  * `windowFloorStats(..., 180)` / `windowFloorStats(..., 300)` 逐位等价（零新数组分配，热路径 O(k)）。
+ * T317 续七（2026-12-15）：同趟多计一个 60s 可靠成交笔数 cnt60（窗口 (now-60s, now]，与
+ * windowFloorStats 的 relTrades 同口径——只数 price>0 的点、忽略 ts>now 的未来点）→ 发射
+ * relTrades60s（高点站住臂因子门臂 high_hold_peak_dry 的判据键之一）。
  */
 function _dualWindowFloorStats(arr, lastPruned, now) {
-    if (!(now > 0)) return { min180: null, cnt180: 0, min300: null, cnt300: 0 };
+    if (!(now > 0)) return { min180: null, cnt180: 0, min300: null, cnt300: 0, cnt60: 0 };
+    const cut60 = now - 60000;
     const cut180 = now - 180000;
     const cut300 = now - 300000;
     let min180 = Infinity, cnt180 = 0, has180 = false;
     let min300 = Infinity, cnt300 = 0, has300 = false;
+    let cnt60 = 0;
     if (arr && arr.length > 0) {
         for (let i = arr.length - 1; i >= 0; i--) {
             const pt = arr[i];
             if (pt.ts > now) continue;
             const p = pt.price;
             if (!(p > 0)) continue;
+            if (pt.ts > cut60) cnt60++;
             if (pt.ts > cut180) {
                 cnt180++;
                 cnt300++;
@@ -317,6 +323,7 @@ function _dualWindowFloorStats(arr, lastPruned, now) {
         cnt180,
         min300: (has300 && Number.isFinite(min300)) ? min300 : null,
         cnt300,
+        cnt60,
     };
 }
 
@@ -7302,6 +7309,9 @@ class FourMemeFactorAggregator extends EventEmitter {
             minMcap300s: _minMcap300s,
             minCurVs300sPct: _minCurVs300sPct,
             relTrades300s: _wf.cnt300,
+            // T317 续七 最近 60s 可靠成交笔数（窗口 (now-60s, now]，同 relTrades180s/300s 口径——
+            // 高点站住臂因子门臂 high_hold_peak_dry 的判据键之一；零新数组分配，同趟计数）
+            relTrades60s: _wf.cnt60,
             // T321 回调低点四键（2026-12-15「热门票前期大幅回调低点」hot_pullback_low 载体；口径见上方预计算处）：
             // athPullbackDepthPct=回调低点较可靠价全时峰的回撤 %（0=恰在高点、创新高即重置）；
             // bounceFromPullbackLowPct=现价较回调低点反弹 %；secSinceAthPeak=距全时峰秒数；

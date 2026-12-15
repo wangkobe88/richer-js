@@ -233,10 +233,14 @@ check('B1 条目存在 / active:false / label / 判据全文 / policy 全豁免+
   assert.strictEqual(ENTRY.active, false);
   assert.strictEqual(ENTRY.label, LABEL);
   assert.strictEqual(ENTRY.condition, COND);
-  assert.deepStrictEqual(ENTRY.policy, { factorCheckArms: 'skip', actFront: 'pass', cheatCheck: 'skip', buyPoint: 'stuffingOnly' });
+  assert.deepStrictEqual(ENTRY.policy, {
+    factorCheckArms: 'skip',
+    factorCheckArmActivate: ['high_hold_peak_dry', 'high_hold_long_gap'],
+    actFront: 'pass', cheatCheck: 'skip', buyPoint: 'stuffingOnly',
+  });
 });
-check('B2 版本 PT171（PT169=本臂名单参与子句；PT170=T321 hot_pullback_low；PT171=T319 续二 mm_early_confirm）且 assertPointTypesValid 过 FA 真键集', () => {
-  assert.strictEqual(POINT_TYPE_VERSION, 'PT171');
+check('B2 版本 PT172（PT169=本臂名单参与子句；PT170=T321 hot_pullback_low；PT171=T319 续二 mm_early_confirm；PT172=T317 续七 两条显式激活因子门臂）且 assertPointTypesValid 过 FA 真键集', () => {
+  assert.strictEqual(POINT_TYPE_VERSION, 'PT172');
   assertPointTypesValid([...mkFA().getFactorKeys()]);
 });
 

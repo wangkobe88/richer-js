@@ -201,6 +201,10 @@ const FACTOR_GATE_CATEGORY_BY_ID = {
   mm_burst_then_dry: 'entry',
   // T313 续三十三 做市买点帧门·持有人增长停滞（显式激活臂，仅普通做市币激活；holderTrendMedianUp==0）
   mm_holder_stall: 'participation',
+  // T317 续七 高点站住臂·冲高后流动性缩水（显式激活臂，仅 high_hold_retail 激活；postPeakLiqPct<=8 ∧ athVsLaunchPct>=100 ∧ relTrades60s<=25）
+  high_hold_peak_dry: 'entry',
+  // T317 续七 高点站住臂·买前长断档（显式激活臂，仅 high_hold_retail 激活；maxTickGapSec>=300）
+  high_hold_long_gap: 'liquidity',
   stall_restart: 'pathway',
   // TPA 持仓因子门行（独立门段 FP 之后：钱包画像版「像样的买家和主力」；2026-11-29）
   tpa_position: 'participation',

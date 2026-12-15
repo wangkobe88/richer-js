@@ -193,7 +193,7 @@ check('B1 条目存在 / active:false / label / 判据全文 / policy 全豁免+
   assert.deepStrictEqual(ENTRY.policy, { factorCheckArms: 'skip', actFront: 'pass', cheatCheck: 'skip', buyPoint: 'stuffingOnly' });
 });
 check('B2 版本 PT171（PT170=T321 本类型；PT171=T319 续二 mm_early_confirm）且 assertPointTypesValid 过 FA 真键集', () => {
-  assert.strictEqual(POINT_TYPE_VERSION, 'PT171');
+  assert.strictEqual(POINT_TYPE_VERSION, 'PT172');
   assertPointTypesValid([...mkFA().getFactorKeys()]);
 });
 
@@ -326,7 +326,7 @@ check('F1 缺省未激活 → 同帧落 normal；实验级显式激活 → 归 h
   assert.strictEqual(r.type, ID);
   assert.strictEqual(r.label, LABEL);
   assert.deepStrictEqual(r.policy, ENTRY.policy);
-  assert.strictEqual(r.version, 'PT171');
+  assert.strictEqual(r.version, 'PT172');
   assert.deepStrictEqual(Object.keys(r.snapshot).sort(), [...Object.keys(GOOD)].sort());
 });
 check('F2 现行激活类型全部排在本类型之前（首匹配：本类型不抢任何现行类型的票）；本类型之后只有缺省未激活的试验类型', () => {
