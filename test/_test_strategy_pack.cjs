@@ -534,7 +534,7 @@ function testF() {
         24: 'early_liquidity_entry', // T315 前期流动性充裕·低位入场（buyPhase:'first'，类型未激活=不组装）
         25: 'even_liquidity_release', // T315 续七 流动性均匀释放（buyPhase:'first'，类型未激活=不组装）
         26: 'market_maker_regular_pit', // T313 普通做市币（buyPhase:'first'，类型 PT144 起缺省激活；旧做市腿 P20 的类型同批改名「强势做市币」+ 不激活）
-        27: 'high_hold_retail', // T317 高点站住的散户票（buyPhase:'first'，类型 PT164 起默认不激活=不组装；PT165 判据收紧上限 16 + 近 5 秒不跌；PT166 上限放回 25；PT167 追加首块买入占比 <29%）
+        27: 'high_hold_retail', // T317 高点站住的散户票（buyPhase:'first'，类型 PT164 起默认不激活=不组装；PT165 判据收紧上限 16 + 近 5 秒不跌；PT166 上限放回 25；PT167 追加首块买入占比 <29%；PT168 追加捆绑块扫筹→小单托价三条件）
     };
     const legs = PACK_DEFINITION.buyLegs;
     const bound = legs.filter((l) => l.pointType !== undefined);

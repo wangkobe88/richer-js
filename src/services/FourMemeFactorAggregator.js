@@ -321,6 +321,52 @@ function _dualWindowFloorStats(arr, lastPruned, now) {
 }
 
 /**
+ * T317 续四「捆绑块扫筹 → 拿着不卖 → 小单托价」两键（纯函数；2026-12-14 用户「一个 20~35 钱包的块把筹码
+ * 扫走，然后这伙人拿着不卖、用小单把价格托住，能针对性识别吗」→ 12-15「落吧」；high_hold_retail 判据载体）。
+ *   原料=两张全史不裁的按块聚合表（钱包段写点维护：Set.add 幂等 / 金额累加 → defer 乱序回推收敛）：
+ *     walletsByBlk  Map<块号, 该块全部买家钱包 Set>（_blockBuyWalletsAll，既有）
+ *     bnbByBlk      Map<块号, 该块买入额 BNB 合计>（_blockBuyBnbAll，本案新增；**无尘埃门**——「小单托价」
+ *                   的单子本身就 <0.01B，带 0.01B 尘埃门的 _buyBlocks 块表会把它们整块滤掉、中位数虚高）
+ *   maxBlockBuyWallets      = 全史单块买入钱包数最大值（无买入块 → 0，有证据零值）
+ *   扫筹块（sweep）          = 钱包数最多的买入块；并列取买入额大者、再取块号小者（全序比较 → 与遍历序无关）
+ *   postSweepMedBlockBuyBnb = 扫筹块之后（块号更大）各买入块的买入额中位数（升序取第 floor(n/2) 个，四位小数）；
+ *                              扫筹块之后没有任何买入块 → null（缺证据）。非单调（后续大单会把中位数抬高）
+ *                              ——写进触发层=「小单托价期间不买」，不是永久剔除。
+ *   读点每次构建全量扫两张表（O(块数)、无内层循环）——与 bundleClusterHoldCircPct 同款读法。
+ */
+function _sweepBlockStats(walletsByBlk, bnbByBlk) {
+    let maxWallets = 0, sweepBlk = null, sweepBnb = -1, postBlkN = 0;
+    if (walletsByBlk && walletsByBlk.size) {
+        for (const [bn, ws] of walletsByBlk) {
+            const n = ws ? ws.size : 0;
+            if (n > maxWallets) {
+                maxWallets = n;
+                sweepBlk = bn;
+                sweepBnb = -1; // 惰性取：只有出现并列时才需要本块的买入额
+            } else if (n === maxWallets && n > 0 && sweepBlk !== null && bn !== sweepBlk) {
+                const b = (bnbByBlk && bnbByBlk.get(bn)) || 0;
+                if (sweepBnb < 0) sweepBnb = (bnbByBlk && bnbByBlk.get(sweepBlk)) || 0;
+                if (b > sweepBnb || (b === sweepBnb && bn < sweepBlk)) {
+                    sweepBlk = bn;
+                    sweepBnb = b;
+                }
+            }
+        }
+    }
+    let medPostBuyBnb = null;
+    if (sweepBlk !== null && bnbByBlk && bnbByBlk.size) {
+        const post = [];
+        for (const [bn, b] of bnbByBlk) if (bn > sweepBlk && b > 0) post.push(b);
+        postBlkN = post.length;
+        if (post.length) {
+            post.sort((a, b) => a - b);
+            medPostBuyBnb = parseFloat(post[Math.floor(post.length / 2)].toFixed(4));
+        }
+    }
+    return { maxWallets, sweepBlk, postBlkN, medPostBuyBnb };
+}
+
+/**
  * T239 持续趋势斜率（纯函数，2026-11-25 金狗「上涨趋势形成后一直拉盘/散户慢速
  * 拉升盘」两分类提案——用户方法「价格均值回归线：线往上，拒绝太陡也拒绝太平」）：
  * MA60 = 最近 60s 可靠价均值；键值 = MA60(末) 较 MA60(末-60s) 的涨跌 %
@@ -2841,6 +2887,10 @@ class FourMemeFactorAggregator extends EventEmitter {
                         wallets: new Set(walletAddr ? [walletAddr] : []),
                     });
                 }
+                // T317 续四「小单托价」原料：全史 blk → 买入额（BNB）合计，**无尘埃门**、全史不裁
+                // （与 _blockBuyWalletsAll 同款：_blockBuyAgg 会被滑窗淘汰、_buyBlocks 只收 >=0.01B 的单，
+                // 「小单」本身 <0.01B 不能用它们）。读点 _sweepBlockStats 取扫筹块之后各块买入额中位数。
+                state._blockBuyBnbAll.set(blockNumber, (state._blockBuyBnbAll.get(blockNumber) || 0) + bnbAmount);
                 // 全史最大单 block 买量（2026-10-20 乌龟案由滚动 10s 窗改为全史）：块聚合
                 // 按到达序只增，任一时刻的 _bb.b 都是该块已见累计 → 单调 max 更新即可，
                 // 不随窗口滑出遗忘（乌龟 0xb2782a4a…fe7777 同块 4 钱包 0.59BNB/7.70e7 token
@@ -3672,6 +3722,8 @@ class FourMemeFactorAggregator extends EventEmitter {
                                      //   滑窗淘汰后晚到回推行会新建条目，同引用语义断裂——本 Map
                                      //   独立维护，Set.add 幂等 → defer 乱序序无关收敛）；含非首买
                                      //   买盘行，wallet 非空才入 Set（null wallet 无法归簇）
+            _blockBuyBnbAll: new Map(),  // T317 续四 blk → 该块买入额（BNB）合计，无尘埃门、全史不裁
+                                     //   （postSweepMedBlockBuyBnb 原料；写点在 _blockBuyAgg 的 isBuy 段）
             _evenBuyBuckets: new Map(),  // amountKey(6 位小数) → 同额买入钱包 Set（evenCluster*
                                      //   三键原料，T74 2026-10-26 0x8c4a…7777 对倒案观察键）；
                                      //   跨块金额维度聚合（对 bundle 单块口径的分批稀释免疫）；
@@ -6837,6 +6889,10 @@ class FourMemeFactorAggregator extends EventEmitter {
         // T313 续十 最佳出货钱包指针（见 _dumpTouch）——先取出来再进字面量：
         // ★因子表字面量（几百键）中间不能放对象展开：V8 会放弃字面量快路径、把整张表退化成字典对象，热路径慢约 7 倍
         const _dumpBest = state._dumpBest;
+        // T317 续四「捆绑块扫筹 → 小单托价」两键（先算成标量再写普通键；见 _sweepBlockStats）
+        const _sweep = _sweepBlockStats(state._blockBuyWalletsAll, state._blockBuyBnbAll);
+        const _maxBlkBuyWallets = _sweep.maxWallets;
+        const _postSweepMedBuy = _sweep.medPostBuyBnb;
         const factors = {
             age,
             tokenAgeSec,
@@ -7638,6 +7694,11 @@ class FourMemeFactorAggregator extends EventEmitter {
             firstBlockBuySupplyPct: (state.totalSupply > 0 && state.firstBlockNumber !== null)
                 ? parseFloat((state._firstBlockBuyTokens / state.totalSupply * 100).toFixed(4))
                 : null,
+            // T317 续四 捆绑块扫筹 → 小单托价两键（口径见 _sweepBlockStats；high_hold_retail 判据载体）：
+            // maxBlockBuyWallets=全史单块买入钱包数最大值（无买入块 0）；
+            // postSweepMedBlockBuyBnb=钱包数最多的买入块之后各买入块买入额中位数（之后无买入块 null=缺证据）
+            maxBlockBuyWallets: _maxBlkBuyWallets,
+            postSweepMedBlockBuyBnb: _postSweepMedBuy,
 
             // R 组：RSI 存留键（已闭合桶=因果；warmup null fail-closed）
             rsi14Sec,
@@ -8299,4 +8360,5 @@ FourMemeFactorAggregator.postPeakLiqPctOf = postPeakLiqPctOf;   // T315 续七 �
 FourMemeFactorAggregator.POST_PEAK_LIQ_MAX_SEC = POST_PEAK_LIQ_MAX_SEC;
 FourMemeFactorAggregator.windowFloorStats = windowFloorStats;   // T317 滚动窗口地板纯函数（单测直调）
 FourMemeFactorAggregator._dualWindowFloorStats = _dualWindowFloorStats;
+FourMemeFactorAggregator.sweepBlockStats = _sweepBlockStats;   // T317 续四 捆绑块扫筹→小单托价纯函数（单测直调）
 module.exports = FourMemeFactorAggregator;

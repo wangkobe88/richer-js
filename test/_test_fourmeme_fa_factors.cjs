@@ -887,6 +887,9 @@ function scenarioFactorKeys(FA, baselineKeys) {
         // T318 smart 大持仓剩余比两键（大持仓钱包此刻 Σ正净持仓 ÷ Σ峰值净持仓 ×100〔null=缺证据〕/ 大持仓钱包数；
         // smartHold「大持仓基本卖完就放行」臂原料）——详见 _test_smart_unwound_release.cjs
         'smartBigPosRemainPct', 'smartBigPosWallets',
+        // T317 续四 捆绑块扫筹 → 小单托价两键（全史单块买入钱包数最大值 / 钱包数最多的买入块之后各块买入额中位数；
+        // high_hold_retail 判据载体）——详见 _test_high_hold_retail.cjs I 段
+        'maxBlockBuyWallets', 'postSweepMedBlockBuyBnb',
     ];
     const added = [...keys].filter(k => !baselineKeys.has(k));
     // T71（2026-10-26）防复活反证：earlyTrades* 出生锚 90s 冻结窗十键整族已删

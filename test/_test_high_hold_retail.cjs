@@ -6,13 +6,17 @@
 //      纯函数 windowFloorStats 真值表 / ★200 组随机序列暴力对拍（_dualWindowFloorStats ≡ 两次 windowFloorStats ≡ 独立参考实现）/
 //      真 FA 端到端（未满窗 null、满 180s/300s 出值、窗内跌穿、尘/outlier 过滤、超 600s 裁剪后走 _relPriceTrendLastPruned 延续价）/
 //      ★两阶段喂食（deferWallet）恰计一次 ≡ 直推 / 探针收键
-//   B. 注册表条目：id / active:false / label / 判据全文 / policy（全豁免+塞单门）/ 版本 PT167 / assertPointTypesValid
+//   B. 注册表条目：id / active:false / label / 判据全文 / policy（全豁免+塞单门）/ 版本 PT168 / assertPointTypesValid
 //   C. ★排位锁：unfired_low_activity → high_hold_retail → even_liquidity_release → early_liquidity_entry → normal；缺省有效阶梯不变
-//   D. 判据 10 子句边界真值表 + null fail-closed + 样例形状正例与超上限/死尸/首块大买暴拉/接刀/此刻在跌反例（T317 续：chg5Pct >= 0；T317 续二：上限放回 25；T317 续三：firstBlockBuySupplyPct < 29 + 案源 4 票 & 26% 档 3 张大赢家真实 fire 帧回归）
+//   D. 判据边界真值表 + null fail-closed + 样例形状正例与超上限/死尸/首块大买暴拉/捆绑块刷盘/接刀/此刻在跌反例（T317 续：chg5Pct >= 0；T317 续二：上限放回 25；T317 续三：firstBlockBuySupplyPct < 29 + 案源 4 票 & 26% 档 3 张大赢家真实 fire 帧回归；T317 续四：捆绑块扫筹 → 拿着不卖 → 小单托价 三条件子句真值表）
 //   E. ★★两层同文锁：注册表判据 ≡ 主包 P27 腿判据；不含算术运算符；页面词法可解析
 //   F. 腿形状锁：priority 27 / 末位不漂移 / buyPhase:'first' / cards:4 / signalGate / ★红线 14（FA preFilter 区间并集不变）
 //   G. 分类端到端：未激活落 normal / 实验级激活归 high_hold_retail / 不抢做市与持续上涨 / 真 FA 端到端 180s 站住命中 + 此刻在跌反例 + 首块扫货 ≥29% 反例（且验证不随后续成交稀释）
 //   H. 收益页短名表 POINT_TYPE_SHORT 含本类型且宽度 ≤4 全角宽
+//   I. ★T317 续四 捆绑块扫筹 → 拿着不卖 → 小单托价（PT168）：FA 两键 maxBlockBuyWallets / postSweepMedBlockBuyBnb——
+//      纯函数 _sweepBlockStats 真值表（扫筹块选取 / 并列定序 / 中位数 / 与 Map 插入序无关）+ 真 FA 端到端（无尘埃门口径 + ★事故现场反证：
+//      带 0.01B 尘埃门的块表会滤掉「小单」）+ ★两阶段喂食乱序回推 ≡ 直推 + ★★案源帧回归（10 张模板票 975 笔真实 ticks 逐笔转写喂真 FA
+//      = 182 真重放读数；6 张亏/平票被子句拒、4 张同模板赢家放行；最近的亏票 0.0207 < 线 0.027 < 最近的赢家 0.0335）+ 分类端到端
 const assert = require('assert');
 const fs = require('fs');
 const path = require('path');
@@ -27,9 +31,12 @@ const ID = 'high_hold_retail';
 const LABEL = '高点站住的散户票：拉升后长时间不跌穿市值底线、非快拉接盘';
 const COND = 'tokenAgeSec >= 180 AND minMcap180s >= 10 AND relTrades180s >= 6 '
   + 'AND marketCap <= 25 AND holdersExDust >= 15 AND firstBlockBuySupplyPct < 29 '
+  + 'AND (maxBlockBuyWallets < 15 OR maxBlockBuyCircPct < 50 '
+  + 'OR postSweepMedBlockBuyBnb > 0.027 OR postSweepMedBlockBuyBnb IS NULL) '
   + 'AND actTotalBnb30s <= 4.5 AND anchorTickIsBuy == 1 AND chg5Pct >= 0 '
   + 'AND (fallLegSec < 15 OR fallLegSec IS NULL)';
 const NEW_FA_KEYS = ['minMcap180s', 'minCurVs180sPct', 'relTrades180s', 'minMcap300s', 'minCurVs300sPct', 'relTrades300s'];
+const SWEEP_KEYS = ['maxBlockBuyWallets', 'postSweepMedBlockBuyBnb']; // T317 续四（PT168）
 const T0 = 1700000000000;
 
 let pass = 0, fail = 0;
@@ -130,9 +137,9 @@ check('A4 ★暴力对拍：200 组随机序列 × 含同秒并列/未来点/las
     assert.strictEqual(dual.cnt300, r300.relTrades, `trial=${trial} dual.cnt300`);
   }
 });
-check('A5 探针收键：getFactorKeys() 含全部 6 个新键', () => {
+check('A5 探针收键：getFactorKeys() 含全部 6 个新键 + T317 续四两键', () => {
   const keys = mkFA().getFactorKeys();
-  for (const k of NEW_FA_KEYS) assert.ok(keys.has(k), `缺少键 ${k}`);
+  for (const k of [...NEW_FA_KEYS, ...SWEEP_KEYS]) assert.ok(keys.has(k), `缺少键 ${k}`);
 });
 {
   // 真 FA 端到端：市值、涨幅、未满窗 null、满 180s/300s、超 600s 裁剪后走 lastPruned、outlier/尘不进
@@ -220,8 +227,8 @@ check('B1 条目存在 / active:false / label / 判据全文 / policy 全豁免+
   assert.strictEqual(ENTRY.condition, COND);
   assert.deepStrictEqual(ENTRY.policy, { factorCheckArms: 'skip', actFront: 'pass', cheatCheck: 'skip', buyPoint: 'stuffingOnly' });
 });
-check('B2 版本 PT167 且 assertPointTypesValid 过 FA 真键集', () => {
-  assert.strictEqual(POINT_TYPE_VERSION, 'PT167');
+check('B2 版本 PT168 且 assertPointTypesValid 过 FA 真键集', () => {
+  assert.strictEqual(POINT_TYPE_VERSION, 'PT168');
   assertPointTypesValid([...mkFA().getFactorKeys()]);
 });
 
@@ -245,7 +252,8 @@ const ev = new ConditionEvaluator();
 const ast = ev.parseCondition(COND);
 const GOOD = {
   tokenAgeSec: 180, minMcap180s: 10, relTrades180s: 6, marketCap: 25,
-  holdersExDust: 15, firstBlockBuySupplyPct: 28.99, actTotalBnb30s: 4.5,
+  holdersExDust: 15, firstBlockBuySupplyPct: 28.99, maxBlockBuyWallets: 0, maxBlockBuyCircPct: 0, postSweepMedBlockBuyBnb: null,
+  actTotalBnb30s: 4.5,
   anchorTickIsBuy: 1, chg5Pct: 0, fallLegSec: 14.9,
 };
 check('D1 全线恰过（含 fallLegSec=0 / null、chg5Pct=0 持平、firstBlockBuySupplyPct=0 / 28.99）→ true', () => {
@@ -275,6 +283,7 @@ check('D2 10 子句逐条破线 → 全部 false（含超上限 / 死尸零成�
     ['买点此刻微跌 −0.9%', { chg5Pct: -0.9 }],
     ['买点此刻急跌 −8%', { chg5Pct: -8 }],
     ['持续下跌腿 >=15s', { fallLegSec: 15 }],
+    ['★捆绑块刷盘三条件同时成立（T317 续四：20 钱包块 ∧ 块钱包持仓 88% ∧ 块后每块买中位 0.01B）', { maxBlockBuyWallets: 20, maxBlockBuyCircPct: 88, postSweepMedBlockBuyBnb: 0.01 }],
   ];
   for (const [desc, patch] of badCases) {
     assert.strictEqual(ev.evaluate(ast, { ...GOOD, ...patch }), false, desc);
@@ -308,6 +317,56 @@ check('D3 除 fallLegSec 外任意关键因子 null → fail-closed false', () =
   for (const k of ['tokenAgeSec', 'minMcap180s', 'relTrades180s', 'marketCap', 'holdersExDust', 'firstBlockBuySupplyPct', 'actTotalBnb30s', 'anchorTickIsBuy', 'chg5Pct']) {
     assert.strictEqual(ev.evaluate(ast, { ...GOOD, [k]: null }), false, `${k}=null 必须为 false`);
   }
+});
+
+console.log('D4. ★T317 续四 捆绑块扫筹 → 拿着不卖 → 小单托价 子句（三条同时成立才拒；其余子句用 GOOD 全过）');
+const CLAUSE = '(maxBlockBuyWallets < 15 OR maxBlockBuyCircPct < 50 OR postSweepMedBlockBuyBnb > 0.027 OR postSweepMedBlockBuyBnb IS NULL)';
+const clauseAst = ev.parseCondition('tokenAgeSec >= 180 AND ' + CLAUSE);
+const SWEEP = { maxBlockBuyWallets: 20, maxBlockBuyCircPct: 88, postSweepMedBlockBuyBnb: 0.01 }; // 币安英雄 / GOAT / 宝贝狗 / 团结 形状
+check('D4a 判据里含本子句原文（两层同文的前提），三条同时成立 → 整条 false', () => {
+  assert.ok(COND.includes(CLAUSE), '判据缺子句');
+  assert.strictEqual(ev.evaluate(clauseAst, { ...GOOD, ...SWEEP }), false);
+  assert.strictEqual(ev.evaluate(ast, { ...GOOD, ...SWEEP }), false);
+});
+check('D4b 三条各自单独成立都不拒（缺一不可）：只缺扫筹块 / 只缺持仓 / 托价单不小', () => {
+  assert.strictEqual(ev.evaluate(clauseAst, { ...GOOD, ...SWEEP, maxBlockBuyWallets: 14 }), true, '只缺扫筹块（<15 钱包）');
+  assert.strictEqual(ev.evaluate(clauseAst, { ...GOOD, ...SWEEP, maxBlockBuyCircPct: 49.9 }), true, '只缺持仓（<50%）');
+  assert.strictEqual(ev.evaluate(clauseAst, { ...GOOD, ...SWEEP, postSweepMedBlockBuyBnb: 0.0271 }), true, '托价单不小（>0.027）');
+});
+check('D4c 三条线的恰线：钱包 14 拒不了 / 15 可拒；持仓 49.9 拒不了 / 50 可拒；中位 0.027 可拒 / 0.0271 拒不了（strict >）', () => {
+  for (const [patch, want] of [[{ maxBlockBuyWallets: 14 }, true], [{ maxBlockBuyWallets: 15 }, false],
+    [{ maxBlockBuyCircPct: 49.9 }, true], [{ maxBlockBuyCircPct: 50 }, false],
+    [{ postSweepMedBlockBuyBnb: 0.0269 }, false], [{ postSweepMedBlockBuyBnb: 0.027 }, false], [{ postSweepMedBlockBuyBnb: 0.0271 }, true]]) {
+    assert.strictEqual(ev.evaluate(clauseAst, { ...GOOD, ...SWEEP, ...patch }), want, JSON.stringify(patch));
+  }
+});
+check('D4d 缺证据方向：块后无买入块（中位 null）→ 不拒（IS NULL 臂）；没有买入块（钱包 0 / 持仓 0）→ 不拒；中位已是小单而另两键缺席 → 拒（fail-closed）', () => {
+  assert.strictEqual(ev.evaluate(clauseAst, { ...GOOD, ...SWEEP, postSweepMedBlockBuyBnb: null }), true, '中位 null=之后无买入块，IS NULL 臂放行');
+  assert.strictEqual(ev.evaluate(clauseAst, { ...GOOD, maxBlockBuyWallets: 0, maxBlockBuyCircPct: 0, postSweepMedBlockBuyBnb: null }), true);
+  assert.strictEqual(ev.evaluate(clauseAst, { ...GOOD, maxBlockBuyWallets: null, maxBlockBuyCircPct: null, postSweepMedBlockBuyBnb: null }), true, '中位 null 恒放行，不看另两键');
+  assert.strictEqual(ev.evaluate(clauseAst, { ...GOOD, maxBlockBuyWallets: null, maxBlockBuyCircPct: 88, postSweepMedBlockBuyBnb: 0.01 }), false, '钱包数缺席 + 小单 → 拒');
+  assert.strictEqual(ev.evaluate(clauseAst, { ...GOOD, maxBlockBuyWallets: 20, maxBlockBuyCircPct: null, postSweepMedBlockBuyBnb: 0.01 }), false, '持仓缺席 + 小单 → 拒');
+});
+check('D4e ★案源读数回归（182 真 FA 重放值）：用户点名的 4 张全拒；同模板赢家扭羊歌 / GOAT(w4) / BNB DOG / 何一羊来 全留', () => {
+  const reject = [
+    ['币安英雄', { maxBlockBuyWallets: 35, maxBlockBuyCircPct: 88.9, postSweepMedBlockBuyBnb: 0.0207 }],
+    ['GOAT', { maxBlockBuyWallets: 33, maxBlockBuyCircPct: 90.1, postSweepMedBlockBuyBnb: 0.007 }],
+    ['宝贝狗', { maxBlockBuyWallets: 20, maxBlockBuyCircPct: 55.2, postSweepMedBlockBuyBnb: 0.0099 }],
+    ['团结', { maxBlockBuyWallets: 20, maxBlockBuyCircPct: 88.9, postSweepMedBlockBuyBnb: 0.0078 }],
+    ['加密领头羊（首块版）', { maxBlockBuyWallets: 30, maxBlockBuyCircPct: 88.3, postSweepMedBlockBuyBnb: 0.0189 }],
+    ['万众一心（首块版）', { maxBlockBuyWallets: 15, maxBlockBuyCircPct: 85.7, postSweepMedBlockBuyBnb: 0.0199 }],
+  ];
+  const keep = [
+    ['扭羊歌 +125.5%', { maxBlockBuyWallets: 30, maxBlockBuyCircPct: 83, postSweepMedBlockBuyBnb: 0.064 }],
+    ['GOAT(w4) +53.6%', { maxBlockBuyWallets: 30, maxBlockBuyCircPct: 79.7, postSweepMedBlockBuyBnb: 0.1177 }],
+    ['BNB DOG +24.8%（离线最近的赢家）', { maxBlockBuyWallets: 30, maxBlockBuyCircPct: 87.6, postSweepMedBlockBuyBnb: 0.0335 }],
+    ['何一羊来 +17.1%', { maxBlockBuyWallets: 30, maxBlockBuyCircPct: 93, postSweepMedBlockBuyBnb: 0.0639 }],
+  ];
+  for (const [name, f] of reject) assert.strictEqual(ev.evaluate(clauseAst, { ...GOOD, ...f }), false, `${name} 应被拒`);
+  for (const [name, f] of keep) assert.strictEqual(ev.evaluate(clauseAst, { ...GOOD, ...f }), true, `${name} 必须放行`);
+  // 线落在数据空档里：被拒的最高中位 < 0.027 < 放行的最低中位
+  const rMax = Math.max(...reject.map(([, f]) => f.postSweepMedBlockBuyBnb)), kMin = Math.min(...keep.map(([, f]) => f.postSweepMedBlockBuyBnb));
+  assert.ok(rMax < 0.027 && 0.027 < kMin, `空档破坏：拒 ${rMax} / 留 ${kMin}`);
 });
 
 console.log('E. 两层同文与主包 P27 腿');
@@ -354,6 +413,7 @@ check('F1 缺省未激活 → 同帧落 normal；实验级显式激活 → 归 h
   assert.strictEqual(r.snapshot.minMcap180s, 10);
   assert.strictEqual(r.snapshot.relTrades180s, 6);
   assert.strictEqual(r.snapshot.firstBlockBuySupplyPct, 28.99);
+  assert.strictEqual(r.snapshot.maxBlockBuyWallets, 0);
 });
 check('F2 真 FA 端到端：20 个散户在 180s 内持续把市值稳在 11~14B → 显式激活后分类为 high_hold_retail', () => {
   const fa = mkFA();
@@ -432,6 +492,204 @@ check('G1 experiment_token_returns.js POINT_TYPE_SHORT 含 high_hold_retail 且 
   assert.ok(m, 'POINT_TYPE_SHORT 缺少 high_hold_retail');
   assert.strictEqual(m[1], '高点站住');
   assert.ok(m[1].length <= 4);
+});
+
+console.log('I. ★T317 续四 捆绑块扫筹 → 拿着不卖 → 小单托价：FA 两键（PT168）');
+const SB = FA.sweepBlockStats;
+const buildMaps = (spec) => {
+  const w = new Map(), b = new Map();
+  for (const [bn, ws, bnb] of spec) { if (ws) w.set(bn, new Set(ws)); if (bnb != null) b.set(bn, bnb); }
+  return [w, b];
+};
+const RES = (maxWallets, sweepBlk, postBlkN, med) => ({ maxWallets, sweepBlk, postBlkN, medPostBuyBnb: med });
+check('I1 纯函数真值表：空表 / 单块 / 扫筹块=钱包数最多的块（不是买入额最大的块）/ 中位取升序第 floor(n/2) 个 / 之后无买入块 null / 零额块不计', () => {
+  assert.strictEqual(typeof SB, 'function');
+  assert.deepStrictEqual(SB(new Map(), new Map()), RES(0, null, 0, null));
+  assert.deepStrictEqual(SB(...buildMaps([[100, ['a', 'b', 'c'], 1.2]])), RES(3, 100, 0, null));
+  // 块 102 买入额最大（3.0）但只有 2 个钱包 → 扫筹块是 4 钱包的块 101；之后两块 [3.0, 0.01] 升序第 1 个 = 3.0（上中位）
+  assert.deepStrictEqual(SB(...buildMaps([[100, ['a'], 0.05], [101, ['a', 'b', 'c', 'd'], 2.0], [102, ['e', 'f'], 3.0], [103, ['g'], 0.01]])), RES(4, 101, 2, 3));
+  // 奇数个：5 块 → 升序第 2 个 = 0.03；买入额为 0 的块不计
+  assert.deepStrictEqual(SB(...buildMaps([[50, ['a', 'b'], 2.0], [51, ['c'], 0.01], [52, ['c'], 0.02], [53, ['c'], 0.03], [54, ['c'], 0.2], [55, ['c'], 0.5], [56, ['c'], 0]])), RES(2, 50, 5, 0.03));
+});
+check('I2 纯函数并列定序（与 Map 插入序无关）：钱包数并列取买入额大者；买入额也并列取块号小者；倒序插入结果逐位相同', () => {
+  const a = buildMaps([[100, ['a', 'b'], 1.0], [105, ['c', 'd'], 2.0], [110, ['e'], 0.3]]);
+  const b = buildMaps([[110, ['e'], 0.3], [105, ['c', 'd'], 2.0], [100, ['a', 'b'], 1.0]]);
+  assert.deepStrictEqual(SB(...a), RES(2, 105, 1, 0.3));
+  assert.deepStrictEqual(SB(...b), RES(2, 105, 1, 0.3));
+  const c = buildMaps([[100, ['a', 'b'], 1.0], [105, ['c', 'd'], 1.0], [110, ['e'], 0.3]]);
+  const d = buildMaps([[110, ['e'], 0.3], [105, ['c', 'd'], 1.0], [100, ['a', 'b'], 1.0]]);
+  assert.deepStrictEqual(SB(...c), RES(2, 100, 2, 1.0));
+  assert.deepStrictEqual(SB(...d), RES(2, 100, 2, 1.0));
+});
+check('I3 ★暴力对拍：200 组随机块表 × 4 种插入序 ≡ 独立参考实现（钱包数最多 → 买入额大 → 块号小；之后各块买入额上中位）', () => {
+  let seed = 20261215;
+  const rnd = () => { seed = (seed * 1103515245 + 12345) % 2147483648; return seed / 2147483648; };
+  const ref = (blocks) => {
+    if (!blocks.length) return RES(0, null, 0, null);
+    const best = [...blocks].sort((x, y) => y.ws.length - x.ws.length || y.bnb - x.bnb || x.bn - y.bn)[0];
+    const post = blocks.filter((x) => x.bn > best.bn && x.bnb > 0).map((x) => x.bnb).sort((x, y) => x - y);
+    return RES(best.ws.length, best.bn, post.length, post.length ? parseFloat(post[Math.floor(post.length / 2)].toFixed(4)) : null);
+  };
+  const mapsOf = (blocks) => {
+    const w = new Map(), b = new Map();
+    for (const x of blocks) { w.set(x.bn, new Set(x.ws)); b.set(x.bn, x.bnb); }
+    return [w, b];
+  };
+  const shuffle = (arr) => { const a = [...arr]; for (let i = a.length - 1; i > 0; i--) { const j = Math.floor(rnd() * (i + 1)); [a[i], a[j]] = [a[j], a[i]]; } return a; };
+  for (let t = 0; t < 200; t++) {
+    const nb = 1 + Math.floor(rnd() * 30);
+    const blocks = [];
+    for (let i = 0; i < nb; i++) {
+      const nw = 1 + Math.floor(rnd() * (rnd() < 0.15 ? 6 : 3)); // 钱包表里的块至少 1 个钱包（与 _blockBuyWalletsAll 同语义）
+      blocks.push({ bn: 100 + Math.floor(rnd() * 40), ws: Array.from({ length: nw }, (_, k) => 'w' + k), bnb: Math.round(rnd() * 400) / 100 });
+    }
+    // 同块号合并（Map 语义：后写覆盖 → 这里避免同块号，保证参考实现与 Map 一一对应）
+    const seen = new Set(); const uniq = blocks.filter((x) => (seen.has(x.bn) ? false : (seen.add(x.bn), true)));
+    uniq.sort((x, y) => x.bn - y.bn);
+    const want = ref(uniq);
+    for (const order of [uniq, [...uniq].reverse(), shuffle(uniq), shuffle(uniq)]) {
+      assert.deepStrictEqual(SB(...mapsOf(order)), want, `trial=${t}`);
+    }
+  }
+});
+{
+  // 真 FA：扫筹块 15 钱包各买 0.15B；之后每块 3 笔 0.008B 的小单（<0.01B）
+  const T1 = 1700000000000;
+  const A = '0xhhr0000000000000000000000000000000000eeee';
+  const mk = (a, r) => ({ token_address: a, trade_type: 'buy', trader_address: r.w, sender_address: r.w, price_bnb: 2e-8,
+    bnb_amount: r.bnb, token_amount: r.bnb / 2e-8, block_number: r.blk, log_index: r.li, timestamp: T1 + r.ms, tx_hash: `0x${r.blk}_${r.li}_${r.ms}`, platform: 'flap' });
+  const rows = [];
+  for (let i = 0; i < 15; i++) rows.push({ blk: 100, li: i + 1, ms: 0, w: `0xcrew${i}`, bnb: 0.15 });
+  let k = 0;
+  for (let b = 101; b <= 106; b++) for (let j = 0; j < 3; j++) rows.push({ blk: b, li: j + 1, ms: (b - 100) * 1000, w: `0xretail${k++ % 9}`, bnb: 0.008 });
+  const sweepRows = rows.filter((r) => r.blk === 100);
+  check('I4 真 FA 端到端：扫筹块 15 钱包 → maxBlockBuyWallets=15；之后 6 块每块 3×0.008B → 块后每块买入中位=0.024（四位小数）', () => {
+    const fa = mkFA();
+    fa.registerToken(A, { createdAtMs: T1, totalSupply: 1e9, symbol: 'SW', platform: 'flap' });
+    for (const r of rows) fa.processTick(mk(A, r), { emitFactors: false });
+    const f = fa.buildFactorMap(A, T1 + 7000);
+    assert.strictEqual(f.maxBlockBuyWallets, 15);
+    assert.strictEqual(f.postSweepMedBlockBuyBnb, 0.024);
+    assert.strictEqual(f.maxBlockBuyCircPct >= 50, true, '扫筹块钱包持仓占流通应 >=50');
+  });
+  check('I5 ★事故现场反证：「小单」口径——带 0.01B 尘埃门的 _buyBlocks 块表里扫筹块之后一块都没有（0.008B 全被滤掉），用它算中位数=null；本案新表 _blockBuyBnbAll 6 块俱全', () => {
+    const fa = mkFA();
+    fa.registerToken(A, { createdAtMs: T1, totalSupply: 1e9, symbol: 'SW', platform: 'flap' });
+    for (const r of rows) fa.processTick(mk(A, r), { emitFactors: false });
+    const st = fa._states.get(A);
+    const postDusted = [...st._buyBlocks.keys()].filter((bn) => bn > 100);
+    assert.deepStrictEqual(postDusted, [], '0.01B 尘埃门块表不应含 0.008B 的块');
+    assert.strictEqual(SB(st._blockBuyWalletsAll, st._buyBlocks ? new Map([...st._buyBlocks].map(([bn, e]) => [bn, e.bnb])) : new Map()).medPostBuyBnb, null, '用带尘埃门的块表 → 中位数缺证据');
+    const postAll = [...st._blockBuyBnbAll.keys()].filter((bn) => bn > 100);
+    assert.strictEqual(postAll.length, 6);
+  });
+  check('I6 ★两阶段喂食（deferWallet）：价格段先喂、钱包段倒序回推 → 两键 + 持仓键与直推逐位相同（恰计一次、乱序收敛）', () => {
+    const dFA = mkFA(), defFA = mkFA();
+    const A1 = A + '1', A2 = A + '2';
+    dFA.registerToken(A1, { createdAtMs: T1, totalSupply: 1e9, symbol: 'D', platform: 'flap' });
+    defFA.registerToken(A2, { createdAtMs: T1, totalSupply: 1e9, symbol: 'E', platform: 'flap' });
+    const buf = [];
+    for (const r of rows) {
+      dFA.processTick(mk(A1, r), { emitFactors: false });
+      const res = defFA.processTick(mk(A2, { ...r, w: '0xrouter' }), { emitFactors: false, deferWallet: true });
+      buf.push({ ...mk(A2, r), price_accepted: res.priceAccepted });
+    }
+    for (const t of buf.reverse()) defFA.applyWalletTick(t);
+    const f1 = dFA.buildFactorMap(A1, T1 + 7000), f2 = defFA.buildFactorMap(A2, T1 + 7000);
+    for (const key of [...SWEEP_KEYS, 'maxBlockBuyCircPct']) assert.strictEqual(f2[key], f1[key], `${key}: defer=${f2[key]} direct=${f1[key]}`);
+    assert.strictEqual(f2.maxBlockBuyWallets, 15);
+    assert.strictEqual(f2.postSweepMedBlockBuyBnb, 0.024);
+  });
+  check('I7 非单调（「推迟不是剔除」语义）：之后无买入块 null → 1 块小单 0.024 → 来一块 0.3B 大单变 0.3 → 再来一块小单回 0.024', () => {
+    const fa = mkFA();
+    fa.registerToken(A, { createdAtMs: T1, totalSupply: 1e9, symbol: 'SW', platform: 'flap' });
+    for (const r of sweepRows) fa.processTick(mk(A, r), { emitFactors: false });
+    assert.strictEqual(fa.buildFactorMap(A, T1 + 1000).postSweepMedBlockBuyBnb, null);
+    fa.processTick(mk(A, { blk: 101, li: 1, ms: 1000, w: '0xretail0', bnb: 0.008 }), { emitFactors: false });
+    fa.processTick(mk(A, { blk: 101, li: 2, ms: 1000, w: '0xretail1', bnb: 0.008 }), { emitFactors: false });
+    fa.processTick(mk(A, { blk: 101, li: 3, ms: 1000, w: '0xretail2', bnb: 0.008 }), { emitFactors: false });
+    assert.strictEqual(fa.buildFactorMap(A, T1 + 2000).postSweepMedBlockBuyBnb, 0.024);
+    fa.processTick(mk(A, { blk: 102, li: 1, ms: 2000, w: '0xbig', bnb: 0.3 }), { emitFactors: false });
+    assert.strictEqual(fa.buildFactorMap(A, T1 + 3000).postSweepMedBlockBuyBnb, 0.3);
+    for (let j = 0; j < 3; j++) fa.processTick(mk(A, { blk: 103, li: j + 1, ms: 3000, w: `0xretail${j}`, bnb: 0.008 }), { emitFactors: false });
+    assert.strictEqual(fa.buildFactorMap(A, T1 + 4000).postSweepMedBlockBuyBnb, 0.024);
+  });
+}
+{
+  // 分类端到端：首块 1 钱包小买（首块占比 <29%）→ 第 2 块 15 钱包扫筹 → 之后 200 秒小单托价
+  const T2 = 1700000000000;
+  const build = (suffix, postBnb) => {
+    const a = `0xhhr0000000000000000000000000000000000${suffix}`;
+    const fa = mkFA();
+    fa.registerToken(a, { createdAtMs: T2, totalSupply: 1e9, symbol: 'TP', platform: 'flap' });
+    const mkT = (blk, li, ms, w, bnb, price) => ({ token_address: a, trade_type: 'buy', trader_address: w, sender_address: w, price_bnb: price,
+      bnb_amount: bnb, token_amount: bnb / price, block_number: blk, log_index: li, timestamp: T2 + ms, tx_hash: `0x${blk}_${li}_${ms}_${w}`, platform: 'flap' });
+    fa.processTick(mkT(200, 1, 0, '0xfirst', 0.05, 1.1e-8), { emitFactors: false });
+    for (let i = 0; i < 15; i++) fa.processTick(mkT(201, i + 1, 1000, `0xcrew${i}`, 0.15, 1.5e-8), { emitFactors: false });
+    let k = 0;
+    for (let s = 2; s <= 200; s++) {
+      const price = 2.0e-8 * (1 + s * 0.001); // 慢爬：200 秒 +20% → 市值 20~24B
+      for (let j = 0; j < 2; j++) fa.processTick(mkT(201 + s, j + 1, s * 1000, `0xretail${k++ % 9}`, postBnb, price), { emitFactors: false });
+    }
+    const now = T2 + 200 * 1000;
+    const f = fa.buildFactorMap(a, now);
+    return { a, f, fa };
+  };
+  const effOn = { ...effectivePointTypeActive(null), [ID]: true };
+  check('I8 ★分类端到端：扫筹块 15 钱包 + 之后 200 秒每块 2×0.008B 小单托价（中位 0.016B）→ 其余子句全过，仍落 normal（被子句拒）', () => {
+    const { f } = build('a1', 0.008);
+    const others = f.tokenAgeSec >= 180 && f.minMcap180s >= 10 && f.relTrades180s >= 6 && f.marketCap <= 25 && f.holdersExDust >= 15
+      && f.firstBlockBuySupplyPct < 29 && f.actTotalBnb30s <= 4.5 && f.anchorTickIsBuy === 1 && f.chg5Pct >= 0 && (f.fallLegSec === null || f.fallLegSec < 15);
+    assert.ok(others, JSON.stringify({ age: f.tokenAgeSec, minMc: f.minMcap180s, cnt: f.relTrades180s, mc: f.marketCap, h: f.holdersExDust, fb: f.firstBlockBuySupplyPct, act30: f.actTotalBnb30s, aBuy: f.anchorTickIsBuy, chg5: f.chg5Pct }));
+    assert.strictEqual(f.maxBlockBuyWallets, 15);
+    assert.ok(f.maxBlockBuyCircPct >= 50, '块钱包持仓 ' + f.maxBlockBuyCircPct);
+    assert.strictEqual(f.postSweepMedBlockBuyBnb, 0.016);
+    assert.strictEqual(classifyPointType(f, effOn).type, 'normal');
+    // 事故现场反证：只把中位数覆写成 0.1（托价单不小）→ 立刻归本类型
+    assert.strictEqual(classifyPointType({ ...f, postSweepMedBlockBuyBnb: 0.1 }, effOn).type, ID);
+    // 只撤掉扫筹块（钱包数 14）→ 也归本类型
+    assert.strictEqual(classifyPointType({ ...f, maxBlockBuyWallets: 14 }, effOn).type, ID);
+  });
+  check('I9 ★分类端到端（同模板赢家）：扫筹之后每块 2×0.05B 真买盘（中位 0.1B）→ 归 high_hold_retail', () => {
+    const { f } = build('a2', 0.05);
+    assert.strictEqual(f.maxBlockBuyWallets, 15);
+    assert.strictEqual(f.postSweepMedBlockBuyBnb, 0.1);
+    assert.strictEqual(classifyPointType(f, effOn).type, ID);
+  });
+}
+check('I10 ★★案源帧回归：10 张模板票 975 笔真实 ticks（买点 fire tick 之前、尘门 0.001、链上序）逐笔转写喂真 FA = 182 真 FA 重放读数；6 张亏/平票被子句拒、4 张同模板赢家放行', () => {
+  const fx = JSON.parse(fs.readFileSync(path.join(ROOT, 'test', '_fixture_high_hold_sweep_tokens.json'), 'utf8'));
+  assert.strictEqual(fx.length, 10);
+  assert.strictEqual(fx.reduce((n, t) => n + t.rows.length, 0), 975);
+  const T3 = 1700000000000, BN0 = 50000000;
+  const rowsOut = [];
+  for (const t of fx) {
+    assert.ok(/^0x[0-9a-f]{40}$/.test(t.addr), '地址格式 ' + t.sym);
+    const fa = mkFA();
+    fa.registerToken(t.addr, { createdAtMs: T3, totalSupply: t.supply, symbol: t.sym, platform: t.platform });
+    let last = 0;
+    t.rows.forEach(([dbn, li, isBuy, w, price, bnb, tokK, dt], k) => {
+      last = dt;
+      fa.processTick({ token_address: t.addr, trade_type: isBuy ? 'buy' : 'sell', trader_address: '0xf' + w, sender_address: '0xf' + w,
+        price_bnb: price, bnb_amount: bnb, token_amount: tokK * 1000, block_number: BN0 + dbn, log_index: li,
+        timestamp: T3 + dt, tx_hash: '0xt' + k, platform: t.platform }, { emitFactors: false });
+    });
+    const f = fa.buildFactorMap(t.addr, T3 + last);
+    assert.strictEqual(f.maxBlockBuyWallets, t.expect.maxW, `${t.sym} maxBlockBuyWallets`);
+    assert.ok(Math.abs(f.postSweepMedBlockBuyBnb - t.expect.med) <= 1e-9, `${t.sym} postSweepMedBlockBuyBnb ${f.postSweepMedBlockBuyBnb} ≠ ${t.expect.med}`);
+    assert.ok(Math.abs(f.maxBlockBuyCircPct - t.expect.hold) <= 0.11, `${t.sym} maxBlockBuyCircPct ${f.maxBlockBuyCircPct} ≠ ${t.expect.hold}`);
+    const pass = ev.evaluate(clauseAst, { ...GOOD, maxBlockBuyWallets: f.maxBlockBuyWallets, maxBlockBuyCircPct: f.maxBlockBuyCircPct, postSweepMedBlockBuyBnb: f.postSweepMedBlockBuyBnb });
+    assert.strictEqual(pass, t.tag.endsWith('keep'), `${t.sym}（${t.tag}，${t.roi}%）子句结论 ${pass}`);
+    rowsOut.push({ tag: t.tag, sym: t.sym, roi: t.roi, maxW: f.maxBlockBuyWallets, med: f.postSweepMedBlockBuyBnb, hold: f.maxBlockBuyCircPct, pass });
+  }
+  // 用户在 V3 里点名的 4 张全在「被拒」里；同模板赢家全在「放行」里
+  for (const sym of ['币安英雄', 'GOAT', '宝贝狗', '团结']) assert.ok(rowsOut.some((r) => r.sym === sym && !r.pass && r.roi < -50), sym);
+  for (const sym of ['扭羊歌']) assert.ok(rowsOut.some((r) => r.sym === sym && r.pass && r.roi > 100), sym);
+  const rej = rowsOut.filter((r) => !r.pass), keep = rowsOut.filter((r) => r.pass);
+  assert.strictEqual(rej.length, 6); assert.strictEqual(keep.length, 4);
+  assert.ok(rej.every((r) => r.roi < 2) && keep.every((r) => r.roi > 10), '被拒集无赢家、放行集全是赢家');
+  // 线 0.027 落在数据空档：被拒的最高中位 < 0.027 < 放行的最低中位
+  assert.ok(Math.max(...rej.map((r) => r.med)) < 0.027 && 0.027 < Math.min(...keep.map((r) => r.med)));
 });
 
 console.log(`\n结果：${pass} 通过 / ${fail} 失败`);
