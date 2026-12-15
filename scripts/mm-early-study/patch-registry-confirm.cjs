@@ -41,7 +41,7 @@ function doCheck() {
     // 判据 = 普通做市币判据只改三个数（两层同文由构造保证）；policy ≡ 普通做市币
     conditionExact: !!t && t.condition === DEF.CONDITION && DEF.CONDITION === DEF.deriveCondition(regular.condition),
     policyEqualsRegular: !!t && same(t.policy, regular.policy) && same(t.policy, DEF.POLICY),
-    premiseExact: !!t && same(t.premise, DEF.PREMISE) && same(EP.normalizePremise(t, R.POINT_TYPES), { confirmTypeId: DEF.CONFIRM_TYPE_ID, timeoutMs: DEF.TIMEOUT_SEC * 1000 }),
+    premiseExact: !!t && same(t.premise, DEF.PREMISE) && same(EP.normalizePremise(t, R.POINT_TYPES), { confirmTypeId: DEF.CONFIRM_TYPE_ID, timeoutMs: DEF.TIMEOUT_SEC * 1000, confirmGate: true }),
     rankAfterRegular: iReg >= 0 && iNew === iReg + 1,
     regularUntouched: regular.condition === DEF.REGULAR_CONDITION && regular.active === true,
     activeSet: same(activeIds, ACTIVE_MAIN.flatMap((id) => (id === DEF.CONFIRM_TYPE_ID ? [id, DEF.TYPE_ID] : [id]))),
