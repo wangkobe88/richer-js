@@ -4,8 +4,10 @@
  *
  * 用户裁定：「我们买入是因为它是"做市币"，但如果这个前提不成立了，那么确实应该快速卖出而不是一直拿着」。
  *
- * 点位类型注册表条目可选字段 `premise = { confirmType, timeoutSec }`：
- *   「本类型买入的前提 = confirmType 类型的判据在买入后 timeoutSec 秒内成立」。
+ * 点位类型注册表条目可选字段 `premise = { confirmType, timeoutSec, confirmGate? }`：
+ *   「本类型买入的前提 = confirmType 类型的判据在买入后 timeoutSec 秒内成立，且在成立的那一刻（= 确认腿的买点）
+ *    确认腿的门不拒它」——confirmGate 缺省 true：前提成立时按确认类型的 policy 把统一门层再过一遍（确认帧补门），
+ *   确认腿会拒的票立即硬出口（否则早买 = 绕过确认腿的门：门臂是在严格帧上校准的，早买帧上证据不足的臂 fail-open 放行）。
  * 引擎侧（AbstractTradingEngine，实时/虚拟与回测同款）：
  *   ① 策略买成交点锁存「待确认」（FA setEntryPremise；买入类型不带 premise = 清）；
  *   ② 之后每次持仓因子表构建先判前提：成立 → 锁存「已确认」，此后与普通仓位无异（常规卖腿体系接管）；
@@ -17,6 +19,8 @@
 const { ConditionEvaluator } = require('../../strategies/ConditionEvaluator');
 
 const PREMISE_KEYS = Object.freeze(['confirmType', 'timeoutSec']);
+/** 可选键：confirmGate（布尔，缺省 true）——前提成立的那一刻按确认类型的 policy 把统一门层再过一遍（确认帧补门） */
+const PREMISE_OPTIONAL_KEYS = Object.freeze(['confirmGate']);
 /** timeoutSec 上界（秒）：前提确认是「早买几秒」的保命时限，不是持仓周期 */
 const PREMISE_MAX_TIMEOUT_SEC = 60;
 
@@ -39,7 +43,7 @@ function normalizePremise(type, registry) {
     const p = type.premise;
     if (!isPlainObject(p)) throw bad('须为对象 {confirmType, timeoutSec}');
     const keys = Object.keys(p);
-    const extra = keys.filter((k) => !PREMISE_KEYS.includes(k));
+    const extra = keys.filter((k) => !PREMISE_KEYS.includes(k) && !PREMISE_OPTIONAL_KEYS.includes(k));
     const missing = PREMISE_KEYS.filter((k) => !keys.includes(k));
     if (extra.length || missing.length) {
         throw bad(`键须恰为 {${PREMISE_KEYS.join(', ')}}（缺 ${missing.join('/') || '无'}；多 ${extra.join('/') || '无'}）`);
@@ -51,7 +55,8 @@ function normalizePremise(type, registry) {
     if (typeof target.condition !== 'string' || !target.condition) throw bad(`confirmType ${target.id} 没有判据（兜底类型不可作前提）`);
     if (typeof p.timeoutSec !== 'number' || !Number.isFinite(p.timeoutSec) || p.timeoutSec <= 0) throw bad('timeoutSec 须为正有限数（秒）');
     if (p.timeoutSec > PREMISE_MAX_TIMEOUT_SEC) throw bad(`timeoutSec 不得大于 ${PREMISE_MAX_TIMEOUT_SEC}`);
-    return { confirmTypeId: target.id, timeoutMs: p.timeoutSec * 1000 };
+    if (keys.includes('confirmGate') && typeof p.confirmGate !== 'boolean') throw bad('confirmGate 须为布尔（true=确认帧补门）');
+    return { confirmTypeId: target.id, timeoutMs: p.timeoutSec * 1000, confirmGate: p.confirmGate !== false };
 }
 
 /** 注册表内全部 premise 的启动防线（assertPointTypesValid 调用；不带 premise 的类型零变化） */

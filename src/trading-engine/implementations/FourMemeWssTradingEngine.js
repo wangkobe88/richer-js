@@ -1983,11 +1983,21 @@ class FourMemeWssTradingEngine extends AbstractTradingEngine {
     if (token.status === 'bought' && !this._buyingTokens.has(tokenAddress)) {
       // T319 续二 买入前提确认：待确认仓位先判前提——成立=锁存确认；时限已过（严格大于）仍未成立=硬出口
       // 全清（本 tick 不再评估卖腿）；其余情形照常。与回测主循环持仓路径同构挂点
-      if (this._premiseEnabled && this._premiseObserve(tokenAddress, factors, Date.now()) === 'due') {
-        this._premiseExit(token, factors, Date.now())
-          .catch(e => this.logger.error(this._experimentId, 'EntryPremise',
-            `${token.symbol || tokenAddress.slice(0, 10)} 前提未确认离场异常: ${e.message}`));
-        return;
+      if (this._premiseEnabled) {
+        const _premiseVerdict = this._premiseObserve(tokenAddress, factors, Date.now());
+        if (_premiseVerdict === 'due') {
+          this._premiseExit(token, factors, Date.now())
+            .catch(e => this.logger.error(this._experimentId, 'EntryPremise',
+              `${token.symbol || tokenAddress.slice(0, 10)} 前提未确认离场异常: ${e.message}`));
+          return;
+        }
+        if (_premiseVerdict === 'holds') {
+          // 前提条件刚成立 = 确认腿的买点：确认帧补门（过=已确认；确认腿会拒=硬出口），本 tick 不走卖腿
+          this._premiseConfirmGate(token, factors, Date.now())
+            .catch(e => this.logger.error(this._experimentId, 'EntryPremise',
+              `${token.symbol || tokenAddress.slice(0, 10)} 前提确认补门异常: ${e.message}`));
+          return;
+        }
       }
       // 引擎级止损双腿（tick 即时路径）：命中优先于策略腿——保命腿不等策略评估
       const _slHit = this._stopLossHit(factors);
@@ -3542,8 +3552,8 @@ class FourMemeWssTradingEngine extends AbstractTradingEngine {
    * 卖出过滤门——「买入是因为它是做市币，前提不成立了就快速卖出」）。卖出失败不清除锁存：下个 tick /
    * 1s 扫描重判重卖。live 成交走 _executeSellLive 既有防线（minOut 锚 / 熔断 / 记账钳制）。
    */
-  async _emitPremiseExitSell(token, factors, nowMs) {
-    const strategy = this._premiseExitStrategy(token.token);
+  async _emitPremiseExitSell(token, factors, nowMs, why = null) {
+    const strategy = this._premiseExitStrategy(token.token, why);
     const p = this._factorAggregator.getEntryPremise(token.token);
     this.logger.info(this._experimentId, 'EntryPremise',
       `${token.symbol || token.token.slice(0, 10)} 触发${strategy.name} | 持有=${p ? ((nowMs - p.sinceMs) / 1000).toFixed(1) : '?'}s | profitPercent=${factors.profitPercent?.toFixed(1)}%`);

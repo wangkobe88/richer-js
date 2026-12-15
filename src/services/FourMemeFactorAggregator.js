@@ -3362,11 +3362,11 @@ class FourMemeFactorAggregator extends EventEmitter {
         const state = this._states.get(tokenAddress);
         if (!state) return false;
         if (premise === null || premise === undefined) { state._entryPremise = null; return true; }
-        const { confirmTypeId, sinceMs, timeoutMs } = premise || {};
+        const { confirmTypeId, sinceMs, timeoutMs, confirmGate } = premise || {};
         if (typeof confirmTypeId !== 'string' || !confirmTypeId
             || typeof sinceMs !== 'number' || !Number.isFinite(sinceMs)
             || typeof timeoutMs !== 'number' || !Number.isFinite(timeoutMs) || timeoutMs <= 0) return false;
-        state._entryPremise = { confirmTypeId, sinceMs, timeoutMs, confirmed: false, confirmedAtMs: null };
+        state._entryPremise = { confirmTypeId, sinceMs, timeoutMs, confirmGate: confirmGate !== false, confirmed: false, confirmedAtMs: null, checking: false };
         return true;
     }
 
@@ -3375,6 +3375,26 @@ class FourMemeFactorAggregator extends EventEmitter {
         const state = this._states.get(tokenAddress);
         const p = state ? state._entryPremise : null;
         return p ? { ...p } : null;
+    }
+
+    /**
+     * T319 续二 续二：标记「确认帧补门评估中」（前提条件刚成立、统一门层正在按确认类型的 policy 评估）。写一次：
+     * 待确认 ∧ 未在评估 → true；已在评估 / 已确认 / 无前提 → false（防同一票重复评估）。评估期间 _premiseObserve 恒 none
+     *（既不重复发起、也不按时限离场——等这次评估的结论）。
+     */
+    markEntryPremiseChecking(tokenAddress) {
+        const state = this._states.get(tokenAddress);
+        const p = state ? state._entryPremise : null;
+        if (!p || p.confirmed || p.checking) return false;
+        p.checking = true;
+        return true;
+    }
+
+    /** T319 续二 续二：确认帧补门评估结束（通过 / 离场 / 异常）后解除「评估中」；无前提或已确认 → no-op */
+    releaseEntryPremiseChecking(tokenAddress) {
+        const state = this._states.get(tokenAddress);
+        const p = state ? state._entryPremise : null;
+        if (p) p.checking = false;
     }
 
     /**

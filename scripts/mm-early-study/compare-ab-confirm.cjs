@@ -4,7 +4,8 @@
  * 两条铁律与 scripts/tmp-round-pnl.cjs 相同：① 票级盈亏直接调 ExperimentStatsService.calculateTokenPnL（引擎同一函数）；
  * ② 回合盈亏之和逐票 = 票级盈亏（容差 1e-9），对不上立即 throw。
  * 回合 = 一笔买入到下一笔买入之间的全部卖出（与 attributeRounds 同一排序、同序对齐）。早买回合按结局分四类：
- *   exit      被「前提未确认离场」卖出（卖出信号 reason 含「前提未确认离场」）
+ *   exit      被「前提未确认离场」卖出（时限内前提条件没成立）
+ *   exitGate  被「前提不成立离场」卖出（前提成立但确认帧补门被拒——第二轮起）
  *   fastOther 时限内（≤ 时限 + 0.5s）被别的卖腿 / 硬出口卖出
  *   confirmed 持有时长超过时限且不是被前提离场卖出的（= 前提已成立，常规卖腿体系接管）
  *   open      到回放结束都没卖出
@@ -21,7 +22,8 @@ const { attributeRounds } = require(path.join(ROOT, 'scripts/tmp-round-pnl.cjs')
 const DEF = require('./ab-definition-confirm.cjs');
 const TYPE_ID = DEF.TYPE_ID, REG_ID = DEF.CONFIRM_TYPE_ID;
 const EPS = 1e-9;
-const EXIT_MARK = '前提未确认离场';
+const EXIT_MARK = '前提未确认离场';      // 超时仍未确认
+const GATE_MARK = '前提不成立离场';      // 确认帧补门被拒（第二轮起）
 const sgn = (x, n = 4) => (x >= 0 ? '+' : '') + x.toFixed(n);
 const med = (a) => { const x = a.filter((v) => v != null && Number.isFinite(v)).sort((p, q) => p - q); return x.length ? x[x.length >> 1] : null; };
 const ts = (t) => Date.parse(t.created_at || t.executed_at);
@@ -84,8 +86,9 @@ async function attribute(db, svc, expId) {
       const reasons = rw.sells.map(sellReason);
       const holdSec = rw.sells.length ? (ts(rw.sells[0]) - ts(rw.buy)) / 1000 : null;
       const rec = { addr: a, sym: r.sym || c.sym, type: r.type, pnl: r.pnl, roi: r.roiPct, cost: r.cost, cv: c.cv, age: c.age, idx: i,
-        holdSec, reasons, exitByPremise: reasons.some((x) => String(x || '').includes(EXIT_MARK)), soldOut: r.remainingCost <= EPS };
-      if (rec.type === TYPE_ID) rec.cls = rec.exitByPremise ? 'exit' : (holdSec == null ? 'open' : (holdSec <= DEF.TIMEOUT_SEC + 0.5 ? 'fastOther' : 'confirmed'));
+        holdSec, reasons, exitByGate: reasons.some((x) => String(x || '').includes(GATE_MARK)), soldOut: r.remainingCost <= EPS };
+      rec.exitByPremise = rec.exitByGate || reasons.some((x) => String(x || '').includes(EXIT_MARK));
+      if (rec.type === TYPE_ID) rec.cls = rec.exitByGate ? 'exitGate' : rec.exitByPremise ? 'exit' : (holdSec == null ? 'open' : (holdSec <= DEF.TIMEOUT_SEC + 0.5 ? 'fastOther' : 'confirmed'));
       roundsAll.push(rec); note(rec.type, rec);
     });
   }
@@ -136,10 +139,14 @@ const fmtType = (s) => `${s.n} 回合 胜 ${s.w}（${(100 * s.w / Math.max(1, s.
       const f = (x) => `${String(x.n).padStart(4)} 回合 胜 ${String(x.w).padStart(3)}（${(100 * x.w / Math.max(1, x.n)).toFixed(0).padStart(3)}%）净 ${sgn(x.pnl).padStart(8)} B 逐轮中位 ${x.medRoi == null ? '—' : sgn(x.medRoi, 1) + '%'}`;
       const tot = agg(E);
       console.log(`  早买回合（${TYPE_ID}）：${f(tot)} B 成本 ${tot.cost.toFixed(2)} B ROI ${((tot.pnl / Math.max(1e-9, tot.cost)) * 100).toFixed(2)}%`);
-      for (const cls of ['exit', 'fastOther', 'confirmed', 'open']) {
+      for (const cls of ['exit', 'exitGate', 'fastOther', 'confirmed', 'open']) {
         const x = agg(E.filter((r) => r.cls === cls));
         if (!x.n) continue;
         console.log(`    ${cls.padEnd(10)} ${f(x)} ｜ 持有中位 ${x.medHold == null ? '—' : x.medHold.toFixed(1)}s`);
+        if (cls === 'exitGate') {
+          const why = {}; for (const r of E.filter((x) => x.cls === cls)) { const m = /确认腿的门拒 ([^)]+)/.exec((r.reasons.find((x) => String(x || '').includes(GATE_MARK)) || '')); why[m ? m[1] : '?'] = (why[m ? m[1] : '?'] || 0) + 1; }
+          console.log('      确认帧门拒的拒因：' + Object.entries(why).sort((x, y) => y[1] - x[1]).map(([k, n]) => `${k}×${n}`).join('，'));
+        }
       }
       const cvs = E.map((r) => r.cv).filter((v) => v != null), ages = E.map((r) => r.age).filter((v) => v != null).sort((x, y) => x - y);
       console.log(`    入场：较发行价涨幅中位 ${cvs.length ? med(cvs).toFixed(1) + '%' : '—'}（${cvs.length ? Math.min(...cvs).toFixed(0) : '—'}~${cvs.length ? Math.max(...cvs).toFixed(0) : '—'}%）｜ 票龄中位 ${ages.length ? ages[ages.length >> 1] : '—'}s`);

@@ -128,11 +128,11 @@ for SPEC in "$@"; do
   TYPES=$(grep -a 'pointType 激活' "$LOG" | tail -1 | sed 's/^.*\] //' | cut -c1-560)
   PREFILTER=$(grep -a 'FA preFilter 已启用' "$LOG" | tail -1 | sed 's/^.*\] //' | cut -c1-200)
   PREMISE=$(grep -ac '买入前提确认已启用' "$LOG")
-  ARMED=$(grep -ac '早买待确认' "$LOG"); CONFIRMED=$(grep -ac '前提已确认' "$LOG"); PEXIT=$(grep -ac '触发前提未确认离场' "$LOG"); YIELD=$(grep -ac '前提腿让位' "$LOG")
+  ARMED=$(grep -ac '早买待确认' "$LOG"); CONFIRMED=$(grep -ac '前提已确认' "$LOG"); PEXIT=$(grep -ac '触发前提未确认离场' "$LOG"); YIELD=$(grep -ac '前提腿让位' "$LOG"); GEXIT=$(grep -ac '前提不成立' "$LOG"); CGOK=$(grep -ac '确认帧补门通过' "$LOG")
   SKIPPED=$(grep -a 'preFilterSkipped' "$LOG" | tail -1 | sed 's/^.*\] //' | grep -o 'preFilterSkipped[^ |]*' | head -1)
   { echo "EXP=$ID"; echo "ROLE=$ROLE"; echo "HEAD=$(git rev-parse --short HEAD)+AB_PATCH2"; echo "RC=$ERC"; echo "LOG=$LOG"; echo "ERROR=$E WRITE_FAIL=$W GATE_EXC=$G";
     echo "REPLAY=$REPLAY"; echo "STATS=$STATS"; echo "PACK=$PACKLINE"; echo "PT=$PTLINE"; echo "TYPES=$TYPES"; echo "PREFILTER=$PREFILTER";
-    echo "PREMISE_BANNER=$PREMISE ARMED=$ARMED CONFIRMED=$CONFIRMED PREMISE_EXIT=$PEXIT YIELD=$YIELD"; echo "PREFILTER_SKIPPED=$SKIPPED"; } >> "$SUM"
+    echo "PREMISE_BANNER=$PREMISE ARMED=$ARMED CONFIRMED=$CONFIRMED PREMISE_EXIT=$PEXIT YIELD=$YIELD GATE_EXIT=$GEXIT CONFIRM_GATE_OK=$CGOK"; echo "PREFILTER_SKIPPED=$SKIPPED"; } >> "$SUM"
   OK=1
   [ "$ERC" = "0" ] || { note "FAIL $ID 引擎退出码 $ERC（见 $OUT_DIR/run-ab-confirm-$TAG-$ID.out 尾部）"; OK=0; }
   { [ "$E" = "0" ] && [ "$W" = "0" ] && [ "$G" = "0" ]; } || { note "FAIL $ID 完整性三条不为 0：ERROR=$E 落库失败=$W 因子门异常=$G"; OK=0; }
@@ -154,7 +154,7 @@ for SPEC in "$@"; do
     [ "$ARMED" = "0" ] || { note "FAIL $ID 基线不该出现「早买待确认」（实际 $ARMED 条）"; OK=0; }
     [ "$YIELD" = "0" ] || { note "FAIL $ID 基线不该出现「前提腿让位」（实际 $YIELD 条）"; OK=0; }
   fi
-  [ "$OK" = "1" ] && note "[$ROLE] $ID 跑批完成（用时 $(( $(date +%s) - T0 ))s）｜$STATS｜早买待确认 $ARMED / 已确认 $CONFIRMED / 前提离场 $PEXIT / 让位 $YIELD" || RC=1
+  [ "$OK" = "1" ] && note "[$ROLE] $ID 跑批完成（用时 $(( $(date +%s) - T0 ))s）｜$STATS｜早买待确认 $ARMED / 已确认 $CONFIRMED / 前提离场 $PEXIT / 确认帧门拒 $GEXIT / 补门通过 $CGOK / 让位 $YIELD" || RC=1
 done
 note "串行回测结束 rc=$RC"
 echo "SERIAL_DONE $TAG rc=$RC" >> "$SUM"
