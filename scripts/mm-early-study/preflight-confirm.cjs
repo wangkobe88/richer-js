@@ -61,13 +61,14 @@ const same = (a, b) => JSON.stringify(sortKeys(a)) === JSON.stringify(sortKeys(b
   for (const x of rows) { if (!byWin.has(x.win)) byWin.set(x.win, {}); byWin.get(x.win)[x.role] = x; }
   for (const [win, g] of byWin) {
     if (!g.base || !g.arm) { console.log(`PREFLIGHT 窗口 ${win}：缺 base 或 arm 一侧`); bad++; continue; }
-    const strip = (c) => { const o = JSON.parse(JSON.stringify(c)); delete o.strategyId; delete o.strategyResolved; delete o.pointTypes; return o; };
-    const only = g.arm.cfg.pointTypes && g.base.cfg.pointTypes
-      ? Object.keys({ ...g.arm.cfg.pointTypes.active, ...g.base.cfg.pointTypes.active }).filter((k) => g.arm.cfg.pointTypes.active[k] !== g.base.cfg.pointTypes.active[k])
-      : ['(一侧无 pointTypes 段)'];
+    // config.name / strategyId / strategyResolved / pointTypes 之外须逐字相同（对拍只差包 + 类型激活）
+    const strip = (c) => { const o = JSON.parse(JSON.stringify(c)); for (const k of ['name', 'strategyId', 'strategyResolved', 'pointTypes']) delete o[k]; return o; };
+    // 类型激活按**有效激活表**比（base=实验级显式表停用早买类型；arm=无 pointTypes 段=注册表缺省含早买类型）
+    const tb = R.effectivePointTypeActive(R.resolvePointTypeOverride(g.base.cfg.pointTypes));
+    const ta = R.effectivePointTypeActive(R.resolvePointTypeOverride(g.arm.cfg.pointTypes));
+    const only = Object.keys(ta).filter((k) => ta[k] !== tb[k]);
     const okCfg = same(strip(g.arm.cfg), strip(g.base.cfg));
-    const okDiff = JSON.stringify(only) === JSON.stringify([DEF.TYPE_ID]) && g.base.cfg.pointTypes.active[DEF.TYPE_ID] === false
-      && (g.arm.cfg.pointTypes === undefined || g.arm.cfg.pointTypes === null || g.arm.cfg.pointTypes.active[DEF.TYPE_ID] === true);
+    const okDiff = JSON.stringify(only) === JSON.stringify([DEF.TYPE_ID]) && tb[DEF.TYPE_ID] === false && ta[DEF.TYPE_ID] === true;
     if (!okCfg || !okDiff) bad++;
     console.log(`PREFLIGHT 窗口 ${win}：其余 config 逐字相同=${okCfg} ｜ 类型激活只差 ${JSON.stringify(only)}（须恰为 [${DEF.TYPE_ID}]）=${okDiff}`);
   }
