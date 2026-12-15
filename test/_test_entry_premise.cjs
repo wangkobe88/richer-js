@@ -38,6 +38,7 @@ require.cache[DB_PATH] = {
 };
 
 const EP = require('../src/trading-engine/core/entry-premise');
+const FP = require('../src/market-analysis/factor-pre-buy-check');
 const FourMemeFactorAggregator = require('../src/services/FourMemeFactorAggregator');
 const PTR = require('../src/market-analysis/point-type-router');
 const MM = require('../src/market-analysis/market-maker-types');
@@ -610,14 +611,18 @@ console.log('H. 两引擎接线');
 console.log('I. A/B 对拍包构造纯函数（scripts/mm-early-study/ab-definition-confirm.cjs）');
 {
   const DEF = require('../scripts/mm-early-study/ab-definition-confirm.cjs');
-  check('I1 判据 = 普通做市币判据只改三个数（片段各恰替换一次；反向替换逐字还原）；policy ≡ 普通做市币', () => {
+  check('I1 判据 = 普通做市币判据只改三个数（片段各恰替换一次；反向替换逐字还原）；policy = 普通做市币 policy 去掉「只约束普通触发帧」臂（T325）', () => {
     assert.strictEqual(DEF.CONDITION, DEF.deriveCondition(DEF.REGULAR_CONDITION));
     for (const [a, b] of DEF.RELAXED) { assert.ok(!DEF.CONDITION.includes(a), `仍含 ${a}`); assert.ok(DEF.CONDITION.includes(b), `缺 ${b}`); }
     let back = DEF.CONDITION;
     for (const [a, b] of DEF.RELAXED) back = back.replace(b, a);
     assert.strictEqual(back, DEF.REGULAR_CONDITION);
-    assert.deepStrictEqual(DEF.POLICY, PTR.POINT_TYPES.find((t) => t.id === DEF.CONFIRM_TYPE_ID).policy);
+    const regularPolicy = PTR.POINT_TYPES.find((t) => t.id === DEF.CONFIRM_TYPE_ID).policy;
+    const earlyPolicy = PTR.POINT_TYPES.find((t) => t.id === DEF.TYPE_ID).policy;
+    assert.deepStrictEqual(DEF.POLICY, earlyPolicy);
     assert.strictEqual(DEF.POLICY.factorCheckArmActivate.length >= 10, true);
+    assert.ok(regularPolicy.factorCheckArmActivate.includes('mm_multi_wallet_bundle'), '普通做市币 policy 带 T325 新臂');
+    assert.ok(!earlyPolicy.factorCheckArmActivate.includes('mm_multi_wallet_bundle'), '早买待确认 policy 不带 T325 新臂');
     // 线值钉死（对拍臂就是这三条三个数；改线=改对拍定义，须连同静态分析台账一起动）
     assert.deepStrictEqual(DEF.RELAXED.map((x) => x[1]), ['actTotalBnb >= 1.4', 'tradedBlkCount >= 5', 'minMaxBlockSpan >= 5']);
     assert.strictEqual(DEF.TIMEOUT_SEC, 3);
@@ -945,6 +950,7 @@ console.log('K. 确认帧补门（T319 续二 续二：前提成立的那一刻 
   const F_YES = { actTotalBnb: 2.5, currentPriceBnb: 1e-9 }; const F_NO = { actTotalBnb: 1.4 };
   const TOKEN = { token: ADDR, chain: 'bsc', symbol: 'T', status: 'bought' };
   const REG_POLICY = PTR.POINT_TYPES.find((t) => t.id === 'market_maker_regular_pit').policy;
+  const REG_POLICY_CONFIRM = FP.stripConfirmGateSkipArms(REG_POLICY);
   // mkGateCtx 的分类桩在调用时读 REG_POLICY（常量定义于此、首次调用在其后）
 
   const faChecking = (ctx) => ctx._factorAggregator.getEntryPremise(ADDR).checking;
@@ -966,7 +972,9 @@ console.log('K. 确认帧补门（T319 续二 续二：前提成立的那一刻 
     assert.deepStrictEqual(g.strategy, { id: 'buy_3_26', signalGate: { bpPassLevels: ['neutral'] } }, '确认腿（不是早买腿）的 bpPassLevels');
     assert.strictEqual(g.signalId, null, '补门不是一次新信号');
     assert.strictEqual(g.factors, F_YES); assert.strictEqual(g.c.fireFactors, F_YES);
-    assert.strictEqual(g.c.pointTypePolicy, REG_POLICY, '此刻分类类型（普通做市币）的 policy');
+    assert.deepStrictEqual(g.c.pointTypePolicy, REG_POLICY_CONFIRM, '此刻分类类型（普通做市币）的 policy，剔除确认帧跳过臂（T325 mm_multi_wallet_bundle）');
+    assert.ok(REG_POLICY.factorCheckArmActivate.includes('mm_multi_wallet_bundle') && !g.c.pointTypePolicy.factorCheckArmActivate.includes('mm_multi_wallet_bundle'), '确认帧补门跳过 T325 新臂');
+    assert.notStrictEqual(g.c.pointTypePolicy, REG_POLICY, '不原地改注册表 policy');
     assert.strictEqual(g.c.pointTypeInfo.type, 'market_maker_regular_pit');
     assert.strictEqual(ctx.classifyCalls, 1, '确认帧上分类恰一次（同一份因子表）');
     assert.ok(ctx.logger.lines.some((l) => l.includes('前提已确认（确认帧补门通过）') && l.includes('持有=0.5s')));

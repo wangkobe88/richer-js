@@ -3137,7 +3137,19 @@ class FourMemeFactorAggregator extends EventEmitter {
                         _bw = new Set();
                         state._blockBuyWalletsAll.set(blockNumber, _bw);
                     }
+                    const _bwBefore = _bw.size;
                     _bw.add(walletAddr);
+                    // T325 多钱包捆绑买盘钱包占比原料（bundle4WalletBuyerSharePct）：
+                    // 块买家钱包数 >=4 时，该块全部钱包并入「多钱包捆绑买家」并集。
+                    // 跨线（3→4）时把已有 4 个钱包一并补入；过线后的新钱包直接并入。
+                    // Set.add 幂等 → defer 乱序回推收敛（块钱包集合只增）。
+                    if (_bw.size >= 4) {
+                        if (_bwBefore < 4) {
+                            for (const _mw of _bw) state._multiWalletBlockBuyers.add(_mw);
+                        } else {
+                            state._multiWalletBlockBuyers.add(walletAddr);
+                        }
+                    }
                 }
             }
             // ── 等额买簇原料（T74 2026-10-26 0x8c4a…7777 对倒案）：amountKey → 同额买入
@@ -4012,6 +4024,9 @@ class FourMemeFactorAggregator extends EventEmitter {
                                      //   买盘行，wallet 非空才入 Set（null wallet 无法归簇）
             _blockBuyBnbAll: new Map(),  // T317 续四 blk → 该块买入额（BNB）合计，无尘埃门、全史不裁
                                      //   （postSweepMedBlockBuyBnb 原料；写点在 _blockBuyAgg 的 isBuy 段）
+            _multiWalletBlockBuyers: new Set(), // T325 多钱包捆绑买盘钱包占比（bundle4WalletBuyerSharePct 分子）：
+                                     //   在任一「同块 >=4 个买入钱包」的块里买过的钱包并集；全史不裁、
+                                     //   写点=_blockBuyWalletsAll 同处（wallet 段），Set.add 幂等 → defer 乱序收敛
             _evenBuyBuckets: new Map(),  // amountKey(6 位小数) → 同额买入钱包 Set（evenCluster*
                                      //   三键原料，T74 2026-10-26 0x8c4a…7777 对倒案观察键）；
                                      //   跨块金额维度聚合（对 bundle 单块口径的分批稀释免疫）；
@@ -7205,6 +7220,10 @@ class FourMemeFactorAggregator extends EventEmitter {
             : { maxWallets: 0, medPostBuyBnb: null };
         const _maxBlkBuyWallets = _sweep.maxWallets;
         const _postSweepMedBuy = _sweep.medPostBuyBnb;
+        // T325 多钱包捆绑买盘钱包占比（先算成标量再写普通键；分母=_buyerAddresses 全史买入钱包）
+        const _bundle4WalletBuyerSharePct = state._buyerAddresses.size > 0
+            ? parseFloat((100 * state._multiWalletBlockBuyers.size / state._buyerAddresses.size).toFixed(2))
+            : null;
         const factors = {
             age,
             tokenAgeSec,
@@ -8019,6 +8038,11 @@ class FourMemeFactorAggregator extends EventEmitter {
             // postSweepMedBlockBuyBnb=钱包数最多的买入块之后各买入块买入额中位数（之后无买入块 null=缺证据）
             maxBlockBuyWallets: _maxBlkBuyWallets,
             postSweepMedBlockBuyBnb: _postSweepMedBuy,
+            // T325 多钱包捆绑买盘钱包占比 %：买入钱包中在「同块 >=4 个买入钱包」的块里买过的钱包占比
+            // （多钱包捆绑买家并集 ÷ 全史买入钱包数 ×100；块集合全史不裁、含当前开放块；null=尚无买入钱包
+            //  fail-closed；有买入钱包但无 >=4 钱包块 = 0 有证据零值）。做市买点帧门 mm_multi_wallet_bundle
+            //  的判据键（普通做市币专属）。
+            bundle4WalletBuyerSharePct: _bundle4WalletBuyerSharePct,
 
             // R 组：RSI 存留键（已闭合桶=因果；warmup null fail-closed）
             rsi14Sec,

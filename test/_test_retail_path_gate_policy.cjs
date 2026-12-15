@@ -2,7 +2,7 @@
 /**
  * T213b 好散户币通路包策略单测（零 DB 零网络）：
  *   A. filterArmsByClass 决策核：null=现行语义 bit 不变 / 'cheat'=效果类全撤+作弊类保留
- *      + act_ultra 死分支已随 PT174 删除
+ *      + act_ultra 死分支已随 PT175 删除
  *   B. evaluateFactorPreBuy armClass 透传（最小快照端到端：quality 臂不拒）
  *   C. validatePack gatePolicy 白名单（合法过 / 未知键拒 / 非法值拒）
  */
@@ -43,7 +43,7 @@ console.log('A. filterArmsByClass 决策核');
     const r = filterArmsByClass({ arms: ['launch_squad_dominance'], pvpReason: null, actLevel: 'ultra', tailReason: null, famousReason: null }, 'cheat');
     assert.strictEqual(r.reason, 'launch_squad_dominance');
   });
-  check('A6 作弊类全集 7 码（防误改；FP85 精简后删 cd403/cd412/cd414/slow_pump_unload；PT174 起删 act_ultra 死分支）', () => {
+  check('A6 作弊类全集 7 码（防误改；FP86 精简后删 cd403/cd412/cd414/slow_pump_unload；PT175 起删 act_ultra 死分支）', () => {
     assert.strictEqual(CHEAT_CLASS_ARM_CODES.size, 7);
     for (const c of ['launch_squad_dominance', 'even_split_crew', 'oversell_residual', 'arb_bot_holdings',
       'cd400_dump_no_absorption', 'dump_pair_low_absorption',

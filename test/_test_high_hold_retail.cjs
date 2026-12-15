@@ -237,8 +237,8 @@ check('B1 条目存在 / active:false / label / 判据全文 / policy 全豁免+
     actFront: 'pass', cheatCheck: 'skip', buyPoint: 'stuffingOnly',
   });
 });
-check('B2 版本 PT174（PT169=本臂名单参与子句；PT171=T319 续二 mm_early_confirm；PT174=删 T315/T321 休眠类型）+ assertPointTypesValid 过 FA 真键集', () => {
-  assert.strictEqual(POINT_TYPE_VERSION, 'PT174');
+check('B2 版本 PT175（PT169=本臂名单参与子句；PT171=T319 续二 mm_early_confirm；PT175=删 T315/T321 休眠类型）+ assertPointTypesValid 过 FA 真键集', () => {
+  assert.strictEqual(POINT_TYPE_VERSION, 'PT175');
   assertPointTypesValid([...mkFA().getFactorKeys()]);
 });
 

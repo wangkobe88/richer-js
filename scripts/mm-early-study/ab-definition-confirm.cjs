@@ -57,7 +57,12 @@ function deriveCondition(from = REGULAR.condition) {
 }
 
 const CONDITION = deriveCondition();
+// T325：普通做市币 policy 新增的「只约束普通做市币触发帧」臂（确认帧补门跳过）不抄进早买类型 policy
+const { CONFIRM_GATE_SKIP_ARM_CODES } = require('../../src/market-analysis/factor-pre-buy-check.js');
 const POLICY = JSON.parse(JSON.stringify(REGULAR.policy));
+if (Array.isArray(POLICY.factorCheckArmActivate)) {
+  POLICY.factorCheckArmActivate = POLICY.factorCheckArmActivate.filter((c) => !CONFIRM_GATE_SKIP_ARM_CODES.has(c));
+}
 const PREMISE = { confirmType: CONFIRM_TYPE_ID, timeoutSec: TIMEOUT_SEC };
 
 /** 注册表条目（patch-registry-confirm.cjs 写入；键序即此处字面量序） */

@@ -8977,3 +8977,22 @@ AND tradedBlkCount >= 3 AND minMaxBlockSpan >= 3
 - 单测同步：`_test_sell_debounce_leg_config` F16 条件字面 + F20 退役子句表移除 `drawdownFromHighestSinceLastBuy`（T324 起合法用于本腿）；`_test_mm_regular_type` D2 条件字面 + D4 新键分档真值表（13.4 下界 / mid 8.1 下界 / mid −29.9 不卖 −30 卖 / low −39 不卖 −40 卖 / normal 浮亏 −30 不再触发 / marketCap null 归 normal / 回撤 null fail-closed）；`docs/当前最优买卖策略.md` 卖腿表同步。
 
 *引擎 A/B*：待跑（三窗 w48-1/2/3-cand 克隆对拍）。
+
+---
+
+## T325 做市买点帧门·多钱包捆绑买盘占比过高臂 `mm_multi_wallet_bundle`（FP86 / PT175；2026-12-15）
+
+*起因*：2026-12-15 用户看实盘 `b2f2c713` 票 `0x33b2c4649a3b720ea000875558652572123a7777` 的信号页：「这个形态所有的上涨绝大多数来自多捆绑 block，形态感觉非常差，你可以看一下，做市币买入捆绑居多没问题，但是多钱包捆绑占比多，显然是没人参与，能不能控？可以基于 9715271e / 7cf6f6ec / a0492195 三个实验看」→ 静态分析后用户裁定：「是的，这个是只能针对 market_maker_regular_pit，增加一个因子门，先干掉 ≥60 的吧」。
+
+*现场（实盘 b2f2c713；普通做市币 P26 买入）*：11:20:56（票龄 7.06s）买入 0.004 BNB → 11:21:14 卖出 0.0019 BNB（≈ −53%）。fire tick 在块 139480510（票龄 7.06s，25 笔）：已见买入块 496(1 钱包)/497(3)/498(1)/499(4)/502(1)/506(2)/510(10，当前开放块)；≥4 钱包块 BNB 占比 55.09%，**22 个买入钱包中 14 个（63.64%）在 ≥4 钱包的块里买过**。既有十条普通做市门臂全部放行（`bundle2WalletBnbSharePct=81.35`<92、`maxBlockBuyBnb=0.9866`、`top2BlockBuyBnb=1.7762`、`tradedBlkChg10Pct=null`、`maxBlockBuyWallets=10`）。
+
+*口径与静态依据*（w48 三窗 `a0492195`/`7cf6f6ec`/`9715271e`，PT174/FP85 同代码基线；FA 买入块表口径在 1080 条做市信号上与引擎既有键逐条对齐：`bundle2WalletBnbSharePct` / `bundleBlockDensityPct` / `maxBlockBuyWallets` 零差异）：
+- 新 FA 键 `bundle4WalletBuyerSharePct` = 买入钱包中在「同块 ≥4 个买入钱包」的块里买过的钱包占比 %（多钱包捆绑买家并集 ÷ 全史买入钱包数 ×100；块集合全史不裁、含 fire 所在当前开放块；无买入钱包=null fail-closed，有买入钱包无 ≥4 钱包块=0）。
+- 普通做市币已成交 112 回合：`>=60` 命中 15 回合（w1 7 / w2 5 / w3 3）1 胜（6.7%）**Σ −0.7490 B / ROI −25.0%**；留集 97 回合 23.7% 胜 Σ +1.6523 B / ROI +8.5%；三窗逐窗命中都低于留集（w1 −26.4% vs −8.8%；w2 −29.0% vs +6.7%；w3 −14.9% vs +43.5%）。案源 live 票 `bundle4WalletBuyerSharePct=63.64`（≥60 命中）。
+- 反证/边界：同条件在 `mm_early_confirm` 早买帧方向相反（命中 32 回合 Σ +2.17 B，其中确认持仓 7 笔 +1.955 B：WWMI +0.70 / FIST +0.61 / 马上有¥ +0.44 / 周继平 +0.25 等）→ 本臂仅 `market_maker_regular_pit` policy 激活；`mm_early_confirm` 不激活，且 `_premiseConfirmGate` 经 `stripConfirmGateSkipArms` 跳过本臂（`CONFIRM_GATE_SKIP_ARM_CODES`，早买确认帧不补门）。既有 `maxBlockBuyWallets=/bundleClusterSize` 等键三窗方向不稳（高值反而常赢），未采用。
+
+*实现（main）*：`src/services/FourMemeFactorAggregator.js` 新增 per-token `_multiWalletBlockBuyers: Set`，写点=_blockBuyWalletsAll 同一钱包段（块钱包数跨 3→4 时把已有 4 个钱包一并并入；过线后新钱包直接并入；Set 幂等 → 两阶段 defer 乱序回推收敛），读点计算 `bundle4WalletBuyerSharePct` 普通键（字面量无展开）；`src/market-analysis/factor-pre-buy-check.js` 新增 `armMmMultiWalletBundle`（`>=60`、缺证据 fail-open）、显式激活臂末位 `mm_multi_wallet_bundle`（participant 类别 `participation`）、`CONFIRM_GATE_SKIP_ARM_CODES` / `stripConfirmGateSkipArms`，版本 FP86；`src/market-analysis/point-type-router.js` 普通做市币 policy `factorCheckArmActivate` 末位追加本臂（11 条），`mm_early_confirm` 保持 10 条，版本 PT175；`src/trading-engine/core/AbstractTradingEngine.js` `_premiseConfirmGate` 对分类 policy 调 `stripConfirmGateSkipArms`；信号页镜像 `experiment_signals.js` 类别表加本臂（模板 `?v=461`）；`scripts/mm-early-study/ab-definition-confirm.cjs` POLICY 派生排除 `CONFIRM_GATE_SKIP_ARM_CODES`。
+
+*单测*：新增 `test/_test_mm_multi_wallet_bundle_arm.cjs`（20 条：FA 键口径/跨线补入/卖出不计/重叠去重/开放块计入/两阶段 720 全排列收敛/晚到钱包补成 4 钱包块；臂真值表与 fail-open；激活面仅普通做市币；真门层分派；确认帧补门 strip 与源码锁；门行文案/镜像/接线源码锁）。既有单测版本/门数/清单/门行尾序/源码锁同步（FP86 / PT175、门码 57、门行全集 72、做市清单 11 条）；受影响测试全绿。
+
+*引擎 A/B*：待跑（并行会话 T323 回测进行中；三窗 w48-1/2/3-cand 克隆对拍：对照 = 同代码撤本臂或 PT175 前基线，臂 = PT175）。

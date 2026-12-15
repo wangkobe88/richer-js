@@ -1,5 +1,5 @@
 #!/usr/bin/env node
-// 单测：高点站住臂两条显式激活因子门臂 high_hold_peak_dry / high_hold_long_gap（T317 续七 / FP85 / PT174）
+// 单测：高点站住臂两条显式激活因子门臂 high_hold_peak_dry / high_hold_long_gap（T317 续七 / FP86 / PT175）
 //   + FA 新键 relTrades60s（_dualWindowFloorStats 同趟多计 60s 窗可靠成交笔数）
 //   ① high_hold_peak_dry = postPeakLiqPct <= 8 ∧ athVsLaunchPct >= 100 ∧ relTrades60s <= 25「冲高后流动性缩水」
 //   ② high_hold_long_gap = maxTickGapSec >= 300「买前长断档」
@@ -168,9 +168,9 @@ check('B4 armHighHoldLongGap 真值表：恰线 300 命中、299.99 不命中；
 
 console.log('C. 注册表 / policy / 显式激活臂登记');
 const ENTRY = PTR.POINT_TYPES.find((t) => t.id === ID);
-check('C1 版本 FP85 / PT174', () => {
-  assert.strictEqual(FP.FACTOR_PREBUY_VERSION, 'FP85');
-  assert.strictEqual(PTR.POINT_TYPE_VERSION, 'PT174');
+check('C1 版本 FP86 / PT175', () => {
+  assert.strictEqual(FP.FACTOR_PREBUY_VERSION, 'FP86');
+  assert.strictEqual(PTR.POINT_TYPE_VERSION, 'PT175');
 });
 check('C2 high_hold_retail policy：skip + factorCheckArmActivate=[high_hold_peak_dry, high_hold_long_gap]', () => {
   assert.deepStrictEqual(ENTRY.policy, {
@@ -182,7 +182,7 @@ check('C2 high_hold_retail policy：skip + factorCheckArmActivate=[high_hold_pea
 check('C3 两臂在 ACTIVATION_ONLY_ARM_CODES 末位 / GATE_ARM_CODES / 类别映射（entry / liquidity）', () => {
   assert.ok(FP.ACTIVATION_ONLY_ARM_CODES.has(ARM_A));
   assert.ok(FP.ACTIVATION_ONLY_ARM_CODES.has(ARM_B));
-  assert.deepStrictEqual([...FP.ACTIVATION_ONLY_ARM_CODES].slice(-2), [ARM_A, ARM_B]);
+  assert.deepStrictEqual([...FP.ACTIVATION_ONLY_ARM_CODES].slice(-3), [ARM_A, ARM_B, 'mm_multi_wallet_bundle']);
   assert.deepStrictEqual(FP.GATE_ARM_CODES[ARM_A], [ARM_A]);
   assert.deepStrictEqual(FP.GATE_ARM_CODES[ARM_B], [ARM_B]);
   assert.strictEqual(FP.factorGateCategory(ARM_A), 'entry');

@@ -18,7 +18,7 @@ const baseConfig = require('../../../config/default.json');
 // core/factor-sell-filter 留作对拍基线与拦截行 info 来源——包装层决策来源唯一=本入口）
 const { judgeSellGateLayer } = require('./sell-gate-layer');
 // T245 上涨趋势十键观察门（policy skip 分支附加；market-analysis 纯函数——无环）
-const { buildTrendValueGates } = require('../../market-analysis/factor-pre-buy-check');
+const { buildTrendValueGates, stripConfirmGateSkipArms } = require('../../market-analysis/factor-pre-buy-check');
 // T253 因子过滤门层决策核（纯函数）：全因子代包的买信号门链由 _gateLayerEvaluate 统一编排
 const GL = require('./gate-layer');
 // T319 续二 买入前提确认（纯函数：前提表解析 / 时限判定 / 前提条件求值器）
@@ -3061,7 +3061,9 @@ class AbstractTradingEngine extends ITradingEngine {
       // 类型 policy = **此刻的分类结果**（与确认腿此刻若发信号走的是同一条路：阶梯先匹配的类型定门激活集——严格帧上若被
       // 更靠前的形状类型认领，基线用的就是那个类型的 policy）；包未启用 pointType=null（与买路径同处理）
       const _ptInfo = this._classifyPointType(factors);
-      const pointTypePolicy = _ptInfo ? _ptInfo.policy : null;
+      // T325：确认帧补门跳过「只约束普通做市币触发帧」的臂（CONFIRM_GATE_SKIP_ARM_CODES：
+      //   多钱包捆绑买盘占比臂在早买确认帧上方向相反——早买赢家多为该形状）
+      const pointTypePolicy = stripConfirmGateSkipArms(_ptInfo ? _ptInfo.policy : null);
       const anchorMs = this._premiseGateAnchorMs(nowMs);
       // 不写信号行：以本引擎对象为原型的浅代理屏蔽两处信号写入，其余（取数 / 四门服务 / 日志）原样
       const self = Object.create(this);

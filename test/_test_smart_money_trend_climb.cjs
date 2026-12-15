@@ -83,7 +83,7 @@ console.log('A. 注册表形状');
         assert.ok(neo, '注册表缺 smart_money_trend_climb');
         assert.strictEqual(neo.active, true);
         assert.strictEqual(neo.label, '聪明钱已买入-趋势成形-中低速持续拉盘-低位域入场-持续上涨币');
-        assert.strictEqual(R.POINT_TYPE_VERSION, 'PT174');
+        assert.strictEqual(R.POINT_TYPE_VERSION, 'PT175');
         assert.strictEqual(ids[ids.length - 1], 'normal', 'normal 仍末位');
     });
     check('A2 ★排位：疑似弱庄币之后、steady 之前（恰好夹在两者中间）', () => {
@@ -116,7 +116,7 @@ console.log('A. 注册表形状');
         copy.pop();
         assert.deepStrictEqual(neo.policy, familyOfSteady(), '还原后仍全等');
     });
-    check('A6 ★显式激活臂清单全文锁：15 条、顺序、末位 mm_holder_stall（FP85 精简删 bundle_extreme 后 15 条）', () => {
+    check('A6 ★显式激活臂清单全文锁：15 条、顺序、末位 mm_holder_stall（FP86 精简删 bundle_extreme 后 15 条）', () => {
         assert.strictEqual(neo.policy.factorCheckArmActivate.length, 15);
         assert.strictEqual(neo.policy.factorCheckArmActivate[neo.policy.factorCheckArmActivate.length - 1], 'mm_holder_stall');
         assert.strictEqual(neo.policy.factorCheckArmActivate[neo.policy.factorCheckArmActivate.length - 2], 'dev_unwound');

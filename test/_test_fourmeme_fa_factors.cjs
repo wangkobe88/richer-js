@@ -889,6 +889,9 @@ function scenarioFactorKeys(FA, baselineKeys) {
         // T317 续四 捆绑块扫筹 → 小单托价两键（全史单块买入钱包数最大值 / 钱包数最多的买入块之后各块买入额中位数；
         // high_hold_retail 判据载体）——详见 _test_high_hold_retail.cjs I 段
         'maxBlockBuyWallets', 'postSweepMedBlockBuyBnb',
+        // T325 多钱包捆绑买盘钱包占比（买入钱包中在「同块 >=4 个买入钱包」的块里买过的钱包占比 %；
+        // 做市买点帧门 mm_multi_wallet_bundle 判据键，仅普通做市币激活）——详见 _test_mm_multi_wallet_bundle_arm.cjs
+        'bundle4WalletBuyerSharePct',
         // T320 famous 行为分组命中四键 × 四组（极短收割 scalper / 中短波段 swing / 长持 holder / 快进不清仓 partial；
         // 分组 = 名单 behavior 段；BuyN / BuyBnb / HoldSharePct / SinceBuySec）——详见 _test_famous_behavior_factors.cjs
         'famousScalperBuyN', 'famousScalperBuyBnb', 'famousScalperHoldSharePct', 'famousScalperSinceBuySec',
