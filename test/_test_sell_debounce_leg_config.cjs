@@ -492,7 +492,7 @@ const BT = { low_cap: WF, mid_cap: WM }; // T278 起 A/B byType 去 normal 档�
 
     // 特殊情况类
     const mm = byId('mmShapeBreak');
-    ok(mm && mm.condition === "(boughtByPointType == 'market_maker_rhythm_pit' OR boughtByPointType == 'market_maker_regular_pit' OR boughtByPointType == 'mm_early_confirm') AND blockGapLe1Pct64 < 75 AND profitPercent <= -20" // T313：条件扩到两个做市买入类型（强势 / 普通）；T319 续二 + 早买待确认（SPT5），其余子句 v77 原样
+    ok(mm && mm.condition === "(boughtByPointType == 'market_maker_rhythm_pit' OR boughtByPointType == 'market_maker_regular_pit' OR boughtByPointType == 'mm_early_confirm') AND blockGapLe1Pct64 < 75 AND ((marketCap >= 13.4 AND profitPercent <= -20) OR (marketCap >= 8.1 AND marketCap < 13.4 AND drawdownFromHighestSinceLastBuy <= -30) OR ((marketCap < 8.1 OR marketCap IS NULL) AND drawdownFromHighestSinceLastBuy <= -40))" // T313：条件扩到两个做市买入类型（强势 / 普通）；T319 续二 + 早买待确认（SPT5）；T324：低市值档（mid_cap >=-30 / low_cap·normal >=-40）改用 drawdownFromHighestSinceLastBuy（自买入以来最高价回撤），high_cap 及以上保持 profitPercent <= -20
       && mm.priority === 1 && mm.cards === 'all' && mm.cooldownSec == null && eff(mm) === 'bypass', 'F16 做市形态破位（保留，v77 原样；T313 做市类型一个扩两个）：全清 · 立即卖', mm && { c: mm.condition });
     const spike = byId('spikeUpTrim');
     ok(spike && spike.condition === 'chg5Pct >= 30 AND profitPercent >= 20' && spike.priority === 5 && spike.cards === 1
@@ -513,7 +513,7 @@ const BT = { low_cap: WF, mid_cap: WM }; // T278 起 A/B byType 去 normal 档�
     // 退役腿零残留（v77 → v78 整体移除 12 条：回撤保护 6〔-25 全清/减卡、-35 全清、-15 锁盈、高点停滞、市值拱形〕+ 高浮盈保护 + pump 失衡 + 时间止损 + famous 三条；
     // 另 3 条被改造取代：断流双臂→单腿、trendLostSell→下跌止损A、止盈腿的 chg5/chg30 双负子句→下跌臂检测）
     const retiredIds = ['stallCloseAlmost', 'stallCloseBase', 'trendLostSell'];
-    const retiredClauses = ['drawdownFromHighestSinceLastBuy', 'mcapPeakBnb > 20.1', 'secSincePeak > 60', 'holdDuration > 3600',
+    const retiredClauses = ['mcapPeakBnb > 20.1', 'secSincePeak > 60', 'holdDuration > 3600', // T324 起 drawdownFromHighestSinceLastBuy 合法用于 mmShapeBreak 低市值档，不再列入退役子句
       'sinceEntryNetBuyRatio', 'sinceEntryFamousNearLaunchBuyBnb', 'sinceEntryFamousLaunchZoneBuyBnb', 'idleSecSinceLastSubstantialTick >= 90',
       "boughtByPointType == 'steady_trend_climb' AND fallLegSec", 'chg5Pct < 0 AND chg30Pct < 0'];
     ok(retiredIds.every((id) => !byId(id)) && legs.every((l) => retiredClauses.every((c) => !l.condition.includes(c))),

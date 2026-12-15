@@ -8957,3 +8957,23 @@ AND tradedBlkCount >= 3 AND minMaxBlockSpan >= 3
 *单测*：`_test_sell_point_type_router`（A1/A2/A5b/A5c/A11/A13/A14/A15/A16/A17b/A19/A19b/A20/B1/B2/C13/C13b，115 通过）、`_test_sell_gate_layer`（C1/C4/C4b/C4c/C12/E2b/E8，200 通过）、`_test_mm_regular_type`（33 通过）、`_test_sell_debounce_leg_config`（283 通过）、`_test_clone_experiment`（116 通过）；`_test_factor_sell_filter` / `_test_sell_block_cooldown` / `_test_stall_sell_leg` / `_test_gate_layer` / `_test_fp_arm_add_mix` / `_test_signals_leg_lookup` / `_test_sell_debounce_mechanisms` / `_test_sell_leg_scan_fallback` / `_test_graduation_sell_and_anchor` / `_test_factor_gate_categories` / `_test_signals_window_ticks` / `_test_mm_heavy_sell_pressure_arm` / `_test_strategy_pack` 全绿。
 
 *引擎 A/B*：待跑（新档 `active:true` 缺省；对拍臂 = `config.sellPointTypes.active.mega_cap:false`，其余类型全列）。
+
+---
+
+## T324 做市形态破位低市值档改看「自买入以来最高价回撤」（`mmShapeBreak` / 主包 v131 → v132；2026-12-15）
+
+*起因*：2026-12-15 用户看实盘 `b2f2c713` 票 `0xcec2f0df970cbd6103e57942fea11d57b3d47777`（人生曲线）信号页：「被[做市]骗下车，低市值的时候，建议从最高点的下跌幅度需要比较大，否则容易提前卖了」→ 确认选键：「使用 `drawdownFromHighestSinceLastBuy` 吧，mid_cap 允许范围大一点，low_cap 则更大才合理」→ 方案（mid −30% / low·normal −40% / high 及以上不动）用户回「好」。
+
+*现场（实盘 b2f2c713；普通做市币 P26 买入）*：11:34:18 买入 0.004 BNB @ BNB 价 1.3668e-8（票龄 11s，`marketCap=10.63 BNB`→卖出点位类型 `mid_cap`）→ 11:34:22（持 4 秒）`sell_1_1` **`mmShapeBreak` 做市形态破位-浮亏全清**（bypass 立即卖）触发：`blockGapLe1Pct64=72.73 < 75`、`profitPercent=-22.23%`（当时的条件 = 做市类型 ∧ gapLe1<75 ∧ profitPercent<=-20；无市值分档、不看回撤）→ 卖出 BNB 价 1.0629e-8，自买入以来最高价回撤 `drawdownFromHighestSinceLastBuy=-22.37%`（全史高点回撤 `drawdownFromHighest=-27.17%`）→ 卖后 44 秒拉到 7.21e-8（卖价 6.8×）。买入时 `highestPriceSinceLastBuy` 几乎等于买价（买入后未先冲高）。
+
+*历史样本（w48 三窗回测 43 次 `mmShapeBreak` 触发；回测 SELL 信号未落 `trendFactors`，用「卖价 + profitPercent 反推买价 + 持仓期可靠 tick 最高价」重算 `drawdownFromHighestSinceLastBuy`）*：
+- 市值档分布：mid_cap 32 笔、low_cap 1 笔（dd −31.8%，卖后 15m 最高 1.2×）、`market_maker_loss` 5 笔（mcap null）、high_cap 5 笔（dd −24.6 ~ −48.1%）。normal 档 0 笔。
+- mid_cap 32 笔按自买入以来最高回撤阈值：−25% 仍卖 22 / 拦 10（拦下里卖后 15 分钟反弹 ≥1.3× 1 笔 10.5×）；−30% 仍卖 16 / 拦 16（反弹 ≥1.3× 2 笔：10.5×、2.1×）；−35% 仍卖 12 / 拦 20（同 2 笔）；−40% 仍卖 8 / 拦 24（+1.6× 共 3 笔）。被拦下的卖后中位反弹 ~1.04×（绝大多数不是大反弹，但 10.5× 那张只有 −25% 起就能拦住）。
+- 已触发样本的小样本静态读数只定方向；最终效果须引擎 A/B。
+
+*实现（主包 `scripts/deploy-trading-strategy.cjs`；主包 v131 → v132，部署后生效）*：`mmShapeBreak.condition` 改为
+`(boughtByPointType == 'market_maker_rhythm_pit' OR boughtByPointType == 'market_maker_regular_pit' OR boughtByPointType == 'mm_early_confirm') AND blockGapLe1Pct64 < 75 AND ((marketCap >= 13.4 AND profitPercent <= -20) OR (marketCap >= 8.1 AND marketCap < 13.4 AND drawdownFromHighestSinceLastBuy <= -30) OR ((marketCap < 8.1 OR marketCap IS NULL) AND drawdownFromHighestSinceLastBuy <= -40))`；description / `ENTRY_DESC` 同步追加 T324 注记；null 语义（high 档 `profitPercent` null / mid·low·normal 档 `drawdownFromHighestSinceLastBuy` null → 恒 false fail-closed）；`marketCap` null/缺席归 normal 档（与卖侧 SPT 分档同口径）。
+- 档位界沿用卖出点位类型分档线：normal `<6`（此处 `<8.1` 兜底：low_cap 档 6~8.1 与 normal 同用 −40，故合并为 `<8.1`）／low_cap `6~8.1`／mid_cap `8.1~13.4`／high_cap `13.4~27` 及以上。
+- 单测同步：`_test_sell_debounce_leg_config` F16 条件字面 + F20 退役子句表移除 `drawdownFromHighestSinceLastBuy`（T324 起合法用于本腿）；`_test_mm_regular_type` D2 条件字面 + D4 新键分档真值表（13.4 下界 / mid 8.1 下界 / mid −29.9 不卖 −30 卖 / low −39 不卖 −40 卖 / normal 浮亏 −30 不再触发 / marketCap null 归 normal / 回撤 null fail-closed）；`docs/当前最优买卖策略.md` 卖腿表同步。
+
+*引擎 A/B*：待跑（三窗 w48-1/2/3-cand 克隆对拍）。

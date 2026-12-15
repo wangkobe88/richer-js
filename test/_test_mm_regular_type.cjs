@@ -363,7 +363,7 @@ check('D1 清单单一真相源：恰三个（旧在前 / 普通做市 / 早买�
 });
 check('D2 ★包内三条做市卖腿条件的字面量 ≡ 清单辅助函数生成的文本（新增做市识别器时清单一改、这里即红）', () => {
     const g = (id) => PACK.sellLegs.find((l) => l.id === id);
-    assert.strictEqual(g('mmShapeBreak').condition, `(${MM.marketMakerBuyTypeCondition()}) AND blockGapLe1Pct64 < 75 AND profitPercent <= -20`);
+    assert.strictEqual(g('mmShapeBreak').condition, `(${MM.marketMakerBuyTypeCondition()}) AND blockGapLe1Pct64 < 75 AND ((marketCap >= 13.4 AND profitPercent <= -20) OR (marketCap >= 8.1 AND marketCap < 13.4 AND drawdownFromHighestSinceLastBuy <= -30) OR ((marketCap < 8.1 OR marketCap IS NULL) AND drawdownFromHighestSinceLastBuy <= -40))`);
     assert.strictEqual(g('mmStopLoss').condition, `(${MM.marketMakerBuyTypeCondition()}) AND profitPercent <= -25 AND anchorTickIsBuy == 0`);
     assert.strictEqual(g('hardStopLoss').condition, `profitPercent <= -30 AND ((${MM.notMarketMakerBuyTypeCondition()}) OR boughtByPointType IS NULL)`);
 });
@@ -376,7 +376,7 @@ check('D3 卖出点位类型「做市币止损」档（SPT5 起）判据 ≡ 清
 check('D4 ★三条卖腿条件真值表：三个做市类型行为逐位相同；非做市 / 无买入类型不进做市腿、硬止损照兜底', () => {
     const ev = new ConditionEvaluator();
     const g = (id) => PACK.sellLegs.find((l) => l.id === id).condition;
-    const mk = (bpt, pp, gap, anchor) => ({ boughtByPointType: bpt, profitPercent: pp, blockGapLe1Pct64: gap, anchorTickIsBuy: anchor });
+    const mk = (bpt, pp, gap, anchor, mcap = 20, dd = null) => ({ boughtByPointType: bpt, profitPercent: pp, blockGapLe1Pct64: gap, anchorTickIsBuy: anchor, marketCap: mcap, drawdownFromHighestSinceLastBuy: dd });
     for (const bpt of [OLD_ID, NEW_ID, 'mm_early_confirm']) {
         assert.strictEqual(ev.evaluate(g('mmShapeBreak'), mk(bpt, -25, 70, 0)), true, `${bpt} 形态破位`);
         assert.strictEqual(ev.evaluate(g('mmShapeBreak'), mk(bpt, 5, 70, 0)), false, `${bpt} 盈利不破位卖`);
@@ -395,6 +395,22 @@ check('D4 ★三条卖腿条件真值表：三个做市类型行为逐位相同�
     assert.strictEqual(ev.evaluate(g('hardStopLoss'), mk(NEW_ID, -35, 90, 0)), false);
     assert.strictEqual(ev.evaluate(g('hardStopLoss'), mk('mm_early_confirm', -35, 90, 0)), false);
     assert.strictEqual(ev.evaluate(g('hardStopLoss'), mk('steady_trend_climb', -29, 90, 0)), false, '未到 -30');
+    // T324：做市形态破位浮亏条件按卖出市值档拆三支（high_cap 及以上 profitPercent <= -20；mid_cap drawdownFromHighestSinceLastBuy <= -30；low_cap/normal <= -40）
+    const mmCond = g('mmShapeBreak');
+    const mmEval = (mcap, pp, dd) => ev.evaluate(mmCond, { boughtByPointType: NEW_ID, profitPercent: pp, blockGapLe1Pct64: 70, marketCap: mcap, drawdownFromHighestSinceLastBuy: dd });
+    assert.strictEqual(mmEval(13.4, -25, null), true, 'high_cap 下界 13.4：浮亏 −25 卖');
+    assert.strictEqual(mmEval(20, -15, -50), false, 'high_cap：只看浮亏，浮亏不够不卖（回撤再深也不卖）');
+    assert.strictEqual(mmEval(10, -30, -29.9), false, 'mid_cap：回撤 −29.9 不卖（浮亏 −30 不看）');
+    assert.strictEqual(mmEval(10, -5, -30), true, 'mid_cap：回撤恰 −30 卖（不看浮亏）');
+    assert.strictEqual(mmEval(8.1, null, -30), true, 'mid_cap 下界 8.1：回撤 −30 卖');
+    assert.strictEqual(mmEval(8.0, -35, -39), false, 'low_cap：回撤 −39 不卖');
+    assert.strictEqual(mmEval(8.0, null, -40), true, 'low_cap：回撤恰 −40 卖');
+    assert.strictEqual(mmEval(5, -30, -39), false, 'normal：浮亏 −30 不再触发，回撤 −39 不够');
+    assert.strictEqual(mmEval(5, null, -40), true, 'normal：回撤恰 −40 卖');
+    assert.strictEqual(mmEval(null, -30, -39), false, 'marketCap null 归 normal 档：回撤 −39 不卖');
+    assert.strictEqual(mmEval(null, null, -40), true, 'marketCap null 归 normal 档：回撤 −40 卖');
+    assert.strictEqual(mmEval(undefined, -25, null), false, 'marketCap 缺席按 null 归 normal 且回撤缺失不卖');
+    assert.strictEqual(mmEval(10, -25, null), false, 'mid_cap 回撤 null 不卖（fail-closed）');
 });
 check('D5 ★源码锁：两个卖出门层的做市亏损形态豁免、卖出点位类型的做市币止损档都从清单取；两个门层里不再有写死的做市类型比较', () => {
     for (const p of ['src/trading-engine/core/factor-sell-filter.js', 'src/trading-engine/core/sell-gate-layer.js']) {
