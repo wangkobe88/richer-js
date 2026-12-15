@@ -8956,7 +8956,20 @@ AND tradedBlkCount >= 3 AND minMaxBlockSpan >= 3
 
 *单测*：`_test_sell_point_type_router`（A1/A2/A5b/A5c/A11/A13/A14/A15/A16/A17b/A19/A19b/A20/B1/B2/C13/C13b，115 通过）、`_test_sell_gate_layer`（C1/C4/C4b/C4c/C12/E2b/E8，200 通过）、`_test_mm_regular_type`（33 通过）、`_test_sell_debounce_leg_config`（283 通过）、`_test_clone_experiment`（116 通过）；`_test_factor_sell_filter` / `_test_sell_block_cooldown` / `_test_stall_sell_leg` / `_test_gate_layer` / `_test_fp_arm_add_mix` / `_test_signals_leg_lookup` / `_test_sell_debounce_mechanisms` / `_test_sell_leg_scan_fallback` / `_test_graduation_sell_and_anchor` / `_test_factor_gate_categories` / `_test_signals_window_ticks` / `_test_mm_heavy_sell_pressure_arm` / `_test_strategy_pack` 全绿。
 
-*引擎 A/B*：待跑（新档 `active:true` 缺省；对拍臂 = `config.sellPointTypes.active.mega_cap:false`，其余类型全列）。
+*引擎 A/B（2026-12-15，钉包 `t323-pin-v132` = 复制主包 v132 定义独立行 `d5a80c09-b6c7-4630-b6a0-9e3255056091`，代码 `72fc0c66`〔PT176 / FP87 / SPT6〕，三窗 w48-1/2/3，两臂配置逐键相同、只差 `config.sellPointTypes.active.mega_cap`）*：
+- 实验行：on 臂 `t323b-on-w48-1/2/3` = `85359d28-1787-4d0d-8836-40e5119a7337` / `70e82187-c886-47ad-b0d0-fb56efffc6ff` / `5174d056-8b43-45db-8410-5833e7bf48ce`；ctl 臂（`mega_cap:false` 其余类型全列）`t323b-ctl-w48-1/2/3` = `a7edee68-e51e-48b8-aa0d-364220a175a7` / `4ec381e9-c975-4ee1-994d-a510ed124f08` / `f9a49bbf-cb13-4ae2-b311-385e2345dcce`。六窗完整性全 0/0/0，逐票 FIFO 对账通过。
+- ⚠中途版本漂移留档：首轮 on 臂（`t323-on-w48-*`，代码 `fcf55413`）跑窗2 时并行会话把主包升到 v132 → 串行器判 FAIL；该轮 6 行弃用留库不删（`t323-on/ctl-w48-*`）；后用钉包重跑两臂。
+
+| 窗 | 对照（ctl，mega_cap 关）票/胜率/净额/收益率 | 实验（on，mega_cap 开） | Δ票 / Δ胜率 / Δ净额 / Δ收益率 |
+|---|---|---|---|
+| w48-1 | 177 / 38.4% / +0.9410 B / +2.31% | 177 / 38.4% / +1.0146 B / +2.49% | 0 / 0 / +0.0736 B / +0.18pt |
+| w48-2 | 147 / 40.8% / +5.1712 B / +15.96% | 147 / 41.5% / +4.8394 B / +14.94% | 0 / +0.7pt / −0.3318 B / −1.02pt |
+| w48-3 | 109 / 43.1% / +4.3820 B / +17.12% | 109 / 43.1% / +3.8629 B / +15.09% | 0 / 0 / −0.5191 B / −2.03pt |
+| 三窗合计 | 433 / 40.42% / +10.4942 B / 10.62% | 433 / 40.65% / +9.7169 B / 9.83% | **0 票 / +0.23pt（+1 票）/ −0.7773 B / −0.79pt** |
+
+- 票集零变化（买入侧不受影响）；pnl 有变化 12 票（w1 3 / w2 6 / w3 3）：**2 票更赚（0x419619d0 +0.1435 / 0x950160e7 +0.1002 / 0x9ddea682 +0.1297 等）vs 10 票卖飞（w2 0xc5669ac8 1.4519→1.0423 Δ−0.4096 最大、0x5908aba1 −0.1117；w3 0xf1968bea 0.7001→0.4286 −0.2715、0xb114819b −0.1255、0x0a5f0c2e −0.1221）**——高市值票被放开后在 famous/smart 在场门不再等，卖飞大赢家的损失大于躲过回撤的收益。
+- mega_cap 实际命中（卖信号分类 `sellPointType.type='mega_cap'`）：w1 9 条（成交 5 / weak_zhuang 拦 4；对照同帧市值≥40 落 ultra_cap 7 条含 smart_hold 拦 3）；w2 24 条（成交 11 / weak_zhuang 7 / strong_downtrend_hold 6；对照 27 条含 famous_hold 7 / smart_hold 3，成交 2）；w3 12 条（成交 8 / weak_zhuang 4；对照 9 条含 famous_hold 3 / smart_hold 2）。→ 规则按预期只放开三个在场门（weak_zhuang 通过门与 strong_downtrend_hold 照拦）。
+- **结论**：胜率 +0.23pt（1 票，窗2 +0.7pt）≈ 持平，收益率三窗合计 −0.79pt / 净额 −0.7773 B（窗1 正 +0.18pt、窗2 −1.02pt、窗3 −2.03pt）。按「门效果必须引擎 A/B / 效果对比主列胜率+收益率」，是否保留 `mega_cap` 缺省激活待用户裁定（代码与注册表缺口；若撤回可置 `active:false` 或删档，见后续裁定）。
 
 ---
 
