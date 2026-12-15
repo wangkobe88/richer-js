@@ -148,22 +148,20 @@ const FACTOR_GATE_CATEGORIES = [
 const FACTOR_GATE_CATEGORY_BY_ID = {
   pvp: 'participation', big_buy_defer: 'participation', holder_scatter: 'participation',
   launch_squad: 'organized', even_split_crew: 'organized', oversell_residual: 'organized',
-  arb_bot_holdings: 'organized', slow_pump: 'organized', cd405: 'organized', stuffing_gate: 'organized',
+  arb_bot_holdings: 'organized', cd405: 'organized', stuffing_gate: 'organized',
   cheat_factor: 'organized',
   // T253b 反作弊识别·对倒钱包簇（2026-11-28 用户裁定）
   wash_wallet: 'anti_cheat',
   // T256 参与结构三臂（持有者流失/筹码极端集中）
-  holder_trend_loss: 'participation', bundle_extreme: 'participation',
+  holder_trend_loss: 'participation',
   // T313 续十三 前期买家已跑光（显式激活臂）
   prior_buyers_gone: 'participation',
   // FP57 退役（历史信号行归类保留此键）：
   top2_extreme: 'participation',
   split_buy: 'participation',
-  cd400: 'dumping', cd403: 'dumping', dump_pair: 'dumping', cd412: 'dumping', cd414: 'dumping',
-  cd401: 'dumping', holder_quiet_unload: 'dumping', tail_no_buyer: 'dumping', lifecycle_sell: 'dumping',
+  cd400: 'dumping', dump_pair: 'dumping', tail_no_buyer: 'dumping', lifecycle_sell: 'dumping',
   mm_heavy_sell_pressure: 'dumping',
-  act_idle: 'liquidity', act_sparse: 'liquidity', act_dust: 'liquidity', act_near_dead: 'liquidity',
-  act_ultra_sell: 'liquidity', act_ultra_density: 'liquidity', tail_activity: 'liquidity',
+  act_idle: 'liquidity', act_dust: 'liquidity', act_near_dead: 'liquidity', tail_activity: 'liquidity',
   launch_fail_dead: 'liquidity', burst_weak: 'liquidity', lifecycle_burst: 'liquidity',
   af_act_level: 'liquidity',
   // T267 老票临买复热（2026-11-30：票龄≥300s ∧ 近30s成交≥0.3B）
@@ -185,7 +183,7 @@ const FACTOR_GATE_CATEGORY_BY_ID = {
   tail_dip_knife: 'entry', malicious_dump: 'entry', crash_numeric: 'entry', crash_form: 'entry',
   // T259b 空窗分界形状（2026-11-29）
   gap_split: 'entry',
-  fam_holding: 'famous', fam_harvest: 'famous', fam_harvest_final: 'famous', fam_burst_wave: 'famous',
+  fam_holding: 'famous', fam_harvest: 'famous',
   fam_low_exit: 'famous', fam_early_flip: 'famous', fam_dom_fall: 'famous',
   mm_notorious_holder: 'famous',
   mm_giant_buy_block: 'organized',

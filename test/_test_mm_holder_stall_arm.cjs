@@ -57,8 +57,8 @@ const viaReg = (policy, tf) => FP.evaluateFactorPreBuy(cleanSnapshot(), { ...eng
 
 console.log('A. 纯函数真值表 + 版本与注册');
 check('A1 常量版本：因子门 FP81、注册表 PT159（T313 续三十五 上涨趋势家族追加本臂）', () => {
-    assert.strictEqual(FP.FACTOR_PREBUY_VERSION, 'FP84');
-    assert.strictEqual(PTR.POINT_TYPE_VERSION, 'PT172');
+    assert.strictEqual(FP.FACTOR_PREBUY_VERSION, 'FP85');
+    assert.strictEqual(PTR.POINT_TYPE_VERSION, 'PT173');
 });
 check('A2 真值表：medianUp=0 命中；medianUp=1 不命中；缺证据（null/undefined/NaN/字符串/±Infinity）fail-open 不命中且读数 null', () => {
     assert.deepStrictEqual(arm({ [KEY]: 0 }), { hit: true, medianUp: 0 });
@@ -70,11 +70,11 @@ check('A2 真值表：medianUp=0 命中；medianUp=1 不命中；缺证据（nul
     }
     for (const tf of [null, undefined, {}]) assert.deepStrictEqual(arm(tf), { hit: false, medianUp: null });
 });
-check('A3 注册：显式激活臂集含本臂且末位；门码 [本臂]、门码总数 66；类别=参与结构', () => {
+check('A3 注册：显式激活臂集含本臂且末位；门码 [本臂]、门码总数 56；类别=参与结构', () => {
     assert.ok(FP.ACTIVATION_ONLY_ARM_CODES.has(ARM));
     assert.deepStrictEqual([...FP.ACTIVATION_ONLY_ARM_CODES].slice(-4), ['mm_burst_then_dry', ARM, 'high_hold_peak_dry', 'high_hold_long_gap']);
     assert.deepStrictEqual(FP.GATE_ARM_CODES[ARM], [ARM]);
-    assert.strictEqual(Object.keys(FP.GATE_ARM_CODES).length, 68);
+    assert.strictEqual(Object.keys(FP.GATE_ARM_CODES).length, 56);
     assert.deepStrictEqual(Object.keys(FP.GATE_ARM_CODES).slice(-4), ['mm_burst_then_dry', ARM, 'high_hold_peak_dry', 'high_hold_long_gap']);
     assert.strictEqual(FP.factorGateCategory(ARM), 'participation');
     assert.strictEqual(FP.FACTOR_GATE_CATEGORY_BY_ID[ARM], 'participation');
@@ -98,9 +98,9 @@ check('C3 门层激活解析：skip + 十条（fpActiveArms ≡ 清单）；显�
     assert.deepStrictEqual(a.fpActiveArms, MM_POLICY());
     assert.strictEqual(a.fpActiveArms[a.fpActiveArms.length - 1], ARM);
 });
-check('C4 持续上涨家族三份清单追加本臂（16 条、末位 mm_holder_stall）；unfired 叠加式清单不含本臂', () => {
+check('C4 持续上涨家族三份清单追加本臂（15 条、末位 mm_holder_stall）；unfired 叠加式清单不含本臂', () => {
     const arms = (id) => pol(id).factorCheckArmActivate;
-    assert.deepStrictEqual([arms('steady_trend_climb').length, arms('steady_trend_climb')[15]], [16, 'mm_holder_stall']);
+    assert.deepStrictEqual([arms('steady_trend_climb').length, arms('steady_trend_climb')[14]], [15, 'mm_holder_stall']);
     assert.deepStrictEqual(arms('smart_money_trend_climb'), arms('suspected_weak_zhuang'));
     assert.deepStrictEqual(arms('smart_money_trend_climb'), arms('steady_trend_climb'));
     assert.ok(!arms('unfired_low_activity').includes(ARM));
@@ -203,7 +203,7 @@ console.log('F. 接线源码锁');
     check('F1 因子门：臂读 fire 因子表 / onlyHits / buildFactorGates / 门行 / 类别 / 门码 / 显式激活臂集末位 / 导出 / 版本注记', () => {
         assert.ok(fp.includes('const mmHolderStall = armMmHolderStall(opts.trendFactors || null);'));
         assert.ok(fp.includes('...mmBurstThenDryCode, ...mmHolderStallCode, ...highHoldPeakDryCode, ...highHoldLongGapCode];'));
-        assert.ok(fp.includes('mmBurstThenDry, mmHolderStall, highHoldPeakDry, highHoldLongGap, holderTrendLoss, bundleExtreme,'));
+        assert.ok(fp.includes('mmBurstThenDry, mmHolderStall, highHoldPeakDry, highHoldLongGap, holderTrendLoss,'));
         assert.ok(fp.includes("id: 'mm_holder_stall', label: '参与结构·持有人增长停滞',"));
         assert.ok(fp.includes("mm_holder_stall: 'participation'") && fp.includes("mm_holder_stall: ['mm_holder_stall']"));
         assert.ok(fp.includes("'mm_burst_then_dry', 'mm_holder_stall', 'high_hold_peak_dry', 'high_hold_long_gap']);"));
@@ -213,7 +213,7 @@ console.log('F. 接线源码锁');
     });
     check('F2 注册表：版本 PT159、版本注记含本臂与用户原话；清单末位；上涨趋势家族清单追加本臂', () => {
         const r = read('src', 'market-analysis', 'point-type-router.js');
-        assert.ok(/const POINT_TYPE_VERSION = 'PT172';/.test(r) && /PT159=T313 续三十五 上涨趋势家族（持续上涨 \/ 聪明钱持续上涨 \/ 疑似弱庄）policy 因子门激活清单追加臂 mm_holder_stall/.test(r));
+        assert.ok(/const POINT_TYPE_VERSION = 'PT173';/.test(r) && /PT159=T313 续三十五 上涨趋势家族（持续上涨 \/ 聪明钱持续上涨 \/ 疑似弱庄）policy 因子门激活清单追加臂 mm_holder_stall/.test(r));
         assert.ok(r.includes('如果价格有上涨趋势，但是持有者在负增长'));
         assert.ok(r.includes("'mm_pulse_leg', 'mm_burst_then_dry', 'mm_holder_stall'],"));
     });

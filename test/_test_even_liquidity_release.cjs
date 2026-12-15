@@ -151,7 +151,7 @@ check('B4 policy = 原臂全豁免四键（recent_buy_surge 臂已于简化清�
   assert.deepStrictEqual(BASE.policy, FULL_EXEMPT);
   assert.deepStrictEqual(T.policy, FULL_EXEMPT);
 });
-check('B5 版本 PT171（PT169=T317 续六；PT170=T321 回调低点；PT171=T319 续二 早买待确认）', () => assert.strictEqual(POINT_TYPE_VERSION, 'PT172'));
+check('B5 版本 PT171（PT169=T317 续六；PT170=T321 回调低点；PT171=T319 续二 早买待确认）', () => assert.strictEqual(POINT_TYPE_VERSION, 'PT173'));
 
 console.log('C. ★排位');
 check('C1 unfired_low_activity → hot_pullback_low（T321）→ high_hold_retail → 本类型 → early_liquidity_entry → normal', () => {

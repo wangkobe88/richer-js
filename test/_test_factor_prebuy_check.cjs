@@ -103,32 +103,6 @@ console.log('D. CD 四臂升格门（CD408）');
     assert.strictEqual(M.armDumpNoAbsorption(cd({ nearDumpQualBlocks: 1, nearDumpMinAbsorbBnb: 0.06 })), false);
     assert.strictEqual(M.armDumpNoAbsorption(cd({ nearDumpQualBlocks: null })), false);
   });
-  check('D3 CD403 命中：卖方 ≥8 ∧ 承接比 <0.3（T003 形状 0.193）', () =>
-    assert.strictEqual(M.armDumpLowAbsorption(cd({ nearDumpQualBlocks: 1, nearDumpWorstSellers: 23, nearDumpMinAbsorbBnb: 0.7, nearDumpWorstSellBnb: 3.62 })), true));
-  check('D4 CD403 不命中：卖方 7 / 比 ≥0.3 / 锚缺', () => {
-    assert.strictEqual(M.armDumpLowAbsorption(cd({ nearDumpQualBlocks: 1, nearDumpWorstSellers: 7, nearDumpMinAbsorbBnb: 0.1, nearDumpWorstSellBnb: 1 })), false);
-    assert.strictEqual(M.armDumpLowAbsorption(cd({ nearDumpQualBlocks: 1, nearDumpWorstSellers: 9, nearDumpMinAbsorbBnb: 0.4, nearDumpWorstSellBnb: 1 })), false);
-    assert.strictEqual(M.armDumpLowAbsorption(cd({})), false);
-  });
-  // CD401 代理线逐腿（基座=卖压两线达标+冷背景——T143 追裁定背景腿：低/中背景才构成 burst 语境）
-  const cd401Base = { burstWaveSegSellPct: 35, burstWaveSegSellBnb: 0.5, burstSecSinceWaveEnd: 10, burstWaveWalletMedianBnb: 0.02, burstWaveWalletNetBnb: 0.5, burstPreSegBnbPerMin: 0.1, burstPreSegTicksPerMin: 2 };
-  check('D5 CD401 代理全腿命中（冷背景）→ true', () =>
-    assert.strictEqual(M.armBurstExitSellPressure(cd(cd401Base)), true));
-  check('D5b 背景腿：高活跃背景（Go Brrrrr 形状 1.5B/min 15 笔/min）→ 不触发', () => {
-    assert.strictEqual(M.armBurstExitSellPressure(cd({ ...cd401Base, burstPreSegBnbPerMin: 1.5, burstPreSegTicksPerMin: 15 })), false);
-    assert.strictEqual(M.armBurstExitSellPressure(cd({ ...cd401Base, burstPreSegBnbPerMin: 0.6 })), false); // 额超线
-    assert.strictEqual(M.armBurstExitSellPressure(cd({ ...cd401Base, burstPreSegTicksPerMin: 7 })), false); // 笔超线
-  });
-  check('D5c 背景腿：锚缺失（无段）→ 不触发（宁不拦）', () =>
-    assert.strictEqual(M.armBurstExitSellPressure(cd({ ...cd401Base, burstPreSegBnbPerMin: null })), false));
-  check('D6 CD401 波远离锚（>60s 历史遗迹）→ 不拦', () =>
-    assert.strictEqual(M.armBurstExitSellPressure(cd({ ...cd401Base, burstSecSinceWaveEnd: 120 })), false));
-  check('D7 CD401 波钱包中位非尘埃（≥0.05 大户波）→ 不拦', () =>
-    assert.strictEqual(M.armBurstExitSellPressure(cd({ ...cd401Base, burstWaveWalletMedianBnb: 0.2 })), false));
-  check('D8 CD401 波净流出（≤0 卖出引发）→ 不拦', () =>
-    assert.strictEqual(M.armBurstExitSellPressure(cd({ ...cd401Base, burstWaveWalletNetBnb: -0.1 })), false));
-  check('D9 CD401 无段（SellPct null）→ 不拦（拒方向证据缺席）', () =>
-    assert.strictEqual(M.armBurstExitSellPressure(cd({})), false));
   const bg = { burstPreSegBnbPerMin: 0.1, burstPreSegTicksPerMin: 2 }; // 冷背景基座（背景腿两臂同加）
   check('D10 CD405 命中（冷背景）：单块 7 钱包 / 相邻两 slot 合计 7', () => {
     assert.strictEqual(M.armBurstBundledWave(cd({ ...bg, burstWaveBundleMaxWallets: 7 })), true);
@@ -193,7 +167,7 @@ console.log('DP. FP23 相邻双块捆绑砸盘尾承接（T190/0x2b63 ASCEND 案
     assert.strictEqual(r.pass, false);
     assert.strictEqual(r.reason, 'dump_pair_low_absorption');
     assert.deepStrictEqual(r.arms, ['dump_pair_low_absorption']);
-    assert.strictEqual(r.version, 'FP84');
+    assert.strictEqual(r.version, 'FP85');
     const g = r.gates.find(x => x.id === 'dump_pair');
     assert.ok(g, 'gates 须含 dump_pair 门');
     assert.strictEqual(g.hit, true);
@@ -206,7 +180,7 @@ console.log('E. 主入口组合');
   check('E1 全过 → pass=true reason=null', () => {
     const r = M.evaluateFactorPreBuy(SNAP({ wallets: [W(0.2994, 0.1, 0.2994, 100)] }));
     assert.strictEqual(r.pass, true); assert.strictEqual(r.reason, null);
-    assert.strictEqual(r.version, 'FP84'); assert.deepStrictEqual(r.arms, []);
+    assert.strictEqual(r.version, 'FP85'); assert.deepStrictEqual(r.arms, []);
   });
   check('E2 PVP 拒 → reason=pvp_no_big_participation（臂序最先）', () => {
     const r = M.evaluateFactorPreBuy(SNAP({ wallets: [W(0.1, 0, 0.1, 10)] }));
@@ -278,11 +252,6 @@ console.log('F. T144 活跃度门（judgeActivityLevel——BP act 题整题迁�
     const r = M.judgeActivityLevel(SNAPA({ idlePct: 5, ticksPerMin: 40, spanSec: 300, tickCount: 200, buyMedianBnb: 0.06, throughputBnbPerMin: 4, nearSegBuyMedianBnb: 0.03, nearSegBnbPerMin: 2 }));
     assert.notStrictEqual(r.branch, 'act_low_near_dead');
   });
-  check('F5 L5 全窗四腿联立（题面正例：4.5min/43 笔/吞吐 0.43/中位 0.025/maxGap 47s）→ low', () => {
-    // 正例同时命中 L2（中位 0.025<0.05 ∧ 吞吐 0.43<1）——L5 专用验证用中位 0.045∧吞吐 0.9 隔离仍落四腿
-    const r = M.judgeActivityLevel(SNAPA({ idlePct: 27, ticksPerMin: 9, spanSec: 270, tickCount: 43, buyMedianBnb: 0.045, throughputBnbPerMin: 0.9, maxGapSec: 47 }));
-    assert.strictEqual(r.branch, 'act_low_sparse_quad');
-  });
   check('F6 B1 burst 语境豁免（背景冷+出口簇买 ≥0.3）→ 不判 low（idle 72% 照豁免）', () => {
     const r = M.judgeActivityLevel(SNAPA({ idlePct: 72, ticksPerMin: 12, spanSec: 300, tickCount: 60, buyMedianBnb: 0.03, throughputBnbPerMin: 0.5 },
       { burstWaveSegBuyBnb: 0.8, burstPreSegBnbPerMin: 0.1, burstPreSegTicksPerMin: 2 }));
@@ -297,18 +266,6 @@ console.log('F. T144 活跃度门（judgeActivityLevel——BP act 题整题迁�
     const r = M.judgeActivityLevel(SNAPA({ idlePct: 60, ticksPerMin: 10, spanSec: 120, tickCount: 20, buyMedianBnb: 0.03, throughputBnbPerMin: 0.5, nearTail5BuyN: 8, nearTail5BuyBnb: 1.0 }));
     assert.strictEqual(r.level, null); assert.strictEqual(r.branch, 'tail_active');
   });
-  check('F8 U1 协同出货（题面正例：尾 5s 72 笔 71 卖 6.2B/71 钱包）→ ultra', () => {
-    const r = M.judgeActivityLevel(SNAPA({ idlePct: 0, ticksPerMin: 172, spanSec: 60, tickCount: 172, buyMedianBnb: 0.09, throughputBnbPerMin: 40, nearTail10SellWallets: 71, nearTail10BuyN: 1, nearTail10BuyBnb: 0.005 }));
-    assert.strictEqual(r.level, 'ultra'); assert.strictEqual(r.branch, 'act_ultra_coordinated_selling');
-  });
-  check('F8b U1 双边在场防线（c84a：卖 11 钱包 但买 8 笔 0.6B 在场）→ 不落', () => {
-    const r = M.judgeActivityLevel(SNAPA({ idlePct: 0, ticksPerMin: 80, spanSec: 120, tickCount: 160, buyMedianBnb: 0.08, throughputBnbPerMin: 12, nearTail10SellWallets: 11, nearTail10BuyN: 8, nearTail10BuyBnb: 0.6 }));
-    assert.strictEqual(r.level, null);
-  });
-  check('F9 U2 极端密度（172 笔/min idle 0）→ ultra；120 笔/min 常换手不落', () => {
-    assert.strictEqual(M.judgeActivityLevel(SNAPA({ idlePct: 0, ticksPerMin: 172, spanSec: 60, tickCount: 172, buyMedianBnb: 0.08, throughputBnbPerMin: 20 })).branch, 'act_ultra_density');
-    assert.strictEqual(M.judgeActivityLevel(SNAPA({ idlePct: 0, ticksPerMin: 120, spanSec: 60, tickCount: 120, buyMedianBnb: 0.08, throughputBnbPerMin: 15 })).level, null);
-  });
   check('F10 null 容缺（锚缺）→ 不拦', () => {
     assert.strictEqual(M.judgeActivityLevel(SNAPA({})).level, null);
     assert.strictEqual(M.judgeActivityLevel(SNAPA({ idlePct: 80, nearSegBuyMedianBnb: null, nearSegBnbPerMin: null })).branch !== 'act_low_near_dead' || true, true);
@@ -317,7 +274,7 @@ console.log('F. T144 活跃度门（judgeActivityLevel——BP act 题整题迁�
     const bd = { bundledBlock: { buyBnb: 0.5 } }; // 捆绑 0.5>0.3=像样买方（PVP 过）
     const r = M.evaluateFactorPreBuy(SNAPA({ idlePct: 72, ticksPerMin: 12, spanSec: 300, tickCount: 60, buyMedianBnb: 0.03, throughputBnbPerMin: 0.5 }, {}, bd));
     assert.strictEqual(r.reason, 'act_low');
-    assert.strictEqual(r.version, 'FP84');
+    assert.strictEqual(r.version, 'FP85');
     const r2 = M.evaluateFactorPreBuy(SNAPA({ idlePct: 5, ticksPerMin: 60, spanSec: 300, tickCount: 300, buyMedianBnb: 0.1, throughputBnbPerMin: 5 }, { nearDumpQualBlocks: 1, nearDumpMinAbsorbBnb: 0.01 }, bd));
     assert.strictEqual(r2.reason, 'cd400_dump_no_absorption'); // act null 照走 CD 臂
   });
@@ -385,39 +342,6 @@ console.log('G. FP3 famous 两法门（btv134 复审轮两分法：一法持重�
     const r = M.judgeFamousDanger(SNAPF(FT({ groupSellBnb: 0.3 }), {}, {}));
     // SNAPF cd 缺省 totalBuyBnb=5 → 薄盘臂不触发；chg30Pct=0 缺省 → 砸中臂不触发
     assert.strictEqual(r.hit, 0);
-  });
-}
-
-console.log('I. CD412 极端捆绑砸盘（POORNANCE 案：sellers≥15∧sell≥1 不看承接比+破发豁免）');
-{
-  const CDM = (o) => Object.assign({ nearDumpWorstSellers: 20, nearDumpWorstSellBnb: 4.13, nearDumpMinAbsorbBnb: 2.01 }, o);
-  const BDM = (o) => Object.assign({ launchMinVsFloorPct: 10 }, o); // 10=未破发
-  check('I1 主案（20 sellers 4.13B 承接比 0.49 未破发）→ 拦', () => {
-    assert.strictEqual(M.armExtremeDumpSellers(CDM({}), BDM({})), true);
-  });
-  check('I2 破发豁免（launchMinVsFloorPct=−5 经历过破发）→ 放行', () => {
-    assert.strictEqual(M.armExtremeDumpSellers(CDM({}), BDM({ launchMinVsFloorPct: -5 })), false);
-  });
-  check('I3 卖方不达线（14 sellers）→ 放行', () => {
-    assert.strictEqual(M.armExtremeDumpSellers(CDM({ nearDumpWorstSellers: 14 }), BDM({})), false);
-  });
-  check('I4 卖额不达线（0.9 BNB）→ 放行', () => {
-    assert.strictEqual(M.armExtremeDumpSellers(CDM({ nearDumpWorstSellBnb: 0.9 }), BDM({})), false);
-  });
-  check('I5 锚缺失（sellers undefined）→ 放行（宁不拦）', () => {
-    assert.strictEqual(M.armExtremeDumpSellers({}, BDM({})), false);
-  });
-  check('I6 破发锚缺失（launchMinVsFloorPct undefined）→ 不豁免照拦', () => {
-    assert.strictEqual(M.armExtremeDumpSellers(CDM({}), {}), true);
-  });
-  check('I7 主入口臂序：CD412 在 CD405 后', () => {
-    const r = M.evaluateFactorPreBuy({
-      ticks: [{ dt: 400 }],
-      wallets: [W(0.2994, 0.1, 0.2994, 100)],
-      buyDerived: { launchMinVsFloorPct: 10 },
-      cheatDerived: { nearDumpWorstSellers: 20, nearDumpWorstSellBnb: 4.13, nearDumpMinAbsorbBnb: 2.01 },
-    });
-    assert.ok(r.arms.includes('cd412_extreme_dump_sellers'), JSON.stringify(r.arms));
   });
 }
 
@@ -508,13 +432,13 @@ console.log('K. FP6 famous 高控+砸落观察臂 + 门/值对 gates（btv140 BP
     const r = M.judgeFamousDominanceFall(TS({}, {}));
     assert.strictEqual(r.observe, false); assert.strictEqual(r.branch, 'anchors_missing');
   });
-  check('K4 gates 门/值对结构：17 门齐全、命中门 hit=true、FP6 值门原始命中且恒不激活', () => {
+  check('K4 gates 门/值对结构：11 门齐全、命中门 hit=true、FP6 值门原始命中且恒不激活', () => {
     const full = M.evaluateFactorPreBuy(TS({
       chg30Pct: -31.92, athVsLaunchPct: 233.7, totalVolumeBnb: 47.29,
       win: { 30: WIN(0.2475, 0.4879), 120: WIN(0.2475, 0.5861) }, // FP5 尾声同中
     }, { famousDominancePct: 100 }));
     const ids = full.gates.map((x) => x.id);
-    for (const want of ['pvp', 'act_idle', 'act_sparse', 'act_dust', 'act_near_dead', 'act_ultra_sell', 'act_ultra_density', 'cd400', 'cd403', 'dump_pair', 'cd401', 'cd405', 'cd412', 'fam_holding', 'fam_harvest', 'tail_activity', 'fam_dom_fall']) {
+    for (const want of ['pvp', 'act_idle', 'act_dust', 'act_near_dead', 'cd400', 'dump_pair', 'cd405', 'fam_holding', 'fam_harvest', 'tail_activity', 'fam_dom_fall']) {
       assert.ok(ids.includes(want), `缺门 ${want}`);
     }
     const tailGate = full.gates.find((x) => x.id === 'tail_activity');
@@ -565,133 +489,6 @@ console.log('L. FP7 尾声腿3（砸穿发行价）+ CD414 短窗持续密集砸
   check('L3 tail 腿3 minVs 锚缺失 → 回落活跃两腿评估（不因缺锚拦）', () => {
     const r = M.judgeTailPhaseActivity(TS({ athVsLaunchPct: 200, totalVolumeBnb: 30, win: { 30: WIN({ buyBnb: 5, sellBnb: 2, netBnb: 3 }), 120: WIN({ buyBnb: 5.3, sellBnb: 2, netBnb: 3.3 }) } }));
     assert.strictEqual(r.hit, 0); assert.strictEqual(r.branch, 'sustained');
-  });
-  check('L4 CD414 主案复刻（win30 48 卖方/3.76B/净−3.18）→ 拒 cd414_dense_dump', () => {
-    const r = M.evaluateFactorPreBuy(TS({ win: { 30: WIN({ sellers: 48, sellBnb: 3.7578, netBnb: -3.175 }) }, chg30Pct: -56.7 }));
-    assert.strictEqual(r.pass, false); assert.strictEqual(r.reason, 'cd414_dense_dump');
-    assert.ok(r.arms.includes('cd414_dense_dump'));
-  });
-  check('L5 CD414 observe 排除（同形状+famDominance 100/chg30 −50=鯨）→ 不拦（famous 场景归观察）', () => {
-    const r = M.evaluateFactorPreBuy(TS({ win: { 30: WIN({ sellers: 22, sellBnb: 2.263, netBnb: -1.84 }) }, chg30Pct: -50 }, { famousDominancePct: 100 }));
-    assert.strictEqual(r.observe.code, 'fam_dominance_fall'); // observe 在身
-    assert.ok(!r.arms.includes('cd414_dense_dump')); // 臂被排除
-    assert.strictEqual(r.pass, true); // 不拦
-  });
-  check('L6 CD414 卖方不达线（14 户）→ 放行', () => {
-    assert.strictEqual(M.armDenseDump({ win: { 30: WIN({ sellers: 14, sellBnb: 3, netBnb: -2 }) } }), false);
-  });
-  check('L7 CD414 净流不达线（−1.4）→ 放行（高换手双向盘）', () => {
-    assert.strictEqual(M.armDenseDump({ win: { 30: WIN({ sellers: 20, sellBnb: 3, netBnb: -1.4 }) } }), false);
-  });
-  check('L8 CD414 win30 缺失 → 放行（宁不拦）', () => {
-    assert.strictEqual(M.armDenseDump({}), false);
-  });
-  check('L9 gates 含 cd414 门与 tail minVs 值', () => {
-    const r = M.evaluateFactorPreBuy(TS({ athVsLaunchPct: 317.9, totalVolumeBnb: 40.07, minVsLaunchPct: 0.3, win: { 30: WIN({ buyBnb: 5.85, sellBnb: 0.5 }), 120: WIN({ buyBnb: 5.85, sellBnb: 0.5 }) } }));
-    const tailGate = r.gates.find((x) => x.id === 'tail_activity');
-    assert.ok(tailGate.value.includes('minVs0.3%'), tailGate.value);
-    assert.strictEqual(tailGate.hit, true);
-    const c414 = r.gates.find((x) => x.id === 'cd414');
-    assert.ok(c414 && c414.label.includes('短窗持续密集砸盘'));
-  });
-}
-
-console.log('M. FP8 慢拉卸货 + famous 收割完残局（T024/T025 案）');
-{
-  const WIN = (buyBnb, sellBnb) => ({ buyBnb, sellBnb, buyN: 2, sellN: 2, netBnb: 0, buySharePct: 50, ticksPerMin: 10, buyers: 2, sellers: 2, newBuyers: 0 });
-  const TS = (bd, cd) => ({
-    ticks: [{ dt: 400 }],
-    wallets: [W(0.2994, 0.1, 0.2994, 100)],
-    buyDerived: Object.assign({ activity: { nearTail10BuyN: 3 } }, bd),
-    cheatDerived: Object.assign({}, cd),
-  });
-  check('M1 慢拉卸货主案复刻（T024：59点 R2=0.951 峰后3524s tpm0.27）→ 拒 slow_pump_unload', () => {
-    const r = M.evaluateFactorPreBuy(TS({ secSinceAth: 3524, win: { 30: WIN(0.53, 0), 120: WIN(0.53, 0) } }, { pumpStablePoints: 59, pumpStableR2: 0.951 }));
-    assert.strictEqual(r.pass, false); assert.strictEqual(r.reason, 'slow_pump_unload');
-    assert.ok(r.arms.includes('slow_pump_unload'));
-  });
-  check('M2 慢拉但峰后近（599s<600）→ 放行（卸货未充分发生）', () => {
-    assert.strictEqual(M.armSlowPumpUnload(TS({ secSinceAth: 599, win: { 30: WIN(0.5, 0), 120: WIN(0.5, 0) } }, { pumpStablePoints: 59, pumpStableR2: 0.96 })), false);
-  });
-  check('M3 缓推但尾声活跃（tpm120=5）→ 放行（本臂要尾声死流量）', () => {
-    assert.strictEqual(M.armSlowPumpUnload(TS({ secSinceAth: 3000, win: { 30: WIN(5, 0), 120: WIN(5, 0) } }, { pumpStablePoints: 59, pumpStableR2: 0.96 })), false);
-  });
-  check('M4 点数不足（29 点）→ 放行', () => {
-    assert.strictEqual(M.armSlowPumpUnload(TS({ secSinceAth: 3000, win: { 30: WIN(0.5, 0), 120: WIN(0.5, 0) } }, { pumpStablePoints: 29, pumpStableR2: 0.96 })), false);
-  });
-  check('M5 pump 锚缺失 → 放行（宁不拦）', () => {
-    assert.strictEqual(M.armSlowPumpUnload(TS({ secSinceAth: 3000, win: { 30: WIN(0.5, 0), 120: WIN(0.5, 0) } }, {})), false);
-  });
-  check('M6 famous 收割完主案复刻（memes：ath138.8 自卖比1.047 占买15.1 chg30-28）→ 拒 fam_harvested_final', () => {
-    const r = M.evaluateFactorPreBuy(TS({ athVsLaunchPct: 138.8, chg30Pct: -28.1, famousTraces: { wallets: [{}], groupBuyBnb: 1.0, groupSellBnb: 1.047, groupBuyPct: 15.1 } }, {}));
-    assert.strictEqual(r.pass, false); assert.strictEqual(r.reason, 'fam_harvested_final');
-  });
-  check('M7 自卖比不足（0.89 在场持有）→ 放行（小树 0.845 形状留观察）', () => {
-    assert.strictEqual(M.armFamousHarvestFinal(TS({ athVsLaunchPct: 138, chg30Pct: -30, famousTraces: { wallets: [{}], groupBuyBnb: 1.0, groupSellBnb: 0.89, groupBuyPct: 15 } }, {})), false);
-  });
-  check('M8 大涨过但 chg30 未砸落（-19）→ 放行', () => {
-    assert.strictEqual(M.armFamousHarvestFinal(TS({ athVsLaunchPct: 138, chg30Pct: -19, famousTraces: { wallets: [{}], groupBuyBnb: 1.0, groupSellBnb: 1.05, groupBuyPct: 15 } }, {})), false);
-  });
-  check('M9 占买不足（9.9 路过型）→ 放行', () => {
-    assert.strictEqual(M.armFamousHarvestFinal(TS({ athVsLaunchPct: 138, chg30Pct: -30, famousTraces: { wallets: [{}], groupBuyBnb: 0.5, groupSellBnb: 0.6, groupBuyPct: 9.9 } }, {})), false);
-  });
-  check('M10 roster 缺席（famousTraces=null）→ 放行（轴不可评宁不拦）', () => {
-    assert.strictEqual(M.armFamousHarvestFinal(TS({ athVsLaunchPct: 138, chg30Pct: -30 }, {})), false);
-  });
-  check('M11 gates 含两新门', () => {
-    const r = M.evaluateFactorPreBuy(TS({ secSinceAth: 3524, win: { 30: WIN(0.53, 0), 120: WIN(0.53, 0) } }, { pumpStablePoints: 59, pumpStableR2: 0.951 }));
-    const g1 = r.gates.find((x) => x.id === 'slow_pump');
-    assert.strictEqual(g1.hit, true); assert.ok(g1.value.includes('59点'), g1.value);
-    const g2 = r.gates.find((x) => x.id === 'fam_harvest_final');
-    assert.ok(g2 && g2.label.includes('famous收割完残局'));
-  });
-}
-
-console.log('N. FP9 famous 系突发波臂（T166：btv140 BP-T048 TYB——burst 纯 famous 带起来的）');
-{
-  // 主案形状夹具：499s 静默 → 波内 4 笔 0.891B（3×0.264 同块同额镜像簇含 famous+0.099 路由）
-  const FB = (over) => Object.assign({
-    stallSec: 499, waveFromDt: 2928, waveToDt: 2929, waveRows: 4, waveBuyN: 4,
-    waveBuyBnb: 0.891, famSysSharePct: 88.9, famousFirstInWave: true, mirrorClusters: 1,
-    anchorNearWave: true,
-  }, over);
-  check('N1 主案复刻（share 88.9 ≥80 ∧ 首进波内 ∧ 贴锚）→ 拒 fam_burst_wave', () => {
-    assert.strictEqual(M.armFamousBurstWave({ famBurstWave: FB() }), true);
-    const r = M.evaluateFactorPreBuy(SNAP({
-      wallets: [W(0.2994, 0.1, 0.2994, 100)], // 0.3 级买方在场（PVP 过——波外既有持仓）
-      buyDerived: { bundledBlock: null, win: { 30: { buyBnb: 0.5, buyN: 5 } }, bigHolderSellBnb60: null, activity: { nearTail10BuyN: 3 }, famBurstWave: FB() },
-    }));
-    assert.strictEqual(r.pass, false); assert.strictEqual(r.reason, 'fam_burst_wave');
-    assert.ok(r.arms.includes('fam_burst_wave'));
-  });
-  check('N2 散单参与真实（share 60.2 Cashless 形状）→ 放行', () => {
-    assert.strictEqual(M.armFamousBurstWave({ famBurstWave: FB({ famSysSharePct: 60.2, waveBuyBnb: 0.822 }) }), false);
-  });
-  check('N3 famous 非波内首进（早就在场持仓，波不是它带起来）→ 放行', () => {
-    assert.strictEqual(M.armFamousBurstWave({ famBurstWave: FB({ famousFirstInWave: false }) }), false);
-  });
-  check('N4 尘埃波（waveBuyBnb 0.29<0.3）→ 放行（量级线同 CD401/CD402）', () => {
-    assert.strictEqual(M.armFamousBurstWave({ famBurstWave: FB({ waveBuyBnb: 0.29 }) }), false);
-  });
-  check('N5 波远离锚（波结束后 gap ≥5s=历史遗迹）→ 放行', () => {
-    assert.strictEqual(M.armFamousBurstWave({ famBurstWave: FB({ anchorNearWave: false }) }), false);
-  });
-  check('N6 famBurstWave null（无 ≥30s 静默段/roster 缺失）→ 放行（宁漏不冒充）', () => {
-    assert.strictEqual(M.armFamousBurstWave({}), false);
-    assert.strictEqual(M.armFamousBurstWave({ famBurstWave: null }), false);
-  });
-  check('N7 键残缺（share null）→ 放行（证据缺席不拒）', () => {
-    assert.strictEqual(M.armFamousBurstWave({ famBurstWave: FB({ famSysSharePct: null }) }), false);
-  });
-  check('N8 gates 含 FP9 门（值带波构成四元组）', () => {
-    const r = M.evaluateFactorPreBuy(SNAP({
-      wallets: [W(0.2994, 0.1, 0.2994, 100)],
-      buyDerived: { bundledBlock: null, win: { 30: { buyBnb: 0.5, buyN: 5 } }, bigHolderSellBnb60: null, activity: { nearTail10BuyN: 3 }, famBurstWave: FB() },
-    }));
-    const g = r.gates.find((x) => x.id === 'fam_burst_wave');
-    assert.ok(g && g.label.includes('famous系burst波'));
-    assert.strictEqual(g.hit, true);
-    assert.ok(g.value.includes('88.9%') && g.value.includes('499'), g.value);
   });
 }
 
@@ -875,7 +672,7 @@ console.log('P. FP11 famous 早窗快闪双支臂（T171：bt-v141 거침없이/
     assert.ok(g.line.includes('10s') && g.line.includes('顺位≤5'), g.line);
   });
   check('P13 版本 FP17（T180 首两波大部队迁入；FP16=大周期 burst 残局）', () => {
-    assert.strictEqual(M.FACTOR_PREBUY_VERSION, 'FP84'); // FP32=T201 大户推迟臂迁入（ladder v34 G2）；FP20=T167d FP10 豁免换轨（末卖后流通谷值≤9%）；FP19=T167c；FP18=T182；FP17=T180
+    assert.strictEqual(M.FACTOR_PREBUY_VERSION, 'FP85'); // FP32=T201 大户推迟臂迁入（ladder v34 G2）；FP20=T167d FP10 豁免换轨（末卖后流通谷值≤9%）；FP19=T167c；FP18=T182；FP17=T180
   });
 }
 
@@ -980,13 +777,6 @@ console.log('R. FP16 大周期 burst 残局（2026-11-18 bt-v147 瓦尔哈 0x5fb
     assert.strictEqual(g.hit, true);
     assert.ok(g.value.includes('138.2%') && g.value.includes('17.6') && g.value.includes('343s'), g.value);
     assert.ok(g.line.includes('深破<−10'), g.line);
-  });
-  check('R8 CD412 破发豁免腿修复（launchMinVsFloorPct 键此前恒 undefined 静默失效）：≤0 豁免不拦', () => {
-    const cd412 = { nearDumpWorstSellers: 15, nearDumpWorstSellBnb: 1.2 };
-    assert.strictEqual(M.armExtremeDumpSellers(cd412, BD({ launchMinVsFloorPct: 0 })), false); // 恰 0（T142 严格 ≤0 豁免线）豁免
-    assert.strictEqual(M.armExtremeDumpSellers(cd412, BD({ launchMinVsFloorPct: -0.5 })), false); // 浅破豁免
-    assert.strictEqual(M.armExtremeDumpSellers(cd412, BD({ launchMinVsFloorPct: 5 })), true); // 未破发照拦
-    assert.strictEqual(M.armExtremeDumpSellers(cd412, BD({ launchMinVsFloorPct: null })), true); // 豁免证据缺席不豁免
   });
   check('R9 T191 案值（2026-11-19 真回放六腿）：chibi 11.5295 拦 / 0x8fbb5ae7 12.6675 拦（知情误伤 +0.0321）/ 0x9391a6d2 14.0218 拦', () => {
     assert.strictEqual(M.armLifecycleBurstResidual(
@@ -1109,7 +899,7 @@ console.log('T. FP17 首两波大部队×高占比（T180 自 ladder v32 迁入�
     assert.strictEqual(r.pass, false);
     assert.strictEqual(r.reason, 'launch_squad_dominance');
     assert.ok(r.arms.includes('launch_squad_dominance'));
-    assert.strictEqual(r.version, 'FP84');
+    assert.strictEqual(r.version, 'FP85');
   });
   check('T2 有机热门盘 wave≥8 但 dom<30 → 放（da405bd0 wave13 dom0 实证——占比轴保护赢家）', () => {
     const r = M.evaluateFactorPreBuy(LS(13, 0));
@@ -1204,7 +994,7 @@ console.log('U. FP19 尾部接刀臂（T182）');
     assert.strictEqual(g2.hit, false);
   });
   check('U10 版本（FP40=FP26 深破豁免；FP39=tail_dip 深破豁免）', () => {
-    assert.strictEqual(M.FACTOR_PREBUY_VERSION, 'FP84');
+    assert.strictEqual(M.FACTOR_PREBUY_VERSION, 'FP85');
   });
 }
 
@@ -1253,7 +1043,7 @@ console.log('V. T187/FP21 持有者打散臂（筹码结构维度：posH≥25 �
     assert.strictEqual(M.armHolderScatter(CH(29, 28, 50).buyDerived), true);
   });
   check('V10 版本 FP21（T187 持有者打散；豁免=top1≥45 ∨ 前2≥60）', () => {
-    assert.strictEqual(M.FACTOR_PREBUY_VERSION, 'FP84');
+    assert.strictEqual(M.FACTOR_PREBUY_VERSION, 'FP85');
   });
 }
 
@@ -1315,7 +1105,7 @@ console.log('W. T188/FP22 持仓均等作弊仓臂（HHI<0.10 团伙分仓指纹
     assert.ok(Math.abs(hhi([50, 25, 25]) - 0.375) < 1e-12);
   });
   check('W8 版本 FP22（T188 持仓均等作弊仓臂）', () => {
-    assert.strictEqual(M.FACTOR_PREBUY_VERSION, 'FP84');
+    assert.strictEqual(M.FACTOR_PREBUY_VERSION, 'FP85');
   });
   // ── FP41 实体口径豁免腿（JG-31：捆绑购买=一个钱包——门的对象是实质主体非钱包数；W9~W12） ──
   const CH2E = (hhi, entHhi, posH, circ = 20) => SNAP({ buyDerived: { chip: { holderHHI: hhi, holderHHIEntities: entHhi, posHolderCount: posH, top1HoldCircPct: 20, top1Top2HoldCircPct: 35, circSupplyPct: circ }, win: { 30: { buyBnb: 0.5, buyN: 5 } }, activity: { nearTail10BuyN: 3 } } });
@@ -1374,17 +1164,6 @@ console.log('X. FP26/T193 尾段买力枯竭+卖压在场（bt-v158 因子分析
     assert.strictEqual(M.armTailNoBuyerSellPressure({ activity: { nearTail5BuyN: 1 } }), false);
     assert.strictEqual(M.armTailNoBuyerSellPressure({ activity: { nearTail5BuyN: 1 }, win: { 30: { sellN: null } } }), false);
   });
-  check('X4 与 CD414 分工（互斥序=重砸盘码先认领）：15户/2B/净−1.5 且 t5n/selN 同真 → cd414 认领、本臂不出场', () => {
-    const r = M.evaluateFactorPreBuy(F26(1, 20, {
-      buyDerived: {
-        bundledBlock: null,
-        win: { 30: { buyBnb: 0.4, buyN: 5, sellBnb: 2.5, sellN: 20, sellers: 16, netBnb: -2.1 } },
-        activity: { nearTail5BuyN: 1 },
-      },
-    }));
-    assert.ok(r.arms.includes('cd414_dense_dump'), JSON.stringify(r.arms));
-    assert.ok(!r.arms.includes('tail_no_buyer_pressure'), '重砸盘由 cd414 先认领');
-  });
   check('X5 反例保护（PIKACAT 形状：30s 卖 20 笔但尾 5s 买 5 笔在场=大赢 +0.2778）→ 放行', () => {
     assert.strictEqual(M.armTailNoBuyerSellPressure(F26(5, 20).buyDerived), false);
     assert.strictEqual(M.armTailNoBuyerSellPressure(F26(2, 7).buyDerived), false, '卖压在场但买力回到场内=两腿缺一不拦');
@@ -1400,147 +1179,7 @@ console.log('X. FP26/T193 尾段买力枯竭+卖压在场（bt-v158 因子分析
     assert.strictEqual(g2.hit, false);
   });
   check('X7 版本（T193 尾段买力枯竭+卖压在场，T194 后顺延 FP27）', () => {
-    assert.strictEqual(M.FACTOR_PREBUY_VERSION, 'FP84');
-  });
-}
-
-console.log('Y. FP27/T194 大户静默卸货（未走完周期庄提前离场——bt-v158 续挖立法）');
-{
-  const Y27 = (bhs, ath, over) => SNAP(Object.assign({
-    wallets: [W(0.3, 0, 0.3, 10)],
-    buyDerived: {
-      bundledBlock: null,
-      win: { 30: { buyBnb: 0.5, buyN: 5, sellN: 0 } },
-      bigHolderSellBnb60: bhs, athVsLaunchPct: ath,
-      activity: { nearTail10BuyN: 3, nearTail5BuyN: 5 },
-    },
-    cheatDerived: {},
-  }, over));
-  // T311 流通量门槛：meaty 因子（一生买入 50B ≥ 10 线）——存量夹具全走真流通路径
-  const TF = { lifetimeBuyVolumeBnb: 50 };
-  const Y27A = (bhs, ath, over) => M.armHolderQuietUnload(Y27(bhs, ath, over).buyDerived, TF);
-  const Y27E = (bhs, ath, over) => M.evaluateFactorPreBuy(Y27(bhs, ath, over), { trendFactors: TF });
-  check('Y1 三窗案值全拦：Tự do(0.181,46.2)/大小姐(0.198,45.7)/라이언(0.173,58.3)/TI(0.259,40.7)/정책콕(0.251,31.2)/奶螈(0.181,20.2)', () => {
-    for (const [bhs, ath] of [[0.181, 46.2], [0.198, 45.7], [0.173, 58.3], [0.259, 40.7], [0.251, 31.2], [0.181, 20.2]]) {
-      assert.strictEqual(Y27A(bhs, ath), true, `${bhs},${ath}`);
-    }
-    const r = Y27E(0.181, 46.2);
-    assert.ok(r.arms.includes('holder_quiet_unload'), JSON.stringify(r.arms));
-    assert.strictEqual(r.reason, 'holder_quiet_unload');
-  });
-  check('Y2 带状边界：0.099 不拦 / 0.1 恰线拦 / 0.3 上界不拦（换手完成放行——非单调实证 bhs≥0.3 三窗 +0.30 正）/ KIM 案值 0.4585 不拦 / 0.299 带内拦', () => {
-    assert.strictEqual(Y27A(0.099, 50), false);
-    assert.strictEqual(Y27A(0.1, 50), true);
-    assert.strictEqual(Y27A(0.3, 50), false);
-    assert.strictEqual(Y27A(0.4585, 24.9), false);
-    assert.strictEqual(Y27A(0.299, 50), true);
-  });
-  check('Y3 ath 边界：79.9 拦 / 80 恰线不拦（严格小于）/ 100.1 残局域不拦（归 FP16/FP25 域）', () => {
-    assert.strictEqual(Y27A(0.2, 79.9), true);
-    assert.strictEqual(Y27A(0.2, 80), false);
-    assert.strictEqual(Y27A(0.2, 100.1), false);
-  });
-  check('Y4 null 容缺（宁漏不冒充）：bhs null（token_amount 缺失全族 null fail-closed）/ ath null → 全不拦', () => {
-    assert.strictEqual(Y27A(null, 50), false);
-    assert.strictEqual(Y27A(0.2, null), false);
-    assert.strictEqual(M.armHolderQuietUnload(null, TF), false);
-  });
-  check('Y5 与 FP26 分工（else-if 序=断流预测器先认领）：大小姐形状两臂同真（t5N=1/selN=7 ∧ bhs 0.198/ath 45.7）→ tail_no_buyer_pressure 认领、holder_quiet_unload 不出场', () => {
-    const r = Y27E(0.198, 45.7, {
-      buyDerived: {
-        bundledBlock: null, bigHolderSellBnb60: 0.198, athVsLaunchPct: 45.7,
-        win: { 30: { buyBnb: 0.5, buyN: 5, sellN: 7 } },
-        activity: { nearTail10BuyN: 3, nearTail5BuyN: 1 },
-      },
-    });
-    assert.ok(r.arms.includes('tail_no_buyer_pressure'), JSON.stringify(r.arms));
-    assert.ok(!r.arms.includes('holder_quiet_unload'), 'FP26 在前先认领断流族');
-  });
-  check('Y6 误伤面保护（三窗 5 张正票全 ≤+0.03 案值确认拦下=知情接受面非误放）：天狗(0.276,25.9)→拦（知情）；对照 astER 深砸重启形状 bhs 0.45+ath 50 → 放行（上界语义）', () => {
-    assert.strictEqual(Y27A(0.276, 25.9), true); // 天狗 知情误伤
-    assert.strictEqual(Y27A(0.45, 50), false);   // 换手完成放行
-  });
-  check('Y7 gates 门行在位（信号页②因子检查卡展示 bhs/ath 两值）', () => {
-    const r = Y27E(0.181, 46.2);
-    const g = r.gates.find((x) => x.id === 'holder_quiet_unload');
-    assert.ok(g, 'holder_quiet_unload 门行缺失');
-    assert.strictEqual(g.hit, true);
-    assert.ok(g.value.includes('0.181') && g.value.includes('46.2'), g.value);
-    assert.ok(g.line.includes('0.3'), g.line);
-    const g2 = Y27E(0.3, 50).gates.find((x) => x.id === 'holder_quiet_unload');
-    assert.strictEqual(g2.hit, false);
-  });
-  check('Y8 版本（T194 大户静默卸货，T195 后顺延 FP28；FP68=T311 流通量门槛）', () => {
-    assert.strictEqual(M.FACTOR_PREBUY_VERSION, 'FP84');
-  });
-  check('Y9 T230/FP45 换手豁免（用户裁定「拦截 top 持有者砸盘，但这个 case 其实就是换个手」）：卖出大户均为窗内净买入者（minRatio≥1）→ 不拦；纯卖方 minRatio=0 → 照拦；null 证据缺席不豁免', () => {
-    // 案源 GWC 0xb712…7777 07:53:16.2：bhs 0.2091/ath 43.5/minRatio 3.11 → 豁免
-    assert.strictEqual(Y27A(0.2091, 43.5, {
-      buyDerived: { bigHolderSellBnb60: 0.2091, athVsLaunchPct: 43.5, bigHolderSellerMinBuyRatio60: 3.11 },
-    }), false);
-    // 0xefc1bddd 纯卖方形状（top5 内老庄只卖不买）minRatio=0 → 照拦
-    assert.strictEqual(Y27A(0.172, 45, {
-      buyDerived: { bigHolderSellBnb60: 0.172, athVsLaunchPct: 45, bigHolderSellerMinBuyRatio60: 0 },
-    }), true);
-    // 边界：1.0 恰线豁免（≥1）；0.999 照拦
-    assert.strictEqual(Y27A(0.2, 50, {
-      buyDerived: { bigHolderSellBnb60: 0.2, athVsLaunchPct: 50, bigHolderSellerMinBuyRatio60: 1 },
-    }), false);
-    assert.strictEqual(Y27A(0.2, 50, {
-      buyDerived: { bigHolderSellBnb60: 0.2, athVsLaunchPct: 50, bigHolderSellerMinBuyRatio60: 0.999 },
-    }), true);
-    // null 证据缺席不豁免保持拦（存量 Y27 夹具无此键同路径）
-    assert.strictEqual(Y27A(0.2, 50, {
-      buyDerived: { bigHolderSellBnb60: 0.2, athVsLaunchPct: 50, bigHolderSellerMinBuyRatio60: null },
-    }), true);
-    // 全链：换手豁免后 arms 不含 holder_quiet_unload
-    const r = Y27E(0.2091, 43.5, {
-      buyDerived: { bigHolderSellBnb60: 0.2091, athVsLaunchPct: 43.5, bigHolderSellerMinBuyRatio60: 3.11 },
-    });
-    assert.ok(!r.arms.includes('holder_quiet_unload'), JSON.stringify(r.arms));
-  });
-  check('Y10 T311 流通量门槛（用户裁定「流通量小但是持仓集中，这并非是坏事」）：薄票 lifetimeBuyVolumeBnb<10 → 不拦（fail-open 宁漏）；≥10 才拦', () => {
-    // 0x813b…7777 事故现场反证：bhs 0.27/ath 39.5 但一生买入仅 1.35B → 薄票不拦（庄扫筹后拉盘 12.5×）
-    assert.strictEqual(M.armHolderQuietUnload(Y27(0.2703, 39.5).buyDerived, { lifetimeBuyVolumeBnb: 1.35 }), false);
-    // 边界：9.99 薄票不拦 / 10 恰线拦 / 50 拦
-    assert.strictEqual(M.armHolderQuietUnload(Y27(0.2, 50).buyDerived, { lifetimeBuyVolumeBnb: 9.99 }), false);
-    assert.strictEqual(M.armHolderQuietUnload(Y27(0.2, 50).buyDerived, { lifetimeBuyVolumeBnb: 10 }), true);
-    // null/缺键 = fail-open 不拦（宁漏不冒充「真流通」）
-    assert.strictEqual(M.armHolderQuietUnload(Y27(0.2, 50).buyDerived, null), false);
-    assert.strictEqual(M.armHolderQuietUnload(Y27(0.2, 50).buyDerived, {}), false);
-    assert.strictEqual(M.armHolderQuietUnload(Y27(0.2, 50).buyDerived, { lifetimeBuyVolumeBnb: null }), false);
-  });
-}
-
-console.log('Y+. T256 bundle_extreme 流通量门槛（T311 事故现场反证）');
-{
-  check('Y+1 事故现场反证：0x813b…7777 持筹 84.8% 但一生买入 1.35B → 薄票不拦（庄扫筹后拉盘 12.5×）', () => {
-    const r = M.armBundleExtreme({ bundleClusterHoldCircPct: 84.8, lifetimeBuyVolumeBnb: 1.35 });
-    assert.strictEqual(r.hit, false);
-    assert.strictEqual(r.circPct, 84.8);
-    assert.strictEqual(r.lifetimeBuyBnb, 1.35);
-  });
-  check('Y+2 流通量边界：9.99 薄票不拦 / 10 恰线拦 / 50 拦', () => {
-    assert.strictEqual(M.armBundleExtreme({ bundleClusterHoldCircPct: 84.8, lifetimeBuyVolumeBnb: 9.99 }).hit, false);
-    assert.strictEqual(M.armBundleExtreme({ bundleClusterHoldCircPct: 84.8, lifetimeBuyVolumeBnb: 10 }).hit, true);
-    assert.strictEqual(M.armBundleExtreme({ bundleClusterHoldCircPct: 84.8, lifetimeBuyVolumeBnb: 50 }).hit, true);
-  });
-  check('Y+3 null/缺键 fail-open 不拦（宁漏不冒充真流通）', () => {
-    assert.strictEqual(M.armBundleExtreme(null).hit, false);
-    assert.strictEqual(M.armBundleExtreme({}).hit, false);
-    assert.strictEqual(M.armBundleExtreme({ bundleClusterHoldCircPct: 84.8 }).hit, false);
-    assert.strictEqual(M.armBundleExtreme({ bundleClusterHoldCircPct: 84.8, lifetimeBuyVolumeBnb: null }).hit, false);
-  });
-  check('Y+4 持筹线 70 仍生效（T256 不变）：69.9 不拦 / 70 拦', () => {
-    assert.strictEqual(M.armBundleExtreme({ bundleClusterHoldCircPct: 69.9, lifetimeBuyVolumeBnb: 50 }).hit, false);
-    assert.strictEqual(M.armBundleExtreme({ bundleClusterHoldCircPct: 70, lifetimeBuyVolumeBnb: 50 }).hit, true);
-  });
-  check('Y+5 全链：薄票 bundle_extreme 不出场 / 真流通出场', () => {
-    const snap = () => SNAP({ buyDerived: { bundledBlock: null, win: { 30: { buyBnb: 0.5, buyN: 5 } }, activity: {} } });
-    const thin = M.evaluateFactorPreBuy(snap(), { trendFactors: { bundleClusterHoldCircPct: 84.8, lifetimeBuyVolumeBnb: 1.35 } });
-    assert.ok(!thin.arms.includes('bundle_extreme'), JSON.stringify(thin.arms));
-    const meaty = M.evaluateFactorPreBuy(snap(), { trendFactors: { bundleClusterHoldCircPct: 84.8, lifetimeBuyVolumeBnb: 50 } });
-    assert.ok(meaty.arms.includes('bundle_extreme'), JSON.stringify(meaty.arms));
+    assert.strictEqual(M.FACTOR_PREBUY_VERSION, 'FP85');
   });
 }
 
@@ -1621,7 +1260,7 @@ console.log('Z. FP28/T195 早窗启动失败死盘（bt-v162 热窗首测立法�
     assert.strictEqual(g2.hit, false);
   });
   check('Z9 版本 FP28（T195 早窗启动失败死盘）', () => {
-    assert.strictEqual(M.FACTOR_PREBUY_VERSION, 'FP84');
+    assert.strictEqual(M.FACTOR_PREBUY_VERSION, 'FP85');
   });
   // ── FP43/T209 换手豁免腿（2026-11-22 登天猫 0xf38f48cf…7777 案，用户裁定
   //    「launch_fail_dead 门，做跟大户买入门同样的豁免」——FP42 三键原样镜像）──
@@ -1731,7 +1370,7 @@ console.log('AA. FP29/T197 分仓出货残局盘（CI/MOLLY 工厂盘取证立�
     assert.strictEqual(g2.hit, false);
   });
   check('AA7 版本（T197 分仓出货残局盘，T198 后顺延 FP30；FP46 沉寂豁免）', () => {
-    assert.strictEqual(M.FACTOR_PREBUY_VERSION, 'FP84');
+    assert.strictEqual(M.FACTOR_PREBUY_VERSION, 'FP85');
   });
   check('AA8 FP46/T235 沉寂豁免（超卖距锚 ≥55s=洗筹已结束不拦）：55 恰线豁免/54 保持拦/null 保持拦；3beb 案值 (1.448,8,58) 不拦', () => {
     assert.strictEqual(M.armOversellResidual(Z29(1.10, 8, null, 55).buyDerived), false, '55 恰线豁免');
@@ -1801,7 +1440,7 @@ console.log('AB. FP30/T198 机器持筹垄断（arbBot 组净持筹占在场流�
     assert.strictEqual(g2.hit, false);
   });
   check('AB7 版本（T198 机器持筹垄断，T198b 流通腿后 FP36）', () => {
-    assert.strictEqual(M.FACTOR_PREBUY_VERSION, 'FP84');
+    assert.strictEqual(M.FACTOR_PREBUY_VERSION, 'FP85');
   });
   // T198b/FP36 流通腿豁免（2026-11-21 案源 0x2ee9…7777：镜像 sandwich_bot 瞬时
   // 库存误读；四窗深跌分离 0 vs 15，线 16.5=FP22 同线，null 不豁免保持拦）
@@ -1889,7 +1528,7 @@ console.log('AC. FP31/T200 fam_holding_thin 中等跟单豁免（slot 级 U 型�
     assert.strictEqual(M.FAM_THIN_FOLLOW_EXEMPT_MAX_BNB, 0.2);
   });
   check('AC6 版本 FP31（T200 中等跟单豁免）', () => {
-    assert.strictEqual(M.FACTOR_PREBUY_VERSION, 'FP84');
+    assert.strictEqual(M.FACTOR_PREBUY_VERSION, 'FP85');
   });
 }
 
@@ -1959,7 +1598,7 @@ console.log('AD. FP32/T201 大户买入推迟（ladder v34 G2 迁入——행복
     assert.strictEqual(M.BIG_BUY_DEFER_EXEMPT_LATER_HOLDERS, 2);
   });
   check('AD7 版本 FP42（JG-32f big_buy_defer 换手豁免；FP41 实体口径豁免）', () => {
-    assert.strictEqual(M.FACTOR_PREBUY_VERSION, 'FP84');
+    assert.strictEqual(M.FACTOR_PREBUY_VERSION, 'FP85');
     assert.strictEqual(M.BIG_BUY_DEFER_TIER079_BNB, 0.79);
     assert.strictEqual(M.BIG_BUY_DEFER_TIER1_BNB, 1);
     assert.strictEqual(M.BIG_BUY_DEFER_SEC_TIER079, 45);
@@ -2173,16 +1812,6 @@ console.log('AG. T205 阶段前提+量腿（GWC 复活拉回案）');
     assert.strictEqual(r.level, 'low');
     assert.strictEqual(r.branch, 'act_low_idle');
   });
-  check('AG14 ultra 刻意不受阶段前提影响（协同出货=当下事实非静默语义）', () => {
-    const snap = {
-      ticks: [{ dt: 400 }], wallets: [],
-      buyDerived: { athVsLaunchPct: 43.5, activity: { nearTail10SellWallets: 12, nearTail10BuyN: 0, nearTail10BuyBnb: 0, idlePct: 2, ticksPerMin: 200 } },
-      cheatDerived: {},
-    };
-    const r = M.judgeActivityLevel(snap, { enableActStageCold: true });
-    assert.strictEqual(r.level, 'ultra');
-    assert.strictEqual(r.branch, 'act_ultra_coordinated_selling');
-  });
   check('AG15 端到端（FP38 撤回后=纯阶段语义）：GWC 全形状双灰度全开 → 双臂全让位 pass（复活拉回收官；ABC 三反锚已随 v174 对拍否证撤回）', () => {
     const r = M.evaluateFactorPreBuy(GWC(0.164), { enableTailDipVolumeLeg: true, enableActStageCold: true });
     assert.strictEqual(r.pass, true);
@@ -2279,7 +1908,7 @@ console.log('AI. FP39 tail_dip_knife 深破豁免（一姐 0xfc23…7777 案 JG-
     assert.ok(g.value.includes('-11.21'), 'value 应含破发%: ' + g.value);
   });
   check('AI8 版本钉（FP40=FP26 同款深破豁免）', () => {
-    assert.strictEqual(M.FACTOR_PREBUY_VERSION, 'FP84');
+    assert.strictEqual(M.FACTOR_PREBUY_VERSION, 'FP85');
   });
 }
 
@@ -2340,7 +1969,7 @@ console.log('AJ. FP40 tail_no_buyer_pressure 深破豁免（一姐案 JG-18 续�
     assert.deepStrictEqual(r.arms, []);
   });
   check('AJ7 版本钉死 FP47', () => {
-    assert.strictEqual(M.FACTOR_PREBUY_VERSION, 'FP84');
+    assert.strictEqual(M.FACTOR_PREBUY_VERSION, 'FP85');
   });
 }
 
@@ -2545,6 +2174,43 @@ console.log('AK. FP47 entry_shape 两因子化（malicious_dump + crash 数值�
     }));
     assert.strictEqual('maliciousDump' in r.trace, false);
     assert.strictEqual('crashNumeric' in r.trace, false);
+  });
+}
+
+console.log('\nAZ. FP85 因子门精简（删 12 条零决策作用的门臂/分支）');
+{
+  const DELETED_GATES = ['act_sparse', 'act_ultra_density', 'act_ultra_sell', 'holder_quiet_unload', 'fam_burst_wave', 'cd412', 'cd414', 'cd403', 'fam_harvest_final', 'cd401', 'bundle_extreme', 'slow_pump'];
+  check('AZ1 已删 12 门不在 GATE_ARM_CODES / 新信号 gates 输出中（总数 56）', () => {
+    for (const id of DELETED_GATES) assert.strictEqual(M.GATE_ARM_CODES[id], undefined, id);
+    assert.strictEqual(Object.keys(M.GATE_ARM_CODES).length, 56);
+    const r = M.evaluateFactorPreBuy(SNAP({ wallets: [W(0.2994, 0.1, 0.2994, 100)] }));
+    const ids = r.gates.map((g) => g.id);
+    for (const id of DELETED_GATES) assert.ok(!ids.includes(id), `gate 仍输出 ${id}`);
+    assert.ok(ids.includes('fam_dom_fall') && ids.includes('stall_restart'));
+  });
+  check('AZ2 活跃度判序不再产 L5 稀疏 / U1 出货 / U2 极端密度分支（旧输入退化放行）', () => {
+    const sparseOld = M.judgeActivityLevel({ buyDerived: { athVsLaunchPct: 43.5, activity: { idlePct: 27, ticksPerMin: 9, spanSec: 270, tickCount: 43, buyMedianBnb: 0.06, throughputBnbPerMin: 0.9, maxGapSec: 47 } }, cheatDerived: {} });
+    assert.strictEqual(sparseOld.level, null);
+    const ultraOld = M.judgeActivityLevel({ buyDerived: { athVsLaunchPct: 43.5, activity: { idlePct: 0, ticksPerMin: 172, spanSec: 60, tickCount: 172, buyMedianBnb: 0.08, throughputBnbPerMin: 20, nearTail10SellWallets: 71, nearTail10BuyN: 1, nearTail10BuyBnb: 0.005 } }, cheatDerived: {} });
+    assert.strictEqual(ultraOld.level, null);
+  });
+  check('AZ3 保留：fam_dom_fall 观察值门仍在且不拦截；stall_restart 通路行仍在', () => {
+    const r = M.evaluateFactorPreBuy(SNAP({ wallets: [W(0.2994, 0.1, 0.2994, 100)], buyDerived: { activity: { nearTail10BuyN: 3 }, chg30Pct: -50 }, cheatDerived: { famousDominancePct: 100 } }));
+    assert.strictEqual(r.pass, true);
+    assert.strictEqual(r.observe && r.observe.code, 'fam_dominance_fall');
+    const g = r.gates.find((x) => x.id === 'fam_dom_fall');
+    assert.deepStrictEqual([g.hit, g.activated, g.blocked, g.code], [true, false, false, null]);
+    assert.ok(r.gates.some((x) => x.id === 'stall_restart'));
+  });
+  check('AZ4 策略清单不含已删臂码；已删函数/常量导出不存在', () => {
+    const PTR = require(path.join(__dirname, '..', 'src', 'market-analysis', 'point-type-router.js'));
+    const allPolicies = JSON.stringify(PTR.POINT_TYPES.map((t) => t.policy || {}));
+    for (const code of ['bundle_extreme', 'slow_pump_unload', 'holder_quiet_unload', 'act_ultra', 'cd403_dump_low_absorption', 'cd412_extreme_dump_sellers', 'cd414_dense_dump', 'cd401_burst_exit_sell_pressure', 'fam_harvested_final', 'fam_burst_wave']) {
+      assert.ok(!allPolicies.includes(`"${code}"`), `policy 残留 ${code}`);
+    }
+    for (const k of ['armHolderQuietUnload', 'armFamousBurstWave', 'armExtremeDumpSellers', 'armDenseDump', 'armDumpLowAbsorption', 'armFamousHarvestFinal', 'armBurstExitSellPressure', 'armBundleExtreme', 'armSlowPumpUnload', 'concentrationMeaningful', 'ACT_SPARSE_TPM', 'ACT_ULTRA_TPM']) {
+      assert.strictEqual(M[k], undefined, `导出仍存在 ${k}`);
+    }
   });
 }
 

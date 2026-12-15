@@ -42,12 +42,11 @@ console.log('A. filterArmsByClass 决策核');
     const r = filterArmsByClass({ arms: ['launch_squad_dominance', 'act_ultra'], pvpReason: null, actLevel: 'ultra', tailReason: null, famousReason: null }, 'cheat');
     assert.strictEqual(r.reason, 'act_ultra');
   });
-  check('A6 作弊类全集 12 码（防误改）', () => {
-    assert.strictEqual(CHEAT_CLASS_ARM_CODES.size, 12);
+  check('A6 作弊类全集 8 码（防误改；FP85 精简后删 cd403/cd412/cd414/slow_pump_unload）', () => {
+    assert.strictEqual(CHEAT_CLASS_ARM_CODES.size, 8);
     for (const c of ['launch_squad_dominance', 'even_split_crew', 'oversell_residual', 'arb_bot_holdings',
-      'cd400_dump_no_absorption', 'cd403_dump_low_absorption', 'dump_pair_low_absorption',
-      'cd405_burst_bundled_wave', 'cd412_extreme_dump_sellers', 'cd414_dense_dump',
-      'slow_pump_unload', 'act_ultra']) assert.ok(CHEAT_CLASS_ARM_CODES.has(c), c);
+      'cd400_dump_no_absorption', 'dump_pair_low_absorption',
+      'cd405_burst_bundled_wave', 'act_ultra']) assert.ok(CHEAT_CLASS_ARM_CODES.has(c), c);
   });
 }
 
@@ -68,9 +67,9 @@ console.log('B. evaluateFactorPreBuy armClass 端到端（最小快照）');
 
 console.log('A2b. filterArmsByClass exempt 臂差集（T217）');
 {
-  const parts = { arms: ['cd400_dump_no_absorption', 'slow_pump_unload', 'act_low'], pvpReason: null, actLevel: 'low', tailReason: null, famousReason: null };
-  check('A2b1 cheat+exempt slow_pump：慢拉臂被差集剔除其余照拦', () => {
-    const r = filterArmsByClass(parts, 'cheat', ['slow_pump_unload']);
+  const parts = { arms: ['cd400_dump_no_absorption', 'dump_pair_low_absorption', 'act_low'], pvpReason: null, actLevel: 'low', tailReason: null, famousReason: null };
+  check('A2b1 cheat+exempt dump_pair：双块臂被差集剔除其余照拦', () => {
+    const r = filterArmsByClass(parts, 'cheat', ['dump_pair_low_absorption']);
     assert.deepStrictEqual(r.arms, ['cd400_dump_no_absorption']);
     assert.strictEqual(r.reason, 'cd400_dump_no_absorption');
   });
@@ -80,7 +79,7 @@ console.log('A2b. filterArmsByClass exempt 臂差集（T217）');
     assert.deepStrictEqual(a, b);
   });
   check('A2b3 全臂语义同享差集（normal 也可携）', () => {
-    const r = filterArmsByClass(parts, null, ['slow_pump_unload']);
+    const r = filterArmsByClass(parts, null, ['dump_pair_low_absorption']);
     assert.deepStrictEqual(r.arms, ['cd400_dump_no_absorption', 'act_low']);
   });
 }

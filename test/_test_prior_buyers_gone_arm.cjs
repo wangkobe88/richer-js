@@ -59,8 +59,8 @@ const snapOf = (c, extra) => buildBuyPointSnapshot(mkRows(c), META_OF(c), { capp
 
 console.log(`A. 纯函数真值表 armPriorBuyersGone / priorBuyersStats（版本 ${FP.FACTOR_PREBUY_VERSION}）`);
 check('A1 版本 FP75 + 常量（0.03 / 5 / 25 / 3 / 0.001）+ 注册三件（显式激活臂集末位、门码、类别=参与结构）', () => {
-  assert.strictEqual(FP.FACTOR_PREBUY_VERSION, 'FP84');
-  assert.strictEqual(PTR.POINT_TYPE_VERSION, 'PT172');
+  assert.strictEqual(FP.FACTOR_PREBUY_VERSION, 'FP85');
+  assert.strictEqual(PTR.POINT_TYPE_VERSION, 'PT173');
   assert.deepStrictEqual([FP.PRIOR_BUYERS_GONE_DECENT_BNB, FP.PRIOR_BUYERS_GONE_MIN_WALLETS, FP.PRIOR_BUYERS_GONE_MAX_HOLD_PCT, FP.PRIOR_BUYERS_GONE_TRIGGER_SKIP_SEC, FP.PRIOR_BUYERS_GONE_DUST_BNB], [0.03, 5, 25, 3, 0.001]);
   assert.ok(FP.ACTIVATION_ONLY_ARM_CODES.has(ARM));
   assert.deepStrictEqual(FP.GATE_ARM_CODES[ARM], [ARM]);
@@ -278,8 +278,8 @@ check('C8 版本注记：注册表 / 因子门源码的版本行都写明本臂�
   const rsrc = fs.readFileSync(path.join(ROOT, 'src/market-analysis/point-type-router.js'), 'utf8');
   const fsrc = fs.readFileSync(path.join(ROOT, 'src/market-analysis/factor-pre-buy-check.js'), 'utf8');
   // 版本行会随新臂 / 新类型继续前移：只要求「版本行里写明 PT145=T313 续十四（做市两版并存）、PT143=T313 续十三 续二 与 prior_buyers_gone」
-  assert.ok(/const POINT_TYPE_VERSION = 'PT(145|146|147|148|149|151|152|153|154|155|156|157|158|159|160|161|162|163|164|165|166|167|168|169|170|171|172)';.*T313 续十四.*T313 续十三 续二.*prior_buyers_gone/.test(rsrc), '注册表版本行');
-  assert.ok(/const FACTOR_PREBUY_VERSION = 'FP(75|76|77|78|79|80|81|82|83|84)';.*T313 续十三.*prior_buyers_gone/.test(fsrc), '因子门版本行');
+  assert.ok(/const POINT_TYPE_VERSION = 'PT(145|146|147|148|149|151|152|153|154|155|156|157|158|159|160|161|162|163|164|165|166|167|168|169|170|171|172|173)';.*T313 续十四.*T313 续十三 续二.*prior_buyers_gone/.test(rsrc), '注册表版本行');
+  assert.ok(/const FACTOR_PREBUY_VERSION = 'FP(75|76|77|78|79|80|81|82|83|84|85)';.*T313 续十三.*prior_buyers_gone/.test(fsrc), '因子门版本行');
   const cold = rsrc.slice(rsrc.indexOf("id: 'famous_holder_cold_pit'"), rsrc.indexOf("id: 'strongbacker_solo_dance'"));
   assert.ok(cold.includes("factorCheckArmActivate: ['prior_buyers_gone']"), '冷寂坑');
   assert.strictEqual(cold.split("'prior_buyers_gone'").length - 1, 1, '冷寂坑：激活清单里本臂码恰 1 次');
@@ -315,12 +315,12 @@ check('D2 gateActivated：常规 / cheatOnly 路径恒 false（不进常规臂�
   assert.strictEqual(FP.gateActivated(ARM, null, new Set(), null, [ARM]), true);
   assert.strictEqual(FP.gateActivated(ARM, null, new Set(), null, [PREV]), false);
 });
-check('D3 信号页类别镜像对锁：prior_buyers_gone → participation，键序与后端 FACTOR_GATE_CATEGORY_BY_ID 逐位一致（紧跟 bundle_extreme）', () => {
+check('D3 信号页类别镜像对锁：prior_buyers_gone → participation，键序与后端 FACTOR_GATE_CATEGORY_BY_ID 逐位一致', () => {
   const js = fs.readFileSync(path.join(ROOT, 'src/web/static/js/experiment_signals.js'), 'utf8');
   const m = js.match(/\/\* FACTOR_GATE_CATEGORY_BY_ID:BEGIN \*\/([\s\S]*?)\/\* FACTOR_GATE_CATEGORY_BY_ID:END \*\//);
   assert.ok(m, '镜像区块在场');
   assert.ok(m[1].includes("prior_buyers_gone: 'participation',"));
-  assert.ok(m[1].indexOf("bundle_extreme: 'participation',") < m[1].indexOf("prior_buyers_gone: 'participation',"));
+  assert.ok(m[1].indexOf("holder_trend_loss: 'participation',") < m[1].indexOf("prior_buyers_gone: 'participation',"));
   assert.deepStrictEqual([...m[1].matchAll(/([a-z0-9_]+): '(?:participation|organized|anti_cheat|dumping|liquidity|entry|famous|pathway|trend)'/g)].map((x) => x[1]), Object.keys(FP.FACTOR_GATE_CATEGORY_BY_ID));
   // 静态 JS 改了 → 模板 ?v= 必须 bump（否则浏览器拿旧缓存，新门行归不到类别）
   const html = fs.readFileSync(path.join(ROOT, 'src/web/templates/experiment_signals.html'), 'utf8');

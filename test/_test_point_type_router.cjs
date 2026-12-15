@@ -67,7 +67,7 @@ console.log('A. classifyPointType 分类');
     // T280b：FP 门 cheatOnly 一刀切 → 全门+精准豁免（防御臂恢复管辖；豁免=形状必需项）；
     // T313 续十三（FP75 / PT142）：叠加显式激活「前期买家已跑光」臂 prior_buyers_gone
     assert.deepStrictEqual(r.policy, {
-      factorCheckArmExempt: ['act_low', 'holder_trend_loss', 'slow_pump_unload', 'arb_bot_holdings'],
+      factorCheckArmExempt: ['act_low', 'holder_trend_loss', 'arb_bot_holdings'],
       factorCheckArmActivate: ['prior_buyers_gone'],
       actFront: 'pass',
       cheatCheck: 'g23NoSlowGrind',
@@ -298,7 +298,7 @@ console.log('F. T239 steady_trend_climb（趋势成形-中低速持续拉盘，2
     const r = classifyPointType(TREND);
     assert.strictEqual(r.type, 'steady_trend_climb');
     assert.strictEqual(r.label, '趋势成形-中低速持续拉盘-低位域入场-持续上涨币');
-    assert.deepStrictEqual(r.policy, { factorCheckArms: 'skip', factorCheckArmActivate: ['wash_wallet_cluster', 'fam_holding_thin', 'fam_holding_dumping', 'holder_trend_loss', 'bundle_extreme', 'split_buy_mid', 'gap_split_shape', 'late_reheat', 'crowd_buy_in', 'rise_leg_too_short', 'rise_leg_start_high', 'tiny_buy_crowd', 'dust_padded_crowd', 'launch_bundle_dom', 'dev_unwound', 'mm_holder_stall'], actFront: 'pass', cheatCheck: 'skip', buyPoint: 'stuffingOnly' });
+    assert.deepStrictEqual(r.policy, { factorCheckArms: 'skip', factorCheckArmActivate: ['wash_wallet_cluster', 'fam_holding_thin', 'fam_holding_dumping', 'holder_trend_loss', 'split_buy_mid', 'gap_split_shape', 'late_reheat', 'crowd_buy_in', 'rise_leg_too_short', 'rise_leg_start_high', 'tiny_buy_crowd', 'dust_padded_crowd', 'launch_bundle_dom', 'dev_unwound', 'mm_holder_stall'], actFront: 'pass', cheatCheck: 'skip', buyPoint: 'stuffingOnly' });
     assert.strictEqual(r.version, POINT_TYPE_VERSION);
     assert.deepStrictEqual(Object.keys(r.snapshot).sort(), [
       'actTotalBnb', 'actTotalBnb300s', 'actTotalBnb30s', 'anchorTickIsBuy', 'athVsFloorPct', 'chg10Pct', 'chg30Pct',

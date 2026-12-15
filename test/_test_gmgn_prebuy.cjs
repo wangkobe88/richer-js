@@ -502,11 +502,11 @@ async function withKey(fn) {
     // 信号页卡片
     const JS_SRC = read('src/web/static/js/experiment_signals.js');
     const TPL_SRC = read('src/web/templates/experiment_signals.html');
-    check('E9 信号页：读取 metadata.gmgnPreBuy + 卡片 + 原始 JSON 折叠 + 模板版本号已 bump（458）',
+    check('E9 信号页：读取 metadata.gmgnPreBuy + 卡片 + 原始 JSON 折叠 + 模板版本号已 bump（460）',
       JS_SRC.includes('const gmgnPreBuyInfo = metadata.gmgnPreBuy || null;')
       && JS_SRC.includes('👁️ GMGN 买前快照（Token API · 下单前实时）')
       && JS_SRC.includes('GMGN 原始响应 JSON') && JS_SRC.includes('${gmgnPreBuyHtml}')
-      && TPL_SRC.includes('/static/js/experiment_signals.js?v=459'));
+      && TPL_SRC.includes('/static/js/experiment_signals.js?v=460'));
   }
 
   console.log(`\n${passed} passed, ${failed} failed`);
