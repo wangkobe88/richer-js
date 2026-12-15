@@ -14,8 +14,9 @@
  * 口径（与 02-rounds.cjs 同）：
  *   - fire tick = 该票非尘 tick（bnb_amount ≥ 0.001，回测尘 tick 门缺省开）按链上真序的第 N 笔，N = fire 因子表 sinceLaunchTrades；
  *     自检：该笔买卖方向 = anchorTickIsBuy、美元价 ≈ 成交行 unit_price（±2%）
- *   - 评估时刻 now = 信号 created_at（回测买评估走亚秒块时钟，虚拟时刻带毫秒——T308 续；不是 fire tick 的整秒 block_time）；
- *     自检：信号时刻 − 创建时间 ≈ 快照 tokenAgeSec
+ *   - 评估时刻 now = **成交行 created_at**（回测：虚拟成交时刻 = 买评估那一刻，走亚秒块时钟带毫秒——T308 续；不是 fire tick 的整秒
+ *     block_time，也不是信号行 created_at——fpRetry 重评救回的信号，信号行时刻停在首次触发、快照是末次重评那一刻的）；
+ *     自检：评估时刻 − 创建时间 ≈ 快照 tokenAgeSec
  *   - 钱包口径 sender_address || trader_address；持仓 = 池内买卖 tick 的净持仓（不跟踪普通转账）
  *   - 只支持时间窗通道实验（ticks 取四窗回测装载缓存）；金狗 190 集合通道不在本脚本范围
  *   - ⚠分组本身是 w1 ~ w4 四窗全市场行为统计的产物（behaviorSnapshot）——在这四窗上按分组切的任何盈亏表
@@ -165,12 +166,14 @@ const r1 = (x) => Number(x.toFixed(1)), r2 = (x) => Number(x.toFixed(2)), r4 = (
             if (k < 0) { stat.fireBad++; rec.fire = 'none'; out.push(rec); continue; }
             rec.fire = how; rec.fireOkDir = T[k].buy === (tf.anchorTickIsBuy === 1);
             if (how === 'N' && rec.fireOkDir) stat.fireOk++; else stat.fireFallback++;
-            // 评估时刻 = 信号时刻（回测的买评估走亚秒块时钟：虚拟时刻带毫秒，不是 fire tick 的整秒 block_time——
-            // 拿整秒当 now 会让 SinceBuySec 少掉 0~1 秒）。自检：信号时刻 − 创建时间 ≈ 快照 tokenAgeSec（±0.3s，age 是分钟 2 位小数）
-            const NOW = rec.T;
+            // 评估时刻 = 成交行的 created_at（回测：虚拟成交时刻 = 买评估那一刻，走亚秒块时钟带毫秒——不是 fire tick 的整秒 block_time，
+            // 拿整秒当 now 会让 SinceBuySec 少掉 0~1 秒）。不能用信号行的 created_at：因子门拒后门内重评（fpRetry）救回的信号，
+            // 信号行时刻停在首次触发，而快照 trendFactors 是末次重评通过那一刻的（182 实测：按成交时刻 age 自检 447/447、按信号时刻 3 个不过，
+            // 都是 fpRetry 重评行）。自检：评估时刻 − 创建时间 ≈ 快照 tokenAgeSec（±0.3s，age 是分钟 2 位小数）
+            const NOW = Date.parse(trade.created_at);
             const tokCreateMs = Number(m.tokenCreateTime);
             if (Number.isFinite(tokCreateMs) && tokCreateMs > 0 && tf.tokenAgeSec != null && Math.abs((NOW - tokCreateMs * 1000) / 1000 - tf.tokenAgeSec) > 0.31) {
-                stat.nowBad++; if (badNow.length < 8) badNow.push({ win, sym: rec.sym, a, sig: s.created_at, ageSnap: tf.tokenAgeSec, ageFromSig: Number(((NOW - tokCreateMs * 1000) / 1000).toFixed(2)) });
+                stat.nowBad++; if (badNow.length < 8) badNow.push({ win, sym: rec.sym, a, sig: s.created_at, trade: trade.created_at, ageSnap: tf.tokenAgeSec, ageFromSig: Number(((NOW - tokCreateMs * 1000) / 1000).toFixed(2)) });
             }
             const f = replay(T, k, a, NOW);
             const fa = read(f), ref = reference(T, k, NOW);
@@ -200,7 +203,7 @@ const r1 = (x) => Number(x.toFixed(1)), r2 = (x) => Number(x.toFixed(2)), r4 = (
 
     console.log(`\n[bf] 成交买点 ${out.length}｜fire 定位：N 口径且方向自检通过 ${stat.fireOk} / 回退 ${stat.fireFallback} / 失败 ${stat.fireBad}｜无 ticks ${stat.noTicks}`);
     console.log(`[bf] ⓪ 评估时刻 = 信号时刻：自检不过 ${stat.nowBad}（信号时刻 − 创建时间 应 ≈ 快照 tokenAgeSec）`);
-    for (const b of badNow) console.log(`    ✗ ${b.win} ${b.sym} ${L.short(b.a)} 信号 ${b.sig} 快照 age ${b.ageSnap} ≠ 由信号时刻算 ${b.ageFromSig}`);
+    for (const b of badNow) console.log(`    ✗ ${b.win} ${b.sym} ${L.short(b.a)} 信号 ${b.sig} 成交 ${b.trade} 快照 age ${b.ageSnap} ≠ 由成交时刻算 ${b.ageFromSig}`);
     console.log(`[bf] ① FA 重放 ≡ 独立参考：不符买点 ${stat.refBad}`);
     for (const b of badSamples) console.log(`    ✗ ${b.win} ${b.sym} ${L.short(b.a)} ${b.bad.join('/')} FA ${JSON.stringify(b.fa)} ≠ 参考 ${JSON.stringify(b.ref)}`);
     console.log(`[bf] ② 重放合计 ≡ 引擎落库 fire 快照：钱包数不符 ${stat.snapTotalBadN} / 买额不符 ${stat.snapTotalBadBnb} / 在场占比不符 ${stat.snapTotalBadHold}`);
