@@ -8899,3 +8899,38 @@ AND tradedBlkCount >= 3 AND minMaxBlockSpan >= 3
 - **口径/运行注**：① 对照臂 w3 日志 1 条 `[ERROR] 批量插入 strategy_signals 失败: statement timeout (batch 1)`（09:58:28Z，单次瞬断）→ 降级逐条插入 0 失败（`单条插入` 0 条、信号行 5147、回放完成 736 笔成功 0 失败），数据完整，仅完整性红线因 `[ERROR]` 计数记为 1；其余三次对照 0/0/0。② 实验臂 w4 起跑时刻（10:45:20Z）主包被并行会话部署为 v131（10:45:15Z）：v131 相对 v130 仅删 inactive 绑腿 P24/P25/P28 与零触发卖腿 `graduationTakeProfit2`（8 个实验日志均 0 触发），活买腿数同为 22，行为等价；其余三窗实验臂跑在 v130 上。③ 两臂的判据键（relTrades60s / postPeakLiqPct / athVsLaunchPct / maxTickGapSec）都在价格段/全 tick 写点计算，不依赖钱包段回推，实时残余差异比 holders 族小。④ 结论口径按用户优先级以胜率/收益率为准：**收益率四窗全升（合计 +2.28pt、三市场窗 +1.57pt），胜率持平（四对象 −0.03pt；金狗/w2 各 +~1pt、w3 持平、w4 −0.79pt），净额因拦掉 170 条信号少买 −3.09 B**。是否保留/调线仍待用户裁定。
 - **后续版本**：并行会话随后落的精简提交 `7218dec1`（FP85 / PT173）与 `64423fc4`（PT174 / 主包 v131）保留本两条臂及其 policy 激活（测试版本锁同步为 FP85/PT174）；`t321-base-*` 四行为旧代码（7109806b / v129）基线，本轮 A/B 用的是同代码新行 `t317x7-*`。
 
+---
+
+## 2026-12-15 新测试 3 窗构建 + 金狗集合扩充 163 张 + 旧回测全清 + 窗1 备选策略（最新 main PT174/FP85）首跑
+
+*用户指示（2026-12-15）*：「第一，从当前时间开始，往前回溯，每48小时作为一个窗，构建3个窗，作为我们新的测试3窗；第二，把金狗集合通过近期数据，再进一步的增加一些代币，涨幅超过5倍的代币即可；第三，废除之前的测试窗，也把回测实验全部删掉；第四，先用备选策略（PT172/FP84）测试一下距离当前时间最近的 48 小时，也就是窗1。」→ 随后用户追问「回测是否使用了最新的代码」并要求「如果没有的话，请停止然后更新一下重跑」。
+
+### 1. 新测试 3 窗
+
+- 锚点 `2026-12-15T11:20:00Z`，各 48 小时（实验行从 `t317x7-arm-w4` 克隆后经 `scripts/tmp-mm-set-window.cjs` 设窗；`pointTypes.active` 继承备选策略激活面，并按 PT174 类型表删去已删 3 类型键；3 行命名由 `w48-{1,2,3}-cand-pt172` 改为 `w48-{1,2,3}-cand`）：
+  - **窗1 `w48-1-cand`** `a0492195-9fbf-4525-bae8-e73804c008f7`：`2026-12-13T11:20:00Z ~ 2026-12-15T11:20:00Z`
+  - **窗2 `w48-2-cand`** `7cf6f6ec-a829-4d89-8fb4-f6530a988a29`：`2026-12-11T11:20:00Z ~ 2026-12-13T11:20:00Z`
+  - **窗3 `w48-3-cand`** `9715271e-f06a-4251-9df5-c00f14c99e6f`：`2026-12-09T11:20:00Z ~ 2026-12-11T11:20:00Z`
+- ⚠窗3 开头 `2026-12-09T11:20Z ~ 2026-12-10T00:00Z` 约 12.5h 为 12-08 18:00Z 起断流的空洞（`wss_events token_create` 0 行），实际有效采集覆盖约 35.5h。
+- 3 行 config：`strategyId=479f3109-41ac-4424-bb2b-5309c47ee88a`（主包 v131）；激活表 = 11 个默认激活类型（含 `mm_early_confirm`）+ **`high_hold_retail: true`**（备选策略=高点站住启用 + T317 续七两门臂）；`backtest.signalGateReal=true`、`initialBalance=100`；已拆掉 3 个已删类型键（hot_pullback_low / early_liquidity_entry / even_liquidity_release）与旧 `strategyResolved` 审计段。
+
+### 2. 金狗集合扩充（`afd3c34f`「近期新一轮金狗」190 → 353 张）
+
+- **重建 `token_profiles`**：182 上 `node scripts/build-token-profiles.cjs --days 6`（自最新 ticks `2026-12-15T11:28:59Z` 回溯至 `12-09T11:28:59Z`；新建 token 71,802，耗时 343s；`写入 token_profiles 71802 行（source=offline, bsc-v3）`；分布 low_activity 62906 / wash 683 / normal 594 / high_mcap_wash 6 / …）。
+- **圈选口径**（同 12-12 扩充）：`wss_events token_create` 窗口 `2026-12-10T00:00:00Z ~ 2026-12-15T11:20:00Z`（去重 71,655 token）；`token_profiles.max_change_percent >= 500` 且 `category ∉ {wash, high_mcap_wash, pump_dump}`。命中 252 张（已在集合 89 / 待补 **163**）；待补分类分布 high_mcap 162 + low_activity 1；另有 79 张满足 ≥500% 但属排除分类（未加入，清单存 `logs/exp-cleanup-20261215-allbt/gd-golden-excluded-20261215.json`）。
+- **入库+同步**：163 张 `addToken` 全部 added（0 skipped / 0 failed），同步链完成，`total=353 synced=353 failed=0 pending=0`；新增清单留档 `logs/exp-cleanup-20261215-allbt/gd-golden-add-20261215.json`（182 `/home/ubuntu/gd-golden-add-20261215.json`）。
+
+### 3. 旧测试窗与回测实验清理（用户明确裁定「回测实验全部删掉」）
+
+- 清单：`exp-cleanup-list.cjs --match '.' --keep <14 非回测 + 3 新窗>` → 候选 **30** 行旧回测实验（t321-base-* / t317x7-* / t318on-def-* / t319x2-* / t313x38-w1-base / t316bt-* 等；全部 backtest/completed，wss_price_ticks 归属 0，非回测 0 / 在运行 0）。
+- 归档：182 `/home/ubuntu/exp-cleanup-20261215-allbt/experiments-archive.json`（133,777 字节，md5 `b9252b9db8cf12bbdf6f34bc7fdd3f77`）+ `cleanup-list-step1.json`（md5 `ed0373d452ed99d09c268aa7600cdbc1`），本地 `logs/exp-cleanup-20261215-allbt/` 双端一致。
+- 删除：`exp-cleanup-delete.cjs` 后台跑 386.6s → 30/30 成功，失败 0；删除集名下剩余 strategy_signals 0 / trades 0 / experiment_tokens 0。
+- 独立回读：`experiments` 47 → 17（保留 virtual/stopped 11 + live/running 1〔`b2f2c713`〕 + live/stopped 2 + backtest/stopped 3 新窗），删除集剩余 0，11 张子表残留全 0，`danglingRefs: []`；`logs/exp-cleanup-20261215-allbt/readback.json`。
+
+### 4. 窗1 备选策略回测（首跑 PT172 → 停 → 最新 main PT174/FP85 重跑）
+
+- 首次按「备选策略（PT172/FP84）」在 `f7f1b91f` 起跑 w48-1（11:50:00Z）；用户追问最新代码后停掉（仅 initializing 阶段，0 signals / 0 trades / 0 tokens，状态复位 stopped），182 工作树更新到最新 main **`923783b7`**（PT174 / FP85 / SPT5，含 T317 续七两门臂、精简提交、回测提速提交），清理新窗 config 的已删类型键（`resolvePointTypeOverride` 通过）后于 **11:52:02Z** 重跑，引擎横幅 `PT174` / `trading-standard-v1 v131` / `modules pointType:PT174 cheatCheck:CF1 factorCheck:FP85 actFrontGate:AF3 buyPointCheck:BPF3`。
+- **窗1 结果（586s，完整性三条 0/0/0，逐票 FIFO 对账通过）**：**319 票 / 胜 99（胜率 31.0%）/ 净额 −1.4422 B / 收益率 −1.94%**；交易 760 笔全成功；回放 4774/760 信号；分类型回合口径（371 回合）：`high_hold_retail` 185 回合 27% / −0.7295 B（ROI −1.97%）｜`market_maker_regular_pit` 48 回合 17% / −1.0880 B（−11.33%）｜`mm_early_confirm` 53 回合 42% / +0.1241 B｜`steady_trend_climb` 24 回合 38% / −0.1596 B｜`stall_recovery_reentry` 17 回合 41% / −0.1379 B｜`downtrend_recovery_reentry` 26 回合 54% / +0.1625 B｜`suspected_weak_zhuang` 5 回合 40% / +0.2457 B｜`smart_money_trend_climb` 6 回合 67% / +0.1484 B｜其余小样本。
+- 两门臂实际拦截：`factor_gate_high_hold_peak_dry` 34 条、`factor_gate_high_hold_long_gap` 26 条（总信号行 5766）。
+- 注：这是新 3 窗的首条基准备选策略实测，单窗结果（近期 48h 偏弱）不代表跨窗结论；窗2/窗3 行已建未跑（stopped），待用户裁定。
+
