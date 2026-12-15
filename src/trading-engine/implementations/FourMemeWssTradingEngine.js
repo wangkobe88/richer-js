@@ -1080,6 +1080,16 @@ class FourMemeWssTradingEngine extends AbstractTradingEngine {
       }, 1000);
     }
 
+    // T319 续二 买入前提确认：时限扫描（1s 墙钟；burst 承接冷盘同组织）——买入后没有新 tick 的待确认仓位
+    // 在这里按时限离场；有 tick 的仓位由 _onFactorsUpdated 持仓路径逐 tick 判。只在有带前提的激活类型时挂
+    if (this._premiseEnabled) {
+      this._intervals.premiseExit = setInterval(() => {
+        this._scanPremiseExit(Date.now()).catch(err => {
+          this.logger.error(this._experimentId, 'EntryPremise', `买入前提确认扫描异常: ${err.message}`);
+        });
+      }, 1000);
+    }
+
     // 账号信息复检（C166）：周期=fast 档间隔（slow 档靠 per-token 节流跳过）；只查
     // 有宣告账号的持仓票，fire-and-forget 回填 FA（stopLossScan 同款 interval 组织）
     if (this._accountHealthEnabled && this._accountHealthMonitor) {
@@ -1971,6 +1981,14 @@ class FourMemeWssTradingEngine extends AbstractTradingEngine {
 
     // 卖腿：持有中每 tick 实时评估（止损/止盈时间敏感，不去抖）
     if (token.status === 'bought' && !this._buyingTokens.has(tokenAddress)) {
+      // T319 续二 买入前提确认：待确认仓位先判前提——成立=锁存确认；时限已过（严格大于）仍未成立=硬出口
+      // 全清（本 tick 不再评估卖腿）；其余情形照常。与回测主循环持仓路径同构挂点
+      if (this._premiseEnabled && this._premiseObserve(tokenAddress, factors, Date.now()) === 'due') {
+        this._premiseExit(token, factors, Date.now())
+          .catch(e => this.logger.error(this._experimentId, 'EntryPremise',
+            `${token.symbol || tokenAddress.slice(0, 10)} 前提未确认离场异常: ${e.message}`));
+        return;
+      }
       // 引擎级止损双腿（tick 即时路径）：命中优先于策略腿——保命腿不等策略评估
       const _slHit = this._stopLossHit(factors);
       if (_slHit) {
@@ -3200,6 +3218,9 @@ class FourMemeWssTradingEngine extends AbstractTradingEngine {
         // T268 疑似弱庄币：锁存买入成交信号 pointType 是否 suspected_weak_zhuang（写一次）
         this._factorAggregator.markEntryWeakZhuang(token.token,
           signal?.metadata?.pointType?.type === 'suspected_weak_zhuang');
+        // T319 续二 买入前提确认：买入信号类型带 premise（注册表）→ 锁存「待确认」（sinceMs=成交墙钟）；
+        // 不带 → 清（覆盖写=每个仓位各自一份）。手工买 / 重启恢复持仓不经此 = 无前提
+        this._premiseArmAtFill(token.token, signal?.metadata?.pointType?.type || null, Date.now());
         // 纠正过错式买入：回补腿（buyPhase=repeat）成交 → 置 rebought（跨腿每票补一次去重；
         // 两回补腿 condition 前置 rebought == null 拦截第二次）
         if (strategy.buyPhase === 'repeat') {
@@ -3500,6 +3521,19 @@ class FourMemeWssTradingEngine extends AbstractTradingEngine {
     };
     this.logger.info(this._experimentId, 'BurstCooldown',
       `${token.symbol || token.token.slice(0, 10)} 触发${strategy.name} | 波成员=${verdict.info.crewSize} 承接w1=${verdict.info.w1Bnb}B/w2=${verdict.info.w2Bnb}B | profitPercent=${factors.profitPercent?.toFixed(1)}%`);
+    return this._emitSellSignal(token, strategy, factors, null);
+  }
+
+  /**
+   * T319 续二 前提未确认离场（实时版；burst 承接冷盘 / cheat 清仓同族硬出口：bypass 立即全清，不走卖确认窗 /
+   * 卖出过滤门——「买入是因为它是做市币，前提不成立了就快速卖出」）。卖出失败不清除锁存：下个 tick /
+   * 1s 扫描重判重卖。live 成交走 _executeSellLive 既有防线（minOut 锚 / 熔断 / 记账钳制）。
+   */
+  async _emitPremiseExitSell(token, factors, nowMs) {
+    const strategy = this._premiseExitStrategy(token.token);
+    const p = this._factorAggregator.getEntryPremise(token.token);
+    this.logger.info(this._experimentId, 'EntryPremise',
+      `${token.symbol || token.token.slice(0, 10)} 触发${strategy.name} | 持有=${p ? ((nowMs - p.sinceMs) / 1000).toFixed(1) : '?'}s | profitPercent=${factors.profitPercent?.toFixed(1)}%`);
     return this._emitSellSignal(token, strategy, factors, null);
   }
 

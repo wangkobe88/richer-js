@@ -37,6 +37,9 @@ const { ConditionEvaluator } = require('../strategies/ConditionEvaluator');
 // T280：activity_low 分类「尚未过火」线 = T205 阶段前提同线（act-stage.js 单一真相源——
 // 分类判据与 FP act_low 臂的让位前提共用一条 80% 线，改线两处同步）
 const { ACT_STAGE_HOT_MIN_ATH_VS_PCT } = require('./act-stage');
+// T319 续二 买入前提确认：类型条目可选字段 premise 的启动防线（纯函数校验，模块自身无状态；
+// 「买入后 timeoutSec 秒内 confirmType 的判据须成立，否则硬出口全清」——引擎侧 AbstractTradingEngine._premiseObserve）
+const { assertRegistryPremisesValid } = require('../trading-engine/core/entry-premise');
 
 // PT120=T296 续二 纠错式回补加「上涨腿质量」门（2026-12-02 用户「止损后再次购入的时候，也同样需要检测上涨腿的质量。
 //   这个基本理念跟第一次购入一致」）：两回补类型（downtrend_recovery_reentry / stall_recovery_reentry）判据与主包
@@ -990,6 +993,9 @@ function _refsOf(type) {
  */
 function assertPointTypesValid(factorKeys) {
     const known = new Set(factorKeys);
+    // T319 续二：携带 premise 的类型做形状校验（confirmType 须是带判据的另一个类型 / timeoutSec 正有限 ≤60s；
+    // 不带 premise 的类型零变化）——脏 premise 静默生效 = 仓位带着永不确认或永不超时的前提
+    assertRegistryPremisesValid(POINT_TYPES);
     for (const type of POINT_TYPES) {
         if (typeof type.active !== 'boolean') {
             throw new Error(`[pointType] 类型 ${type.id} 缺 active 布尔字段（2026-11-25 起必填）`);

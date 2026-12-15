@@ -3346,6 +3346,52 @@ class FourMemeFactorAggregator extends EventEmitter {
     }
 
     /**
+     * T319 续二 买入前提确认锁存（2026-12-15 用户「我们买入是因为它是"做市币"，但如果这个前提不成立了，
+     * 那么确实应该快速卖出而不是一直拿着」）。**策略买成交点**调用（两引擎同款，引擎 _premiseArmAtFill）：
+     *   premise 非空 = { confirmTypeId, sinceMs, timeoutMs } → 置「待确认」（confirmed=false）；
+     *   null = 买入类型不带 premise → 清。
+     * 覆盖写（每个仓位各自一份——早买离场后同一票被普通做市腿再买 = 新仓位无前提；与 _boughtByPointType /
+     * _entryActTotalBnb30s 的「写一次首买定终身」刻意不同）；clearBuyState 仓位全清即清（与 burst 承接冷盘
+     * _bcArm 同款——防陈旧前提作用到下一个仓位〔手工买 / 重启恢复持仓不经策略买成交点 = null = 机制不生效〕）。
+     * 形状非法 → no-op 返回 false（不写脏值）。不进因子表：离场由引擎时限驱动，不靠卖腿条件表达式。
+     * @param {string} tokenAddress
+     * @param {{confirmTypeId:string, sinceMs:number, timeoutMs:number}|null} premise
+     * @returns {boolean} 是否写入
+     */
+    setEntryPremise(tokenAddress, premise) {
+        const state = this._states.get(tokenAddress);
+        if (!state) return false;
+        if (premise === null || premise === undefined) { state._entryPremise = null; return true; }
+        const { confirmTypeId, sinceMs, timeoutMs } = premise || {};
+        if (typeof confirmTypeId !== 'string' || !confirmTypeId
+            || typeof sinceMs !== 'number' || !Number.isFinite(sinceMs)
+            || typeof timeoutMs !== 'number' || !Number.isFinite(timeoutMs) || timeoutMs <= 0) return false;
+        state._entryPremise = { confirmTypeId, sinceMs, timeoutMs, confirmed: false, confirmedAtMs: null };
+        return true;
+    }
+
+    /** T319 续二：本仓前提锁存的只读副本（null=无前提 / 未注册） */
+    getEntryPremise(tokenAddress) {
+        const state = this._states.get(tokenAddress);
+        const p = state ? state._entryPremise : null;
+        return p ? { ...p } : null;
+    }
+
+    /**
+     * T319 续二：前提条件成立 → 待确认变已确认（写一次；已确认 / 无前提 / 未注册 → false）。
+     * @param {string} tokenAddress
+     * @param {number} atMs - 确认时刻（实时=墙钟、回测=虚拟时钟——调用方传入，禁 Date.now）
+     */
+    confirmEntryPremise(tokenAddress, atMs) {
+        const state = this._states.get(tokenAddress);
+        const p = state ? state._entryPremise : null;
+        if (!p || p.confirmed) return false;
+        p.confirmed = true;
+        p.confirmedAtMs = typeof atMs === 'number' && Number.isFinite(atMs) ? atMs : null;
+        return true;
+    }
+
+    /**
      * 纠正过错式买入（2026-12-02 用户「如果是因为止损卖出，那么就因为涨势恢复买入，
      * 如果是因为断流卖出，那么就因为交易流恢复买入」）：锁存**最近一次策略卖出成交**的
      * 离场腿 kind → 因子键 lastExitKind（'stall' 断流 / 'downtrend' 下跌止损 /
@@ -3467,6 +3513,8 @@ class FourMemeFactorAggregator extends EventEmitter {
         }
         // T189 burst 承接冷盘：仓位全清同步解除观测（再买由买成功点重新 arm）
         if (state._positions.size === 0) state._bcArm = null;
+        // T319 续二 买入前提确认：仓位全清同步清除（陈旧前提不得作用到下一个仓位；再买由买成交点重新锁存）
+        if (state._positions.size === 0) state._entryPremise = null;
     }
 
     /**
@@ -3772,6 +3820,9 @@ class FourMemeFactorAggregator extends EventEmitter {
         // （写一次——首买定终身；null=未锁存/非策略买路径）。弱庄检测腿条件与
         // 通过门 weak_zhuang 的 domain 键（markEntryWeakZhuang）
         _entryWeakZhuangShape: null,
+        // T319 续二 买入前提确认：本仓「待确认 / 已确认」的前提（策略买成交点覆盖写 setEntryPremise；
+        // 仓位全清即清）。null=无前提（手工买 / 重启恢复 / 买入类型不带 premise）。不进因子表
+        _entryPremise: null,
         // 纠正过错式买入（2026-12-02）：最近一次策略卖出腿 kind（覆盖写 markLastExitKind，
         // 'stall'/'downtrend'/'weak_zhuang'/'other'；null=从未策略卖出）。回补腿 condition
         // 按它区分「止损后回补」vs「断流后回补」。

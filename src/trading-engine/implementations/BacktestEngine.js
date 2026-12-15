@@ -1973,6 +1973,15 @@ class BacktestEngine extends AbstractTradingEngine {
           await this._scanBurstCooldown(tickTs);
         }
 
+        // T319 续二 买入前提确认：时限扫描（虚拟时钟 1s 节流，burst 承接冷盘同摆位）——买入后没有新 tick 的
+        // 待确认仓位在这里按时限离场（因子 as-of=扫描时刻）；有 tick 的仓位由下方持仓路径逐 tick 判。
+        // 机制未启用（存量实验）= 一次布尔判断，零行为
+        if (this._premiseEnabled &&
+            (this._lastPremiseScanTs === null || tickTs - this._lastPremiseScanTs >= 1000)) {
+          this._lastPremiseScanTs = tickTs;
+          await this._scanPremiseExit(tickTs);
+        }
+
         // 因子增量（emitFactors:false 只推进状态不构建），随后 buildFactorMap 按
         // tick 虚拟时刻取因子快照——与实时引擎 _runBuyEvaluation 同一取数路径
         _p0 = Date.now();
@@ -2012,12 +2021,18 @@ class BacktestEngine extends AbstractTradingEngine {
         // 分腿路由（与实时引擎 _onFactorsUpdated 同构）
         _p0 = Date.now();
         if (heldTick && !this._buyingTokens.has(tick.token_address)) {
+          // T319 续二 买入前提确认：待确认仓位先判前提——成立=锁存确认；时限已过（严格大于）仍未成立=硬出口
+          // 全清（本 tick 不再评估卖腿）；其余情形照常。与实时 _onFactorsUpdated 同构挂点（因子 as-of=tickTs）
+          if (this._premiseEnabled && this._premiseObserve(tick.token_address, factors, tickTs) === 'due') {
+            await this._premiseExit(token, factors, tickTs);
+          } else {
           // 引擎级止损双腿（tick 即时路径，对齐实时挂点）：命中优先于策略腿——保命腿不等策略评估
           const _slHit = this._stopLossHit(factors);
           if (_slHit) {
             await this._emitStopLossSell(token, factors, _slHit, tickTs, tick);
           } else {
             await this._evaluateSellPath(token, factors, tick);
+          }
           }
           perf.sell += Date.now() - _p0;
         } else if (!this._buyingTokens.has(tick.token_address) && token.status !== 'bought') {
@@ -3303,6 +3318,9 @@ class BacktestEngine extends AbstractTradingEngine {
         // T268 疑似弱庄币：锁存买入成交信号 pointType 是否 suspected_weak_zhuang（写一次）
         this._factorAggregator.markEntryWeakZhuang(token.token,
           signal?.metadata?.pointType?.type === 'suspected_weak_zhuang');
+        // T319 续二 买入前提确认：买入信号类型带 premise（注册表）→ 锁存「待确认」（sinceMs=成交虚拟时刻；
+        // 首评 fire==成交同 tick）；不带 → 清（覆盖写=每个仓位各自一份）
+        this._premiseArmAtFill(token.token, signal?.metadata?.pointType?.type || null, nowTs);
         // 纠正过错式买入：回补腿（buyPhase=repeat）成交 → 置 rebought（跨腿每票补一次去重）
         if (strategy.buyPhase === 'repeat') {
           this._factorAggregator.markRebought(token.token);
@@ -3456,6 +3474,19 @@ class BacktestEngine extends AbstractTradingEngine {
     };
     this.logger.info(this._experimentId, 'BurstCooldown',
       `${token.symbol || token.token.slice(0, 10)} 触发${strategy.name}(回放) | 波成员=${verdict.info.crewSize} 承接w1=${verdict.info.w1Bnb}B/w2=${verdict.info.w2Bnb}B | profitPercent=${factors.profitPercent?.toFixed(1)}%`);
+    return this._emitSellSignal(token, strategy, factors, nowTs, null);
+  }
+
+  /**
+   * T319 续二 前提未确认离场（回测版；burst 承接冷盘 / cheat 清仓同族硬出口：bypass 立即全清，不走卖确认窗 /
+   * 卖出过滤门——「买入是因为它是做市币，前提不成立了就快速卖出」）。卖出失败不清除锁存：下个 tick /
+   * 时限扫描重判重卖。
+   */
+  async _emitPremiseExitSell(token, factors, nowTs) {
+    const strategy = this._premiseExitStrategy(token.token);
+    const p = this._factorAggregator.getEntryPremise(token.token);
+    this.logger.info(this._experimentId, 'EntryPremise',
+      `${token.symbol || token.token.slice(0, 10)} 触发${strategy.name}(回放) | 持有=${p ? ((nowTs - p.sinceMs) / 1000).toFixed(1) : '?'}s | profitPercent=${factors.profitPercent?.toFixed(1)}%`);
     return this._emitSellSignal(token, strategy, factors, nowTs, null);
   }
 

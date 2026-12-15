@@ -21,6 +21,8 @@ const { judgeSellGateLayer } = require('./sell-gate-layer');
 const { buildTrendValueGates } = require('../../market-analysis/factor-pre-buy-check');
 // T253 因子过滤门层决策核（纯函数）：全因子代包的买信号门链由 _gateLayerEvaluate 统一编排
 const GL = require('./gate-layer');
+// T319 续二 买入前提确认（纯函数：前提表解析 / 时限判定 / 前提条件求值器）
+const EP = require('./entry-premise');
 
 // 延迟导入以避免循环依赖
 let TokenPool = null;
@@ -76,6 +78,12 @@ class AbstractTradingEngine extends ITradingEngine {
     // null=尚未解析=注册表缺省——卖出类型注册表代码侧恒生效，无包级模块键）
     this._sellPointTypeActiveById = null;
     this._sellPointTypePolicyById = null; // T265 续二：实验级类型 policy 覆盖（config.sellPointTypes.policy）
+    // T319 续二 买入前提确认（entry premise）：本实验生效的前提表 {类型 id: {confirmTypeId, timeoutMs}} 与求值器。
+    // _premiseEnabled=false（注册表无激活类型带 premise / 包无绑定它的买腿）= 机制零行为
+    this._premiseEnabled = false;
+    this._premiseByType = null;
+    this._premiseEval = null;
+    this._lastPremiseScanTs = null; // 回测时限扫描的虚拟时钟节流锚（与 _lastBurstCdScanTs 同款）
 
     // 实验相关
     this._experiment = null;
@@ -467,6 +475,10 @@ class AbstractTradingEngine extends ITradingEngine {
     // T242 点位类型有效激活表/停用专属腿：入口归零（早退路径同样不留上一轮残留）
     this._pointTypeActiveById = null;
     this._pointTypeDisabledLegs = [];
+    // T319 续二 买入前提确认：入口归零（早退路径同样不留上一轮残留）
+    this._premiseEnabled = false;
+    this._premiseByType = null;
+    this._premiseEval = null;
     const legacyLegs = cfg.strategiesConfig
       && (Array.isArray(cfg.strategiesConfig.buyStrategies) || Array.isArray(cfg.strategiesConfig.sellStrategies));
     if (!cfg.strategyId) {
@@ -541,6 +553,21 @@ class AbstractTradingEngine extends ITradingEngine {
         `🧭 pointType 激活（${pointTypeAudit.source === 'experiment' ? '实验级覆盖' : '注册表缺省'}）| 激活 ${pointTypeAudit.active.join('/')}`
         + ` | 未激活 ${pointTypeAudit.inactive.join('/') || '无'}`
         + ` | 专属腿停用 ${this._pointTypeDisabledLegs.length ? 'P' + this._pointTypeDisabledLegs.join('/P') : '无'}`);
+    }
+    // T319 续二 买入前提确认：本实验生效的前提表 = 有效激活表里携带 premise 的类型 ∩ 包里绑定它的买腿。
+    // 无 → 机制不启用（存量实验零行为）；有 → 启动横幅留痕（跑在什么机制上必须可指认）
+    this._premiseEnabled = false;
+    this._premiseByType = {};
+    if (pointTypeModuleOn) {
+      const { POINT_TYPES } = require('../../market-analysis/point-type-router');
+      const premise = EP.resolveEnginePremise(POINT_TYPES, this._pointTypeActiveById, def.buyLegs);
+      this._premiseByType = premise.byType;
+      if (premise.enabled) {
+        this._premiseEval = EP.createPremiseEvaluator(POINT_TYPES);
+        this._premiseEnabled = true;
+        this._logger.info(this._experimentId, this.constructor.name,
+          `🧷 买入前提确认已启用 | ${Object.entries(premise.byType).map(([id, p]) => `${id} → ${p.confirmTypeId} ≤${p.timeoutMs / 1000}s`).join('；')}（买入后前提未在时限内成立 = 硬出口全清）`);
+      }
     }
     // T233 stallClose 段退役 fail-fast（2026-11-24 腿化）：v16 及更早包携带 stallClose
     // 段 → 拒启防静默失去断流保护（危险方向——stall 卖腿是新的唯一载体）
@@ -2852,6 +2879,94 @@ class AbstractTradingEngine extends ITradingEngine {
       this.logger.warn(this._experimentId, 'CheatGate',
         `cheat 清仓联动异常（已吞，拉黑不受影响） | ${tokenAddress} ${e?.message || e}`);
     }
+  }
+
+  // ── T319 续二 买入前提确认（entry premise；实时/虚拟与回测同款）──
+  /**
+   * 策略买成交点（两引擎同款；紧随 markEntryWeakZhuang）：买入信号类型带 premise（注册表）→ 锁存
+   * 「待确认」（sinceMs=成交时刻：实时=墙钟、回测=成交虚拟时刻）；不带 → 清（覆盖写=每个仓位各自一份）。
+   * 机制未启用 → 直接返回（锁存永不为空，存量实验零开销）。
+   * @returns {boolean} 是否锁存了前提
+   */
+  _premiseArmAtFill(tokenAddress, pointTypeId, fillMs) {
+    if (!this._premiseEnabled) return false;
+    const p = pointTypeId ? this._premiseByType[pointTypeId] : null;
+    if (!p) {
+      this._factorAggregator.setEntryPremise(tokenAddress, null);
+      return false;
+    }
+    const ok = this._factorAggregator.setEntryPremise(tokenAddress,
+      { confirmTypeId: p.confirmTypeId, sinceMs: fillMs, timeoutMs: p.timeoutMs });
+    if (ok) {
+      this.logger.info(this._experimentId, 'EntryPremise',
+        `早买待确认 | ${tokenAddress.slice(0, 10)} 前提=${p.confirmTypeId} 时限=${p.timeoutMs / 1000}s（超时未成立=硬出口全清）`);
+    }
+    return ok;
+  }
+
+  /**
+   * 持仓因子表构建后调用（每 tick 路径 + 时限扫描）：
+   *   'none'      无待确认前提（未启用 / 无前提 / 已确认）——调用方照常评估卖腿
+   *   'confirmed' 前提条件成立，已锁存——调用方照常评估卖腿
+   *   'wait'      时限未到——调用方照常评估卖腿
+   *   'due'       ★时限已过（严格大于）仍未确认——调用方发硬出口（_premiseExit），本 tick 不再走常规卖腿评估
+   * 只读因子表 + 写一次确认锁存；求值异常在求值器内归 false（= 未确认，时限到了照常离场）。
+   */
+  _premiseObserve(tokenAddress, factors, nowMs) {
+    if (!this._premiseEnabled) return 'none';
+    const p = this._factorAggregator.getEntryPremise(tokenAddress);
+    if (!p || p.confirmed) return 'none';
+    if (factors && this._premiseEval && this._premiseEval.holds(p.confirmTypeId, factors)) {
+      this._factorAggregator.confirmEntryPremise(tokenAddress, nowMs);
+      this.logger.info(this._experimentId, 'EntryPremise',
+        `前提已确认 | ${tokenAddress.slice(0, 10)} 前提=${p.confirmTypeId} 持有=${((nowMs - p.sinceMs) / 1000).toFixed(1)}s`);
+      return 'confirmed';
+    }
+    return EP.premiseOverdue(p, nowMs) ? 'due' : 'wait';
+  }
+
+  /**
+   * 时限已过仍未确认 → 硬出口全清（_emitPremiseExitSell：两引擎各自实现，走 _emitSellSignal 全清链——
+   * 不过卖确认窗 / 卖出过滤门）。卖/买执行中跳过（下轮 tick / 扫描重判重卖）。
+   * @returns {Promise<boolean>} 恒 true（调用方本 tick 不再走常规卖腿评估：待离场的票不该再被别的腿抢先评估）
+   */
+  async _premiseExit(token, factors, nowMs) {
+    const tokenAddress = token.token;
+    if (!this._sellingTokens.has(tokenAddress) && !this._buyingTokens.has(tokenAddress)) {
+      await this._emitPremiseExitSell(token, factors, nowMs);
+    }
+    return true;
+  }
+
+  /**
+   * 时限扫描（实时 1s 墙钟定时器 / 回测主循环虚拟时钟 1s 节流）：只看「待确认」仓位——买入后没有新 tick
+   * 的票 tick 路径永不评估，须在这里按时限离场（因子 as-of=扫描时刻）。已确认 / 无前提的仓位零开销。
+   */
+  async _scanPremiseExit(nowMs) {
+    if (!this._premiseEnabled) return;
+    for (const holding of this._getAllHoldings()) {
+      const tokenAddress = holding.tokenAddress;
+      if (!tokenAddress) continue;
+      const p = this._factorAggregator.getEntryPremise(tokenAddress);
+      if (!p || p.confirmed) continue;
+      if (this._sellingTokens.has(tokenAddress) || this._buyingTokens.has(tokenAddress)) continue;
+      const token = this._tokenPool.getToken(tokenAddress, 'bsc');
+      if (!token || token.status !== 'bought') continue;
+      const factors = this._factorAggregator.buildFactorMap(tokenAddress, nowMs);
+      if (!factors) continue;
+      if (this._premiseObserve(tokenAddress, factors, nowMs) === 'due') await this._premiseExit(token, factors, nowMs);
+    }
+  }
+
+  /** 硬出口卖腿定义（两引擎 _emitPremiseExitSell 共用）：全清、立即卖、不过确认窗与过滤门 */
+  _premiseExitStrategy(tokenAddress) {
+    const p = this._factorAggregator.getEntryPremise(tokenAddress);
+    const who = p ? `${p.confirmTypeId} ${p.timeoutMs / 1000}s 内未成立` : '前提条件未成立';
+    return {
+      id: 'premiseExit', name: `前提未确认离场(${who})`,
+      action: 'sell', sellPercentage: 1, cards: 'all', bypassDebounce: true,
+      priority: 0, lockTokenAfterSell: false, maxExecutions: null, cumulativeLossLockPct: null,
+    };
   }
 
 }

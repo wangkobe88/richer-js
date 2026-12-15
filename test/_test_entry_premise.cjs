@@ -1,0 +1,668 @@
+#!/usr/bin/env node
+/**
+ * 单测：买入前提确认（entry premise，T319 续二 2026-12-15）——零 DB 零网络。
+ *
+ * 用户裁定：「我们买入是因为它是"做市币"，但如果这个前提不成立了，那么确实应该快速卖出而不是一直拿着」。
+ * 机制：点位类型注册表条目可选字段 premise={confirmType,timeoutSec}；策略买成交点锁存「待确认」→ 每次持仓
+ * 因子表构建先判前提（成立=已确认）→ 时限（严格大于）已过仍未确认=硬出口全清（不过卖确认窗/卖出过滤门）。
+ *
+ *   A premise 形状校验（normalizePremise）：合法归一化 / 不带=null / 八种非法形状 throw
+ *   B 前提表解析（resolvePremiseByType / resolveEnginePremise）：激活过滤 / 实验级停用 / 须被买腿绑定
+ *   C 时限判定（premiseOverdue）：严格大于边界 / 已确认不再超时
+ *   D 求值器（createPremiseEvaluator）：成立 / 不成立 / 空值比较恒 false / 未知类型 / 空因子表
+ *   E 注册表启动防线（assertPointTypesValid）：合法 premise 放行、脏 premise 拒启；现行注册表零 premise
+ *   F FA 锁存（set/get/confirmEntryPremise）：覆盖写 / 清除 / 形状非法 no-op / 写一次 / ★仓位全清即清
+ *   G 引擎行为（桩 this 调 AbstractTradingEngine 真方法）：未启用零行为 / 待确认→已确认 / ★时限当刻先判确认 /
+ *     ★已确认后不再离场 / 时限离场与执行锁 / 时限扫描只看待确认仓位
+ *   H 两引擎接线：买成交点 / 持仓路径 / 时限扫描 / 硬出口形状（源码锁 + 引擎真方法行为）+ 端到端（真 FA 因子表）
+ *
+ * 用法：node test/_test_entry_premise.cjs
+ */
+'use strict';
+process.exitCode = 1; // 防「待定 promise 不保活 → 事件循环排空以 0 假成功」
+const assert = require('assert');
+const fs = require('fs');
+const path = require('path');
+const ROOT = path.resolve(__dirname, '..');
+const SRC = (rel) => fs.readFileSync(path.join(ROOT, rel), 'utf8');
+
+// ══ 打桩：dbManager（先于引擎模块加载；母版 _test_gmgn_prebuy）══
+const DB_PATH = require.resolve(path.join(ROOT, 'src/services/dbManager'));
+require.cache[DB_PATH] = {
+  id: DB_PATH, filename: DB_PATH, loaded: true,
+  exports: { dbManager: { getClient() { throw new Error('单测禁 DB'); } } },
+};
+
+const EP = require('../src/trading-engine/core/entry-premise');
+const FourMemeFactorAggregator = require('../src/services/FourMemeFactorAggregator');
+const PTR = require('../src/market-analysis/point-type-router');
+const MM = require('../src/market-analysis/market-maker-types');
+const { AbstractTradingEngine } = require('../src/trading-engine/core/AbstractTradingEngine');
+const { BacktestEngine } = require('../src/trading-engine/implementations/BacktestEngine');
+const { FourMemeWssTradingEngine } = require('../src/trading-engine/implementations/FourMemeWssTradingEngine');
+
+const AB = SRC('src/trading-engine/core/AbstractTradingEngine.js');
+const BT = SRC('src/trading-engine/implementations/BacktestEngine.js');
+const FM = SRC('src/trading-engine/implementations/FourMemeWssTradingEngine.js');
+const count = (s, sub) => s.split(sub).length - 1;
+/** 取 `async name(` 方法体（到下一个顶格两空格 `  }` 行） */
+const methodBody = (src, sig) => {
+  const i = src.indexOf(sig);
+  assert.ok(i >= 0, `找不到方法 ${sig}`);
+  const j = src.indexOf('\n  }\n', i);
+  return src.slice(i, j + 4);
+};
+
+let passed = 0;
+const pending = [];   // 异步用例（事件按时间顺序喂真 FA）须全部落定后才算通过
+function check(name, fn) {
+  const fail = (e) => { console.error(`  ✗ ${name}\n    ${e.message}`); process.exit(1); };
+  let r;
+  try { r = fn(); } catch (e) { fail(e); }
+  if (r && typeof r.then === 'function') {
+    pending.push(r.then(() => { passed++; console.log(`  ✓ ${name}`); }, fail));
+  } else {
+    passed++; console.log(`  ✓ ${name}`);
+  }
+}
+const ADDR = '0xpremise';
+const T0 = 1700000000000;
+const newFA = () => {
+  const fa = new FourMemeFactorAggregator({}, { info() {}, warn() {}, error() {}, debug() {} });
+  fa.registerToken(ADDR, { createdAtMs: T0, totalSupply: 1e9, symbol: 'T', creatorAddress: null });
+  return fa;
+};
+const mkLogger = () => {
+  const lines = [];
+  const lg = (lvl) => (id, tag, msg) => lines.push(`${lvl} ${tag} ${msg}`);
+  return { info: lg('info'), warn: lg('warn'), error: lg('error'), debug: lg('debug'), lines };
+};
+/** 桩 this：真 FA + 引擎真方法（原型挂载）+ 可 spy 的硬出口 */
+function mkEngineCtx(fa, { enabled = true, timeoutMs = 3000, condition = 'actTotalBnb >= 2.5', holdings } = {}) {
+  const ctx = {
+    _experimentId: 'exp-test',
+    logger: mkLogger(),
+    _factorAggregator: fa,
+    _premiseEnabled: enabled,
+    _premiseByType: { early: { confirmTypeId: 'mm', timeoutMs } },
+    _premiseEval: EP.createPremiseEvaluator([{ id: 'mm', condition }]),
+    _sellingTokens: new Set(), _buyingTokens: new Set(),
+    _tokenPool: { getToken: (a) => (a === ADDR ? { token: ADDR, status: 'bought', symbol: 'T' } : null) },
+    _getAllHoldings: () => (holdings || [{ tokenAddress: ADDR }]),
+    emitted: [],
+  };
+  for (const m of ['_premiseArmAtFill', '_premiseObserve', '_premiseExit', '_scanPremiseExit', '_premiseExitStrategy']) {
+    ctx[m] = AbstractTradingEngine.prototype[m];
+  }
+  ctx._emitPremiseExitSell = async (token, factors, nowMs) => { ctx.emitted.push({ token, factors, nowMs }); return { success: true }; };
+  return ctx;
+}
+
+// ───────────────────────── A ─────────────────────────
+console.log('A. premise 形状校验（normalizePremise）');
+const REG = [
+  { id: 'early', active: true, condition: 'actTotalBnb >= 1.4', premise: { confirmType: 'mm', timeoutSec: 3 } },
+  { id: 'mm', active: true, condition: 'actTotalBnb >= 2.5' },
+  { id: 'bare', active: true, condition: null, policy: {} },
+];
+{
+  const norm = (entry, registry = REG) => EP.normalizePremise(entry, registry);
+  const throws = (entry, why, registry) => assert.throws(() => norm(entry, registry), (e) => /premise 非法/.test(e.message) && e.message.includes(why));
+  check('A1 不带 premise（缺键 / undefined / null）→ null', () => {
+    assert.strictEqual(norm(REG[1]), null);
+    assert.strictEqual(norm({ id: 'x', condition: 'a >= 1', premise: undefined }), null);
+    assert.strictEqual(norm({ id: 'x', condition: 'a >= 1', premise: null }), null);
+  });
+  check('A2 合法 → {confirmTypeId, timeoutMs}（秒→毫秒；不回传原对象键）', () => {
+    assert.deepStrictEqual(norm(REG[0]), { confirmTypeId: 'mm', timeoutMs: 3000 });
+    assert.deepStrictEqual(Object.keys(norm(REG[0])).sort(), ['confirmTypeId', 'timeoutMs']);
+  });
+  check('A3 非对象 → throw', () => throws({ id: 'x', condition: 'a >= 1', premise: 'mm' }, '须为对象'));
+  check('A4 缺键 / 多余键 → throw', () => {
+    throws({ id: 'x', condition: 'a >= 1', premise: { confirmType: 'mm' } }, '缺 timeoutSec');
+    throws({ id: 'x', condition: 'a >= 1', premise: { confirmType: 'mm', timeoutSec: 3, extra: 1 } }, '多 extra');
+  });
+  check('A5 ★自带前提的类型自身必须有判据（normal 兜底不可携带）→ throw', () =>
+    throws({ id: 'x', condition: null, premise: { confirmType: 'mm', timeoutSec: 3 } }, '自身须有判据'));
+  check('A6 confirmType 须是注册表内「另一个带判据的类型」→ throw（未知 / 自己 / 无判据的兜底）', () => {
+    throws({ id: 'x', condition: 'a >= 1', premise: { confirmType: 'zz', timeoutSec: 3 } }, '不是注册表内的类型');
+    throws({ id: 'mm', condition: 'a >= 1', premise: { confirmType: 'mm', timeoutSec: 3 } }, '不能是类型自己');
+    throws({ id: 'x', condition: 'a >= 1', premise: { confirmType: 'bare', timeoutSec: 3 } }, '没有判据');
+  });
+  check('A7 timeoutSec：0 / 负 / 非数 / NaN / 字符串 → throw', () => {
+    for (const v of [0, -1, '3', NaN, null, undefined]) {
+      throws({ id: 'x', condition: 'a >= 1', premise: { confirmType: 'mm', timeoutSec: v } }, 'timeoutSec 须为正有限数');
+    }
+  });
+  check('A8 timeoutSec 上界：恰 60 放行、60.5 → throw（上界常量单一真相源）', () => {
+    assert.deepStrictEqual(norm({ id: 'x', condition: 'a >= 1', premise: { confirmType: 'mm', timeoutSec: EP.PREMISE_MAX_TIMEOUT_SEC } }), { confirmTypeId: 'mm', timeoutMs: 60000 });
+    throws({ id: 'x', condition: 'a >= 1', premise: { confirmType: 'mm', timeoutSec: 60.5 } }, '不得大于');
+  });
+  check('A9 现行注册表：没有任何类型带 premise（存量零行为的前提）', () => {
+    assert.strictEqual(PTR.POINT_TYPES.filter((t) => t.premise !== undefined && t.premise !== null).length, 0);
+    EP.assertRegistryPremisesValid(PTR.POINT_TYPES);
+  });
+}
+
+// ───────────────────────── B ─────────────────────────
+console.log('B. 前提表解析（resolvePremiseByType / resolveEnginePremise）');
+{
+  const reg = [...REG, { id: 'off', active: false, condition: 'a >= 1', premise: { confirmType: 'mm', timeoutSec: 2 } }];
+  check('B1 resolvePremiseByType：只收带 premise 的类型；注册表缺省激活表下停用类型不收', () => {
+    assert.deepStrictEqual(EP.resolvePremiseByType(reg, null), { early: { confirmTypeId: 'mm', timeoutMs: 3000 } });
+  });
+  check('B2 实验级停用覆盖（T242 有效激活表）优先于注册表缺省', () => {
+    assert.deepStrictEqual(EP.resolvePremiseByType(reg, { early: false, off: true }), { off: { confirmTypeId: 'mm', timeoutMs: 2000 } });
+    assert.deepStrictEqual(EP.resolvePremiseByType(reg, { early: false }), {});
+  });
+  check('B3 ★引擎启用判定：类型带前提但包里没有绑定它的买腿 = 不启用（永不成交的前提不该挂定时器）', () => {
+    assert.deepStrictEqual(EP.resolveEnginePremise(reg, null, [{ pointType: 'mm' }, { pointType: 'early' }]),
+      { enabled: true, byType: { early: { confirmTypeId: 'mm', timeoutMs: 3000 } } });
+    assert.deepStrictEqual(EP.resolveEnginePremise(reg, null, [{ pointType: 'mm' }]), { enabled: false, byType: {} });
+    assert.deepStrictEqual(EP.resolveEnginePremise(reg, null, []), { enabled: false, byType: {} });
+    assert.deepStrictEqual(EP.resolveEnginePremise(reg, null, undefined), { enabled: false, byType: {} });
+  });
+  check('B4 ★存量零行为：现行注册表 × 任意买腿 → 不启用', () => {
+    const legs = [{ pointType: 'market_maker_regular_pit' }, { pointType: 'steady_trend_climb' }, { pointType: 'early' }];
+    assert.deepStrictEqual(EP.resolveEnginePremise(PTR.POINT_TYPES, null, legs), { enabled: false, byType: {} });
+  });
+}
+
+// ───────────────────────── C ─────────────────────────
+console.log('C. 时限判定（premiseOverdue）');
+{
+  const P = { confirmTypeId: 'mm', sinceMs: 1000, timeoutMs: 3000, confirmed: false };
+  check('C1 严格大于：时限当刻（=4000）未过、其后 1ms 即过', () => {
+    assert.strictEqual(EP.premiseOverdue(P, 3999), false);
+    assert.strictEqual(EP.premiseOverdue(P, 4000), false);
+    assert.strictEqual(EP.premiseOverdue(P, 4001), true);
+  });
+  check('C2 ★已确认的前提永不超时（已确认的仓位 = 普通仓位，常规卖腿接管）', () => {
+    assert.strictEqual(EP.premiseOverdue({ ...P, confirmed: true }, 99999999), false);
+  });
+  check('C3 无前提 / 非法时刻 → false', () => {
+    assert.strictEqual(EP.premiseOverdue(null, 99999999), false);
+    assert.strictEqual(EP.premiseOverdue(P, NaN), false);
+    assert.strictEqual(EP.premiseOverdue(P, undefined), false);
+  });
+}
+
+// ───────────────────────── D ─────────────────────────
+console.log('D. 求值器（createPremiseEvaluator）');
+{
+  const ev = EP.createPremiseEvaluator([{ id: 'mm', condition: 'actTotalBnb >= 2.5 AND tradedBlkCount >= 8' }]);
+  check('D1 前提条件成立 / 不成立 / 空值比较恒 false（与 ConditionEvaluator 同语义 = 未确认）', () => {
+    assert.strictEqual(ev.holds('mm', { actTotalBnb: 3, tradedBlkCount: 9 }), true);
+    assert.strictEqual(ev.holds('mm', { actTotalBnb: 3, tradedBlkCount: 7 }), false);
+    assert.strictEqual(ev.holds('mm', { actTotalBnb: 3, tradedBlkCount: null }), false);
+    assert.strictEqual(ev.holds('mm', { actTotalBnb: null, tradedBlkCount: 9 }), false);
+  });
+  check('D2 未知类型 / 空因子表 → false（= 未确认，时限到了照常离场——宁走不冒充）', () => {
+    assert.strictEqual(ev.holds('zz', { actTotalBnb: 3, tradedBlkCount: 9 }), false);
+    assert.strictEqual(ev.holds('mm', null), false);
+    assert.strictEqual(ev.holds('mm', undefined), false);
+  });
+  check('D3 ★求值异常归 false 不抛（坏判据不让持仓路径崩；判据合法性由启动防线保证）', () => {
+    const bad = EP.createPremiseEvaluator([{ id: 'mm', condition: 'actTotalBnb >= 2.5 AND tradedBlkCount >= 8' }]);
+    const evil = { get actTotalBnb() { throw new Error('boom'); } };
+    assert.strictEqual(bad.holds('mm', evil), false);
+    assert.strictEqual(bad.holds('mm', { actTotalBnb: 3, tradedBlkCount: 9 }), true);
+  });
+}
+
+// ───────────────────────── E ─────────────────────────
+console.log('E. 注册表启动防线（assertPointTypesValid）');
+{
+  const KEYS = new FourMemeFactorAggregator({}).getFactorKeys();
+  /** 在 normal 之前临时插一个类型（用完即撤；normal 恒须在阶梯末位） */
+  const withTemp = (entry, fn) => {
+    const arr = PTR.POINT_TYPES;
+    const at = arr.length - 1;
+    assert.strictEqual(arr[at].id, 'normal');
+    arr.splice(at, 0, entry);
+    try { return fn(); } finally { arr.splice(at, 1); }
+  };
+  check('E1 合法 premise：启动防线放行（现有多类型带判据/无判据的条目不受影响）', () => {
+    withTemp({ id: 'zz_premise_ok', active: true, label: 'x', condition: 'actTotalBnb >= 1.4', policy: {}, premise: { confirmType: 'market_maker_regular_pit', timeoutSec: 3 } },
+      () => PTR.assertPointTypesValid(KEYS));
+  });
+  check('E2 ★事故现场反证：脏 premise（confirmType 指向自己 / 时限为 0）必须拒启——静默生效 = 仓位带着永不确认或永不超时的前提', () => {
+    withTemp({ id: 'zz_premise_bad', active: true, label: 'x', condition: 'actTotalBnb >= 1.4', policy: {}, premise: { confirmType: 'zz_premise_bad', timeoutSec: 3 } },
+      () => assert.throws(() => PTR.assertPointTypesValid(KEYS), /zz_premise_bad premise 非法.*不能是类型自己/));
+    withTemp({ id: 'zz_premise_bad', active: true, label: 'x', condition: 'actTotalBnb >= 1.4', policy: {}, premise: { confirmType: 'market_maker_regular_pit', timeoutSec: 0 } },
+      () => assert.throws(() => PTR.assertPointTypesValid(KEYS), /timeoutSec 须为正有限数/));
+  });
+  check('E3 ★停用类型带脏 premise 同样拒启（启动防线不看 active——以后翻 true 不用再补防线）', () => {
+    withTemp({ id: 'zz_premise_off', active: false, label: 'x', condition: 'actTotalBnb >= 1.4', policy: {}, premise: { confirmType: 'no_such_type', timeoutSec: 3 } },
+      () => assert.throws(() => PTR.assertPointTypesValid(KEYS), /不是注册表内的类型/));
+  });
+  check('E4 撤去临时条目后注册表复原（末位仍 normal、零 premise、防线照常放行）', () => {
+    assert.strictEqual(PTR.POINT_TYPES[PTR.POINT_TYPES.length - 1].id, 'normal');
+    assert.strictEqual(PTR.POINT_TYPES.some((t) => String(t.id).startsWith('zz_premise')), false);
+    PTR.assertPointTypesValid(KEYS);
+  });
+  check('E5 源码锁：启动防线先过 premise 形状校验（恰一处，位于逐类型循环之前）', () => {
+    const R = SRC('src/market-analysis/point-type-router.js');
+    const fn = R.slice(R.indexOf('function assertPointTypesValid('), R.indexOf('function resolvePointTypeOverride('));
+    assert.strictEqual(count(fn, 'assertRegistryPremisesValid(POINT_TYPES)'), 1);
+    assert.ok(fn.indexOf('assertRegistryPremisesValid(POINT_TYPES)') < fn.indexOf('for (const type of POINT_TYPES)'));
+  });
+}
+
+// ───────────────────────── F ─────────────────────────
+console.log('F. FA 锁存（setEntryPremise / getEntryPremise / confirmEntryPremise）');
+{
+  const prem = { confirmTypeId: 'mm', sinceMs: T0 + 1500, timeoutMs: 3000 };
+  check('F1 未锁存 = null；set 后读回 {confirmTypeId, sinceMs, timeoutMs, confirmed:false, confirmedAtMs:null}', () => {
+    const fa = newFA();
+    assert.strictEqual(fa.getEntryPremise(ADDR), null);
+    assert.strictEqual(fa.setEntryPremise(ADDR, prem), true);
+    assert.deepStrictEqual(fa.getEntryPremise(ADDR), { ...prem, confirmed: false, confirmedAtMs: null });
+  });
+  check('F2 ★覆盖写：不带前提的策略买（set null）即清——早买离场后同一票被普通做市腿再买 = 新仓位无前提', () => {
+    const fa = newFA();
+    fa.setEntryPremise(ADDR, prem);
+    assert.strictEqual(fa.setEntryPremise(ADDR, null), true);
+    assert.strictEqual(fa.getEntryPremise(ADDR), null);
+    fa.setEntryPremise(ADDR, prem);
+    assert.strictEqual(fa.setEntryPremise(ADDR, undefined), true);
+    assert.strictEqual(fa.getEntryPremise(ADDR), null);
+  });
+  check('F3 形状非法 → no-op 返回 false、原值不动（不写脏值）', () => {
+    const fa = newFA();
+    assert.strictEqual(fa.setEntryPremise(ADDR, { confirmTypeId: 'mm', sinceMs: NaN, timeoutMs: 3000 }), false);
+    assert.strictEqual(fa.setEntryPremise(ADDR, { confirmTypeId: 'mm', sinceMs: T0, timeoutMs: 0 }), false);
+    assert.strictEqual(fa.setEntryPremise(ADDR, { confirmTypeId: '', sinceMs: T0, timeoutMs: 3000 }), false);
+    assert.strictEqual(fa.setEntryPremise(ADDR, 'mm'), false);
+    assert.strictEqual(fa.getEntryPremise(ADDR), null);
+    fa.setEntryPremise(ADDR, prem);
+    assert.strictEqual(fa.setEntryPremise(ADDR, { confirmTypeId: 'mm', sinceMs: T0, timeoutMs: -1 }), false);
+    assert.deepStrictEqual(fa.getEntryPremise(ADDR), { ...prem, confirmed: false, confirmedAtMs: null });
+  });
+  check('F4 getEntryPremise 返回副本（调用方改动不污染锁存）；未注册 token → null / false', () => {
+    const fa = newFA();
+    fa.setEntryPremise(ADDR, prem);
+    fa.getEntryPremise(ADDR).confirmed = true;
+    assert.strictEqual(fa.getEntryPremise(ADDR).confirmed, false);
+    assert.strictEqual(fa.getEntryPremise('0xunknown'), null);
+    assert.strictEqual(fa.setEntryPremise('0xunknown', prem), false);
+    assert.strictEqual(fa.confirmEntryPremise('0xunknown', T0), false);
+  });
+  check('F5 confirm：待确认 → 已确认（记确认时刻），写一次；无前提时 no-op', () => {
+    const fa = newFA();
+    assert.strictEqual(fa.confirmEntryPremise(ADDR, T0), false, '无前提');
+    fa.setEntryPremise(ADDR, prem);
+    assert.strictEqual(fa.confirmEntryPremise(ADDR, T0 + 2900), true);
+    assert.deepStrictEqual(fa.getEntryPremise(ADDR), { ...prem, confirmed: true, confirmedAtMs: T0 + 2900 });
+    assert.strictEqual(fa.confirmEntryPremise(ADDR, T0 + 9900), false, '写一次');
+    assert.strictEqual(fa.getEntryPremise(ADDR).confirmedAtMs, T0 + 2900, '确认时刻不被改写');
+  });
+  check('F6 ★事故现场反证：仓位全清即清——陈旧前提不得作用到下一个仓位（手工买 / 再买不经策略买成交点）', () => {
+    const fa = newFA();
+    fa.setBuyState(ADDR, { buyPriceBnb: 1e-9, buyTime: prem.sinceMs });
+    fa.setEntryPremise(ADDR, prem);
+    fa.clearBuyState(ADDR);
+    assert.strictEqual(fa.getEntryPremise(ADDR), null, '全清后前提须被清除');
+  });
+  check('F7 不进因子表：锁存前后同一时刻因子表逐键相同、键集不变（离场由引擎时限驱动，不靠条件表达式）', () => {
+    const faA = newFA(); const faB = newFA();
+    for (const fa of [faA, faB]) {
+      fa.processTick({ token_address: ADDR, trade_type: 'buy', trader_address: 'w', sender_address: null, price_bnb: 1e-9, price_usd: 1, bnb_amount: 1, token_amount: 1e6, block_number: 1, timestamp: T0 + 1000, tx_hash: '0xtx', log_index: 0 }, {});
+      fa.setBuyState(ADDR, { buyPriceBnb: 1e-9, buyTime: T0 + 1500 });
+    }
+    faB.setEntryPremise(ADDR, prem); faB.confirmEntryPremise(ADDR, T0 + 1600);
+    const a = faA.buildFactorMap(ADDR, T0 + 5000); const b = faB.buildFactorMap(ADDR, T0 + 5000);
+    assert.deepStrictEqual(Object.keys(a), Object.keys(b));
+    assert.deepStrictEqual(a, b);
+    assert.strictEqual('entryPremise' in a, false);
+  });
+}
+
+// ───────────────────────── G ─────────────────────────
+console.log('G. 引擎行为（AbstractTradingEngine 真方法 × 桩 this）');
+{
+  const FILL = T0 + 1500;
+  const F_NO = { actTotalBnb: 1.4 };   // 前提不成立
+  const F_YES = { actTotalBnb: 2.5 };  // 前提成立
+  check('G1 ★机制未启用：买成交点不写锁存、持仓观察恒 none、时限扫描零动作（存量实验零行为）', () => {
+    const fa = newFA();
+    const ctx = mkEngineCtx(fa, { enabled: false });
+    assert.strictEqual(ctx._premiseArmAtFill(ADDR, 'early', FILL), false);
+    assert.strictEqual(fa.getEntryPremise(ADDR), null);
+    assert.strictEqual(ctx._premiseObserve(ADDR, F_YES, FILL + 99999), 'none');
+    return (async () => {
+      await ctx._scanPremiseExit(FILL + 99999);
+      assert.strictEqual(ctx.emitted.length, 0);
+    })();
+  });
+  check('G2 买成交点：类型带前提 → 锁存待确认（sinceMs=成交时刻）；类型不带前提 / 无类型 → 清；并打留痕', () => {
+    const fa = newFA();
+    const ctx = mkEngineCtx(fa);
+    assert.strictEqual(ctx._premiseArmAtFill(ADDR, 'early', FILL), true);
+    assert.deepStrictEqual(fa.getEntryPremise(ADDR), { confirmTypeId: 'mm', sinceMs: FILL, timeoutMs: 3000, confirmed: false, confirmedAtMs: null });
+    assert.ok(ctx.logger.lines.some((l) => l.includes('早买待确认') && l.includes('时限=3s')));
+    assert.strictEqual(ctx._premiseArmAtFill(ADDR, 'plain', FILL), false, '绑定了另一个类型但不带前提');
+    assert.strictEqual(fa.getEntryPremise(ADDR), null);
+    ctx._premiseArmAtFill(ADDR, 'early', FILL);
+    assert.strictEqual(ctx._premiseArmAtFill(ADDR, 'no_such_type', FILL), false);
+    assert.strictEqual(fa.getEntryPremise(ADDR), null);
+    ctx._premiseArmAtFill(ADDR, 'early', FILL);
+    assert.strictEqual(ctx._premiseArmAtFill(ADDR, null, FILL), false);
+    assert.strictEqual(fa.getEntryPremise(ADDR), null);
+  });
+  check('G3 待确认：时限内前提不成立 = wait；前提成立 = confirmed（写一次，记确认时刻）；此后恒 none', () => {
+    const fa = newFA();
+    const ctx = mkEngineCtx(fa);
+    ctx._premiseArmAtFill(ADDR, 'early', FILL);
+    assert.strictEqual(ctx._premiseObserve(ADDR, F_NO, FILL + 1000), 'wait');
+    assert.strictEqual(fa.getEntryPremise(ADDR).confirmed, false);
+    assert.strictEqual(ctx._premiseObserve(ADDR, F_YES, FILL + 2000), 'confirmed');
+    assert.deepStrictEqual(fa.getEntryPremise(ADDR), { confirmTypeId: 'mm', sinceMs: FILL, timeoutMs: 3000, confirmed: true, confirmedAtMs: FILL + 2000 });
+    assert.ok(ctx.logger.lines.some((l) => l.includes('前提已确认') && l.includes('持有=2.0s')));
+    assert.strictEqual(ctx._premiseObserve(ADDR, F_NO, FILL + 2500), 'none');
+    assert.strictEqual(ctx._premiseObserve(ADDR, F_NO, FILL + 30001), 'none', '★已确认后过了时限也不离场');
+  });
+  check('G4 ★事故现场反证（时限当刻先判确认）：时限当刻（=时限）前提成立 → confirmed 不是 due；当刻不成立 → 仍未过（wait）；其后 1ms → due', () => {
+    const fa = newFA();
+    const ctx = mkEngineCtx(fa);
+    ctx._premiseArmAtFill(ADDR, 'early', FILL);
+    assert.strictEqual(ctx._premiseObserve(ADDR, F_NO, FILL + 3000), 'wait');
+    assert.strictEqual(ctx._premiseObserve(ADDR, F_YES, FILL + 3000), 'confirmed', '时限当刻仍可确认');
+    const fa2 = newFA(); const ctx2 = mkEngineCtx(fa2);
+    ctx2._premiseArmAtFill(ADDR, 'early', FILL);
+    assert.strictEqual(ctx2._premiseObserve(ADDR, F_NO, FILL + 3000), 'wait');
+    assert.strictEqual(ctx2._premiseObserve(ADDR, F_NO, FILL + 3001), 'due');
+    assert.strictEqual(fa2.getEntryPremise(ADDR).confirmed, false);
+  });
+  check('G5 ★事故现场反证（买了就成立）：买成交时前提已成立（放宽帧与严格帧相邻）→ 首次观察即确认，永不离场', () => {
+    const fa = newFA();
+    const ctx = mkEngineCtx(fa);
+    ctx._premiseArmAtFill(ADDR, 'early', FILL);
+    assert.strictEqual(ctx._premiseObserve(ADDR, F_YES, FILL), 'confirmed');
+    assert.strictEqual(ctx._premiseObserve(ADDR, F_NO, FILL + 5000), 'none');
+  });
+  check('G6 时限离场：未上锁 → 发硬出口（本 tick 返回 true）；卖出执行中 / 买入执行中 → 不发、留到下轮', async () => {
+    const fa = newFA();
+    const ctx = mkEngineCtx(fa);
+    ctx._premiseArmAtFill(ADDR, 'early', FILL);
+    const token = { token: ADDR, status: 'bought', symbol: 'T' };
+    assert.strictEqual(await ctx._premiseExit(token, F_NO, FILL + 3001), true);
+    assert.strictEqual(ctx.emitted.length, 1);
+    assert.strictEqual(ctx.emitted[0].token, token);
+    assert.strictEqual(ctx.emitted[0].factors, F_NO);
+    assert.strictEqual(ctx.emitted[0].nowMs, FILL + 3001);
+    ctx._sellingTokens.add(ADDR);
+    assert.strictEqual(await ctx._premiseExit(token, F_NO, FILL + 4001), true);
+    assert.strictEqual(ctx.emitted.length, 1, '卖出执行中不重入');
+    ctx._sellingTokens.delete(ADDR); ctx._buyingTokens.add(ADDR);
+    assert.strictEqual(await ctx._premiseExit(token, F_NO, FILL + 5001), true);
+    assert.strictEqual(ctx.emitted.length, 1, '买入执行中不发');
+  });
+  check('G7 硬出口卖腿定义：id=premiseExit、全清、立即卖、名字带前提类型与时限', () => {
+    const fa = newFA();
+    const ctx = mkEngineCtx(fa);
+    ctx._premiseArmAtFill(ADDR, 'early', FILL);
+    const s = ctx._premiseExitStrategy(ADDR);
+    assert.strictEqual(s.id, 'premiseExit');
+    assert.strictEqual(s.action, 'sell'); assert.strictEqual(s.cards, 'all'); assert.strictEqual(s.bypassDebounce, true);
+    assert.strictEqual(s.priority, 0); assert.strictEqual(s.lockTokenAfterSell, false); assert.strictEqual(s.maxExecutions, null);
+    assert.strictEqual(s.name, '前提未确认离场(mm 3s 内未成立)');
+    assert.ok(!('condition' in s) && !('sellDebounce' in s) && !('sellKind' in s), '不是条件腿：不过确认窗/过滤门/通过门');
+    assert.strictEqual(ctx._premiseExitStrategy('0xunknown').name, '前提未确认离场(前提条件未成立)');
+  });
+  check('G8 ★时限扫描只看「待确认」仓位：待确认且已过时限 → 建因子表并离场；已确认 / 无前提 / 执行中 / 非 bought → 不建因子表', async () => {
+    const fa = newFA();
+    fa.registerToken('0xconfirmed', { createdAtMs: T0, totalSupply: 1e9, symbol: 'C', creatorAddress: null });   // 第二张票：已确认的前提
+    const built = [];
+    let next = { actTotalBnb: 1.4 };
+    fa.buildFactorMap = (a) => { built.push(a); return next; };   // 计数桩：谁建了因子表
+    const holdings = [{ tokenAddress: ADDR }, { tokenAddress: '0xconfirmed' }, { tokenAddress: '0xnone' }];
+    const ctx = mkEngineCtx(fa, { holdings });
+    const statuses = {};
+    ctx._tokenPool.getToken = (a) => ({ token: a, status: statuses[a] || 'bought', symbol: a });
+    fa.setEntryPremise('0xconfirmed', { confirmTypeId: 'mm', sinceMs: FILL, timeoutMs: 3000 });
+    fa.confirmEntryPremise('0xconfirmed', FILL + 1000);
+    assert.strictEqual(fa.getEntryPremise('0xconfirmed').confirmed, true, '已确认票的前提须真的在 FA 里');
+    ctx._premiseArmAtFill(ADDR, 'early', FILL);
+    await ctx._scanPremiseExit(FILL + 4000);
+    assert.deepStrictEqual(built, [ADDR], '只有待确认的那一张建了因子表');
+    assert.strictEqual(ctx.emitted.length, 1);
+    assert.strictEqual(ctx.emitted[0].nowMs, FILL + 4000);
+    // 时限未到：建表但不离场
+    built.length = 0; ctx.emitted.length = 0;
+    fa.setEntryPremise(ADDR, { confirmTypeId: 'mm', sinceMs: FILL + 5000, timeoutMs: 3000 });
+    await ctx._scanPremiseExit(FILL + 6000);
+    assert.deepStrictEqual(built, [ADDR]);
+    assert.strictEqual(ctx.emitted.length, 0);
+    // 扫描中前提成立 → 确认（买入后没有新 tick 的票不靠 tick 路径也能确认）
+    built.length = 0; next = { actTotalBnb: 2.5 };
+    await ctx._scanPremiseExit(FILL + 7000);
+    assert.strictEqual(fa.getEntryPremise(ADDR).confirmed, true);
+    assert.strictEqual(ctx.emitted.length, 0);
+    // 卖出执行中 / 非 bought：不建表
+    built.length = 0; next = { actTotalBnb: 1.4 };
+    fa.setEntryPremise(ADDR, { confirmTypeId: 'mm', sinceMs: FILL, timeoutMs: 3000 });
+    ctx._sellingTokens.add(ADDR);
+    await ctx._scanPremiseExit(FILL + 8000);
+    assert.deepStrictEqual(built, []);
+    ctx._sellingTokens.delete(ADDR);
+    statuses[ADDR] = 'sold';
+    await ctx._scanPremiseExit(FILL + 8000);
+    assert.deepStrictEqual(built, []);
+    assert.strictEqual(ctx.emitted.length, 0);
+  });
+}
+
+// ───────────────────────── H ─────────────────────────
+console.log('H. 两引擎接线');
+{
+  check('H1 ★两引擎策略买成交点：紧随 markEntryWeakZhuang 各恰一处——回测传成交虚拟时刻 nowTs、实时传成交墙钟 Date.now()', () => {
+    const b = 'this._premiseArmAtFill(token.token, signal?.metadata?.pointType?.type || null, nowTs);';
+    const f = 'this._premiseArmAtFill(token.token, signal?.metadata?.pointType?.type || null, Date.now());';
+    assert.strictEqual(count(BT, '_premiseArmAtFill('), 1); assert.strictEqual(count(BT, b), 1);
+    assert.strictEqual(count(FM, '_premiseArmAtFill('), 1); assert.strictEqual(count(FM, f), 1);
+    for (const [src, call] of [[BT, b], [FM, f]]) {
+      const i = src.indexOf(call);
+      const j = src.lastIndexOf('this._factorAggregator.markEntryWeakZhuang(token.token,', i);
+      assert.ok(j > 0 && i - j < 700, `须在 markEntryWeakZhuang 之后（距离 ${i - j}）`);
+      const k = src.indexOf("if (strategy.buyPhase === 'repeat') {", i);
+      assert.ok(k > i && k - i < 700, '须在回补腿 rebought 标记之前（同一买成交点段内）');
+    }
+  });
+  check('H1b ★事故现场反证：手工买 / 重启恢复持仓不得锁存前提（两引擎 _premiseArmAtFill 调用各恰一处 = 只在策略买成交点）', () => {
+    assert.strictEqual(count(BT, 'setEntryPremise('), 0); assert.strictEqual(count(FM, 'setEntryPremise('), 0), '引擎不得绕过 _premiseArmAtFill 直接写锁存';
+  });
+  check('H2 ★回测主循环持仓路径：先判前提，due → 硬出口且本 tick 不走止损/卖腿；其余情形原路径不变（因子 as-of=tickTs）', () => {
+    const i = BT.indexOf("if (heldTick && !this._buyingTokens.has(tick.token_address)) {");
+    const seg = BT.slice(i, BT.indexOf("perf.sell += Date.now() - _p0;", i));
+    assert.strictEqual(count(seg, "if (this._premiseEnabled && this._premiseObserve(tick.token_address, factors, tickTs) === 'due') {"), 1);
+    assert.ok(seg.includes("await this._premiseExit(token, factors, tickTs);\n          } else {"));
+    assert.ok(seg.includes('const _slHit = this._stopLossHit(factors);'), '止损/卖腿原路径保留');
+    assert.ok(seg.includes('await this._evaluateSellPath(token, factors, tick);'));
+    assert.ok(seg.indexOf("=== 'due') {") < seg.indexOf('const _slHit'), '前提先于止损双腿');
+  });
+  check('H3 ★回测时限扫描：虚拟时钟 1s 节流、_premiseEnabled 门、位于 processTick 之前（burst 承接冷盘同摆位）', () => {
+    assert.strictEqual(count(BT, 'await this._scanPremiseExit(tickTs);'), 1);
+    const i = BT.indexOf('await this._scanPremiseExit(tickTs);');
+    const guard = BT.slice(BT.lastIndexOf('\n\n', i), i);
+    assert.ok(guard.includes('if (this._premiseEnabled &&'), '须受 _premiseEnabled 门');
+    assert.ok(/_lastPremiseScanTs === null \|\| tickTs - this\._lastPremiseScanTs >= 1000/.test(guard), '1s 虚拟时钟节流');
+    assert.ok(guard.includes('this._lastPremiseScanTs = tickTs;'));
+    assert.ok(i < BT.indexOf('this._factorAggregator.processTick(tick, { emitFactors: false });'), '先扫后喂（与 burst 承接冷盘同摆位）');
+    assert.ok(BT.indexOf('await this._scanBurstCooldown(tickTs);') < i, '紧随 burst 承接冷盘扫描之后');
+  });
+  check('H4 ★实时持仓路径：_onFactorsUpdated 持仓分支先判前提，due → 发硬出口并 return（本 tick 不评估卖腿）；其余照常', () => {
+    const i = FM.indexOf("if (token.status === 'bought' && !this._buyingTokens.has(tokenAddress)) {");
+    const seg = FM.slice(i, FM.indexOf('this._evaluateSellPath(tokenAddress, factors, tick)', i));
+    assert.ok(seg.includes("if (this._premiseEnabled && this._premiseObserve(tokenAddress, factors, Date.now()) === 'due') {"));
+    assert.ok(/this\._premiseExit\(token, factors, Date\.now\(\)\)\s*\.catch\(/.test(seg), '离场异常须被接住（不让持仓路径抛出）');
+    assert.ok(/\);\s*return;\s*\}\s*\/\/ 引擎级止损双腿/.test(seg), 'due 分支 return 后才轮到止损双腿');
+    assert.strictEqual(count(FM, '_premiseObserve('), 1);
+  });
+  check('H5 ★实时 1s 时限扫描定时器：只在机制启用时挂（存量实验不挂）；stop 清理走 _intervals 通用清理', () => {
+    const i = FM.indexOf('this._intervals.premiseExit = setInterval(');
+    assert.ok(i > 0);
+    const guard = FM.slice(FM.lastIndexOf('if (this._premiseEnabled) {', i), i);
+    assert.strictEqual(guard.trim(), 'if (this._premiseEnabled) {', '定时器须紧贴 _premiseEnabled 判断之内');
+    const seg = FM.slice(i, i + 400);
+    assert.ok(seg.includes('this._scanPremiseExit(Date.now()).catch(') && seg.includes('}, 1000);'));
+    assert.ok(FM.includes('clearInterval(this._intervals[key]);'), '_intervals 通用清理在场');
+  });
+  check('H6 ★硬出口形状：两引擎 _emitPremiseExitSell 各恰一处——走 _emitSellSignal 全清链且不带 sellGate / debounce（不过卖出过滤门与确认窗）；回测传 nowTs、实时 tick=null', () => {
+    const bt = methodBody(BT, 'async _emitPremiseExitSell(');
+    const fm = methodBody(FM, 'async _emitPremiseExitSell(');
+    assert.strictEqual(count(BT, '_emitPremiseExitSell('), 1 + 0, '回测定义恰一处（基类另有声明调用）');
+    assert.strictEqual(count(FM, '_emitPremiseExitSell('), 1, '实时定义恰一处');
+    assert.ok(bt.includes('this._premiseExitStrategy(token.token)'));
+    assert.ok(fm.includes('this._premiseExitStrategy(token.token)'));
+    assert.ok(bt.includes('return this._emitSellSignal(token, strategy, factors, nowTs, null);'));
+    assert.ok(fm.includes('return this._emitSellSignal(token, strategy, factors, null);'));
+    assert.ok(!/sellGate|_factorSellFilterEvaluate|sellDebounce\b/.test(bt) && !/sellGate|_factorSellFilterEvaluate|sellDebounce\b/.test(fm));
+  });
+  check('H6b 引擎真方法行为：回测把 (token, strategy, factors, nowTs, null) 原样交给 _emitSellSignal；实时交 (token, strategy, factors, null)', async () => {
+    const fa = newFA();
+    const calls = [];
+    const base = {
+      _experimentId: 'e', logger: mkLogger(), _factorAggregator: fa,
+      _premiseExitStrategy: AbstractTradingEngine.prototype._premiseExitStrategy,
+      _emitSellSignal: async (...a) => { calls.push(a); return { success: true }; },
+    };
+    fa.setEntryPremise(ADDR, { confirmTypeId: 'mm', sinceMs: T0, timeoutMs: 3000 });
+    const token = { token: ADDR, symbol: 'T' }; const factors = { profitPercent: -6.5 };
+    await BacktestEngine.prototype._emitPremiseExitSell.call(base, token, factors, T0 + 3400);
+    assert.strictEqual(calls.length, 1);
+    assert.strictEqual(calls[0][0], token); assert.strictEqual(calls[0][2], factors);
+    assert.strictEqual(calls[0][3], T0 + 3400); assert.strictEqual(calls[0][4], null);
+    assert.strictEqual(calls[0][1].id, 'premiseExit'); assert.strictEqual(calls[0][1].cards, 'all'); assert.strictEqual(calls[0][1].bypassDebounce, true);
+    assert.ok(base.logger.lines.some((l) => l.includes('触发前提未确认离场(mm 3s 内未成立)(回放)') && l.includes('持有=3.4s') && l.includes('profitPercent=-6.5%')));
+    await FourMemeWssTradingEngine.prototype._emitPremiseExitSell.call(base, token, factors, Date.now());
+    assert.strictEqual(calls.length, 2);
+    assert.strictEqual(calls[1].length, 4); assert.strictEqual(calls[1][3], null); assert.strictEqual(calls[1][1].id, 'premiseExit');
+  });
+  check('H7 ★启用判定源码锁：_resolveStrategyPack 入口归零 → 启用只可能来自 resolveEnginePremise（有效激活表 × 包买腿绑定）', () => {
+    const i = AB.indexOf('async _resolveStrategyPack() {');
+    assert.ok(AB.slice(i, i + 2500).includes('this._premiseEnabled = false;\n    this._premiseByType = null;\n    this._premiseEval = null;'), '入口归零');
+    assert.strictEqual(count(AB, 'this._premiseEnabled = true;'), 1, '置 true 恰一处');
+    const j = AB.indexOf('this._premiseEnabled = true;');
+    const seg = AB.slice(AB.lastIndexOf('if (pointTypeModuleOn) {', j), j);
+    assert.ok(seg.includes('EP.resolveEnginePremise(POINT_TYPES, this._pointTypeActiveById, def.buyLegs)'), '须用有效激活表 × 包买腿');
+    assert.ok(seg.includes('if (premise.enabled) {') && seg.includes('EP.createPremiseEvaluator(POINT_TYPES)'));
+    assert.ok(AB.includes('this._premiseEnabled = false;\n    this._premiseByType = null;'), '构造函数缺省关');
+    assert.ok(AB.includes("const EP = require('./entry-premise');"));
+    assert.ok(AB.includes('🧷 买入前提确认已启用'), '启用须打启动横幅（跑在什么机制上必须可指认）');
+  });
+  check('H8 ★端到端（真 FA 因子表 + 引擎真方法）：前提在时限内成立 → 确认后过时限不离场；始终不成立 → 时限后首次观察即离场', async () => {
+    const FILL = T0 + 1500;   // 买成交时刻；时限 = +4500
+    // 事件按时间顺序喂（与引擎主循环同构：先喂 tick、再按当刻建因子表、再观察——活跃度窗读点不设 as-of 上界，
+    // 「未来行不可达」靠调用顺序成立，所以不能先把 tick 全喂完再回头建过去的因子表）
+    const run = async (postBnb) => {
+      const fa = newFA();
+      const ctx = mkEngineCtx(fa, { condition: 'actTotalBnb >= 2.5' });   // 前提 = 真 FA 键（近 10 秒成交额）
+      const tick = (dt, i, bnb) => fa.processTick({ token_address: ADDR, trade_type: 'buy', trader_address: 'w' + i, sender_address: null, price_bnb: 1e-9, price_usd: 1, bnb_amount: bnb, token_amount: 1e6, block_number: i, timestamp: T0 + dt, tx_hash: '0xtx' + i, log_index: 0 }, {});
+      tick(1000, 1, 0.3); tick(1400, 2, 0.3);                            // 买成交前
+      fa.setBuyState(ADDR, { buyPriceBnb: 1e-9, buyTime: FILL });
+      ctx._premiseArmAtFill(ADDR, 'early', FILL);                        // 策略买成交点
+      const token = { token: ADDR, status: 'bought', symbol: 'T' };
+      const seq = [];
+      const events = [[2000, 3], [2900, 4], [3300, 5], [4400, 6], [4500, null], [4501, null], [6000, null]];
+      for (const [t, i] of events) {
+        if (i != null) tick(t, i, postBnb);                              // 持仓期 tick
+        const verdict = ctx._premiseObserve(ADDR, fa.buildFactorMap(ADDR, T0 + t), T0 + t);
+        seq.push([t - (FILL - T0), verdict]);
+        if (verdict === 'due') { await ctx._premiseExit(token, fa.buildFactorMap(ADDR, T0 + t), T0 + t); break; }
+      }
+      return { seq, emitted: ctx.emitted.length, confirmed: fa.getEntryPremise(ADDR).confirmed };
+    };
+    const a = await run(1.0);   // 首次观察窗内 0.6+1.0=1.6 B 未达线；+2900 时 2.6 B 过线 → 确认
+    assert.deepStrictEqual(a.seq, [[500, 'wait'], [1400, 'confirmed'], [1800, 'none'], [2900, 'none'], [3000, 'none'], [3001, 'none'], [4500, 'none']]);
+    assert.strictEqual(a.emitted, 0); assert.strictEqual(a.confirmed, true);
+    const b = await run(0.4);   // 窗内最多 2.2 B < 2.5 → 始终不成立
+    assert.deepStrictEqual(b.seq, [[500, 'wait'], [1400, 'wait'], [1800, 'wait'], [2900, 'wait'], [3000, 'wait'], [3001, 'due']]);
+    assert.strictEqual(b.emitted, 1, '时限后首次观察即离场（持有 3001ms）；离场后不再观察');
+    assert.strictEqual(b.confirmed, false);
+  });
+}
+
+// ───────────────────────── I ─────────────────────────
+console.log('I. A/B 对拍包构造纯函数（scripts/mm-early-study/ab-definition-confirm.cjs）');
+{
+  const DEF = require('../scripts/mm-early-study/ab-definition-confirm.cjs');
+  check('I1 判据 = 普通做市币判据只改三个数（片段各恰替换一次；反向替换逐字还原）；policy ≡ 普通做市币', () => {
+    assert.strictEqual(DEF.CONDITION, DEF.deriveCondition(DEF.REGULAR_CONDITION));
+    for (const [a, b] of DEF.RELAXED) { assert.ok(!DEF.CONDITION.includes(a), `仍含 ${a}`); assert.ok(DEF.CONDITION.includes(b), `缺 ${b}`); }
+    let back = DEF.CONDITION;
+    for (const [a, b] of DEF.RELAXED) back = back.replace(b, a);
+    assert.strictEqual(back, DEF.REGULAR_CONDITION);
+    assert.deepStrictEqual(DEF.POLICY, PTR.POINT_TYPES.find((t) => t.id === DEF.CONFIRM_TYPE_ID).policy);
+    assert.strictEqual(DEF.POLICY.factorCheckArmActivate.length >= 10, true);
+    // 线值钉死（对拍臂就是这三条三个数；改线=改对拍定义，须连同静态分析台账一起动）
+    assert.deepStrictEqual(DEF.RELAXED.map((x) => x[1]), ['actTotalBnb >= 1.4', 'tradedBlkCount >= 5', 'minMaxBlockSpan >= 5']);
+    assert.strictEqual(DEF.TIMEOUT_SEC, 3);
+  });
+  check('I2 ★事故现场反证：普通做市币判据改了（片段不再恰出现一次）→ 构造即 throw（判据漂移后对拍臂静默失真）', () => {
+    assert.throws(() => DEF.deriveCondition('actTotalBnb >= 3 AND tradedBlkCount >= 8 AND minMaxBlockSpan >= 8'), /恰出现一次/);
+    assert.throws(() => DEF.deriveCondition(DEF.REGULAR_CONDITION + ' AND tradedBlkCount >= 8'), /恰出现一次/);
+    assert.throws(() => DEF.deriveCondition(''), /恰出现一次/);
+  });
+  check('I3 注册表条目：active:true、premise 恰为 {confirmType: 普通做市币, timeoutSec: 3} 且过启动防线归一化；现注册表尚无本类型（对拍靠隔离工作树补丁）', () => {
+    const e = DEF.buildEntry();
+    assert.strictEqual(e.id, DEF.TYPE_ID); assert.strictEqual(e.active, true);
+    assert.deepStrictEqual(e.premise, { confirmType: DEF.CONFIRM_TYPE_ID, timeoutSec: 3 });
+    assert.deepStrictEqual(EP.normalizePremise(e, [...PTR.POINT_TYPES.slice(0, -1), e, PTR.POINT_TYPES[PTR.POINT_TYPES.length - 1]]),
+      { confirmTypeId: DEF.CONFIRM_TYPE_ID, timeoutMs: 3000 });
+    assert.strictEqual(e.condition, DEF.CONDITION);
+    assert.strictEqual(PTR.POINT_TYPES.some((t) => t.id === DEF.TYPE_ID), false, 'main 注册表不该有早买类型（落地前）');
+  });
+  const mmMain = DEF.mmTypeCondition(DEF.MM_TYPES_MAIN), notMain = DEF.notMmTypeCondition(DEF.MM_TYPES_MAIN);
+  const mmAb = DEF.mmTypeCondition(DEF.MM_TYPES_AB), notAb = DEF.notMmTypeCondition(DEF.MM_TYPES_AB);
+  const legs = () => [
+    { id: 'mmShapeBreak', action: 'sell', condition: `(${mmMain}) AND blockGapLe1Pct64 < 75 AND profitPercent <= -20`, sellDebounce: { debounceMs: 1000, minTicks: 1, maxWaitMs: 60000 } },
+    { id: 'mmStopLoss', action: 'sell', condition: `(${mmMain}) AND profitPercent <= -25 AND anchorTickIsBuy == 0`, bypassDebounce: true },
+    { id: 'hardStopLoss', action: 'sell', condition: `profitPercent <= -30 AND ((${notMain}) OR boughtByPointType IS NULL)`, bypassDebounce: true },
+    { id: 'stallClose', action: 'sell', condition: 'idleSecSinceLastSubstantialTick >= 55' },
+  ];
+  check('I4 三条做市卖腿：只把做市类型清单段换成补丁后清单（其余字面不动）；形状 = 单测 _test_mm_regular_type D2 同款', () => {
+    const input = legs(); const snapshot = JSON.stringify(input);
+    const out = DEF.extendMmSellLegs(input, DEF.MM_TYPES_MAIN, DEF.MM_TYPES_AB);
+    assert.strictEqual(JSON.stringify(input), snapshot, '输入不被改动');
+    assert.strictEqual(out[0].condition, `(${mmAb}) AND blockGapLe1Pct64 < 75 AND profitPercent <= -20`);
+    assert.strictEqual(out[1].condition, `(${mmAb}) AND profitPercent <= -25 AND anchorTickIsBuy == 0`);
+    assert.strictEqual(out[2].condition, `profitPercent <= -30 AND ((${notAb}) OR boughtByPointType IS NULL)`);
+    assert.strictEqual(out[3].condition, 'idleSecSinceLastSubstantialTick >= 55');
+    assert.deepStrictEqual(out[0].sellDebounce, { debounceMs: 1000, minTicks: 1, maxWaitMs: 60000 }, '去抖配置不动');
+    assert.strictEqual(out[1].bypassDebounce, true);
+    assert.ok(mmAb.endsWith(` OR boughtByPointType == '${DEF.TYPE_ID}'`) && notAb.endsWith(` AND boughtByPointType != '${DEF.TYPE_ID}'`));
+  });
+  check('I5 ★事故现场反证：清单外的卖腿引用了做市类型 / 清单文本缺失或重复 → throw（漏改一条 = 早买仓位少一条做市卖腿保护）', () => {
+    assert.throws(() => DEF.extendMmSellLegs([...legs(), { id: 'x', condition: `profitPercent <= -10 AND (${mmMain})` }], DEF.MM_TYPES_MAIN, DEF.MM_TYPES_AB), /不在改造清单里/);
+    assert.throws(() => DEF.extendMmSellLegs([{ id: 'mmShapeBreak', condition: 'profitPercent <= -20' }], DEF.MM_TYPES_MAIN, DEF.MM_TYPES_AB), /恰出现一次/);
+    assert.throws(() => DEF.extendMmSellLegs([{ id: 'hardStopLoss', condition: `a AND ((${notMain}) OR b) AND c AND ((${notMain}) OR d)` }], DEF.MM_TYPES_MAIN, DEF.MM_TYPES_AB), /恰出现一次/);
+    // 基底包里这三条腿的字面已不是单测锁定的形状（主包改版）→ 改造后的形状校验须拒（不许静默产出一条不一样的卖腿）
+    const alt = legs(); alt[1].condition = `(${mmMain}) AND profitPercent <= -25`;
+    assert.throws(() => DEF.extendMmSellLegs(alt, DEF.MM_TYPES_MAIN, DEF.MM_TYPES_AB), /mmStopLoss 改造后形状不符/);
+    const alt2 = legs(); alt2[0].condition = `(${mmMain}) AND blockGapLe1Pct64 < 75`;
+    assert.throws(() => DEF.extendMmSellLegs(alt2, DEF.MM_TYPES_MAIN, DEF.MM_TYPES_AB), /mmShapeBreak 改造后形状不符/);
+  });
+  check('I6 新买腿：照抄普通做市币专属腿（signalGate 等全同），只换 priority / pointType / condition / description；原腿不被改动', () => {
+    const regular = { action: 'buy', priority: 26, pointType: DEF.CONFIRM_TYPE_ID, condition: 'x >= 1', maxExecutions: null, buyPhase: 'first',
+      signalGate: { maxTriggers: 1, recheckCondition: null, fpRetry: 0, bpPassLevels: ['good', 'neutral'] }, description: 'd', cards: 4, cooldownSec: 30 };
+    const snapshot = JSON.stringify(regular);
+    const leg = DEF.buildEarlyLeg(JSON.parse(JSON.stringify(regular)), 27);
+    assert.strictEqual(JSON.stringify(regular), snapshot);
+    assert.deepStrictEqual({ ...leg, priority: 26, pointType: DEF.CONFIRM_TYPE_ID, condition: 'x >= 1', description: 'd' }, regular);
+    assert.strictEqual(leg.priority, 27); assert.strictEqual(leg.pointType, DEF.TYPE_ID); assert.strictEqual(leg.condition, DEF.CONDITION);
+    assert.ok(leg.description.includes('前提不成立'));
+    assert.deepStrictEqual(leg.signalGate, regular.signalGate); assert.strictEqual(leg.cards, 4); assert.strictEqual(leg.buyPhase, 'first');
+  });
+  check('I7 ★main 零变化：主库做市类型清单不含早买类型；补丁后清单 = 主库清单 + 早买类型（末位）', () => {
+    assert.deepStrictEqual([...MM.MARKET_MAKER_BUY_TYPES], [...DEF.MM_TYPES_MAIN]);
+    assert.strictEqual(MM.isMarketMakerBuyType(DEF.TYPE_ID), false);
+    assert.deepStrictEqual([...DEF.MM_TYPES_AB], [...DEF.MM_TYPES_MAIN, DEF.TYPE_ID]);
+    assert.strictEqual(MM.marketMakerBuyTypeCondition(), mmMain);
+  });
+}
+
+Promise.all(pending).then(() => {
+  console.log(`\n买入前提确认单测：${passed} 通过`);
+  process.exitCode = 0;
+});
