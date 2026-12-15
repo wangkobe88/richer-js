@@ -19,6 +19,11 @@
  *   我的建议是不因为 famous 等阻挡卖出，因为价格已经足够高了」）：最前加「极高市值 >= 40 BNB」一档
  *   （market_maker_loss 之后、ultra_cap 之前）——famous / 聪明钱 / 机器三个在场门不激活（skip），
  *   强下跌趋势线沿用超高档 30s·30%（只放开在场门，其余门照旧）。
+ *   **SPT6 续（次日用户「再调整一下，是买入后，短时间到达 40 BNB。后期到达 40 BNB 依然保持原先的规则」）**：
+ *   mega_cap 判据加子句 `secToMcap40AfterEntry <= 300`（FA 键=首次达到 40 BNB 市值〔最高价×totalSupply〕
+ *   距买入成交的秒数，写一次锁存；从未到达=null）——只有「买入后 ≤300 秒（5 分钟）首达 40 BNB」的持仓
+ *   在信号时刻市值仍 ≥40 时归 mega_cap；首达晚于 300s / 未到达 → 不命中 → 回落 ultra_cap（在场门照拦=原规则）。
+ *   用户确认：信号时市值回落 <40 → 不豁免（照落 ultra_cap）。
  *
  *   档位     判据（FA marketCap，BNB）   ≈美元（745 USD/BNB，只作备注）   门控
  *   极高     >= 40                       >= $29.8K   价格已经足够高        不被在场门拦（三在场门 skip）+ 强下跌趋势（30s·30%）
@@ -90,6 +95,11 @@ const { marketMakerBuyTypeCondition } = require('./market-maker-types');
 
 const SELL_POINT_TYPE_VERSION = 'SPT6'; // SPT6=新增「极高市值（价格已经足够高）」最前市值档（marketCap >= 40：famous/聪明钱/机器三个在场门不激活，强下跌线沿用超高档 30s·30%；2026-12-15 用户裁定「如果市值过了 40 BNB，不因为 famous 等阻挡卖出，因为价格已经足够高了」）；SPT5=「做市币止损」档认三个做市买入类型（T319 续二 2026-12-15 落地：+ 做市币-早买待确认 mm_early_confirm——确认后就是做市币仓位；清单单一真相源 market-maker-types.js；对存量输入逐位等价于 SPT4）；SPT4=「做市币止损」档认两个做市买入类型（T313 2026-12-10 做市识别两版并存：boughtByPointType ∈ {强势做市币 market_maker_rhythm_pit, 普通做市币 market_maker_regular_pit}——清单单一真相源 market-maker-types.js；对存量输入〔买入类型不是新类型〕逐位等价于 SPT3）；SPT3=加「做市币止损」首档（boughtByPointType==market_maker_rhythm_pit ∧ profitPercent<=-25 → 大户在场门不拦，2026-12-04 用户「给做市币单独卖出 point Type」+「只把输家划分进来」+「亏损比例 ≤-25 + 确认窗」）；浅亏/洗盘 <25% 走市值档照常护盘；SPT2=市值五档（2026-11-29 用户裁定）；SPT1=浮盈/发行价四类（T260 初版）
 
+/** SPT6 续（2026-12-15 用户「再调整一下，是买入后，短时间到达 40 BNB。后期到达 40 BNB 依然保持原先的
+ *  规则」）：mega_cap 只覆盖「首次达到 40 BNB 市值发生在买入后 ≤ 本秒数」的持仓（FA 键
+ *  `secToMcap40AfterEntry` = 首次到达 megaCapBnb 市值〔最高价×totalSupply〕距买入成交秒数；从未到达=null）。
+ *  300 秒（5 分钟）= 用户裁定。首达晚于窗口 / null → 条件恒 false 不命中 → 回落 ultra_cap（在场门照拦）。 */
+const MEGA_CAP_FIRST_REACH_MAX_SEC = 300;
 /** 市值线（BNB 市值 = FA `marketCap` = 现价 BNB × totalSupply，T84 量纲；改线须同步台账 T261） */
 const SELL_CAP_LINES = Object.freeze({
     megaCapBnb: 40,    // 极高：2026-12-15 用户裁定「如果市值过了 40 BNB，不因为 famous 等阻挡卖出，因为价格已经足够高了」
@@ -197,7 +207,9 @@ const SELL_POINT_TYPES = [
         id: 'mega_cap',
         active: true,
         label: '极高市值（价格已经足够高）',
-        condition: () => `marketCap >= ${SELL_CAP_LINES.megaCapBnb}`,
+        // SPT6 续（2026-12-15 用户「买入后短时间到达 40 BNB。后期到达 40 BNB 依然保持原先的规则」）：
+        // 首达 40 BNB 距买入 ≤ 300 秒才归本档；后期才到（或从未到达，键 null 比较恒 false）→ 回落 ultra_cap 原规则
+        condition: () => `marketCap >= ${SELL_CAP_LINES.megaCapBnb} AND secToMcap40AfterEntry <= ${MEGA_CAP_FIRST_REACH_MAX_SEC}`,
         note: `≥ ${SELL_CAP_LINES.megaCapBnb} BNB ≈ ${sellCapUsdNote(SELL_CAP_LINES.megaCapBnb)}`,
         // SPT6（2026-12-15 用户裁定「如果市值过了 40 BNB，不因为 famous 等阻挡卖出，因为价格已经足够高了」）：
         // 市值足够高 = 浮盈已经够厚，不再等大户先走——famous / 聪明钱 / 机器三个在场门不激活（skip）；
@@ -576,7 +588,7 @@ function classifySellPointType(factorResults, opts = {}) {
 }
 
 module.exports = {
-    SELL_POINT_TYPE_VERSION,
+    SELL_POINT_TYPE_VERSION, MEGA_CAP_FIRST_REACH_MAX_SEC,
     SELL_CAP_LINES,
     SELL_CAP_USD_PER_BNB,
     SELL_POLICY_VALUE_DOMAIN,

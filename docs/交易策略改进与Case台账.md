@@ -9030,3 +9030,17 @@ AND tradedBlkCount >= 3 AND minMaxBlockSpan >= 3
 
 *单测*：`_test_high_hold_gate_arms.cjs` 扩至 24 条（新增 D1~D4：常量/恰线 0 与 15 放行、-0.01/15.01 命中、fail-open、真 policy 经门层分派与链序、门行文案）；既有测试同步版本号/门码数（58）/门行全集（73）/点位形态分块（14 门）/尾序与源码锁；受影响测试全绿。
 
+---
+
+## T323 续 极高市值档 `mega_cap` 加「买入后短时间到达 40 BNB」子句（`secToMcap40AfterEntry <= 300`；SPT6 续，2026-12-15）
+
+*起因*：首轮 mega_cap 引擎 A/B（见上）三窗收益率 −0.79pt（净额 −0.7773 B、胜率 +0.23pt），用户看后改规则：「再调整一下，是买入后，短时间到达 40 BNB。后期到达 40 BNB 依然保持原先的规则」。
+
+*用户确认两项*：窗口线 **300 秒（5 分钟）**（17 只涉事票首达 40 BNB 距买入分布 45~1150s：≤300s 15 只、328s / 1150s 两只落窗口外）；**信号时市值仍 ≥40 才豁免**（回落到 27~40 归 ultra_cap 原规则）。「到达 40 BNB」= 首次达到 40 BNB 市值（峰价×totalSupply）的时刻。
+
+*实现（main，SPT6 续）*：
+- **FA 新键 `secToMcap40AfterEntry`**（`src/services/FourMemeFactorAggregator.js`）：首次达到 40 BNB 市值（峰价×totalSupply）距买入成交秒数——写一次锁存（`pos.mcap40FirstReachSec`；回落/再涨不覆写）；从未到达 / 未持仓 = null fail-closed。写点：`setBuyState` 入场即 ≥40 → 0（含 fire→成交窗冲高）；processTick 价格段持仓循环（任意接受价轨，与 highestPriceSinceBuyBnb 同门同价流）首次过线锁存 `(ts − buyTime)/1000`。阈值单一真相源 = SPT `SELL_CAP_LINES.megaCapBnb`（40，FA 顶部直接 require 注册表常量）。`_positionFactors` 返回、空仓位占位 null、`_buildFactorMap` 顶层发射（getFactorKeys 探针收键）、`FactorBuilder` 白名单透传。
+- **注册表**（`src/market-analysis/sell-point-type-router.js`）：`MEGA_CAP_FIRST_REACH_MAX_SEC = 300`（导出）；`mega_cap.condition` = `marketCap >= 40 AND secToMcap40AfterEntry <= 300`（键缺席/null 比较恒 false → 回落 ultra_cap 原规则；回落到 <40 亦落 ultra_cap）。label/policy/note 不变。
+- 单测：新增 `test/_test_mega_cap_first_reach.cjs`（9 条：探针/FactorBuilder 透传、锁存秒数、写一次、入场即≥40→0、新仓重置、从未到达 null、★两阶段 defer ≡ 直推、阈值对锁 39.999999/4.0000001e-8 + 源码锁、分类真值表（40 恰线/300 恰线/300.01/null/键缺席/市值 36 回落）、门层端到端（mega_cap 在场门 skip、后期到达 ultra_cap famous 照拦）、条件文本与启动防线）；同步 `_test_sell_point_type_router`（115 通过）、`_test_sell_gate_layer`（203 通过）、`_test_fourmeme_fa_factors`（键集白名单 +secToMcap40AfterEntry，42 通过）；相关回归 `_test_mm_regular_type` / `_test_sell_debounce_leg_config` / `_test_clone_experiment` / `_test_factor_sell_filter` / `_test_gate_layer` / `_test_fp_arm_add_mix` / `_test_high_hold_gate_arms` / `_test_high_hold_retail` / `_test_dev_unwound_arm` / `_test_tiny_buy_crowd_arm` / `_test_dust_padded_crowd_arm` / `_test_sec_since_peak` / `_test_t280g_bundle_pump_exit` / `_test_smart_unwound_release` / `_test_famous_behavior_factors` 全绿（`_test_activity_window_factors` H1 为 main 存量红灯：提速第三批改了 `_activityFactors(state, now, neededKeys)` 签名，与本次无关）。
+
+*引擎 A/B*：待跑（对拍两臂 = 现 mega_cap 条件 vs `mega_cap:false`〔= ultra_cap 原规则〕；钉包沿用 `t323-pin-v132`；待并行会话 T326 回测槽释放后跑）。

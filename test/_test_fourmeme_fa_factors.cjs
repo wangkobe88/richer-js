@@ -648,6 +648,8 @@ function scenarioFactorKeys(FA, baselineKeys) {
         // ── 存量补登（2026-11-05 清点：前批加键未同步本白名单，共 73 键零漏登核对）──
         // T107 市值拱形三键（峰市值锚/距峰秒/半程秒）
         'mcapPeakBnb', 'secSinceMcapPeak', 'mcapRiseHalfSec',
+        // T323 续 首达 40 BNB 市值距买入成交秒数（SPT mega_cap 档子句载体）
+        'secToMcap40AfterEntry',
         // T116 GMGN 进场验证五键（2026-11-05）
         'gmgnEntryChecked', 'gmgnEntryPresent', 'gmgnEntrySmartWallets',
         'gmgnEntryWhaleWallets', 'gmgnEntryRenownedWallets',

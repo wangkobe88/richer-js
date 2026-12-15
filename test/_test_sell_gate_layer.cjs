@@ -334,17 +334,27 @@ console.log('C. SPT2 策略真值表（经引擎入口 judgeSellGateLayer，缺�
             `C4 市值 ${cap}：famous → famous_hold / 聪明钱 → smart_hold / 机器 → machine_hold`);
     }
     // ── SPT6（2026-12-15 用户裁定「如果市值过了 40 BNB，不因为 famous 等阻挡卖出，因为价格已经足够高了」）──
+    // SPT6 续：mega_cap 还要求首达 40 BNB 距买入 ≤300 秒（FA 键 secToMcap40AfterEntry）
+    const REACHED_FAST = { secToMcap40AfterEntry: 0 };
     for (const cap of [40, 40.01, 55, 100]) {
-        ok(at(cap, {}).pointType.type === 'mega_cap'
-            && !at(cap, FAME, null).blocked && at(cap, FAME, null).rule === null && rowOf(at(cap, FAME, null), 'famous_hold').activated === false
-            && !at(cap, SMART, null).blocked && rowOf(at(cap, SMART, null), 'smart_hold').activated === false
-            && !at(cap, MACHINE, null).blocked && rowOf(at(cap, MACHINE, null), 'machine_hold').activated === false
-            && ['famous_hold', 'smart_hold', 'machine_hold'].every((id) => rowOf(at(cap, { ...FAME, ...SMART, ...MACHINE }, null), id).hit === true),
-            `C4b ★SPT6 市值 ${cap}（mega_cap）：famous / 聪明钱 / 机器三个在场门不激活→放行（判据照算 hit 留痕、offBy=policy_skip）；<40 照旧拦（C4）`);
+        ok(at(cap, REACHED_FAST).pointType.type === 'mega_cap'
+            && !at(cap, { ...REACHED_FAST, ...FAME }, null).blocked && at(cap, { ...REACHED_FAST, ...FAME }, null).rule === null
+            && rowOf(at(cap, { ...REACHED_FAST, ...FAME }, null), 'famous_hold').activated === false
+            && !at(cap, { ...REACHED_FAST, ...SMART }, null).blocked && rowOf(at(cap, { ...REACHED_FAST, ...SMART }, null), 'smart_hold').activated === false
+            && !at(cap, { ...REACHED_FAST, ...MACHINE }, null).blocked && rowOf(at(cap, { ...REACHED_FAST, ...MACHINE }, null), 'machine_hold').activated === false
+            && ['famous_hold', 'smart_hold', 'machine_hold'].every((id) => rowOf(at(cap, { ...REACHED_FAST, ...FAME, ...SMART, ...MACHINE }, null), id).hit === true),
+            `C4b ★SPT6 市值 ${cap}（mega_cap，首达≤300s）：famous / 聪明钱 / 机器三个在场门不激活→放行（判据照算 hit 留痕、offBy=policy_skip）；<40 照旧拦（C4）`);
+    }
+    // SPT6 续反证：后期才首达 40 BNB（首达 >300 秒）或键缺席（null 比较恒 false）→ 落 ultra_cap 原规则，famous 照拦
+    for (const extra of [{ secToMcap40AfterEntry: 300.01 }, { secToMcap40AfterEntry: 1000 }, {}]) {
+        const rLate = at(50, { ...extra, ...FAME }, null);
+        ok(rLate.pointType.type === 'ultra_cap' && rLate.blocked && rLate.rule === 'famous_hold'
+            && rowOf(rLate, 'famous_hold').activated === true,
+            `C4b2 ★SPT6 续「后期到达 40 BNB 保持原规则」（${JSON.stringify(extra)}，市值 50 + famous 在场）→ 落 ultra_cap、famous_hold 照拦`);
     }
     // SPT6 下强下跌趋势门仍激活（只放开在场门）——下跌止损腿帧（leg 引用 fallLegSec）同 30s·30% 线
     {
-        const rWeakSD = at(50, { marketCap: 50, profitPercent: 30, fallLegSecAfterEntry: 15, fallLegDepthPctAfterEntry: 12 },
+        const rWeakSD = at(50, { ...REACHED_FAST, marketCap: 50, profitPercent: 30, fallLegSecAfterEntry: 15, fallLegDepthPctAfterEntry: 12 },
             { id: 'tls', condition: 'fallLegSecAfterEntry >= 15 AND fallLegDepthPctAfterEntry >= 15' });
         ok(rWeakSD.pointType.type === 'mega_cap' && rWeakSD.blocked && rWeakSD.rule === 'strong_downtrend_hold'
             && rowOf(rWeakSD, 'strong_downtrend_hold').activated === true,

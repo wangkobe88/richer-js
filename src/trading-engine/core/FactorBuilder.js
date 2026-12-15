@@ -67,6 +67,9 @@ function buildFactorValuesForTimeSeries(factorResults) {
     mcapPeakBnb: factorResults.mcapPeakBnb ?? null,
     secSinceMcapPeak: factorResults.secSinceMcapPeak ?? null,
     mcapRiseHalfSec: factorResults.mcapRiseHalfSec ?? null,
+    // T323 续 首达 40 BNB 市值距买入成交秒数（SPT mega_cap 首达 ≤300 秒子句载体；
+    // 持仓期键，旧 FA / 未到达 → null 不掩盖）
+    secToMcap40AfterEntry: factorResults.secToMcap40AfterEntry ?? null,
     // T117 信号源 t6/t7 市值回撤键（2026-11-05 买入策略整体调整）：现市值较峰市值
     // 回撤 %——信号源 fire 复盘需落库；旧 FA 无键 → null 不掩盖
     mcapFromPeakPct: factorResults.mcapFromPeakPct ?? null,
