@@ -56,7 +56,7 @@ const pct = (n, d) => d ? (100 * n / d).toFixed(0) + '%' : '—';
 
 const tot = { tokens: 0, regular: 0, regularIn60: 0, regularAfter60: 0 };
 // 第二部分（T319 续）汇总容器
-const W = { t60: [], t80: [], wait: [], rise: [], cvFire: [], lowN: 0, lowReady: 0, lowAge: [], lowMissing: {}, b2wFirst: [], tbc8First: [] };
+const W = { fireAge: [], t60: [], t80: [], wait: [], rise: [], cvFire: [], lowN: 0, lowReady: 0, lowAge: [], lowMissing: {}, b2wFirst: [], tbc8First: [] };
 const binding = {};       // 瓶颈子句 → 瓶颈票数
 const leadBy = Object.fromEntries(CLAUSES.map(([n]) => [n, []]));
 const varAgg = VARIANTS.map(() => ({ earlierIn60: 0, earlierAfter60: 0, sec: [], cheap: [], falsePos: 0 }));
@@ -74,6 +74,7 @@ for (const spec of files) {
       if (fireIdx >= 0) {
         w.in60++;
         // ── 第二部分数据（T319 续）──
+        W.fireAge.push(F[fireIdx][0]);
         const i60p = F.findIndex((f) => ge(f[1], 60)); if (i60p >= 0) W.t60.push(F[i60p][0]);
         const i80p = F.findIndex((f) => ge(f[1], 80)); if (i80p >= 0) { W.t80.push(F[i80p][0]); W.wait.push(F[fireIdx][0] - F[i80p][0]); const r = F[fireIdx][14] / F[i80p][14] - 1; if (Number.isFinite(r) && r > -5 && r < 20) W.rise.push(r); }
         W.cvFire.push(t.regular.cv);
@@ -134,7 +135,7 @@ const f1 = (v) => v == null ? '—' : Number(v).toFixed(1);
 console.log(`\n${'='.repeat(100)}\n便宜区间与等证据的代价（真做市票，五窗）`);
 console.log(`价格首次涨到 +60% 的票龄：中位 ${f1(med(W.t60))}s（25/75 分位 ${f1(qq(W.t60, .25))} / ${f1(qq(W.t60, .75))}s；可定位 ${W.t60.length} 张）｜ 首次涨到 +80%：中位 ${f1(med(W.t80))}s（${f1(qq(W.t80, .25))} / ${f1(qq(W.t80, .75))}s）`);
 console.log(`「同块≥2 钱包买入占比 ≥60%」首次成立票龄中位 ${f1(med(W.b2wFirst))}s ｜ 「有交易块 ≥8」首次成立中位 ${f1(med(W.tbc8First))}s`);
-console.log(`首中那一刻较发行价涨幅：中位 +${med(W.cvFire)}%（${qq(W.cvFire, .25)} / ${qq(W.cvFire, .75)}）`);
+console.log(`现行判据首中票龄：中位 ${f1(med(W.fireAge))}s（${f1(qq(W.fireAge, .25))} / ${f1(qq(W.fireAge, .75))}s）｜ 首中那一刻较发行价涨幅：中位 +${med(W.cvFire)}%（${qq(W.cvFire, .25)} / ${qq(W.cvFire, .75)}）`);
 console.log(`首过 +80% → 判据首中：间隔中位 ${f1(med(W.wait))}s（${f1(qq(W.wait, .25))} / ${f1(qq(W.wait, .75))}s）｜ 期间价格又涨：中位 +${(100 * med(W.rise)).toFixed(0)}%`);
 const bk = { '≤0': 0, '0~10%': 0, '10~25%': 0, '25~50%': 0, '>50%': 0 };
 for (const r of W.rise) bk[r <= 0 ? '≤0' : r < 0.10 ? '0~10%' : r < 0.25 ? '10~25%' : r < 0.50 ? '25~50%' : '>50%']++;
