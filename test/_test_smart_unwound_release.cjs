@@ -6,7 +6,8 @@
  *
  * 机制：FA 新键 smartBigPosRemainPct（大持仓 smart 钱包此刻 Σ净持仓 ÷ Σ峰值净持仓 ×100；null=本票从未有过
  * 大持仓的 smart 钱包）+ smartBigPosWallets；卖出过滤门层 smart_hold 在实验级
- * fourmemeWs.factorSellFilter.smartHold.unwoundReleasePct>0 且剩余比 ≤ 线时不拦。**缺省关**（缺省 0）。
+ * fourmemeWs.factorSellFilter.smartHold.unwoundReleasePct>0 且剩余比 ≤ 线时不拦。**缺省开 = 20**（2026-12-15 用户裁定
+ * 「T318 是否设为缺省开，可以」；显式写 0 才关——E / F / G / H 段对「缺省 / 显式 20 / 显式 0」三种配置都锁）。
  *
  * 覆盖：
  *   A. FA 两键真值表（单钱包 / 大持仓线与恰线 / 多钱包合计口径 / 平均成本 / 卖超按 0 / 大小写 / 参数覆盖 / 名单未加载 /
@@ -15,11 +16,11 @@
  *   C. ★新键不改任何既有键（同一 tick 序列，登记函数打桩与否，除两新键外全因子表逐位相同）
  *   D. ★与到达序无关：同一钱包的事件乱序回推（暴力：随机序列 × 随机到达排列，逐到达对拍「已到达集合按链上序重放」的参考值）
  *      + 压实路径（尾部超上限后迟到一行）
- *   E. 门层真值表：状态臂 / 时间窗臂 × 剩余比（null·100·30·20·19.9·0）；缺省配置零变化；famous_hold 不受影响；
+ *   E. 门层真值表：状态臂 / 时间窗臂 × 剩余比（null·100·30·20·19.9·0）× 缺省与显式 20；显式 0=关（零行为变化）；famous_hold 不受影响；
  *      豁免码 / 行值列 / 线列；只改 smart_hold 一行；enabled=false / policy skip / 非数守卫；线=100 边界
- *   F. 配置归一化（缺省 0 / 显式值 / 非法值拒启）
+ *   F. 配置归一化（缺省 20 / 显式 0=关 / 显式值 / 非法值拒启）
  *   G. ★案源帧回归（PT163 五基线里仅被 smart_hold 独拦、静态 R≤0.2 的真实帧逐笔转写：丁未 / 筷子 / myCoin——
- *      引擎键读数 = 静态脚本的独立参考实现；缺省拦、开启放行）
+ *      引擎键读数 = 静态脚本的独立参考实现；显式关拦、缺省放行）
  *   H. 接线源码锁（FA 写点 / 读点 / 发射；FactorBuilder 白名单；门层读键；豁免文案表；启动日志文案；引擎入口）
  */
 'use strict';
@@ -214,8 +215,9 @@ console.log('D. ★与到达序无关（同一钱包事件乱序回推）');
 
 // ─────────── 门层 ───────────
 const norm = (raw) => { const r = Legacy.normalizeFactorSellFilterConfig(raw); assert.strictEqual(r.error, undefined, r.error); return r.normalized; };
-const CFG_DEF = norm({ enabled: true });
-const CFG_ON = norm({ enabled: true, smartHold: { unwoundReleasePct: 20 } });
+const CFG_DEF = norm({ enabled: true });                                           // 缺省：2026-12-15 起开（20）
+const CFG_ON = norm({ enabled: true, smartHold: { unwoundReleasePct: 20 } });     // 显式 20（须与缺省等价）
+const CFG_OFF = norm({ enabled: true, smartHold: { unwoundReleasePct: 0 } });     // 显式关（= T318 之前的行为）
 const CFG_100 = norm({ enabled: true, smartHold: { unwoundReleasePct: 100 } });
 const LEG = { conditionText: 'profitPercent >= 100 AND fallLegDepthPctAfterEntry >= 5' };
 const base = (o) => Object.assign({ profitPercent: 60, marketCap: 20, currentVsLaunchPct: 150, peakProfitPct: 90, chg5Pct: -2, chg30Pct: 5,
@@ -226,16 +228,22 @@ const stateArm = (o) => base(Object.assign({ sinceLastSmartAnyBuySec: 30 }, o ||
 const windowArm = (o) => base(Object.assign({ sinceLastSmartBigBuySec: 40, sinceLastSmartAnyBuySec: 500, recentSmartSellBnb: 0 }, o || {})); // 时间窗臂：180s 内大买 ∧ 60s 卖出 <0.4
 const smartRow = (cfg, factors, leg, policy) => { const d = SGL.decideSellGateLayer({ cfg, factors, leg: leg || LEG, policy: policy || {} }); return { pass: d.pass, rule: d.rule, row: d.rows.find((r) => r.id === 'smart_hold'), rows: d.rows }; };
 
-console.log('E. 门层真值表（smartHold.unwoundReleasePct）');
+console.log('E. 门层真值表（smartHold.unwoundReleasePct；2026-12-15 起缺省开 = 20）');
 {
-    check('E1 ★缺省现场反证：缺省配置下，大持仓已全卖光（剩余比 0）的状态臂帧照样被 smart_hold 拦（=T318 之前的现行行为）', () => {
-        const r = smartRow(CFG_DEF, stateArm({ smartBigPosRemainPct: 0 }));
+    check('E1 ★显式关的现场反证：unwoundReleasePct=0 时，大持仓已全卖光（剩余比 0）的状态臂帧照样被 smart_hold 拦（= T318 之前的行为）', () => {
+        const r = smartRow(CFG_OFF, stateArm({ smartBigPosRemainPct: 0 }));
         assert.strictEqual(r.pass, false); assert.strictEqual(r.rule, 'smart_hold'); assert.strictEqual(r.row.blocked, true); assert.strictEqual(r.row.exempt, null);
     });
-    for (const [name, mkF] of [['状态臂', stateArm], ['时间窗臂', windowArm]]) {
+    check('E1b ★缺省即开（2026-12-15 用户裁定「T318 是否设为缺省开，可以」）：缺省配置下同一帧放行；缺省配置 ≡ 显式 20（归一化结果逐键相同）', () => {
+        const f = stateArm({ smartBigPosRemainPct: 0 });
+        const r = smartRow(CFG_DEF, f);
+        assert.strictEqual(r.pass, true); assert.strictEqual(r.row.exempt, 'smart_unwound'); assert.strictEqual(r.row.hit, false);
+        assert.deepStrictEqual(CFG_DEF, CFG_ON);
+    });
+    for (const [cfgName, cfg] of [['缺省', CFG_DEF], ['显式 20', CFG_ON]]) for (const [name, mkF] of [['状态臂', stateArm], ['时间窗臂', windowArm]]) {
         for (const [v, expectBlocked] of [[null, true], [100, true], [30, true], [20.001, true], [20, false], [19.9, false], [0, false]]) {
-            check(`E2 ${name} × 剩余比 ${v} → ${expectBlocked ? '拦' : '放行'}`, () => {
-                const r = smartRow(CFG_ON, mkF({ smartBigPosRemainPct: v }));
+            check(`E2 [${cfgName}] ${name} × 剩余比 ${v} → ${expectBlocked ? '拦' : '放行'}`, () => {
+                const r = smartRow(cfg, mkF({ smartBigPosRemainPct: v }));
                 assert.strictEqual(r.pass, !expectBlocked, `pass=${r.pass}`);
                 assert.strictEqual(r.row.hit, expectBlocked);
                 if (!expectBlocked) { assert.strictEqual(r.row.exempt, 'smart_unwound'); assert.ok(r.row.value.includes('已基本卖出→放行')); assert.ok(r.row.line.includes('大持仓剩余 ≤20% 时放行（T318）')); }
@@ -243,34 +251,46 @@ console.log('E. 门层真值表（smartHold.unwoundReleasePct）');
             });
         }
     }
-    check('E3 null=缺证据不释放：从未有过大持仓（两键 null / 0）→ 照拦', () => { const r = smartRow(CFG_ON, stateArm({ smartBigPosRemainPct: null, smartBigPosWallets: 0 })); assert.strictEqual(r.row.blocked, true); });
-    check('E4 非数守卫：剩余比为 NaN / 字符串 / undefined → 不释放', () => { for (const v of [NaN, '15', undefined]) { const r = smartRow(CFG_ON, stateArm({ smartBigPosRemainPct: v })); assert.strictEqual(r.row.blocked, true, String(v)); } });
+    check('E2b 显式关（0）：剩余比 0 / 19.9 / null 的状态臂帧一律拦，值列 / 线列无放行与 T318 字样', () => {
+        for (const v of [0, 19.9, null]) { const r = smartRow(CFG_OFF, stateArm({ smartBigPosRemainPct: v })); assert.strictEqual(r.row.blocked, true, String(v)); assert.ok(!r.row.value.includes('大持仓') && !r.row.line.includes('T318')); }
+    });
+    check('E3 null=缺证据不释放：从未有过大持仓（两键 null / 0）→ 照拦', () => { for (const cfg of [CFG_DEF, CFG_ON]) { const r = smartRow(cfg, stateArm({ smartBigPosRemainPct: null, smartBigPosWallets: 0 })); assert.strictEqual(r.row.blocked, true); } });
+    check('E4 非数守卫：剩余比为 NaN / 字符串 / undefined → 不释放', () => { for (const cfg of [CFG_DEF, CFG_ON]) for (const v of [NaN, '15', undefined]) { const r = smartRow(cfg, stateArm({ smartBigPosRemainPct: v })); assert.strictEqual(r.row.blocked, true, String(v)); } });
     check('E5 线=100 边界：任何有过大持仓的帧（剩余比 ≤100）都释放；null 仍不释放', () => {
         assert.strictEqual(smartRow(CFG_100, stateArm({ smartBigPosRemainPct: 100 })).pass, true);
         assert.strictEqual(smartRow(CFG_100, stateArm({ smartBigPosRemainPct: 0 })).pass, true);
         assert.strictEqual(smartRow(CFG_100, stateArm({ smartBigPosRemainPct: null })).pass, false);
     });
     check('E6 ★famous_hold 不受 smart 剩余比影响：famous 状态臂在场 ∧ smart 剩余比 0 → 仍被 famous_hold 拦（rule=famous_hold）', () => {
-        const r = smartRow(CFG_ON, stateArm({ smartBigPosRemainPct: 0, sinceLastFamousBigBuySec: 20, sinceLastFamousAnyBuySec: 20, famousCopyWalletCircPct: 3 }));
+        const r = smartRow(CFG_DEF, stateArm({ smartBigPosRemainPct: 0, sinceLastFamousBigBuySec: 20, sinceLastFamousAnyBuySec: 20, famousCopyWalletCircPct: 3 }));
         assert.strictEqual(r.pass, false); assert.strictEqual(r.rule, 'famous_hold'); assert.strictEqual(r.rows.find((x) => x.id === 'smart_hold').blocked, false);
     });
-    check('E7 ★只改 smart_hold 一行：同一帧（smart 剩余比 0）开启 vs 缺省，其余 7 行（hit/activated/blocked/exempt/value/line）逐位相同；不变式 pass === !rows.some(blocked)', () => {
+    check('E7 ★只改 smart_hold 一行：同一帧（smart 剩余比 0）缺省（开）vs 显式关，其余 7 行（hit/activated/blocked/exempt/value/line）逐位相同；不变式 pass === !rows.some(blocked)', () => {
         const f = stateArm({ smartBigPosRemainPct: 0 });
-        const a = smartRow(CFG_DEF, f), b = smartRow(CFG_ON, f);
+        const a = smartRow(CFG_OFF, f), b = smartRow(CFG_DEF, f);
         assert.strictEqual(a.rows.length, 8);
         for (const ra of a.rows) { const rb = b.rows.find((x) => x.id === ra.id); if (ra.id === 'smart_hold') continue; for (const k of ['hit', 'activated', 'blocked', 'exempt', 'value', 'line']) assert.ok(Object.is(ra[k], rb[k]), `${ra.id}.${k}`); }
         for (const r of [a, b]) assert.strictEqual(r.pass, !r.rows.some((x) => x.blocked));
         assert.strictEqual(b.rows.filter((x) => x.blocked).length, 0);
     });
-    check('E8 ★缺省留痕逐字不变：缺省配置下 smart_hold 行的值列 / 线列不含「大持仓」「T318」字样', () => {
-        const r = smartRow(CFG_DEF, stateArm({ smartBigPosRemainPct: 12.3 }));
+    check('E8 ★显式关的留痕逐字不变：unwoundReleasePct=0 时 smart_hold 行的值列 / 线列与 T318 之前逐字相同（不含「大持仓」「T318」）', () => {
+        const r = smartRow(CFG_OFF, stateArm({ smartBigPosRemainPct: 12.3 }));
         assert.ok(!r.row.value.includes('大持仓') && !r.row.line.includes('T318'), r.row.value + ' | ' + r.row.line);
         assert.strictEqual(r.row.value, '大买距今=500s · 60s卖出=0B · 持仓占比=2% · 任意买距今=30s');
+        assert.strictEqual(r.row.line, '180s 内大买 ∧ 60s 卖出 <0.4；或仍持仓 ∧ 180s 内任意新入场');
     });
-    check('E9 开启且未释放时值列带「大持仓剩余=x%」但无放行标记', () => { const r = smartRow(CFG_ON, stateArm({ smartBigPosRemainPct: 55 })); assert.ok(r.row.value.endsWith(' · 大持仓剩余=55%') && !r.row.value.includes('放行')); });
+    check('E8b 缺省留痕：值列尾带「· 大持仓剩余=x%」、线列尾带「；大持仓剩余 ≤20% 时放行（T318）」（信号页核对锚）', () => {
+        const r = smartRow(CFG_DEF, stateArm({ smartBigPosRemainPct: 55 }));
+        assert.ok(r.row.value.endsWith(' · 大持仓剩余=55%'), r.row.value);
+        assert.ok(r.row.line.endsWith('；大持仓剩余 ≤20% 时放行（T318）'), r.row.line);
+        const q = smartRow(CFG_DEF, stateArm({ smartBigPosRemainPct: 12.3 }));
+        assert.ok(q.row.value.endsWith(' · 大持仓剩余=12.3%（已基本卖出→放行）'), q.row.value);
+        assert.strictEqual(q.row.exempt, 'smart_unwound');
+    });
+    check('E9 开启且未释放时值列带「大持仓剩余=x%」但无放行标记', () => { const r = smartRow(CFG_DEF, stateArm({ smartBigPosRemainPct: 55 })); assert.ok(r.row.value.endsWith(' · 大持仓剩余=55%') && !r.row.value.includes('放行')); });
     check('E10 smartHold.enabled=false：门不激活（config_off），开启线也不拦', () => { const cfg = norm({ enabled: true, smartHold: { enabled: false, unwoundReleasePct: 20 } }); const r = smartRow(cfg, stateArm({ smartBigPosRemainPct: 100 })); assert.strictEqual(r.pass, true); assert.deepStrictEqual(r.row.offBy, ['config_off']); });
     check('E11 类型 policy skip：smartHold 不激活（policy_skip），与 T318 无关', () => { const r = smartRow(CFG_ON, stateArm({ smartBigPosRemainPct: 100 }), LEG, { smartHold: 'skip' }); assert.strictEqual(r.pass, true); assert.deepStrictEqual(r.row.offBy, ['policy_skip']); });
-    check('E12 ★缺省零行为变化：随机 20000 帧（剩余比随机取值 null/0~100）× 缺省配置，smart_hold 的 hit ≡ T318 之前的判据式（测试侧重算）', () => {
+    check('E12 ★显式关的零行为变化：随机 20000 帧（剩余比随机取值 null/0~100）× unwoundReleasePct=0，smart_hold 的 hit ≡ T318 之前的判据式（测试侧重算）；缺省 ≡ 旧判据式 ∧ 非（有限数 ∧ ≤20）', () => {
         const rnd = rng(20261214); let bad = 0;
         for (let i = 0; i < 20000; i++) {
             const f = base({ sinceLastSmartBigBuySec: rnd() < 0.3 ? null : rnd() * 400, sinceLastSmartAnyBuySec: rnd() < 0.3 ? null : rnd() * 400, recentSmartSellBnb: rnd() * 0.8, smartCopyWalletCircPct: rnd() < 0.2 ? 0 : rnd() * 5,
@@ -281,18 +301,19 @@ console.log('E. 门层真值表（smartHold.unwoundReleasePct）');
             const fresh = (v, m) => isNumL(v) && v <= m;
             const stateHit = sh.releaseNoBuySec > 0 && isNumL(f.smartCopyWalletCircPct) && f.smartCopyWalletCircPct > 0 && fresh(f.sinceLastSmartAnyBuySec, sh.releaseNoBuySec);
             const evidence = ( !(typeof f.recentSmartSellBnb === 'number' && Number.isFinite(f.recentSmartSellBnb) && f.recentSmartSellBnb >= sh.sellReleaseBnb) || stateHit) && (fresh(f.sinceLastSmartBigBuySec, sh.maxSinceBuySec) || stateHit);
-            const hit = evidence && !leg.conditionText.includes('fallLegSec');
-            const r = smartRow(CFG_DEF, f, leg);
-            if (r.row.hit !== hit) { bad++; if (bad <= 3) console.log(`    ✗ frame ${i}`); }
-            if (r.pass !== !r.rows.some((x) => x.blocked)) bad++;
+            const oldHit = evidence && !leg.conditionText.includes('fallLegSec');
+            const r0 = smartRow(CFG_OFF, f, leg), r1 = smartRow(CFG_DEF, f, leg);
+            const hitDef = oldHit && !(isNumL(f.smartBigPosRemainPct) && f.smartBigPosRemainPct <= 20);
+            if (r0.row.hit !== oldHit || r1.row.hit !== hitDef) { bad++; if (bad <= 3) console.log(`    ✗ frame ${i}`); }
+            for (const r of [r0, r1]) if (r.pass !== !r.rows.some((x) => x.blocked)) bad++;
         }
         assert.strictEqual(bad, 0);
     });
-    check('E13 引擎入口 judgeSellGateLayer（缺省注册表·高市值档）：缺省拦 → 开启放行，放行行 exempt=smart_unwound、hit=false、pass=true', () => {
+    check('E13 引擎入口 judgeSellGateLayer（缺省注册表·高市值档）：显式关拦 → 缺省放行，放行行 exempt=smart_unwound、hit=false、pass=true', () => {
         const f = stateArm({ smartBigPosRemainPct: 0 });
-        const d = SGL.judgeSellGateLayer(CFG_DEF, f, LEG, null, null);
+        const d = SGL.judgeSellGateLayer(CFG_OFF, f, LEG, null, null);
         assert.strictEqual(d.blocked, true); assert.strictEqual(d.rule, 'smart_hold'); assert.strictEqual(d.pointType.type, 'high_cap');   // 市值 20 BNB=高市值档（famous+聪明钱+机器在场门全拦）
-        const o = SGL.judgeSellGateLayer(CFG_ON, f, LEG, null, null);
+        const o = SGL.judgeSellGateLayer(CFG_DEF, f, LEG, null, null);
         assert.strictEqual(o.blocked, false); assert.strictEqual(o.rule, null);
         const row = o.gateLayer.rows.find((r) => r.id === 'smart_hold');
         assert.strictEqual(row.exempt, 'smart_unwound'); assert.strictEqual(row.hit, false); assert.strictEqual(row.activated, true);
@@ -302,8 +323,9 @@ console.log('E. 门层真值表（smartHold.unwoundReleasePct）');
 
 console.log('F. 配置归一化');
 {
-    check('F1 缺省：整段省略 / 空对象 → unwoundReleasePct=0（关）', () => { assert.strictEqual(norm({ enabled: true }).smartHold.unwoundReleasePct, 0); assert.strictEqual(norm({ enabled: true, smartHold: {} }).smartHold.unwoundReleasePct, 0); });
-    check('F2 显式 20 → 20；既有三键缺省不变', () => { const s = norm({ enabled: true, smartHold: { unwoundReleasePct: 20 } }).smartHold; assert.strictEqual(s.unwoundReleasePct, 20); assert.deepStrictEqual([s.maxSinceBuySec, s.sellReleaseBnb, s.releaseNoBuySec, s.enabled], [180, 0.4, 180, true]); });
+    check('F1 ★缺省开：整段省略 / 空对象 → unwoundReleasePct=20（2026-12-15 用户裁定设为缺省开）', () => { assert.strictEqual(norm({ enabled: true }).smartHold.unwoundReleasePct, 20); assert.strictEqual(norm({ enabled: true, smartHold: {} }).smartHold.unwoundReleasePct, 20); assert.strictEqual(norm({ enabled: true }).smartHold.enabled, true); });
+    check('F1b 显式 0 → 0（关，= T318 之前的行为）', () => { assert.strictEqual(norm({ enabled: true, smartHold: { unwoundReleasePct: 0 } }).smartHold.unwoundReleasePct, 0); });
+    check('F2 显式 20 / 50 原样保留；既有三键缺省不变', () => { for (const v of [20, 50]) { const s = norm({ enabled: true, smartHold: { unwoundReleasePct: v } }).smartHold; assert.strictEqual(s.unwoundReleasePct, v); assert.deepStrictEqual([s.maxSinceBuySec, s.sellReleaseBnb, s.releaseNoBuySec, s.enabled], [180, 0.4, 180, true]); } });
     check('F3 非法值拒启：>100 / 负 / 字符串 / null / NaN', () => { for (const v of [100.01, -1, '20', null, NaN]) { const r = Legacy.normalizeFactorSellFilterConfig({ enabled: true, smartHold: { unwoundReleasePct: v } }); assert.ok(r.error, String(v)); } });
     check('F4 enabled:false 整体省略段 / factorSellFilter.enabled:false → 机制关', () => { assert.strictEqual(Legacy.normalizeFactorSellFilterConfig({ enabled: false }).normalized, null); });
 }
@@ -344,14 +366,14 @@ console.log('G. ★案源帧回归（PT163 五基线 · 仅被 smart_hold 独拦
         }
         _blk = 1000 + Math.max(...evs.map((e) => e.dt));
         const f = fa.buildFactorMap(TOK, T);
-        check(`G ${c.name}：引擎键 = 静态参考（剩余比 ${c.ref}% / 大持仓钱包 ${c.refN}）；缺省拦 → 开启放行`, () => {
+        check(`G ${c.name}：引擎键 = 静态参考（剩余比 ${c.ref}% / 大持仓钱包 ${c.refN}）；显式关拦 → 缺省放行`, () => {
             assert.ok(near(f.smartBigPosRemainPct, c.ref, 0.06), `remain ${f.smartBigPosRemainPct} ≠ ${c.ref}`);
             assert.strictEqual(f.smartBigPosWallets, c.refN);
             const leg = { conditionText: 'profitPercent >= 100 AND fallLegDepthPctAfterEntry >= 5' };
-            const d = SGL.judgeSellGateLayer(CFG_DEF, f, leg, null, null);
-            assert.strictEqual(d.rule, 'smart_hold', `缺省 rule=${d.rule}（浮盈 ${f.profitPercent}）`);
-            const o = SGL.judgeSellGateLayer(CFG_ON, f, leg, null, null);
-            assert.strictEqual(o.blocked, false, '开启后应放行');
+            const d = SGL.judgeSellGateLayer(CFG_OFF, f, leg, null, null);
+            assert.strictEqual(d.rule, 'smart_hold', `显式关 rule=${d.rule}（浮盈 ${f.profitPercent}）`);
+            const o = SGL.judgeSellGateLayer(CFG_DEF, f, leg, null, null);
+            assert.strictEqual(o.blocked, false, '缺省（开）应放行');
             assert.strictEqual(o.gateLayer.rows.find((r) => r.id === 'smart_hold').exempt, 'smart_unwound');
         });
     }
@@ -375,11 +397,22 @@ console.log('H. 接线源码锁');
     check('H7 旧判定函数 judgeFactorSellFilter 不读新键（对拍基线判据一字不改）', () => { const l = SRC('src/trading-engine/core/factor-sell-filter.js'); const i = l.indexOf('function judgeFactorSellFilter(config, factors, leg)'); assert.ok(i > 0 && !l.slice(i).includes('unwoundReleasePct') && !l.slice(i).includes('smartBigPosRemainPct')); });
     // 启动日志：裸对象调用基类方法（两引擎同款入口 _initFactorSellFilter）
     const run = (raw) => { const logs = []; const self = { _experimentId: 'exp', _sellPointTypePolicyById: null, logger: { info: (_e, _t, m) => logs.push(m), warn() {}, error() {} } }; AbstractTradingEngine.prototype._initFactorSellFilter.call(self, raw); return { logs: logs.join('\n'), cfg: self._factorSellFilterCfg }; };
-    check('H8 启动日志：缺省不含 T318 文案；开启时含「大持仓剩余 ≤20% 时放行（T318）」（部署核对锚）', () => {
-        assert.ok(!run({ enabled: true }).logs.includes('T318'));
+    check('H8 启动日志：缺省含「大持仓剩余 ≤20% 时放行（T318）」且归一化值 = 20（部署核对锚）；显式 0 不含；显式 20 同缺省', () => {
+        const def = run({ enabled: true });
+        assert.ok(def.logs.includes('大持仓剩余 ≤20% 时放行（T318）'), def.logs.slice(0, 400));
+        assert.strictEqual(def.cfg.smartHold.unwoundReleasePct, 20);
+        const off = run({ enabled: true, smartHold: { unwoundReleasePct: 0 } });
+        assert.ok(!off.logs.includes('T318'));
+        assert.strictEqual(off.cfg.smartHold.unwoundReleasePct, 0);
         const on = run({ enabled: true, smartHold: { unwoundReleasePct: 20 } });
         assert.ok(on.logs.includes('大持仓剩余 ≤20% 时放行（T318）'), on.logs.slice(0, 400));
         assert.strictEqual(on.cfg.smartHold.unwoundReleasePct, 20);
+    });
+    check('H8b ★源码锁：SMART_HOLD_DEFAULTS.unwoundReleasePct 缺省 = 20（2026-12-15 用户裁定设为缺省开——改回 0 是行为变更，须另行裁定）', () => {
+        const l = SRC('src/trading-engine/core/factor-sell-filter.js');
+        const i = l.indexOf('const SMART_HOLD_DEFAULTS = Object.freeze({'), j = l.indexOf('});', i);
+        const blk = l.slice(i, j);
+        assert.ok(i > 0 && j > i && /^\s*unwoundReleasePct:\s*20,/m.test(blk), blk);
     });
     check('H9 非法配置经引擎入口 throw 拒启', () => assert.throws(() => run({ enabled: true, smartHold: { unwoundReleasePct: 150 } }), /factorSellFilter 配置非法/));
 }

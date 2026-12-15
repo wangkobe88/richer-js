@@ -48,7 +48,7 @@
  *   null=从未有聪明钱大买/名单未加载（data 文件不在实验机）→ 不命中 fail-open
  *   （不锁死卖出）。双臂同中 famous 优先留痕（rule='famous_hold'，info 带两臂
  *   判据；释放线/窗独立可调）。smartHold.enabled=false 一键回滚 T157 单臂形态。
- *   T318 smartHold.unwoundReleasePct（缺省 0=关）：大持仓基本卖完放行——本票曾有大持仓 smart 钱包
+ *   T318 smartHold.unwoundReleasePct（缺省 20=开；显式 0=关）：大持仓基本卖完放行——本票曾有大持仓 smart 钱包
  *   ∧ 此刻合计净持仓 ≤ 峰值的此百分比 → smartHold 不拦（判据在 core/sell-gate-layer.js；
  *   原料 FA smartBigPosRemainPct）。本文件 judgeFactorSellFilter 是对拍基线、判据一字不改——
  *   T318 只经归一化放行该键，决策核不读旧判定函数。
@@ -165,10 +165,12 @@ const SMART_HOLD_DEFAULTS = Object.freeze({
     maxSinceBuySec: 180,   // 聪明钱大买新鲜窗（秒）
     sellReleaseBnb: 0.4,   // 聪明钱卖出释放线（BNB，60s 窗——FA smartSellWinMs）
     releaseNoBuySec: 180,  // T228 状态臂释放窗（秒）：距最近任意 smart 买入超此值=无新入场 → 释放
-    // T318（2026-12-14）「大持仓基本卖完就放行」：0=关（缺省）；>0 = 本票曾有「大持仓」smart 钱包
-    // （持仓成本峰值 ≥ factorParams.smartUnwindBigPosBnb）且它们此刻合计净持仓 ≤ 峰值的此百分比
-    // （FA smartBigPosRemainPct）→ smartHold 不拦。单位 %，(0,100]
-    unwoundReleasePct: 0,
+    // T318（2026-12-14）「大持仓基本卖完就放行」：>0 = 本票曾有「大持仓」smart 钱包（持仓成本峰值 ≥
+    // factorParams.smartUnwindBigPosBnb）且它们此刻合计净持仓 ≤ 峰值的此百分比（FA smartBigPosRemainPct）
+    // → smartHold 不拦。单位 %，(0,100]。**缺省 20 = 开**（2026-12-15 用户裁定「T318 是否设为缺省开，可以」；
+    // 五窗引擎 A/B：四市场窗 +0.2362 B / ROI +0.33pt，去重后 7 票变化 5 好 2 差，样本外 w4 −0.0128 B）；
+    // 显式写 0 = 关（回到 T318 之前的行为）
+    unwoundReleasePct: 20,
 });
 
 /** machineHold 默认阈值（T228k 2026-11-24 流轴探针立法：机器钱包在回调中净吸筹

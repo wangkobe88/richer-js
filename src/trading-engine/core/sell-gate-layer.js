@@ -100,8 +100,8 @@
  *     famous / 聪明钱 / 机器三个在场门不拦该卖信号（低位回涨门照常；腿只卖 1 卡，其余仓位仍受全部在场门保护）。
  *
  * smart_hold「大持仓基本卖完就放行」（T318，2026-12-14 用户假设「如果 famous 已经把大持仓基本都卖出了，恐怕还是
- * 跟着卖更好」→「针对 smart_hold 的 R ≤ 0.2 释放跑引擎 A/B」；**缺省关**——实验级
- * fourmemeWs.factorSellFilter.smartHold.unwoundReleasePct 缺省 0=关，显式 >0 才启用）：
+ * 跟着卖更好」→「针对 smart_hold 的 R ≤ 0.2 释放跑引擎 A/B」→ 2026-12-15 用户裁定「T318 是否设为缺省开，可以」；
+ * **缺省开**——实验级 fourmemeWs.factorSellFilter.smartHold.unwoundReleasePct 缺省 20，显式写 0 才关）：
  *   - 现行状态臂只要「有 smart 仍持仓（净持仓 >0）∧ 180s 内任意买入」就拦——卖到只剩一点也算在场。
  *     T318 加一条释放：本票曾有「大持仓」smart 钱包（持仓成本峰值 ≥ factorParams.smartUnwindBigPosBnb，
  *     缺省 0.1B）且它们此刻合计净持仓 ≤ 峰值的 unwoundReleasePct%（FA smartBigPosRemainPct；null=从未有过
@@ -110,6 +110,9 @@
  *   - 静态依据（PT163 五基线、去重、触发句 as-of）：仅 smart_hold 独拦 ∧ R≤0.2 = 6 条 6 票，4/6 当时卖更好，
  *     ΣΔ +0.43 B（w2 +0.14 / w3 +0.34 / w4 −0.05）；R 0.2~0.5 的 13 条 −2.00 B → 线卡在 0.2。
  *     静态只定方向，落地与否看引擎 A/B。
+ *   - 引擎 A/B（代码 1070f21f，PT167 / 主包 v126，两臂只差这一个键）：w1 Δ0 / w2 +0.1660 B / w3 +0.0829 B /
+ *     w4（样本外）−0.0128 B / 金狗 190 +0.1380 B〔两张票与 w2 重叠〕；四市场窗 304 票 +13.0951 → +13.3313 B
+ *     （+0.2362 B / ROI 18.39% → 18.72%），胜率五窗不变，去重后 7 票变化（5 好 +0.2681 B / 2 差 −0.0320 B）。
  *
  * 实验级 policy 覆盖（T265 续二）：classifySellPointType(opts.policyById) 把实验 config.sellPointTypes.policy
  * 逐类型并入注册表 policy——门层各判据一律读**分类产物里的有效 policy**（本模块零处直接读注册表常量做判定）。
@@ -350,8 +353,8 @@ function evaluateSellGateArms(cfg, factors, leg, policy = null) {
     const smartEvidenceRaw = !!sh
         && (!_released(smartRecentSell, sh.sellReleaseBnb) || smartStateHit)
         && (_freshWithin(smartSinceLast, sh.maxSinceBuySec) || smartStateHit);
-    // T318 大持仓基本卖完放行（缺省关：unwoundReleasePct 缺省 0）：本票曾有大持仓 smart 钱包 ∧ 它们此刻
-    // 合计净持仓 ≤ 峰值的 unwoundReleasePct%（恰线=已卖完，≤）→ 本门不拦。smartBigPosRemainPct=null
+    // T318 大持仓基本卖完放行（缺省开：unwoundReleasePct 缺省 20；显式 0=关）：本票曾有大持仓 smart 钱包 ∧
+    // 它们此刻合计净持仓 ≤ 峰值的 unwoundReleasePct%（恰线=已卖完，≤）→ 本门不拦。smartBigPosRemainPct=null
     // （从未有过大持仓）=缺证据不释放。关着时 smartEvidence ≡ smartEvidenceRaw（逐位不变）
     const smartUnwoundOn = !!sh && isNum(sh.unwoundReleasePct) && sh.unwoundReleasePct > 0;
     const smartUnwound = smartUnwoundOn && isNum(smartRemain) && smartRemain <= sh.unwoundReleasePct;
@@ -589,7 +592,7 @@ function rowValue(id, cfg, arms) {
         return `浮盈=${fmt(e.pp)}% · 现价较发行价=${fmt(e.curVs)}% · 大买距今=${fmt(e.sinceLast)}s · 60s卖出=${fmt(e.recentSell)}B · 持仓占比=${fmt(e.famousCirc)}% · 任意买距今=${fmt(e.sinceAnyBuy)}s`;
     }
     if (id === 'smart_hold') {
-        // T318：臂开着（unwoundReleasePct>0）才多出「大持仓剩余」一段——缺省留痕逐字不变
+        // T318：臂开着（unwoundReleasePct>0，缺省即是）才多出「大持仓剩余」一段；显式关（0）时留痕与 T318 之前逐字相同
         return `大买距今=${fmt(e.smartSinceLast)}s · 60s卖出=${fmt(e.smartRecentSell)}B · 持仓占比=${fmt(e.smartCirc)}% · 任意买距今=${fmt(e.smartAnyBuy)}s`
             + (cfg && cfg.smartHold && isNum(cfg.smartHold.unwoundReleasePct) && cfg.smartHold.unwoundReleasePct > 0
                 ? ` · 大持仓剩余=${fmt(e.smartRemain)}%${arms && arms.smart && arms.smart.unwound ? '（已基本卖出→放行）' : ''}`
