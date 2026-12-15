@@ -2638,8 +2638,13 @@ class BacktestEngine extends AbstractTradingEngine {
       }
       // T319 续二 续：前提腿让位——它的确认腿已对这一票发过信号（被门拒也算）就不再早买；放在 T110 之前 =
       // 让位不发射、不占冷却、不耗触发（与另一引擎同构挂点）
-      if (!opts.resume && this._premiseEnabled && this._premiseLegYields(strategy.id, tokenAddress) !== null) {
-        return { success: false, reason: '前提腿让位: 确认腿已对该票发过信号' };
+      if (!opts.resume && this._premiseEnabled) {
+        const _premiseYieldTo = this._premiseLegYields(strategy.id, tokenAddress);
+        if (_premiseYieldTo !== null) {
+          this.logger.info(this._experimentId, 'EntryPremise',
+            `${token.symbol || tokenAddress.slice(0, 10)} 前提腿让位 | 确认腿 ${_premiseYieldTo} 已对该票发过信号（被门拒也算）`);
+          return { success: false, reason: `前提腿让位: 确认腿 ${_premiseYieldTo} 已对该票发过信号` };
+        }
       }
 
       this.logger.info(this._experimentId, 'BuyEval',

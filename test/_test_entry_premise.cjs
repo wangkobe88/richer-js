@@ -810,9 +810,10 @@ console.log('J. 早买腿不得妨碍确认腿（T319 续二 续：首轮对拍�
   });
   check('J9 ★两引擎接线（源码锁）：让位在 T110 之前；不占冷却在 admit 放行之后、受 _premiseEnabled 门；硬出口成功后撤回回合', () => {
     for (const [src, now] of [[BT, 'nowTs'], [FM, 'Date.now()']]) {
-      const y = "if (!opts.resume && this._premiseEnabled && this._premiseLegYields(strategy.id, tokenAddress) !== null) {";
+      const y = "if (!opts.resume && this._premiseEnabled) {\n        const _premiseYieldTo = this._premiseLegYields(strategy.id, tokenAddress);";
       assert.strictEqual(count(src, y), 1);
-      assert.strictEqual(count(src, "return { success: false, reason: '前提腿让位: 确认腿已对该票发过信号' };"), 1);
+      assert.strictEqual(count(src, "return { success: false, reason: `前提腿让位: 确认腿 ${_premiseYieldTo} 已对该票发过信号` };"), 1, '让位须打留痕并返回');
+      assert.ok(src.includes('前提腿让位 | 确认腿 ${_premiseYieldTo} 已对该票发过信号（被门拒也算）'), '让位留痕日志');
       const iYield = src.indexOf(y);
       const iNoTrig = src.indexOf("return { success: false, reason: '无触发买入策略' };");
       const iThrottle = src.indexOf('const _throttleAdmit = this._buySignalThrottle.admit(');
