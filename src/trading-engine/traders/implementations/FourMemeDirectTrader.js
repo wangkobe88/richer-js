@@ -703,6 +703,10 @@ class FourMemeDirectTrader extends BaseTrader {
                 const actualAmountOut = tokenBalanceAfter - tokenBalanceBefore;
                 this.log(`   实得: ${ethers.formatUnits(actualAmountOut, 18)} tokens`);
 
+                // 买入成功后后台预授权（MaxUint256 一次授权）——把首次卖出的 approve 移出
+                // 卖出路径（2026-12-15 312fab43：首卖前同步 approve 等回执中位 8.4s）
+                this._startPreApprove(tokenAddress, platformAddress, { maxGasPrice: options.maxGasPrice });
+
                 return {
                     success: true,
                     transactionHash: receipt.hash,
@@ -764,7 +768,7 @@ class FourMemeDirectTrader extends BaseTrader {
             this.log(`卖出数量: ${ethers.formatUnits(amountOutWei, 18)} tokens (假设18位小数)`);
 
             // 首先需要授权 TokenManager2 使用我们的代币（B2：runner=NonceManager signer）
-            const tokenContract = new ethers.Contract(tokenAddress, [
+            const tokenContract = this._erc20Contract(tokenAddress, [
                 'function balanceOf(address) view returns (uint256)',
                 'function transfer(address to, uint256 amount) returns (bool)',
                 'function approve(address spender, uint256 amount) returns (bool)',
@@ -804,14 +808,21 @@ class FourMemeDirectTrader extends BaseTrader {
                 throw new Error('卖出数量钳制/舍入后为 0（链上无余额）');
             }
 
+            // 买入后预授权在途则先等它落链（join 不重发；内部已 catch 不抛）——
+            // 正常持仓期间预授权已完成（Map 已清、allowance 已 Max）零等待
+            const approveKey = `${tokenAddress.toLowerCase()}|${platformAddress.toLowerCase()}`;
+            const inflightApprove = this._approveInFlight.get(approveKey);
+            if (inflightApprove) await inflightApprove;
+
             const currentAllowance = await tokenContract.allowance(this.wallet.address, platformAddress);
 
             // 大额一次授权（2026-10-15 GROK 案：旧精确额度=卖出即耗光，每笔卖出重发 approve+等
-            // 回执 3.5-8s；flap/four.meme 同口径改 MaxUint256，首卖一笔授权此后恒充足）
+            // 回执 3.5-8s；flap/four.meme 同口径改 MaxUint256，首卖一笔授权此后恒充足；
+            // 2026-12-15 312fab43 案：回执等待走 _awaitApproveReceipt 快轮询，不再等 ethers 4s 轮询）
             if (currentAllowance < amountOutWei) {
                 this.log('授权 TokenManager2 使用代币（MaxUint256 一次授权）...');
                 const approveTx = await this._nonceGuard(() => tokenContract.approve(platformAddress, ethers.MaxUint256));
-                await this._awaitReceipt(approveTx, 'approve');
+                await this._awaitApproveReceipt(approveTx, 'approve');
                 this.log('✅ 授权完成');
             } else {
                 this.log('✅ 授权额度充足，无需重新授权');

@@ -207,7 +207,7 @@ async function main() {
         ok(src.includes('tokenBalanceAfter - tokenBalanceBefore'), '买实收=balanceOf 差（源码口径）');
         ok(src.includes('bnbAfter - bnbBefore + gasCost'), '卖实收=BNB 余额差+gas 补偿（源码口径）');
         // 4e. bnbBefore 快照点在 approve 完成后（approve gas 不混入卖出实收）
-        const approveIdx = src.indexOf("_awaitReceipt(approveTx, 'approve')");
+        const approveIdx = src.indexOf("_awaitApproveReceipt(approveTx, 'approve')");
         const bnbBeforeIdx = src.indexOf('const bnbBefore = await this.provider.getBalance');
         ok(approveIdx > 0 && bnbBeforeIdx > approveIdx, 'bnbBefore 快照在 approve 之后（approve gas 不混入实收）');
     }

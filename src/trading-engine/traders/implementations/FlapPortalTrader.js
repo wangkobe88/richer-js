@@ -277,6 +277,10 @@ class FlapPortalTrader extends BaseTrader {
             const actualAmountOut = balanceAfter - balanceBefore;
             this.log(`✅ 购买成功 | 区块 ${receipt.blockNumber} 实得 ${ethers.formatUnits(actualAmountOut, 18)}`);
 
+            // 买入成功后后台预授权（MaxUint256 一次授权）——把首次卖出的 approve 移出
+            // 卖出路径（2026-12-15 312fab43：首卖前同步 approve 等回执中位 8.4s）
+            this._startPreApprove(tokenAddress, this.flapConfig.portalAddress, { maxGasPrice: options.maxGasPrice });
+
             return {
                 success: true,
                 transactionHash: receipt.hash,
@@ -313,7 +317,7 @@ class FlapPortalTrader extends BaseTrader {
             await this._assertDecimals18(tokenAddress);
 
             // B2：runner=NonceManager signer（approve 走签名发单）
-            const tokenContract = new ethers.Contract(tokenAddress, this.erc20Abi, this.signer);
+            const tokenContract = this._erc20Contract(tokenAddress, this.erc20Abi, this.signer);
 
             // 余额钳制（rich-js 防线：三层权威钳制中的余额层；税币可卖量=余额）
             const tokenBalance = await tokenContract.balanceOf(this.wallet.address);
@@ -325,13 +329,20 @@ class FlapPortalTrader extends BaseTrader {
                 throw new Error('卖出数量钳制后为 0（链上无余额）');
             }
 
+            // 买入后预授权在途则先等它落链（join 不重发；内部已 catch 不抛）——
+            // 正常持仓期间预授权已完成（Map 已清、allowance 已 Max）零等待
+            const approveKey = `${tokenAddress.toLowerCase()}|${this.flapConfig.portalAddress.toLowerCase()}`;
+            const inflightApprove = this._approveInFlight.get(approveKey);
+            if (inflightApprove) await inflightApprove;
+
             // approve（大额一次授权，与 four.meme 同口径；2026-10-15 GROK 案：旧精确额度=卖出即耗光，
-            // 每笔卖出重发 approve+等回执 3.5-8s，改 MaxUint256 首卖一笔此后恒充足）
+            // 每笔卖出重发 approve+等回执 3.5-8s，改 MaxUint256 首卖一笔此后恒充足；
+            // 2026-12-15 312fab43 案：回执等待走 _awaitApproveReceipt 快轮询，不再等 ethers 4s 轮询）
             const currentAllowance = await tokenContract.allowance(this.wallet.address, this.flapConfig.portalAddress);
             if (currentAllowance < amountOutWei) {
                 this.log('授权 Portal 使用代币（MaxUint256 一次授权）...');
                 const approveTx = await this._nonceGuard(() => tokenContract.approve(this.flapConfig.portalAddress, ethers.MaxUint256));
-                await this._awaitReceipt(approveTx, 'approve');
+                await this._awaitApproveReceipt(approveTx, 'approve');
                 this.log('✅ 授权完成');
             }
 

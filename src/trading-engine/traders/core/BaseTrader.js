@@ -18,6 +18,12 @@ const BSC_RECOVERY_RPC_URLS = [
     'https://bsc-dataseed2.defibit.io/',
 ];
 
+// 预授权/approve 用的最小 ERC20 ABI（与各 trader 的 erc20Abi 子集同接口）
+const MIN_ERC20_ABI = [
+    'function allowance(address owner, address spender) view returns (uint256)',
+    'function approve(address spender, uint256 amount) returns (bool)',
+];
+
 class BaseTrader extends ITrader {
     constructor(config) {
         super(config);
@@ -51,6 +57,10 @@ class BaseTrader extends ITrader {
 
         // per-token decimals 缓存（B5：_assertDecimals18 首笔交易查一次）
         this._tokenDecimalsCache = new Map();
+
+        // 买入后异步预授权 in-flight 表（key = `${token}|${spender}` 小写）——
+        // 卖出路径 join 在途预授权，避免重复发 approve（见 _startPreApprove）
+        this._approveInFlight = new Map();
 
         this.initProvider();
     }
@@ -363,6 +373,85 @@ class BaseTrader extends ITrader {
             this.log(`❌ ${label} 重读仍无效（after=${after.toString()}），原始值保留交引擎估算兜底`, 'error');
         }
         return after;
+    }
+
+    /**
+     * 买入成功后异步预授权（MaxUint256 一次授权）——把 approve 移出卖出路径。
+     * 2026-12-15 312fab43 分析（52 次授权中位 8.4s）：每票首次卖出前在卖出路径同步
+     * approve + 等回执（ethers 4s 轮询；approve tx 不出 trade tick 走不了 WSS 快回执）
+     * → 卖信号→成交中位 9.5s、成交价/信号价中位 0.9695、尾部 −17~−31%。买入成交后
+     * 立即后台预授权，正常持仓期间授权已就位，首次卖出零等待；超快卖（<1s）在
+     * sellToken 里 join 本 Map 的在途 promise（NonceManager 保证 approve(nonce N)
+     * 先于 swap(nonce N+1) 入块）。
+     *
+     * 语义：不阻塞调用方、内部全 catch（失败只告警，绝不抛/不产生 unhandledRejection）；
+     * 失败/重启后持仓 → sellToken 原同步 approve 分支照常补（_awaitApproveReceipt 提速）。
+     * 同 key 并发调用 join 同一 promise（只发一笔）。
+     * @returns {Promise<void>} 永不 reject
+     */
+    /** ERC20 合约构造工厂（单测可覆写返回桩合约；生产=标准 ethers.Contract） */
+    _erc20Contract(tokenAddress, abi, runner) {
+        return new ethers.Contract(tokenAddress, abi || MIN_ERC20_ABI, runner);
+    }
+
+    _startPreApprove(tokenAddress, spender, options = {}) {
+        const addr = ethers.getAddress(tokenAddress);
+        const spenderAddr = ethers.getAddress(spender);
+        const key = `${addr.toLowerCase()}|${spenderAddr.toLowerCase()}`;
+        if (this._approveInFlight.has(key)) return this._approveInFlight.get(key);
+        const run = (async () => {
+            const t0 = Date.now();
+            try {
+                if (!this.signer || !this.wallet) throw new Error('钱包未初始化');
+                const tokenContract = this._erc20Contract(addr, MIN_ERC20_ABI, this.signer);
+                const allowance = await tokenContract.allowance(this.wallet.address, spenderAddr);
+                if (allowance >= ethers.MaxUint256) return;
+                const gasPrice = await this._resolveGasPrice(options.maxGasPrice);
+                const approveData = tokenContract.interface.encodeFunctionData(
+                    'approve', [spenderAddr, ethers.MaxUint256]);
+                const gasLimit = await this._resolveGasLimit(
+                    { to: addr, data: approveData },
+                    options.gasLimit || 100000,
+                    500000
+                );
+                this.log(`预授权（MaxUint256 一次授权，买入后后台）: ${addr.slice(0, 10)}… → ${spenderAddr.slice(0, 10)}…`);
+                const approveTx = await this._nonceGuard(
+                    () => tokenContract.approve(spenderAddr, ethers.MaxUint256, { gasLimit, gasPrice }),
+                    'approve');
+                await this._awaitApproveReceipt(approveTx, '预授权');
+                this.log(`✅ 预授权完成 | ${addr.slice(0, 10)}… | 耗时 ${Date.now() - t0}ms`);
+            } catch (error) {
+                this.log(`⚠️ 预授权失败（不影响持仓，卖出时走同步补授权）| ${addr.slice(0, 10)}… ${error.message}`, 'warning');
+            }
+        })();
+        this._approveInFlight.set(key, run);
+        const cleanup = () => { if (this._approveInFlight.get(key) === run) this._approveInFlight.delete(key); };
+        run.then(cleanup, cleanup);
+        return run;
+    }
+
+    /**
+     * approve 专用回执等待（快轮询）——2026-12-15 312fab43 案：approve tx 不产生
+     * trade tick、走不了 WSS 快回执，`_awaitReceipt` 落到 ethers waitForTransaction
+     * 4s 轮询（实测 52 次中位 8.4s）。短间隔轮询 getTransactionReceipt（BSC ~0.45s/块，
+     * 上链后 0.5~1s 拿到真回执）；窗内拿不到 → 回落 `_awaitReceipt` 原路径（超时
+     * 回查/reset/不重发语义不变）。status!==1 照旧 throw（校验不豁免）。
+     */
+    async _awaitApproveReceipt(tx, label = 'approve') {
+        const interval = this.approveReceiptPollMs ?? 400;
+        const maxMs = this.approveReceiptPollMaxMs ?? 30000;
+        const deadline = Date.now() + maxMs;
+        while (Date.now() < deadline) {
+            const r = await this.provider.getTransactionReceipt(tx.hash);
+            if (r) {
+                if (r.status !== 1) {
+                    throw new Error(`${label}链上执行失败(reverted): ${tx.hash}`);
+                }
+                return r;
+            }
+            await new Promise((res) => setTimeout(res, interval));
+        }
+        return await this._awaitReceipt(tx, label);
     }
 
     /**

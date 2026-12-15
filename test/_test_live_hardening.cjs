@@ -118,6 +118,8 @@ async function main() {
     const FlapPortalTrader = require(path.join(ROOT, 'src/trading-engine/traders/implementations/FlapPortalTrader'));
     const trader = new FlapPortalTrader({ network: { rpcUrl: 'http://localhost:1' } });
     trader.txWaitTimeoutMs = 1000;
+    // 同步补授权回执快轮询窗=0 → 直接走 _awaitReceipt 原路径（快轮询本身由 _test_preapprove 专测）
+    trader.approveReceiptPollMaxMs = 0;
 
     const TOKEN = '0x' + '11'.repeat(20); // 纯数字地址：EIP-55 checksum 后原样
 
@@ -187,6 +189,7 @@ async function main() {
     // ---- 3c. buyToken 成功路径：余额差记账（税后到手）----
     let swapParams = null, swapOpts = null;
     st.tokenBalance = 0n;
+    st.tokenAllowance = ethers.MaxUint256; // 已授权 → 买入后后台预授权 no-op（不广播；预授权专测在 _test_preapprove）
     trader.portalContract = portalStub({
       quoteExactInput: { staticCall: async () => Q('1000') },
       swapExactInput: async (params, opts) => {
@@ -204,6 +207,12 @@ async function main() {
     ok(swapOpts.value === swapParams.inputAmount && swapOpts.value === Q('0.001'), 'payable value = inputAmount');
     ok(swapParams.permitData === '0x', 'permitData 走 approve 路径传 0x');
     ok(st.broadcastCount === broadcastBefore, '买入路径不经 wallet 广播（swap 走 Portal 桩）');
+    // 3c 买入成功后触发的后台预授权在售前无操作（allowance 已 Max）——等它收尾再进 3d
+    // （否则 3d 把 stub allowance 改成 Q('500') 会被预授权读到 → 误发一笔 approve）
+    {
+      const key3c = `${TOKEN.toLowerCase()}|${trader.flapConfig.portalAddress.toLowerCase()}`;
+      if (trader._approveInFlight.has(key3c)) await trader._approveInFlight.get(key3c);
+    }
 
     // ---- 3d. sellToken fail-closed：有锚 + quote 失败 → 拒绝（不裸奔）----
     swapSent = false;
