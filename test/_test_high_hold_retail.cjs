@@ -235,21 +235,22 @@ check('B1 条目存在 / active:false / label / 判据全文 / policy 全豁免+
   assert.strictEqual(ENTRY.condition, COND);
   assert.deepStrictEqual(ENTRY.policy, { factorCheckArms: 'skip', actFront: 'pass', cheatCheck: 'skip', buyPoint: 'stuffingOnly' });
 });
-check('B2 版本 PT170（PT169=本臂名单参与子句；PT170=T321 新增 hot_pullback_low）且 assertPointTypesValid 过 FA 真键集', () => {
-  assert.strictEqual(POINT_TYPE_VERSION, 'PT170');
+check('B2 版本 PT171（PT169=本臂名单参与子句；PT170=T321 hot_pullback_low；PT171=T319 续二 mm_early_confirm）且 assertPointTypesValid 过 FA 真键集', () => {
+  assert.strictEqual(POINT_TYPE_VERSION, 'PT171');
   assertPointTypesValid([...mkFA().getFactorKeys()]);
 });
 
 console.log('C. 排位锁');
-check('C1 排位：unfired_low_activity → hot_pullback_low（T321）→ high_hold_retail → even_liquidity_release → early_liquidity_entry → normal', () => {
+check('C1 排位：mm_early_confirm（T319 续二）→ unfired_low_activity → hot_pullback_low（T321）→ high_hold_retail → even_liquidity_release → early_liquidity_entry → normal', () => {
   const ids = POINT_TYPES.map((t) => t.id);
   const idx = ids.indexOf(ID);
   assert.strictEqual(ids[idx - 1], 'hot_pullback_low');
   assert.strictEqual(ids[idx - 2], 'unfired_low_activity');
+  assert.strictEqual(ids[ids.indexOf('unfired_low_activity') - 1], 'mm_early_confirm');
   assert.strictEqual(ids[idx + 1], 'even_liquidity_release');
   assert.strictEqual(ids[idx + 2], 'early_liquidity_entry');
   assert.strictEqual(ids[ids.length - 1], 'normal');
-  assert.strictEqual(POINT_TYPES.length, 15);
+  assert.strictEqual(POINT_TYPES.length, 16);
 });
 check('C2 缺省有效阶梯不含本类型（对既有活跃类型零行为变化）', () => {
   const eff = effectivePointTypeActive(null);
@@ -434,10 +435,11 @@ check('E1 ★两层同文：注册表判据 ≡ 主包 P27 判据；无算术运
   assert.ok(!/[+\-*/]/.test(L27.condition), '判据不得含算术运算符');
   assert.strictEqual(validatePack(PACK_DEFINITION).valid, true);
 });
-check('E2 腿形状：T317 落地时追加买腿数组末位（既有 23 腿位置 id 不漂移；T321 起末位是 P28、P27 仍是倒数第二位=位置 id 不漂移）/ pointType / first / cards 4 / signalGate', () => {
-  assert.strictEqual(PACK_DEFINITION.buyLegs.length, 25);
-  assert.strictEqual(PACK_DEFINITION.buyLegs[PACK_DEFINITION.buyLegs.length - 2], L27);
-  assert.strictEqual(PACK_DEFINITION.buyLegs[PACK_DEFINITION.buyLegs.length - 1].priority, 28);
+check('E2 腿形状：T317 落地时追加买腿数组末位（既有 23 腿位置 id 不漂移；T319 续二 起末位是 P29、P27 仍是倒数第三位=位置 id 不漂移）/ pointType / first / cards 4 / signalGate', () => {
+  assert.strictEqual(PACK_DEFINITION.buyLegs.length, 26);
+  assert.strictEqual(PACK_DEFINITION.buyLegs[PACK_DEFINITION.buyLegs.length - 3], L27);
+  assert.strictEqual(PACK_DEFINITION.buyLegs[PACK_DEFINITION.buyLegs.length - 2].priority, 28);
+  assert.strictEqual(PACK_DEFINITION.buyLegs[PACK_DEFINITION.buyLegs.length - 1].priority, 29);
   assert.strictEqual(L27.action, 'buy');
   assert.strictEqual(L27.pointType, ID);
   assert.strictEqual(L27.buyPhase, 'first');

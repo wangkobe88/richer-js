@@ -8764,3 +8764,19 @@ AND tradedBlkCount >= 3 AND minMaxBlockSpan >= 3
 *读数*：① **没有方向性失败**——五处集成缺陷都没有回潮（不挡普通做市腿、不漏买、不绕门、回补与基线对齐）。② **收益不稳定的正是 A2 桶**：四窗里「冲高那一刻被门拒、就地小赚」有 21 笔（+0.68 B），这一段只有 1 笔（+0.006 B），而超时离场的成本照旧（15 笔 −0.04 B）；这一段是弱市（基线自身 −0.05 B、胜率 34.6%）。③ 样本小（基线 26 张、早买 19 笔）：既不能证实也不能否证四窗的 +1.3748 B，说明的是**早买臂的收益不是每一段市场都有**——同批票早买（D）稳定但量小，冲高门拒小赚依赖行情。
 
 *处置*：是否落地等用户裁定（见本节末「整体结论」）。
+
+## T319 续二 落地：激活 `mm_early_confirm`「做市币-早买待确认」（PT171 / 主包 v130 / 买腿 P29）——用户「直接激活吧，可以创建一个新的实盘实验。」（2026-12-15）
+
+*依据*：三轮引擎 A/B 四窗 Δ +1.3748 B（去重 +1.1377 B，四窗全正：金狗 +0.3697 / w2 +0.1635 / w3 +0.4434 / w4 +0.3982），样本外 15.5h 一对 Δ −0.0163 B（机制按设计运行、小样本持平略负）；详见上两节。用户 2026-12-15 裁定激活并新建实盘实验。
+
+*落地改动（main）*：
+- **注册表 `src/market-analysis/point-type-router.js`**：`POINT_TYPE_VERSION` PT170 → **PT171**；新增类型 `mm_early_confirm`（`active:true`、label「做市币-早买待确认-同块钱包成对买入-每块有交易-证据未齐先买-3秒内不成做市币即离场」、排位紧随 `market_maker_regular_pit` 之后）——判据 = 普通做市币判据只放宽三条：`actTotalBnb >= 1.4`（原 2.5）/ `tradedBlkCount >= 5`（原 8）/ `minMaxBlockSpan >= 5`（原 8）；`policy` ≡ 普通做市币逐字（`factorCheckArms:'skip'` + 十条做市门臂显式激活 + `actFront:'pass'` + `cheatCheck:'skip'` + `buyPoint:'stuffingOnly'`）；`premise: { confirmType: 'market_maker_regular_pit', timeoutSec: 3 }`（`confirmGate` 缺省 true）。
+- **做市类型清单 `src/market-analysis/market-maker-types.js`**：`MARKET_MAKER_BUY_TYPES` 追加 `mm_early_confirm`（第三类型）——卖侧做市专属逻辑一并生效：做市形态破位 / 做市币止损 / 硬止损排除三条包卖腿清单文本、做市亏损形态失去豁免 `mmLossBrokenExempt`、卖出点位类型「做市币止损」档。
+- **卖出点位类型 `sell-point-type-router.js`**：`SELL_POINT_TYPE_VERSION` SPT4 → **SPT5**（「做市币止损」档认三个做市买入类型）；note 文案同步。
+- **主包 `scripts/deploy-trading-strategy.cjs`**：买腿末位追加 **P29**（`pointType:'mm_early_confirm'`、`buyPhase:'first'`、`cards:4`、`signalGate` 同 P26：`maxTriggers:1 / recheckCondition:null / fpRetry:0 / bpPassLevels:['good','neutral']`、condition ≡ 注册表判据两层同文），买 25 → **26 腿**（既有 25 腿位置 id 零漂移）；三条做市卖腿（`mmShapeBreak` / `mmStopLoss` / `hardStopLoss`）清单文本同步为三类型；`ENTRY_DESC` 追加本条。部署后库内 `trading-standard-v1` v129 → **v130**。
+- **web 收益页短名** `src/web/static/js/experiment_token_returns.js`：`mm_early_confirm: '早买确认'`。
+- **单测同步**：`_test_entry_premise`（A9 现行注册表恰一类型带 premise、B4 主包 P29 启用/实验级停用、I3 落地条目与对拍定义逐字段相同、I7 主库清单 = 旧清单 + 早买类型；87 条全过）+ `_test_mm_regular_type`（三类型/清单/激活面/SPT5/排位/P26 位置/E5 停用普通做市币回落早买类型）+ 版本锁/排位锁/腿数锁相关 28 个既有单测（PT170→PT171 / SPT4→SPT5 / 买腿 25→26 / 位置偏移 / 激活面多一类早买待确认 / 臂码出现次数）。相关 50 个单测全绿（`_test_fourmeme_fa_factors`、`_test_reentry_*`、`_test_gate_layer`、`_test_factor_sell_filter`、`_test_strategy_library_validate_legs`、`_test_clone_experiment`、`_test_gmgn_prebuy` 等）。
+- **文档**：`CLAUDE.md` 买入前提确认条改为落地态；`docs/当前最优买卖策略.md` 顶部注 + 文末新节；本条台账。
+
+*运行时语义（落地后的现行行为）*：新实验（`--point-types default` 或注册表缺省表）启动时引擎横幅「🧷 买入前提确认已启用 | mm_early_confirm → market_maker_regular_pit ≤3s」；早买腿触发→成交锁存待确认→3 秒内普通做市币判据成立则确认（确认帧按此刻分类 policy 过统一门层补门），超时未确认硬出口 `premiseExit` 全清（不过确认窗/卖出过滤门）；早买腿不占冷却、让位确认腿、前提离场撤回回合并复位入场锚七键。存量实验（显式激活表无 `mm_early_confirm`）不启用前提机制、零行为变化。
+

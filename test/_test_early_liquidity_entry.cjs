@@ -98,7 +98,7 @@ check('B3b ★决策依据（事故现场留档）：首版正常门链下新腿
   // ⚠首版（正常门链）结果：新腿净额 w1 +0.5254 / w2 −0.4026 B，金狗 68 只买到 3 张。
   assert.ok(/launchBigBuySharePct >= 30/.test(T.condition));
 });
-check('B4 版本 ≥ PT139（PT139=本类型；PT140=T315 续七 子类型 even_liquidity_release；PT164=T317 high_hold_retail；PT165=T317 续 上限 16 + chg5Pct>=0；PT166=T317 续二 上限放回 25；PT167=T317 续三 首块<29；PT168=T317 续四 捆绑块扫筹→小单托价；PT169=T317 续六 名单参与；PT170=T321 回调低点 hot_pullback_low）', () => assert.ok(['PT139', 'PT159', 'PT163', 'PT164', 'PT165', 'PT166', 'PT167', 'PT168', 'PT169', 'PT170'].includes(POINT_TYPE_VERSION), POINT_TYPE_VERSION));
+check('B4 版本 ≥ PT139（PT139=本类型；PT140=T315 续七 子类型 even_liquidity_release；PT164=T317 high_hold_retail；PT165=T317 续 上限 16 + chg5Pct>=0；PT166=T317 续二 上限放回 25；PT167=T317 续三 首块<29；PT168=T317 续四 捆绑块扫筹→小单托价；PT169=T317 续六 名单参与；PT170=T321 回调低点 hot_pullback_low；PT171=T319 续二 早买待确认 mm_early_confirm）', () => assert.ok(['PT139', 'PT159', 'PT163', 'PT164', 'PT165', 'PT166', 'PT167', 'PT168', 'PT169', 'PT170', 'PT171'].includes(POINT_TYPE_VERSION), POINT_TYPE_VERSION));
 
 console.log('C. ★排位');
 check('C1 排 unfired_low_activity 之后、normal 之前（unfired → 回调低点〔T321〕→ high_hold_retail → 子类型 → 本类型 → normal）', () => {
@@ -168,13 +168,13 @@ check('F1 priority 24 / buyPhase first / maxExecutions null / cards 4', () => {
 check('F2 signalGate：maxTriggers 1 / fpRetry 0 / recheckCondition null / bpPassLevels good+neutral', () => {
   assert.deepStrictEqual(LEG.signalGate, { maxTriggers: 1, recheckCondition: null, fpRetry: 0, bpPassLevels: ['good', 'neutral'] });
 });
-check('F3 ★既有腿位置 id 不变；买腿总数 25（末五位 P24 / P25 / P26 / P27 / P28〔T321〕）', () => {
+check('F3 ★既有腿位置 id 不变；买腿总数 26（末六位 P24 / P25 / P26 / P27 / P28〔T321〕/ P29〔T319 续二〕）', () => {
   const B = PACK_DEFINITION.buyLegs;
-  assert.strictEqual(B.length, 25);
-  assert.strictEqual(B[B.length - 2], B.find((l) => l.pointType === 'high_hold_retail'));
-  assert.strictEqual(B[B.length - 3], B.find((l) => l.pointType === 'market_maker_regular_pit'));
-  assert.strictEqual(B[B.length - 4], B.find((l) => l.pointType === 'even_liquidity_release'));
-  assert.strictEqual(B[B.length - 5], LEG);
+  assert.strictEqual(B.length, 26);
+  assert.strictEqual(B[B.length - 3], B.find((l) => l.pointType === 'high_hold_retail'));
+  assert.strictEqual(B[B.length - 4], B.find((l) => l.pointType === 'market_maker_regular_pit'));
+  assert.strictEqual(B[B.length - 5], B.find((l) => l.pointType === 'even_liquidity_release'));
+  assert.strictEqual(B[B.length - 6], LEG);
   // 既有专属腿按 priority 查（★数组下标 ≠ priority：P15 无腿，下标比 priority 小 1——不凭印象写下标）
   const byPri = (p) => B.find((l) => l.priority === p);
   assert.strictEqual(byPri(22).pointType, 'downtrend_recovery_reentry');

@@ -536,9 +536,10 @@ console.log('I. T272 低活跃度类型 activity_low（2026-12-01 用户指令�
   const byId = (id) => R.POINT_TYPES.find((t) => t.id === id);
   const BURST = { actTotalBnb30s: 0.3, actTraders: 3, burstStallMs: 45000, burstWaveSec: 4, burstWaveBuyBnb: 0.35, burstWaveBuyN: 3, burstWaveSellBnb: 0 };
   const BURST_KEYS = ['burstStallMs', 'burstWaveSec', 'burstWaveBuyBnb', 'burstWaveBuyN', 'burstWaveSellBnb'];
-  check('I1 排位与激活：unfired_low_activity 紧跟 market_maker_regular_pit、回调低点 hot_pullback_low 之前且 active:true；normal 仍末位兜底（condition=null）；id 唯一', () => {
-    assert.deepStrictEqual(IDS.slice(-9), ['steady_trend_climb', 'market_maker_rhythm_pit', 'market_maker_regular_pit', 'unfired_low_activity', 'hot_pullback_low', 'high_hold_retail', 'even_liquidity_release', 'early_liquidity_entry', 'normal']);
-    assert.strictEqual(IDS[IDS.indexOf('unfired_low_activity') - 1], 'market_maker_regular_pit');
+  check('I1 排位与激活：market_maker_regular_pit → mm_early_confirm（T319 续二）→ unfired_low_activity → 回调低点 hot_pullback_low 之前且 active:true；normal 仍末位兜底（condition=null）；id 唯一', () => {
+    assert.deepStrictEqual(IDS.slice(-10), ['steady_trend_climb', 'market_maker_rhythm_pit', 'market_maker_regular_pit', 'mm_early_confirm', 'unfired_low_activity', 'hot_pullback_low', 'high_hold_retail', 'even_liquidity_release', 'early_liquidity_entry', 'normal']);
+    assert.strictEqual(IDS[IDS.indexOf('unfired_low_activity') - 1], 'mm_early_confirm');
+    assert.strictEqual(IDS[IDS.indexOf('mm_early_confirm') - 1], 'market_maker_regular_pit', 'T319 续二 早买待确认紧随普通做市币');
     assert.strictEqual(IDS[IDS.indexOf('unfired_low_activity') + 1], 'hot_pullback_low', 'T321 回调低点须紧随 unfired');
     assert.strictEqual(IDS[IDS.indexOf('hot_pullback_low') + 1], 'high_hold_retail', 'T317 高点站住紧随回调低点');
     assert.strictEqual(IDS[IDS.indexOf('high_hold_retail') + 1], 'even_liquidity_release', 'T315 续七 子类型紧随 high_hold_retail');

@@ -94,7 +94,7 @@ console.log('A. 纯函数真值表 + 版本与注册');
 check('A1 常量 1.41 B / 15%；因子门版本 FP80；注册表版本 PT152（PT151=本臂落地版）', () => {
     assert.strictEqual(FP.MM_BURST_THEN_DRY_MIN_BLOCK_BUY_BNB, LINE_A);
     assert.strictEqual(FP.MM_BURST_THEN_DRY_MAX_POST_PEAK_LIQ_PCT, LINE_B);
-    assert.strictEqual(FP.FACTOR_PREBUY_VERSION, 'FP83'); assert.strictEqual(PTR.POINT_TYPE_VERSION, 'PT170');
+    assert.strictEqual(FP.FACTOR_PREBUY_VERSION, 'FP83'); assert.strictEqual(PTR.POINT_TYPE_VERSION, 'PT171');
 });
 check('A2 真值表：LOOP（2.4084 / 3.45）命中；恰线 1.41 ∧ 14.99 命中；1.4099 不命中；峰后 15（恰线）不命中；15.01 不命中', () => {
     assert.deepStrictEqual(arm(LOOP_FRAME), { hit: true, [KEY_A]: 2.4084, [KEY_B]: 3.45 });
@@ -214,11 +214,11 @@ check('B8 两键都在 getFactorKeys 探针里 / FactorBuilder 快照透传 null
 });
 
 console.log('C. 注册表：激活面恰普通做市币一类');
-check('C1 ★除普通做市币外没有任何类型激活本臂（逐类型）；带引号的臂码在注册表源码里恰出现 1 次', () => {
+check('C1 ★激活面 = 普通做市币 + 早买待确认（T319 续二 policy 逐字抄普通做市币）；带引号的臂码在注册表源码里恰出现 2 次（两条条目的清单）', () => {
     const who = PTR.POINT_TYPES.filter((t) => t && t.policy && (t.policy.factorCheckArmActivate || []).includes(ARM)).map((t) => t.id);
-    assert.deepStrictEqual(who, [MM_ID]);
+    assert.deepStrictEqual(who, [MM_ID, 'mm_early_confirm']);
     const rsrc = fs.readFileSync(path.join(ROOT, 'src', 'market-analysis', 'point-type-router.js'), 'utf8');
-    assert.strictEqual((rsrc.match(/'mm_burst_then_dry'/g) || []).length, 1);
+    assert.strictEqual((rsrc.match(/'mm_burst_then_dry'/g) || []).length, 2);
     assert.ok(!rsrc.includes('...MM_BURST') && !/STEADY_ONLY_ARM_ACTIVATE = \[[^\]]*mm_burst_then_dry/.test(rsrc), '本臂不是「仅持续上涨」的臂');
 });
 check('C2 ★普通做市币清单十条 = 九条做市门臂 + 本臂 + mm_holder_stall 末位；无重复；做市旧类型（强势做市币）不带', () => {
@@ -236,7 +236,7 @@ check('C3 门层激活解析：skip + 十条（fpActiveArms ≡ 清单）；本�
 });
 check('C4 注册表源码形状：版本 PT152、版本注记仍保留 PT151 本臂与用户原话', () => {
     const r = fs.readFileSync(path.join(ROOT, 'src', 'market-analysis', 'point-type-router.js'), 'utf8');
-    assert.ok(/const POINT_TYPE_VERSION = 'PT170';/.test(r) && /PT151=T313 续二十七 普通做市币类型的因子门激活清单追加一条臂 mm_burst_then_dry/.test(r));
+    assert.ok(/const POINT_TYPE_VERSION = 'PT171';/.test(r) && /PT151=T313 续二十七 普通做市币类型的因子门激活清单追加一条臂 mm_burst_then_dry/.test(r));
     assert.ok(r.includes('A/B 同时满足我认为就是一个短时间上涨后流动性消减'), '版本注记含用户原话');
     assert.ok(r.includes("'mm_pulse_leg', 'mm_burst_then_dry', 'mm_holder_stall'],"), '清单末位');
 });
@@ -347,7 +347,7 @@ check('D9 ★案源帧回归（引擎落库的做市买点 fire 因子表读数�
 });
 check('D10 其余类型逐个经真门层分派：LOOP 帧一律放行且本臂不激活；加不加这两个键结论逐位不变（买侧零行为变化）', () => {
     for (const t of PTR.POINT_TYPES) {
-        if (!t || !t.policy || t.id === MM_ID) continue;
+        if (!t || !t.policy || t.id === MM_ID || t.id === 'mm_early_confirm') continue;
         const r = viaReg(t.policy, LOOP_FRAME);
         const no = viaReg(t.policy, {});
         assert.deepStrictEqual([r.pass, ...triple(r)], [true, true, false, false], t.id);

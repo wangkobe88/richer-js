@@ -41,7 +41,7 @@ console.log('A. 注册表形状');
 {
     const types = R.SELL_POINT_TYPES;
     const byId = T();
-    ok(R.SELL_POINT_TYPE_VERSION === 'SPT4', 'A1 版本常量 SPT4（SPT4=做市币止损档认两个做市买入类型，T313）');
+    ok(R.SELL_POINT_TYPE_VERSION === 'SPT5', 'A1 版本常量 SPT5（SPT5=做市币止损档认三个做市买入类型：+ T319 续二 早买待确认 mm_early_confirm；SPT4=T313 两类型）');
     ok(types.map((t) => t.id).join(',') === 'market_maker_loss,ultra_cap,high_cap,mid_cap,low_cap,normal', 'A2 阶梯顺序（首匹配：做市币→超高→高→中等→低→地板兜底；SPT3 做市币档前置）');
     ok(types[types.length - 1].id === 'normal' && types[types.length - 1].condition === null, 'A3 normal 兜底末位且无判据');
     ok(types.every((t) => t.active === true), 'A4 全类型 active 布尔且初版全激活');
@@ -88,8 +88,8 @@ console.log('A. 注册表形状');
         && R.sellPointTypeConditionText(byId.mid_cap) === 'marketCap >= 8.1'
         && R.sellPointTypeConditionText(byId.low_cap) === 'marketCap >= 6'
         && R.sellPointTypeConditionText(byId.normal) === null
-        && R.sellPointTypeConditionText(byId.market_maker_loss) === "(boughtByPointType == 'market_maker_rhythm_pit' OR boughtByPointType == 'market_maker_regular_pit') AND profitPercent <= -25",
-        'A14 判据文本=FA marketCap（BNB 市值）——用户裁定「因子表达式使用 BNB 市值」；做市币止损档=买入点位类型 ∈ 两个做市类型（SPT4，T313）∧ 亏损≥25%');
+        && R.sellPointTypeConditionText(byId.market_maker_loss) === "(boughtByPointType == 'market_maker_rhythm_pit' OR boughtByPointType == 'market_maker_regular_pit' OR boughtByPointType == 'mm_early_confirm') AND profitPercent <= -25",
+        'A14 判据文本=FA marketCap（BNB 市值）——用户裁定「因子表达式使用 BNB 市值」；做市币止损档=买入点位类型 ∈ 三个做市类型（SPT5，T319 续二 落地）∧ 亏损≥25%');
     ok(types.every((t) => typeof t.note === 'string')
         && ['ultra_cap', 'high_cap', 'mid_cap', 'low_cap', 'normal'].every((id) => byId[id].note.includes('BNB') && byId[id].note.includes('≈ $')),
         'A15 每档带美元备注（含 BNB 与 ≈ $ 两段）——用户裁定「备注中补充一下美元市值」；SPT3 做市币档无市值备注（判据=买入点位类型）');
@@ -146,7 +146,7 @@ console.log('B. 分类真值表');
         const f = {}; if (cap !== undefined) f.marketCap = cap;
         frames++;
         const c = R.classifySellPointType(f);
-        if (c.type !== expectedOf(cap) || c.version !== 'SPT4' || c.label !== T()[c.type].label
+        if (c.type !== expectedOf(cap) || c.version !== 'SPT5' || c.label !== T()[c.type].label
             || c.policy !== T()[c.type].policy || c.note !== T()[c.type].note) { allOk = false; bad = cap; break; }
     }
     ok(allOk, `B1 分类真值表 ${frames} 帧（含 null / NaN / 0 / 负数与四条线的两侧）${bad !== null ? '：cap=' + bad : ''}`);
@@ -185,7 +185,7 @@ console.log('B. 分类真值表');
     {
         const NEW = 'market_maker_regular_pit';
         const frames = [];
-        for (const bpt of ['market_maker_rhythm_pit', NEW]) for (const pp of [-40, -25, -24.99, -10, 0, 12, null, NaN]) for (const cap of [null, undefined, 3, 5.99, 6, 8, 13, 27, 100, NaN]) frames.push([bpt, pp, cap]);
+        for (const bpt of ['market_maker_rhythm_pit', NEW, 'mm_early_confirm']) for (const pp of [-40, -25, -24.99, -10, 0, 12, null, NaN]) for (const cap of [null, undefined, 3, 5.99, 6, 8, 13, 27, 100, NaN]) frames.push([bpt, pp, cap]);
         let bad = null;
         for (const [bpt, pp, cap] of frames) {
             const a = R.classifySellPointType({ boughtByPointType: bpt, profitPercent: pp, marketCap: cap });
@@ -196,12 +196,15 @@ console.log('B. 分类真值表');
             if (wantMM ? a.type !== 'market_maker_loss' : a.type === 'market_maker_loss') { bad = '落档 ' + bpt + ' ' + pp + ' ' + cap + ' → ' + a.type; break; }
             if (a.type === 'market_maker_loss' && a.snapshot.boughtByPointType !== bpt) { bad = '做市币止损档快照 boughtByPointType 未如实回传 ' + bpt; break; } // 回落市值档的产物快照只带 marketCap
         }
-        ok(bad === null, `B14 ★SPT4 两个做市买入类型逐帧等价：${frames.length} 帧（两版 × 盈亏 8 档 × 市值 10 档）——亏损≥25% 归做市币止损、否则回落市值档；两版的分类产物（除快照里的买入类型 id）逐位相同${bad ? '｜bad=' + bad : ''}`);
+        ok(bad === null, `B14 ★SPT5 三个做市买入类型逐帧等价：${frames.length} 帧（三版 × 盈亏 8 档 × 市值 10 档）——亏损≥25% 归做市币止损、否则回落市值档；两版的分类产物（除快照里的买入类型 id）逐位相同${bad ? '｜bad=' + bad : ''}`);
         const nm = R.classifySellPointType({ boughtByPointType: NEW, profitPercent: -30, marketCap: 10 });
         ok(nm.type === 'market_maker_loss' && JSON.stringify(nm.policy) === JSON.stringify(mm.policy),
             'B15 ★SPT4 普通做市币深亏：归做市币止损档、policy（在场门全不激活）与强势做市币相同');
         ok(R.classifySellPointType({ boughtByPointType: 'steady_trend_climb', profitPercent: -30, marketCap: 10 }).type === 'mid_cap',
-            'B16 ★非做市买入类型深亏仍回落市值档（SPT4 只扩做市类型清单，不扩到别的类型）');
+            'B16 ★非做市买入类型深亏仍回落市值档（SPT5 只认做市类型清单，不扩到别的类型）');
+        const em = R.classifySellPointType({ boughtByPointType: 'mm_early_confirm', profitPercent: -25, marketCap: 10 });
+        ok(em.type === 'market_maker_loss' && JSON.stringify(em.policy) === JSON.stringify(mm.policy),
+            'B17 ★SPT5 早买待确认深亏：归做市币止损档、policy（在场门全不激活）与两版做市币相同');
     }
 }
 

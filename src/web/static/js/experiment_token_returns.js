@@ -57,6 +57,8 @@ const POINT_TYPE_SHORT = {
   //   （短名表规则=≤4 全角宽：这里去掉「币」字，注册表 label 里是全名）
   market_maker_rhythm_pit:  '强势做市',
   market_maker_regular_pit: '普通做市',
+  // T319 续二 做市币-早买待确认（2026-12-15 落地；普通做市币判据放宽三条先买 + 3 秒不确认即离场）
+  mm_early_confirm:         '早买确认',
   // T244 活跃度三类型（2026-11-26；注册表每个类型都要有短名——本表与注册表对锁）
   // T287（2026-12-02）：activity_high 改名 high_activity_pullback_low「高活跃度票持续交易中的回调低点」——短名跟着换
   //   （旧 id 的历史信号行不在本表，按既有规则直接显示信号自带 label）

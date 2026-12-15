@@ -250,15 +250,15 @@ check('C4 与做市四门同清单：链序=卖压门 → 臭名门 → 巨大�
 });
 check('C5 ★注册表真 policy 经决策核：普通做市币的激活清单 ≡ 四臂 + 本臂 + FP77 两条点位形态臂（本臂倒数第三位）；resolveGateActivation 原样进 fpActiveArms', () => {
   const mm = R.POINT_TYPES.find((t) => t.id === 'market_maker_regular_pit');
-  assert.strictEqual(R.POINT_TYPE_VERSION, 'PT170');
+  assert.strictEqual(R.POINT_TYPE_VERSION, 'PT171');
   assert.deepStrictEqual(mm.policy.factorCheckArmActivate, [...MM4, ARM, 'mm_fast_block_pull', 'mm_pulse_leg', 'mm_burst_then_dry', 'mm_holder_stall']);
   const act = GL.resolveGateActivation(mm.policy);
   assert.strictEqual(act.fp, 'skip');
   assert.deepStrictEqual(act.fpActiveArms, [...MM4, ARM, 'mm_fast_block_pull', 'mm_pulse_leg', 'mm_burst_then_dry', 'mm_holder_stall']);
 });
-check('C6 ★激活面恰一类：除普通做市币外没有任何类型激活本臂（其余类型的门链逐字不变）', () => {
+check('C6 ★激活面：普通做市币 + 早买待确认（T319 续二 落地：policy 逐字抄普通做市币）；其余类型的门链逐字不变', () => {
   const on = R.POINT_TYPES.filter((t) => Array.isArray(t.policy && t.policy.factorCheckArmActivate) && t.policy.factorCheckArmActivate.includes(ARM)).map((t) => t.id);
-  assert.deepStrictEqual(on, ['market_maker_regular_pit']);
+  assert.deepStrictEqual(on, ['market_maker_regular_pit', 'mm_early_confirm']);
   const steady = R.POINT_TYPES.find((t) => t.id === 'steady_trend_climb').policy;
   assert.ok(!steady.factorCheckArmActivate.includes(ARM));
   const r = FP.evaluateFactorPreBuy(cleanSnapshot(), { armAllow: steady.factorCheckArmActivate, trendFactors: HIT });

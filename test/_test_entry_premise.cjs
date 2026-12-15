@@ -10,7 +10,7 @@
  *   B 前提表解析（resolvePremiseByType / resolveEnginePremise）：激活过滤 / 实验级停用 / 须被买腿绑定
  *   C 时限判定（premiseOverdue）：严格大于边界 / 已确认不再超时
  *   D 求值器（createPremiseEvaluator）：成立 / 不成立 / 空值比较恒 false / 未知类型 / 空因子表
- *   E 注册表启动防线（assertPointTypesValid）：合法 premise 放行、脏 premise 拒启；现行注册表零 premise
+ *   E 注册表启动防线（assertPointTypesValid）：合法 premise 放行、脏 premise 拒启；现行注册表恰一类型带 premise（mm_early_confirm，T319 续二 落地）
  *   F FA 锁存（set/get/confirmEntryPremise）：覆盖写 / 清除 / 形状非法 no-op / 写一次 / ★仓位全清即清
  *   G 引擎行为（桩 this 调 AbstractTradingEngine 真方法）：未启用零行为 / 待确认→已确认 / ★时限当刻先判确认 /
  *     ★已确认后不再离场 / 时限离场与执行锁 / 时限扫描只看待确认仓位
@@ -147,8 +147,12 @@ const REG = [
     throws({ id: 'x', condition: 'a >= 1', premise: { confirmType: 'mm', timeoutSec: 3, confirmGate: 'yes' } }, 'confirmGate 须为布尔');
     throws({ id: 'x', condition: 'a >= 1', premise: { confirmType: 'mm', timeoutSec: 60.5 } }, '不得大于');
   });
-  check('A9 现行注册表：没有任何类型带 premise（存量零行为的前提）', () => {
-    assert.strictEqual(PTR.POINT_TYPES.filter((t) => t.premise !== undefined && t.premise !== null).length, 0);
+  check('A9 现行注册表：恰一个类型带 premise（mm_early_confirm → market_maker_regular_pit ≤3s，T319 续二 落地）；存量实验（未绑定早买腿或不激活该类型）零行为', () => {
+    const withPremise = PTR.POINT_TYPES.filter((t) => t.premise !== undefined && t.premise !== null);
+    assert.deepStrictEqual(withPremise.map((t) => t.id), ['mm_early_confirm']);
+    assert.deepStrictEqual(EP.normalizePremise(withPremise[0], PTR.POINT_TYPES),
+      { confirmTypeId: 'market_maker_regular_pit', timeoutMs: 3000, confirmGate: true });
+    assert.strictEqual(withPremise[0].active, true);
     EP.assertRegistryPremisesValid(PTR.POINT_TYPES);
   });
 }
@@ -171,9 +175,16 @@ console.log('B. 前提表解析（resolvePremiseByType / resolveEnginePremise）
     assert.deepStrictEqual(EP.resolveEnginePremise(reg, null, []), { enabled: false, byType: {} });
     assert.deepStrictEqual(EP.resolveEnginePremise(reg, null, undefined), { enabled: false, byType: {} });
   });
-  check('B4 ★存量零行为：现行注册表 × 任意买腿 → 不启用', () => {
+  check('B4 ★现行注册表：包里没有绑定早买类型的腿 → 不启用（存量实验零行为）；主包含 P29 早买腿 → 启用且仅 mm_early_confirm', () => {
     const legs = [{ pointType: 'market_maker_regular_pit' }, { pointType: 'steady_trend_climb' }, { pointType: 'early' }];
     assert.deepStrictEqual(EP.resolveEnginePremise(PTR.POINT_TYPES, null, legs), { enabled: false, byType: {} });
+    const { PACK_DEFINITION } = require('../scripts/deploy-trading-strategy.cjs');
+    assert.deepStrictEqual(EP.resolveEnginePremise(PTR.POINT_TYPES, null, PACK_DEFINITION.buyLegs), {
+      enabled: true,
+      byType: { mm_early_confirm: { confirmTypeId: 'market_maker_regular_pit', timeoutMs: 3000, confirmGate: true } },
+    });
+    assert.deepStrictEqual(EP.resolveEnginePremise(PTR.POINT_TYPES, { mm_early_confirm: false }, PACK_DEFINITION.buyLegs),
+      { enabled: false, byType: {} }, '实验级停用早买类型 → 不启用');
   });
 }
 
@@ -616,14 +627,22 @@ console.log('I. A/B 对拍包构造纯函数（scripts/mm-early-study/ab-definit
     assert.throws(() => DEF.deriveCondition(DEF.REGULAR_CONDITION + ' AND tradedBlkCount >= 8'), /恰出现一次/);
     assert.throws(() => DEF.deriveCondition(''), /恰出现一次/);
   });
-  check('I3 注册表条目：active:true、premise 恰为 {confirmType: 普通做市币, timeoutSec: 3} 且过启动防线归一化；现注册表尚无本类型（对拍靠隔离工作树补丁）', () => {
+  check('I3 注册表条目：active:true、premise 恰为 {confirmType: 普通做市币, timeoutSec: 3} 且过启动防线归一化；★落地后 main 注册表里的条与对拍定义逐字段相同', () => {
     const e = DEF.buildEntry();
     assert.strictEqual(e.id, DEF.TYPE_ID); assert.strictEqual(e.active, true);
     assert.deepStrictEqual(e.premise, { confirmType: DEF.CONFIRM_TYPE_ID, timeoutSec: 3 });
     assert.deepStrictEqual(EP.normalizePremise(e, [...PTR.POINT_TYPES.slice(0, -1), e, PTR.POINT_TYPES[PTR.POINT_TYPES.length - 1]]),
       { confirmTypeId: DEF.CONFIRM_TYPE_ID, timeoutMs: 3000, confirmGate: true }, '对拍臂不写 confirmGate = 缺省开（确认帧补门）');
     assert.strictEqual(e.condition, DEF.CONDITION);
-    assert.strictEqual(PTR.POINT_TYPES.some((t) => t.id === DEF.TYPE_ID), false, 'main 注册表不该有早买类型（落地前）');
+    const live = PTR.POINT_TYPES.find((t) => t.id === DEF.TYPE_ID);
+    assert.ok(live, '落地后 main 注册表应有早买类型');
+    assert.strictEqual(live.active, true); assert.strictEqual(live.label, e.label);
+    assert.strictEqual(live.condition, e.condition);
+    assert.deepStrictEqual(live.policy, e.policy);
+    assert.deepStrictEqual(live.premise, e.premise);
+    const ids = PTR.POINT_TYPES.map((t) => t.id);
+    assert.strictEqual(ids[ids.indexOf('mm_early_confirm') + 1], 'unfired_low_activity');
+    assert.strictEqual(ids[ids.indexOf('mm_early_confirm') - 1], 'market_maker_regular_pit');
   });
   const mmMain = DEF.mmTypeCondition(DEF.MM_TYPES_MAIN), notMain = DEF.notMmTypeCondition(DEF.MM_TYPES_MAIN);
   const mmAb = DEF.mmTypeCondition(DEF.MM_TYPES_AB), notAb = DEF.notMmTypeCondition(DEF.MM_TYPES_AB);
@@ -666,11 +685,11 @@ console.log('I. A/B 对拍包构造纯函数（scripts/mm-early-study/ab-definit
     assert.ok(leg.description.includes('前提不成立'));
     assert.deepStrictEqual(leg.signalGate, regular.signalGate); assert.strictEqual(leg.cards, 4); assert.strictEqual(leg.buyPhase, 'first');
   });
-  check('I7 ★main 零变化：主库做市类型清单不含早买类型；补丁后清单 = 主库清单 + 早买类型（末位）', () => {
-    assert.deepStrictEqual([...MM.MARKET_MAKER_BUY_TYPES], [...DEF.MM_TYPES_MAIN]);
-    assert.strictEqual(MM.isMarketMakerBuyType(DEF.TYPE_ID), false);
-    assert.deepStrictEqual([...DEF.MM_TYPES_AB], [...DEF.MM_TYPES_MAIN, DEF.TYPE_ID]);
-    assert.strictEqual(MM.marketMakerBuyTypeCondition(), mmMain);
+  check('I7 ★落地后主库做市类型清单 = 旧清单 + 早买类型（末位）；对拍定义补丁后清单 ≡ 主库清单', () => {
+    assert.deepStrictEqual([...MM.MARKET_MAKER_BUY_TYPES], [...DEF.MM_TYPES_MAIN, DEF.TYPE_ID]);
+    assert.strictEqual(MM.isMarketMakerBuyType(DEF.TYPE_ID), true);
+    assert.deepStrictEqual([...DEF.MM_TYPES_AB], [...MM.MARKET_MAKER_BUY_TYPES]);
+    assert.strictEqual(MM.marketMakerBuyTypeCondition(), mmAb);
   });
 }
 

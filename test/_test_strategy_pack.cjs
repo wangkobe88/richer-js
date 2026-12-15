@@ -537,17 +537,18 @@ function testF() {
         26: 'market_maker_regular_pit', // T313 普通做市币（buyPhase:'first'，类型 PT144 起缺省激活；旧做市腿 P20 的类型同批改名「强势做市币」+ 不激活）
         28: 'hot_pullback_low', // T321 热门票前期大幅回调低点（buyPhase:'first'，类型 PT170 起默认不激活=不组装）
         27: 'high_hold_retail', // T317 高点站住的散户票（buyPhase:'first'，类型 PT164 起默认不激活=不组装；PT165 判据收紧上限 16 + 近 5 秒不跌；PT166 上限放回 25；PT167 追加首块买入占比 <29%；PT168 追加捆绑块扫筹→小单托价三条件；PT169 追加名单参与子句）
+        29: 'mm_early_confirm', // T319 续二 做市币-早买待确认（buyPhase:'first'，类型 PT171 起缺省激活；普通做市币判据放宽三条证据累积子句先买 + 3 秒内普通做市币判据不成立即硬出口全清；premise 字段）
     };
     const legs = PACK_DEFINITION.buyLegs;
     const bound = legs.filter((l) => l.pointType !== undefined);
-    check('F1 专属腿恰 P16~P28 携带绑定且类型逐条正确；ladder 十四腿无绑定',
-        bound.length === 11
+    check('F1 专属腿恰 P16~P29 携带绑定且类型逐条正确；ladder 十四腿无绑定',
+        bound.length === 12
         && legs.every((l) => (l.priority in BIND) === (l.pointType !== undefined) && (l.pointType === undefined || l.pointType === BIND[l.priority]))
         && legs.filter((l) => l.pointType === undefined).map((l) => l.priority).join(',') === '1,2,3,4,5,6,7,8,9,10,11,12,13,14',
         JSON.stringify(bound.map((l) => [l.priority, l.pointType])));
-    check('F2 绑定类型全在注册表；缺省不激活=P20（旧做市「强势做市币」，PT144）/ P24 / P25（T315 两类型）/ P27（T317 高点站住）/ P28（T321 回调低点）；缺省激活=P16 / P17 / P19 / P22 / P23 / P26（按包腿顺序）',
+    check('F2 绑定类型全在注册表；缺省不激活=P20（旧做市「强势做市币」，PT144）/ P24 / P25（T315 两类型）/ P27（T317 高点站住）/ P28（T321 回调低点）；缺省激活=P16 / P17 / P19 / P22 / P23 / P26 / P29（按包腿顺序）',
         bound.every((l) => POINT_TYPES.some((t) => t.id === l.pointType))
-        && bound.filter((l) => POINT_TYPES.some((t) => t.id === l.pointType && t.active === true)).map((l) => l.pointType).join(',') === 'famous_holder_cold_pit,strongbacker_solo_dance,steady_trend_climb,downtrend_recovery_reentry,stall_recovery_reentry,market_maker_regular_pit'
+        && bound.filter((l) => POINT_TYPES.some((t) => t.id === l.pointType && t.active === true)).map((l) => l.pointType).join(',') === 'famous_holder_cold_pit,strongbacker_solo_dance,steady_trend_climb,downtrend_recovery_reentry,stall_recovery_reentry,market_maker_regular_pit,mm_early_confirm'
         && bound.filter((l) => POINT_TYPES.some((t) => t.id === l.pointType && t.active === false)).map((l) => l.pointType).join(',') === 'market_maker_rhythm_pit,early_liquidity_entry,even_liquidity_release,high_hold_retail,hot_pullback_low');
     const mods = PACK_DEFINITION.modules;
     check('F3 主包启用 pointType 模块且 validatePack 通过', mods.pointType === 'v1' && validatePack(PACK_DEFINITION).valid === true);

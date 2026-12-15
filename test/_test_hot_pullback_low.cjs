@@ -192,28 +192,29 @@ check('B1 条目存在 / active:false / label / 判据全文 / policy 全豁免+
   assert.strictEqual(ENTRY.condition, COND);
   assert.deepStrictEqual(ENTRY.policy, { factorCheckArms: 'skip', actFront: 'pass', cheatCheck: 'skip', buyPoint: 'stuffingOnly' });
 });
-check('B2 版本 PT170 且 assertPointTypesValid 过 FA 真键集', () => {
-  assert.strictEqual(POINT_TYPE_VERSION, 'PT170');
+check('B2 版本 PT171（PT170=T321 本类型；PT171=T319 续二 mm_early_confirm）且 assertPointTypesValid 过 FA 真键集', () => {
+  assert.strictEqual(POINT_TYPE_VERSION, 'PT171');
   assertPointTypesValid([...mkFA().getFactorKeys()]);
 });
 
 console.log('C. 排位锁');
-check('C1 排位：unfired_low_activity → hot_pullback_low → high_hold_retail → even_liquidity_release → early_liquidity_entry → normal；共 15 类型、id 唯一', () => {
+check('C1 排位：mm_early_confirm（T319 续二）→ unfired_low_activity → hot_pullback_low → high_hold_retail → even_liquidity_release → early_liquidity_entry → normal；共 16 类型、id 唯一', () => {
   const ids = POINT_TYPES.map((t) => t.id);
   const idx = ids.indexOf(ID);
   assert.strictEqual(ids[idx - 1], 'unfired_low_activity');
+  assert.strictEqual(ids[ids.indexOf('unfired_low_activity') - 1], 'mm_early_confirm');
   assert.strictEqual(ids[idx + 1], 'high_hold_retail');
   assert.strictEqual(ids[idx + 2], 'even_liquidity_release');
   assert.strictEqual(ids[idx + 3], 'early_liquidity_entry');
   assert.strictEqual(ids[ids.length - 1], 'normal');
-  assert.strictEqual(POINT_TYPES.length, 15);
+  assert.strictEqual(POINT_TYPES.length, 16);
   assert.strictEqual(new Set(ids).size, ids.length, 'id 唯一');
 });
 check('C2 缺省有效阶梯不含本类型（对既有激活类型零行为变化）；有效阶梯逐项锁定', () => {
   const eff = effectivePointTypeActive(null);
   assert.strictEqual(eff[ID], false);
   const ladder = POINT_TYPES.filter((t) => eff[t.id] === true).map((t) => t.id);
-  assert.deepStrictEqual(ladder, ['downtrend_recovery_reentry', 'stall_recovery_reentry', 'famous_holder_cold_pit', 'strongbacker_solo_dance', 'suspected_weak_zhuang', 'smart_money_trend_climb', 'steady_trend_climb', 'market_maker_regular_pit', 'unfired_low_activity', 'normal']);
+  assert.deepStrictEqual(ladder, ['downtrend_recovery_reentry', 'stall_recovery_reentry', 'famous_holder_cold_pit', 'strongbacker_solo_dance', 'suspected_weak_zhuang', 'smart_money_trend_climb', 'steady_trend_climb', 'market_maker_regular_pit', 'mm_early_confirm', 'unfired_low_activity', 'normal']);
 });
 
 console.log('D. 判据九子句真值表与边界');
@@ -282,11 +283,12 @@ check('E1 ★★两层同文：注册表判据 ≡ 主包 P28 判据；无算术
   assert.ok(v.valid === true || (Array.isArray(v.errors) && v.errors.length === 0), JSON.stringify(v));
   assert.strictEqual(validatePack(PACK_DEFINITION).valid, true);
 });
-check('E2 腿形状：追加买腿数组末位 P28（P27 退为倒数第二位=既有腿位置 id 不漂移）/ pointType / first / cards 4 / signalGate 同 P27', () => {
+check('E2 腿形状：P28 位置不漂移（T319 续二 起末位是 P29，P28 退为倒数第二位、P27 倒数第三位）/ pointType / first / cards 4 / signalGate 同 P27', () => {
   const B = PACK_DEFINITION.buyLegs;
-  assert.strictEqual(B.length, 25);
-  assert.strictEqual(B[B.length - 1], L28);
-  assert.strictEqual(B[B.length - 2], L27);
+  assert.strictEqual(B.length, 26);
+  assert.strictEqual(B[B.length - 2], L28);
+  assert.strictEqual(B[B.length - 3], L27);
+  assert.strictEqual(B[B.length - 1].priority, 29);
   assert.strictEqual(L28.action, 'buy');
   assert.strictEqual(L28.pointType, ID);
   assert.strictEqual(L28.buyPhase, 'first');
@@ -324,7 +326,7 @@ check('F1 缺省未激活 → 同帧落 normal；实验级显式激活 → 归 h
   assert.strictEqual(r.type, ID);
   assert.strictEqual(r.label, LABEL);
   assert.deepStrictEqual(r.policy, ENTRY.policy);
-  assert.strictEqual(r.version, 'PT170');
+  assert.strictEqual(r.version, 'PT171');
   assert.deepStrictEqual(Object.keys(r.snapshot).sort(), [...Object.keys(GOOD)].sort());
 });
 check('F2 现行激活类型全部排在本类型之前（首匹配：本类型不抢任何现行类型的票）；本类型之后只有缺省未激活的试验类型', () => {

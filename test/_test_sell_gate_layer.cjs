@@ -368,8 +368,8 @@ console.log('C. SPT2 策略真值表（经引擎入口 judgeSellGateLayer，缺�
     const rHigh = SGL.judgeSellGateLayer(cfgLines, { marketCap: 20, ...FAME }, null);
     ok(!rLow.blocked && rHigh.blocked && rLow.pointType.type === 'low_cap' && rHigh.pointType.type === 'high_cap',
         'C11 famousHold.minProfitPct / almostLaunchPct 不再影响卖出门控（只看市值）');
-    ok(SGL.SELL_GATE_LAYER_VERSION === 'SG7' && SPTR.SELL_POINT_TYPE_VERSION === 'SPT4' // SPT4=T313 做市币止损档认两个做市买入类型
-        && at(20, {}, null).gateLayer.sellPointType.version === 'SPT4',
+    ok(SGL.SELL_GATE_LAYER_VERSION === 'SG7' && SPTR.SELL_POINT_TYPE_VERSION === 'SPT5' // SPT4=T313 做市币止损档认两个做市买入类型
+        && at(20, {}, null).gateLayer.sellPointType.version === 'SPT5',
         'C12 版本：门层留痕形状 SG7（通过门 weak_zhuang + 七过滤门），分类版本 SPT2 随 sellGateLayer.sellPointType 落档');
 }
 
@@ -507,7 +507,7 @@ console.log('E. 现场反证');
     const gleafNew = { ...gleaf, boughtByPointType: 'market_maker_regular_pit' };
     const rgNew = at(20, gleafNew, { id: 'p11', condition: 'peakProfitPct >= 80' });
     const rowKey = (r) => [r.id, r.hit, r.activated, r.blocked, r.exempt || null];
-    ok(!rgNew.blocked && rgNew.pointType.type === 'market_maker_loss' && rgNew.pointType.version === 'SPT4'
+    ok(!rgNew.blocked && rgNew.pointType.type === 'market_maker_loss' && rgNew.pointType.version === 'SPT5'
         && rowOf(rgNew, 'famous_hold').activated === false && rowOf(rgNew, 'smart_hold').activated === false
         && rowOf(rgNew, 'machine_hold').activated === false
         && JSON.stringify(rgNew.gateLayer.rows.map(rowKey)) === JSON.stringify(rg.gateLayer.rows.map(rowKey)),
@@ -556,7 +556,7 @@ console.log('E. 现场反证');
     const rn = at(7, FAME, null);
     const g = rn.gateLayer;
     ok(g.v === 'SG7' && g.pass === true && g.primary === null && Array.isArray(g.rows) && g.rows.length === 8
-        && g.sellPointType.type === 'low_cap' && g.sellPointType.version === 'SPT4'
+        && g.sellPointType.type === 'low_cap' && g.sellPointType.version === 'SPT5'
         && rn.pointType.note.includes('BNB') && rn.pointType.snapshot.marketCap === 7
         && rn.pointType.policy === SPTR.SELL_POINT_TYPES.find((t) => t.id === 'low_cap').policy
         && g.activation && g.summary.total === 8 && g.rows.every((r) => typeof r.value === 'string' && typeof r.line === 'string'
