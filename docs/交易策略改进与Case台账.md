@@ -9108,3 +9108,35 @@ AND tradedBlkCount >= 3 AND minMaxBlockSpan >= 3
 *`mm_early_confirm` 同样否证*：A≥50 命中 48 回合 Σ **+1.3734**（w1 −0.0095 / w2 +0.8804 / w3 +0.5025）；B chg5≥50 命中 18 回合 Σ +0.2835；C 全拦 116 回合 Σ +1.9475——全部拦错。
 
 *结论*：盲区真实存在（42% / 89% 的做市币买点 `mm_fast_block_pull` 结构性读 null），但「不足 11 块（极早期）+ 已涨得多」不是负桶：w2 / w3 两个正向窗里候选 A 拦掉的都是净正回合，w1 才省 0.26 B，合计打平略负；放宽线/全拦更伤。与 T313 续三十二「block 涨幅集中度」否证同源——极早期急拉与大涨赢家同形状。**不改 `mm_fast_block_pull`**（无法得到「不足 11 块就是错」的事前证据）；如要抓极早期坏票需另找维度，不再按块/涨幅集中度切。⚠静态读数不含资金让渡与时序，且基于 PT174/FP85 审计缓存三窗，未跑引擎 A/B。
+
+---
+
+## T328 「假做市形态」识别研究——开盘捆绑 + 臭名昭著钱包收割 + 散户对倒（2026-12-15，仅静态诊断、零代码改动）
+
+*起因*：用户看回测 `89d54bc2`（`t317x8-arm-w48-1`，PT176/FP87）票 `0x347076e4fb9b70d8106d8c8db1a2483341527777`（MIEMIE）的信号页：「感觉不是做市币，就一开始有一个捆绑买入，然后臭名昭著钱包买入后，流动性完全是散户对倒，这种怎么能识别出来呢」→ 做 as-of fire tick 的形态拆解 + w48 三窗 112 回合 + 旧窗口跨窗验证。
+
+*现场（MIEMIE；普通做市币 P26 首买 10:00:57.95Z，票龄 22.95s，+168.25% 入场，13 秒后下跌止损 B 在 −55.3% 离场；fire tick `[139278144,216,0,0.0776]`，pnl −0.1106 B）*：
+- t+3s `139278101`：**10 钱包同块买 0.99 BNB**（`launchBundleClusterSize=10` / `maxBuyWalletBlockWallets=10` / `launchBundleClusterSharePct=15.6`，`bundle2WalletBnbSharePct=66.84` 的最大来源）。
+- t+6s `139278108`：`0xa83b73f5`（famous+smart+notorious 三名单，行为组 partial）买 0.8415 BNB / 7,302.37 万枚（`famousBuySharePct=13.27`）；t+15s `139278127` 卖**同量 7,302.37 万枚** = 0.7989 BNB（`famousSoldRatio=0.949`；9 秒原数往返离场）。`fam_harvest` hit=true（仅 2 回合命中之一）但普通做市币 policy 只激活 12 条 `mm_*` 臂；`mm_notorious_holder` 读 `notoriousWalletCircPct=0`（已清仓）放行。
+- t+7 / 14 / 22s：开盘 10 钱包分 3 批（3/2/5 个钱包同块）**各卖恰好 50.0%** 持仓（`maxBuyCluster.soldTokPct=50` / `soldHalfWalletPct=100`；`launchSellBundleClusterSize=5`，3s 后 t+25 变 10）；pre-fire 同块多钱包卖额占卖额 40.9%。
+- t+13s：`0x84857972` 卖 2,295 万枚 = `0xd9300f8d` t+4s 买同量（跨地址原数配对，同 trader 合约 `0xe8aff5b3`）；t+13/19/20s 3 钱包团伙 `0x52712c39`/`0xda7ffdcb`/`0x8de1cf04`（同 trader `0x9689992f`）分 3 块复买 0.693 BNB（`split_buy` hit；`repeatBuyerWallets=3`、`repeatBuyerWalletSharePct=8.33`、`repeatBuyerBnbSharePct=10.93`）。
+- t+20s 等额对 0.1485×2；**t+21s `139278142` 1.3283 BNB 拉盘块**（`0x3aea946d` machine 钱包 0.7343 + `0x34952e57` / `0x84719221` 等额 0.2970×2；价格 1.25e-8→1.63e-8）；t+22.95 fire。
+- pre-fire 汇总（57 笔：42 买 / 15 卖）：买 6.34 BNB / 36 钱包，卖 2.251 BNB / 15 钱包；**卖额 86.8% 来自己买过的钱包**（另 0.298 BNB 为跨地址原数配对 → 实质 100%）；`exactRtSellSharePct=26.67%`、`crossExactSellCount=1`（现行 T326 臂 60∧2 不拦）；`bundle4WalletBuyerSharePct=27.78`（T325 臂 60 不拦）；`notoriousBuyWallets=1`。
+- fire 帧 12 条做市臂全部擦肩：`mm_notorious_holder 0%`、`mm_pure_pair_share 66.84<92`、`mm_multi_wallet_bundle 27.78<60`、`mm_giant_buy_block 1.33<3`、`mm_double_giant_block 2.32<2.6`、`mm_big_buyer_dumping`（最大单笔 0.84<1.5B）、`mm_burst_then_dry`（1.33<1.41 且 postPeakLiqPct 27.51>15）、`mm_fast_block_pull 20.75<50`、`mm_pulse_leg —`、`mm_holder_stall 上升`、`mm_heavy_sell_pressure 64.49>50`。
+
+*口径与工具*：全部特征只读 fire tick 前缀（`asis` verified 定位，非尘 tick 第 `sinceLaunchTrades` 笔；含 fire tick）。`scripts/mm-gate-audit/81-mm-fake-shape-extract.cjs`（182 跑，只读零写库：tick 缓存重建 fire 前缀 + 全部候选 calc 特征；`maxBlockBuyWallets` 对账 1080 条零差异、`famousGroups` 对账引擎 T320 十六键 4320 项零差异）；`81-mm-fake-shape-analyze.js`（本地单字段扫描/分桶/组合）；`81-mm-fake-shape-validate.js`（跨数据集验证）。三套数据：**w48 三窗**（`logs/mm-audit-20261215-w48`，`a0492195`/`7cf6f6ec`/`9715271e`，PT174/FP85；普通做市币已成交 **112 回合 / 24 胜 / Σ+0.9032 B**）；**old4 四窗**（`logs/mm-audit-w4`，12-05~12-14，143 回合）；**pt155 三窗**（`logs/mm-audit-20261212-pt155`，125 回合）。后两者含与 w48 重叠时段（w3/w4），按逐窗看方向。产物 `logs/mm-fake-shape-20261215/{features,features-w4dir,features-pt155}.jsonl`（不进 git）。
+
+*结论一：用户点名的「对倒/同步派发」指纹本身不区分盈亏（w48 112 回合）*：`maxBuyCluster.soldTokPct>=50` 13 回合 **+0.931 B**（含 DOGE +0.242 / 羊来 +0.810 / 中式英语 +0.409）、`multiSellerBnbSharePct>=70` 13 回合 −0.418（old4/pt155 反向 +1.39/+1.38）、`exactRtSellSharePct>=50` 52 回合 +1.062、`buyBnbShareFromPriorBuyerPct>=90` 49 回合 +1.418、`bothWalletSharePct>=30` 21 回合 +0.975、`washWalletCount>=12` 9 回合 +0.064、`maxBuyWalletBlockWallets>=10` 15 回合 −0.307（w3 +0.473；旧窗反而正 +2.37/+2.04）、`firstBlockBuySupplyPct>=8` w48 64 回合 −1.926（三窗全负）但旧窗 12-05~12-08 反向（命中组好于留集）。→ 对倒/往返/簇卖特征在赢家身上同样常见，放宽 T326/T325 线会误杀赢家；不单立。
+
+*结论二：跨三套数据集方向一致的候选（每套命中组 Σpnl 均 <0，且胜率/ROI 低于留集）*：
+
+| 候选（as-of fire） | w48（112） | old4（143） | pt155（125） | 备注 |
+|---|---|---|---|---|
+| `maxBlockBuyBnb >= 1.3`（单块大买单拉盘；w48 命中 21 回合 2 胜 −0.900；剔除现行 T325/T326 两臂后 15 回合 1 胜 −0.713） | 21/2胜(10%)/−0.900 | 21/5(24%)/−0.313 | 28/9(32%)/−0.283 | 1.3~1.35 三套全负、1.4~1.5 三套 **0 胜**；1.25~1.3 旧窗为正（线敏感）；旧窗 1.3684 雪球自拉 +0.314 为误杀大赢家；现有 `mm_giant_buy_block` 线 3 与 `mm_burst_then_dry`（≥1.41 ∧ postPeakLiqPct<15）均漏 MIEMIE（1.3283 / 27.51） |
+| `famousSpwBuyWallets >= 1`（famous 行为组 scalper/partial/swing 买过） | 51/5(10%)/−1.563 | 72/18(25%)/**+2.590** | 63/19(30%)/**+2.809** | 三套胜率均远低于留集（10/31、25/48、30/47%）但旧窗净额仍正（少数大赢家）；**T320 行为分组本身是 12-05~12-14 四窗样本内产物**（memory 已警示不能当规则证据）；12-14 之后严格 OOS 子集 15 回合 1 胜 −0.628 方向仍符（n 小） |
+| `famousSpwBuyWallets>=1 ∧ maxBlockBuyBnb>=1.3`（目标票同时命中） | 12/0胜 −0.653 | 14/0胜 −0.667 | 14/3(21%)/−0.394 | 跨三套约 40 回合仅 3 胜（pt155 w1 两小胜 +0.025）；含样本内 famous 分组，仅候选 |
+| `repeatBuyerWalletSharePct >= 10`（≥2 个块复买的钱包占比；目标 8.33 未到线；`repeatBuyerBnbSharePct>=10` 71 回合 −0.70、目标 10.93 命中） | 10/0 −0.463 | 17/4 −0.419 | 23/6 −0.440 | 旧窗 w2 小正 +0.08；现有 `split_buy`（0.3~1B 拆单带）在旧窗为正（old4 9/4 +0.755 / pt155 7/4 +0.948）不宜直接接 |
+| `crowdWallets30s >= 40`（目标恰 40） | 9/0 −0.446 | 6/1 −0.142 | 9/2 −0.189 | 样本小（24 回合）、线值贴目标值；existing `crowd_buy_in` 线 12 在普通做市币几乎恒中（108/112），未激活 |
+| `notoriousBuyWallets >= 1`（臭名昭著钱包买过，即使已清仓） | 12/1 −0.430 | 14/1 −0.076 | 11/1 +0.088 | 总 37 回合 3 胜（≈8%）但胜者是强做市 `币安先生` +0.433（notorious 买了但没卖）→ 会误杀大赢家；`notorious soldRatio>=0.7` 6 回合 1 胜样本太小 |
+
+*结论三（机制读法）*：MIEMIE 可事前识别的主信号是「**单块 ≥1.3 BNB 的拉盘块**（t+21 1.3283B 把价从 1.25e-8 顶到 1.63e-8，fire 正好接在顶上）」+「**famous 快进快出组（partial 蚂蚁仓）买后 9 秒原数清仓**（fam_harvest 已算但 MM policy 未激活）」；「开盘 10 钱包捆绑 / 10 钱包同步卖 50% / 卖额 86.8% 来自买方 / 原数往返 26.7%」是同一形状的伴随特征，但在获胜做市币中也常见、不能单作判据。**未改任何代码/注册表/策略包，未跑引擎 A/B**；候选臂（如把 `mm_burst_then_dry`/`mm_giant_buy_block` 的 `maxBlockBuyBnb` 线值下调、或新增 famous 行为组臂）须用户裁定后在 182 跑三窗引擎 A/B（对现行含 T325/T326 的基线，注意 famous 分组的样本内警示与雪球自拉误杀）。
