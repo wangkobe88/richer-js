@@ -41,13 +41,14 @@ done
 [ -n "$DRY" ] && { echo "[dry] 未写库"; exit 0; }
 echo "━━ 实验行（$(wc -l < "$IDS" | tr -d ' ') 条）"; cat "$IDS"
 SPECS=$(awk '{printf "%s:%s ", $1, $3}' "$IDS")
+CMP=""
+for w in gd w2 w3 w4; do
+  b=$(awk -v w="$w" '$1=="base" && $2==w {print $3}' "$IDS"); a=$(awk -v w="$w" '$1=="arm" && $2==w {print $3}' "$IDS")
+  CMP="$CMP $w=$b:$a"
+done
 cat <<EOF
 跑批（182，隔离工作树内）：
   setsid nohup bash scripts/mm-early-study/run-ab-confirm.sh <HEAD 短 sha> v1 7200 $SPECS > logs/mm-early-study/run-ab-confirm-v1.out 2>&1 &
-对拍（跑完后，只读）：
-  node scripts/mm-early-study/compare-ab-confirm.cjs \\
-    gd=\$(awk '$1=="base"&&$2=="gd"{b=$3} $1=="arm"&&$2=="gd"{a=$3} END{print b":"a}' $IDS) \\
-    w2=\$(awk '$1=="base"&&$2=="w2"{b=$3} $1=="arm"&&$2=="w2"{a=$3} END{print b":"a}' $IDS) \\
-    w3=\$(awk '$1=="base"&&$2=="w3"{b=$3} $1=="arm"&&$2=="w3"{a=$3} END{print b":"a}' $IDS) \\
-    w4=\$(awk '$1=="base"&&$2=="w4"{b=$3} $1=="arm"&&$2=="w4"{a=$3} END{print b":"a}' $IDS)
+对拍（跑完后，只读；⚠ heredoc 里的 awk 程序不能写 \$1/\$2——未加引号的 heredoc 会先展开它们）：
+  node scripts/mm-early-study/compare-ab-confirm.cjs$CMP
 EOF

@@ -33,10 +33,11 @@ const same = (a, b) => JSON.stringify(sortKeys(a)) === JSON.stringify(sortKeys(b
   let bad = 0;
   for (const spec of process.argv.slice(2)) {
     const role = spec.slice(0, spec.indexOf(':')); const id = spec.slice(spec.indexOf(':') + 1);
-    const r = await db.from('experiments').select('id,name,trading_mode,status,config').eq('id', id).single();
+    const r = await db.from('experiments').select('id,experiment_name,trading_mode,status,config').eq('id', id).single();
     if (r.error || !r.data) throw new Error(`实验读取失败 ${id}: ${r.error && r.error.message}`);
     const e = r.data; const cfg = e.config || {};
-    const m = /^t319x2-(base|arm)-([a-z0-9]+)$/.exec(e.name || '');
+    const eName = e.experiment_name || '';   // 列名 experiment_name（experiments 表无 name 列）
+    const m = /^t319x2-(base|arm)-([a-z0-9]+)$/.exec(eName);
     const p = await pack(cfg.strategyId);
     const override = R.resolvePointTypeOverride(cfg.pointTypes);
     const active = R.effectivePointTypeActive(override);
@@ -52,7 +53,7 @@ const same = (a, b) => JSON.stringify(sortKeys(a)) === JSON.stringify(sortKeys(b
     };
     if (Object.values(checks).some((v) => !v)) bad++;
     rows.push({ role, win: m ? m[2] : '?', id, cfg, checks });
-    console.log(`PREFLIGHT ${role}:${id} name=${e.name} pack=${p.name} v${p.version} 机制启用=${en.enabled} 早买类型激活=${active[DEF.TYPE_ID]} 激活来源=${override ? '实验级覆盖' : '注册表缺省'} `
+    console.log(`PREFLIGHT ${role}:${id} name=${eName} pack=${p.name} v${p.version} 机制启用=${en.enabled} 早买类型激活=${active[DEF.TYPE_ID]} 激活来源=${override ? '实验级覆盖' : '注册表缺省'} `
       + (Object.values(checks).every((v) => v) ? 'OK' : 'BAD ' + JSON.stringify(checks)));
   }
   // 同窗口两条实验：config 只差 strategyId / strategyResolved / pointTypes
