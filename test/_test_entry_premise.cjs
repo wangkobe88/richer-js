@@ -18,6 +18,7 @@
  *   I A/B 对拍包构造纯函数（ab-definition-confirm.cjs）
  *   J 早买腿不得妨碍确认腿（续：冷却锚撤回 / 让位 / 撤回回合）——首轮对拍三种妨碍的事故现场反证
  *   K 确认帧补门（续二：前提成立的那一刻按确认类型的 policy 再过一遍门；确认腿会拒=硬出口；不写信号行）
+ *   L 前提离场撤回回合时复位入场锚（续三：再买回来的仓位重新成为首买；★捆绑拉盘离场腿误触发事故现场反证）
  *
  * 用法：node test/_test_entry_premise.cjs
  */
@@ -1088,6 +1089,114 @@ console.log('K. 确认帧补门（T319 续二 续二：前提成立的那一刻 
     fa.confirmEntryPremise(ADDR, T0);
     assert.strictEqual(fa.markEntryPremiseChecking(ADDR), false, '已确认');
     fa.releaseEntryPremiseChecking('0xunknown');
+  });
+}
+
+
+// ───────────────────────── L ─────────────────────────
+console.log('L. 前提离场撤回回合时复位入场锚（T319 续二 续三：再买回来的仓位重新成为「首买」）');
+{
+  const { ConditionEvaluator } = require('../src/strategies/ConditionEvaluator');
+  const PACK = require('../scripts/deploy-trading-strategy.cjs').PACK_DEFINITION;
+  const LEG = PACK.sellLegs.find((l) => l.id === 'bundlePumpExit');
+  const EV = new ConditionEvaluator();
+  const A2 = '0xreentry';   // 与外层 ADDR 不同票
+  const mkF = () => {
+    const fa = new FourMemeFactorAggregator({}, { info() {}, warn() {}, error() {}, debug() {} });
+    fa.registerToken(A2, { createdAtMs: T0, totalSupply: 1e9, symbol: 'R', creatorAddress: null });
+    return fa;
+  };
+  let li = 0;
+  const mk = (ts, bn, bnb, w, buy = true) => ({ token_address: A2, trade_type: buy ? 'buy' : 'sell', trader_address: w, sender_address: null, price_bnb: 1e-9, price_usd: 1, bnb_amount: bnb, token_amount: 1e6, block_number: bn, timestamp: ts, tx_hash: '0xl' + (++li), log_index: 0 });
+  /** 一个簇：同块 n 个钱包各买 per BNB */
+  const cluster = (fa, ts, bn, n, per = 0.1) => { for (let i = 0; i < n; i++) fa.processTick(mk(ts + i * 100, bn, per, `w${bn}_${i}`), {}); };
+  /** 下一块的一笔散买 → 让上一块闭合（块号前进才判簇） */
+  const flushAt = (fa, ts, bn) => fa.processTick(mk(ts, bn, 0.01, `wf${bn}`), {});
+  const buyAt = (fa, t) => fa.setBuyState(A2, { buyPriceBnb: 1e-9, buyTime: t, buySignalAt: t });
+  const sellTick = (fa, ts, bn) => fa.processTick(mk(ts, bn, 0.05, `ws${bn}`, false), {});
+  const fire = (fa, t) => EV.evaluate(LEG.condition, fa.buildFactorMap(A2, t));
+
+  /** 早买 → 簇1 → 前提离场（全清）→ [revert ? 复位入场锚 : 不复位] → 再买 → 簇2（在早买与再买之间？不是——在再买之前）→ 一笔卖出 tick */
+  const run = (revert) => {
+    const fa = mkF();
+    fa.processTick(mk(T0 + 1000, 100, 0.05, 'w0'), {});
+    buyAt(fa, T0 + 2000);                                        // 早买成交（首买锚 = 2000）
+    cluster(fa, T0 + 4000, 200, 5); flushAt(fa, T0 + 5000, 201); // 簇1（入场后）
+    fa.clearBuyState(A2);                                        // 前提未确认离场：全清
+    if (revert) fa.revertEntryAnchors(A2);
+    buyAt(fa, T0 + 6000);                                        // 普通做市腿再买（基线买点）
+    cluster(fa, T0 + 7000, 202, 5); flushAt(fa, T0 + 8000, 203); // 簇2（再买之后）
+    const before = { n: fa.buildFactorMap(A2, T0 + 8500).entryBundleBuyClusters, since: fa._states.get(A2)._bundleCountingSince };
+    sellTick(fa, T0 + 9000, 204);                                // 最新一笔是卖出
+    return { fa, before, m: fa.buildFactorMap(A2, T0 + 9500), fired: fire(fa, T0 + 9500) };
+  };
+  check('L1 ★事故现场反证（第二轮对拍金狗 190 `0xbdbc5a1b`：前提离场 → 再买 13 秒后被捆绑拉盘离场腿全清 +5%，基线拿到毕业 +264%）：不复位入场锚 = 再买仓位继承早买那一轮的簇 → 误触发', () => {
+    const bad = run(false);
+    assert.strictEqual(bad.before.since, T0 + 2000, '首买锚仍是早买时刻（全清不重置）');
+    assert.strictEqual(bad.m.entryBundleBuyClusters, 2, '★簇1（早买那一轮）被算进再买仓位的「入场后」');
+    assert.strictEqual(Number(bad.m.entryBundlePairGapSec), 3);
+    assert.strictEqual(bad.fired, true, '★再买仓位上捆绑拉盘离场腿条件为真（误触发）');
+    const good = run(true);
+    assert.strictEqual(good.before.since, T0 + 6000, '再买重新成为首买（锚 = 再买时刻）');
+    assert.strictEqual(good.m.entryBundleBuyClusters, 1, '只计再买之后的簇');
+    assert.strictEqual(good.m.entryBundlePairGapSec, null);
+    assert.strictEqual(good.fired, false, '不误触发');
+  });
+  check('L1b 复位不伤机制本身：复位 + 再买之后新出现两簇（间距 ≤30s）+ 最新一笔是卖出 → 捆绑拉盘离场腿照常触发', () => {
+    const fa = mkF();
+    fa.processTick(mk(T0 + 1000, 100, 0.05, 'w0'), {});
+    buyAt(fa, T0 + 2000); cluster(fa, T0 + 4000, 200, 5); flushAt(fa, T0 + 5000, 201);
+    fa.clearBuyState(A2); fa.revertEntryAnchors(A2); buyAt(fa, T0 + 6000);
+    cluster(fa, T0 + 7000, 202, 5); flushAt(fa, T0 + 8000, 203);
+    cluster(fa, T0 + 8500, 205, 5); flushAt(fa, T0 + 9500, 206);
+    sellTick(fa, T0 + 10000, 207);
+    const m = fa.buildFactorMap(A2, T0 + 10500);
+    assert.strictEqual(m.entryBundleBuyClusters, 2); assert.strictEqual(Number(m.entryBundlePairGapSec), 1.5);
+    assert.strictEqual(EV.evaluate(LEG.condition, m), true);
+  });
+  check('L2 复位范围恰为入场锚类七键（捆绑拉盘簇计数 / 首买锚 / 相邻间距 / 簇时刻表 / 买入臂 / 买入点位活跃度 / 弱庄标记）；其余状态键不动', () => {
+    const fa = mkF();
+    fa.processTick(mk(T0 + 1000, 100, 0.05, 'w0'), {});
+    buyAt(fa, T0 + 2000); cluster(fa, T0 + 4000, 200, 5); flushAt(fa, T0 + 5000, 201); cluster(fa, T0 + 5100, 202, 5); flushAt(fa, T0 + 5200, 203);
+    fa.markBoughtByPointType(A2, 'mm_early_confirm'); fa.markEntryActivity(A2, T0 + 2000); fa.markEntryWeakZhuang(A2, true); fa.markLastExitKind(A2, 'other', T0 + 5600);
+    const s0 = fa._states.get(A2);
+    const keep = { tradeCount: s0.tradeCount, lastTickAt: s0.lastTickAt, lastExitKind: s0._lastExitKind, prem: fa.getEntryPremise(A2), map0: fa.buildFactorMap(A2, T0 + 6000) };
+    assert.strictEqual(s0._boughtByPointType, 'mm_early_confirm'); assert.strictEqual(s0._entryWeakZhuangShape, 1);
+    assert.strictEqual(fa.revertEntryAnchors(A2), true);
+    const s1 = fa._states.get(A2);
+    assert.strictEqual(s1._bundleCountingSince, null); assert.strictEqual(s1._entryBundleBuyClusters, 0); assert.strictEqual(s1._entryBundlePairMinGapSec, null); assert.strictEqual(s1._bundleClusterTs, null);
+    assert.strictEqual(s1._boughtByPointType, null); assert.strictEqual(s1._entryActTotalBnb30s, null); assert.strictEqual(s1._entryWeakZhuangShape, null);
+    assert.strictEqual(s1.tradeCount, keep.tradeCount); assert.strictEqual(s1.lastTickAt, keep.lastTickAt); assert.strictEqual(s1._lastExitKind, 'other', '最近一次卖出腿 kind 不动');
+    assert.deepStrictEqual(fa.getEntryPremise(A2), keep.prem);
+    const m1 = fa.buildFactorMap(A2, T0 + 6000);
+    const changed = Object.keys(keep.map0).filter((k) => keep.map0[k] !== m1[k]);
+    assert.deepStrictEqual(changed.sort(), ['boughtByPointType', 'entryActTotalBnb30s', 'entryWeakZhuangShape', 'entryBundleBuyClusters', 'entryBundlePairGapSec'].sort(), '因子表只有入场锚类键变化');
+    assert.strictEqual(fa.revertEntryAnchors('0xunknown'), false);
+  });
+  check('L3 ★引擎 _revertPremiseRound：撤回回合成功 → 入场锚复位恰一次；撤回失败（回合记录对不上）→ 不复位', () => {
+    const run = (pairsOk) => {
+      const fa = mkF(); const pool = new (require('../src/core/token-pool'))(mkLogger(), null, null, {});
+      pool.addToken({ token: A2, chain: 'bsc', symbol: 'R' });
+      fa.markBoughtByPointType(A2, 'mm_early_confirm'); fa.processTick(mk(T0 + 1000, 100, 0.05, 'w0'), {}); buyAt(fa, T0 + 2000);
+      cluster(fa, T0 + 4000, 200, 5); flushAt(fa, T0 + 5000, 201);
+      pool.addCompletedPair(A2, 'bsc', { buyTime: T0 + 2000, sellTime: pairsOk ? T0 + 5600 : T0 - 600000, returnRate: 3, pnl: 0 });
+      const ctx = { _premiseEnabled: true, _experimentId: 'e', logger: mkLogger(), _tokenPool: pool, _factorAggregator: fa,
+        _revertPremiseRound: AbstractTradingEngine.prototype._revertPremiseRound };
+      const r = ctx._revertPremiseRound({ token: A2, chain: 'bsc', symbol: 'R' }, T0 + 5600);
+      return { r, since: fa._states.get(A2)._bundleCountingSince, n: fa._states.get(A2)._entryBundleBuyClusters, bpt: fa._states.get(A2)._boughtByPointType };
+    };
+    assert.deepStrictEqual(run(true), { r: true, since: null, n: 0, bpt: null });
+    assert.deepStrictEqual(run(false), { r: false, since: T0 + 2000, n: 1, bpt: 'mm_early_confirm' });
+  });
+  check('L4 复位后由再买重新写入「写一次」的买入臂锁存（再买信号的类型 / 买入点位活跃度 / 弱庄标记）', () => {
+    const fa = mkF();
+    fa.processTick(mk(T0 + 1000, 100, 0.05, 'w0'), {});
+    fa.markBoughtByPointType(A2, 'mm_early_confirm'); fa.markBoughtByPointType(A2, 'market_maker_regular_pit');
+    assert.strictEqual(fa._states.get(A2)._boughtByPointType, 'mm_early_confirm', '写一次：首买定终身');
+    fa.revertEntryAnchors(A2);
+    fa.markBoughtByPointType(A2, 'market_maker_regular_pit'); fa.markEntryActivity(A2, T0 + 6000); fa.markEntryWeakZhuang(A2, false);
+    assert.strictEqual(fa._states.get(A2)._boughtByPointType, 'market_maker_regular_pit', '★再买仓位的买入臂 = 再买信号的类型');
+    assert.strictEqual(typeof fa._states.get(A2)._entryActTotalBnb30s, 'number'); assert.strictEqual(fa._states.get(A2)._entryWeakZhuangShape, 0);
   });
 }
 

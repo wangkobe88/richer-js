@@ -2951,6 +2951,11 @@ class AbstractTradingEngine extends ITradingEngine {
   _revertPremiseRound(token, sellTimeMs) {
     if (!this._premiseEnabled) return false;
     const ok = this._tokenPool.removeLastCompletedPair(token.token, token.chain || 'bsc', sellTimeMs);
+    if (ok) {
+      // 这一轮不算数 = 入场锚类状态一并复位：再买回来的仓位重新成为「首买」（否则继承早买那一轮的捆绑拉盘簇计数等，
+      //      捆绑拉盘离场腿会在再买仓位上误触发——第二轮对拍金狗 190 0xbdbc5a1b）
+      this._factorAggregator.revertEntryAnchors(token.token);
+    }
     if (!ok) {
       this.logger.warn(this._experimentId, 'EntryPremise',
         `${token.symbol || token.token.slice(0, 10)} 前提离场后撤回「已完成交易对」失败（该票对首买腿保持不可见）| sellTime=${sellTimeMs}`);

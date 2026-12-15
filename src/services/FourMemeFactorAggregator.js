@@ -3487,6 +3487,27 @@ class FourMemeFactorAggregator extends EventEmitter {
     }
 
     /**
+     * T319 续二 续三：前提离场撤回回合时，把「首买锚」类入场态一并复位——这一轮不算数，下一次买入重新成为这一票的首买。
+     * ★为什么：入场锚定的单调计数（T280g 捆绑拉盘簇 `_entryBundleBuyClusters` / 首买锚 `_bundleCountingSince` / 相邻簇间距）
+     *   与写一次的买入臂锁存（`_boughtByPointType` / `_entryActTotalBnb30s` / `_entryWeakZhuangShape`）只在「首买」写、全清不重置——
+     *   前提离场后再买回来的仓位会继承早买那一轮的锚：早买到再买之间的簇被算进「入场后」，捆绑拉盘离场腿在再买仓位上
+     *   误触发（第二轮对拍金狗 190 `0xbdbc5a1b`：再买 13 秒后被全清 +5%，基线拿到毕业 +264%）。
+     * 已计簇的块标记不动（它们早于新的首买锚，不会重计）。**只有引擎在前提离场撤回回合成功后调用**。
+     */
+    revertEntryAnchors(tokenAddress) {
+        const state = this._states.get(tokenAddress);
+        if (!state) return false;
+        state._bundleCountingSince = null;
+        state._entryBundleBuyClusters = 0;
+        state._entryBundlePairMinGapSec = null;
+        state._bundleClusterTs = null;
+        state._boughtByPointType = null;
+        state._entryActTotalBnb30s = null;
+        state._entryWeakZhuangShape = null;
+        return true;
+    }
+
+    /**
      * T319 续二 续二：标记「确认帧补门评估中」（前提条件刚成立、统一门层正在按确认类型的 policy 评估）。写一次：
      * 待确认 ∧ 未在评估 → true；已在评估 / 已确认 / 无前提 → false（防同一票重复评估）。评估期间 _premiseObserve 恒 none
      *（既不重复发起、也不按时限离场——等这次评估的结论）。
