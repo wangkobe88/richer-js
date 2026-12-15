@@ -9044,3 +9044,25 @@ AND tradedBlkCount >= 3 AND minMaxBlockSpan >= 3
 - 单测：新增 `test/_test_mega_cap_first_reach.cjs`（9 条：探针/FactorBuilder 透传、锁存秒数、写一次、入场即≥40→0、新仓重置、从未到达 null、★两阶段 defer ≡ 直推、阈值对锁 39.999999/4.0000001e-8 + 源码锁、分类真值表（40 恰线/300 恰线/300.01/null/键缺席/市值 36 回落）、门层端到端（mega_cap 在场门 skip、后期到达 ultra_cap famous 照拦）、条件文本与启动防线）；同步 `_test_sell_point_type_router`（115 通过）、`_test_sell_gate_layer`（203 通过）、`_test_fourmeme_fa_factors`（键集白名单 +secToMcap40AfterEntry，42 通过）；相关回归 `_test_mm_regular_type` / `_test_sell_debounce_leg_config` / `_test_clone_experiment` / `_test_factor_sell_filter` / `_test_gate_layer` / `_test_fp_arm_add_mix` / `_test_high_hold_gate_arms` / `_test_high_hold_retail` / `_test_dev_unwound_arm` / `_test_tiny_buy_crowd_arm` / `_test_dust_padded_crowd_arm` / `_test_sec_since_peak` / `_test_t280g_bundle_pump_exit` / `_test_smart_unwound_release` / `_test_famous_behavior_factors` 全绿（`_test_activity_window_factors` H1 为 main 存量红灯：提速第三批改了 `_activityFactors(state, now, neededKeys)` 签名，与本次无关）。
 
 *引擎 A/B*：待跑（对拍两臂 = 现 mega_cap 条件 vs `mega_cap:false`〔= ultra_cap 原规则〕；钉包沿用 `t323-pin-v132`；待并行会话 T326 回测槽释放后跑）。
+
+---
+
+## T326 做市买点帧门·原数买回原数卖回臂 `mm_exact_roundtrip`（FP88 / PT177；2026-12-15）
+
+*起因*：2026-12-15 用户看实盘 `b2f2c713` 票 `0xaa6a5ed8d38cf7edb9d8f048edc8699e384c7777`（PNUTLESS）信号页：「买入之前的交易记录透露着非常浓的作弊味道，但是又说不上来具体的特征是什么，请你帮忙诊断一下」→ 诊断（原数买回原数卖回/精确往返 + 跨地址同额配对是案子的核心指纹）后用户裁定：「『原数买回原数卖回』这类往返检测键——『精确往返 + 跨地址同额配对』这个特征肯定是要搞的，搞吧，按道理也是落一个因子门。」
+
+*现场（实盘 b2f2c713，PT173/FP85，普通做市币 P26 买入）*：11:46:38.712Z 买入 0.004 BNB（fire 帧 42 笔 tick/41 笔喂 FA；票龄 16.7s，`currentVsLaunchPct=99.69%`），11:47:03 卖出 −44.6%。买入前 42 笔里：dev `0xfe1a177e` 创建块自买 1 BNB（153,711,975 枚 = 15.37% 供应）后在 4/9/14/43s 分四笔卖光（+0.156 BNB）；4~12s 块 913/915/917/929 分别有 4/5/4/7 个钱包成块阶梯买入把价格从 6.4e-9 顶到 12.6e-9（+97%）；fire 帧 10 笔卖单中有 6 笔「原数卖回」= 60.00%——4 笔同钱包原数往返平仓（`0x11f01801`/`0x626291e1`/`0x24f8f907`/`0x82aa0e41`：卖出 token 量与此前自己买单精确相等）+ 2 笔跨地址同额配对（`0x3c1892b9` 卖 19,771,045.042918034 = `0x499d8e56` 买同量；`0xf5a2f7c4` 卖 28,053,520.62576608 = `0xf5bdecae` 买同量）；同钱包往返钱包占比 4/29 = 13.79%。全窗口 35 个买入钱包 43 秒内原数卖回（31 同地址精确往返 + 2 对跨地址配对）、全组净亏 0.136 BNB（刷量成本）；fire 帧同时满足 T325 的 `bundle4WalletBuyerSharePct=62.07>=60`（主代码 FP86 起也会拦），但用户要求把「原数买回原数卖回」单独落因子门。
+
+*口径（FA 新键三件，写点 `_applyWalletAggregation` 钱包段唯一汇合点——直推/defer 每 tick 恰计一次，全史不裁，链上序 `(block_number, log_index)` 定序 → 两阶段 defer 乱序收敛）*：
+- `exactRoundTripSellSharePct` = 卖单中「原数卖回」笔数占比 %：卖出 tick 的 token 量与此前某笔买入 tick 精确相等（同钱包=原数往返平仓 / 另一钱包=跨地址同额配对）；tick 量按 10 位有效数字量化成桶（`rtAmountKey`）、买入最小链上序 `buyMin` 与卖单列表 `sells` 逐桶重算贡献差量更新全局计数（`rtBookContribution`，取全体买入序最小两个不同钱包 O(1) 判跨地址）；无卖单=null fail-open。
+- `crossWalletExactSellCount` = 跨地址同额配对卖单数（卖出 tick 精确等于**另一钱包**此前某笔买入 tick 的同量；同钱包匹配不计数，own∧other 同时成立只计 1）；无卖单=0。
+- `exactRoundTripWalletSharePct` = 同钱包精确往返钱包占比 %（累计买入 token ≈ 累计卖出 token 的钱包数 ÷ 全史买入钱包数 ×100；`rtApproxEq` 相对容差 1e-9 抗 defer 求和序差；无买入钱包=null）；观察键。
+- 案源帧真 FA 重放：`exactRoundTripSellSharePct=60`、`crossWalletExactSellCount=2`、`exactRoundTripWalletSharePct=13.79`。
+
+*门臂与静态依据*：`mm_exact_roundtrip`（类别 `anti_cheat`「反作弊识别」）= `exactRoundTripSellSharePct >= 60 AND crossWalletExactSellCount >= 2`（缺证据 fail-open；显式激活臂 `ACTIVATION_ONLY_ARM_CODES` 末位，仅 `market_maker_regular_pit` policy `factorCheckArmActivate` 激活（12 条），`mm_early_confirm` 不激活且 `CONFIRM_GATE_SKIP_ARM_CODES` 确认帧补门跳过）。静态依据（w48 三窗 `a0492195`/`7cf6f6ec`/`9715271e`，PT174/FP85 同代码基线，普通做市币已成交 112 回合；逐票 fire 帧按 `ft=[块,log序,向,额]` 截前缀 + 非尘 tick 口径）：命中 10 回合（w1 3 / w2 4 / w3 3）**0 胜** Σ −0.4947 B / ROI −24.7% vs 留集 102 回合 23.5% / +1.398 B / +6.9%；逐窗命中 ROI 均低于留集（w1 −25.8% vs −10.4%；w2 −29.8% vs +5.8%；w3 −16.9% vs +43.8%）；放宽 share>=50 为 13 回合 1 胜 Σ −0.4640 B / ROI −17.8%。`mm_early_confirm` 早买帧命中 2 回合 0 胜（n=2 小样本）。单独 `exactRoundTripWalletSharePct` / 单独 `crossWalletExactSellCount` 与 `mm_multi_wallet_bundle` 等既有键无稳定增量（同钱包原数往返在正常做市回合也常见：112 回合 rtShare 中位 10%——因此只作观察/门行展示不作单轴判据；门判据取「原数卖回卖单占比过半 + 跨地址同额配对 ≥2」组合）。
+
+*实现（main）*：`src/services/FourMemeFactorAggregator.js` 新增 state `_rtWalletBuyTok`/`_rtWalletSellTok`/`_rtWalletExactCount`/`_rtAmtBook`/`_rtTotalSells`/`_rtExactSellCount`/`_rtCrossExactSellCount` + `_roundTripNoteTick`（写点 `_applyWalletAggregation`）+ 纯函数 `rtApproxEq`/`rtAmountKey`/`rtBookContribution` + 读点三键普通键（无展开）；`src/market-analysis/factor-pre-buy-check.js` 新增 `armMmExactRoundtrip`（常量 60 / 2）、显式激活臂末位 `mm_exact_roundtrip`（`anti_cheat`）、`CONFIRM_GATE_SKIP_ARM_CODES` 加本臂，版本 FP88；`src/market-analysis/point-type-router.js` 普通做市币 `factorCheckArmActivate` 末位追加本臂（12 条），版本 PT177；信号页镜像 `experiment_signals.js` 类别表加本臂（模板 `?v=463`）。
+
+*单测*：新增 `test/_test_mm_exact_roundtrip_arm.cjs`（18 条：纯函数真值表与 fail-open / ★案源帧 41 笔真 FA 回归〔60 / 2 / 13.79 + 门层命中〕/ tick 级同额与同块 log_index 定序〔卖在买前不算〕/ 跨地址配对计数边界 / 钱包级累计往返口径 / 两阶段 defer 120 种到达序收敛 / getFactorKeys·FactorBuilder·ConditionEvaluator / 激活面仅普通做市币 / 真门层分派 / 确认帧补门 strip / 门行末位与文案 / 镜像与模板版本 / 接线源码锁）；既有受影响单测版本/门数/偏移/源码锁同步（FP88 / PT177、门码 59、门行 59/70、做市清单 12 条、门行尾序 +1、`ACTIVATION_ONLY` 末位等）。
+
+*引擎 A/B*：待跑（三窗 w48-1/2/3-cand 克隆对拍：对照 = 同代码撤本臂或 PT177 前基线，臂 = PT177）。

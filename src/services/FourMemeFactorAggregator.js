@@ -139,6 +139,40 @@ const FALL_DUMP_WINDOW_MS = 3000;
 const MAX_DROP_WINDOW_MS = 10000;
 // T253 对倒钱包写点尘门（2026-11-28 用户裁定「≥0.02B wash≥4」：单笔 ≥0.02B 才记方向——小额边角去噪）
 const WASH_TICK_MIN_BNB = 0.02;
+// T326 原数买回原数卖回（精确往返 / 跨地址同额配对）口径常量与纯函数：
+//   · 同钱包累计买/卖 token 量近似相等（相对 1e-9——defer 乱序累加的浮点序差容差）
+//   · tick 级 token 量精确匹配：按 10 位有效数字量化成桶（相对 1e-10；同量精确相等/浮点噪声内同桶）
+const RT_WALLET_MATCH_REL_TOL = 1e-9;
+const RT_AMOUNT_KEY_PRECISION = 10;
+function rtApproxEq(a, b) {
+    return a > 0 && b > 0 && Math.abs(a - b) <= Math.max(a, b) * RT_WALLET_MATCH_REL_TOL;
+}
+function rtAmountKey(tokenAmount) {
+    return tokenAmount.toPrecision(RT_AMOUNT_KEY_PRECISION);
+}
+/** T326 单桶贡献（纯函数，零副作用）：对某 token 量桶内全部卖单，按链上序判定原数卖回/跨地址同额配对。
+ *  buyMin: Map<wallet, 最小买入链上序>；sells: [{w, ord, bnb?}]。
+ *  same=卖单之前同钱包有同量买入；cross=卖单之前另一钱包有同量买入（取全体买入序最小的两个不同钱包：
+ *  own 钱包若不是最小序钱包则取 min1，否则取 min2——O(1) 判定）。返回 {same, cross, exact}（exact=同/跨并集）。 */
+function rtBookContribution(bk) {
+    if (!bk || bk.buyMin.size === 0 || bk.sells.length === 0) return { same: 0, cross: 0, exact: 0 };
+    let min1 = Infinity, w1 = null, min2 = Infinity;
+    for (const [w, ord] of bk.buyMin) {
+        if (ord < min1) { min2 = min1; min1 = ord; w1 = w; }
+        else if (ord < min2) min2 = ord;
+    }
+    let same = 0, cross = 0, exact = 0;
+    for (const sl of bk.sells) {
+        const ownOrd = bk.buyMin.get(sl.w);
+        const own = ownOrd !== undefined && ownOrd < sl.ord;
+        const otherOrd = w1 !== sl.w ? min1 : min2;
+        const oth = otherOrd < sl.ord;
+        if (own) same++;
+        if (oth) cross++;
+        if (own || oth) exact++;
+    }
+    return { same, cross, exact };
+}
 // T249 有交易块窗键族（2026-11-28 用户裁定「要看买点之前有交易的 10 个块增长情况……不能只看时间」）：
 // 块链保留上限/摊销触发线（chg20 需 21 块，40 留 2× 余量；>60 才裁防高频 splice）
 const TRADED_BLOCK_KEEP = 40;
@@ -2758,6 +2792,47 @@ class FourMemeFactorAggregator extends EventEmitter {
         }
     }
 
+    /** T326 原数买回原数卖回原料写点（直推 / defer 唯一汇合点：钱包段每 tick 恰计一次）：
+     *  ① 钱包级：累计买入 token 量 / 累计卖出 token 量（_rtWalletBuyTok/_rtWalletSellTok），
+     *     _rtWalletExactCount = 累计买卖相等（精确往返平仓）的钱包数——每 tick 重判该钱包是否跨界。
+     *  ② tick 级：_rtAmtBook 按 token 量量化键记录买入钱包的最小链上序（buyMin）与卖单列表（sells）；
+     *     每 tick 重算该桶贡献（rtBookContribution）并差量更新全局计数——链上序键 (block, log_index)
+     *     定序，defer 乱序回推结果不变；全史不裁（与 _blockBuyWalletsAll/_evenBuyBuckets 同款）。 */
+    _roundTripNoteTick(state, walletAddr, isBuy, tokenAmount, blockNumber, tick) {
+        // ① 钱包级精确往返（累计买 ≈ 累计卖）
+        const prevB = state._rtWalletBuyTok.get(walletAddr) || 0;
+        const prevS = state._rtWalletSellTok.get(walletAddr) || 0;
+        const wasExact = rtApproxEq(prevB, prevS);
+        const nb = isBuy ? prevB + tokenAmount : prevB;
+        const ns = isBuy ? prevS : prevS + tokenAmount;
+        state._rtWalletBuyTok.set(walletAddr, nb);
+        state._rtWalletSellTok.set(walletAddr, ns);
+        const isExact = rtApproxEq(nb, ns);
+        if (wasExact !== isExact) state._rtWalletExactCount += isExact ? 1 : -1;
+
+        // ② tick 级原数卖回 / 跨地址同额配对
+        const key = rtAmountKey(tokenAmount);
+        let bk = state._rtAmtBook.get(key);
+        if (!bk) {
+            bk = { buyMin: new Map(), sells: [], c: { same: 0, cross: 0, exact: 0 } };
+            state._rtAmtBook.set(key, bk);
+        }
+        const ord = blockNumber !== null && blockNumber !== undefined
+            ? Number(blockNumber) * 1e7 + (tick.log_index != null ? Number(tick.log_index) : 0)
+            : (state._rtArrivalSeq = (state._rtArrivalSeq || 0) + 1);
+        if (isBuy) {
+            const prevOrd = bk.buyMin.get(walletAddr);
+            if (prevOrd === undefined || ord < prevOrd) bk.buyMin.set(walletAddr, ord);
+        } else {
+            bk.sells.push({ w: walletAddr, ord });
+            state._rtTotalSells++;
+        }
+        const c = rtBookContribution(bk);
+        if (c.exact !== bk.c.exact) state._rtExactSellCount += c.exact - bk.c.exact;
+        if (c.cross !== bk.c.cross) state._rtCrossExactSellCount += c.cross - bk.c.cross;
+        bk.c = c;
+    }
+
     _applyWalletAggregation(state, tick, vars) {
         const walletAddr = tick.sender_address || tick.trader_address || null;
         const { isBuy, bnbAmount, tokenAmount, blockNumber } = vars;
@@ -2842,6 +2917,8 @@ class FourMemeFactorAggregator extends EventEmitter {
                 const _prev = state._walletNetTokens.get(walletAddr) || 0;
                 const _cur = _prev + delta;
                 state._walletNetTokens.set(walletAddr, _cur);
+                // T326 原数买回原数卖回原料（直推 / defer 唯一汇合点；每 tick 恰一次）
+                this._roundTripNoteTick(state, walletAddr, isBuy, tokenAmount, blockNumber, tick);
                 // 新钱包持仓占比（freshWalletHoldPct）增量维护（2026-11-26 用户裁定
                 // 「无 GMGN 画像/胜率为 0 全部视为新钱包」+「砍 ≥80% 一刀」）：
                 // 正净持仓合计与 holderCount 同款跨界维护；fresh 归属由画像集判定
@@ -4112,6 +4189,13 @@ class FourMemeFactorAggregator extends EventEmitter {
             _multiWalletBlockBuyers: new Set(), // T325 多钱包捆绑买盘钱包占比（bundle4WalletBuyerSharePct 分子）：
                                      //   在任一「同块 >=4 个买入钱包」的块里买过的钱包并集；全史不裁、
                                      //   写点=_blockBuyWalletsAll 同处（wallet 段），Set.add 幂等 → defer 乱序收敛
+            _rtWalletBuyTok: new Map(),   // T326 原数往返（钱包级）：wallet → 累计买入 token 量
+            _rtWalletSellTok: new Map(),  // T326 原数往返（钱包级）：wallet → 累计卖出 token 量
+            _rtWalletExactCount: 0,       // T326 累计买 ≈ 累计卖（精确往返）的钱包数
+            _rtAmtBook: new Map(),        // T326 原数卖回（tick 级）：token 量量化键 → { buyMin, sells, c }
+            _rtTotalSells: 0,             // T326 卖出 tick 总数（exactRoundTripSellSharePct 分母）
+            _rtExactSellCount: 0,         // T326 原数卖回卖单数（同钱包往返 ∨ 跨地址同额配对）
+            _rtCrossExactSellCount: 0,    // T326 跨地址同额配对卖单数
             _evenBuyBuckets: new Map(),  // amountKey(6 位小数) → 同额买入钱包 Set（evenCluster*
                                      //   三键原料，T74 2026-10-26 0x8c4a…7777 对倒案观察键）；
                                      //   跨块金额维度聚合（对 bundle 单块口径的分批稀释免疫）；
@@ -7319,6 +7403,14 @@ class FourMemeFactorAggregator extends EventEmitter {
         const _bundle4WalletBuyerSharePct = state._buyerAddresses.size > 0
             ? parseFloat((100 * state._multiWalletBlockBuyers.size / state._buyerAddresses.size).toFixed(2))
             : null;
+        // T326 原数买回原数卖回三键（先算成标量再写普通键；分母/缺证据口径见各键注）
+        const _exactRoundTripWalletSharePct = state._buyerAddresses.size > 0
+            ? parseFloat((100 * state._rtWalletExactCount / state._buyerAddresses.size).toFixed(2))
+            : null;
+        const _exactRoundTripSellSharePct = state._rtTotalSells > 0
+            ? parseFloat((100 * state._rtExactSellCount / state._rtTotalSells).toFixed(2))
+            : null;
+        const _crossWalletExactSellCount = state._rtCrossExactSellCount;
         const factors = {
             age,
             tokenAgeSec,
@@ -8141,6 +8233,15 @@ class FourMemeFactorAggregator extends EventEmitter {
             //  fail-closed；有买入钱包但无 >=4 钱包块 = 0 有证据零值）。做市买点帧门 mm_multi_wallet_bundle
             //  的判据键（普通做市币专属）。
             bundle4WalletBuyerSharePct: _bundle4WalletBuyerSharePct,
+            // T326 原数买回原数卖回三键（做市买点帧门 mm_exact_roundtrip / FP88 判据源，仅普通做市币激活）：
+            // exactRoundTripWalletSharePct = 累计买入 token ≈ 累计卖出 token 的钱包数 ÷ 全史买入钱包数 ×100
+            //   （同钱包精确往返平仓；无买入钱包=null fail-open）
+            // exactRoundTripSellSharePct = 卖单中「原数卖回」占比 %——卖出 token 量与此前某笔买入 tick 精确相等
+            //   （同钱包原数往返平仓 或 跨地址同额配对）；无卖单=null fail-open
+            // crossWalletExactSellCount = 跨地址同额配对卖单数（卖出 token 量精确等于另一钱包此前某笔买入 tick 的 token 量）
+            exactRoundTripWalletSharePct: _exactRoundTripWalletSharePct,
+            exactRoundTripSellSharePct: _exactRoundTripSellSharePct,
+            crossWalletExactSellCount: _crossWalletExactSellCount,
 
             // R 组：RSI 存留键（已闭合桶=因果；warmup null fail-closed）
             rsi14Sec,

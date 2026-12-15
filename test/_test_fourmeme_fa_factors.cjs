@@ -894,6 +894,9 @@ function scenarioFactorKeys(FA, baselineKeys) {
         // T325 多钱包捆绑买盘钱包占比（买入钱包中在「同块 >=4 个买入钱包」的块里买过的钱包占比 %；
         // 做市买点帧门 mm_multi_wallet_bundle 判据键，仅普通做市币激活）——详见 _test_mm_multi_wallet_bundle_arm.cjs
         'bundle4WalletBuyerSharePct',
+        // T326 原数买回原数卖回三键（同钱包累计买卖相等钱包占比 / 卖单中「原数卖回」笔数占比 % / 跨地址同额配对卖单数；
+        // 做市买点帧门 mm_exact_roundtrip 判据源，仅普通做市币激活）——详见 _test_mm_exact_roundtrip_arm.cjs
+        'exactRoundTripWalletSharePct', 'exactRoundTripSellSharePct', 'crossWalletExactSellCount',
         // T320 famous 行为分组命中四键 × 四组（极短收割 scalper / 中短波段 swing / 长持 holder / 快进不清仓 partial；
         // 分组 = 名单 behavior 段；BuyN / BuyBnb / HoldSharePct / SinceBuySec）——详见 _test_famous_behavior_factors.cjs
         'famousScalperBuyN', 'famousScalperBuyBnb', 'famousScalperHoldSharePct', 'famousScalperSinceBuySec',
