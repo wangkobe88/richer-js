@@ -703,8 +703,8 @@ console.log('J. 早买腿不得妨碍确认腿（T319 续二 续：首轮对拍�
   const SE = SRC('src/strategies/StrategyEngine.js');
   // 对拍包形状的腿数组：钉包腿 + 早买腿；绑定了未激活类型的三条腿在组装时被剔除（序号随之前移）
   const LEGS = [{ priority: 0 }, { priority: 1 }, { priority: 20, pointType: 'market_maker_rhythm_pit' }, { priority: 19, pointType: 'steady_trend_climb' },
-    { priority: 26, pointType: 'market_maker_regular_pit' }, { priority: 24, pointType: 'early_liquidity_entry' }, { priority: 27, pointType: 'mm_early_confirm' }];
-  const ACTIVE = { market_maker_rhythm_pit: false, steady_trend_climb: true, market_maker_regular_pit: true, early_liquidity_entry: false, mm_early_confirm: true };
+    { priority: 26, pointType: 'market_maker_regular_pit' }, { priority: 27, pointType: 'high_hold_retail' }, { priority: 27, pointType: 'mm_early_confirm' }];
+  const ACTIVE = { market_maker_rhythm_pit: false, steady_trend_climb: true, market_maker_regular_pit: true, high_hold_retail: false, mm_early_confirm: true };
   const BY_TYPE = { mm_early_confirm: { confirmTypeId: 'market_maker_regular_pit', timeoutMs: 3000 } };
   const LEG_IDS = EP.resolvePremiseLegIds(LEGS, ACTIVE, BY_TYPE);
   const mkPool = () => {

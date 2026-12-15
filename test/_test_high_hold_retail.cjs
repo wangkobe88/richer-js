@@ -2,12 +2,12 @@
 'use strict';
 // T317 「高点站住的散户票」（high_hold_retail）全套单测——零 DB 零网络
 // 覆盖：
-//   A. FA 滚动窗口地板 6 键（minMcap180s / minCurVs180sPct / relTrades180s / minMcap300s / minCurVs300sPct / relTrades300s）：
+//   A. FA 滚动窗口地板键（minMcap180s / minCurVs180sPct / relTrades180s / minMcap300s / minCurVs300sPct；relTrades300s 已随死键清理删除）：
 //      纯函数 windowFloorStats 真值表 / ★200 组随机序列暴力对拍（_dualWindowFloorStats ≡ 两次 windowFloorStats ≡ 独立参考实现）/
 //      真 FA 端到端（未满窗 null、满 180s/300s 出值、窗内跌穿、尘/outlier 过滤、超 600s 裁剪后走 _relPriceTrendLastPruned 延续价）/
 //      ★两阶段喂食（deferWallet）恰计一次 ≡ 直推 / 探针收键
 //   B. 注册表条目：id / active:false / label / 判据全文 / policy（全豁免+塞单门）/ 版本 PT169 / assertPointTypesValid
-//   C. ★排位锁：unfired_low_activity → high_hold_retail → even_liquidity_release → early_liquidity_entry → normal；缺省有效阶梯不变
+//   C. ★排位锁：unfired_low_activity → high_hold_retail → normal；缺省有效阶梯不变（T315/T321 三类型已删）
 //   D. 判据边界真值表 + null fail-closed + 样例形状正例与超上限/死尸/首块大买暴拉/捆绑块刷盘/零名单参与/接刀/此刻在跌反例（T317 续：chg5Pct >= 0；T317 续二：上限放回 25；T317 续三：firstBlockBuySupplyPct < 29 + 案源 4 票 & 26% 档 3 张大赢家真实 fire 帧回归；T317 续四：捆绑块扫筹 → 拿着不卖 → 小单托价 三条件子句真值表；
 //      T317 续六：名单参与子句真值表 + 案源读数回归〔含同模板赢家被拒的如实留档〕）
 //   E. ★★两层同文锁：注册表判据 ≡ 主包 P27 腿判据；不含算术运算符；页面词法可解析
@@ -39,7 +39,7 @@ const COND = 'tokenAgeSec >= 180 AND minMcap180s >= 10 AND relTrades180s >= 6 '
   + 'OR postSweepMedBlockBuyBnb > 0.027 OR postSweepMedBlockBuyBnb IS NULL) '
   + 'AND actTotalBnb30s <= 4.5 AND anchorTickIsBuy == 1 AND chg5Pct >= 0 '
   + 'AND (fallLegSec < 15 OR fallLegSec IS NULL)';
-const NEW_FA_KEYS = ['minMcap180s', 'minCurVs180sPct', 'relTrades180s', 'minMcap300s', 'minCurVs300sPct', 'relTrades300s'];
+const NEW_FA_KEYS = ['minMcap180s', 'minCurVs180sPct', 'relTrades180s', 'minMcap300s', 'minCurVs300sPct'];
 const SWEEP_KEYS = ['maxBlockBuyWallets', 'postSweepMedBlockBuyBnb']; // T317 续四（PT168）
 const T0 = 1700000000000;
 
@@ -62,7 +62,7 @@ const withFamous = (fn) => { FA.setFamousCopyWalletsForTest(new Set([FAMOUS_W]))
 const W = FA.windowFloorStats;
 const DW = FA._dualWindowFloorStats;
 
-console.log('A. FA 滚动窗口地板 6 键');
+console.log('A. FA 滚动窗口地板键（relTrades300s 已删）');
 check('A1 纯函数：空序列 / 非正 now / 未满窗 → minPrice=null（fail-closed）', () => {
   assert.deepStrictEqual(W(null, null, T0 + 200000, 180), { minPrice: null, relTrades: 0 });
   assert.deepStrictEqual(W([], null, T0 + 200000, 180), { minPrice: null, relTrades: 0 });
@@ -145,7 +145,7 @@ check('A4 ★暴力对拍：200 组随机序列 × 含同秒并列/未来点/las
     assert.strictEqual(dual.cnt300, r300.relTrades, `trial=${trial} dual.cnt300`);
   }
 });
-check('A5 探针收键：getFactorKeys() 含全部 6 个新键 + T317 续四两键', () => {
+check('A5 探针收键：getFactorKeys() 含全部 5 个新键 + T317 续四两键', () => {
   const keys = mkFA().getFactorKeys();
   for (const k of [...NEW_FA_KEYS, ...SWEEP_KEYS]) assert.ok(keys.has(k), `缺少键 ${k}`);
 });
@@ -162,7 +162,6 @@ check('A5 探针收键：getFactorKeys() 含全部 6 个新键 + T317 续四两�
     assert.strictEqual(f.minMcap300s, null);
     assert.strictEqual(f.minCurVs300sPct, null);
     assert.strictEqual(f.relTrades180s, 1);
-    assert.strictEqual(f.relTrades300s, 1);
   });
   // 先喂 3 笔正常价建立 _recentPrices 中位数，再喂一笔真离群暴跌 1e-12（偏离 >1000×，由 FA 自身 _acceptPrice 判 priceOutlier=true）
   // 和一笔低于 minPriceUpdateBnb (0.002) 的尘单暴跌 1e-9，验证两者均不污染 minMcap180s
@@ -197,10 +196,9 @@ check('A5 探针收键：getFactorKeys() 含全部 6 个新键 + T317 续四两�
     assert.ok(Math.abs(f.minMcap180s - 13) < 1e-9, `minMcap180s=${f.minMcap180s}`);
     assert.ok(Math.abs(f.minMcap300s - 13) < 1e-9, `minMcap300s=${f.minMcap300s}`);
     assert.strictEqual(f.relTrades180s, 1);
-    assert.strictEqual(f.relTrades300s, 1);
   });
 }
-check('A9 ★两阶段喂食（deferWallet）：价格段先喂、钱包段乱序回推 → 6 键与直推逐位全等（恰计一次）', () => {
+check('A9 ★两阶段喂食（deferWallet）：价格段先喂、钱包段乱序回推 → 5 键与直推逐位全等（恰计一次）', () => {
   const rows = [
     { blk: 100, li: 1, ts: T0 + 0,      price: 1.1e-8, bnb: 0.3, type: 'buy',  w: '0xa' },
     { blk: 110, li: 1, ts: T0 + 30000,  price: 1.2e-8, bnb: 0.2, type: 'buy',  w: '0xb' },
@@ -239,22 +237,20 @@ check('B1 条目存在 / active:false / label / 判据全文 / policy 全豁免+
     actFront: 'pass', cheatCheck: 'skip', buyPoint: 'stuffingOnly',
   });
 });
-check('B2 版本 PT173（PT169=本臂名单参与子句；PT170=T321 hot_pullback_low；PT171=T319 续二 mm_early_confirm；PT173=T317 续七 两条显式激活因子门臂）且 assertPointTypesValid 过 FA 真键集', () => {
-  assert.strictEqual(POINT_TYPE_VERSION, 'PT173');
+check('B2 版本 PT174（PT169=本臂名单参与子句；PT171=T319 续二 mm_early_confirm；PT174=删 T315/T321 休眠类型）+ assertPointTypesValid 过 FA 真键集', () => {
+  assert.strictEqual(POINT_TYPE_VERSION, 'PT174');
   assertPointTypesValid([...mkFA().getFactorKeys()]);
 });
 
 console.log('C. 排位锁');
-check('C1 排位：mm_early_confirm（T319 续二）→ unfired_low_activity → hot_pullback_low（T321）→ high_hold_retail → even_liquidity_release → early_liquidity_entry → normal', () => {
+check('C1 排位：mm_early_confirm（T319 续二）→ unfired_low_activity → high_hold_retail → normal（T315/T321 三类型已删）', () => {
   const ids = POINT_TYPES.map((t) => t.id);
   const idx = ids.indexOf(ID);
-  assert.strictEqual(ids[idx - 1], 'hot_pullback_low');
-  assert.strictEqual(ids[idx - 2], 'unfired_low_activity');
-  assert.strictEqual(ids[ids.indexOf('unfired_low_activity') - 1], 'mm_early_confirm');
-  assert.strictEqual(ids[idx + 1], 'even_liquidity_release');
-  assert.strictEqual(ids[idx + 2], 'early_liquidity_entry');
+  assert.strictEqual(ids[idx - 1], 'unfired_low_activity');
+  assert.strictEqual(ids[idx - 2], 'mm_early_confirm');
+  assert.strictEqual(ids[idx + 1], 'normal');
   assert.strictEqual(ids[ids.length - 1], 'normal');
-  assert.strictEqual(POINT_TYPES.length, 16);
+  assert.strictEqual(POINT_TYPES.length, 13);
 });
 check('C2 缺省有效阶梯不含本类型（对既有活跃类型零行为变化）', () => {
   const eff = effectivePointTypeActive(null);
@@ -440,9 +436,8 @@ check('E1 ★两层同文：注册表判据 ≡ 主包 P27 判据；无算术运
   assert.strictEqual(validatePack(PACK_DEFINITION).valid, true);
 });
 check('E2 腿形状：T317 落地时追加买腿数组末位（既有 23 腿位置 id 不漂移；T319 续二 起末位是 P29、P27 仍是倒数第三位=位置 id 不漂移）/ pointType / first / cards 4 / signalGate', () => {
-  assert.strictEqual(PACK_DEFINITION.buyLegs.length, 26);
-  assert.strictEqual(PACK_DEFINITION.buyLegs[PACK_DEFINITION.buyLegs.length - 3], L27);
-  assert.strictEqual(PACK_DEFINITION.buyLegs[PACK_DEFINITION.buyLegs.length - 2].priority, 28);
+  assert.strictEqual(PACK_DEFINITION.buyLegs.length, 23);
+  assert.strictEqual(PACK_DEFINITION.buyLegs[PACK_DEFINITION.buyLegs.length - 2], L27);
   assert.strictEqual(PACK_DEFINITION.buyLegs[PACK_DEFINITION.buyLegs.length - 1].priority, 29);
   assert.strictEqual(L27.action, 'buy');
   assert.strictEqual(L27.pointType, ID);

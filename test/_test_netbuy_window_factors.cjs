@@ -293,9 +293,9 @@ console.log('K. 长窗边界（150 笔密集流：早期砸盘滚出长窗）');
     const f = fa.buildFactorMap('0xtoken', now);
     check('长窗尾 100=纯买段 → 100（早期 50 笔砸盘滚出长窗=换轨动机形状）', () =>
         assert.strictEqual(f.tradesNetBuyRatioLongWin, 100.00));
-    check('对照全史量：买 2.0 卖 5.0（旧全史口径=(2−5)/2=−150 恒拦——被截断救回）', () => {
+    check('对照全史量：买 2.0（旧全史口径=(2−5)/2=−150 恒拦——被截断救回）', () => {
         assert.ok(Math.abs(f.buyVolumeBnb - 2.0) < 1e-9);
-        assert.ok(Math.abs(f.sellVolumeBnb - 5.0) < 1e-9);
+        assert.strictEqual(f.sellVolumeBnb, undefined);
     });
     // 追加 1 笔卖：151 笔，长窗尾 100=第 52..151 笔（首笔买出局，含 1 卖）
     fa.processTick(mkTick({ trade_type: 'sell', bnb_amount: 0.05, timestamp: (now += 50) }));

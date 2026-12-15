@@ -50,9 +50,6 @@ const POINT_TYPE_SHORT = {
   suspected_weak_zhuang:    '弱庄',
   // T305 聪明钱已买入的持续上涨（steady 子集类型：steady 判据全文 ∧ 聪明钱买过，排 steady 前优先认领；2026-12-05）
   smart_money_trend_climb:  '聪明钱',
-  // T315 前期流动性充裕-涨后站稳-低位入场（2026-12-09 用户裁定「不去纠结流动性的来源」；active:false）
-  early_liquidity_entry:    '流动性',
-  even_liquidity_release: '均匀释放',
   // T313 做市识别两版并存（2026-12-10）：旧类型改名「强势做市币」（缺省不激活、留档）；新类型「普通做市币」
   //   （短名表规则=≤4 全角宽：这里去掉「币」字，注册表 label 里是全名）
   market_maker_rhythm_pit:  '强势做市',
@@ -66,8 +63,6 @@ const POINT_TYPE_SHORT = {
   unfired_low_activity:     '未火低活',
   // T317 高点站住的散户票（2026-12-14；active:false 试验期）
   high_hold_retail:         '高点站住',
-  // T321 热门票前期大幅回调低点（2026-12-15；active:false 试验臂）
-  hot_pullback_low:         '回调低点',
   // T279 再点火回补类型（2026-12-01；active:false 未激活——每个类型都要有短名，与注册表对锁）
   // 纠正过错式买入两臂（2026-12-02；active:false 未激活——短名与注册表对锁）
   downtrend_recovery_reentry: '跌后回补',

@@ -235,15 +235,10 @@ console.log('\nB 节：buildFactorMap 关键因子 vs reference');
     () => assert.strictEqual(JSON.stringify(f.risePct5m), JSON.stringify(riseExp))
       && assert.strictEqual(JSON.stringify(f.riseVel5m), JSON.stringify(velExp)));
 
-  // trend 2 因子：输入等价 → 输出等价（_computePriceTrendFactors 纯函数，输入 = reference reliable；
-  // spikeCurve/riseFromLow6s/ddWinHigh 族已随 2026-10-13 因子清理删除）
-  const tf = fa._computePriceTrendFactors(ref.reliable(st._recentTicks), now, st.firstTickAt);
-  check('B5 trend 2 因子一致（reliable 输入等价路径）',
-    () => assert.strictEqual(JSON.stringify({
-      a: f.priceTrendSlope, c: f.recentRiseFromWindowLowPct,
-    }), JSON.stringify({
-      a: tf.priceTrendSlope, c: tf.recentRiseFromWindowLowPct,
-    })));
+  // B5 trend 2 因子已随 2026-12-15 无消费键清理删除（priceTrendSlope / recentRiseFromWindowLowPct）
+  check('B5 已删趋势 2 键不再出现在因子表',
+    () => assert.strictEqual(f.priceTrendSlope, undefined)
+      && assert.strictEqual(f.recentRiseFromWindowLowPct, undefined));
 
   // B6/B7（cycleGapMedianMs/tokenCycle）已随 cycle 分桶路由机制删除（2026-10-15）
 }
@@ -263,8 +258,7 @@ console.log('\nC 节：防前视红线');
   const sB = fa._scanRecentTicks(st, T0 + 400000, 0); // 远点：两 tick 全出 crashSpeed 窗
   check('C1 窗判定吃 asOf（近点 csWh=0.002 / 远点 csWh=0）',
     () => assert.strictEqual(sA.csWh, 0.002) && assert.strictEqual(sB.csWh, 0));
-  // 源码口径：_scanRecentTicks / _computePriceTrendFactors 内无 Date.now
-  //（_cycleFactors 已随 cycle 机制删除，2026-10-15）
+  // 源码口径：_scanRecentTicks 内无 Date.now（_computePriceTrendFactors 已随无消费趋势键删除）
   const src = fs.readFileSync(FA_PATH, 'utf8');
   const slice = (fromName, toName) => {
     const i = src.indexOf(fromName);
@@ -272,11 +266,9 @@ console.log('\nC 节：防前视红线');
     return src.slice(i, j);
   };
   const scanBody = slice('_scanRecentTicks(state, now, buyTs) {', '_pruneClsTicks');
-  const trendBody = slice('_computePriceTrendFactors(reliable, now, firstTickAt) {', '_positionFactors(state, pos, now)');
   // 匹配真实调用形式 Date.now()——注释里的红线说明文字（「禁 Date.now」）无括号不误报
-  check('C2 两函数体内零 Date.now() 调用（防前视红线）',
-    () => assert.ok(!/Date\.now\(\)/.test(scanBody)
-      && !/Date\.now\(\)/.test(trendBody) && scanBody.length > 0 && trendBody.length > 0));
+  check('C2 _scanRecentTicks 函数体内零 Date.now() 调用（防前视红线）',
+    () => assert.ok(!/Date\.now\(\)/.test(scanBody) && scanBody.length > 0));
 }
 
 // ═══════════ D 节：源码口径——_recentTicks 引用收口 ═══════════
@@ -289,10 +281,9 @@ console.log('\nD 节：源码口径（防第六个直接遍历）');
     () => assert.strictEqual(hits.length, 3, `实际 ${hits.length} 处: ${hits.join(' | ')}`)
       && assert.ok(hits[0].includes('push(') || hits.some(h => h.includes('push(')))
       && assert.ok(hits.some(h => h.includes('const ticks = state._recentTicks'))));
-  // 消费方签名收口：trend 收 reliable（不再自己摸 state；rate/cycle 消费方已随
-  // 2026-10-13 / 2026-10-15 两轮因子清理删除；winTicks 死产出批次 5c 删除）
-  check('D2 消费方签名已收口（_computePriceTrendFactors(reliable, now, firstTickAt)）',
-    () => assert.ok(/_computePriceTrendFactors\(reliable, now, firstTickAt\)/.test(src.join('\n'))));
+  // 消费方收口：无消费趋势 2 键清理后 _computePriceTrendFactors 已删除
+  check('D2 _computePriceTrendFactors 已随无消费趋势键清理删除',
+    () => assert.ok(!/_computePriceTrendFactors\(/.test(src.join('\n'))));
   // winTicks 产出形状零残留（死产出删除防回流；头注历史说明文字刻意保留不算）
   check('D2b winTicks 产出形状零残留（无物化/无返回键）',
     () => assert.ok(!/winTicks\s*=\s*\[\]|winTicks\.push|winTicks,/.test(src.join('\n'))));
@@ -302,7 +293,6 @@ console.log('\nD 节：源码口径（防第六个直接遍历）');
     () => {
       const calls = joined.match(/this\._scanRecentTicks\(/g) || [];
       return assert.strictEqual(calls.length, 1)
-        && assert.ok(/_computePriceTrendFactors\(_scan\.reliable, now, state\.firstTickAt\)/.test(joined))
         && assert.ok(/_scan\.csWh/.test(joined) && /_scan\.riseTrough/.test(joined));
     });
 }

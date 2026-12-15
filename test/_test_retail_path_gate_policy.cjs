@@ -2,7 +2,7 @@
 /**
  * T213b 好散户币通路包策略单测（零 DB 零网络）：
  *   A. filterArmsByClass 决策核：null=现行语义 bit 不变 / 'cheat'=效果类全撤+作弊类保留
- *      + act_ultra 优先级保持
+ *      + act_ultra 死分支已随 PT174 删除
  *   B. evaluateFactorPreBuy armClass 透传（最小快照端到端：quality 臂不拒）
  *   C. validatePack gatePolicy 白名单（合法过 / 未知键拒 / 非法值拒）
  */
@@ -38,15 +38,16 @@ console.log('A. filterArmsByClass 决策核');
     assert.deepStrictEqual(r.arms, ['cd400_dump_no_absorption']);
     assert.strictEqual(r.reason, 'cd400_dump_no_absorption');
   });
-  check('A5 cheat=act_ultra 保留且优先（协同出货=假流量维度，与撤的 low 档不同轴）', () => {
-    const r = filterArmsByClass({ arms: ['launch_squad_dominance', 'act_ultra'], pvpReason: null, actLevel: 'ultra', tailReason: null, famousReason: null }, 'cheat');
-    assert.strictEqual(r.reason, 'act_ultra');
+  check('A5 act_ultra 死分支已删（CHEAT_CLASS 不含 act_ultra；cheat 类只留真实作弊臂）', () => {
+    assert.strictEqual(CHEAT_CLASS_ARM_CODES.has('act_ultra'), false);
+    const r = filterArmsByClass({ arms: ['launch_squad_dominance'], pvpReason: null, actLevel: 'ultra', tailReason: null, famousReason: null }, 'cheat');
+    assert.strictEqual(r.reason, 'launch_squad_dominance');
   });
-  check('A6 作弊类全集 8 码（防误改；FP85 精简后删 cd403/cd412/cd414/slow_pump_unload）', () => {
-    assert.strictEqual(CHEAT_CLASS_ARM_CODES.size, 8);
+  check('A6 作弊类全集 7 码（防误改；FP85 精简后删 cd403/cd412/cd414/slow_pump_unload；PT174 起删 act_ultra 死分支）', () => {
+    assert.strictEqual(CHEAT_CLASS_ARM_CODES.size, 7);
     for (const c of ['launch_squad_dominance', 'even_split_crew', 'oversell_residual', 'arb_bot_holdings',
       'cd400_dump_no_absorption', 'dump_pair_low_absorption',
-      'cd405_burst_bundled_wave', 'act_ultra']) assert.ok(CHEAT_CLASS_ARM_CODES.has(c), c);
+      'cd405_burst_bundled_wave']) assert.ok(CHEAT_CLASS_ARM_CODES.has(c), c);
   });
 }
 

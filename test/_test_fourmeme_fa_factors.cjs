@@ -61,6 +61,8 @@ const DELETED_KEYS = [
     'secondsSinceDeepDrop70', 'sellVolumeBnb5m', 'sellsPerMin', 'slopePct20',
     'spikeCurveRatio', 'tickFlowOk', 'tokenCycle', 'tokenCycleRaw',
     'tokenCycleAgeSec', 'tradesPerMin', 'tradesPerSecondSlide',
+    // 2026-12-15 其它区域精简：无消费/已删类型 FA 键（基线存在的 3 键；其余 8 键为清理后新增，从 ADDED_KEYS 移除）
+    'sellVolumeBnb', 'priceTrendSlope', 'recentRiseFromWindowLowPct',
 ];
 
 let passed = 0;
@@ -768,8 +770,6 @@ function scenarioFactorKeys(FA, baselineKeys) {
         'priceMa60SlopePct',
         // T245 上涨趋势认知十键（2026-11-28 计划：zigzag 七键+密度三键）
         'riseLegSec', 'surgeStartSec', 'riseLegAmplPct', 'riseConcentrationPct', 'launchPullbackN',
-        // T299 块级上涨腿两键（2026-12-03 用户「单块=一笔，块内卖出不影响腿」）
-        'blockRiseLegSec', 'flexibleRiseLegSec',
         // PT131 从最低价块到买点前最高价块的块跨度（T299 续：破发后一秒爆拉票跨度小、慢涨票跨度大）
         'minMaxBlockSpan',
         'launchMaxPullbackPct', 'riseLegStartVsFirstPct', 'swingDirSwitchN',
@@ -864,11 +864,8 @@ function scenarioFactorKeys(FA, baselineKeys) {
         // T313 续六 块级柔性下跌腿四键（同块末价抗夹子 + 轻度回弹 <flexFallSwingPct 不重置）
         // ——详见 _test_flex_fall_leg.cjs
         'fallLegSecFlex', 'fallLegDepthPctFlex', 'fallLegSecFlexAfterEntry', 'fallLegDepthPctFlexAfterEntry',
-        // T315 前期流动性充裕：大户∪等额捆绑合计买额占累计买额 %（launchBigBuyBnb ÷ buyVolumeBnb ×100）
-        // ——详见 _test_early_liquidity_entry.cjs
-        'launchBigBuySharePct',
         // T315 续七 流动性均匀释放：峰后流动性比 %（峰值秒之后有成交各秒成交额中位数 ÷ 峰值秒 ×100）
-        // ——详见 _test_even_liquidity_release.cjs
+        // ——详见 _test_high_hold_gate_arms.cjs / _test_mm_burst_then_dry_arm.cjs（postPeakLiqPct 仍保留）
         'postPeakLiqPct',
         // T313 续七 全史单区块买入额最大值（BNB；巨大购买块臂 mm_giant_buy_block 的判据源）
         // ——详见 _test_mm_giant_buy_block_arm.cjs
@@ -883,7 +880,7 @@ function scenarioFactorKeys(FA, baselineKeys) {
         // T317 滚动窗口地板 6 键（180s / 300s 最低市值 BNB、最低较发行价涨幅 %、窗内可靠成交笔数；
         // 高点站住的散户票 high_hold_retail 载体）——详见 _test_high_hold_retail.cjs
         'minMcap180s', 'minCurVs180sPct', 'relTrades180s',
-        'minMcap300s', 'minCurVs300sPct', 'relTrades300s',
+        'minMcap300s', 'minCurVs300sPct',
         // T317 续七 最近 60s 可靠成交笔数（高点站住臂因子门臂 high_hold_peak_dry 判据键）——详见 _test_high_hold_gate_arms.cjs
         'relTrades60s',
         // T318 smart 大持仓剩余比两键（大持仓钱包此刻 Σ正净持仓 ÷ Σ峰值净持仓 ×100〔null=缺证据〕/ 大持仓钱包数；
@@ -892,9 +889,6 @@ function scenarioFactorKeys(FA, baselineKeys) {
         // T317 续四 捆绑块扫筹 → 小单托价两键（全史单块买入钱包数最大值 / 钱包数最多的买入块之后各块买入额中位数；
         // high_hold_retail 判据载体）——详见 _test_high_hold_retail.cjs I 段
         'maxBlockBuyWallets', 'postSweepMedBlockBuyBnb',
-        // T321 回调低点四键（回调低点较可靠价全时峰的回撤 % / 现价较回调低点反弹 % / 距全时峰秒数 / 创建→全时峰用时秒数；
-        // 热门票前期大幅回调低点 hot_pullback_low 判据载体）——详见 _test_hot_pullback_low.cjs
-        'athPullbackDepthPct', 'bounceFromPullbackLowPct', 'secSinceAthPeak', 'riseToAthSec',
         // T320 famous 行为分组命中四键 × 四组（极短收割 scalper / 中短波段 swing / 长持 holder / 快进不清仓 partial；
         // 分组 = 名单 behavior 段；BuyN / BuyBnb / HoldSharePct / SinceBuySec）——详见 _test_famous_behavior_factors.cjs
         'famousScalperBuyN', 'famousScalperBuyBnb', 'famousScalperHoldSharePct', 'famousScalperSinceBuySec',
@@ -919,8 +913,8 @@ function scenarioFactorKeys(FA, baselineKeys) {
     // 存活抽查（清理时最易误删的活性键；完备性由零 diff + 丢失集双向锁定）
     const MUST_KEEP = [
         'tokenAgeSec', 'sinceFirstTradeSec', 'platform',
-        'crashSpeedPctPerSec', 'risePct5m', 'riseVel5m', 'priceTrendSlope',
-        'recentRiseFromWindowLowPct', 'rsi14Sec', 'rsi9Bar5mRt', 'graduationProgress',
+        'crashSpeedPctPerSec', 'risePct5m', 'riseVel5m',
+        'rsi14Sec', 'rsi9Bar5mRt', 'graduationProgress',
         'peakProfitPct', 'peakMarketCapSinceLastBuy', 'maxBlockDropPct',
         'drawdownFromHighestSinceLastBuy', 'firstBlockBuyShare', 'idleSecSinceLastTick',
         'smartBotCount', 'sniperHolderShare', 'bigHolderPresent', 'bigHolderTotal',

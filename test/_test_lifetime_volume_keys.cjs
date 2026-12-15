@@ -67,9 +67,9 @@ console.log('A. 累积正确性');
   f = fa.buildFactorMap(ADDR_A, T0 + 60000);
   check('A2 lifetimeBuyVolumeBnb = 1.5+2.5+0.6 = 4.6', () => assert.ok(Math.abs(f.lifetimeBuyVolumeBnb - 4.6) < 1e-9));
   check('A3 lifetimeTradeVolumeBnb = 5.0', () => assert.ok(Math.abs(f.lifetimeTradeVolumeBnb - 5.0) < 1e-9));
-  check('A4 与 buyVolumeBnb/sellVolumeBnb 同位一致（无 prune 时两口径相等）', () => {
+  check('A4 与 buyVolumeBnb 同位一致（无 prune 时两口径相等；sellVolumeBnb 已随死键清理删除）', () => {
     assert.ok(Math.abs(f.buyVolumeBnb - 4.6) < 1e-9);
-    assert.ok(Math.abs(f.sellVolumeBnb - 0.4) < 1e-9);
+    assert.strictEqual(f.sellVolumeBnb, undefined);
   });
 }
 

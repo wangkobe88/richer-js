@@ -222,8 +222,8 @@ console.log('I. pointType 腿↔类型绑定（T242 实验级点位类型激活�
   check('买腿携带合法绑定通过', validateLegs('buy', [
     { condition: 'tradeCount >= 8', pointType: 'steady_trend_climb' },
   ]).valid, true);
-  check('绑定可为注册表未激活类型（even_liquidity_release：入库不拦，激活归实验层）', validateLegs('buy', [
-    { condition: 'tradeCount >= 8', pointType: 'even_liquidity_release' },
+  check('绑定可为注册表未激活类型（high_hold_retail：入库不拦，激活归实验层）', validateLegs('buy', [
+    { condition: 'tradeCount >= 8', pointType: 'high_hold_retail' },
   ]).valid, true);
   check('绑定 normal 拒（兜底类型无专属腿语义）', validateLegs('buy', [
     { condition: 'tradeCount >= 8', pointType: 'normal' },

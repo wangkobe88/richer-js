@@ -83,14 +83,14 @@ console.log('A. 注册表形状');
         assert.ok(neo, '注册表缺 smart_money_trend_climb');
         assert.strictEqual(neo.active, true);
         assert.strictEqual(neo.label, '聪明钱已买入-趋势成形-中低速持续拉盘-低位域入场-持续上涨币');
-        assert.strictEqual(R.POINT_TYPE_VERSION, 'PT173');
+        assert.strictEqual(R.POINT_TYPE_VERSION, 'PT174');
         assert.strictEqual(ids[ids.length - 1], 'normal', 'normal 仍末位');
     });
     check('A2 ★排位：疑似弱庄币之后、steady 之前（恰好夹在两者中间）', () => {
         const i = ids.indexOf(NEW);
         assert.strictEqual(i, ids.indexOf(WEAK) + 1, '须紧随 suspected_weak_zhuang');
         assert.strictEqual(i, ids.indexOf(STEADY) - 1, '须紧邻 steady_trend_climb 之前');
-        assert.strictEqual(ids.length, 16); // 简化清理后 13 + T317 high_hold_retail + T321 hot_pullback_low + T319 续二 mm_early_confirm = 16 类型
+        assert.strictEqual(ids.length, 13); // T315/T321 三休眠类型已删：现行 13 类型
     });
     check('A3 ★判据 ≡ 常量 + 一条子句（单一真相源：STEADY_TREND_CLIMB_CONDITION）；steady 判据 = 常量', () => {
         assert.strictEqual(neo.condition, R.STEADY_TREND_CLIMB_CONDITION + ' AND smartLifetimeBuyN >= 1');
@@ -354,7 +354,7 @@ console.log('E. ★买侧零行为变化：门层等价');
             'tokenAgeSec', 'actTotalBnb30s', 'crowdWallets30s', 'splitBuySharePct90', 'splitBuyWallets90', 'legMaxGapSec', 'legGapRatioPct', 'legPreGapBuyBnb',
             'legPostGapBuyBnb', 'legPrePostBuyRatioPct', 'holderTrendSlope', 'holderTrendGrowthRatio', 'maxBlockBuyCircPct', 'washWalletCount', 'buyCountRatioPct',
             'famousLifetimeBuyBnb', 'famousCopyWalletCircPct', 'recentFamousSellBnb', 'chg30Pct', 'launchBuyBundleDominancePct', 'launchBundleClusterSize',
-            'tradesNetBuyRatioLongWin', 'smartLifetimeBuyN', 'famousLifetimeBuyN', 'blockRiseLegSec', 'max10sDropPct', 'secSincePeak'];
+            'tradesNetBuyRatioLongWin', 'smartLifetimeBuyN', 'famousLifetimeBuyN', 'max10sDropPct', 'secSincePeak'];
         const rnd = () => (Math.random() < 0.25 ? null : Number((Math.random() * 120 - 10).toFixed(3)));
         for (let i = 0; i < 1500; i++) {
             const tf = {};

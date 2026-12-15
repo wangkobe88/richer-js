@@ -361,7 +361,7 @@ console.log('C. 投影与包');
     assert.strictEqual(LEG.bypassDebounce, true);
     assert.strictEqual(LEG.priority, 2);
     assert.strictEqual(LEG.cooldownSec, 10);
-    assert.strictEqual(PACK.sellLegs[16].id, 'bundlePumpExit', '捆绑拉盘腿位置 id 16 不变');
+    assert.strictEqual(PACK.sellLegs[15].id, 'bundlePumpExit', '捆绑拉盘腿位置 id 15（毕业止盈②删除后前移）');
     assert.strictEqual(PACK.sellLegs[PACK.sellLegs.length - 1].id, 'mmStopLoss', '做市币止损追加在末位（T299 续）');
   });
   check('C3 getFactorKeys 探针含两键 + 腿条件过三防线校验（未知因子被拦的反证一并）', () => {
@@ -409,9 +409,9 @@ console.log('F. T315 续六 回到两簇 + anchorTickIsBuy == 0（2026-12-09 用
     assert.strictEqual(EV.evaluate(LEG.condition, { entryBundleBuyClusters: 2, entryBundlePairGapSec: 2, anchorTickIsBuy: 0, marketCap: 27 }), false);
     assert.strictEqual(EV.evaluate(LEG.condition, { entryBundleBuyClusters: 4, entryBundlePairGapSec: 2, anchorTickIsBuy: 0, marketCap: 26.99 }), true);
   });
-  check('F5 腿形状不变：cards all / bypassDebounce / priority 2 / cooldownSec 10 / 位置 id sell_16_2；描述带 T315 续六 留痕', () => {
+  check('F5 腿形状不变：cards all / bypassDebounce / priority 2 / cooldownSec 10 / 位置 id sell_15_2；描述带 T315 续六 留痕', () => {
     assert.strictEqual(LEG.cards, 'all'); assert.strictEqual(LEG.bypassDebounce, true); assert.strictEqual(LEG.priority, 2); assert.strictEqual(LEG.cooldownSec, 10);
-    assert.strictEqual(PACK.sellLegs.indexOf(LEG), 16);
+    assert.strictEqual(PACK.sellLegs.indexOf(LEG), 15);
     assert.ok(/T315 续六/.test(LEG.description) && /anchorTickIsBuy == 0/.test(LEG.description), '描述应留痕 T315 续六');
   });
 }

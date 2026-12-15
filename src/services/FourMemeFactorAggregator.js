@@ -121,9 +121,6 @@ const CHG_LONG_TREND_WINDOW_MS = 300 * 1000;
 // 上涨」=回调 −23.5% 后 +8.7% 缓爬段——10% 阈值首摆不确认恒判下跌腿，5% 识别为
 // 38s 上涨腿与用户视角吻合）
 const TREND_SWING_PCT = 5;
-// T299 灵活块级上涨腿的回撤容忍度（%）：flexibleRiseLegSec 允许上涨腿内自峰回撤 < 本值的轻微回调不断腿，
-// 回撤 ≥ 本值才断腿。取 5 与 TREND_SWING_PCT 同线（「轻微」的上界；严格腿 blockRiseLegSec 任何回撤都断）。
-const FLEX_RISE_PULLBACK_PCT = 5;
 // T269 直线砸盘窗（2026-11-30 用户裁定「作弊倾向的直线砸盘，不要被强下跌趋势门过滤」；案源 牛牛 0x115f…7777：
 // 一笔 1.27B 卖单把价格从 +62.5% 砸到 +18.2%）：当前下跌腿内**任意 ≤本窗**的窗口上的最大跌幅 %——FA `fallLegMaxDrop3sPct`
 // （腿级锁存：腿内出现过直线砸盘，不随腿龄增长消失；卖出过滤门第六门 strong_downtrend_hold 的豁免判据源）。
@@ -2252,12 +2249,6 @@ class FourMemeFactorAggregator extends EventEmitter {
             if (priceBnb > state._relHighestPriceBnb) {
                 state._relHighestPriceBnb = priceBnb;
                 state._relHighestAt = ts;
-                // T321 回调低点重置：创新高即把「高点以来的最低可靠价」重置为新高（上一轮回调作废）
-                state._relLowSinceAthBnb = priceBnb;
-            } else if (!(state._relLowSinceAthBnb > 0) || priceBnb < state._relLowSinceAthBnb) {
-                // T321 回调低点：可靠价链全时峰之后的最低可靠价（写点=价格段，两阶段喂食下每 tick 恰计一次；
-                //   chainLate / outlier / 尘 tick 已被 priceReliable 滤除不进链——与仿真器口径一致）
-                state._relLowSinceAthBnb = priceBnb;
             }
             // fire→成交窗冲高（可靠价轨 → peakProfitPct 回填原料；0 哨兵起算只吃窗内可靠价）
             if (_pend && priceBnb > _pend.peakRelBnb) {
@@ -4081,7 +4072,6 @@ class FourMemeFactorAggregator extends EventEmitter {
             _inflowEventAt: null,       // T184 首个达标事件时刻 ms（write-once 锁存幂等；null=未达标/名单未加载）
             _relHighestPriceBnb: 0,     // 可靠价全时峰（与 highestPriceBnb 双轨）
             _relHighestAt: 0,
-            _relLowSinceAthBnb: 0,      // T321 可靠价全时峰之后的最低可靠价（回调低点；创新高即重置；0=未见可靠价）
 
             _curBlock: null,            // 单块跌幅链：当前块
             _curBlockClose: null,
@@ -4522,7 +4512,7 @@ class FourMemeFactorAggregator extends EventEmitter {
     /**
      * _recentTicks 单趟扫描（P2c，2026-10-12 回测性能案）：各读取方原先自行遍历
      * （5min 窗过滤 / crashSpeed 窗高点 / risePct5m 谷 /
-     * _computePriceTrendFactors reliable 提取）——百万 tick 回放下每 tick 多趟是固定
+     * reliable 提取）——百万 tick 回放下每 tick 多趟是固定
      * 成本大头。本方法单趟产出共享中间结构，消费方判定逻辑逐字搬入（对拍等价红线）：
      *
      * - reliable：全数组（非 5min 窗）priceReliable && priceBnb>0 的 {t,p}，原序收集
@@ -4546,7 +4536,7 @@ class FourMemeFactorAggregator extends EventEmitter {
         let csWh = 0, csWhT = 0;
         let riseTrough = Infinity, riseTroughTs = 0, riseRn = 0;
         for (const tk of ticks) {
-            // trend reliable 提取（原 _computePriceTrendFactors 内部循环逐字）
+            // reliable 提取（原趋势窗提取循环逐字）
             if (tk.priceReliable && Number(tk.priceBnb) > 0) {
                 reliable.push({ t: Number(tk.ts), p: Number(tk.priceBnb) });
             }
@@ -5221,53 +5211,21 @@ class FourMemeFactorAggregator extends EventEmitter {
      * null 语义=缺证据 fail-closed；有证据零值（下跌腿/从无回调/300s 单向）照出。
      */
     /**
-     * T299 块级上涨腿两键（2026-12-03 用户「做市票也需要检测上涨趋势（使用上涨腿），
-     * 拒绝非上涨趋势，否则容易接盘；把单个区块作为一个交易，里面出现的卖出就不会影响
-     * 这个腿了」+「flexibleRiseLegSec 允许上涨腿中途出现轻微的回撤」）：
-     * 原料=_tradedBlockPrices（T249 有交易块末价链——同块末笔更新、新块 push、保留 40 块；
-     * 块末价=块内到达序最后一笔可靠价，块内买卖自然抵消=「单块=一笔」）。
-     *   blockRiseLegSec   = 严格块级上涨腿：末块起往回连续「price[i]>=price[i-1]」的腿长秒（末块即跌→0 有证据零值）
-     *   flexibleRiseLegSec= 灵活块级上涨腿：末块起往回、自腿内峰回撤 < FLEX_RISE_PULLBACK_PCT 不断腿的腿长秒（回撤达线断）
-     * 块 <2 → 两键 null（证据不足 fail-closed）。now 由 buildFactorMap 传入（禁 Date.now）。
+     * PT131 从最低价块到最高价块的块跨度（有交易块链里「最低价块 ↔ 最高价块」，含两端）。
+     * 原料=_tradedBlockPrices（T249 有交易块末价链——同块末笔更新、新块 push、保留 40 块）。
+     * 慢涨票=底早峰晚、跨度大；破发后一秒爆拉票=底峰相邻、跨度小。
+     * 块 <2 → null（证据不足 fail-closed）。
      */
-    _blockRiseLegFactors(state, now) {
+    _blockRiseLegFactors(state) {
         const chain = state._tradedBlockPrices;
-        const out = { blockRiseLegSec: null, flexibleRiseLegSec: null, minMaxBlockSpan: null };
-        if (!Array.isArray(chain) || chain.length < 2 || typeof now !== 'number' || !Number.isFinite(now)) return out;
-        const last = chain[chain.length - 1];
-        // minMaxBlockSpan = 有交易块链里「最低价块 ↔ 最高价块」的块跨度（含两端）。
-        //   慢涨票=底早峰晚、跨度大；破发后一秒爆拉票=底峰相邻、跨度小（T299 续 PT131）。
+        const out = { minMaxBlockSpan: null };
+        if (!Array.isArray(chain) || chain.length < 2) return out;
         let minIdx = 0, maxIdx = 0;
         for (let i = 1; i < chain.length; i++) {
             if (chain[i].price < chain[minIdx].price) minIdx = i;
             if (chain[i].price > chain[maxIdx].price) maxIdx = i;
         }
         out.minMaxBlockSpan = Math.abs(maxIdx - minIdx) + 1;
-        // 严格块级上涨腿：末块起往回连续「price>=前一块」的块对数（末块即跌 → 0 腿刚断=有证据零值）
-        let strictSteps = 0;
-        for (let i = chain.length - 1; i >= 1; i--) {
-            if (chain[i].price >= chain[i - 1].price) strictSteps++;
-            else break;
-        }
-        if (strictSteps === 0) {
-            out.blockRiseLegSec = 0;
-        } else {
-            const strictStart = chain[chain.length - 1 - strictSteps];
-            out.blockRiseLegSec = parseFloat(Math.max(0, (now - strictStart.ts) / 1000).toFixed(2));
-        }
-        // 灵活块级上涨腿：最长后缀 [start,end]，使后缀内每点相对「后缀内到该点为止的运行峰」的
-        // 回撤恒 < FLEX_RISE_PULLBACK_PCT（轻微回调不断腿，大回撤断腿）。O(n²) 但链仅 40 块。
-        let flexStartIdx = 0;
-        for (let start = 0; start < chain.length; start++) {
-            let peak = -Infinity;
-            let ok = true;
-            for (let i = start; i < chain.length; i++) {
-                if (chain[i].price > peak) peak = chain[i].price;
-                if (peak > 0 && (1 - chain[i].price / peak) * 100 >= FLEX_RISE_PULLBACK_PCT) { ok = false; break; }
-            }
-            if (ok) { flexStartIdx = start; break; }
-        }
-        out.flexibleRiseLegSec = parseFloat(Math.max(0, (now - chain[flexStartIdx].ts) / 1000).toFixed(2));
         return out;
     }
 
@@ -6406,78 +6364,6 @@ class FourMemeFactorAggregator extends EventEmitter {
         return 100 - 100 / (1 + avgG / avgL);
     }
 
-    /**
-     * 趋势窗 2 因子（母版 _computePriceTrendFactors 同源裁剪，仅窗口/锚点 BSC 化）：
-     *   priceTrendSlope                  对数价格 OLS 斜率 %/s（方向速度；n>=8 且非 widened 分桶中位抗毒价）
-     *   recentRiseFromWindowLowPct       距窗内低点拉起 %≥0
-     * 可靠 tick 不足（<trendAbsMinTicks）→ 全 null（fail-closed）。主窗最近 min(trendWindowMs, age)，
-     * 不足 trendMinReliableTicks 且总数 >=trendAbsMinTicks → widened 全历史（新币苗子自适应）。
-     */
-    _computePriceTrendFactors(reliable, now, firstTickAt) {
-        const NULL_RESULT = {
-            priceTrendSlope: null,
-            recentRiseFromWindowLowPct: null,
-        };
-        if (!Array.isArray(reliable) || reliable.length === 0) return NULL_RESULT;
-
-        // P2c（2026-10-12）：reliable 提取 + 升序 sort 均上移到 _scanRecentTicks 单趟
-        //（判据逐字同式）；本函数只保留窗口/回归计算。
-        // 到达序 ≠ 时间序（watcher 双写者 bigserial 分配序≠提交序，迟到的更早 blockTime 行）：
-        // 升序假设（t0=window[0]、window[n-1] 当现价、分桶 idx∈[0,B)）在乱序输入下
-        // idx 变负 → buckets[-k].push 崩进程（2026-09-28 b24879e0 裸崩实案，QSAFU 盘）——
-        // 归一在扫描器内完成，本函数恒收到时间升序输入。
-
-        const age = firstTickAt !== null && firstTickAt > 0
-            ? Math.max(0, now - firstTickAt) : this._fp.trendWindowMs;
-        const cutoff = now - Math.min(this._fp.trendWindowMs, age);
-        let window = reliable.filter(x => x.t >= cutoff);
-
-        let widened = false;
-        if (window.length < this._fp.trendMinReliableTicks) {
-            if (reliable.length >= this._fp.trendAbsMinTicks) {
-                window = reliable;
-                widened = true;
-            } else {
-                return NULL_RESULT;
-            }
-        }
-        const n = window.length;
-        if (n < 2) return NULL_RESULT;
-
-        // priceTrendSlope：对 ln(price) OLS，输出 %/s（d lnP ≈ dP/P）
-        let slope;
-        const t0 = window[0].t;
-        if (n >= 8 && !widened) {
-            // 分桶取 ln 中位数抗单笔异常，再对桶中心 OLS
-            const B = Math.max(3, Math.min(12, Math.floor(n / 4)));
-            const span = Math.max(1, window[n - 1].t - t0);
-            const buckets = Array.from({ length: B }, () => []);
-            for (const x of window) {
-                const idx = Math.min(B - 1, Math.floor((x.t - t0) / span * B));
-                buckets[idx].push(Math.log(x.p));
-            }
-            const pts = [];
-            for (let i = 0; i < B; i++) {
-                if (buckets[i].length === 0) continue;
-                pts.push({ t: (i + 0.5) / B * span / 1000, y: this._median(buckets[i]) });
-            }
-            slope = this._olsSlope(pts);
-        } else {
-            slope = this._olsSlope(window.map(x => ({ t: (x.t - t0) / 1000, y: Math.log(x.p) })));
-        }
-        const priceTrendSlope = Number.isFinite(slope) ? slope * 100 : null;
-
-        let low = Infinity;
-        for (const x of window) if (x.p < low) low = x.p;
-        const recentRiseFromWindowLowPct = (low > 0 && Number.isFinite(low))
-            ? (window[n - 1].p - low) / low * 100 : null;
-
-        return {
-            priceTrendSlope,
-            recentRiseFromWindowLowPct,
-        };
-    }
-
     /** per-position 持仓期因子 */
     _positionFactors(state, pos, now) {
         const currentBnb = state.currentPriceBnb || 0;
@@ -6844,8 +6730,6 @@ class FourMemeFactorAggregator extends EventEmitter {
             }
         }
 
-        // 趋势窗 2 因子（可靠价切片；P2c reliable 升序数组来自 _scanRecentTicks）
-        const trendFactors = this._computePriceTrendFactors(_scan.reliable, now, state.firstTickAt);
 
         // 交易活跃度滑窗（act* 8 键，2026-10-15；取代已删的 cycle 分桶路由）
         const activity = this._activityFactors(state, now);
@@ -7146,19 +7030,6 @@ class FourMemeFactorAggregator extends EventEmitter {
         const _sweep = _sweepBlockStats(state._blockBuyWalletsAll, state._blockBuyBnbAll);
         const _maxBlkBuyWallets = _sweep.maxWallets;
         const _postSweepMedBuy = _sweep.medPostBuyBnb;
-        // T321 回调低点四键（「热门票前期大幅回调低点」hot_pullback_low 判据载体；先算成标量再写普通键）：
-        // 原料=可靠价链全时峰 _relHighestPriceBnb / 其时刻 _relHighestAt / 峰后最低 _relLowSinceAthBnb /
-        // 现价 _relPriceBnb / 创建时刻 createdAtMs（与 tokenAgeSec 同锚 → riseToAthSec + secSinceAthPeak = tokenAgeSec）。
-        // null=未见可靠价 / 缺创建锚（fail-closed 裸比较恒 false）。全部以传入 now 为准（禁 Date.now）。
-        const _athOk = state._relHighestPriceBnb > 0 && state._relLowSinceAthBnb > 0;
-        const _athPullbackDepthPct = _athOk
-            ? parseFloat((100 * (1 - state._relLowSinceAthBnb / state._relHighestPriceBnb)).toFixed(2)) : null;
-        const _bounceFromPullbackLowPct = (_athOk && state._relPriceBnb > 0)
-            ? parseFloat((100 * (state._relPriceBnb / state._relLowSinceAthBnb - 1)).toFixed(2)) : null;
-        const _secSinceAthPeak = (state._relHighestAt > 0 && now > 0)
-            ? Number(((now - state._relHighestAt) / 1000).toFixed(1)) : null;
-        const _riseToAthSec = (state._relHighestAt > 0 && state.createdAtMs > 0)
-            ? Number(((state._relHighestAt - state.createdAtMs) / 1000).toFixed(1)) : null;
         const factors = {
             age,
             tokenAgeSec,
@@ -7308,18 +7179,9 @@ class FourMemeFactorAggregator extends EventEmitter {
             relTrades180s: _wf.cnt180,
             minMcap300s: _minMcap300s,
             minCurVs300sPct: _minCurVs300sPct,
-            relTrades300s: _wf.cnt300,
             // T317 续七 最近 60s 可靠成交笔数（窗口 (now-60s, now]，同 relTrades180s/300s 口径——
             // 高点站住臂因子门臂 high_hold_peak_dry 的判据键之一；零新数组分配，同趟计数）
             relTrades60s: _wf.cnt60,
-            // T321 回调低点四键（2026-12-15「热门票前期大幅回调低点」hot_pullback_low 载体；口径见上方预计算处）：
-            // athPullbackDepthPct=回调低点较可靠价全时峰的回撤 %（0=恰在高点、创新高即重置）；
-            // bounceFromPullbackLowPct=现价较回调低点反弹 %；secSinceAthPeak=距全时峰秒数；
-            // riseToAthSec=创建 → 全时峰用时秒数（「不是秒拉」的载体）。
-            athPullbackDepthPct: _athPullbackDepthPct,
-            bounceFromPullbackLowPct: _bounceFromPullbackLowPct,
-            secSinceAthPeak: _secSinceAthPeak,
-            riseToAthSec: _riseToAthSec,
             // T185 价格动量短窗三键（2026-11-18 recoveryHold「正在回涨」判据载体，
             // 案源 bt-v153 0x89aa…7777 闪砸 V 反被 bypass 卖在半山腰）：口径与 BP
             // snapshot chgOf 逐字同源（末可靠价 vs W 秒前最近可靠价，窗内无更早价
@@ -7353,10 +7215,6 @@ class FourMemeFactorAggregator extends EventEmitter {
             // ── T245 上涨趋势认知 7 键（2026-11-28 计划；口径/null 语义见
             // _trendCognitionFactors；TREND_SWING_PCT=10 摆动阈值 phase 2 校准）──
             riseLegSec: trendCog.riseLegSec,
-            // ── T299 块级上涨腿两键（2026-12-03 用户「单块=一笔，块内卖出不影响腿」；
-            //    口径/null 语义见 _blockRiseLegFactors）──
-            blockRiseLegSec: blockRiseLeg.blockRiseLegSec,
-            flexibleRiseLegSec: blockRiseLeg.flexibleRiseLegSec,
             // ── PT131 从最低价块到最高价块的块跨度（破发后一秒爆拉票跨度小；慢涨票跨度大）──
             minMaxBlockSpan: blockRiseLeg.minMaxBlockSpan,
             fallLegSec: trendCog.fallLegSec,
@@ -7519,7 +7377,6 @@ class FourMemeFactorAggregator extends EventEmitter {
             // 照扣（对倒垫出的人气假象正是本键要剔除的）；null wallet 买入行无法归集
             // → 留在分子（照计量不冒充归属）；名单未启用 → 不扣=原值
             buyVolumeBnbExSybil: _sybilRosterActive ? state.totalBuyBnb - _sybilClusterBuyBnb : state.totalBuyBnb,
-            sellVolumeBnb: state.totalSellBnb,
             // ── T70→T88 路由占比键（2026-10-26 智子/币安1986 案：early 90s 冻结窗
             //    对慢热票结构性失真——币安1986 前 90s 仅 dev 自倒 routerPct 冻结 0、
             //    90-300s 散户蜂拥 110 笔也改不了冻结值）。routerPct=买点时刻全史
@@ -7790,13 +7647,6 @@ class FourMemeFactorAggregator extends EventEmitter {
             launchEqualClusterWallets: launch.launchEqualClusterWallets,
             launchEqualClusterBnb: launch.launchEqualClusterBnb,
             launchBigBuyBnb: launch.launchBigBuyBnb,
-            // T315 前期流动性充裕（2026-12-09）：大户∪等额捆绑合计买额占累计买额 % = launchBigBuyBnb ÷ buyVolumeBnb ×100。
-            //   做成独立键而不在判据里写乘法/除法——信号页判据解析器只认「因子 比较运算符 字面量」，
-            //   `launchBigBuyBnb >= 0.3 * buyVolumeBnb` 引擎能算但页面解析失败（两层不同文，D9a/D9b 抓到）。
-            //   分母 buyVolumeBnb（全史累计买额）=0 → null（无买入证据 fail-closed）；否则 0~100+
-            //   （launchBigBuyBnb 出窗冻结、buyVolumeBnb 继续累加 → 占比可随时间下降，非单调）。
-            launchBigBuySharePct: (typeof launch.launchBigBuyBnb === 'number' && state.totalBuyBnb > 0)
-                ? parseFloat((launch.launchBigBuyBnb / state.totalBuyBnb * 100).toFixed(2)) : null,
             // T315 续七 峰后流动性比（%）：峰值秒之后有成交各秒成交额中位数 ÷ 峰值秒成交额 ×100
             //   （流动性不是集中在购买前的一瞬间）；峰值秒之后没有有成交的秒 → null（fail-closed）
             postPeakLiqPct: postPeakLiqPctOf(state._secVol),
@@ -8005,8 +7855,6 @@ class FourMemeFactorAggregator extends EventEmitter {
             // 无仓/样本不足或无可靠价 → null fail-closed
             risePct5m,
             riseVel5m,
-            priceTrendSlope: trendFactors.priceTrendSlope,
-            recentRiseFromWindowLowPct: trendFactors.recentRiseFromWindowLowPct,
 
             // E 组：断流防御（无 tick 记录 → null）
             idleSecSinceLastTick: state.lastTickAt !== null ? Math.max((now - state.lastTickAt) / 1000, 0) : null,

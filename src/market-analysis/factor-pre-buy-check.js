@@ -1929,7 +1929,7 @@ function gateActivated(gateId, armClass, exempt, allow = null, addOnly = null) {
   }
   return filterArmsByClass({
     arms: codes.slice(),
-    actLevel: codes.includes('act_ultra') ? 'ultra' : (codes.includes('act_low') ? 'low' : null),
+    actLevel: codes.includes('act_low') ? 'low' : null,
     pvpReason: codes.includes('pvp_no_big_participation') ? 'pvp_no_big_participation' : null,
     tailReason: codes.includes('act_tail_flat') ? 'act_tail_flat' : null,
     famousReason: codes.find((c) => FAMOUS_REASON_CODES.has(c)) || null,
@@ -3103,19 +3103,17 @@ function judgeFamousDanger(snapshot) {
  */
 // ── T213b 好散户币通路包策略（2026-11-23 用户裁定「FP 只留严重作弊门」）──
 // 作弊类臂全集（armClass='cheat' 时唯一参与拦截的码集）：捆绑/团伙分仓/砸盘承接族/
-// 机器持筹/慢拉卸货 + act_ultra（协同出货/极端密度=wash 密度流——刻意保留的假流量
-// 维度，与「活跃度要求降低」撤的 low 档不同轴）。效果提升类（pvp/act_low/尾声/famous
-// 族/大户推迟/接刀/残局族/launch_fail）全撤——CD 16 题
-// 作弊门在门链后段兜底流量真实性。
+// 机器持筹。效果提升类（pvp/act_low/尾声/famous 族/大户推迟/接刀/残局族/launch_fail）
+// 全撤——CD 16 题作弊门在门链后段兜底流量真实性。
 const CHEAT_CLASS_ARM_CODES = new Set([
   'launch_squad_dominance', 'even_split_crew', 'oversell_residual', 'arb_bot_holdings',
   'cd400_dump_no_absorption', 'dump_pair_low_absorption',
-  'cd405_burst_bundled_wave', 'act_ultra',
+  'cd405_burst_bundled_wave',
 ]);
 
 /**
  * 臂类别过滤（纯函数，armClass 策略的决策核——单测锁定）：
- * null=现行全臂语义 bit 不变；'cheat'=只留作弊类臂（act_ultra 优先级保持）。
+ * null=现行全臂语义 bit 不变；'cheat'=只留作弊类臂。
  * exempt=T217 pointType 臂差集；对全臂语义同样适用（normal 类型也可携差集，缺省空=零变化）。
  * @returns {{arms: string[], reason: string|null}}
  */
@@ -3144,11 +3142,10 @@ function filterArmsByClass(parts, armClass, exempt = [], allow = null, add = nul
   if (armClass !== 'cheat') {
     const eff = (ex || addSet) ? parts.arms.filter((c) => !(ex && ex.has(c)) && (!_isOnly(c) || _added(c))) : parts.arms;
     // T254（2026-11-28 用户裁定「burst 豁免 act_low 门的」）：act 族 reason 同过差集——
-    // act_low/act_ultra 被差集撤除后不再直产拒因，链序让位给 pvp/tail/famous/臂链首命中
+    // act_low 被差集撤除后不再直产拒因，链序让位给 pvp/tail/famous/臂链首命中
     // （此前 actLevel 直出 reason 不经 _fx，差集对 act 族无效——T225 修只覆盖三族）
     let reason = null;
     if (parts.actLevel === 'low' && !(ex && ex.has('act_low'))) reason = 'act_low';
-    else if (parts.actLevel === 'ultra' && !(ex && ex.has('act_ultra'))) reason = 'act_ultra';
     if (!reason) {
       reason = _fx(parts.pvpReason) || _fx(parts.tailReason) || _fx(parts.famousReason) || (eff.length ? eff[0] : null);
     }
@@ -3156,7 +3153,7 @@ function filterArmsByClass(parts, armClass, exempt = [], allow = null, add = nul
   }
   const arms = (ex || addSet ? parts.arms.filter((c) => !(ex && ex.has(c))) : parts.arms)
     .filter((c) => CHEAT_CLASS_ARM_CODES.has(c) || (_isOnly(c) && _added(c)));
-  const reason = arms.includes('act_ultra') ? 'act_ultra' : (arms.length ? arms[0] : null);
+  const reason = arms.length ? arms[0] : null;
   return { arms, reason };
 }
 
@@ -3291,7 +3288,6 @@ function evaluateFactorPreBuy(snapshot, opts = {}) {
     ? judgeActivityLevel(snapshot, { enableActStageCold, stallRestartHit: stallRestart.hit })
     : { level: null, branch: 'disabled', trace: {} };
   if (activity.level === 'low') arms.push('act_low');
-  else if (activity.level === 'ultra') arms.push('act_ultra');
   // FP5 尾声延伸活跃度门：act 族（充分上涨过的票活跃度延伸到前 2 分钟）
   const tail = enableTail
     ? judgeTailPhaseActivity(snapshot)
