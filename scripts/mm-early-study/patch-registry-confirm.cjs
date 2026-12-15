@@ -44,13 +44,14 @@ function doCheck() {
     premiseExact: !!t && same(t.premise, DEF.PREMISE) && same(EP.normalizePremise(t, R.POINT_TYPES), { confirmTypeId: DEF.CONFIRM_TYPE_ID, timeoutMs: DEF.TIMEOUT_SEC * 1000 }),
     rankAfterRegular: iReg >= 0 && iNew === iReg + 1,
     regularUntouched: regular.condition === DEF.REGULAR_CONDITION && regular.active === true,
-    activeSet: same(activeIds, [...ACTIVE_MAIN, DEF.TYPE_ID]),
+    activeSet: same(activeIds, ACTIVE_MAIN.flatMap((id) => (id === DEF.CONFIRM_TYPE_ID ? [id, DEF.TYPE_ID] : [id]))),
     startupGuardPasses: guardOk,
     engineEnabledForMainLikePack: EP.resolveEnginePremise(R.POINT_TYPES, null, [{ pointType: DEF.TYPE_ID }, { pointType: 'steady_trend_climb' }]).enabled === true,
     mmTypes: same(MM.MARKET_MAKER_BUY_TYPES, DEF.MM_TYPES_AB) && MM.isMarketMakerBuyType(DEF.TYPE_ID) === true,
     mmText: MM.marketMakerBuyTypeCondition() === DEF.mmTypeCondition(DEF.MM_TYPES_AB)
       && MM.notMarketMakerBuyTypeCondition() === DEF.notMmTypeCondition(DEF.MM_TYPES_AB),
-    markers: fs.readFileSync(REG_FILE, 'utf8').split(MARKER).length - 1 === 1 && fs.readFileSync(MM_FILE, 'utf8').split(MARKER).length - 1 === 1,
+    // 注册表里标记出现两次（条目注释 + 版本串行注记），做市清单里一次
+    markers: fs.readFileSync(REG_FILE, 'utf8').split(MARKER).length - 1 === 2 && fs.readFileSync(MM_FILE, 'utf8').split(MARKER).length - 1 === 1,
   };
   console.log('PATCH_CHECK ' + JSON.stringify(checks));
   if (Object.values(checks).some((v) => !v)) process.exit(1);
