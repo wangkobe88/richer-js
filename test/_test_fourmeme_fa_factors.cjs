@@ -890,6 +890,12 @@ function scenarioFactorKeys(FA, baselineKeys) {
         // T317 续四 捆绑块扫筹 → 小单托价两键（全史单块买入钱包数最大值 / 钱包数最多的买入块之后各块买入额中位数；
         // high_hold_retail 判据载体）——详见 _test_high_hold_retail.cjs I 段
         'maxBlockBuyWallets', 'postSweepMedBlockBuyBnb',
+        // T320 famous 行为分组命中四键 × 四组（极短收割 scalper / 中短波段 swing / 长持 holder / 快进不清仓 partial；
+        // 分组 = 名单 behavior 段；BuyN / BuyBnb / HoldSharePct / SinceBuySec）——详见 _test_famous_behavior_factors.cjs
+        'famousScalperBuyN', 'famousScalperBuyBnb', 'famousScalperHoldSharePct', 'famousScalperSinceBuySec',
+        'famousSwingBuyN', 'famousSwingBuyBnb', 'famousSwingHoldSharePct', 'famousSwingSinceBuySec',
+        'famousHolderBuyN', 'famousHolderBuyBnb', 'famousHolderHoldSharePct', 'famousHolderSinceBuySec',
+        'famousPartialBuyN', 'famousPartialBuyBnb', 'famousPartialHoldSharePct', 'famousPartialSinceBuySec',
     ];
     const added = [...keys].filter(k => !baselineKeys.has(k));
     // T71（2026-10-26）防复活反证：earlyTrades* 出生锚 90s 冻结窗十键整族已删

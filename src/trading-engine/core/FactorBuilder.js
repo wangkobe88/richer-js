@@ -222,6 +222,25 @@ function buildFactorValuesForTimeSeries(factorResults) {
     // fire 时刻值，序列不可重建；历史信号行 null 不掩盖
     smartBigPosRemainPct: factorResults.smartBigPosRemainPct ?? null,
     smartBigPosWallets: factorResults.smartBigPosWallets ?? null,
+    // T320 famous 行为分组命中四键 × 四组（极短收割 scalper / 中短波段 swing / 长持 holder / 快进不清仓 partial；
+    // 分组 = 名单 behavior 段）：BuyN 已买过的钱包数 / BuyBnb 累计买入额 / HoldSharePct 此刻持仓占比 / SinceBuySec
+    // 距最近买入秒数（null=该组从未买）——分组复盘需 fire 时刻值，序列不可重建；历史信号行 null 不掩盖
+    famousScalperBuyN: factorResults.famousScalperBuyN ?? null,
+    famousScalperBuyBnb: factorResults.famousScalperBuyBnb ?? null,
+    famousScalperHoldSharePct: factorResults.famousScalperHoldSharePct ?? null,
+    famousScalperSinceBuySec: factorResults.famousScalperSinceBuySec ?? null,
+    famousSwingBuyN: factorResults.famousSwingBuyN ?? null,
+    famousSwingBuyBnb: factorResults.famousSwingBuyBnb ?? null,
+    famousSwingHoldSharePct: factorResults.famousSwingHoldSharePct ?? null,
+    famousSwingSinceBuySec: factorResults.famousSwingSinceBuySec ?? null,
+    famousHolderBuyN: factorResults.famousHolderBuyN ?? null,
+    famousHolderBuyBnb: factorResults.famousHolderBuyBnb ?? null,
+    famousHolderHoldSharePct: factorResults.famousHolderHoldSharePct ?? null,
+    famousHolderSinceBuySec: factorResults.famousHolderSinceBuySec ?? null,
+    famousPartialBuyN: factorResults.famousPartialBuyN ?? null,
+    famousPartialBuyBnb: factorResults.famousPartialBuyBnb ?? null,
+    famousPartialHoldSharePct: factorResults.famousPartialHoldSharePct ?? null,
+    famousPartialSinceBuySec: factorResults.famousPartialSinceBuySec ?? null,
     // T228k machineHold 臂键（180s 机器净买 BNB）：触发/释放复盘需 fire 时刻值，
     // 序列不可重建；旧 FA/历史信号 → null 不掩盖
     machineNetBuy180: factorResults.machineNetBuy180 ?? null,

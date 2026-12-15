@@ -2867,10 +2867,14 @@ class RicherJsWebServer {
               profiles = parsedProfiles.profiles;
             }
           }
+          // T320（2026-12-15）：名单文件的 behavior（钱包 → 行为分组 id）与 behaviorTaxonomy（分组定义）
+          // 一并返回——signals 页 famous 标记 / 外部工具可按分组展示；旧版名单没有这两段 = 空对象
           this._famousRosterCache = {
             cacheKey,
             version: parsed.version || null,
             wallets,
+            behavior: parsed.behavior && typeof parsed.behavior === 'object' && !Array.isArray(parsed.behavior) ? parsed.behavior : {},
+            behaviorTaxonomy: parsed.behaviorTaxonomy && typeof parsed.behaviorTaxonomy === 'object' && !Array.isArray(parsed.behaviorTaxonomy) ? parsed.behaviorTaxonomy : {},
             profiles,
           };
         }

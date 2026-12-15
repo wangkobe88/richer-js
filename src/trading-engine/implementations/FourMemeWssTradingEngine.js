@@ -697,6 +697,14 @@ class FourMemeWssTradingEngine extends AbstractTradingEngine {
     } catch (e) {
       this.logger.warn(this._experimentId, 'FourMemeWssTradingEngine', `极著名钱包名单加载失败(fail-open, famousCopyWalletCircPct 恒 0=裸比较放行): ${e.message}`);
     }
+    // famous 行为分组（T320：名单 behavior 段 → famous<Scalper|Swing|Holder|Partial>{BuyN,BuyBnb,HoldSharePct,
+    // SinceBuySec} 十六键的原料；须在 famous 名单之后加载）：两引擎同入口同集合（parity）；fail-open 同款
+    // （无 behavior 段 / 加载失败 → 空 Map → 十六键恒 0 / null，裸比较不拦；静态快照——名单改了要重启才生效）
+    try {
+      await FourMemeFactorAggregator.loadFamousBehaviorGroups();
+    } catch (e) {
+      this.logger.warn(this._experimentId, 'FourMemeWssTradingEngine', `famous 行为分组加载失败(fail-open, 分组命中因子恒 0 / null): ${e.message}`);
+    }
     // 臭名昭著钱包集合（T222 notoriousWalletCircPct 原料）：famous 同款 fail-open
     try {
       await FourMemeFactorAggregator.loadNotoriousWallets();

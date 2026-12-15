@@ -773,6 +773,14 @@ let _notoriousLoadPromise = null;
 let _smartMoneyWallets = null;
 /** T318 smart 持仓峰值表：每个 smart 钱包未压实的尾部事件保留数（尾部到达它的 2 倍时把最旧的压实进 base） */
 const SMART_POS_KEEP_EVTS = 128;
+/** T320 famous 行为分组（2026-12-15 用户「先在 famous 名单中加入备注，然后完成各个类型 famous 命中的因子」）：
+ *  roster behavior 段（钱包 → 分组 id；分组定义 behaviorTaxonomy，生成脚本 scripts/famous-quality-study/13-build-behavior-roster.cjs）
+ *  的四组 id（因子键名里的 <Scalper|Swing|Holder|Partial>）与中文名；unknown = 样本不足，不进任何分组因子 */
+const FAMOUS_BEHAVIOR_GROUPS = Object.freeze(['scalper', 'swing', 'holder', 'partial']);
+const FAMOUS_BEHAVIOR_LABELS = Object.freeze({ scalper: '极短收割', swing: '中短波段', holder: '长持', partial: '快进不清仓', unknown: '样本不足' });
+const FAMOUS_GRP_ZERO = Object.freeze({ buyN: 0, buyBnb: 0, hold: 0, since: null });   // 未启用 / 该组无人买过
+let _famousBehaviorGroups = null;      // null=未加载；Map(小写钱包 → 分组 id)；空 Map=名单无 behavior 段=未启用
+let _famousBehaviorLoadPromise = null;
 let _machineWallets = null;
 let _machineWalletsLoadPromise = null;   // T228k 机器钱包名单（GMGN dex_bot/arbitrager/sandwich_bot 标签静态快照，见 loadMachineWallets）
 let _smartMoneyLoadPromise = null;
@@ -1303,6 +1311,92 @@ class FourMemeFactorAggregator extends EventEmitter {
         } finally {
             _famousCopyLoadPromise = null;
         }
+    }
+
+    /**
+     * T320 famous 行为分组（roster behavior 段：{钱包: 分组id}）——famous<Scalper|Swing|Holder|Partial>{BuyN,BuyBnb,
+     * HoldSharePct,SinceBuySec} 十六键的原料。与 loadFamousCopyWallets 读**同一个文件**；两引擎启动时各加载一次（静态快照，
+     * 名单改了要重启实验进程才生效——famous 名单同款惯例）。
+     * - 缺 behavior 段（旧版名单）/ 文件缺失 → 空 Map = 未启用：十六键恒 0 / null（裸比较不拦，fail-open 同 famous 族）
+     * - schema 防线（throw）：behavior 不是对象 / 分组 id 不在定义里——拼错的分组 id 会让该钱包的命中因子静默永不发射，
+     *   必须拒启而不是悄悄少算（单测 _test_famous_behavior_factors 另锁名单文件本身：每个在册钱包都有合法分组）
+     * - 分组 unknown（样本不足）的钱包不进任何组；不在 wallets 里的 behavior 键只告警忽略
+     */
+    static async loadFamousBehaviorGroups() {
+        if (_famousBehaviorGroups) return _famousBehaviorGroups;
+        if (_famousBehaviorLoadPromise) return _famousBehaviorLoadPromise;
+        _famousBehaviorLoadPromise = (async () => {
+            const fs = require('fs');
+            const path = require('path');
+            const rosterPath = path.resolve(__dirname, '..', '..', 'config', 'rosters', 'famous-copy-wallets.json');
+            let parsed = null;
+            try {
+                parsed = JSON.parse(fs.readFileSync(rosterPath, 'utf8'));
+            } catch (e) {
+                if (e.code === 'ENOENT') {
+                    this._logInfo(`极著名钱包名单未配置（${rosterPath} 缺失），famous 行为分组因子恒 0 / null=未启用`);
+                    _famousBehaviorGroups = new Map();
+                    return _famousBehaviorGroups;
+                }
+                throw e;
+            }
+            const m = FourMemeFactorAggregator._parseFamousBehaviorSection(parsed ? parsed.behavior : null, {
+                rosterPath, famousWallets: _famousCopyWallets, log: (msg) => this._logInfo(msg), warn: (msg) => this._logWarn(msg),
+            });
+            _famousBehaviorGroups = m;
+            return _famousBehaviorGroups;
+        })();
+        try {
+            return await _famousBehaviorLoadPromise;
+        } finally {
+            _famousBehaviorLoadPromise = null;
+        }
+    }
+
+    /**
+     * behavior 段 → Map(小写钱包 → 分组 id)（纯函数，加载器与单测共用）。
+     *   raw == null（旧版名单没有这一段）→ 空 Map（未启用）并打一行说明；
+     *   raw 不是对象 → throw；分组 id 不在定义里 → throw（拼错 = 该钱包命中因子静默永不发射）；
+     *   分组 unknown（样本不足）→ 跳过；不在 famous 名单 wallets 里的键 → 告警跳过
+     * @param {Object|null} raw 名单文件的 behavior 段
+     * @param {{rosterPath:string, famousWallets:Set|null, log:Function, warn:Function}} opts
+     */
+    static _parseFamousBehaviorSection(raw, opts) {
+        const { rosterPath, famousWallets, log, warn } = opts;
+        if (raw == null) {
+            log(`极著名钱包名单无 behavior 段（${rosterPath}），famous 行为分组因子恒 0 / null=未启用`);
+            return new Map();
+        }
+        if (typeof raw !== 'object' || Array.isArray(raw)) {
+            throw new Error(`[FourMemeFA] loadFamousBehaviorGroups: behavior 段 schema 不符（须为 {钱包: 分组id}，${rosterPath}）`);
+        }
+        const known = new Set([...FAMOUS_BEHAVIOR_GROUPS, 'unknown']);
+        const m = new Map();
+        const cnt = {};
+        for (const [addr, g] of Object.entries(raw)) {
+            if (typeof g !== 'string' || !known.has(g)) {
+                throw new Error(`[FourMemeFA] loadFamousBehaviorGroups: 钱包 ${addr} 的分组 "${g}" 不在定义里（${rosterPath}；已定义：${[...known].join('/')}）`);
+            }
+            if (g === 'unknown') continue;
+            const a = String(addr).toLowerCase();
+            if (famousWallets && famousWallets.size > 0 && !famousWallets.has(a)) {
+                warn(`famous 行为分组：behavior 段里的 ${a} 不在名单 wallets 里（忽略）`);
+                continue;
+            }
+            m.set(a, g);
+            cnt[g] = (cnt[g] || 0) + 1;
+        }
+        log(`加载 famous 行为分组: ${m.size} 个钱包（${FAMOUS_BEHAVIOR_GROUPS.map((g) => `${FAMOUS_BEHAVIOR_LABELS[g]} ${cnt[g] || 0}`).join(' / ')}；${rosterPath}）`);
+        return m;
+    }
+
+    /** 测试注入：传 Map / 普通对象（键统一转小写）；null=未加载（十六键恒 0 / null）；不传=读取当前值 */
+    static setFamousBehaviorGroupsForTest(mapOrNullOrUndefined) {
+        if (mapOrNullOrUndefined === undefined) return _famousBehaviorGroups;
+        _famousBehaviorGroups = mapOrNullOrUndefined === null
+            ? null
+            : new Map([...mapOrNullOrUndefined].map(([a, g]) => [String(a).toLowerCase(), g]));
+        return _famousBehaviorGroups;
     }
 
     /** 测试专用：注入极著名钱包集合（loader 同口径小写归一）。传 null 还原「未加载」
@@ -2089,7 +2183,7 @@ class FourMemeFactorAggregator extends EventEmitter {
             //    walletAddr=sender 未知假值跳过，wallet 段补跑恰一次（T133 同款
             //    双段防双计）──
             if (!deferWallet && isBuy && walletAddr) {
-                this._noteFamousLifetimeBuy(state, walletAddr, bnbAmount);
+                this._noteFamousLifetimeBuy(state, walletAddr, bnbAmount, ts);
                 this._noteSmartLifetimeBuy(state, walletAddr, bnbAmount);
                 // PT45 前 10s 买额累计（famous 早期占比原料；defer 行 walletAddr 假值
                 // 跳过，wallet 段补跑恰一次——T133 同款双段防双计）
@@ -2611,6 +2705,21 @@ class FourMemeFactorAggregator extends EventEmitter {
                         : (state._smartPosArrivalSeq = (state._smartPosArrivalSeq || 0) + 1);
                     this._noteSmartPosition(state, walletAddr, isBuy, bnbAmount, tokenAmount, _spSeq);
                 }
+                // T320 famous 行为分组在场筹码：该钱包所属分组的正净持仓合计（增量维护：只在跨 0 时变，任意序收敛）。
+                // 键域小写对齐 famousHoldSharePct 读点（_walletNetTokens 键=sender||trader 原样，命中侧 toLowerCase）——
+                // 这样「四组之和 ≡ famousHoldSharePct 分子」对任何大小写的键都成立。分组表未启用时零开销
+                if (_famousBehaviorGroups !== null && _famousBehaviorGroups.size > 0
+                    && _famousCopyWallets && _famousCopyWallets.size > 0) {
+                    const _wlc = walletAddr.toLowerCase();
+                    const _g = _famousCopyWallets.has(_wlc) ? _famousBehaviorGroups.get(_wlc) : null;
+                    if (_g) {
+                        const _b0 = _prev > 0 ? _prev : 0, _c0 = _cur > 0 ? _cur : 0;
+                        if (_c0 !== _b0) {
+                            if (!state._famousGrpPosNet) state._famousGrpPosNet = {};
+                            state._famousGrpPosNet[_g] = (state._famousGrpPosNet[_g] || 0) + _c0 - _b0;
+                        }
+                    }
+                }
                 // holderCount 增量维护（P2a 2026-10-12 回测性能案）：跨 0 边界 ±1，
                 // 与全 map 重数 #{net>0} 逐 tick 等价（归纳：每步只动一个钱包的净持仓，
                 // 正↔正/负↔负 计数不变；holderCount 单写点在此、初值 0）——替代每
@@ -2781,7 +2890,7 @@ class FourMemeFactorAggregator extends EventEmitter {
         // ── famous_departure_pit（PT37）臂 A 写点②（defer 专属补跑，T133 同款防
         //    双计：smartBotEligible 仅 defer 路径置位；直推路径价格段已计本段不跑）──
         if (vars.smartBotEligible === true && isBuy && walletAddr) {
-            this._noteFamousLifetimeBuy(state, walletAddr, bnbAmount);
+            this._noteFamousLifetimeBuy(state, walletAddr, bnbAmount, tick.timestamp);
             this._noteSmartLifetimeBuy(state, walletAddr, bnbAmount);
             if (tick.timestamp - state.createdAtMs <= 10000) {
                 state._earlyBuyBnb = (state._earlyBuyBnb || 0) + bnbAmount;
@@ -3918,6 +4027,11 @@ class FourMemeFactorAggregator extends EventEmitter {
             _famousLifetimeBuyWallets: new Set(),
             // T280d：剔 notorious 后的 famous 参与钱包 Set（同 famous 买入写点；冷寂坑判据 ≥2）
             _famousBuyWalletsExNotorious: new Set(),
+            // T320 famous 行为分组命中原料（惰性建表；写点=_noteFamousLifetimeBuy 同点 + _walletNetTokens 写点；prune 复流后从空起）
+            _famousGrpBuyWallets: null,    // { 分组id: Set(钱包) }——该组已买过的钱包（全史单调）
+            _famousGrpBuyBnb: null,        // { 分组id: BNB }——该组累计买入额（与 famousLifetimeBuyBnb 同触发同口径）
+            _famousGrpLastBuyAt: null,     // { 分组id: ms }——该组最近一笔买入时刻（Math.max 单调，乱序无害）
+            _famousGrpPosNet: null,        // { 分组id: token }——该组钱包正净持仓合计（增量维护，任意序收敛）
             // PT43（2026-11-25 用户裁定「N 为 2 的话，看看聪明钱的购买数量，如果
             // 超过 2，也可以豁免」）：smart 名单全史参与钱包数（独立地址单调累计，
             // 同 famousLifetimeBuyN 口径）——famous N=2 ∧ smart N≥3 时 N 必要条件
@@ -4535,7 +4649,7 @@ class FourMemeFactorAggregator extends EventEmitter {
      * WalletCircPct 族；与 famousCopyWalletCircPct <= 1 联立=参与过但基本离场，
      * 单用不构成证据）。
      */
-    _noteFamousLifetimeBuy(state, walletAddr, bnbAmount) {
+    _noteFamousLifetimeBuy(state, walletAddr, bnbAmount, ts) {
         if (!_famousCopyWallets || !_famousCopyWallets.size) return;
         if (!(bnbAmount > 0)) return;
         const w = walletAddr.toLowerCase();
@@ -4549,6 +4663,19 @@ class FourMemeFactorAggregator extends EventEmitter {
         // 重叠时不计入本键；notorious 集合未加载=null 视为空集不剔）
         if (!state._famousBuyWalletsExNotorious) state._famousBuyWalletsExNotorious = new Set();
         if (_notoriousWallets === null || !_notoriousWallets.has(w)) state._famousBuyWalletsExNotorious.add(w);
+        // T320 famous 行为分组命中（roster behavior 段）：按组累计参与钱包 / 买入额 / 最近买入时刻——挂在同一写点、同一触发，
+        // 所以各组之和恒 ≤ famousLifetimeBuyN / famousLifetimeBuyBnb（名单里每个在册钱包都有分组时相等）。
+        // 求和与 Set 交换律=乱序回推无害；最近买入时刻 Math.max 单调（与 _famousAnyBuyLastAt 同构）
+        if (_famousBehaviorGroups !== null && _famousBehaviorGroups.size > 0) {
+            const g = _famousBehaviorGroups.get(w);
+            if (g) {
+                if (!state._famousGrpBuyWallets) { state._famousGrpBuyWallets = {}; state._famousGrpBuyBnb = {}; state._famousGrpLastBuyAt = {}; }
+                if (!state._famousGrpBuyWallets[g]) state._famousGrpBuyWallets[g] = new Set();
+                state._famousGrpBuyWallets[g].add(w);
+                state._famousGrpBuyBnb[g] = (state._famousGrpBuyBnb[g] || 0) + bnbAmount;
+                if (ts != null && (!(g in state._famousGrpLastBuyAt) || ts > state._famousGrpLastBuyAt[g])) state._famousGrpLastBuyAt[g] = ts;
+            }
+        }
     }
 
     /**
@@ -6897,6 +7024,26 @@ class FourMemeFactorAggregator extends EventEmitter {
             }
             if (smartBigPosWallets > 0 && _sbPk > 0) smartBigPosRemainPct = Number((_sbNet / _sbPk * 100).toFixed(1));
         }
+        // ── T320 famous 行为分组命中四键 × 四组（极短收割 / 中短波段 / 长持 / 快进不清仓；分组=名单 behavior 段）──
+        //    BuyN=该组已买过的 famous 钱包数（全史单调）/ BuyBnb=该组累计买入额 / HoldSharePct=该组此刻正净持仓合计 ÷
+        //    Σ正净持仓 ×100（T91a 同一个分母 _posNetSum，随卖出下降）/ SinceBuySec=距该组最近一笔买入的秒数（null=从未买）。
+        //    0 语义同 famousLifetimeBuyN 族：名单无 behavior 段 / 未加载 / 该组没人买过 → 0 / null（裸比较不拦）
+        //    （分组表只在写点判一次——四张原料表「存在」即「分组表启用过」；读点不重复判模块级表）
+        let _fGrp = null;
+        if (state._famousGrpBuyWallets) {
+            const _gb = state._famousGrpBuyBnb || {}, _gw = state._famousGrpBuyWallets, _gl = state._famousGrpLastBuyAt || {}, _gp = state._famousGrpPosNet || {};
+            _fGrp = FAMOUS_BEHAVIOR_GROUPS.map((g) => ({
+                buyN: _gw[g] ? _gw[g].size : 0,
+                buyBnb: Number((_gb[g] || 0).toFixed(4)),
+                hold: _posNetSum > 0 ? Number(((_gp[g] || 0) / _posNetSum * 100).toFixed(2)) : 0,
+                since: _gl[g] != null ? Number(((now - _gl[g]) / 1000).toFixed(1)) : null,
+            }));
+        }
+        // 算好存 const 再写普通键（因子表字面量里不展开——FA 热路径回归锁 _test_fa_factor_map_hot_path）
+        const _fScalper = _fGrp ? _fGrp[0] : FAMOUS_GRP_ZERO;
+        const _fSwing = _fGrp ? _fGrp[1] : FAMOUS_GRP_ZERO;
+        const _fHolder = _fGrp ? _fGrp[2] : FAMOUS_GRP_ZERO;
+        const _fPartial = _fGrp ? _fGrp[3] : FAMOUS_GRP_ZERO;
 
         // sybil 大簇合计净持仓占比（2026-10-20 乌龟案用户裁定）：簇内钱包
         // （sybil-clusters.json 并集）**合计**净持仓 ÷ 流通 ×100——刻意合计非最大：
@@ -7399,6 +7546,24 @@ class FourMemeFactorAggregator extends EventEmitter {
             //    smartBigPosWallets = 大持仓钱包数（0 语义：名单未加载 / 无）──
             smartBigPosRemainPct: smartBigPosRemainPct,
             smartBigPosWallets: smartBigPosWallets,
+            // ── T320 famous 行为分组命中四键 × 四组（上方已算好）：分组 = 名单 behavior 段；
+            //    BuyN 已买过的钱包数 / BuyBnb 累计买入额 / HoldSharePct 此刻持仓占比 / SinceBuySec 距最近买入秒数 ──
+            famousScalperBuyN: _fScalper.buyN,
+            famousScalperBuyBnb: _fScalper.buyBnb,
+            famousScalperHoldSharePct: _fScalper.hold,
+            famousScalperSinceBuySec: _fScalper.since,
+            famousSwingBuyN: _fSwing.buyN,
+            famousSwingBuyBnb: _fSwing.buyBnb,
+            famousSwingHoldSharePct: _fSwing.hold,
+            famousSwingSinceBuySec: _fSwing.since,
+            famousHolderBuyN: _fHolder.buyN,
+            famousHolderBuyBnb: _fHolder.buyBnb,
+            famousHolderHoldSharePct: _fHolder.hold,
+            famousHolderSinceBuySec: _fHolder.since,
+            famousPartialBuyN: _fPartial.buyN,
+            famousPartialBuyBnb: _fPartial.buyBnb,
+            famousPartialHoldSharePct: _fPartial.hold,
+            famousPartialSinceBuySec: _fPartial.since,
 
             // ── 交易活跃度滑窗 act* 9 键（2026-10-15；取代已删的 cycle 分桶路由。
             //    全史口径 tradeCount 族之外的短窗维度；0=空窗有证据零值非 null；
