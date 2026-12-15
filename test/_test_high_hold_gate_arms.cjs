@@ -1,9 +1,10 @@
 #!/usr/bin/env node
-// 单测：高点站住臂两条显式激活因子门臂 high_hold_peak_dry / high_hold_long_gap（T317 续七 / FP86 / PT175）
+// 单测：高点站住臂三条显式激活因子门臂 high_hold_peak_dry / high_hold_long_gap / high_hold_60s_band（T317 续七/续八 / FP87 / PT176）
 //   + FA 新键 relTrades60s（_dualWindowFloorStats 同趟多计 60s 窗可靠成交笔数）
 //   ① high_hold_peak_dry = postPeakLiqPct <= 8 ∧ athVsLaunchPct >= 100 ∧ relTrades60s <= 25「冲高后流动性缩水」
 //   ② high_hold_long_gap = maxTickGapSec >= 300「买前长断档」
-//   两臂显式激活臂（ACTIVATION_ONLY_ARM_CODES）末位、仅 high_hold_retail policy factorCheckArmActivate 激活
+//   ③ high_hold_60s_band = chg60Pct < 0 OR chg60Pct > 15「60 秒涨幅不在缓慢抬升带」
+//   三臂显式激活臂（ACTIVATION_ONLY_ARM_CODES）末位、仅 high_hold_retail policy factorCheckArmActivate 激活
 'use strict';
 const assert = require('assert');
 const path = require('path');
@@ -23,6 +24,7 @@ function check(name, fn) {
 const T0 = 1796500000000;
 const ARM_A = 'high_hold_peak_dry';
 const ARM_B = 'high_hold_long_gap';
+const ARM_C = 'high_hold_60s_band';
 const ID = 'high_hold_retail';
 
 const mkFA = () => new FA({ fourmemeWs: { maxTrackedTokens: 1000 }, maintainClassifierTracks: false }, null);
@@ -168,34 +170,37 @@ check('B4 armHighHoldLongGap 真值表：恰线 300 命中、299.99 不命中；
 
 console.log('C. 注册表 / policy / 显式激活臂登记');
 const ENTRY = PTR.POINT_TYPES.find((t) => t.id === ID);
-check('C1 版本 FP86 / PT175', () => {
-  assert.strictEqual(FP.FACTOR_PREBUY_VERSION, 'FP86');
-  assert.strictEqual(PTR.POINT_TYPE_VERSION, 'PT175');
+check('C1 版本 FP87 / PT176', () => {
+  assert.strictEqual(FP.FACTOR_PREBUY_VERSION, 'FP87');
+  assert.strictEqual(PTR.POINT_TYPE_VERSION, 'PT176');
 });
-check('C2 high_hold_retail policy：skip + factorCheckArmActivate=[high_hold_peak_dry, high_hold_long_gap]', () => {
+check('C2 high_hold_retail policy：skip + factorCheckArmActivate=[high_hold_peak_dry, high_hold_long_gap, high_hold_60s_band]', () => {
   assert.deepStrictEqual(ENTRY.policy, {
     factorCheckArms: 'skip',
-    factorCheckArmActivate: [ARM_A, ARM_B],
+    factorCheckArmActivate: [ARM_A, ARM_B, ARM_C],
     actFront: 'pass', cheatCheck: 'skip', buyPoint: 'stuffingOnly',
   });
 });
-check('C3 两臂在 ACTIVATION_ONLY_ARM_CODES 末位 / GATE_ARM_CODES / 类别映射（entry / liquidity）', () => {
+check('C3 三臂在 ACTIVATION_ONLY_ARM_CODES 末位 / GATE_ARM_CODES / 类别映射（entry / liquidity / entry）', () => {
   assert.ok(FP.ACTIVATION_ONLY_ARM_CODES.has(ARM_A));
   assert.ok(FP.ACTIVATION_ONLY_ARM_CODES.has(ARM_B));
-  assert.deepStrictEqual([...FP.ACTIVATION_ONLY_ARM_CODES].slice(-3), [ARM_A, ARM_B, 'mm_multi_wallet_bundle']);
+  assert.ok(FP.ACTIVATION_ONLY_ARM_CODES.has(ARM_C));
+  assert.deepStrictEqual([...FP.ACTIVATION_ONLY_ARM_CODES].slice(-4), [ARM_A, ARM_B, 'mm_multi_wallet_bundle', ARM_C]);
   assert.deepStrictEqual(FP.GATE_ARM_CODES[ARM_A], [ARM_A]);
   assert.deepStrictEqual(FP.GATE_ARM_CODES[ARM_B], [ARM_B]);
+  assert.deepStrictEqual(FP.GATE_ARM_CODES[ARM_C], [ARM_C]);
   assert.strictEqual(FP.factorGateCategory(ARM_A), 'entry');
   assert.strictEqual(FP.factorGateCategory(ARM_B), 'liquidity');
+  assert.strictEqual(FP.factorGateCategory(ARM_C), 'entry');
 });
-check('C4 激活面恰 high_hold_retail 一类（其余类型 policy 逐个不含两臂）', () => {
-  const on = PTR.POINT_TYPES.filter((t) => ((t.policy && t.policy.factorCheckArmActivate) || []).some((c) => c === ARM_A || c === ARM_B)).map((t) => t.id);
+check('C4 激活面恰 high_hold_retail 一类（其余类型 policy 逐个不含三臂）', () => {
+  const on = PTR.POINT_TYPES.filter((t) => ((t.policy && t.policy.factorCheckArmActivate) || []).some((c) => c === ARM_A || c === ARM_B || c === ARM_C)).map((t) => t.id);
   assert.deepStrictEqual(on, [ID]);
 });
-check('C5 真 policy → resolveGateActivation armed：fp=skip / fpActiveArms 两条', () => {
+check('C5 真 policy → resolveGateActivation armed：fp=skip / fpActiveArms 三条', () => {
   const a = GL.resolveGateActivation(ENTRY.policy);
   assert.strictEqual(a.fp, 'skip');
-  assert.deepStrictEqual(a.fpActiveArms, [ARM_A, ARM_B]);
+  assert.deepStrictEqual(a.fpActiveArms, [ARM_A, ARM_B, ARM_C]);
 });
 check('C6 ★经真门层分派：A 帧拒 reason=high_hold_peak_dry；B 帧拒 reason=high_hold_long_gap；两臂同命中链序 A 先', () => {
   const rA = viaReg(ENTRY.policy, { postPeakLiqPct: 5, athVsLaunchPct: 150, relTrades60s: 10 });
@@ -215,17 +220,19 @@ check('C7 放行帧：三键未同时满足 → pass（行仍 activated 展示�
   assert.deepStrictEqual([r.pass, r.reason], [true, null]);
   assert.deepStrictEqual(triple(r, ARM_A), [false, true, false]);
 });
-check('C8 非激活路径（无 armAllow / 其它类型 policy）：两臂命中只展示不拦（不进常规臂链）', () => {
-  const tf = { postPeakLiqPct: 5, athVsLaunchPct: 150, relTrades60s: 10, maxTickGapSec: 400 };
+check('C8 非激活路径（无 armAllow / 其它类型 policy）：三臂命中只展示不拦（不进常规臂链）', () => {
+  const tf = { postPeakLiqPct: 5, athVsLaunchPct: 150, relTrades60s: 10, maxTickGapSec: 400, chg60Pct: 30 };
   const r0 = FP.evaluateFactorPreBuy(cleanSnapshot(), { trendFactors: tf });
   assert.deepStrictEqual([r0.pass, r0.reason], [true, null]);
   assert.deepStrictEqual(triple(r0, ARM_A), [true, false, false]);
   assert.deepStrictEqual(triple(r0, ARM_B), [true, false, false]);
+  assert.deepStrictEqual(triple(r0, ARM_C), [true, false, false]);
   // 其它类型真 policy 下同样不拦
   for (const tid of ['market_maker_regular_pit', 'steady_trend_climb', 'normal']) {
     const r = viaReg(pol(tid), tf);
     assert.deepStrictEqual(triple(r, ARM_A), [true, false, false], tid);
     assert.deepStrictEqual(triple(r, ARM_B), [true, false, false], tid);
+    assert.deepStrictEqual(triple(r, ARM_C), [true, false, false], tid);
   }
 });
 check('C9 门行 label / line 文案含定线与类别', () => {
@@ -238,14 +245,55 @@ check('C9 门行 label / line 文案含定线与类别', () => {
   assert.strictEqual(gb.category, 'liquidity');
   assert.ok(/maxTickGapSec>=300/.test(gb.line), gb.line);
 });
-check('C10 前端镜像 experiment_signals.js 含两键且类别与服务端一致', () => {
+check('C10 前端镜像 experiment_signals.js 含三键且类别与服务端一致', () => {
   const js = fs.readFileSync(path.join(ROOT, 'src/web/static/js/experiment_signals.js'), 'utf8');
   assert.ok(new RegExp(`${ARM_A}:\\s*'entry'`).test(js));
   assert.ok(new RegExp(`${ARM_B}:\\s*'liquidity'`).test(js));
+  assert.ok(new RegExp(`${ARM_C}:\\s*'entry'`).test(js));
 });
-check('C11 高点站住臂触发层 condition 零改动（两臂是门层过滤不是触发层条件）', () => {
+check('C11 高点站住臂触发层 condition 零改动（三臂是门层过滤不是触发层条件）', () => {
   assert.ok(!ENTRY.condition.includes('postPeakLiqPct') && !ENTRY.condition.includes('maxTickGapSec') && !ENTRY.condition.includes('relTrades60s'));
   assert.ok(!ENTRY.condition.includes('athVsLaunchPct'));
+  assert.ok(!ENTRY.condition.includes('chg60Pct'));
+});
+
+console.log('D. T317 续八 high_hold_60s_band（chg60Pct ∈ [0,15] 缓慢抬升带）');
+check('D1 常量 0 / 15；arm 真值表：-0.01 与 15.01 命中；恰线 0/15 放行；透传读数', () => {
+  assert.strictEqual(FP.HIGH_HOLD_CHG60_MIN_PCT, 0);
+  assert.strictEqual(FP.HIGH_HOLD_CHG60_MAX_PCT, 15);
+  assert.deepStrictEqual(FP.armHighHoldChg60Band({ chg60Pct: -0.01 }), { hit: true, chg60Pct: -0.01 });
+  assert.deepStrictEqual(FP.armHighHoldChg60Band({ chg60Pct: 15.01 }), { hit: true, chg60Pct: 15.01 });
+  assert.deepStrictEqual(FP.armHighHoldChg60Band({ chg60Pct: 0 }), { hit: false, chg60Pct: 0 });
+  assert.deepStrictEqual(FP.armHighHoldChg60Band({ chg60Pct: 15 }), { hit: false, chg60Pct: 15 });
+  assert.deepStrictEqual(FP.armHighHoldChg60Band({ chg60Pct: 7.5 }), { hit: false, chg60Pct: 7.5 });
+});
+check('D2 键缺席 / null / 非有限数 / 字符串 → fail-open 不命中', () => {
+  for (const tf of [{}, null, undefined, { chg60Pct: null }, { chg60Pct: NaN }, { chg60Pct: Infinity }, { chg60Pct: '30' }]) {
+    assert.strictEqual(FP.armHighHoldChg60Band(tf).hit, false, JSON.stringify(tf));
+  }
+});
+check('D3 真 policy 经门层：下轨/上轨拒 reason=high_hold_60s_band；带内放行；同命中链序 A→B→band', () => {
+  const rLow = viaReg(ENTRY.policy, { chg60Pct: -1 });
+  assert.deepStrictEqual([rLow.pass, rLow.reason], [false, ARM_C]);
+  assert.deepStrictEqual(triple(rLow, ARM_C), [true, true, true]);
+  const rHigh = viaReg(ENTRY.policy, { chg60Pct: 15.01 });
+  assert.deepStrictEqual([rHigh.pass, rHigh.reason], [false, ARM_C]);
+  for (const v of [0, 7.5, 15]) {
+    const r = viaReg(ENTRY.policy, { chg60Pct: v });
+    assert.deepStrictEqual([r.pass, r.reason], [true, null], `chg60Pct=${v}`);
+    assert.deepStrictEqual(triple(r, ARM_C), [false, true, false], `chg60Pct=${v}`);
+  }
+  const rAll = viaReg(ENTRY.policy, { postPeakLiqPct: 5, athVsLaunchPct: 150, relTrades60s: 10, maxTickGapSec: 400, chg60Pct: 30 });
+  assert.deepStrictEqual([rAll.pass, rAll.reason, rAll.arms], [false, ARM_A, [ARM_A, ARM_B, ARM_C]]);
+  const rABand = viaReg(ENTRY.policy, { maxTickGapSec: 400, chg60Pct: 30 });
+  assert.deepStrictEqual([rABand.pass, rABand.reason], [false, ARM_B]);
+});
+check('D4 门行 label / line / value / 类别', () => {
+  const r = viaReg(ENTRY.policy, { chg60Pct: 30 });
+  const gc = row(r, ARM_C);
+  assert.strictEqual(gc.category, 'entry');
+  assert.ok(/chg60Pct >= 0 AND chg60Pct <= 15/.test(gc.line), gc.line);
+  assert.ok(/30/.test(gc.value), gc.value);
 });
 
 console.log(`\n_test_high_hold_gate_arms: ${pass} passed, ${fail} failed`);

@@ -97,14 +97,14 @@ const viaReg = (policy, tf) => FP.evaluateFactorPreBuy(cleanSnapshot(), { ...eng
 console.log('A. 纯函数真值表 + 版本与注册');
 const arm = FP.armMmMultiWalletBundle;
 check('A1 版本 FP86 / PT175；常量 60；注册：显式激活臂集末位、门码 [本臂]、门码总数 57、类别=参与结构', () => {
-  assert.strictEqual(FP.FACTOR_PREBUY_VERSION, 'FP86');
-  assert.strictEqual(R.POINT_TYPE_VERSION, 'PT175');
+  assert.strictEqual(FP.FACTOR_PREBUY_VERSION, 'FP87');
+  assert.strictEqual(R.POINT_TYPE_VERSION, 'PT176');
   assert.strictEqual(FP.MM_MULTI_WALLET_BUNDLE_MIN_SHARE_PCT, 60);
   assert.ok(FP.ACTIVATION_ONLY_ARM_CODES.has(ARM));
-  assert.strictEqual([...FP.ACTIVATION_ONLY_ARM_CODES].pop(), ARM, '显式激活臂集末位');
+  assert.strictEqual([...FP.ACTIVATION_ONLY_ARM_CODES].pop(), 'high_hold_60s_band', '显式激活臂集末位（T317 续八 后）');
   assert.deepStrictEqual(FP.GATE_ARM_CODES[ARM], [ARM]);
-  assert.strictEqual(Object.keys(FP.GATE_ARM_CODES).length, 57);
-  assert.strictEqual(Object.keys(FP.GATE_ARM_CODES).pop(), ARM, '门码表末位');
+  assert.strictEqual(Object.keys(FP.GATE_ARM_CODES).length, 58);
+  assert.strictEqual(Object.keys(FP.GATE_ARM_CODES).pop(), 'high_hold_60s_band', '门码表末位（T317 续八 后）');
   assert.strictEqual(FP.factorGateCategory(ARM), 'participation');
   assert.strictEqual(FP.FACTOR_GATE_CATEGORY_BY_ID[ARM], 'participation');
 });
@@ -267,9 +267,10 @@ console.log('D. 门行 / 文案 / 镜像 / 接线源码锁');
 check('D1 门行末位=本臂（high_hold_long_gap 之后）；label / value / line 写明键与 >=60% 与口径；类别=参与结构', () => {
   const r = viaReg(pol(MM_ID), { [KEY]: 63.64 });
   const ids = r.gates.map((g) => g.id);
-  assert.strictEqual(ids[ids.length - 1], ARM);
-  assert.strictEqual(ids[ids.length - 2], 'high_hold_long_gap');
-  assert.strictEqual(ids.length, 68);
+  assert.strictEqual(ids[ids.length - 1], 'high_hold_60s_band');
+  assert.strictEqual(ids[ids.length - 2], ARM);
+  assert.strictEqual(ids[ids.length - 3], 'high_hold_long_gap');
+  assert.strictEqual(ids.length, 69);
   const g = row(r);
   assert.strictEqual(g.label, '参与结构·多钱包捆绑买盘占比过高');
   assert.ok(g.value.includes('63.64%'), g.value);
@@ -297,8 +298,8 @@ check('D3 接线源码锁：FA 写点/状态/读点；因子门臂函数/onlyHit
   assert.ok(fp.includes('function armMmMultiWalletBundle(tf)'));
   assert.ok(fp.includes("id: 'mm_multi_wallet_bundle', label: '参与结构·多钱包捆绑买盘占比过高',"));
   assert.ok(fp.includes("mm_multi_wallet_bundle: 'participation'") && fp.includes("mm_multi_wallet_bundle: ['mm_multi_wallet_bundle']"));
-  assert.ok(fp.includes('...highHoldLongGapCode, ...mmMultiWalletBundleCode];'), 'onlyHits 接线');
-  assert.ok(fp.includes('highHoldLongGap, mmMultiWalletBundle, holderTrendLoss,'), 'buildFactorGates 接线');
+  assert.ok(fp.includes('...highHoldLongGapCode, ...mmMultiWalletBundleCode, ...highHoldChg60BandCode];'), 'onlyHits 接线');
+  assert.ok(fp.includes('highHoldLongGap, mmMultiWalletBundle, highHoldChg60Band, holderTrendLoss,'), 'buildFactorGates 接线');
   assert.ok(fp.includes('armMmMultiWalletBundle, CONFIRM_GATE_SKIP_ARM_CODES, stripConfirmGateSkipArms,'), '导出');
   assert.ok(fp.includes("const CONFIRM_GATE_SKIP_ARM_CODES = new Set(['mm_multi_wallet_bundle']);"));
   const rsrc = fs.readFileSync(path.join(__dirname, '..', 'src', 'market-analysis', 'point-type-router.js'), 'utf8');

@@ -203,6 +203,7 @@ const FACTOR_GATE_CATEGORY_BY_ID = {
   high_hold_peak_dry: 'entry',
   // T317 续七 高点站住臂·买前长断档（显式激活臂，仅 high_hold_retail 激活；maxTickGapSec>=300）
   high_hold_long_gap: 'liquidity',
+  high_hold_60s_band: 'entry',
   mm_multi_wallet_bundle: 'participation', // T325 做市买点帧门·多钱包捆绑买盘占比过高（仅普通做市币激活）
   stall_restart: 'pathway',
   // TPA 持仓因子门行（独立门段 FP 之后：钱包画像版「像样的买家和主力」；2026-11-29）
