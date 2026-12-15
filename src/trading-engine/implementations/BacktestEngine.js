@@ -691,6 +691,21 @@ class BacktestEngine extends AbstractTradingEngine {
       new Set(_PreBuyCheckService.getConditionFactorKeys()),
       new Set(_GmgnRiskCheckService.getConditionFactorKeys()));
 
+    // 2026-12-15 回测提速第二批：收集生效买腿触发 condition 引用的因子键集合——
+    // 去抖 fire 先只构建这个触发子集（跳过仅卖腿/门层/观察消费的昂贵计算），
+    // 条件真触发后再补建完整因子表供 _evaluateBuyPath 门层/分类/metadata 使用。
+    {
+      const { ConditionEvaluator } = require('../../strategies/ConditionEvaluator');
+      const _buyTriggerKeySet = new Set();
+      for (const _s of this._strategyEngine.getAllStrategies()) {
+        if (_s.action !== 'buy' || !_s.condition) continue;
+        try {
+          for (const k of ConditionEvaluator.collectFactorKeys(_s.condition)) _buyTriggerKeySet.add(k);
+        } catch (_e) { /* 非法条件已由 loadStrategies 拒启；此处保守忽略，缺键时全量兜底 */ }
+      }
+      this._buyTriggerKeys = _buyTriggerKeySet.size > 0 ? _buyTriggerKeySet : null;
+    }
+
     // T117 signalGate 腿回测排除集（2026-11-05 用户裁定「门在回测恒拒」；2026-11-07
     // signalGateReal 受控解禁——真调链路不组装）：缺省 loadStrategies 后一次性组装
     // （计数无关——门链零接线时带腿即全排除），买 evaluate 第 6 参传入；
@@ -1107,6 +1122,9 @@ class BacktestEngine extends AbstractTradingEngine {
     const groupA = [
       this._loadWssTicks(),
       this._preloadNarrativeRows(),
+      // graduation 只依赖 _tokenMeta（不依赖 _ticks）：与 tick 拉取并行，不再放在
+      // ticks 全部完成后的组 B 里串行等 8 秒（2026-12-15 回测提速第二批）。
+      this._loadGraduationEvents(),
     ];
     if (legacyPreBuy) {
       groupA.push(this._loadSameNameSnapshots(), this._preloadSniperFlagsSafe());
@@ -1166,9 +1184,7 @@ class BacktestEngine extends AbstractTradingEngine {
     this.logger.info(this._experimentId, 'BacktestEngine',
       `📋 per-token tick 索引就绪: ${this._tokenTickIndex.size} tokens（门链 pullTicks 内存源）`);
 
-    const groupB = [this._loadGraduationEvents()];
-    if (legacyPreBuy) groupB.push(this._buildEarlyReplayIndex());
-    await Promise.all(groupB);
+    if (legacyPreBuy) await this._buildEarlyReplayIndex();
 
     // TPA 门钱包索引注入（2026-11-29 重构后唯一消费 _ticks 的 TPA 步）：本实验全量
     // ticks 建 wallet→ticks 索引——注入后信号时刻 DB 分支不可达（零 DB 红线；
@@ -1377,7 +1393,7 @@ class BacktestEngine extends AbstractTradingEngine {
   async _loadTokenMetadataFromEvents(supabase) {
     const EVENT_PAGE_LIMIT = 1000; // = Supabase max-rows 硬上限（gang 同表先例同值）
     const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
-    for (const platform of this._platforms) {
+    const loadPlatform = async (platform) => {
       const collected = new Map();   // token_address → 行（重复事件行去重取最早 block_time）
       const absorb = (rows) => {
         for (const row of rows) {
@@ -1426,9 +1442,16 @@ class BacktestEngine extends AbstractTradingEngine {
         await loadWindow(mid + 1, endMs);      // 右半 [mid+1, end]（gte）——ms 整数分割无重无漏
       };
       await loadWindow(this._startTimeFilter, this._endTimeFilter);
-      // 七键映射抽共享纯函数（2026-11-20 Case 集合通道 _loadTokenMetadataFromCaseSet
-      // 共用同一映射，防两通道漂移；此处为纯重构，形状与原内嵌实现逐键一致）
-      const { tokenMetaFromCreatePayload } = require('../core/token-create-meta');
+      return { platform, collected };
+    };
+    // 双平台 token_create 查询互相独立 → 并行（保存约一个平台的查询 RTT）；结果按
+    // _platforms 原序归并，保持与旧串行路径相同的 _tokenMeta 写入序/日志序（同地址跨
+    // 平台覆盖语义不变）。
+    const results = await Promise.all(this._platforms.map((p) => loadPlatform(p)));
+    // 七键映射抽共享纯函数（2026-11-20 Case 集合通道 _loadTokenMetadataFromCaseSet
+    // 共用同一映射，防两通道漂移；此处为纯重构，形状与原内嵌实现逐键一致）
+    const { tokenMetaFromCreatePayload } = require('../core/token-create-meta');
+    for (const { platform, collected } of results) {
       for (const [address, row] of collected) {
         this._tokenMeta.set(address, tokenMetaFromCreatePayload(row.platform, row.payload, row.block_time));
       }
@@ -1923,6 +1946,7 @@ class BacktestEngine extends AbstractTradingEngine {
       const perf = this._perf = {
         advance: 0, processTick: 0, buildFactorMap: 0, sell: 0, other: 0,
         fireCalls: 0, fireBuild: 0, fireEval: 0, gateLayer: 0,
+        fireFullCount: 0, fireFullBuild: 0,
       };
       let _p0;
 
@@ -2247,6 +2271,7 @@ class BacktestEngine extends AbstractTradingEngine {
           ` processTick=${p.processTick} buildFactorMap=${p.buildFactorMap} sell=${p.sell}` +
           ` other=${p.other}` +
           ` | fire=${p.fireCalls} fireBuild=${p.fireBuild}ms fireEval=${p.fireEval}ms gateLayer=${p.gateLayer}ms` +
+          ` fireFull=${p.fireFullCount} fireFullBuild=${p.fireFullBuild}ms` +
           ` | 叙事直调 ${nc.calls} 次 ${nc.ms}ms（dbCache ${nc.dbCacheHits || 0} / 真跑 ${nc.realRuns || 0}）` +
           ` | preBuy ${pc.calls} 次 ${pc.ms}ms` +
           `（短路 ${pc.shortCircuits} | early ${pc.earlyMs} | 五项并发 ${pc.parallelMs} | 评估 ${pc.evalMs}）` +
@@ -2623,13 +2648,17 @@ class BacktestEngine extends AbstractTradingEngine {
     if (this._cumLossLockPct != null
         && (this._cumLossTotals.get(tokenAddress) ?? 0) <= this._cumLossLockPct) return Promise.resolve();
 
+    const _useTriggerMap = !!(this._buyTriggerKeys && this._buyTriggerKeys.size > 0
+      && token.status !== 'bought' && typeof this._factorAggregator.buildTriggerFactorMap === 'function');
     const _fbT0 = this._perf ? Date.now() : 0;
-    const factors = this._factorAggregator.buildFactorMap(tokenAddress, fireTs);
+    const factors = _useTriggerMap
+      ? this._factorAggregator.buildTriggerFactorMap(tokenAddress, fireTs, this._buyTriggerKeys)
+      : this._factorAggregator.buildFactorMap(tokenAddress, fireTs);
     if (this._perf) this._perf.fireBuild += Date.now() - _fbT0;
     if (!factors) return Promise.resolve();
     if (token.status === 'bought') return Promise.resolve();
 
-    const p = this._evaluateBuyPath(token, factors, tick, fireTs)
+    const p = this._evaluateBuyPath(token, factors, tick, fireTs, _useTriggerMap ? { triggerOnly: true } : {})
       .catch(e => this.logger.error(this._experimentId, 'BuyEval',
         `${token.symbol || tokenAddress.slice(0, 10)} 回放买腿评估异常: ${e.message}`));
     // 收集 inflight promise：回放主循环 drain 后才推进下一笔 tick / 强平
@@ -2705,6 +2734,17 @@ class BacktestEngine extends AbstractTradingEngine {
         : this._strategyEngine.evaluate(factorResults, token.token, nowTs, token, 'buy', _sgOpts);
       if (!strategy) {
         return { success: false, reason: '无触发买入策略' };
+      }
+      // 触发判断用的是按需子集因子表；确认有腿触发后才补建完整因子表（门层/点位分类/
+      // 信号 metadata 全量键）。仅几千次真实触发，成本远小于每次 fire 全量构建。
+      if (opts.triggerOnly && !opts.resume) {
+        const _fullT0 = this._perf ? Date.now() : 0;
+        const _fullFactors = this._factorAggregator.buildFactorMap(tokenAddress, nowTs);
+        if (this._perf) {
+          this._perf.fireFullBuild += Date.now() - _fullT0;
+          this._perf.fireFullCount = (this._perf.fireFullCount || 0) + 1;
+        }
+        if (_fullFactors) factorResults = _fullFactors;
       }
       // T319 续二 续：前提腿让位——它的确认腿已对这一票发过信号（被门拒也算）就不再早买；放在 T110 之前 =
       // 让位不发射、不占冷却、不耗触发（与另一引擎同构挂点）

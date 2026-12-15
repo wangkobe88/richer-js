@@ -878,6 +878,81 @@ const MARKET_FLOW_RING_LEN = 11;                   // marketFlowBsRatio10m：分
 const MARKET_FLOW_MIN_SELL_BNB = 1;                // 流向比 Σsell < 1 BNB → null fail-closed（母版 5 SOL，同名义档）
 const MARKET_NEWBORN_MAX_AGE_MS = 40 * 60 * 1000;  // 出生注册门：首 tick 距 birth > 此值不入册（老票）
 
+
+// ── 回测/实时买触发评估因子子集构建键组（2026-12-15 回测提速第二批）──
+// BacktestEngine 去抖 fire 时只构建买腿 condition 引用的因子键（neededKeys），
+// 跳过仅卖腿/门层/观察消费的昂贵计算；触发后再补建完整因子表供门层/信号使用。
+const _MARKET_SNAPSHOT_FACTOR_KEYS = [
+    'marketNewbornCount1h', 'marketRocketRate30m', 'marketYoungMeanRet30m',
+    'marketDeathRate30m', 'marketFlowBsRatio10m',
+];
+const _SCAN_RECENT_FACTOR_KEYS = ['crashSpeedPctPerSec', 'risePct5m', 'riseVel5m'];
+const _TINY_BUY_CROWD_FACTOR_KEYS = ['buyCount60s', 'tinyBuySharePct60s'];
+const _FLEX_FALL_FACTOR_KEYS = [
+    'fallLegSecFlex', 'fallLegDepthPctFlex', 'fallLegSecFlexAfterEntry', 'fallLegDepthPctFlexAfterEntry',
+];
+const _NET_BUY_WIN_FACTOR_KEYS = [
+    'tradesNetBuyRatioShortWin', 'tradesNetBuyShortWinBnb', 'tradesNetBuyRatioLongWin',
+];
+const _BUNDLE_CLUSTER_FACTOR_KEYS = [
+    'bundleClusterSize', 'bundleClusterSharePct', 'bundleClusterAmountRatio',
+    'bundleClusterEvenGap', 'bundleClusterSameTrader', 'maxBlockBuyCircPct',
+    'bundleClusterHoldCircPct', 'top2BundleClusterHoldCircPct',
+    'top3BundleClusterHoldCircPct', 'evenClusterHoldCircPct',
+    'evenClusterWallets', 'evenClusterGroups',
+];
+const _BUNDLE_CLUSTER_ZERO = Object.freeze({
+    bundleClusterSize: 0, bundleClusterSharePct: 0, bundleClusterAmountRatio: 0,
+    bundleClusterEvenGap: 0, bundleClusterSameTrader: 0, maxBlockBuyCircPct: 0,
+    bundleClusterHoldCircPct: 0, top2BundleClusterHoldCircPct: 0,
+    top3BundleClusterHoldCircPct: 0, evenClusterHoldCircPct: 0,
+    evenClusterWallets: 0, evenClusterGroups: 0,
+});
+const _BUNDLED_AVG_FACTOR_KEYS = ['bundledAvgTradeBnb300', 'bundledEffBuyers300'];
+const _LAUNCH_BUNDLE_FACTOR_KEYS = [
+    'launchBundleClusterSize', 'launchBundleClusterSharePct', 'launchEqualClusterWallets',
+    'launchEqualClusterBnb', 'launchFirstBlockWallets', 'launchFirstWaveWallets',
+    'launchBigBuyBnb', 'launchSellBundleClusterSize', 'launchBuyBundleWaves',
+    'launchBuyBundleDominancePct',
+];
+const _LAUNCH_BUNDLE_ZERO = Object.freeze({
+    launchBundleClusterSize: 0, launchBundleClusterSharePct: 0, launchEqualClusterWallets: 0,
+    launchEqualClusterBnb: 0, launchFirstBlockWallets: 0, launchFirstWaveWallets: 0,
+    launchBigBuyBnb: 0, launchSellBundleClusterSize: 0, launchBuyBundleWaves: 0,
+    launchBuyBundleDominancePct: 0,
+});
+const _SWEEP_BLOCK_FACTOR_KEYS = ['maxBlockBuyWallets', 'postSweepMedBlockBuyBnb'];
+const _BIG_HOLDER_FACTOR_KEYS = ['bigHolderPresent', 'bigHolderTotal', 'bigHolderShare'];
+const _COUNTERPARTY_FACTOR_KEYS = ['counterpartyOverlapRate', 'counterpartyOverlapVolume'];
+const _RSI_FACTOR_KEYS = ['rsi14Sec', 'rsi9Bar5mRt'];
+const _FAMOUS_GROUP_FACTOR_KEYS = [
+    'famousScalperBuyN', 'famousScalperBuyBnb', 'famousScalperHoldSharePct', 'famousScalperSinceBuySec',
+    'famousSwingBuyN', 'famousSwingBuyBnb', 'famousSwingHoldSharePct', 'famousSwingSinceBuySec',
+    'famousHolderBuyN', 'famousHolderBuyBnb', 'famousHolderHoldSharePct', 'famousHolderSinceBuySec',
+    'famousPartialBuyN', 'famousPartialBuyBnb', 'famousPartialHoldSharePct', 'famousPartialSinceBuySec',
+];
+const _SYBIL_FACTOR_KEYS = ['sybilClusterHolderCircPct', 'holdersExSybil', 'buyVolumeBnbExSybil'];
+const _TREND_FACTOR_KEYS = [
+    'trendDataPoints', 'trendTotalReturn', 'trendRiseRatio', 'trendCV',
+    'trendRecentDownCount', 'trendRecentDownRatio', 'trendConsecutiveDowns',
+    'trendDrawdownFromWindowHigh', 'trendPriceUp', 'trendMedianUp', 'trendSlope', 'trendStrengthScore',
+];
+const _HOLDER_TREND_FACTOR_KEYS = [
+    'holderTrendDataPoints', 'holderTrendGrowthRatio', 'holderTrendRiseRatio', 'holderTrendCV',
+    'holderTrendRecentDecreaseCount', 'holderTrendRecentDecreaseRatio',
+    'holderTrendConsecutiveDecreases', 'holderTrendHolderCountUp', 'holderTrendMedianUp',
+    'holderTrendSlope', 'holderTrendStrengthScore', 'holderTrendDataPointsExSniper',
+    'holderTrendSlopeExSniper',
+];
+const _TREND_COG_FACTOR_KEYS = [
+    'riseLegSec', 'surgeStartSec', 'riseLegAmplPct', 'riseConcentrationPct',
+    'riseConcentrationEndPct', 'launchPullbackN', 'launchMaxPullbackPct',
+    'riseLegStartVsFirstPct', 'riseLegTailJumpSharePct', 'swingDirSwitchN', 'tradedBlkConcPct',
+    'fallLegSec', 'fallLegDepthPct', 'fallLegSecAfterEntry', 'fallLegDepthPctAfterEntry',
+    'fallLegMaxDrop3sPct', 'legMaxGapSec', 'legGapRatioPct', 'legPreGapBuyBnb',
+    'legPostGapBuyBnb', 'legPrePostBuyRatioPct',
+];
+
 class FourMemeFactorAggregator extends EventEmitter {
     /**
      * @param {Object} config - 全局配置（读取 config.fourmemeWs 段）
@@ -3250,6 +3325,17 @@ class FourMemeFactorAggregator extends EventEmitter {
     }
 
     /**
+     * 买触发评估专用因子快照（2026-12-15 回测提速第二批）：只构建 neededKeys 引用
+     * 的因子键（买腿 condition AST 收集的键集），跳过仅卖腿/门层/观察消费的昂贵计算。
+     * 条件触发后由引擎再调 buildFactorMap 补建完整因子表；全量走 buildFactorMap 路径零变化。
+     */
+    buildTriggerFactorMap(tokenAddress, now = Date.now(), neededKeys = null) {
+        const state = this._states.get(tokenAddress);
+        if (!state) return null;
+        return this._buildFactorMap(state, now, neededKeys ? { neededKeys } : null);
+    }
+
+    /**
      * 注入 buy condition age 区间粗筛（pumpfun 回迁；引擎侧注入——BacktestEngine
      * 2026-10-12 默认开；实时引擎批次 6（2026-10-15）平移同默认开，
      * fourmemeWs.faPreFilter===false / backtest.faPreFilter===false 显式关闭）。
@@ -5062,10 +5148,19 @@ class FourMemeFactorAggregator extends EventEmitter {
      * ★防前视红线：禁 Date.now——now 由 buildFactorMap(state, asOf) 传入。
      * 空/空窗全 0（有证据零值非 null——「窗内无交易」是有效证据）。
      */
-    _activityFactors(state, now) {
+    _activityFactors(state, now, neededKeys = null) {
         const cutoff = now - this._fp.activityWinMs;
+        const _needSet = !neededKeys || [
+            'actTrades', 'actTraders', 'actBuyers', 'actSellers', 'actNewTraders',
+            'actTradersPerBnb', 'actNewTradersRatio', 'actAvgTradeBnb',
+        ].some((k) => neededKeys.has(k));
+        const _needSplit = !neededKeys || [
+            'splitBuyBnb90', 'splitBuyWallets90', 'splitBuySharePct90',
+        ].some((k) => neededKeys.has(k));
         let buyBnb = 0, sellBnb = 0, trades = 0, newTraders = 0;
-        const traders = new Set(), buyers = new Set(), sellers = new Set();
+        const traders = _needSet ? new Set() : null;
+        const buyers = _needSet ? new Set() : null;
+        const sellers = _needSet ? new Set() : null;
         // T218 多粒度冷窗（2026-11-23 用户提案「分时间活跃度因子」）：同环单趟累计
         // 15/30/60/300s 四窗买卖合计金额——「买点前 15/30/1min 均 low=冷却经过考验」
         // 条件载体（300s=观察键）；窗口半开 [now-W, now)；四窗累计先于 10s 窗
@@ -5115,8 +5210,9 @@ class FourMemeFactorAggregator extends EventEmitter {
                 }
             }
             if (e.ts < cutoff) continue;
-            trades++;
             if (e.buy) buyBnb += e.bnb; else sellBnb += e.bnb;
+            if (!_needSet) continue;
+            trades++;
             if (e.w === null) continue;
             // 新钱包 per-wallet 恰计一次（首个窗内事件时判）；firstSeen 缺失（不可达）
             // → undefined >= cutoff 为 false 不计新，保守方向
@@ -5131,7 +5227,7 @@ class FourMemeFactorAggregator extends EventEmitter {
         // （跟单群形状正）。单趟第二遍（环 ≤300s 保真零额外取数）；e.w null
         // （sender 未解析）不计；share null=窗内无买 fail-closed
         let splitBuyBnb90 = 0, splitBuyWallets90 = 0;
-        {
+        if (_needSplit) {
             const perW = new Map();
             for (const e of state._activityEvents) {
                 if (e.ts < W90 || !e.buy || e.w === null) continue;
@@ -5144,7 +5240,7 @@ class FourMemeFactorAggregator extends EventEmitter {
                 if (c.n >= SPLIT_BUY_MIN_N) { splitBuyWallets90++; splitBuyBnb90 += c.bnb; }
             }
         }
-        const splitBuySharePct90 = t90Buy > 0 ? parseFloat((splitBuyBnb90 / t90Buy * 100).toFixed(2)) : null;
+        const splitBuySharePct90 = _needSplit && t90Buy > 0 ? parseFloat((splitBuyBnb90 / t90Buy * 100).toFixed(2)) : null;
         return {
             actBuyBnb: buyBnb,
             actSellBnb: sellBnb,
@@ -5177,11 +5273,11 @@ class FourMemeFactorAggregator extends EventEmitter {
             // OR anchor15sMaxBuyBnb >= 0.03`）
             anchorTickIsBuy: maxTsBuy,
             anchor15sMaxBuyBnb: t15MaxBuy,
-            actTrades: trades,
-            actTraders: traders.size,
-            actBuyers: buyers.size,
-            actSellers: sellers.size,
-            actNewTraders: newTraders,
+            actTrades: _needSet ? trades : 0,
+            actTraders: _needSet ? traders.size : 0,
+            actBuyers: _needSet ? buyers.size : 0,
+            actSellers: _needSet ? sellers.size : 0,
+            actNewTraders: _needSet ? newTraders : 0,
             // T245 上涨趋势认知密度三键（2026-11-28 计划：钱包密度真空补齐；同环
             // 单趟零额外扫描——T218 多粒度先例）。null=缺证据 fail-closed：
             // ①actTradersPerBnb=10s 窗每 BNB 独立钱包数（量<0.05B 比值失真→null；
@@ -5189,11 +5285,11 @@ class FourMemeFactorAggregator extends EventEmitter {
             // ②actNewTradersRatio=窗内新钱包占比 %（「过热钱包太多」标签；无独立
             //   钱包→null；有量零钱包的 null-wallet 行被 traders 过滤）
             // ③actAvgTradeBnb=窗内笔均成交额 BNB（无交易→null；与①互补的两口径）
-            actTradersPerBnb: (buyBnb + sellBnb) >= ACT_DENSITY_MIN_BNB
+            actTradersPerBnb: _needSet && (buyBnb + sellBnb) >= ACT_DENSITY_MIN_BNB
                 ? parseFloat((traders.size / (buyBnb + sellBnb)).toFixed(2)) : null,
-            actNewTradersRatio: traders.size > 0
+            actNewTradersRatio: _needSet && traders.size > 0
                 ? parseFloat((newTraders / traders.size * 100).toFixed(2)) : null,
-            actAvgTradeBnb: trades > 0
+            actAvgTradeBnb: _needSet && trades > 0
                 ? parseFloat(((buyBnb + sellBnb) / trades).toFixed(4)) : null,
         };
     }
@@ -5309,7 +5405,8 @@ class FourMemeFactorAggregator extends EventEmitter {
         return out;
     }
 
-    _trendCognitionFactors(state, now) {
+    _trendCognitionFactors(state, now, neededKeys = null) {
+        const _need = (k) => !neededKeys || neededKeys.has(k);
         const arr = state._relPriceTrend;
         const sw = _trendSwingsOf(arr);
         // T269 直线砸盘：当前下跌腿内任意 ≤FALL_DUMP_WINDOW_MS 的窗口上的最大跌幅 %——腿内每个点取「其后窗内最低价」
@@ -5436,8 +5533,12 @@ class FourMemeFactorAggregator extends EventEmitter {
                 if (maxP.price > 0 && lastP.price < maxP.price) {
                     out.fallLegDepthPct = parseFloat(((1 - lastP.price / maxP.price) * 100).toFixed(2));
                 }
-                out.fallLegMaxDrop3sPct = fallMaxDropWithin(maxP.ts); // T269：整体下跌的早期腿起点=序列最高点，同款口径
-                applyFallAfterEntry(); // T277：早期下跌腿同样换算买入后有效腿两键
+                if (_need('fallLegMaxDrop3sPct')) {
+                    out.fallLegMaxDrop3sPct = fallMaxDropWithin(maxP.ts); // T269：整体下跌的早期腿起点=序列最高点，同款口径
+                }
+                if (_need('fallLegSecAfterEntry') || _need('fallLegDepthPctAfterEntry')) {
+                    applyFallAfterEntry(); // T277：早期下跌腿同样换算买入后有效腿两键
+                }
                 return out;
             }
             let minP = arr[0];
@@ -5458,7 +5559,7 @@ class FourMemeFactorAggregator extends EventEmitter {
                 }
             }
             // ③riseConcentrationPct：腿内按 10s 桶分桶的最大桶涨幅占比（均匀性主键）
-            if (out.riseLegAmplPct !== null && out.riseLegAmplPct >= TREND_CONC_MIN_LEG_RISE_PCT) {
+            if (_need('riseConcentrationPct') && out.riseLegAmplPct !== null && out.riseLegAmplPct >= TREND_CONC_MIN_LEG_RISE_PCT) {
                 const legStartTs = legStart.ts;
                 const lastTs = lastP.ts;
                 let maxBucketRise = null;
@@ -5495,7 +5596,7 @@ class FourMemeFactorAggregator extends EventEmitter {
             //    ——读数随「断流时长 mod 10s」摆动；本键最后一个桶恒对齐末价点（≤10s 且贴着买点的一波流恒 100）。
             //    两键各是一个相位采样，取大仍不是全相位上的确界（一波流在腿中段时两边都可能切在中间）。
             //    锚=末价点 lastP.ts 而不是 now（评估延迟 / 断流走钟不改读数）；null/出值条件与③逐项相同。
-            if (out.riseLegAmplPct !== null && out.riseLegAmplPct >= TREND_CONC_MIN_LEG_RISE_PCT) {
+            if (_need('riseConcentrationEndPct') && out.riseLegAmplPct !== null && out.riseLegAmplPct >= TREND_CONC_MIN_LEG_RISE_PCT) {
                 const W = TREND_CONC_BUCKET_SEC * 1000;
                 const lastTs = lastP.ts;
                 // 节点时刻自末价点往回到腿起点（降序入列）：末价点、末价点−W、…、腿起点（末节点=截断桶的起点）
@@ -5527,7 +5628,7 @@ class FourMemeFactorAggregator extends EventEmitter {
             //    夹 [0,100]。腿龄不足 3 秒 → 窗覆盖整条腿 → 100（整条腿的涨幅全在最后 3 秒内）。腿无涨幅=null。
             //    与 ③riseConcentrationPct 的区别：③量「整条腿是不是一个 10 秒桶拉起来的」，不分桶在腿头还是腿尾；
             //    ⑦专量涨幅压在**买入点前最后一跳**上的比例。
-            if (lastP.price > legStart.price) {
+            if (_need('riseLegTailJumpSharePct') && lastP.price > legStart.price) {
                 const winStart = lastP.ts - RISE_LEG_TAIL_WINDOW_MS;
                 let minTail = Infinity;
                 for (const p of arr) {
@@ -5560,11 +5661,15 @@ class FourMemeFactorAggregator extends EventEmitter {
                 if (fallStart.price > 0 && lastP.price < fallStart.price) {
                     out.fallLegDepthPct = parseFloat(((1 - lastP.price / fallStart.price) * 100).toFixed(2));
                 }
-                out.fallLegMaxDrop3sPct = fallMaxDropWithin(fallStart.ts); // T269 直线砸盘（腿级锁存）
-                applyFallAfterEntry(); // T277：买入后有效腿两键（见 out 注释——「新一轮下跌」全腿算、「旧腿延续」只算买入后新增）
+                if (_need('fallLegMaxDrop3sPct')) {
+                    out.fallLegMaxDrop3sPct = fallMaxDropWithin(fallStart.ts); // T269 直线砸盘（腿级锁存）
+                }
+                if (_need('fallLegSecAfterEntry') || _need('fallLegDepthPctAfterEntry')) {
+                    applyFallAfterEntry(); // T277：买入后有效腿两键（见 out 注释——「新一轮下跌」全腿算、「旧腿延续」只算买入后新增）
+                }
             } else if (out.fallLegSec === 0) {
                 // lastDir==1 上涨中：fallLegSec=0（有证据零值）→ SecAfterEntry=min(0, hold)=0、DepthAfterEntry=null
-                applyFallAfterEntry();
+                if (_need('fallLegSecAfterEntry') || _need('fallLegDepthPctAfterEntry')) applyFallAfterEntry();
             }
         }
         // surgeStartSec：最近拉升段起点距今秒数（2026-11-28 用户语义校准——「腿」=
@@ -5573,7 +5678,7 @@ class FourMemeFactorAggregator extends EventEmitter {
         // 往回找「最近苏醒首笔」（与前一笔 gap ≥30s 且至末价涨幅 ≥8%）与「苏醒前的
         // 最近阶段低点」（价 ≤ 其后所有点 ∧ 至末价涨幅 ≥8%），取更晚者——苏醒段内
         // 的低点让位给苏醒首笔（-32° 案 7.3923 次低点不抢 7.1755 苏醒首笔）。
-        {
+        if (_need('surgeStartSec')) {
             const last = arr[arr.length - 1];
             // ①最近苏醒首笔
             let wakeTs = null;
@@ -5612,18 +5717,20 @@ class FourMemeFactorAggregator extends EventEmitter {
         out.launchPullbackN = state._trendPullbackN;
         out.launchMaxPullbackPct = state._trendMaxPullbackPct;
         // ⑦swingDirSwitchN：最近 300s 方向切换次数（明确性强化；0=单向明确）
-        let switchN = 0;
-        for (const leg of sw.legs) {
-            if (leg.fromDt >= now - TREND_SWITCH_WIN_SEC * 1000) switchN++;
+        if (_need('swingDirSwitchN')) {
+            let switchN = 0;
+            for (const leg of sw.legs) {
+                if (leg.fromDt >= now - TREND_SWITCH_WIN_SEC * 1000) switchN++;
+            }
+            out.swingDirSwitchN = switchN;
         }
-        out.swingDirSwitchN = switchN;
         // ⑧tradedBlkConcPct：块版集中度（T249 用户裁定「集中度等指标的计算，也要
         //   基于这个新理念搞一下」——时间桶对活跃度不均的票失真：0x732b 案 9s
         //   +42.7% 时间版 conc=80.1 虚高，块口径下最大单块只占 25.7%）。口径=当前
         //   zigzag 腿（legStart 起）对应的块段内「单块涨幅 / 腿总涨幅」×100；块段
         //   首块前价=腿起点价；单块段=100（全部涨幅在一个块=真集中）；无腿
         //   （dir==-1 下跌腿）或无块段/腿涨幅≤0 = null（无证据不评）
-        if (legStart) {
+        if (_need('tradedBlkConcPct') && legStart) {
             const blkChain = state._tradedBlockPrices;
             const seg = blkChain.filter(b => b.ts >= legStart.ts);
             if (seg.length >= 1 && out.riseLegAmplPct !== null && out.riseLegAmplPct > 0) {
@@ -5645,7 +5752,8 @@ class FourMemeFactorAggregator extends EventEmitter {
         //   前期上涨后停滞、后期微涨突破到买点——临近买点已无动量、涨幅主体在前期、
         //   盘面异常）：原料=_blockBuyAgg（全史块聚合 {t,bnbB}，无保留窗问题）。
         //   腿内块<2 → sec/ratio null（fail-closed 不触发）；前后买额 0 有证据零值。
-        if (legStart) {
+        if ((_need('legMaxGapSec') || _need('legGapRatioPct') || _need('legPreGapBuyBnb')
+             || _need('legPostGapBuyBnb') || _need('legPrePostBuyRatioPct')) && legStart) {
             const legStartTs = legStart.ts;
             const blkArr = [];
             for (const [, bb] of state._blockBuyAgg) {
@@ -6478,7 +6586,12 @@ class FourMemeFactorAggregator extends EventEmitter {
     /**
      * 因子图构建（键契约对齐 VirtualTradingEngine._buildFactors + 回迁批 1 的 68 新键）
      */
-    _buildFactorMap(state, now) {
+    _buildFactorMap(state, now, opts = null) {
+        const _neededKeys = opts && opts.neededKeys
+            ? (opts.neededKeys instanceof Set ? opts.neededKeys : new Set(opts.neededKeys))
+            : null;
+        const _need = (k) => !_neededKeys || _neededKeys.has(k);
+        const _needAny = (ks) => !_neededKeys || ks.some((k) => _neededKeys.has(k));
         const bnbUsd = state.lastImpliedBnbUsd || 0;
         const currentPriceBnb = state.currentPriceBnb || 0;
         const firstPriceBnb = state.firstPriceBnb || currentPriceBnb;
@@ -6572,7 +6685,7 @@ class FourMemeFactorAggregator extends EventEmitter {
         }
 
         // ═══ 回迁批 2.6：市场截面快照（模块级单例分钟桶 memo；未 feed → null → 5 键全 null）═══
-        const _mkt = this._getMarketSnapshot(now);
+        const _mkt = _needAny(_MARKET_SNAPSHOT_FACTOR_KEYS) ? this._getMarketSnapshot(now) : null;
 
         // ═══ 回迁批 1：读取时聚合族（pumpfun 模式，避免 per-tick 全遍历）═══
 
@@ -6586,16 +6699,19 @@ class FourMemeFactorAggregator extends EventEmitter {
         const _top20 = [];
         let _posTotal = 0, _gmgnPos = 0, _devHoldNet = 0; // T304：dev 钱包集合正净持仓合计（同循环累加，序无关）
         const _hasDev = state._devWallets.size > 0;
-        for (const [addr, v] of state._walletNetTokens) {
-            if (v <= 0) continue;
-            _posTotal += v;
-            if (_hasDev && state._devWallets.has(String(addr).toLowerCase())) _devHoldNet += v;
-            if ((state._walletRoutedBuyBnb.get(addr) || 0) > 0) _gmgnPos += v;
-            let i = _top20.length;
-            while (i > 0 && _top20[i - 1][1] < v) i--;
-            if (i >= 20) continue;
-            _top20.splice(i, 0, [addr, v]);
-            if (_top20.length > 20) _top20.pop();
+        if (_needAny(['top2HolderCircPct', 'top2HolderSupplyPct', 'top3HolderShare', 'top5HolderShare',
+            'sniperHolderShare', 'gmgnUserPct', 'devHoldSupplyPct'])) {
+            for (const [addr, v] of state._walletNetTokens) {
+                if (v <= 0) continue;
+                _posTotal += v;
+                if (_hasDev && state._devWallets.has(String(addr).toLowerCase())) _devHoldNet += v;
+                if ((state._walletRoutedBuyBnb.get(addr) || 0) > 0) _gmgnPos += v;
+                let i = _top20.length;
+                while (i > 0 && _top20[i - 1][1] < v) i--;
+                if (i >= 20) continue;
+                _top20.splice(i, 0, [addr, v]);
+                if (_top20.length > 20) _top20.pop();
+            }
         }
         const _nA = _top20[0] ? _top20[0][1] : 0;
         const _nB = _top20[1] ? _top20[1][1] : 0;
@@ -6615,7 +6731,7 @@ class FourMemeFactorAggregator extends EventEmitter {
         // （分母=_sum20 top20 净和【非 totalSupply】——母版口径；creator 豁免；
         //   名单 null 或 _sum20<=0 → null fail-closed=引用键的门不放行）
         let _sniperHolderShare = null;
-        if (_sniperWallets) {
+        if (_need('sniperHolderShare') && _sniperWallets) {
             let _sum20 = 0, _sumSn = 0;
             for (const [addr, v] of _top20) {
                 _sum20 += v;
@@ -6627,7 +6743,7 @@ class FourMemeFactorAggregator extends EventEmitter {
         // 大户群体（W = 累计买入 >= bigHolderMinCumBuyBnb）：present=严格净持仓>0
         let _bhTotal = 0, _bhPresent = 0;
         let _bhShareTok = 0;
-        {
+        if (_needAny(_BIG_HOLDER_FACTOR_KEYS)) {
             for (const [_addr, _vol] of state._buyerVolume) {
                 if (_vol < this._fp.bigHolderMinCumBuyBnb) continue;
                 _bhTotal++;
@@ -6646,7 +6762,7 @@ class FourMemeFactorAggregator extends EventEmitter {
         // 并集大小=计数。依赖键集不变式 _buyerVolume≡_buyerAddresses /
         // _sellerVolume≡_sellerAddresses（processTick 同点成对写）
         let counterpartyOverlapRate = 0, counterpartyOverlapVolume = 0;
-        {
+        if (_needAny(_COUNTERPARTY_FACTOR_KEYS)) {
             let _overlap = 0, _unionCount = 0, _unionVol = 0, _interVol = 0;
             for (const _addr of state._buyerAddresses) {
                 const _v = (state._buyerVolume.get(_addr) || 0) + (state._sellerVolume.get(_addr) || 0);
@@ -6671,14 +6787,14 @@ class FourMemeFactorAggregator extends EventEmitter {
 
         // 秒级桶 RSI（墙钟秒收盘，空秒跳过；观察层快照键）
         let rsi14Sec = null;
-        if (state._secCloses.length >= 2) {
+        if (_need('rsi14Sec') && state._secCloses.length >= 2) {
             rsi14Sec = this._rsi(state._secCloses, 14);
         }
         // 宽 bar（5m）RSI Rt 版（E5 卖侧，DB 现役引用）：闭合序列拼当前未闭合 bar close
         // （rich-js 实时触发口径：最后一根进行中、close=最新可靠价，不等收盘）。warmup：RSI9 需
         // 10 根闭合 5m bar≈首 tick 后 50min——正是 fail-closed 的前期窗口
         let rsi9Bar5mRt = null;
-        if (state._bar5mCloses.length >= 2 && state._bar5mCurrent !== null) {
+        if (_need('rsi9Bar5mRt') && state._bar5mCloses.length >= 2 && state._bar5mCurrent !== null) {
             const _rt5 = state._bar5mCloses.concat([state._bar5mCurrent.close]);
             rsi9Bar5mRt = this._rsi(_rt5, 9);
         }
@@ -6686,9 +6802,13 @@ class FourMemeFactorAggregator extends EventEmitter {
         // P2c 单趟扫描（2026-10-12 回测性能案）：本函数内原先多个消费方各自遍历
         // _recentTicks（5min 窗过滤、crashSpeed 窗高点、risePct5m 谷、trend
         // reliable 提取）合并为一趟；rise 的 buyTs 在此提前解析（纯读 state._positions）
-        const _rsPos = state._lastPositionKey ? state._positions.get(state._lastPositionKey) : null;
-        const _rsBuyTs = Number(_rsPos?.buyTime) || 0;
-        const _scan = this._scanRecentTicks(state, now, _rsBuyTs);
+        let _rsBuyTs = 0;
+        let _scan = null;
+        if (_needAny(_SCAN_RECENT_FACTOR_KEYS)) {
+            const _rsPos = state._lastPositionKey ? state._positions.get(state._lastPositionKey) : null;
+            _rsBuyTs = Number(_rsPos?.buyTime) || 0;
+            _scan = this._scanRecentTicks(state, now, _rsBuyTs);
+        }
 
         // 近期砸速 %/s：crashSpeedWindowMs 窗内自「窗内高点」的下跌速度。无暴跌/横盘/
         // 反弹收复 → 0（2026-10-22 用户裁定去 NULL：无暴跌=速度 0，门侧裸比较
@@ -6696,7 +6816,7 @@ class FourMemeFactorAggregator extends EventEmitter {
         // 分母钳 >= crashSpeedMinDtMs/1000 防同块毫秒连砸把速度放大到不可解释量级。
         // 现价用 _relPriceBnb（母版 currentPriceUsd 本身就是可靠价链产物）。
         let crashSpeedPctPerSec = 0;
-        {
+        if (_scan) {
             const _wh = _scan.csWh, _whT = _scan.csWhT;
             if (_wh > 0 && _whT > 0 && now > _whT) {
                 const _ddW = ((state._relPriceBnb - _wh) / _wh) * 100;
@@ -6717,7 +6837,7 @@ class FourMemeFactorAggregator extends EventEmitter {
         // tick 不构成针）；速度分母钳 riseMinElapsedMin（谷=最新 tick 时防除零）。
         // risePct5m 可为负（现价贴谷）——条件都是 > 阈值，fail-closed 方向安全。
         let risePct5m = null, riseVel5m = null;
-        {
+        if (_scan) {
             const _buyTs = _rsBuyTs;
             if (_buyTs > 0) {
                 const _trough = _scan.riseTrough, _troughTs = _scan.riseTroughTs, _rn = _scan.riseRn;
@@ -6732,18 +6852,34 @@ class FourMemeFactorAggregator extends EventEmitter {
 
 
         // 交易活跃度滑窗（act* 8 键，2026-10-15；取代已删的 cycle 分桶路由）
-        const activity = this._activityFactors(state, now);
+        const activity = this._activityFactors(state, now, _neededKeys);
         // T293 最后一分钟超小额买单簇两键（FP64 tiny_buy_crowd 判据源）：活动环纯读，一次遍历
-        const tinyBuyCrowd = this._tinyBuyCrowdFactors(state, now);
+        const tinyBuyCrowd = _needAny(_TINY_BUY_CROWD_FACTOR_KEYS)
+            ? this._tinyBuyCrowdFactors(state, now) : { count: 0, tinySharePct: null };
         // T245 上涨趋势认知 7 键（2026-11-28 计划）：纯读聚合零新状态——一次 zigzag
         // 摆动检测派生（趋势长度/均匀性/发出后回调/明确性强化）；null=缺证据 fail-closed
-        const trendCog = this._trendCognitionFactors(state, now);
-        const flexFall = this._flexFallLegFactors(state, now);
-        const blockRiseLeg = this._blockRiseLegFactors(state, now);
-        const blkChg = this._tradedBlockChgFactors(state);
+        const trendCog = _needAny(_TREND_COG_FACTOR_KEYS)
+            ? this._trendCognitionFactors(state, now, _neededKeys)
+            : { riseLegSec: null, surgeStartSec: null, riseLegAmplPct: null, riseConcentrationPct: null,
+                riseConcentrationEndPct: null, launchPullbackN: null, launchMaxPullbackPct: null,
+                riseLegStartVsFirstPct: null, riseLegTailJumpSharePct: null, swingDirSwitchN: null,
+                tradedBlkConcPct: null, fallLegSec: null, fallLegDepthPct: null,
+                fallLegSecAfterEntry: null, fallLegDepthPctAfterEntry: null, fallLegMaxDrop3sPct: null,
+                legMaxGapSec: null, legGapRatioPct: null, legPreGapBuyBnb: 0, legPostGapBuyBnb: 0,
+                legPrePostBuyRatioPct: null };
+        const flexFall = _needAny(_FLEX_FALL_FACTOR_KEYS)
+            ? this._flexFallLegFactors(state, now)
+            : { fallLegSecFlex: null, fallLegDepthPctFlex: null, fallLegSecFlexAfterEntry: null, fallLegDepthPctFlexAfterEntry: null };
+        const blockRiseLeg = _need('minMaxBlockSpan')
+            ? this._blockRiseLegFactors(state) : { minMaxBlockSpan: null };
+        const blkChg = _needAny(['tradedBlkChg5Pct', 'tradedBlkChg10Pct', 'tradedBlkChg20Pct', 'tradedBlkCount'])
+            ? this._tradedBlockChgFactors(state)
+            : { tradedBlkChg5Pct: null, tradedBlkChg10Pct: null, tradedBlkChg20Pct: null, tradedBlkCount: 0 };
 
         // 滚动净买窗两键（T77 MUSK2028 案 W=10s；OR 臂早进场载体）
-        const netBuyWin = this._netBuyWinFactors(state);
+        const netBuyWin = _needAny(_NET_BUY_WIN_FACTOR_KEYS)
+            ? this._netBuyWinFactors(state)
+            : { tradesNetBuyShortWinBnb: 0, tradesNetBuyRatioShortWin: null, tradesNetBuyRatioLongWin: null };
 
         // ── T91a 流通分母口径修复（2026-10-28 孙权 0x3b1b…7777 top3=114% 案用户裁定
         //    「无论如何都要解决大于 100 的问题」）：全部 ÷circ 键的分母统一取
@@ -6760,13 +6896,42 @@ class FourMemeFactorAggregator extends EventEmitter {
         const _circDen = Math.max(state._circTokens, _posNetSum);
 
         // 同 block 首买簇捆绑检测（bundle* 6 键，2026-10-16 BITCAT 案；Phase 1 纯观察键）
-        const bundle = this._bundleClusterFactors(state, now, _circDen);
+        const bundle = (() => {
+            if (_neededKeys) {
+                const _needBundleFull = _neededKeys.has('bundleClusterSize')
+                    || _neededKeys.has('bundleClusterSharePct')
+                    || _neededKeys.has('bundleClusterAmountRatio')
+                    || _neededKeys.has('bundleClusterEvenGap')
+                    || _neededKeys.has('bundleClusterSameTrader')
+                    || _neededKeys.has('bundleClusterHoldCircPct')
+                    || _neededKeys.has('top2BundleClusterHoldCircPct')
+                    || _neededKeys.has('top3BundleClusterHoldCircPct')
+                    || _neededKeys.has('evenClusterHoldCircPct')
+                    || _neededKeys.has('evenClusterWallets')
+                    || _neededKeys.has('evenClusterGroups');
+                if (!_needBundleFull) {
+                    if (!_neededKeys.has('maxBlockBuyCircPct')) return _BUNDLE_CLUSTER_ZERO;
+                    let maxBlkHold = 0;
+                    if (state._maxBuyBlockWallets) {
+                        for (const w of state._maxBuyBlockWallets) {
+                            const v = state._walletNetTokens.get(w);
+                            if (v > 0) maxBlkHold += v;
+                        }
+                    }
+                    const circPct = maxBlkHold > 0 && _circDen > 0 ? maxBlkHold / _circDen * 100 : 0;
+                    return { ..._BUNDLE_CLUSTER_ZERO, maxBlockBuyCircPct: Math.round(circPct * 10) / 10 };
+                }
+            }
+            return this._bundleClusterFactors(state, now, _circDen);
+        })();
 
         // T236 缓慢发育点位捆绑平均交易额（2026-11-24 用户提案第三刀；纯读无副作用）
-        const bundledAvg = this._bundledAvgTradeFactors(state, now);
+        const bundledAvg = _needAny(_BUNDLED_AVG_FACTOR_KEYS)
+            ? this._bundledAvgTradeFactors(state, now) : { winBuyBnb: 0, effBuyers: 1 };
 
         // 出生锚定捆绑簇（launch* 4 键，2026-10-17 Agentum 案方向 C；出窗后恒返回冻结快照）
-        const launch = this._launchBundleFactors(state);
+        const launch = _needAny(_LAUNCH_BUNDLE_FACTOR_KEYS)
+            ? this._launchBundleFactors(state) : _LAUNCH_BUNDLE_ZERO;
 
         // T302 回撤（2026-12-05 用户裁定）：T259d「creator 预留筹码并入」整链退场——回填键
         // creatorReserveRaw 实为 dev 创建交易内的自买量（同交易内有 TokenBought/TokenPurchase
@@ -6780,7 +6945,9 @@ class FourMemeFactorAggregator extends EventEmitter {
         // buy tick 不进 _walletNetTokens（测的是交易者集中度非全持有人）；负净持仓
         // （净卖者）自然出局；单趟扫 max 序无关（_walletNetTokens 任意序收敛前提）
         let _top1Net = 0;
-        for (const v of state._walletNetTokens.values()) if (v > _top1Net) _top1Net = v;
+        if (_need('top1HolderCircPct') || _need('top1HolderSupplyPct')) {
+            for (const v of state._walletNetTokens.values()) if (v > _top1Net) _top1Net = v;
+        }
         const top1HolderCircPct = _circDen > 0 ? _top1Net / _circDen * 100 : 0;
 
         // T92 top2 持有人门（2026-10-29 BI/Meecot 迟买案用户裁定「top2 块簇门改为
@@ -6824,7 +6991,7 @@ class FourMemeFactorAggregator extends EventEmitter {
         // （scan 脚本 toLowerCase 落盘；_walletNetTokens 键=wallet=sender||trader 原样，
         // 命中侧 toLowerCase 对齐）。纯读单趟扫 max，序无关（乱序 parity 同 top1 前提）
         let maxCopyWalletHolderCircPct = null;
-        if (_copyWallets) {
+        if (_need('maxCopyWalletHolderCircPct') && _copyWallets) {
             let _maxCopyNet = 0;
             for (const [addr, v] of state._walletNetTokens) {
                 if (v > _maxCopyNet && v > 0 && _copyWallets.has(addr.toLowerCase())) _maxCopyNet = v;
@@ -6867,26 +7034,29 @@ class FourMemeFactorAggregator extends EventEmitter {
         // 0 语义：名单未启用/空/无命中 → 0 放行（「持仓不多还行」=0 与放行同侧；
         // 负净持仓自然出局——只计正持仓，净卖光的地址不占额度）
         let notoriousWalletCircPct = 0;
-        if (_notoriousWallets && _notoriousWallets.size > 0) {
+        if (_need('notoriousWalletCircPct') && _notoriousWallets && _notoriousWallets.size > 0) {
             let _notNet = 0;
             for (const [addr, v] of state._walletNetTokens) {
                 if (v > 0 && _notoriousWallets.has(addr.toLowerCase())) _notNet += v;
             }
             notoriousWalletCircPct = _circDen > 0 ? _notNet / _circDen * 100 : 0;
         }
-        if (_famousCopyWallets && _famousCopyWallets.size > 0) {
+        if (_needAny(['famousCopyWalletCircPct', 'famousCopyWalletSupplyPct', 'famousBuySharePct', 'famousHoldSharePct'])
+            && _famousCopyWallets && _famousCopyWallets.size > 0) {
             let _famousNet = 0;
-            for (const [addr, v] of state._walletNetTokens) {
-                if (v > _famousNet && v > 0 && _famousCopyWallets.has(addr.toLowerCase())) _famousNet = v;
+            if (_need('famousCopyWalletCircPct') || _need('famousCopyWalletSupplyPct')) {
+                for (const [addr, v] of state._walletNetTokens) {
+                    if (v > _famousNet && v > 0 && _famousCopyWallets.has(addr.toLowerCase())) _famousNet = v;
+                }
+                famousCopyWalletCircPct = _circDen > 0 ? _famousNet / _circDen * 100 : 0;
+                // T220 famous 总供应占比**观察键**（2026-11-23 0x37d131 案 bf00 持
+                // 6.95% supply / 22.94% 流通〔小流通盘放大〕提出、3%/5% 帽随金鲨号案
+                // 否证不立法——0x7a2363a4 持 9.81% 是最大赢家；按钱包分离同样无结论
+                // 〔bf00 三票结局混杂〕，用户裁定「针对某个钱包的策略还有点早」先不搞。
+                // 只发键不进门，供复盘：supply 口径=绝对筹码垄断不随流通收缩虚高）。
+                // 0 语义同流通版（名单空/无命中 → 0 放行）；totalSupply 缺失 → 0
+                famousCopyWalletSupplyPct = state.totalSupply > 0 ? _famousNet / state.totalSupply * 100 : 0;
             }
-            famousCopyWalletCircPct = _circDen > 0 ? _famousNet / _circDen * 100 : 0;
-            // T220 famous 总供应占比**观察键**（2026-11-23 0x37d131 案 bf00 持
-            // 6.95% supply / 22.94% 流通〔小流通盘放大〕提出、3%/5% 帽随金鲨号案
-            // 否证不立法——0x7a2363a4 持 9.81% 是最大赢家；按钱包分离同样无结论
-            // 〔bf00 三票结局混杂〕，用户裁定「针对某个钱包的策略还有点早」先不搞。
-            // 只发键不进门，供复盘：supply 口径=绝对筹码垄断不随流通收缩虚高）。
-            // 0 语义同流通版（名单空/无命中 → 0 放行）；totalSupply 缺失 → 0
-            famousCopyWalletSupplyPct = state.totalSupply > 0 ? _famousNet / state.totalSupply * 100 : 0;
         }
         // ── T299 续五 famous 占比两键（2026-12-04 用户「对 famous，也可以计算当前持仓比例」
         //    +「famous 占比 >20% … 也可以上」；做市买点「famous 占比特别大」极端控制的载体）──
@@ -6902,10 +7072,10 @@ class FourMemeFactorAggregator extends EventEmitter {
         let famousBuySharePct = 0;
         let famousHoldSharePct = 0;
         if (_famousCopyWallets && _famousCopyWallets.size > 0) {
-            if (state.totalBuyBnb > 0) {
+            if (_need('famousBuySharePct') && state.totalBuyBnb > 0) {
                 famousBuySharePct = parseFloat(((state._famousLifetimeBuyBnb || 0) / state.totalBuyBnb * 100).toFixed(2));
             }
-            if (_posNetSum > 0) {
+            if (_need('famousHoldSharePct') && _posNetSum > 0) {
                 let _famousHoldNet = 0;
                 for (const [addr, v] of state._walletNetTokens) {
                     if (v > 0 && _famousCopyWallets.has(addr.toLowerCase())) _famousHoldNet += v;
@@ -6917,7 +7087,7 @@ class FourMemeFactorAggregator extends EventEmitter {
         //    持仓腿）：smart 名单钱包**单钱包最大**正净持仓 ÷ 流通 ×100。0 语义同
         //    famous（名单未加载/空/无命中 → 0 放行；负净持仓自然出局）──
         let smartCopyWalletCircPct = 0;
-        if (_smartMoneyWallets && _smartMoneyWallets.size > 0) {
+        if (_need('smartCopyWalletCircPct') && _smartMoneyWallets && _smartMoneyWallets.size > 0) {
             let _smartNet = 0;
             for (const [addr, v] of state._walletNetTokens) {
                 if (v > _smartNet && v > 0 && _smartMoneyWallets.has(addr.toLowerCase())) _smartNet = v;
@@ -6931,7 +7101,8 @@ class FourMemeFactorAggregator extends EventEmitter {
         //    不能给 0：0 会被「≤ 线」判成已卖完）。表由名单命中侧建（见 _noteSmartPosition），不读墙钟
         let smartBigPosRemainPct = null;
         let smartBigPosWallets = 0;
-        if (_smartMoneyWallets && _smartMoneyWallets.size > 0 && state._smartPosPeak && state._smartPosPeak.size > 0) {
+        if (_needAny(['smartBigPosRemainPct', 'smartBigPosWallets'])
+            && _smartMoneyWallets && _smartMoneyWallets.size > 0 && state._smartPosPeak && state._smartPosPeak.size > 0) {
             const _sbLine = this._fp.smartUnwindBigPosBnb;
             let _sbPk = 0, _sbNet = 0;
             for (const p of state._smartPosPeak.values()) {
@@ -6949,7 +7120,7 @@ class FourMemeFactorAggregator extends EventEmitter {
         //    0 语义同 famousLifetimeBuyN 族：名单无 behavior 段 / 未加载 / 该组没人买过 → 0 / null（裸比较不拦）
         //    （分组表只在写点判一次——四张原料表「存在」即「分组表启用过」；读点不重复判模块级表）
         let _fGrp = null;
-        if (state._famousGrpBuyWallets) {
+        if (_needAny(_FAMOUS_GROUP_FACTOR_KEYS) && state._famousGrpBuyWallets) {
             const _gb = state._famousGrpBuyBnb || {}, _gw = state._famousGrpBuyWallets, _gl = state._famousGrpLastBuyAt || {}, _gp = state._famousGrpPosNet || {};
             _fGrp = FAMOUS_BEHAVIOR_GROUPS.map((g) => ({
                 buyN: _gw[g] ? _gw[g].size : 0,
@@ -6973,7 +7144,8 @@ class FourMemeFactorAggregator extends EventEmitter {
         // 回放定档（v22-v24 111 票，2026-10-20）：X=35 拦 26 票（误伤 5 正票 +0.0011），
         // 被拦净 -0.0217 = 总亏损 -0.0373 的 58%，且 v22/23 与 v24 两个子集断崖一致。
         let sybilClusterHolderCircPct = 0;
-        const _sybilRosterActive = !!_sybilClusterWallets && _sybilClusterWallets.size > 0;
+        const _needSybil = _needAny(_SYBIL_FACTOR_KEYS);
+        const _sybilRosterActive = _needSybil && !!_sybilClusterWallets && _sybilClusterWallets.size > 0;
         let _sybilClusterBuyBnb = 0;   // 簇钱包全史买入 BNB 合计（buyVolumeBnbExSybil 扣除原料）
         let _sybilClusterHolderN = 0;  // 簇钱包正净持仓钱包数（holdersExSybil 扣除原料）
         if (_sybilRosterActive) {
@@ -6998,7 +7170,7 @@ class FourMemeFactorAggregator extends EventEmitter {
         // 成员数（观察键，signals 页 chip/维护扫描用）。键域小写对齐 famous 命中侧。
         let cheatCrewBuyBnb = 0;
         let cheatCrewWallets = 0;
-        if (_cheatCrewWallets && _cheatCrewWallets.size > 0) {
+        if (_needAny(['cheatCrewBuyBnb', 'cheatCrewWallets']) && _cheatCrewWallets && _cheatCrewWallets.size > 0) {
             for (const [addr, v] of state._buyerVolume) {
                 if (v > 0 && _cheatCrewWallets.has(addr.toLowerCase())) {
                     cheatCrewBuyBnb += v;
@@ -7009,7 +7181,8 @@ class FourMemeFactorAggregator extends EventEmitter {
         }
 
         // trend*：10s 桶价格序列（8 点窗，与 TrendDetector 固定窗口口径一致）
-        const prices = state._priceSeries.map(p => p.price);
+        const _needTrend = _needAny(_TREND_FACTOR_KEYS);
+        const prices = _needTrend ? state._priceSeries.map(p => p.price) : [];
         // T317 滚动窗口地板 6 键（180s / 300s 最低市值、最低较发行价涨幅、可靠成交笔数）：
         // 先单趟预计算成标量再写普通键进字面量（严禁对象展开，保 V8 热路径，见 _test_fa_factor_map_hot_path）
         const _wfLaunch = _floorLaunchPriceBnb(
@@ -7027,7 +7200,9 @@ class FourMemeFactorAggregator extends EventEmitter {
         // ★因子表字面量（几百键）中间不能放对象展开：V8 会放弃字面量快路径、把整张表退化成字典对象，热路径慢约 7 倍
         const _dumpBest = state._dumpBest;
         // T317 续四「捆绑块扫筹 → 小单托价」两键（先算成标量再写普通键；见 _sweepBlockStats）
-        const _sweep = _sweepBlockStats(state._blockBuyWalletsAll, state._blockBuyBnbAll);
+        const _sweep = _needAny(_SWEEP_BLOCK_FACTOR_KEYS)
+            ? _sweepBlockStats(state._blockBuyWalletsAll, state._blockBuyBnbAll)
+            : { maxWallets: 0, medPostBuyBnb: null };
         const _maxBlkBuyWallets = _sweep.maxWallets;
         const _postSweepMedBuy = _sweep.medPostBuyBnb;
         const factors = {
@@ -7397,11 +7572,11 @@ class FourMemeFactorAggregator extends EventEmitter {
             //    双向钱包交集（机器对倒盘：高买占比外表下同批钱包自买自卖）──
             buyCountRatioPct: state.tradeCount > 0
                 ? parseFloat((state.buyCount / state.tradeCount * 100).toFixed(2)) : null,
-            washWalletCount: (() => {
+            washWalletCount: _need('washWalletCount') ? (() => {
                 let c = 0;
                 for (const d of state._washDirs.values()) if (d.b && d.s) c++;
                 return c;
-            })(),
+            })() : 0,
             // ── T77→T87→T88 净买窗三键（T77 立短窗；T87 0xdf7a 案换轨最近 N 笔；
             //    T88 全史键断代换长窗 M 笔——用户裁定「全量买卖比没必要，检测一个
             //    趋势」）。ShortWin=尾 20 笔即时流；LongWin=尾 100 笔主趋势（环空
@@ -7441,14 +7616,14 @@ class FourMemeFactorAggregator extends EventEmitter {
             //    立法）：180s 机器钱包净买 BNB（买正卖负，符号流环求和）。0=窗内无机器
             //    行/净额归零（有证据零值）；roster 未加载 → 本键恒 0（名单空 Set 语义
             //    同 smart——文件缺失 fail-open 放行不锁死卖出）──
-            machineNetBuy180: (() => {
+            machineNetBuy180: _need('machineNetBuy180') ? (() => {
                 const cutoff = now - this._fp.machineFlowWinMs;
                 let net = 0;
                 for (const e of state._machineFlowRing) {
                     if (e.ts >= cutoff) net += e.b;
                 }
                 return Number(net.toFixed(4));
-            })(),
+            })() : 0,
             // ── T228 smartHold 状态臂键族（T227d 逐行镜像）：smartCopyWalletCircPct=
             //    smart 单钱包最大正净持仓 ÷ 流通（0=名单空/无命中放行）；smartAnyBuy=
             //    距最近任意金额 smart 买的秒数（null=从未买 → 状态臂不命中 fail-open；
@@ -7496,7 +7671,7 @@ class FourMemeFactorAggregator extends EventEmitter {
             // 买前 30s 买入参与钱包数，**捆绑合一**（同块+同额的多地址算 1 个参与者——有组织扫筹
             // 不冒充散户蜂拥）。分组键 (bn, bnb.toFixed(6)) 与诊断口径一致（steady 三窗 16 票负桶
             // 按此口径标定线值 12：仅 1 赢家、三窗全负、大亏率 80%）。null=窗内无买入（无涌入证据）
-            crowdWallets30s: (() => {
+            crowdWallets30s: _need('crowdWallets30s') ? (() => {
                 const lo = now - 30000;
                 const grp = new Map();
                 for (const e of state._activityEvents) {
@@ -7506,7 +7681,7 @@ class FourMemeFactorAggregator extends EventEmitter {
                     if (e.w != null) grp.get(k).add(e.w);
                 }
                 return grp.size > 0 ? grp.size : null;
-            })(),
+            })() : null,
             // T293 最后一分钟超小额买单簇两键（FP64 tiny_buy_crowd 判据源）：buyCount60s=买前 60s 内单笔 ≥ 尘线
             // （TINY_BUY_CROWD_DUST_BNB）的买入笔数——原始笔数口径、有证据零值（窗内 0 笔=0）；
             // tinyBuySharePct60s=其中单笔 <0.049B 的占比 %（窗内 0 笔=null 缺证据，臂 fail-open 不冒充）
@@ -7649,7 +7824,7 @@ class FourMemeFactorAggregator extends EventEmitter {
             launchBigBuyBnb: launch.launchBigBuyBnb,
             // T315 续七 峰后流动性比（%）：峰值秒之后有成交各秒成交额中位数 ÷ 峰值秒成交额 ×100
             //   （流动性不是集中在购买前的一瞬间）；峰值秒之后没有有成交的秒 → null（fail-closed）
-            postPeakLiqPct: postPeakLiqPctOf(state._secVol),
+            postPeakLiqPct: _need('postPeakLiqPct') ? postPeakLiqPctOf(state._secVol) : null,
             launchFirstBlockWallets: launch.launchFirstBlockWallets,
             launchFirstWaveWallets: launch.launchFirstWaveWallets,
             // T177（2026-11-18 0x6510…7777 案用户立法）出生窗最大同块卖出簇钱包数——
@@ -7750,7 +7925,7 @@ class FourMemeFactorAggregator extends EventEmitter {
             //   窗宽 1/2/3 块的最深跌幅 %（正数=跌幅，与 maxBlockDropPct 同号；后者是
             //   全史最大单对跌幅、本键是「刚刚正在发生的连续砸盘」近窗形状）。
             //   <2 时点 → null（无跌幅证据 fail-closed）；0=有价格对但无下跌
-            recentBlockDropPct: (() => {
+            recentBlockDropPct: _need('recentBlockDropPct') ? (() => {
                 const closes = state._blockCloseRing.slice();
                 if (state._curBlockClose !== null) closes.push(state._curBlockClose);
                 if (closes.length < 2) return null;
@@ -7764,7 +7939,7 @@ class FourMemeFactorAggregator extends EventEmitter {
                     }
                 }
                 return maxDrop > 0 ? parseFloat(maxDrop.toFixed(2)) : 0;
-            })(),
+            })() : null,
             // t7 静默段三键：quietSpanMs=最近完成的静默段时长（值域 {0}∪[quietThresholdMs,∞)，
             //   0=从无静默证据）；quietSurgeBuyBnb=当前波累计买入（新静默段清零重开）；
             //   quietSurgeSec=波已持续秒数（now=buildFactorMap 入参，禁 Date.now——回测
@@ -7895,7 +8070,7 @@ class FourMemeFactorAggregator extends EventEmitter {
         factors.fdv = factors.marketCap; // 内盘 fdv = 价格 × 总量
 
         // 渐进式趋势指标（≥2 点起，与旧契约一致；不足保持 undefined → ConditionEvaluator fail-closed）
-        if (prices.length >= 2) {
+        if (_needTrend && prices.length >= 2) {
             const first = prices[0];
             const last = prices[prices.length - 1];
             factors.trendTotalReturn = first > 0 ? ((last - first) / first) * 100 : 0;
@@ -7939,6 +8114,7 @@ class FourMemeFactorAggregator extends EventEmitter {
         // holderTrend*：blockNumber 桶持有者序列（8 块窗 ≈4s，2026-10-14 slot 化；
         // 门槛不变：growthRatio 族 ≥2 点、slope/direction 族 ≥4 点）。
         // defer 路径序列由事件缓冲重放维护（乱序回推免疫）——消费前脏刷新
+        if (_needAny(_HOLDER_TREND_FACTOR_KEYS)) {
         if (state._holderSeriesDirty) this._rebuildHolderSeries(state);
         const holderCounts = state._holderSeries.map(h => h.count);
         factors.holderTrendDataPoints = holderCounts.length;
@@ -7991,6 +8167,7 @@ class FourMemeFactorAggregator extends EventEmitter {
         if (exSniperCounts.length >= 4) {
             const exDirection = this._holderTrendDetector._confirmDirection(exSniperCounts);
             factors.holderTrendSlopeExSniper = exDirection.relativeSlope || 0;
+        }
         }
 
         // ── 叙事触发模型注入（2026-10-17 买腿重构 C84）：narrativeRating（null=未完成/

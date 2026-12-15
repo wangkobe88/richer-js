@@ -43,6 +43,45 @@ class ConditionEvaluator {
     }
 
     /**
+     * 收集条件 AST 引用的全部因子键（买腿触发子集构建用：ConditionEvaluator
+     * 支持字段为左操作数、IS NULL/IS NOT NULL 的 operand、以及非字面量的右操作数）。
+     * @param {string|Object} condition - 条件表达式字符串或已解析 AST
+     * @returns {Set<string>}
+     */
+    static collectFactorKeys(condition) {
+        const out = new Set();
+        let ast = condition;
+        if (typeof condition === 'string') {
+            ast = new ConditionEvaluator().parseCondition(condition);
+        }
+        const isNumericLiteral = (v) => {
+            if (v == null) return false;
+            const s = String(v).trim();
+            return s !== '' && /^[+-]?(?:\d+\.?\d*|\.\d+)(?:e[+-]?\d+)?$/i.test(s);
+        };
+        const walk = (node) => {
+            if (!node) return;
+            if (node.type === 'AND' || node.type === 'OR') {
+                walk(node.left);
+                walk(node.right);
+                return;
+            }
+            if (node.type === 'IS_NULL' || node.type === 'IS_NOT_NULL') {
+                if (node.operand != null) out.add(String(node.operand));
+                return;
+            }
+            if (node.type === 'COMPARISON') {
+                if (node.left != null) out.add(String(node.left));
+                if (node.rightString !== true && node.right != null && !isNumericLiteral(node.right)) {
+                    out.add(String(node.right));
+                }
+            }
+        };
+        if (ast && ast.type) walk(ast);
+        return out;
+    }
+
+    /**
      * 从 buy condition 表达式提取 age 的范围上下界，供 FactorAggregator
      * preFilter 粗筛（pumpfun 回迁：跳过 condition 本就会拒绝的 tick 的因子
      * 构建，纯提效）。age 口径 = 分钟（与 FA buildFactorMap 的 age 因子同锚

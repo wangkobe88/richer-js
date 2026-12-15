@@ -73,10 +73,10 @@ const seg = SRC.match(/const _top20 = \[\];[\s\S]*?if \(_sum20 > 0\) _sniperHold
 if (!seg) { console.error('✗ 未定位单趟段'); process.exit(1); }
 function newSinglePass(state, maintainTpa, sniperWallets) {
   const _self = { _maintainTpa: maintainTpa }; // 旗标已随 TPA 重构删除——注入无害（源码段不再引用）
-  const fn = new Function('state', '_self', '_sniperWallets',
+  const fn = new Function('state', '_self', '_sniperWallets', '_need', '_needAny',
     `${seg[0]}
   return { holderTop3: _holderTop3, holderTop5: _holderTop5, gmgnUserPct: _gmgnUserPct, sniperHolderShare: _sniperHolderShare };`);
-  return fn.call(_self, state, _self, sniperWallets);
+  return fn.call(_self, state, _self, sniperWallets, () => true, () => true);
 }
 
 console.log('A. 随机 400 组（四门组合 × 多形状 wallet map）：逐值 Object.is 全等');

@@ -31,7 +31,7 @@ const keysOf = (f) => [f.dumpingBuyerMaxBuyBnb, f.dumpingBuyerLastSellSec];
 console.log('A. 性能事故现场反证');
 check('A1 ★结构锁：因子表字面量（const factors = { … };）区域内不得出现任何展开', () => {
   const src = fs.readFileSync(FA_PATH, 'utf8');
-  const start = src.indexOf('    _buildFactorMap(state, now) {');
+  const start = src.indexOf('    _buildFactorMap(state, now, opts = null) {');
   assert.ok(start > 0, '找不到 _buildFactorMap');
   const litStart = src.indexOf('        const factors = {', start);
   assert.ok(litStart > 0, '找不到因子表字面量起点');

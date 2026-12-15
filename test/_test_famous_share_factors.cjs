@@ -228,7 +228,7 @@ console.log('F. 源码锁（发射 + 公式口径；去掉任一处即失败）'
     assert.ok(/buyVolumeBnb:\s*state\.totalBuyBnb,/.test(src), 'buyVolumeBnb 不再是 state.totalBuyBnb（口径分叉）');
   });
   check('F3 ★持仓占比分母=_posNetSum（T91a 同一个 Σ正净持仓），分子只累加正净持仓且名单命中', () => {
-    assert.ok(/if \(_posNetSum > 0\) \{\s*let _famousHoldNet = 0;\s*for \(const \[addr, v\] of state\._walletNetTokens\) \{\s*if \(v > 0 && _famousCopyWallets\.has\(addr\.toLowerCase\(\)\)\) _famousHoldNet \+= v;/.test(src), '持仓占比公式被改');
+    assert.ok(/if \(_need\('famousHoldSharePct'\) && _posNetSum > 0\) \{\s*let _famousHoldNet = 0;\s*for \(const \[addr, v\] of state\._walletNetTokens\) \{\s*if \(v > 0 && _famousCopyWallets\.has\(addr\.toLowerCase\(\)\)\) _famousHoldNet \+= v;/.test(src), '持仓占比公式被改');
     assert.ok(/const _circDen = Math\.max\(state\._circTokens, _posNetSum\);/.test(src), '_posNetSum 不再是流通分母的 Σ正净持仓（口径分叉）');
   });
   check('F4 两键受名单启用守卫（名单未加载/空 → 不计算 → 0）', () => {

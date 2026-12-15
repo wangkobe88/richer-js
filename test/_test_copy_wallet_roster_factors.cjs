@@ -241,7 +241,7 @@ console.log('G. 源码锁（防前视/语义/接线防线）');
   check('G1 读点体内禁 Date.now（防前视红线）', () =>
     assert.ok(!body.includes('Date.now'), '读点不得用 Date.now'));
   check('G2 名单 null 门在（if (_copyWallets) 包裹=缺名单恒 null fail-closed）', () =>
-    assert.ok(/if \(_copyWallets\) \{[\s\S]*?_copyWallets\.has\(addr\.toLowerCase\(\)\)/.test(body)));
+    assert.ok(/if \([^\n]*_copyWallets\) \{[\s\S]*?_copyWallets\.has\(addr\.toLowerCase\(\)\)/.test(body)));
   check('G3 命中侧 toLowerCase（名单小写落盘 + 消费侧归一双防线）', () =>
     assert.ok(body.includes('_copyWallets.has(addr.toLowerCase())')));
   check('G4 loader 在场（readFileSync + schema 校验 + 幂等在途去重模板）', () => {

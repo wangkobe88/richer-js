@@ -414,7 +414,7 @@ console.log('F. 接线源码锁');
     });
     check('F2 FA：两个键的口径源码没动（本臂只读）——峰后流动性比=峰后有成交各秒成交额的中位数 ÷ 峰值秒；最大单块买额=全史单块买入额的最大值、只计买入', () => {
         const fa = read('src', 'services', 'FourMemeFactorAggregator.js');
-        assert.ok(fa.includes('postPeakLiqPct: postPeakLiqPctOf(state._secVol),'));
+        assert.ok(fa.includes("postPeakLiqPct: _need('postPeakLiqPct') ? postPeakLiqPctOf(state._secVol) : null,"));
         assert.ok(fa.includes('const median = n % 2 ? after[(n - 1) / 2] : (after[n / 2 - 1] + after[n / 2]) / 2;'));
         assert.ok(fa.includes('return parseFloat((median / peak * 100).toFixed(2));'));
         assert.ok(fa.includes('state._maxBlockBuyBnb = _curBnbB;'));

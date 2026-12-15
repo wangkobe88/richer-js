@@ -85,8 +85,8 @@ async function main() {
   console.log('C. BacktestEngine 六段探针源码口径');
   {
     const src = fs.readFileSync(path.join(__dirname, '../src/trading-engine/implementations/BacktestEngine.js'), 'utf8');
-    eq('C1 五段累计器键集 + fire 子计时键（2026-12-15 回测提速打点：fireBuild/fireEval/gateLayer/fireCalls）',
-      /const perf = this\._perf = \{\s*advance: 0, processTick: 0, buildFactorMap: 0, sell: 0, other: 0,\s*fireCalls: 0, fireBuild: 0, fireEval: 0, gateLayer: 0,\s*\};/.test(src), true);
+    eq('C1 五段累计器键集 + fire 子计时键（含 fireFull/fireFullBuild）',
+      /const perf = this\._perf = \{\s*advance: 0, processTick: 0, buildFactorMap: 0, sell: 0, other: 0,\s*fireCalls: 0, fireBuild: 0, fireEval: 0, gateLayer: 0,\s*fireFullCount: 0, fireFullBuild: 0,\s*\};/.test(src), true);
     // 每段都有配对的计时对（perf.X += Date.now() - _p0；P18 后 buildFactorMap
     // 改独立 _b0 计时器——只包 build 本体，分支路由/谓词耗时归 other，防止
     // buildFactorMap 段虚高吞掉 other）
@@ -108,14 +108,15 @@ async function main() {
       /perf\.fireCalls\+\+/.test(src) && /perf\.fireBuild \+= Date\.now\(\) - _fbT0;/.test(src)
       && /perf\.fireEval \+= Date\.now\(\) - _evalPerfT0;/.test(src)
       && /perf\.gateLayer \+= _fp4Dt;/.test(src), true);
-    eq('C7 收尾日志输出 fire 子计时字段',
-      /fire=\$\{p\.fireCalls\} fireBuild=\$\{p\.fireBuild\}ms fireEval=\$\{p\.fireEval\}ms gateLayer=\$\{p\.gateLayer\}ms/.test(src), true);
-    eq('C8 _runBuyEvaluation 状态检查前置：早退检查位于 buildFactorMap 之前（status bought 例外保留在原位）',
+    eq('C7 收尾日志输出 fire 子计时字段（含 fireFull 重建）',
+      /fire=\$\{p\.fireCalls\} fireBuild=\$\{p\.fireBuild\}ms fireEval=\$\{p\.fireEval\}ms gateLayer=\$\{p\.gateLayer\}ms/.test(src)
+      && /fireFull=\$\{p\.fireFullCount\} fireFullBuild=\$\{p\.fireFullBuild\}ms/.test(src), true);
+    eq('C8 _runBuyEvaluation 状态检查前置：早退检查位于触发因子构建之前（status bought 例外保留在原位）',
       (() => {
         const iStart = src.indexOf('_runBuyEvaluation(tokenAddress, tick, fireTs) {');
         const iEnd = src.indexOf('async _evaluateBuyPath', iStart);
         const body = src.slice(iStart, iEnd);
-        const iBuild = body.indexOf('const factors = this._factorAggregator.buildFactorMap');
+        const iBuild = body.indexOf('const factors = _useTriggerMap');
         const iBuying = body.indexOf('if (this._buyingTokens.has(tokenAddress))');
         const iBlack = body.indexOf('if (this._tokenBlacklist.has(tokenAddress))');
         const iLocks = body.indexOf('if (this._tokenLocks.has(tokenAddress))');
@@ -123,6 +124,11 @@ async function main() {
         return iBuild > 0 && iBuying > 0 && iBuying < iBuild && iBlack > 0 && iBlack < iBuild
           && iLocks > 0 && iLocks < iBuild && iBought > iBuild;
       })(), true);
+    eq('C9 _runBuyEvaluation 用触发子集 map + triggerOnly；_evaluateBuyPath 触发后才重建完整 map',
+      /const _useTriggerMap = !!\(this\._buyTriggerKeys/.test(src)
+      && /buildTriggerFactorMap\(tokenAddress, fireTs, this\._buyTriggerKeys\)/.test(src)
+      && /_useTriggerMap \? \{ triggerOnly: true \} : \{\}/.test(src)
+      && /if \(opts\.triggerOnly && !opts\.resume\) \{[\s\S]*?this\._factorAggregator\.buildFactorMap\(tokenAddress, nowTs\)/.test(src), true);
   }
 
   // ── D. _runBuyEvaluation 早退检查前置行为（2026-12-15 回测提速） ──

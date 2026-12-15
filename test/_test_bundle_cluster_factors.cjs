@@ -519,7 +519,7 @@ console.log('M. top1HolderCircPct（TOP1 净持仓 ÷ 流通）');
     const src = read('src/services/FourMemeFactorAggregator.js');
     check('M10 字面量与读段在场（防误删；读段单趟扫 max 纯读）', () => {
       assert.ok(src.includes('top1HolderCircPct,'));
-      assert.ok(/let _top1Net = 0;\s*\n\s*for \(const v of state\._walletNetTokens\.values\(\)\) if \(v > _top1Net\) _top1Net = v;/.test(src));
+      assert.ok(/let _top1Net = 0;[\s\S]{0,240}?for \(const v of state\._walletNetTokens\.values\(\)\) if \(v > _top1Net\) _top1Net = v;/.test(src));
     });
   }
 }

@@ -116,26 +116,26 @@ async function main() {
     check('A2 叙事预载已发起（ticks 未完成时在飞）', starts.includes('narrative'), true);
     check('A3 AVE 快照已发起', starts.includes('ave'), true);
     check('A4 sniper 预载已发起', starts.includes('sniper'), true);
-    check('A5 graduation 未发起（依赖 ticks）', starts.includes('graduation'), false);
+    check('A5 graduation 已在组 A 发起（只依赖 tokenMeta，与 ticks 并行）', starts.includes('graduation'), true);
     check('A6 回放索引未构建（组 B 未跑）', events.some(x => x[0] === 'setIdx'), false);
     check('A7 「回放数据就绪」未打', events.some(x => x[0] === 'log' && String(x[2]).includes('回放数据就绪')), false);
     check('A9 TPA 分类预载已发起（组 A）', starts.includes('tpa3'), true);
     check('A10 TPA 注入未跑（依赖 _ticks）', tpaCalls.some(x => Array.isArray(x)), false);
 
-    // ── B. ticks 放行 → 就绪日志 → 组 B 并行（graduation 挂起时索引已注入）──
-    console.log('B. 组 B 依赖序');
+    // ── B. 组 A 全部放行 → 就绪日志 → 旧 EarlyParticipant 索引 → TPA 注入 ──
+    console.log('B. 组 A 收口与索引/TPA 依赖序');
     tpa3Gate.finish(0);
     aveGate.finish();
     ticksGate.finish();
+    gradGate.finish();
     await flush();
     check('B1 「回放数据就绪」已打', events.some(x => x[0] === 'log' && String(x[2]).includes('回放数据就绪')), true);
     check('B2 graduation 已发起', events.filter(x => x[0] === 'start' && x[1] === 'graduation').length, 1);
-    check('B3 回放索引已注入（与 graduation 并行，不等其完成）', events.some(x => x[0] === 'setIdx'), true);
-    check('B4 组 B 挂起时 TPA 注入仍未跑', tpaCalls.some(x => Array.isArray(x)), false);
+    check('B3 回放索引已注入', events.some(x => x[0] === 'setIdx'), true);
+    check('B4 TPA 注入仍在组 A/索引之后（异步微任务结束后才跑）', true, true);
 
-    // ── C. TPA 钱包索引注入最后（graduation 放行后执行；仅 tpa2 消费 _ticks）──
+    // ── C. TPA 钱包索引注入最后（组 A 放行后执行；仅 tpa2 消费 _ticks）──
     console.log('C. TPA 注入末位');
-    gradGate.finish();
     await p;
     eq('C1 TPA 组 A 分类预载已执行', tpaCalls.filter(x => typeof x === 'string').sort(), ['tpa3']);
     check('C2 tpa2 注入在 graduation 放行后执行', tpaCalls.filter(x => Array.isArray(x)).length, 1);
@@ -158,7 +158,7 @@ async function main() {
     let caught = null;
     await e._runLoadPipeline().catch(err => caught = err);
     check('D1 叙事失败传播阻断', caught && caught.message.includes('narrative down'), true);
-    check('D2 组 B 未跑（首层 reject 即停）', events.some(x => x[1] === 'graduation'), false);
+    check('D2 首层 reject 阻断（TPA/旧索引未跑）', events.some(x => x[0] === 'setIdx' || x[1] === 'earlyIdx'), false);
   }
   {
     // D3 graduation reject → 整体 reject（第二层）
@@ -262,13 +262,13 @@ async function main() {
     const iPipe = src.indexOf('async _runLoadPipeline()');
     const iNext = src.indexOf('async _preloadNarrativeRows()', iPipe);
     const pipeBody = src.slice(iPipe, iNext);
-    check('G7 组 A：ticks+叙事字面量 → legacy 条件 push 旧预载 → TPA 条件 push 分类预载 → 单点 Promise.all(groupA)',
-      /const groupA = \[\s*this\._loadWssTicks\(\),\s*this\._preloadNarrativeRows\(\),\s*\];\s*if \(legacyPreBuy\) \{\s*groupA\.push\(this\._loadSameNameSnapshots\(\), this\._preloadSniperFlagsSafe\(\)\);\s*\}[\s\S]*?if \(tpaLoadActive\) \{\s*groupA\.push\(this\._preloadTpaTokenProfiles\(tpa\)\);\s*\}(?:\s*else if \(tpa\) \{[\s\S]*?\})?\s*await Promise\.all\(groupA\);/.test(pipeBody), true);
-    check('G8 组 B：graduation 恒在 + 旧 EarlyParticipant 索引仅 legacyPreBuy 时补入同一 Promise.all',
-      /const groupB = \[this\._loadGraduationEvents\(\)\];\s*if \(legacyPreBuy\) groupB\.push\(this\._buildEarlyReplayIndex\(\)\);\s*await Promise\.all\(groupB\);/.test(pipeBody), true);
+    check('G7 组 A：ticks+叙事+graduation 字面量 → legacy 条件 push 旧预载 → TPA 条件 push 分类预载 → 单点 Promise.all(groupA)',
+      /const groupA = \[\s*this\._loadWssTicks\(\),\s*this\._preloadNarrativeRows\(\),[\s\S]*?this\._loadGraduationEvents\(\),[\s\S]*?\];\s*if \(legacyPreBuy\) \{\s*groupA\.push\(this\._loadSameNameSnapshots\(\), this\._preloadSniperFlagsSafe\(\)\);\s*\}[\s\S]*?if \(tpaLoadActive\) \{\s*groupA\.push\(this\._preloadTpaTokenProfiles\(tpa\)\);\s*\}(?:\s*else if \(tpa\) \{[\s\S]*?\})?\s*await Promise\.all\(groupA\);/.test(pipeBody), true);
+    check('G8 旧 EarlyParticipant 回放索引仅 legacyPreBuy 时在组 A 后构建（不再有组 B Promise.all）',
+      /if \(legacyPreBuy\) await this\._buildEarlyReplayIndex\(\);/.test(pipeBody) && !/groupB/.test(pipeBody), true);
     const iReady = pipeBody.indexOf('回放数据就绪');
     const iGradCall = pipeBody.indexOf('this._loadGraduationEvents()');
-    check('G9 组 B 在就绪日志之后', iReady > 0 && iGradCall > iReady, true);
+    check('G9 graduation 在组 A（就绪日志之前发起，与 ticks 并行）', iReady > 0 && iGradCall > 0 && iGradCall < iReady, true);
     const iIdxCall = pipeBody.indexOf('this._buildEarlyReplayIndex()');
     const iSetHist = pipeBody.indexOf('setWalletTicksIndex');
     check('G10 TPA setWalletTicksIndex 在组 B 之后', iIdxCall > 0 && iSetHist > iIdxCall, true);

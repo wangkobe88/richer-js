@@ -425,8 +425,8 @@ console.log('F. BacktestEngine graduation 事件回放');
   const groupAWait = initSrc.indexOf('await Promise.all(groupA)');
   const gradCall = initSrc.indexOf('this._loadGraduationEvents()');
   const ticksCall = initSrc.indexOf('this._loadWssTicks(),');
-  check('F4 装载挂点在 ticks 装载后（组 B 随组 A await 后发起）',
-    ticksCall > -1 && groupAWait > -1 && gradCall > groupAWait, true);
+  check('F4 装载挂点：graduation 只依赖 tokenMeta，已在组 A 与 ticks 并行发起',
+    ticksCall > -1 && groupAWait > -1 && gradCall > -1 && gradCall < groupAWait, true);
   // 74444a0c 首启事故：.in() 走 URL，批 500 → 21.5KB 超网关 8KB 限制 fetch failed
   const gradSrc = src.slice(src.indexOf('async _loadGraduationEvents'), src.indexOf('async _consumeGraduationEvents'));
   check('F4 装载批大小 ≤ 50（URL 长度防线，74444a0c 首启事故）',

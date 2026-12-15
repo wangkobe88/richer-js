@@ -52,7 +52,8 @@ const SRC = fs.readFileSync(path.join(__dirname, '../src/services/FourMemeFactor
 const kg = SRC.match(/\/\/ K 组：对敲重叠[\s\S]*?\n        \}\n(?=\n        \/\/ 秒级桶 RSI)/);
 if (!kg) { console.error('✗ 未定位 K 组段'); process.exit(1); }
 // 对拍被测真身（非抄写副本）：源码段原封内嵌 + 尾部 return 取 let 声明的两变量
-const newKGroup = new Function('state', `${kg[0]}\n  return { counterpartyOverlapRate, counterpartyOverlapVolume };`);
+const newKGroup = new Function('state', '_need', '_needAny', '_COUNTERPARTY_FACTOR_KEYS', `${kg[0]}\n  return { counterpartyOverlapRate, counterpartyOverlapVolume };`);
+const callK = (state) => newKGroup(state, () => true, () => true, ['counterpartyOverlapRate', 'counterpartyOverlapVolume']);
 
 console.log('A. 随机 500 组：新实现 vs 旧内联参考逐值 Object.is 全等');
 {
@@ -91,7 +92,7 @@ console.log('A. 随机 500 组：新实现 vs 旧内联参考逐值 Object.is �
       if (state._sellerVolume.has(a)) state._sellerVolume.set(a, state._sellerVolume.get(a) + rnd());
     }
 
-    const got = newKGroup(state);
+    const got = callK(state);
     const want = refKGroup(state);
     if (!Object.is(got.counterpartyOverlapRate, want.counterpartyOverlapRate)
       || !Object.is(got.counterpartyOverlapVolume, want.counterpartyOverlapVolume)) {
@@ -105,18 +106,18 @@ console.log('A. 随机 500 组：新实现 vs 旧内联参考逐值 Object.is �
 console.log('B. 退化形状');
 {
   const mk = () => ({ _buyerAddresses: new Set(), _sellerAddresses: new Set(), _buyerVolume: new Map(), _sellerVolume: new Map() });
-  check('B1 双空 → 0/0', newKGroup(mk()), { counterpartyOverlapRate: 0, counterpartyOverlapVolume: 0 });
+  check('B1 双空 → 0/0', callK(mk()), { counterpartyOverlapRate: 0, counterpartyOverlapVolume: 0 });
   const s2 = mk(); s2._buyerAddresses.add('a'); s2._buyerVolume.set('a', 1);
-  check('B2 仅买家无卖家 → rate 0 vol 0', newKGroup(s2), refKGroup(s2));
+  check('B2 仅买家无卖家 → rate 0 vol 0', callK(s2), refKGroup(s2));
   const s3 = mk(); s3._sellerAddresses.add('b'); s3._sellerVolume.set('b', 1.5);
-  check('B3 仅卖家 → rate 0 vol 0', newKGroup(s3), refKGroup(s3));
+  check('B3 仅卖家 → rate 0 vol 0', callK(s3), refKGroup(s3));
   const s4 = mk();
   ['a', 'b', 'c'].forEach((x, i) => { s4._buyerAddresses.add(x); s4._buyerVolume.set(x, i + 1); s4._sellerAddresses.add(x); s4._sellerVolume.set(x, 1); });
-  check('B4 全两栖 → rate 1 vol 1', newKGroup(s4), { counterpartyOverlapRate: 1, counterpartyOverlapVolume: 1 });
+  check('B4 全两栖 → rate 1 vol 1', callK(s4), { counterpartyOverlapRate: 1, counterpartyOverlapVolume: 1 });
   const s5 = mk();
   ['a', 'b', 'c'].forEach((x, i) => { s5._buyerAddresses.add(x); s5._buyerVolume.set(x, i + 1); });
   s5._sellerAddresses.add('a'); s5._sellerVolume.set('a', 0); // 两栖但卖量 0
-  check('B5 两栖零卖量（interVol 计 buyer 量）', newKGroup(s5), refKGroup(s5));
+  check('B5 两栖零卖量（interVol 计 buyer 量）', callK(s5), refKGroup(s5));
 }
 
 console.log('C. 键集不变式：源码同点成对写锁定（防拆对）');
@@ -140,7 +141,7 @@ console.log('D. 迭代序等价反证：乱序插入的地址集合上仍全等�
     _buyerVolume: new Map([['0xz', 0.1], ['0xa', 0.30000000000000004], ['0xm', 7.7]]),
     _sellerVolume: new Map([['0xm', 0.2], ['0xq', 3.3], ['0xa', 1e-13], ['0xb', 0.7]]),
   };
-  const got = newKGroup(state), want = refKGroup(state);
+  const got = callK(state), want = refKGroup(state);
   check('D1 乱序插入 Object.is 全等（含 1e-13 量级）',
     [Object.is(got.counterpartyOverlapRate, want.counterpartyOverlapRate),
      Object.is(got.counterpartyOverlapVolume, want.counterpartyOverlapVolume)], [true, true]);
@@ -152,7 +153,7 @@ console.log('D. 迭代序等价反证：乱序插入的地址集合上仍全等�
     _sellerVolume: new Map([['r', 0.30000000000000004]]),
   };
   check('D2 大小量悬殊累加（1e16 与 1 混排）仍全等',
-    Object.is(newKGroup(st2).counterpartyOverlapVolume, refKGroup(st2).counterpartyOverlapVolume), true);
+    Object.is(callK(st2).counterpartyOverlapVolume, refKGroup(st2).counterpartyOverlapVolume), true);
 }
 
 console.log(`\n结果: ${pass} 通过, ${fail} 失败`);
