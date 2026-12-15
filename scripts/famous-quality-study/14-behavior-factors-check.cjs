@@ -14,6 +14,8 @@
  * 口径（与 02-rounds.cjs 同）：
  *   - fire tick = 该票非尘 tick（bnb_amount ≥ 0.001，回测尘 tick 门缺省开）按链上真序的第 N 笔，N = fire 因子表 sinceLaunchTrades；
  *     自检：该笔买卖方向 = anchorTickIsBuy、美元价 ≈ 成交行 unit_price（±2%）
+ *   - 评估时刻 now = 信号 created_at（回测买评估走亚秒块时钟，虚拟时刻带毫秒——T308 续；不是 fire tick 的整秒 block_time）；
+ *     自检：信号时刻 − 创建时间 ≈ 快照 tokenAgeSec
  *   - 钱包口径 sender_address || trader_address；持仓 = 池内买卖 tick 的净持仓（不跟踪普通转账）
  *   - 只支持时间窗通道实验（ticks 取四窗回测装载缓存）；金狗 190 集合通道不在本脚本范围
  *   - ⚠分组本身是 w1 ~ w4 四窗全市场行为统计的产物（behaviorSnapshot）——在这四窗上按分组切的任何盈亏表
@@ -130,8 +132,8 @@ const r1 = (x) => Number(x.toFixed(1)), r2 = (x) => Number(x.toFixed(2)), r4 = (
     const read = (f) => Object.fromEntries(GROUPS.map((g) => [g, { buyN: f[KEYS(g)[0]], buyBnb: f[KEYS(g)[1]], hold: f[KEYS(g)[2]], since: f[KEYS(g)[3]] }]));
 
     const out = [];
-    const stat = { n: 0, fireOk: 0, fireFallback: 0, fireBad: 0, noTicks: 0, refBad: 0, snapTotalBadN: 0, snapTotalBadBnb: 0, snapTotalBadHold: 0, snapWithGroups: 0, snapGroupBad: 0 };
-    const badSamples = [], badTotals = [], badSnap = [];
+    const stat = { n: 0, fireOk: 0, fireFallback: 0, fireBad: 0, noTicks: 0, refBad: 0, snapTotalBadN: 0, snapTotalBadBnb: 0, snapTotalBadHold: 0, snapWithGroups: 0, snapGroupBad: 0, nowBad: 0 };
+    const badSamples = [], badTotals = [], badSnap = [], badNow = [];
     for (const [win, x] of Object.entries(exps)) {
         const tradeBySig = new Map();
         for (const t of x.trades) if (L.engineOk(t) && L.isBuyTrade(t) && t.signal_id) tradeBySig.set(t.signal_id, t);
@@ -163,8 +165,15 @@ const r1 = (x) => Number(x.toFixed(1)), r2 = (x) => Number(x.toFixed(2)), r4 = (
             if (k < 0) { stat.fireBad++; rec.fire = 'none'; out.push(rec); continue; }
             rec.fire = how; rec.fireOkDir = T[k].buy === (tf.anchorTickIsBuy === 1);
             if (how === 'N' && rec.fireOkDir) stat.fireOk++; else stat.fireFallback++;
-            const f = replay(T, k, a, T[k].ts);
-            const fa = read(f), ref = reference(T, k, T[k].ts);
+            // 评估时刻 = 信号时刻（回测的买评估走亚秒块时钟：虚拟时刻带毫秒，不是 fire tick 的整秒 block_time——
+            // 拿整秒当 now 会让 SinceBuySec 少掉 0~1 秒）。自检：信号时刻 − 创建时间 ≈ 快照 tokenAgeSec（±0.3s，age 是分钟 2 位小数）
+            const NOW = rec.T;
+            const tokCreateMs = Number(m.tokenCreateTime);
+            if (Number.isFinite(tokCreateMs) && tokCreateMs > 0 && tf.tokenAgeSec != null && Math.abs((NOW - tokCreateMs * 1000) / 1000 - tf.tokenAgeSec) > 0.31) {
+                stat.nowBad++; if (badNow.length < 8) badNow.push({ win, sym: rec.sym, a, sig: s.created_at, ageSnap: tf.tokenAgeSec, ageFromSig: Number(((NOW - tokCreateMs * 1000) / 1000).toFixed(2)) });
+            }
+            const f = replay(T, k, a, NOW);
+            const fa = read(f), ref = reference(T, k, NOW);
             rec.fa = fa; rec.ref = ref;
             rec.faTotals = { n: f.famousLifetimeBuyN, bnb: f.famousLifetimeBuyBnb, hold: f.famousHoldSharePct };
             const bad = GROUPS.filter((g) => !same(fa[g], ref[g]));
@@ -190,6 +199,8 @@ const r1 = (x) => Number(x.toFixed(1)), r2 = (x) => Number(x.toFixed(2)), r4 = (
     }
 
     console.log(`\n[bf] 成交买点 ${out.length}｜fire 定位：N 口径且方向自检通过 ${stat.fireOk} / 回退 ${stat.fireFallback} / 失败 ${stat.fireBad}｜无 ticks ${stat.noTicks}`);
+    console.log(`[bf] ⓪ 评估时刻 = 信号时刻：自检不过 ${stat.nowBad}（信号时刻 − 创建时间 应 ≈ 快照 tokenAgeSec）`);
+    for (const b of badNow) console.log(`    ✗ ${b.win} ${b.sym} ${L.short(b.a)} 信号 ${b.sig} 快照 age ${b.ageSnap} ≠ 由信号时刻算 ${b.ageFromSig}`);
     console.log(`[bf] ① FA 重放 ≡ 独立参考：不符买点 ${stat.refBad}`);
     for (const b of badSamples) console.log(`    ✗ ${b.win} ${b.sym} ${L.short(b.a)} ${b.bad.join('/')} FA ${JSON.stringify(b.fa)} ≠ 参考 ${JSON.stringify(b.ref)}`);
     console.log(`[bf] ② 重放合计 ≡ 引擎落库 fire 快照：钱包数不符 ${stat.snapTotalBadN} / 买额不符 ${stat.snapTotalBadBnb} / 在场占比不符 ${stat.snapTotalBadHold}`);
@@ -226,5 +237,5 @@ const r1 = (x) => Number(x.toFixed(1)), r2 = (x) => Number(x.toFixed(2)), r4 = (
         console.log(`\n[bf] 写出 ${f}`);
     }
     // 任何一路对账不符 = 非零退出（验证闸门）：先逐条归因，不要带着不符往下用
-    process.exit(stat.refBad || stat.snapTotalBadN || stat.snapTotalBadBnb || stat.snapTotalBadHold || stat.snapGroupBad ? 1 : 0);
+    process.exit(stat.refBad || stat.snapTotalBadN || stat.snapTotalBadBnb || stat.snapTotalBadHold || stat.snapGroupBad || stat.nowBad ? 1 : 0);
 })().catch((e) => { console.error('EXC', e.stack || e.message); process.exit(1); });
