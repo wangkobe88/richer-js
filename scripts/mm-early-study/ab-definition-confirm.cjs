@@ -28,7 +28,7 @@ const CONFIRM_TYPE_ID = 'market_maker_regular_pit';
 const TIMEOUT_SEC = 3;
 const LABEL = '做市币-早买待确认-同块钱包成对买入-每块有交易-证据未齐先买-3秒内不成做市币即离场';
 /** 182 隔离工作树临时补丁的版本串（带 -AB 后缀：同一个号不表示两份内容） */
-const POINT_TYPE_VERSION_AB = 'PT169-AB2';   // 跟随 main 注册表版本号（2026-12-15 上游已 PT169）；改注册表版本须同步
+const POINT_TYPE_VERSION_AB = 'PT170-AB2';   // 跟随 main 注册表版本号（2026-12-15 上游已 PT169）；改注册表版本须同步
 const PACK_NAME = 't319x2-mm-early-confirm-ab';
 /** 对拍基底钉包（主包 v122 = 实盘 312fab43 进程加载的定义；买 23 / 卖 18） */
 const BASE_PACK_ID = '5d0f0a00-176b-487f-acea-bc9e2350224b';
