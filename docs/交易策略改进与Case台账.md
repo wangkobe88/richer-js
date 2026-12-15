@@ -8862,3 +8862,40 @@ AND tradedBlkCount >= 3 AND minMaxBlockSpan >= 3
 - **实现 & 验证**：scripts/deploy-trading-strategy.cjs 包定义同步（买 23 / 卖 17，ENTRY_DESC 留痕）；docs/当前最优买卖策略.md 与 CLAUDE.md 当前机制同步。运行期断言：PT174 / 类型 13 / FA 388 / 主包买 23 卖 17 / CHEAT_CLASS 7 / GATE_ARM_CODES 56 / 无 act_ultra / 11 个删除 FA 键均不在 getFactorKeys()。受影响单测全部通过（含 _test_factor_prebuy_check 307、_test_gate_layer 125、_test_factor_gate_categories 130、_test_sell_debounce_leg_config 283、_test_point_type_router 87、_test_point_types_picker 41、_test_strategy_pack 87、_test_high_hold_retail 47、_test_fourmeme_fa_factors 42 等）。全量 364 个单测：337 通过 / 27 失败；27 个均不在本轮改动的 36 个测试文件内、与 main 既有失败（narrative / 环境超时类等）一致。
 - **182 部署（main 树 64423fc4）**：主树 HEAD/版本硬断言通过（PT174 / 类型 13 / FA 388 / 买 23 卖 17）；deploy-trading-strategy.cjs 先 dry-run 断言再 --commit：trading-standard-v1 v130 → v131；库回读 v131、买 23 / 卖 17、无 graduationTakeProfit2、买腿优先级 1..14,16,17,19,20,22,23,26,27,29。live b2f2c713 运行中内存策略仍为旧 v130，下次重启读取 v131（删除项为 0 触发/未激活腿，行为中性）；部署未重启任何进程。
 - **中间回测 16 行归档删除（t319x2 r1/r2r2）**：清单匹配 16 行（t319x2-{base,arm}-{w2,w3,w4,gd} 与 ...r2r2；均 backtest/completed、wss_price_ticks 归属 0）；归档 /home/ubuntu/exp-cleanup-20261215-t319x2/experiments-archive.json（70611 字节，md5 bacf12985f2d4e0b53a679fb1c2f6521；本地副本 logs/exp-cleanup-20261215-t319x2/）；删除 16/16 成功（实验表 60 → 44）；独立回读：删除集剩余实验 0、11 张子表残留全 0、danglingRefs=[]、无残留同名行；现行 t318on-def 五窗基线、t319x2 r3r3/oos、t321-base 等均核对在位。保留 t317x7 等并行进行中实验行。
+
+---
+
+## T317 续七 高点站住臂两条显式激活因子门臂：high_hold_peak_dry（冲高后流动性缩水）+ high_hold_long_gap（买前长断档）（2026-12-15；FP84 / PT172 → 后续精简 FP85 / PT174 两臂保留）
+
+*动因*：2026-12-15 用户 review 高点站住臂最差 16 张票信号页后点名 3 张——① DOOM `0x6e4ce4afce1a537f3621ffe85147f6726c097777`「长期没脱离下跌」（最高 26.9 B 在首笔后 33s → 买点 13.4 B 距最高 −50%，按用户指示暂不处理）；② SIGIL `0xf45150ec5a6ec8a5733910bdb725128e887d7777`「早期上涨后流动性缩水」（首 30s 36 笔 7.18 B → 峰后流动性比 5.5%、首 60s 8.15 B → 近 60s 2.92 B、近 30s 8 笔 1.21 B、距最高 −16.2%）；③ Qin `0x02ac73c01e9aac0d764e1ba363de1ee1cd897777`「中间出现太久断档，不搞」（首笔后 520s 起断档 2072s）。用户追加「2/3 可能相对好处理，你可以先处理」→ as-of 扫描本臂四对象首回合 526 张买点（tick cache 只读；基线 526 票 胜率 40.7% / ROI +8.4%，非金狗 445 票 35% / −3.1%，金狗成员 81 票 73% / +71.1%）→ 用户定稿「我的建议是 postPeakLiqPct <= 8 ∧ ath >= 100 ∧ 近60s 笔数 <= 25；断档可以先砍一刀 ≥300s」「按『显式激活因子门臂』把 A 和 B（≥300s）落盘（新增 relTrades60s + 两条臂 + policy 激活 + 版本 bump + 单测），部署主包后在四对象上跑引擎 A/B」；并强调「我关注胜率/收益率更多一些，因为这两个不达标，BNB 收益无意义」。
+
+*静态评估（526 张本臂首回合买点·四对象去重；ROI=净额/成本）*：
+- 规则 A `postPeakLiqPct <= 8 ∧ athVsLaunchPct >= 100 ∧ relTrades60s <= 25`：拦 114 票（胜率 37.7% / ROI +1.4%）→ 留 412 票 胜率 **41.5%**（+0.8pt）/ ROI **+10.3%**（+1.9pt）；逐窗留集 gd 85.7%/+102.7%、w2 44.6%/+7.7%、w3 41.7%/+12.5%、w4 35.0%/+0.4%；非金狗留 347 票 35.7%/−1.9%（基线 34.8%/−3.1%）、金狗成员留 65 票 72.3%/+75.3%（基线 72.8%/+71.1%）。
+- 规则 B `maxTickGapSec >= 300`：拦 69 票（胜率 34.8% / ROI +10.5%，含 11 张金狗成员 ROI +80.9%）→ 留 457 票 胜率 **41.6%**（+0.9pt）/ ROI **+8.0%**（−0.3pt，ROI 微降——用户知情）。
+- A ∪ B300：拦 163 票 → 留 363 票 胜率 **42.1%**（+1.5pt）/ ROI **+9.4%**（+1.0pt）。
+- 口径注：`postPeakLiqPct` 引擎口径只累计首 600s（扫描为买前全史秒表；age≤600 的 368 票上 A 留集 42.6%/+9.3% 同向）；「近 60s 笔数」FA 原无键（只有 relTrades180s/300s），新增 `relTrades60s`；`maxTickGapSec` 含尘/足额口径两端夹住。
+
+*实现（main，提交 `f7f1b91f`，FP84 / PT172）*：
+- **FA 新键 `relTrades60s`**（`src/services/FourMemeFactorAggregator.js`）：`_dualWindowFloorStats` 同趟多计 `cnt60`（窗口 (now−60s, now]，同 relTrades180s/300s 口径——只数 price>0、忽略 ts>now 的未来点、`_relPriceTrend` 可靠价链），发射 `relTrades60s`；零新数组分配。
+- **门臂 ① `high_hold_peak_dry`「点位形态·冲高后流动性缩水」（entry）**：`postPeakLiqPct <= 8 ∧ athVsLaunchPct >= 100 ∧ relTrades60s <= 25` → 拒（key 缺席 / 非有限数 / postPeakLiqPct null=峰值就在此刻 → fail-open 不命中）。
+- **门臂 ② `high_hold_long_gap`「流动性·买前长断档」（liquidity）**：`maxTickGapSec >= 300` → 拒（键缺席/非有限数 fail-open）。
+- `src/market-analysis/factor-pre-buy-check.js`：两臂恒算展示、追加 `FACTOR_GATE_CATEGORY_BY_ID` / `GATE_ARM_CODES` / `ACTIVATION_ONLY_ARM_CODES` 末位、`onlyHits`、`buildFactorGates` 门行与 parts；`src/market-analysis/point-type-router.js`：`high_hold_retail` policy 加 `factorCheckArmActivate: ['high_hold_peak_dry', 'high_hold_long_gap']`（替换式 armed，触发帧当场拒、不推迟——两臂判据含非单调滚动键，不得写进触发层）；前端 `src/web/static/js/experiment_signals.js` 类别镜像同步。
+- 单测：新增 `test/_test_high_hold_gate_arms.cjs`（20 条：relTrades60s 边界真值表 / 200 组随机暴力对拍 / 真 FA 端到端含尘单与窗口滑动 / 两阶段喂食 / 两臂真值表与恰线 / fail-open / 版本与 policy 激活面 / 真门层分派与链序 / 非激活只展示不拦 / 前端镜像 / 触发层零改动）；同步 32 个既有单测（FP84/PT172 版本锁、GATE_ARM_CODES 66→68、门行尾序 +2、ACTIVATION_ONLY 末位、onlyHits/buildFactorGates 源码锁、信号页类别数 12→13 等）。全量单测零新增失败（既有 24 个与本改动无关的红灯为仓库现状）。
+- **主包部署**：182 工作树 `scripts/deploy-trading-strategy.cjs` dry-run 通过 → `--commit` 输出 `SKIP: trading-standard-v1 v130 definition 无变化`（两条臂是代码侧 policy 激活，不进策略包腿定义）。
+
+*引擎四对象 A/B（同代码对拍：对照基底 `7f947734` PT171/FP83 → 实验 `f7f1b91f` PT172/FP84；主包 v130；对照行 `t317x7-base-{gd,w2,w3,w4}` = `e3d4d148-280b-4bd9-9c4b-03691e3294df` / `4ba30a23-8066-46eb-b5a2-ce4eb1270f25` / `1fa03363-8dfc-4f38-9216-08644b0f2dfc` / `edf7b7e8-fca8-4f1b-9e43-11c26da0dedf`；实验行 `t317x7-arm-*` = `e8b89a4b-0b67-4fb7-9f9b-f8220057e12f` / `43960d94-b3f4-4aaa-92b6-9061ed8a5491` / `2638875f-412e-435f-be2e-eb3c64d7a42b` / `a4b4d062-ec80-4afd-9aa8-92fbb633eeee`；配置逐键一致，8 行均留库未删；182 日志 `logs/run-serial-t317x7-{base,arm}-summary.txt`）*：
+
+| 对象 | 对照（PT171）：票 / 胜率 / 净额 / 收益率 | 实验（PT172）：票 / 胜率 / 净额 / 收益率 | Δ胜率 / Δ收益率 / Δ净额 |
+|---|---|---|---|
+| 金狗 190 | 113 / 80.5% / +23.6652 B / 91.02% | 92 / 81.5% / +21.1716 B / 98.93% | +0.99pt / +7.91pt / −2.4936 B |
+| w2 | 199 / 47.2% / +7.5969 B / 15.89% | 164 / 48.2% / +7.0524 B / 17.63% | +0.93pt / +1.74pt / −0.5445 B |
+| w3 | 305 / 38.4% / +9.8569 B / 14.04% | 253 / 38.3% / +9.4298 B / 16.26% | −0.02pt / +2.22pt / −0.4271 B |
+| w4 | 286 / 35.7% / −0.0305 B / −0.05% | 238 / 34.9% / +0.3476 B / 0.65% | −0.79pt / +0.70pt / +0.3781 B |
+| 三市场窗 | 790 / 39.62% / +17.4234 B / 9.52% | 655 / 39.54% / +16.8299 B / 11.09% | −0.08pt / +1.57pt / −0.5935 B |
+| 四对象合计 | 903 / 404 胜 44.74% / +41.0885 B / 成本 209.0 B / **19.66%** | 747 / 334 胜 44.71% / +38.0015 B / 成本 173.2 B / **21.94%** | −0.03pt / **+2.28pt** / −3.0871 B |
+
+- **high_hold_retail 本臂回合口径**：588 → 426 回合（−162）；胜率 43.54% → 43.66%（+0.12pt）；净额 +16.9418 → +13.7794 B（−3.1624 B）；ROI 14.41% → 16.17%（+1.76pt）。
+- **门臂实际拦截**（`strategy_signals.metadata.execution_reason` 统计，查询走 `metadata->>execution_reason`）：实验臂 `factor_gate_high_hold_peak_dry` 114 条（gd 14 / w2 21 / w3 41 / w4 38）、`factor_gate_high_hold_long_gap` 56 条（gd 9 / w2 16 / w3 15 / w4 16）；对照臂两码均为 0。八实验逐票 FIFO 对账全部通过。
+- **口径/运行注**：① 对照臂 w3 日志 1 条 `[ERROR] 批量插入 strategy_signals 失败: statement timeout (batch 1)`（09:58:28Z，单次瞬断）→ 降级逐条插入 0 失败（`单条插入` 0 条、信号行 5147、回放完成 736 笔成功 0 失败），数据完整，仅完整性红线因 `[ERROR]` 计数记为 1；其余三次对照 0/0/0。② 实验臂 w4 起跑时刻（10:45:20Z）主包被并行会话部署为 v131（10:45:15Z）：v131 相对 v130 仅删 inactive 绑腿 P24/P25/P28 与零触发卖腿 `graduationTakeProfit2`（8 个实验日志均 0 触发），活买腿数同为 22，行为等价；其余三窗实验臂跑在 v130 上。③ 两臂的判据键（relTrades60s / postPeakLiqPct / athVsLaunchPct / maxTickGapSec）都在价格段/全 tick 写点计算，不依赖钱包段回推，实时残余差异比 holders 族小。④ 结论口径按用户优先级以胜率/收益率为准：**收益率四窗全升（合计 +2.28pt、三市场窗 +1.57pt），胜率持平（四对象 −0.03pt；金狗/w2 各 +~1pt、w3 持平、w4 −0.79pt），净额因拦掉 170 条信号少买 −3.09 B**。是否保留/调线仍待用户裁定。
+- **后续版本**：并行会话随后落的精简提交 `7218dec1`（FP85 / PT173）与 `64423fc4`（PT174 / 主包 v131）保留本两条臂及其 policy 激活（测试版本锁同步为 FP85/PT174）；`t321-base-*` 四行为旧代码（7109806b / v129）基线，本轮 A/B 用的是同代码新行 `t317x7-*`。
+
