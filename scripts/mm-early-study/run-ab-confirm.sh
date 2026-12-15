@@ -39,32 +39,44 @@ EXPECT_MOD=$' M src/market-analysis/market-maker-types.js\n M src/market-analysi
 note "━━ 闸门② 注册表补丁回读断言"
 node scripts/mm-early-study/patch-registry-confirm.cjs --check || fail "注册表补丁回读断言不过"
 note "━━ 闸门③ 树内机制与版本"
-node -e "
-const fs=require('fs');
-const R=require('./src/market-analysis/point-type-router.js');
-const FP=require('./src/market-analysis/factor-pre-buy-check.js');
-const S=require('./src/market-analysis/sell-point-type-router.js');
-const D=require('./scripts/mm-early-study/ab-definition-confirm.cjs');
-const EP=require('./src/trading-engine/core/entry-premise.js');
-const BT=fs.readFileSync('./src/trading-engine/implementations/BacktestEngine.js','utf8');
-const FM=fs.readFileSync('./src/trading-engine/implementations/FourMemeWssTradingEngine.js','utf8');
-const reg=R.POINT_TYPES.find(t=>t.id===D.TYPE_ID);
-const en=EP.resolveEnginePremise(R.POINT_TYPES,null,[{pointType:D.TYPE_ID}]);
-const ok=R.POINT_TYPE_VERSION===D.POINT_TYPE_VERSION_AB&&FP.FACTOR_PREBUY_VERSION==='FP83'&&S.SELL_POINT_TYPE_VERSION==='SPT4'
-  &&R.POINT_TYPES.find(t=>t.id==='market_maker_regular_pit').active===true
-  &&R.POINT_TYPES.find(t=>t.id==='market_maker_rhythm_pit').active===false
-  &&R.POINT_TYPES.find(t=>t.id==='high_hold_retail').active===false
-  &&!!reg&&reg.active===true&&reg.condition===D.CONDITION&&JSON.stringify(reg.premise)===JSON.stringify(D.PREMISE)
-  &&en.enabled===true
-  &&BT.split('_premiseArmAtFill(').length-1===1&&FM.split('_premiseArmAtFill(').length-1===1
-  &&BT.includes(\"this._premiseObserve(tick.token_address, factors, tickTs) === 'due'\")
-  &&FM.includes(\"this._premiseObserve(tokenAddress, factors, Date.now()) === 'due'\")
-  &&BT.includes('await this._scanPremiseExit(tickTs);');
-console.log('VERSION_CHECK PT='+R.POINT_TYPE_VERSION+' FP='+FP.FACTOR_PREBUY_VERSION+' SPT='+S.SELL_POINT_TYPE_VERSION
-  +' armConditionLen='+(reg?reg.condition.length:-1)+' premise='+(reg?JSON.stringify(reg.premise):'none')
-  +' enginePremiseEnabled='+en.enabled+' activeDefault='+R.POINT_TYPES.filter(t=>t.active!==false).length);
-process.exit(ok?0:3);
-" || fail "树内机制 / 版本断言不过"
+node - <<'NODE_EOF' || fail "树内机制 / 版本断言不过（见上一行 VERSION_CHECK 的各项）"
+const fs = require('fs');
+const R = require('./src/market-analysis/point-type-router.js');
+const FP = require('./src/market-analysis/factor-pre-buy-check.js');
+const S = require('./src/market-analysis/sell-point-type-router.js');
+const D = require('./scripts/mm-early-study/ab-definition-confirm.cjs');
+const EP = require('./src/trading-engine/core/entry-premise.js');
+const BT = fs.readFileSync('./src/trading-engine/implementations/BacktestEngine.js', 'utf8');
+const FM = fs.readFileSync('./src/trading-engine/implementations/FourMemeWssTradingEngine.js', 'utf8');
+const AB = fs.readFileSync('./src/trading-engine/core/AbstractTradingEngine.js', 'utf8');
+const reg = R.POINT_TYPES.find((t) => t.id === D.TYPE_ID);
+const en = EP.resolveEnginePremise(R.POINT_TYPES, null, [{ pointType: D.TYPE_ID }]);
+const count = (s, sub) => s.split(sub).length - 1;
+const wiring = {
+  fillOnce: count(BT, '_premiseArmAtFill(') === 1 && count(FM, '_premiseArmAtFill(') === 1,
+  btPath: BT.includes("const _premiseVerdict = this._premiseEnabled ? this._premiseObserve(tick.token_address, factors, tickTs) : 'none';")
+    && BT.includes("} else if (_premiseVerdict === 'holds') {"),
+  fmPath: FM.includes('const _premiseVerdict = this._premiseObserve(tokenAddress, factors, Date.now());') && FM.includes("if (_premiseVerdict === 'holds') {"),
+  btScan: BT.includes('await this._scanPremiseExit(tickTs);'),
+  // 第二轮三则（不占冷却 / 让位 / 撤回合）+ 确认帧补门：两引擎各恰一处
+  round2: [BT, FM].every((src) => count(src, 'this._premiseThrottleUnanchor(strategy, tokenAddress,') === 1
+    && count(src, 'this._premiseLegYields(strategy.id, tokenAddress)') === 1
+    && count(src, 'this._premiseConfirmGate(token,') === 1 && count(src, 'this._revertPremiseRound(token,') === 1),
+  base: AB.includes('async _premiseConfirmGate(token, factors, nowMs) {') && AB.includes('this._buySignalThrottle.unanchor(tokenAddress, nowMs) === true')
+    && AB.includes('this._tokenPool.removeLastCompletedPair(token.token, token.chain || \'bsc\', sellTimeMs);'),
+};
+const ok = R.POINT_TYPE_VERSION === D.POINT_TYPE_VERSION_AB && FP.FACTOR_PREBUY_VERSION === 'FP83' && S.SELL_POINT_TYPE_VERSION === 'SPT4'
+  && R.POINT_TYPES.find((t) => t.id === 'market_maker_regular_pit').active === true
+  && R.POINT_TYPES.find((t) => t.id === 'market_maker_rhythm_pit').active === false
+  && R.POINT_TYPES.find((t) => t.id === 'high_hold_retail').active === false
+  && !!reg && reg.active === true && reg.condition === D.CONDITION && JSON.stringify(reg.premise) === JSON.stringify(D.PREMISE)
+  && en.enabled === true && Object.values(wiring).every((v) => v === true);
+console.log('VERSION_CHECK PT=' + R.POINT_TYPE_VERSION + ' FP=' + FP.FACTOR_PREBUY_VERSION + ' SPT=' + S.SELL_POINT_TYPE_VERSION
+  + ' armConditionLen=' + (reg ? reg.condition.length : -1) + ' premise=' + (reg ? JSON.stringify(reg.premise) : 'none')
+  + ' enginePremiseEnabled=' + en.enabled + ' activeDefault=' + R.POINT_TYPES.filter((t) => t.active !== false).length
+  + ' wiring=' + JSON.stringify(wiring));
+process.exit(ok ? 0 : 3);
+NODE_EOF
 note "━━ 闸门④ 等别的回测跑完（同一时间只跑一个回测；最长等 ${WAIT_MAX_S}s）"
 # ★占用判定取两源的并集：① DB 状态 running/initializing（tmp-check-running-backtest.cjs）；② 进程级——主树
 #   /home/ubuntu/richer-js 以外的 `node main.js start-experiment` / `run-engine` 进程。只查 DB 有盲区：别的跑批器的
