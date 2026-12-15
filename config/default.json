@@ -154,6 +154,13 @@
       "txWaitTimeoutMs": 120000,
       "dustCloseValueBnb": 0.0001
     },
+    "externalMarket": {
+      "enabled": true,
+      "drawdownSellPct": 25,
+      "quoteRateTtlMs": 30000,
+      "retryIntervalMs": 15000,
+      "fetchTimeoutMs": 8000
+    },
     "corpusEnrich": {
       "enabled": true,
       "concurrency": 3,
@@ -297,6 +304,13 @@
       "sellCircuitBreakerFailures": 5,
       "sellCircuitBreakerCooldownMs": 1800000,
       "txWaitTimeoutMs": 120000
+    },
+    "externalMarket": {
+      "enabled": true,
+      "drawdownSellPct": 25,
+      "quoteRateTtlMs": 30000,
+      "retryIntervalMs": 15000,
+      "fetchTimeoutMs": 8000
     }
   },
   "gangWs": {

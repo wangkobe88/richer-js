@@ -10,6 +10,23 @@ const BaseTrader = require('../core/BaseTrader');
 const PANCAKE_V2_ROUTER = '0x10ED43C718714eb63d5aA57B78B54704E256024E';
 const PANCAKE_V2_FACTORY = '0xcA143Ce32Fe78f1f7019d7d551a6402fC5350c73';
 const WBNB_ADDRESS = '0xbb4CdB9CBd36B01bD1cBaEBF2De08d9173bc095c';
+const WBNB_LC = WBNB_ADDRESS.toLowerCase();
+const ZERO_ADDRESS_LC = '0x0000000000000000000000000000000000000000';
+
+// 多 quote 候选（移植自 rich-js PancakeSwapV2Trader）：flap 毕业票主池 quote 原样迁移，
+// 分布长尾；options.quoteAddress（毕业事件/quote_set）是权威，枚举仅在缺 quote 时兜底。
+const QUOTE_CANDIDATES = [
+    WBNB_LC,                                        // WBNB（绝大多数池）
+    '0x55d398326f99059ff775485246999027b3197955',  // USDT
+    '0x7130d2a12b9bcbfae4f2634d864a1ee1ce3ead9c',  // BTCB（flap 内盘 quote 常见）
+    '0x7130d2a12f9bd5362f08013cd8c9bbe410505c1c',  // BTCB（Binance-Peg 正身）
+    '0x2170ed0880ac9c78564b509826e207999377226f',  // ETH
+    '0xe9e7cea3dedca5984780bafc599bd69add087d56',  // BUSD
+    '0x0e09fabb73bd3ade0a17ecc321fd13a19e81ce82',  // CAKE
+    '0xbe9d156892e55e7154bcd3cb0fea677f9d3103e1',  // SPCXB（flap 内盘 quote）
+    '0x205812cdbed920aff76c6580abd681a46d11efc7',  // QQQB（flap 内盘 quote 大头）
+    '0x7138b48df7d98d7e3cc221bfe7192d0a178182d8',  // SPYB（flap 内盘 quote）
+];
 
 // PancakeSwap V2 Router ABI (简化版)
 const ROUTER_ABI = [
@@ -36,6 +53,29 @@ const ROUTER_ABI = [
         "name": "swapExactTokensForETH",
         "outputs": [{"internalType": "uint256[]", "name": "amounts", "type": "uint256[]"}],
         "stateMutability": "nonpayable",
+        "type": "function"
+    },
+    {
+        "inputs": [
+            {"internalType": "uint256", "name": "amountIn", "type": "uint256"},
+            {"internalType": "uint256", "name": "amountOutMin", "type": "uint256"},
+            {"internalType": "address[]", "name": "path", "type": "address[]"},
+            {"internalType": "address", "name": "to", "type": "address"},
+            {"internalType": "uint256", "name": "deadline", "type": "uint256"}
+        ],
+        "name": "swapExactTokensForETHSupportingFeeOnTransferTokens",
+        "outputs": [],
+        "stateMutability": "nonpayable",
+        "type": "function"
+    },
+    {
+        "inputs": [
+            {"internalType": "uint256", "name": "amountIn", "type": "uint256"},
+            {"internalType": "address[]", "name": "path", "type": "address[]"}
+        ],
+        "name": "getAmountsOut",
+        "outputs": [{"internalType": "uint256[]", "name": "amounts", "type": "uint256[]"}],
+        "stateMutability": "view",
         "type": "function"
     },
     {
@@ -225,6 +265,8 @@ class PancakeSwapV2Trader extends BaseTrader {
         // 本地缓存
         this.pairCache = new Map();
         this.tokenInfoCache = new Map();
+        this._routeCache = new Map();     // token(小写) → { pair, quote, buyPath, sellPath }（选定完整路由）
+        this._pairAddrCache = new Map();  // "tokenA|tokenB"(小写) → pair 地址（getPair 结果缓存）
 
         this.log('🥞 PancakeSwap V2 交易器初始化完成');
     }
@@ -325,17 +367,99 @@ class PancakeSwapV2Trader extends BaseTrader {
     }
 
     /**
-     * 卖出路由路径（纯函数，供单测锁定路由形状）：quoteToken 为空/WBNB → 单跳
-     * [token, WBNB]；flap 非 BNB 计价盘毕业对 → 二跳 [token, quote, WBNB]
-     * （swapExactTokensForETH 终点解包 WBNB → 原生 BNB，实收余额差口径不变）。
-     * 二跳比单跳储备推导多一次 0.25% 路由费——amountOutMin 按一跳推导（保守高估），
-     * 滑点须 >0.25% 才不误拒（引擎映射 live 滑点 20%，远离阈值）
+     * 卖出路由路径（纯函数，保留供单测/兼容）：quoteToken 为空/WBNB → 单跳
+     * [token, WBNB]；flap 非 BNB 计价盘毕业对 → 二跳 [token, quote, WBNB]。
+     * 实际卖出统一走 _resolveRoute + router.getAmountsOut(route.sellPath) 报价。
      */
     buildSellPath(tokenAddress, quoteToken = null) {
         if (quoteToken && String(quoteToken).toLowerCase() !== WBNB_ADDRESS.toLowerCase()) {
             return [tokenAddress, quoteToken, WBNB_ADDRESS];
         }
         return [tokenAddress, WBNB_ADDRESS];
+    }
+
+    /** V2 Factory getPair 结果缓存（"a|b" 小写键，顺序无关） */
+    async _getPairAddress(tokenA, tokenB) {
+        const a = String(tokenA).toLowerCase();
+        const b = String(tokenB).toLowerCase();
+        const key = a < b ? `${a}|${b}` : `${b}|${a}`;
+        if (this._pairAddrCache.has(key)) return this._pairAddrCache.get(key);
+        const pair = await this.factoryContract.getPair(tokenA, tokenB);
+        this._pairAddrCache.set(key, pair);
+        return pair;
+    }
+
+    /**
+     * 解析代币完整交易路由（移植 rich-js PancakeSwapV2Trader._resolveRoute）：
+     *   1. options.quoteAddress / options.quoteToken（毕业事件 quoteToken 权威事实源）直接采用；
+     *   2. 缺 quote 时枚举 QUOTE_CANDIDATES → router.getAmountsOut 整路径试算选输出最大；
+     *   3. quote≠WBNB 需 (WBNB, quote) 中转池 → 二跳 path（买卖共用缓存，路径互为反转）。
+     * @param {string} tokenAddress
+     * @param {bigint} [amountIn] 试算金额（枚举选优用，缺省 0.01 BNB）
+     * @param {Object} [options] { quoteAddress?: string, quoteToken?: string }
+     */
+    async _resolveRoute(tokenAddress, amountIn, options = {}) {
+        const tokenLc = String(tokenAddress).toLowerCase();
+        const rawPreferred = options.quoteAddress || options.quoteToken || null;
+        const preferred = rawPreferred ? String(rawPreferred).trim().toLowerCase() : null;
+        const preferredLc = preferred && preferred !== ZERO_ADDRESS_LC ? preferred : null;
+
+        const cached = this._routeCache.get(tokenLc);
+        if (cached && (!preferredLc || cached.quote === preferredLc)) return cached;
+
+        const candidates = [];
+        const seen = new Set();
+        for (const q of [preferredLc, ...QUOTE_CANDIDATES]) {
+            if (!q || seen.has(q)) continue;
+            seen.add(q);
+            candidates.push(q);
+        }
+
+        const quotesWithPair = [];
+        for (const q of candidates) {
+            const pair = await this._getPairAddress(tokenLc, q);
+            if (pair !== ethers.ZeroAddress) quotesWithPair.push({ pair, quote: q });
+        }
+        if (quotesWithPair.length === 0) {
+            throw new Error(`未找到代币 ${tokenAddress} 与任何候选 quote（WBNB/USDT/BTCB/CAKE 等）的 V2 交易对`);
+        }
+
+        const routes = [];
+        for (const { pair, quote } of quotesWithPair) {
+            if (quote === WBNB_LC) {
+                routes.push({ pair, quote, buyPath: [WBNB_ADDRESS, tokenLc], sellPath: [tokenLc, WBNB_ADDRESS] });
+                continue;
+            }
+            const legPair = await this._getPairAddress(WBNB_ADDRESS, quote);
+            if (legPair === ethers.ZeroAddress) continue; // 无 WBNB 中转池
+            routes.push({ pair, quote, buyPath: [WBNB_ADDRESS, quote, tokenLc], sellPath: [tokenLc, quote, WBNB_ADDRESS] });
+        }
+        if (routes.length === 0) {
+            throw new Error(`代币 ${tokenAddress} 的候选主池 quote 均无 WBNB 中转池，BNB 无法路由到达`);
+        }
+
+        let chosen;
+        if (preferredLc) chosen = routes.find(r => r.quote === preferredLc);
+        if (!chosen) {
+            const probe = amountIn && amountIn > 0n ? amountIn : ethers.parseEther('0.01');
+            let bestOut = -1n;
+            for (const r of routes) {
+                try {
+                    const amounts = await this.routerContract.getAmountsOut(probe, r.buyPath);
+                    const out = amounts[amounts.length - 1];
+                    if (out > bestOut) {
+                        bestOut = out;
+                        chosen = r;
+                    }
+                } catch (err) {
+                    this.log(`⚠️ 路径试算失败跳过（quote=${r.quote}）: ${err.message}`, 'warning');
+                }
+            }
+            if (!chosen) throw new Error(`代币 ${tokenAddress} 全部候选路径 getAmountsOut 均失败`);
+        }
+
+        this._routeCache.set(tokenLc, chosen);
+        return chosen;
     }
 
     /**
@@ -949,15 +1073,26 @@ class PancakeSwapV2Trader extends BaseTrader {
      * @returns {Promise<Object>} 交易结果
      */
     async sellToken(tokenAddress, tokenAmount, options = {}) {
-        if (!this.wallet) {
-            throw new Error('钱包未设置');
+        try {
+            if (!this.wallet) {
+                throw new Error('钱包未设置');
+            }
+
+            // B5 decimals 断言（fail-closed：≠18 拒绝交易防数量错乱）
+            await this._assertDecimals18(tokenAddress);
+
+            // 禁自动重试（P0-C）：双卖防线，语义见 buyToken；失败统一转 {success:false}
+            // （羊高案：estimateGas revert 若以 throw 冒泡会绕过引擎卖出冷却/熔断，
+            // 导致每 ~6s 无限重试）
+            return await this._sellTokenInternal(tokenAddress, tokenAmount, options);
+        } catch (error) {
+            this.log(`❌ 卖出失败: ${error.message}`, 'error');
+            return {
+                success: false,
+                txHash: null,
+                error: error.message,
+            };
         }
-
-        // B5 decimals 断言（fail-closed：≠18 拒绝交易防数量错乱）
-        await this._assertDecimals18(tokenAddress);
-
-        // 禁自动重试（P0-C）：双卖防线，语义见 buyToken
-        return await this._sellTokenInternal(tokenAddress, tokenAmount, options);
     }
 
     /**
@@ -1062,50 +1197,48 @@ class PancakeSwapV2Trader extends BaseTrader {
             throw new Error('代币授权失败');
         }
 
-        // 5. 发现交易对（quote 盘毕业对 = token/quote，见 buildSellPath）
-        const path = this.buildSellPath(tokenAddress, options.quoteToken || null);
-        const pairAddress = await this.discoverPair(tokenAddress, path[1]);
-        const reserves = await this.getPairReserves(pairAddress);
+        // 5. 路由解析（移植 rich-js：权威 quote / 枚举选优；WBNB 单跳或 quote 二跳）
+        const route = await this._resolveRoute(tokenAddress, amountIn, options);
+        const pairReserves = await this.getPairReserves(route.pair);
 
-        // 6. 确定输入输出储备（配对币种 quote 承担 WBNB 的储备角色）
-        let tokenReserve, wbnbReserve;
-        if (reserves.token0.toLowerCase() === tokenAddress.toLowerCase()) {
-            tokenReserve = reserves.reserve0;
-            wbnbReserve = reserves.reserve1;
+        // 检查流动性（仅诊断日志）
+        let tokenReserve;
+        if (pairReserves.token0.toLowerCase() === tokenAddress.toLowerCase()) {
+            tokenReserve = pairReserves.reserve0;
         } else {
-            tokenReserve = reserves.reserve1;
-            wbnbReserve = reserves.reserve0;
+            tokenReserve = pairReserves.reserve1;
         }
-
-        // 检查流动性
         if (tokenReserve < amountIn) {
             console.warn(`⚠️ 池子流动性可能不足: 储备 ${ethers.formatUnits(tokenReserve, decimals)}, 交易 ${ethers.formatUnits(amountIn, 18)}`);
         }
 
-        // 7. 计算预期输出
-        const expectedOut = this.calculateAmountOut(amountIn, tokenReserve, wbnbReserve);
-        // 计算 slippage，使用纯 BigInt 运算
-        const slippageBps = Math.floor((1 - slippage) * 10000); // 基点
-        const amountOutMin = (expectedOut * BigInt(slippageBps)) / 10000n;
+        // 6. 链上整路径报价（多跳 [token, quote, WBNB] 末端即 WBNB，修复旧版把
+        // token/quote 储备算出的 quote 数量直接当 WBNB amountOutMin 的事故）
+        const path = route.sellPath;
+        const quoteAmounts = await this.routerContract.getAmountsOut(amountIn, path);
+        const expectedOut = quoteAmounts[quoteAmounts.length - 1];
+        // 滑点 + fee-on-transfer 税余量（报价税前口径，SupportingFeeOnTransferTokens 按
+        // 税后余额结算；×0.96 覆盖税币/瞬变，rich-js 同款）
+        const slippageBps = Math.floor((1 - slippage) * 10000);
+        const amountOutMin = (expectedOut * BigInt(slippageBps) * 96n) / 1000000n;
 
         console.log(`📊 预期 BNB 输出: ${ethers.formatEther(expectedOut)}`);
         console.log(`📉 最小 BNB 输出: ${ethers.formatEther(amountOutMin)}`);
 
-        // 8. 构建交易（path 在第 5 步已定：单跳 WBNB / quote 盘二跳）
-        // 确保deadline是Number类型，避免BigInt混合
+        // 7. 确保deadline是Number类型，避免BigInt混合
         const deadlineNumber = typeof deadline === 'bigint' ? Number(deadline) : deadline;
         const deadlineTimestamp = Math.floor(Date.now() / 1000) + deadlineNumber;
 
-        // 9. 进行详细的交易前验证
+        // 8. 进行详细的交易前验证
         console.log('🔍 进行交易前验证...');
         await this._preTransactionValidation(tokenAddress, amountIn, PANCAKE_V2_ROUTER);
 
         // 余额差基准（P0-C）：approve 完成后取——approve 的 gas 不混入卖出实收
         const bnbBefore = await this.provider.getBalance(this.wallet.address);
 
-        // 10. 发送交易
+        // 9. 发送交易（SupportingFeeOnTransferTokens：税币/普通币统一）
         console.log('🔧 开始构建交易数据...');
-        const swapData = this.routerContract.interface.encodeFunctionData("swapExactTokensForETH", [
+        const swapData = this.routerContract.interface.encodeFunctionData("swapExactTokensForETHSupportingFeeOnTransferTokens", [
             amountIn,
             amountOutMin,
             path,

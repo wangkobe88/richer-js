@@ -159,8 +159,9 @@ console.log('[3] _executeSellLive 毕业票路由 PCS + options 分流');
         const r1 = await q1.eng._executeSellLive(signal, null, {}, { amount: 1000 }, 1);
         ok(r1.success === true && q1.calls.traders[0] === 'pcs', '毕业票自动卖路由 PCS（非平台内盘 trader）', q1.calls.traders);
         const o1 = q1.calls.options[0];
-        ok(o1 && o1.slippage === 0.2 && o1.quoteToken === '0x55d398326f99059ff775485246999027b3197955',
-            'PCS options：滑点 20%→0.2 小数 + quoteToken 二跳', o1);
+        ok(o1 && o1.slippage === 0.2 && o1.quoteToken === '0x55d398326f99059ff775485246999027b3197955'
+            && o1.quoteAddress === '0x55d398326f99059ff775485246999027b3197955',
+            'PCS options：滑点 20%→0.2 小数 + quoteToken/quoteAddress 二跳', o1);
         ok(!('minOutRatio' in o1) && !('expectedNativeOut' in o1) && !('slippageTolerance' in o1),
             'PCS 分支不带 L1 陈旧锚键（毕业断流票 30min 熔断循环事故形状反证）', o1);
 
@@ -275,6 +276,35 @@ console.log('[3] _executeSellLive 毕业票路由 PCS + options 分流');
             { token_address: signal.tokenAddress, sell_pct: 1, cards: null, id: 'req-1' }, '豆皮', 0, {});
         ok(r11.success === true && q11.calls.traders[0] === 'pcs',
             '_executeManualSell FA 缺失+回查毕业 → traderOverride=PCS（重启后按钮清仓路径）', q11.calls.traders);
+
+        // 3.6 事故反证（2026-12-15 羊高案）：trader.sellToken 抛异常不能绕过冷却/熔断
+        console.log('[3b] trader 异常 → 失败结果 + 连败/冷却记账（羊高 7101 次重试事故反证）');
+        {
+            const qf = mkEngine({ graduated: true, quoteToken: QUOTE });
+            qf.eng._getHolding = () => ({ amount: 335368 });
+            qf.eng._sellFailStreak = new Map();
+            qf.eng._sellCooldownUntil = new Map();
+            qf.eng._sellFailureCooldownMs = 60000;
+            qf.eng._sellCbFailures = 5;
+            qf.eng._sellCbCooldownMs = 1800000;
+            qf.eng._notifyLiveAlert = async () => {};
+            qf.eng._externalManagedTokens = new Set();
+            MARKER_PCS.sellToken = async () => { throw new Error('PancakeRouter: INSUFFICIENT_OUTPUT_AMOUNT'); };
+            const before = Date.now();
+            const rf = await qf.eng._executeSell(signal, null, {});
+            ok(rf.success === false && /INSUFFICIENT_OUTPUT_AMOUNT/.test(rf.reason || ''),
+                '_executeSellLive 把 trader throw 转失败结果（不冒泡）', rf);
+            ok(qf.eng._sellFailStreak.get(signal.tokenAddress) === 1
+                && (qf.eng._sellCooldownUntil.get(signal.tokenAddress) || 0) > before,
+                '_executeSell 失败分支写入连败+冷却（防 7101 次无冷却重试）',
+                { streak: qf.eng._sellFailStreak.get(signal.tokenAddress), cd: qf.eng._sellCooldownUntil.get(signal.tokenAddress) });
+            // 连续失败达阈值 → 长冷却/熔断
+            for (let i = 0; i < 6; i++) await qf.eng._executeSell(signal, null, {});
+            ok(qf.eng._sellFailStreak.get(signal.tokenAddress) >= 5
+                && (qf.eng._sellCooldownUntil.get(signal.tokenAddress) - before) >= 29 * 60 * 1000,
+                '连续失败达阈值 → 30min 熔断冷却', { streak: qf.eng._sellFailStreak.get(signal.tokenAddress), cd: qf.eng._sellCooldownUntil.get(signal.tokenAddress) - before });
+            MARKER_PCS.sellToken = async (addr, amount, options) => { qf.calls.traders.push('pcs'); qf.calls.options.push(options); return { success: true, txHash: '0xpcs', actualReceived: '1.5', gasUsed: 1n }; };
+        }
 
         console.log(`\n结果: ${pass} 通过, ${fail} 失败`);
         process.exitCode = fail === 0 ? 0 : 1;

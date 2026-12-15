@@ -39,6 +39,7 @@ const { AbstractTradingEngine } = require('../core/AbstractTradingEngine');
 const { TxSeenSignal } = require('../core/TxSeenSignal.js');
 const { createIpfsCacheWriter } = require('../core/IpfsCacheWriter.js');
 const { BURST_COOLDOWN_DEFAULTS, evaluateBurstCooldown } = require('../core/burst-cooldown-exit');
+const { evaluateExternalTrailingExit } = require('../core/external-trailing-exit');
 // T233 stall 断流卖腿（stall 签名判定 + 卖信号 metadata 构造 + 预扫门缺省）——2026-11-28
 // 补存量缺失的 import：8a1fb3d2 起本文件 _initializeDataSources/_executeSell 使用这三个
 // 标识符却从未引入，实时/虚拟引擎一初始化即 ReferenceError（回测引擎有 import 故回测
@@ -136,6 +137,14 @@ class FourMemeWssTradingEngine extends AbstractTradingEngine {
     this._buyFailStreak = new Map();     // 买入连续失败计数 tokenAddress → 连败数（熔断判定输入，只计发单后链上失败）
     this._buyBlockedTokens = new Set();  // 买入熔断拉黑（连败达标 token；内存态重启丢，与 _narrativeBlockedTokens 同款）
     this._pcsTrader = null;              // PCS V2 trader（P0-C 懒加载：毕业票手工卖专用，TM2 毕业后 sellToken 必 revert）
+    // 外盘行情订阅 + 毕业持仓 25% 回撤卖出（2026-12-15 羊高案；仅 live、仅本实验持仓毕业票）
+    this._externalMarketWatcher = null;
+    this._externalMarketEnabled = false;
+    this._externalDrawdownSellPct = 25;
+    this._externalManagedTokens = new Set();  // 已交由外盘策略接管的持仓 token（抑制原内盘卖腿）
+    this._externalTrailingStates = new Map(); // token(lower) → { peakPriceBnb, lastPriceBnb, drawdownPct, ... }
+    this._externalWatchInfo = new Map();      // token(lower) → { quoteToken, dexPool, platform }
+    this._externalAlerted = new Map();        // token(lower) → 最近告警类型（防重复刷屏）
 
     // 引擎级配置（fourmemeWs 段；实验级覆盖在 _initializeDataSources 中重读）
     this._applyWsConfig(baseConfig[this._wsConfigSectionName()] || {});
@@ -803,6 +812,7 @@ class FourMemeWssTradingEngine extends AbstractTradingEngine {
     this._createCollectors();
     this.logger.info(this._experimentId, 'FourMemeWssTradingEngine',
       `✅ 内嵌 WSS collectors 初始化完成 | platforms=[${this._collectors.map(c => c._platformLabel).join(',')}]`);
+    this._initExternalMarketWatcher();
 
     // 5. 策略引擎（buyStrategies/sellStrategies → 扁平数组，与 Virtual 同构）
     const { StrategyEngine } = require('../../strategies/StrategyEngine');
@@ -1615,6 +1625,13 @@ class FourMemeWssTradingEngine extends AbstractTradingEngine {
     for (const c of this._collectors) {
       c.start();
     }
+    if (this._externalMarketWatcher) {
+      this._intervals.externalMarketRetry = setInterval(() => {
+        this._retryExternalMarketWatcher().catch(err => {
+          this.logger.error(this._experimentId, 'ExternalMarket', `外盘接管周期检查异常: ${err.message}`);
+        });
+      }, this._externalMarketRetryMs || 15000);
+    }
 
     // 30s 组合快照（portfolio_snapshots；experiment_time_series_data 时序表 2026-10-15 停写）
     this._intervals.portfolioSnapshot = setInterval(() => {
@@ -1866,6 +1883,19 @@ class FourMemeWssTradingEngine extends AbstractTradingEngine {
     }
     this._collectors = [];
     this._collectorsByPlatform.clear();
+
+    // 外盘行情 watcher 停止（清连接/重连定时器/订阅）
+    if (this._externalMarketWatcher) {
+      try { await this._externalMarketWatcher.stop(); } catch (e) {
+        this.logger.error(this._experimentId, 'ExternalMarket', `外盘 watcher 停止失败: ${e.message}`);
+      }
+      this._externalMarketWatcher = null;
+    }
+    this._externalMarketEnabled = false;
+    this._externalManagedTokens.clear();
+    this._externalTrailingStates.clear();
+    this._externalWatchInfo.clear();
+    this._externalAlerted.clear();
 
     // 市场截面 feed 关闭 + 模块级单例清除（main.js 同进程起下一实验不继承旧截面）
     require('../../services/FourMemeFactorAggregator').setMarketFeedEnabled(false);
@@ -3523,6 +3553,7 @@ class FourMemeWssTradingEngine extends AbstractTradingEngine {
       if (this._sellingTokens.has(tokenAddress) || this._buyingTokens.has(tokenAddress)) continue;
       const token = this._tokenPool.getToken(tokenAddress, 'bsc');
       if (!token || token.status !== 'bought') continue;
+      if (this._isLive && this._externalManagedTokens && this._externalManagedTokens.has(String(tokenAddress).toLowerCase())) continue;
       const view = this._factorAggregator.getBurstCooldownView(tokenAddress, this._burstCooldown);
       if (!view) continue;
       const verdict = evaluateBurstCooldown(view, Date.now(), this._burstCooldown);
@@ -3592,6 +3623,7 @@ class FourMemeWssTradingEngine extends AbstractTradingEngine {
       if (this._sellingTokens.has(tokenAddress) || this._buyingTokens.has(tokenAddress)) continue;
       const token = this._tokenPool.getToken(tokenAddress, 'bsc');
       if (!token || token.status !== 'bought') continue;
+      if (this._isLive && this._externalManagedTokens && this._externalManagedTokens.has(String(tokenAddress).toLowerCase())) continue;
       const st = this._factorAggregator.getTokenState(tokenAddress);
       // 廉价预扫门：足额水位优先（lastSubstantialTickAt——与旧 stallClose 同判据：
       // 尘埃 tick 不算流动性证据，若用全量 lastTickAt 会被 <0.01 尘埃喂饱致驱动
@@ -3668,6 +3700,7 @@ class FourMemeWssTradingEngine extends AbstractTradingEngine {
       const token = this._tokenPool.getToken(tokenAddress, 'bsc');
       if (!token || token.status !== 'bought') continue;
       if (this._sellingTokens.has(tokenAddress) || this._buyingTokens.has(tokenAddress)) continue;
+      if (this._isLive && this._externalManagedTokens && this._externalManagedTokens.has(String(tokenAddress).toLowerCase())) continue;
       const factors = this._factorAggregator.buildFactorMap(tokenAddress, Date.now());
       if (!factors) continue;
       // 毕业兜底（盘古案，virtual）：graduation 事件路径的卖出失败（幂等标记后置到
@@ -3959,6 +3992,9 @@ class FourMemeWssTradingEngine extends AbstractTradingEngine {
     const token = this._tokenPool.getToken(tokenAddress, 'bsc');
     if (!token || token.status !== 'bought') return { success: false, reason: '非持有状态' };
     if (this._sellingTokens.has(tokenAddress)) return { success: false, reason: '卖出执行中' };
+    if (this._isLive && this._externalManagedTokens && this._externalManagedTokens.has(String(tokenAddress).toLowerCase())) {
+      return { success: false, reason: '外盘回撤策略接管中（原自动卖腿抑制）' };
+    }
 
     // 只看卖腿：单仓语义下买入触发对持仓代币是无效噪声，混合评估会让同优先级的
     // 买策略永远压住卖出（triggeredStrategies[0] 按插入序取）——止损/止盈被静默杀死
@@ -4030,6 +4066,9 @@ class FourMemeWssTradingEngine extends AbstractTradingEngine {
   async _reconfirmAndSell(token, factors, fireInfo = null) {
     const tokenAddress = token.token;
     if (this._sellingTokens.has(tokenAddress)) return { success: false, reason: '卖出执行中' };
+    if (this._isLive && this._externalManagedTokens && this._externalManagedTokens.has(String(tokenAddress).toLowerCase())) {
+      return { success: false, reason: '外盘回撤策略接管中（原自动卖腿抑制）' };
+    }
 
     const now = Date.now();
     const strategy = this._strategyEngine.evaluate(factors, tokenAddress, now, token, 'sell');
@@ -4070,6 +4109,14 @@ class FourMemeWssTradingEngine extends AbstractTradingEngine {
         `🔒 停止卖出拦截（手动卖出锁定中） | ${token.symbol || tokenAddress.slice(0, 10)} 自动卖出被阻断` +
         `${strategy?.name ? `（策略=${strategy.name}）` : ''} ${tokenAddress}`);
       return { success: false, reason: '手动卖出锁定中（停止卖出）' };
+    }
+
+    // 外盘接管闸（2026-12-15 羊高案）：live 持仓毕业票交外盘 25% 回撤策略全权接管后，
+    // 原内盘自动卖腿/硬出口（断流止损/止损/前提/账号复检等）全部拒绝；只有
+    // externalTrailingExit 例外（手动卖走 _executeSell 直调，不受此闸限制）。
+    if (this._isLive && this._externalManagedTokens && this._externalManagedTokens.has(String(tokenAddress).toLowerCase())
+        && strategy?.id !== 'externalTrailingExit') {
+      return { success: false, reason: '外盘回撤策略接管中（原自动卖腿抑制）' };
     }
 
     // live 卖出失败冷却：tick 驱动的卖腿若无冷却，链上失败会每 tick 重试烧 gas
@@ -4143,6 +4190,8 @@ class FourMemeWssTradingEngine extends AbstractTradingEngine {
             : {}),
           // T263 去抖留痕：策略卖腿必有（旁路/确认窗实际冻结时长与证据数）；硬出口不传=不留
           ...(debounce ? { sellDebounce: debounce } : {}),
+          // 引擎级硬出口附加 metadata（如 externalMarket 回撤触发留痕；不改签名以保持源码锁）
+          ...(strategy && strategy.emitMetadata ? strategy.emitMetadata : {}),
         },
         timestamp: new Date(),
       };
@@ -4348,6 +4397,10 @@ class FourMemeWssTradingEngine extends AbstractTradingEngine {
           this._tokenPool.markAsSold(signal.tokenAddress, signal.chain);
           await this.dataService.updateTokenStatus(this._experimentId, signal.tokenAddress, 'sold');
           this._factorAggregator.clearBuyState(signal.tokenAddress, 'default');
+          // 清仓成功：退订外盘行情并解除接管态（手动卖清仓同样走这里）
+          if (this._externalManagedTokens && this._externalManagedTokens.has(String(signal.tokenAddress).toLowerCase())) {
+            this._disarmExternalMarketWatch(signal.tokenAddress);
+          }
         } else {
           this._roundLedger.set(signal.tokenAddress, ledger);
           this.logger.info(this._experimentId, '_executeSell',
@@ -4673,6 +4726,8 @@ class FourMemeWssTradingEngine extends AbstractTradingEngine {
     const options = pcsRoute
       ? {
           slippage: Math.min(Math.max(this._liveSlippagePct / 100, 0.001), 0.5),
+          // 移植 rich-js 后 route 解析读 quoteAddress（保留 quoteToken 兼容旧测试/调用面）
+          quoteAddress: gradInfo.quoteToken || null,
           quoteToken: gradInfo.quoteToken || null,
         }
       : {
@@ -4685,7 +4740,15 @@ class FourMemeWssTradingEngine extends AbstractTradingEngine {
     this.logger.info(this._experimentId, '_executeSellLive',
       `📡 live 卖出 | ${signal.symbol} ${qtySold}（滑点 ${this._liveSlippagePct}%${pcsRoute ? '，PCS 外盘' : ''}）`);
 
-    const sellResult = await (trader || this._liveTraderFor(signal.tokenAddress)).sellToken(signal.tokenAddress, amountOutWei, options);
+    let sellResult;
+    try {
+      sellResult = await (trader || this._liveTraderFor(signal.tokenAddress)).sellToken(signal.tokenAddress, amountOutWei, options);
+    } catch (err) {
+      // trader 抛异常也必须转失败结果（不能冒泡到 _executeSell 外层 catch 绕过卖出冷却/熔断）
+      this.logger.error(this._experimentId, '_executeSellLive',
+        `trader.sellToken 抛异常 | ${signal.symbol} ${err.message}`);
+      return { success: false, reason: err.message || 'live 卖出异常' };
+    }
     if (!sellResult.success) {
       return { success: false, reason: sellResult.error || 'live 卖出交易失败' };
     }
@@ -5194,6 +5257,303 @@ class FourMemeWssTradingEngine extends AbstractTradingEngine {
     }
   }
 
+  // ==================== 外盘行情订阅 + 毕业持仓回撤退出（2026-12-15 羊高案） ====================
+
+  /** 初始化本实验级 ANKR 外盘 watcher（仅 live、非 gang、externalMarket.enabled !== false）。
+   * 配置读 _mergedWsConfig().externalMarket（fourmemeWs/flapWs 各自段浅合并）。
+   * 只有本实验当前持仓的毕业票才会进入 watcher.watch 名单（见 _armExternalMarketWatch）。 */
+  _initExternalMarketWatcher() {
+    if (!this._isLive) return;
+    const platforms = this._wsPlatforms();
+    if (!platforms.some(p => p === 'fourmeme' || p === 'flap')) return; // gang 不适用
+    const cfg = this._mergedWsConfig().externalMarket || {};
+    if (cfg.enabled === false) return;
+    const dd = cfg.drawdownSellPct == null ? 25 : Number(cfg.drawdownSellPct);
+    if (!Number.isFinite(dd) || dd <= 0 || dd >= 100) {
+      throw new Error(`externalMarket.drawdownSellPct 非法: ${cfg.drawdownSellPct}`);
+    }
+    this._externalDrawdownSellPct = dd;
+    try {
+      const { ExternalMarketWatcher } = require('../../collectors/external-market-watcher');
+      this._externalMarketWatcher = new ExternalMarketWatcher({
+        config: cfg,
+        logger: this.logger,
+        experimentId: this._experimentId,
+        onPrice: (evt) => this._onExternalMarketPrice(evt).catch(err => {
+          this.logger.error(this._experimentId, 'ExternalMarket', `价格回调处理异常: ${err.message}`);
+        }),
+      });
+      this._externalMarketWatcher.start();
+      this._externalMarketEnabled = true;
+      this._externalMarketRetryMs = Number.isFinite(cfg.retryIntervalMs) && cfg.retryIntervalMs >= 1000
+        ? cfg.retryIntervalMs : 15000;
+      this.logger.info(this._experimentId, 'FourMemeWssTradingEngine',
+        `🌐 外盘订阅=on 回撤线=${dd}% 仅持仓毕业票（PCS V2 执行；WSS 断线自动重连/重锚）`);
+    } catch (err) {
+      this._externalMarketWatcher = null;
+      this._externalMarketEnabled = false;
+      this.logger.error(this._experimentId, 'ExternalMarket',
+        `外盘 watcher 初始化失败（不自动降级卖腿，保持 ERROR 可见）: ${err.message}`);
+      this._notifyLiveAlert('⚠️ 外盘行情 watcher 初始化失败',
+        `${err.message}；毕业持仓将由原内盘卖腿接管之外的告警人工处置（需排查 ANKR_WS_URL/配置）`).catch(() => {});
+    }
+  }
+
+  /** 把一个持仓毕业票挂到外盘 watcher（幂等；只在 token 仍在持仓时调用）。
+   * 挂上即进入 _externalManagedTokens → 原内盘卖腿对该 token 全部抑制。 */
+  async _armExternalMarketWatch(tokenAddress, { quoteToken = null, dexPool = null, platform = null } = {}) {
+    if (!this._externalMarketWatcher) return false;
+    const t = String(tokenAddress).toLowerCase();
+    this._externalManagedTokens.add(t);
+    this._externalWatchInfo.set(t, { quoteToken, dexPool, platform });
+    if (!this._externalTrailingStates.has(t)) {
+      this._externalTrailingStates.set(t, { peakPriceBnb: null, lastPriceBnb: null, drawdownPct: null });
+    }
+    if (this._externalMarketWatcher.isWatching(t)) return true;
+    if (this._externalWatchPending && this._externalWatchPending.has(t)) {
+      return this._externalWatchPending.get(t);
+    }
+    if (!this._externalWatchPending) this._externalWatchPending = new Map();
+    const p = (async () => {
+      try {
+        const w = await this._externalMarketWatcher.watch({ token: t, quoteToken, dexPool, platform });
+        const st = this._externalTrailingStates.get(t) || {};
+        st.pair = w.pair;
+        st.quoteToken = w.quote;
+        st.platform = w.platform || platform;
+        this._externalTrailingStates.set(t, st);
+        this._externalAlerted.delete(t);
+        const token = this._tokenPool?.getToken(t, 'bsc');
+        this.logger.info(this._experimentId, 'ExternalMarket',
+          `🎓 外盘行情已接管 | ${token?.symbol || t.slice(0, 10)} pair=${w.pair} quote=${w.quote === this._externalMarketWatcher.chain.wbnb ? 'WBNB' : w.quote}`);
+        return true;
+      } catch (err) {
+        const kind = err.code || 'WATCH_FAILED';
+        const token = this._tokenPool?.getToken(t, 'bsc');
+        this.logger.error(this._experimentId, 'ExternalMarket',
+          `外盘订阅失败 | ${token?.symbol || t.slice(0, 10)} ${t}: ${err.message}`);
+        if (this._externalAlerted.get(t) !== kind) {
+          this._externalAlerted.set(t, kind);
+          this._notifyLiveAlert('⚠️ 外盘订阅失败（人工处置）',
+            `${token?.symbol || t} 已毕业出外盘，但外盘行情订阅失败: ${err.message}。` +
+            `已停止该票原内盘卖腿（不再按陈旧内盘价盲卖），请人工核查/处置: ${t}`).catch(() => {});
+        }
+        return false;
+      } finally {
+        this._externalWatchPending.delete(t);
+      }
+    })();
+    this._externalWatchPending.set(t, p);
+    return p;
+  }
+
+  /** 退订 + 清理外盘接管状态（清仓/不再持仓时） */
+  _disarmExternalMarketWatch(tokenAddress) {
+    const t = String(tokenAddress).toLowerCase();
+    const wasManaged = this._externalManagedTokens.delete(t);
+    this._externalTrailingStates.delete(t);
+    this._externalWatchInfo.delete(t);
+    this._externalAlerted.delete(t);
+    if (this._externalMarketWatcher) {
+      try { this._externalMarketWatcher.unwatch(t); } catch { /* best effort */ }
+    }
+    if (wasManaged) {
+      this.logger.info(this._experimentId, 'ExternalMarket', `外盘接管结束/退订 | ${t}`);
+    }
+  }
+
+  /** 启动恢复：持仓里已毕业的 live token 全部挂外盘 watcher（重启后 graduation 事件不再到达） */
+  async _registerGraduatedHoldingsForExternalMarket() {
+    if (!this._externalMarketWatcher) return;
+    let n = 0;
+    for (const holding of this._getAllHoldings()) {
+      const t = String(holding.tokenAddress || '').toLowerCase();
+      if (!t || !(Number(holding.amount) > 0)) continue;
+      let gi;
+      try {
+        gi = await this._liveGraduatedInfo(t);
+      } catch (err) {
+        this.logger.warn(this._experimentId, 'ExternalMarket', `恢复持仓毕业判定失败 ${t}: ${err.message}`);
+        continue;
+      }
+      if (!gi.graduated) continue;
+      const token = this._tokenPool.getToken(t, 'bsc');
+      n++;
+      await this._armExternalMarketWatch(t, { quoteToken: gi.quoteToken, platform: token?.platform || null });
+    }
+    if (n > 0) {
+      this.logger.info(this._experimentId, 'ExternalMarket',
+        `重启恢复：${n} 个持仓毕业票已交由外盘行情接管`);
+    }
+  }
+
+  /** 周期重试：未成功订阅的持仓毕业票重新发现/订阅；条件仍满足的已触发仓位复用冷却后重试 */
+  async _retryExternalMarketWatcher() {
+    if (!this._externalMarketWatcher) return;
+    for (const t of [...this._externalManagedTokens]) {
+      const holding = this._getHolding(t);
+      if (!holding || !(Number(holding.amount) > 0)) {
+        this._disarmExternalMarketWatch(t);
+        continue;
+      }
+      if (!this._externalMarketWatcher.isWatching(t)) {
+        const info = this._externalWatchInfo.get(t) || {};
+        await this._armExternalMarketWatch(t, info);
+      }
+      const st = this._externalTrailingStates.get(t);
+      if (!st || st.peakPriceBnb == null || st.lastPriceBnb == null) continue;
+      // 不依赖新 tick：若上次因 RPC/执行失败未卖成，冷却结束后在周期检查里重试
+      try {
+        const r = evaluateExternalTrailingExit(st, st.lastPriceBnb, {
+          drawdownPct: this._externalDrawdownSellPct,
+          nowMs: Date.now(),
+        });
+        if (r.shouldSell) {
+          const watch = this._externalMarketWatcher.getWatch(t);
+          await this._triggerExternalTrailingExitSell(t, {
+            tokenAddress: t,
+            pair: st.pair || watch?.pair || null,
+            quoteToken: st.quoteToken || watch?.quote || null,
+            platform: st.platform || watch?.platform || null,
+            priceBnb: new Decimal(st.lastPriceBnb),
+            kind: 'retry',
+            txHash: null,
+            blockNumber: null,
+            logIndex: null,
+          }, r.state);
+        }
+      } catch (err) {
+        this.logger.warn(this._experimentId, 'ExternalMarket', `回撤重试评估失败 ${t}: ${err.message}`);
+      }
+    }
+  }
+
+  /** watcher 价格回调：更新峰值/回撤，≥ 阈值触发外盘全清 */
+  async _onExternalMarketPrice(evt) {
+    if (!this._externalMarketEnabled || !this._isLive) return;
+    const t = String(evt.tokenAddress || '').toLowerCase();
+    if (!this._externalManagedTokens.has(t)) {
+      this.logger.debug(this._experimentId, 'ExternalMarket', `忽略非接管代币价格回调 ${t}`);
+      return;
+    }
+    const holding = this._getHolding(t);
+    const token = this._tokenPool.getToken(t, 'bsc');
+    if (!holding || !(Number(holding.amount) > 0) || !token || token.status !== 'bought') {
+      this._disarmExternalMarketWatch(t);
+      return;
+    }
+    const prev = this._externalTrailingStates.get(t) || {};
+    let r;
+    try {
+      r = evaluateExternalTrailingExit(prev, evt.priceBnb, {
+        drawdownPct: this._externalDrawdownSellPct,
+        nowMs: evt.eventTsMs || Date.now(),
+      });
+    } catch (err) {
+      this.logger.warn(this._experimentId, 'ExternalMarket', `外盘价格评估失败 ${t}: ${err.message}`);
+      return;
+    }
+    const st = {
+      ...r.state,
+      pair: evt.pair || prev.pair || null,
+      quoteToken: evt.quoteToken || prev.quoteToken || null,
+      platform: evt.platform || prev.platform || null,
+      lastEvent: {
+        kind: evt.kind || null,
+        txHash: evt.txHash || null,
+        blockNumber: evt.blockNumber ?? null,
+        logIndex: evt.logIndex ?? null,
+      },
+    };
+    this._externalTrailingStates.set(t, st);
+    if (r.isNewPeak) {
+      this.logger.debug(this._experimentId, 'ExternalMarket',
+        `外盘${prev.peakPriceBnb == null ? '首笔' : '新高'} | ${token.symbol || t.slice(0, 10)} priceBnb=${st.peakPriceBnb}`);
+      return;
+    }
+    if (r.shouldSell) {
+      await this._triggerExternalTrailingExitSell(t, evt, st);
+    }
+  }
+
+  /** 外盘回撤阈值触发：硬出口全清剩余仓位（经 _emitSellSignal → PCS V2 修复后的 trader） */
+  async _triggerExternalTrailingExitSell(tokenAddress, evt, state) {
+    if (!this._externalMarketEnabled || !this._isLive || !this._externalMarketWatcher) return false;
+    const t = String(tokenAddress).toLowerCase();
+    if (this._sellingTokens.has(t) || this._buyingTokens.has(t)) return false;
+    const cd = this._sellCooldownUntil.get(t);
+    if (cd && Date.now() < cd) return false;
+    const holding = this._getHolding(t);
+    const token = this._tokenPool.getToken(t, 'bsc');
+    if (!holding || !(Number(holding.amount) > 0) || !token || token.status !== 'bought') {
+      this._disarmExternalMarketWatch(t);
+      return false;
+    }
+    const now = Date.now();
+    const bnbUsd = this._getBnbUsd() || 0;
+    const priceBnbStr = state.lastPriceBnb || String(evt?.priceBnb ?? '');
+    const priceBnb = Number(priceBnbStr);
+    const currentUsd = bnbUsd > 0 && priceBnb > 0 ? priceBnb * bnbUsd : 0;
+    if (!(currentUsd > 0)) {
+      this.logger.warn(this._experimentId, 'ExternalMarket', `外盘触发价无 USD 锚，跳过（等待下一笔）| ${token.symbol || t.slice(0, 10)}`);
+      return false;
+    }
+    let faFactors = {};
+    try {
+      faFactors = this._factorAggregator.buildFactorMap(t, now) || {};
+    } catch { /* FA 冻结/清理时仍可由外部价构造最小因子表 */ }
+    const buyPrice = token.buyPrice || holding.averagePurchasePrice || null;
+    const factors = {
+      ...faFactors,
+      currentPrice: currentUsd,
+      profitPercent: buyPrice > 0 ? ((currentUsd - buyPrice) / buyPrice) * 100 : null,
+      holdDuration: token.buyTime ? (now - token.buyTime) / 1000 : null,
+    };
+    const strategy = {
+      id: 'externalTrailingExit',
+      name: `外盘回撤止盈全清（峰值下跌${this._externalDrawdownSellPct}%）`,
+      action: 'sell',
+      cards: 'all',
+      sellPercentage: 1,
+      bypassDebounce: true,
+      priority: 0,
+      lockTokenAfterSell: false,
+      maxExecutions: null,
+      cumulativeLossLockPct: null,
+      emitMetadata: null,
+    };
+    const meta = {
+      externalMarket: {
+        pair: state.pair || evt?.pair || null,
+        quoteToken: state.quoteToken || evt?.quoteToken || null,
+        platform: state.platform || evt?.platform || null,
+        peakPriceBnb: String(state.peakPriceBnb),
+        triggerPriceBnb: String(priceBnbStr),
+        drawdownPct: state.drawdownPct,
+        thresholdPct: this._externalDrawdownSellPct,
+        source: 'ankr_wss',
+        eventKind: evt?.kind || 'retry',
+        txHash: evt?.txHash || null,
+        blockNumber: evt?.blockNumber ?? null,
+        logIndex: evt?.logIndex ?? null,
+      },
+    };
+    strategy.emitMetadata = meta;
+    this.logger.info(this._experimentId, 'ExternalMarket',
+      `📉 外盘回撤触发卖出 | ${token.symbol || t.slice(0, 10)} peak=${state.peakPriceBnb} price=${priceBnbStr} ` +
+      `drawdown=${Number(state.drawdownPct).toFixed(2)}% (阈值 ${this._externalDrawdownSellPct}%) pair=${state.pair || evt?.pair}`);
+    const result = await this._emitSellSignal(token, strategy, factors, null, null, null);
+    if (result && result.success) {
+      this._disarmExternalMarketWatch(t);
+      this.logger.info(this._experimentId, 'ExternalMarket',
+        `✅ 外盘回撤卖出成交/清仓 | ${token.symbol || t.slice(0, 10)}`);
+      return true;
+    }
+    this.logger.warn(this._experimentId, 'ExternalMarket',
+      `外盘回撤卖单未成功（保留接管态，按冷却重试）| ${token.symbol || t.slice(0, 10)} ${result?.reason || ''}`);
+    return false;
+  }
+
   /** PCS V2 trader 懒加载（毕业票外盘卖——手工+自动路由共用）：与主 trader 同钱包同
    * 发单 RPC——私钥从既有 wallet 对象取，不新增明文存储点。setWallet 各自跑通校验
    * 路径后 shareSignerFrom 共享 wallet+NonceManager（nonce 红线：同地址进程内单一
@@ -5283,6 +5643,9 @@ class FourMemeWssTradingEngine extends AbstractTradingEngine {
       loopCount: this._loopCount,
       timestamp: signalTime instanceof Date ? signalTime.toISOString() : signalTime,
       factors: signal.factors || null,
+      // 外盘回撤退出留痕透传到 trade 行（仅该硬出口有该段，其他信号零变化）
+      ...(signal.metadata && signal.metadata.externalMarket
+        ? { externalMarket: signal.metadata.externalMarket } : {}),
     };
 
     try {
@@ -5478,6 +5841,17 @@ class FourMemeWssTradingEngine extends AbstractTradingEngine {
             `${token.symbol} 已毕业（内盘曲线终结，funds=${info.fundsBnb} BNB）。` +
             `live 持仓 ${qty} 个代币已无法通过内盘卖出（TM2 毕业 revert，引擎不再收到该 token 的 tick）。` +
             `请尽快到 PancakeSwap 手动处置: ${info.token}`);
+        }
+        // 2026-12-15 羊高案：live 持仓毕业票进入外盘订阅 + 25% 回撤策略接管
+        // （仅当持仓 >0 且 externalMarket watcher 可用；挂上即抑制原内盘卖腿）
+        if (this._externalMarketWatcher && qty > 0) {
+          const armPlatform = token.platform || (info.quote !== undefined ? 'fourmeme' : null);
+          this._armExternalMarketWatch(info.token, {
+            quoteToken: info.quoteToken || info.quote || null,
+            dexPool: info.dexPool || null,
+            platform: armPlatform,
+          }).catch(err => this.logger.error(this._experimentId, 'ExternalMarket',
+            `毕业挂外盘订阅异常 ${info.token}: ${err.message}`));
         }
       } else {
         this._emitGraduationSell(token, info).catch(error =>
@@ -5810,6 +6184,9 @@ class FourMemeWssTradingEngine extends AbstractTradingEngine {
     const cashStr = portfolio?.cashBalance?.toFixed?.(2) ?? String(portfolio?.cashBalance ?? 0);
     this.logger.info(this._experimentId, 'FourMemeWssTradingEngine',
       `📦 live 持仓恢复完成: ${positions.length} 个代币, cash=${cashStr} USD 名义（BNB/USD≈${this._getBnbUsd()}）`);
+
+    // 重启恢复：已毕业的持仓票挂外盘 watcher（graduation 事件重启后不再到达）
+    if (this._externalMarketWatcher) await this._registerGraduatedHoldingsForExternalMarket();
   }
 
   /**
