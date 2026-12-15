@@ -10,6 +10,10 @@
  *   - GET /api/ticks?tokenAddress=X       全历史 ticks（UNIQUE(tx_hash, log_index) 全网去重，
  *                                         price_outlier=false、price_usd 非空口径）
  */
+// T320 famous 行为分组口径（/static/js/famous_behavior.js，UMD：名单 behavior 段 → 钱包的分组中文名）——价格图
+// famous 标记浮框的「分组: …」行（与 signals 页同款）。未加载=null：不出这一行
+const FAMOUS_BEHAVIOR_INFO = typeof FamousBehavior !== 'undefined' ? FamousBehavior : null;
+
 class TokenTicksPage {
   constructor() {
     this.tokenAddress = new URLSearchParams(window.location.search).get('token') || '';
@@ -24,6 +28,7 @@ class TokenTicksPage {
     this._famousWallets = null;
     this._famousProfiles = null; // addr → GMGN 身份档案（twitter_username 等，可缺席）
     this._famousRosterPromise = null;
+    this._famousBehavior = null; // T320 分组查询表（FamousBehavior.normalize 产物）；null=名单无 behavior 段 / 口径模块未加载 → 浮框不出分组行
 
     // 🧠 聪明钱钱包名单（/api/rosters/smart-money-wallets，smartmoney-accum.json 同源）：
     // 价格图聪明钱操作标记（与 signals 页同款）；null=未加载/失败（零标记 fail-open）。
@@ -164,6 +169,8 @@ class TokenTicksPage {
           const wallets = (json?.success && Array.isArray(json.data?.wallets)) ? json.data.wallets : [];
           this._famousWallets = new Set(wallets.map(w => String(w).toLowerCase()));
           this._famousProfiles = json?.data?.profiles || null;
+          // T320 行为分组：名单 behavior / behaviorTaxonomy 两段 → 查询表（口径模块未加载、或名单没有这一段 = null）
+          this._famousBehavior = FAMOUS_BEHAVIOR_INFO ? FAMOUS_BEHAVIOR_INFO.normalize(json?.data?.behavior, json?.data?.behaviorTaxonomy) : null;
           console.log(`⭐ famous 名单加载: ${this._famousWallets.size} 址 (v${json?.data?.version ?? '?'})`);
           return this._famousWallets;
         })
@@ -230,6 +237,14 @@ class TokenTicksPage {
     return null;
   }
 
+  /**
+   * ⭐ famous 钱包的行为分组中文名（T320：名单 behavior 段——极短收割 / 中短波段 / 长持 / 快进不清仓 /
+   * 样本不足）；没分组 / 查询表未加载 / 口径模块未加载 → null（浮框不出分组行）
+   */
+  _famousGroup(wallet) {
+    return FAMOUS_BEHAVIOR_INFO ? FAMOUS_BEHAVIOR_INFO.groupLabel(this._famousBehavior, wallet) : null;
+  }
+
   /** 🧠 聪明钱钱包显示名：@twitter 优先 → name → null（null=tooltip 回落地址缩写） */
   _smartLabel(wallet) {
     const p = this._smartProfiles && this._smartProfiles[wallet];
@@ -268,10 +283,11 @@ class TokenTicksPage {
     return { buyPoints, sellPoints };
   }
 
-  /** ⭐ famous 操作点位（金=买/紫=卖）：{x,y,r,_famous:{wallet,bnb,tradeType,label}} */
+  /** ⭐ famous 操作点位（金=买/紫=卖）：{x,y,r,_famous:{wallet,bnb,tradeType,label,group}}
+   *  （group=该钱包的行为分组中文名〔T320〕；null=没分组 / 查询表未加载） */
   _buildFamousPoints(tickData) {
     return this._buildRosterMarkPoints(
-      tickData, this._famousWallets, '_famous', (w) => ({ label: this._famousLabel(w) }));
+      tickData, this._famousWallets, '_famous', (w) => ({ label: this._famousLabel(w), group: this._famousGroup(w) }));
   }
 
   /** 🧠 聪明钱操作点位（青=买/粉=卖）：famous 名单优先——交集钱包归 famous 防双计 */
@@ -744,6 +760,7 @@ class TokenTicksPage {
                   `市值: ${(item.raw.y * 1e9).toFixed(2)} BNB`,
                 ];
                 if (f.label) lines.push(f.label);
+                if (f.group) lines.push(`分组: ${f.group}`);
                 lines.push(`钱包: ${f.wallet.slice(0, 8)}…${f.wallet.slice(-6)}`);
                 return lines;
               }
@@ -1006,6 +1023,7 @@ class TokenTicksPage {
                   `市值: ${(it.raw.y * 1e9).toFixed(2)} BNB`,
                 ];
                 if (f.label) lines.push(f.label);
+                if (f.group) lines.push(`分组: ${f.group}`);
                 lines.push(`钱包: ${f.wallet.slice(0, 8)}…${f.wallet.slice(-6)}`);
                 return lines;
               }

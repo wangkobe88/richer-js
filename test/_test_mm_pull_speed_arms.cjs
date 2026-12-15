@@ -319,7 +319,7 @@ check('D4 信号页类别镜像对锁 + 模板版本号 + 接线源码锁（读 
   assert.ok(/mm_pulse_leg:\s*'entry'/.test(js));
   const html = fs.readFileSync(path.join(__dirname, '..', 'src', 'web', 'templates', 'experiment_signals.html'), 'utf8');
   // T316（e27abdda）把模板 ?v= 457 → 458 时漏同步本锁（存量失败）；镜像 JS 自 FP77 起未再变 → 期望值跟到 458
-  assert.ok(/experiment_signals\.js\?v=458/.test(html), '镜像变了模板版本号必须跟着涨');
+  assert.ok(/experiment_signals\.js\?v=459/.test(html), '镜像变了模板版本号必须跟着涨');
   const src = fs.readFileSync(path.join(__dirname, '..', 'src', 'market-analysis', 'factor-pre-buy-check.js'), 'utf8');
   assert.ok(src.includes('...mmBigBuyerDumpingCode, ...priorBuyersGoneCode, ...mmPurePairShareCode, ...mmFastBlockPullCode, ...mmPulseLegCode, ...mmBurstThenDryCode, ...mmHolderStallCode];'), 'onlyHits 接线');
   assert.ok(src.includes('mmBigBuyerDumping, priorBuyersGone, mmPurePairShare, mmFastBlockPull, mmPulseLeg, mmBurstThenDry, mmHolderStall, holderTrendLoss'), 'buildFactorGates 接线');

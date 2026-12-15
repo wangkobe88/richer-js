@@ -141,7 +141,7 @@ const check = (name, actual, expected) => {
     console.log(`实验 ${EXP} | 页面实例=${RES.hasInst} | 脚本=${RES.scriptSrc}`);
 
     console.log('P0 页面脚本版本');
-    check('P0 experiment_signals.js?v=458', /experiment_signals\.js\?v=458$/.test(RES.scriptSrc || ''), true);
+    check('P0 experiment_signals.js?v=459', /experiment_signals\.js\?v=459$/.test(RES.scriptSrc || ''), true);
 
     console.log('P1 ok 卡片');
     const r1 = RES.results.ok;

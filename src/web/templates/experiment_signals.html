@@ -457,9 +457,13 @@
     </div>
 
     <script src="/static/js/simple-init.js?v=4.22"></script>
+    <!-- T320 famous 行为分组口径（UMD：浏览器挂 window.FamousBehavior，Node 下可单测）——钱包 → 行为分组中文名；
+         价格图 famous 标记浮框的「分组: …」行。须先于 experiment_signals.js 加载；排在 sell_debounce.js 之前
+         （H18 锁「sell_debounce.js 紧跟页面脚本」）。改一次 bump 一次 ?v= -->
+    <script src="/static/js/famous_behavior.js?v=1"></script>
     <!-- T263 卖腿去抖口径（UMD：浏览器挂 window.SellDebounce，Node 下可单测）——腿 → 描述 / 留痕 → 文案；
          规则是服务端 normalizeSellLegDebounce 的镜像（单测对锁）。改一次 bump 一次 ?v= -->
     <script src="/static/js/sell_debounce.js?v=2"></script>
-    <script src="/static/js/experiment_signals.js?v=458"></script>
+    <script src="/static/js/experiment_signals.js?v=459"></script>
 </body>
 </html>
