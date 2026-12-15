@@ -890,6 +890,9 @@ function scenarioFactorKeys(FA, baselineKeys) {
         // T317 续四 捆绑块扫筹 → 小单托价两键（全史单块买入钱包数最大值 / 钱包数最多的买入块之后各块买入额中位数；
         // high_hold_retail 判据载体）——详见 _test_high_hold_retail.cjs I 段
         'maxBlockBuyWallets', 'postSweepMedBlockBuyBnb',
+        // T321 回调低点四键（回调低点较可靠价全时峰的回撤 % / 现价较回调低点反弹 % / 距全时峰秒数 / 创建→全时峰用时秒数；
+        // 热门票前期大幅回调低点 hot_pullback_low 判据载体）——详见 _test_hot_pullback_low.cjs
+        'athPullbackDepthPct', 'bounceFromPullbackLowPct', 'secSinceAthPeak', 'riseToAthSec',
         // T320 famous 行为分组命中四键 × 四组（极短收割 scalper / 中短波段 swing / 长持 holder / 快进不清仓 partial；
         // 分组 = 名单 behavior 段；BuyN / BuyBnb / HoldSharePct / SinceBuySec）——详见 _test_famous_behavior_factors.cjs
         'famousScalperBuyN', 'famousScalperBuyBnb', 'famousScalperHoldSharePct', 'famousScalperSinceBuySec',

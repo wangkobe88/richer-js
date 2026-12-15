@@ -2245,6 +2245,12 @@ class FourMemeFactorAggregator extends EventEmitter {
             if (priceBnb > state._relHighestPriceBnb) {
                 state._relHighestPriceBnb = priceBnb;
                 state._relHighestAt = ts;
+                // T321 回调低点重置：创新高即把「高点以来的最低可靠价」重置为新高（上一轮回调作废）
+                state._relLowSinceAthBnb = priceBnb;
+            } else if (!(state._relLowSinceAthBnb > 0) || priceBnb < state._relLowSinceAthBnb) {
+                // T321 回调低点：可靠价链全时峰之后的最低可靠价（写点=价格段，两阶段喂食下每 tick 恰计一次；
+                //   chainLate / outlier / 尘 tick 已被 priceReliable 滤除不进链——与仿真器口径一致）
+                state._relLowSinceAthBnb = priceBnb;
             }
             // fire→成交窗冲高（可靠价轨 → peakProfitPct 回填原料；0 哨兵起算只吃窗内可靠价）
             if (_pend && priceBnb > _pend.peakRelBnb) {
@@ -4068,6 +4074,7 @@ class FourMemeFactorAggregator extends EventEmitter {
             _inflowEventAt: null,       // T184 首个达标事件时刻 ms（write-once 锁存幂等；null=未达标/名单未加载）
             _relHighestPriceBnb: 0,     // 可靠价全时峰（与 highestPriceBnb 双轨）
             _relHighestAt: 0,
+            _relLowSinceAthBnb: 0,      // T321 可靠价全时峰之后的最低可靠价（回调低点；创新高即重置；0=未见可靠价）
 
             _curBlock: null,            // 单块跌幅链：当前块
             _curBlockClose: null,
@@ -7132,6 +7139,19 @@ class FourMemeFactorAggregator extends EventEmitter {
         const _sweep = _sweepBlockStats(state._blockBuyWalletsAll, state._blockBuyBnbAll);
         const _maxBlkBuyWallets = _sweep.maxWallets;
         const _postSweepMedBuy = _sweep.medPostBuyBnb;
+        // T321 回调低点四键（「热门票前期大幅回调低点」hot_pullback_low 判据载体；先算成标量再写普通键）：
+        // 原料=可靠价链全时峰 _relHighestPriceBnb / 其时刻 _relHighestAt / 峰后最低 _relLowSinceAthBnb /
+        // 现价 _relPriceBnb / 创建时刻 createdAtMs（与 tokenAgeSec 同锚 → riseToAthSec + secSinceAthPeak = tokenAgeSec）。
+        // null=未见可靠价 / 缺创建锚（fail-closed 裸比较恒 false）。全部以传入 now 为准（禁 Date.now）。
+        const _athOk = state._relHighestPriceBnb > 0 && state._relLowSinceAthBnb > 0;
+        const _athPullbackDepthPct = _athOk
+            ? parseFloat((100 * (1 - state._relLowSinceAthBnb / state._relHighestPriceBnb)).toFixed(2)) : null;
+        const _bounceFromPullbackLowPct = (_athOk && state._relPriceBnb > 0)
+            ? parseFloat((100 * (state._relPriceBnb / state._relLowSinceAthBnb - 1)).toFixed(2)) : null;
+        const _secSinceAthPeak = (state._relHighestAt > 0 && now > 0)
+            ? Number(((now - state._relHighestAt) / 1000).toFixed(1)) : null;
+        const _riseToAthSec = (state._relHighestAt > 0 && state.createdAtMs > 0)
+            ? Number(((state._relHighestAt - state.createdAtMs) / 1000).toFixed(1)) : null;
         const factors = {
             age,
             tokenAgeSec,
@@ -7282,6 +7302,14 @@ class FourMemeFactorAggregator extends EventEmitter {
             minMcap300s: _minMcap300s,
             minCurVs300sPct: _minCurVs300sPct,
             relTrades300s: _wf.cnt300,
+            // T321 回调低点四键（2026-12-15「热门票前期大幅回调低点」hot_pullback_low 载体；口径见上方预计算处）：
+            // athPullbackDepthPct=回调低点较可靠价全时峰的回撤 %（0=恰在高点、创新高即重置）；
+            // bounceFromPullbackLowPct=现价较回调低点反弹 %；secSinceAthPeak=距全时峰秒数；
+            // riseToAthSec=创建 → 全时峰用时秒数（「不是秒拉」的载体）。
+            athPullbackDepthPct: _athPullbackDepthPct,
+            bounceFromPullbackLowPct: _bounceFromPullbackLowPct,
+            secSinceAthPeak: _secSinceAthPeak,
+            riseToAthSec: _riseToAthSec,
             // T185 价格动量短窗三键（2026-11-18 recoveryHold「正在回涨」判据载体，
             // 案源 bt-v153 0x89aa…7777 闪砸 V 反被 bypass 卖在半山腰）：口径与 BP
             // snapshot chgOf 逐字同源（末可靠价 vs W 秒前最近可靠价，窗内无更早价
