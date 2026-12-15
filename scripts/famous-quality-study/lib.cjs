@@ -295,6 +295,89 @@ class BigHolderTracker {
     }
 }
 
+// ── 峰值大户追踪器（2026-12-15 用户提案的研究参考实现；零 DB、零墙钟；只认非尘 tick、链上序喂入）──
+/**
+ * 「在价格最高点确定哪些钱包是大户 / 早期买入大户，在那个时间点计算它们持仓比例，然后看这个持仓比例在
+ * 随后的 ticks 中降低到了多少」（2026-12-15）。事前口径：最高点 = 截至此刻的运行最高价（不用未来信息）；
+ * 每创新高（逐秒采样的秒收盘价）就重新锚定一次——峰值时刻的大户名单与持仓基数随之重置。
+ *
+ * 读数（sample() 每秒调用一次；price=该秒最后一笔可靠价）：
+ *   lines[V]  峰值时刻「净持仓 × 峰值价 ≥ V」的钱包：n 人数 / B 峰值时刻合计持仓（token）/
+ *             D = 1 − 此刻合计持仓 ÷ B（他们相对峰值时刻卖掉了多少）/ S、S0 = 此刻、峰值时刻占在场筹码比例
+ *             ne / De  其中「早期买入大户」（首买价 ≤ 峰值价 × earlyK）的人数与卖掉比例
+ *   share[s]  峰值时刻「净持仓 ÷ Σ正净持仓 ≥ s」的同款读数
+ *   top[K]    峰值时刻持仓最大的 K 个钱包（K=1 / 3）的卖掉比例
+ *   peak / peakAt / dd（距峰值回撤）/ sincePeakSec
+ */
+class PeakCohortTracker {
+    constructor(opts = {}) {
+        this.lines = (opts.lines || [0.5, 1.0]).slice().sort((a, b) => a - b);
+        this.shareLines = (opts.shareLines || [0.03]).slice().sort((a, b) => a - b);
+        this.earlyK = opts.earlyK != null ? opts.earlyK : 0.5;
+        this.topKs = opts.topKs || [1, 3];
+        this.nVal = this.lines.length; this.nSh = this.shareLines.length; this.nTop = this.topKs.length;
+        this.nL = this.nVal + this.nSh + this.nTop;
+        this.w = new Map(); this.unqual = []; this.qual = []; this.maxUnqualPk = 0; this.posNet = 0;
+        this.peak = 0; this.peakAt = null; this.anchors = null;
+    }
+    apply(t, wallet, isBuy, tk, bn, price) {
+        let s = this.w.get(wallet);
+        if (!s) { s = { net: 0, pk: 0, fbp: null, q: false, m: null }; this.w.set(wallet, s); this.unqual.push(wallet); }
+        const before = s.net;
+        s.net += isBuy ? tk : -tk;
+        this.posNet += (s.net > 0 ? s.net : 0) - (before > 0 ? before : 0);
+        if (isBuy && s.fbp == null && price > 0) s.fbp = price;
+        if (s.net > s.pk) { s.pk = s.net; if (!s.q && s.pk > this.maxUnqualPk) this.maxUnqualPk = s.pk; }
+        if (!this.anchors || before === s.net || !s.m) return;
+        const d = (s.net > 0 ? s.net : 0) - (before > 0 ? before : 0);
+        if (d === 0) return;
+        for (let l = 0; l < this.nL; l++) { const f = s.m[l]; if (!f) continue; this.anchors[l].sum += d; if (f === 2) this.anchors[l].sumE += d; }
+    }
+    _refreshQual(price) {
+        const byVal = this.maxUnqualPk * price >= this.lines[0];
+        const byShare = this.posNet > 0 && this.maxUnqualPk / this.posNet >= this.shareLines[0];
+        if (!byVal && !byShare) return;
+        const keep = []; let mx = 0;
+        for (const name of this.unqual) {
+            const s = this.w.get(name);
+            if (s.pk * price >= this.lines[0] || (this.posNet > 0 && s.pk / this.posNet >= this.shareLines[0])) { s.q = true; this.qual.push(name); }
+            else { keep.push(name); if (s.pk > mx) mx = s.pk; }
+        }
+        this.unqual = keep; this.maxUnqualPk = mx;
+    }
+    /** 创新高 → 重新锚定：按峰值价重定各线下的大户名单与持仓基数 */
+    _reanchor(price, now) {
+        if (this.anchors) for (const A of this.anchors) for (const name of A.members) { const m = this.w.get(name).m; if (m) m.fill(0); }
+        const mk = () => ({ members: [], B: 0, sum: 0, ce: 0, Be: 0, sumE: 0, S0: 0 });
+        const anchors = []; for (let l = 0; l < this.nL; l++) anchors.push(mk());
+        const earlyPx = this.earlyK * price;
+        let top = [];   // [net, name] 最大的几个
+        for (const name of this.qual) {
+            const s = this.w.get(name); const net = s.net > 0 ? s.net : 0; if (net <= 0) continue;
+            if (!s.m) s.m = new Int8Array(this.nL);
+            for (let i = 0; i < this.nVal; i++) { if (net * price < this.lines[i]) break; const A = anchors[i]; const e = s.fbp != null && s.fbp <= earlyPx; A.members.push(name); A.B += net; A.sum += net; if (e) { A.ce++; A.Be += net; A.sumE += net; } s.m[i] = e ? 2 : 1; }
+            for (let j = 0; j < this.nSh; j++) { if (net / this.posNet < this.shareLines[j]) break; const A = anchors[this.nVal + j]; const e = s.fbp != null && s.fbp <= earlyPx; A.members.push(name); A.B += net; A.sum += net; if (e) { A.ce++; A.Be += net; A.sumE += net; } s.m[this.nVal + j] = e ? 2 : 1; }
+            top.push([net, name]);
+        }
+        top.sort((a, b) => b[0] - a[0]);
+        for (let k = 0; k < this.nTop; k++) { const A = anchors[this.nVal + this.nSh + k]; for (let i = 0; i < Math.min(this.topKs[k], top.length); i++) { const name = top[i][1], s = this.w.get(name); if (!s.m) s.m = new Int8Array(this.nL); const e = s.fbp != null && s.fbp <= earlyPx; A.members.push(name); A.B += top[i][0]; A.sum += top[i][0]; if (e) { A.ce++; A.Be += top[i][0]; A.sumE += top[i][0]; } s.m[this.nVal + this.nSh + k] = e ? 2 : 1; } }
+        for (const A of anchors) A.S0 = this.posNet > 0 ? A.B / this.posNet : 0;
+        this.anchors = anchors;
+    }
+    sample(now, price) {
+        this._refreshQual(price);
+        if (!(price > 0)) return null;
+        if (price > this.peak) { this.peak = price; this.peakAt = now; this._reanchor(price, now); }
+        if (!this.anchors) return null;
+        const rd = (A) => (A && A.B > 0 ? { n: A.members.length, D: 1 - A.sum / A.B, S: this.posNet > 0 ? A.sum / this.posNet : 0, S0: A.S0, ne: A.ce, De: A.ce > 0 ? 1 - A.sumE / A.Be : null } : { n: 0, D: null, S: 0, S0: 0, ne: 0, De: null });
+        const out = { peak: this.peak, peakAt: this.peakAt, dd: 1 - price / this.peak, sincePeakSec: (now - this.peakAt) / 1000, lines: {}, share: {}, top: {} };
+        this.lines.forEach((V, i) => { out.lines[String(V)] = rd(this.anchors[i]); });
+        this.shareLines.forEach((sh, j) => { out.share['s' + Math.round(sh * 100)] = rd(this.anchors[this.nVal + j]); });
+        this.topKs.forEach((k, i) => { out.top['top' + k] = rd(this.anchors[this.nVal + this.nSh + i]); });
+        return out;
+    }
+}
+
 // ── 缓存读取 ──
 async function readCacheFile(file, onRow) {
     const gz = fs.createReadStream(file).pipe(zlib.createGunzip());
@@ -429,5 +512,6 @@ module.exports = {
     famousPrefix, walletStateAtIdx, walletStateAtTime, groupUnwind,
     loadWindowRows, loadTimelines, getDb, fetchAll, fetchCaseTicks,
     BigHolderTracker,
+    PeakCohortTracker,
     isBuyTrade, engineOk, median, mean, pct, r3, r4, r6, sgn, ensureOutDir, saveJson, loadJson, short, roundsOf,
 };

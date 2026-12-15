@@ -30,6 +30,7 @@
 | `08-group-names.cjs` | 分组逐地址名单 + 推特名（`--group G1|G2|G3|G0|ALL`） | 同上 |
 | `09-big-holder-exit.cjs` | T318 续：价格高位时的「大户」（按市值 / 按占在场筹码比例两种定义）+ 大户卖出流 / 离场程度 → S1 被拦卖信号的放行反事实、S2 持仓逐秒首次触发即全卖的反事实（154 条规则）；追踪器 `lib.cjs` `BigHolderTracker` | `bh.json` |
 | `10-big-holder-exit-report.cjs` | T318 续报告：S1 按大户读数分桶、S2 规则表（`--detail <规则名>` 逐回合） | 本地读 `out/bh.json` |
+| `11-peak-cohort-exit.cjs` | T318 续二：**峰值锚定**的大户——在截至此刻的最高价那一刻确定大户 / 早期买入大户，之后看他们相对峰值时刻卖掉了多少（每创新高重新锚定）。P1 前提（回落同样幅度时，大户卖得多的之后更难回到峰值）/ P2 首次触发即全卖 / P3 放行被拦卖信号 / P4 买点那一刻的读数；追踪器 `lib.cjs` `PeakCohortTracker` | `pc.json` |
 | `t318-run-ab.sh` | 引擎 A/B 编排：逐窗克隆对照臂 → 立即起跑 → 克隆实验臂 → 打补丁 → 立即起跑（可续跑） | `logs/t318-ab-plan.txt` |
 | `t318-patch-config.cjs` | 给未跑过的 `t318-su*` 回测行写 `smartHold.unwoundReleasePct`（防呆 + 键序无关回读 + 幂等） | — |
 | `t318-ab-report.cjs` | A/B 报告：对照 ≡ 旧基线？逐票 Δ、被放行信号逐条归因 | — |
