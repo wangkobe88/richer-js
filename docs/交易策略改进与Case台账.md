@@ -9858,3 +9858,30 @@ AND tradedBlkCount >= 3 AND minMaxBlockSpan >= 3
 **静态读数**（NEW4 HHR 98 票、精确 fire tick 锚）：命中 19 票 37% 胜 / ROI −6.8% / −0.259 BNB（w1 8 票 −8.0% / w2 5 票 −13.5% / w3 5 票 +1.8% / w4 1 票 −6.9%）；三只案源全中（好豹 75→70 Δ−5 / −6.67%、YANG 45→40 Δ−5 / −11.11%、旭羊 99→84 Δ−15 / −15.15%）；≥+100% 赢家零误伤（HEARTBEAT 119→117 −2、暴力雪球 72→97 +25、MIND 69→80 +11、ALM 52→51 −1）。其他静态池方向一致：OLD4 17 票 −9.6% / −0.325 B、T344ARM 13 票 −6.6% / −0.172 B。三例真快照经本地 DB 构造输入回归（`holderShrinkStats` / `armHighHoldHolderShrink`）读数与静态一致。
 
 **实现**：`src/market-analysis/factor-pre-buy-check.js` 新增常量 `HIGH_HOLD_HOLDER_SHRINK_DUST_BNB=0.001` / `MIN_DELTA=-5` / `MIN_GROWTH_PCT=-10`、纯函数 `holderShrinkStats` / `armHighHoldHolderShrink`、类别映射、`GATE_ARM_CODES`、`ACTIVATION_ONLY_ARM_CODES` 末位；`evaluateFactorPreBuy` 开门行 `high_hold_holder_shrink`「参与结构·峰后持币人数净减少」，values 写 `峰值秒持币 N → 现 M（Δ… / …%）`；`src/market-analysis/point-type-router.js` 的 `high_hold_retail.policy.factorCheckArmActivate` 末位追加本臂（现九条）；`src/web/static/js/experiment_signals.js` 镜像类别 `participation`；模板 `?v=475`；主包/触发层零改动。单测 `test/_test_high_hold_gate_arms.cjs` J1~J7（66 条）：常量与真值表、峰秒口径与尘/离群/fail-open、三案源与四赢家回归、真 policy 链序、门行、非激活路径、源码锁。
+
+---
+
+## T347 卖侧硬出口「做市币成交后无新买盘 → 立即全清」（引擎机制；2026-12-16 用户「可以，搞吧」；v2 四窗引擎 A/B 全正 +0.1945 B）
+
+*起因*：实盘 e4444744 票 区块链不打羊 `0x5abc05cb567218033f6fbfb85e8897452abf7777`（`mm_early_confirm` 早买 10:56:20.667 成交 0.004 BNB @ 1.2198e-8 BNB；0.8s 前提确认通过；成交后到 10:56:24.225 只有 23.846 一笔 0.0018 BNB 尘级买单、无像样新买盘；24.225/24.667 两笔原数卖回、27.859 首块买入钱包清仓 → 30.362 下跌止损 B 在 −39% 发信号 / 31.685 −45.12% 成交）。用户：「买入后，在 10:56:24 已经很明显了，买入到这个时间点连一次买入都没有，高点/早期/刚买入 满足这三个条件，一旦断流或者购买力一下子消亡了，立即就卖」。
+
+*静态扫描（w48 四窗 158 个做市已成交回合；`logs/mm-audit-20261216-4w/path-w*.jsonl.gz`；trades FIFO 推实际平仓时刻；触发秒价即时成交、不过卖确认窗/过滤门、无滑点）*：
+- 候选规则「成交后 2~8s 内，任一 tick 到达时成交后累计外部买入额 < 0.02 BNB → 立即全清」：**Δ +0.2438 B（10 回合全亏；逐窗 +0.1517/+0.0392/+0.0502/+0.0027）**；等待 1s +0.3147 B（20 回合）；maxBuy 0.005/0.01/0.02/0.03 均正，放宽 0.05 翻负；无差别早卖 3/5/8s 全清 −5.5/−4.7/−4.3 B（条件性是真信号、不是早卖投影）。
+- 分类型：普通做市币 +0.3382 B（11/11 亏）、早买待确认 −0.0090 B（多数与 premiseExit 同价离场）；与 T342 `mmBreakdownExit` 合并静态取早 +0.58 B（T342 单 +0.38）；高点/早期硬加过滤（age≤15 不变 +0.305，cvs≥100 样本减半 +0.148）。
+
+*实现（main `e8c685f4` + `ae8773e3`；纯引擎机制，零注册表/因子/策略包改动）*：
+- FA `FourMemeFactorAggregator`：常量 `MM_NO_BUY_EXIT = {minWaitMs:2000, windowMs:8000, maxBuyBnb:0.02}` 静态导出；`setBuyState` 新仓字段 `_nbAnchorMs = initBuyTime` / `_nbCumBnb = 0`；**价格段写点**（`processTick`：`isBuy ∧ bnbAmount>0 ∧ state._positions.size>0 ∧ tick.timestamp ≥ 成交锚所在整秒` → `_nbCumBnb += bnbAmount`——不依赖 sender 真值、直推/两阶段 defer 每 tick 恰计一次且先于 `factorsUpdated` 发射；写钱包段会被 sender 回查拖后）；读点 `getPostFillBuyStats(tokenAddress)`。
+- `AbstractTradingEngine._noBuyExitHit(tokenAddress, factors, nowMs)`：仅做市三类型（`isMarketMakerBuyType`：普通做市币/早买待确认/强势做市币）；`elapsed = nowMs − anchorMs ∈ [2000, 8000]` ∧ `cumBuyBnb < 0.02`；**续（ae8773e3）待确认前提仓位让位**：`getEntryPremise` 存在且 `!confirmed` → null（未确认早买交给 premiseExit——3s 未确认 premiseExit 会撤回回合记录、首买腿可回补；本硬出口若抢跑全清不回退回合 → 首买腿不可见、丢掉回补轮）。`_noBuyExitStrategy`：`id='noBuyExit'`、全清/立即卖/priority 0/无 maxExecutions。
+- 两引擎持仓 tick 路径接线顺序 premise → T333 firstBlockExit → T347 noBuyExit → 引擎止损；live `_onFactorsUpdated`（Date.now()）/ 回测主循环（tickTs）；`_emitNoBuyExitSell` → `_emitSellSignal`（不传 sellGate/debounce，不过确认窗/过滤门）。单测 `test/_test_mm_no_buy_exit.cjs` 24 条；`test/_test_entry_premise.cjs` K10 `return;` 计数 4→5。
+
+*首轮引擎 A/B（v1 `e8c685f4`）暴露事故（2026-12-16 14:11~14:47Z；ctl 44a62a41 / arm e8c685f4，PT189/FP99/v134）*：w1 +0.0958 / w2 +0.0267 / w3 **−0.7386** / w4 +0.0131 → 合计 −0.6030 B；w3 负几乎全在一张 **ISO13133**（base 前提离场 20:36:31 后由普通做市腿回补到 100%止盈/毕业卖 +0.7339 B；arm 无新买盘 20:36:29 抢跑卖在 +0.20%、未撤回回合 → 首买腿不可见、无回补）+ 破烂青蛙 −0.0805（同因：base 前提离场后止损A/做市破位回补轮丢失）。修：待确认前提让位（`ae8773e3`，单测 B5 事故现场反证）。
+
+*v2 引擎 A/B（2026-12-16 15:00~15:29Z；**同代码同树**对照 = 182 worktree `richer-js-t347-ctl2` 本地提交 `385e03f7`〔626f66ab + `_noBuyExitHit` 顶部 `return null;` 关闭 T347〕；实验臂 = `richer-js-t347-arm2` `ae8773e3`；两者均含并行 T348/T349 改动、PT191/FP101/主包 v134；配置克隆自 w48-1..4-1216；8/8 完整性三条全 0、`SERIAL_DONE t347ctl2 rc=0` / `t347arm2 rc=0`、`preFilterSkipped` 未受影响）*：
+- w1（`c603c001` → `a6e7cc22`）：129/129 票；50.4% → 51.2%；+2.9657 → +3.0615 B（**Δ +0.0958 B**）；ROI 10.23% → 10.63%（+0.40pt）
+- w2（`e1cfb897` → `9b658c02`）：127/127 票；51.2% → 51.2%；+6.4027 → +6.4208 B（**Δ +0.0181 B**）；ROI 22.87% → 22.93%（+0.06pt）
+- w3（`94f38ad7` → `6f451203`）：94/94 票；56.4% → 56.4%；+7.2261 → +7.3015 B（**Δ +0.0754 B**）；ROI 34.74% → 35.10%（+0.36pt）
+- w4（`09430be5` → `81e9710e`）：32/32 票；46.9% → 46.9%；+1.9440 → +1.9492 B（**Δ +0.0052 B**）；ROI 25.58% → 25.65%（+0.07pt）
+- **四窗合计 382 票：胜 198 → 199（51.83% → 52.09%，+0.26pt）；净额 +18.5385 → +18.7330 B（Δ +0.1945 B）；成本 85.40 → 85.20 B（−0.20 B）；ROI 21.71% → 21.99%（+0.28pt）；四窗全正。**
+- 触发 9 条 `noBuyExit` 卖信号（全部 executed）：w1 5 条（NULIQ −21.38% / 咪咪 −5.31% / 涨停板 −8.30% / JB −3.30% / GALAXYCOIN −1.30%）、w2 1 条（绿马 −2.41%）、w3 2 条（呵呵 −1.85% / MARS −0.20%）、w4 1 条（TripleT −9.89%）；**9/9 相对基线变好**（逐票 Δ +0.0301/+0.0175/+0.0082/+0.0182/+0.0219/+0.0181/+0.0304/+0.0450/+0.0052 = +0.1945 B，与引擎 Δ 完全对上）；其余差异票仅卖出顺序不同（金额相同）。
+- 留库不删：v1 对拍行 ctl `90a1dab6`(w1)/`cfb73f20`(w2 撞 DB 抖动)/`5538cf7c`(w2b 撞 DB 抖动)/`4c9ccaf8`(w3)/`3ac846f2`(w4)、arm `6b057548`/`9762cc0a`/`99c82051`/`46d85099`；v2 对拍行 上述 8 行；worktrees `richer-js-t347-ctl` / `-arm` / `-ctl2` / `-arm2`。
+- 状态（2026-12-16）：机制代码已在 main（`e8c685f4` + `ae8773e3`，默认对做市三类型生效）；运行中的实盘 `e4444744` 仍为旧内存代码（v133/PT186）重启才吃到；**去留待用户裁定**。
