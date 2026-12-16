@@ -298,7 +298,7 @@ console.log('F. T239 steady_trend_climb（趋势成形-中低速持续拉盘，2
     const r = classifyPointType(TREND);
     assert.strictEqual(r.type, 'steady_trend_climb');
     assert.strictEqual(r.label, '趋势成形-中低速持续拉盘-低位域入场-持续上涨币');
-    assert.deepStrictEqual(r.policy, { factorCheckArms: 'skip', factorCheckArmActivate: ['wash_wallet_cluster', 'fam_holding_thin', 'fam_holding_dumping', 'holder_trend_loss', 'split_buy_mid', 'gap_split_shape', 'late_reheat', 'crowd_buy_in', 'rise_leg_too_short', 'rise_leg_start_high', 'tiny_buy_crowd', 'dust_padded_crowd', 'launch_bundle_dom', 'dev_unwound', 'mm_holder_stall'], actFront: 'pass', cheatCheck: 'skip', buyPoint: 'stuffingOnly' });
+    assert.deepStrictEqual(r.policy, { factorCheckArms: 'skip', factorCheckArmActivate: ['wash_wallet_cluster', 'fam_holding_thin', 'fam_holding_dumping', 'holder_trend_loss', 'split_buy_mid', 'gap_split_shape', 'late_reheat', 'crowd_buy_in', 'rise_leg_too_short', 'rise_leg_start_high', 'tiny_buy_crowd', 'dust_padded_crowd', 'launch_bundle_dom', 'dev_unwound', 'mm_holder_stall', 'market_newborn_hot'], actFront: 'pass', cheatCheck: 'skip', buyPoint: 'stuffingOnly' });
     assert.strictEqual(r.version, POINT_TYPE_VERSION);
     assert.deepStrictEqual(Object.keys(r.snapshot).sort(), [
       'actTotalBnb', 'actTotalBnb300s', 'actTotalBnb30s', 'anchorTickIsBuy', 'athVsFloorPct', 'chg10Pct', 'chg30Pct',
