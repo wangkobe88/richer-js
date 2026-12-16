@@ -9419,7 +9419,15 @@ AND tradedBlkCount >= 3 AND minMaxBlockSpan >= 3
 
 *落地*：`factor-pre-buy-check.js` 新显式激活臂 `mm_famous_heavy`（FP92，常量 `MM_FAMOUS_HEAVY_MIN_BUY_SHARE_PCT = 8`，臂函数 `armMmFamousHeavy` 只读 fire 因子表 `famousBuySharePct`；`ACTIVATION_ONLY_ARM_CODES` 末位、门码表末位、类别 `participation`「参与结构·famous买前参与过重」、加入 `CONFIRM_GATE_SKIP_ARM_CODES` 末位）；`point-type-router.js` PT181——`market_maker_regular_pit` 与 `mm_early_confirm` 两个 policy 的 `factorCheckArmActivate` 末位各追加 `mm_famous_heavy`（普通做市 15 条 / 早买确认 11 条）；信号页类别镜像 `experiment_signals.js` + 模板版本 467；零 FA 新键、零主包改动（触发层不动——触发是触发、过滤是过滤）；`scripts/mm-early-study/ab-definition-confirm.cjs` 派生夹具加入早买帧显式激活的跳过臂（`mm_famous_heavy`）。
 *单测*：新增 `test/_test_mm_famous_heavy_arm.cjs`（14 条：真值表 / 真 FA 端到端 / 版本与注册 / 激活面 / 确认帧补门跳过 / 真门层分派 / 链序 / 其余类型不受影响 / 门行展示 / 镜像与模板版本 / 接线源码锁 / 案源帧回归）；同步受影响的存量单测（FP91→FP92 / PT180→PT181、门码总数 63、普通做市 15 条、早买确认 11 条、确认帧跳过集第 5 条、门行末位=本臂等）。
-*状态*：代码已落 main（待 182 三窗引擎 A/B 验证；A/B 通过后再回填结论与实盘重启）。
+*引擎 A/B（2026-12-16，三窗 w48-1/2/3；182 隔离 worktree `/home/ubuntu/richer-js-t335-arm`〔HEAD `88a6700f`，PT181/FP92，普通做市 15 臂 / 早买确认 11 臂〕vs `/home/ubuntu/richer-js-t335-ctl`〔本地对照提交 `bd2be23a`，仅从两 policy 移除 `mm_famous_heavy` → 14/10 臂〕；实验 `t335-arm-w48-1/2/3`=`d245b6bb`/`c03c0dc7`/`c0ee362d`，对照 `t335-ctl-w48-1/2/3`=`161fd947`/`09b75be9`/`92240c9e`；包 `t323-pin-v132 v1`；arm→ctl 链式串行 `logs/t335-ab-chain.sh`）*：
+- 逐窗（票 / 胜率 / 净额 B / 成本 B / ROI）：
+  - w48-1：对照 152 / 67 胜 44.1% / +2.2456 / 35.00 / 6.42% → 实验 141 / 65 胜 46.1% / +2.5438 / 32.40 / 7.85% → **Δ票 −11 / Δ胜率 +2.0pt / Δ净 +0.2982 B / ΔROI +1.43pt**；
+  - w48-2：对照 131 / 58 胜 44.3% / +6.2659 / 28.60 / 21.91% → 实验 120 / 55 胜 45.8% / +6.4119 / 26.40 / 24.29% → **Δ票 −11 / Δ胜率 +1.5pt / Δ净 +0.1460 B / ΔROI +2.38pt**；
+  - w48-3：对照 98 / 45 胜 45.9% / +4.1718 / 22.80 / 18.30% → 实验 89 / 40 胜 44.9% / +3.9011 / 21.00 / 18.58% → **Δ票 −9 / Δ胜率 −1.0pt / Δ净 −0.2707 B / ΔROI +0.28pt**。
+- **三窗合计：对照 381 票 / 170 胜 44.62% / +12.6833 B / 成本 86.40 B / ROI 14.68% → 实验 350 票 / 160 胜 45.71% / +12.8568 B / 成本 79.80 B / ROI 16.11% → Δ票 −31 / Δ胜率 +1.10pt / Δ净 +0.1735 B / ΔROI +1.43pt**（净额逐窗 +0.2982 / +0.1460 / −0.2707 B；ROI 逐窗三窗全正）。
+- 实际拦截：31 票（11/11/9，0 新增买入）；被拦票原 pnl w1 −0.2409（2 胜 9 亏）/ w2 −0.1460（3 胜 8 亏）/ w3 +0.2707（5 胜 4 亏）合计 **−0.1162 B（10 胜 21 亏，避损 +0.1162）**；另 w1 共有票重买/路径变化 Δ +0.0573 B（w2/w3 0）→ 0.1162+0.0573=0.1735。被拦的 10 张盈利票：波比 +0.2200、信徒 +0.2123、bla +0.1186、PQW +0.0676、慢羊羊 +0.0511、SCATOLOGY +0.0345、橘宝 +0.0310、羊币千日 +0.0223、派只小羊 +0.0111、化贝 +0.0030（= 静态误伤清单 9 张 + 信徒按回合归因 +0.2123）。
+- 完整性 / 不变量：两臂 `preFilterSkipped` 逐窗相同（41817 / 35824 / 22954，红线 14 ✓）；ctl 3 跑与 arm w2/w3 ERROR=0 / 落库失败=0 / 因子门异常=0；arm w48-1 ERROR=2（均 `BacktestWriteBuffer` 写 `strategy_signals` 的 Supabase 瞬时故障：batch statement timeout + 降级单条遇 520 丢 1 条 signal 行 `5d8d600c-7725-4646-9910-cdb051b8e5b9`）——核对 `trades` 335/335 成功、335 个 `trade.signal_id` 在 `strategy_signals` 0 缺失（丢失行不在任何成交里、非执行信号留痕），结论不受影响，**用户裁定不重跑**。
+*状态*：代码已落 main（`88a6700f`），引擎 A/B 整体正（净 +0.1735 B / ROI +1.43pt / 胜率 +1.10pt，三窗 ROI 全正、w3 净额 −0.2707 B）；182 主树与实盘 `b2f2c713` 尚未重启。
 
 
 ---
