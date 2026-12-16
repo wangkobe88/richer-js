@@ -176,7 +176,7 @@ console.log('C. 注册表 / policy / 显式激活臂登记');
 const ENTRY = PTR.POINT_TYPES.find((t) => t.id === ID);
 check('C1 版本 FP93 / PT182', () => {
   assert.strictEqual(FP.FACTOR_PREBUY_VERSION, 'FP96');
-  assert.strictEqual(PTR.POINT_TYPE_VERSION, 'PT185');
+  assert.strictEqual(PTR.POINT_TYPE_VERSION, 'PT186');
 });
 check('C2 high_hold_retail policy：skip + factorCheckArmActivate=[high_hold_peak_dry, high_hold_long_gap, high_hold_60s_band, high_hold_mean180_premium, high_hold_machine_net_buy]', () => {
   assert.deepStrictEqual(ENTRY.policy, {

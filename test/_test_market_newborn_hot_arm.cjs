@@ -1,8 +1,8 @@
 #!/usr/bin/env node
 'use strict';
-// T339 持续上涨臂·市场过热新币过多臂 market_newborn_hot（FP96 / PT185）零 DB 零网络单测
+// T339 持续上涨臂·市场过热新币过多臂 market_newborn_hot（FP96 / PT186）零 DB 零网络单测
 // 判据 = FA 既有键 marketNewbornCount1h >= 98（过去 60 分钟全市场新出生代币数；无新 FA 键）
-// 激活面 = 持续上涨 / 聪明钱持续上涨 / 疑似弱庄三个类型（同一份 STEADY_TREND_CLIMB_POLICY，家族同进同出）
+// 激活面 = 仅 steady_trend_climb（移入 STEADY_ONLY_ARM_ACTIVATE；smart_money_trend_climb / suspected_weak_zhuang 回退家族公共 15 条）
 const assert = require('assert');
 const fs = require('fs');
 const path = require('path');
@@ -61,9 +61,9 @@ check('A2 探针含既有键 marketNewbornCount1h（零新增 FA 键）', () => 
 });
 
 console.log('B. 版本与注册 / 激活面 / 门层分派');
-check('B1 版本 FP96 / PT185；常量 98；注册：显式激活臂集末位、门码 [本臂]、门码末位、门码总数 67、类别=活跃度流动性', () => {
+check('B1 版本 FP96 / PT186；常量 98；注册：显式激活臂集末位、门码 [本臂]、门码末位、门码总数 67、类别=活跃度流动性', () => {
     assert.strictEqual(FP.FACTOR_PREBUY_VERSION, 'FP96');
-    assert.strictEqual(R.POINT_TYPE_VERSION, 'PT185');
+    assert.strictEqual(R.POINT_TYPE_VERSION, 'PT186');
     assert.strictEqual(FP.MARKET_NEWBORN_HOT_MIN_COUNT, 98);
     assert.ok(FP.ACTIVATION_ONLY_ARM_CODES.has(ARM));
     assert.strictEqual([...FP.ACTIVATION_ONLY_ARM_CODES].pop(), ARM);
@@ -73,18 +73,23 @@ check('B1 版本 FP96 / PT185；常量 98；注册：显式激活臂集末位、
     assert.strictEqual(FP.factorGateCategory(ARM), 'liquidity');
     assert.strictEqual(FP.FACTOR_GATE_CATEGORY_BY_ID[ARM], 'liquidity');
 });
-check('B2 激活面：持续上涨 / 聪明钱持续上涨 / 疑似弱庄三类型（稳态清单 16 条末位=本臂）；其余类型不激活', () => {
+check('B2 激活面：仅持续上涨（steady 16 条末位=本臂）；聪明钱 / 疑似弱庄回退家族公共 15 条不激活；其余类型不激活', () => {
     const on = R.POINT_TYPES.filter((t) => ((t.policy || {}).factorCheckArmActivate || []).includes(ARM)).map((t) => t.id);
-    assert.deepStrictEqual(on.sort(), [SMART_ID, STEADY_ID, WEAK_ID].sort());
-    for (const id of [STEADY_ID, SMART_ID, WEAK_ID]) {
+    assert.deepStrictEqual(on, [STEADY_ID]);
+    assert.deepStrictEqual(R.STEADY_ONLY_ARM_ACTIVATE, [ARM]);
+    const sList = pol(STEADY_ID).factorCheckArmActivate;
+    assert.strictEqual(sList.length, 16, 'steady 16 条');
+    assert.strictEqual(sList[sList.length - 1], ARM, 'steady 末位');
+    const family = sList.filter((c) => c !== ARM);
+    for (const id of [SMART_ID, WEAK_ID]) {
         const list = pol(id).factorCheckArmActivate;
-        assert.strictEqual(list.length, 16, `${id} 16 条`);
-        assert.strictEqual(list[list.length - 1], ARM, `${id} 末位`);
+        assert.strictEqual(list.length, 15, `${id} 15 条`);
+        assert.ok(!list.includes(ARM), `${id} 不得激活`);
+        assert.deepStrictEqual(list, family, `${id} = 家族公共 15 条`);
     }
-    assert.deepStrictEqual(pol(SMART_ID), pol(STEADY_ID), '聪明钱 policy ≡ steady');
-    assert.deepStrictEqual(pol(WEAK_ID), pol(STEADY_ID), '弱庄 policy ≡ steady');
+    assert.deepStrictEqual(pol(SMART_ID), pol(WEAK_ID), '聪明钱 policy ≡ 弱庄');
     for (const t of R.POINT_TYPES) {
-        if ([STEADY_ID, SMART_ID, WEAK_ID].includes(t.id)) continue;
+        if (t.id === STEADY_ID) continue;
         assert.ok(!(((t.policy || {}).factorCheckArmActivate) || []).includes(ARM), `${t.id} 不得激活`);
     }
 });
@@ -101,11 +106,14 @@ check('B3 真门层分派：steady 真 policy + 98 → 拒 reason=market_newborn
         assert.deepStrictEqual(triple(r), [false, true, false], `tf=${JSON.stringify(tf)} 行三元组`);
     }
 });
-check('B4 三类型共享同一 policy 结论：同一 120 帧三个类型都拒且 reason=本臂', () => {
-    for (const id of [STEADY_ID, SMART_ID, WEAK_ID]) {
+check('B4 激活面差异：同一 120 帧 steady 拒 reason=本臂；聪明钱 / 弱庄不激活本臂 → 放行（hit 留痕但未激活不拦）', () => {
+    const rs = viaReg(pol(STEADY_ID), { [K]: 120 });
+    assert.deepStrictEqual([rs.pass, rs.reason], [false, ARM]);
+    assert.deepStrictEqual(triple(rs), [true, true, true]);
+    for (const id of [SMART_ID, WEAK_ID]) {
         const r = viaReg(pol(id), { [K]: 120 });
-        assert.deepStrictEqual([r.pass, r.reason], [false, ARM], id);
-        assert.deepStrictEqual(triple(r), [true, true, true], id);
+        assert.deepStrictEqual([r.pass, r.reason], [true, null], id);
+        assert.deepStrictEqual(triple(r), [true, false, false], id);
     }
 });
 check('B5 链序：本臂末位；与 rise_leg_too_short 同命中时领拒因=更前的 rise_leg_too_short，但本臂仍 hit+activated+blocked', () => {
@@ -140,11 +148,12 @@ check('C1 factor-pre-buy-check 版本行 / 常量 / 臂函数 / 类别 / 门码 
     assert.ok(fp.includes('mmEarlyLowExactSell, marketNewbornHot, holderTrendLoss,'));
     assert.ok(fp.includes('MARKET_NEWBORN_HOT_MIN_COUNT, armMarketNewbornHot,'));
 });
-check('C2 注册表 PT185 + steady policy 末位含本臂（家族三类型同进同出）', () => {
+check('C2 注册表 PT186 + 本臂仅在 STEADY_ONLY_ARM_ACTIVATE（不写进家族公共清单 / 弱庄字面量）', () => {
     const rsrc = read('src/market-analysis/point-type-router.js');
-    assert.ok(/const POINT_TYPE_VERSION = 'PT185';/.test(rsrc) && /PT185=2026-12-16 T339/.test(rsrc));
-    assert.ok(rsrc.includes("'mm_holder_stall',\n    // T339 持续上涨臂·市场过热新币过多"));
-    assert.ok(rsrc.includes("'market_newborn_hot',\n    // 注：T313 续二十一 续 steady_big_order"));
+    assert.ok(/const POINT_TYPE_VERSION = 'PT186';/.test(rsrc) && /PT186=2026-12-16 T339/.test(rsrc));
+    assert.ok(rsrc.includes("const STEADY_ONLY_ARM_ACTIVATE = ['market_newborn_hot'];"));
+    assert.ok(!rsrc.includes("'market_newborn_hot',\n    // 注：T313 续二十一 续 steady_big_order"));
+    assert.ok(!rsrc.includes("'market_newborn_hot'],"));
 });
 check('C3 信号页镜像类别 + 模板脚本版本 ≥471', () => {
     const js = read('src/web/static/js/experiment_signals.js');

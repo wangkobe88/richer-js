@@ -1,6 +1,6 @@
 #!/usr/bin/env node
 'use strict';
-// T337 做市买点帧门·早买前原数卖回占比过低臂 mm_early_low_exact_sell（FP96 / PT185）零 DB 零网络单测
+// T337 做市买点帧门·早买前原数卖回占比过低臂 mm_early_low_exact_sell（FP96 / PT186）零 DB 零网络单测
 // 判据 = FA 既有键 exactRoundTripSellSharePct < 20（卖单中原数卖回笔数占比 %；null=尚无卖单 fail-open）
 // 激活面 = 仅 mm_early_confirm policy factorCheckArmActivate（末位）；不进普通做市币 policy / 不进确认帧补门
 const assert = require('assert');
@@ -104,9 +104,9 @@ check('A3 探针含既有键 exactRoundTripSellSharePct（零新增 FA 键）', 
 });
 
 console.log('B. 版本与注册 / 激活面 / 确认帧补门 / 门层分派');
-check('B1 版本 FP96 / PT185；常量 20；注册：显式激活臂集末位、门码末位 [本臂]、门码总数 66、类别=参与结构', () => {
+check('B1 版本 FP96 / PT186；常量 20；注册：显式激活臂集末位、门码末位 [本臂]、门码总数 66、类别=参与结构', () => {
     assert.strictEqual(FP.FACTOR_PREBUY_VERSION, 'FP96');
-    assert.strictEqual(R.POINT_TYPE_VERSION, 'PT185');
+    assert.strictEqual(R.POINT_TYPE_VERSION, 'PT186');
     assert.strictEqual(FP.MM_EARLY_LOW_EXACT_SELL_MAX_PCT, 20);
     assert.ok(FP.ACTIVATION_ONLY_ARM_CODES.has(ARM));
     assert.strictEqual([...FP.ACTIVATION_ONLY_ARM_CODES].pop(), 'market_newborn_hot');
@@ -212,7 +212,7 @@ check('C3 接线源码锁：版本行 / 常量 / 臂函数 / 门行 / onlyHits /
     assert.ok(fp.includes('mmFamousHeavy, highHoldMachineNetBuy, mmEarlyHighAth, mmEarlyLowExactSell, marketNewbornHot, holderTrendLoss'));
     assert.ok(fp.includes('MM_EARLY_LOW_EXACT_SELL_MAX_PCT, armMmEarlyLowExactSell,'));
     const rsrc = fs.readFileSync(path.join(ROOT, 'src', 'market-analysis', 'point-type-router.js'), 'utf8');
-    assert.ok(/const POINT_TYPE_VERSION = 'PT185';/.test(rsrc) && /PT183=2026-12-16/.test(rsrc));
+    assert.ok(/const POINT_TYPE_VERSION = 'PT186';/.test(rsrc) && /PT183=2026-12-16/.test(rsrc));
     assert.strictEqual((rsrc.match(/'mm_early_low_exact_sell'/g) || []).length, 1, '注册表带引号臂码恰 1 处（仅早买确认）');
     assert.ok(rsrc.includes("'mm_holder_stall', 'mm_famous_heavy', 'mm_early_high_ath', 'mm_early_low_exact_sell'],"));
 });

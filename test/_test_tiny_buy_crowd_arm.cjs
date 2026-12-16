@@ -229,7 +229,7 @@ console.log('C. 激活范围（wash 同款显式激活臂：policy factorCheckAr
         });
     const steady = pts.find((t) => t.id === 'steady_trend_climb').policy;
     const weak = pts.find((t) => t.id === 'suspected_weak_zhuang').policy;
-    check('C5b 弱庄 policy = 持续上涨去掉仅持续上涨激活的臂（PT149 起；弱庄=steady 子集形状）', () => assert.deepStrictEqual(weak, { ...steady, factorCheckArmActivate: steady.factorCheckArmActivate.filter((c) => c !== 'steady_low_density') }, '弱庄 = 持续上涨去掉「仅持续上涨激活」的臂（PT149 起 steady_low_density 只在持续上涨）'));
+    check('C5b 弱庄 policy = 持续上涨去掉仅持续上涨激活的臂（PT149 起；弱庄=steady 子集形状）', () => assert.deepStrictEqual(weak, { ...steady, factorCheckArmActivate: steady.factorCheckArmActivate.filter((c) => c !== 'market_newborn_hot') }, '弱庄 = 持续上涨去掉「仅持续上涨激活」的臂（PT149 起 steady_low_density 只在持续上涨）'));
     const act = GL.resolveGateActivation(steady);
     check('C5 policy 映射：steady policy → fp=skip（替换式）且 fpActiveArms 含 tiny_buy_crowd',
         () => { assert.strictEqual(act.fp, 'skip'); assert.ok(act.fpActiveArms.includes('tiny_buy_crowd')); });
@@ -293,7 +293,7 @@ console.log('D. 版本 / 常量 / 快照透传 / 源码口径 / 对锁');
     const srcRouter = fs.readFileSync(path.join(ROOT, 'src', 'market-analysis', 'point-type-router.js'), 'utf8');
     check('D7 注册表版本 PT115 + 版本注记含 T293 + 两臂码各恰出现 2 次（steady + 弱庄）',
         () => {
-            assert.strictEqual(require(path.join(ROOT, 'src', 'market-analysis', 'point-type-router.js')).POINT_TYPE_VERSION, 'PT185');
+            assert.strictEqual(require(path.join(ROOT, 'src', 'market-analysis', 'point-type-router.js')).POINT_TYPE_VERSION, 'PT186');
             assert.ok(srcRouter.includes('// PT114=T293'));
             assert.strictEqual((srcRouter.match(/'tiny_buy_crowd'/g) || []).length, 2);
         });
