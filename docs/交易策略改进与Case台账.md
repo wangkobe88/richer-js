@@ -9545,7 +9545,16 @@ AND tradedBlkCount >= 3 AND minMaxBlockSpan >= 3
 - 信号页镜像 `src/web/static/js/experiment_signals.js` 加 `market_newborn_hot: 'liquidity'`；模板 `src/web/templates/experiment_signals.html` `?v=470 → 471`。
 - 单测：新增 `test/_test_market_newborn_hot_arm.cjs`（11 条：真值表 98 恰线 / 既有键探针 / FP96·PT185 注册与类别 / 激活面恰三类型 / 真 policy 门层分派 98 拒 97·null·缺键放行 / 三类型一致 / 链序末位 / 门行文案 / 源码锁 / 信号页镜像与模板版本）；同步受影响单测（版本号 FP96/PT185、门码 67、门行 82、各臂末位/相对位次与 `ACTIVATION_ONLY_ARM_CODES` 末位、`STEADY_ALLOW` 16 条）。
 
-*状态*：代码 + 单测已落 main（提交 SHA 见 git）；**引擎 A/B 未跑**（静态筛选 + 零 DB 单测；按门效果纪律，若用于正式定版须补三窗引擎 A/B）。
+*引擎 A/B（2026-12-16 三窗 w48-1/2/3；arm 工作树 `richer-js-t339-arm` HEAD `26b7b24b`〔含 T337/T338/T340〕vs ctl 本地对拍提交 `495b0f8f`（仅从 `steady_trend_climb`/`smart_money_trend_climb`/`suspected_weak_zhuang` 三份 policy 移除 `market_newborn_hot`，不推送）；配置克隆自 `t337-arm-w48-1/2/3` + 钉住包 `t339-pin-v133`〔= `trading-standard-v1` v133〕；两臂横幅均 `PT185/CF1/FP96/AF3/BPF3` + SPT6 + `t339-pin-v133 v1`；6/6 完整性三条 0/0/0；两臂每窗 `preFilterSkipped` 同值 41817/35824/22954）*：
+- 实验行（留库不删）：arm `t339-arm-w48-1/2/3` = `62fec397-1bfc-499a-bbb7-ab4d7e99269c` / `4da44ef3-c4ac-4875-8691-36d7dee84198` / `4ba7193c-360c-4ebb-bdd8-2520a0043681`；ctl `t339-ctl-w48-1/2/3` = `93c3565a-e1e9-4ab2-b042-ae2f563e04ef` / `7f44afb7-2b0d-44fb-98b5-a1ad5a4d8443` / `d4cda679-301c-4552-99b3-e1775b4baf00`。DB stats 与 trades 全量重算六行逐位一致。
+- w1：ctl 119 票 / 胜 57（47.90%）/ 净 +3.0310 B / 成本 27.40 B / ROI 11.06% → arm 103 票 / 胜 51（49.51%）/ +2.3738 B / 23.60 / 10.06% → Δ票 −16 / Δ胜 −6 / Δ胜率 +1.62pt / **Δ净 −0.6573 B** / ΔROI −1.00pt。
+- w2：ctl 103 票 / 胜 50（48.54%）/ +6.7207 B / 22.80 / 29.48% → arm 91 票 / 胜 46（50.55%）/ +6.8864 B / 20.20 / 34.09% → Δ票 −12 / Δ胜 −4 / Δ胜率 +2.01pt / Δ净 +0.1657 B / ΔROI +4.61pt。
+- w3：ctl 78 票 / 胜 40（51.28%）/ +4.2490 B / 18.20 / 23.35% → arm 65 票 / 胜 37（56.92%）/ +4.4117 B / 14.80 / 29.81% → Δ票 −13 / Δ胜 −3 / Δ胜率 +5.64pt / Δ净 +0.1626 B / ΔROI +6.46pt。
+- **三窗合计：ctl 300 票 / 胜 147（49.00%）/ +14.0008 B / ROI 20.47% → arm 259 票 / 胜 134（51.74%）/ +13.6718 B / ROI 23.33% → Δ票 −41 / Δ胜率 +2.74pt / Δ净 −0.3289 B / ΔROI +2.86pt / 成本 −9.80 B**（w2/w3 净额与 ROI 均正，w1 净额 −0.6573 B / ROI −1.00pt 拖累）。
+- 实际拦截（arm 信号 `metadata.gateLayer.primary.code = factor_gate_market_newborn_hot`）：三窗 17+12+15=44 条 P19 首买信号（44 个 token；各 1 条）；按最终逐票 PnL（ctl 侧该票 PnL，=`removedPnL`）：steady_trend_climb 25 票 −0.4212 B（w1 −0.2616 / w2 −0.1362 / w3 −0.0234），**smart_money_trend_climb 8 票 +0.4102 B（w1 +0.5042）**、**suspected_weak_zhuang 11 票 +0.3701 B（w1 +0.4151）**；按窗 w1 +0.6578 / w2 −0.1657 / w3 −0.1329 B。w1 主要被拦赢家：羊高（smart，newborn 104，ctl PnL +0.4825 B / +241.2%）、量子羊（weak，122，+0.2837 B）、IMPACT（weak，103，+0.1299 B）、STORM（steady，105，+0.0253 B）、BurnBall（smart，121，+0.0249 B）、叶羊（smart，248，+0.0203 B）。新臂拦截掉 tokens 之外另有 3 票路径微调（ANT w1 +0.0246 B，w3 绿头鱼 +0.0023 B / SC +0.0025 B）。
+- 诊断：静态 T339（`t336-arm-w48-*` PT183/FP94 v132）family 命中 44 回合合计 −0.2196 B（看上去拦截有利）；引擎 A/B 当前 main（T337+hot15 v133）同 44 票里 steady 子集仍为负（拦截有利 +0.4212 B），但 smart/weak 两子集在 w1 为 +0.780 B 被拦（其中羊高经 T338 hot15 从旧值提升 +0.3708 B，另量子羊/IMPACT 等）→ 三类型同开总净额转负。阈值粗扫（仅按 ctl PnL 静态估算，非引擎）：全三类型 `>=105` 去损 −0.1022 → 约 +0.10 B、`>=130/132` 26 票去损 −0.2725 → 约 +0.27 B；仅 steady_trend_climb @98 去损 −0.4212 → 约 +0.42 B；smart/weak 各自单独在 98 均被拦正 PnL（净负）。未改门/未再跑对拍，等待用户裁定（回退 / 调线 / 缩激活面）。
+
+*状态*：代码 + 单测已落 main（提交 `dead43b0` / `c25c4a2c`）；三窗引擎 A/B 已跑：**Δ净 −0.3289 B（负）/ ΔROI +2.86pt / Δ胜率 +2.74pt**，待用户裁定。
 
 
 ---
