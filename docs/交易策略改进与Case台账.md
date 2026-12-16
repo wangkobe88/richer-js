@@ -9533,7 +9533,7 @@ AND tradedBlkCount >= 3 AND minMaxBlockSpan >= 3
 
 ---
 
-## T339 持续上涨臂·市场过热新币过多臂 `market_newborn_hot`（FP96 / PT185；2026-12-16 落地，用户裁定可用 market* 观察键）
+## T339 持续上涨臂·市场过热新币过多臂 `market_newborn_hot`（FP96 / PT185 → **PT186 仅 steady_trend_climb 激活**；2026-12-16 落地，用户裁定可用 market* 观察键）
 
 *起因*：用户「steady_trend_climb 臂做一轮因子过滤分析吧」→ 只读审计现行三窗 `t336-arm-w48-1/2/3`（`d0ba1151` / `b07103ff` / `2bd5f2c9`，PT183 / FP94，包 `t323-pin-v132 v1`）：`steady_trend_climb` 本体 160 条 P19 买信号 → 49 个成交回合（+0.4831 B / 成本 9.80 B / ROI +4.93% / 胜率 34.7%）；现役 15 条因子门臂复核 + 未激活臂命中 + 182 个 fire 因子键单因子扫描。`marketNewbornCount1h` 为最强信号（`>=98` 命中 25 回合 4 胜 16% Σ−0.4866 B / ROI −9.73%，留 24 回合 13 胜 54% +0.9697 B / ROI +20.20%；逐窗命中净额 w1 −0.2622 / w2 −0.1365 / w3 −0.0879，留集三窗全正；阈值 90~177 持续为负；`>=132` 档 15 回合 0 胜 Σ−0.3202 B；家族 44 回合 −0.2196 B，`>=132` 家族 26 回合 −0.408 B 三类型全负）。因 `marketNewbornCount1h` 属 FA 市场截面 regime【观察版】`market*` 键（`FourMemeFactorAggregator.js` 红线注释 + `scripts/audit-strategy-factor-keys.js` 禁止进入策略 condition），分析时已如实标注红线；用户裁定「marketNewbornCount1h >= 98 可以用。没什么不可以的，只要逻辑是通的就行，如果市场过热，代币过多，确实这种低价区间的上涨臂（没有做市形态，没有热度要求）很容易被分流」。
 
@@ -9555,6 +9555,19 @@ AND tradedBlkCount >= 3 AND minMaxBlockSpan >= 3
 - 诊断：静态 T339（`t336-arm-w48-*` PT183/FP94 v132）family 命中 44 回合合计 −0.2196 B（看上去拦截有利）；引擎 A/B 当前 main（T337+hot15 v133）同 44 票里 steady 子集仍为负（拦截有利 +0.4212 B），但 smart/weak 两子集在 w1 为 +0.780 B 被拦（其中羊高经 T338 hot15 从旧值提升 +0.3708 B，另量子羊/IMPACT 等）→ 三类型同开总净额转负。阈值粗扫（仅按 ctl PnL 静态估算，非引擎）：全三类型 `>=105` 去损 −0.1022 → 约 +0.10 B、`>=130/132` 26 票去损 −0.2725 → 约 +0.27 B；仅 steady_trend_climb @98 去损 −0.4212 → 约 +0.42 B；smart/weak 各自单独在 98 均被拦正 PnL（净负）。未改门/未再跑对拍，等待用户裁定（回退 / 调线 / 缩激活面）。
 
 *状态*：代码 + 单测已落 main（提交 `dead43b0` / `c25c4a2c`）；三窗引擎 A/B 已跑：**Δ净 −0.3289 B（负）/ ΔROI +2.86pt / Δ胜率 +2.74pt**，待用户裁定。
+
+*更正激活面（2026-12-16，用户「我们分析的时候，这个策略不是只针对 steady_trend_climb 的吗」）*：首版误把本臂追加进 `STEADY_TREND_CLIMB_POLICY` 家族公共清单，导致 smart_money_trend_climb / suspected_weak_zhuang 同开——超出原分析对象（steady_trend_climb 49 回合）；上面三窗 A/B 的负净额也确认由额外两类型造成（steady 子集 25 票 −0.4212 B、smart 8 票 +0.4102 B、weak 11 票 +0.3701 B；w1 被拦赢家羊高/量子羊/IMPACT 全为 smart/weak）。改为复用现成机制 `STEADY_ONLY_ARM_ACTIVATE = ['market_newborn_hot']`（持续上涨清单 16 条末位含本臂；聪明钱与弱庄回退家族公共 15 条不含），`POINT_TYPE_VERSION` PT185 → **PT186**（FP96 不变），提交 `a6bc0bf0`；37 个策略相关单测同步全过（含 `_test_market_newborn_hot_arm` 改写为激活面仅 steady / smart·weak 15 条 不激活）。
+
+*steady-only 三窗引擎 A/B（2026-12-16；arm 工作树 `richer-js-t339s-arm` HEAD `a6bc0bf0` vs ctl 本地提交 `d7b07adc`〔仅 `STEADY_ONLY_ARM_ACTIVATE = []`，不推送〕；配置克隆自 `t337-arm-w48-1/2/3` + 钉住包 `t339-pin-v133` = `trading-standard-v1` v133；两臂横幅 `PT186/CF1/FP96/AF3/BPF3` + SPT6 + `t339-pin-v133 v1`；6/6 完整性三条 0/0/0；`preFilterSkipped` 同值 41817/35824/22954；DB stats 与 trades 全量重算逐位一致）*：
+- 实验行（留库不删）：arm `t339s-arm-w48-1/2/3` = `635798f6-f8fd-4d60-b4aa-160bbc237c03` / `824f9eba-a001-4f49-8b54-9f57689971cc` / `51bc4ece-e16e-4182-b0aa-3fc8ed00aa6a`；ctl `t339s-ctl-w48-1/2/3` = `57cfad78-375c-4858-b919-a46b0c6c1dcd` / `6f6e178b-d968-4d02-8721-3543a354bff7` / `977a4749-33ed-4fe5-80e2-6c65b8dbf131`。
+- w1：ctl 119 票 / 胜 57（47.90%）/ 净 +3.0310 B / 成本 27.40 B / ROI 11.06% → arm 110 票 / 胜 57（51.82%）/ +3.2931 B / 25.20 / 13.07% → Δ票 −9 / Δ胜 0 / Δ胜率 +3.92pt / **Δ净 +0.2620 B** / ΔROI +2.01pt。
+- w2：ctl 103 票 / 胜 50（48.54%）/ +6.7207 B / 22.80 / 29.48% → arm 96 票 / 胜 48（50.00%）/ +6.8569 B / 21.20 / 32.34% → Δ票 −7 / Δ胜 −2 / Δ胜率 +1.46pt / Δ净 +0.1362 B / ΔROI +2.87pt。
+- w3：ctl 78 票 / 胜 40（51.28%）/ +4.2490 B / 18.20 / 23.35% → arm 71 票 / 胜 37（52.11%）/ +4.2908 B / 16.00 / 26.82% → Δ票 −7 / Δ胜 −3 / Δ胜率 +0.83pt / Δ净 +0.0417 B / ΔROI +3.47pt。
+- **三窗合计：ctl 300 票 / 胜 147（49.00%）/ +14.0008 B / 成本 68.40 B / ROI 20.47% → arm 277 票 / 胜 142（51.26%）/ +14.4407 B / 成本 62.40 B / ROI 23.14% → Δ票 −23 / Δ胜 −5 / Δ胜率 +2.26pt / Δ净 +0.4400 B / ΔROI +2.67pt / Δ成本 −6.00 B**。逐窗 Δ净 / ΔROI / Δ胜率全正。
+- 实际拦截（`factor_gate_market_newborn_hot`）：三窗 10+7+8=25 条 P19 首买信号，25 个 token **全部 steady_trend_climb**；逐票 ctl→arm：w1 拦 9 票消失（仅 STORM ctl +0.0253 B 为赢家，其余全球性考/Gotta/躺羊/蝴蝶钻石手/迷因大貓貓/串串/PACHI/LEVEL 全亏）+ ANT 路径重买（ctl −0.0242 → arm +0.0005 B，Δ +0.0246）→ 净 +0.2620 B；w2 拦 6 票（疯狂的羊百亿 ctl +0.0111 为唯一赢家；CZ −0.0079 / 滚雪球 −0.0242 / TAIJI −0.0300 / DOGEFATHER −0.0335 / 暖居 −0.0518 全亏；另 1 条拦截信号你羊我啊 0xe101… 在 ctl 未成交）净 +0.1362 B；w3 拦 7 票（羊羊得意 +0.0680 / 宝贝羊 +0.0240 / 羊百万 +0.0041 为赢家，RUIHUI −0.0094 / 牛转乾坤 −0.0212 / 炸虾小猫 −0.0456 / SHRINCS −0.0592 全亏）+ 绿头鱼路径重买（ctl +0.0160 → arm +0.0183，Δ +0.0023）→ 净 +0.0417 B。
+- 与三家族误开对照：steady-only 三窗 +0.4400 B 与静态估计（steady 25 票 −0.4212 B 被拦 = 约 +0.42 B）同量级；三家族版 −0.3289 B 完全由额外激活的 smart/weak 子集拖累。
+- 旧三家族 A/B 六行（arm `62fec397`/`4da44ef3`/`4ba7193c`、ctl `93c3565a`/`7f44afb7`/`d4cda679`）与工作树 `richer-js-t339-arm`/`-ctl` 留档不删；现行代码 `a6bc0bf0`（PT186）为 steady-only。
+
 
 
 ---
