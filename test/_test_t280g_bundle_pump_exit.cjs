@@ -3,6 +3,8 @@
  *  + T288（2026-12-02 用户裁定「这两个捆绑块，需要间隔很近，并且捆绑钱包数量再大一些」）：间距键 + 订单无关块表
  *  + 钱包数线做成 FA 参数（缺省维持 5——22 票集合七臂对拍：抬到 6/7/8 均净负，取值待用户裁定）
  *  + T315 续四（2026-12-09 用户裁定「那就改成 ≥3 簇」，主包 v108——只存在一天即被续六取代）：簇数线 2 → 3
+ *  + T338（2026-12-16 用户「高热票容易卖飞，建议提高一下卖出条件」→ 三臂对拍后裁定「那就落 hot15 吧」，主包 v132 → v133）：**加高热豁免子句 `AND actTotalBnb15s < 1.9`**
+ *    （近 15 秒成交额 ≥1.9 BNB 的热票不触发全清，留仓交给其它卖腿；键缺失/非有限数 fail-closed 不触发）
  *  + T315 续六（2026-12-09 用户裁定「那就改为 最新一笔是卖出才离场…不需要探究太多了」，主包 v109）：**回到两簇 + anchorTickIsBuy == 0**
  *    （最新一笔 tick 是卖出才离场——拉盘后出现回落才认）。现行真值表：两簇 ∧ 间距 ≤30s 之后——
  *      · 最新一笔仍是买单（簇自己的买入 / 散买 flush）→ 不触发；   · 来一笔卖出 tick → 触发；
@@ -107,13 +109,13 @@ console.log('B. T288 相邻簇最小间距键 entryBundlePairGapSec（秒；不�
   });
   check('B2 ★案源形状·0x8ea194：9 钱包（+12s）/ 9 钱包（+14s）间隔 2s → 最新一笔仍是买单 → T315 续六起此刻不触发（T288 口径同一张因子表上 true）；随后出现卖出 tick → 计数 2、间距 2、anchorTickIsBuy=0 → 条件 true（原案源在本版重新触发）', () => {
     const X = '0xb2'; const fa = newFa(X); buyAt(fa, X, T0);
-    cluster(fa, X, T0 + 12000, 300, 9, 0.11); flushAt(fa, X, T0 + 13000, 301);
-    cluster(fa, X, T0 + 14000, 302, 9, 0.06); flushAt(fa, X, T0 + 15000, 303);
+    cluster(fa, X, T0 + 12000, 300, 9, 0.03); flushAt(fa, X, T0 + 13000, 301);
+    cluster(fa, X, T0 + 14000, 302, 9, 0.03); flushAt(fa, X, T0 + 15000, 303);
     const m = fm(fa, X, T0 + 16000);
     assert.strictEqual(m.entryBundleBuyClusters, 2); assert.strictEqual(m.entryBundlePairGapSec, 2); assert.strictEqual(m.anchorTickIsBuy, 1);
     assert.strictEqual(fire(m), false);
     assert.strictEqual(EV.evaluate(OLD288, m), true, 'T288 口径下该形状在买单上就触发');
-    sellAt(fa, X, T0 + 16000, 304, 0.5);
+    sellAt(fa, X, T0 + 16000, 304, 0.05);
     const m2 = fm(fa, X, T0 + 17000);
     assert.strictEqual(m2.entryBundleBuyClusters, 2); assert.strictEqual(m2.entryBundlePairGapSec, 2); assert.strictEqual(m2.anchorTickIsBuy, 0);
     assert.strictEqual(fire(m2), true);
@@ -165,16 +167,22 @@ console.log('B. T288 相邻簇最小间距键 entryBundlePairGapSec（秒；不�
     assert.strictEqual(m.entryBundleBuyClusters, 0); assert.strictEqual(m.entryBundlePairGapSec, null);
   });
   check('B8 间距恰线 + 最新 tick（T315 续六：两簇 ∧ 间距 ≤30s ∧ anchorTickIsBuy == 0）：30.0s → true；30.5s → false；最新一笔是买单 / 未知 → false；单簇 / 间距 null → false', () => {
-    assert.strictEqual(EV.evaluate(LEG.condition, { entryBundleBuyClusters: 2, entryBundlePairGapSec: 30, anchorTickIsBuy: 0 }), true);
-    assert.strictEqual(EV.evaluate(LEG.condition, { entryBundleBuyClusters: 2, entryBundlePairGapSec: 30.5, anchorTickIsBuy: 0 }), false);
-    assert.strictEqual(EV.evaluate(LEG.condition, { entryBundleBuyClusters: 2, entryBundlePairGapSec: 2, anchorTickIsBuy: 1 }), false);
-    assert.strictEqual(EV.evaluate(LEG.condition, { entryBundleBuyClusters: 2, entryBundlePairGapSec: 2 }), false, 'anchorTickIsBuy 缺失（null）= 最新 tick 未知 → fail-closed');
-    assert.strictEqual(EV.evaluate(LEG.condition, { entryBundleBuyClusters: 3, entryBundlePairGapSec: 2, anchorTickIsBuy: 1 }), false, '三簇但最新是买单也不触发');
-    assert.strictEqual(EV.evaluate(LEG.condition, { entryBundleBuyClusters: 1, entryBundlePairGapSec: 2, anchorTickIsBuy: 0 }), false);
-    assert.strictEqual(EV.evaluate(LEG.condition, { entryBundleBuyClusters: 2, entryBundlePairGapSec: null, anchorTickIsBuy: 0 }), false);
+    const B = (o) => EV.evaluate(LEG.condition, { actTotalBnb15s: 0, ...o });
+    assert.strictEqual(B({ entryBundleBuyClusters: 2, entryBundlePairGapSec: 30, anchorTickIsBuy: 0 }), true);
+    assert.strictEqual(B({ entryBundleBuyClusters: 2, entryBundlePairGapSec: 30.5, anchorTickIsBuy: 0 }), false);
+    assert.strictEqual(B({ entryBundleBuyClusters: 2, entryBundlePairGapSec: 2, anchorTickIsBuy: 1 }), false);
+    assert.strictEqual(B({ entryBundleBuyClusters: 2, entryBundlePairGapSec: 2 }), false, 'anchorTickIsBuy 缺失（null）= 最新 tick 未知 → fail-closed');
+    assert.strictEqual(B({ entryBundleBuyClusters: 3, entryBundlePairGapSec: 2, anchorTickIsBuy: 1 }), false, '三簇但最新是买单也不触发');
+    assert.strictEqual(B({ entryBundleBuyClusters: 1, entryBundlePairGapSec: 2, anchorTickIsBuy: 0 }), false);
+    assert.strictEqual(B({ entryBundleBuyClusters: 2, entryBundlePairGapSec: null, anchorTickIsBuy: 0 }), false);
+    // T338 高热豁免恰线
+    assert.strictEqual(B({ entryBundleBuyClusters: 2, entryBundlePairGapSec: 2, anchorTickIsBuy: 0, actTotalBnb15s: 1.89 }), true, '线下一分照触发');
+    assert.strictEqual(B({ entryBundleBuyClusters: 2, entryBundlePairGapSec: 2, anchorTickIsBuy: 0, actTotalBnb15s: 1.9 }), false, '恰线=热票豁免');
+    assert.strictEqual(B({ entryBundleBuyClusters: 2, entryBundlePairGapSec: 2, anchorTickIsBuy: 0, actTotalBnb15s: 5 }), false);
+    assert.strictEqual(EV.evaluate(LEG.condition, { entryBundleBuyClusters: 2, entryBundlePairGapSec: 2, anchorTickIsBuy: 0 }), false, 'actTotalBnb15s 缺失 → fail-closed 不触发');
   });
   check('B8b 超高市值豁免（T288 续 2026-12-07 用户裁定「豁免超高市值」）：marketCap >= 27 → 不触发；<27 / null / 0=未知 → 照触发', () => {
-    const fire2 = (mc) => EV.evaluate(LEG.condition, { entryBundleBuyClusters: 2, entryBundlePairGapSec: 2, anchorTickIsBuy: 0, marketCap: mc });
+    const fire2 = (mc) => EV.evaluate(LEG.condition, { entryBundleBuyClusters: 2, entryBundlePairGapSec: 2, anchorTickIsBuy: 0, actTotalBnb15s: 0, marketCap: mc });
     assert.strictEqual(fire2(26.99), true, '线下一分照触发');
     assert.strictEqual(fire2(27), false, '恰线=超高市值豁免');
     assert.strictEqual(fire2(100), false, '远超高不触发');
@@ -258,7 +266,7 @@ console.log('D. 实时两阶段喂食（价格段先到、钱包段后回填且�
     assert.strictEqual(fire(fm(P0.fa, '0xd2', T0 + 21000)), true);
   });
   /** 三簇形状（两簇后面再来第三簇 +16s，各跟一个散买块让它闭合）——续六下簇数不再加分，只用来验证两阶段喂食的判定时序 */
-  const scenario3 = () => [...scenario(), ...Array.from({ length: 8 }, (_, i) => [T0 + 16000 + i * 100, 914, 0.06, `c${i}`]), [T0 + 17000, 915, 0.02, 'x3']];
+  const scenario3 = () => [...scenario(), ...Array.from({ length: 8 }, (_, i) => [T0 + 16000 + i * 100, 914, 0.03, `c${i}`]), [T0 + 17000, 915, 0.02, 'x3']]; // 第三簇 8×0.03=0.24B（≥0.2 成簇；总 15s 内成交 <1.9 不触发 T338 高热豁免）
   check('D3b 两阶段喂食：三簇形状下价格段全到、钱包段乱序回填 → 最新是买单不触发；钱包段到齐后来一笔卖出 → 触发', () => {
     const X = '0xd3b'; const rows = scenario3();
     const faD = newFa(X); buyAt(faD, X, T0); for (const [ts, bn, bnb, w] of rows) faD.processTick(mk(X, ts, bn, bnb, w));
@@ -355,9 +363,9 @@ console.log('C. 投影与包');
     const e = FactorBuilder.buildFactorValuesForTimeSeries({});
     assert.strictEqual(e.entryBundleBuyClusters, null); assert.strictEqual(e.entryBundlePairGapSec, null);
   });
-  check('C2 部署包 bundlePumpExit 腿：两簇 ∧ 相邻间距 ≤30s ∧ 最新一笔是卖出 ∧ 非超高市值 全清 bypass P2 冷却 10s（T315 续六；位置不变）', () => {
+  check('C2 部署包 bundlePumpExit 腿：两簇 ∧ 相邻间距 ≤30s ∧ 最新一笔是卖出 ∧ 近 15s 成交 <1.9B ∧ 非超高市值 全清 bypass P2 冷却 10s（T315 续六 + T338；位置不变）', () => {
     assert.ok(LEG, '腿在位');
-    assert.strictEqual(LEG.condition, 'entryBundleBuyClusters >= 2 AND entryBundlePairGapSec <= 30 AND anchorTickIsBuy == 0 AND (marketCap < 27 OR marketCap IS NULL)');
+    assert.strictEqual(LEG.condition, 'entryBundleBuyClusters >= 2 AND entryBundlePairGapSec <= 30 AND anchorTickIsBuy == 0 AND actTotalBnb15s < 1.9 AND (marketCap < 27 OR marketCap IS NULL)');
     assert.strictEqual(LEG.bypassDebounce, true);
     assert.strictEqual(LEG.priority, 2);
     assert.strictEqual(LEG.cooldownSec, 10);
@@ -367,7 +375,7 @@ console.log('C. 投影与包');
   check('C3 getFactorKeys 探针含两键 + 腿条件过三防线校验（未知因子被拦的反证一并）', () => {
     const fa = new FA({ fourmemeWs: {} }, { info() {}, warn() {}, error() {} });
     const KEYS = fa.getFactorKeys();
-    assert.ok(KEYS.has('entryBundleBuyClusters') && KEYS.has('entryBundlePairGapSec'));
+    assert.ok(KEYS.has('entryBundleBuyClusters') && KEYS.has('entryBundlePairGapSec') && KEYS.has('actTotalBnb15s'));
     const ev = new ConditionEvaluator();
     assert.deepStrictEqual(ev.validateCondition(ev.parseCondition(LEG.condition), KEYS).errors, []);
     const bad = ev.validateCondition(ev.parseCondition(LEG.condition.replace('entryBundlePairGapSec', 'entryBundlePairGap')), KEYS).errors;
@@ -404,16 +412,45 @@ console.log('F. T315 续六 回到两簇 + anchorTickIsBuy == 0（2026-12-09 用
     assert.strictEqual(fire(fm(fa, X, T0 + 14500)), false);
   });
   check('F4 间距 >30s / 间距 null / 超高市值：即便是卖出 tick 也不触发（既有约束在新子句下照常生效）', () => {
-    assert.strictEqual(EV.evaluate(LEG.condition, { entryBundleBuyClusters: 2, entryBundlePairGapSec: 31, anchorTickIsBuy: 0, marketCap: 10 }), false);
-    assert.strictEqual(EV.evaluate(LEG.condition, { entryBundleBuyClusters: 2, entryBundlePairGapSec: null, anchorTickIsBuy: 0, marketCap: 10 }), false);
-    assert.strictEqual(EV.evaluate(LEG.condition, { entryBundleBuyClusters: 2, entryBundlePairGapSec: 2, anchorTickIsBuy: 0, marketCap: 27 }), false);
-    assert.strictEqual(EV.evaluate(LEG.condition, { entryBundleBuyClusters: 4, entryBundlePairGapSec: 2, anchorTickIsBuy: 0, marketCap: 26.99 }), true);
+    const F = (o) => EV.evaluate(LEG.condition, { actTotalBnb15s: 0, anchorTickIsBuy: 0, ...o });
+    assert.strictEqual(F({ entryBundleBuyClusters: 2, entryBundlePairGapSec: 31, marketCap: 10 }), false);
+    assert.strictEqual(F({ entryBundleBuyClusters: 2, entryBundlePairGapSec: null, marketCap: 10 }), false);
+    assert.strictEqual(F({ entryBundleBuyClusters: 2, entryBundlePairGapSec: 2, marketCap: 27 }), false);
+    assert.strictEqual(F({ entryBundleBuyClusters: 4, entryBundlePairGapSec: 2, marketCap: 26.99 }), true);
+    assert.strictEqual(F({ entryBundleBuyClusters: 2, entryBundlePairGapSec: 2, marketCap: 10, actTotalBnb15s: 1.9 }), false, '热票豁免');
   });
   check('F5 腿形状不变：cards all / bypassDebounce / priority 2 / cooldownSec 10 / 位置 id sell_15_2；描述带 T315 续六 留痕', () => {
     assert.strictEqual(LEG.cards, 'all'); assert.strictEqual(LEG.bypassDebounce, true); assert.strictEqual(LEG.priority, 2); assert.strictEqual(LEG.cooldownSec, 10);
     assert.strictEqual(PACK.sellLegs.indexOf(LEG), 15);
-    assert.ok(/T315 续六/.test(LEG.description) && /anchorTickIsBuy == 0/.test(LEG.description), '描述应留痕 T315 续六');
+    assert.ok(/T315 续六/.test(LEG.description) && /anchorTickIsBuy == 0/.test(LEG.description) && /T338/.test(LEG.description) && /actTotalBnb15s/.test(LEG.description), '描述应留痕 T315 续六 + T338');
   });
 }
-console.log(`\nT280g+T288+T315 续六 捆绑拉盘离场单测：${passed} 通过，${failed} 失败`);
+console.log('G. T338 高热豁免子句 actTotalBnb15s < 1.9（2026-12-16 用户「高热票容易卖飞，建议提高一下卖出条件」→ 三臂对拍后裁定「那就落 hot15 吧」）');
+{
+  check('G1 ★事故现场反证：15 秒内成交 2.0B 的热票（两簇 + 卖出 tick 全满足，其余子句全真）→ 现行条件 false、旧口径（v132 无 actTotalBnb15s 子句）在同一张因子表上 true', () => {
+    const X = '' + '0xg1'; const fa = newFa(X); buyAt(fa, X, T0);
+    cluster(fa, X, T0 + 2000, 500, 8, 0.12); flushAt(fa, X, T0 + 3000, 501);   // 0.96 + 0.01
+    cluster(fa, X, T0 + 4000, 502, 8, 0.12); flushAt(fa, X, T0 + 5000, 503);   // 0.96 + 0.01 → 15s 内约 1.94B
+    sellAt(fa, X, T0 + 6000, 504, 0.05);
+    const m = fm(fa, X, T0 + 7000);
+    assert.strictEqual(m.entryBundleBuyClusters, 2); assert.strictEqual(m.entryBundlePairGapSec, 2); assert.strictEqual(m.anchorTickIsBuy, 0);
+    assert.ok(m.actTotalBnb15s >= 1.9, '热票读数 actTotalBnb15s=' + m.actTotalBnb15s);
+    const OLD = 'entryBundleBuyClusters >= 2 AND entryBundlePairGapSec <= 30 AND anchorTickIsBuy == 0 AND (marketCap < 27 OR marketCap IS NULL)';
+    assert.strictEqual(EV.evaluate(OLD, m), true, '旧口径（v132）同表触发');
+    assert.strictEqual(fire(m), false, 'T338：热票豁免');
+  });
+  check('G2 冷票（同形状但 15 秒成交 <1.9B）→ 现行条件 true；15 秒窗滑过后成交额降下来 → 重新可触发', () => {
+    const X = '' + '0xg2'; const fa = newFa(X); buyAt(fa, X, T0);
+    cluster(fa, X, T0 + 2000, 500, 6, 0.05); flushAt(fa, X, T0 + 3000, 501);  // 0.30 + 0.01
+    cluster(fa, X, T0 + 4000, 502, 6, 0.05); flushAt(fa, X, T0 + 5000, 503);  // 0.30 + 0.01
+    sellAt(fa, X, T0 + 6000, 504, 0.05);
+    const m = fm(fa, X, T0 + 7000);
+    assert.ok(m.actTotalBnb15s < 1.9, '冷票读数 actTotalBnb15s=' + m.actTotalBnb15s);
+    assert.strictEqual(fire(m), true);
+    // 窗口滑过：T0+19000 时 cutoff=T0+4000，T0+2000 的簇块不在 15s 窗内 → 读数下降
+    const m2 = fm(fa, X, T0 + 19000);
+    assert.ok(m2.actTotalBnb15s < m.actTotalBnb15s, '滑窗应衰减');
+  });
+}
+console.log(`\nT280g+T288+T315 续六+T338 捆绑拉盘离场单测：${passed} 通过，${failed} 失败`);
 process.exit(failed ? 1 : 0);
