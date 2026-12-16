@@ -9699,6 +9699,53 @@ AND tradedBlkCount >= 3 AND minMaxBlockSpan >= 3
 
 ---
 
+
+---
+
+## T344 高点站住臂·「空心的线」两条显式激活因子门臂 `high_hold_thin_roundtrip` / `high_hold_thin_turnover`（FP98 / PT187；2026-12-16 用户「候选 A/B 都有合理之处，我觉得可以都试试，如果没问题可以都落」）
+
+*起因*：用户看 `r1-all-w48-1`（`ffc3e5c1`）票 **我羊你啊** `0x42dd04f52bbde8e3ef8d7fd1ddbcac4b274d7777` 信号页「线很单薄，交易额有点少，对于一个这么高市值的代币，这个活跃度撑不起来，基本上就是庄自己玩了」→ 追问同窗 **PUNCH** `0xe3374e743b41d8ebab5f35fb798cf3f4dea27777`「也类似，能控住吗？」。
+
+*案源 1（我羊你啊，flap）*：fire `2026-12-15T10:09:46.5Z` @ 市值 22.9 BNB（`high_hold_retail` P27，0.2 BNB 买入 89 秒后下跌止损A −32.2%，pnl −0.0644 B）。
+- 单钱包 `0xf16e0e04…dc60` 用 0.002 BNB 级微单「买 X 原数卖回 X」把线钉在 22.3~23.2：fire 前 495 笔占 247 笔（49.9%，138 买/109 卖，笔均 0.0037 BNB）；全 26h 3835/9395 笔（40.8%），买→卖 token 量中位比 1.000；另有 10 来个钱包各 8~20 笔、笔均 0.002~0.005 BNB 同款微单群。
+- fire 因子表：`exactRoundTripSellSharePct` **90.05** / `crossWalletExactSellCount` **103**；`actAvgTradeBnb` **0.0062** vs `marketAvgTradeBnb10m` 0.061（10%）；`actTotalBnb30s` 0.237 = 市值 **1.0%**、`actTotalBnb60s` 0.669 = **2.9%**；fire 前 78% 笔 <0.01 BNB（金额仅 9.8%）；前 30s 34 笔里 30 笔（88%）同钱包 15 买 15 卖。
+- 现行五臂全漏：`high_hold_peak_dry` 只差 `relTrades60s 48 > 25`（`postPeakLiqPct 0.25 ≤ 8`、`athVsLaunchPct 238 ≥ 100` 已过关——被刷单笔数顶出局）；`long_gap 63` / `60s_band 7.93` / `mean180_premium 4.54` / `machine_net_buy −0.0099` 均不命中。audit `hit` 里已有 `tiny_buy_crowd` / `mm_exact_roundtrip` 等 10 条但不在 HHR 激活清单。
+
+*案源 2（PUNCH）*：fire `2026-12-14T19:49:39.5Z` @ 市值 16.0 BNB（P27，−32.2%；之后 P22 回补轮另算）。与前案不同：不是单钱包对倒（fire 前 111 笔 55 钱包、单钱包最多 7 笔），但同样「原数卖回 + 微单撑线」：`exactRoundTripSellSharePct 83.33` / `crossWalletExactSellCount 2` / `actAvgTradeBnb 0.0147` vs 全市场 0.124（12%）；30s 成交 0.372 = 市值 2.3%；`actTotalBnb60s/marketCap = 4.55%`。
+
+*设计（机制先行，FA 既有键零新增取数；显式激活臂、仅 `high_hold_retail` policy、触发帧当场拒）*：
+- **`high_hold_thin_roundtrip`**（类别 `anti_cheat`「反作弊识别·原数往返微单撑线」）：`exactRoundTripSellSharePct >= 60 ∧ crossWalletExactSellCount >= 2 ∧ actAvgTradeBnb / marketAvgTradeBnb10m <= 0.3`；常量 `HIGH_HOLD_THIN_ROUNDTRIP_MIN_SELL_SHARE_PCT=60 / MIN_CROSS_SELLS=2 / MAX_AVG_TRADE_RATIO=0.3`；键缺席/非有限数/分母非正 fail-open。
+- **`high_hold_thin_turnover`**（类别 `liquidity`「活跃度流动性·高市值低换手空心」）：`marketCap >= 12 ∧ actTotalBnb60s / marketCap < 0.03`；常量 `HIGH_HOLD_THIN_TURNOVER_MIN_MCAP_BNB=12 / MAX_60S_RATIO=0.03`。
+- 不把「成交额低」单独立门（T317 续五/续九与四窗扫描已否证低活跃桶=亏桶：`act30/mcap ≤ 2%` 静态 ROI +33%、`act60/mcap ≤ 3%` 打平）——A 用原数往返占比 + 笔均远低于全市场抓「刷出来的量」，B 用高市值 + 60s 换手抓「换手撑不起市值」。
+- 静态四窗 1216 基线 HHR 已成交 101 回合（pnl +5.80 B / ROI 28.7%）：A 命中 10 回合 2 胜 Σ−0.1686 B / ROI −8.4%（w1 8 −0.179 / w2 2 +0.010）；B 命中 14 回合 5 胜 Σ−0.2423 B / ROI −8.7%（w1 −0.132 / w2 −0.135 / w3 +0.002 / w4 +0.022；阈值脆，<4% 被 w3 赢家拉正）。两案源：我羊你啊 A+B 双命中（链序 A 领拒）；PUNCH A 命中、B 不命中（换手 4.55%）。
+
+*实现（提交 `528aac2d` + 案号修正 `7f05ddcf`）*：
+- `src/market-analysis/factor-pre-buy-check.js`：`FP96 → FP98`（FP97 被并行分支 `origin/route1-ab` 占用，不复用）；两臂函数/常量/门行/类别映射/GATE_ARM_CODES/ACTIVATION_ONLY 末位/onlyHits/buildFactorGates/导出。
+- `src/market-analysis/point-type-router.js`：`PT186 → PT187`；`high_hold_retail.policy.factorCheckArmActivate` 追加两条（5 → 7 臂）。
+- 信号页镜像 `experiment_signals.js` + 模板 ?v=471 → 472。
+- 单测 `_test_high_hold_gate_arms.cjs` 新增 G1~G8（常量/两臂真值表/恰线/fail-open/两案源帧回归/真门层链序/门行文案/镜像与源码锁/触发层零改动；全文 46 条）并通过；全量相关单测同步 FP98/PT187、门码 69、门行链序。案号初写 T343、发现并行会话 T343 为卖出侧回撤分档止损 → 改记 **T344**（代码/测试/实验名同步）。
+- ⚠并行会话 T345（`926a1ea3`/`fa843650`，FP99 / PT188）随后把 `high_hold_machine_net_buy` 退役；现行 HHR policy 六臂 = `high_hold_peak_dry` / `high_hold_long_gap` / `high_hold_60s_band` / `high_hold_mean180_premium` / `high_hold_thin_roundtrip` / `high_hold_thin_turnover`，两条 thin 臂在现行 main 保持激活。
+
+*四窗引擎 A/B（2026-12-16；同代码对照：ctl 工作树 `/home/ubuntu/richer-js-t343-ctl` HEAD `ca92b873` PT186/FP96 vs arm 工作树 `/home/ubuntu/richer-js-t343-arm` HEAD `7f05ddcf` PT187/FP98；两臂均钉主包 `trading-standard-v1 v134`；实验克隆自四窗 1216 基线）*：
+- 实验行（留库不删）：ctl `t344-ctl-w48-1..4` = `b9e1fdcd-51fd-42df-a28c-1b23e68fbf42` / `d6ffa559-6aa8-4397-87e0-02e07de5487d` / `89c74829-f0f0-43bc-b2ed-b3eb548d5fe0` / `684b5e22-be75-477d-9859-08b0bbefb36a`；arm `t344-arm-w48-1..4` = `c2196d97-7fab-4f33-b78b-b63b88064404` / `ae27d64b-5461-4642-b398-d296178f1c37` / `9dc06c3f-9eeb-4114-abc9-bbc9878c5d32` / `dc676f93-d0e4-4ff6-9f1c-668857807192`（曾名 `t343-arm-*` 已改）。
+- 跑批：`EXPECT_FP=… bash scripts/tmp-run-backtests-serial.sh <ctl ca92b873|arm 7f05ddcf> t344ctl|t344arm 3600 PT186|PT187 "trading-standard-v1 v134" <4 ids>`，ctl/arm 均 `SERIAL_DONE rc=0`；8/8 完整性三条全 0；两臂每窗 `preFilterSkipped` 同值 40549/39988/30887/10757；引擎横幅 PT/FP/包版本正确。
+
+| 窗 | ctl（PT186/FP96，v134） | arm（PT187/FP98，v134） | Δ |
+|---|---|---|---|
+| w1 | 115 票 / 胜 54（47.0%）/ +1.7666 B / 成本 26.8 / ROI 6.59% | 107 票 / 胜 53（49.5%）/ **+1.9998 B** / 成本 24.2 / **8.26%** | 票 −8 / Δ胜率 +2.50pt / **Δ净 +0.2332 B** / ΔROI +1.67pt |
+| w2 | 108 / 52（48.1%）/ +5.6163 B / 24.0 / 23.40% | 100 / 49（49.0%）/ **+5.7413 B** / 22.4 / **25.63%** | 票 −8 / +0.90pt / **+0.1250 B** / +2.23pt |
+| w3 | 86 / 45（52.3%）/ +6.8924 B / 18.8 / 36.66% | 83 / 43（51.8%）/ **+6.8905 B** / 18.2 / **37.86%** | 票 −3 / −0.50pt / −0.0019 B / +1.20pt |
+| w4 | 24 / 14（58.3%）/ +1.8765 B / 6.0 / 31.28% | 23 / 13（56.5%）/ **+1.8541 B** / 5.8 / **31.97%** | 票 −1 / −1.80pt / −0.0224 B / +0.69pt |
+| **合计** | **333 票 / 胜 165（49.55%）/ +16.1518 B / 成本 75.6 / ROI 21.37%** | **313 票 / 胜 158（50.48%）/ +16.4857 B / 成本 70.6 / ROI 23.35%** | 票 −20 / **Δ胜率 +0.93pt** / **Δ净 +0.3339 B** / **ΔROI +1.99pt** |
+
+- 逐窗 ROI 全正；净额 w1/w2 正、w3/w4 小负（w3 −0.0019 / w4 −0.0224 B），w4 样本仅 23 票。
+- 实际拦截（arm 四窗 HHR 信号共 22 条 / 四窗：w1 10、w2 8、w3 3、w4 1）：
+  - `high_hold_thin_roundtrip` 10 条：w1 PUNCH / GOHAN / 羊毛 / 我羊你啊 / 羊气 / 羊装整定 / 벨라 / 除夕夜不打羊；w2 超级病毒 / 雪球羊；
+  - `high_hold_thin_turnover` 12 条：w1 跨年羊 / AKIT；w2 懒羊羊 / 大橘 / 科科 / 翔 / GOAT / 黄羊；w3 绿头鱼 / 짤코인 / 羊富贵；w4 LJC。
+  - 22 条在 ctl 全为已执行 HHR 买信号（票级净额合计约 −0.348 B：14 亏 7 盈 1 平；唯一较大误伤 羊毛 +0.1135 B，其余赢家超级病毒 +0.0375 / LJC +0.0225 / 绿头鱼 +0.0183 / 翔 +0.0125 / 科科 +0.0010 / 羊富贵 +0.0004；两案源我羊你啊 −0.0644、PUNCH −0.0596 均被 `factor_gate_high_hold_thin_roundtrip` 拦下）；与引擎 Δ 净额 +0.3339 B 同向同量级（差来自回补腿联动/成本）。
+- 结论：2026-12-16 用户「候选 A/B 都有合理之处……如果没问题可以都落」→ 四窗 A/B Δ净正 / ΔROI +1.99pt / Δ胜率 +0.93pt、完整性全 0、逐窗 ROI 全正 → **两条落定并保持激活**（FP98 / PT187 → 现行已随 T345 升至 FP99 / PT188，两臂仍在 HHR 六臂清单）。
+- 留档：本地无新增数据脚本（静态用四窗 `logs/mm-audit-20261216-4w/audit-w{1..4}.jsonl.gz`）；182 `/home/ubuntu/t344-ab-chain.sh` / `/home/ubuntu/t344-ab-chain.out`、两工作树 `richer-js-t343-ctl` / `richer-js-t343-arm`；详档 auto-memory。
+
 ## T345 机器钱包名单 v2 更新 + 高点站住臂 `high_hold_machine_net_buy` 退役（FP99 / PT188；2026-12-16 用户裁定「好，1」）
 
 *起因*：用户看 `r1-all-w48-1`（`ffc3e5c1`）票 胶带猫 `0x608c38dadab217d3bcb2b522c96b385c69967777` 信号页「机器参与有点多，我们应该是有一个机器参与过多的门控的，没起效果吗？」。先查该票两条已执行买信号：① `high_hold_retail`（23:28:28.8，成交后 −12.88%）——本臂已激活且算出 `machineNetBuy180 = 0.082`（< 0.149）未拦；② `downtrend_recovery_reentry`（23:32:44.4，−21.70%）——该类型 policy `factorCheckArms: skip` / `fpActiveArms: []`，本臂未激活（值 −0.3734）。同时发现信号页 ⚙️ 机器标记用的动态名单（`/api/rosters/arb-bot-wallets` 与 BP 臂 `arb_bot_holdings`，`gmgn_wallet_profiles` tags `{arbitrager,sandwich_bot,wash_trader}` = 1581 址）与 FA `machineNetBuy180` 用的静态 `config/rosters/machine-wallets.json`（609 址）不是同一份——用户遂问名单是否该更新。
