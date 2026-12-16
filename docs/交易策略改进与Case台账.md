@@ -9455,3 +9455,30 @@ AND tradedBlkCount >= 3 AND minMaxBlockSpan >= 3
 - 六行留库不删：arm `bfa4a338` / `d966af0f` / `d4e2e3b5`，ctl `11db2e2a` / `b860868f` / `9e05ff17`；182 worktree `richer-js-t317x12-arm`（`1af01a95`）/ `richer-js-t317x12-ctl`（`35c123ef`）留档。
 
 *落定（2026-12-16 用户看完扫描后裁定「好，落这个门吧」）*：`high_hold_machine_net_buy` 为 `high_hold_retail` policy 第 5 条显式激活臂（`machineNetBuy180 >= 0.149`，FP93 / PT182，代码侧 policy，主包 / 策略包零改动）；`high_hold_retail` 类型注册表仍缺省 `active:false`，实验级启用 HHR 时生效；A/B 六行留库不删。
+
+
+## T336 做市买点帧门·早买点历史最高涨幅过高臂 `mm_early_high_ath`（FP94 / PT183；2026-12-16 落地）
+
+*起因*：用户「mm_early_confirm 尚未进行过进一步的优化，从因子扫描角度，它还有优化空间吗？」→ 对现行池 `t317x12-arm-w48-1/2/3` 的 `mm_early_confirm` 已执行回合做全因子扫描（fire 帧 `trendFactors` ~396 键 + 派生比 + 现有臂 rawHits；单元=本类型 FIFO 回合、逐票与引擎官方 `calculateTokenPnL` 对账 0 失败）→ 用户「好，先 A，继续推动吧」。
+
+*类型现状（扫描口径）*：现行池 111 个早买回合（w1 44 / w2 37 / w3 30，成本恒 0.20 BNB/回合），基线 46% / ROI +11.0% / +2.451 B；形态：前提未确认超时 68 回合（61%）ROI −2.6% / −0.359 B；确认帧门拒 18 回合（16%）ROI +16.4% / +0.590 B（94% 胜）；确认后常规离场 25 回合（23%）ROI +44.4% / +2.220 B；头部 6 张（WWMI +0.701 / FIST +0.613 / 马上有¥ +0.545 / CHAINWORKS +0.252 / 周继平 +0.249 / 小丑鼻子 +0.160）贡献 2.52 B 全部来自确认后路径。
+*扫描候选（三窗规则同 HHR）*：严格旧规则过线 4 条——`athVsFloorPct >= 150`（22 回合 9/7/6，36% / −5.5% / −0.244 B；留 89 回合 48% / +15.1% / +2.695 B）、`marketNewbornCount1h < 89`（22 回合 23% / −8.5% / −0.372 B，宏观时段因子）、`exactRoundTripSellSharePct < 20`（23 回合 30% / −6.4% / −0.293 B，实质=有卖单但无原数卖回）、`top2BundleClusterHoldCircPct < 49.9`（22 回合 36% / −5.3% / −0.235 B）；放宽规则另有 `currentVsLaunchPct >= 153`（11 回合 −8.5% / −0.187 B；≥150 16 回合 −7.2% / −0.231 B）、`marketCap/fdv >= 14`（12 回合 −6.9%）、`launchConstVsPct >= 155`（12 回合 −7.6%）、`maxBlockDropPct < 3.4`、`tradedBlkConcPct < 27.17`。A = 「早买点位已在区间高位」簇（`currentVsLaunchPct >= 150` / `athVsFloorPct >= 150`）；旧池 T333（131 回合，含 T335 famous_heavy 拦掉前的 20 个早买）27 回合 33% / −4.8% / −0.258 B 三窗全负；阈值曲线 `currentVsLaunchPct >=140` −0.5% / `>=150` −7.2% / `>=153` −8.5% / `>=160` −7.6%；头部 6 大赢家全部不命中。
+
+*判据*：`athVsFloorPct >= 150`（FA 既有键：历史最高可靠价 vs 发行地板锚涨幅 %——全史最高较地板锚已涨 ≥150% = 早买点位已在历史高位/曾冲高回落；键缺席 / 非有限数 fail-open）。类别 `entry`「点位形态·早买点历史最高已涨过高」；显式激活臂末位，仅 `mm_early_confirm` policy `factorCheckArmActivate` 第 12 条激活（`market_maker_regular_pit` policy 不含本臂——确认帧补门按普通做市币 policy，本臂在确认帧不激活；未进 `CONFIRM_GATE_SKIP_ARM_CODES`）；触发帧当场拒、不推迟，主包 / 策略包触发层零改动。
+
+*实现（main `ff53fe7c`）*：
+- `src/market-analysis/factor-pre-buy-check.js`：`FACTOR_PREBUY_VERSION` FP93 → **FP94**；新常量 `MM_EARLY_HIGH_ATH_MIN_PCT = 150`、`armMmEarlyHighAth(tf)`（读 `athVsFloorPct`）；`FACTOR_GATE_CATEGORY_BY_ID` 加 `mm_early_high_ath: 'entry'`（紧跟 high_hold_machine_net_buy 与镜像键序一致）、`GATE_ARM_CODES` 末位、`ACTIVATION_ONLY_ARM_CODES` 末位、`buildFactorGates` 门行末位（id `mm_early_high_ath` / label「点位形态·早买点历史最高已涨过高」/ line 含 `athVsFloorPct>=150%`）、`evaluateFactorPreBuy` 臂函数 / `onlyHits` 末位 / `buildFactorGates` parts / 导出。
+- `src/market-analysis/point-type-router.js`：`POINT_TYPE_VERSION` PT182 → **PT183**；`mm_early_confirm.policy.factorCheckArmActivate` 追加末位第十二条 `'mm_early_high_ath'`（普通做市币 policy 保持 15 条不变）。
+- 信号页镜像 `experiment_signals.js` 类别 `mm_early_high_ath: 'entry'`（紧跟 high_hold_machine_net_buy）；模板 `?v=468 → 469`；`scripts/mm-early-study/ab-definition-confirm.cjs` 早买 policy 同步追加早买专属臂（EARLY_ONLY_ARMS）。
+- 单测：新增 `_test_mm_early_high_ath_arm.cjs` 13 条（真值表 150 恰线 / 真 FA 端到端 / 版本 FP94·PT183 / 激活面仅 mm_early_confirm / 确认帧不激活 / 链序 / 门行 / 镜像模板 / 源码锁 / 扫描案源帧回归）；受影响 40 个单测同步（FP94/PT183、门码 65、门行 76、GATE_ARM_CODES 65、各臂末位/倒数位次、早买 policy 12 条、模板 469）。全量受影响测试通过（无关基线失败如 `_test_signal_gate_engine` / `_test_activity_window_factors` 等在 dcff419a 同样存在）。
+
+*引擎 A/B（2026-12-16 三窗 w48-1/2/3；代码 `ff53fe7c`（arm 工作树 HEAD）vs ctl 本地对拍提交 `1ab34aa4`（仅从 `mm_early_confirm` policy 移除 `mm_early_high_ath`，不推送）；配置克隆自 `t317x12-arm-w48-1/2/3`（包 `t323-pin-v132 v1`）；两臂引擎横幅均 `PT183/CF1/FP94/AF3/BPF3` + SPT6 + `t323-pin-v132 v1`；6/6 完整性三条全 0，两臂每窗 `preFilterSkipped` 同值 41817/35824/22954）*：
+- 实验行：arm `t336-arm-w48-1/2/3` = `d0ba1151-6874-411b-ae70-49b6fc77e7a0` / `b07103ff-f82d-4c23-8121-87d9ef7bddfe` / `2bd5f2c9-8512-464c-9494-2911aaddf424`；ctl `t336-ctl-w48-1/2/3` = `69a22634-95af-4513-bd8c-284ab994733d` / `876af418-a19b-41b5-a656-73f9f603887d` / `cf325c51-ee07-4df1-a94a-87f4ddded6e8`。
+- w1：ctl 134 票 / 胜 64（47.76%）/ +2.6806 B / 成本 30.60 / ROI 8.76% → arm 125 票 / 胜 60（48.00%）/ +2.7273 B / 28.80 / 9.47% → Δ票 −9 / Δ胜 −4 / Δ胜率 +0.24pt / Δ净 +0.0467 B / ΔROI +0.71pt（9 条早买信号全拦、9 票不再买，ctl-only 回合净 −0.0468 B）。
+- w2：ctl 114 票 / 胜 54（47.37%）/ +6.5105 B / 成本 25.20 / ROI 25.84% → arm 108 票 / 胜 52（48.15%）/ +6.6252 B / 24.00 / 27.60% → Δ票 −6 / Δ胜 −2 / Δ胜率 +0.78pt / Δ净 +0.1147 B / ΔROI +1.76pt（拦 7 条早买信号：6 票不再买，ctl-only 净 −0.1220 B；`上车` 早买被拦后由普通做市币腿持有，pnl +0.0214 → +0.0140 B，−0.0074 B）。
+- w3：ctl 84 票 / 胜 40（47.62%）/ +4.0854 B / 成本 19.80 / ROI 20.63% → arm 80 票 / 胜 40（50.00%）/ +4.2598 B / 18.80 / 22.66% → Δ票 −4 / Δ胜 0 / Δ胜率 +2.38pt / Δ净 +0.1744 B / ΔROI +2.03pt（拦 6 条早买信号：4 票不再买 [−0.0342 B 省下]；`水姆币` 被拦后改由 high_hold_retail 持有，−0.0415 → +0.0780 B，+0.1195 B；`JACKY` 仅剩 HHR 仓位，+0.0097 → +0.0305 B，+0.0207 B）。
+- **三窗合计：ctl 332 票 / 胜 158（47.59%）/ +13.2765 B / 成本 75.60 B / ROI 17.56% → arm 313 票 / 胜 152（48.56%）/ +13.6123 B / 成本 71.60 B / ROI 19.01% → Δ票 −19 / Δ胜 −6 / Δ胜率 +0.97pt / Δ净 +0.3358 B / ΔROI +1.45pt / 成本 −4.00 B**。三窗逐窗净额、ROI、胜率全部正向。
+- 实际拦截：本臂 `factor_gate_mm_early_high_ath` 三窗 9+7+6=22 条买信号（全为 P29 早买）；19 票不再买入、3 票改由其他腿持有（上车→普通做市币；水姆币→高点站住；JACKY 高点站住仓位保留）。被拦名单：w1 애옹 / 모두아이 / 早安暴富 / TAKE / 比羊德 / がぼたん / CASHCAT / AICoin / 月球币；w2 CASHEEP / 天堂的 / CYBERCAT / 上车 / SMARTMAN / 咩都有 / SHEEP；w3 JACKY / 41 / 白左 / 水姆币 / BOB / Calypso。
+- 六行留库不删：arm `d0ba1151` / `b07103ff` / `2bd5f2c9`，ctl `69a22634` / `876af418` / `cf325c51`；182 worktree `richer-js-t336-arm`（`ff53fe7c`）/ `richer-js-t336-ctl`（`1ab34aa4`）留档。
+
+*落定（2026-12-16 用户指令「好，先 A，继续推动吧」）*：`mm_early_high_ath` 为 `mm_early_confirm` policy 第 12 条显式激活臂（`athVsFloorPct >= 150`，FP94 / PT183，代码侧 policy，主包 / 策略包零改动）；A/B 六行留库不删。
