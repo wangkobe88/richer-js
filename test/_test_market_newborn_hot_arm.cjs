@@ -1,6 +1,6 @@
 #!/usr/bin/env node
 'use strict';
-// T339 持续上涨臂·市场过热新币过多臂 market_newborn_hot（FP99 / PT188）零 DB 零网络单测
+// T339 持续上涨臂·市场过热新币过多臂 market_newborn_hot（FP100 / PT188）零 DB 零网络单测
 // 判据 = FA 既有键 marketNewbornCount1h >= 98（过去 60 分钟全市场新出生代币数；无新 FA 键）
 // 激活面 = 仅 steady_trend_climb（移入 STEADY_ONLY_ARM_ACTIVATE；smart_money_trend_climb / suspected_weak_zhuang 回退家族公共 15 条）
 const assert = require('assert');
@@ -61,15 +61,15 @@ check('A2 探针含既有键 marketNewbornCount1h（零新增 FA 键）', () => 
 });
 
 console.log('B. 版本与注册 / 激活面 / 门层分派');
-check('B1 版本 FP99 / PT188；常量 98；注册：显式激活臂集末位、门码 [本臂]、门码末位、门码总数 67、类别=活跃度流动性', () => {
-    assert.strictEqual(FP.FACTOR_PREBUY_VERSION, 'FP99');
-    assert.strictEqual(R.POINT_TYPE_VERSION, 'PT189');
+check('B1 版本 FP100 / PT188；常量 98；注册：显式激活臂集末位、门码 [本臂]、门码末位、门码总数 67、类别=活跃度流动性', () => {
+    assert.strictEqual(FP.FACTOR_PREBUY_VERSION, 'FP100');
+    assert.strictEqual(R.POINT_TYPE_VERSION, 'PT190');
     assert.strictEqual(FP.MARKET_NEWBORN_HOT_MIN_COUNT, 98);
     assert.ok(FP.ACTIVATION_ONLY_ARM_CODES.has(ARM));
-    assert.strictEqual([...FP.ACTIVATION_ONLY_ARM_CODES].slice(-3)[0], ARM);
+    assert.strictEqual([...FP.ACTIVATION_ONLY_ARM_CODES].slice(-(4))[0], ARM);
     assert.deepStrictEqual(FP.GATE_ARM_CODES[ARM], [ARM]);
-    assert.strictEqual(Object.keys(FP.GATE_ARM_CODES).length, 69);
-    assert.strictEqual(Object.keys(FP.GATE_ARM_CODES).slice(-3)[0], ARM);
+    assert.strictEqual(Object.keys(FP.GATE_ARM_CODES).length, 70);
+    assert.strictEqual(Object.keys(FP.GATE_ARM_CODES).slice(-(4))[0], ARM);
     assert.strictEqual(FP.factorGateCategory(ARM), 'liquidity');
     assert.strictEqual(FP.FACTOR_GATE_CATEGORY_BY_ID[ARM], 'liquidity');
 });
@@ -138,19 +138,19 @@ check('B6 门行 label / value / line / category；键缺席值显示 — 且不
 console.log('C. 源码锁 / 页面镜像');
 check('C1 factor-pre-buy-check 版本行 / 常量 / 臂函数 / 类别 / 门码 / 激活集 / 门行 / onlyHits / buildFactorGates / 导出', () => {
     const fp = read('src/market-analysis/factor-pre-buy-check.js');
-    assert.ok(fp.includes("const FACTOR_PREBUY_VERSION = 'FP99';") && fp.includes('T339 持续上涨臂·市场过热新币过多臂 market_newborn_hot'));
+    assert.ok(fp.includes("const FACTOR_PREBUY_VERSION = 'FP100';") && fp.includes('T339 持续上涨臂·市场过热新币过多臂 market_newborn_hot'));
     assert.ok(fp.includes('const MARKET_NEWBORN_HOT_MIN_COUNT = 98;'));
     assert.ok(fp.includes('function armMarketNewbornHot(tf)'));
     assert.ok(fp.includes("id: 'market_newborn_hot', label: '活跃度流动性·市场过热新币过多',"));
     assert.ok(fp.includes("market_newborn_hot: 'liquidity'") && fp.includes("market_newborn_hot: ['market_newborn_hot']"));
-    assert.ok(fp.includes("'mm_early_high_ath', 'mm_early_low_exact_sell', 'market_newborn_hot', 'high_hold_thin_roundtrip', 'high_hold_thin_turnover']);"));
-    assert.ok(fp.includes('...mmEarlyLowExactSellCode, ...marketNewbornHotCode, ...highHoldThinRoundtripCode, ...highHoldThinTurnoverCode];'));
-    assert.ok(fp.includes('mmEarlyLowExactSell, marketNewbornHot, highHoldThinRoundtrip, highHoldThinTurnover, holderTrendLoss,'));
+    assert.ok(fp.includes("'mm_early_high_ath', 'mm_early_low_exact_sell', 'market_newborn_hot', 'high_hold_thin_roundtrip', 'high_hold_thin_turnover', 'high_hold_ma60_deep_fall']);"));
+    assert.ok(fp.includes('...mmEarlyLowExactSellCode, ...marketNewbornHotCode, ...highHoldThinRoundtripCode, ...highHoldThinTurnoverCode, ...highHoldMa60DeepFallCode];'));
+    assert.ok(fp.includes('mmEarlyLowExactSell, marketNewbornHot, highHoldThinRoundtrip, highHoldThinTurnover, highHoldMa60DeepFall, holderTrendLoss,'));
     assert.ok(fp.includes('MARKET_NEWBORN_HOT_MIN_COUNT, armMarketNewbornHot,'));
 });
 check('C2 注册表 PT188 + 本臂仅在 STEADY_ONLY_ARM_ACTIVATE（不写进家族公共清单 / 弱庄字面量）', () => {
     const rsrc = read('src/market-analysis/point-type-router.js');
-    assert.ok(/const POINT_TYPE_VERSION = 'PT189';/.test(rsrc) && /PT186=2026-12-16 T339/.test(rsrc));
+    assert.ok(/const POINT_TYPE_VERSION = 'PT190';/.test(rsrc) && /PT186=2026-12-16 T339/.test(rsrc));
     assert.ok(rsrc.includes("const STEADY_ONLY_ARM_ACTIVATE = ['market_newborn_hot'];"));
     assert.ok(!rsrc.includes("'market_newborn_hot',\n    // 注：T313 续二十一 续 steady_big_order"));
     assert.ok(!rsrc.includes("'market_newborn_hot'],"));
