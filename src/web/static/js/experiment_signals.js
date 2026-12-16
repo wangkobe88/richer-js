@@ -206,6 +206,7 @@ const FACTOR_GATE_CATEGORY_BY_ID = {
   high_hold_60s_band: 'entry',
   mm_multi_wallet_bundle: 'participation', // T325 做市买点帧门·多钱包捆绑买盘占比过高（仅普通做市币激活）
   mm_exact_roundtrip: 'anti_cheat', // T326 做市买点帧门·原数买回原数卖回（仅普通做市币激活）
+  mm_big_block_buy: 'entry', // T329 做市买点帧门·单块大买单拉盘（仅普通做市币激活）
   stall_restart: 'pathway',
   // TPA 持仓因子门行（独立门段 FP 之后：钱包画像版「像样的买家和主力」；2026-11-29）
   tpa_position: 'participation',

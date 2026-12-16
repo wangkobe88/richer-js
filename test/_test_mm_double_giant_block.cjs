@@ -98,10 +98,11 @@ check('B3 在显式激活臂码清单（ACTIVATION_ONLY）', () => {
 check('B4 ★普通做市币激活清单含本臂（T325 起十一条），链序在 T325 臂之前、holder_stall 之后', () => {
     const mm = PTR.POINT_TYPES.find((t) => t.id === 'market_maker_regular_pit');
     assert.ok(mm.policy.factorCheckArmActivate.includes('mm_double_giant_block'));
-    assert.strictEqual(mm.policy.factorCheckArmActivate.length, 12);
-    assert.strictEqual(mm.policy.factorCheckArmActivate[mm.policy.factorCheckArmActivate.length - 3], 'mm_holder_stall');
-    assert.strictEqual(mm.policy.factorCheckArmActivate[mm.policy.factorCheckArmActivate.length - 2], 'mm_multi_wallet_bundle');
-    assert.strictEqual(mm.policy.factorCheckArmActivate[mm.policy.factorCheckArmActivate.length - 1], 'mm_exact_roundtrip');
+    assert.strictEqual(mm.policy.factorCheckArmActivate.length, 13);
+    assert.strictEqual(mm.policy.factorCheckArmActivate[mm.policy.factorCheckArmActivate.length - 4], 'mm_holder_stall');
+    assert.strictEqual(mm.policy.factorCheckArmActivate[mm.policy.factorCheckArmActivate.length - 3], 'mm_multi_wallet_bundle');
+    assert.strictEqual(mm.policy.factorCheckArmActivate[mm.policy.factorCheckArmActivate.length - 2], 'mm_exact_roundtrip');
+    assert.strictEqual(mm.policy.factorCheckArmActivate[mm.policy.factorCheckArmActivate.length - 1], 'mm_big_block_buy');
 });
 check('B4b 门码 [本臂] + 类别=组织性（与巨大购买块 / 同块成对同族）', () => {
     assert.deepStrictEqual(FP.GATE_ARM_CODES['mm_double_giant_block'], ['mm_double_giant_block']);
@@ -109,8 +110,8 @@ check('B4b 门码 [本臂] + 类别=组织性（与巨大购买块 / 同块成�
     assert.strictEqual(FP.FACTOR_GATE_CATEGORY_BY_ID['mm_double_giant_block'], 'organized');
 });
 check('B5 版本：FP83 / PT161', () => {
-    assert.strictEqual(FP.FACTOR_PREBUY_VERSION, 'FP88');
-    assert.strictEqual(PTR.POINT_TYPE_VERSION, 'PT177');
+    assert.strictEqual(FP.FACTOR_PREBUY_VERSION, 'FP89');
+    assert.strictEqual(PTR.POINT_TYPE_VERSION, 'PT178');
 });
 
 console.log(`\n_test_mm_double_giant_block: ${passed} passed, ${failed} failed`);

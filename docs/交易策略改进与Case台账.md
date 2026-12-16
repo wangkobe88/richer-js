@@ -9161,3 +9161,27 @@ AND tradedBlkCount >= 3 AND minMaxBlockSpan >= 3
 - **注册表**：`MEGA_CAP_FIRST_REACH_MAX_AGE_SEC = 180`（导出）；`mega_cap.condition` = `marketCap >= 40 AND tokenAgeAtMcap40Sec <= 180`（键缺席/null 恒 false → 回落 ultra_cap 原规则）。
 - 单测：`test/_test_mega_cap_first_reach.cjs` 重写为票龄口径（9 条：锁存值 ts−createdAtMs / 写一次 / 入场即≥40 取入仓票龄 / 新仓重置 / 从未到达 null / 两阶段 defer ≡ 直推 / 阈值对锁 39.999999/4.0000001e-8 + 源码锁 / 分类真值表恰线 180 与 180.01 / 门层端到端 / 条件文本与启动防线）；同步 `_test_sell_point_type_router`（115 通过）、`_test_sell_gate_layer`（203 通过）、`_test_fourmeme_fa_factors`（白名单改 tokenAgeAtMcap40Sec，42 通过）；回归 `_test_mm_regular_type` / `_test_sell_debounce_leg_config` / `_test_clone_experiment` / `_test_factor_sell_filter` / `_test_gate_layer` / `_test_fp_arm_add_mix` / `_test_high_hold_gate_arms` / `_test_high_hold_retail` / `_test_dev_unwound_arm` / `_test_sec_since_peak` / `_test_t280g_bundle_pump_exit` 全绿（`_test_smart_unwound_release` H1 与 `_test_activity_window_factors` H1 为 main 存量红灯：钱包段间距 634>600 / `_activityFactors(state, now, neededKeys)` 签名变更，与本次无关）。
 - **引擎 A/B**：待跑（新行 `t323d-on/ctl-w48-1/2/3`，钉包 `t323-pin-v132`，两臂只差 `mega_cap`）。
+
+---
+
+## T329 做市买点帧门·「单块大买单拉盘」臂 `mm_big_block_buy`（2026-12-16 落地；FP89 / PT178）
+
+*起因*：T328 诊断 MIEMIE `0x347076e4fb9b70d8106d8c8db1a2483341527777`（回测 `89d54bc2`，普通做市币 P26 首买）后，用户看完 `maxBlockBuyBnb>=1.3` 的 15 个信号页面，裁定「好，落 maxBlockBuyBnb>=1.3 这个门」。
+
+*判据*：`maxBlockBuyBnb >= 1.3`（FA 既有键：全史单个区块买入总额最大值；键缺席 / 非有限数 fail-open；0=有证据零值）。类别 `entry`「点位形态」，臂名 `mm_big_block_buy`「点位形态·单块大买单拉盘」——一个块里的大买单把价格短时顶上去，买点接在拉盘块顶部。案源 MIEMIE：t+21s 块 139278142 买入 1.3283 B（`0x3aea946d` 0.7343 + 两等额 0.2970）把价格从 1.25e-8 顶到 1.63e-8，2 秒后 fire +168.25%，13 秒后下跌止损 B 在 −55.3% 离场（pnl −0.1106 B）；既有 `mm_giant_buy_block`（≥3 B，T313 续七）与 `mm_burst_then_dry`（≥1.41 B ∧ postPeakLiqPct<15，T313 续二十七）均漏 1.3~1.41 区间。
+
+*静态依据（T328 跨三套数据集，as-of fire tick 前缀）*：
+- w48 三窗（`a0492195`/`7cf6f6ec`/`9715271e`，PT174/FP85；普通做市币已成交 112 回合 / 24 胜 / Σ+0.9032 B）：命中 21 回合 2 胜 Σ **−0.900 B**（剔除现行 T325/T326 两臂后 15 回合 1 胜 −0.713 B）；old4 四窗 143 回合：21 回合 5 胜 **−0.313 B**；pt155 三窗 125 回合：28 回合 9 胜 **−0.283 B**。
+- 线值邻域：1.3~1.35 三套全负；1.4~1.5 三套 **0 胜**；1.25~1.3 旧窗为正（线敏感，不往 1.25 放宽）。旧窗 1.3684 `雪球` 自拉回合 +0.314 B 为误杀大赢家（留档）。
+- 早买确认：`mm_early_confirm` 早买帧命中 14 回合 8 胜 Σ +0.112 B（方向不一致，n 小）→ 本臂仅普通做市币激活，早买待确认不激活，且在 `CONFIRM_GATE_SKIP_ARM_CODES` 确认帧补门跳过（确认帧按普通做市币 policy 评估时也剔除本臂）。
+- 对倒/同步派发类指纹（cluster soldTokPct、exactRtShare、priorBuyer 卖额、multiSeller、washWallet 等）不区分盈亏（T328 结论一），不落。
+
+*实现（main，只改代码侧注册表/门层，策略包零改动、无需重部署）*：
+- `src/market-analysis/factor-pre-buy-check.js`：`FACTOR_PREBUY_VERSION` FP88 → **FP89**；新增常量 `MM_BIG_BLOCK_BUY_MIN_BNB = 1.3` 与纯函数 `armMmBigBlockBuy`（缺证据返回 `{hit:false, maxBlockBuyBnb:null}`）；`FACTOR_GATE_CATEGORY_BY_ID` / `GATE_ARM_CODES`（`mm_big_block_buy: ['mm_big_block_buy']`，门码总数 59 → **60**）；`ACTIVATION_ONLY_ARM_CODES` 末位追加本臂；`CONFIRM_GATE_SKIP_ARM_CODES` 加本臂（`['mm_multi_wallet_bundle', 'mm_exact_roundtrip', 'mm_big_block_buy']`）；`buildFactorGates` 末位新门行（label 点位形态·单块大买单拉盘 / value 最大单块买额 xxB / line `maxBlockBuyBnb>=1.3B…`）；`evaluateFactorPreBuy` onlyHits 末位追加、导出常量与函数。
+- `src/market-analysis/point-type-router.js`：`POINT_TYPE_VERSION` PT177 → **PT178**；普通做市币 `factorCheckArmActivate` 末位追加 `mm_big_block_buy`（12 → **13 条**）；`mm_early_confirm` 保持 10 条不变。
+- 信号页镜像 `src/web/static/js/experiment_signals.js` 类别映射加 `mm_big_block_buy: 'entry'`；模板 `experiment_signals.html` 脚本版本 `?v=463` → **464**。
+- 链序：排在既有 12 条做市门臂之后（末位）；更前臂同命中时领拒因仍取更前臂，本臂仍计入 `arms` 拦截集。普通做市币真 policy 下 `maxBlockBuyBnb=1.3283` 且无更前臂命中 → 拒因 `factor_gate_mm_big_block_buy`，门行三元组 `[true,true,true]`。
+
+*单测*：新增 `test/_test_mm_big_block_buy_arm.cjs`（11 条：版本/常量/注册末位与门码 60/类别 entry；恰线真值表 1.3 vs 1.2999 与案源 1.3283；缺证据 fail-open 七形状；激活面仅普通做市币 13 条末位、早买不激活 10 条；确认帧跳过集与 strip；真门层分派；链序；早买真 policy 只算不拦；门行末位/文案/类别；信号页镜像与模板版本；接线源码锁）。既有受影响单测同步（FP89 / PT178、门码 60、门行 59/70 → 60/71/75、做市清单 13 条、门行尾序 +1、`ACTIVATION_ONLY` 末位、模板 ?v=464 等），受影响 31 个测试文件全部通过。
+
+*引擎 A/B*：待跑（对现行含 T325/T326 的基线；静态三套全负，误杀雪球回合须在 A/B 逐票核对；早买侧已确认不激活）。

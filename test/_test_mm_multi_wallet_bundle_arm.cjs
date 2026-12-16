@@ -97,14 +97,16 @@ const viaReg = (policy, tf) => FP.evaluateFactorPreBuy(cleanSnapshot(), { ...eng
 console.log('A. 纯函数真值表 + 版本与注册');
 const arm = FP.armMmMultiWalletBundle;
 check('A1 版本 FP86 / PT175；常量 60；注册：显式激活臂集末位、门码 [本臂]、门码总数 57、类别=参与结构', () => {
-  assert.strictEqual(FP.FACTOR_PREBUY_VERSION, 'FP88');
-  assert.strictEqual(R.POINT_TYPE_VERSION, 'PT177');
+  assert.strictEqual(FP.FACTOR_PREBUY_VERSION, 'FP89');
+  assert.strictEqual(R.POINT_TYPE_VERSION, 'PT178');
   assert.strictEqual(FP.MM_MULTI_WALLET_BUNDLE_MIN_SHARE_PCT, 60);
   assert.ok(FP.ACTIVATION_ONLY_ARM_CODES.has(ARM));
-  assert.strictEqual([...FP.ACTIVATION_ONLY_ARM_CODES].pop(), 'mm_exact_roundtrip', '显式激活臂集末位（T326 后）');
+  assert.strictEqual([...FP.ACTIVATION_ONLY_ARM_CODES].slice(-2)[0], 'mm_exact_roundtrip', '显式激活臂集倒数第二（T329 后）');
+  assert.strictEqual([...FP.ACTIVATION_ONLY_ARM_CODES].pop(), 'mm_big_block_buy', '显式激活臂集末位（T329 后）');
   assert.deepStrictEqual(FP.GATE_ARM_CODES[ARM], [ARM]);
-  assert.strictEqual(Object.keys(FP.GATE_ARM_CODES).length, 59);
-  assert.strictEqual(Object.keys(FP.GATE_ARM_CODES).pop(), 'mm_exact_roundtrip', '门码表末位（T326 后）');
+  assert.strictEqual(Object.keys(FP.GATE_ARM_CODES).length, 60);
+  assert.strictEqual(Object.keys(FP.GATE_ARM_CODES).slice(-2)[0], 'mm_exact_roundtrip', '门码表倒数第二（T329 后）');
+  assert.strictEqual(Object.keys(FP.GATE_ARM_CODES).pop(), 'mm_big_block_buy', '门码表末位（T329 后）');
   assert.strictEqual(FP.factorGateCategory(ARM), 'participation');
   assert.strictEqual(FP.FACTOR_GATE_CATEGORY_BY_ID[ARM], 'participation');
 });
@@ -201,8 +203,8 @@ console.log('C. 激活范围 / 门层分派 / 确认帧补门跳过');
 check('C1 ★激活面：仅 market_maker_regular_pit 一个类型（mm_early_confirm 不激活）；普通做市币清单 11 条本臂末位', () => {
   const on = R.POINT_TYPES.filter((t) => ((t.policy || {}).factorCheckArmActivate || []).includes(ARM)).map((t) => t.id);
   assert.deepStrictEqual(on, [MM_ID]);
-  assert.deepStrictEqual(MM_POLICY().slice(-3), ['mm_holder_stall', ARM, 'mm_exact_roundtrip']);
-  assert.strictEqual(MM_POLICY().length, 12);
+  assert.deepStrictEqual(MM_POLICY().slice(-4), ['mm_holder_stall', ARM, 'mm_exact_roundtrip', 'mm_big_block_buy']);
+  assert.strictEqual(MM_POLICY().length, 13);
   const early = pol('mm_early_confirm');
   assert.ok(!(early.factorCheckArmActivate || []).includes(ARM), '早买待确认不激活');
   assert.strictEqual(early.factorCheckArmActivate.length, 10);
@@ -267,11 +269,12 @@ console.log('D. 门行 / 文案 / 镜像 / 接线源码锁');
 check('D1 门行末位=本臂（high_hold_long_gap 之后）；label / value / line 写明键与 >=60% 与口径；类别=参与结构', () => {
   const r = viaReg(pol(MM_ID), { [KEY]: 63.64 });
   const ids = r.gates.map((g) => g.id);
-  assert.strictEqual(ids[ids.length - 1], 'mm_exact_roundtrip');
-  assert.strictEqual(ids[ids.length - 2], 'high_hold_60s_band');
-  assert.strictEqual(ids[ids.length - 3], ARM);
-  assert.strictEqual(ids[ids.length - 4], 'high_hold_long_gap');
-  assert.strictEqual(ids.length, 70);
+  assert.strictEqual(ids[ids.length - 1], 'mm_big_block_buy');
+  assert.strictEqual(ids[ids.length - 2], 'mm_exact_roundtrip');
+  assert.strictEqual(ids[ids.length - 3], 'high_hold_60s_band');
+  assert.strictEqual(ids[ids.length - 4], ARM);
+  assert.strictEqual(ids[ids.length - 5], 'high_hold_long_gap');
+  assert.strictEqual(ids.length, 71);
   const g = row(r);
   assert.strictEqual(g.label, '参与结构·多钱包捆绑买盘占比过高');
   assert.ok(g.value.includes('63.64%'), g.value);
@@ -299,13 +302,13 @@ check('D3 接线源码锁：FA 写点/状态/读点；因子门臂函数/onlyHit
   assert.ok(fp.includes('function armMmMultiWalletBundle(tf)'));
   assert.ok(fp.includes("id: 'mm_multi_wallet_bundle', label: '参与结构·多钱包捆绑买盘占比过高',"));
   assert.ok(fp.includes("mm_multi_wallet_bundle: 'participation'") && fp.includes("mm_multi_wallet_bundle: ['mm_multi_wallet_bundle']"));
-  assert.ok(fp.includes('...highHoldLongGapCode, ...mmMultiWalletBundleCode, ...highHoldChg60BandCode, ...mmExactRoundtripCode];'), 'onlyHits 接线');
-  assert.ok(fp.includes('highHoldLongGap, mmMultiWalletBundle, highHoldChg60Band, mmExactRoundtrip, holderTrendLoss,'), 'buildFactorGates 接线');
+  assert.ok(fp.includes('...highHoldLongGapCode, ...mmMultiWalletBundleCode, ...highHoldChg60BandCode, ...mmExactRoundtripCode, ...mmBigBlockBuyCode];'), 'onlyHits 接线');
+  assert.ok(fp.includes('highHoldLongGap, mmMultiWalletBundle, highHoldChg60Band, mmExactRoundtrip, mmBigBlockBuy, holderTrendLoss,'), 'buildFactorGates 接线');
   assert.ok(fp.includes('armMmMultiWalletBundle, CONFIRM_GATE_SKIP_ARM_CODES, stripConfirmGateSkipArms,'), '导出');
-  assert.ok(fp.includes("const CONFIRM_GATE_SKIP_ARM_CODES = new Set(['mm_multi_wallet_bundle', 'mm_exact_roundtrip']);"));
+  assert.ok(fp.includes("const CONFIRM_GATE_SKIP_ARM_CODES = new Set(['mm_multi_wallet_bundle', 'mm_exact_roundtrip', 'mm_big_block_buy']);"));
   const rsrc = fs.readFileSync(path.join(__dirname, '..', 'src', 'market-analysis', 'point-type-router.js'), 'utf8');
   assert.strictEqual((rsrc.match(/'mm_multi_wallet_bundle'/g) || []).length, 1, '注册表源码带引号臂码恰 1 处（仅普通做市币清单）');
-  assert.ok(rsrc.includes("'mm_holder_stall', 'mm_multi_wallet_bundle', 'mm_exact_roundtrip'],"), '普通做市币清单 T326 后加一臂');
+  assert.ok(rsrc.includes("'mm_holder_stall', 'mm_multi_wallet_bundle', 'mm_exact_roundtrip', 'mm_big_block_buy'],"), '普通做市币清单 T326 后加一臂');
 });
 
 console.log(`\n做市买点帧门·多钱包捆绑买盘占比（T325）单测：${pass} 通过，${fail} 失败`);
