@@ -9144,3 +9144,20 @@ AND tradedBlkCount >= 3 AND minMaxBlockSpan >= 3
 | `notoriousBuyWallets >= 1`（臭名昭著钱包买过，即使已清仓） | 12/1 −0.430 | 14/1 −0.076 | 11/1 +0.088 | 总 37 回合 3 胜（≈8%）但胜者是强做市 `币安先生` +0.433（notorious 买了但没卖）→ 会误杀大赢家；`notorious soldRatio>=0.7` 6 回合 1 胜样本太小 |
 
 *结论三（机制读法）*：MIEMIE 可事前识别的主信号是「**单块 ≥1.3 BNB 的拉盘块**（t+21 1.3283B 把价从 1.25e-8 顶到 1.63e-8，fire 正好接在顶上）」+「**famous 快进快出组（partial 蚂蚁仓）买后 9 秒原数清仓**（fam_harvest 已算但 MM policy 未激活）」；「开盘 10 钱包捆绑 / 10 钱包同步卖 50% / 卖额 86.8% 来自买方 / 原数往返 26.7%」是同一形状的伴随特征，但在获胜做市币中也常见、不能单作判据。**未改任何代码/注册表/策略包，未跑引擎 A/B**；候选臂（如把 `mm_burst_then_dry`/`mm_giant_buy_block` 的 `maxBlockBuyBnb` 线值下调、或新增 famous 行为组臂）须用户裁定后在 182 跑三窗引擎 A/B（对现行含 T325/T326 的基线，注意 famous 分组的样本内警示与雪球自拉误杀）。
+
+---
+
+## T323 续二 mega_cap 窗口改按「首达 40 BNB 时 token 年龄 ≤ 180 秒」（`tokenAgeAtMcap40Sec`；SPT6 续二，2026-12-16）
+
+*起因*：300s 版 A/B 结果与首轮一致（收益率 −0.79pt），用户：「300s 我直观上感觉还是有点长，我其实希望放行的，是代币刚发布不久，大型 fomo 后形成的尖刺。你再分析下看看，是不是短一点好」。
+
+*数据（w48-1/2/3 里市值≥40 曾落 mega_cap 的票，影响面 16 票）*：按两种口径排序的 Δ(on−ctl) 累计——
+- **首达 40 时票龄（token_create → 首达 40 BNB）**：≤105s +0.122 B（马上有¥ +0.100 / 羊来 −0.122 / bla +0.144）→ ≤159s **+0.251 B**（+ DOGE +0.130）→ ≤258s **+0.226 B** → ≤278s 转负 −0.184（+ 花花 −0.410 / FIST −0.126）→ ≤621s 回到 −0.777。
+- **买入后到首达 40（旧键）**：≤71s +0.122 → ≤100s +0.093 → ≤136s 转负 −0.178 → 300s −0.777。
+- 关键区别：花花（买时票龄 15s、买入后 262.6s 才到 40、首达票龄 278s，Δ−0.41）与 FIST（3s→275.6s，票龄 279s，Δ−0.13）是「早买但慢到」的慢涨，旧键 300s 分不开，票龄口径可分。用户选定「**首达 40 时票龄 ≤ 180 秒**」。
+
+*实现（main，SPT6 续二；替换掉 SPT6 续一的 `secToMcap40AfterEntry` 键——未上过实盘，删除）*：
+- **FA 键 `tokenAgeAtMcap40Sec`**（`src/services/FourMemeFactorAggregator.js`）：首次达到 40 BNB 市值（峰价×totalSupply）时的 token 年龄秒数 = `(ts − state.createdAtMs)/1000`，写一次锁存（`pos.mcap40TokenAgeSec`；回落/再涨不覆写）；未到达/未持仓=null fail-closed。写点：setBuyState 入场即 ≥40（含 fire→成交窗冲高，取冲高时刻距 createdAtMs）；processTick 价格段持仓循环首次过线锁存。阈值单一真相源仍 = SPT `SELL_CAP_LINES.megaCapBnb`（40）。`_positionFactors` 返回 / 空仓位占位 null / `_buildFactorMap` 顶层发射（getFactorKeys 探针收键）/ `FactorBuilder` 白名单透传。
+- **注册表**：`MEGA_CAP_FIRST_REACH_MAX_AGE_SEC = 180`（导出）；`mega_cap.condition` = `marketCap >= 40 AND tokenAgeAtMcap40Sec <= 180`（键缺席/null 恒 false → 回落 ultra_cap 原规则）。
+- 单测：`test/_test_mega_cap_first_reach.cjs` 重写为票龄口径（9 条：锁存值 ts−createdAtMs / 写一次 / 入场即≥40 取入仓票龄 / 新仓重置 / 从未到达 null / 两阶段 defer ≡ 直推 / 阈值对锁 39.999999/4.0000001e-8 + 源码锁 / 分类真值表恰线 180 与 180.01 / 门层端到端 / 条件文本与启动防线）；同步 `_test_sell_point_type_router`（115 通过）、`_test_sell_gate_layer`（203 通过）、`_test_fourmeme_fa_factors`（白名单改 tokenAgeAtMcap40Sec，42 通过）；回归 `_test_mm_regular_type` / `_test_sell_debounce_leg_config` / `_test_clone_experiment` / `_test_factor_sell_filter` / `_test_gate_layer` / `_test_fp_arm_add_mix` / `_test_high_hold_gate_arms` / `_test_high_hold_retail` / `_test_dev_unwound_arm` / `_test_sec_since_peak` / `_test_t280g_bundle_pump_exit` 全绿（`_test_smart_unwound_release` H1 与 `_test_activity_window_factors` H1 为 main 存量红灯：钱包段间距 634>600 / `_activityFactors(state, now, neededKeys)` 签名变更，与本次无关）。
+- **引擎 A/B**：待跑（新行 `t323d-on/ctl-w48-1/2/3`，钉包 `t323-pin-v132`，两臂只差 `mega_cap`）。

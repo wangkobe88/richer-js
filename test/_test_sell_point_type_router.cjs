@@ -52,14 +52,14 @@ console.log('A. 注册表形状');
         && byId.high_cap.policy.strongDowntrend === R.STRONG_DOWNTREND_LINES.high_cap,
         'A5 超高 / 高市值 = 在场门全激活（famous+聪明钱+机器在场门都拦，无 skip）+ 强下跌趋势线');
     // SPT6（2026-12-15 用户裁定「如果市值过了 40 BNB，不因为 famous 等阻挡卖出，因为价格已经足够高了」）
-    ok(byId.mega_cap.condition() === 'marketCap >= 40 AND secToMcap40AfterEntry <= 300'
-        && R.MEGA_CAP_FIRST_REACH_MAX_SEC === 300
+    ok(byId.mega_cap.condition() === 'marketCap >= 40 AND tokenAgeAtMcap40Sec <= 180'
+        && R.MEGA_CAP_FIRST_REACH_MAX_AGE_SEC === 180
         && byId.mega_cap.label === '极高市值（价格已经足够高）'
         && PRESENCE.every((k) => byId.mega_cap.policy[k] === 'skip')
         && byId.mega_cap.policy.strongDowntrend === R.STRONG_DOWNTREND_LINES.mega_cap
         && R.STRONG_DOWNTREND_LINES.mega_cap.minLegSec === 30 && R.STRONG_DOWNTREND_LINES.mega_cap.minDepthPct === 30
         && !('recoveryHold' in byId.mega_cap.policy),
-        'A5c ★SPT6 极高市值（≥40 BNB ∧ 首达 40 距买入 ≤300 秒〔SPT6 续〕）：三个在场门不激活（skip）+ 强下跌趋势线沿用超高档 30s·30%；低位回涨门照旧（未列=激活）');
+        'A5c ★SPT6 极高市值（≥40 BNB ∧ 首达 40 时票龄 ≤180 秒〔SPT6 续二〕）：三个在场门不激活（skip）+ 强下跌趋势线沿用超高档 30s·30%；低位回涨门照旧（未列=激活）');
     ok(R.STRONG_DOWNTREND_LINES.ultra_cap.minLegSec === 30 && R.STRONG_DOWNTREND_LINES.ultra_cap.minDepthPct === 30
         && R.STRONG_DOWNTREND_LINES.high_cap.minLegSec === 30 && R.STRONG_DOWNTREND_LINES.high_cap.minDepthPct === 20
         && R.STRONG_DOWNTREND_LINES.mid_cap.minLegSec === 15 && R.STRONG_DOWNTREND_LINES.mid_cap.minDepthPct === 15
@@ -94,7 +94,7 @@ console.log('A. 注册表形状');
     ok(R.sellCapUsdNote(40) === '$29.8K' && R.sellCapUsdNote(27) === '$20.1K' && R.sellCapUsdNote(13.4) === '$10K'
         && R.sellCapUsdNote(8.1) === '$6K' && R.sellCapUsdNote(6) === '$4.5K',
         'A13 美元备注：40→$29.8K · 27→$20.1K · 13.4→$10K · 8.1→$6K · 6→$4.5K');
-    ok(R.sellPointTypeConditionText(byId.mega_cap) === 'marketCap >= 40 AND secToMcap40AfterEntry <= 300'
+    ok(R.sellPointTypeConditionText(byId.mega_cap) === 'marketCap >= 40 AND tokenAgeAtMcap40Sec <= 180'
         && R.sellPointTypeConditionText(byId.ultra_cap) === 'marketCap >= 27'
         && R.sellPointTypeConditionText(byId.high_cap) === 'marketCap >= 13.4'
         && R.sellPointTypeConditionText(byId.mid_cap) === 'marketCap >= 8.1'
@@ -150,17 +150,17 @@ console.log('A. 注册表形状');
 // ── B. 分类真值表 ────────────────────────────────────────────────────────────
 console.log('B. 分类真值表');
 {
-    // SPT6 续：mega_cap 还要求 secToMcap40AfterEntry <= 300（FA 键：首次达到 40 BNB 市值距买入秒数）
-    const expectedOf = (cap, sec) => (isNum(cap) && cap >= 40 && isNum(sec) && sec <= 300) ? 'mega_cap'
+    // SPT6 续二：mega_cap 还要求 tokenAgeAtMcap40Sec <= 180（FA 键：首达 40 BNB 市值时 token 年龄秒数）
+    const expectedOf = (cap, age) => (isNum(cap) && cap >= 40 && isNum(age) && age <= 180) ? 'mega_cap'
         : (isNum(cap) && cap >= 27) ? 'ultra_cap'
         : (isNum(cap) && cap >= 13.4) ? 'high_cap'
             : (isNum(cap) && cap >= 8.1) ? 'mid_cap'
                 : (isNum(cap) && cap >= 6) ? 'low_cap' : 'normal';
     const caps = [undefined, null, NaN, 0, -1, 5.99, 6, 6.01, 7.5, 8.099, 8.1, 8.11, 10, 13.39, 13.4, 13.41, 20, 26.99, 27, 27.01, 39.99, 40, 40.01, 55, 100];
-    const secs = [undefined, null, NaN, 0, 10, 300, 300.01, 1000, -5];
+    const secs = [undefined, null, NaN, 0, 10, 180, 180.01, 1000, -5];
     let allOk = true; let frames = 0; let bad = null;
     for (const cap of caps) for (const sec of secs) {
-        const f = {}; if (cap !== undefined) f.marketCap = cap; if (sec !== undefined) f.secToMcap40AfterEntry = sec;
+        const f = {}; if (cap !== undefined) f.marketCap = cap; if (sec !== undefined) f.tokenAgeAtMcap40Sec = sec;
         frames++;
         const c = R.classifySellPointType(f);
         if (c.type !== expectedOf(cap, sec) || c.version !== 'SPT6' || c.label !== T()[c.type].label
@@ -168,14 +168,14 @@ console.log('B. 分类真值表');
     }
     ok(allOk, `B1 分类真值表 ${frames} 帧（市值 25 档 × 首达 9 值：含 null / NaN / 0 / 负数与各线两侧）${bad !== null ? '：cap/sec=' + bad : ''}`);
     const at = (cap) => R.classifySellPointType({ marketCap: cap }).type;
-    const atS = (cap, sec) => R.classifySellPointType({ marketCap: cap, secToMcap40AfterEntry: sec }).type;
+    const atS = (cap, age) => R.classifySellPointType({ marketCap: cap, tokenAgeAtMcap40Sec: age }).type;
     ok(at(5.99) === 'normal' && at(6) === 'low_cap' && at(8.099) === 'low_cap' && at(8.1) === 'mid_cap'
         && at(13.39) === 'mid_cap' && at(13.4) === 'high_cap' && at(26.99) === 'high_cap' && at(27) === 'ultra_cap'
         && at(39.99) === 'ultra_cap' && at(40) === 'ultra_cap'
-        && atS(40, 0) === 'mega_cap' && atS(40, 300) === 'mega_cap' && atS(40, 300.01) === 'ultra_cap'
+        && atS(40, 0) === 'mega_cap' && atS(40, 180) === 'mega_cap' && atS(40, 180.01) === 'ultra_cap'
         && atS(40, 1000) === 'ultra_cap' && atS(40, null) === 'ultra_cap' && atS(39.99, 10) === 'ultra_cap'
-        && atS(40.01, 299.9) === 'mega_cap',
-        'B2 五条线边界（线值归上一档 >=）+ SPT6 续首达 300 秒子句：市值≥40 ∧ 首达≤300 → mega_cap；恰线 300 归 mega_cap、300.01 / 键缺席 / null / 首达超窗 / 市值<40 → 回落 ultra_cap 原规则');
+        && atS(40.01, 179.9) === 'mega_cap',
+        'B2 五条线边界（线值归上一档 >=）+ SPT6 续二首达票龄 180 秒子句：市值≥40 ∧ 首达 40 时票龄≤180 → mega_cap；恰线 180 归 mega_cap、180.01 / 键缺席 / null / 票龄超窗 / 市值<40 → 回落 ultra_cap 原规则');
     ok(at(0) === 'normal' && R.classifySellPointType({}).type === 'normal'
         && R.classifySellPointType(null).type === 'normal' && R.classifySellPointType(undefined).type === 'normal'
         && R.classifySellPointType({ marketCap: 'abc' }).type === 'normal',
@@ -256,8 +256,8 @@ console.log('C. 实验级激活覆盖');
     // 停用超高档：≥27 回落高档（门控相同，只变分类）
     const eff2 = R.effectiveSellPointTypeActive({ ultra_cap: false });
     ok(R.classifySellPointType({ marketCap: 30 }, { activeById: eff2 }).type === 'high_cap', 'C13 停用 ultra_cap：回落 high_cap（门控相同）');
-    ok(R.classifySellPointType({ marketCap: 40, secToMcap40AfterEntry: 10 }, { activeById: R.effectiveSellPointTypeActive({ mega_cap: false }) }).type === 'ultra_cap',
-        'C13b 停用 mega_cap：市值 40 ∧ 首达 10s 回落 ultra_cap（在场门恢复拦截）——新档可停用=门控杠杆');
+    ok(R.classifySellPointType({ marketCap: 40, tokenAgeAtMcap40Sec: 10 }, { activeById: R.effectiveSellPointTypeActive({ mega_cap: false }) }).type === 'ultra_cap',
+        'C13b 停用 mega_cap：市值 40 ∧ 首达票龄 10s 回落 ultra_cap（在场门恢复拦截）——新档可停用=门控杠杆');
     // ── T265 续二：实验级类型 policy 覆盖（config.sellPointTypes.policy）——对拍只差实验 config ──
     ok(R.resolveSellPointTypePolicyOverride(undefined) === null && R.resolveSellPointTypePolicyOverride(null) === null, 'C14 无 policy 覆盖 → null');
     throws(() => R.resolveSellPointTypePolicyOverride([]), /须为对象/, 'C15 policy 非对象 → throw');

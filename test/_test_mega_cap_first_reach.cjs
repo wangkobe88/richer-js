@@ -1,12 +1,12 @@
 #!/usr/bin/env node
 /**
- * T323 续：mega_cap 档「买入后短时间到达 40 BNB」子句单测（SPT6 续，2026-12-15 用户
- * 「再调整一下，是买入后，短时间到达 40 BNB。后期到达 40 BNB 依然保持原先的规则」；
- * 线 300 秒 / 信号时市值仍 ≥40 才豁免 = 用户确认）——零 DB 零网络。
+ * T323 续二：mega_cap 档「刚发布不久首达 40 BNB」子句单测（SPT6 续二，2026-12-16 用户
+ * 「300s 直观上感觉还是有点长……其实希望放行的，是代币刚发布不久，大型 fomo 后形成的尖刺」
+ * → 用户选定「首达 40 时票龄 ≤ 180 秒」；信号时市值仍 ≥40 才豁免）——零 DB 零网络。
  *
- *   A. FA 新键 secToMcap40AfterEntry：首次达到 40 BNB 市值（峰价×totalSupply）距买入成交秒数——
- *      写一次锁存 / 未到达 null / 恰线 40 / 入场即 ≥40 → 0 / 回落再涨不覆写 / 新持仓重置 /
- *      两阶段 defer 两段恰一次 / 阈值单一真相源（= SPT SELL_CAP_LINES.megaCapBnb）
+ *   A. FA 新键 tokenAgeAtMcap40Sec：首次达到 40 BNB 市值（峰价×totalSupply）时的 token 年龄秒数
+ *      （ts − createdAtMs）——写一次锁存 / 未到达 null / 恰线 40 / 入场即 ≥40 取入仓票龄 /
+ *      回落再涨不覆写 / 新持仓重置 / 两阶段 defer 两段恰一次 / 阈值单一真相源（= SPT SELL_CAP_LINES.megaCapBnb）
  *   B. 分类真值表 + 门层端到端（mega_cap 在场门 skip vs 后期到达回落 ultra_cap 照拦）
  *   C. 对锁：条件文本 / FactorBuilder 快照透传 / getFactorKeys / 源码锁
  */
@@ -29,11 +29,12 @@ function check(name, fn) {
 
 const TOK = '0x' + 'a1'.repeat(20);
 const T0 = 1790900000000;
+const CREATED = T0 - 5000; // token_create 时刻 = T0 − 5s（票龄 = ts − CREATED）
 const SUPPLY = 1e9; // marketCap = priceBnb × 1e9：40 BNB ⇔ price 4e-8
 let seq = 0;
 function newFA() {
     const fa = new FA({}, { info() {}, warn() {}, error() {} });
-    fa.registerToken(TOK, { createdAtMs: T0 - 5000, totalSupply: SUPPLY, symbol: 'GOT', platform: 'fourmeme' });
+    fa.registerToken(TOK, { createdAtMs: CREATED, totalSupply: SUPPLY, symbol: 'GOT', platform: 'fourmeme' });
     return fa;
 }
 function feed(fa, ts, priceBnb, opts = {}) {
@@ -53,21 +54,21 @@ function feed(fa, ts, priceBnb, opts = {}) {
         fa.processTick(t, { emitFactors: false });
     }
 }
-const mc40 = (fa, now) => fa.buildFactorMap(TOK, now).secToMcap40AfterEntry;
+const mc40 = (fa, now) => fa.buildFactorMap(TOK, now).tokenAgeAtMcap40Sec;
 
-console.log('A. FA 键 secToMcap40AfterEntry 锁存语义');
+console.log('A. FA 键 tokenAgeAtMcap40Sec 锁存语义（票龄 = ts − createdAtMs）');
 {
     check('A1 探针含键；未持仓 → null；FactorBuilder 透传（旧输入 → null 不掩盖）', () => {
         const fa = newFA();
-        assert.ok(fa.getFactorKeys().has('secToMcap40AfterEntry'), 'getFactorKeys 不含键');
+        assert.ok(fa.getFactorKeys().has('tokenAgeAtMcap40Sec'), 'getFactorKeys 不含键');
         feed(fa, T0, 1e-8);
-        assert.strictEqual(fa.buildFactorMap(TOK, T0).secToMcap40AfterEntry, null);
-        const snap = buildFactorValuesForTimeSeries({ secToMcap40AfterEntry: 60, currentPrice: 1 });
-        assert.strictEqual(snap.secToMcap40AfterEntry, 60);
-        assert.strictEqual(buildFactorValuesForTimeSeries({ currentPrice: 1 }).secToMcap40AfterEntry, null);
+        assert.strictEqual(fa.buildFactorMap(TOK, T0).tokenAgeAtMcap40Sec, null);
+        const snap = buildFactorValuesForTimeSeries({ tokenAgeAtMcap40Sec: 66, currentPrice: 1 });
+        assert.strictEqual(snap.tokenAgeAtMcap40Sec, 66);
+        assert.strictEqual(buildFactorValuesForTimeSeries({ currentPrice: 1 }).tokenAgeAtMcap40Sec, null);
     });
 
-    check('A2 买入后首次达到 40 BNB 市值 → 秒数（ts − buyTime）；回落再涨写一次不覆写', () => {
+    check('A2 首次达到 40 BNB 市值 → 当时票龄（ts − createdAtMs）；回落再涨写一次不覆写', () => {
         const fa = newFA();
         feed(fa, T0, 1e-8);
         fa.setBuyState(TOK, { buyPriceBnb: 1e-8, buyTime: T0 + 1000 }); // 买入市值 10 BNB
@@ -75,27 +76,27 @@ console.log('A. FA 键 secToMcap40AfterEntry 锁存语义');
         assert.strictEqual(mc40(fa, T0 + 10000), null, '未到 40 应 null');
         feed(fa, T0 + 20000, 3.999e-8);       // 39.99 BNB
         assert.strictEqual(mc40(fa, T0 + 20000), null, '39.99 < 40 应 null');
-        feed(fa, T0 + 61000, 4e-8);           // 恰 40 BNB → 首达 60s
-        assert.strictEqual(mc40(fa, T0 + 61000), 60, '首达秒数应为 (61000-1000)/1000 = 60');
+        feed(fa, T0 + 61000, 4e-8);           // 恰 40 BNB → 票龄 = 61000 − (−5000) = 66s
+        assert.strictEqual(mc40(fa, T0 + 61000), 66, '首达 40 时票龄应为 (T0+61000−(T0−5000))/1000 = 66');
         feed(fa, T0 + 70000, 2e-8);           // 回落 20
-        assert.strictEqual(mc40(fa, T0 + 70000), 60, '回落后锁存应保持 60');
+        assert.strictEqual(mc40(fa, T0 + 70000), 66, '回落后锁存应保持 66');
         feed(fa, T0 + 80000, 5e-8);           // 再涨 50
-        assert.strictEqual(mc40(fa, T0 + 80000), 60, '再涨不得覆写首达秒数');
+        assert.strictEqual(mc40(fa, T0 + 80000), 66, '再涨不得覆写首达票龄');
     });
 
-    check('A3 入场即 ≥40 BNB → 0；新持仓重置（clear → null；再买重算）', () => {
+    check('A3 入场即 ≥40 BNB → 入仓时票龄；新持仓重置（clear → null；再买重算）', () => {
         const fa = newFA();
         feed(fa, T0, 4.5e-8);  // 45 BNB
         fa.setBuyState(TOK, { buyPriceBnb: 4.5e-8, buyTime: T0 + 5000 });
-        assert.strictEqual(mc40(fa, T0 + 6000), 0, '入场已 ≥40 应记 0');
+        assert.strictEqual(mc40(fa, T0 + 6000), 10, '入场即 ≥40 → 首达票龄 = (T0+5000−(T0−5000))/1000 = 10');
         fa.clearBuyState(TOK);
-        assert.strictEqual(fa.buildFactorMap(TOK, T0 + 7000).secToMcap40AfterEntry, null, '清仓后无持仓应 null');
-        // 再买时价格已回落 10 BNB → 重新 Null，随后又到 40 → 新买点起算
+        assert.strictEqual(fa.buildFactorMap(TOK, T0 + 7000).tokenAgeAtMcap40Sec, null, '清仓后无持仓应 null');
+        // 再买时价格已回落 10 BNB → 重新 null，随后又到 40 → 按新买点之后的首次到达计票龄
         feed(fa, T0 + 10000, 1e-8);
         fa.setBuyState(TOK, { buyPriceBnb: 1e-8, buyTime: T0 + 11000 });
         assert.strictEqual(mc40(fa, T0 + 12000), null, '新仓未到 40 应 null');
         feed(fa, T0 + 31000, 4.2e-8);
-        assert.strictEqual(mc40(fa, T0 + 31000), 20, '新仓首达应为 (31000-11000)/1000 = 20');
+        assert.strictEqual(mc40(fa, T0 + 31000), 36, '新仓首达票龄应为 (T0+31000−(T0−5000))/1000 = 36');
     });
 
     check('A4 从未到达 40 → null', () => {
@@ -117,8 +118,8 @@ console.log('A. FA 键 secToMcap40AfterEntry 锁存语义');
         for (const [ts, p] of seqTicks) feed(direct, ts, p, { defer: false });
         seq = 5000;
         for (const [ts, p] of seqTicks) feed(two, ts, p, { defer: true });
-        assert.strictEqual(mc40(direct, T0 + 40000), 29);
-        assert.strictEqual(mc40(two, T0 + 40000), 29, '两阶段应与直推同值');
+        assert.strictEqual(mc40(direct, T0 + 40000), 35);
+        assert.strictEqual(mc40(two, T0 + 40000), 35, '两阶段应与直推同值');
     });
 
     check('A6 阈值单一真相源：FA 锁存线 === SPT SELL_CAP_LINES.megaCapBnb === 40', () => {
@@ -129,12 +130,13 @@ console.log('A. FA 键 secToMcap40AfterEntry 锁存语义');
         feed(fa, T0 + 5000, 3.9999999e-8); // 39.999999 < 40
         assert.strictEqual(mc40(fa, T0 + 5000), null, '略低于 40 不应锁存');
         feed(fa, T0 + 6000, 4.0000001e-8);
-        assert.strictEqual(mc40(fa, T0 + 6000), 5, '略高于 40 应锁存');
+        assert.strictEqual(mc40(fa, T0 + 6000), 11, '略高于 40 应锁存（票龄 (6000+5000)/1000 = 11）');
 
         const src = fs.readFileSync(path.join(ROOT, 'src/services/FourMemeFactorAggregator.js'), 'utf8');
         assert.ok(/const \{ SELL_CAP_LINES: _SELL_CAP_LINES \} = require\('\.\.\/market-analysis\/sell-point-type-router'\)/.test(src),
             'FA 须从 SPT 注册表引入 SELL_CAP_LINES（阈值单一真相源）');
         assert.ok(/const _MEGA_CAP_MCAP_BNB = _SELL_CAP_LINES\.megaCapBnb;/.test(src), 'FA 阈值取 SELL_CAP_LINES.megaCapBnb');
+        assert.ok(/pos\.mcap40TokenAgeSec = Math\.max\(0, \(ts - state\.createdAtMs\) \/ 1000\);/.test(src), 'FA 锁存值须为 ts − createdAtMs 票龄秒');
     });
 }
 
@@ -146,32 +148,32 @@ console.log('B. 分类真值表 + 门层端到端（mega_cap vs ultra_cap 回落
     const SMART = { sinceLastSmartBigBuySec: 5, recentSmartSellBnb: 0 };
     const cls = (f) => SPTR.classifySellPointType(f);
 
-    check('B1 分类真值表：市值≥40 ∧ 首达≤300 → mega_cap；>300 / null / 键缺席 / 市值<40 → ultra_cap 或原档', () => {
-        assert.strictEqual(cls({ marketCap: 45, secToMcap40AfterEntry: 0 }).type, 'mega_cap');
-        assert.strictEqual(cls({ marketCap: 45, secToMcap40AfterEntry: 100 }).type, 'mega_cap');
-        assert.strictEqual(cls({ marketCap: 45, secToMcap40AfterEntry: 300 }).type, 'mega_cap', '恰线 300 归 mega_cap（<=）');
-        assert.strictEqual(cls({ marketCap: 45, secToMcap40AfterEntry: 300.01 }).type, 'ultra_cap');
-        assert.strictEqual(cls({ marketCap: 45, secToMcap40AfterEntry: 1150 }).type, 'ultra_cap');
-        assert.strictEqual(cls({ marketCap: 45, secToMcap40AfterEntry: null }).type, 'ultra_cap');
+    check('B1 分类真值表：市值≥40 ∧ 首达票龄≤180 → mega_cap；>180 / null / 键缺席 / 市值<40 → ultra_cap 或原档', () => {
+        assert.strictEqual(cls({ marketCap: 45, tokenAgeAtMcap40Sec: 0 }).type, 'mega_cap');
+        assert.strictEqual(cls({ marketCap: 45, tokenAgeAtMcap40Sec: 100 }).type, 'mega_cap');
+        assert.strictEqual(cls({ marketCap: 45, tokenAgeAtMcap40Sec: 180 }).type, 'mega_cap', '恰线 180 归 mega_cap（<=）');
+        assert.strictEqual(cls({ marketCap: 45, tokenAgeAtMcap40Sec: 180.01 }).type, 'ultra_cap');
+        assert.strictEqual(cls({ marketCap: 45, tokenAgeAtMcap40Sec: 278 }).type, 'ultra_cap');
+        assert.strictEqual(cls({ marketCap: 45, tokenAgeAtMcap40Sec: null }).type, 'ultra_cap');
         assert.strictEqual(cls({ marketCap: 45 }).type, 'ultra_cap', '键缺席（旧 FA / 未持仓）→ ultra_cap');
-        assert.strictEqual(cls({ marketCap: 36, secToMcap40AfterEntry: 50 }).type, 'ultra_cap', '信号时市值<40 → 回 ultra_cap（不豁免）');
-        assert.strictEqual(cls({ marketCap: 20, secToMcap40AfterEntry: 50 }).type, 'high_cap');
+        assert.strictEqual(cls({ marketCap: 36, tokenAgeAtMcap40Sec: 50 }).type, 'ultra_cap', '信号时市值<40 → 回 ultra_cap（不豁免）');
+        assert.strictEqual(cls({ marketCap: 20, tokenAgeAtMcap40Sec: 50 }).type, 'high_cap');
     });
 
     check('B2 门层端到端：早达 40（mega_cap）三个在场门不拦；后期到达 / 回落后（ultra_cap）famous 照拦', () => {
-        const fast = SGL.judgeSellGateLayer(CFG, { marketCap: 45, secToMcap40AfterEntry: 60, ...FAME }, null);
+        const fast = SGL.judgeSellGateLayer(CFG, { marketCap: 45, tokenAgeAtMcap40Sec: 60, ...FAME }, null);
         assert.strictEqual(fast.pointType.type, 'mega_cap');
         assert.strictEqual(fast.blocked, false);
         assert.strictEqual(fast.gateLayer.rows.find((r) => r.id === 'famous_hold').activated, false);
-        const fastSmart = SGL.judgeSellGateLayer(CFG, { marketCap: 45, secToMcap40AfterEntry: 60, ...SMART }, null);
+        const fastSmart = SGL.judgeSellGateLayer(CFG, { marketCap: 45, tokenAgeAtMcap40Sec: 60, ...SMART }, null);
         assert.strictEqual(fastSmart.blocked, false);
         assert.strictEqual(fastSmart.gateLayer.rows.find((r) => r.id === 'smart_hold').activated, false);
 
-        const late = SGL.judgeSellGateLayer(CFG, { marketCap: 45, secToMcap40AfterEntry: 301, ...FAME }, null);
+        const late = SGL.judgeSellGateLayer(CFG, { marketCap: 45, tokenAgeAtMcap40Sec: 181, ...FAME }, null);
         assert.strictEqual(late.pointType.type, 'ultra_cap');
         assert.strictEqual(late.blocked, true);
         assert.strictEqual(late.rule, 'famous_hold');
-        const fallback = SGL.judgeSellGateLayer(CFG, { marketCap: 36, secToMcap40AfterEntry: 60, ...FAME }, null);
+        const fallback = SGL.judgeSellGateLayer(CFG, { marketCap: 36, tokenAgeAtMcap40Sec: 60, ...FAME }, null);
         assert.strictEqual(fallback.pointType.type, 'ultra_cap');
         assert.strictEqual(fallback.blocked, true);
         assert.strictEqual(fallback.rule, 'famous_hold');
@@ -180,14 +182,14 @@ console.log('B. 分类真值表 + 门层端到端（mega_cap vs ultra_cap 回落
 
 console.log('C. 对锁：条件文本 / 源码');
 {
-    check('C1 注册表条件 = marketCap >= 40 AND secToMcap40AfterEntry <= 300；常量 300；键在 FA 键集/启动防线通过', () => {
+    check('C1 注册表条件 = marketCap >= 40 AND tokenAgeAtMcap40Sec <= 180；常量 180；键在 FA 键集/启动防线通过', () => {
         const type = SPTR.SELL_POINT_TYPES.find((t) => t.id === 'mega_cap');
-        assert.strictEqual(SPTR.sellPointTypeConditionText(type), 'marketCap >= 40 AND secToMcap40AfterEntry <= 300');
-        assert.strictEqual(SPTR.MEGA_CAP_FIRST_REACH_MAX_SEC, 300);
+        assert.strictEqual(SPTR.sellPointTypeConditionText(type), 'marketCap >= 40 AND tokenAgeAtMcap40Sec <= 180');
+        assert.strictEqual(SPTR.MEGA_CAP_FIRST_REACH_MAX_AGE_SEC, 180);
         const keys = new FA({}).getFactorKeys();
         SPTR.assertSellPointTypesValid(keys); // 未知因子会 throw
     });
 }
 
-console.log(`\nT323 续 mega_cap 首达 40 BNB 单测：${passed} 通过 / ${failed} 失败`);
+console.log(`\nT323 续二 mega_cap 首达 40 时票龄单测：${passed} 通过 / ${failed} 失败`);
 if (failed > 0) process.exit(1);

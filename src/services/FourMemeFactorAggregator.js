@@ -87,7 +87,7 @@ const { BURST_COOLDOWN_DEFAULTS, BURST_CREW_RING_MAX, buildBurstCooldownView } =
 // 圣诞树同款事实原料——阈值化峰谷交替，纯事实不判形状；无环：buy-point-snapshot
 // 不反向 require FA）
 const { detectSwings } = require('../market-analysis/buy-point-snapshot');
-// T323 续：买入后首达 40 BNB 市值耗时键（secToMcap40AfterEntry）的市值线单一真相源=
+// T323 续二：首达 40 BNB 市值时票龄键（tokenAgeAtMcap40Sec）的市值线单一真相源=
 // SPT 卖出点位类型注册表（SELL_CAP_LINES.megaCapBnb=40；无环：router 不反向 require FA）
 const { SELL_CAP_LINES: _SELL_CAP_LINES } = require('../market-analysis/sell-point-type-router');
 const _MEGA_CAP_MCAP_BNB = _SELL_CAP_LINES.megaCapBnb;
@@ -2182,13 +2182,13 @@ class FourMemeFactorAggregator extends EventEmitter {
                     pos.highestPriceSinceBuyBnb = priceBnb;
                     pos.highestPriceSinceBuyAt = ts;
                 }
-                // T323 续（2026-12-15 用户「是买入后，短时间到达 40 BNB。后期到达 40 BNB 依然保持
-                // 原先的规则」）：首次达到 40 BNB 市值（峰价×totalSupply）距买入成交秒数——写一次
-                // 锁存（后续回落/再涨不覆写）；从未到达=null fail-closed。价格段任意接受价轨
+                // T323 续二（2026-12-16 用户「希望放行的是代币刚发布不久，大型 fomo 后形成的尖刺」）：
+                // 首次达到 40 BNB 市值（峰价×totalSupply）时的 token 年龄秒数（ts − createdAtMs）——
+                // 写一次锁存（后续回落/再涨不覆写）；从未到达=null fail-closed。价格段任意接受价轨
                 // （与 highestPriceSinceBuyBnb 同门同价流；outlier/chainLate 不推进）
-                if (pos.mcap40FirstReachSec == null && state.totalSupply > 0
+                if (pos.mcap40TokenAgeSec == null && state.totalSupply > 0
                     && pos.highestPriceSinceBuyBnb * state.totalSupply >= _MEGA_CAP_MCAP_BNB) {
-                    pos.mcap40FirstReachSec = pos.buyTime ? Math.max(0, (ts - pos.buyTime) / 1000) : 0;
+                    pos.mcap40TokenAgeSec = Math.max(0, (ts - state.createdAtMs) / 1000);
                 }
                 if (state.holderCount > pos.highestHoldersSinceBuy) {
                     pos.highestHoldersSinceBuy = state.holderCount;
@@ -3855,9 +3855,9 @@ class FourMemeFactorAggregator extends EventEmitter {
         const prevPos = state._positions.get(positionKey) || null;
         const initBuyTime = buyState.buyTime || Date.now();
         const initHighSinceBuyBnb = Math.max(anchorBnb, state.currentPriceBnb || 0, pend ? pend.peakAnyBnb : 0);
-        // T323 续：入仓即（含 fire→成交窗冲高）已 ≥ 40 BNB 市值 → 首达耗时初值（0 / 冲高时刻距买入秒）
-        const initMcap40FirstReachSec = (state.totalSupply > 0 && initHighSinceBuyBnb * state.totalSupply >= _MEGA_CAP_MCAP_BNB)
-            ? Math.max(0, (((pend && pend.peakAnyAt) || initBuyTime) - initBuyTime) / 1000)
+        // T323 续二：入仓即（含 fire→成交窗冲高）已 ≥ 40 BNB 市值 → 首达 40 时票龄初值（冲高时刻 − createdAtMs）
+        const initMcap40TokenAgeSec = (state.totalSupply > 0 && initHighSinceBuyBnb * state.totalSupply >= _MEGA_CAP_MCAP_BNB)
+            ? Math.max(0, (((pend && pend.peakAnyAt) || initBuyTime) - state.createdAtMs) / 1000)
             : null;
         const pos = {
             buyPriceBnb: anchorBnb,
@@ -3893,9 +3893,9 @@ class FourMemeFactorAggregator extends EventEmitter {
             entryMaxEqualBundleWallets: state._maxEqualBundleWallets || 0,
             highestPriceSinceBuyBnb: initHighSinceBuyBnb,
             highestPriceSinceBuyAt: (pend && pend.peakAnyAt) || buyState.buyTime || Date.now(),
-            // T323 续：首次达到 40 BNB 市值距买入成交秒数（写一次；从未到达=null）——mega_cap 档
-            // 只覆盖首达 ≤300 秒的持仓（后期到达 40 BNB 走 ultra_cap 原规则）
-            mcap40FirstReachSec: initMcap40FirstReachSec,
+            // T323 续二：首次达到 40 BNB 市值时的 token 年龄秒数（写一次；从未到达=null）——mega_cap 档
+            // 只覆盖「刚发布不久（≤180s）就冲到 40 BNB」的持仓（后期到达走 ultra_cap 原规则）
+            mcap40TokenAgeSec: initMcap40TokenAgeSec,
             highestHoldersSinceBuy: state.holderCount || 0,
             highestHoldersSinceBuyAt: buyState.buyTime || Date.now(),
             // 回迁批 1 H 组：峰值利润 running max（新仓归零；fire 窗内有可靠价冲高则
@@ -6764,9 +6764,9 @@ class FourMemeFactorAggregator extends EventEmitter {
             secSinceMcapPeak: pos.highestPriceSinceBuyAt ? Math.max(0, (now - pos.highestPriceSinceBuyAt) / 1000) : null,
             mcapRiseHalfSec: pos.highestPriceSinceBuyAt != null && pos.buyTime
                 ? Math.max(0, (pos.highestPriceSinceBuyAt - pos.buyTime) / 2000) : null,
-            // T323 续：首达 40 BNB 市值距买入成交秒数（写一次锁存；从未到达=null fail-closed——
-            // SPT mega_cap 条件 `secToMcap40AfterEntry <= 300` 对 null 恒 false → 回落 ultra_cap）
-            secToMcap40AfterEntry: pos.mcap40FirstReachSec ?? null,
+            // T323 续二：首达 40 BNB 市值时的 token 年龄秒数（写一次锁存；从未到达=null fail-closed——
+            // SPT mega_cap 条件 `tokenAgeAtMcap40Sec <= 180` 对 null 恒 false → 回落 ultra_cap）
+            tokenAgeAtMcap40Sec: pos.mcap40TokenAgeSec ?? null,
         };
     }
 
@@ -6855,8 +6855,8 @@ class FourMemeFactorAggregator extends EventEmitter {
             mcapPeakBnb: null,
             secSinceMcapPeak: null,
             mcapRiseHalfSec: null,
-            // T323 续：未持仓 → null fail-closed（首达 40 BNB 耗时——持仓期键）
-            secToMcap40AfterEntry: null,
+            // T323 续二：未持仓 → null fail-closed（首达 40 时票龄——持仓期键）
+            tokenAgeAtMcap40Sec: null,
             // T133 famous near_launch 入场差值（未持仓 → null fail-closed）
             sinceEntryFamousNearLaunchBuys: null,
             // T136 金额差值（未持仓 → null fail-closed）
@@ -7472,9 +7472,9 @@ class FourMemeFactorAggregator extends EventEmitter {
             mcapPeakBnb: positionFactors.mcapPeakBnb ?? null,
             secSinceMcapPeak: positionFactors.secSinceMcapPeak ?? null,
             mcapRiseHalfSec: positionFactors.mcapRiseHalfSec ?? null,
-            // T323 续：首达 40 BNB 市值距买入成交秒数（SPT mega_cap 只覆盖首达 ≤300 秒；
-            // 无持仓 / 从未到达 → null，条件 `<= 300` 恒 false fail-closed）
-            secToMcap40AfterEntry: positionFactors.secToMcap40AfterEntry ?? null,
+            // T323 续二：首达 40 BNB 市值时 token 年龄秒数（SPT mega_cap 只覆盖首达票龄 ≤180 秒；
+            // 无持仓 / 从未到达 → null，条件 `<= 180` 恒 false fail-closed）
+            tokenAgeAtMcap40Sec: positionFactors.tokenAgeAtMcap40Sec ?? null,
 
             // ── WSS 事件流口径的「AVE 替代」因子 ──
             holders: state.holderCount,
