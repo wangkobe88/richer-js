@@ -1,5 +1,5 @@
 #!/usr/bin/env node
-// 单测：高点站住臂七条显式激活因子门臂 high_hold_peak_dry / high_hold_long_gap / high_hold_60s_band / high_hold_mean180_premium / high_hold_machine_net_buy / high_hold_thin_roundtrip / high_hold_thin_turnover（T317 续七/续八/续九/续十二 + T343 / FP98 / PT187）
+// 单测：高点站住臂七条显式激活因子门臂 high_hold_peak_dry / high_hold_long_gap / high_hold_60s_band / high_hold_mean180_premium / high_hold_machine_net_buy / high_hold_thin_roundtrip / high_hold_thin_turnover（T317 续七/续八/续九/续十二 + T344 / FP98 / PT187）
 //   + FA 新键 relTrades60s（_dualWindowFloorStats 同趟多计 60s 窗可靠成交笔数）+ priceVsMean180Pct（同趟 mean180 → 买点价较近 180s 均笔价升水 %）
 //   ① high_hold_peak_dry = postPeakLiqPct <= 8 ∧ athVsLaunchPct >= 100 ∧ relTrades60s <= 25「冲高后流动性缩水」
 //   ② high_hold_long_gap = maxTickGapSec >= 300「买前长断档」
@@ -182,7 +182,7 @@ check('C1 版本 FP98 / PT187', () => {
   assert.strictEqual(FP.FACTOR_PREBUY_VERSION, 'FP98');
   assert.strictEqual(PTR.POINT_TYPE_VERSION, 'PT187');
 });
-check('C2 high_hold_retail policy：skip + factorCheckArmActivate 七条（原五条 + T343 两条）', () => {
+check('C2 high_hold_retail policy：skip + factorCheckArmActivate 七条（原五条 + T344 两条）', () => {
   assert.deepStrictEqual(ENTRY.policy, {
     factorCheckArms: 'skip',
     factorCheckArmActivate: [ARM_A, ARM_B, ARM_C, ARM_D, ARM_E, ARM_F, ARM_G],
@@ -510,7 +510,7 @@ check('F5 前端镜像含 high_hold_machine_net_buy 且类别 organized；模板
   assert.ok(!ENTRY.condition.includes('actTotalBnb60s') && !ENTRY.condition.includes('marketCap >= 12') && !ENTRY.condition.includes('actTotalBnb60s / marketCap'));
 });
 
-console.log('G. T343 两条空心的线臂 high_hold_thin_roundtrip / high_hold_thin_turnover');
+console.log('G. T344 两条空心的线臂 high_hold_thin_roundtrip / high_hold_thin_turnover');
 check('G1 常量：A 60 / 2 / 0.3；B 12 / 0.03', () => {
   assert.strictEqual(FP.HIGH_HOLD_THIN_ROUNDTRIP_MIN_SELL_SHARE_PCT, 60);
   assert.strictEqual(FP.HIGH_HOLD_THIN_ROUNDTRIP_MIN_CROSS_SELLS, 2);
@@ -608,7 +608,7 @@ check('G7 前端镜像 + 模板版本 ≥472 + 源码锁（导出 / 激活集 / 
   const html = fs.readFileSync(path.join(ROOT, 'src/web/templates/experiment_signals.html'), 'utf8');
   assert.ok(/experiment_signals\.js\?v=472/.test(html));
   const fp = fs.readFileSync(path.join(ROOT, 'src/market-analysis/factor-pre-buy-check.js'), 'utf8');
-  assert.ok(fp.includes("const FACTOR_PREBUY_VERSION = 'FP98';") && fp.includes('T343 高点站住臂'));
+  assert.ok(fp.includes("const FACTOR_PREBUY_VERSION = 'FP98';") && fp.includes('T344 高点站住臂'));
   assert.ok(fp.includes('function armHighHoldThinRoundtrip(tf)') && fp.includes('function armHighHoldThinTurnover(tf)'));
   assert.ok(fp.includes('HIGH_HOLD_THIN_ROUNDTRIP_MIN_SELL_SHARE_PCT, HIGH_HOLD_THIN_ROUNDTRIP_MIN_CROSS_SELLS'));
   assert.ok(fp.includes('HIGH_HOLD_THIN_TURNOVER_MIN_MCAP_BNB, HIGH_HOLD_THIN_TURNOVER_MAX_60S_RATIO'));
@@ -616,7 +616,7 @@ check('G7 前端镜像 + 模板版本 ≥472 + 源码锁（导出 / 激活集 / 
   assert.ok(fp.includes('...highHoldThinRoundtripCode, ...highHoldThinTurnoverCode];'));
   assert.ok(fp.includes('highHoldThinRoundtrip, highHoldThinTurnover, holderTrendLoss,'));
   const rsrc = fs.readFileSync(path.join(ROOT, 'src/market-analysis/point-type-router.js'), 'utf8');
-  assert.ok(/const POINT_TYPE_VERSION = 'PT187';/.test(rsrc) && /PT187=2026-12-16 T343/.test(rsrc) && /PT186=2026-12-16 T339/.test(rsrc));
+  assert.ok(/const POINT_TYPE_VERSION = 'PT187';/.test(rsrc) && /PT187=2026-12-16 T344/.test(rsrc) && /PT186=2026-12-16 T339/.test(rsrc));
 });
 check('G8 触发层零改动：高点站住臂 condition 全文不变，两臂只在门层（policy.factorCheckArmActivate 末位）', () => {
   assert.ok(!ENTRY.condition.includes('exactRoundTripSellSharePct') && !ENTRY.condition.includes('crossWalletExactSellCount'));
