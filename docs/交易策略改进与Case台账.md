@@ -9656,7 +9656,7 @@ AND tradedBlkCount >= 3 AND minMaxBlockSpan >= 3
 
 ---
 
-## T342 做市币破位即卖卖臂 `mmBreakdownExit`（对拍包 `t342-mm-breakdown-arm` v1；2026-12-16，A/B 待裁定）
+## T342 做市币破位即卖卖臂 `mmBreakdownExit`（2026-12-16 用户裁定落地：主包 v133 → v134；对拍包 `t342-mm-breakdown-arm` v1 留库）
 
 *起因*：用户看 w48-1 `4b8c5310` 信号页 TESLA `0x48e4cfd975f26fb19dfe10897c9d92b8933c7777`，提出「做市币，应该构建一个破位（完全失去做市币性质）即卖的卖臂，至少活跃度下跌太严重，应该卖出……这种，不应该拖到很晚才卖出」。
 
@@ -9692,5 +9692,7 @@ AND tradedBlkCount >= 3 AND minMaxBlockSpan >= 3
 - 逐票变化 23 张：变好 18 张合计约 +0.4545 B（最大：BOB +0.0513、咪咪 +0.0371、小吉羊 +0.0364、QLINK +0.0326、memes +0.0325、绿马 +0.0317、GOAT +0.0313、JB +0.0306、KFC +0.0280、呵呵 +0.0263、TESLA +0.0257、Tommie +0.0253、AI +0.0245、破烂青蛙 +0.0155、雪球 +0.0125、フォクすけ +0.0117、圆明园 +0.0007、柯曼尼奇 +0.0008）；变差 5 张合计约 −0.0380 B（约翰狗病毒 −0.0170〔新腿 06:28:29 在 −24.05% 卖、基线 9s 后捆绑离场 −15.5%〕、GreatRSI −0.0138、何小肥 −0.0034、TripleT −0.0025、Zazu −0.0013）。
 - ⚠何小肥 w1：新腿 02:30:34 在 −10.49% 卖出（基线四小时后卖出 +7.9%）→ 首轮 Δ −0.0368；但提前离场后 `lastExitKind` 不再是 `downtrend`，`downtrend_recovery_reentry` 回补条件不成立 → 少买 1 轮（省成本 0.20 B、也少亏一轮，净合计 −0.0034）。属新腿对依赖 `lastExitKind` 的回补腿的副作用，已在 w1 实际发生 1 例并计入结果。
 - 案源 TESLA：新腿 18:32:13 成交于 −22.89%（基线 18:33:28 −35.73%），票级 −0.0715 → −0.0458 B（Δ +0.0257 B）。
-- 结论/状态：**四窗全正、Δ净 +0.4164 B / ΔROI +0.60pt，待用户裁定是否落主包**（若落：主包 v133 → v134 纯策略包追加 `mmBreakdownExit` 腿，无 FA/注册表/代码改动；PT186/FP96/SPT6 不变）。当前仅对拍包与实验行在库，主包未动。
+- 结论/状态：**四窗全正、Δ净 +0.4164 B / ΔROI +0.60pt，2026-12-16 用户看合并臂 w1 亏损最大信号页后裁定「mmBreakdownExit 落主包，然后重新跑一下这个窗」→ 已落主包 v133 → v134**（`scripts/deploy-trading-strategy.cjs --commit`：主包 `trading-standard-v1` 23 买 / **18 卖**，末位追加 `mmBreakdownExit`（位置 id `sell_17_1`、priority 1、cards all、bypassDebounce:true、cooldown 10s），纯策略包追加、零代码/FA/PT/FP/SPT 改动；PT186/FP96/SPT6 不变；部署提交 `b178e683`；主树已同步 182）。对拍包 `t342-mm-breakdown-arm` v1 与四窗臂实验行 `ef07171b`/`e6ef6549`/`95ff2ac1`/`21bc2db5` 留库不删。
 - 工具/数据：`scripts/mm-gate-audit/85-mm-breakdown-path.cjs` / `86-mm-breakdown-sim.js`、`scripts/tmp-t342-ab-pack.cjs`、`scripts/tmp-t342-ab-compare.cjs`；本地数据 `logs/mm-audit-20261216-4w/path-w{1,2,3,4}.jsonl.gz`；182 `/home/ubuntu/t342-ab-run.out`、`/home/ubuntu/richer-js-t342/logs/run-serial-t342-{arm,arm1b}-summary.txt`。
+
+*落地后重跑（2026-12-16 用户「mmBreakdownExit 落主包，然后重新跑一下这个窗」）*：重跑实验 **`d8aae9b0-cb02-4733-8d8b-9b5e06ccae57`**（name `r1-all-v134-w48-1`，克隆 self `ffc3e5c1-e91e-490d-a963-6d73c664b8a7`，window 12-14T07:50Z~12-16T07:50Z=w1；182 工作树 `/home/ubuntu/richer-js-r1-all` HEAD `5b315c50` = route1 三臂合并代码（FP97） + 主包 `trading-standard-v1` **v134**；`PT186/SPT6`，`preFilterSkipped=40549` 与旧臂逐值相同；完整性 0/0/0，用时 255s）。结果：**99 票 / 胜率 50.5% / 净额 +1.9694 B / 成本 23.00 B / ROI 8.56%**，较同臂 v133 旧跑 `ffc3e5c1`（99 票 / 50.5% / +1.8447 B / 8.02%）**Δ净 +0.1247 B / ΔROI +0.54pt**（较四窗基线 w1 `4b8c5310` 115 票 / 47.0% / +1.6095 B / 5.96%：+0.3599 B / +2.60pt）。分类型变化仅做市两侧：`mm_early_confirm` 33 回合 +0.4513 → **+0.4956 B**（ROI 6.84% → 7.51%）；`market_maker_regular_pit` 12 回合 +0.2816 → **+0.3620 B**（ROI 11.73% → 15.08%）；其余类型逐位不变。新腿 `sell_17_1` 本窗 7 条信号：6 executed（GreatRSI / TESLA / AI / JB / Tommie / memes）+ 1 blocked（PG，`famous_hold`）；逐票净额变化 6 张：变好 5 张（memes +0.032476、JB +0.030570、TESLA +0.025678、Tommie +0.025252、AI +0.024545）变差 1 张（GreatRSI −0.013845），合计 +0.1247 B。
