@@ -9367,3 +9367,25 @@ AND tradedBlkCount >= 3 AND minMaxBlockSpan >= 3
 - 现有因子门臂 `rawHits`：CUR 无任何一条三窗同负（最负 `lifecycle_burst_residual` 池化 −0.061 B 但 w3 +0.093 B 翻正；其余全正）。低基数键逐值 CUR 无过线。
 
 *三、结论与建议*：静态只定方向、数字不报成预期收益（[[gate-effect-engine-ab]]）。候选按强度排序：**① `high_hold_retail` 新增显式激活臂 `machineNetBuy180 >= ~0.15`（0.14~0.22 平台三池三窗全负，0.15 现值最强：CUR 18 票 −0.385 B / 留集 ROI 23.0→30.4%，X9CTL 28 票 −0.592 B，X8BASE 121 票 −1.960 B）**；② 其余（famous 陈旧、`smartLifetimeBuyN<1`、`tradedBlkConcPct`、`actSellBnb`）样本小/阈值脆/跨池翻向，不建议并臂，待样本积累再议。本轮未改代码、未建臂，待用户裁定后走实现 + 三窗引擎 A/B。
+
+---
+
+## T335 做市买点帧门·famous 买前参与过重臂 `mm_famous_heavy`（FP92 / PT181，2026-12-16）
+
+*起因*：用户「对做市币的判定方面，能不能把 famous 买入块剔除掉，因为 famous 带来的跟单看起来非常像做市，但实际则不是」，案源 赵财神 `0x7e35ba9088398bfd4373af23133d1d68216e7777`（回测 `24c408e9` = t333-arm-w48-2，`market_maker_regular_pit`，09:54:45.05 买 → 21 秒后做市币止损 −51.56%）。用户随后提出两个方向（① 尽可能剔除 famous 干扰 ② famous 买入前参与太狠、流动性被侵蚀太重的票也不能买）并说「单说做市臂」；分析后用户裁定「好，落这个门吧」。
+
+*案源剥解（真 FA 重放与 fire 帧 14 键逐键一致）*：买点前 23 个已闭合买入块 / 7.57 BNB，famous 买入 4 块（139085446 / 139085460 / 139085486 / 139085504，合计 2.70 B）其中 3 块同块多钱包（0.2574×3 等 famous 同块跟单簇）；`bundle2WalletBnbSharePct` 64.06（线 60 仅超 4pt）；剔除 famous 买入块后 54.32 掉出判据 → 落 normal（丢弃）；`famousBuySharePct=15.39`、`famousHoldSharePct=18.04`、`famousLifetimeBuyBnb=1.2029`。
+
+*静态分析（三窗 `t333-arm-w48-1/2/3` = `ae55d0ca`/`24c408e9`/`c59f0ca2`；1080 条做市系买信号〔普通做市 596 / 早买确认 484〕、203 个执行回合〔普通做市 72 / 早买确认 131〕；逐票缓存 ticks 重放到 fire 帧，1080/1080 与快照 14 键完全一致）*：
+- **方向一（做市判据剔除 famous 买入块）效果弱**：只剔 famous 买入块 → 88/1080（8.1%）信号掉出判据、executed 23 回合净 +0.009 B（≈零：普通做市 15 回合 −0.073 / 早买确认 8 回合 +0.083）；扩到「famous 买入块 + 后 10 秒块」才抓到坏票（22 回合 23% 胜净 −0.349 B / ROI −7.9%、留集 ROI 16.4%），但 2s/5s 无效、10s 为扫描值；实现需改 `_buyBlockTrack` 块贡献并连带影响 `bundleBlockDensityPct` / `mm_pure_pair_share` 臂与三条做市判据。**不落**。
+- **方向二（famous 买前参与过重 → 做市新显式激活臂）= 采用**：`famousBuySharePct >= 8`（FA 既有键：famous 名单钱包全史累计买入额 ÷ 全史总买入额 ×100，流量口径；键缺席/非有限数 fail-open）——
+  - 普通做市帧命中 18 回合 22% 胜 Σ−0.185 B / ROI −5.1%；
+  - 早买确认 fire 帧命中 24 回合 29% 胜 Σ−0.221 B / ROI −4.6%（三窗 −0.125 / −0.003 / −0.094），≥8 逐窗全负（−0.119 / −0.052 / −0.021）；
+  - 合并 35 回合 26% 胜 Σ **−0.4828 B / ROI −6.9%**；留集 168 回合 43% 胜 Σ +6.058 B / **ROI 18.0%**（原 13.7%）；误伤 9 回合（波比 +0.220 / bla +0.119 / PQW +0.068 / 慢羊羊 +0.051 / SCATOLOGY +0.035 / 橘宝 +0.031 / 羊币千日 +0.022 / 派只小羊 +0.011 / 化贝 +0.003，另信徒平盘）；
+  - **市值分档（用户问「是否豁免低市值？」→ 不豁免）**：三窗做市买点 marketCap 全在 8.1~27 BNB（min 9.55 / 中位 12.01），无 <8.1 样本；mc<13.4 命中 21 回合净 +0.028（打平，逐窗两正一负）、mc≥13.4 命中 14 回合 7% 胜 −0.511；豁免低市值（mc≥13.4 才拦）留集 ROI 反降 18.0%→16.1%、拦截样本 35→14 → 维持全市值。
+  - **确认帧（决定是否同时激活早买确认）**：早买成交后 3 秒内确认成普通做市币的 48/131 回合里，`famousBuySharePct >= 7` 命中 14 回合 **净 +0.087 B（8 胜 6 负，方向相反）**——尤其 fire<7 但确认≥7 的 6 回合 5 胜 1 负 +0.166 → 本臂必须列入 `CONFIRM_GATE_SKIP_ARM_CODES`（确认帧补门跳过）；只加 regular 不 early 时确认帧补门会误伤这 6 个正收益仓位，两头不讨好；早买帧也激活 + 确认帧跳过 → 静态 +0.221 B、留集 ROI 8.6%→11.6%。早买命中 24 张中仅 1 张同 token 也有普通做市成交（0xb0e1543a8a），补买面可忽略。
+  - 方向一与方向二重叠：`famBuy>=7` 42 回合 ∩ exShare<60 23 回合 = 18，方向二独有 24 回合 −0.265；两方向并集留集 ROI 18.7% ≈ 方向二单独 18.6%（不叠加）。
+
+*落地*：`factor-pre-buy-check.js` 新显式激活臂 `mm_famous_heavy`（FP92，常量 `MM_FAMOUS_HEAVY_MIN_BUY_SHARE_PCT = 8`，臂函数 `armMmFamousHeavy` 只读 fire 因子表 `famousBuySharePct`；`ACTIVATION_ONLY_ARM_CODES` 末位、门码表末位、类别 `participation`「参与结构·famous买前参与过重」、加入 `CONFIRM_GATE_SKIP_ARM_CODES` 末位）；`point-type-router.js` PT181——`market_maker_regular_pit` 与 `mm_early_confirm` 两个 policy 的 `factorCheckArmActivate` 末位各追加 `mm_famous_heavy`（普通做市 15 条 / 早买确认 11 条）；信号页类别镜像 `experiment_signals.js` + 模板版本 467；零 FA 新键、零主包改动（触发层不动——触发是触发、过滤是过滤）；`scripts/mm-early-study/ab-definition-confirm.cjs` 派生夹具加入早买帧显式激活的跳过臂（`mm_famous_heavy`）。
+*单测*：新增 `test/_test_mm_famous_heavy_arm.cjs`（14 条：真值表 / 真 FA 端到端 / 版本与注册 / 激活面 / 确认帧补门跳过 / 真门层分派 / 链序 / 其余类型不受影响 / 门行展示 / 镜像与模板版本 / 接线源码锁 / 案源帧回归）；同步受影响的存量单测（FP91→FP92 / PT180→PT181、门码总数 63、普通做市 15 条、早买确认 11 条、确认帧跳过集第 5 条、门行末位=本臂等）。
+*状态*：代码已落 main（待 182 三窗引擎 A/B 验证；A/B 通过后再回填结论与实盘重启）。

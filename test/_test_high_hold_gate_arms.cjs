@@ -173,8 +173,8 @@ check('B4 armHighHoldLongGap 真值表：恰线 300 命中、299.99 不命中；
 console.log('C. 注册表 / policy / 显式激活臂登记');
 const ENTRY = PTR.POINT_TYPES.find((t) => t.id === ID);
 check('C1 版本 FP91 / PT180', () => {
-  assert.strictEqual(FP.FACTOR_PREBUY_VERSION, 'FP91');
-  assert.strictEqual(PTR.POINT_TYPE_VERSION, 'PT180');
+  assert.strictEqual(FP.FACTOR_PREBUY_VERSION, 'FP92');
+  assert.strictEqual(PTR.POINT_TYPE_VERSION, 'PT181');
 });
 check('C2 high_hold_retail policy：skip + factorCheckArmActivate=[high_hold_peak_dry, high_hold_long_gap, high_hold_60s_band, high_hold_mean180_premium]', () => {
   assert.deepStrictEqual(ENTRY.policy, {
@@ -188,7 +188,7 @@ check('C3 四臂在 ACTIVATION_ONLY_ARM_CODES 末位 / GATE_ARM_CODES / 类别�
   assert.ok(FP.ACTIVATION_ONLY_ARM_CODES.has(ARM_B));
   assert.ok(FP.ACTIVATION_ONLY_ARM_CODES.has(ARM_C));
   assert.ok(FP.ACTIVATION_ONLY_ARM_CODES.has(ARM_D));
-  assert.deepStrictEqual([...FP.ACTIVATION_ONLY_ARM_CODES].slice(-6), ['mm_multi_wallet_bundle', ARM_C, 'mm_exact_roundtrip', 'mm_big_block_buy', ARM_D, 'mm_first_block_pump_fade']);
+  assert.deepStrictEqual([...FP.ACTIVATION_ONLY_ARM_CODES].slice(-7), ['mm_multi_wallet_bundle', ARM_C, 'mm_exact_roundtrip', 'mm_big_block_buy', ARM_D, 'mm_first_block_pump_fade', 'mm_famous_heavy']);
   assert.deepStrictEqual(FP.GATE_ARM_CODES[ARM_A], [ARM_A]);
   assert.deepStrictEqual(FP.GATE_ARM_CODES[ARM_B], [ARM_B]);
   assert.deepStrictEqual(FP.GATE_ARM_CODES[ARM_C], [ARM_C]);

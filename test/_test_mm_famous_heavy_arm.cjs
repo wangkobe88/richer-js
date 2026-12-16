@@ -1,0 +1,240 @@
+#!/usr/bin/env node
+'use strict';
+// T335 做市买点帧门·famous 买前参与过重臂 mm_famous_heavy（FP92 / PT181）零 DB 零网络单测
+// 判据 = FA 既有键 famousBuySharePct >= 8（famous 名单钱包全史累计买入额 ÷ 全史总买入额 ×100；流量口径、不随卖出回退）
+// 激活面 = market_maker_regular_pit 与 mm_early_confirm 两个 policy（各末位）；确认帧补门跳过（CONFIRM_GATE_SKIP_ARM_CODES）
+// 案源 赵财神 0x7e35ba9088398bfd4373af23133d1d68216e7777（w48-2，market_maker_regular_pit）：
+//   fire 帧 famousBuySharePct=15.39（famous 买入 4 笔 1.2029 B）、bundle2WalletBnbSharePct=64.06（线 60）→ 21 秒做市币止损 −51.56%。
+const assert = require('assert');
+const fs = require('fs');
+const path = require('path');
+const FA = require('../src/services/FourMemeFactorAggregator.js');
+const FP = require('../src/market-analysis/factor-pre-buy-check.js');
+const GL = require('../src/trading-engine/core/gate-layer.js');
+const R = require('../src/market-analysis/point-type-router.js');
+
+process.exitCode = 1;
+let pass = 0, fail = 0;
+function check(name, fn) {
+    try { fn(); pass++; console.log('  ✓', name); }
+    catch (e) { fail++; console.error('  ✗', name, '→', e.message); }
+}
+const ARM = 'mm_famous_heavy';
+const K = 'famousBuySharePct';
+const MM_ID = 'market_maker_regular_pit';
+const EARLY_ID = 'mm_early_confirm';
+const ROOT = path.join(__dirname, '..');
+const T0 = 1700000000000;
+const noopLogger = { info() {}, warn() {}, error() {}, debug() {} };
+function mkFA() {
+    return new FA({ fourmemeWs: { maxTrackedTokens: 1000 }, maintainClassifierTracks: false }, noopLogger);
+}
+let SEQ = 0;
+const W = (n) => '0x' + String(n).padStart(40, '0');
+function tick(addr, { type = 'buy', blk = 100, li = 1, ts = T0 + 1000, bnb = 0.1, tok = 100, price = 1e-8, outlier = false, w = W(1) } = {}) {
+    return {
+        token_address: addr, trade_type: type, trader_address: w, sender_address: w,
+        price_bnb: price, price_usd: price * 500, bnb_amount: bnb, token_amount: tok,
+        block_number: blk, log_index: li, timestamp: ts, tx_hash: `0x${blk}_${li}_${SEQ++}`,
+        platform: 'fourmeme', price_outlier: outlier,
+    };
+}
+function freshFA(addr) {
+    const fa = mkFA();
+    fa.registerToken(addr, { createdAtMs: T0 - 1000, totalSupply: 1e9, symbol: 'T', platform: 'fourmeme', launchPriceBnb: 5e-9 });
+    return fa;
+}
+function cleanSnapshot() {
+    return { ticks: [{ dt: 400 }], wallets: [{ maxBuyBnb: 0.2994 }], buyDerived: {}, cheatDerived: {} };
+}
+const row = (r, id = ARM) => r.gates.find((g) => g.id === id);
+const triple = (r, id = ARM) => { const g = row(r, id); return [g.hit, g.activated, g.blocked]; };
+const pol = (id) => R.POINT_TYPES.find((t) => t.id === id).policy;
+const MM_POLICY = () => pol(MM_ID).factorCheckArmActivate;
+const EARLY_POLICY = () => pol(EARLY_ID).factorCheckArmActivate;
+const engineOpts = (policy) => {
+    const a = GL.resolveGateActivation(policy);
+    const o = { ...(policy.factorCheckArmExempt ? { armExempt: policy.factorCheckArmExempt } : {}) };
+    if (a.fp === 'skip') o.armAllow = a.fpActiveArms; else o.armAdd = a.fpActiveArms;
+    return o;
+};
+const viaReg = (policy, tf) => FP.evaluateFactorPreBuy(cleanSnapshot(), { ...engineOpts(policy), trendFactors: tf });
+const arm = FP.armMmFamousHeavy;
+
+console.log('A. 臂纯函数 / FA 键口径');
+check('A1 真值表：8 恰线命中；7.99 不命中；缺键 / null / NaN / 字符串 / ±Infinity fail-open 且读数 null；0 有证据零值保留', () => {
+    assert.deepStrictEqual(arm({ [K]: 8 }), { hit: true, sharePct: 8 });
+    assert.strictEqual(arm({ [K]: 7.99 }).hit, false);
+    assert.strictEqual(arm({ [K]: 15.39 }).hit, true);
+    assert.strictEqual(arm({ [K]: 100 }).hit, true);
+    for (const bad of [null, undefined, NaN, '8', Infinity, -Infinity, true, {}]) {
+        const r = arm({ [K]: bad });
+        assert.strictEqual(r.hit, false, `bad=${String(bad)}`);
+        assert.strictEqual(r.sharePct, null, `bad=${String(bad)}`);
+    }
+    for (const tf of [null, undefined, {}, { [K]: null }]) {
+        const r = arm(tf);
+        assert.strictEqual(r.hit, false);
+        assert.strictEqual(r.sharePct, null);
+    }
+    assert.deepStrictEqual(arm({ [K]: 0 }), { hit: false, sharePct: 0 }, '0 有证据零值保留');
+});
+check('A2 真 FA 端到端：famous 名单钱包买 0.9 / 非 famous 买 0.1 → famousBuySharePct=90 命中；名单未加载 → 0 不命中', () => {
+    FA.setFamousCopyWalletsForTest(new Set([W(9001)]));
+    try {
+        const a = '0xb001000000000000000000000000000000007777';
+        const fa = freshFA(a);
+        fa.processTick(tick(a, { blk: 100, li: 1, ts: T0 + 100, bnb: 0.1, w: W(1) }), { emitFactors: false });
+        fa.processTick(tick(a, { blk: 100, li: 2, ts: T0 + 200, bnb: 0.9, w: W(9001) }), { emitFactors: false });
+        const f = fa.buildFactorMap(a, T0 + 300);
+        assert.strictEqual(f[K], 90);
+        assert.strictEqual(arm(f).hit, true);
+        FA.setFamousCopyWalletsForTest(new Set());
+        const f0 = fa.buildFactorMap(a, T0 + 300);
+        assert.strictEqual(f0[K], 0, '名单空 → 0（有证据零值）');
+        assert.strictEqual(arm(f0).hit, false);
+    } finally {
+        FA.setFamousCopyWalletsForTest(null);
+    }
+});
+check('A3 探针含既有键 famousBuySharePct（零新增 FA 键）', () => {
+    const fa = mkFA();
+    assert.ok(fa.getFactorKeys().has(K));
+});
+
+console.log('B. 版本与注册 / 激活面 / 确认帧补门 / 门层分派');
+check('B1 版本 FP92 / PT181；常量 8；注册：显式激活臂集末位、门码末位 [本臂]、门码总数 63、类别=参与结构', () => {
+    assert.strictEqual(FP.FACTOR_PREBUY_VERSION, 'FP92');
+    assert.strictEqual(R.POINT_TYPE_VERSION, 'PT181');
+    assert.strictEqual(FP.MM_FAMOUS_HEAVY_MIN_BUY_SHARE_PCT, 8);
+    assert.ok(FP.ACTIVATION_ONLY_ARM_CODES.has(ARM));
+    assert.strictEqual([...FP.ACTIVATION_ONLY_ARM_CODES].pop(), ARM);
+    assert.deepStrictEqual(FP.GATE_ARM_CODES[ARM], [ARM]);
+    assert.strictEqual(Object.keys(FP.GATE_ARM_CODES).length, 63);
+    assert.strictEqual(Object.keys(FP.GATE_ARM_CODES).pop(), ARM);
+    assert.strictEqual(FP.factorGateCategory(ARM), 'participation');
+    assert.strictEqual(FP.FACTOR_GATE_CATEGORY_BY_ID[ARM], 'participation');
+});
+check('B2 激活面：普通做市币（15 条末位）+ 早买确认（11 条末位）两个类型；其余类型一律不激活', () => {
+    const on = R.POINT_TYPES.filter((t) => ((t.policy || {}).factorCheckArmActivate || []).includes(ARM)).map((t) => t.id);
+    assert.deepStrictEqual(on, [MM_ID, EARLY_ID]);
+    assert.strictEqual(MM_POLICY().length, 15);
+    assert.strictEqual(MM_POLICY()[MM_POLICY().length - 1], ARM);
+    assert.strictEqual(EARLY_POLICY().length, 11);
+    assert.strictEqual(EARLY_POLICY()[EARLY_POLICY().length - 1], ARM);
+});
+check('B3 确认帧补门跳过：本臂在 CONFIRM_GATE_SKIP_ARM_CODES 末位；strip 后普通/早买 policy 均不含本臂、原 policy 不变；剥离后命中帧放行', () => {
+    assert.deepStrictEqual([...FP.CONFIRM_GATE_SKIP_ARM_CODES], ['mm_multi_wallet_bundle', 'mm_exact_roundtrip', 'mm_big_block_buy', 'mm_first_block_pump_fade', ARM]);
+    for (const [id, wantLen] of [[MM_ID, 10], [EARLY_ID, 10]]) {
+        const p = pol(id);
+        const stripped = FP.stripConfirmGateSkipArms(p);
+        assert.strictEqual(stripped.factorCheckArmActivate.length, wantLen, `${id} stripped`);
+        assert.ok(!stripped.factorCheckArmActivate.includes(ARM), `${id} stripped 不含本臂`);
+        assert.ok(p.factorCheckArmActivate.includes(ARM), `${id} 原 policy 仍含本臂`);
+        const r = viaReg(stripped, { [K]: 15.39 });
+        assert.deepStrictEqual([r.pass, r.reason], [true, null], `${id} stripped 放行命中帧`);
+        assert.deepStrictEqual(triple(r), [true, false, false], `${id} stripped 门行`);
+    }
+});
+check('B4 真门层分派·普通做市币真 policy：famousBuySharePct>=8 → 拒 reason=本臂；7.99 / 键缺席 → 过且 [未命中, 激活, 不拦]', () => {
+    const hit = viaReg(pol(MM_ID), { [K]: 8 });
+    assert.deepStrictEqual([hit.pass, hit.reason, hit.arms], [false, ARM, [ARM]]);
+    assert.deepStrictEqual(triple(hit), [true, true, true]);
+    assert.ok(hit.rawHits.includes(ARM));
+    const hit2 = viaReg(pol(MM_ID), { [K]: 15.39 });
+    assert.deepStrictEqual([hit2.pass, hit2.reason], [false, ARM]);
+    for (const tf of [{ [K]: 7.99 }, {}]) {
+        const ok = viaReg(pol(MM_ID), tf);
+        assert.deepStrictEqual([ok.pass, ok.reason], [true, null], JSON.stringify(tf));
+        assert.deepStrictEqual(triple(ok), [false, true, false], JSON.stringify(tf));
+    }
+});
+check('B5 真门层分派·早买确认真 policy：famousBuySharePct>=8 → 拒 reason=本臂；7.99 / 键缺席 → 过', () => {
+    const hit = viaReg(pol(EARLY_ID), { [K]: 8 });
+    assert.deepStrictEqual([hit.pass, hit.reason, hit.arms], [false, ARM, [ARM]]);
+    assert.deepStrictEqual(triple(hit), [true, true, true]);
+    for (const tf of [{ [K]: 7.99 }, {}]) {
+        const ok = viaReg(pol(EARLY_ID), tf);
+        assert.deepStrictEqual([ok.pass, ok.reason], [true, null], JSON.stringify(tf));
+        assert.deepStrictEqual(triple(ok), [false, true, false], JSON.stringify(tf));
+    }
+});
+check('B6 链序：更前臂（mm_first_block_pump_fade）同命中时领拒因=更前臂、本臂仍计入拦截集；仅本臂命中时本臂领拒', () => {
+    const both = viaReg(pol(MM_ID), { [K]: 15.39, firstBlockRiseFromLaunchPct: 60, firstBlockBuyAmountSharePct: 30 });
+    assert.strictEqual(both.reason, 'mm_first_block_pump_fade');
+    assert.ok(both.arms.includes(ARM));
+    const only = viaReg(pol(MM_ID), { [K]: 15.39, firstBlockRiseFromLaunchPct: 10, firstBlockBuyAmountSharePct: 10 });
+    assert.strictEqual(only.reason, ARM);
+});
+check('B7 其余类型逐个不受影响：未激活本臂的类型命中帧 [true,false,false] 且 pass/reason 与空因子表一致', () => {
+    const tfHit = { [K]: 15.39 };
+    for (const t of R.POINT_TYPES) {
+        if (!t.policy) continue;
+        const act = t.policy.factorCheckArmActivate || [];
+        if (act.includes(ARM)) continue;
+        // 只对 policy 语义可跑的类型比较（normal/全臂链类型 cleanSnapshot 可能命中其它臂——比较两表结论是否相同）
+        let a, b;
+        try {
+            a = viaReg(t.policy, {});
+            b = viaReg(t.policy, tfHit);
+        } catch (_) { continue; }
+        assert.deepStrictEqual([b.pass, b.reason], [a.pass, a.reason], `type ${t.id}`);
+        const g = row(b);
+        if (g) assert.deepStrictEqual([g.hit, g.activated, g.blocked], [true, false, false], `type ${t.id} 门行`);
+    }
+});
+
+console.log('C. 门行展示 / 镜像 / 接线源码锁 / 案源帧回归');
+check('C1 门行末位=本臂：label / value / line / 类别；键缺席值如实「—」', () => {
+    const r = FP.evaluateFactorPreBuy(cleanSnapshot(), { armAllow: [ARM], trendFactors: { [K]: 15.39 } });
+    const ids = r.gates.map((g) => g.id);
+    assert.ok(ids.length >= 71, `rows=${ids.length}`);
+    assert.strictEqual(ids[ids.length - 1], ARM);
+    assert.strictEqual(ids[ids.length - 2], 'mm_first_block_pump_fade');
+    const g = row(r);
+    assert.strictEqual(g.label, '参与结构·famous买前参与过重');
+    assert.ok(g.value.includes('15.39%'), g.value);
+    assert.ok(g.line.includes('famousBuySharePct>=8%'), g.line);
+    assert.strictEqual(g.category, 'participation');
+    const miss = FP.evaluateFactorPreBuy(cleanSnapshot(), { armAllow: [ARM] });
+    assert.strictEqual(row(miss).hit, false);
+    assert.ok(row(miss).value.includes('—'));
+});
+check('C2 信号页类别镜像对锁 + 模板脚本版本 ≥467 + 主包触发条件零改动（regular / early 判据均不含 famousBuySharePct）', () => {
+    const js = fs.readFileSync(path.join(ROOT, 'src', 'web', 'static', 'js', 'experiment_signals.js'), 'utf8');
+    assert.ok(/mm_famous_heavy:\s*'participation'/.test(js));
+    const html = fs.readFileSync(path.join(ROOT, 'src', 'web', 'templates', 'experiment_signals.html'), 'utf8');
+    const v = Number((html.match(/experiment_signals\.js\?v=(\d+)/) || [])[1]);
+    assert.ok(v >= 467, `模板版本 ${v}`);
+    for (const id of [MM_ID, EARLY_ID]) {
+        const tp = R.POINT_TYPES.find((t) => t.id === id);
+        assert.ok(!tp.condition.includes('famousBuySharePct'), id);
+    }
+});
+check('C3 接线源码锁：版本行 / 常量 / 臂函数 / 门行 / onlyHits / buildFactorGates / 导出 / 注册表两处 policy / 确认帧 skip', () => {
+    const fp = fs.readFileSync(path.join(ROOT, 'src', 'market-analysis', 'factor-pre-buy-check.js'), 'utf8');
+    assert.ok(fp.includes("const FACTOR_PREBUY_VERSION = 'FP92';") && fp.includes('T335 做市买点帧门·famous 买前参与过重臂 mm_famous_heavy'));
+    assert.ok(fp.includes('const MM_FAMOUS_HEAVY_MIN_BUY_SHARE_PCT = 8;'));
+    assert.ok(fp.includes('function armMmFamousHeavy(tf)'));
+    assert.ok(fp.includes("id: 'mm_famous_heavy', label: '参与结构·famous买前参与过重',"));
+    assert.ok(fp.includes("mm_famous_heavy: 'participation'") && fp.includes("mm_famous_heavy: ['mm_famous_heavy']"));
+    assert.ok(fp.includes('...mmFirstBlockPumpFadeCode, ...mmFamousHeavyCode];'));
+    assert.ok(fp.includes('mmFirstBlockPumpFade, mmFamousHeavy, holderTrendLoss'));
+    assert.ok(fp.includes('MM_FAMOUS_HEAVY_MIN_BUY_SHARE_PCT, armMmFamousHeavy,'));
+    assert.ok(fp.includes("const CONFIRM_GATE_SKIP_ARM_CODES = new Set(['mm_multi_wallet_bundle', 'mm_exact_roundtrip', 'mm_big_block_buy', 'mm_first_block_pump_fade', 'mm_famous_heavy']);"));
+    const rsrc = fs.readFileSync(path.join(ROOT, 'src', 'market-analysis', 'point-type-router.js'), 'utf8');
+    assert.ok(/const POINT_TYPE_VERSION = 'PT181';/.test(rsrc) && /PT181=2026-12-16 T335/.test(rsrc));
+    assert.strictEqual((rsrc.match(/'mm_famous_heavy'/g) || []).length, 2, '注册表带引号臂码恰 2 处（普通做市币 + 早买确认）');
+    assert.ok(rsrc.includes("'mm_big_block_buy', 'mm_first_block_pump_fade', 'mm_famous_heavy'],"));
+    assert.ok(rsrc.includes("'mm_burst_then_dry', 'mm_holder_stall', 'mm_famous_heavy'],"));
+});
+check('C4 案源帧回归（赵财神 w48-2 fire 帧）：famousBuySharePct=15.39 → 拒 reason=本臂；7.99 → 过', () => {
+    const r = viaReg(pol(MM_ID), { [K]: 15.39, famousLifetimeBuyN: 4, famousLifetimeBuyBnb: 1.2028647880761605, famousHoldSharePct: 18.04 });
+    assert.deepStrictEqual([r.pass, r.reason], [false, ARM]);
+    assert.deepStrictEqual(triple(r), [true, true, true]);
+    const ok = viaReg(pol(MM_ID), { [K]: 7.99, famousLifetimeBuyN: 2, famousLifetimeBuyBnb: 0.4 });
+    assert.deepStrictEqual([ok.pass, ok.reason], [true, null]);
+});
+
+console.log(`\n_test_mm_famous_heavy_arm: ${pass} passed, ${fail} failed`);
+process.exit(fail > 0 ? 1 : 0);
