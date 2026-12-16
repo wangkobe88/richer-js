@@ -9370,6 +9370,37 @@ AND tradedBlkCount >= 3 AND minMaxBlockSpan >= 3
 
 ---
 
+## T334 做市买点帧门·首块急拉后买盘衰减臂 `mm_first_block_pump_fade`（FP91 / PT180，2026-12-16）
+
+*起因*：用户看当前三窗损失票 SHAmy `0xa85d7c8043364296f7713105cf0325e4f4dd7777` 指出「这个形态是明显有问题，第一个 block 上涨占比过大」；随后追问「看涨幅是不是要看发布价格」并提议「或者结合 `firstBlockRiseFromLaunchPct` 跟首块后流动性衰减情况」；再质疑现有 FA 键 `firstBlockBuyShare` 名字与含义不一致（实为前 3 秒而非首块）。确认严格首块口径与发布价锚后，用户「好，落吧」。
+
+*老键口径澄清（不改）*：`firstBlockBuyShare` 的分子是 `_firstBuyAt` 起 `firstBlockWindowMs=3000` 毫秒内的买入额、分母是总买入额，且 `now - _firstBuyAt >= 3000ms` 才出值——并非单个 block（BSC 实际出块 ≈450ms，3 秒覆盖约 6~7 块）；名字源于早期改名。该键被强势做市币条件、FactorBuilder、白名单测试与存量策略包引用，**不改口径**；本臂改由两条严格首块新键承载。
+
+*两个新 FA 键（按发布价锚）*：
+- `firstBlockRiseFromLaunchPct` = 首块（`blockNumber === firstBlockNumber`）**最后一个可靠价** ÷ 发布价地板锚 − 1 ×100（发布价锚同 `currentVsLaunchPct`：`_floorLaunchPriceBnb(_perTokenLaunch, _minRelPriceBnb || _firstBuyPriceBnb) ?? _relFirstPriceBnb`；first block 内逐 tick 取可靠价、`priceReliable` 处写 `_firstBlockLastRelPriceBnb`，无可靠价 null）。案例 SHAmy：发布价锚 5.546e-9（首可靠价 7.9328e-9 已高 43.0%），首块末 +80.3%。
+- `firstBlockBuyAmountSharePct` = 首块买入 BNB 总额 ÷ 截至买点总买入 BNB ×100（首块后买盘/流动性衰减；后续买入会摊薄此比值；无首块或总买入为 0 → null）。分子 `_firstBlockBuyBnbAmount` 在 `processTick` 首块买入分支累计（价格段，defer 两阶段下恰计一次），分母 `state.totalBuyBnb` 同价格段累计。案例 SHAmy：首块 4 笔买入、买额占比 38.22%。
+- 两键均进 `_TRIGGER_CHEAP_KEY_LIST`（廉价预筛）；`_buildFactorMap` 用 `_need` 守卫、无数据/缺证据返 null；`FactorBuilder` 透传两键。
+
+*新显式激活因子门臂*：`mm_first_block_pump_fade`「点位形态·首块急拉后买盘衰减」（类别 `entry`，门码末位），判据 = `firstBlockRiseFromLaunchPct >= 50 AND firstBlockBuyAmountSharePct >= 25`（常量 `MM_FIRST_BLOCK_RISE_LAUNCH_MIN_PCT = 50` / `MM_FIRST_BLOCK_BUY_AMOUNT_SHARE_MIN_PCT = 25`；键缺席 / 非有限数 fail-open——两键须同有限且过线才 hit，读数透传）。进 `ACTIVATION_ONLY_ARM_CODES` 与 `CONFIRM_GATE_SKIP_ARM_CODES` 末位；只激活 `market_maker_regular_pit`（policy `factorCheckArmActivate` 13 → 14 条），`mm_early_confirm` 不激活且确认帧补门跳过；主包触发层零改动（「触发是触发、过滤是过滤」）；信号页镜像类别 `entry`、模板版本号 465 → 466（其后 T335 / T317 续十二 继续 bump）。版本 FP90 → **FP91** / PT179 → **PT180**（T335 起为 FP92/PT181、T317 续十二 起 FP93/PT182）。
+
+*静态分析（as-of fire tick；旧 4 窗 143 普通做市回合 + 当前 3 窗 72 普通做市 / 131 早买确认，去重后 171 普通做市回合）*：
+- 判据命中 **18 回合 1 胜（周继平 +0.2079 B）Σ −0.7339 B / ROI −20.4%**；当前三窗 5 回合 0 胜 Σ −0.2370 B；旧四窗 13 回合 1 胜 Σ −0.4969 B。
+- 老键 `firstBlockBuyShare >= 0.5` 组合 18 回合 2 胜 Σ −0.7174 B，但口径不符（前 3 秒）故弃用。
+
+*单测*：新增 `test/_test_mm_first_block_pump_fade_arm.cjs`（16 条：FA 两键真值与发布价滚动地板 / 离群尘价无块号 null / 两阶段 defer ≡ 直推 / FactorBuilder 与 ConditionEvaluator / 真 FA 端到端 SHAmy 形状命中、后续加买稀释到 <25% 不命中 / 版本与注册 / 真值表与恰线 / 激活面仅普通做市币 / 确认帧跳过 / 真门层分派 / 链序 / 早买不拦 / 门行与镜像模板版本 / 源码锁）；同步 43 个受版本/门码/门行/policy 条数影响的存量单测（含 `_test_fp_arm_add_mix`、`_test_gate_layer`、`_test_factor_gate_categories` 等）。
+
+*三窗引擎 A/B（2026-12-16，182 串行跑批；arm 提交 `3912beb2` PT180/FP91，ctl 分支 `ab-t334-ctl-no-fbpf` 提交 `12081941` 同代码仅从 `market_maker_regular_pit.policy.factorCheckArmActivate` 移除本臂；基底 `t333-arm-w48-1/2/3`、策略包 `t323-pin-v132 v1`、0.05 BNB × 4 卡）*：
+- 完整性：6/6 实验 RC=0，`[ERROR]` / `落库失败` / `因子门异常` 三条全 0；横幅均 `PT180 / CF1 / FP91 / AF3 / BPF3` + 包 `t323-pin-v132 v1`；两臂每窗 `preFilterSkipped` 相同（41817 / 35824 / 22954）。
+- 实验行：arm `ccd9c8d3-e976-426f-b7ca-771eff283fcb` / `e8be13a2-06ab-45f7-acee-d2de2dde260b` / `c69008ed-ab0f-4553-92d6-1d1edad46bf2`；ctl `31579681-d0b2-4ac5-bce0-07e77c08a8d8` / `1e0a287c-9cc5-400e-a48e-c8bd85149002` / `f650192b-7954-46f5-af07-4f48b1770d08`。
+- **对照臂 ctl**：w1 155 票 / 67 胜 / 43.2% / +2.1473 B / 成本 35.60 / ROI 6.03%；w2 132 票 / 58 胜 / 43.9% / +6.1844 B / 成本 28.80 / ROI 21.47%；w3 99 票 / 45 胜 / 45.5% / +4.1145 B / 成本 23.00 / ROI 17.89%；**合计 386 票 / 170 胜 / 44.04% / +12.4462 B / 成本 87.40 / ROI 14.24%**。
+- **实验臂 arm**：w1 152 票 / 67 胜 / 44.1% / +2.2456 B / 成本 35.00 / ROI 6.42%；w2 131 票 / 58 胜 / 44.3% / +6.2659 B / 成本 28.60 / ROI 21.91%；w3 98 票 / 45 胜 / 45.9% / +4.1718 B / 成本 22.80 / ROI 18.30%；**合计 381 票 / 170 胜 / 44.62% / +12.6833 B / 成本 86.40 / ROI 14.68%**。
+- **总差（arm − ctl）**：Δ票 −5 / Δ胜数 0 / Δ胜率 **+0.58pt** / Δ净 **+0.2371 B** / Δ成本 −1.00 B / ΔROI **+0.44pt**；逐窗 Δ净 +0.0983 / +0.0815 / +0.0573 B、ΔROI +0.39 / +0.44 / +0.41pt。
+- **实际拦截 5 条信号**（全为 `market_maker_regular_pit` 的 `factor_gate_mm_first_block_pump_fade`；早买确认零拦截、确认帧零拦截）：w1 `GTC` −0.0650 B / `奇思妙想喜羊羊` −0.0090 B / `理财师` −0.0243 B；w2 `SHAmy` −0.0815 B；w3 `鹏鹏` −0.0572 B——逐票全亏，合计 −0.2370 B，与静态预测 5 回合 0 胜 −0.2370 B 逐位吻合。
+- 分类型回合口径（`tmp-round-pnl`）：普通做市币 ctl 72 回合 / 35% 胜 / +3.3162 B / 成本 14.40 / ROI 23.03% → arm 67 回合 / 37% 胜 / +3.5532 B / 成本 13.40 / ROI 26.52%（Δ +0.2370 B）；其余类型（含 HHR 99 回合 +4.6882 B）不变。
+- 结论：三窗全正，全部拦截为亏损票、无赢家误伤；A/B 通过（待用户裁定是否上线重启；实盘 `b2f2c713` 与 182 主树未主动重启）。
+
+---
+
 ## T335 做市买点帧门·famous 买前参与过重臂 `mm_famous_heavy`（FP92 / PT181，2026-12-16）
 
 *起因*：用户「对做市币的判定方面，能不能把 famous 买入块剔除掉，因为 famous 带来的跟单看起来非常像做市，但实际则不是」，案源 赵财神 `0x7e35ba9088398bfd4373af23133d1d68216e7777`（回测 `24c408e9` = t333-arm-w48-2，`market_maker_regular_pit`，09:54:45.05 买 → 21 秒后做市币止损 −51.56%）。用户随后提出两个方向（① 尽可能剔除 famous 干扰 ② famous 买入前参与太狠、流动性被侵蚀太重的票也不能买）并说「单说做市臂」；分析后用户裁定「好，落这个门吧」。
