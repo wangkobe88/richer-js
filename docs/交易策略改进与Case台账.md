@@ -9578,3 +9578,22 @@ AND tradedBlkCount >= 3 AND minMaxBlockSpan >= 3
 *附带静态观察（只读审计 `t336-arm-w48-1/2/3` 旧 5 键，不等于新因子结论）*：全类型 358 回合下 5 键各分位无稳定单调（`marketNewbornCount1h` 最高分位 ROI 8.1% 最低，但中段最高 24.1%）；纯 `steady_trend_climb` 49 回合里 `marketNewbornCount1h` 高分位显著更差（低中位 24 回合 54.2% / +0.970 B / ROI 20.2%，高中位 25 回合 16.0% / −0.487 B / −9.7%），与 T339 一致；`marketFlowBsRatio10m` 高于中位 44% 胜 / +0.535 B vs 低中位 25% / −0.052 B（样本小、仅方向）；新 9 键需在部署后新审计/回测数据上再评估。
 
 *状态*：仅新增观察因子 + 单测；无策略包/点位类型/因子门臂改动（FP96/PT185 不变）；未跑引擎 A/B。
+
+---
+
+## live 执行提速 P0（2026-12-16，提交 `f87e0bed`；不改策略包/门链/风控阈值）
+
+*背景（实盘 `b2f2c713-48e4-45b6-bf30-736e9d71a0d1` 执行层分析，12-15 09:11Z ~ 12-16 07:10Z）*：`trades` 111 笔全部 success（54 买 / 57 卖），0 未平仓；链上/预检失败 2 买 1 卖（币安火种买入 revert 8.1s 发现、温暖小羊 quote 预检 revert 35ms 未广播、羊高卖出 revert 8.1s 发现→冷却 60s 后重试成功），无 `LIVE_TRADE_ROW_LOST` / nonce / gas / 熔断事故。延迟实测：买入触发→成交 p50 2096ms / p90 2544ms；卖出（approve 修复后）p50 1744ms / p90 2969ms。分解：买 触发→执行起点 462ms（门层+GMGN 买前 231ms+metadata DB 写）/ 执行起点→广播 482ms（其中 swap 调用→tx 广播 308ms）/ 广播→确认 833ms；卖 触发→执行起点 108ms（signal insert + 链上余额 + wss_events 毕业回查）/ 执行起点→广播 479ms（swap→广播 301ms）/ 广播→确认 996ms。**瓶颈在执行层工程开销而非区块确认**。182 实测 ANKR：其它 RPC 15~40ms、并发 3 个 _perform 16ms，唯独 `eth_getTransactionCount(pending)` 冷调用 170~324ms —— 根因 = ethers v6 `NonceManager.sendTransaction` 每次让内层 `Wallet.populateTransaction` 再取一次 pending nonce（随后被 NonceManager 缓存覆盖，纯浪费）+ 重复 `getFeeData`。
+
+*实现（main `f87e0bed`；ANRK 仍为唯一发单/读节点，不切公共节点）*：
+- **P0-1 `FastLegacyNonceManager`**（`src/trading-engine/traders/core/FastLegacyNonceManager.js`，继承 `ethers.NonceManager`）：保留 pending nonce 缓存 + `increment/reset` 单一 nonce 源；重写 `sendTransaction` 用已分配 nonce 组 `type:0 / chainId:56 / gasLimit / gasPrice / to / value / data` 本地签名 + `provider.broadcastTransaction`，零隐式 RPC；缺 gasLimit/gasPrice 显式 throw。`BaseTrader.setWallet` 改用该类；Flap/FourMeme 同步 approve 补显式 `_resolveGasPrice/_resolveGasLimit` 解析；`_nonceGuard` 的 already-known / nonce 取证 raw 形状兼容（错误自带 info.payload.params[0]/transaction）。
+- **P0-2 独立链上读并行**：`FlapPortalTrader.buyToken`（decimals 断言 / quote / `_resolveGasPrice` / balanceOf(before) 四路 `Promise.all`；estimateGas 依赖 quote 后串行）；`sellToken`（decimals / balanceOf / gasPrice 三路；quote 与 getBalance(bnbBefore) 两路；approve 仍在 allowance 不足分支按序执行）；`FourMemeWssTradingEngine._executeSellLive` 的 `_getOnChainTokenBalance`（RPC）与 `_liveGraduatedInfo`（FA graduated=false 时查 wss_events）同一 `Promise.all`。
+- **P0-3 广播后快轮询回执**（Flap + FourMeme `_awaitReceipt`）：新增 `_receiptFastPoll`（默认 120ms 间隔 / 10s 上限，与 `txSeenSignal` 的 WSS seen 路径、`waitForTransaction` 原路径同一 race；`finally` 置 stop 停残余定时器；单次 getTransactionReceipt 异常不判失败继续轮询；超窗永续 pending 让位原路径，超时/reset/不重发语义不变）。成功交易不再依赖 WSS tick，避开 400ms 量化轮询档；revert 交易（无成交 tick）发现 8.1s → ~0.5~1s。`seenReceiptPollMs` 缺省 400→150、`approveReceiptPollMs` 缺省 400→150。
+- **P0-4 `_settleBalanceRead`**：读零固定睡 `balanceSettleRetryMs`(1500ms) 一次 → 默认 150ms 间隔重试（总预算 1500ms 不变；`retryMs=0` 保留立即重读一次）。命中 14/111 笔（买 3/卖 11）每笔省 ~1.2s 记账延迟。
+- **P0-6 信号 metadata 排队异步写**（`AbstractTradingEngine._queueSignalMetadataWrite` + `_signalMetaWriteChains`）：门层五段/gateLayer 写（`_gateLayerEvaluate`）与买前观测/检查写（`FourMemeWssTradingEngine._evaluateBuyPath`）改排队写不阻塞下单（同 signal 串行合并、失败 warn 不阻断）；`_updateSignalStatus` 入口 await 链尾再合并终态（字段不丢、防乱序覆写）；终态后缓存/链清理。未动 GMGN 买前同步观测（用户：先确认 GMGN 信息 usefulness）。
+
+*预期收益（p50，改造后待实盘日志验证）*：买入端到端 2.10s → ~1.4~1.7s（P0-1 −200~250ms / P0-2 −50~80ms / P0-3 −100~300ms / P0-6 −50~100ms）；卖出 1.74s → ~1.1~1.4s；报价→成交滑点尾部（实测买 −16.3% / 卖 −18.2% 最坏）应随缩短减少。GMGN 观测移出（−230ms/买）待用户拍板暂不做。
+
+*单测（零 DB 零网络）*：新增 `test/_test_fast_nonce_manager.cjs`（28 断言：raw 字段/零 getFeeData/并发 nonce 串行/reset/错误取证形状/真实 ethers.Contract 集成/_nonceGuard 重试）、`test/_test_exec_parallel_rpc.cjs`（11：barrier 屏障证明四路/两路并发 + 源码锁）、`test/_test_signal_meta_queue.cjs`（13：串行合并/终态等链尾/异常不阻断/源码锁）；更新 `_test_nonce_manager`、`_test_preapprove`、`_test_sell_settle_predicate`（+短间隔行为）、`_test_tx_seen_receipt`（无 signal 快轮询/revert 快发现/瞬时异常容错/源码锁）、`_test_approve_max_grant`、`_test_gas_dynamic`。相关 30 件单测全绿（存量红灯 `_test_signal_gate_engine` 2 条 `_sgRecordTrigger` 计数/作用域、`_test_manual_trade_queue` 1 条 `markBoughtByPointType` 桩缺失为 HEAD 同样复现）。
+
+*状态*：代码+单测已落 main（`f87e0bed`）；实盘 `b2f2c713` 进程（PID 808415，PT178/FP89/v132）仍跑旧内存代码，待重启生效；截至 07:38Z 核查持仓 0（无未平仓），重启前按 runbook 再核对。
