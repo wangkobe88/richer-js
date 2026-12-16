@@ -38,20 +38,20 @@ const FM_SRC = fs.readFileSync(path.join(ROOT, 'src/trading-engine/traders/imple
 
 // ---- T1 FlapPortalTrader ----
 {
-    ok(/tokenContract\.approve\(this\.flapConfig\.portalAddress,\s*ethers\.MaxUint256\)/.test(FLAP_SRC),
-        'T1a flap: approve 参数=ethers.MaxUint256');
+    ok(/tokenContract\.approve\(this\.flapConfig\.portalAddress,\s*ethers\.MaxUint256,\s*\{[^}]*gasLimit: approveGasLimit,\s*gasPrice(?:: approveGasPrice)?\s*\}\)/.test(FLAP_SRC),
+        'T1a flap: approve 参数=ethers.MaxUint256 + 显式 gasLimit/gasPrice');
     const condIdx = FLAP_SRC.indexOf('if (currentAllowance < amountOutWei)');
-    const apprIdx = FLAP_SRC.indexOf('approve(this.flapConfig.portalAddress, ethers.MaxUint256)');
-    ok(condIdx > 0 && apprIdx > condIdx && apprIdx - condIdx < 400,
+    const apprIdx = FLAP_SRC.indexOf('approve(this.flapConfig.portalAddress, ethers.MaxUint256, {');
+    ok(condIdx > 0 && apprIdx > condIdx && apprIdx - condIdx < 800,
         'T1b flap: approve 仍在 currentAllowance < amountOutWei 条件内（充足即跳过）');
 }
 // ---- T2 FourMemeDirectTrader ----
 {
-    ok(/tokenContract\.approve\(platformAddress,\s*ethers\.MaxUint256\)/.test(FM_SRC),
-        'T2a fourmeme: approve 参数=ethers.MaxUint256');
+    ok(/tokenContract\.approve\(platformAddress,\s*ethers\.MaxUint256,\s*\{[^}]*gasLimit: approveGasLimit,\s*gasPrice(?:: approveGasPrice)?\s*\}\)/.test(FM_SRC),
+        'T2a fourmeme: approve 参数=ethers.MaxUint256 + 显式 gasLimit/gasPrice');
     const condIdx = FM_SRC.indexOf('if (currentAllowance < amountOutWei)');
-    const apprIdx = FM_SRC.indexOf('approve(platformAddress, ethers.MaxUint256)');
-    ok(condIdx > 0 && apprIdx > condIdx && apprIdx - condIdx < 400,
+    const apprIdx = FM_SRC.indexOf('approve(platformAddress, ethers.MaxUint256, {');
+    ok(condIdx > 0 && apprIdx > condIdx && apprIdx - condIdx < 800,
         'T2b fourmeme: approve 仍在条件内');
 }
 // ---- T3 旧口径残留反证 ----

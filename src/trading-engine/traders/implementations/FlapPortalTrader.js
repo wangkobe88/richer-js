@@ -148,14 +148,22 @@ class FlapPortalTrader extends BaseTrader {
     /** 带超时的交易回执等待（与 FourMemeDirectTrader._awaitReceipt 同语义：超时不重发防双买） */
     async _awaitReceipt(tx, label) {
         const timeoutMs = this.txWaitTimeoutMs ?? 120000;
-        // WSS 快速回执（2026-10-15 提速①）：与 FourMemeDirectTrader 同构——collector tick
-        // 信号 race waitForTransaction；未见/超窗永续 pending 让位原路径，绝不 reject
+        // 2026-12-16 执行提速 P0-3：广播后立即独立快轮询 getTransactionReceipt（默认 120ms），
+        // 不依赖 collector 的 WSS tick：
+        //   - 成功交易：实测 txSent→确认 p50 833~996ms，其中 46/111 笔被 WSS seen 后的
+        //     400ms 轮询量化档拖慢（101~500ms）；直轮询可在节点出回执后 1 个间隔内拿到；
+        //   - revert 交易：无成交 tick 永远等不到 WSS seen → 旧路径回退 ethers 4s 轮询，
+        //     实测 8.1s 才发现失败；快轮询 ~0.5~1s 即可拿到 status=0 回执。
+        // WSS 路径（txSeenSignal，若注入）与 waitForTransaction 原路径保留在同一 race 中；
+        // 快轮询超窗返回永续 pending 让位原路径（超时/reset/不重发语义不变）。
+        const stop = { stopped: false };
+        const fastPath = this._receiptFastPoll(tx.hash, stop);
         const wssPath = this.txSeenSignal ? this._receiptViaWssSeen(tx.hash, timeoutMs) : null;
         let receipt;
         try {
             receipt = await (wssPath
-                ? Promise.race([wssPath, this.provider.waitForTransaction(tx.hash, 1, timeoutMs)])
-                : this.provider.waitForTransaction(tx.hash, 1, timeoutMs));
+                ? Promise.race([fastPath, wssPath, this.provider.waitForTransaction(tx.hash, 1, timeoutMs)])
+                : Promise.race([fastPath, this.provider.waitForTransaction(tx.hash, 1, timeoutMs)]));
         } catch (error) {
             const isTimeout = String(error.message || '').toLowerCase().includes('timeout')
                 || error.code === 'TIMEOUT';
@@ -168,11 +176,38 @@ class FlapPortalTrader extends BaseTrader {
                     `${label}确认超时(${timeoutMs / 1000}s)，txHash=${tx.hash} —— 请人工核查链上终态（已停止等待，未重发防双买）`);
             }
             this.log(`${label} waitForTransaction 超时但回查已上链: ${tx.hash} status=${receipt.status}`, 'warning');
+        } finally {
+            stop.stopped = true;
         }
         if (receipt.status !== 1) {
             throw new Error(`${label}链上执行失败(reverted): ${tx.hash}`);
         }
         return receipt;
+    }
+
+    /**
+     * 广播后立即快轮询 getTransactionReceipt（2026-12-16 执行提速 P0-3）：
+     * 不依赖 WSS tick，成功/revert 交易都按 120ms 间隔拿真回执；单次查询异常
+     * 不判失败（继续轮询，超窗后让位原路径）。stop.stopped 由 _awaitReceipt 在
+     * race 落定后置位，停掉残余定时器。
+     */
+    async _receiptFastPoll(hash, stop = {}) {
+        const interval = this.fastReceiptPollMs ?? 120;
+        const maxMs = this.fastReceiptPollMaxMs ?? 10000;
+        const t0 = Date.now();
+        while (!stop.stopped && Date.now() - t0 < maxMs) {
+            try {
+                const r = await this.provider.getTransactionReceipt(hash);
+                if (r) {
+                    this.log(`⚡ 快速回执 | 广播→receipt ${Date.now() - t0}ms: ${hash}`, 'info');
+                    return r;
+                }
+            } catch {
+                // 单次回执查询异常（LB 瞬时错误）不判失败：继续轮询，超窗后让位原路径
+            }
+            await new Promise((res) => setTimeout(res, interval));
+        }
+        return new Promise(() => {});
     }
 
     /**
@@ -182,7 +217,7 @@ class FlapPortalTrader extends BaseTrader {
     async _receiptViaWssSeen(hash, timeoutMs) {
         const seen = await this.txSeenSignal.waitFor(hash, timeoutMs);
         if (!seen) return new Promise(() => {});
-        const interval = this.seenReceiptPollMs ?? 400;
+        const interval = this.seenReceiptPollMs ?? 150;
         const t0 = Date.now();
         const deadline = t0 + (this.seenReceiptPollMaxMs ?? 10000);
         while (Date.now() < deadline) {
@@ -210,11 +245,17 @@ class FlapPortalTrader extends BaseTrader {
 
             this.log(`准备通过 Flap Portal 购买: ${tokenAddress} 金额 ${ethers.formatEther(amountInWei)} BNB`);
 
-            // B5 decimals 断言（fail-closed：≠18 拒绝交易防数量错乱）
-            await this._assertDecimals18(tokenAddress);
-
-            // 报价（staticCall；毕业盘/未启用的非 BNB 盘在此 revert = fail-closed）
-            const quoteOut = await this.quote(tokenAddress, amountInWei, 'buy');
+            // 2026-12-16 执行提速 P0-2：独立读并行（ethers JsonRpcProvider 默认
+            // batchMaxCount=100 / batchStallTime=10ms → 并发 eth_call/gasPrice 合成
+            // 一个 HTTP JSON-RPC 批量请求；182 实测 3 个并发方法总耗时 17ms vs 串行 3×16ms+）：
+            //   decimals 断言 / 报价 / gasPrice / 买入前 token 余额（差额法基准）互不依赖
+            const tokenContract = new ethers.Contract(tokenAddress, this.erc20Abi, this.provider);
+            const [, quoteOut, gasPrice, balanceBefore] = await Promise.all([
+                this._assertDecimals18(tokenAddress),               // B5 decimals 断言（fail-closed）
+                this.quote(tokenAddress, amountInWei, 'buy'),       // 报价（staticCall；毕业盘/非 BNB 盘 revert = fail-closed）
+                this._resolveGasPrice(options.maxGasPrice),         // B4 动态 gasPrice
+                tokenContract.balanceOf(this.wallet.address),       // 余额差法基准：买入前 token 余额
+            ]);
 
             // L1 预成交校验（BURNIE 防线）：expectedTokenOut 契约必传
             const minOutRatio = typeof options.minOutRatio === 'number' ? options.minOutRatio : 0.5;
@@ -245,8 +286,8 @@ class FlapPortalTrader extends BaseTrader {
                 ? (minOutAnchor * BigInt(10000 - Math.round(options.slippageTolerance * 100))) / BigInt(10000)
                 : (minOutAnchor * BigInt(9900)) / BigInt(10000); // 默认 1% 滑点容忍（fee 已在报价内）
 
-            // B4 动态 gas：链上价≤上限用链上价；gasLimit=估算×1.3 钳 cap
-            const gasPrice = await this._resolveGasPrice(options.maxGasPrice);
+            // B4 动态 gas：链上价≤上限用链上价（gasPrice 已在上方并行批次取得）；
+            // gasLimit=估算×1.3 钳 cap（依赖 minOutputAmount，须在报价后串行）
             const buySwapData = this.portalContract.interface.encodeFunctionData('swapExactInput', [
                 { inputToken: BNB_ADDRESS, outputToken: tokenAddress, inputAmount: amountInWei, minOutputAmount, permitData: '0x' },
             ]);
@@ -255,10 +296,6 @@ class FlapPortalTrader extends BaseTrader {
                 options.gasLimit || this.flapConfig.gasLimit,
                 this.flapConfig.gasLimitHardCap
             );
-
-            // 余额差法基准：买入前 token 余额（税币到手量 = 税后）
-            const tokenContract = new ethers.Contract(tokenAddress, this.erc20Abi, this.provider);
-            const balanceBefore = await tokenContract.balanceOf(this.wallet.address);
 
             this.log(`执行 swapExactInput: BNB→token value=${ethers.formatEther(amountInWei)} minOut=${ethers.formatUnits(minOutputAmount, 18)}`);
             const tx = await this._nonceGuard(() => this.portalContract.swapExactInput(
@@ -313,14 +350,16 @@ class FlapPortalTrader extends BaseTrader {
 
             this.log(`准备通过 Flap Portal 卖出: ${tokenAddress} 数量 ${ethers.formatUnits(amountOutWei, 18)}`);
 
-            // B5 decimals 断言（fail-closed：≠18 拒绝交易防数量错乱）
-            await this._assertDecimals18(tokenAddress);
-
             // B2：runner=NonceManager signer（approve 走签名发单）
             const tokenContract = this._erc20Contract(tokenAddress, this.erc20Abi, this.signer);
 
-            // 余额钳制（rich-js 防线：三层权威钳制中的余额层；税币可卖量=余额）
-            const tokenBalance = await tokenContract.balanceOf(this.wallet.address);
+            // 2026-12-16 执行提速 P0-2：独立读并行
+            //   decimals 断言 / 链上余额（钳制原料）/ gasPrice 互不依赖 → 单 HTTP 批量
+            const [, tokenBalance, gasPrice] = await Promise.all([
+                this._assertDecimals18(tokenAddress),               // B5 decimals 断言（fail-closed）
+                tokenContract.balanceOf(this.wallet.address),       // 余额钳制原料（税币可卖量=余额）
+                this._resolveGasPrice(options.maxGasPrice),         // B4 动态 gasPrice（allowance 之后亦须用）
+            ]);
             if (amountOutWei > tokenBalance) {
                 this.log(`⚠️ 卖出数量超过余额，钳制为余额 | 请求 ${ethers.formatUnits(amountOutWei, 18)} 余额 ${ethers.formatUnits(tokenBalance, 18)}`, 'warning');
                 amountOutWei = tokenBalance;
@@ -341,22 +380,40 @@ class FlapPortalTrader extends BaseTrader {
             const currentAllowance = await tokenContract.allowance(this.wallet.address, this.flapConfig.portalAddress);
             if (currentAllowance < amountOutWei) {
                 this.log('授权 Portal 使用代币（MaxUint256 一次授权）...');
-                const approveTx = await this._nonceGuard(() => tokenContract.approve(this.flapConfig.portalAddress, ethers.MaxUint256));
+                // 显式 gas（FastLegacyNonceManager 要求，不隐式补查；gasPrice 已并行取得）
+                const approveData = tokenContract.interface.encodeFunctionData(
+                    'approve', [this.flapConfig.portalAddress, ethers.MaxUint256]);
+                const approveGasLimit = await this._resolveGasLimit(
+                    { to: tokenAddress, data: approveData }, 100000, 500000);
+                const approveTx = await this._nonceGuard(
+                    () => tokenContract.approve(this.flapConfig.portalAddress, ethers.MaxUint256, { gasLimit: approveGasLimit, gasPrice }),
+                    'approve');
                 await this._awaitApproveReceipt(approveTx, 'approve');
                 this.log('✅ 授权完成');
             }
 
-            // 报价 + L1 绝对锚（expectedNativeOut 提供时）
+            // 报价 + L1 绝对锚（expectedNativeOut 提供时）；BNB 余额基准（余额差法）与报价并行
             const hasExpectedAnchor = options.expectedNativeOut !== undefined && options.expectedNativeOut !== null;
             let quoteOut;
-            try {
-                quoteOut = await this.quote(tokenAddress, amountOutWei, 'sell');
-            } catch (error) {
-                if (hasExpectedAnchor) {
-                    this.log(`❌ quoteExactInput 失败且引擎提供了预期锚，fail-closed 拒绝卖出: ${error.message}`, 'error');
-                    throw new Error(`quoteExactInput 失败（fail-closed 拒绝裸奔卖出）: ${error.message}`);
+            let bnbBefore;
+            {
+                const [qRes, bnb] = await Promise.all([
+                    this.quote(tokenAddress, amountOutWei, 'sell').then(
+                        (v) => ({ ok: true, v }),
+                        (e) => ({ ok: false, e })),
+                    this.provider.getBalance(this.wallet.address),
+                ]);
+                bnbBefore = bnb;
+                if (qRes.ok) {
+                    quoteOut = qRes.v;
+                } else {
+                    const error = qRes.e;
+                    if (hasExpectedAnchor) {
+                        this.log(`❌ quoteExactInput 失败且引擎提供了预期锚，fail-closed 拒绝卖出: ${error.message}`, 'error');
+                        throw new Error(`quoteExactInput 失败（fail-closed 拒绝裸奔卖出）: ${error.message}`);
+                    }
+                    this.log(`预估失败（无预期锚，独立工具路径继续）: ${error.message}`, 'warning');
                 }
-                this.log(`预估失败（无预期锚，独立工具路径继续）: ${error.message}`, 'warning');
             }
 
             if (hasExpectedAnchor && quoteOut !== undefined && quoteOut > 0n) {
@@ -377,8 +434,7 @@ class FlapPortalTrader extends BaseTrader {
                     : (quoteOut * BigInt(9900)) / BigInt(10000))
                 : 1n; // 无报价（预估失败且无锚）：最小非零值，合约语义 minOutput>0
 
-            // B4 动态 gas（approve 完成后估算——allowance 就绪才能估准）
-            const gasPrice = await this._resolveGasPrice(options.maxGasPrice);
+            // B4 动态 gas（approve 完成后估算——allowance 就绪才能估准；gasPrice 已并行取得）
             const sellSwapData = this.portalContract.interface.encodeFunctionData('swapExactInput', [
                 { inputToken: tokenAddress, outputToken: BNB_ADDRESS, inputAmount: amountOutWei, minOutputAmount, permitData: '0x' },
             ]);
@@ -387,9 +443,6 @@ class FlapPortalTrader extends BaseTrader {
                 options.gasLimit || this.flapConfig.gasLimit,
                 this.flapConfig.gasLimitHardCap
             );
-
-            // 余额差法基准：卖出前 BNB 余额
-            const bnbBefore = await this.provider.getBalance(this.wallet.address);
 
             this.log(`执行 swapExactInput: token→BNB amount=${ethers.formatUnits(amountOutWei, 18)} minOut=${ethers.formatEther(minOutputAmount)}`);
             const tx = await this._nonceGuard(() => this.portalContract.swapExactInput(

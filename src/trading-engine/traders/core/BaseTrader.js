@@ -5,6 +5,7 @@
 
 const { ethers } = require('ethers');
 const ITrader = require('../ITrader');
+const { FastLegacyNonceManager } = require('./FastLegacyNonceManager');
 
 // 恢复取证备用 RPC 池（与 config senderResolve.rpcUrls 同源）：bsc-dataseed 是 LB
 // 集群，单端点对新块/新 tx 的索引可持续滞后数秒——v51 KYA 0x587c…7777 案
@@ -102,7 +103,11 @@ class BaseTrader extends ITrader {
             // nonce，根治跨 token 并发买 nonce 竞争。this.wallet 保持 raw Wallet 不变：
             // 引擎多处同步读 trader.wallet.address（地址校验/余额对账），NonceManager
             // 的 getAddress 是 async，不能顶替 this.wallet。
-            this.signer = new ethers.NonceManager(this.wallet);
+            // 2026-12-16 执行提速 P0-1：FastLegacyNonceManager 继承 ethers.NonceManager，
+            // 保留 pending nonce 缓存 + increment/reset 单一分配源语义，重写 sendTransaction
+            // 跳过 ethers 每次发单的二次 eth_getTransactionCount(pending)（ANKR 实测
+            // 170~324ms）与重复 getFeeData——用已分配 nonce 直接本地签 legacy tx 并广播。
+            this.signer = new FastLegacyNonceManager(this.wallet, this.network.chainId);
 
             this.log(`👛 Wallet set: ${this.wallet.address}`);
 
@@ -365,13 +370,22 @@ class BaseTrader extends ITrader {
     async _settleBalanceRead(readAfter, isOk, label) {
         let after = await readAfter();
         if (isOk(after)) return after;
-        const waitMs = this.balanceSettleRetryMs ?? 1500;
-        this.log(`⚠️ ${label} 读零疑似 RPC 滞后，${waitMs}ms 后重读一次`, 'warning');
-        await new Promise((res) => setTimeout(res, waitMs));
-        after = await readAfter();
-        if (!isOk(after)) {
-            this.log(`❌ ${label} 重读仍无效（after=${after.toString()}），原始值保留交引擎估算兜底`, 'error');
-        }
+        // 2026-12-16 执行提速 P0-4：旧实现固定睡眠 balanceSettleRetryMs（默认 1500ms）
+        // 后只重读一次；实测 14/111 笔触发（买 3/卖 11）被固定拖慢 1.5s。改为短间隔
+        // 轮询重读（默认 150ms 一档、总预算 balanceSettleRetryMs 不变）——RPC 状态
+        // 追上即返回；总预算耗尽仍无效才落原「保留原始值」告警。
+        const budgetMs = this.balanceSettleRetryMs ?? 1500;
+        const intervalMs = this.balanceSettlePollMs ?? 150;
+        this.log(`⚠️ ${label} 读零疑似 RPC 滞后，${intervalMs}ms 间隔重读（总预算 ${budgetMs}ms）`, 'warning');
+        const deadline = Date.now() + budgetMs;
+        do {
+            const remain = deadline - Date.now();
+            const waitMs = Math.max(0, Math.min(intervalMs, remain));
+            if (waitMs > 0) await new Promise((res) => setTimeout(res, waitMs));
+            after = await readAfter();
+            if (isOk(after)) return after;
+        } while (Date.now() < deadline);
+        this.log(`❌ ${label} 重读仍无效（after=${after.toString()}），原始值保留交引擎估算兜底`, 'error');
         return after;
     }
 
@@ -438,7 +452,7 @@ class BaseTrader extends ITrader {
      * 回查/reset/不重发语义不变）。status!==1 照旧 throw（校验不豁免）。
      */
     async _awaitApproveReceipt(tx, label = 'approve') {
-        const interval = this.approveReceiptPollMs ?? 400;
+        const interval = this.approveReceiptPollMs ?? 150;
         const maxMs = this.approveReceiptPollMaxMs ?? 30000;
         const deadline = Date.now() + maxMs;
         while (Date.now() < deadline) {

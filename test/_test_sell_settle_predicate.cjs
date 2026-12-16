@@ -71,6 +71,57 @@ async function main() {
             `旧谓词实收=${received}（=纯 gas，事故形状复现：真值 ${RECEIVED} 被吞）`);
     }
 
+    console.log('\n[2b] 执行提速 P0-4：余额差读零改短间隔重读（总预算不变）');
+    {
+        // 短间隔命中：读零 2 次后第 3 次（~pollMs 后）拿到真值 → 毫秒级返回（旧实现固定睡 1500ms 才读第 2 次）
+        const seq = [BEFORE, BEFORE, AFTER];
+        let idx = 0;
+        const logs = [];
+        const t = Object.create(BaseTrader.prototype);
+        t.balanceSettleRetryMs = 1500;
+        t.balanceSettlePollMs = 20;
+        t.log = (m) => logs.push(m);
+        const t0 = Date.now();
+        const got = await t._settleBalanceRead(
+            async () => seq[Math.min(idx++, seq.length - 1)],
+            (after) => after > BEFORE,
+            '卖出 BNB 余额差 test');
+        const cost = Date.now() - t0;
+        ok(got === AFTER, '短间隔重读：滞后读两次后拿到真值');
+        ok(cost >= 20 && cost < 500, `短间隔命中耗时 ${cost}ms（远小于旧固定 1500ms）`);
+        ok(logs.some(m => m.includes('读零疑似 RPC 滞后') && m.includes('20ms 间隔重读')),
+            '日志记录短间隔重读告警（口径可见）');
+
+        // 总预算耗尽：一直读零 → 预算内多轮重读后保留原值（不无限循环），有 error 日志
+        const t2 = Object.create(BaseTrader.prototype);
+        const logs2 = [];
+        t2.balanceSettleRetryMs = 80;
+        t2.balanceSettlePollMs = 20;
+        t2.log = (m) => logs2.push(m);
+        let reads = 0;
+        const t1 = Date.now();
+        const got2 = await t2._settleBalanceRead(
+            async () => { reads++; return BEFORE; },
+            (after) => after > BEFORE,
+            '卖出 BNB 余额差 test');
+        const cost2 = Date.now() - t1;
+        ok(got2 === BEFORE && reads >= 3, `预算内多轮重读（reads=${reads}）仍无效 → 保留原值`);
+        ok(cost2 >= 70 && cost2 < 500, `总预算耗尽即停（${cost2}ms ≈ 80ms 预算）`);
+        ok(logs2.some(m => m.includes('重读仍无效')), '预算耗尽落原 error 告警（原始值保留）');
+
+        // 兼容：balanceSettleRetryMs=0（测试/极端配置）仍保留旧「立即重读一次」语义
+        const seq3 = [BEFORE, AFTER];
+        let idx3 = 0;
+        const t3 = Object.create(BaseTrader.prototype);
+        t3.balanceSettleRetryMs = 0;
+        t3.log = () => {};
+        const got3 = await t3._settleBalanceRead(
+            async () => seq3[Math.min(idx3++, seq3.length - 1)],
+            (after) => after > BEFORE,
+            '卖出 BNB 余额差 test');
+        ok(got3 === AFTER, 'retryMs=0 → 立即重读一次（旧语义兼容）');
+    }
+
     console.log('\n[3] 源码口径：两个 trader 卖出读点谓词');
     {
         for (const file of ['FlapPortalTrader.js', 'FourMemeDirectTrader.js']) {

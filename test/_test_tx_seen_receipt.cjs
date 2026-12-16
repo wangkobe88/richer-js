@@ -136,20 +136,68 @@ async function main() {
     ok(Date.now() - t0 < 1500, '轮询间隔缩时下快速返回');
   }
 
-  // ============ 4. 无 txSeenSignal → 纯原路径 ============
-  console.log('\n[4] 无 txSeenSignal（virtual/开关关）→ 纯原路径');
+  // ============ 4. 无 txSeenSignal → 广播后快轮询独立拿回执（P0-3） ============
+  console.log('\n[4] 无 txSeenSignal → 快轮询直接拿 receipt / 让位 waitForTransaction');
   for (const name of ['FourMemeDirectTrader', 'FlapPortalTrader']) {
     const Ctor = require(path.join(ROOT, `src/trading-engine/traders/implementations/${name}`));
-    const trader = new Ctor({ network: { rpcUrl: 'http://localhost:1' } });
-    trader.txWaitTimeoutMs = 1000;
     const receiptStub = { status: 1, hash: '0xplain', blockNumber: 1, gasUsed: 21000n, logs: [] };
+
+    // 4a. waitForTransaction 挂起（慢）→ fastPath 第 2 次轮询命中（不依赖 WSS tick）
+    const trader = new Ctor({ network: { rpcUrl: 'http://localhost:1' } });
+    trader.txWaitTimeoutMs = 2000;
+    trader.fastReceiptPollMs = 10;
+    trader.fastReceiptPollMaxMs = 500;
     let receiptRpcCalls = 0;
     trader.provider = {
-      waitForTransaction: async () => receiptStub,
-      getTransactionReceipt: async () => { receiptRpcCalls++; return null; },
+      waitForTransaction: () => new Promise(() => {}),
+      getTransactionReceipt: async () => (++receiptRpcCalls >= 2 ? receiptStub : null),
     };
-    ok((await trader._awaitReceipt({ hash: '0xplain' }, '买入')) === receiptStub
-      && receiptRpcCalls === 0, `${name}：未注入 signal → waitForTransaction 原路径，getTransactionReceipt 零调用`);
+    const t0 = Date.now();
+    const got = await trader._awaitReceipt({ hash: '0xplain' }, '买入');
+    ok(got === receiptStub && receiptRpcCalls >= 2 && Date.now() - t0 < 500,
+      `${name}：无 txSeenSignal → 快轮询独立拿到 receipt（不等 WSS tick / 不等 4s 轮询）`);
+
+    // 4b. revert 交易（无 tick、旧路径 4s 轮询 8s）→ 快轮询 status=0 ~毫秒级 throw
+    const trader2 = new Ctor({ network: { rpcUrl: 'http://localhost:1' } });
+    trader2.txWaitTimeoutMs = 8000;
+    trader2.fastReceiptPollMs = 10;
+    trader2.fastReceiptPollMaxMs = 500;
+    trader2.provider = {
+      waitForTransaction: () => new Promise((res) => setTimeout(() => res({ ...receiptStub, status: 0 }), 8000)),
+      getTransactionReceipt: async () => ({ ...receiptStub, status: 0 }),
+    };
+    const t1 = Date.now();
+    await assert.rejects(() => trader2._awaitReceipt({ hash: '0xrev2' }, '卖出'), /reverted/);
+    ok(Date.now() - t1 < 500, `${name}：revert 回执由快轮询快速发现（不再等 8s 轮询）`);
+
+    // 4c. 快轮询超窗恒 null → waitForTransaction 原路径兜底（不 reject）
+    const trader3 = new Ctor({ network: { rpcUrl: 'http://localhost:1' } });
+    trader3.txWaitTimeoutMs = 1000;
+    trader3.fastReceiptPollMs = 5;
+    trader3.fastReceiptPollMaxMs = 30;
+    trader3.provider = {
+      waitForTransaction: async () => receiptStub,
+      getTransactionReceipt: async () => null,
+    };
+    ok((await trader3._awaitReceipt({ hash: '0xplain3' }, '买入')) === receiptStub,
+      `${name}：快轮询超窗 → waitForTransaction 原路径兜底`);
+
+    // 4d. 快轮询单次 RPC 瞬时异常不判失败（继续轮询直到命中）
+    const trader4 = new Ctor({ network: { rpcUrl: 'http://localhost:1' } });
+    trader4.txWaitTimeoutMs = 1000;
+    trader4.fastReceiptPollMs = 5;
+    trader4.fastReceiptPollMaxMs = 500;
+    let rpcCalls4 = 0;
+    trader4.provider = {
+      waitForTransaction: () => new Promise(() => {}),
+      getTransactionReceipt: async () => {
+        rpcCalls4++;
+        if (rpcCalls4 === 1) throw new Error('ECONNRESET');
+        return receiptStub;
+      },
+    };
+    ok((await trader4._awaitReceipt({ hash: '0xplain4' }, '买入')) === receiptStub && rpcCalls4 === 2,
+      `${name}：单次回执查询 RPC 异常不判失败（重试后正常返回）`);
   }
 
   // ============ 5. seen 但 receipt 恒 null → 永续 pending 让位 ============
@@ -243,7 +291,9 @@ async function main() {
     for (const name of ['FourMemeDirectTrader', 'FlapPortalTrader']) {
       const src = readSrc(`src/trading-engine/traders/implementations/${name}.js`);
       ok(src.includes('_receiptViaWssSeen'), `${name}：_receiptViaWssSeen 存在`);
-      ok(src.includes('Promise.race([wssPath'), `${name}：_awaitReceipt race 形状`);
+      ok(src.includes('_receiptFastPoll'), `${name}：广播后快轮询 _receiptFastPoll 存在`);
+      ok(src.includes('Promise.race([fastPath, wssPath'), `${name}：_awaitReceipt race 形状（fastPath+wssPath+waitForTransaction）`);
+      ok(src.includes('fastReceiptPollMs ?? 120'), `${name}：快轮询缺省间隔 120ms`);
       ok(src.includes('if (receipt.status !== 1)'), `${name}：status 校验保留`);
     }
   }

@@ -118,6 +118,10 @@ class AbstractTradingEngine extends ITradingEngine {
     // UPDATE 失败 delete（绝不以缓存遮蔽落库失败）；终态（_updateSignalStatus）通知后
     // delete。前提：实验进程是 signal 行唯一写者（单进程直连架构，web 只读）
     this._signalRowCache = new Map();
+    // 2026-12-16 执行提速 P0-6：metadata 写串行链（signalId → 末次写 promise）——
+    // 门层/买前观测等留痕写不再阻塞下单，但仍按 signal 串行，_updateSignalStatus 先等
+    // 链尾再写终态（防并发 merge 丢字段 / 乱序覆写）
+    this._signalMetaWriteChains = new Map();
 
     // 事件写入服务
     this._eventService = new ExperimentEventService();
@@ -815,7 +819,44 @@ class AbstractTradingEngine extends ITradingEngine {
    *        SELECT 兜底——批次 4a 通知侧去重复读）
    * @returns {Promise<void>}
    */
+  /**
+   * 排队写 signal metadata（2026-12-16 执行提速 P0-6）：
+   *   - 同一 signal 的多次 metadata 写按顺序串行（前一次落库再合并下一次，防乱序覆写）；
+   *   - 不阻塞调用方（门层留痕/买前观测写可与下单/成交并行）；
+   *   - _updateSignalStatus 入口 await 链尾 → 终态 metadata 合并包含全部排队写入；
+   *   - 内部吞异常并 warn（与原 await 路径同向：留痕失败不阻断交易）。
+   * 返回永 resolve 的 promise。
+   */
+  _queueSignalMetadataWrite(signalId, metadata) {
+    if (!this._signalMetaWriteChains) this._signalMetaWriteChains = new Map();
+    const prev = this._signalMetaWriteChains.get(signalId);
+    const run = () => this._updateSignalMetadata(signalId, metadata);
+    const p = prev ? prev.then(run, run) : run();
+    const tracked = p.then(
+      () => {},
+      (error) => {
+        this._logger.warn('更新信号元数据失败', { signalId, error: error && error.message ? error.message : String(error) });
+      },
+    );
+    this._signalMetaWriteChains.set(signalId, tracked);
+    const cleanup = () => {
+      if (this._signalMetaWriteChains && this._signalMetaWriteChains.get(signalId) === tracked) {
+        this._signalMetaWriteChains.delete(signalId);
+      }
+    };
+    tracked.then(cleanup, cleanup);
+    return tracked;
+  }
+
   async _updateSignalStatus(signalId, status, result, signalRow = null) {
+    // 等待该 signal 排队中的 metadata 写落库（终态合并必须看到全量留痕字段）
+    if (this._signalMetaWriteChains) {
+      const pending = this._signalMetaWriteChains.get(signalId);
+      if (pending) {
+        await pending;
+        this._signalMetaWriteChains.delete(signalId);
+      }
+    }
     const supabase = dbManager.getClient();
 
     // 确保 result 是一个对象
@@ -2052,7 +2093,8 @@ class AbstractTradingEngine extends ITradingEngine {
       const tpaSnap = buildTpaFactorsSnapshot(tpa);
       if (tpaSnap) metaUpdate.tpaFactors = tpaSnap;
       try {
-        await this._updateSignalMetadata(signalId, metaUpdate);
+        // 2026-12-16 执行提速 P0-6：五段门层留痕不阻塞下单（排队写；终态写前等待落库）
+        this._queueSignalMetadataWrite(signalId, metaUpdate);
       } catch (updateError) {
         this.logger.warn(this._experimentId, 'SignalGate', `更新信号元数据失败 | ${sym} ${updateError.message}`);
       }

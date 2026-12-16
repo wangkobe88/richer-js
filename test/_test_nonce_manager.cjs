@@ -26,6 +26,7 @@ const { ethers } = require('ethers');
 
 const ROOT = path.resolve(__dirname, '..');
 const BaseTrader = require(path.join(ROOT, 'src/trading-engine/traders/core/BaseTrader'));
+const { FastLegacyNonceManager } = require(path.join(ROOT, 'src/trading-engine/traders/core/FastLegacyNonceManager'));
 
 let passed = 0, failed = 0;
 function ok(cond, label, detail) {
@@ -46,9 +47,10 @@ async function main() {
         const pk = ethers.Wallet.createRandom().privateKey;
         // 复刻 setWallet 核心段（真方法依赖 config 初始化——此处按源码同款包装）
         t.wallet = new ethers.Wallet(pk, t.provider);
-        t.signer = new ethers.NonceManager(t.wallet);
+        t.signer = new FastLegacyNonceManager(t.wallet, 56);
 
         ok(t.signer instanceof ethers.NonceManager, 'signer 是 NonceManager 实例（发送走 signer 串行 nonce）');
+        ok(t.signer instanceof FastLegacyNonceManager, 'signer 是 FastLegacyNonceManager（跳过 ethers 重复 nonce/fee RPC）');
         ok(t.wallet instanceof ethers.Wallet, 'wallet 保持 raw Wallet');
         ok(typeof t.wallet.address === 'string' && t.wallet.address.startsWith('0x'),
             'wallet.address 同步可读（引擎地址校验/余额对账依赖）');
@@ -59,8 +61,9 @@ async function main() {
 
         // 源码口径：setWallet 内的确切包装形状（防线锁定——防未来直接 signer=wallet 回退）
         const src = fs.readFileSync(path.join(ROOT, 'src/trading-engine/traders/core/BaseTrader.js'), 'utf8');
-        ok(src.includes('this.signer = new ethers.NonceManager(this.wallet);'),
-            '源码：setWallet 内 signer = new NonceManager(wallet)');
+        ok(src.includes('this.signer = new FastLegacyNonceManager(this.wallet, this.network.chainId);'),
+            '源码：setWallet 内 signer = FastLegacyNonceManager(wallet, chainId)（继承 NonceManager）');
+        ok(src.includes("require('./FastLegacyNonceManager')"), '源码：FastLegacyNonceManager 模块接线在位');
         ok(src.includes('this.wallet 保持 raw Wallet 不变') || src.includes('NonceManager 包装'),
             '源码：双字段设计注释在位（wallet=raw / signer=包装）');
     }

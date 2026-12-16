@@ -3214,7 +3214,9 @@ class FourMemeWssTradingEngine extends AbstractTradingEngine {
 
       if (preBuyCheckResult && signalId) {
         try {
-          await this._updateSignalMetadata(signalId, {
+          // 2026-12-16 执行提速 P0-6：买前观测/检查留痕排队写（与下单执行并行；
+          // 下行的 _updateSignalStatus 会先等它落库再合并终态，字段不丢）
+          this._queueSignalMetadataWrite(signalId, {
             tokenCreateTime,
             trendFactors: buildFactorValuesForTimeSeries(factorResults),
             narrativeCall: narrativeCallInfo,
@@ -3238,7 +3240,7 @@ class FourMemeWssTradingEngine extends AbstractTradingEngine {
         }
       } else if (gmgnPreBuyInfo && signalId) {
         try {
-          await this._updateSignalMetadata(signalId, { gmgnPreBuy: gmgnPreBuyInfo });
+          this._queueSignalMetadataWrite(signalId, { gmgnPreBuy: gmgnPreBuyInfo });
         } catch (updateError) {
           this.logger.warn(this._experimentId, 'GmgnPreBuy',
             `更新信号 gmgnPreBuy 元数据失败 | ${token.symbol} ${updateError.message}`);
@@ -4685,7 +4687,12 @@ class FourMemeWssTradingEngine extends AbstractTradingEngine {
     const holdingDec = new Decimal(holding.amount); // 账面 Decimal 原值（全清腿记账精确清零用）
     const amountToSell = holdingDec.mul(sellPct).toNumber(); // 链上卖量：trader 内含 6 位小数舍入，Number 化无妨
 
-    const onChainQty = await this._getOnChainTokenBalance(signal.tokenAddress);
+    // 2026-12-16 执行提速 P0-2：链上余额 RPC 与毕业回查（wss_events DB，FA graduated=false 时
+    // 每次卖出都查）互不依赖 → 并行；串行时合计 ~50ms 在卖出关键路径上
+    const [onChainQty, gradInfo] = await Promise.all([
+      this._getOnChainTokenBalance(signal.tokenAddress),
+      this._liveGraduatedInfo(signal.tokenAddress),
+    ]);
     let qtySold = amountToSell;
     if (onChainQty !== null && onChainQty < amountToSell) {
       if (onChainQty <= 0) {
@@ -4730,7 +4737,6 @@ class FourMemeWssTradingEngine extends AbstractTradingEngine {
     // false/无 state（重启后毕业票 state 重建但 graduation 事件不再到达——豆皮/水案）
     // 走 wss_events 持久回查（graduation=毕业事实 / token_quote_set=quote 终态）
     let trader = traderOverride || null;
-    const gradInfo = await this._liveGraduatedInfo(signal.tokenAddress);
     if (!trader && gradInfo.graduated) {
       // gang 毕业票：BAW 无 EOA 签名链，PCS trader 不可用——人工处置拦截（拦截
       // 点必须在 _ensurePcsTrader 之前：其内部读 this._trader.wallet.privateKey

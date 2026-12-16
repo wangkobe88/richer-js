@@ -195,17 +195,22 @@ class FourMemeDirectTrader extends BaseTrader {
      */
     async _awaitReceipt(tx, label) {
         const timeoutMs = this.txWaitTimeoutMs ?? 120000;
-        // WSS 快速回执（2026-10-15 提速①，뮤오23 案 8.2s 纯工程延迟）：自家 collector
-        // 在 tx 上链后 ~0.3s 即见成交 tick（tx_hash 匹配），远快于 ethers v6 4s 轮询+
-        // ANKR receipt 索引。seen 后短间隔轮询拿**真 receipt**（绝不用「WSS 见过」冒充
-        // 回执）；未见/超窗 → 永续 pending 让位 waitForTransaction（绝不 reject 抢跑
-        // 原超时语义）。approve/PCS 卖出 tx 不在订阅事件内 → 永不 seen → 原路径不变
+        // 2026-12-16 执行提速 P0-3：广播后立即独立快轮询 getTransactionReceipt（默认 120ms），
+        // 不依赖 collector 的 WSS tick：
+        //   - 成功交易：实测 txSent→确认 p50 833~996ms，其中 46/111 笔被 WSS seen 后的
+        //     400ms 轮询量化档拖慢（101~500ms）；直轮询可在节点出回执后 1 个间隔内拿到；
+        //   - revert 交易：无成交 tick 永远等不到 WSS seen → 旧路径回退 ethers 4s 轮询，
+        //     实测 8.1s 才发现失败；快轮询 ~0.5~1s 即可拿到 status=0 回执。
+        // WSS 路径（txSeenSignal，若注入）与 waitForTransaction 原路径保留在同一 race 中；
+        // 快轮询超窗返回永续 pending 让位原路径（超时/reset/不重发语义不变）。
+        const stop = { stopped: false };
+        const fastPath = this._receiptFastPoll(tx.hash, stop);
         const wssPath = this.txSeenSignal ? this._receiptViaWssSeen(tx.hash, timeoutMs) : null;
         let receipt;
         try {
             receipt = await (wssPath
-                ? Promise.race([wssPath, this.provider.waitForTransaction(tx.hash, 1, timeoutMs)])
-                : this.provider.waitForTransaction(tx.hash, 1, timeoutMs));
+                ? Promise.race([fastPath, wssPath, this.provider.waitForTransaction(tx.hash, 1, timeoutMs)])
+                : Promise.race([fastPath, this.provider.waitForTransaction(tx.hash, 1, timeoutMs)]));
         } catch (error) {
             const isTimeout = String(error.message || '').toLowerCase().includes('timeout')
                 || error.code === 'TIMEOUT';
@@ -220,11 +225,38 @@ class FourMemeDirectTrader extends BaseTrader {
                     `${label}确认超时(${timeoutMs / 1000}s)，txHash=${tx.hash} —— 请人工核查链上终态（已停止等待，未重发防双买）`);
             }
             this.log(`${label} waitForTransaction 超时但回查已上链: ${tx.hash} status=${receipt.status}`, 'warning');
+        } finally {
+            stop.stopped = true;
         }
         if (receipt.status !== 1) {
             throw new Error(`${label}链上执行失败(reverted): ${tx.hash}`);
         }
         return receipt;
+    }
+
+    /**
+     * 广播后立即快轮询 getTransactionReceipt（2026-12-16 执行提速 P0-3）：
+     * 不依赖 WSS tick，成功/revert 交易都按 120ms 间隔拿真回执；单次查询异常
+     * 不判失败（继续轮询，超窗后让位原路径）。stop.stopped 由 _awaitReceipt 在
+     * race 落定后置位，停掉残余定时器。
+     */
+    async _receiptFastPoll(hash, stop = {}) {
+        const interval = this.fastReceiptPollMs ?? 120;
+        const maxMs = this.fastReceiptPollMaxMs ?? 10000;
+        const t0 = Date.now();
+        while (!stop.stopped && Date.now() - t0 < maxMs) {
+            try {
+                const r = await this.provider.getTransactionReceipt(hash);
+                if (r) {
+                    this.log(`⚡ 快速回执 | 广播→receipt ${Date.now() - t0}ms: ${hash}`, 'info');
+                    return r;
+                }
+            } catch {
+                // 单次回执查询异常（LB 瞬时错误）不判失败：继续轮询，超窗后让位原路径
+            }
+            await new Promise((res) => setTimeout(res, interval));
+        }
+        return new Promise(() => {});
     }
 
     /**
@@ -237,7 +269,7 @@ class FourMemeDirectTrader extends BaseTrader {
     async _receiptViaWssSeen(hash, timeoutMs) {
         const seen = await this.txSeenSignal.waitFor(hash, timeoutMs);
         if (!seen) return new Promise(() => {});  // timeoutMs 内 WSS 未见（approve/PCS 卖出/订阅静默丢失）→ 让位
-        const interval = this.seenReceiptPollMs ?? 400;     // 单测缩时用实例字段（不进 config）
+        const interval = this.seenReceiptPollMs ?? 150;     // 单测缩时用实例字段（不进 config）
         const t0 = Date.now();
         const deadline = t0 + (this.seenReceiptPollMaxMs ?? 10000);  // WSS 已见成交 log ⇒ 链上必有 receipt；此窗纯等 RPC 索引
         while (Date.now() < deadline) {
@@ -821,7 +853,15 @@ class FourMemeDirectTrader extends BaseTrader {
             // 2026-12-15 312fab43 案：回执等待走 _awaitApproveReceipt 快轮询，不再等 ethers 4s 轮询）
             if (currentAllowance < amountOutWei) {
                 this.log('授权 TokenManager2 使用代币（MaxUint256 一次授权）...');
-                const approveTx = await this._nonceGuard(() => tokenContract.approve(platformAddress, ethers.MaxUint256));
+                // 显式 gas（FastLegacyNonceManager 要求，不隐式补查）
+                const approveGasPrice = await this._resolveGasPrice(options.maxGasPrice);
+                const approveData = tokenContract.interface.encodeFunctionData(
+                    'approve', [platformAddress, ethers.MaxUint256]);
+                const approveGasLimit = await this._resolveGasLimit(
+                    { to: tokenAddress, data: approveData }, 100000, 500000);
+                const approveTx = await this._nonceGuard(
+                    () => tokenContract.approve(platformAddress, ethers.MaxUint256, { gasLimit: approveGasLimit, gasPrice: approveGasPrice }),
+                    'approve');
                 await this._awaitApproveReceipt(approveTx, 'approve');
                 this.log('✅ 授权完成');
             } else {

@@ -135,7 +135,10 @@ async function main() {
         // FourMeme/Flap：B4 改造统一走 BaseTrader 动态解析
         for (const f of ['FourMemeDirectTrader', 'FlapPortalTrader']) {
             const src = fs.readFileSync(path.join(ROOT, `src/trading-engine/traders/implementations/${f}.js`), 'utf8');
-            const hasPrice = src.includes('await this._resolveGasPrice(');
+            // P0-2（2026-12-16）：独立读并行——Flap 的 _resolveGasPrice 在 Promise.all 中
+            // 并发调用（无 await 前缀），仍走同一动态解析函数
+            const hasPrice = src.includes('await this._resolveGasPrice(')
+                || /Promise\.all\([\s\S]{0,500}this\._resolveGasPrice\(/.test(src);
             const hasLimit = src.includes('await this._resolveGasLimit(');
             ok(hasPrice && hasLimit, `${f}: 发单路径经 _resolveGasPrice/_resolveGasLimit`);
         }

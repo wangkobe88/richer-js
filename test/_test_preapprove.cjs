@@ -308,9 +308,10 @@ async function main() {
         ok(flap.includes('const inflightApprove = this._approveInFlight.get(approveKey);') && flap.includes('if (inflightApprove) await inflightApprove;'),
             'FlapPortalTrader: sellToken 入口 join 在途预授权');
         ok(flap.includes("await this._awaitApproveReceipt(approveTx, 'approve');"), 'FlapPortalTrader: 同步 approve 回执走 _awaitApproveReceipt');
-        ok(/if \(currentAllowance < amountOutWei\)[\s\S]{0,400}approve\(this\.flapConfig\.portalAddress,\s*ethers\.MaxUint256\)/.test(flap),
+        ok(/if \(currentAllowance < amountOutWei\)[\s\S]{0,900}approve\(this\.flapConfig\.portalAddress,\s*ethers\.MaxUint256,\s*\{/.test(flap),
             'FlapPortalTrader: approve 仍字面在 currentAllowance < amountOutWei 条件内（一次授权后恒跳过）');
-        ok(flap.includes('Promise.race([wssPath'), 'FlapPortalTrader: _awaitReceipt race 形状不动');
+        ok(flap.includes('Promise.race([fastPath, wssPath'), 'FlapPortalTrader: _awaitReceipt race 形状（fastPath+wssPath+waitForTransaction）');
+        ok(flap.includes('_receiptFastPoll'), 'FlapPortalTrader: 快轮询回执 _receiptFastPoll 在位');
 
         const fm = readSrc('src/trading-engine/traders/implementations/FourMemeDirectTrader.js');
         const fmBuyIdx = fm.indexOf('this._startPreApprove(tokenAddress, platformAddress, { maxGasPrice: options.maxGasPrice });');
@@ -319,9 +320,10 @@ async function main() {
         ok(fm.includes('const inflightApprove = this._approveInFlight.get(approveKey);') && fm.includes('if (inflightApprove) await inflightApprove;'),
             'FourMemeDirectTrader: sellToken 入口 join 在途预授权');
         ok(fm.includes("await this._awaitApproveReceipt(approveTx, 'approve');"), 'FourMemeDirectTrader: 同步 approve 回执走 _awaitApproveReceipt');
-        ok(/if \(currentAllowance < amountOutWei\)[\s\S]{0,400}approve\(platformAddress,\s*ethers\.MaxUint256\)/.test(fm),
+        ok(/if \(currentAllowance < amountOutWei\)[\s\S]{0,900}approve\(platformAddress,\s*ethers\.MaxUint256,\s*\{/.test(fm),
             'FourMemeDirectTrader: approve 仍字面在 currentAllowance < amountOutWei 条件内');
-        ok(fm.includes('Promise.race([wssPath'), 'FourMemeDirectTrader: _awaitReceipt race 形状不动');
+        ok(fm.includes('Promise.race([fastPath, wssPath'), 'FourMemeDirectTrader: _awaitReceipt race 形状（fastPath+wssPath+waitForTransaction）');
+        ok(fm.includes('_receiptFastPoll'), 'FourMemeDirectTrader: 快轮询回执 _receiptFastPoll 在位');
     }
 
     console.log(`\n全部通过：${passed} 项断言`);
