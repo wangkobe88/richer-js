@@ -506,7 +506,7 @@ async function withKey(fn) {
       JS_SRC.includes('const gmgnPreBuyInfo = metadata.gmgnPreBuy || null;')
       && JS_SRC.includes('👁️ GMGN 买前快照（Token API · 下单前实时）')
       && JS_SRC.includes('GMGN 原始响应 JSON') && JS_SRC.includes('${gmgnPreBuyHtml}')
-      && TPL_SRC.includes('/static/js/experiment_signals.js?v=468'));
+      && TPL_SRC.includes('/static/js/experiment_signals.js?v=469'));
   }
 
   console.log(`\n${passed} passed, ${failed} failed`);

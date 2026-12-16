@@ -104,16 +104,16 @@ check('A3 探针含既有键 famousBuySharePct（零新增 FA 键）', () => {
 
 console.log('B. 版本与注册 / 激活面 / 确认帧补门 / 门层分派');
 check('B1 版本 FP92 / PT181；常量 8；注册：显式激活臂集末位、门码末位 [本臂]、门码总数 63、类别=参与结构', () => {
-    assert.strictEqual(FP.FACTOR_PREBUY_VERSION, 'FP93');
-    assert.strictEqual(R.POINT_TYPE_VERSION, 'PT182');
+    assert.strictEqual(FP.FACTOR_PREBUY_VERSION, 'FP94');
+    assert.strictEqual(R.POINT_TYPE_VERSION, 'PT183');
     assert.strictEqual(FP.MM_FAMOUS_HEAVY_MIN_BUY_SHARE_PCT, 8);
     assert.ok(FP.ACTIVATION_ONLY_ARM_CODES.has(ARM));
-    assert.strictEqual([...FP.ACTIVATION_ONLY_ARM_CODES].slice(-2)[0], ARM);
-    assert.strictEqual([...FP.ACTIVATION_ONLY_ARM_CODES].pop(), 'high_hold_machine_net_buy');
+    assert.strictEqual([...FP.ACTIVATION_ONLY_ARM_CODES].slice(-3)[0], ARM);
+    assert.strictEqual([...FP.ACTIVATION_ONLY_ARM_CODES].pop(), 'mm_early_high_ath');
     assert.deepStrictEqual(FP.GATE_ARM_CODES[ARM], [ARM]);
-    assert.strictEqual(Object.keys(FP.GATE_ARM_CODES).length, 64);
-    assert.strictEqual(Object.keys(FP.GATE_ARM_CODES).slice(-2)[0], ARM);
-    assert.strictEqual(Object.keys(FP.GATE_ARM_CODES).pop(), 'high_hold_machine_net_buy');
+    assert.strictEqual(Object.keys(FP.GATE_ARM_CODES).length, 65);
+    assert.strictEqual(Object.keys(FP.GATE_ARM_CODES).slice(-3)[0], ARM);
+    assert.strictEqual(Object.keys(FP.GATE_ARM_CODES).pop(), 'mm_early_high_ath');
     assert.strictEqual(FP.factorGateCategory(ARM), 'participation');
     assert.strictEqual(FP.FACTOR_GATE_CATEGORY_BY_ID[ARM], 'participation');
 });
@@ -122,12 +122,13 @@ check('B2 激活面：普通做市币（15 条末位）+ 早买确认（11 条�
     assert.deepStrictEqual(on, [MM_ID, EARLY_ID]);
     assert.strictEqual(MM_POLICY().length, 15);
     assert.strictEqual(MM_POLICY()[MM_POLICY().length - 1], ARM);
-    assert.strictEqual(EARLY_POLICY().length, 11);
-    assert.strictEqual(EARLY_POLICY()[EARLY_POLICY().length - 1], ARM);
+    assert.strictEqual(EARLY_POLICY().length, 12);
+    assert.strictEqual(EARLY_POLICY()[EARLY_POLICY().length - 2], ARM);
+    assert.strictEqual(EARLY_POLICY()[EARLY_POLICY().length - 1], 'mm_early_high_ath');
 });
 check('B3 确认帧补门跳过：本臂在 CONFIRM_GATE_SKIP_ARM_CODES 末位；strip 后普通/早买 policy 均不含本臂、原 policy 不变；剥离后命中帧放行', () => {
     assert.deepStrictEqual([...FP.CONFIRM_GATE_SKIP_ARM_CODES], ['mm_multi_wallet_bundle', 'mm_exact_roundtrip', 'mm_big_block_buy', 'mm_first_block_pump_fade', ARM]);
-    for (const [id, wantLen] of [[MM_ID, 10], [EARLY_ID, 10]]) {
+    for (const [id, wantLen] of [[MM_ID, 10], [EARLY_ID, 11]]) {
         const p = pol(id);
         const stripped = FP.stripConfirmGateSkipArms(p);
         assert.strictEqual(stripped.factorCheckArmActivate.length, wantLen, `${id} stripped`);
@@ -191,9 +192,10 @@ check('C1 门行末位=本臂：label / value / line / 类别；键缺席值如�
     const r = FP.evaluateFactorPreBuy(cleanSnapshot(), { armAllow: [ARM], trendFactors: { [K]: 15.39 } });
     const ids = r.gates.map((g) => g.id);
     assert.ok(ids.length >= 71, `rows=${ids.length}`);
-    assert.strictEqual(ids[ids.length - 1], 'high_hold_machine_net_buy');
-    assert.strictEqual(ids[ids.length - 2], ARM);
-    assert.strictEqual(ids[ids.length - 3], 'mm_first_block_pump_fade');
+    assert.strictEqual(ids[ids.length - 2], 'high_hold_machine_net_buy');
+    assert.strictEqual(ids[ids.length - 1], 'mm_early_high_ath');
+    assert.strictEqual(ids[ids.length - 3], ARM);
+    assert.strictEqual(ids[ids.length - 4], 'mm_first_block_pump_fade');
     const g = row(r);
     assert.strictEqual(g.label, '参与结构·famous买前参与过重');
     assert.ok(g.value.includes('15.39%'), g.value);
@@ -216,20 +218,20 @@ check('C2 信号页类别镜像对锁 + 模板脚本版本 ≥467 + 主包触发
 });
 check('C3 接线源码锁：版本行 / 常量 / 臂函数 / 门行 / onlyHits / buildFactorGates / 导出 / 注册表两处 policy / 确认帧 skip', () => {
     const fp = fs.readFileSync(path.join(ROOT, 'src', 'market-analysis', 'factor-pre-buy-check.js'), 'utf8');
-    assert.ok(fp.includes("const FACTOR_PREBUY_VERSION = 'FP93';") && fp.includes('T335 做市买点帧门·famous 买前参与过重臂 mm_famous_heavy'));
+    assert.ok(fp.includes("const FACTOR_PREBUY_VERSION = 'FP94';") && fp.includes('T335 做市买点帧门·famous 买前参与过重臂 mm_famous_heavy'));
     assert.ok(fp.includes('const MM_FAMOUS_HEAVY_MIN_BUY_SHARE_PCT = 8;'));
     assert.ok(fp.includes('function armMmFamousHeavy(tf)'));
     assert.ok(fp.includes("id: 'mm_famous_heavy', label: '参与结构·famous买前参与过重',"));
     assert.ok(fp.includes("mm_famous_heavy: 'participation'") && fp.includes("mm_famous_heavy: ['mm_famous_heavy']"));
-    assert.ok(fp.includes('...mmFirstBlockPumpFadeCode, ...mmFamousHeavyCode, ...highHoldMachineNetBuyCode];'));
-    assert.ok(fp.includes('mmFirstBlockPumpFade, mmFamousHeavy, highHoldMachineNetBuy, holderTrendLoss'));
+    assert.ok(fp.includes('...mmFirstBlockPumpFadeCode, ...mmFamousHeavyCode, ...highHoldMachineNetBuyCode, ...mmEarlyHighAthCode];'));
+    assert.ok(fp.includes('mmFirstBlockPumpFade, mmFamousHeavy, highHoldMachineNetBuy, mmEarlyHighAth, holderTrendLoss'));
     assert.ok(fp.includes('MM_FAMOUS_HEAVY_MIN_BUY_SHARE_PCT, armMmFamousHeavy,'));
     assert.ok(fp.includes("const CONFIRM_GATE_SKIP_ARM_CODES = new Set(['mm_multi_wallet_bundle', 'mm_exact_roundtrip', 'mm_big_block_buy', 'mm_first_block_pump_fade', 'mm_famous_heavy']);"));
     const rsrc = fs.readFileSync(path.join(ROOT, 'src', 'market-analysis', 'point-type-router.js'), 'utf8');
-    assert.ok(/const POINT_TYPE_VERSION = 'PT182';/.test(rsrc) && /PT181=2026-12-16 T335/.test(rsrc));
+    assert.ok(/const POINT_TYPE_VERSION = 'PT183';/.test(rsrc) && /PT181=2026-12-16 T335/.test(rsrc));
     assert.strictEqual((rsrc.match(/'mm_famous_heavy'/g) || []).length, 2, '注册表带引号臂码恰 2 处（普通做市币 + 早买确认）');
     assert.ok(rsrc.includes("'mm_big_block_buy', 'mm_first_block_pump_fade', 'mm_famous_heavy'],"));
-    assert.ok(rsrc.includes("'mm_burst_then_dry', 'mm_holder_stall', 'mm_famous_heavy'],"));
+    assert.ok(rsrc.includes("'mm_burst_then_dry', 'mm_holder_stall', 'mm_famous_heavy', 'mm_early_high_ath'],"));
 });
 check('C4 案源帧回归（赵财神 w48-2 fire 帧）：famousBuySharePct=15.39 → 拒 reason=本臂；7.99 → 过', () => {
     const r = viaReg(pol(MM_ID), { [K]: 15.39, famousLifetimeBuyN: 4, famousLifetimeBuyBnb: 1.2028647880761605, famousHoldSharePct: 18.04 });

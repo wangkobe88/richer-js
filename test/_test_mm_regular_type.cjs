@@ -100,7 +100,9 @@ const NEW_POLICY = {
     cheatCheck: 'skip',
     buyPoint: 'stuffingOnly',
 };
-const EARLY_POLICY = { ...NEW_POLICY, factorCheckArmActivate: [...TEN_ARMS, FIFTEENTH] };
+// PT183（T336）：早买确认 policy 追加早买专属臂 mm_early_high_ath（athVsFloorPct>=150；普通做市币不含）
+const EARLY_ONLY_ARM = 'mm_early_high_ath';
+const EARLY_POLICY = { ...NEW_POLICY, factorCheckArmActivate: [...TEN_ARMS, FIFTEENTH, EARLY_ONLY_ARM] };
 const OLD_POLICY = { factorCheckArms: 'skip', actFront: 'pass', cheatCheck: 'skip', buyPoint: 'stuffingOnly' };
 const OLD_LABEL = '强势做市币-每块有交易-机械阶梯拉盘-中途深砸次低价坑-闪电毕业暴拉币';
 const NEW_LABEL = '普通做市币-每块有交易-同块钱包成对买入-台阶式拉盘-中途回调次低价坑';
@@ -154,7 +156,7 @@ const decideReal = (typeId, tf, snap) => {
 console.log(`A. 注册表条目（版本 ${R.POINT_TYPE_VERSION}）`);
 check('A1 旧类型「强势做市币」：id 不变、active:false、label 改名、判据与 policy 一字不动（PT171）', () => {
     assert.ok(OLD, '旧类型缺失');
-    assert.strictEqual(R.POINT_TYPE_VERSION, 'PT182');
+    assert.strictEqual(R.POINT_TYPE_VERSION, 'PT183');
     assert.strictEqual(OLD.active, false);
     assert.strictEqual(OLD.label, OLD_LABEL);
     assert.strictEqual(OLD.condition, OLD_COND);
@@ -462,7 +464,7 @@ check('E1 ★缺省：同时满足两版判据 → 归普通做市币（强势�
     const r = R.classifyPointType(BOTH);
     assert.strictEqual(r.type, NEW_ID);
     assert.deepStrictEqual(r.policy, NEW_POLICY);
-    assert.strictEqual(r.version, 'PT182');
+    assert.strictEqual(r.version, 'PT183');
     assert.strictEqual(r.label, NEW_LABEL);
     assert.deepStrictEqual(Object.keys(r.snapshot).sort(), ['actTotalBnb', 'blockGapLe1Pct16', 'bundle2WalletBnbSharePct', 'currentVsLaunchPct', 'firstBlockBuySupplyPct',
         'launchBundleClusterSharePct', 'minMaxBlockSpan', 'tokenAgeSec', 'tradedBlkCount', 'tradesPerSecSinceLaunch'].sort());
