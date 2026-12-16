@@ -9275,3 +9275,13 @@ AND tradedBlkCount >= 3 AND minMaxBlockSpan >= 3
 *实现*：FA 新键 `priceVsMean180Pct`（`_dualWindowFloorStats` 同趟累加 180s 窗可靠价总和 sum180 → mean180，窗口 (now−180s, now] 与 relTrades180s 同界，`(currentPriceBnb/mean180−1)×100` 保留两位；mean180 空 → null fail-closed；`_WINDOW_FLOOR_FACTOR_KEYS` 纳入触发子集/全量口径）；`factor-pre-buy-check.js` 新臂 `high_hold_mean180_premium`（类别 `entry`「点位形态·近180秒均价升水过高」）常量 `HIGH_HOLD_PRICE_VS_MEAN180_MAX_PCT = 12`，命中 `priceVsMean180Pct > 12`（恰线 12 放行；键缺席 / 非有限数 fail-open）；`ACTIVATION_ONLY_ARM_CODES` / `GATE_ARM_CODES` 末位、`FACTOR_PREBUY_VERSION FP89→FP90`；`point-type-router.js` `POINT_TYPE_VERSION PT178→PT179`，`high_hold_retail.policy.factorCheckArmActivate` 追加第四条（仅 HHR 激活；替换式 armed）；触发层 condition 零改动；信号页镜像 `experiment_signals.js` + 模板 ?v=464→465；主包 / 策略包零改动（代码侧 policy；部署 SKIP）。
 
 *单测*：`_test_high_hold_gate_arms.cjs` 24→33 条（E 段：mean180 边界真值表 / 200 组随机序列暴力对拍 / 真 FA 端到端〔尘单不计、窗随 now 滑〕/ 探针收键 / 两阶段喂食 defer≡直推 / arm 真值表恰线 12 / 真 policy 门层拒因与链序 A→B→band→premium / 门行文案 / 镜像与 condition 零改动）；同步 36 个受影响测试（版本、门行数 61、尾序、激活集，全部通过）。**引擎 A/B 待跑**（三窗对照同代码基线验证；之后视结果决定 HHR 实验激活面）。⚠ 静态样本 cur 126 回合偏小、w3 为正向窗（两数据集 w1/w2 为负、w3 为正）；阈值来自样本内扫描，不是事前定线。
+
+**T332 续 首块买家「买额门槛 × 首 X 块扩展」参数扫描（2026-12-16，`scripts/mm-gate-audit/84-first-x-blocks-exit-scan.cjs`，182 跑）**
+
+*口径*：在 T332 的 firstblk_exit（非尘首笔所在块买家买前持仓、买后清仓 → 立即全清）上网格：X ∈ {1,2,3,5,10} 个**按链上序排列的成交块**（买前非尘 tick 去重块号，钱包首买块索引 < X） × 买额门槛 walletBuyBnb ∈ {0,0.05,0.1,0.2,0.3,0.5} × N ∈ {1,3,5}s；w48 三窗精算（trades 推平仓时刻过滤）+ 旧窗 pt155/w4 外验（无成交行、无平仓过滤，方向参考）。
+
+*结果*：
+- **买额门槛**（X=1, N≤3s）：minB=0 / 0.05 / 0.1 结果完全相同（w48 17 回合 Δ +0.6414，旧窗 pt155 10 回合 +0.3466 / w4 8 回合 +0.2532）——历史上首块卖家清仓的买家买入额全 ≥0.1 B。提到 0.2：w48 13 回合 +0.4590（w3 +0.1636→+0.0053）、pt155 7 回合 +0.1883、w4 +0.0950；0.3：w48 5 回合 +0.1515、旧窗 +0.095/+0.025；0.5：w48 0 回合。→ **建议加 `≥0.1 BNB` 作为防尘守卫（不改历史）**，不建议再抬高。
+- **首 X 块扩展**（N≤3s, minB=0）：w48 看着变大更好——X=2 +0.5950（23 回合）/ X=3 +0.6618（25）/ X=5 +0.7233（29）/ X=10 +1.1822（43）；**但旧窗全部翻负**：X=2 pt155 −0.4518 / w4 −0.4399；X=3 −0.7110 / −0.7358；X=5 −0.5917 / −0.6165；X=10 −1.0649 / −1.2278（旧窗 w3 单独大伤 −0.44~−0.48）。X=1 旧窗逐窗全正（pt155 w1 +0.0180 / w2 +0.0716 / w3 +0.2570；w4 +0.0180 / +0.0716 / +0.1636）。→ **不扩展，保持首块（X=1）**；扩展会把普通/后续买家离场当信号，旧窗误杀。
+- `mm_early_confirm`：X=1 N≤3s 仍 −0.0477、X≥2 更差（−0.77 ~ −0.87）→ 不激活于早买待确认。
+- 定稿候选：普通做市币持仓后 3 秒内，任一「首块内买入 ≥0.1 BNB 且买前仍有净持仓」的钱包清仓（累计卖到净≈0）→ 立即全清（硬出口）；w48 三窗 Δ +0.6414（救 15/伤 2）/ 旧窗 +0.3466 / +0.2532，全窗正。待实现 + 引擎 A/B。
