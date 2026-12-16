@@ -3184,6 +3184,11 @@ class AbstractTradingEngine extends ITradingEngine {
   _noBuyExitHit(tokenAddress, factors, nowMs) {
     if (!factors || !isMarketMakerBuyType(factors.boughtByPointType)) return null;
     if (!Number.isFinite(nowMs)) return null;
+    // T347 续（首轮引擎 A/B w3 暴露）：待确认前提的早买仓位交给 premise 机制（3s 未确认 = premiseExit 且
+    // 撤回回合记录 → 首买腿可回补；本硬出口若抢跑全清不回退回合 → 首买腿不可见丢掉后续回补轮，案源
+    // ISO13133：base 前提离场后由普通做市腿回补到毕业 +0.73 B / 破烂青蛙 −0.08 B）。前提确认后照常生效。
+    const premise = this._factorAggregator.getEntryPremise(tokenAddress);
+    if (premise && !premise.confirmed) return null;
     const { MM_NO_BUY_EXIT } = require('../../services/FourMemeFactorAggregator');
     const st = this._factorAggregator.getPostFillBuyStats(tokenAddress);
     if (!st || !Number.isFinite(st.anchorMs)) return null;

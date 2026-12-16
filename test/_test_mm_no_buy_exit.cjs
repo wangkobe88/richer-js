@@ -104,7 +104,7 @@ console.log('A. FA 原料（价格段写点）与读点真值表');
 console.log('B. 引擎 _noBuyExitHit 真值表');
 {
   const hitM = AbstractTradingEngine.prototype._noBuyExitHit;
-  const mkCtx = (st) => ({ _factorAggregator: { getPostFillBuyStats: () => st } });
+  const mkCtx = (st, premise = null) => ({ _factorAggregator: { getPostFillBuyStats: () => st, getEntryPremise: () => premise } });
   const st = { anchorMs: 1000, cumBuyBnb: 0 };
   const MM_TYPES = ['market_maker_regular_pit', 'mm_early_confirm', 'market_maker_rhythm_pit'];
   check('B1 做市三类型命中；其它类型 / null 不命中', () => {
@@ -137,6 +137,14 @@ console.log('B. 引擎 _noBuyExitHit 真值表');
     assert.strictEqual(hitM.call(mkCtx(st), 'tok', f, NaN), null);
     assert.strictEqual(hitM.call(mkCtx({ anchorMs: NaN, cumBuyBnb: 0 }), 'tok', f, 4000), null);
     assert.strictEqual(hitM.call(mkCtx({ anchorMs: null, cumBuyBnb: 0 }), 'tok', f, 4000), null);
+  });
+  check('B5 ★待确认前提（重跑首轮事故现场）：pending / checking 一律跳过；已确认 / 无前提照常命中', () => {
+    const f = { boughtByPointType: 'mm_early_confirm' };
+    // 事故现场：早买待确认仓位在 2s 时被本硬出口抢卖（不回退回合）→ 首买腿不可见、丢掉前提离场后的回补轮
+    assert.strictEqual(hitM.call(mkCtx(st, { confirmed: false, checking: false }), 'tok', f, 4000), null);
+    assert.strictEqual(hitM.call(mkCtx(st, { confirmed: false, checking: true }), 'tok', f, 4000), null);
+    assert.ok(hitM.call(mkCtx(st, { confirmed: true, checking: false }), 'tok', f, 4000), '前提已确认 → 照常生效');
+    assert.ok(hitM.call(mkCtx(st, null), 'tok', f, 4000), '无前提（普通做市 / 手工等）→ 照常生效');
   });
 }
 
@@ -272,9 +280,10 @@ console.log('G. 两引擎接线源码锁');
     assert.ok(bt.includes('this._emitSellSignal(token, strategy, factors, nowTs, null)'), bt);
     assert.ok(!fm.includes(', sellGate') && !bt.includes(', sellGate'));
   });
-  check('G4 基类：_noBuyExitHit 做市类型门 + 读 getPostFillBuyStats + 阈值读 MM_NO_BUY_EXIT；strategy id=noBuyExit', () => {
+  check('G4 基类：_noBuyExitHit 做市类型门 + 待确认前提让位 + 读 getPostFillBuyStats + 阈值读 MM_NO_BUY_EXIT；strategy id=noBuyExit', () => {
     assert.ok(ABS.includes('isMarketMakerBuyType(factors.boughtByPointType)'));
     assert.ok(ABS.includes('getPostFillBuyStats(tokenAddress)'));
+    assert.ok(ABS.includes('getEntryPremise(tokenAddress)') && ABS.includes('premise && !premise.confirmed'));
     assert.ok(ABS.includes('MM_NO_BUY_EXIT.minWaitMs') && ABS.includes('MM_NO_BUY_EXIT.windowMs') && ABS.includes('MM_NO_BUY_EXIT.maxBuyBnb'));
     assert.ok(ABS.includes("id: 'noBuyExit'"));
   });
