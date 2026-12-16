@@ -9420,3 +9420,30 @@ AND tradedBlkCount >= 3 AND minMaxBlockSpan >= 3
 *落地*：`factor-pre-buy-check.js` 新显式激活臂 `mm_famous_heavy`（FP92，常量 `MM_FAMOUS_HEAVY_MIN_BUY_SHARE_PCT = 8`，臂函数 `armMmFamousHeavy` 只读 fire 因子表 `famousBuySharePct`；`ACTIVATION_ONLY_ARM_CODES` 末位、门码表末位、类别 `participation`「参与结构·famous买前参与过重」、加入 `CONFIRM_GATE_SKIP_ARM_CODES` 末位）；`point-type-router.js` PT181——`market_maker_regular_pit` 与 `mm_early_confirm` 两个 policy 的 `factorCheckArmActivate` 末位各追加 `mm_famous_heavy`（普通做市 15 条 / 早买确认 11 条）；信号页类别镜像 `experiment_signals.js` + 模板版本 467；零 FA 新键、零主包改动（触发层不动——触发是触发、过滤是过滤）；`scripts/mm-early-study/ab-definition-confirm.cjs` 派生夹具加入早买帧显式激活的跳过臂（`mm_famous_heavy`）。
 *单测*：新增 `test/_test_mm_famous_heavy_arm.cjs`（14 条：真值表 / 真 FA 端到端 / 版本与注册 / 激活面 / 确认帧补门跳过 / 真门层分派 / 链序 / 其余类型不受影响 / 门行展示 / 镜像与模板版本 / 接线源码锁 / 案源帧回归）；同步受影响的存量单测（FP91→FP92 / PT180→PT181、门码总数 63、普通做市 15 条、早买确认 11 条、确认帧跳过集第 5 条、门行末位=本臂等）。
 *状态*：代码已落 main（待 182 三窗引擎 A/B 验证；A/B 通过后再回填结论与实盘重启）。
+
+
+---
+
+## T317 续十二 高点站住臂·买前机器钱包净买入过高臂 `high_hold_machine_net_buy`（FP93 / PT182；2026-12-16 落地）
+
+*起因*：T317 续十一 扫描给出 `machineNetBuy180 >= 0.15` 候选后，用户看现行池命中 15 张信号页，裁定「好，落这个门吧」。
+
+*判据*：`machineNetBuy180 >= 0.149`（FA 既有键：买前 180 秒机器钱包（609 址名单：dex_bot/arbitrager/sandwich_bot）净买入额 = 买 + / 卖 −；键缺席 / 非有限数 fail-open）。类别 `organized`「组织性协同·买前机器钱包净买入过高」；显式激活臂末位，仅 `high_hold_retail` policy `factorCheckArmActivate` 激活（替换式 armed，只评五条）；触发帧当场拒、不推迟；不写进触发层。线值 0.149 = 0.15 线下留 GAS 余量（0.1485 为赢家、0.1501 起亏票；0.14~0.22 为平台；静态依据 = T317 续十一：CUR 18 票 −0.385 B / 留集 ROI 23.0→30.4%、X9CTL 28 票 −0.592 B、X8BASE 121 票 −1.960 B，三池三窗全负）。
+
+*实现（main `1af01a95`，代码侧 policy；主包 / 策略包零改动）*：
+- `src/market-analysis/factor-pre-buy-check.js`：`FACTOR_PREBUY_VERSION` FP92 → **FP93**；新常量 `HIGH_HOLD_MACHINE_NET_BUY_MIN_BNB = 0.149`、`armHighHoldMachineNetBuy(tf)`（读 `machineNetBuy180`）；`ACTIVATION_ONLY_ARM_CODES` 末位（mm_famous_heavy 之后）、`GATE_ARM_CODES` 末位、`FACTOR_GATE_CATEGORY_BY_ID` 加 `high_hold_machine_net_buy: 'organized'`（插在 mm_famous_heavy 后与镜像键序一致）、`buildFactorGates` 门行末位、`evaluateFactorPreBuy` `onlyHits` 末位 / `buildFactorGates` parts / 导出。
+- `src/market-analysis/point-type-router.js`：`POINT_TYPE_VERSION` PT181 → **PT182**；`high_hold_retail.policy.factorCheckArmActivate` 追加第五条 `'high_hold_machine_net_buy'`。
+- 信号页镜像 `experiment_signals.js` 类别 `high_hold_machine_net_buy: 'organized'`（紧跟 mm_famous_heavy）；模板 `?v=467 → 468`。
+- 单测：`_test_high_hold_gate_arms.cjs` 33 → 38 条（F 段：常量 0.149 / 真值表含 0.1485 放行、0.15/0.1611 命中 / 缺证据 fail-open / 真 policy 门层与链序 A→B→band→premium→machineNetBuy / 门行文案 / 镜像与 condition 零改动）；受影响 40+ 单测同步（FP93/PT182、门码 64、门行 64、GATE_ARM_CODES 64、各臂末位/倒数位次、模板 468、T335 新增 `_test_mm_famous_heavy_arm` 同步）。全量受影响测试通过（仅 `_test_observation_config` 在隔离 worktree 缺未跟踪 migrations 文件失败，与改动无关）。
+
+*引擎 A/B（2026-12-16 三窗 w48-1/2/3；代码 `1af01a95`（arm 工作树 HEAD）vs ctl 本地对拍提交 `35c123ef`（仅从 `high_hold_retail` policy 移除 `high_hold_machine_net_buy`，不推送）；配置克隆自 `t333-arm-w48-1/2/3`（包 `t323-pin-v132 v1`，HHR 启用）；两臂引擎横幅均 `PT182/CF1/FP93/AF3/BPF3` + `t323-pin-v132 v1`；6/6 完整性三条全 0，两臂每窗 `preFilterSkipped` 同值 41817/35824/22954）*：
+- 实验行：arm `t317x12-arm-w48-1/2/3` = `bfa4a338-93be-4953-be27-99a36f4407b3` / `d966af0f-5f64-4686-b984-045ecd241851` / `d4e2e3b5-be6e-4c14-a8db-7b1abf19d8`；ctl `t317x12-ctl-w48-1/2/3` = `11db2e2a-f12c-495b-a14d-aa5aae89eb3a` / `b860868f-3ebb-49cb-b57b-9101aee2bfc8` / `9e05ff17-23ca-4af2-9a99-86f85af11928`。
+- w1：ctl 141 票 / 胜 65（46.1%）/ +2.5438 B / 成本 32.40 / ROI 7.85% → arm 134 票 / 胜 64（47.8%）/ +2.6806 B / 30.60 / 8.76% → Δ票 −7 / Δ胜率 +1.7pt / Δ净 +0.1368 B / ΔROI +0.91pt。
+- w2：ctl **120 票 / 胜 55（45.8%）/ +6.4119 B / 成本 26.40 / ROI 24.29%**（⚠ 运行日志 03:51:12.127Z 的「收益统计已写入」行是末批 4 笔交易 flush 完成前写的 119 票 / 46.2% / +6.4794 B / 24.92%；flush 于 03:51:12.374Z 才完成，DB 全量重算 = 120 票 / +6.4119 B，以 DB 为准）→ arm 114 票 / 胜 54（47.4%）/ +6.5105 B / 成本 25.20 / 25.84% → Δ票 −6 / Δ胜率 +1.5pt / Δ净 +0.0986 B / ΔROI +1.55pt。
+- w3：ctl 89 票 / 胜 40（44.9%）/ +3.9011 B / 成本 21.00 / 18.58% → arm 84 票 / 胜 40（47.6%）/ +4.0854 B / 19.80 / 20.63% → Δ票 −5 / Δ胜率 +2.7pt / Δ净 +0.1843 B / ΔROI +2.05pt。
+- **三窗合计：ctl 350 票 / 胜 160（45.71%）/ +12.8568 B / 成本 79.80 B / ROI 16.11% → arm 332 票 / 胜 158（47.59%）/ +13.2765 B / 成本 75.60 B / ROI 17.56% → Δ票 −18 / Δ胜率 +1.88pt / Δ净 +0.4197 B / ΔROI +1.45pt / 成本 −4.20 B**。三窗逐窗净额、ROI、胜率全部正向（若用 w2 日志旧 STATS 119 票口径，三窗合计仍 +0.3522 B / +1.45pt，方向不变）。
+- HHR 回合口径（`tmp-round-pnl`）：ctl 100 回合 净 +4.6562 B / 成本 20.00 / ROI 23.28%（w1 35 回合 46% +1.6890 / w2 41 回合 51% +1.6754 / w3 24 回合 50% +1.2918）→ arm 81 回合 净 +5.0422 B / 成本 16.20 / ROI 31.12%（w1 27 回合 52% +1.8375 / w2 35 回合 57% +1.7741 / w3 19 回合 63% +1.4306）；净额 +0.3860 B、ROI +7.84pt（与静态预测 −0.385 B 吻合）。
+- 实际拦截：本臂 `factor_gate_high_hold_machine_net_buy` 三窗 8+6+5=19 条买信号（全为 P27 HHR）；18 票不再买入（w1 7 / w2 6 / w3 5，含 手搓 `0x3ec6156b…7777` −0.0954 B、GOATCOIN、心心家族、火柴、羊坚强、ゆるナキン、got、鳌拜、CALYPSO、¥、帅戈、屎壳郎自拉、義、Tertip、屎符、MeMe学大赛、GWA、鸡），其中 w1 `买入 亏死没事` 被本臂拦后改由其他腿持有（净额 −0.0385 → +0.0031，Δ +0.0416 B）。
+- 六行留库不删：arm `bfa4a338` / `d966af0f` / `d4e2e3b5`，ctl `11db2e2a` / `b860868f` / `9e05ff17`；182 worktree `richer-js-t317x12-arm`（`1af01a95`）/ `richer-js-t317x12-ctl`（`35c123ef`）留档。
+
+*落定（2026-12-16 用户看完扫描后裁定「好，落这个门吧」）*：`high_hold_machine_net_buy` 为 `high_hold_retail` policy 第 5 条显式激活臂（`machineNetBuy180 >= 0.149`，FP93 / PT182，代码侧 policy，主包 / 策略包零改动）；`high_hold_retail` 类型注册表仍缺省 `active:false`，实验级启用 HHR 时生效；A/B 六行留库不删。
