@@ -218,6 +218,7 @@ const FACTOR_GATE_CATEGORY_BY_ID = {
   high_hold_thin_roundtrip: 'anti_cheat', // T344 高点站住臂·原数往返微单撑线（仅 high_hold_retail 激活）
   high_hold_thin_turnover: 'liquidity', // T344 高点站住臂·高市值低换手空心（仅 high_hold_retail 激活）
   high_hold_ma60_deep_fall: 'entry', // T348 高点站住臂·买前1分钟均价深跌反抽（仅 high_hold_retail 激活）
+  high_hold_near_peak_high_cap: 'entry', // T349 高点站住臂·高市值贴近峰顶（仅 high_hold_retail 激活）
   stall_restart: 'pathway',
   // TPA 持仓因子门行（独立门段 FP 之后：钱包画像版「像样的买家和主力」；2026-11-29）
   tpa_position: 'participation',
