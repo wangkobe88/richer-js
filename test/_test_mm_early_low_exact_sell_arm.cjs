@@ -1,6 +1,6 @@
 #!/usr/bin/env node
 'use strict';
-// T337 做市买点帧门·早买前原数卖回占比过低臂 mm_early_low_exact_sell（FP96 / PT186）零 DB 零网络单测
+// T337 做市买点帧门·早买前原数卖回占比过低臂 mm_early_low_exact_sell（FP98 / PT187）零 DB 零网络单测
 // 判据 = FA 既有键 exactRoundTripSellSharePct < 20（卖单中原数卖回笔数占比 %；null=尚无卖单 fail-open）
 // 激活面 = 仅 mm_early_confirm policy factorCheckArmActivate（末位）；不进普通做市币 policy / 不进确认帧补门
 const assert = require('assert');
@@ -104,16 +104,16 @@ check('A3 探针含既有键 exactRoundTripSellSharePct（零新增 FA 键）', 
 });
 
 console.log('B. 版本与注册 / 激活面 / 确认帧补门 / 门层分派');
-check('B1 版本 FP96 / PT186；常量 20；注册：显式激活臂集末位、门码末位 [本臂]、门码总数 66、类别=参与结构', () => {
-    assert.strictEqual(FP.FACTOR_PREBUY_VERSION, 'FP96');
-    assert.strictEqual(R.POINT_TYPE_VERSION, 'PT186');
+check('B1 版本 FP98 / PT187；常量 20；注册：显式激活臂集末位、门码末位 [本臂]、门码总数 66、类别=参与结构', () => {
+    assert.strictEqual(FP.FACTOR_PREBUY_VERSION, 'FP98');
+    assert.strictEqual(R.POINT_TYPE_VERSION, 'PT187');
     assert.strictEqual(FP.MM_EARLY_LOW_EXACT_SELL_MAX_PCT, 20);
     assert.ok(FP.ACTIVATION_ONLY_ARM_CODES.has(ARM));
-    assert.strictEqual([...FP.ACTIVATION_ONLY_ARM_CODES].pop(), 'market_newborn_hot');
-    assert.strictEqual([...FP.ACTIVATION_ONLY_ARM_CODES].slice(-3)[0], 'mm_early_high_ath');
+    assert.strictEqual([...FP.ACTIVATION_ONLY_ARM_CODES].pop(), 'high_hold_thin_turnover');
+    assert.strictEqual([...FP.ACTIVATION_ONLY_ARM_CODES].slice(-5)[0], 'mm_early_high_ath');
     assert.deepStrictEqual(FP.GATE_ARM_CODES[ARM], [ARM]);
-    assert.strictEqual(Object.keys(FP.GATE_ARM_CODES).length, 67);
-    assert.strictEqual(Object.keys(FP.GATE_ARM_CODES).pop(), 'market_newborn_hot');
+    assert.strictEqual(Object.keys(FP.GATE_ARM_CODES).length, 69);
+    assert.strictEqual(Object.keys(FP.GATE_ARM_CODES).pop(), 'high_hold_thin_turnover');
     assert.strictEqual(FP.factorGateCategory(ARM), 'participation');
     assert.strictEqual(FP.FACTOR_GATE_CATEGORY_BY_ID[ARM], 'participation');
 });
@@ -179,8 +179,8 @@ check('C1 门行末位=本臂：label / value / line / 类别；键缺席值如�
     const r = FP.evaluateFactorPreBuy(cleanSnapshot(), { armAllow: [ARM], trendFactors: { [K]: 0 } });
     const ids = r.gates.map((g) => g.id);
     assert.ok(ids.length >= 73, `rows=${ids.length}`);
-    assert.strictEqual(ids[ids.length - 2], ARM);
-    assert.strictEqual(ids[ids.length - 3], 'mm_early_high_ath');
+    assert.strictEqual(ids[ids.length - 4], ARM);
+    assert.strictEqual(ids[ids.length - 5], 'mm_early_high_ath');
     const g = row(r);
     assert.strictEqual(g.label, '参与结构·早买前原数卖回占比过低');
     assert.ok(g.value.includes('0%'), g.value);
@@ -203,16 +203,16 @@ check('C2 信号页类别镜像对锁 + 模板脚本版本 ≥470 + 主包触发
 });
 check('C3 接线源码锁：版本行 / 常量 / 臂函数 / 门行 / onlyHits / buildFactorGates / 导出 / 注册表 policy 恰 1 处', () => {
     const fp = fs.readFileSync(path.join(ROOT, 'src', 'market-analysis', 'factor-pre-buy-check.js'), 'utf8');
-    assert.ok(fp.includes("const FACTOR_PREBUY_VERSION = 'FP96';") && fp.includes('T337 做市买点帧门·早买前原数卖回占比过低臂 mm_early_low_exact_sell'));
+    assert.ok(fp.includes("const FACTOR_PREBUY_VERSION = 'FP98';") && fp.includes('T337 做市买点帧门·早买前原数卖回占比过低臂 mm_early_low_exact_sell'));
     assert.ok(fp.includes('const MM_EARLY_LOW_EXACT_SELL_MAX_PCT = 20;'));
     assert.ok(fp.includes('function armMmEarlyLowExactSell(tf)'));
     assert.ok(fp.includes("id: 'mm_early_low_exact_sell', label: '参与结构·早买前原数卖回占比过低',"));
     assert.ok(fp.includes("mm_early_low_exact_sell: 'participation'") && fp.includes("mm_early_low_exact_sell: ['mm_early_low_exact_sell']"));
-    assert.ok(fp.includes('...mmEarlyHighAthCode, ...mmEarlyLowExactSellCode, ...marketNewbornHotCode];'));
-    assert.ok(fp.includes('mmFamousHeavy, highHoldMachineNetBuy, mmEarlyHighAth, mmEarlyLowExactSell, marketNewbornHot, holderTrendLoss'));
+    assert.ok(fp.includes('...mmEarlyHighAthCode, ...mmEarlyLowExactSellCode, ...marketNewbornHotCode, ...highHoldThinRoundtripCode, ...highHoldThinTurnoverCode];'));
+    assert.ok(fp.includes('mmFamousHeavy, highHoldMachineNetBuy, mmEarlyHighAth, mmEarlyLowExactSell, marketNewbornHot, highHoldThinRoundtrip, highHoldThinTurnover, holderTrendLoss'));
     assert.ok(fp.includes('MM_EARLY_LOW_EXACT_SELL_MAX_PCT, armMmEarlyLowExactSell,'));
     const rsrc = fs.readFileSync(path.join(ROOT, 'src', 'market-analysis', 'point-type-router.js'), 'utf8');
-    assert.ok(/const POINT_TYPE_VERSION = 'PT186';/.test(rsrc) && /PT183=2026-12-16/.test(rsrc));
+    assert.ok(/const POINT_TYPE_VERSION = 'PT187';/.test(rsrc) && /PT183=2026-12-16/.test(rsrc));
     assert.strictEqual((rsrc.match(/'mm_early_low_exact_sell'/g) || []).length, 1, '注册表带引号臂码恰 1 处（仅早买确认）');
     assert.ok(rsrc.includes("'mm_holder_stall', 'mm_famous_heavy', 'mm_early_high_ath', 'mm_early_low_exact_sell'],"));
 });

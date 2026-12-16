@@ -215,6 +215,8 @@ const FACTOR_GATE_CATEGORY_BY_ID = {
   mm_early_high_ath: 'entry', // T336 做市买点帧门·早买点历史最高涨幅过高（仅 mm_early_confirm 激活）
   mm_early_low_exact_sell: 'participation', // T337 做市买点帧门·早买前原数卖回占比过低（仅 mm_early_confirm 激活）
   market_newborn_hot: 'liquidity', // T339 持续上涨臂·市场过热新币过多（持续上涨 / 聪明钱持续上涨 / 疑似弱庄激活）
+  high_hold_thin_roundtrip: 'anti_cheat', // T343 高点站住臂·原数往返微单撑线（仅 high_hold_retail 激活）
+  high_hold_thin_turnover: 'liquidity', // T343 高点站住臂·高市值低换手空心（仅 high_hold_retail 激活）
   stall_restart: 'pathway',
   // TPA 持仓因子门行（独立门段 FP 之后：钱包画像版「像样的买家和主力」；2026-11-29）
   tpa_position: 'participation',
