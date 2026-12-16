@@ -26,6 +26,10 @@
  *   的持仓在信号时刻市值仍 ≥40 时归 mega_cap；首达票龄 > 180s / 未到达 → 不命中 → 回落 ultra_cap（原规则）。
  *   用户确认：信号时市值回落 <40 → 不豁免（照落 ultra_cap）。SPT6 续一（`secToMcap40AfterEntry <= 300`，
  *   买入后首达）已被本次取代（键删除）。
+ *   **SPT6 续三（2026-12-16 用户「这个策略是只针对做市票的吗？上涨占住臂应该不被影响才对」）**：
+ *   mega_cap 判据加做市买入类型约束 `(${marketMakerBuyTypeCondition()})`（与 market_maker_loss 档同款）——
+ *   只有做市系买入票（强势做市币 / 普通做市币 / 早买待确认）在市值 ≥40 ∧ 首达票龄 ≤180 时命中；
+ *   其它买入类型（高点站住 high_hold_retail / 持续上涨 等）无论市值票龄如何都落 ultra_cap 原规则（在场门照拦）。
  *
  *   档位     判据（FA marketCap，BNB）   ≈美元（745 USD/BNB，只作备注）   门控
  *   极高     >= 40                       >= $29.8K   价格已经足够高        不被在场门拦（三在场门 skip）+ 强下跌趋势（30s·30%）
@@ -211,7 +215,10 @@ const SELL_POINT_TYPES = [
         label: '极高市值（价格已经足够高）',
         // SPT6 续二（2026-12-16 用户选定「首达 40 时票龄 ≤ 180 秒」——代币刚发布不久 fomo 冲出的尖刺才豁免）：
         // 首达 40 BNB 时 token 年龄 ≤ 180 秒才归本档；后期才到 / 从未到达（null 比较恒 false）→ 回落 ultra_cap
-        condition: () => `marketCap >= ${SELL_CAP_LINES.megaCapBnb} AND tokenAgeAtMcap40Sec <= ${MEGA_CAP_FIRST_REACH_MAX_AGE_SEC}`,
+        // SPT6 续三（2026-12-16 用户「这个策略是只针对做市票的吗？上涨占住臂应该不被影响才对」）：
+        // 只认做市系买入票（marketMakerBuyTypeCondition，与 market_maker_loss 档同款）——其他买入类型
+        // （高点站住 / 持续上涨 等）即使市值 ≥40 ∧ 首达票龄 ≤180 也不命中 → 落 ultra_cap 原规则
+        condition: () => `(${marketMakerBuyTypeCondition()}) AND marketCap >= ${SELL_CAP_LINES.megaCapBnb} AND tokenAgeAtMcap40Sec <= ${MEGA_CAP_FIRST_REACH_MAX_AGE_SEC}`,
         note: `≥ ${SELL_CAP_LINES.megaCapBnb} BNB ≈ ${sellCapUsdNote(SELL_CAP_LINES.megaCapBnb)}`,
         // SPT6（2026-12-15 用户裁定「如果市值过了 40 BNB，不因为 famous 等阻挡卖出，因为价格已经足够高了」）：
         // 市值足够高 = 浮盈已经够厚，不再等大户先走——famous / 聪明钱 / 机器三个在场门不激活（skip）；

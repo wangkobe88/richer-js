@@ -9190,3 +9190,13 @@ AND tradedBlkCount >= 3 AND minMaxBlockSpan >= 3
 *单测*：新增 `test/_test_mm_big_block_buy_arm.cjs`（11 条：版本/常量/注册末位与门码 60/类别 entry；恰线真值表 1.3 vs 1.2999 与案源 1.3283；缺证据 fail-open 七形状；激活面仅普通做市币 13 条末位、早买不激活 10 条；确认帧跳过集与 strip；真门层分派；链序；早买真 policy 只算不拦；门行末位/文案/类别；信号页镜像与模板版本；接线源码锁）。既有受影响单测同步（FP89 / PT178、门码 60、门行 59/70 → 60/71/75、做市清单 13 条、门行尾序 +1、`ACTIVATION_ONLY` 末位、模板 ?v=464 等），受影响 31 个测试文件全部通过。
 
 *引擎 A/B*：待跑（对现行含 T325/T326 的基线；静态三套全负，误杀雪球回合须在 A/B 逐票核对；早买侧已确认不激活）。
+
+### T323 续三 mega_cap 加做市系买入类型约束（2026-12-16 用户「这个策略是只针对做市票的吗？上涨占住臂应该不被影响才对」）
+
+*现状核对*：mega_cap 是**卖出点位类型档**（按市值/票龄分档，不做买入类型限制）——首轮 300s 无限制版本受影响 12 票里确有 4 只 `high_hold_retail` 票被 mega_cap 豁免（`0x2a80053e` −0.024、`0x36d6062b` −0.032、`0x58a09f96` −0.029、`0xf1968bea` −0.272）；180s 票龄版（续二）之后这 4 只 HHR 票首达票龄 335~621s >180 → 已回落 ultra_cap 不再受影响，三窗里实际落 mega_cap 的 4 票全是做市系（普通做市币 3 + 早买待确认 1：DOGE/bla/马上有¥/羊来）——但机制本身未限制买入类型，若出现「高点站住且首达 40 票龄 ≤180s」仍会被豁免。
+
+*实现（main，SPT6 续三）*：`sell-point-type-router.js` `mega_cap.condition` 前加 `(${marketMakerBuyTypeCondition()})`（与 market_maker_loss 档同款）→ `(boughtByPointType == 'market_maker_rhythm_pit' OR boughtByPointType == 'market_maker_regular_pit' OR boughtByPointType == 'mm_early_confirm') AND marketCap >= 40 AND tokenAgeAtMcap40Sec <= 180`。非做市买入类型（high_hold_retail / steady_trend_climb / …/ 缺失）无论市值票龄都落 ultra_cap 原规则（在场门照拦）。label/policy/note 不变。
+
+*单测*：`_test_mega_cap_first_reach.cjs`（B1 帧加 boughtByPointType 维度 + 非做市类型反证、B2 加 HHR 帧门层照拦、C1 条件文本）、`_test_sell_point_type_router.cjs`（A5c/A14 条件文本、B1 真值表加 6 种买入类型维度、B2 做市/非做市边界、C13b）、`_test_sell_gate_layer.cjs`（C4b REACHED_FAST 加做市 bpt、C4b2 后期到达改为做市帧、新增 C4b3 非做市类型 × 早达帧 famous 照拦）；相关回归全绿（115 / 206 / 42 等）。
+
+*引擎 A/B*：待跑（本轮三窗 mega_cap 命中的 4 票全是做市系 → 预期与本轮 t323d 逐位相同：ΔROI +0.26pt / Δ胜率 +0.23pt / Δ净额 +0.2513 B）。

@@ -335,7 +335,8 @@ console.log('C. SPT2 策略真值表（经引擎入口 judgeSellGateLayer，缺�
     }
     // ── SPT6（2026-12-15 用户裁定「如果市值过了 40 BNB，不因为 famous 等阻挡卖出，因为价格已经足够高了」）──
     // SPT6 续二：mega_cap 还要求首达 40 BNB 时票龄 ≤180 秒（FA 键 tokenAgeAtMcap40Sec）
-    const REACHED_FAST = { tokenAgeAtMcap40Sec: 0 };
+    // SPT6 续三：mega_cap 只认做市系买入票（boughtByPointType ∈ 三个做市类型）
+    const REACHED_FAST = { tokenAgeAtMcap40Sec: 0, boughtByPointType: 'market_maker_regular_pit' };
     for (const cap of [40, 40.01, 55, 100]) {
         ok(at(cap, REACHED_FAST).pointType.type === 'mega_cap'
             && !at(cap, { ...REACHED_FAST, ...FAME }, null).blocked && at(cap, { ...REACHED_FAST, ...FAME }, null).rule === null
@@ -347,10 +348,21 @@ console.log('C. SPT2 策略真值表（经引擎入口 judgeSellGateLayer，缺�
     }
     // SPT6 续二反证：后期才首达 40 BNB（首达票龄 >180 秒）或键缺席（null 比较恒 false）→ 落 ultra_cap 原规则，famous 照拦
     for (const extra of [{ tokenAgeAtMcap40Sec: 180.01 }, { tokenAgeAtMcap40Sec: 1000 }, {}]) {
-        const rLate = at(50, { ...extra, ...FAME }, null);
+        const frame = { boughtByPointType: 'market_maker_regular_pit', ...extra, ...FAME };
+        const rLate = at(50, frame, null);
         ok(rLate.pointType.type === 'ultra_cap' && rLate.blocked && rLate.rule === 'famous_hold'
             && rowOf(rLate, 'famous_hold').activated === true,
-            `C4b2 ★SPT6 续二「后期到达 40 BNB 保持原规则」（${JSON.stringify(extra)}，市值 50 + famous 在场）→ 落 ultra_cap、famous_hold 照拦`);
+            `C4b2 ★SPT6 续二「后期到达 40 BNB 保持原规则」（做市票，${JSON.stringify(extra)}，市值 50 + famous 在场）→ 落 ultra_cap、famous_hold 照拦`);
+    }
+    // SPT6 续三 ★（2026-12-16 用户「这个策略是只针对做市票的吗？上涨占住臂应该不被影响才对」）：
+    // 非做市买入类型（高点站住 / 持续上涨 / 买入类型缺失）即使市值 50 ∧ 首达票龄 0s 也落 ultra_cap、famous 照拦
+    for (const bpt of ['high_hold_retail', 'steady_trend_climb', null]) {
+        const frame = { tokenAgeAtMcap40Sec: 0, ...FAME };
+        if (bpt !== null) frame.boughtByPointType = bpt;
+        const rNon = at(50, frame, null);
+        ok(rNon.pointType.type === 'ultra_cap' && rNon.blocked && rNon.rule === 'famous_hold'
+            && rowOf(rNon, 'famous_hold').activated === true,
+            `C4b3 ★SPT6 续三 非做市买入类型 ${bpt === null ? '（缺失）' : bpt} ∧ 市值 50 ∧ 首达票龄 0s ∧ famous 在场 → 落 ultra_cap、famous_hold 照拦（不受 mega_cap 豁免影响）`);
     }
     // SPT6 下强下跌趋势门仍激活（只放开在场门）——下跌止损腿帧（leg 引用 fallLegSec）同 30s·30% 线
     {

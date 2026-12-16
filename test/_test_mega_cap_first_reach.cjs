@@ -148,43 +148,57 @@ console.log('B. 分类真值表 + 门层端到端（mega_cap vs ultra_cap 回落
     const SMART = { sinceLastSmartBigBuySec: 5, recentSmartSellBnb: 0 };
     const cls = (f) => SPTR.classifySellPointType(f);
 
-    check('B1 分类真值表：市值≥40 ∧ 首达票龄≤180 → mega_cap；>180 / null / 键缺席 / 市值<40 → ultra_cap 或原档', () => {
-        assert.strictEqual(cls({ marketCap: 45, tokenAgeAtMcap40Sec: 0 }).type, 'mega_cap');
-        assert.strictEqual(cls({ marketCap: 45, tokenAgeAtMcap40Sec: 100 }).type, 'mega_cap');
-        assert.strictEqual(cls({ marketCap: 45, tokenAgeAtMcap40Sec: 180 }).type, 'mega_cap', '恰线 180 归 mega_cap（<=）');
-        assert.strictEqual(cls({ marketCap: 45, tokenAgeAtMcap40Sec: 180.01 }).type, 'ultra_cap');
-        assert.strictEqual(cls({ marketCap: 45, tokenAgeAtMcap40Sec: 278 }).type, 'ultra_cap');
-        assert.strictEqual(cls({ marketCap: 45, tokenAgeAtMcap40Sec: null }).type, 'ultra_cap');
-        assert.strictEqual(cls({ marketCap: 45 }).type, 'ultra_cap', '键缺席（旧 FA / 未持仓）→ ultra_cap');
-        assert.strictEqual(cls({ marketCap: 36, tokenAgeAtMcap40Sec: 50 }).type, 'ultra_cap', '信号时市值<40 → 回 ultra_cap（不豁免）');
-        assert.strictEqual(cls({ marketCap: 20, tokenAgeAtMcap40Sec: 50 }).type, 'high_cap');
+    const MM = 'market_maker_regular_pit';
+    check('B1 分类真值表：做市票 ∧ 市值≥40 ∧ 首达票龄≤180 → mega_cap；>180 / null / 键缺席 / 市值<40 / 非做市买入类型 → ultra_cap 或原档', () => {
+        assert.strictEqual(cls({ boughtByPointType: MM, marketCap: 45, tokenAgeAtMcap40Sec: 0 }).type, 'mega_cap');
+        assert.strictEqual(cls({ boughtByPointType: MM, marketCap: 45, tokenAgeAtMcap40Sec: 100 }).type, 'mega_cap');
+        assert.strictEqual(cls({ boughtByPointType: MM, marketCap: 45, tokenAgeAtMcap40Sec: 180 }).type, 'mega_cap', '恰线 180 归 mega_cap（<=）');
+        assert.strictEqual(cls({ boughtByPointType: MM, marketCap: 45, tokenAgeAtMcap40Sec: 180.01 }).type, 'ultra_cap');
+        assert.strictEqual(cls({ boughtByPointType: MM, marketCap: 45, tokenAgeAtMcap40Sec: 278 }).type, 'ultra_cap');
+        assert.strictEqual(cls({ boughtByPointType: MM, marketCap: 45, tokenAgeAtMcap40Sec: null }).type, 'ultra_cap');
+        assert.strictEqual(cls({ marketCap: 45, tokenAgeAtMcap40Sec: 10 }).type, 'ultra_cap', '买入类型缺失 → ultra_cap');
+        assert.strictEqual(cls({ boughtByPointType: MM, marketCap: 45 }).type, 'ultra_cap', '键缺席（旧 FA / 未持仓）→ ultra_cap');
+        assert.strictEqual(cls({ boughtByPointType: MM, marketCap: 36, tokenAgeAtMcap40Sec: 50 }).type, 'ultra_cap', '信号时市值<40 → 回 ultra_cap（不豁免）');
+        assert.strictEqual(cls({ boughtByPointType: MM, marketCap: 20, tokenAgeAtMcap40Sec: 50 }).type, 'high_cap');
+        // SPT6 续三（2026-12-16 用户「只针对做市票 / 高点站住臂不应受影响」）：非做市买入类型即使满足条件也落 ultra_cap
+        for (const bpt of ['high_hold_retail', 'steady_trend_climb', 'suspected_weak_zhuang']) {
+            assert.strictEqual(cls({ boughtByPointType: bpt, marketCap: 45, tokenAgeAtMcap40Sec: 10 }).type, 'ultra_cap', `${bpt} 不应命中 mega_cap`);
+        }
+        for (const bpt of ['market_maker_rhythm_pit', 'mm_early_confirm']) {
+            assert.strictEqual(cls({ boughtByPointType: bpt, marketCap: 45, tokenAgeAtMcap40Sec: 10 }).type, 'mega_cap', `${bpt} 属做市系应命中`);
+        }
     });
 
     check('B2 门层端到端：早达 40（mega_cap）三个在场门不拦；后期到达 / 回落后（ultra_cap）famous 照拦', () => {
-        const fast = SGL.judgeSellGateLayer(CFG, { marketCap: 45, tokenAgeAtMcap40Sec: 60, ...FAME }, null);
+        const fast = SGL.judgeSellGateLayer(CFG, { boughtByPointType: MM, marketCap: 45, tokenAgeAtMcap40Sec: 60, ...FAME }, null);
         assert.strictEqual(fast.pointType.type, 'mega_cap');
         assert.strictEqual(fast.blocked, false);
         assert.strictEqual(fast.gateLayer.rows.find((r) => r.id === 'famous_hold').activated, false);
-        const fastSmart = SGL.judgeSellGateLayer(CFG, { marketCap: 45, tokenAgeAtMcap40Sec: 60, ...SMART }, null);
+        const fastSmart = SGL.judgeSellGateLayer(CFG, { boughtByPointType: MM, marketCap: 45, tokenAgeAtMcap40Sec: 60, ...SMART }, null);
         assert.strictEqual(fastSmart.blocked, false);
         assert.strictEqual(fastSmart.gateLayer.rows.find((r) => r.id === 'smart_hold').activated, false);
 
-        const late = SGL.judgeSellGateLayer(CFG, { marketCap: 45, tokenAgeAtMcap40Sec: 181, ...FAME }, null);
+        const late = SGL.judgeSellGateLayer(CFG, { boughtByPointType: MM, marketCap: 45, tokenAgeAtMcap40Sec: 181, ...FAME }, null);
         assert.strictEqual(late.pointType.type, 'ultra_cap');
         assert.strictEqual(late.blocked, true);
         assert.strictEqual(late.rule, 'famous_hold');
-        const fallback = SGL.judgeSellGateLayer(CFG, { marketCap: 36, tokenAgeAtMcap40Sec: 60, ...FAME }, null);
+        const fallback = SGL.judgeSellGateLayer(CFG, { boughtByPointType: MM, marketCap: 36, tokenAgeAtMcap40Sec: 60, ...FAME }, null);
         assert.strictEqual(fallback.pointType.type, 'ultra_cap');
         assert.strictEqual(fallback.blocked, true);
         assert.strictEqual(fallback.rule, 'famous_hold');
+        // ★非做市买入类型（高点站住等）：即使市值 45 ∧ 票龄 60s ∧ famous 在场 → mega_cap 不命中、famous 照拦
+        const hhr = SGL.judgeSellGateLayer(CFG, { boughtByPointType: 'high_hold_retail', marketCap: 45, tokenAgeAtMcap40Sec: 60, ...FAME }, null);
+        assert.strictEqual(hhr.pointType.type, 'ultra_cap');
+        assert.strictEqual(hhr.blocked, true);
+        assert.strictEqual(hhr.rule, 'famous_hold');
     });
 }
 
 console.log('C. 对锁：条件文本 / 源码');
 {
-    check('C1 注册表条件 = marketCap >= 40 AND tokenAgeAtMcap40Sec <= 180；常量 180；键在 FA 键集/启动防线通过', () => {
+    check('C1 注册表条件 = 做市系买入类型 ∧ marketCap >= 40 ∧ tokenAgeAtMcap40Sec <= 180；常量 180；键在 FA 键集/启动防线通过', () => {
         const type = SPTR.SELL_POINT_TYPES.find((t) => t.id === 'mega_cap');
-        assert.strictEqual(SPTR.sellPointTypeConditionText(type), 'marketCap >= 40 AND tokenAgeAtMcap40Sec <= 180');
+        assert.strictEqual(SPTR.sellPointTypeConditionText(type), "(boughtByPointType == 'market_maker_rhythm_pit' OR boughtByPointType == 'market_maker_regular_pit' OR boughtByPointType == 'mm_early_confirm') AND marketCap >= 40 AND tokenAgeAtMcap40Sec <= 180");
         assert.strictEqual(SPTR.MEGA_CAP_FIRST_REACH_MAX_AGE_SEC, 180);
         const keys = new FA({}).getFactorKeys();
         SPTR.assertSellPointTypesValid(keys); // 未知因子会 throw
