@@ -105,7 +105,7 @@ check('A3 探针含既有键 famousBuySharePct（零新增 FA 键）', () => {
 console.log('B. 版本与注册 / 激活面 / 确认帧补门 / 门层分派');
 check('B1 版本 FP92 / PT181；常量 8；注册：显式激活臂集末位、门码末位 [本臂]、门码总数 63、类别=参与结构', () => {
     assert.strictEqual(FP.FACTOR_PREBUY_VERSION, 'FP99');
-    assert.strictEqual(R.POINT_TYPE_VERSION, 'PT188');
+    assert.strictEqual(R.POINT_TYPE_VERSION, 'PT189');
     assert.strictEqual(FP.MM_FAMOUS_HEAVY_MIN_BUY_SHARE_PCT, 8);
     assert.ok(FP.ACTIVATION_ONLY_ARM_CODES.has(ARM));
     assert.strictEqual([...FP.ACTIVATION_ONLY_ARM_CODES].slice(-7)[0], ARM);
@@ -122,14 +122,14 @@ check('B2 激活面：普通做市币（15 条末位）+ 早买确认（11 条�
     assert.deepStrictEqual(on, [MM_ID, EARLY_ID]);
     assert.strictEqual(MM_POLICY().length, 15);
     assert.strictEqual(MM_POLICY()[MM_POLICY().length - 1], ARM);
-    assert.strictEqual(EARLY_POLICY().length, 13);
+    assert.strictEqual(EARLY_POLICY().length, 12);
     assert.strictEqual(EARLY_POLICY()[EARLY_POLICY().length - 3], ARM);
     assert.strictEqual(EARLY_POLICY()[EARLY_POLICY().length - 2], 'mm_early_high_ath');
     assert.strictEqual(EARLY_POLICY()[EARLY_POLICY().length - 1], 'mm_early_low_exact_sell');
 });
 check('B3 确认帧补门跳过：本臂在 CONFIRM_GATE_SKIP_ARM_CODES 末位；strip 后普通/早买 policy 均不含本臂、原 policy 不变；剥离后命中帧放行', () => {
     assert.deepStrictEqual([...FP.CONFIRM_GATE_SKIP_ARM_CODES], ['mm_multi_wallet_bundle', 'mm_exact_roundtrip', 'mm_big_block_buy', 'mm_first_block_pump_fade', ARM]);
-    for (const [id, wantLen] of [[MM_ID, 10], [EARLY_ID, 12]]) {
+    for (const [id, wantLen] of [[MM_ID, 10], [EARLY_ID, 11]]) {
         const p = pol(id);
         const stripped = FP.stripConfirmGateSkipArms(p);
         assert.strictEqual(stripped.factorCheckArmActivate.length, wantLen, `${id} stripped`);
@@ -229,7 +229,7 @@ check('C3 接线源码锁：版本行 / 常量 / 臂函数 / 门行 / onlyHits /
     assert.ok(fp.includes('MM_FAMOUS_HEAVY_MIN_BUY_SHARE_PCT, armMmFamousHeavy,'));
     assert.ok(fp.includes("const CONFIRM_GATE_SKIP_ARM_CODES = new Set(['mm_multi_wallet_bundle', 'mm_exact_roundtrip', 'mm_big_block_buy', 'mm_first_block_pump_fade', 'mm_famous_heavy']);"));
     const rsrc = fs.readFileSync(path.join(ROOT, 'src', 'market-analysis', 'point-type-router.js'), 'utf8');
-    assert.ok(/const POINT_TYPE_VERSION = 'PT188';/.test(rsrc) && /PT181=2026-12-16 T335/.test(rsrc));
+    assert.ok(/const POINT_TYPE_VERSION = 'PT189';/.test(rsrc) && /PT181=2026-12-16 T335/.test(rsrc));
     assert.strictEqual((rsrc.match(/'mm_famous_heavy'/g) || []).length, 2, '注册表带引号臂码恰 2 处（普通做市币 + 早买确认）');
     assert.ok(rsrc.includes("'mm_big_block_buy', 'mm_first_block_pump_fade', 'mm_famous_heavy'],"));
     assert.ok(rsrc.includes("'mm_burst_then_dry', 'mm_holder_stall', 'mm_famous_heavy', 'mm_early_high_ath', 'mm_early_low_exact_sell'],"));

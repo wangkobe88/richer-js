@@ -104,7 +104,8 @@ const NEW_POLICY = {
 const EARLY_ONLY_ARM = 'mm_early_high_ath';
 // PT188（T337）：早买确认 policy 追加早买专属臂 mm_early_low_exact_sell（exactRoundTripSellSharePct<20；普通做市币不含）
 const EARLY_ONLY_ARM2 = 'mm_early_low_exact_sell';
-const EARLY_POLICY = { ...NEW_POLICY, factorCheckArmActivate: [...TEN_ARMS, FIFTEENTH, EARLY_ONLY_ARM, EARLY_ONLY_ARM2] };
+// PT189（T341 续二）：mm_pulse_leg 仅普通做市币激活，早买确认 policy 不含它
+const EARLY_POLICY = { ...NEW_POLICY, factorCheckArmActivate: [...TEN_ARMS.filter((a) => a !== SEVENTH), FIFTEENTH, EARLY_ONLY_ARM, EARLY_ONLY_ARM2] };
 const OLD_POLICY = { factorCheckArms: 'skip', actFront: 'pass', cheatCheck: 'skip', buyPoint: 'stuffingOnly' };
 const OLD_LABEL = '强势做市币-每块有交易-机械阶梯拉盘-中途深砸次低价坑-闪电毕业暴拉币';
 const NEW_LABEL = '普通做市币-每块有交易-同块钱包成对买入-台阶式拉盘-中途回调次低价坑';
@@ -158,7 +159,7 @@ const decideReal = (typeId, tf, snap) => {
 console.log(`A. 注册表条目（版本 ${R.POINT_TYPE_VERSION}）`);
 check('A1 旧类型「强势做市币」：id 不变、active:false、label 改名、判据与 policy 一字不动（PT171）', () => {
     assert.ok(OLD, '旧类型缺失');
-    assert.strictEqual(R.POINT_TYPE_VERSION, 'PT188');
+    assert.strictEqual(R.POINT_TYPE_VERSION, 'PT189');
     assert.strictEqual(OLD.active, false);
     assert.strictEqual(OLD.label, OLD_LABEL);
     assert.strictEqual(OLD.condition, OLD_COND);
@@ -364,7 +365,7 @@ check('C7 ★激活面：十条旧做市门臂的激活方为普通做市币 + �
     assert.deepStrictEqual(activators('mm_big_buyer_dumping'), [NEW_ID, 'mm_early_confirm']);
     assert.deepStrictEqual(activators(FIFTH), [NEW_ID, 'mm_early_confirm']);
     assert.deepStrictEqual(activators(SIXTH), [NEW_ID, 'mm_early_confirm']);
-    assert.deepStrictEqual(activators(SEVENTH), [NEW_ID, 'mm_early_confirm']);
+    assert.deepStrictEqual(activators(SEVENTH), [NEW_ID], 'T341 续二 上涨腿一跳成形臂仅普通做市币激活（早买待确认不激活）');
     assert.deepStrictEqual(activators(EIGHTH), [NEW_ID, 'mm_early_confirm']);
     assert.deepStrictEqual(activators(ELEVENTH), [NEW_ID], 'T325 多钱包捆绑买盘占比臂仅普通做市币激活（早买待确认不激活）');
     assert.deepStrictEqual(activators(FOURTEENTH), [NEW_ID], 'T334 首块急拉后买盘衰减臂仅普通做市币激活（早买待确认不激活）');
@@ -466,7 +467,7 @@ check('E1 ★缺省：同时满足两版判据 → 归普通做市币（强势�
     const r = R.classifyPointType(BOTH);
     assert.strictEqual(r.type, NEW_ID);
     assert.deepStrictEqual(r.policy, NEW_POLICY);
-    assert.strictEqual(r.version, 'PT188');
+    assert.strictEqual(r.version, 'PT189');
     assert.strictEqual(r.label, NEW_LABEL);
     assert.deepStrictEqual(Object.keys(r.snapshot).sort(), ['actTotalBnb', 'blockGapLe1Pct16', 'bundle2WalletBnbSharePct', 'currentVsLaunchPct', 'firstBlockBuySupplyPct',
         'launchBundleClusterSharePct', 'minMaxBlockSpan', 'tokenAgeSec', 'tradedBlkCount', 'tradesPerSecSinceLaunch'].sort());

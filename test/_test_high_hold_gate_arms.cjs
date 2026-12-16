@@ -180,7 +180,7 @@ console.log('C. 注册表 / policy / 显式激活臂登记');
 const ENTRY = PTR.POINT_TYPES.find((t) => t.id === ID);
 check('C1 版本 FP99 / PT188', () => {
   assert.strictEqual(FP.FACTOR_PREBUY_VERSION, 'FP99');
-  assert.strictEqual(PTR.POINT_TYPE_VERSION, 'PT188');
+  assert.strictEqual(PTR.POINT_TYPE_VERSION, 'PT189');
 });
 check('C2 high_hold_retail policy：skip + factorCheckArmActivate 六条（T345 移除 ARM_E 休眠；原五条 + T344 两条 - machineNetBuy）', () => {
   assert.deepStrictEqual(ENTRY.policy, {
@@ -633,7 +633,7 @@ check('G7 前端镜像 + 模板版本 ≥472 + 源码锁（导出 / 激活集 / 
   assert.ok(fp.includes('...highHoldThinRoundtripCode, ...highHoldThinTurnoverCode];'));
   assert.ok(fp.includes('highHoldThinRoundtrip, highHoldThinTurnover, holderTrendLoss,'));
   const rsrc = fs.readFileSync(path.join(ROOT, 'src/market-analysis/point-type-router.js'), 'utf8');
-  assert.ok(/const POINT_TYPE_VERSION = 'PT188';/.test(rsrc) && /PT188=2026-12-16 T345/.test(rsrc) && /PT187=2026-12-16 T344/.test(rsrc) && /PT186=2026-12-16 T339/.test(rsrc));
+  assert.ok(/const POINT_TYPE_VERSION = 'PT189';/.test(rsrc) && /PT188=2026-12-16 T345/.test(rsrc) && /PT187=2026-12-16 T344/.test(rsrc) && /PT186=2026-12-16 T339/.test(rsrc));
 });
 check('G8 触发层零改动：高点站住臂 condition 全文不变，两臂只在门层（policy.factorCheckArmActivate 末位）', () => {
   assert.ok(!ENTRY.condition.includes('exactRoundTripSellSharePct') && !ENTRY.condition.includes('crossWalletExactSellCount'));
