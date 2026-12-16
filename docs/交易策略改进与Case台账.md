@@ -9826,6 +9826,44 @@ AND tradedBlkCount >= 3 AND minMaxBlockSpan >= 3
 
 *结论*：**新数据下没有能直接替代 `high_hold_machine_net_buy` 的因子门（严格/放宽规则均 0 过线）；现有臂 rawHits 也无负桶**。原因：HHR 新基线四窗 ROI +29.3%（w1-w4 全部为正），亏损票高度分散；任何三窗全负切片都缩到 5~12 票小样本。相对最有机制解释力的是 `priceMa60SlopePct < -15`（买点前 1 分钟均价较前 1 分钟深跌 >15% 后刚出现近 5 秒反弹＝下跌途中的反抽接刀，跨 4 个策略变体均为负：NEW4/MACHCTL 12 票 ROI −14.4%、OLD4/T344ARM 5 票 ROI −14.0%），但各窗 hit 3/4/4 不过此前严格 N≥5 门槛且阈值 -12 即翻正，**只记为观察候选，不建议直接落臂**；若要继续验证需等新的独立时间窗（当前四窗都已参与迭代，无样本外）或走引擎 A/B。`marketActiveWallets10m >= 1031` 跨池方向一致但阈值悬崖 + `market*` 观察键红线 + w1 正向，同样不推荐。本轮未改代码、未建臂。
 
+---
+
+## T348 高点站住臂新增显式激活因子门臂 `high_hold_ma60_deep_fall`（FP100 / PT190；2026-12-16 用户「我认为 priceMa60SlopePct 这个可以搞，道理说得通。再优化策略不是为了替代原来的机器买入因子门，也没必要替代」）
+
+*起因*：T346 对 T345 去机器臂后的 HHR 新池（四窗 98 票）做因子过滤扫描，严格/放宽规则均 0 候选；观测候选 `priceMa60SlopePct < -15` 跨四个策略变体方向一致（NEW4/MACHCTL 12 票 ROI −14.4%、OLD4/T344ARM 5 票 −14.0%）。用户裁定落成显式激活门臂，并说明「优化不是为了替代机器买入因子门」。
+
+*判据与机制（FA 既有键零新增取数）*：
+- `high_hold_ma60_deep_fall`（类别 `entry`「点位形态·买前1分钟均价深跌反抽」）= `priceMa60SlopePct < -15`；既有键口径 = `(近 60s 可靠成交均笔价 / 前 60s 均笔价 − 1) × 100`（`_priceMaSlopeOf`，两位小数）；近 60s 均笔价较前 60s 跌超 15% = 买点前 1 分钟整体均价仍在深跌，触发层 `chg5Pct >= 0` / `anchorTickIsBuy == 1` 只是近 5 秒刚反弹——「深跌后的反抽不是站住，是下跌途中接刀」。键缺席 / 非有限数 → fail-open 不命中（未满 120s 或无可靠价为 null）。
+- 显式激活臂（`ACTIVATION_ONLY_ARM_CODES` / `GATE_ARM_CODES` 末位）、不进常规臂链、仅 `high_hold_retail.policy.factorCheckArmActivate` 激活（6 → 7 条，末位追加）；触发帧当场拒、不推迟；触发层零改动；门行 `value` 写「近60s均笔价较前60s −x%」。
+
+*静态依据（T346；NEW4=`t345-verify-w48-1/2/3/4` PT188/FP99+v134 HHR 98 票：53% / ROI +29.3% / +5.746 B）*：
+- 命中 12 票 17% 胜率 / ROI −14.4% / −0.345 B → 留集 86 票 58% / +35.4% / +6.091 B；逐窗 w1 3 票 0% −0.135 B、w2 4 票 0% −0.160 B、w3 4 票 25% −0.081 B、w4 1 票 100% +0.031 B（w1-w3 11 票 9% / ROI −17.1% / −0.376 B）。
+- 跨池：OLD4 5 票 40% / −14.0% / −0.140 B；T344ARM 同；MACHCTL 12 票同 NEW4；阈值悬崖：-12 时 w3 翻正（ALM +0.201）、-11 整池转正；-15 落在 -16.27（miehao）与 -14.76（似狼不是羊）的数值空档内。
+- 命中票明细（12 票）：w1 旭羊集团 −0.0624 / got −0.0320 / ゆるナキン −0.0411；w2 義 −0.0556 / Tertip −0.0107 / GOATCOIN −0.0236 / miehao −0.0702；w3 鸡 −0.0095 / 好豹 −0.0663 / ¥ −0.033（第二回合）/ BPQW +0.0283；w4 TAAF +0.0310（其中 10 亏 2 盈）。
+
+*实现（提交 `e892f71b`；案号初写 T347，与并行会话 T347「做市币成交后无新买盘硬出口」冲突 → 改记 T348，代码/测试/提交信息同步）*：
+- `src/market-analysis/factor-pre-buy-check.js`：FP99 → FP100；常量 `HIGH_HOLD_MA60_DEEP_FALL_PCT=-15` / `armHighHoldMa60DeepFall` / 类别映射 entry / `GATE_ARM_CODES` / `ACTIVATION_ONLY_ARM_CODES` 末位 / 门行 / onlyHits / buildFactorGates / 导出。
+- `src/market-analysis/point-type-router.js`：PT189 → PT190；`high_hold_retail.policy.factorCheckArmActivate` 追加 `high_hold_ma60_deep_fall`（6 → 7；随后 T349/T350 再追加至 9 条）。
+- `src/web/static/js/experiment_signals.js` 类别镜像 + 模板 `experiment_signals.js?v=472 → 473`。
+- 单测 `test/_test_high_hold_gate_arms.cjs` 新增 H1~H5（常量/真值表/恰线/fail-open/门行文案/镜像/源码锁/真 FA 端到端；全文 52 条）；同步 40 个版本/门行数/链序相关单测（门码 70、门行 81、点位形态分块 19 门等）。⚠并行会话随后把门码推进至 FP102/PT192，本条的 A/B 在独立提交 `e8c685f4`（本臂前，PT189/FP99）与 `e892f71b` 上跑。
+
+*四窗引擎 A/B（2026-12-16/17 UTC；同代码对照：ctl=182 worktree `richer-js-t348-ctl` HEAD `e8c685f4`〔PT189/FP99，含并行 T347 做市硬出口〕vs arm=`richer-js-t348-arm` HEAD `e892f71b`〔PT190/FP100，仅多本臂〕；两臂均钉主包 `trading-standard-v1 v134`，实验克隆自四窗基线配置，8 个实验行留库不删）*：
+- 实验行：ctl `t348-ctl-w48-1..4` = `cf067eba-ab0a-46c8-8a80-97dd85c1abb9` / `64d9c0db-5289-43b6-9e7c-3e19124040f3` / `fa32182f-b924-4bc9-bb2c-14d6a27812f1` / `2cee2907-2e7d-4833-88f9-ccf12114f051`；arm `t348-arm-w48-1..4` = `bc594043-96b2-44ec-880c-d556f06b3bca` / `e37bfc31-90cb-422c-9010-0ccdbfc67af5` / `36a6ff82-dd04-43dc-a957-ae43a027bd9a` / `ecd76dbe-a03e-401d-8315-5127e5fb20d8`。
+- 跑批：`bash scripts/tmp-run-backtests-serial.sh` ctl/arm 均 `SERIAL_DONE rc=0`；8/8 完整性 `ERROR=0/WRITE_FAIL=0/GATE_EXC=0`；两臂每窗 `preFilterSkipped` 同值 40549/39988/30887/10757；引擎横幅版本正确。
+
+| 窗 | ctl（PT189/FP99，v134） | arm（PT190/FP100，v134） | Δ |
+|---|---|---|---|
+| w1 | 132 票 / 胜 66（50.00%）/ +2.9260 B / 成本 29.40 / ROI 9.95% | 129 票 / 66（51.16%）/ +3.0615 B / 28.80 / 10.63% | 票 −3 / Δ胜率 +1.16pt / Δ净 +0.1355 B / ΔROI +0.68pt |
+| w2 | 131 / 65（49.62%）/ +6.2693 / 29.20 / 21.47% | 127 / 65（51.18%）/ +6.4294 / 28.00 / 22.96% | −4 / +1.56pt / +0.1601 B / +1.49pt |
+| w3 | 100 / 53（53.00%）/ +6.2726 / 21.60 / 29.04% | 97 / 52（53.61%）/ +6.3535 / 20.80 / 30.55% | −3 / +0.61pt / +0.0809 B / +1.51pt |
+| w4 | 33 / 16（48.48%）/ +1.9881 / 7.80 / 25.49% | 32 / 15（46.88%）/ +1.9571 / 7.60 / 25.75% | −1 / −1.60pt / −0.0310 B / +0.26pt |
+| **合计** | **396 票 / 胜 200（50.51%）/ +17.4561 B / 成本 88.00 / ROI 19.84%** | **385 票 / 胜 198（51.43%）/ +17.8015 B / 成本 85.20 / ROI 20.89%** | **票 −11 / Δ胜率 +0.92pt / Δ净 +0.3454 B / ΔROI +1.05pt** |
+
+- 逐窗 ROI 全正（w4 票数少 1、胜率 −1.60pt 但 ROI +0.26pt）。
+- 实际拦截 12 条 HHR 信号（w1 3 / w2 4 / w3 4 / w4 1，全部 `executed=false`）：w1 旭羊集团 / ゆるナキン / got；w2 miehao / Tertip / 義 / GOATCOIN；w3 BPQW / 好豹 / 鸡 / ¥；w4 TAAF。逐票对拍：11 张票整票消失（ctl 有、arm 无；净额合计 **−0.3121 B**：9 亏 2 盈，盈家仅 BPQW +0.0283、TAAF +0.0310）；第 12 张 ¥ w3 早在 03:29:21 已有一回合买入、arm 只拦掉 03:32:22 的第二回合（被拦的第二回合在 ctl 为 −0.0334 B）→ arm 该票 PnL 反而 +0.0334 B；**−(−0.3121)+0.0334 = +0.3455 B ≈ 引擎 Δ净 +0.3454 B**（逐票对账闭合，无新增买入票、其余共同票逐位相同）。
+- 结论：四窗引擎 A/B Δ净 +0.3454 B / ΔROI +1.05pt / Δ胜率 +0.92pt、8/8 完整性全 0、逐窗 ROI 全正、拦截 10 亏 2 盈净负 → **本臂保留激活**（用户已裁定「可以搞」；现行代码版本已随并行 T349/T350 升至 FP102/PT192，本臂在 HHR 九臂清单中保持激活）。
+- 留档：182 工作树 `/home/ubuntu/richer-js-t348-ctl` / `/home/ubuntu/richer-js-t348-arm`、链脚本 `/tmp/t348-ab-chain.sh`（输出 `/home/ubuntu/t348-ab-chain.out`）；详档 auto-memory。
+
 ## T349 高点站住臂·高市值贴近峰顶臂 `high_hold_near_peak_high_cap`（`marketCap >= 20 ∧ mcapFromPeakPct <= 20`；FP101 / PT191；2026-12-16，已落代码，待引擎 A/B）
 
 *起因*：用户看 `t345-verify-w48-3`（`90d3b090`）信号页 QBIT `0x470cdfd4cdfbbfa36df7cd45f2c70e16df077777`（`high_hold_retail` fire 13:24:50.35Z @ mcap 24.35 BNB / +212% vs launch / tokenAge 196s）「感觉点位比较糟糕，基本上就是高点接盘（最高市值不低，且买入市值也不低，距离最高市值也不远）」→「marketCap >= 20 ∧ mcapFromPeakPct <= 20 我觉得可以落，不太符合这个臂的理念，如果没有性价比，不行呐」。
