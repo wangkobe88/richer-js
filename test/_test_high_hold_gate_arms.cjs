@@ -175,8 +175,8 @@ check('B4 armHighHoldLongGap 真值表：恰线 300 命中、299.99 不命中；
 console.log('C. 注册表 / policy / 显式激活臂登记');
 const ENTRY = PTR.POINT_TYPES.find((t) => t.id === ID);
 check('C1 版本 FP93 / PT182', () => {
-  assert.strictEqual(FP.FACTOR_PREBUY_VERSION, 'FP94');
-  assert.strictEqual(PTR.POINT_TYPE_VERSION, 'PT183');
+  assert.strictEqual(FP.FACTOR_PREBUY_VERSION, 'FP95');
+  assert.strictEqual(PTR.POINT_TYPE_VERSION, 'PT184');
 });
 check('C2 high_hold_retail policy：skip + factorCheckArmActivate=[high_hold_peak_dry, high_hold_long_gap, high_hold_60s_band, high_hold_mean180_premium, high_hold_machine_net_buy]', () => {
   assert.deepStrictEqual(ENTRY.policy, {
@@ -191,9 +191,9 @@ check('C3 五臂在 ACTIVATION_ONLY_ARM_CODES 末位 / GATE_ARM_CODES / 类别�
   assert.ok(FP.ACTIVATION_ONLY_ARM_CODES.has(ARM_C));
   assert.ok(FP.ACTIVATION_ONLY_ARM_CODES.has(ARM_D));
   assert.ok(FP.ACTIVATION_ONLY_ARM_CODES.has(ARM_E));
-  assert.deepStrictEqual([...FP.ACTIVATION_ONLY_ARM_CODES].slice(-9), ['mm_multi_wallet_bundle', ARM_C, 'mm_exact_roundtrip', 'mm_big_block_buy', ARM_D, 'mm_first_block_pump_fade', 'mm_famous_heavy', ARM_E, 'mm_early_high_ath']);
-  assert.strictEqual([...FP.ACTIVATION_ONLY_ARM_CODES].pop(), 'mm_early_high_ath');
-  assert.strictEqual(Object.keys(FP.GATE_ARM_CODES).pop(), 'mm_early_high_ath');
+  assert.deepStrictEqual([...FP.ACTIVATION_ONLY_ARM_CODES].slice(-10), ['mm_multi_wallet_bundle', ARM_C, 'mm_exact_roundtrip', 'mm_big_block_buy', ARM_D, 'mm_first_block_pump_fade', 'mm_famous_heavy', ARM_E, 'mm_early_high_ath', 'mm_early_low_exact_sell']);
+  assert.strictEqual([...FP.ACTIVATION_ONLY_ARM_CODES].pop(), 'mm_early_low_exact_sell');
+  assert.strictEqual(Object.keys(FP.GATE_ARM_CODES).pop(), 'mm_early_low_exact_sell');
   assert.deepStrictEqual(FP.GATE_ARM_CODES[ARM_A], [ARM_A]);
   assert.deepStrictEqual(FP.GATE_ARM_CODES[ARM_B], [ARM_B]);
   assert.deepStrictEqual(FP.GATE_ARM_CODES[ARM_C], [ARM_C]);
@@ -491,7 +491,7 @@ check('F5 前端镜像含 high_hold_machine_net_buy 且类别 organized；模板
   const js = fs.readFileSync(path.join(ROOT, 'src/web/static/js/experiment_signals.js'), 'utf8');
   assert.ok(new RegExp(`${ARM_E}:\\s*'organized'`).test(js));
   const html = fs.readFileSync(path.join(ROOT, 'src/web/templates/experiment_signals.html'), 'utf8');
-  assert.ok(html.includes('/static/js/experiment_signals.js?v=469'));
+  assert.ok(html.includes('/static/js/experiment_signals.js?v=470'));
   assert.ok(!ENTRY.condition.includes('machineNetBuy180'));
 });
 
