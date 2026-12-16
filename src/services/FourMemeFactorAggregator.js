@@ -156,6 +156,14 @@ function rtAmountKey(tokenAmount) {
 //   +0.3466/+0.2532（全窗正）；首 X 块扩展 / 早买待确认均否证（T332 续）。
 const FIRST_BLOCK_BUYER_MIN_BNB = 0.1;
 const FIRST_BLOCK_BUYER_EXIT_WINDOW_MS = 3000;
+// T347 做市币「成交后无新买盘」硬出口（卖侧，2026-12-16 用户裁定）：做市三类型（普通做市币 / 早买待确认 /
+//   强势做市币）买入成交后 [MIN_WAIT_MS, WINDOW_MS] 内，任一 tick 到达时若「成交后累计外部买入额 < MAX_BUY_BNB」
+//   → 引擎硬出口立即全清（不过卖确认窗 / 卖出过滤门）。静态依据（w48 四窗 158 做市回合，成交后锚点）：
+//   Δ +0.2438 B（10 回合全亏，逐窗 +0.1517/+0.0392/+0.0502/+0.0027）；等待 1s +0.3147 B（20 回合）/
+//   阈值放宽到 0.05 翻负；无差别早卖对照 −4.3~−5.5 B。
+const MM_NO_BUY_EXIT_MIN_WAIT_MS = 2000;
+const MM_NO_BUY_EXIT_WINDOW_MS = 8000;
+const MM_NO_BUY_EXIT_MAX_BUY_BNB = 0.02;
 /** T326 单桶贡献（纯函数，零副作用）：对某 token 量桶内全部卖单，按链上序判定原数卖回/跨地址同额配对。
  *  buyMin: Map<wallet, 最小买入链上序>；sells: [{w, ord, bnb?}]。
  *  same=卖单之前同钱包有同量买入；cross=卖单之前另一钱包有同量买入（取全体买入序最小的两个不同钱包：
@@ -2006,6 +2014,18 @@ class FourMemeFactorAggregator extends EventEmitter {
         const priceBnb = tick.price_bnb || 0;
         const tokenAmount = tick.token_amount || 0;
         const blockNumber = tick.block_number != null ? Number(tick.block_number) : null;
+
+        // ── T347 做市币成交后无新买盘硬出口原料：成交后累计外部买入额（价格段写点——isBuy/bnbAmount
+        //    不依赖 sender 真值，直推 / 两阶段 defer 的价格段每 tick 恰计一次且先于 factorsUpdated 发射；
+        //    写进 wallet 段会受 sender 回查延迟拖后、让评估读到旧计数）。记账起点=成交锚所在整秒
+        //    （与静态扫描 from=floor(lag) 同锚：成交前到达的 tick 不计，fill tick 自己的价格段早于 setBuyState）
+        if (isBuy && bnbAmount > 0 && state._positions.size > 0) {
+            const _nbPos = state._positions.get(state._lastPositionKey);
+            if (_nbPos && _nbPos._nbAnchorMs != null) {
+                const _nbAnchorSec = Math.floor(_nbPos._nbAnchorMs / 1000) * 1000;
+                if (ts >= _nbAnchorSec) _nbPos._nbCumBnb = (_nbPos._nbCumBnb || 0) + bnbAmount;
+            }
+        }
 
         // ── T237 做市节奏块间隔环（2026-11-25 用户提案「做市痕迹票识别」）：全量
         //    tick 无 skip 每行恰推一个 gap（chainLate 旧行照推——节奏证据与价格接受链
@@ -3977,6 +3997,10 @@ class FourMemeFactorAggregator extends EventEmitter {
             })(),
             _fbExitAt: null,
             _fbExitWallet: null,
+            // T347 做市币成交后无新买盘硬出口：成交锚（ms，新仓=成交时刻；重启恢复=原 buyTime → 已过窗不触发）
+            // + 成交后累计外部买入额（价格段写点；新仓归零）
+            _nbAnchorMs: initBuyTime,
+            _nbCumBnb: 0,
         };
         // T147 等额捆绑簇入场清零（per-仓计数器语义：本仓入场以来最大簇——max 型
         // 差值会被入场前历史簇淹没，C1 夹具反证；清零点先于 set，本仓读数从 0 起）
@@ -4016,6 +4040,19 @@ class FourMemeFactorAggregator extends EventEmitter {
             || (state._lastPositionKey ? state._positions.get(state._lastPositionKey) : null);
         if (!pos || pos._fbExitAt == null) return null;
         return { atMs: pos._fbExitAt, wallet: pos._fbExitWallet };
+    }
+
+    /**
+     * T347 做市币成交后无新买盘硬出口读点（引擎持仓路径调用）：本仓成交锚与成交后累计外部买入额
+     * （价格段写点）。无持仓 / 无锚 → null。仓位全清（clearBuyState）随 pos 删除自然清除。
+     */
+    getPostFillBuyStats(tokenAddress, positionKey = 'default') {
+        const state = this._states.get(tokenAddress);
+        if (!state) return null;
+        const pos = state._positions.get(positionKey)
+            || (state._lastPositionKey ? state._positions.get(state._lastPositionKey) : null);
+        if (!pos || pos._nbAnchorMs == null) return null;
+        return { anchorMs: pos._nbAnchorMs, cumBuyBnb: pos._nbCumBnb || 0 };
     }
 
     /**
@@ -9096,5 +9133,9 @@ FourMemeFactorAggregator.TRIGGER_CHEAP_KEYS = Object.freeze([..._TRIGGER_CHEAP_K
 // T333 首块买入钱包清仓硬出口参数（单一真相源——引擎 / 单测 / 台账对锁）
 FourMemeFactorAggregator.FIRST_BLOCK_BUYER_EXIT = Object.freeze({
     minBnb: FIRST_BLOCK_BUYER_MIN_BNB, windowMs: FIRST_BLOCK_BUYER_EXIT_WINDOW_MS,
+});
+// T347 做市币成交后无新买盘硬出口参数（单一真相源——引擎 / 单测 / 台账对锁）
+FourMemeFactorAggregator.MM_NO_BUY_EXIT = Object.freeze({
+    minWaitMs: MM_NO_BUY_EXIT_MIN_WAIT_MS, windowMs: MM_NO_BUY_EXIT_WINDOW_MS, maxBuyBnb: MM_NO_BUY_EXIT_MAX_BUY_BNB,
 });
 module.exports = FourMemeFactorAggregator;

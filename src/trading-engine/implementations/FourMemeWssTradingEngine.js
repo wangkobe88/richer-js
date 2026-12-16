@@ -2045,6 +2045,14 @@ class FourMemeWssTradingEngine extends AbstractTradingEngine {
             `${token.symbol || tokenAddress.slice(0, 10)} 首块买入钱包清仓离场异常: ${e.message}`));
         return;
       }
+      // T347 做市币成交后无新买盘硬出口（做市三类型）：成交后 2~8 秒内累计外部买入 < 0.02 BNB → 立即全清
+      const _nbExitHit = this._noBuyExitHit(tokenAddress, factors, Date.now());
+      if (_nbExitHit) {
+        this._emitNoBuyExitSell(token, factors, Date.now(), _nbExitHit)
+          .catch(e => this.logger.error(this._experimentId, 'NoBuyExit',
+            `${token.symbol || tokenAddress.slice(0, 10)} 无新买盘离场异常: ${e.message}`));
+        return;
+      }
       // 引擎级止损双腿（tick 即时路径）：命中优先于策略腿——保命腿不等策略评估
       const _slHit = this._stopLossHit(factors);
       if (_slHit) {
@@ -3621,6 +3629,17 @@ class FourMemeWssTradingEngine extends AbstractTradingEngine {
     const h = hit || this._factorAggregator.getFirstBlockBuyerExit(token.token);
     this.logger.info(this._experimentId, 'FirstBlockExit',
       `${token.symbol || token.token.slice(0, 10)} 触发${strategy.name} | 钱包=${h ? String(h.wallet).slice(0, 10) : '?'} | profitPercent=${factors.profitPercent?.toFixed(1)}%`);
+    return this._emitSellSignal(token, strategy, factors, null);
+  }
+
+  /**
+   * T347 做市币成交后无新买盘硬出口（实时版；前提离场 / T333 同族：bypass 立即全清，不走卖确认窗 /
+   * 卖出过滤门）。卖出失败不清除状态：下个 tick 重判重卖（成交后窗口内）。
+   */
+  async _emitNoBuyExitSell(token, factors, nowMs, hit = null) {
+    const strategy = this._noBuyExitStrategy(token.token, hit);
+    this.logger.info(this._experimentId, 'NoBuyExit',
+      `${token.symbol || token.token.slice(0, 10)} 触发${strategy.name} | profitPercent=${factors.profitPercent?.toFixed(1)}%`);
     return this._emitSellSignal(token, strategy, factors, null);
   }
 

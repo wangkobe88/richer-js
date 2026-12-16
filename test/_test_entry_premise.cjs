@@ -1082,7 +1082,7 @@ console.log('K. 确认帧补门（T319 续二 续二：前提成立的那一刻 
     assert.ok(fseg.includes("const _premiseVerdict = this._premiseObserve(tokenAddress, factors, Date.now());"));
     assert.ok(/if \(_premiseVerdict === 'due'\) \{\s*this\._premiseExit\(token, factors, Date\.now\(\)\)\s*\.catch\(/.test(fseg), '离场异常须被接住');
     assert.ok(/if \(_premiseVerdict === 'holds'\) \{[\s\S]*?this\._premiseConfirmGate\(token, factors, Date\.now\(\)\)\s*\.catch\(/.test(fseg), '补门异常须被接住');
-    assert.strictEqual(count(fseg, 'return;'), 4, 'due / holds 两态都 return（本 tick 不评估卖腿）+ T333 首块买家清仓硬出口 + 既有止损分支的 return');
+    assert.strictEqual(count(fseg, 'return;'), 5, 'due / holds 两态都 return（本 tick 不评估卖腿）+ T333 首块买家清仓硬出口 + T347 做市币无新买盘硬出口 + 既有止损分支的 return');
     assert.ok(/_premiseVerdict === 'due'\) \{[\s\S]*?return;\s*\}\s*if \(_premiseVerdict === 'holds'\) \{[\s\S]*?return;\s*\}\s*\}/.test(fseg), '两处 return 都在前提分支内');
     assert.strictEqual(count(FM, '_premiseObserve('), 1); assert.strictEqual(count(BT, '_premiseObserve('), 1);
     // 扫描与硬出口

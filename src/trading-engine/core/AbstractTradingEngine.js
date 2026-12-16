@@ -23,6 +23,8 @@ const { buildTrendValueGates, stripConfirmGateSkipArms } = require('../../market
 const GL = require('./gate-layer');
 // T319 续二 买入前提确认（纯函数：前提表解析 / 时限判定 / 前提条件求值器）
 const EP = require('./entry-premise');
+// T347 做市三类型清单（纯函数；无新买盘硬出口的激活面）
+const { isMarketMakerBuyType } = require('../../market-analysis/market-maker-types');
 
 // 延迟导入以避免循环依赖
 let TokenPool = null;
@@ -3168,6 +3170,37 @@ class AbstractTradingEngine extends ITradingEngine {
   _firstBlockExitStrategy(tokenAddress, hit = null) {
     return {
       id: 'firstBlockExit', name: '首块买入钱包清仓离场',
+      action: 'sell', sellPercentage: 1, cards: 'all', bypassDebounce: true,
+      priority: 0, lockTokenAfterSell: false, maxExecutions: null, cumulativeLossLockPct: null,
+    };
+  }
+
+  /**
+   * T347 做市币成交后无新买盘硬出口（卖侧；做市三类型持仓）：成交后 MIN_WAIT~WINDOW 内，任一 tick
+   * 到达时若「成交后累计外部买入额 < MAX_BUY_BNB」→ 返回 { elapsedMs, cumBuyBnb, anchorMs }，否则 null。
+   * 两引擎持仓 tick 路径在 premise / T333 之后、引擎级止损之前调用（_emitNoBuyExitSell 硬出口）。
+   * 参数单一真相源=FA 静态 MM_NO_BUY_EXIT（minWaitMs 2000 / windowMs 8000 / maxBuyBnb 0.02）。
+   */
+  _noBuyExitHit(tokenAddress, factors, nowMs) {
+    if (!factors || !isMarketMakerBuyType(factors.boughtByPointType)) return null;
+    if (!Number.isFinite(nowMs)) return null;
+    const { MM_NO_BUY_EXIT } = require('../../services/FourMemeFactorAggregator');
+    const st = this._factorAggregator.getPostFillBuyStats(tokenAddress);
+    if (!st || !Number.isFinite(st.anchorMs)) return null;
+    const elapsedMs = nowMs - st.anchorMs;
+    if (!(elapsedMs >= MM_NO_BUY_EXIT.minWaitMs && elapsedMs <= MM_NO_BUY_EXIT.windowMs)) return null;
+    if (!(st.cumBuyBnb < MM_NO_BUY_EXIT.maxBuyBnb)) return null;
+    return { elapsedMs, cumBuyBnb: st.cumBuyBnb, anchorMs: st.anchorMs };
+  }
+
+  /** 硬出口卖腿定义（两引擎 _emitNoBuyExitSell 共用）：全清、立即卖、不过确认窗与过滤门 */
+  _noBuyExitStrategy(tokenAddress, hit = null) {
+    const h = hit || this._factorAggregator.getPostFillBuyStats(tokenAddress);
+    const desc = h && Number.isFinite(h.elapsedMs)
+      ? `成交后 ${(h.elapsedMs / 1000).toFixed(1)}s 累计外部买 ${Number(h.cumBuyBnb || 0).toFixed(3)}B`
+      : '成交后无新买盘';
+    return {
+      id: 'noBuyExit', name: `做市币无新买盘离场(${desc})`,
       action: 'sell', sellPercentage: 1, cards: 'all', bypassDebounce: true,
       priority: 0, lockTokenAfterSell: false, maxExecutions: null, cumulativeLossLockPct: null,
     };

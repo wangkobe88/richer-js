@@ -2130,12 +2130,18 @@ class BacktestEngine extends AbstractTradingEngine {
           if (_fbExitHit) {
             await this._emitFirstBlockExitSell(token, factors, tickTs, _fbExitHit);
           } else {
+          // T347 做市币成交后无新买盘硬出口（做市三类型）：成交后 2~8 秒内累计外部买入 < 0.02 BNB → 立即全清
+          const _nbExitHit = this._noBuyExitHit(tick.token_address, factors, tickTs);
+          if (_nbExitHit) {
+            await this._emitNoBuyExitSell(token, factors, tickTs, _nbExitHit);
+          } else {
           // 引擎级止损双腿（tick 即时路径，对齐实时挂点）：命中优先于策略腿——保命腿不等策略评估
           const _slHit = this._stopLossHit(factors);
           if (_slHit) {
             await this._emitStopLossSell(token, factors, _slHit, tickTs, tick);
           } else {
             await this._evaluateSellPath(token, factors, tick);
+          }
           }
           }
           }
@@ -3677,6 +3683,17 @@ class BacktestEngine extends AbstractTradingEngine {
     const h = hit || this._factorAggregator.getFirstBlockBuyerExit(token.token);
     this.logger.info(this._experimentId, 'FirstBlockExit',
       `${token.symbol || token.token.slice(0, 10)} 触发${strategy.name}(回放) | 钱包=${h ? String(h.wallet).slice(0, 10) : '?'} | profitPercent=${factors.profitPercent?.toFixed(1)}%`);
+    return this._emitSellSignal(token, strategy, factors, nowTs, null);
+  }
+
+  /**
+   * T347 做市币成交后无新买盘硬出口（回测版；前提离场 / T333 同族：bypass 立即全清，不走卖确认窗 /
+   * 卖出过滤门）。
+   */
+  async _emitNoBuyExitSell(token, factors, nowTs, hit = null) {
+    const strategy = this._noBuyExitStrategy(token.token, hit);
+    this.logger.info(this._experimentId, 'NoBuyExit',
+      `${token.symbol || token.token.slice(0, 10)} 触发${strategy.name}(回放) | profitPercent=${factors.profitPercent?.toFixed(1)}%`);
     return this._emitSellSignal(token, strategy, factors, nowTs, null);
   }
 
