@@ -306,15 +306,19 @@ function windowFloorStats(arr, lastPruned, now, winSec) {
  * T317 续七（2026-12-15）：同趟多计一个 60s 可靠成交笔数 cnt60（窗口 (now-60s, now]，与
  * windowFloorStats 的 relTrades 同口径——只数 price>0 的点、忽略 ts>now 的未来点）→ 发射
  * relTrades60s（高点站住臂因子门臂 high_hold_peak_dry 的判据键之一）。
+ * T317 续九（2026-12-16）：同趟累加 180s 窗内可靠价总和 sum180 → mean180（窗口 (now-180s, now]
+ * 内可靠成交价的简单均笔价；cnt180=0 → null fail-closed）→ 发射 priceVsMean180Pct
+ * （高点站住臂因子门臂 high_hold_mean180_premium 的判据键）。
  */
 function _dualWindowFloorStats(arr, lastPruned, now) {
-    if (!(now > 0)) return { min180: null, cnt180: 0, min300: null, cnt300: 0, cnt60: 0 };
+    if (!(now > 0)) return { min180: null, cnt180: 0, mean180: null, min300: null, cnt300: 0, cnt60: 0 };
     const cut60 = now - 60000;
     const cut180 = now - 180000;
     const cut300 = now - 300000;
     let min180 = Infinity, cnt180 = 0, has180 = false;
     let min300 = Infinity, cnt300 = 0, has300 = false;
     let cnt60 = 0;
+    let sum180 = 0;
     if (arr && arr.length > 0) {
         for (let i = arr.length - 1; i >= 0; i--) {
             const pt = arr[i];
@@ -325,6 +329,7 @@ function _dualWindowFloorStats(arr, lastPruned, now) {
             if (pt.ts > cut180) {
                 cnt180++;
                 cnt300++;
+                sum180 += p;
                 if (p < min180) min180 = p;
                 if (p < min300) min300 = p;
             } else {
@@ -356,6 +361,7 @@ function _dualWindowFloorStats(arr, lastPruned, now) {
     return {
         min180: (has180 && Number.isFinite(min180)) ? min180 : null,
         cnt180,
+        mean180: cnt180 > 0 ? sum180 / cnt180 : null,
         min300: (has300 && Number.isFinite(min300)) ? min300 : null,
         cnt300,
         cnt60,
@@ -998,7 +1004,7 @@ const _TREND_COG_FACTOR_KEYS = [
 // 只收标量直接可读键（不含活动环/趋势扫描/钱包循环/启动簇/扫块统计等昂贵 helper）。
 const _WINDOW_FLOOR_FACTOR_KEYS = [
     'minMcap180s', 'minCurVs180sPct', 'minMcap300s', 'minCurVs300sPct',
-    'relTrades180s', 'relTrades60s',
+    'relTrades180s', 'relTrades60s', 'priceVsMean180Pct',
 ];
 const _ACTIVITY_FACTOR_KEYS = [
     'actBuyBnb', 'actSellBnb', 'actNetBnb', 'actTotalBnb', 'actTotalBnb15s',
@@ -7383,7 +7389,12 @@ class FourMemeFactorAggregator extends EventEmitter {
         ) ?? state._relFirstPriceBnb;
         const _wf = _needAny(_WINDOW_FLOOR_FACTOR_KEYS)
             ? _dualWindowFloorStats(state._relPriceTrend, state._relPriceTrendLastPruned, now)
-            : { min180: null, cnt180: 0, min300: null, cnt300: 0, cnt60: 0 };
+            : { min180: null, cnt180: 0, mean180: null, min300: null, cnt300: 0, cnt60: 0 };
+        // T317 续九 买点价较近 180s 可靠成交均笔价的升水 %（high_hold_mean180_premium 判据源）：
+        // 分子=currentPriceBnb（fire tick 接受价，与 mcapFromPeakPct/marketCap 同源）；分母=mean180
+        //（_relPriceTrend 在 (now-180s, now] 的可靠价简单均值，与 relTrades180s 同窗）；缺证据 → null fail-closed
+        const _priceVsMean180Pct = (_need('priceVsMean180Pct') && _wf.mean180 > 0 && state.currentPriceBnb > 0)
+            ? parseFloat(((state.currentPriceBnb / _wf.mean180 - 1) * 100).toFixed(2)) : null;
         const _minMcap180s = (state.totalSupply > 0 && _wf.min180 !== null) ? _wf.min180 * state.totalSupply : null;
         const _minCurVs180sPct = (_wfLaunch > 0 && _wf.min180 !== null)
             ? parseFloat((100 * (_wf.min180 / _wfLaunch - 1)).toFixed(2)) : null;
@@ -7566,6 +7577,9 @@ class FourMemeFactorAggregator extends EventEmitter {
             // T317 续七 最近 60s 可靠成交笔数（窗口 (now-60s, now]，同 relTrades180s/300s 口径——
             // 高点站住臂因子门臂 high_hold_peak_dry 的判据键之一；零新数组分配，同趟计数）
             relTrades60s: _wf.cnt60,
+            // T317 续九 买点价较近 180s 可靠成交均笔价升水 %（currentPriceBnb/mean180 − 1）×100；
+            // 高点站住臂因子门臂 high_hold_mean180_premium 判据键；无 180s 可靠成交 → null fail-closed
+            priceVsMean180Pct: _priceVsMean180Pct,
             // T185 价格动量短窗三键（2026-11-18 recoveryHold「正在回涨」判据载体，
             // 案源 bt-v153 0x89aa…7777 闪砸 V 反被 bypass 卖在半山腰）：口径与 BP
             // snapshot chgOf 逐字同源（末可靠价 vs W 秒前最近可靠价，窗内无更早价

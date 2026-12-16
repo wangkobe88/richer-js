@@ -204,6 +204,8 @@ const FACTOR_GATE_CATEGORY_BY_ID = {
   // T317 续七 高点站住臂·买前长断档（显式激活臂，仅 high_hold_retail 激活；maxTickGapSec>=300）
   high_hold_long_gap: 'liquidity',
   high_hold_60s_band: 'entry',
+  // T317 续九 高点站住臂·近 180 秒均价升水过高（显式激活臂，仅 high_hold_retail 激活；priceVsMean180Pct>12）
+  high_hold_mean180_premium: 'entry',
   mm_multi_wallet_bundle: 'participation', // T325 做市买点帧门·多钱包捆绑买盘占比过高（仅普通做市币激活）
   mm_exact_roundtrip: 'anti_cheat', // T326 做市买点帧门·原数买回原数卖回（仅普通做市币激活）
   mm_big_block_buy: 'entry', // T329 做市买点帧门·单块大买单拉盘（仅普通做市币激活）

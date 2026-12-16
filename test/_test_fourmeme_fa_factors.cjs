@@ -885,6 +885,8 @@ function scenarioFactorKeys(FA, baselineKeys) {
         'minMcap300s', 'minCurVs300sPct',
         // T317 续七 最近 60s 可靠成交笔数（高点站住臂因子门臂 high_hold_peak_dry 判据键）——详见 _test_high_hold_gate_arms.cjs
         'relTrades60s',
+        // T317 续九 买点价较近 180s 可靠成交均笔价升水 %（高点站住臂因子门臂 high_hold_mean180_premium 判据键）——详见 _test_high_hold_gate_arms.cjs
+        'priceVsMean180Pct',
         // T318 smart 大持仓剩余比两键（大持仓钱包此刻 Σ正净持仓 ÷ Σ峰值净持仓 ×100〔null=缺证据〕/ 大持仓钱包数；
         // smartHold「大持仓基本卖完就放行」臂原料）——详见 _test_smart_unwound_release.cjs
         'smartBigPosRemainPct', 'smartBigPosWallets',
