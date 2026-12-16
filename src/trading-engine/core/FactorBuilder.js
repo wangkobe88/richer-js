@@ -325,6 +325,9 @@ function buildFactorValuesForTimeSeries(factorResults) {
     idleSecSinceLastTick: factorResults.idleSecSinceLastTick ?? null,
     firstBlockBuyShare: factorResults.firstBlockBuyShare ?? null,
     firstBlockBuySupplyPct: factorResults.firstBlockBuySupplyPct ?? null,
+    // T334 首块急拉后买盘衰减两键（mm_first_block_pump_fade 判据源）
+    firstBlockRiseFromLaunchPct: factorResults.firstBlockRiseFromLaunchPct ?? null,
+    firstBlockBuyAmountSharePct: factorResults.firstBlockBuyAmountSharePct ?? null,
     // 名单因子（回迁批 3.3，2 键）——名单依赖型：值取决于加载时的名单快照，离线回放重算
     // 会因名单演进失真，必须在线记录（回测亦走此路径=同名单快照 parity）
     smartBotCount: factorResults.smartBotCount ?? null,

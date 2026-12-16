@@ -1058,6 +1058,7 @@ const _TRIGGER_CHEAP_KEY_LIST = [
     'maxBlockDropPct', 'max5sRisePct', 'max10sDropPct', 'maxTickGapSec',
     'entryBundleBuyClusters', 'entryBundlePairGapSec',
     'firstBlockBuyShare', 'firstBlockBuySupplyPct',
+    'firstBlockRiseFromLaunchPct', 'firstBlockBuyAmountSharePct',
     'famousLifetimeBuyBnb', 'famousLifetimeBuyN', 'famousParticipantWallets',
     'smartLifetimeBuyN', 'famousFollowSlotMaxWallets', 'famousEarlyBuySharePct',
     'famousBuySharePct', 'sinceLastFamousBigBuySec', 'devSelfBuySupplyPct',
@@ -2117,6 +2118,9 @@ class FourMemeFactorAggregator extends EventEmitter {
         //   不依赖 sender 真值 → 直推与两阶段喂食（deferWallet）每 tick 恰计一次且零回查延迟。
         if (isBuy && blockNumber !== null && blockNumber === state.firstBlockNumber) {
             state._firstBlockBuyTokens += Number(tokenAmount) || 0;
+            // T334 首块买入额累计（BNB 口径；firstBlockBuyAmountSharePct 分子——首块买入额 ÷ 截至买点总买入额 ×100，
+            //      与 firstBlockBuySupplyPct 同写点/同块口径；分母 totalBuyBnb 随后续买入增长=首块后买盘衰减）
+            state._firstBlockBuyBnbAmount += bnbAmount;
         }
         if (tick.trader_address) {
             state.uniqueTraders.add(tick.trader_address);
@@ -2222,6 +2226,10 @@ class FourMemeFactorAggregator extends EventEmitter {
         const priceReliable = !chainLate && priceBnb > 0 && !priceOutlier && bnbAmount >= this._fp.minPriceUpdateBnb;
         if (priceReliable) {
             state._relPriceBnb = priceBnb;
+            // T334 首块最后一个可靠价（firstBlockNumber 块内末笔可靠价；firstBlockRiseFromLaunchPct 分子）
+            if (blockNumber !== null && blockNumber === state.firstBlockNumber) {
+                state._firstBlockLastRelPriceBnb = priceBnb;
+            }
             if (state._relFirstPriceBnb === 0) { // 涨幅基准：首值冻结（priceBnb>0 由 priceReliable 保证，0 哨兵安全）
                 state._relFirstPriceBnb = priceBnb;
                 // T98 尘埃门固化：holderDustBnb ÷ 首可靠价 = token 域常量（此后不变——增量
@@ -4120,6 +4128,8 @@ class FourMemeFactorAggregator extends EventEmitter {
             firstTickAt: null,
             firstBlockNumber: null, // 首 tick 所在块（bigHolder early 判定基准 s0，write-once）
             _firstBlockBuyTokens: 0, // T313 续三 首个成交块（firstBlockNumber）内买入 token 量累计（firstBlockBuySupplyPct 分子；首块闭合即锁定）
+            _firstBlockBuyBnbAmount: 0, // T334 首块买入 BNB 累计（firstBlockBuyAmountSharePct 分子）
+            _firstBlockLastRelPriceBnb: 0, // T334 首块最后一个可靠价（firstBlockRiseFromLaunchPct 分子）
             _secVol: [], // T315 续七 自首笔 tick 起逐秒成交额稀疏数组（下标=距首笔的整秒；postPeakLiqPct 原料；只累计首 10 分钟）
             lastTickAt: null,
             _maxTickGapSec: null, // T280c 全史最长 tick 静默秒（单调锁存；首笔前 null）
@@ -7455,6 +7465,17 @@ class FourMemeFactorAggregator extends EventEmitter {
         //（_relPriceTrend 在 (now-180s, now] 的可靠价简单均值，与 relTrades180s 同窗）；缺证据 → null fail-closed
         const _priceVsMean180Pct = (_need('priceVsMean180Pct') && _wf.mean180 > 0 && state.currentPriceBnb > 0)
             ? parseFloat(((state.currentPriceBnb / _wf.mean180 - 1) * 100).toFixed(2)) : null;
+        // T334 做市买点帧门·首块急拉后买盘衰减两键（mm_first_block_pump_fade 判据源）：
+        //   firstBlockRiseFromLaunchPct = 首块末可靠价 ÷ 发布价锚 − 1 ×100（与 currentVsLaunchPct 同锚：
+        //     floorLaunchPriceBnb(平台常量, 滚动最低可靠价) ?? 首可靠价；首块无可靠价/锚缺失 → null fail-closed）
+        //   firstBlockBuyAmountSharePct = 首块买入 BNB 总额 ÷ 截至买点总买入 BNB ×100（首块后买盘/流动性衰减；
+        //     后续块买入会摊薄此比值；无首块/无买入 → null fail-closed）
+        const _firstBlockRiseFromLaunchPct = (_need('firstBlockRiseFromLaunchPct')
+            && state._firstBlockLastRelPriceBnb > 0 && _wfLaunch > 0)
+            ? parseFloat((100 * (state._firstBlockLastRelPriceBnb / _wfLaunch - 1)).toFixed(2)) : null;
+        const _firstBlockBuyAmountSharePct = (_need('firstBlockBuyAmountSharePct')
+            && state.firstBlockNumber !== null && state.totalBuyBnb > 0)
+            ? parseFloat((100 * state._firstBlockBuyBnbAmount / state.totalBuyBnb).toFixed(2)) : null;
         const _minMcap180s = (state.totalSupply > 0 && _wf.min180 !== null) ? _wf.min180 * state.totalSupply : null;
         const _minCurVs180sPct = (_wfLaunch > 0 && _wf.min180 !== null)
             ? parseFloat((100 * (_wf.min180 / _wfLaunch - 1)).toFixed(2)) : null;
@@ -8297,6 +8318,10 @@ class FourMemeFactorAggregator extends EventEmitter {
             firstBlockBuySupplyPct: (state.totalSupply > 0 && state.firstBlockNumber !== null)
                 ? parseFloat((state._firstBlockBuyTokens / state.totalSupply * 100).toFixed(4))
                 : null,
+            // T334 首块急拉后买盘衰减两键（首块相对发布价涨幅 % / 首块买入额占截至买点总买入额 %；
+            //   mm_first_block_pump_fade 显式激活臂判据源，仅普通做市币激活）
+            firstBlockRiseFromLaunchPct: _firstBlockRiseFromLaunchPct,
+            firstBlockBuyAmountSharePct: _firstBlockBuyAmountSharePct,
             // T317 续四 捆绑块扫筹 → 小单托价两键（口径见 _sweepBlockStats；high_hold_retail 判据载体）：
             // maxBlockBuyWallets=全史单块买入钱包数最大值（无买入块 0）；
             // postSweepMedBlockBuyBnb=钱包数最多的买入块之后各买入块买入额中位数（之后无买入块 null=缺证据）
