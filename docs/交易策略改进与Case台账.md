@@ -9839,3 +9839,22 @@ AND tradedBlkCount >= 3 AND minMaxBlockSpan >= 3
 - 全 HHR 池：基线 HHR 回合口径 98 票 55 胜 56% +5.954 B；延后入场 hypothetic 净额 Δ5s +4.895 B / Δ10s +4.688 / Δ15s +4.468 / Δ20s +4.522 / Δ30s +4.123 / Δ45s +3.677 / Δ60s +3.149 / Δ90s +1.982 / Δ120s +1.913——**全面变差**（fire 后价格多数向上漂：Δ5s 仅 11% 票更便宜，Δ60s 中位价 +4.2%、仅 37% 更便宜）。
 - 高市值（`marketCap>=20`，11 票 4 胜 +0.549 B）：Δ5s +0.451 / Δ10s +0.504 / Δ20s +0.463 / Δ30s +0.385 / Δ60s +0.384 / Δ120s +0.342（全低于基线）；其中 4 张盈利票（QLANE/QI/暴力雪球/MIND，基线合计 +0.840 B）Δ5s +0.784 / Δ10s +0.793 / Δ20s +0.721 / Δ30s +0.625 / Δ60s +0.662 / Δ120s +0.506——MIND 60s 涨 +60.7%、QI 120s 涨 +75.8%、QLANE 10s 涨 +5% 后回落，**延后买入会少赚/错过高市值赢家**（仅对近峰 3 张亏损票略减亏：QBIT −0.076→−0.051@10s）。→ 延后买入不采用；按用户裁定只落近峰高市值门臂。
 
+
+## T350 高点站住臂新增显式激活因子门臂 `high_hold_holder_shrink`「参与结构·峰后持币人数净减少」（2026-12-16；FP102 / PT192）
+
+**起因**：用户点名三只高点站住（`high_hold_retail`）买入后走下跌止损A亏损的票，要求分析「前期快速拉高 + 后期下跌趋势」盘面是否该控——好豹 `0xea7b99cc1e7d1329290ba6685e8fe9be65c97777`（回测 `90d3b090` w3）、YANG `0x08f7936483fc6e2182c4bde74e37dbe7ae467777`（w2）、旭羊集团 `0x2fbc1245c25903afa5c44a510a51f6499e917777`（w1）。三只均 `high_hold_retail` 持有约 3 秒后走下跌止损A离场，pnl −0.062 ~ −0.066 BNB；买入前更早的做市门信号也都已被做市臂拦过。
+
+**否证留档（不要再提）**：
+- 宽口径「快拉+从峰值回落」不是负桶：NEW4 HHR 98 票基线 53% / ROI +29.3% / +5.746 BNB；`max5sRisePct >= 100 ∧ mcapFromPeakPct >= 20` 13 票 ROI +40.3% / +1.049 BNB（含 HEARTBEAT +221% / MIND +167% / 暴力雪球 +136% / ALM +100%）；`max5sRisePct` 阈值抬到 120/140/150 后样本只剩 2~8 票，要么漏三只案源、要么被暴力雪球 139 卡边界。
+- 峰后低活跃 / 无用户玩不是三只的共同形状：三只峰后独立钱包 115/138/121、峰后买方 70/103/89、峰后 1.6~1.7 笔/秒、活跃秒占比 51~68%，在 98 票里都在 p80~p96；22 个 tick 派生峰后活跃特征单因子扫描 0 个过线；峰后低活跃桶全为正收益（`postWallets <= 20` 19 票 ROI +45.5%），`postPeakLiqPct` 低桶也正收益（已有 `high_hold_peak_dry` 覆盖，放宽有害）。
+- 早期用户出逃不是区分因子：98 票中 97/98 早期（峰前）钱包峰后净收 BNB 为正（中位 +2.19），峰后新钱包净付（中位 −1.50）是普遍结构；赢家同样被派发甚至退出率更高（HEARTBEAT 64.7% vs 好豹 54.7%）；首块买家 40/98 零卖出。
+
+**新臂**：`high_hold_holder_shrink`，类别 `participation`「参与结构·峰后持币人数净减少」。判据（读门层快照全史 ticks 的纯函数，零 FA 新键、零新增取数，与 `prior_buyers_gone` 同款范式）：
+- 价格峰值 = 门层快照内非尘（bnb ≥ 0.001）∧ !outlier ∧ priceBnb > 0 的首个严格最大价格；峰值秒 `peakDt` 按快照整秒 `dt`（含峰值所在秒的全部非尘 tick，与 FA 秒粒度一致）。
+- 持币人数 = 维护每个钱包的净 token 持仓（非尘 tick、tok > 0，BUY 加、否则减），净持仓 > 0 的钱包数；`holdersAtHigh` = `dt <= peakDt` 结束时的持币钱包数，`holdersNow` = 快照末行（买点帧）持币钱包数；`delta = holdersNow - holdersAtHigh`，`growthPct = delta / holdersAtHigh × 100`。
+- 命中 = `delta <= -5 OR growthPct <= -10`（至少 5 个持币钱包离场，或较峰值秒持币人数净减少 ≥10%）。缺证据（无 ticks / capped / 无可靠价 / 缺 dt·tok·wallet）fail-open 不拦。
+- 口径敏感警示：按「峰值 tick（严格最大值第一笔）」而非「峰值所在秒结束」计，STUPIDKID 从 Δ−4 变 −6 进入命中集、整体变差（19 票 ROI −2.4%）；代码固定按秒结束口径，勿随手改。
+
+**静态读数**（NEW4 HHR 98 票、精确 fire tick 锚）：命中 19 票 37% 胜 / ROI −6.8% / −0.259 BNB（w1 8 票 −8.0% / w2 5 票 −13.5% / w3 5 票 +1.8% / w4 1 票 −6.9%）；三只案源全中（好豹 75→70 Δ−5 / −6.67%、YANG 45→40 Δ−5 / −11.11%、旭羊 99→84 Δ−15 / −15.15%）；≥+100% 赢家零误伤（HEARTBEAT 119→117 −2、暴力雪球 72→97 +25、MIND 69→80 +11、ALM 52→51 −1）。其他静态池方向一致：OLD4 17 票 −9.6% / −0.325 B、T344ARM 13 票 −6.6% / −0.172 B。三例真快照经本地 DB 构造输入回归（`holderShrinkStats` / `armHighHoldHolderShrink`）读数与静态一致。
+
+**实现**：`src/market-analysis/factor-pre-buy-check.js` 新增常量 `HIGH_HOLD_HOLDER_SHRINK_DUST_BNB=0.001` / `MIN_DELTA=-5` / `MIN_GROWTH_PCT=-10`、纯函数 `holderShrinkStats` / `armHighHoldHolderShrink`、类别映射、`GATE_ARM_CODES`、`ACTIVATION_ONLY_ARM_CODES` 末位；`evaluateFactorPreBuy` 开门行 `high_hold_holder_shrink`「参与结构·峰后持币人数净减少」，values 写 `峰值秒持币 N → 现 M（Δ… / …%）`；`src/market-analysis/point-type-router.js` 的 `high_hold_retail.policy.factorCheckArmActivate` 末位追加本臂（现九条）；`src/web/static/js/experiment_signals.js` 镜像类别 `participation`；模板 `?v=475`；主包/触发层零改动。单测 `test/_test_high_hold_gate_arms.cjs` J1~J7（66 条）：常量与真值表、峰秒口径与尘/离群/fail-open、三案源与四赢家回归、真 policy 链序、门行、非激活路径、源码锁。
