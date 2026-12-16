@@ -9653,3 +9653,44 @@ AND tradedBlkCount >= 3 AND minMaxBlockSpan >= 3
 - **变体 B**：w1 131 票 / 58 胜（44.3%）/ +1.4534 B / 30.60 / 4.75%（Δnet −0.1561）；w2 130 / 58（44.6%）/ +5.2055 / 28.80 / 18.07%（Δnet −0.2716）；w3 98 / 52（53.1%）/ +6.7844 / 22.00 / 30.84%（Δnet +0.0037）；w4 31 / 16（51.6%）/ +2.4097 / 7.40 / 32.56%（Δnet +0.5416）。**合计 390 票 / 胜 184（47.18%）/ +15.8530 B / 成本 88.80 / ROI 17.85% → Δ票 +57 / Δ胜率 −2.37pt / Δ净 +0.1176 B / ΔROI −2.91pt**。
 - **归因（票级 FIFO 对账 `tmp-ab-compare` / `tmp-t341-diff`）**：两臂均只增票（onlyBase 0）；A onlyArm 净 +0.1267 / −0.4493 / −0.1181 / +0.4401（w4 主靠 肥强 +0.5430、病毒 +0.2030；去掉这两张 onlyArm 四窗转负约 −0.77 B）；B onlyArm 净 −0.1132 / −0.3233 / +0.0243 / +0.5416（同样全窗正值靠 w4 肥强+病毒，其余 50 张新增票净约 −0.62 B）；共同票路径变化 Δpnl 小（A −0.0257 B / B −0.0118 B）。静态的「好票」在真实卖腿下基本兑现不了：¥ +0.0564、羊屎蛋 0.0000、HODL −0.0721、人生曲线 −0.0635、UPJAK +0.2709、淘淘 +0.1709（早确认前提离场/卖腿/硬出口先卖）——静态 +5min 与引擎真实卖腿差异大。
 - **结论**：两条「替换成新判据」都不比现行 `mm_pulse_leg`（`riseConcentrationPct>=98`，全拦 120 条）更合适——A 净额微负、B 净额 +0.12 B 靠 w4 两张票且 ROI/胜率明显下降（−2.91pt / −2.37pt）；**维持现行判据，不改 main / 不部署**。数据/台账：`logs/pulse-study-20261216/`（本地）、182 工作树 `richer-js-t341` 与两本地提交留档；实验行留库不删。
+
+---
+
+## T342 做市币破位即卖卖臂 `mmBreakdownExit`（对拍包 `t342-mm-breakdown-arm` v1；2026-12-16，A/B 待裁定）
+
+*起因*：用户看 w48-1 `4b8c5310` 信号页 TESLA `0x48e4cfd975f26fb19dfe10897c9d92b8933c7777`，提出「做市币，应该构建一个破位（完全失去做市币性质）即卖的卖臂，至少活跃度下跌太严重，应该卖出……这种，不应该拖到很晚才卖出」。
+
+*案源（w48-1 基线 `4b8c5310`）*：TESLA 18:32:03.35 买入（P29 早买待确认 `mm_early_confirm`；0.2 BNB / 4 卡；fire 价 1.0701081376e-8 BNB；买入后不久前提确认成立→普通做市币）。18:32:11 跌至 −15.3%，下跌止损 F（`sell_8_1`）信号被 mid_cap 强下跌趋势门 `strong_downtrend_hold` 拦（`fallLegSecAfterEntry=7.65s < 15s`）；18:32:13 跌至 −22.9%；之后 **21 秒无成交**（18:32:13→18:32:34；10s 成交额从买入 2.44B 崩到 1.19B，随后 15s 窗 3.53B → 下一笔 tick 时 actTotalBnb 0.11B）、18:32:34~36 几笔小单后 **再静默 52 秒**，直到 18:33:28 两笔 0.197B 卖单砸到 −35.7% 才被下跌止损 A（`sell_2_1`）全清（holdDuration 84.65s，票级 −0.0715 B）。全程 `boughtByPointType` 仍是 `mm_early_confirm`。
+
+*规则设计（机制先行）*：新增卖腿 `mmBreakdownExit`「做市币破位-失活浮亏全清」——做市币买入的仓位（`boughtByPointType` ∈ 做市三类型）∧ `profitPercent <= -10` ∧（`actTotalBnb < 1.4` **或**（`tradesPerSecSinceLaunch < 1.5` ∧ `blockGapLe1Pct16 < 80`））；`cards:'all'`、`priority:1`、`bypassDebounce:true`、`cooldownSec:10`、`maxExecutions:null`，卖腿数组末位追加（位置 id `sell_17_1`）。
+- 活跃度分支：`actTotalBnb`（10s 窗）跌到 1.4 以下 = 跌破做市币最小入场活跃度口径（`mm_early_confirm` 买点要求 `actTotalBnb >= 1.4`，普通做市币 `>= 2.5`）；
+- 做市性质失效分支：`tradesPerSecSinceLaunch < 1.5`（做市速率跌破判据）∧ `blockGapLe1Pct16 < 80`（近 16 个相邻 tick 块间隔 ≤1 占比跌破「每块有交易」判据）；
+- **浮亏 ≤ −10% 必须叠加**：纯活跃度/节奏崩跌在赢家回调期同样出现——w48 四窗静态 71~72 回合含 32 个赢家，Δ −2.53 B（如 花花 +726% 在 s37 path +24.7% 时 actTotalBnb<1.4、马上有¥ +273% 在 s113 path +262% 同样命中）。加浮亏后 30 回合 29 亏 1 盈。
+- 口径注意：有效 `boughtByPointType` 不是「首买类型」那么简单——`premiseExit`（早买 3s 未确认离场）成功后 `revertEntryAnchors` 会把 `_boughtByPointType` 复位，下一次买入重新锁存（如 ISO13133/羊装整定/GOHAN 的 high_hold_retail 回补轮 boughtByPointType=high_hold_retail，不吃做市卖腿）；静态按此重算出 158 回合受管（163 条中 5 条非 mm 回补轮剔除）。
+
+*静态模拟（四窗 w48-1/2/3/4；`scripts/mm-gate-audit/85-mm-breakdown-path.cjs`〔182 取数，逐秒 path/gap16/gap64 + 时间衰减 act10/15/30/60、tps、idle、hasTick、anchorBuy + FIFO 实际离场〕→ `86-mm-breakdown-sim.js`〔本地〕；评估时刻=有 tick 到达或 idle>45s stalled 1s 扫描）*：
+- 对拍臂条件（并集）：Δ **+0.4696 B**，逐窗 +0.1440 / +0.1625 / +0.1396 / +0.0235（w1 14 命中 13 亏 1 盈；w2 7；w3 6；w4 3），共 30 回合。
+- 拆解：活跃度分支 A `+0.4383`（29 回合）；性质失效分支 B `+0.4020`（20 回合）；A∧B `+0.3707`（19 回合）；无浮亏条件 `−2.5272`。
+- 灵敏度（带浮亏）：`actTotalBnb<1.4` × P−10 −12/−15 → 正（−10 −15 内稳定；<2.0 仍正，≥2.2 w4 转负）；`tps<1.5 & gap16<80` × P−10 −12 −15 全正；四窗同向的候选均要求浮亏。
+
+*对拍包与实验（零代码改动：纯策略包变体；主包 `trading-standard-v1` 仍 v133 不动）*：
+- 对拍包 **`t342-mm-breakdown-arm`**（`093a4bb1-d3f3-472d-b5e9-39cd1bb47f02`，v1；基底主包 v133 23 买/17 卖 → 23 买/18 卖，`scripts/tmp-t342-ab-pack.cjs` 建包并回读断言）。条件全文：`(boughtByPointType == 'market_maker_rhythm_pit' OR boughtByPointType == 'market_maker_regular_pit' OR boughtByPointType == 'mm_early_confirm') AND profitPercent <= -10 AND (actTotalBnb < 1.4 OR (tradesPerSecSinceLaunch < 1.5 AND blockGapLe1Pct16 < 80))`。
+- 182 隔离工作树 `/home/ubuntu/richer-js-t342` HEAD `c9aa8423`（src 与四窗基线 `2eca8e3b` 逐字节相同）；跑批闸门 `PT186/FP96/SPT6`、引擎横幅 `t342-mm-breakdown-arm v1 | 买22/18 腿 … PT186/CF1/FP96/AF3/BPF3 | SPT6`；四窗 `preFilterSkipped` 与基线逐值相同（40549 / 39988 / 30887 / 10757）。
+- 实验行（留库不删）：对照=四窗基线 `4b8c5310` / `e2ce2334` / `cf78466c` / `04f698a0`；实验臂= w1 `ef07171b-40a8-421f-aa1f-32caf9577d1c`（clean 重跑）/ w2 `e6ef6549-0ecb-4a0c-b550-3ba8c3f5cd96` / w3 `95ff2ac1-d69c-4ae9-96d0-630b19029966` / w4 `21bc2db5-4612-450e-a3bf-136430d1128c`。另 w1 首跑 `6e297d63-87ed-4b1b-b0a9-b33ea87c0e4e` 在墙钟 10:40:55~10:41:05 撞 Supabase 瞬时故障（HTML / schema cache；ERROR=6 / WRITE_FAIL=28 仅 strategy_signals 写失败，trades 280/280 完好，结果与重跑逐位相同）→ 克隆 1b 重跑取完整三条 0。
+
+*引擎 A/B（4 窗；基线 vs 臂）*：
+| 窗 | 基线 | 实验臂 | Δ |
+|---|---|---|---|
+| w1 | 115 票 / 胜 54（47.0%）/ +1.6095 B / 成本 27.00 / ROI 5.96% | 115 票 / 胜 54（47.0%）/ **+1.7666 B** / 成本 26.80 / **6.59%** | Δ净 **+0.1571 B** / ΔROI +0.63pt / 成本 −0.20 B |
+| w2 | 108 / 52（48.1%）/ +5.4771 / 24.00 / 22.82% | 108 / 52（48.1%）/ **+5.6163 B** / 24.00 / **23.40%** | Δ净 **+0.1392 B** / ΔROI +0.58pt |
+| w3 | 86 / 45（52.3%）/ +6.7807 / 18.80 / 36.07% | 86 / 45（52.3%）/ **+6.8924 B** / 18.80 / **36.66%** | Δ净 **+0.1117 B** / ΔROI +0.59pt |
+| w4 | 24 / 14（58.3%）/ +1.8681 / 6.00 / 31.13% | 24 / 14（58.3%）/ **+1.8765 B** / 6.00 / **31.28%** | Δ净 **+0.0084 B** / ΔROI +0.14pt |
+| **合计** | 333 票 / 胜 165（49.55%）/ +15.7354 B / 成本 75.80 / **ROI 20.76%** | 333 票 / 胜 165（49.55%）/ **+16.1518 B** / 成本 75.60 / **ROI 21.37%** | Δ票 0 / Δ胜 0 / **Δ净 +0.4164 B** / **ΔROI +0.60pt** / 成本 −0.20 B |
+
+- 四条完整性：w1b/w2/w3/w4 全 0/0/0；静态预期 +0.4696 B、引擎 +0.4164 B 同向同量级（差异来自 `famous_hold` 过滤门拦下 4 张静态命中票、以及逐秒末笔快照 vs tick 内首笔触发时点的差异）。
+- 新卖腿信号（`metadata.strategyId='sell_17_1'`）四窗共 28 条：23 条 executed（23 票：w1 9 / w2 6 / w3 5 / w4 3）、5 条 blocked（全部为 `因子卖出过滤拦截（famous_hold）`：w1 QRM / PG / 咣当；w2 花花；w3 QLINK 11:34:09 被拦→11:34:33 冷却后重试 executed）。无其它拦截原因。
+- 逐票变化 23 张：变好 18 张合计约 +0.4545 B（最大：BOB +0.0513、咪咪 +0.0371、小吉羊 +0.0364、QLINK +0.0326、memes +0.0325、绿马 +0.0317、GOAT +0.0313、JB +0.0306、KFC +0.0280、呵呵 +0.0263、TESLA +0.0257、Tommie +0.0253、AI +0.0245、破烂青蛙 +0.0155、雪球 +0.0125、フォクすけ +0.0117、圆明园 +0.0007、柯曼尼奇 +0.0008）；变差 5 张合计约 −0.0380 B（约翰狗病毒 −0.0170〔新腿 06:28:29 在 −24.05% 卖、基线 9s 后捆绑离场 −15.5%〕、GreatRSI −0.0138、何小肥 −0.0034、TripleT −0.0025、Zazu −0.0013）。
+- ⚠何小肥 w1：新腿 02:30:34 在 −10.49% 卖出（基线四小时后卖出 +7.9%）→ 首轮 Δ −0.0368；但提前离场后 `lastExitKind` 不再是 `downtrend`，`downtrend_recovery_reentry` 回补条件不成立 → 少买 1 轮（省成本 0.20 B、也少亏一轮，净合计 −0.0034）。属新腿对依赖 `lastExitKind` 的回补腿的副作用，已在 w1 实际发生 1 例并计入结果。
+- 案源 TESLA：新腿 18:32:13 成交于 −22.89%（基线 18:33:28 −35.73%），票级 −0.0715 → −0.0458 B（Δ +0.0257 B）。
+- 结论/状态：**四窗全正、Δ净 +0.4164 B / ΔROI +0.60pt，待用户裁定是否落主包**（若落：主包 v133 → v134 纯策略包追加 `mmBreakdownExit` 腿，无 FA/注册表/代码改动；PT186/FP96/SPT6 不变）。当前仅对拍包与实验行在库，主包未动。
+- 工具/数据：`scripts/mm-gate-audit/85-mm-breakdown-path.cjs` / `86-mm-breakdown-sim.js`、`scripts/tmp-t342-ab-pack.cjs`、`scripts/tmp-t342-ab-compare.cjs`；本地数据 `logs/mm-audit-20261216-4w/path-w{1,2,3,4}.jsonl.gz`；182 `/home/ubuntu/t342-ab-run.out`、`/home/ubuntu/richer-js-t342/logs/run-serial-t342-{arm,arm1b}-summary.txt`。

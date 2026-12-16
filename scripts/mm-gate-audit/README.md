@@ -140,6 +140,8 @@ node preleg-ticks.cjs <audit.jsonl.gz> data/tick-cache/backtest/<scopeKey> <输�
 |---|---|
 | `69-steady-bigorder-exempt.js` `[--list]` | 持续上涨家族「大单」臂（`bundledAvgTradeBnb300 >= 0.168`）的腿前放行条件（T313 续二十一）：大单命中回合按「上涨腿之前」拆三块（A 腿从发行开始 / B 腿前有成交·没大跌 / C 腿前跌过）、放行试算（整族胜率 / 收益率）、对半切、两条线的敏感度、「有一定交易量」的方向、现成键 `max10sDropPct` 与 `bundledEffBuyers300` 能否替代；`--list` 逐条带地址 |
 | `74-steady-pq-bytype.js` | 持续上涨家族按类型拆（T313 续二十五）：持续上涨 / 聪明钱持续上涨 / 疑似弱庄三类里，大单 P 与参与密度低 Q 各自的读数、Q ∧ ¬P（大单臂落地后还能多拦的增量）、密度键在各类型的分布——「一条臂该不该只落在持续上涨」的依据（结论：密度低只落持续上涨） |
+| `85-mm-breakdown-path.cjs` `<实验id> <audit.jsonl.gz> <tick 缓存目录> <输出 jsonl.gz> [首买类型id,…]`（182 跑，只读） | T342 做市币破位卖臂逐秒原料：买点后 600 秒 `path`/`gap64`/`gap16` + 时间衰减活跃度 `act10/15/30/60`（now=fire+s·1000 窗口滑出）/ `tps` / `idle` / `hasTick` / `anchorBuy` / `flow`，fire 帧复算读数 + FIFO 实际离场 |
+| `86-mm-breakdown-sim.js` `[--detail U]` | T342 做市币「破位即卖」规则静态模拟（MM_AUDIT_DIR 指向四窗产物）：有效 `boughtByPointType`（premiseExit 复位重锁）+ 引擎评估时刻（有 tick 或 idle>45s stalled 扫描）下的候选规则 Δ；默认规则=对拍臂条件（活跃度崩跌 <1.4 或 速率<1.5∧gap16<80，且浮亏≤−10%） |
 
 ## 口径与坑
 
