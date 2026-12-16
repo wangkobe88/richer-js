@@ -9696,3 +9696,38 @@ AND tradedBlkCount >= 3 AND minMaxBlockSpan >= 3
 - 工具/数据：`scripts/mm-gate-audit/85-mm-breakdown-path.cjs` / `86-mm-breakdown-sim.js`、`scripts/tmp-t342-ab-pack.cjs`、`scripts/tmp-t342-ab-compare.cjs`；本地数据 `logs/mm-audit-20261216-4w/path-w{1,2,3,4}.jsonl.gz`；182 `/home/ubuntu/t342-ab-run.out`、`/home/ubuntu/richer-js-t342/logs/run-serial-t342-{arm,arm1b}-summary.txt`。
 
 *落地后重跑（2026-12-16 用户「mmBreakdownExit 落主包，然后重新跑一下这个窗」）*：重跑实验 **`d8aae9b0-cb02-4733-8d8b-9b5e06ccae57`**（name `r1-all-v134-w48-1`，克隆 self `ffc3e5c1-e91e-490d-a963-6d73c664b8a7`，window 12-14T07:50Z~12-16T07:50Z=w1；182 工作树 `/home/ubuntu/richer-js-r1-all` HEAD `5b315c50` = route1 三臂合并代码（FP97） + 主包 `trading-standard-v1` **v134**；`PT186/SPT6`，`preFilterSkipped=40549` 与旧臂逐值相同；完整性 0/0/0，用时 255s）。结果：**99 票 / 胜率 50.5% / 净额 +1.9694 B / 成本 23.00 B / ROI 8.56%**，较同臂 v133 旧跑 `ffc3e5c1`（99 票 / 50.5% / +1.8447 B / 8.02%）**Δ净 +0.1247 B / ΔROI +0.54pt**（较四窗基线 w1 `4b8c5310` 115 票 / 47.0% / +1.6095 B / 5.96%：+0.3599 B / +2.60pt）。分类型变化仅做市两侧：`mm_early_confirm` 33 回合 +0.4513 → **+0.4956 B**（ROI 6.84% → 7.51%）；`market_maker_regular_pit` 12 回合 +0.2816 → **+0.3620 B**（ROI 11.73% → 15.08%）；其余类型逐位不变。新腿 `sell_17_1` 本窗 7 条信号：6 executed（GreatRSI / TESLA / AI / JB / Tommie / memes）+ 1 blocked（PG，`famous_hold`）；逐票净额变化 6 张：变好 5 张（memes +0.032476、JB +0.030570、TESLA +0.025678、Tommie +0.025252、AI +0.024545）变差 1 张（GreatRSI −0.013845），合计 +0.1247 B。
+
+---
+
+## T345 机器钱包名单 v2 更新 + 高点站住臂 `high_hold_machine_net_buy` 退役（FP99 / PT188；2026-12-16 用户裁定「好，1」）
+
+*起因*：用户看 `r1-all-w48-1`（`ffc3e5c1`）票 胶带猫 `0x608c38dadab217d3bcb2b522c96b385c69967777` 信号页「机器参与有点多，我们应该是有一个机器参与过多的门控的，没起效果吗？」。先查该票两条已执行买信号：① `high_hold_retail`（23:28:28.8，成交后 −12.88%）——本臂已激活且算出 `machineNetBuy180 = 0.082`（< 0.149）未拦；② `downtrend_recovery_reentry`（23:32:44.4，−21.70%）——该类型 policy `factorCheckArms: skip` / `fpActiveArms: []`，本臂未激活（值 −0.3734）。同时发现信号页 ⚙️ 机器标记用的动态名单（`/api/rosters/arb-bot-wallets` 与 BP 臂 `arb_bot_holdings`，`gmgn_wallet_profiles` tags `{arbitrager,sandwich_bot,wash_trader}` = 1581 址）与 FA `machineNetBuy180` 用的静态 `config/rosters/machine-wallets.json`（609 址）不是同一份——用户遂问名单是否该更新。
+
+*数据口径确认（FA `machineNetBuy180`）*：写点 `_applyWalletAggregation`（直推/defer 唯一汇合点）：tick 过尘门（`bnb_amount >= minTickBnb 0.001`）后 `wallet = sender_address || trader_address`，命中名单且 `bnb > 0` → `_machineFlowRing.push({ts: tick.timestamp 整秒, b: +bnb(买)/−bnb(卖)})`，按 `tick.timestamp − 240s` 裁环；读点 `buildFactorMap(now=fireTs)`：`cutoff = now − 180000` 求和、`toFixed(4)`（fireTs 为亚秒块时钟=触发块 vt+200ms；同秒多块只含 fire 前已处理块）。名单由 `scripts/build-machine-wallets-roster.cjs` 从 `gmgn_wallet_profiles` 再生（引擎启动 `loadMachineWallets` 载入，不热更）。
+
+*名单现状（`gmgn_wallet_profiles` 14,450 行）*：标签计数 `arbitrager` 1528 / `sandwich_bot` 51 / `wash_trader` 28；**表内从未出现 `dex_bot` 标签**。旧 v1（2026-11-24，609 址）在现表全部仍带机器标签（586 纯 arbitrager、11 纯 sandwich_bot、8 双标、4 带 wash 但含 arb/sand），无 wash-only → **历史定义实际 = `arbitrager ∪ sandwich_bot`**。现 `{arbitrager, sandwich_bot}` = **1558 址**（旧 609 全在，新增 949 为 12-06/12-13 回填的活跃钱包）；再加 `wash_trader` = 1581（多 23 个 wash-only：token_num 中位 1208 vs arb/sand 258、买/卖中位 935/806 vs 122/103，多同时带 kol/fomo/axiom，属对倒刷量/高频号，净流无方向含义且造噪声）→ **tag 集取 `{arbitrager, sandwich_bot}`、不含 wash_trader**。
+
+*复现校验（182 只读 worktree `richer-js-machscan`；脚本 `scripts/tmp-machine-roster-rescan.cjs` / `tmp-machine-roster-fullscan.cjs`，按 `idleSecSinceLastTick` 定位最后处理秒 + `currentPriceBnb` 匹配最后处理块 + 尘门/整秒 ts 口径）*：对 `w48-1/2/3/4-1216` 四窗 101 个已执行 HHR 首买票重算旧 609 名单值，与 `metadata.trendFactors.machineNetBuy180` **101/101 完全一致（maxDiff=0）**；ctl 全池 121 票同样 **121/121 一致**。
+
+*四窗 ctl 引擎回测（拿到完整 HHR 候选池含旧臂拦下的 20 票；无机器臂）*：182 worktree `/home/ubuntu/richer-js-machctl` HEAD `0c6d6342`（基于 `ca92b873`/PT186/FP96，仅从 `high_hold_retail` policy 移除 `high_hold_machine_net_buy`，本地临时提交不推送）；策略包钉 `t339-pin-v133`（与基线 v133 逐位相同：买 23 腿、前 17 卖腿一致）；克隆实验行 `machctl-w48-1` `587f150e-c809-445b-a021-bd03a573c673` / `machctl-w48-2` `1c58f9e6-91e7-4cf4-8cb6-90172da4207a` / `machctl-w48-3` `f74863a8-1ed2-4e5d-8b0f-e87db48c5b9e` / `machctl-w48-4` `28417ffd-f57a-43ea-8aa2-327a07ccec86`（留库不删）。
+- 完整性：4/4 进程 RC=0、`[ERROR]` / `落库失败` / `因子门异常` 三条全 0；`SERIAL_DONE machctl rc=0`。
+- 分窗：w1 121 票 / 45.5% / +1.5270 B（基线 115/47.0%/+1.6095 → Δ −0.0825）；w2 113 / 46.9% / +5.4024 B（基线 108/48.1%/+5.4771 → Δ −0.0747）；w3 90 / 50.0% / +6.6363 B（基线 86/52.3%/+6.7807 → Δ −0.1444）；w4 28 / 53.6% / +1.9698 B（基线 24/58.3%/+1.8681 → Δ +0.1017）。
+- **合计 ctl 352 票 / +15.5355 B vs 基线 333 票 / +15.7354 B → 退役机器臂代价 Δ净 −0.1999 B**（多出 19 张票=旧臂拦下的 20 条 HHR 信号/20 个 token，逐票票级净额合计 −0.197 B，与引擎差逐位对上）。
+
+*全池阈值扫描（w48-1216 四窗完整 HHR 121 票，ctl 票级 FIFO 盈亏；新名单 `ARB_SAND` 下 102/121 票数值相对旧名单变化，max +1.3215 / min −0.7266；含 wash 差 30/121 票、噪声 ±0.68~−1.25）*：
+| 名单 / 阈值 | 命中 | 命中胜率 | 命中净额 | 命中 ROI | 留集净额 / ROI |
+|---|---|---|---|---|---|
+| 旧 609 @0.149（现行臂） | 20 | 20% | **−0.197 B** | −4.9% | 101 票 +5.620 B / 27.8% |
+| 新 1558 @0.149 | 31 | 29% | **+2.025 B** | +32.7% | 90 票 +3.398 B / 18.9% |
+| 新 1558 @0.10~0.30 全段 | 39→19 | 28~32% | +1.97 ~ +1.35 B | +22~+37% | 均低于基线 |
+| 新 1558 任意阈值（0.05~1.45 步进 0.01 全扫） | — | — | **最低 +0.118 B**（t=0.42，12 票） | +4.9% | — |
+| 新 1581（含 wash_trader）@0.149 | 31 | 35% | +1.804 B | +29.1% | 90 票 +3.620 B / 20.1% |
+
+→ **新名单下 `machineNetBuy180` 与旧 0.149 线方向反转：全阈值域命中集净额恒为正，拦任何子集都在拦赚钱的票；不是调阈值能救，而是该臂在新数据口径下失效**（旧 609 是 11-19 活跃钱包旧快照、在 12 月窗口大多不活跃；新 1558 抓到当前活跃 arbitrage/sandwich bot，其净买与高点站住赢家正相关）。
+
+*落地（2026-12-16 用户「好，1」）*：
+- `config/rosters/machine-wallets.json` v1 → **v2**（1558 址 `{arbitrager, sandwich_bot}`，`gmgn_wallet_profiles` 现表快照，不含 wash_trader；`note` 记生成日期/tag 集/旧 v1 说明）；新增再生脚本 `scripts/build-machine-wallets-roster.cjs`（默认 dry-run / `--write` 写文件、version+1、回读断言、地址格式校验）。
+- `src/market-analysis/point-type-router.js`：`POINT_TYPE_VERSION` PT187 → **PT188**；`high_hold_retail.policy.factorCheckArmActivate` 移除 `'high_hold_machine_net_buy'`（7 → 6 条：peak_dry / long_gap / 60s_band / mean180_premium / thin_roundtrip / thin_turnover）。
+- `src/market-analysis/factor-pre-buy-check.js`：`FACTOR_PREBUY_VERSION` FP98 → **FP99**；`armHighHoldMachineNetBuy` / 常量 / 门行 / 类别映射 / 显式激活臂登记保留（**代码留档休眠**，无现行激活方）；门行文案去掉「609 址名单」改「静态名单 arbitrager/sandwich_bot……T345 起休眠未激活」。`FourMemeFactorAggregator.js` / `FourMemeWssTradingEngine.js` / `experiment_signals.js` 注释同步（模板版本不变）。
+- 单测：`_test_high_hold_gate_arms.cjs`（C2/C5/G5/F3 改休眠回归+显式重开验证、F4 文案、F5、G7 源码锁、新增 F6 名单 v2 快照断言）；`_test_high_hold_retail.cjs` B1 policy 六条；全部 pin FP98/PT187 的 38 个测试同步 FP99/PT188；`_test_prior_buyers_gone_arm.cjs` 版本注记正则纳入 FP99/PT188。全部受影响测试通过。
+- ⚠并行会话在本案前刚落地 T344（`528aac2d`/`7f05ddcf`，FP98/PT187，追加两条 thin 臂）；本案以上 T344 为基底叠加；ctl A/B 在 T344 之前的 `ca92b873`（PT186/FP96）上跑，机器臂退役结论（新名单全阈值域无负桶）与 thin 臂正交、不受影响。详档 auto-memory。
