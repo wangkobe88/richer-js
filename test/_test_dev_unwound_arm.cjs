@@ -233,7 +233,7 @@ console.log('D. 臂判据真值表 armDevUnwound');
     const arm = FP.armDevUnwound;
     check('D1 常量 7.5 / 留存上界 50 / 尘埃 1；FP 版本 FP69；注册表版本 PT138（本臂落地时 PT137）', () => {
         assert.strictEqual(FP.DEV_UNWOUND_MIN_SELFBUY_PCT, 7.5); assert.strictEqual(FP.DEV_UNWOUND_RETAIN_HIGH_PCT, 50); assert.strictEqual(FP.DEV_UNWOUND_RETAIN_DUST_PCT, 1);
-        assert.strictEqual(FP.FACTOR_PREBUY_VERSION, 'FP98'); assert.strictEqual(PTR.POINT_TYPE_VERSION, 'PT187');
+        assert.strictEqual(FP.FACTOR_PREBUY_VERSION, 'FP99'); assert.strictEqual(PTR.POINT_TYPE_VERSION, 'PT188');
     });
     check('D2 ★U 型真值表：留存 ≥50%（还没走）拦 / 中间（卖一部分仍留一部分）放 / 尘埃（≤1% 全卖光）拦', () => {
         // 留存比 = devHold/devSelfBuy；尘埃线 = devHoldSupplyPct ≤ 1%（总量）
@@ -321,7 +321,7 @@ console.log('E. 激活范围与门层');
     const viaReg = (policy, tf) => FP.evaluateFactorPreBuy(clean(), { ...engineOpts(policy), trendFactors: tf || HIT });
     const steady = PTR.POINT_TYPES.find((t) => t.id === 'steady_trend_climb').policy;
     const weak = PTR.POINT_TYPES.find((t) => t.id === 'suspected_weak_zhuang').policy;
-    check('E7 ★激活范围=恰 steady / 弱庄 / 聪明钱持续上涨 三类型（注册表全类型防线）；PT187 T339 market_newborn_hot 仅持续上涨激活 → steady 16 条末位=market_newborn_hot、弱庄 15 条末位=mm_holder_stall', () => {
+    check('E7 ★激活范围=恰 steady / 弱庄 / 聪明钱持续上涨 三类型（注册表全类型防线）；PT188 T339 market_newborn_hot 仅持续上涨激活 → steady 16 条末位=market_newborn_hot、弱庄 15 条末位=mm_holder_stall', () => {
         const who = PTR.POINT_TYPES.filter((t) => t && t.policy && (t.policy.factorCheckArmActivate || []).includes('dev_unwound')).map((t) => t.id).sort();
         assert.deepStrictEqual(who, ['smart_money_trend_climb', 'steady_trend_climb', 'suspected_weak_zhuang']);
         assert.deepStrictEqual(weak, { ...steady, factorCheckArmActivate: steady.factorCheckArmActivate.filter((c) => c !== 'market_newborn_hot') }, '弱庄 = 持续上涨去掉仅持续上涨激活的臂（market_newborn_hot）');

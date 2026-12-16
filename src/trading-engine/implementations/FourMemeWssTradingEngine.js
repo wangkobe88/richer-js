@@ -731,8 +731,8 @@ class FourMemeWssTradingEngine extends AbstractTradingEngine {
       this.logger.warn(this._experimentId, 'FourMemeWssTradingEngine', `聪明钱名单加载失败(fail-open, smartHold 卖出过滤臂恒放行): ${e.message}`);
     }
     // 机器钱包名单（T228k 2026-11-24 流轴探针立法 machineHold 卖出过滤臂原料）：
-    // config/rosters/machine-wallets.json（GMGN dex_bot/arbitrager/sandwich_bot 标签
-    // 静态快照 609 址）。fail-open 同 smart：文件缺失 → 空 Set → machineNetBuy180
+    // config/rosters/machine-wallets.json（T345 v2：gmgn_wallet_profiles tags={arbitrager,sandwich_bot}
+    // 1558 址静态快照）。fail-open 同 smart：文件缺失 → 空 Set → machineNetBuy180
     // 恒 0 → 臂不命中放行不锁死卖出。静态快照更新须重启实验进程
     try {
       await FourMemeFactorAggregator.loadMachineWallets();

@@ -235,7 +235,7 @@ console.log('C. 激活范围（T293 同款显式激活臂：policy factorCheckAr
         });
     const steady = pts.find((t) => t.id === 'steady_trend_climb').policy;
     const weak = pts.find((t) => t.id === 'suspected_weak_zhuang').policy;
-    check('C5b 弱庄 policy = 持续上涨去掉仅持续上涨激活的臂（PT187 T339 market_newborn_hot 仅持续上涨；弱庄 15 条）；policy 映射 fp=skip（替换式）且 fpActiveArms 含本臂',
+    check('C5b 弱庄 policy = 持续上涨去掉仅持续上涨激活的臂（PT188 T339 market_newborn_hot 仅持续上涨；弱庄 15 条）；policy 映射 fp=skip（替换式）且 fpActiveArms 含本臂',
         () => {
             assert.deepStrictEqual(weak, { ...steady, factorCheckArmActivate: steady.factorCheckArmActivate.filter((c) => c !== 'market_newborn_hot') }, '弱庄 = 持续上涨去掉仅持续上涨激活的臂（market_newborn_hot）');
             const act = GL.resolveGateActivation(steady);
@@ -303,7 +303,7 @@ console.log('C. 激活范围（T293 同款显式激活臂：policy factorCheckAr
 
 console.log('D. 版本 / 常量对锁 / 源码口径 / 镜像 / 接线');
 {
-    check('D1 FP 版本=FP65（T294 最后一分钟买入多为超小额·靠尘埃单凑够现行）', () => assert.strictEqual(FP.FACTOR_PREBUY_VERSION, 'FP98'));
+    check('D1 FP 版本=FP65（T294 最后一分钟买入多为超小额·靠尘埃单凑够现行）', () => assert.strictEqual(FP.FACTOR_PREBUY_VERSION, 'FP99'));
     check('D2 ★对锁：镜像三线 ↔ FA TINY_BUY_CROWD_LINES（窗 60s=60000ms / 小额线 0.049 / 尘线 0.0029）；笔数 5 / 占比 75 与 T293 共用同一常量（改 FA 线忘改镜像=本条失败）',
         () => {
             assert.deepStrictEqual({ winMs: FP.TINY_BUY_CROWD_WIN_SEC * 1000, tiny: FP.TINY_BUY_CROWD_TINY_BNB, dust: FP.TINY_BUY_CROWD_DUST_BNB }, { winMs: LINES.windowMs, tiny: LINES.tinyBnb, dust: LINES.dustBnb });
@@ -350,7 +350,7 @@ console.log('D. 版本 / 常量对锁 / 源码口径 / 镜像 / 接线');
     const srcRouter = fs.readFileSync(path.join(ROOT, 'src', 'market-analysis', 'point-type-router.js'), 'utf8');
     check('D4 注册表版本（T305 起钉 PT138〔T304 PT137〕；本臂落地时 PT115）+ 版本注记含 T294 + 本臂码恰出现 2 次（steady + 弱庄）',
         () => {
-            assert.strictEqual(require(path.join(ROOT, 'src', 'market-analysis', 'point-type-router.js')).POINT_TYPE_VERSION, 'PT187');
+            assert.strictEqual(require(path.join(ROOT, 'src', 'market-analysis', 'point-type-router.js')).POINT_TYPE_VERSION, 'PT188');
             assert.ok(srcRouter.includes('// PT115=T294'));
             assert.strictEqual((srcRouter.match(/'dust_padded_crowd'/g) || []).length, 2);
         });

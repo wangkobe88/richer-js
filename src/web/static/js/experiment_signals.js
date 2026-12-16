@@ -211,7 +211,7 @@ const FACTOR_GATE_CATEGORY_BY_ID = {
   mm_big_block_buy: 'entry', // T329 做市买点帧门·单块大买单拉盘（仅普通做市币激活）
   mm_first_block_pump_fade: 'entry', // T334 做市买点帧门·首块急拉后买盘衰减（仅普通做市币激活）
   mm_famous_heavy: 'participation', // T335 做市买点帧门·famous 买前参与过重（普通做市币 + 早买确认激活）
-  high_hold_machine_net_buy: 'organized', // T317 续十二 高点站住臂·买前机器钱包净买入过高（仅 high_hold_retail 激活）
+  high_hold_machine_net_buy: 'organized', // T317 续十二 高点站住臂·买前机器钱包净买入过高（T345 起休眠未激活）
   mm_early_high_ath: 'entry', // T336 做市买点帧门·早买点历史最高涨幅过高（仅 mm_early_confirm 激活）
   mm_early_low_exact_sell: 'participation', // T337 做市买点帧门·早买前原数卖回占比过低（仅 mm_early_confirm 激活）
   market_newborn_hot: 'liquidity', // T339 持续上涨臂·市场过热新币过多（持续上涨 / 聪明钱持续上涨 / 疑似弱庄激活）

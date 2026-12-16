@@ -836,7 +836,7 @@ const FAMOUS_GRP_ZERO = Object.freeze({ buyN: 0, buyBnb: 0, hold: 0, since: null
 let _famousBehaviorGroups = null;      // null=未加载；Map(小写钱包 → 分组 id)；空 Map=名单无 behavior 段=未启用
 let _famousBehaviorLoadPromise = null;
 let _machineWallets = null;
-let _machineWalletsLoadPromise = null;   // T228k 机器钱包名单（GMGN dex_bot/arbitrager/sandwich_bot 标签静态快照，见 loadMachineWallets）
+let _machineWalletsLoadPromise = null;   // T228k 机器钱包名单（config/rosters/machine-wallets.json 静态快照；T345 v2 = gmgn_wallet_profiles tags={arbitrager,sandwich_bot} 1558 址，见 loadMachineWallets）
 let _smartMoneyLoadPromise = null;
 // ── sybil 大簇钱包并集（2026-10-20 乌龟案用户裁定；簇合计口径）──
 // 来源=config/rosters/sybil-clusters.json（scripts/build-sybil-clusters.cjs 从
@@ -1709,6 +1709,7 @@ class FourMemeFactorAggregator extends EventEmitter {
     /**
      * T228k 机器钱包名单加载（config/rosters/machine-wallets.json，{wallets:[]} 静态快照——
      * 2026-11-24 用户观察+流轴探针立法：机器净吸筹（回调中接货）hold 臂原料。
+     * T345（2026-12-16）v2 = gmgn_wallet_profiles tags={arbitrager,sandwich_bot} 1558 址快照（由 scripts/build-machine-wallets-roster.cjs 再生）。
      * 文件缺失=空 Set（恒放行 fail-open）；schema 不符 throw（调用方 warn）。
      */
     static async loadMachineWallets() {
