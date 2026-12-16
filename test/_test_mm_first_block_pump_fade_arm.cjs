@@ -174,15 +174,15 @@ check('A6 真 FA 端到端：SHAmy 形状（首块 4 笔买 +80.3%、占买额 3
 
 console.log('B. 臂纯函数 / 版本与注册 / 激活面 / 门层分派');
 check('B1 版本 FP91 / PT180；常量 50/25；注册：显式激活臂集末位、门码末位 [本臂]、门码总数 62、类别=点位形态', () => {
-    assert.strictEqual(FP.FACTOR_PREBUY_VERSION, 'FP92');
-    assert.strictEqual(R.POINT_TYPE_VERSION, 'PT181');
+    assert.strictEqual(FP.FACTOR_PREBUY_VERSION, 'FP93');
+    assert.strictEqual(R.POINT_TYPE_VERSION, 'PT182');
     assert.strictEqual(FP.MM_FIRST_BLOCK_RISE_LAUNCH_MIN_PCT, 50);
     assert.strictEqual(FP.MM_FIRST_BLOCK_BUY_AMOUNT_SHARE_MIN_PCT, 25);
     assert.ok(FP.ACTIVATION_ONLY_ARM_CODES.has(ARM));
-    assert.strictEqual([...FP.ACTIVATION_ONLY_ARM_CODES].pop(), 'mm_famous_heavy');
+    assert.strictEqual([...FP.ACTIVATION_ONLY_ARM_CODES].pop(), 'high_hold_machine_net_buy');
     assert.deepStrictEqual(FP.GATE_ARM_CODES[ARM], [ARM]);
-    assert.strictEqual(Object.keys(FP.GATE_ARM_CODES).length, 63);
-    assert.strictEqual(Object.keys(FP.GATE_ARM_CODES).pop(), 'mm_famous_heavy');
+    assert.strictEqual(Object.keys(FP.GATE_ARM_CODES).length, 64);
+    assert.strictEqual(Object.keys(FP.GATE_ARM_CODES).pop(), 'high_hold_machine_net_buy');
     assert.strictEqual(FP.factorGateCategory(ARM), 'entry');
     assert.strictEqual(FP.FACTOR_GATE_CATEGORY_BY_ID[ARM], 'entry');
 });
@@ -255,8 +255,10 @@ check('C1 门行末位=本臂：label / value / line / 类别；键缺席值如�
     const r = FP.evaluateFactorPreBuy(cleanSnapshot(), { armAllow: [ARM], trendFactors: { [K_RISE]: 80.3, [K_SHARE]: 38.21 } });
     const ids = r.gates.map((g) => g.id);
     assert.ok(ids.length >= 70, `rows=${ids.length}`);
-    assert.strictEqual(ids[ids.length - 2], ARM);
-    assert.strictEqual(ids[ids.length - 3], 'high_hold_mean180_premium');
+    assert.strictEqual(ids[ids.length - 1], 'high_hold_machine_net_buy');
+    assert.strictEqual(ids[ids.length - 2], 'mm_famous_heavy');
+    assert.strictEqual(ids[ids.length - 3], ARM);
+    assert.strictEqual(ids[ids.length - 4], 'high_hold_mean180_premium');
     const g = row(r);
     assert.strictEqual(g.label, '点位形态·首块急拉后买盘衰减');
     assert.ok(g.value.includes('80.3%') && g.value.includes('38.21%'), g.value);
@@ -277,17 +279,17 @@ check('C2 信号页类别镜像对锁 + 模板脚本版本 ≥466 + 主包触发
 });
 check('C3 接线源码锁：版本行 / 常量 / 臂函数 / 门行 / onlyHits / buildFactorGates / 导出 / 注册表 policy 末位 / FA 两键', () => {
     const fp = fs.readFileSync(path.join(ROOT, 'src', 'market-analysis', 'factor-pre-buy-check.js'), 'utf8');
-    assert.ok(fp.includes("const FACTOR_PREBUY_VERSION = 'FP92';") && fp.includes('T334 做市买点帧门·首块急拉后买盘衰减臂 mm_first_block_pump_fade'));
+    assert.ok(fp.includes("const FACTOR_PREBUY_VERSION = 'FP93';") && fp.includes('T334 做市买点帧门·首块急拉后买盘衰减臂 mm_first_block_pump_fade'));
     assert.ok(fp.includes('const MM_FIRST_BLOCK_RISE_LAUNCH_MIN_PCT = 50;') && fp.includes('const MM_FIRST_BLOCK_BUY_AMOUNT_SHARE_MIN_PCT = 25;'));
     assert.ok(fp.includes('function armMmFirstBlockPumpFade(tf)'));
     assert.ok(fp.includes("id: 'mm_first_block_pump_fade', label: '点位形态·首块急拉后买盘衰减',"));
     assert.ok(fp.includes("mm_first_block_pump_fade: 'entry'") && fp.includes("mm_first_block_pump_fade: ['mm_first_block_pump_fade']"));
-    assert.ok(fp.includes('...highHoldMean180PremiumCode, ...mmFirstBlockPumpFadeCode, ...mmFamousHeavyCode];'));
-    assert.ok(fp.includes('mmBigBlockBuy, highHoldMean180Premium, mmFirstBlockPumpFade, mmFamousHeavy, holderTrendLoss'));
+    assert.ok(fp.includes('...highHoldMean180PremiumCode, ...mmFirstBlockPumpFadeCode, ...mmFamousHeavyCode, ...highHoldMachineNetBuyCode];'));
+    assert.ok(fp.includes('mmBigBlockBuy, highHoldMean180Premium, mmFirstBlockPumpFade, mmFamousHeavy, highHoldMachineNetBuy, holderTrendLoss'));
     assert.ok(fp.includes('MM_FIRST_BLOCK_RISE_LAUNCH_MIN_PCT, MM_FIRST_BLOCK_BUY_AMOUNT_SHARE_MIN_PCT, armMmFirstBlockPumpFade,'));
     assert.ok(fp.includes("const CONFIRM_GATE_SKIP_ARM_CODES = new Set(['mm_multi_wallet_bundle', 'mm_exact_roundtrip', 'mm_big_block_buy', 'mm_first_block_pump_fade', 'mm_famous_heavy']);"));
     const rsrc = fs.readFileSync(path.join(ROOT, 'src', 'market-analysis', 'point-type-router.js'), 'utf8');
-    assert.ok(/const POINT_TYPE_VERSION = 'PT181';/.test(rsrc) && /PT180=2026-12-16 T334/.test(rsrc));
+    assert.ok(/const POINT_TYPE_VERSION = 'PT182';/.test(rsrc) && /PT180=2026-12-16 T334/.test(rsrc));
     assert.strictEqual((rsrc.match(/'mm_first_block_pump_fade'/g) || []).length, 1, '注册表带引号臂码恰 1 处（仅普通做市币清单）');
     assert.ok(rsrc.includes("'mm_exact_roundtrip', 'mm_big_block_buy', 'mm_first_block_pump_fade', 'mm_famous_heavy'],"));
     const fa = fs.readFileSync(path.join(ROOT, 'src', 'services', 'FourMemeFactorAggregator.js'), 'utf8');

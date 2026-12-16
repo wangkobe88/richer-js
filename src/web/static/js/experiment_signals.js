@@ -211,6 +211,7 @@ const FACTOR_GATE_CATEGORY_BY_ID = {
   mm_big_block_buy: 'entry', // T329 做市买点帧门·单块大买单拉盘（仅普通做市币激活）
   mm_first_block_pump_fade: 'entry', // T334 做市买点帧门·首块急拉后买盘衰减（仅普通做市币激活）
   mm_famous_heavy: 'participation', // T335 做市买点帧门·famous 买前参与过重（普通做市币 + 早买确认激活）
+  high_hold_machine_net_buy: 'organized', // T317 续十二 高点站住臂·买前机器钱包净买入过高（仅 high_hold_retail 激活）
   stall_restart: 'pathway',
   // TPA 持仓因子门行（独立门段 FP 之后：钱包画像版「像样的买家和主力」；2026-11-29）
   tpa_position: 'participation',

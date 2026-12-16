@@ -1,11 +1,12 @@
 #!/usr/bin/env node
-// 单测：高点站住臂四条显式激活因子门臂 high_hold_peak_dry / high_hold_long_gap / high_hold_60s_band / high_hold_mean180_premium（T317 续七/续八/续九 / FP91 / PT180）
+// 单测：高点站住臂五条显式激活因子门臂 high_hold_peak_dry / high_hold_long_gap / high_hold_60s_band / high_hold_mean180_premium / high_hold_machine_net_buy（T317 续七/续八/续九/续十二 / FP93 / PT182）
 //   + FA 新键 relTrades60s（_dualWindowFloorStats 同趟多计 60s 窗可靠成交笔数）+ priceVsMean180Pct（同趟 mean180 → 买点价较近 180s 均笔价升水 %）
 //   ① high_hold_peak_dry = postPeakLiqPct <= 8 ∧ athVsLaunchPct >= 100 ∧ relTrades60s <= 25「冲高后流动性缩水」
 //   ② high_hold_long_gap = maxTickGapSec >= 300「买前长断档」
 //   ③ high_hold_60s_band = chg60Pct < 0 OR chg60Pct > 15「60 秒涨幅不在缓慢抬升带」
 //   ④ high_hold_mean180_premium = priceVsMean180Pct > 12「近 180s 均笔价升水过高」
-//   四臂显式激活臂（ACTIVATION_ONLY_ARM_CODES）末位、仅 high_hold_retail policy factorCheckArmActivate 激活
+//   ⑤ high_hold_machine_net_buy = machineNetBuy180 >= 0.149「买前机器钱包净买入过高」
+//   五臂显式激活臂（ACTIVATION_ONLY_ARM_CODES）末位、仅 high_hold_retail policy factorCheckArmActivate 激活
 'use strict';
 const assert = require('assert');
 const path = require('path');
@@ -27,6 +28,7 @@ const ARM_A = 'high_hold_peak_dry';
 const ARM_B = 'high_hold_long_gap';
 const ARM_C = 'high_hold_60s_band';
 const ARM_D = 'high_hold_mean180_premium';
+const ARM_E = 'high_hold_machine_net_buy';
 const ID = 'high_hold_retail';
 
 const mkFA = () => new FA({ fourmemeWs: { maxTrackedTokens: 1000 }, maintainClassifierTracks: false }, null);
@@ -172,40 +174,45 @@ check('B4 armHighHoldLongGap 真值表：恰线 300 命中、299.99 不命中；
 
 console.log('C. 注册表 / policy / 显式激活臂登记');
 const ENTRY = PTR.POINT_TYPES.find((t) => t.id === ID);
-check('C1 版本 FP91 / PT180', () => {
-  assert.strictEqual(FP.FACTOR_PREBUY_VERSION, 'FP92');
-  assert.strictEqual(PTR.POINT_TYPE_VERSION, 'PT181');
+check('C1 版本 FP93 / PT182', () => {
+  assert.strictEqual(FP.FACTOR_PREBUY_VERSION, 'FP93');
+  assert.strictEqual(PTR.POINT_TYPE_VERSION, 'PT182');
 });
-check('C2 high_hold_retail policy：skip + factorCheckArmActivate=[high_hold_peak_dry, high_hold_long_gap, high_hold_60s_band, high_hold_mean180_premium]', () => {
+check('C2 high_hold_retail policy：skip + factorCheckArmActivate=[high_hold_peak_dry, high_hold_long_gap, high_hold_60s_band, high_hold_mean180_premium, high_hold_machine_net_buy]', () => {
   assert.deepStrictEqual(ENTRY.policy, {
     factorCheckArms: 'skip',
-    factorCheckArmActivate: [ARM_A, ARM_B, ARM_C, ARM_D],
+    factorCheckArmActivate: [ARM_A, ARM_B, ARM_C, ARM_D, ARM_E],
     actFront: 'pass', cheatCheck: 'skip', buyPoint: 'stuffingOnly',
   });
 });
-check('C3 四臂在 ACTIVATION_ONLY_ARM_CODES 末位 / GATE_ARM_CODES / 类别映射（entry / liquidity / entry / entry）', () => {
+check('C3 五臂在 ACTIVATION_ONLY_ARM_CODES 末位 / GATE_ARM_CODES / 类别映射（entry / liquidity / entry / entry / organized）', () => {
   assert.ok(FP.ACTIVATION_ONLY_ARM_CODES.has(ARM_A));
   assert.ok(FP.ACTIVATION_ONLY_ARM_CODES.has(ARM_B));
   assert.ok(FP.ACTIVATION_ONLY_ARM_CODES.has(ARM_C));
   assert.ok(FP.ACTIVATION_ONLY_ARM_CODES.has(ARM_D));
-  assert.deepStrictEqual([...FP.ACTIVATION_ONLY_ARM_CODES].slice(-7), ['mm_multi_wallet_bundle', ARM_C, 'mm_exact_roundtrip', 'mm_big_block_buy', ARM_D, 'mm_first_block_pump_fade', 'mm_famous_heavy']);
+  assert.ok(FP.ACTIVATION_ONLY_ARM_CODES.has(ARM_E));
+  assert.deepStrictEqual([...FP.ACTIVATION_ONLY_ARM_CODES].slice(-8), ['mm_multi_wallet_bundle', ARM_C, 'mm_exact_roundtrip', 'mm_big_block_buy', ARM_D, 'mm_first_block_pump_fade', 'mm_famous_heavy', ARM_E]);
+  assert.strictEqual([...FP.ACTIVATION_ONLY_ARM_CODES].pop(), ARM_E);
+  assert.strictEqual(Object.keys(FP.GATE_ARM_CODES).pop(), ARM_E);
   assert.deepStrictEqual(FP.GATE_ARM_CODES[ARM_A], [ARM_A]);
   assert.deepStrictEqual(FP.GATE_ARM_CODES[ARM_B], [ARM_B]);
   assert.deepStrictEqual(FP.GATE_ARM_CODES[ARM_C], [ARM_C]);
   assert.deepStrictEqual(FP.GATE_ARM_CODES[ARM_D], [ARM_D]);
+  assert.deepStrictEqual(FP.GATE_ARM_CODES[ARM_E], [ARM_E]);
   assert.strictEqual(FP.factorGateCategory(ARM_A), 'entry');
   assert.strictEqual(FP.factorGateCategory(ARM_B), 'liquidity');
   assert.strictEqual(FP.factorGateCategory(ARM_C), 'entry');
   assert.strictEqual(FP.factorGateCategory(ARM_D), 'entry');
+  assert.strictEqual(FP.factorGateCategory(ARM_E), 'organized');
 });
-check('C4 激活面恰 high_hold_retail 一类（其余类型 policy 逐个不含四臂）', () => {
-  const on = PTR.POINT_TYPES.filter((t) => ((t.policy && t.policy.factorCheckArmActivate) || []).some((c) => c === ARM_A || c === ARM_B || c === ARM_C || c === ARM_D)).map((t) => t.id);
+check('C4 激活面恰 high_hold_retail 一类（其余类型 policy 逐个不含五臂）', () => {
+  const on = PTR.POINT_TYPES.filter((t) => ((t.policy && t.policy.factorCheckArmActivate) || []).some((c) => c === ARM_A || c === ARM_B || c === ARM_C || c === ARM_D || c === ARM_E)).map((t) => t.id);
   assert.deepStrictEqual(on, [ID]);
 });
-check('C5 真 policy → resolveGateActivation armed：fp=skip / fpActiveArms 四条', () => {
+check('C5 真 policy → resolveGateActivation armed：fp=skip / fpActiveArms 五条', () => {
   const a = GL.resolveGateActivation(ENTRY.policy);
   assert.strictEqual(a.fp, 'skip');
-  assert.deepStrictEqual(a.fpActiveArms, [ARM_A, ARM_B, ARM_C, ARM_D]);
+  assert.deepStrictEqual(a.fpActiveArms, [ARM_A, ARM_B, ARM_C, ARM_D, ARM_E]);
 });
 check('C6 ★经真门层分派：A 帧拒 reason=high_hold_peak_dry；B 帧拒 reason=high_hold_long_gap；两臂同命中链序 A 先', () => {
   const rA = viaReg(ENTRY.policy, { postPeakLiqPct: 5, athVsLaunchPct: 150, relTrades60s: 10 });
@@ -226,13 +233,14 @@ check('C7 放行帧：三键未同时满足 → pass（行仍 activated 展示�
   assert.deepStrictEqual(triple(r, ARM_A), [false, true, false]);
 });
 check('C8 非激活路径（无 armAllow / 其它类型 policy）：三臂命中只展示不拦（不进常规臂链）', () => {
-  const tf = { postPeakLiqPct: 5, athVsLaunchPct: 150, relTrades60s: 10, maxTickGapSec: 400, chg60Pct: 30, priceVsMean180Pct: 30 };
+  const tf = { postPeakLiqPct: 5, athVsLaunchPct: 150, relTrades60s: 10, maxTickGapSec: 400, chg60Pct: 30, priceVsMean180Pct: 30, machineNetBuy180: 0.5 };
   const r0 = FP.evaluateFactorPreBuy(cleanSnapshot(), { trendFactors: tf });
   assert.deepStrictEqual([r0.pass, r0.reason], [true, null]);
   assert.deepStrictEqual(triple(r0, ARM_A), [true, false, false]);
   assert.deepStrictEqual(triple(r0, ARM_B), [true, false, false]);
   assert.deepStrictEqual(triple(r0, ARM_C), [true, false, false]);
   assert.deepStrictEqual(triple(r0, ARM_D), [true, false, false]);
+  assert.deepStrictEqual(triple(r0, ARM_E), [true, false, false]);
   // 其它类型真 policy 下同样不拦
   for (const tid of ['market_maker_regular_pit', 'steady_trend_climb', 'normal']) {
     const r = viaReg(pol(tid), tf);
@@ -240,6 +248,7 @@ check('C8 非激活路径（无 armAllow / 其它类型 policy）：三臂命中
     assert.deepStrictEqual(triple(r, ARM_B), [true, false, false], tid);
     assert.deepStrictEqual(triple(r, ARM_C), [true, false, false], tid);
     assert.deepStrictEqual(triple(r, ARM_D), [true, false, false], tid);
+    assert.deepStrictEqual(triple(r, ARM_E), [true, false, false], tid);
   }
 });
 check('C9 门行 label / line 文案含定线与类别', () => {
@@ -258,12 +267,14 @@ check('C10 前端镜像 experiment_signals.js 含四键且类别与服务端一�
   assert.ok(new RegExp(`${ARM_B}:\\s*'liquidity'`).test(js));
   assert.ok(new RegExp(`${ARM_C}:\\s*'entry'`).test(js));
   assert.ok(new RegExp(`${ARM_D}:\\s*'entry'`).test(js));
+  assert.ok(new RegExp(`${ARM_E}:\\s*'organized'`).test(js));
 });
 check('C11 高点站住臂触发层 condition 零改动（四臂是门层过滤不是触发层条件）', () => {
   assert.ok(!ENTRY.condition.includes('postPeakLiqPct') && !ENTRY.condition.includes('maxTickGapSec') && !ENTRY.condition.includes('relTrades60s'));
   assert.ok(!ENTRY.condition.includes('athVsLaunchPct'));
   assert.ok(!ENTRY.condition.includes('chg60Pct'));
   assert.ok(!ENTRY.condition.includes('priceVsMean180Pct'));
+  assert.ok(!ENTRY.condition.includes('machineNetBuy180'));
 });
 
 console.log('D. T317 续八 high_hold_60s_band（chg60Pct ∈ [0,15] 缓慢抬升带）');
@@ -427,6 +438,61 @@ check('E9 前端镜像含 high_hold_mean180_premium 且类别 entry；触发层 
   const js = fs.readFileSync(path.join(ROOT, 'src/web/static/js/experiment_signals.js'), 'utf8');
   assert.ok(new RegExp(`${ARM_D}:\\s*'entry'`).test(js));
   assert.ok(!ENTRY.condition.includes('priceVsMean180Pct'));
+});
+
+
+console.log('F. T317 续十二 high_hold_machine_net_buy（machineNetBuy180 >= 0.149：买前机器钱包净买入过高）');
+check('F1 常量 0.149；armHighHoldMachineNetBuy 真值表：恰线 0.149 命中、0.1489 放行、0.1485 放行（赢家）、0.15/0.1611/0.7622 命中；返回读数', () => {
+  assert.strictEqual(FP.HIGH_HOLD_MACHINE_NET_BUY_MIN_BNB, 0.149);
+  assert.deepStrictEqual(FP.armHighHoldMachineNetBuy({ machineNetBuy180: 0.149 }), { hit: true, machineNetBuy180: 0.149 });
+  assert.deepStrictEqual(FP.armHighHoldMachineNetBuy({ machineNetBuy180: 0.15 }), { hit: true, machineNetBuy180: 0.15 });
+  assert.deepStrictEqual(FP.armHighHoldMachineNetBuy({ machineNetBuy180: 0.1611 }), { hit: true, machineNetBuy180: 0.1611 }); // 手搓（0.25 旧线漏掉）
+  assert.deepStrictEqual(FP.armHighHoldMachineNetBuy({ machineNetBuy180: 0.7622 }), { hit: true, machineNetBuy180: 0.7622 });
+  assert.deepStrictEqual(FP.armHighHoldMachineNetBuy({ machineNetBuy180: 0.1489 }), { hit: false, machineNetBuy180: 0.1489 });
+  assert.deepStrictEqual(FP.armHighHoldMachineNetBuy({ machineNetBuy180: 0.1485 }), { hit: false, machineNetBuy180: 0.1485 });
+  assert.deepStrictEqual(FP.armHighHoldMachineNetBuy({ machineNetBuy180: 0 }), { hit: false, machineNetBuy180: 0 });
+  assert.deepStrictEqual(FP.armHighHoldMachineNetBuy({ machineNetBuy180: -0.3 }), { hit: false, machineNetBuy180: -0.3 });
+});
+check('F2 键缺席 / null / 非有限数 / 字符串 → fail-open 不命中（读数 null）', () => {
+  for (const tf of [{}, null, undefined, { machineNetBuy180: null }, { machineNetBuy180: NaN }, { machineNetBuy180: Infinity }, { machineNetBuy180: '0.5' }]) {
+    const r = FP.armHighHoldMachineNetBuy(tf);
+    assert.strictEqual(r.hit, false, JSON.stringify(tf));
+    assert.strictEqual(r.machineNetBuy180, null, JSON.stringify(tf));
+  }
+});
+check('F3 真 policy 经门层：>=0.149 拒 reason=high_hold_machine_net_buy；<0.149 放行；全命中链序 A→B→band→premium→machineNetBuy', () => {
+  const rHit = viaReg(ENTRY.policy, { machineNetBuy180: 0.149 });
+  assert.deepStrictEqual([rHit.pass, rHit.reason], [false, ARM_E]);
+  assert.deepStrictEqual(triple(rHit, ARM_E), [true, true, true]);
+  const rHit2 = viaReg(ENTRY.policy, { machineNetBuy180: 0.6 });
+  assert.deepStrictEqual([rHit2.pass, rHit2.reason], [false, ARM_E]);
+  for (const v of [0.1489, 0.1485, 0, -0.5]) {
+    const r = viaReg(ENTRY.policy, { machineNetBuy180: v });
+    assert.deepStrictEqual([r.pass, r.reason], [true, null], `machineNetBuy180=${v}`);
+    assert.deepStrictEqual(triple(r, ARM_E), [false, true, false], `machineNetBuy180=${v}`);
+  }
+  const rAll = viaReg(ENTRY.policy, { postPeakLiqPct: 5, athVsLaunchPct: 150, relTrades60s: 10, maxTickGapSec: 400, chg60Pct: 30, priceVsMean180Pct: 20, machineNetBuy180: 0.5 });
+  assert.deepStrictEqual([rAll.pass, rAll.reason, rAll.arms], [false, ARM_A, [ARM_A, ARM_B, ARM_C, ARM_D, ARM_E]]);
+  const rDP = viaReg(ENTRY.policy, { priceVsMean180Pct: 20, machineNetBuy180: 0.5 });
+  assert.deepStrictEqual([rDP.pass, rDP.reason], [false, ARM_D]);
+});
+check('F4 门行 label / line / value / 类别 organized', () => {
+  const r = viaReg(ENTRY.policy, { machineNetBuy180: 0.7622 });
+  const ge = row(r, ARM_E);
+  assert.strictEqual(ge.category, 'organized');
+  assert.strictEqual(ge.label, '组织性协同·买前机器钱包净买入过高');
+  assert.ok(/machineNetBuy180 >= 0.149B/.test(ge.line), ge.line);
+  assert.ok(/0\.7622/.test(ge.value), ge.value);
+  const rMiss = viaReg(ENTRY.policy, { machineNetBuy180: 0.12 });
+  const geM = row(rMiss, ARM_E);
+  assert.ok(/0\.12/.test(geM.value), geM.value);
+});
+check('F5 前端镜像含 high_hold_machine_net_buy 且类别 organized；模板 ?v=468；触发层 condition 仍零改动', () => {
+  const js = fs.readFileSync(path.join(ROOT, 'src/web/static/js/experiment_signals.js'), 'utf8');
+  assert.ok(new RegExp(`${ARM_E}:\\s*'organized'`).test(js));
+  const html = fs.readFileSync(path.join(ROOT, 'src/web/templates/experiment_signals.html'), 'utf8');
+  assert.ok(html.includes('/static/js/experiment_signals.js?v=468'));
+  assert.ok(!ENTRY.condition.includes('machineNetBuy180'));
 });
 
 console.log(`\n_test_high_hold_gate_arms: ${pass} passed, ${fail} failed`);
