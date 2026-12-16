@@ -9520,3 +9520,26 @@ AND tradedBlkCount >= 3 AND minMaxBlockSpan >= 3
 - 单测：新增 `test/_test_market_newborn_hot_arm.cjs`（11 条：真值表 98 恰线 / 既有键探针 / FP96·PT185 注册与类别 / 激活面恰三类型 / 真 policy 门层分派 98 拒 97·null·缺键放行 / 三类型一致 / 链序末位 / 门行文案 / 源码锁 / 信号页镜像与模板版本）；同步受影响单测（版本号 FP96/PT185、门码 67、门行 82、各臂末位/相对位次与 `ACTIVATION_ONLY_ARM_CODES` 末位、`STEADY_ALLOW` 16 条）。
 
 *状态*：代码 + 单测已落 main（提交 SHA 见 git）；**引擎 A/B 未跑**（静态筛选 + 零 DB 单测；按门效果纪律，若用于正式定版须补三窗引擎 A/B）。
+
+
+---
+
+## T340 市场总体活跃度观察因子（FA `market*` 10m 窗 9 键；2026-12-16 新增，未改策略/未跑 A/B）
+
+*起因*：用户「不知道用户总体活跃度有没有因子，跟市场热度一个道理，如果某个阶段用户热度高，是不是会更容易盈利。如果没有的话，我建议是增加钱包参与度，额度等因子。」核查现状：FA 市场截面 regime 仅 5 键（`marketNewbornCount1h` / `marketRocketRate30m` / `marketYoungMeanRet30m` / `marketDeathRate30m` / `marketFlowBsRatio10m`），均为出生/存活/涨幅/买卖比口径；`marketFlowBsRatio10m` 只有买卖比（无总量），`flowBuyBnb`/`flowSellBnb` 只在快照对象与落表列、未投影为因子；**没有任何「全市场钱包参与度 / 成交额度 / 笔数」因子**。
+
+*实现（FA `src/services/FourMemeFactorAggregator.js`，观察版，不改策略包/引擎门层）*：
+- `_marketRegime.ringFlow` 分钟桶扩展为 `{k, b, s, n, w}`：`n`=全市场笔数（价格段每 tick 恰计一次）；`w`=参与钱包 `Map<wallet, mask>`（mask 1 买 / 2 卖，钱包地址 lower-case 归一）。
+- 新增 `_marketBucket(M, mk)`：同分钟复用、新分钟清空旧槽；`slot.k && mk < slot.k`（迟到超过整环的旧分钟，例如与当前槽同 mod 的 11 分钟前旧行）返回 null 直接忽略，不污染当前槽。
+- 两阶段喂食恰计一次：`processTick` 价格段 `_marketOnTick(..., marketWalletAddr)` 只在 `!deferWallet` 传真实钱包（回测/直推）；实时 defer 价格段传 null（sender 未定回退 trader=路由，不得计入钱包），由 `applyWalletTick` 的 `_marketOnWalletTick(ts, isBuy, sender_address||trader_address)` 用真 sender 补计钱包；流量/笔数恒在价格段，wallet 段不重计。
+- 快照 `_getMarketSnapshot`：10m 环（`mk - s.k < 11`）汇总额度/笔数，并把 11 个分钟桶的钱包 Map 并集去重得活跃钱包/买方/卖方数；派生均值（均笔额、人均额）分母为 0 → null fail-closed。
+- 新 FA 键 9 个（均在 `_MARKET_SNAPSHOT_FACTOR_KEYS` + `_buildFactorMap`，未 feed 全 null；仍为 `market*` 观察版，**审计红线禁止进入任何 condition 字符串**，只可经显式激活门臂消费）：
+  `marketBuyBnb10m` / `marketSellBnb10m` / `marketTotalBnb10m` / `marketTradeCount10m` /
+  `marketActiveWallets10m` / `marketActiveBuyers10m` / `marketActiveSellers10m` /
+  `marketAvgTradeBnb10m` / `marketBnbPerWallet10m`。
+- 口径注记：10m 窗采用同 `marketFlowBsRatio10m` 的 11 分钟桶环（当前分钟 + 前 10 分钟）；同分钟截面 memo 冻结（与既有 market* 一致，实时 wallet 段晚到在同一分钟快照内不可见，下一分钟重算可见）；实时=本进程启动后 feed 内全部非尘 tick（四/meme+flap 订阅），回测=回放 token 宇宙内非尘 tick（尘门缺省开）；重启/回放开头前 10 分钟为部分窗累积。
+- 单测：`test/_test_market_regime.cjs` S0 扩至 14 键未 feed 全 null、新增 S10（额度/笔数/钱包/买卖双属/大小写归一/派生均值/滑窗滑出/同分钟 memo/两阶段恰一次/直推≡两阶段/迟到同槽旧行隔离）；`test/_test_fourmeme_fa_factors.cjs` 新键白名单补 9 键。相关测试 `_test_market_regime`、`_test_fourmeme_fa_factors`、`_test_backtest_trigger_factor_subset`、`_test_fa_factor_map_hot_path`、`_test_factor_gate_categories`、`_test_backtest_tick_cache` 全过。
+
+*附带静态观察（只读审计 `t336-arm-w48-1/2/3` 旧 5 键，不等于新因子结论）*：全类型 358 回合下 5 键各分位无稳定单调（`marketNewbornCount1h` 最高分位 ROI 8.1% 最低，但中段最高 24.1%）；纯 `steady_trend_climb` 49 回合里 `marketNewbornCount1h` 高分位显著更差（低中位 24 回合 54.2% / +0.970 B / ROI 20.2%，高中位 25 回合 16.0% / −0.487 B / −9.7%），与 T339 一致；`marketFlowBsRatio10m` 高于中位 44% 胜 / +0.535 B vs 低中位 25% / −0.052 B（样本小、仅方向）；新 9 键需在部署后新审计/回测数据上再评估。
+
+*状态*：仅新增观察因子 + 单测；无策略包/点位类型/因子门臂改动（FP96/PT185 不变）；未跑引擎 A/B。

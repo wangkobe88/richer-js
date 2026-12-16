@@ -908,6 +908,11 @@ function scenarioFactorKeys(FA, baselineKeys) {
         'famousSwingBuyN', 'famousSwingBuyBnb', 'famousSwingHoldSharePct', 'famousSwingSinceBuySec',
         'famousHolderBuyN', 'famousHolderBuyBnb', 'famousHolderHoldSharePct', 'famousHolderSinceBuySec',
         'famousPartialBuyN', 'famousPartialBuyBnb', 'famousPartialHoldSharePct', 'famousPartialSinceBuySec',
+        // T340 市场总体活跃度 10m 窗九键（全市场买/卖/总成交额 BNB、笔数、参与钱包/买方/卖方数、
+        // 均笔额、人均额；观察版——audit 红线禁止 condition 引用 market*；详见 _test_market_regime.cjs S10）
+        'marketBuyBnb10m', 'marketSellBnb10m', 'marketTotalBnb10m', 'marketTradeCount10m',
+        'marketActiveWallets10m', 'marketActiveBuyers10m', 'marketActiveSellers10m',
+        'marketAvgTradeBnb10m', 'marketBnbPerWallet10m',
     ];
     const added = [...keys].filter(k => !baselineKeys.has(k));
     // T71（2026-10-26）防复活反证：earlyTrades* 出生锚 90s 冻结窗十键整族已删

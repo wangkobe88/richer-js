@@ -79,12 +79,16 @@ function s0_keysAndFeedOff() {
     ok(FA.getMarketRegistrySize() === 0, 'S0 未 feed：registry 空');
     birthToken(fa, 'MK0', T0, [[0, true, 1, 0.01]]);
     const f = fa.buildFactorMap('MK0', T0);
-    ok(f.marketNewbornCount1h === null && f.marketRocketRate30m === null && f.marketYoungMeanRet30m === null
-        && f.marketDeathRate30m === null && f.marketFlowBsRatio10m === null,
-        'S0 未 feed：5 键全 null（web 裸 FA 零污染）', {
-            a: f.marketNewbornCount1h, b: f.marketRocketRate30m, c: f.marketYoungMeanRet30m,
-            d: f.marketDeathRate30m, e: f.marketFlowBsRatio10m,
-        });
+    const MARKET_KEYS = [
+        'marketNewbornCount1h', 'marketRocketRate30m', 'marketYoungMeanRet30m',
+        'marketDeathRate30m', 'marketFlowBsRatio10m',
+        'marketBuyBnb10m', 'marketSellBnb10m', 'marketTotalBnb10m', 'marketTradeCount10m',
+        'marketActiveWallets10m', 'marketActiveBuyers10m', 'marketActiveSellers10m',
+        'marketAvgTradeBnb10m', 'marketBnbPerWallet10m',
+    ];
+    ok(MARKET_KEYS.every((k) => f[k] === null),
+        `S0 未 feed：${MARKET_KEYS.length} 键全 null（web 裸 FA 零污染）`,
+        MARKET_KEYS.filter((k) => f[k] !== null));
     ok(fa.computeMarketSnapshot(T0) === null, 'S0 未 feed：computeMarketSnapshot 返回 null');
 
     resetFeed();
@@ -271,6 +275,91 @@ function s9_interleavedAccumulation() {
     approx(s1.flowSellBnb, 0.8, 1e-12, 'S9 Σ卖=0.8（fa2 侧）');
 }
 
+function s10_marketActivityFactors() {
+    // ① 直推路径：额度/笔数/钱包参与度（同分钟 memo、跨分钟可见、滑窗滑出、大小写归一、买卖双属）
+    resetFeed();
+    const fa = new FA({});
+    fa.registerToken('S10', { createdAtMs: T0, totalSupply: 1e9 });
+    fa.processTick(mkTick('S10', T0 + 1000, true, 1, 0.5, '0xAlice'), { emitFactors: false });
+    fa.processTick(mkTick('S10', T0 + 2000, false, 1, 0.3, '0xBob'), { emitFactors: false });
+    fa.processTick(mkTick('S10', T0 + 3000, false, 1, 0.2, '0xALICE'), { emitFactors: false });
+    const f = fa.buildFactorMap('S10', T0 + 4000);
+    approx(f.marketBuyBnb10m, 0.5, 1e-12, 'S10 买额=0.5');
+    approx(f.marketSellBnb10m, 0.5, 1e-12, 'S10 卖额=0.3+0.2=0.5');
+    approx(f.marketTotalBnb10m, 1.0, 1e-12, 'S10 总额=1.0');
+    ok(f.marketTradeCount10m === 3, 'S10 笔数=3', f.marketTradeCount10m);
+    ok(f.marketActiveWallets10m === 2, 'S10 活跃钱包=2（Alice/ALICE 大小写归一 + Bob）', f.marketActiveWallets10m);
+    ok(f.marketActiveBuyers10m === 1, 'S10 买方钱包=1（Alice）', f.marketActiveBuyers10m);
+    ok(f.marketActiveSellers10m === 2, 'S10 卖方钱包=2（Bob + Alice）', f.marketActiveSellers10m);
+    approx(f.marketAvgTradeBnb10m, 1 / 3, 1e-12, 'S10 均笔额=1/3');
+    approx(f.marketBnbPerWallet10m, 0.5, 1e-12, 'S10 人均额=1/2=0.5');
+    // 同分钟 memo：本分钟新 tick 不改变已冻结快照；下分钟重算可见
+    fa.processTick(mkTick('S10', T0 + 50000, true, 1, 0.7, '0xCarol'), { emitFactors: false });
+    ok(fa.buildFactorMap('S10', T0 + 55000).marketTradeCount10m === 3, 'S10 同分钟 memo 冻结（仍 3 笔）');
+    const snapNext = fa.computeMarketSnapshot(T0 + MIN + 1000);
+    ok(snapNext.tradeCount === 4, 'S10 下分钟重算：笔数=4', snapNext.tradeCount);
+    approx(snapNext.totalBnb, 1.7, 1e-12, 'S10 下分钟总额=1.7');
+    ok(snapNext.activeWallets === 3, 'S10 下分钟活跃钱包=3', snapNext.activeWallets);
+    // 滑窗滑出：m0 / m0+1 槽在 m0+12 分钟读时均已超环窗
+    const snapExp = fa.computeMarketSnapshot(T0 + 12 * MIN + 1000);
+    ok(snapExp.totalBnb === 0 && snapExp.tradeCount === 0 && snapExp.activeWallets === 0
+        && snapExp.activeBuyers === 0 && snapExp.activeSellers === 0,
+        'S10 超环窗后额度/笔数/活跃钱包全 0', { t: snapExp.totalBnb, n: snapExp.tradeCount, w: snapExp.activeWallets });
+    ok(snapExp.avgTradeBnb === null && snapExp.bnbPerWallet === null,
+        'S10 无分母派生键 null fail-closed', { a: snapExp.avgTradeBnb, b: snapExp.bnbPerWallet });
+
+    // ② 两阶段喂食：价格段只计额度/笔数（defer 时 sender 未定、trader=路由不得计钱包）；
+    //    wallet 段用真 sender 补计钱包恰一次（买卖双属、乱序/大小写归一、不重计笔数）
+    resetFeed();
+    const fa2 = new FA({});
+    fa2.registerToken('S10D', { createdAtMs: T0, totalSupply: 1e9 });
+    const tD1 = mkTick('S10D', T0 + 1000, true, 1, 0.4, '0xROUTER');
+    fa2.processTick(tD1, { emitFactors: false, deferWallet: true });
+    const fPrice = fa2.buildFactorMap('S10D', T0 + 1000);
+    ok(fPrice.marketTradeCount10m === 1, 'S10D 价格段笔数=1', fPrice.marketTradeCount10m);
+    approx(fPrice.marketBuyBnb10m, 0.4, 1e-12, 'S10D 价格段买额=0.4');
+    ok(fPrice.marketActiveWallets10m === 0, 'S10D 价格段 defer：路由 trader 不计参与钱包', fPrice.marketActiveWallets10m);
+    ok(fa2.computeMarketSnapshot(T0 + MIN + 1000).activeWallets === 0, 'S10D wallet 段未到前活跃钱包=0（旧分钟下仍 0）');
+    fa2.applyWalletTick({ ...tD1, sender_address: '0xRealA' }, { emitFactors: false });
+    const snapD1 = fa2.computeMarketSnapshot(T0 + 2 * MIN + 1000);
+    ok(snapD1.activeWallets === 1 && snapD1.activeBuyers === 1 && snapD1.activeSellers === 0,
+        'S10D wallet 段真 sender 计参与钱包（buyer=1）', { w: snapD1.activeWallets, b: snapD1.activeBuyers, s: snapD1.activeSellers });
+    ok(snapD1.tradeCount === 1, 'S10D wallet 段不重计笔数', snapD1.tradeCount);
+    const tD2 = mkTick('S10D', T0 + 2000, false, 1, 0.1, '0xROUTER');
+    fa2.processTick(tD2, { emitFactors: false, deferWallet: true });
+    fa2.applyWalletTick({ ...tD2, sender_address: '0xreala' }, { emitFactors: false });
+    const snapD2 = fa2.computeMarketSnapshot(T0 + 3 * MIN + 1000);
+    ok(snapD2.activeWallets === 1 && snapD2.activeBuyers === 1 && snapD2.activeSellers === 1,
+        'S10D 同钱包买+卖：活跃仍 1、买/卖各 1（大小写归一）',
+        { w: snapD2.activeWallets, b: snapD2.activeBuyers, s: snapD2.activeSellers });
+    ok(snapD2.tradeCount === 2, 'S10D 两笔笔数=2', snapD2.tradeCount);
+    approx(snapD2.totalBnb, 0.5, 1e-12, 'S10D 总额=0.5');
+
+    // ③ 直推 vs 两阶段等价：同两笔 tick，钱包/额度/笔数逐键相同
+    resetFeed();
+    const fa3 = new FA({});
+    fa3.registerToken('S10E', { createdAtMs: T0, totalSupply: 1e9 });
+    fa3.processTick({ ...tD1, token_address: 'S10E', sender_address: '0xRealA' }, { emitFactors: false });
+    fa3.processTick({ ...tD2, token_address: 'S10E', sender_address: '0xreala' }, { emitFactors: false });
+    const snapE = fa3.computeMarketSnapshot(T0 + 3 * MIN + 1000);
+    ok(snapE.activeWallets === snapD2.activeWallets && snapE.activeBuyers === snapD2.activeBuyers
+        && snapE.activeSellers === snapD2.activeSellers && snapE.tradeCount === snapD2.tradeCount
+        && Math.abs(snapE.totalBnb - snapD2.totalBnb) < 1e-12,
+        'S10E 直推≡两阶段：钱包/笔数/额度一致', { direct: snapE, deferred: snapD2 });
+
+    // ④ 迟到旧行不污染当前槽（超过整环的旧分钟 tick 直接忽略）
+    resetFeed();
+    const fa4 = new FA({});
+    fa4.registerToken('S10F', { createdAtMs: T0, totalSupply: 1e9 });
+    fa4.processTick(mkTick('S10F', T0 + 1000, true, 1, 1.0, '0xNow'), { emitFactors: false });
+    // 同槽旧分钟（差 11 分钟 = 同 mod 槽；若旧实现无守卫会清零当前槽金额/笔数/钱包）
+    fa4.processTick(mkTick('S10F', T0 - 11 * MIN + 1000, true, 1, 9.0, '0xOld'), { emitFactors: false });
+    const snapF = fa4.computeMarketSnapshot(T0 + 1000);
+    approx(snapF.totalBnb, 1.0, 1e-12, 'S10F 迟到同槽旧行不清零当前槽（金额仍 1.0）');
+    ok(snapF.tradeCount === 1 && snapF.activeWallets === 1, 'S10F 迟到同槽旧行不计笔数/钱包',
+        { n: snapF.tradeCount, w: snapF.activeWallets });
+}
+
 function main() {
     console.log('═'.repeat(72));
     console.log('pumpfun 回迁批 2.6 市场截面 regime 测试');
@@ -286,6 +375,7 @@ function main() {
     s7_fifoPrune(); console.log('  ✓ S7 FIFO 写时裁剪');
     s8_reliablePriceGuard(); console.log('  ✓ S8 可靠价守卫（尘/离群）');
     s9_interleavedAccumulation(); console.log('  ✓ S9 交错序累积交换律');
+    s10_marketActivityFactors(); console.log('  ✓ S10 市场总体活跃度（额度/笔数/钱包参与度 + 两阶段恰一次 + 迟到隔离）');
 
     FA.setMarketFeedEnabled(false); // 复位模块态，不影响后续 require 此模块的进程内测试
 

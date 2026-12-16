@@ -927,6 +927,11 @@ const MARKET_DEATH_IDLE_MS = 540 * 1000;           // marketDeathRate30m：now�
 const MARKET_FLOW_RING_LEN = 11;                   // marketFlowBsRatio10m：分钟环长（10m 窗 + 当前分钟）
 const MARKET_FLOW_MIN_SELL_BNB = 1;                // 流向比 Σsell < 1 BNB → null fail-closed（母版 5 SOL，同名义档）
 const MARKET_NEWBORN_MAX_AGE_MS = 40 * 60 * 1000;  // 出生注册门：首 tick 距 birth > 此值不入册（老票）
+// T340 市场总体活跃度因子（观察版）：10m 分钟环同时累积全市场成交额/笔数/参与钱包
+// （buy/sell 分列；钱包集合按分钟桶存 Map<wallet, mask:1买|2卖>，快照跨桶并集去重）。
+// 钱包写入口径两阶段：直推/回测=价格段（deferWallet false）；实时 defer=wallet 段
+// （applyWalletTick，真实 sender 定值后）恰计一次——价格段 defer 时 sender 为空回退
+// trader=路由地址，不得计入钱包参与度。流量/笔数恒在价格段（每 tick 恰一次）。
 
 
 // ── 回测/实时买触发评估因子子集构建键组（2026-12-15 回测提速第二批）──
@@ -935,6 +940,9 @@ const MARKET_NEWBORN_MAX_AGE_MS = 40 * 60 * 1000;  // 出生注册门：首 tick
 const _MARKET_SNAPSHOT_FACTOR_KEYS = [
     'marketNewbornCount1h', 'marketRocketRate30m', 'marketYoungMeanRet30m',
     'marketDeathRate30m', 'marketFlowBsRatio10m',
+    'marketBuyBnb10m', 'marketSellBnb10m', 'marketTotalBnb10m', 'marketTradeCount10m',
+    'marketActiveWallets10m', 'marketActiveBuyers10m', 'marketActiveSellers10m',
+    'marketAvgTradeBnb10m', 'marketBnbPerWallet10m',
 ];
 const _SCAN_RECENT_FACTOR_KEYS = ['crashSpeedPctPerSec', 'risePct5m', 'riseVel5m'];
 const _TINY_BUY_CROWD_FACTOR_KEYS = ['buyCount60s', 'tinyBuySharePct60s'];
@@ -1304,7 +1312,7 @@ class FourMemeFactorAggregator extends EventEmitter {
                 startedAt: null,        // 首 feed tick ts（fedAgeMs 诊断口径；backtest=回放首 tick）
                 registry: new Map(),    // token → {birth, firstPrice, lastPrice, lastRelPct, peakRelPct, lastTs}
                 fifo: [],               // 注册序 token 队列（按 birth 龄写时裁剪的游标）
-                ringFlow: Array.from({ length: MARKET_FLOW_RING_LEN }, () => ({ k: 0, b: 0, s: 0 })),  // 分钟桶 Σ买/Σ卖 BNB
+                ringFlow: Array.from({ length: MARKET_FLOW_RING_LEN }, () => ({ k: 0, b: 0, s: 0, n: 0, w: new Map() })),  // 分钟桶 Σ买/Σ卖 BNB + 笔数 + 钱包活跃 Map<wallet, mask>
                 snapMinute: null,       // 快照 memo：分钟桶键（同分钟跨 token 恒同值=截面一致性由构造保证）
                 snap: null,
             };
@@ -2520,9 +2528,12 @@ class FourMemeFactorAggregator extends EventEmitter {
             this._pruneClsTicks(state, ts);
         }
 
-        // ── 市场截面：全量 tick 口径累积（流量环 + registry 价格/存活推进 + FIFO 写时裁剪；
-        //    市场状态与挂载策略无关。尘 tick 计流量不计价——priceReliable 守卫，S8）──
-        this._marketOnTick(tokenAddress, ts, isBuy, bnbAmount, priceBnb, priceReliable);
+        // ── 市场截面：全量 tick 口径累积（流量环 + 笔数 + 参与钱包 + registry 价格/存活推进 +
+        //    FIFO 写时裁剪；市场状态与挂载策略无关。尘 tick 计流量不计价——priceReliable 守卫，S8。
+        //    实时两阶段喂食价格段 defer：sender 未定（walletAddr 回退 trader=路由），钱包集合
+        //    不计，由 applyWalletTick 的 _marketOnWalletTick 用真 sender 补计恰一次）──
+        this._marketOnTick(tokenAddress, ts, isBuy, bnbAmount, priceBnb, priceReliable,
+            deferWallet ? null : walletAddr);
 
         // ── T117 t7 静默段状态机（2026-11-05）：跌到底沉寂后突然放量。本段与价格段
         //    同点（两阶段喂食 wallet 段不进此——每笔链上 tick 恰一次），刻意在
@@ -3496,6 +3507,9 @@ class FourMemeFactorAggregator extends EventEmitter {
         // 价格段 faResult.priceAccepted 经 collector 透传，flag 缺省不跑（保守，观察因子）
         const smartBotEligible = tick.price_accepted === true
             && bnbAmount >= this._fp.minPriceUpdateBnb;
+
+        // T340 市场总体活跃度：两阶段喂食的真 sender 钱包参与度补计（恰计一次；流量/笔数在价格段）
+        this._marketOnWalletTick(tick.timestamp, isBuy, tick.sender_address || tick.trader_address || null);
 
         this._applyWalletAggregation(state, tick,
             { isBuy, bnbAmount, tokenAmount, blockNumber, smartBotEligible, deferred: true });
@@ -4505,17 +4519,46 @@ class FourMemeFactorAggregator extends EventEmitter {
     }
 
     /**
-     * 市场截面：每 tick 累积（processTick 滑窗后调用，全量口径）：
-     * 流向环（全 token Σ买/Σ卖 BNB）+ registry 价格/存活推进 + FIFO 按 birth 龄写时裁剪。
-     * 死票保留在册（death 口径含死亡票）；尘 tick 计流量不计价（priceReliable 守卫，S8）。
+     * 市场截面：分钟桶取槽（monotonic guard——迟到超过整环的旧行返回 null 不污染当前槽；
+     * 新分钟首次触达时清空旧槽的 b/s/n/w）。
      */
-    _marketOnTick(tokenAddress, ts, isBuy, bnbAmount, priceBnb, priceReliable) {
+    _marketBucket(M, mk) {
+        const slot = M.ringFlow[mk % MARKET_FLOW_RING_LEN];
+        if (slot.k === mk) return slot;
+        if (slot.k && mk < slot.k) return null;
+        slot.k = mk;
+        slot.b = 0;
+        slot.s = 0;
+        slot.n = 0;
+        slot.w = new Map();
+        return slot;
+    }
+
+    _marketNoteWallet(slot, walletAddr, isBuy) {
+        if (!walletAddr) return;
+        const w = String(walletAddr).toLowerCase();
+        const prev = slot.w.get(w) || 0;
+        const next = prev | (isBuy ? 1 : 2);
+        if (next !== prev) slot.w.set(w, next);
+    }
+
+    /**
+     * 市场截面：每 tick 累积（processTick 滑窗后调用，全量口径）：
+     * 流向环（全 token Σ买/Σ卖 BNB + 笔数）+ registry 价格/存活推进 + FIFO 按 birth 龄写时裁剪。
+     * 死票保留在册（death 口径含死亡票）；尘 tick 计流量不计价（priceReliable 守卫，S8）。
+     * marketWalletAddr：直推/回测路径传真实钱包（sender||trader）计参与钱包；
+     * 实时 defer 价格段传 null（sender 未定，由 applyWalletTick 的 _marketOnWalletTick 计）。
+     */
+    _marketOnTick(tokenAddress, ts, isBuy, bnbAmount, priceBnb, priceReliable, marketWalletAddr = null) {
         if (!_marketFeedEnabled || !_marketRegime) return;
         const M = _marketRegime;
         const mk = Math.floor(ts / 60000);
-        const fs = M.ringFlow[mk % MARKET_FLOW_RING_LEN];
-        if (fs.k !== mk) { fs.k = mk; fs.b = 0; fs.s = 0; }
-        if (isBuy) fs.b += bnbAmount; else fs.s += bnbAmount;
+        const fs = this._marketBucket(M, mk);
+        if (fs) {
+            if (isBuy) fs.b += bnbAmount; else fs.s += bnbAmount;
+            fs.n++;
+            this._marketNoteWallet(fs, marketWalletAddr, isBuy);
+        }
         const rec = M.registry.get(tokenAddress);
         if (rec) {
             rec.lastTs = ts;
@@ -4538,9 +4581,20 @@ class FourMemeFactorAggregator extends EventEmitter {
     }
 
     /**
+     * 市场截面：实时两阶段喂食 wallet 段（applyWalletTick 调用，真实 sender 定值后）。
+     * 只计参与钱包集合；流量/笔数已在价格段计过，不重计。迟到超过整环的旧行忽略。
+     */
+    _marketOnWalletTick(ts, isBuy, walletAddr) {
+        if (!_marketFeedEnabled || !_marketRegime || !walletAddr) return;
+        const mk = Math.floor(ts / 60000);
+        const fs = this._marketBucket(_marketRegime, mk);
+        if (fs) this._marketNoteWallet(fs, walletAddr, isBuy);
+    }
+
+    /**
      * 市场截面快照（分钟桶 memo：同分钟同值，跨 token 一致性由构造保证）。
      * now=决策时钟（回测传回放 tick ts / live 墙钟——冻结时钟纪律；分钟键回退即重算，回测无前视）。
-     * @returns {null|{minuteKey,fedAgeMs,newborn1h,cohortN,rocketRate,youngMeanRetPct,deathRate,flowBuyBnb,flowSellBnb,flowBsRatio}}
+     * @returns {null|{minuteKey,fedAgeMs,newborn1h,cohortN,rocketRate,youngMeanRetPct,deathRate,flowBuyBnb,flowSellBnb,flowBsRatio,totalBnb,tradeCount,activeWallets,activeBuyers,activeSellers,avgTradeBnb,bnbPerWallet}}
      */
     _getMarketSnapshot(now) {
         if (!_marketFeedEnabled || !_marketRegime) return null;
@@ -4562,10 +4616,26 @@ class FourMemeFactorAggregator extends EventEmitter {
             }
         }
         // 10m 流向环求和：槽距当前分钟 < 环长即在窗内；≥环长的陈槽被 k 差检查排除（写时同槽复用已清零）
-        let fb = 0, fsv = 0;
+        let fb = 0, fsv = 0, tradeCount = 0;
+        const _walletSet = new Set();
+        const _buyerSet = new Set();
+        const _sellerSet = new Set();
         for (const s of M.ringFlow) {
-            if (s.k > 0 && mk - s.k < MARKET_FLOW_RING_LEN) { fb += s.b; fsv += s.s; }
+            if (s.k > 0 && mk - s.k < MARKET_FLOW_RING_LEN) {
+                fb += s.b;
+                fsv += s.s;
+                tradeCount += s.n || 0;
+                if (s.w && s.w.size) {
+                    for (const [w, mask] of s.w) {
+                        _walletSet.add(w);
+                        if (mask & 1) _buyerSet.add(w);
+                        if (mask & 2) _sellerSet.add(w);
+                    }
+                }
+            }
         }
+        const totalBnb = fb + fsv;
+        const activeWallets = _walletSet.size;
         const snap = {
             minuteKey: mk,
             fedAgeMs: M.startedAt === null ? 0 : now - M.startedAt,
@@ -4577,6 +4647,13 @@ class FourMemeFactorAggregator extends EventEmitter {
             flowBuyBnb: fb,
             flowSellBnb: fsv,
             flowBsRatio: fsv >= MARKET_FLOW_MIN_SELL_BNB ? fb / fsv : null,
+            totalBnb,
+            tradeCount,
+            activeWallets,
+            activeBuyers: _buyerSet.size,
+            activeSellers: _sellerSet.size,
+            avgTradeBnb: tradeCount > 0 ? totalBnb / tradeCount : null,
+            bnbPerWallet: activeWallets > 0 ? totalBnb / activeWallets : null,
         };
         M.snapMinute = mk;
         M.snap = snap;
@@ -8377,6 +8454,17 @@ class FourMemeFactorAggregator extends EventEmitter {
             marketYoungMeanRet30m: _mkt ? _mkt.youngMeanRetPct : null,
             marketDeathRate30m: _mkt ? _mkt.deathRate : null,
             marketFlowBsRatio10m: _mkt ? _mkt.flowBsRatio : null,
+            // T340 市场总体活跃度 10m 窗（观察版；未 feed → null；流量/笔数=价格段每 tick 恰一次，
+            // 参与钱包=直推价格段 / 实时 defer wallet 段真 sender 恰一次；派生均值无分母=null）
+            marketBuyBnb10m: _mkt ? _mkt.flowBuyBnb : null,
+            marketSellBnb10m: _mkt ? _mkt.flowSellBnb : null,
+            marketTotalBnb10m: _mkt ? _mkt.totalBnb : null,
+            marketTradeCount10m: _mkt ? _mkt.tradeCount : null,
+            marketActiveWallets10m: _mkt ? _mkt.activeWallets : null,
+            marketActiveBuyers10m: _mkt ? _mkt.activeBuyers : null,
+            marketActiveSellers10m: _mkt ? _mkt.activeSellers : null,
+            marketAvgTradeBnb10m: _mkt ? _mkt.avgTradeBnb : null,
+            marketBnbPerWallet10m: _mkt ? _mkt.bnbPerWallet : null,
 
             // H 组：持仓后（顶层=最新仓，无仓 null）
             peakProfitPct: positionFactors.peakProfitPct,
