@@ -9485,6 +9485,32 @@ AND tradedBlkCount >= 3 AND minMaxBlockSpan >= 3
 
 ---
 
+## T337 做市买点帧门·早买前原数卖回占比过低臂 `mm_early_low_exact_sell`（FP95 / PT184；2026-12-16 落地试跑）
+
+*起因*：T336 对 `mm_early_confirm` 扫因子得候选 B `exactRoundTripSellSharePct < 20`（23/111 回合）；用户看了 20 张命中信号页后「我看了一下形态，确实作弊的概率非常高……先落 exactRoundTripSellSharePct < 20 试试吧。整个这些代币，总体上看起来作弊比例很高，但确实略有一些误伤」。
+
+*口径与判据*：`exactRoundTripSellSharePct < 20`（FA 既有键：卖单中「原数卖回」笔数占比 %——卖出 token 量按 10 位有效数字量化后与此前某笔买入相等（同钱包往返 / 跨地址同额配对）；分母=全史卖单笔数；`null`=尚无卖单/缺证据 → fail-open 不命中；0 有证据零值命中）。类别 `participation`「参与结构·早买前原数卖回占比过低」；显式激活臂末位，仅 `mm_early_confirm` policy `factorCheckArmActivate` 第 13 条激活（`market_maker_regular_pit` policy 不含本臂——确认帧补门按普通做市币 policy，本臂在确认帧不激活；未进 `CONFIRM_GATE_SKIP_ARM_CODES`）；触发帧当场拒、主包 / 策略包触发层零改动。
+*静态依据（T336 扫描现行池 111 已执行早买回合）*：命中 23 回合（w1 10 / w2 7 / w3 6；22 回合值为 0、1 回合 16.67）胜率 30% / ROI −6.4% / −0.2927 B → 留 88 回合 50% / ROI +15.6% / +2.7440 B；旧池 T333（131 回合）命中 29 回合 31% / −5.0% / −0.290 B 三窗全负。
+*小额卖单豁免检验（T336 复审，111 回合原始 ticks 逐笔对齐、因子重算 111/111 一致）*：命中票绝大多数只有 1~2 笔卖单（卖出总额 0.035~0.69 BNB、卖/买比全部 <0.4）。若按单笔卖 BNB 豁免（从分子分母剔除）——<0.05 豁免小智 −0.0174 B（留集 ROI 15.59→15.32%）；<0.1 豁免 5 张合计 −0.0564 B（→14.49%）；<0.15 豁免 10 张 −0.1410 B（→13.30%）；<0.2 豁免 13 张 −0.3097 B（→12.26%）；相对口径（卖/买额 <10% 豁免 14 张）→11.95%。**小额卖单整体仍净亏、豁免反伤信号 → 不做豁免**。
+*附带探索（未落）*：早买 fire 前 ticks 里「大额买入钱包在同块多卖方卖群中卖出」——只要求大买方出现在多卖方同块（K≥2 ∧ 单笔买 ≥0.1/0.2B）不偏负（23 回合 ROI +15.9% / 20 回合 +15.6%）；叠加「该卖方卖出 token 量≈其此前买入量（原数卖回）」才转负（12 回合胜率 33% / −0.058 B / ROI −2.4%，留集 +12.7%），样本太小未落；fire 后 60 秒该形状极普遍（同块多卖方 108/111、原数配对 103/111）不可当买前指纹。
+
+*实现（main `75b47d30`；后 T339 起全局 FP96 / PT185）*：
+- `src/market-analysis/factor-pre-buy-check.js`：`FACTOR_PREBUY_VERSION` FP94 → **FP95**；新常量 `MM_EARLY_LOW_EXACT_SELL_MAX_PCT = 20`、`armMmEarlyLowExactSell(tf)`（读 `exactRoundTripSellSharePct`，严格 `<20`）；`FACTOR_GATE_CATEGORY_BY_ID` 加 `mm_early_low_exact_sell: 'participation'`、`GATE_ARM_CODES` 末位、`ACTIVATION_ONLY_ARM_CODES` 末位、`buildFactorGates` 门行末位（id `mm_early_low_exact_sell` / label「参与结构·早买前原数卖回占比过低」/ line 含 `exactRoundTripSellSharePct<20%`）、`evaluateFactorPreBuy` 臂函数 / `onlyHits` 末位 / parts / 导出。
+- `src/market-analysis/point-type-router.js`：`POINT_TYPE_VERSION` PT183 → **PT184**；`mm_early_confirm.policy.factorCheckArmActivate` 追加末位第 13 条 `'mm_early_low_exact_sell'`（普通做市币 policy 保持 15 条不变）。
+- 信号页镜像 `experiment_signals.js` 类别 `mm_early_low_exact_sell: 'participation'`；模板 `?v=469 → 470`；`scripts/mm-early-study/ab-definition-confirm.cjs` 早买专属臂清单追加本臂。
+- 单测：新增 `_test_mm_early_low_exact_sell_arm.cjs` 13 条（真值表 20 恰线 / 真 FA 端到端 / 版本 FP95·PT184 / 激活面仅 mm_early_confirm / 确认帧不激活 / 链序 / 门行 / 镜像模板 / 源码锁 / 扫描案源帧回归）；受影响 40 个单测同步；全量受影响测试通过。
+
+*引擎 A/B（2026-12-16 三窗 w48-1/2/3；代码 `75b47d30`（arm 工作树 HEAD）vs ctl 本地对拍提交 `52faca1a`（仅从 `mm_early_confirm` policy 移除 `mm_early_low_exact_sell`，不推送，保留 T336 `mm_early_high_ath`）；配置克隆自 `t336-arm-w48-1/2/3`（包 `t323-pin-v132 v1`）；两臂引擎横幅均 `PT184/CF1/FP95/AF3/BPF3` + SPT6 + `t323-pin-v132 v1`；6/6 完整性三条全 0，两臂每窗 `preFilterSkipped` 同值 41817/35824/22954）*：
+- 实验行：arm `t337-arm-w48-1/2/3` = `13d3eaf6-b81a-442d-9ef6-857ff0447653` / `84850e69-177f-4e23-ab6d-00c5f4f86412` / `98faf325-ee1e-4761-8a89-8c94c3e7fdb9`；ctl `t337-ctl-w48-1/2/3` = `4fe131dc-4c9b-4063-bdaf-ff3259ebc3b4` / `c53c2d2d-a75b-4824-945f-748eb41ad4f0` / `5f981b0d-2d37-4505-8f79-e115340ebebc`。
+- w1：ctl 125 票 / 胜 60（48.00%）/ +2.7273 B / 成本 28.80 / ROI 9.47% → arm 119 票 / 胜 57（47.90%）/ +2.8159 B / 27.40 / 10.28% → Δ票 −6 / Δ胜 −3 / Δ胜率 −0.10pt / Δ净 +0.0886 B / ΔROI +0.81pt。
+- w2：ctl 108 票 / 胜 52（48.15%）/ +6.6252 B / 成本 24.00 / ROI 27.60% → arm **103 票 / 胜 50（48.54%）/ +6.7265 B / 22.80 / 29.50%**（⚠ 运行日志 STATS 行 102 票 / 49.0% / +6.7862 B / 30.03% 为末笔 GOAT 交易 flush 前所写；DB 全量重算 = 103 票 / +6.7265 B，以 DB 为准）→ Δ票 −5 / Δ胜 −2 / Δ胜率 +0.39pt / Δ净 +0.1013 B / ΔROI +1.90pt。
+- w3：ctl 80 票 / 胜 40（50.00%）/ +4.2598 B / 成本 18.80 / ROI 22.66% → arm 78 票 / 胜 40（51.28%）/ +4.2036 B / 18.20 / 23.10% → Δ票 −2 / Δ胜 0 / Δ胜率 +1.28pt / Δ净 −0.0562 B / ΔROI +0.44pt。
+- **三窗合计：ctl 313 票 / 胜 152（48.56%）/ +13.6123 B / 成本 71.60 B / ROI 19.01% → arm 300 票 / 胜 147（49.00%）/ +13.7459 B / 成本 68.40 B / ROI 20.10% → Δ票 −13 / Δ胜 −5 / Δ胜率 +0.44pt / Δ净 +0.1336 B / ΔROI +1.09pt / 成本 −3.20 B**。逐窗 ΔROI 全正（+0.81 / +1.90 / +0.44pt）；逐窗 Δ净 w1/w2 正、w3 −0.0562 B。
+- 实际拦截（新臂 reason `mm_early_low_exact_sell`，仅未被更前臂 `mm_early_high_ath` 拦的信号）：三窗 8+6+3=17 条 P29 早买信号（w1 汤圆/金羊/CCB/MCS/FEELING/熊熊钞/羊高/Go2；w2 FA/Hat King/上车/Hangsi/Desk/GOAT；w3 中国成语/BPQW/小智）。票级归因：w1 ctl-only 6 票合计 −0.0697 B（Go2/汤圆/熊熊钞/羊高/MCS/FEELING）+ CCB −0.0264→0.0000（+0.0264）+ 金羊 +0.0036→−0.0039（−0.0075）= +0.0886 B；w2 ctl-only 5 票（Hat King/FA/上车/Hangsi/Desk）合计 −0.0935 B + GOAT −0.0675→−0.0598（+0.0078）= +0.1013 B；w3 ctl-only 2 票（小智 −0.0174 / 中国成语 −0.0072）合计 −0.0246 B + **BPQW +0.1091→+0.0283（−0.0808，主要误伤）= −0.0562 B**。
+- 六行留库不删：arm `13d3eaf6` / `84850e69` / `98faf325`，ctl `4fe131dc` / `c53c2d2d` / `5f981b0d`；182 worktree `richer-js-t337-arm`（`75b47d30`）/ `richer-js-t337-ctl`（`52faca1a`）留档。
+
+*状态（2026-12-16 用户「先落 exactRoundTripSellSharePct < 20 试试吧」）*：代码已落 main（`75b47d30`）、三窗引擎 A/B 净额 +0.1336 B / ROI +1.09pt / 胜率 +0.44pt，w3 净额小幅转负（主要 BPQW 误伤 −0.0808 B）；「先试试」保留观察，是否长期保留/进实盘待后续裁定；实盘 b2f2c713 进程仍旧代码，重启才生效。
+
 ## T338 捆绑拉盘离场腿·高热豁免子句 `actTotalBnb15s < 1.9`（主包 v132 → v133；2026-12-16 落定）
 
 *起因*：用户看回测 `d4e2e3b5`（t317x12-arm-w48-3）票 `0xe2e48ad0e3032ebd37938cd143b47f2e52297777`（BPQW）信号页——2026-12-10 09:03:00 P27 高点站住买入，09:04:08 被「捆绑拉盘-作弊离场全清」在 +14.2%（市值 14.36、浮盈 14.2%、持有 67.9s）全清（两簇：09:03:34 块 138503211 6 钱包 0.4947B / 09:04:03 块 138503275 6 钱包 0.4947B，间隔 29s 压线，卖出 tick 触发）→「高热票容易卖飞，建议提高一下卖出条件」。
