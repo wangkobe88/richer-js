@@ -9503,3 +9503,20 @@ AND tradedBlkCount >= 3 AND minMaxBlockSpan >= 3
 - **off**：313 票 / 48.24% / +13.5973 B / ROI 18.94% → **Δ净 −0.0150 B / ΔROI −0.07pt / Δ胜率 −0.32pt**（逐窗 −0.0200 / −0.0527 / +0.0577 B；羊高 +0.3708 被小丑鼻子 −0.1398、NONSTOP −0.0935、金羊 −0.0691、DCID −0.0406、圆明园 −0.0312 抵消）→ 该腿整体净贡献 ≈0。
 
 *落定（2026-12-16 用户裁定「那就落 hot15 吧」）*：主包 `trading-standard-v1` v132 → **v133**，`bundlePumpExit` condition → `entryBundleBuyClusters >= 2 AND entryBundlePairGapSec <= 30 AND anchorTickIsBuy == 0 AND actTotalBnb15s < 1.9 AND (marketCap < 27 OR marketCap IS NULL)`（不动 cards/priority/cooldown/bypass/位置 id sell_15_2）；代码侧零改动（FA 既有键 actTotalBnb15s）。单测 `test/_test_t280g_bundle_pump_exit.cjs` 44 条（新增 G 段 T338 高热豁免恰线 1.89/1.9、缺键 fail-closed、真 FA 热票/冷票端到端与 15 秒窗衰减；B2/D3b 案源簇金额调小以留在冷票域）；同步 `docs/当前最优买卖策略.md`、`CLAUDE.md`。
+
+
+---
+
+## T339 持续上涨臂·市场过热新币过多臂 `market_newborn_hot`（FP96 / PT185；2026-12-16 落地，用户裁定可用 market* 观察键）
+
+*起因*：用户「steady_trend_climb 臂做一轮因子过滤分析吧」→ 只读审计现行三窗 `t336-arm-w48-1/2/3`（`d0ba1151` / `b07103ff` / `2bd5f2c9`，PT183 / FP94，包 `t323-pin-v132 v1`）：`steady_trend_climb` 本体 160 条 P19 买信号 → 49 个成交回合（+0.4831 B / 成本 9.80 B / ROI +4.93% / 胜率 34.7%）；现役 15 条因子门臂复核 + 未激活臂命中 + 182 个 fire 因子键单因子扫描。`marketNewbornCount1h` 为最强信号（`>=98` 命中 25 回合 4 胜 16% Σ−0.4866 B / ROI −9.73%，留 24 回合 13 胜 54% +0.9697 B / ROI +20.20%；逐窗命中净额 w1 −0.2622 / w2 −0.1365 / w3 −0.0879，留集三窗全正；阈值 90~177 持续为负；`>=132` 档 15 回合 0 胜 Σ−0.3202 B；家族 44 回合 −0.2196 B，`>=132` 家族 26 回合 −0.408 B 三类型全负）。因 `marketNewbornCount1h` 属 FA 市场截面 regime【观察版】`market*` 键（`FourMemeFactorAggregator.js` 红线注释 + `scripts/audit-strategy-factor-keys.js` 禁止进入策略 condition），分析时已如实标注红线；用户裁定「marketNewbornCount1h >= 98 可以用。没什么不可以的，只要逻辑是通的就行，如果市场过热，代币过多，确实这种低价区间的上涨臂（没有做市形态，没有热度要求）很容易被分流」。
+
+*判据（FP96）*：FA 既有键 `marketNewbornCount1h >= 98`（过去 60 分钟全市场新出生代币数；FA 既有键、零新增取数；两引擎均 `setMarketFeedEnabled(true)`）。机制：市场过热 / 新币过多时分流注意力与流动性，低价区间的持续上涨票（无做市形态、无热度要求）最容易被抽走买盘。键缺席 / null / 非有限数 → fail-open 不命中；触发帧当场拒、不推迟（走因子门层而非触发层 condition）。类别 `liquidity`「活跃度流动性」；显式激活臂（`ACTIVATION_ONLY_ARM_CODES` 末位），激活方 = 持续上涨 / 聪明钱持续上涨 / 疑似弱庄（`STEADY_TREND_CLIMB_POLICY.factorCheckArmActivate` 末位，家族三类型同进同出）；主包 / 策略包零改动（触发是触发、过滤是过滤）。⚠红线圈定：用户仅批准本因子门臂读 `marketNewbornCount1h`；审计脚本对 `market*` 进策略 condition 字符串的红线保持不变。
+
+*实现（main 提交 `dead43b0`）*：
+- `src/market-analysis/factor-pre-buy-check.js`：`FACTOR_PREBUY_VERSION` FP95 → **FP96**；新常量 `MARKET_NEWBORN_HOT_MIN_COUNT = 98`、`armMarketNewbornHot(tf)`（读 `marketNewbornCount1h`）；`FACTOR_GATE_CATEGORY_BY_ID` 加 `market_newborn_hot: 'liquidity'`（紧跟 mm_early_low_exact_sell 与镜像键序一致）、`GATE_ARM_CODES` 末位 `market_newborn_hot: ['market_newborn_hot']`、`ACTIVATION_ONLY_ARM_CODES` 末位追加、门行（id `market_newborn_hot` / label「活跃度流动性·市场过热新币过多」/ 判据线写明键与 >=98）、`onlyHits` / `buildFactorGates` 接线、导出 `MARKET_NEWBORN_HOT_MIN_COUNT / armMarketNewbornHot`。
+- `src/market-analysis/point-type-router.js`：`POINT_TYPE_VERSION` PT184 → **PT185**；`STEADY_TREND_CLIMB_POLICY.factorCheckArmActivate` 追加末位 `market_newborn_hot`（弱庄 policy 字面量同步追加；聪明钱子集引用同常量 → 三类型同进同出，稳态 15 → 16 条）。
+- 信号页镜像 `src/web/static/js/experiment_signals.js` 加 `market_newborn_hot: 'liquidity'`；模板 `src/web/templates/experiment_signals.html` `?v=470 → 471`。
+- 单测：新增 `test/_test_market_newborn_hot_arm.cjs`（11 条：真值表 98 恰线 / 既有键探针 / FP96·PT185 注册与类别 / 激活面恰三类型 / 真 policy 门层分派 98 拒 97·null·缺键放行 / 三类型一致 / 链序末位 / 门行文案 / 源码锁 / 信号页镜像与模板版本）；同步受影响单测（版本号 FP96/PT185、门码 67、门行 82、各臂末位/相对位次与 `ACTIVATION_ONLY_ARM_CODES` 末位、`STEADY_ALLOW` 16 条）。
+
+*状态*：代码 + 单测已落 main（提交 SHA 见 git）；**引擎 A/B 未跑**（静态筛选 + 零 DB 单测；按门效果纪律，若用于正式定版须补三窗引擎 A/B）。
