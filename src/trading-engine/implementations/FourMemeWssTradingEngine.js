@@ -2037,6 +2037,14 @@ class FourMemeWssTradingEngine extends AbstractTradingEngine {
           return;
         }
       }
+      // T333 首块买入钱包清仓硬出口（普通做市币）：持仓后 3 秒内首块买入钱包清仓 → 立即全清
+      const _fbExitHit = this._firstBlockExitHit(tokenAddress, factors);
+      if (_fbExitHit) {
+        this._emitFirstBlockExitSell(token, factors, Date.now(), _fbExitHit)
+          .catch(e => this.logger.error(this._experimentId, 'FirstBlockExit',
+            `${token.symbol || tokenAddress.slice(0, 10)} 首块买入钱包清仓离场异常: ${e.message}`));
+        return;
+      }
       // 引擎级止损双腿（tick 即时路径）：命中优先于策略腿——保命腿不等策略评估
       const _slHit = this._stopLossHit(factors);
       if (_slHit) {
@@ -3600,6 +3608,18 @@ class FourMemeWssTradingEngine extends AbstractTradingEngine {
     // 前提没成立 = 这一轮不算数：撤掉这次全清记下的「已完成交易对」，该票对首买腿（含普通做市腿）重新可见
     if (result && result.success && this._premiseEnabled) this._revertPremiseRound(token, Date.now());
     return result;
+  }
+
+  /**
+   * T333 首块买入钱包清仓硬出口（实时版；前提离场同族：bypass 立即全清，不走卖确认窗 / 卖出过滤门）。
+   * 卖出失败不清除锁存：下个 tick 重判重卖（与前提离场同语义）。
+   */
+  async _emitFirstBlockExitSell(token, factors, nowMs, hit = null) {
+    const strategy = this._firstBlockExitStrategy(token.token, hit);
+    const h = hit || this._factorAggregator.getFirstBlockBuyerExit(token.token);
+    this.logger.info(this._experimentId, 'FirstBlockExit',
+      `${token.symbol || token.token.slice(0, 10)} 触发${strategy.name} | 钱包=${h ? String(h.wallet).slice(0, 10) : '?'} | profitPercent=${factors.profitPercent?.toFixed(1)}%`);
+    return this._emitSellSignal(token, strategy, factors, null);
   }
 
   /** live 自己的钱包地址集（T189 承接排除；虚拟/回测 _walletAddress=null → 空数组） */

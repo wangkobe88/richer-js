@@ -150,6 +150,12 @@ function rtApproxEq(a, b) {
 function rtAmountKey(tokenAmount) {
     return tokenAmount.toPrecision(RT_AMOUNT_KEY_PRECISION);
 }
+// T333 首块买入钱包清仓硬出口（卖侧，2026-12-16 用户裁定）：普通做市币持仓后 WINDOW 内，任一
+//   「首块（首笔非尘 tick 所在块）内买入 ≥ MIN_BNB 且买前仍持有」的钱包卖到累计买≈卖（净≈0）→ 引擎硬出口全清。
+//   静态依据：w48 三窗 Δ +0.6414 B（救 15/伤 2，逐窗 +0.232/+0.246/+0.164）+ 旧窗 pt155/w4
+//   +0.3466/+0.2532（全窗正）；首 X 块扩展 / 早买待确认均否证（T332 续）。
+const FIRST_BLOCK_BUYER_MIN_BNB = 0.1;
+const FIRST_BLOCK_BUYER_EXIT_WINDOW_MS = 3000;
 /** T326 单桶贡献（纯函数，零副作用）：对某 token 量桶内全部卖单，按链上序判定原数卖回/跨地址同额配对。
  *  buyMin: Map<wallet, 最小买入链上序>；sells: [{w, ord, bnb?}]。
  *  same=卖单之前同钱包有同量买入；cross=卖单之前另一钱包有同量买入（取全体买入序最小的两个不同钱包：
@@ -2843,6 +2849,12 @@ class FourMemeFactorAggregator extends EventEmitter {
         const walletAddr = tick.sender_address || tick.trader_address || null;
         const { isBuy, bnbAmount, tokenAmount, blockNumber } = vars;
 
+        // T333 首块买入钱包清仓硬出口原料：首块内买单累计钱包买入额（wallet 段唯一汇合点；直推 / defer 恰一次）
+        if (isBuy && walletAddr && bnbAmount > 0 && blockNumber !== null && blockNumber !== undefined
+            && state.firstBlockNumber !== null && Number(blockNumber) === state.firstBlockNumber) {
+            state._firstBlockBuyerBnb.set(walletAddr, (state._firstBlockBuyerBnb.get(walletAddr) || 0) + bnbAmount);
+        }
+
         // ── T280g/T288 担绑拉盘簇·钱包段（直推 / defer 唯一汇合点：真实 sender 到这里才齐）──
         //    块表由价格段登记（_bundleTrackBlock，同一 tick 的价格段必先于钱包段——两阶段契约）；
         //    写入钱包与金额后立刻判一次本块：实时两阶段下晚到的钱包段可能把「已闭合但此前没过线」
@@ -2925,6 +2937,26 @@ class FourMemeFactorAggregator extends EventEmitter {
                 state._walletNetTokens.set(walletAddr, _cur);
                 // T326 原数买回原数卖回原料（直推 / defer 唯一汇合点；每 tick 恰一次）
                 this._roundTripNoteTick(state, walletAddr, isBuy, tokenAmount, blockNumber, tick);
+                // T333 首块买入钱包清仓硬出口：持仓后 3 秒内，watch 集内的首块买入钱包卖到累计买≈卖（净≈0）
+                //（用 T326 钱包累计买/卖 token 量判等，rtApproxEq 相对 1e-9 同款；事件读点=getFirstBlockBuyerExit）
+                if (!isBuy && state._positions.size > 0) {
+                    const _fbPos = state._positions.get(state._lastPositionKey);
+                    if (_fbPos && _fbPos._fbExitAt == null && _fbPos._fbExitWatch && _fbPos._fbExitWatch.has(walletAddr)) {
+                        const _fbBuy = state._rtWalletBuyTok.get(walletAddr) || 0;
+                        const _fbSell = state._rtWalletSellTok.get(walletAddr) || 0;
+                        if (_fbSell > 0 && rtApproxEq(_fbBuy, _fbSell)) {
+                            const _fbEntryAt = (typeof _fbPos.buySignalAt === 'number' && Number.isFinite(_fbPos.buySignalAt))
+                                ? _fbPos.buySignalAt : _fbPos.buyTime;
+                            const _fbTs = tick.timestamp;
+                            if (typeof _fbEntryAt === 'number' && Number.isFinite(_fbEntryAt)
+                                && typeof _fbTs === 'number' && _fbTs >= _fbEntryAt
+                                && _fbTs - _fbEntryAt <= FIRST_BLOCK_BUYER_EXIT_WINDOW_MS) {
+                                _fbPos._fbExitAt = _fbTs;
+                                _fbPos._fbExitWallet = walletAddr;
+                            }
+                        }
+                    }
+                }
                 // 新钱包持仓占比（freshWalletHoldPct）增量维护（2026-11-26 用户裁定
                 // 「无 GMGN 画像/胜率为 0 全部视为新钱包」+「砍 ≥80% 一刀」）：
                 // 正净持仓合计与 holderCount 同款跨界维护；fresh 归属由画像集判定
@@ -3909,6 +3941,19 @@ class FourMemeFactorAggregator extends EventEmitter {
             peakProfitPct: (pend && pend.peakRelBnb > 0 && anchorBnb > 0)
                 ? Math.max(0, (Math.max(anchorBnb, pend.peakRelBnb) / anchorBnb - 1) * 100)
                 : 0,
+            // T333 首块买入钱包清仓硬出口：入场时快照「首块内买入 ≥0.1 BNB 且此刻仍持有」的钱包集；
+            // 持仓后 3 秒内其中任一钱包清仓（累计买≈卖）→ _fbExitAt 锁存（读点 getFirstBlockBuyerExit）
+            _fbExitWatch: (() => {
+                const watch = new Set();
+                if (state._firstBlockBuyerBnb && state._firstBlockBuyerBnb.size > 0) {
+                    for (const [w, b] of state._firstBlockBuyerBnb) {
+                        if (b >= FIRST_BLOCK_BUYER_MIN_BNB && (state._walletNetTokens.get(w) || 0) > 0) watch.add(w);
+                    }
+                }
+                return watch;
+            })(),
+            _fbExitAt: null,
+            _fbExitWallet: null,
         };
         // T147 等额捆绑簇入场清零（per-仓计数器语义：本仓入场以来最大簇——max 型
         // 差值会被入场前历史簇淹没，C1 夹具反证；清零点先于 set，本仓读数从 0 起）
@@ -3935,6 +3980,19 @@ class FourMemeFactorAggregator extends EventEmitter {
         if (state._positions.size === 0) state._bcArm = null;
         // T319 续二 买入前提确认：仓位全清同步清除（陈旧前提不得作用到下一个仓位；再买由买成交点重新锁存）
         if (state._positions.size === 0) state._entryPremise = null;
+    }
+
+    /**
+     * T333 首块买入钱包清仓硬出口读点（引擎持仓路径调用）：本仓入场后 3 秒内首块买入钱包清仓 → 返回事件
+     * { atMs, wallet }；无 / 未触发 / 无持仓 → null。仓位全清（clearBuyState）随 pos 删除自然清除。
+     */
+    getFirstBlockBuyerExit(tokenAddress, positionKey = 'default') {
+        const state = this._states.get(tokenAddress);
+        if (!state) return null;
+        const pos = state._positions.get(positionKey)
+            || (state._lastPositionKey ? state._positions.get(state._lastPositionKey) : null);
+        if (!pos || pos._fbExitAt == null) return null;
+        return { atMs: pos._fbExitAt, wallet: pos._fbExitWallet };
     }
 
     /**
@@ -4237,6 +4295,8 @@ class FourMemeFactorAggregator extends EventEmitter {
             // 持仓（positionKey → pos）
             _positions: new Map(),
             _lastPositionKey: null,
+            // T333 首块买入钱包清仓硬出口原料：wallet → 首块内累计买入 BNB（wallet 段写点；setBuyState 快照 watch 集）
+            _firstBlockBuyerBnb: new Map(),
             // pending fire 峰（2026-10-15 双口径裁定，0xc7fe 案）：fire→成交窗内的冲高
             // 追踪，setBuyState 消费回填 highest/peakProfitPct 后即清；null=无进行中 fire
             _pendingBuyFire: null,        // T240 做市专属卖腿原料：本仓买入臂的 pointType（写一次，首买臂定终身——
@@ -8919,4 +8979,8 @@ FourMemeFactorAggregator.windowFloorStats = windowFloorStats;   // T317 滚动�
 FourMemeFactorAggregator._dualWindowFloorStats = _dualWindowFloorStats;
 FourMemeFactorAggregator.sweepBlockStats = _sweepBlockStats;   // T317 续四 捆绑块扫筹→小单托价纯函数（单测直调）
 FourMemeFactorAggregator.TRIGGER_CHEAP_KEYS = Object.freeze([..._TRIGGER_CHEAP_KEY_LIST]);
+// T333 首块买入钱包清仓硬出口参数（单一真相源——引擎 / 单测 / 台账对锁）
+FourMemeFactorAggregator.FIRST_BLOCK_BUYER_EXIT = Object.freeze({
+    minBnb: FIRST_BLOCK_BUYER_MIN_BNB, windowMs: FIRST_BLOCK_BUYER_EXIT_WINDOW_MS,
+});
 module.exports = FourMemeFactorAggregator;

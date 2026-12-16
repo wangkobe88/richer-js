@@ -2125,12 +2125,18 @@ class BacktestEngine extends AbstractTradingEngine {
             // 前提条件刚成立 = 确认腿的买点：确认帧补门（过=已确认；确认腿会拒=硬出口），本 tick 不走卖腿
             await this._premiseConfirmGate(token, factors, tickTs);
           } else {
+          // T333 首块买入钱包清仓硬出口（普通做市币）：持仓后 3 秒内首块买入钱包清仓 → 立即全清
+          const _fbExitHit = this._firstBlockExitHit(tick.token_address, factors);
+          if (_fbExitHit) {
+            await this._emitFirstBlockExitSell(token, factors, tickTs, _fbExitHit);
+          } else {
           // 引擎级止损双腿（tick 即时路径，对齐实时挂点）：命中优先于策略腿——保命腿不等策略评估
           const _slHit = this._stopLossHit(factors);
           if (_slHit) {
             await this._emitStopLossSell(token, factors, _slHit, tickTs, tick);
           } else {
             await this._evaluateSellPath(token, factors, tick);
+          }
           }
           }
           perf.sell += Date.now() - _p0;
@@ -3661,6 +3667,17 @@ class BacktestEngine extends AbstractTradingEngine {
     // 前提没成立 = 这一轮不算数：撤掉这次全清记下的「已完成交易对」，该票对首买腿（含普通做市腿）重新可见
     if (result && result.success && this._premiseEnabled) this._revertPremiseRound(token, nowTs);
     return result;
+  }
+
+  /**
+   * T333 首块买入钱包清仓硬出口（回测版；前提离场同族：bypass 立即全清，不走卖确认窗 / 卖出过滤门）。
+   */
+  async _emitFirstBlockExitSell(token, factors, nowTs, hit = null) {
+    const strategy = this._firstBlockExitStrategy(token.token, hit);
+    const h = hit || this._factorAggregator.getFirstBlockBuyerExit(token.token);
+    this.logger.info(this._experimentId, 'FirstBlockExit',
+      `${token.symbol || token.token.slice(0, 10)} 触发${strategy.name}(回放) | 钱包=${h ? String(h.wallet).slice(0, 10) : '?'} | profitPercent=${factors.profitPercent?.toFixed(1)}%`);
+    return this._emitSellSignal(token, strategy, factors, nowTs, null);
   }
 
   /**

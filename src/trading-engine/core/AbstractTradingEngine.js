@@ -3112,6 +3112,25 @@ class AbstractTradingEngine extends ITradingEngine {
     };
   }
 
+  /**
+   * T333 首块买入钱包清仓硬出口（卖侧；仅普通做市币持仓）：持仓后 3 秒内首块买入钱包（首块内买额
+   * ≥0.1 BNB 且买前仍持有）卖到净持仓≈0 → 返回事件 { atMs, wallet }，否则 null。
+   * 两引擎持仓 tick 路径在 premise 处理之后、引擎级止损之前调用（_emitFirstBlockExitSell 硬出口）。
+   */
+  _firstBlockExitHit(tokenAddress, factors) {
+    if (!factors || factors.boughtByPointType !== 'market_maker_regular_pit') return null;
+    return this._factorAggregator.getFirstBlockBuyerExit(tokenAddress);
+  }
+
+  /** 硬出口卖腿定义（两引擎 _emitFirstBlockExitSell 共用）：全清、立即卖、不过确认窗与过滤门 */
+  _firstBlockExitStrategy(tokenAddress, hit = null) {
+    return {
+      id: 'firstBlockExit', name: '首块买入钱包清仓离场',
+      action: 'sell', sellPercentage: 1, cards: 'all', bypassDebounce: true,
+      priority: 0, lockTokenAfterSell: false, maxExecutions: null, cumulativeLossLockPct: null,
+    };
+  }
+
 }
 
 module.exports = { AbstractTradingEngine };

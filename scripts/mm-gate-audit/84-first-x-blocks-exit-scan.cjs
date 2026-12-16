@@ -179,7 +179,7 @@ const f2 = (x) => (Number.isFinite(x) ? (x >= 0 ? '+' : '') + x.toFixed(4) : '�
             const closeAt = closeMs.get(r.id);
             // 买前：块序号（非尘 tick 去重块号）+ 钱包买额/净持仓/首买块索引
             const blockIdx = new Map();
-            const walletBuyBnb = new Map(), net = new Map(), firstBuyIdx = new Map();
+            const walletBuyBnb = new Map(), walletFirstBlkBnb = new Map(), net = new Map(), firstBuyIdx = new Map();
             let lastGoodP = fire.p > 0 ? fire.p : null;
             for (const t of arr) {
                 if (keyOf(t) > fireKey) break;
@@ -193,6 +193,7 @@ const f2 = (x) => (Number.isFinite(x) ? (x >= 0 ? '+' : '') + x.toFixed(4) : '�
                 if (t.buy) {
                     if (!firstBuyIdx.has(w)) firstBuyIdx.set(w, blockIdx.get(t.bn));
                     walletBuyBnb.set(w, (walletBuyBnb.get(w) || 0) + amt);
+                    if (blockIdx.get(t.bn) === 0) walletFirstBlkBnb.set(w, (walletFirstBlkBnb.get(w) || 0) + amt);
                     net.set(w, (net.get(w) || 0) + tok);
                 } else {
                     net.set(w, (net.get(w) || 0) - tok);
@@ -218,7 +219,7 @@ const f2 = (x) => (Number.isFinite(x) ? (x >= 0 ? '+' : '') + x.toFixed(4) : '�
                     net.set(w, after);
                     const pre = preFireNet.get(w) || 0;
                     if (pre > 0 && after <= Math.max(1e-9 * pre, 1e-9)) {
-                        events.push({ dt: Math.max(0, t.ms - fireMs), price, firstIdx: firstBuyIdx.has(w) ? firstBuyIdx.get(w) : 9999, buyBnb: walletBuyBnb.get(w) || 0, w });
+                        events.push({ dt: Math.max(0, t.ms - fireMs), price, firstIdx: firstBuyIdx.has(w) ? firstBuyIdx.get(w) : 9999, buyBnb: walletBuyBnb.get(w) || 0, firstBlkBnb: walletFirstBlkBnb.get(w) || 0, w });
                     }
                 }
             }
@@ -256,6 +257,25 @@ const f2 = (x) => (Number.isFinite(x) ? (x >= 0 ? '+' : '') + x.toFixed(4) : '�
                 }
                 console.log(`  N<=${N}s 首${X}块 | ${parts.join('  ')}`);
             }
+        }
+        console.log('  ── 首块内买额（firstBlkBnb）门槛 N<=3s X=1 ──');
+        for (const minB of MINBS) {
+            let hit = 0, saved = 0, hurt = 0, delta = 0;
+            for (const x of rows) {
+                let ev = null;
+                for (const e of x.events) {
+                    if (e.firstIdx < 1 && e.firstBlkBnb >= minB && e.dt <= 3000) {
+                        if (Number.isFinite(x.closeAt) && x.closeAt !== null && x.fireMs + e.dt > x.closeAt) continue;
+                        ev = e; break;
+                    }
+                }
+                if (!ev) continue;
+                hit++;
+                const d = x.cost * (ev.price / x.entryPrice - 1) - x.actual;
+                delta += d;
+                if (d > 0.0001) saved++; else if (d < -0.0001) hurt++;
+            }
+            console.log(`    firstBlkBnb>=${minB}: hit ${hit} Δ ${f2(delta)} (${saved}/${hurt})`);
         }
         console.log('  ── 逐窗（N<=3s）──');
         for (const X of [1, 2, 3]) {
