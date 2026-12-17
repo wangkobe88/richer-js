@@ -10458,3 +10458,34 @@ AND tradedBlkCount >= 3 AND minMaxBlockSpan >= 3
 *实现*：`BacktestEngine`（仅回测；虚拟/实盘不动）把点位类型分类 `_classifyPointType(factorResults)` 提前到信号落库前（纯函数同一次求值，门链复用同一 `_ptInfo`）；`config.backtest.writeNormalSignals`（缺省 false）关闭时 normal 信号不建 `strategy_signals` 行、不入 writeBuffer（无 insert 无 update），但 `_sgRecordTrigger` 触发记账、`metrics.totalSignals`、日志与回放语义逐位不变；`true` 恢复旧行为。启动日志打印开关状态。
 - 不变式：跳过守卫含 `!opts.resume`（续跑沿用既有 signalId 路径不变）；非 normal 类型（及 `_signalGateReal=false` 未分类腿）零变化。
 - 单测 `_test_backtest_skip_normal_signal`（15/0：源码锁 5 项 + 缺省不写行为 5 项 + 打开恢复 4 项 + 非 normal 不受影响 1 项）。
+
+---
+
+## T363 续 做市币-后段做市买入因子过滤优化（PT208 / policy 显式激活三臂；2026-12-17；参考高点站住臂优化路径）
+
+*起因*：用户「可以参考高点站住臂的买入优化路径，看看上涨趋势等等有没有用，或者就直接做一个因子过滤优化试试看」——在 T363 修订（PT207 窗口加长）五窗 A/B 后（P31 297 回合 / 胜率 36% / ROI 3.78% / 总票 698，相对 ctl 402 票 +296）继续做买入质量过滤。
+
+*分析（修订版 arm 五窗 309 个已成交 P31 买信号 / 297 回合，用 fire 帧因子表离线评估）*：
+- 高点站住臂（`high_hold_retail`）路径 = policy `factorCheckArms:'skip'` + `factorCheckArmActivate` 显式门臂（触发帧当场拒）。其 `high_hold_*` 臂不迁移：`high_hold_60s_band` 命中 292/309、`high_hold_mean180_premium` 291/309、`high_hold_near_peak_high_cap` 224/309（几乎全拒，不适合后段）；`peak_dry` 命中 0；`long_gap` 26 回合 pnl +0.188（留下 2.069 vs 2.258 无增益）；`ma60_deep_fall` 仅 6 回合 −0.071。
+- 上涨趋势类因子有弱区分度：`priceVsMean180Pct>=40` 留 163 票胜率 42% / 净 +2.342 B / ROI 7.2%；`priceMa60SlopePct>=50` 留 155 票 41% / +2.007 B / 6.5%；`chg30Pct>=10` 留 267 票 38% / +2.723 B / 5.1%；`tradedBlkConcPct<=30` 留 44 票 45% / +1.072 B / 12.2%。但作硬门槛会误杀正例（咩咩羊 chg30 5.35 / pv13.76）且增益弱于下面的显式臂并集。
+- 做市门臂复用测试（同一 fire 帧，block=命中）：`mm_heavy_sell_pressure` 拦 183 票 pnl +0.347（留 126 票 pnl 1.910 ROI 7.6%）；`mm_exact_roundtrip` 拦 38 票 pnl **−0.541**（五窗全负，留 271 票 2.799 ROI 5.2%）；`mm_famous_heavy` 拦 55 票 pnl **−0.462**（留 254 票 2.720 ROI 5.4%）；三者并集拦 **215/309** 票（pnl −0.043，留 **94 票胜率 44% / 净 +2.301 B / ROI 12.2%**，未过滤 36% / +2.258 B / 3.65%）。两正例 SFM 与咩咩羊均不被三臂命中。
+
+*改动（commit `966b2851`，PT207 → **PT208**；仅注册表 policy + 测试；主包 P31 condition 不变）*：
+- `src/market-analysis/point-type-router.js`：`market_maker_late_pit.policy.factorCheckArmActivate = ['mm_heavy_sell_pressure', 'mm_exact_roundtrip', 'mm_famous_heavy']`（`factorCheckArms:'skip'` 不变，armed 模式只拦这三条，其余臂只展示；`actFront:'pass'` / `cheatCheck:'skip'` / `buyPoint:'stuffingOnly'` 不变）。
+- 测试：`_test_mm_late_type` B5 重写为三臂命中/豁免/未激活臂放行/BP 塞单门；`_test_mm_regular_type` C7、`_test_mm_exact_roundtrip_arm` C1/C4/D3、`_test_mm_famous_heavy_arm` B2/C3 激活面/source lock 同步（famous 源码 3 处、exact 2 处）；全 test 目录 PT207→PT208；顺带修正 `_test_mm_tail_quiet_arm` 旧版本注记期望（PT206=T358 修订 仍在）。
+
+*五窗引擎 A/B（代码 `966b2851`，PT208 / FP110；182 工作树 `/home/ubuntu/richer-js-t363c`；arm 用钉住包 `t363b-late-window-arm`（PT207 窗口条件）且 late 激活，对照沿用同链前一批 `t363b` ctl（代码仅晚于本次 policy 激活，ctl 未激活 late_pit 行为等价）；FROZEN_MODE=all 只读缓存；tag `t363c`；仅跑 5 个 arm 窗）*：
+- 实验行：arm w0 `f417f024-b7fd-4671-b554-f780a73c9080` / w1 `9ee59326-9c92-4a85-97a6-95762daf75d8` / w2 `44eb0175-4d40-4653-ba16-0e6f2f576177` / w3 `ee4979ef-f698-40de-8967-e1d66a463158` / w4 `0b8500cf-61e0-4dc8-afb1-e7eeb8be9a39`；对照 ctl = t363b ctl w0..w4（702…见上节）。
+
+| 窗 | ctl 票/胜率/净额/ROI（t363b） | arm-filter 票/胜率/净额/ROI | Δ净 |
+|---|---|---|---|
+| w0 | 38 / 42.1% / −0.0183 / −0.22% | 50 / 38.0% / −0.0895 / −0.81% | **−0.0712** |
+| w1 | 122 / 53.3% / +3.9580 / 14.45% | 150 / 52.0% / +4.9008 / 14.41% | **+0.9428** |
+| w2 | 123 / 50.4% / +3.7131 / 13.75% | 143 / 51.7% / +4.5524 / 14.59% | **+0.8393** |
+| w3 | 90 / 56.7% / +7.5319 / 36.92% | 111 / 50.5% / +7.4895 / 29.49% | **−0.0424** |
+| w4 | 29 / 55.2% / +1.4036 / 21.93% | 39 / 53.8% / +1.5315 / 18.23% | **+0.1279** |
+| **合计** | **402 票 / 210 胜 52.24% / +16.5883 B / 成本 89.51 / ROI 18.53%** | **493 票 / 248 胜 50.30% / +18.3847 B / 成本 110.06 / ROI 16.70%** | **Δ净 +1.7964 B / Δ票 +91 / Δ胜率 −1.94pt / ΔROI −1.83pt** |
+
+- 回合口径归因（`tmp-round-pnl --by-type`，arm 五窗）：**`market_maker_late_pit` 自身 94 回合 / 胜率 44% / 净额 +2.3008 B / 成本 18.80 / ROI 12.24% / 逐轮中位 −1.8%**（w0 12 回合 −0.0461 / w1 29 回合 48% +0.9946 / w2 22 回合 64% +1.1728 / w3 21 回合 24% +0.0516 / w4 10 回合 50% +0.1279）。相对上一版（P31 297 回合 / 36% / ROI 3.78% / 中位 −5.0%）：回合 **−68%**、胜率 **+8pt**、ROI **+8.5pt**、中位 **+3.2pt**；相对 T363 初版（693 回合 / 22% / 2.62% / −10.7%）：回合 **−86%**、胜率 **+22pt**、ROI **+9.6pt**。整体 arm 票 698→**493**，相对 ctl 增量 +296→**+91（−69%）**，整体 ROI 差距由 −6.8pt 收窄到 **−1.8pt**。
+- 完整性：arm w0/w3/w4 `ERROR=0 WRITE_FAIL=0 GATE_EXC=0`；w1/w2 各 `ERROR=2`（均为瞬时 `BacktestWriteBuffer 更新信号失败: TypeError: fetch failed`；交易全成功、收益统计已写入；w1 1 条买信号未匹配，其余 0）。
+- 状态：代码已落 main（`966b2851`，PT208）；**主包 DB 仍 v139（P31 旧判据），v140 未部署**；后续若要激活缺省/复测需部署含 PT207 P31 条件的新主包并复跑最新基线。临时钉住包 `t363b-ctl-base-v139` / `t363b-late-window-arm` 留库待清理裁定。
