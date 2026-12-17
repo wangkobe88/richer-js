@@ -7,7 +7,8 @@
  * 下跌止损卖出策略」；落定前用户再修订「13.4~27 这个范围可能也有点偏大，我觉得可以提到 15-27，稍微避免一点误伤」
  * → 末档下限 13.4 → 15）。
  *
- * 触发层（策略包卖腿，写进门层签名豁免）：做市买入类型（marketMakerBuyTypeCondition：market-maker-types 清单，T363 起含 market_maker_late_pit）；
+ * 触发层（策略包卖腿，写进门层签名豁免）：T360 落定续三（2026-12-17 用户裁定「"高点回撤锁利"这个卖腿，
+ * 当前所有的策略皆可用」）→ 放开至**全部买入点类型**（条件不再带做市类型前缀；任意持仓只要因子可达即生效）；
  * 持仓期峰市值 `mcapPeakBnb` 分五档（档位越高允许回撤越小——高市值回撤更危险、快跑）：
  *   ≥40 −15% / 27~40 −20% / 15~27 −25%（高三档）；10~15 −35% / <10 −45%（低两档）
  * （T360 落定续二 2026-12-17 用户裁定补两档）；同峰价轨 `drawdownFromHighestSinceLastBuy` 达本档回撤线 → 立即全清
@@ -20,10 +21,9 @@
  *     famous_hold / smart_hold / machine_hold 三个在场门；币龄 >90s 后照常被 famous 等门过滤
  *     （tokenAgeSec 缺证据 fail-closed 不豁免）。
  * 触发腿条件同时引用 `mcapPeakBnb` 与 `drawdownFromHighestSinceLastBuy` → sell-gate-layer 按签名识别；
- * 条件含做市类型正向子句 → classifyExitKind 归 `mm_exit` → 现有 P30 mm_recovery_reentry 可在回补条件
- * 满足时再买回（回升四道质量门 + curVs∈[80,200] + 300s 内 + rebought IS NULL）。
+ * T360 落定续三 起类型前缀移除，classifyExitKind 改按同一签名（两键同在）归 `mm_exit`（保持 P30
+ * mm_recovery_reentry 回补路径不变：回升四道质量门 + curVs∈[80,300] + 300s 内 + rebought IS NULL）。
  */
-const { marketMakerBuyTypeCondition } = require('./market-maker-types');
 
 /** 持仓期峰市值分档（BNB，与 sell-point-type-router SELL_CAP_LINES 同线）→ 自峰回撤触发线（负百分比 %）：
  *  档位越高（市值越大）允许的下跌越小。T360 落定续二（2026-12-17 用户裁定：「10 ~ 15 BNB → 回撤 ≤ −35% 卖出；
@@ -50,9 +50,9 @@ function tierClause(t) {
     return `(${parts.join(' AND ')})`;
 }
 
-/** 完整卖腿条件：做市三类型 ∧（按持仓期峰市值分档的 自峰回撤 ≥ 档位线） */
+/** 完整卖腿条件：不限定买入点类型（T360 落定续三，全部策略皆可用）∧（按持仓期峰市值分档的 自峰回撤 ≥ 档位线） */
 function buildProfitLockCondition(tiers = PROFIT_LOCK_MCAP_TIERS) {
-    return `(${marketMakerBuyTypeCondition()}) AND (${tiers.map(tierClause).join(' OR ')})`;
+    return `(${tiers.map(tierClause).join(' OR ')})`;
 }
 
 const PROFIT_LOCK_EXIT_CONDITION = buildProfitLockCondition();
@@ -68,13 +68,13 @@ const PROFIT_LOCK_SELL_LEG = Object.freeze({
     bypassDebounce: true,
     cooldownSec: null,
     maxExecutions: null,
-    description: '【T360 落定续二 高点回撤锁利（只做市类型）】买入臂 ∈ 做市类型 ∧ 持仓期峰市值五档容忍自峰回撤：'
+    description: '【T360 落定续三 高点回撤锁利（全部策略可用：不限定买入点类型）】持仓期峰市值五档容忍自峰回撤：'
         + '≥40 BNB 回撤 ≥15% / 27~40 ≥20% / 15~27 ≥25% / 10~15 ≥35% / <10 ≥45% → 立即全清'
         + '（bypassDebounce 立即卖；不经过卖确认窗）。门层分档豁免（T360 落定续二 用户裁定）：'
         + '低两档（峰市值 <15：10~15 / <10）任何过滤门都不拦（famous/smart/machine/recovery 等，exempt=profit_lock）；'
         + '高三档（峰市值 ≥15：≥40 / 27~40 / 15~27）仅币龄 tokenAgeSec ≤90s 时豁免 famous/smart/machine 三在场门，'
         + '币龄 >90s 后照常被 famous 等门过滤。触发腿条件同时引用 mcapPeakBnb 与 drawdownFromHighestSinceLastBuy，'
-        + 'sell-gate-layer 按签名识别；条件含做市类型正向子句 → classifyExitKind 归 mm_exit，'
+        + 'sell-gate-layer 按签名识别；classifyExitKind 按同一签名归 mm_exit，'
         + '卖后可由现有 P30 mm_recovery_reentry 回补。高市值允许的下跌更小（档位越高回撤线越紧）。',
 });
 

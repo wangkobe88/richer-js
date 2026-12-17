@@ -10749,3 +10749,18 @@ AND tradedBlkCount >= 3 AND minMaxBlockSpan >= 3
 - 单测：新增 `test/_test_signal_gate_trigger_cooldown.cjs`（29 条：normalizeSignalGate 域校验 / 冷却窗边界半开 / 门拒起算 / maxTriggers 耗尽永久排除 / 无冷却腿不受影响 / per-token+per-leg 隔离 / 两引擎时刻传参源码锁）；受影响 55 个版本锁/主包/门链/引擎单测全部更新并全绿（`_test_signal_gate_engine` 143、`_test_fp_retry_gate`、`_test_strategy_pack` 87、`_test_point_types_picker` 41、`_test_sell_debounce_leg_config` 284、`_test_mm_late_type`/`_test_mm_regular_type`/`_test_mm_recovery_reentry`/`_test_high_hold_retail`/`_test_corrective_reentry`/`_test_smart_money_trend_climb` 等）。
 
 *状态*：代码已落 main（`3ccf263f`）；策略库已部署 `trading-standard-v1` v143 → **v144**（182 工作树 `/home/ubuntu/richer-js-t370` @ `3ccf263f`，`node scripts/deploy-trading-strategy.cjs --commit`：✅ 已更新 v143 → v144；回读 DB v144 buy 8 / sell 20 配置一致）。运行中/存量实盘实验需重启才吃到新包+冷却机制；旧回测结果均为 v143 口径。
+
+---
+
+## T360 落定续三 高点回撤锁利卖腿 `profitLockExit` 放开至全部策略（主包 v144 → v145；2026-12-17 用户裁定）
+
+*起因（用户裁定原文）*：「"高点回撤锁利"这个卖腿，当前所有的策略皆可用」。案源：实验 `7217c324-77ef-45a5-8f77-ab8f03a81987`（t370-w0，回测）票 `0x66ccc5123368567100ebf8a64b970605af257777`：P27 首买（07:31:50.95，买点类型 `high_hold_retail`，买价市值 17.03 BNB），买后峰市值 17.11 BNB（+0.45% @07:31:57），之后回撤到 −36.7%；旧条件首子句限定做市四类型 → `profitLockExit` 恒 false 未触发，最终由下跌止损 A 在 07:33:00 以 −36.46% 全清（其间 07:32:23/24 两次 A 触发被 `strong_downtrend_hold` high_cap 线 30s/20% 拦住）。用户据此裁定该卖腿对所有策略皆可用。
+
+*改动*：
+- `src/market-analysis/profit-lock-exit.js`：`buildProfitLockCondition` 去掉 `marketMakerBuyTypeCondition()` 前缀（删除对 `market-maker-types` 的 require）→ 条件仅由五档回撤子句组成 `((mcapPeakBnb >= 40 AND drawdownFromHighestSinceLastBuy <= -15) OR ... OR (mcapPeakBnb < 10 AND drawdownFromHighestSinceLastBuy <= -45))`；五档线、`PROFIT_LOCK_HIGH_TIER_MIN_MCAP=15`、`PROFIT_LOCK_HIGH_TIER_EXEMPT_MAX_AGE_SEC=90`、卖腿形状（P0/cards all/bypassDebounce 立即全清）不变；`PROFIT_LOCK_SELL_LEG.description` 同步为全部策略可用。
+- `src/trading-engine/core/stall-sell-leg.js`：`classifyExitKind` 新增签名分支 `text.includes('mcapPeakBnb') && text.includes('drawdownFromHighestSinceLastBuy') → 'mm_exit'`（置于做市类型正向子句分支之前）；`profitLockExit` 离场 kind 不变（仍 `mm_exit` → P30 `mm_recovery_reentry` 回补条件 `boughtByPointType IS NOT NULL AND lastExitKind == 'mm_exit'` 可接上，做市类型零回归；非做市类型走该腿离场后若满足 P30 其余条件也可回补）。
+- 卖出门层 `src/trading-engine/core/sell-gate-layer.js` 不改代码：签名识别按 `mcapPeakBnb ∧ drawdownFromHighestSinceLastBuy` 两键（类型无关），分档豁免沿用 T360 落定续二（低两档 <15 任何门不拦；高三档 ≥15 仅 `tokenAgeSec ≤ 90` 豁免 famous/smart/machine，>90s 照常过滤；`market_maker_late_pit` 仍按 T363 续五被 famous/smart 拦）。
+- `scripts/deploy-trading-strategy.cjs`：`ENTRY_DESC` 前缀记本裁定；主包 `trading-standard-v1` v144 → **v145**（PT219 不变；纯卖腿条件，零 FA/FP/PT 改动）。
+- 单测 `test/_test_profit_lock_exit.cjs` 更新：A1（无 `boughtByPointType` 前缀）、A5（因子键不再含 `boughtByPointType`）、B4（做市/非做市/`null` 等全部买入点类型同帧命中）、E1/E2（`classifyExitKind` 按两签名字符串归 `mm_exit`，条件不含 `boughtByPointType`）；`_test_corrective_reentry` / `_test_mm_recovery_reentry`（主包卖腿归类恰四条 mm_exit 不变）/ `_test_sell_gate_layer` 206 / `_test_strategy_pack` 87 / `_test_sell_debounce_leg_config` 284 / `_test_signals_leg_lookup` 53 / `_test_fp_arm_add_mix` 59 / `_test_gate_layer` 125 / `_test_strategy_library_validate_legs` 81 等回归全绿。
+
+*状态*：代码与主包待部署（主包 v144 → v145 待 182 `--commit`；引用实验重启/重跑生效）。未单独跑五窗引擎 A/B（用户直接裁定放开范围）。

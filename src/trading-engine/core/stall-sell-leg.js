@@ -108,6 +108,9 @@ function isStallSellLeg(leg) {
  * T364 特例：`noBuyExit`（T347 做市币成交后无新买盘硬出口——仅做市三类型持仓生效的做市专属硬出口）
  * 归 `mm_exit`：做市离场后涨势恢复可由 P30 `mm_recovery_reentry` 回补（它与三条做市专属卖腿同为
  * 「做市形态丢失」离场；归 other 会让早卖后丢掉同一轮的 P30 回补——A/B w1 淘淘案例）。
+ * T360 落定续三（2026-12-17 用户裁定「"高点回撤锁利"这个卖腿，当前所有的策略皆可用」）：`profitLockExit`
+ * 条件去掉做市类型前缀后改按签名（同时引用 `mcapPeakBnb` 与 `drawdownFromHighestSinceLastBuy`）归 `mm_exit`，
+ * 保持其卖后 P30 回补路径不变（其它做市专属卖腿继续走正向做市类型子句签名）。
  */
 function classifyExitKind(leg) {
     const text = legConditionTextOf(leg) || '';
@@ -115,6 +118,7 @@ function classifyExitKind(leg) {
     if (text.includes('fallLegSecAfterEntry') || text.includes('fallLegSec')) return 'downtrend';
     if (text.includes('entryWeakZhuangShape')
         || (leg && leg.sellKind === 'detection' && leg.passGate === 'weak_zhuang')) return 'weak_zhuang';
+    if (text.includes('mcapPeakBnb') && text.includes('drawdownFromHighestSinceLastBuy')) return 'mm_exit';
     if (MARKET_MAKER_BUY_TYPES.some((t) => text.includes(`boughtByPointType == '${t}'`))) return 'mm_exit';
     if (leg && leg.id === 'noBuyExit') return 'mm_exit';
     return 'other';
