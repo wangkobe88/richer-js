@@ -4,23 +4,36 @@
  *
  * 用户裁定：「我们买入是因为它是"做市币"，但如果这个前提不成立了，那么确实应该快速卖出而不是一直拿着」。
  *
- * 点位类型注册表条目可选字段 `premise = { confirmType, timeoutSec, confirmGate? }`：
- *   「本类型买入的前提 = confirmType 类型的判据在买入后 timeoutSec 秒内成立，且在成立的那一刻（= 确认腿的买点）
- *    确认腿的门不拒它」——confirmGate 缺省 true：前提成立时按确认类型的 policy 把统一门层再过一遍（确认帧补门），
- *   确认腿会拒的票立即硬出口（否则早买 = 绕过确认腿的门：门臂是在严格帧上校准的，早买帧上证据不足的臂 fail-open 放行）。
+ * 点位类型注册表条目可选字段 `premise = { confirmType, timeoutSec, confirmGate?, confirmCondition? }`：
+ *   「本类型买入的前提 = confirmType 类型的判据（或 premise.confirmCondition 显式覆盖的因子表达式）在买入后
+ *    timeoutSec 秒内成立，且在成立的那一刻（= 确认腿的买点）确认腿的门不拒它」——confirmGate 缺省 true：
+ *    前提成立时按确认类型的 policy 把统一门层再过一遍（确认帧补门），确认腿会拒的票立即交因子卖腿离场
+ *    （否则早买 = 绕过确认腿的门：门臂是在严格帧上校准的，早买帧上证据不足的臂 fail-open 放行）。
  * 引擎侧（AbstractTradingEngine，实时/虚拟与回测同款）：
  *   ① 策略买成交点锁存「待确认」（FA setEntryPremise；买入类型不带 premise = 清）；
  *   ② 之后每次持仓因子表构建先判前提：成立 → 锁存「已确认」，此后与普通仓位无异（常规卖腿体系接管）；
- *   ③ **超过时限（严格大于）仍未确认 → 硬出口立即全清**（不走卖确认窗 / 卖出过滤门——与 burst 承接冷盘、
- *      cheat 清仓同族）；无 tick 的票由时限扫描（实时 1s 墙钟 / 回测虚拟时钟 1s 节流）兜住。
+ *   ③ **超过时限（严格大于）仍未确认 / 确认腿门拒 → 由因子卖腿离场**：FA 因子 entryPremiseFailed=1
+ *      （= 待确认 ∧ 未确认 ∧ 超时或已判失效；写点 buildFactorMap），策略包普通卖腿 `entryPremiseFailed == 1`
+ *      经正常卖信号链路（卖点类型/卖出过滤门/落库）触发全清；无 tick 的票由时限扫描（实时 1s 墙钟 /
+ *      回测虚拟时钟 1s 节流）调用卖路径兜住。
  * 本模块不含状态：锁存态在 FA per-token state。注册表里没有任何激活类型携带 premise、或包里没有绑定它的买腿
  * → 机制不启用（_premiseEnabled=false）= 存量实验零行为。
  */
 const { ConditionEvaluator } = require('../../strategies/ConditionEvaluator');
 
 const PREMISE_KEYS = Object.freeze(['confirmType', 'timeoutSec']);
-/** 可选键：confirmGate（布尔，缺省 true）——前提成立的那一刻按确认类型的 policy 把统一门层再过一遍（确认帧补门） */
-const PREMISE_OPTIONAL_KEYS = Object.freeze(['confirmGate']);
+/** 可选键：confirmGate（布尔，缺省 true）——前提成立的那一刻按确认类型的 policy 把统一门层再过一遍（确认帧补门）；
+ *  confirmCondition（非空字符串）——覆盖确认判据（由注册表从普通做市币判据派生并去掉指定子句；缺省=用 confirmType 的判据） */
+const PREMISE_OPTIONAL_KEYS = Object.freeze(['confirmGate', 'confirmCondition']);
+/** 前提失效因子键（FA buildFactorMap 发射；策略包因子卖腿的触发条件）：1=待确认 ∧ 未确认 ∧（已超时 ∨ 确认腿门拒） */
+const PREMISE_FAIL_FACTOR = 'entryPremiseFailed';
+/** 卖腿签名判定：触发腿条件引用 entryPremiseFailed（= 前提失效因子卖腿，须撤回回合记录并复位入场锚） */
+function isPremiseFailLeg(leg) {
+    if (!leg) return false;
+    const text = typeof leg.condition === 'string' ? leg.condition
+        : (typeof leg.conditionText === 'string' ? leg.conditionText : '');
+    return text.includes(PREMISE_FAIL_FACTOR);
+}
 /** timeoutSec 上界（秒）：前提确认是「早买几秒」的保命时限，不是持仓周期 */
 const PREMISE_MAX_TIMEOUT_SEC = 60;
 
@@ -56,7 +69,22 @@ function normalizePremise(type, registry) {
     if (typeof p.timeoutSec !== 'number' || !Number.isFinite(p.timeoutSec) || p.timeoutSec <= 0) throw bad('timeoutSec 须为正有限数（秒）');
     if (p.timeoutSec > PREMISE_MAX_TIMEOUT_SEC) throw bad(`timeoutSec 不得大于 ${PREMISE_MAX_TIMEOUT_SEC}`);
     if (keys.includes('confirmGate') && typeof p.confirmGate !== 'boolean') throw bad('confirmGate 须为布尔（true=确认帧补门）');
-    return { confirmTypeId: target.id, timeoutMs: p.timeoutSec * 1000, confirmGate: p.confirmGate !== false };
+    let confirmCondition;
+    if (keys.includes('confirmCondition')) {
+        if (typeof p.confirmCondition !== 'string' || !p.confirmCondition.trim()) throw bad('confirmCondition 须为非空字符串');
+        try {
+            _evaluator.parseCondition(p.confirmCondition);
+        } catch (e) {
+            throw bad(`confirmCondition 语法非法：${e.message}`);
+        }
+        confirmCondition = p.confirmCondition;
+    }
+    return {
+        confirmTypeId: target.id,
+        timeoutMs: p.timeoutSec * 1000,
+        confirmGate: p.confirmGate !== false,
+        ...(confirmCondition !== undefined ? { confirmCondition } : {}),
+    };
 }
 
 /** 注册表内全部 premise 的启动防线（assertPointTypesValid 调用；不带 premise 的类型零变化） */
@@ -157,21 +185,27 @@ function premiseOverdue(premise, nowMs) {
 const _evaluator = new ConditionEvaluator();
 
 /**
- * 前提条件求值器（每个引擎实例一个；confirmType 的判据 AST 按类型缓存，不每次重解析）。
- * holds(confirmTypeId, factors)：前提条件在该因子表上是否成立。评估异常 / 找不到类型 = false（= 未确认——
- * 时限到了照常离场，宁走不冒充；与 classifyPointType「评估异常=不命中」同向）。判据本身的合法性由启动防线保证。
+ * 前提条件求值器（每个引擎实例一个；判据 AST 按 confirmTypeId + confirmCondition 覆盖缓存，不每次重解析）。
+ * holds(confirmTypeId, factors, confirmCondition?)：前提条件在该因子表上是否成立。提供了 confirmCondition
+ * 则用覆盖判据（注册表 premise.confirmCondition），否则回落 confirmType 的判据。评估异常 / 找不到类型 = false
+ *（= 未确认——时限到了照常离场，宁走不冒充；与 classifyPointType「评估异常=不命中」同向）。判据本身的合法性由启动防线保证。
  */
 function createPremiseEvaluator(registry) {
     const asts = new Map();
     return {
-        holds(confirmTypeId, factors) {
+        holds(confirmTypeId, factors, confirmCondition = null) {
             if (!factors) return false;
-            let ent = asts.get(confirmTypeId);
+            const override = typeof confirmCondition === 'string' && confirmCondition ? confirmCondition : null;
+            const key = `${confirmTypeId}\u0000${override || ''}`;
+            let ent = asts.get(key);
             if (ent === undefined) {
-                const t = (registry || []).find((x) => x && x.id === confirmTypeId);
-                ent = (t && typeof t.condition === 'string' && t.condition)
-                    ? { ast: _evaluator.parseCondition(t.condition) } : null;
-                asts.set(confirmTypeId, ent);
+                let cond = override;
+                if (!cond) {
+                    const t = (registry || []).find((x) => x && x.id === confirmTypeId);
+                    cond = (t && typeof t.condition === 'string' && t.condition) ? t.condition : null;
+                }
+                ent = cond ? { ast: _evaluator.parseCondition(cond) } : null;
+                asts.set(key, ent);
             }
             if (!ent) return false;
             try {
@@ -185,6 +219,9 @@ function createPremiseEvaluator(registry) {
 
 module.exports = {
     PREMISE_KEYS,
+    PREMISE_OPTIONAL_KEYS,
+    PREMISE_FAIL_FACTOR,
+    isPremiseFailLeg,
     PREMISE_MAX_TIMEOUT_SEC,
     normalizePremise,
     assertRegistryPremisesValid,

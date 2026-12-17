@@ -584,7 +584,7 @@ class AbstractTradingEngine extends ITradingEngine {
         this._premiseConfirmLegIds = legIds.confirmLegIdsByType;
         this._premiseEnabled = true;
         this._logger.info(this._experimentId, this.constructor.name,
-          `🧷 买入前提确认已启用 | ${Object.entries(premise.byType).map(([id, p]) => `${id} → ${p.confirmTypeId} ≤${p.timeoutMs / 1000}s`).join('；')}（买入后前提未在时限内成立 = 硬出口全清）`);
+          `🧷 买入前提确认已启用 | ${Object.entries(premise.byType).map(([id, p]) => `${id} → ${p.confirmTypeId} ≤${p.timeoutMs / 1000}s`).join('；')}（买入后前提未在时限内成立 = 因子卖腿 premiseFailExit 全清）`);
       }
     }
     // T233 stallClose 段退役 fail-fast（2026-11-24 腿化）：v16 及更早包携带 stallClose
@@ -2954,10 +2954,11 @@ class AbstractTradingEngine extends ITradingEngine {
       return false;
     }
     const ok = this._factorAggregator.setEntryPremise(tokenAddress,
-      { confirmTypeId: p.confirmTypeId, sinceMs: fillMs, timeoutMs: p.timeoutMs, confirmGate: p.confirmGate });
+      { confirmTypeId: p.confirmTypeId, sinceMs: fillMs, timeoutMs: p.timeoutMs,
+        confirmGate: p.confirmGate, confirmCondition: p.confirmCondition });
     if (ok) {
       this.logger.info(this._experimentId, 'EntryPremise',
-        `早买待确认 | ${tokenAddress.slice(0, 10)} 前提=${p.confirmTypeId} 时限=${p.timeoutMs / 1000}s（超时未成立=硬出口全清）`);
+        `早买待确认 | ${tokenAddress.slice(0, 10)} 前提=${p.confirmTypeId} 时限=${p.timeoutMs / 1000}s（超时未成立=因子卖腿 premiseFailExit 全清）`);
     }
     return ok;
   }
@@ -3013,16 +3014,17 @@ class AbstractTradingEngine extends ITradingEngine {
    * 持仓因子表构建后调用（每 tick 路径 + 时限扫描）：
    *   'none'      无待确认前提（未启用 / 无前提 / 已确认）——调用方照常评估卖腿
    *   'confirmed' 前提条件成立，已锁存（仅当不需要确认帧补门：premise.confirmGate=false 或包非全因子代）——调用方照常评估卖腿
-   *   'holds'    ★前提条件刚成立、须确认帧补门——调用方 await _premiseConfirmGate（过=已确认；确认腿会拒=硬出口）
+   *   'holds'    ★前提条件刚成立、须确认帧补门——调用方 await _premiseConfirmGate（过=已确认；确认腿会拒=置 failed）
    *   'wait'      时限未到——调用方照常评估卖腿
-   *   'due'       ★时限已过（严格大于）仍未确认——调用方发硬出口（_premiseExit），本 tick 不再走常规卖腿评估
+   *   'due'       ★前提已判失效（时限已过仍未确认 / 确认腿门拒置 failed）——交由因子卖腿 premiseFailExit 离场
    * 只读因子表 + 写一次确认锁存；求值异常在求值器内归 false（= 未确认，时限到了照常离场）。
    */
   _premiseObserve(tokenAddress, factors, nowMs) {
     if (!this._premiseEnabled) return 'none';
     const p = this._factorAggregator.getEntryPremise(tokenAddress);
-    if (!p || p.confirmed || p.checking) return 'none';   // 评估中：等这次确认帧补门的结论（不重复发起、不按时限离场）
-    if (factors && this._premiseEval && this._premiseEval.holds(p.confirmTypeId, factors)) {
+    if (!p || p.confirmed || p.checking) return 'none';   // 评估中：等这次确认帧补门的结论（不重复发起、不按时限判断）
+    if (p.failed) return 'due';                           // 确认腿门拒终态（写一次）：不再确认，交由因子卖腿
+    if (factors && this._premiseEval && this._premiseEval.holds(p.confirmTypeId, factors, p.confirmCondition)) {
       // 确认帧补门（缺省开）：前提成立的那一刻按确认类型的 policy 过一遍统一门层——交给调用方 _premiseConfirmGate（async）
       if (p.confirmGate !== false && this._gateLayerUnified === true) {
         return this._factorAggregator.markEntryPremiseChecking(tokenAddress) ? 'holds' : 'none';
@@ -3036,21 +3038,18 @@ class AbstractTradingEngine extends ITradingEngine {
   }
 
   /**
-   * 时限已过仍未确认 → 硬出口全清（_emitPremiseExitSell：两引擎各自实现，走 _emitSellSignal 全清链——
-   * 不过卖确认窗 / 卖出过滤门）。卖/买执行中跳过（下轮 tick / 扫描重判重卖）。
-   * @returns {Promise<boolean>} 恒 true（调用方本 tick 不再走常规卖腿评估：待离场的票不该再被别的腿抢先评估）
+   * 前提失效卖路径（T367：硬出口改为策略包普通因子卖腿 premiseFailExit，经正常卖信号链路离场）：
+   * 子类实现——回测=_evaluateSellPathAt(虚拟时刻)；实时=_evaluateSellPath(墙钟, tick=null)。
+   * 仅在无 tick 的时限扫描路径调用（tick 路径天然走正常卖腿评估，无需重复调）。
    */
-  async _premiseExit(token, factors, nowMs, why = null) {
-    const tokenAddress = token.token;
-    if (!this._sellingTokens.has(tokenAddress) && !this._buyingTokens.has(tokenAddress)) {
-      await this._emitPremiseExitSell(token, factors, nowMs, why);
-    }
-    return true;
+  async _premiseEvaluateSellPath(_token, _factors, _nowMs) {
+    throw new Error('子类须实现 _premiseEvaluateSellPath');
   }
 
   /**
    * 时限扫描（实时 1s 墙钟定时器 / 回测主循环虚拟时钟 1s 节流）：只看「待确认」仓位——买入后没有新 tick
-   * 的票 tick 路径永不评估，须在这里按时限离场（因子 as-of=扫描时刻）。已确认 / 无前提的仓位零开销。
+   * 的票 tick 路径永不评估，须在这里按时限判前提并走正常卖路径（因子 as-of=扫描时刻）；因子 entryPremiseFailed=1
+   * 时策略包卖腿 premiseFailExit 触发。已确认 / 无前提的仓位零开销。
    */
   async _scanPremiseExit(nowMs) {
     if (!this._premiseEnabled) return;
@@ -3065,8 +3064,15 @@ class AbstractTradingEngine extends ITradingEngine {
       const factors = this._factorAggregator.buildFactorMap(tokenAddress, nowMs);
       if (!factors) continue;
       const verdict = this._premiseObserve(tokenAddress, factors, nowMs);
-      if (verdict === 'due') await this._premiseExit(token, factors, nowMs);
-      else if (verdict === 'holds') await this._premiseConfirmGate(token, factors, nowMs);
+      if (verdict === 'due') {
+        await this._premiseEvaluateSellPath(token, factors, nowMs);
+      } else if (verdict === 'holds') {
+        const _cg = await this._premiseConfirmGate(token, factors, nowMs);
+        if (_cg === 'due') {
+          const f2 = this._factorAggregator.buildFactorMap(tokenAddress, nowMs);
+          if (f2) await this._premiseEvaluateSellPath(token, f2, nowMs);
+        }
+      }
     }
   }
 
@@ -3096,7 +3102,9 @@ class AbstractTradingEngine extends ITradingEngine {
    * 涨幅键）fail-open 放行，同一批票在严格帧上会被拒；不补门 = 早买绕过了确认腿的门（首轮对拍 w2/w3「早买持有 ∧ 基线做市腿
    * 被拒」10 张全亏）。补门不是一次新信号：不写信号行（signalId=null + 屏蔽信号状态/元数据写入）、不记触发、不占冷却、
    * 不登记 FP 重试。评估异常 = 按未确认处理（时限到了照常离场），不冒充通过。
-   * @returns {Promise<'confirmed'|'due'|'none'|'error'>} due=已发硬出口
+   * T367：门拒 = 置前提 failed（写一次）并返回 'due'——由因子卖腿 premiseFailExit 经正常卖信号链路离场
+   *（调用方 due 后按新因子表评估卖路径）。
+   * @returns {Promise<'confirmed'|'due'|'none'|'error'>} due=已置前提失效（待因子卖腿离场）
    */
   async _premiseConfirmGate(token, factors, nowMs) {
     const tokenAddress = token.token;
@@ -3128,9 +3136,9 @@ class AbstractTradingEngine extends ITradingEngine {
       if (!this._factorAggregator.getEntryPremise(tokenAddress)) return 'none';   // 评估期间仓位已被别的腿平掉
       if (!(gl && gl.pass === true)) {
         const code = gl && gl.primary ? `${gl.primary.gate}:${gl.primary.code}` : '无结论';
+        this._factorAggregator.markEntryPremiseFailed(tokenAddress);
         this.logger.info(this._experimentId, 'EntryPremise',
-          `前提不成立 | ${sym} 确认腿的门在确认帧拒（${code}）→ 硬出口全清 | 持有=${((nowMs - p.sinceMs) / 1000).toFixed(1)}s`);
-        await this._premiseExit(token, factors, nowMs, `确认腿的门拒 ${code}`);
+          `前提不成立 | ${sym} 确认腿的门在确认帧拒（${code}）→ 置前提失效交因子卖腿离场（premiseFailExit） | 持有=${((nowMs - p.sinceMs) / 1000).toFixed(1)}s`);
         return 'due';
       }
       this._factorAggregator.confirmEntryPremise(tokenAddress, nowMs);
@@ -3144,18 +3152,6 @@ class AbstractTradingEngine extends ITradingEngine {
     } finally {
       this._factorAggregator.releaseEntryPremiseChecking(tokenAddress);
     }
-  }
-
-  /** 硬出口卖腿定义（两引擎 _emitPremiseExitSell 共用）：全清、立即卖、不过确认窗与过滤门 */
-  _premiseExitStrategy(tokenAddress, why = null) {
-    const p = this._factorAggregator.getEntryPremise(tokenAddress);
-    const who = p ? `${p.confirmTypeId} ${p.timeoutMs / 1000}s 内未成立` : '前提条件未成立';
-    // 两种离场：超时未确认（why=null）/ 确认帧补门被拒（why=确认腿的门拒原因）
-    return {
-      id: 'premiseExit', name: why ? `前提不成立离场(${why})` : `前提未确认离场(${who})`,
-      action: 'sell', sellPercentage: 1, cards: 'all', bypassDebounce: true,
-      priority: 0, lockTokenAfterSell: false, maxExecutions: null, cumulativeLossLockPct: null,
-    };
   }
 
   /**

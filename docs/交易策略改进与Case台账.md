@@ -10598,3 +10598,20 @@ AND tradedBlkCount >= 3 AND minMaxBlockSpan >= 3
 *状态*：代码已落 main（`56d46aba`）；策略包 policy 未动（仍含本臂，无需重新部署主包）；182 五窗 10 条 A/B 实验行保留。T325 案源票（0.114）仍被拦；大额捆绑（每钱包买额中位 ≥0.14 BNB）豁免。
 
 ## T368 做市币形态持续检测豁免（占号——正文随文档同步提交补齐）
+
+---
+
+## T367 早买确认判据改形态（去两条累积子句）+ 前提失效改因子卖腿 `premiseFailExit`（PT213 / 主包 v140 → v141；2026-12-17 用户裁定）
+
+*起因*：用户看第 0 窗回测 `dfe3d767` 票 BPrice `0x84ab128094215b2e12f5daffc97c817dd2057777` 信号页：13:58:06.4 早买腿 `mm_early_confirm` 买入（age 12.4s，21 笔 / 5 个有交易块）→ 13:58:10.0 premise 时限扫描（持 3.6s > 3s）以「前提未确认离场(market_maker_regular_pit 3s 内未成立)」硬出口全清（+1.06%），13:58:12 才来下一笔 tick，最高 14:01:26 报 2.672e-8（较卖点 +98.7%）；用户裁定「卖出是误伤」→ 诊断：买点帧严格判据只差 `tradedBlkCount 5<8`、`minMaxBlockSpan 5<8` 两条，13:58:10 扫描新增 `blockGapLe1Pct16=75<80`、`tradesPerSecSinceLaunch=1.4375<1.5`（23 笔 / 16s 龄摊薄）不成立 → 用户裁定「要求 `tradedBlkCount >= 8`、`minMaxBlockSpan >= 8` 没必要，就是要求做市币形态本身即可」→ 确认只改早买确认判据（不动普通做市币 P26 判据），且「把早买确认判据判定做市币不成立的时候发出一个由因子组成的卖出交易信号 / 做成因子卖腿（走正常信号）」。注：只删两条累积子句后本单 13:58:10 仍会因 blockGap=75 / tps=1.4375 离场（形态子句未过）——用户知情后仍选该口径；改动落在判据定义与离场表达形式。
+
+*实现（main 提交待记录；PT212 → **PT213**）*：
+- `src/market-analysis/point-type-router.js`：新增 `MM_REGULAR_PIT_CONDITION`（普通做市币判据单一真相源，类型 condition 引用它，文本不变）/ `deriveEarlyConfirmCondition()`（从普通做市币判据断言恰出现一次后删 `tradedBlkCount >= 8 AND ` 与 ` AND minMaxBlockSpan >= 8`）/ `MM_EARLY_CONFIRM_CONDITION`；`mm_early_confirm.premise` 新增 `confirmCondition: MM_EARLY_CONFIRM_CONDITION`（= 普通做市币判据去掉两条累积子句，保留 `tradedBlkCount <= 70` 与 blockGap/tps/actTotalBnb/bundle2/firstBlock/cluster/curVs 等全部其余条款）；`assertPointTypesValid` 追加 premise.confirmCondition 未知因子三防线校验；`POINT_TYPE_VERSION` PT213。
+- `src/trading-engine/core/entry-premise.js`：premise 可选键 `confirmCondition`（非空 + 语法校验；否定/缺键不补字段）；`normalizePremise` 归一化带出；`createPremiseEvaluator.holds(confirmTypeId, factors, confirmCondition?)` 支持覆盖判据（按 `type cond` 缓存 AST）；新增 `PREMISE_FAIL_FACTOR='entryPremiseFailed'` 与 `isPremiseFailLeg(leg)` 签名判定。
+- `src/services/FourMemeFactorAggregator.js`：`setEntryPremise` 存 `confirmCondition`/`failed:false`；新增 `markEntryPremiseFailed`（确认帧门拒置失效，写一次）；`_buildFactorMap` 计算并发射 `entryPremiseFailed`（待确认 ∧ 未确认 ∧〔failed ∨ now 严格 > sinceMs+timeoutMs〕→1，否则 0；随 now 走钟，禁 Date.now 不变）；`getFactorKeys` 探针自动收录。
+- `src/market-analysis/premise-fail-exit.js` + `scripts/deploy-trading-strategy.cjs`：新增普通卖腿 `premiseFailExit`「早买前提失效-超时全清」（condition `entryPremiseFailed == 1`，P0、cards all、bypassDebounce 立即卖、cooldown null），追加卖腿数组末位 index 19（位置 id `sell_19_0`；卖腿 19 → 20；主包 `trading-standard-v1` v140 → v141 待部署）。
+- `src/trading-engine/core/AbstractTradingEngine.js` + 两引擎：删除硬出口 `_premiseExit` / `_premiseExitStrategy` / `_emitPremiseExitSell`；`_premiseObserve` 传 `confirmCondition`，`p.failed` 终态恒 due；`_premiseConfirmGate` 门拒改 `markEntryPremiseFailed` 返回 due；`_scanPremiseExit` due → 子类 `_premiseEvaluateSellPath`（回测 `_evaluateSellPathAt(token, factors, nowMs)` / 实时 `_evaluateSellPath(tokenAddress, factors, null)`）走正常卖路径，holds 补门 due 时重建因子表再走；tick 路径 holds 仍确认补门且本 tick 不走卖腿，confirmed（超时后晚确认）重建因子表清 `entryPremiseFailed` 防陈旧误卖，due 落回原卖路径；两引擎 `_emitSellSignal` 成功分支 `if (EP.isPremiseFailLeg(strategy)) this._revertPremiseRound(token, now)`（撤回本轮回合 + 复位入场锚七键）。
+- 单测：`_test_entry_premise` 重写至 91 条（A11 confirmCondition 校验 / D4 覆盖判据 / F7 因子真值表/严格边界/failed 写一次/清仓清零 / G6/G7 硬出口退役+包腿形状 / H2/H4/H6 新接线源码锁 / H8 端到端因子 due 帧=1 / J10 腿条件真值+撤回签名接线 / K3 门拒→failed 终态恒 due / K6b 事故帧 tradedBlkCount=5 确认、blockGap=75 wait）；`_test_fourmeme_fa_factors` 新键白名单 `entryPremiseFailed`；`_test_sell_debounce_leg_config` / `_test_signals_leg_lookup` / `_test_t280g_bundle_pump_exit` / `_test_prior_buyers_gone_arm` C8 等同步 20 腿/PT213；相关单测全绿（独立 worktree 基于 origin/main 全量同步 T363 续三 PT212 / T368 后复跑）。
+
+*状态*：代码落 main；主包 v140 → v141 部署待 182 `--commit`；本单 13:58:10 按新确认判据仍因 blockGap=75/tps=1.4375 不成立而离场（用户知情），离场信号改由 `premiseFailExit` 正常卖信号链路发出（含 condition 与因子 chips；过卖出过滤门，本案 hit=0 不被拦）；本单 13:58:06.4 新确认判据成立（tradedBlkCount=5 不再拦、blockGap=81.25/tps=1.6935 过）——若确认评估在买点帧即发生则会直接确认（实际评估落在后续 tick；13:58:07 起 blockGap 被小 tick 拉到 75）。
+

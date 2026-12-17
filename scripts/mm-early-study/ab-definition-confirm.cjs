@@ -73,7 +73,7 @@ if (Array.isArray(POLICY.factorCheckArmActivate)) {
     .concat(EARLY_ONLY_ARMS);
 }
 // T354：确认逻辑改回纯形态判据——confirmGate:false（普通做市币判据成立即确认，不再按 policy 过统一门层）
-const PREMISE = { confirmType: CONFIRM_TYPE_ID, timeoutSec: TIMEOUT_SEC, confirmGate: false };
+const PREMISE = { confirmType: CONFIRM_TYPE_ID, timeoutSec: TIMEOUT_SEC, confirmGate: false, confirmCondition: REG.MM_EARLY_CONFIRM_CONDITION };
 
 /** 注册表条目（patch-registry-confirm.cjs 写入；键序即此处字面量序） */
 function buildEntry() {

@@ -100,9 +100,9 @@ const viaReg = (policy, tf) => FP.evaluateFactorPreBuy(cleanSnapshot(), { ...eng
 
 console.log('A. 纯函数真值表 + 版本与注册');
 const arm = FP.armMmMultiWalletBundle;
-check('A1 版本 FP111 / PT212；常量 60 / 0.14；注册：显式激活臂集末位、门码 [本臂]、门码总数 74、类别=参与结构', () => {
+check('A1 版本 FP111 / PT213；常量 60 / 0.14；注册：显式激活臂集末位、门码 [本臂]、门码总数 74、类别=参与结构', () => {
   assert.strictEqual(FP.FACTOR_PREBUY_VERSION, 'FP111');
-  assert.strictEqual(R.POINT_TYPE_VERSION, 'PT212');
+  assert.strictEqual(R.POINT_TYPE_VERSION, 'PT213');
   assert.strictEqual(FP.MM_MULTI_WALLET_BUNDLE_MIN_SHARE_PCT, 60);
   assert.strictEqual(FP.MM_MULTI_WALLET_BUNDLE_SMALL_PER_WALLET_MEDIAN_BNB, 0.14);
   assert.ok(FP.ACTIVATION_ONLY_ARM_CODES.has(ARM));

@@ -4174,20 +4174,39 @@ class FourMemeFactorAggregator extends EventEmitter {
      * 覆盖写（每个仓位各自一份——早买离场后同一票被普通做市腿再买 = 新仓位无前提；与 _boughtByPointType /
      * _entryActTotalBnb30s 的「写一次首买定终身」刻意不同）；clearBuyState 仓位全清即清（与 burst 承接冷盘
      * _bcArm 同款——防陈旧前提作用到下一个仓位〔手工买 / 重启恢复持仓不经策略买成交点 = null = 机制不生效〕）。
-     * 形状非法 → no-op 返回 false（不写脏值）。不进因子表：离场由引擎时限驱动，不靠卖腿条件表达式。
+     * 形状非法 → no-op 返回 false（不写脏值）。T367：前提状态投影为因子键 `entryPremiseFailed`（buildFactorMap
+     * 现算：待确认 ∧ 未确认 ∧〔failed=true ∨ now > sinceMs+timeoutMs〕→ 1，否则 0），由策略包因子卖腿消费。
      * @param {string} tokenAddress
-     * @param {{confirmTypeId:string, sinceMs:number, timeoutMs:number}|null} premise
+     * @param {{confirmTypeId:string, sinceMs:number, timeoutMs:number, confirmGate?:boolean, confirmCondition?:string}|null} premise
      * @returns {boolean} 是否写入
      */
     setEntryPremise(tokenAddress, premise) {
         const state = this._states.get(tokenAddress);
         if (!state) return false;
         if (premise === null || premise === undefined) { state._entryPremise = null; return true; }
-        const { confirmTypeId, sinceMs, timeoutMs, confirmGate } = premise || {};
+        const { confirmTypeId, sinceMs, timeoutMs, confirmGate, confirmCondition } = premise || {};
         if (typeof confirmTypeId !== 'string' || !confirmTypeId
             || typeof sinceMs !== 'number' || !Number.isFinite(sinceMs)
             || typeof timeoutMs !== 'number' || !Number.isFinite(timeoutMs) || timeoutMs <= 0) return false;
-        state._entryPremise = { confirmTypeId, sinceMs, timeoutMs, confirmGate: confirmGate !== false, confirmed: false, confirmedAtMs: null, checking: false };
+        if (confirmCondition !== undefined && confirmCondition !== null
+            && (typeof confirmCondition !== 'string' || !confirmCondition.trim())) return false;
+        state._entryPremise = {
+            confirmTypeId, sinceMs, timeoutMs, confirmGate: confirmGate !== false,
+            confirmCondition: typeof confirmCondition === 'string' ? confirmCondition : null,
+            failed: false, confirmed: false, confirmedAtMs: null, checking: false,
+        };
+        return true;
+    }
+
+    /**
+     * T367：确认腿在确认帧门拒 = 前提判失效（终态，写一次；此前已确认 / 无前提 / 未注册 → false）。
+     * 置位后 entryPremiseFailed 因子恒 1（即便之后因子表短暂满足确认判据也不再翻案），由因子卖腿离场。
+     */
+    markEntryPremiseFailed(tokenAddress) {
+        const state = this._states.get(tokenAddress);
+        const p = state ? state._entryPremise : null;
+        if (!p || p.confirmed || p.failed) return false;
+        p.failed = true;
         return true;
     }
 
@@ -4778,7 +4797,8 @@ class FourMemeFactorAggregator extends EventEmitter {
         // 通过门 weak_zhuang 的 domain 键（markEntryWeakZhuang）
         _entryWeakZhuangShape: null,
         // T319 续二 买入前提确认：本仓「待确认 / 已确认」的前提（策略买成交点覆盖写 setEntryPremise；
-        // 仓位全清即清）。null=无前提（手工买 / 重启恢复 / 买入类型不带 premise）。不进因子表
+        // 仓位全清即清）。null=无前提（手工买 / 重启恢复 / 买入类型不带 premise）。T367 起投影为因子键
+        // entryPremiseFailed（buildFactorMap 现算，条件表达式直接消费）
         _entryPremise: null,
         // 纠正过错式买入（2026-12-02）：最近一次策略卖出腿 kind（覆盖写 markLastExitKind，
         // 'stall'/'downtrend'/'weak_zhuang'/'mm_exit'/'other'；null=从未策略卖出）。回补腿 condition
@@ -8617,6 +8637,14 @@ class FourMemeFactorAggregator extends EventEmitter {
             ? parseFloat((100 * state._rtExactSellCount / state._rtTotalSells).toFixed(2))
             : null;
         const _crossWalletExactSellCount = state._rtCrossExactSellCount;
+        // T367 买入前提失效因子（策略包因子卖腿 premiseFailExit 的触发条件 `entryPremiseFailed == 1`）：
+        // 待确认 ∧ 未确认 ∧（确认腿门拒置 failed=true ∨ now 严格超过 sinceMs+timeoutMs）→ 1，否则 0
+        //（无前提 / 已确认 / 未超时 → 0 有证据零值；随 now 入参走钟，回测禁 Date.now 口径不变）
+        const _epSt = state._entryPremise;
+        const _entryPremiseFailed = (_epSt && !_epSt.confirmed
+            && (_epSt.failed === true
+                || (typeof now === 'number' && Number.isFinite(now) && now > _epSt.sinceMs + _epSt.timeoutMs)))
+            ? 1 : 0;
         const factors = {
             age,
             tokenAgeSec,
@@ -8939,6 +8967,9 @@ class FourMemeFactorAggregator extends EventEmitter {
             // 做市形态破位 / 做市币止损腿 / 硬止损排除 / 亏损形态失去豁免）按 market-maker-types.js
             // 的做市类型清单判臂（T313 起两个做市类型）——重启恢复由引擎从 trade metadata 回填
             boughtByPointType: state._boughtByPointType != null ? state._boughtByPointType : null,
+            // T367 买入前提失效（1=待确认∧未确认∧已超时/确认腿门拒；0=无前提/已确认/未超时）——
+            // 策略包因子卖腿 premiseFailExit 触发条件；随 now 走钟
+            entryPremiseFailed: _entryPremiseFailed,
             // 买入点位时刻前 30s 成交额（T265 续二 低活跃度断流过滤门判据源；写一次
             // markEntryActivity；null=未锁存=门层不生效——断流止损照常）
             entryActTotalBnb30s: state._entryActTotalBnb30s != null ? state._entryActTotalBnb30s : null,

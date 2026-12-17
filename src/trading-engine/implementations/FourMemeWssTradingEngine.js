@@ -36,6 +36,7 @@
 
 const { TradingMode, EngineStatus } = require('../interfaces/ITradingEngine');
 const { AbstractTradingEngine } = require('../core/AbstractTradingEngine');
+const EP = require('../core/entry-premise');
 const { TxSeenSignal } = require('../core/TxSeenSignal.js');
 const { createIpfsCacheWriter } = require('../core/IpfsCacheWriter.js');
 const { BURST_COOLDOWN_DEFAULTS, evaluateBurstCooldown } = require('../core/burst-cooldown-exit');
@@ -1098,8 +1099,9 @@ class FourMemeWssTradingEngine extends AbstractTradingEngine {
       }, 1000);
     }
 
-    // T319 续二 买入前提确认：时限扫描（1s 墙钟；burst 承接冷盘同组织）——买入后没有新 tick 的待确认仓位
-    // 在这里按时限离场；有 tick 的仓位由 _onFactorsUpdated 持仓路径逐 tick 判。只在有带前提的激活类型时挂
+    // T319 续二 / T367 买入前提确认：时限扫描（1s 墙钟；burst 承接冷盘同组织）——买入后没有新 tick 的待确认仓位
+    // 在这里按时限判前提并走正常卖路径（因子卖腿 premiseFailExit）；有 tick 的仓位由 _onFactorsUpdated 持仓路径逐 tick 判。
+    // 只在有带前提的激活类型时挂
     if (this._premiseEnabled) {
       this._intervals.premiseExit = setInterval(() => {
         this._scanPremiseExit(Date.now()).catch(err => {
@@ -2019,22 +2021,23 @@ class FourMemeWssTradingEngine extends AbstractTradingEngine {
 
     // 卖腿：持有中每 tick 实时评估（止损/止盈时间敏感，不去抖）
     if (token.status === 'bought' && !this._buyingTokens.has(tokenAddress)) {
-      // T319 续二 买入前提确认：待确认仓位先判前提——成立=锁存确认；时限已过（严格大于）仍未成立=硬出口
-      // 全清（本 tick 不再评估卖腿）；其余情形照常。与回测主循环持仓路径同构挂点
+      // T319 续二 / T367 买入前提确认：待确认仓位先判前提——成立=锁存确认；时限已过（严格大于）仍未成立 /
+      // 确认腿门拒 = entryPremiseFailed=1，交由正常卖路径里的策略包因子卖腿 premiseFailExit 离场；
+      // 其余情形照常评估卖腿。与回测主循环持仓路径同构挂点
       if (this._premiseEnabled) {
-        const _premiseVerdict = this._premiseObserve(tokenAddress, factors, Date.now());
-        if (_premiseVerdict === 'due') {
-          this._premiseExit(token, factors, Date.now())
-            .catch(e => this.logger.error(this._experimentId, 'EntryPremise',
-              `${token.symbol || tokenAddress.slice(0, 10)} 前提未确认离场异常: ${e.message}`));
-          return;
-        }
+        const _nowPremise = Date.now();
+        const _premiseVerdict = this._premiseObserve(tokenAddress, factors, _nowPremise);
         if (_premiseVerdict === 'holds') {
-          // 前提条件刚成立 = 确认腿的买点：确认帧补门（过=已确认；确认腿会拒=硬出口），本 tick 不走卖腿
-          this._premiseConfirmGate(token, factors, Date.now())
+          // 前提条件刚成立 = 确认腿的买点：确认帧补门（过=已确认；确认腿会拒=置前提失效交因子卖腿），本 tick 不走卖腿
+          this._premiseConfirmGate(token, factors, _nowPremise)
             .catch(e => this.logger.error(this._experimentId, 'EntryPremise',
               `${token.symbol || tokenAddress.slice(0, 10)} 前提确认补门异常: ${e.message}`));
           return;
+        }
+        if (_premiseVerdict === 'confirmed') {
+          // 刚确认（可能发生在超时后的持有 tick）：重建因子表清掉可能已置位的 entryPremiseFailed，
+          // 否则同 tick 正常卖路径会按陈旧因子表误触发前提失效卖腿
+          factors = this._factorAggregator.buildFactorMap(tokenAddress, _nowPremise) || factors;
         }
       }
       // T333 首块买入钱包清仓硬出口（普通做市币）：持仓后 3 秒内首块买入钱包清仓 → 立即全清
@@ -3605,19 +3608,11 @@ class FourMemeWssTradingEngine extends AbstractTradingEngine {
   }
 
   /**
-   * T319 续二 前提未确认离场（实时版；burst 承接冷盘 / cheat 清仓同族硬出口：bypass 立即全清，不走卖确认窗 /
-   * 卖出过滤门——「买入是因为它是做市币，前提不成立了就快速卖出」）。卖出失败不清除锁存：下个 tick /
-   * 1s 扫描重判重卖。live 成交走 _executeSellLive 既有防线（minOut 锚 / 熔断 / 记账钳制）。
+   * T367：前提失效卖路径（无 tick 时限扫描路径调用）= 正常卖路径评估（tick=null，墙钟 nowMs 由扫描侧对齐）——
+   * 策略包因子卖腿 premiseFailExit（condition `entryPremiseFailed == 1`）经正常卖信号链路触发全清。
    */
-  async _emitPremiseExitSell(token, factors, nowMs, why = null) {
-    const strategy = this._premiseExitStrategy(token.token, why);
-    const p = this._factorAggregator.getEntryPremise(token.token);
-    this.logger.info(this._experimentId, 'EntryPremise',
-      `${token.symbol || token.token.slice(0, 10)} 触发${strategy.name} | 持有=${p ? ((nowMs - p.sinceMs) / 1000).toFixed(1) : '?'}s | profitPercent=${factors.profitPercent?.toFixed(1)}%`);
-    const result = await this._emitSellSignal(token, strategy, factors, null);
-    // 前提没成立 = 这一轮不算数：撤掉这次全清记下的「已完成交易对」，该票对首买腿（含普通做市腿）重新可见
-    if (result && result.success && this._premiseEnabled) this._revertPremiseRound(token, Date.now());
-    return result;
+  async _premiseEvaluateSellPath(token, factors, _nowMs) {
+    return this._evaluateSellPath(token.token, factors, null);
   }
 
   /**
@@ -4242,6 +4237,9 @@ class FourMemeWssTradingEngine extends AbstractTradingEngine {
       if (result && result.success) {
         this._tokenPool.recordStrategyExecution(token.token, token.chain, strategy.id);
         this._sellConfirmDebouncer.clear(tokenAddress);
+        // T367 前提失效因子卖腿离场 = 这一轮不算数：撤回本轮「已完成交易对」并复位入场锚
+        //（T319 续二 续语义保留；原硬出口钩子移到普通卖腿成功分支）
+        if (EP.isPremiseFailLeg(strategy)) this._revertPremiseRound(token, Date.now());
 
         // 纠正过错式买入（2026-12-02）：锁存最近一次策略卖出腿 kind（覆盖写）+ 卖出时刻
         // （secSinceLastExit 现算原料）——回补腿按 lastExitKind 区分「止损后回补」vs「断流后回补」；
