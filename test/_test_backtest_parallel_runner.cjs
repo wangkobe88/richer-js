@@ -132,6 +132,16 @@ console.log('D. 失败重试 / 不可冻结混合');
   p2.onFinish(p2.tasks[1], true);
   nx = p2.nextRunnable();
   ok(nx.task.id === 'A3' && nx.frozen === false, 'D6 frozen 结束后非冻结任务才启动');
+
+  // frozen 失败 → 快照作废，后续同 scope 退回正常预热
+  const p3 = createPlanner(mkTasks([['A1', 'A'], ['A2', 'A'], ['A3', 'A']]), 'auto');
+  nx = p3.nextRunnable(); p3.onStart(nx.task, nx.frozen);
+  p3.onFinish(p3.tasks[0], true);
+  nx = p3.nextRunnable(); p3.onStart(nx.task, nx.frozen); // A2 frozen
+  p3.onFinish(p3.tasks[1], false); // frozen 失败
+  ok(p3.scopeStates.get('A').snapshotReady === false, 'D7 frozen 失败 → snapshotReady 作废');
+  nx = p3.nextRunnable();
+  ok(nx.task.id === 'A3' && nx.frozen === false, 'D8 后续同 scope 任务退回正常模式预热');
 }
 
 console.log('E. runner 脚本源码锁');

@@ -115,6 +115,9 @@ function createPlanner(rawTasks, mode = 'auto') {
     if (task.frozen) {
       ss.frozenRunning -= 1;
       if (ss.frozenRunning < 0) throw new Error('frozenRunning 计数异常');
+      // frozen 失败视为该快照不可信（可能缓存 sidecar 缺失/损坏或平台集未覆盖）→
+      // 后续同 scope 任务退回正常模式预热，不在坏快照上连环失败
+      if (!task.ok) ss.snapshotReady = false;
     } else {
       ss.normalRunning = false;
       ss.snapshotReady = task.ok; // 正常模式成功才可作为 frozen 快照源
