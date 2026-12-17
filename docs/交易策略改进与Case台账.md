@@ -10173,3 +10173,19 @@ AND tradedBlkCount >= 3 AND minMaxBlockSpan >= 3
 ## T361 首块买入钱包清仓硬出口·下跌趋势确认门（2026-12-17，占号——正文随文档同步提交补齐）
 
 *起因*：用户在 T359 同秒承接豁免否证后提出「首块买入钱包清仓 我觉得最好还是要累加一个，需要形成一定的下跌趋势，就是倾向于清仓，但是如果无下跌趋势就不要做」。
+
+---
+
+## T362 强势做市币（`market_maker_rhythm_pit`）重新激活 + P20 判据首块口径修正（PT203 / 主包 v137；2026-12-17 用户裁定）
+
+*起因*：用户看第 0 窗回测 `w0-1216-1217` 票 `0x7bb9ade749fa6de6adb6e9c6817d021c2cd67777`（flap，12:08:38 创建，19 分钟后毕业至 9.32e-8）信号页——两条买入信号（P29 早买 `mm_early_confirm` 12:08:41.55 / P26 `market_maker_regular_pit` 12:08:43.35）被做市买点帧门 FP 拦（首个有效拒 `mm_double_giant_block` 2.74≥2.6；另有 `mm_pure_pair_share` 98.7%/98.13%、`mm_burst_then_dry` 1.74/5.03%、`mm_early_high_ath` 214.23%、`mm_fast_block_pull` 132.54%、`mm_multi_wallet_bundle` 60%、`mm_big_block_buy` 1.74 等）→ 用户问「之前的老做市买入臂是不是能召回」→ 核对 `market_maker_rhythm_pit`（P20，「强势做市币」）判据发现其 `firstBlockBuyShare < 0.25` 卡点实为口径错位：`firstBlockBuyShare` 是「首买起 `firstBlockWindowMs=3000` 毫秒脉冲窗买入 ÷ 当时总买入」（BSC 1 block≈3s 时代的首块适配，现 BSC 0.45s/块 3 秒跨 6 块），本票 3.55s/5.35s 帧值 0.965/0.663 而真正「首个成交块（blockNumber===firstBlockNumber）买入额 ÷ 截至买点总买入额 ×100%」的键是 T334 `firstBlockBuyAmountSharePct`（P29 帧 16.76%、P26 帧 11.51% <25）。若按首块口径，P20 在 P26 帧（age 5.35s）其余子句全过（tradedBlkCount 11∈[8,20]、minMaxBlockSpan 11≥8、actTotal 8.29、tps 6.73、gapLe1 100、density 70、bundle2 98.13、clusterShare 25.3、curVs 181.5、famous 4.3/4.9/1、top1 9.38、top2 24.02、dev 2.68）即可召回；再往后 `tradedBlkCount≤20` 在 t+11s 溢出、`firstBlockBuyShare` 到 t+173s 才稀释到 <0.25（时间窗互斥）。用户裁定「把 P20 那条判据改成首块口径（firstBlockBuyAmountSharePct < 25）并配套单测。我觉得可以的话，就修改后打开强势做市臂吧，在某一些市场场景它是可以盈利的」。
+
+*改动*：
+- `src/market-analysis/point-type-router.js`：`market_maker_rhythm_pit` 判据 `firstBlockBuyShare < 0.25` → `firstBlockBuyAmountSharePct < 25`；`active: false → true`（缺省重新激活、排位在普通做市币之前；policy 全豁不变——不走普通做市币的 17 条做市买点帧门）；`POINT_TYPE_VERSION` PT202 → **PT203**。
+- `scripts/deploy-trading-strategy.cjs`：主包 P20 腿 condition 同步（两层同文）→ 部署后主包 v136 → v137（deploy 脚本自动 version+1）。
+- 缺省停用类型 4→3：`strongbacker_solo_dance` / `unfired_low_activity` / `high_hold_retail`（`market_maker_rhythm_pit` 重新激活）；主包缺省组装腿 +P20（P17/P27 仍停用）。
+- 单测：`_test_mm_regular_type` 重写 A1/A3/E1~E5 + 新增 E6（首块口径正反证 + 案源 0x7bb9…7777 P26 帧真值命中；恰线 25 / null fail-closed → 回落普通做市币）；`_test_point_type_router` G12、`_test_point_types_picker` A8/A9/A11、`_test_strategy_pack` E1d/E7a/F2、`_test_dev_unwound_arm` D1/F3、`_test_factor_gate_categories` SNAP_MM 夹具同步；全量测试 PT202 版本锁统一 bump PT203（26 文件）+ prior_buyers_gone 白名单加 203。
+
+*回归（CAS20BNB `0xca5204f98bcd1c57e8b6a34fb2c634244dfc7777`，flap，10:26:52 创建 9 秒闪电毕业，81 ticks / 19 块）*：本地 FA 重放（registerToken createdAtMs=1797416812000 / totalSupply 1e9 / creator 0x6365f0eb…0d59 / createTxHash 0xa8ecf49d…）逐 tick 评新 P20 判据 → **全部帧 false**：age≥3s 首帧 curVs 已 369%（`(famousLifetimeBuyN >= 1 OR currentVsLaunchPct <= 100)` 不满足——famous 名单 51 址 0 命中，famousLifetimeBuyN=0；且 t+7s 起 curVs 602~1200 越过 600 上界）；t+4s~t+6s 其余子句全过（tradedBlkCount 8~14、span 8~14、trades 30~54、density 85.7~90、fbAmtShare 17.9~14.9、bundle2 74.9~79.8、clusterShare 12.6~10.5），卡点即 famous 子句。旧键口径同票也不成立（firstBlockBuyShare 0.948→0.55 从未 <0.25）。结论：T362 改后 CAS20BNB 仍不能被强势做市臂召回（需放宽 famous 子句/curVs 上界，待用户裁定）。
+
+*状态*：代码改动 + 本地单测全绿；待 commit/push + 182 部署（主包 v137）；**存量实验的 `config.pointTypes.active` 是显式全表 → 打开强势做市臂不自动生效**（新克隆 `--point-types default` / 显式开启才吃到）；运行中实盘/虚拟需重启或新建实验。未做引擎 A/B（用户知情「某些市场场景可以盈利」）。

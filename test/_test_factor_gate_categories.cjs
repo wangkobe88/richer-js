@@ -477,7 +477,7 @@ console.log('\nD. ⓪点位类型通路卡：判据表达式 + 逐子句因子 c
   // 真实快照：bt 实验 3cc285ba 的 0x8861…7777（market_maker_rhythm_pit，PT72 命中票）
   const SNAP_MM = { tokenAgeSec: 36.2, actTotalBnb: 4.5, currentVsLaunchPct: 150.58,
     tradesPerSecSinceLaunch: 2.5, blockGapLe1Pct16: 90, bundleBlockDensityPct: 60,
-    firstBlockBuyShare: 0.15, tradedBlkCount: 12, minMaxBlockSpan: 12,
+    firstBlockBuyAmountSharePct: 15, tradedBlkCount: 12, minMaxBlockSpan: 12,
     bundle2WalletBnbSharePct: 70, launchBundleClusterSharePct: 20,
     sinceLaunchTrades: 40, famousBuySharePct: 5, famousHoldSharePct: 3,
     famousLifetimeBuyN: 2, top1HolderSupplyPct: 8, top2HolderCircPct: 25,

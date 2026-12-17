@@ -76,11 +76,11 @@ const SIXTEEN_ARMS = [...FIFTEEN_ARMS, SIXTEENTH];
 const SEVENTEENTH = 'mm_tail_quiet';
 const SEVENTEEN_ARMS = [...SIXTEEN_ARMS, SEVENTEENTH];
 
-// 旧判据（T240 / T298 一线，PT137 定稿 + T304 dev 子句）——两版并存落地时「一字不动」的留档文本
+// 旧判据（T240 / T298 一线，PT137 定稿 + T304 dev 子句；T361 首块口径修正：firstBlockBuyShare<0.25 → firstBlockBuyAmountSharePct<25）
 const OLD_COND = 'tokenAgeSec >= 3 AND (actTotalBnb >= 3.75 OR currentVsLaunchPct <= 100) '
     + 'AND tradesPerSecSinceLaunch >= 1.5 AND blockGapLe1Pct16 >= 85 '
     + 'AND bundleBlockDensityPct >= 55 '
-    + 'AND firstBlockBuyShare < 0.25 '
+    + 'AND firstBlockBuyAmountSharePct < 25 '
     + 'AND tradedBlkCount >= 8 '
     + 'AND minMaxBlockSpan >= 8 '
     + 'AND bundle2WalletBnbSharePct >= 60 '
@@ -163,10 +163,10 @@ const decideReal = (typeId, tf, snap) => {
 
 // ══════════════════════════════════════════════════════════════════════════════════
 console.log(`A. 注册表条目（版本 ${R.POINT_TYPE_VERSION}）`);
-check('A1 旧类型「强势做市币」：id 不变、active:false、label 改名、判据与 policy 一字不动（PT171）', () => {
+check('A1 旧类型「强势做市币」：id 不变、active:true（T361 重新激活）、label、判据（T361 首块口径）与 policy', () => {
     assert.ok(OLD, '旧类型缺失');
-    assert.strictEqual(R.POINT_TYPE_VERSION, 'PT202');
-    assert.strictEqual(OLD.active, false);
+    assert.strictEqual(R.POINT_TYPE_VERSION, 'PT203');
+    assert.strictEqual(OLD.active, true);
     assert.strictEqual(OLD.label, OLD_LABEL);
     assert.strictEqual(OLD.condition, OLD_COND);
     assert.deepStrictEqual(OLD.policy, OLD_POLICY);
@@ -186,9 +186,11 @@ check('A3 ★排位：新类型紧随旧类型之后（持续上涨 → 旧做�
     assert.strictEqual(ids[ids.indexOf(NEW_ID) + 1], 'mm_early_confirm', 'T319 续二 早买待确认紧随普通做市币之后');
     assert.strictEqual(ids[ids.indexOf('mm_early_confirm') + 1], 'unfired_low_activity');
     const eff = R.POINT_TYPES.filter((t) => t.active !== false).map((t) => t.id);
-    assert.ok(!eff.includes(OLD_ID), '缺省有效阶梯里没有旧做市类型');
-    assert.deepStrictEqual(eff.slice(eff.indexOf(NEW_ID) - 1, eff.indexOf(NEW_ID) + 3), ['steady_trend_climb', NEW_ID, 'mm_early_confirm', 'normal'],
-        '缺省下新做市类型前一位=持续上涨、后两位=早买待确认 → normal（T356 未火低活/high_hold_retail 缺省不激活）');
+    assert.ok(eff.includes(OLD_ID), 'T361 起缺省有效阶梯里有旧做市类型（强势做市币）');
+    assert.strictEqual(eff[eff.indexOf(OLD_ID) - 1], 'steady_trend_climb');
+    assert.strictEqual(eff[eff.indexOf(OLD_ID) + 1], NEW_ID, '缺省下强势做市币紧随持续上涨、其后为普通做市币');
+    assert.deepStrictEqual(eff.slice(eff.indexOf(NEW_ID) + 1, eff.indexOf(NEW_ID) + 3), ['mm_early_confirm', 'normal'],
+        '普通做市币之后：早买待确认 → normal（T356 未火低活/high_hold_retail 缺省不激活）');
     assert.strictEqual(ids[ids.length - 1], 'normal');
     assert.strictEqual(R.POINT_TYPES.length, 14);
 });
@@ -464,63 +466,84 @@ const BOTH = {
     tokenAgeSec: 12, actTotalBnb: 4, tradesPerSecSinceLaunch: 2, blockGapLe1Pct16: 90,
     bundle2WalletBnbSharePct: 70, launchBundleClusterSharePct: 20, currentVsLaunchPct: 200, minMaxBlockSpan: 12,
     tradedBlkCount: 20, firstBlockBuySupplyPct: 10,
-    bundleBlockDensityPct: 70, firstBlockBuyShare: 0.2, sinceLaunchTrades: 60,
+    bundleBlockDensityPct: 70, firstBlockBuyAmountSharePct: 15, sinceLaunchTrades: 60,
     famousBuySharePct: 5, famousHoldSharePct: 3, famousLifetimeBuyN: 1, top1HolderSupplyPct: 5, top2HolderCircPct: 10,
+    devSelfBuySupplyPct: 0, devHoldSupplyPct: 0,
 };
-const ON_OLD = R.effectivePointTypeActive({ [OLD_ID]: true });
+const OFF_OLD = R.effectivePointTypeActive({ [OLD_ID]: false });
 const OFF_NEW = R.effectivePointTypeActive({ [NEW_ID]: false });
-check('E1 ★缺省：同时满足两版判据 → 归普通做市币（强势做市币被跳过）、带新类型 policy、快照含十一条判据键', () => {
+check('E1 ★缺省：同时满足两版判据 → 强势做市币先认领（T361 重新激活、排位在普通做市币之前）、带旧类型 policy 与判据快照键', () => {
     const r = R.classifyPointType(BOTH);
+    assert.strictEqual(r.type, OLD_ID);
+    assert.deepStrictEqual(r.policy, OLD_POLICY);
+    assert.strictEqual(r.version, 'PT203');
+    assert.strictEqual(r.label, OLD_LABEL);
+    assert.deepStrictEqual(Object.keys(r.snapshot).sort(), ['actTotalBnb', 'blockGapLe1Pct16', 'bundle2WalletBnbSharePct', 'bundleBlockDensityPct',
+        'currentVsLaunchPct', 'devHoldSupplyPct', 'devSelfBuySupplyPct', 'famousBuySharePct', 'famousHoldSharePct', 'famousLifetimeBuyN',
+        'firstBlockBuyAmountSharePct', 'launchBundleClusterSharePct', 'minMaxBlockSpan', 'sinceLaunchTrades', 'tokenAgeSec', 'top1HolderSupplyPct',
+        'top2HolderCircPct', 'tradedBlkCount', 'tradesPerSecSinceLaunch'].sort());
+});
+check('E2 实验级停用强势做市币：同时满足两版 → 归普通做市币、带新类型 policy 与快照键（T361 起缺省是旧类型先认领）', () => {
+    const r = R.classifyPointType(BOTH, OFF_OLD);
     assert.strictEqual(r.type, NEW_ID);
     assert.deepStrictEqual(r.policy, NEW_POLICY);
-    assert.strictEqual(r.version, 'PT202');
+    assert.strictEqual(r.version, 'PT203');
     assert.strictEqual(r.label, NEW_LABEL);
     assert.deepStrictEqual(Object.keys(r.snapshot).sort(), ['actTotalBnb', 'blockGapLe1Pct16', 'bundle2WalletBnbSharePct', 'currentVsLaunchPct', 'firstBlockBuySupplyPct',
         'launchBundleClusterSharePct', 'minMaxBlockSpan', 'tokenAgeSec', 'tradedBlkCount', 'tradesPerSecSinceLaunch'].sort());
 });
-check('E2 实验级重新启用强势做市币：同时满足两版 → 强势做市币先认领（排位在前）、带旧类型 policy', () => {
-    const r = R.classifyPointType(BOTH, ON_OLD);
-    assert.strictEqual(r.type, OLD_ID);
-    assert.deepStrictEqual(r.policy, OLD_POLICY);
-    assert.strictEqual(r.label, OLD_LABEL);
-});
-check('E3 只满足旧判据（首块买入占总供应 ≥20%）：缺省不归任何做市类型（回落后续类型）；启用旧类型后才归强势做市币', () => {
+check('E3 只满足旧判据（首块买入占总供应 ≥20%）：缺省归强势做市币；停用旧类型后不归任何做市类型（回落后续类型）', () => {
     const f = { ...BOTH, firstBlockBuySupplyPct: 25 };
     const r = R.classifyPointType(f);
-    assert.ok(r.type !== NEW_ID && r.type !== OLD_ID && r.type !== 'mm_early_confirm', `缺省落点 ${r.type}`);
-    assert.deepStrictEqual(r.policy, {});
-    assert.strictEqual(R.classifyPointType(f, ON_OLD).type, OLD_ID);
+    assert.strictEqual(r.type, OLD_ID);
+    assert.deepStrictEqual(r.policy, OLD_POLICY);
+    const off = R.classifyPointType(f, OFF_OLD);
+    assert.ok(off.type !== NEW_ID && off.type !== OLD_ID && off.type !== 'mm_early_confirm', `停用旧类型后落点 ${off.type}`);
+    assert.deepStrictEqual(off.policy, {});
 });
-check('E4 只满足新判据（捆绑密度 <55、块数 50）：缺省归普通做市币；启用旧类型后仍是普通做市币（旧判据不成立）', () => {
+check('E4 只满足新判据（捆绑密度 <55、块数 50）：缺省归普通做市币（旧判据不成立）；停用旧类型后仍是普通做市币', () => {
     const f = { ...BOTH, bundleBlockDensityPct: 30, tradedBlkCount: 50 };
     assert.strictEqual(R.classifyPointType(f).type, NEW_ID);
-    assert.strictEqual(R.classifyPointType(f, ON_OLD).type, NEW_ID);
+    assert.strictEqual(R.classifyPointType(f, OFF_OLD).type, NEW_ID);
 });
-check('E5 实验级停用普通做市币：回落后续类型（与关闭前逐位相同于「本来就不满足做市判据」的落点）', () => {
-    const r = R.classifyPointType(BOTH, OFF_NEW);
-    // T319 续二 起紧随普通做市币之后的是早买待确认（其判据更宽，BOTH 满足）——停用普通做市币会落到它
-    assert.strictEqual(r.type, 'mm_early_confirm');
-    assert.deepStrictEqual(r.policy, EARLY_POLICY);
-    const offBoth = R.effectivePointTypeActive({ [NEW_ID]: false, mm_early_confirm: false });
+check('E5 实验级停用普通做市币：BOTH 缺省仍归强势做市币；两者都停用 → 回落早买待确认；新判据子句逐条拆掉（停用旧类型下）都不再归普通做市币', () => {
+    assert.strictEqual(R.classifyPointType(BOTH, OFF_NEW).type, OLD_ID);
+    const offBoth = R.effectivePointTypeActive({ [OLD_ID]: false, [NEW_ID]: false });
     const r2 = R.classifyPointType(BOTH, offBoth);
-    assert.ok(r2.type !== NEW_ID && r2.type !== OLD_ID && r2.type !== 'mm_early_confirm');
-    assert.deepStrictEqual(r2.policy, {});
-    // 新判据十一子句逐条拆掉：缺省下都不再归普通做市币（没有哪条子句是摆设）
+    // T319 续二 起紧随普通做市币之后的是早买待确认（其判据更宽，BOTH 满足）
+    assert.strictEqual(r2.type, 'mm_early_confirm');
+    assert.deepStrictEqual(r2.policy, EARLY_POLICY);
+    // 新判据十一子句逐条拆掉：停用旧类型下都不再归普通做市币（没有哪条子句是摆设）
     const broken = [{ tokenAgeSec: 2.9 }, { actTotalBnb: 2.49 }, { tradesPerSecSinceLaunch: 1.49 }, { blockGapLe1Pct16: 79.99 }, { bundle2WalletBnbSharePct: 59.99 },
         { firstBlockBuySupplyPct: 20 }, { launchBundleClusterSharePct: 40.01 }, { currentVsLaunchPct: 79.99 }, { currentVsLaunchPct: 200.01 },
         { tradedBlkCount: 7 }, { tradedBlkCount: 70.01 }, { minMaxBlockSpan: 7.99 }];
     for (const patch of broken) {
-        const out = R.classifyPointType({ ...BOTH, ...patch });
+        const out = R.classifyPointType({ ...BOTH, ...patch }, OFF_OLD);
         assert.notStrictEqual(out.type, NEW_ID, `子句未起作用：${JSON.stringify(patch)}`);
     }
     for (const ok of [{ tokenAgeSec: 3 }, { actTotalBnb: 2.5 }, { tradesPerSecSinceLaunch: 1.5 }, { blockGapLe1Pct16: 80 }, { bundle2WalletBnbSharePct: 60 },
         { firstBlockBuySupplyPct: 19.99 }, { launchBundleClusterSharePct: 40 }, { currentVsLaunchPct: 80 }, { currentVsLaunchPct: 200 },
         { tradedBlkCount: 8 }, { tradedBlkCount: 70 }, { minMaxBlockSpan: 8 }]) {
-        assert.strictEqual(R.classifyPointType({ ...BOTH, ...ok }).type, NEW_ID, `恰线应命中：${JSON.stringify(ok)}`);
+        assert.strictEqual(R.classifyPointType({ ...BOTH, ...ok }, OFF_OLD).type, NEW_ID, `恰线应命中：${JSON.stringify(ok)}`);
     }
 });
 
 // ══════════════════════════════════════════════════════════════════════════════════
+check('E6 ★T361 首块口径：判据读 firstBlockBuyAmountSharePct（<25 过/恰线不过），不再读 3 秒脉冲窗键 firstBlockBuyShare；案源 0x7bb9…7777 P26 帧真值命中强势做市币', () => {
+    // 反证：firstBlockBuyShare 高（0.663，3 秒窗）但首块口径 11.51% → 过
+    const src = { ...BOTH, firstBlockBuyShare: 0.663, firstBlockBuyAmountSharePct: 11.51 };
+    assert.strictEqual(R.classifyPointType({ ...src, tokenAgeSec: 5.35, actTotalBnb: 8.29, tradesPerSecSinceLaunch: 6.73,
+        blockGapLe1Pct16: 100, bundleBlockDensityPct: 70, tradedBlkCount: 11, minMaxBlockSpan: 11,
+        bundle2WalletBnbSharePct: 98.13, launchBundleClusterSharePct: 25.3, currentVsLaunchPct: 181.5, sinceLaunchTrades: 36,
+        famousBuySharePct: 4.3, famousHoldSharePct: 4.9, famousLifetimeBuyN: 1, top1HolderSupplyPct: 9.38, top2HolderCircPct: 24.02,
+        devSelfBuySupplyPct: 2.68, devHoldSupplyPct: 2.68 }).type, OLD_ID, '案源 P26 帧：首块口径 11.51%<25 → 强势做市币');
+    // 反向：firstBlockBuyShare 低（0.1）但 firstBlockBuyAmountSharePct 恰线 25 → 不归强势做市币（旧键不再参与）
+    const exact = { ...BOTH, firstBlockBuyShare: 0.1, firstBlockBuyAmountSharePct: 25 };
+    assert.strictEqual(R.classifyPointType(exact).type, NEW_ID, '首块口径恰线 25 → 不归强势做市币（<25 严格），落普通做市币');
+    assert.strictEqual(R.classifyPointType({ ...exact, firstBlockBuyAmountSharePct: 24.99 }).type, OLD_ID, '24.99 < 25 → 命中强势做市币');
+    assert.strictEqual(R.classifyPointType({ ...BOTH, firstBlockBuyAmountSharePct: null }).type, NEW_ID,
+        'null（未见首块）比较恒 false → 不归强势做市币（fail-closed，回落普通做市币）');
+});
 console.log('F. web 收益页短名表');
 check('F1 两个做市类型都有短名（强势做市 / 普通做市——短名表规则 ≤4 全角宽，注册表 label 里是全名）；模板脚本版本已过 6.15', () => {
     const js = read('src/web/static/js/experiment_token_returns.js');
