@@ -10282,6 +10282,25 @@ AND tradedBlkCount >= 3 AND minMaxBlockSpan >= 3
 *单测*：新增 `test/_test_mm_late_type.cjs`（17 条：三 FA 新键口径/边界/defer 乱序/子集快速路径/FactorBuilder 快照；PT204/all-exempt 决策核；SFM/MMY 实盘帧真值表与恰线边界；主包 P31 两层同文与红线 14；四做市类型卖侧/回补条件真值表；web 短名）；关联单测 `_test_fourmeme_fa_factors`、`_test_mm_regular_type`、`_test_point_type_router`、`_test_point_types_picker`、`_test_strategy_pack`、`_test_entry_premise`、`_test_corrective_reentry`、`_test_mm_recovery_reentry`、`_test_high_hold_retail`、`_test_mm_*`、`_test_sell_*` 等全绿（PT203→PT204 版本锁同步 28 文件）。
 
 
+*五窗引擎 A/B（2026-12-17，commit `8ac3b602`，PT204 / FP108 / 主包 v138 / SPT6；182 隔离工作树 `/home/ubuntu/richer-js-t363`；并行跑批 tag `t363`，MAX_CONCURRENT=2）*：
+- 对拍设计：5 窗源=现行 T357c 基线（w0 `dfe3d767-7019-4225-bdb8-f06cbffc7cd4` / w1 `a8b78b51-c35f-4e7f-ac14-55624454a262` / w2 `2be7bf60-a088-4ac8-8650-eed685f50e07` / w3 `79a7c3ee-4426-46bf-89d6-5186cfc8dd4c` / w4 `e8ec4633-5ec0-4a14-8044-71cc9ff54541`），均 `--pack trading-standard-v1`（v138，含 P31）+ 同一份基线激活表（11 类：normal/high_hold_retail/mm_early_confirm/steady_trend_climb/mm_recovery_reentry/suspected_weak_zhuang/famous_holder_cold_pit/stall_recovery_reentry/smart_money_trend_climb/market_maker_regular_pit/downtrend_recovery_reentry；强势做市币/未火低活/强势独舞停用）；**ctl** 仅 `market_maker_late_pit:false`，**arm** 仅多开 `market_maker_late_pit:true`。两臂同代码/同包/同窗口，只差 late 类型开关（P31 专属腿）。
+- 实验行：ctl w0 `3b3e960e-beb9-4677-8557-4f6aa3b59fd1` / w1 `f5cc4e12-d0c7-4aa3-8b28-754e319da219` / w2 `4f55e71d-679c-4ced-84ad-aed9a863815b` / w3 `c1acef4b-57d4-4cd3-8a48-dbd8438777df` / w4 `36846302-fb37-4c87-94f4-c01f0aa54829`；arm w0 `f988fd87-f66d-48a2-8640-e2aff032d140` / w1 `5719925f-58b0-4d6b-ac5c-c9ee73217848` / w2 `edde8fa5-201e-4900-bbdb-10844d607dfb` / w3 `5d0f4770-557e-4fcf-95cc-6c858f454cd9` / w4 `7e5c5bc4-965c-4105-9e53-fd7363fcedc7`。
+
+| 窗 | ctl 票/胜率/净额/ROI | arm 票/胜率/净额/ROI | Δ净（B） |
+|---|---|---|---|
+| w0 | 36 / 27.8% / −0.4315 / −5.53% | 110 / 22.7% / −1.0135 / −4.15% | **−0.5820** |
+| w1 | 121 / 48.8% / +3.3512 / 12.69% | 312 / 32.7% / +4.6174 / 6.41% | **+1.2662** |
+| w2 | 120 / 42.5% / +6.0771 / 24.31% | 307 / 34.2% / +8.2744 / 12.13% | **+2.1973** |
+| w3 | 90 / 53.3% / +8.6413 / 43.64% | 243 / 31.3% / +7.4491 / 13.54% | **−1.1922** |
+| w4 | 29 / 48.3% / +2.4057 / 37.59% | 89 / 29.2% / +2.9297 / 13.95% | **+0.5240** |
+| **合计** | **396 票 / 182 胜 45.96% / +20.0438 B / 成本 85.40 / ROI 23.47%** | **1061 票 / 334 胜 31.48% / +22.2571 B / 成本 240.60 / ROI 9.25%** | **Δ净 +2.2133 B / Δ票 +665 / Δ胜率 −14.48pt / ΔROI −14.22pt** |
+
+- 回合口径归因（`scripts/tmp-round-pnl.cjs --by-type`；两臂票级对账全部通过）：**`market_maker_late_pit`（P31 自身回合）693 回合 / 胜率 22% / 净额 +3.6263 B / 成本 138.60 B / ROI 2.62% / 逐轮中位 −10.7%**（w0 75 回合 19% −0.7024 / w1 201 回合 22% +1.7917 / w2 198 回合 29% +3.0249 / w3 157 回合 18% −1.0025 / w4 62 回合 19% +0.5147）；非 late 类型合计 Δ净 ≈ −1.413 B（P31 与既有腿/回补/卖侧交互位移）。arm 回合数 1203 vs ctl 427、成本 240.6 vs 85.4 B（约 2.8×）。
+- 完整性：arm 五窗 `ERROR=0 WRITE_FAIL=0 GATE_EXC=0`（全 clean）；ctl w3/w4/w0 全 0；ctl w1 `ERROR=3 WRITE_FAIL=1`（3 条 `BacktestWriteBuffer 更新信号失败: TypeError: fetch failed` + 1 条被吞的卖出过滤拦截行落库失败，stats/交易已写、回合口径仅 1 条买信号未匹配）、ctl w2 `ERROR=4`（均为瞬时 `fetch failed`、stats/交易已写，回合对账票级通过）。
+- ⚠并行会话污染留痕：本批 07:47–08:02Z 全程在 v138 上跑完后，08:02:28Z 并行会话把主包部署为 v139（T360 profitLockExit）；据此新建的 ctl 重跑行 `t363-ctl2-w1` `73f5d775-441f-4d16-8aa3-6c90f02b0bc7` / `t363-ctl2-w2` `08b3d5ab-ed61-40a7-a80f-fd0dac8ab9c5` 起跑即加载 v139 且命中大量瞬时 fetch failed（ERROR=630/169）→ 结果作废，已置 stopped 留行待用户裁定删除，不引用。
+- 结论（草案口径，待用户裁定）：P31 自身回合近打平（ROI 2.62%、中位 −10.7%）但触发量极大（693 回合≈ctl 全部回合 1.6 倍），把五窗净额推高 +2.21 B 同时把成本拉到 2.8×、整体 ROI 23.5%→9.3%、胜率 −14.5pt，且 w0/w3 两窗净负；**不建议按当前草案直接激活缺省**。后续可考虑收紧 late 判据/加适配的帧门（现 policy 全豁+塞单门），或放弃。另：主包/注册表现已由并行会话推进到 v139/PT206（T360/T358 修订），本 A/B 是 T363 部署时点版本（PT204/FP108/v138），后续若再修订需按最新基线重测。
+
+
 ---
 
 ## T360 修订（三档 ≥40 −15% / 27~40 −20% / 13.4~27 −25%；<13.4 其它区间不触发）——五窗引擎 A/B 仍强负 Δ净 −3.4742 B，不落主包
