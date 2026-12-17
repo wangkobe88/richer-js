@@ -10707,3 +10707,18 @@ AND tradedBlkCount >= 3 AND minMaxBlockSpan >= 3
 - 单测：`test/_test_mm_late_type.cjs`（LATE_ARMS 两臂；B5 卖压偏重命中改为不拦/只展示、`fpActiveArms` 不含本臂）；`test/_test_mm_regular_type.cjs` C7（`activators('mm_heavy_sell_pressure')` 由三类→两类）；`test/_test_mm_exact_roundtrip_arm.cjs` / `_test_mm_famous_heavy_arm.cjs`（后段做市两臂清单源码锁）；全 test 目录 `'PT216'`→`'PT217'` 版本锁同步。
 
 *状态*：代码改动已落 main（提交待记）；运行中/存量实验需重启或重跑才吃到 PT217（已落库回测结果不变）。
+
+---
+
+## T335 续 做市买点帧门 `mm_famous_heavy` 阈值 `famousBuySharePct` 8% → 10%（FP112 / PT218；2026-12-17 用户裁定）
+
+*起因*：用户看五窗基线 w0 `3eccae49-d157-4521-8371-711cc932e457` 票 爱丽丝 `0x8ad43c0a49cd6c052eca7763f084c7c972177777` 信号页：09:09:09.7Z P31 `market_maker_late_pit` 买入信号（leg `buy_21_31`，triggerNo 1/1）在统一门层被拒——`factor_gate_mm_famous_heavy`（`famousBuySharePct=8.01 >= 8`，刚过线 0.01pt；其余激活臂 `mm_heavy_sell_pressure` / `mm_exact_roundtrip` 未命中，AF pass / cheat healthy / BP stuffingOnly 均过）；3 分钟后（09:12:02）该票由 `high_hold_retail` 买入、09:18:06 卖出。用户裁定「`famousBuySharePct >= 8%` 阈值改高一点吧」→ 用户选定 **10%**。
+
+*改动*：
+- `src/market-analysis/factor-pre-buy-check.js`：`FACTOR_PREBUY_VERSION` FP111 → **FP112**；`MM_FAMOUS_HEAVY_MIN_BUY_SHARE_PCT` 8 → **10**（臂函数 `armMmFamousHeavy` 判据 `famousBuySharePct >= 10`；门行 line 判据文本改常量插值 `>=${...}%`）；注释/分类表注释同步。激活方不变（普通做市币 / 早买确认 / 后段做市 `market_maker_late_pit` 两 policy 中 `mm_famous_heavy` 均在清单内；T369 已另行从后段做市删 `mm_heavy_sell_pressure`）；确认帧补门跳过不变；零 FA 新键、主包触发条件不动。
+- `src/market-analysis/point-type-router.js`：`POINT_TYPE_VERSION` PT216 → **PT218**（T369 后段做市删 `mm_heavy_sell_pressure` 用 PT217；本改动合入后再 bump PT218；policy 激活清单与本改动无涉）。
+- 单测：`_test_mm_famous_heavy_arm.cjs` 边界改 10 恰线命中 / 9.99 放行（案源 15.39 仍拒）；全 test 目录版本锁 FP111→FP112 / PT217→PT218；`_test_mm_late_type.cjs` / `_test_mm_pull_speed_arms.cjs` 真值表 famous 命中值 8→10；`_test_prior_buyers_gone_arm.cjs` 版本行白名单补 FP112/PT218。相关单测全绿。
+
+*五窗分布依据（`base1217b-w0..w4`，PT215/FP111，P31 买入信号）*：本臂原拦 19 条（famousBuySharePct：8.01 / 8.21 / 8.62 / 8.95 / 8.99 / 9.02 / 9.2 / 9.21 / 10.39 / 10.45 / 10.53 / 10.96 / 11.17 / 11.57 / 11.89 / 15.85）；阈值 10 后放开 8.01~9.21 共 8 条，10.39~15.85 仍拦。被拦 19 票中仅 2 票后续由其它类型成交（爱丽丝 −0.087 B、胶带猫 −0.026 B），其余 17 票无成交。未单独跑引擎 A/B（用户直接裁定阈值改动；若需五窗 A/B 对拍另行跑批）。
+
+*状态*：代码改动已落 main（与 T369 合并）；FP112 / PT218。
