@@ -460,8 +460,9 @@ check('C1 ★P31：追加末位 / 绑定 market_maker_late_pit / condition ≡ �
     assert.strictEqual(L31.buyPhase, 'first');
     assert.strictEqual(L31.maxExecutions, null);
     assert.strictEqual(L31.cards, 4);
-    assert.deepStrictEqual(L31.signalGate, { maxTriggers: 1, recheckCondition: null, fpRetry: 0, bpPassLevels: ['good', 'neutral'] });
-    assert.deepStrictEqual(L31.signalGate, L26.signalGate, 'signalGate 同 P26');
+    assert.deepStrictEqual(L31.signalGate, { maxTriggers: 3, recheckCondition: null, fpRetry: 0, bpPassLevels: ['good', 'neutral'], triggerCooldownSec: 30 });
+    assert.strictEqual(L26.signalGate.maxTriggers, 5);
+    assert.strictEqual(L26.signalGate.triggerCooldownSec, undefined, 'P26 前期腿无腿级冷却');
     assert.strictEqual(validatePack(PACK).valid, true);
     const bind = R.assertLegPointTypeBindings(PACK.buyLegs, true);
     assert.ok(bind.some((b) => b.priority === 31 && b.pointType === LATE_ID), '腿↔类型绑定清单含 P31');

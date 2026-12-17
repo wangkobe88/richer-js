@@ -478,6 +478,7 @@ class FourMemeWssTradingEngine extends AbstractTradingEngine {
     // per (token, legId) 触发计数（进程态重启归零——叙事触发状态机同款先例）；
     // 耗尽腿组装排除集传 evaluate（阶梯接棒：t1 耗尽 → t2 顶上）
     this._signalSourceTriggerCounts = new Map();
+    this._signalSourceLastTriggerAt = new Map();
     // T132 signalGate 触发腿 per-tick 评估排除集缓存（基类 _signalGatePerTickExcludedIds）
     this._sgPerTickExcludedIds = undefined;
 
@@ -2113,7 +2114,7 @@ class FourMemeWssTradingEngine extends AbstractTradingEngine {
       // 重评）并跳过本 tick touch；未触发照旧 touch（legacy 腿 debounce 不动）
       const _sgPerTickExcl = this._signalGatePerTickEval ? this._signalGatePerTickExcludedIds() : null;
       if (_sgPerTickExcl !== null) {
-        const _exhausted = this._signalGateExcludedIds(tokenAddress);
+        const _exhausted = this._signalGateExcludedIds(tokenAddress, Date.now());
         const _excl = _exhausted
           ? new Set([..._exhausted, ..._sgPerTickExcl])
           : _sgPerTickExcl;
@@ -2485,7 +2486,7 @@ class FourMemeWssTradingEngine extends AbstractTradingEngine {
       // 腿借 per-tick 路径提前触发绕 debounce——混合腿实验 legacy 行为 bit 不变）
       // T203 opts.resume：FP 拒后重评通过的续跑——跳过条件评估/T110/落行/触发
       // 记账/FP 门（同一信号的门链延续，strategy=原腿直传）
-      const _exclBase = this._signalGateExcludedIds(tokenAddress);
+      const _exclBase = this._signalGateExcludedIds(tokenAddress, Date.now());
       const _excl = (opts.evalExcludeIds && opts.evalExcludeIds.size > 0)
         ? (_exclBase ? new Set([..._exclBase, ...opts.evalExcludeIds]) : opts.evalExcludeIds)
         : _exclBase;
@@ -2716,7 +2717,7 @@ class FourMemeWssTradingEngine extends AbstractTradingEngine {
         // （execution_status=blocked 可观测），不进门层不执行。pointType 模块未启用
         // （_ptInfo=null）的存量实验全现行不受影响。
         if (_ptInfo && _ptInfo.type === 'normal') {
-          if (!opts.resume) this._sgRecordTrigger(tokenAddress, strategy.id);
+          if (!opts.resume) this._sgRecordTrigger(tokenAddress, strategy.id, Date.now());
           if (signal) {
             signal.metadata = { ...(signal.metadata || {}), execution_status: 'blocked', execution_reason: '未归入任何点位类型（丢弃不交易）' };
           }
@@ -2737,7 +2738,7 @@ class FourMemeWssTradingEngine extends AbstractTradingEngine {
         // （factorCheck/actFrontGate/cheatCheck/buyPoint/gateLayer）恒在场。续跑（fpRetry 重评过）
         // 直传重评结果=零二次取数。
         if (this._gateLayerUnified === true) {
-          if (!opts.resume) this._sgRecordTrigger(tokenAddress, strategy.id);
+          if (!opts.resume) this._sgRecordTrigger(tokenAddress, strategy.id, Date.now());
           const gl = (opts.resume && opts.resume.gateLayer) ? opts.resume.gateLayer
             : await this._gateLayerEvaluate(tokenAddress, token, faState, signalId, strategy, factorResults, {
               firePriceBnb,
@@ -2761,7 +2762,7 @@ class FourMemeWssTradingEngine extends AbstractTradingEngine {
         } else {
         // ↓↓↓ Jev 代 / 混代包：原门链（逐字保留——缩进刻意不动，源码锁；T253 起仅非统一包走）↓↓↓
         if (!opts.resume) {
-        this._sgRecordTrigger(tokenAddress, strategy.id);
+        this._sgRecordTrigger(tokenAddress, strategy.id, Date.now());
 
         // T143 因子购买前检查门（FP1，门链最前——纯代码零 Jev，被拒票不烧 cheat/BP
         // 配额；灰度 factorCheck.enabled 缺省关=fail-open 放行进 cheat 门）

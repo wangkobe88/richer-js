@@ -161,7 +161,7 @@ function packKeys() {
   const fa = new FA({}, { info() {}, warn() {}, error() {} });
   fa.registerToken(token, { createdAtMs: T0 - 5000, totalSupply: 1e9, symbol: 'SUB', creatorAddress: wallets[0] });
   const keys = packKeys();
-  check('B1 主包买腿触发键并集非空（当前 92 键）', () => assert.ok(keys.size >= 80, `keys=${keys.size}`));
+  check('B1 主包买腿触发键并集非空（T370 买腿精简后 8 腿，当前 56 键；仍远小于全量 388+ 键）', () => assert.ok(keys.size >= 40 && keys.size < 200, `keys=${keys.size}`));
 
   const samples = [];
   ticks.forEach((tk, i) => {

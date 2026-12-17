@@ -221,7 +221,7 @@ const SIGNAL_GATE_BP_LEVELS = ['good', 'neutral', 'poor', 'insufficient'];
  * 腿携带 signalGate = 初始买入信号源腿——condition 语义变为「触发条件」，触发后
  * 依次过作弊检测门 → 买入点位分析（BP）门，两门都过才买（纯盘面，无叙事/GMGN/
  * preBuy 层）。
- * 形状：plain object，键白名单 {maxTriggers, cheatRecheck, recheckCondition, bpPassLevels}：
+ * 形状：plain object，键白名单 {maxTriggers, cheatRecheck, recheckCondition, bpPassLevels, fpRetry, triggerCooldownSec}：
  *   - maxTriggers：正整数，per (token, leg) 触发上限（触发即消耗——门拒不返还），
  *     缺省 1（用户裁定「默认只触发一次」）
  *   - cheatRecheck：bool，unhealthy 结论是否重判（true=重判≈CD158 现行；
@@ -254,10 +254,10 @@ function normalizeSignalGate(raw) {
     if (typeof raw !== 'object' || Array.isArray(raw)) {
         return { normalized: null, error: `signalGate 必须是对象（键：maxTriggers/cheatRecheck/bpPassLevels），实际 ${JSON.stringify(raw)}` };
     }
-    const out = { maxTriggers: 1, cheatRecheck: false, recheckCondition: null, bpPassLevels: ['good', 'neutral'], fpRetry: 0 };
+    const out = { maxTriggers: 1, cheatRecheck: false, recheckCondition: null, bpPassLevels: ['good', 'neutral'], triggerCooldownSec: null, fpRetry: 0 };
     for (const k of Object.keys(raw)) {
-        if (!['maxTriggers', 'cheatRecheck', 'recheckCondition', 'bpPassLevels', 'fpRetry'].includes(k)) {
-            return { normalized: null, error: `signalGate 未知键 "${k}"（仅支持 maxTriggers/cheatRecheck/recheckCondition/bpPassLevels/fpRetry）` };
+        if (!['maxTriggers', 'cheatRecheck', 'recheckCondition', 'bpPassLevels', 'fpRetry', 'triggerCooldownSec'].includes(k)) {
+            return { normalized: null, error: `signalGate 未知键 "${k}"（仅支持 maxTriggers/cheatRecheck/recheckCondition/bpPassLevels/fpRetry/triggerCooldownSec）` };
         }
     }
     if (raw.maxTriggers != null) {
@@ -290,6 +290,14 @@ function normalizeSignalGate(raw) {
             return { normalized: null, error: `signalGate.bpPassLevels 非法值 ${JSON.stringify(raw.bpPassLevels)}（须 ${SIGNAL_GATE_BP_LEVELS.join('/')} 的非空子集）` };
         }
         out.bpPassLevels = arr.slice();
+    }
+    // T370 腿级触发冷却（秒）：上次触发（含门拒/丢弃）起算 N 秒内该腿不再评估（与 maxTriggers 独立；缺省 null=无冷却）
+    if (raw.triggerCooldownSec != null) {
+        const n = Number(raw.triggerCooldownSec);
+        if (!Number.isFinite(n) || n <= 0 || n > 3600) {
+            return { normalized: null, error: `signalGate.triggerCooldownSec 非法值 ${JSON.stringify(raw.triggerCooldownSec)}（须 (0, 3600] 数值，单位秒）` };
+        }
+        out.triggerCooldownSec = n;
     }
     // T203 FP 拒后门内重试次数（0=关；上限 10 防手滑巨值拖长 pending 窗）
     if (raw.fpRetry != null) {

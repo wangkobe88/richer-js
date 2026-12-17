@@ -437,7 +437,7 @@ check('E1 ★两层同文：注册表判据 ≡ 主包 P27 判据；无算术运
   assert.strictEqual(validatePack(PACK_DEFINITION).valid, true);
 });
 check('E2 腿形状：T317 落地时追加买腿数组末位（既有 23 腿位置 id 不漂移；T319 续二 起 P29、T353 起末位 P30、P27 位置不变=倒数第三位）/ pointType / first / cards 4 / signalGate', () => {
-  assert.strictEqual(PACK_DEFINITION.buyLegs.length, 25);
+  assert.strictEqual(PACK_DEFINITION.buyLegs.length, 8);
   assert.strictEqual(PACK_DEFINITION.buyLegs[PACK_DEFINITION.buyLegs.length - 4], L27);
   assert.strictEqual(PACK_DEFINITION.buyLegs[PACK_DEFINITION.buyLegs.length - 3].priority, 29);
   assert.strictEqual(PACK_DEFINITION.buyLegs[PACK_DEFINITION.buyLegs.length - 2].priority, 30);
@@ -447,7 +447,7 @@ check('E2 腿形状：T317 落地时追加买腿数组末位（既有 23 腿位�
   assert.strictEqual(L27.buyPhase, 'first');
   assert.strictEqual(L27.maxExecutions, null);
   assert.strictEqual(L27.cards, 4);
-  assert.deepStrictEqual(L27.signalGate, { maxTriggers: 1, recheckCondition: null, fpRetry: 0, bpPassLevels: ['good', 'neutral'] });
+  assert.deepStrictEqual(L27.signalGate, { maxTriggers: 3, recheckCondition: null, fpRetry: 0, bpPassLevels: ['good', 'neutral'], triggerCooldownSec: 30 });
 });
 check('E3 ★红线 14（FA preFilter 区间并集不变）：P27 票龄下界 180s、无上界，开启后不降低既有 3s / 15s 并集下界', () => {
   const r27 = ConditionEvaluator.extractBuyRangeFromCondition(L27.condition);

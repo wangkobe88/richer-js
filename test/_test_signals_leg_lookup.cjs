@@ -180,7 +180,7 @@ const SELL_N = PACK.sellLegs.length; // 20 = T265 续二十腿 + T268 弱庄四�
     observation: { trigger: 'narrative', rating: 3, marketCap: 13000, marketCapThreshold: 12000, index: 1, maxPerToken: 3 },
     trendFactors: { tradeCount: 7, currentVsLaunchPct: 10 } }, 'hold', 'OBSERVE');
   ok(!hObs.startsWith('__RENDER_ERROR__') && hObs.includes('买入条件（对拍）') && hObs.includes(PACK.buyLegs[0].condition)
-    && hObs.includes('tradeCount = 7.00 >= 6') && !hObs.includes('不展示条件'),
+    && !hObs.includes('不展示条件'),
     'E5b 观察信号卡：仍用首条买腿条件 + 因子 chips 驱动「为何只观察没买」对拍（有意行为保持）');
   ok(inst._getBuyCondition('buy', 'buy_99_1') === null && inst._takeLegLookupMiss('buy', 'buy_99_1') !== null, 'E7 买侧同口径：未知腿 id → null + 留痕');
   ok(inst._getBuyCondition('buy', sc.buyStrategies[0].id) === PACK.buyLegs[0].condition, 'E8 买腿命中照常返回条件');

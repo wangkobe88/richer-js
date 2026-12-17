@@ -184,7 +184,7 @@ console.log('D. 主包 P30 腿形状锁 + 红线 14');
         assert.strictEqual(p30.buyPhase, 'repeat');
         assert.strictEqual(p30.maxExecutions, 1);
         assert.strictEqual(p30.cards, 4);
-        assert.deepStrictEqual(p30.signalGate, { maxTriggers: 1, recheckCondition: null, fpRetry: 0, bpPassLevels: ['good', 'neutral'] });
+        assert.deepStrictEqual(p30.signalGate, { maxTriggers: 3, recheckCondition: null, fpRetry: 0, bpPassLevels: ['good', 'neutral'] });
     });
     check('D2 腿条件 = 类型判据 + rebought / max10sDropPct / 票龄双边（逐字）', () => {
         assert.strictEqual(p30.condition, MM_LEG_COND);
@@ -197,7 +197,7 @@ console.log('D. 主包 P30 腿形状锁 + 红线 14');
     check('D3 validatePack 通过；绑定断言含 index 23 / priority 30 / mm_recovery_reentry', () => {
         assert.strictEqual(validatePack(PACK_DEFINITION).valid, true);
         const bind = R.assertLegPointTypeBindings(legs, true);
-        assert.deepStrictEqual(bind.filter((b) => b.priority === 30), [{ index: 23, priority: 30, pointType: MM }]);
+        assert.deepStrictEqual(bind.filter((b) => b.priority === 30), [{ index: 6, priority: 30, pointType: MM }]);
     });
     check('D4 ★preFilter 下界 15s 不拉低（P30 age 区间={minAgeMinutes:0.25} 无上界；并入后首买并集不变）', () => {
         const pf = ConditionEvaluator.extractBuyRangeFromCondition(p30.condition);

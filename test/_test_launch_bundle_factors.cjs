@@ -646,10 +646,12 @@ console.log('U. v24 门串求值（T149 二修：年龄放行臂=(tokenAgeSec>60
     assert.strictEqual(ev.evaluate(gate, {
       launchBundleClusterSize: 3, launchFirstBlockWallets: 1, launchFirstWaveWallets: 1,
       tokenAgeSec: 22, sinceFirstTradeSec: 22, launchMinVsFloorPct: -8.75 }), false));
-  check('U7 deploy 脚本门串与本段逐字一致（防漂移；T202 起断言烘焙条件全文——v34 形含 T201 推迟臂与深破豁免）', () => {
+  check('U7 T370 后 ladder P1–P14 已删：deploy 脚本不再烘焙 CLUSTER_GATE 门串（门串本体真值表仍由上段锁定）', () => {
     const deploySrc = fs.readFileSync(path.join(ROOT, 'scripts', 'deploy-trading-strategy.cjs'), 'utf8');
-    assert.ok(deploySrc.includes('((launchBundleClusterSize < 3 AND launchFirstBlockWallets < 2 AND launchFirstWaveWallets < 3) OR (tokenAgeSec > 60 AND sinceFirstTradeSec > 45) OR launchMinVsFloorPct < -10)'),
-      'CLUSTER_GATE 烘焙门串缺失或形状漂移');
+    assert.ok(!deploySrc.includes('((launchBundleClusterSize < 3 AND launchFirstBlockWallets < 2 AND launchFirstWaveWallets < 3) OR (tokenAgeSec > 60 AND sinceFirstTradeSec > 45) OR launchMinVsFloorPct < -10)'),
+      'T370 买腿精简后 CLUSTER_GATE 不应再出现在主包');
+    const { PACK_DEFINITION } = require(path.join(ROOT, 'scripts', 'deploy-trading-strategy.cjs'));
+    assert.strictEqual(PACK_DEFINITION.buyLegs.length, 8);
   });
 }
 
@@ -1055,10 +1057,11 @@ console.log('Y. T177 同块卖出簇 + ≥10 捆绑绝对 veto（0x6510…7777 �
   }
 
   // Y10 deploy 脚本 v30 门串逐字一致（防漂移；U7 同款）
-  check('Y10 deploy 脚本 BUNDLE_VETO_GATE 与本段一致', () => {
+  check('Y10 T370 后 BUNDLE_VETO_GATE 不在主包 ladder（已删）；注册表独舞类型判据仍含该门串', () => {
     const deploySrc = fs.readFileSync(path.join(ROOT, 'scripts', 'deploy-trading-strategy.cjs'), 'utf8');
-    assert.ok(deploySrc.includes('launchBundleClusterSize < 10 AND launchSellBundleClusterSize < 10'),
-      'BUNDLE_VETO_GATE 烘焙门串缺失或形状漂移');
+    assert.ok(!deploySrc.includes('launchBundleClusterSize < 10 AND launchSellBundleClusterSize < 10'), 'T370 主包不应再含 ladder 门串');
+    const ptrSrc = fs.readFileSync(path.join(ROOT, 'src', 'market-analysis', 'point-type-router.js'), 'utf8');
+    assert.ok(ptrSrc.includes('launchBundleClusterSize < 10 AND launchSellBundleClusterSize < 10'), '注册表独舞判据应保留 BUNDLE_VETO_GATE');
   });
 
   // Y11 FactorBuilder 快照透传 + 探针收键（不落库即丢防线）
@@ -1210,10 +1213,11 @@ console.log('Z. T178 两波捆绑买入波数 + G4 绝对 veto（0xa025…7777 �
   }
 
   // Z9 deploy 脚本 v31 门串逐字一致（防漂移；Y10 同款）
-  check('Z9 deploy 脚本 TWO_WAVE_VETO_GATE 与本段一致', () => {
+  check('Z9 T370 后 TWO_WAVE_VETO_GATE 不在主包 ladder（已删）；注册表独舞类型判据仍含该门串', () => {
     const deploySrc = fs.readFileSync(path.join(ROOT, 'scripts', 'deploy-trading-strategy.cjs'), 'utf8');
-    assert.ok(deploySrc.includes('launchBuyBundleWaves < 2 OR launchBuyBundleDominancePct < 30'),
-      'TWO_WAVE_VETO_GATE 烘焙门串缺失或形状漂移');
+    assert.ok(!deploySrc.includes('launchBuyBundleWaves < 2 OR launchBuyBundleDominancePct < 30'), 'T370 主包不应再含 ladder 门串');
+    const ptrSrc = fs.readFileSync(path.join(ROOT, 'src', 'market-analysis', 'point-type-router.js'), 'utf8');
+    assert.ok(ptrSrc.includes('launchBuyBundleWaves < 2 OR launchBuyBundleDominancePct < 30'), '注册表独舞判据应保留 TWO_WAVE_VETO_GATE');
   });
 
   // Z10 FactorBuilder 快照透传 + 探针收键（不落库即丢防线）

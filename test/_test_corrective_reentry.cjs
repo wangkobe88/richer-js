@@ -230,7 +230,7 @@ console.log('E. 主包 P22/P23 腿形状锁');
     const p22 = legs.find((l) => l.priority === 22);
     const p23 = legs.find((l) => l.priority === 23);
     const p30 = legs.find((l) => l.priority === 30);
-    check('E1 P22/P23/P30 形状：priority 22/23/30 / 绑定类型 / buyPhase repeat / maxExecutions 1 / cards 4 / signalGate(maxTriggers 1·fpRetry 0)',
+    check('E1 P22/P23/P30 形状：priority 22/23/30 / 绑定类型 / buyPhase repeat / maxExecutions 1 / cards 4 / signalGate(maxTriggers 3·fpRetry 0，T370)',
         () => {
             assert.ok(p22 && p23 && p30);
             for (const [l, pt] of [[p22, DOWN], [p23, STALL], [p30, MM]]) {
@@ -239,7 +239,7 @@ console.log('E. 主包 P22/P23 腿形状锁');
                 assert.strictEqual(l.buyPhase, 'repeat');
                 assert.strictEqual(l.maxExecutions, 1);
                 assert.strictEqual(l.cards, 4);
-                assert.deepStrictEqual(l.signalGate, { maxTriggers: 1, recheckCondition: null, fpRetry: 0, bpPassLevels: ['good', 'neutral'] });
+                assert.deepStrictEqual(l.signalGate, { maxTriggers: 3, recheckCondition: null, fpRetry: 0, bpPassLevels: ['good', 'neutral'] });
             }
         });
     check('E2 腿条件=类型判据加严版（类型子句全在腿条件里）+ 无作弊式砸盘门 + rebought 跨腿去重 + 票龄双边（臂1 带价格门 vsL<=120、两臂均无 athVs）',
@@ -267,9 +267,9 @@ console.log('E. 主包 P22/P23 腿形状锁');
         () => {
             assert.strictEqual(validatePack(PACK_DEFINITION).valid, true);
             const bind = R.assertLegPointTypeBindings(legs, true);
-            assert.deepStrictEqual(bind.filter((b) => b.priority === 22), [{ index: 18, priority: 22, pointType: DOWN }]);
-            assert.deepStrictEqual(bind.filter((b) => b.priority === 23), [{ index: 19, priority: 23, pointType: STALL }]);
-            assert.deepStrictEqual(bind.filter((b) => b.priority === 30), [{ index: 23, priority: 30, pointType: MM }]);
+            assert.deepStrictEqual(bind.filter((b) => b.priority === 22), [{ index: 1, priority: 22, pointType: DOWN }]);
+            assert.deepStrictEqual(bind.filter((b) => b.priority === 23), [{ index: 2, priority: 23, pointType: STALL }]);
+            assert.deepStrictEqual(bind.filter((b) => b.priority === 30), [{ index: 6, priority: 30, pointType: MM }]);
         });
 
     check('E5 ★T355 判据只针对做市币形态：boughtByPointType 做市四类型通过 / 非做市类型与 null 被拒 / 离场 kind 不匹配（含 mm_exit=做市形态已破）被拒', () => {

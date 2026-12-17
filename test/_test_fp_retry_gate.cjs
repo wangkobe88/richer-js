@@ -255,7 +255,7 @@ console.log('\n[D] 引擎胶水源码锁');
   // 在 _sgRecordTrigger 调用之前，即在任何 resume 块之外）
   {
     const declIdx = bt.search(/^ {8}let _fp4T0 = 0, _fp4Dt = 0;/m);
-    const useIdx = bt.indexOf('this._sgRecordTrigger(tokenAddress, strategy.id)');
+    const useIdx = bt.indexOf('this._sgRecordTrigger(tokenAddress, strategy.id,');
     ok(declIdx > 0 && declIdx < useIdx, '回测：_fp4T0/_fp4Dt 声明在 resume 块外（T203b 作用域修复锁：函数体缩进声明先于 resume 块内的 _sgRecordTrigger）');
   }
   ok(!/if \(!opts\.resume\) \{[\s\S]{0,600}?const _fp4T0/.test(bt),

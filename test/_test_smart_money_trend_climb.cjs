@@ -271,11 +271,11 @@ console.log('D. 实验级激活（T242）');
         assert.throws(() => R.resolvePointTypeOverride({ active: { [NEW]: 'true' } }), /须为布尔/);
     });
     const { PACK_DEFINITION } = require(path.join(ROOT, 'scripts', 'deploy-trading-strategy.cjs'));
-    check('D4 ★专属腿绑定不变：主包 P19 仍绑 steady_trend_climb、无任何腿绑本类型（停用本类型永不撤腿）', () => {
+    check('D4 ★T370 后主包已删 P19（持续趋势/聪明钱无激活类型专属腿）：无任何腿绑 steady_trend_climb / 本类型', () => {
         const bindings = R.assertLegPointTypeBindings(PACK_DEFINITION.buyLegs, true);
         const p19 = PACK_DEFINITION.buyLegs.find((l) => l.action === 'buy' && l.priority === 19);
-        assert.strictEqual(p19.pointType, STEADY);
-        assert.ok(bindings.some((b) => b.priority === 19 && b.pointType === STEADY));
+        assert.strictEqual(p19, undefined);
+        assert.ok(!bindings.some((b) => b.priority === 19 || b.pointType === STEADY));
         assert.ok(!bindings.some((b) => b.pointType === NEW));
         assert.ok(!PACK_DEFINITION.sellLegs.some((l) => l.pointType === NEW));
     });
@@ -378,10 +378,11 @@ console.log('E. ★买侧零行为变化：门层等价');
 console.log('F. 主包不变');
 {
     const { PACK_DEFINITION } = require(path.join(ROOT, 'scripts', 'deploy-trading-strategy.cjs'));
-    check('F1 主包 P19 判据 ≡ 常量（T247「点位类型判据要对齐信号触发的因子条件」改由常量承载）——主包未加聪明钱子句', () => {
+    check('F1 ★T370 后主包无 P19（持续趋势臂已随无激活类型腿精简删除）；注册表持续趋势判据常量仍在且不含聪明钱子句', () => {
         const p19 = PACK_DEFINITION.buyLegs.find((l) => l.action === 'buy' && l.priority === 19);
-        assert.strictEqual(p19.condition, R.STEADY_TREND_CLIMB_CONDITION);
-        assert.ok(!p19.condition.includes('smartLifetimeBuyN'), '主包 P19 不得带聪明钱子句（触发层不变）');
+        assert.strictEqual(p19, undefined);
+        assert.ok(typeof R.STEADY_TREND_CLIMB_CONDITION === 'string' && R.STEADY_TREND_CLIMB_CONDITION.length > 0);
+        assert.ok(!R.STEADY_TREND_CLIMB_CONDITION.includes('smartLifetimeBuyN'));
     });
 }
 

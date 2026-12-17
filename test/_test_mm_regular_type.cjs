@@ -228,15 +228,15 @@ const L26 = byPrio(26);
 const L20 = byPrio(20);
 check('B1 ★新腿 P26：绑定新类型、condition ≡ 注册表新判据、首买腿 / 不限次 / 4 卡、signalGate 同 P20（T317 起追加 P27 高点站住、T319 续二起追加 P29 早买待确认；T315/T321 三条休眠腿已删）', () => {
     assert.ok(L26, '缺 P26');
-    assert.strictEqual(PACK.buyLegs.length, 25);
-    assert.strictEqual(PACK.buyLegs[PACK.buyLegs.length - 5], L26, 'P26 位置不变（其后为 T317 追加的 P27、T319 续二追加的 P29、T353 追加的 P30、T363 追加的 P31）');
+    assert.strictEqual(PACK.buyLegs.length, 8);
+    assert.strictEqual(PACK.buyLegs[3], L26, 'T370 精简后买腿数组：P20(0)/P22(1)/P23(2)/P26(3)/P27(4)/P29(5)/P30(6)/P31(7)');
     assert.strictEqual(L26.action, 'buy');
     assert.strictEqual(L26.pointType, NEW_ID);
     assert.strictEqual(L26.condition, NEW.condition);
     assert.strictEqual(L26.buyPhase, 'first');
     assert.strictEqual(L26.maxExecutions, null);
     assert.strictEqual(L26.cards, 4);
-    assert.deepStrictEqual(L26.signalGate, { maxTriggers: 1, recheckCondition: null, fpRetry: 0, bpPassLevels: ['good', 'neutral'] });
+    assert.deepStrictEqual(L26.signalGate, { maxTriggers: 5, recheckCondition: null, fpRetry: 0, bpPassLevels: ['good', 'neutral'] });
     assert.deepStrictEqual(L26.signalGate, L20.signalGate, 'signalGate 与旧做市腿相同（对拍包就是只换 P20 判据得来的）');
 });
 check('B2 ★旧腿 P20 原样：绑定旧类型、condition ≡ 注册表旧判据（判据一字不动）', () => {
@@ -248,14 +248,14 @@ check('B3 主包校验通过；腿↔类型绑定清单含 P20↔旧类型与 P2
     assert.strictEqual(validatePack(PACK).valid, true);
     const bind = R.assertLegPointTypeBindings(PACK.buyLegs, true);
     assert.ok(bind.some((b) => b.priority === 20 && b.pointType === OLD_ID));
-    assert.ok(bind.some((b) => b.priority === 26 && b.pointType === NEW_ID && b.index === 20));
+    assert.ok(bind.some((b) => b.priority === 26 && b.pointType === NEW_ID && b.index === 3));
     assert.deepStrictEqual(bind.filter((b) => MM.isMarketMakerBuyType(b.pointType)).map((b) => b.priority), [20, 26, 29, 31]);
 });
 check('B4 ★preFilter 票龄区间（红线 14）：新腿与旧腿同为下界 3 秒、无上界——旧腿随类型停用后并集下界不抬回 15 秒', () => {
     assert.deepStrictEqual(ConditionEvaluator.extractBuyRangeFromCondition(L26.condition), { minAgeMinutes: 0.05 });
     assert.deepStrictEqual(ConditionEvaluator.extractBuyRangeFromCondition(L20.condition), { minAgeMinutes: 0.05 });
-    const firstRegDefault = PACK.buyLegs.filter((l) => l.buyPhase === 'first' && ![18, 20, 21, 24, 25].includes(l.priority));
-    assert.ok(firstRegDefault.some((l) => l.priority === 26) && !firstRegDefault.some((l) => l.priority === 20));
+    const firstRegDefault = PACK.buyLegs.filter((l) => l.buyPhase === 'first');
+    assert.ok(firstRegDefault.some((l) => l.priority === 26));
     assert.strictEqual(Math.min(...firstRegDefault.map((l) => ConditionEvaluator.extractBuyRangeFromCondition(l.condition)).filter(Boolean).map((r) => r.minAgeMinutes ?? -Infinity)), 0.05);
 });
 

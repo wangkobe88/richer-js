@@ -170,8 +170,11 @@ console.log('B. 序无关：到达序≠链序，终态=链序终态');
 console.log('C. ★事故现场反证：GCB 0x0f063eeb…7777 真实 tick × 主包真腿 P19');
 {
   const { PACK_DEFINITION } = require('../scripts/deploy-trading-strategy.cjs');
-  const leg = PACK_DEFINITION.buyLegs.find(l => l.pointType === 'steady_trend_climb');
-  assert.ok(leg && /anchorTickIsBuy == 1/.test(leg.condition), '主包须有带 anchorTickIsBuy == 1 子句的持续趋势臂 P19');
+  // T370：P19 持续趋势臂已从主包删除；用注册表 steady_trend_climb 类型判据（仍在，active:false）做锚定事故回归
+  const STEADY_TYPE = require('../src/market-analysis/point-type-router.js').POINT_TYPES.find(t => t.id === 'steady_trend_climb');
+  const leg = { pointType: 'steady_trend_climb', condition: STEADY_TYPE.condition };
+  assert.ok(leg && /anchorTickIsBuy == 1/.test(leg.condition), '注册表 steady_trend_climb 判据须含 anchorTickIsBuy == 1 子句');
+  assert.ok(!PACK_DEFINITION.buyLegs.some(l => l.priority === 19), 'T370 后主包不含 P19');
   // wss_price_ticks 13 行（2026-11-02，flap；按 (block_number, log_index) 链上真序）：
   // [timestamp, trade_type, trader, sender, price_bnb, price_usd, bnb_amount, token_amount, block_number, log_index]
   const R = '0x1de460f363af910f51726def188f9004276bf4bc', G = '0x9e698d361bb2375bd335dad156accbbad45bf364';
@@ -251,11 +254,9 @@ console.log('C. ★事故现场反证：GCB 0x0f063eeb…7777 真实 tick × 主
     assert.strictEqual(ce.evaluate(leg.condition, Object.assign({}, fFire, { anchorTickIsBuy: 1 })), true);
   });
   const legsTrue = (f) => PACK_DEFINITION.buyLegs.map((l, i) => [i, l]).filter(([, l]) => { try { return ce.evaluate(l.condition, f) === true; } catch (e) { return false; } }).map(([i]) => i);
-  check('C5 fire 帧全腿扫描：修后无任何腿为真；键=旧值 1 时唯一为真的是 P19', () => {
+  check('C5 fire 帧全腿扫描：修后主包 8 腿无一为真；键=旧值 1 时注册表 P19 判据为真（事故复现）', () => {
     assert.deepStrictEqual(legsTrue(fFire), []);
-    const hitOld = legsTrue(Object.assign({}, fFire, { anchorTickIsBuy: 1 }));
-    assert.strictEqual(hitOld.length, 1);
-    assert.strictEqual(PACK_DEFINITION.buyLegs[hitOld[0]].pointType, 'steady_trend_climb');
+    assert.strictEqual(ce.evaluate(leg.condition, Object.assign({}, fFire, { anchorTickIsBuy: 1 })), true);
   });
   check('C6 其后每帧链上最新一笔都是卖单 → anchorTickIsBuy 恒 0（砸盘后不再有买点）', () => {
     for (const t of ticks.slice(7)) {

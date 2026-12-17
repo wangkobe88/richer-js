@@ -73,6 +73,7 @@ function makeEngine(fields = {}) {
     _bpGateAwaitMs: 15000,
     _cheatBlockedTokens: new Set(),
     _signalSourceTriggerCounts: new Map(),
+    _signalSourceLastTriggerAt: new Map(),
     _projectCheatFactors: () => {},
     _updateSignalStatus: async () => {},
     _updateSignalMetadata: async () => {},
@@ -576,10 +577,10 @@ console.log('D. StrategyEngine（归一化/fail-fast/互斥/evaluate 排除）')
   // D1 缺省默认值（maxTriggers=1 / cheatRecheck=false / recheckCondition=null / bpPassLevels=good+neutral）
   const se1 = load([leg({ signalGate: {} })]);
   check('signalGate={} → 归一化默认值', se1.getAllStrategies()[0].signalGate,
-    { maxTriggers: 1, cheatRecheck: false, recheckCondition: null, bpPassLevels: ['good', 'neutral'], fpRetry: 0 });
+    { maxTriggers: 1, cheatRecheck: false, recheckCondition: null, bpPassLevels: ['good', 'neutral'], triggerCooldownSec: null, fpRetry: 0 });
   const se1b = load([leg({ signalGate: { maxTriggers: 3, cheatRecheck: true, recheckCondition: 'tradeCount >= 5', bpPassLevels: ['good'] } })]);
   check('显式值原样归一化', se1b.getAllStrategies()[0].signalGate,
-    { maxTriggers: 3, cheatRecheck: true, recheckCondition: 'tradeCount >= 5', bpPassLevels: ['good'], fpRetry: 0 });
+    { maxTriggers: 3, cheatRecheck: true, recheckCondition: 'tradeCount >= 5', bpPassLevels: ['good'], triggerCooldownSec: null, fpRetry: 0 });
   ok('无 signalGate 腿 → null（零变化）', load([leg({ id: 'plain' })]).getAllStrategies()[0].signalGate === null);
 
   // D2 非法形状 fail-fast throw
@@ -641,7 +642,7 @@ console.log('E. 引擎侧源码口径锁（事故形状反证）');
 
   // E1 门链块顺序：记账在作弊门前（触发即消耗先落账，门拒时已消耗=阶梯多次机会设计）
   const blockStart = ENG.indexOf('// ── T117 信号源门链（2026-11-05 买入策略整体调整）──');
-  const iRec = ENG.indexOf('this._sgRecordTrigger(tokenAddress, strategy.id);', blockStart);
+  const iRec = ENG.indexOf('this._sgRecordTrigger(tokenAddress, strategy.id,', blockStart);
   const iCheat = ENG.indexOf('await this._cheatGateEvaluateBinary(', blockStart);
   const iBp = ENG.indexOf('await this._bpGateEvaluate(', blockStart);
   ok('门链块定位', blockStart > 0 && iRec > blockStart && iCheat > blockStart && iBp > blockStart, { blockStart, iRec, iCheat, iBp });
@@ -668,7 +669,7 @@ console.log('E. 引擎侧源码口径锁（事故形状反证）');
   // E5 BacktestEngine 全量排除集（回测恒拒——用户裁定 2026-11-05）
   ok('回测排除集组装（loadStrategies 后一次性）', BT.includes('.filter(s => s.signalGate).map(s => s.id)'));
   ok('回测买 evaluate 传排除集（T132 改写为 _excl 并集形状）',
-    BT.includes('this._signalGateReal\n        ? this._signalGateExcludedIds(tokenAddress)\n        : this._sgExcludedIds;') &&
+    BT.includes('this._signalGateReal\n        ? this._signalGateExcludedIds(tokenAddress, nowTs)\n        : this._sgExcludedIds;') &&
     BT.includes('const _sgOpts = _excl ? { excludeStrategyIds: _excl } : null;'));
 
   // E6 实时 evaluate 传排除集（阶梯接棒接线点；T132 改写为 _excl 并集形状）
@@ -684,10 +685,10 @@ console.log('E. 引擎侧源码口径锁（事故形状反证）');
   check('_sgRecordTrigger 定义在基类恰 1 处', ABS.split('_sgRecordTrigger').length - 1, 1);
   // T253 起买路径按 _gateLayerUnified 分派：统一门层分支与原门链各一处记账调用，均在
   // !opts.resume 之内（fpRetry 续跑不重复记账）；此外无第三处调用
-  check('_sgRecordTrigger FourMeme 调用恰 2 处（统一门层分支 + 原门链，T253）', ENG.split('_sgRecordTrigger').length - 1, 2);
+  check('_sgRecordTrigger FourMeme 调用恰 3 处（正常分支 + 统一门层分支 + 原门链，均带触发时刻）', ENG.split('_sgRecordTrigger').length - 1, 3);
   ok('两处记账调用都受 !opts.resume 守卫（续跑不重复记账）',
-    ENG.includes('if (!opts.resume) this._sgRecordTrigger(tokenAddress, strategy.id);') &&
-    ENG.includes('if (!opts.resume) {\n        this._sgRecordTrigger(tokenAddress, strategy.id);'));
+    ENG.includes('if (!opts.resume) this._sgRecordTrigger(tokenAddress, strategy.id, Date.now());') &&
+    ENG.includes('if (!opts.resume) {\n        this._sgRecordTrigger(tokenAddress, strategy.id, Date.now());'));
   ok('无计数回滚形状（源码不含减法回退）',
     !/_sgRecordTrigger[\s\S]{0,40}-\s*1/.test(ENG) && !/_sgRecordTrigger[\s\S]{0,40}-\s*1/.test(ABS));
 
@@ -703,7 +704,7 @@ console.log('E. 引擎侧源码口径锁（事故形状反证）');
   ok('signalGateReal 排除集短路（真调链路不组装全量排除集）',
     BT.includes('const _sgIds = this._signalGateReal ? [] :'));
   ok('signalGateReal evaluate 走触发计数排除集（阶梯接棒与实时同语义；T132 _exclBase 形状）',
-    BT.includes('const _exclBase = this._signalGateReal\n        ? this._signalGateExcludedIds(tokenAddress)\n        : this._sgExcludedIds;'));
+    BT.includes('const _exclBase = this._signalGateReal\n        ? this._signalGateExcludedIds(tokenAddress, nowTs)\n        : this._sgExcludedIds;'));
 
   // E10 T132 signalGate 触发腿 per-tick 评估（绕 debounce burst 合并——ea78 t0 案
   // 事故现场反证（双重根因）：①n=7 +21.6% 与 n=8 +27.8% 同秒合并进同一 burst，
@@ -730,7 +731,7 @@ console.log('E. 引擎侧源码口径锁（事故形状反证）');
     ENG.includes('this._scheduleDebouncedBuy(tokenAddress, tick);'));
   ok('signalGateReal 门链挂点（signal 落库后先记账→FP 门→作弊门→BP 门；T203 后记账/FP 包在 if(!opts.resume)——FP 重试续跑不重复记账不重评 FP）',
     BT.includes('strategy.signalGate && this._signalGateReal') &&
-    BT.includes('if (!opts.resume) {\n        this._sgRecordTrigger(tokenAddress, strategy.id);'));
+    BT.includes('if (!opts.resume) {\n        this._sgRecordTrigger(tokenAddress, strategy.id, nowTs);'));
   ok('signalGateReal 两门 anchorMs=nowTs 虚拟时刻透传（service lte 截窗防前视；T216 后 cheat ctx 增 pointTypePolicy）',
     BT.includes('strategy.signalGate,\n            { anchorMs: nowTs, factorResults, pointTypePolicy })') &&
     BT.includes('anchorMs: nowTs,'));
@@ -740,9 +741,12 @@ console.log('E. 引擎侧源码口径锁（事故形状反证）');
   ok('signalGateReal 服务构造 persist:false 隔离注入',
     BT.includes('persist: false, settleDelayMs: 0'));
 
-  ok('T216 pointTypePolicy 声明在 resume 块外（作用域事故防线——块内 const 块外 AF1/cheat/BP 引用恒 ReferenceError）',
-    BT.indexOf('const pointTypePolicy = _ptInfo') >= 0
-      && BT.indexOf('const pointTypePolicy = _ptInfo') < BT.indexOf('this._sgRecordTrigger(tokenAddress, strategy.id);'));
+  {
+    const iPt = BT.indexOf('const pointTypePolicy = _ptInfo');
+    const iRecAfterPt = BT.indexOf('this._sgRecordTrigger(tokenAddress, strategy.id, nowTs);', iPt);
+    ok('T216 pointTypePolicy 声明在 resume 块外（作用域事故防线——块内 const 块外 AF1/cheat/BP 引用恒 ReferenceError）',
+      iPt >= 0 && iRecAfterPt > iPt);
+  }
   ok('signal 落库 metadata signalGate 段（triggerNo 预读 +1 留痕）',
     BT.includes('triggerNo: this._sgTriggerCount(tokenAddress, strategy.id) + 1'));
 }

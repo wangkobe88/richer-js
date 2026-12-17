@@ -271,6 +271,7 @@ class BacktestEngine extends AbstractTradingEngine {
     this._cheatBlockedTokens = new Set();
     this._cheatProjectedTokens = new Set();
     this._signalSourceTriggerCounts = new Map();
+    this._signalSourceLastTriggerAt = new Map();
     // T132 signalGate 触发腿 per-tick 评估排除集缓存（基类 _signalGatePerTickExcludedIds）
     this._sgPerTickExcludedIds = undefined;
 
@@ -2900,7 +2901,7 @@ class BacktestEngine extends AbstractTradingEngine {
       let _cheapPossible = true;
       try {
         const _exclCheap = this._signalGateReal
-          ? this._signalGateExcludedIds(tokenAddress)
+          ? this._signalGateExcludedIds(tokenAddress, fireTs)
           : this._sgExcludedIds;
         _cheapPossible = this._strategyEngine.mayTrigger(
           _cheapFactors, tokenAddress, fireTs, token, 'buy',
@@ -2985,7 +2986,7 @@ class BacktestEngine extends AbstractTradingEngine {
       // T132 opts.evalExcludeIds：per-tick 发起路径限定只评 signalGate 腿（防 legacy
       // 腿借 per-tick 路径提前触发绕 debounce——混合腿实验 legacy 行为 bit 不变）
       const _exclBase = this._signalGateReal
-        ? this._signalGateExcludedIds(tokenAddress)
+        ? this._signalGateExcludedIds(tokenAddress, nowTs)
         : this._sgExcludedIds;
       const _excl = (opts.evalExcludeIds && opts.evalExcludeIds.size > 0)
         ? (_exclBase ? new Set([..._exclBase, ...opts.evalExcludeIds]) : opts.evalExcludeIds)
@@ -3202,7 +3203,7 @@ class BacktestEngine extends AbstractTradingEngine {
         if (_ptInfo && _ptInfo.type === 'normal') {
           // T365：normal 信号落库开关缺省关=_skipNormalSignalWrite 时 signalId=null
           // （无 insert/无 update，仅内存态与日志照旧）；writeNormalSignals=true 时保持旧形状
-          if (!opts.resume) this._sgRecordTrigger(tokenAddress, strategy.id);
+          if (!opts.resume) this._sgRecordTrigger(tokenAddress, strategy.id, nowTs);
           if (signal) {
             signal.metadata = { ...(signal.metadata || {}), execution_status: 'blocked', execution_reason: '未归入任何点位类型（丢弃不交易）' };
           }
@@ -3221,7 +3222,7 @@ class BacktestEngine extends AbstractTradingEngine {
         // ── T253 因子过滤门层统一编排（全因子代包；与实时引擎同款）：一次内存取数 → 四门
         // 恒算 → 激活集决策；metadata 五段恒在场；续跑直传重评结果=零二次取数 ──
         if (this._gateLayerUnified === true) {
-          if (!opts.resume) this._sgRecordTrigger(tokenAddress, strategy.id);
+          if (!opts.resume) this._sgRecordTrigger(tokenAddress, strategy.id, nowTs);
           const _preGl = _fp4T0 - _segT0; // fire 日志→门层调用前的同步段
           const _glT0 = Date.now();
           const gl = (opts.resume && opts.resume.gateLayer) ? opts.resume.gateLayer
@@ -3253,7 +3254,7 @@ class BacktestEngine extends AbstractTradingEngine {
         } else {
         // ↓↓↓ Jev 代 / 混代包：原门链（逐字保留——缩进刻意不动；T253 起仅非统一包走）↓↓↓
         if (!opts.resume) {
-        this._sgRecordTrigger(tokenAddress, strategy.id);
+        this._sgRecordTrigger(tokenAddress, strategy.id, nowTs);
 
         // T143 因子购买前检查门（FP1，门链最前——纯代码零 Jev；anchorMs=回放
         // as-of 截窗防前视；灰度 factorCheck.enabled 缺省关=fail-open 放行）

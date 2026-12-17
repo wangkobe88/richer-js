@@ -132,7 +132,7 @@ async function main() {
     check('A2 点位类型预分类先于信号 insert（normal 不落库开关依赖此序）',
       iCls > 0 && iIns > 0 && iCls < iIns, `cls=${iCls} ins=${iIns}`);
     check('A3 normal 分支保留触发记账（_sgRecordTrigger 在 normal 早退分支内）',
-      BT.includes("if (!opts.resume) this._sgRecordTrigger(tokenAddress, strategy.id);"));
+      BT.includes("if (!opts.resume) this._sgRecordTrigger(tokenAddress, strategy.id, nowTs);"));
     check('A4 跳过守卫要求 !opts.resume（续跑路径沿用既有 signalId 行为不变）',
       BT.includes('const _skipNormalSignalWrite = !opts.resume && !!_ptInfo && _ptInfo.type === \'normal\''));
     check('A5 跳过开关只认 writeNormalSignals === true 的显式打开（无兜底）',

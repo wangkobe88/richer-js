@@ -239,9 +239,11 @@ async function main() {
             assert.ok(read(f).includes('loadCheatCrewWallets'), `${f} 缺 loader 接线`);
         }
     });
-    check('ladder G5 门串在位（deploy 脚本；T202 策略库二期起断言烘焙条件全文——G5 在 v31 引入沿用）', () => {
+    check('T370 后 ladder P1–P14 已从主包删除（deploy 脚本无 G5 门串）；注册表独舞类型判据仍带 cheatCrewBuyBnb == 0（FA 键口径保留）', () => {
         const src = read('scripts/deploy-trading-strategy.cjs');
-        assert.ok(src.includes('cheatCrewBuyBnb == 0'), 'G5 门串缺失（烘焙条件应含 cheatCrewBuyBnb == 0）');
+        assert.ok(!src.includes('cheatCrewBuyBnb == 0'), '主包已删 ladder，不应再烘焙 G5 门串');
+        const ptr = read('src/market-analysis/point-type-router.js');
+        assert.ok(ptr.includes('cheatCrewBuyBnb == 0'), '注册表独舞类型判据应保留 G5 门串');
     });
 
     FourMemeFactorAggregator.setCheatCrewWalletsForTest(null);

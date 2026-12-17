@@ -816,6 +816,7 @@ console.log('J. 早买腿不得妨碍确认腿（T319 续二 续：首轮对拍�
       _premiseEnabled: enabled, _premiseByType: BY_TYPE,
       _premiseLegIds: LEG_IDS.premiseLegIds, _premiseLegTypeByLegId: LEG_IDS.legTypeById, _premiseConfirmLegIds: LEG_IDS.confirmLegIdsByType,
       _signalSourceTriggerCounts: new Map(),
+      _signalSourceLastTriggerAt: new Map(),
     };
     ctx._sgTriggerCount = AbstractTradingEngine.prototype._sgTriggerCount;
     ctx._sgRecordTrigger = AbstractTradingEngine.prototype._sgRecordTrigger;

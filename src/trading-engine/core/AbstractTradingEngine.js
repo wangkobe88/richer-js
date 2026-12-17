@@ -1676,14 +1676,22 @@ class AbstractTradingEngine extends ITradingEngine {
     return this._signalSourceTriggerCounts.get(tokenAddress)?.get(legId) ?? 0;
   }
 
-  /** signalGate 腿触发记账 +1（触发即消耗：门拒/超时不返还；signal 落库成功后调） */
-  _sgRecordTrigger(tokenAddress, legId) {
+  /** signalGate 腿触发记账 +1（触发即消耗：门拒/超时不返还；signal 落库成功后调）；T370 同时记触发时刻供腿级冷却 */
+  _sgRecordTrigger(tokenAddress, legId, nowMs) {
     let m = this._signalSourceTriggerCounts.get(tokenAddress);
     if (!m) {
       m = new Map();
       this._signalSourceTriggerCounts.set(tokenAddress, m);
     }
     m.set(legId, (m.get(legId) || 0) + 1);
+    if (Number.isFinite(nowMs)) {
+      let t = this._signalSourceLastTriggerAt.get(tokenAddress);
+      if (!t) {
+        t = new Map();
+        this._signalSourceLastTriggerAt.set(tokenAddress, t);
+      }
+      t.set(legId, nowMs);
+    }
   }
 
   // ============ T203 FP 拒后门内重试（2026-11-21 用户裁定立法）============
@@ -1870,13 +1878,19 @@ class AbstractTradingEngine extends ITradingEngine {
    * Set，传 evaluate 第 6 参（跳过=次腿顶上）；非 signalGate 腿恒在集外。
    * 返回 null=无排除（evaluate 短路零开销）。
    */
-  _signalGateExcludedIds(tokenAddress) {
+  _signalGateExcludedIds(tokenAddress, nowMs) {
     const counts = this._signalSourceTriggerCounts.get(tokenAddress);
     if (!counts || counts.size === 0) return null;
+    const lastAtMap = this._signalSourceLastTriggerAt.get(tokenAddress);
     const excluded = new Set();
     for (const s of this._strategyEngine.getAllStrategies()) {
       if (!s.signalGate) continue;
-      if ((counts.get(s.id) ?? 0) >= (s.signalGate.maxTriggers ?? 1)) excluded.add(s.id);
+      if ((counts.get(s.id) ?? 0) >= (s.signalGate.maxTriggers ?? 1)) { excluded.add(s.id); continue; }
+      const cdSec = Number(s.signalGate.triggerCooldownSec);
+      if (Number.isFinite(cdSec) && cdSec > 0 && lastAtMap && Number.isFinite(nowMs)) {
+        const last = lastAtMap.get(s.id);
+        if (last != null && nowMs - last < cdSec * 1000) excluded.add(s.id);
+      }
     }
     return excluded.size > 0 ? excluded : null;
   }
