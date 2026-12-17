@@ -171,6 +171,8 @@ const FIRST_BLOCK_BUYER_EXIT_DOWNTREND = Object.freeze({
 //   → 引擎硬出口立即全清（不过卖确认窗 / 卖出过滤门）。静态依据（w48 四窗 158 做市回合，成交后锚点）：
 //   Δ +0.2438 B（10 回合全亏，逐窗 +0.1517/+0.0392/+0.0502/+0.0027）；等待 1s +0.3147 B（20 回合）/
 //   阈值放宽到 0.05 翻负；无差别早卖对照 −4.3~−5.5 B。
+// T364（2026-12-17）：累计起点改「成交锚所在整秒的下一秒」（成交当秒买单不计——回测亚秒成交后同秒
+//   后续块 tick 带整秒 timestamp 曾把入场瞬间 0.1188B 买盘算成「成交后新买盘」掩盖无新买盘；w0 案源）。
 const MM_NO_BUY_EXIT_MIN_WAIT_MS = 2000;
 const MM_NO_BUY_EXIT_WINDOW_MS = 8000;
 const MM_NO_BUY_EXIT_MAX_BUY_BNB = 0.02;
@@ -2214,13 +2216,18 @@ class FourMemeFactorAggregator extends EventEmitter {
 
         // ── T347 做市币成交后无新买盘硬出口原料：成交后累计外部买入额（价格段写点——isBuy/bnbAmount
         //    不依赖 sender 真值，直推 / 两阶段 defer 的价格段每 tick 恰计一次且先于 factorsUpdated 发射；
-        //    写进 wallet 段会受 sender 回查延迟拖后、让评估读到旧计数）。记账起点=成交锚所在整秒
-        //    （与静态扫描 from=floor(lag) 同锚：成交前到达的 tick 不计，fill tick 自己的价格段早于 setBuyState）
+        //    写进 wallet 段会受 sender 回查延迟拖后、让评估读到旧计数）。记账起点=成交锚所在整秒的
+        //    **下一秒**（T364 2026-12-17）：成交当秒的买单不计——回测在 fireTs 成交（亚秒，如 19.3s），
+        //    tick.timestamp 只有整秒，fire 后同秒后续块（如 19.45s 的下一块）也带 19.0s；旧口径
+        //    floor(anchor) 把它们算成「成交后新买盘」——w0 回测 区块链不打羊 10:56:19.3 成交、同秒
+        //    blk139669053 一笔 0.1188B 把 2~8s 累计撑过 0.02 → 无新买盘硬出口未触发、拖到下跌止损B −39%。
+        //    成交当秒的买盘属入场 burst（真实主在成交前到达；fill tick 自己的价格段早于 setBuyState），
+        //    成交次秒起才是「成交后新买盘」证据（实时/回测同口径）
         if (isBuy && bnbAmount > 0 && state._positions.size > 0) {
             const _nbPos = state._positions.get(state._lastPositionKey);
             if (_nbPos && _nbPos._nbAnchorMs != null) {
-                const _nbAnchorSec = Math.floor(_nbPos._nbAnchorMs / 1000) * 1000;
-                if (ts >= _nbAnchorSec) _nbPos._nbCumBnb = (_nbPos._nbCumBnb || 0) + bnbAmount;
+                const _nbAnchorNextSec = Math.floor(_nbPos._nbAnchorMs / 1000) * 1000 + 1000;
+                if (ts >= _nbAnchorNextSec) _nbPos._nbCumBnb = (_nbPos._nbCumBnb || 0) + bnbAmount;
             }
         }
 

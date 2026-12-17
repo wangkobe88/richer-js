@@ -6,10 +6,10 @@
  *   做市三类型（market_maker_regular_pit / mm_early_confirm / market_maker_rhythm_pit）买入成交后
  *   [minWaitMs=2000, windowMs=8000] 内，任一 tick 到达时若「成交后累计外部买入额 < maxBuyBnb=0.02」
  *   → 引擎硬出口立即全清（不过卖确认窗 / 卖出过滤门）。
- *   A FA 原料（价格段写点）与读点真值表
+ *   A FA 原料（价格段写点）与读点真值表（T364：记账起点=成交锚所在整秒的下一秒——成交当秒买单不计）
  *   B 引擎 _noBuyExitHit 真值表（类型 / 时间窗边界 / 累计额边界）
  *   C hard-exit 卖腿形状与常数单一真相源
- *   D 事故现场复刻（区块链不打羊 10:56:24 形状）
+ *   D 事故现场复刻（区块链不打羊 10:56:24 形状 + T364 w0 回测 10:56:23 命中）
  *   E 两阶段 defer 喂食 ≡ 直推（恰计一次）
  *   F 清仓 / 再买重置
  *   G 两引擎接线源码锁
@@ -98,6 +98,16 @@ console.log('A. FA 原料（价格段写点）与读点真值表');
     assert.ok(Math.abs(fa2.getPostFillBuyStats('0xtoken').cumBuyBnb - 0.3) < 1e-12);
     fa2.applyWalletTick(t);
     assert.ok(Math.abs(fa2.getPostFillBuyStats('0xtoken').cumBuyBnb - 0.3) < 1e-12, '钱包段不得重复累计');
+  });
+  check('A7 T364：成交锚所在整秒的买单不计（含同秒后续块）；次秒起才累计', () => {
+    const fa3 = newFA();
+    arm(fa3, T0 + 5300); // 成交在 T0+5000 整秒内（亚秒 5300ms）
+    feed(fa3, mkTick({ timestamp: T0 + 5000, sender_address: 'wSameSec', bnb_amount: 0.1188 })); // 同秒后续块：不计
+    assert.strictEqual(fa3.getPostFillBuyStats('0xtoken').cumBuyBnb, 0, '成交当秒买单不得计入');
+    feed(fa3, mkTick({ timestamp: T0 + 6000, sender_address: 'wNextSec', bnb_amount: 0.004 })); // 次秒：计
+    assert.ok(Math.abs(fa3.getPostFillBuyStats('0xtoken').cumBuyBnb - 0.004) < 1e-12);
+    feed(fa3, mkTick({ timestamp: T0 + 9000, sender_address: 'w3', bnb_amount: 0.0018 }));
+    assert.ok(Math.abs(fa3.getPostFillBuyStats('0xtoken').cumBuyBnb - 0.0058) < 1e-12);
   });
 }
 
@@ -207,6 +217,23 @@ console.log('D. 事故现场复刻（区块链不打羊 10:56:19.5 买入 → 10
     assert.strictEqual(AbstractTradingEngine.prototype._noBuyExitHit.call(
       { _factorAggregator: fa4 }, '0xtoken', { boughtByPointType: 'mm_early_confirm' }, T0 + 5000 + 8100), null);
   });
+  check('D5 ★T364 事故现场（w0 回测 区块链不打羊 10:56:23 应命中）：成交 19.3s + 同秒 blk53 买 0.1188 + 20s 买 0.004 + 23s 买 0.0018', () => {
+    // 旧口径（floor 锚）累计 = 0.1188+0.004+0.0018 = 0.1246 ≥ 0.02 → 不命中 → 拖到 10:56:30 下跌止损B −39%；
+    // 新口径（成交次秒起）累计 = 0.004+0.0018 = 0.0058 < 0.02 → 10:56:23 当 tick 命中 → 硬出口全清（+2.6%）
+    const fa = newFA();
+    const T = T0 + 19300; // 成交锚 19.3s（亚秒）
+    arm(fa, T);
+    feed(fa, mkTick({ timestamp: T0 + 19000, sender_address: 'wSameSecBlk53', bnb_amount: 0.1188 }));
+    feed(fa, mkTick({ timestamp: T0 + 20000, sender_address: 'w20', bnb_amount: 0.004 }));
+    feed(fa, mkTick({ timestamp: T0 + 23000, sender_address: 'w23', bnb_amount: 0.0018 }));
+    const st = fa.getPostFillBuyStats('0xtoken');
+    assert.ok(Math.abs(st.cumBuyBnb - 0.0058) < 1e-12, `新口径 cum=${st.cumBuyBnb}（应 0.0058，非旧口径 0.1246）`);
+    const h = AbstractTradingEngine.prototype._noBuyExitHit.call(
+      { _factorAggregator: fa }, '0xtoken', { boughtByPointType: 'mm_early_confirm' }, T0 + 23000);
+    assert.ok(h, '23.0s tick 应命中无新买盘硬出口');
+    assert.strictEqual(h.elapsedMs, 3700);
+    assert.ok(Math.abs(h.cumBuyBnb - 0.0058) < 1e-12);
+  });
 }
 
 console.log('E. 两阶段 defer 喂食 ≡ 直推（恰计一次）');
@@ -295,6 +322,8 @@ console.log('G. 两引擎接线源码锁');
     assert.ok(FA.includes('if (isBuy && bnbAmount > 0 && state._positions.size > 0)'));
     assert.ok(FA.includes('_nbAnchorMs: initBuyTime'));
     assert.ok(FA.includes('_nbCumBnb: 0,'));
+    assert.ok(FA.includes('const _nbAnchorNextSec = Math.floor(_nbPos._nbAnchorMs / 1000) * 1000 + 1000;'));
+    assert.ok(FA.includes('if (ts >= _nbAnchorNextSec) _nbPos._nbCumBnb'));
     assert.ok(FA.includes('getPostFillBuyStats(tokenAddress'));
     assert.ok(FA.includes('FourMemeFactorAggregator.MM_NO_BUY_EXIT = Object.freeze('));
   });
