@@ -1,6 +1,6 @@
 #!/usr/bin/env node
 /**
- * T360 修订 高点回撤锁利卖腿（只做市类型；按持仓期峰市值三档：≥40 −15% / 27~40 −20% / 13.4~27 −25%；<13.4 不触发；全卖即刻）单测——零 DB 零网络。
+ * T360 修订 高点回撤锁利卖腿（只做市类型；按持仓期峰市值三档：≥40 −15% / 27~40 −20% / 15~27 −25%；<15 不触发；全卖即刻）单测——零 DB 零网络。
  *
  * 覆盖：
  *   A. 条件串结构（做市三类型前缀 / 两个签名键 / 档位单调 / 无其它门签名）
@@ -49,11 +49,11 @@ console.log('A. 条件串结构');
         for (const k of ['fallLegSec', 'idleSecSinceLastSubstantialTick', 'entryWeakZhuangShape']) assert.ok(!c.includes(k), k);
         assert.ok(!classifyExitKind({ condition: c }).includes('downtrend'));
     });
-    check('A4 三档（<13.4 不设档）：≥40 −15% / 27~40 −20% / 13.4~27 −25%（回撤线严格随档位升高而收紧）', () => {
+    check('A4 三档（<15 不设档）：≥40 −15% / 27~40 −20% / 15~27 −25%（回撤线严格随档位升高而收紧）', () => {
         const dw = PL.PROFIT_LOCK_MCAP_TIERS.map((t) => t.drawdownPct);
         assert.deepStrictEqual(dw, [-15, -20, -25]);
         for (let i = 1; i < dw.length; i++) assert.ok(dw[i] < dw[i - 1], '档位越高回撤线应越小');
-        assert.deepStrictEqual(PL.PROFIT_LOCK_MCAP_TIERS.map((t) => t.minMcap), [40, 27, 13.4]);
+        assert.deepStrictEqual(PL.PROFIT_LOCK_MCAP_TIERS.map((t) => t.minMcap), [40, 27, 15]);
         assert.deepStrictEqual(PL.PROFIT_LOCK_MCAP_TIERS.map((t) => t.maxMcap), [null, 40, 27]);
     });
     check('A5 条件可被 ConditionEvaluator 收集出因子键（mcapPeakBnb / drawdownFromHighestSinceLastBuy / boughtByPointType）', () => {
@@ -62,12 +62,12 @@ console.log('A. 条件串结构');
     });
 }
 
-console.log('B. 真值表（按持仓期峰市值三档 × 自峰回撤线；<13.4 BNB 不触发）');
+console.log('B. 真值表（按持仓期峰市值三档 × 自峰回撤线；<15 BNB 不触发）');
 {
     const T = [
         ['极高≥40', 40, -15],
         ['超高27~40', 27, -20],
-        ['高13.4~27', 13.4, -25],
+        ['高15~27', 15, -25],
     ];
     for (const [name, mcap, dd] of T) {
         check(`B1 ${name}：mcapPeak=${mcap} ∧ dd=${dd} → 命中；恰线上一点 → 不命中`, () => {
@@ -75,12 +75,12 @@ console.log('B. 真值表（按持仓期峰市值三档 × 自峰回撤线；<13
             assert.strictEqual(hit({ mcapPeakBnb: mcap, drawdownFromHighestSinceLastBuy: dd + 0.01 }), false, `dd 略浅于线`);
         });
     }
-    check('B1b 上一档边界不上溢：mcapPeak=39.99 ∧ dd=-15（不够 27~40 档的 -20）→ 不命中；mcapPeak=26.99 ∧ dd=-20（不够 13.4~27 档的 -25）→ 不命中', () => {
+    check('B1b 上一档边界不上溢：mcapPeak=39.99 ∧ dd=-15（不够 27~40 档的 -20）→ 不命中；mcapPeak=26.99 ∧ dd=-20（不够 15~27 档的 -25）→ 不命中', () => {
         assert.strictEqual(hit({ mcapPeakBnb: 39.99, drawdownFromHighestSinceLastBuy: -15 }), false);
         assert.strictEqual(hit({ mcapPeakBnb: 26.99, drawdownFromHighestSinceLastBuy: -20 }), false);
     });
-    check('B1c ★其它区间不触发：mcapPeak < 13.4（13.39 / 10 / 8.1 / 6 / 5）即使回撤 -80% 也不命中', () => {
-        for (const m of [13.39, 10, 8.1, 6, 5, 0.5]) {
+    check('B1c ★其它区间不触发：mcapPeak < 15（14.99 / 10 / 8.1 / 6 / 5）即使回撤 -80% 也不命中', () => {
+        for (const m of [14.99, 10, 8.1, 6, 5, 0.5]) {
             for (const dd of [-25, -26, -40, -80, -99]) assert.strictEqual(hit({ mcapPeakBnb: m, drawdownFromHighestSinceLastBuy: dd }), false, `mcap=${m} dd=${dd}`);
         }
     });

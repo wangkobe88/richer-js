@@ -10308,6 +10308,24 @@ AND tradedBlkCount >= 3 AND minMaxBlockSpan >= 3
 - ⚠数据质量：同前次，回测期间 182→Supabase 瞬时 `BacktestWriteBuffer 更新信号失败: TypeError: fetch failed`（ctl w2 278 / arm w1 343 / arm w2 181 等，runner rc=1）；trades/官方收益统计完整、105/105 新腿信号与成交 linked；结论量级 −3.47 B 方向确定。
 - **结论/状态**：去掉 <13.4 低档并放宽三档回撤线后，Δ净由 −4.2413 B 收窄到 −3.4742 B，但仍强负（w2/w3/w4 全大负，仅 w1/w0 小幅正）；核心伤害是 13.4~27 档 80 票 −3.48 B 卖飞右尾。**不落主包**（主包 v137 不含 profitLockExit；`profit-lock-exit.js` 三档版本代码留 main 但无腿在包=零行为）。若还要再调，可选项：仅 ≥40 档（3 票 +0.183 B 样本太小）/ 更深回撤或加确认条件 / 改减卡——均需另立小范围 A/B；逐票明细 `/home/ubuntu/richer-js-t360b/logs/t360b-compare.txt`、`/home/ubuntu/richer-js-t360b/logs/run-parallel-t360b-summary.txt`。
 
+## T360 落定（三档高点回撤锁利卖腿 `profitLockExit` 进主包 v139；2026-12-17 用户裁定落定）
+
+*落定裁定*：2026-12-17 用户看 w0 回测 `dfe3d767` 普通做市币 ONE `0x79659c9b9983cf087685eef424c9bc620f627777` 从 +179.7% 回吐到 −2.3% 后提出「已到高点的币下跌一定幅度即刻卖出不被 famous 等锁定（有回补机制）」，依次裁定「只做市即可 / 用市值更合适，高市值允许的下跌小一些 / 全卖」→「≥40 BNB −15% / 27~40 −20% / 15~27 −25%，其它区间不增加此最高点下跌止损策略」；五窗 A/B 仍强负（Δ净 −3.4742 B）后，用户以「落这个策略，主要近当前时间的两窗占优（否则当前实盘持续亏损，扛不住）」裁定落主包（w0 +0.2057 B / w1 +0.6537 B 为正，w2 −2.2338 / w3 −1.0804 / w4 −1.0194）；落库前用户再修订「13.4~27 这个范围可能也有点偏大，我觉得可以提到 15-27，稍微避免一点误伤」→ 末档下限 13.4 → 15（<15 不触发；该收紧未另跑 A/B，五窗 A/B 数字为 13.4~27 版本）。
+
+*实现（commit `cb790a92`）*：
+- `scripts/deploy-trading-strategy.cjs`：`PACK_DEFINITION.sellLegs` 末位追加 `PROFIT_LOCK_SELL_LEG`（卖腿 18 → 19，位置 id **`sell_18_0`**，P0 / cards=`all` / `bypassDebounce:true` / cooldown null）；`ENTRY_DESC` 加 T360 落定前缀，主包 v138 → v139（买腿/FA/PT/FP/SPT 零改动，仍 PT206 / FP110）。
+- `src/market-analysis/profit-lock-exit.js`：做市类型清单注释更新（含 T363 `market_maker_late_pit`），条件=做市买入类型正向子句 ∧ 三档峰市值回撤：`(mcapPeakBnb >= 40 AND drawdownFromHighestSinceLastBuy <= -15) OR (mcapPeakBnb >= 27 AND mcapPeakBnb < 40 AND drawdownFromHighestSinceLastBuy <= -20) OR (mcapPeakBnb >= 15 AND mcapPeakBnb < 27 AND drawdownFromHighestSinceLastBuy <= -25)`；<15 不触发；零新 FA 键。
+- 卖出门层 `sell-gate-layer.js`（`ea6bb962`）按触发腿签名（condition 同时引用 `mcapPeakBnb` 与 `drawdownFromHighestSinceLastBuy`）豁免 `famous_hold` / `smart_hold` / `machine_hold`（`exempt='profit_lock'`，文案「高点回撤锁利腿（T360）」）；其它门照旧。条件含做市类型正向子句 → `classifyExitKind` 归 `mm_exit` → 现有 P30 `mm_recovery_reentry` 是唯一可接的回补腿（P22 需 `lastExitKind=='downtrend'`、P23 需 `stall`，对本腿结构上不适用；首买腿 `buyPhase:first` 已过首回合不可再买）。
+- 单测：`_test_profit_lock_exit` 26/0；同步测试锁 `_test_sell_debounce_leg_config`（19 腿，284/0）、`_test_signals_leg_lookup`（53/0）、`_test_mm_recovery_reentry`（30/0）、`_test_t280g_bundle_pump_exit`（44/0）、`_test_sell_gate_layer`（206/0）、`_test_strategy_pack`（87/0）。
+- 部署（182 隔离 worktree `/home/ubuntu/richer-js-t360c` @ `cb790a92`，版本硬断言 PT206 / FP110，dry-run 19 卖腿含 `[18] P0(profitLockExit)`）：待部署：182 `t363` 并行回测运行中（避免中途改主包污染其剩余实验），结束后在 worktree 内 `--commit` 部署并回读校验。运行中实盘/虚拟实验需重启才加载 v139。
+
+*卖飞毕业级右尾回补扫描（12 票；数据=t360b arm 5窗引擎回测实际成交 + 182 tick-cache 逐 tick FA 回放）*：
+- 范围：arm 中被 `profitLockExit` 提前卖出、而 ctl 后来走到「毕业事件全清」的 **12 票**（w0 无）。其中 **2 票确实被 P30 买回**：**暖橘猫** `0x4cf7ef44…7777`（exit 01:08:24 → P30 buy 01:09:29.35 → 毕业全清 01:11:55，arm +0.7422 vs ctl +0.7318，Δ+0.0104）；**我羊你啊** `0xdc3da7e6…7777`（exit 09:09:25 → P30 buy 09:10:13.3 → **9:10:20 被「做市币无新买盘离场(成交后 6.7s 累计外部买 0.020B)」硬出口全清**，没拿到 09:25:49 的毕业右尾；arm +0.0186 vs ctl +0.4472）。其余 **10 票离场后零 BUY 信号**。
+- 回放校准：`我羊你啊` P30 条件首真 09:10:13.000（实际成交 09:10:13.3）、`暖橘猫` 首真 01:09:29.000（实际成交 01:09:29.35），逐 tick FA 回放与引擎实际触发对齐；10 票在离场后 300s 窗内 `full condition` 恒 0 次真。
+- **主阻断子句 = `currentVsLaunchPct <= 200`（P30 价位域上限）**：P30 要求现价仍处发行价 +80%~+200% 域，但这些毕业右尾票 profitLockExit 离场时往往已在 +300%~+380% 以上或数秒~数分钟内直冲毕业：`FLAPPY`（exit→grad 6s，窗内 curVs 372.9~1200，0/91 tick ≤200）、`FIST`（curVs 302~748，0/291）、`1`（curVs 385~1200，0/200）全程 >200；`喜羊羊`（32 tick 其余 13 子句全过、唯 curVs>200 拦；最优点 curVs=280.7）/ `肥强`（7 tick 唯 curVs>200 拦；最优点 228.3）/ `1`（23 tick 唯 curVs>200 拦）是纯上限阻断；`PQS`（curVs≤200 仅 16/531 且与 rise 触发 17/531 无交集）、`¥`（1/704）、`WWMI`（5/515）、`中式英语`（45/606）、`ALM`（111/739）仅极少数帧落入域内。
+- **次级阻断 = 上涨腿确认/质量门 + `max10sDropPct<=30`**：要求 `riseLegSec>=15` 或 `chg5/10/30 全正 ∧ surgeStartSec>=15`，以及 `riseLegAmplPct>=5` / `riseConcentrationPct<85` / `tradedBlkConcPct<60` / `tradedBlkChg5Pct∈[0,40)` / `max10sDropPct<=30`。即便 curVs 落入 ≤200 域，确认腿也常不重叠：`ALM` 最优点（curVs 178.6，111/739 在域内）仍被 rise 触发（riseLegSec=3/surgeStartSec=3）与 riseConcentrationPct=100 同时拦；`WWMI` 的 `max10sDropPct<=30` 0/515 tick 通过；`中式英语` 最优点 12/14 差 curVs≤200 与 max10sDrop=30.51（卡线）；`PQS` 最优点 12/14 差 curVs≤200 与 max10sDrop=39.84；`我羊你啊/暖橘猫` 能回补正是离场后 curVs 回落到 145.6/114.8 且 rise 腿满 15s（P30 首真帧 pass=14/14）。
+- 逐票明细见 `/home/ubuntu/richer-js-t360c/logs/t360_p30_replay.out`；目标清单 `/home/ubuntu/richer-js-t360c/logs/t360-backfill-targets.json`；脚本 `logs/t360_p30_replay.cjs`。结论：现行回补链只有 P30 一条能接 profitLockExit，**10/12 并非被门/配额拦截，而是 P30 condition 本身从未成立**——主因 price 已离开 +80~+200% 价位域（上限 200）+ 需满 15s 确认上涨腿，而毕业右尾票离场后通常直接拉升冲破域；另 2/12 买回后，1 票被「做市币无新买盘离场」6.7s 硬出口打掉。若要提高接回率需另立 A/B 讨论（如 P30 对 mm_exit 放开上限 / 修改该硬出口），本轮仅扫描定位，未改策略。
+
 ---
 
 ## T358 做市买点帧门·买点前尾窗买盘空白臂 `mm_tail_quiet`（FP110 / PT206；2026-12-17，已落定）
