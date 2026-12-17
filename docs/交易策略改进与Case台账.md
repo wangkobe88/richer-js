@@ -10189,3 +10189,33 @@ AND tradedBlkCount >= 3 AND minMaxBlockSpan >= 3
 *回归（CAS20BNB `0xca5204f98bcd1c57e8b6a34fb2c634244dfc7777`，flap，10:26:52 创建 9 秒闪电毕业，81 ticks / 19 块）*：本地 FA 重放（registerToken createdAtMs=1797416812000 / totalSupply 1e9 / creator 0x6365f0eb…0d59 / createTxHash 0xa8ecf49d…）逐 tick 评新 P20 判据 → **全部帧 false**：age≥3s 首帧 curVs 已 369%（`(famousLifetimeBuyN >= 1 OR currentVsLaunchPct <= 100)` 不满足——famous 名单 51 址 0 命中，famousLifetimeBuyN=0；且 t+7s 起 curVs 602~1200 越过 600 上界）；t+4s~t+6s 其余子句全过（tradedBlkCount 8~14、span 8~14、trades 30~54、density 85.7~90、fbAmtShare 17.9~14.9、bundle2 74.9~79.8、clusterShare 12.6~10.5），卡点即 famous 子句。旧键口径同票也不成立（firstBlockBuyShare 0.948→0.55 从未 <0.25）。结论：T362 改后 CAS20BNB 仍不能被强势做市臂召回（需放宽 famous 子句/curVs 上界，待用户裁定）。
 
 *状态*：代码已落 main `0aa63034`（+ 编号勘误 `2a5fec8e`，PT203）；主包已部署：182 临时工作树 @`2a5fec8e`（HEAD/版本硬断言 PT203 + `mmrhythm_active=true` + P20 condition 含新键后）`node scripts/deploy-trading-strategy.cjs --commit` → **trading-standard-v1 v136 → v137**；本地相关单测全绿；**存量实验的 `config.pointTypes.active` 是显式全表 → 打开强势做市臂不自动生效**（新克隆 `--point-types default` / 显式开启才吃到）；运行中实盘/虚拟需重启或新建实验。未做引擎 A/B（用户知情「某些市场场景可以盈利」）。
+
+
+---
+
+## T360 高点回撤锁利卖腿 `profitLockExit`（只做市三类型；按持仓期峰市值分档自峰回撤线；门层签名豁免 famous/smart/machine；2026-12-17；**五窗引擎 A/B 强负 Δ净 −4.2413 B → 不建议落主包，待用户裁定**）
+
+*起因*：用户看第 0 窗回测 `w0-1216-1217`（`dfe3d767`）普通做市币 `ONE 0x79659c9b9983cf087685eef424c9bc620f627777` 信号页：14:40:11Z P26 买入 0.2 BNB，14:43:05Z 峰值 +179.7%（浮盈约 +0.36 B），之后 11 条卖信号被门拦（下跌止损 F/B 被 mid_cap 强下跌趋势线拦 / 收益100%止盈 +127.6%、尖刺上涨、捆绑拉盘全清、做市形态破位 +8.1% 均被 famous/smart/weak_zhuang 拦），14:44:18Z 做市形态破位（+8.1%，自峰回撤约 61%）仍被 famous_hold 拦，直到 14:45:01Z 浮亏 −2.3% 触发 T246 `mm_loss_broken` 豁免才成交 0.1953 B（整单 −0.0047 B）。用户裁定：「增加锁定利润的机制，对于已经到达高点的币，下跌一定幅度即刻卖出不被 famous 等锁定……范围只做市即可；不建议用收益，用市值更加合适，高市值允许的下跌小一些；全卖」。
+
+*实现（代码 `ea6bb962`，主包未动，实验臂用独立对拍包）*：
+- `src/market-analysis/profit-lock-exit.js`：条件 = 做市三类型（`marketMakerBuyTypeCondition()`）∧ 持仓期峰市值 `mcapPeakBnb` 分档自峰回撤 `drawdownFromHighestSinceLastBuy`：≥40 BNB −12% / 27~40 −15% / 13.4~27 −20% / 8.1~13.4 −25% / 6~8.1 −30% / <6 −40%（两键均既有 FA 持仓期因子，零新 FA 键；null fail-closed；高市值档回撤线更紧）。卖腿 `profitLockExit`「高点回撤锁利-即刻全清」追加卖腿数组末位（index 18 → 位置 id `sell_18_0`，priority 0，cards:'all'，bypassDebounce:true，不改既有位置 id）。
+- `src/trading-engine/core/sell-gate-layer.js`：触发腿条件同时引用 `mcapPeakBnb` 与 `drawdownFromHighestSinceLastBuy` → 判为 `profitLockLeg`，签名豁免 `famous_hold` / `smart_hold` / `machine_hold`（行 exempt='profit_lock'，文案「高点回撤锁利腿（T360）」）；与 T257 下跌止损腿同款写在门里不进策略包；其它门照旧（recovery_hold 保留）。无对应腿时零命中零行为变化。
+- 回补：条件含做市三类型正向子句 → `classifyExitKind` 归 `mm_exit` → 现有 P30 `mm_recovery_reentry`（回升四道质量门 + curVs∈[80,200] + 300s + rebought IS NULL）可直接接上。
+- 单测 `test/_test_profit_lock_exit.cjs` 28 条（条件结构 / 六档真值表恰线与边界 / 案源 ONE 帧 / 三在场门豁免与突变反证 / classifyExitKind→mm_exit / 卖腿形状）+ `_test_sell_gate_layer.cjs` 206 条回归全绿；对拍包脚本 `scripts/tmp-t360-arm-pack.cjs`（基底主包 v136，卖腿 18→19）。
+
+*五窗引擎 A/B（同代码 `ea6bb962`，代码版本 PT202/FP108；主包 v136 不变；对拍包 `t360-profitlock-arm` `294df622-54be-404b-84c7-6e4826c5445a` v1；182 工作树 `/home/ubuntu/richer-js-t360`；ctl 实验 `t360-ctl-w48-1..4` = `dd3dd200` / `7bfa1019` / `5c406352` / `a2aa59ce`，`t360-ctl-w0` = `3651a045`；arm 实验 `t360-arm-w48-1..4` = `ba9bb8ab` / `e151102c` / `bb6814e0` / `67989fb1`，`t360-arm-w0` = `98e9111c`；10 个实验行留库）*：
+
+| 窗 | ctl 票/胜/净额(B) | arm 票/胜/净额(B) | Δ净额(B) |
+|---|---|---|---|
+| w1 | 121 / 59(48.8%) / +3.3314 | 121 / 65(53.7%) / +3.9554 | **+0.6240** |
+| w2 | 120 / 50(41.7%) / +6.1273 | 120 / 62(51.7%) / +3.9700 | **−2.1573** |
+| w3 | 90 / 48(53.3%) / +8.6413 | 90 / 50(55.6%) / +6.9794 | **−1.6619** |
+| w4 | 29 / 14(48.3%) / +2.4057 | 29 / 16(55.2%) / +1.1716 | **−1.2341** |
+| w0 | 36 / 10(27.8%) / −0.4315 | 36 / 12(33.3%) / −0.2435 | **+0.1879** |
+| **合计** | **396 / 181(45.7%) / +20.0742 / ROI 23.51%** | **396 / 205(51.8%) / +15.8329 / ROI 18.07%** | **Δ净 −4.2413 B / Δ胜率 +6.06pt / ΔROI −5.43pt** |
+
+- 新腿实际触发：**133 条信号 / 117 票，全部成交**（`sell_18_0`，按成交 linked 133/133）；占五窗 396 回合的约 30%。卖出时浮盈分位 p10/中位/p90 = −16.9% / **+9.1%** / +84.6%——多数是低浮盈/小回撤的过早离场；6 条落在小市值低档（sell 时 mcap<6、profit ≤−25% 归 market_maker_loss 档）。
+- 胜率上升 +6.06pt 但净额 −4.24 B：**把毕业级右尾提前卖飞**。最差差异票（trade 口径）：WWMI +0.7013→−0.0523（Δ−0.7536，毕业全清→13:45:04 锁利 0.148B）、PQS +0.6355→+0.0023（−0.6332）、ALM +0.6339→+0.0394（−0.5945）、喜羊羊 +0.7094→+0.1438（−0.5657）、肥强 +0.5430→+0.0119（−0.5310）、BWBF +0.5283→+0.0182（−0.5101）、我羊你啊 +0.4472→−0.0234（−0.4706）、¥ +0.6382→+0.1807（−0.4575）、羊来 +0.6758→+0.2565（−0.4192）、中式英语 +0.4088→+0.0058（−0.4030）、FIST +0.6132→+0.2247（−0.3884）、FLAPPY +0.5594→+0.1988（−0.3607）。变好的多是原本小亏/归零的票（咩咩 +0.1560、温暖小羊 +0.1483、BNBHOLDER +0.1437、GOATKING +0.1311 等）。部分票触发了 P30 回补（如 我羊你啊/DOGE/筷子/1 出现买 2 轮），但回补条件（curVs∈[80,200]）接不回那些高位继续拉盘毕业的右尾；成本 +2.2 B（多约 11 笔回补买入）也未能抵补卖飞。
+- 归因（按触发帧 `trendFactors.mcapPeakBnb` 档，交易口径）：13.4~27 档 87 票 **−3.269 B**（最大伤害面）/ 27~40 档 14 票 −0.641 B / 8.1~13.4 档 14 票 −0.718 B / ≥40 档 2 票 +0.039 B；按卖出时浮盈：<0 的 36 票 −0.963、0~20% 的 36 票 −2.375、20~50% 的 21 票 +0.395、50~100% 的 17 票 −0.132、≥100% 的 7 票 −1.513。
+- ⚠数据质量说明：本次回测期间 182 → Supabase 出现瞬时 `BacktestWriteBuffer 更新信号失败: TypeError: fetch failed`（同时段 T358/T359 会话回测同样命中，属环境问题）：ctl w1 ERROR=305 / w2 652 / w3 24 / w4 0 / w0 0 等，arm 任务亦同（runner rc=1）；trades 行数与官方「收益统计已写入」逐窗一致、133/133 新腿信号与成交信号 linked、逐票比对可跑通；arm 任务另触发 runner「引擎横幅没有主包 v136」检查（因 arm 包名为 `t360-profitlock-arm v1`，属 runner 期望参数写法问题，非引擎异常）。结论量级（−4.24 B）远超任何可能的信号更新丢失噪声，方向可信。
+- **结论/状态**：按现行「只做市三类型 + 峰市值分档 + 全清立即卖 + 签名豁免在场门」口径，五窗强负，**不建议落主包**（主包 v136/v137 未加本腿；`deploy-trading-strategy.cjs` 未改）。代码（门层豁免签名/模块/单测/对拍包脚本）`ea6bb962` 已落 main 但无腿在包内=零行为，待用户裁定：保留留档/回滚代码/调整口径（例如只针对高市值档/更大幅回撤或只减卡）再测。详档与逐票明细：182 `/home/ubuntu/richer-js-t360/logs/t360-compare.txt`、`/home/ubuntu/richer-js-t360/logs/run-parallel-t360-summary.txt`。
