@@ -177,7 +177,11 @@ class BacktestTickCache {
    *                                 锚定探针 null 时区分 FRESH 与 清表/删行回缩）
    * @param {string}   [d.columnsTag]       列清单标记（引擎 select 字符串；漂移 → 判废重拉）
    * @param {boolean}  [d.forceRefresh=false] 跳过缓存读，MISS 全量重拉重建
-   * @returns {Promise<{rows: Array, source: 'miss'|'fresh'|'stale'|'bypass'}>}
+   * @param {boolean}  [d.frozen=false]     只读冻结模式（并行跑批同窗多臂用）：只读既有
+   *                                        base+delta 快照，不调用 probe/fetch、不写/不删缓存；
+   *                                        缓存缺失/失配/损坏 → throw fail-loud（先用正常模式
+   *                                        预热缓存，不静默回退 DB 拉取破坏臂间同一快照）
+   * @returns {Promise<{rows: Array, source: 'miss'|'fresh'|'stale'|'bypass'|'frozen'}>}
    */
   async getOrFetch(d) {
     if (!d || typeof d !== 'object') throw new Error('BacktestTickCache.getOrFetch: 参数必传');
@@ -189,6 +193,9 @@ class BacktestTickCache {
       || typeof anchorExists !== 'function') {
       throw new Error('BacktestTickCache.getOrFetch: fetchRows/probeMaxId/anchorExists 必传');
     }
+    if (d.frozen === true && d.forceRefresh === true) {
+      throw new Error('BacktestTickCache.getOrFetch: frozen 与 forceRefresh 互斥（只读冻结模式不能重建缓存）');
+    }
     const key = `${sourceExperimentId}::${platform}`;
     if (this._pendingWrites.has(key)) return this._pendingWrites.get(key);
     const p = this._getOrFetchInner(d).finally(() => this._pendingWrites.delete(key));
@@ -198,6 +205,7 @@ class BacktestTickCache {
 
   async _getOrFetchInner(d) {
     const { sourceExperimentId, platform, fetchRows, probeMaxId, anchorExists, forceRefresh } = d;
+    const frozen = d.frozen === true;
     const dataPath = this._dataPath(sourceExperimentId, platform);
     const metaPath = this._metaPath(sourceExperimentId, platform);
     const deltaPath = this._deltaPath(sourceExperimentId, platform);
@@ -212,6 +220,9 @@ class BacktestTickCache {
     }
     const deltaOk = !(meta && meta.deltaRows > 0) || fs.existsSync(deltaPath);
     if (!dataExists || !meta || !sizeOk || !deltaOk) {
+      if (frozen) {
+        throw new Error(`frozen tick cache 不可用（${platform}: data=${dataExists}, meta=${!!meta}, sizeOk=${sizeOk}, deltaOk=${deltaOk}）——只读冻结模式不重建缓存，请先用正常模式跑一次预热`);
+      }
       if (dataExists || meta) {
         this._log('info', `${platform}: 缓存失配（data=${dataExists}, meta=${!!meta}, sizeOk=${sizeOk}, deltaOk=${deltaOk}）→ 删除全量重拉`);
         this._dropCache(dataPath, metaPath, deltaPath);
@@ -221,6 +232,27 @@ class BacktestTickCache {
     if (forceRefresh) {
       this._dropCache(dataPath, metaPath, deltaPath);
       return this._miss({ dataPath, metaPath, deltaPath, ...d });
+    }
+    if (frozen) {
+      // 冻结只读快照：不探测、不增量拉取、不写/不删缓存文件——同窗 A/B 两臂共享同一份
+      // 行快照（顺序/内容逐位相同）；损坏或行数对不上则 fail-loud，不静默回退 DB 拉取
+      const t0 = Date.now();
+      let base, delta;
+      try {
+        ({ base, delta } = await this._readBaseAndDelta(dataPath, deltaPath, meta.deltaRows));
+      } catch (e) {
+        throw new Error(`frozen tick cache 读取失败（${platform}: ${e.message}）——缓存文件损坏；清掉该目录后用正常模式重拉`);
+      }
+      if (base.length !== meta.baseRows) {
+        throw new Error(`frozen tick cache base 行数不符（${platform}: 实际 ${base.length} ≠ meta.baseRows ${meta.baseRows}）`);
+      }
+      const rows = base;
+      for (const r of delta) rows.push(r);
+      if (rows.length !== meta.rows) {
+        throw new Error(`frozen tick cache 总行数不符（${platform}: 实际 ${rows.length} ≠ meta.rows ${meta.rows}）`);
+      }
+      this._log('info', `${platform}: frozen → ${rows.length} 行 / maxId=${meta.maxId} / ${((Date.now() - t0) / 1000).toFixed(1)}s（只读快照，零探针/零拉取${meta.deltaRows ? `，含 delta ${meta.deltaRows} 行` : ''}）`);
+      return { rows, source: 'frozen' };
     }
 
     // ①.5 投机读（P15）：FRESH/STALE 都需要 base+delta 全量行，与探针并行发起；
@@ -519,6 +551,41 @@ class BacktestTickCache {
   _abortWriter(gz, tmpPath) {
     try { gz.destroy(); } catch (_) { /* ignore */ }
     try { fs.rmSync(tmpPath, { force: true }); } catch (_) { /* ignore */ }
+  }
+
+  // ── 装载元数据 sidecar（窗口 token 元数据 / graduation 事件；frozen 预热用）──
+
+  /** 读缓存目录下的 JSON sidecar：文件不存在返回 null；存在但 JSON 损坏 throw fail-loud。 */
+  readMetaJson(sourceExperimentId, filename) {
+    const p = path.join(this._dirFor(sourceExperimentId), filename);
+    let txt;
+    try {
+      txt = fs.readFileSync(p, 'utf8');
+    } catch (e) {
+      if (e && e.code === 'ENOENT') return null;
+      throw e;
+    }
+    try {
+      return JSON.parse(txt);
+    } catch (e) {
+      throw new Error(`装载元数据缓存损坏（${p}）: ${e.message}`);
+    }
+  }
+
+  /** 原子写缓存目录下的 JSON sidecar（tmp 带 pid + rename；读侧永远看到完整文件）。 */
+  writeMetaJson(sourceExperimentId, filename, obj) {
+    const dir = this._dirFor(sourceExperimentId);
+    this._ensureDir(dir);
+    const finalPath = path.join(dir, filename);
+    const tmp = `${finalPath}.${process.pid}.tmp`;
+    try {
+      fs.writeFileSync(tmp, JSON.stringify(obj));
+      fs.renameSync(tmp, finalPath);
+    } catch (e) {
+      try { fs.rmSync(tmp, { force: true }); } catch (_) { /* ignore */ }
+      throw e;
+    }
+    return finalPath;
   }
 
   // ── 运维 ──

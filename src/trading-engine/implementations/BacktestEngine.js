@@ -41,6 +41,11 @@ const Logger = require('../../services/logger');
 const Decimal = require('decimal.js');
 
 const baseConfig = require('../../../config/default.json');
+const crypto = require('crypto');
+
+function sha1Hex(s) {
+  return crypto.createHash('sha1').update(String(s)).digest('hex');
+}
 
 // 永久阻断条件编译缓存（批次 4c）：key=jsExpr\0keys（形参列表决定 fn），命中免每
 // tick new Function。FIFO 1000 上限纯防呆（实际条目数=distinct(条件,键集)，极小）
@@ -465,6 +470,29 @@ class BacktestEngine extends AbstractTradingEngine {
     // 显式 config.platform 的 wsSection 语义不变——FA 键名恒 fourmemeWs）
     this._platforms = this._casePlatforms || resolvePlatforms(this._platform);
     this.logger.info(this._experimentId, 'BacktestEngine', `回放平台口径 | platforms=${this._platforms.join(',')}`);
+    // 装载阶段缓存（提速 2026-12-17）：tick 缓存句柄提前到 token 元数据装载之前创建
+    // （窗口 token 元数据 / graduation 事件 sidecar 复用同一 scope 目录）；frozen 只读
+    // 模式（env BACKTEST_TICK_CACHE_FROZEN=1 或 backtest.frozenTickCache=true）为并行
+    // 同窗多臂提供同一份装载快照：零探针/零 DB 装载拉取/零缓存写入，缺失即 fail-loud。
+    {
+      const _btCacheCfg = this._experiment?.config?.backtest || {};
+      this._frozenTickCache = _btCacheCfg.frozenTickCache === true
+        || process.env.BACKTEST_TICK_CACHE_FROZEN === '1';
+      if (this._frozenTickCache && _btCacheCfg.cacheEnabled === false) {
+        throw new Error('backtest.frozenTickCache 与 backtest.cacheEnabled=false 互斥（冻结只读模式需要 tick 缓存）');
+      }
+      if (this._frozenTickCache && _btCacheCfg.forceRefreshCache === true) {
+        throw new Error('backtest.frozenTickCache 与 backtest.forceRefreshCache 互斥（冻结只读模式不能重建缓存）');
+      }
+      if (_btCacheCfg.cacheEnabled !== false) {
+        const { BacktestTickCache } = require('../core/BacktestTickCache');
+        this._tickCache = new BacktestTickCache({ logger: this.logger, experimentId: this._experimentId });
+        if (this._frozenTickCache) {
+          this.logger.info(this._experimentId, 'BacktestEngine',
+            '🧊 装载只读冻结模式（frozenTickCache）已启用：tick 缓存/窗口元数据只读既有快照，不探测/不增量拉取/不写缓存（缺失即 fail-loud）');
+        }
+      }
+    }
     const wsSection = this._platform === 'flap' ? 'flapWs'
       : this._platform === 'gang' ? 'gangWs'
         : 'fourmemeWs';
@@ -854,9 +882,17 @@ class BacktestEngine extends AbstractTradingEngine {
       ? new Logger({ dir: './logs', experimentId: this._experimentId, minLevel: _logMinLevel })
       : this.logger;
     this._preBuyCheckService = new PreBuyCheckService(supabase, preBuyLogger, preBuyCheckConfig);
-    await this._preBuyCheckService.initialize('bsc');
-    this.logger.info(this._experimentId, 'BacktestEngine',
-      `✅ 购买前检查服务初始化完成 (earlyParticipantFilterEnabled=${preBuyCheckConfig.earlyParticipantFilterEnabled})`);
+    if (this._usesLegacyPreBuy()) {
+      await this._preBuyCheckService.initialize('bsc');
+      this.logger.info(this._experimentId, 'BacktestEngine',
+        `✅ 购买前检查服务初始化完成 (earlyParticipantFilterEnabled=${preBuyCheckConfig.earlyParticipantFilterEnabled})`);
+    } else {
+      // 无 legacy preBuy 买腿 → performAllChecks/_evaluateKnownFalseTerm 均不可达（_evaluateBuyPath
+      // 由 shouldPerformPreCheck 守卫）；钱包黑白名单/标签缓存初始化（~1.2s 两次全表拉取）
+      // 无消费者，跳过。服务对象仍构造（收尾统计/门链组件引用不变）
+      this.logger.info(this._experimentId, 'BacktestEngine',
+        '🧹 跳过 PreBuyCheckService 钱包/标签缓存初始化（无买腿携带 preBuyCheckCondition/repeatBuyCheckCondition）');
+    }
 
     // 5.5 叙事评级直调（同实时引擎：策略 narrativeCallCondition 触发时同步调
     // NarrativeAnalyzer.analyze，Jev 秒级；失败/超时=9 放行）。memoryCacheResults
@@ -1406,6 +1442,48 @@ class BacktestEngine extends AbstractTradingEngine {
   async _loadTokenMetadataFromEvents(supabase) {
     const EVENT_PAGE_LIMIT = 1000; // = Supabase max-rows 硬上限（gang 同表先例同值）
     const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
+    // 装载提速（2026-12-17）：窗口 token_create 派生集 sidecar（与 tick 缓存同 scope 目录）。
+    // 正常模式：查询后原子写快照（含派生九键 meta，重启/重跑免再查）；frozen 只读模式：
+    // 只读快照（零 DB 查询；缺失/形状不符 fail-loud——同窗多臂须用同一份 token 集）。
+    const _metaPlatformKey = this._platforms.slice().sort().join('+');
+    const _metaSidecarFile = `token-meta-${sha1Hex(`${this._tickCacheScopeKey}|${_metaPlatformKey}`).slice(0, 16)}.json`;
+    const _canUseMetaSidecar = !!(this._tickCache && this._tickCacheScopeKey
+      && !this._sourceExperimentId && !this._caseCollectionId);
+    if (this._frozenTickCache === true && _canUseMetaSidecar) {
+      const _cached = this._tickCache.readMetaJson(this._tickCacheScopeKey, _metaSidecarFile);
+      if (!_cached) {
+        throw new Error(`frozen 只读模式缺少窗口 token 元数据快照（${this._tickCacheScopeKey}/${_metaSidecarFile}）——请先用正常模式（不设 BACKTEST_TICK_CACHE_FROZEN）跑一次预热缓存`);
+      }
+      if (_cached.version !== 1 || _cached.scopeKey !== this._tickCacheScopeKey
+        || _cached.platformKey !== _metaPlatformKey
+        || _cached.startMs !== this._startTimeFilter || _cached.endMs !== this._endTimeFilter
+        || !Array.isArray(_cached.entries)
+        || !_cached.platformCounts || typeof _cached.platformCounts !== 'object') {
+        throw new Error(`窗口 token 元数据快照形状不符（${this._tickCacheScopeKey}/${_metaSidecarFile}）：清掉该 sidecar 后用正常模式重跑预热`);
+      }
+      for (const _p of this._platforms) {
+        if (typeof _cached.platformCounts[_p] !== 'number') {
+          throw new Error(`窗口 token 元数据快照缺平台计数 ${_p}（${this._tickCacheScopeKey}/${_metaSidecarFile}）`);
+        }
+      }
+      for (const _entry of _cached.entries) {
+        if (!Array.isArray(_entry) || _entry.length !== 2 || !_entry[1] || typeof _entry[1] !== 'object') {
+          throw new Error(`窗口 token 元数据快照条目形状不符（${this._tickCacheScopeKey}/${_metaSidecarFile}）`);
+        }
+        this._tokenMeta.set(_entry[0], _entry[1]);
+      }
+      for (const _p of this._platforms) {
+        this.logger.info(this._experimentId, 'BacktestEngine',
+          `时间范围通道 token 集 (${_p}): 窗口 token_create ${_cached.platformCounts[_p]} 票`);
+      }
+      this.logger.info(this._experimentId, 'BacktestEngine',
+        `🧊 token 元数据 frozen 快照命中: ${_cached.entries.length} 票（${_metaSidecarFile}，零 DB 查询；savedAt=${_cached.savedAt || '?'}）`);
+      if (this._tokenMeta.size === 0) {
+        this.logger.warn(this._experimentId, 'BacktestEngine',
+          `窗口内无 token_create 事件（${new Date(this._startTimeFilter).toISOString()} ~ ${new Date(this._endTimeFilter).toISOString()}）——空 token 集合法形状，回放将零信号`);
+      }
+      return;
+    }
     const loadPlatform = async (platform) => {
       const collected = new Map();   // token_address → 行（重复事件行去重取最早 block_time）
       const absorb = (rows) => {
@@ -1433,8 +1511,32 @@ class BacktestEngine extends AbstractTradingEngine {
           await sleep(1000);
         }
       };
+      // 二分递归左右分支并行（装载提速）：每个 platform 最多 2 并发计数查询（两平台并行 =
+      // 最多 4 并发，≤ 既有 LOAD_POOL_CONCURRENCY=5 先例）；吸收 Map 与顺序无关（按 block_time
+      // 取最早行），空窗口/失配/叶子异常语义逐字不变。
+      const WINDOW_FETCH_CONCURRENCY = 2;
+      let _active = 0;
+      const _waiters = [];
+      const runLimited = (fn) => new Promise((resolve, reject) => {
+        const start = () => {
+          _active += 1;
+          Promise.resolve().then(fn).then((v) => {
+            _active -= 1;
+            const next = _waiters.shift();
+            if (next) next();
+            resolve(v);
+          }, (err) => {
+            _active -= 1;
+            const next = _waiters.shift();
+            if (next) next();
+            reject(err);
+          });
+        };
+        if (_active < WINDOW_FETCH_CONCURRENCY) start();
+        else _waiters.push(start);
+      });
       const loadWindow = async (startMs, endMs) => {
-        const res = await fetchWindowOnce(startMs, endMs);
+        const res = await runLimited(() => fetchWindowOnce(startMs, endMs));
         if (res.count == null) {
           throw new Error(`wss_events token_create count 形状异常（null）: platform=${platform}`);
         }
@@ -1451,8 +1553,11 @@ class BacktestEngine extends AbstractTradingEngine {
           throw new Error(`窗口二分到 ≤1s 仍 ${res.count} 行 > 页上限（数据形状异常，宁拒不漏）: platform=${platform} ${new Date(startMs).toISOString()}~${new Date(endMs).toISOString()}`);
         }
         const mid = Math.floor((startMs + endMs) / 2);
-        await loadWindow(startMs, mid);        // 左半 [start, mid]（lte）
-        await loadWindow(mid + 1, endMs);      // 右半 [mid+1, end]（gte）——ms 整数分割无重无漏
+        // 左半 [start, mid]（lte）/ 右半 [mid+1, end]（gte）——ms 整数分割无重无漏
+        await Promise.all([
+          loadWindow(startMs, mid),
+          loadWindow(mid + 1, endMs),
+        ]);
       };
       await loadWindow(this._startTimeFilter, this._endTimeFilter);
       return { platform, collected };
@@ -1464,12 +1569,37 @@ class BacktestEngine extends AbstractTradingEngine {
     // 七键映射抽共享纯函数（2026-11-20 Case 集合通道 _loadTokenMetadataFromCaseSet
     // 共用同一映射，防两通道漂移；此处为纯重构，形状与原内嵌实现逐键一致）
     const { tokenMetaFromCreatePayload } = require('../core/token-create-meta');
+    const _platformCounts = {};
+    const _entries = [];
     for (const { platform, collected } of results) {
+      _platformCounts[platform] = collected.size;
       for (const [address, row] of collected) {
-        this._tokenMeta.set(address, tokenMetaFromCreatePayload(row.platform, row.payload, row.block_time));
+        const _meta = tokenMetaFromCreatePayload(row.platform, row.payload, row.block_time);
+        this._tokenMeta.set(address, _meta);
+        _entries.push([address, _meta]);
       }
       this.logger.info(this._experimentId, 'BacktestEngine',
         `时间范围通道 token 集 (${platform}): 窗口 token_create ${collected.size} 票`);
+    }
+    if (_canUseMetaSidecar) {
+      for (const _p of this._platforms) {
+        if (typeof _platformCounts[_p] !== 'number') _platformCounts[_p] = 0;
+      }
+      try {
+        this._tickCache.writeMetaJson(this._tickCacheScopeKey, _metaSidecarFile, {
+          version: 1,
+          scopeKey: this._tickCacheScopeKey,
+          platformKey: _metaPlatformKey,
+          startMs: this._startTimeFilter,
+          endMs: this._endTimeFilter,
+          savedAt: new Date().toISOString(),
+          platformCounts: _platformCounts,
+          entries: _entries,
+        });
+      } catch (e) {
+        this.logger.warn(this._experimentId, 'BacktestEngine',
+          `窗口 token 元数据 sidecar 写入失败（不影响本次装载；frozen 模式需预热成功）: ${e.message}`);
+      }
     }
     if (this._tokenMeta.size === 0) {
       this.logger.warn(this._experimentId, 'BacktestEngine',
@@ -1613,7 +1743,12 @@ class BacktestEngine extends AbstractTradingEngine {
    */
   async _loadRawTickRows(supabase, addresses) {
     const btConfig = this._experiment?.config?.backtest || {};
+    const frozen = this._frozenTickCache === true || btConfig.frozenTickCache === true
+      || process.env.BACKTEST_TICK_CACHE_FROZEN === '1';
     if (btConfig.cacheEnabled === false) {
+      if (frozen) {
+        throw new Error('backtest.frozenTickCache 与 backtest.cacheEnabled=false 互斥（冻结只读模式需要 tick 缓存）');
+      }
       const perPlatform = await Promise.all(this._platforms.map(platform =>
         this._fetchPlatformTicksRows(supabase, addresses, platform, 0, 0)));
       const raw = [];
@@ -1635,17 +1770,18 @@ class BacktestEngine extends AbstractTradingEngine {
         platform,
         addresses,
         forceRefresh,
+        frozen,
         columnsTag: TICK_SELECT_COLUMNS,
         fetchRows: (afterId) => this._fetchPlatformTicksRows(supabase, addresses, platform, afterId, 0),
         probeMaxId: (anchor) => this._probeIncrementalTickId(supabase, addresses, platform, anchor),
         anchorExists: (id) => this._anchorRowExists(supabase, id),
       });
-      // FRESH 纯读文件不经过 _fetchPlatformTicksRows（拉取行已在方法内计数），此处补计；
+      // FRESH/frozen 纯读文件不经过 _fetchPlatformTicksRows（拉取行已在方法内计数），此处补计；
       // miss/stale/bypass 均经过 fetchRows 已计，按 source 区分防双计
       // 单票限定行级过滤（m4ga-v12s 现场根因：缓存文件存源实验全量行，FRESH 命中
       // 返回全量——滤后行数才是本实验装载语义的行数（日志/护栏/processedDataPoints））
       const kept = filterTickRowsByTokenSet(rows, this._tokenAddressFilter);
-      if (source === 'fresh') this.metrics.processedDataPoints += kept.length;
+      if (source === 'fresh' || source === 'frozen') this.metrics.processedDataPoints += kept.length;
       this.logger.info(this._experimentId, 'BacktestEngine',
         `${platform}: raw ticks 装载 source=${source}, ${kept.length} 行${kept.length !== rows.length ? `（token 集限定过滤 ${rows.length} → ${kept.length}）` : ''}`);
       return kept;
@@ -2366,8 +2502,43 @@ class BacktestEngine extends AbstractTradingEngine {
    * 过滤后按 tsMs 升序——回放消费按时序插入 tick 流。
    */
   async _loadGraduationEvents() {
-    const supabase = this._getClient();
     const addresses = [...this._tokenMeta.keys()];
+    // 装载提速（2026-12-17）：graduation 事件 sidecar（与 tick 缓存同 scope 目录）。
+    // key 含 token 集摘要 + 时间窗 + 平台，避免不同 token 集/窗口误命中。正常模式：
+    // 查询后原子写；frozen 只读模式：只读快照（零 DB 查询；缺失/摘要不符 fail-loud）。
+    const _canUseGradSidecar = !!(this._tickCache && this._tickCacheScopeKey);
+    const _gradPlatformKey = _canUseGradSidecar ? (this._platforms || []).slice().sort().join('+') : '';
+    const _gradAddrDigest = _canUseGradSidecar ? sha1Hex(addresses.slice().sort().join(',')) : '';
+    const _gradSidecarFile = _canUseGradSidecar
+      ? `graduation-${sha1Hex(`${this._tickCacheScopeKey}|${_gradPlatformKey}|${this._startTimeFilter}|${this._endTimeFilter}|${_gradAddrDigest}`).slice(0, 16)}.json`
+      : null;
+    if (this._frozenTickCache === true && _canUseGradSidecar) {
+      const _cachedGrad = this._tickCache.readMetaJson(this._tickCacheScopeKey, _gradSidecarFile);
+      if (!_cachedGrad) {
+        throw new Error(`frozen 只读模式缺少 graduation 事件快照（${this._tickCacheScopeKey}/${_gradSidecarFile}）——请先用正常模式（不设 BACKTEST_TICK_CACHE_FROZEN）跑一次预热缓存`);
+      }
+      if (_cachedGrad.version !== 1 || _cachedGrad.addrDigest !== _gradAddrDigest
+        || _cachedGrad.startMs !== this._startTimeFilter || _cachedGrad.endMs !== this._endTimeFilter
+        || _cachedGrad.platformKey !== _gradPlatformKey || !Array.isArray(_cachedGrad.events)) {
+        throw new Error(`graduation 事件快照形状不符（${this._tickCacheScopeKey}/${_gradSidecarFile}）——清掉该 sidecar 后用正常模式重跑预热`);
+      }
+      for (const _ev of _cachedGrad.events) {
+        if (!_ev || typeof _ev.token !== 'string' || !Number.isFinite(_ev.tsMs)) {
+          throw new Error(`graduation 事件快照条目形状不符（${this._tickCacheScopeKey}/${_gradSidecarFile}）`);
+        }
+        this._graduationEvents.push({
+          token: _ev.token,
+          tsMs: _ev.tsMs,
+          fundsBnb: _ev.fundsBnb ?? null,
+          quoteToken: _ev.quoteToken ?? null,
+        });
+      }
+      this._graduationEvents.sort((a, b) => a.tsMs - b.tsMs);
+      this.logger.info(this._experimentId, 'BacktestEngine',
+        `🎓 graduation 事件装载: ${this._graduationEvents.length} 个（token 集合 ${addresses.length}，窗口内；frozen 快照，零 DB 查询）`);
+      return;
+    }
+    const supabase = this._getClient();
     // 批 50（对齐 TOKEN_CHUNK_SIZE）：.in() 参数走 URL，批 500 时 500×43 字符 ≈ 21.5KB
     // 超网关 8KB 限制 → fetch failed（74444a0c 首启实证：连续 3 次重试全死）。
     // 批间并发（P5，2026-10-12）：kind 无索引的全局形状 8s 超时毙掉（3.95M 行顺序扫），
@@ -2421,6 +2592,23 @@ class BacktestEngine extends AbstractTradingEngine {
       }
     }
     this._graduationEvents.sort((a, b) => a.tsMs - b.tsMs);
+    if (_canUseGradSidecar) {
+      try {
+        this._tickCache.writeMetaJson(this._tickCacheScopeKey, _gradSidecarFile, {
+          version: 1,
+          scopeKey: this._tickCacheScopeKey,
+          platformKey: _gradPlatformKey,
+          startMs: this._startTimeFilter,
+          endMs: this._endTimeFilter,
+          addrDigest: _gradAddrDigest,
+          savedAt: new Date().toISOString(),
+          events: this._graduationEvents,
+        });
+      } catch (e) {
+        this.logger.warn(this._experimentId, 'BacktestEngine',
+          `graduation 事件 sidecar 写入失败（不影响本次装载；frozen 模式需预热成功）: ${e.message}`);
+      }
+    }
     this.logger.info(this._experimentId, 'BacktestEngine',
       `🎓 graduation 事件装载: ${total} 个（token 集合 ${addresses.length}，窗口内）`);
   }
