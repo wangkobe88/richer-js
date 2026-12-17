@@ -544,19 +544,25 @@ class RicherJsWebServer {
     // 获取实验列表
     this.app.get('/api/experiments', async (req, res) => {
       try {
+        const limit = Math.min(Math.max(parseInt(req.query.limit) || 50, 1), 500);
+        const offset = Math.max(parseInt(req.query.offset) || 0, 0);
         const filters = {
           status: req.query.status,
-          tradingMode: req.query.mode,
+          tradingMode: req.query.mode || req.query.tradingMode,
           blockchain: req.query.blockchain,
-          limit: parseInt(req.query.limit) || 50,
-          offset: parseInt(req.query.offset) || 0
+          virtualExpId: req.query.virtualExpId,
+          limit,
+          offset
         };
 
-        const experiments = await this.experimentFactory.list(filters);
+        const { experiments, total } = await this.experimentFactory.listPage(filters);
         res.json({
           success: true,
           data: experiments.map(exp => exp.toJSON()),
-          count: experiments.length
+          count: experiments.length,
+          total,
+          limit,
+          offset
         });
       } catch (error) {
         this.logger.error('WebServer', '获取实验列表失败:', { details: error });

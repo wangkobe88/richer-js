@@ -220,6 +220,53 @@ class ExperimentFactory {
   }
 
   /**
+   * 分页列出实验（附带筛选后的总条数，供浏览器分页）
+   * @param {Object} filters - { status, tradingMode, blockchain, virtualExpId, limit, offset }
+   * @returns {Promise<{experiments: Array, total: number}>}
+   */
+  async listPage(filters = {}) {
+    const limit = filters.limit || 50;
+    const offset = filters.offset || 0;
+
+    // 排序口径与 list() 一致（created_at desc + id asc 稳定序）
+    let query = this.supabase
+      .from('experiments')
+      .select('*', { count: 'exact' })
+      .order('created_at', { ascending: false })
+      .order('id', { ascending: true });
+
+    if (filters.status) {
+      query = query.eq('status', filters.status);
+    }
+    if (filters.tradingMode) {
+      query = query.eq('trading_mode', filters.tradingMode);
+    }
+    if (filters.blockchain) {
+      query = query.eq('blockchain', filters.blockchain);
+    }
+    if (filters.virtualExpId) {
+      // 虚拟实验过滤：该虚拟实验本身 + 依托它的回测实验
+      const targetId = String(filters.virtualExpId);
+      if (!/^[A-Za-z0-9_-]+$/.test(targetId)) {
+        throw new Error('非法的 virtualExpId 参数');
+      }
+      query = query.or(`id.eq.${targetId},and(trading_mode.eq.backtest,config->backtest->>sourceExperimentId.eq.${targetId})`);
+    }
+
+    query = query.range(offset, offset + limit - 1);
+
+    const { data, error, count } = await query;
+    if (error) {
+      throw error;
+    }
+
+    return {
+      experiments: (data || []).map(row => Experiment.fromDatabaseFormat(row)),
+      total: count || 0
+    };
+  }
+
+  /**
    * 删除实验
    * @param {string} experimentId - 实验ID
    * @returns {Promise<boolean>} 是否删除成功

@@ -15,12 +15,17 @@ class ExperimentMonitor {
       mode: 'all',
       virtualExpId: ''
     };
+    this.page = 1;
+    this.pageSize = 50;
+    this.total = 0;
+    this.virtualExperiments = [];
     this.init();
   }
 
   async init() {
     console.log('🚀 实验监控页面初始化...');
     this.bindEvents();
+    await this.loadVirtualExperiments();
     await this.loadExperiments();
     this.hideLoading();
     console.log('✅ 实验监控页面初始化完成');
@@ -34,29 +39,68 @@ class ExperimentMonitor {
       }
     };
 
-    safeAddListener('refresh-btn', 'click', () => this.loadExperiments());
+    safeAddListener('refresh-btn', 'click', () => this.refreshAll());
     safeAddListener('clear-all-btn', 'click', () => this.clearAllExperiments());
     safeAddListener('analyze-btn', 'click', () => this.analyzeAllExperiments());
 
     safeAddListener('blockchain-filter', 'change', (e) => {
       this.filters.blockchain = e.target.value;
-      this.applyFilters();
+      this.page = 1;
+      this.loadExperiments();
     });
 
     safeAddListener('status-filter', 'change', (e) => {
       this.filters.status = e.target.value;
-      this.applyFilters();
+      this.page = 1;
+      this.loadExperiments();
     });
 
     safeAddListener('mode-filter', 'change', (e) => {
       this.filters.mode = e.target.value;
-      this.applyFilters();
+      this.page = 1;
+      this.loadExperiments();
     });
 
     safeAddListener('virtual-exp-filter', 'change', (e) => {
       this.filters.virtualExpId = e.target.value;
-      this.applyFilters();
+      this.page = 1;
+      this.loadExperiments();
     });
+
+    safeAddListener('page-size-select', 'change', (e) => {
+      this.pageSize = parseInt(e.target.value) || 50;
+      this.page = 1;
+      this.loadExperiments();
+    });
+
+    safeAddListener('prev-page-btn', 'click', () => {
+      if (this.page > 1) {
+        this.page -= 1;
+        this.loadExperiments();
+      }
+    });
+
+    safeAddListener('next-page-btn', 'click', () => {
+      const totalPages = Math.max(1, Math.ceil(this.total / this.pageSize));
+      if (this.page < totalPages) {
+        this.page += 1;
+        this.loadExperiments();
+      }
+    });
+
+    const pagination = document.getElementById('pagination');
+    if (pagination) {
+      pagination.addEventListener('click', (e) => {
+        const pageBtn = e.target.closest('[data-page]');
+        if (pageBtn) {
+          const target = parseInt(pageBtn.getAttribute('data-page'));
+          if (target && target !== this.page) {
+            this.page = target;
+            this.loadExperiments();
+          }
+        }
+      });
+    }
 
     safeAddListener('retry-btn', 'click', () => {
       this.hideError();
@@ -117,27 +161,73 @@ class ExperimentMonitor {
     });
   }
 
+  async refreshAll() {
+    await this.loadVirtualExperiments();
+    await this.loadExperiments();
+  }
+
+  /**
+   * 加载虚拟实验下拉列表（独立于当前页/筛选条件，供下拉框完整可选）
+   */
+  async loadVirtualExperiments() {
+    try {
+      const params = new URLSearchParams({ mode: 'virtual', limit: 500 });
+      const response = await fetch('/api/experiments?' + params);
+      if (!response.ok) throw new Error(`HTTP ${response.status}`);
+      const data = await response.json();
+      this.virtualExperiments = data.data || [];
+      this.populateVirtualExperimentsFilter();
+    } catch (error) {
+      console.error('❌ 加载虚拟实验下拉列表失败:', error);
+    }
+  }
+
   async loadExperiments() {
     try {
-      const params = new URLSearchParams({ limit: 100 });
+      const offset = (this.page - 1) * this.pageSize;
+      const params = new URLSearchParams({ limit: this.pageSize, offset });
       if (this.filters.blockchain !== 'all') params.append('blockchain', this.filters.blockchain);
       if (this.filters.status !== 'all') params.append('status', this.filters.status);
-      if (this.filters.mode !== 'all') params.append('tradingMode', this.filters.mode);
+      if (this.filters.mode !== 'all') params.append('mode', this.filters.mode);
+      if (this.filters.virtualExpId) params.append('virtualExpId', this.filters.virtualExpId);
 
-      const response = await fetch('/api/experiments?' + params);
+      // 运行中数量（当前筛选口径下）
+      const runningParams = new URLSearchParams({ status: 'running', limit: 1 });
+      if (this.filters.blockchain !== 'all') runningParams.append('blockchain', this.filters.blockchain);
+      if (this.filters.mode !== 'all') runningParams.append('mode', this.filters.mode);
+      if (this.filters.virtualExpId) runningParams.append('virtualExpId', this.filters.virtualExpId);
+
+      const [response, runningResponse] = await Promise.all([
+        fetch('/api/experiments?' + params),
+        fetch('/api/experiments?' + runningParams)
+      ]);
       if (!response.ok) throw new Error(`HTTP ${response.status}`);
 
       const data = await response.json();
+      if (!data.success) throw new Error(data.error || '获取实验列表失败');
       this.experiments = data.data || [];
+      this.total = typeof data.total === 'number' ? data.total : this.experiments.length;
+      if (runningResponse.ok) {
+        const runningData = await runningResponse.json();
+        this.runningCount = runningData.success && typeof runningData.total === 'number'
+          ? runningData.total
+          : this.experiments.filter(exp => exp.status === 'running').length;
+      } else {
+        this.runningCount = this.experiments.filter(exp => exp.status === 'running').length;
+      }
+
+      // 页码越界（如删除了最后一页的唯一一条）回退到最后一页
+      const totalPages = Math.max(1, Math.ceil(this.total / this.pageSize));
+      if (this.page > totalPages) {
+        this.page = totalPages;
+        return this.loadExperiments();
+      }
 
       // 加载源实验名字
       await this.loadSourceExperimentNames();
 
       // 加载回测 Case 集合名字
       await this.loadCaseCollectionNames();
-
-      // 填充虚拟实验下拉框
-      this.populateVirtualExperimentsFilter();
 
       this.applyFilters();
       this.updateStats();
@@ -233,8 +323,8 @@ class ExperimentMonitor {
     const select = document.getElementById('virtual-exp-filter');
     if (!select) return;
 
-    // 获取所有虚拟实验
-    const virtualExperiments = this.experiments.filter(exp => exp.tradingMode === 'virtual');
+    // 获取所有虚拟实验（来自独立加载的完整列表）
+    const virtualExperiments = this.virtualExperiments;
 
     // 保存当前选中的值
     const currentValue = select.value;
@@ -288,6 +378,53 @@ class ExperimentMonitor {
 
     this.filteredExperiments = filtered;
     this.renderExperiments();
+    this.renderPagination();
+  }
+
+  renderPagination() {
+    const pagination = document.getElementById('pagination');
+    if (!pagination) return;
+    const totalPages = Math.max(1, Math.ceil(this.total / this.pageSize));
+    const start = this.total === 0 ? 0 : (this.page - 1) * this.pageSize + 1;
+    const end = Math.min(this.page * this.pageSize, this.total);
+
+    const info = document.getElementById('pagination-info');
+    if (info) info.textContent = `共 ${this.total} 条，当前 ${start}-${end}，第 ${this.page} / ${totalPages} 页`;
+
+    const prevBtn = document.getElementById('prev-page-btn');
+    if (prevBtn) {
+      prevBtn.disabled = this.page <= 1;
+      prevBtn.classList.toggle('opacity-40', this.page <= 1);
+      prevBtn.classList.toggle('cursor-not-allowed', this.page <= 1);
+    }
+    const nextBtn = document.getElementById('next-page-btn');
+    if (nextBtn) {
+      const disabled = this.page >= totalPages;
+      nextBtn.disabled = disabled;
+      nextBtn.classList.toggle('opacity-40', disabled);
+      nextBtn.classList.toggle('cursor-not-allowed', disabled);
+    }
+
+    const pagesEl = document.getElementById('pagination-pages');
+    if (!pagesEl) return;
+    const pages = [];
+    const addPage = (p) => pages.push(
+      `<button data-page="${p}" class="px-2 py-0.5 rounded ${p === this.page ? 'bg-blue-600 text-white' : 'bg-gray-700 text-gray-300 hover:bg-gray-600'}">${p}</button>`
+    );
+    if (totalPages <= 7) {
+      for (let p = 1; p <= totalPages; p++) addPage(p);
+    } else {
+      addPage(1);
+      let lo = Math.max(2, this.page - 1);
+      let hi = Math.min(totalPages - 1, this.page + 1);
+      if (this.page <= 3) hi = 4;
+      if (this.page >= totalPages - 2) lo = totalPages - 3;
+      if (lo > 2) pages.push('<span class="px-1 text-gray-500">…</span>');
+      for (let p = lo; p <= hi; p++) addPage(p);
+      if (hi < totalPages - 1) pages.push('<span class="px-1 text-gray-500">…</span>');
+      addPage(totalPages);
+    }
+    pagesEl.innerHTML = pages.join('');
   }
 
   renderExperiments() {
@@ -590,9 +727,11 @@ class ExperimentMonitor {
   }
 
   updateStats() {
-    document.getElementById('total-experiments').textContent = this.experiments.length;
+    document.getElementById('total-experiments').textContent = this.total;
     document.getElementById('running-experiments').textContent =
-      this.experiments.filter(exp => exp.status === 'running').length;
+      typeof this.runningCount === 'number'
+        ? this.runningCount
+        : this.experiments.filter(exp => exp.status === 'running').length;
 
     // 获取总交易数（需要从各实验统计中汇总）
     let totalTrades = 0;

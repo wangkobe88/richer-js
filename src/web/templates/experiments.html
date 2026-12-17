@@ -229,6 +229,22 @@
                         </tbody>
                     </table>
                 </div>
+                <!-- 分页栏 -->
+                <div id="pagination" class="flex flex-wrap items-center justify-between gap-2 px-3 py-2 border-t border-gray-700 text-xs">
+                    <div id="pagination-info" class="text-gray-400"></div>
+                    <div class="flex items-center gap-2">
+                        <label for="page-size-select" class="text-gray-400">每页</label>
+                        <select id="page-size-select" class="px-2 py-1 bg-gray-700 border border-gray-600 rounded text-white text-xs focus:outline-none focus:ring-2 focus:ring-blue-500">
+                            <option value="20">20</option>
+                            <option value="50" selected>50</option>
+                            <option value="100">100</option>
+                            <option value="200">200</option>
+                        </select>
+                        <button id="prev-page-btn" class="px-2 py-1 bg-gray-700 hover:bg-gray-600 rounded text-gray-200 transition-colors">上一页</button>
+                        <div id="pagination-pages" class="flex items-center gap-1"></div>
+                        <button id="next-page-btn" class="px-2 py-1 bg-gray-700 hover:bg-gray-600 rounded text-gray-200 transition-colors">下一页</button>
+                    </div>
+                </div>
             </div>
 
             <!-- 空状态 -->
@@ -271,6 +287,6 @@
 
 
     <script src="/static/js/simple-init.js?v=4.6"></script>
-    <script src="/static/js/experiments.js?v=7.13"></script>
+    <script src="/static/js/experiments.js?v=7.14"></script>
 </body>
 </html>
