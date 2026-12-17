@@ -10450,3 +10450,11 @@ AND tradedBlkCount >= 3 AND minMaxBlockSpan >= 3
 
 - 回合口径归因（`tmp-round-pnl.cjs --by-type`，arm 五窗）：**P31 `market_maker_late_pit` 自身 297 回合 / 胜率 36% / 净额 +2.2434 B / 成本 59.40 / ROI 3.78% / 逐轮中位 −5.0%**（w0 25 回合 28% +0.0137 / w1 91 回合 42% +1.1864 / w2 88 回合 40% +1.3912 / w3 65 回合 26% −0.2758 / w4 28 回合 36% −0.0720）；相比初版：回合 693→**297（−57%）**、胜率 22%→**36%**、逐轮中位 −10.7%→**−5.0%**、ROI 2.62%→**3.78%**；总票 1061→**698（−34%）**，相对 ctl 增量 +665→**+296（−55%）**；ΔROI 拖累由 −14.22pt 收窄到 −6.8pt（两臂经停盘差/baseline v139 不同，绝对水平不与旧批直接横比）。
 - 结论/状态：窗口加长显著减少无效触发、改善单回合质量与胜率，但 **P31 自身 ROI 仍只有 3.78%、整体 arm ROI 仍低于 ctl（约 −6.8pt）且 w3 净负**；代码已落 main（`e7ab53b1`，PT207），**主包 v140 未部署**（主包 DB 现为 v139；后续要激活/继续迭代需先部署新 P31 判据，本批用临时钉住包对拍）。引擎日志完整性说明：本批多窗命中 182→Supabase 瞬时 `BacktestWriteBuffer 更新信号失败: TypeError: fetch failed`（ctl w1 22 / arm w1 83 / ctl w2 188 / arm w2 386 / ctl w3 51 / arm w3 14 / arm w4 8；ctl w0/w4 0），10 次均「交易 成功全量/失败 0 + 收益统计已写入」，回合对账票级通过；arm w1/w2 分别 7/19 条买信号未匹配（信号更新时间失败），数字按交易/统计口径读，待网络稳定可复跑确认。
+
+## T365 回测 normal 信号落库开关 `backtest.writeNormalSignals`（缺省不写；2026-12-17 用户裁定）
+
+*起因*：回测信号 metadata 体积分析（w0 arm `f4fbe7e2` 1847 行 / 31.4MB：`trendFactors` 占 66%、`factorCheck` 占 26%；1470/1847 行是点位类型 `normal` 兜底「未归入任何点位类型（丢弃不交易）」blocked 行）。用户裁定「多数实验其实不关心 normal 的信号，只有少数实验关心——给一个实验层配置项，默认不写，必要时候打开」。
+
+*实现*：`BacktestEngine`（仅回测；虚拟/实盘不动）把点位类型分类 `_classifyPointType(factorResults)` 提前到信号落库前（纯函数同一次求值，门链复用同一 `_ptInfo`）；`config.backtest.writeNormalSignals`（缺省 false）关闭时 normal 信号不建 `strategy_signals` 行、不入 writeBuffer（无 insert 无 update），但 `_sgRecordTrigger` 触发记账、`metrics.totalSignals`、日志与回放语义逐位不变；`true` 恢复旧行为。启动日志打印开关状态。
+- 不变式：跳过守卫含 `!opts.resume`（续跑沿用既有 signalId 路径不变）；非 normal 类型（及 `_signalGateReal=false` 未分类腿）零变化。
+- 单测 `_test_backtest_skip_normal_signal`（15/0：源码锁 5 项 + 缺省不写行为 5 项 + 打开恢复 4 项 + 非 normal 不受影响 1 项）。

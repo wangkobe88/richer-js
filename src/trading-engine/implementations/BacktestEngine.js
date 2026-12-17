@@ -414,6 +414,13 @@ class BacktestEngine extends AbstractTradingEngine {
     // 防 DB 全史前视）
     this._signalGateReal = backtestConfig.signalGateReal === true;
 
+    // 回测 normal 信号落库开关（2026-12-17 用户裁定：多数实验不关心 normal 信号，
+    // 只有少数实验关心——实验层配置项，缺省不写 normal（点位类型兜底=未归入任何
+    // 点位类型、丢弃不交易）信号行，必要时候在实验 config.backtest.writeNormalSignals
+    // 设 true 打开（仍写 strategy_signals 行供 normal 桶分析）。仅跳过 strategy_signals
+    // 行：触发记账（_sgRecordTrigger）/指标计数（totalSignals）/日志/回放结果零变化。
+    this._writeNormalSignals = backtestConfig.writeNormalSignals === true;
+
     // 单票 token 集限定（2026-11-08 m4ga-v12 案用户裁定「只回测一个代币，只取这
     // 一个代币的数据」）：backtest.tokenAddresses 显式数组在场=源实验
     // experiment_tokens 裁剪到该子集——单 case 回测不再连带源实验全量 token
@@ -1057,6 +1064,9 @@ class BacktestEngine extends AbstractTradingEngine {
     const { BacktestWriteBuffer } = require('../backtest/BacktestWriteBuffer');
     this._writeBuffer = new BacktestWriteBuffer(supabase, this.logger);
     this._writeBufferEnabled = experimentConfig.backtest?.writeBufferEnabled !== false;
+    this.logger.info(this._experimentId, 'BacktestEngine', this._writeNormalSignals
+      ? '🧹 回测 normal 信号落库：开（backtest.writeNormalSignals=true——未归入任何点位类型的信号仍写 strategy_signals 行）'
+      : '🧹 回测 normal 信号不落库（缺省；backtest.writeNormalSignals=true 可打开——仅跳过 strategy_signals 行，触发记账/回放结果零变化）');
 
     // 7.5 TPA 持仓因子门（2026-11-29 用户裁定重构：旧 trigger 触发层+block 体系废除，
     //     改为统一门层独立门段）。无条件轻量构造（config.tpaGate 缺省=全默认；门激活由
@@ -3040,6 +3050,14 @@ class BacktestEngine extends AbstractTradingEngine {
       // pending 峰恒=fire 价 → setBuyState 回填 max(fire,current)=旧行为 bit 一致
       this._factorAggregator.markBuyFire(token.token, factorResults.currentPriceBnb || 0);
 
+      // 点位类型预分类（T216；T365 提前到信号落库前——normal 不落库开关需要先知道
+      // 分类才能跳过 insert；同一次纯函数求值，后续门链复用同一 _ptInfo）。
+      // 仅 signalGateReal 腿走分类（与下方门链块原有条件逐字同源）。
+      const _signalGateLegReal = !!(strategy.signalGate && this._signalGateReal);
+      const _ptInfo = _signalGateLegReal ? this._classifyPointType(factorResults) : null;
+      const _skipNormalSignalWrite = !opts.resume && !!_ptInfo && _ptInfo.type === 'normal'
+        && this._writeNormalSignals !== true;
+
       // 信号先落库（预检查失败也留痕），时间戳用回放时点
       const signal = {
         action: 'buy',
@@ -3059,6 +3077,10 @@ class BacktestEngine extends AbstractTradingEngine {
       let signalId = null;
       if (!opts.resume) {
       try {
+        if (_skipNormalSignalWrite) {
+          // T365 normal 信号不落库：触发记账/计数/日志照旧，仅不建 strategy_signals 行
+          this.metrics.totalSignals++;
+        } else {
         const { TradeSignal } = require('../entities');
         const tradeSignal = new TradeSignal({
           experimentId: this._experimentId,
@@ -3097,6 +3119,7 @@ class BacktestEngine extends AbstractTradingEngine {
           await tradeSignal.save();
         }
         this.metrics.totalSignals++;
+        }
       } catch (saveError) {
         this.logger.error(this._experimentId, 'BuyEval', `信号保存失败 | ${token.symbol} ${saveError.message}`);
         return { success: false, reason: `信号保存失败: ${saveError.message}` };
@@ -3143,8 +3166,8 @@ class BacktestEngine extends AbstractTradingEngine {
         // defined」全为 BP 放行后炸）。resume 路径恒 0=慢分解日志退化不计时。
         let _fp4T0 = 0, _fp4Dt = 0;
         // T216 点位类型辨别（模块启用才分类；null=未启用全现行）——分类一次、
-        // policy 线穿四门 ctx（挂 resume 块外：续跑路径同样分类）；metadata pointType 段
-        const _ptInfo = this._classifyPointType(factorResults);
+        // policy 线穿四门 ctx（挂 resume 块外：续跑路径同样分类）；metadata pointType 段。
+        // T365：_ptInfo 已在信号落库前求得（normal 不落库开关需要），此处复用
         // T240 做市专属卖腿：分类结果同步盖到内存 signal 对象（_updateSignalMetadata
         // 只写 DB/buffer，成交挂钩读的是内存对象——不盖章 markBoughtByPointType
         // 恒 null，卖腿惰性失效；bt-v323/324 Δ=0 事故根因。回测 signal 是扁平对象
@@ -3166,6 +3189,8 @@ class BacktestEngine extends AbstractTradingEngine {
         // （execution_status=blocked 可观测），不进门层不执行。pointType 模块未启用
         // （_ptInfo=null）的存量实验全现行不受影响。
         if (_ptInfo && _ptInfo.type === 'normal') {
+          // T365：normal 信号落库开关缺省关=_skipNormalSignalWrite 时 signalId=null
+          // （无 insert/无 update，仅内存态与日志照旧）；writeNormalSignals=true 时保持旧形状
           if (!opts.resume) this._sgRecordTrigger(tokenAddress, strategy.id);
           if (signal) {
             signal.metadata = { ...(signal.metadata || {}), execution_status: 'blocked', execution_reason: '未归入任何点位类型（丢弃不交易）' };
