@@ -389,7 +389,7 @@ console.log('F. ★做市判据子句 ≡ NOT 臂 + 两层同文');
         assert.strictEqual(p20.condition, mmType.condition);
         assert.ok(mmType.condition.endsWith('AND top1HolderSupplyPct <= 15 AND top2HolderCircPct <= 40 AND (devSelfBuySupplyPct IS NULL OR devSelfBuySupplyPct < 7.5 OR devHoldSupplyPct <= 0 OR devHoldSupplyPct IS NULL)'));
     });
-    check('F3 注册表启动防线过 FA 真键集（两键在 condition 键域内）；分类：dev 自买未清仓帧不归做市（T361 起旧做市类型重新激活，缺省态下锁）', () => {
+    check('F3 注册表启动防线过 FA 真键集（两键在 condition 键域内）；分类：dev 自买未清仓帧不归做市（T362 起旧做市类型重新激活，缺省态下锁）', () => {
         PTR.assertPointTypesValid(newFA().getFactorKeys());
         const f = { ...MM, devSelfBuySupplyPct: 9, devHoldSupplyPct: 9 };
         assert.strictEqual(PTR.classifyPointType(f).type === 'market_maker_rhythm_pit', false);
