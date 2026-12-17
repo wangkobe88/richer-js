@@ -344,7 +344,7 @@ function evaluateSellGateArms(cfg, factors, leg, policy = null) {
     // 真相源，缺失/非有限数不构成确认失效）→ 全部过滤门不拦（通过门 weak_zhuang 照旧）。
     // 首轮 A/B（无 pp<0 / 无 rebought 限制）五窗 Δ净 −0.8905 B：大头=回补轮误豁免（暖橘猫 −0.7171）与
     // 浮盈回撤期误豁免（1 −0.2136 / 肥强 +5.5% F 腿 −0.1826 且丢 P30 回补）→ 收窄到首买做市 + 亏损。
-    const mmShapeLostExempt = isNum(pp) && pp < 0 && f.rebought !== 1 && isMarketMakerShapeLost(f);
+    const mmShapeLostExempt = false; // T368 A/B ctl-noop：关闭形态持续检测豁免（与 arm 2b60f81a 唯一差异）
 
     // ── 信号态豁免（T246 做市亏损形态失去 / T257b 下跌趋势确认 ∧ 亏损；null fail-closed 于豁免）──
     const mmLossBrokenExempt = isMarketMakerBuyType(boughtPType) // T313：两个做市买入类型都认（market-maker-types.js）
