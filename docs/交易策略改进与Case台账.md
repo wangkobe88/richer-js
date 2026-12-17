@@ -10586,3 +10586,5 @@ AND tradedBlkCount >= 3 AND minMaxBlockSpan >= 3
 - 两臂交易差异恰 2 票（与静态预测逐位一致）：w0 **CARDS** `0x03a5df0cec593787cbf55b7bb47b1603060d7777`（arm-only P26 买入，**+0.2513 B**）；w3 **DEVNET-3** `0xaa9369c0124bdee8431a1b3eb0871fa949097777`（arm-only P26 买入，**−0.0115 B**）；w1/w2/w4 逐位相同。合计 10 个回测任务 `RC=0 / ERROR=0 / WRITE_FAIL=0 / GATE_EXC=0`。
 
 *状态*：代码已落 main（`56d46aba`）；策略包 policy 未动（仍含本臂，无需重新部署主包）；182 五窗 10 条 A/B 实验行保留。T325 案源票（0.114）仍被拦；大额捆绑（每钱包买额中位 ≥0.14 BNB）豁免。
+
+## T368 做市币形态持续检测豁免（占号——正文随文档同步提交补齐）
