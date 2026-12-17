@@ -205,7 +205,7 @@ console.log('D. 注册表两类型逐字锁');
             assert.strictEqual(R.POINT_TYPES[1].id, STALL);
             assert.strictEqual(R.POINT_TYPES[2].id, MM);
             // 版本锁随注册表 bump 同步（2026-12-04：PT125→PT133，PT126~PT133=做市买入规则逐刀）
-            assert.strictEqual(R.POINT_TYPE_VERSION, 'PT199');
+            assert.strictEqual(R.POINT_TYPE_VERSION, 'PT200');
         });
     check('D2 判据 / policy 逐字',
         () => {

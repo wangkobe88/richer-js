@@ -69,7 +69,7 @@ const FOURTEEN_ARMS = [...THIRTEEN_ARMS, FOURTEENTH];
 // PT181（T335）：普通做市币 + 早买确认 policy 追加第十五条臂 mm_famous_heavy（famous 买前参与过重 famousBuySharePct>=8）
 const FIFTEENTH = 'mm_famous_heavy';
 const FIFTEEN_ARMS = [...FOURTEEN_ARMS, FIFTEENTH];
-// PT199（T357）：普通做市币 + 早买确认 policy 追加第十六条臂 mm_thin_main_blocks（前期两主买区块金额过小 top2BlockBuyBnb<=1.51）
+// PT200（T357）：普通做市币 + 早买确认 policy 追加第十六条臂 mm_thin_main_blocks（前期两主买区块金额过小 top2BlockBuyBnb<=1.51）
 const SIXTEENTH = 'mm_thin_main_blocks';
 const SIXTEEN_ARMS = [...FIFTEEN_ARMS, SIXTEENTH];
 
@@ -162,7 +162,7 @@ const decideReal = (typeId, tf, snap) => {
 console.log(`A. 注册表条目（版本 ${R.POINT_TYPE_VERSION}）`);
 check('A1 旧类型「强势做市币」：id 不变、active:false、label 改名、判据与 policy 一字不动（PT171）', () => {
     assert.ok(OLD, '旧类型缺失');
-    assert.strictEqual(R.POINT_TYPE_VERSION, 'PT199');
+    assert.strictEqual(R.POINT_TYPE_VERSION, 'PT200');
     assert.strictEqual(OLD.active, false);
     assert.strictEqual(OLD.label, OLD_LABEL);
     assert.strictEqual(OLD.condition, OLD_COND);
@@ -212,7 +212,7 @@ check('A5 ★★落地的就是最后一轮对拍的那一份：新判据与激�
     assert.deepStrictEqual(NEW.policy.factorCheckArmActivate.slice(4, 5), ['mm_big_buyer_dumping'], '落库计划第四条臂');
     assert.deepStrictEqual(NEW.policy.factorCheckArmActivate.slice(5, 6), [FIFTH], 'PT146 追加的第五条臂');
     assert.deepStrictEqual(NEW.policy.factorCheckArmActivate.slice(6, 8), [SIXTH, SEVENTH], 'PT147 追加的两条点位形态臂');
-    assert.deepStrictEqual(NEW.policy.factorCheckArmActivate.slice(8), [EIGHTH, NINTH, ELEVENTH, TWELFTH, THIRTEENTH, FOURTEENTH, FIFTEENTH, SIXTEENTH], 'PT151 / PT158 / PT175 / PT177 / PT178 / PT180 / PT181 / PT199 追加的八臂');
+    assert.deepStrictEqual(NEW.policy.factorCheckArmActivate.slice(8), [EIGHTH, NINTH, ELEVENTH, TWELFTH, THIRTEENTH, FOURTEENTH, FIFTEENTH, SIXTEENTH], 'PT151 / PT158 / PT175 / PT177 / PT178 / PT180 / PT181 / PT200 追加的八臂');
 });
 
 // ══════════════════════════════════════════════════════════════════════════════════
@@ -470,7 +470,7 @@ check('E1 ★缺省：同时满足两版判据 → 归普通做市币（强势�
     const r = R.classifyPointType(BOTH);
     assert.strictEqual(r.type, NEW_ID);
     assert.deepStrictEqual(r.policy, NEW_POLICY);
-    assert.strictEqual(r.version, 'PT199');
+    assert.strictEqual(r.version, 'PT200');
     assert.strictEqual(r.label, NEW_LABEL);
     assert.deepStrictEqual(Object.keys(r.snapshot).sort(), ['actTotalBnb', 'blockGapLe1Pct16', 'bundle2WalletBnbSharePct', 'currentVsLaunchPct', 'firstBlockBuySupplyPct',
         'launchBundleClusterSharePct', 'minMaxBlockSpan', 'tokenAgeSec', 'tradedBlkCount', 'tradesPerSecSinceLaunch'].sort());
