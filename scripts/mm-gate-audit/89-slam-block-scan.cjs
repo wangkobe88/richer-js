@@ -133,16 +133,19 @@ function prepare(x, exitInfo, ticks, pnlPct) {
     if (!(entry > 0)) return null;
     const fireMs = fire.ms;
     const preBuy = new Map();
+    let preFireCumVol = 0;
     for (const t of ticks) {
         const before = t.bn < fire.bn || (t.bn === fire.bn && t.li < fire.li);
         if (!before) break;
+        if (t.bnb >= DUST_BNB) preFireCumVol += t.bnb;
         if (!t.buy || !t.w || t.bnb < DUST_BNB) continue;
         const e0 = preBuy.get(t.w) || { bnb: 0, tok: 0 };
         e0.bnb += t.bnb; e0.tok += t.tok || 0;
         preBuy.set(t.w, e0);
     }
+    if (fire.bnb >= DUST_BNB) preFireCumVol += fire.bnb;
     const after = ticks.filter((t) => (t.bn > fire.bn || (t.bn === fire.bn && t.li > fire.li)) && t.ms >= fireMs - 1000 && t.ms - fireMs <= HORIZON_MS);
-    return { x, a: String(x.a).toLowerCase(), exitInfo, pnlPct, entry, fireP: fire.p, after, preBuy, firstExitMs: exitInfo ? exitInfo.firstExitMs : null };
+    return { x, a: String(x.a).toLowerCase(), exitInfo, pnlPct, entry, fireP: fire.p, after, preBuy, preFireCumVol, firstExitMs: exitInfo ? exitInfo.firstExitMs : null };
 }
 function simulate(R, P) {
     const { after, entry, firstExitMs } = R;
@@ -150,15 +153,17 @@ function simulate(R, P) {
     let lastRel = R.fireP > 0 ? R.fireP : null;
     let curBlk = null;
     let blk = null;
+    let cumVol = R.preFireCumVol || 0;
     const soldTokByW = new Map();
     for (let idx = 0; idx < after.length; idx++) {
         const t = after[idx];
         if (t.bn !== curBlk) {
             curBlk = t.bn;
-            blk = { ref: lastRel, sellBnb: 0, buyBnb: 0, sellers: new Map(), high: lastRel, low: lastRel, firstIdx: idx };
+            blk = { ref: lastRel, sellBnb: 0, buyBnb: 0, sellers: new Map(), high: lastRel, low: lastRel, firstIdx: idx, volBefore: cumVol };
         }
         if (Number.isFinite(t.p) && t.p > 0 && !t.out) lastRel = t.p;
         const dust = t.bnb < DUST_BNB;
+        if (!dust) cumVol += t.bnb;
         if (t.w && !dust) {
             if (t.buy) blk.buyBnb += t.bnb;
             else {
@@ -186,7 +191,7 @@ function simulate(R, P) {
                 if (fail) {
                     if (firstExitMs != null && t.ms >= firstExitMs - 500) return null; // 实际已先离场
                     const simPct = (price / entry - 1) * 100;
-                    return { hitMs: t.ms, hitBn: t.bn, hitLi: t.li, simPct, price, cover, reboundFrac, sellBnb: pending.sellBnb, cumBuy: pending.cumBuy, dropAtSlam: pending.drop, delayMs: t.ms - pending.ts };
+                    return { hitMs: t.ms, hitBn: t.bn, hitLi: t.li, simPct, price, cover, reboundFrac, sellBnb: pending.sellBnb, cumBuy: pending.cumBuy, dropAtSlam: pending.drop, delayMs: t.ms - pending.ts, volBefore: pending.volBefore, slamSharePct: pending.slamSharePct };
                 }
                 pending = null;
             }
@@ -203,13 +208,17 @@ function simulate(R, P) {
                 const soldTok = maxWa ? (soldTokByW.get(maxWa) || 0) : 0;
                 cleanout = !!(pre && pre.tok > 0 && pre.bnb >= (P.minPreBuyBnb || 0.1) && soldTok >= 0.8 * pre.tok);
             }
-            if (maxSel >= P.minTopSellerBnb && drop <= -P.minDropPct && (P.minTopShare == null || topShare >= P.minTopShare) && cleanout) {
+            const volBefore = blk.volBefore || 0;
+            const slamSharePct = volBefore > 0 ? (blk.sellBnb / volBefore * 100) : Infinity;
+            const volOk = (P.maxPreVolBnb == null || volBefore <= P.maxPreVolBnb)
+                && (P.minSlamSharePct == null || (volBefore > 0 && slamSharePct >= P.minSlamSharePct));
+            if (maxSel >= P.minTopSellerBnb && drop <= -P.minDropPct && (P.minTopShare == null || topShare >= P.minTopShare) && cleanout && volOk) {
                 if (firstExitMs != null && t.ms >= firstExitMs - 500) continue;
-                pending = { ts: t.ms, ref: blk.ref, sellBnb: blk.sellBnb, cumBuy: 0, lastPrice: price, low: price, drop, maxSel, topShare, slamBlock: t.bn };
+                pending = { ts: t.ms, ref: blk.ref, sellBnb: blk.sellBnb, cumBuy: 0, lastPrice: price, low: price, drop, maxSel, topShare, slamBlock: t.bn, volBefore, slamSharePct };
                 if (P.obsSec === 0) {
                     // 立即判定（slam tick 当刻：cover=0）
                     const simPct = (price / entry - 1) * 100;
-                    return { hitMs: t.ms, hitBn: t.bn, hitLi: t.li, simPct, price, cover: 0, reboundFrac: 0, sellBnb: blk.sellBnb, cumBuy: 0, dropAtSlam: drop, delayMs: 0 };
+                    return { hitMs: t.ms, hitBn: t.bn, hitLi: t.li, simPct, price, cover: 0, reboundFrac: 0, sellBnb: blk.sellBnb, cumBuy: 0, dropAtSlam: drop, delayMs: 0, volBefore, slamSharePct };
                 }
             }
         }
@@ -249,6 +258,24 @@ const RULES = [];
     }
     add(`CLN obs=2s preBuy>=0.3 drop>=15% cover<0.5 top>=0.3`, { obsSec: 2, minSellBnb: 0.3, minTopSellerBnb: 0.3, minDropPct: 15, maxCover: 0.5, needCleanout: true, minPreBuyBnb: 0.3 });
     add(`CLN obs=3s preBuy>=0.3 drop>=15% cover<0.5 top>=0.3`, { obsSec: 3, minSellBnb: 0.3, minTopSellerBnb: 0.3, minDropPct: 15, maxCover: 0.5, needCleanout: true, minPreBuyBnb: 0.3 });
+    // 第三轮：候选 A + 「前期交易额本来也没多少」（砸盘块前全史成交额小 / 砸盘额占前期成交额比例高）
+    const A = { obsSec: 2, minSellBnb: 0.8, minTopSellerBnb: 0.3, minDropPct: 15, maxCover: 0.5 };
+    add(`A base obs=2s sell>=0.8 top>=0.3 drop>=15% cover<0.5`, { ...A });
+    for (const maxPreVolBnb of [4, 5, 6, 8, 10, 12, 16, 20]) {
+        add(`A + 前期成交<=${maxPreVolBnb}B`, { ...A, maxPreVolBnb });
+    }
+    for (const minSlamSharePct of [10, 15, 20, 25, 30, 35, 40]) {
+        add(`A + 砸额/前期成交>=${minSlamSharePct}%`, { ...A, minSlamSharePct });
+    }
+    for (const maxPreVolBnb of [6, 8, 10, 12]) {
+        for (const minSlamSharePct of [20, 25, 30]) {
+            add(`A + 前期<=${maxPreVolBnb}B + 砸额占比>=${minSlamSharePct}%`, { ...A, maxPreVolBnb, minSlamSharePct });
+        }
+    }
+    // 稍宽 baseline（sell>=0.5 / drop>=10）同样加前期成交约束对照
+    for (const maxPreVolBnb of [6, 8, 10, 12]) {
+        add(`B( sell>=0.5 drop>=10 ) + 前期<=${maxPreVolBnb}B`, { obsSec: 2, minSellBnb: 0.5, minTopSellerBnb: 0.3, minDropPct: 10, maxCover: 0.5, maxPreVolBnb });
+    }
 })();
 
 (async () => {
@@ -322,6 +349,26 @@ const RULES = [];
       }).sort((a, b) => b.tot - a.tot);
       for (const e of list.slice(0, 16)) console.log(e.name.padEnd(62) + ONLY.map((w) => ` ${f4(e.perW[w].d)}(${e.perW[w].c})`.padStart(15)).join('') + ` || ${f4(e.tot)} n=${e.n}`);
     }
+    // 早期做市+age<=30：第三轮（前期交易额约束）全部规则
+    {
+      console.log('\n===== 早期做市 且 tokenAgeSec<=30（前期交易额约束族） =====');
+      const list = ruleRes.filter((r) => r.name.startsWith('A') || r.name.startsWith('B(')).map((r) => {
+        let tot = 0, n = 0; const perW = {};
+        for (const w of ONLY) { let d = 0, c = 0; for (const h of r.hitsAll) if (h.w === w && ['mm_early_confirm', 'market_maker_regular_pit', 'market_maker_rhythm_pit'].includes(h.x.type) && h.x.tf && h.x.tf.tokenAgeSec <= 30) { d += h.dd; c++; } perW[w] = { d, c }; tot += d; n += c; }
+        return { name: r.name, tot, n, perW };
+      }).sort((a, b) => b.tot - a.tot);
+      for (const e of list) console.log(e.name.padEnd(62) + ONLY.map((w) => ` ${f4(e.perW[w].d)}(${e.perW[w].c})`.padStart(15)).join('') + ` || ${f4(e.tot)} n=${e.n}`);
+    }
+    // 全部做市四类：第三轮
+    {
+      console.log('\n===== 做市四类（不限年龄，前期交易额约束族） =====');
+      const list = ruleRes.filter((r) => r.name.startsWith('A') || r.name.startsWith('B(')).map((r) => {
+        let tot = 0, n = 0; const perW = {};
+        for (const w of ONLY) { let d = 0, c = 0; for (const h of r.hitsAll) if (h.w === w && MM_TYPES.has(h.x.type)) { d += h.dd; c++; } perW[w] = { d, c }; tot += d; n += c; }
+        return { name: r.name, tot, n, perW };
+      }).sort((a, b) => b.tot - a.tot);
+      for (const e of list.slice(0, 30)) console.log(e.name.padEnd(62) + ONLY.map((w) => ` ${f4(e.perW[w].d)}(${e.perW[w].c})`.padStart(15)).join('') + ` || ${f4(e.tot)} n=${e.n}`);
+    }
     printTable('仅 mm_early_confirm', (ty) => ty === 'mm_early_confirm');
     printTable('全部买入类型', () => true);
     // 分类型（取一条规则打印）
@@ -337,8 +384,11 @@ const RULES = [];
         }
         for (const [k, v] of Object.entries(byType).sort((a, b) => b[1].d - a[1].d)) console.log(k.padEnd(28), 'n', v.n, 'Δ', f4(v.d));
         console.log('\n===== 命中明细（前 60） =====');
-        for (const h of pick.hitsAll.sort((a, b) => b.dd - a.dd).slice(0, 60)) {
-            console.log(`${h.w} ${h.x.sym.padEnd(12)} ${String(h.x.type).padEnd(24)} hit@+${Math.round(h.sim.delayMs / 1000)}s price=${h.sim.price.toExponential(3)} sim=${h.sim.simPct.toFixed(1)}% act=${h.pnlPct.toFixed(1)}% Δ=${f4(h.dd)} cover=${h.sim.cover.toFixed(2)} drop=${h.sim.dropAtSlam.toFixed(1)} sell=${h.sim.sellBnb.toFixed(2)}B`);
+        const ALL_H = process.env.EARLY_ONLY === '1'
+            ? pick.hitsAll.filter((h) => ['mm_early_confirm', 'market_maker_regular_pit', 'market_maker_rhythm_pit'].includes(h.x.type) && h.x.tf && h.x.tf.tokenAgeSec <= 30)
+            : pick.hitsAll;
+        for (const h of ALL_H.sort((a, b) => b.dd - a.dd).slice(0, 60)) {
+            console.log(`${h.w} ${h.x.sym.padEnd(12)} ${String(h.x.type).padEnd(24)} hit@+${Math.round(h.sim.delayMs / 1000)}s price=${h.sim.price.toExponential(3)} sim=${h.sim.simPct.toFixed(1)}% act=${h.pnlPct.toFixed(1)}% age=${h.x.tf?h.x.tf.tokenAgeSec:'-'} Δ=${f4(h.dd)} cover=${h.sim.cover.toFixed(2)} drop=${h.sim.dropAtSlam.toFixed(1)} sell=${h.sim.sellBnb.toFixed(2)}B preVol=${(h.sim.volBefore||0).toFixed(2)}B share=${Number.isFinite(h.sim.slamSharePct)?h.sim.slamSharePct.toFixed(1)+'%':'-'}`);
         }
     }
     // 案源票专门查
