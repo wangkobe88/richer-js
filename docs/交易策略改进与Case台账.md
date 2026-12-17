@@ -10507,4 +10507,4 @@ AND tradedBlkCount >= 3 AND minMaxBlockSpan >= 3
 - **cap=600 臂**（`t360e-cap600-w1..w4/w0` = `1ead16a5`/`2f7c7b99`/`5dae4cd5`/`46ae0a2d`/`0f32ca4f`）：402 票 / 209 胜 / +16.1954 B / 成本 91.00 / ROI 17.80% → **Δ净 +0.1391 B / ΔROI −0.24pt / 成本 +2.00 B**；额外 `1` 仅 +0.0032，新增 羊来 −0.0137 / 币安火种 −0.0019 → 选 cap=300。
 - ⚠对拍上下文：基线为 T364 续（noBuyExit→mm_exit）之前代码 `282a37ee`，增量结论为 P30 上限在 T360/v139 环境下的相对效应；两臂运行期间仍有 182→Supabase `fetch failed` 瞬时写错误（runner rc=1，交易行完整、按 trades 真值口径统计）。实验行均已保留。
 
-*状态*：代码随 commit 落 main；主包 v140 部署见下一条补记/部署回读。
+*状态*：代码已落 main（`febf5203`，PT209）。**主包 v140 已部署**（2026-12-17T10:02:04Z；182 隔离 worktree `/home/ubuntu/richer-js-t360f` @ `febf5203`；部署前 DB `running/initializing` 回测=0；`node scripts/deploy-trading-strategy.cjs --commit` → `trading-standard-v1 v139 → v140`；回读 `strategy_library` 行 `479f3109…`：version 140 / buyLegs 25 / sellLegs 19 / P30 condition 含 `currentVsLaunchPct <= 300` 且无 `<= 200` / 同批含 T363 修订 P31 窗口加长判据 `tokenAgeSec >= 90`（PT207，P31 `active:false` 未激活））。运行中实验/实盘需重启才加载 PT209 / v140。
