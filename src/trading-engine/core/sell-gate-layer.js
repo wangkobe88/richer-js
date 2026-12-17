@@ -170,6 +170,11 @@ const SELL_PASS_GATE_IDS = Object.freeze(['weak_zhuang']);
 /** T269 冲高落袋腿签名（condition 引用 `chg5Pct >=`——短窗上涨；主包=尖刺上涨「冲高落袋 1 卡」。
  *  `chg5Pct < 0` 一类「下跌才卖」的旧腿不匹配（正则要求 >= 比较）） */
 const SPIKE_LEG_SIGNATURE_RE = /\bchg5Pct\s*>=/;
+/** T360 高点回撤锁利腿签名（condition 同时引用持仓期峰市值 `mcapPeakBnb` 与自峰回撤
+ *  `drawdownFromHighestSinceLastBuy`）：触发腿身份事实 → famous / 聪明钱 / 机器三在场门不拦
+ *  （2026-12-17 用户「对于已经到达高点的币，下跌一定幅度即刻卖出不被 famous 等锁定」；
+ *  按市值分档回撤线见对应卖腿条件，只做市三类型）。与 T257 下跌止损腿同款：写在门里、不进策略包 */
+const PROFIT_LOCK_LEG_SIGNATURE_KEYS = Object.freeze(['mcapPeakBnb', 'drawdownFromHighestSinceLastBuy']);
 /** T269 强下跌趋势门豁免键：policy.strongDowntrend.dumpDropPct（直线砸盘=腿内任意 3 秒窗口跌幅 ≥ 此值；未写=不豁免） */
 const STRAIGHT_DUMP_POLICY_KEY = 'dumpDropPct';
 /** T270 下跌止损过滤臂键（policy.strongDowntrend 内）：blockIfBuyTick=最近一笔 tick 是买入 → 过滤（未写=不启用） */
@@ -195,6 +200,7 @@ const SELL_GATE_EXEMPT_LABELS = Object.freeze({
     spike_trim: '冲高落袋 1 卡腿（T269）',
     straight_dump: '直线砸盘腿（T269）',
     smart_unwound: '聪明钱大持仓已基本卖出（T318）',
+    profit_lock: '高点回撤锁利腿（T360）',
 });
 
 /** 未激活原因码 → 展示文案 */
@@ -320,6 +326,10 @@ function evaluateSellGateArms(cfg, factors, leg, policy = null) {
     // 类型 policy 或实验级覆盖显式写 'active' 才启用）
     const spikeLeg = !!(condText && SPIKE_LEG_SIGNATURE_RE.test(condText));
     const spikeTrimExempt = spikeLeg && !!policy && policy.spikeExempt === 'active';
+    // T360 高点回撤锁利腿：触发腿条件同时引用持仓期峰市值与自峰回撤 → 三个在场门不拦（触发腿身份事实，
+    // 与 T257 下跌止损腿同款写在门里、不进策略包；无对应腿时零命中零行为变化）
+    const profitLockLeg = !!(condText && PROFIT_LOCK_LEG_SIGNATURE_KEYS.every((k) => condText.includes(k)));
+    const profitLockExempt = profitLockLeg;
 
     // ── 信号态豁免（T246 做市亏损形态失去 / T257b 下跌趋势确认 ∧ 亏损；null fail-closed 于豁免）──
     const mmLossBrokenExempt = isMarketMakerBuyType(boughtPType) // T313：两个做市买入类型都认（market-maker-types.js）
@@ -340,11 +350,12 @@ function evaluateSellGateArms(cfg, factors, leg, policy = null) {
         && (!_released(recentSell, fh.sellReleaseBnb) || famousStateHit)
         && (_freshWithin(sinceLast, fh.maxSinceBuySec) || famousStateHit);
     const famousExempt = !famousEvidence ? null
-        : (spikeTrimExempt ? 'spike_trim'
-            : (mmLossBrokenExempt ? 'mm_loss_broken'
-                : (downtrendConfirmedExempt ? 'downtrend_confirmed'
-                    : (famousCheapExit ? 'famous_cheap_exit' : null))));
-    const famousHit = famousEvidence && !spikeTrimExempt && !mmLossBrokenExempt && !downtrendConfirmedExempt && !downtrendLeg && !famousCheapExit;
+        : (profitLockExempt ? 'profit_lock'
+            : (spikeTrimExempt ? 'spike_trim'
+                : (mmLossBrokenExempt ? 'mm_loss_broken'
+                    : (downtrendConfirmedExempt ? 'downtrend_confirmed'
+                        : (famousCheapExit ? 'famous_cheap_exit' : null)))));
+    const famousHit = famousEvidence && !profitLockExempt && !spikeTrimExempt && !mmLossBrokenExempt && !downtrendConfirmedExempt && !downtrendLeg && !famousCheapExit;
 
     // ── smart_hold（T183 时间窗臂 + T228 状态臂；豁免 T246 / T257b，无低价建仓镜像）──
     const smartStateHit = !!sh && sh.releaseNoBuySec > 0
@@ -361,15 +372,17 @@ function evaluateSellGateArms(cfg, factors, leg, policy = null) {
     const smartEvidence = smartEvidenceRaw && !smartUnwound;
     const smartExempt = !smartEvidenceRaw ? null
         : (smartUnwound ? 'smart_unwound'
-            : (spikeTrimExempt ? 'spike_trim'
-                : (mmLossBrokenExempt ? 'mm_loss_broken' : (downtrendConfirmedExempt ? 'downtrend_confirmed' : null))));
-    const smartHit = smartEvidence && !spikeTrimExempt && !mmLossBrokenExempt && !downtrendConfirmedExempt && !downtrendLeg;
+            : (profitLockExempt ? 'profit_lock'
+                : (spikeTrimExempt ? 'spike_trim'
+                    : (mmLossBrokenExempt ? 'mm_loss_broken' : (downtrendConfirmedExempt ? 'downtrend_confirmed' : null)))));
+    const smartHit = smartEvidence && !profitLockExempt && !spikeTrimExempt && !mmLossBrokenExempt && !downtrendConfirmedExempt && !downtrendLeg;
 
     // ── machine_hold（T228k）──
     const machineEvidence = !!mh && isNum(machNet) && machNet >= mh.minNetBuyBnb
         && isNum(chg30) && chg30 <= mh.maxChg30Pct;
-    const machineExempt = machineEvidence && spikeTrimExempt ? 'spike_trim' : null;
-    const machineHit = machineEvidence && !spikeTrimExempt;
+    const machineExempt = !machineEvidence ? null
+        : (profitLockExempt ? 'profit_lock' : (spikeTrimExempt ? 'spike_trim' : null));
+    const machineHit = machineEvidence && !profitLockExempt && !spikeTrimExempt;
 
     // ── recovery_hold（T185 独立管辖；T233 断流腿豁免）──
     const recoveryEvidence = !!rh
@@ -445,6 +458,7 @@ function evaluateSellGateArms(cfg, factors, leg, policy = null) {
 
     return {
         stallLeg, downtrendLeg, spikeLeg, spikeTrimExempt,
+        profitLockLeg, profitLockExempt,
         detectionLeg, passGate,
         mmLossBrokenExempt, downtrendConfirmedExempt,
         famous: { hit: famousHit, exempt: famousExempt },
