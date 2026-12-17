@@ -2903,6 +2903,19 @@ class FourMemeFactorAggregator extends EventEmitter {
             state._firstBlockBuyerBnb.set(walletAddr, (state._firstBlockBuyerBnb.get(walletAddr) || 0) + bnbAmount);
         }
 
+        // ── T352 mm_pure_pair_share 豁免原料（大额单卖方块）：单卖方块累计卖出 BNB ──
+        //    判据 =「同块仅 1 个卖出钱包（允许同块有买入）」的块卖出 BNB 合计 >= 0.8（说明有散户玩、只是行为
+        //    跟别人放进一个区块 —— 不是纯老鼠仓地址自拉自卖）。挂钱包段唯一汇合点（真 sender；直推 / defer
+        //    恰计一次；同块同钱包多笔卖单只算一个卖方钱包，金额照累加；Set.add 幂等 → 乱序回推序无关）。
+        if (!isBuy && bnbAmount > 0 && blockNumber !== null && blockNumber !== undefined) {
+            if (!state._sellBlockMap) state._sellBlockMap = new Map();
+            const _sbn = Number(blockNumber);
+            let _se = state._sellBlockMap.get(_sbn);
+            if (!_se) { _se = { bnb: 0, wallets: new Set() }; state._sellBlockMap.set(_sbn, _se); }
+            _se.bnb += bnbAmount;
+            if (walletAddr) _se.wallets.add(String(walletAddr).toLowerCase());
+        }
+
         // ── T280g/T288 担绑拉盘簇·钱包段（直推 / defer 唯一汇合点：真实 sender 到这里才齐）──
         //    块表由价格段登记（_bundleTrackBlock，同一 tick 的价格段必先于钱包段——两阶段契约）；
         //    写入钱包与金额后立刻判一次本块：实时两阶段下晚到的钱包段可能把「已闭合但此前没过线」
@@ -4282,6 +4295,9 @@ class FourMemeFactorAggregator extends EventEmitter {
             // T351 mm_pure_pair_share 豁免原料（典型做市票）：块号 → 该块总成交额（买+卖 BNB，价格段累计）
             //   惰性建表、全史不裁（与 _buyBlocks 同款：做市票龄短、块数有限）；读点 blockLiquidityMedBnb/Cv
             _blockLiqMap: null,
+            // T352 mm_pure_pair_share 豁免原料（单卖方块）：块号 → { bnb, wallets }（卖出 BNB 合计 + 卖出钱包集合，
+            //   钱包段累计=真 sender，直推 / defer 恰一次；Set.add 幂等 → 任意到达序收敛）；读点 singleSellerBlockSellBnb
+            _sellBlockMap: null,
 
             _recentTicks: [],    // 滑窗速率原料 {ts, isBuy, bnb, priceBnb, priceReliable, blockNumber}
             _activityEvents: [], // act* 8 键原料 {ts, w, buy, bnb, bn, li}（到达序 push，读点按 ts 过滤容忍
@@ -7635,6 +7651,14 @@ class FourMemeFactorAggregator extends EventEmitter {
                 }
             }
         }
+        // T352 mm_pure_pair_share 豁免原料（单卖方块）：卖出钱包恰 1 个的块累计卖出 BNB（4 位小数；无此类块=0
+        //   有证据零值，阈值 >=0.8 恒不命中）
+        let _singleSellerBlockSellBnb = 0;
+        if (_needAny(['singleSellerBlockSellBnb']) && state._sellBlockMap && state._sellBlockMap.size > 0) {
+            let _soloSell = 0;
+            for (const _se of state._sellBlockMap.values()) if (_se.wallets.size === 1) _soloSell += _se.bnb;
+            _singleSellerBlockSellBnb = parseFloat(_soloSell.toFixed(4));
+        }
         // T325 多钱包捆绑买盘钱包占比（先算成标量再写普通键；分母=_buyerAddresses 全史买入钱包）
         const _bundle4WalletBuyerSharePct = state._buyerAddresses.size > 0
             ? parseFloat((100 * state._multiWalletBlockBuyers.size / state._buyerAddresses.size).toFixed(2))
@@ -8229,6 +8253,9 @@ class FourMemeFactorAggregator extends EventEmitter {
             //   缺证据 fail-closed）
             blockLiquidityMedBnb: _blockLiquidityMedBnb,
             blockLiquidityCv: _blockLiquidityCv,
+            // T352 mm_pure_pair_share 豁免原料（单卖方块）：块内卖出钱包恰 1 个（允许同块有买入）的块累计卖出 BNB
+            //   （钱包段真 sender 累计；0=无此类块有证据零值）
+            singleSellerBlockSellBnb: _singleSellerBlockSellBnb,
             // T313 续十 大单钱包出货两键（原料与口径见 _applyWalletAggregation 写点）：
             //   「单笔最大买入之后又卖出 ≥2 笔」的钱包里取单笔买入额最大的那个——
             //   dumpingBuyerMaxBuyBnb = 它的单笔最大买入额（0=无此类钱包=有证据零值，裸比较恒不命中）；

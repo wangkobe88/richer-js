@@ -9951,3 +9951,18 @@ AND tradedBlkCount >= 3 AND minMaxBlockSpan >= 3
 - `src/market-analysis/factor-pre-buy-check.js`：`MM_PURE_PAIR_EXEMPT` 常量 + `isMmPurePairExempt`；`armMmPurePairShare` 在 `bundle2WalletBnbSharePct>=92` 命中时若 `blockGapLe1Pct16>=90 ∧ 0.55<=maxBlockBuyBnb<=0.8 ∧ blockLiquidityCv<=0.65 ∧ blockLiquidityMedBnb>=0.4 ∧ bigBuyersCount>=4` → `hit:false, exempt:true`（任一豁免键缺席/非有限数 → 豁免不成立 fail-closed 照常拦；返回 exempt 供门行留痕）；门行 line 写明豁免判据、value 加「（典型做市豁免）」；版本 FP103 / PT193。
 - 单测 `test/_test_mm_pure_pair_arm.cjs` 32 条（A4/A5 豁免真值表与五条件恰线、A6 任一豁免键缺证据 fail-closed、B13 FA 新键公式/两阶段 defer/缺证据 null、C3b armed 放行与门行留痕、E2 真 FA→豁免端到端）；`test/_test_fourmeme_fa_factors.cjs` 白名单登记两新键；37 个版本钉测试同步 FP103/PT193。
 - 状态：代码已落 main；四窗引擎 A/B 尚未跑（静态方向已验，落地后如需可补四窗 A/B 验收）；运行中实验/实盘需重启才吃到 FP103/PT193。
+
+## T352 做市买点帧门·`mm_pure_pair_share` 豁免追加「单卖方块」分支（2026-12-17；FP104 / PT194）
+
+*起因*：用户看 T351 期间列出的 12 只「单卖方块累计卖出 ≥0.8 BNB」候选信号页（与典型做市 9 只零重叠）后指出「其中有一部分，卖方太强，这也违背了初衷」——例：问号猫 `0x4c57b518c047abc8c3675db66203faf1b0877777`（netLong 61.29 / sell÷buy 0.39）、善 `0xcd5084f8f1e7964360b9b5be654fa4a66ebb7777`（netLong 54.36 / 卖单 12 笔 / actSellers 10）；`0x22cf7f5a349338ab9ffe8e6123006f0c81d07777` FLIPWHEEL「这种拉盘过快的，我也有点感觉不适，说白了就是前期买方过强」（riseSpeed 1885 / tps 5.8 / firstBlockBuyShare 0.94 / riseLegSec 1.45 / max5sRise 108.39）。多轮筛选（`riseSpeed<=1200` → 对比后用户裁定 `riseSpeed<=1000 ∧ riseLegSec>=2`「这个吧，既然这个最好」；净买比过滤 `tradesNetBuyRatioLongWin>=62` 同向更优）后落定第二豁免分支。
+
+*口径*：「单卖方块」= 块内 distinct 卖出钱包恰 1 个（允许同块有买入；同钱包多笔卖只算 1 个卖方钱包），累计这些块的卖出 BNB（`singleSellerBlockSellBnb`）——含义：有单个散户在该块大额接盘/卖出（不是整块捆绑对倒，也不是从未买过的老鼠仓/转账地址；旧 `pure seller` 口径已否证作废）。
+- 完整豁免 = `singleSellerBlockSellBnb >= 0.8 ∧ tradesNetBuyRatioLongWin >= 62 ∧ riseSpeed <= 1000 ∧ riseLegSec >= 2`（任一键缺席/非有限数 → 本分支 fail-closed 不豁免）。`tradesNetBuyRatioLongWin >= 62` = 卖方不过强（近 100 笔净买比≥62）；`riseSpeed <= 1000 ∧ riseLegSec >= 2` = 前期买方不过强（上涨腿不太陡且不短于 2 秒，排除 FLIPWHEEL 式急拉）。
+- 静态（四窗 107 只 sole 误伤候选，按票最早 sole 信号）：单卖方块 ≥0.8 命中 12 只 6 正（50%）中位 ret300 +3% 静态 hyp +2.495 B → 加 `tradesNetBuyRatioLongWin>=62` 剩 9 只 6 正（67%）hyp 2.665 B → 再加 `riseSpeed<=1000 ∧ riseLegSec>=2` 剩 **6 只 5 正（83%）中位 ret300 +321% 静态 hyp +2.614 B**：BWBF +468%（0.935）/ PQS +459%（0.918）/ 熊走 +321%（0.642）/ 我们 +107%（0.215）/ Kekoa +3%（0.006）/ 多数 −51%（−0.102）；被过滤掉的正票 FLIPWHEEL +81%（riseSpeed 1885）、Rune −16%、PQI6900 −39%。
+- 与 T351 典型做市豁免 9 只零重叠；**并集 15 只 11 正（73%）中位 ret300 +15% 静态 hyp +4.065 B（成本 3.0 B，静态 ROI 135%），剩余 92 只 18 正（19.6%）中位 −28.3% 静态 hyp −1.000 B**。
+
+*实现*：
+- FA `src/services/FourMemeFactorAggregator.js`：state 新增 `_sellBlockMap`（块号→`{bnb, wallets}`，钱包段 `_applyWalletAggregation` 写点=真 sender 唯一汇合点、直推/两阶段 defer 恰计一次、`Set.add` 幂等 → 乱序回推序无关、全史不裁）；`_buildFactorMap` 新键 `singleSellerBlockSellBnb`（`wallets.size === 1` 的块累计卖出 BNB，4 位小数；无此类块=0 有证据零值；`_needAny` 守卫）。
+- `src/market-analysis/factor-pre-buy-check.js`：`MM_PURE_PAIR_SOLO_SELL_EXEMPT` 常量 + `isMmPurePairSoloSellExempt`；`mmPurePairExemptReason` 先判典型做市（`typical_mm`）再判单卖方块（`solo_sell`）；`armMmPurePairShare` 返回增加 `exemptBy`，`hit = share>=92 && !exemptBy`；门行 value 区分「典型做市豁免 / 单卖方豁免」，line 写入单卖方分支判据与阈值；导出 `MM_PURE_PAIR_SOLO_SELL_EXEMPT` / `isMmPurePairExempt` / `isMmPurePairSoloSellExempt`；版本 FP104 / PT194。
+- 单测 `test/_test_mm_pure_pair_arm.cjs` 37 条（新增 A7/A8/A9 单卖方分支真值表、四条件恰线边界、缺证据 fail-closed 与两分支 OR 独立；B14 FA 新键公式/同钱包多卖合并/2 卖方块排除/同块买入不碍事/两阶段 defer 乱序/无卖=0；E3 真 FA→单卖方分支豁免端到端含门行留痕）；`test/_test_fourmeme_fa_factors.cjs` 白名单登记 `singleSellerBlockSellBnb`；37 个版本钉测试同步 FP104/PT194。
+- 状态：代码已落 main；四窗引擎 A/B 尚未跑；运行中实验/实盘需重启才吃到 FP104/PT194。

@@ -85,7 +85,7 @@ const W = (n) => '0x' + String(n).padStart(40, '0');
 
 console.log('A. 纯函数真值表 armMmPurePairShare + 注册');
 check('A1 版本=FP76 / 常量 92 + 注册三件（显式激活臂集末位、门码、类别=组织性）', () => {
-  assert.strictEqual(FP.FACTOR_PREBUY_VERSION, 'FP103');
+  assert.strictEqual(FP.FACTOR_PREBUY_VERSION, 'FP104');
   assert.strictEqual(FP.MM_PURE_PAIR_MIN_SHARE_PCT, 92);
   assert.ok(FP.ACTIVATION_ONLY_ARM_CODES.has(ARM));
   assert.deepStrictEqual(FP.GATE_ARM_CODES[ARM], [ARM]);
@@ -150,6 +150,51 @@ check('A6 T351 豁免键缺证据 fail-closed：任一键空缺/null/NaN/字符�
       assert.strictEqual(r.exempt, false, `${k}=${String(bad)} 不应豁免`);
     }
   }
+});
+
+// T352（2026-12-17 用户裁定「riseSpeed <= 1000 ∧ riseLegSec >= 2 《这个吧，既然这个最好」）单卖方块第二豁免分支真值表
+const SOLO_BASE = {
+  [KEY]: 99.18,
+  singleSellerBlockSellBnb: 1.02, tradesNetBuyRatioLongWin: 70, riseSpeed: 300, riseLegSec: 10,
+};
+const solo = (over) => { const o = { ...SOLO_BASE, ...over }; for (const k of Object.keys(o)) if (o[k] === undefined) delete o[k]; return o; };
+check('A7 T352 单卖方块豁免：四条件全过 → hit=false/exempt=true/exemptBy=solo_sell；share=92 恰线同样豁免；share<92 不命中不算豁免', () => {
+  const r = FP.armMmPurePairShare(SOLO_BASE);
+  assert.deepStrictEqual([r.hit, r.exempt, r.sharePct, r.exemptBy], [false, true, 99.18, 'solo_sell']);
+  const r92 = FP.armMmPurePairShare(solo({ [KEY]: 92 }));
+  assert.deepStrictEqual([r92.hit, r92.exempt, r92.exemptBy], [false, true, 'solo_sell'], 'share=92 命中本臂但豁免成立');
+  const r9199 = FP.armMmPurePairShare(solo({ [KEY]: 91.99 }));
+  assert.deepStrictEqual([r9199.hit, r9199.exempt, r9199.exemptBy], [false, false, null], 'share<92 本来就不命中');
+  assert.deepStrictEqual(FP.MM_PURE_PAIR_SOLO_SELL_EXEMPT, { minSingleSellerBlockSellBnb: 0.8, minTradesNetBuyRatioLongWin: 62, maxRiseSpeed: 1000, minRiseLegSec: 2 });
+});
+check('A8 T352 豁免四条件恰线（>=0.8 / >=62 / <=1000 / >=2）逐键边界', () => {
+  const hit = (over) => FP.armMmPurePairShare(solo(over));
+  assert.deepStrictEqual([hit({ singleSellerBlockSellBnb: 0.8 }).hit, hit({ singleSellerBlockSellBnb: 0.8 }).exemptBy], [false, 'solo_sell'], 'solo 恰 0.8');
+  assert.strictEqual(hit({ singleSellerBlockSellBnb: 0.7999 }).hit, true, 'solo 0.7999 不豁免');
+  assert.deepStrictEqual([hit({ tradesNetBuyRatioLongWin: 62 }).hit, hit({ tradesNetBuyRatioLongWin: 62 }).exemptBy], [false, 'solo_sell'], 'netLong 恰 62');
+  assert.strictEqual(hit({ tradesNetBuyRatioLongWin: 61.99 }).hit, true, 'netLong 61.99 不豁免');
+  assert.deepStrictEqual([hit({ riseSpeed: 1000 }).hit, hit({ riseSpeed: 1000 }).exemptBy], [false, 'solo_sell'], 'riseSpeed 恰 1000');
+  assert.strictEqual(hit({ riseSpeed: 1000.01 }).hit, true, 'riseSpeed 1000.01 不豁免');
+  assert.deepStrictEqual([hit({ riseLegSec: 2 }).hit, hit({ riseLegSec: 2 }).exemptBy], [false, 'solo_sell'], 'riseLegSec 恰 2');
+  assert.strictEqual(hit({ riseLegSec: 1.99 }).hit, true, 'riseLegSec 1.99 不豁免');
+});
+check('A9 T352 豁免键缺证据 fail-closed（任一空缺/null/NaN/字符串 → 本分支不成立照常拦）+ 与 T351 分支 OR 独立', () => {
+  for (const k of ['singleSellerBlockSellBnb', 'tradesNetBuyRatioLongWin', 'riseSpeed', 'riseLegSec']) {
+    for (const bad of [undefined, null, NaN, '1']) {
+      const r = FP.armMmPurePairShare(solo({ [k]: bad }));
+      assert.strictEqual(r.hit, true, `${k}=${String(bad)} 应照常拦`);
+      assert.strictEqual(r.exempt, false, `${k}=${String(bad)} 不应豁免`);
+      assert.strictEqual(r.exemptBy, null);
+    }
+  }
+  // OR 独立：只有典型做市分支 → typical_mm；只有单卖方分支 → solo_sell；两者全过 → typical_mm 先认领；典型缺一键但单卖方完整 → 仍 solo_sell 豁免
+  assert.strictEqual(FP.armMmPurePairShare(EXEMPT_BASE).exemptBy, 'typical_mm');
+  assert.strictEqual(FP.armMmPurePairShare(SOLO_BASE).exemptBy, 'solo_sell');
+  assert.strictEqual(FP.armMmPurePairShare({ ...EXEMPT_BASE, ...SOLO_BASE }).exemptBy, 'typical_mm');
+  const partialTypical = { ...EXEMPT_BASE, ...SOLO_BASE }; delete partialTypical.blockLiquidityCv;
+  const r = FP.armMmPurePairShare(partialTypical);
+  assert.deepStrictEqual([r.hit, r.exempt, r.exemptBy], [false, true, 'solo_sell'], '典型做市缺键不成立时单卖方分支仍可独立豁免');
+  assert.deepStrictEqual([FP.isMmPurePairExempt(SOLO_BASE), FP.isMmPurePairSoloSellExempt(EXEMPT_BASE)], [false, false], '两判定互不串用');
 });
 
 console.log('B. FA 键 bundle2WalletBnbSharePct（真实 FA，逐 tick 喂）');
@@ -285,6 +330,35 @@ check('B13 T351 FA 新键 blockLiquidityMedBnb / blockLiquidityCv：逐 tick 买
   assert.strictEqual(f4.blockLiquidityMedBnb, null); assert.strictEqual(f4.blockLiquidityCv, null);
 });
 
+check('B14 T352 FA 新键 singleSellerBlockSellBnb：块内卖出钱包恰 1 个的块累计卖出 BNB（同钱包多卖算 1 卖方；2 卖方块排除；纯买块无卖不计；同块买入不碍事）；直推=两阶段 defer 乱序；无卖出=0 有证据零值', () => {
+  const addr = '0xc92400000000000000000000000000000007777';
+  const mk = () => { const fa = mkFA(); fa.registerToken(addr, { createdAtMs: T0, totalSupply: 1e9, symbol: 'S', platform: 'fourmeme' }); return fa; };
+  // 块 100: 卖 w1 0.3 + w1 0.2（同钱包两笔=1 个卖方）→ 计 0.5
+  // 块 101: 卖 w2 0.4 + w3 0.1（2 个卖方）→ 排除
+  // 块 102: 买 w4 0.5 + 卖 w5 0.35（同块有买入但卖方仅 1 个）→ 计 0.35
+  // 块 103: 只买 w4 0.2 → 无卖出不计
+  // 合计 0.85
+  const rows = [
+    tick(addr, { type: 'sell', blk: 100, li: 1, ts: T0 + 1000, bnb: 0.3, w: W(1) }),
+    tick(addr, { type: 'sell', blk: 100, li: 2, ts: T0 + 1000, bnb: 0.2, w: W(1) }),
+    tick(addr, { type: 'sell', blk: 101, li: 1, ts: T0 + 1500, bnb: 0.4, w: W(2) }),
+    tick(addr, { type: 'sell', blk: 101, li: 2, ts: T0 + 1500, bnb: 0.1, w: W(3) }),
+    tick(addr, { type: 'buy', blk: 102, li: 1, ts: T0 + 2000, bnb: 0.5, w: W(4) }),
+    tick(addr, { type: 'sell', blk: 102, li: 2, ts: T0 + 2000, bnb: 0.35, w: W(5) }),
+    tick(addr, { type: 'buy', blk: 103, li: 1, ts: T0 + 2500, bnb: 0.2, w: W(4) }),
+  ];
+  const f1 = (() => { const fa = mk(); for (const r of rows) fa.processTick(r, { emitFactors: false }); return fa.buildFactorMap(addr, T0 + 2500); })();
+  assert.strictEqual(f1.singleSellerBlockSellBnb, 0.85);
+  // 两阶段 defer：钱包段乱序回推（倒序）读数不变（真 sender 口径、Set 幂等、金额累加交换律）
+  const fa2 = mk(); for (const r of rows) fa2.processTick(r, { emitFactors: false, deferWallet: true });
+  for (const r of [...rows].reverse()) fa2.applyWalletTick(r);
+  const f2 = fa2.buildFactorMap(addr, T0 + 2500);
+  assert.strictEqual(f2.singleSellerBlockSellBnb, f1.singleSellerBlockSellBnb);
+  // 无卖出 → 0（有证据零值）
+  const fa3 = mk(); fa3.processTick(tick(addr, { blk: 200, li: 1, ts: T0 + 1000, bnb: 0.3, w: W(1) }), { emitFactors: false });
+  assert.strictEqual(fa3.buildFactorMap(addr, T0 + 1000).singleSellerBlockSellBnb, 0);
+});
+
 console.log('C. 显式激活约束 + 与做市四门联调');
 const HIT = { [KEY]: 95.45 };
 check('C1 常规模式（无 armAllow）：只算展示 hit/activated/blocked = 真/假/假；加不加本臂键，结论逐位不变', () => {
@@ -330,7 +404,7 @@ check('C4 与做市四门同清单：链序=卖压门 → 臭名门 → 巨大�
 });
 check('C5 ★注册表真 policy 经决策核：普通做市币的激活清单 ≡ 四臂 + 本臂 + FP77 两条点位形态臂（本臂倒数第三位）；resolveGateActivation 原样进 fpActiveArms', () => {
   const mm = R.POINT_TYPES.find((t) => t.id === 'market_maker_regular_pit');
-  assert.strictEqual(R.POINT_TYPE_VERSION, 'PT193');
+  assert.strictEqual(R.POINT_TYPE_VERSION, 'PT194');
   assert.deepStrictEqual(mm.policy.factorCheckArmActivate, [...MM4, ARM, 'mm_fast_block_pull', 'mm_pulse_leg', 'mm_burst_then_dry', 'mm_holder_stall', 'mm_multi_wallet_bundle', 'mm_exact_roundtrip', 'mm_big_block_buy', 'mm_first_block_pump_fade', 'mm_famous_heavy']);
   const act = GL.resolveGateActivation(mm.policy);
   assert.strictEqual(act.fp, 'skip');
@@ -430,6 +504,47 @@ check('E2 T351 端到端（真 FA）：7 块连续、每块两钱包各 0.3B 成
   const r = FP.evaluateFactorPreBuy(cleanSnapshot(), { trendFactors: f, armAllow: allow });
   // 其他臂可能命中（本 fixture 的因子值），但本臂必须放行
   assert.deepStrictEqual(triple(r, ARM), [false, true, false]);
+});
+
+check('E3 T352 端到端（真 FA）：同块成对买（share=100）+ 单卖方块卖出 1.0B（单卖方累计>=0.8）+ 净买比>=62 + riseSpeed<=1000 + riseLegSec>=2 → 单卖方分支豁免不拦（典型做市分支因 maxBlockBuyBnb<0.55 不成立）', () => {
+  const fa = mkFA(); const addr = '0xc92500000000000000000000000000000007777';
+  const created = T0 - 60000; // 票龄 1 分钟→约 1.07 min
+  fa.registerToken(addr, { createdAtMs: created, totalSupply: 1e9, symbol: 'E3', platform: 'fourmeme' });
+  const rows = [];
+  let li = 0;
+  for (let blk = 100; blk <= 109; blk++) {
+    const ts = T0 + (blk - 100) * 400;
+    const p = 1e-8 * (1 + (blk - 100) * 0.08); // 单调缓涨：riseSpeed 远低于 1000
+    for (let k = 0; k < 2; k++) {
+      li++;
+      rows.push({ token_address: addr, trade_type: 'buy', trader_address: W(k + 1 + (blk - 100) * 2), sender_address: W(k + 1 + (blk - 100) * 2),
+        price_bnb: p, bnb_amount: 0.2, token_amount: 0.2 / p, block_number: blk, log_index: li, timestamp: ts, tx_hash: `0x${blk}_${li}`, platform: 'fourmeme' });
+    }
+    if (blk === 101) {
+      li++;
+      rows.push({ token_address: addr, trade_type: 'sell', trader_address: W(99), sender_address: W(99),
+        price_bnb: p, bnb_amount: 1.0, token_amount: 1.0 / p, block_number: blk, log_index: li, timestamp: ts + 200, tx_hash: `0x${blk}_${li}`, platform: 'fourmeme' });
+    }
+  }
+  for (const r of rows) fa.processTick(r, { emitFactors: false });
+  const f = fa.buildFactorMap(addr, T0 + 4000);
+  assert.strictEqual(f.bundle2WalletBnbSharePct, 100, 'share');
+  assert.ok(f.singleSellerBlockSellBnb >= 0.8, `solo=${f.singleSellerBlockSellBnb}`);
+  assert.ok(f.tradesNetBuyRatioLongWin >= 62, `netLong=${f.tradesNetBuyRatioLongWin}`);
+  assert.ok(f.riseSpeed <= 1000, `riseSpeed=${f.riseSpeed}`);
+  assert.ok(f.riseLegSec >= 2, `riseLegSec=${f.riseLegSec}`);
+  assert.strictEqual(FP.isMmPurePairExempt(f), false, '典型做市分支不成立（maxBlockBuyBnb=0.4<0.55）');
+  assert.strictEqual(FP.isMmPurePairSoloSellExempt(f), true, '单卖方分支成立');
+  const arm = FP.armMmPurePairShare(f);
+  assert.deepStrictEqual([arm.hit, arm.exempt, arm.exemptBy], [false, true, 'solo_sell']);
+  const allow = R.POINT_TYPES.find((t) => t.id === 'market_maker_regular_pit').policy.factorCheckArmActivate;
+  const r = FP.evaluateFactorPreBuy(cleanSnapshot(), { trendFactors: f, armAllow: allow });
+  assert.deepStrictEqual(triple(r, ARM), [false, true, false]);
+  const row = r.gates.find((g) => g.id === ARM);
+  assert.ok(row.value.includes('单卖方豁免'), row.value);
+  for (const s of ['singleSellerBlockSellBnb>=0.8', 'tradesNetBuyRatioLongWin>=62', 'riseSpeed<=1000', 'riseLegSec>=2']) {
+    assert.ok(row.line.includes(s), `line 缺 ${s}: ${row.line}`);
+  }
 });
 
 console.log(`_test_mm_pure_pair_arm: ${pass} passed, ${fail} failed`);
