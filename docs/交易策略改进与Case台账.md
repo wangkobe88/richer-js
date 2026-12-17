@@ -10563,6 +10563,33 @@ AND tradedBlkCount >= 3 AND minMaxBlockSpan >= 3
 - **famous/聪明钱等卖出门**：27 票的卖信号被 `famous_hold` 拦过（共 56 条信号）、23 票被 `smart_hold` 拦过（51 条）、`weak_zhuang` 33 票、`strong_downtrend_hold` 29 票；被拦腿以 状态检测-上涨50%/持仓1分钟、尖刺上涨、收益100%止盈、做市币破位 等为主。被 famous 拦过的 27 票均 +0.0801 B / 11 票毕业 vs 无 famous 拦截 67 票均 +0.0021 B / 23 票毕业；被 smart 拦过的 23 票均 +0.0734 B / 9 票毕业 vs 71 票均 +0.0086 B / 25 票毕业 → **这些锁仓门对这一臂是有利的，不应关**。但 `profitLockExit` 按签名豁免 famous/smart/machine 三门（留痕 exempt=profit_lock），`noBuyExit` 是硬出口（不过门），所以它们仍能把被 famous/smart 想锁住的票送走（早清仓的 28 张毕业票里 17 张有过 famous/smart/weak_zhuang 拦截记录）。
 - 观察：真正把小回撤/快速失败票送走的是 `profitLockExit`（尤其 profit≤0 的触发；设计名「锁利」但无盈利门槛，买在阶段高点后 −15%~−25% 即清）与 `noBuyExit`（T347，成交后 2~8s 外部买<0.02B 即全清，中位 −3.2%/2.95s）。若对 P31 单类型豁免或加 profit>0 门槛需引擎 A/B 验证（非毕业票持有也可能继续亏）；勿动 famous/smart 在场门。
 
+
+## T363 续五 P31 高买上限 + profitLockExit 对 P31 恢复 famous/smart 在场门（PT214 / commit b6c44b9a；2026-12-17 用户试两改，五窗 A/B）
+
+*用户裁定*：「好，试试 1. athVsLaunchPct <= 500； 2. famous/聪明钱锁仓门 对本臂恢复。」
+
+*改动（commit `b6c44b9a`，基于 `87f84d8c` T367/v141 之后）*：
+- **① 高买上限**：`market_maker_late_pit` 判据末尾追加 `AND athVsLaunchPct <= 500`（注册表 + 主包 P31 两层同文；历史最高相对发行价 >5 倍不再触发）；PT213 → **PT214**。
+- **② profitLockExit 恢复 famous/smart 在场门（仅本臂）**：`src/trading-engine/core/sell-gate-layer.js` 新增 `PROFIT_LOCK_FAMOUS_SMART_ENFORCED_BUY_TYPES=['market_maker_late_pit']`；该买入点类型的 `profitLockExit` 不再走 `profit_lock` 签名豁免 famous_hold / smart_hold（两者证据成立即按正常门拦；machine_hold 仍按原豁免；其它做市类型全部不变，regular/early/rhythm 三在场门仍 profit_lock 豁免）。该改动纯门层代码，无 pack 字段。
+- 测试：`_test_mm_late_type`（新判据含 ath<=500 边界 500/500.01/null；B3 MMY 通过、SFM age90 ath=688.8 被拒）、`_test_profit_lock_exit` D7-D9（late 被 famous/smart 拦、machine 仍豁免；其它做市类型对照；突变反证）；全 test PT213→PT214 版本锁同步；相关单测 15 个全绿。
+- 主包 DB 仍为 v141（未部署新 pack；P31 `active:false` 缺省零影响）。
+
+*五窗引擎 A/B（182；同配置同窗口、`FROZEN_MODE=all`、FP111；ctl=`/home/ubuntu/richer-js-t363g-ctlr` @ `87f84d8c` PT213 + 钉住包 `t363g-ctl-v141`（0726b6e3…，P31 未激活）；arm=`/home/ubuntu/richer-js-t363g-arm` @ `b6c44b9a` PT214 + 钉住包 `t363g-arm-ath500-fs`（aa878562…，仅 P31 判据加 ath<=500 + 激活 late）；两臂均含 T367/T368 基线、13 类中仅 late 开关不同）*：
+- 实验行：ctl w0 `0a1c3f79-3127-49a4-a184-bb6f95f77e21` / w1 `2ae60393-a5aa-4ea9-b6eb-2195fdd3a8e9` / w2 `242f2110-1b9b-4b36-b8d3-ad25feded283` / w3 `8cbc7f67-7cf0-498c-8df4-263545997b11` / w4 `86c0b154-3b07-4f51-b2de-3d312a8774ac`；arm w0 `c0bcc006-9cac-4cf4-86f4-85f42a37e7c6` / w1 `74080cc0-3c97-4c92-b6a8-0c36efa013f0` / w2 `94bc8d86-706b-4c61-aa1f-a1faa02338de` / w3 `d6af9c22-d495-481f-88b1-6a2190304d23` / w4 `8fbc40f5-b86c-4e54-be26-bfaf5912bd79`。
+
+| 窗 | ctl 票/胜率/净额/ROI | arm 票/胜率/净额/ROI | Δ净（B） |
+|---|---|---|---|
+| w0 | 39 / 43.6% / +0.2897 / +3.37% | 49 / 38.8% / +0.1765 / +1.55% | −0.1132 |
+| w1 | 122 / 53.3% / +4.3302 / +15.69% | 146 / 50.7% / +5.3137 / +15.72% | +0.9835 |
+| w2 | 123 / 43.9% / +2.8397 / +10.21% | 139 / 46.0% / +3.5378 / +11.34% | +0.6981 |
+| w3 | 91 / 54.9% / +6.8441 / +32.90% | 108 / 49.1% / +6.9743 / +28.12% | +0.1302 |
+| w4 | 29 / 55.2% / +1.1624 / +17.61% | 37 / 62.2% / +1.4519 / +17.28% | +0.2895 |
+| **合计** | **404 票 / 202 胜 50.00% / +15.4661 B / 成本≈91.41 / ROI 16.92%** | **479 票 / 233 胜 48.64% / +17.4542 B / 成本≈109.59 / ROI 15.93%** | **Δ净 +1.9881 B / Δ票 +75 / Δ胜率 −1.36pt / ΔROI −0.99pt** |
+
+- 回合口径归因（`tmp-round-pnl --by-type`，arm 五窗）：**`market_maker_late_pit` 77 回合 / 33 胜 43% / 净额 +2.3537 B / 成本 15.40 / ROI 15.28% / 中位 −2.2%**（w0 10 回合 −0.0210；w1 25 +0.8387；w2 17 +1.0604；w3 17 +0.2059；w4 8 +0.2698）。相对 T363 续 age90 旧 A/B（94 回合 / 44% / +2.3008 B / ROI 12.24%）：回合 −17、净额 +0.05 B、ROI **+3.04pt**；相对 T363 续二 age45（154 回合 / 34% / +1.8139 B / ROI 5.89%）：质量显著回升。
+- 10 个任务完整性：`RC=0 / ERROR=0 / WRITE_FAIL=0 / GATE_EXC=0` 全 0。
+- 判断：两改合并后 P31 自身 ROI 由旧 age90 12.24% 提升至 **15.28%**、整体 ΔROI 差距由 −1.83pt 收窄至 **−0.99pt**、Δ净 +1.9881 B；但整体 ROI 仍略低于 ctl（16.92% vs 15.93%）、胜率 −1.36pt，且 P31 自身 ROI 仍低于 ctl 整体，`market_maker_late_pit` 维持 `active:false` 不激活缺省/不部署新主包；如需拆分 ①/② 各自贡献或继续提高 P31 ROI 可再跑拆分臂。日志可见 late 的 profitLockExit 确实被 famous_hold 拦下（如 Future −7.6%、羊羔子 +104.4% 等）。
+
 ---
 
 ## T366 做市买点帧门·多钱包捆绑买盘占比臂收窄为「小额捆绑才拦」（`mm_multi_wallet_bundle` FP111 / PT210；2026-12-17；五窗引擎 A/B Δ净 +0.2398 B）
