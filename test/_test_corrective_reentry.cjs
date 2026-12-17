@@ -2,7 +2,7 @@
 /**
  * 纠正过错式买入两臂单测——零 DB 零网络。
  *   2026-12-02 用户「如果是因为止损卖出，那么就因为涨势恢复买入，如果是因为断流卖出，那么就因为交易流恢复买入」：
- *   注册表新类型 downtrend_recovery_reentry（下跌止损后·涨势恢复回补）+ stall_recovery_reentry（断流后·交易流恢复回补），
+ *   注册表新类型 downtrend_recovery_reentry（做市币下跌止损后·涨势恢复回补）+ stall_recovery_reentry（做市币断流后·交易流恢复回补），
  *   初版 active:false（PT117）→ 续四落定开启 active:true（PT124）；主包 P22/P23（buyPhase:'repeat'、maxExecutions:1、绑定本类型）。
  *   配套 FA 两键：lastExitKind（最近一次策略卖出腿 kind，覆盖写）/ rebought（已回补标志，写一次=跨腿每票补一次去重）。
  *
@@ -42,14 +42,14 @@ const DOWN = 'downtrend_recovery_reentry';
 const STALL = 'stall_recovery_reentry';
 const MM = 'mm_recovery_reentry';
 const POLICY = { factorCheckArms: 'skip', actFront: 'pass', cheatCheck: 'skip', buyPoint: 'stuffingOnly' };
-const DOWN_TYPE_COND = 'boughtByPointType IS NOT NULL AND lastExitKind == \'downtrend\' '
+const DOWN_TYPE_COND = "(boughtByPointType == 'market_maker_rhythm_pit' OR boughtByPointType == 'market_maker_regular_pit' OR boughtByPointType == 'mm_early_confirm') AND lastExitKind == 'downtrend' "
     + 'AND (riseLegSec >= 15 OR (chg5Pct > 0 AND chg10Pct > 0 AND chg30Pct > 0 AND surgeStartSec >= 15)) '
     + 'AND riseLegAmplPct >= 5 '
     + 'AND (riseConcentrationPct < 85 OR riseConcentrationPct IS NULL) '
     + 'AND (tradedBlkConcPct < 60 OR tradedBlkConcPct IS NULL) '
     + 'AND (tradedBlkChg5Pct >= 0 AND (tradedBlkChg5Pct < 40 OR tradedBlkConcPct < 60) OR tradedBlkChg5Pct IS NULL) '
     + 'AND secSinceLastExit <= 300 AND currentVsLaunchPct <= 100';
-const STALL_TYPE_COND = 'boughtByPointType IS NOT NULL AND lastExitKind == \'stall\' '
+const STALL_TYPE_COND = "(boughtByPointType == 'market_maker_rhythm_pit' OR boughtByPointType == 'market_maker_regular_pit' OR boughtByPointType == 'mm_early_confirm') AND lastExitKind == 'stall' "
     + 'AND (lastExitWeakZhuang != 1 OR lastExitWeakZhuang IS NULL) '
     + 'AND anchorTickIsBuy == 1 AND anchor15sMaxBuyBnb >= 0.05 '
     + 'AND (riseLegSec >= 15 OR (chg5Pct > 0 AND chg10Pct > 0 AND chg30Pct > 0 AND surgeStartSec >= 15)) '
@@ -205,7 +205,7 @@ console.log('D. 注册表两类型逐字锁');
             assert.strictEqual(R.POINT_TYPES[1].id, STALL);
             assert.strictEqual(R.POINT_TYPES[2].id, MM);
             // 版本锁随注册表 bump 同步（2026-12-04：PT125→PT133，PT126~PT133=做市买入规则逐刀）
-            assert.strictEqual(R.POINT_TYPE_VERSION, 'PT196');
+            assert.strictEqual(R.POINT_TYPE_VERSION, 'PT197');
         });
     check('D2 判据 / policy 逐字',
         () => {
@@ -271,6 +271,38 @@ console.log('E. 主包 P22/P23 腿形状锁');
             assert.deepStrictEqual(bind.filter((b) => b.priority === 23), [{ index: 19, priority: 23, pointType: STALL }]);
             assert.deepStrictEqual(bind.filter((b) => b.priority === 30), [{ index: 23, priority: 30, pointType: MM }]);
         });
+
+    check('E5 ★T355 判据只针对做市币形态：boughtByPointType 做市三类型通过 / 非做市类型与 null 被拒 / 离场 kind 不匹配（含 mm_exit=做市形态已破）被拒', () => {
+        const ev = new ConditionEvaluator();
+        const dAst = ev.parseCondition(DOWN_TYPE_COND);
+        const sAst = ev.parseCondition(STALL_TYPE_COND);
+        const GOOD_D = {
+            boughtByPointType: 'market_maker_regular_pit', lastExitKind: 'downtrend',
+            riseLegSec: 20, chg5Pct: 1, chg10Pct: 1, chg30Pct: 1, surgeStartSec: 20, riseLegAmplPct: 8,
+            riseConcentrationPct: 50, tradedBlkConcPct: 30, tradedBlkChg5Pct: 10,
+            secSinceLastExit: 60, currentVsLaunchPct: 90,
+        };
+        const GOOD_S = {
+            boughtByPointType: 'mm_early_confirm', lastExitKind: 'stall', lastExitWeakZhuang: null,
+            anchorTickIsBuy: 1, anchor15sMaxBuyBnb: 0.2,
+            riseLegSec: 20, chg5Pct: 1, chg10Pct: 1, chg30Pct: 1, surgeStartSec: 20, riseLegAmplPct: 8,
+            riseConcentrationPct: 50, tradedBlkConcPct: 30, tradedBlkChg5Pct: 10, secSinceLastExit: 60,
+        };
+        for (const t of ['market_maker_rhythm_pit', 'market_maker_regular_pit', 'mm_early_confirm']) {
+            assert.strictEqual(ev.evaluate(dAst, { ...GOOD_D, boughtByPointType: t }), true, 'down ' + t);
+            assert.strictEqual(ev.evaluate(sAst, { ...GOOD_S, boughtByPointType: t }), true, 'stall ' + t);
+        }
+        for (const t of ['steady_trend_climb', 'suspected_weak_zhuang', 'high_hold_retail', 'unfired_low_activity', 'famous_holder_cold_pit', null]) {
+            assert.strictEqual(ev.evaluate(dAst, { ...GOOD_D, boughtByPointType: t }), false, 'down reject ' + t);
+            assert.strictEqual(ev.evaluate(sAst, { ...GOOD_S, boughtByPointType: t }), false, 'stall reject ' + t);
+        }
+        for (const k of ['mm_exit', 'other', 'weak_zhuang', null]) {
+            assert.strictEqual(ev.evaluate(dAst, { ...GOOD_D, lastExitKind: k }), false, 'down kind reject ' + k);
+            assert.strictEqual(ev.evaluate(sAst, { ...GOOD_S, lastExitKind: k }), false, 'stall kind reject ' + k);
+        }
+        assert.ok(!DOWN_TYPE_COND.includes('boughtByPointType IS NOT NULL'));
+        assert.ok(!STALL_TYPE_COND.includes('boughtByPointType IS NOT NULL'));
+    });
     check('E4 P30 腿条件=MM 类型判据加严版（+ rebought / max10sDrop / 票龄双边）',
         () => {
             const clauses = new Set(p30.condition.split(' AND '));

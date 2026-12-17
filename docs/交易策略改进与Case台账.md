@@ -10023,7 +10023,7 @@ AND tradedBlkCount >= 3 AND minMaxBlockSpan >= 3
 - ⚠口径注：上表为**真值口径**（逐票 Σ卖−Σ买）；引擎官方 stats（按 `created_at` 排序 + 按成本计入未卖完 remainingCost）在 arm w2 把 `白雪公猪` 计成 +0.2 B / 胜（P30 回补买单与卖单同秒被排成 sell-before-buy——同「同秒早买/秒卖」官方口径高估 bug）；官方口径 arm 为 382 票 / 胜 182（47.64%）/ +21.6667 B / ROI 24.62%，对 ctl Δ胜率 +0.78pt / Δ净 +1.4073 B / ΔROI +0.90pt。四窗真值与官方差异仅此 1 票 0.2 B。
 - P30 触发：四窗共 **13 条**（w1 6 / w2 1 / w3 5 / w4 1）全部 executed；差异票恰 13 张（每票恰 1 笔 P30 回补），逐票 7 好 6 差：正贡献 淘淘 +0.1126 / ZODIPAD +0.0195 / GreatRSI +0.0003 / **暖橘猫 +0.7350** / **rdj +0.3860** / CHAINWORKS +0.0406 / 解忧小狗 +0.0004（Σ +1.2944）；负贡献 LOE −0.0244 / Zazu −0.0240 / 白雪公猪 −0.0093 / 福羊 −0.0231 / 铁柱 −0.0059 / 何小肥 −0.0003（Σ −0.0870）。
 - 案源兑现：w3 暖橘猫 `0x4cf7ef44…7777` arm P30 买入 `2026-12-12T01:09:29.35Z`（=案源重放预测的 01:09:29 首帧）；票级 ctl −0.0032 B → arm +0.7318 B（Δ +0.7350 B）。收益集中：暖橘猫 + rdj 两张占 +1.1210 B（93%），去掉两张后其余 11 张净 +0.0864 B；w2/w4 两张各微负（−0.0093 / −0.0059），w1/w2/w4 ROI 微降（−0.16 / −0.21 / −0.90pt）而 w3 +3.57pt。
-- 状态：代码与主包已落（PT195 / v135 / P30 active:true）；A/B 已完成（真值 +1.2073 B / +0.52pt / +0.67pt，集中在 w3 两张）；待用户裁定保留/处理。
+- 状态：代码与主包已落（PT195 / v135 / P30 active:true）；A/B 已完成（真值 +1.2073 B / +0.52pt / +0.67pt，集中在 w3 两张）；**2026-12-17 用户裁定「先落这个修改」= 保留 P30/mm_recovery_reentry 缺省激活（其后 PT197/v136 继续保留）**。
 
 ## T354 早买待确认（`mm_early_confirm`）确认逻辑改回纯形态判据：关闭确认帧补门（`confirmGate:false`，PT196；2026-12-17）
 
@@ -10049,3 +10049,23 @@ AND tradedBlkCount >= 3 AND minMaxBlockSpan >= 3
 - 结论：机制按设计生效（确认腿被因子门拒时早买仓位不再 0.5 秒离场、继续持有由做市卖腿管理）；四窗 Δ净 +1.4618 B / ΔROI +1.24pt / Δ胜率 −5.50pt。
 
 - 状态：代码已落 main（`60b855a4`）；四窗引擎 A/B 已跑（ctl `d714e660` vs arm `60b855a4`）；**用户裁定（2026-12-17）「保留这个修改」= 保留 `confirmGate:false`（不回滚）**；运行中实验 / 实盘需重启才吃到 PT196。
+
+## T355 做市币中途断流/下跌回补收窄：P22/P23 只针对做市币形态（PT197 / 主包 v136；2026-12-17）
+
+*起因（用户裁定）*：「先落这个修改，然后把 断流买回/下跌回补 两个买回策略，改为只针对做市币形态。也就是说，做市币中途断流，下跌卖出了，都需要有能接回的能力，前提是做市币形态没有破。还有一个原因是，断流买回/下跌回补 这两个买入臂效果持续不佳，我认为它们真正要做的，是保护做市币应该拿到的收益。」
+
+*现状依据*：两回补臂效果持续不佳——四窗 1217 分析（`docs/四窗1217最新策略效果综合分析与瓶颈-20261217.md`）：`downtrend_recovery_reentry` 下跌回补 11 回合 36.4% / +0.0625 B / ROI 2.8%；`stall_recovery_reentry` 断流回补 16 回合 37.5% / −0.1464 B / ROI −4.6%（3/4 窗负）；四窗 1216 分析：下跌回补 17 回合 +0.0820 B、断流回补 19 回合 −0.1768 B。现行两条腿/类型的判据前置为 `boughtByPointType IS NOT NULL`——任何首买类型（steady/弱庄/HHR/unfired 等）只要被 stall/downtrend 清仓都会回补，与做市币无关；且做市形态是否已破仅由离场 kind 间接区分。
+
+*改动（两层同文：注册表两类型判据 + 主包 P22/P23 腿条件）*：
+- 把 `downtrend_recovery_reentry`（P22）与 `stall_recovery_reentry`（P23）的条件前缀 `boughtByPointType IS NOT NULL` 替换为做市三类型条件：
+  `(boughtByPointType == 'market_maker_rhythm_pit' OR boughtByPointType == 'market_maker_regular_pit' OR boughtByPointType == 'mm_early_confirm') AND ...`（与 `src/market-analysis/market-maker-types.js` 的 `marketMakerBuyTypeCondition()` 同源，`point-type-router.js` 直接引用生成）。
+- 结果：P22/P23 **只回补首买为做市币的仓位**（普通做市币 / 早买待确认 / 强势做市币）；非做市类型（持续上涨、弱庄、聪明钱、高点站住、未火低活、Famous 坑、normal 等）不再触发断流/下跌回补。其余判据不变（下跌回补仍带 `currentVsLaunchPct <= 100`；断流回补仍带 `lastExitWeakZhuang != 1`、`anchorTickIsBuy == 1`、`anchor15sMaxBuyBnb >= 0.09`；两条均保留 P19 同款四道上涨腿质量门 + `riseLegAmplPct >= 5` + `secSinceLastExit <= 300`、`rebought IS NULL`、`max10sDropPct <= 30`、票龄 15s 下界 + T310 小盘子豁免）。
+- **与 T353 的分工（「前提是做市币形态没有破」）**：做市形态已破的做市专属卖腿离场（`mmShapeBreak` / `mmStopLoss` / `mmBreakdownExit`）在卖出成交点锁存 `lastExitKind='mm_exit'` → 只由 T353 的 `mm_recovery_reentry` / P30 回补；做市币被普通断流止损 / 下跌止损卖出（`lastExitKind='stall'/'downtrend'`）→ 由 P23 / P22 回补。两臂条件与 `mm_exit` 互斥，形态破位离场不会进入 P22/P23；T353 P30 继续只认 `mm_exit`。
+- 类型 label 同步：`downtrend_recovery_reentry` → 「做市币下跌止损后·涨势恢复回补：做市币被下跌止损清仓后重新走出确认上涨腿」；`stall_recovery_reentry` → 「做市币断流后·交易流恢复回补：做市币被断流止损清仓后交易流恢复且恢复是上涨」；短名保持「跌后回补」「断流回补」。
+
+*实现*：
+- `src/market-analysis/point-type-router.js`：POINT_TYPE_VERSION PT196 → **PT197**；require `marketMakerBuyTypeCondition` 生成 `MM_BUY_TYPE_COND`，两类型 condition 前置替换 + label 更新。
+- `scripts/deploy-trading-strategy.cjs`：P22/P23 腿 condition 前缀同步为做市三类型条件（与注册表逐字相同）；ENTRY_DESC 同步；主包 v135 → **v136**。
+- 零 FA 新键、零引擎代码改动、FP104 / SPT6 不变。
+- 单测：`test/_test_corrective_reentry.cjs` 扩到 35 条（两类型/腿条件逐字更新；新增 E5：做市三类型 boughtByPointType 通过、6 类非做市与 null 被拒、lastExitKind=mm_exit/other/weak_zhuang/null 被拒（形态已破不回流 P22/P23））；版本锁测试 PT197 同步（27 个测试文件 + `_test_prior_buyers_gone_arm` 版本行白名单）。
+- 部署与状态：见下方部署记录；**四窗引擎 A/B 尚未跑**。
