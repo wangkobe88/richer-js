@@ -10285,3 +10285,38 @@ AND tradedBlkCount >= 3 AND minMaxBlockSpan >= 3
 - 归因（触发帧 `trendFactors.mcapPeakBnb` 档）：**13.4~27 档 80 票 Δ−3.477 B**（伤害仍最大；−25 线仍被大量 0~20% 低浮盈回撤触发）/ 27~40 档 16 票 Δ−0.380 B / ≥40 档 3 票 Δ+0.183 B；按卖出时浮盈：<0 24票 −0.896 / 0~20 29票 −1.423 / 20~50 23票 +0.754 / 50~100 13票 −1.093 / ≥100 10票 −1.016。亏损仍集中在卖飞毕业级右尾：PQS +0.6355→−0.0120、ALM +0.6339→+0.0218、喜羊羊 +0.7094→+0.1155、WWMI +0.7013→+0.1512、肥强 +0.5430→+0.0042、¥ +0.6382→+0.1453、我羊你啊 +0.4472→+0.0186、中式英语 +0.4088→−0.0096、羊来 +0.6758→+0.2609、FIST +0.6132→+0.2470、FLAPPY +0.5594→+0.2544、1 +0.5444→+0.2510；改善侧仍是周继平 +0.1923、uponly +0.2820、圆明园 +0.1438、咩咩 +0.1340、温暖小羊 +0.1278 等小票。
 - ⚠数据质量：同前次，回测期间 182→Supabase 瞬时 `BacktestWriteBuffer 更新信号失败: TypeError: fetch failed`（ctl w2 278 / arm w1 343 / arm w2 181 等，runner rc=1）；trades/官方收益统计完整、105/105 新腿信号与成交 linked；结论量级 −3.47 B 方向确定。
 - **结论/状态**：去掉 <13.4 低档并放宽三档回撤线后，Δ净由 −4.2413 B 收窄到 −3.4742 B，但仍强负（w2/w3/w4 全大负，仅 w1/w0 小幅正）；核心伤害是 13.4~27 档 80 票 −3.48 B 卖飞右尾。**不落主包**（主包 v137 不含 profitLockExit；`profit-lock-exit.js` 三档版本代码留 main 但无腿在包=零行为）。若还要再调，可选项：仅 ≥40 档（3 票 +0.183 B 样本太小）/ 更深回撤或加确认条件 / 改减卡——均需另立小范围 A/B；逐票明细 `/home/ubuntu/richer-js-t360b/logs/t360b-compare.txt`、`/home/ubuntu/richer-js-t360b/logs/run-parallel-t360b-summary.txt`。
+
+---
+
+## T358 做市买点帧门·买点前尾窗买盘空白臂 `mm_tail_quiet`（FP110 / PT206；2026-12-17，已落定）
+
+*起因*：用户看第 0 窗回测 `w0-1216-1217`（`dfe3d767`）票 幸运小羊 `0x4dd3392ba279516ba91c7bd54e2423ef0dc37777` 信号页：「在买入点之前，已经出现了大量的空块，对流动性要求持续的做市币，显然不能接受」→「或者说，买入之前的购买力，从时间上看，完全是空白的」。用户随后看 FP108 五窗 A/B 被拦票 ticks 页，对 w2 花花 `0xc5669ac8…7777`（+1.4491 B 毕业大赢家）指出「买入前无空窗啊」→ 判据加空窗条件；再确认「prevTickGapBlocks >= 2 改成 >= 5 是不是更加安全」→ 门槛改 5；最后裁定「直接落吧，因为之前的测试已经基本确定了影响范围，这次收紧应该是安全的」。
+
+*案源 ticks 复盘（幸运小羊，第 0 窗回测 `dfe3d767`）*：
+- 实际成交买点 = **P26 普通做市币 12:16:04.3Z**（tokenAge 9.3s，0.2 BNB 4 卡）；早买 P29（12:15:58.45）被 `mm_pure_pair_share` 拒（bundle2WalletBnbSharePct=100）未成交。
+- 块级时间线：12:15:55 block 139679659 2 买 0.396 → 空 3 块 → 12:15:56~59 blocks 139679663~668 12 买 2.08 → 空 1 块 → 12:16:00 block 139679670 1 买 0.0046（尘级小单）→ **空 8 块（139679671~678，约 3.6~4s 零成交）** → 12:16:04 block 139679679 首笔 = 卖出 0.1546（首笔买入地址 `0x5c53…` 原数卖回）→ P26 买点恰在此 tick 上触发。买后 1 秒开始砸、12:16:12「做市币无新买盘离场」，成交 −9.39%（−0.0188 B）。
+- 买点前 2 秒窗口 9 块中 8 空（88.9%）、买单 0；前 4 秒 11 块 9 空（81.8%）、买单仅 0.0046；全史 21 块 12 空（57.1%）。fire 帧 `tailBuyBnb6s=0.1033` / `tailBuyBnb4s=0` / `prevTickGapBlocks=9` / `prevTickGapSec=4` / `maxTickGapSec=4` / `blockGapLe1Pct16=80` / `actTotalBnb=2.62` / `tokenAgeSec=9.3`。
+- 现行做市判据为什么放行：`blockGapLe1Pct16=80` 是逐 tick 相邻块号差 ≤1 占比——同块多笔的 gap=0 把 659→663(4) 与 670→679(9) 两个空窗稀释成 12/15=80.0%（卡线；去重块级 [4,1,1,1,1,1,2,9] → 5/8=62.5%）；`actTotalBnb=2.62` 是 10 秒窗被前半 2.47 B 撑住；`tradedBlkCount=9` / `minMaxBlockSpan=8` 是累计/链索引跨度；`idleSecSinceLastTick=0.3` 因 fire 就在空窗后第一笔 tick 上。既有 `maxTickGapSec=4` 为全史口径（五窗上不分离，n≥4 的 23 回合 ROI 29.7% vs 其余 24.0%）。
+
+*实现（2026-12-17）*：
+- FA 新键（`src/services/FourMemeFactorAggregator.js`）：`tailBuyBnb4s` / `tailBuyBnb6s`（最近 4/6 秒买单额，BNB 四位小数；`_activityEvents` 单趟累计；窗 `[now-W, ∞)` 无上界同 act 族；只计买入；0=窗内无买单有证据零值；`_ACTIVITY_FACTOR_KEYS` / `_ACTIVITY_FACTOR_EMPTY` 同步）；`prevTickGapBlocks`（当前 tick 与上一 tick 块号差：同块 0、相邻 1、空 k 块=k+1；`_blockGapRing` 同写点）/ `prevTickGapSec`（与上一 tick 整秒 ts 差；乱序迟到不更新防假 gap；`_maxTickGapSec` 同写点；首笔前 null）；`FactorBuilder.buildFactorValuesForTimeSeries` 快照白名单 4 键同步。单测 `_test_mm_tail_quiet_arm.cjs`（13 条：真值表 / 激活面 / 门层分派 / 链序 / 门行 / 镜像 / 源码锁 / 案源帧真 FA 端到端 / 窗口与空窗口径 / 两阶段 defer 恰计一次 / 首笔前 null）；`_test_fourmeme_fa_factors` 新键白名单。
+- 新显式激活臂 `mm_tail_quiet`（`src/market-analysis/factor-pre-buy-check.js`）：类别 `liquidity`、label「活跃度流动性·买点前尾窗买盘空白」；**终版判据（FP110 / PT206，commit `dd3eac4f`）= `tailBuyBnb6s <= 0.99 AND prevTickGapBlocks >= 5`**（常量 `MM_TAIL_QUIET_MAX_TAIL_BUY_BNB=0.99` / `MM_TAIL_QUIET_MIN_PREV_GAP_BLOCKS=5`；任一键缺席/非有限数 fail-open）；门行展示 tailBuyBnb6s/tailBuyBnb4s/prevTickGapBlocks/prevTickGapSec。
+- 注册表（`src/market-analysis/point-type-router.js`）：**仅普通做市币 policy 16→17 条末位追加** `mm_tail_quiet`；`mm_early_confirm` 13 条不激活（同指标在早买样本上方向相反）+ `CONFIRM_GATE_SKIP_ARM_CODES` 含本臂（确认帧补门跳过）；两类型触发层 condition 零改动；主包 v136 不变。信号页镜像 `experiment_signals.js`：`mm_tail_quiet: 'liquidity'`；模板 `?v=477`。
+
+*演进（两次修订）*：
+- **FP108 / PT202 首版（commit `20b7e87b`）**：判据 = 单条件 `tailBuyBnb6s <= 0.99`（买点前最近 6 秒买单额 ≤0.99 BNB = 临近买点买盘空白）；静态（五窗+第0窗普通做市已执行 64 回合）命中 7 回合 0 胜 Σ−0.153 B / ROI −10.9%（咣当/NULIQ/YANG/绿马/Hater/ONE/幸运小羊）；留集 57 回合 40% 胜 +3.487 B / ROI 30.6%。**五窗引擎 A/B（工作树 `/home/ubuntu/richer-js-t358`；w1/w2 主包 v136、w3/w4/w0 主包 v137——v137 相对 v136 只改 P20 强势做市币专属腿且实验级停用不组装=等效；w1/w2/w3 日志 ERROR=201/402/254 全为 `BacktestWriteBuffer 更新信号失败: fetch failed` 网络瞬断，WRITE_FAIL=0/GATE_EXC=0、trades 完好）**：
+
+| 窗 | ctl t357c（PT201/FP107，404 票基线） | arm t358b（PT202/FP108） | Δ净 / ΔROI |
+|---|---|---|---|
+| w1 | 122 票 / 胜 59（48.36%）/ +3.2491 B / ROI 12.12% | 121 / 59（48.76%）/ +3.3512 / 12.69% | +0.1021 B / +0.57pt |
+| w2 | 123 / 52（42.28%）/ +7.5106 / 28.67% | 120 / 51（42.50%）/ +6.1370 / 24.55% | **−1.3736 B / −4.12pt** |
+| w3 | 90 / 48（53.33%）/ +8.6413 / 43.64% | 同（逐位相同） | 0 |
+| w4 | 30 / 14（46.67%）/ +2.3896 / 36.21% | 29 / 14（48.28%）/ +2.4057 / 37.59% | +0.0161 B / +1.38pt |
+| w0 | 39 / 11（28.21%）/ −0.3531 / −4.20% | 36 / 10（27.78%）/ −0.4089 / −5.24% | −0.0558 B / −1.04pt |
+| **合计** | **404 票 / 胜 184（45.54%）/ +21.4375 B / ROI 24.42%** | **396 / 胜 182（45.96%）/ +20.1263 B / ROI 23.57%** | 票 −8 / Δ胜率 +0.42pt / **Δ净 −1.3112 B** / ΔROI −0.85pt |
+
+- 首版逐票归因：实际拦截 11 张票——**误杀 3 张赢家**：w2 花花 `0xc5669ac8…7777` +1.4491 B（9 分钟后毕业卖 1.6519；fire 帧 t6=0.5422 / gap=0）、w0 JINPING `0x3d5d797c…7777` +0.0792（t6=0.9182 / gap=0）、w2 不打羊 `0x1a40f247…7777` +0.0291（t6=0.5247 / gap=1）；改善 8 张：w2 20 `0xae6344f1…7777` +0.0714（t6=0.9597）、w1 咣当第二回合 +0.0594（t6=0.2048）、w1 NULIQ +0.0428（t6=0.745）、w2 フォクすけ +0.0247（t6=0.569 / gap=10）、w0 幸运小羊 +0.0188（t6=0.1033 / gap=9）、w4 Hater +0.0160（t6=0.3576 / gap=6）、w2 YANG +0.0065（t6=0.8744）、w2 绿马 +0.0048（t6=0.4206）。静态扫描漏掉花花：其 ctl 信号行 `executed=false`（写缓冲瞬时失败），未进 executed 筛选。**净差几乎全部来自误杀花花一张**。
+- **FP109 / PT205 修订（commit `9e656cb7`）**：用户看被拦票 ticks 页指出花花「买入前无空窗啊」→ 判据改合取 `tailBuyBnb6s <= 0.99 AND prevTickGapBlocks >= 2`（买盘空白 ∧ 紧邻买点有 ≥1 个空块）；11 张被拦票 fire 帧复验命中 3 张（フォクすけ / Hater / 幸运小羊，ctl 票净全为负；合计改善约 +0.0595 B）放行 8 张（gap 0/1，含三张误杀赢家与 5 张无空窗小亏票）。
+- **FP110 / PT206 修订二（commit `dd3eac4f`，定稿）**：用户「prevTickGapBlocks >= 2 改成 >= 5 是不是更加安全」→ 空窗门槛块差 2→5（≥5 = 上一笔 tick 到当前块中间至少空 4 块 ≈1.8s；11 张被拦票命中集不变仍 3 张，未来对只空 1~3 块的边缘票更保守）。单测与版本钉同步（PT204 被 T363 占用，取 PT205/PT206、FP109/FP110）。
+
+*落地状态（2026-12-17）*：代码已落 main（FP110 / PT206，`dd3eac4f`）；用户基于首版五窗 A/B 影响范围 + 11 票收紧复验裁定「直接落吧，因为之前的测试已经基本确定了影响范围，这次收紧应该是安全的」；FP109/FP110 收紧版未再跑大范围 A/B。普通做市币 policy 17 条末位 `mm_tail_quiet` 缺省激活；运行中实验 / 实盘需重启才吃到 PT206 / FP110。第一次跑批（`t358-arm-*` 5 条，含随后被回滚的 T359 豁免）已中止并置 stopped 留行待裁定；有效首版 A/B 为 `t358b-arm-*` 5 条。
