@@ -493,6 +493,9 @@ class BacktestEngine extends AbstractTradingEngine {
       fourmemeWs: wsConfig,
       maintainClassifierTracks: false,
       ignoreLaunchPriceBnb: this._ignoreLaunchPriceBnb,
+      // 2026-12-17 回测提速：flap 惰性 P₀ 拟合跨进程缓存（同窗口 A/B 两臂/重跑
+      // 同票同输入直接命中；键含输入全精度串，输出逐位不变）
+      flapP0CachePath: require('path').join(process.cwd(), 'data', 'tick-cache', 'flap-p0-fit-cache-v1.jsonl'),
     }, this.logger);
 
     // 新钱包判定画像集注入（2026-11-26 用户裁定「无 GMGN 画像/胜率为 0 全部视为

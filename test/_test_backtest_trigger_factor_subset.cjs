@@ -174,6 +174,8 @@ function packKeys() {
       const full = fa.buildFactorMap(token, ts);
       const sub = fa.buildTriggerFactorMap(token, ts, keys);
       assert.ok(full && sub, `i=${i} map null`);
+      // 2026-12-17 提速第四批锁：真子集快速路径只造被引用键（旧路径恒 384+ 键大对象）
+      assert.strictEqual(Object.keys(sub).length, keys.size, '子集快速路径只返回 neededKeys');
       for (const k of keys) {
         assert.ok(Object.is(full[k], sub[k]), `i=${i} key=${k} full=${String(full[k])} sub=${String(sub[k])}`);
       }
@@ -235,6 +237,7 @@ function packKeys() {
       const full = fa.buildFactorMap(token, ts);
       for (const k of cheapList) assert.ok(Object.prototype.hasOwnProperty.call(full, k), `cheap key missing from full: ${k}`);
       const cheap = fa.buildTriggerFactorMap(token, ts, cheapSet);
+      assert.strictEqual(Object.keys(cheap).length, cheapSet.size, 'cheap 快速路径只返回 neededKeys');
       for (const k of cheapList) {
         assert.ok(Object.is(full[k], cheap[k]), `i=${i} cheap key=${k} full=${String(full[k])} cheap=${String(cheap[k])}`);
       }

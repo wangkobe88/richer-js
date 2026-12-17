@@ -130,30 +130,43 @@ function mulberry32(a) {
  */
 function fitFlapP0Bnb(ticks) {
   if (!Array.isArray(ticks) || ticks.length < 2) return null;
-  const simulate = (R, h, lb, ls) => {
-    const N0 = 1e9 + h, k = N0 * R;
-    let eth = 0, N = N0;
-    const out = [];
-    for (const t of ticks) {
-      const g = t.bnb_amount;
-      const de = t.trade_type === 'buy' ? lb * g : ls * g;
-      eth += (t.trade_type === 'buy' ? de : -de);
-      const N2 = k / (eth + R);
-      const ds = t.trade_type === 'buy' ? N - N2 : N2 - N;
-      out.push({ ds, post: k / (N2 * N2) });
-      N = N2;
-    }
-    return out;
-  };
-  const loss = (R, h, lb, ls) => {
+  // 2026-12-17 回测提速：原实现每次 loss（每票 14400 次）都 simulate 出一整组
+  // {ds,post} 对象数组再二次遍历 → 每票 ~50 万次对象分配（真实 w1 窗 689k tick
+  // 的 FA processTick profile 里 loss 占 48.6%）。改为预抽标量数组 + 融合循环
+  // 直接算 log 残差：PRNG 调用次序 / 候选算术次序 / s 累加次序与旧实现逐字相同，
+  // 返回 P₀ 逐位不变（单测对拍锁定）。
+  const n = ticks.length;
+  const buyA = new Array(n);
+  const gA = new Array(n);
+  const tokA = new Array(n);
+  const pxA = new Array(n);
+  for (let i = 0; i < n; i++) {
+    const t = ticks[i];
+    buyA[i] = t.trade_type === 'buy';
+    gA[i] = t.bnb_amount;
+    tokA[i] = t.token_amount;
+    pxA[i] = t.price_bnb;
+  }
+  // cutoff：残差和只增（每项 e²≥0；NaN 时比较恒 false = 与旧实现不更新同判）→ 一旦
+  // s ≥ cutoff 即可提前返回（该候选最终必不 < bestL，坐标下降的接受/拒绝决定逐位不变）。
+  // 初始 loss 传 Infinity 求完整 bestL；候选传当前 bestL 剪枝——被剪候选不入 best。
+  const loss = (R, h, lb, ls, cutoff) => {
     if (!(R > 0 && h > -1e9 && lb > 0.5 && lb < 1.5 && ls > 0.5 && ls < 1.5)) return 1e18;
-    let out;
-    try { out = simulate(R, h, lb, ls); } catch { return 1e18; }
-    let s = 0;
-    for (let i = 0; i < ticks.length; i++) {
-      const e1 = Math.log(out[i].ds / ticks[i].token_amount);
-      const e2 = Math.log(out[i].post / ticks[i].price_bnb);
+    const N0 = 1e9 + h, k = N0 * R;
+    let eth = 0, N = N0, s = 0;
+    for (let i = 0; i < n; i++) {
+      const isBuy = buyA[i];
+      const g = gA[i];
+      const de = isBuy ? lb * g : ls * g;
+      eth += (isBuy ? de : -de);
+      const N2 = k / (eth + R);
+      const ds = isBuy ? N - N2 : N2 - N;
+      const post = k / (N2 * N2);
+      const e1 = Math.log(ds / tokA[i]);
+      const e2 = Math.log(post / pxA[i]);
       s += e1 * e1 + e2 * e2 * 4;
+      N = N2;
+      if (i < n - 1 && s >= cutoff) return s;
     }
     return s;
   };
@@ -163,21 +176,33 @@ function fitFlapP0Bnb(ticks) {
     seed = (seed * 31 + c.charCodeAt(0)) % 1000003;
   }
   const rnd = mulberry32(seed);
-  let best = [6.14, 107036752, 0.99, 1.01];
-  let bestL = loss(...best);
-  let step = [1.0, 2e7, 0.02, 0.02];
+  let b0 = 6.14, b1 = 107036752, b2 = 0.99, b3 = 1.01;
+  let bestL = loss(b0, b1, b2, b3, Infinity);
+  let step0 = 1.0, step1 = 2e7, step2 = 0.02, step3 = 0.02;
+  const dirs = [1, -1];
   for (let it = 0; it < 1800; it++) {
     for (let j = 0; j < 4; j++) {
-      for (const d of [1, -1]) {
-        const c = best.slice();
-        c[j] += d * step[j] * (0.3 + rnd());
-        const l = loss(...c);
-        if (l < bestL) { best = c; bestL = l; }
+      for (let di = 0; di < 2; di++) {
+        const d = dirs[di];
+        const sj = j === 0 ? step0 : j === 1 ? step1 : j === 2 ? step2 : step3;
+        const delta = d * sj * (0.3 + rnd());
+        let c0 = b0, c1 = b1, c2 = b2, c3 = b3;
+        if (j === 0) c0 += delta;
+        else if (j === 1) c1 += delta;
+        else if (j === 2) c2 += delta;
+        else c3 += delta;
+        const l = loss(c0, c1, c2, c3, bestL);
+        if (l < bestL) { b0 = c0; b1 = c1; b2 = c2; b3 = c3; bestL = l; }
       }
     }
-    if (it % 300 === 299) step = step.map(s => s * 0.5);
+    if (it % 300 === 299) {
+      step0 *= 0.5;
+      step1 *= 0.5;
+      step2 *= 0.5;
+      step3 *= 0.5;
+    }
   }
-  return best[0] / (1e9 + best[1]);
+  return b0 / (1e9 + b1);
 }
 
 module.exports = {

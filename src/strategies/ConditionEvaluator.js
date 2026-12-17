@@ -14,10 +14,14 @@
  *   > < >= <= 恒 false（防 JS 字典序误判）；左操作数取因子表字符串值
  */
 
+const _TRI_UNKNOWN = Symbol('tri_unknown');
+
 class ConditionEvaluator {
     constructor() {
         // 缓存已解析的条件
         this._cache = new Map();
+        // T234 回测提速第四批：evaluateTri 编译缓存（AST 对象 → 无分配闭包）
+        this._triCompiled = new WeakMap();
     }
 
     /**
@@ -424,7 +428,101 @@ class ConditionEvaluator {
         if (typeof condition === 'string') {
             ast = this.parseCondition(condition);
         }
-        return this._evaluateNodeTri(ast, factorResults, knownKeys);
+        let fn = (ast && typeof ast === 'object') ? this._triCompiled.get(ast) : null;
+        if (!fn) {
+            fn = this._compileTriNode(ast);
+            if (ast && typeof ast === 'object') this._triCompiled.set(ast, fn);
+        }
+        return fn(factorResults, knownKeys);
+    }
+
+    /** 三值操作数求值闭包：数值字面量→常量；因子键→knownKeys 判定 + 直接读取（语义同 _getOperandTri） */
+    _compileTriOperand(operand) {
+        if (!isNaN(parseFloat(operand))) {
+            const literal = parseFloat(operand);
+            return () => literal;
+        }
+        return (factorResults, knownKeys) => {
+            if (knownKeys && !knownKeys.has(operand)) return _TRI_UNKNOWN;
+            if (factorResults instanceof Map) {
+                return factorResults.get(operand);
+            }
+            return factorResults[operand];
+        };
+    }
+
+    /** 三值求值闭包编译（与旧 _evaluateNodeTri 逐字同语义：Kleene AND/OR 短路、null 比较 false、字符串仅等值） */
+    _compileTriNode(node) {
+        if (!node) return () => false;
+        switch (node.type) {
+            case 'AND': {
+                const left = this._compileTriNode(node.left);
+                const right = this._compileTriNode(node.right);
+                return (f, k) => {
+                    const l = left(f, k);
+                    if (l === false) return false;
+                    const r = right(f, k);
+                    if (r === false) return false;
+                    return (l === true && r === true) ? true : null;
+                };
+            }
+            case 'OR': {
+                const left = this._compileTriNode(node.left);
+                const right = this._compileTriNode(node.right);
+                return (f, k) => {
+                    const l = left(f, k);
+                    if (l === true) return true;
+                    const r = right(f, k);
+                    if (r === true) return true;
+                    return (l === false && r === false) ? false : null;
+                };
+            }
+            case 'IS_NULL': {
+                const op = this._compileTriOperand(node.operand);
+                return (f, k) => {
+                    const v = op(f, k);
+                    return v === _TRI_UNKNOWN ? null : (v == null);
+                };
+            }
+            case 'IS_NOT_NULL': {
+                const op = this._compileTriOperand(node.operand);
+                return (f, k) => {
+                    const v = op(f, k);
+                    return v === _TRI_UNKNOWN ? null : (v != null);
+                };
+            }
+            case 'COMPARISON': {
+                const left = this._compileTriOperand(node.left);
+                const right = node.rightString === true
+                    ? () => node.right
+                    : this._compileTriOperand(node.right);
+                const operator = node.operator;
+                const isEqOp = operator === '==' || operator === '=' || operator === '!=';
+                return (f, k) => {
+                    const lv = left(f, k);
+                    if (lv === _TRI_UNKNOWN) return null;
+                    const rv = right(f, k);
+                    if (rv === _TRI_UNKNOWN) return null;
+                    if (lv == null || rv == null) return false;
+                    if (!isEqOp && (typeof lv === 'string' || typeof rv === 'string')) return false;
+                    switch (operator) {
+                        case '>': return lv > rv;
+                        case '<': return lv < rv;
+                        case '>=': return lv >= rv;
+                        case '<=': return lv <= rv;
+                        case '==':
+                        case '=':
+                            return lv === rv;
+                        case '!=':
+                            return lv !== rv;
+                        default:
+                            return false;
+                    }
+                };
+            }
+            default:
+                return () => false;
+        }
     }
 
     _evaluateNodeTri(node, factorResults, knownKeys) {

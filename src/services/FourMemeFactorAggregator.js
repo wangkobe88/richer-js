@@ -74,6 +74,9 @@
  */
 
 const EventEmitter = require('events');
+const fs = require('fs');
+const path = require('path');
+const crypto = require('crypto');
 const TrendDetector = require('../trading-engine/TrendDetector');
 const HolderTrendDetector = require('../trading-engine/HolderTrendDetector');
 // 公共聚合路由地址集（GMGN 等）——_walletRoutedBuyBnb（GMGN 用户判定）的写入判据，
@@ -164,6 +167,18 @@ const FIRST_BLOCK_BUYER_EXIT_WINDOW_MS = 3000;
 const MM_NO_BUY_EXIT_MIN_WAIT_MS = 2000;
 const MM_NO_BUY_EXIT_WINDOW_MS = 8000;
 const MM_NO_BUY_EXIT_MAX_BUY_BNB = 0.02;
+/** T326 增量维护用：桶 buyMin 变化后重扫最小序两件（与 rtBookContribution 扫描序一致） */
+function _rtBookRefreshMin(bk) {
+    let min1 = Infinity, w1 = null, min2 = Infinity;
+    for (const [w, ord] of bk.buyMin) {
+        if (ord < min1) { min2 = min1; min1 = ord; w1 = w; }
+        else if (ord < min2) min2 = ord;
+    }
+    bk.min1 = min1;
+    bk.min2 = min2;
+    bk.w1 = w1;
+}
+
 /** T326 单桶贡献（纯函数，零副作用）：对某 token 量桶内全部卖单，按链上序判定原数卖回/跨地址同额配对。
  *  buyMin: Map<wallet, 最小买入链上序>；sells: [{w, ord, bnb?}]。
  *  same=卖单之前同钱包有同量买入；cross=卖单之前另一钱包有同量买入（取全体买入序最小的两个不同钱包：
@@ -460,6 +475,30 @@ function _max5sRiseOf(arr, curMax) {
 }
 
 /**
+ * 2026-12-17 回测提速：_max5sRiseOf 的增量式等价（processTick 写点每次刚 push 完
+ * 新可靠价点——此前所有窗的涨幅已并入 curMax，只需算「以末点为窗尾」的 5s 窗）：
+ * 向前扫到 ts 差 >5000ms 即停（O(窗内点数)，不再每 tick 全扫 600s 保留数组）。
+ * 与旧全量实现同口径：含 0/负价的窗与旧 deque 一样跳过；返回历史单调 max。
+ */
+function _max5sRiseOfLast(arr, curMax) {
+    let best = curMax || 0;
+    if (!arr || arr.length === 0) return best;
+    const last = arr[arr.length - 1];
+    if (!(last.price > 0)) return best;
+    let minPrice = last.price;
+    for (let i = arr.length - 2; i >= 0; i--) {
+        const p = arr[i];
+        if (last.ts - p.ts > 5000) break;
+        if (p.price < minPrice) minPrice = p.price;
+    }
+    if (minPrice > 0) {
+        const rise = last.price / minPrice - 1;
+        if (rise > best) best = rise;
+    }
+    return best;
+}
+
+/**
  * T279 全史急跌窗（纯函数）：任意 ≤MAX_DROP_WINDOW_MS 的时间窗内「窗内最高价 → 窗内末价」的最大跌幅 %
  * （curMax 传入持久化历史值=全史锁存，单调不回退）。任一窗口的跌幅都在该窗末点定型——写点每笔可靠价只需
  * 以本笔为窗末评估一次（自序列末倒扫窗内最高价，遇首个出窗点即停 O(k)，k=窗内点数）；早于本笔的窗口
@@ -505,10 +544,48 @@ function _priceMaSlopeOf(arr) {
  * 元素必为 kind='low' 的确认低点=当前上升腿起点；legs 含未完成段（末候选 ext）；
  * dir==0 未定向期首摆点由 rel[0] 起双向追踪。纯读零副作用。
  */
-function _trendSwingsOf(arr) {
+/**
+ * 2026-12-17 回测提速：detectSwings 的免映射版（直接吃 {ts, price} 数组——不再每次
+ * 全量 map 出新 {dt, priceBnb} 对象数组；算法/阈值/浮点算式与 detectSwings 逐字同序，
+ * 返回形状同 detectSwings：points[{dt,price,kind}] / legs / lastDir / ext）。
+ */
+function _detectSwingsOnArr(arr, thrPct) {
     if (!arr || arr.length < 2) return { points: [], legs: [], lastDir: null, ext: null };
-    const rel = arr.map((p) => ({ dt: p.ts, priceBnb: p.price }));
-    return detectSwings(rel, TREND_SWING_PCT);
+    const points = [];
+    let dir = 0;
+    let ext = arr[0];
+    let runMax = arr[0], runMin = arr[0];
+    for (let i = 1; i < arr.length; i++) {
+        const t = arr[i];
+        const p = t.price;
+        if (dir === 0) {
+            if (p >= runMax.price) { runMax = t; ext = t; }
+            else if (p <= runMin.price) { runMin = t; ext = t; }
+            else {
+                const fromMax = (p / runMax.price - 1) * 100;
+                const fromMin = (p / runMin.price - 1) * 100;
+                if (fromMax <= -thrPct) { points.push({ dt: runMax.ts, price: runMax.price, kind: 'high' }); dir = -1; ext = t; }
+                else if (fromMin >= thrPct) { points.push({ dt: runMin.ts, price: runMin.price, kind: 'low' }); dir = 1; ext = t; }
+            }
+        } else if (dir === 1) {
+            if (p >= ext.price) ext = t;
+            else if ((p / ext.price - 1) * 100 <= -thrPct) { points.push({ dt: ext.ts, price: ext.price, kind: 'high' }); dir = -1; ext = t; }
+        } else {
+            if (p <= ext.price) ext = t;
+            else if ((p / ext.price - 1) * 100 >= thrPct) { points.push({ dt: ext.ts, price: ext.price, kind: 'low' }); dir = 1; ext = t; }
+        }
+    }
+    const seq = points.map((p) => ({ dt: p.dt, price: p.price }));
+    seq.push({ dt: ext.ts, price: ext.price });
+    const legs = [];
+    for (let i = 1; i < seq.length; i++) {
+        legs.push({ fromDt: seq[i - 1].dt, toDt: seq[i].dt, amplPct: +(((seq[i].price / seq[i - 1].price) - 1) * 100).toFixed(2) });
+    }
+    return { points, legs, lastDir: dir, ext: { dt: ext.ts, priceBnb: ext.price } };
+}
+
+function _trendSwingsOf(arr) {
+    return _detectSwingsOnArr(arr, TREND_SWING_PCT);
 }
 // T147 锚后等额捆绑买入簇检测（Echo 二案 2026-11-16 用户裁定「买入后又出现异常现象
 // （大量捆绑买入），需要立即卖出」）：卖臂 bundle-wave-exit 原料——同 block 内等额
@@ -1084,6 +1161,48 @@ const _TRIGGER_CHEAP_KEY_LIST = [
 ];
 const _TRIGGER_CHEAP_KEY_SET = new Set(_TRIGGER_CHEAP_KEY_LIST);
 
+// ── 回测提速第四批（2026-12-17）：买触发子集因子真正的「只造被引用键」快速路径 ──
+// 旧 buildTriggerFactorMap(neededKeys) 走 _buildFactorMap 的完整 ~400 键对象字面量
+// （未引用键全部求值/占位）：1.42M 次 cheap fire 每次仍分配 384 键大对象 + 多个无条件
+// IIFE。此清单 = 当前主包全部买腿 condition 引用键（92）∪ TRIGGER_CHEAP_KEYS（86）∪
+// 窗口地板组 7 键。neededKeys 全部落在此清单内时才走 _buildSubsetFactorMap（只计算并
+// 返回被引用键，逐键值与 _buildFactorMap 完全一致，单测逐键 Object.is 对拍）；含清单外
+// 键时显式回退原 _buildFactorMap({neededKeys})（慢路径，语义不变）。
+const _SUBSET_FAST_KEY_LIST = [
+    'actTotalBnb', 'actTotalBnb15s', 'actTotalBnb300s', 'actTotalBnb30s', 'actTotalBnb60Ex15',
+    'actTotalBnb60Ex15Buy', 'actTotalBnb60s', 'actTotalBnb90Ex60Buy', 'actTotalBnb90s', 'age',
+    'anchor15sMaxBuyBnb', 'anchorTickIsBuy', 'athVsFloorPct', 'athVsLaunchPct', 'bigBuyersCount',
+    'bigBuyersHeldDust', 'blockGapLe1Pct16', 'blockGapLe1Pct64', 'boughtByPointType',
+    'bundle2WalletBnbSharePct', 'bundleBlockDensityPct', 'buyCount', 'buyVolumeBnb', 'buyWallets',
+    'cheatCrewBuyBnb', 'chg10Pct', 'chg30Pct', 'chg5Pct', 'currentPrice', 'currentPriceBnb',
+    'currentVsFloorPct', 'currentVsLaunchPct', 'devHoldSupplyPct', 'devSelfBuySupplyPct',
+    'drawdownFromHighest', 'earlyReturn', 'entryActTotalBnb30s', 'entryBundleBuyClusters',
+    'entryBundlePairGapSec', 'entryWeakZhuangShape', 'fallLegSec', 'famousBuySharePct',
+    'famousCopyWalletCircPct', 'famousEarlyBuySharePct', 'famousFollowSlotMaxWallets',
+    'famousHoldSharePct', 'famousLifetimeBuyBnb', 'famousLifetimeBuyN', 'famousParticipantWallets',
+    'firstBlockBuyAmountSharePct', 'firstBlockBuyShare', 'firstBlockBuySupplyPct',
+    'firstBlockRiseFromLaunchPct', 'firstPrice', 'firstPriceBnb', 'freshWalletHoldPct',
+    'gmgnRouterBuySharePct', 'highestPrice', 'holders', 'holdersExDust', 'lastExitKind',
+    'lastExitWeakZhuang', 'launchBundleClusterSharePct', 'launchBundleClusterSize',
+    'launchBuyBundleDominancePct', 'launchBuyBundleWaves', 'launchConstVsPct',
+    'launchFirstBlockWallets', 'launchFirstWaveWallets', 'launchMinVsFloorPct',
+    'launchSellBundleClusterSize', 'lifetimeBuyVolumeBnb', 'lifetimeTradeVolumeBnb', 'marketCap',
+    'max10sDropPct', 'max5sRisePct', 'maxBlockBuyBnb', 'maxBlockBuyCircPct', 'maxBlockBuyWallets',
+    'maxBlockDropPct', 'maxTickGapSec', 'mcapFromPeakPct', 'minCurVs180sPct', 'minCurVs300sPct',
+    'minMaxBlockSpan', 'minMcap180s', 'minMcap300s', 'notoriousWalletCircPct', 'platform',
+    'postSweepMedBlockBuyBnb', 'priceMa60SlopePct', 'priceVsMean180Pct', 'quietExitBigBuyers',
+    'quietExitEndWithSell', 'quietExitLatchHoldPct', 'quietExitOthersBuyBnb', 'quietExitTailBuyBnbEx',
+    'quietExitVsLaunchPct', 'quietSpanMs', 'quietSurgeBuyBnb', 'quietSurgeSec', 'quietSurgeSellBnb',
+    'rebought', 'relTrades180s', 'relTrades60s', 'riseConcentrationPct', 'riseLegAmplPct',
+    'riseLegSec', 'riseSpeed', 'secSinceLastExit', 'sellCount', 'sinceFirstTradeSec',
+    'sinceLastFamousBigBuySec', 'sinceLaunchTrades', 'smartLifetimeBuyN', 'surgeStartSec',
+    'tokenAgeSec', 'top1HolderSupplyPct', 'top2BlockBuyBnb', 'top2HolderCircPct', 'tradeCount',
+    'tradedBlkChg10Pct', 'tradedBlkChg20Pct', 'tradedBlkChg5Pct', 'tradedBlkConcPct',
+    'tradedBlkCount', 'tradesPerSecSinceLaunch', 'tradesRouterPct', 'tvl', 'txVolumeU24h',
+    'uniqueTraderCount',
+];
+const _SUBSET_FAST_KEY_SET = new Set(_SUBSET_FAST_KEY_LIST);
+
 class FourMemeFactorAggregator extends EventEmitter {
     /**
      * @param {Object} config - 全局配置（读取 config.fourmemeWs 段）
@@ -1125,6 +1244,11 @@ class FourMemeFactorAggregator extends EventEmitter {
         // 每票真实发行价 P₀ 忽略开关（回测 A/B 对比用）：true=恒回落平台常量，
         // 模拟「旧口径」——_perTokenLaunch 不看 launchPriceBnb、flap 惰性拟合不跑。
         this._ignoreLaunchPriceBnb = config.ignoreLaunchPriceBnb === true;
+        // 2026-12-17 回测提速：flap 惰性 P₀ 拟合结果跨进程缓存（可选；BacktestEngine
+        // 注入缓存文件路径；同窗口 A/B 两臂/重跑同票同输入直接命中，P₀ 逐位相同）。
+        // 键=SHA1(版本串 + 首 35 笔输入逐值全精度字符串)；未配置路径=纯函数直算（单测/live 不变）。
+        this._flapP0CachePath = config.flapP0CachePath || null;
+        this._flapP0Cache = null;
 
         this._states = new Map(); // tokenAddress → state
         // 跨 prune 存活的实例级 Map（pruneStaleTokens 只删 this._states，单实例语义逐位不变；
@@ -1279,6 +1403,63 @@ class FourMemeFactorAggregator extends EventEmitter {
         if (this._ignoreLaunchPriceBnb) return _resolveLaunchPriceBnb(state.platform, state.quoteToken);
         if (state.launchPriceBnb > 0) return state.launchPriceBnb;
         return _resolveLaunchPriceBnb(state.platform, state.quoteToken);
+    }
+
+    /**
+     * flap 惰性 P₀ 拟合入口（2026-12-17 回测提速）：配置了缓存路径时先查跨进程缓存
+     * （键=SHA1('flap-fit-v1|' + 35 笔输入全精度串)），未命中调纯函数并把结果追加到
+     * 缓存文件。缓存只做加速、不改变任何输出（同输入同 P₀，单测对拍锁定）。
+     * 注：改 fitFlapP0Bnb 算法（输出会变时）必须改缓存文件名/版本串，防读到旧结果。
+     */
+    _fitFlapP0(ticks) {
+        if (!this._flapP0CachePath) return _fitFlapP0Bnb(ticks);
+        if (this._flapP0Cache === null) this._loadFlapP0Cache();
+        let fp = 'flap-fit-v1|' + ticks.length + '|';
+        for (let i = 0; i < ticks.length; i++) {
+            const t = ticks[i];
+            fp += t.trade_type + ',' + t.bnb_amount + ',' + t.token_amount + ',' + t.price_bnb + '|';
+        }
+        const hash = crypto.createHash('sha1').update(fp).digest('hex');
+        const hit = this._flapP0Cache.get(hash);
+        if (hit !== undefined) return hit;
+        const p0 = _fitFlapP0Bnb(ticks);
+        if (p0 != null && p0 > 0) {
+            this._flapP0Cache.set(hash, p0);
+            try {
+                fs.appendFileSync(this._flapP0CachePath, `${hash} ${p0}\n`);
+            } catch (e) {
+                if (this._logger && this._logger.warn) {
+                    this._logger.warn(`flap P0 拟合缓存写入失败（不影响本次结果）: ${e.message}`);
+                }
+            }
+        }
+        return p0;
+    }
+
+    _loadFlapP0Cache() {
+        const map = new Map();
+        try {
+            fs.mkdirSync(path.dirname(this._flapP0CachePath), { recursive: true });
+        } catch (e) {
+            if (this._logger && this._logger.warn) {
+                this._logger.warn(`flap P0 拟合缓存目录创建失败: ${e.message}`);
+            }
+        }
+        try {
+            const txt = fs.readFileSync(this._flapP0CachePath, 'utf8');
+            for (const line of txt.split('\n')) {
+                if (line.length < 43 || line[40] !== ' ') continue;
+                const hash = line.slice(0, 40);
+                const v = Number(line.slice(41));
+                if (!Number.isFinite(v) || !(v > 0)) continue;
+                map.set(hash, v);
+            }
+        } catch (e) {
+            if (e.code !== 'ENOENT' && this._logger && this._logger.warn) {
+                this._logger.warn(`flap P0 拟合缓存读取失败（按空缓存继续）: ${e.message}`);
+            }
+        }
+        this._flapP0Cache = map;
     }
 
     /**
@@ -2325,7 +2506,7 @@ class FourMemeFactorAggregator extends EventEmitter {
                     price_bnb: priceBnb,
                 });
                 if (state._launchFitTicks.length >= 35) {
-                    const p0 = _fitFlapP0Bnb(state._launchFitTicks);
+                    const p0 = this._fitFlapP0(state._launchFitTicks);
                     state._launchFitTicks = [];
                     if (p0 != null && p0 > 0) state.launchPriceBnb = p0;
                 }
@@ -2360,7 +2541,7 @@ class FourMemeFactorAggregator extends EventEmitter {
                 }
             }
             // PT45 陡升历史最大（写点单调 max——历史陡升不随窗滑出回退）
-            state._max5sRisePct = _max5sRiseOf(state._relPriceTrend, state._max5sRisePct);
+            state._max5sRisePct = _max5sRiseOfLast(state._relPriceTrend, state._max5sRisePct);
             // T279 全史急跌窗最大跌幅 %（写点单调 max——以本笔为窗末评估一次，全史锁存不回退）
             state._max10sDropPct = _max10sDropOf(state._relPriceTrend, state._max10sDropPct);
             this._pruneRelPriceTrend(state, ts);
@@ -2780,13 +2961,27 @@ class FourMemeFactorAggregator extends EventEmitter {
         if (!state._bundleBlocks) state._bundleBlocks = new Map();
         if (!state._bundleBlocks.has(bn)) state._bundleBlocks.set(bn, { firstTs: ts, wallets: new Set(), total: 0, counted: false });
         if (state._bundleMaxBuyBlock == null || bn > state._bundleMaxBuyBlock) {
+            const prevMax = state._bundleMaxBuyBlock;
             state._bundleMaxBuyBlock = bn;
-            for (const [b2, e2] of state._bundleBlocks) { if (b2 < bn) this._bundleEvalBlock(state, b2, e2); }
+            // 2026-12-17 回测提速：新闭合的只有上一最大块（此前更早的块在各自推进最大块时
+            // 已判过/乱序晚到的块在其钱包段补判）→ 免去每次新块全表遍历（上限 256）
+            if (prevMax !== null) {
+                const pe = state._bundleBlocks.get(prevMax);
+                if (pe) this._bundleEvalBlock(state, prevMax, pe);
+            }
         }
         if (state._bundleBlocks.size > BUNDLE_PUMP_BLOCK_KEEP) {
             // 裁剪最老的块（早已闭合）：已计的簇不可撤销；未过线的块此后再来晚到的钱包段也不再补判
-            const keys = [...state._bundleBlocks.keys()].sort((x, y) => x - y);
-            for (const k of keys.slice(0, keys.length - BUNDLE_PUMP_BLOCK_KEEP)) state._bundleBlocks.delete(k);
+            // 2026-12-17 回测提速：原实现每次新建块都对全部 keys 排序+复制数组（>256 块的热票
+            // 每 tick 一次）→ 每次只删超出数的最小块号（语义与「保留最大 KEEP 个块号」逐位相同）
+            const excess = state._bundleBlocks.size - BUNDLE_PUMP_BLOCK_KEEP;
+            for (let e = 0; e < excess; e++) {
+                let minK = null;
+                for (const k of state._bundleBlocks.keys()) {
+                    if (minK === null || k < minK) minK = k;
+                }
+                if (minK !== null) state._bundleBlocks.delete(minK);
+            }
         }
     }
 
@@ -2870,11 +3065,17 @@ class FourMemeFactorAggregator extends EventEmitter {
         const isExact = rtApproxEq(nb, ns);
         if (wasExact !== isExact) state._rtWalletExactCount += isExact ? 1 : -1;
 
-        // ② tick 级原数卖回 / 跨地址同额配对
+        // ② tick 级原数卖回 / 跨地址同额配对（2026-12-17 回测提速：增量维护桶贡献，
+        // 仅当一笔买以不晚于既有卖单的链上序改写了 buyMin 时才回退全量重算——
+        // 链上序直推下恒走 O(1) 增量；乱序回推收敛结果与 rtBookContribution 全量
+        // 重算逐位相同，单测乱序排列/暴力对拍锁定）
         const key = rtAmountKey(tokenAmount);
         let bk = state._rtAmtBook.get(key);
         if (!bk) {
-            bk = { buyMin: new Map(), sells: [], c: { same: 0, cross: 0, exact: 0 } };
+            bk = {
+                buyMin: new Map(), sells: [], c: { same: 0, cross: 0, exact: 0 },
+                min1: Infinity, min2: Infinity, w1: null, maxSellOrd: -Infinity,
+            };
             state._rtAmtBook.set(key, bk);
         }
         const ord = blockNumber !== null && blockNumber !== undefined
@@ -2882,15 +3083,50 @@ class FourMemeFactorAggregator extends EventEmitter {
             : (state._rtArrivalSeq = (state._rtArrivalSeq || 0) + 1);
         if (isBuy) {
             const prevOrd = bk.buyMin.get(walletAddr);
-            if (prevOrd === undefined || ord < prevOrd) bk.buyMin.set(walletAddr, ord);
+            if (prevOrd === undefined || ord < prevOrd) {
+                const sellsMayChange = bk.sells.length > 0 && ord <= bk.maxSellOrd;
+                bk.buyMin.set(walletAddr, ord);
+                if (sellsMayChange) {
+                    // 早于既有卖单的买 → 可能翻转既有卖单的 own/cross：全量重算（等价旧实现）
+                    const c = rtBookContribution(bk);
+                    if (c.exact !== bk.c.exact) state._rtExactSellCount += c.exact - bk.c.exact;
+                    if (c.cross !== bk.c.cross) state._rtCrossExactSellCount += c.cross - bk.c.cross;
+                    bk.c = c;
+                    _rtBookRefreshMin(bk);
+                } else if (prevOrd === undefined) {
+                    // 新钱包：增量维护 min1/min2/w1（同 rtBookContribution 扫描序）
+                    if (ord < bk.min1) {
+                        bk.min2 = bk.min1;
+                        bk.min1 = ord;
+                        bk.w1 = walletAddr;
+                    } else if (ord < bk.min2) {
+                        bk.min2 = ord;
+                    }
+                } else {
+                    // 已有钱包更早序覆盖：罕见（乱序回推），重扫买表刷最小序两件
+                    _rtBookRefreshMin(bk);
+                }
+            }
         } else {
             bk.sells.push({ w: walletAddr, ord });
             state._rtTotalSells++;
+            if (ord > bk.maxSellOrd) bk.maxSellOrd = ord;
+            let same = 0, cross = 0, exact = 0;
+            if (bk.buyMin.size > 0) {
+                const ownOrd = bk.buyMin.get(walletAddr);
+                const own = ownOrd !== undefined && ownOrd < ord;
+                const otherOrd = bk.w1 !== walletAddr ? bk.min1 : bk.min2;
+                const oth = otherOrd < ord;
+                if (own) same++;
+                if (oth) cross++;
+                if (own || oth) exact++;
+            }
+            bk.c.same += same;
+            bk.c.cross += cross;
+            bk.c.exact += exact;
+            if (cross) state._rtCrossExactSellCount += cross;
+            if (exact) state._rtExactSellCount += exact;
         }
-        const c = rtBookContribution(bk);
-        if (c.exact !== bk.c.exact) state._rtExactSellCount += c.exact - bk.c.exact;
-        if (c.cross !== bk.c.cross) state._rtCrossExactSellCount += c.cross - bk.c.cross;
-        bk.c = c;
     }
 
     _applyWalletAggregation(state, tick, vars) {
@@ -3599,7 +3835,16 @@ class FourMemeFactorAggregator extends EventEmitter {
     buildTriggerFactorMap(tokenAddress, now = Date.now(), neededKeys = null) {
         const state = this._states.get(tokenAddress);
         if (!state) return null;
-        return this._buildFactorMap(state, now, neededKeys ? { neededKeys } : null);
+        if (!neededKeys) return this._buildFactorMap(state, now);
+        const keySet = neededKeys instanceof Set ? neededKeys : new Set(neededKeys);
+        // 快速路径（2026-12-17 回测提速第四批）：neededKeys 全部在支持清单内且未持仓
+        // → 只算被引用键（跳过 400+ 键大对象分配）。持仓票/含清单外键 → 原完整路径。
+        if (state._positions.size === 0 && this._canUseSubsetFactorMap(keySet)) {
+            // 复用单一判定谓词（preFilter 出窗计数与返回 null 同点——不复制判定式，源码锁 D3 两处同形）
+            if (this.shouldSkipTickBuild.call(this, tokenAddress, now)) return null;
+            return this._buildSubsetFactorMap(state, now, keySet);
+        }
+        return this._buildFactorMap(state, now, { neededKeys: keySet });
     }
 
     /**
@@ -4741,8 +4986,33 @@ class FourMemeFactorAggregator extends EventEmitter {
     _acceptPrice(state, priceBnb) {
         const recent = state._recentPrices;
         if (recent.length >= 3) {
-            const sorted = [...recent].sort((a, b) => a - b);
-            const mid = sorted[Math.floor(sorted.length / 2)];
+            // 2026-12-17 回测提速：免分配中位数（_recentPrices 长度 3~5，原实现每 tick
+            // 复制+sort 一次小数组；排序网络/公式与 sorted[floor(n/2)] 全排列验证一致）
+            let mid;
+            if (recent.length === 3) {
+                const a = recent[0], b = recent[1], c = recent[2];
+                mid = a < b ? (b < c ? b : (a < c ? c : a)) : (a < c ? a : (b < c ? c : b));
+            } else if (recent.length === 4) {
+                let a = recent[0], b = recent[1], c = recent[2], d = recent[3], t;
+                if (a > b) { t = a; a = b; b = t; }
+                if (c > d) { t = c; c = d; d = t; }
+                if (a > c) { t = a; a = c; c = t; }
+                if (b > d) { t = b; b = d; d = t; }
+                if (b > c) { t = b; b = c; c = t; }
+                mid = c;
+            } else {
+                let a = recent[0], b = recent[1], c = recent[2], d = recent[3], e = recent[4], t;
+                if (a > b) { t = a; a = b; b = t; }
+                if (d > e) { t = d; d = e; e = t; }
+                if (c > e) { t = c; c = e; e = t; }
+                if (c > d) { t = c; c = d; d = t; }
+                if (a > d) { t = a; a = d; d = t; }
+                if (a > c) { t = a; a = c; c = t; }
+                if (b > e) { t = b; b = e; e = t; }
+                if (b > d) { t = b; b = d; d = t; }
+                if (b > c) { t = b; b = c; c = t; }
+                mid = c;
+            }
             if (mid > 0 && (priceBnb > mid * OUTLIER_RATIO || priceBnb < mid / OUTLIER_RATIO)) {
                 return false;
             }
@@ -5757,8 +6027,7 @@ class FourMemeFactorAggregator extends EventEmitter {
         if (blkArr.length < 2) return out;
         const swingPct = (typeof this._fp.flexFallSwingPct === 'number' && Number.isFinite(this._fp.flexFallSwingPct) && this._fp.flexFallSwingPct > 0)
             ? this._fp.flexFallSwingPct : 8;
-        const rel = blkArr.map((p) => ({ dt: p.ts, priceBnb: p.price }));
-        const sw = detectSwings(rel, swingPct);
+        const sw = _detectSwingsOnArr(blkArr, swingPct);
         if (sw.lastDir === null) return out;
 
         const lastP = blkArr[blkArr.length - 1];
@@ -5966,25 +6235,59 @@ class FourMemeFactorAggregator extends EventEmitter {
                 const legStartTs = legStart.ts;
                 const lastTs = lastP.ts;
                 let maxBucketRise = null;
+                const W = TREND_CONC_BUCKET_SEC * 1000;
+                const K = lastTs > legStartTs ? Math.ceil((lastTs - legStartTs) / W) : 0;
                 // 桶 k = 半开区间 (legStartTs + k*W, legStartTs + (k+1)*W]；桶涨幅=
                 // (桶末价/桶起价-1)×100，桶起价=该桶起点前的最近价（首桶回落 legStart 价）
-                for (let k = 0; ; k++) {
-                    const lo = legStartTs + k * TREND_CONC_BUCKET_SEC * 1000;
-                    const hi = lo + TREND_CONC_BUCKET_SEC * 1000;
-                    if (lastTs <= lo) break;
-                    let base = legStart.price;
-                    let end = null;
-                    for (const p of arr) {
-                        if (p.ts <= lo) base = p.price; // 链序取 ≤lo 最近价
-                        if (p.ts <= hi) end = p.price;
+                if (arr.length > 64 && K > 1) {
+                    // 2026-12-17 回测提速：原实现每桶全扫一遍 arr（O(桶数×点数)，长腿
+                    // 热票可达数万次/次 fire）→ 单趟按每点影响的桶区间收集最大下标价
+                    // （「数组序最后一个 ts≤界的点」与旧直线扫描逐位等价）+ 逐桶前缀取 max 下标
+                    const endIdx = new Int32Array(K).fill(-1);
+                    const endPx = new Float64Array(K);
+                    const baseIdx = new Int32Array(K).fill(-1);
+                    const basePx = new Float64Array(K);
+                    for (let i = 0; i < arr.length; i++) {
+                        const p = arr[i];
+                        const rel = p.ts - legStartTs;
+                        let kBase = Math.ceil(rel / W);
+                        if (kBase < 0) kBase = 0;
+                        let kEnd = kBase - 1;
+                        if (kEnd < 0) kEnd = 0;
+                        if (kBase < K) { baseIdx[kBase] = i; basePx[kBase] = p.price; }
+                        if (kEnd < K) { endIdx[kEnd] = i; endPx[kEnd] = p.price; }
                     }
-                    if (end === null) break;
-                    // 桶末端价取 ≤hi 的最近价（上面 end）；最后一桶半窗截断也照算
-                    if (base > 0) {
-                        const rise = parseFloat(((end / base - 1) * 100).toFixed(2));
-                        if (maxBucketRise === null || rise > maxBucketRise) maxBucketRise = rise;
+                    let bI = -1, bP = 0, eI = -1, eP = 0;
+                    for (let k = 0; k < K; k++) {
+                        if (baseIdx[k] > bI) { bI = baseIdx[k]; bP = basePx[k]; }
+                        if (endIdx[k] > eI) { eI = endIdx[k]; eP = endPx[k]; }
+                        const base = bI >= 0 ? bP : legStart.price;
+                        const end = eI >= 0 ? eP : null;
+                        if (end === null) break;
+                        if (base > 0) {
+                            const rise = parseFloat(((end / base - 1) * 100).toFixed(2));
+                            if (maxBucketRise === null || rise > maxBucketRise) maxBucketRise = rise;
+                        }
                     }
-                    if (hi >= lastTs) break;
+                } else {
+                    for (let k = 0; ; k++) {
+                        const lo = legStartTs + k * TREND_CONC_BUCKET_SEC * 1000;
+                        const hi = lo + TREND_CONC_BUCKET_SEC * 1000;
+                        if (lastTs <= lo) break;
+                        let base = legStart.price;
+                        let end = null;
+                        for (const p of arr) {
+                            if (p.ts <= lo) base = p.price; // 链序取 ≤lo 最近价
+                            if (p.ts <= hi) end = p.price;
+                        }
+                        if (end === null) break;
+                        // 桶末端价取 ≤hi 的最近价（上面 end）；最后一桶半窗截断也照算
+                        if (base > 0) {
+                            const rise = parseFloat(((end / base - 1) * 100).toFixed(2));
+                            if (maxBucketRise === null || rise > maxBucketRise) maxBucketRise = rise;
+                        }
+                        if (hi >= lastTs) break;
+                    }
                 }
                 if (maxBucketRise !== null && out.riseLegAmplPct > 0) {
                     out.riseConcentrationPct = parseFloat((maxBucketRise / out.riseLegAmplPct * 100).toFixed(2));
@@ -6987,6 +7290,446 @@ class FourMemeFactorAggregator extends EventEmitter {
             // SPT mega_cap 条件 `tokenAgeAtMcap40Sec <= 180` 对 null 恒 false → 回落 ultra_cap）
             tokenAgeAtMcap40Sec: pos.mcap40TokenAgeSec ?? null,
         };
+    }
+
+    /** neededKeys 是否全部落在子集快速路径支持清单内（任一未支持键 → 回退完整路径） */
+    _canUseSubsetFactorMap(keySet) {
+        for (const k of keySet) {
+            if (!_SUBSET_FAST_KEY_SET.has(k)) return false;
+        }
+        return true;
+    }
+
+    /**
+     * 买触发子集因子快速路径（2026-12-17 回测提速第四批）：只计算并返回 neededKeys
+     * 实际引用的键（≠ 旧路径建 400+ 键大对象再塞回所需键）。每个键的计算式与
+     * _buildFactorMap 逐字同形（单测逐键 Object.is 对拍锁定）。
+     * 前置条件（调用方保证）：neededKeys ⊆ _SUBSET_FAST_KEY_SET；
+     * state._positions.size === 0（持仓票走完整路径保留峰值推进等副作用）。
+     */
+    _buildSubsetFactorMap(state, now, neededKeys) {
+        const need = (k) => neededKeys.has(k);
+        const needAny = (ks) => {
+            for (const k of ks) if (neededKeys.has(k)) return true;
+            return false;
+        };
+        const factors = {};
+        const bnbUsd = state.lastImpliedBnbUsd || 0;
+        const currentPriceBnb = state.currentPriceBnb || 0;
+        const firstPriceBnb = state.firstPriceBnb || currentPriceBnb;
+        const currentPrice = bnbUsd > 0 ? currentPriceBnb * bnbUsd : 0;
+        const firstPrice = bnbUsd > 0 ? firstPriceBnb * bnbUsd : 0;
+        const _ageMs = now - state.createdAtMs;
+        const age = state.createdAtMs ? _ageMs / 60000 : 0;
+        const tokenAgeSec = state.createdAtMs ? _ageMs / 1000 : 0;
+        const sinceFirstTradeSec = state._firstTradeAtMs > 0 ? (now - state._firstTradeAtMs) / 1000 : null;
+        const earlyReturn = (firstPriceBnb > 0 && currentPriceBnb > 0)
+            ? ((currentPriceBnb - firstPriceBnb) / firstPriceBnb) * 100 : 0;
+        const riseSpeed = age > 0 ? earlyReturn / age : 0;
+        const drawdownFromHighest = (state.highestPriceBnb > 0 && currentPriceBnb > 0)
+            ? ((currentPriceBnb - state.highestPriceBnb) / state.highestPriceBnb) * 100 : 0;
+
+        if (need('platform')) factors.platform = state.platform || null;
+        if (need('age')) factors.age = age;
+        if (need('tokenAgeSec')) factors.tokenAgeSec = tokenAgeSec;
+        if (need('sinceFirstTradeSec')) factors.sinceFirstTradeSec = sinceFirstTradeSec;
+        if (need('currentPrice')) factors.currentPrice = currentPrice;
+        if (need('currentPriceBnb')) factors.currentPriceBnb = currentPriceBnb;
+        if (need('firstPrice')) factors.firstPrice = firstPrice;
+        if (need('firstPriceBnb')) factors.firstPriceBnb = firstPriceBnb;
+        if (need('earlyReturn')) factors.earlyReturn = earlyReturn;
+        if (need('riseSpeed')) factors.riseSpeed = riseSpeed;
+        if (need('highestPrice')) factors.highestPrice = bnbUsd > 0 ? state.highestPriceBnb * bnbUsd : 0;
+        if (need('drawdownFromHighest')) factors.drawdownFromHighest = drawdownFromHighest;
+
+        // ── 市值 / 发行价锚族 ──
+        if (need('marketCap')) {
+            factors.marketCap = state.totalSupply > 0 && currentPriceBnb > 0 ? currentPriceBnb * state.totalSupply : 0;
+        }
+        if (need('mcapFromPeakPct')) {
+            factors.mcapFromPeakPct = (state.totalSupply > 0 && currentPriceBnb > 0 && state.highestPriceBnb > 0)
+                ? parseFloat((100 * (1 - currentPriceBnb / state.highestPriceBnb)).toFixed(2)) : null;
+        }
+        if (need('athVsLaunchPct')) {
+            factors.athVsLaunchPct = (state._relHighestPriceBnb > 0 && state._relFirstPriceBnb > 0)
+                ? parseFloat(((state._relHighestPriceBnb / state._relFirstPriceBnb - 1) * 100).toFixed(2)) : null;
+        }
+        // currentVsLaunchPct：T117 作弊重检锚推进副作用也要保持（原 _buildFactorMap 每
+        // 次构建都会无条件走下方锚块）——neededKeys 未必含该键，但锚在册时现算一次
+        let _curVsLaunchVal;
+        const _needCurVsLaunch = need('currentVsLaunchPct');
+        const _hasCheatAnchor = !!(state.tokenAddress && _cheatGatePriceAnchor && _cheatGatePriceAnchor.has(state.tokenAddress));
+        if (_needCurVsLaunch || _hasCheatAnchor) {
+            if (!(state._relPriceBnb > 0)) {
+                _curVsLaunchVal = null;
+            } else {
+                const launch = _floorLaunchPriceBnb(
+                    this._perTokenLaunch(state),
+                    state._minRelPriceBnb || state._firstBuyPriceBnb,
+                ) ?? state._relFirstPriceBnb;
+                _curVsLaunchVal = (launch > 0)
+                    ? parseFloat((100 * (state._relPriceBnb / launch - 1)).toFixed(2)) : null;
+            }
+        }
+        if (_needCurVsLaunch) factors.currentVsLaunchPct = _curVsLaunchVal;
+        if (_hasCheatAnchor) {
+            const _anchor = _cheatGatePriceAnchor.get(state.tokenAddress);
+            if (_curVsLaunchVal != null) {
+                _anchor.minVsLaunch = _anchor.minVsLaunch == null ? _curVsLaunchVal : Math.min(_anchor.minVsLaunch, _curVsLaunchVal);
+            }
+        }
+        if (need('athVsFloorPct')) {
+            if (!(state._relHighestPriceBnb > 0)) {
+                factors.athVsFloorPct = null;
+            } else {
+                const launch = _floorLaunchPriceBnb(
+                    this._perTokenLaunch(state),
+                    state._minRelPriceBnb || state._firstBuyPriceBnb,
+                ) ?? state._relFirstPriceBnb;
+                factors.athVsFloorPct = (launch > 0)
+                    ? parseFloat((100 * (state._relHighestPriceBnb / launch - 1)).toFixed(2)) : null;
+            }
+        }
+        if (need('launchConstVsPct')) {
+            if (!(state._relPriceBnb > 0)) {
+                factors.launchConstVsPct = null;
+            } else {
+                const c = _resolveLaunchPriceBnb(state.platform, state.quoteToken);
+                factors.launchConstVsPct = (c > 0)
+                    ? parseFloat((100 * (state._relPriceBnb / c - 1)).toFixed(2)) : null;
+            }
+        }
+        if (need('launchMinVsFloorPct')) {
+            if (!(state._minRelPriceBnb > 0)) {
+                factors.launchMinVsFloorPct = null;
+            } else {
+                const floor = _floorLaunchPriceBnb(this._perTokenLaunch(state), state._firstBuyPriceBnb);
+                factors.launchMinVsFloorPct = (floor > 0)
+                    ? parseFloat((100 * (state._minRelPriceBnb / floor - 1)).toFixed(2)) : null;
+            }
+        }
+        if (need('currentVsFloorPct')) {
+            if (!(state._relPriceBnb > 0)) {
+                factors.currentVsFloorPct = null;
+            } else {
+                const floor = _floorLaunchPriceBnb(this._perTokenLaunch(state), state._firstBuyPriceBnb);
+                factors.currentVsFloorPct = (floor > 0)
+                    ? parseFloat((100 * (state._relPriceBnb / floor - 1)).toFixed(2)) : null;
+            }
+        }
+
+        // ── 人气 / 计数 / 量 ──
+        if (need('holders')) factors.holders = state.holderCount;
+        if (need('holdersExDust')) factors.holdersExDust = state.holderCountExDust;
+        if (need('tradeCount')) factors.tradeCount = state.tradeCount;
+        if (need('buyCount')) factors.buyCount = state.buyCount;
+        if (need('sellCount')) factors.sellCount = state.sellCount;
+        if (need('uniqueTraderCount')) factors.uniqueTraderCount = state.uniqueTraders.size;
+        if (need('buyVolumeBnb')) factors.buyVolumeBnb = state.totalBuyBnb;
+        if (need('lifetimeBuyVolumeBnb') || need('lifetimeTradeVolumeBnb')) {
+            const lv = this._lifetimeVolumes.get(state.tokenAddress);
+            if (need('lifetimeBuyVolumeBnb')) factors.lifetimeBuyVolumeBnb = lv ? lv.buy : 0;
+            if (need('lifetimeTradeVolumeBnb')) factors.lifetimeTradeVolumeBnb = lv ? lv.buy + lv.sell : 0;
+        }
+        if (need('freshWalletHoldPct')) {
+            factors.freshWalletHoldPct = _freshProfilesInjected
+                ? ((state._allHoldTokens || 0) > 0 ? parseFloat(((state._freshHoldTokens || 0) / state._allHoldTokens * 100).toFixed(2)) : 0)
+                : null;
+        }
+        if (need('buyWallets')) factors.buyWallets = state._buyerAddresses.size;
+        if (need('txVolumeU24h')) factors.txVolumeU24h = bnbUsd > 0 ? (state.totalBuyBnb + state.totalSellBnb) * bnbUsd : 0;
+        if (need('tvl')) factors.tvl = bnbUsd > 0 ? state.lastFundsBnb * bnbUsd : 0;
+        if (need('tradesRouterPct')) {
+            factors.tradesRouterPct = state.totalBuyBnb > 0
+                ? parseFloat((state.totalRouterBuyBnb / state.totalBuyBnb * 100).toFixed(2)) : 0;
+        }
+        if (need('gmgnRouterBuySharePct')) {
+            factors.gmgnRouterBuySharePct = state.totalRouterBuyBnb > 0
+                ? parseFloat((state.gmgnRouterBuyBnb / state.totalRouterBuyBnb * 100).toFixed(2)) : null;
+        }
+        if (need('bigBuyersCount')) factors.bigBuyersCount = state.bigBuyersCount;
+        if (need('bigBuyersHeldDust')) factors.bigBuyersHeldDust = state.bigBuyersHeldDust;
+
+        // ── 买前/入场锚锁存键 ──
+        if (need('boughtByPointType')) factors.boughtByPointType = state._boughtByPointType != null ? state._boughtByPointType : null;
+        if (need('entryActTotalBnb30s')) factors.entryActTotalBnb30s = state._entryActTotalBnb30s != null ? state._entryActTotalBnb30s : null;
+        if (need('entryWeakZhuangShape')) factors.entryWeakZhuangShape = state._entryWeakZhuangShape != null ? state._entryWeakZhuangShape : null;
+        if (need('lastExitKind')) factors.lastExitKind = state._lastExitKind != null ? state._lastExitKind : null;
+        if (need('secSinceLastExit')) {
+            factors.secSinceLastExit = (state._lastExitAt != null && typeof now === 'number' && Number.isFinite(now))
+                ? Math.max(0, parseFloat(((now - state._lastExitAt) / 1000).toFixed(2))) : null;
+        }
+        if (need('rebought')) factors.rebought = state._rebought != null ? state._rebought : null;
+        if (need('lastExitWeakZhuang')) factors.lastExitWeakZhuang = state._lastExitWeakZhuang != null ? state._lastExitWeakZhuang : null;
+
+        // ── 静默 / 独舞出口 / 首块 / 捆绑节奏 ──
+        if (need('quietSpanMs')) factors.quietSpanMs = state._quietSpanMs;
+        if (need('quietSurgeBuyBnb')) factors.quietSurgeBuyBnb = state._quietSurgeBuyBnb;
+        if (need('quietSurgeSellBnb')) factors.quietSurgeSellBnb = state._quietSurgeSellBnb;
+        if (need('quietSurgeSec')) {
+            factors.quietSurgeSec = state._quietSurgeStartTs !== null
+                ? Math.max(0, (now - state._quietSurgeStartTs) / 1000) : null;
+        }
+        if (need('quietExitVsLaunchPct')) {
+            if (!(state._quietExitPriceBnb > 0)) {
+                factors.quietExitVsLaunchPct = null;
+            } else {
+                const floor = _floorLaunchPriceBnb(this._perTokenLaunch(state), state._firstBuyPriceBnb);
+                factors.quietExitVsLaunchPct = (floor > 0)
+                    ? parseFloat((100 * (state._quietExitPriceBnb / floor - 1)).toFixed(2)) : null;
+            }
+        }
+        if (need('quietExitBigBuyers')) factors.quietExitBigBuyers = state._quietExitSnap ? state._quietExitSnap.big : null;
+        if (need('quietExitOthersBuyBnb')) factors.quietExitOthersBuyBnb = state._quietExitSnap ? state._quietExitSnap.othersBuy : null;
+        if (need('quietExitTailBuyBnbEx')) factors.quietExitTailBuyBnbEx = state._quietExitSnap ? state._quietExitSnap.tailBuyEx : null;
+        if (need('quietExitEndWithSell')) factors.quietExitEndWithSell = state._quietExitSnap ? state._quietExitSnap.endSell : null;
+        if (need('quietExitLatchHoldPct')) factors.quietExitLatchHoldPct = state._quietExitSnap ? state._quietExitSnap.latchHold : null;
+        if (need('blockGapLe1Pct16')) {
+            factors.blockGapLe1Pct16 = state._blockGapRing.length >= 2
+                ? parseFloat((100 * state._blockGapRing.slice(-16).reduce((acc, g) => acc + (g <= 1 ? 1 : 0), 0) / state._blockGapRing.slice(-16).length).toFixed(2))
+                : null;
+        }
+        if (need('blockGapLe1Pct64')) {
+            factors.blockGapLe1Pct64 = state._blockGapRing.length >= 2
+                ? parseFloat((100 * state._blockGapRing.reduce((acc, g) => acc + (g <= 1 ? 1 : 0), 0) / state._blockGapRing.length).toFixed(2))
+                : null;
+        }
+        if (need('bundleBlockDensityPct')) {
+            factors.bundleBlockDensityPct = state._buyBlockCount >= 4
+                ? parseFloat((100 * state._bundleBlockCount / state._buyBlockCount).toFixed(2)) : null;
+        }
+        if (need('bundle2WalletBnbSharePct')) {
+            factors.bundle2WalletBnbSharePct = state._totalBuyBlockBnb > 0
+                ? parseFloat((100 * state._bundle2WalletBnb / state._totalBuyBlockBnb).toFixed(2)) : null;
+        }
+        if (need('maxBlockBuyBnb')) {
+            factors.maxBlockBuyBnb = state._maxBlockBuyBnb > 0 ? parseFloat(state._maxBlockBuyBnb.toFixed(4)) : 0;
+        }
+        if (need('top2BlockBuyBnb')) {
+            factors.top2BlockBuyBnb = state._maxBlockBuyBnb > 0
+                ? parseFloat((state._maxBlockBuyBnb + (state._secondBlockBuyBnb || 0)).toFixed(4)) : 0;
+        }
+        if (need('maxBlockDropPct')) factors.maxBlockDropPct = state._maxBlockDropPct;
+        if (need('max5sRisePct')) factors.max5sRisePct = state._max5sRisePct ? parseFloat((state._max5sRisePct * 100).toFixed(2)) : 0;
+        if (need('max10sDropPct')) factors.max10sDropPct = state._max10sDropPct ? parseFloat(state._max10sDropPct.toFixed(2)) : 0;
+        if (need('maxTickGapSec')) factors.maxTickGapSec = state._maxTickGapSec != null ? parseFloat(state._maxTickGapSec.toFixed(2)) : null;
+        if (need('entryBundleBuyClusters')) factors.entryBundleBuyClusters = state._entryBundleBuyClusters || 0;
+        if (need('entryBundlePairGapSec')) {
+            factors.entryBundlePairGapSec = state._entryBundlePairMinGapSec == null
+                ? null : parseFloat(state._entryBundlePairMinGapSec.toFixed(2));
+        }
+        if (need('sinceLaunchTrades')) factors.sinceLaunchTrades = state._totalTrades;
+        if (need('tradesPerSecSinceLaunch')) {
+            factors.tradesPerSecSinceLaunch = tokenAgeSec > 0
+                ? parseFloat((state._totalTrades / tokenAgeSec).toFixed(4)) : null;
+        }
+        if (need('firstBlockBuyShare')) {
+            factors.firstBlockBuyShare = (state._firstBuyAt !== null
+                && (now - state._firstBuyAt) >= this._fp.firstBlockWindowMs
+                && state.totalBuyBnb > 0)
+                ? state._firstBlockBuyBnb / state.totalBuyBnb
+                : null;
+        }
+        if (need('firstBlockBuySupplyPct')) {
+            factors.firstBlockBuySupplyPct = (state.totalSupply > 0 && state.firstBlockNumber !== null)
+                ? parseFloat((state._firstBlockBuyTokens / state.totalSupply * 100).toFixed(4))
+                : null;
+        }
+        if (need('firstBlockBuyAmountSharePct')) {
+            factors.firstBlockBuyAmountSharePct = (state.firstBlockNumber !== null && state.totalBuyBnb > 0)
+                ? parseFloat((100 * state._firstBlockBuyBnbAmount / state.totalBuyBnb).toFixed(2)) : null;
+        }
+
+        // ── 窗口地板（180s/300s）与首块急拉涨幅（共用 _wfLaunch）──
+        const _needWf = needAny(_WINDOW_FLOOR_FACTOR_KEYS);
+        const _needWfLaunch = _needWf || need('firstBlockRiseFromLaunchPct');
+        let _wfLaunch = null;
+        if (_needWfLaunch) {
+            _wfLaunch = _floorLaunchPriceBnb(
+                this._perTokenLaunch(state),
+                state._minRelPriceBnb || state._firstBuyPriceBnb,
+            ) ?? state._relFirstPriceBnb;
+        }
+        if (need('firstBlockRiseFromLaunchPct')) {
+            factors.firstBlockRiseFromLaunchPct = (state._firstBlockLastRelPriceBnb > 0 && _wfLaunch > 0)
+                ? parseFloat((100 * (state._firstBlockLastRelPriceBnb / _wfLaunch - 1)).toFixed(2)) : null;
+        }
+        if (_needWf) {
+            const _wf = _dualWindowFloorStats(state._relPriceTrend, state._relPriceTrendLastPruned, now);
+            if (need('minMcap180s')) {
+                factors.minMcap180s = (state.totalSupply > 0 && _wf.min180 !== null) ? _wf.min180 * state.totalSupply : null;
+            }
+            if (need('minCurVs180sPct')) {
+                factors.minCurVs180sPct = (_wfLaunch > 0 && _wf.min180 !== null)
+                    ? parseFloat((100 * (_wf.min180 / _wfLaunch - 1)).toFixed(2)) : null;
+            }
+            if (need('relTrades180s')) factors.relTrades180s = _wf.cnt180;
+            if (need('minMcap300s')) {
+                factors.minMcap300s = (state.totalSupply > 0 && _wf.min300 !== null) ? _wf.min300 * state.totalSupply : null;
+            }
+            if (need('minCurVs300sPct')) {
+                factors.minCurVs300sPct = (_wfLaunch > 0 && _wf.min300 !== null)
+                    ? parseFloat((100 * (_wf.min300 / _wfLaunch - 1)).toFixed(2)) : null;
+            }
+            if (need('relTrades60s')) factors.relTrades60s = _wf.cnt60;
+            if (need('priceVsMean180Pct')) {
+                factors.priceVsMean180Pct = (_wf.mean180 > 0 && state.currentPriceBnb > 0)
+                    ? parseFloat(((state.currentPriceBnb / _wf.mean180 - 1) * 100).toFixed(2)) : null;
+            }
+        }
+
+        // ── 动量 / 趋势认知 / 有交易块窗 ──
+        if (need('chg5Pct')) factors.chg5Pct = _chgOfWindow(state._relPriceTrend, 5);
+        if (need('chg10Pct')) factors.chg10Pct = _chgOfWindow(state._relPriceTrend, 10);
+        if (need('chg30Pct')) factors.chg30Pct = _chgOfWindow(state._relPriceTrend, 30);
+        if (need('priceMa60SlopePct')) factors.priceMa60SlopePct = _priceMaSlopeOf(state._relPriceTrend);
+        if (need('minMaxBlockSpan')) factors.minMaxBlockSpan = this._blockRiseLegFactors(state).minMaxBlockSpan;
+        if (needAny(_TREND_COG_FACTOR_KEYS)) {
+            const trendCog = this._trendCognitionFactors(state, now, neededKeys);
+            for (const k of _TREND_COG_FACTOR_KEYS) if (need(k)) factors[k] = trendCog[k];
+        }
+        if (needAny(['tradedBlkChg5Pct', 'tradedBlkChg10Pct', 'tradedBlkChg20Pct', 'tradedBlkCount'])) {
+            const blkChg = this._tradedBlockChgFactors(state);
+            if (need('tradedBlkChg5Pct')) factors.tradedBlkChg5Pct = blkChg.tradedBlkChg5Pct;
+            if (need('tradedBlkChg10Pct')) factors.tradedBlkChg10Pct = blkChg.tradedBlkChg10Pct;
+            if (need('tradedBlkChg20Pct')) factors.tradedBlkChg20Pct = blkChg.tradedBlkChg20Pct;
+            if (need('tradedBlkCount')) factors.tradedBlkCount = blkChg.tradedBlkCount;
+        }
+
+        // ── 活跃度滑窗 ──
+        if (needAny(_ACTIVITY_FACTOR_KEYS)) {
+            const activity = this._activityFactors(state, now, neededKeys);
+            for (const k of _ACTIVITY_FACTOR_KEYS) if (need(k)) factors[k] = activity[k];
+        }
+
+        // ── 出生锚定捆绑簇 ──
+        if (needAny(_LAUNCH_BUNDLE_FACTOR_KEYS)) {
+            const launch = this._launchBundleFactors(state);
+            for (const k of _LAUNCH_BUNDLE_FACTOR_KEYS) if (need(k)) factors[k] = launch[k];
+        }
+
+        // ── 集中度分母 + 钱包环扫描族（名单 / 偏置）──
+        let _posNetSum = 0;
+        if (needAny(_CIRC_DEN_FACTOR_KEYS)) {
+            for (const _v of state._walletNetTokens.values()) if (_v > 0) _posNetSum += _v;
+        }
+        const _circDen = Math.max(state._circTokens, _posNetSum);
+
+        if (need('maxBlockBuyCircPct')) {
+            let maxBlkHold = 0;
+            if (state._maxBuyBlockWallets) {
+                for (const w of state._maxBuyBlockWallets) {
+                    const v = state._walletNetTokens.get(w);
+                    if (v > 0) maxBlkHold += v;
+                }
+            }
+            const circPct = maxBlkHold > 0 && _circDen > 0 ? maxBlkHold / _circDen * 100 : 0;
+            factors.maxBlockBuyCircPct = Math.round(circPct * 10) / 10;
+        }
+        if (needAny(_SWEEP_BLOCK_FACTOR_KEYS)) {
+            const _sweep = _sweepBlockStats(state._blockBuyWalletsAll, state._blockBuyBnbAll);
+            if (need('maxBlockBuyWallets')) factors.maxBlockBuyWallets = _sweep.maxWallets;
+            if (need('postSweepMedBlockBuyBnb')) factors.postSweepMedBlockBuyBnb = _sweep.medPostBuyBnb;
+        }
+
+        let _top1Net = 0;
+        if (need('top1HolderSupplyPct')) {
+            for (const v of state._walletNetTokens.values()) if (v > _top1Net) _top1Net = v;
+        }
+        const _top20Sub = [];
+        let _posTotal = 0, _gmgnPos = 0, _devHoldNet = 0;
+        const _hasDev = state._devWallets.size > 0;
+        if (needAny(['top2HolderCircPct', 'top2HolderSupplyPct', 'top3HolderShare', 'top5HolderShare',
+            'sniperHolderShare', 'gmgnUserPct', 'devHoldSupplyPct'])) {
+            for (const [addr, v] of state._walletNetTokens) {
+                if (v <= 0) continue;
+                _posTotal += v;
+                if (_hasDev && state._devWallets.has(String(addr).toLowerCase())) _devHoldNet += v;
+                if ((state._walletRoutedBuyBnb.get(addr) || 0) > 0) _gmgnPos += v;
+                let i = _top20Sub.length;
+                while (i > 0 && _top20Sub[i - 1][1] < v) i--;
+                if (i >= 20) continue;
+                _top20Sub.splice(i, 0, [addr, v]);
+                if (_top20Sub.length > 20) _top20Sub.pop();
+            }
+        }
+        const _nASub = _top20Sub[0] ? _top20Sub[0][1] : 0;
+        const _nBSub = _top20Sub[1] ? _top20Sub[1][1] : 0;
+        if (need('top2HolderCircPct')) factors.top2HolderCircPct = _circDen > 0 ? (_nASub + _nBSub) / _circDen * 100 : 0;
+        if (need('top1HolderSupplyPct')) factors.top1HolderSupplyPct = state.totalSupply > 0 ? _top1Net / state.totalSupply * 100 : null;
+        if (need('devSelfBuySupplyPct')) factors.devSelfBuySupplyPct = state.totalSupply > 0 ? state._devSelfBuyTokens / state.totalSupply * 100 : null;
+        if (need('devHoldSupplyPct')) factors.devHoldSupplyPct = state.totalSupply > 0 ? _devHoldNet / state.totalSupply * 100 : null;
+
+        let famousCopyWalletCircPct = 0;
+        let famousBuySharePct = 0;
+        let famousHoldSharePct = 0;
+        if (needAny(['famousCopyWalletCircPct', 'famousCopyWalletSupplyPct', 'famousBuySharePct', 'famousHoldSharePct'])
+            && _famousCopyWallets && _famousCopyWallets.size > 0) {
+            if (need('famousCopyWalletCircPct') || need('famousCopyWalletSupplyPct')) {
+                let _famousNet = 0;
+                for (const [addr, v] of state._walletNetTokens) {
+                    if (v > _famousNet && v > 0 && _famousCopyWallets.has(addr.toLowerCase())) _famousNet = v;
+                }
+                famousCopyWalletCircPct = _circDen > 0 ? _famousNet / _circDen * 100 : 0;
+            }
+        }
+        if (_famousCopyWallets && _famousCopyWallets.size > 0) {
+            if (need('famousBuySharePct') && state.totalBuyBnb > 0) {
+                famousBuySharePct = parseFloat(((state._famousLifetimeBuyBnb || 0) / state.totalBuyBnb * 100).toFixed(2));
+            }
+            if (need('famousHoldSharePct') && _posNetSum > 0) {
+                let _famousHoldNet = 0;
+                for (const [addr, v] of state._walletNetTokens) {
+                    if (v > 0 && _famousCopyWallets.has(addr.toLowerCase())) _famousHoldNet += v;
+                }
+                famousHoldSharePct = parseFloat((_famousHoldNet / _posNetSum * 100).toFixed(2));
+            }
+        }
+        if (need('famousCopyWalletCircPct')) factors.famousCopyWalletCircPct = famousCopyWalletCircPct;
+        if (need('famousBuySharePct')) factors.famousBuySharePct = famousBuySharePct;
+        if (need('famousHoldSharePct')) factors.famousHoldSharePct = famousHoldSharePct;
+
+        if (need('notoriousWalletCircPct')) {
+            let notoriousWalletCircPct = 0;
+            if (_notoriousWallets && _notoriousWallets.size > 0) {
+                let _notNet = 0;
+                for (const [addr, v] of state._walletNetTokens) {
+                    if (v > 0 && _notoriousWallets.has(addr.toLowerCase())) _notNet += v;
+                }
+                notoriousWalletCircPct = _circDen > 0 ? _notNet / _circDen * 100 : 0;
+            }
+            factors.notoriousWalletCircPct = notoriousWalletCircPct;
+        }
+        if (need('cheatCrewBuyBnb')) {
+            let cheatCrewBuyBnb = 0;
+            if (_cheatCrewWallets && _cheatCrewWallets.size > 0) {
+                for (const [addr, v] of state._buyerVolume) {
+                    if (v > 0 && _cheatCrewWallets.has(addr.toLowerCase())) cheatCrewBuyBnb += v;
+                }
+                cheatCrewBuyBnb = Math.round(cheatCrewBuyBnb * 1e4) / 1e4;
+            }
+            factors.cheatCrewBuyBnb = cheatCrewBuyBnb;
+        }
+        if (need('famousFollowSlotMaxWallets')) {
+            let mx = state._famousFollowMaxWallets || 0;
+            for (const a of state._famousFollowAnchors) {
+                if (a.set.size > mx) mx = a.set.size;
+            }
+            factors.famousFollowSlotMaxWallets = mx;
+        }
+        if (need('famousLifetimeBuyBnb')) factors.famousLifetimeBuyBnb = state._famousLifetimeBuyBnb || 0;
+        if (need('famousLifetimeBuyN')) factors.famousLifetimeBuyN = state._famousLifetimeBuyWallets ? state._famousLifetimeBuyWallets.size : 0;
+        if (need('famousParticipantWallets')) factors.famousParticipantWallets = state._famousBuyWalletsExNotorious ? state._famousBuyWalletsExNotorious.size : 0;
+        if (need('smartLifetimeBuyN')) factors.smartLifetimeBuyN = state._smartLifetimeBuyWallets ? state._smartLifetimeBuyWallets.size : 0;
+        if (need('famousEarlyBuySharePct')) {
+            factors.famousEarlyBuySharePct = state._earlyBuyBnb > 0
+                ? parseFloat(((state._earlyFamousBuyBnb || 0) / state._earlyBuyBnb * 100).toFixed(2)) : 0;
+        }
+        if (need('sinceLastFamousBigBuySec')) {
+            factors.sinceLastFamousBigBuySec = state._famousBigBuyLastAt === null ? null
+                : Number(((now - state._famousBigBuyLastAt) / 1000).toFixed(1));
+        }
+        return factors;
     }
 
     /**
