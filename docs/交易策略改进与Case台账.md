@@ -10068,4 +10068,4 @@ AND tradedBlkCount >= 3 AND minMaxBlockSpan >= 3
 - `scripts/deploy-trading-strategy.cjs`：P22/P23 腿 condition 前缀同步为做市三类型条件（与注册表逐字相同）；ENTRY_DESC 同步；主包 v135 → **v136**。
 - 零 FA 新键、零引擎代码改动、FP104 / SPT6 不变。
 - 单测：`test/_test_corrective_reentry.cjs` 扩到 35 条（两类型/腿条件逐字更新；新增 E5：做市三类型 boughtByPointType 通过、6 类非做市与 null 被拒、lastExitKind=mm_exit/other/weak_zhuang/null 被拒（形态已破不回流 P22/P23））；版本锁测试 PT197 同步（27 个测试文件 + `_test_prior_buyers_gone_arm` 版本行白名单）。
-- 部署与状态：见下方部署记录；**四窗引擎 A/B 尚未跑**。
+- 部署与状态：代码已落 main（`3378147d`）；主包已在 182 `3378147d` 上 `deploy-trading-strategy.cjs --commit` 部署 **v135 → v136**（回读 `strategy_library`：version=136 / buyLegs=24 / P22/P23 条件已为做市三类型前缀）；**四窗引擎 A/B 尚未跑**；运行中实验/实盘需重启才吃到 PT197 / 主包 v136。
