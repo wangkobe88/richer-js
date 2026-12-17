@@ -53,6 +53,8 @@ const neo = by[NEW], steady = by[STEADY], weak = by[WEAK];
 // T313 续二十五（PT149）：仅持续上涨激活的臂（R.STEADY_ONLY_ARM_ACTIVATE）不进本类型——本类型 ≡ 持续上涨去掉这些臂（家族公共清单）
 const familyOfSteady = () => ({ ...steady.policy, factorCheckArmActivate: steady.policy.factorCheckArmActivate.filter((c) => !R.STEADY_ONLY_ARM_ACTIVATE.includes(c)) });
 const ids = R.POINT_TYPES.map((t) => t.id);
+// PT216：famous/smart/steady 三类型注册表缺省关；分类判据真值测试显式恢复 PT215 口径逐类型激活表（仅 solo/unfired/hhr 关）
+const REG_OLD = Object.fromEntries(ids.map((id) => [id, !['strongbacker_solo_dance', 'unfired_low_activity', 'high_hold_retail'].includes(id)]));
 /** steady 现行显式激活臂清单（全文锁——T313 续三十五起末位 mm_holder_stall；改清单须同步这里与各臂单测） */
 const STEADY_ALLOW = ['wash_wallet_cluster', 'fam_holding_thin', 'fam_holding_dumping', 'holder_trend_loss',
     'split_buy_mid', 'gap_split_shape', 'late_reheat', 'crowd_buy_in', 'rise_leg_too_short', 'rise_leg_start_high',
@@ -79,11 +81,11 @@ const KIM = { sym: '김현식', addr: '0x16d668187d7aab2219fe55ddf862622bd1c4777
 
 console.log('A. 注册表形状');
 {
-    check('A1 条目在场：active:true、label、版本 PT138', () => {
+    check('A1 条目在场：active:false（PT216 起缺省不开启）、label、版本 PT216', () => {
         assert.ok(neo, '注册表缺 smart_money_trend_climb');
-        assert.strictEqual(neo.active, true);
+        assert.strictEqual(neo.active, false);
         assert.strictEqual(neo.label, '聪明钱已买入-趋势成形-中低速持续拉盘-低位域入场-持续上涨币');
-        assert.strictEqual(R.POINT_TYPE_VERSION, 'PT215');
+        assert.strictEqual(R.POINT_TYPE_VERSION, 'PT216');
         assert.strictEqual(ids[ids.length - 1], 'normal', 'normal 仍末位');
     });
     check('A2 ★排位：疑似弱庄币之后、steady 之前（恰好夹在两者中间）', () => {
@@ -152,43 +154,44 @@ console.log('B. 分类真值表');
 {
     const SMART = (v) => ({ ...TREND, smartLifetimeBuyN: v });
     check('B1 边界：1 命中；2 / 3 / 99 命中；0 不命中（落 steady）', () => {
-        for (const v of [1, 2, 3, 99]) assert.strictEqual(R.classifyPointType(SMART(v)).type, NEW, `smart=${v}`);
-        assert.strictEqual(R.classifyPointType(SMART(0)).type, STEADY);
+        for (const v of [1, 2, 3, 99]) assert.strictEqual(R.classifyPointType(SMART(v), REG_OLD).type, NEW, `smart=${v}`);
+        assert.strictEqual(R.classifyPointType(SMART(0), REG_OLD).type, STEADY);
     });
     check('B2 ★名单未加载 / 无聪明钱：键缺席、undefined、null、NaN、负数、0.5 一律落 steady（空值比较恒 false）', () => {
-        assert.strictEqual(R.classifyPointType({ ...TREND }).type, STEADY, '键缺席');
-        assert.strictEqual(R.classifyPointType(SMART(undefined)).type, STEADY);
-        assert.strictEqual(R.classifyPointType(SMART(null)).type, STEADY);
-        assert.strictEqual(R.classifyPointType(SMART(NaN)).type, STEADY);
-        assert.strictEqual(R.classifyPointType(SMART(-1)).type, STEADY);
-        assert.strictEqual(R.classifyPointType(SMART(0.5)).type, STEADY);
+        assert.strictEqual(R.classifyPointType({ ...TREND }, REG_OLD).type, STEADY, '键缺席');
+        assert.strictEqual(R.classifyPointType(SMART(undefined), REG_OLD).type, STEADY);
+        assert.strictEqual(R.classifyPointType(SMART(null), REG_OLD).type, STEADY);
+        assert.strictEqual(R.classifyPointType(SMART(NaN), REG_OLD).type, STEADY);
+        assert.strictEqual(R.classifyPointType(SMART(-1), REG_OLD).type, STEADY);
+        assert.strictEqual(R.classifyPointType(SMART(0.5), REG_OLD).type, STEADY);
     });
     check('B3 子集性：聪明钱买过但任一 steady 子句不过线 → 不是新类型（集中度恰线 / 票龄不足 / chg30 为负 / 锚非买）', () => {
-        assert.strictEqual(R.classifyPointType(SMART(1)).type, NEW);
-        assert.notStrictEqual(R.classifyPointType({ ...SMART(2), riseConcentrationPct: 85 }).type, NEW);
-        assert.notStrictEqual(R.classifyPointType({ ...SMART(2), tokenAgeSec: 59 }).type, NEW);
-        assert.notStrictEqual(R.classifyPointType({ ...SMART(2), chg30Pct: -0.1 }).type, NEW);
-        assert.notStrictEqual(R.classifyPointType({ ...SMART(2), anchorTickIsBuy: 0 }).type, NEW);
-        assert.strictEqual(R.classifyPointType({ ...SMART(2), riseConcentrationPct: 85 }).type, 'normal');
+        assert.strictEqual(R.classifyPointType(SMART(1), REG_OLD).type, NEW);
+        assert.notStrictEqual(R.classifyPointType({ ...SMART(2), riseConcentrationPct: 85 }, REG_OLD).type, NEW);
+        assert.notStrictEqual(R.classifyPointType({ ...SMART(2), tokenAgeSec: 59 }, REG_OLD).type, NEW);
+        assert.notStrictEqual(R.classifyPointType({ ...SMART(2), chg30Pct: -0.1 }, REG_OLD).type, NEW);
+        assert.notStrictEqual(R.classifyPointType({ ...SMART(2), anchorTickIsBuy: 0 }, REG_OLD).type, NEW);
+        assert.strictEqual(R.classifyPointType({ ...SMART(2), riseConcentrationPct: 85 }, REG_OLD).type, 'normal');
     });
     check('B4 返回形状：type / label / policy=注册表条目本体 / version / snapshot 含全部判据引用键（含 smartLifetimeBuyN）', () => {
-        const r = R.classifyPointType(SMART(2));
+        const r = R.classifyPointType(SMART(2), REG_OLD);
         assert.strictEqual(r.type, NEW);
         assert.strictEqual(r.label, neo.label);
         assert.strictEqual(r.policy, neo.policy);
         assert.strictEqual(r.version, R.POINT_TYPE_VERSION);
         for (const k of ['tokenAgeSec', 'currentVsLaunchPct', 'riseConcentrationPct', 'smartLifetimeBuyN', 'sinceLastFamousBigBuySec']) assert.ok(k in r.snapshot, `snapshot 缺 ${k}`);
         assert.strictEqual(r.snapshot.smartLifetimeBuyN, 2);
-        assert.strictEqual(R.classifyPointType({ ...TREND }).snapshot.smartLifetimeBuyN, undefined, 'steady 快照不含聪明钱键');
+        assert.strictEqual(R.classifyPointType({ ...TREND }, REG_OLD).snapshot.smartLifetimeBuyN, undefined, 'steady 快照不含聪明钱键');
     });
     check('B5 ★弱庄优先认领不变：弱庄形状 + 聪明钱买过 → suspected_weak_zhuang（卖出侧按类型 id 消费，不能被新类型分走）', () => {
         const weakShape = { ...SMART(1), launchPullbackN: 0, lifetimeBuyVolumeBnb: 1.0, tradedBlkConcPct: 20 };
-        assert.strictEqual(R.classifyPointType(weakShape).type, WEAK);
+        assert.strictEqual(R.classifyPointType(weakShape, REG_OLD).type, WEAK);
         // 同一张表若弱庄停用 → 落新类型（说明弱庄确实排在前面认领，而非形状不命中）
         assert.strictEqual(R.classifyPointType(weakShape, { ...Object.fromEntries(ids.map((id) => [id, true])), [WEAK]: false }).type, NEW);
     });
     check('B6 ★子集性暴力对拍（6000 张随机因子表）：新类型命中 ⟺ 聪明钱买过 ∧ 停用新类型时落 steady；停用后结果 = steady ⟺ 开启时结果 ∈ {新类型, steady}', () => {
-        const newOff = Object.fromEntries(ids.map((id) => [id, id !== NEW]));
+        const newOff = { ...REG_OLD, [NEW]: false };
+        const newOn = { ...REG_OLD, [NEW]: true };
         // 以 steady 命中帧为基底逐键扰动（八成 ×[0.5,1.5] 抖动、一成置 null、一成越线）——保证足够多帧落在 steady 域内外两侧
         const perturb = (v) => {
             const r = Math.random();
@@ -204,7 +207,7 @@ console.log('B. 分类真值表');
             if (i % 5 === 0) { for (const k of KEYS) f[k] = perturb(BASE[k]); }            // 两成：全键扰动（域内外两侧的大片区域）
             else { const k = KEYS[Math.floor(Math.random() * KEYS.length)]; f[k] = perturb(BASE[k]); }   // 八成：单键扰动（贴着判据边界）
             f.smartLifetimeBuyN = [0, 1, 2, 5, null][Math.floor(Math.random() * 5)];
-            const on = R.classifyPointType(f), off = R.classifyPointType(f, newOff);
+            const on = R.classifyPointType(f, newOn), off = R.classifyPointType(f, newOff);
             const isSmart = typeof f.smartLifetimeBuyN === 'number' && f.smartLifetimeBuyN >= 1;
             assert.strictEqual(on.type === NEW, isSmart && off.type === STEADY, `帧 ${i}: on=${on.type} off=${off.type} smart=${f.smartLifetimeBuyN}`);
             assert.strictEqual(on.type === STEADY, !isSmart && off.type === STEADY, `帧 ${i}: on=${on.type} off=${off.type}`);
@@ -221,12 +224,12 @@ console.log('C. 案源帧回归（引擎落库真实快照转写）');
     const CASES = [LUCKY, QMINI, MAI, HOPE, KIM];
     check('C1 两张拉盘团伙票（聪明钱 0）→ steady；三张聪明钱买过的票 → 新类型', () => {
         for (const c of CASES) {
-            const got = R.classifyPointType({ ...c.snap, smartLifetimeBuyN: c.smart }).type;
+            const got = R.classifyPointType({ ...c.snap, smartLifetimeBuyN: c.smart }, REG_OLD).type;
             assert.strictEqual(got, c.smart >= 1 ? NEW : STEADY, `${c.sym} ${c.addr}`);
         }
     });
     check('C2 ★零行为变化：停用新类型时五张全部回落 steady = 各自落库类型', () => {
-        const newOff = Object.fromEntries(ids.map((id) => [id, id !== NEW]));
+        const newOff = { ...REG_OLD, [NEW]: false };
         for (const c of CASES) {
             assert.strictEqual(c.loggedType, STEADY, `${c.sym} 落库类型`);
             assert.strictEqual(R.classifyPointType({ ...c.snap, smartLifetimeBuyN: c.smart }, newOff).type, c.loggedType, `${c.sym} ${c.addr}`);
@@ -246,21 +249,22 @@ console.log('C. 案源帧回归（引擎落库真实快照转写）');
 console.log('D. 实验级激活（T242）');
 {
     const SMART = { ...TREND, smartLifetimeBuyN: 1 };
-    check('D1 ★存量实验显式激活表（v102 虚拟实验 config：11 个激活类型，未列本类型）→ 本类型按注册表缺省激活', () => {
+    check('D1 ★存量实验显式激活表（v102 虚拟实验 config：未列本类型）→ 本类型按注册表缺省（PT216 起 active:false）不激活，聪明钱帧回落显式激活的 steady', () => {
         const v102Active = ['downtrend_recovery_reentry', 'stall_recovery_reentry', 'famous_holder_cold_pit', 'strongbacker_solo_dance',
             'famous_conviction_pit', WEAK, STEADY, 'market_maker_rhythm_pit', 'high_activity_pullback_low', 'unfired_low_activity', 'normal'];
         const cfg = { active: Object.fromEntries(ids.filter((id) => id !== NEW).map((id) => [id, v102Active.includes(id)])) };
         const eff = R.effectivePointTypeActive(R.resolvePointTypeOverride(cfg));
-        assert.strictEqual(eff[NEW], true, '未列 = 注册表缺省 active:true');
-        assert.strictEqual(R.classifyPointType(SMART, eff).type, NEW);
+        assert.strictEqual(eff[NEW], false, 'PT216 起未列 = 注册表缺省 active:false');
+        assert.strictEqual(R.classifyPointType(SMART, eff).type, STEADY);
         assert.strictEqual(R.classifyPointType({ ...TREND }, eff).type, STEADY);
     });
-    check('D2 停用本类型（实验级覆盖合法）→ 聪明钱帧合并回 steady；其余类型激活态不变', () => {
-        const o = R.resolvePointTypeOverride({ active: { [NEW]: false } });
+    check('D2 停用本类型（实验级覆盖合法）→ 聪明钱帧合并回显式开启的 steady；其余类型激活态沿用注册表缺省', () => {
+        const o = R.resolvePointTypeOverride({ active: { [NEW]: false, [STEADY]: true } });
         const eff = R.effectivePointTypeActive(o);
         assert.strictEqual(eff[NEW], false);
+        assert.strictEqual(eff[STEADY], true);
         assert.strictEqual(R.classifyPointType(SMART, eff).type, STEADY);
-        for (const id of ids) if (id !== NEW) assert.strictEqual(eff[id], by[id].active !== false, `${id} 激活态被改写`);
+        for (const id of ids) if (id !== NEW && id !== STEADY) assert.strictEqual(eff[id], by[id].active !== false, `${id} 激活态被改写`);
     });
     check('D3 覆盖脏值防线照旧：未知类型 id / 非布尔 → 拒启', () => {
         assert.throws(() => R.resolvePointTypeOverride({ active: { no_such_type: false } }), /未知类型 "no_such_type"/);
@@ -278,11 +282,15 @@ console.log('D. 实验级激活（T242）');
     check('D5 ★停用 steady = P19 不组装（引擎过滤源码锁）——两类都没信号；只想留聪明钱那一半不能靠停用 steady 做', () => {
         const src = read('src/trading-engine/core/AbstractTradingEngine.js');
         assert.ok(src.includes("buyLegs.filter((leg) => !(leg.pointType && activeById[leg.pointType] === false))"), '引擎专属腿过滤表达式变了');
-        const eff = R.effectivePointTypeActive({ [STEADY]: false });
+        const eff = R.effectivePointTypeActive({ [STEADY]: false, [NEW]: true });
         const assembled = PACK_DEFINITION.buyLegs.filter((leg) => !(leg.pointType && eff[leg.pointType] === false));
         assert.ok(assembled.every((leg) => leg.priority !== 19), 'steady 停用时 P19 不应被组装');
-        // 分类层本身不受影响（聪明钱帧仍归本类型）——但 P19 不组装=没有帧可分类
+        // 分类层本身不受影响（聪明钱帧显式开启时仍归本类型）——但 P19 不组装=没有帧可分类
         assert.strictEqual(R.classifyPointType(SMART, eff).type, NEW);
+        // PT216：两类缺省都关 → 都无信号
+        const effDefault = R.effectivePointTypeActive(null);
+        assert.strictEqual(effDefault[STEADY], false);
+        assert.strictEqual(effDefault[NEW], false);
     });
 }
 

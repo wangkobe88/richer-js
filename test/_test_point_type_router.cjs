@@ -56,7 +56,7 @@ const GOLDEN = {
 };
 const PARTIAL = { ...GOLDEN, athVsLaunchPct: 120 }; // ATH 出带（>100）
 
-const DEFAULT_PLUS_UNFIRED = { unfired_low_activity: true };
+const DEFAULT_PLUS_UNFIRED = { unfired_low_activity: true, famous_holder_cold_pit: true, smart_money_trend_climb: true, steady_trend_climb: true }; // PT216 起这三类注册表缺省关：分类真值测试显式开启
 const classifyWithUnfired = (fx) => classifyPointType(fx, DEFAULT_PLUS_UNFIRED);
 const ALL_ON_H = Object.fromEntries(['famous_holder_cold_pit','strongbacker_solo_dance','suspected_weak_zhuang','steady_trend_climb','market_maker_rhythm_pit','unfired_low_activity','normal'].map(id => [id, true]));
 console.log('A. classifyPointType 分类');
@@ -246,9 +246,11 @@ console.log('C. 引擎未启用路径（_classifyPointType null 语义）');
     fake._strategyResolved = null;
     assert.strictEqual(fake._classifyPointType(GOLDEN), null);
   });
-  check('C3 pointType 启用 → 分类生效', () => {
+  check('C3 pointType 启用 → 分类生效（PT216 起 famous 缺省关：无激活表落 normal，显式激活表命中 famous）', () => {
     const fake = Object.create(AbstractTradingEngine.prototype);
     fake._strategyResolved = { modules: { pointType: POINT_TYPE_VERSION } };
+    assert.strictEqual(fake._classifyPointType(GOLDEN).type, 'normal');
+    fake._pointTypeActiveById = { famous_holder_cold_pit: true };
     const r = fake._classifyPointType(GOLDEN);
     assert.strictEqual(r.type, 'famous_holder_cold_pit');
   });
@@ -290,6 +292,8 @@ console.log('D. T225 strongbacker_solo_dance（一个钱包的独舞，2026-11-2
 }
 console.log('F. T239 steady_trend_climb（趋势成形-中低速持续拉盘，2026-11-25；PT73 起判据=p19 腿条件逐字）');
 {
+  // PT216 起 steady_trend_climb 注册表缺省关：本段分类判据真值测试一律显式开启该类型（缺省关见 G12/G14）
+  const classifySteady = (fx) => classifyPointType(fx, { ...DEFAULT_PLUS_UNFIRED, steady_trend_climb: true });
   // PT73 对齐腿条件后判据=20 键（六键 + act/chg/锚/贴峰/龄/famous/冷寂/单块/router/新钱包/T247 门）
   const TREND = {
     tokenAgeSec: 120, currentVsLaunchPct: 55, priceMa60SlopePct: 20, actTotalBnb30s: 1.2, athVsFloorPct: 100,
@@ -301,7 +305,7 @@ console.log('F. T239 steady_trend_climb（趋势成形-中低速持续拉盘，2
     tradeCount: 20, // T281 unfired 第一刀线（≤35 足值过）
 };
   check('F1 形状命中 → steady_trend_climb + 全豁+对倒臂激活 policy（T253b）', () => {
-    const r = classifyPointType(TREND);
+    const r = classifySteady(TREND);
     assert.strictEqual(r.type, 'steady_trend_climb');
     assert.strictEqual(r.label, '趋势成形-中低速持续拉盘-低位域入场-持续上涨币');
     assert.deepStrictEqual(r.policy, { factorCheckArms: 'skip', factorCheckArmActivate: ['wash_wallet_cluster', 'fam_holding_thin', 'fam_holding_dumping', 'holder_trend_loss', 'split_buy_mid', 'gap_split_shape', 'late_reheat', 'crowd_buy_in', 'rise_leg_too_short', 'rise_leg_start_high', 'tiny_buy_crowd', 'dust_padded_crowd', 'launch_bundle_dom', 'dev_unwound', 'mm_holder_stall', 'market_newborn_hot'], actFront: 'pass', cheatCheck: 'skip', buyPoint: 'stuffingOnly' });
@@ -314,103 +318,103 @@ console.log('F. T239 steady_trend_climb（趋势成形-中低速持续拉盘，2
     ]);
   });
   check('F2 域上界恰 60 过线 / 60.1 → normal（PT154 用户裁定「把头部/尾部都砍掉一部分」：60 是甜点 55~60 与坑 60~65 的清晰分界）', () => {
-    assert.strictEqual(classifyPointType({ ...TREND, currentVsLaunchPct: 60 }).type, 'steady_trend_climb');
-    assert.strictEqual(classifyPointType({ ...TREND, currentVsLaunchPct: 60.1 }).type, 'normal');
+    assert.strictEqual(classifySteady({ ...TREND, currentVsLaunchPct: 60 }).type, 'steady_trend_climb');
+    assert.strictEqual(classifySteady({ ...TREND, currentVsLaunchPct: 60.1 }).type, 'normal');
   });
   check('F3 域下界恰 40 过线 / 39.9 → normal（PT154 用户裁定：30~40 段白干 ROI 1.7% 砍掉）', () => {
-    assert.strictEqual(classifyPointType({ ...TREND, currentVsLaunchPct: 40 }).type, 'steady_trend_climb');
-    assert.strictEqual(classifyPointType({ ...TREND, currentVsLaunchPct: 39.9 }).type, 'normal');
+    assert.strictEqual(classifySteady({ ...TREND, currentVsLaunchPct: 40 }).type, 'steady_trend_climb');
+    assert.strictEqual(classifySteady({ ...TREND, currentVsLaunchPct: 39.9 }).type, 'normal');
   });
   check('F4 斜率带 5/60 恰过线；4.9 太平 / 60.1 太陡 → normal（用户方法「拒绝太平也拒绝太陡」）', () => {
-    assert.strictEqual(classifyPointType({ ...TREND, priceMa60SlopePct: 5 }).type, 'steady_trend_climb');
-    assert.strictEqual(classifyPointType({ ...TREND, priceMa60SlopePct: 60 }).type, 'steady_trend_climb');
-    assert.strictEqual(classifyPointType({ ...TREND, priceMa60SlopePct: 4.9 }).type, 'normal');
-    assert.strictEqual(classifyPointType({ ...TREND, priceMa60SlopePct: 60.1 }).type, 'normal');
+    assert.strictEqual(classifySteady({ ...TREND, priceMa60SlopePct: 5 }).type, 'steady_trend_climb');
+    assert.strictEqual(classifySteady({ ...TREND, priceMa60SlopePct: 60 }).type, 'steady_trend_climb');
+    assert.strictEqual(classifySteady({ ...TREND, priceMa60SlopePct: 4.9 }).type, 'normal');
+    assert.strictEqual(classifySteady({ ...TREND, priceMa60SlopePct: 60.1 }).type, 'normal');
   });
   check('F5 act30s 恰 1.9 过线（PT47 用户裁定「砍吧」3.9→1.9，类整数线纪律 2→1.9）；1.91 → normal（高流量=出货段 24h 档层实证 −0.721）', () => {
-    assert.strictEqual(classifyPointType({ ...TREND, actTotalBnb30s: 1.9 }).type, 'steady_trend_climb');
-    assert.strictEqual(classifyPointType({ ...TREND, actTotalBnb30s: 1.91 }).type, 'normal');
+    assert.strictEqual(classifySteady({ ...TREND, actTotalBnb30s: 1.9 }).type, 'steady_trend_climb');
+    assert.strictEqual(classifySteady({ ...TREND, actTotalBnb30s: 1.91 }).type, 'normal');
   });
   check('F6 龄恰 60 过线 / 59 → normal（120s 与 curVs≤80 自相矛盾，182 校准实证零候选窗）', () => {
-    assert.strictEqual(classifyPointType({ ...TREND, tokenAgeSec: 60 }).type, 'steady_trend_climb');
-    assert.strictEqual(classifyPointType({ ...TREND, tokenAgeSec: 59.9 }).type, 'normal');
+    assert.strictEqual(classifySteady({ ...TREND, tokenAgeSec: 60 }).type, 'steady_trend_climb');
+    assert.strictEqual(classifySteady({ ...TREND, tokenAgeSec: 59.9 }).type, 'normal');
   });
   check('F7 priceMa60SlopePct null → normal（前窗空 fail-closed：裸比较恒 false）', () => {
-    assert.strictEqual(classifyPointType({ ...TREND, priceMa60SlopePct: null }).type, 'normal');
+    assert.strictEqual(classifySteady({ ...TREND, priceMa60SlopePct: null }).type, 'normal');
   });
   check('F8b PT48 ath 门：恰 149.9 过线 / 150 → normal（用户裁定「先卡 athVsFloor 小于 150」严格小于）', () => {
-    assert.strictEqual(classifyPointType({ ...TREND, athVsFloorPct: 149.9 }).type, 'steady_trend_climb');
-    assert.strictEqual(classifyPointType({ ...TREND, athVsFloorPct: 150 }).type, 'normal');
+    assert.strictEqual(classifySteady({ ...TREND, athVsFloorPct: 149.9 }).type, 'steady_trend_climb');
+    assert.strictEqual(classifySteady({ ...TREND, athVsFloorPct: 150 }).type, 'normal');
   });
   check('F8c PT48 ath null → normal（无可靠价 fail-closed——콕 案多轮涨跌后回落点拒绝语义）', () => {
-    assert.strictEqual(classifyPointType({ ...TREND, athVsFloorPct: null }).type, 'normal');
+    assert.strictEqual(classifySteady({ ...TREND, athVsFloorPct: null }).type, 'normal');
   });
   check('F8d T247 趋势确认门（PT73 判据对齐）：riseLegSec≥15 主门恰过线；14.9 靠 chg 全正豁免；chg5≤0 不豁免 → normal（范德彪/蝴蝶案源）', () => {
-    assert.strictEqual(classifyPointType({ ...TREND, riseLegSec: 15 }).type, 'steady_trend_climb');
-    assert.strictEqual(classifyPointType({ ...TREND, riseLegSec: 14.9 }).type, 'steady_trend_climb', 'chg 全正豁免通过');
-    assert.strictEqual(classifyPointType({ ...TREND, riseLegSec: 14.9, chg5Pct: 0 }).type, 'normal', 'chg5=0 不豁免');
-    assert.strictEqual(classifyPointType({ ...TREND, riseLegSec: 14.9, chg5Pct: -1 }).type, 'normal', 'chg5 负不豁免');
-    assert.strictEqual(classifyPointType({ ...TREND, riseLegSec: 0, chg10Pct: -1 }).type, 'normal', 'chg10 负豁免臂失效且主门 0');
-    assert.strictEqual(classifyPointType({ ...TREND, riseLegSec: 0 }).type, 'steady_trend_climb', 'riseLegSec=0 但 chg 全正=打断后承接豁免（范德彪/蝴蝶形状）');
-    assert.strictEqual(classifyPointType({ ...TREND, riseLegSec: null }).type, 'steady_trend_climb', 'riseLegSec null 主门假、chg 全正豁免仍过');
-    assert.strictEqual(classifyPointType({ ...TREND, riseLegSec: null, chg5Pct: null }).type, 'normal', '两臂全 null fail-closed');
+    assert.strictEqual(classifySteady({ ...TREND, riseLegSec: 15 }).type, 'steady_trend_climb');
+    assert.strictEqual(classifySteady({ ...TREND, riseLegSec: 14.9 }).type, 'steady_trend_climb', 'chg 全正豁免通过');
+    assert.strictEqual(classifySteady({ ...TREND, riseLegSec: 14.9, chg5Pct: 0 }).type, 'normal', 'chg5=0 不豁免');
+    assert.strictEqual(classifySteady({ ...TREND, riseLegSec: 14.9, chg5Pct: -1 }).type, 'normal', 'chg5 负不豁免');
+    assert.strictEqual(classifySteady({ ...TREND, riseLegSec: 0, chg10Pct: -1 }).type, 'normal', 'chg10 负豁免臂失效且主门 0');
+    assert.strictEqual(classifySteady({ ...TREND, riseLegSec: 0 }).type, 'steady_trend_climb', 'riseLegSec=0 但 chg 全正=打断后承接豁免（范德彪/蝴蝶形状）');
+    assert.strictEqual(classifySteady({ ...TREND, riseLegSec: null }).type, 'steady_trend_climb', 'riseLegSec null 主门假、chg 全正豁免仍过');
+    assert.strictEqual(classifySteady({ ...TREND, riseLegSec: null, chg5Pct: null }).type, 'normal', '两臂全 null fail-closed');
   });
   check('F8e T248 豁免臂 surge 门槛（PT74）：chg 全正豁免再 AND surgeStartSec>=15——短脉冲起点不豁免（恶心票 0x9f196c surge=4.2 案）', () => {
-    assert.strictEqual(classifyPointType({ ...TREND, riseLegSec: 14.9, surgeStartSec: 15 }).type, 'steady_trend_climb', 'surge 恰 15 豁免过');
-    assert.strictEqual(classifyPointType({ ...TREND, riseLegSec: 14.9, surgeStartSec: 14.9 }).type, 'normal', 'surge 14.9 短脉冲起点不豁免');
-    assert.strictEqual(classifyPointType({ ...TREND, riseLegSec: 0, surgeStartSec: 4.2 }).type, 'normal', '恶心票形状（rl=0+surge=4.2）拦');
-    assert.strictEqual(classifyPointType({ ...TREND, riseLegSec: 0, surgeStartSec: 35.2 }).type, 'steady_trend_climb', '范德彪形状（rl=0+surge=35.2）豁免过');
-    assert.strictEqual(classifyPointType({ ...TREND, riseLegSec: 0, surgeStartSec: 132.2 }).type, 'steady_trend_climb', '蝴蝶形状（rl=0+surge=132.2）豁免过');
-    assert.strictEqual(classifyPointType({ ...TREND, riseLegSec: 14.9, surgeStartSec: null }).type, 'normal', 'surge null fail-closed 豁免臂失效');
-    assert.strictEqual(classifyPointType({ ...TREND, riseLegSec: 15, surgeStartSec: null }).type, 'steady_trend_climb', '主门不依赖 surge');
+    assert.strictEqual(classifySteady({ ...TREND, riseLegSec: 14.9, surgeStartSec: 15 }).type, 'steady_trend_climb', 'surge 恰 15 豁免过');
+    assert.strictEqual(classifySteady({ ...TREND, riseLegSec: 14.9, surgeStartSec: 14.9 }).type, 'normal', 'surge 14.9 短脉冲起点不豁免');
+    assert.strictEqual(classifySteady({ ...TREND, riseLegSec: 0, surgeStartSec: 4.2 }).type, 'normal', '恶心票形状（rl=0+surge=4.2）拦');
+    assert.strictEqual(classifySteady({ ...TREND, riseLegSec: 0, surgeStartSec: 35.2 }).type, 'steady_trend_climb', '范德彪形状（rl=0+surge=35.2）豁免过');
+    assert.strictEqual(classifySteady({ ...TREND, riseLegSec: 0, surgeStartSec: 132.2 }).type, 'steady_trend_climb', '蝴蝶形状（rl=0+surge=132.2）豁免过');
+    assert.strictEqual(classifySteady({ ...TREND, riseLegSec: 14.9, surgeStartSec: null }).type, 'normal', 'surge null fail-closed 豁免臂失效');
+    assert.strictEqual(classifySteady({ ...TREND, riseLegSec: 15, surgeStartSec: null }).type, 'steady_trend_climb', '主门不依赖 surge');
   });
   check('F8f T249 块版集中度门（PT75）：bc≥60 拦；IS NULL 放行（无当前上涨腿=范德彪/蝴蝶回调形状）', () => {
-    assert.strictEqual(classifyPointType({ ...TREND, tradedBlkConcPct: 59.9 }).type, 'steady_trend_climb', 'bc 59.9 过');
-    assert.strictEqual(classifyPointType({ ...TREND, tradedBlkConcPct: 60 }).type, 'normal', 'bc 恰 60 拦');
-    assert.strictEqual(classifyPointType({ ...TREND, tradedBlkConcPct: 100 }).type, 'normal', '单块拉盘（0x71fe 形状）拦');
-    assert.strictEqual(classifyPointType({ ...TREND, tradedBlkConcPct: null }).type, 'steady_trend_climb', 'IS NULL 放行（rl=0 回调中形状由 T247/T248 门管）');
-    assert.strictEqual(classifyPointType({ ...TREND, tradedBlkConcPct: null, riseLegSec: 0, chg5Pct: -1 }).type, 'normal', 'null 放行臂与 T247 门联立：chg 全正失效仍拦');
+    assert.strictEqual(classifySteady({ ...TREND, tradedBlkConcPct: 59.9 }).type, 'steady_trend_climb', 'bc 59.9 过');
+    assert.strictEqual(classifySteady({ ...TREND, tradedBlkConcPct: 60 }).type, 'normal', 'bc 恰 60 拦');
+    assert.strictEqual(classifySteady({ ...TREND, tradedBlkConcPct: 100 }).type, 'normal', '单块拉盘（0x71fe 形状）拦');
+    assert.strictEqual(classifySteady({ ...TREND, tradedBlkConcPct: null }).type, 'steady_trend_climb', 'IS NULL 放行（rl=0 回调中形状由 T247/T248 门管）');
+    assert.strictEqual(classifySteady({ ...TREND, tradedBlkConcPct: null, riseLegSec: 0, chg5Pct: -1 }).type, 'normal', 'null 放行臂与 T247 门联立：chg 全正失效仍拦');
   });
   check('F8g T250 块窗涨幅 c5 带门（PT76）：只放行 [0,40)；两端砍；IS NULL 放行', () => {
-    assert.strictEqual(classifyPointType({ ...TREND, tradedBlkChg5Pct: 0 }).type, 'steady_trend_climb', 'c5=0 恰过（含 0）');
-    assert.strictEqual(classifyPointType({ ...TREND, tradedBlkChg5Pct: 39.9 }).type, 'steady_trend_climb', 'c5=39.9 过');
-    assert.strictEqual(classifyPointType({ ...TREND, tradedBlkChg5Pct: -0.1 }).type, 'normal', 'c5<0 最近 5 块在跌砍（0x5287 案）');
-    assert.strictEqual(classifyPointType({ ...TREND, tradedBlkChg5Pct: 40 }).type, 'steady_trend_climb', 'c5=40 但 bc=20<60 放行（T250 二修：0x209e 长腿均匀票形状）');
-    assert.strictEqual(classifyPointType({ ...TREND, tradedBlkChg5Pct: 40, tradedBlkConcPct: 60 }).type, 'normal', 'c5≥40 且 bc≥60 才砍（块集中且暴拉真尾端）');
-    assert.strictEqual(classifyPointType({ ...TREND, tradedBlkChg5Pct: 100, tradedBlkConcPct: 100 }).type, 'normal', '0x71fe 型 bc=100 拦');
-    assert.strictEqual(classifyPointType({ ...TREND, tradedBlkChg5Pct: 50, tradedBlkConcPct: null }).type, 'normal', 'bc null 时 c5≥40 拦（fail-closed）');
-    assert.strictEqual(classifyPointType({ ...TREND, tradedBlkChg5Pct: null }).type, 'steady_trend_climb', 'IS NULL（块数<6）放行——cnt<6 群体 +0.382');
+    assert.strictEqual(classifySteady({ ...TREND, tradedBlkChg5Pct: 0 }).type, 'steady_trend_climb', 'c5=0 恰过（含 0）');
+    assert.strictEqual(classifySteady({ ...TREND, tradedBlkChg5Pct: 39.9 }).type, 'steady_trend_climb', 'c5=39.9 过');
+    assert.strictEqual(classifySteady({ ...TREND, tradedBlkChg5Pct: -0.1 }).type, 'normal', 'c5<0 最近 5 块在跌砍（0x5287 案）');
+    assert.strictEqual(classifySteady({ ...TREND, tradedBlkChg5Pct: 40 }).type, 'steady_trend_climb', 'c5=40 但 bc=20<60 放行（T250 二修：0x209e 长腿均匀票形状）');
+    assert.strictEqual(classifySteady({ ...TREND, tradedBlkChg5Pct: 40, tradedBlkConcPct: 60 }).type, 'normal', 'c5≥40 且 bc≥60 才砍（块集中且暴拉真尾端）');
+    assert.strictEqual(classifySteady({ ...TREND, tradedBlkChg5Pct: 100, tradedBlkConcPct: 100 }).type, 'normal', '0x71fe 型 bc=100 拦');
+    assert.strictEqual(classifySteady({ ...TREND, tradedBlkChg5Pct: 50, tradedBlkConcPct: null }).type, 'normal', 'bc null 时 c5≥40 拦（fail-closed）');
+    assert.strictEqual(classifySteady({ ...TREND, tradedBlkChg5Pct: null }).type, 'steady_trend_climb', 'IS NULL（块数<6）放行——cnt<6 群体 +0.382');
   });
   check('F8h T251 famous 跟单簇门（PT78）：slot≤8 过；9 拦（0xbee13de0 跟单太狠案）', () => {
-    assert.strictEqual(classifyPointType({ ...TREND, famousFollowSlotMaxWallets: 8 }).type, 'steady_trend_climb', 'slot 恰 8 过');
-    assert.strictEqual(classifyPointType({ ...TREND, famousFollowSlotMaxWallets: 9 }).type, 'normal', 'slot 9 跟单挤爆拦');
-    assert.strictEqual(classifyPointType({ ...TREND, famousFollowSlotMaxWallets: 0 }).type, 'steady_trend_climb', 'slot 0=无 famous 买（FA 恒 0 语义非 null）放行');
+    assert.strictEqual(classifySteady({ ...TREND, famousFollowSlotMaxWallets: 8 }).type, 'steady_trend_climb', 'slot 恰 8 过');
+    assert.strictEqual(classifySteady({ ...TREND, famousFollowSlotMaxWallets: 9 }).type, 'normal', 'slot 9 跟单挤爆拦');
+    assert.strictEqual(classifySteady({ ...TREND, famousFollowSlotMaxWallets: 0 }).type, 'steady_trend_climb', 'slot 0=无 famous 买（FA 恒 0 语义非 null）放行');
   });
   check('F8j T251b 纯 GMGN 门（PT80）：=100 砍；99.9 过；IS NULL 放行', () => {
-    assert.strictEqual(classifyPointType({ ...TREND, gmgnRouterBuySharePct: 99.9 }).type, 'steady_trend_climb', '99.9 过');
-    assert.strictEqual(classifyPointType({ ...TREND, gmgnRouterBuySharePct: 100 }).type, 'normal', '纯 GMGN 包场砍');
-    assert.strictEqual(classifyPointType({ ...TREND, gmgnRouterBuySharePct: 0 }).type, 'steady_trend_climb', '0=有 router 买零 GMGN 放行');
-    assert.strictEqual(classifyPointType({ ...TREND, gmgnRouterBuySharePct: null }).type, 'steady_trend_climb', 'null=无 router 买入放行');
+    assert.strictEqual(classifySteady({ ...TREND, gmgnRouterBuySharePct: 99.9 }).type, 'steady_trend_climb', '99.9 过');
+    assert.strictEqual(classifySteady({ ...TREND, gmgnRouterBuySharePct: 100 }).type, 'normal', '纯 GMGN 包场砍');
+    assert.strictEqual(classifySteady({ ...TREND, gmgnRouterBuySharePct: 0 }).type, 'steady_trend_climb', '0=有 router 买零 GMGN 放行');
+    assert.strictEqual(classifySteady({ ...TREND, gmgnRouterBuySharePct: null }).type, 'steady_trend_climb', 'null=无 router 买入放行');
   });
   check('F8k T252 时间版集中度门（PT81）：tc≥85 砍；84.9 过；IS NULL 放行（范德彪/蝴蝶回调形状）', () => {
-    assert.strictEqual(classifyPointType({ ...TREND, riseConcentrationPct: 84.9 }).type, 'steady_trend_climb', 'tc 84.9 过');
-    assert.strictEqual(classifyPointType({ ...TREND, riseConcentrationPct: 85 }).type, 'normal', 'tc 恰 85 单桶集中砍');
-    assert.strictEqual(classifyPointType({ ...TREND, riseConcentrationPct: 100 }).type, 'normal', 'tc=100 极端单桶拉盘砍');
-    assert.strictEqual(classifyPointType({ ...TREND, riseConcentrationPct: null }).type, 'steady_trend_climb', 'tc null=无当前上涨腿放行（范德彪/蝴蝶 rl=0 形状）');
-    assert.strictEqual(classifyPointType({ ...TREND, riseConcentrationPct: null, riseLegSec: 0, chg5Pct: -1 }).type, 'normal', 'tc null 放行臂与 T247 门联立：chg 全正失效仍拦');
+    assert.strictEqual(classifySteady({ ...TREND, riseConcentrationPct: 84.9 }).type, 'steady_trend_climb', 'tc 84.9 过');
+    assert.strictEqual(classifySteady({ ...TREND, riseConcentrationPct: 85 }).type, 'normal', 'tc 恰 85 单桶集中砍');
+    assert.strictEqual(classifySteady({ ...TREND, riseConcentrationPct: 100 }).type, 'normal', 'tc=100 极端单桶拉盘砍');
+    assert.strictEqual(classifySteady({ ...TREND, riseConcentrationPct: null }).type, 'steady_trend_climb', 'tc null=无当前上涨腿放行（范德彪/蝴蝶 rl=0 形状）');
+    assert.strictEqual(classifySteady({ ...TREND, riseConcentrationPct: null, riseLegSec: 0, chg5Pct: -1 }).type, 'normal', 'tc null 放行臂与 T247 门联立：chg 全正失效仍拦');
   });
   check('F8i T251 深破发豁免臂（PT79）：slot≥9 但 launchMinVsFloorPct < -10 豁免', () => {
-    assert.strictEqual(classifyPointType({ ...TREND, famousFollowSlotMaxWallets: 9, launchMinVsFloorPct: -10.1 }).type, 'steady_trend_climb', '深破发豁免');
-    assert.strictEqual(classifyPointType({ ...TREND, famousFollowSlotMaxWallets: 9, launchMinVsFloorPct: -10 }).type, 'normal', '恰 −10 不豁免（严格小于）');
-    assert.strictEqual(classifyPointType({ ...TREND, famousFollowSlotMaxWallets: 9, launchMinVsFloorPct: -5 }).type, 'normal', '浅破发 −10~0 不豁免');
+    assert.strictEqual(classifySteady({ ...TREND, famousFollowSlotMaxWallets: 9, launchMinVsFloorPct: -10.1 }).type, 'steady_trend_climb', '深破发豁免');
+    assert.strictEqual(classifySteady({ ...TREND, famousFollowSlotMaxWallets: 9, launchMinVsFloorPct: -10 }).type, 'normal', '恰 −10 不豁免（严格小于）');
+    assert.strictEqual(classifySteady({ ...TREND, famousFollowSlotMaxWallets: 9, launchMinVsFloorPct: -5 }).type, 'normal', '浅破发 −10~0 不豁免');
   });
-  check('F9 类型注册形状：active:true 且位于独舞之后/market_maker_rhythm_pit 之前', () => {
+  check('F9 类型注册形状：active:false（PT216 起缺省关）且位于独舞之后/market_maker_rhythm_pit 之前', () => {
     const { POINT_TYPES } = require(path.join(ROOT, 'src/market-analysis/point-type-router.js'));
     const ids = POINT_TYPES.map((t) => t.id);
     const i = ids.indexOf('steady_trend_climb');
     assert.ok(i > ids.indexOf('strongbacker_solo_dance'), '排位须在 strongbacker_solo_dance 之后');
     assert.ok(i < ids.indexOf('market_maker_rhythm_pit'), '排位须在 market_maker_rhythm_pit 之前');
-    assert.strictEqual(POINT_TYPES[i].active, true);
+    assert.strictEqual(POINT_TYPES[i].active, false); // PT216：2026-12-17 用户裁定缺省不开启
   });
 }
 console.log('G. T242 实验级点位类型激活（2026-11-26 用户指令「将 pointType 的开关激活改为实验层面可配置项」）');
@@ -481,9 +485,11 @@ console.log('G. T242 实验级点位类型激活（2026-11-26 用户指令「将
       assert.deepStrictEqual(r.snapshot, {});
       assert.strictEqual(r.version, POINT_TYPE_VERSION);
     }
-    // 同一因子表在注册表缺省下确实命中类型（反证：G6 的 normal 是覆盖所致，不是夹具本来不命中）
-    assert.strictEqual(classifyPointType(GOLDEN).type, 'famous_holder_cold_pit');
-    assert.strictEqual(classifyPointType(TREND).type, 'steady_trend_climb');
+    // 同一因子表在显式开启对应类型时确实命中（反证：G6 的 normal 是覆盖所致，不是夹具本来不命中；PT216 起三类缺省关）
+    assert.strictEqual(classifyPointType(GOLDEN, { ...registryDefault, famous_holder_cold_pit: true }).type, 'famous_holder_cold_pit');
+    assert.strictEqual(classifyPointType(TREND, { ...registryDefault, steady_trend_climb: true }).type, 'steady_trend_climb');
+    assert.strictEqual(classifyPointType(GOLDEN).type, 'normal', 'PT216 缺省 famous 关 → 落 normal');
+    assert.strictEqual(classifyPointType(TREND).type, 'normal', 'PT216 缺省 steady 关 → 落 normal');
   });
   check('G7 实验级可启用注册表未激活类型（high_hold_retail：注册表 false → 覆盖 true）', () => {
     const SUB = { tokenAgeSec: 180, minMcap180s: 10, relTrades180s: 6, marketCap: 25, holdersExDust: 15,
@@ -493,10 +499,12 @@ console.log('G. T242 实验级点位类型激活（2026-11-26 用户指令「将
     assert.strictEqual(classifyPointType(SUB).type, 'normal', '注册表缺省未激活');
     assert.strictEqual(classifyPointType(SUB, effectivePointTypeActive({ high_hold_retail: true })).type, 'high_hold_retail');
   });
-  check('G9 表里缺某类型键 → 该类型沿用注册表缺省（不静默当未激活）', () => {
-    assert.strictEqual(classifyPointType(GOLDEN, {}).type, 'famous_holder_cold_pit');
-    assert.strictEqual(classifyPointType(TREND, {}).type, 'steady_trend_climb');
-    assert.strictEqual(classifyPointType(GOLDEN, { normal: true }).type, 'famous_holder_cold_pit');
+  check('G9 表里缺某类型键 → 该类型沿用注册表缺省（不静默当未激活）；PT216 起三类缺省关 → 缺键落后续/normal，显式 true 才命中', () => {
+    assert.strictEqual(classifyPointType(GOLDEN, {}).type, 'normal');
+    assert.strictEqual(classifyPointType(TREND, {}).type, 'normal');
+    assert.strictEqual(classifyPointType(GOLDEN, { normal: true }).type, 'normal');
+    assert.strictEqual(classifyPointType(GOLDEN, { famous_holder_cold_pit: true }).type, 'famous_holder_cold_pit');
+    assert.strictEqual(classifyPointType(TREND, { steady_trend_climb: true }).type, 'steady_trend_climb');
   });
   check('G10 腿↔类型绑定启动防线：无绑定 [] / 合法绑定清单（index+priority+类型）', () => {
     assert.deepStrictEqual(assertLegPointTypeBindings([{ priority: 1, condition: 'tradeCount >= 6' }], false), []);
@@ -517,8 +525,8 @@ console.log('G. T242 实验级点位类型激活（2026-11-26 用户指令「将
     throwsWith(() => assertLegPointTypeBindings([{ priority: 16, pointType: 'nope' }], true), '绑定非法 "nope"');
     throwsWith(() => assertLegPointTypeBindings([{ priority: 19, pointType: 'steady_trend_climb' }], false), '未启用 modules.pointType');
   });
-  check('G12 注册表自洽：注册表缺省下未激活=独舞 strongbacker_solo_dance（T356）/ 未火低活 unfired_low_activity（T356）/ 高点站住 high_hold_retail（T317）；旧做市 T362 与 T363 后段做市 T363续五落定 缺省激活；normal 末位', () => {
-    assert.deepStrictEqual(IDS.filter((id) => !registryDefault[id]), ['strongbacker_solo_dance', 'unfired_low_activity', 'high_hold_retail']);
+  check('G12 注册表自洽：注册表缺省下未激活=famous_holder_cold_pit / smart_money_trend_climb / steady_trend_climb（PT216 T216 用户裁定「之后默认不开启，聚焦做市币/高热币」）+ 独舞 strongbacker_solo_dance（T356）/ 未火低活 unfired_low_activity（T356）/ 高点站住 high_hold_retail（T317）；旧做市 T362 与 T363 后段做市 T363续五落定 缺省激活；normal 末位', () => {
+    assert.deepStrictEqual(IDS.filter((id) => !registryDefault[id]), ['famous_holder_cold_pit', 'strongbacker_solo_dance', 'smart_money_trend_climb', 'steady_trend_climb', 'unfired_low_activity', 'high_hold_retail']);
     assert.strictEqual(registryDefault.market_maker_late_pit, true);
     assert.strictEqual(IDS[IDS.length - 1], 'normal');
   });

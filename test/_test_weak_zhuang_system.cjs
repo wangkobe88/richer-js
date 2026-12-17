@@ -46,23 +46,26 @@ const WEAK_FRAME = {
 
 console.log('A. 买侧 pointType 判据真值表');
 {
+    // PT216：steady_trend_climb 注册表缺省关——本段真值表显式开启 steady（其余用注册表缺省：弱庄自身缺省激活）
+    const WEAK_ON = Object.fromEntries(R.POINT_TYPES.map((t) => [t.id, t.id === 'steady_trend_climb' || t.active !== false]));
+    const classifyW = (fx) => R.classifyPointType(fx, WEAK_ON);
     check('A1 弱庄形状命中：steady 全文 ∧ 三键（pullbackN=0 / lvb 1.0 / conc 20）→ suspected_weak_zhuang',
-        () => assert.strictEqual(R.classifyPointType({ ...WEAK_FRAME }).type, 'suspected_weak_zhuang'));
+        () => assert.strictEqual(classifyW({ ...WEAK_FRAME }).type, 'suspected_weak_zhuang'));
     check('A2 边界：lvb 1.489 命中 / 1.49 出（回落 steady）',
         () => {
-            assert.strictEqual(R.classifyPointType({ ...WEAK_FRAME, lifetimeBuyVolumeBnb: 1.489 }).type, 'suspected_weak_zhuang');
-            assert.strictEqual(R.classifyPointType({ ...WEAK_FRAME, lifetimeBuyVolumeBnb: 1.49 }).type, 'steady_trend_climb');
+            assert.strictEqual(classifyW({ ...WEAK_FRAME, lifetimeBuyVolumeBnb: 1.489 }).type, 'suspected_weak_zhuang');
+            assert.strictEqual(classifyW({ ...WEAK_FRAME, lifetimeBuyVolumeBnb: 1.49 }).type, 'steady_trend_climb');
         });
     check('A3 边界：conc 29.99 命中 / 30 出；conc null 命中（IS NULL 臂）',
         () => {
-            assert.strictEqual(R.classifyPointType({ ...WEAK_FRAME, tradedBlkConcPct: 29.99 }).type, 'suspected_weak_zhuang');
-            assert.strictEqual(R.classifyPointType({ ...WEAK_FRAME, tradedBlkConcPct: 30 }).type, 'steady_trend_climb');
-            assert.strictEqual(R.classifyPointType({ ...WEAK_FRAME, tradedBlkConcPct: null }).type, 'suspected_weak_zhuang');
+            assert.strictEqual(classifyW({ ...WEAK_FRAME, tradedBlkConcPct: 29.99 }).type, 'suspected_weak_zhuang');
+            assert.strictEqual(classifyW({ ...WEAK_FRAME, tradedBlkConcPct: 30 }).type, 'steady_trend_climb');
+            assert.strictEqual(classifyW({ ...WEAK_FRAME, tradedBlkConcPct: null }).type, 'suspected_weak_zhuang');
         });
     check('A4 pullbackN=1 出（有过回调的票不是弱庄无回调形状）',
-        () => assert.strictEqual(R.classifyPointType({ ...WEAK_FRAME, launchPullbackN: 1 }).type, 'steady_trend_climb'));
+        () => assert.strictEqual(classifyW({ ...WEAK_FRAME, launchPullbackN: 1 }).type, 'steady_trend_climb'));
     check('A5 弱庄三键不满足但 steady 全文满足 → 回落 steady（原类型零变化）',
-        () => assert.strictEqual(R.classifyPointType({ ...WEAK_FRAME, lifetimeBuyVolumeBnb: 3 }).type, 'steady_trend_climb'));
+        () => assert.strictEqual(classifyW({ ...WEAK_FRAME, lifetimeBuyVolumeBnb: 3 }).type, 'steady_trend_climb'));
     check('A6 注册表排位：suspected_weak_zhuang 在 steady_trend_climb 之前（形状子集优先认领）',
         () => {
             const pts = Array.isArray(R.POINT_TYPES) ? R.POINT_TYPES : Object.values(R.POINT_TYPES);
@@ -71,7 +74,7 @@ console.log('A. 买侧 pointType 判据真值表');
         });
     check('A7 版本号 ≥PT93（弱庄立版）且新类型 active:true、policy 同 steady 去掉仅持续上涨激活的臂（当前仅 market_newborn_hot 为持续上涨专属）',
         () => {
-            assert.strictEqual(R.POINT_TYPE_VERSION, 'PT215'); // PT152=回退大单/低密度两臂，三份清单恢复逐字相同 15 条；PT138=聪明钱买过的持续上涨独立类型（排弱庄之后、steady 之前——弱庄优先认领不变）
+            assert.strictEqual(R.POINT_TYPE_VERSION, 'PT216'); // PT152=回退大单/低密度两臂，三份清单恢复逐字相同 15 条；PT138=聪明钱买过的持续上涨独立类型（排弱庄之后、steady 之前——弱庄优先认领不变）
             const pts = Array.isArray(R.POINT_TYPES) ? R.POINT_TYPES : Object.values(R.POINT_TYPES);
             const wz = pts.find((p) => p.id === 'suspected_weak_zhuang');
             const st = pts.find((p) => p.id === 'steady_trend_climb');

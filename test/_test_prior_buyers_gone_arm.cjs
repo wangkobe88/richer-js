@@ -60,7 +60,7 @@ const snapOf = (c, extra) => buildBuyPointSnapshot(mkRows(c), META_OF(c), { capp
 console.log(`A. 纯函数真值表 armPriorBuyersGone / priorBuyersStats（版本 ${FP.FACTOR_PREBUY_VERSION}）`);
 check('A1 版本 FP75 + 常量（0.03 / 5 / 25 / 3 / 0.001）+ 注册三件（显式激活臂集末位、门码、类别=参与结构）', () => {
   assert.strictEqual(FP.FACTOR_PREBUY_VERSION, 'FP111');
-  assert.strictEqual(PTR.POINT_TYPE_VERSION, 'PT215');
+  assert.strictEqual(PTR.POINT_TYPE_VERSION, 'PT216');
   assert.deepStrictEqual([FP.PRIOR_BUYERS_GONE_DECENT_BNB, FP.PRIOR_BUYERS_GONE_MIN_WALLETS, FP.PRIOR_BUYERS_GONE_MAX_HOLD_PCT, FP.PRIOR_BUYERS_GONE_TRIGGER_SKIP_SEC, FP.PRIOR_BUYERS_GONE_DUST_BNB], [0.03, 5, 25, 3, 0.001]);
   assert.ok(FP.ACTIVATION_ONLY_ARM_CODES.has(ARM));
   assert.deepStrictEqual(FP.GATE_ARM_CODES[ARM], [ARM]);
@@ -261,9 +261,9 @@ check('C6 ★注册表真 policy 经决策核——Famous 冷寂坑（全门+差
 });
 check('C7 ★激活面（policy 里列了本臂的类型）恰为 famous 冷寂坑（PT143 起信念坑类型关闭后仅剩此一类型）；其余全部类型在同一命中快照上都不由本臂拒', () => {
   const activated = PTR.POINT_TYPES.filter((t) => ((t.policy && t.policy.factorCheckArmActivate) || []).includes(ARM));
-  assert.deepStrictEqual(activated.map((t) => [t.id, t.active]), [['famous_holder_cold_pit', true]]);
+  assert.deepStrictEqual(activated.map((t) => [t.id, t.active]), [['famous_holder_cold_pit', false]]);
   const effOn = PTR.POINT_TYPES.filter((t) => t.active !== false && ((t.policy && t.policy.factorCheckArmActivate) || []).includes(ARM)).map((t) => t.id);
-  assert.deepStrictEqual(effOn, ['famous_holder_cold_pit'], '现行有效激活面只剩冷寂坑');
+  assert.deepStrictEqual(effOn, [], 'PT216 起 famous_holder_cold_pit 缺省不开启 → 本臂缺省无有效激活方（实验级显式开启该类型时生效）');
   const others = PTR.POINT_TYPES.filter((t) => !activated.includes(t) && t.policy);
   assert.ok(others.length >= 10);
   for (const t of others) {
@@ -278,7 +278,7 @@ check('C8 版本注记：注册表 / 因子门源码的版本行都写明本臂�
   const rsrc = fs.readFileSync(path.join(ROOT, 'src/market-analysis/point-type-router.js'), 'utf8');
   const fsrc = fs.readFileSync(path.join(ROOT, 'src/market-analysis/factor-pre-buy-check.js'), 'utf8');
   // 版本行会随新臂 / 新类型继续前移：只要求「版本行里写明 PT145=T313 续十四（做市两版并存）、PT143=T313 续十三 续二 与 prior_buyers_gone」
-  assert.ok(/const POINT_TYPE_VERSION = 'PT(145|146|147|148|149|151|152|153|154|155|156|157|158|159|160|161|162|163|164|165|166|167|168|169|170|171|172|173|174|175|176|178|179|180|181|182|183|184|185|186|187|188|189|190|191|192|193|194|195|196|197|198|199|200|201|202|203|204|205|206|207|208|211|212|213|214|215|196)';.*T313 续十四.*T313 续十三 续二.*prior_buyers_gone/.test(rsrc), '注册表版本行');
+  assert.ok(/const POINT_TYPE_VERSION = 'PT(145|146|147|148|149|151|152|153|154|155|156|157|158|159|160|161|162|163|164|165|166|167|168|169|170|171|172|173|174|175|176|178|179|180|181|182|183|184|185|186|187|188|189|190|191|192|193|194|195|196|197|198|199|200|201|202|203|204|205|206|207|208|211|212|213|214|215|216|196)';.*T313 续十四.*T313 续十三 续二.*prior_buyers_gone/.test(rsrc), '注册表版本行');
   assert.ok(/const FACTOR_PREBUY_VERSION = 'FP(75|76|77|78|79|80|81|82|83|84|85|86|87|89|90|91|92|93|94|95|96|98|99|100|101|102|103|104|105|106|107|108|109|110|111)';.*T313 续十三.*prior_buyers_gone/.test(fsrc), '因子门版本行');
   const cold = rsrc.slice(rsrc.indexOf("id: 'famous_holder_cold_pit'"), rsrc.indexOf("id: 'strongbacker_solo_dance'"));
   assert.ok(cold.includes("factorCheckArmActivate: ['prior_buyers_gone']"), '冷寂坑');

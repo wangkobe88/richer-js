@@ -64,14 +64,14 @@ function testA() {
   check('A5 汇总：空表 / null 勾选表 = 全未勾（只有 normal）→ 写段而非回落缺省', [P.collectConfig(TYPES, {}), P.collectConfig(TYPES, null)], [{ active: onlyOn() }, { active: onlyOn() }]);
   check('A6 汇总：只激活 normal → 全注册表布尔表（仅 normal true）', P.collectConfig(TYPES, onlyOn()), { active: onlyOn() });
   check('A7 汇总：开一个注册表未激活类型 → 写段（偏离缺省）', P.collectConfig(TYPES, { ...defaults, high_hold_retail: true }), { active: { ...defaults, high_hold_retail: true } });
-  check('A7 汇总：停一个注册表激活类型 → 写段', P.collectConfig(TYPES, { ...defaults, steady_trend_climb: false }), { active: { ...defaults, steady_trend_climb: false } });
-  const rows = P.rows(TYPES, BOUND, { ...defaults, steady_trend_climb: false });
+  check('A7 汇总：停一个注册表激活类型 → 写段', P.collectConfig(TYPES, { ...defaults, market_maker_regular_pit: false }), { active: { ...defaults, market_maker_regular_pit: false } });
+  const rows = P.rows(TYPES, BOUND, { ...defaults, market_maker_regular_pit: false });
   check('A8 行模型：注册表顺序 / normal 标记 / 专属腿挂到对应类型 / 未勾如实 / 未激活缺省如实',
-    [rows.map((r) => r.id), rows.filter((r) => r.isNormal).map((r) => r.id), rows.filter((r) => r.legs.length).map((r) => [r.id, r.legs]), rows.find((r) => r.id === 'steady_trend_climb').checked, rows.filter((r) => !r.registryActive).map((r) => r.id)],
-    [IDS, ['normal'], [['downtrend_recovery_reentry', ['P22']], ['stall_recovery_reentry', ['P23']], ['mm_recovery_reentry', ['P30']], ['famous_holder_cold_pit', ['P16']], ['strongbacker_solo_dance', ['P17']], ['steady_trend_climb', ['P19']], ['market_maker_rhythm_pit', ['P20']], ['market_maker_regular_pit', ['P26']], ['mm_early_confirm', ['P29']], ['market_maker_late_pit', ['P31']], ['high_hold_retail', ['P27']]], false, ['strongbacker_solo_dance', 'unfired_low_activity', 'high_hold_retail']]);
-  check('A9 摘要：缺省态（T356 独舞/未火低活 + T317 高点站住未激活；T362 旧做市重新激活；T363 续五落定后段做市缺省激活；P17/P27 随类型停用，P20/P22/P23/P26/P29/P30/P31 组装）', P.summary(TYPES, BOUND, defaults), { activeN: 12, inactiveN: 3, disabledLegs: ['P17', 'P27'] });
+    [rows.map((r) => r.id), rows.filter((r) => r.isNormal).map((r) => r.id), rows.filter((r) => r.legs.length).map((r) => [r.id, r.legs]), rows.find((r) => r.id === 'market_maker_regular_pit').checked, rows.filter((r) => !r.registryActive).map((r) => r.id)],
+    [IDS, ['normal'], [['downtrend_recovery_reentry', ['P22']], ['stall_recovery_reentry', ['P23']], ['mm_recovery_reentry', ['P30']], ['famous_holder_cold_pit', ['P16']], ['strongbacker_solo_dance', ['P17']], ['steady_trend_climb', ['P19']], ['market_maker_rhythm_pit', ['P20']], ['market_maker_regular_pit', ['P26']], ['mm_early_confirm', ['P29']], ['market_maker_late_pit', ['P31']], ['high_hold_retail', ['P27']]], false, ['famous_holder_cold_pit', 'strongbacker_solo_dance', 'smart_money_trend_climb', 'steady_trend_climb', 'unfired_low_activity', 'high_hold_retail']]);
+  check('A9 摘要：缺省态（PT216 起 famous/smart/steady 三类缺省不开启 + T356 独舞/未火低活 + T317 高点站住未激活；T362 旧做市重新激活；T363 续五落定后段做市缺省激活；P16/P17/P19/P27 随类型停用，P20/P22/P23/P26/P29/P30/P31 组装）', P.summary(TYPES, BOUND, defaults), { activeN: 9, inactiveN: 6, disabledLegs: ['P16', 'P17', 'P19', 'P27'] });
   check('A10 摘要：只激活 normal → 专属腿 P16~P30 全停', P.summary(TYPES, BOUND, onlyOn()), { activeN: 1, inactiveN: IDS.length - 1, disabledLegs: ['P16', 'P17', 'P19', 'P20', 'P22', 'P23', 'P26', 'P27', 'P29', 'P30', 'P31'] });
-  check('A11 摘要：无专属腿的类型停用不进停用腿清单（缺省态停用腿 = P17 / P27；unfired 无专属腿不计）', P.summary(TYPES, BOUND, defaults).disabledLegs, ['P17', 'P27']);
+  check('A11 摘要：无专属腿的类型停用不进停用腿清单（缺省态停用腿 = P16 / P17 / P19 / P27；smart/unfired 无专属腿不计）', P.summary(TYPES, BOUND, defaults).disabledLegs, ['P16', 'P17', 'P19', 'P27']);
 }
 
 function testB() {
