@@ -10007,6 +10007,24 @@ AND tradedBlkCount >= 3 AND minMaxBlockSpan >= 3
 - 单测：新增 `test/_test_mm_recovery_reentry.cjs`（30 条：classifyExitKind 真值表 + hardStopLoss 反证 / FA 白名单 / 注册表逐字锁 / P30 腿形状 + preFilter 并集 / 条件逐子句恰线与 fail-closed / 案源 237 tick 重放 + other 反证 / 未知因子防线 / 短名）；`test/_test_corrective_reentry.cjs` 扩展至 34 条（A5 mm_exit 反证、B5 白名单、D/E/F 新类型与 P30）；25 个版本锁测试同步 PT195；腿数/绑定断言（point_types_picker A1/A8/A9/A10、strategy_pack F1/F2、mm_regular_type A3/B1、high_hold_retail C1/E2、sell_debounce_leg_config F1、smart_money_trend_climb A2、prior_buyers_gone C8 版本行）同步。
 - 状态：代码已落 main（`b09f75df`）；主包已在 182 `b09f75df` 上 `node scripts/deploy-trading-strategy.cjs --commit` 部署 **v134 → v135**（回读 `strategy_library`：version=135 / buyLegs=24 / P30=`mm_recovery_reentry`）；**四窗引擎 A/B 尚未跑**；运行中实验/实盘需重启才吃到 PT195 / 主包 v135。
 
+*四窗引擎 A/B（2026-12-17，182 工作树 `/home/ubuntu/richer-js-t353` @ `b03c1d51`〔PT196 / FP104 / SPT6 / 主包 v135，含并行 T351/T352/T354〕）*：
+- 两臂同代码同包，只差实验级 `config.pointTypes.active.mm_recovery_reentry` 开关（克隆基线 `w48-1/2/3/4-1217` 的窗口与配置，激活表沿用基线 12 类 + 基线缺省的 `market_maker_rhythm_pit:false`）：ctl 关闭新类型（包 24 买腿，专属腿停用 P20/P30 → 买 22/18 腿）；arm 开启（停用 P20 → 买 23/18 腿）。如实测：ctl 与 pre-T353 行为等价（`lastExitKind` 记 `mm_exit` 但 P22/P23 不读它、无 P30 消费）。
+- 实验行（留库不删）：ctl = `t353-ctl-w1` `bebb1738-45cd-409f-913a-8aa77ffa9a46` / `t353-ctl-w2` `291e8226-0357-4ba1-9483-6a53395f5a9c` / `t353-ctl-w3` `695ee83d-5b3a-4848-a0d3-273217ee0433` / `t353-ctl-w4` `acb00ae0-2a00-48d7-85ff-fd3b7b147263`；arm = `t353-arm-w1` `60ad21f4-4545-4ec7-a5bd-a6686133a8dd` / `t353-arm-w2` `d2987683-78a2-490c-8fcd-ece5bcd706cc` / `t353-arm-w3` `4691542f-8604-4eb4-8da3-4e0b463f4bba`（干净重跑；首跑 `aa8d3724-a3f8-433f-a7eb-10de75dfe1eb` 2 条 `更新信号失败: fetch failed` 瞬时错误、trades 239/239 完好且统计逐位相同，留库不删）/ `t353-arm-w4` `6fcde810-f846-447c-acd9-fb2aa524c869`。
+- 串行跑批 tag `t353ctl` / `t353arm` / `t353arm3b`：两臂每窗 `preFilterSkipped` 同值 40549/39988/30887/10757；8 条实验（含 w3 干净重跑）完整性三条全 0。
+
+| 窗 | ctl（mm_recovery 关） | arm（mm_recovery 开） | Δ（真值口径） |
+|---|---|---|---|
+| w1 | 126 票 / 胜 59（46.83%）/ +3.0077 B / 成本 28.20 / ROI 10.67% | 126 / 60（47.62%）/ +3.0913 / 29.40 / 10.51% | 票 0 / 胜 +1 / +0.79pt / **+0.0836 B** / 成本 +1.20 / −0.16pt |
+| w2 | 131 / 57（43.51%）/ +7.4524 / 29.00 / 25.70% | 131 / 57（43.51%）/ +7.4431 / 29.20 / 25.49% | 0 / 0 / 0 / −0.0093 B / +0.20 / −0.21pt |
+| w3 | 94 / 50（53.19%）/ +7.4891 / 20.80 / 36.01% | 94 / 51（54.26%）/ +8.6280 / 21.80 / 39.58% | 0 / +1 / +1.06pt / **+1.1389 B** / +1.00 / +3.57pt |
+| w4 | 31 / 13（41.94%）/ +2.3102 / 7.40 / 31.22% | 31 / 13（41.94%）/ +2.3043 / 7.60 / 30.32% | 0 / 0 / 0 / −0.0059 B / +0.20 / −0.90pt |
+| **合计** | **382 票 / 胜 179（46.86%）/ +20.2594 B / 成本 85.40 / ROI 23.72%** | **382 票 / 胜 181（47.38%）/ +21.4667 B / 成本 88.00 / ROI 24.39%** | 票 0 / 胜 +2 / **Δ胜率 +0.52pt** / **Δ净 +1.2073 B** / 成本 +2.60 / **ΔROI +0.67pt** |
+
+- ⚠口径注：上表为**真值口径**（逐票 Σ卖−Σ买）；引擎官方 stats（按 `created_at` 排序 + 按成本计入未卖完 remainingCost）在 arm w2 把 `白雪公猪` 计成 +0.2 B / 胜（P30 回补买单与卖单同秒被排成 sell-before-buy——同「同秒早买/秒卖」官方口径高估 bug）；官方口径 arm 为 382 票 / 胜 182（47.64%）/ +21.6667 B / ROI 24.62%，对 ctl Δ胜率 +0.78pt / Δ净 +1.4073 B / ΔROI +0.90pt。四窗真值与官方差异仅此 1 票 0.2 B。
+- P30 触发：四窗共 **13 条**（w1 6 / w2 1 / w3 5 / w4 1）全部 executed；差异票恰 13 张（每票恰 1 笔 P30 回补），逐票 7 好 6 差：正贡献 淘淘 +0.1126 / ZODIPAD +0.0195 / GreatRSI +0.0003 / **暖橘猫 +0.7350** / **rdj +0.3860** / CHAINWORKS +0.0406 / 解忧小狗 +0.0004（Σ +1.2944）；负贡献 LOE −0.0244 / Zazu −0.0240 / 白雪公猪 −0.0093 / 福羊 −0.0231 / 铁柱 −0.0059 / 何小肥 −0.0003（Σ −0.0870）。
+- 案源兑现：w3 暖橘猫 `0x4cf7ef44…7777` arm P30 买入 `2026-12-12T01:09:29.35Z`（=案源重放预测的 01:09:29 首帧）；票级 ctl −0.0032 B → arm +0.7318 B（Δ +0.7350 B）。收益集中：暖橘猫 + rdj 两张占 +1.1210 B（93%），去掉两张后其余 11 张净 +0.0864 B；w2/w4 两张各微负（−0.0093 / −0.0059），w1/w2/w4 ROI 微降（−0.16 / −0.21 / −0.90pt）而 w3 +3.57pt。
+- 状态：代码与主包已落（PT195 / v135 / P30 active:true）；A/B 已完成（真值 +1.2073 B / +0.52pt / +0.67pt，集中在 w3 两张）；待用户裁定保留/处理。
+
 ## T354 早买待确认（`mm_early_confirm`）确认逻辑改回纯形态判据：关闭确认帧补门（`confirmGate:false`，PT196；2026-12-17）
 
 *起因*：用户看回测实验 `75d65db7-7dff-4098-a5ed-f88fd0f5d6e9`（completed）信号页票 `0x72427f7d4e3a284859df6f3f0c4209a393eb7777`，问「买入后立马卖出了是为啥」。
