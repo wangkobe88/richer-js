@@ -159,13 +159,6 @@ function rtAmountKey(tokenAmount) {
 //   +0.3466/+0.2532（全窗正）；首 X 块扩展 / 早买待确认均否证（T332 续）。
 const FIRST_BLOCK_BUYER_MIN_BNB = 0.1;
 const FIRST_BLOCK_BUYER_EXIT_WINDOW_MS = 3000;
-// T361 首块买入钱包清仓硬出口·下跌趋势确认（2026-12-17 用户裁定「需要形成一定的下跌趋势，就是倾向于清仓，
-//   但是如果无下跌趋势就不要做」）：当前下跌腿（T257 下跌趋势两键）已成形——腿龄 ≥1s ∧ 腿深 ≥5%（摆动门
-//   TREND_SWING_PCT）∧ 近 3 秒涨跌 chg3Pct < 0（3 秒净下跌：仍在上涨 / 单跳回落不算下跌趋势）——才允许
-//   firstBlockExit 硬出口；不满足=本次清仓不做（引擎清掉本次锁存，同仓后续其它首块钱包清仓可重新评估）。
-const FIRST_BLOCK_BUYER_EXIT_DOWNTREND = Object.freeze({
-    minLegSec: 1, minDepthPct: 5, maxChg3Pct: 0,
-});
 // T347 做市币「成交后无新买盘」硬出口（卖侧，2026-12-16 用户裁定）：做市三类型（普通做市币 / 早买待确认 /
 //   强势做市币）买入成交后 [MIN_WAIT_MS, WINDOW_MS] 内，任一 tick 到达时若「成交后累计外部买入额 < MAX_BUY_BNB」
 //   → 引擎硬出口立即全清（不过卖确认窗 / 卖出过滤门）。静态依据（w48 四窗 158 做市回合，成交后锚点）：
@@ -4388,20 +4381,6 @@ class FourMemeFactorAggregator extends EventEmitter {
             || (state._lastPositionKey ? state._positions.get(state._lastPositionKey) : null);
         if (!pos || pos._fbExitAt == null) return null;
         return { atMs: pos._fbExitAt, wallet: pos._fbExitWallet };
-    }
-
-    /**
-     * T361 下跌趋势确认门不通过时清除本次清仓锁存（引擎 _firstBlockExitHit 调用）：本次首块钱包清仓不做硬出口；
-     * 同仓后续其它首块买入钱包再清仓时可重新锁存、按当刻因子重新评估。
-     */
-    clearFirstBlockBuyerExit(tokenAddress, positionKey = 'default') {
-        const state = this._states.get(tokenAddress);
-        if (!state) return;
-        const pos = state._positions.get(positionKey)
-            || (state._lastPositionKey ? state._positions.get(state._lastPositionKey) : null);
-        if (!pos) return;
-        pos._fbExitAt = null;
-        pos._fbExitWallet = null;
     }
 
     /**
@@ -10101,8 +10080,6 @@ FourMemeFactorAggregator.TRIGGER_CHEAP_KEYS = Object.freeze([..._TRIGGER_CHEAP_K
 FourMemeFactorAggregator.FIRST_BLOCK_BUYER_EXIT = Object.freeze({
     minBnb: FIRST_BLOCK_BUYER_MIN_BNB, windowMs: FIRST_BLOCK_BUYER_EXIT_WINDOW_MS,
 });
-// T361 首块买入钱包清仓硬出口·下跌趋势确认参数（单一真相源——引擎 / 单测 / 台账对锁）
-FourMemeFactorAggregator.FIRST_BLOCK_BUYER_EXIT_DOWNTREND = FIRST_BLOCK_BUYER_EXIT_DOWNTREND;
 // T347 做市币成交后无新买盘硬出口参数（单一真相源——引擎 / 单测 / 台账对锁）
 FourMemeFactorAggregator.MM_NO_BUY_EXIT = Object.freeze({
     minWaitMs: MM_NO_BUY_EXIT_MIN_WAIT_MS, windowMs: MM_NO_BUY_EXIT_WINDOW_MS, maxBuyBnb: MM_NO_BUY_EXIT_MAX_BUY_BNB,
