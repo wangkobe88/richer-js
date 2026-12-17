@@ -168,15 +168,18 @@ console.log('E. 两阶段 defer 喂食 ≡ 直推');
   });
 }
 
-console.log('F. 抽象引擎方法（仅普通做市币 / 硬出口卖腿形状）');
+console.log('F. 抽象引擎方法（仅普通做市币 / 硬出口卖腿形状 / T361 下跌趋势确认门）');
 {
   const hit = { atMs: 1, wallet: 'wDev' };
-  const ctx = { _factorAggregator: { getFirstBlockBuyerExit: () => hit } };
+  let clearCalls = 0;
+  let exitVal = hit;
+  const ctx = { _factorAggregator: { getFirstBlockBuyerExit: () => exitVal, clearFirstBlockBuyerExit: () => { clearCalls++; } } };
   const hitM = AbstractTradingEngine.prototype._firstBlockExitHit;
+  const DT = { boughtByPointType: 'market_maker_regular_pit', fallLegSec: 2, fallLegDepthPct: 8, chg3Pct: -5 };
   check('F1 仅普通做市币 boughtByPointType 命中；早买待确认/其它/null 不命中', () => {
-    assert.strictEqual(hitM.call(ctx, 'tok', { boughtByPointType: 'market_maker_regular_pit' }), hit);
-    assert.strictEqual(hitM.call(ctx, 'tok', { boughtByPointType: 'mm_early_confirm' }), null);
-    assert.strictEqual(hitM.call(ctx, 'tok', { boughtByPointType: 'steady_trend_climb' }), null);
+    assert.strictEqual(hitM.call(ctx, 'tok', DT), hit);
+    assert.strictEqual(hitM.call(ctx, 'tok', { ...DT, boughtByPointType: 'mm_early_confirm' }), null);
+    assert.strictEqual(hitM.call(ctx, 'tok', { ...DT, boughtByPointType: 'steady_trend_climb' }), null);
     assert.strictEqual(hitM.call(ctx, 'tok', null), null);
   });
   check('F2 硬出口卖腿形状：id=firstBlockExit / 全清 / 立即卖 / priority 0', () => {
@@ -188,6 +191,38 @@ console.log('F. 抽象引擎方法（仅普通做市币 / 硬出口卖腿形状�
     assert.strictEqual(s.bypassDebounce, true);
     assert.strictEqual(s.priority, 0);
     assert.strictEqual(s.maxExecutions, null);
+  });
+  check('F3 T361 下跌趋势确认真值表：腿龄≥1s ∧ 腿深≥5% ∧ chg3Pct<0 才放行；各条件单独不满足=不做', () => {
+    clearCalls = 0; exitVal = hit;
+    assert.strictEqual(hitM.call(ctx, 'tok', DT), hit, '三条件齐 → 命中');
+    assert.strictEqual(hitM.call(ctx, 'tok', { ...DT, fallLegSec: 1 }), hit, '腿龄恰 1s → 命中');
+    assert.strictEqual(hitM.call(ctx, 'tok', { ...DT, fallLegDepthPct: 5 }), hit, '腿深恰 5% → 命中');
+    assert.strictEqual(hitM.call(ctx, 'tok', { ...DT, chg3Pct: -0.01 }), hit, 'chg3 恰负值 → 命中');
+    const fails = [
+      ['腿龄 0.99s < 1s', { ...DT, fallLegSec: 0.99 }],
+      ['腿龄 0（刚形成/上涨中）', { ...DT, fallLegSec: 0 }],
+      ['腿深 4.99% < 5%', { ...DT, fallLegDepthPct: 4.99 }],
+      ['腿深 null', { ...DT, fallLegDepthPct: null }],
+      ['chg3 = 0（不算净下跌）', { ...DT, chg3Pct: 0 }],
+      ['chg3 正（仍在涨）', { ...DT, chg3Pct: 3.2 }],
+      ['fallLegSec 缺键', { boughtByPointType: 'market_maker_regular_pit', fallLegDepthPct: 8, chg3Pct: -5 }],
+      ['fallLegSec NaN', { ...DT, fallLegSec: NaN }],
+      ['chg3Pct null', { ...DT, chg3Pct: null }],
+    ];
+    for (const [name, f] of fails) {
+      const before = clearCalls;
+      assert.strictEqual(hitM.call(ctx, 'tok', f), null, `${name} → 不命中`);
+      assert.strictEqual(clearCalls, before + 1, `${name} → 须清掉本次 FA 锁存（防后续陈旧触发）`);
+    }
+  });
+  check('F4 无清仓事件（getFirstBlockBuyerExit null）→ 不命中且不调用 clear；非普通做市币也不调用 clear', () => {
+    clearCalls = 0; exitVal = null;
+    assert.strictEqual(hitM.call(ctx, 'tok', DT), null);
+    assert.strictEqual(clearCalls, 0);
+    exitVal = hit;
+    assert.strictEqual(hitM.call(ctx, 'tok', { ...DT, boughtByPointType: 'mm_early_confirm' }), null);
+    assert.strictEqual(clearCalls, 0, '非普通做市币不进门不清锁存');
+    exitVal = hit;
   });
 }
 
@@ -235,7 +270,67 @@ console.log('G. 两引擎接线源码锁');
     assert.ok(FA.includes('getFirstBlockBuyerExit(tokenAddress'));
     assert.ok(FA.includes("_fbExitWatch: (() => {"));
   });
+  check('G6 T361 源码锁：下跌趋势门在 _firstBlockExitHit 且读 3 键 + FA 常量；clearFirstBlockBuyerExit 定义/导出', () => {
+    assert.ok(ABS.includes('factors.fallLegSec') && ABS.includes('factors.fallLegDepthPct') && ABS.includes('factors.chg3Pct'));
+    assert.ok(ABS.includes("require('../../services/FourMemeFactorAggregator').FIRST_BLOCK_BUYER_EXIT_DOWNTREND"));
+    assert.ok(ABS.includes('this._factorAggregator.clearFirstBlockBuyerExit(tokenAddress);'));
+    assert.ok(FA.includes('clearFirstBlockBuyerExit(tokenAddress, positionKey = \'default\')'));
+    assert.ok(FA.includes('FIRST_BLOCK_BUYER_EXIT_DOWNTREND = FIRST_BLOCK_BUYER_EXIT_DOWNTREND;'));
+  });
 }
 
-console.log(`\nT333 首块买入钱包清仓硬出口单测：${passed} 通过，${failed} 失败`);
+console.log('H. T361 下跌趋势确认门（FA 锁存清除 / 重新评估 / 常量对锁）');
+{
+  check('H1 常量与静态挂载对锁（minLegSec 1 / minDepthPct 5 / maxChg3Pct 0）', () => {
+    assert.deepStrictEqual(FourMemeFactorAggregator.FIRST_BLOCK_BUYER_EXIT_DOWNTREND,
+      { minLegSec: 1, minDepthPct: 5, maxChg3Pct: 0 });
+  });
+  check('H2 clearFirstBlockBuyerExit 清掉本次锁存；同仓后续另一首块钱包再清仓可重新锁存', () => {
+    const fa = newFA(); feedSetup(fa); arm(fa);
+    sell(fa, 'wDev', FIRE + 1000, 1000, 110);
+    const h1 = fa.getFirstBlockBuyerExit('0xtoken');
+    assert.ok(h1, '首次清仓已锁存');
+    fa.clearFirstBlockBuyerExit('0xtoken');
+    assert.strictEqual(fa.getFirstBlockBuyerExit('0xtoken'), null, '清除后读点 null');
+    // 同仓另一个首块钱包（wDev2）再清仓 → 重新锁存，atMs 为新事件
+    const fa2 = newFA();
+    fa2.registerToken('0xtoken', { createdAtMs: T0, totalSupply: 1e9, symbol: 'T', creatorAddress: null });
+    fa2.processTick(mkTick({ block_number: 100, timestamp: T0 + 1000, sender_address: 'wA', bnb_amount: 0.2, token_amount: 1000 }), {});
+    fa2.processTick(mkTick({ block_number: 100, timestamp: T0 + 1100, sender_address: 'wB', bnb_amount: 0.2, token_amount: 1000 }), {});
+    arm(fa2);
+    sell(fa2, 'wA', FIRE + 1000, 1000, 110);
+    assert.ok(fa2.getFirstBlockBuyerExit('0xtoken'));
+    fa2.clearFirstBlockBuyerExit('0xtoken');
+    assert.strictEqual(fa2.getFirstBlockBuyerExit('0xtoken'), null);
+    sell(fa2, 'wB', FIRE + 1500, 1000, 111);
+    const h2 = fa2.getFirstBlockBuyerExit('0xtoken');
+    assert.ok(h2, '另一首块钱包清仓可重新锁存');
+    assert.strictEqual(h2.atMs, FIRE + 1500);
+    assert.strictEqual(h2.wallet, 'wB');
+  });
+  check('H3 clearFirstBlockBuyerExit 空 token/无仓/无事件不抛错', () => {
+    const fa = newFA();
+    fa.clearFirstBlockBuyerExit('0xnope');
+    fa.clearFirstBlockBuyerExit('0xtoken');
+    assert.strictEqual(fa.getFirstBlockBuyerExit('0xtoken'), null);
+  });
+  check('H4 案源 GOATKING 式帧（fallLegSec 2 / fallLegDepthPct 7.9 / chg3Pct +21.33）→ 下跌趋势门拒（不停在上涨中卖）', () => {
+    const hit = { atMs: 1, wallet: 'w' };
+    let cleared = 0;
+    const ctx = { _factorAggregator: { getFirstBlockBuyerExit: () => hit, clearFirstBlockBuyerExit: () => cleared++ } };
+    const out = AbstractTradingEngine.prototype._firstBlockExitHit.call(ctx, 'tok',
+      { boughtByPointType: 'market_maker_regular_pit', fallLegSec: 2, fallLegDepthPct: 7.9, chg3Pct: 21.33 });
+    assert.strictEqual(out, null);
+    assert.strictEqual(cleared, 1);
+  });
+  check('H5 下跌已成形帧（fallLegSec 2 / fallLegDepthPct 8.02 / chg3Pct -3.62，Hater 形状）→ 放行', () => {
+    const hit = { atMs: 1, wallet: 'w' };
+    const ctx = { _factorAggregator: { getFirstBlockBuyerExit: () => hit, clearFirstBlockBuyerExit: () => { throw new Error('不应清'); } } };
+    const out = AbstractTradingEngine.prototype._firstBlockExitHit.call(ctx, 'tok',
+      { boughtByPointType: 'market_maker_regular_pit', fallLegSec: 2, fallLegDepthPct: 8.02, chg3Pct: -3.62 });
+    assert.strictEqual(out, hit);
+  });
+}
+
+console.log(`\nT333 首块买入钱包清仓硬出口 + T361 下跌趋势确认门单测：${passed} 通过，${failed} 失败`);
 process.exit(failed ? 1 : 0);
