@@ -10068,4 +10068,33 @@ AND tradedBlkCount >= 3 AND minMaxBlockSpan >= 3
 - `scripts/deploy-trading-strategy.cjs`：P22/P23 腿 condition 前缀同步为做市三类型条件（与注册表逐字相同）；ENTRY_DESC 同步；主包 v135 → **v136**。
 - 零 FA 新键、零引擎代码改动、FP104 / SPT6 不变。
 - 单测：`test/_test_corrective_reentry.cjs` 扩到 35 条（两类型/腿条件逐字更新；新增 E5：做市三类型 boughtByPointType 通过、6 类非做市与 null 被拒、lastExitKind=mm_exit/other/weak_zhuang/null 被拒（形态已破不回流 P22/P23））；版本锁测试 PT197 同步（27 个测试文件 + `_test_prior_buyers_gone_arm` 版本行白名单）。
-- 部署与状态：代码已落 main（`3378147d`）；主包已在 182 `3378147d` 上 `deploy-trading-strategy.cjs --commit` 部署 **v135 → v136**（回读 `strategy_library`：version=136 / buyLegs=24 / P22/P23 条件已为做市三类型前缀）；**四窗引擎 A/B 尚未跑**；运行中实验/实盘需重启才吃到 PT197 / 主包 v136。
+- 部署与状态：代码已落 main（`3378147d`）；主包已在 182 `3378147d` 上 `deploy-trading-strategy.cjs --commit` 部署 **v135 → v136**（回读 `strategy_library`：version=136 / buyLegs=24 / P22/P23 条件已为做市三类型前缀）；**四窗引擎 A/B 已随 T356 合并重跑（见 T356 节：w48c，相对 T353 arm 真值 Δ净 +0.1578 B / ΔROI +2.78pt）**；运行中实验/实盘需重启才吃到 PT197 / 主包 v136。
+
+## T356 未火低活 / 独舞两买入臂改为不激活 + 四窗重跑（PT198 / 主包 v136；2026-12-17）
+
+*起因（用户裁定）*：「未火低活/独舞 两个买入臂也改为不激活，然后重跑四窗」——两臂持续效果不佳，且都是非做市形状；关闭后其形态回落 `normal`（丢弃不交易）或不命中专属腿。
+
+*改动*：
+- `src/market-analysis/point-type-router.js`：`unfired_low_activity`（未火低活）与 `strongbacker_solo_dance`（独舞）`active: true → false`；`POINT_TYPE_VERSION` PT197 → **PT198**。注册表判据 / policy / 专属腿 P17 / P20 原样保留（实验级 `config.pointTypes.active` 仍可按实验重新启用）；缺省激活 10 类 = downtrend_recovery_reentry / stall_recovery_reentry / mm_recovery_reentry / famous_holder_cold_pit / suspected_weak_zhuang / smart_money_trend_climb / steady_trend_climb / market_maker_regular_pit / mm_early_confirm / normal，缺省停用 4 类 = strongbacker_solo_dance / market_maker_rhythm_pit / unfired_low_activity / high_hold_retail。
+- 主包 **不 bump**（仍 v136）：P17 仍绑定 `strongbacker_solo_dance`，类型停用后缺省不组装（**包 24 买腿，专属腿停用 P17/P20 → 实际组装 22 条**）；P20 原停用；`unfired_low_activity` 无专属腿（由 ladder 腿触发后按类型分流），停用后其形态落 `normal` 丢弃。
+- 零 FA / FP / SPT 改动。单测同步：`_test_point_type_router`（89 条：D 段 / I 段改为实验级 active 下验证、缺省态回落 normal；G12 默认 inactive 列表）、`_test_point_types_picker`（A8/A9/A11：activeN 10 / inactiveN 4 / disabledLegs `['P17','P20','P27']`）、`_test_strategy_pack`（E1d/E7a/F2）、`_test_mm_regular_type` A3、`_test_prior_buyers_gone_arm` 版本白名单 + 版本锁测试 PT197 → PT198，39 个相关测试文件全绿。
+
+*四窗引擎 A/B 重跑（T355 回补收窄 + T356 停用两臂 合并口径，对照 = T353 arm PT196/FP104/v135）*：
+- 工作树 `/home/ubuntu/richer-js-w48c` @ `d3fb03ef`（PT198 / FP104 / SPT6 / 主包 v136），窗口与 `w48-*-1217` 相同（12-14~12-16 / 12-12~12-14 / 12-10~12-12 / 12-08~12-10 各 48h），克隆自 `w48-1..4-1217` 并显式 `--point-types` 设置 11 类激活（保留 HHR + mm_recovery_reentry；不含 unfired_low_activity / strongbacker_solo_dance / market_maker_rhythm_pit）。串行跑批 `EXPECT_FP=FP104 bash scripts/tmp-run-backtests-serial.sh d3fb03ef w48c 2400 PT198 v136 <4 ids>`，`SERIAL_DONE w48c rc=0`。
+- 实验行：`w48-1-1217c` `51f0aa3d-3043-4c58-9696-eb867f082939` / `w48-2-1217c` `10cde250-493c-4be3-a7e9-c5a449e540cf` / `w48-3-1217c` `e1c6995b-e80c-4ede-923e-348d98814479` / `w48-4-1217c` `83fc1d3d-5206-4962-85bb-71aaaed2669c`（均留库）。4/4 完整性三条全 0（`ERROR=0 WRITE_FAIL=0 GATE_EXC=0`）；`preFilterSkipped` 40549 / 39988 / 30887 / 10757，与 T353 arm 逐窗同值。
+- 四窗真值口径（逐票按执行序 FIFO，未卖完部分按成本计）：
+
+| 窗 | T353 arm（PT196/v135：含 P30，未收窄回补、未停两臂） | w48c（PT198/v136：+T355 回补收窄 +T356 停用两臂） | Δ（真值口径） |
+|---|---|---|---|
+| w1 | 126 票 / 胜 60（47.62%）/ +3.0913 B / 成本 29.40 / ROI 10.51% | 122 / 59（48.36%）/ +3.2491 / 26.80 / 12.12% | 票 −4 / 胜 −1 / **+0.1578 B** / 成本 −2.60 / +1.40pt |
+| w2 | 131 / 57（43.51%）/ +7.4431 / 29.20 / 25.49% | 123 / 51（41.46%）/ +7.3106 / 26.20 / 27.90% | −8 / −6 / −0.1325 B / −3.00 / +2.41pt |
+| w3 | 94 / 51（54.26%）/ +8.6280 / 21.80 / 39.58% | 91 / 49（53.85%）/ +8.6752 / 20.00 / 43.38% | −3 / −2 / +0.0472 B / −1.80 / +3.80pt |
+| w4 | 31 / 13（41.94%）/ +2.3043 / 7.60 / 30.32% | 30 / 14（46.67%）/ +2.3896 / 6.60 / 36.21% | −1 / +1 / +0.0853 B / −1.00 / +5.89pt |
+| **合计** | **382 票 / 胜 181（47.38%）/ +21.4667 B / 成本 88.00 / ROI 24.39%** | **366 票 / 胜 173（47.27%）/ +21.6245 B / 成本 79.60 / ROI 27.17%** | 票 −16 / 胜 −8 / **Δ胜率 −0.11pt** / **Δ净 +0.1578 B** / 成本 −8.40 / **ΔROI +2.78pt** |
+
+- 官方 stats 与真值：w1/w3/w4 一致（+3.2491 / +8.6752 / +2.3896）；w2 官方 +7.5106 vs 真值 +7.3106（+0.2 B，同秒 buy/sell 排序高估，与 T353 arm w2 同源）。
+- 与 1217 基线（PT192/FP102/v134，真值 369 票 / 胜 192（52.03%）/ +17.4076 B / ROI 21.28%）相比：w48c 是 T353 P30 + T354 confirmGate:false + T355 + T356 合并结果，Δ票 −3 / Δ胜率 −4.76pt / Δ净 +4.2169 B / ΔROI +5.89pt。
+- 逐票归因（w48c vs T353 arm，真值）：只在前臂买到而 w48c 没买的票 17 张 Σ −0.0501 B（14 张仅靠冻结前 `unfired_low_activity` / 3 张 `strongbacker_solo_dance` 买入：REALITY +0.0002 / HashVein −0.0379 / krillquest +0.0002 / csss −0.0190；w2 8 张 +0.0365；w3 4 张 −0.0216；w4 ALG −0.0086）；两臂共有但盈亏变化 21 张 Σ +0.0949 B（全部是 T355 生效：非做市类型的 `downtrend_recovery_reentry` / `stall_recovery_reentry` 回补腿不再触发，其中 IMPACT −0.1356 为最大拖累、胶带猫 +0.0434 / 手搓 +0.0455 / 羊财 +0.0557 等；羊财同时是停用未火低活后改由 `high_hold_retail` 买入）；w48c 新增买入 1 张 BabyTeslaSI `+0.0128 B`（HHR 接住）；合计 −0.0501 + 0.0949 + 0.0128 = **+0.1578 B**。
+- 类型层变化：两回补臂收窄后执行笔数 `downtrend_recovery_reentry` 15 → 5、`stall_recovery_reentry` 17 → 1（仅剩做市三类型仓位触发）；`mm_recovery_reentry`（P30）13 笔不变（全部 executed）；`unfired_low_activity` 15 → 0、`strongbacker_solo_dance` 3 → 0；HHR 70 → 72（羊财 + BabyTeslaSI）。
+- 状态：代码已落 main `d3fb03ef`（PT198 / 主包 v136 未变）；四窗重跑完成、完整性 4/4 全 0；运行中实验 / 实盘需重启才吃到 PT198 / 主包 v136。
+
