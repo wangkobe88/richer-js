@@ -158,7 +158,7 @@ console.log('C. 注册表类型 mm_recovery_reentry 逐字锁');
         assert.strictEqual(R.POINT_TYPES[1].id, 'stall_recovery_reentry');
         assert.strictEqual(R.POINT_TYPES[2].id, MM);
         assert.strictEqual(R.POINT_TYPES[3].id, 'famous_holder_cold_pit');
-        assert.strictEqual(R.POINT_TYPE_VERSION, 'PT206');
+        assert.strictEqual(R.POINT_TYPE_VERSION, 'PT207');
     });
     check('C2 判据逐字 + policy 全豁+塞单门 + label', () => {
         assert.strictEqual(t.condition, MM_TYPE_COND);

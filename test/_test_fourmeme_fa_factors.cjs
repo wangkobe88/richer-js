@@ -594,7 +594,7 @@ function scenarioFactorKeys(FA, baselineKeys) {
         'tailBuyBnb4s', 'tailBuyBnb6s', 'prevTickGapBlocks', 'prevTickGapSec',
         // T363 2026-12-17 做市币-后段做市（market_maker_late_pit）：窗内笔速 / 近 30s 有交易块数 /
         // 最近 16 个已闭合买入块双钱包买额占比（窗口化做市识别；详见 _test_mm_late_type.cjs）
-        'actTradesPerSec', 'tradedBlkWin30s', 'bundle2WalletBnbShareWinPct',
+        'actTradesPerSec', 'actTradesPerSec30s', 'tradedBlkWin30s', 'tradedBlkWin60s', 'bundle2WalletBnbShareWinPct', 'bundle2WalletBnbShareWin32Pct',
         // T179 2026-11-18 bt-v147 瞬时V案做市/作弊团队黑名单（roster 用户裁定集合）
         // 累计买入+命中成员数两键——ladder v32 G5 绝对 veto 载体（详见
         // _test_cheat_crew_roster.cjs）
