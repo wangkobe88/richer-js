@@ -10523,7 +10523,24 @@ AND tradedBlkCount >= 3 AND minMaxBlockSpan >= 3
 *改动（commit `e107204a`，PT210 → **PT211**；主包 v140 → v141 待部署）*：
 - `src/market-analysis/point-type-router.js`：`market_maker_late_pit` 条件 `tokenAgeSec >= 90` → `tokenAgeSec >= 45`（其余 PT207 长窗口条款与 PT208 三臂过滤保持不变）；注册表/主包 P31 condition 同步；`scripts/deploy-trading-strategy.cjs` P31 同步。
 - 测试：`_test_mm_late_type`（LATE_COND/B4 边界 44.99、C2 红线 14 区间恢复 `{minAgeMinutes:0.75}`、B3 注释更新：SFM age60 首帧仍被 `actTradesPerSec30s=0.9<1.5` 拒）、全 test PT210→PT211 版本锁同步；`_test_prior_buyers_gone_arm` C8 版本锁补 PT211/FP111（并行 T366）；相关单测全绿。
-- 效果预期（该票）：按新判据应在 06:38:53Z（age 52s）即首次判别成立并触发（提前约 41s）；五窗引擎 A/B 尚未重跑（待用户需要/主包部署 v141 后按最新基线对照）。
+- 效果预期（该票）：按新判据应在 06:38:53Z（age 52s）即首次判别成立并触发（提前约 41s）。
+
+*五窗引擎 A/B（182 隔离工作树 `/home/ubuntu/richer-js-t363d`；同配置同窗口、`FROZEN_MODE=all`、FP111/PT211、两臂钉住包 `t363d-ctl-base-v140` / `t363d-arm-age45`；ctl=主包 v140 定义、P31 停用；arm=仅 P31 判据 age90→45 且激活 late 类型；两臂均含 T366 FP111/T360 等最新基线；tag `t363d`）*：
+- 实验行：ctl w0 `be743309-822c-4ec3-9a44-47ce20987c21` / w1 `342b4690-16b9-4897-90f1-61bc9d0df434` / w2 `6cc1d7a9-f362-4bc0-9aee-790776668792` / w3 `0c60c0ce-3b62-4a9a-9e8e-58dd6cb06bc2` / w4 `ee37b9c0-44f1-41e0-8ac5-49902d1d72b8`；arm w0 `586979b4-8ee8-41e5-a3a8-41cf28c637c8` / w1 `77d878d2-252f-4926-ac26-fd9bd64629fd` / w2 `21fbbd5c-de92-4f29-bb50-3b8fa174064e` / w3 `ee219d7c-03c8-41a1-8d3a-6cd517eb5a3b` / w4 `9e7242fa-9b64-42ac-9d1e-13405dd335d8`。
+
+| 窗 | ctl 票/胜率/净额/ROI | arm 票/胜率/净额/ROI | Δ净（B） |
+|---|---|---|---|
+| w0 | 39 / 43.59% / +0.2330 / +2.77% | 56 / 39.29% / +0.1869 / +1.42% | −0.0461 |
+| w1 | 122 / 53.28% / +4.1526 / +14.94% | 172 / 47.09% / +5.2950 / +13.11% | +1.1424 |
+| w2 | 123 / 50.41% / +3.6876 / +13.36% | 151 / 50.33% / +4.3699 / +12.63% | +0.6823 |
+| w3 | 91 / 56.04% / +7.3093 / +35.48% | 127 / 45.67% / +7.0117 / +24.18% | −0.2976 |
+| w4 | 29 / 55.17% / +1.6032 / +23.58% | 46 / 50.00% / +1.5148 / +14.29% | −0.0884 |
+| **合计** | **404 票 / 211 胜 52.23% / +16.9857 B / 成本 91.21 / ROI 18.62%** | **552 票 / 260 胜 47.10% / +18.3783 B / 成本 127.75 / ROI 14.39%** | **Δ净 +1.3926 B / Δ票 +148 / Δ胜率 −5.13pt / ΔROI −4.23pt** |
+
+- 回合口径归因（`tmp-round-pnl --by-type`，arm 五窗）：**`market_maker_late_pit` 自身 154 回合 / 胜率 34% / 净额 +1.8139 B / 成本 30.80 / ROI 5.89% / 逐轮中位 −5.5%**（w0 17 回合 +0.0747 / w1 51 +0.7217 / w2 33 +1.2410 / w3 37 −0.1514 / w4 16 −0.0722）；相对 age90 版（T363 续，94 回合 / 44% / +2.3008 B / ROI 12.24% / 中位 −1.8%）：回合 +60、净额 −0.49 B、胜率 −10pt、ROI −6.35pt；相对 age90 多出 60 回合、多耗成本 +12.0 B 而净额 −0.49 B。
+- 10 个回测任务完整性：`RC=0 / ERROR=0 / WRITE_FAIL=0 / GATE_EXC=0` 全 0。
+- 宫百万（arm w1）：新判据下 **06:38:53.4Z（age 52.4s）即产出 P31 BUY 信号**（旧 age90 为 06:39:34.35Z，提前 41s；snapshot actTotalBnb=4.599 / actTotalBnb30s=6.719 / actTotalBnb60s=7.619 / actTradesPerSec=3.2 / actTradesPerSec30s=1.5333 / gap16=100 / gap64=78.85 / b2w32=75.66 / tradedBlkWin60s=28 / priceVsMean180Pct=33.63 / chg30Pct=128.65），但被显式激活臂 `factor_gate_mm_famous_heavy` 拦（`gateLayer.pass=false`），`executed=false`、成交 0 笔——即 age45 让它更早进入门层，却被三臂过滤中的 famous 臂拒掉。
+- 结论：取消 age90 后 P31 更早触发，但新增 60 回合净额为负、P31 ROI 由 12.24% 降至 5.89%、整体 ΔROI −4.23pt（且 w0/w3/w4 三窗净额下降）；**不建议按当前 age45 形态部署 v141 或激活缺省**，倾向保留 age90 门槛或仅对「早成立且未被三臂拒」的窄形态再做定向优化。主包 DB 仍 v140（P31 age90），PT211 代码在 main（active:false，默认零影响），待用户裁定是否回退 age90 / 如何处理宫百万被 famous 臂拦。
 
 ---
 
