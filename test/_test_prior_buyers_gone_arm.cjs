@@ -279,7 +279,7 @@ check('C8 版本注记：注册表 / 因子门源码的版本行都写明本臂�
   const fsrc = fs.readFileSync(path.join(ROOT, 'src/market-analysis/factor-pre-buy-check.js'), 'utf8');
   // 版本行会随新臂 / 新类型继续前移：只要求「版本行里写明 PT145=T313 续十四（做市两版并存）、PT143=T313 续十三 续二 与 prior_buyers_gone」
   assert.ok(/const POINT_TYPE_VERSION = 'PT(145|146|147|148|149|151|152|153|154|155|156|157|158|159|160|161|162|163|164|165|166|167|168|169|170|171|172|173|174|175|176|178|179|180|181|182|183|184|185|186|187|188|189|190|191|192|193|194|195|196|197|198|199|200|201|202|203|204|205|206|207|208|211|196)';.*T313 续十四.*T313 续十三 续二.*prior_buyers_gone/.test(rsrc), '注册表版本行');
-  assert.ok(/const FACTOR_PREBUY_VERSION = 'FP(75|76|77|78|79|80|81|82|83|84|85|86|87|89|90|91|92|93|94|95|96|98|99|100|101|102|103|104|105|106|107|108|109|110)';.*T313 续十三.*prior_buyers_gone/.test(fsrc), '因子门版本行');
+  assert.ok(/const FACTOR_PREBUY_VERSION = 'FP(75|76|77|78|79|80|81|82|83|84|85|86|87|89|90|91|92|93|94|95|96|98|99|100|101|102|103|104|105|106|107|108|109|110|111)';.*T313 续十三.*prior_buyers_gone/.test(fsrc), '因子门版本行');
   const cold = rsrc.slice(rsrc.indexOf("id: 'famous_holder_cold_pit'"), rsrc.indexOf("id: 'strongbacker_solo_dance'"));
   assert.ok(cold.includes("factorCheckArmActivate: ['prior_buyers_gone']"), '冷寂坑');
   assert.strictEqual(cold.split("'prior_buyers_gone'").length - 1, 1, '冷寂坑：激活清单里本臂码恰 1 次');
