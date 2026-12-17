@@ -10679,7 +10679,6 @@ AND tradedBlkCount >= 3 AND minMaxBlockSpan >= 3
 
 *状态*：代码已落 main（`0e1c2f87`）；主包 `trading-standard-v1` **v140 → v141 已部署**（182 隔离 worktree `/home/ubuntu/richer-js-t367` @ `0e1c2f87`，`node scripts/deploy-trading-strategy.cjs --commit`：✅ 已更新 v140 → v141，卖 20 腿含 `[19] premiseFailExit entryPremiseFailed == 1`；引用实验重启生效）；本单 13:58:10 按新确认判据仍因 blockGap=75/tps=1.4375 不成立而离场（用户知情），离场信号改由 `premiseFailExit` 正常卖信号链路发出（含 condition 与因子 chips；过卖出过滤门，本案 hit=0 不被拦）；本单 13:58:06.4 新确认判据成立（tradedBlkCount=5 不再拦、blockGap=81.25/tps=1.6935 过）——若确认评估在买点帧即发生则会直接确认（实际评估落在后续 tick；13:58:07 起 blockGap 被小 tick 拉到 75）。
 
-
 ---
 
 ## T360 落定续二 高点回撤锁利卖腿 `profitLockExit` 补低两档 + 门层分档豁免（主包 v142 → v143；2026-12-17 用户裁定）
@@ -10698,3 +10697,13 @@ AND tradedBlkCount >= 3 AND minMaxBlockSpan >= 3
 *并行上下文*：本改动基于 `614710d1`（PT216；T368 mm-shape-lost 已回滚、T363 续五 late_pit 恢复 famous/smart 拦截、主包已 v142 部署）。
 
 *状态*：代码已落 main（`4c7aa5d9`）；主包 `trading-standard-v1` **v142 → v143 已部署**（182 隔离 worktree `/home/ubuntu/richer-js-t360x2` @ `4c7aa5d9`，`node scripts/deploy-trading-strategy.cjs --commit`：✅ 已更新 v142 → v143，卖 20 腿含 `[18] profitLockExit` 五档条件；引用实验重启生效）。
+
+## T369 后段做市 `market_maker_late_pit` 删除卖压偏重因子门臂 `mm_heavy_sell_pressure`（PT217；2026-12-17 用户裁定）
+
+*起因/裁定*：`base1217b-w0`（`3eccae49`，PT215/FP111/v142/10 类激活）效果分析：`mm_heavy_sell_pressure`（FP70：`tradesNetBuyRatioLongWin <= 50 AND currentVsLaunchPct > 110`，买前卖压偏重）被列在 `market_maker_late_pit` 的显式激活做市门臂清单中（T363 续 PT208 三臂之一），本窗后段做市 10 回合 0 胜 −0.2214 B，该臂拒掉后段做市 25 条信号里的 18 条（且覆盖 8 只漏买金狗的主拒臂）。2026-12-17 用户裁定「**mm_heavy_sell_pressure 不能用于后段做市币，这个门在后段做市币要删除的**」。
+
+*实现*：
+- `src/market-analysis/point-type-router.js`：`market_maker_late_pit.policy.factorCheckArmActivate` 由 `['mm_heavy_sell_pressure', 'mm_exact_roundtrip', 'mm_famous_heavy']` → `['mm_exact_roundtrip', 'mm_famous_heavy']`（两臂）；`POINT_TYPE_VERSION` PT216 → **PT217**（版本注记写明本改动）；卖压偏重臂本身、判据、FP 版本（FP111）与普通做市币 / 早买待确认的激活清单均不动；主包 v142 零改动。
+- 单测：`test/_test_mm_late_type.cjs`（LATE_ARMS 两臂；B5 卖压偏重命中改为不拦/只展示、`fpActiveArms` 不含本臂）；`test/_test_mm_regular_type.cjs` C7（`activators('mm_heavy_sell_pressure')` 由三类→两类）；`test/_test_mm_exact_roundtrip_arm.cjs` / `_test_mm_famous_heavy_arm.cjs`（后段做市两臂清单源码锁）；全 test 目录 `'PT216'`→`'PT217'` 版本锁同步。
+
+*状态*：代码改动已落 main（提交待记）；运行中/存量实验需重启或重跑才吃到 PT217（已落库回测结果不变）。

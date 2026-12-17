@@ -92,7 +92,7 @@ console.log('A. 纯函数真值表 + 版本与注册');
 const arm = FP.armMmExactRoundtrip;
 check('A1 版本 FP88 / PT177；常量 60/2；注册：显式激活臂集末位、门码 [本臂]、门码总数 59、类别=反作弊识别', () => {
   assert.strictEqual(FP.FACTOR_PREBUY_VERSION, 'FP111');
-  assert.strictEqual(R.POINT_TYPE_VERSION, 'PT216');
+  assert.strictEqual(R.POINT_TYPE_VERSION, 'PT217');
   assert.strictEqual(FP.MM_EXACT_ROUNDTRIP_MIN_SELL_SHARE_PCT, 60);
   assert.strictEqual(FP.MM_EXACT_ROUNDTRIP_MIN_CROSS_SELLS, 2);
   assert.ok(FP.ACTIVATION_ONLY_ARM_CODES.has(ARM));
@@ -292,7 +292,7 @@ console.log('C. 激活范围 / 门层分派 / 确认帧补门跳过');
 check('C1 ★激活面：market_maker_regular_pit + market_maker_late_pit（T363 续仅三臂）；mm_early_confirm 不激活；普通做市币清单 12 条本臂末位', () => {
   const on = R.POINT_TYPES.filter((t) => ((t.policy || {}).factorCheckArmActivate || []).includes(ARM)).map((t) => t.id);
   assert.deepStrictEqual(on, [MM_ID, 'market_maker_late_pit']);
-  assert.deepStrictEqual((pol('market_maker_late_pit').factorCheckArmActivate || []), ['mm_heavy_sell_pressure', ARM, 'mm_famous_heavy']);
+  assert.deepStrictEqual((pol('market_maker_late_pit').factorCheckArmActivate || []), [ARM, 'mm_famous_heavy']);
   assert.deepStrictEqual(MM_POLICY().slice(-8), ['mm_holder_stall', 'mm_multi_wallet_bundle', ARM, 'mm_big_block_buy', 'mm_first_block_pump_fade', 'mm_famous_heavy', 'mm_thin_main_blocks', 'mm_tail_quiet']);
   assert.strictEqual(MM_POLICY().length, 17);
   const early = pol('mm_early_confirm');
@@ -412,8 +412,8 @@ check('D3 接线源码锁：FA 状态/写点/读点/纯函数；因子门臂函�
   assert.ok(fp.includes('MM_EXACT_ROUNDTRIP_MIN_SELL_SHARE_PCT, MM_EXACT_ROUNDTRIP_MIN_CROSS_SELLS, armMmExactRoundtrip,'), '导出');
   assert.ok(fp.includes("const CONFIRM_GATE_SKIP_ARM_CODES = new Set(['mm_multi_wallet_bundle', 'mm_exact_roundtrip', 'mm_big_block_buy', 'mm_first_block_pump_fade', 'mm_famous_heavy', 'mm_tail_quiet']);"));
   const rsrc = fs.readFileSync(path.join(__dirname, '..', 'src', 'market-analysis', 'point-type-router.js'), 'utf8');
-  assert.strictEqual((rsrc.match(/'mm_exact_roundtrip'/g) || []).length, 2, '注册表源码带引号臂码恰 2 处（普通做市币清单 + T363 续后段做市三臂清单）');
-  assert.ok(rsrc.includes("factorCheckArmActivate: ['mm_heavy_sell_pressure', 'mm_exact_roundtrip', 'mm_famous_heavy'],"), '后段做市三臂清单');
+  assert.strictEqual((rsrc.match(/'mm_exact_roundtrip'/g) || []).length, 2, '注册表源码带引号臂码恰 2 处（普通做市币清单 + T363 续后段做市两臂清单）');
+  assert.ok(rsrc.includes("factorCheckArmActivate: ['mm_exact_roundtrip', 'mm_famous_heavy'],"), '后段做市两臂清单（PT217 删 mm_heavy_sell_pressure）');
   assert.ok(rsrc.includes("'mm_multi_wallet_bundle', 'mm_exact_roundtrip', 'mm_big_block_buy', 'mm_first_block_pump_fade', 'mm_famous_heavy', 'mm_thin_main_blocks', 'mm_tail_quiet'],"), '普通做市币清单末位');
 });
 

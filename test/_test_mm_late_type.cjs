@@ -1,6 +1,6 @@
 #!/usr/bin/env node
 /**
- * T363 做市币-后段做市（market_maker_late_pit / PT216 / 主包 P31）零 DB 零网络单测。
+ * T363 做市币-后段做市（market_maker_late_pit / PT217 / 主包 P31）零 DB 零网络单测。
  * T363 修订（2026-12-17）：用户「形成做市币形态的窗口需要有一定长度才行；要求高一点，不应该会增加这么多交易」
  * ——窗口加长：tokenAgeSec>=90 / actTotalBnb60s>=4 / actTradesPerSec30s>=1.5 / blockGapLe1Pct64>=60 /
  * bundle2WalletBnbShareWin32Pct>=60（32 闭合买入块）/ tradedBlkWin60s>=16。
@@ -13,7 +13,7 @@
  *
  * A. 新 FA 窗口键口径：actTradesPerSec / actTradesPerSec30s / tradedBlkWin30s / tradedBlkWin60s / bundle2WalletBnbShareWinPct / bundle2WalletBnbShareWin32Pct（含边界与 defer 乱序）；
  *    子集快速路径逐键等于全量；FactorBuilder 时序快照透传
- * B. 注册表条目 PT216：active:true 缺省激活 / 判据逐字 / policy 全豁+塞单门 / 排位紧跟 mm_early_confirm；
+ * B. 注册表条目 PT217：active:true 缺省激活 / 判据逐字 / policy 全豁+塞单门（显式激活两臂，PT217 删 mm_heavy_sell_pressure）/ 排位紧跟 mm_early_confirm；
  *    判据引用的键全在 FA 键集；SFM / MMY 实盘帧真值表 + 每条子句边界
  * C. 两层同文：主包 P31 绑定新类型、condition ≡ 注册表、signalGate 同 P26、buyPhase first / cards 4；
  *    preFilter 红线 14（下界 90s=1.5min，不抬首回合并集下界 0.05）；validatePack 通过
@@ -52,7 +52,7 @@ const LATE_COND = 'tokenAgeSec >= 90 '
     + 'AND minMaxBlockSpan >= 8 '
     + 'AND priceVsMean180Pct >= 10 AND chg30Pct >= 0 '
     + 'AND athVsLaunchPct <= 500';
-const LATE_ARMS = ['mm_heavy_sell_pressure', 'mm_exact_roundtrip', 'mm_famous_heavy'];
+const LATE_ARMS = ['mm_exact_roundtrip', 'mm_famous_heavy'];
 const LATE_POLICY = { factorCheckArms: 'skip', factorCheckArmActivate: LATE_ARMS, actFront: 'pass', cheatCheck: 'skip', buyPoint: 'stuffingOnly' };
 
 let pass = 0, fail = 0;
@@ -308,9 +308,9 @@ check('A6 子集快速路径（buildTriggerFactorMap）六新键逐键等于全�
 
 // ═══════════════════════════════════════════════════════════════════════════
 console.log('B. 注册表条目与判据真值表');
-check('B1 注册表条目：PT216 / active:true 缺省激活 / label / condition ≡ 草案 / policy 全豁+塞单门 / 排位紧跟 mm_early_confirm', () => {
+check('B1 注册表条目：PT217 / active:true 缺省激活 / label / condition ≡ 草案 / policy 全豁+塞单门（两臂）/ 排位紧跟 mm_early_confirm', () => {
     assert.ok(LATE, 'market_maker_late_pit 缺失');
-    assert.strictEqual(R.POINT_TYPE_VERSION, 'PT216');
+    assert.strictEqual(R.POINT_TYPE_VERSION, 'PT217');
     assert.strictEqual(LATE.active, true, 'T363 续五落定：缺省激活');
     assert.strictEqual(LATE.label, '做市币-后段做市-每块有交易-同块钱包成对买入-台阶式拉盘-中途回调次低价坑');
     assert.strictEqual(LATE.condition, LATE_COND);
@@ -390,7 +390,7 @@ check('B4 每条子句边界（含等号/严格不等/null fail-closed）：恰�
     }
 });
 
-check('B5 policy 经决策核：显式激活三臂（卖压偏重 / 原数往返 / famous 过重）+ AF pass + cheat skip + BP stuffingOnly；命中三臂任一拒，其余做市臂命中不拦，塞单门仍拦', () => {
+check('B5 policy 经决策核：显式激活两臂（原数往返 / famous 过重；PT217 删卖压偏重臂）+ AF pass + cheat skip + BP stuffingOnly；命中激活两臂拒，卖压偏重/其余做市臂命中不拦，塞单门仍拦', () => {
     const act = GL.resolveGateActivation(LATE.policy);
     assert.deepStrictEqual([act.fp, act.fpActiveArms, act.af, act.cheat, act.bp], ['skip', LATE_ARMS, 'pass', 'skip', 'stuffingOnly']);
     assert.deepStrictEqual(act.fpExempt, []);
@@ -420,16 +420,17 @@ check('B5 policy 经决策核：显式激活三臂（卖压偏重 / 原数往返
     // 干净帧：过
     const clean = evalDec({});
     assert.deepStrictEqual([clean.fp.pass, clean.dec.pass, clean.dec.primary], [true, true, null]);
-    // 三臂逐条：触发帧当场拒（armed 模式只拦激活臂）
+    // 激活两臂逐条：触发帧当场拒（armed 模式只拦激活臂）；PT217：卖压偏重臂已从本类型 policy 删除 → 命中也不拦
     const h = evalDec({ tradesNetBuyRatioLongWin: 40, currentVsLaunchPct: 150 });
-    assert.deepStrictEqual([h.fp.pass, h.fp.reason, h.dec.pass, h.dec.primary], [false, 'mm_heavy_sell_pressure', false, { gate: 'fp', code: 'factor_gate_mm_heavy_sell_pressure' }]);
+    assert.deepStrictEqual([h.fp.pass, h.dec.pass, h.dec.primary], [true, true, null], 'PT217 卖压偏重臂不在后段做市激活清单 → 命中只展示不拦');
+    assert.ok(!act.fpActiveArms.includes('mm_heavy_sell_pressure'), '卖压偏重臂不在后段做市激活清单');
     const hEx = evalDec({ tradesNetBuyRatioLongWin: 40, currentVsLaunchPct: 100 });
-    assert.deepStrictEqual([hEx.fp.pass, hEx.dec.pass], [true, true], '卖压偏重臂 ≤110% 豁免放行');
+    assert.deepStrictEqual([hEx.fp.pass, hEx.dec.pass], [true, true]);
     const ex = evalDec({ exactRoundTripSellSharePct: 60, crossWalletExactSellCount: 2 });
     assert.deepStrictEqual([ex.fp.pass, ex.fp.reason, ex.dec.pass, ex.dec.primary], [false, 'mm_exact_roundtrip', false, { gate: 'fp', code: 'factor_gate_mm_exact_roundtrip' }]);
     const fam = evalDec({ famousBuySharePct: 8 });
     assert.deepStrictEqual([fam.fp.pass, fam.fp.reason, fam.dec.pass, fam.dec.primary], [false, 'mm_famous_heavy', false, { gate: 'fp', code: 'factor_gate_mm_famous_heavy' }]);
-    // 未激活做市臂（如巨大购买块 / 臭名昭著 / 快速拉盘等）命中不拦（policy 只挂三条）
+    // 未激活做市臂（如卖压偏重〔PT217 起〕/ 巨大购买块 / 臭名昭著 / 快速拉盘等）命中不拦（policy 只挂两条）
     const un = evalDec({ notoriousWalletCircPct: 15, maxBlockBuyBnb: 3.2, dumpingBuyerMaxBuyBnb: 1.6, dumpingBuyerLastSellSec: 3,
         bundle2WalletBnbSharePct: 95.45, tradedBlkChg10Pct: 124.46, riseConcentrationPct: 100, tradesNetBuyRatioLongWin: 90 });
     assert.deepStrictEqual([un.fp.pass, un.dec.pass, un.dec.primary], [true, true, null], '未激活做市臂命中只展示不拦');
