@@ -517,8 +517,9 @@ console.log('G. T242 实验级点位类型激活（2026-11-26 用户指令「将
     throwsWith(() => assertLegPointTypeBindings([{ priority: 16, pointType: 'nope' }], true), '绑定非法 "nope"');
     throwsWith(() => assertLegPointTypeBindings([{ priority: 19, pointType: 'steady_trend_climb' }], false), '未启用 modules.pointType');
   });
-  check('G12 注册表自洽：注册表缺省下未激活=独舞 strongbacker_solo_dance（T356）/ 未火低活 unfired_low_activity（T356）/ 高点站住 high_hold_retail（T317）；旧做市 market_maker_rhythm_pit T362 重新激活；normal 末位', () => {
-    assert.deepStrictEqual(IDS.filter((id) => !registryDefault[id]), ['strongbacker_solo_dance', 'market_maker_late_pit', 'unfired_low_activity', 'high_hold_retail']);
+  check('G12 注册表自洽：注册表缺省下未激活=独舞 strongbacker_solo_dance（T356）/ 未火低活 unfired_low_activity（T356）/ 高点站住 high_hold_retail（T317）；旧做市 T362 与 T363 后段做市 T363续五落定 缺省激活；normal 末位', () => {
+    assert.deepStrictEqual(IDS.filter((id) => !registryDefault[id]), ['strongbacker_solo_dance', 'unfired_low_activity', 'high_hold_retail']);
+    assert.strictEqual(registryDefault.market_maker_late_pit, true);
     assert.strictEqual(IDS[IDS.length - 1], 'normal');
   });
   check('G13 源码锁：引擎三处消费（_resolveStrategyPack 解析+绑定防线 / _buildStrategyConfig 过滤 / _classifyPointType 传表）', () => {

@@ -1,6 +1,6 @@
 #!/usr/bin/env node
 /**
- * T363 做市币-后段做市（market_maker_late_pit / PT214 / 主包 P31）零 DB 零网络单测。
+ * T363 做市币-后段做市（market_maker_late_pit / PT215 / 主包 P31）零 DB 零网络单测。
  * T363 修订（2026-12-17）：用户「形成做市币形态的窗口需要有一定长度才行；要求高一点，不应该会增加这么多交易」
  * ——窗口加长：tokenAgeSec>=90 / actTotalBnb60s>=4 / actTradesPerSec30s>=1.5 / blockGapLe1Pct64>=60 /
  * bundle2WalletBnbShareWin32Pct>=60（32 闭合买入块）/ tradedBlkWin60s>=16。
@@ -13,7 +13,7 @@
  *
  * A. 新 FA 窗口键口径：actTradesPerSec / actTradesPerSec30s / tradedBlkWin30s / tradedBlkWin60s / bundle2WalletBnbShareWinPct / bundle2WalletBnbShareWin32Pct（含边界与 defer 乱序）；
  *    子集快速路径逐键等于全量；FactorBuilder 时序快照透传
- * B. 注册表条目 PT214：active:false / 判据逐字 / policy 全豁+塞单门 / 排位紧跟 mm_early_confirm；
+ * B. 注册表条目 PT215：active:true 缺省激活 / 判据逐字 / policy 全豁+塞单门 / 排位紧跟 mm_early_confirm；
  *    判据引用的键全在 FA 键集；SFM / MMY 实盘帧真值表 + 每条子句边界
  * C. 两层同文：主包 P31 绑定新类型、condition ≡ 注册表、signalGate 同 P26、buyPhase first / cards 4；
  *    preFilter 红线 14（下界 90s=1.5min，不抬首回合并集下界 0.05）；validatePack 通过
@@ -308,10 +308,10 @@ check('A6 子集快速路径（buildTriggerFactorMap）六新键逐键等于全�
 
 // ═══════════════════════════════════════════════════════════════════════════
 console.log('B. 注册表条目与判据真值表');
-check('B1 注册表条目：PT214 / active:false / label / condition ≡ 草案 / policy 全豁+塞单门 / 排位紧跟 mm_early_confirm', () => {
+check('B1 注册表条目：PT215 / active:true 缺省激活 / label / condition ≡ 草案 / policy 全豁+塞单门 / 排位紧跟 mm_early_confirm', () => {
     assert.ok(LATE, 'market_maker_late_pit 缺失');
-    assert.strictEqual(R.POINT_TYPE_VERSION, 'PT214');
-    assert.strictEqual(LATE.active, false, '试验臂：active:false 缺省不激活');
+    assert.strictEqual(R.POINT_TYPE_VERSION, 'PT215');
+    assert.strictEqual(LATE.active, true, 'T363 续五落定：缺省激活');
     assert.strictEqual(LATE.label, '做市币-后段做市-每块有交易-同块钱包成对买入-台阶式拉盘-中途回调次低价坑');
     assert.strictEqual(LATE.condition, LATE_COND);
     assert.deepStrictEqual(LATE.policy, LATE_POLICY);
@@ -320,7 +320,7 @@ check('B1 注册表条目：PT214 / active:false / label / condition ≡ 草案 
     assert.strictEqual(ids.indexOf(LATE_ID), ids.indexOf('mm_early_confirm') + 1, '紧随早买待确认之后');
     assert.strictEqual(ids[ids.indexOf(LATE_ID) + 1], 'unfired_low_activity');
     const eff = R.POINT_TYPES.filter((t) => t.active !== false).map((t) => t.id);
-    assert.ok(!eff.includes(LATE_ID), '缺省有效阶梯不含后段做市');
+    assert.ok(eff.includes(LATE_ID), '缺省有效阶梯含后段做市');
 });
 
 check('B2 判据引用键全在 FA 键集；注册表自校验通过；validateCondition 通过', () => {

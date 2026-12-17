@@ -68,10 +68,10 @@ function testA() {
   const rows = P.rows(TYPES, BOUND, { ...defaults, steady_trend_climb: false });
   check('A8 行模型：注册表顺序 / normal 标记 / 专属腿挂到对应类型 / 未勾如实 / 未激活缺省如实',
     [rows.map((r) => r.id), rows.filter((r) => r.isNormal).map((r) => r.id), rows.filter((r) => r.legs.length).map((r) => [r.id, r.legs]), rows.find((r) => r.id === 'steady_trend_climb').checked, rows.filter((r) => !r.registryActive).map((r) => r.id)],
-    [IDS, ['normal'], [['downtrend_recovery_reentry', ['P22']], ['stall_recovery_reentry', ['P23']], ['mm_recovery_reentry', ['P30']], ['famous_holder_cold_pit', ['P16']], ['strongbacker_solo_dance', ['P17']], ['steady_trend_climb', ['P19']], ['market_maker_rhythm_pit', ['P20']], ['market_maker_regular_pit', ['P26']], ['mm_early_confirm', ['P29']], ['market_maker_late_pit', ['P31']], ['high_hold_retail', ['P27']]], false, ['strongbacker_solo_dance', 'market_maker_late_pit', 'unfired_low_activity', 'high_hold_retail']]);
-  check('A9 摘要：缺省态（T356 独舞/未火低活 + T317 高点站住未激活；T362 起旧做市强势做市币重新激活；P17/P27 随类型停用，P20/P22/P23/P26/P29/P30 组装）', P.summary(TYPES, BOUND, defaults), { activeN: 11, inactiveN: 4, disabledLegs: ['P17', 'P27', 'P31'] });
+    [IDS, ['normal'], [['downtrend_recovery_reentry', ['P22']], ['stall_recovery_reentry', ['P23']], ['mm_recovery_reentry', ['P30']], ['famous_holder_cold_pit', ['P16']], ['strongbacker_solo_dance', ['P17']], ['steady_trend_climb', ['P19']], ['market_maker_rhythm_pit', ['P20']], ['market_maker_regular_pit', ['P26']], ['mm_early_confirm', ['P29']], ['market_maker_late_pit', ['P31']], ['high_hold_retail', ['P27']]], false, ['strongbacker_solo_dance', 'unfired_low_activity', 'high_hold_retail']]);
+  check('A9 摘要：缺省态（T356 独舞/未火低活 + T317 高点站住未激活；T362 旧做市重新激活；T363 续五落定后段做市缺省激活；P17/P27 随类型停用，P20/P22/P23/P26/P29/P30/P31 组装）', P.summary(TYPES, BOUND, defaults), { activeN: 12, inactiveN: 3, disabledLegs: ['P17', 'P27'] });
   check('A10 摘要：只激活 normal → 专属腿 P16~P30 全停', P.summary(TYPES, BOUND, onlyOn()), { activeN: 1, inactiveN: IDS.length - 1, disabledLegs: ['P16', 'P17', 'P19', 'P20', 'P22', 'P23', 'P26', 'P27', 'P29', 'P30', 'P31'] });
-  check('A11 摘要：无专属腿的类型停用不进停用腿清单（缺省态停用腿 = P17 / P27 / P31；unfired 无专属腿不计）', P.summary(TYPES, BOUND, defaults).disabledLegs, ['P17', 'P27', 'P31']);
+  check('A11 摘要：无专属腿的类型停用不进停用腿清单（缺省态停用腿 = P17 / P27；unfired 无专属腿不计）', P.summary(TYPES, BOUND, defaults).disabledLegs, ['P17', 'P27']);
 }
 
 function testB() {
