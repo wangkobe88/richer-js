@@ -10,7 +10,7 @@
  *     2eca8e3b w48p 3600 PT192 v134 <ids…> > logs/run-parallel-w48p.out 2>&1 &
  *
  * 闸门（红线 15，同 serial）：指定提交是 HEAD 祖先 ∧ 工作树已跟踪文件干净 ∧ 树内版本断言
- * （期望 PT / FP / 普通做市币激活 / 强势做市币不激活）∧ 当前无任何回测在跑（DB running/initializing
+ * （期望 PT / FP / 普通做市币激活；T362 起强势做市币可激活，不再要求其停用）∧ 当前无任何回测在跑（DB running/initializing
  * backtest；虚拟/实盘不拦）∧ 所有目标实验是 backtest 模式。
  *
  * 并行与缓存安全（scheduler = scripts/lib/backtest-parallel-plan.cjs）：
@@ -112,7 +112,7 @@ const S=require('./src/market-analysis/sell-point-type-router.js');
 console.log('VERSION_CHECK HEAD='+process.argv[1]+' PT='+R.POINT_TYPE_VERSION+' FP='+FP.FACTOR_PREBUY_VERSION+' SPT='+S.SELL_POINT_TYPE_VERSION
   +' active='+R.POINT_TYPES.filter(t=>t.active!==false).map(t=>t.id).join(','));
 const mm=R.POINT_TYPES.find(t=>t.id==='market_maker_regular_pit');
-const ok=R.POINT_TYPE_VERSION===process.argv[2]&&!!mm&&mm.active===true&&R.POINT_TYPES.find(t=>t.id==='market_maker_rhythm_pit').active===false&&FP.FACTOR_PREBUY_VERSION===process.argv[3];
+const ok=R.POINT_TYPE_VERSION===process.argv[2]&&!!mm&&mm.active===true&&!!R.POINT_TYPES.find(t=>t.id==='market_maker_rhythm_pit')&&FP.FACTOR_PREBUY_VERSION===process.argv[3];
 console.log('  普通做市币因子门激活臂='+JSON.stringify(mm.policy.factorCheckArmActivate));
 process.exit(ok?0:3);
 `;
@@ -122,7 +122,7 @@ process.exit(ok?0:3);
     process.stdout.write(out);
   } catch (e) {
     if (e.stdout) process.stdout.write(String(e.stdout));
-    fail(`树内版本断言不过（期望 ${EXPECT_PT} / ${EXPECT_FP} / 普通做市币激活 / 强势做市币不激活）`);
+    fail(`树内版本断言不过（期望 ${EXPECT_PT} / ${EXPECT_FP} / 普通做市币激活；T362 起强势做市币可激活，不再要求其停用）`);
   }
   note(`━━ 闸门③ 无其它回测在跑（DB running/initializing backtest）`);
   const db = dbClient();
