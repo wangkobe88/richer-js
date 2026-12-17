@@ -10763,4 +10763,4 @@ AND tradedBlkCount >= 3 AND minMaxBlockSpan >= 3
 - `scripts/deploy-trading-strategy.cjs`：`ENTRY_DESC` 前缀记本裁定；主包 `trading-standard-v1` v144 → **v145**（PT219 不变；纯卖腿条件，零 FA/FP/PT 改动）。
 - 单测 `test/_test_profit_lock_exit.cjs` 更新：A1（无 `boughtByPointType` 前缀）、A5（因子键不再含 `boughtByPointType`）、B4（做市/非做市/`null` 等全部买入点类型同帧命中）、E1/E2（`classifyExitKind` 按两签名字符串归 `mm_exit`，条件不含 `boughtByPointType`）；`_test_corrective_reentry` / `_test_mm_recovery_reentry`（主包卖腿归类恰四条 mm_exit 不变）/ `_test_sell_gate_layer` 206 / `_test_strategy_pack` 87 / `_test_sell_debounce_leg_config` 284 / `_test_signals_leg_lookup` 53 / `_test_fp_arm_add_mix` 59 / `_test_gate_layer` 125 / `_test_strategy_library_validate_legs` 81 等回归全绿。
 
-*状态*：代码与主包待部署（主包 v144 → v145 待 182 `--commit`；引用实验重启/重跑生效）。未单独跑五窗引擎 A/B（用户直接裁定放开范围）。
+*状态*：代码已落 main（`afa661dc`）；主包 `trading-standard-v1` **v144 → v145 已部署**（182 隔离工作树 `/home/ubuntu/richer-js-t360x3` @ `afa661dc`，闸门 HEAD 硬断言 + 树内 PT219/条件无 `boughtByPointType`/`classifyExitKind=mm_exit` 断言 + dry-run 通过后 `node scripts/deploy-trading-strategy.cjs --commit`：✅ 已更新 v144 → v145；回读 DB v145 buy 8 / sell 20，profitLockExit 条件五档、无类型前缀）；引用实验重启/重跑生效。未单独跑五窗引擎 A/B（用户直接裁定放开范围）。
