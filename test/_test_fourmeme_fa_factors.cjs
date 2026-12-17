@@ -912,6 +912,8 @@ function scenarioFactorKeys(FA, baselineKeys) {
         'bundle4WalletBuyerSharePct',
         // T366 多钱包块内每钱包买额中位 BNB（小额多钱包捆绑门 mm_multi_wallet_bundle 金额判据键）——详见 _test_mm_multi_wallet_bundle_arm.cjs
         'bundle4WalletPerWalletMedianBnb',
+        'microBundleBlockStreak',
+        'microBundleBlockCount',
         // T367 买入前提失效因子（待确认∧未确认∧超时/门拒=1，否则 0；策略包因子卖腿 premiseFailExit 触发条件）——详见 _test_entry_premise.cjs
         'entryPremiseFailed',
         // T326 原数买回原数卖回三键（同钱包累计买卖相等钱包占比 / 卖单中「原数卖回」笔数占比 % / 跨地址同额配对卖单数；

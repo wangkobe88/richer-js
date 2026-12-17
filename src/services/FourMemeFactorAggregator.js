@@ -194,6 +194,17 @@ const SLAM_NO_COVER = Object.freeze({
     ringMaxLen: 5000,
 });
 const SLAM_NO_COVER_TYPES = Object.freeze(['mm_early_confirm', 'market_maker_regular_pit', 'market_maker_rhythm_pit']);
+// T383 做市买点帧门·连续小额多钱包捆绑块（2026-12-18 用户看 t380 五窗 w0 票 能源币 0xdbee62e4…7777
+//   「买入前形态极差，属于超小额捆绑买入占比极高」→ 读 ticks 后用户「捆绑数量多/额度小到不正常…重新设计门…
+//   同一区块内买入钱包数 >= 4 跟当前形态还是有点差异，把 4 改大一些」）——
+//   「小额多钱包块」= 块内买入钱包数 >= 6 ∧ 该块每钱包买入额中位 <= 0.08 BNB（原料=state._blockBuyWalletBnbAll，
+//   全史不裁、乱序回推收敛，与 bundle4WalletPerWalletMedianBnb 同源同写点）；
+//   microBundleBlockStreak = 块号严格相邻（bn+1）的小额多钱包块最长连续数；microBundleBlockCount = 总块数。
+//   五窗 t380 753 个已执行买票买点前全量扫描（K6/M0.08/连续 3 块）：命中 2 票全负（能源币 −0.053 / 买入 亏死没事
+//   −0.044）Σ −0.097、0 正收益误伤；K5/K7/K8/K9 与 M 0.06/0.10 邻域全负无误伤；放宽到连续 2 块或允许空块
+//   会放进赢家（R2 42 票 +0.294；块差≤2 13 票含 BPQW +0.07）→ 必须严格相邻且 ≥3 块。
+const MICRO_BUNDLE_MIN_WALLETS = 6;
+const MICRO_BUNDLE_MAX_PER_WALLET_MEDIAN_BNB = 0.08;
 /** T326 增量维护用：桶 buyMin 变化后重扫最小序两件（与 rtBookContribution 扫描序一致） */
 function _rtBookRefreshMin(bk) {
     let min1 = Infinity, w1 = null, min2 = Infinity;
@@ -8807,6 +8818,31 @@ class FourMemeFactorAggregator extends EventEmitter {
                 _bundle4WalletPerWalletMedianBnb = parseFloat(_pwMed.toFixed(4));
             }
         }
+        // T383 连续小额多钱包捆绑块（先算成标量再写普通键；判据常量=MICRO_BUNDLE_MIN_WALLETS /
+        //   MICRO_BUNDLE_MAX_PER_WALLET_MEDIAN_BNB）：小块 = 块内买入钱包数 >= MICRO_BUNDLE_MIN_WALLETS 且
+        //   块内每钱包买入额中位 <= MICRO_BUNDLE_MAX_PER_WALLET_MEDIAN_BNB；streak = 块号严格相邻（bn+1）
+        //   的小块最长连续数。原料=_blockBuyWalletBnbAll（T366 同源全史 Map，乱序回推收敛）。
+        let _microBundleBlockStreak = 0;
+        let _microBundleBlockCount = 0;
+        if (_needAny(['microBundleBlockStreak', 'microBundleBlockCount'])) {
+            const _microBns = [];
+            for (const [_mbn, _mwMap] of state._blockBuyWalletBnbAll) {
+                if (_mwMap.size < MICRO_BUNDLE_MIN_WALLETS) continue;
+                const _mvals = [..._mwMap.values()].sort((a, b) => a - b);
+                const _mmid = _mvals.length >> 1;
+                const _mmed = _mvals.length % 2 === 1 ? _mvals[_mmid] : (_mvals[_mmid - 1] + _mvals[_mmid]) / 2;
+                if (_mmed <= MICRO_BUNDLE_MAX_PER_WALLET_MEDIAN_BNB) _microBns.push(Number(_mbn));
+            }
+            _microBns.sort((a, b) => a - b);
+            _microBundleBlockCount = _microBns.length;
+            let _mrun = 0;
+            let _mprev = null;
+            for (const _mbn of _microBns) {
+                _mrun = (_mprev !== null && _mbn - _mprev === 1) ? _mrun + 1 : 1;
+                if (_mrun > _microBundleBlockStreak) _microBundleBlockStreak = _mrun;
+                _mprev = _mbn;
+            }
+        }
         // T326 原数买回原数卖回三键（先算成标量再写普通键；分母/缺证据口径见各键注）
         const _exactRoundTripWalletSharePct = state._buyerAddresses.size > 0
             ? parseFloat((100 * state._rtWalletExactCount / state._buyerAddresses.size).toFixed(2))
@@ -9688,6 +9724,12 @@ class FourMemeFactorAggregator extends EventEmitter {
             // 买入额的合并中位数（全史不裁、含当前开放块；无 >=4 钱包块 = null 缺证据）。做市买点帧门
             // mm_multi_wallet_bundle 的「小额捆绑才拦、大额捆绑豁免」金额判据键（仅普通做市币激活）。
             bundle4WalletPerWalletMedianBnb: _bundle4WalletPerWalletMedianBnb,
+            // T383 做市买点帧门·连续小额多钱包捆绑块（做市买点帧门 mm_micro_bundle_streak 判据源）：
+            // microBundleBlockStreak = 块号严格相邻（bn+1）的「小额多钱包块」（同块买入钱包数 ≥6 ∧ 该块每钱包
+            //   买入额中位 ≤0.08 BNB）最长连续数（无块=0 有证据零值）；microBundleBlockCount = 此类块总数。
+            //   原料=_blockBuyWalletBnbAll（T366 同源），显式激活臂（ACTIVATION_ONLY）激活方=做市系四类型。
+            microBundleBlockStreak: _microBundleBlockStreak,
+            microBundleBlockCount: _microBundleBlockCount,
             // T326 原数买回原数卖回三键（做市买点帧门 mm_exact_roundtrip / FP88 判据源，仅普通做市币激活）：
             // exactRoundTripWalletSharePct = 累计买入 token ≈ 累计卖出 token 的钱包数 ÷ 全史买入钱包数 ×100
             //   （同钱包精确往返平仓；无买入钱包=null fail-open）
@@ -10390,4 +10432,8 @@ FourMemeFactorAggregator.MM_NO_BUY_EXIT = Object.freeze({
 // T379 早期单块砸盘无承接硬出口参数 + 适用买入点类型（单一真相源——引擎 / 单测 / 台账对锁）
 FourMemeFactorAggregator.SLAM_NO_COVER = SLAM_NO_COVER;
 FourMemeFactorAggregator.SLAM_NO_COVER_TYPES = SLAM_NO_COVER_TYPES;
+// T383 做市买点帧门·连续小额多钱包捆绑块阈值（单一真相源——FA 计算 / 门臂文案 / 单测对锁）
+FourMemeFactorAggregator.MICRO_BUNDLE_LINES = Object.freeze({
+    minWallets: MICRO_BUNDLE_MIN_WALLETS, maxPerWalletMedianBnb: MICRO_BUNDLE_MAX_PER_WALLET_MEDIAN_BNB,
+});
 module.exports = FourMemeFactorAggregator;

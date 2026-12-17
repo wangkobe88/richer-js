@@ -11028,3 +11028,26 @@ AND tradedBlkCount >= 3 AND minMaxBlockSpan >= 3
 - 文档：`docs/当前最优买卖策略.md` 顶部 T381 注记 + 两臂表格行阈值更新。
 
 *状态*：代码/单测/台账/文档完成；按用户选择**未跑五窗引擎 A/B**（新阈值在 t380 五窗上的净额/ROI 效果未验证；如需对拍另行按 T376 流程跑五窗同代码 ctl vs arm）；主包无需部署；新启动实验吃到 FP115/PT225，存量实验/已跑回测仍按旧行。
+
+---
+
+## T383 做市买点帧门·连续小额多钱包捆绑块臂 `mm_micro_bundle_streak`（FP116 → FP117 / PT226 → PT227；激活方=做市系四类型；2026-12-18 用户裁定）
+
+*起因/裁定*：用户看 `t380-w0` 票 能源币 `0xdbee62e4…7777`（flap，创建 2026-12-16T09:58:56Z，买点 09:59:03.35 / age 7.35s）信号页「买入前形态极差，属于超小额捆绑买入占比极高」→ 查证：09:59:01.55 早买确认 P29 帧被 `mm_pure_pair_share` 拦（`bundle2WalletBnbSharePct=100%`），1.8s 后数据跨过强势做市币判据改判 `market_maker_rhythm_pit`（P20 首买）→ 强势做市币 policy 只激活 `mm_empty_blk_rate`（空块率 35.71% ≤60 放行）→ 成交 0.2 BNB → 14 秒内 −26.6% 全清（−0.0533 BNB）。读 ticks：买点前块 139661415/417/418/419/420 连续 5 块各 6/6/13/14/11 个不同钱包、每钱包 0.04~0.06 BNB（块内中位 0.048~0.052），同一聚合路由 `0x9689992f…` 下 47/55 笔、32 个多钱包买家里 12 个跨块重复回买；买入后 t+21s 同一批钱包同块 25 笔集体卖出 → 批量钱包脚本循环小额扫单。用户「捆绑数量多/额度小到不正常，你阅读下 ticks，然后重新设计门」→ 初版每块钱包数线 4 → 用户「不要误伤…同一区块内买入钱包数 >= 4 跟当前形态还是有点差异，我觉得把 4 改大一些」→ 取 6。
+
+*判据（新因子 + 新臂）*：`mm_micro_bundle_streak` = FA 新键 `microBundleBlockStreak >= 3`——「小额多钱包块」= 同块买入钱包数（wallet = sender||trader）`>= 6` ∧ 该块每钱包买入额中位 `<= 0.08 BNB`（FA 常量 `MICRO_BUNDLE_LINES = {minWallets: 6, maxPerWalletMedianBnb: 0.08}`；原料复用 `state._blockBuyWalletBnbAll` 全史块表，T366 同源零新写点）；`microBundleBlockStreak` = 块号严格相邻（bn+1）的小额多钱包块最长连续数（`microBundleBlockCount` 留痕总块数）。键缺席 / 非有限数 fail-open；显式激活臂（`ACTIVATION_ONLY_ARM_CODES` 末位）；激活方=做市系四类型（`market_maker_rhythm_pit` / `market_maker_regular_pit` / `mm_early_confirm` / `market_maker_late_pit`）；确认帧补门跳过（`CONFIRM_GATE_SKIP_ARM_CODES`）；主包 / 触发层条件零改动。
+
+*五窗静态（t380 五窗 753 个已执行买票逐票拉买点前 ticks 重算；只定方向）*：
+- K6/M0.08/连续 3 块：命中 2 票全负 Σ −0.097 B（能源币 −0.053 强势做市；买入 亏死没事 −0.044 早买确认），0 正收益误伤；K5/K7/K8/K9 与 M 0.06/0.10 邻域全负无误伤；K4/M0.08 初版命中 6 票全负 −0.244（强势 2 / 后段 3 / 早买 1）。
+- 边界（反证）：连续 2 块 42 票 +0.294（含羊高/中国第一等 10 张赢家）→ 必须 ≥3；允许 1 个空块（块差 ≤2）13 票含 BPQW +0.07；M0.12 含 CC +0.12 → 必须严格相邻 + 中位 ≤0.08。
+- 对照：现有做市门臂抄到强势做市币均净正（`mm_multi_wallet_bundle` 19 票 +0.6208 / `mm_pure_pair_share` 34 票 +0.6127 / `mm_pulse_leg` 27 票 +0.5711）→ 不作为激活方。
+
+*实现*：
+- `src/services/FourMemeFactorAggregator.js`：常量 `MICRO_BUNDLE_MIN_WALLETS=6`、`MICRO_BUNDLE_MAX_PER_WALLET_MEDIAN_BNB=0.08`；`_buildFactorMap` 新键 `microBundleBlockStreak` / `microBundleBlockCount`（`_needAny` 守卫；先算标量再写普通键）；静态挂载 `MICRO_BUNDLE_LINES`。
+- `src/market-analysis/factor-pre-buy-check.js`：`FACTOR_PREBUY_VERSION` → **FP117**（T382 由并行会话占号）；`MM_MICRO_BUNDLE_MIN_STREAK=3`、`armMmMicroBundleStreak`；`FACTOR_GATE_CATEGORY_BY_ID`=`organized`、门码表/显式激活臂集末位、`CONFIRM_GATE_SKIP_ARM_CODES` 追加、门行「组织性协同·连续小额多钱包捆绑块」、onlyHits / buildFactorGates 接线、导出。
+- `src/market-analysis/point-type-router.js`：`POINT_TYPE_VERSION` → **PT227**；做市系四类型 policy.factorCheckArmActivate 各追加 `'mm_micro_bundle_streak'`（普通做市 18→19、早买 13→14、后段 2→3、强势 1→2）。
+- Web：`experiment_signals.js` 类别镜像 `mm_micro_bundle_streak: 'organized'`；模板脚本 ?v=479→480。
+- 单测：新增 `_test_mm_micro_bundle_streak.cjs`（11 断言）；受影响臂测试的位置/计数/版本锁同步；`scripts/mm-early-study/ab-definition-confirm.cjs` EARLY_ONLY_ARMS 追加。
+- 文档：`docs/当前最优买卖策略.md` 顶部 T383 注记。
+
+*状态*：代码/单测/台账/文档完成；未跑五窗引擎 A/B（按用户选择只改代码 + 单测）；主包无改动无需部署；新启动实验吃到 FP117/PT227。

@@ -138,9 +138,9 @@ const mmType = R.POINT_TYPES.find((t) => t.id === 'market_maker_rhythm_pit');
 const p20 = PACK.buyLegs.find((l) => l.priority === 20);
 const CLAUSE = '(emptyBlkRateSinceMcap11Pct IS NULL OR emptyBlkRateSinceMcap11Pct <= 60)';
 const ARM = 'mm_empty_blk_rate';
-check('C1 版本 PT225 / FP115；门臂常量与真值表（null/缺席/60 不命中，60.01/67.57 命中）', () => {
-    assert.strictEqual(R.POINT_TYPE_VERSION, 'PT225');
-    assert.strictEqual(FP.FACTOR_PREBUY_VERSION, 'FP115');
+check('C1 版本 PT224 / FP114；门臂常量与真值表（null/缺席/60 不命中，60.01/67.57 命中）', () => {
+    assert.strictEqual(R.POINT_TYPE_VERSION, 'PT227');
+    assert.strictEqual(FP.FACTOR_PREBUY_VERSION, 'FP117');
     assert.strictEqual(FP.MM_EMPTY_BLK_RATE_MAX_PCT, 60);
     assert.deepStrictEqual(FP.armMmEmptyBlkRate({ emptyBlkRateSinceMcap11Pct: null }), { hit: false, emptyBlkRateSinceMcap11Pct: null });
     assert.deepStrictEqual(FP.armMmEmptyBlkRate({}), { hit: false, emptyBlkRateSinceMcap11Pct: null });
@@ -151,16 +151,16 @@ check('C1 版本 PT225 / FP115；门臂常量与真值表（null/缺席/60 不�
 });
 check('C2 注册三件：显式激活臂集末位 / 门码表末位 [本臂] / 类别=活跃度流动性', () => {
     assert.ok(FP.ACTIVATION_ONLY_ARM_CODES.has(ARM));
-    assert.strictEqual([...FP.ACTIVATION_ONLY_ARM_CODES].pop(), 'mm_low_block_liquidity');
+    assert.strictEqual([...FP.ACTIVATION_ONLY_ARM_CODES].slice(-2)[0], 'mm_low_block_liquidity');
     assert.deepStrictEqual(FP.GATE_ARM_CODES[ARM], [ARM]);
-    assert.strictEqual(Object.keys(FP.GATE_ARM_CODES).pop(), 'mm_low_block_liquidity');
+    assert.strictEqual(Object.keys(FP.GATE_ARM_CODES).slice(-2)[0], 'mm_low_block_liquidity');
     assert.strictEqual(FP.FACTOR_GATE_CATEGORY_BY_ID[ARM], 'liquidity');
 });
 check('C3 激活方唯一=强势做市币（condition 与主包 P20 已撤销子句；其它类型一律不含本臂）', () => {
     const activators = R.POINT_TYPES.filter((t) => ((t.policy && t.policy.factorCheckArmActivate) || []).includes(ARM)).map((t) => t.id);
     assert.deepStrictEqual(activators, ['market_maker_rhythm_pit']);
     assert.deepStrictEqual(mmType.policy, {
-        factorCheckArms: 'skip', factorCheckArmActivate: [ARM], actFront: 'pass', cheatCheck: 'skip', buyPoint: 'stuffingOnly',
+        factorCheckArms: 'skip', factorCheckArmActivate: [ARM, 'mm_micro_bundle_streak'], actFront: 'pass', cheatCheck: 'skip', buyPoint: 'stuffingOnly',
     });
     assert.ok(mmType.condition && !mmType.condition.includes('emptyBlkRateSinceMcap11Pct'));
     assert.ok(!mmType.condition.endsWith(CLAUSE));
@@ -226,7 +226,7 @@ function runType(typeId, tf) {
 }
 check('E1 强势做市币 armed：空块率 67.57 → 拒 factor_gate_mm_empty_blk_rate；门行 [命中, 激活, 拦]', () => {
     const r = runType('market_maker_rhythm_pit', { emptyBlkRateSinceMcap11Pct: 67.57 });
-    assert.deepStrictEqual([r.act.fp, r.act.fpActiveArms], ['skip', [ARM]]);
+    assert.deepStrictEqual([r.act.fp, r.act.fpActiveArms], ['skip', [ARM, 'mm_micro_bundle_streak']]);
     assert.deepStrictEqual([r.dec.pass, r.dec.primary], [false, { gate: 'fp', code: 'factor_gate_mm_empty_blk_rate' }]);
     assert.deepStrictEqual([r.row.hit, r.row.activated, r.row.blocked], [true, true, true]);
 });
