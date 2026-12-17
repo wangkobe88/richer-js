@@ -325,6 +325,8 @@ function buildFactorValuesForTimeSeries(factorResults) {
     idleSecSinceLastTick: factorResults.idleSecSinceLastTick ?? null,
     firstBlockBuyShare: factorResults.firstBlockBuyShare ?? null,
     firstBlockBuySupplyPct: factorResults.firstBlockBuySupplyPct ?? null,
+    // T363 窗口化同块双钱包买额占比（最近 16 个已闭合买入块）
+    bundle2WalletBnbShareWinPct: factorResults.bundle2WalletBnbShareWinPct ?? null,
     // T334 首块急拉后买盘衰减两键（mm_first_block_pump_fade 判据源）
     firstBlockRiseFromLaunchPct: factorResults.firstBlockRiseFromLaunchPct ?? null,
     firstBlockBuyAmountSharePct: factorResults.firstBlockBuyAmountSharePct ?? null,
@@ -363,6 +365,9 @@ function buildFactorValuesForTimeSeries(factorResults) {
     anchorTickIsBuy: factorResults.anchorTickIsBuy ?? null,
     anchor15sMaxBuyBnb: factorResults.anchor15sMaxBuyBnb ?? null,
     actTrades: factorResults.actTrades ?? null,
+    // T363 做市币-后段做市判据键（窗口化）：窗内笔速 / 近 30s 有交易块数
+    actTradesPerSec: factorResults.actTradesPerSec ?? null,
+    tradedBlkWin30s: factorResults.tradedBlkWin30s ?? null,
     actTraders: factorResults.actTraders ?? null,
     actBuyers: factorResults.actBuyers ?? null,
     actSellers: factorResults.actSellers ?? null,

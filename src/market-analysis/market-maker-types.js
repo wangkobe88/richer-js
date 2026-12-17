@@ -10,6 +10,8 @@
  *   market_maker_regular_pit  「普通做市币」（T313 新形态：温和首波 → 控盘持有 → 台阶式二波；缺省激活）
  *   mm_early_confirm          「做市币-早买待确认」（T319 续二 2026-12-15 落地：普通做市币判据放宽三条证据累积
  *                              子句先买 + 买入后 3 秒内普通做市币判据不成立即硬出口全清；缺省激活；确认后就是做市币仓位）
+ *   market_maker_late_pit     「做市币-后段做市」（T363 2026-12-17：滚动窗口版做市识别，针对代币发出后一段时间才形成
+ *                              做市形态的票；active:false 试验臂，实验级 pointTypes.active 启用）
  *
  * 买成交点 FA 把买信号的 pointType 写进 boughtByPointType（写一次、首买定终身）。以下「做市专属卖侧逻辑」
  * 一律按本清单判，以后新增做市识别器只改这里 + 注册表 + 包腿：
@@ -18,7 +20,7 @@
  *   ③ 包内三条卖腿条件（做市形态破位 / 做市币止损 / 硬止损排除）——它们是因子表达式字符串，由
  *      marketMakerBuyTypeCondition / notMarketMakerBuyTypeCondition 生成，单测与包内字面量对锁。
  */
-const MARKET_MAKER_BUY_TYPES = Object.freeze(['market_maker_rhythm_pit', 'market_maker_regular_pit', 'mm_early_confirm']);
+const MARKET_MAKER_BUY_TYPES = Object.freeze(['market_maker_rhythm_pit', 'market_maker_regular_pit', 'mm_early_confirm', 'market_maker_late_pit']);
 const MARKET_MAKER_BUY_TYPE_SET = new Set(MARKET_MAKER_BUY_TYPES);
 
 /** 买入点位类型是否属于做市（undefined / null / 非字符串 → false） */

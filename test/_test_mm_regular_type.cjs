@@ -165,7 +165,7 @@ const decideReal = (typeId, tf, snap) => {
 console.log(`A. 注册表条目（版本 ${R.POINT_TYPE_VERSION}）`);
 check('A1 旧类型「强势做市币」：id 不变、active:true（T362 重新激活）、label、判据（T362 首块口径）与 policy', () => {
     assert.ok(OLD, '旧类型缺失');
-    assert.strictEqual(R.POINT_TYPE_VERSION, 'PT203');
+    assert.strictEqual(R.POINT_TYPE_VERSION, 'PT204');
     assert.strictEqual(OLD.active, true);
     assert.strictEqual(OLD.label, OLD_LABEL);
     assert.strictEqual(OLD.condition, OLD_COND);
@@ -184,7 +184,8 @@ check('A3 ★排位：新类型紧随旧类型之后（持续上涨 → 旧做�
     assert.strictEqual(ids.indexOf(NEW_ID), ids.indexOf(OLD_ID) + 1, '新类型须紧跟旧类型');
     assert.strictEqual(ids[ids.indexOf(OLD_ID) - 1], 'steady_trend_climb');
     assert.strictEqual(ids[ids.indexOf(NEW_ID) + 1], 'mm_early_confirm', 'T319 续二 早买待确认紧随普通做市币之后');
-    assert.strictEqual(ids[ids.indexOf('mm_early_confirm') + 1], 'unfired_low_activity');
+    assert.strictEqual(ids[ids.indexOf('mm_early_confirm') + 1], 'market_maker_late_pit', 'T363 后段做市紧随早买待确认之后');
+    assert.strictEqual(ids[ids.indexOf('market_maker_late_pit') + 1], 'unfired_low_activity');
     const eff = R.POINT_TYPES.filter((t) => t.active !== false).map((t) => t.id);
     assert.ok(eff.includes(OLD_ID), 'T362 起缺省有效阶梯里有旧做市类型（强势做市币）');
     assert.strictEqual(eff[eff.indexOf(OLD_ID) - 1], 'steady_trend_climb');
@@ -192,7 +193,7 @@ check('A3 ★排位：新类型紧随旧类型之后（持续上涨 → 旧做�
     assert.deepStrictEqual(eff.slice(eff.indexOf(NEW_ID) + 1, eff.indexOf(NEW_ID) + 3), ['mm_early_confirm', 'normal'],
         '普通做市币之后：早买待确认 → normal（T356 未火低活/high_hold_retail 缺省不激活）');
     assert.strictEqual(ids[ids.length - 1], 'normal');
-    assert.strictEqual(R.POINT_TYPES.length, 14);
+    assert.strictEqual(R.POINT_TYPES.length, 15);
 });
 check('A4 注册表自校验过 FA 真键集；新判据引用的键全在 FA 键集', () => {
     const fa = new FourMemeFactorAggregator({}, { info() {}, warn() {}, error() {} });
@@ -227,8 +228,8 @@ const L26 = byPrio(26);
 const L20 = byPrio(20);
 check('B1 ★新腿 P26：绑定新类型、condition ≡ 注册表新判据、首买腿 / 不限次 / 4 卡、signalGate 同 P20（T317 起追加 P27 高点站住、T319 续二起追加 P29 早买待确认；T315/T321 三条休眠腿已删）', () => {
     assert.ok(L26, '缺 P26');
-    assert.strictEqual(PACK.buyLegs.length, 24);
-    assert.strictEqual(PACK.buyLegs[PACK.buyLegs.length - 4], L26, 'P26 位置不变（其后为 T317 追加的 P27、T319 续二追加的 P29、T353 追加的 P30）');
+    assert.strictEqual(PACK.buyLegs.length, 25);
+    assert.strictEqual(PACK.buyLegs[PACK.buyLegs.length - 5], L26, 'P26 位置不变（其后为 T317 追加的 P27、T319 续二追加的 P29、T353 追加的 P30、T363 追加的 P31）');
     assert.strictEqual(L26.action, 'buy');
     assert.strictEqual(L26.pointType, NEW_ID);
     assert.strictEqual(L26.condition, NEW.condition);
@@ -248,7 +249,7 @@ check('B3 主包校验通过；腿↔类型绑定清单含 P20↔旧类型与 P2
     const bind = R.assertLegPointTypeBindings(PACK.buyLegs, true);
     assert.ok(bind.some((b) => b.priority === 20 && b.pointType === OLD_ID));
     assert.ok(bind.some((b) => b.priority === 26 && b.pointType === NEW_ID && b.index === 20));
-    assert.deepStrictEqual(bind.filter((b) => MM.isMarketMakerBuyType(b.pointType)).map((b) => b.priority), [20, 26, 29]);
+    assert.deepStrictEqual(bind.filter((b) => MM.isMarketMakerBuyType(b.pointType)).map((b) => b.priority), [20, 26, 29, 31]);
 });
 check('B4 ★preFilter 票龄区间（红线 14）：新腿与旧腿同为下界 3 秒、无上界——旧腿随类型停用后并集下界不抬回 15 秒', () => {
     assert.deepStrictEqual(ConditionEvaluator.extractBuyRangeFromCondition(L26.condition), { minAgeMinutes: 0.05 });
@@ -385,15 +386,15 @@ check('C7 ★激活面：十条旧做市门臂的激活方为普通做市币 + �
 
 // ══════════════════════════════════════════════════════════════════════════════════
 console.log('D. 卖侧做市专属逻辑认三个类型');
-check('D1 清单单一真相源：恰三个（旧在前 / 普通做市 / 早买待确认）、冻结；isMarketMakerBuyType 真值表', () => {
-    assert.deepStrictEqual([...MM.MARKET_MAKER_BUY_TYPES], [OLD_ID, NEW_ID, 'mm_early_confirm']);
+check('D1 清单单一真相源：恰四个（旧在前 / 普通做市 / 早买待确认 / 后段做市，T363）、冻结；isMarketMakerBuyType 真值表', () => {
+    assert.deepStrictEqual([...MM.MARKET_MAKER_BUY_TYPES], [OLD_ID, NEW_ID, 'mm_early_confirm', 'market_maker_late_pit']);
     assert.ok(Object.isFrozen(MM.MARKET_MAKER_BUY_TYPES));
-    assert.ok(MM.isMarketMakerBuyType(OLD_ID) && MM.isMarketMakerBuyType(NEW_ID) && MM.isMarketMakerBuyType('mm_early_confirm'));
+    assert.ok(MM.isMarketMakerBuyType(OLD_ID) && MM.isMarketMakerBuyType(NEW_ID) && MM.isMarketMakerBuyType('mm_early_confirm') && MM.isMarketMakerBuyType('market_maker_late_pit'));
     for (const x of [undefined, null, '', 'normal', 'steady_trend_climb', 'Market_Maker_Regular_Pit', 'market_maker_regular_pit ', 0, {}, NEW_ID + 'x']) {
         assert.strictEqual(MM.isMarketMakerBuyType(x), false, `不应判为做市：${String(x)}`);
     }
-    assert.strictEqual(MM.marketMakerBuyTypeCondition(), "boughtByPointType == 'market_maker_rhythm_pit' OR boughtByPointType == 'market_maker_regular_pit' OR boughtByPointType == 'mm_early_confirm'");
-    assert.strictEqual(MM.notMarketMakerBuyTypeCondition(), "boughtByPointType != 'market_maker_rhythm_pit' AND boughtByPointType != 'market_maker_regular_pit' AND boughtByPointType != 'mm_early_confirm'");
+    assert.strictEqual(MM.marketMakerBuyTypeCondition(), "boughtByPointType == 'market_maker_rhythm_pit' OR boughtByPointType == 'market_maker_regular_pit' OR boughtByPointType == 'mm_early_confirm' OR boughtByPointType == 'market_maker_late_pit'");
+    assert.strictEqual(MM.notMarketMakerBuyTypeCondition(), "boughtByPointType != 'market_maker_rhythm_pit' AND boughtByPointType != 'market_maker_regular_pit' AND boughtByPointType != 'mm_early_confirm' AND boughtByPointType != 'market_maker_late_pit'");
 });
 check('D2 ★包内三条做市卖腿条件的字面量 ≡ 清单辅助函数生成的文本（新增做市识别器时清单一改、这里即红）', () => {
     const g = (id) => PACK.sellLegs.find((l) => l.id === id);
@@ -476,7 +477,7 @@ check('E1 ★缺省：同时满足两版判据 → 强势做市币先认领（T3
     const r = R.classifyPointType(BOTH);
     assert.strictEqual(r.type, OLD_ID);
     assert.deepStrictEqual(r.policy, OLD_POLICY);
-    assert.strictEqual(r.version, 'PT203');
+    assert.strictEqual(r.version, 'PT204');
     assert.strictEqual(r.label, OLD_LABEL);
     assert.deepStrictEqual(Object.keys(r.snapshot).sort(), ['actTotalBnb', 'blockGapLe1Pct16', 'bundle2WalletBnbSharePct', 'bundleBlockDensityPct',
         'currentVsLaunchPct', 'devHoldSupplyPct', 'devSelfBuySupplyPct', 'famousBuySharePct', 'famousHoldSharePct', 'famousLifetimeBuyN',
@@ -487,7 +488,7 @@ check('E2 实验级停用强势做市币：同时满足两版 → 归普通做�
     const r = R.classifyPointType(BOTH, OFF_OLD);
     assert.strictEqual(r.type, NEW_ID);
     assert.deepStrictEqual(r.policy, NEW_POLICY);
-    assert.strictEqual(r.version, 'PT203');
+    assert.strictEqual(r.version, 'PT204');
     assert.strictEqual(r.label, NEW_LABEL);
     assert.deepStrictEqual(Object.keys(r.snapshot).sort(), ['actTotalBnb', 'blockGapLe1Pct16', 'bundle2WalletBnbSharePct', 'currentVsLaunchPct', 'firstBlockBuySupplyPct',
         'launchBundleClusterSharePct', 'minMaxBlockSpan', 'tokenAgeSec', 'tradedBlkCount', 'tradesPerSecSinceLaunch'].sort());

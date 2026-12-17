@@ -10219,3 +10219,38 @@ AND tradedBlkCount >= 3 AND minMaxBlockSpan >= 3
 - 归因（按触发帧 `trendFactors.mcapPeakBnb` 档，交易口径）：13.4~27 档 87 票 **−3.269 B**（最大伤害面）/ 27~40 档 14 票 −0.641 B / 8.1~13.4 档 14 票 −0.718 B / ≥40 档 2 票 +0.039 B；按卖出时浮盈：<0 的 36 票 −0.963、0~20% 的 36 票 −2.375、20~50% 的 21 票 +0.395、50~100% 的 17 票 −0.132、≥100% 的 7 票 −1.513。
 - ⚠数据质量说明：本次回测期间 182 → Supabase 出现瞬时 `BacktestWriteBuffer 更新信号失败: TypeError: fetch failed`（同时段 T358/T359 会话回测同样命中，属环境问题）：ctl w1 ERROR=305 / w2 652 / w3 24 / w4 0 / w0 0 等，arm 任务亦同（runner rc=1）；trades 行数与官方「收益统计已写入」逐窗一致、133/133 新腿信号与成交信号 linked、逐票比对可跑通；arm 任务另触发 runner「引擎横幅没有主包 v136」检查（因 arm 包名为 `t360-profitlock-arm v1`，属 runner 期望参数写法问题，非引擎异常）。结论量级（−4.24 B）远超任何可能的信号更新丢失噪声，方向可信。
 - **结论/状态**：按现行「只做市三类型 + 峰市值分档 + 全清立即卖 + 签名豁免在场门」口径，五窗强负，**不建议落主包**（主包 v136/v137 未加本腿；`deploy-trading-strategy.cjs` 未改）。代码（门层豁免签名/模块/单测/对拍包脚本）`ea6bb962` 已落 main 但无腿在包内=零行为，待用户裁定：保留留档/回滚代码/调整口径（例如只针对高市值档/更大幅回撤或只减卡）再测。详档与逐票明细：182 `/home/ubuntu/richer-js-t360/logs/t360-compare.txt`、`/home/ubuntu/richer-js-t360/logs/run-parallel-t360-summary.txt`。
+
+---
+
+## T363 做市币-后段做市（`market_maker_late_pit` / PT204 / 主包 P31；2026-12-17，active:false 试验臂；窗口化做市识别，待引擎 A/B 裁定）
+
+*起因*：用户先给 w0 金狗 SFM `0xd7ab9513476ec7f2a27b1d5965ddcfe771637777`（flap，12-17 00:51:38Z 创建 / 北京 08:51:38）确认「08:52:33 之后有做市币形态」，并问「脱离了代币发出的阶段，有了做市形态也能买入呢」；随后补充第二张 w0 金狗咩咩羊 `0xf131160fdce2b0e6a6c4196177fcad5f6a837777`（flap quote 盘 `0x9b8e987e…eea1`，12-16 18:59:37Z 创建，沉寂约 7h 后北京 10:02–10:23 才走慢台阶做市形态，02:23:08Z 毕业）「也是后期形成了做市币形态」。用户指令：「增加一个新的买入臂，理念跟做市币基本一致，但是侧重于代币发出后一段时间才形成做市形态的代币。例如 tradesPerSecSinceLaunch ≥ 1.5 / tradedBlkCount ≤ 70 需要改成基于窗口，而不是从代币发出后算。其它的因子可能也要做一些调整。」
+
+*两正例确认（本地真 FA 重放）*：
+- SFM：08:52:33 北京起每块钱包成对买入 + 台阶式拉盘；原 `market_maker_regular_pit` 判据**从未成立**（08:52:33–37 curVs 144–195% 时被 act/tps/gap/b2 卡；08:52:38 几何全过时 curVs 已 231%>200、since-launch tps 0.73<1.5；tps 到 1.5 在 08:53:08 curVs 689%；tradedBlkCount 到 71 在 08:53:18 curVs 794%）；w0 零 BUY 信号。
+- 咩咩羊：原判据同样从未成立（`launchBundleClusterSharePct=78.26%` >40 误杀、累计 `bundle2WalletBnbSharePct=58.29%` 不过、`tradedBlkCount ~250+`、since-launch 笔速被 7h 静默稀释）。
+
+*FA 窗口化新增三键（`src/services/FourMemeFactorAggregator.js`；FactorBuilder 时序快照透传；单测 `_test_mm_late_type.cjs` A 段）*：
+- `actTradesPerSec` = `activityWinMs`（缺省 10s）窗内笔数 ÷ 窗长（秒）——`tradesPerSecSinceLaunch` 的滚动窗口版；空窗 0（有证据零值）。
+- `tradedBlkWin30s` = 近 30s 有（非尘）成交的 distinct 块数（原料 `state._actBlockTs`：活动事件环同写点 `块号→最近事件 ts`；读点 now 入参禁现钟；空 0）。
+- `bundle2WalletBnbShareWinPct` = 最近 16 个**已闭合**买入块（排除当前最大未闭合块）中「同块 ≥2 钱包」块 BNB 占比 ×100（`_buyBlockWinRing` 在 `_buyBlockTrack`/`_buyBlockJudge` 登记，按块号升序；读点现读 `_buyBlocks` 活值，两阶段 defer 乱序按块号闭合订单无关；无闭合块 null fail-closed）；累计键 `bundle2WalletBnbSharePct` 原样保留。
+- 三键同步进 `_ACTIVITY_FACTOR_KEYS` / `_SUBSET_FAST_KEY_LIST` / `_buildSubsetFactorMap` / `_buildFactorMap`（`_need` 守卫）/ `FactorBuilder.buildFactorValuesForTimeSeries` / `_test_fourmeme_fa_factors` ADDED_KEYS。
+
+*新点位类型 `market_maker_late_pit`（`src/market-analysis/point-type-router.js`；`POINT_TYPE_VERSION` PT203 → **PT204**）*：
+- 排位紧跟 `mm_early_confirm` 之后、`unfired_low_activity` 之前；**`active:false` 试验臂**（缺省不激活，既有实验零行为变化；实验级 `config.pointTypes.active` 显式打开）；无 premise。
+- 判据（注册表与主包 P31 两层逐字同文）：
+  `tokenAgeSec >= 45 AND actTotalBnb >= 1.4 AND actTotalBnb30s >= 2.5 AND actTradesPerSec >= 1.5 AND blockGapLe1Pct16 >= 80 AND bundle2WalletBnbShareWinPct >= 60 AND firstBlockBuySupplyPct < 20 AND tradedBlkWin30s >= 8 AND minMaxBlockSpan >= 8 AND priceVsMean180Pct >= 10 AND chg30Pct >= 0`
+  - 相对普通做市币：`tradesPerSecSinceLaunch`→`actTradesPerSec`；`tradedBlkCount>=8 且 <=70`→`tradedBlkWin30s>=8`（上限由窗口替代）；`bundle2WalletBnbSharePct`→`bundle2WalletBnbShareWinPct`；`currentVsLaunchPct∈[80,200]`→滚动价格位置 `priceVsMean180Pct>=10 ∧ chg30Pct>=0`（不再锚发行价）；去掉 `launchBundleClusterSharePct<=40`（咩咩羊 78.26% 会误杀）；保留 `tokenAgeSec`（45s 下界=脱离发出阶段，同 `actTotalBnb`/`actTotalBnb30s`/`blockGapLe1Pct16`/`firstBlockBuySupplyPct`/`minMaxBlockSpan`）；`actTotalBnb>=1.4 ∧ actTotalBnb30s>=2.5` 同时覆盖快台阶（SFM）与慢台阶（咩咩羊）。
+  - 两正例真 FA 重放首帧：SFM 北京 08:52:38（bn 139780515，age 60s，actTotalBnb 3.10458 / 30s 3.70454，actTradesPerSec 2，gap16 87.5，b2Win 64.8，fbSup 2.2018，blkWin30s 10，span 19，pvMean180 57.4，chg30 101.29）；咩咩羊 北京 10:15:14（bn 139791528，age 26137s，actTotalBnb 1.54246 / 30s 3.10557，actTradesPerSec 3，gap16 87.5，b2Win 70.11，fbSup 9.2493，blkWin30s 44，span 43，pvMean180 13.76，chg30 5.35）。
+- policy 初版 = **全豁 + 塞单门**（`factorCheckArms:'skip'`, `actFront:'pass'`, `cheatCheck:'skip'`, `buyPoint:'stuffingOnly'`）：不挂普通做市币 17 条门臂——真 FA 帧实测 SFM 首帧被 `mm_fast_block_pull`(tradedBlkChg10Pct 101.29)+`mm_big_block_buy`(maxBlockBuyBnb 1.3322 全史锁存) 拒、咩咩羊帧被 `mm_tail_quiet`(tailBuyBnb6s 0.36≤0.99)/`mm_heavy_sell_pressure` 拒；后段票结构性不适用全史锚定臂，待引擎 A/B 后再校准。
+
+*主包与做市类型清单同步（`scripts/deploy-trading-strategy.cjs`；`src/market-analysis/market-maker-types.js`；主包 v137 → **v138**，待部署）*：
+- 买腿数组末位追加 **P31**（priority 31、pointType `market_maker_late_pit`、condition ≡ 注册表、`buyPhase:'first'`、`maxExecutions:null`、cards 4、signalGate 同 P26 `{maxTriggers:1,recheckCondition:null,fpRetry:0,bpPassLevels:['good','neutral']}`；既有位置 id 零漂移）。
+- `MARKET_MAKER_BUY_TYPES` 扩到 4 类（+`market_maker_late_pit`）：卖侧三腿 `mmShapeBreak`/`mmStopLoss`/`hardStopLoss` 排除条件、`mmBreakdownExit`、回补买腿 P22/P23 的做市类型正向条件由 `marketMakerBuyTypeCondition()` 生成，同步含新类型；web 收益页短名「后段做市」。
+- 红线 14：P31 age 子句区间 `{minAgeMinutes:0.75}`（45s，无上界），首回合并集下界保持 0.05（P26 等）不变。
+
+*静态扫描（182 五窗 tick 缓存，5 窗 w0=12-16~12-17 / w1=12-14~12-16 / w2=12-12~12-14 / w3=12-10~12-12 / w4=12-08~12-10；`scripts/mm-late-study/scan-universe.cjs`；原始输出本地 `logs/mm-late-study/` 不进 git；仅方向，非引擎结论）*：
+- 草案判据跨 5 窗首触统计 `core30 ∧ actTotalBnb>=1.4 ∧ pvMean180>=10 ∧ chg30>=0`：全窗 n=867（med ret300 −21%，mean +9.9%，ret50+ 171，max100+ 204，min30 580）；相对现行 w48-1217 基线已买票增量 n=757（w0 79 / w1 219 / w2 218 / w3 174 / w4 67）；两正例分别于上述首帧命中。
+- **静态只是方向；引擎 A/B 尚未做**。结论待用户裁定；当前类型 `active:false` + 主包未部署=对现行策略零行为变化。
+
+*单测*：新增 `test/_test_mm_late_type.cjs`（17 条：三 FA 新键口径/边界/defer 乱序/子集快速路径/FactorBuilder 快照；PT204/all-exempt 决策核；SFM/MMY 实盘帧真值表与恰线边界；主包 P31 两层同文与红线 14；四做市类型卖侧/回补条件真值表；web 短名）；关联单测 `_test_fourmeme_fa_factors`、`_test_mm_regular_type`、`_test_point_type_router`、`_test_point_types_picker`、`_test_strategy_pack`、`_test_entry_premise`、`_test_corrective_reentry`、`_test_mm_recovery_reentry`、`_test_high_hold_retail`、`_test_mm_*`、`_test_sell_*` 等全绿（PT203→PT204 版本锁同步 28 文件）。

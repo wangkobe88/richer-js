@@ -153,7 +153,7 @@ console.log('C. 注册表类型 mm_recovery_reentry 逐字锁');
         assert.strictEqual(R.POINT_TYPES[1].id, 'stall_recovery_reentry');
         assert.strictEqual(R.POINT_TYPES[2].id, MM);
         assert.strictEqual(R.POINT_TYPES[3].id, 'famous_holder_cold_pit');
-        assert.strictEqual(R.POINT_TYPE_VERSION, 'PT203');
+        assert.strictEqual(R.POINT_TYPE_VERSION, 'PT204');
     });
     check('C2 判据逐字 + policy 全豁+塞单门 + label', () => {
         assert.strictEqual(t.condition, MM_TYPE_COND);
@@ -173,7 +173,7 @@ console.log('D. 主包 P30 腿形状锁 + 红线 14');
     const p30 = legs.find((l) => l.priority === 30);
     check('D1 P30：priority 30 / pointType mm_recovery_reentry / buyPhase repeat / maxExecutions 1 / cards 4 / signalGate', () => {
         assert.ok(p30);
-        assert.strictEqual(legs[legs.length - 1], p30, 'P30 须追加在买腿数组末位（既有位置 id 零漂移）');
+        assert.strictEqual(legs[legs.length - 2], p30, 'P30 保持原位（T363 P31 后段做市追加在其后，既有位置 id 零漂移）');
         assert.strictEqual(p30.action, 'buy');
         assert.strictEqual(p30.pointType, MM);
         assert.strictEqual(p30.buyPhase, 'repeat');

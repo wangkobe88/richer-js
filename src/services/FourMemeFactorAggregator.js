@@ -213,6 +213,11 @@ function rtBookContribution(bk) {
 // 块链保留上限/摊销触发线（chg20 需 21 块，40 留 2× 余量；>60 才裁防高频 splice）
 const TRADED_BLOCK_KEEP = 40;
 const TRADED_BLOCK_PRUNE_AT = 60;
+// T363 做市币-后段做市（market_maker_late_pit）窗口化原料：
+//   - tradedBlkWin30s = 近 30 秒内有成交的 distinct 块数（活动事件环同源块号，写点维护）
+//   - bundle2WalletBnbShareWinPct = 最近 16 个已闭合买入块（排除当前最大未闭合块）的双钱包块 BNB 占比
+const TRADED_BLK_WIN30S_MS = 30000;
+const BUY_BLOCK_WIN_N = 16;
 // 均匀性浓度桶宽（秒）：当前上涨腿按 10s 桶分桶算「最大桶涨幅占比」
 const TREND_CONC_BUCKET_SEC = 10;
 // 均匀性出值下限：当前上涨腿总涨幅 <5% 时浓度无意义（防除零噪声）→ null
@@ -1119,7 +1124,7 @@ const _ACTIVITY_FACTOR_KEYS = [
     'splitBuyBnb90', 'splitBuyWallets90', 'splitBuySharePct90', 'actTotalBnb300s',
     'anchorTickIsBuy', 'anchor15sMaxBuyBnb', 'actTrades', 'actTraders',
     'actBuyers', 'actSellers', 'actNewTraders', 'actTradersPerBnb',
-    'actNewTradersRatio', 'actAvgTradeBnb',
+    'actNewTradersRatio', 'actAvgTradeBnb', 'actTradesPerSec',
     // T358 做市买点帧门 mm_tail_quiet 载体：最近 4/6 秒买单额（活动环纯读；窗 [now-W, ∞) 无上界同 act 族）
     'tailBuyBnb4s', 'tailBuyBnb6s',
 ];
@@ -1130,7 +1135,7 @@ const _ACTIVITY_FACTOR_EMPTY = Object.freeze({
     splitBuyBnb90: 0, splitBuyWallets90: 0, splitBuySharePct90: null, actTotalBnb300s: 0,
     anchorTickIsBuy: 0, anchor15sMaxBuyBnb: 0, actTrades: 0, actTraders: 0,
     actBuyers: 0, actSellers: 0, actNewTraders: 0, actTradersPerBnb: null,
-    actNewTradersRatio: null, actAvgTradeBnb: null,
+    actNewTradersRatio: null, actAvgTradeBnb: null, actTradesPerSec: 0,
     tailBuyBnb4s: 0, tailBuyBnb6s: 0,
 });
 const _CIRC_DEN_FACTOR_KEYS = [
@@ -1181,9 +1186,10 @@ const _TRIGGER_CHEAP_KEY_SET = new Set(_TRIGGER_CHEAP_KEY_LIST);
 const _SUBSET_FAST_KEY_LIST = [
     'actTotalBnb', 'actTotalBnb15s', 'actTotalBnb300s', 'actTotalBnb30s', 'actTotalBnb60Ex15',
     'actTotalBnb60Ex15Buy', 'actTotalBnb60s', 'actTotalBnb90Ex60Buy', 'actTotalBnb90s', 'age',
+    'actTradesPerSec', 'tradedBlkWin30s',
     'anchor15sMaxBuyBnb', 'anchorTickIsBuy', 'athVsFloorPct', 'athVsLaunchPct', 'bigBuyersCount',
     'bigBuyersHeldDust', 'blockGapLe1Pct16', 'blockGapLe1Pct64', 'boughtByPointType',
-    'bundle2WalletBnbSharePct', 'bundleBlockDensityPct', 'buyCount', 'buyVolumeBnb', 'buyWallets',
+    'bundle2WalletBnbSharePct', 'bundle2WalletBnbShareWinPct', 'bundleBlockDensityPct', 'buyCount', 'buyVolumeBnb', 'buyWallets',
     'cheatCrewBuyBnb', 'chg10Pct', 'chg30Pct', 'chg5Pct', 'currentPrice', 'currentPriceBnb',
     'currentVsFloorPct', 'currentVsLaunchPct', 'devHoldSupplyPct', 'devSelfBuySupplyPct',
     'drawdownFromHighest', 'earlyReturn', 'entryActTotalBnb30s', 'entryBundleBuyClusters',
@@ -2913,6 +2919,7 @@ class FourMemeFactorAggregator extends EventEmitter {
         if (!state._buyBlocks) {
             state._buyBlocks = new Map();
             state._buyMaxBlock = null;
+            state._buyBlockWinRing = [];
         }
         if (state._buyMaxBlock === null || bn > state._buyMaxBlock) {
             const prev = state._buyMaxBlock;
@@ -2935,6 +2942,7 @@ class FourMemeFactorAggregator extends EventEmitter {
                 const c = this._buyBlockContrib(e);
                 e.bundle = c.bundle; e.two = c.two;
                 this._buyBlockApply(state, c, null);
+                this._registerClosedBuyBlock(state, bn);
             } else {
                 const after = this._buyBlockContrib(e);
                 this._buyBlockApply(state, after, before);
@@ -2950,6 +2958,48 @@ class FourMemeFactorAggregator extends EventEmitter {
         const c = this._buyBlockContrib(e);
         e.bundle = c.bundle; e.two = c.two;
         this._buyBlockApply(state, c, null);
+        this._registerClosedBuyBlock(state, bn);
+    }
+
+    /** T363 已闭合买入块窗口登记：按块号升序维护最近 BUY_BLOCK_WIN_N 个闭合买入块（订单无关：
+     *  只按块号排序，晚到钱包段对已入环块的值修正由读点现读 _buyBlocks 活值体现，无需额外更新）。 */
+    _registerClosedBuyBlock(state, bn) {
+        const b = Number(bn);
+        if (!Number.isFinite(b)) return;
+        const ring = state._buyBlockWinRing || (state._buyBlockWinRing = []);
+        if (ring.includes(b)) return;
+        if (ring.length >= BUY_BLOCK_WIN_N && b <= ring[0]) return;
+        ring.push(b);
+        ring.sort((a, c) => a - c);
+        while (ring.length > BUY_BLOCK_WIN_N) ring.shift();
+    }
+
+    /** T363 bundle2WalletBnbShareWinPct：最近 BUY_BLOCK_WIN_N 个已闭合买入块（排除当前最大未闭合块）
+     *  中「同块 ≥2 钱包」块的 BNB 占比 ×100；无闭合买入块 → null（fail-closed）。块内金额/钱包数
+     *  现读 _buyBlocks 活值（晚到钱包段差量修正自然反映）。O(16)。 */
+    _buyBlockWinSharePct(state) {
+        const ring = state._buyBlockWinRing;
+        if (!ring || !ring.length || !state._buyBlocks) return null;
+        let tot = 0, two = 0;
+        for (const bn of ring) {
+            const e = state._buyBlocks.get(bn);
+            if (!e) continue;
+            tot += e.bnb;
+            if (e.wallets.size >= 2) two += e.bnb;
+        }
+        return tot > 0 ? parseFloat((100 * two / tot).toFixed(2)) : null;
+    }
+
+    /** T363 tradedBlkWin30s：近 30 秒内有（非尘）成交的 distinct 块数。原料 _actBlockTs
+     *  （活动事件环同写点：块号→最近事件 ts；写点摊销裁剪 >60s 旧块）；now 由调用方传入
+     *  （禁 Date.now）；空 → 0（有证据零值，裸比较 <8 为 false fail-closed）。 */
+    _tradedBlkWin30s(state, now) {
+        const m = state._actBlockTs;
+        if (!m || m.size === 0) return 0;
+        const cutoff = now - TRADED_BLK_WIN30S_MS;
+        let n = 0;
+        for (const ts of m.values()) if (ts >= cutoff) n++;
+        return n;
     }
 
     /** 一个买入块对累计的贡献：块数 / 合计 BNB / 是否做市块（大额单 >=0.3B ∨ 同块 >=3 钱包）/ 是否同块 >=2 钱包块 */
@@ -3544,6 +3594,20 @@ class FourMemeFactorAggregator extends EventEmitter {
         // T291：li=logIndex（anchorTickIsBuy 同秒并列按块号、块内按 logIndex 定序的原料——
         //        三 collector _feedFa/_feedWallet 与回测 tick 恒带；同样只加字段不动其它消费方）
         state._activityEvents.push({ ts: tick.timestamp, w: walletAddr, buy: isBuy, bnb: bnbAmount, bn: tick.block_number, li: tick.log_index });
+        // T363 tradedBlkWin30s 原料（同写点恰计一次）：块号→最近事件 ts；>64 块时摊销清理 60s 外旧块
+        if (tick.block_number != null) {
+            const _ab = Number(tick.block_number);
+            if (Number.isFinite(_ab)) {
+                let _m = state._actBlockTs;
+                if (!_m) _m = state._actBlockTs = new Map();
+                const _prev = _m.get(_ab);
+                if (_prev === undefined || tick.timestamp > _prev) _m.set(_ab, tick.timestamp);
+                if (_m.size > 64) {
+                    const _cut = Math.max(tick.timestamp, state.lastTickAt || 0) - 60000;
+                    for (const [k, v] of _m) if (v < _cut) _m.delete(k);
+                }
+            }
+        }
         if (walletAddr) {
             const _fs = state._walletFirstSeenTs.get(walletAddr);
             if (_fs === undefined || tick.timestamp < _fs) {
@@ -4569,6 +4633,7 @@ class FourMemeFactorAggregator extends EventEmitter {
             //   惰性建表：Map<块号, {bnb, wallets, large, judged, bundle, two}> + 最大买入块号（见 _buyBlockTrack）
             _buyBlocks: null,
             _buyMaxBlock: null,
+            _buyBlockWinRing: null, // T363 最近 16 个已闭合买入块块号（升序；bundle2WalletBnbShareWinPct 原料）
             _bundle2WalletBnb: 0,  // 已闭合「同块 ≥2 钱包」块的合计 BNB（分子）
             _totalBuyBlockBnb: 0,  // 已闭合买入块的合计 BNB（分母）
             // T351 mm_pure_pair_share 豁免原料（典型做市票）：块号 → 该块总成交额（买+卖 BNB，价格段累计）
@@ -4582,6 +4647,7 @@ class FourMemeFactorAggregator extends EventEmitter {
             _activityEvents: [], // act* 8 键原料 {ts, w, buy, bnb, bn, li}（到达序 push，读点按 ts 过滤容忍
                                  // defer 乱序回推；摊销裁剪 _pruneActivityEvents，2026-10-15；bn=块号〔T280e〕
                                  // / li=logIndex〔T291〕=锚 tick 同秒并列定序原料）
+            _actBlockTs: null,   // T363 tradedBlkWin30s 原料：块号 → 该块最近一笔活动事件 ts（Map 惰性建；写点活动环 push 处）
             _walletFirstSeenTs: new Map(), // wallet → 首次参与时刻（min 语义保链上真相；actNewTraders 判据）
 
             // ── bundle* 6 键原料（2026-10-16 BITCAT 案同 block 首买簇捆绑检测）──
@@ -5858,7 +5924,7 @@ class FourMemeFactorAggregator extends EventEmitter {
         const cutoff = now - this._fp.activityWinMs;
         const _needSet = !neededKeys || [
             'actTrades', 'actTraders', 'actBuyers', 'actSellers', 'actNewTraders',
-            'actTradersPerBnb', 'actNewTradersRatio', 'actAvgTradeBnb',
+            'actTradersPerBnb', 'actNewTradersRatio', 'actAvgTradeBnb', 'actTradesPerSec',
         ].some((k) => neededKeys.has(k));
         const _needSplit = !neededKeys || [
             'splitBuyBnb90', 'splitBuyWallets90', 'splitBuySharePct90',
@@ -6009,6 +6075,10 @@ class FourMemeFactorAggregator extends EventEmitter {
                 ? parseFloat((newTraders / traders.size * 100).toFixed(2)) : null,
             actAvgTradeBnb: _needSet && trades > 0
                 ? parseFloat(((buyBnb + sellBnb) / trades).toFixed(4)) : null,
+            // T363 做市币-后段做市：窗内笔数 ÷ 窗长（笔/秒）——activityWinMs 同窗（缺省 10s），
+            // 「tradesPerSecSinceLaunch 的滚动窗口版」（被早期空窗/静默稀释的 since-launch 平均）
+            actTradesPerSec: _needSet && this._fp.activityWinMs > 0
+                ? parseFloat((trades * 1000 / this._fp.activityWinMs).toFixed(4)) : 0,
         };
     }
 
@@ -7569,6 +7639,12 @@ class FourMemeFactorAggregator extends EventEmitter {
             factors.bundle2WalletBnbSharePct = state._totalBuyBlockBnb > 0
                 ? parseFloat((100 * state._bundle2WalletBnb / state._totalBuyBlockBnb).toFixed(2)) : null;
         }
+        if (need('bundle2WalletBnbShareWinPct')) {
+            factors.bundle2WalletBnbShareWinPct = this._buyBlockWinSharePct(state);
+        }
+        if (need('tradedBlkWin30s')) {
+            factors.tradedBlkWin30s = this._tradedBlkWin30s(state, now);
+        }
         if (need('maxBlockBuyBnb')) {
             factors.maxBlockBuyBnb = state._maxBlockBuyBnb > 0 ? parseFloat(state._maxBlockBuyBnb.toFixed(4)) : 0;
         }
@@ -8998,6 +9074,8 @@ class FourMemeFactorAggregator extends EventEmitter {
             anchorTickIsBuy: activity.anchorTickIsBuy,
             anchor15sMaxBuyBnb: activity.anchor15sMaxBuyBnb,
             actTrades: activity.actTrades,
+            actTradesPerSec: activity.actTradesPerSec,
+            tradedBlkWin30s: _need('tradedBlkWin30s') ? this._tradedBlkWin30s(state, now) : 0,
             actTraders: activity.actTraders,
             actBuyers: activity.actBuyers,
             actSellers: activity.actSellers,
@@ -9053,6 +9131,8 @@ class FourMemeFactorAggregator extends EventEmitter {
             bundle2WalletBnbSharePct: state._totalBuyBlockBnb > 0
                 ? parseFloat((100 * state._bundle2WalletBnb / state._totalBuyBlockBnb).toFixed(2))
                 : null,
+            // T363 窗口化同块双钱包占比：最近 16 个已闭合买入块（排除当前最大未闭合块）
+            bundle2WalletBnbShareWinPct: _need('bundle2WalletBnbShareWinPct') ? this._buyBlockWinSharePct(state) : null,
             // T313 续七 全史单区块买入额最大值（BNB）：巨大购买块臂 mm_giant_buy_block 的判据源
             // （SAFUPILL 0x3c0e…7777 案：同块两笔 1.97B+4.00B = 5.97B）。全史单调 max、永不遗忘；
             // 0=尚无买入（有证据零值；裸比较恒不命中）。尘 tick 不喂故不计（实时/回放尘门两端同口径）

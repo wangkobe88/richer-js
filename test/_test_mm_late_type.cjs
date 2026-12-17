@@ -1,0 +1,435 @@
+#!/usr/bin/env node
+/**
+ * T363 做市币-后段做市（market_maker_late_pit / PT204 / 主包 P31）零 DB 零网络单测。
+ *
+ * 用户指令（2026-12-17）：「增加一个新的买入臂，理念跟做市币基本一致，但是侧重于代币发出后一段时间
+ * 才形成做市形态的代币。例如 tradesPerSecSinceLaunch ≥ 1.5 / tradedBlkCount ≤ 70 需要改成基于
+ * 窗口，而不是从代币发出后算。其它的因子可能也要做一些调整。」两个正例（本地真 FA 重放核实）：
+ *   - SFM 0xd7ab9513476ec7f2a27b1d5965ddcfe771637777（w0 金狗，flap）：08:52:38 北京 bn139780515
+ *   - 咩咩羊 0xf131160fdce2b0e6a6c4196177fcad5f6a837777（flap quote 盘）：10:15:14 北京 bn139791528
+ *
+ * A. 新 FA 窗口键口径：actTradesPerSec / tradedBlkWin30s / bundle2WalletBnbShareWinPct（含边界与 defer 乱序）；
+ *    子集快速路径逐键等于全量；FactorBuilder 时序快照透传
+ * B. 注册表条目 PT204：active:false / 判据逐字 / policy 全豁+塞单门 / 排位紧跟 mm_early_confirm；
+ *    判据引用的键全在 FA 键集；SFM / MMY 实盘帧真值表 + 每条子句边界
+ * C. 两层同文：主包 P31 绑定新类型、condition ≡ 注册表、signalGate 同 P26、buyPhase first / cards 4；
+ *    preFilter 红线 14（下界 45s=0.75min，不抬首回合并集下界 0.05）；validatePack 通过
+ * D. 做市类型清单 4 类 + 卖侧/回补条件字面量同步（mmShapeBreak / mmStopLoss / hardStopLoss /
+ *    P22 / P23 / mmBreakdownExit）+ 新类型真值表
+ * E. web 收益页短名「后段做市」
+ *
+ * 用法：node test/_test_mm_late_type.cjs
+ */
+'use strict';
+
+const assert = require('assert');
+const fs = require('fs');
+const path = require('path');
+
+const ROOT = path.join(__dirname, '..');
+const R = require(path.join(ROOT, 'src/market-analysis/point-type-router.js'));
+const MM = require(path.join(ROOT, 'src/market-analysis/market-maker-types.js'));
+const FP = require(path.join(ROOT, 'src/market-analysis/factor-pre-buy-check.js'));
+const GL = require(path.join(ROOT, 'src/trading-engine/core/gate-layer.js'));
+const { PACK_DEFINITION: PACK } = require(path.join(ROOT, 'scripts/deploy-trading-strategy.cjs'));
+const { validatePack } = require(path.join(ROOT, 'src/web/services/StrategyLibraryService.js'));
+const { ConditionEvaluator } = require(path.join(ROOT, 'src/strategies/ConditionEvaluator.js'));
+const FA = require(path.join(ROOT, 'src/services/FourMemeFactorAggregator.js'));
+const { buildFactorValuesForTimeSeries } = require(path.join(ROOT, 'src/trading-engine/core/FactorBuilder.js'));
+
+const LATE_ID = 'market_maker_late_pit';
+const LATE = R.POINT_TYPES.find((t) => t.id === LATE_ID);
+const LATE_COND = 'tokenAgeSec >= 45 '
+    + 'AND actTotalBnb >= 1.4 AND actTotalBnb30s >= 2.5 '
+    + 'AND actTradesPerSec >= 1.5 '
+    + 'AND blockGapLe1Pct16 >= 80 '
+    + 'AND bundle2WalletBnbShareWinPct >= 60 '
+    + 'AND firstBlockBuySupplyPct < 20 '
+    + 'AND tradedBlkWin30s >= 8 '
+    + 'AND minMaxBlockSpan >= 8 '
+    + 'AND priceVsMean180Pct >= 10 AND chg30Pct >= 0';
+const LATE_POLICY = { factorCheckArms: 'skip', actFront: 'pass', cheatCheck: 'skip', buyPoint: 'stuffingOnly' };
+
+let pass = 0, fail = 0;
+function check(name, fn) {
+    try { fn(); pass++; console.log('  ✓', name); }
+    catch (e) { fail++; console.error('  ✗', name, '→', e.message); }
+}
+const read = (...p) => fs.readFileSync(path.join(ROOT, ...p), 'utf8');
+const noopLogger = { info() {}, warn() {}, error() {}, debug() {} };
+const T0 = 1765900000000;
+const ADDR = '0x' + 'ab'.repeat(20);
+let seq = 0;
+function mkFA(factorParams) {
+    const cfg = { fourmemeWs: { maxTrackedTokens: 1000, ...(factorParams ? { factorParams } : {}) }, maintainClassifierTracks: false };
+    const fa = new FA(cfg, noopLogger);
+    fa.registerToken(ADDR, { createdAtMs: T0 - 1000, totalSupply: 1e9, symbol: 'LATE', platform: 'fourmeme' });
+    return fa;
+}
+function tick({ type = 'buy', blk, li, ts, bnb = 0.1, w = '0xw1', price = 1e-8 } = {}) {
+    return {
+        token_address: ADDR, trade_type: type, trader_address: w, sender_address: w,
+        price_bnb: price, bnb_amount: bnb, token_amount: bnb / price,
+        block_number: blk, log_index: li !== undefined ? li : ++seq,
+        timestamp: ts, tx_hash: `0x${blk}_${++seq}`, platform: 'fourmeme',
+    };
+}
+
+// ═══════════════════════════════════════════════════════════════════════════
+console.log('A. 新 FA 窗口键口径');
+check('A1 actTradesPerSec = activityWinMs 窗内笔数 ÷ 窗长（1.5 / 1.4 边界；窗外旧 tick 不计；空窗 0；factorParams 覆盖）', () => {
+    const fa = mkFA();
+    const now = T0 + 9000;
+    const old = tick({ blk: 1, ts: now - 10000 - 1, w: '0xold' });
+    fa.processTick(old, { emitFactors: false });
+    for (let i = 0; i < 15; i++) {
+        // 15 笔落在最近 10s 内（最后 1 笔 ts = now - 100ms ≤ now）
+        fa.processTick(tick({ blk: 2 + i, ts: now - 8500 + i * 500, w: `0xw${i}` }), { emitFactors: false });
+    }
+    let f = fa.buildFactorMap(ADDR, now);
+    assert.strictEqual(f.actTrades, 15);
+    assert.strictEqual(f.actTradesPerSec, 1.5, '15 笔 / 10s = 1.5');
+
+    const fa1 = mkFA();
+    for (let i = 0; i < 14; i++) fa1.processTick(tick({ blk: 2 + i, ts: now - 8500 + i * 500, w: `0xw${i}` }), { emitFactors: false });
+    assert.strictEqual(fa1.buildFactorMap(ADDR, now).actTradesPerSec, 1.4, '14 笔 / 10s = 1.4');
+
+    const faEmpty = mkFA();
+    assert.strictEqual(faEmpty.buildFactorMap(ADDR, now).actTradesPerSec, 0, '空窗有证据零值 0');
+
+    const fa2s = mkFA({ activityWinMs: 2000 });
+    for (let i = 0; i < 4; i++) fa2s.processTick(tick({ blk: 2 + i, ts: now - 1500 + i * 400, w: `0xw${i}` }), { emitFactors: false });
+    for (let i = 0; i < 10; i++) fa2s.processTick(tick({ blk: 20 + i, ts: now - 2500 - i * 100, w: `0xo${i}` }), { emitFactors: false });
+    assert.strictEqual(fa2s.buildFactorMap(ADDR, now).actTradesPerSec, 2, 'activityWinMs=2000：4 笔 / 2s = 2（窗外 10 笔不计）');
+});
+
+check('A2 tradedBlkWin30s = 近 30s 有成交的 distinct 块数（同块多笔算 1；买卖都算；>30s 旧块不计；缺块号不计；空 0）', () => {
+    const fa = mkFA();
+    const now = T0 + 30000;
+    // 块 100 两笔（同块同笔秒）+ 块 99 旧行（ts = now - 30001，窗外）
+    fa.processTick(tick({ blk: 99, ts: now - 30001, li: 1, w: '0xold' }), { emitFactors: false });
+    fa.processTick(tick({ blk: 100, ts: now - 30000, li: 2, w: '0xa' }), { emitFactors: false });
+    fa.processTick(tick({ blk: 100, ts: now - 30000, li: 3, w: '0xb' }), { emitFactors: false });
+    fa.processTick(tick({ type: 'sell', blk: 101, ts: now - 10000, li: 4, w: '0xc' }), { emitFactors: false });
+    fa.processTick(tick({ blk: 102, ts: now - 1000, li: 5, w: '0xd' }), { emitFactors: false });
+    fa.processTick(tick({ blk: null, ts: now - 500, li: 6, w: '0xe' }), { emitFactors: false });
+    assert.strictEqual(fa.buildFactorMap(ADDR, now).tradedBlkWin30s, 3, '块 100/101/102（99 窗外、null 不计）');
+
+    // now 推进 1ms：cutoff=now-29999 > 块 100 的 ts=now-30000 → 块 100 滑出 30s 窗
+    assert.strictEqual(fa.buildFactorMap(ADDR, now + 1).tradedBlkWin30s, 2, '30s 窗半开：块 100 滑出');
+
+    // 同块晚到 tick 带更大 ts → 块按最新事件 ts 计（仍算 1 块）
+    fa.processTick(tick({ blk: 100, ts: now + 100, li: 7, w: '0xf' }), { emitFactors: false });
+    assert.strictEqual(fa.buildFactorMap(ADDR, now + 1000).tradedBlkWin30s, 3, '同块新 ts 刷新块窗口位置、块数不重复');
+
+    const faEmpty = mkFA();
+    assert.strictEqual(faEmpty.buildFactorMap(ADDR, now).tradedBlkWin30s, 0, '无成交有证据零值 0');
+});
+
+check('A3 bundle2WalletBnbShareWinPct = 最近 16 个已闭合买入块中同块 ≥2 钱包块 BNB 占比（开着的最大块排除；无闭合块 null）', () => {
+    // 无买入 / 仅开着块 → null
+    const fa0 = mkFA();
+    assert.strictEqual(fa0.buildFactorMap(ADDR, T0 + 100).bundle2WalletBnbShareWinPct, null, '无买入 → null');
+    fa0.processTick(tick({ blk: 100, ts: T0, bnb: 0.5, w: '0xa' }), { emitFactors: false });
+    fa0.processTick(tick({ blk: 100, ts: T0 + 1, bnb: 0.5, w: '0xb' }), { emitFactors: false });
+    assert.strictEqual(fa0.buildFactorMap(ADDR, T0 + 100).bundle2WalletBnbShareWinPct, null, '仅最大块开着（未闭合）→ null');
+
+    // 关闭块：100 双钱包 0.5 / 101 单钱包 0.5 → 50.00；102 开着双钱包 0.6 不计
+    const fa = mkFA();
+    const add = (blk, buys, ts) => {
+        let li = 0;
+        for (const [w, bnb] of buys) fa.processTick(tick({ blk, ts, li: ++li, bnb, w }), { emitFactors: false });
+    };
+    add(100, [['0xa', 0.25], ['0xb', 0.25]], T0);
+    add(101, [['0xa', 0.5]], T0 + 10);
+    add(102, [['0xa', 0.3], ['0xb', 0.3]], T0 + 20);
+    assert.strictEqual(fa.buildFactorMap(ADDR, T0 + 100).bundle2WalletBnbShareWinPct, 50, '闭合块 100/101 = 50.00（102 未闭合不计）');
+
+    // 103 单钱包 0.2 → 102 闭合成窗：total=0.5+0.5+0.6=1.6, two=0.5+0.6=1.1 → 68.75
+    add(103, [['0xa', 0.2]], T0 + 30);
+    assert.strictEqual(fa.buildFactorMap(ADDR, T0 + 100).bundle2WalletBnbShareWinPct, 68.75, '闭合块 100/101/102 = 68.75');
+
+    // 全史占比同时在场且不同（验证窗口键独立于累计键）：全史闭合块 100/101/102（开着的 103 不计）→ 同 68.75；
+    // 加块 104 使 103 落窗：全史 total=1.8 two=1.1 → 61.11；窗口仍同（<16 块）
+    add(104, [['0xa', 0.1]], T0 + 40);
+    const f = fa.buildFactorMap(ADDR, T0 + 100);
+    assert.strictEqual(f.bundle2WalletBnbSharePct, 61.11);
+    assert.strictEqual(f.bundle2WalletBnbShareWinPct, 61.11);
+});
+
+check('A4 ★16 块窗口上限：只取最近 16 个已闭合买入块（旧双钱包块滑出）；与累计占比不同', () => {
+    const fa = mkFA();
+    let ts = T0;
+    // 块 1..4 双钱包（各 0.5+0.5=1.0），块 5..19 单钱包（各 1.0），块 20 双钱包（0.5+0.5=1.0），块 21 开着单钱包
+    let li = 0;
+    for (let blk = 1; blk <= 21; blk++) {
+        const two = (blk <= 4) || blk === 20;
+        if (two) {
+            fa.processTick(tick({ blk, ts, li: ++li, bnb: 0.5, w: '0xa' }), { emitFactors: false });
+            fa.processTick(tick({ blk, ts: ts + 1, li: ++li, bnb: 0.5, w: '0xb' }), { emitFactors: false });
+        } else {
+            fa.processTick(tick({ blk, ts, li: ++li, bnb: 1.0, w: '0xa' }), { emitFactors: false });
+        }
+        ts += 100;
+    }
+    const f = fa.buildFactorMap(ADDR, ts + 100);
+    // 闭合块 = 1..20；最近 16 个 = 5..20：仅块 20 双钱包 → 1/16 = 6.25%
+    assert.strictEqual(f.bundle2WalletBnbShareWinPct, 6.25, '最近 16 块里 1/16 双钱包 = 6.25');
+    // 累计键（闭合块 1..20）：双钱包 1..4 + 20 = 5 块 / 20 块 = 25%
+    assert.strictEqual(f.bundle2WalletBnbSharePct, 25, '累计口径 5/20 = 25（证明窗口键与累计键不同）');
+});
+
+check('A5 ★两阶段喂食（deferWallet）钱包段乱序回推：窗口键与直推逐位相同（含已闭合块晚到钱包段差量修正）', () => {
+    const blocks = [
+        [100, [['0xa', 0.25], ['0xb', 0.25]]],
+        [101, [['0xa', 0.5]]],
+        [102, [['0xa', 0.3], ['0xb', 0.3]]],
+        [103, [['0xa', 0.2]]],
+    ];
+    // 直推
+    const direct = mkFA();
+    let li = 0; const rows = [];
+    for (const [blk, buys] of blocks) for (const [w, bnb] of buys) rows.push(tick({ blk, ts: T0 + blk, li: ++li, bnb, w }));
+    for (const r of rows) direct.processTick(r, { emitFactors: false });
+    const expected = direct.buildFactorMap(ADDR, T0 + 1000).bundle2WalletBnbShareWinPct;
+    assert.strictEqual(expected, 68.75);
+
+    // defer：价格段按链上序喂；钱包段乱序回推（块 103 → 102 → 101 → 100，块内逆序）
+    const deferred = mkFA();
+    for (const r of rows) deferred.processTick(r, { emitFactors: false, deferWallet: true });
+    assert.strictEqual(rows.length, 6);
+    const order = [rows[5], rows[4], rows[3], rows[2], rows[1], rows[0]]; // 103a, 102b, 102a, 101a, 100b, 100a
+    for (const r of order) deferred.applyWalletTick(r);
+    const got = deferred.buildFactorMap(ADDR, T0 + 1000).bundle2WalletBnbShareWinPct;
+    assert.strictEqual(got, expected, '乱序 defer 读数值须与直推一致（订单无关）');
+
+    // 对照：旧累计键在同一次乱序下也应一致（T313 续十九已修）；此处确保新键也无序相关
+    assert.strictEqual(deferred.buildFactorMap(ADDR, T0 + 1000).bundle2WalletBnbSharePct,
+        direct.buildFactorMap(ADDR, T0 + 1000).bundle2WalletBnbSharePct);
+});
+
+check('A6 子集快速路径（buildTriggerFactorMap）三新键逐键等于全量；FactorBuilder 时序快照透传三键', () => {
+    const fa = mkFA();
+    let li = 0;
+    const now = T0 + 9000;
+    for (let i = 0; i < 15; i++) {
+        fa.processTick(tick({ blk: 10 + (i % 7), ts: now - 8000 + i * 500, li: ++li, bnb: 0.1, w: `0xw${i}` }), { emitFactors: false });
+    }
+    fa.processTick(tick({ blk: 8, ts: now - 100, li: ++li, bnb: 0.2, w: '0xw0' }), { emitFactors: false });
+    const keys = new Set(['actTradesPerSec', 'tradedBlkWin30s', 'bundle2WalletBnbShareWinPct']);
+    const full = fa.buildFactorMap(ADDR, now);
+    const sub = fa.buildTriggerFactorMap(ADDR, now, keys);
+    assert.strictEqual(Object.keys(sub).length, 3, '真子集快速路径只返回三键');
+    for (const k of keys) assert.ok(Object.is(full[k], sub[k]), `${k}: full=${full[k]} sub=${sub[k]}`);
+    assert.strictEqual(full.actTradesPerSec, 1.6, '16 笔 / 10s = 1.6');
+    assert.strictEqual(full.tradedBlkWin30s, 8, '8 个 distinct 块');
+    assert.notStrictEqual(full.bundle2WalletBnbShareWinPct, null);
+
+    const snap = buildFactorValuesForTimeSeries({ actTradesPerSec: 1.5, tradedBlkWin30s: 9, bundle2WalletBnbShareWinPct: 61.5 });
+    assert.strictEqual(snap.actTradesPerSec, 1.5);
+    assert.strictEqual(snap.tradedBlkWin30s, 9);
+    assert.strictEqual(snap.bundle2WalletBnbShareWinPct, 61.5);
+    const snapNull = buildFactorValuesForTimeSeries({});
+    assert.strictEqual(snapNull.actTradesPerSec, null);
+    assert.strictEqual(snapNull.tradedBlkWin30s, null);
+    assert.strictEqual(snapNull.bundle2WalletBnbShareWinPct, null);
+});
+
+// ═══════════════════════════════════════════════════════════════════════════
+console.log('B. 注册表条目与判据真值表');
+check('B1 注册表条目：PT204 / active:false / label / condition ≡ 草案 / policy 全豁+塞单门 / 排位紧跟 mm_early_confirm', () => {
+    assert.ok(LATE, 'market_maker_late_pit 缺失');
+    assert.strictEqual(R.POINT_TYPE_VERSION, 'PT204');
+    assert.strictEqual(LATE.active, false, '试验臂：active:false 缺省不激活');
+    assert.strictEqual(LATE.label, '做市币-后段做市-每块有交易-同块钱包成对买入-台阶式拉盘-中途回调次低价坑');
+    assert.strictEqual(LATE.condition, LATE_COND);
+    assert.deepStrictEqual(LATE.policy, LATE_POLICY);
+    assert.ok(!('premise' in LATE), '后段做市不挂买入前提确认');
+    const ids = R.POINT_TYPES.map((t) => t.id);
+    assert.strictEqual(ids.indexOf(LATE_ID), ids.indexOf('mm_early_confirm') + 1, '紧随早买待确认之后');
+    assert.strictEqual(ids[ids.indexOf(LATE_ID) + 1], 'unfired_low_activity');
+    const eff = R.POINT_TYPES.filter((t) => t.active !== false).map((t) => t.id);
+    assert.ok(!eff.includes(LATE_ID), '缺省有效阶梯不含后段做市');
+});
+
+check('B2 判据引用键全在 FA 键集；注册表自校验通过；validateCondition 通过', () => {
+    const fa = new FA({}, noopLogger);
+    const keys = new Set(fa.getFactorKeys());
+    R.assertPointTypesValid([...keys]);
+    const used = [...new Set(LATE_COND.match(/[A-Za-z_][A-Za-z0-9_]*/g))].filter((k) => !['AND', 'OR', 'IS', 'NULL', 'NOT'].includes(k));
+    for (const k of used) assert.ok(keys.has(k), `判据键 ${k} 不在 FA 键集`);
+    assert.deepStrictEqual(used.sort(), ['actTotalBnb', 'actTotalBnb30s', 'actTradesPerSec', 'blockGapLe1Pct16',
+        'bundle2WalletBnbShareWinPct', 'chg30Pct', 'firstBlockBuySupplyPct', 'minMaxBlockSpan',
+        'priceVsMean180Pct', 'tokenAgeSec', 'tradedBlkWin30s'].sort());
+    const ev = new ConditionEvaluator();
+    assert.strictEqual(ev.validateCondition(LATE_COND, keys).valid, true);
+});
+
+check('B3 ★两个正例实盘帧真值表：SFM 08:52:38 bn139780515 与咩咩羊 10:15:14 bn139791528 谓词为真（真 FA 重放读数）', () => {
+    const ev = new ConditionEvaluator();
+    // SFM（0xd7ab95…7777，flap，2026-12-17 08:52:38 北京，age 60s）
+    const sfm = {
+        tokenAgeSec: 60, actTotalBnb: 3.10458, actTotalBnb30s: 3.70454, actTradesPerSec: 2,
+        blockGapLe1Pct16: 87.5, bundle2WalletBnbShareWinPct: 64.8, firstBlockBuySupplyPct: 2.2018,
+        tradedBlkWin30s: 10, minMaxBlockSpan: 19, priceVsMean180Pct: 57.4, chg30Pct: 101.29,
+    };
+    assert.strictEqual(ev.evaluate(LATE_COND, sfm), true, 'SFM 帧应命中');
+    // 咩咩羊（0xf13116…7777，flap quote 盘，2026-12-17 10:15:14 北京，age 26137s，launchBundleClusterSharePct 78.26 不参与本判据）
+    const mmy = {
+        tokenAgeSec: 26137, actTotalBnb: 1.54246, actTotalBnb30s: 3.10557, actTradesPerSec: 3,
+        blockGapLe1Pct16: 87.5, bundle2WalletBnbShareWinPct: 70.11, firstBlockBuySupplyPct: 9.2493,
+        tradedBlkWin30s: 44, minMaxBlockSpan: 43, priceVsMean180Pct: 13.76, chg30Pct: 5.35,
+        launchBundleClusterSharePct: 78.26,
+    };
+    assert.strictEqual(ev.evaluate(LATE_COND, mmy), true, 'MMY 帧应命中（不被 launchBundleClusterSharePct 误杀）');
+});
+
+check('B4 每条子句边界（含等号/严格不等/null fail-closed）：恰线通过、差 0.01 不通过', () => {
+    const ev = new ConditionEvaluator();
+    const base = {
+        tokenAgeSec: 45, actTotalBnb: 1.4, actTotalBnb30s: 2.5, actTradesPerSec: 1.5,
+        blockGapLe1Pct16: 80, bundle2WalletBnbShareWinPct: 60, firstBlockBuySupplyPct: 19.99,
+        tradedBlkWin30s: 8, minMaxBlockSpan: 8, priceVsMean180Pct: 10, chg30Pct: 0,
+    };
+    assert.strictEqual(ev.evaluate(LATE_COND, base), true, '全部恰线应通过（<20 与 >= 含等号）');
+    const failCases = [
+        ['tokenAgeSec', 44.99], ['actTotalBnb', 1.39], ['actTotalBnb30s', 2.49], ['actTradesPerSec', 1.49],
+        ['blockGapLe1Pct16', 79.99], ['bundle2WalletBnbShareWinPct', 59.99], ['firstBlockBuySupplyPct', 20],
+        ['tradedBlkWin30s', 7], ['minMaxBlockSpan', 7], ['priceVsMean180Pct', 9.99], ['chg30Pct', -0.01],
+    ];
+    for (const [k, v] of failCases) {
+        assert.strictEqual(ev.evaluate(LATE_COND, { ...base, [k]: v }), false, `${k}=${v} 应不通过`);
+    }
+    for (const k of ['tokenAgeSec', 'actTradesPerSec', 'bundle2WalletBnbShareWinPct', 'tradedBlkWin30s', 'priceVsMean180Pct']) {
+        assert.strictEqual(ev.evaluate(LATE_COND, { ...base, [k]: null }), false, `${k}=null fail-closed`);
+    }
+});
+
+check('B5 policy 经决策核：全豁（FP skip 无激活臂）+ AF pass + cheat skip + BP stuffingOnly；常规做市门臂命中不拦；塞单门仍拦', () => {
+    const act = GL.resolveGateActivation(LATE.policy);
+    assert.deepStrictEqual([act.fp, act.fpActiveArms, act.af, act.cheat, act.bp], ['skip', [], 'pass', 'skip', 'stuffingOnly']);
+    assert.deepStrictEqual(act.fpExempt, []);
+
+    const snap = {
+        ticks: 40, anchorTickCount: 40, ageSec: 60,
+        totalVolumeBnb: 12, totalBuyBnb: 8, totalSellBnb: 4, uniqueWallets: 25,
+        derived: {
+            pvp: { reason: null, bigBuyers: 5, retailOnly: false },
+            activity: { level: 'high', branch: 'high_alive' },
+            tail: { reason: null, branch: 'ok' },
+            famous: { reason: null, branch: 'none' },
+            launch: { dom: 10 },
+            win60: { buys: 20, sells: 5, buyBnb: 5, sellBnb: 1 },
+            win30: { buys: 12, sells: 3, buyBnb: 3, sellBnb: 0.5 },
+            win120: { buys: 30, sells: 8, buyBnb: 7, sellBnb: 1.5, tpm: 30 },
+        },
+    };
+    // 做市门臂全命中（SFM 首帧 mm_fast_block_pull+mm_big_block_buy、MMY 首帧 mm_tail_quiet 同形）
+    const tf = { tradesNetBuyRatioLongWin: 40, currentVsLaunchPct: 150, notoriousWalletCircPct: 15,
+        maxBlockBuyBnb: 3.2, dumpingBuyerMaxBuyBnb: 1.6, dumpingBuyerLastSellSec: 3, bundle2WalletBnbSharePct: 95.45,
+        tradedBlkChg10Pct: 124.46, riseConcentrationPct: 100 };
+    const fp = { status: 'assessed', ...FP.evaluateFactorPreBuy(snap, { trendFactors: tf }) };
+    const prep = { ok: true, token: '0x' + 'ab'.repeat(20), snapshot: snap, pull: { anchorTickCount: 40, capped: false, partial: false }, meta: {} };
+    const AF_RAW = { status: 'assessed', path: 'mid_full', act: 'mid', sbw: 'none', arm: null };
+    const CHEAT_RAW = { status: 'analyzed', grade: 'healthy', reasons: [], levels: { stallBurstWave: null }, model: 'factor@CF1' };
+    const BP_RAW = { status: 'assessed', assessment: { bucket: 'neutral', prob: null, rule: 'policy_stuffing_only' }, dimensions: null, anchors: null, model: 'BPF3', usage: null, stuffingEqWallets: 0 };
+    const dec = GL.decideGateLayer({ activation: act, prep, fp, af: AF_RAW, cheat: CHEAT_RAW, bp: BP_RAW });
+    assert.strictEqual(dec.sections.factorCheck.status, 'policy_pass', 'FP 段=policy_pass（全豁只展示不拦）');
+    assert.strictEqual(dec.sections.factorCheck.pass, true);
+    assert.strictEqual(dec.pass, true, '全部常规做市门臂命中也不拦（dec.pass）');
+    assert.strictEqual(dec.primary, null);
+    assert.deepStrictEqual(GL.gateLayerBpPlan({ activation: act, prep, fp, af: AF_RAW, cheat: CHEAT_RAW }).stuffingOnly, true, 'BP 只留塞单门');
+    // 塞单门（stuffingOnly）仍在：BP 桶=poor → 仍拒（gate='bp'）
+    const bpPoor = { ...BP_RAW, assessment: { bucket: 'poor', prob: 0.9, rule: 'r' } };
+    const decPoor = GL.decideGateLayer({ activation: act, prep, fp, af: AF_RAW, cheat: CHEAT_RAW, bp: bpPoor });
+    assert.deepStrictEqual([decPoor.pass, decPoor.primary], [false, { gate: 'bp', code: 'bp_gate_assessment' }], 'BP 桶 poor 仍拦（塞单门在场）');
+
+    // 对照：普通做市币同一张快照的同一因子表被激活臂拦（dec.pass=false，首拒因=激活臂命中）
+    const reg = R.POINT_TYPES.find((t) => t.id === 'market_maker_regular_pit');
+    const actReg = GL.resolveGateActivation(reg.policy);
+    const fpRegRaw = FP.evaluateFactorPreBuy(snap, { trendFactors: tf, armAllow: actReg.fpActiveArms });
+    assert.strictEqual(fpRegRaw.pass, false, '对照：普通做市币激活臂对同一因子表命中');
+    const fpReg = { status: 'assessed', ...fpRegRaw };
+    const decReg = GL.decideGateLayer({ activation: actReg, prep, fp: fpReg, af: AF_RAW, cheat: CHEAT_RAW, bp: BP_RAW });
+    assert.strictEqual(decReg.pass, false, '对照：普通做市币同快照被拦');
+    assert.ok(actReg.fpActiveArms.includes(fpRegRaw.reason), '对照拒因须为普通做市币激活臂之一');
+});
+// ═══════════════════════════════════════════════════════════════════════════
+console.log('C. 两层同文（注册表 ↔ 主包 P31）与 preFilter 红线 14');
+const byPrio = (n) => PACK.buyLegs.find((l) => l.priority === n);
+const L31 = byPrio(31);
+const L26 = byPrio(26);
+check('C1 ★P31：追加末位 / 绑定 market_maker_late_pit / condition ≡ 注册表 / buyPhase first / maxExecutions null / cards 4 / signalGate 同 P26', () => {
+    assert.ok(L31, '缺 P31');
+    assert.strictEqual(PACK.buyLegs[PACK.buyLegs.length - 1], L31, 'P31 追加买腿数组末位（既有位置 id 零漂移）');
+    assert.strictEqual(L31.action, 'buy');
+    assert.strictEqual(L31.pointType, LATE_ID);
+    assert.strictEqual(L31.condition, LATE.condition, '两层逐字同文');
+    assert.strictEqual(L31.buyPhase, 'first');
+    assert.strictEqual(L31.maxExecutions, null);
+    assert.strictEqual(L31.cards, 4);
+    assert.deepStrictEqual(L31.signalGate, { maxTriggers: 1, recheckCondition: null, fpRetry: 0, bpPassLevels: ['good', 'neutral'] });
+    assert.deepStrictEqual(L31.signalGate, L26.signalGate, 'signalGate 同 P26');
+    assert.strictEqual(validatePack(PACK).valid, true);
+    const bind = R.assertLegPointTypeBindings(PACK.buyLegs, true);
+    assert.ok(bind.some((b) => b.priority === 31 && b.pointType === LATE_ID), '腿↔类型绑定清单含 P31');
+    assert.deepStrictEqual(bind.filter((b) => MM.isMarketMakerBuyType(b.pointType)).map((b) => b.priority), [20, 26, 29, 31]);
+});
+check('C2 ★红线 14：P31 age 子句区间 = {minAgeMinutes: 0.75}（45s 下界无上界），不压低/不抬首回合并集下界（首回合并集恒 0.05）', () => {
+    assert.deepStrictEqual(ConditionEvaluator.extractBuyRangeFromCondition(L31.condition), { minAgeMinutes: 0.75 });
+    const first = PACK.buyLegs.filter((l) => l.buyPhase === 'first');
+    // 首回合中非「特定类型专属且其类型缺省不激活」的腿：至少 P26（3s=0.05）在场 → 并集下界 0.05 不变
+    const ranges = first.map((l) => ConditionEvaluator.extractBuyRangeFromCondition(l.condition)).filter(Boolean);
+    const minLo = Math.min(...ranges.map((r) => r.minAgeMinutes ?? -Infinity));
+    assert.strictEqual(minLo, 0.05, '首回合并集下界仍为 0.05（P31 的 0.75 在上方，不改变并集）');
+    // 后段做市「非首回合下界 >= 首回合最小下界」也成立（0.75 >= 0.05，红线 14 要求）
+    assert.ok(0.75 >= minLo);
+});
+
+// ═══════════════════════════════════════════════════════════════════════════
+console.log('D. 做市类型清单四类与卖侧/回补条件同步');
+check('D1 清单恰四类（含后段做市）；marketMakerBuyTypeCondition / not 文本含新类型', () => {
+    assert.deepStrictEqual([...MM.MARKET_MAKER_BUY_TYPES],
+        ['market_maker_rhythm_pit', 'market_maker_regular_pit', 'mm_early_confirm', 'market_maker_late_pit']);
+    assert.ok(MM.isMarketMakerBuyType(LATE_ID));
+    const pos = MM.marketMakerBuyTypeCondition();
+    const neg = MM.notMarketMakerBuyTypeCondition();
+    assert.ok(pos.includes("boughtByPointType == 'market_maker_late_pit'"));
+    assert.ok(neg.includes("boughtByPointType != 'market_maker_late_pit'"));
+});
+check('D2 包内做市卖腿/回补/破位即卖条件字面量 ≡ 清单辅助函数（含新类型）；hardStopLoss 排除含新类型', () => {
+    const g = (id) => PACK.sellLegs.find((l) => l.id === id);
+    assert.strictEqual(g('mmShapeBreak').condition, `(${MM.marketMakerBuyTypeCondition()}) AND blockGapLe1Pct64 < 75 AND ((marketCap >= 13.4 AND profitPercent <= -20) OR (marketCap >= 8.1 AND marketCap < 13.4 AND drawdownFromHighestSinceLastBuy <= -30) OR ((marketCap < 8.1 OR marketCap IS NULL) AND drawdownFromHighestSinceLastBuy <= -40))`);
+    assert.strictEqual(g('mmStopLoss').condition, `(${MM.marketMakerBuyTypeCondition()}) AND profitPercent <= -25 AND anchorTickIsBuy == 0`);
+    assert.strictEqual(g('hardStopLoss').condition, `profitPercent <= -30 AND ((${MM.notMarketMakerBuyTypeCondition()}) OR boughtByPointType IS NULL)`);
+    assert.ok(g('mmBreakdownExit').condition.startsWith(`(${MM.marketMakerBuyTypeCondition()}) AND profitPercent <= -10 AND `), 'mmBreakdownExit 含新类型');
+    assert.ok(byPrio(22).condition.startsWith(`(${MM.marketMakerBuyTypeCondition()}) AND lastExitKind == 'downtrend'`), 'P22 回补含新类型');
+    assert.ok(byPrio(23).condition.startsWith(`(${MM.marketMakerBuyTypeCondition()}) AND lastExitKind == 'stall'`), 'P23 回补含新类型');
+});
+check('D3 新类型卖侧真值表：形态破位 / 做市币止损 / 硬止损排除与其它做市类型逐位相同', () => {
+    const ev = new ConditionEvaluator();
+    const g = (id) => PACK.sellLegs.find((l) => l.id === id).condition;
+    const mk = (bpt, pp, gap, anchor, mcap = 20, dd = null) => ({ boughtByPointType: bpt, profitPercent: pp, blockGapLe1Pct64: gap, anchorTickIsBuy: anchor, marketCap: mcap, drawdownFromHighestSinceLastBuy: dd });
+    for (const bpt of ['market_maker_rhythm_pit', 'market_maker_regular_pit', 'mm_early_confirm', LATE_ID]) {
+        assert.strictEqual(ev.evaluate(g('mmShapeBreak'), mk(bpt, -25, 70, 0)), true, `${bpt} 形态破位`);
+        assert.strictEqual(ev.evaluate(g('mmShapeBreak'), mk(bpt, 5, 70, 0)), false, `${bpt} 盈利不破位卖`);
+        assert.strictEqual(ev.evaluate(g('mmShapeBreak'), mk(bpt, -25, 90, 0)), false, `${bpt} 节奏未破`);
+        assert.strictEqual(ev.evaluate(g('mmStopLoss'), mk(bpt, -30, 90, 0)), true, `${bpt} 做市币止损`);
+        assert.strictEqual(ev.evaluate(g('mmStopLoss'), mk(bpt, -30, 90, 1)), false, `${bpt} 最新一笔是买入不卖`);
+        assert.strictEqual(ev.evaluate(g('hardStopLoss'), mk(bpt, -35, 90, 0)), false, `${bpt} 做市类型不进硬止损`);
+    }
+    assert.strictEqual(ev.evaluate(g('mmShapeBreak'), mk('normal', -25, 70, 0)), false, 'normal 不进做市破位');
+    assert.strictEqual(ev.evaluate(g('mmStopLoss'), mk(null, -30, 90, 0)), false, '无买入类型不进做市止损');
+    assert.strictEqual(ev.evaluate(g('hardStopLoss'), mk('normal', -35, 90, 0)), true, 'normal 硬止损兜底');
+    assert.strictEqual(ev.evaluate(g('hardStopLoss'), mk(null, -35, 90, 0)), true, '无买入类型硬止损兜底');
+});
+
+// ═══════════════════════════════════════════════════════════════════════════
+console.log('E. web 收益页短名');
+check('E1 POINT_TYPE_SHORT 含 market_maker_late_pit: 后段做市', () => {
+    const js = read('src/web/static/js/experiment_token_returns.js');
+    assert.ok(/market_maker_late_pit:\s*'后段做市'/.test(js), '短名表缺后段做市');
+});
+
+console.log(`\n_test_mm_late_type: ${pass} passed, ${fail} failed`);
+if (fail > 0) process.exit(1);
