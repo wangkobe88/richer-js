@@ -10098,3 +10098,44 @@ AND tradedBlkCount >= 3 AND minMaxBlockSpan >= 3
 - 类型层变化：两回补臂收窄后执行笔数 `downtrend_recovery_reentry` 15 → 5、`stall_recovery_reentry` 17 → 1（仅剩做市三类型仓位触发）；`mm_recovery_reentry`（P30）13 笔不变（全部 executed）；`unfired_low_activity` 15 → 0、`strongbacker_solo_dance` 3 → 0；HHR 70 → 72（羊财 + BabyTeslaSI）。
 - 状态：代码已落 main `d3fb03ef`（PT198 / 主包 v136 未变）；四窗重跑完成、完整性 4/4 全 0；运行中实验 / 实盘需重启才吃到 PT198 / 主包 v136。
 
+## T357 做市买点帧门·前期两主买区块超小额超多钱包捆绑臂 `mm_thin_main_blocks`（FP107 / PT201；2026-12-17）
+
+*起因*：用户看实盘实验 `1d63ad47-f2ca-4d99-bed1-8aa4f0767bc0` 票 `0xd3ef1879f2013c244e052bb96ae555a870fc7777`「回本猴」信号页：「形态非常不健康，两个前期主买区块的金额过小，一看就是砸盘倾向的穷庄。看看怎么拦」→ 补充「不仅仅是金额过小的问题，是2个最前期主买区块，都是超小额超多钱包捆绑」→ 再澄清「这个币是最前期小额捆绑，后期才有大额买入。形态非常不健康，要是从购买前全部历史来看，是有一些大额买入的。建议你先阅读这个 case 的ticks再构建策略」。
+
+*案源 ticks 复盘（回本猴，实盘 1d63ad47，PT192/FP102/v134）*：
+- 信号：`mm_early_confirm` 早买 0.004 BNB（`03:53:12.785`，fire 票龄 20.491s、第 32 个喂入 FA 的 tick 落在 block 139804584）；sell 信号 `03:53:15.454` 被 `strong_downtrend_hold` 拦一次，`03:53:16.25` 成交卖 0.00276595 BNB（信号时 −23.24%）。
+- fire 前最前期两个主买波次块：**block 139804562** 10 钱包各 0.0181~0.1269，合计 **0.7224 BNB**；**block 139804573** 10 钱包各 0.0164~0.1192，合计 **0.6386 BNB**（每钱包 ~0.065 BNB —— 超小额 × 超多钱包捆绑）。
+- fire 前其他块：541 dev 单买 0.1262；563 单买 0.1300；574 刚买 0.145 立即原数离场；580 单买 0.0991；**582 两钱包 0.3137+0.3682=0.6819**；583 两钱包 0.0250+0.1855=0.2105；584 两钱包 0.2001+0.1501=0.3502（0.1501 即 fire tick）——后期出现大额单买但钱包数仅 2，**不成捆绑波次**，因此全史 `maxBlockBuyBnb=0.7224` 日后会被拉高、`top2BlockBuyBnb=1.4043`（562+582）也离开「前期两主买块」语义。
+- fire 后：我们买 0.004 BNB block 139804587；**block 139804593 同块 21 钱包卖 1.8813 BNB**（含前期 20 个波次钱包 + dev 0x7440bf4a 等）；0x5d69788c（0.3682）/0xa8ea825b（0.3137）到 t+82s（block 139804723）才卖。
+- fire 帧关键读数：`launchBuyBundleWaves=2`、`launchBundleClusterSize=10`、`launchBundleClusterSharePct=23.9`、`maxBlockBuyBnb=0.7224`、`top2BlockBuyBnb=1.4043`、`maxBlockBuyWallets=10`、`bundle2WalletBnbSharePct=84.37`、`currentVsLaunchPct=135.94`、`marketCap=13.086`。
+
+*演进（两次修订）*：
+- **FP105 初版（commit `e06cb0f9`）**：全史两最大单块买入额之和 `top2BlockBuyBnb <= 1.51`。四窗引擎 A/B（对 `w48-*-1217c` ctl）**过宽被否决**：ctl 366 票 / 胜 173（47.27%）/ +21.6245 B / ROI 27.17% → arm 272 票 / 137（50.37%）/ +18.5478 B / ROI 32.89%（**Δ净 −3.0767 B** / Δ胜率 +3.10pt / ΔROI +5.72pt；逐窗 Δ净 −0.8864 / −1.0218 / −0.7156 / −0.4529 B）；拦 94 票 Σ +3.03 B，含 FLAPPY +0.56 / 暖橘猫 +0.73 / 喜羊羊 +0.71 / 肥强 +0.54 / 币安火种 +0.33 等典型做市与回补链大赢家。
+- **FP106（commit `2f094413`）**：改为 `launchBuyBundleWaves>=2 ∧ launchBundleClusterSize>=8 ∧ maxBlockBuyBnb<=0.79`（仍用全史 `maxBlockBuyBnb`）；用户澄清→全史口径不对（后期大额单买会污染）。
+- **FP107 / PT201 定稿（commit `d7d19eeb`）**：FA 新增两键只数**出生窗最早两个捆绑波次块**（「≥5 尘线钱包同块买入」的块按块号升序取前两块）自身金额与钱包数；臂判据改为 `launchBuyBundleWaves >= 2 ∧ launchBundleWaveMinWallets >= 8 ∧ launchBundleWaveMaxBnb <= 0.79`（纯形状·三个既有/新增 FA 键合取；任一键缺席 / 非有限数 fail-open；触发帧当场拒、不推迟）。
+
+*落地（2026-12-17）*：
+- `src/services/FourMemeFactorAggregator.js`：`_launchBundleFactors` 新增 `launchBundleWaveMinWallets`（最早两波次块尘线钱包数的较小值）与 `launchBundleWaveMaxBnb`（最早两波次块尘线钱包买入额的较大值，四位小数）；不足两波 → 0/0；块号升序（不按到达序）；`_LAUNCH_BUNDLE_FACTOR_KEYS` / `_LAUNCH_BUNDLE_ZERO` / `_buildFactorMap` 同步；`FactorBuilder.js` 快照透传；`_test_fourmeme_fa_factors` 键集白名单登记。
+- `src/market-analysis/factor-pre-buy-check.js`：新增 `armMmThinMainBlocks` + 常量 `MM_THIN_MAIN_BLOCKS_MIN_WAVES=2` / `MIN_WAVE_WALLETS=8` / `MAX_WAVE_BNB=0.79`；门码 `mm_thin_main_blocks`、类别 `organized`（组织性）、显式激活臂集末位、门行 label「组织性·前期主买区块金额过小」；版本 `FACTOR_PREBUY_VERSION FP107`。
+- `src/market-analysis/point-type-router.js`：`POINT_TYPE_VERSION PT201`；**普通做市币 policy 15→16 条** + **早买待确认 `mm_early_confirm` policy 12→13 条** 均在 `factorCheckArmActivate` 末位追加 `mm_thin_main_blocks`；两个类型触发层 condition 零改动（键不进条件串）。
+- `src/web/static/js/experiment_signals.js`：`FACTOR_GATE_CATEGORY_MIRROR` 加 `mm_thin_main_blocks: 'organized'`；`experiment_signals.html` 脚本版本 `?v=476`。
+- 单测：`test/_test_mm_thin_main_blocks_arm.cjs`（11 条：版本/常量/注册、恰线边界、fail-open 全形状、激活面、两类型真门层分派、链序、门行、镜像/模板、源码锁、真 FA 端到端案源形状）；`test/_test_launch_bundle_factors.cjs` 新增 Zb 段 7 条（案源形状 10/10 户 0.7224→0.7224；第三波更晚更大不改读数；不足两波 0/0；块号乱序升序取前两块 minWallets 8 / maxBnb 0.5；尘线；出窗冻结；乱序回推收敛 + FactorBuilder 透传 + 探针收键）；相关版本钉测试同步 FP107 / PT201。
+
+*四窗引擎 A/B（2026-12-17，工作树 `/home/ubuntu/richer-js-t357c` @ `d7d19eeb`，PT201/FP107/主包 v136/SPT6）*：
+- 实验行（arm，克隆自 ctl `w48-*-1217c`）：`t357c-arm-w48-1` `a8b78b51-c35f-4e7f-ac14-55624454a262` / `-2` `2be7bf60-a088-4ac8-8650-eed685f50e07` / `-3` `79a7c3ee-4426-46bf-89d6-5186cfc8dd4c` / `-4` `e8ec4633-5ec0-4a14-8044-71cc9ff54541`；`preFilterSkipped` 逐窗与 ctl 完全相同（40549 / 39988 / 30887 / 10757）。
+- 完整性：w3/w4 `ERROR=0 WRITE_FAIL=0 GATE_EXC=0`；w1/w2 `ERROR=1053 / 1051` 全为 `BacktestWriteBuffer 更新信号失败: TypeError: fetch failed`（Supabase 写 signal 瞬时网络失败，`WRITE_FAIL=0 GATE_EXC=0`；trades/stats 完好，w1/w2 逐票盈亏与基线逐位相同）。
+- 四窗真值口径（逐票按执行序 FIFO）：
+
+| 窗 | ctl w48c（366 票基线） | arm t357c（FP107/PT201） | Δ（真值口径） |
+|---|---|---|---|
+| w1 | 122 票 / 胜 59（48.36%）/ +3.2491 B / ROI 12.12% | 122 / 59（48.36%）/ +3.2491 / 12.12% | 0（逐位相同） |
+| w2 | 123 / 51（41.46%）/ +7.3106 / 27.90% | 123 / 51（41.46%）/ +7.3106 / 27.90% | 0（逐位相同） |
+| w3 | 91 / 49（53.85%）/ +8.6752 / 43.38% | 90 / 48（53.33%）/ +8.6413 / 43.64% | 票 −1 / 胜 −1 / −0.0339 B / ROI +0.26pt |
+| w4 | 30 / 14（46.67%）/ +2.3896 / 36.21% | 30 / 14（46.67%）/ +2.3896 / 36.21% | 0（逐位相同） |
+| **合计** | **366 票 / 胜 173（47.27%）/ +21.6245 B / 成本 79.60 / ROI 27.17%** | **365 票 / 胜 172（47.12%）/ +21.5906 B / 成本 79.40 / ROI 27.19%** | 票 −1 / 胜 −1 / Δ胜率 −0.15pt / **Δ净 −0.0339 B** / 成本 −0.20 / **ΔROI +0.02pt** |
+
+（ctl 成本按真值脚本 79.60；官方 stats 与真值差仍仅 w2 的 0.2 B 同秒排序：官方 arm w2 123 票 / 42.3% / +7.5106 B / 28.67%。）
+- 逐票差异（w1/w2/w4 removed 0 / added 0 / changed 0；w3 onlyCtl 1 / onlyArm 0 / changed 0）：唯一被拦票 = w3 `天` `0x71a9fd31f01a05fa7a1627c01bb1d388a1b07777`（ctl 1 买 2 卖，+0.0340 B 微利）。arm w3 两笔 BUY 信号：`00:54:59.2`（分类 `mm_early_confirm`，门行 `mm_thin_main_blocks` hit/blocked=true，fire 帧 `launchBuyBundleWaves=2 / launchBundleWaveMinWallets=8 / launchBundleWaveMaxBnb=0.5884`→领拒因 `mm_thin_main_blocks`）；`00:55:02.35`（分类 `market_maker_regular_pit`，本臂同样 hit，领拒因 `mm_fast_block_pull`）。案源（回本猴）形状命中由单测 C4 真 FA 端到端锁定。
+- 结论：新判据是**稀有极端形态的穷庄前向保护**（四窗仅命中 1 票微利 0.034 B，几乎零影响；案源形状 10/10 钱包 × 0.72/0.64 BNB 命中）；净额 −0.0339 B 的变化来自单个 +0.034 B 小赢家被拦（「防御性误伤」成本可接受，该形状历史上倾向同块集中砸盘）；ROI 基本持平（+0.02pt）。FP105 旧版全史 top2 规则的 −3.0767 B 教训：过宽会误杀典型做市与回补链大赢家，前期主买块必须只看出生窗最早两个波次块，不能看全史最大值。
+- 状态：代码已落 main `d7d19eeb`（含前两版 `e06cb0f9` / `2f094413` 历史提交）；四窗 A/B 完成；待用户裁定是否保留本臂（缺省已落 `factorCheckArmActivate`）；运行中实验 / 实盘需重启才吃到 PT201 / FP107。
+
