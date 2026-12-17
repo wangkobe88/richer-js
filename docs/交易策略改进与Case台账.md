@@ -10801,3 +10801,18 @@ AND tradedBlkCount >= 3 AND minMaxBlockSpan >= 3
 *静态依据（T370 五窗 78 笔强势做市币，锚定 mcap≥11 BNB 后空块率分带）*：0–10% 14 票 +0.435B / 10–20% 12 票 +0.572B / 20–30% 10 票 −0.038B / 30–40% 10 票 −0.099B / 40–50% 8 票 −0.016B / 50–60% 6 票 +0.720B（含 `0x33d268b0` 51.4% +0.686B） / **60–70% 5 票 0 胜 −0.203B（含本票 67.57%）** / 70–100% 2 票 +0.083B（`0x5925b973` 80% / `0x93f530bf` 73.2%）。阈值 60% 落在样本 59.1%↔61% 空档；≤60% 保留 71/78（胜 23/71 / +1.572B）、剔除 7 笔（5 亏 −0.203B + 2 小赢家 +0.083B，净 −0.120B），未达 11 BNB 的 11 笔放行（合计 −0.003B）；放宽至 65%/67% 不减少正收益误伤（同两张 73.2%/80% 仍被切），仅放回 3 笔净亏票；收紧至 50% 切入大赢家 `0x33d268b0`（51.4%）。锚定后跨度<8 块 null 护栏防短样本误判。
 
 *状态*：代码落 main；主包 `trading-standard-v1` **v146 → v147 已部署**；PT221。A/B 见后续记录（控制臂=含 T360 续三 v145 + T371 v146 等全部其它修改的 HEAD，仅不含本子句）。
+---
+
+## T373 删除做市币止损卖腿 `mmStopLoss`（主包 v147 → v148，卖腿 20 → 19；2026-12-17 用户裁定）
+
+*起因/裁定*：用户看 `t370-w0`（`7217c324-77ef-45a5-8f77-ab8f03a81987`）票 `0xd116602cbc4febec922e9bc3f65b433c314e7777`（买点 `mm_early_confirm`，11:07:02.8 成交 4 卡 0.2 BNB @ 1.0199e-8 BNB，11:07:13 被 `profitLockExit` 全清 −35.08%）后指出：「`mmStopLoss`（做市币止损 ≤−25%）我认为是不合理的，因为有了高点回撤锁利臂（`profitLockExit`）加入，建议把这个策略删除」——高点回撤锁利五档自峰回撤即刻全清已覆盖做市币持有期回撤止损，且 `mmStopLoss` 与下跌止损 A/B/F（买入后有效腿）功能重叠。
+
+*数据核验（现行五窗基线 `t370-w0..w4`，v144/145 口径）*：五窗全部 SELL 信号中 `mmStopLoss`（`sell_16_1`，做市币止损-亏损全清）**0 条信号（0 exec / 0 blocked）**——该腿已被 `profitLockExit`（priority 0 / bypassDebounce）与下跌止损 A/B/F 等抢先或条件未达；删除对五窗基线结果零影响。案源票 11:07:13 的触发腿为 `profitLockExit`（mcapPeakBnb=10.199 落 [10,15) 档 −35%），亦非 `mmStopLoss`（11:07:08 曾 −25.6% 首真但 2500ms·3tick 确认窗到 11:07:13 才满，同 tick `profitLockExit` priority 0 先出）。
+
+*实现*：
+- `scripts/deploy-trading-strategy.cjs`：`PACK_DEFINITION.sellLegs` 删除 `mmStopLoss` 对象（原 idx16）；卖腿 20 → **19**；其后位置 id 整体前移一位：`mmBreakdownExit` `sell_17_1`→`sell_16_1`、`profitLockExit` `sell_18_0`→`sell_17_0`、`premiseFailExit` `sell_19_0`→`sell_18_0`；`ENTRY_DESC` 前缀记本裁定；主包 `trading-standard-v1` v146 → **v147**（PT220 / FP112 / CF1 / AF3 / BPF3 不变，纯策略包删腿，零代码/FA 改动）。
+- 保留不动：卖出点位类型「做市币止损」档 `market_maker_loss`（SPT6；判据=做市类型 ∧ `profitPercent <= -25`，用于卖出门豁免，与触发腿无关）；`classifyExitKind` 的 `mm_exit` 分类（`mmShapeBreak` / `mmBreakdownExit` / `profitLockExit` 仍属 mm_exit 留痕）；卖出门层签名豁免；`point-type-router` policy 零改动。
+- 测试同步：`_test_sell_debounce_leg_config`（19 腿 / 位置 id / 去抖汇总 6 立即卖 + 13 确认窗 / 页面「卖出腿一览（19 腿）」等）、`_test_signals_leg_lookup`（19 条 id）、`_test_t280g_bundle_pump_exit`（位置尾部索引）、`_test_mm_late_type` / `_test_mm_regular_type`（D2/D3/D4：`mmStopLoss` 已从主包移除断言，其余做市卖腿断言保留）。
+- 文档：`docs/当前最优买卖策略.md` 顶部 T373 注记 + 卖腿位置 id 更新。
+
+*状态*：代码提交并 push main；主包 `trading-standard-v1` v147 已在 182 隔离工作树部署（`node scripts/deploy-trading-strategy.cjs --commit`，引用实验重启/重跑生效）。无引擎 A/B（零触发 + 用户直接裁定）。

@@ -400,7 +400,7 @@ check('D1 清单单一真相源：恰四个（旧在前 / 普通做市 / 早买�
 check('D2 ★包内三条做市卖腿条件的字面量 ≡ 清单辅助函数生成的文本（新增做市识别器时清单一改、这里即红）', () => {
     const g = (id) => PACK.sellLegs.find((l) => l.id === id);
     assert.strictEqual(g('mmShapeBreak').condition, `(${MM.marketMakerBuyTypeCondition()}) AND blockGapLe1Pct64 < 75 AND ((marketCap >= 13.4 AND profitPercent <= -20) OR (marketCap >= 8.1 AND marketCap < 13.4 AND drawdownFromHighestSinceLastBuy <= -30) OR ((marketCap < 8.1 OR marketCap IS NULL) AND drawdownFromHighestSinceLastBuy <= -40))`);
-    assert.strictEqual(g('mmStopLoss').condition, `(${MM.marketMakerBuyTypeCondition()}) AND profitPercent <= -25 AND anchorTickIsBuy == 0`);
+    assert.strictEqual(g('mmStopLoss'), undefined, 'T373：做市币止损腿 mmStopLoss 已从主包删除（下跌止损臂接管）');
     assert.strictEqual(g('hardStopLoss').condition, `profitPercent <= -30 AND ((${MM.notMarketMakerBuyTypeCondition()}) OR boughtByPointType IS NULL)`);
 });
 check('D3 卖出点位类型「做市币止损」档（SPT5 起）判据 ≡ 清单生成文本；版本 SPT6', () => {
@@ -409,7 +409,7 @@ check('D3 卖出点位类型「做市币止损」档（SPT5 起）判据 ≡ 清
     assert.strictEqual(SPTR.sellPointTypeConditionText(tier), `(${MM.marketMakerBuyTypeCondition()}) AND profitPercent <= -25`);
     assert.ok(tier.active && SPTR.SELL_POINT_TYPES[0] === tier, '仍是首档');
 });
-check('D4 ★三条卖腿条件真值表：三个做市类型行为逐位相同；非做市 / 无买入类型不进做市腿、硬止损照兜底', () => {
+check('D4 ★两条卖腿条件真值表：三个做市类型行为逐位相同；非做市 / 无买入类型不进做市腿、硬止损照兜底', () => {
     const ev = new ConditionEvaluator();
     const g = (id) => PACK.sellLegs.find((l) => l.id === id).condition;
     const mk = (bpt, pp, gap, anchor, mcap = 20, dd = null) => ({ boughtByPointType: bpt, profitPercent: pp, blockGapLe1Pct64: gap, anchorTickIsBuy: anchor, marketCap: mcap, drawdownFromHighestSinceLastBuy: dd });
@@ -417,14 +417,10 @@ check('D4 ★三条卖腿条件真值表：三个做市类型行为逐位相同�
         assert.strictEqual(ev.evaluate(g('mmShapeBreak'), mk(bpt, -25, 70, 0)), true, `${bpt} 形态破位`);
         assert.strictEqual(ev.evaluate(g('mmShapeBreak'), mk(bpt, 5, 70, 0)), false, `${bpt} 盈利不破位卖`);
         assert.strictEqual(ev.evaluate(g('mmShapeBreak'), mk(bpt, -25, 90, 0)), false, `${bpt} 节奏未破`);
-        assert.strictEqual(ev.evaluate(g('mmStopLoss'), mk(bpt, -30, 90, 0)), true, `${bpt} 做市币止损`);
-        assert.strictEqual(ev.evaluate(g('mmStopLoss'), mk(bpt, -30, 90, 1)), false, `${bpt} 最新一笔是买入不卖`);
-        assert.strictEqual(ev.evaluate(g('mmStopLoss'), mk(bpt, -20, 90, 0)), false, `${bpt} 亏损未到 25%`);
         assert.strictEqual(ev.evaluate(g('hardStopLoss'), mk(bpt, -35, 90, 0)), false, `${bpt} 硬止损排除做市`);
     }
     for (const bpt of ['steady_trend_climb', 'unfired_low_activity', 'normal', null, undefined]) {
         assert.strictEqual(ev.evaluate(g('mmShapeBreak'), mk(bpt, -25, 70, 0)), false, `${bpt} 非做市不走形态破位`);
-        assert.strictEqual(ev.evaluate(g('mmStopLoss'), mk(bpt, -30, 90, 0)), false, `${bpt} 非做市不走做市币止损`);
         assert.strictEqual(ev.evaluate(g('hardStopLoss'), mk(bpt, -35, 90, 0)), true, `${bpt} 硬止损照兜底`);
     }
     assert.strictEqual(ev.evaluate(g('hardStopLoss'), mk(OLD_ID, -35, 90, 0)), false);
