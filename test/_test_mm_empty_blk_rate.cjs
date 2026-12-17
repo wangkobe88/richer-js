@@ -138,8 +138,8 @@ const mmType = R.POINT_TYPES.find((t) => t.id === 'market_maker_rhythm_pit');
 const p20 = PACK.buyLegs.find((l) => l.priority === 20);
 const CLAUSE = '(emptyBlkRateSinceMcap11Pct IS NULL OR emptyBlkRateSinceMcap11Pct <= 60)';
 const ARM = 'mm_empty_blk_rate';
-check('C1 版本 PT223 / FP114；门臂常量与真值表（null/缺席/60 不命中，60.01/67.57 命中）', () => {
-    assert.strictEqual(R.POINT_TYPE_VERSION, 'PT223');
+check('C1 版本 PT224 / FP114；门臂常量与真值表（null/缺席/60 不命中，60.01/67.57 命中）', () => {
+    assert.strictEqual(R.POINT_TYPE_VERSION, 'PT224');
     assert.strictEqual(FP.FACTOR_PREBUY_VERSION, 'FP114');
     assert.strictEqual(FP.MM_EMPTY_BLK_RATE_MAX_PCT, 60);
     assert.deepStrictEqual(FP.armMmEmptyBlkRate({ emptyBlkRateSinceMcap11Pct: null }), { hit: false, emptyBlkRateSinceMcap11Pct: null });

@@ -10938,3 +10938,33 @@ AND tradedBlkCount >= 3 AND minMaxBlockSpan >= 3
 - 单测：新增 `test/_test_early_slam_exit.cjs`（20 条：A 重放真值表 12 条含阈值边界/观察窗/恰 50% 承接/取消重置/入场前不追溯；B 两阶段 defer ≡ 直推；C 类型×票龄门×常量×卖腿形状；D 两引擎接线顺序源码锁）。相关既有单测（first_block_exit / mm_no_buy_exit / entry_premise / fourmeme_fa_factors / fa_factor_map_hot_path / mm_*_type / sell_debounce_leg_config / signals_leg_lookup / profit_lock_exit / sell_gate_layer / corrective_reentry / replay_yield / backtest_trigger_factor_subset / backtest_block_clock / fa_backtest_speedups）全通过。
 
 *状态*：代码落 main（commit 见下）；**引擎 A/B 待跑**（需同代码 ctl vs arm 五窗，等 182 空闲后启动）；无策略包部署（硬出口非包卖腿）。
+---
+
+## T376 做市币判据放宽：`currentVsLaunchPct` 上界 200→600 + `firstBlockBuySupplyPct` 20→25（PT223 → PT224；主包 v150 → v151；2026-12-18 用户裁定）
+
+*起因/裁定*：用户看 T370 五窗 w0 实验 `7217c324-77ef-45a5-8f77-ab8f03a81987` 票 美祥善 `0xeb5dbdc8…ffff` 问「为什么早期的做市币没有买入？」——回放定位：做市四腿全未触发；P26/P29/P31 被静态键 `firstBlockBuySupplyPct = 23.98%`（首块 5 钱包买 1.8054 BNB / 2.398 亿 token）卡死 `< 20`，P26/P29 的 `currentVsLaunchPct ∈ [80,200]` 也在 age 14s 后因价格冲至 400~600% 关窗，P20 被 `tradedBlkCount<=20` 与块密度 <55 卡死。用户裁定「firstBlockBuySupplyPct < 20 跟 currentVsLaunchPct ∈ [80,200] 都考虑放宽一些，尤其是后者，现在有高点止损机制后，应该对高价格抗性更好」→ AskUserQuestion 选档 **curVs≤600 + 首块<25**；同轮补充「mm_recovery 关闭也请一并测试」——T371 已删 `mm_recovery_reentry` 类型与主包 P30，本 A/B 两臂注册表/组合均无该类型（active 8 类、买 7 腿），即 mm_recovery 关闭态。
+
+*实现*：
+- `src/market-analysis/point-type-router.js`：`POINT_TYPE_VERSION` PT223 → **PT224**；`MM_REGULAR_PIT_CONDITION`（普通做市币）`firstBlockBuySupplyPct < 20`→`< 25`、`currentVsLaunchPct <= 200`→`<= 600`；`mm_early_confirm.condition` 同两处（`MM_EARLY_CONFIRM_CONDITION` 由 regular 派生自动同步）；`market_maker_late_pit.condition` `firstBlockBuySupplyPct < 20`→`< 25`。
+- `scripts/deploy-trading-strategy.cjs`：主包 P26/P29/P31 condition 同步（两层同文）+ `ENTRY_DESC` T376 前缀。
+- 单测同步：`_test_mm_regular_type`（NEW_COND、A5 对拍变体派生关系、E3/E5 恰线边界 25 / 600、版本号）、`_test_mm_late_type`（LATE_COND、B4 边界 24.99/25、版本号）、全部 `_test_*.cjs` 版本断言 PT223→PT224。
+
+*五窗引擎 A/B（2026-12-18，同代码提交对照；控制=代码 `bb8d4ce4` PT221/FP112 + 钉住主包定义 `trading-standard-v1-t375ctl v1`〔= 主包 v148 原定义，P26/P29/P31 旧阈值〕；处理=代码 `d0ef1920` PT222/FP112 + `trading-standard-v1-t375arm v1`〔仅 P26/P29/P31 三条 condition 与 ctl 不同，逐键核对 diff=buyP26,buyP29,buyP31〕；两臂 mm_recovery 关闭（无 `mm_recovery_reentry` 类型/P30；实验 active 8 类不含）*：
+- 控制臂实验：w0 `026076af` / w1 `62bfb089` / w2 `d94d54f6` / w3 `ce936cb9` / w4 `80c411e0`，日志 `logs/run-parallel-t375ctl.out`（182 `/home/ubuntu/richer-js-t375ctl/logs/`）。
+- 处理臂实验：w0 `b368bcaf` / w1 重跑 `af98e47e`（首跑 `84b46644` 遇 Supabase 超时 4 笔 trades FK 失败 WRITE_FAIL=87，弃用改克隆重跑）/ w2 `bf5c17b8` / w3 `b6b1cf34` / w4 `2b0cb419`，日志 `logs/run-parallel-t375arm.out` / `logs/run-parallel-t375arm2w1.out`。
+- **逐窗（引擎官方收益统计）**：
+
+| 窗 | ctl 票/胜率/净额/ROI | arm 票/胜率/净额/ROI | Δ票 | Δ净额 | Δ胜率 | ΔROI |
+|---|---|---|---:|---:|---:|---:|
+| w0 | 100 / 33.0% / +0.0682 / 0.32% | 100 / 32.0% / −0.1846 / −0.88% | 0 | −0.2528 | −1.00pt | −1.20pt |
+| w1 | 230 / 41.7% / +5.4954 / 11.59% | 237 / 41.4% / +5.8719 / 12.03% | +7 | +0.3765 | −0.39pt | +0.44pt |
+| w2 | 224 / 36.2% / +4.8125 / 10.46% | 229 / 35.8% / +4.7566 / 10.12% | +5 | −0.0560 | −0.35pt | −0.34pt |
+| w3 | 161 / 32.9% / +3.5934 / 10.69% | 164 / 33.5% / +3.7536 / 10.98% | +3 | +0.1603 | +0.62pt | +0.28pt |
+| w4 | 61 / 36.1% / +1.1813 / 9.23% | 62 / 35.5% / +1.1676 / 8.98% | +1 | −0.0137 | −0.58pt | −0.25pt |
+| **合计** | **776 / 36.7% / +15.1509 / 9.42%** | **792 / 36.5% / +15.3651 / 9.37%** | **+16** | **+0.2142** | **−0.24pt** | **−0.05pt** |
+
+- 成本 160.80 → 164.00（+3.20 = +16 回合 ×0.20 BNB）；回合口径 804 → 820。分类型回合（`tmp-round-pnl.cjs`，ctl→arm）：普通做市 138→146 回合 / +1.1610→+1.4672 B（ROI 4.21→5.02%）；早买待确认 246→235 / +4.1821→+4.6669（ROI 8.50→9.93%）；后段做市 210→202 / +2.5388→+2.3183（ROI 6.04→5.74%）；强势做市 72→69 / +1.4569→+1.4058（ROI 10.12→10.19%）；高点站住 120→115 / +4.7501→+5.3047（ROI 19.79→23.06%）；ctl 有 9 回合买信号未匹配 `unknown`（+0.9363 B，signal 元数据缺失所致），arm 0；题型交叉污染存在，以票级总额为准。
+- 案源票 美祥善（arm w0）：放宽后 P26 于 10:21:25（age≈35s，curVs≈546%、firstBlockBuySupplyPct 23.98%）触发并归类 `market_maker_regular_pit`，但被因子门 `mm_notorious_holder` 拒；10:28:25 P27 仍同 ctl 成交（0.2 BNB），10:29:00 由 `profitLockExit` 全清 0.1431 BNB。即放宽如预期打开了早期触发，但该票在门层被拦。
+- 完整性说明：跑批期间 Supabase 多次 72s 超时。ctl w1 ERROR=59 / w3 ERROR=8 全为「更新信号失败 fetch failed」；arm w0 ERROR=416（392 更新信号失败 + 24 token status 更新失败）、w2 136 / w3 57、clean w1 11 全为更新信号失败（fetch failed）；上述窗口 WRITE_FAIL=0、trades/stats 完整（官方统计与逐票对账通过）；仅弃用的 w1 首跑 `84b46644` 有 WRITE_FAIL=87。
+
+*状态*：代码提交并 push main（PT224）；主包 `trading-standard-v1` 已部署下一版（v150→v151，182 --commit）；A/B 净额略正（+0.2142 B）但 ROI 略负（−0.05pt）、逐窗仅 w1/w3 正，方向噪声级，是否保留待用户裁定。回归防线：`_test_mm_regular_type` / `_test_mm_late_type` 边界锁 / `_test_entry_premise` 确认判据派生。
