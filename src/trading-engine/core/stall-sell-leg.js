@@ -105,6 +105,9 @@ function isStallSellLeg(leg) {
  * 签名互斥（断流腿只含 idleSecSinceLastSubstantialTick、下跌腿只含 fallLegSecAfterEntry、
  * 弱庄腿只含上述字段），顺序无关但 stall 放最前（签名最独特）。
  * 无 condition（引擎级止损/毕业卖/硬出口构造的等价 strategy）→ 'other'（不触发纠错回补）。
+ * T364 特例：`noBuyExit`（T347 做市币成交后无新买盘硬出口——仅做市三类型持仓生效的做市专属硬出口）
+ * 归 `mm_exit`：做市离场后涨势恢复可由 P30 `mm_recovery_reentry` 回补（它与三条做市专属卖腿同为
+ * 「做市形态丢失」离场；归 other 会让早卖后丢掉同一轮的 P30 回补——A/B w1 淘淘案例）。
  */
 function classifyExitKind(leg) {
     const text = legConditionTextOf(leg) || '';
@@ -113,6 +116,7 @@ function classifyExitKind(leg) {
     if (text.includes('entryWeakZhuangShape')
         || (leg && leg.sellKind === 'detection' && leg.passGate === 'weak_zhuang')) return 'weak_zhuang';
     if (MARKET_MAKER_BUY_TYPES.some((t) => text.includes(`boughtByPointType == '${t}'`))) return 'mm_exit';
+    if (leg && leg.id === 'noBuyExit') return 'mm_exit';
     return 'other';
 }
 

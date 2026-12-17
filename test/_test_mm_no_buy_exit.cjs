@@ -22,6 +22,7 @@ const fs = require('fs');
 const path = require('path');
 const FourMemeFactorAggregator = require('../src/services/FourMemeFactorAggregator');
 const { AbstractTradingEngine } = require('../src/trading-engine/core/AbstractTradingEngine');
+const { classifyExitKind } = require('../src/trading-engine/core/stall-sell-leg');
 
 const ROOT = path.resolve(__dirname, '..');
 const SRC = (rel) => fs.readFileSync(path.join(ROOT, rel), 'utf8');
@@ -174,6 +175,10 @@ console.log('C. hard-exit 卖腿形状与常数单一真相源');
     assert.strictEqual(s.priority, 0);
     assert.strictEqual(s.maxExecutions, null);
     assert.ok(s.name.includes('成交后 3.2s') && s.name.includes('0.002B'), s.name);
+  });
+  check('C3 T364：noBuyExit 归离场 kind mm_exit（P30 做市离场后回补可接）', () => {
+    const s = AbstractTradingEngine.prototype._noBuyExitStrategy.call(ctx, 'tok', { elapsedMs: 2500, cumBuyBnb: 0 });
+    assert.strictEqual(classifyExitKind(s), 'mm_exit');
   });
 }
 

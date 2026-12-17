@@ -98,6 +98,11 @@ console.log('A. classifyExitKind 离场 kind 真值表（T353 新增 mm_exit）'
             assert.strictEqual(classifyExitKind(l), 'mm_exit', `${id} 应归 mm_exit`);
         }
     });
+    check('A2b T364：无新买盘硬出口 noBuyExit（id=noBuyExit，无 condition）→ mm_exit；其它无 condition 硬出口仍 other', () => {
+        assert.strictEqual(classifyExitKind({ id: 'noBuyExit', name: '做市币无新买盘离场', action: 'sell', cards: 'all', bypassDebounce: true, priority: 0 }), 'mm_exit');
+        assert.strictEqual(classifyExitKind({ id: 'premiseExit', action: 'sell' }), 'other');
+        assert.strictEqual(classifyExitKind({ id: 'firstBlockExit', action: 'sell' }), 'other');
+    });
     check('A3 ★反证：hardStopLoss 的 != 排除臂不误归 mm_exit → other；尖刺/收益止盈/断流/下跌止损不受影响', () => {
         const hs = PACK_DEFINITION.sellLegs.find((x) => x.id === 'hardStopLoss');
         assert.strictEqual(classifyExitKind(hs), 'other');
