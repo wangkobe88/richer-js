@@ -1,6 +1,6 @@
 #!/usr/bin/env node
 /**
- * T360 修订 高点回撤锁利卖腿（只做市三类型；按持仓期峰市值三档：≥40 −15% / 27~40 −20% / 13.4~27 −25%；<13.4 不触发；全卖即刻）单测——零 DB 零网络。
+ * T360 修订 高点回撤锁利卖腿（只做市类型；按持仓期峰市值三档：≥40 −15% / 27~40 −20% / 13.4~27 −25%；<13.4 不触发；全卖即刻）单测——零 DB 零网络。
  *
  * 覆盖：
  *   A. 条件串结构（做市三类型前缀 / 两个签名键 / 档位单调 / 无其它门签名）
@@ -40,7 +40,7 @@ console.log('A. 条件串结构');
     const c = PL.PROFIT_LOCK_EXIT_CONDITION;
     check('A1 做市三类型正向子句前缀（marketMakerBuyTypeCondition 原文）', () => {
         assert.ok(c.startsWith(`(${marketMakerBuyTypeCondition()}) AND (`), c.slice(0, 120));
-        for (const t of ['market_maker_rhythm_pit', 'market_maker_regular_pit', 'mm_early_confirm']) assert.ok(c.includes(`boughtByPointType == '${t}'`));
+        for (const t of ['market_maker_rhythm_pit', 'market_maker_regular_pit', 'mm_early_confirm', 'market_maker_late_pit']) assert.ok(c.includes(`boughtByPointType == '${t}'`));
     });
     check('A2 两个签名键 mcapPeakBnb / drawdownFromHighestSinceLastBuy 都在条件串中（门层豁免签名）', () => {
         assert.ok(c.includes('mcapPeakBnb') && c.includes('drawdownFromHighestSinceLastBuy'));
@@ -94,9 +94,9 @@ console.log('B. 真值表（按持仓期峰市值三档 × 自峰回撤线；<13
             assert.strictEqual(hit(o), false, JSON.stringify(o));
         }
     });
-    check('B4 只做市三类型：三个做市类型命中，非做市类型（high_hold_retail / steady / weak_zhuang / normal / null）不命中', () => {
+    check('B4 只做市类型：做市类型清单全部命中，非做市类型（high_hold_retail / steady / weak_zhuang / normal / null）不命中', () => {
         const o = { mcapPeakBnb: 30, drawdownFromHighestSinceLastBuy: -25 };
-        for (const t of ['market_maker_rhythm_pit', 'market_maker_regular_pit', 'mm_early_confirm']) assert.strictEqual(hit({ ...o, boughtByPointType: t }), true, t);
+        for (const t of ['market_maker_rhythm_pit', 'market_maker_regular_pit', 'mm_early_confirm', 'market_maker_late_pit']) assert.strictEqual(hit({ ...o, boughtByPointType: t }), true, t);
         for (const t of ['high_hold_retail', 'steady_trend_climb', 'suspected_weak_zhuang', 'normal', 'smart_money_trend_climb', null]) assert.strictEqual(hit({ ...o, boughtByPointType: t }), false, String(t));
     });
     check('B5 突变检验：把 27~40 档线收紧 -20→-15 后，原不命中的 dd -17 变命中；原命中的 dd -25 仍命中；原条件 dd -17 不命中（证真值表确实在跑条件）', () => {

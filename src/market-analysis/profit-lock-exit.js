@@ -6,7 +6,7 @@
  * 低浮盈过早离场 → 用户 2026-12-17 修订「≥40 −15% / 27~40 −20% / 13.4~27 −25%，其它区间不增加这个最高点
  * 下跌止损卖出策略」）。
  *
- * 触发层（策略包卖腿，写进门层签名豁免）：只做市三类型（marketMakerBuyTypeCondition）；
+ * 触发层（策略包卖腿，写进门层签名豁免）：做市买入类型（marketMakerBuyTypeCondition：market-maker-types 清单，T363 起含 market_maker_late_pit）；
  * 持仓期峰市值 `mcapPeakBnb` 分档（与 SPT 市值档同线 40/27/13.4），仅 ≥13.4 三档启用，档位越高允许回撤越小
  * （高市值回撤更危险、快跑）；同峰价轨 `drawdownFromHighestSinceLastBuy` 达本档回撤线 → 立即全清
  * （bypassDebounce + cards:'all'）；<13.4 BNB 档不触发（fail-closed 交给既有卖腿/卖出门）。两键均已有 FA
@@ -14,7 +14,7 @@
  *
  * 触发腿条件同时引用 `mcapPeakBnb` 与 `drawdownFromHighestSinceLastBuy` → sell-gate-layer 按签名
  * 豁免 famous_hold / smart_hold / machine_hold 三个在场门（留痕 exempt='profit_lock'）；
- * 条件含做市三类型正向子句 → classifyExitKind 归 `mm_exit` → 现有 P30 mm_recovery_reentry 可在回补条件
+ * 条件含做市类型正向子句 → classifyExitKind 归 `mm_exit` → 现有 P30 mm_recovery_reentry 可在回补条件
  * 满足时再买回（回升四道质量门 + curVs∈[80,200] + 300s 内 + rebought IS NULL）。
  */
 const { marketMakerBuyTypeCondition } = require('./market-maker-types');
@@ -55,11 +55,11 @@ const PROFIT_LOCK_SELL_LEG = Object.freeze({
     bypassDebounce: true,
     cooldownSec: null,
     maxExecutions: null,
-    description: '【T360 修订 高点回撤锁利（只做市三类型）】买入臂 ∈ 做市三类型 ∧ 持仓期峰市值三档容忍自峰回撤：'
+    description: '【T360 修订 高点回撤锁利（只做市类型）】买入臂 ∈ 做市类型 ∧ 持仓期峰市值三档容忍自峰回撤：'
         + '≥40 BNB 回撤 ≥15% / 27~40 ≥20% / 13.4~27 ≥25% → 立即全清；<13.4 BNB 不触发'
         + '（bypassDebounce 立即卖；不经过卖确认窗）。触发腿条件同时引用 mcapPeakBnb 与 drawdownFromHighestSinceLastBuy，'
         + 'sell-gate-layer 按签名豁免 famous/smart/machine 三在场门（留痕 exempt=profit_lock）；'
-        + '条件含做市三类型正向子句 → classifyExitKind 归 mm_exit，卖后可由现有 P30 mm_recovery_reentry 回补。'
+        + '条件含做市类型正向子句 → classifyExitKind 归 mm_exit，卖后可由现有 P30 mm_recovery_reentry 回补。'
         + '高市值允许的下跌更小（档位越高回撤线越紧）。',
 });
 

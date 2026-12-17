@@ -110,10 +110,10 @@ console.log('A. classifyExitKind 离场 kind 真值表（T353 新增 mm_exit）'
         assert.strictEqual(classifyExitKind({ conditionText: mmPrefix + 'blockGapLe1Pct64 < 75 AND profitPercent <= -20' }), 'mm_exit');
         assert.strictEqual(classifyExitKind({ conditionText: mmPrefix + 'profitPercent <= -10 AND actTotalBnb < 1.4' }), 'mm_exit');
     });
-    check('A5 主包全部卖腿逐条归类：做市三条恰好 mm_exit，其余仍落原四类', () => {
+    check('A5 主包全部卖腿逐条归类：做市专属四条（三条做市卖腿 + T360 高点回撤锁利 profitLockExit）恰好 mm_exit，其余仍落原四类', () => {
         const got = PACK_DEFINITION.sellLegs.map((l) => [l.id, classifyExitKind(l)]);
         const mmIds = got.filter(([, k]) => k === 'mm_exit').map(([id]) => id).sort();
-        assert.deepStrictEqual(mmIds, ['mmBreakdownExit', 'mmShapeBreak', 'mmStopLoss']);
+        assert.deepStrictEqual(mmIds, ['mmBreakdownExit', 'mmShapeBreak', 'mmStopLoss', 'profitLockExit']);
         for (const [id, k] of got) {
             if (!mmIds.includes(id)) assert.ok(['stall', 'downtrend', 'weak_zhuang', 'other'].includes(k), `${id} 归 ${k}`);
         }
