@@ -10244,13 +10244,15 @@ AND tradedBlkCount >= 3 AND minMaxBlockSpan >= 3
   - 两正例真 FA 重放首帧：SFM 北京 08:52:38（bn 139780515，age 60s，actTotalBnb 3.10458 / 30s 3.70454，actTradesPerSec 2，gap16 87.5，b2Win 64.8，fbSup 2.2018，blkWin30s 10，span 19，pvMean180 57.4，chg30 101.29）；咩咩羊 北京 10:15:14（bn 139791528，age 26137s，actTotalBnb 1.54246 / 30s 3.10557，actTradesPerSec 3，gap16 87.5，b2Win 70.11，fbSup 9.2493，blkWin30s 44，span 43，pvMean180 13.76，chg30 5.35）。
 - policy 初版 = **全豁 + 塞单门**（`factorCheckArms:'skip'`, `actFront:'pass'`, `cheatCheck:'skip'`, `buyPoint:'stuffingOnly'`）：不挂普通做市币 17 条门臂——真 FA 帧实测 SFM 首帧被 `mm_fast_block_pull`(tradedBlkChg10Pct 101.29)+`mm_big_block_buy`(maxBlockBuyBnb 1.3322 全史锁存) 拒、咩咩羊帧被 `mm_tail_quiet`(tailBuyBnb6s 0.36≤0.99)/`mm_heavy_sell_pressure` 拒；后段票结构性不适用全史锚定臂，待引擎 A/B 后再校准。
 
-*主包与做市类型清单同步（`scripts/deploy-trading-strategy.cjs`；`src/market-analysis/market-maker-types.js`；主包 v137 → **v138**，待部署）*：
+*主包与做市类型清单同步（`scripts/deploy-trading-strategy.cjs`；`src/market-analysis/market-maker-types.js`；主包 v137 → **v138**）*：
 - 买腿数组末位追加 **P31**（priority 31、pointType `market_maker_late_pit`、condition ≡ 注册表、`buyPhase:'first'`、`maxExecutions:null`、cards 4、signalGate 同 P26 `{maxTriggers:1,recheckCondition:null,fpRetry:0,bpPassLevels:['good','neutral']}`；既有位置 id 零漂移）。
 - `MARKET_MAKER_BUY_TYPES` 扩到 4 类（+`market_maker_late_pit`）：卖侧三腿 `mmShapeBreak`/`mmStopLoss`/`hardStopLoss` 排除条件、`mmBreakdownExit`、回补买腿 P22/P23 的做市类型正向条件由 `marketMakerBuyTypeCondition()` 生成，同步含新类型；web 收益页短名「后段做市」。
 - 红线 14：P31 age 子句区间 `{minAgeMinutes:0.75}`（45s，无上界），首回合并集下界保持 0.05（P26 等）不变。
 
 *静态扫描（182 五窗 tick 缓存，5 窗 w0=12-16~12-17 / w1=12-14~12-16 / w2=12-12~12-14 / w3=12-10~12-12 / w4=12-08~12-10；`scripts/mm-late-study/scan-universe.cjs`；原始输出本地 `logs/mm-late-study/` 不进 git；仅方向，非引擎结论）*：
 - 草案判据跨 5 窗首触统计 `core30 ∧ actTotalBnb>=1.4 ∧ pvMean180>=10 ∧ chg30>=0`：全窗 n=867（med ret300 −21%，mean +9.9%，ret50+ 171，max100+ 204，min30 580）；相对现行 w48-1217 基线已买票增量 n=757（w0 79 / w1 219 / w2 218 / w3 174 / w4 67）；两正例分别于上述首帧命中。
-- **静态只是方向；引擎 A/B 尚未做**。结论待用户裁定；当前类型 `active:false` + 主包未部署=对现行策略零行为变化。
+- **部署*：2026-12-17 182 隔离工作树 `/home/ubuntu/richer-js-t363` @ `8ac3b602`（HEAD/PT204/P31 硬断言后）`node scripts/deploy-trading-strategy.cjs --commit` → **trading-standard-v1 v137 → v138**（P31 绑定 `market_maker_late_pit`；类型 `active:false`，存量实验未激活该类型=零行为变化）。
+
+*状态*：代码已落 main `8ac3b602` + 主包已部署 v138；**引擎 A/B 尚未做**，结论待用户裁定（静态只定方向）。
 
 *单测*：新增 `test/_test_mm_late_type.cjs`（17 条：三 FA 新键口径/边界/defer 乱序/子集快速路径/FactorBuilder 快照；PT204/all-exempt 决策核；SFM/MMY 实盘帧真值表与恰线边界；主包 P31 两层同文与红线 14；四做市类型卖侧/回补条件真值表；web 短名）；关联单测 `_test_fourmeme_fa_factors`、`_test_mm_regular_type`、`_test_point_type_router`、`_test_point_types_picker`、`_test_strategy_pack`、`_test_entry_premise`、`_test_corrective_reentry`、`_test_mm_recovery_reentry`、`_test_high_hold_retail`、`_test_mm_*`、`_test_sell_*` 等全绿（PT203→PT204 版本锁同步 28 文件）。
