@@ -10853,7 +10853,16 @@ AND tradedBlkCount >= 3 AND minMaxBlockSpan >= 3
 - Web：`src/web/static/js/experiment_signals.js` 类别镜像加 `mm_empty_blk_rate: 'liquidity'`；模板 `experiment_signals.js?v=` 477 → 478。
 - 单测：`_test_mm_empty_blk_rate` 重写（21 条：A 公式/null 语义；B FA 发射/子集/键集/透传；C 版本锁/门臂注册/激活方唯一=强势做市币/条件不含键/两层同文；D 分类不受影响：67.57 仍归强势做市币；E 门层真值表：强势 >60 拒、60/null/缺键过、其它类型不激活本臂）；`_test_mm_regular_type` 恢复旧判据并断言强势 policy armed 仅本臂；`_test_dev_unwound_arm` / `_test_factor_gate_categories` 恢复原夹具；全 test 目录版本锁 PT221→PT222 / FP112→FP113 与门臂计数 74→75、尾臂位置锁同步。
 
-*状态*：本地单测通过；待部署主包 v149 并跑五窗引擎 A/B（对照=PT220/FP112 + T373 控制包，仅差本门臂）。
+*状态*：代码落 main（`e4a6f31c`，PT222 / FP113）；主包 `trading-standard-v1` v148 → **v149** 已于 182 部署（P20 恢复 PT220 原文；18:11Z 并行会话 T377 再部署 v150，只改触发层冷却/配额，P20 条件不变）。独立冻结包 `trading-standard-v1-t372b v1`（定义≡v149≡控制包 `trading-standard-v1-t372ctl v1`）用于干净重跑。
+
+*五窗引擎 A/B（2026-12-18，对照=PT220/FP112 + T373 控制包 v1 = 与 v149 定义逐位相同；处理=代码 `e4a6f31c` PT222/FP113 + 主包 v149）*：
+- 控制臂实验（`/home/ubuntu/richer-js-t372-ctl` @ `8a6695d0`，PT220/FP112，控制包 v1）：w0 `926bc2ba` / w1 `92b71518` / w2 `293d67f7` / w3 `0b602d0f` / w4 `6989837c`。
+- 处理臂实验（`/home/ubuntu/richer-js-t372-arm` @ `e4a6f31c`，PT222/FP113，主包 v149）：w0 `57ef3489` / w1 `c45b0eaa` / w2 `1f9716f2`（`t372b-arm-w2c` 干净重跑，冻结包 v1 + frozen 缓存，0/0/0）/ w3 `ac6c5f8d` / w4 `bd4f6979`。
+- ⚠ Supabase 故障说明：17:51~18:10Z Supabase 出现 Cloudflare 522/525 + 72s 超时；首跑 `t372b-arm-w0..w4` 中 w0 0/0/0，w1 ERROR=183（全部 fetch failed/statement timeout，trades 489/489 完整）、w3/w4 各 1~2 条信号超时（trades 完整），w2 因 FK 失败缺 2 条 trade 写库（in-memory 477 vs DB 475）作废不引用；w2 以 `t372b-arm-w2c` 冻结包重跑得 224 票/+4.8125/0 错误，与对照逐值相同。另 `t372b-arm-w2b`（`c68d6d2c`）误加载并行会话中途部署的主包 v150，不用于本对照。
+- 逐票对比（`scripts/tmp-t360-ab-compare.cjs`，182）：**控制 781 票 / 287 胜(36.7%) / 净 +15.3010 B / 成本 162.00 / ROI 9.45% → 处理 776 票 / 285 胜(36.7%) / 净 +15.1645 B / 成本 160.80 / ROI 9.43%**（Δ票 −5 / Δ胜率 −0.02pt / **Δ净 −0.1366 B** / **ΔROI −0.01pt**）。
+- 逐窗 Δ净：w0 **+0.1277 B**（票 −2：剔除 FLAPKI −0.0717、MiMo +0.0804；PEPEOW 改走后续腿 +0.1148；美祥善少一买 +0.0215）/ w1 **−0.2324 B**（票 −3：剔除 羊羔子 +0.2804、ペッパー −0.0510、POPVAX +0.0029）/ w2 **0**（224 票 +4.8125 与对照逐值相同）/ w3 **−0.0319 B**（票 0；ALM profitLockExit 卖点 13:47:42@0.195B → 13:47:48@0.163B）/ w4 **0**（61 票 +1.1813 相同）。
+- 案源票 `0xdfe1661a…7777`：w0 14:26:49.1 信号分类仍为 `market_maker_rhythm_pit`（分类不再被改判），统一门层门行 `mm_empty_blk_rate` = hit=true / activated=true / blocked=true（`mcap≥11 后空块率 67.57%`），`primary=factor_gate_mm_empty_blk_rate`，未买入；同日普通做市币/高点站住类型信号该门行 hit=true 而 activated=false（不拦）。
+- 与首轮条件子句版（Δ净 −0.1502 B）相比：本版 gate-arm 设计 Δ净 −0.1366 B（+0.0136 B 差异来自 w3 ALM 卖点变化；w0/w1/w2/w4 逐票一致），且分类不被改写，达成「只针对强势做市币」。是否保留待用户裁定。
 
 
 ---
