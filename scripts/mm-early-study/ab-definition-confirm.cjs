@@ -64,9 +64,9 @@ const POLICY = JSON.parse(JSON.stringify(REGULAR.policy));
 // ——同时在 CONFIRM_GATE_SKIP_ARM_CODES 与早买 policy 里：过滤时保留早买帧显式激活的跳过臂
 const EARLY_CONFIRM_EXTRA_SKIP_ARMS = new Set(['mm_famous_heavy']);
 // PT189：mm_pulse_leg 自早买确认 policy 移除（C 四窗因子扫描——早买该门拦掉正净额 +0.664 B、只缩分母提 ROI；普通做市币保留）
-const EARLY_EXCLUDED_ARMS = new Set(['mm_pulse_leg']);
+const EARLY_EXCLUDED_ARMS = new Set(['mm_pulse_leg', 'mm_thin_main_blocks']);
 // T336：早买专属臂 mm_early_high_ath（athVsFloorPct>=150）只写在早买确认 policy（普通做市币不含）——静默追加到末位
-const EARLY_ONLY_ARMS = ['mm_early_high_ath', 'mm_early_low_exact_sell'];
+const EARLY_ONLY_ARMS = ['mm_early_high_ath', 'mm_early_low_exact_sell', 'mm_thin_main_blocks'];
 if (Array.isArray(POLICY.factorCheckArmActivate)) {
   POLICY.factorCheckArmActivate = POLICY.factorCheckArmActivate.filter(
     (c) => (!CONFIRM_GATE_SKIP_ARM_CODES.has(c) || EARLY_CONFIRM_EXTRA_SKIP_ARMS.has(c)) && !EARLY_EXCLUDED_ARMS.has(c))
