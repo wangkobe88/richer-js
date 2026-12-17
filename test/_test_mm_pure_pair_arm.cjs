@@ -85,7 +85,7 @@ const W = (n) => '0x' + String(n).padStart(40, '0');
 
 console.log('A. 纯函数真值表 armMmPurePairShare + 注册');
 check('A1 版本=FP76 / 常量 92 + 注册三件（显式激活臂集末位、门码、类别=组织性）', () => {
-  assert.strictEqual(FP.FACTOR_PREBUY_VERSION, 'FP102');
+  assert.strictEqual(FP.FACTOR_PREBUY_VERSION, 'FP103');
   assert.strictEqual(FP.MM_PURE_PAIR_MIN_SHARE_PCT, 92);
   assert.ok(FP.ACTIVATION_ONLY_ARM_CODES.has(ARM));
   assert.deepStrictEqual(FP.GATE_ARM_CODES[ARM], [ARM]);
@@ -110,6 +110,46 @@ check('A3 缺证据 fail-open：null / undefined / NaN / 字符串 → 不命中
   }
   const zero = FP.armMmPurePairShare({ [KEY]: 0 });
   assert.strictEqual(zero.hit, false); assert.strictEqual(zero.sharePct, 0);
+});
+
+// T351（2026-12-17 用户裁定「blockGapLe1Pct16 >= 90 ∧ 0.55 <= maxBlockBuyBnb <= 0.8 ∧ 块流动性CV <= 0.65 ∧
+//   块成交额中位 >= 0.4 ∧ bigBuyersCount >= 4 可以落一下」）做市典型票豁免真值表
+const EXEMPT_BASE = {
+  [KEY]: 99.18, blockGapLe1Pct16: 93.33, maxBlockBuyBnb: 0.75,
+  blockLiquidityCv: 0.63, blockLiquidityMedBnb: 0.4633, bigBuyersCount: 4,
+};
+const ex = (over) => { const o = { ...EXEMPT_BASE, ...over }; for (const k of Object.keys(o)) if (o[k] === undefined) delete o[k]; return o; };
+check('A4 T351 典型做市豁免：FLAPPY 形状全过 → hit=false/exempt=true；share=92 恰线同样豁免；share<92 exempt=false', () => {
+  const r = FP.armMmPurePairShare(EXEMPT_BASE);
+  assert.deepStrictEqual([r.hit, r.exempt, r.sharePct], [false, true, 99.18]);
+  const r92 = FP.armMmPurePairShare(ex({ [KEY]: 92 }));
+  assert.deepStrictEqual([r92.hit, r92.exempt], [false, true], 'share=92 命中本臂但豁免成立 → 不拦');
+  const r9199 = FP.armMmPurePairShare(ex({ [KEY]: 91.99 }));
+  assert.deepStrictEqual([r9199.hit, r9199.exempt], [false, false], 'share<92 本来就不命中，不算豁免');
+});
+check('A5 T351 豁免五条件恰线（>=90 / 0.55~0.8 / <=0.65 / >=0.4 / >=4）逐键边界', () => {
+  const hit = (over) => FP.armMmPurePairShare(ex(over));
+  assert.deepStrictEqual([hit({ blockGapLe1Pct16: 90 }).hit, hit({ blockGapLe1Pct16: 90 }).exempt], [false, true], 'gap 恰 90');
+  assert.strictEqual(hit({ blockGapLe1Pct16: 89.99 }).hit, true, 'gap 89.99 不豁免');
+  assert.deepStrictEqual([hit({ maxBlockBuyBnb: 0.55 }).hit, hit({ maxBlockBuyBnb: 0.55 }).exempt], [false, true], 'maxBlk 恰 0.55');
+  assert.strictEqual(hit({ maxBlockBuyBnb: 0.5499 }).hit, true, 'maxBlk 0.5499 不豁免');
+  assert.deepStrictEqual([hit({ maxBlockBuyBnb: 0.8 }).hit, hit({ maxBlockBuyBnb: 0.8 }).exempt], [false, true], 'maxBlk 恰 0.8');
+  assert.strictEqual(hit({ maxBlockBuyBnb: 0.8001 }).hit, true, 'maxBlk 0.8001 不豁免');
+  assert.deepStrictEqual([hit({ blockLiquidityCv: 0.65 }).hit, hit({ blockLiquidityCv: 0.65 }).exempt], [false, true], 'cv 恰 0.65');
+  assert.strictEqual(hit({ blockLiquidityCv: 0.6501 }).hit, true, 'cv 0.6501 不豁免');
+  assert.deepStrictEqual([hit({ blockLiquidityMedBnb: 0.4 }).hit, hit({ blockLiquidityMedBnb: 0.4 }).exempt], [false, true], 'med 恰 0.4');
+  assert.strictEqual(hit({ blockLiquidityMedBnb: 0.3999 }).hit, true, 'med 0.3999 不豁免');
+  assert.deepStrictEqual([hit({ bigBuyersCount: 4 }).hit, hit({ bigBuyersCount: 4 }).exempt], [false, true], 'big 恰 4');
+  assert.strictEqual(hit({ bigBuyersCount: 3 }).hit, true, 'big 3 不豁免');
+});
+check('A6 T351 豁免键缺证据 fail-closed：任一键空缺/null/NaN/字符串 → 豁免不成立、照常拦（hit=true）', () => {
+  for (const k of ['blockGapLe1Pct16', 'maxBlockBuyBnb', 'blockLiquidityCv', 'blockLiquidityMedBnb', 'bigBuyersCount']) {
+    for (const bad of [undefined, null, NaN, '1']) {
+      const r = FP.armMmPurePairShare(ex({ [k]: bad }));
+      assert.strictEqual(r.hit, true, `${k}=${String(bad)} 应照常拦`);
+      assert.strictEqual(r.exempt, false, `${k}=${String(bad)} 不应豁免`);
+    }
+  }
 });
 
 console.log('B. FA 键 bundle2WalletBnbSharePct（真实 FA，逐 tick 喂）');
@@ -215,6 +255,36 @@ check('B12 ★已是做市块 / 已是「≥2 钱包」块的闭合块再来晚�
   assert.deepStrictEqual(tableOf(blocks, [0, 1, 3, 5, 6, 7, 4, 2]), chain, '晚到 w4 / w7');
   assert.deepStrictEqual(tableOf(blocks, null), chain, '直推 = 两阶段链上序');
 });
+check('B13 T351 FA 新键 blockLiquidityMedBnb / blockLiquidityCv：逐 tick 买+卖按块累计 → 中位（升序第 floor(n/2) 个）/总体 CV；直推=两阶段 defer；缺证据 null', () => {
+  const addr = '0xc92200000000000000000000000000000007777';
+  const mk = () => { const fa = mkFA(); fa.registerToken(addr, { createdAtMs: T0, totalSupply: 1e9, symbol: 'L', platform: 'fourmeme' }); return fa; };
+  // 块 100: 买 0.2 + 买 0.1 + 卖 0.1 = 0.4；块 101: 买 0.2 = 0.2；块 102: 卖 0.1 = 0.1；块 103: 买 0.05 = 0.05
+  //   升序 [0.05, 0.1, 0.2, 0.4] → 中位取 floor(4/2)=2 → 0.2；均值 0.1875；总体标准差 = sqrt((0.2125²+0.0125²+0.0875²+0.1375²)/4)=0.134045；CV=0.7149→0.715
+  const rows = [
+    tick(addr, { type: 'buy', blk: 100, li: 1, ts: T0 + 1000, bnb: 0.2, w: W(1) }),
+    tick(addr, { type: 'buy', blk: 100, li: 2, ts: T0 + 1000, bnb: 0.1, w: W(2) }),
+    tick(addr, { type: 'sell', blk: 100, li: 3, ts: T0 + 1000, bnb: 0.1, w: W(3) }),
+    tick(addr, { type: 'buy', blk: 101, li: 1, ts: T0 + 1500, bnb: 0.2, w: W(1) }),
+    tick(addr, { type: 'sell', blk: 102, li: 1, ts: T0 + 2000, bnb: 0.1, w: W(3) }),
+    tick(addr, { type: 'buy', blk: 103, li: 1, ts: T0 + 2500, bnb: 0.05, w: W(4) }),
+  ];
+  const f1 = (() => { const fa = mk(); for (const r of rows) fa.processTick(r, { emitFactors: false }); return fa.buildFactorMap(addr, T0 + 2500); })();
+  assert.strictEqual(f1.blockLiquidityMedBnb, 0.2);
+  assert.ok(Math.abs(f1.blockLiquidityCv - 0.715) < 0.002, `cv=${f1.blockLiquidityCv}`);
+  // 两阶段 defer：价格段喂全部（块成交额在此段累计）→ 钱包段回推不影响
+  const fa2 = mk(); for (const r of rows) fa2.processTick(r, { emitFactors: false, deferWallet: true });
+  for (const r of [...rows].reverse()) fa2.applyWalletTick(r);
+  const f2 = fa2.buildFactorMap(addr, T0 + 2500);
+  assert.strictEqual(f2.blockLiquidityMedBnb, f1.blockLiquidityMedBnb);
+  assert.strictEqual(f2.blockLiquidityCv, f1.blockLiquidityCv);
+  // 单块：med=块额，cv=null（<2 块缺证据 fail-closed）；无 tick：均为 null
+  const fa3 = mk(); fa3.processTick(tick(addr, { blk: 200, li: 1, ts: T0 + 1000, bnb: 0.3, w: W(1) }), { emitFactors: false });
+  const f3 = fa3.buildFactorMap(addr, T0 + 1000);
+  assert.strictEqual(f3.blockLiquidityMedBnb, 0.3); assert.strictEqual(f3.blockLiquidityCv, null);
+  const fa4 = mk(); const f4 = fa4.buildFactorMap('0xc92200000000000000000000000000000007777', T0 + 1000);
+  assert.strictEqual(f4.blockLiquidityMedBnb, null); assert.strictEqual(f4.blockLiquidityCv, null);
+});
+
 console.log('C. 显式激活约束 + 与做市四门联调');
 const HIT = { [KEY]: 95.45 };
 check('C1 常规模式（无 armAllow）：只算展示 hit/activated/blocked = 真/假/假；加不加本臂键，结论逐位不变', () => {
@@ -236,6 +306,16 @@ check('C3 armed 模式（armAllow 含本臂）：命中 → 拒 reason=本臂；
   const rOk = FP.evaluateFactorPreBuy(cleanSnapshot(), { trendFactors: { [KEY]: 91.99 }, armAllow: [ARM] });
   assert.strictEqual(rOk.pass, true); assert.deepStrictEqual(triple(rOk, ARM), [false, true, false]);
 });
+check('C3b T351 豁免在 armed 模式下放行（hit=false/activated=true/blocked=false；门行 value 留痕「典型做市豁免」）+ 门行判据线写明新键/线值', () => {
+  const r = FP.evaluateFactorPreBuy(cleanSnapshot(), { trendFactors: EXEMPT_BASE, armAllow: [ARM] });
+  assert.strictEqual(r.pass, true); assert.strictEqual(r.reason, null); assert.deepStrictEqual(r.arms, []);
+  assert.deepStrictEqual(triple(r, ARM), [false, true, false]);
+  const row = r.gates.find((g) => g.id === ARM);
+  assert.ok(row.value.includes('99.18') && row.value.includes('典型做市豁免'), row.value);
+  for (const s of ['blockGapLe1Pct16>=90', '0.55<=maxBlockBuyBnb<=0.8', 'blockLiquidityCv<=0.65', 'blockLiquidityMedBnb>=0.4', 'bigBuyersCount>=4']) {
+    assert.ok(row.line.includes(s), `line 缺 ${s}: ${row.line}`);
+  }
+});
 check('C4 与做市四门同清单：链序=卖压门 → 臭名门 → 巨大购买块 → 出货门 → 本臂（领拒因=链序在前的臂）；差集可撤', () => {
   const allow = [...MM4, ARM];
   const all = FP.evaluateFactorPreBuy(cleanSnapshot(), {
@@ -250,7 +330,7 @@ check('C4 与做市四门同清单：链序=卖压门 → 臭名门 → 巨大�
 });
 check('C5 ★注册表真 policy 经决策核：普通做市币的激活清单 ≡ 四臂 + 本臂 + FP77 两条点位形态臂（本臂倒数第三位）；resolveGateActivation 原样进 fpActiveArms', () => {
   const mm = R.POINT_TYPES.find((t) => t.id === 'market_maker_regular_pit');
-  assert.strictEqual(R.POINT_TYPE_VERSION, 'PT192');
+  assert.strictEqual(R.POINT_TYPE_VERSION, 'PT193');
   assert.deepStrictEqual(mm.policy.factorCheckArmActivate, [...MM4, ARM, 'mm_fast_block_pull', 'mm_pulse_leg', 'mm_burst_then_dry', 'mm_holder_stall', 'mm_multi_wallet_bundle', 'mm_exact_roundtrip', 'mm_big_block_buy', 'mm_first_block_pump_fade', 'mm_famous_heavy']);
   const act = GL.resolveGateActivation(mm.policy);
   assert.strictEqual(act.fp, 'skip');
@@ -328,6 +408,28 @@ check('E1 成对形状（B1）→ fire 因子表里键=100 → 做市 policy 下
   const rMix = FP.evaluateFactorPreBuy(cleanSnapshot(), { trendFactors: { ...fMix, firstBlockRiseFromLaunchPct: 10, firstBlockBuyAmountSharePct: 10 }, armAllow: allow });
   assert.deepStrictEqual(triple(rMix, ARM), [false, true, false]);
   assert.strictEqual(rMix.pass, true);
+});
+
+check('E2 T351 端到端（真 FA）：7 块连续、每块两钱包各 0.3B 成对买（share=100 / 块额 0.6 / 均匀 CV=0 / 中位 0.6 / gap16=100 / 大户数 14）→ 新键全过 → 本臂豁免不拦', () => {
+  const fa = mkFA(); const addr = '0xc92300000000000000000000000000000007777';
+  fa.registerToken(addr, { createdAtMs: T0, totalSupply: 1e9, symbol: 'E', platform: 'fourmeme' });
+  let n = 0;
+  for (let blk = 100; blk <= 106; blk++) {
+    for (let k = 0; k < 2; k++) fa.processTick(tick(addr, { blk, li: k + 1, ts: T0 + (blk - 100) * 500 + k, bnb: 0.3, w: W(++n) }), { emitFactors: false });
+  }
+  const f = fa.buildFactorMap(addr, T0 + 4000);
+  assert.strictEqual(f.bundle2WalletBnbSharePct, 100);
+  assert.ok(f.blockGapLe1Pct16 >= 90, `gap16=${f.blockGapLe1Pct16}`);
+  assert.ok(f.maxBlockBuyBnb >= 0.55 && f.maxBlockBuyBnb <= 0.8, `maxBlk=${f.maxBlockBuyBnb}`);
+  assert.ok(f.blockLiquidityCv <= 0.65, `cv=${f.blockLiquidityCv}`);
+  assert.ok(f.blockLiquidityMedBnb >= 0.4, `med=${f.blockLiquidityMedBnb}`);
+  assert.ok(f.bigBuyersCount >= 4, `big=${f.bigBuyersCount}`);
+  const arm = FP.armMmPurePairShare(f);
+  assert.deepStrictEqual([arm.hit, arm.exempt], [false, true]);
+  const allow = R.POINT_TYPES.find((t) => t.id === 'market_maker_regular_pit').policy.factorCheckArmActivate;
+  const r = FP.evaluateFactorPreBuy(cleanSnapshot(), { trendFactors: f, armAllow: allow });
+  // 其他臂可能命中（本 fixture 的因子值），但本臂必须放行
+  assert.deepStrictEqual(triple(r, ARM), [false, true, false]);
 });
 
 console.log(`_test_mm_pure_pair_arm: ${pass} passed, ${fail} failed`);

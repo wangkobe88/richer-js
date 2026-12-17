@@ -2162,6 +2162,14 @@ class FourMemeFactorAggregator extends EventEmitter {
         //    「已闭合 ∧ 首笔 ≥ 首买锚 ∧ 钱包数/合计过线」在两个时点各判一次（块闭合时 / 钱包段更新时），幂等。
         if (isBuy && blockNumber !== null) this._bundleTrackBlock(state, blockNumber, ts);
 
+        // ── T351 做市典型票豁免原料：每块总成交额（买+卖 BNB）累计（价格段写点——不依赖 sender 真值，
+        //    直推 / 两阶段 defer 每 tick 恰计一次；同块累加序无关；链上迟到旧行照计=流量段语义）。
+        //    读点=blockLiquidityMedBnb / blockLiquidityCv（_buildFactorMap）；mm_pure_pair_share 豁免判据源──
+        if (blockNumber !== null && bnbAmount > 0) {
+            if (!state._blockLiqMap) state._blockLiqMap = new Map();
+            state._blockLiqMap.set(blockNumber, (state._blockLiqMap.get(blockNumber) || 0) + bnbAmount);
+        }
+
         // ── wallet 聚合段（2026-10-14 鸡蛋案两阶段喂食抽出 → _applyWalletAggregation）：holders/
         //    K 组/TPA 基准/GMGN routedBuy/holderTrend 桶——全部依赖 sender 真值。defer 时整段
         //    推迟到 applyWalletTick 补喂（collector sender 回查完成后），价格段零 wallet 依赖 ──
@@ -4271,6 +4279,9 @@ class FourMemeFactorAggregator extends EventEmitter {
             _buyMaxBlock: null,
             _bundle2WalletBnb: 0,  // 已闭合「同块 ≥2 钱包」块的合计 BNB（分子）
             _totalBuyBlockBnb: 0,  // 已闭合买入块的合计 BNB（分母）
+            // T351 mm_pure_pair_share 豁免原料（典型做市票）：块号 → 该块总成交额（买+卖 BNB，价格段累计）
+            //   惰性建表、全史不裁（与 _buyBlocks 同款：做市票龄短、块数有限）；读点 blockLiquidityMedBnb/Cv
+            _blockLiqMap: null,
 
             _recentTicks: [],    // 滑窗速率原料 {ts, isBuy, bnb, priceBnb, priceReliable, blockNumber}
             _activityEvents: [], // act* 8 键原料 {ts, w, buy, bnb, bn, li}（到达序 push，读点按 ts 过滤容忍
@@ -7606,6 +7617,24 @@ class FourMemeFactorAggregator extends EventEmitter {
             : { maxWallets: 0, medPostBuyBnb: null };
         const _maxBlkBuyWallets = _sweep.maxWallets;
         const _postSweepMedBuy = _sweep.medPostBuyBnb;
+        // T351 mm_pure_pair_share 豁免原料（典型做市票）：每块成交额（买+卖 BNB，价格段累计）的中位数与 CV。
+        //   中位 = 升序第 floor(n/2) 个（与 postSweepMedBlockBuyBnb 同口径）；CV = 总体标准差 ÷ 均值；
+        //   无有交易块 → med/cv null；仅 1 块 → CV null（缺证据，豁免 fail-closed）
+        let _blockLiquidityMedBnb = null;
+        let _blockLiquidityCv = null;
+        if (_needAny(['blockLiquidityMedBnb', 'blockLiquidityCv']) && state._blockLiqMap && state._blockLiqMap.size > 0) {
+            const _liqVals = [...state._blockLiqMap.values()];
+            const _liqSorted = _liqVals.slice().sort((a, b) => a - b);
+            _blockLiquidityMedBnb = parseFloat(_liqSorted[Math.floor(_liqSorted.length / 2)].toFixed(4));
+            if (_liqVals.length >= 2) {
+                const _liqMean = _liqVals.reduce((s, v) => s + v, 0) / _liqVals.length;
+                if (_liqMean > 0) {
+                    let _sq = 0;
+                    for (const v of _liqVals) _sq += (v - _liqMean) * (v - _liqMean);
+                    _blockLiquidityCv = parseFloat((Math.sqrt(_sq / _liqVals.length) / _liqMean).toFixed(3));
+                }
+            }
+        }
         // T325 多钱包捆绑买盘钱包占比（先算成标量再写普通键；分母=_buyerAddresses 全史买入钱包）
         const _bundle4WalletBuyerSharePct = state._buyerAddresses.size > 0
             ? parseFloat((100 * state._multiWalletBlockBuyers.size / state._buyerAddresses.size).toFixed(2))
@@ -8194,6 +8223,12 @@ class FourMemeFactorAggregator extends EventEmitter {
             // mm_double_giant_block 的判据源。= top1 + top2 两个不同块的买入额之和；0=不足两个有买入的块。
             top2BlockBuyBnb: state._maxBlockBuyBnb > 0
                 ? parseFloat((state._maxBlockBuyBnb + (state._secondBlockBuyBnb || 0)).toFixed(4)) : 0,
+            // T351 mm_pure_pair_share 豁免原料（典型做市票）：blockLiquidityMedBnb=每块成交额中位（BNB；
+            //   有交易块 买入+卖出 合计，升序第 floor(n/2) 个——与 postSweepMedBlockBuyBnb 同口径）；
+            //   blockLiquidityCv=每块成交额变异系数（总体标准差 ÷ 均值；<2 个有交易块或均值 0 → null
+            //   缺证据 fail-closed）
+            blockLiquidityMedBnb: _blockLiquidityMedBnb,
+            blockLiquidityCv: _blockLiquidityCv,
             // T313 续十 大单钱包出货两键（原料与口径见 _applyWalletAggregation 写点）：
             //   「单笔最大买入之后又卖出 ≥2 笔」的钱包里取单笔买入额最大的那个——
             //   dumpingBuyerMaxBuyBnb = 它的单笔最大买入额（0=无此类钱包=有证据零值，裸比较恒不命中）；

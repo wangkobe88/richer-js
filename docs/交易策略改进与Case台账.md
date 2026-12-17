@@ -9930,3 +9930,24 @@ AND tradedBlkCount >= 3 AND minMaxBlockSpan >= 3
 - **Δ（arm − ctl）**：票 −13 / **Δ胜率 +0.21pt** / **Δ净 +0.0745 B** / **ΔROI +1.00pt** / 投入 −3.40 B；逐窗 Δ净 **+0.0153 / +0.1114 / −0.0660 / +0.0138 B**（ROI 四窗全正：+0.68 / +1.26 / +0.72 / +0.88pt；Δ胜率 −0.8 / +0.9 / +0.1 / +1.5pt；Δ票 −6 / −4 / −2 / −1）。
 - **拦截归因（红线 16）**：arm 四窗共 13 条被本臂拦截信号，全部 `high_hold_retail`（门行 hit/activated/blocked 全真）：w1 6 条（暴暴蛙 28→22 Δ−6/−21.43%、엄비트 53→29 −24/−45.28%、治愈并探索 47→27 −20/−42.55%、GALAXYCOIN 57→38 −19/−33.33%、Pnut 25→22 −3/−12%、GRI 25→22 −3/−12%〔票级归因 stall_recovery_reentry +0.0151〕；票级净 −0.0153 B：5 张 HHR 净 −0.0304 + GRI +0.0151）；w2 4 条（狼羊不仙传 32→26 −6/−18.75%、YANG 45→40 −5/−11.11%、羊公主 48→42 −6/−12.5%、牛牛 41→28 −13/−31.71%；票级净 −0.1114 B，1 胜 3 负）；w3 2 条（WWMI 36→24 −12/−33.33% 票级 0.0000；雪碧 57→35 −22/−38.6% 票级 +0.0660〔HHR 首买被拦后回补轮 `downtrend_recovery_reentry` 一并消失〕）；w4 1 条（AC 51→44 −7/−13.73% 票级 −0.0138）。被拦 13 张票合计净 −0.0745 B（6 胜 6 负 1 零）；三案源中 YANG 在 w2 实际拦截，好豹/旭羊在这版基线未触发 HHR 信号。
 - **不变式与完整性**：四窗 `仅对拍买 0 票`、共同票 pnl 变化 0；`preFilterSkipped` 两臂逐窗相同（40549 / 39988 / 30887 / 10757）；arm 4/4 窗口 ERROR=0 / 落库失败=0 / 因子门异常=0；ctl w2~w4 三条全 0，ctl w1 ERROR=1 = `BacktestWriteBuffer 批量插入 strategy_signals 失败: canceling statement due to statement timeout (batch 1)` 瞬时写库失败（trades 300 行完好、BUY 144 + SELL 156 = 300 条 executed 信号逐笔对齐、执行决策与官方统计一致，丢的仅未执行信号行；按 T335 先例不重跑）。结论：四窗 ROI 全正、净额三正一负（w3 负来自雪碧 +0.066），按用户「推动完成全过程」落代码并记录。
+
+
+---
+
+## T351 做市买点帧门·`mm_pure_pair_share` 典型做市票豁免（2026-12-17；FP103 / PT193）
+
+*起因*：用户看四窗 `w48-1/2/3/4-1217`（`c8d8a3a7` / `75d65db7` / `4e458709` / `c9e1d318`，PT192/FP102，409 回合）的 `mm_pure_pair_share` 误伤，逐轮补豁免条件：「每个块都有交易的非常典型做市票（捆绑是热度/做市手段）+ 每个区块的流动性相对均匀且不是那么大 + 每个区块的额度也不能太小/也要有大户参与，否则庄很弱也没意义」，典型锚 = FLAPPY `0xa1289f93ebc3e1a9ea6ab5a78a2355fbf90f7777`（w1，share 99.18%、ret300 +590.8%）。
+
+*静态分析（四窗 audit `logs/mm-audit-20261217-4w/audit-w{1..4}.jsonl.gz`；182 tick 缓存重算 `logs/mm-audit-20261217-4w/pp-tick-features.out.jsonl` + `pp-block-liq.out.jsonl`，临时脚本 `pp-*.cjs`）*：
+- `mm_pure_pair_share` 四窗：any 330 条 / primary 260 条 / **sole 117 条（107 票）** 静态 hyp300 +4.228 B（0.2×ret300/100）。信号级虚高：同票重复信号 10 条（token 级去重 +3.065 B）；top3 票（贪吃猫 / FLAPPY / BWBF）占 109%，去掉 top3 为 −0.273 B；w2 +3.60 B 占 116%。
+- 81% sole 为 `mm_early_confirm` 早买信号（95/117）；按早买 3 秒前提校准（已成交早买静态 6.555 → 实现 3.610，比例 0.55；确认后持有 1.01；前提离场 0.28）静态误伤大幅高估；普通做市 earliest sole 仅 12 票静态 −0.367 B。
+- 逐条否证留档：① 低价格（绝对价/市值/较发行价涨幅）单独不成立（正收益票中位市值 12.19 vs 负 11.33、较发行价 +118% vs +106%）；② `pure seller`（从未在本池买过）= 老鼠仓/转账地址，行为中性，不作判据；③ 「大额单卖方块（同块单卖方钱包，可含同块别人买入）累计卖出 ≥0.8 BNB」四窗 12 只 6 正（50%）中位 +3% 静态 hyp +2.495 B，与典型做市豁免零重叠（BWBF 0.8055 独立卖出 / FLIPWHEEL 0.80 单卖方块与别人买入同块），暂未落。
+- 典型做市票形状（FLAPPY 锚）：6 个有交易块 / 跨度 8；块成交额 `0.75 / 0.016 / 0.463 / 0.575 / 0.156 / 0.386`（中位 0.4633、均值 0.391、CV 0.63、maxBlockBuyBnb 0.75）；`blockGapLe1Pct16=93.33`；`bigBuyersCount=4`；`launchBigBuyBnb=1.4735`。
+- 条件演化（四窗 107 只 sole 票，按票最早 sole 信号）：`blockGapLe1Pct16>=90 ∧ maxBlockBuyBnb<=0.8 ∧ 块成交额CV<=0.65` → 12 只 6 正（50%）中位 ret300 +3% 静态 +1.284 B；加「大户参与 + 单块额度下限」`maxBlockBuyBnb>=0.55 ∧ bigBuyersCount>=4`（两者切掉同一两弱票：甜心小猫 launchBig 0.75/bigCnt 3/maxBlk 0.504；Watercoin 0.64/3/0.4225；等价 `launchBigBuyBnb>=~0.8~1.4`）→ 10 只 6 正（60%）中位 +6% 静态 +1.393 B；再加「每块额度不能太小」`blockLiquidityMedBnb>=0.4`（切掉 航思 0.395）→ **9 只 6 正（67%）中位 ret300 +6% 静态 hyp +1.451 B（成本 1.8 B，静态 ROI 80.6%）**：FLAPPY +591 / Packz +136 / 波比 +49 / 铃铛小羊 +15 / LIAR +6 / 누뎅 +3 / LOE −4 / 铁柱 −28 / flapbeat −43；逐窗 w1 3/2/+1.187、w2 4/3/+0.223、w3 1/1/+0.097、w4 1/0/−0.055；去 FLAPPY 8 只 5 正（62.5%）中位 +6% 静态 +0.270 B。⚠不能用 min（FLAPPY 有 0.016 尘级块），块中位按升序第 floor(n/2) 个（同 `postSweepMedBlockBuyBnb`）；`bigBuyersCount` 不能抬到 5（FLAPPY 恰 4）。
+- 口径细节：块成交额 = 有交易块内 fed tick（bnb≥0.001）买+卖 BNB 合计；中位 = 升序第 floor(n/2) 个；CV = 总体标准差 ÷ 均值（仅 traded blocks，不含空块；<2 块 → null）。
+
+*实现（2026-12-17 用户「…可以落一下」）*：
+- FA `src/services/FourMemeFactorAggregator.js`：state 新增 `_blockLiqMap`（块号→买+卖 BNB，价格段 `processTick` 写点，不依赖 sender，直推/两阶段 defer 每 tick 恰计一次、同块累加序无关，全史不裁）；`_buildFactorMap` 新键 `blockLiquidityMedBnb`（块成交额中位，4 位）与 `blockLiquidityCv`（块成交额 CV，3 位；<2 块或均值 0 → null）；`_needAny` 守卫。
+- `src/market-analysis/factor-pre-buy-check.js`：`MM_PURE_PAIR_EXEMPT` 常量 + `isMmPurePairExempt`；`armMmPurePairShare` 在 `bundle2WalletBnbSharePct>=92` 命中时若 `blockGapLe1Pct16>=90 ∧ 0.55<=maxBlockBuyBnb<=0.8 ∧ blockLiquidityCv<=0.65 ∧ blockLiquidityMedBnb>=0.4 ∧ bigBuyersCount>=4` → `hit:false, exempt:true`（任一豁免键缺席/非有限数 → 豁免不成立 fail-closed 照常拦；返回 exempt 供门行留痕）；门行 line 写明豁免判据、value 加「（典型做市豁免）」；版本 FP103 / PT193。
+- 单测 `test/_test_mm_pure_pair_arm.cjs` 32 条（A4/A5 豁免真值表与五条件恰线、A6 任一豁免键缺证据 fail-closed、B13 FA 新键公式/两阶段 defer/缺证据 null、C3b armed 放行与门行留痕、E2 真 FA→豁免端到端）；`test/_test_fourmeme_fa_factors.cjs` 白名单登记两新键；37 个版本钉测试同步 FP103/PT193。
+- 状态：代码已落 main；四窗引擎 A/B 尚未跑（静态方向已验，落地后如需可补四窗 A/B 验收）；运行中实验/实盘需重启才吃到 FP103/PT193。
