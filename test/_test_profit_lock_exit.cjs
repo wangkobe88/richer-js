@@ -10,7 +10,7 @@
  *   C. ★案源帧回归（w0 普通做市币 ONE 0x79659c9b…7777 峰市值 30.99 BNB × 自峰回撤 15.8% → 27~40 档命中）
  *   D. 门层豁免分档（低两档 any-gate 豁免；高三档 ≤90s 豁免三在场门、>90s 照常过滤；缺证据 fail-closed；
  *      T363 续五 late_pit 恢复 famous/smart 拦截保留；留痕 exempt=profit_lock / 无签名对照腿照拦 / 突变反证）
- *   E. 离场 kind 与回补路径（classifyExitKind → mm_exit → 现有 P30 回补条件可接上）
+ *   E. 离场 kind（classifyExitKind → mm_exit；T371 起 P30 已删，mm_exit 仅留分类）
  *   F. 卖腿形状（全清/立即卖/末位追加 priority 0）
  */
 'use strict';
@@ -110,7 +110,7 @@ console.log('B. 真值表（按持仓期峰市值五档 × 自峰回撤线）');
         const o = { mcapPeakBnb: 30, drawdownFromHighestSinceLastBuy: -25 };
         for (const t of ['market_maker_rhythm_pit', 'market_maker_regular_pit', 'mm_early_confirm', 'market_maker_late_pit',
             'high_hold_retail', 'steady_trend_climb', 'suspected_weak_zhuang', 'normal', 'smart_money_trend_climb',
-            'mm_recovery_reentry', 'downtrend_recovery_reentry', 'stall_recovery_reentry', null, undefined]) {
+            'downtrend_recovery_reentry', 'stall_recovery_reentry', null, undefined]) {
             assert.strictEqual(hit({ ...o, boughtByPointType: t }), true, String(t));
         }
     });
@@ -291,13 +291,13 @@ console.log('D. 卖出门层签名豁免（famous / smart / machine 三在场门
     });
 }
 
-console.log('E. 离场 kind 与回补路径（T353 P30 mm_recovery_reentry 复用）');
+console.log('E. 离场 kind（T371 起 P30 已删，mm_exit 仅留分类）');
 {
     check('E1 classifyExitKind(新腿) === mm_exit（T360 落定续三：按 mcapPeakBnb+drawdownFromHighestSinceLastBuy 签名归 mm_exit，且不含 stall/downtrend/weak_zhuang 签名）', () => {
         assert.strictEqual(classifyExitKind({ condition: PL.PROFIT_LOCK_EXIT_CONDITION }), 'mm_exit');
         assert.strictEqual(classifyExitKind(PL.PROFIT_LOCK_SELL_LEG), 'mm_exit');
     });
-    check('E2 与包内 P30 回补条件兼容：classifyExitKind 产物名恰为 mm_exit（P30 条件 lastExitKind == \'mm_exit\' 且 boughtByPointType IS NOT NULL），卖后回补由既有 P30 管；签名不依赖 boughtByPointType 字面', () => {
+    check('E2 classifyExitKind 产物名恰为 mm_exit（T371 起仅留离场分类；签名不依赖 boughtByPointType 字面）', () => {
         assert.strictEqual(classifyExitKind(PL.PROFIT_LOCK_SELL_LEG), 'mm_exit');
         assert.ok(!PL.PROFIT_LOCK_EXIT_CONDITION.includes('boughtByPointType'));
         assert.ok(PL.PROFIT_LOCK_EXIT_CONDITION.includes('mcapPeakBnb') && PL.PROFIT_LOCK_EXIT_CONDITION.includes('drawdownFromHighestSinceLastBuy'));

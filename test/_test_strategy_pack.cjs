@@ -411,7 +411,7 @@ async function testE() {
         check('E1c 买腿仅组装未停用腿（1 条 P1）且包缓存数组不被改写（3 条）',
             out.buyStrategies.length === 1 && out.buyStrategies[0].priority === 1 && self._strategyDefinition.buyLegs.length === 3
             && out.sellStrategies === self._strategyDefinition.sellLegs);
-        check('E1d 审计 strategyResolved.pointTypes：source=registry / 未激活=famous_holder_cold_pit,strongbacker_solo_dance,suspected_weak_zhuang,smart_money_trend_climb,steady_trend_climb,unfired_low_activity,high_hold_retail（PT216 三类缺省关 + PT219 弱庄缺省关 + T356/T317）/ 停用腿 [16,19]',
+        check('E1d 审计 strategyResolved.pointTypes：source=registry / 未激活=famous_holder_cold_pit,strongbacker_solo_dance,suspected_weak_zhuang,smart_money_trend_climb,steady_trend_climb,unfired_low_activity,high_hold_retail（PT216 三类缺省关 + PT220 弱庄缺省关 + T356/T317）/ 停用腿 [16,19]',
             self._strategyResolved.pointTypes.source === 'registry'
             && self._strategyResolved.pointTypes.inactive.join(',') === 'famous_holder_cold_pit,strongbacker_solo_dance,suspected_weak_zhuang,smart_money_trend_climb,steady_trend_climb,unfired_low_activity,high_hold_retail'
             && self._strategyResolved.pointTypes.active.includes('market_maker_rhythm_pit')
@@ -496,7 +496,7 @@ async function testE() {
         await call(selfM);
         {
             const outM = build(selfM);
-            check('E7a 主包缺省（无覆盖；T370 买腿精简后 8 腿=全绑定专属腿，无 ladder）：回补腿 P22/P23/P30 + 强势做市币 P20 + 普通做市币 P26 + 后段做市 P31 + 早买 P29 已组装、P27 不组装（high_hold_retail 注册表缺省关）；审计 disabledLegs=[27] / inactive 首位=famous_holder_cold_pit / source=registry',
+            check('E7a 主包缺省（无覆盖；T370 精简 8 腿、T371 删 P30 后 7 腿=全绑定专属腿，无 ladder）：回补腿 P22/P23 + 强势做市币 P20 + 普通做市币 P26 + 后段做市 P31 + 早买 P29 已组装、P27 不组装（high_hold_retail 注册表缺省关）；审计 disabledLegs=[27] / inactive 首位=famous_holder_cold_pit / source=registry',
                 outM.buyStrategies.length === MAIN.buyLegs.length - 1
                 && outM.buyStrategies.some((l) => l.buyPhase === 'repeat')
                 && outM.buyStrategies.some((l) => l.priority === 26 && l.pointType === 'market_maker_regular_pit')
@@ -536,19 +536,18 @@ function testF() {
         26: 'market_maker_regular_pit', // T313 普通做市币
         27: 'high_hold_retail', // T317 高点站住的散户票
         29: 'mm_early_confirm', // T319 续二 做市币-早买待确认
-        30: 'mm_recovery_reentry', // T353 做市离场后·涨势恢复回补
         31: 'market_maker_late_pit', // T363 做市币-后段做市
     };
     const legs = PACK_DEFINITION.buyLegs;
     const bound = legs.filter((l) => l.pointType !== undefined);
-    check('F1 T370 买腿精简后主包恰 8 条买腿（全为绑定专属腿；P1–P14 ladder 与 P16/P17/P19 已删）且绑定类型逐条正确',
-        legs.length === 8 && bound.length === 8
+    check('F1 T371 买腿精简后主包恰 7 条买腿（全为绑定专属腿；P1–P14 ladder、P16/P17/P19 与 P30 已删）且绑定类型逐条正确',
+        legs.length === 7 && bound.length === 7
         && legs.every((l) => (l.priority in BIND) && l.pointType === BIND[l.priority])
         && legs.filter((l) => l.pointType === undefined).length === 0,
         JSON.stringify(bound.map((l) => [l.priority, l.pointType])));
-    check('F2 绑定类型全在注册表；缺省不激活=P27（high_hold_retail 注册表缺省关）；缺省激活=P20 / P22 / P23 / P26 / P29 / P30 / P31（按包腿顺序）',
+    check('F2 绑定类型全在注册表；缺省不激活=P27（high_hold_retail 注册表缺省关）；缺省激活=P20 / P22 / P23 / P26 / P29 / P31（按包腿顺序）',
         bound.every((l) => POINT_TYPES.some((t) => t.id === l.pointType))
-        && bound.filter((l) => POINT_TYPES.some((t) => t.id === l.pointType && t.active === true)).map((l) => l.pointType).join(',') === 'market_maker_rhythm_pit,downtrend_recovery_reentry,stall_recovery_reentry,market_maker_regular_pit,mm_early_confirm,mm_recovery_reentry,market_maker_late_pit'
+        && bound.filter((l) => POINT_TYPES.some((t) => t.id === l.pointType && t.active === true)).map((l) => l.pointType).join(',') === 'market_maker_rhythm_pit,downtrend_recovery_reentry,stall_recovery_reentry,market_maker_regular_pit,mm_early_confirm,market_maker_late_pit'
         && bound.filter((l) => POINT_TYPES.some((t) => t.id === l.pointType && t.active === false)).map((l) => l.pointType).join(',') === 'high_hold_retail');
     const mods = PACK_DEFINITION.modules;
     check('F3 主包启用 pointType 模块且 validatePack 通过', mods.pointType === 'v1' && validatePack(PACK_DEFINITION).valid === true);

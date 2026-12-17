@@ -40,7 +40,6 @@ function check(name, fn) {
 
 const DOWN = 'downtrend_recovery_reentry';
 const STALL = 'stall_recovery_reentry';
-const MM = 'mm_recovery_reentry';
 const POLICY = { factorCheckArms: 'skip', actFront: 'pass', cheatCheck: 'skip', buyPoint: 'stuffingOnly' };
 const DOWN_TYPE_COND = "(boughtByPointType == 'market_maker_rhythm_pit' OR boughtByPointType == 'market_maker_regular_pit' OR boughtByPointType == 'mm_early_confirm' OR boughtByPointType == 'market_maker_late_pit') AND lastExitKind == 'downtrend' "
     + 'AND (riseLegSec >= 15 OR (chg5Pct > 0 AND chg10Pct > 0 AND chg30Pct > 0 AND surgeStartSec >= 15)) '
@@ -58,14 +57,7 @@ const STALL_TYPE_COND = "(boughtByPointType == 'market_maker_rhythm_pit' OR boug
     + 'AND (tradedBlkConcPct < 60 OR tradedBlkConcPct IS NULL) '
     + 'AND (tradedBlkChg5Pct >= 0 AND (tradedBlkChg5Pct < 40 OR tradedBlkConcPct < 60) OR tradedBlkChg5Pct IS NULL) '
     + 'AND secSinceLastExit <= 300';
-const MM_TYPE_COND = 'boughtByPointType IS NOT NULL AND lastExitKind == \'mm_exit\' '
-    + 'AND (riseLegSec >= 15 OR (chg5Pct > 0 AND chg10Pct > 0 AND chg30Pct > 0 AND surgeStartSec >= 15)) '
-    + 'AND riseLegAmplPct >= 5 '
-    + 'AND (riseConcentrationPct < 85 OR riseConcentrationPct IS NULL) '
-    + 'AND (tradedBlkConcPct < 60 OR tradedBlkConcPct IS NULL) '
-    + 'AND (tradedBlkChg5Pct >= 0 AND (tradedBlkChg5Pct < 40 OR tradedBlkConcPct < 60) OR tradedBlkChg5Pct IS NULL) '
-    + 'AND secSinceLastExit <= 300 '
-    + 'AND currentVsLaunchPct >= 80 AND currentVsLaunchPct <= 300';
+
 
 console.log('A. classifyExitKind 纯函数（离场腿签名 → kind）');
 {
@@ -190,37 +182,31 @@ console.log('C. markRebought 锁存（写一次=跨腿每票补一次去重）')
         () => assert.doesNotThrow(() => mkFA().markLastExitWeakZhuang('0xnope', true)));
 }
 
-console.log('D. 注册表两类型逐字锁');
+console.log('D. 注册表两类型逐字锁（T371 起 mm_recovery_reentry/P30 已删）');
 {
     const d = R.POINT_TYPES.find((t) => t.id === DOWN);
     const s = R.POINT_TYPES.find((t) => t.id === STALL);
-    const m = R.POINT_TYPES.find((t) => t.id === MM);
-    check('D1 三类型在场、active:true、排位前三位（downtrend[0] / stall[1] / mm_recovery_reentry[2]）',
+    check('D1 两类型在场、active:true、排位前两位（downtrend[0] / stall[1]；mm_recovery_reentry 已删）',
         () => {
             assert.ok(d && s);
             assert.strictEqual(d.active, true);
             assert.strictEqual(s.active, true);
-            assert.strictEqual(m.active, true);
             assert.strictEqual(R.POINT_TYPES[0].id, DOWN);
             assert.strictEqual(R.POINT_TYPES[1].id, STALL);
-            assert.strictEqual(R.POINT_TYPES[2].id, MM);
-            // 版本锁随注册表 bump 同步（2026-12-04：PT125→PT133，PT126~PT133=做市买入规则逐刀）
-            assert.strictEqual(R.POINT_TYPE_VERSION, 'PT219');
+            assert.ok(!R.POINT_TYPES.some((t) => t.id === 'mm_recovery_reentry'));
+            assert.strictEqual(R.POINT_TYPE_VERSION, 'PT220');
         });
     check('D2 判据 / policy 逐字',
         () => {
             assert.strictEqual(d.condition, DOWN_TYPE_COND);
             assert.strictEqual(s.condition, STALL_TYPE_COND);
-            assert.strictEqual(m.condition, MM_TYPE_COND);
             assert.deepStrictEqual(d.policy, POLICY);
             assert.deepStrictEqual(s.policy, POLICY);
-            assert.deepStrictEqual(m.policy, POLICY);
         });
     check('D3 缺省激活表：两类型已激活（active:true 落定开启）',
         () => {
             assert.strictEqual(R.effectivePointTypeActive(null)[DOWN], true);
             assert.strictEqual(R.effectivePointTypeActive(null)[STALL], true);
-            assert.strictEqual(R.effectivePointTypeActive(null)[MM], true);
         });
 }
 
@@ -229,11 +215,10 @@ console.log('E. 主包 P22/P23 腿形状锁');
     const legs = PACK_DEFINITION.buyLegs;
     const p22 = legs.find((l) => l.priority === 22);
     const p23 = legs.find((l) => l.priority === 23);
-    const p30 = legs.find((l) => l.priority === 30);
-    check('E1 P22/P23/P30 形状：priority 22/23/30 / 绑定类型 / buyPhase repeat / maxExecutions 1 / cards 4 / signalGate(maxTriggers 3·fpRetry 0，T370)',
+    check('E1 P22/P23 形状：priority 22/23 / 绑定类型 / buyPhase repeat / maxExecutions 1 / cards 4 / signalGate(maxTriggers 3·fpRetry 0，T370)',
         () => {
-            assert.ok(p22 && p23 && p30);
-            for (const [l, pt] of [[p22, DOWN], [p23, STALL], [p30, MM]]) {
+            assert.ok(p22 && p23);
+            for (const [l, pt] of [[p22, DOWN], [p23, STALL]]) {
                 assert.strictEqual(l.action, 'buy');
                 assert.strictEqual(l.pointType, pt);
                 assert.strictEqual(l.buyPhase, 'repeat');
@@ -263,13 +248,13 @@ console.log('E. 主包 P22/P23 腿形状锁');
             assert.ok(p23.condition.includes('anchor15sMaxBuyBnb >= 0.09'));
             assert.ok(!p23.condition.includes('quietSpanMs'), '纠错式断流回补不应要求安静 60s');
         });
-    check('E3 validatePack 通过；腿绑定断言含 P22↔DOWN / P23↔STALL / P30↔MM（T353）',
+    check('E3 validatePack 通过；腿绑定断言含 P22↔DOWN / P23↔STALL（P30 已删）',
         () => {
             assert.strictEqual(validatePack(PACK_DEFINITION).valid, true);
             const bind = R.assertLegPointTypeBindings(legs, true);
             assert.deepStrictEqual(bind.filter((b) => b.priority === 22), [{ index: 1, priority: 22, pointType: DOWN }]);
             assert.deepStrictEqual(bind.filter((b) => b.priority === 23), [{ index: 2, priority: 23, pointType: STALL }]);
-            assert.deepStrictEqual(bind.filter((b) => b.priority === 30), [{ index: 6, priority: 30, pointType: MM }]);
+            assert.ok(!legs.some((l) => l.priority === 30), 'P30 已删');
         });
 
     check('E5 ★T355 判据只针对做市币形态：boughtByPointType 做市四类型通过 / 非做市类型与 null 被拒 / 离场 kind 不匹配（含 mm_exit=做市形态已破）被拒', () => {
@@ -303,14 +288,7 @@ console.log('E. 主包 P22/P23 腿形状锁');
         assert.ok(!DOWN_TYPE_COND.includes('boughtByPointType IS NOT NULL'));
         assert.ok(!STALL_TYPE_COND.includes('boughtByPointType IS NOT NULL'));
     });
-    check('E4 P30 腿条件=MM 类型判据加严版（+ rebought / max10sDrop / 票龄双边）',
-        () => {
-            const clauses = new Set(p30.condition.split(' AND '));
-            for (const c of MM_TYPE_COND.split(' AND ')) assert.ok(clauses.has(c), 'P30 缺类型子句 ' + c);
-            assert.ok(clauses.has('rebought IS NULL'));
-            assert.ok(clauses.has('max10sDropPct <= 30'));
-            assert.ok(p30.condition.includes('tokenAgeSec >= 15 AND (tokenAgeSec <= 1200 OR lifetimeTradeVolumeBnb <= 10)'));
-        });
+
 }
 
 console.log('F. ★FA preFilter 区间并集不变');
@@ -322,9 +300,9 @@ console.log('F. ★FA preFilter 区间并集不变');
     const rangesOf = (ls) => ls.map((l) => CE.extractBuyRangeFromCondition(l.condition)).filter(Boolean);
     const inAny = (rs, ageMin) => rs.some((r) => !(ageMin < (r.minAgeMinutes ?? -Infinity)) && !(ageMin > (r.maxAgeMinutes ?? Infinity)));
     const countDiff = (ra, rb) => { let d = 0; for (let x = -600; x <= 3000; x += 0.01) if (inAny(ra, x) !== inAny(rb, x)) d++; return d; };
-    check('F1 三条回补腿（P22/P23/P30）的 age 区间都=下界 0.25 分钟、无上界（下界 15s；T310 起小盘子豁免臂让上界变 ∞）',
+    check('F1 两条回补腿（P22/P23）的 age 区间都=下界 0.25 分钟、无上界（下界 15s；T310 起小盘子豁免臂让上界变 ∞）',
         () => {
-            assert.strictEqual(reentry.length, 3);
+            assert.strictEqual(reentry.length, 2);
             for (const l of reentry) assert.deepStrictEqual(CE.extractBuyRangeFromCondition(l.condition), { minAgeMinutes: 0.25 });
         });
     check('F2 含回补腿与只首买腿的并集逐点相同（回补 age 区间在首买并集内）',
@@ -344,7 +322,6 @@ console.log('G. 未知因子三防线');
             for (const l of PACK_DEFINITION.buyLegs.filter((x) => x.buyPhase === 'repeat')) assert.deepStrictEqual(errs(l.condition), []);
             assert.deepStrictEqual(errs(DOWN_TYPE_COND), []);
             assert.deepStrictEqual(errs(STALL_TYPE_COND), []);
-            assert.deepStrictEqual(errs(MM_TYPE_COND), []);
         });
     check('G3 反证：换入未知键即被拦（防线活着）',
         () => {

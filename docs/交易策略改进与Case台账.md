@@ -10764,3 +10764,21 @@ AND tradedBlkCount >= 3 AND minMaxBlockSpan >= 3
 - 单测 `test/_test_profit_lock_exit.cjs` 更新：A1（无 `boughtByPointType` 前缀）、A5（因子键不再含 `boughtByPointType`）、B4（做市/非做市/`null` 等全部买入点类型同帧命中）、E1/E2（`classifyExitKind` 按两签名字符串归 `mm_exit`，条件不含 `boughtByPointType`）；`_test_corrective_reentry` / `_test_mm_recovery_reentry`（主包卖腿归类恰四条 mm_exit 不变）/ `_test_sell_gate_layer` 206 / `_test_strategy_pack` 87 / `_test_sell_debounce_leg_config` 284 / `_test_signals_leg_lookup` 53 / `_test_fp_arm_add_mix` 59 / `_test_gate_layer` 125 / `_test_strategy_library_validate_legs` 81 等回归全绿。
 
 *状态*：代码已落 main（`afa661dc`）；主包 `trading-standard-v1` **v144 → v145 已部署**（182 隔离工作树 `/home/ubuntu/richer-js-t360x3` @ `afa661dc`，闸门 HEAD 硬断言 + 树内 PT219/条件无 `boughtByPointType`/`classifyExitKind=mm_exit` 断言 + dry-run 通过后 `node scripts/deploy-trading-strategy.cjs --commit`：✅ 已更新 v144 → v145；回读 DB v145 buy 8 / sell 20，profitLockExit 条件五档、无类型前缀）；引用实验重启/重跑生效。未单独跑五窗引擎 A/B（用户直接裁定放开范围）。
+
+---
+
+## T371 删除做市回补买臂 `mm_recovery_reentry`（PT219 → PT220 / 主包 v145 → v146；2026-12-17 用户裁定）
+
+*起因/裁定*：用户看 T370 五窗新基线逐买入臂因子分析后裁定「做市回补 mm_recovery 我认为可以删除，因为有了 后段做市 late 这一臂，按道理如果做市币的形态没有破位，那么使用 后段做市 late 臂买入更加合适」——做市专属卖腿（`mmShapeBreak` / `mmStopLoss` / `mmBreakdownExit` / `profitLockExit`）清仓即做市形态已破位，不应再回补；若形态未破位，继续上涨应由 `market_maker_late_pit`（P31）接手。基线数据（`t370-w0..w4`）：mm_recovery 124 回合 / 胜 20.2% / +0.6284 B / 成本 24.8 B / ROI 2.53%（触发1 124 回合，无触发≥2）；late 212 回合 / +2.6883 B / ROI 6.34%。
+
+*实现*：
+- `src/market-analysis/point-type-router.js`：删除 `mm_recovery_reentry` 注册表条目（含判据与 policy）；`POINT_TYPE_VERSION` PT219 → **PT220**；注册表类型 15→14、缺省激活 8→7 类。`lastExitKind` 的 `mm_exit` 分类保留（`stall-sell-leg.js` classifyExitKind 签名不改，仅作离场留痕；不再有任何买腿引用 lastExitKind=='mm_exit'）。
+- `scripts/deploy-trading-strategy.cjs`：删除 P30 买腿（priority 30 / pointType mm_recovery_reentry / buyPhase repeat / condition）；买腿 8 → **7**（P20/P22/P23/P26/P27/P29/P31），卖腿 20 不变；`ENTRY_DESC` 前缀追加 T371；主包 `trading-standard-v1` v145 → **v146**。
+- `src/web/static/js/experiment_token_returns.js`：短名表删 `mm_recovery_reentry: '做市回补'`。
+- `src/market-analysis/profit-lock-exit.js` / `src/trading-engine/core/stall-sell-leg.js`：同步注释/描述（`PROFIT_LOCK_SELL_LEG.description` 移除「卖后可由 P30 mm_recovery_reentry 回补」；`classifyExitKind → mm_exit` 保留仅分类）。
+- 测试：删除 `test/_test_mm_recovery_reentry.cjs` 与夹具 `test/_fixture_mm_recovery_reentry_4cf7.json`；`_test_corrective_reentry`（余 P22/P23 两回补腿；D/E/F/G 同步）、`_test_point_types_picker`（7 专属腿、activeN 7 / inactiveN 7、disabledLegs 去 P30）、`_test_strategy_pack`（BIND/E7a/F1/F2）、`_test_mm_regular_type`（有效阶梯前一位 stall；类型 14 / 买腿 7）、`_test_high_hold_retail`（P27 倒数第三位、P29 倒数第二、P31 末位）、`_test_launch_bundle_factors` / `_test_sell_debounce_leg_config`（买腿 7）、`_test_smart_money_trend_climb`（类型 14）、`_test_prior_buyers_gone_arm`（版本正则补 220）、`_test_profit_lock_exit` / `_test_mm_no_buy_exit`（mm_exit 说明）；全 test 目录 `'PT219'`→`'PT220'` 版本锁同步（32 文件）；受影响测试全绿。
+- 现有实验配置迁移：DB 中仅 `t370-w0..w4`（新基线五窗）的 `config.pointTypes.active` 含已删除键 `mm_recovery_reentry`；去掉该键（其余 14 键布尔原样保留，已落库信号/成交/汇总不改），避免克隆/重启时未知类型 fail-fast；live `1d63ad47` 及旧虚拟实验不含该键不受影响。
+- 文档：`docs/当前最优买卖策略.md` 顶部 T371 注记。
+
+*状态*：代码落 main；主包已部署 `trading-standard-v1` v146；PT220。基线 `t370-w0..w4` 结果不变（原 v144/PT219 口径）。详因子过滤分析 `docs/T370基线五窗逐买入臂因子过滤分析-20261217.md`。
+

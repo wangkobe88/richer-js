@@ -21,8 +21,8 @@
  *     famous_hold / smart_hold / machine_hold 三个在场门；币龄 >90s 后照常被 famous 等门过滤
  *     （tokenAgeSec 缺证据 fail-closed 不豁免）。
  * 触发腿条件同时引用 `mcapPeakBnb` 与 `drawdownFromHighestSinceLastBuy` → sell-gate-layer 按签名识别；
- * T360 落定续三 起类型前缀移除，classifyExitKind 改按同一签名（两键同在）归 `mm_exit`（保持 P30
- * mm_recovery_reentry 回补路径不变：回升四道质量门 + curVs∈[80,300] + 300s 内 + rebought IS NULL）。
+ * T360 落定续三 起类型前缀移除，classifyExitKind 改按同一签名（两键同在）归 `mm_exit`。
+ * T371 起 mm_recovery_reentry / P30 已删除（做市形态未破位由后段做市 late 接手），mm_exit 仅留离场分类。
  */
 
 /** 持仓期峰市值分档（BNB，与 sell-point-type-router SELL_CAP_LINES 同线）→ 自峰回撤触发线（负百分比 %）：
@@ -74,8 +74,8 @@ const PROFIT_LOCK_SELL_LEG = Object.freeze({
         + '低两档（峰市值 <15：10~15 / <10）任何过滤门都不拦（famous/smart/machine/recovery 等，exempt=profit_lock）；'
         + '高三档（峰市值 ≥15：≥40 / 27~40 / 15~27）仅币龄 tokenAgeSec ≤90s 时豁免 famous/smart/machine 三在场门，'
         + '币龄 >90s 后照常被 famous 等门过滤。触发腿条件同时引用 mcapPeakBnb 与 drawdownFromHighestSinceLastBuy，'
-        + 'sell-gate-layer 按签名识别；classifyExitKind 按同一签名归 mm_exit，'
-        + '卖后可由现有 P30 mm_recovery_reentry 回补。高市值允许的下跌更小（档位越高回撤线越紧）。',
+        + 'sell-gate-layer 按签名识别；classifyExitKind 按同一签名归 mm_exit。'
+        + '高市值允许的下跌更小（档位越高回撤线越紧）。',
 });
 
 module.exports = {

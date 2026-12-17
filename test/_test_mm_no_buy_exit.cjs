@@ -176,7 +176,7 @@ console.log('C. hard-exit 卖腿形状与常数单一真相源');
     assert.strictEqual(s.maxExecutions, null);
     assert.ok(s.name.includes('成交后 3.2s') && s.name.includes('0.002B'), s.name);
   });
-  check('C3 T364：noBuyExit 归离场 kind mm_exit（P30 做市离场后回补可接）', () => {
+  check('C3 T364：noBuyExit 归离场 kind mm_exit（T371 起 P30 已删，仅离场分类留痕）', () => {
     const s = AbstractTradingEngine.prototype._noBuyExitStrategy.call(ctx, 'tok', { elapsedMs: 2500, cumBuyBnb: 0 });
     assert.strictEqual(classifyExitKind(s), 'mm_exit');
   });

@@ -106,11 +106,10 @@ function isStallSellLeg(leg) {
  * 弱庄腿只含上述字段），顺序无关但 stall 放最前（签名最独特）。
  * 无 condition（引擎级止损/毕业卖/硬出口构造的等价 strategy）→ 'other'（不触发纠错回补）。
  * T364 特例：`noBuyExit`（T347 做市币成交后无新买盘硬出口——仅做市三类型持仓生效的做市专属硬出口）
- * 归 `mm_exit`：做市离场后涨势恢复可由 P30 `mm_recovery_reentry` 回补（它与三条做市专属卖腿同为
- * 「做市形态丢失」离场；归 other 会让早卖后丢掉同一轮的 P30 回补——A/B w1 淘淘案例）。
+ * 归 `mm_exit`（T364 原供 P30 回补；T371 起 P30 `mm_recovery_reentry` 已删除，mm_exit 仅留离场分类留痕）。
  * T360 落定续三（2026-12-17 用户裁定「"高点回撤锁利"这个卖腿，当前所有的策略皆可用」）：`profitLockExit`
- * 条件去掉做市类型前缀后改按签名（同时引用 `mcapPeakBnb` 与 `drawdownFromHighestSinceLastBuy`）归 `mm_exit`，
- * 保持其卖后 P30 回补路径不变（其它做市专属卖腿继续走正向做市类型子句签名）。
+ * 条件去掉做市类型前缀后改按签名（同时引用 `mcapPeakBnb` 与 `drawdownFromHighestSinceLastBuy`）归 `mm_exit`
+ * （其它做市专属卖腿继续走正向做市类型子句签名）。
  */
 function classifyExitKind(leg) {
     const text = legConditionTextOf(leg) || '';
