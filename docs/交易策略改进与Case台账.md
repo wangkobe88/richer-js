@@ -10722,3 +10722,16 @@ AND tradedBlkCount >= 3 AND minMaxBlockSpan >= 3
 *五窗分布依据（`base1217b-w0..w4`，PT215/FP111，P31 买入信号）*：本臂原拦 19 条（famousBuySharePct：8.01 / 8.21 / 8.62 / 8.95 / 8.99 / 9.02 / 9.2 / 9.21 / 10.39 / 10.45 / 10.53 / 10.96 / 11.17 / 11.57 / 11.89 / 15.85）；阈值 10 后放开 8.01~9.21 共 8 条，10.39~15.85 仍拦。被拦 19 票中仅 2 票后续由其它类型成交（爱丽丝 −0.087 B、胶带猫 −0.026 B），其余 17 票无成交。未单独跑引擎 A/B（用户直接裁定阈值改动；若需五窗 A/B 对拍另行跑批）。
 
 *状态*：代码改动已落 main（与 T369 合并）；FP112 / PT218。
+
+---
+
+## T370 停用 `suspected_weak_zhuang` 点位类型（PT218 → PT219；2026-12-17 用户裁定）
+
+*起因/裁定*：PT216 停用 `steady_trend_climb` / `smart_money_trend_climb` / `famous_holder_cold_pit` 三低价系列类型后，`suspected_weak_zhuang` 仍为注册表缺省 `active:true`；其判据=steady 判据全文 ∧ 三键（`launchPullbackN == 0 AND lifetimeBuyVolumeBnb < 1.49 AND tradedBlkConcPct < 30`），唯一自然触发腿 P19 绑 `steady_trend_climb` 已随类型缺省不组装 → 悬空类型（`base1217b-w0..w4` 五窗实证 0 信号 / 0 成交）。用户裁定「好，停 suspected_weak_zhuang」。
+
+*实现*：
+- `src/market-analysis/point-type-router.js`：`suspected_weak_zhuang.active:true→false`；`POINT_TYPE_VERSION` PT218 → **PT219**（版本注记写明本改动）；判据与 policy 原样保留（实验级 `--point-types` 显式开启仍可启用）；缺省激活 9→8 类 / 缺省停用 6→7 类；纯注册表改动，主包 v143 零改动。
+- 单测：全 test 目录 `'PT218'`→`'PT219'` 版本锁同步；`_test_point_type_router` G12 未激活清单加 `suspected_weak_zhuang`；`_test_point_types_picker` A8/A9 缺省未激活 7 类、activeN 8 / inactiveN 7；`_test_strategy_pack` E1d 审计清单同步；`_test_mm_regular_type` A3 缺省有效阶梯强势做市币前一位改为 `mm_recovery_reentry`；`_test_weak_zhuang_system` WEAK_ON 显式开启弱庄 + A7 断言 `active:false`；`_test_prior_buyers_gone_arm` 版本正则补 219。
+- 文档：`docs/当前最优买卖策略.md` 顶部 PT219 注记。
+
+*状态*：代码改动已落 main；存量实验（含 `base1217b-w0..w4`）config 自带完整激活表 `suspected_weak_zhuang:true` 不受影响（五窗 0 信号），新克隆吃缺省停用须 `--point-types default` 或显式写 false；运行中/存量实验需重启或重跑才吃到 PT219。
