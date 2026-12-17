@@ -10590,6 +10590,19 @@ AND tradedBlkCount >= 3 AND minMaxBlockSpan >= 3
 - 10 个任务完整性：`RC=0 / ERROR=0 / WRITE_FAIL=0 / GATE_EXC=0` 全 0。
 - 判断：两改合并后 P31 自身 ROI 由旧 age90 12.24% 提升至 **15.28%**、整体 ΔROI 差距由 −1.83pt 收窄至 **−0.99pt**、Δ净 +1.9881 B；但整体 ROI 仍略低于 ctl（16.92% vs 15.93%）、胜率 −1.36pt，且 P31 自身 ROI 仍低于 ctl 整体，`market_maker_late_pit` 维持 `active:false` 不激活缺省/不部署新主包；如需拆分 ①/② 各自贡献或继续提高 P31 ROI 可再跑拆分臂。日志可见 late 的 profitLockExit 确实被 famous_hold 拦下（如 Future −7.6%、羊羔子 +104.4% 等）。
 
+
+## T363 续六 `market_maker_late_pit` 落定缺省激活（PT215 / 主包 v142；2026-12-17 用户裁定「这一臂很好，先落吧，然后再慢慢优化」）
+
+*起因*：T363 续五五窗 A/B（athVsLaunchPct<=500 + profitLockExit 对 P31 恢复 famous/smart 门）后用户裁定落定该臂先上线，后续再慢慢优化。
+
+*改动（commit `ffb6d611`，基于 `04b1fd37`）*：
+- `src/market-analysis/point-type-router.js`：`market_maker_late_pit` `active:false → true`（缺省激活 12 类 / 停用 3 类：独舞 / 未火低活 / 高点站住；缺省有效阶梯新增后段做市）；`POINT_TYPE_VERSION` PT214 → **PT215**；注释更新为落定态。P31 判据保持 `tokenAgeSec >= 90 ... AND athVsLaunchPct <= 500`（PT214 起）。
+- `scripts/deploy-trading-strategy.cjs`：ENTRY_DESC 加 T363 续五落定 / 主包 v141→v142 / PT214→PT215 注记；P31 description 同步 active:true 缺省激活。
+- 测试同步：`_test_mm_late_type` B1 active:true + 缺省有效阶梯含 late；`_test_point_type_router` G12 停用清单移除 late 并断言 registryDefault late=true；`_test_point_types_picker` A8/A9/A11 缺省快照（activeN 12/inactiveN 3/disabledLegs [P17,P27]）/`_test_strategy_pack` E1d/E7a/F2 默认组装含 P31（买腿数=主包−2）；全 test PT214→PT215 版本锁同步；相关 16 个单测全绿。
+- `docs/当前最优买卖策略.md` 顶部追加落定条（PT215 / v142）。
+
+*部署*：182 隔离工作树 `/home/ubuntu/richer-js-t363g-land` @ `ffb6d611`（HEAD/PT215/active=true/工作树干净）；`node scripts/deploy-trading-strategy.cjs --commit`：**`trading-standard-v1` v141 → v142**（id `479f3109-41ac-4424-bb2b-5309c47ee88a`）；回读：v142 / 买 25 腿 / 卖 20 腿 / P31 condition 末尾含 `AND athVsLaunchPct <= 500` / description 含 T363 续五落定与 PT214→PT215。运行中实验/实盘需重启才加载 PT215 / v142；存量带 `config.pointTypes.active` 全表覆盖的实验（active 表旧值 late=false）需显式把 `market_maker_late_pit` 置 true 才启用本臂。
+
 ---
 
 ## T366 做市买点帧门·多钱包捆绑买盘占比臂收窄为「小额捆绑才拦」（`mm_multi_wallet_bundle` FP111 / PT210；2026-12-17；五窗引擎 A/B Δ净 +0.2398 B）
