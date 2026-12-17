@@ -9965,7 +9965,16 @@ AND tradedBlkCount >= 3 AND minMaxBlockSpan >= 3
 - FA `src/services/FourMemeFactorAggregator.js`：state 新增 `_sellBlockMap`（块号→`{bnb, wallets}`，钱包段 `_applyWalletAggregation` 写点=真 sender 唯一汇合点、直推/两阶段 defer 恰计一次、`Set.add` 幂等 → 乱序回推序无关、全史不裁）；`_buildFactorMap` 新键 `singleSellerBlockSellBnb`（`wallets.size === 1` 的块累计卖出 BNB，4 位小数；无此类块=0 有证据零值；`_needAny` 守卫）。
 - `src/market-analysis/factor-pre-buy-check.js`：`MM_PURE_PAIR_SOLO_SELL_EXEMPT` 常量 + `isMmPurePairSoloSellExempt`；`mmPurePairExemptReason` 先判典型做市（`typical_mm`）再判单卖方块（`solo_sell`）；`armMmPurePairShare` 返回增加 `exemptBy`，`hit = share>=92 && !exemptBy`；门行 value 区分「典型做市豁免 / 单卖方豁免」，line 写入单卖方分支判据与阈值；导出 `MM_PURE_PAIR_SOLO_SELL_EXEMPT` / `isMmPurePairExempt` / `isMmPurePairSoloSellExempt`；版本 FP104 / PT194。
 - 单测 `test/_test_mm_pure_pair_arm.cjs` 37 条（新增 A7/A8/A9 单卖方分支真值表、四条件恰线边界、缺证据 fail-closed 与两分支 OR 独立；B14 FA 新键公式/同钱包多卖合并/2 卖方块排除/同块买入不碍事/两阶段 defer 乱序/无卖=0；E3 真 FA→单卖方分支豁免端到端含门行留痕）；`test/_test_fourmeme_fa_factors.cjs` 白名单登记 `singleSellerBlockSellBnb`；37 个版本钉测试同步 FP104/PT194。
-- 状态：代码已落 main；四窗引擎 A/B 尚未跑；运行中实验/实盘需重启才吃到 FP104/PT194。
+- 状态：代码已落 main；运行中实验/实盘需重启才吃到 FP104/PT194。
+
+*四窗引擎 A/B（2026-12-17，代码 `500a582a`，工作树 `/home/ubuntu/richer-js-t352-arm`，对照=`w48-1/2/3/4-1217` 基线〔代码 `789fa290` / PT192 / FP102〕，臂 `t352-arm-w48-1/2/3/4b` = `afffe3b9` / `bcc154d8` / `fe8c0343` / `8ef2198f`，钉包 `t352-pin-v134` `2f445866` = 主包 v134 定义（v135 并行 T353 的 P30 尚未在本树注册表；w4 原行 `t352-arm-w48-4` `dc0a4612` 因 v135 P30 绑定未知类型启动失败置 failed，留行重克隆 `t352-arm-w48-4b`）；4/4 完整性三条全 0，`preFilterSkipped` 逐窗与基线相同 40549/39988/30887/10757）*：
+- 官方口径：基线 369 票 / 胜 193（52.30%）/ +18.8075 B / 成本 81.80 / ROI 22.99% → 臂 382 票 / 胜 201（52.62%）/ +18.9033 B / 成本 84.60 / ROI 22.34% → **Δ票 +13 / Δ胜率 +0.31pt / Δ净 +0.0958 B / ΔROI −0.65pt**（逐窗 Δ净 w1 +0.0181 / w2 +0.0635 / w3 +0.0469 / w4 −0.0327 B，ΔROI −0.18 / −1.29 / −0.47 / −0.44pt）。
+- 执行序修正口径（`executed_at` 排序；与基线 17.4076 同法）：基线 369 票 / 胜 192（52.03%）/ +17.4076 B / ROI 21.28% → 臂 382 票 / 胜 200（52.36%）/ +17.5033 B / ROI 20.69%（Δ胜率 +0.32pt / Δ净 +0.0958 B / ΔROI −0.59pt）。
+- **15 只静态豁免候选全部被触及**（13 只新增买入 + 2 只已买票的入场被改写），但实现收益远小于静态 hyp +4.065 B：
+  - T351 典型做市分支 9 只（净 +0.1112 B）：FLAPPY +0.0121 / LIAR +0.0056 / LOE +0.0004 / flapbeat +0.0091 / 누뎅 −0.0215 / Packz +0.1262 / 铃铛小羊 −0.0202 / 波比 +0.0322 / 铁柱 −0.0327（铁柱原 P26 买入 +0.0126 被更早 P29 买入 −0.0201 改写）。
+  - T352 单卖方块分支 6 只（净 −0.0154 B）：Kekoa −0.0000 / PQS +0.0419 / 多数 −0.0802 / 我们 +0.0040 / 熊走 +0.0042 / BWBF +0.0147（我们为原有 P27 买入之外叠加一笔 P29 早买 +0.0040）。
+  - 原因：新增 13 只中 11 只走 `mm_early_confirm`（P29）早买——买入 0.2 BNB 后 3 秒前提未确认/确认帧被门拒即离场（FLAPPY/LOE/波比确认帧仍被 `mm_pure_pair_share` 拒；PQS 被 `mm_fast_block_pull` 拒；BWBF 被 `mm_pulse_leg` 拒；其余「前提未确认离场」），只吃到 ±10%~20% 的 3 秒波动，拿不到静态 ret300 的 +321%~+591%；仅 Packz（+0.1262，5 分钟后下跌止损A 离场）/ 多数（−0.0802）走 P26 常规做市买入并持有较久。
+- 结论记录：四窗实测净增仅 +0.0958 B（≈+0.12% 总净额），ROI 反降 0.59pt（多投成本 2.80 B 换 0.10 B），其中 T352 单卖方分支本身 −0.0154 B；是否保留/回退待用户裁定（代码与实验行均留库）。
 
 ## T353 做市离场后·涨势恢复回补腿 `mm_recovery_reentry`（PT195 / 主包 P30；2026-12-17）
 
