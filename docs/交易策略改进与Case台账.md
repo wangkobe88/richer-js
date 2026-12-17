@@ -10543,6 +10543,16 @@ AND tradedBlkCount >= 3 AND minMaxBlockSpan >= 3
 - 结论：取消 age90 后 P31 更早触发，但新增 60 回合净额为负、P31 ROI 由 12.24% 降至 5.89%、整体 ΔROI −4.23pt（且 w0/w3/w4 三窗净额下降）；**不建议按当前 age45 形态部署 v141 或激活缺省**，倾向保留 age90 门槛或仅对「早成立且未被三臂拒」的窄形态再做定向优化。主包 DB 仍 v140（P31 age90），PT211 代码在 main（active:false，默认零影响），待用户裁定是否回退 age90 / 如何处理宫百万被 famous 臂拦。
 - **早/晚分支与「早期价格足够低」检验（154 已执行 P31 回合逐票特征，fire 时刻 snapshot/trendFactors）**：早段 `tokenAgeSec<90` 80 回合 / 19 胜 23.8% / 净 −0.3999 B / 成本 16.0 / ROI −2.50% / 中位 −10.7%；晚段 `>=90` 74 回合 / 34 胜 45.9% / 净 +2.2138 B / 成本 14.8 / ROI 14.96% / 中位 −2.2%——age45 的全部负贡献来自早段。早段按价格低位切分无一为正：`currentVsLaunchPct<=100` 8 回合 −0.0954 B（<=150 27 回合 3 胜 −0.5360 B）、`priceVsMean180Pct<=25` 19 回合 −0.3233 B、`chg30Pct<=50` 21 回合 −0.1601 B、`peakDraw>=5` 25 回合 −0.2316 B（`athLaunch<=150` 34 回合 −0.1874 B / `chg60<=100` 22 回合 −0.3758 B / `max5sRise<=...` 各分位亦负）；早段赢家反而是更高的 launch 涨幅/30s 涨幅/60s 涨幅/上涨速度（win med pvLaunch 255.7 vs loss 182.1、chg30 95.7 vs 92.0、chg60 228.0 vs 128.1、riseSpeed 271.6 vs 145.7）。唯一弱正子集 = 早段 `chg10Pct<=10`（14 回合 6 胜 +0.1031 B / ROI +3.7%，w1 −0.0334、w2 −0.0380 为负，小样本/不稳，不构成新规则）；最早 `age<=45.66` 11 回合 6 胜 +0.1465 B（`age<=46.82` 20 回合 7 胜 −0.0035 B），同样小样本且高低价混杂。→ 数据不支持「早期买入只看价格足够低」；若保留 P31，应回退 age>=90（晚段为正）或保持不激活，待用户裁定。
 
+
+## T363 续三 回退 market_maker_late_pit 至 tokenAgeSec>=90 延后分支（PT212；2026-12-17 用户裁定）
+
+*起因*：T363 续二五窗 A/B（PT211 age45）显示早段 `tokenAgeSec<90` 80 回合净 −0.3999 B / ROI −2.50%，且低价切分（pvLaunch/pvMean180/chg30/chg60/ath/mcap/peakDraw 等阈值）无一为正；用户裁定「好，回到 age>=90 的延后分支」，同时指出该延后分支仍有一部分币买得太高。
+
+*改动（commit `2219a9e5`，清理软链 commit `ba447c6b`；PT211 → **PT212**）*：
+- `src/market-analysis/point-type-router.js`：`market_maker_late_pit` 条件 `tokenAgeSec >= 45` → `tokenAgeSec >= 90`（保留 PT207 长窗口与 PT208 三臂过滤）；版本常量 PT212 并保留 PT211 注释历史；主包 P31 condition 与 ENTDescription 回滚至 age90 / v140 一致（DB 主包 `trading-standard-v1` v140 本即 age90 判据，不再部署 v141）。
+- 测试：`_test_mm_late_type`（LATE_COND/B3/B4 边界 89.99/C2 preFilter `{minAgeMinutes:1.5}`）与全 test PT211→PT212 版本锁同步；`_test_prior_buyers_gone_arm` C8 版本锁加 212；关键单测 10 个全绿。
+- 延后分支「买得太高」观察（age90 94 回合，`t363c` 五窗）：按 `currentVsLaunchPct` 四分位 Q1≤200.7 净 +1.0557 ROI 22.0% / Q2≤317.4 +1.0964 ROI22.8% / Q3≤449.7 +0.1122 ROI2.4% / Q4>449.7 +0.0365 ROI0.8%（高 half 净额近零、ROI 仅 ~1-2%；但并非净亏）；极高段 `>500` 21 回合 −0.0402（−1.0%）；`athVsLaunchPct>500` 17 回合 −0.1198（−3.5%，切掉整体 +2.3008→+2.4206/ROI15.7%），`mcap>40` 16 回合 −0.1315（−4.1%，切掉整体 +2.4323/ROI15.6%），阈值 450~600 区间切掉段均≤0 但含 SFM +0.017 / 富贵 +0.015 / 比比安慕希 +0.039 等正例，且与 PEPEOW +0.105 的边界敏感（选 500 恰好保留 487.5）；`chg30/chg60/priceVsMean180Pct` 高 quartile 反而 ROI 为正（+32%/+25%/+19%）→「太高」指向 launch 倍数（已涨多倍）/高市值而非近期动量。待用户裁定是否加价格上限及线值，再跑引擎 A/B。
+
 ---
 
 ## T366 做市买点帧门·多钱包捆绑买盘占比臂收窄为「小额捆绑才拦」（`mm_multi_wallet_bundle` FP111 / PT210；2026-12-17；五窗引擎 A/B Δ净 +0.2398 B）
