@@ -222,7 +222,6 @@ const FACTOR_GATE_CATEGORY_BY_ID = {
   high_hold_holder_shrink: 'participation', // T350 高点站住臂·峰后持币人数净减少（仅 high_hold_retail 激活）
   mm_thin_main_blocks: 'organized', // T357 做市买点帧门·前期两主买区块金额过小（普通做市币 + 早买确认激活）
   mm_tail_quiet: 'liquidity', // T358 做市买点帧门·买点前尾窗买盘空白（tailBuyBnb6s<=0.99；仅普通做市币激活）
-  mm_empty_blk_rate: 'liquidity', // T372 修订 强势做市币·拉盘后空块率过高（仅强势做市币激活）
   mm_low_block_liquidity: 'liquidity', // T375 做市买点帧门·单块成交额过小弱庄（普通做市币激活；blockLiquidityMedBnb<=0.22，豁免 buyCountRatioPct>=73.9 ∧ bigBuyersCount>=8）
   mm_micro_bundle_streak: 'organized', // T383 做市买点帧门·连续小额多钱包捆绑块（做市系四类型激活；microBundleBlockStreak>=3）
   mm_first_block_small_bundle: 'organized', // T382 强势做市币·首块多钱包小额捆绑（仅强势做市币激活；launchFirstBlockWallets>=4 ∧ firstBlockBuyPerWalletMedianBnb<0.145）

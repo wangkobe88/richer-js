@@ -143,8 +143,8 @@ console.log('E. 接线源码锁：引擎统一门层默认传 pruneInactiveArms�
     assert.ok(eng.includes('pruneInactiveArms: true,'));
     assert.ok(svc.includes("...(opts.pruneInactiveArms === true ? { pruneInactiveArms: true } : {}),"));
   });
-  check('E2 显式激活臂集未缩水（48 臂，仅按运行期 allow/add 裁剪计算，不删码）', () => {
-    assert.strictEqual(FP.ACTIVATION_ONLY_ARM_CODES.size, 48);
+  check('E2 显式激活臂集未缩水（47 臂，仅按运行期 allow/add 裁剪计算，不删码）', () => {
+    assert.strictEqual(FP.ACTIVATION_ONLY_ARM_CODES.size, 47);
   });
 }
 

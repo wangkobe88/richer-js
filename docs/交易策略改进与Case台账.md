@@ -11100,3 +11100,24 @@ AND tradedBlkCount >= 3 AND minMaxBlockSpan >= 3
 - 完整性：处理 w0/w4 ERROR=0；w1 ERROR=138 / w2 ERROR=146+WRITE_FAIL=1（`因子卖出过滤拦截行落库失败（已吞）fetch failed`，无 trades/stats 影响）/ w3 ERROR=81，全为 `[BacktestWriteBuffer] 更新信号失败/落库失败: TypeError: fetch failed` Supabase 瞬时抖动；对照 w1~w3 ERROR=119/127/75 同源、w0/w4 为 0；五窗双侧均「收益统计已写入」、逐票对账通过、GATE_EXC=0、trades 完整；w1~w3 更新信号失败属存量已知形态（T380 同款），是否干净重跑待用户裁定。
 
 *状态*：代码/单测已落 main（`7979c4c6`，PT228；随后并行 T382 合并时 bump 为 PT229/FP118）；五窗同代码 A/B 净额 **+2.0810 B**、ROI −0.19pt、胜率 −0.16pt、四窗正一窗微负 → 按用户预授权「数据上不是特别反对，可以落」保留停用；主包无需部署；新启动实验吃 PT228（或 T382 合并后 PT229），存量实验/回测不变。
+
+---
+
+## T372 撤回 撤销强势做市币无空块门臂 `mm_empty_blk_rate`（FP118 → FP119 / PT229 → PT230；2026-12-18 用户裁定「好，撤回吧」）
+
+*起因/裁定*：T372 修订把强势做市币无空块门做成独立显式激活臂 `mm_empty_blk_rate`（`emptyBlkRateSinceMcap11Pct > 60`，仅 `market_maker_rhythm_pit.policy.factorCheckArmActivate` 激活），五窗引擎 A/B 净 −0.1366 B（对照 781 票 / 287 胜 / +15.3010 B / 成本 162.00 / ROI 9.45% → 处理 776 票 / 285 胜 / +15.1645 B / 成本 160.80 / ROI 9.43%；Δ票 −5 / Δ胜率 −0.02pt / ΔROI −0.01pt；逐窗 w0 +0.1277 / w1 −0.2324 / w2 0 / w3 −0.0319 / w4 0）。复盘发现案源之外的 羊羔子 `0x6c7094720bd9cfff495071e8e105e7a6b9117777`（w1 fire 2026-12-14T21:03:14.85Z）：被拦帧空块率 63.64% 只计了价格拉高后的两段小空窗（块 139366333~335 空 3 块 + 139366337~340 空 4 块），真正拉盘阶段（块 139366341/342 各 10 买 0 卖）无空块；价格拉高前 mcap 8.49 BNB 的低价空窗（43 块，块 139366270 前后）未被该键计入。用户指出「空窗应该是价格拉高后的空窗，羊羔子本来就不应该命中」，并裁定不再调阈值、整臂撤回。
+
+*实现（整臂撤回，保留并行已落 T383/T382 门臂）*：
+- `src/services/FourMemeFactorAggregator.js`：删除常量 `MKT11_EMPTY_BLK_ANCHOR_BNB=11` / `MKT11_EMPTY_BLK_MIN_SPAN=8`、纯读方法 `_emptyBlkRateSinceMcapAnchorPct(state)`、`_TRIGGER_CHEAP_KEY_LIST` / `_SUBSET_FAST_KEY_LIST` 登记、子集快速路径发射与全量 `_buildFactorMap` 发射 `emptyBlkRateSinceMcap11Pct`。
+- `src/market-analysis/factor-pre-buy-check.js`：`FACTOR_PREBUY_VERSION` FP118 → **FP119**；删除 `MM_EMPTY_BLK_RATE_MAX_PCT` / `armMmEmptyBlkRate` / 类别映射 / `GATE_ARM_CODES` / `ACTIVATION_ONLY_ARM_CODES` 成员 / 门行 / `evalArm` 与 `onlyHits` / `buildFactorGates` 接线 / 导出。
+- `src/market-analysis/point-type-router.js`：`POINT_TYPE_VERSION` PT229 → **PT230**；`market_maker_rhythm_pit.policy.factorCheckArmActivate` 去掉 `mm_empty_blk_rate` → `['mm_micro_bundle_streak', 'mm_first_block_small_bundle']`（T383 连续小额多钱包捆绑块臂、T382 首块多钱包小额捆绑臂保留；其余类型 policy 零变化）。
+- Web：`experiment_signals.js` 类别镜像删 `mm_empty_blk_rate`；模板脚本版本 `?v=481 → 482`。
+- 部署脚本 `scripts/deploy-trading-strategy.cjs`：`ENTRY_DESC` 前置撤回留痕；主包 P20 条件仍为 PT220 原文（`market_maker_rhythm_pit` 判据未含空块子句），策略包定义零改动、版本不 bump。
+- 单测：删除 `test/_test_mm_empty_blk_rate.cjs`；`_test_fourmeme_fa_factors` 白名单移除该键；受影响的臂顺序/计数/版本锁（`_test_gate_layer`、`_test_factor_gate_categories`、`_test_mm_*`、`_test_mm_micro_bundle_streak`、`_test_mm_first_block_small_bundle_arm` 等）同步：`GATE_ARM_CODES` 77 门 / `ACTIVATION_ONLY_ARM_CODES` 47 臂 / 门行 88 行，强势做市币 policy 两条激活臂（micro + first_block_small_bundle）。
+
+*验证*：受影响相关单测全部通过；全量 `test/_test_*.cjs` 在隔离 worktree 串行跑，失败集与既有基线一致（`_test_replay_yield` 偶发红灯单跑复验通过，无新增失败）。
+
+*文档*：`docs/当前最优买卖策略.md` 顶部新增 2026-12-18 T372 撤回注记，并将 T372 修订历史两处标注「已撤回」。
+
+*状态*：代码/单测/文档完成；主包无需部署（逻辑未变）；新启动实验吃到 FP119/PT230，存量实验/已跑回测按旧行。
+

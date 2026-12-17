@@ -1,6 +1,6 @@
 #!/usr/bin/env node
 'use strict';
-// T382：强势做市币·首块多钱包小额捆绑臂 mm_first_block_small_bundle（FP118 / PT229；与 T383/T384 合并）零 DB 零网络单测
+// T382：强势做市币·首块多钱包小额捆绑臂 mm_first_block_small_bundle（FP119 / PT230；与 T383/T384 合并）零 DB 零网络单测
 // 起因：用户看 t380 五窗 w0 票 QRT 0x2414ced6c862aca861292f8235cb99b5fa217777 信号页：
 //   「归类为强势做市币有点扯淡，小额捆绑参与太多了，庄一看就没钱，这个代币的第一批购买还是小额，
 //   这个形态我认为不能成立为 强势做市币」→ 裁定「感觉给强势币加个因子门吧。但是也要测试一下
@@ -53,8 +53,8 @@ const viaReg = (policy, tf) => FP.evaluateFactorPreBuy(cleanSnapshot(), { armAll
 
 console.log('A. 纯函数真值表 + 版本与注册');
 check('A1 版本 FP116 / PT226；常量 4 / 0.145；注册：显式激活臂集末位、门码表末位、门码 [本臂]、类别=组织性', () => {
-  assert.strictEqual(FP.FACTOR_PREBUY_VERSION, 'FP118');
-  assert.strictEqual(PTR.POINT_TYPE_VERSION, 'PT229');
+  assert.strictEqual(FP.FACTOR_PREBUY_VERSION, 'FP119');
+  assert.strictEqual(PTR.POINT_TYPE_VERSION, 'PT230');
   assert.strictEqual(FP.MM_FIRST_BLOCK_SMALL_BUNDLE_MIN_WALLETS, 4);
   assert.strictEqual(FP.MM_FIRST_BLOCK_SMALL_BUNDLE_MAX_PER_WALLET_MEDIAN_BNB, 0.145);
   assert.ok(FP.ACTIVATION_ONLY_ARM_CODES.has(ARM));
@@ -63,7 +63,7 @@ check('A1 版本 FP116 / PT226；常量 4 / 0.145；注册：显式激活臂集�
   assert.strictEqual([...FP.ACTIVATION_ONLY_ARM_CODES].slice(-2)[0], 'mm_micro_bundle_streak');
   assert.strictEqual(Object.keys(FP.GATE_ARM_CODES).pop(), ARM, '门码表末位');
   assert.strictEqual(Object.keys(FP.GATE_ARM_CODES).slice(-2)[0], 'mm_micro_bundle_streak');
-  assert.strictEqual(Object.keys(FP.GATE_ARM_CODES).length, 78);
+  assert.strictEqual(Object.keys(FP.GATE_ARM_CODES).length, 77);
   assert.strictEqual(FP.factorGateCategory(ARM), 'organized');
   assert.strictEqual(FP.FACTOR_GATE_CATEGORY_BY_ID[ARM], 'organized');
   assert.ok(!FP.CONFIRM_GATE_SKIP_ARM_CODES.has(ARM), '确认帧补门不涉及（仅强势做市币 policy 激活）');
@@ -109,10 +109,10 @@ check('A3 缺证据 fail-open：任一键 null/undefined/NaN/字符串/±Infinit
 });
 
 console.log('B. 激活面 / 门层分派 / 链序');
-check('B1 激活面：仅强势做市币（3 条：mm_empty_blk_rate → mm_micro_bundle_streak → 本臂末位）；普通做市币 / 早买确认 / 后段做市等其余类型一律不含本臂', () => {
+check('B1 激活面：仅强势做市币（2 条：mm_micro_bundle_streak → 本臂末位）；普通做市币 / 早买确认 / 后段做市等其余类型一律不含本臂', () => {
   const on = PTR.POINT_TYPES.filter((t) => ((t.policy || {}).factorCheckArmActivate || []).includes(ARM)).map((t) => t.id);
   assert.deepStrictEqual(on, [MM_ID]);
-  assert.deepStrictEqual(RHYTHM_POLICY(), ['mm_empty_blk_rate', 'mm_micro_bundle_streak', ARM]);
+  assert.deepStrictEqual(RHYTHM_POLICY(), ['mm_micro_bundle_streak', ARM]);
   const rhythm = PTR.POINT_TYPES.find((t) => t.id === MM_ID);
   assert.strictEqual(rhythm.policy.factorCheckArms, 'skip');
   for (const t of PTR.POINT_TYPES) {
@@ -137,11 +137,11 @@ check('B2 真门层分派（强势做市币）：QRT 形状 → 拒 factor_gate_
     assert.deepStrictEqual(triple(ok), [false, true, false], JSON.stringify(tf));
   }
 });
-check('B3 链序：与 mm_empty_blk_rate 同命中时领拒因=更前的 mm_empty_blk_rate；仅本臂命中时本臂领拒', () => {
-  const both = viaReg(pol(MM_ID), { launchFirstBlockWallets: 6, [KEY]: 0.1287, emptyBlkRateSinceMcap11Pct: 70 });
-  assert.strictEqual(both.reason, 'mm_empty_blk_rate');
+check('B3 链序：与更前的 mm_micro_bundle_streak 同命中时领拒因=更前的 mm_micro_bundle_streak、本臂仍计入拦截集；仅本臂命中时本臂领拒', () => {
+  const both = viaReg(pol(MM_ID), { launchFirstBlockWallets: 6, [KEY]: 0.1287, microBundleBlockStreak: 4 });
+  assert.strictEqual(both.reason, 'mm_micro_bundle_streak');
   assert.ok(both.arms.includes(ARM));
-  const only = viaReg(pol(MM_ID), { launchFirstBlockWallets: 6, [KEY]: 0.1287, emptyBlkRateSinceMcap11Pct: 28.57 });
+  const only = viaReg(pol(MM_ID), { launchFirstBlockWallets: 6, [KEY]: 0.1287, microBundleBlockStreak: 1 });
   assert.strictEqual(only.reason, ARM);
   assert.deepStrictEqual(only.arms, [ARM]);
 });
@@ -181,7 +181,7 @@ check('C2 信号页类别镜像对锁 + 模板脚本版本 ≥480 + 强势做市
 });
 check('C3 接线源码锁：版本行 / 常量 / 臂函数 / 门行 / onlyHits / buildFactorGates / 导出 / 注册表 policy / 类别映射', () => {
   const fp = fs.readFileSync(path.join(ROOT, 'src', 'market-analysis', 'factor-pre-buy-check.js'), 'utf8');
-  assert.ok(fp.includes("const FACTOR_PREBUY_VERSION = 'FP118';") && fp.includes('T382 强势做市币·首块多钱包小额捆绑臂 mm_first_block_small_bundle'));
+  assert.ok(fp.includes("const FACTOR_PREBUY_VERSION = 'FP119';") && fp.includes('T382 强势做市币·首块多钱包小额捆绑臂 mm_first_block_small_bundle'));
   assert.ok(fp.includes('const MM_FIRST_BLOCK_SMALL_BUNDLE_MIN_WALLETS = 4;')
     && fp.includes('const MM_FIRST_BLOCK_SMALL_BUNDLE_MAX_PER_WALLET_MEDIAN_BNB = 0.145;'));
   assert.ok(fp.includes('function armMmFirstBlockSmallBundle(tf)'));
@@ -190,14 +190,14 @@ check('C3 接线源码锁：版本行 / 常量 / 臂函数 / 门行 / onlyHits /
     && armSrc.includes('med < MM_FIRST_BLOCK_SMALL_BUNDLE_MAX_PER_WALLET_MEDIAN_BNB'));
   assert.ok(fp.includes("id: 'mm_first_block_small_bundle', label: '组织性·首块多钱包小额捆绑',"));
   assert.ok(fp.includes("mm_first_block_small_bundle: 'organized'") && fp.includes("mm_first_block_small_bundle: ['mm_first_block_small_bundle']"));
-  assert.ok(fp.includes('...mmEmptyBlkRateCode, ...mmLowBlockLiquidityCode, ...mmMicroBundleStreakCode, ...mmFirstBlockSmallBundleCode];'));
-  assert.ok(fp.includes('mmThinMainBlocks, mmTailQuiet, mmEmptyBlkRate, mmLowBlockLiquidity, mmMicroBundleStreak, mmFirstBlockSmallBundle, holderTrendLoss,'));
+  assert.ok(fp.includes('...mmLowBlockLiquidityCode, ...mmMicroBundleStreakCode, ...mmFirstBlockSmallBundleCode];'));
+  assert.ok(fp.includes('mmThinMainBlocks, mmTailQuiet, mmLowBlockLiquidity, mmMicroBundleStreak, mmFirstBlockSmallBundle, holderTrendLoss,'));
   assert.ok(fp.includes('MM_FIRST_BLOCK_SMALL_BUNDLE_MIN_WALLETS, MM_FIRST_BLOCK_SMALL_BUNDLE_MAX_PER_WALLET_MEDIAN_BNB, armMmFirstBlockSmallBundle,'));
-  assert.ok(fp.includes("'mm_empty_blk_rate', 'mm_low_block_liquidity', 'mm_micro_bundle_streak', 'mm_first_block_small_bundle']);"), '显式激活臂集末位');
+  assert.ok(fp.includes("'mm_low_block_liquidity', 'mm_micro_bundle_streak', 'mm_first_block_small_bundle']);"), '显式激活臂集末位');
   const rsrc = fs.readFileSync(path.join(ROOT, 'src', 'market-analysis', 'point-type-router.js'), 'utf8');
-  assert.ok(/const POINT_TYPE_VERSION = 'PT229';/.test(rsrc) && /PT229=2026-12-18 T382/.test(rsrc) && /PT228=2026-12-18 T384/.test(rsrc));
+  assert.ok(/const POINT_TYPE_VERSION = 'PT230';/.test(rsrc) && /PT229=2026-12-18 T382/.test(rsrc) && /PT228=2026-12-18 T384/.test(rsrc));
   assert.strictEqual((rsrc.match(/'mm_first_block_small_bundle'/g) || []).length, 1, '注册表带引号臂码恰 1 处（仅强势做市币清单）');
-  assert.ok(rsrc.includes("factorCheckArmActivate: ['mm_empty_blk_rate', 'mm_micro_bundle_streak', 'mm_first_block_small_bundle'],"));
+  assert.ok(rsrc.includes("factorCheckArmActivate: ['mm_micro_bundle_streak', 'mm_first_block_small_bundle'],"));
   const fa = fs.readFileSync(path.join(ROOT, 'src', 'services', 'FourMemeFactorAggregator.js'), 'utf8');
   assert.ok(fa.includes(`${KEY}: _firstBlockBuyPerWalletMedianBnb,`), 'FA 新键普通键（无展开）');
   assert.ok(fa.includes("if (_need('firstBlockBuyPerWalletMedianBnb'))"));
