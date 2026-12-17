@@ -264,6 +264,8 @@ class BuyPointCheckService {
         // T286 叠加式显式激活（全臂链 / cheatOnly 类型 + factorCheckArmActivate——常规臂链照常，
         // 显式激活臂命中码并入有效拦截集；缺省 undefined=bit 不变）
         ...(Array.isArray(opts.armAdd) && opts.armAdd.length ? { armAdd: opts.armAdd } : {}),
+        // T376 因子门按需裁剪（统一门层传入=真）：未激活/关闭点位类型的显式臂与常规臂链不跑
+        ...(opts.pruneInactiveArms === true ? { pruneInactiveArms: true } : {}),
         // T245 上涨趋势十键观察门（fire 因子表透传；缺省 undefined=零行 bit 不变）
         ...(opts.trendFactors ? { trendFactors: opts.trendFactors } : {}),
       });

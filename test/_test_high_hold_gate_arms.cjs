@@ -932,7 +932,7 @@ check('J7 ★hold 臂源锁（零 FA 新键）：快照 ticks 读取（非 trend
   const fp = fs.readFileSync(path.join(ROOT, 'src/market-analysis/factor-pre-buy-check.js'), 'utf8');
   assert.ok(fp.includes("const FACTOR_PREBUY_VERSION = 'FP114';") && fp.includes('T350 高点站住臂'));
   assert.ok(fp.includes('function holderShrinkStats(snapshot)') && fp.includes('function armHighHoldHolderShrink(snapshot)'));
-  assert.ok(fp.includes('const highHoldHolderShrink = armHighHoldHolderShrink(snapshot);'));
+  assert.ok(fp.includes("const highHoldHolderShrink = evalArm('high_hold_holder_shrink', () => armHighHoldHolderShrink(snapshot));"));
   assert.ok(fp.includes('HIGH_HOLD_HOLDER_SHRINK_DUST_BNB, HIGH_HOLD_HOLDER_SHRINK_MIN_DELTA, HIGH_HOLD_HOLDER_SHRINK_MIN_GROWTH_PCT, holderShrinkStats, armHighHoldHolderShrink,'));
   assert.ok(fp.includes("high_hold_holder_shrink: ['high_hold_holder_shrink'],"));
   assert.ok(fp.includes("high_hold_holder_shrink: 'participation',"));

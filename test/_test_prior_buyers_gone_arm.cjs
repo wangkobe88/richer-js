@@ -329,7 +329,7 @@ check('D3 信号页类别镜像对锁：prior_buyers_gone → participation，�
 });
 check('D4 接线源码锁：恒算读的是门层快照（armPriorBuyersGone(snapshot)，不是 fire 因子表）；命中码并入 onlyHits 末位；buildFactorGates parts 含本臂；门行在场；显式激活臂集末位', () => {
   const fsrc = fs.readFileSync(path.join(ROOT, 'src/market-analysis/factor-pre-buy-check.js'), 'utf8');
-  assert.ok(fsrc.includes('const priorBuyersGone = armPriorBuyersGone(snapshot);'), '读门层快照');
+  assert.ok(fsrc.includes("const priorBuyersGone = evalArm('prior_buyers_gone', () => armPriorBuyersGone(snapshot));"), '读门层快照');
   assert.ok(!/armPriorBuyersGone\(opts\.trendFactors/.test(fsrc), '不读 fire 因子表');
   assert.ok(fsrc.includes("const priorBuyersGoneCode = priorBuyersGone.hit ? ['prior_buyers_gone'] : [];"));
   assert.ok(fsrc.includes('...mmBigBuyerDumpingCode, ...priorBuyersGoneCode, ...mmPurePairShareCode, ...mmFastBlockPullCode, ...mmPulseLegCode, ...mmBurstThenDryCode, ...mmHolderStallCode, ...highHoldPeakDryCode, ...highHoldLongGapCode, ...mmMultiWalletBundleCode, ...highHoldChg60BandCode, ...mmExactRoundtripCode, ...mmBigBlockBuyCode, ...highHoldMean180PremiumCode, ...mmFirstBlockPumpFadeCode, ...mmFamousHeavyCode, ...highHoldMachineNetBuyCode, ...mmEarlyHighAthCode, ...mmEarlyLowExactSellCode, ...marketNewbornHotCode, ...highHoldThinRoundtripCode, ...highHoldThinTurnoverCode, ...highHoldMa60DeepFallCode, ...highHoldNearPeakHighCapCode, ...highHoldHolderShrinkCode, ...mmThinMainBlocksCode, ...mmTailQuietCode, ...mmEmptyBlkRateCode, ...mmLowBlockLiquidityCode];'), 'onlyHits 接线');

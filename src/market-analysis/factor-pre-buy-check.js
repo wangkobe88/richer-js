@@ -2709,6 +2709,12 @@ const ACTIVATION_ONLY_ARM_CODES = new Set(['wash_wallet_cluster', 'split_buy_mid
  *  8 胜 Σ+0.112 B，方向不一致——同为只约束普通做市币触发帧的臂）。
  *  `_premiseConfirmGate` 经 stripConfirmGateSkipArms 从确认帧 policy 剔除；普通触发帧不受影响（policy 原样）。 */
 const CONFIRM_GATE_SKIP_ARM_CODES = new Set(['mm_multi_wallet_bundle', 'mm_exact_roundtrip', 'mm_big_block_buy', 'mm_first_block_pump_fade', 'mm_famous_heavy', 'mm_tail_quiet', 'mm_low_block_liquidity']);
+/** T376 常规臂链臂码全集（非 ACTIVATION_ONLY：由 GATE_ARM_CODES 派生，单一真相源）——
+ *  pruneInactiveArms 用：armed 模式 allow 集若无常规臂码，整条常规臂链不参与拦截可跳过计算。 */
+const REGULAR_ARM_CODES = new Set(
+  Object.values(GATE_ARM_CODES).flat().filter((c) => !ACTIVATION_ONLY_ARM_CODES.has(c)),
+);
+
 function stripConfirmGateSkipArms(policy) {
   if (!policy || !Array.isArray(policy.factorCheckArmActivate)) return policy;
   if (!policy.factorCheckArmActivate.some((c) => CONFIRM_GATE_SKIP_ARM_CODES.has(c))) return policy;
@@ -4219,6 +4225,20 @@ function evaluateFactorPreBuy(snapshot, opts = {}) {
   // factorCheck.tailDipVolumeLeg 透传）
   const enableActStageCold = opts.enableActStageCold === true;
   const enableTailDipVolumeLeg = opts.enableTailDipVolumeLeg === true;
+  // T376 因子门按需裁剪（pruneInactiveArms）：只计算当前 pointType policy 真会激活/拦截的臂与常规臂链——
+  // 关闭点位类型（steady/smart/弱庄/冷寂坑/未火低活等）专属的显式激活臂不再恒算展示；
+  // armed 模式（skip+显式激活臂集）只算 allow 内显式臂并跳过常规臂链（无允许码来自常规链时决策逐位不变）。
+  const allowArms = Array.isArray(opts.armAllow) && opts.armAllow.length ? opts.armAllow : null;
+  const addArms = !allowArms && Array.isArray(opts.armAdd) && opts.armAdd.length ? opts.armAdd : null;
+  const armClass = opts.armClass === 'cheat' ? 'cheat' : null;
+  const pruneInactive = opts.pruneInactiveArms === true;
+  const regularNeeded = !pruneInactive || (!allowArms || allowArms.some((c) => REGULAR_ARM_CODES.has(c)));
+  const allowSet = allowArms ? new Set(allowArms) : null;
+  const addSet = addArms ? new Set(addArms) : null;
+  const needExplicit = (code) => !pruneInactive || (allowSet ? allowSet.has(code) : addSet ? addSet.has(code) : false);
+  // 未计算臂占位：任意字段读回 null（buildFactorGates 的 `x && x.foo !== null` 守卫不误判）
+  const SKIP_ARM = new Proxy(Object.freeze({ hit: false, skipped: true }), { get: (t, k) => (k in t ? t[k] : null) });
+  const evalArm = (code, fn) => (needExplicit(code) ? fn() : SKIP_ARM);
   // T253 全臂恒算的链条件表（惰性求值器 _c：谓词闭包在下方预计算量定义完成后才被调用）
   const C = {};
   let chainClaimed = false;
@@ -4227,7 +4247,7 @@ function evaluateFactorPreBuy(snapshot, opts = {}) {
     C[k] = !!pred();
     if (C[k]) chainClaimed = true;
   };
-  const pvp = enablePvp
+  const pvp = regularNeeded && enablePvp
     ? judgeRetailPvp(snapshot)
     : { hit: 0, branch: 'disabled', reason: null, trace: {} };
   const arms = [];
@@ -4235,9 +4255,9 @@ function evaluateFactorPreBuy(snapshot, opts = {}) {
   // T210 停滞再启动通路（纯函数判定，原料=cheat 快照 stallRestart* 九键）：命中时
   // 低活跃五臂让位（judgeActivityLevel）+burst 弱波臂让位（armBurstWeakWave 调用点）
   // ——散户 PVP 的 pvp.reason 与其它臂照常（「像样买方缺席」四窗 19 张零右尾须保持拦）
-  const stallRestart = evaluateStallRestart(cd);
+  const stallRestart = regularNeeded ? evaluateStallRestart(cd) : { hit: false, legs: {} };
   // FP33/JG6 tail_dip 有机盘豁免（单点计算留痕：豁免命中=tail_dip 域内且九腿全真）
-  const _tdArmHit = armTailDipKnife(snapshot.buyDerived, { enableTailDipVolumeLeg });
+  const _tdArmHit = regularNeeded ? armTailDipKnife(snapshot.buyDerived, { enableTailDipVolumeLeg }) : false;
   const _tdExemptTry = _tdArmHit && enableTailDipExempt
     ? tailDipOrganicExempt(cd, snapshot.buyDerived && snapshot.buyDerived.famousTraces) : null;
   const tailDipExempted = _tdExemptTry ? _tdExemptTry.ok : false;
@@ -4245,27 +4265,27 @@ function evaluateFactorPreBuy(snapshot, opts = {}) {
   // 「只豁免 tail_dip_knife + tail_no_buyer_pressure」——983 票全集首拦行伴随臂
   // 实证两臂互为同域围堵主力[130 张重叠]，lifecycle 两臂拦截极准[42 张仅 2 右尾]
   // 不进豁免族；act 族不进[首拦行零伴随命中，只挡加仓路径不挡首买]）
-  const _tnbArmHit = armTailNoBuyerSellPressure(snapshot.buyDerived);
+  const _tnbArmHit = regularNeeded ? armTailNoBuyerSellPressure(snapshot.buyDerived) : false;
   // JG-6d 可观测性：豁免 fail 留痕挂腿名（SI 案排查靠手工重放九腿才发现 HHI 时变
   // 0.11→0.28 破线——腿时变是崩塌窗本性，fail 腿必须可查）
   const _tnbExemptTry = _tnbArmHit && enableTailDipExempt
     ? tailDipOrganicExempt(cd, snapshot.buyDerived && snapshot.buyDerived.famousTraces) : null;
   const tailNoBuyerExempted = _tnbExemptTry ? _tnbExemptTry.ok : false;
   // FP6 observe（famous 高控+砸落）前置判定——观察值门（仅展示，不拦截）
-  const domFall = judgeFamousDominanceFall(snapshot);
+  const domFall = regularNeeded ? judgeFamousDominanceFall(snapshot) : { observe: false, branch: 'disabled', trace: {} };
   // FP47 entry_shape 两因子化（2026-11-24 用户裁定「A 档四题全搞」）：在 cheat 臂链
   // dump 族尾拦截（与 cd400/dump_pair 同域相邻）；命中才注 trace 留痕
   // （未命中票返回形状 bit 不变）；不进 CHEAT_CLASS_ARM_CODES——armClass='cheat'
   // 的 pointType 场景让位（该场景买点形状由 pointType policy 决定，存量对拍零扰动）
-  const _md = judgeMaliciousDump(snapshot.buyDerived);
-  const _crash = judgeCrashNumeric(snapshot.buyDerived);
+  const _md = regularNeeded ? judgeMaliciousDump(snapshot.buyDerived) : { hit: false, branch: null, exempt: null, trace: {} };
+  const _crash = regularNeeded ? judgeCrashNumeric(snapshot.buyDerived) : { hit: false, branch: null, trace: {} };
   // FP48 crash 形态臂（T243：自 BP 因子应答器 BPF2 迁入）——与 _crash 同款：命中才注
   // trace 留痕；不进 CHEAT_CLASS_ARM_CODES（cheatOnly 类型让位）
-  const _crashForm = judgeCrashForm(snapshot.buyDerived);
+  const _crashForm = regularNeeded ? judgeCrashForm(snapshot.buyDerived) : { hit: false, branch: null, trace: {} };
   const _mdHit = _md.hit && !_md.exempt;
   const _crashHit = _crash.hit;
   const _crashFormHit = _crashForm.hit;
-  if (enableCheatArms) {
+  if (enableCheatArms && regularNeeded) {
     // （T175 N 通道升格臂 n_no_retail_entry 2026-11-18 同日对拍证伪撤回：全量
     // 升格会拦 3 张 A_strong∧high 豁免放行票——萨摩耶 N=6.3 −0.014/我画地为牢
     // N=0.0 +0.0875/PAYAI N=9.5 +0.0762，净 −0.15 大于 FFFF 单 token 损失
@@ -4330,108 +4350,106 @@ function evaluateFactorPreBuy(snapshot, opts = {}) {
   // T256 参与结构臂（2026-11-28 用户裁定；fire 因子表透传零取数）：臂链末位=宽形状臂
   // 让位具体臂（只有前面全不命中才可能由它领拒因）；'all' 类型照拦、steady 经 armed
   // 激活、cheatOnly 类型天然让位（不进 CHEAT_CLASS_ARM_CODES）
-  const holderTrendLoss = armHolderTrendLoss(opts.trendFactors || null);
+  const holderTrendLoss = regularNeeded ? armHolderTrendLoss(opts.trendFactors || null) : SKIP_ARM;
   if (holderTrendLoss.hit) arms.push('holder_trend_loss');
   // T144 活跃度门（BP act 题整题迁入）：PVP 后、CD 臂前；T205 阶段前提 opts 透传
-  const activity = enableActivity
+  const activity = regularNeeded && enableActivity
     ? judgeActivityLevel(snapshot, { enableActStageCold, stallRestartHit: stallRestart.hit })
     : { level: null, branch: 'disabled', trace: {} };
   if (activity.level === 'low') arms.push('act_low');
   // FP5 尾声延伸活跃度门：act 族（充分上涨过的票活跃度延伸到前 2 分钟）
-  const tail = enableTail
+  const tail = regularNeeded && enableTail
     ? judgeTailPhaseActivity(snapshot)
     : { hit: 0, branch: 'disabled', reason: null, trace: {} };
   if (tail.hit === 1) arms.push(tail.reason);
   // FP3 famous 两法门（一法持重危险/二法收割砸盘）：act 后评（act 拒因优先）
-  const famous = enableFamous
+  const famous = regularNeeded && enableFamous
     ? judgeFamousDanger(snapshot)
     : { hit: 0, branch: 'disabled', reason: null, trace: {} };
   if (famous.hit === 1) arms.push(famous.reason);
   // FP6 famous 高控+砸落值门（T253：不拦截——零臂码恒不激活；仅观察展示）
-  // T213b armClass 策略：'cheat' → 效果提升类臂全撤（决策用 effArms/reason；T253 起展示
-  // 改用门行三元组 hit/activated/blocked——被撤的臂照算照显，只是不拦）
-  const armClass = opts.armClass === 'cheat' ? 'cheat' : null;
+  // T213b armClass 策略：'cheat' → 效果提升类臂全撤（armClass 已在顶部解析）
   // T253b 反作弊识别臂（2026-11-28 用户裁定「激活这个门控」）：恒算（fire 因子表
   // 零取数）、不进常规臂链拦截；仅 policy factorCheckArmActivate（opts.armAllow）
   // 在场时把命中码并入候选集经 allow 过滤拦截
-  const wash = armWashWalletCluster(opts.trendFactors || null);
+  const wash = evalArm('wash_wallet_cluster', () => armWashWalletCluster(opts.trendFactors || null));
   const washCode = wash.hit ? ['wash_wallet_cluster'] : [];
   // T259b 拆单撑盘带（FP53：wash 同款显式激活臂——恒算、不进常规臂链；仅
   // policy factorCheckArmActivate 在场时并入候选集经 allow 过滤拦截）
-  const splitBuy = armSplitBuyMid(opts.trendFactors || null);
+  const splitBuy = evalArm('split_buy_mid', () => armSplitBuyMid(opts.trendFactors || null));
   const splitBuyCode = splitBuy.hit ? ['split_buy_mid'] : [];
   // T259b 空窗分界形状（FP55：wash/split_buy 同款显式激活臂——恒算、不进常规臂链；
   //   仅 policy factorCheckArmActivate 在场时并入候选集经 allow 过滤拦截）
-  const gapSplit = armGapSplitShape(opts.trendFactors || null);
+  const gapSplit = evalArm('gap_split_shape', () => armGapSplitShape(opts.trendFactors || null));
   const gapSplitCode = gapSplit.hit ? ['gap_split_shape'] : [];
   // T267 老票临买复热（FP58：wash/split_buy/gap_split 同款显式激活臂——恒算、不进常规臂链；
   //   仅 policy factorCheckArmActivate 在场时并入候选集经 allow 过滤拦截）
-  const lateReheat = armLateReheat(opts.trendFactors || null);
+  const lateReheat = evalArm('late_reheat', () => armLateReheat(opts.trendFactors || null));
   const lateReheatCode = lateReheat.hit ? ['late_reheat'] : [];
   // T280e 买前涌入钱包过多（FP59：同款显式激活臂——恒算、不进常规臂链；仅
   //   policy factorCheckArmActivate 在场时并入候选集经 allow 过滤拦截）
-  const crowdBuyIn = armCrowdBuyIn(opts.trendFactors || null);
+  const crowdBuyIn = evalArm('crowd_buy_in', () => armCrowdBuyIn(opts.trendFactors || null));
   const crowdBuyInCode = crowdBuyIn.hit ? ['crowd_buy_in'] : [];
   // T283 买点正在下跌腿（FP60：同款显式激活臂——恒算、不进常规臂链；仅
   //   policy factorCheckArmActivate 在场时并入候选集经 allow 过滤拦截）
-  const riseLegAbsent = armRiseLegAbsent(opts.trendFactors || null);
+  const riseLegAbsent = evalArm('rise_leg_absent', () => armRiseLegAbsent(opts.trendFactors || null));
   const riseLegAbsentCode = riseLegAbsent.hit ? ['rise_leg_absent'] : [];
   // T289 买点是上涨腿的最后一跳（FP62：同款显式激活臂——恒算、不进常规臂链；仅
   //   policy factorCheckArmActivate 在场时并入候选集；激活方=unfired）
-  const spikeEndEntry = armSpikeEndEntry(opts.trendFactors || null);
+  const spikeEndEntry = evalArm('spike_end_entry', () => armSpikeEndEntry(opts.trendFactors || null));
   const spikeEndEntryCode = spikeEndEntry.hit ? ['spike_end_entry'] : [];
   // T292 上涨腿不足 30 秒 / 上涨腿起点过高（FP63：同款显式激活臂——恒算、不进常规臂链；仅
   //   policy factorCheckArmActivate 在场时并入候选集；激活方=steady / 弱庄）
-  const riseLegTooShort = armRiseLegTooShort(opts.trendFactors || null);
+  const riseLegTooShort = evalArm('rise_leg_too_short', () => armRiseLegTooShort(opts.trendFactors || null));
   const riseLegTooShortCode = riseLegTooShort.hit ? ['rise_leg_too_short'] : [];
-  const riseLegStartHigh = armRiseLegStartHigh(opts.trendFactors || null);
+  const riseLegStartHigh = evalArm('rise_leg_start_high', () => armRiseLegStartHigh(opts.trendFactors || null));
   const riseLegStartHighCode = riseLegStartHigh.hit ? ['rise_leg_start_high'] : [];
   // T293 最后一分钟涌入的买单大多是超小额（FP64：同款显式激活臂——恒算、不进常规臂链；仅
   //   policy factorCheckArmActivate 在场时并入候选集；激活方=steady / 弱庄）
-  const tinyBuyCrowd = armTinyBuyCrowd(opts.trendFactors || null);
+  const tinyBuyCrowd = evalArm('tiny_buy_crowd', () => armTinyBuyCrowd(opts.trendFactors || null));
   const tinyBuyCrowdCode = tinyBuyCrowd.hit ? ['tiny_buy_crowd'] : [];
   // T294 最后一分钟买入多为超小额·靠尘埃单凑够（FP65：同款显式激活臂——恒算、不进常规臂链；仅
   //   policy factorCheckArmActivate 在场时并入候选集；激活方=steady / 弱庄）。读门层快照近窗（含尘 tick）+
   //   上一臂两键——两臂互补：上一臂命中则本臂不命中（T293 已拦的归 T293）
-  const dustPaddedCrowd = armDustPaddedCrowd(opts.trendFactors || null, snapshot);
+  const dustPaddedCrowd = evalArm('dust_padded_crowd', () => armDustPaddedCrowd(opts.trendFactors || null, snapshot));
   const dustPaddedCrowdCode = dustPaddedCrowd.hit ? ['dust_padded_crowd'] : [];
   // T295 开盘捆绑块占比过高→断头台（FP66：同款显式激活臂——恒算、不进常规臂链；仅
   //   policy factorCheckArmActivate 在场时并入候选集；激活方=steady / 弱庄）
-  const launchBundleDom = armLaunchBundleDom(snapshot);
+  const launchBundleDom = evalArm('launch_bundle_dom', () => armLaunchBundleDom(snapshot));
   const launchBundleDomCode = launchBundleDom.hit ? ['launch_bundle_dom'] : [];
   // T304 dev 自买未清仓（FP67：同款显式激活臂——恒算（fire 因子表透传零取数）、不进常规臂链；仅
   //   policy factorCheckArmActivate 在场时并入候选集；激活方=steady / 弱庄）。显式激活臂末位
-  const devUnwound = armDevUnwound(opts.trendFactors || null);
+  const devUnwound = evalArm('dev_unwound', () => armDevUnwound(opts.trendFactors || null));
   const devUnwoundCode = devUnwound.hit ? ['dev_unwound'] : [];
   // T313 续四 做市买点帧门·买前卖压偏重（FP70：同款显式激活臂——恒算、不进常规臂链；仅 policy factorCheckArmActivate 激活才拦）
-  const mmHeavySellPressure = armMmHeavySellPressure(opts.trendFactors || null);
+  const mmHeavySellPressure = evalArm('mm_heavy_sell_pressure', () => armMmHeavySellPressure(opts.trendFactors || null));
   const mmHeavySellPressureCode = mmHeavySellPressure.hit ? ['mm_heavy_sell_pressure'] : [];
   // T313 续五 做市买点帧门·臭名昭著钱包重仓（FP71：同款显式激活臂——恒算、不进常规臂链；仅 policy factorCheckArmActivate 激活才拦）
-  const mmNotoriousHolder = armMmNotoriousHolder(opts.trendFactors || null);
+  const mmNotoriousHolder = evalArm('mm_notorious_holder', () => armMmNotoriousHolder(opts.trendFactors || null));
   const mmNotoriousHolderCode = mmNotoriousHolder.hit ? ['mm_notorious_holder'] : [];
   // T315 续十三 买点前短窗买入额过猛（FP72：同款显式激活臂——恒算、不进常规臂链；仅 policy factorCheckArmActivate 激活才拦；激活方=均匀释放臂）
   // T313 续七 巨大购买块（FP73：同款显式激活臂——恒算（fire 因子表透传零取数）、不进常规臂链；仅 policy factorCheckArmActivate 激活才拦）
-  const mmGiantBuyBlock = armMmGiantBuyBlock(opts.trendFactors || null);
+  const mmGiantBuyBlock = evalArm('mm_giant_buy_block', () => armMmGiantBuyBlock(opts.trendFactors || null));
   const mmGiantBuyBlockCode = mmGiantBuyBlock.hit ? ['mm_giant_buy_block'] : [];
   // T313 续三十六 两个最大单块买入额之和（FP83：同款显式激活臂——恒算（fire 因子表透传零取数）、不进常规臂链；仅 policy factorCheckArmActivate 激活才拦）
-  const mmDoubleGiantBlock = armMmDoubleGiantBlock(opts.trendFactors || null);
+  const mmDoubleGiantBlock = evalArm('mm_double_giant_block', () => armMmDoubleGiantBlock(opts.trendFactors || null));
   const mmDoubleGiantBlockCode = mmDoubleGiantBlock.hit ? ['mm_double_giant_block'] : [];
   // T313 续十 大单钱包已开始出货（FP74：同款显式激活臂——恒算（fire 因子表透传零取数）、不进常规臂链；仅 policy factorCheckArmActivate 激活才拦）
-  const mmBigBuyerDumping = armMmBigBuyerDumping(opts.trendFactors || null);
+  const mmBigBuyerDumping = evalArm('mm_big_buyer_dumping', () => armMmBigBuyerDumping(opts.trendFactors || null));
   const mmBigBuyerDumpingCode = mmBigBuyerDumping.hit ? ['mm_big_buyer_dumping'] : [];
   // T313 续十三 前期买家已跑光（FP75：同款显式激活臂——恒算（门层快照全史 ticks，零 FA 键）、不进常规臂链；
   //   仅 policy factorCheckArmActivate 激活才拦；激活方=famous 冷寂坑 / 信念坑）。显式激活臂末位
-  const priorBuyersGone = armPriorBuyersGone(snapshot);
+  const priorBuyersGone = evalArm('prior_buyers_gone', () => armPriorBuyersGone(snapshot));
   const priorBuyersGoneCode = priorBuyersGone.hit ? ['prior_buyers_gone'] : [];
   // T313 续十七 做市买点帧门·同块成对买入占比过高（FP76：同款显式激活臂——恒算（fire 因子表透传零取数）、不进常规臂链；
   //   仅 policy factorCheckArmActivate 激活才拦；激活方=新做市类型）。显式激活臂末位
-  const mmPurePairShare = armMmPurePairShare(opts.trendFactors || null);
+  const mmPurePairShare = evalArm('mm_pure_pair_share', () => armMmPurePairShare(opts.trendFactors || null));
   const mmPurePairShareCode = mmPurePairShare.hit ? ['mm_pure_pair_share'] : [];
   // T313 续十八 做市买点帧门·两条点位形态臂（FP77：同款显式激活臂——恒算（fire 因子表透传零取数）、不进常规臂链；
   //   仅 policy factorCheckArmActivate 激活才拦；激活方=新做市类型）。显式激活臂末位两位
-  const mmFastBlockPull = armMmFastBlockPull(opts.trendFactors || null);
+  const mmFastBlockPull = evalArm('mm_fast_block_pull', () => armMmFastBlockPull(opts.trendFactors || null));
   const mmFastBlockPullCode = mmFastBlockPull.hit ? ['mm_fast_block_pull'] : [];
-  const mmPulseLeg = armMmPulseLeg(opts.trendFactors || null);
+  const mmPulseLeg = evalArm('mm_pulse_leg', () => armMmPulseLeg(opts.trendFactors || null));
   const mmPulseLegCode = mmPulseLeg.hit ? ['mm_pulse_leg'] : [];
   // T313 续二十一 续 持续上涨家族·大单买入（FP78：同款显式激活臂——恒算（fire 因子表透传零取数）、不进常规臂链；
   //   仅 policy factorCheckArmActivate 激活才拦；激活方=持续上涨 / 聪明钱持续上涨 / 疑似弱庄）。显式激活臂末位
@@ -4439,106 +4457,100 @@ function evaluateFactorPreBuy(snapshot, opts = {}) {
   //   仅 policy factorCheckArmActivate 激活才拦；激活方=持续上涨一个类型）。显式激活臂末位
   // T313 续二十七 做市买点帧门·短时突拉后流动性消减（FP80：同款显式激活臂——恒算（fire 因子表透传零取数）、不进常规臂链；
   //   仅 policy factorCheckArmActivate 激活才拦；激活方=普通做市币）。显式激活臂末位
-  const mmBurstThenDry = armMmBurstThenDry(opts.trendFactors || null);
+  const mmBurstThenDry = evalArm('mm_burst_then_dry', () => armMmBurstThenDry(opts.trendFactors || null));
   const mmBurstThenDryCode = mmBurstThenDry.hit ? ['mm_burst_then_dry'] : [];
   // T313 续三十三 做市买点帧门·持有人增长停滞（FP81：同款显式激活臂——恒算（fire 因子表透传零取数）、不进常规臂链；
   //   仅 policy factorCheckArmActivate 激活才拦；激活方=普通做市币）。显式激活臂末位
-  const mmHolderStall = armMmHolderStall(opts.trendFactors || null);
+  const mmHolderStall = evalArm('mm_holder_stall', () => armMmHolderStall(opts.trendFactors || null));
   const mmHolderStallCode = mmHolderStall.hit ? ['mm_holder_stall'] : [];
   // T317 续七 高点站住臂·冲高后流动性缩水（FP84：同款显式激活臂——恒算（fire 因子表透传零取数）、不进常规臂链；
   //   仅 policy factorCheckArmActivate 激活才拦；激活方=high_hold_retail）。显式激活臂末位
-  const highHoldPeakDry = armHighHoldPeakDry(opts.trendFactors || null);
+  const highHoldPeakDry = evalArm('high_hold_peak_dry', () => armHighHoldPeakDry(opts.trendFactors || null));
   const highHoldPeakDryCode = highHoldPeakDry.hit ? ['high_hold_peak_dry'] : [];
   // T317 续七 高点站住臂·买前长断档（FP84：同款显式激活臂——恒算（fire 因子表透传零取数）、不进常规臂链；
   //   仅 policy factorCheckArmActivate 激活才拦；激活方=high_hold_retail）。显式激活臂末位
-  const highHoldLongGap = armHighHoldLongGap(opts.trendFactors || null);
+  const highHoldLongGap = evalArm('high_hold_long_gap', () => armHighHoldLongGap(opts.trendFactors || null));
   const highHoldLongGapCode = highHoldLongGap.hit ? ['high_hold_long_gap'] : [];
   // T325 做市买点帧门·多钱包捆绑买盘占比过高（FP86：同款显式激活臂——恒算（fire 因子表透传零取数）、不进常规臂链；
   //   仅 policy factorCheckArmActivate 激活才拦；激活方=普通做市币一个类型）。显式激活臂末位
-  const mmMultiWalletBundle = armMmMultiWalletBundle(opts.trendFactors || null);
+  const mmMultiWalletBundle = evalArm('mm_multi_wallet_bundle', () => armMmMultiWalletBundle(opts.trendFactors || null));
   const mmMultiWalletBundleCode = mmMultiWalletBundle.hit ? ['mm_multi_wallet_bundle'] : [];
   // T317 续八 高点站住臂·60 秒涨幅倒 U 带（FP87：同款显式激活臂——恒算（fire 因子表透传零取数）、不进常规臂链；
   //   仅 policy factorCheckArmActivate 激活才拦；激活方=high_hold_retail）。显式激活臂末位
-  const highHoldChg60Band = armHighHoldChg60Band(opts.trendFactors || null);
+  const highHoldChg60Band = evalArm('high_hold_60s_band', () => armHighHoldChg60Band(opts.trendFactors || null));
   const highHoldChg60BandCode = highHoldChg60Band.hit ? ['high_hold_60s_band'] : [];
   // T326 做市买点帧门·原数买回原数卖回（FP88：同款显式激活臂——恒算（fire 因子表透传零取数）、不进常规臂链；
   //   仅 policy factorCheckArmActivate 激活才拦；激活方=普通做市币一个类型）。显式激活臂末位
-  const mmExactRoundtrip = armMmExactRoundtrip(opts.trendFactors || null);
+  const mmExactRoundtrip = evalArm('mm_exact_roundtrip', () => armMmExactRoundtrip(opts.trendFactors || null));
   const mmExactRoundtripCode = mmExactRoundtrip.hit ? ['mm_exact_roundtrip'] : [];
   // T329 做市买点帧门·单块大买单拉盘（FP89：同款显式激活臂——恒算（fire 因子表透传零取数）、不进常规臂链；
   //   仅 policy factorCheckArmActivate 激活才拦；激活方=普通做市币一个类型；确认帧补门跳过）。显式激活臂末位
-  const mmBigBlockBuy = armMmBigBlockBuy(opts.trendFactors || null);
+  const mmBigBlockBuy = evalArm('mm_big_block_buy', () => armMmBigBlockBuy(opts.trendFactors || null));
   const mmBigBlockBuyCode = mmBigBlockBuy.hit ? ['mm_big_block_buy'] : [];
 
   // T317 续九 高点站住臂·近 180 秒均价升水过高（FP90：同款显式激活臂——恒算（fire 因子表透传零取数）、不进常规臂链；
   //   仅 policy factorCheckArmActivate 激活才拦；激活方=high_hold_retail）。显式激活臂末位
-  const highHoldMean180Premium = armHighHoldMean180Premium(opts.trendFactors || null);
+  const highHoldMean180Premium = evalArm('high_hold_mean180_premium', () => armHighHoldMean180Premium(opts.trendFactors || null));
   const highHoldMean180PremiumCode = highHoldMean180Premium.hit ? ['high_hold_mean180_premium'] : [];
   // T334 做市买点帧门·首块急拉后买盘衰减（FP91：同款显式激活臂——恒算（fire 因子表透传零取数）、不进常规臂链；
   //   仅 policy factorCheckArmActivate 激活才拦；激活方=普通做市币一个类型；确认帧补门跳过）。显式激活臂末位
-  const mmFirstBlockPumpFade = armMmFirstBlockPumpFade(opts.trendFactors || null);
+  const mmFirstBlockPumpFade = evalArm('mm_first_block_pump_fade', () => armMmFirstBlockPumpFade(opts.trendFactors || null));
   const mmFirstBlockPumpFadeCode = mmFirstBlockPumpFade.hit ? ['mm_first_block_pump_fade'] : [];
   // T335 做市买点帧门·famous 买前参与过重（FP92：同款显式激活臂——恒算（fire 因子表透传零取数）、不进常规臂链；
   //   仅 policy factorCheckArmActivate 激活才拦；激活方=普通做市币 + 早买确认；确认帧补门跳过）。显式激活臂末位
-  const mmFamousHeavy = armMmFamousHeavy(opts.trendFactors || null);
+  const mmFamousHeavy = evalArm('mm_famous_heavy', () => armMmFamousHeavy(opts.trendFactors || null));
   const mmFamousHeavyCode = mmFamousHeavy.hit ? ['mm_famous_heavy'] : [];
   // T317 续十二 高点站住臂·买前机器钱包净买入过高（FP93：同款显式激活臂——恒算（fire 因子表透传零取数）、不进常规臂链；
   //   仅 policy factorCheckArmActivate 激活才拦；激活方=high_hold_retail）。显式激活臂末位
-  const highHoldMachineNetBuy = armHighHoldMachineNetBuy(opts.trendFactors || null);
+  const highHoldMachineNetBuy = evalArm('high_hold_machine_net_buy', () => armHighHoldMachineNetBuy(opts.trendFactors || null));
   const highHoldMachineNetBuyCode = highHoldMachineNetBuy.hit ? ['high_hold_machine_net_buy'] : [];
   // T336 做市买点帧门·早买点历史最高涨幅过高（FP94：同款显式激活臂——恒算（fire 因子表透传零取数）、不进常规臂链；
   //   仅 policy factorCheckArmActivate 激活才拦；激活方=mm_early_confirm）。显式激活臂末位
-  const mmEarlyHighAth = armMmEarlyHighAth(opts.trendFactors || null);
+  const mmEarlyHighAth = evalArm('mm_early_high_ath', () => armMmEarlyHighAth(opts.trendFactors || null));
   const mmEarlyHighAthCode = mmEarlyHighAth.hit ? ['mm_early_high_ath'] : [];
   // T337 做市买点帧门·早买前原数卖回占比过低（FP95：同款显式激活臂——恒算（fire 因子表透传零取数）、不进常规臂链；
   //   仅 policy factorCheckArmActivate 激活才拦；激活方=mm_early_confirm）。显式激活臂末位
-  const mmEarlyLowExactSell = armMmEarlyLowExactSell(opts.trendFactors || null);
+  const mmEarlyLowExactSell = evalArm('mm_early_low_exact_sell', () => armMmEarlyLowExactSell(opts.trendFactors || null));
   const mmEarlyLowExactSellCode = mmEarlyLowExactSell.hit ? ['mm_early_low_exact_sell'] : [];
   // T339 持续上涨臂·市场过热新币过多（FP96：同款显式激活臂——恒算（fire 因子表透传零取数）、不进常规臂链；
   //   仅 policy factorCheckArmActivate 激活才拦；激活方=持续上涨 / 聪明钱持续上涨 / 疑似弱庄）。显式激活臂末位
-  const marketNewbornHot = armMarketNewbornHot(opts.trendFactors || null);
+  const marketNewbornHot = evalArm('market_newborn_hot', () => armMarketNewbornHot(opts.trendFactors || null));
   const marketNewbornHotCode = marketNewbornHot.hit ? ['market_newborn_hot'] : [];
   // T344 高点站住臂·原数往返微单撑线 / 高市值低换手空心（FP99：同款显式激活臂——恒算（fire 因子表透传零取数）、不进常规臂链；
   //   仅 policy factorCheckArmActivate 激活才拦；激活方=high_hold_retail）。显式激活臂末位
-  const highHoldThinRoundtrip = armHighHoldThinRoundtrip(opts.trendFactors || null);
+  const highHoldThinRoundtrip = evalArm('high_hold_thin_roundtrip', () => armHighHoldThinRoundtrip(opts.trendFactors || null));
   const highHoldThinRoundtripCode = highHoldThinRoundtrip.hit ? ['high_hold_thin_roundtrip'] : [];
-  const highHoldThinTurnover = armHighHoldThinTurnover(opts.trendFactors || null);
+  const highHoldThinTurnover = evalArm('high_hold_thin_turnover', () => armHighHoldThinTurnover(opts.trendFactors || null));
   const highHoldThinTurnoverCode = highHoldThinTurnover.hit ? ['high_hold_thin_turnover'] : [];
   // T348 高点站住臂·买前1分钟均价深跌反抽（FP100：同款显式激活臂——恒算（fire 因子表透传零取数）、不进常规臂链；
   //   仅 policy factorCheckArmActivate 激活才拦；激活方=high_hold_retail）。显式激活臂末位
-  const highHoldMa60DeepFall = armHighHoldMa60DeepFall(opts.trendFactors || null);
+  const highHoldMa60DeepFall = evalArm('high_hold_ma60_deep_fall', () => armHighHoldMa60DeepFall(opts.trendFactors || null));
   const highHoldMa60DeepFallCode = highHoldMa60DeepFall.hit ? ['high_hold_ma60_deep_fall'] : [];
   // T349 高点站住臂·高市值贴近峰顶（FP101：同款显式激活臂——恒算（fire 因子表透传零取数）、不进常规臂链；
   //   仅 policy factorCheckArmActivate 激活才拦；激活方=high_hold_retail）。显式激活臂末位
-  const highHoldNearPeakHighCap = armHighHoldNearPeakHighCap(opts.trendFactors || null);
+  const highHoldNearPeakHighCap = evalArm('high_hold_near_peak_high_cap', () => armHighHoldNearPeakHighCap(opts.trendFactors || null));
   const highHoldNearPeakHighCapCode = highHoldNearPeakHighCap.hit ? ['high_hold_near_peak_high_cap'] : [];
   // T350 高点站住臂·峰后持币人数净减少（FP102：同款显式激活臂——恒算（门层快照全史 ticks，零 FA 键）、不进常规臂链；
   //   仅 policy factorCheckArmActivate 激活才拦；激活方=high_hold_retail）。显式激活臂末位
-  const highHoldHolderShrink = armHighHoldHolderShrink(snapshot);
+  const highHoldHolderShrink = evalArm('high_hold_holder_shrink', () => armHighHoldHolderShrink(snapshot));
   const highHoldHolderShrinkCode = highHoldHolderShrink.hit ? ['high_hold_holder_shrink'] : [];
   // T357 做市买点帧门·前期两主买区块金额过小（FP107：同款显式激活臂——恒算（fire 因子表透传零取数）、不进常规臂链；
   //   仅 policy factorCheckArmActivate 激活才拦；激活方=普通做市币 + mm_early_confirm）。显式激活臂末位
-  const mmThinMainBlocks = armMmThinMainBlocks(opts.trendFactors || null);
+  const mmThinMainBlocks = evalArm('mm_thin_main_blocks', () => armMmThinMainBlocks(opts.trendFactors || null));
   const mmThinMainBlocksCode = mmThinMainBlocks.hit ? ['mm_thin_main_blocks'] : [];
   // T358 做市买点帧门·买点前尾窗买盘空白（FP108：同款显式激活臂——恒算（fire 因子表透传零取数）、不进常规臂链；
   //   仅 policy factorCheckArmActivate 激活才拦；激活方=普通做市币）。显式激活臂末位
-  const mmTailQuiet = armMmTailQuiet(opts.trendFactors || null);
+  const mmTailQuiet = evalArm('mm_tail_quiet', () => armMmTailQuiet(opts.trendFactors || null));
   const mmTailQuietCode = mmTailQuiet.hit ? ['mm_tail_quiet'] : [];
   // T372 修订 强势做市币·拉盘后空块率过高（FP113：同款显式激活臂——恒算（fire 因子表透传零取数）、不进常规臂链；
   //   仅 policy factorCheckArmActivate 激活才拦；激活方=强势做市币）。显式激活臂末位
-  const mmEmptyBlkRate = armMmEmptyBlkRate(opts.trendFactors || null);
+  const mmEmptyBlkRate = evalArm('mm_empty_blk_rate', () => armMmEmptyBlkRate(opts.trendFactors || null));
   const mmEmptyBlkRateCode = mmEmptyBlkRate.hit ? ['mm_empty_blk_rate'] : [];
   // T375 做市买点帧门·低单块成交额弱庄（FP114：同款显式激活臂——恒算（fire 因子表透传零取数）、不进常规臂链；
   //   仅 policy factorCheckArmActivate 激活才拦；激活方=普通做市币）。显式激活臂末位
-  const mmLowBlockLiquidity = armMmLowBlockLiquidity(opts.trendFactors || null);
+  const mmLowBlockLiquidity = evalArm('mm_low_block_liquidity', () => armMmLowBlockLiquidity(opts.trendFactors || null));
   const mmLowBlockLiquidityCode = mmLowBlockLiquidity.hit ? ['mm_low_block_liquidity'] : [];
-  // 替换式（T253b）：skip + factorCheckArmActivate——只拦 allow 内臂码（armed 模式，steady/弱庄）
-  const allowArms = Array.isArray(opts.armAllow) && opts.armAllow.length ? opts.armAllow : null;
-  // T286 叠加式：全臂链 / cheatOnly 类型 + factorCheckArmActivate——常规臂链照常，另把 policy 显式激活的
-  // 显式激活臂命中码并入有效拦截集（差集仍可撤）。此前引擎对任何 fp 模式都传 armAllow：全臂链类型
-  // （unfired，T282 起）一旦带激活清单，①gateActivated 崩溃（见其注）②即便不崩也是「整条常规臂链被
-  // 激活清单替换」——两处皆非所图。与 allowArms 互斥。
-  const addArms = !allowArms && Array.isArray(opts.armAdd) && opts.armAdd.length ? opts.armAdd : null;
+  // 替换式 allowArms / 叠加式 addArms 已在顶部解析（T253b/T286；与 pruneInactiveArms 共用）
   const onlyHits = [...washCode, ...splitBuyCode, ...gapSplitCode, ...lateReheatCode, ...crowdBuyInCode, ...riseLegAbsentCode, ...spikeEndEntryCode, ...riseLegTooShortCode, ...riseLegStartHighCode, ...tinyBuyCrowdCode, ...dustPaddedCrowdCode, ...launchBundleDomCode, ...devUnwoundCode, ...mmHeavySellPressureCode, ...mmNotoriousHolderCode, ...mmGiantBuyBlockCode, ...mmDoubleGiantBlockCode, ...mmBigBuyerDumpingCode, ...priorBuyersGoneCode, ...mmPurePairShareCode, ...mmFastBlockPullCode, ...mmPulseLegCode, ...mmBurstThenDryCode, ...mmHolderStallCode, ...highHoldPeakDryCode, ...highHoldLongGapCode, ...mmMultiWalletBundleCode, ...highHoldChg60BandCode, ...mmExactRoundtripCode, ...mmBigBlockBuyCode, ...highHoldMean180PremiumCode, ...mmFirstBlockPumpFadeCode, ...mmFamousHeavyCode, ...highHoldMachineNetBuyCode, ...mmEarlyHighAthCode, ...mmEarlyLowExactSellCode, ...marketNewbornHotCode, ...highHoldThinRoundtripCode, ...highHoldThinTurnoverCode, ...highHoldMa60DeepFallCode, ...highHoldNearPeakHighCapCode, ...highHoldHolderShrinkCode, ...mmThinMainBlocksCode, ...mmTailQuietCode, ...mmEmptyBlkRateCode, ...mmLowBlockLiquidityCode];
   const addHits = addArms
     ? onlyHits.filter((c) => addArms.includes(c) && !(Array.isArray(opts.armExempt) && opts.armExempt.includes(c)))

@@ -2056,6 +2056,8 @@ class AbstractTradingEngine extends ITradingEngine {
         //   类型改走 armAdd（叠加式：常规臂链照常 + 显式激活臂并入有效拦截集）
         ...(activation.fp === 'skip' && activation.fpActiveArms.length ? { armAllow: activation.fpActiveArms } : {}),
         ...(activation.fp !== 'skip' && activation.fpActiveArms.length ? { armAdd: activation.fpActiveArms } : {}),
+        // T376 因子门按需裁剪：只算当前 policy 会激活/拦截的显式臂；armed 模式（allow 无常规臂码）跳过常规臂链
+        pruneInactiveArms: true,
         trendFactors: ctx.fireFactors,
       });
       if (this._actFrontGateEnabled === true) {

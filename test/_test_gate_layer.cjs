@@ -896,9 +896,9 @@ console.log('\nD. 引擎编排器：_gateLayerEvaluate + fpRetry 重评');
     [true, null, false, true, false, true]);
   const h6u = mkEng({ ticks: normalTicks });
   const g6u = await run(h6u, UNFIRED_POLICY, { riseLegSec: 4.2, riseLegStartVsFirstPct: 46.82 }); // unfired 现行形状（PT113）+ 两臂都命中的帧
-  check('D6h ★T292 只针对持续上涨：unfired 现行形状下同一帧（4.2s / +46.82%）两臂只展示不拦 → 因子门放行（未火低活的短腿是常态：三窗 23 张 48% 胜 +0.0973 B）',
+  check('D6h ★T292 只针对持续上涨：unfired 现行形状下同一帧（4.2s / +46.82%）两臂未激活且不计算（T376 按需裁剪）→ 因子门放行（未火低活的短腿是常态：三窗 23 张 48% 胜 +0.0973 B）',
     [g6u.pass, g6u.primary, rowOf(h6u, 'rise_leg_too_short').hit, rowOf(h6u, 'rise_leg_too_short').activated, rowOf(h6u, 'rise_leg_too_short').blocked, rowOf(h6u, 'rise_leg_start_high').hit, rowOf(h6u, 'rise_leg_start_high').activated, rowOf(h6u, 'rise_leg_start_high').blocked],
-    [true, null, true, false, false, true, false, false]);
+    [true, null, false, false, false, false, false, false]);
 
   // ── D6i~l T293 最后一分钟涌入的买单大多是超小额：引擎编排器端到端（_gateLayerEvaluate + 真 service 因子代）──
   const h6t = mkEng({ ticks: normalTicks });
@@ -914,9 +914,9 @@ console.log('\nD. 引擎编排器：_gateLayerEvaluate + fpRetry 重评');
     [true, null, false, true, false]);
   const h6u2 = mkEng({ ticks: normalTicks });
   const g6u2 = await run(h6u2, UNFIRED_POLICY, { riseLegSec: 89, riseLegStartVsFirstPct: 5, buyCount60s: 13, tinyBuySharePct60s: 84.62 });
-  check('D6k ★T293 只针对持续上涨 / 弱庄：unfired 现行形状下同一帧只展示不拦 → 因子门放行（未火类型唯一命中是一张赢家 蝴蝶神火 +8.7%）',
+  check('D6k ★T293 只针对持续上涨 / 弱庄：unfired 现行形状下同一帧未激活且不计算（T376 按需裁剪）→ 因子门放行（未火类型唯一命中是一张赢家 蝴蝶神火 +8.7%）',
     [g6u2.pass, g6u2.primary, rowOf(h6u2, 'tiny_buy_crowd').hit, rowOf(h6u2, 'tiny_buy_crowd').activated, rowOf(h6u2, 'tiny_buy_crowd').blocked],
-    [true, null, true, false, false]);
+    [true, null, false, false, false]);
   const WEAK_POLICY = POINT_TYPES.find((t) => t.id === 'suspected_weak_zhuang').policy;
   const h6w = mkEng({ ticks: normalTicks });
   const g6w = await run(h6w, WEAK_POLICY, { riseLegSec: 89, riseLegStartVsFirstPct: 5, buyCount60s: 9, tinyBuySharePct60s: 88.89 }); // ヤントウ羊头 0xabdb3a40…7777 形状
@@ -950,9 +950,9 @@ console.log('\nD. 引擎编排器：_gateLayerEvaluate + fpRetry 重评');
     [false, { gate: 'fp', code: 'factor_gate_tiny_buy_crowd' }, true, false, true, false]);
   const h6du = mkEng({ ticks: dustTicks });
   const g6du = await run(h6du, UNFIRED_POLICY, HEYI_FIRE);
-  check('D6p ★T294 只针对持续上涨 / 弱庄（与 T293 同激活面）：unfired 现行形状下同一含尘快照只展示不拦 → 因子门放行',
+  check('D6p ★T294 只针对持续上涨 / 弱庄（与 T293 同激活面）：unfired 现行形状下同一含尘快照未激活且不计算（T376 按需裁剪）→ 因子门放行',
     [g6du.pass, g6du.primary, rowOf(h6du, 'dust_padded_crowd').hit, rowOf(h6du, 'dust_padded_crowd').activated, rowOf(h6du, 'dust_padded_crowd').blocked],
-    [true, null, true, false, false]);
+    [true, null, false, false, false]);
   const h6dw = mkEng({ ticks: dustTicks });
   const g6dw = await run(h6dw, WEAK_POLICY, HEYI_FIRE);
   check('D6q T294 弱庄（policy 同 steady）+ heyi 帧 → 同样拒 factor_gate_dust_padded_crowd', [g6dw.pass, g6dw.primary, rowOf(h6dw, 'dust_padded_crowd').blocked], [false, { gate: 'fp', code: 'factor_gate_dust_padded_crowd' }, true]);

@@ -10903,3 +10903,25 @@ AND tradedBlkCount >= 3 AND minMaxBlockSpan >= 3
 - 对照：放宽核心（sell≥0.5 ∧ drop≥10）+ 前期成交 ≤10B（早期做市+票龄≤30s）→ **−0.1454 B / n=31**（w1 −0.4736）→「单块砸盘够极端（≥0.8B / 跌≥15%）」仍是核心，前期成交小只是辅助收口；只靠「前期成交小」不能救宽口径。
 
 *候选形态（待用户裁定是否实现）*：**早期做市仓（`mm_early_confirm` / `market_maker_regular_pit` / `market_maker_rhythm_pit`，票龄 ≤30s；砸盘块前全史成交额 ≤20B）** 遇单块砸盘：本块累计卖 ≥0.8B ∧ 最大单卖方 ≥0.3B ∧ 最新价自块前价跌 ≥15% → 观察 2s，承接买额 / 砸盘额 <50% → 立即全清。静态 n=11~12 小样本，落地须 FA 新键（砸盘块锚 + volBefore + 砸后累计买/计时）+ 卖腿/硬出口 + 五窗引擎 A/B。
+
+---
+
+## T378 因子门按需裁剪：关闭点位类型后其专属显式臂与常规臂链不再恒算（纯性能优化、决策逐位不变；FP114 / PT223 不动）
+
+*起因/裁定*：用户指出「部分买入臂例如持续上涨等关闭以后，应该有不少因子门也随之没有用了，请帮忙整理一下，能删的可以删掉，或者默认关闭不跑了节约计算资源提升运行效率」。排查现状：显式激活臂 46 条全部「恒算展示」；常规臂链（PVP / 活跃度 / famous / CD 四臂 / tail / lifecycle / holder_trend_loss / crash / malicious_dump 等）在每条买信号上全量计算；但现行激活类型（激进基线含 `high_hold_retail` 显式激活）的 policy 全部是 `factorCheckArms:'skip'` + `factorCheckArmActivate` 仅列显式臂码——常规臂链只展示、从不参与拦截。已关闭类型 `steady_trend_climb` / `smart_money_trend_climb` / `suspected_weak_zhuang` / `famous_holder_cold_pit` / `unfired_low_activity` / `strongbacker_solo_dance` 专属的 18 条臂（`prior_buyers_gone` / `wash_wallet_cluster` / `fam_holding_thin` / `fam_holding_dumping` / `holder_trend_loss` / `split_buy_mid` / `gap_split_shape` / `late_reheat` / `crowd_buy_in` / `rise_leg_too_short` / `rise_leg_start_high` / `tiny_buy_crowd` / `dust_padded_crowd` / `launch_bundle_dom` / `dev_unwound` / `market_newborn_hot` / `rise_leg_absent` / `spike_end_entry`）在现行基线永不激活，却每条信号照算（其中 `prior_buyers_gone` / `launch_bundle_dom` / `dust_padded_crowd` 读门层快照全史/近窗 ticks）。
+
+*实现（不删码、按运行期 policy 动态裁剪，休眠类型 `--point-types` 重新启用仍照常工作）*：
+- `src/market-analysis/factor-pre-buy-check.js`：
+  - 新增 `REGULAR_ARM_CODES`（由 `GATE_ARM_CODES` 派生 − `ACTIVATION_ONLY_ARM_CODES`，单一真相源）。
+  - `evaluateFactorPreBuy(snapshot, opts)` 顶部解析 `armAllow`/`armAdd`/`armClass`；新增 `opts.pruneInactiveArms`（缺省 false=旧全臂恒算，直接调 judge/单测/工具零变化）：为 true 时
+    - 显式激活臂只在 allow 集（替换式）或 add 集（叠加式）内才调用，其余返回占位 `SKIP_ARM`（`hit:false`，未知字段读回 null）→ 门行仍在、hit=false；
+    - `regularNeeded` = 无 allow（全臂链/叠加式）∨ allow 含任一 `REGULAR_ARM_CODES`（恢复 steady/弱庄等仍算常规链）；armed 且 allow 仅显式臂码时跳过整条常规臂链（pvp / stallRestart / tailDip / tailNoBuyer / domFall / malicious_dump / crash / crashForm / cheat 臂链 / holderTrendLoss / activity / tail / famous 全部不算，以 disabled 占位参与 buildFactorGates，门行照出）。
+- `src/market-analysis/BuyPointCheckService.js`：`evaluateFactorPreBuy` 透传 `opts.pruneInactiveArms === true`。
+- `src/trading-engine/core/AbstractTradingEngine.js` `_gateLayerEvaluate`：统一门层因子门调用恒传 `pruneInactiveArms: true`（旧挂点/Jev 代路径不传=不变）。
+- 未删除休眠类型/臂函数/FA 键（判据留档、实验级可重启）；`FACTOR_PREBUY_VERSION` / `POINT_TYPE_VERSION` 不 bump（决策不变）。
+
+*测试*：
+- 新增 `test/_test_fp_arm_prune.cjs`（80 断言）：全点位类型 × 5 帧 prune true/false 决策 pass/reason/arms 逐位一致 + 门行数一致；关闭类型专属臂 prune 后不计算（rawHits 无 / 门行 hit=false）且默认未裁剪仍照算（旧行为）；普通做市币激活臂照拦；steady/unfired 休眠恢复后 allow/add 内臂照算；armed allow 仅显式臂时常规 `cd400` 不算、allow 含常规臂码时常规链照算一致；引擎/ service 源码接线锁。
+- 同步受影响单测：`_test_gate_layer` D6h/D6k/D6p（unfired 下未激活的 steady 专属臂改为不计算 hit=false，放行结论不变）；显式臂调用源码锁测试改为 `evalArm('code', () => armX(...))` 形态（`high_hold_gate_arms` / `prior_buyers_gone` / `dev_unwound` / `dust_padded_crowd` / `mm_big_buyer_dumping` / `mm_burst_then_dry` / `mm_giant_buy_block` / `mm_holder_stall` / `mm_pull_speed_arms` / `mm_pure_pair`）；相关核心单测全部通过。
+
+*状态*：本地实现+单测完成；未跑远端回测（决策中性，仅少算未激活臂/展示字段）。信号页非激活臂门行显示 `-` 且 hit=false（原为展示命中值），`gateLayer.summary.hit` 同口径缩小。
