@@ -338,9 +338,13 @@ function evaluateSellGateArms(cfg, factors, leg, policy = null) {
     const profitLockFsExempt = profitLockExempt && !PROFIT_LOCK_FAMOUS_SMART_ENFORCED_BUY_TYPES.includes(boughtPType);
     // T368 做市币形态持续检测豁免（2026-12-17 用户「做市币形态已经破了，那么不被 famous 等卖出门管」；
     // 「持续的检测做市币的形态，如果发现已经确认不再是做市币（相比买入，要求肯定要放的松一些），那么下跌
-    // 卖出信号不要被过滤」）：做市买入类型仓位 ∧ 当前因子宽松版做市形态任一核心子句跌破宽松线
-    // （mm-shape-lost.js 单一真相源，缺失/非有限数不构成确认失效）→ 全部过滤门不拦（通过门 weak_zhuang 照旧）。
-    const mmShapeLostExempt = isMarketMakerShapeLost(f);
+    // 卖出信号不要被过滤」）：首买做市仓位（rebought 非 1——P22/P23/P30 回补轮不是做市形态入场，不适用；
+    // P30 回补票 boughtByPointType 仍写一次首买做市类型但因子早已不是做市形态）∧ 亏损（pp<0，与 T246
+    // 「做市亏损形态失去」同线）∧ 当前因子宽松版做市形态任一核心子句跌破宽松线（mm-shape-lost.js 单一
+    // 真相源，缺失/非有限数不构成确认失效）→ 全部过滤门不拦（通过门 weak_zhuang 照旧）。
+    // 首轮 A/B（无 pp<0 / 无 rebought 限制）五窗 Δ净 −0.8905 B：大头=回补轮误豁免（暖橘猫 −0.7171）与
+    // 浮盈回撤期误豁免（1 −0.2136 / 肥强 +5.5% F 腿 −0.1826 且丢 P30 回补）→ 收窄到首买做市 + 亏损。
+    const mmShapeLostExempt = isNum(pp) && pp < 0 && f.rebought !== 1 && isMarketMakerShapeLost(f);
 
     // ── 信号态豁免（T246 做市亏损形态失去 / T257b 下跌趋势确认 ∧ 亏损；null fail-closed 于豁免）──
     const mmLossBrokenExempt = isMarketMakerBuyType(boughtPType) // T313：两个做市买入类型都认（market-maker-types.js）

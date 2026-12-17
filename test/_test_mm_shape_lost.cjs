@@ -98,9 +98,19 @@ console.log('B. ★案源帧（w0 dfe3d767 票 ONE 0x421b4ef7…7777 mm_early_co
     };
     check('B1 14:06:35（下跌止损F 被 strong_downtrend_hold 拦那帧）：gap16=62.5 / act=1.92 / tps=2.86 → 仍算做市币，不豁免', () => {
         assert.strictEqual(isMarketMakerShapeLost(f35), false);
+        const leg = { condition: 'fallLegSecAfterEntry >= 15 AND fallLegDepthPctAfterEntry >= 15' };
+        const d = SGL.judgeSellGateLayer(norm({ enabled: true, famousHold: {}, smartHold: { enabled: true }, machineHold: { enabled: true }, recoveryHold: {} }),
+            { ...f35, marketCap: 10.46, profitPercent: -14.72, rebought: null, fallLegSecAfterEntry: 9, fallLegDepthPctAfterEntry: 19.72, chg5Pct: -13.7, actBuyBnb: 0.25, actSellBnb: 1.67, sinceLastFamousBigBuySec: null, famousCopyWalletCircPct: 0, sinceLastFamousAnyBuySec: null }, leg, null, null);
+        assert.strictEqual(d.blocked, true);
+        assert.strictEqual(d.rule, 'strong_downtrend_hold');
     });
     check('B2 14:06:36（做市币破位-失活浮亏全清 被 famous_hold 拦那帧）：gap16=56.25 < 60 → 确认不再做市币，豁免', () => {
         assert.strictEqual(isMarketMakerShapeLost(f36), true);
+        const CFG = norm({ enabled: true, famousHold: {}, smartHold: { enabled: true }, machineHold: { enabled: true }, recoveryHold: {} });
+        const f = { ...f36, marketCap: 10.46, profitPercent: -17.34, rebought: null, sinceLastFamousBigBuySec: 22, recentFamousSellBnb: 0, famousCopyWalletCircPct: 8.5, sinceLastFamousAnyBuySec: 22, sinceLastSmartBigBuySec: 12, recentSmartSellBnb: 0, smartCopyWalletCircPct: 7, sinceLastSmartAnyBuySec: 12, smartBigPosRemainPct: 75, blockGapLe1Pct64: 85.94, idleSecSinceLastSubstantialTick: 0, fallLegSecAfterEntry: 10, fallLegDepthPctAfterEntry: 22.2, chg5Pct: -16.36, anchorTickIsBuy: 0 };
+        const d = SGL.judgeSellGateLayer(CFG, f, { condition: '(boughtByPointType == \'mm_early_confirm\') AND profitPercent <= -10 AND actTotalBnb < 1.4' }, null, null);
+        assert.strictEqual(d.blocked, false, JSON.stringify(d.gateLayer.rows.map((r) => [r.id, r.hit, r.exempt, r.blocked])));
+        assert.strictEqual(d.gateLayer.rows.find((r) => r.id === 'famous_hold').exempt, 'mm_shape_lost');
     });
     check('B3 14:06:23 尖刺上涨帧（gap16=93.75 / act=7.1 / tps=3.65）→ 形态完好，不豁免（famous 照拦）', () => {
         assert.strictEqual(isMarketMakerShapeLost({ boughtByPointType: 'mm_early_confirm', blockGapLe1Pct16: 93.75, bundle2WalletBnbSharePct: 80.57, bundle2WalletBnbShareWinPct: 80.57, actTotalBnb: 7.1, tradesPerSecSinceLaunch: 3.65 }), false);
@@ -203,6 +213,20 @@ console.log('C. sell-gate-layer 接线（过滤门全部豁免；通过门照旧
         const d = SGL.judgeSellGateLayer(CFG, FH({ blockGapLe1Pct16: null, bundle2WalletBnbSharePct: null, bundle2WalletBnbShareWinPct: null, actTotalBnb: null, tradesPerSecSinceLaunch: null }), plainLeg, null, null);
         assert.strictEqual(d.blocked, true);
         assert.strictEqual(d.rule, 'famous_hold');
+    });
+    check('C7b 亏损线（pp<0，与 T246 同线）：形态失去但浮盈（pp=+10 / pp=0）→ 不豁免，famous_hold 照拦', () => {
+        for (const pp of [10, 0]) {
+            const d = SGL.judgeSellGateLayer(CFG, FH({ blockGapLe1Pct16: 56.25, profitPercent: pp }), plainLeg, null, null);
+            assert.strictEqual(d.blocked, true, `pp=${pp}`);
+            assert.strictEqual(d.rule, 'famous_hold', `pp=${pp}`);
+            assert.strictEqual(rowsOf(d).famous_hold.exempt, null, `pp=${pp}`);
+        }
+    });
+    check('C7c 首买资格：rebought=1（P22/P23/P30 回补仓位）即便亏损且形态失去 → 不豁免，famous_hold 照拦', () => {
+        const d = SGL.judgeSellGateLayer(CFG, FH({ blockGapLe1Pct16: 56.25, rebought: 1 }), plainLeg, null, null);
+        assert.strictEqual(d.blocked, true);
+        assert.strictEqual(d.rule, 'famous_hold');
+        assert.strictEqual(rowsOf(d).famous_hold.exempt, null);
     });
     check('C7 通过门 weak_zhuang 不被豁免：检测腿（未检出弱庄）在形态失去帧仍被 weak_zhuang 拦（阻断不放开）', () => {
         const dLeg = { condition: 'realHoldDuration >= 60', sellKind: 'detection', passGate: 'weak_zhuang' };
