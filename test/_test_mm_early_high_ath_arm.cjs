@@ -106,7 +106,7 @@ check('A3 探针含既有键 athVsFloorPct（零新增 FA 键）', () => {
 console.log('B. 版本与注册 / 激活面 / 确认帧补门 / 门层分派');
 check('B1 版本 FP94 / PT183；常量 150；注册：显式激活臂集末位、门码末位 [本臂]、门码总数 65、类别=点位形态', () => {
     assert.strictEqual(FP.FACTOR_PREBUY_VERSION, 'FP117');
-    assert.strictEqual(R.POINT_TYPE_VERSION, 'PT227');
+    assert.strictEqual(R.POINT_TYPE_VERSION, 'PT228');
     assert.strictEqual(FP.MM_EARLY_HIGH_ATH_MIN_PCT, 150);
     assert.ok(FP.ACTIVATION_ONLY_ARM_CODES.has(ARM));
     assert.strictEqual([...FP.ACTIVATION_ONLY_ARM_CODES].slice(-2)[0], 'mm_low_block_liquidity');
@@ -122,10 +122,10 @@ check('B1 版本 FP94 / PT183；常量 150；注册：显式激活臂集末位�
 check('B2 激活面：仅早买确认一个类型（12 条末位）；普通做市币 policy 仍 15 条且不含本臂', () => {
     const on = R.POINT_TYPES.filter((t) => ((t.policy || {}).factorCheckArmActivate || []).includes(ARM)).map((t) => t.id);
     assert.deepStrictEqual(on, [EARLY_ID]);
-    assert.strictEqual(EARLY_POLICY().length, 14);
+    assert.strictEqual(EARLY_POLICY().length, 12);
     assert.strictEqual(EARLY_POLICY()[EARLY_POLICY().length - 4], ARM);
     assert.strictEqual(EARLY_POLICY()[EARLY_POLICY().length - 3], 'mm_early_low_exact_sell');
-    assert.strictEqual(MM_POLICY().length, 19);
+    assert.strictEqual(MM_POLICY().length, 17);
     assert.ok(!MM_POLICY().includes(ARM), '普通做市币不激活');
 });
 check('B3 确认帧补门：本臂不在 CONFIRM_GATE_SKIP_ARM_CODES；确认帧分类为普通做市币 policy，其命中帧 pass=true（未激活不拦）', () => {
@@ -150,11 +150,11 @@ check('B4 真门层分派·早买确认真 policy：athVsFloorPct>=150 → 拒 r
         assert.deepStrictEqual(triple(ok), [false, true, false], JSON.stringify(tf));
     }
 });
-check('B5 链序：更前臂（mm_famous_heavy）同命中时领拒因=更前臂、本臂仍计入拦截集；仅本臂命中时本臂领拒', () => {
-    const both = viaReg(pol(EARLY_ID), { [K]: 200, famousBuySharePct: 20 });
-    assert.strictEqual(both.reason, 'mm_famous_heavy');
+check('B5 链序：更前臂（mm_heavy_sell_pressure）同命中时领拒因=更前臂、本臂仍计入拦截集；仅本臂命中时本臂领拒（T384 停 famous 后）', () => {
+    const both = viaReg(pol(EARLY_ID), { [K]: 200, tradesNetBuyRatioLongWin: 40, currentVsLaunchPct: 150 });
+    assert.strictEqual(both.reason, 'mm_heavy_sell_pressure');
     assert.ok(both.arms.includes(ARM));
-    const only = viaReg(pol(EARLY_ID), { [K]: 200, famousBuySharePct: 2 });
+    const only = viaReg(pol(EARLY_ID), { [K]: 200 });
     assert.strictEqual(only.reason, ARM);
 });
 check('B6 其余类型逐个不受影响：未激活本臂的类型命中帧 [true,false,false] 且 pass/reason 与空因子表一致', () => {
@@ -212,9 +212,9 @@ check('C3 接线源码锁：版本行 / 常量 / 臂函数 / 门行 / onlyHits /
     assert.ok(fp.includes('mmFamousHeavy, highHoldMachineNetBuy, mmEarlyHighAth, mmEarlyLowExactSell, marketNewbornHot, highHoldThinRoundtrip, highHoldThinTurnover, highHoldMa60DeepFall, highHoldNearPeakHighCap, highHoldHolderShrink, mmThinMainBlocks, mmTailQuiet, mmEmptyBlkRate, mmLowBlockLiquidity, mmMicroBundleStreak, holderTrendLoss'));
     assert.ok(fp.includes('MM_EARLY_HIGH_ATH_MIN_PCT, armMmEarlyHighAth,'));
     const rsrc = fs.readFileSync(path.join(ROOT, 'src', 'market-analysis', 'point-type-router.js'), 'utf8');
-    assert.ok(/const POINT_TYPE_VERSION = 'PT227';/.test(rsrc) && /PT183=2026-12-16/.test(rsrc));
+    assert.ok(/const POINT_TYPE_VERSION = 'PT228';/.test(rsrc) && /PT183=2026-12-16/.test(rsrc));
     assert.strictEqual((rsrc.match(/'mm_early_high_ath'/g) || []).length, 1, '注册表带引号臂码恰 1 处（仅早买确认）');
-    assert.ok(rsrc.includes("'mm_burst_then_dry', 'mm_holder_stall', 'mm_famous_heavy', 'mm_early_high_ath', 'mm_early_low_exact_sell', 'mm_thin_main_blocks', 'mm_micro_bundle_streak'],"));
+    assert.ok(rsrc.includes("'mm_burst_then_dry', 'mm_holder_stall', 'mm_early_high_ath', 'mm_early_low_exact_sell', 'mm_thin_main_blocks', 'mm_micro_bundle_streak'],"));
 });
 check('C4 案源帧回归（T336 扫描命中/放行帧）：150.14 / 152.89 / 162.93 → 拒 reason=本臂；149.99 / 136.3 / 114.02 / 93.58 → 过', () => {
     for (const v of [150.14, 152.89, 162.93]) {

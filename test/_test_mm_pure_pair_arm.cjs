@@ -402,17 +402,19 @@ check('C4 与做市四门同清单：链序=卖压门 → 臭名门 → 巨大�
   const ex = FP.evaluateFactorPreBuy(cleanSnapshot(), { armAllow: allow, armExempt: [ARM], trendFactors: HIT });
   assert.strictEqual(ex.pass, true); assert.deepStrictEqual(triple(ex, ARM), [true, false, false]);
 });
-check('C5 ★注册表真 policy 经决策核：普通做市币的激活清单 ≡ 四臂 + 本臂 + FP77 两条点位形态臂（本臂倒数第三位）；resolveGateActivation 原样进 fpActiveArms', () => {
+check('C5 ★T384：注册表真 policy 已停用本臂（普通做市币激活清单不含本臂；resolveGateActivation 原样进 fpActiveArms）', () => {
   const mm = R.POINT_TYPES.find((t) => t.id === 'market_maker_regular_pit');
-  assert.strictEqual(R.POINT_TYPE_VERSION, 'PT227');
-  assert.deepStrictEqual(mm.policy.factorCheckArmActivate, [...MM4, ARM, 'mm_fast_block_pull', 'mm_pulse_leg', 'mm_burst_then_dry', 'mm_holder_stall', 'mm_multi_wallet_bundle', 'mm_exact_roundtrip', 'mm_big_block_buy', 'mm_first_block_pump_fade', 'mm_famous_heavy', 'mm_thin_main_blocks', 'mm_tail_quiet', 'mm_low_block_liquidity', 'mm_micro_bundle_streak']);
+  assert.strictEqual(R.POINT_TYPE_VERSION, 'PT228');
+  assert.ok(!mm.policy.factorCheckArmActivate.includes(ARM), 'T384 停用：mm_pure_pair_share 不在普通做市币激活清单');
+  assert.ok(mm.policy.factorCheckArmActivate.includes('mm_fast_block_pull') && mm.policy.factorCheckArmActivate.includes('mm_pulse_leg'));
   const act = GL.resolveGateActivation(mm.policy);
   assert.strictEqual(act.fp, 'skip');
-  assert.deepStrictEqual(act.fpActiveArms, [...MM4, ARM, 'mm_fast_block_pull', 'mm_pulse_leg', 'mm_burst_then_dry', 'mm_holder_stall', 'mm_multi_wallet_bundle', 'mm_exact_roundtrip', 'mm_big_block_buy', 'mm_first_block_pump_fade', 'mm_famous_heavy', 'mm_thin_main_blocks', 'mm_tail_quiet', 'mm_low_block_liquidity', 'mm_micro_bundle_streak']);
+  assert.ok(!act.fpActiveArms.includes(ARM));
+  assert.deepStrictEqual(act.fpActiveArms, mm.policy.factorCheckArmActivate);
 });
-check('C6 ★激活面：普通做市币 + 早买待确认（T319 续二 落地：policy 逐字抄普通做市币）；其余类型的门链逐字不变', () => {
+check('C6 ★T384：全注册表无任何类型激活本臂（代码留档休眠）；命中帧在持续上涨上只展示不拦', () => {
   const on = R.POINT_TYPES.filter((t) => Array.isArray(t.policy && t.policy.factorCheckArmActivate) && t.policy.factorCheckArmActivate.includes(ARM)).map((t) => t.id);
-  assert.deepStrictEqual(on, ['market_maker_regular_pit', 'mm_early_confirm']);
+  assert.deepStrictEqual(on, [], 'T384 停用后无激活方');
   const steady = R.POINT_TYPES.find((t) => t.id === 'steady_trend_climb').policy;
   assert.ok(!steady.factorCheckArmActivate.includes(ARM));
   const r = FP.evaluateFactorPreBuy(cleanSnapshot(), { armAllow: steady.factorCheckArmActivate, trendFactors: HIT });
@@ -475,12 +477,12 @@ check('E1 成对形状（B1）→ fire 因子表里键=100 → 做市 policy 下
   const fPair = faPair.buildFactorMap('0xc92000000000000000000000000000000007777', T0 + 1000);
   const allow = R.POINT_TYPES.find((t) => t.id === 'market_maker_regular_pit').policy.factorCheckArmActivate;
   const rPair = FP.evaluateFactorPreBuy(cleanSnapshot(), { trendFactors: fPair, armAllow: allow });
-  assert.deepStrictEqual(triple(rPair, ARM), [true, true, true]);
-  assert.strictEqual(rPair.reason, ARM);
+  assert.deepStrictEqual(triple(rPair, ARM), [true, false, false], 'T384 停用后真 policy 下本臂只展示不拦');
+  assert.notStrictEqual(rPair.reason, ARM);
   const faMix = shareOf([[100, [[W(1), 0.1], [W(2), 0.1]]], [101, [[W(3), 0.3]]], [102, [[W(4), 0.1]]]], { last: false });
   const fMix = faMix.buildFactorMap('0xc92000000000000000000000000000000007777', T0 + 1000);
   const rMix = FP.evaluateFactorPreBuy(cleanSnapshot(), { trendFactors: { ...fMix, blockLiquidityMedBnb: 0.9, tailBuyBnb6s: 9, top2BlockBuyBnb: 2, firstBlockRiseFromLaunchPct: 10, firstBlockBuyAmountSharePct: 10 }, armAllow: allow });
-  assert.deepStrictEqual(triple(rMix, ARM), [false, true, false]);
+  assert.deepStrictEqual(triple(rMix, ARM), [false, false, false], 'T384 停用后本臂未激活');
   assert.strictEqual(rMix.pass, true);
 });
 
@@ -502,8 +504,8 @@ check('E2 T351 端到端（真 FA）：7 块连续、每块两钱包各 0.3B 成
   assert.deepStrictEqual([arm.hit, arm.exempt], [false, true]);
   const allow = R.POINT_TYPES.find((t) => t.id === 'market_maker_regular_pit').policy.factorCheckArmActivate;
   const r = FP.evaluateFactorPreBuy(cleanSnapshot(), { trendFactors: f, armAllow: allow });
-  // 其他臂可能命中（本 fixture 的因子值），但本臂必须放行
-  assert.deepStrictEqual(triple(r, ARM), [false, true, false]);
+  // 其他臂可能命中（本 fixture 的因子值），但本臂必须不拦（豁免+未激活）
+  assert.deepStrictEqual(triple(r, ARM), [false, false, false]);
 });
 
 check('E3 T352 端到端（真 FA）：同块成对买（share=100）+ 单卖方块卖出 1.0B（单卖方累计>=0.8）+ 净买比>=62 + riseSpeed<=1000 + riseLegSec>=2 → 单卖方分支豁免不拦（典型做市分支因 maxBlockBuyBnb<0.55 不成立）', () => {
@@ -539,7 +541,7 @@ check('E3 T352 端到端（真 FA）：同块成对买（share=100）+ 单卖方
   assert.deepStrictEqual([arm.hit, arm.exempt, arm.exemptBy], [false, true, 'solo_sell']);
   const allow = R.POINT_TYPES.find((t) => t.id === 'market_maker_regular_pit').policy.factorCheckArmActivate;
   const r = FP.evaluateFactorPreBuy(cleanSnapshot(), { trendFactors: f, armAllow: allow });
-  assert.deepStrictEqual(triple(r, ARM), [false, true, false]);
+  assert.deepStrictEqual(triple(r, ARM), [false, false, false]);
   const row = r.gates.find((g) => g.id === ARM);
   assert.ok(row.value.includes('单卖方豁免'), row.value);
   for (const s of ['singleSellerBlockSellBnb>=0.8', 'tradesNetBuyRatioLongWin>=62', 'riseSpeed<=1000', 'riseLegSec>=2']) {

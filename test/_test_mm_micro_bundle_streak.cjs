@@ -1,6 +1,6 @@
 #!/usr/bin/env node
 'use strict';
-// T383：做市买点帧门·连续小额多钱包捆绑块臂 mm_micro_bundle_streak（FP117 / PT227）零 DB 零网络单测
+// T383：做市买点帧门·连续小额多钱包捆绑块臂 mm_micro_bundle_streak（FP117 / PT228）零 DB 零网络单测
 // 起因：用户看 t380 五窗 w0 票 能源币 `0xdbee62e433565fad831e106320ad430fdb287777` 信号页：「买入前形态
 //   极差，属于超小额捆绑买入占比极高」→ 读 ticks（age 7.35s 买点前块 139661415/417/418/419/420 连续 5 块各
 //   6/6/13/14/11 个不同钱包每钱包 0.04~0.06 BNB、走同一聚合路由 0x9689992f…、买入后同批钱包同块集体卖出）
@@ -52,9 +52,9 @@ const viaPolicy = (policy, tf) => FP.evaluateFactorPreBuy(cleanSnapshot(), {
 });
 
 console.log('A. 判据真值表 + 常量 + 注册');
-check('A1 版本 FP117 / PT227；常量 streak>=3 / K=6 / M=0.08；注册：显式激活臂集末位、门码表末位、类别=组织性协同、确认帧补门跳过', () => {
+check('A1 版本 FP117 / PT228；常量 streak>=3 / K=6 / M=0.08；注册：显式激活臂集末位、门码表末位、类别=组织性协同、确认帧补门跳过', () => {
   assert.strictEqual(FP.FACTOR_PREBUY_VERSION, 'FP117');
-  assert.strictEqual(PTR.POINT_TYPE_VERSION, 'PT227');
+  assert.strictEqual(PTR.POINT_TYPE_VERSION, 'PT228');
   assert.strictEqual(FP.MM_MICRO_BUNDLE_MIN_STREAK, 3);
   assert.deepStrictEqual(FA.MICRO_BUNDLE_LINES, { minWallets: 6, maxPerWalletMedianBnb: 0.08 });
   assert.ok(FP.ACTIVATION_ONLY_ARM_CODES.has(ARM));
@@ -87,11 +87,11 @@ check('B1 激活面=做市系四类型（rhythm / regular / early / late）；�
   const on = PTR.POINT_TYPES.filter((t) => ((t.policy || {}).factorCheckArmActivate || []).includes(ARM)).map((t) => t.id);
   assert.deepStrictEqual(on, MM_TYPES);
   assert.deepStrictEqual(pol('market_maker_rhythm_pit').factorCheckArmActivate.slice(-2), ['mm_empty_blk_rate', ARM]);
-  assert.strictEqual(pol('market_maker_regular_pit').factorCheckArmActivate.length, 19);
+  assert.strictEqual(pol('market_maker_regular_pit').factorCheckArmActivate.length, 17);
   assert.strictEqual(pol('market_maker_regular_pit').factorCheckArmActivate.slice(-2)[1], ARM);
   assert.ok(pol('mm_early_confirm').factorCheckArmActivate.includes(ARM));
   assert.strictEqual(pol('mm_early_confirm').factorCheckArmActivate.slice(-1)[0], ARM);
-  assert.deepStrictEqual(pol('market_maker_late_pit').factorCheckArmActivate, ['mm_exact_roundtrip', 'mm_famous_heavy', ARM]);
+  assert.deepStrictEqual(pol('market_maker_late_pit').factorCheckArmActivate, ['mm_exact_roundtrip', ARM]);
   for (const t of PTR.POINT_TYPES) {
     if (MM_TYPES.includes(t.id)) continue;
     assert.ok(!((t.policy || {}).factorCheckArmActivate || []).includes(ARM), `${t.id} 不应激活`);

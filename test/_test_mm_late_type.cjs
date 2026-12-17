@@ -52,7 +52,7 @@ const LATE_COND = 'tokenAgeSec >= 90 '
     + 'AND minMaxBlockSpan >= 8 '
     + 'AND priceVsMean180Pct >= 10 AND chg30Pct >= 0 '
     + 'AND athVsLaunchPct <= 500';
-const LATE_ARMS = ['mm_exact_roundtrip', 'mm_famous_heavy', 'mm_micro_bundle_streak'];
+const LATE_ARMS = ['mm_exact_roundtrip', 'mm_micro_bundle_streak']; // T384 停用 mm_famous_heavy（做市系全类型删除，代码留档休眠）
 const LATE_POLICY = { factorCheckArms: 'skip', factorCheckArmActivate: LATE_ARMS, actFront: 'pass', cheatCheck: 'skip', buyPoint: 'stuffingOnly' };
 
 let pass = 0, fail = 0;
@@ -310,7 +310,7 @@ check('A6 子集快速路径（buildTriggerFactorMap）六新键逐键等于全�
 console.log('B. 注册表条目与判据真值表');
 check('B1 注册表条目：PT217 / active:true 缺省激活 / label / condition ≡ 草案 / policy 全豁+塞单门（两臂）/ 排位紧跟 mm_early_confirm', () => {
     assert.ok(LATE, 'market_maker_late_pit 缺失');
-    assert.strictEqual(R.POINT_TYPE_VERSION, 'PT227');
+    assert.strictEqual(R.POINT_TYPE_VERSION, 'PT228');
     assert.strictEqual(LATE.active, true, 'T363 续五落定：缺省激活');
     assert.strictEqual(LATE.label, '做市币-后段做市-每块有交易-同块钱包成对买入-台阶式拉盘-中途回调次低价坑');
     assert.strictEqual(LATE.condition, LATE_COND);
@@ -390,7 +390,7 @@ check('B4 每条子句边界（含等号/严格不等/null fail-closed）：恰�
     }
 });
 
-check('B5 policy 经决策核：显式激活两臂（原数往返 / famous 过重；PT217 删卖压偏重臂）+ AF pass + cheat skip + BP stuffingOnly；命中激活两臂拒，卖压偏重/其余做市臂命中不拦，塞单门仍拦', () => {
+check('B5 policy 经决策核：显式激活两臂（原数往返 / 连续小额多钱包捆绑块；PT217 删卖压偏重臂、T384 停 famous 过重臂）+ AF pass + cheat skip + BP stuffingOnly；命中激活臂拒，卖压偏重/famous/其余做市臂命中不拦，塞单门仍拦', () => {
     const act = GL.resolveGateActivation(LATE.policy);
     assert.deepStrictEqual([act.fp, act.fpActiveArms, act.af, act.cheat, act.bp], ['skip', LATE_ARMS, 'pass', 'skip', 'stuffingOnly']);
     assert.deepStrictEqual(act.fpExempt, []);
@@ -429,7 +429,8 @@ check('B5 policy 经决策核：显式激活两臂（原数往返 / famous 过�
     const ex = evalDec({ exactRoundTripSellSharePct: 60, crossWalletExactSellCount: 2 });
     assert.deepStrictEqual([ex.fp.pass, ex.fp.reason, ex.dec.pass, ex.dec.primary], [false, 'mm_exact_roundtrip', false, { gate: 'fp', code: 'factor_gate_mm_exact_roundtrip' }]);
     const fam = evalDec({ famousBuySharePct: 12 });
-    assert.deepStrictEqual([fam.fp.pass, fam.fp.reason, fam.dec.pass, fam.dec.primary], [false, 'mm_famous_heavy', false, { gate: 'fp', code: 'factor_gate_mm_famous_heavy' }]);
+    assert.deepStrictEqual([fam.fp.pass, fam.dec.pass, fam.dec.primary], [true, true, null], 'T384 停用 famous 臂后命中只展示不拦');
+    assert.ok(!act.fpActiveArms.includes('mm_famous_heavy'), 'famous 臂不在后段做市激活清单');
     // 未激活做市臂（如卖压偏重〔PT217 起〕/ 巨大购买块 / 臭名昭著 / 快速拉盘等）命中不拦（policy 只挂两条）
     const un = evalDec({ notoriousWalletCircPct: 15, maxBlockBuyBnb: 3.2, dumpingBuyerMaxBuyBnb: 1.6, dumpingBuyerLastSellSec: 3,
         bundle2WalletBnbSharePct: 95.45, tradedBlkChg10Pct: 124.46, riseConcentrationPct: 100, tradesNetBuyRatioLongWin: 90 });
