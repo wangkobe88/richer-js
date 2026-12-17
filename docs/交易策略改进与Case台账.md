@@ -10735,3 +10735,17 @@ AND tradedBlkCount >= 3 AND minMaxBlockSpan >= 3
 - 文档：`docs/当前最优买卖策略.md` 顶部 PT219 注记。
 
 *状态*：代码改动已落 main；存量实验（含 `base1217b-w0..w4`）config 自带完整激活表 `suspected_weak_zhuang:true` 不受影响（五窗 0 信号），新克隆吃缺省停用须 `--point-types default` 或显式写 false；运行中/存量实验需重启或重跑才吃到 PT219。
+
+## T370 主包买腿精简（删 P1–P14 / P16 / P17 / P19）+ 触发配额提高 + 后期腿级冷却（主包 v143 → v144；2026-12-17 用户裁定）
+
+*起因/裁定*：用户基于 `base1217b-w0`（`3eccae49`）分析与「现在信号触发层的买入臂整体情况」复盘后裁定：①「把当前策略做一个备份」；②「P1–P14 删除」；③「黄金坑臂 P16 等没有对应 point Type 的也删除」→ 经确认删 P16（famous_holder_cold_pit）/ P17（strongbacker_solo_dance）/ P19（steady_trend_climb）三条绑定停用类型的专属腿，保留 P27 高点站住；④「像 market_maker_regular_pit 激活次数都适当增加，可以增大为 3-5 次」→ P20/P26/P29 maxTriggers=5、P27/P31=3、回补 P22/P23/P30=3（maxExecutions 仍 1）；⑤「前期腿不冷却，后期买腿加个冷却时间」→ P27/P31 腿级触发冷却 30s（`signalGate.triggerCooldownSec=30`，上次触发含门拒起算，冷却窗内该腿不参与评估；P20/P26/P29 无腿级冷却；全局 T110 per-token 3s 发射冷却不变）。
+
+*背景数据（base1217b-w0）*：P1–P14 ladder 腿可见有类型信号 0 条（350 条有类型 BUY 信号全来自绑定专属腿），但引擎总信号 2266 = 350 BUY + 184 SELL + 1732 条 normal 丢弃 BUY 触发；对照上一窗 `dfe3d767`（normal 落库）1427 条 normal 信号 leg 分布 100% 为 P1–P14 → ladder 触发均因接近发行价、无匹配激活点位类型而归 normal 丢弃不交易；P16/P17/P19 绑定类型均已停用（腿不组装）。
+
+*实现*：
+- 引擎：`StrategyEngine.normalizeSignalGate` 新增可选键 `triggerCooldownSec`（缺省 null；(0,3600] 秒，非法 fail-fast）；`AbstractTradingEngine._sgRecordTrigger(tokenAddress, legId, nowMs)` 增记触发时刻（新增 `_signalSourceLastTriggerAt` per-token Map，两引擎 ctor 初始化）；`_signalGateExcludedIds(tokenAddress, nowMs)` 在 `maxTriggers` 耗尽之外，增加「上次触发后 < triggerCooldownSec 秒 → 排除本腿」（冷却期满且未耗尽恢复评估）；两引擎全部 `_sgRecordTrigger` / `_signalGateExcludedIds` 调用点传时刻（回测 `fireTs`/`nowTs` 虚拟时钟，实时 `Date.now()`）。
+- 主包（`scripts/deploy-trading-strategy.cjs` / 策略库 `trading-standard-v1`）：买腿 25 → **8**：删 P1–P14、P16、P17、P19；余 P20/P22/P23/P26/P27/P29/P30/P31，`maxTriggers` 与 `triggerCooldownSec` 如上；`ENTRY_DESC` 前缀追加 T370 说明；卖腿 20 不变。
+- 备份：`logs/strategy-trading-standard-v1-v143-backup-20261217.json`（整行含 id/version/description/definition；182 `/home/ubuntu/strategy-trading-standard-v1-v143-backup-20261217.json`）——回滚=按该 definition 重新部署（同名 upsert version+1）。
+- 单测：新增 `test/_test_signal_gate_trigger_cooldown.cjs`（29 条：normalizeSignalGate 域校验 / 冷却窗边界半开 / 门拒起算 / maxTriggers 耗尽永久排除 / 无冷却腿不受影响 / per-token+per-leg 隔离 / 两引擎时刻传参源码锁）；受影响 55 个版本锁/主包/门链/引擎单测全部更新并全绿（`_test_signal_gate_engine` 143、`_test_fp_retry_gate`、`_test_strategy_pack` 87、`_test_point_types_picker` 41、`_test_sell_debounce_leg_config` 284、`_test_mm_late_type`/`_test_mm_regular_type`/`_test_mm_recovery_reentry`/`_test_high_hold_retail`/`_test_corrective_reentry`/`_test_smart_money_trend_climb` 等）。
+
+*状态*：代码已落 main（`3ccf263f`）；策略库已部署 `trading-standard-v1` v143 → **v144**（182 工作树 `/home/ubuntu/richer-js-t370` @ `3ccf263f`，`node scripts/deploy-trading-strategy.cjs --commit`：✅ 已更新 v143 → v144；回读 DB v144 buy 8 / sell 20 配置一致）。运行中/存量实盘实验需重启才吃到新包+冷却机制；旧回测结果均为 v143 口径。
