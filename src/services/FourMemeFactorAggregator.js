@@ -176,6 +176,24 @@ const FIRST_BLOCK_BUYER_EXIT_DOWNTREND = Object.freeze({
 const MM_NO_BUY_EXIT_MIN_WAIT_MS = 2000;
 const MM_NO_BUY_EXIT_WINDOW_MS = 8000;
 const MM_NO_BUY_EXIT_MAX_BUY_BNB = 0.02;
+// T379 早期做市「单块砸盘太狠 + 没有像样承接 → 立即全清」硬出口（卖侧；2026-12-18 用户裁定「好，这么落吧」；
+//   静态依据 T374 / T374 续 五窗：早期做市三类型（mm_early_confirm / market_maker_regular_pit /
+//   market_maker_rhythm_pit）∧ 票龄 ≤30s ∧ 砸盘块前全史非尘成交额 ≤20BNB 时，单块累计卖出 ≥0.8BNB ∧
+//   块内最大单卖方 ≥0.3BNB ∧ 最新价自块前价跌 ≥15% → 观察 2s，期间承接买额 / 砸盘额 <50% → 立即全清。
+//   静态：n=11 五窗 Δ净 +0.1986 B（逐窗非负）。参数单一真相源=SLAM_NO_COVER。
+const SLAM_NO_COVER = Object.freeze({
+    maxTokenAgeSec: 30,       // 票龄上限（用户「票龄小」）
+    maxPreVolBnb: 20,         // 砸盘块前全史非尘成交额上限（用户「前期交易额小」）
+    minBlockSellBnb: 0.8,     // 砸盘块累计卖出下限（极端单块砸盘）
+    minTopSellerBnb: 0.3,     // 块内最大单卖方卖出下限（大户走了）
+    minDropPct: 15,           // 自块前价跌幅下限 %
+    observeMs: 2000,          // 砸盘后观察窗（承接判定）
+    maxCoverRatio: 0.5,       // 观察窗承接买额 / 砸盘额 < 0.5 → 没有像样承接
+    minDustBnb: 0.001,        // 与非尘 tick 门同线（回测缺省 minTickBnb）
+    ringMaxMs: 65000,         // 事件环只保留票龄 ≤65s 的早期 tick（规则只活跃在 ≤30s 段）
+    ringMaxLen: 5000,
+});
+const SLAM_NO_COVER_TYPES = Object.freeze(['mm_early_confirm', 'market_maker_regular_pit', 'market_maker_rhythm_pit']);
 /** T326 增量维护用：桶 buyMin 变化后重扫最小序两件（与 rtBookContribution 扫描序一致） */
 function _rtBookRefreshMin(bk) {
     let min1 = Infinity, w1 = null, min2 = Infinity;
@@ -2476,6 +2494,11 @@ class FourMemeFactorAggregator extends EventEmitter {
         // ── 可靠价链（回迁批 1：priceReliable 驱动秒桶/宽bar/峰值链/dd/ddConfirm/块链；
         //    chainLate 迟到 tick 不进链——秒桶/宽bar/峰值/块链全部只吃链上序递进的新价）──
         const priceReliable = !chainLate && priceBnb > 0 && !priceOutlier && bnbAmount >= this._fp.minPriceUpdateBnb;
+        // T379 早期砸盘硬出口原料：直推路径（回测 / 非 defer 虚拟）在此记一笔全量 tick（含真 sender）；
+        //   defer 路径价格段 sender 未定值，由 applyWalletTick 回推时补记（两条路径每 tick 恰记一次）
+        if (!deferWallet) {
+            this._noteSlamEvent(state, ts, blockNumber, logIdx, isBuy, bnbAmount, walletAddr, priceAccepted ? priceBnb : null);
+        }
         if (priceReliable) {
             state._relPriceBnb = priceBnb;
             // T334 首块最后一个可靠价（firstBlockNumber 块内末笔可靠价；firstBlockRiseFromLaunchPct 分子）
@@ -3907,6 +3930,10 @@ class FourMemeFactorAggregator extends EventEmitter {
         this._applyWalletAggregation(state, tick,
             { isBuy, bnbAmount, tokenAmount, blockNumber, smartBotEligible, deferred: true });
 
+        // T379 早期砸盘硬出口原料：defer 路径在钱包段回推时记一笔（真 sender 已定值；priceAccepted 经 collector 透传）
+        this._noteSlamEvent(state, tick.timestamp, blockNumber, tick.log_index, isBuy, bnbAmount,
+            tick.sender_address || tick.trader_address || null, tick.price_accepted === true && priceBnb > 0 ? priceBnb : null);
+
         let factors = null;
         if (opts.emitFactors !== false) {
             factors = this._buildFactorMap(state, tick.timestamp);
@@ -4434,6 +4461,118 @@ class FourMemeFactorAggregator extends EventEmitter {
      * T333 首块买入钱包清仓硬出口读点（引擎持仓路径调用）：本仓入场后 3 秒内首块买入钱包清仓 → 返回事件
      * { atMs, wallet }；无 / 未触发 / 无持仓 → null。仓位全清（clearBuyState）随 pos 删除自然清除。
      */
+    /**
+     * T379 早期单块砸盘无承接硬出口·原料记一笔（直推 / defer 钱包段各恰一次）：
+     *   仅票龄 ≤ringMaxMs 的早期 tick 入环（_slamRing）；环内按链上真序 (bn, li) 读点重放（与喂食序无关）。
+     *   p=该 tick 经价格接受（priceAccepted: !chainLate ∧ 非 outlier ∧ p>0）的价格，否则 null（承接价用最近接受价）。
+     */
+    _noteSlamEvent(state, ts, bn, li, isBuy, bnb, wallet, priceAcceptedBnb) {
+        if (!state || !Number.isFinite(ts)) return;
+        const base = Number.isFinite(state.createdAtMs) ? state.createdAtMs : state.firstTickAt;
+        if (Number.isFinite(base) && ts - base > SLAM_NO_COVER.ringMaxMs) {
+            if (state._slamRing && state._slamRing.length) state._slamRing = null;
+            return;
+        }
+        const bnN = bn != null && Number.isFinite(Number(bn)) ? Number(bn) : null;
+        const liN = li != null && Number.isFinite(Number(li)) ? Number(li) : null;
+        let ring = state._slamRing;
+        if (!ring) { ring = state._slamRing = []; }
+        ring.push({
+            ts,
+            bn: bnN,
+            li: liN,
+            buy: isBuy === true,
+            bnb: bnb > 0 ? bnb : 0,
+            w: wallet ? String(wallet).toLowerCase() : null,
+            p: priceAcceptedBnb > 0 ? priceAcceptedBnb : null,
+        });
+        if (ring.length > SLAM_NO_COVER.ringMaxLen) ring.splice(0, ring.length - SLAM_NO_COVER.ringMaxLen);
+    }
+
+    /**
+     * T379 早期单块砸盘无承接硬出口·读点（纯函数重放 _slamRing，全量逐 tick 链上序；不含钱包聚合之外的副作用）：
+     *   逐 tick 按链上真序 (bn, li) 重放：块参考价=进入该块前最近接受价；slam = 本块累计卖出（非尘）≥0.8 BNB ∧
+     *   块内最大单卖方 ≥0.3 BNB ∧ 最新价自块前价跌幅 ≥15% ∧ 块前全史成交额 ≤20 BNB；slam 后观察 2s：期间累计买额 /
+     *   砸盘额 <0.5 → 命中（命中 tick=观察判定 tick 的接受价）。只认「命中发生在环内最后一个事件」= as-of 当前 tick；
+     *   观察期承接达标 → 取消该次 slam 等待下一次。非早期/无 slam → null。
+     */
+    getSlamNoCoverExit(tokenAddress, nowMs) {
+        const state = this._states.get(tokenAddress);
+        if (!state || !state._slamRing || state._slamRing.length < 2) return null;
+        // 票龄门在引擎侧按 factors.tokenAgeSec 判；这里只需环存在（环只在早期记）
+        const evs = state._slamRing.slice().sort((a, b) => {
+            if (a.bn != null && b.bn != null && a.bn !== b.bn) return a.bn - b.bn;
+            if (a.bn != null && b.bn != null && a.li != null && b.li != null && a.li !== b.li) return a.li - b.li;
+            return a.ts - b.ts;
+        });
+        const C = SLAM_NO_COVER;
+        const pos = state._positions && state._positions.get(state._lastPositionKey || 'default');
+        const entryMs = pos ? (pos.buySignalAt ?? pos.buyTime ?? null) : null;
+        let entered = false;
+        let curBn = null, blk = null, lastRel = null, cumVol = 0, pending = null, hit = null;
+        for (let i = 0; i < evs.length; i++) {
+            const t = evs[i];
+            if (!entered) {
+                if (Number.isFinite(entryMs) && t.ts < entryMs) {
+                    // 入场前：只推进最近接受价与全史成交额（volBefore 口径），不检测 slam（静态口径=fire tick 之后）
+                    if (t.p != null && t.p > 0) lastRel = t.p;
+                    if (t.bnb >= C.minDustBnb) cumVol += t.bnb;
+                    continue;
+                }
+                entered = true;
+                curBn = null; blk = null; // 自入场后首 tick 起按新段重放（块参考价=入场前最近接受价）
+            }
+            if (t.bn !== curBn) {
+                curBn = t.bn;
+                blk = { ref: lastRel, sellBnb: 0, sellers: new Map(), volBefore: cumVol };
+            }
+            if (t.p != null && t.p > 0) lastRel = t.p;
+            const dust = !(t.bnb >= C.minDustBnb);
+            if (!dust) cumVol += t.bnb;
+            if (!dust && t.w && !t.buy) {
+                blk.sellBnb += t.bnb;
+                blk.sellers.set(t.w, (blk.sellers.get(t.w) || 0) + t.bnb);
+            }
+            const price = lastRel;
+            if (pending) {
+                if (!dust && t.buy) pending.cumBuy += t.bnb;
+                if (t.ts >= pending.ts + C.observeMs && price > 0) {
+                    const cover = pending.sellBnb > 0 ? (pending.cumBuy / pending.sellBnb) : Infinity;
+                    if (cover < C.maxCoverRatio) {
+                        hit = {
+                            hitMs: t.ts, hitBn: t.bn, hitLi: t.li, price,
+                            sellBnb: pending.sellBnb, topSellerBnb: pending.topSellerBnb,
+                            dropPct: pending.dropPct, volBefore: pending.volBefore,
+                            cumBuyBnb: pending.cumBuy, cover, delayMs: t.ts - pending.ts,
+                            slamBlock: pending.slamBlock,
+                        };
+                        break;
+                    }
+                    pending = null;
+                }
+            }
+            if (!pending && !hit && blk.sellBnb >= C.minBlockSellBnb && price > 0 && blk.ref > 0) {
+                let maxSel = 0;
+                for (const v of blk.sellers.values()) if (v > maxSel) maxSel = v;
+                const drop = (price / blk.ref - 1) * 100;
+                if (maxSel >= C.minTopSellerBnb && drop <= -C.minDropPct && blk.volBefore <= C.maxPreVolBnb) {
+                    pending = {
+                        ts: t.ts, sellBnb: blk.sellBnb, topSellerBnb: maxSel, dropPct: drop,
+                        volBefore: blk.volBefore, cumBuy: 0, slamBlock: t.bn,
+                    };
+                }
+            }
+        }
+        // as-of：只认命中在环内最后事件（等价于该 tick 到达当刻评估）；否则不返回旧命中
+        if (!hit) return null;
+        const last = evs[evs.length - 1];
+        if (hit.hitMs !== last.ts || hit.hitBn !== last.bn || hit.hitLi !== last.li) {
+            // 同秒/同位并列时允许以事件对象身份放宽：命中必须是最后事件本身
+            return null;
+        }
+        return hit;
+    }
+
     getFirstBlockBuyerExit(tokenAddress, positionKey = 'default') {
         const state = this._states.get(tokenAddress);
         if (!state) return null;
@@ -4788,6 +4927,8 @@ class FourMemeFactorAggregator extends EventEmitter {
             _lastPositionKey: null,
             // T333 首块买入钱包清仓硬出口原料：wallet → 首块内累计买入 BNB（wallet 段写点；setBuyState 快照 watch 集）
             _firstBlockBuyerBnb: new Map(),
+            // T379 早期单块砸盘无承接硬出口原料：票龄 ≤65s 的早期 tick 环（{ts,bn,li,buy,bnb,w,p}；读点纯函数重放）
+            _slamRing: null,
             // pending fire 峰（2026-10-15 双口径裁定，0xc7fe 案）：fire→成交窗内的冲高
             // 追踪，setBuyState 消费回填 highest/peakProfitPct 后即清；null=无进行中 fire
             _pendingBuyFire: null,        // T240 做市专属卖腿原料：本仓买入臂的 pointType（写一次，首买臂定终身——
@@ -10246,4 +10387,7 @@ FourMemeFactorAggregator.FIRST_BLOCK_BUYER_EXIT_DOWNTREND = FIRST_BLOCK_BUYER_EX
 FourMemeFactorAggregator.MM_NO_BUY_EXIT = Object.freeze({
     minWaitMs: MM_NO_BUY_EXIT_MIN_WAIT_MS, windowMs: MM_NO_BUY_EXIT_WINDOW_MS, maxBuyBnb: MM_NO_BUY_EXIT_MAX_BUY_BNB,
 });
+// T379 早期单块砸盘无承接硬出口参数 + 适用买入点类型（单一真相源——引擎 / 单测 / 台账对锁）
+FourMemeFactorAggregator.SLAM_NO_COVER = SLAM_NO_COVER;
+FourMemeFactorAggregator.SLAM_NO_COVER_TYPES = SLAM_NO_COVER_TYPES;
 module.exports = FourMemeFactorAggregator;

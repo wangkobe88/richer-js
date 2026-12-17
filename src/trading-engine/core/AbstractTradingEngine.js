@@ -3243,6 +3243,35 @@ class AbstractTradingEngine extends ITradingEngine {
     };
   }
 
+
+  /**
+   * T379 早期做市「单块砸盘太狠 + 没有像样承接 → 立即全清」硬出口（卖侧；2026-12-18 用户裁定落定）：
+   *   适用=早期做市三类型（mm_early_confirm / market_maker_regular_pit / market_maker_rhythm_pit）∧
+   *   票龄 ≤30s；砸盘块前全史非尘成交额 ≤20 BNB；单块累计卖出 ≥0.8 BNB ∧ 最大单卖方 ≥0.3 BNB ∧
+   *   最新价自块前价跌 ≥15% → 观察 2s（承接买额 / 砸盘额 <50%）=没有像样承接 → 立即全清（不过确认窗/过滤门）。
+   *   判据重放在 FA.getSlamNoCoverExit（纯函数读 _slamRing，只认命中发生在当 tick=as-of）；本方法做类型/票龄门。
+   */
+  _slamNoCoverExitHit(tokenAddress, factors, nowMs) {
+    if (!factors) return null;
+    const FA = require('../../services/FourMemeFactorAggregator');
+    const types = FA.SLAM_NO_COVER_TYPES;
+    if (!Array.isArray(types) || !types.includes(factors.boughtByPointType)) return null;
+    const age = factors.tokenAgeSec;
+    if (!(typeof age === 'number' && Number.isFinite(age) && age <= FA.SLAM_NO_COVER.maxTokenAgeSec)) return null;
+    return this._factorAggregator.getSlamNoCoverExit(tokenAddress, nowMs);
+  }
+
+  /** 硬出口卖腿定义（两引擎 _emitSlamNoCoverExitSell 共用）：全清、立即卖、不过确认窗与过滤门 */
+  _slamNoCoverExitStrategy(tokenAddress, hit = null) {
+    const desc = hit && Number.isFinite(hit.sellBnb)
+      ? `砸${hit.sellBnb.toFixed(2)}B/跌${Math.abs(hit.dropPct).toFixed(1)}%/承接${(hit.cover * 100).toFixed(0)}%`
+      : '单块砸盘无承接';
+    return {
+      id: 'slamNoCoverExit', name: `早期做市单块砸盘无承接离场(${desc})`,
+      action: 'sell', sellPercentage: 1, cards: 'all', bypassDebounce: true,
+      priority: 0, lockTokenAfterSell: false, maxExecutions: null, cumulativeLossLockPct: null,
+    };
+  }
 }
 
 module.exports = { AbstractTradingEngine };

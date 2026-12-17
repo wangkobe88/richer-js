@@ -2057,6 +2057,14 @@ class FourMemeWssTradingEngine extends AbstractTradingEngine {
             `${token.symbol || tokenAddress.slice(0, 10)} 无新买盘离场异常: ${e.message}`));
         return;
       }
+      // T379 早期做市单块砸盘无承接硬出口（早期做市三类型 ∧ 票龄 ≤30s）：触发即全清（不过确认窗/过滤门）
+      const _slamHit = this._slamNoCoverExitHit(tokenAddress, factors, Date.now());
+      if (_slamHit) {
+        this._emitSlamNoCoverExitSell(token, factors, Date.now(), _slamHit)
+          .catch(e => this.logger.error(this._experimentId, 'SlamNoCoverExit',
+            `${token.symbol || tokenAddress.slice(0, 10)} 单块砸盘无承接离场异常: ${e.message}`));
+        return;
+      }
       // 引擎级止损双腿（tick 即时路径）：命中优先于策略腿——保命腿不等策略评估
       const _slHit = this._stopLossHit(factors);
       if (_slHit) {
@@ -3635,6 +3643,17 @@ class FourMemeWssTradingEngine extends AbstractTradingEngine {
   async _emitNoBuyExitSell(token, factors, nowMs, hit = null) {
     const strategy = this._noBuyExitStrategy(token.token, hit);
     this.logger.info(this._experimentId, 'NoBuyExit',
+      `${token.symbol || token.token.slice(0, 10)} 触发${strategy.name} | profitPercent=${factors.profitPercent?.toFixed(1)}%`);
+    return this._emitSellSignal(token, strategy, factors, null);
+  }
+
+  /**
+   * T379 早期做市单块砸盘无承接硬出口（实时版；T333 / T347 同族：bypass 立即全清，不走卖确认窗 / 卖出过滤门）。
+   */
+  async _emitSlamNoCoverExitSell(token, factors, nowMs, hit = null) {
+    const h = hit || this._factorAggregator.getSlamNoCoverExit(token.token, nowMs);
+    const strategy = this._slamNoCoverExitStrategy(token.token, h);
+    this.logger.info(this._experimentId, 'SlamNoCoverExit',
       `${token.symbol || token.token.slice(0, 10)} 触发${strategy.name} | profitPercent=${factors.profitPercent?.toFixed(1)}%`);
     return this._emitSellSignal(token, strategy, factors, null);
   }

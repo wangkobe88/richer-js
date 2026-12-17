@@ -10925,3 +10925,16 @@ AND tradedBlkCount >= 3 AND minMaxBlockSpan >= 3
 - 同步受影响单测：`_test_gate_layer` D6h/D6k/D6p（unfired 下未激活的 steady 专属臂改为不计算 hit=false，放行结论不变）；显式臂调用源码锁测试改为 `evalArm('code', () => armX(...))` 形态（`high_hold_gate_arms` / `prior_buyers_gone` / `dev_unwound` / `dust_padded_crowd` / `mm_big_buyer_dumping` / `mm_burst_then_dry` / `mm_giant_buy_block` / `mm_holder_stall` / `mm_pull_speed_arms` / `mm_pure_pair`）；相关核心单测全部通过。
 
 *状态*：本地实现+单测完成；未跑远端回测（决策中性，仅少算未激活臂/展示字段）。信号页非激活臂门行显示 `-` 且 hit=false（原为展示命中值），`gateLayer.summary.hit` 同口径缩小。
+
+---
+
+## T379 早期做市「单块砸盘太狠 + 没有像样承接 → 立即全清」硬出口 `slamNoCoverExit`（引擎机制；2026-12-18 用户裁定「好，这么落吧」）
+
+*起因/裁定*：用户看 `t370-w0` 票 SNOWGUY `0xd116602cbc4febec922e9bc3f65b433c314e7777`（11:07:04 首块 0.70B 买家单块清仓 0.9865B，−22.7%；11:07:06 反弹无承接时未被任何卖腿卖出，11:07:13 被 `profitLockExit` −35.08% 全清）提出「单个块砸盘太狠立即卖」并要求限定「**前期，交易额小，票龄小**」；T374 / T374 续 五窗静态扫描定稿候选（早期做市三类型 ∧ 票龄≤30s ∧ 砸盘块前全史成交额≤20B；单块卖≥0.8B ∧ 最大单卖方≥0.3B ∧ 自块前价跌≥15% → 观察 2s 承接/砸盘<50% → 全清；n=11 / Δ净 +0.1986 B 逐窗非负）→ 用户「好，这么落吧」。
+
+*实现（硬出口，与 `firstBlockExit` / `noBuyExit` 同族：全清、立即卖、不过确认窗 / 卖出过滤门；零新因子键 / 零策略包 / 零 PT/FP 改动）*：
+- **FA（`src/services/FourMemeFactorAggregator.js`）**：常量 `SLAM_NO_COVER` = `{maxTokenAgeSec:30, maxPreVolBnb:20, minBlockSellBnb:0.8, minTopSellerBnb:0.3, minDropPct:15, observeMs:2000, maxCoverRatio:0.5, minDustBnb:0.001, ringMaxMs:65000, ringMaxLen:5000}` + `SLAM_NO_COVER_TYPES = ['mm_early_confirm','market_maker_regular_pit','market_maker_rhythm_pit']`（静态挂载导出）。state 新增 `_slamRing`：钱包段/直推路径 `_noteSlamEvent` 只记票龄 ≤65s 早期 tick（`{ts,bn,li,buy,bnb,w,p}`；直推在 `processTick` 价格段 `priceAccepted` 后记，defer 在 `applyWalletTick` 钱包段用真 sender + `tick.price_accepted` 记——两条路径每 tick 恰记一次）。读点 `getSlamNoCoverExit(tokenAddress)` 纯函数：按链上真序 (bn,li) 重放环（自入场锚 `buySignalAt ?? buyTime` 起才检测 slam，入场前只累计 `lastRel`/`cumVol`）；块参考价=入块前最近接受价；非尘（≥0.001）块累计卖出 ≥0.8 ∧ 块内最大单卖方 ≥0.3 ∧ `(price/ref−1)×100 ≤ −15` ∧ 块前全史成交额 ≤20 → 起 2s 观察：期间累计买额/砸盘额 <0.5 → 命中（命中当 tick 的接受价；承接达标取消、新 slam 可重起）；**as-of：只认命中发生在环内最后事件（当 tick）**。
+- **引擎**：`AbstractTradingEngine._slamNoCoverExitHit(tokenAddress, factors, nowMs)`（类型 ∈ 早期做市三类型 ∧ `tokenAgeSec ≤30` → FA 读点）与 `_slamNoCoverExitStrategy`（`id:'slamNoCoverExit'`、`name:早期做市单块砸盘无承接离场(砸X B/跌Y%/承接Z%)`、cards all、bypassDebounce、P0、全清、无锁/无上限）；两引擎持仓 tick 路径挂点顺序 **premise → firstBlockExit → noBuyExit → slamNoCoverExit → 引擎止损 → 策略卖腿**；`BacktestEngine._emitSlamNoCoverExitSell` / `FourMemeWssTradingEngine._emitSlamNoCoverExitSell`（同 noBuyExit 硬出口形态）。
+- 单测：新增 `test/_test_early_slam_exit.cjs`（20 条：A 重放真值表 12 条含阈值边界/观察窗/恰 50% 承接/取消重置/入场前不追溯；B 两阶段 defer ≡ 直推；C 类型×票龄门×常量×卖腿形状；D 两引擎接线顺序源码锁）。相关既有单测（first_block_exit / mm_no_buy_exit / entry_premise / fourmeme_fa_factors / fa_factor_map_hot_path / mm_*_type / sell_debounce_leg_config / signals_leg_lookup / profit_lock_exit / sell_gate_layer / corrective_reentry / replay_yield / backtest_trigger_factor_subset / backtest_block_clock / fa_backtest_speedups）全通过。
+
+*状态*：代码落 main（commit 见下）；**引擎 A/B 待跑**（需同代码 ctl vs arm 五窗，等 182 空闲后启动）；无策略包部署（硬出口非包卖腿）。
