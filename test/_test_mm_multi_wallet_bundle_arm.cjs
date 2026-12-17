@@ -98,7 +98,7 @@ console.log('A. 纯函数真值表 + 版本与注册');
 const arm = FP.armMmMultiWalletBundle;
 check('A1 版本 FP86 / PT175；常量 60；注册：显式激活臂集末位、门码 [本臂]、门码总数 57、类别=参与结构', () => {
   assert.strictEqual(FP.FACTOR_PREBUY_VERSION, 'FP104');
-  assert.strictEqual(R.POINT_TYPE_VERSION, 'PT195');
+  assert.strictEqual(R.POINT_TYPE_VERSION, 'PT196');
   assert.strictEqual(FP.MM_MULTI_WALLET_BUNDLE_MIN_SHARE_PCT, 60);
   assert.ok(FP.ACTIVATION_ONLY_ARM_CODES.has(ARM));
   assert.strictEqual([...FP.ACTIVATION_ONLY_ARM_CODES].slice(-(14))[0], 'mm_exact_roundtrip', '显式激活臂集倒数第六');

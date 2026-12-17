@@ -9997,3 +9997,21 @@ AND tradedBlkCount >= 3 AND minMaxBlockSpan >= 3
 - `src/web/static/js/experiment_token_returns.js`：短名表加 `mm_recovery_reentry: '做市回补'`。
 - 单测：新增 `test/_test_mm_recovery_reentry.cjs`（30 条：classifyExitKind 真值表 + hardStopLoss 反证 / FA 白名单 / 注册表逐字锁 / P30 腿形状 + preFilter 并集 / 条件逐子句恰线与 fail-closed / 案源 237 tick 重放 + other 反证 / 未知因子防线 / 短名）；`test/_test_corrective_reentry.cjs` 扩展至 34 条（A5 mm_exit 反证、B5 白名单、D/E/F 新类型与 P30）；25 个版本锁测试同步 PT195；腿数/绑定断言（point_types_picker A1/A8/A9/A10、strategy_pack F1/F2、mm_regular_type A3/B1、high_hold_retail C1/E2、sell_debounce_leg_config F1、smart_money_trend_climb A2、prior_buyers_gone C8 版本行）同步。
 - 状态：代码已落 main（`b09f75df`）；主包已在 182 `b09f75df` 上 `node scripts/deploy-trading-strategy.cjs --commit` 部署 **v134 → v135**（回读 `strategy_library`：version=135 / buyLegs=24 / P30=`mm_recovery_reentry`）；**四窗引擎 A/B 尚未跑**；运行中实验/实盘需重启才吃到 PT195 / 主包 v135。
+
+## T354 早买待确认（`mm_early_confirm`）确认逻辑改回纯形态判据：关闭确认帧补门（`confirmGate:false`，PT196；2026-12-17）
+
+*起因*：用户看回测实验 `75d65db7-7dff-4098-a5ed-f88fd0f5d6e9`（completed）信号页票 `0x72427f7d4e3a284859df6f3f0c4209a393eb7777`，问「买入后立马卖出了是为啥」。
+
+*案源复盘*：
+- 14:25:36.45（回测模拟时刻）买入信号 `d2181577…`：`pointType = mm_early_confirm`（早买待确认；0.2 BNB / 4 卡；fire 价 `currentVsLaunchPct=87.8`、`tradesNetBuyRatioLongWin=41.66`）。买入帧 `mm_heavy_sell_pressure` 不命中（净买比 ≤50 但当前价较发行价 87.8% ≤ 110% 低价豁免）。
+- 14:25:37.35（+0.9s）确认腿 P26 触发买信号 `0e2f3e75…`（此时分类 `market_maker_regular_pit`，普通做市币形态/活跃度判据成立；`currentVsLaunchPct=120.38`）→ 进入 T319 续二 续二 的「确认帧补门」`_premiseConfirmGate`：按此刻分类出的普通做市币 policy 把统一门层再过一遍。统一门层拒（首个有效拒 `factor_gate_mm_heavy_sell_pressure`）：`mm_heavy_sell_pressure` 命中（`tradesNetBuyRatioLongWin=48.04 <= 50 ∧ currentVsLaunchPct=120.38 > 110`——价格 0.9 秒内从 87.8% 跨过 110% 豁免线）；同时 `mm_famous_heavy` 也命中（`famousBuySharePct=9.09 >= 8`）。
+- 确认腿被门拒 = 前提不成立 → 硬出口 `premiseExit`「前提不成立离场(确认腿的门拒 fp:factor_gate_mm_heavy_sell_pressure)」立即全清（信号 `b6984df7…`，`holdDuration=0.55s`，浮盈 +16.98%：0.2 → 0.23396 BNB）。
+- 用户反馈：「价格变高了，所以做市币不成立？价格高不应该成为做市币不成立的理由吧，不应该是看形态吗」→ 裁定「我认为不要通过因子过滤门臂确认是做市币，就使用做市币的基本形态/活跃度等信息判断就可以」。
+- 另查：`mm_heavy_sell_pressure` 本身在 T313 续十五 审计已被列为「拦错存疑」臂（w1 4 条拦得对，w2 7 条均值 +117.9%；ALM/快速致富等），「复核对拍」列在待裁定第 4 项未做。确认腿自身信号行 `0e2f3e75…` 的门层按普通做市币 policy 评（`mm_heavy_sell_pressure` 与 `mm_famous_heavy` 均 `blocked=true`）；`_premiseConfirmGate` 会经 `stripConfirmGateSkipArms` 跳过 `mm_famous_heavy`，但 `mm_heavy_sell_pressure` 不在跳过集——补门仍以 `mm_heavy_sell_pressure` 为有效拒（与日志 `factor_gate_mm_heavy_sell_pressure` 一致）。
+
+*落地（2026-12-17）*：
+- `src/market-analysis/point-type-router.js`：`POINT_TYPE_VERSION` PT195 → **PT196**；`mm_early_confirm.premise` 加 **`confirmGate: false`**——`_premiseObserve` 走既有分支：前提成立（普通做市币 condition 判据求值为真）即直接确认，不再调用 `_premiseConfirmGate` / 统一门层 / 因子过滤门臂。确认腿被门拒只是不加仓（不执行买），早买仓位继续持有、转由做市卖腿管理；3 秒内普通做市币判据不成立仍照旧 `premiseExit` 硬出口。
+- 引擎 `AbstractTradingEngine._premiseArmAtFill`：**补透传 `confirmGate: p.confirmGate`**（原只传 `{confirmTypeId, sinceMs, timeoutMs}` 三字段，FA `setEntryPremise` 缺省 `confirmGate !== false → true`，只改注册表不会生效）；`entry-premise.js` 零改动（`confirmGate` 可选键与 false 分支 T319 续二 起已存在；`_premiseConfirmGate` / `stripConfirmGateSkipArms` 机制保留）。
+- `scripts/mm-early-study/ab-definition-confirm.cjs`：`PREMISE` 同步加 `confirmGate: false`（与现行注册表逐字段一致）。
+- 单测：`test/_test_entry_premise.cjs`（A9 / B4 / I3 期望改 `confirmGate:false` + 新增 G2b 透传锁存 / K6b 现行注册表全链路确认零门层，**89 条全绿**）；26 个版本钉测试同步 PT195→PT196；`_test_prior_buyers_gone_arm.cjs` 版本白名单追加 196；受影响 33 个单测文件全绿。
+- 状态：代码已落 main；**四窗引擎 A/B 未跑**；运行中实验 / 实盘需重启才吃到 PT196（首次确认帧行为变化：确认腿被门拒时早买仓位不再离场）。

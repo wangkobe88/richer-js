@@ -2942,6 +2942,8 @@ class AbstractTradingEngine extends ITradingEngine {
    * 策略买成交点（两引擎同款；紧随 markEntryWeakZhuang）：买入信号类型带 premise（注册表）→ 锁存
    * 「待确认」（sinceMs=成交时刻：实时=墙钟、回测=成交虚拟时刻）；不带 → 清（覆盖写=每个仓位各自一份）。
    * 机制未启用 → 直接返回（锁存永不为空，存量实验零开销）。
+   * T354：`confirmGate` 随前提一起锁存（p.confirmGate 来自 normalizePremise；false = 前提成立直接确认、不过确认帧补门；
+   * 缺省 undefined → FA 归一为 true 保持旧行为）。
    * @returns {boolean} 是否锁存了前提
    */
   _premiseArmAtFill(tokenAddress, pointTypeId, fillMs) {
@@ -2952,7 +2954,7 @@ class AbstractTradingEngine extends ITradingEngine {
       return false;
     }
     const ok = this._factorAggregator.setEntryPremise(tokenAddress,
-      { confirmTypeId: p.confirmTypeId, sinceMs: fillMs, timeoutMs: p.timeoutMs });
+      { confirmTypeId: p.confirmTypeId, sinceMs: fillMs, timeoutMs: p.timeoutMs, confirmGate: p.confirmGate });
     if (ok) {
       this.logger.info(this._experimentId, 'EntryPremise',
         `早买待确认 | ${tokenAddress.slice(0, 10)} 前提=${p.confirmTypeId} 时限=${p.timeoutMs / 1000}s（超时未成立=硬出口全清）`);

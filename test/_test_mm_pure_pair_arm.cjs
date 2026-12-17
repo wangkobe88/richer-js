@@ -404,7 +404,7 @@ check('C4 与做市四门同清单：链序=卖压门 → 臭名门 → 巨大�
 });
 check('C5 ★注册表真 policy 经决策核：普通做市币的激活清单 ≡ 四臂 + 本臂 + FP77 两条点位形态臂（本臂倒数第三位）；resolveGateActivation 原样进 fpActiveArms', () => {
   const mm = R.POINT_TYPES.find((t) => t.id === 'market_maker_regular_pit');
-  assert.strictEqual(R.POINT_TYPE_VERSION, 'PT195');
+  assert.strictEqual(R.POINT_TYPE_VERSION, 'PT196');
   assert.deepStrictEqual(mm.policy.factorCheckArmActivate, [...MM4, ARM, 'mm_fast_block_pull', 'mm_pulse_leg', 'mm_burst_then_dry', 'mm_holder_stall', 'mm_multi_wallet_bundle', 'mm_exact_roundtrip', 'mm_big_block_buy', 'mm_first_block_pump_fade', 'mm_famous_heavy']);
   const act = GL.resolveGateActivation(mm.policy);
   assert.strictEqual(act.fp, 'skip');

@@ -17,7 +17,7 @@
  *   H 两引擎接线：买成交点 / 持仓路径 / 时限扫描 / 硬出口形状（源码锁 + 引擎真方法行为）+ 端到端（真 FA 因子表）
  *   I A/B 对拍包构造纯函数（ab-definition-confirm.cjs）
  *   J 早买腿不得妨碍确认腿（续：冷却锚撤回 / 让位 / 撤回回合）——首轮对拍三种妨碍的事故现场反证
- *   K 确认帧补门（续二：前提成立的那一刻按确认类型的 policy 再过一遍门；确认腿会拒=硬出口；不写信号行）
+ *   K 确认帧补门（续二机制保留；T354 起现行注册表 mm_early_confirm 设 confirmGate:false 关闭：前提成立直接确认）
  *   L 前提离场撤回回合时复位入场锚（续三：再买回来的仓位重新成为首买；★捆绑拉盘离场腿误触发事故现场反证）
  *
  * 用法：node test/_test_entry_premise.cjs
@@ -152,7 +152,7 @@ const REG = [
     const withPremise = PTR.POINT_TYPES.filter((t) => t.premise !== undefined && t.premise !== null);
     assert.deepStrictEqual(withPremise.map((t) => t.id), ['mm_early_confirm']);
     assert.deepStrictEqual(EP.normalizePremise(withPremise[0], PTR.POINT_TYPES),
-      { confirmTypeId: 'market_maker_regular_pit', timeoutMs: 3000, confirmGate: true });
+      { confirmTypeId: 'market_maker_regular_pit', timeoutMs: 3000, confirmGate: false }, 'T354 起 confirmGate:false（确认只看普通做市币形态/活跃度判据，不再过统一门层/因子过滤门臂）');
     assert.strictEqual(withPremise[0].active, true);
     EP.assertRegistryPremisesValid(PTR.POINT_TYPES);
   });
@@ -182,7 +182,7 @@ console.log('B. 前提表解析（resolvePremiseByType / resolveEnginePremise）
     const { PACK_DEFINITION } = require('../scripts/deploy-trading-strategy.cjs');
     assert.deepStrictEqual(EP.resolveEnginePremise(PTR.POINT_TYPES, null, PACK_DEFINITION.buyLegs), {
       enabled: true,
-      byType: { mm_early_confirm: { confirmTypeId: 'market_maker_regular_pit', timeoutMs: 3000, confirmGate: true } },
+      byType: { mm_early_confirm: { confirmTypeId: 'market_maker_regular_pit', timeoutMs: 3000, confirmGate: false } },
     });
     assert.deepStrictEqual(EP.resolveEnginePremise(PTR.POINT_TYPES, { mm_early_confirm: false }, PACK_DEFINITION.buyLegs),
       { enabled: false, byType: {} }, '实验级停用早买类型 → 不启用');
@@ -370,6 +370,17 @@ console.log('G. 引擎行为（AbstractTradingEngine 真方法 × 桩 this）');
     ctx._premiseArmAtFill(ADDR, 'early', FILL);
     assert.strictEqual(ctx._premiseArmAtFill(ADDR, null, FILL), false);
     assert.strictEqual(fa.getEntryPremise(ADDR), null);
+  });
+  check('G2b ★T354：_premiseArmAtFill 透传 confirmGate（false 落锁存；不给/true 缺省 true）', () => {
+    const fa = newFA();
+    const ctx = mkEngineCtx(fa);
+    ctx._premiseByType.early.confirmGate = false;
+    assert.strictEqual(ctx._premiseArmAtFill(ADDR, 'early', FILL), true);
+    assert.strictEqual(fa.getEntryPremise(ADDR).confirmGate, false, 'confirmGate:false 随前提锁存（T354 修：原只传三字段丢 confirmGate）');
+    const fa2 = newFA(); const ctx2 = mkEngineCtx(fa2);
+    ctx2._premiseByType.early.confirmGate = true;
+    ctx2._premiseArmAtFill(ADDR, 'early', FILL);
+    assert.strictEqual(fa2.getEntryPremise(ADDR).confirmGate, true);
   });
   check('G3 待确认：时限内前提不成立 = wait；前提成立 = confirmed（写一次，记确认时刻）；此后恒 none', () => {
     const fa = newFA();
@@ -635,9 +646,9 @@ console.log('I. A/B 对拍包构造纯函数（scripts/mm-early-study/ab-definit
   check('I3 注册表条目：active:true、premise 恰为 {confirmType: 普通做市币, timeoutSec: 3} 且过启动防线归一化；★落地后 main 注册表里的条与对拍定义逐字段相同', () => {
     const e = DEF.buildEntry();
     assert.strictEqual(e.id, DEF.TYPE_ID); assert.strictEqual(e.active, true);
-    assert.deepStrictEqual(e.premise, { confirmType: DEF.CONFIRM_TYPE_ID, timeoutSec: 3 });
+    assert.deepStrictEqual(e.premise, { confirmType: DEF.CONFIRM_TYPE_ID, timeoutSec: 3, confirmGate: false });
     assert.deepStrictEqual(EP.normalizePremise(e, [...PTR.POINT_TYPES.slice(0, -1), e, PTR.POINT_TYPES[PTR.POINT_TYPES.length - 1]]),
-      { confirmTypeId: DEF.CONFIRM_TYPE_ID, timeoutMs: 3000, confirmGate: true }, '对拍臂不写 confirmGate = 缺省开（确认帧补门）');
+      { confirmTypeId: DEF.CONFIRM_TYPE_ID, timeoutMs: 3000, confirmGate: false }, 'T354 起对拍臂与现行注册表一致 confirmGate:false（关闭确认帧补门）');
     assert.strictEqual(e.condition, DEF.CONDITION);
     const live = PTR.POINT_TYPES.find((t) => t.id === DEF.TYPE_ID);
     assert.ok(live, '落地后 main 注册表应有早买类型');
@@ -1046,6 +1057,20 @@ console.log('K. 确认帧补门（T319 续二 续二：前提成立的那一刻 
     assert.strictEqual(off.gateCalls.length + legacy.gateCalls.length, 0);
     // 没有前提 / 已确认 → 调补门也是 no-op
     assert.strictEqual(await off._premiseConfirmGate(TOKEN, F_YES, T0 + 600), 'none', '已确认（无评估标记）→ 补门 no-op');
+  });
+  check('K6b ★T354 现行注册表 mm_early_confirm（confirmGate:false）经 _premiseArmAtFill 全链路：前提成立 → 直接 confirmed，零门层调用 / 零确认帧分类调用', () => {
+    const live0 = PTR.POINT_TYPES.find((t) => t.id === 'mm_early_confirm');
+    const np = EP.normalizePremise(live0, PTR.POINT_TYPES);
+    assert.strictEqual(np.confirmGate, false, '现行注册表 mm_early_confirm confirmGate:false');
+    const ctx = mkGateCtx();
+    ctx._premiseByType = { early: { ...np } };
+    ctx._premiseEval = EP.createPremiseEvaluator([{ id: np.confirmTypeId, condition: 'actTotalBnb >= 2.5' }]);
+    ctx.arm(T0);
+    assert.strictEqual(ctx._factorAggregator.getEntryPremise(ADDR).confirmGate, false, '锁存保留 confirmGate:false');
+    assert.strictEqual(ctx._premiseObserve(ADDR, F_YES, T0 + 500), 'confirmed');
+    assert.strictEqual(ctx._factorAggregator.getEntryPremise(ADDR).confirmed, true);
+    assert.strictEqual(ctx.gateCalls.length, 0, '零统一门层调用（不再过因子过滤门臂）');
+    assert.strictEqual(ctx.classifyCalls, 0, '零确认帧分类调用');
   });
   check('K7 评估期间仓位被别的腿平掉（锁存已清）→ none：不确认、不离场', async () => {
     const ctx = mkGateCtx().arm(T0);
