@@ -6,8 +6,10 @@
 //   「所有的上涨绝大多数来自多捆绑 block，形态感觉非常差……做市币买入捆绑居多没问题，但是多钱包捆绑占比多，
 //    显然是没人参与，能不能控？」→「只能针对 market_maker_regular_pit，增加一个因子门，先干掉 ≥60 的吧」
 //
-// 臂 = FA 新键 bundle4WalletBuyerSharePct >= 60（买入钱包中在「同块 >=4 个买入钱包」的块里买过的钱包占比 %；
-//   多钱包捆绑买家并集 ÷ 全史买入钱包数 ×100；块集合全史不裁、含 fire 所在当前开放块；null=尚无买入钱包 fail-open）。
+// 臂 = FA 新键 bundle4WalletBuyerSharePct >= 60 ∧ bundle4WalletPerWalletMedianBnb < 0.14（T366：多钱包块内每钱包买额中位——
+//   小额捆绑为主才拦，大额捆绑豁免）。sharePct=买入钱包中在「同块 >=4 个买入钱包」的块里买过的钱包占比 %；
+//   多钱包捆绑买家并集 ÷ 全史买入钱包数 ×100；块集合全史不裁、含 fire 所在当前开放块；null=尚无买入钱包 fail-open。
+//   perWalletMedianBnb=同块 >=4 买入钱包的各块里每个钱包在该块累计买入额的合并中位数（BNB；无多钱包块 null fail-open）。
 // 显式激活臂（ACTIVATION_ONLY）末位、不进常规臂链、仅普通做市币 policy factorCheckArmActivate 激活才拦；
 //   mm_early_confirm 不激活，且 premise 确认帧补门跳过本臂（CONFIRM_GATE_SKIP_ARM_CODES / stripConfirmGateSkipArms）。
 // 静态依据（w48 三窗 a0492195/7cf6f6ec/9715271e，普通做市币 112 回合）：命中 15 回合 1 胜（6.7%）Σ−0.7490 B /
@@ -39,6 +41,8 @@ function check(name, fn) {
 
 const ARM = 'mm_multi_wallet_bundle';
 const KEY = 'bundle4WalletBuyerSharePct';
+const MED = 'bundle4WalletPerWalletMedianBnb';
+const SMALL = 0.14;
 const MM_ID = 'market_maker_regular_pit';
 const T0 = 1700000000000;
 const noopLogger = { info() {}, warn() {}, error() {}, debug() {} };
@@ -77,7 +81,7 @@ function feedDefer(blocks, walletOrder) {
   for (const r of rows) fa.processTick(r, { emitFactors: false, deferWallet: true });
   const order = walletOrder || rows.map((_, i) => i);
   for (const i of order) fa.applyWalletTick(rows[i]);
-  return fa.buildFactorMap(addr, T0 + 1000)[KEY];
+  return fa.buildFactorMap(addr, T0 + 1000);
 }
 function cleanSnapshot() {
   return { ticks: [{ dt: 400 }], wallets: [{ maxBuyBnb: 0.2994 }], buyDerived: {}, cheatDerived: {} };
@@ -96,10 +100,11 @@ const viaReg = (policy, tf) => FP.evaluateFactorPreBuy(cleanSnapshot(), { ...eng
 
 console.log('A. 纯函数真值表 + 版本与注册');
 const arm = FP.armMmMultiWalletBundle;
-check('A1 版本 FP86 / PT175；常量 60；注册：显式激活臂集末位、门码 [本臂]、门码总数 57、类别=参与结构', () => {
-  assert.strictEqual(FP.FACTOR_PREBUY_VERSION, 'FP110');
-  assert.strictEqual(R.POINT_TYPE_VERSION, 'PT209');
+check('A1 版本 FP111 / PT210；常量 60 / 0.14；注册：显式激活臂集末位、门码 [本臂]、门码总数 74、类别=参与结构', () => {
+  assert.strictEqual(FP.FACTOR_PREBUY_VERSION, 'FP111');
+  assert.strictEqual(R.POINT_TYPE_VERSION, 'PT210');
   assert.strictEqual(FP.MM_MULTI_WALLET_BUNDLE_MIN_SHARE_PCT, 60);
+  assert.strictEqual(FP.MM_MULTI_WALLET_BUNDLE_SMALL_PER_WALLET_MEDIAN_BNB, 0.14);
   assert.ok(FP.ACTIVATION_ONLY_ARM_CODES.has(ARM));
   assert.strictEqual([...FP.ACTIVATION_ONLY_ARM_CODES].slice(-(16))[0], 'mm_exact_roundtrip', '显式激活臂集倒数第六');
   assert.strictEqual([...FP.ACTIVATION_ONLY_ARM_CODES].slice(-(15))[0], 'mm_big_block_buy', '显式激活臂集倒数第五（T329）');
@@ -114,19 +119,29 @@ check('A1 版本 FP86 / PT175；常量 60；注册：显式激活臂集末位、
   assert.strictEqual(FP.factorGateCategory(ARM), 'participation');
   assert.strictEqual(FP.FACTOR_GATE_CATEGORY_BY_ID[ARM], 'participation');
 });
-check('A2 真值表：60 命中；59.99 不命中；63.64（live 票读数）命中；0 有证据零值不命中且读数保留', () => {
-  assert.deepStrictEqual(arm({ [KEY]: 60 }), { hit: true, sharePct: 60 });
-  assert.deepStrictEqual(arm({ [KEY]: 59.99 }), { hit: false, sharePct: 59.99 });
-  assert.strictEqual(arm({ [KEY]: 63.64 }).hit, true);
-  assert.deepStrictEqual(arm({ [KEY]: 0 }), { hit: false, sharePct: 0 });
+check('A2 真值表（T366 双条件）：share>=60 ∧ 每钱包中位<0.14 才命中；share 59.99 不命中；中位 >=0.14 大额豁免不命中；中位恰 0.14 豁免（严格小于）；0 不命中', () => {
+  assert.deepStrictEqual(arm({ [KEY]: 60, [MED]: 0.1 }), { hit: true, sharePct: 60, perWalletMedianBnb: 0.1 });
+  assert.strictEqual(arm({ [KEY]: 63.64, [MED]: 0.114 }).hit, true, 'T325 案源票 0.114 仍拦');
+  assert.strictEqual(arm({ [KEY]: 71.43, [MED]: 0.1633 }).hit, false, 'CARDS 0.163 大额豁免');
+  assert.deepStrictEqual(arm({ [KEY]: 59.99, [MED]: 0.1 }), { hit: false, sharePct: 59.99, perWalletMedianBnb: 0.1 });
+  assert.deepStrictEqual(arm({ [KEY]: 70, [MED]: SMALL }), { hit: false, sharePct: 70, perWalletMedianBnb: SMALL });
+  assert.strictEqual(arm({ [KEY]: 70, [MED]: SMALL + 0.0001 }).hit, false);
+  assert.strictEqual(arm({ [KEY]: 70, [MED]: SMALL - 0.0001 }).hit, true);
+  assert.deepStrictEqual(arm({ [KEY]: 0, [MED]: 0.05 }), { hit: false, sharePct: 0, perWalletMedianBnb: 0.05 });
 });
-check('A3 缺证据 fail-open：null / undefined / NaN / 字符串 / ±Infinity / 因子表缺席 → 不命中，读数 null', () => {
+check('A3 缺证据 fail-open：share 缺/非数值 → 不命中；中位缺/非数值 → 不命中（读数 null）；因子表缺席 → 全 null', () => {
   for (const v of [null, undefined, NaN, '60', Infinity, -Infinity]) {
-    const r = arm({ [KEY]: v });
+    const r = arm({ [KEY]: v, [MED]: 0.1 });
     assert.strictEqual(r.hit, false, String(v));
     assert.strictEqual(r.sharePct, null, String(v));
   }
-  for (const tf of [null, undefined, {}]) assert.deepStrictEqual(arm(tf), { hit: false, sharePct: null });
+  for (const v of [null, undefined, NaN, '0.1', Infinity, -Infinity]) {
+    const r = arm({ [KEY]: 80, [MED]: v });
+    assert.strictEqual(r.hit, false, `MED=${String(v)}`);
+    assert.strictEqual(r.sharePct, 80);
+    assert.strictEqual(r.perWalletMedianBnb, null);
+  }
+  for (const tf of [null, undefined, {}]) assert.deepStrictEqual(arm(tf), { hit: false, sharePct: null, perWalletMedianBnb: null });
 });
 
 console.log('B. FA 新键 bundle4WalletBuyerSharePct（真实 FA，逐 tick 喂）');
@@ -169,11 +184,11 @@ check('B7 ★两阶段喂食（deferWallet）乱序回推收敛：6 笔买入（
   const blocks = [[100, [[W(1), 0.1], [W(2), 0.1], [W(3), 0.1], [W(4), 0.1]]], [101, [[W(5), 0.1], [W(6), 0.1]]]];
   const expected = 66.67;
   assert.strictEqual(feedDirect(blocks)[KEY], expected);
-  assert.strictEqual(feedDefer(blocks, null), expected, '两阶段链上序');
+  assert.strictEqual(feedDefer(blocks, null)[KEY], expected, '两阶段链上序');
   // 全部 6! = 720 种钱包段到达序暴力对拍（含块 100 第 4 个钱包/块 101 钱包先到等）
   const rowsIdx = [0, 1, 2, 3, 4, 5]; let n = 0; const bad = [];
   const permute = (k) => {
-    if (k === rowsIdx.length) { n++; const v = feedDefer(blocks, rowsIdx.slice()); if (v !== expected) bad.push(rowsIdx.join(',') + '=' + v); return; }
+    if (k === rowsIdx.length) { n++; const v = feedDefer(blocks, rowsIdx.slice())[KEY]; if (v !== expected) bad.push(rowsIdx.join(',') + '=' + v); return; }
     for (let i = k; i < rowsIdx.length; i++) { [rowsIdx[k], rowsIdx[i]] = [rowsIdx[i], rowsIdx[k]]; permute(k + 1); [rowsIdx[k], rowsIdx[i]] = [rowsIdx[i], rowsIdx[k]]; }
   };
   permute(0);
@@ -186,7 +201,7 @@ check('B8 ★晚到钱包把已闭合的 3 钱包块补成 4 钱包块：差量�
   const expected = +(100 * 4 / 6).toFixed(2); // 多钱包 {w1,w2,w3,w6} / 总 {w1..w6}
   assert.strictEqual(feedDirect(blocks)[KEY], expected);
   // 两阶段：rows 序 [100:w1,100:w2,100:w3,100:w6,101:w4,102:w5] → 钱包段 w6 最后到（行序 0,1,2,4,5,3）
-  assert.strictEqual(feedDefer(blocks, [0, 1, 2, 4, 5, 3]), expected);
+  assert.strictEqual(feedDefer(blocks, [0, 1, 2, 4, 5, 3])[KEY], expected);
   // 再测 3 钱包块 + 2 钱包块：已闭合 2 钱包块补成 4 钱包块时 4 个都并入；总买家 6 → 4/6=66.67（重叠 w2 去重 → 块100{w1,w2,w3,w4} 块101{w2,w5} 总 {w1..w5}=5 → 4/5=80）
   const blocks2 = [[100, [[W(1), 0.1], [W(2), 0.1], [W(3), 0.1], [W(4), 0.1]]], [101, [[W(2), 0.1], [W(5), 0.1]]]];
   assert.strictEqual(feedDirect(blocks2)[KEY], 80);
@@ -194,6 +209,7 @@ check('B8 ★晚到钱包把已闭合的 3 钱包块补成 4 钱包块：差量�
 check('B9 getFactorKeys 探针含键 / FactorBuilder 透传 / ConditionEvaluator / 因子表键为普通数值键（无展开）', () => {
   const fa = mkFA();
   assert.ok(fa.getFactorKeys().has(KEY));
+  assert.ok(fa.getFactorKeys().has(MED));
   assert.strictEqual(buildFactorValuesForTimeSeries({ [KEY]: 63.64 })[KEY], 63.64);
   assert.ok(buildFactorValuesForTimeSeries({})[KEY] == null);
   const { ConditionEvaluator } = require('../src/strategies/ConditionEvaluator.js');
@@ -201,6 +217,44 @@ check('B9 getFactorKeys 探针含键 / FactorBuilder 透传 / ConditionEvaluator
   assert.strictEqual(ev.validateCondition(`${KEY} >= 60`, fa.getFactorKeys()).valid, true);
   assert.strictEqual(ev.evaluate(`${KEY} >= 60`, { [KEY]: 60 }), true);
   assert.strictEqual(ev.evaluate(`${KEY} >= 60`, { [KEY]: null }), false);
+});
+
+
+check('B10 ★T366 新键口径：每钱包买额中位 = 同块 >=4 钱包的各块内每钱包该块累计买入额的合并中位数；3 钱包块不计、同钱包同块累加、偶数取均值、无多钱包块 null', () => {
+  const f1 = feedDirect([[100, [[W(1), 0.1], [W(2), 0.2], [W(3), 0.3], [W(4), 0.4]]]]);
+  assert.strictEqual(f1[MED], 0.25);
+  // 3 钱包块（金额再大也不计入）→ 中位仍 0.25
+  const f2 = feedDirect([[100, [[W(1), 0.1], [W(2), 0.2], [W(3), 0.3], [W(4), 0.4]]], [101, [[W(5), 5], [W(6), 5], [W(7), 5]]]]);
+  assert.strictEqual(f2[MED], 0.25);
+  // 同钱包同块多笔累加：w1 0.05+0.05=0.1 → 同 f1
+  const f3 = feedDirect([[100, [[W(1), 0.05], [W(1), 0.05], [W(2), 0.2], [W(3), 0.3], [W(4), 0.4]]]]);
+  assert.strictEqual(f3[MED], 0.25);
+  // 两个 4 钱包块：[0.1..0.4] + [0.5..0.8] → 8 值中位 (0.4+0.5)/2 = 0.45
+  const f4 = feedDirect([[100, [[W(1), 0.1], [W(2), 0.2], [W(3), 0.3], [W(4), 0.4]]], [101, [[W(5), 0.5], [W(6), 0.6], [W(7), 0.7], [W(8), 0.8]]]]);
+  assert.strictEqual(f4[MED], 0.45);
+  // 3→4 跨线：块 100 先 3 钱包，后续第 4 个钱包（另一块之后）到达 → 金额全部计入
+  const fCross = feedDirect([[100, [[W(1), 0.1], [W(2), 0.2], [W(3), 0.3]]], [101, [[W(9), 9]]], [100, [[W(4), 0.4]]]]);
+  assert.strictEqual(fCross[MED], 0.25);
+  // 无 >=4 钱包块 / 无买入 → null
+  assert.strictEqual(feedDirect([[100, [[W(1), 0.1], [W(2), 0.2], [W(3), 0.3]]]])[MED], null);
+  assert.strictEqual(feedDirect([])[MED], null);
+  // 卖出不计入金额（同块卖单不影响）
+  const fSell = feedDirect([[100, [[W(1), 0.1], [W(2), 0.2], [W(3), 0.3], [W(4), 0.4]]]], [{ type: 'sell', blk: 100, li: 9, w: W(1), bnb: 9 }]);
+  assert.strictEqual(fSell[MED], 0.25);
+});
+check('B11 ★T366 两阶段喂食乱序回推收敛：新键任意钱包段到达序结果相同（含同块多笔累加）', () => {
+  const blocks = [[100, [[W(1), 0.1], [W(2), 0.2], [W(1), 0.3], [W(3), 0.2], [W(4), 0.4]]], [101, [[W(5), 0.05], [W(6), 0.7], [W(7), 0.8], [W(8), 0.9]]]];
+  // 块100 每钱包: w1 0.4, w2 0.2, w3 0.2, w4 0.4；块101: 0.05,0.7,0.8,0.9
+  // 8 值 [0.05,0.2,0.2,0.4,0.4,0.7,0.8,0.9] → 中位 (0.4+0.4)/2 = 0.4
+  const expected = 0.4;
+  assert.strictEqual(feedDirect(blocks)[MED], expected);
+  const n = blocks[0][1].length + blocks[1][1].length;
+  const idx = Array.from({ length: n }, (_, i) => i);
+  const order = idx.slice();
+  for (let k = 0; k < 24; k++) {
+    for (let i = n - 1; i > 0; i--) { const j = (k * 7 + i * 3) % (i + 1); [order[i], order[j]] = [order[j], order[i]]; }
+    assert.strictEqual(feedDefer(blocks, order.slice())[MED], expected, `arrival ${order.join(',')}`);
+  }
 });
 
 console.log('C. 激活范围 / 门层分派 / 确认帧补门跳过');
@@ -219,19 +273,27 @@ check('C1 ★激活面：仅 market_maker_regular_pit 一个类型（mm_early_co
   }
 });
 check('C2 ★真门层分派（普通做市币真 policy）：63.64 → 拒 reason=mm_multi_wallet_bundle、门行三元组全真；59.99 → 过且本臂门行 [未命中, 激活, 不拦]；键缺席 → 过', () => {
-  const hit = viaReg(pol(MM_ID), { [KEY]: 63.64 });
+  const hit = viaReg(pol(MM_ID), { [KEY]: 63.64, [MED]: 0.114 });
   assert.deepStrictEqual([hit.pass, hit.reason, hit.arms], [false, ARM, [ARM]]);
   assert.deepStrictEqual(triple(hit), [true, true, true]);
   assert.ok(hit.rawHits.includes(ARM));
-  const ok = viaReg(pol(MM_ID), { [KEY]: 59.99 });
+  const ok = viaReg(pol(MM_ID), { [KEY]: 59.99, [MED]: 0.1 });
   assert.deepStrictEqual([ok.pass, ok.reason], [true, null]);
   assert.deepStrictEqual(triple(ok), [false, true, false]);
   const missing = viaReg(pol(MM_ID), {});
   assert.deepStrictEqual([missing.pass, missing.reason], [true, null]);
   assert.deepStrictEqual(triple(missing), [false, true, false]);
+  // T366 大额捆绑豁免：share 80 但每钱包中位 0.1633 → 不拦、门行 hit=false 读数保留
+  const big = viaReg(pol(MM_ID), { [KEY]: 80, [MED]: 0.1633 });
+  assert.deepStrictEqual([big.pass, big.reason], [true, null]);
+  assert.deepStrictEqual(triple(big), [false, true, false]);
+  // 缺新键（旧形状）→ fail-open 不拦
+  const noMed = viaReg(pol(MM_ID), { [KEY]: 80 });
+  assert.deepStrictEqual([noMed.pass, noMed.reason], [true, null]);
+  assert.deepStrictEqual(triple(noMed), [false, true, false]);
 });
 check('C3 早买待确认真 policy + 确认帧补门跳过：早买帧不激活；普通 policy 经 stripConfirmGateSkipArms 后也不拦（其余 10 臂保留）', () => {
-  const early = viaReg(pol('mm_early_confirm'), { [KEY]: 80 });
+  const early = viaReg(pol('mm_early_confirm'), { [KEY]: 80, [MED]: 0.1 });
   assert.deepStrictEqual([early.pass, early.reason], [true, null]);
   assert.deepStrictEqual(triple(early), [true, false, false], '早买帧本臂只算不激活');
   const stripped = FP.stripConfirmGateSkipArms(pol(MM_ID));
@@ -243,23 +305,23 @@ check('C3 早买待确认真 policy + 确认帧补门跳过：早买帧不激活
   assert.strictEqual(earlyStripped.factorCheckArmActivate.length, 12);
   assert.ok(!earlyStripped.factorCheckArmActivate.includes('mm_famous_heavy'));
   assert.strictEqual(FP.stripConfirmGateSkipArms(null), null);
-  const conf = viaReg(stripped, { [KEY]: 80 });
+  const conf = viaReg(stripped, { [KEY]: 80, [MED]: 0.1 });
   assert.deepStrictEqual([conf.pass, conf.reason], [true, null], '确认帧补门跳过本臂 → 不拦');
   assert.strictEqual(row(conf).activated, false);
   // 其余臂照常拦：旧臂命中仍在确认帧有效
-  const oldHit = viaReg(stripped, { [KEY]: 80, bundle2WalletBnbSharePct: 95.45 });
+  const oldHit = viaReg(stripped, { [KEY]: 80, [MED]: 0.1, bundle2WalletBnbSharePct: 95.45 });
   assert.strictEqual(oldHit.reason, 'mm_pure_pair_share');
 });
 check('C4 cheatOnly 不激活；常规臂链只展示；armExempt 可撤；其余类型逐个放行', () => {
-  const cheat = FP.evaluateFactorPreBuy(cleanSnapshot(), { armClass: 'cheat', trendFactors: { [KEY]: 80 } });
+  const cheat = FP.evaluateFactorPreBuy(cleanSnapshot(), { armClass: 'cheat', trendFactors: { [KEY]: 80, [MED]: 0.1 } });
   assert.deepStrictEqual([...triple(cheat), cheat.pass], [true, false, false, true]);
-  const raw = FP.evaluateFactorPreBuy(cleanSnapshot(), { trendFactors: { [KEY]: 80 } });
+  const raw = FP.evaluateFactorPreBuy(cleanSnapshot(), { trendFactors: { [KEY]: 80, [MED]: 0.1 } });
   assert.deepStrictEqual([raw.pass, ...triple(raw)], [true, true, false, false]);
-  const ex = viaReg({ ...pol(MM_ID), factorCheckArmExempt: [ARM] }, { [KEY]: 80 });
+  const ex = viaReg({ ...pol(MM_ID), factorCheckArmExempt: [ARM] }, { [KEY]: 80, [MED]: 0.1 });
   assert.deepStrictEqual([ex.pass, ...triple(ex)], [true, true, false, false]);
   for (const t of R.POINT_TYPES) {
     if (!t || !t.policy || t.id === MM_ID) continue;
-    const r = viaReg(t.policy, { [KEY]: 80 });
+    const r = viaReg(t.policy, { [KEY]: 80, [MED]: 0.1 });
     assert.deepStrictEqual([r.pass, r.reason], [true, null], t.id);
     assert.strictEqual(triple(r)[2], false, `${t.id} 不得拦`);
   }
@@ -273,7 +335,7 @@ check('C5 ★确认帧补门接线：AbstractTradingEngine._premiseConfirmGate �
 
 console.log('D. 门行 / 文案 / 镜像 / 接线源码锁');
 check('D1 门行末位=本臂（high_hold_long_gap 之后）；label / value / line 写明键与 >=60% 与口径；类别=参与结构', () => {
-  const r = viaReg(pol(MM_ID), { [KEY]: 63.64 });
+  const r = viaReg(pol(MM_ID), { [KEY]: 63.64, [MED]: 0.114 });
   const ids = r.gates.map((g) => g.id);
   assert.strictEqual(ids[ids.length - (5)], 'high_hold_ma60_deep_fall');
   assert.strictEqual(ids[ids.length - (6)], 'high_hold_thin_turnover');
@@ -292,9 +354,9 @@ check('D1 门行末位=本臂（high_hold_long_gap 之后）；label / value / l
   assert.strictEqual(ids[ids.length - (19)], 'high_hold_long_gap');
   assert.strictEqual(ids.length, 85);
   const g = row(r);
-  assert.strictEqual(g.label, '参与结构·多钱包捆绑买盘占比过高');
-  assert.ok(g.value.includes('63.64%'), g.value);
-  assert.ok(g.line.includes(`${KEY}>=60%`) && g.line.includes('同块 >=4 个买入钱包') && g.line.includes('独立散户参与'), g.line);
+  assert.strictEqual(g.label, '参与结构·小额多钱包捆绑买盘占比过高');
+  assert.ok(g.value.includes('63.64%') && g.value.includes('0.114B'), g.value);
+  assert.ok(g.line.includes(`${KEY}>=60%`) && g.line.includes(`${MED}<0.14`) && g.line.includes('同块 >=4 个买入钱包') && g.line.includes('独立散户参与') && g.line.includes('大额捆绑'), g.line);
   assert.strictEqual(g.category, 'participation');
   // 键缺席读数如实「—」
   const rNo = viaReg(pol(MM_ID), {});
@@ -313,10 +375,13 @@ check('D3 接线源码锁：FA 写点/状态/读点；因子门臂函数/onlyHit
   assert.ok(fa.includes('state._multiWalletBlockBuyers.add(walletAddr);'), 'FA 过线后新钱包并入');
   assert.ok(fa.includes("const _bundle4WalletBuyerSharePct = state._buyerAddresses.size > 0"), 'FA 读点标量');
   assert.ok(fa.includes('bundle4WalletBuyerSharePct: _bundle4WalletBuyerSharePct,'), 'FA 普通键（无展开）');
+  assert.ok(fa.includes('_blockBuyWalletBnbAll: new Map()'), 'T366 FA 状态初始化');
+  assert.ok(fa.includes('bundle4WalletPerWalletMedianBnb: _bundle4WalletPerWalletMedianBnb,'), 'T366 FA 新键普通键（无展开）');
   const fp = fs.readFileSync(path.join(__dirname, '..', 'src', 'market-analysis', 'factor-pre-buy-check.js'), 'utf8');
   assert.ok(fp.includes('const MM_MULTI_WALLET_BUNDLE_MIN_SHARE_PCT = 60;'));
+  assert.ok(fp.includes('const MM_MULTI_WALLET_BUNDLE_SMALL_PER_WALLET_MEDIAN_BNB = 0.14;'));
   assert.ok(fp.includes('function armMmMultiWalletBundle(tf)'));
-  assert.ok(fp.includes("id: 'mm_multi_wallet_bundle', label: '参与结构·多钱包捆绑买盘占比过高',"));
+  assert.ok(fp.includes("id: 'mm_multi_wallet_bundle', label: '参与结构·小额多钱包捆绑买盘占比过高',"));
   assert.ok(fp.includes("mm_multi_wallet_bundle: 'participation'") && fp.includes("mm_multi_wallet_bundle: ['mm_multi_wallet_bundle']"));
   assert.ok(fp.includes('...highHoldLongGapCode, ...mmMultiWalletBundleCode, ...highHoldChg60BandCode, ...mmExactRoundtripCode, ...mmBigBlockBuyCode, ...highHoldMean180PremiumCode, ...mmFirstBlockPumpFadeCode, ...mmFamousHeavyCode, ...highHoldMachineNetBuyCode, ...mmEarlyHighAthCode, ...mmEarlyLowExactSellCode, ...marketNewbornHotCode, ...highHoldThinRoundtripCode, ...highHoldThinTurnoverCode, ...highHoldMa60DeepFallCode, ...highHoldNearPeakHighCapCode, ...highHoldHolderShrinkCode, ...mmThinMainBlocksCode, ...mmTailQuietCode];'), 'onlyHits 接线');
   assert.ok(fp.includes('highHoldLongGap, mmMultiWalletBundle, highHoldChg60Band, mmExactRoundtrip, mmBigBlockBuy, highHoldMean180Premium, mmFirstBlockPumpFade, mmFamousHeavy, highHoldMachineNetBuy, mmEarlyHighAth, mmEarlyLowExactSell, marketNewbornHot, highHoldThinRoundtrip, highHoldThinTurnover, highHoldMa60DeepFall, highHoldNearPeakHighCap, highHoldHolderShrink, mmThinMainBlocks, mmTailQuiet, holderTrendLoss,'), 'buildFactorGates 接线');

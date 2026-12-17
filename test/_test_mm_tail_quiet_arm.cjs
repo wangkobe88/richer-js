@@ -1,6 +1,6 @@
 #!/usr/bin/env node
 'use strict';
-// T358：做市买点帧门·买点前尾窗买盘空白臂 mm_tail_quiet（FP110 / PT202）零 DB 零网络单测
+// T358：做市买点帧门·买点前尾窗买盘空白臂 mm_tail_quiet（FP111 / PT202）零 DB 零网络单测
 // 判据 = FA 新键 tailBuyBnb6s <= 0.99（买点前最近 6 秒累计买单额 ≤0.99 BNB——连一笔像样买单都没有 =
 //   临近买点买盘空白、流动性断档；做市币要求持续流动性，对空块/买盘空白不能接受）。
 // 案源：第0窗 w0-1216-1217 回测 幸运小羊 0x4dd3392ba279516ba91c7bd54e2423ef0dc37777（P26 普通做市币
@@ -51,9 +51,9 @@ const triple = (r, id = ARM) => { const g = row(r, id); return [g.hit, g.activat
 const viaReg = (policy, tf) => FP.evaluateFactorPreBuy(cleanSnapshot(), { armAllow: policy.factorCheckArmActivate, armExempt: policy.factorCheckArmExempt, trendFactors: tf });
 
 console.log('A. 纯函数真值表 + 版本与注册');
-check('A1 版本 FP110 / PT209；常量 0.99 / 5；注册：显式激活臂集末位、门码表末位、门码 [本臂]、类别=活跃度流动性、确认帧补门跳过', () => {
-  assert.strictEqual(FP.FACTOR_PREBUY_VERSION, 'FP110');
-  assert.strictEqual(PTR.POINT_TYPE_VERSION, 'PT209');
+check('A1 版本 FP111 / PT210；常量 0.99 / 5；注册：显式激活臂集末位、门码表末位、门码 [本臂]、类别=活跃度流动性、确认帧补门跳过', () => {
+  assert.strictEqual(FP.FACTOR_PREBUY_VERSION, 'FP111');
+  assert.strictEqual(PTR.POINT_TYPE_VERSION, 'PT210');
   assert.strictEqual(FP.MM_TAIL_QUIET_MAX_TAIL_BUY_BNB, 0.99);
   assert.strictEqual(FP.MM_TAIL_QUIET_MIN_PREV_GAP_BLOCKS, 5);
   assert.ok(FP.ACTIVATION_ONLY_ARM_CODES.has(ARM));
@@ -69,10 +69,10 @@ check('A1 版本 FP110 / PT209；常量 0.99 / 5；注册：显式激活臂集�
   assert.ok(!stripped.factorCheckArmActivate.includes(ARM), '确认帧补门剔除本臂');
   assert.ok(pol(MM_ID).factorCheckArmActivate.includes(ARM), '普通买点帧 policy 原样保留');
 });
-check('A2 合取真值表（FP110）：tailBuyBnb6s<=0.99 ∧ prevTickGapBlocks>=5（至少空 4 块）；花花形状（无空窗 t6=0.5422/gap=0）不命中；案源命中', () => {
+check('A2 合取真值表（FP111）：tailBuyBnb6s<=0.99 ∧ prevTickGapBlocks>=5（至少空 4 块）；花花形状（无空窗 t6=0.5422/gap=0）不命中；案源命中', () => {
   assert.deepStrictEqual(arm({ tailBuyBnb6s: 0.99, prevTickGapBlocks: 5 }), { hit: true, tailBuyBnb6s: 0.99, tailBuyBnb4s: null, prevTickGapBlocks: 5, prevTickGapSec: null });
   assert.strictEqual(arm({ tailBuyBnb6s: 0.99, prevTickGapBlocks: 4 }).hit, false, '空窗门槛恰线外侧（块差 4 = 空 3 块）不命中');
-  assert.strictEqual(arm({ tailBuyBnb6s: 0.99, prevTickGapBlocks: 2 }).hit, false, '块差 2（仅空 1 块）不再命中（FP109 线 2 → FP110 线 5）');
+  assert.strictEqual(arm({ tailBuyBnb6s: 0.99, prevTickGapBlocks: 2 }).hit, false, '块差 2（仅空 1 块）不再命中（FP109 线 2 → FP111 线 5）');
   assert.strictEqual(arm({ tailBuyBnb6s: 0.9901, prevTickGapBlocks: 5 }).hit, false, '买额超线');
   assert.strictEqual(arm({ tailBuyBnb6s: 0, prevTickGapBlocks: 9 }).hit, true, '有证据零值（最近 6s 无买单）+ 空窗也要命中');
   assert.strictEqual(arm({ tailBuyBnb6s: 0.1033, prevTickGapBlocks: 9 }).hit, true, '案源 幸运小羊 fire 帧（空 8 块）');
@@ -178,7 +178,7 @@ check('C2 信号页类别镜像对锁 + 模板脚本版本 ≥477 + 触发层条
 });
 check('C3 接线源码锁：版本行 / 常量 / 臂函数 / 门行 / onlyHits / buildFactorGates / 导出 / 注册表 policy / FA 新键接线 / FactorBuilder', () => {
   const fp = fs.readFileSync(path.join(ROOT, 'src', 'market-analysis', 'factor-pre-buy-check.js'), 'utf8');
-  assert.ok(fp.includes("const FACTOR_PREBUY_VERSION = 'FP110';") && fp.includes('T358 做市买点帧门·买点前尾窗买盘空白臂 mm_tail_quiet'));
+  assert.ok(fp.includes("const FACTOR_PREBUY_VERSION = 'FP111';") && fp.includes('T358 做市买点帧门·买点前尾窗买盘空白臂 mm_tail_quiet'));
   assert.ok(fp.includes('const MM_TAIL_QUIET_MAX_TAIL_BUY_BNB = 0.99;') && fp.includes('const MM_TAIL_QUIET_MIN_PREV_GAP_BLOCKS = 5;'));
   assert.ok(fp.includes('function armMmTailQuiet(tf)'));
   const armSrc = fp.slice(fp.indexOf('function armMmTailQuiet(tf)'), fp.indexOf('\n}', fp.indexOf('function armMmTailQuiet(tf)')) + 2);
@@ -191,7 +191,7 @@ check('C3 接线源码锁：版本行 / 常量 / 臂函数 / 门行 / onlyHits /
   assert.ok(fp.includes("MM_TAIL_QUIET_MAX_TAIL_BUY_BNB, MM_TAIL_QUIET_MIN_PREV_GAP_BLOCKS, armMmTailQuiet,"));
   assert.ok(fp.includes("'mm_famous_heavy', 'mm_tail_quiet']);"));
   const rsrc = fs.readFileSync(path.join(ROOT, 'src', 'market-analysis', 'point-type-router.js'), 'utf8');
-  assert.ok(/const POINT_TYPE_VERSION = 'PT209';/.test(rsrc) && /PT207=2026-12-17 T363 修订/.test(rsrc) && /PT206=2026-12-17 T358 修订/.test(rsrc));
+  assert.ok(/const POINT_TYPE_VERSION = 'PT210';/.test(rsrc) && /PT207=2026-12-17 T363 修订/.test(rsrc) && /PT206=2026-12-17 T358 修订/.test(rsrc));
   assert.ok(/PT201=2026-12-17 T357 修订二/.test(rsrc), '旧版本注记保留');
   assert.strictEqual((rsrc.match(/'mm_tail_quiet'/g) || []).length, 1, '注册表带引号臂码恰 1 处（仅普通做市币清单）');
   assert.ok(rsrc.includes("'mm_first_block_pump_fade', 'mm_famous_heavy', 'mm_thin_main_blocks', 'mm_tail_quiet'],"));

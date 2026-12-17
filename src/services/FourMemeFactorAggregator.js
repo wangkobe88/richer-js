@@ -3738,6 +3738,16 @@ class FourMemeFactorAggregator extends EventEmitter {
                             state._multiWalletBlockBuyers.add(walletAddr);
                         }
                     }
+                    // T366 多钱包块内每钱包买额中位原料（bundle4WalletPerWalletMedianBnb）：
+                    // 写点=_blockBuyWalletsAll 同处（wallet 段、真 sender、每行恰一次）；累加=交换律、
+                    // 全史不裁 → defer 乱序回推收敛。写入时点不判断块是否过线——过线后读点按块内
+                    // 钱包数 >=4 过滤；3→4 跨线时此前 3 个钱包的金额已在表中，无需补录。
+                    let _bwb = state._blockBuyWalletBnbAll.get(blockNumber);
+                    if (!_bwb) {
+                        _bwb = new Map();
+                        state._blockBuyWalletBnbAll.set(blockNumber, _bwb);
+                    }
+                    _bwb.set(walletAddr, (_bwb.get(walletAddr) || 0) + bnbAmount);
                 }
             }
             // ── 等额买簇原料（T74 2026-10-26 0x8c4a…7777 对倒案）：amountKey → 同额买入
@@ -4706,6 +4716,10 @@ class FourMemeFactorAggregator extends EventEmitter {
             _multiWalletBlockBuyers: new Set(), // T325 多钱包捆绑买盘钱包占比（bundle4WalletBuyerSharePct 分子）：
                                      //   在任一「同块 >=4 个买入钱包」的块里买过的钱包并集；全史不裁、
                                      //   写点=_blockBuyWalletsAll 同处（wallet 段），Set.add 幂等 → defer 乱序收敛
+            _blockBuyWalletBnbAll: new Map(), // T366 多钱包块内每钱包买额中位原料：blk → Map(买入钱包 → 该块累计买入 BNB)；
+                                     //   全史不裁（与 _blockBuyWalletsAll 同款）、写点同处（wallet 段，真 sender）、
+                                     //   累加=交换律 → defer 乱序回推收敛；读点取「块内买入钱包数 >=4」各块里
+                                     //   每个钱包的该块累计买额的合并中位数（bundle4WalletPerWalletMedianBnb）
             _rtWalletBuyTok: new Map(),   // T326 原数往返（钱包级）：wallet → 累计买入 token 量
             _rtWalletSellTok: new Map(),  // T326 原数往返（钱包级）：wallet → 累计卖出 token 量
             _rtWalletExactCount: 0,       // T326 累计买 ≈ 累计卖（精确往返）的钱包数
@@ -8579,6 +8593,22 @@ class FourMemeFactorAggregator extends EventEmitter {
         const _bundle4WalletBuyerSharePct = state._buyerAddresses.size > 0
             ? parseFloat((100 * state._multiWalletBlockBuyers.size / state._buyerAddresses.size).toFixed(2))
             : null;
+        // T366 多钱包块内每钱包买额中位（BNB）：块内买入钱包数 >=4 的块，取块内每个钱包在该块的累计
+        // 买入额（_blockBuyWalletBnbAll），全部多钱包块的钱包买额合并后取中位数（偶数取中间两数均值，
+        // 4 位小数）；无 >=4 钱包块 → null（缺证据 fail-open）。need 守护：回测触发子集构建不含本键时跳过遍历
+        let _bundle4WalletPerWalletMedianBnb = null;
+        if (_need('bundle4WalletPerWalletMedianBnb')) {
+            const _pwVals = [];
+            for (const _pwMap of state._blockBuyWalletBnbAll.values()) {
+                if (_pwMap.size >= 4) for (const _pwV of _pwMap.values()) _pwVals.push(_pwV);
+            }
+            if (_pwVals.length > 0) {
+                _pwVals.sort((a, b) => a - b);
+                const _pwMid = _pwVals.length >> 1;
+                const _pwMed = _pwVals.length % 2 === 1 ? _pwVals[_pwMid] : (_pwVals[_pwMid - 1] + _pwVals[_pwMid]) / 2;
+                _bundle4WalletPerWalletMedianBnb = parseFloat(_pwMed.toFixed(4));
+            }
+        }
         // T326 原数买回原数卖回三键（先算成标量再写普通键；分母/缺证据口径见各键注）
         const _exactRoundTripWalletSharePct = state._buyerAddresses.size > 0
             ? parseFloat((100 * state._rtWalletExactCount / state._buyerAddresses.size).toFixed(2))
@@ -9441,6 +9471,10 @@ class FourMemeFactorAggregator extends EventEmitter {
             //  fail-closed；有买入钱包但无 >=4 钱包块 = 0 有证据零值）。做市买点帧门 mm_multi_wallet_bundle
             //  的判据键（普通做市币专属）。
             bundle4WalletBuyerSharePct: _bundle4WalletBuyerSharePct,
+            // T366 多钱包块内每钱包买额中位（BNB）：同块 >=4 个买入钱包的各块里，每个买入钱包在该块累计
+            // 买入额的合并中位数（全史不裁、含当前开放块；无 >=4 钱包块 = null 缺证据）。做市买点帧门
+            // mm_multi_wallet_bundle 的「小额捆绑才拦、大额捆绑豁免」金额判据键（仅普通做市币激活）。
+            bundle4WalletPerWalletMedianBnb: _bundle4WalletPerWalletMedianBnb,
             // T326 原数买回原数卖回三键（做市买点帧门 mm_exact_roundtrip / FP88 判据源，仅普通做市币激活）：
             // exactRoundTripWalletSharePct = 累计买入 token ≈ 累计卖出 token 的钱包数 ÷ 全史买入钱包数 ×100
             //   （同钱包精确往返平仓；无买入钱包=null fail-open）
