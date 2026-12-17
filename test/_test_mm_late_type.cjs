@@ -1,6 +1,6 @@
 #!/usr/bin/env node
 /**
- * T363 做市币-后段做市（market_maker_late_pit / PT204 / 主包 P31）零 DB 零网络单测。
+ * T363 做市币-后段做市（market_maker_late_pit / PT205 / 主包 P31）零 DB 零网络单测。
  *
  * 用户指令（2026-12-17）：「增加一个新的买入臂，理念跟做市币基本一致，但是侧重于代币发出后一段时间
  * 才形成做市形态的代币。例如 tradesPerSecSinceLaunch ≥ 1.5 / tradedBlkCount ≤ 70 需要改成基于
@@ -10,7 +10,7 @@
  *
  * A. 新 FA 窗口键口径：actTradesPerSec / tradedBlkWin30s / bundle2WalletBnbShareWinPct（含边界与 defer 乱序）；
  *    子集快速路径逐键等于全量；FactorBuilder 时序快照透传
- * B. 注册表条目 PT204：active:false / 判据逐字 / policy 全豁+塞单门 / 排位紧跟 mm_early_confirm；
+ * B. 注册表条目 PT205：active:false / 判据逐字 / policy 全豁+塞单门 / 排位紧跟 mm_early_confirm；
  *    判据引用的键全在 FA 键集；SFM / MMY 实盘帧真值表 + 每条子句边界
  * C. 两层同文：主包 P31 绑定新类型、condition ≡ 注册表、signalGate 同 P26、buyPhase first / cards 4；
  *    preFilter 红线 14（下界 45s=0.75min，不抬首回合并集下界 0.05）；validatePack 通过
@@ -237,9 +237,9 @@ check('A6 子集快速路径（buildTriggerFactorMap）三新键逐键等于全�
 
 // ═══════════════════════════════════════════════════════════════════════════
 console.log('B. 注册表条目与判据真值表');
-check('B1 注册表条目：PT204 / active:false / label / condition ≡ 草案 / policy 全豁+塞单门 / 排位紧跟 mm_early_confirm', () => {
+check('B1 注册表条目：PT205 / active:false / label / condition ≡ 草案 / policy 全豁+塞单门 / 排位紧跟 mm_early_confirm', () => {
     assert.ok(LATE, 'market_maker_late_pit 缺失');
-    assert.strictEqual(R.POINT_TYPE_VERSION, 'PT204');
+    assert.strictEqual(R.POINT_TYPE_VERSION, 'PT205');
     assert.strictEqual(LATE.active, false, '试验臂：active:false 缺省不激活');
     assert.strictEqual(LATE.label, '做市币-后段做市-每块有交易-同块钱包成对买入-台阶式拉盘-中途回调次低价坑');
     assert.strictEqual(LATE.condition, LATE_COND);

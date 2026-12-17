@@ -85,7 +85,7 @@ const W = (n) => '0x' + String(n).padStart(40, '0');
 
 console.log('A. 纯函数真值表 armMmPurePairShare + 注册');
 check('A1 版本=FP76 / 常量 92 + 注册三件（显式激活臂集末位、门码、类别=组织性）', () => {
-  assert.strictEqual(FP.FACTOR_PREBUY_VERSION, 'FP108');
+  assert.strictEqual(FP.FACTOR_PREBUY_VERSION, 'FP109');
   assert.strictEqual(FP.MM_PURE_PAIR_MIN_SHARE_PCT, 92);
   assert.ok(FP.ACTIVATION_ONLY_ARM_CODES.has(ARM));
   assert.deepStrictEqual(FP.GATE_ARM_CODES[ARM], [ARM]);
@@ -404,7 +404,7 @@ check('C4 与做市四门同清单：链序=卖压门 → 臭名门 → 巨大�
 });
 check('C5 ★注册表真 policy 经决策核：普通做市币的激活清单 ≡ 四臂 + 本臂 + FP77 两条点位形态臂（本臂倒数第三位）；resolveGateActivation 原样进 fpActiveArms', () => {
   const mm = R.POINT_TYPES.find((t) => t.id === 'market_maker_regular_pit');
-  assert.strictEqual(R.POINT_TYPE_VERSION, 'PT204');
+  assert.strictEqual(R.POINT_TYPE_VERSION, 'PT205');
   assert.deepStrictEqual(mm.policy.factorCheckArmActivate, [...MM4, ARM, 'mm_fast_block_pull', 'mm_pulse_leg', 'mm_burst_then_dry', 'mm_holder_stall', 'mm_multi_wallet_bundle', 'mm_exact_roundtrip', 'mm_big_block_buy', 'mm_first_block_pump_fade', 'mm_famous_heavy', 'mm_thin_main_blocks', 'mm_tail_quiet']);
   const act = GL.resolveGateActivation(mm.policy);
   assert.strictEqual(act.fp, 'skip');

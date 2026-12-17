@@ -57,8 +57,8 @@ const viaReg = (policy, tf) => FP.evaluateFactorPreBuy(cleanSnapshot(), { ...eng
 
 console.log('A. 纯函数真值表 + 版本与注册');
 check('A1 常量版本：因子门 FP81、注册表 PT159（T313 续三十五 上涨趋势家族追加本臂）', () => {
-    assert.strictEqual(FP.FACTOR_PREBUY_VERSION, 'FP108');
-    assert.strictEqual(PTR.POINT_TYPE_VERSION, 'PT204');
+    assert.strictEqual(FP.FACTOR_PREBUY_VERSION, 'FP109');
+    assert.strictEqual(PTR.POINT_TYPE_VERSION, 'PT205');
 });
 check('A2 真值表：medianUp=0 命中；medianUp=1 不命中；缺证据（null/undefined/NaN/字符串/±Infinity）fail-open 不命中且读数 null', () => {
     assert.deepStrictEqual(arm({ [KEY]: 0 }), { hit: true, medianUp: 0 });
@@ -219,7 +219,7 @@ console.log('F. 接线源码锁');
     });
     check('F2 注册表：版本 PT159、版本注记含本臂与用户原话；清单末位；上涨趋势家族清单追加本臂', () => {
         const r = read('src', 'market-analysis', 'point-type-router.js');
-        assert.ok(/const POINT_TYPE_VERSION = 'PT204';/.test(r) && /PT159=T313 续三十五 上涨趋势家族（持续上涨 \/ 聪明钱持续上涨 \/ 疑似弱庄）policy 因子门激活清单追加臂 mm_holder_stall/.test(r));
+        assert.ok(/const POINT_TYPE_VERSION = 'PT205';/.test(r) && /PT159=T313 续三十五 上涨趋势家族（持续上涨 \/ 聪明钱持续上涨 \/ 疑似弱庄）policy 因子门激活清单追加臂 mm_holder_stall/.test(r));
         assert.ok(r.includes('如果价格有上涨趋势，但是持有者在负增长'));
         assert.ok(r.includes("'mm_pulse_leg', 'mm_burst_then_dry', 'mm_holder_stall', 'mm_multi_wallet_bundle', 'mm_exact_roundtrip', 'mm_big_block_buy', 'mm_first_block_pump_fade', 'mm_famous_heavy', 'mm_thin_main_blocks', 'mm_tail_quiet'],"));
         assert.ok(r.includes("'mm_burst_then_dry', 'mm_holder_stall', 'mm_famous_heavy', 'mm_early_high_ath', 'mm_early_low_exact_sell', 'mm_thin_main_blocks'],"));

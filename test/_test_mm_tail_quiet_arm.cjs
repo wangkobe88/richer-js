@@ -1,6 +1,6 @@
 #!/usr/bin/env node
 'use strict';
-// T358：做市买点帧门·买点前尾窗买盘空白臂 mm_tail_quiet（FP108 / PT202）零 DB 零网络单测
+// T358：做市买点帧门·买点前尾窗买盘空白臂 mm_tail_quiet（FP109 / PT202）零 DB 零网络单测
 // 判据 = FA 新键 tailBuyBnb6s <= 0.99（买点前最近 6 秒累计买单额 ≤0.99 BNB——连一笔像样买单都没有 =
 //   临近买点买盘空白、流动性断档；做市币要求持续流动性，对空块/买盘空白不能接受）。
 // 案源：第0窗 w0-1216-1217 回测 幸运小羊 0x4dd3392ba279516ba91c7bd54e2423ef0dc37777（P26 普通做市币
@@ -51,10 +51,11 @@ const triple = (r, id = ARM) => { const g = row(r, id); return [g.hit, g.activat
 const viaReg = (policy, tf) => FP.evaluateFactorPreBuy(cleanSnapshot(), { armAllow: policy.factorCheckArmActivate, armExempt: policy.factorCheckArmExempt, trendFactors: tf });
 
 console.log('A. 纯函数真值表 + 版本与注册');
-check('A1 版本 FP108 / PT202；常量 0.99；注册：显式激活臂集末位、门码表末位、门码 [本臂]、类别=活跃度流动性、确认帧补门跳过', () => {
-  assert.strictEqual(FP.FACTOR_PREBUY_VERSION, 'FP108');
-  assert.strictEqual(PTR.POINT_TYPE_VERSION, 'PT204');
+check('A1 版本 FP109 / PT205；常量 0.99 / 2；注册：显式激活臂集末位、门码表末位、门码 [本臂]、类别=活跃度流动性、确认帧补门跳过', () => {
+  assert.strictEqual(FP.FACTOR_PREBUY_VERSION, 'FP109');
+  assert.strictEqual(PTR.POINT_TYPE_VERSION, 'PT205');
   assert.strictEqual(FP.MM_TAIL_QUIET_MAX_TAIL_BUY_BNB, 0.99);
+  assert.strictEqual(FP.MM_TAIL_QUIET_MIN_PREV_GAP_BLOCKS, 2);
   assert.ok(FP.ACTIVATION_ONLY_ARM_CODES.has(ARM));
   assert.deepStrictEqual(FP.GATE_ARM_CODES[ARM], [ARM]);
   assert.strictEqual([...FP.ACTIVATION_ONLY_ARM_CODES].pop(), ARM, '显式激活臂集末位');
@@ -68,29 +69,37 @@ check('A1 版本 FP108 / PT202；常量 0.99；注册：显式激活臂集末位
   assert.ok(!stripped.factorCheckArmActivate.includes(ARM), '确认帧补门剔除本臂');
   assert.ok(pol(MM_ID).factorCheckArmActivate.includes(ARM), '普通买点帧 policy 原样保留');
 });
-check('A2 恰线边界：0.99 命中 / 0.9901 不命中 / 0 有证据零值命中 / 案源 0.1033 命中 / 空档上侧 1.010 不命中', () => {
-  assert.deepStrictEqual(arm({ tailBuyBnb6s: 0.99 }), { hit: true, tailBuyBnb6s: 0.99, tailBuyBnb4s: null, prevTickGapBlocks: null, prevTickGapSec: null });
-  assert.strictEqual(arm({ tailBuyBnb6s: 0.9901 }).hit, false);
-  assert.strictEqual(arm({ tailBuyBnb6s: 0 }).hit, true, '有证据零值（最近 6s 无买单）也要命中');
-  assert.strictEqual(arm({ tailBuyBnb6s: 0.1033 }).hit, true, '案源 幸运小羊 fire 帧');
-  assert.strictEqual(arm({ tailBuyBnb6s: 1.0101 }).hit, false, '空档上侧（不打羊 1.010）不得误伤');
-  assert.strictEqual(arm({ tailBuyBnb6s: 0.8744 }).hit, true, '空档下侧（YANG 0.874）命中');
-  // 判据只读 tailBuyBnb6s：其它三键不改变命中
-  assert.strictEqual(arm({ tailBuyBnb6s: 0.5, tailBuyBnb4s: 99, prevTickGapBlocks: 0, prevTickGapSec: 0 }).hit, true);
-  assert.strictEqual(arm({ tailBuyBnb6s: 2.0, tailBuyBnb4s: 0, prevTickGapBlocks: 99, prevTickGapSec: 9 }).hit, false);
+check('A2 合取真值表（FP109）：tailBuyBnb6s<=0.99 ∧ prevTickGapBlocks>=2；花花形状（无空窗 t6=0.5422/gap=0）不命中；案源命中', () => {
+  assert.deepStrictEqual(arm({ tailBuyBnb6s: 0.99, prevTickGapBlocks: 2 }), { hit: true, tailBuyBnb6s: 0.99, tailBuyBnb4s: null, prevTickGapBlocks: 2, prevTickGapSec: null });
+  assert.strictEqual(arm({ tailBuyBnb6s: 0.9901, prevTickGapBlocks: 2 }).hit, false, '买额超线');
+  assert.strictEqual(arm({ tailBuyBnb6s: 0, prevTickGapBlocks: 9 }).hit, true, '有证据零值（最近 6s 无买单）+ 空窗也要命中');
+  assert.strictEqual(arm({ tailBuyBnb6s: 0.1033, prevTickGapBlocks: 9 }).hit, true, '案源 幸运小羊 fire 帧（空 8 块）');
+  assert.strictEqual(arm({ tailBuyBnb6s: 1.0101, prevTickGapBlocks: 9 }).hit, false, '空档上侧 1.010（不打羊读数）不得误伤');
+  assert.strictEqual(arm({ tailBuyBnb6s: 0.8744, prevTickGapBlocks: 1 }).hit, false, 'YANG：买额在线下但无空窗 → 不命中');
+  assert.strictEqual(arm({ tailBuyBnb6s: 0.5422, prevTickGapBlocks: 0 }).hit, false, 'FP108 误杀 w2 花花（+1.4491B）：无空窗 → 放行');
+  assert.strictEqual(arm({ tailBuyBnb6s: 0.9182, prevTickGapBlocks: 0 }).hit, false, 'FP108 误杀 w0 JINPING（+0.0792B）：无空窗 → 放行');
+  assert.strictEqual(arm({ tailBuyBnb6s: 0.5247, prevTickGapBlocks: 1 }).hit, false, 'FP108 误杀 w2 不打羊（+0.0291B）：gap=1 → 放行');
+  assert.strictEqual(arm({ tailBuyBnb6s: 0.569, prevTickGapBlocks: 10 }).hit, true, 'w2 フォクすけ（空 9 块）命中');
+  assert.strictEqual(arm({ tailBuyBnb6s: 0.3576, prevTickGapBlocks: 6 }).hit, true, 'w4 Hater（空 5 块）命中');
+  assert.strictEqual(arm({ tailBuyBnb6s: 0.99, prevTickGapBlocks: 1 }).hit, false, '恰线买额但无空窗（gap=1）不命中');
+  assert.strictEqual(arm({ tailBuyBnb6s: 2.0, tailBuyBnb4s: 0, prevTickGapBlocks: 99, prevTickGapSec: 9 }).hit, false, '有空窗但买额足 → 不命中');
+  assert.strictEqual(arm({ tailBuyBnb6s: 0.5, tailBuyBnb4s: 99, prevTickGapBlocks: 2, prevTickGapSec: 0 }).hit, true, 'tailBuyBnb4s / prevTickGapSec 不参与判定');
 });
-check('A3 缺证据 fail-open：tailBuyBnb6s null / undefined / NaN / 字符串 / ±Infinity / 无键 → 不命中且读数 null；展示键读数保留/清洗', () => {
+check('A3 缺证据 fail-open：tailBuyBnb6s / prevTickGapBlocks 任一 null / undefined / NaN / 字符串 / ±Infinity / 无键 → 不命中且读数 null；展示键读数保留/清洗', () => {
   for (const tf of [null, undefined, {},
-    { tailBuyBnb6s: null }, { tailBuyBnb6s: '0.1' }, { tailBuyBnb6s: NaN },
-    { tailBuyBnb6s: -Infinity }, { tailBuyBnb6s: Infinity }]) {
+    { tailBuyBnb6s: null, prevTickGapBlocks: 9 }, { tailBuyBnb6s: '0.1', prevTickGapBlocks: 9 }, { tailBuyBnb6s: NaN, prevTickGapBlocks: 9 },
+    { tailBuyBnb6s: -Infinity, prevTickGapBlocks: 9 }, { tailBuyBnb6s: Infinity, prevTickGapBlocks: 9 },
+    { tailBuyBnb6s: 0.1 }, { tailBuyBnb6s: 0.1, prevTickGapBlocks: null }, { tailBuyBnb6s: 0.1, prevTickGapBlocks: '9' },
+    { tailBuyBnb6s: 0.1, prevTickGapBlocks: NaN }, { tailBuyBnb6s: 0.1, prevTickGapBlocks: -Infinity },
+    { tailBuyBnb6s: 0.1, prevTickGapBlocks: Infinity }]) {
     const r = arm(tf);
     assert.strictEqual(r.hit, false, JSON.stringify(tf));
-    assert.strictEqual(r.tailBuyBnb6s, null);
   }
   assert.deepStrictEqual(arm({ tailBuyBnb6s: 0.1, tailBuyBnb4s: 0, prevTickGapBlocks: 9, prevTickGapSec: 4 }),
     { hit: true, tailBuyBnb6s: 0.1, tailBuyBnb4s: 0, prevTickGapBlocks: 9, prevTickGapSec: 4 });
+  // prevTickGapBlocks 缺/脏 → fail-open 不命中（读数 null）；其它展示键仍如实/清洗
   assert.deepStrictEqual(arm({ tailBuyBnb6s: 0.1, tailBuyBnb4s: 'x', prevTickGapBlocks: NaN, prevTickGapSec: Infinity }),
-    { hit: true, tailBuyBnb6s: 0.1, tailBuyBnb4s: null, prevTickGapBlocks: null, prevTickGapSec: null });
+    { hit: false, tailBuyBnb6s: 0.1, tailBuyBnb4s: null, prevTickGapBlocks: null, prevTickGapSec: null });
 });
 
 console.log('B. 激活面 / 门层分派 / 链序');
@@ -113,7 +122,7 @@ check('B2 真门层分派（普通做市币）：案源帧因子形状 → 拒 f
   assert.deepStrictEqual([hit.pass, hit.reason, hit.arms], [false, ARM, [ARM]]);
   assert.deepStrictEqual(triple(hit), [true, true, true]);
   assert.ok(hit.rawHits.includes(ARM));
-  for (const tf of [{ tailBuyBnb6s: 1.0101 }, {}]) {
+  for (const tf of [{ tailBuyBnb6s: 1.0101, prevTickGapBlocks: 9 }, { tailBuyBnb6s: 0.5422, prevTickGapBlocks: 0 }, {}]) {
     const ok = viaReg(pol(MM_ID), tf);
     assert.deepStrictEqual([ok.pass, ok.reason], [true, null], JSON.stringify(tf));
     assert.deepStrictEqual(triple(ok), [false, true, false], JSON.stringify(tf));
@@ -123,18 +132,18 @@ check('B3 确认帧补门（早买确认）：本臂在早买 policy 中不激�
   const p = FP.stripConfirmGateSkipArms(pol(MM_ID));
   assert.deepStrictEqual(p.factorCheckArmActivate, MM_POLICY().filter((c) => !FP.CONFIRM_GATE_SKIP_ARM_CODES.has(c)));
   assert.ok(!p.factorCheckArmActivate.includes(ARM));
-  const r = FP.evaluateFactorPreBuy(cleanSnapshot(), { armAllow: p.factorCheckArmActivate, armExempt: p.factorCheckArmExempt, trendFactors: { tailBuyBnb6s: 0.01 } });
+  const r = FP.evaluateFactorPreBuy(cleanSnapshot(), { armAllow: p.factorCheckArmActivate, armExempt: p.factorCheckArmExempt, trendFactors: { tailBuyBnb6s: 0.01, prevTickGapBlocks: 9 } });
   assert.deepStrictEqual([r.pass, r.reason], [true, null]);
   assert.strictEqual(row(r).activated, false);
   assert.strictEqual(row(r).hit, true, '未激活仍展示命中');
   assert.strictEqual(row(r).blocked, false);
 });
 check('B4 链序：更前臂同命中时领拒因=更前臂（mm_heavy_sell_pressure 首位），本臂仍计入拦截集；仅本臂命中时本臂领拒', () => {
-  const tf = { tailBuyBnb6s: 0.05, tradesNetBuyRatioLongWin: 40, currentVsLaunchPct: 135 };
+  const tf = { tailBuyBnb6s: 0.05, prevTickGapBlocks: 9, tradesNetBuyRatioLongWin: 40, currentVsLaunchPct: 135 };
   const both = viaReg(pol(MM_ID), tf);
   assert.strictEqual(both.reason, 'mm_heavy_sell_pressure');
   assert.ok(both.arms.includes(ARM));
-  const only = viaReg(pol(MM_ID), { tailBuyBnb6s: 0.05, tradesNetBuyRatioLongWin: 95, currentVsLaunchPct: 135 });
+  const only = viaReg(pol(MM_ID), { tailBuyBnb6s: 0.05, prevTickGapBlocks: 9, tradesNetBuyRatioLongWin: 95, currentVsLaunchPct: 135 });
   assert.strictEqual(only.reason, ARM);
   assert.deepStrictEqual(only.arms, [ARM]);
 });
@@ -148,7 +157,7 @@ check('C1 门行末位=本臂：label / value / line / 类别；键缺席值如�
   const g = row(r);
   assert.strictEqual(g.label, '活跃度流动性·买点前尾窗买盘空白');
   assert.ok(g.value.includes('0.1033B') && g.value.includes('0B') && g.value.includes('9块') && g.value.includes('/4s'), g.value);
-  assert.ok(g.line.includes('tailBuyBnb6s <= 0.99B') && g.line.includes('买盘空白'), g.line);
+  assert.ok(g.line.includes('tailBuyBnb6s <= 0.99B') && g.line.includes('prevTickGapBlocks >= 2') && g.line.includes('购买力空白'), g.line);
   assert.strictEqual(g.category, 'liquidity');
   const miss = FP.evaluateFactorPreBuy(cleanSnapshot(), { armAllow: [ARM] });
   assert.strictEqual(row(miss).hit, false);
@@ -167,19 +176,20 @@ check('C2 信号页类别镜像对锁 + 模板脚本版本 ≥477 + 触发层条
 });
 check('C3 接线源码锁：版本行 / 常量 / 臂函数 / 门行 / onlyHits / buildFactorGates / 导出 / 注册表 policy / FA 新键接线 / FactorBuilder', () => {
   const fp = fs.readFileSync(path.join(ROOT, 'src', 'market-analysis', 'factor-pre-buy-check.js'), 'utf8');
-  assert.ok(fp.includes("const FACTOR_PREBUY_VERSION = 'FP108';") && fp.includes('T358 做市买点帧门·买点前尾窗买盘空白臂 mm_tail_quiet'));
-  assert.ok(fp.includes('const MM_TAIL_QUIET_MAX_TAIL_BUY_BNB = 0.99;'));
+  assert.ok(fp.includes("const FACTOR_PREBUY_VERSION = 'FP109';") && fp.includes('T358 做市买点帧门·买点前尾窗买盘空白臂 mm_tail_quiet'));
+  assert.ok(fp.includes('const MM_TAIL_QUIET_MAX_TAIL_BUY_BNB = 0.99;') && fp.includes('const MM_TAIL_QUIET_MIN_PREV_GAP_BLOCKS = 2;'));
   assert.ok(fp.includes('function armMmTailQuiet(tf)'));
   const armSrc = fp.slice(fp.indexOf('function armMmTailQuiet(tf)'), fp.indexOf('\n}', fp.indexOf('function armMmTailQuiet(tf)')) + 2);
-  assert.ok(armSrc.includes('const t6 = f.tailBuyBnb6s;') && armSrc.includes('t6 <= MM_TAIL_QUIET_MAX_TAIL_BUY_BNB'));
+  assert.ok(armSrc.includes('const t6 = f.tailBuyBnb6s;') && armSrc.includes('t6 <= MM_TAIL_QUIET_MAX_TAIL_BUY_BNB')
+    && armSrc.includes('const gb = f.prevTickGapBlocks;') && armSrc.includes('gb >= MM_TAIL_QUIET_MIN_PREV_GAP_BLOCKS'));
   assert.ok(fp.includes("id: 'mm_tail_quiet', label: '活跃度流动性·买点前尾窗买盘空白',"));
   assert.ok(fp.includes("mm_tail_quiet: 'liquidity'") && fp.includes("mm_tail_quiet: ['mm_tail_quiet']"));
   assert.ok(fp.includes('...mmThinMainBlocksCode, ...mmTailQuietCode];'));
   assert.ok(fp.includes('mmThinMainBlocks, mmTailQuiet, holderTrendLoss,'));
-  assert.ok(fp.includes("MM_TAIL_QUIET_MAX_TAIL_BUY_BNB, armMmTailQuiet,"));
+  assert.ok(fp.includes("MM_TAIL_QUIET_MAX_TAIL_BUY_BNB, MM_TAIL_QUIET_MIN_PREV_GAP_BLOCKS, armMmTailQuiet,"));
   assert.ok(fp.includes("'mm_famous_heavy', 'mm_tail_quiet']);"));
   const rsrc = fs.readFileSync(path.join(ROOT, 'src', 'market-analysis', 'point-type-router.js'), 'utf8');
-  assert.ok(/const POINT_TYPE_VERSION = 'PT204';/.test(rsrc) && /PT202=2026-12-17 T358/.test(rsrc));
+  assert.ok(/const POINT_TYPE_VERSION = 'PT205';/.test(rsrc) && /PT205=2026-12-17 T358 修订/.test(rsrc));
   assert.ok(/PT201=2026-12-17 T357 修订二/.test(rsrc), '旧版本注记保留');
   assert.strictEqual((rsrc.match(/'mm_tail_quiet'/g) || []).length, 1, '注册表带引号臂码恰 1 处（仅普通做市币清单）');
   assert.ok(rsrc.includes("'mm_first_block_pump_fade', 'mm_famous_heavy', 'mm_thin_main_blocks', 'mm_tail_quiet'],"));
