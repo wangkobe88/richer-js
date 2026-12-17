@@ -1,14 +1,15 @@
 #!/usr/bin/env node
 'use strict';
 /**
- * T370 买腿腿级触发冷却 signalGate.triggerCooldownSec（秒）零 DB 零网络单测：
- *   A. normalizeSignalGate：triggerCooldownSec 缺省 null / 合法正数保留 / 非法值 fail-fast / 未知键仍在
+ * T370 买腿腿级触发冷却 signalGate.triggerCooldownSec（秒）零 DB 零网络单测
+ * （T377：缺省 null → 1 秒——触发层全局默认冷却 1s，腿显式值覆盖）：
+ *   A. normalizeSignalGate：triggerCooldownSec 缺省 1 / 合法正数保留 / 非法值 fail-fast / 未知键仍在
  *   B. AbstractTradingEngine._sgRecordTrigger / _signalGateExcludedIds：
  *      - 记录 count + 触发时刻
  *      - 冷却窗内（上次触发后 < triggerCooldownSec 秒）排除本腿；恰线放行（半开窗）
  *      - 门拒也起算（触发记账发生在门上之前，与 maxTriggers 同源）
  *      - maxTriggers 耗尽仍永久排除（不因冷却期满复活）
- *      - 无 triggerCooldownSec 的腿不因时间被排除
+ *      - 缺省 1s 的腿 1s 内排除、恰线放行；显式 30s 腿照旧 30s
  *      - per-token / per-leg 隔离
  *      - nowMs 缺失时只做耗尽排除
  *   C. 两引擎接线源码锁：_signalSourceLastTriggerAt 初始化 + 全部调用点传时刻参数
@@ -28,8 +29,8 @@ function ok(name, cond, extra) {
 }
 
 console.log('A. normalizeSignalGate.triggerCooldownSec');
-ok('A1 缺省 null', normalizeSignalGate({}).normalized.triggerCooldownSec === null);
-ok('A2 合法 30 保留', normalizeSignalGate({ triggerCooldownSec: 30 }).normalized.triggerCooldownSec === 30);
+ok('A1 缺省 1（T377 触发层全局默认冷却 1 秒）', normalizeSignalGate({}).normalized.triggerCooldownSec === 1);
+ok('A2 合法 30 保留（腿显式值覆盖缺省）', normalizeSignalGate({ triggerCooldownSec: 30 }).normalized.triggerCooldownSec === 30);
 ok('A3 合法字符串 Number 强转', normalizeSignalGate({ triggerCooldownSec: '15' }).normalized.triggerCooldownSec === 15);
 for (const v of [0, -1, 3601, 'abc', NaN, Infinity]) {
   const r = normalizeSignalGate({ triggerCooldownSec: v });
@@ -53,17 +54,19 @@ function mkCtx(strategies) {
 {
   const legs = [
     { id: 'late', signalGate: { maxTriggers: 3, triggerCooldownSec: 30 } },
-    { id: 'early', signalGate: { maxTriggers: 5 } },
+    { id: 'early', signalGate: normalizeSignalGate({ maxTriggers: 3 }).normalized },
     { id: 'exhaust', signalGate: { maxTriggers: 1, triggerCooldownSec: 30 } },
   ];
   const ctx = mkCtx(legs);
+  ok('B0 缺省归一化腿自带 triggerCooldownSec=1', legs[1].signalGate.triggerCooldownSec === 1);
   ok('B1 无触发 → null', ctx._signalGateExcludedIds('0xtok', 1000) === null);
   ctx._sgRecordTrigger('0xtok', 'late', 1000);
   ctx._sgRecordTrigger('0xtok', 'early', 1000);
-  ok('B2 触发后冷却窗内排除 late（门拒同算：记账即起算）',
-    (() => { const ex = ctx._signalGateExcludedIds('0xtok', 1000 + 29999); return ex && ex.has('late') && !ex.has('early'); })());
-  ok('B3 恰线 30s（半开窗）放行 late', ctx._signalGateExcludedIds('0xtok', 1000 + 30000) === null);
-  ok('B4 无 triggerCooldownSec 的 early 不受时间影响', !(ctx._signalGateExcludedIds('0xtok', 1000 + 1)?.has('early')));
+  ok('B2 触发后冷却窗内排除 late 与 early（门拒同算：记账即起算）',
+    (() => { const ex = ctx._signalGateExcludedIds('0xtok', 1000 + 999); return ex && ex.has('late') && ex.has('early'); })());
+  ok('B3 恰线 1s（半开窗）放行 early、late 仍在 30s 冷却',
+    (() => { const ex = ctx._signalGateExcludedIds('0xtok', 1000 + 1000); return ex && ex.has('late') && !ex.has('early'); })());
+  ok('B3b 恰线 30s（半开窗）放行 late', ctx._signalGateExcludedIds('0xtok', 1000 + 30000) === null);
   ctx._sgRecordTrigger('0xtok', 'exhaust', 1000);
   ok('B5 maxTriggers 耗尽且冷却中也排除', (() => { const ex = ctx._signalGateExcludedIds('0xtok', 1000 + 1000); return ex && ex.has('exhaust'); })());
   ok('B6 maxTriggers 耗尽冷却期满仍永久排除', (() => { const ex = ctx._signalGateExcludedIds('0xtok', 1000 + 600000); return ex && ex.has('exhaust'); })());
@@ -100,7 +103,7 @@ console.log('C. 两引擎接线源码锁');
     ABS.includes('s.signalGate.triggerCooldownSec') && ABS.includes('nowMs - last < cdSec * 1000'));
   ok('C8 基类记账写触发时刻（Number.isFinite(nowMs) → _signalSourceLastTriggerAt.set）',
     ABS.includes("this._signalSourceLastTriggerAt.get(tokenAddress)") && ABS.includes('t.set(legId, nowMs);'));
-  ok('C9 normalizeSignalGate 白名单含 triggerCooldownSec 且缺省 null',
-    SE.includes("'triggerCooldownSec'") && SE.includes('triggerCooldownSec: null'));
+  ok('C9 normalizeSignalGate 白名单含 triggerCooldownSec 且缺省 1（T377）',
+    SE.includes("'triggerCooldownSec'") && SE.includes('triggerCooldownSec: 1'));
 }
 console.log(`\nsignalGate 腿级触发冷却单测：${pass} 通过`);

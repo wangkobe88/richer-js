@@ -239,7 +239,7 @@ check('B1 ★新腿 P26：绑定新类型、condition ≡ 注册表新判据、�
     assert.strictEqual(L26.buyPhase, 'first');
     assert.strictEqual(L26.maxExecutions, null);
     assert.strictEqual(L26.cards, 4);
-    assert.deepStrictEqual(L26.signalGate, { maxTriggers: 5, recheckCondition: null, fpRetry: 0, bpPassLevels: ['good', 'neutral'] });
+    assert.deepStrictEqual(L26.signalGate, { maxTriggers: 3, recheckCondition: null, fpRetry: 0, bpPassLevels: ['good', 'neutral'], triggerCooldownSec: 1 });
     assert.deepStrictEqual(L26.signalGate, L20.signalGate, 'signalGate 与旧做市腿相同（对拍包就是只换 P20 判据得来的）');
 });
 check('B2 ★旧腿 P20 原样：绑定旧类型、condition ≡ 注册表旧判据（判据一字不动）', () => {

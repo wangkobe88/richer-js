@@ -10876,3 +10876,17 @@ AND tradedBlkCount >= 3 AND minMaxBlockSpan >= 3
 - 文档：`docs/当前最优买卖策略.md` 顶部注记同步。
 
 *状态*：代码/单测已落 main；未跑五窗引擎 A/B（用户直接裁定落）；主包/策略库零改动；运行中实验重启或新实验生效。
+
+---
+
+## T377 买信号触发层默认冷却 1 秒 + 买腿触发次数 5 → 3（主包 v149 → v150；2026-12-18 用户裁定）
+
+*起因/裁定*：用户看 T375 ctl w0 实验 `026076af` 票 GOAT `0xd4d84cc3ac6887550d8d9ad8a2bd40c1dfc27777` 信号页：「买入信号触发的为何如此频繁？买入信号触发层也加一个冷却吧，冷却1秒。触发 5 次改为 3次」。查证：该票 P29 `mm_early_confirm` 在 2.25s 内触发 5 次（07:52:20.3 / 20.75 / 21.2 / 22.1 / 22.55，相邻 450ms = 回测亚秒块时钟一块一评估，全被 `factor_gate_mm_pure_pair_share` 拦）。频繁成因：① P29 是前提腿（早买腿），T319 续二让早买发射不占用 T110 全局 per-token 3s 冷却（`_premiseThrottleUnanchor` 撤回冷却锚=让确认腿 P26 仍能在基线买点发射）——代价是早买腿本身不受 T110 冷却约束；② 触发层（`signalGate`）此前未配冷却的腿无时间门，P29 `maxTriggers: 5`，故每块满足即触发直至 5 次耗尽；③ P26 确认腿 35.6s / 39.2s 两次触发间隔 3.6s 受 T110 3s 约束，属正常。
+
+*实现*：
+- `src/strategies/StrategyEngine.js` `normalizeSignalGate`：`triggerCooldownSec` 缺省 **null → 1**（秒）——全局触发层默认冷却 1 秒（per token×leg，上次触发含门拒/丢弃起算，半开窗恰线放行；腿显式值覆盖缺省，P27/P31 显式 30s 不变；校验域 `(0,3600]` 不变）。引擎消费点 `AbstractTradingEngine._signalGateExcludedIds` 零改动。
+- `scripts/deploy-trading-strategy.cjs`：主包 `trading-standard-v1` `PACK_DEFINITION.buyLegs`——P20/P26/P29 `maxTriggers` **5 → 3**（全包 7 腿统一 3：P20/P22/P23/P26/P27/P29/P31）；前期腿 P20/P22/P23/P26/P29 显式 `triggerCooldownSec: 1`（P27/P31 显式 30 不变）；`ENTRY_DESC` 前缀记 T377；主包 v149 → **v150**。FA / 注册表（PT223 / FP114）零改动。
+- 单测同步：`_test_signal_gate_trigger_cooldown`（A1 缺省 1 / B 段 1s 与 30s 双腿冷却语义 / C9 源码锁）、`_test_signal_gate_engine`（D1 归一化默认 1）、`_test_mm_late_type` / `_test_mm_regular_type` / `_test_corrective_reentry`（主包 P26/P20/P22/P23 腿 shape：maxTriggers 3 + triggerCooldownSec 1）。
+- 文档：`docs/当前最优买卖策略.md` 顶部 T377 注记。
+
+*状态*：代码/单测通过；主包 v150 部署见 182；T110 全局 per-token 3s 发射冷却与前提腿 unanchor 机制不动。
