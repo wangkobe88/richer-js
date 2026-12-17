@@ -10637,7 +10637,31 @@ AND tradedBlkCount >= 3 AND minMaxBlockSpan >= 3
 
 *状态*：代码已落 main（`56d46aba`）；策略包 policy 未动（仍含本臂，无需重新部署主包）；182 五窗 10 条 A/B 实验行保留。T325 案源票（0.114）仍被拦；大额捆绑（每钱包买额中位 ≥0.14 BNB）豁免。
 
-## T368 做市币形态持续检测豁免（占号——正文随文档同步提交补齐）
+## T368 做市币形态持续检测豁免（首买做市仓位 + 亏损；五窗引擎 A/B 否证 → 已回滚，待用户裁定；commit 1694fefc / 2b60f81a 留档）
+
+*起因*：用户看第 0 窗回测 `w0-1216-1217`（`dfe3d767`，PT201/FP107/主包 v136）票 ONE `0x421b4ef7b78fb409bc4ed1e672c7eaa221ac7777` 信号页（`mm_early_confirm` P29 首买 14:06:10.75 成交 0.2 BNB）：「如果是预做市币买入的，做市币形态已经破了，那么不被 famous 等卖出门管……我认为要持续的检测做市币的形态，如果发现已经确认不再是做市币（相比买入，要求肯定要放的松一些），那么下跌卖出信号不要被过滤」。
+
+*案源复盘（重放该票 ticks，因子表见复算）*：买入后 14:06:11 即满足普通做市币判据（前提确认）→ 14:06:24 起对倒买盘停止、14:06:28–35 出现 ~15 块空窗：`blockGapLe1Pct16` 84.62（买点）→ 68.75（14:06:28）→ 62.5（14:06:35）→ 56.25（14:06:36），`actTotalBnb` 6.54 → 1.92 → 1.25，`bundle2WalletBnbShareWinPct` 维持 75/82；14:06:35 下跌止损F（pp −14.7）被 `strong_downtrend_hold` 拦（mid_cap 15s·15% 线，腿龄 9s）；14:06:36 做市币破位-失活浮亏全清（pp −17.3）被 `famous_hold` 拦（T246 `mm_loss_broken` 线 gap64=85.94≥75 ∧ idle=0<55 未达）；14:06:38 下跌止损B（pp −21.6）被 `strong_downtrend_hold` 拦（腿龄 12s）；直到 14:06:49 下跌止损A 才以 −36.6% 成交。注：现行 main（T360 profitLockExit 已落主包 v139+）同一票已于 14:06:25 高点回撤锁利 +0.8% 全清，此旧实验信号链复现是 v136 旧版本口径。
+
+*设计（首版 v1，commit 1694fefc）*：
+- 新模块 `src/market-analysis/mm-shape-lost.js`：`MM_SHAPE_LOOSE_FLOORS` 五项宽松线（全部低于做市买入判据 P26/P29）——`blockGapLe1Pct16>=60`（买入 ≥80）、`bundle2WalletBnbSharePct>=40`（买入 ≥60）、`bundle2WalletBnbShareWinPct>=40`（T363 近 16 已闭合买入块窗）、`actTotalBnb>=0.29`（买入 1.4/2.5）、`tradesPerSecSinceLaunch>=1.0`（买入 ≥1.5）；`isMarketMakerShapeLost(factors)` 纯函数：`boughtByPointType ∈ market-maker-types 清单` ∧ 任一核心子句存在且跌破宽松线（缺失/非有限数 fail-closed 于豁免）。
+- `sell-gate-layer.js`：`mmShapeLostExempt` → 豁免全部**过滤门**（famous_hold / smart_hold / machine_hold / recovery_hold / strong_downtrend_hold / stall_quiet_hold / activity_hold；留痕 `exempt='mm_shape_lost'` + 文案「做市币形态已破·确认不再做市币（T368）」）；通过门 weak_zhuang 不豁免（检测腿语义照旧）。
+- 单测 `test/_test_mm_shape_lost.cjs`（22 条：真值表/案源帧/门层全门豁免/突变反证/通过门不豁免）。
+
+*五窗引擎 A/B 第一轮（v1 vs ctl 28a6c839；PT212/FP111/主包 v140；182 隔离工作树 `richer-js-t368-ctl` / `-arm`，FROZEN_MODE=all）*：
+- 实验行：ctl `t368-ctl-w0..4` = 472f7ae3 / f14103c3 / dfd38966 / 7e62ab7d / 29223dbd；arm `t368-arm-w0..4` = 129a5a6a / 1c6b1a7a / 7476c25d / 63ffc237 / 9918e17e。
+- 结果：ctl 合计 402 票 / +16.9857 B；逐窗 arm：w0 39 票 +0.2461（Δ+0.0131）/ w1 122 +4.1299（Δ−0.0226）/ w2 123 +3.7551（Δ+0.0675）/ w3 91 +6.7653（Δ−0.5439）/ w4 29 +1.1988（Δ−0.4043）；**合计 Δ净 −0.8905 B（w3/w4 两窗重负）**。
+- 归因：最大负项 = 回补轮误豁免（w3 暖橘猫 `0x4cf7ef44…7777`：P30 再买轮 `boughtByPointType` 写一次仍是 market_maker_regular_pit，但再买时票已非做市形态（gap16=43.75、tps=0.18）→ 豁免下跌止损A 在 01:10:06 +8.9% 全清 vs ctl 持到毕业 +367.5%，该票 −0.7171 B）；浮盈回撤期误豁免（w4 1 `0xbdbc5a1b…7777` −0.2136：gap16 43.75 触发 → 下跌止损A +4% 清仓 vs ctl 持到 profitLockExit +110.8%；w4 肥强 −0.1826：+5.5% 下跌止损F 豁免替代 profitLockExit 离场 → 离场 kind 变 downtrend 丢掉 P30 再买轮；w0 纳斯达克不打羊 −0.0362；w2 CHAINWORKS −0.0946 等）。
+
+*收窄 v2（commit 2b60f81a，单测扩至 24 条）*：`mmShapeLostExempt = isNum(pp) && pp < 0 && f.rebought !== 1 && isMarketMakerShapeLost(f)`——收进 T246「亏损」线（profitPercent<0）并排除 `buyPhase:'repeat'` 回补轮（`rebought==1`）。
+
+*五窗引擎 A/B 第二轮（v2 arm 2b60f81a vs no-op ctl 840f2791；两树唯一差异 = `mmShapeLostExempt` 表达式，ctl 该行恒 false；PT214/FP111/主包 v142；182 工作树 `richer-js-t368b-arm` / `-t368c-ctl`；FROZEN_MODE=all）*：
+- 实验行：arm `t368b-arm-w0..4` = 6f5063a2 / 85e351a0 / 2a66920a / 07440993 / be37d446；ctl-noop `t368c-ctl-w0..4` = b762089b / d51f6482 / 9a2d19d6 / 7f531a98 / cf75162e（`t368b-ctl-w*` = eae5a9d1 / 42a551bf / 2ce02651 / df7ca103 / 57f14a8b 为 v1+收窄前对照，未用）。
+- 结果（官方 stats）：ctl 404 票 / 胜 203（50.25%）/ +16.4259 B / 成本 92.60 / ROI 17.74%；arm 404 票 / 胜 201（49.75%）/ +16.2858 B / 成本 92.80 / ROI 17.55%；**Δ净 −0.1401 B / ΔROI −0.19pt / Δ胜率 −0.50pt / Δ成本 +0.20 B**；逐窗 Δ净 **w0 +0.0309 / w1 −0.2249 / w2 −0.0284 / w3 +0.0962 / w4 −0.0140 B**（三窗负二窗正，w1 主导）。
+- 逐票差异（对比 no-op ctl）：宝贝我养你 +0.0309；福羊 +0.1096、QLINK +0.0053；HOPE −0.1431（14:56:00 下跌止损A 在 pp −5.7 被豁免清仓 vs ctl 持有到 profitLock +65.8%）；GALAXYCOIN −0.0777（04:23 豁免 A 腿进确认窗/改变后续离场与 P22 再买路径）；PQb −0.0284（05:13:10 A 腿 −6.5% 豁免 vs ctl hold 到 +7.7%）；币圈铁三角 −0.0187；铁柱 −0.0140；LOE −0.0041。整轮 9 票受影响，成本 +0.20 B 来自多出的再买路径。
+- 并行会话污染注记：第一轮与第二轮期间并行会话先后部署主包 v141（T367）与 v142（T363 续五落定）；v141→v142 仅 ENTRY_DESC/P31 描述文本 + 注册表 active 标志（实验级 pointTypes.active 停用 P31）差异，其余腿定义一致；v2 两臂均实测横幅 `trading-standard-v1 v142` / PT214。v2 arm 跑批器报 rc=1 仅因 runner 期望包参数传 v141 而实际横幅 v142（5/5 任务 stats 完整、ERROR/WRITE_FAIL/GATE_EXC 均 0）。
+
+*结论与状态（2026-12-17）*：两版净效应均为负（v1 −0.8905 B；v2 −0.1401 B / Δ胜率 −0.50pt），**不落**——「做市币形态宽松判据跌破 + 亏损/过滤门全豁」无法给下跌卖出信号稳定正贡献（形态短暂衰减常出现在赢家洗盘回撤中；豁免全过滤门同时改变离场腿选择并扰动 P22/P30 回补链）。已将 T368 代码改动从 main 回滚（删除 mm-shape-lost.js 与单测、sell-gate-layer 恢复原状，保留 T363 续五 profitLock 改动）；机制代码留 git 历史（v1 `1694fefc`、v2 `2b60f81a`、no-op ctl `840f2791` 分支 `t368-ctl-noop`）供用户裁定是否换判据/阈值重试。
 
 ---
 
