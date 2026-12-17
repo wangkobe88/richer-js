@@ -3162,10 +3162,28 @@ class AbstractTradingEngine extends ITradingEngine {
    * T333 首块买入钱包清仓硬出口（卖侧；仅普通做市币持仓）：持仓后 3 秒内首块买入钱包（首块内买额
    * ≥0.1 BNB 且买前仍持有）卖到净持仓≈0 → 返回事件 { atMs, wallet }，否则 null。
    * 两引擎持仓 tick 路径在 premise 处理之后、引擎级止损之前调用（_emitFirstBlockExitSell 硬出口）。
+   * T361 下跌趋势确认（2026-12-17 用户裁定「需要形成一定的下跌趋势……如果无下跌趋势就不要做」）：
+   * 还须当刻因子满足「当前下跌腿已成形（fallLegSec ≥ minLegSec ∧ fallLegDepthPct ≥ minDepthPct）
+   * ∧ 近 3 秒净下跌（chg3Pct < maxChg3Pct）」才触发；不满足（含缺键 / 非有限数）=无下跌趋势证据 →
+   * 本次清仓不做，并清掉 FA 本次锁存（防后续陈旧触发；同仓其它首块钱包再清仓可重新评估）。
+   * 参数单一真相源 = FA 静态 FIRST_BLOCK_BUYER_EXIT_DOWNTREND。
    */
   _firstBlockExitHit(tokenAddress, factors) {
     if (!factors || factors.boughtByPointType !== 'market_maker_regular_pit') return null;
-    return this._factorAggregator.getFirstBlockBuyerExit(tokenAddress);
+    const hit = this._factorAggregator.getFirstBlockBuyerExit(tokenAddress);
+    if (!hit) return null;
+    const dt = require('../../services/FourMemeFactorAggregator').FIRST_BLOCK_BUYER_EXIT_DOWNTREND;
+    const legSec = factors.fallLegSec;
+    const legDepth = factors.fallLegDepthPct;
+    const chg3 = factors.chg3Pct;
+    const downTrend = typeof legSec === 'number' && Number.isFinite(legSec) && legSec >= dt.minLegSec
+      && typeof legDepth === 'number' && Number.isFinite(legDepth) && legDepth >= dt.minDepthPct
+      && typeof chg3 === 'number' && Number.isFinite(chg3) && chg3 < dt.maxChg3Pct;
+    if (!downTrend) {
+      this._factorAggregator.clearFirstBlockBuyerExit(tokenAddress);
+      return null;
+    }
+    return hit;
   }
 
   /** 硬出口卖腿定义（两引擎 _emitFirstBlockExitSell 共用）：全清、立即卖、不过确认窗与过滤门 */
