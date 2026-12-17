@@ -6,12 +6,18 @@
  * 强势做市币几乎没有空块」+「mcap ≥ 11 BNB，空块率 ≤60%，尽量降低误伤」。
  * 口径：锚定首个块末市值 ≥11 BNB 的有交易块 → 最新有交易块；空块数=相邻有交易块块号差−1 之和；
  * 空块率=100×空块数÷块跨度（最新块号−锚定块号+1）；未达 11 BNB / totalSupply 缺 / 链不足 2 块 /
- * 锚定后跨度 <8 块 → null（条件 `IS NULL OR <=60` 放行）。
+ * 锚定后跨度 <8 块 → null。
+ *
+ * T372 修订（2026-12-18 用户裁定「这个门只能针对 强势做市币」）：筛除逻辑不再写进强势做市币点位类型
+ * condition / 主包 P20（分类期过滤会改判到后续类型、波及普通做市币等），改显式激活因子门臂
+ * `mm_empty_blk_rate`（FP113：emptyBlkRateSinceMcap11Pct > 60，null/缺席 fail-open）——
+ * 仅 market_maker_rhythm_pit.policy.factorCheckArmActivate 激活；分类判据回到 PT220 原文。
  *
  *   A. 因子公式与 null 语义（边界 11 BNB、跨度 8、空块计数；案源 0xdfe1661a 实形 = 67.57）
  *   B. FA 全量 / 子集快速路径逐键一致 + getFactorKeys + TRIGGER_CHEAP_KEYS + FactorBuilder 透传
- *   C. 注册表 / 主包两层同文 + 版本锁 + 判据校验过 FA 键集
- *   D. 分类行为：新键 null/60 过强势做市币；67.57 不归强势做市币（落普通做市币）
+ *   C. 门臂注册 / 版本锁 / 激活方唯一=强势做市币 / 注册表与主包条件不再含键
+ *   D. 分类行为不受门臂影响：67.57 仍归强势做市币
+ *   E. 门层真值表与激活面：强势做市币 >60 拒、≤60/null/缺键过；其它类型不激活该臂
  *
  * 用法：node test/_test_mm_empty_blk_rate.cjs
  */
@@ -22,6 +28,8 @@ const path = require('path');
 const ROOT = path.join(__dirname, '..');
 const FA = require(path.join(ROOT, 'src/services/FourMemeFactorAggregator.js'));
 const R = require(path.join(ROOT, 'src/market-analysis/point-type-router.js'));
+const FP = require(path.join(ROOT, 'src/market-analysis/factor-pre-buy-check.js'));
+const GL = require(path.join(ROOT, 'src/trading-engine/core/gate-layer.js'));
 const { PACK_DEFINITION: PACK } = require(path.join(ROOT, 'scripts/deploy-trading-strategy.cjs'));
 const { buildFactorValuesForTimeSeries } = require(path.join(ROOT, 'src/trading-engine/core/FactorBuilder.js'));
 
@@ -125,24 +133,47 @@ console.log('B. FA 发射面（全量 / 子集快速路径一致 + 键集 + 透�
     });
 }
 
-console.log('C. 注册表 / 主包两层同文与版本锁');
+console.log('C. 门臂注册 / 版本锁 / 激活方唯一=强势做市币');
 const mmType = R.POINT_TYPES.find((t) => t.id === 'market_maker_rhythm_pit');
 const p20 = PACK.buyLegs.find((l) => l.priority === 20);
 const CLAUSE = '(emptyBlkRateSinceMcap11Pct IS NULL OR emptyBlkRateSinceMcap11Pct <= 60)';
-check('C1 版本 PT221；强势做市币 condition 末尾含新子句', () => {
-    assert.strictEqual(R.POINT_TYPE_VERSION, 'PT221');
-    assert.ok(mmType && mmType.condition.endsWith(CLAUSE), mmType && mmType.condition.slice(-120));
+const ARM = 'mm_empty_blk_rate';
+check('C1 版本 PT222 / FP113；门臂常量与真值表（null/缺席/60 不命中，60.01/67.57 命中）', () => {
+    assert.strictEqual(R.POINT_TYPE_VERSION, 'PT222');
+    assert.strictEqual(FP.FACTOR_PREBUY_VERSION, 'FP113');
+    assert.strictEqual(FP.MM_EMPTY_BLK_RATE_MAX_PCT, 60);
+    assert.deepStrictEqual(FP.armMmEmptyBlkRate({ emptyBlkRateSinceMcap11Pct: null }), { hit: false, emptyBlkRateSinceMcap11Pct: null });
+    assert.deepStrictEqual(FP.armMmEmptyBlkRate({}), { hit: false, emptyBlkRateSinceMcap11Pct: null });
+    assert.deepStrictEqual(FP.armMmEmptyBlkRate({ emptyBlkRateSinceMcap11Pct: 'x' }), { hit: false, emptyBlkRateSinceMcap11Pct: null });
+    assert.deepStrictEqual(FP.armMmEmptyBlkRate({ emptyBlkRateSinceMcap11Pct: 60 }), { hit: false, emptyBlkRateSinceMcap11Pct: 60 });
+    assert.deepStrictEqual(FP.armMmEmptyBlkRate({ emptyBlkRateSinceMcap11Pct: 60.01 }), { hit: true, emptyBlkRateSinceMcap11Pct: 60.01 });
+    assert.deepStrictEqual(FP.armMmEmptyBlkRate({ emptyBlkRateSinceMcap11Pct: 67.57 }), { hit: true, emptyBlkRateSinceMcap11Pct: 67.57 });
 });
-check('C2 两层同文：主包 P20.condition ≡ 注册表判据；P20 绑定 market_maker_rhythm_pit', () => {
+check('C2 注册三件：显式激活臂集末位 / 门码表末位 [本臂] / 类别=活跃度流动性', () => {
+    assert.ok(FP.ACTIVATION_ONLY_ARM_CODES.has(ARM));
+    assert.strictEqual([...FP.ACTIVATION_ONLY_ARM_CODES].pop(), ARM);
+    assert.deepStrictEqual(FP.GATE_ARM_CODES[ARM], [ARM]);
+    assert.strictEqual(Object.keys(FP.GATE_ARM_CODES).pop(), ARM);
+    assert.strictEqual(FP.FACTOR_GATE_CATEGORY_BY_ID[ARM], 'liquidity');
+});
+check('C3 激活方唯一=强势做市币（condition 与主包 P20 已撤销子句；其它类型一律不含本臂）', () => {
+    const activators = R.POINT_TYPES.filter((t) => ((t.policy && t.policy.factorCheckArmActivate) || []).includes(ARM)).map((t) => t.id);
+    assert.deepStrictEqual(activators, ['market_maker_rhythm_pit']);
+    assert.deepStrictEqual(mmType.policy, {
+        factorCheckArms: 'skip', factorCheckArmActivate: [ARM], actFront: 'pass', cheatCheck: 'skip', buyPoint: 'stuffingOnly',
+    });
+    assert.ok(mmType.condition && !mmType.condition.includes('emptyBlkRateSinceMcap11Pct'));
+    assert.ok(!mmType.condition.endsWith(CLAUSE));
     assert.ok(p20);
     assert.strictEqual(p20.pointType, 'market_maker_rhythm_pit');
     assert.strictEqual(p20.condition, mmType.condition);
+    assert.ok(!p20.condition.includes('emptyBlkRateSinceMcap11Pct'));
 });
-check('C3 注册表启动防线过 FA 真键集（含新键）', () => {
+check('C4 注册表启动防线过 FA 真键集', () => {
     R.assertPointTypesValid(newFA().getFactorKeys());
 });
 
-console.log('D. 分类行为');
+console.log('D. 分类行为不受门臂影响');
 const BASE = {
     tokenAgeSec: 12, actTotalBnb: 4, tradesPerSecSinceLaunch: 2, blockGapLe1Pct16: 90,
     bundle2WalletBnbSharePct: 70, launchBundleClusterSharePct: 20, currentVsLaunchPct: 150, minMaxBlockSpan: 12,
@@ -151,19 +182,71 @@ const BASE = {
     famousBuySharePct: 5, famousHoldSharePct: 3, famousLifetimeBuyN: 1, top1HolderSupplyPct: 5, top2HolderCircPct: 10,
     devSelfBuySupplyPct: 0, devHoldSupplyPct: 0,
 };
-check('D1 新键 null（未达 11 BNB/跨度不足）→ 仍归强势做市币（fail-open 放行）', () => {
-    const r = R.classifyPointType({ ...BASE, emptyBlkRateSinceMcap11Pct: null });
-    assert.strictEqual(r.type, 'market_maker_rhythm_pit');
+check('D1 空块率 67.57 / 60.01 仍归强势做市币（分类判据无该键，门层负责拦）', () => {
+    assert.strictEqual(R.classifyPointType({ ...BASE, emptyBlkRateSinceMcap11Pct: 67.57 }).type, 'market_maker_rhythm_pit');
+    assert.strictEqual(R.classifyPointType({ ...BASE, emptyBlkRateSinceMcap11Pct: 60.01 }).type, 'market_maker_rhythm_pit');
+    assert.strictEqual(R.classifyPointType({ ...BASE, emptyBlkRateSinceMcap11Pct: 0 }).type, 'market_maker_rhythm_pit');
+    assert.strictEqual(R.classifyPointType({ ...BASE, emptyBlkRateSinceMcap11Pct: null }).type, 'market_maker_rhythm_pit');
 });
-check('D2 新键 60 恰线 → 归强势做市币；60.01 → 不归强势做市币', () => {
-    assert.strictEqual(R.classifyPointType({ ...BASE, emptyBlkRateSinceMcap11Pct: 60 }).type, 'market_maker_rhythm_pit');
-    assert.strictEqual(R.classifyPointType({ ...BASE, emptyBlkRateSinceMcap11Pct: 60.01 }).type, 'market_maker_regular_pit');
+
+console.log('E. 门层真值表与激活面');
+function cleanSnapshot() {
+    return {
+        ticks: 40, anchorTickCount: 40, ageSec: 25,
+        totalVolumeBnb: 12, totalBuyBnb: 8, totalSellBnb: 4, uniqueWallets: 25,
+        derived: {
+            pvp: { reason: null, bigBuyers: 5, retailOnly: false },
+            activity: { level: 'high', branch: 'high_alive' },
+            tail: { reason: null, branch: 'ok' },
+            famous: { reason: null, branch: 'none' },
+            launch: { dom: 10 },
+            win60: { buys: 20, sells: 5, buyBnb: 5, sellBnb: 1 },
+            win30: { buys: 12, sells: 3, buyBnb: 3, sellBnb: 0.5 },
+            win120: { buys: 30, sells: 8, buyBnb: 7, sellBnb: 1.5, tpm: 30 },
+        },
+    };
+}
+const AF_RAW = { status: 'assessed', path: 'mid_full', act: 'mid', sbw: 'none', arm: null };
+const CHEAT_RAW = { status: 'analyzed', grade: 'healthy', reasons: [], levels: { stallBurstWave: null }, model: 'factor@CF1' };
+const BP_RAW = { status: 'assessed', assessment: { bucket: 'neutral', prob: null, rule: 'policy_stuffing_only' }, dimensions: null, anchors: null, model: 'BPF3', usage: null, stuffingEqWallets: 0 };
+function runType(typeId, tf) {
+    const type = R.POINT_TYPES.find((t) => t.id === typeId);
+    const act = GL.resolveGateActivation(type.policy);
+    const tp = { ...type.policy };
+    const snapshot = cleanSnapshot();
+    const fp = { status: 'assessed', ...FP.evaluateFactorPreBuy(snapshot, {
+        ...(act.fp === 'skip' && act.fpActiveArms.length ? { armAllow: act.fpActiveArms } : {}),
+        ...(act.fp !== 'skip' && act.fpActiveArms.length ? { armAdd: act.fpActiveArms } : {}),
+        ...(tf ? { trendFactors: tf } : {}),
+    }) };
+    const prep = { ok: true, token: '0x' + 'ab'.repeat(20), snapshot, pull: { anchorTickCount: 40, capped: false, partial: false }, meta: {} };
+    const dec = GL.decideGateLayer({ activation: act, prep, fp, af: AF_RAW, cheat: CHEAT_RAW, bp: BP_RAW });
+    const row = (fp.gates || []).find((g) => g.id === ARM);
+    return { act, fp, dec, row };
+}
+check('E1 强势做市币 armed：空块率 67.57 → 拒 factor_gate_mm_empty_blk_rate；门行 [命中, 激活, 拦]', () => {
+    const r = runType('market_maker_rhythm_pit', { emptyBlkRateSinceMcap11Pct: 67.57 });
+    assert.deepStrictEqual([r.act.fp, r.act.fpActiveArms], ['skip', [ARM]]);
+    assert.deepStrictEqual([r.dec.pass, r.dec.primary], [false, { gate: 'fp', code: 'factor_gate_mm_empty_blk_rate' }]);
+    assert.deepStrictEqual([r.row.hit, r.row.activated, r.row.blocked], [true, true, true]);
 });
-check('D3 案源实值 67.57 → 不归强势做市币（落普通做市币，后续由普通做市币 factor gates 接住）', () => {
-    assert.strictEqual(R.classifyPointType({ ...BASE, emptyBlkRateSinceMcap11Pct: 67.57 }).type, 'market_maker_regular_pit');
+check('E2 强势做市币：60 / null / 缺键 → 过；门行 [未命中, 激活, 不拦]', () => {
+    for (const v of [60, null, undefined]) {
+        const r = runType('market_maker_rhythm_pit', v === undefined ? {} : { emptyBlkRateSinceMcap11Pct: v });
+        assert.deepStrictEqual([r.dec.pass, r.dec.primary], [true, null]);
+        assert.deepStrictEqual([r.row.hit, r.row.activated, r.row.blocked], [false, true, false]);
+    }
 });
-check('D4 缺该键 → IS NULL 臂放行（老快照/缺证据不误杀）', () => {
-    assert.strictEqual(R.classifyPointType({ ...BASE }).type, 'market_maker_rhythm_pit');
+check('E3 其它类型不激活本臂：同一帧 67.57 在普通做市币 / 早买待确认 / 后段做市 policy 下不拦（门行 activated=false）', () => {
+    for (const id of ['market_maker_regular_pit', 'mm_early_confirm', 'market_maker_late_pit']) {
+        const r = runType(id, { emptyBlkRateSinceMcap11Pct: 67.57 });
+        assert.deepStrictEqual([r.dec.pass, r.dec.primary], [true, null], id);
+        assert.deepStrictEqual([r.row.hit, r.row.activated, r.row.blocked], [true, false, false], id);
+    }
+    const all = R.POINT_TYPES.filter((t) => t.id !== 'market_maker_rhythm_pit');
+    for (const t of all) {
+        assert.ok(!((t.policy && t.policy.factorCheckArmActivate) || []).includes(ARM), `${t.id} 不应激活 ${ARM}`);
+    }
 });
 
 console.log(`\n_test_mm_empty_blk_rate: ${pass} passed, ${fail} failed`);

@@ -10840,3 +10840,18 @@ AND tradedBlkCount >= 3 AND minMaxBlockSpan >= 3
   - 做市四类（不限年龄）最好亦仅 +0.1137 B / n=5（obs=3s drop≥20% cover<0.5）；late / high_hold_retail 不适用（整体被拉负）。
 
 *结论*：方向可以设计，但**当前只有紧口径小样本（n=12）正、五窗非负不足以直接落**；落地需：① 先实现 FA 新键（砸盘块锚：块卖额 / 最大单卖方 / 块跌幅 / 砸后累计买额与计时，as-of 禁 Date.now）与对应卖腿/或硬出口；② 按纪律跑五窗引擎 A/B 与逐票归因；③ 注意与 profitLockExit / firstBlockExit / noBuyExit / 下跌止损的先后与门层交互，并复核「卖飞赢家」面。本条目仅诊断，未改生产代码；扫描脚本随 commit 入库。
+---
+
+## T372 修订 无空块门改独立因子门臂 `mm_empty_blk_rate`（只针对强势做市币；PT221 → PT222 / FP112 → FP113 / 主包 v148 → v149；2026-12-18 用户裁定）
+
+*起因/裁定*：五窗首轮 T372 把空块子句写进强势做市币点位类型 condition / 主包 P20 后，A/B 净 −0.1502 B；用户指出「**这个门只能针对 强势做市币**」——分类期子句会把不满足的强势做市币形状改判到后续类型（普通做市币 / 后段做市等），造成跨类型连锁效应。修订为：强势做市币分类判据与 P20 条件恢复 PT220 原文；无空块过滤改为显式激活因子门臂，仅强势做市币 policy 激活；FA 新键 `emptyBlkRateSinceMcap11Pct` 保留。
+
+*实现*：
+- `src/market-analysis/factor-pre-buy-check.js`：`FACTOR_PREBUY_VERSION` FP112 → **FP113**；新增常量 `MM_EMPTY_BLK_RATE_MAX_PCT=60` / 纯函数 `armMmEmptyBlkRate(tf)`（`hit = Number.isFinite(emptyBlkRateSinceMcap11Pct) && > 60`，键缺席/null/非数 fail-open）；注册 `mm_empty_blk_rate`：门码表 / 显式激活臂集（`ACTIVATION_ONLY_ARM_CODES` 末位）/ 类别 `liquidity` / 门行（`活跃度流动性·拉盘后空块率过高`）/ `onlyHits` 与 `buildFactorGates` 接线 / 导出；`ACTIVATION_ONLY` 不进常规臂链，仅 `factorCheckArmActivate` 激活才拦。
+- `src/market-analysis/point-type-router.js`：`POINT_TYPE_VERSION` PT221 → **PT222**；撤销 `market_maker_rhythm_pit.condition` 末尾空块子句（恢复 PT220 原文，分类零变化）；其 `policy` 追加 `factorCheckArmActivate: ['mm_empty_blk_rate']`（`factorCheckArms:'skip'` 不变 → armed 替换式只拦本臂；其余类型不加）。
+- `scripts/deploy-trading-strategy.cjs`：主包 P20 condition 撤销子句恢复 PT220 原文（与注册表逐字同文）；`ENTRY_DESC` 前缀记 T372 修订；主包 `trading-standard-v1` v148 → **v149**（买 7 / 卖 19 腿不变）。
+- Web：`src/web/static/js/experiment_signals.js` 类别镜像加 `mm_empty_blk_rate: 'liquidity'`；模板 `experiment_signals.js?v=` 477 → 478。
+- 单测：`_test_mm_empty_blk_rate` 重写（21 条：A 公式/null 语义；B FA 发射/子集/键集/透传；C 版本锁/门臂注册/激活方唯一=强势做市币/条件不含键/两层同文；D 分类不受影响：67.57 仍归强势做市币；E 门层真值表：强势 >60 拒、60/null/缺键过、其它类型不激活本臂）；`_test_mm_regular_type` 恢复旧判据并断言强势 policy armed 仅本臂；`_test_dev_unwound_arm` / `_test_factor_gate_categories` 恢复原夹具；全 test 目录版本锁 PT221→PT222 / FP112→FP113 与门臂计数 74→75、尾臂位置锁同步。
+
+*状态*：本地单测通过；待部署主包 v149 并跑五窗引擎 A/B（对照=PT220/FP112 + T373 控制包，仅差本门臂）。
+

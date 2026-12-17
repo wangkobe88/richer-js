@@ -80,7 +80,7 @@ console.log('\nB. 后端分类完备');
   });
   const r = FP.evaluateFactorPreBuy(snap({ chg30Pct: 0 }, {}));
   check('B1 每条门行都带 category（无一 null）', r.gates.filter((g) => !g.category).map((g) => g.id), []);
-  ok('B2 门行数（37 存量 + FP47a/b 两条 + FP48 crash 形态一条 + T253b 对倒钱包簇一条 + T256 参与结构两臂〔top2_extreme FP57 退役〕 + T259b 拆单撑盘带 + T259b 空窗分界形状 + T267 老票临买复热 + T280e 买前涌入钱包过多 + T283 买点正在下跌腿 + T289 买点最后一跳 + T292 上涨腿不足 30 秒 + T292 上涨腿起点过高 + T293 最后一分钟涌入的买单大多是超小额 + T294 最后一分钟买入靠尘埃单凑够 + T295 开盘捆绑块占比过高→断头台 + T304 dev 自买未清仓 + T313 续四/续五 做市双门 + T315 续十三 买点前短窗买入额过猛 + T313 续七 巨大购买块 + T313 续十 大单钱包已开始出货 + T313 续十三 前期买家已跑光 + T313 续十七 同块成对买入占比过高 + T313 续十八 做市两条点位形态臂 + T313 续二十一 续 持续上涨家族大单买入臂 + T313 续二十五 持续上涨参与密度低臂 + T313 续二十七 做市短时突拉后流动性消减臂 + T313 续三十五 双大捆绑块臂 + T325 多钱包捆绑买盘占比臂 + T326 原数买回原数卖回臂）', r.gates.length === 74, r.gates.length);
+  ok('B2 门行数（37 存量 + FP47a/b 两条 + FP48 crash 形态一条 + T253b 对倒钱包簇一条 + T256 参与结构两臂〔top2_extreme FP57 退役〕 + T259b 拆单撑盘带 + T259b 空窗分界形状 + T267 老票临买复热 + T280e 买前涌入钱包过多 + T283 买点正在下跌腿 + T289 买点最后一跳 + T292 上涨腿不足 30 秒 + T292 上涨腿起点过高 + T293 最后一分钟涌入的买单大多是超小额 + T294 最后一分钟买入靠尘埃单凑够 + T295 开盘捆绑块占比过高→断头台 + T304 dev 自买未清仓 + T313 续四/续五 做市双门 + T315 续十三 买点前短窗买入额过猛 + T313 续七 巨大购买块 + T313 续十 大单钱包已开始出货 + T313 续十三 前期买家已跑光 + T313 续十七 同块成对买入占比过高 + T313 续十八 做市两条点位形态臂 + T313 续二十一 续 持续上涨家族大单买入臂 + T313 续二十五 持续上涨参与密度低臂 + T313 续二十七 做市短时突拉后流动性消减臂 + T313 续三十五 双大捆绑块臂 + T325 多钱包捆绑买盘占比臂 + T326 原数买回原数卖回臂）', r.gates.length === 75, r.gates.length);
   const gateIds = new Set(r.gates.map((g) => g.id));
   const mapKeys = Object.keys(FP.FACTOR_GATE_CATEGORY_BY_ID);
   check('B3 映射键 = 因子门门行 ∪ BP 塞单门 ∪ 门层追加行（活跃度门/作弊门，T253；TPA 持仓门行，TPA 重构 2026-11-29；crash_form 自 FP48 起是因子门门行）',
@@ -481,7 +481,7 @@ console.log('\nD. ⓪点位类型通路卡：判据表达式 + 逐子句因子 c
     bundle2WalletBnbSharePct: 70, launchBundleClusterSharePct: 20,
     sinceLaunchTrades: 40, famousBuySharePct: 5, famousHoldSharePct: 3,
     famousLifetimeBuyN: 2, top1HolderSupplyPct: 8, top2HolderCircPct: 25,
-    devSelfBuySupplyPct: 0, devHoldSupplyPct: 0, emptyBlkRateSinceMcap11Pct: 12.5 };
+    devSelfBuySupplyPct: 0, devHoldSupplyPct: 0 };
 
   // ── D0 / D5 / D6 / D7：显式降级，不静默缺表达式 ──
   setReg(null);
@@ -525,7 +525,7 @@ console.log('\nD. ⓪点位类型通路卡：判据表达式 + 逐子句因子 c
   ok('D1 版本一致（信号 PT=注册表 PT）：无漂移注记', !h1.includes('≠ 信号分类版'));
   ok('D1 卡片其余部分不变：类型徽章行 + policy chips + 分类因子快照折叠块照常',
     h1.includes('🧭 点位类型通路') && h1.includes('FP：直通') && h1.includes(mm.label) // T313：旧做市类型改名「强势做市币-…」——徽章取注册表现名（mm.label），不写死
-    && h1.includes('分类因子快照（20 键）') && h1.includes('⓪ 类型通路 🧭'));
+    && h1.includes('分类因子快照（19 键）') && h1.includes('⓪ 类型通路 🧭'));
 
   // T287 顺手修：精确零不再渲染成 0.000e+0（回调中子句 riseLegSec == 0 是类型定义，每张卡都会出现）；非零微小值仍走科学计数
   ok('D2b 因子值格式化：0 → "0"（不再 0.000e+0）；1e-9 → 科学计数；18 → 18.00',
