@@ -9996,4 +9996,4 @@ AND tradedBlkCount >= 3 AND minMaxBlockSpan >= 3
 - `scripts/deploy-trading-strategy.cjs`：主包买腿末位追加 P30（买 23 → 24 腿）；ENTRY_DESC 同步；`validatePack`/dry-run 通过。
 - `src/web/static/js/experiment_token_returns.js`：短名表加 `mm_recovery_reentry: '做市回补'`。
 - 单测：新增 `test/_test_mm_recovery_reentry.cjs`（30 条：classifyExitKind 真值表 + hardStopLoss 反证 / FA 白名单 / 注册表逐字锁 / P30 腿形状 + preFilter 并集 / 条件逐子句恰线与 fail-closed / 案源 237 tick 重放 + other 反证 / 未知因子防线 / 短名）；`test/_test_corrective_reentry.cjs` 扩展至 34 条（A5 mm_exit 反证、B5 白名单、D/E/F 新类型与 P30）；25 个版本锁测试同步 PT195；腿数/绑定断言（point_types_picker A1/A8/A9/A10、strategy_pack F1/F2、mm_regular_type A3/B1、high_hold_retail C1/E2、sell_debounce_leg_config F1、smart_money_trend_climb A2、prior_buyers_gone C8 版本行）同步。
-- 状态：代码已落 main；**四窗引擎 A/B 尚未跑**；运行中实验/实盘需重启才吃到 PT195 / 主包 v135（若已部署）；主包部署记录见下一次部署流水。
+- 状态：代码已落 main（`b09f75df`）；主包已在 182 `b09f75df` 上 `node scripts/deploy-trading-strategy.cjs --commit` 部署 **v134 → v135**（回读 `strategy_library`：version=135 / buyLegs=24 / P30=`mm_recovery_reentry`）；**四窗引擎 A/B 尚未跑**；运行中实验/实盘需重启才吃到 PT195 / 主包 v135。
