@@ -129,8 +129,8 @@ console.log('C. 注册表 / 主包两层同文与版本锁');
 const mmType = R.POINT_TYPES.find((t) => t.id === 'market_maker_rhythm_pit');
 const p20 = PACK.buyLegs.find((l) => l.priority === 20);
 const CLAUSE = '(emptyBlkRateSinceMcap11Pct IS NULL OR emptyBlkRateSinceMcap11Pct <= 60)';
-check('C1 版本 PT221；强势做市币 condition 末尾含新子句', () => {
-    assert.strictEqual(R.POINT_TYPE_VERSION, 'PT221');
+check('C1 版本 PT222；强势做市币 condition 末尾含新子句', () => {
+    assert.strictEqual(R.POINT_TYPE_VERSION, 'PT222');
     assert.ok(mmType && mmType.condition.endsWith(CLAUSE), mmType && mmType.condition.slice(-120));
 });
 check('C2 两层同文：主包 P20.condition ≡ 注册表判据；P20 绑定 market_maker_rhythm_pit', () => {

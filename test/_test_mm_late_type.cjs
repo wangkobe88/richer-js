@@ -47,7 +47,7 @@ const LATE_COND = 'tokenAgeSec >= 90 '
     + 'AND actTradesPerSec >= 1.5 AND actTradesPerSec30s >= 1.5 '
     + 'AND blockGapLe1Pct16 >= 80 AND blockGapLe1Pct64 >= 60 '
     + 'AND bundle2WalletBnbShareWin32Pct >= 60 '
-    + 'AND firstBlockBuySupplyPct < 20 '
+    + 'AND firstBlockBuySupplyPct < 25 '
     + 'AND tradedBlkWin60s >= 16 '
     + 'AND minMaxBlockSpan >= 8 '
     + 'AND priceVsMean180Pct >= 10 AND chg30Pct >= 0 '
@@ -310,7 +310,7 @@ check('A6 子集快速路径（buildTriggerFactorMap）六新键逐键等于全�
 console.log('B. 注册表条目与判据真值表');
 check('B1 注册表条目：PT217 / active:true 缺省激活 / label / condition ≡ 草案 / policy 全豁+塞单门（两臂）/ 排位紧跟 mm_early_confirm', () => {
     assert.ok(LATE, 'market_maker_late_pit 缺失');
-    assert.strictEqual(R.POINT_TYPE_VERSION, 'PT221');
+    assert.strictEqual(R.POINT_TYPE_VERSION, 'PT222');
     assert.strictEqual(LATE.active, true, 'T363 续五落定：缺省激活');
     assert.strictEqual(LATE.label, '做市币-后段做市-每块有交易-同块钱包成对买入-台阶式拉盘-中途回调次低价坑');
     assert.strictEqual(LATE.condition, LATE_COND);
@@ -370,15 +370,15 @@ check('B4 每条子句边界（含等号/严格不等/null fail-closed）：恰�
         tokenAgeSec: 90, actTotalBnb: 1.4, actTotalBnb30s: 2.5, actTotalBnb60s: 4,
         actTradesPerSec: 1.5, actTradesPerSec30s: 1.5,
         blockGapLe1Pct16: 80, blockGapLe1Pct64: 60, bundle2WalletBnbShareWin32Pct: 60,
-        firstBlockBuySupplyPct: 19.99, tradedBlkWin60s: 16,
+        firstBlockBuySupplyPct: 24.99, tradedBlkWin60s: 16,
         minMaxBlockSpan: 8, priceVsMean180Pct: 10, chg30Pct: 0, athVsLaunchPct: 500,
     };
-    assert.strictEqual(ev.evaluate(LATE_COND, base), true, '全部恰线应通过（<20 与 >= 含等号）');
+    assert.strictEqual(ev.evaluate(LATE_COND, base), true, '全部恰线应通过（<25 与 >= 含等号）');
     const failCases = [
         ['tokenAgeSec', 89.99], ['actTotalBnb', 1.39], ['actTotalBnb30s', 2.49], ['actTotalBnb60s', 3.99],
         ['actTradesPerSec', 1.49], ['actTradesPerSec30s', 1.49],
         ['blockGapLe1Pct16', 79.99], ['blockGapLe1Pct64', 59.99], ['bundle2WalletBnbShareWin32Pct', 59.99],
-        ['firstBlockBuySupplyPct', 20], ['tradedBlkWin60s', 15],
+        ['firstBlockBuySupplyPct', 25], ['tradedBlkWin60s', 15],
         ['minMaxBlockSpan', 7], ['priceVsMean180Pct', 9.99], ['chg30Pct', -0.01], ['athVsLaunchPct', 500.01],
     ];
     for (const [k, v] of failCases) {
