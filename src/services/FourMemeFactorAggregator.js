@@ -159,13 +159,6 @@ function rtAmountKey(tokenAmount) {
 //   +0.3466/+0.2532（全窗正）；首 X 块扩展 / 早买待确认均否证（T332 续）。
 const FIRST_BLOCK_BUYER_MIN_BNB = 0.1;
 const FIRST_BLOCK_BUYER_EXIT_WINDOW_MS = 3000;
-// T359 首块买入钱包清仓硬出口·同秒承接豁免（2026-12-17 用户看回测 dfe3d767 票 GOATKING
-//   0xc7b16ad619d197cbeb8e1cc2de5ed37ce8377777 信号页：「首钱包卖出离场的同时有承接，我认为应该豁免」）：
-//   清仓卖单 tick 起、同一 block_time 整秒内（含同一整秒的后续块）链上序在清仓 tick 之后的买入合计
-//   ≥ ABSORB_MIN_BNB（0.1 BNB —— 与「承接在场」线同档）=有买盘承接 → 本次清仓不触发硬出口。
-//   承接买盘要等该整秒结束（下一整秒首笔 tick 到达）才能看全 → 非豁免情形硬出口顺延到该 tick 执行。
-const FIRST_BLOCK_BUYER_EXIT_ABSORB_MIN_BNB = 0.1;
-const FB_BUY_LOG_KEEP_MS = 5000;
 // T347 做市币「成交后无新买盘」硬出口（卖侧，2026-12-16 用户裁定）：做市三类型（普通做市币 / 早买待确认 /
 //   强势做市币）买入成交后 [MIN_WAIT_MS, WINDOW_MS] 内，任一 tick 到达时若「成交后累计外部买入额 < MAX_BUY_BNB」
 //   → 引擎硬出口立即全清（不过卖确认窗 / 卖出过滤门）。静态依据（w48 四窗 158 做市回合，成交后锚点）：
@@ -2206,10 +2199,6 @@ class FourMemeFactorAggregator extends EventEmitter {
         const tokenAmount = tick.token_amount || 0;
         const blockNumber = tick.block_number != null ? Number(tick.block_number) : null;
 
-        // ── T359 首块买入钱包清仓硬出口·同秒承接豁免原料（价格段写点——直推 / 两阶段 defer 每 tick
-        //    恰计一次且先于 factorsUpdated 发射；只在持仓期记录买行，未持仓票零开销）──
-        this._fbNotePriceTick(state, ts, isBuy, bnbAmount, blockNumber, tick);
-
         // ── T347 做市币成交后无新买盘硬出口原料：成交后累计外部买入额（价格段写点——isBuy/bnbAmount
         //    不依赖 sender 真值，直推 / 两阶段 defer 的价格段每 tick 恰计一次且先于 factorsUpdated 发射；
         //    写进 wallet 段会受 sender 回查延迟拖后、让评估读到旧计数）。记账起点=成交锚所在整秒
@@ -3255,8 +3244,26 @@ class FourMemeFactorAggregator extends EventEmitter {
                 state._walletNetTokens.set(walletAddr, _cur);
                 // T326 原数买回原数卖回原料（直推 / defer 唯一汇合点；每 tick 恰一次）
                 this._roundTripNoteTick(state, walletAddr, isBuy, tokenAmount, blockNumber, tick);
-                // T333 首块买入钱包清仓硬出口 + T359 同秒承接豁免（判定逻辑见 _fbCheckWalletClear）
-                if (!isBuy) this._fbCheckWalletClear(state, tick, walletAddr);
+                // T333 首块买入钱包清仓硬出口：持仓后 3 秒内，watch 集内的首块买入钱包卖到累计买≈卖（净≈0）
+                //（用 T326 钱包累计买/卖 token 量判等，rtApproxEq 相对 1e-9 同款；事件读点=getFirstBlockBuyerExit）
+                if (!isBuy && state._positions.size > 0) {
+                    const _fbPos = state._positions.get(state._lastPositionKey);
+                    if (_fbPos && _fbPos._fbExitAt == null && _fbPos._fbExitWatch && _fbPos._fbExitWatch.has(walletAddr)) {
+                        const _fbBuy = state._rtWalletBuyTok.get(walletAddr) || 0;
+                        const _fbSell = state._rtWalletSellTok.get(walletAddr) || 0;
+                        if (_fbSell > 0 && rtApproxEq(_fbBuy, _fbSell)) {
+                            const _fbEntryAt = (typeof _fbPos.buySignalAt === 'number' && Number.isFinite(_fbPos.buySignalAt))
+                                ? _fbPos.buySignalAt : _fbPos.buyTime;
+                            const _fbTs = tick.timestamp;
+                            if (typeof _fbEntryAt === 'number' && Number.isFinite(_fbEntryAt)
+                                && typeof _fbTs === 'number' && _fbTs >= _fbEntryAt
+                                && _fbTs - _fbEntryAt <= FIRST_BLOCK_BUYER_EXIT_WINDOW_MS) {
+                                _fbPos._fbExitAt = _fbTs;
+                                _fbPos._fbExitWallet = walletAddr;
+                            }
+                        }
+                    }
+                }
                 // 新钱包持仓占比（freshWalletHoldPct）增量维护（2026-11-26 用户裁定
                 // 「无 GMGN 画像/胜率为 0 全部视为新钱包」+「砍 ≥80% 一刀」）：
                 // 正净持仓合计与 holderCount 同款跨界维护；fresh 归属由画像集判定
@@ -4267,10 +4274,6 @@ class FourMemeFactorAggregator extends EventEmitter {
             })(),
             _fbExitAt: null,
             _fbExitWallet: null,
-            // T359 同秒承接豁免：待结算清仓 { sec, atMs, bn, li, wallet } / 豁免留痕（吸收买盘额 / 豁免整秒）
-            _fbExitPending: null,
-            _fbExitAbsorbBnb: null,
-            _fbExitExemptSec: null,
             // T347 做市币成交后无新买盘硬出口：成交锚（ms，新仓=成交时刻；重启恢复=原 buyTime → 已过窗不触发）
             // + 成交后累计外部买入额（价格段写点；新仓归零）
             _nbAnchorMs: initBuyTime,
@@ -4304,113 +4307,8 @@ class FourMemeFactorAggregator extends EventEmitter {
     }
 
     /**
-     * T359 首块买入钱包清仓硬出口·同秒承接豁免原料（价格段写点；直推 / 两阶段 defer 每 tick 恰一次）：
-     *   ① 记录价格段最新整秒 _fbLastSec；跨入更晚整秒时先结算此前整秒的 pending（同秒承接足线=豁免清
-     *      pending；不足=锁存 _fbExitAt，引擎本 tick 读到即走 firstBlockExit 硬出口卖出）；
-     *   ② 持仓期买入 tick 记入 _fbBuyLog（链上序 (bn, li) 供结算时只计清仓 tick 之后的承接买盘）。
-     *   整秒口径对齐卖侧时钟（卖侧恒用整秒 tickTs）；同秒后续块买盘要等下一整秒首笔 tick 到达才可见。
-     */
-    _fbNotePriceTick(state, ts, isBuy, bnbAmount, blockNumber, tick) {
-        const sec = Math.floor(ts / 1000) * 1000;
-        const prevSec = state._fbLastSec;
-        if (prevSec === null || sec > prevSec) {
-            state._fbLastSec = sec;
-            if (state._positions && state._positions.size > 0) {
-                for (const pos of state._positions.values()) {
-                    if (pos && pos._fbExitPending && pos._fbExitPending.sec < sec) {
-                        this._fbResolvePending(state, pos);
-                    }
-                }
-            }
-        }
-        if (isBuy && bnbAmount > 0 && state._positions.size > 0) {
-            if (!state._fbBuyLog) state._fbBuyLog = [];
-            state._fbBuyLog.push({
-                ts, sec, bnb: bnbAmount,
-                bn: blockNumber != null && Number.isFinite(Number(blockNumber)) ? Number(blockNumber) : null,
-                li: tick && tick.log_index != null ? Number(tick.log_index) : null,
-            });
-            if (state._fbBuyLog.length > 64) {
-                const keepSecs = new Set();
-                for (const pos of state._positions.values()) {
-                    if (pos && pos._fbExitPending) keepSecs.add(pos._fbExitPending.sec);
-                }
-                const cutoff = (state._fbLastSec || sec) - FB_BUY_LOG_KEEP_MS;
-                state._fbBuyLog = state._fbBuyLog.filter(e => e.sec > cutoff || keepSecs.has(e.sec));
-                if (state._fbBuyLog.length > 512) state._fbBuyLog.splice(0, state._fbBuyLog.length - 512);
-            }
-        }
-    }
-
-    /**
-     * T333/T359 首块买入钱包清仓检测（钱包段调用；须在 _roundTripNoteTick 更新钱包累计买/卖量之后）：
-     * 持仓后 3 秒内，watch 集内首块买入钱包卖到累计买≈卖（净≈0，rtApproxEq 相对 1e-9 同款）→ 挂 pending
-     * 等同整秒承接结算（T359：同秒后续块买盘要等下一整秒首笔 tick 到达才可见）；豁免整秒内不重复挂。
-     */
-    _fbCheckWalletClear(state, tick, walletAddr) {
-        if (!state._positions || state._positions.size === 0) return;
-        const _fbPos = state._positions.get(state._lastPositionKey);
-        const _fbSecNow = typeof tick.timestamp === 'number' ? Math.floor(tick.timestamp / 1000) * 1000 : null;
-        if (!_fbPos || _fbPos._fbExitAt != null || _fbPos._fbExitPending
-            || !_fbPos._fbExitWatch || !_fbPos._fbExitWatch.has(walletAddr)) return;
-        const _fbBuy = state._rtWalletBuyTok.get(walletAddr) || 0;
-        const _fbSell = state._rtWalletSellTok.get(walletAddr) || 0;
-        if (!(_fbSell > 0 && rtApproxEq(_fbBuy, _fbSell))) return;
-        const _fbEntryAt = (typeof _fbPos.buySignalAt === 'number' && Number.isFinite(_fbPos.buySignalAt))
-            ? _fbPos.buySignalAt : _fbPos.buyTime;
-        const _fbTs = tick.timestamp;
-        if (!(typeof _fbEntryAt === 'number' && Number.isFinite(_fbEntryAt)
-            && typeof _fbTs === 'number' && _fbTs >= _fbEntryAt
-            && _fbTs - _fbEntryAt <= FIRST_BLOCK_BUYER_EXIT_WINDOW_MS
-            && _fbPos._fbExitExemptSec !== _fbSecNow)) return;
-        const bn = tick.block_number != null && Number.isFinite(Number(tick.block_number)) ? Number(tick.block_number) : null;
-        _fbPos._fbExitPending = {
-            sec: _fbSecNow,
-            atMs: _fbTs,
-            bn,
-            li: tick.log_index != null ? Number(tick.log_index) : null,
-            wallet: walletAddr,
-        };
-        // 两阶段 defer 晚到钱包段：清仓 tick 所在整秒已过（价格段已见更晚整秒）→ 立即用已记录买行按链上序结算
-        if (state._fbLastSec !== null && state._fbLastSec > _fbSecNow) {
-            this._fbResolvePending(state, _fbPos);
-        }
-    }
-
-    /**
-     * T359 pending 结算（同整秒承接豁免）：累计清仓 tick 之后、同 block_time 整秒内链上序的买入额
-     * ≥ FIRST_BLOCK_BUYER_EXIT_ABSORB_MIN_BNB → 有承接，豁免本次清仓（清 pending，锁存豁免整秒防同秒复触发）；
-     * 否则锁存 _fbExitAt（读点 getFirstBlockBuyerExit 返回事件）。清仓 tick 之前的同秒买盘不计（是砸盘前拉升）。
-     */
-    _fbResolvePending(state, pos) {
-        const pend = pos && pos._fbExitPending;
-        if (!pend) return;
-        const log = state._fbBuyLog || [];
-        let absorbBnb = 0;
-        for (const e of log) {
-            if (e.sec !== pend.sec) continue;
-            // 只计清仓 tick 之后（链上序：块号更大；同块 log_index 更大）；链证据缺失按同秒全计
-            if (pend.bn != null && e.bn != null) {
-                if (e.bn < pend.bn) continue;
-                if (e.bn === pend.bn && pend.li != null && e.li != null && e.li <= pend.li) continue;
-            }
-            absorbBnb += e.bnb;
-        }
-        pos._fbExitPending = null;
-        if (absorbBnb >= FIRST_BLOCK_BUYER_EXIT_ABSORB_MIN_BNB) {
-            pos._fbExitAbsorbBnb = absorbBnb;
-            pos._fbExitExemptSec = pend.sec;
-            return;
-        }
-        pos._fbExitAt = pend.atMs;
-        pos._fbExitWallet = pend.wallet;
-    }
-
-    /**
      * T333 首块买入钱包清仓硬出口读点（引擎持仓路径调用）：本仓入场后 3 秒内首块买入钱包清仓 → 返回事件
      * { atMs, wallet }；无 / 未触发 / 无持仓 → null。仓位全清（clearBuyState）随 pos 删除自然清除。
-     * T359 起清仓先挂 pending 等同秒承接结算：同秒承接买盘 ≥0.1 BNB 豁免（返回 null）；否则在下一整秒
-     * 首笔 tick 结算后锁存 _fbExitAt（该 tick 引擎读到事件即卖出）。
      */
     getFirstBlockBuyerExit(tokenAddress, positionKey = 'default') {
         const state = this._states.get(tokenAddress);
@@ -4746,10 +4644,6 @@ class FourMemeFactorAggregator extends EventEmitter {
             _lastPositionKey: null,
             // T333 首块买入钱包清仓硬出口原料：wallet → 首块内累计买入 BNB（wallet 段写点；setBuyState 快照 watch 集）
             _firstBlockBuyerBnb: new Map(),
-            // T359 同秒承接豁免原料：最近价格段整秒（结算时钟）+ 持仓期买行 [{ ts, sec, bnb, bn, li }]
-            //（价格段写点；按链上序 (bn, li) 过滤清仓 tick 之后的承接买盘）
-            _fbLastSec: null,
-            _fbBuyLog: [],
             // pending fire 峰（2026-10-15 双口径裁定，0xc7fe 案）：fire→成交窗内的冲高
             // 追踪，setBuyState 消费回填 highest/peakProfitPct 后即清；null=无进行中 fire
             _pendingBuyFire: null,        // T240 做市专属卖腿原料：本仓买入臂的 pointType（写一次，首买臂定终身——
@@ -10105,7 +9999,6 @@ FourMemeFactorAggregator.TRIGGER_CHEAP_KEYS = Object.freeze([..._TRIGGER_CHEAP_K
 // T333 首块买入钱包清仓硬出口参数（单一真相源——引擎 / 单测 / 台账对锁）
 FourMemeFactorAggregator.FIRST_BLOCK_BUYER_EXIT = Object.freeze({
     minBnb: FIRST_BLOCK_BUYER_MIN_BNB, windowMs: FIRST_BLOCK_BUYER_EXIT_WINDOW_MS,
-    absorbMinBnb: FIRST_BLOCK_BUYER_EXIT_ABSORB_MIN_BNB,
 });
 // T347 做市币成交后无新买盘硬出口参数（单一真相源——引擎 / 单测 / 台账对锁）
 FourMemeFactorAggregator.MM_NO_BUY_EXIT = Object.freeze({
