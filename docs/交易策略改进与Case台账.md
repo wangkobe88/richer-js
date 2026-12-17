@@ -10697,4 +10697,4 @@ AND tradedBlkCount >= 3 AND minMaxBlockSpan >= 3
 
 *并行上下文*：本改动基于 `614710d1`（PT216；T368 mm-shape-lost 已回滚、T363 续五 late_pit 恢复 famous/smart 拦截、主包已 v142 部署）。
 
-*状态*：代码已落 main；主包 v143 部署状态见提交后记录；引用实验重启生效。
+*状态*：代码已落 main（`4c7aa5d9`）；主包 `trading-standard-v1` **v142 → v143 已部署**（182 隔离 worktree `/home/ubuntu/richer-js-t360x2` @ `4c7aa5d9`，`node scripts/deploy-trading-strategy.cjs --commit`：✅ 已更新 v142 → v143，卖 20 腿含 `[18] profitLockExit` 五档条件；引用实验重启生效）。
