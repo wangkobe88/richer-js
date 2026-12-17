@@ -797,6 +797,8 @@ function scenarioFactorKeys(FA, baselineKeys) {
         'freshWalletHoldPct', 'boughtByPointType', 'gmgnProfiledBuyerPct',
         'tradesPerSecSinceLaunch', 'blockGapLe1Pct64',
         'blockGapLe1Pct16',
+        // T372 强势做市币无空块因子（锚定首个块末市值≥11 BNB 的有交易块后空块率 %；distinct 块口径）
+        'emptyBlkRateSinceMcap11Pct',
         // T298 做市同块等额捆绑块密度（2026-12-03 用户「同块等额捆绑现象很多、占据主导；
         //   tps 太重不是本质」——同块 ≥2 钱包同额块数 ÷ 买入块数）
         'bundleBlockDensityPct',

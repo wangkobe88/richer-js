@@ -215,6 +215,11 @@ function rtBookContribution(bk) {
 // 块链保留上限/摊销触发线（chg20 需 21 块，40 留 2× 余量；>60 才裁防高频 splice）
 const TRADED_BLOCK_KEEP = 40;
 const TRADED_BLOCK_PRUNE_AT = 60;
+// T372 强势做市币无空块门槛（2026-12-17 用户裁定「强势做市币……几乎没有空块」「mcap ≥ 11 BNB，空块率 ≤60%」）：
+// 锚定首个块末市值 ≥11 BNB 的有交易块，到最新有交易块的空块率 %（空块数 ÷ 块跨度×100）；
+// 未达 11 BNB（无证据）或锚定后块跨度 <8（样本太短）→ null（条件里 IS NULL OR <=60 放行=fail-open 防误伤）
+const MKT11_EMPTY_BLK_ANCHOR_BNB = 11;
+const MKT11_EMPTY_BLK_MIN_SPAN = 8;
 // T363 做市币-后段做市（market_maker_late_pit）窗口化原料：
 //   - tradedBlkWin30s = 近 30 秒内有成交的 distinct 块数（活动事件环同源块号，写点维护）
 //   - bundle2WalletBnbShareWinPct = 最近 16 个已闭合买入块（排除当前最大未闭合块）的双钱包块 BNB 占比
@@ -1165,7 +1170,7 @@ const _TRIGGER_CHEAP_KEY_LIST = [
     'quietSpanMs', 'quietSurgeBuyBnb', 'quietSurgeSellBnb', 'quietSurgeSec',
     'quietExitVsLaunchPct', 'quietExitBigBuyers', 'quietExitOthersBuyBnb',
     'quietExitTailBuyBnbEx', 'quietExitEndWithSell', 'quietExitLatchHoldPct',
-    'blockGapLe1Pct16', 'blockGapLe1Pct64', 'bundleBlockDensityPct',
+    'blockGapLe1Pct16', 'blockGapLe1Pct64', 'emptyBlkRateSinceMcap11Pct', 'bundleBlockDensityPct',
     'bundle2WalletBnbSharePct', 'maxBlockBuyBnb', 'top2BlockBuyBnb',
     'maxBlockDropPct', 'max5sRisePct', 'max10sDropPct', 'maxTickGapSec',
     'entryBundleBuyClusters', 'entryBundlePairGapSec',
@@ -1192,7 +1197,7 @@ const _SUBSET_FAST_KEY_LIST = [
     'actTotalBnb60Ex15Buy', 'actTotalBnb60s', 'actTotalBnb90Ex60Buy', 'actTotalBnb90s', 'age',
     'actTradesPerSec', 'actTradesPerSec30s', 'tradedBlkWin30s', 'tradedBlkWin60s',
     'anchor15sMaxBuyBnb', 'anchorTickIsBuy', 'athVsFloorPct', 'athVsLaunchPct', 'bigBuyersCount',
-    'bigBuyersHeldDust', 'blockGapLe1Pct16', 'blockGapLe1Pct64', 'boughtByPointType',
+    'bigBuyersHeldDust', 'blockGapLe1Pct16', 'blockGapLe1Pct64', 'boughtByPointType', 'emptyBlkRateSinceMcap11Pct',
     'bundle2WalletBnbSharePct', 'bundle2WalletBnbShareWinPct', 'bundle2WalletBnbShareWin32Pct', 'bundleBlockDensityPct', 'buyCount', 'buyVolumeBnb', 'buyWallets',
     'cheatCrewBuyBnb', 'chg10Pct', 'chg30Pct', 'chg5Pct', 'currentPrice', 'currentPriceBnb',
     'currentVsFloorPct', 'currentVsLaunchPct', 'devHoldSupplyPct', 'devSelfBuySupplyPct',
@@ -6152,6 +6157,35 @@ class FourMemeFactorAggregator extends EventEmitter {
      * null 语义=缺证据 fail-closed；有证据零值（下跌腿/从无回调/300s 单向）照出。
      */
     /**
+     * T372 强势做市币无空块因子：锚定首个块末市值 ≥11 BNB 的有交易块 → 至最新有交易块的
+     * 空块率 %（distinct 有交易块链口径；原料=_tradedBlockPrices 块末价链）。
+     * 空块数=相邻有交易块 blockNumber 差 −1 之和（仅锚定块起）；空块率=100×空块数÷块跨度
+     * （跨度=最新块号−锚定块号+1）。同块多笔不重复计数（修复 blockGapLe1Pct16 tick 级被同块
+     * 多笔 gap=0 稀释的问题——案源 0xdfe1661a：g16=87.5 但锚定后空块率 67.6%）。
+     * null（fail-open 放行）：链不足 2 块 / totalSupply 缺失 / 从未达到 11 BNB / 锚定后跨度<8。
+     */
+    _emptyBlkRateSinceMcapAnchorPct(state) {
+        const chain = state._tradedBlockPrices;
+        const supply = state.totalSupply || 0;
+        if (!Array.isArray(chain) || chain.length < 2 || !(supply > 0)) return null;
+        let ai = -1;
+        for (let i = 0; i < chain.length; i++) {
+            if (chain[i].price * supply >= MKT11_EMPTY_BLK_ANCHOR_BNB) { ai = i; break; }
+        }
+        if (ai < 0) return null;
+        const last = chain[chain.length - 1];
+        const first = chain[ai];
+        const span = last.blockNumber - first.blockNumber + 1;
+        if (!(span >= MKT11_EMPTY_BLK_MIN_SPAN)) return null;
+        let empty = 0;
+        for (let i = ai + 1; i < chain.length; i++) {
+            const g = chain[i].blockNumber - chain[i - 1].blockNumber;
+            if (g > 1) empty += g - 1;
+        }
+        return parseFloat((100 * empty / span).toFixed(2));
+    }
+
+    /**
      * PT131 从最低价块到最高价块的块跨度（有交易块链里「最低价块 ↔ 最高价块」，含两端）。
      * 原料=_tradedBlockPrices（T249 有交易块末价链——同块末笔更新、新块 push、保留 40 块）。
      * 慢涨票=底早峰晚、跨度大；破发后一秒爆拉票=底峰相邻、跨度小。
@@ -7688,6 +7722,9 @@ class FourMemeFactorAggregator extends EventEmitter {
                 ? parseFloat((100 * state._blockGapRing.reduce((acc, g) => acc + (g <= 1 ? 1 : 0), 0) / state._blockGapRing.length).toFixed(2))
                 : null;
         }
+        if (need('emptyBlkRateSinceMcap11Pct')) {
+            factors.emptyBlkRateSinceMcap11Pct = this._emptyBlkRateSinceMcapAnchorPct(state);
+        }
         if (need('bundleBlockDensityPct')) {
             factors.bundleBlockDensityPct = state._buyBlockCount >= 4
                 ? parseFloat((100 * state._bundleBlockCount / state._buyBlockCount).toFixed(2)) : null;
@@ -9206,6 +9243,10 @@ class FourMemeFactorAggregator extends EventEmitter {
             blockGapLe1Pct16: state._blockGapRing.length >= 2
                 ? parseFloat((100 * state._blockGapRing.slice(-16).reduce((acc, g) => acc + (g <= 1 ? 1 : 0), 0) / state._blockGapRing.slice(-16).length).toFixed(2))
                 : null,
+            // ── T372 强势做市币无空块因子（2026-12-17 用户「强势做市币……几乎没有空块」「mcap ≥ 11 BNB，
+            //    空块率 ≤60%」）：锚定首个块末市值 ≥11 BNB 的有交易块→最新有交易块的空块率 %
+            //    （distinct 块口径；null=未达 11 BNB/跨度<8/totalSupply 缺=无证据放行）──
+            emptyBlkRateSinceMcap11Pct: this._emptyBlkRateSinceMcapAnchorPct(state),
             // ── T298 做市同块捆绑钱包块密度（2026-12-03 用户「有些做市者不用等额捆绑，就是
             //    捆绑钱包；等额捆绑是明显特征，但非等额捆绑也没问题」→ 捆绑+大额一切算比例）：
             //    做市块（大额单≥0.3B ∨ 同块≥3钱包）÷ 买入块数。null=闭合块<阈值 证据不足 fail-closed

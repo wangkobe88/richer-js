@@ -481,7 +481,7 @@ console.log('\nD. ⓪点位类型通路卡：判据表达式 + 逐子句因子 c
     bundle2WalletBnbSharePct: 70, launchBundleClusterSharePct: 20,
     sinceLaunchTrades: 40, famousBuySharePct: 5, famousHoldSharePct: 3,
     famousLifetimeBuyN: 2, top1HolderSupplyPct: 8, top2HolderCircPct: 25,
-    devSelfBuySupplyPct: 0, devHoldSupplyPct: 0 };
+    devSelfBuySupplyPct: 0, devHoldSupplyPct: 0, emptyBlkRateSinceMcap11Pct: 12.5 };
 
   // ── D0 / D5 / D6 / D7：显式降级，不静默缺表达式 ──
   setReg(null);
@@ -525,7 +525,7 @@ console.log('\nD. ⓪点位类型通路卡：判据表达式 + 逐子句因子 c
   ok('D1 版本一致（信号 PT=注册表 PT）：无漂移注记', !h1.includes('≠ 信号分类版'));
   ok('D1 卡片其余部分不变：类型徽章行 + policy chips + 分类因子快照折叠块照常',
     h1.includes('🧭 点位类型通路') && h1.includes('FP：直通') && h1.includes(mm.label) // T313：旧做市类型改名「强势做市币-…」——徽章取注册表现名（mm.label），不写死
-    && h1.includes('分类因子快照（19 键）') && h1.includes('⓪ 类型通路 🧭'));
+    && h1.includes('分类因子快照（20 键）') && h1.includes('⓪ 类型通路 🧭'));
 
   // T287 顺手修：精确零不再渲染成 0.000e+0（回调中子句 riseLegSec == 0 是类型定义，每张卡都会出现）；非零微小值仍走科学计数
   ok('D2b 因子值格式化：0 → "0"（不再 0.000e+0）；1e-9 → 科学计数；18 → 18.00',

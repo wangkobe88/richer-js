@@ -106,7 +106,7 @@ check('A3 探针含既有键 exactRoundTripSellSharePct（零新增 FA 键）', 
 console.log('B. 版本与注册 / 激活面 / 确认帧补门 / 门层分派');
 check('B1 版本 FP100 / PT188；常量 20；注册：显式激活臂集末位、门码末位 [本臂]、门码总数 66、类别=参与结构', () => {
     assert.strictEqual(FP.FACTOR_PREBUY_VERSION, 'FP112');
-    assert.strictEqual(R.POINT_TYPE_VERSION, 'PT220');
+    assert.strictEqual(R.POINT_TYPE_VERSION, 'PT221');
     assert.strictEqual(FP.MM_EARLY_LOW_EXACT_SELL_MAX_PCT, 20);
     assert.ok(FP.ACTIVATION_ONLY_ARM_CODES.has(ARM));
     assert.strictEqual([...FP.ACTIVATION_ONLY_ARM_CODES].pop(), 'mm_tail_quiet');
@@ -212,7 +212,7 @@ check('C3 接线源码锁：版本行 / 常量 / 臂函数 / 门行 / onlyHits /
     assert.ok(fp.includes('mmFamousHeavy, highHoldMachineNetBuy, mmEarlyHighAth, mmEarlyLowExactSell, marketNewbornHot, highHoldThinRoundtrip, highHoldThinTurnover, highHoldMa60DeepFall, highHoldNearPeakHighCap, highHoldHolderShrink, mmThinMainBlocks, mmTailQuiet, holderTrendLoss'));
     assert.ok(fp.includes('MM_EARLY_LOW_EXACT_SELL_MAX_PCT, armMmEarlyLowExactSell,'));
     const rsrc = fs.readFileSync(path.join(ROOT, 'src', 'market-analysis', 'point-type-router.js'), 'utf8');
-    assert.ok(/const POINT_TYPE_VERSION = 'PT220';/.test(rsrc) && /PT183=2026-12-16/.test(rsrc));
+    assert.ok(/const POINT_TYPE_VERSION = 'PT221';/.test(rsrc) && /PT183=2026-12-16/.test(rsrc));
     assert.strictEqual((rsrc.match(/'mm_early_low_exact_sell'/g) || []).length, 1, '注册表带引号臂码恰 1 处（仅早买确认）');
     assert.ok(rsrc.includes("'mm_holder_stall', 'mm_famous_heavy', 'mm_early_high_ath', 'mm_early_low_exact_sell', 'mm_thin_main_blocks'],"));
 });

@@ -90,7 +90,8 @@ const OLD_COND = 'tokenAgeSec >= 3 AND (actTotalBnb >= 3.75 OR currentVsLaunchPc
     + 'AND famousBuySharePct <= 20 AND famousHoldSharePct <= 15 '
     + 'AND (famousLifetimeBuyN >= 1 OR currentVsLaunchPct <= 100) '
     + 'AND top1HolderSupplyPct <= 15 AND top2HolderCircPct <= 40 '
-    + 'AND (devSelfBuySupplyPct IS NULL OR devSelfBuySupplyPct < 7.5 OR devHoldSupplyPct <= 0 OR devHoldSupplyPct IS NULL)';
+    + 'AND (devSelfBuySupplyPct IS NULL OR devSelfBuySupplyPct < 7.5 OR devHoldSupplyPct <= 0 OR devHoldSupplyPct IS NULL) '
+    + 'AND (emptyBlkRateSinceMcap11Pct IS NULL OR emptyBlkRateSinceMcap11Pct <= 60)';
 // 新判据（= 对拍变体 a2g80f20_sp110_b70_not10 逐字）
 const NEW_COND = 'tokenAgeSec >= 3 AND actTotalBnb >= 2.5 '
     + 'AND tradesPerSecSinceLaunch >= 1.5 AND blockGapLe1Pct16 >= 80 '
@@ -165,7 +166,7 @@ const decideReal = (typeId, tf, snap) => {
 console.log(`A. 注册表条目（版本 ${R.POINT_TYPE_VERSION}）`);
 check('A1 旧类型「强势做市币」：id 不变、active:true（T362 重新激活）、label、判据（T362 首块口径）与 policy', () => {
     assert.ok(OLD, '旧类型缺失');
-    assert.strictEqual(R.POINT_TYPE_VERSION, 'PT220');
+    assert.strictEqual(R.POINT_TYPE_VERSION, 'PT221');
     assert.strictEqual(OLD.active, true);
     assert.strictEqual(OLD.label, OLD_LABEL);
     assert.strictEqual(OLD.condition, OLD_COND);
@@ -469,7 +470,7 @@ const BOTH = {
     tradedBlkCount: 20, firstBlockBuySupplyPct: 10,
     bundleBlockDensityPct: 70, firstBlockBuyAmountSharePct: 15, sinceLaunchTrades: 60,
     famousBuySharePct: 5, famousHoldSharePct: 3, famousLifetimeBuyN: 1, top1HolderSupplyPct: 5, top2HolderCircPct: 10,
-    devSelfBuySupplyPct: 0, devHoldSupplyPct: 0,
+    devSelfBuySupplyPct: 0, devHoldSupplyPct: 0, emptyBlkRateSinceMcap11Pct: null,
 };
 const OFF_OLD = R.effectivePointTypeActive({ [OLD_ID]: false });
 const OFF_NEW = R.effectivePointTypeActive({ [NEW_ID]: false });
@@ -477,10 +478,10 @@ check('E1 ★缺省：同时满足两版判据 → 强势做市币先认领（T3
     const r = R.classifyPointType(BOTH);
     assert.strictEqual(r.type, OLD_ID);
     assert.deepStrictEqual(r.policy, OLD_POLICY);
-    assert.strictEqual(r.version, 'PT220');
+    assert.strictEqual(r.version, 'PT221');
     assert.strictEqual(r.label, OLD_LABEL);
     assert.deepStrictEqual(Object.keys(r.snapshot).sort(), ['actTotalBnb', 'blockGapLe1Pct16', 'bundle2WalletBnbSharePct', 'bundleBlockDensityPct',
-        'currentVsLaunchPct', 'devHoldSupplyPct', 'devSelfBuySupplyPct', 'famousBuySharePct', 'famousHoldSharePct', 'famousLifetimeBuyN',
+        'currentVsLaunchPct', 'devHoldSupplyPct', 'devSelfBuySupplyPct', 'emptyBlkRateSinceMcap11Pct', 'famousBuySharePct', 'famousHoldSharePct', 'famousLifetimeBuyN',
         'firstBlockBuyAmountSharePct', 'launchBundleClusterSharePct', 'minMaxBlockSpan', 'sinceLaunchTrades', 'tokenAgeSec', 'top1HolderSupplyPct',
         'top2HolderCircPct', 'tradedBlkCount', 'tradesPerSecSinceLaunch'].sort());
 });
@@ -488,7 +489,7 @@ check('E2 实验级停用强势做市币：同时满足两版 → 归普通做�
     const r = R.classifyPointType(BOTH, OFF_OLD);
     assert.strictEqual(r.type, NEW_ID);
     assert.deepStrictEqual(r.policy, NEW_POLICY);
-    assert.strictEqual(r.version, 'PT220');
+    assert.strictEqual(r.version, 'PT221');
     assert.strictEqual(r.label, NEW_LABEL);
     assert.deepStrictEqual(Object.keys(r.snapshot).sort(), ['actTotalBnb', 'blockGapLe1Pct16', 'bundle2WalletBnbSharePct', 'currentVsLaunchPct', 'firstBlockBuySupplyPct',
         'launchBundleClusterSharePct', 'minMaxBlockSpan', 'tokenAgeSec', 'tradedBlkCount', 'tradesPerSecSinceLaunch'].sort());

@@ -10782,3 +10782,22 @@ AND tradedBlkCount >= 3 AND minMaxBlockSpan >= 3
 
 *状态*：代码落 main；主包已部署 `trading-standard-v1` v146；PT220。基线 `t370-w0..w4` 结果不变（原 v144/PT219 口径）。详因子过滤分析 `docs/T370基线五窗逐买入臂因子过滤分析-20261217.md`。
 
+
+
+---
+
+## T372 强势做市币判据追加「mcap ≥11 BNB 后空块率 ≤60%」无空块子句（PT220 → PT221 / 主包 v146 → v147；2026-12-17 用户裁定）
+
+*起因/裁定*：用户看 T370 五窗 w0 实验 `7217c324-77ef-45a5-8f77-ab8f03a81987` 票 `0xdfe1661a3d960c399af58ab5e0d8e6f591347777`（Flapki）：14:26:49.1 P20 强势做市币买入（因子快照 12.12 BNB / 12.12% 毛利率 −35.86%），质疑买点与"两个超大区块"门未生效。查证：买点走 `market_maker_rhythm_pit`（强势做市币）policy 全豁（`factorCheckArms:'skip'`，`mm_double_giant_block` 已算 hit=true 3.90B≥2.6 但未激活）；同票 4 秒前 P26 普通做市币信号已被该臂拦下。用户指出「强势做市币主要捕获在内盘停留极短、一下子拉盘出内盘的币，强势做市币几乎没有空块，而这个并不太符合」「至少是开始拉盘以后，没空块」→ 最终裁定锚定 **mcap ≥ 11 BNB**、阈值 **空块率 ≤ 60%**、原则「尽量降低误伤」。
+
+*根因诊断*：现行判据用的是 `blockGapLe1Pct16 >= 85`（`_blockGapRing` 按 tick 推 gap；同块多笔 gap=0 被计为 ≤1，稀释真正空块）。案源票触发时 36 tick / 13 个 distinct 块 / 36 tick 中 22 个 gap=0 → g16=87.5% 过线；按 distinct 块口径：13 块跨 38 块（34.2% 覆盖、25 空块、最长连续空块 9），自拉升起点（`surgeStartSec=6.1`，块 139697092）起空块 5 个 / 最长连续 4 个（块 139697099–102 恰在买入块 103 之前）；锚定 mcap≥11 BNB（块 139697067，块末价 11.85e-9×1e9）后跨度 37 块、有交易 12 块、空块 25 个 → **空块率 67.57%**。T370 五窗 78 笔强势做市币成交里中位 68.2% 环采样为同块 gap=0；仅 4/78 全程块覆盖 100%、22/78 distinct gap≤1 占比 ≥85%。
+
+*实现*：
+- `src/services/FourMemeFactorAggregator.js`：新增常量 `MKT11_EMPTY_BLK_ANCHOR_BNB=11` / `MKT11_EMPTY_BLK_MIN_SPAN=8` 与纯读方法 `_emptyBlkRateSinceMcapAnchorPct(state)`（原料=`_tradedBlockPrices` distinct 有交易块链 `{blockNumber,ts,price}`；锚定首个 `price×totalSupply ≥ 11 BNB` 块 → 最新有交易块；空块数=相邻有交易块块号差−1 之和；空块率=100×空块数÷块跨度（最新块号−锚定块号+1）；链不足 2 块 / totalSupply 缺失 / 从未达到 11 BNB / 锚定后跨度<8 块 → `null` fail-open 放行）；`_buildFactorMap` 全量发射键 `emptyBlkRateSinceMcap11Pct`、`_buildSubsetFactorMap` 子集快速路径同式发射（`_SUBSET_FAST_KEY_LIST` / `_TRIGGER_CHEAP_KEY_LIST` 收录，单测逐值 Object.is 对拍）。
+- `src/market-analysis/point-type-router.js`：`POINT_TYPE_VERSION` PT220 → **PT221**；`market_maker_rhythm_pit.condition` 末尾追加 `AND (emptyBlkRateSinceMcap11Pct IS NULL OR emptyBlkRateSinceMcap11Pct <= 60)`。
+- `scripts/deploy-trading-strategy.cjs`：主包 P20 condition 同文追加（两层同文）；`ENTRY_DESC` 前缀记 T372；主包 `trading-standard-v1` v146 → **v147**（买 7 / 卖 20 腿不变；FP112 不变）。
+- 单测：新增 `test/_test_mm_empty_blk_rate.cjs`（20 条：A 公式/null/边界/案源实形 67.57；B 全量与子集快速路径一致+键集+FactorBuilder 透传；C 版本两层同文；D 分类 null/60 过、60.01/67.57 落普通做市币）；`_test_fourmeme_fa_factors` 白名单加新键；`_test_mm_regular_type` OLD_COND/BOTH 快照同步；`_test_dev_unwound_arm` F2 末尾断言同步；`_test_factor_gate_categories` SNAP_MM 加新键（20 键）；全 test 目录版本锁 PT220→PT221。
+
+*静态依据（T370 五窗 78 笔强势做市币，锚定 mcap≥11 BNB 后空块率分带）*：0–10% 14 票 +0.435B / 10–20% 12 票 +0.572B / 20–30% 10 票 −0.038B / 30–40% 10 票 −0.099B / 40–50% 8 票 −0.016B / 50–60% 6 票 +0.720B（含 `0x33d268b0` 51.4% +0.686B） / **60–70% 5 票 0 胜 −0.203B（含本票 67.57%）** / 70–100% 2 票 +0.083B（`0x5925b973` 80% / `0x93f530bf` 73.2%）。阈值 60% 落在样本 59.1%↔61% 空档；≤60% 保留 71/78（胜 23/71 / +1.572B）、剔除 7 笔（5 亏 −0.203B + 2 小赢家 +0.083B，净 −0.120B），未达 11 BNB 的 11 笔放行（合计 −0.003B）；放宽至 65%/67% 不减少正收益误伤（同两张 73.2%/80% 仍被切），仅放回 3 笔净亏票；收紧至 50% 切入大赢家 `0x33d268b0`（51.4%）。锚定后跨度<8 块 null 护栏防短样本误判。
+
+*状态*：代码落 main；主包 `trading-standard-v1` **v146 → v147 已部署**；PT221。A/B 见后续记录（控制臂=含 T360 续三 v145 + T371 v146 等全部其它修改的 HEAD，仅不含本子句）。
