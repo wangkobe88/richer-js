@@ -56,13 +56,15 @@ const GOLDEN = {
 };
 const PARTIAL = { ...GOLDEN, athVsLaunchPct: 120 }; // ATH 出带（>100）
 
+const DEFAULT_PLUS_UNFIRED = { unfired_low_activity: true };
+const classifyWithUnfired = (fx) => classifyPointType(fx, DEFAULT_PLUS_UNFIRED);
 const ALL_ON_H = Object.fromEntries(['famous_holder_cold_pit','strongbacker_solo_dance','suspected_weak_zhuang','steady_trend_climb','market_maker_rhythm_pit','unfired_low_activity','normal'].map(id => [id, true]));
 console.log('A. classifyPointType 分类');
   // T272 起：GOLDEN / PARTIAL 夹具的买前 30s 成交额 0.174（A2l3 0.41）未达中活跃度线——「不命中被测形状类型」
   // 的落点是 activity_low（此前是 normal 兜底）；活跃度两键都缺席的夹具仍落 normal。期望值按夹具活跃度取，断言保持精确落点。
 {
   check('A1 黄金坑因子表命中（MOYNOK t+562s 真值；龄门 v6 起 ≥90→v7 收紧 ≥160——tokenAgeSec 600 过线）', () => {
-    const r = classifyPointType(GOLDEN);
+    const r = classifyWithUnfired(GOLDEN);
     assert.strictEqual(r.type, 'famous_holder_cold_pit');
     // T280b：FP 门 cheatOnly 一刀切 → 全门+精准豁免（防御臂恢复管辖；豁免=形状必需项）；
     // T313 续十三（FP75 / PT142）：叠加显式激活「前期买家已跑光」臂 prior_buyers_gone
@@ -83,118 +85,118 @@ console.log('A. classifyPointType 分类');
     assert.ok(pit.condition.includes('maxTickGapSec >= 300'), '判据含断流线');
     assert.ok(pit.condition.includes('famousCopyWalletCircPct >= 5'), 'T280d 判据含 famous 在场下界 ≥5');
     assert.ok(pit.condition.includes('famousParticipantWallets >= 2'), 'T280d 判据含剔臭名 famous 参与钱包 ≥2');
-    const r0 = classifyPointType({ ...GOLDEN, maxTickGapSec: 300 });
+    const r0 = classifyWithUnfired({ ...GOLDEN, maxTickGapSec: 300 });
     assert.strictEqual(r0.type, 'famous_holder_cold_pit');
-    const rNone = classifyPointType({ ...GOLDEN, maxTickGapSec: null, tradeCount: 20 });
+    const rNone = classifyWithUnfired({ ...GOLDEN, maxTickGapSec: null, tradeCount: 20 });
     assert.strictEqual(rNone.type, 'unfired_low_activity', 'maxTickGapSec null → 冷寂坑不命中 → 落后续类型 unfired（fail-closed 宁不冒充冷寂；夹具补 tradeCount=20 过 T281 线）');
   });
   check('A2 条件不满足（ATH 出带 120≥80 火过）→ normal 丢弃（T280：unfired_low_activity 分类加 athVsLaunchPct<80「尚未过火」线——火过又冷的票不再归本类型，落 normal 丢弃；改造前此类落 activity_low 再被门层 act_low 拦=名实不符）', () => {
-    const r = classifyPointType(PARTIAL);
+    const r = classifyWithUnfired(PARTIAL);
     assert.strictEqual(r.type, 'normal');
     assert.deepStrictEqual(r.policy, {});
   });
   check('A2b 龄门负例：tokenAgeSec 159 <160 → activity_low（v7 用户裁定龄门收紧到 160）', () => {
-    const r = classifyPointType({ ...GOLDEN, tokenAgeSec: 159 });
+    const r = classifyWithUnfired({ ...GOLDEN, tokenAgeSec: 159 });
     assert.strictEqual(r.type, 'unfired_low_activity');
   });
   check('A2b2 T231 正例：tokenAgeSec 910 无上界 → 命中（0x4509 超长坑案：famous 双胞胎回场在旧 900s 窗关闭后 10s）', () => {
-    const r = classifyPointType({ ...GOLDEN, tokenAgeSec: 910 });
+    const r = classifyWithUnfired({ ...GOLDEN, tokenAgeSec: 910 });
     assert.strictEqual(r.type, 'famous_holder_cold_pit');
   });
   check('A2b3 T231 正例：tokenAgeSec 3600（1h 老票）→ 命中（龄上界已撤除，剩余龄约束=买量带）', () => {
-    const r = classifyPointType({ ...GOLDEN, tokenAgeSec: 3600 });
+    const r = classifyWithUnfired({ ...GOLDEN, tokenAgeSec: 3600 });
     assert.strictEqual(r.type, 'famous_holder_cold_pit');
   });
   check('A2c PT7 负例：90s 冷窗 1.4 >1.0 → activity_low（0x53691a 刚冷一分钟不够案）', () => {
-    const r = classifyPointType({ ...GOLDEN, actTotalBnb90s: 1.4 });
+    const r = classifyWithUnfired({ ...GOLDEN, actTotalBnb90s: 1.4 });
     assert.strictEqual(r.type, 'unfired_low_activity');
   });
   check('A2d PT7 负例：famous 跟单 16 >8 → activity_low（0x2a05 同块挤爆案）', () => {
-    const r = classifyPointType({ ...GOLDEN, famousFollowSlotMaxWallets: 16 });
+    const r = classifyWithUnfired({ ...GOLDEN, famousFollowSlotMaxWallets: 16 });
     assert.strictEqual(r.type, 'unfired_low_activity');
   });
   check('A2e PT7 边界：跟单恰 8 过线（≤）', () => {
-    const r = classifyPointType({ ...GOLDEN, famousFollowSlotMaxWallets: 8 });
+    const r = classifyWithUnfired({ ...GOLDEN, famousFollowSlotMaxWallets: 8 });
     assert.strictEqual(r.type, 'famous_holder_cold_pit');
   });
   check('A2f PT8 负例：bf00 流通占比 38.9 >30 → activity_low（0x37d131 案源）', () => {
-    const r = classifyPointType({ ...GOLDEN, notoriousWalletCircPct: 38.9 });
+    const r = classifyWithUnfired({ ...GOLDEN, notoriousWalletCircPct: 38.9 });
     assert.strictEqual(r.type, 'unfired_low_activity');
   });
   check('A2g PT8 边界：bf00 恰 30 过线（≤）', () => {
-    const r = classifyPointType({ ...GOLDEN, notoriousWalletCircPct: 30 });
+    const r = classifyWithUnfired({ ...GOLDEN, notoriousWalletCircPct: 30 });
     assert.strictEqual(r.type, 'famous_holder_cold_pit');
   });
   check('A2h PT9 负例：锚非买 ∧ 15s 最大买 0.01 <0.03 → activity_low（完全死寂点）', () => {
-    const r = classifyPointType({ ...GOLDEN, anchorTickIsBuy: 0, anchor15sMaxBuyBnb: 0.01 });
+    const r = classifyWithUnfired({ ...GOLDEN, anchorTickIsBuy: 0, anchor15sMaxBuyBnb: 0.01 });
     assert.strictEqual(r.type, 'unfired_low_activity');
   });
   check('A2i PT9 正例：锚非买但 15s 内 0.05 像样买 → 过', () => {
-    const r = classifyPointType({ ...GOLDEN, anchorTickIsBuy: 0, anchor15sMaxBuyBnb: 0.05 });
+    const r = classifyWithUnfired({ ...GOLDEN, anchorTickIsBuy: 0, anchor15sMaxBuyBnb: 0.05 });
     assert.strictEqual(r.type, 'famous_holder_cold_pit');
   });
   check('A2j PT9 边界：15s 最大买恰 0.03 过线（≥）', () => {
-    const r = classifyPointType({ ...GOLDEN, anchorTickIsBuy: 0, anchor15sMaxBuyBnb: 0.03 });
+    const r = classifyWithUnfired({ ...GOLDEN, anchorTickIsBuy: 0, anchor15sMaxBuyBnb: 0.03 });
     assert.strictEqual(r.type, 'famous_holder_cold_pit');
   });
   check('A2k PT10 冷窗放宽边界：15s 0.3/30s 0.35 过线（v15 放行由冷转热波首笔）', () => {
-    const r = classifyPointType({ ...GOLDEN, actTotalBnb15s: 0.3, actTotalBnb30s: 0.35 });
+    const r = classifyWithUnfired({ ...GOLDEN, actTotalBnb15s: 0.3, actTotalBnb30s: 0.35 });
     assert.strictEqual(r.type, 'famous_holder_cold_pit');
   });
   check('A2l PT21 正例：15s 0.349 过线（0x4509 fire 时刻真值——离场卖 0.2506+回场买 0.0988 同窗；0.31 时代唯一差项）', () => {
-    const r = classifyPointType({ ...GOLDEN, actTotalBnb15s: 0.349, actTotalBnb30s: 0.349 });
+    const r = classifyWithUnfired({ ...GOLDEN, actTotalBnb15s: 0.349, actTotalBnb30s: 0.349 });
     assert.strictEqual(r.type, 'famous_holder_cold_pit');
   });
   check('A2l2 PT21 边界：15s 恰 0.4 过线（≤，与 30s 同线）', () => {
-    const r = classifyPointType({ ...GOLDEN, actTotalBnb15s: 0.4, actTotalBnb30s: 0.4 });
+    const r = classifyWithUnfired({ ...GOLDEN, actTotalBnb15s: 0.4, actTotalBnb30s: 0.4 });
     assert.strictEqual(r.type, 'famous_holder_cold_pit');
   });
   check('A2l3 PT21 负例：15s 0.41 >0.4 → activity_low', () => {
-    const r = classifyPointType({ ...GOLDEN, actTotalBnb15s: 0.41, actTotalBnb30s: 0.41 });
+    const r = classifyWithUnfired({ ...GOLDEN, actTotalBnb15s: 0.41, actTotalBnb30s: 0.41 });
     assert.strictEqual(r.type, 'unfired_low_activity');
   });
   check('A2l4 T232 补 3 买侧差额边界：60Ex15Buy 恰 0.15 过线（≤）/ 90Ex60Buy 恰 0.12 过线（≤）', () => {
-    const r = classifyPointType({ ...GOLDEN, actTotalBnb60Ex15Buy: 0.15, actTotalBnb90Ex60Buy: 0.12 });
+    const r = classifyWithUnfired({ ...GOLDEN, actTotalBnb60Ex15Buy: 0.15, actTotalBnb90Ex60Buy: 0.12 });
     assert.strictEqual(r.type, 'famous_holder_cold_pit');
   });
   check('A2l5 T232 补 3 负例：60Ex15Buy 0.16 >0.15 → activity_low（前 45s 有像样买入=热度）', () => {
-    const r = classifyPointType({ ...GOLDEN, actTotalBnb60Ex15Buy: 0.16 });
+    const r = classifyWithUnfired({ ...GOLDEN, actTotalBnb60Ex15Buy: 0.16 });
     assert.strictEqual(r.type, 'unfired_low_activity');
   });
   check('A2l6 T232 补 3 负例：90Ex60Buy 0.13 >0.12 → activity_low（60~90s 前有像样买入=热度）', () => {
-    const r = classifyPointType({ ...GOLDEN, actTotalBnb90Ex60Buy: 0.13 });
+    const r = classifyWithUnfired({ ...GOLDEN, actTotalBnb90Ex60Buy: 0.13 });
     assert.strictEqual(r.type, 'unfired_low_activity');
   });
   check('A2l7 T232 补 3 回归：带内卖单不拦（MOYNOK 形状——60Ex15 total 0.108 全为离场卖，买侧=0 照放）', () => {
-    const r = classifyPointType({ ...GOLDEN, actTotalBnb60Ex15Buy: 0, actTotalBnb90Ex60Buy: 0, actTotalBnb60s: 0.216, actTotalBnb90s: 0.318 });
+    const r = classifyWithUnfired({ ...GOLDEN, actTotalBnb60Ex15Buy: 0, actTotalBnb90Ex60Buy: 0, actTotalBnb60s: 0.216, actTotalBnb90s: 0.318 });
     assert.strictEqual(r.type, 'famous_holder_cold_pit');
   });
   check('A2m PT12 正例：curVs 30.13 ∧ earlyReturn 8.2 <15 → 过（MOYNOK 波首笔引擎真值形状）', () => {
-    const r = classifyPointType({ ...GOLDEN, currentVsLaunchPct: 30.13, earlyReturn: 8.2 });
+    const r = classifyWithUnfired({ ...GOLDEN, currentVsLaunchPct: 30.13, earlyReturn: 8.2 });
     assert.strictEqual(r.type, 'famous_holder_cold_pit');
   });
   check('A2n PT12 负例：curVs 30.13 ∧ earlyReturn 16 ≥15 → activity_low（双尺都不过）', () => {
-    const r = classifyPointType({ ...GOLDEN, currentVsLaunchPct: 30.13, earlyReturn: 16 });
+    const r = classifyWithUnfired({ ...GOLDEN, currentVsLaunchPct: 30.13, earlyReturn: 16 });
     assert.strictEqual(r.type, 'unfired_low_activity');
   });
   check('A2o PT13 负例：earlyReturn 12 <15 但 curVs 94.12 >33.5 → activity_low（0x2c3fdb 极端背离票）', () => {
-    const r = classifyPointType({ ...GOLDEN, currentVsLaunchPct: 94.12, earlyReturn: 12 });
+    const r = classifyWithUnfired({ ...GOLDEN, currentVsLaunchPct: 94.12, earlyReturn: 12 });
     assert.strictEqual(r.type, 'unfired_low_activity');
   });
   check('A2p PT13 边界：curVs 33.5 恰过线（≤）', () => {
-    const r = classifyPointType({ ...GOLDEN, currentVsLaunchPct: 33.5, earlyReturn: 12 });
+    const r = classifyWithUnfired({ ...GOLDEN, currentVsLaunchPct: 33.5, earlyReturn: 12 });
     assert.strictEqual(r.type, 'famous_holder_cold_pit');
   });
   check('A3 浅回撤无下限仍命中（dd=20 ≤50 ✓ 用户裁定只有上限）', () => {
-    const r = classifyPointType({ ...GOLDEN, mcapFromPeakPct: 20 });
+    const r = classifyWithUnfired({ ...GOLDEN, mcapFromPeakPct: 20 });
     assert.strictEqual(r.type, 'famous_holder_cold_pit');
   });
   check('A4 null 因子表 → normal（fail-safe 不误配）', () => {
-    const r = classifyPointType({});
+    const r = classifyWithUnfired({});
     assert.strictEqual(r.type, 'normal');
   });
   check('A5 评估异常容错（非数值比较炸）→ 不命中该类型走 normal', () => {
-    const r = classifyPointType({ tokenAgeSec: 'x', buyVolumeBnb: 8, currentVsLaunchPct: 1, athVsLaunchPct: 50, tradeCount: 20, mcapFromPeakPct: 40, bigBuyersCount: 5, bigBuyersHeldDust: 4, famousCopyWalletCircPct: 0.1 });
+    const r = classifyWithUnfired({ tokenAgeSec: 'x', buyVolumeBnb: 8, currentVsLaunchPct: 1, athVsLaunchPct: 50, tradeCount: 20, mcapFromPeakPct: 40, bigBuyersCount: 5, bigBuyersHeldDust: 4, famousCopyWalletCircPct: 0.1 });
     assert.strictEqual(r.type, 'normal');
   });
 }
@@ -260,27 +262,31 @@ console.log('D. T225 strongbacker_solo_dance（一个钱包的独舞，2026-11-2
     launchBundleClusterSize: 1, launchSellBundleClusterSize: 1, launchBuyBundleWaves: 0,
     launchBuyBundleDominancePct: 0, cheatCrewBuyBnb: 0,
   };
+  const SOLO_ON = { strongbacker_solo_dance: true };
+  const classifySolo = (fx) => classifyPointType(fx, SOLO_ON);
+  check('D0 T356 缺省未激活：SOLO 形状在注册表缺省下不归独舞（落 normal 丢弃）', () =>
+    assert.strictEqual(classifyPointType(SOLO).type, 'normal'));
   check('D1 LAB 形状命中独舞类型（policy 豁 AF1+cheat E 通道）', () => {
-    const r = classifyPointType(SOLO);
+    const r = classifySolo(SOLO);
     assert.strictEqual(r.type, 'strongbacker_solo_dance');
     assert.deepStrictEqual(r.policy, { actFront: 'pass', cheatCheck: 'g23NoE', factorCheckArmExempt: ['fam_holding_thin', 'oversell_residual'] });
   });
   check('D2 临门 60s 段有成交（act60Ex15 0.3，ZEC 形状）→ normal', () =>
-    assert.strictEqual(classifyPointType(Object.assign({}, SOLO, { actTotalBnb60Ex15: 0.3 })).type, 'normal'));
+    assert.strictEqual(classifySolo(Object.assign({}, SOLO, { actTotalBnb60Ex15: 0.3 })).type, 'normal'));
   check('D3 双大户（ZKind 形状）→ normal', () =>
-    assert.strictEqual(classifyPointType(Object.assign({}, SOLO, { quietExitBigBuyers: 2 })).type, 'normal'));
+    assert.strictEqual(classifySolo(Object.assign({}, SOLO, { quietExitBigBuyers: 2 })).type, 'normal'));
   check('D4 无卖收尾（从未活过的死票）→ normal', () =>
-    assert.strictEqual(classifyPointType(Object.assign({}, SOLO, { quietExitEndWithSell: 0 })).type, 'normal'));
+    assert.strictEqual(classifySolo(Object.assign({}, SOLO, { quietExitEndWithSell: 0 })).type, 'normal'));
   check('D5 大户清仓（latchHold 0）→ normal', () =>
-    assert.strictEqual(classifyPointType(Object.assign({}, SOLO, { quietExitLatchHoldPct: 0 })).type, 'normal'));
+    assert.strictEqual(classifySolo(Object.assign({}, SOLO, { quietExitLatchHoldPct: 0 })).type, 'normal'));
   check('D6 出口破发（exitVs -5）→ normal', () =>
-    assert.strictEqual(classifyPointType(Object.assign({}, SOLO, { quietExitVsLaunchPct: -5 })).type, 'normal'));
+    assert.strictEqual(classifySolo(Object.assign({}, SOLO, { quietExitVsLaunchPct: -5 })).type, 'normal'));
   check('D7 其他买入超线（湖南 0.597 形状）→ normal', () =>
-    assert.strictEqual(classifyPointType(Object.assign({}, SOLO, { quietExitOthersBuyBnb: 0.597 })).type, 'normal'));
+    assert.strictEqual(classifySolo(Object.assign({}, SOLO, { quietExitOthersBuyBnb: 0.597 })).type, 'normal'));
   check('D8 policy 豁免 fam_holding_thin+oversell_residual（FP 臂差集）', () =>
-    assert.deepStrictEqual(classifyPointType(SOLO).policy.factorCheckArmExempt, ['fam_holding_thin', 'oversell_residual']));
+    assert.deepStrictEqual(classifySolo(SOLO).policy.factorCheckArmExempt, ['fam_holding_thin', 'oversell_residual']));
   check('D9 拉盘波绑卖（ZEC 同 slot 对倒 0.508）→ normal', () =>
-    assert.strictEqual(classifyPointType(Object.assign({}, SOLO, { quietSurgeSellBnb: 0.5084 })).type, 'normal'));
+    assert.strictEqual(classifySolo(Object.assign({}, SOLO, { quietSurgeSellBnb: 0.5084 })).type, 'normal'));
 }
 console.log('F. T239 steady_trend_climb（趋势成形-中低速持续拉盘，2026-11-25；PT73 起判据=p19 腿条件逐字）');
 {
@@ -511,8 +517,8 @@ console.log('G. T242 实验级点位类型激活（2026-11-26 用户指令「将
     throwsWith(() => assertLegPointTypeBindings([{ priority: 16, pointType: 'nope' }], true), '绑定非法 "nope"');
     throwsWith(() => assertLegPointTypeBindings([{ priority: 19, pointType: 'steady_trend_climb' }], false), '未启用 modules.pointType');
   });
-  check('G12 注册表自洽：注册表缺省下未激活=旧做市 market_maker_rhythm_pit / 高点站住 high_hold_retail（T317）；normal 末位', () => {
-    assert.deepStrictEqual(IDS.filter((id) => !registryDefault[id]), ['market_maker_rhythm_pit', 'high_hold_retail']);
+  check('G12 注册表自洽：注册表缺省下未激活=独舞 strongbacker_solo_dance（T356）/ 旧做市 market_maker_rhythm_pit / 未火低活 unfired_low_activity（T356）/ 高点站住 high_hold_retail（T317）；normal 末位', () => {
+    assert.deepStrictEqual(IDS.filter((id) => !registryDefault[id]), ['strongbacker_solo_dance', 'market_maker_rhythm_pit', 'unfired_low_activity', 'high_hold_retail']);
     assert.strictEqual(IDS[IDS.length - 1], 'normal');
   });
   check('G13 源码锁：引擎三处消费（_resolveStrategyPack 解析+绑定防线 / _buildStrategyConfig 过滤 / _classifyPointType 传表）', () => {
@@ -545,7 +551,8 @@ console.log('I. T272 低活跃度类型 activity_low（2026-12-01 用户指令�
     assert.strictEqual(IDS[IDS.indexOf('mm_early_confirm') - 1], 'market_maker_regular_pit', 'T319 续二 早买待确认紧随普通做市币');
     assert.strictEqual(IDS[IDS.indexOf('unfired_low_activity') + 1], 'high_hold_retail', 'T317 高点站住紧随 unfired');
     assert.strictEqual(IDS[IDS.indexOf('high_hold_retail') + 1], 'normal');
-    assert.strictEqual(byId('unfired_low_activity').active, true);
+    assert.strictEqual(byId('unfired_low_activity').active, false, 'T356 缺省不激活');
+    assert.strictEqual(byId('strongbacker_solo_dance').active, false, 'T356 缺省不激活');
     assert.strictEqual(byId('normal').condition, null);
     assert.strictEqual(new Set(IDS).size, IDS.length);
   });
@@ -604,6 +611,9 @@ console.log('I. T272 低活跃度类型 activity_low（2026-12-01 用户指令�
     assert.strictEqual(classifyPointType({ actTraders: 1, athVsLaunchPct: 27, tradeCount: 20 }, ALL_ON_H).type, 'unfired_low_activity');
     assert.strictEqual(classifyPointType({ actTotalBnb30s: 0.3, athVsLaunchPct: 27, tradeCount: 20 }, ALL_ON_H).type, 'unfired_low_activity');
     assert.strictEqual(classifyPointType({ actTraders: 1, actTotalBnb30s: 0.3 }, ALL_ON_H).type, 'normal', 'ATH 缺席 → 不归本类型');
+  });
+  check('I0 T356 缺省不激活：低活跃度形状（无显式激活覆盖）落 normal 丢弃；SOLO 同见 D0', () => {
+    assert.strictEqual(classifyPointType({ actTotalBnb30s: 0.1, actTraders: 1, athVsLaunchPct: 27, tradeCount: 20 }).type, 'normal');
   });
   check('I10 实验级激活开关同样管 unfired_low_activity：只激活 normal 时低活跃度形状落 normal；显式停用 unfired_low_activity 时落 normal', () => {
     const onlyNormal = Object.fromEntries(IDS.map((id) => [id, id === 'normal']));

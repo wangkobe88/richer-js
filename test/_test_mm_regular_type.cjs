@@ -159,7 +159,7 @@ const decideReal = (typeId, tf, snap) => {
 console.log(`A. 注册表条目（版本 ${R.POINT_TYPE_VERSION}）`);
 check('A1 旧类型「强势做市币」：id 不变、active:false、label 改名、判据与 policy 一字不动（PT171）', () => {
     assert.ok(OLD, '旧类型缺失');
-    assert.strictEqual(R.POINT_TYPE_VERSION, 'PT197');
+    assert.strictEqual(R.POINT_TYPE_VERSION, 'PT198');
     assert.strictEqual(OLD.active, false);
     assert.strictEqual(OLD.label, OLD_LABEL);
     assert.strictEqual(OLD.condition, OLD_COND);
@@ -181,8 +181,8 @@ check('A3 ★排位：新类型紧随旧类型之后（持续上涨 → 旧做�
     assert.strictEqual(ids[ids.indexOf('mm_early_confirm') + 1], 'unfired_low_activity');
     const eff = R.POINT_TYPES.filter((t) => t.active !== false).map((t) => t.id);
     assert.ok(!eff.includes(OLD_ID), '缺省有效阶梯里没有旧做市类型');
-    assert.deepStrictEqual(eff.slice(eff.indexOf(NEW_ID) - 1, eff.indexOf(NEW_ID) + 3), ['steady_trend_climb', NEW_ID, 'mm_early_confirm', 'unfired_low_activity'],
-        '缺省下新做市类型前一位=持续上涨、后两位=早买待确认 → 未火低活');
+    assert.deepStrictEqual(eff.slice(eff.indexOf(NEW_ID) - 1, eff.indexOf(NEW_ID) + 3), ['steady_trend_climb', NEW_ID, 'mm_early_confirm', 'normal'],
+        '缺省下新做市类型前一位=持续上涨、后两位=早买待确认 → normal（T356 未火低活/high_hold_retail 缺省不激活）');
     assert.strictEqual(ids[ids.length - 1], 'normal');
     assert.strictEqual(R.POINT_TYPES.length, 14);
 });
@@ -467,7 +467,7 @@ check('E1 ★缺省：同时满足两版判据 → 归普通做市币（强势�
     const r = R.classifyPointType(BOTH);
     assert.strictEqual(r.type, NEW_ID);
     assert.deepStrictEqual(r.policy, NEW_POLICY);
-    assert.strictEqual(r.version, 'PT197');
+    assert.strictEqual(r.version, 'PT198');
     assert.strictEqual(r.label, NEW_LABEL);
     assert.deepStrictEqual(Object.keys(r.snapshot).sort(), ['actTotalBnb', 'blockGapLe1Pct16', 'bundle2WalletBnbSharePct', 'currentVsLaunchPct', 'firstBlockBuySupplyPct',
         'launchBundleClusterSharePct', 'minMaxBlockSpan', 'tokenAgeSec', 'tradedBlkCount', 'tradesPerSecSinceLaunch'].sort());
