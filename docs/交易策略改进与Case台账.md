@@ -9966,3 +9966,34 @@ AND tradedBlkCount >= 3 AND minMaxBlockSpan >= 3
 - `src/market-analysis/factor-pre-buy-check.js`：`MM_PURE_PAIR_SOLO_SELL_EXEMPT` 常量 + `isMmPurePairSoloSellExempt`；`mmPurePairExemptReason` 先判典型做市（`typical_mm`）再判单卖方块（`solo_sell`）；`armMmPurePairShare` 返回增加 `exemptBy`，`hit = share>=92 && !exemptBy`；门行 value 区分「典型做市豁免 / 单卖方豁免」，line 写入单卖方分支判据与阈值；导出 `MM_PURE_PAIR_SOLO_SELL_EXEMPT` / `isMmPurePairExempt` / `isMmPurePairSoloSellExempt`；版本 FP104 / PT194。
 - 单测 `test/_test_mm_pure_pair_arm.cjs` 37 条（新增 A7/A8/A9 单卖方分支真值表、四条件恰线边界、缺证据 fail-closed 与两分支 OR 独立；B14 FA 新键公式/同钱包多卖合并/2 卖方块排除/同块买入不碍事/两阶段 defer 乱序/无卖=0；E3 真 FA→单卖方分支豁免端到端含门行留痕）；`test/_test_fourmeme_fa_factors.cjs` 白名单登记 `singleSellerBlockSellBnb`；37 个版本钉测试同步 FP104/PT194。
 - 状态：代码已落 main；四窗引擎 A/B 尚未跑；运行中实验/实盘需重启才吃到 FP104/PT194。
+
+## T353 做市离场后·涨势恢复回补腿 `mm_recovery_reentry`（PT195 / 主包 P30；2026-12-17）
+
+*起因*：用户看回测 `w48-3-1217`（实验 `4e458709-a821-428a-9142-d8235a2e4e6c`，主包 v134 / PT192 / FP102）信号页票 暖橘猫 `0x4cf7ef4460ac251ec40cbe8ff5317c9221a07777`，问「恢复上涨后为何没有再次买入？」。
+
+*案源复盘*：
+- 01:08:05 P26 普通做市币首买 4 卡（0.2 BNB；fire 价 5.15478e-6 USD = 1.1537e-8 BNB；引擎快照 `currentVsLaunchPct=108.01`）；01:08:08 尖刺上涨卖 1 卡 +28.0%；01:08:25 `mmShapeBreak` 做市形态破位（`blockGapLe1Pct64<75` ∧ 中市值档 `drawdownFromHighestSinceLastBuy<=-30`）全清剩余 3 卡 −11.4%，`cards after=0` → `completedPairs=1`、`lastExitKind='other'`。
+- 01:08:30 起回升，01:11:55 最高 4.064e-5 USD = 买价 +688%；全 token 只有 5 条信号（1 买 4 卖），01:08:25 后零信号（被门拦会落 blocked 行）。
+- 原因（两条同时成立）：① 全清后 `completedPairs>0`，`StrategyEngine._isStrategyEligible`（T100 首买/再买路由）把 21 条 `buyPhase='first'` 腿（含 P26/P29/P19/P27 等）全部屏蔽，只剩 P22/P23 两条 `repeat` 腿；② P22/P23 第一条判据分别是 `lastExitKind=='downtrend'` / `'stall'`，而 `classifyExitKind` 按条件串签名只认 stall/downtrend/weak_zhuang/other——`mmShapeBreak` 归 `'other'` → 两条再买腿恒假。即便首买腿可见，回升后 `currentVsLaunchPct` 也早已超过 P26/P29 的 ≤200% 上界。
+- 用户裁定（2026-12-17）：「好，新增针对该离场类型的 repeat 回补腿」+「或者，做市币开启第二次买入也可以」。
+
+*规则设计（机制先行）*：
+- **新离场 kind `mm_exit`**（`classifyExitKind` 第五类）：条件串含正向 `boughtByPointType == '<做市类型>'` 子句的做市专属卖腿——`mmShapeBreak`（做市形态破位）、`mmStopLoss`（做市币止损）、`mmBreakdownExit`（做市币破位，T342）。`hardStopLoss` 用 `!=` 排除臂不误归；stall/downtrend/weak_zhuang 仍先判。
+- **新类型 `mm_recovery_reentry`**（active:true，缺省激活；排位阶梯第三位，紧跟 downtrend/stall 两条回补类型之后；label「做市离场后·涨势恢复回补：做市破位/止损清仓后重新走出确认上涨腿」，短名「做市回补」；policy 同两回补类型全豁+塞单门）：
+  `boughtByPointType IS NOT NULL AND lastExitKind == 'mm_exit' AND (riseLegSec >= 15 OR (chg5Pct > 0 AND chg10Pct > 0 AND chg30Pct > 0 AND surgeStartSec >= 15)) AND riseLegAmplPct >= 5 AND (riseConcentrationPct < 85 OR riseConcentrationPct IS NULL) AND (tradedBlkConcPct < 60 OR tradedBlkConcPct IS NULL) AND (tradedBlkChg5Pct >= 0 AND (tradedBlkChg5Pct < 40 OR tradedBlkConcPct < 60) OR tradedBlkChg5Pct IS NULL) AND secSinceLastExit <= 300 AND currentVsLaunchPct >= 80 AND currentVsLaunchPct <= 200`
+- **主包 P30**（priority 30、追加买腿数组末位、`pointType='mm_recovery_reentry'`、`buyPhase='repeat'`、`maxExecutions:1`、`cards:4`、signalGate 同 P22/P23）：类型判据 + `rebought IS NULL`（跨腿每票补一次去重）+ `max10sDropPct <= 30`（防接盘）+ 票龄 `tokenAgeSec >= 15 AND (tokenAgeSec <= 1200 OR lifetimeTradeVolumeBnb <= 10)`（15s 下界=preFilter 红线 14；小盘子豁免臂同 T310）。`currentVsLaunchPct ∈ [80, 200]` 与普通做市币首买 P26 同价位域（破位卖飞后回到同一价位域且未追高过 200% 才回补）。
+- 零新 FA 键：复用既有 `lastExitKind`（白名单 + `mm_exit`）/`rebought`/`secSinceLastExit`/上涨腿质量键/`currentVsLaunchPct`；`lastExitKind` 与 `rebought` 均已有 FactorBuilder 快照透传。
+
+*案源重放验证（`test/_test_mm_recovery_reentry.cjs` F 段，夹具 `test/_fixture_mm_recovery_reentry_4cf7.json` 237 笔真实 tick，FA `ignoreLaunchPriceBnb:true` 平台常量锚）*：
+- 买入帧 `currentVsLaunchPct` 重放 = 108.01（与引擎快照逐位一致）。
+- `markLastExitKind('mm_exit')` 后：01:09:29 起共 5 笔 tick 命中（01:09:29 riseLegSec=17 / ampl=13.78~14.45 / curVs=168.84~170.41 / riseConc 82.08~78.27 / blkConc 44.92~42.84 / blkChg5 8.76~9.40 / secSinceExit=64 / max10sDrop=27.53；01:09:30 curVs=182.18；01:09:32 curVs=198.27 仍 ≤200；01:09:33 起 curVs>200 出域），命中帧点位分类=`mm_recovery_reentry`。
+- ★事故现场反证：`markLastExitKind('other')`（T353 前行为）→ **0 命中**（=用户看到的「恢复上涨后没有再次买入」）；P22/P23 在两种离场 kind 下均 0 命中。
+
+*实现*：
+- `src/trading-engine/core/stall-sell-leg.js`：`classifyExitKind` 新增 `mm_exit` 分支（require `MARKET_MAKER_BUY_TYPES`，匹配正向做市类型子句）。
+- `src/services/FourMemeFactorAggregator.js`：`markLastExitKind` 白名单加 `'mm_exit'`。
+- `src/market-analysis/point-type-router.js`：PT194 → **PT195**；新类型 `mm_recovery_reentry`（阶梯第三位，active:true）。
+- `scripts/deploy-trading-strategy.cjs`：主包买腿末位追加 P30（买 23 → 24 腿）；ENTRY_DESC 同步；`validatePack`/dry-run 通过。
+- `src/web/static/js/experiment_token_returns.js`：短名表加 `mm_recovery_reentry: '做市回补'`。
+- 单测：新增 `test/_test_mm_recovery_reentry.cjs`（30 条：classifyExitKind 真值表 + hardStopLoss 反证 / FA 白名单 / 注册表逐字锁 / P30 腿形状 + preFilter 并集 / 条件逐子句恰线与 fail-closed / 案源 237 tick 重放 + other 反证 / 未知因子防线 / 短名）；`test/_test_corrective_reentry.cjs` 扩展至 34 条（A5 mm_exit 反证、B5 白名单、D/E/F 新类型与 P30）；25 个版本锁测试同步 PT195；腿数/绑定断言（point_types_picker A1/A8/A9/A10、strategy_pack F1/F2、mm_regular_type A3/B1、high_hold_retail C1/E2、sell_debounce_leg_config F1、smart_money_trend_climb A2、prior_buyers_gone C8 版本行）同步。
+- 状态：代码已落 main；**四窗引擎 A/B 尚未跑**；运行中实验/实盘需重启才吃到 PT195 / 主包 v135（若已部署）；主包部署记录见下一次部署流水。

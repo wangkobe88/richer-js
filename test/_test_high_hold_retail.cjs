@@ -238,7 +238,7 @@ check('B1 条目存在 / active:false / label / 判据全文 / policy 全豁免+
   });
 });
 check('B2 版本 PT175（PT169=本臂名单参与子句；PT171=T319 续二 mm_early_confirm；PT175=删 T315/T321 休眠类型）+ assertPointTypesValid 过 FA 真键集', () => {
-  assert.strictEqual(POINT_TYPE_VERSION, 'PT194');
+  assert.strictEqual(POINT_TYPE_VERSION, 'PT195');
   assertPointTypesValid([...mkFA().getFactorKeys()]);
 });
 
@@ -250,7 +250,7 @@ check('C1 排位：mm_early_confirm（T319 续二）→ unfired_low_activity →
   assert.strictEqual(ids[idx - 2], 'mm_early_confirm');
   assert.strictEqual(ids[idx + 1], 'normal');
   assert.strictEqual(ids[ids.length - 1], 'normal');
-  assert.strictEqual(POINT_TYPES.length, 13);
+  assert.strictEqual(POINT_TYPES.length, 14);
 });
 check('C2 缺省有效阶梯不含本类型（对既有活跃类型零行为变化）', () => {
   const eff = effectivePointTypeActive(null);
@@ -435,10 +435,11 @@ check('E1 ★两层同文：注册表判据 ≡ 主包 P27 判据；无算术运
   assert.ok(!/[+\-*/]/.test(L27.condition), '判据不得含算术运算符');
   assert.strictEqual(validatePack(PACK_DEFINITION).valid, true);
 });
-check('E2 腿形状：T317 落地时追加买腿数组末位（既有 23 腿位置 id 不漂移；T319 续二 起末位是 P29、P27 仍是倒数第三位=位置 id 不漂移）/ pointType / first / cards 4 / signalGate', () => {
-  assert.strictEqual(PACK_DEFINITION.buyLegs.length, 23);
-  assert.strictEqual(PACK_DEFINITION.buyLegs[PACK_DEFINITION.buyLegs.length - 2], L27);
-  assert.strictEqual(PACK_DEFINITION.buyLegs[PACK_DEFINITION.buyLegs.length - 1].priority, 29);
+check('E2 腿形状：T317 落地时追加买腿数组末位（既有 23 腿位置 id 不漂移；T319 续二 起 P29、T353 起末位 P30、P27 位置不变=倒数第三位）/ pointType / first / cards 4 / signalGate', () => {
+  assert.strictEqual(PACK_DEFINITION.buyLegs.length, 24);
+  assert.strictEqual(PACK_DEFINITION.buyLegs[PACK_DEFINITION.buyLegs.length - 3], L27);
+  assert.strictEqual(PACK_DEFINITION.buyLegs[PACK_DEFINITION.buyLegs.length - 2].priority, 29);
+  assert.strictEqual(PACK_DEFINITION.buyLegs[PACK_DEFINITION.buyLegs.length - 1].priority, 30);
   assert.strictEqual(L27.action, 'buy');
   assert.strictEqual(L27.pointType, ID);
   assert.strictEqual(L27.buyPhase, 'first');

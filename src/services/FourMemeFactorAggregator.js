@@ -3902,18 +3902,19 @@ class FourMemeFactorAggregator extends EventEmitter {
      * 纠正过错式买入（2026-12-02 用户「如果是因为止损卖出，那么就因为涨势恢复买入，
      * 如果是因为断流卖出，那么就因为交易流恢复买入」）：锁存**最近一次策略卖出成交**的
      * 离场腿 kind → 因子键 lastExitKind（'stall' 断流 / 'downtrend' 下跌止损 /
-     * 'weak_zhuang' 弱庄时间 / 'other' 止盈·毕业·做市·尖刺·硬止损等）。**覆盖写**
+     * 'weak_zhuang' 弱庄时间 / 'mm_exit' 做市专属卖腿〔做市形态破位·做市币止损·做市币破位，T353〕/
+     * 'other' 止盈·毕业·尖刺·硬止损等）。**覆盖写**
      * （与 markBoughtByPointType 写一次不同）：取「最后一次卖出腿」=离场原因（首回合
      * 全清前可能多条腿参与，最后归零的那条才是离场原因）。补仓后再次离场会覆盖，但
      * rebought 已置位、回补腿不再触发（跨腿每票补一次去重）。kind 由引擎 classifyExitKind
      * （stall-sell-leg.js）按卖腿 condition 签名判定；非白名单字符串 → no-op（不写脏值）。
      * @param {string} tokenAddress
-     * @param {string|null} kind - 'stall' | 'downtrend' | 'weak_zhuang' | 'other'
+     * @param {string|null} kind - 'stall' | 'downtrend' | 'weak_zhuang' | 'mm_exit' | 'other'
      */
     markLastExitKind(tokenAddress, kind, atMs) {
         const state = this._states.get(tokenAddress);
         if (!state) return;
-        if (kind !== 'stall' && kind !== 'downtrend' && kind !== 'weak_zhuang' && kind !== 'other') return;
+        if (kind !== 'stall' && kind !== 'downtrend' && kind !== 'weak_zhuang' && kind !== 'mm_exit' && kind !== 'other') return;
         state._lastExitKind = kind;
         if (typeof atMs === 'number' && Number.isFinite(atMs)) state._lastExitAt = atMs;
     }
@@ -4403,8 +4404,8 @@ class FourMemeFactorAggregator extends EventEmitter {
         // 仓位全清即清）。null=无前提（手工买 / 重启恢复 / 买入类型不带 premise）。不进因子表
         _entryPremise: null,
         // 纠正过错式买入（2026-12-02）：最近一次策略卖出腿 kind（覆盖写 markLastExitKind，
-        // 'stall'/'downtrend'/'weak_zhuang'/'other'；null=从未策略卖出）。回补腿 condition
-        // 按它区分「止损后回补」vs「断流后回补」。
+        // 'stall'/'downtrend'/'weak_zhuang'/'mm_exit'/'other'；null=从未策略卖出）。回补腿 condition
+        // 按它区分「止损后回补」vs「断流后回补」vs「做市离场后回补」（T353）。
         _lastExitKind: null,
         // 纠正过错式买入：最近一次策略卖出成交时刻（ms；markLastExitKind 同点覆盖写——
         // 卖出后秒数 secSinceLastExit 的现算原料：纠错式回补要求「卖出后很快买回」，

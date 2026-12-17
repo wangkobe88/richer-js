@@ -1,5 +1,5 @@
 #!/usr/bin/env node
-// 单测：高点站住臂现行九条显式激活因子门臂 high_hold_peak_dry / high_hold_long_gap / high_hold_60s_band / high_hold_mean180_premium / high_hold_thin_roundtrip / high_hold_thin_turnover / high_hold_ma60_deep_fall / high_hold_near_peak_high_cap / high_hold_holder_shrink（T317 续七/续八/续九 + T344 + T348 + T349 + T350；T345 起 high_hold_machine_net_buy 休眠，代码留档）（FP104 / PT194）
+// 单测：高点站住臂现行九条显式激活因子门臂 high_hold_peak_dry / high_hold_long_gap / high_hold_60s_band / high_hold_mean180_premium / high_hold_thin_roundtrip / high_hold_thin_turnover / high_hold_ma60_deep_fall / high_hold_near_peak_high_cap / high_hold_holder_shrink（T317 续七/续八/续九 + T344 + T348 + T349 + T350；T345 起 high_hold_machine_net_buy 休眠，代码留档）（FP104 / PT195）
 //   + FA 新键 relTrades60s（_dualWindowFloorStats 同趟多计 60s 窗可靠成交笔数）+ priceVsMean180Pct（同趟 mean180 → 买点价较近 180s 均笔价升水 %）
 //   ① high_hold_peak_dry = postPeakLiqPct <= 8 ∧ athVsLaunchPct >= 100 ∧ relTrades60s <= 25「冲高后流动性缩水」
 //   ② high_hold_long_gap = maxTickGapSec >= 300「买前长断档」
@@ -184,9 +184,9 @@ check('B4 armHighHoldLongGap 真值表：恰线 300 命中、299.99 不命中；
 
 console.log('C. 注册表 / policy / 显式激活臂登记');
 const ENTRY = PTR.POINT_TYPES.find((t) => t.id === ID);
-check('C1 版本 FP104 / PT194', () => {
+check('C1 版本 FP104 / PT195', () => {
   assert.strictEqual(FP.FACTOR_PREBUY_VERSION, 'FP104');
-  assert.strictEqual(PTR.POINT_TYPE_VERSION, 'PT194');
+  assert.strictEqual(PTR.POINT_TYPE_VERSION, 'PT195');
 });
 check('C2 high_hold_retail policy：skip + factorCheckArmActivate 九条（T345 移除 ARM_E 休眠；原五条 + T344 两条 - machineNetBuy + T348 ARM_H + T349 ARM_I + T350 ARM_J）', () => {
   assert.deepStrictEqual(ENTRY.policy, {
@@ -649,7 +649,7 @@ check('G7 前端镜像 + 模板版本 ≥473 + 源码锁（导出 / 激活集 / 
   assert.ok(fp.includes('...highHoldThinRoundtripCode, ...highHoldThinTurnoverCode, ...highHoldMa60DeepFallCode, ...highHoldNearPeakHighCapCode, ...highHoldHolderShrinkCode];'));
   assert.ok(fp.includes('highHoldThinRoundtrip, highHoldThinTurnover, highHoldMa60DeepFall, highHoldNearPeakHighCap, highHoldHolderShrink, holderTrendLoss,'));
   const rsrc = fs.readFileSync(path.join(ROOT, 'src/market-analysis/point-type-router.js'), 'utf8');
-  assert.ok(/const POINT_TYPE_VERSION = 'PT194';/.test(rsrc) && /PT190=2026-12-16 T348/.test(rsrc) && /PT189=2026-12-16 T341 续二/.test(rsrc) && /PT188=2026-12-16 T345/.test(rsrc) && /PT187=2026-12-16 T344/.test(rsrc) && /PT186=2026-12-16 T339/.test(rsrc));
+  assert.ok(/const POINT_TYPE_VERSION = 'PT195';/.test(rsrc) && /PT190=2026-12-16 T348/.test(rsrc) && /PT189=2026-12-16 T341 续二/.test(rsrc) && /PT188=2026-12-16 T345/.test(rsrc) && /PT187=2026-12-16 T344/.test(rsrc) && /PT186=2026-12-16 T339/.test(rsrc));
 });
 check('G8 触发层零改动：高点站住臂 condition 全文不变，T344/T348/T349 四臂只在门层（policy.factorCheckArmActivate 末位）', () => {
   assert.ok(!ENTRY.condition.includes('exactRoundTripSellSharePct') && !ENTRY.condition.includes('crossWalletExactSellCount'));
@@ -714,7 +714,7 @@ check('H5 前端镜像 + 模板 ?v=475 + 源码锁（导出 / 激活清单末位
   assert.ok(fp.includes('...highHoldMa60DeepFallCode, ...highHoldNearPeakHighCapCode, ...highHoldHolderShrinkCode];') && fp.includes('highHoldMa60DeepFall, highHoldNearPeakHighCap, highHoldHolderShrink, holderTrendLoss,'));
   assert.ok(fp.includes("high_hold_ma60_deep_fall: 'entry',"));
   const rsrc = fs.readFileSync(path.join(ROOT, 'src/market-analysis/point-type-router.js'), 'utf8');
-  assert.ok(/const POINT_TYPE_VERSION = 'PT194';/.test(rsrc) && /PT190=2026-12-16 T348/.test(rsrc));
+  assert.ok(/const POINT_TYPE_VERSION = 'PT195';/.test(rsrc) && /PT190=2026-12-16 T348/.test(rsrc));
   assert.ok(rsrc.includes("'high_hold_thin_turnover', 'high_hold_ma60_deep_fall', 'high_hold_near_peak_high_cap', 'high_hold_holder_shrink'],"));
   assert.ok(!ENTRY.condition.includes('priceMa60SlopePct'));
   assert.deepStrictEqual(ENTRY.policy.factorCheckArmActivate[ENTRY.policy.factorCheckArmActivate.length - 1], ARM_J);
@@ -799,7 +799,7 @@ check('I7 前端镜像 + 模板 ?v=475 + 源码锁（导出 / 激活清单末位
   assert.ok(fp.includes('...highHoldNearPeakHighCapCode, ...highHoldHolderShrinkCode];') && fp.includes('highHoldNearPeakHighCap, highHoldHolderShrink, holderTrendLoss,'));
   assert.ok(fp.includes("high_hold_near_peak_high_cap: 'entry',"));
   const rsrc = fs.readFileSync(path.join(ROOT, 'src/market-analysis/point-type-router.js'), 'utf8');
-  assert.ok(/const POINT_TYPE_VERSION = 'PT194';/.test(rsrc) && /PT191=2026-12-16 T349/.test(rsrc));
+  assert.ok(/const POINT_TYPE_VERSION = 'PT195';/.test(rsrc) && /PT191=2026-12-16 T349/.test(rsrc));
   assert.ok(rsrc.includes("'high_hold_ma60_deep_fall', 'high_hold_near_peak_high_cap', 'high_hold_holder_shrink'],"));
   assert.ok(!ENTRY.condition.includes('mcapFromPeakPct'));
   assert.deepStrictEqual(ENTRY.policy.factorCheckArmActivate[ENTRY.policy.factorCheckArmActivate.length - 1], ARM_J);
@@ -924,7 +924,7 @@ check('J6 非激活路径：无 armAllow 时命中只展示不拦；其它类型
     assert.deepStrictEqual(triple(r, ARM_J), [true, false, false], tid);
   }
 });
-check('J7 ★hold 臂源锁（零 FA 新键）：快照 ticks 读取（非 trendFactors）；仅 HHR policy 激活；前端镜像 + 模板 ?v=475 + 版本 FP104 / PT194 + 触发层零改动', () => {
+check('J7 ★hold 臂源锁（零 FA 新键）：快照 ticks 读取（非 trendFactors）；仅 HHR policy 激活；前端镜像 + 模板 ?v=475 + 版本 FP104 / PT195 + 触发层零改动', () => {
   const js = fs.readFileSync(path.join(ROOT, 'src/web/static/js/experiment_signals.js'), 'utf8');
   assert.ok(new RegExp(`${ARM_J}:\\s*'participation'`).test(js));
   const html = fs.readFileSync(path.join(ROOT, 'src/web/templates/experiment_signals.html'), 'utf8');
@@ -942,7 +942,7 @@ check('J7 ★hold 臂源锁（零 FA 新键）：快照 ticks 读取（非 trend
   assert.ok(fp.includes("id: 'high_hold_holder_shrink', label: '参与结构·峰后持币人数净减少',"));
   assert.ok(!/trendFactors[^;\n]*holderShrinkStats/.test(fp));
   const rsrc = fs.readFileSync(path.join(ROOT, 'src/market-analysis/point-type-router.js'), 'utf8');
-  assert.ok(/const POINT_TYPE_VERSION = 'PT194';/.test(rsrc) && /PT192=2026-12-16 T350/.test(rsrc));
+  assert.ok(/const POINT_TYPE_VERSION = 'PT195';/.test(rsrc) && /PT192=2026-12-16 T350/.test(rsrc));
   assert.ok(rsrc.includes("'high_hold_ma60_deep_fall', 'high_hold_near_peak_high_cap', 'high_hold_holder_shrink'],"));
   assert.ok(!ENTRY.condition.includes('holdersNow') && !ENTRY.condition.includes('holdersAtHigh'));
   assert.deepStrictEqual(ENTRY.policy.factorCheckArmActivate[ENTRY.policy.factorCheckArmActivate.length - 1], ARM_J);

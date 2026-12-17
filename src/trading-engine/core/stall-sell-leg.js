@@ -20,6 +20,8 @@
 
 'use strict';
 
+const { MARKET_MAKER_BUY_TYPES } = require('../../market-analysis/market-maker-types');
+
 /** stall 卖腿签名因子（filter/驱动识别的唯一判据——conditionText 子串匹配） */
 const STALL_SIGNATURE_FACTOR = 'idleSecSinceLastSubstantialTick';
 
@@ -92,11 +94,14 @@ function isStallSellLeg(leg) {
 }
 
 /**
- * 离场腿 kind（纠正过错式买入·lastExitKind 锁存源，2026-12-02）：
- * 按卖腿签名归四类——stall（断流）/ downtrend（下跌止损）/ weak_zhuang（弱庄时间）/ other。
+ * 离场腿 kind（纠正过错式买入·lastExitKind 锁存源，2026-12-02；T353 加 mm_exit）：
+ * 按卖腿签名归五类——stall（断流）/ downtrend（下跌止损）/ weak_zhuang（弱庄时间）/
+ * mm_exit（做市专属卖腿：做市形态破位 mmShapeBreak / 做市币止损 mmStopLoss / 做市币破位 mmBreakdownExit）/ other。
  * 判据与 factorSellFilter 的 stall/下跌签名同源（includes 子串，兼容新旧条件串）；弱庄腿签名在 T29X 起
  * 改由 strategy 字段承载（sellKind='detection' + passGate='weak_zhuang'——条件串已去掉 entryWeakZhuangShape 前缀），
  * 同时保留 condition 子串 entryWeakZhuangShape 兼容旧腿（存量实验/重放）。
+ * mm_exit 签名=条件串含正向做市类型子句 `boughtByPointType == '<做市类型>'`（三条做市专属卖腿
+ * 由 marketMakerBuyTypeCondition() 生成；hardStopLoss 的 `!=` 排除臂不匹配，不误归）。
  * 签名互斥（断流腿只含 idleSecSinceLastSubstantialTick、下跌腿只含 fallLegSecAfterEntry、
  * 弱庄腿只含上述字段），顺序无关但 stall 放最前（签名最独特）。
  * 无 condition（引擎级止损/毕业卖/硬出口构造的等价 strategy）→ 'other'（不触发纠错回补）。
@@ -107,6 +112,7 @@ function classifyExitKind(leg) {
     if (text.includes('fallLegSecAfterEntry') || text.includes('fallLegSec')) return 'downtrend';
     if (text.includes('entryWeakZhuangShape')
         || (leg && leg.sellKind === 'detection' && leg.passGate === 'weak_zhuang')) return 'weak_zhuang';
+    if (MARKET_MAKER_BUY_TYPES.some((t) => text.includes(`boughtByPointType == '${t}'`))) return 'mm_exit';
     return 'other';
 }
 

@@ -67,6 +67,8 @@ const POINT_TYPE_SHORT = {
   // 纠正过错式买入两臂（2026-12-02；active:false 未激活——短名与注册表对锁）
   downtrend_recovery_reentry: '跌后回补',
   stall_recovery_reentry:     '断流回补',
+  // T353 做市离场后·涨势恢复回补（2026-12-17；active:true 缺省激活——做市专属卖腿清仓后回升回补一次）
+  mm_recovery_reentry:        '做市回补',
   normal:                   '普通',
 };
 
