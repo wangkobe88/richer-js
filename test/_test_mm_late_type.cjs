@@ -310,7 +310,7 @@ check('A6 子集快速路径（buildTriggerFactorMap）六新键逐键等于全�
 console.log('B. 注册表条目与判据真值表');
 check('B1 注册表条目：PT217 / active:true 缺省激活 / label / condition ≡ 草案 / policy 全豁+塞单门（两臂）/ 排位紧跟 mm_early_confirm', () => {
     assert.ok(LATE, 'market_maker_late_pit 缺失');
-    assert.strictEqual(R.POINT_TYPE_VERSION, 'PT224');
+    assert.strictEqual(R.POINT_TYPE_VERSION, 'PT225');
     assert.strictEqual(LATE.active, true, 'T363 续五落定：缺省激活');
     assert.strictEqual(LATE.label, '做市币-后段做市-每块有交易-同块钱包成对买入-台阶式拉盘-中途回调次低价坑');
     assert.strictEqual(LATE.condition, LATE_COND);
@@ -428,7 +428,7 @@ check('B5 policy 经决策核：显式激活两臂（原数往返 / famous 过�
     assert.deepStrictEqual([hEx.fp.pass, hEx.dec.pass], [true, true]);
     const ex = evalDec({ exactRoundTripSellSharePct: 60, crossWalletExactSellCount: 2 });
     assert.deepStrictEqual([ex.fp.pass, ex.fp.reason, ex.dec.pass, ex.dec.primary], [false, 'mm_exact_roundtrip', false, { gate: 'fp', code: 'factor_gate_mm_exact_roundtrip' }]);
-    const fam = evalDec({ famousBuySharePct: 10 });
+    const fam = evalDec({ famousBuySharePct: 12 });
     assert.deepStrictEqual([fam.fp.pass, fam.fp.reason, fam.dec.pass, fam.dec.primary], [false, 'mm_famous_heavy', false, { gate: 'fp', code: 'factor_gate_mm_famous_heavy' }]);
     // 未激活做市臂（如卖压偏重〔PT217 起〕/ 巨大购买块 / 臭名昭著 / 快速拉盘等）命中不拦（policy 只挂两条）
     const un = evalDec({ notoriousWalletCircPct: 15, maxBlockBuyBnb: 3.2, dumpingBuyerMaxBuyBnb: 1.6, dumpingBuyerLastSellSec: 3,

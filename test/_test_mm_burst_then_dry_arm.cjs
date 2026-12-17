@@ -94,7 +94,7 @@ console.log('A. 纯函数真值表 + 版本与注册');
 check('A1 常量 1.41 B / 15%；因子门版本 FP80；注册表版本 PT152（PT151=本臂落地版）', () => {
     assert.strictEqual(FP.MM_BURST_THEN_DRY_MIN_BLOCK_BUY_BNB, LINE_A);
     assert.strictEqual(FP.MM_BURST_THEN_DRY_MAX_POST_PEAK_LIQ_PCT, LINE_B);
-    assert.strictEqual(FP.FACTOR_PREBUY_VERSION, 'FP114'); assert.strictEqual(PTR.POINT_TYPE_VERSION, 'PT224');
+    assert.strictEqual(FP.FACTOR_PREBUY_VERSION, 'FP115'); assert.strictEqual(PTR.POINT_TYPE_VERSION, 'PT225');
 });
 check('A2 真值表：LOOP（2.4084 / 3.45）命中；恰线 1.41 ∧ 14.99 命中；1.4099 不命中；峰后 15（恰线）不命中；15.01 不命中', () => {
     assert.deepStrictEqual(arm(LOOP_FRAME), { hit: true, [KEY_A]: 2.4084, [KEY_B]: 3.45 });
@@ -242,7 +242,7 @@ check('C3 门层激活解析：skip + 十一条（fpActiveArms ≡ 清单）；�
 });
 check('C4 注册表源码形状：版本 PT152、版本注记仍保留 PT151 本臂与用户原话', () => {
     const r = fs.readFileSync(path.join(ROOT, 'src', 'market-analysis', 'point-type-router.js'), 'utf8');
-    assert.ok(/const POINT_TYPE_VERSION = 'PT224';/.test(r) && /PT151=T313 续二十七 普通做市币类型的因子门激活清单追加一条臂 mm_burst_then_dry/.test(r));
+    assert.ok(/const POINT_TYPE_VERSION = 'PT225';/.test(r) && /PT151=T313 续二十七 普通做市币类型的因子门激活清单追加一条臂 mm_burst_then_dry/.test(r));
     assert.ok(r.includes('A/B 同时满足我认为就是一个短时间上涨后流动性消减'), '版本注记含用户原话');
     assert.ok(r.includes("'mm_burst_then_dry', 'mm_holder_stall', 'mm_famous_heavy', 'mm_early_high_ath', 'mm_early_low_exact_sell', 'mm_thin_main_blocks'],"), '清单末位');
 });
@@ -349,8 +349,8 @@ check('D9 ★案源帧回归（引擎落库的做市买点 fire 因子表读数�
         const r = viaReg(pol(MM_ID), tf);
         assert.strictEqual(arm(tf).hit, false, `${sym} ${a} 纯函数`);
         assert.deepStrictEqual(triple(r), [false, true, false], `${sym} ${a}：未命中但激活`);
-        if (mb >= 1.3) {
-            // T329 落定后单块买额 >=1.3 由 mm_big_block_buy 拦（本测试验证本臂自身线两侧；真 policy 下领拒因转到末位新臂）
+        if (mb >= 1.35) {
+            // T329 落定后单块买额 >=1.3 由 mm_big_block_buy 拦（T381 阈值 1.3→1.35；本测试验证本臂自身线两侧；真 policy 下领拒因转到末位新臂）
             assert.deepStrictEqual([r.pass, r.reason], [false, 'mm_big_block_buy'], `${sym} ${a} 真 policy 下由 T329 臂领拒`);
         } else {
             assert.deepStrictEqual([r.pass, r.reason], [true, null], `${sym} ${a} 应放行（做市其余七门在只带这两个键的帧上都不该命中）`);

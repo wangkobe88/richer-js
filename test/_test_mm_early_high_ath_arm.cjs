@@ -105,8 +105,8 @@ check('A3 探针含既有键 athVsFloorPct（零新增 FA 键）', () => {
 
 console.log('B. 版本与注册 / 激活面 / 确认帧补门 / 门层分派');
 check('B1 版本 FP94 / PT183；常量 150；注册：显式激活臂集末位、门码末位 [本臂]、门码总数 65、类别=点位形态', () => {
-    assert.strictEqual(FP.FACTOR_PREBUY_VERSION, 'FP114');
-    assert.strictEqual(R.POINT_TYPE_VERSION, 'PT224');
+    assert.strictEqual(FP.FACTOR_PREBUY_VERSION, 'FP115');
+    assert.strictEqual(R.POINT_TYPE_VERSION, 'PT225');
     assert.strictEqual(FP.MM_EARLY_HIGH_ATH_MIN_PCT, 150);
     assert.ok(FP.ACTIVATION_ONLY_ARM_CODES.has(ARM));
     assert.strictEqual([...FP.ACTIVATION_ONLY_ARM_CODES].pop(), 'mm_low_block_liquidity');
@@ -203,7 +203,7 @@ check('C2 信号页类别镜像对锁 + 模板脚本版本 ≥469 + 主包触发
 });
 check('C3 接线源码锁：版本行 / 常量 / 臂函数 / 门行 / onlyHits / buildFactorGates / 导出 / 注册表 policy 恰 1 处', () => {
     const fp = fs.readFileSync(path.join(ROOT, 'src', 'market-analysis', 'factor-pre-buy-check.js'), 'utf8');
-    assert.ok(fp.includes("const FACTOR_PREBUY_VERSION = 'FP114';") && fp.includes('T336 做市买点帧门·早买点历史最高涨幅过高臂 mm_early_high_ath'));
+    assert.ok(fp.includes("const FACTOR_PREBUY_VERSION = 'FP115';") && fp.includes('T336 做市买点帧门·早买点历史最高涨幅过高臂 mm_early_high_ath'));
     assert.ok(fp.includes('const MM_EARLY_HIGH_ATH_MIN_PCT = 150;'));
     assert.ok(fp.includes('function armMmEarlyHighAth(tf)'));
     assert.ok(fp.includes("id: 'mm_early_high_ath', label: '点位形态·早买点历史最高已涨过高',"));
@@ -212,7 +212,7 @@ check('C3 接线源码锁：版本行 / 常量 / 臂函数 / 门行 / onlyHits /
     assert.ok(fp.includes('mmFamousHeavy, highHoldMachineNetBuy, mmEarlyHighAth, mmEarlyLowExactSell, marketNewbornHot, highHoldThinRoundtrip, highHoldThinTurnover, highHoldMa60DeepFall, highHoldNearPeakHighCap, highHoldHolderShrink, mmThinMainBlocks, mmTailQuiet, mmEmptyBlkRate, mmLowBlockLiquidity, holderTrendLoss'));
     assert.ok(fp.includes('MM_EARLY_HIGH_ATH_MIN_PCT, armMmEarlyHighAth,'));
     const rsrc = fs.readFileSync(path.join(ROOT, 'src', 'market-analysis', 'point-type-router.js'), 'utf8');
-    assert.ok(/const POINT_TYPE_VERSION = 'PT224';/.test(rsrc) && /PT183=2026-12-16/.test(rsrc));
+    assert.ok(/const POINT_TYPE_VERSION = 'PT225';/.test(rsrc) && /PT183=2026-12-16/.test(rsrc));
     assert.strictEqual((rsrc.match(/'mm_early_high_ath'/g) || []).length, 1, '注册表带引号臂码恰 1 处（仅早买确认）');
     assert.ok(rsrc.includes("'mm_burst_then_dry', 'mm_holder_stall', 'mm_famous_heavy', 'mm_early_high_ath', 'mm_early_low_exact_sell', 'mm_thin_main_blocks'],"));
 });

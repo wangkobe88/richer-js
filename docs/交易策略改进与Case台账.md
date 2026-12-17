@@ -11008,3 +11008,23 @@ AND tradedBlkCount >= 3 AND minMaxBlockSpan >= 3
 - 完整性：5/5 交易全成功、收益统计已写入、逐票对账通过、WRITE_FAIL=0、GATE_EXC=0；ERROR=0/243/93/44/0，w1~w3 全部为 `[BacktestWriteBuffer] 更新信号失败: TypeError: fetch failed`（跑批期间 Supabase 瞬时抖动，同 T370 形态；runner 因完整性三条非 0 记 rc=1）；w0/w4 为 0/0/0。是否需要 w1~w3 干净重跑待用户裁定。
 
 *状态*：本次为整合验证跑批（未改代码/包/注册表）；新五窗实验行已留库，`t370-w0..w4` 未删。
+
+---
+
+## T381 做市买点帧门两臂阈值放宽：`mm_big_block_buy` 1.3→1.35 + `mm_famous_heavy` 10→12（FP114 → FP115 / PT224 → PT225；2026-12-18 用户裁定）
+
+*起因/裁定*：用户看 `t380-w0` 票 豹发 `0xf8a022f54cae1ec1a64d2e79307501c2b2b87777`（flap，创建 2026-12-16T08:24:02Z，创建块 139648760）信号页问「早期为何没买入」——回放：早期 P26 普通做市币 3 次触发（08:24:31 / 34.15 / 37.75，triggerNo 1/2/3 用满 `maxTriggers=3`）全部被统一门层 FP 拒，primary `factor_gate_mm_big_block_buy`，同时 `mm_famous_heavy` 命中（`maxBlockBuyBnb=1.3139` 来自创建块两笔买 0.9984+0.3155=1.3139 B、非拉盘块；`famousBuySharePct` 三帧 15.29/12.5/11.83 ≥10）；FP 拒后 P29 早买确认按前提腿让位规则不再发射；08:25:50.2 票龄 108.2s 时 P31 后段做市触发并过全门（`mm_big_block_buy` 不激活；`mm_famous_heavy` 已稀释到 3.5%）→ 买入 3.92e-8，14.8s 后 `profitLockExit` −28.04% 卖出。用户裁定「`maxBlockBuyBnb >= 1.3` 阈值放宽一点；`mm_famous_heavy` 也试试能否放宽」→ AskUserQuestion 选档 **big 1.35 / famous 12% / 只改代码+单测**。
+
+*五窗静态释放面（t380-w0..w4，PT224/FP114；只统计 FP 门被这两臂首拒、且无其它不变臂共拦的信号，静态只定方向不建模触发动机/换点与下游门）*：
+- `mm_big_block_buy` 首拒 95 条 / 59 票：1.3→1.35 放开 8 票（w2 4 / w3 1 / w4 3；其中 3 票基线后来由其它腿成交，pnl 合计 +0.1182 B）；1.4 放开 12 票（+0.0973）；1.45 放开 17 票（+0.044）；1.5 放开 23 票（−0.0062）。T329 旧三套数据 1.4~1.5 曾 0 胜、1.3~1.35 全负。
+- `mm_famous_heavy` 首拒 139 条 / 92 票：10→12 放开 33 票（其中 10 票基线后来成交，pnl 合计 +0.2107 B）；13% 放开 42 票（同样 10 票）；15% 放开 51 票（同样 10 票）；16% 放开 55 票（12 票成交，+0.1029）。
+- 豹发三帧 famous 15.29/12.5/11.83：配合 big 1.35 + famous 12 放开第 3 帧（08:24:37.75）、famous 13 放开第 2 帧（08:24:34.15）、famous 16 放开第 1 帧（08:24:31）。
+
+*实现（只改代码侧门层常量/注释/版本；激活面、判据键、主包、触发条件零改动、无需重部署）*：
+- `src/market-analysis/factor-pre-buy-check.js`：`FACTOR_PREBUY_VERSION` FP114 → **FP115**（版本行置顶记 T381，保留 FP114 历史注记）；`MM_BIG_BLOCK_BUY_MIN_BNB` 1.3 → **1.35**、`MM_FAMOUS_HEAVY_MIN_BUY_SHARE_PCT` 10 → **12**（`armMmBigBlockBuy` / `armMmFamousHeavy` 判据读常量；门行 line 原文已用常量插值，自动变 `maxBlockBuyBnb>=1.35B` / `famousBuySharePct>=12%`）；T329/T335 注释块与类别表注释同步；激活方、链序、确认帧补门跳过不变。
+- `src/market-analysis/point-type-router.js`：`POINT_TYPE_VERSION` PT224 → **PT225**（版本行置顶记 T381；policy 激活清单/点位类型 condition 零改动，版本号随臂判据联动）。
+- 单测：`_test_mm_big_block_buy_arm.cjs`（常量 1.35 / 恰线 1.35 命中、1.3499 放行 / MIEMIE 1.3283 与 T381 豹发 1.3139 均放行 / 真 policy 分派 1.35 拒、1.3499 过 / 门行 line >=1.35B / 源码锁）、`_test_mm_famous_heavy_arm.cjs`（常量 12 / 恰线 12 命中、11.99 放行 / 旧线 10 不再命中 / 豹发 11.83 放行、12.5 与 15.29 仍拦 / 真 policy 普通做市币+早买确认 12 拒、11.99 过 / 门行 line >=12% / 源码锁）；`_test_mm_late_type.cjs` famous 命中帧 10→12；`_test_mm_pull_speed_arms.cjs` 同清单帧 famous 10→12；`_test_mm_burst_then_dry_arm.cjs` D9 「真 policy 下由 T329 臂领拒」阈值 1.3→1.35；`_test_mm_low_block_liquidity_arm.cjs` 版本行 regex 加 PT225/PT224 断言；`_test_prior_buyers_gone_arm.cjs` 版本白名单补 225/115；全 test 目录版本锁 `FP114→FP115` / `PT224→PT225` 同步。
+- 验证：55 个受影响相关单测全部通过；全量 392 个 `test/_test_*.cjs` 串行跑完 364 通过、28 失败——28 个失败在干净 HEAD `91f66b5f` 隔离 worktree 上逐文件重跑 rc 全为 1（既有失败，与本次改动无关）。
+- 文档：`docs/当前最优买卖策略.md` 顶部 T381 注记 + 两臂表格行阈值更新。
+
+*状态*：代码/单测/台账/文档完成；按用户选择**未跑五窗引擎 A/B**（新阈值在 t380 五窗上的净额/ROI 效果未验证；如需对拍另行按 T376 流程跑五窗同代码 ctl vs arm）；主包无需部署；新启动实验吃到 FP115/PT225，存量实验/已跑回测仍按旧行。

@@ -10,7 +10,7 @@
  *
  * T372 修订（2026-12-18 用户裁定「这个门只能针对 强势做市币」）：筛除逻辑不再写进强势做市币点位类型
  * condition / 主包 P20（分类期过滤会改判到后续类型、波及普通做市币等），改显式激活因子门臂
- * `mm_empty_blk_rate`（FP114：emptyBlkRateSinceMcap11Pct > 60，null/缺席 fail-open）——
+ * `mm_empty_blk_rate`（FP115：emptyBlkRateSinceMcap11Pct > 60，null/缺席 fail-open）——
  * 仅 market_maker_rhythm_pit.policy.factorCheckArmActivate 激活；分类判据回到 PT220 原文。
  *
  *   A. 因子公式与 null 语义（边界 11 BNB、跨度 8、空块计数；案源 0xdfe1661a 实形 = 67.57）
@@ -138,9 +138,9 @@ const mmType = R.POINT_TYPES.find((t) => t.id === 'market_maker_rhythm_pit');
 const p20 = PACK.buyLegs.find((l) => l.priority === 20);
 const CLAUSE = '(emptyBlkRateSinceMcap11Pct IS NULL OR emptyBlkRateSinceMcap11Pct <= 60)';
 const ARM = 'mm_empty_blk_rate';
-check('C1 版本 PT224 / FP114；门臂常量与真值表（null/缺席/60 不命中，60.01/67.57 命中）', () => {
-    assert.strictEqual(R.POINT_TYPE_VERSION, 'PT224');
-    assert.strictEqual(FP.FACTOR_PREBUY_VERSION, 'FP114');
+check('C1 版本 PT225 / FP115；门臂常量与真值表（null/缺席/60 不命中，60.01/67.57 命中）', () => {
+    assert.strictEqual(R.POINT_TYPE_VERSION, 'PT225');
+    assert.strictEqual(FP.FACTOR_PREBUY_VERSION, 'FP115');
     assert.strictEqual(FP.MM_EMPTY_BLK_RATE_MAX_PCT, 60);
     assert.deepStrictEqual(FP.armMmEmptyBlkRate({ emptyBlkRateSinceMcap11Pct: null }), { hit: false, emptyBlkRateSinceMcap11Pct: null });
     assert.deepStrictEqual(FP.armMmEmptyBlkRate({}), { hit: false, emptyBlkRateSinceMcap11Pct: null });
