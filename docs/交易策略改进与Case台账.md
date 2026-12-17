@@ -10508,3 +10508,19 @@ AND tradedBlkCount >= 3 AND minMaxBlockSpan >= 3
 - ⚠对拍上下文：基线为 T364 续（noBuyExit→mm_exit）之前代码 `282a37ee`，增量结论为 P30 上限在 T360/v139 环境下的相对效应；两臂运行期间仍有 182→Supabase `fetch failed` 瞬时写错误（runner rc=1，交易行完整、按 trades 真值口径统计）。实验行均已保留。
 
 *状态*：代码已落 main（`febf5203`，PT209）。**主包 v140 已部署**（2026-12-17T10:02:04Z；182 隔离 worktree `/home/ubuntu/richer-js-t360f` @ `febf5203`；部署前 DB `running/initializing` 回测=0；`node scripts/deploy-trading-strategy.cjs --commit` → `trading-standard-v1 v139 → v140`；回读 `strategy_library` 行 `479f3109…`：version 140 / buyLegs 25 / sellLegs 19 / P30 condition 含 `currentVsLaunchPct <= 300` 且无 `<= 200` / 同批含 T363 修订 P31 窗口加长判据 `tokenAgeSec >= 90`（PT207，P31 `active:false` 未激活））。运行中实验/实盘需重启才加载 PT209 / v140。
+
+---
+
+## T363 续二 做市币-后段做市取消 tokenAgeSec>=90 门槛（PT211；2026-12-17 用户裁定）
+
+*起因*：用户看 w1 信号页 `宫百万 0x9d74ec030bd14e1de82e1564c8732328989d7777`（实验 `9ee59326-9c92-4a85-97a6-95762daf75d8`）问「要这么晚才能确认形态吗？我感觉应该老早就有这个形态了」，随后裁定：「没必要要求 tokenAgeSec>=90 主要是不合理，应该是这个币首次做市币判别成立就可以了」。
+
+*真 FA 全 tick 重放（519 笔，createdAt 06:38:01Z；fire 06:39:34.35Z age93.35s）*：
+- 初版 P31 判据（PT204，age>=45）首次成立：06:38:50Z（age 49s）。
+- PT207 窗口加长判据**除 tokenAgeSec>=90 外全部条款**首次同时成立：06:38:53Z（age 52s；10s=5.199B / 30s=6.719B / 60s=7.619B、10s笔速3.5、30s笔速1.533、gap16=100、gap64=78.85、b2w32=75.66、blkW60=28、span=26、pv=33.63、chg30=128.65），并持续到 age89 仅差 age90。
+- age90 放开瞬间（06:39:31Z）恰逢 `blockGapLe1Pct16` 从 100 掉到 75（<80），06:39:34Z gap16 回到 81.25 才真正触发 → 晚确认 41 秒主因就是 PT207 新加的 `tokenAgeSec>=90`。
+
+*改动（commit `e107204a`，PT210 → **PT211**；主包 v140 → v141 待部署）*：
+- `src/market-analysis/point-type-router.js`：`market_maker_late_pit` 条件 `tokenAgeSec >= 90` → `tokenAgeSec >= 45`（其余 PT207 长窗口条款与 PT208 三臂过滤保持不变）；注册表/主包 P31 condition 同步；`scripts/deploy-trading-strategy.cjs` P31 同步。
+- 测试：`_test_mm_late_type`（LATE_COND/B4 边界 44.99、C2 红线 14 区间恢复 `{minAgeMinutes:0.75}`、B3 注释更新：SFM age60 首帧仍被 `actTradesPerSec30s=0.9<1.5` 拒）、全 test PT210→PT211 版本锁同步；`_test_prior_buyers_gone_arm` C8 版本锁补 PT211/FP111（并行 T366）；相关单测全绿。
+- 效果预期（该票）：按新判据应在 06:38:53Z（age 52s）即首次判别成立并触发（提前约 41s）；五窗引擎 A/B 尚未重跑（待用户需要/主包部署 v141 后按最新基线对照）。
