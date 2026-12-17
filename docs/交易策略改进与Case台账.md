@@ -10416,3 +10416,37 @@ AND tradedBlkCount >= 3 AND minMaxBlockSpan >= 3
 - 完整性：两臂回测均受 182→Supabase 瞬时 `fetch failed` 写失败影响（runner 判 FAIL；非 fetch-failed 的 `[ERROR]` 两臂均 0、`GATE_EXC` 两臂均 0）：arm2 w1/w2/w3/w4/w0 ERROR = 406/392/241/0/26（w2 另 WRITE_FAIL=1 = `[WARN] 因子卖出过滤拦截行落库失败（已吞）| MIND 保存信号失败: TypeError: fetch failed`，拦截行未落库不伤成交）；ctl w1/w2/w3/w4/w0 ERROR = 538/281/405/3/125。两臂官方 stats 完整、逐票差异合计与 Δ净逐窗对上（+0.0945 / +0.0172 / +0.0734）。arm1（`282a37ee`）w3 另有 3 条 `批量插入 strategy_signals 失败: statement timeout`（瞬时写库失败）。
 - **留库实验行（不删）**：ctl `t364-ctl-w48-1..4` = `d075106e` / `ac57b4db` / `89e94f3a` / `ab1a3769`，`t364-ctl-w0` = `080227d0`；arm1 `t364-arm-w48-1..4` = `3a02fa5d` / `704883ce` / `d2f7bac4` / `244f7696`，`t364-arm-w0` = `24303ad4`；arm2 `t364-arm2-w48-1..4` = `76831364` / `eb2ef16c` / `4c7071d5` / `96a494f2`，`t364-arm2-w0` = `280850dd`。冻结包 `t364-pin-v139` `199b079e-32d4-4962-a2e7-2fdaa306a291` v1。
 - 状态（2026-12-17）：代码已落 main（`282a37ee` + `d3e65e4d`），引擎级机制（无配置开关、默认对做市三类型生效；零策略包/PT/FP/SPT 改动，PT206 / FP110 / 主包 v139 不变）；运行中实验/实盘需重启才吃到。未改变 `MM_NO_BUY_EXIT` 三常数（minWaitMs 2000 / windowMs 8000 / maxBuyBnb 0.02）。
+
+---
+
+## T363 修订 做市币-后段做市窗口加长（PT207 / 主包 P31 判据；2026-12-17；五窗引擎 A/B 净额仍正但 ROI 仍低于 ctl）
+
+*起因*：T363 初版五窗 A/B（PT204 / FP108 / v138）：P31 自身 693 回合 / 胜率 22% / 净额 +3.6263 B / ROI 2.62% / 逐轮中位 −10.7%；整体 arm 1061 票（ctl 396 票，+665），Δ净 +2.2133 B 但 ΔROI −14.22pt。用户裁定：「这一臂需要做针对性优化，首先形成做市币形态的窗口需要有一定长度才行。按道理要求高一点，不应该会增加这么多交易。」
+
+*改动（commit `e7ab53b1`，PT206 → **PT207**；主包 P31 condition 同步）*：
+- 判据窗口加长（`market_maker_late_pit` / P31 两层同文）：
+  `tokenAgeSec >= 90`（初版 45s；至少 90s 历史）
+  `AND actTotalBnb >= 1.4 AND actTotalBnb30s >= 2.5 AND actTotalBnb60s >= 4`（新增 60s 成交额门）
+  `AND actTradesPerSec >= 1.5 AND actTradesPerSec30s >= 1.5`（新增 FA 键：近 30s 笔速；10s 瞬时笔速 + 30s 持续笔速双窗）
+  `AND blockGapLe1Pct16 >= 80 AND blockGapLe1Pct64 >= 60`（新增 64 间隔窗连续性）
+  `AND bundle2WalletBnbShareWin32Pct >= 60`（新增 FA 键：最近 32 个已闭合买入块的双钱包 BNB 占比；原 WinPct 16 块窗保留）
+  `AND firstBlockBuySupplyPct < 20 AND tradedBlkWin60s >= 16`（新增 FA 键：近 60s 有交易 distinct 块数，替 tradedBlkWin30s>=8）
+  `AND minMaxBlockSpan >= 8 AND priceVsMean180Pct >= 10 AND chg30Pct >= 0`
+- FA：新增 `actTradesPerSec30s`（`_activityFactors` 30s 窗笔数÷30）、`tradedBlkWin60s`（`_actBlockTs` 同源 60s 窗）、`bundle2WalletBnbShareWin32Pct`（`_buyBlockWinRing` 环容量 16→32；WinPct16 仍取最近 16 块）；`_SUBSET_FAST_KEY_LIST` / `_buildSubsetFactorMap` / `_buildFactorMap`（`_need` 守卫）/ FactorBuilder 时序快照 / `_test_fourmeme_fa_factors` ADDED_KEYS 同步。
+- 两个正例：MMY 10:15:14 首帧（age26137，60s 成交 5.62 / 30s 笔速 2.3 / gap64 81.25 / b2w32 65.01 / blkW60 62）直接过新判据；SFM 初版 age60 首帧被 age/30s笔速/60s块数拒，**延迟至 age90 帧**（bn 139780582：actTot 5.585 / actPs30 3.33 / gap16 100 / b2w32 86.2 / blkW60 47 / pv82.47 / chg30 104.02）仍命中（扫帧口径）。
+- 单测：`_test_mm_late_type.cjs` 更新为 PT207/新判据 + 新键口径/边界/Win32 窗口/defer/子集路径/正例延迟帧/红线 14（P31 age 区间 45s→90s=1.5min，首回合并集下界 0.05 不变）+ 全 test 目录 PT206→PT207 版本锁同步；相关单测全绿。
+
+*五窗引擎 A/B（commit `e7ab53b1`，PT207 / FP110，182 工作树 `/home/ubuntu/richer-js-t363b`；对照与臂分别钉住临时包 `t363b-ctl-base-v139`（=主包 v139 原样，`658dae77-ded6-40e6-9f4d-5647803f810e`）与 `t363b-late-window-arm`（主包 v139 + 新 P31 判据，`2a04f95a-9f8e-4e44-b815-47827d941845`）；两臂同代码/同窗口、均用基线 11 类激活表，仅差 `market_maker_late_pit` 开关；FROZEN_MODE=all 只读缓存；tag `t363b`）*：
+- 实验行：ctl w0 `6eb90996-57e1-4753-96c6-1e0a0c679851` / w1 `21aaad97-3fe9-4ed6-bbbc-af4a1a0ad875` / w2 `39a84a03-4d25-4e47-9fd8-9e7ebc96e67a` / w3 `b2d043fe-eb43-4ee7-a074-2945e7f9f827` / w4 `0ec7986f-f984-4095-9b06-5c33bc0d75c5`；arm w0 `f4fbe7e2-e329-4aaf-a19f-43aa6cbc6dde` / w1 `e675d245-bf16-40ef-99ac-34810fac692c` / w2 `469fb0cc-64b1-4ac6-8a2a-010011d4e155` / w3 `942ffc96-0823-438e-857a-0f1fc0f5a469` / w4 `db59131b-0bcd-46f0-a0d1-cb844bd14303`。
+
+| 窗 | ctl 票/胜率/净额/ROI | arm 票/胜率/净额/ROI | Δ净（B） |
+|---|---|---|---|
+| w0 | 38 / 42.1% / −0.0183 / −0.22% | 62 / 38.7% / +0.2009 / +1.43% | **+0.2192** |
+| w1 | 122 / 53.3% / +3.9580 / 14.45% | 210 / 48.6% / +5.3163 / 10.63% | **+1.3583** |
+| w2 | 123 / 50.4% / +3.7131 / 13.75% | 216 / 44.9% / +4.5748 / 9.73% | **+0.8617** |
+| w3 | 90 / 56.7% / +7.5319 / 36.92% | 154 / 42.9% / +7.1376 / 20.28% | **−0.3943** |
+| w4 | 29 / 55.2% / +1.4036 / 21.93% | 56 / 48.2% / +1.4516 / 11.52% | **+0.0480** |
+| **合计** | **402 票 / 210 胜 52.24% / +16.5883 B** | **698 票 / 316 胜 45.27% / +18.6812 B** | **Δ净 +2.0929 B / Δ票 +296 / Δ胜率 −6.97pt** |
+
+- 回合口径归因（`tmp-round-pnl.cjs --by-type`，arm 五窗）：**P31 `market_maker_late_pit` 自身 297 回合 / 胜率 36% / 净额 +2.2434 B / 成本 59.40 / ROI 3.78% / 逐轮中位 −5.0%**（w0 25 回合 28% +0.0137 / w1 91 回合 42% +1.1864 / w2 88 回合 40% +1.3912 / w3 65 回合 26% −0.2758 / w4 28 回合 36% −0.0720）；相比初版：回合 693→**297（−57%）**、胜率 22%→**36%**、逐轮中位 −10.7%→**−5.0%**、ROL 2.62%→**3.78%**；总票 1061→**698（−34%）**，相对 ctl 增量 +665→**+296（−55%）**；ΔROI 拖累由 −14.22pt 收窄到 −6.8pt（两臂经停盘差/baseline v139 不同，绝对水平不与旧批直接横比）。
+- 结论/状态：窗口加长显著减少无效触发、改善单回合质量与胜率，但 **P31 自身 ROI 仍只有 3.78%、整体 arm ROI 仍低于 ctl（约 −6.8pt）且 w3 净负**；代码已落 main（`e7ab53b1`，PT207），**主包 v140 未部署**（主包 DB 现为 v139；后续要激活/继续迭代需先部署新 P31 判据，本批用临时钉住包对拍）。引擎日志完整性说明：本批多窗命中 182→Supabase 瞬时 `BacktestWriteBuffer 更新信号失败: TypeError: fetch failed`（ctl w1 22 / arm w1 83 / ctl w2 188 / arm w2 386 / ctl w3 51 / arm w3 14 / arm w4 8；ctl w0/w4 0），10 次均「交易 成功全量/失败 0 + 收益统计已写入」，回合对账票级通过；arm w1/w2 分别 7/19 条买信号未匹配（信号更新时间失败），数字按交易/统计口径读，待网络稳定可复跑确认。
