@@ -10977,3 +10977,34 @@ AND tradedBlkCount >= 3 AND minMaxBlockSpan >= 3
 - 完整性说明：跑批期间 Supabase 多次 72s 超时。ctl w1 ERROR=59 / w3 ERROR=8 全为「更新信号失败 fetch failed」；arm w0 ERROR=416（392 更新信号失败 + 24 token status 更新失败）、w2 136 / w3 57、clean w1 11 全为更新信号失败（fetch failed）；上述窗口 WRITE_FAIL=0、trades/stats 完整（官方统计与逐票对账通过）；仅弃用的 w1 首跑 `84b46644` 有 WRITE_FAIL=87。
 
 *状态*：代码提交并 push main（PT224）；主包 `trading-standard-v1` 已部署下一版（v150→v151，182 --commit）；A/B 净额略正（+0.2142 B）但 ROI 略负（−0.05pt）、逐窗仅 w1/w3 正，方向噪声级，是否保留待用户裁定。回归防线：`_test_mm_regular_type` / `_test_mm_late_type` 边界锁 / `_test_entry_premise` 确认判据派生。
+
+---
+
+## T380 整合当前所有修改五窗引擎验证（PT224 / FP114 / 主包 v151；代码 `ed183605`；2026-12-18 用户「整合当前的所有修改，再次跑一下五窗（包括 slamNoCoverExit mm_low_block_liquidity 等）」）
+
+*整合范围（HEAD `ed183605`，相对 T370 五窗基线 `t370-w0..w4`〔PT219/FP112/主包 v144/9 类激活〕的全部已落 main 改动）*：T371 删 `mm_recovery_reentry` 类型与 P30（PT220/主包 v146，买腿 8→7）｜T372 修订无空块改显式因子门臂 `mm_empty_blk_rate`（仅强势做市币 policy 激活，FP113/PT222/主包 v149）｜T373 删卖腿 `mmStopLoss`（主包 v148，卖腿 20→19）｜T375 做市买点帧门·低单块成交额弱庄臂 `mm_low_block_liquidity`（仅普通做市币激活，FP114/PT223）｜T376 做市币判据放宽 `currentVsLaunchPct` 200→600 + `firstBlockBuySupplyPct` 20→25（P26/P29/P31 + 普通做市币/早买待确认/后段做市注册表同文，PT224/主包 v151）｜T377 买信号触发层默认冷却 1s + 买腿 `maxTriggers` 5→3（前期腿显式 `triggerCooldownSec:1`，P27/P31 仍 30，主包 v150）｜T378 因子门按需裁剪（`pruneInactiveArms`，决策逐位不变）｜T379 早期做市单块砸盘无承接硬出口 `slamNoCoverExit`（早期做市三类型∧票龄≤30s∧前期成交额≤20B；砸块卖≥0.8B/单卖方≥0.3B/跌≥15% → 2s 承接/砸盘<50% 即全清；零新因子键/零包改动）。T374 仅诊断无生产改动。主包库内 v151 definition 与 HEAD `PACK_DEFINITION` 逐键比对相同（dry 校验通过）。
+
+*实验（命名 `t380-w0..w4`，从 `t370-w*` 克隆、`--point-types` 显式保留激活 8 类 normal/high_hold_retail/mm_early_confirm/market_maker_late_pit/stall_recovery_reentry/market_maker_rhythm_pit/market_maker_regular_pit/downtrend_recovery_reentry；窗口与 T370 五窗相同；182 隔离工作树 `/home/ubuntu/richer-js-t380` @ `ed183605`，`data/tick-cache` 链 b1217 缓存，`FROZEN_MODE=all`、`MAX_CONCURRENT=2`、tag `t380`，日志 `logs/run-parallel-t380.out`）*：
+- w0 `e557a819-48f8-43db-8737-0a1528e78c3c`（12-16 07:50 ~ 12-17 11:45Z）
+- w1 `08a8a6fe-e3a1-4e81-82c8-53e149561b95`（12-14 07:50 ~ 12-16 07:50Z）
+- w2 `134c4ad4-6041-48e8-8fc5-d13c791e6ad3`（12-12 07:50 ~ 12-14 07:50Z）
+- w3 `0f6cbf8f-bcaf-46bb-b6ee-c29502a153a4`（12-10 07:50 ~ 12-12 07:50Z）
+- w4 `08ca47e5-d533-4c11-b1f5-f52f1a41db35`（12-08 07:50 ~ 12-10 07:50Z）
+- 横幅 5/5 均为 `trading-standard-v1 v151 | 买7/19 腿 | PT224 cheatCheck:CF1 factorCheck:FP114 actFrontGate:AF3 buyPointCheck:BPF3`；激活 8 类。
+
+*结果（引擎官方命中率统计；执行序真值逐票复核与官方逐位一致，无同秒买卖修正差）*：
+
+| 窗 | 票 / 胜率 / 净额 / ROI / 成本 | 回合（回合口径） | 对照 T370 基线 Δ净 |
+|---|---|---|---:|
+| w0 | 95 / 30.53% / −0.0061 B / −0.03% / 19.80 | 99 | +0.4272 |
+| w1 | 229 / 41.48% / +5.4345 B / 11.51% / 47.20 | 236 | −0.2111 |
+| w2 | 215 / 36.28% / +4.8840 B / 11.05% / 44.20 | 221 | +0.0919 |
+| w3 | 157 / 34.39% / +3.8972 B / 11.95% / 32.60 | 163 | −0.7818 |
+| w4 | 57 / 38.60% / +1.3356 B / 11.13% / 12.00 | 60 | −0.0818 |
+| **合计** | **753 / 36.92% / +15.5450 B / 9.98% / 155.80** | **779 / 37%** | **−0.5557** |
+
+- 对 T370 基线（781 票 / 36.49% / +16.1009 B / 成本 186.80 / ROI 8.62% / 934 回合）：Δ票 −28 / Δ胜率 +0.43pt / Δ净 −0.5557 B / Δ成本 −31.00 B / ΔROI +1.36pt / Δ回合 −155。整批改动叠加，非单变量；其中 T371 删除 `mm_recovery_reentry` 对应 T370 的 124 回合 / +0.6284 B。
+- 分类型回合（`tmp-round-pnl.cjs`，五窗合并）：HHR 114 回合 / 54% / +5.0049 B / ROI 21.95%｜早买待确认 228 / 39% / +4.0344 / 8.85%｜后段做市 203 / 23% / +2.6802 / 6.60%｜普通做市 111 / 41% / +1.9609 / 8.83%｜强势做市 68 / 31% / +1.0764 / 7.91%｜下跌回补 7 / 71% / +0.1265 / 9.04%｜断流回补 2 / 0% / −0.0009｜unknown 46 / 41% / +0.6625（w1 25 + w2 17 + w3 4；信号行 metadata 更新失败致买信号未匹配，非成交缺失）。
+- 完整性：5/5 交易全成功、收益统计已写入、逐票对账通过、WRITE_FAIL=0、GATE_EXC=0；ERROR=0/243/93/44/0，w1~w3 全部为 `[BacktestWriteBuffer] 更新信号失败: TypeError: fetch failed`（跑批期间 Supabase 瞬时抖动，同 T370 形态；runner 因完整性三条非 0 记 rc=1）；w0/w4 为 0/0/0。是否需要 w1~w3 干净重跑待用户裁定。
+
+*状态*：本次为整合验证跑批（未改代码/包/注册表）；新五窗实验行已留库，`t370-w0..w4` 未删。
