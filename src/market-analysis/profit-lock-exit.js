@@ -8,26 +8,37 @@
  * → 末档下限 13.4 → 15）。
  *
  * 触发层（策略包卖腿，写进门层签名豁免）：做市买入类型（marketMakerBuyTypeCondition：market-maker-types 清单，T363 起含 market_maker_late_pit）；
- * 持仓期峰市值 `mcapPeakBnb` 分档（SPT 上两档同线 40/27；末档下限用户落定前改 15），仅 ≥15 三档启用，档位越高允许回撤越小
- * （高市值回撤更危险、快跑）；同峰价轨 `drawdownFromHighestSinceLastBuy` 达本档回撤线 → 立即全清
- * （bypassDebounce + cards:'all'）；<15 BNB 档不触发（fail-closed 交给既有卖腿/卖出门）。两键均已有 FA
- * 持仓期因子，零新 FA 键；null 比较恒 false fail-closed。
+ * 持仓期峰市值 `mcapPeakBnb` 分五档（档位越高允许回撤越小——高市值回撤更危险、快跑）：
+ *   ≥40 −15% / 27~40 −20% / 15~27 −25%（高三档）；10~15 −35% / <10 −45%（低两档）
+ * （T360 落定续二 2026-12-17 用户裁定补两档）；同峰价轨 `drawdownFromHighestSinceLastBuy` 达本档回撤线 → 立即全清
+ * （bypassDebounce + cards:'all'）。三键均已有 FA 因子，零新 FA 键；null 比较恒 false fail-closed
+ * （mcapPeakBnb 缺失不触发）。
  *
- * 触发腿条件同时引用 `mcapPeakBnb` 与 `drawdownFromHighestSinceLastBuy` → sell-gate-layer 按签名
- * 豁免 famous_hold / smart_hold / machine_hold 三个在场门（留痕 exempt='profit_lock'）；
+ * 门层豁免分档（T360 落定续二 用户裁定）：
+ *   - 低两档（mcapPeakBnb < 15：10~15 / <10）→ 全部过滤门都不拦（留痕 exempt='profit_lock'）；
+ *   - 高三档（mcapPeakBnb >= 15：≥40 / 27~40 / 15~27）→ 仅币龄 `tokenAgeSec` ≤90s 时豁免
+ *     famous_hold / smart_hold / machine_hold 三个在场门；币龄 >90s 后照常被 famous 等门过滤
+ *     （tokenAgeSec 缺证据 fail-closed 不豁免）。
+ * 触发腿条件同时引用 `mcapPeakBnb` 与 `drawdownFromHighestSinceLastBuy` → sell-gate-layer 按签名识别；
  * 条件含做市类型正向子句 → classifyExitKind 归 `mm_exit` → 现有 P30 mm_recovery_reentry 可在回补条件
  * 满足时再买回（回升四道质量门 + curVs∈[80,200] + 300s 内 + rebought IS NULL）。
  */
 const { marketMakerBuyTypeCondition } = require('./market-maker-types');
 
 /** 持仓期峰市值分档（BNB，与 sell-point-type-router SELL_CAP_LINES 同线）→ 自峰回撤触发线（负百分比 %）：
- *  档位越高（市值越大）允许的下跌越小；<15 BNB 不设档（不触发，其它区间不增加本策略；2026-12-17 用户落定前
- *  把末档下限 13.4 → 15「稍微避免一点误伤」）。
- *  mcapPeakBnb 缺失（totalSupply 不可得）= null → 全部比较恒 false fail-closed。 */
+ *  档位越高（市值越大）允许的下跌越小。T360 落定续二（2026-12-17 用户裁定：「10 ~ 15 BNB → 回撤 ≤ −35% 卖出；
+ *  10 以下 高点回撤 -45% 卖出」）补两档低市值：10~15 −35% / <10 −45%。
+ *  mcapPeakBnb 缺失（totalSupply 不可得）= null → 全部比较恒 false fail-closed。
+ *  ⚠门层豁免分档线见 PROFIT_LOCK_HIGH_TIER_MIN_MCAP：<15（低两档）任何过滤门不拦；
+ *  ≥15（高三档）仅币龄 ≤ PROFIT_LOCK_HIGH_TIER_EXEMPT_MAX_AGE_SEC 时豁免 famous/smart/machine 三门。 */
+const PROFIT_LOCK_HIGH_TIER_MIN_MCAP = 15;
+const PROFIT_LOCK_HIGH_TIER_EXEMPT_MAX_AGE_SEC = 90;
 const PROFIT_LOCK_MCAP_TIERS = Object.freeze([
     Object.freeze({ minMcap: 40, maxMcap: null, drawdownPct: -15, label: '极高市值≥40' }),
     Object.freeze({ minMcap: 27, maxMcap: 40, drawdownPct: -20, label: '超高市值27~40' }),
     Object.freeze({ minMcap: 15, maxMcap: 27, drawdownPct: -25, label: '高市值15~27' }),
+    Object.freeze({ minMcap: 10, maxMcap: 15, drawdownPct: -35, label: '中高市值10~15' }),
+    Object.freeze({ minMcap: null, maxMcap: 10, drawdownPct: -45, label: '低市值<10' }),
 ]);
 
 /** 单档条件串：下限 `>=` + 上限 `<`（首档只写下限；末档只写上限），再 ∧ 回撤线 */
@@ -57,15 +68,19 @@ const PROFIT_LOCK_SELL_LEG = Object.freeze({
     bypassDebounce: true,
     cooldownSec: null,
     maxExecutions: null,
-    description: '【T360 修订 高点回撤锁利（只做市类型）】买入臂 ∈ 做市类型 ∧ 持仓期峰市值三档容忍自峰回撤：'
-        + '≥40 BNB 回撤 ≥15% / 27~40 ≥20% / 15~27 ≥25% → 立即全清；<15 BNB 不触发'
-        + '（bypassDebounce 立即卖；不经过卖确认窗）。触发腿条件同时引用 mcapPeakBnb 与 drawdownFromHighestSinceLastBuy，'
-        + 'sell-gate-layer 按签名豁免 famous/smart/machine 三在场门（留痕 exempt=profit_lock）；'
-        + '条件含做市类型正向子句 → classifyExitKind 归 mm_exit，卖后可由现有 P30 mm_recovery_reentry 回补。'
-        + '高市值允许的下跌更小（档位越高回撤线越紧）。',
+    description: '【T360 落定续二 高点回撤锁利（只做市类型）】买入臂 ∈ 做市类型 ∧ 持仓期峰市值五档容忍自峰回撤：'
+        + '≥40 BNB 回撤 ≥15% / 27~40 ≥20% / 15~27 ≥25% / 10~15 ≥35% / <10 ≥45% → 立即全清'
+        + '（bypassDebounce 立即卖；不经过卖确认窗）。门层分档豁免（T360 落定续二 用户裁定）：'
+        + '低两档（峰市值 <15：10~15 / <10）任何过滤门都不拦（famous/smart/machine/recovery 等，exempt=profit_lock）；'
+        + '高三档（峰市值 ≥15：≥40 / 27~40 / 15~27）仅币龄 tokenAgeSec ≤90s 时豁免 famous/smart/machine 三在场门，'
+        + '币龄 >90s 后照常被 famous 等门过滤。触发腿条件同时引用 mcapPeakBnb 与 drawdownFromHighestSinceLastBuy，'
+        + 'sell-gate-layer 按签名识别；条件含做市类型正向子句 → classifyExitKind 归 mm_exit，'
+        + '卖后可由现有 P30 mm_recovery_reentry 回补。高市值允许的下跌更小（档位越高回撤线越紧）。',
 });
 
 module.exports = {
+    PROFIT_LOCK_HIGH_TIER_MIN_MCAP,
+    PROFIT_LOCK_HIGH_TIER_EXEMPT_MAX_AGE_SEC,
     PROFIT_LOCK_MCAP_TIERS,
     PROFIT_LOCK_EXIT_CONDITION,
     PROFIT_LOCK_SELL_LEG,

@@ -1,12 +1,15 @@
 #!/usr/bin/env node
 /**
- * T360 修订 高点回撤锁利卖腿（只做市类型；按持仓期峰市值三档：≥40 −15% / 27~40 −20% / 15~27 −25%；<15 不触发；全卖即刻）单测——零 DB 零网络。
+ * T360 落定续二 高点回撤锁利卖腿（只做市类型；按持仓期峰市值五档：≥40 −15% / 27~40 −20% / 15~27 −25% /
+ * 10~15 −35% / <10 −45%；全卖即刻；低两档任何过滤门不拦，高三档仅币龄 ≤90s 豁免 famous/smart/machine、
+ * 币龄 >90s 照常被 famous 等门过滤）单测——零 DB 零网络。
  *
  * 覆盖：
- *   A. 条件串结构（做市三类型前缀 / 两个签名键 / 档位单调 / 无其它门签名）
- *   B. 真值表（ConditionEvaluator 跑真条件：六档边界恰线 / 缺证据 null fail-closed / 非做市类型不触发）
+ *   A. 条件串结构（做市三类型前缀 / 两个签名键 / 五档单调 / 无其它门签名）
+ *   B. 真值表（ConditionEvaluator 跑真条件：五档边界恰线 / 缺证据 null fail-closed / 非做市类型不触发）
  *   C. ★案源帧回归（w0 普通做市币 ONE 0x79659c9b…7777 峰市值 30.99 BNB × 自峰回撤 15.8% → 27~40 档命中）
- *   D. 门层豁免（famous/smart/machine 三在场门被签名豁免、留痕 exempt=profit_lock / 无签名对照腿照拦 / 突变反证）
+ *   D. 门层豁免分档（低两档 any-gate 豁免；高三档 ≤90s 豁免三在场门、>90s 照常过滤；缺证据 fail-closed；
+ *      T363 续五 late_pit 恢复 famous/smart 拦截保留；留痕 exempt=profit_lock / 无签名对照腿照拦 / 突变反证）
  *   E. 离场 kind 与回补路径（classifyExitKind → mm_exit → 现有 P30 回补条件可接上）
  *   F. 卖腿形状（全清/立即卖/末位追加 priority 0）
  */
@@ -49,12 +52,14 @@ console.log('A. 条件串结构');
         for (const k of ['fallLegSec', 'idleSecSinceLastSubstantialTick', 'entryWeakZhuangShape']) assert.ok(!c.includes(k), k);
         assert.ok(!classifyExitKind({ condition: c }).includes('downtrend'));
     });
-    check('A4 三档（<15 不设档）：≥40 −15% / 27~40 −20% / 15~27 −25%（回撤线严格随档位升高而收紧）', () => {
+    check('A4 五档（T360 落定续二补低两档）：≥40 −15% / 27~40 −20% / 15~27 −25% / 10~15 −35% / <10 −45%（回撤线随档位升高而收紧）', () => {
         const dw = PL.PROFIT_LOCK_MCAP_TIERS.map((t) => t.drawdownPct);
-        assert.deepStrictEqual(dw, [-15, -20, -25]);
+        assert.deepStrictEqual(dw, [-15, -20, -25, -35, -45]);
         for (let i = 1; i < dw.length; i++) assert.ok(dw[i] < dw[i - 1], '档位越高回撤线应越小');
-        assert.deepStrictEqual(PL.PROFIT_LOCK_MCAP_TIERS.map((t) => t.minMcap), [40, 27, 15]);
-        assert.deepStrictEqual(PL.PROFIT_LOCK_MCAP_TIERS.map((t) => t.maxMcap), [null, 40, 27]);
+        assert.deepStrictEqual(PL.PROFIT_LOCK_MCAP_TIERS.map((t) => t.minMcap), [40, 27, 15, 10, null]);
+        assert.deepStrictEqual(PL.PROFIT_LOCK_MCAP_TIERS.map((t) => t.maxMcap), [null, 40, 27, 15, 10]);
+        assert.strictEqual(PL.PROFIT_LOCK_HIGH_TIER_MIN_MCAP, 15);
+        assert.strictEqual(PL.PROFIT_LOCK_HIGH_TIER_EXEMPT_MAX_AGE_SEC, 90);
     });
     check('A5 条件可被 ConditionEvaluator 收集出因子键（mcapPeakBnb / drawdownFromHighestSinceLastBuy / boughtByPointType）', () => {
         const ks = [...ConditionEvaluator.collectFactorKeys(c)];
@@ -62,12 +67,14 @@ console.log('A. 条件串结构');
     });
 }
 
-console.log('B. 真值表（按持仓期峰市值三档 × 自峰回撤线；<15 BNB 不触发）');
+console.log('B. 真值表（按持仓期峰市值五档 × 自峰回撤线）');
 {
     const T = [
         ['极高≥40', 40, -15],
         ['超高27~40', 27, -20],
         ['高15~27', 15, -25],
+        ['中高10~15', 10, -35],
+        ['低<10', 9.99, -45],
     ];
     for (const [name, mcap, dd] of T) {
         check(`B1 ${name}：mcapPeak=${mcap} ∧ dd=${dd} → 命中；恰线上一点 → 不命中`, () => {
@@ -75,14 +82,19 @@ console.log('B. 真值表（按持仓期峰市值三档 × 自峰回撤线；<15
             assert.strictEqual(hit({ mcapPeakBnb: mcap, drawdownFromHighestSinceLastBuy: dd + 0.01 }), false, `dd 略浅于线`);
         });
     }
-    check('B1b 上一档边界不上溢：mcapPeak=39.99 ∧ dd=-15（不够 27~40 档的 -20）→ 不命中；mcapPeak=26.99 ∧ dd=-20（不够 15~27 档的 -25）→ 不命中', () => {
+    check('B1b 上一档边界不上溢：39.99@-15 / 26.99@-20 / 14.99@-25 / 9.99@-35 均不命中（须达本档更紧的线）', () => {
         assert.strictEqual(hit({ mcapPeakBnb: 39.99, drawdownFromHighestSinceLastBuy: -15 }), false);
         assert.strictEqual(hit({ mcapPeakBnb: 26.99, drawdownFromHighestSinceLastBuy: -20 }), false);
+        assert.strictEqual(hit({ mcapPeakBnb: 14.99, drawdownFromHighestSinceLastBuy: -25 }), false);
+        assert.strictEqual(hit({ mcapPeakBnb: 9.99, drawdownFromHighestSinceLastBuy: -35 }), false);
     });
-    check('B1c ★其它区间不触发：mcapPeak < 15（14.99 / 10 / 8.1 / 6 / 5）即使回撤 -80% 也不命中', () => {
-        for (const m of [14.99, 10, 8.1, 6, 5, 0.5]) {
-            for (const dd of [-25, -26, -40, -80, -99]) assert.strictEqual(hit({ mcapPeakBnb: m, drawdownFromHighestSinceLastBuy: dd }), false, `mcap=${m} dd=${dd}`);
-        }
+    check('B1c 低两档档界：14.99@-35 命中 / 14.99@-30 不命中；9.99@-45 命中 / 9.99@-40 不命中；10@-35 命中 / 10@-34 不命中', () => {
+        assert.strictEqual(hit({ mcapPeakBnb: 14.99, drawdownFromHighestSinceLastBuy: -35 }), true);
+        assert.strictEqual(hit({ mcapPeakBnb: 14.99, drawdownFromHighestSinceLastBuy: -30 }), false);
+        assert.strictEqual(hit({ mcapPeakBnb: 9.99, drawdownFromHighestSinceLastBuy: -45 }), true);
+        assert.strictEqual(hit({ mcapPeakBnb: 9.99, drawdownFromHighestSinceLastBuy: -40 }), false);
+        assert.strictEqual(hit({ mcapPeakBnb: 10, drawdownFromHighestSinceLastBuy: -35 }), true);
+        assert.strictEqual(hit({ mcapPeakBnb: 10, drawdownFromHighestSinceLastBuy: -34 }), false);
     });
     check('B2 高市值允许的下跌更小（同一回撤深度，高市值触发/低市值不触发）', () => {
         assert.strictEqual(hit({ mcapPeakBnb: 30, drawdownFromHighestSinceLastBuy: -21 }), true);
@@ -130,6 +142,7 @@ console.log('D. 卖出门层签名豁免（famous / smart / machine 三在场门
     const noSigLeg = { condition: 'peakProfitPct >= 100 AND fallLegDepthPct >= 5' };
     const F = (o) => Object.assign({
         profitPercent: 135, marketCap: 20, mcapPeakBnb: 30.99, drawdownFromHighestSinceLastBuy: -20,
+        tokenAgeSec: 60,
         currentVsLaunchPct: 300, peakProfitPct: 180, chg5Pct: -9, chg30Pct: -5, actTotalBnb30s: 1,
         sinceLastFamousBigBuySec: 2, recentFamousSellBnb: 0, famousCopyWalletCircPct: 2, sinceLastFamousAnyBuySec: 2,
         sinceLastSmartBigBuySec: 15, recentSmartSellBnb: 0, smartCopyWalletCircPct: 2, sinceLastSmartAnyBuySec: 15,
@@ -139,7 +152,7 @@ console.log('D. 卖出门层签名豁免（famous / smart / machine 三在场门
         boughtByPointType: 'market_maker_regular_pit',
     }, o || {});
     const rows = (d) => Object.fromEntries(d.gateLayer.rows.map((r) => [r.id, r]));
-    check('D1 新腿：三在场门证据都成立（famous+smart+machine）→ 全部豁免放行，exempt=profit_lock、hit=false、blocked=false，pass=true', () => {
+    check('D1 高三档（mcapPeak=30.99）∧ 币龄 60s ≤90s：三在场门证据都成立（famous+smart+machine）→ 全部豁免放行，exempt=profit_lock、hit=false、blocked=false，pass=true', () => {
         const d = SGL.judgeSellGateLayer(CFG, F(), leg, null, null);
         const rr = rows(d);
         assert.strictEqual(d.pointType.type, 'high_cap');
@@ -204,6 +217,74 @@ console.log('D. 卖出门层签名豁免（famous / smart / machine 三在场门
         const d = SGL.judgeSellGateLayer(CFG, F({ boughtByPointType: 'market_maker_late_pit' }), broken, null, null);
         assert.strictEqual(d.blocked, true);
         assert.strictEqual(d.rule, 'famous_hold');
+    });
+    check('D10 ★T360 落定续二 高三档币龄边界：age=90 → 三在场门仍豁免 pass=true；age=90.01 → 不再豁免，被 famous_hold 拦（exempt=null）', () => {
+        const at90 = SGL.judgeSellGateLayer(CFG, F({ tokenAgeSec: 90 }), leg, null, null);
+        assert.strictEqual(at90.blocked, false, JSON.stringify(at90.gateLayer.rows.map((r) => [r.id, r.hit, r.exempt, r.blocked])));
+        for (const id of ['famous_hold', 'smart_hold', 'machine_hold']) assert.strictEqual(rows(at90)[id].exempt, 'profit_lock', id);
+        const over = SGL.judgeSellGateLayer(CFG, F({ tokenAgeSec: 90.01 }), leg, null, null);
+        assert.strictEqual(over.blocked, true);
+        assert.strictEqual(over.rule, 'famous_hold');
+        const rr = rows(over);
+        assert.strictEqual(rr.famous_hold.hit, true);
+        assert.strictEqual(rr.famous_hold.exempt, null);
+        assert.strictEqual(rr.smart_hold.hit, true);
+        assert.strictEqual(rr.machine_hold.hit, true);
+    });
+    check('D11 ★高三档币龄缺证据 fail-closed：tokenAgeSec null / undefined / NaN → 不豁免，被 famous_hold 拦', () => {
+        for (const age of [null, undefined, NaN]) {
+            const d = SGL.judgeSellGateLayer(CFG, F({ tokenAgeSec: age }), leg, null, null);
+            assert.strictEqual(d.blocked, true, String(age));
+            assert.strictEqual(d.rule, 'famous_hold', String(age));
+            assert.strictEqual(rows(d).famous_hold.exempt, null, String(age));
+        }
+    });
+    check('D12 ★低两档（10~15 与 <10）任何过滤门都不拦：mcapPeak=12@dd-36 / mcapPeak=8@dd-46（币龄 5000s）→ famous/smart/machine 全豁免 + recovery_hold 也豁免，exempt=profit_lock、pass=true', () => {
+        for (const mc of [12, 8]) {
+            const d = SGL.judgeSellGateLayer(CFG, F({
+                mcapPeakBnb: mc, drawdownFromHighestSinceLastBuy: mc < 10 ? -46 : -36, tokenAgeSec: 5000,
+                // 构造 recovery_hold 原始证据（峰值浮盈 ≥80 ∧ 现价较发行价 ≤40 ∧ chg5 >0）
+                peakProfitPct: 120, currentVsLaunchPct: 30, chg5Pct: 5,
+            }), leg, null, null);
+            assert.strictEqual(d.pointType.type, 'high_cap');
+            assert.strictEqual(d.blocked, false, `mcap=${mc} ` + JSON.stringify(d.gateLayer.rows.map((r) => [r.id, r.hit, r.exempt, r.blocked])));
+            assert.strictEqual(d.gateLayer.pass, true);
+            const rr = rows(d);
+            for (const id of ['famous_hold', 'smart_hold', 'machine_hold', 'recovery_hold']) {
+                assert.strictEqual(rr[id].hit, false, `${mc} ${id}`);
+                assert.strictEqual(rr[id].exempt, 'profit_lock', `${mc} ${id}`);
+                assert.strictEqual(rr[id].blocked, false, `${mc} ${id}`);
+            }
+        }
+    });
+    check('D13 ★分档边界 15：mcapPeak=14.99 ∧ age=200 → 低两档→仍全豁免 pass=true；mcapPeak=15 ∧ age=200 → 高三档→被 famous_hold 拦；mcapPeak=9.99 vs 10 同为低档均豁免', () => {
+        const low1499 = SGL.judgeSellGateLayer(CFG, F({ mcapPeakBnb: 14.99, drawdownFromHighestSinceLastBuy: -36, tokenAgeSec: 200 }), leg, null, null);
+        assert.strictEqual(low1499.blocked, false, JSON.stringify(low1499.gateLayer.rows.map((r) => [r.id, r.hit, r.exempt, r.blocked])));
+        assert.strictEqual(rows(low1499).famous_hold.exempt, 'profit_lock');
+        const high15 = SGL.judgeSellGateLayer(CFG, F({ mcapPeakBnb: 15, drawdownFromHighestSinceLastBuy: -26, tokenAgeSec: 200 }), leg, null, null);
+        assert.strictEqual(high15.blocked, true);
+        assert.strictEqual(high15.rule, 'famous_hold');
+        assert.strictEqual(rows(high15).famous_hold.exempt, null);
+        for (const mc of [9.99, 10]) {
+            const d = SGL.judgeSellGateLayer(CFG, F({ mcapPeakBnb: mc, drawdownFromHighestSinceLastBuy: -46, tokenAgeSec: 200 }), leg, null, null);
+            assert.strictEqual(d.blocked, false, String(mc));
+        }
+    });
+    check('D14 ★突变反证：同一帧仅把 mcapPeakBnb 从低档 12 改为高档 20（age=200）→ 从全豁免变为被 famous_hold 拦（分档豁免由峰市值决定）', () => {
+        const low = SGL.judgeSellGateLayer(CFG, F({ mcapPeakBnb: 12, drawdownFromHighestSinceLastBuy: -36, tokenAgeSec: 200 }), leg, null, null);
+        assert.strictEqual(low.blocked, false);
+        const high = SGL.judgeSellGateLayer(CFG, F({ mcapPeakBnb: 20, drawdownFromHighestSinceLastBuy: -36, tokenAgeSec: 200 }), leg, null, null);
+        assert.strictEqual(high.blocked, true);
+        assert.strictEqual(high.rule, 'famous_hold');
+    });
+    check('D15 ★低两档优先于 T363 续五类型表：late_pit 峰市值 12 ∧ age 5000 → 任何过滤门不拦（含 famous/smart），pass=true', () => {
+        const d = SGL.judgeSellGateLayer(CFG, F({ boughtByPointType: 'market_maker_late_pit', mcapPeakBnb: 12, drawdownFromHighestSinceLastBuy: -36, tokenAgeSec: 5000 }), leg, null, null);
+        const rr = rows(d);
+        assert.strictEqual(d.blocked, false, JSON.stringify(d.gateLayer.rows.map((r) => [r.id, r.hit, r.exempt, r.blocked])));
+        for (const id of ['famous_hold', 'smart_hold', 'machine_hold']) {
+            assert.strictEqual(rr[id].hit, false, id);
+            assert.strictEqual(rr[id].exempt, 'profit_lock', id);
+        }
     });
 }
 

@@ -135,6 +135,7 @@ const Legacy = require('./factor-sell-filter');
 const { STALL_SIGNATURE_FACTOR } = require('./stall-sell-leg');
 const { classifySellPointType, STALL_QUIET_HOLD_DEFAULTS, ACTIVITY_HOLD_DEFAULTS } = require('../../market-analysis/sell-point-type-router');
 const { isMarketMakerBuyType } = require('../../market-analysis/market-maker-types');
+const { PROFIT_LOCK_HIGH_TIER_MIN_MCAP, PROFIT_LOCK_HIGH_TIER_EXEMPT_MAX_AGE_SEC } = require('../../market-analysis/profit-lock-exit');
 
 /** 门层留痕形状版本（metadata.sellGateLayer.v；SG2=五门 + 强下跌趋势门，T265 续；SG3=T265 续二起
  *  加第七门「低活跃度断流过滤」；SG4=T265 续三加第八门「活跃度尚在不小亏离场」；SG5=T268 加第九门「弱庄形态变热保持」；
@@ -171,11 +172,13 @@ const SELL_PASS_GATE_IDS = Object.freeze(['weak_zhuang']);
  *  `chg5Pct < 0` 一类「下跌才卖」的旧腿不匹配（正则要求 >= 比较）） */
 const SPIKE_LEG_SIGNATURE_RE = /\bchg5Pct\s*>=/;
 /** T360 高点回撤锁利腿签名（condition 同时引用持仓期峰市值 `mcapPeakBnb` 与自峰回撤
- *  `drawdownFromHighestSinceLastBuy`）：触发腿身份事实 → famous / 聪明钱 / 机器三在场门不拦
- *  （2026-12-17 用户「对于已经到达高点的币，下跌一定幅度即刻卖出不被 famous 等锁定」；
- *  按市值分档回撤线见对应卖腿条件，只做市三类型）。与 T257 下跌止损腿同款：写在门里、不进策略包 */
+ *  `drawdownFromHighestSinceLastBuy`）：触发腿身份事实。**分档豁免（T360 落定续二 2026-12-17 用户裁定）**：
+ *   - 低两档（mcapPeakBnb < 15：10~15 −35% / <10 −45%）→ 任何过滤门都不拦（famous/smart/machine/recovery 等）；
+ *   - 高三档（mcapPeakBnb >= 15：≥40 −15% / 27~40 −20% / 15~27 −25%）→ 仅币龄 `tokenAgeSec` ≤90s 时
+ *     豁免 famous / 聪明钱 / 机器三在场门；币龄 >90s 后照常被 famous 等门过滤（缺证据 fail-closed 不豁免）。
+ *  与 T257 下跌止损腿同款：写在门里、不进策略包 */
 const PROFIT_LOCK_LEG_SIGNATURE_KEYS = Object.freeze(['mcapPeakBnb', 'drawdownFromHighestSinceLastBuy']);
-/** T363 续五（2026-12-17 用户裁定）：下列买入点类型的 profitLockExit 恢复 famous/smart 两在场门拦截（不再走 profit_lock 签名豁免；machine 仍按原豁免） */
+/** T363 续五（2026-12-17 用户裁定）：下列买入点类型的 profitLockExit 恢复 famous/smart 两在场门拦截（不再走 profit_lock 签名豁免；machine 仍按原豁免；T360 落定续二低两档 any-gate 豁免优先于本表） */
 const PROFIT_LOCK_FAMOUS_SMART_ENFORCED_BUY_TYPES = Object.freeze(['market_maker_late_pit']);
 /** T269 强下跌趋势门豁免键：policy.strongDowntrend.dumpDropPct（直线砸盘=腿内任意 3 秒窗口跌幅 ≥ 此值；未写=不豁免） */
 const STRAIGHT_DUMP_POLICY_KEY = 'dumpDropPct';
@@ -328,12 +331,26 @@ function evaluateSellGateArms(cfg, factors, leg, policy = null) {
     // 类型 policy 或实验级覆盖显式写 'active' 才启用）
     const spikeLeg = !!(condText && SPIKE_LEG_SIGNATURE_RE.test(condText));
     const spikeTrimExempt = spikeLeg && !!policy && policy.spikeExempt === 'active';
-    // T360 高点回撤锁利腿：触发腿条件同时引用持仓期峰市值与自峰回撤 → 三个在场门不拦（触发腿身份事实，
-    // 与 T257 下跌止损腿同款写在门里、不进策略包；无对应腿时零命中零行为变化）
+    // T360 高点回撤锁利腿：触发腿条件同时引用持仓期峰市值与自峰回撤 → 按分档豁免（触发腿身份事实，
+    // 与 T257 下跌止损腿同款写在门里、不进策略包；无对应腿时零命中零行为变化）。
+    // T360 落定续二（2026-12-17 用户裁定）：
+    //   - 低两档（mcapPeakBnb < 15：10~15 −35% / <10 −45%）→ 任何过滤门都不拦（profitLockLowTierExempt）；
+    //   - 高三档（mcapPeakBnb >= 15）→ 仅币龄 tokenAgeSec ≤90s 豁免 famous/smart/machine 三门，
+    //     币龄 >90s 后照常被 famous 等门过滤；tokenAgeSec 缺证据 fail-closed 不豁免。
+    // 缺 mcapPeakBnb / 非有限数 → 两档都不成立（不豁免 fail-closed）。
     const profitLockLeg = !!(condText && PROFIT_LOCK_LEG_SIGNATURE_KEYS.every((k) => condText.includes(k)));
-    const profitLockExempt = profitLockLeg;
-    // T363 续五：market_maker_late_pit 的 profitLockExit 恢复 famous/smart 在场门拦截（其它做市类型维持 profit_lock 豁免）
-    const profitLockFsExempt = profitLockExempt && !PROFIT_LOCK_FAMOUS_SMART_ENFORCED_BUY_TYPES.includes(boughtPType);
+    const mcapPeak = f.mcapPeakBnb;
+    const tokenAgeSec = f.tokenAgeSec;
+    const profitLockLowTierExempt = profitLockLeg && isNum(mcapPeak) && mcapPeak < PROFIT_LOCK_HIGH_TIER_MIN_MCAP;
+    const profitLockAgeWithin = isNum(tokenAgeSec) && tokenAgeSec <= PROFIT_LOCK_HIGH_TIER_EXEMPT_MAX_AGE_SEC;
+    const profitLockHighTierExempt = profitLockLeg && isNum(mcapPeak)
+        && mcapPeak >= PROFIT_LOCK_HIGH_TIER_MIN_MCAP && profitLockAgeWithin;
+    // machine（及其它过滤门）：低两档 ∨ 高三档且币龄 ≤90s 豁免
+    const profitLockExempt = profitLockLowTierExempt || profitLockHighTierExempt;
+    // T363 续五：market_maker_late_pit 的 profitLockExit 恢复 famous/smart 在场门拦截（其它做市类型维持 profit_lock 豁免）；
+    // T360 落定续二：低两档（<15）任何门都不拦，优先于本类型表
+    const profitLockFsExempt = profitLockLowTierExempt
+        || (profitLockHighTierExempt && !PROFIT_LOCK_FAMOUS_SMART_ENFORCED_BUY_TYPES.includes(boughtPType));
 
     // ── 信号态豁免（T246 做市亏损形态失去 / T257b 下跌趋势确认 ∧ 亏损；null fail-closed 于豁免）──
     const mmLossBrokenExempt = isMarketMakerBuyType(boughtPType) // T313：两个做市买入类型都认（market-maker-types.js）
@@ -393,7 +410,7 @@ function evaluateSellGateArms(cfg, factors, leg, policy = null) {
         && isNum(peakPct) && peakPct >= rh.minPeakProfitPct
         && isNum(curVs) && curVs <= rh.maxLaunchPct
         && isNum(chg5) && chg5 > rh.minChg5Pct;
-    const recoveryHit = recoveryEvidence && !stallLeg;
+    const recoveryHit = recoveryEvidence && !stallLeg && !profitLockLowTierExempt;
 
     // ── strong_downtrend_hold（SG2：下跌止损腿须达到本类型的下跌强度线；因子缺失=无证据不算强）──
     // T270：强度线两键可同缺——未设强度线的类型可只启用过滤臂（blockIfUptrend / blockIfBuyTick），此时强度不参与判定
@@ -427,7 +444,7 @@ function evaluateSellGateArms(cfg, factors, leg, policy = null) {
     const blockIfBuyTick = !!(strongLine && strongLine.blockIfBuyTick === true);
     const latestTickIsBuy = lastTickBuy === 1;
     const strengthWeak = hasStrengthLine && downtrendStrong !== true;
-    const strongDowntrendHit = !!strongLine && downtrendLeg && !straightDump
+    const strongDowntrendHit = !!strongLine && downtrendLeg && !straightDump && !profitLockLowTierExempt
         && (strengthWeak || (blockIfUptrend && uptrendOrBuying) || (blockIfBuyTick && latestTickIsBuy));
 
     // ── stall_quiet_hold（T265 续二：低活跃度断流过滤——买入点位前活跃度低 ∧ 价格基本未跌 → 过滤断流信号；
@@ -442,7 +459,7 @@ function evaluateSellGateArms(cfg, factors, leg, policy = null) {
     const lowActivityAtEntry = isNum(entryAct) && entryAct < quietParams.lowActBnb30s;
     const priceNotDropped = isNum(sinceBuyDd) && sinceBuyDd > -quietParams.maxDrawdownPct;
     const quietLongEnough = isNum(idleSub) && idleSub >= quietParams.extendIdleSec;
-    const stallQuietHit = stallLeg && lowActivityAtEntry && priceNotDropped
+    const stallQuietHit = stallLeg && lowActivityAtEntry && priceNotDropped && !profitLockLowTierExempt
         && (quietParams.mode === 'extend' ? !quietLongEnough : true);
 
     // ── activity_hold（T265 续三：活跃度尚在不小亏离场——下跌止损腿 ∧ 卖出评估时刻近 30s 成交额 ≥ 类型线 ∧ 浮盈在小亏带
@@ -452,7 +469,7 @@ function evaluateSellGateArms(cfg, factors, leg, policy = null) {
     const actParams = actPolicy && actPolicy !== 'skip' ? actPolicy : { ...ACTIVITY_HOLD_DEFAULTS };
     const activityPresent = isNum(act30) && act30 >= actParams.minActBnb30s;
     const atSmallLoss = isNum(pp) && pp < 0 && pp > -actParams.maxLossPct;
-    const activityHoldHit = downtrendLeg && activityPresent && atSmallLoss;
+    const activityHoldHit = downtrendLeg && activityPresent && atSmallLoss && !profitLockLowTierExempt;
 
     // ── weak_zhuang 通过门（T29X：检测腿「弱庄币且未变热」→ 通过卖出；未检出 → 拦截留痕；
     //    act30 缺失 fail-open 归「未热」——与旧 SG5 一致〔宁卖不冒充热度〕）──
@@ -462,13 +479,13 @@ function evaluateSellGateArms(cfg, factors, leg, policy = null) {
 
     return {
         stallLeg, downtrendLeg, spikeLeg, spikeTrimExempt,
-        profitLockLeg, profitLockExempt, profitLockFsExempt,
+        profitLockLeg, profitLockExempt, profitLockFsExempt, profitLockLowTierExempt, profitLockHighTierExempt,
         detectionLeg, passGate,
         mmLossBrokenExempt, downtrendConfirmedExempt,
         famous: { hit: famousHit, exempt: famousExempt },
         smart: { hit: smartHit, exempt: smartExempt, unwound: smartUnwound, unwoundOn: smartUnwoundOn },
         machine: { hit: machineHit, exempt: machineExempt },
-        recovery: { hit: recoveryHit, exempt: null },
+        recovery: { hit: recoveryHit, exempt: recoveryEvidence && !stallLeg && profitLockLowTierExempt ? 'profit_lock' : null },
         strongDowntrend: { hit: strongDowntrendHit, line: strongLine, strong: downtrendStrong, strengthLine: hasStrengthLine, uptrendOrBuying, blockIfUptrend,
             latestTickIsBuy, blockIfBuyTick,
             dumpDropPct, maxDrop3s: fallMaxDrop3s, straightDump },
@@ -478,7 +495,8 @@ function evaluateSellGateArms(cfg, factors, leg, policy = null) {
         // 证据值（门行「值」列）
         ev: { pp, curVs, peakPct, chg5, chg30, sinceLast, recentSell, famousCirc, sinceAnyBuy,
             smartSinceLast, smartRecentSell, smartCirc, smartAnyBuy, smartRemain, machNet, fallSec, fallDepth, fallMaxDrop3s,
-        entryAct, sinceBuyDd, actBuy, actSell, idleSub, act30, entryWeakZhuang, lastTickBuy },
+        entryAct, sinceBuyDd, actBuy, actSell, idleSub, act30, entryWeakZhuang, lastTickBuy,
+        mcapPeak, tokenAgeSec },
     };
 }
 
@@ -576,7 +594,8 @@ function decideSellGateLayer({ cfg, factors, leg, policy }) {
             offBy: offBy[id],
             exempt: id === 'famous_hold' ? arms.famous.exempt : (id === 'smart_hold' ? arms.smart.exempt
                 : (id === 'machine_hold' ? arms.machine.exempt
-                    : (id === 'strong_downtrend_hold' && arms.strongDowntrend.straightDump ? 'straight_dump' : null))),
+                    : (id === 'recovery_hold' ? arms.recovery.exempt
+                        : (id === 'strong_downtrend_hold' && arms.strongDowntrend.straightDump ? 'straight_dump' : null)))),
             triggerRule: triggerRuleOf(id, arms),
             code: blocked ? id : null,
         };

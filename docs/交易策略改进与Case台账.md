@@ -10679,3 +10679,22 @@ AND tradedBlkCount >= 3 AND minMaxBlockSpan >= 3
 
 *状态*：代码已落 main（`0e1c2f87`）；主包 `trading-standard-v1` **v140 → v141 已部署**（182 隔离 worktree `/home/ubuntu/richer-js-t367` @ `0e1c2f87`，`node scripts/deploy-trading-strategy.cjs --commit`：✅ 已更新 v140 → v141，卖 20 腿含 `[19] premiseFailExit entryPremiseFailed == 1`；引用实验重启生效）；本单 13:58:10 按新确认判据仍因 blockGap=75/tps=1.4375 不成立而离场（用户知情），离场信号改由 `premiseFailExit` 正常卖信号链路发出（含 condition 与因子 chips；过卖出过滤门，本案 hit=0 不被拦）；本单 13:58:06.4 新确认判据成立（tradedBlkCount=5 不再拦、blockGap=81.25/tps=1.6935 过）——若确认评估在买点帧即发生则会直接确认（实际评估落在后续 tick；13:58:07 起 blockGap 被小 tick 拉到 75）。
 
+
+---
+
+## T360 落定续二 高点回撤锁利卖腿 `profitLockExit` 补低两档 + 门层分档豁免（主包 v142 → v143；2026-12-17 用户裁定）
+
+*起因（用户裁定原文）*：「好，再修改一下。- 10 ~ 15 BNB → 回撤 ≤ −35% 卖出；10 以下 高点回撤 -45% 卖出。这两个策略全部不被 famous 等任何门过滤；但是 - 峰市值 ≥ 40 BNB → 回撤 ≤ −15% / 27 ~ 40 BNB → 回撤 ≤ −20% / 15 ~ 27 BNB → 回撤 ≤ −25% 这三个卖腿，在币龄 大于 90 秒之后，依然被 famous 等门过滤。」
+
+*改动*：
+- `src/market-analysis/profit-lock-exit.js`：`PROFIT_LOCK_MCAP_TIERS` 三档 → 五档（追加 `10~15 −35%`、`<10 −45%`；`<10` 档只有 `mcapPeakBnb < 10` 上限子句，`mcapPeakBnb` 缺失/null 比较恒 false fail-closed 不触发）；新增导出 `PROFIT_LOCK_HIGH_TIER_MIN_MCAP = 15`（低/高分档线）与 `PROFIT_LOCK_HIGH_TIER_EXEMPT_MAX_AGE_SEC = 90`（高三档豁免币龄线）；卖腿 description 同步。
+- `src/trading-engine/core/sell-gate-layer.js`：按触发腿签名（`mcapPeakBnb` ∧ `drawdownFromHighestSinceLastBuy`）分档豁免：
+  - `profitLockLowTierExempt = profitLockLeg ∧ mcapPeakBnb < 15` → **任何过滤门都不拦**（famous/smart/machine/recovery/strong_downtrend/stall_quiet/activity_hold；通过门 weak_zhuang 本就只对检测腿激活），留痕 `exempt='profit_lock'`；**优先于 T363 续五** `PROFIT_LOCK_FAMOUS_SMART_ENFORCED_BUY_TYPES=['market_maker_late_pit']`（低两档对 late_pit 同样任门不拦）；
+  - `profitLockHighTierExempt = profitLockLeg ∧ mcapPeakBnb >= 15 ∧ tokenAgeSec ≤ 90` → famous/smart 沿用 T363 续五类型表（late_pit 仍拦截、其它做市类型豁免），machine 豁免；**币龄 >90s 后不再豁免，famous/smart/machine 照常拦**；`tokenAgeSec` 缺失/非有限数 fail-closed 不豁免；
+  - `ev` 留痕补 `mcapPeak` / `tokenAgeSec`；`evaluateSellGateArms` 返回补 `profitLockLowTierExempt` / `profitLockHighTierExempt`；recovery 低档命中豁免 `exempt` 补进行合成（`recovery.hold.exempt`）。
+- `scripts/deploy-trading-strategy.cjs`：`ENTRY_DESC` 前缀记录本裁定（主包 v142 → v143；PT216 不变——纯卖腿条件 + 卖出门层代码，无点位类型/FA/FP/SPT 改动）。
+- 单测 `test/_test_profit_lock_exit.cjs` 扩至 37 条：A4 五档；B 真值表五档恰线/档界（14.99@−35 命中 / 9.99@−45 命中 / 9.99@−35 不命中）；D1 高三档 age 60s 豁免保留；D7-D9 T363 续五 late_pit 三在场门例外保留（F 基准补 tokenAgeSec=60）；D10 高三档 age=90 仍豁免 / 90.01 被 famous 拦；D11 tokenAgeSec null/NaN fail-closed 不豁免；D12 低两档（12@−36、8@−46，age 5000s）famous/smart/machine/recovery 全豁免 pass；D13 档界 14.99 vs 15；D14 动峰市值突变反证；D15 late_pit 低两档仍 any-gate 豁免。
+
+*并行上下文*：本改动基于 `614710d1`（PT216；T368 mm-shape-lost 已回滚、T363 续五 late_pit 恢复 famous/smart 拦截、主包已 v142 部署）。
+
+*状态*：代码已落 main；主包 v143 部署状态见提交后记录；引用实验重启生效。
