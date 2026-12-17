@@ -176,6 +176,8 @@ const SPIKE_LEG_SIGNATURE_RE = /\bchg5Pct\s*>=/;
  *  （2026-12-17 用户「对于已经到达高点的币，下跌一定幅度即刻卖出不被 famous 等锁定」；
  *  按市值分档回撤线见对应卖腿条件，只做市三类型）。与 T257 下跌止损腿同款：写在门里、不进策略包 */
 const PROFIT_LOCK_LEG_SIGNATURE_KEYS = Object.freeze(['mcapPeakBnb', 'drawdownFromHighestSinceLastBuy']);
+/** T363 续五（2026-12-17 用户裁定）：下列买入点类型的 profitLockExit 恢复 famous/smart 两在场门拦截（不再走 profit_lock 签名豁免；machine 仍按原豁免） */
+const PROFIT_LOCK_FAMOUS_SMART_ENFORCED_BUY_TYPES = Object.freeze(['market_maker_late_pit']);
 /** T269 强下跌趋势门豁免键：policy.strongDowntrend.dumpDropPct（直线砸盘=腿内任意 3 秒窗口跌幅 ≥ 此值；未写=不豁免） */
 const STRAIGHT_DUMP_POLICY_KEY = 'dumpDropPct';
 /** T270 下跌止损过滤臂键（policy.strongDowntrend 内）：blockIfBuyTick=最近一笔 tick 是买入 → 过滤（未写=不启用） */
@@ -332,6 +334,8 @@ function evaluateSellGateArms(cfg, factors, leg, policy = null) {
     // 与 T257 下跌止损腿同款写在门里、不进策略包；无对应腿时零命中零行为变化）
     const profitLockLeg = !!(condText && PROFIT_LOCK_LEG_SIGNATURE_KEYS.every((k) => condText.includes(k)));
     const profitLockExempt = profitLockLeg;
+    // T363 续五：market_maker_late_pit 的 profitLockExit 恢复 famous/smart 在场门拦截（其它做市类型维持 profit_lock 豁免）
+    const profitLockFsExempt = profitLockExempt && !PROFIT_LOCK_FAMOUS_SMART_ENFORCED_BUY_TYPES.includes(boughtPType);
     // T368 做市币形态持续检测豁免（2026-12-17 用户「做市币形态已经破了，那么不被 famous 等卖出门管」；
     // 「持续的检测做市币的形态，如果发现已经确认不再是做市币（相比买入，要求肯定要放的松一些），那么下跌
     // 卖出信号不要被过滤」）：做市买入类型仓位 ∧ 当前因子宽松版做市形态任一核心子句跌破宽松线
@@ -357,13 +361,13 @@ function evaluateSellGateArms(cfg, factors, leg, policy = null) {
         && (!_released(recentSell, fh.sellReleaseBnb) || famousStateHit)
         && (_freshWithin(sinceLast, fh.maxSinceBuySec) || famousStateHit);
     const famousExempt = !famousEvidence ? null
-        : (profitLockExempt ? 'profit_lock'
+        : (profitLockFsExempt ? 'profit_lock'
             : (mmShapeLostExempt ? 'mm_shape_lost'
                 : (spikeTrimExempt ? 'spike_trim'
                     : (mmLossBrokenExempt ? 'mm_loss_broken'
                         : (downtrendConfirmedExempt ? 'downtrend_confirmed'
                             : (famousCheapExit ? 'famous_cheap_exit' : null))))));
-    const famousHit = famousEvidence && !profitLockExempt && !mmShapeLostExempt && !spikeTrimExempt && !mmLossBrokenExempt && !downtrendConfirmedExempt && !downtrendLeg && !famousCheapExit;
+    const famousHit = famousEvidence && !profitLockFsExempt && !mmShapeLostExempt && !spikeTrimExempt && !mmLossBrokenExempt && !downtrendConfirmedExempt && !downtrendLeg && !famousCheapExit;
 
     // ── smart_hold（T183 时间窗臂 + T228 状态臂；豁免 T246 / T257b，无低价建仓镜像）──
     const smartStateHit = !!sh && sh.releaseNoBuySec > 0
@@ -380,11 +384,11 @@ function evaluateSellGateArms(cfg, factors, leg, policy = null) {
     const smartEvidence = smartEvidenceRaw && !smartUnwound;
     const smartExempt = !smartEvidenceRaw ? null
         : (smartUnwound ? 'smart_unwound'
-            : (profitLockExempt ? 'profit_lock'
+            : (profitLockFsExempt ? 'profit_lock'
                 : (mmShapeLostExempt ? 'mm_shape_lost'
                     : (spikeTrimExempt ? 'spike_trim'
                         : (mmLossBrokenExempt ? 'mm_loss_broken' : (downtrendConfirmedExempt ? 'downtrend_confirmed' : null))))));
-    const smartHit = smartEvidence && !profitLockExempt && !mmShapeLostExempt && !spikeTrimExempt && !mmLossBrokenExempt && !downtrendConfirmedExempt && !downtrendLeg;
+    const smartHit = smartEvidence && !profitLockFsExempt && !mmShapeLostExempt && !spikeTrimExempt && !mmLossBrokenExempt && !downtrendConfirmedExempt && !downtrendLeg;
 
     // ── machine_hold（T228k）──
     const machineEvidence = !!mh && isNum(machNet) && machNet >= mh.minNetBuyBnb
@@ -476,7 +480,7 @@ function evaluateSellGateArms(cfg, factors, leg, policy = null) {
 
     return {
         stallLeg, downtrendLeg, spikeLeg, spikeTrimExempt,
-        profitLockLeg, profitLockExempt,
+        profitLockLeg, profitLockExempt, profitLockFsExempt,
         detectionLeg, passGate,
         mmLossBrokenExempt, downtrendConfirmedExempt, mmShapeLostExempt,
         famous: { hit: famousHit, exempt: famousExempt },
@@ -792,7 +796,7 @@ module.exports = {
     SELL_GATE_EXEMPT_LABELS, SELL_GATE_OFFBY_LABELS,
     SELL_PASS_GATE_IDS,
     MM_LOSS_BROKEN_GAP64_PCT, MM_LOSS_BROKEN_IDLE_SEC,
-    DOWNTREND_LEG_SIGNATURE_FACTOR,
+    DOWNTREND_LEG_SIGNATURE_FACTOR, PROFIT_LOCK_FAMOUS_SMART_ENFORCED_BUY_TYPES,
     WEAK_ZHUANG_HEAT_MIN_ACT30_BNB,
     SPIKE_LEG_SIGNATURE_RE, STRAIGHT_DUMP_POLICY_KEY, BUY_TICK_ARM_POLICY_KEY,
     STALL_QUIET_HOLD_DEFAULTS,

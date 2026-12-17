@@ -536,7 +536,7 @@ function testF() {
         27: 'high_hold_retail', // T317 高点站住的散户票（buyPhase:'first'，类型 PT164 起默认不激活=不组装；PT165 判据收紧上限 16 + 近 5 秒不跌；PT166 上限放回 25；PT167 追加首块买入占比 <29%；PT168 追加捆绑块扫筹→小单托价三条件；PT169 追加名单参与子句）
         29: 'mm_early_confirm', // T319 续二 做市币-早买待确认（buyPhase:'first'，类型 PT171 起缺省激活；普通做市币判据放宽三条证据累积子句先买 + 3 秒内普通做市币判据不成立即硬出口全清；premise 字段）
         30: 'mm_recovery_reentry', // T353 做市离场后·涨势恢复回补（buyPhase:'repeat'，类型 PT195 起缺省激活；lastExitKind=='mm_exit' → 确认上涨腿 + currentVsLaunchPct 80~200）
-        31: 'market_maker_late_pit', // T363 做市币-后段做市（buyPhase:'first'，类型 PT213 起 active:false 试验臂=缺省不组装；滚动窗口化做市识别）
+        31: 'market_maker_late_pit', // T363 做市币-后段做市（buyPhase:'first'，类型 PT214 起 active:false 试验臂=缺省不组装；滚动窗口化做市识别）
     };
     const legs = PACK_DEFINITION.buyLegs;
     const bound = legs.filter((l) => l.pointType !== undefined);

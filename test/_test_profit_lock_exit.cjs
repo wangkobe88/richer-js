@@ -177,6 +177,34 @@ console.log('D. 卖出门层签名豁免（famous / smart / machine 三在场门
     check('D6 豁免文案表含 profit_lock（信号页直接取用）', () => {
         assert.ok(SGL.SELL_GATE_EXEMPT_LABELS.profit_lock && SGL.SELL_GATE_EXEMPT_LABELS.profit_lock.includes('T360'));
     });
+    check('D7 ★T363 续五：market_maker_late_pit 的 profitLockExit 恢复 famous/smart 两在场门拦截（exempt=null/hit/blocked=true），machine 仍豁免 profit_lock', () => {
+        const d = SGL.judgeSellGateLayer(CFG, F({ boughtByPointType: 'market_maker_late_pit' }), leg, null, null);
+        const rr = rows(d);
+        assert.strictEqual(rr.famous_hold.hit, true, 'famous hit');
+        assert.strictEqual(rr.famous_hold.exempt, null, 'famous 不再 profit_lock 豁免');
+        assert.strictEqual(rr.famous_hold.blocked, true, 'famous blocked');
+        assert.strictEqual(rr.smart_hold.hit, true, 'smart hit');
+        assert.strictEqual(rr.smart_hold.exempt, null, 'smart 不再 profit_lock 豁免');
+        assert.strictEqual(rr.smart_hold.blocked, true, 'smart blocked');
+        assert.strictEqual(rr.machine_hold.exempt, 'profit_lock', 'machine 仍按原豁免');
+        assert.strictEqual(rr.machine_hold.blocked, false);
+        assert.strictEqual(d.blocked, true);
+        assert.strictEqual(d.rule, 'famous_hold');
+    });
+    check('D8 对照：其它做市类型（regular/early/rhythm）仍三在场门全部 profit_lock 豁免、pass=true', () => {
+        for (const t of ['market_maker_regular_pit', 'mm_early_confirm', 'market_maker_rhythm_pit']) {
+            const d = SGL.judgeSellGateLayer(CFG, F({ boughtByPointType: t }), leg, null, null);
+            const rr = rows(d);
+            for (const id of ['famous_hold', 'smart_hold', 'machine_hold']) assert.strictEqual(rr[id].exempt, 'profit_lock', `${t} ${id}`);
+            assert.strictEqual(d.blocked, false, t);
+        }
+    });
+    check('D9 突变反证：late_pit 若条件不再含 profitLock 签名键 → 照常被 famous_hold 拦（与 D7 同结果，证 D7 由类型例外而非签名驱动）', () => {
+        const broken = { condition: PL.PROFIT_LOCK_EXIT_CONDITION.replace(/mcapPeakBnb/g, 'marketCap') };
+        const d = SGL.judgeSellGateLayer(CFG, F({ boughtByPointType: 'market_maker_late_pit' }), broken, null, null);
+        assert.strictEqual(d.blocked, true);
+        assert.strictEqual(d.rule, 'famous_hold');
+    });
 }
 
 console.log('E. 离场 kind 与回补路径（T353 P30 mm_recovery_reentry 复用）');

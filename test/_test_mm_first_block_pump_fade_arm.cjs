@@ -175,7 +175,7 @@ check('A6 真 FA 端到端：SHAmy 形状（首块 4 笔买 +80.3%、占买额 3
 console.log('B. 臂纯函数 / 版本与注册 / 激活面 / 门层分派');
 check('B1 版本 FP91 / PT180；常量 50/25；注册：显式激活臂集末位、门码末位 [本臂]、门码总数 62、类别=点位形态', () => {
     assert.strictEqual(FP.FACTOR_PREBUY_VERSION, 'FP111');
-    assert.strictEqual(R.POINT_TYPE_VERSION, 'PT213');
+    assert.strictEqual(R.POINT_TYPE_VERSION, 'PT214');
     assert.strictEqual(FP.MM_FIRST_BLOCK_RISE_LAUNCH_MIN_PCT, 50);
     assert.strictEqual(FP.MM_FIRST_BLOCK_BUY_AMOUNT_SHARE_MIN_PCT, 25);
     assert.ok(FP.ACTIVATION_ONLY_ARM_CODES.has(ARM));
@@ -290,7 +290,7 @@ check('C3 接线源码锁：版本行 / 常量 / 臂函数 / 门行 / onlyHits /
     assert.ok(fp.includes('MM_FIRST_BLOCK_RISE_LAUNCH_MIN_PCT, MM_FIRST_BLOCK_BUY_AMOUNT_SHARE_MIN_PCT, armMmFirstBlockPumpFade,'));
     assert.ok(fp.includes("const CONFIRM_GATE_SKIP_ARM_CODES = new Set(['mm_multi_wallet_bundle', 'mm_exact_roundtrip', 'mm_big_block_buy', 'mm_first_block_pump_fade', 'mm_famous_heavy', 'mm_tail_quiet']);"));
     const rsrc = fs.readFileSync(path.join(ROOT, 'src', 'market-analysis', 'point-type-router.js'), 'utf8');
-    assert.ok(/const POINT_TYPE_VERSION = 'PT213';/.test(rsrc) && /PT180=2026-12-16 T334/.test(rsrc));
+    assert.ok(/const POINT_TYPE_VERSION = 'PT214';/.test(rsrc) && /PT180=2026-12-16 T334/.test(rsrc));
     assert.strictEqual((rsrc.match(/'mm_first_block_pump_fade'/g) || []).length, 1, '注册表带引号臂码恰 1 处（仅普通做市币清单）');
     assert.ok(rsrc.includes("'mm_exact_roundtrip', 'mm_big_block_buy', 'mm_first_block_pump_fade', 'mm_famous_heavy', 'mm_thin_main_blocks', 'mm_tail_quiet'],"));
     const fa = fs.readFileSync(path.join(ROOT, 'src', 'services', 'FourMemeFactorAggregator.js'), 'utf8');
