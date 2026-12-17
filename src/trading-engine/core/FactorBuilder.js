@@ -476,6 +476,13 @@ function buildFactorValuesForTimeSeries(factorResults) {
     // 做市买点帧门 mm_thin_main_blocks 载体；同族出生窗累计+冻结不可离线重算
     launchBundleWaveMinWallets: factorResults.launchBundleWaveMinWallets ?? null,
     launchBundleWaveMaxBnb: factorResults.launchBundleWaveMaxBnb ?? null,
+    // T358（2026-12-17 幸运小羊案买点前空块/购买力空白）：最近 4/6 秒买单额 + 最近一个
+    // tick 间隔块/秒——做市买点帧门 mm_tail_quiet 载体；活动环/尾段快变量不可离线重算，
+    // 不落库即丢；旧 FA 无键 → null 不掩盖
+    tailBuyBnb4s: factorResults.tailBuyBnb4s ?? null,
+    tailBuyBnb6s: factorResults.tailBuyBnb6s ?? null,
+    prevTickGapBlocks: factorResults.prevTickGapBlocks ?? null,
+    prevTickGapSec: factorResults.prevTickGapSec ?? null,
     // T179（2026-11-18 bt-v147 瞬时V案做市团队黑名单）：名单钱包本 token 累计买入
     // （ladder v31 G5（同车 T178+T179） 绝对 veto 载体）+命中成员数（观察）——K 组读时扫不可离线重算，
     // 不落库即丢；0=名单未启用/无命中有证据零值，旧 FA 无键 → null 不掩盖

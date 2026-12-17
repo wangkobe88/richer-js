@@ -1120,6 +1120,8 @@ const _ACTIVITY_FACTOR_KEYS = [
     'anchorTickIsBuy', 'anchor15sMaxBuyBnb', 'actTrades', 'actTraders',
     'actBuyers', 'actSellers', 'actNewTraders', 'actTradersPerBnb',
     'actNewTradersRatio', 'actAvgTradeBnb',
+    // T358 做市买点帧门 mm_tail_quiet 载体：最近 4/6 秒买单额（活动环纯读；窗 [now-W, ∞) 无上界同 act 族）
+    'tailBuyBnb4s', 'tailBuyBnb6s',
 ];
 const _ACTIVITY_FACTOR_EMPTY = Object.freeze({
     actBuyBnb: 0, actSellBnb: 0, actNetBnb: 0, actTotalBnb: 0, actTotalBnb15s: 0,
@@ -1129,6 +1131,7 @@ const _ACTIVITY_FACTOR_EMPTY = Object.freeze({
     anchorTickIsBuy: 0, anchor15sMaxBuyBnb: 0, actTrades: 0, actTraders: 0,
     actBuyers: 0, actSellers: 0, actNewTraders: 0, actTradersPerBnb: null,
     actNewTradersRatio: null, actAvgTradeBnb: null,
+    tailBuyBnb4s: 0, tailBuyBnb6s: 0,
 });
 const _CIRC_DEN_FACTOR_KEYS = [
     'top1HolderCircPct', 'top2HolderCircPct',
@@ -2224,8 +2227,12 @@ class FourMemeFactorAggregator extends EventEmitter {
         //    无关，流量段语义）；负间隔（乱序回推）钳 0；环尾裁剪 64──
         if (blockNumber != null) {
             if (state._blockGapLast !== null) {
-                state._blockGapRing.push(Math.max(0, blockNumber - state._blockGapLast));
+                const _gapBlocks = Math.max(0, blockNumber - state._blockGapLast);
+                state._blockGapRing.push(_gapBlocks);
                 if (state._blockGapRing.length > 64) state._blockGapRing.shift();
+                // T358 最近一个块间隔（当前 tick 与上一 tick 的块号差；同块=0；空 k 块= k+1）
+                // ——做市买点帧门 mm_tail_quiet 展示键（买点前空块数；与 _blockGapRing 同写点同口径）
+                state._lastTickGapBlocks = _gapBlocks;
             }
             state._blockGapLast = blockNumber;
         }
@@ -2815,6 +2822,9 @@ class FourMemeFactorAggregator extends EventEmitter {
         // 近窗活跃度键（act15/30/60）只量「现在冷」，量不出「曾经死寂过」；本键=fire 前
         // 历史上任意一段最长 tick 间隔的单调锁存（防回拨：只认 ts > lastTickAt 的新 tick
         // 的间隔——迟到旧 tick 不产生假 gap）。首笔 tick 无前笔 → 不更新（保持 null）
+        // T358 最近一个 tick 间隔秒数（当前 tick 与上一 tick 的 ts 差；同秒=0；乱序回推
+        // 的迟到旧 tick 不更新——防假 gap）。做市买点帧门 mm_tail_quiet 展示键
+        if (_prevTickAt !== null && ts >= _prevTickAt) state._lastTickGapSec = (ts - _prevTickAt) / 1000;
         if (_prevTickAt !== null && ts > _prevTickAt) {
             const _gapSec = (ts - _prevTickAt) / 1000;
             if (state._maxTickGapSec === null || _gapSec > state._maxTickGapSec) state._maxTickGapSec = _gapSec;
@@ -4554,6 +4564,8 @@ class FourMemeFactorAggregator extends EventEmitter {
             _secVol: [], // T315 续七 自首笔 tick 起逐秒成交额稀疏数组（下标=距首笔的整秒；postPeakLiqPct 原料；只累计首 10 分钟）
             lastTickAt: null,
             _maxTickGapSec: null, // T280c 全史最长 tick 静默秒（单调锁存；首笔前 null）
+            _lastTickGapSec: null, // T358 最近一个 tick 间隔秒（当前 tick 与上一 tick 的 ts 差；首笔前 null）
+            _lastTickGapBlocks: null, // T358 最近一个块间隔（当前 tick 与上一 tick 块号差；首笔前 null）
             _entryBundleBuyClusters: 0, // T280g 入场后捆绑买入拉盘簇计数（单调；判据 ≥2 触发卖腿）
             _bundleCountingSince: null, // T280g 首买时刻（setBuyState 写入；之前的簇不计）
             _bundleBlocks: null, // T288 买入块表 Map<块号, { firstTs, wallets, total, counted }>（价格段登记、钱包段写入；上限 BUNDLE_PUMP_BLOCK_KEEP）
@@ -5950,6 +5962,11 @@ class FourMemeFactorAggregator extends EventEmitter {
         // 买入——离场卖单=坑位回撤本身不拦，买入=热度）
         let t15Buy = 0, t60Buy = 0, t90Buy = 0;
         const W15 = now - 15000, W30 = now - 30000, W60 = now - 60000, W90 = now - 90000, W300 = now - 300000;
+        // T358 做市买点帧门 mm_tail_quiet 载体：最近 4/6 秒买单额（窗 [now-W, ∞) 无上界
+        // 同 act 族——未来行不可达；now 由 buildFactorMap 入参传入（禁墙上时钟）；只计买入，
+        // 空窗/无买=0 有证据零值；与 act 累计同趟扫描零额外成本）
+        let tailBuy4s = 0, tailBuy6s = 0;
+        const W4 = now - 4000, W6 = now - 6000;
         // T223 锚点买盘存在两键（2026-11-23 用户提案「买入点是个买入 或 15s 内有
         // 一笔还算说的过去的买入 → 完全死寂不回弹概率大降」；用户后续点明机制
         // 精髓=「所有后面要上涨的币都需要有买入」——被挡票在更晚点位重 fire 即
@@ -5973,6 +5990,10 @@ class FourMemeFactorAggregator extends EventEmitter {
                 maxTsSeen = e.ts; anchorBlk = eb; anchorLog = el; maxTsBuy = e.buy ? 1 : 0;
             }
             if (e.buy && e.ts >= W15 && e.bnb > t15MaxBuy) t15MaxBuy = e.bnb;
+            if (e.buy) {
+                if (e.ts >= W4) tailBuy4s += e.bnb;
+                if (e.ts >= W6) tailBuy6s += e.bnb;
+            }
             if (e.ts >= W300) {
                 t300 += e.bnb;
                 if (e.ts >= W90) {
@@ -6025,6 +6046,9 @@ class FourMemeFactorAggregator extends EventEmitter {
             actSellBnb: sellBnb,
             actNetBnb: buyBnb - sellBnb,
             actTotalBnb: buyBnb + sellBnb,
+            // T358 尾窗买盘两键（mm_tail_quiet 载体）：最近 4/6 秒买入额（BNB，四位小数）
+            tailBuyBnb4s: parseFloat(tailBuy4s.toFixed(4)),
+            tailBuyBnb6s: parseFloat(tailBuy6s.toFixed(4)),
             actTotalBnb15s: t15,
             actTotalBnb30s: t30,
             actTotalBnb60s: t60,
@@ -9004,6 +9028,10 @@ class FourMemeFactorAggregator extends EventEmitter {
             //    全史口径 tradeCount 族之外的短窗维度；0=空窗有证据零值非 null；
             //    actTotalBnb=T133 2026-11-10「低活跃度」判据键（buy+sell））──
             actBuyBnb: activity.actBuyBnb,
+            // T358 尾窗买盘两键（做市买点帧门 mm_tail_quiet 载体）：最近 4/6 秒买单额（BNB，
+            // 四位小数；窗 [now-W, ∞) 无上界同 act 族；0=窗内无买单有证据零值）——口径见 _activityFactors
+            tailBuyBnb4s: activity.tailBuyBnb4s,
+            tailBuyBnb6s: activity.tailBuyBnb6s,
             actSellBnb: activity.actSellBnb,
             actNetBnb: activity.actNetBnb,
             actTotalBnb: activity.actTotalBnb,
@@ -9411,6 +9439,12 @@ class FourMemeFactorAggregator extends EventEmitter {
             // T280c 全史最长 tick 静默秒（单调锁存——fire 前历史里「存在过 ≥N 断流段」的判据键；
             // null=票史不足两笔 tick）
             maxTickGapSec: state._maxTickGapSec != null ? parseFloat(state._maxTickGapSec.toFixed(2)) : null,
+            // T358 最近一个 tick 间隔两键（做市买点帧门 mm_tail_quiet 展示键，量买点前尾段空窗）：
+            // prevTickGapBlocks=当前 tick 与上一 tick 块号差（同块 0；空 k 块=k+1）；
+            // prevTickGapSec=与上一 tick 的秒差（整秒 ts 差，同秒 0）。无上一笔 tick → null
+            // （fail-closed 不冒充）；写点=价格段（_blockGapRing / _maxTickGapSec 同点）
+            prevTickGapBlocks: state._lastTickGapBlocks != null ? state._lastTickGapBlocks : null,
+            prevTickGapSec: state._lastTickGapSec != null ? parseFloat(state._lastTickGapSec.toFixed(2)) : null,
             // T280g 入场后捆绑买入拉盘簇计数（0=未出现；判据 ≥2 触发捆绑拉盘撤离腿）
             entryBundleBuyClusters: state._entryBundleBuyClusters || 0,
             // T288 相邻两个捆绑簇首笔时刻的最小间距（秒；不足两簇=null → 裸比较恒 false=不触发 fail-closed）

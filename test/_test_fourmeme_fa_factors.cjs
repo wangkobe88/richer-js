@@ -589,6 +589,9 @@ function scenarioFactorKeys(FA, baselineKeys) {
         // T357 2026-12-17 回本猴案：最早两个捆绑波次块的最小钱包数 / 最大块买入额
         // （mm_thin_main_blocks 载体；详见 _test_launch_bundle_factors.cjs T357 段）
         'launchBundleWaveMinWallets', 'launchBundleWaveMaxBnb',
+        // T358 2026-12-17 幸运小羊案：最近 4/6 秒买单额 + 最近一个 tick 间隔块/秒
+        // （mm_tail_quiet 载体；详见 _test_mm_tail_quiet_arm.cjs）
+        'tailBuyBnb4s', 'tailBuyBnb6s', 'prevTickGapBlocks', 'prevTickGapSec',
         // T179 2026-11-18 bt-v147 瞬时V案做市/作弊团队黑名单（roster 用户裁定集合）
         // 累计买入+命中成员数两键——ladder v32 G5 绝对 veto 载体（详见
         // _test_cheat_crew_roster.cjs）
