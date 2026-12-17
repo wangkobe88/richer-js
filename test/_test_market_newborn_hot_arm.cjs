@@ -62,14 +62,14 @@ check('A2 探针含既有键 marketNewbornCount1h（零新增 FA 键）', () => 
 
 console.log('B. 版本与注册 / 激活面 / 门层分派');
 check('B1 版本 FP100 / PT188；常量 98；注册：显式激活臂集末位、门码 [本臂]、门码末位、门码总数 67、类别=活跃度流动性', () => {
-    assert.strictEqual(FP.FACTOR_PREBUY_VERSION, 'FP117');
-    assert.strictEqual(R.POINT_TYPE_VERSION, 'PT228');
+    assert.strictEqual(FP.FACTOR_PREBUY_VERSION, 'FP118');
+    assert.strictEqual(R.POINT_TYPE_VERSION, 'PT229');
     assert.strictEqual(FP.MARKET_NEWBORN_HOT_MIN_COUNT, 98);
     assert.ok(FP.ACTIVATION_ONLY_ARM_CODES.has(ARM));
-    assert.strictEqual([...FP.ACTIVATION_ONLY_ARM_CODES].slice(-(11))[0], ARM);
+    assert.strictEqual([...FP.ACTIVATION_ONLY_ARM_CODES].slice(-(12))[0], ARM);
     assert.deepStrictEqual(FP.GATE_ARM_CODES[ARM], [ARM]);
-    assert.strictEqual(Object.keys(FP.GATE_ARM_CODES).length, 77);
-    assert.strictEqual(Object.keys(FP.GATE_ARM_CODES).slice(-(11))[0], ARM);
+    assert.strictEqual(Object.keys(FP.GATE_ARM_CODES).length, 78);
+    assert.strictEqual(Object.keys(FP.GATE_ARM_CODES).slice(-(12))[0], ARM);
     assert.strictEqual(FP.factorGateCategory(ARM), 'liquidity');
     assert.strictEqual(FP.FACTOR_GATE_CATEGORY_BY_ID[ARM], 'liquidity');
 });
@@ -138,19 +138,19 @@ check('B6 门行 label / value / line / category；键缺席值显示 — 且不
 console.log('C. 源码锁 / 页面镜像');
 check('C1 factor-pre-buy-check 版本行 / 常量 / 臂函数 / 类别 / 门码 / 激活集 / 门行 / onlyHits / buildFactorGates / 导出', () => {
     const fp = read('src/market-analysis/factor-pre-buy-check.js');
-    assert.ok(fp.includes("const FACTOR_PREBUY_VERSION = 'FP117';") && fp.includes('T339 持续上涨臂·市场过热新币过多臂 market_newborn_hot'));
+    assert.ok(fp.includes("const FACTOR_PREBUY_VERSION = 'FP118';") && fp.includes('T339 持续上涨臂·市场过热新币过多臂 market_newborn_hot'));
     assert.ok(fp.includes('const MARKET_NEWBORN_HOT_MIN_COUNT = 98;'));
     assert.ok(fp.includes('function armMarketNewbornHot(tf)'));
     assert.ok(fp.includes("id: 'market_newborn_hot', label: '活跃度流动性·市场过热新币过多',"));
     assert.ok(fp.includes("market_newborn_hot: 'liquidity'") && fp.includes("market_newborn_hot: ['market_newborn_hot']"));
-    assert.ok(fp.includes("'mm_early_high_ath', 'mm_early_low_exact_sell', 'market_newborn_hot', 'high_hold_thin_roundtrip', 'high_hold_thin_turnover', 'high_hold_ma60_deep_fall', 'high_hold_near_peak_high_cap', 'high_hold_holder_shrink', 'mm_thin_main_blocks', 'mm_tail_quiet', 'mm_empty_blk_rate', 'mm_low_block_liquidity', 'mm_micro_bundle_streak']);"));
-    assert.ok(fp.includes('...mmEarlyLowExactSellCode, ...marketNewbornHotCode, ...highHoldThinRoundtripCode, ...highHoldThinTurnoverCode, ...highHoldMa60DeepFallCode, ...highHoldNearPeakHighCapCode, ...highHoldHolderShrinkCode, ...mmThinMainBlocksCode, ...mmTailQuietCode, ...mmEmptyBlkRateCode, ...mmLowBlockLiquidityCode, ...mmMicroBundleStreakCode];'));
-    assert.ok(fp.includes('mmEarlyLowExactSell, marketNewbornHot, highHoldThinRoundtrip, highHoldThinTurnover, highHoldMa60DeepFall, highHoldNearPeakHighCap, highHoldHolderShrink, mmThinMainBlocks, mmTailQuiet, mmEmptyBlkRate, mmLowBlockLiquidity, mmMicroBundleStreak, holderTrendLoss,'));
+    assert.ok(fp.includes("'mm_early_high_ath', 'mm_early_low_exact_sell', 'market_newborn_hot', 'high_hold_thin_roundtrip', 'high_hold_thin_turnover', 'high_hold_ma60_deep_fall', 'high_hold_near_peak_high_cap', 'high_hold_holder_shrink', 'mm_thin_main_blocks', 'mm_tail_quiet', 'mm_empty_blk_rate', 'mm_low_block_liquidity', 'mm_micro_bundle_streak', 'mm_first_block_small_bundle']);"));
+    assert.ok(fp.includes('...mmEarlyLowExactSellCode, ...marketNewbornHotCode, ...highHoldThinRoundtripCode, ...highHoldThinTurnoverCode, ...highHoldMa60DeepFallCode, ...highHoldNearPeakHighCapCode, ...highHoldHolderShrinkCode, ...mmThinMainBlocksCode, ...mmTailQuietCode, ...mmEmptyBlkRateCode, ...mmLowBlockLiquidityCode, ...mmMicroBundleStreakCode, ...mmFirstBlockSmallBundleCode];'));
+    assert.ok(fp.includes('mmEarlyLowExactSell, marketNewbornHot, highHoldThinRoundtrip, highHoldThinTurnover, highHoldMa60DeepFall, highHoldNearPeakHighCap, highHoldHolderShrink, mmThinMainBlocks, mmTailQuiet, mmEmptyBlkRate, mmLowBlockLiquidity, mmMicroBundleStreak, mmFirstBlockSmallBundle, holderTrendLoss,'));
     assert.ok(fp.includes('MARKET_NEWBORN_HOT_MIN_COUNT, armMarketNewbornHot,'));
 });
 check('C2 注册表 PT188 + 本臂仅在 STEADY_ONLY_ARM_ACTIVATE（不写进家族公共清单 / 弱庄字面量）', () => {
     const rsrc = read('src/market-analysis/point-type-router.js');
-    assert.ok(/const POINT_TYPE_VERSION = 'PT228';/.test(rsrc) && /PT186=2026-12-16 T339/.test(rsrc));
+    assert.ok(/const POINT_TYPE_VERSION = 'PT229';/.test(rsrc) && /PT186=2026-12-16 T339/.test(rsrc));
     assert.ok(rsrc.includes("const STEADY_ONLY_ARM_ACTIVATE = ['market_newborn_hot'];"));
     assert.ok(!rsrc.includes("'market_newborn_hot',\n    // 注：T313 续二十一 续 steady_big_order"));
     assert.ok(!rsrc.includes("'market_newborn_hot'],"));

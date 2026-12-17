@@ -59,13 +59,13 @@ const snapOf = (c, extra) => buildBuyPointSnapshot(mkRows(c), META_OF(c), { capp
 
 console.log(`A. 纯函数真值表 armPriorBuyersGone / priorBuyersStats（版本 ${FP.FACTOR_PREBUY_VERSION}）`);
 check('A1 版本 FP75 + 常量（0.03 / 5 / 25 / 3 / 0.001）+ 注册三件（显式激活臂集末位、门码、类别=参与结构）', () => {
-  assert.strictEqual(FP.FACTOR_PREBUY_VERSION, 'FP117');
-  assert.strictEqual(PTR.POINT_TYPE_VERSION, 'PT228');
+  assert.strictEqual(FP.FACTOR_PREBUY_VERSION, 'FP118');
+  assert.strictEqual(PTR.POINT_TYPE_VERSION, 'PT229');
   assert.deepStrictEqual([FP.PRIOR_BUYERS_GONE_DECENT_BNB, FP.PRIOR_BUYERS_GONE_MIN_WALLETS, FP.PRIOR_BUYERS_GONE_MAX_HOLD_PCT, FP.PRIOR_BUYERS_GONE_TRIGGER_SKIP_SEC, FP.PRIOR_BUYERS_GONE_DUST_BNB], [0.03, 5, 25, 3, 0.001]);
   assert.ok(FP.ACTIVATION_ONLY_ARM_CODES.has(ARM));
   assert.deepStrictEqual(FP.GATE_ARM_CODES[ARM], [ARM]);
   assert.strictEqual(FP.factorGateCategory(ARM), 'participation');
-  assert.strictEqual([...FP.ACTIVATION_ONLY_ARM_CODES].slice(-(29))[0], ARM, '显式激活臂集倒数第八位（其后 FP76 mm_pure_pair_share、FP77 两条点位形态臂、FP78 大单买入臂、FP79 参与密度低臂、FP80 短时突拉后流动性消减臂、FP81 持有人增长停滞臂）');
+  assert.strictEqual([...FP.ACTIVATION_ONLY_ARM_CODES].slice(-(30))[0], ARM, '显式激活臂集倒数第八位（其后 FP76 mm_pure_pair_share、FP77 两条点位形态臂、FP78 大单买入臂、FP79 参与密度低臂、FP80 短时突拉后流动性消减臂、FP81 持有人增长停滞臂）');
 });
 /** n 个钱包各买 bnb 再（卖光 / 留下）+ 第 90 秒一句锚 tick（W9，在触发窗内不计） */
 const frame = (n, held, bnb = 0.06) => Array.from({ length: n }, (_, i) => [tk(10 + i, 'BUY', bnb, W(100 + i))].concat(i < held ? [] : [tk(60 + i, 'SELL', bnb, W(100 + i))])).flat()
@@ -278,8 +278,8 @@ check('C8 版本注记：注册表 / 因子门源码的版本行都写明本臂�
   const rsrc = fs.readFileSync(path.join(ROOT, 'src/market-analysis/point-type-router.js'), 'utf8');
   const fsrc = fs.readFileSync(path.join(ROOT, 'src/market-analysis/factor-pre-buy-check.js'), 'utf8');
   // 版本行会随新臂 / 新类型继续前移：只要求「版本行里写明 PT145=T313 续十四（做市两版并存）、PT143=T313 续十三 续二 与 prior_buyers_gone」
-  assert.ok(/const POINT_TYPE_VERSION = 'PT(145|146|147|148|149|151|152|153|154|155|156|157|158|159|160|161|162|163|164|165|166|167|168|169|170|171|172|173|174|175|176|178|179|180|181|182|183|184|185|186|187|188|189|190|191|192|193|194|195|196|197|198|199|200|201|202|203|204|205|206|207|208|211|212|213|214|215|216|217|218|219|220|221|222|223|224|225|226|227|228)';.*T313 续十四.*T313 续十三 续二.*prior_buyers_gone/.test(rsrc), '注册表版本行');
-  assert.ok(/const FACTOR_PREBUY_VERSION = 'FP(75|76|77|78|79|80|81|82|83|84|85|86|87|89|90|91|92|93|94|95|96|98|99|100|101|102|103|104|105|106|107|108|109|110|111|112|113|114|115|116|117)';.*T313 续十三.*prior_buyers_gone/.test(fsrc), '因子门版本行');
+  assert.ok(/const POINT_TYPE_VERSION = 'PT(145|146|147|148|149|151|152|153|154|155|156|157|158|159|160|161|162|163|164|165|166|167|168|169|170|171|172|173|174|175|176|178|179|180|181|182|183|184|185|186|187|188|189|190|191|192|193|194|195|196|197|198|199|200|201|202|203|204|205|206|207|208|211|212|213|214|215|216|217|218|219|220|221|222|223|224|225|226|227|228|229)';.*T313 续十四.*T313 续十三 续二.*prior_buyers_gone/.test(rsrc), '注册表版本行');
+  assert.ok(/const FACTOR_PREBUY_VERSION = 'FP(75|76|77|78|79|80|81|82|83|84|85|86|87|89|90|91|92|93|94|95|96|98|99|100|101|102|103|104|105|106|107|108|109|110|111|112|113|114|115|116|117|118)';.*T313 续十三.*prior_buyers_gone/.test(fsrc), '因子门版本行');
   const cold = rsrc.slice(rsrc.indexOf("id: 'famous_holder_cold_pit'"), rsrc.indexOf("id: 'strongbacker_solo_dance'"));
   assert.ok(cold.includes("factorCheckArmActivate: ['prior_buyers_gone']"), '冷寂坑');
   assert.strictEqual(cold.split("'prior_buyers_gone'").length - 1, 1, '冷寂坑：激活清单里本臂码恰 1 次');
@@ -289,13 +289,13 @@ console.log('D. 门行展示 / 镜像 / 接线源码锁');
 check('D1 门行位置=prior_buyers_gone（其后 FP76 起五臂）；label=参与结构·前期买家已跑光；读数带像样买家 / 仍持有 / 占比；判据线含 >=0.03B / >=5个 / <25% / 之前 3 秒；缺证据时读数如实「—（原因）」', () => {
   const r = FP.evaluateFactorPreBuy(AMAO_SNAP, { armAllow: [ARM] });
   const ids = r.gates.map((g) => g.id);
-  assert.strictEqual(ids[ids.length - (29)], ARM);
-  assert.strictEqual(ids[ids.length - (30)], PREV);
-  assert.strictEqual(ids[ids.length - (28)], 'mm_pure_pair_share');
-  assert.strictEqual(ids[ids.length - (27)], 'mm_fast_block_pull');
-  assert.strictEqual(ids[ids.length - (26)], 'mm_pulse_leg');
-  assert.strictEqual(ids[ids.length - (25)], 'mm_burst_then_dry');
-  assert.strictEqual(ids[ids.length - (24)], 'mm_holder_stall');
+  assert.strictEqual(ids[ids.length - (30)], ARM);
+  assert.strictEqual(ids[ids.length - (31)], PREV);
+  assert.strictEqual(ids[ids.length - (29)], 'mm_pure_pair_share');
+  assert.strictEqual(ids[ids.length - (28)], 'mm_fast_block_pull');
+  assert.strictEqual(ids[ids.length - (27)], 'mm_pulse_leg');
+  assert.strictEqual(ids[ids.length - (26)], 'mm_burst_then_dry');
+  assert.strictEqual(ids[ids.length - (25)], 'mm_holder_stall');
   const row = r.gates.find((g) => g.id === ARM);
   assert.strictEqual(row.label, '参与结构·前期买家已跑光');
   assert.ok(row.value.includes('买点前像样买家44个 仍持有7个（15.9%'), row.value);
@@ -332,11 +332,11 @@ check('D4 接线源码锁：恒算读的是门层快照（armPriorBuyersGone(sna
   assert.ok(fsrc.includes("const priorBuyersGone = evalArm('prior_buyers_gone', () => armPriorBuyersGone(snapshot));"), '读门层快照');
   assert.ok(!/armPriorBuyersGone\(opts\.trendFactors/.test(fsrc), '不读 fire 因子表');
   assert.ok(fsrc.includes("const priorBuyersGoneCode = priorBuyersGone.hit ? ['prior_buyers_gone'] : [];"));
-  assert.ok(fsrc.includes('...mmBigBuyerDumpingCode, ...priorBuyersGoneCode, ...mmPurePairShareCode, ...mmFastBlockPullCode, ...mmPulseLegCode, ...mmBurstThenDryCode, ...mmHolderStallCode, ...highHoldPeakDryCode, ...highHoldLongGapCode, ...mmMultiWalletBundleCode, ...highHoldChg60BandCode, ...mmExactRoundtripCode, ...mmBigBlockBuyCode, ...highHoldMean180PremiumCode, ...mmFirstBlockPumpFadeCode, ...mmFamousHeavyCode, ...highHoldMachineNetBuyCode, ...mmEarlyHighAthCode, ...mmEarlyLowExactSellCode, ...marketNewbornHotCode, ...highHoldThinRoundtripCode, ...highHoldThinTurnoverCode, ...highHoldMa60DeepFallCode, ...highHoldNearPeakHighCapCode, ...highHoldHolderShrinkCode, ...mmThinMainBlocksCode, ...mmTailQuietCode, ...mmEmptyBlkRateCode, ...mmLowBlockLiquidityCode, ...mmMicroBundleStreakCode];'), 'onlyHits 接线');
-  assert.ok(fsrc.includes('mmBigBuyerDumping, priorBuyersGone, mmPurePairShare, mmFastBlockPull, mmPulseLeg, mmBurstThenDry, mmHolderStall, highHoldPeakDry, highHoldLongGap, mmMultiWalletBundle, highHoldChg60Band, mmExactRoundtrip, mmBigBlockBuy, highHoldMean180Premium, mmFirstBlockPumpFade, mmFamousHeavy, highHoldMachineNetBuy, mmEarlyHighAth, mmEarlyLowExactSell, marketNewbornHot, highHoldThinRoundtrip, highHoldThinTurnover, highHoldMa60DeepFall, highHoldNearPeakHighCap, highHoldHolderShrink, mmThinMainBlocks, mmTailQuiet, mmEmptyBlkRate, mmLowBlockLiquidity, mmMicroBundleStreak, holderTrendLoss'), 'buildFactorGates 接线');
+  assert.ok(fsrc.includes('...mmBigBuyerDumpingCode, ...priorBuyersGoneCode, ...mmPurePairShareCode, ...mmFastBlockPullCode, ...mmPulseLegCode, ...mmBurstThenDryCode, ...mmHolderStallCode, ...highHoldPeakDryCode, ...highHoldLongGapCode, ...mmMultiWalletBundleCode, ...highHoldChg60BandCode, ...mmExactRoundtripCode, ...mmBigBlockBuyCode, ...highHoldMean180PremiumCode, ...mmFirstBlockPumpFadeCode, ...mmFamousHeavyCode, ...highHoldMachineNetBuyCode, ...mmEarlyHighAthCode, ...mmEarlyLowExactSellCode, ...marketNewbornHotCode, ...highHoldThinRoundtripCode, ...highHoldThinTurnoverCode, ...highHoldMa60DeepFallCode, ...highHoldNearPeakHighCapCode, ...highHoldHolderShrinkCode, ...mmThinMainBlocksCode, ...mmTailQuietCode, ...mmEmptyBlkRateCode, ...mmLowBlockLiquidityCode, ...mmMicroBundleStreakCode, ...mmFirstBlockSmallBundleCode];'), 'onlyHits 接线');
+  assert.ok(fsrc.includes('mmBigBuyerDumping, priorBuyersGone, mmPurePairShare, mmFastBlockPull, mmPulseLeg, mmBurstThenDry, mmHolderStall, highHoldPeakDry, highHoldLongGap, mmMultiWalletBundle, highHoldChg60Band, mmExactRoundtrip, mmBigBlockBuy, highHoldMean180Premium, mmFirstBlockPumpFade, mmFamousHeavy, highHoldMachineNetBuy, mmEarlyHighAth, mmEarlyLowExactSell, marketNewbornHot, highHoldThinRoundtrip, highHoldThinTurnover, highHoldMa60DeepFall, highHoldNearPeakHighCap, highHoldHolderShrink, mmThinMainBlocks, mmTailQuiet, mmEmptyBlkRate, mmLowBlockLiquidity, mmMicroBundleStreak, mmFirstBlockSmallBundle, holderTrendLoss'), 'buildFactorGates 接线');
   assert.ok(fsrc.includes("id: 'prior_buyers_gone', label: '参与结构·前期买家已跑光'"));
   assert.ok(fsrc.includes("prior_buyers_gone: 'participation'") && fsrc.includes("prior_buyers_gone: ['prior_buyers_gone']"));
-  assert.ok(fsrc.includes("'mm_big_buyer_dumping', 'prior_buyers_gone', 'mm_pure_pair_share', 'mm_fast_block_pull', 'mm_pulse_leg', 'mm_burst_then_dry', 'mm_holder_stall', 'high_hold_peak_dry', 'high_hold_long_gap', 'mm_multi_wallet_bundle', 'high_hold_60s_band', 'mm_exact_roundtrip', 'mm_big_block_buy', 'high_hold_mean180_premium', 'mm_first_block_pump_fade', 'mm_famous_heavy', 'high_hold_machine_net_buy', 'mm_early_high_ath', 'mm_early_low_exact_sell', 'market_newborn_hot', 'high_hold_thin_roundtrip', 'high_hold_thin_turnover', 'high_hold_ma60_deep_fall', 'high_hold_near_peak_high_cap', 'high_hold_holder_shrink', 'mm_thin_main_blocks', 'mm_tail_quiet', 'mm_empty_blk_rate', 'mm_low_block_liquidity', 'mm_micro_bundle_streak']);"), '显式激活臂集：本臂之后还有 mm_pure_pair_share、FP77 两条点位形态臂、FP78/FP79/FP80/FP81 与 T317 续七 两条高点站住臂 + T325/T326');
+  assert.ok(fsrc.includes("'mm_big_buyer_dumping', 'prior_buyers_gone', 'mm_pure_pair_share', 'mm_fast_block_pull', 'mm_pulse_leg', 'mm_burst_then_dry', 'mm_holder_stall', 'high_hold_peak_dry', 'high_hold_long_gap', 'mm_multi_wallet_bundle', 'high_hold_60s_band', 'mm_exact_roundtrip', 'mm_big_block_buy', 'high_hold_mean180_premium', 'mm_first_block_pump_fade', 'mm_famous_heavy', 'high_hold_machine_net_buy', 'mm_early_high_ath', 'mm_early_low_exact_sell', 'market_newborn_hot', 'high_hold_thin_roundtrip', 'high_hold_thin_turnover', 'high_hold_ma60_deep_fall', 'high_hold_near_peak_high_cap', 'high_hold_holder_shrink', 'mm_thin_main_blocks', 'mm_tail_quiet', 'mm_empty_blk_rate', 'mm_low_block_liquidity', 'mm_micro_bundle_streak', 'mm_first_block_small_bundle']);"), '显式激活臂集：本臂之后还有 mm_pure_pair_share、FP77 两条点位形态臂、FP78/FP79/FP80/FP81 与 T317 续七 两条高点站住臂 + T325/T326');
   // 判据三值（0.03 / 5 / 25 / 3）在门行 line 文案里用的是常量插值（改线只改常量）
   assert.ok(fsrc.includes('累计买入>=${PRIOR_BUYERS_GONE_DECENT_BNB}B 的钱包>=${PRIOR_BUYERS_GONE_MIN_WALLETS}个'));
   assert.ok(fsrc.includes('的占比<${PRIOR_BUYERS_GONE_MAX_HOLD_PCT}%'));

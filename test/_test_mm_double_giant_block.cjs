@@ -113,8 +113,8 @@ check('B4b 门码 [本臂] + 类别=组织性（与巨大购买块 / 同块成�
     assert.strictEqual(FP.FACTOR_GATE_CATEGORY_BY_ID['mm_double_giant_block'], 'organized');
 });
 check('B5 版本：FP83 / PT161', () => {
-    assert.strictEqual(FP.FACTOR_PREBUY_VERSION, 'FP117');
-    assert.strictEqual(PTR.POINT_TYPE_VERSION, 'PT228');
+    assert.strictEqual(FP.FACTOR_PREBUY_VERSION, 'FP118');
+    assert.strictEqual(PTR.POINT_TYPE_VERSION, 'PT229');
 });
 
 console.log(`\n_test_mm_double_giant_block: ${passed} passed, ${failed} failed`);

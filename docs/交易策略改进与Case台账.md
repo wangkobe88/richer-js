@@ -11051,3 +11051,30 @@ AND tradedBlkCount >= 3 AND minMaxBlockSpan >= 3
 - 文档：`docs/当前最优买卖策略.md` 顶部 T383 注记。
 
 *状态*：代码/单测/台账/文档完成；未跑五窗引擎 A/B（按用户选择只改代码 + 单测）；主包无改动无需部署；新启动实验吃到 FP117/PT227。
+
+---
+
+## T382 强势做市币·首块多钱包小额捆绑臂 `mm_first_block_small_bundle`（仅强势做市币激活；与 T383/T384 合并落地 FP118 / PT229；2026-12-18 用户裁定）
+
+*起因/裁定*：用户看 t380 五窗 w0 实验 `e557a819-48f8-43db-8737-0a1528e78c3c` 票 QRT `0x2414ced6c862aca861292f8235cb99b5fa217777` 信号页：「这个归类为 强势做市币 有点扯淡，小额捆绑参与太多了，庄一看就没钱，这个代币的第一批购买还是小额，这个形态我认为不能成立为 强势做市币」→ 两案选一问询后用户裁定「感觉给强势币加个因子门吧。但是也要测试一下 (launchFirstBlockWallets < 4 OR 该中位 >= 0.145) 的误伤情况」。
+
+*案源复盘（t380-w0，QRT，flap，创建 2026-12-16T11:17:10.645Z；fire 11:17:17.85，signal `1cd806c1`，成交 0.2 BNB，11:17:19 高点回撤锁利 −26.16% / 净 −0.0523 B）*：
+- 首块 block 139671831：6 笔买 0.04 / 0.1188 / 0.1188 / 0.1386 / 0.1485 / 0.1485，合计 0.7132 BNB、每钱包中位 **0.1287 BNB**（dev 0.04 + 路由 0x9689992f 5 笔 0.119~0.149）；
+- block 139671837：13 钱包同块买 1.3386 BNB、每钱包中位 **0.1061 BNB**（路由 0x1de460f3 10 笔 + 0x9689992f 3 笔）；block 139671845：5 钱包 0.8118 BNB；全史仅 3 笔 0.7~0.86 BNB 大买单散落在 2/3 钱包块（0.8461 / 0.7029 / 0.8613）；
+- fire 帧读数：`launchFirstBlockWallets=6`、`firstBlockBuyAmountSharePct=11.04`、`bundle4WalletPerWalletMedianBnb=0.1151`、`bundle4WalletBuyerSharePct=57.14`、`launchBuyBundleWaves=3` / `launchBundleWaveMinWallets=6` / `launchBundleWaveMaxBnb=1.3386`、`maxBlockBuyBnb=1.549`、`top2BlockBuyBnb=2.8876`、`actTotalBnb=7.718`、`currentVsLaunchPct=229.87`、`emptyBlkRateSinceMcap11Pct=28.57`；
+- 为何被放进强势做市币：分类判据全是比例/笔数键，不含绝对金额/每钱包金额；`market_maker_rhythm_pit.policy` 为 `factorCheckArms:'skip'` + 仅 `mm_empty_blk_rate`（后期加 `mm_micro_bundle_streak`）显式激活（28.57≤60 过）→ 全豁。其早买 P29（11:17:13.35）与普通做市 P26（11:17:14.25）此前均已被 `factor_gate_mm_double_giant_block` 拦；17.85s 被强势做市币认领后绕过普通做市币门臂。若该帧回落普通做市币，T384 后仍会被 `mm_double_giant_block` / `mm_fast_block_pull` / `mm_pulse_leg` / `mm_big_block_buy` 等激活臂命中。
+
+*实现（不改分类 condition / 主包 P20 / 其它类型；按用户裁定走因子门臂；与并行会话 T383/T384 合并，最终版本 FP118 / PT229）*：
+- `src/services/FourMemeFactorAggregator.js`：FA 新键 `firstBlockBuyPerWalletMedianBnb` = 首块（`firstBlockNumber`）内各买入钱包在该块累计买入额（既有 `_firstBlockBuyerBnb` Map，钱包段唯一写点、真 sender、直推/defer 恰一次、交换律收敛）合并中位数（偶数取中间两数均值，4 位小数；无首块买入钱包 = null 缺证据）；`_need` 守护、`_buildFactorMap` 普通键字面量（无展开）；未进子集快速路径清单（未引用时零开销，引用则回退完整路径）。
+- `src/trading-engine/core/FactorBuilder.js`：时序快照白名单透传新键。
+- `src/market-analysis/factor-pre-buy-check.js`：`FACTOR_PREBUY_VERSION`（T383 FP117 基线上）→ **FP118**；新增显式激活臂 `mm_first_block_small_bundle`（常量 `MM_FIRST_BLOCK_SMALL_BUNDLE_MIN_WALLETS=4` / `MM_FIRST_BLOCK_SMALL_BUNDLE_MAX_PER_WALLET_MEDIAN_BNB=0.145`；判据 `launchFirstBlockWallets >= 4 ∧ firstBlockBuyPerWalletMedianBnb < 0.145`，任一键缺失/非有限数 fail-open 不命中；恰为分类 pass 条件 `launchFirstBlockWallets < 4 OR 中位 >= 0.145` 的补集）；类别 `organized`（门行 label「组织性·首块多钱包小额捆绑」）；`GATE_ARM_CODES`/`ACTIVATION_ONLY_ARM_CODES` 末位追加在 T383 `mm_micro_bundle_streak` 之后；不进常规臂链，仅 policy `factorCheckArmActivate` 激活才拦；触发帧当场拒。导出常量与臂函数。
+- `src/market-analysis/point-type-router.js`：`POINT_TYPE_VERSION`（T384 PT228 基线上）→ **PT229**；`market_maker_rhythm_pit.policy.factorCheckArmActivate` `['mm_empty_blk_rate', 'mm_micro_bundle_streak']` → **`['mm_empty_blk_rate', 'mm_micro_bundle_streak', 'mm_first_block_small_bundle']`**（末位追加）；condition 与主包 P20 条件零改动；普通做市币/早买确认/后段做市的 T383/T384 激活清单保持不动。
+- Web：`experiment_signals.js` 类别镜像加 `mm_first_block_small_bundle: 'organized'`；模板脚本版本 480 → 481。
+- 单测：新增 `test/_test_mm_first_block_small_bundle_arm.cjs`（14 条：版本/常量/注册、真值表与 0.145/4 恰线、案源 QRT/FLAPKI/OSKAK/边界赢家、缺证据 fail-open、激活面仅强势做市币 3 条末位、真门层分派与链序、pass 条件补集对锁、门行/镜像/模板/源码锁、真 FA 端到端首块中位与 launchFirstBlockWallets、尘额首块不误拦、键探针/FactorBuilder 透传）；FA 键白名单 `_test_fourmeme_fa_factors.cjs` 登记；合并后同步 T383/T384 与既有版本锁/门码计数/位置锁/显式激活臂集测试。验证：引用 `factor-pre-buy-check` 或 `point-type-router` 的 **67 个单测全部通过**。
+
+*误伤扫测（用户要求；两套五窗 t380-w0..w4 / t370-w0..w4，强势做市币全部信号首帧；阈值扫描 0.13~0.17；数据=fire 帧 `launchFirstBlockWallets` + 按 ticks 重算首块每钱包中位）*：
+- **命中集（`launchFirstBlockWallets>=4 ∧ 中位<0.145`）**：t380 五窗 79 票中 **3 票**（QRT −0.0523 / FLAPKI 0〔t380 已被 `mm_empty_blk_rate` 拦，会以新臂为后续命中〕/ OSKAK −0.0257，合计 −0.0780 B；**0 赢家**；t370 五窗同 3 票均执行：FLAPKI −0.0717 / QRT −0.0523 / OSKAK −0.0257，合计 −0.1497 B，0 赢家）。t380 增量生效（新臂为唯一原因被拦）= QRT + OSKAK 2 票 −0.0780 B；FLAPKI 已因空块臂被拦。
+- **阈值敏感性**：0.13 / 0.14 / 0.145 / 0.15 / 0.16 命中集完全相同（3 票、0 赢家）；0.17 才新增边界票 Billy（−0.0268，t380 5w/0.1665；t370 另 CZMONNY −0.014/0.1683）。0.145 位于 QRT 0.1287 与下一个 ≥4 钱包首块中位 Billy 0.1665 之间，非类整数线；再往上为 波比 0.1778（−0.0364）、咪咪大王 0.1877（+0.0062）、ONE 0.1912（−0.0240）、祥祥美美善善 0.1973（+0.1356）。单钱包首块票不受影响（如 CC 1w/0.04、三阳开泰 1w/0.1、mehao 4w/0.3235 均不命中）。
+- **若改走分类判据（对照测试，本次不采用）**：上述 3 票若被移出强势做市币都会回落普通做市币——三票均满足 `MM_REGULAR_PIT_CONDITION` 且各自命中普通做市币既有激活臂（QRT：DoubleGiantBlock/FastBlockPull/PulseLeg/BigBlockBuy；FLAPKI：DoubleGiantBlock/BigBlockBuy；OSKAK：PulseLeg/BigBlockBuy，T384 已停用 pure_pair/famous 后仍命中），静态上仍会被拒买、不会因改判被放行；本次按用户裁定只加因子门臂，分类不动（无改判外溢）。
+
+*状态*：代码/单测/台账/文档完成；按用户选择只做因子门臂 + 静态误伤扫测，**未跑五窗引擎 A/B**；主包 `trading-standard-v1` 与触发条件零改动、无需部署；新进程/重启后吃到 PT229/FP118；存量实验/已跑回测仍按旧行。与 T383/T384 同批合并于 main。

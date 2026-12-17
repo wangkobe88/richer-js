@@ -225,6 +225,7 @@ const FACTOR_GATE_CATEGORY_BY_ID = {
   mm_empty_blk_rate: 'liquidity', // T372 修订 强势做市币·拉盘后空块率过高（仅强势做市币激活）
   mm_low_block_liquidity: 'liquidity', // T375 做市买点帧门·单块成交额过小弱庄（普通做市币激活；blockLiquidityMedBnb<=0.22，豁免 buyCountRatioPct>=73.9 ∧ bigBuyersCount>=8）
   mm_micro_bundle_streak: 'organized', // T383 做市买点帧门·连续小额多钱包捆绑块（做市系四类型激活；microBundleBlockStreak>=3）
+  mm_first_block_small_bundle: 'organized', // T382 强势做市币·首块多钱包小额捆绑（仅强势做市币激活；launchFirstBlockWallets>=4 ∧ firstBlockBuyPerWalletMedianBnb<0.145）
   stall_restart: 'pathway',
   // TPA 持仓因子门行（独立门段 FP 之后：钱包画像版「像样的买家和主力」；2026-11-29）
   tpa_position: 'participation',
