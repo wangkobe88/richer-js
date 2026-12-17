@@ -472,6 +472,10 @@ function buildFactorValuesForTimeSeries(factorResults) {
     // 零值，旧 FA 无键 → null 不掩盖
     launchBuyBundleWaves: factorResults.launchBuyBundleWaves ?? null,
     launchBuyBundleDominancePct: factorResults.launchBuyBundleDominancePct ?? null,
+    // T357（2026-12-17 回本猴案）：最早两个捆绑波次块的最小钱包数 / 最大块买入额——
+    // 做市买点帧门 mm_thin_main_blocks 载体；同族出生窗累计+冻结不可离线重算
+    launchBundleWaveMinWallets: factorResults.launchBundleWaveMinWallets ?? null,
+    launchBundleWaveMaxBnb: factorResults.launchBundleWaveMaxBnb ?? null,
     // T179（2026-11-18 bt-v147 瞬时V案做市团队黑名单）：名单钱包本 token 累计买入
     // （ladder v31 G5（同车 T178+T179） 绝对 veto 载体）+命中成员数（观察）——K 组读时扫不可离线重算，
     // 不落库即丢；0=名单未启用/无命中有证据零值，旧 FA 无键 → null 不掩盖

@@ -586,6 +586,9 @@ function scenarioFactorKeys(FA, baselineKeys) {
         // 过高）波数+占流动性比两键——ladder v31 G4 绝对 veto 载体（详见
         // _test_launch_bundle_factors.cjs Z 段）
         'launchBuyBundleWaves', 'launchBuyBundleDominancePct',
+        // T357 2026-12-17 回本猴案：最早两个捆绑波次块的最小钱包数 / 最大块买入额
+        // （mm_thin_main_blocks 载体；详见 _test_launch_bundle_factors.cjs T357 段）
+        'launchBundleWaveMinWallets', 'launchBundleWaveMaxBnb',
         // T179 2026-11-18 bt-v147 瞬时V案做市/作弊团队黑名单（roster 用户裁定集合）
         // 累计买入+命中成员数两键——ladder v32 G5 绝对 veto 载体（详见
         // _test_cheat_crew_roster.cjs）

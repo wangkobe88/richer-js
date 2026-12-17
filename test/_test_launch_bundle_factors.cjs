@@ -1226,6 +1226,113 @@ console.log('Z. T178 两波捆绑买入波数 + G4 绝对 veto（0xa025…7777 �
   });
 }
 
+// ═══════════════ Zb. T357 最早两个波次块的最小钱包数 / 最大块买入额两键 ═══════════════
+// 2026-12-17 回本猴 0xd3ef1879…7777 案：用户裁定「2 个最前期主买区块，都是超小额超多钱包
+// 捆绑」且「最前期小额捆绑，后期才有大额买入」——全史 maxBlockBuyBnb/top2BlockBuyBnb 会被
+// 后期单笔大额买入污染（案源后期 blk 582/583/584 出现 0.31/0.37/0.20 单买，钱包数仅 2 不成
+// 波次），必须只数出生窗最早两个波次块（n≥5 尘线钱包同块买入，按块号升序取前两块）自身
+// 的较小钱包数与较大尘线钱包买入额。不足两波 → 0/0。
+console.log('Zb. T357 最早两波次块最小钱包数 / 最大块买入额（回本猴案）');
+{
+  const mk10 = (prefix, blk, ts, amt) => Array.from({ length: 10 }, (_, i) => ({
+    timestamp: T0 + ts, block_number: blk, log_index: i,
+    sender_address: prefix + i, trader_address: '0x' + prefix + i, bnb_amount: amt }));
+  // 案源形状：blk 562 10 户 ×0.07224=0.7224；blk 573 10 户 ×0.06386=0.6386；
+  // 后期 blk 582 两户大额 0.3137+0.3682=0.6819（不成波次，不得影响两键）
+  const caseRows = [
+    { timestamp: T0 + 1000, block_number: 541, log_index: 0, sender_address: 'dev', trader_address: '0xdev', bnb_amount: 0.1262 },
+    ...mk10('a', 562, 1000, 0.07224),
+    ...mk10('b', 573, 1600, 0.06386),
+    { timestamp: T0 + 1900, block_number: 582, log_index: 0, sender_address: 'big1', trader_address: '0xbig1', bnb_amount: 0.3137 },
+    { timestamp: T0 + 1900, block_number: 582, log_index: 1, sender_address: 'big2', trader_address: '0xbig2', bnb_amount: 0.3682 },
+  ];
+  const fa1 = newFA();
+  // 块到达乱序（573 先于 562 到达）——必须按块号升序取最早两块，不按到达序
+  feed(fa1, [...mk10('b', 573, 1600, 0.06386), ...mk10('a', 562, 1000, 0.07224), ...caseRows.slice(0, 1), ...caseRows.slice(20)]);
+  const m1 = F(fa1, T0 + 5000);
+  check('Zb1 案源形状：两键 = 最早两波次块 10/10 钱包、0.7224 BNB；后期大额单买不入两键', () => {
+    assert.strictEqual(m1.launchBuyBundleWaves, 2);
+    assert.strictEqual(m1.launchBundleWaveMinWallets, 10);
+    assert.strictEqual(m1.launchBundleWaveMaxBnb, 0.7224);
+  });
+
+  // 第三波在更晚块：两键只看最早两块
+  feed(fa1, mk10('c', 590, 2000, 0.09)); // 0.9 B 第三波（更大金额，不得替换最早两块）
+  const m1b = F(fa1, T0 + 6000);
+  check('Zb2 第三波（更晚块、更大金额 0.9B）不改最早两块读数', () => {
+    assert.strictEqual(m1b.launchBuyBundleWaves, 3);
+    assert.strictEqual(m1b.launchBundleWaveMinWallets, 10);
+    assert.strictEqual(m1b.launchBundleWaveMaxBnb, 0.7224);
+  });
+
+  // 少于两波 → 0/0
+  const fa2 = newFA();
+  feed(fa2, mk10('d', 600, 1000, 0.07224));
+  const m2 = F(fa2, T0 + 5000);
+  check('Zb3 仅 1 个波次 → 两键 0/0（不足两波不冒充）', () => {
+    assert.strictEqual(m2.launchBuyBundleWaves, 1);
+    assert.strictEqual(m2.launchBundleWaveMinWallets, 0);
+    assert.strictEqual(m2.launchBundleWaveMaxBnb, 0);
+  });
+
+  // 按块号升序：块号大的先到达也不能占「最早两块」；第三块（块号最大）排除
+  const fa3 = newFA();
+  const W8 = Array.from({ length: 8 }, (_, i) => ({ timestamp: T0 + 1600, block_number: 20, log_index: i,
+    sender_address: 'e' + i, trader_address: '0xe' + i, bnb_amount: 0.0625 })); // 8 户 0.5B
+  const W10 = Array.from({ length: 10 }, (_, i) => ({ timestamp: T0 + 1000, block_number: 10, log_index: i,
+    sender_address: 'f' + i, trader_address: '0xf' + i, bnb_amount: 0.04 })); // 10 户 0.4B
+  const late = mk10('g', 30, 2000, 0.07); // 块号最大，10 户 0.7B
+  feed(fa3, [...late, ...W8, ...W10]);
+  const m3 = F(fa3, T0 + 5000);
+  check('Zb4 乱序块按块号升序取最早两块：min 钱包=8（块 10 的 10 / 块 20 的 8）、max 块额=0.5（不含块 30 的 0.7）', () => {
+    assert.strictEqual(m3.launchBuyBundleWaves, 3);
+    assert.strictEqual(m3.launchBundleWaveMinWallets, 8);
+    assert.strictEqual(m3.launchBundleWaveMaxBnb, 0.5);
+  });
+
+  // 尘线以下钱包不比成波（10 户 ×0.01 < holderDustBnb 0.015）
+  const fa4 = newFA();
+  feed(fa4, Array.from({ length: 10 }, (_, i) => ({ timestamp: T0 + 1000, block_number: 40, log_index: i,
+    sender_address: 'h' + i, trader_address: '0xh' + i, bnb_amount: 0.01 })));
+  const m4 = F(fa4, T0 + 5000);
+  check('Zb5 尘线：10 户各 0.01（<0.015）不算波 → 两键 0/0', () => {
+    assert.strictEqual(m4.launchBuyBundleWaves, 0);
+    assert.strictEqual(m4.launchBundleWaveMinWallets, 0);
+    assert.strictEqual(m4.launchBundleWaveMaxBnb, 0);
+  });
+
+  // 出窗冻结：窗后第三波不改冻结值
+  const fa5 = newFA();
+  feed(fa5, mk10('p', 510, 1000, 0.04));
+  feed(fa5, mk10('q', 511, 1600, 0.05));
+  feed(fa5, [{ timestamp: T0 + 92000, block_number: 600, log_index: 0, sender_address: 'z1', trader_address: '0xz1', bnb_amount: 0.1 }]); // 关窗
+  const frozen = F(fa5, T0 + 93000);
+  feed(fa5, mk10('r', 620, 95000, 0.03));
+  const after = F(fa5, T0 + 100000);
+  check('Zb6 出窗冻结：最早两波 10/0.5 保持，窗外第三波不计', () => {
+    assert.strictEqual(frozen.launchBundleWaveMinWallets, 10);
+    assert.strictEqual(frozen.launchBundleWaveMaxBnb, 0.5);
+    assert.strictEqual(after.launchBundleWaveMinWallets, frozen.launchBundleWaveMinWallets);
+    assert.strictEqual(after.launchBundleWaveMaxBnb, frozen.launchBundleWaveMaxBnb);
+  });
+
+  // defer 乱序回推收敛 + 快照透传 + 探针收键 + 零默认键注册
+  const fa6 = newFA();
+  const rows6 = [...mk10('a', 562, 1000, 0.07224), ...mk10('b', 573, 1600, 0.06386)];
+  feed(fa6, [...rows6].map((r, i) => rows6[(i * 7 + 3) % rows6.length]));
+  const m6 = F(fa6, T0 + 5000);
+  check('Zb7 乱序回推：两键 10/0.7224 同值；FactorBuilder 透传 + 探针收键', () => {
+    assert.strictEqual(m6.launchBundleWaveMinWallets, 10);
+    assert.strictEqual(m6.launchBundleWaveMaxBnb, 0.7224);
+    const fbSrc = fs.readFileSync(path.join(ROOT, 'src', 'trading-engine', 'core', 'FactorBuilder.js'), 'utf8');
+    assert.ok(/launchBundleWaveMinWallets: factorResults\.launchBundleWaveMinWallets \?\? null/.test(fbSrc));
+    assert.ok(/launchBundleWaveMaxBnb: factorResults\.launchBundleWaveMaxBnb \?\? null/.test(fbSrc));
+    const keys = newFA().getFactorKeys();
+    assert.ok(keys.has('launchBundleWaveMinWallets') && keys.has('launchBundleWaveMaxBnb'), '探针未收键');
+    assert.ok(src.includes("'launchBundleWaveMinWallets', 'launchBundleWaveMaxBnb'"));
+  });
+}
+
 // ═══════════════ AA. T180 首两波大部队×高占比（0x17b0 案 FA 键事实 + 迁移指针） ═══════════════
 // 2026-11-18 0x17b09420d03be61401cdfaf57160b3e6f8737777 案（bt-v147 复盘）：t+0s
 // 单鲸 0.50B 首块 → t+1s 第二块（相邻 883+884 同秒）8 钱包挤入 1.26B（0.1861×2

@@ -1056,13 +1056,13 @@ const _LAUNCH_BUNDLE_FACTOR_KEYS = [
     'launchBundleClusterSize', 'launchBundleClusterSharePct', 'launchEqualClusterWallets',
     'launchEqualClusterBnb', 'launchFirstBlockWallets', 'launchFirstWaveWallets',
     'launchBigBuyBnb', 'launchSellBundleClusterSize', 'launchBuyBundleWaves',
-    'launchBuyBundleDominancePct',
+    'launchBuyBundleDominancePct', 'launchBundleWaveMinWallets', 'launchBundleWaveMaxBnb',
 ];
 const _LAUNCH_BUNDLE_ZERO = Object.freeze({
     launchBundleClusterSize: 0, launchBundleClusterSharePct: 0, launchEqualClusterWallets: 0,
     launchEqualClusterBnb: 0, launchFirstBlockWallets: 0, launchFirstWaveWallets: 0,
     launchBigBuyBnb: 0, launchSellBundleClusterSize: 0, launchBuyBundleWaves: 0,
-    launchBuyBundleDominancePct: 0,
+    launchBuyBundleDominancePct: 0, launchBundleWaveMinWallets: 0, launchBundleWaveMaxBnb: 0,
 });
 const _SWEEP_BLOCK_FACTOR_KEYS = ['maxBlockBuyWallets', 'postSweepMedBlockBuyBnb'];
 const _BIG_HOLDER_FACTOR_KEYS = ['bigHolderPresent', 'bigHolderTotal', 'bigHolderShare'];
@@ -7091,14 +7091,34 @@ class FourMemeFactorAggregator extends EventEmitter {
         // vs 下一档 25%）。ladder v31 G4 绝对 veto 载体（无年龄放行无破发豁免——T177
         // 同形；案源信号 t+19s 两波已成形，live 部分窗值即拦）。空窗 0 有证据零值；
         // null wallet 行不入（少计宁漏）。
+        // T357（2026-12-17 回本猴 0xd3ef1879…7777 案，用户裁定「2 个最前期主买区块，都是
+        // 超小额超多钱包捆绑」）：在两波捆绑买入判据（n≥5 尘线钱包同块买入）之上，取
+        // **最早两个波次块**（按块号升序前两块）的较小钱包数与较大尘线钱包买入额——
+        // 「前期主买区块金额过小」不能看全史 maxBlockBuyBnb/top2BlockBuyBnb：案源后期
+        // 有 0.31/0.37/0.20 的单笔大额买入（钱包数仅 2，不成捆绑波次）会把全史键拉高，
+        // 而最前期两个主买波次块（blk 139804562 10 户 0.7224 B / blk 139804573 10 户
+        // 0.6386 B）都是每钱包 ~0.065B 的超小额超多钱包捆绑。不足两波 → 0（fail-open
+        // 方向由门臂判据决定）；块买入额四位小数与 launchEqualClusterBnb 同款。
         const waveDust = this._fp.holderDustBnb || 0;
         let buyWaves = 0, waveBnb = 0;
-        for (const bm of state._launchBlockBuys.values()) {
+        const waveBlocks = [];
+        for (const [blk, bm] of state._launchBlockBuys) {
             let n = 0, bnb = 0;
             for (const [w, v] of bm) {
                 if ((state._launchWalletBuys.get(w) || 0) >= waveDust) { n++; bnb += v; }
             }
-            if (n >= LAUNCH_BUNDLE_WAVE_MIN_WALLETS) { buyWaves++; waveBnb += bnb; }
+            if (n >= LAUNCH_BUNDLE_WAVE_MIN_WALLETS) {
+                buyWaves++;
+                waveBnb += bnb;
+                waveBlocks.push({ blk, n, bnb });
+            }
+        }
+        let waveMinWallets = 0, waveMaxBnb = 0;
+        if (waveBlocks.length >= 2) {
+            waveBlocks.sort((a, b) => a.blk - b.blk);
+            const firstTwo = waveBlocks.slice(0, 2);
+            waveMinWallets = Math.min(firstTwo[0].n, firstTwo[1].n);
+            waveMaxBnb = parseFloat(Math.max(firstTwo[0].bnb, firstTwo[1].bnb).toFixed(4));
         }
         const waveDomPct = state._launchBuyBnb > 0 ? waveBnb / state._launchBuyBnb * 100 : 0;
         return {
@@ -7112,6 +7132,8 @@ class FourMemeFactorAggregator extends EventEmitter {
             launchSellBundleClusterSize: sellClusterSize,
             launchBuyBundleWaves: buyWaves,
             launchBuyBundleDominancePct: Math.round(waveDomPct * 10) / 10,
+            launchBundleWaveMinWallets: waveMinWallets,
+            launchBundleWaveMaxBnb: waveMaxBnb,
         };
     }
 
@@ -9059,6 +9081,10 @@ class FourMemeFactorAggregator extends EventEmitter {
             // ladder v31 G4 绝对 veto 载体；口径见 _launchBundleFactors
             launchBuyBundleWaves: launch.launchBuyBundleWaves,
             launchBuyBundleDominancePct: launch.launchBuyBundleDominancePct,
+            // T357（2026-12-17 回本猴案）最早两个捆绑波次块的最小钱包数 / 最大块买入额——
+            // 做市买点帧门 mm_thin_main_blocks 载体；口径见 _launchBundleFactors
+            launchBundleWaveMinWallets: launch.launchBundleWaveMinWallets,
+            launchBundleWaveMaxBnb: launch.launchBundleWaveMaxBnb,
             // TOP1 持仓集中度（2026-10-16 用户裁定门键；0=无持仓证据零值非 null；
             // 口径=链上交易者集中度，creator 预 mint 不在分子，见上方注释）
             top1HolderCircPct,
