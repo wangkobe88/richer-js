@@ -10524,3 +10524,37 @@ AND tradedBlkCount >= 3 AND minMaxBlockSpan >= 3
 - `src/market-analysis/point-type-router.js`：`market_maker_late_pit` 条件 `tokenAgeSec >= 90` → `tokenAgeSec >= 45`（其余 PT207 长窗口条款与 PT208 三臂过滤保持不变）；注册表/主包 P31 condition 同步；`scripts/deploy-trading-strategy.cjs` P31 同步。
 - 测试：`_test_mm_late_type`（LATE_COND/B4 边界 44.99、C2 红线 14 区间恢复 `{minAgeMinutes:0.75}`、B3 注释更新：SFM age60 首帧仍被 `actTradesPerSec30s=0.9<1.5` 拒）、全 test PT210→PT211 版本锁同步；`_test_prior_buyers_gone_arm` C8 版本锁补 PT211/FP111（并行 T366）；相关单测全绿。
 - 效果预期（该票）：按新判据应在 06:38:53Z（age 52s）即首次判别成立并触发（提前约 41s）；五窗引擎 A/B 尚未重跑（待用户需要/主包部署 v141 后按最新基线对照）。
+
+---
+
+## T366 做市买点帧门·多钱包捆绑买盘占比臂收窄为「小额捆绑才拦」（`mm_multi_wallet_bundle` FP111 / PT210；2026-12-17；五窗引擎 A/B Δ净 +0.2398 B）
+
+*起因*：用户看第 0 窗回测 `w0-1216-1217`（`dfe3d767`）票 CARDS `0x03a5df0cec593787cbf55b7bb47b1603060d7777` 信号页——两条买入信号被拦（P29 早买 `mm_early_high_ath` 152.65%；P26 普通做市 `mm_multi_wallet_bundle` 71.43%），拦截后最高 +413%。用户「CARDS 算很舒适，虽然多捆绑 block 很多，但是有大有小，完全不一致，跟之前要控的形态还是差异比较大的」→「捆绑买入算是做市币一种较为常见的操盘手段，真正有问题的不是捆绑买入为主，而是小额捆绑买入为主（庄无钱）」→「应该豁免捆绑钱包购买额度较大的票」「我的建议是「多钱包块内每钱包买额的中位」，阈值根据数据分析定一个，不要大范围一个阈值一次 A/B」。
+
+*数据依据（五窗 = w0-1216-1217 + t357c-arm-w48-1..4，PT201/FP107 基线，本臂命中 180 条信号 / 180 票，全为 `market_maker_regular_pit` P26 首买；其中本臂唯一拦截 12 票、其余 168 条还同时命中其它做市臂）*：
+- 以 Fire 时刻 tick 重算「同块 ≥4 买入钱包块内每钱包该块累计买入额合并中位」：180 票分布 p10 0.072 / p25 0.097 / 中位 0.1175 / p75 0.153 / p90 0.20 BNB。
+- T325 案源票 三羊开泰 `0x33b2c464…7777` 中位 0.114 BNB（捆绑钱包均额 0.127 < 全体买家均额 0.147）→ 确属「小额捆绑为主」仍拦；CARDS 中位 0.163 BNB（块 211/212/213/218/220 为 4~6 钱包块、每钱包 0.02~0.27 高低错落，捆绑钱包均额 0.205 > 全体 0.193）→ 大额应豁免；整齐等额 6 钱包块（6×0.0613、6×0.329）出现在买点之后。
+- 线值定为 **0.14 BNB**：落在「11 张唯一拦截非豁免票最大 0.134（C2G）」与「CARDS 0.163」之间，避开类整数线（GAS 余量纪律）；命中豁免 66/180 票，12 张唯一拦截票中只放回 CARDS（0.163）与 DEVNET-3（0.206），其余 10 张（含 T325 案源 0.114）仍拦；168 条共拦票移除本臂后仍被其它激活臂拦。
+- 静态分桶（被拦未买 173 票后续 30 分钟最大涨幅，仅参考）：0~0.10 档中位 +23.7%、0.10~0.15 +30.3%、0.15~0.20 +38.3%、0.20~0.30 +14.9%；不构成单独定胜负依据，由引擎 A/B 裁定。
+
+*实现（main 提交 `56d46aba`）*：
+- `src/services/FourMemeFactorAggregator.js`：state 新 Map `_blockBuyWalletBnbAll`（全史 blk → Map(买入钱包 → 该块累计买入 BNB)，写点=`_blockBuyWalletsAll` 同处钱包段/真 sender/每行恰一次，累加序无关 → defer 乱序收敛；全史不裁）；读点（`_need('bundle4WalletPerWalletMedianBnb')` 守护）对块内买入钱包数 ≥4 的各块，取全部钱包在该块的累计买额合并中位数（偶数取中间两数均值、4 位小数；无 ≥4 钱包块 = null 缺证据）；发射普通键 `bundle4WalletPerWalletMedianBnb`（因子表字面量无展开）。`_test_fourmeme_fa_factors` ADDED_KEYS 同步。
+- `src/market-analysis/factor-pre-buy-check.js`：`armMmMultiWalletBundle` 双条件——`bundle4WalletBuyerSharePct >= 60`（原 `MM_MULTI_WALLET_BUNDLE_MIN_SHARE_PCT=60`）∧ `bundle4WalletPerWalletMedianBnb < 0.14`（新常量 `MM_MULTI_WALLET_BUNDLE_SMALL_PER_WALLET_MEDIAN_BNB=0.14`，严格小于；任一键缺席/非有限数 fail-open）；门行 label 改「参与结构·小额多钱包捆绑买盘占比过高」、value 展示两读数、line 写双条件；`FACTOR_PREBUY_VERSION` FP110 → **FP111**；导出新常量。
+- `src/market-analysis/point-type-router.js`：`POINT_TYPE_VERSION` PT209 → **PT210**（注册表 policy 激活清单不变——`mm_multi_wallet_bundle` 仍仅 `market_maker_regular_pit` 激活、`mm_early_confirm` 不激活且确认帧补门跳过）。
+- 单测：`test/_test_mm_multi_wallet_bundle_arm.cjs` 22 条（真值表双条件/大额豁免/恰线 0.14/缺键 fail-open；FA 新键 B10 口径 + B11 两阶段乱序收敛；源码锁/文案）；`_test_mm_pull_speed_arms.cjs` 等全 test 目录版本锁同步（FP110→FP111 / PT209→PT210）；相关单测全绿。
+
+*五窗引擎 A/B（182 隔离工作树 `/home/ubuntu/richer-js-t366`；同配置同窗口同包 `trading-standard-v1 v140`、基线 11 类激活表、FROZEN_MODE=all；arm = `56d46aba`（PT210/FP111，新判据）vs ctl = `5d1c67f5`（PT209/FP110，旧判据）；仅差本次臂判据改动；tag `t366-arm` / `t366-ctl`）*：
+- 实验行：arm w0 `870e704d-0f3b-468e-a422-de2716cea8ce` / w1 `a4adcce2-8b58-4afd-b07b-97f71fea8f55` / w2 `9a2b7474-03c8-4f32-bb3a-0bc33868f7e1` / w3 `b01f7b0d-3a05-4fe5-985a-4c6741c4e212` / w4 `39d5f246-7287-4a30-9975-f70e4d719387`；ctl w0 `4bcad813-d780-47aa-b32f-6b33987b776a` / w1 `8c144571-7076-4a76-8385-665393a1a00c` / w2 `c86a457d-d577-46fa-a485-193da6a707a6` / w3 `8c0b0278-305c-44cd-8033-f42542ef1c6b` / w4 `b4908daf-1a7c-4392-bb15-0dd2c10d0778`。
+
+| 窗 | ctl 票/胜率/净额/ROI | arm 票/胜率/净额/ROI | Δ净（B） |
+|---|---|---|---|
+| w0 | 38 / 42.11% / −0.0183 / −0.22% | 39 / 43.59% / +0.2330 / +2.77% | **+0.2513** |
+| w1 | 122 / 53.28% / +4.1526 / +14.94% | 122 / 53.28% / +4.1526 / +14.94% | 0 |
+| w2 | 123 / 50.41% / +3.6876 / +13.36% | 123 / 50.41% / +3.6876 / +13.36% | 0 |
+| w3 | 90 / 56.67% / +7.3208 / +35.89% | 91 / 56.04% / +7.3093 / +35.48% | **−0.0115** |
+| w4 | 29 / 55.17% / +1.6032 / +23.58% | 29 / 55.17% / +1.6032 / +23.58% | 0 |
+| **合计** | **402 票 / 210 胜 52.24% / +16.7457 B / 成本 90.80 / ROI 18.44%** | **404 票 / 211 胜 52.23% / +16.9856 B / 成本 91.20 / ROI 18.62%** | **Δ净 +0.2398 B / Δ票 +2 / Δ胜率 −0.01pt / ΔROI +0.18pt** |
+
+- 两臂交易差异恰 2 票（与静态预测逐位一致）：w0 **CARDS** `0x03a5df0cec593787cbf55b7bb47b1603060d7777`（arm-only P26 买入，**+0.2513 B**）；w3 **DEVNET-3** `0xaa9369c0124bdee8431a1b3eb0871fa949097777`（arm-only P26 买入，**−0.0115 B**）；w1/w2/w4 逐位相同。合计 10 个回测任务 `RC=0 / ERROR=0 / WRITE_FAIL=0 / GATE_EXC=0`。
+
+*状态*：代码已落 main（`56d46aba`）；策略包 policy 未动（仍含本臂，无需重新部署主包）；182 五窗 10 条 A/B 实验行保留。T325 案源票（0.114）仍被拦；大额捆绑（每钱包买额中位 ≥0.14 BNB）豁免。
