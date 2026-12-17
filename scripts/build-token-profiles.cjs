@@ -190,9 +190,12 @@ async function main(opts = {}) {
     // ── experiment_tokens：token 全集 + totalSupply（raw_api_data，mine 路 2 同构）──
     const tokens = [];
     for (let off = 0; ; off += 1000) {
+      // 复合排序 (created_at, token_address)：仅 created_at 排序时同批批量插入的行全部并列（实测回测窗口实验 9297 行
+      // created_at 全等），PostgREST 对并列行不保证跨页稳定 → range 翻页静默漏行（实测漏 131 票）。token_address
+      // 作次级键让不同票全序确定；并列残差只剩同一 token 的重复行（token 级去重不受影响）。
       const { data, error } = await sb.from('experiment_tokens')
         .select('token_address, raw_api_data, created_at')
-        .eq('experiment_id', srcId).order('created_at', { ascending: true }).range(off, off + 999);
+        .eq('experiment_id', srcId).order('created_at', { ascending: true }).order('token_address', { ascending: true }).range(off, off + 999);
       if (error) throw new Error('experiment_tokens 查询失败: ' + error.message);
       tokens.push(...(data || []));
       if (!data || data.length < 1000) break;

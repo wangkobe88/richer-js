@@ -108,6 +108,23 @@ function execQuery(q) {
     const key = (x) => (o.c === 'block_time' ? Date.parse(x[o.c]) : x[o.c]);
     rows = [...rows].sort((x, y) => { const a = key(x), b = key(y); return (a < b ? -1 : a > b ? 1 : 0) * (o.asc ? 1 : -1); });
   }
+  // experiment_tokens：模拟 PostgREST 对「排序键完全并列」行不保证跨页稳定——并列组按页偏移旋转；
+  // 仅当查询缺次级排序键时才产生并列（回测窗口实验真实事故：created_at 全等单键排序 → range 翻页漏 131 票）
+  if (q.table === 'experiment_tokens' && q.o.length) {
+    const kv = (o, r) => (o.c === 'block_time' || o.c === 'created_at' ? Date.parse(r[o.c]) : r[o.c]);
+    const eqAll = (x, y) => q.o.every((o) => kv(o, x) === kv(o, y));
+    const off0 = q.rng ? q.rng[0] : 0;
+    const out = []; let i = 0;
+    while (i < rows.length) {
+      let j = i + 1;
+      while (j < rows.length && eqAll(rows[i], rows[j])) j++;
+      const g = rows.slice(i, j);
+      const sh = g.length > 1 ? (off0 * 131) % g.length : 0;
+      for (let k = 0; k < g.length; k++) out.push(g[(k + sh) % g.length]);
+      i = j;
+    }
+    rows = out;
+  }
   if (q.table === 'wss_price_ticks' && inFilter) {
     if (F.fail && F.fail.tickQueryForToken && inFilter.v.includes(F.fail.tickQueryForToken)) {
       return { data: null, error: { message: 'canceling statement due to statement timeout' } };
@@ -210,7 +227,7 @@ function buildFixture() {
   // ── --experiment 口径：回测实验 → 源实验；experiment_tokens 1050 行（同 token 多行）──
   F.tables.experiments.push({ id: 'exp-bt-0001', config: { backtest: { sourceExperimentId: 'exp-src-0002' } } });
   for (let j = 0; j < EXP_UNIQUE + EXP_DUP; j++) {
-    F.tables.experiment_tokens.push({ experiment_id: 'exp-src-0002', token_address: addr(EXP_FIRST_IDX + (j < EXP_UNIQUE ? j : j - EXP_UNIQUE)), raw_api_data: { totalSupply: 777 }, created_at: iso(LATEST_MS - 40 * 86400000 + j * 1000) });
+    F.tables.experiment_tokens.push({ experiment_id: 'exp-src-0002', token_address: addr(EXP_FIRST_IDX + (j < EXP_DUP ? j : j - EXP_DUP)), raw_api_data: { totalSupply: 777 }, created_at: iso(LATEST_MS - 40 * 86400000) });   // 全部并列（回测窗口实验批量插入真实形状）；50 重复行在前（跨页并列失稳会漏掉尾部唯一票）
   }
   for (let j = 0; j < 5; j++) {   // 源实验前 5 票给 ticks（涨幅基数断言用）
     let ts = LATEST_MS - 39 * 86400000, mx = 0;
@@ -362,6 +379,10 @@ const chunkOf = (i, ch) => SORTED.slice(i * ch, (i + 1) * ch);
     ok(F.createPages === 0 && !linesWith(R.lines, '--days ').length, 'D5 --experiment 单口径不触发时间窗取票');
     const P2 = parseTokenProfileRun(R.lines.join('\n'));
     ok(P2.tokens === EXP_UNIQUE && P2.written === EXP_UNIQUE && P2.ticks === 200 && P2.tokens_with_ticks === 5, `D6 协议行：${P2.tokens} token / ticks ${P2.ticks} / 有 tick ${P2.tokens_with_ticks} / 写入 ${P2.written}`);
+    // D7 事故现场反证：experiment_tokens 1050 行 created_at 全等（真实回测窗口实验形状）→ 单键 created_at 排序
+    // 跨页并列不稳定必漏行（桩按页偏移旋转并列组 → 漏走 50 行）；复合排序 (created_at, token_address) 全量不漏
+    ok(P2.tokens === EXP_UNIQUE && P2.written === EXP_UNIQUE && tok[0] === `token 全集 ${EXP_UNIQUE}`,
+      `D7 created_at 全并列 + 跨页：复合排序 (created_at, token_address) 全量不漏（${tok[0]}）`);
   }
 
   console.log('E. 断点续跑');
