@@ -186,7 +186,7 @@ console.log('C. 注册表 / policy / 显式激活臂登记');
 const ENTRY = PTR.POINT_TYPES.find((t) => t.id === ID);
 check('C1 版本 FP110 / PT195', () => {
   assert.strictEqual(FP.FACTOR_PREBUY_VERSION, 'FP110');
-  assert.strictEqual(PTR.POINT_TYPE_VERSION, 'PT208');
+  assert.strictEqual(PTR.POINT_TYPE_VERSION, 'PT209');
 });
 check('C2 high_hold_retail policy：skip + factorCheckArmActivate 九条（T345 移除 ARM_E 休眠；原五条 + T344 两条 - machineNetBuy + T348 ARM_H + T349 ARM_I + T350 ARM_J）', () => {
   assert.deepStrictEqual(ENTRY.policy, {
@@ -649,7 +649,7 @@ check('G7 前端镜像 + 模板版本 ≥473 + 源码锁（导出 / 激活集 / 
   assert.ok(fp.includes('...highHoldThinRoundtripCode, ...highHoldThinTurnoverCode, ...highHoldMa60DeepFallCode, ...highHoldNearPeakHighCapCode, ...highHoldHolderShrinkCode, ...mmThinMainBlocksCode, ...mmTailQuietCode];'));
   assert.ok(fp.includes('highHoldThinRoundtrip, highHoldThinTurnover, highHoldMa60DeepFall, highHoldNearPeakHighCap, highHoldHolderShrink, mmThinMainBlocks, mmTailQuiet, holderTrendLoss,'));
   const rsrc = fs.readFileSync(path.join(ROOT, 'src/market-analysis/point-type-router.js'), 'utf8');
-  assert.ok(/const POINT_TYPE_VERSION = 'PT208';/.test(rsrc) && /PT190=2026-12-16 T348/.test(rsrc) && /PT189=2026-12-16 T341 续二/.test(rsrc) && /PT188=2026-12-16 T345/.test(rsrc) && /PT187=2026-12-16 T344/.test(rsrc) && /PT186=2026-12-16 T339/.test(rsrc));
+  assert.ok(/const POINT_TYPE_VERSION = 'PT209';/.test(rsrc) && /PT190=2026-12-16 T348/.test(rsrc) && /PT189=2026-12-16 T341 续二/.test(rsrc) && /PT188=2026-12-16 T345/.test(rsrc) && /PT187=2026-12-16 T344/.test(rsrc) && /PT186=2026-12-16 T339/.test(rsrc));
 });
 check('G8 触发层零改动：高点站住臂 condition 全文不变，T344/T348/T349 四臂只在门层（policy.factorCheckArmActivate 末位）', () => {
   assert.ok(!ENTRY.condition.includes('exactRoundTripSellSharePct') && !ENTRY.condition.includes('crossWalletExactSellCount'));
@@ -714,7 +714,7 @@ check('H5 前端镜像 + 模板 ?v=476 + 源码锁（导出 / 激活清单末位
   assert.ok(fp.includes('...highHoldMa60DeepFallCode, ...highHoldNearPeakHighCapCode, ...highHoldHolderShrinkCode, ...mmThinMainBlocksCode, ...mmTailQuietCode];') && fp.includes('highHoldMa60DeepFall, highHoldNearPeakHighCap, highHoldHolderShrink, mmThinMainBlocks, mmTailQuiet, holderTrendLoss,'));
   assert.ok(fp.includes("high_hold_ma60_deep_fall: 'entry',"));
   const rsrc = fs.readFileSync(path.join(ROOT, 'src/market-analysis/point-type-router.js'), 'utf8');
-  assert.ok(/const POINT_TYPE_VERSION = 'PT208';/.test(rsrc) && /PT190=2026-12-16 T348/.test(rsrc));
+  assert.ok(/const POINT_TYPE_VERSION = 'PT209';/.test(rsrc) && /PT190=2026-12-16 T348/.test(rsrc));
   assert.ok(rsrc.includes("'high_hold_thin_turnover', 'high_hold_ma60_deep_fall', 'high_hold_near_peak_high_cap', 'high_hold_holder_shrink'],"));
   assert.ok(!ENTRY.condition.includes('priceMa60SlopePct'));
   assert.deepStrictEqual(ENTRY.policy.factorCheckArmActivate[ENTRY.policy.factorCheckArmActivate.length - 1], ARM_J);
@@ -799,7 +799,7 @@ check('I7 前端镜像 + 模板 ?v=476 + 源码锁（导出 / 激活清单末位
   assert.ok(fp.includes('...highHoldNearPeakHighCapCode, ...highHoldHolderShrinkCode, ...mmThinMainBlocksCode, ...mmTailQuietCode];') && fp.includes('highHoldNearPeakHighCap, highHoldHolderShrink, mmThinMainBlocks, mmTailQuiet, holderTrendLoss,'));
   assert.ok(fp.includes("high_hold_near_peak_high_cap: 'entry',"));
   const rsrc = fs.readFileSync(path.join(ROOT, 'src/market-analysis/point-type-router.js'), 'utf8');
-  assert.ok(/const POINT_TYPE_VERSION = 'PT208';/.test(rsrc) && /PT191=2026-12-16 T349/.test(rsrc));
+  assert.ok(/const POINT_TYPE_VERSION = 'PT209';/.test(rsrc) && /PT191=2026-12-16 T349/.test(rsrc));
   assert.ok(rsrc.includes("'high_hold_ma60_deep_fall', 'high_hold_near_peak_high_cap', 'high_hold_holder_shrink'],"));
   assert.ok(!ENTRY.condition.includes('mcapFromPeakPct'));
   assert.deepStrictEqual(ENTRY.policy.factorCheckArmActivate[ENTRY.policy.factorCheckArmActivate.length - 1], ARM_J);
@@ -942,7 +942,7 @@ check('J7 ★hold 臂源锁（零 FA 新键）：快照 ticks 读取（非 trend
   assert.ok(fp.includes("id: 'high_hold_holder_shrink', label: '参与结构·峰后持币人数净减少',"));
   assert.ok(!/trendFactors[^;\n]*holderShrinkStats/.test(fp));
   const rsrc = fs.readFileSync(path.join(ROOT, 'src/market-analysis/point-type-router.js'), 'utf8');
-  assert.ok(/const POINT_TYPE_VERSION = 'PT208';/.test(rsrc) && /PT192=2026-12-16 T350/.test(rsrc));
+  assert.ok(/const POINT_TYPE_VERSION = 'PT209';/.test(rsrc) && /PT192=2026-12-16 T350/.test(rsrc));
   assert.ok(rsrc.includes("'high_hold_ma60_deep_fall', 'high_hold_near_peak_high_cap', 'high_hold_holder_shrink'],"));
   assert.ok(!ENTRY.condition.includes('holdersNow') && !ENTRY.condition.includes('holdersAtHigh'));
   assert.deepStrictEqual(ENTRY.policy.factorCheckArmActivate[ENTRY.policy.factorCheckArmActivate.length - 1], ARM_J);

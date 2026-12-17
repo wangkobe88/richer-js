@@ -65,7 +65,7 @@ const MM_TYPE_COND = 'boughtByPointType IS NOT NULL AND lastExitKind == \'mm_exi
     + 'AND (tradedBlkConcPct < 60 OR tradedBlkConcPct IS NULL) '
     + 'AND (tradedBlkChg5Pct >= 0 AND (tradedBlkChg5Pct < 40 OR tradedBlkConcPct < 60) OR tradedBlkChg5Pct IS NULL) '
     + 'AND secSinceLastExit <= 300 '
-    + 'AND currentVsLaunchPct >= 80 AND currentVsLaunchPct <= 200';
+    + 'AND currentVsLaunchPct >= 80 AND currentVsLaunchPct <= 300';
 
 console.log('A. classifyExitKind 纯函数（离场腿签名 → kind）');
 {
@@ -205,7 +205,7 @@ console.log('D. 注册表两类型逐字锁');
             assert.strictEqual(R.POINT_TYPES[1].id, STALL);
             assert.strictEqual(R.POINT_TYPES[2].id, MM);
             // 版本锁随注册表 bump 同步（2026-12-04：PT125→PT133，PT126~PT133=做市买入规则逐刀）
-            assert.strictEqual(R.POINT_TYPE_VERSION, 'PT208');
+            assert.strictEqual(R.POINT_TYPE_VERSION, 'PT209');
         });
     check('D2 判据 / policy 逐字',
         () => {

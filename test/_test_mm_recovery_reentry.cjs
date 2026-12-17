@@ -60,7 +60,7 @@ const MM_TYPE_COND = 'boughtByPointType IS NOT NULL AND lastExitKind == \'mm_exi
     + 'AND (tradedBlkConcPct < 60 OR tradedBlkConcPct IS NULL) '
     + 'AND (tradedBlkChg5Pct >= 0 AND (tradedBlkChg5Pct < 40 OR tradedBlkConcPct < 60) OR tradedBlkChg5Pct IS NULL) '
     + 'AND secSinceLastExit <= 300 '
-    + 'AND currentVsLaunchPct >= 80 AND currentVsLaunchPct <= 200';
+    + 'AND currentVsLaunchPct >= 80 AND currentVsLaunchPct <= 300';
 const MM_LEG_COND = MM_TYPE_COND
     + ' AND rebought IS NULL AND max10sDropPct <= 30 AND tokenAgeSec >= 15 AND (tokenAgeSec <= 1200 OR lifetimeTradeVolumeBnb <= 10)';
 const ev = new ConditionEvaluator();
@@ -158,7 +158,7 @@ console.log('C. 注册表类型 mm_recovery_reentry 逐字锁');
         assert.strictEqual(R.POINT_TYPES[1].id, 'stall_recovery_reentry');
         assert.strictEqual(R.POINT_TYPES[2].id, MM);
         assert.strictEqual(R.POINT_TYPES[3].id, 'famous_holder_cold_pit');
-        assert.strictEqual(R.POINT_TYPE_VERSION, 'PT208');
+        assert.strictEqual(R.POINT_TYPE_VERSION, 'PT209');
     });
     check('C2 判据逐字 + policy 全豁+塞单门 + label', () => {
         assert.strictEqual(t.condition, MM_TYPE_COND);
@@ -257,11 +257,13 @@ console.log('E. 条件真值表（MM 类型判据 + P30 腿附加门）');
         assert.strictEqual(evalLeg({ secSinceLastExit: 300.01 }), false);
         assert.strictEqual(evalLeg({ secSinceLastExit: null }), false);
     });
-    check('E8 做市价位域 currentVsLaunchPct ∈ [80, 200] 恰线；null fail-closed', () => {
+    check('E8 做市价位域 currentVsLaunchPct ∈ [80, 300] 恰线；null fail-closed', () => {
         assert.strictEqual(evalLeg({ currentVsLaunchPct: 79.99 }), false);
         assert.strictEqual(evalLeg({ currentVsLaunchPct: 80 }), true);
         assert.strictEqual(evalLeg({ currentVsLaunchPct: 200 }), true);
-        assert.strictEqual(evalLeg({ currentVsLaunchPct: 200.01 }), false);
+        assert.strictEqual(evalLeg({ currentVsLaunchPct: 250 }), true);
+        assert.strictEqual(evalLeg({ currentVsLaunchPct: 300 }), true);
+        assert.strictEqual(evalLeg({ currentVsLaunchPct: 300.01 }), false);
         assert.strictEqual(evalLeg({ currentVsLaunchPct: null }), false);
     });
     check('E9 P30 附加门：rebought 写一次去重 / max10sDropPct<=30 防接盘 / 票龄 15s 下界 + T310 小盘子豁免', () => {
@@ -341,19 +343,20 @@ console.log('F. ★案源现场回归：w48-3 暖橘猫 0x4cf7ef44…7777 真实
         assert.ok(Math.abs(arm.buySnapshot.curVs - 108.01) < 0.05, `curVs=${arm.buySnapshot.curVs}`);
         assert.strictEqual(arm.buySnapshot.lastExitKind, null);
     });
-    check('F2 mm_exit 锁存后：01:09:29 起共 5 笔 tick 命中（riseLegSec>=15 确认上涨腿 + 四道质量门 + curVs∈[80,200]）', () => {
+    check('F2 mm_exit 锁存后：01:09:29 起共 19 笔 tick 命中（riseLegSec>=15 确认上涨腿 + 四道质量门 + curVs∈[80,300]）', () => {
         assert.strictEqual(arm.preExitHits, 0, '离场前不应命中');
-        assert.strictEqual(arm.hitTicks.length, 5);
+        assert.strictEqual(arm.hitTicks.length, 19);
         assert.strictEqual(arm.hitTicks[0].iso, '01:09:29');
         assert.strictEqual(arm.hitTicks[0].riseLegSec, 17);
-        assert.ok(arm.hitTicks[0].curVs >= 80 && arm.hitTicks[0].curVs <= 200);
+        assert.ok(arm.hitTicks[0].curVs >= 80 && arm.hitTicks[0].curVs <= 300);
         for (const h of arm.hitTicks) {
             assert.ok(h.riseLegSec >= 15 && h.riseLegAmplPct >= 5, JSON.stringify(h));
             assert.ok(h.riseConcentrationPct < 85 && h.tradedBlkConcPct < 60, JSON.stringify(h));
             assert.ok(h.secSinceLastExit <= 300 && h.max10sDropPct <= 30, JSON.stringify(h));
+            assert.ok(h.curVs >= 80 && h.curVs <= 300, JSON.stringify(h));
         }
-        // 最后一笔命中在 01:09:32（curVs=198.27 恰在 200 线上方前）；01:09:33 起 curVs>200 出域
-        assert.strictEqual(arm.hitTicks[arm.hitTicks.length - 1].iso, '01:09:32');
+        // 末笔命中在 01:10:32（curVs=298.35 恰在 300 线下）；之后 curVs>300 出域
+        assert.strictEqual(arm.hitTicks[arm.hitTicks.length - 1].iso, '01:10:32');
     });
     check('F3 命中帧点位分类 = mm_recovery_reentry（类型判据与腿条件同源）', () => {
         assert.ok(arm.hitTypeCount >= arm.hitTicks.length, `typeCount=${arm.hitTypeCount}`);

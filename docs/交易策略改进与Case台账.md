@@ -10489,3 +10489,22 @@ AND tradedBlkCount >= 3 AND minMaxBlockSpan >= 3
 - 回合口径归因（`tmp-round-pnl --by-type`，arm 五窗）：**`market_maker_late_pit` 自身 94 回合 / 胜率 44% / 净额 +2.3008 B / 成本 18.80 / ROI 12.24% / 逐轮中位 −1.8%**（w0 12 回合 −0.0461 / w1 29 回合 48% +0.9946 / w2 22 回合 64% +1.1728 / w3 21 回合 24% +0.0516 / w4 10 回合 50% +0.1279）。相对上一版（P31 297 回合 / 36% / ROI 3.78% / 中位 −5.0%）：回合 **−68%**、胜率 **+8pt**、ROI **+8.5pt**、中位 **+3.2pt**；相对 T363 初版（693 回合 / 22% / 2.62% / −10.7%）：回合 **−86%**、胜率 **+22pt**、ROI **+9.6pt**。整体 arm 票 698→**493**，相对 ctl 增量 +296→**+91（−69%）**，整体 ROI 差距由 −6.8pt 收窄到 **−1.8pt**。
 - 完整性：arm w0/w3/w4 `ERROR=0 WRITE_FAIL=0 GATE_EXC=0`；w1/w2 各 `ERROR=2`（均为瞬时 `BacktestWriteBuffer 更新信号失败: TypeError: fetch failed`；交易全成功、收益统计已写入；w1 1 条买信号未匹配，其余 0）。
 - 状态：代码已落 main（`966b2851`，PT208）；**主包 DB 仍 v139（P31 旧判据），v140 未部署**；后续若要激活缺省/复测需部署含 PT207 P31 条件的新主包并复跑最新基线。临时钉住包 `t363b-ctl-base-v139` / `t363b-late-window-arm` 留库待清理裁定。
+
+---
+
+## T360 落定续 回补 P30 `mm_recovery_reentry` 价位上限 `currentVsLaunchPct` 200 → 300（PT209 / 主包 v140；2026-12-17 用户裁定「落cap=300」）
+
+*起因*：T360 落定后扫 12 张被 `profitLockExit` 卖飞的毕业级右尾，10 张离场后零 P30 买回；FA 逐 tick 回放定位主阻断是 P30 价位域上限 `currentVsLaunchPct <= 200`（加上注册表 `mm_recovery_reentry` 类型判据也同锁 200，只改 P30 腿会让 >200 信号在点位分类层被丢弃「未归入任何点位类型」并白耗 `maxTriggers=1` 触发预算）。用户提出「应该也加了一条针对 mm_exit 的回补臂吧？currentVsLaunchPct <= 200 也可以调整」→ 试跑后裁定落 cap=300。
+
+*实现*：
+- `src/market-analysis/point-type-router.js`：注册表 `mm_recovery_reentry.condition` 末段 `currentVsLaunchPct >= 80 AND currentVsLaunchPct <= 200` → `<= 300`；`POINT_TYPE_VERSION` PT208 → **PT209**。
+- `scripts/deploy-trading-strategy.cjs`：主包 P30 腿 condition 同步 `currentVsLaunchPct <= 200` → `<= 300`（两层同文；其余判据/leg 形状零改动；卖腿/买腿位置零漂移）；ENTRY_DESC 加 T360 落定续前缀，随主包 **v140** 部署（同批含 T363 修订 P31 窗口加长 PT207；P31 `active:false` 未激活）。
+- 单测：`_test_mm_recovery_reentry.cjs`（MM_TYPE_COND 同步 300；E8 档位恰线 79.99/80/200/250/300/300.01/null；F2 案源暖橘猫重放命中由 5→19 笔，末笔 01:10:32 curVs=298.35）；`_test_corrective_reentry.cjs` MM_TYPE_COND 同步；全 test 目录 PT208→PT209 版本锁同步（55 处）。
+
+*五窗引擎 A/B（同代码 `282a37ee` + 钉住主包 `t364-pin-v139` 快照；对照=T364 arm 基线行 `3a02fa5d`/`704883ce`/`d2f7bac4`/`244f7696`/`24303ad4`；臂=在 `t360d` 工作树以临时提交 `54db849c` 仅同步注册表 `mm_recovery_reentry` 上限放宽至 600 使两层条件均能归类，配 cap300/cap600 臂包 `t360d-p30cap300` `474116b9` / `t360d-p30cap600` `75577ee8`；trades 真值口径）*：
+- 静态预扫 12 张右尾：cap250/300 接回 **肥强**（触发 curVs 228.3，+35s）/ **喜羊羊**（280.7，+1s）；cap600 再多 **1**（597.6，+18s）；其余 7 张（FLAPPY/PQS/¥/中式英语/FIST/WWMI/ALM）上限放到 ∞ 仍被上涨腿确认/质量门/`max10sDropPct<=30` 拦。
+- **cap=300 臂**（实验行 `t360e-cap300-w1..w4/w0` = `0e43397f`/`b7d50321`/`61149cb0`/`1bdde330`/`f3f97537`）：**402 票 / 209 胜(51.99%) / +16.2139 B / 成本 90.40 / ROI 17.94%**；基线 402 票 / 209 胜 / +16.0563 B / 成本 89.00 / ROI 18.04% → **Δ净 +0.1576 B / Δ胜率 0 / ΔROI −0.11pt / 成本 +1.40 B**。逐窗 Δ净 w1 −0.0054 / w2 −0.0255 / w3 −0.0112 / w4 **+0.1996** / w0 0。差异票：肥强 +0.1894（P30 05:11:02 接回 0.2 B → 05:12:27+05:12:35 卖 0.389 B）、喜羊羊 +0.0122、丁未 +0.0102；拖累 GOAT −0.0216 / UNLOST −0.0146 / 喵勒个咪 −0.0086 / BINYA −0.0034 / ¥ −0.0025 / 吴一把 −0.0020 / 吉儿羊 −0.0015（时间提前改卖点）。
+- **cap=600 臂**（`t360e-cap600-w1..w4/w0` = `1ead16a5`/`2f7c7b99`/`5dae4cd5`/`46ae0a2d`/`0f32ca4f`）：402 票 / 209 胜 / +16.1954 B / 成本 91.00 / ROI 17.80% → **Δ净 +0.1391 B / ΔROI −0.24pt / 成本 +2.00 B**；额外 `1` 仅 +0.0032，新增 羊来 −0.0137 / 币安火种 −0.0019 → 选 cap=300。
+- ⚠对拍上下文：基线为 T364 续（noBuyExit→mm_exit）之前代码 `282a37ee`，增量结论为 P30 上限在 T360/v139 环境下的相对效应；两臂运行期间仍有 182→Supabase `fetch failed` 瞬时写错误（runner rc=1，交易行完整、按 trades 真值口径统计）。实验行均已保留。
+
+*状态*：代码随 commit 落 main；主包 v140 部署见下一条补记/部署回读。
