@@ -411,7 +411,7 @@ async function testE() {
         check('E1c 买腿仅组装未停用腿（1 条 P1）且包缓存数组不被改写（3 条）',
             out.buyStrategies.length === 1 && out.buyStrategies[0].priority === 1 && self._strategyDefinition.buyLegs.length === 3
             && out.sellStrategies === self._strategyDefinition.sellLegs);
-        check('E1d 审计 strategyResolved.pointTypes：source=registry / 未激活=famous_holder_cold_pit,strongbacker_solo_dance,suspected_weak_zhuang,smart_money_trend_climb,steady_trend_climb,unfired_low_activity,high_hold_retail（PT216 三类缺省关 + PT222 弱庄缺省关 + T356/T317）/ 停用腿 [16,19]',
+        check('E1d 审计 strategyResolved.pointTypes：source=registry / 未激活=famous_holder_cold_pit,strongbacker_solo_dance,suspected_weak_zhuang,smart_money_trend_climb,steady_trend_climb,unfired_low_activity,high_hold_retail（PT216 三类缺省关 + PT223 弱庄缺省关 + T356/T317）/ 停用腿 [16,19]',
             self._strategyResolved.pointTypes.source === 'registry'
             && self._strategyResolved.pointTypes.inactive.join(',') === 'famous_holder_cold_pit,strongbacker_solo_dance,suspected_weak_zhuang,smart_money_trend_climb,steady_trend_climb,unfired_low_activity,high_hold_retail'
             && self._strategyResolved.pointTypes.active.includes('market_maker_rhythm_pit')

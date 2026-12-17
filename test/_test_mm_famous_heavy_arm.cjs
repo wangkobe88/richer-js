@@ -103,32 +103,32 @@ check('A3 探针含既有键 famousBuySharePct（零新增 FA 键）', () => {
 });
 
 console.log('B. 版本与注册 / 激活面 / 确认帧补门 / 门层分派');
-check('B1 版本 FP113 / PT222；常量 10；注册：显式激活臂集末位、门码末位 [本臂]、门码总数 74、类别=参与结构', () => {
-    assert.strictEqual(FP.FACTOR_PREBUY_VERSION, 'FP113');
-    assert.strictEqual(R.POINT_TYPE_VERSION, 'PT222');
+check('B1 版本 FP114 / PT223；常量 10；注册：显式激活臂集末位、门码末位 [本臂]、门码总数 74、类别=参与结构', () => {
+    assert.strictEqual(FP.FACTOR_PREBUY_VERSION, 'FP114');
+    assert.strictEqual(R.POINT_TYPE_VERSION, 'PT223');
     assert.strictEqual(FP.MM_FAMOUS_HEAVY_MIN_BUY_SHARE_PCT, 10);
     assert.ok(FP.ACTIVATION_ONLY_ARM_CODES.has(ARM));
-    assert.strictEqual([...FP.ACTIVATION_ONLY_ARM_CODES].slice(-(13))[0], ARM);
-    assert.strictEqual([...FP.ACTIVATION_ONLY_ARM_CODES].pop(), 'mm_empty_blk_rate');
+    assert.strictEqual([...FP.ACTIVATION_ONLY_ARM_CODES].slice(-(14))[0], ARM);
+    assert.strictEqual([...FP.ACTIVATION_ONLY_ARM_CODES].pop(), 'mm_low_block_liquidity');
     assert.deepStrictEqual(FP.GATE_ARM_CODES[ARM], [ARM]);
-    assert.strictEqual(Object.keys(FP.GATE_ARM_CODES).length, 75);
-    assert.strictEqual(Object.keys(FP.GATE_ARM_CODES).slice(-(13))[0], ARM);
-    assert.strictEqual(Object.keys(FP.GATE_ARM_CODES).pop(), 'mm_empty_blk_rate');
+    assert.strictEqual(Object.keys(FP.GATE_ARM_CODES).length, 76);
+    assert.strictEqual(Object.keys(FP.GATE_ARM_CODES).slice(-(14))[0], ARM);
+    assert.strictEqual(Object.keys(FP.GATE_ARM_CODES).pop(), 'mm_low_block_liquidity');
     assert.strictEqual(FP.factorGateCategory(ARM), 'participation');
     assert.strictEqual(FP.FACTOR_GATE_CATEGORY_BY_ID[ARM], 'participation');
 });
 check('B2 激活面：普通做市币（15 条末位）+ 早买确认（11 条末位）两个类型；其余类型一律不激活', () => {
     const on = R.POINT_TYPES.filter((t) => ((t.policy || {}).factorCheckArmActivate || []).includes(ARM)).map((t) => t.id);
     assert.deepStrictEqual(on, [MM_ID, EARLY_ID, 'market_maker_late_pit']);
-    assert.strictEqual(MM_POLICY().length, 17);
-    assert.strictEqual(MM_POLICY()[MM_POLICY().length - 3], ARM);
+    assert.strictEqual(MM_POLICY().length, 18);
+    assert.strictEqual(MM_POLICY()[MM_POLICY().length - 4], ARM);
     assert.strictEqual(EARLY_POLICY().length, 13);
     assert.strictEqual(EARLY_POLICY()[EARLY_POLICY().length - 4], ARM);
     assert.strictEqual(EARLY_POLICY()[EARLY_POLICY().length - 3], 'mm_early_high_ath');
     assert.strictEqual(EARLY_POLICY()[EARLY_POLICY().length - 2], 'mm_early_low_exact_sell');
 });
 check('B3 确认帧补门跳过：本臂在 CONFIRM_GATE_SKIP_ARM_CODES 末位；strip 后普通/早买 policy 均不含本臂、原 policy 不变；剥离后命中帧放行', () => {
-    assert.deepStrictEqual([...FP.CONFIRM_GATE_SKIP_ARM_CODES], ['mm_multi_wallet_bundle', 'mm_exact_roundtrip', 'mm_big_block_buy', 'mm_first_block_pump_fade', ARM, 'mm_tail_quiet']);
+    assert.deepStrictEqual([...FP.CONFIRM_GATE_SKIP_ARM_CODES], ['mm_multi_wallet_bundle', 'mm_exact_roundtrip', 'mm_big_block_buy', 'mm_first_block_pump_fade', ARM, 'mm_tail_quiet', 'mm_low_block_liquidity']);
     for (const [id, wantLen] of [[MM_ID, 11], [EARLY_ID, 12]]) {
         const p = pol(id);
         const stripped = FP.stripConfirmGateSkipArms(p);
@@ -193,10 +193,10 @@ check('C1 门行末位=本臂：label / value / line / 类别；键缺席值如�
     const r = FP.evaluateFactorPreBuy(cleanSnapshot(), { armAllow: [ARM], trendFactors: { [K]: 15.39 } });
     const ids = r.gates.map((g) => g.id);
     assert.ok(ids.length >= 71, `rows=${ids.length}`);
-    assert.strictEqual(ids[ids.length - (12)], 'high_hold_machine_net_buy');
-    assert.strictEqual(ids[ids.length - (11)], 'mm_early_high_ath');
-    assert.strictEqual(ids[ids.length - (13)], ARM);
-    assert.strictEqual(ids[ids.length - (14)], 'mm_first_block_pump_fade');
+    assert.strictEqual(ids[ids.length - (13)], 'high_hold_machine_net_buy');
+    assert.strictEqual(ids[ids.length - (12)], 'mm_early_high_ath');
+    assert.strictEqual(ids[ids.length - (14)], ARM);
+    assert.strictEqual(ids[ids.length - (15)], 'mm_first_block_pump_fade');
     const g = row(r);
     assert.strictEqual(g.label, '参与结构·famous买前参与过重');
     assert.ok(g.value.includes('15.39%'), g.value);
@@ -219,20 +219,20 @@ check('C2 信号页类别镜像对锁 + 模板脚本版本 ≥467 + 主包触发
 });
 check('C3 接线源码锁：版本行 / 常量 / 臂函数 / 门行 / onlyHits / buildFactorGates / 导出 / 注册表两处 policy / 确认帧 skip', () => {
     const fp = fs.readFileSync(path.join(ROOT, 'src', 'market-analysis', 'factor-pre-buy-check.js'), 'utf8');
-    assert.ok(fp.includes("const FACTOR_PREBUY_VERSION = 'FP113';") && fp.includes('T335 做市买点帧门·famous 买前参与过重臂 mm_famous_heavy'));
+    assert.ok(fp.includes("const FACTOR_PREBUY_VERSION = 'FP114';") && fp.includes('T335 做市买点帧门·famous 买前参与过重臂 mm_famous_heavy'));
     assert.ok(fp.includes('const MM_FAMOUS_HEAVY_MIN_BUY_SHARE_PCT = 10;'));
     assert.ok(fp.includes('function armMmFamousHeavy(tf)'));
     assert.ok(fp.includes("id: 'mm_famous_heavy', label: '参与结构·famous买前参与过重',"));
     assert.ok(fp.includes("mm_famous_heavy: 'participation'") && fp.includes("mm_famous_heavy: ['mm_famous_heavy']"));
-    assert.ok(fp.includes('...mmFirstBlockPumpFadeCode, ...mmFamousHeavyCode, ...highHoldMachineNetBuyCode, ...mmEarlyHighAthCode, ...mmEarlyLowExactSellCode, ...marketNewbornHotCode, ...highHoldThinRoundtripCode, ...highHoldThinTurnoverCode, ...highHoldMa60DeepFallCode, ...highHoldNearPeakHighCapCode, ...highHoldHolderShrinkCode, ...mmThinMainBlocksCode, ...mmTailQuietCode, ...mmEmptyBlkRateCode];'));
-    assert.ok(fp.includes('mmFirstBlockPumpFade, mmFamousHeavy, highHoldMachineNetBuy, mmEarlyHighAth, mmEarlyLowExactSell, marketNewbornHot, highHoldThinRoundtrip, highHoldThinTurnover, highHoldMa60DeepFall, highHoldNearPeakHighCap, highHoldHolderShrink, mmThinMainBlocks, mmTailQuiet, mmEmptyBlkRate, holderTrendLoss'));
+    assert.ok(fp.includes('...mmFirstBlockPumpFadeCode, ...mmFamousHeavyCode, ...highHoldMachineNetBuyCode, ...mmEarlyHighAthCode, ...mmEarlyLowExactSellCode, ...marketNewbornHotCode, ...highHoldThinRoundtripCode, ...highHoldThinTurnoverCode, ...highHoldMa60DeepFallCode, ...highHoldNearPeakHighCapCode, ...highHoldHolderShrinkCode, ...mmThinMainBlocksCode, ...mmTailQuietCode, ...mmEmptyBlkRateCode, ...mmLowBlockLiquidityCode];'));
+    assert.ok(fp.includes('mmFirstBlockPumpFade, mmFamousHeavy, highHoldMachineNetBuy, mmEarlyHighAth, mmEarlyLowExactSell, marketNewbornHot, highHoldThinRoundtrip, highHoldThinTurnover, highHoldMa60DeepFall, highHoldNearPeakHighCap, highHoldHolderShrink, mmThinMainBlocks, mmTailQuiet, mmEmptyBlkRate, mmLowBlockLiquidity, holderTrendLoss'));
     assert.ok(fp.includes('MM_FAMOUS_HEAVY_MIN_BUY_SHARE_PCT, armMmFamousHeavy,'));
-    assert.ok(fp.includes("const CONFIRM_GATE_SKIP_ARM_CODES = new Set(['mm_multi_wallet_bundle', 'mm_exact_roundtrip', 'mm_big_block_buy', 'mm_first_block_pump_fade', 'mm_famous_heavy', 'mm_tail_quiet']);"));
+    assert.ok(fp.includes("const CONFIRM_GATE_SKIP_ARM_CODES = new Set(['mm_multi_wallet_bundle', 'mm_exact_roundtrip', 'mm_big_block_buy', 'mm_first_block_pump_fade', 'mm_famous_heavy', 'mm_tail_quiet', 'mm_low_block_liquidity']);"));
     const rsrc = fs.readFileSync(path.join(ROOT, 'src', 'market-analysis', 'point-type-router.js'), 'utf8');
-    assert.ok(/const POINT_TYPE_VERSION = 'PT222';/.test(rsrc) && /PT181=2026-12-16 T335/.test(rsrc));
+    assert.ok(/const POINT_TYPE_VERSION = 'PT223';/.test(rsrc) && /PT181=2026-12-16 T335/.test(rsrc));
     assert.strictEqual((rsrc.match(/'mm_famous_heavy'/g) || []).length, 3, '注册表带引号臂码恰 3 处（普通做市币 + 早买确认 + T363 续后段做市三臂）');
     assert.ok(rsrc.includes("factorCheckArmActivate: ['mm_exact_roundtrip', 'mm_famous_heavy'],"), '后段做市两臂清单（PT217 删 mm_heavy_sell_pressure）');
-    assert.ok(rsrc.includes("'mm_big_block_buy', 'mm_first_block_pump_fade', 'mm_famous_heavy', 'mm_thin_main_blocks', 'mm_tail_quiet'],"));
+    assert.ok(rsrc.includes("'mm_big_block_buy', 'mm_first_block_pump_fade', 'mm_famous_heavy', 'mm_thin_main_blocks', 'mm_tail_quiet', 'mm_low_block_liquidity'],"));
     assert.ok(rsrc.includes("'mm_burst_then_dry', 'mm_holder_stall', 'mm_famous_heavy', 'mm_early_high_ath', 'mm_early_low_exact_sell', 'mm_thin_main_blocks'],"));
 });
 check('C4 案源帧回归（赵财神 w48-2 fire 帧）：famousBuySharePct=15.39 → 拒 reason=本臂；7.99 → 过', () => {

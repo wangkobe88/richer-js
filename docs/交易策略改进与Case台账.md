@@ -10855,3 +10855,24 @@ AND tradedBlkCount >= 3 AND minMaxBlockSpan >= 3
 
 *状态*：本地单测通过；待部署主包 v149 并跑五窗引擎 A/B（对照=PT220/FP112 + T373 控制包，仅差本门臂）。
 
+
+---
+
+## T375 做市买点帧门·低单块成交额弱庄臂 `mm_low_block_liquidity`（仅普通做市币激活；豁免=买笔占比高 ∧ 大户在场；FP113 → FP114 / PT222 → PT223；2026-12-18 用户裁定）
+
+*起因/裁定*：用户看 T370 五窗 w0 实验 `7217c324-77ef-45a5-8f77-ab8f03a81987` 票 GOAT `0xd4d84cc3ac6887550d8d9ad8a2bd40c1dfc27777` 信号页：「块数偏多，单块交易额平均有点小……感觉是弱庄，不倾向买」。查证：07:52:39.2Z P26 普通做市币买点（trigger 2）成交（fire 帧 tokenAgeSec 22.2 / tradedBlkCount 32 / blockLiquidityMedBnb 0.1989 B / 每块均额 0.26 B / 62 笔 / blockLiquidityCv 0.844 / buyCountRatioPct 66.13 / bigBuyersCount 16）；此前 5 条 P29 早买信号均被 `mm_pure_pair_share` 拦、07:52:35.6 P26 被 `mm_pulse_leg` 拦，执行帧 17 条激活臂全未命中；11 秒后被「下跌止损 B」清仓 −33.12%（−0.0662 B）。用户打开六张低块额赢家页（BINYA / NONSTOP / 羊眉吐气 / 破烂青蛙 / 白雪公猪 / 小吉白）后补充「有几个是被零散小钱包给稀释了，但是实际上活跃度极高，看看如何豁免」+「一个思路是豁免大户参与」→ 五窗静态验证后用户裁定「好，那就这么落」。
+
+*五窗静态（T370 基线 `t370-w0..w4` / PT219 / FP112 / 主包 v144；普通做市币已成交 139 回合；只读 `logs/mm-audit-20261217-t370/audit-w{0..4}.jsonl.gz`）*：
+- 裸判据 `blockLiquidityMedBnb <= 0.22`：30 回合 6 胜（20.0%）净 −0.286 B（赢家合计 +0.424 B；输家 24 个 −0.710 B）；逐窗命中净额 w0 −0.09 / w1 +0.07 / w2 −0.06 / w3 −0.03 / w4 −0.17。
+- 「大户参与」单轴否证：低块额组里亏损票大户反而更多（bigBuyersCount 中位 15 vs 赢家 10；launchBigBuyBnb 4.29 vs 3.19；PVP 0.3 级 4 vs 2；GOAT 自身 bigBuyersCount 16 / launchBigBuyBnb 4.40 / 0.3级×4 / maxBlockBuyBnb 0.98）→ T351 口径 `bigBuyersCount>=4` 30/30 全中；`>=8` 单独豁免留 6/6 赢家但放走 21/24 亏损（含 GOAT）净 −0.136 B。raw 活跃度（actTrades/actTotalBnb/笔速）同样亏损中位更高（29 vs 21 / 3.70 vs 2.83），无区分度。
+- 豁免 `buyCountRatioPct >= 73.9`（买笔占比=买笔数÷总笔数，卖压轻/小钱包买单活跃）：保留 6/6 赢家（BINYA 73.91/13、NONSTOP 74.00/10、羊眉吐气 75.36/20、破烂青蛙 75.00/8、白雪公猪 75.86/9、小吉白 82.35/9），放走 6/24 亏损（皇/Zazu/夯/NULIQ/雪球/IDFI）；再叠加 `bigBuyersCount >= 8`（0.19B 级累计大户 ≥8 在场）后只余 3 个亏损（皇 −0.055 / Zazu −0.033 / 夯 −0.008）→ **被拦 21 回合 0 胜净 −0.613 B / ROI −14.6%，逐窗全负（w0 −0.09 / w1 −0.14 / w2 −0.07 / w3 −0.15 / w4 −0.17）**；GOAT buyCountRatioPct 66.13 不达豁免线 → 拦下。
+- 范围限定：仅普通做市币——早买确认同形状 med<=0.22 39 回合 41% 胜净 +0.869 B（不激活）；后段做市 blockLiquidityMedBnb 中位 0.19 / tradedBlkCount 中位 92，裸阈值会全杀（不激活）；强势做市币不激活。
+
+*实现*：
+- `src/market-analysis/factor-pre-buy-check.js`：`FACTOR_PREBUY_VERSION` FP113 → **FP114**；新增常量 `MM_LOW_BLOCK_LIQUIDITY_MAX_MED_BNB=0.22` / `MM_LOW_BLOCK_LIQUIDITY_EXEMPT_MIN_BUY_COUNT_RATIO_PCT=73.9` / `MM_LOW_BLOCK_LIQUIDITY_EXEMPT_MIN_BIG_BUYERS=8`；纯函数 `armMmLowBlockLiquidity(tf)`（FA 既有键 `blockLiquidityMedBnb` / `buyCountRatioPct` / `bigBuyersCount` 零新键；`hit = med<=0.22 ∧ !exempt`；`exempt = raw ∧ bcr>=73.9 ∧ big>=8`，任一豁免键缺席/非有限数=豁免不成立照常拦；键缺席 fail-open 不命中；返回 exempt/exemptBy='active_buy_big_buyer' 留痕）；`FACTOR_GATE_CATEGORY_BY_ID` 加 `mm_low_block_liquidity:'liquidity'`；`GATE_ARM_CODES` 加 `mm_low_block_liquidity: ['mm_low_block_liquidity']`；`ACTIVATION_ONLY_ARM_CODES` 末位追加；`CONFIRM_GATE_SKIP_ARM_CODES` 追加（仅普通做市币触发帧，早买确认确认帧补门跳过）；`buildFactorGates` 末位门行（label「活跃度流动性·单块成交额过小弱庄」，value 带块成交额中位/买笔占比/0.19B 级买家+豁免注记）；`evaluateFactorPreBuy` onlyHits / buildFactorGates parts / 导出同步。
+- `src/market-analysis/point-type-router.js`：`POINT_TYPE_VERSION` PT222 → **PT223**；`market_maker_regular_pit.policy.factorCheckArmActivate` 17 → **18** 条末位追加 `'mm_low_block_liquidity'`（早买确认 13 条不变）；触发层 condition / 主包零改动。
+- Web：`src/web/static/js/experiment_signals.js` 类别镜像加 `mm_low_block_liquidity: 'liquidity'`；`src/web/templates/experiment_signals.html` 脚本版本 478 → 479。
+- 单测：新增 `test/_test_mm_low_block_liquidity_arm.cjs`（11 条：A 版本/常量/注册/真值表/恰线/六赢家+GOAT 案源帧/缺证据 fail-closed；B 激活面仅普通做市币 18 条末位/早买 13 条不含/门层分派/确认帧补门/链序；C 门行/镜像/源码锁；D 真 FA 8 大户豁免 vs 7 大户拦）；受版本锁/位置锁/门行计数影响的测试同步（FP113→FP114、PT222→PT223、GATE_ARM_CODES 75→76、门行数 86→87、普通做市币 policy 17→18、模板 478→479 等）。
+- 文档：`docs/当前最优买卖策略.md` 顶部注记同步。
+
+*状态*：代码/单测已落 main；未跑五窗引擎 A/B（用户直接裁定落）；主包/策略库零改动；运行中实验重启或新实验生效。

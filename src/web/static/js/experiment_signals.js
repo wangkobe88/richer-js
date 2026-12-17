@@ -223,6 +223,7 @@ const FACTOR_GATE_CATEGORY_BY_ID = {
   mm_thin_main_blocks: 'organized', // T357 做市买点帧门·前期两主买区块金额过小（普通做市币 + 早买确认激活）
   mm_tail_quiet: 'liquidity', // T358 做市买点帧门·买点前尾窗买盘空白（tailBuyBnb6s<=0.99；仅普通做市币激活）
   mm_empty_blk_rate: 'liquidity', // T372 修订 强势做市币·拉盘后空块率过高（仅强势做市币激活）
+  mm_low_block_liquidity: 'liquidity', // T375 做市买点帧门·单块成交额过小弱庄（普通做市币激活；blockLiquidityMedBnb<=0.22，豁免 buyCountRatioPct>=73.9 ∧ bigBuyersCount>=8）
   stall_restart: 'pathway',
   // TPA 持仓因子门行（独立门段 FP 之后：钱包画像版「像样的买家和主力」；2026-11-29）
   tpa_position: 'participation',
