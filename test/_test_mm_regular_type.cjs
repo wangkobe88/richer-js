@@ -106,7 +106,7 @@ const NEW_COND = 'tokenAgeSec >= 3 AND actTotalBnb >= 2.5 '
     + 'AND bundle2WalletBnbSharePct >= 60 '
     + 'AND firstBlockBuySupplyPct < 25 '
     + 'AND launchBundleClusterSharePct <= 40 '
-    + 'AND currentVsLaunchPct >= 80 AND currentVsLaunchPct <= 600 '
+    + 'AND currentVsLaunchPct >= 80 AND currentVsLaunchPct <= 300 '
     + 'AND tradedBlkCount >= 8 AND tradedBlkCount <= 70 AND minMaxBlockSpan >= 8';
 const NEW_POLICY = {
     factorCheckArms: 'skip',
@@ -174,7 +174,7 @@ const decideReal = (typeId, tf, snap) => {
 console.log(`A. 注册表条目（版本 ${R.POINT_TYPE_VERSION}）`);
 check('A1 旧类型「强势做市币」：id 不变、active:true（T362 重新激活）、label、判据（T362 首块口径）与 policy', () => {
     assert.ok(OLD, '旧类型缺失');
-    assert.strictEqual(R.POINT_TYPE_VERSION, 'PT231');
+    assert.strictEqual(R.POINT_TYPE_VERSION, 'PT232');
     assert.strictEqual(OLD.active, true);
     assert.strictEqual(OLD.label, OLD_LABEL);
     assert.strictEqual(OLD.condition, OLD_COND);
@@ -221,7 +221,7 @@ check('A5 ★★落地的就是最后一轮对拍的那一份：新判据与激�
     const VARIANTS = new Function('return (' + src.slice(a + 'const VARIANTS = '.length, b).replace(/;\s*$/, '') + ')')();
     const v = VARIANTS.a2g80f20_sp110_b70_not10;
     assert.ok(v && typeof v === 'object', '变体缺失');
-    assert.strictEqual(NEW.condition, v.condition.replace('firstBlockBuySupplyPct < 20', 'firstBlockBuySupplyPct < 25'), '新判据 = 对拍变体 + T376 首块占比放宽 20→25（curVs 上界回到变体的 600）');
+    assert.strictEqual(NEW.condition, v.condition.replace('firstBlockBuySupplyPct < 20', 'firstBlockBuySupplyPct < 25').replace('currentVsLaunchPct <= 600', 'currentVsLaunchPct <= 300'), '新判据 = 对拍变体 + T376 首块占比放宽 20→25 + T385 curVs 上界收紧 600→300');
     assert.deepStrictEqual(NEW.policy.factorCheckArmActivate.slice(0, 2), v.activateArms, '激活清单前两条 ≠ 对拍变体（卖压偏重 / 臭名昭著钱包重仓）');
     assert.deepStrictEqual(NEW.policy.factorCheckArmActivate.slice(2, 4), ['mm_giant_buy_block', TENTH], '落库计划补齐的另两条臂 + PT161 插在巨大购买块之后的第十条臂');
     assert.deepStrictEqual(NEW.policy.factorCheckArmActivate.slice(4, 5), ['mm_big_buyer_dumping'], '落库计划第四条臂');
@@ -484,7 +484,7 @@ check('E1 ★缺省：同时满足两版判据 → 强势做市币先认领（T3
     const r = R.classifyPointType(BOTH);
     assert.strictEqual(r.type, OLD_ID);
     assert.deepStrictEqual(r.policy, OLD_POLICY);
-    assert.strictEqual(r.version, 'PT231');
+    assert.strictEqual(r.version, 'PT232');
     assert.strictEqual(r.label, OLD_LABEL);
     assert.deepStrictEqual(Object.keys(r.snapshot).sort(), ['actTotalBnb', 'blockGapLe1Pct16', 'bundle2WalletBnbSharePct', 'bundleBlockDensityPct',
         'currentVsLaunchPct', 'devHoldSupplyPct', 'devSelfBuySupplyPct', 'famousBuySharePct', 'famousHoldSharePct', 'famousLifetimeBuyN',
@@ -495,7 +495,7 @@ check('E2 实验级停用强势做市币：同时满足两版 → 归普通做�
     const r = R.classifyPointType(BOTH, OFF_OLD);
     assert.strictEqual(r.type, NEW_ID);
     assert.deepStrictEqual(r.policy, NEW_POLICY);
-    assert.strictEqual(r.version, 'PT231');
+    assert.strictEqual(r.version, 'PT232');
     assert.strictEqual(r.label, NEW_LABEL);
     assert.deepStrictEqual(Object.keys(r.snapshot).sort(), ['actTotalBnb', 'blockGapLe1Pct16', 'bundle2WalletBnbSharePct', 'currentVsLaunchPct', 'firstBlockBuySupplyPct',
         'launchBundleClusterSharePct', 'minMaxBlockSpan', 'tokenAgeSec', 'tradedBlkCount', 'tradesPerSecSinceLaunch'].sort());
@@ -523,14 +523,14 @@ check('E5 实验级停用普通做市币：BOTH 缺省仍归强势做市币；�
     assert.deepStrictEqual(r2.policy, EARLY_POLICY);
     // 新判据十一子句逐条拆掉：停用旧类型下都不再归普通做市币（没有哪条子句是摆设）
     const broken = [{ tokenAgeSec: 2.9 }, { actTotalBnb: 2.49 }, { tradesPerSecSinceLaunch: 1.49 }, { blockGapLe1Pct16: 79.99 }, { bundle2WalletBnbSharePct: 59.99 },
-        { firstBlockBuySupplyPct: 25 }, { launchBundleClusterSharePct: 40.01 }, { currentVsLaunchPct: 79.99 }, { currentVsLaunchPct: 600.01 },
+        { firstBlockBuySupplyPct: 25 }, { launchBundleClusterSharePct: 40.01 }, { currentVsLaunchPct: 79.99 }, { currentVsLaunchPct: 300.01 },
         { tradedBlkCount: 7 }, { tradedBlkCount: 70.01 }, { minMaxBlockSpan: 7.99 }];
     for (const patch of broken) {
         const out = R.classifyPointType({ ...BOTH, ...patch }, OFF_OLD);
         assert.notStrictEqual(out.type, NEW_ID, `子句未起作用：${JSON.stringify(patch)}`);
     }
     for (const ok of [{ tokenAgeSec: 3 }, { actTotalBnb: 2.5 }, { tradesPerSecSinceLaunch: 1.5 }, { blockGapLe1Pct16: 80 }, { bundle2WalletBnbSharePct: 60 },
-        { firstBlockBuySupplyPct: 24.99 }, { launchBundleClusterSharePct: 40 }, { currentVsLaunchPct: 80 }, { currentVsLaunchPct: 600 },
+        { firstBlockBuySupplyPct: 24.99 }, { launchBundleClusterSharePct: 40 }, { currentVsLaunchPct: 80 }, { currentVsLaunchPct: 300 },
         { tradedBlkCount: 8 }, { tradedBlkCount: 70 }, { minMaxBlockSpan: 8 }]) {
         assert.strictEqual(R.classifyPointType({ ...BOTH, ...ok }, OFF_OLD).type, NEW_ID, `恰线应命中：${JSON.stringify(ok)}`);
     }

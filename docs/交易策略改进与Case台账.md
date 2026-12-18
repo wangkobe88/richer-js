@@ -11123,3 +11123,25 @@ AND tradedBlkCount >= 3 AND minMaxBlockSpan >= 3
 
 *状态*：代码/单测/文档完成；主包无需部署（逻辑未变）；新启动实验吃到 FP119/PT230，存量实验/已跑回测按旧行。
 
+
+---
+
+## T385 做市币价格上涨上限收紧：普通做市币 / 早买确认 `currentVsLaunchPct` 上界 600→300 + 后段做市追加 `currentVsLaunchPct <= 300`（PT231 → PT232；主包 P26/P29/P31；2026-12-18 用户裁定）
+
+*起因/裁定*：用户看 t380 五窗 w0 实验 `e557a819-48f8-43db-8737-0a1528e78c3c` 票 nobodyinc `0xad72518488bef11567e033c10ec529786fc87777` 信号页：「做市币的价格上涨上限也不要完全放开，currentVsLaunchPct <= 200 可以适当扩大，扩大到 600 实在太高了」→ 选档 **300**；范围选 **后段做市 late_pit 加同一上界**（强势做市币 rhythm_pit 缺省停用，本次不动）。
+
+*现场（t380-w0，PT224/FP114/主包 v151）*：
+- 13:05:42~51 普通做市币/早买确认 4 帧（curVs 138.95 / 178.15 / **279.38** / **231.17**）被归类为 `mm_early_confirm` / `market_maker_regular_pit`，均被当时激活臂 `mm_pure_pair_share` 拒（T384 已停用）；
+- 13:07:09.4 后段做市 `market_maker_late_pit`（P31）在 curVs **530.18**、athVsLaunchPct=495.78 触发并通过全门成交 0.2 BNB，13:07:58 卖出 0.1486 BNB（−0.0514 B）。late_pit 原判据仅有 `athVsLaunchPct <= 500`、无 `currentVsLaunchPct` 子句。
+- t380 五窗回放（PT224，本地只读统计）：普通做市币已成交 118 票，>200 仅 11 票（200~250 段 6 票 −0.0446 B；300 段 2 票 +0.1886 B；350 段 2 票 +0.1129 B；598 附近 1 票 −0.0211 B）——稀疏噪声大；早买确认 239 票全部 ≤200；late_pit 已成交 220 票，>500 段 14 票净 −0.2443 B（550~600 段 6 票 0 胜 −0.2312 B，600+ 7 票 +0.0231 B，550 段 1 票 −0.0362 B）。历史先例：PT155（T313 续三十一）三窗分桶曾把普通做市币 600→200（200~300 段 8 票 7 亏 −0.20 B）；T360 落定续 回补臂 cap200→300 对拍 cap300 优于 cap600。
+
+*实现*：
+- `src/market-analysis/point-type-router.js`：`POINT_TYPE_VERSION` PT231 → **PT232**；`MM_REGULAR_PIT_CONDITION`（普通做市币）`currentVsLaunchPct <= 600`→`<= 300`；`mm_early_confirm.condition` 同处同步（`MM_EARLY_CONFIRM_CONDITION` 由 regular 派生自动同步）；`market_maker_late_pit.condition` 末尾追加 `AND currentVsLaunchPct <= 300`（保留 `athVsLaunchPct <= 500`）；`firstBlockBuySupplyPct < 25`（T376）不动；强势做市币 `market_maker_rhythm_pit` 维持 600（缺省 `active:false`）。
+- `scripts/deploy-trading-strategy.cjs`：主包 P26 普通做市币 / P29 早买待确认 condition `<= 600`→`<= 300`；P31 后段做市 condition 末尾追加 `AND currentVsLaunchPct <= 300`；`ENTRY_DESC` 加 T385 前缀。两层同文。
+- 单测同步：全部 `'PT231'`→`'PT232'` 版本锁（32 个文件，历史注记 `PT231=...` 保留）；`_test_mm_regular_type`（NEW_COND、A5 派生对拍补 `currentVsLaunchPct <= 600`→`<= 300`、E5 边界 300/300.01）；`_test_mm_late_type`（LATE_COND 追加子句、B2 键集、B3 帧补 currentVsLaunchPct、B4 边界 300/300.01/null）；`_test_prior_buyers_gone_arm` C8 版本枚举补 232。
+
+*验证*：受影响 39 个引用做市类型的单测 + 全部改动单测全绿（`_test_mm_regular_type` 34、`_test_mm_late_type` 20、`_test_point_type_router` 89、`_test_entry_premise` 91、`_test_strategy_pack` 87 等）。未跑五窗引擎 A/B（用户未要求；如需对拍按 T376/T384 流程同代码 ctl vs arm）。
+
+*文档*：`docs/当前最优买卖策略.md` 顶部新增 T385 注记，普通做市币 / 早买待确认两处 condition 同步 `<= 300`。
+
+*状态*：代码/单测/文档完成；主包 `trading-standard-v1` 待部署（P26/P29/P31 三腿 condition 改动；新启动实验吃 PT232，存量实验/已跑回测按旧行）。
