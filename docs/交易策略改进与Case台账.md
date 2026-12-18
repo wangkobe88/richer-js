@@ -11698,3 +11698,19 @@ AND tradedBlkCount >= 3 AND minMaxBlockSpan >= 3
 - 结论：把「微涨腿」与「波段坑位反弹腿（专属卖腿）」拆成并行双腿后，组合净额转正 +0.5813B、胜率 +1.43pt，且候选五窗全正；但组合 ROI −1.11pt（候选自身 ROI 4.24% 低于基线 11.43%，靠更多交易量换净额）。候选保持 `active:false`，是否启用/是否进一步调参待用户裁定。
 
 *文档*：`docs/当前最优买卖策略.md` 顶部追加注记。
+
+---
+
+### T397 续 钱包历史最高涨幅分（用户思路）实现与五窗否证（观察字段，不参与 hit）
+
+*起因（2026-12-18 用户）*：「通过钱包参与代币的最高涨幅算分数（流水盘的话不算），钱包参与了三个代币，每个都涨5倍，跟一个钱包参与了5个代币，每个都涨1倍，前者分数要高于后者，主要基于钱包的买入历史行为，预估一下它当前买入代币的质量」。
+
+*实现（纯函数 + TPA 接入，零新 DB/PT/FP/主包）*：
+- `src/market-analysis/tpa-conviction.js` 新增 `computeWalletHistoryQuality` / `aggregateWalletHistoryQuality` / `DEFAULT_WALLET_HISTORY_CONFIG`（`enabled:true`, `excludeCategories:['wash','high_mcap_wash','pump_dump']`）。单钱包：历史 as-of 买入按键 token 取首笔买入价 → 该 token 从首笔买入到 asOf 的非 outlier 最高价 multiple → 单 token 贡献 `log2(max(1,multiple))`，Σ（3 个 5x=6.966 > 5 个 2x/涨1倍=5.0 > 5 个 1x=0）；当前代币不计；无分类信息不剔。代币级：top20 净持仓者按净持仓加权（另出 top3 加权）。
+- `tpa-gate.js` `evaluate` 计算 `walletHistory {available,score,top3Score,holderCount,holdersWithHistory}` 落结果与快照新键 `TPAPre_walletHistoryScore/Top3Score/Holders`；**仅观察字段，不参与 hit 判定**。
+- 单测 `_test_tpa_conviction.cjs` 扩至 32 条（用户例 3×5x > 5×2x > 5×1x、流水盘类别剔除、asOf/当前代币/未来买入截窗、outlier 跳过与 price_bnb 回落、配置校验、加权聚合、服务端到端与快照键）；`_test_tpa_gate` 29/29、`_test_gate_layer` 125/125、`_test_backtest_tpa_tick_time` 12/12 全绿。
+
+*五窗静态验证（t384-w0..w4，879 条已执行买信号，原始 tick 缓存 + token_profiles 类别；回报=回合 PnL 与 fire 后 300s 最高涨幅 fwd300）*：
+- 净持仓加权 top20 钱包历史分 `whqEntryLogW`（本次实现口径）：与回合 PnL 秩相关 rho = **−0.086**（only early_confirm 336 为 −0.049）、与 fwd300 相关 rho = **−0.035**（早买 +0.029）；四分位：Q1(0~5.51) 胜 45.2% / 净 +7.397B / ROI 16.89%｜Q2 33.6%/+3.297/7.49%｜Q3 34.1%/+3.243/7.37%｜Q4 33.2%/+3.199/7.27%——低分档反而最好。
+- 变体同号：launch 基准（token 首价）rho −0.085；持有期间最高价（到末次卖）rho −0.082；每 token 平均 log 涨幅 rho −0.113（早买 −0.123）；流水盘三桶+low_quality+low_activity 全剔 rho −0.083；top3 加权 rho −0.073；hit2x 命中率 rho −0.072。→ 「历史抓过暴涨票的钱包」并未让当前票更赚钱/更易涨；可能是此类高分钱包多为打一枪换一票的狙击/做市/拉盘团伙，当前票同样被当作下一站，且我们的统计在窗口内存 tick 上、只含窗口内历史。
+- 处置：作为观察字段保留（有 tpaFactors 快照），不进 hit，不激活；如需继续该方向，需换归因口径/限定钱包类型（如排除高频/团伙钱包或只统计少数精选钱包）后再验证。

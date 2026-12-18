@@ -43,6 +43,8 @@
 const { HIGH_FREQ_THRESHOLD } = require('../../scripts/shared/wallet-category');
 const {
   computeConviction,
+  computeWalletHistoryQuality,
+  aggregateWalletHistoryQuality,
   evaluateConvictionGate,
   resolveConvictionConfig,
   DEFAULT_CONVICTION_CONFIG,
@@ -140,6 +142,8 @@ function evaluateTpaGate(input) {
     zhuangStrength: c && c.zhuangStrength != null ? c.zhuangStrength : null,
     retailWillingness: c && c.retailWillingness != null ? c.retailWillingness : null,
     convictionScore: c && c.convictionScore != null ? c.convictionScore : null,
+    // 钱包历史最高涨幅分（用户思路；观察字段，不参与 hit 判定）
+    walletHistory: input.walletHistory || null,
     score: score != null ? score : null,
     ratio: ratio != null ? ratio : null,
     ratioInfinite: !!ratioInfinite,
@@ -268,6 +272,9 @@ function buildTpaFactorsSnapshot(tpa) {
       ? tpa.conviction.retail.holderCount : null,
     TPAPre_retailSellRatioPct: tpa.conviction && tpa.conviction.retail && tpa.conviction.retail.recentSellRatio != null
       ? Number((tpa.conviction.retail.recentSellRatio * 100).toFixed(1)) : null,
+    TPAPre_walletHistoryScore: tpa.walletHistory && tpa.walletHistory.available === true ? tpa.walletHistory.score : null,
+    TPAPre_walletHistoryTop3Score: tpa.walletHistory && tpa.walletHistory.available === true ? tpa.walletHistory.top3Score : null,
+    TPAPre_walletHistoryHolders: tpa.walletHistory && tpa.walletHistory.available === true ? tpa.walletHistory.holdersWithHistory : null,
     // 旧快照的「已检测」旗标（signals 页 tpaFactors 块状态行消费；新快照只在 assessed
     // 时产出 → 恒 1=已评估，与旧语义「TPA 已产出结果」等价）
     TPAAnalyzed: 1,
@@ -730,6 +737,50 @@ class TpaGateService {
         conviction = { model: TPA_CONVICTION_MODEL, available: false, reason: `conviction_error:${String(e && e.message || e)}` };
       }
 
+      // 6c. 钱包历史最高涨幅分（2026-12-18 用户思路；观察字段，不进 hit）：
+      //     top20 净持仓者逐个用 _walletTicksPreloaded 历史买入 → _tokenTicksPreloaded 最高价
+      //     → log2(multiple)，流水盘三类类别（_tokenProfileCache）剔除，当前代币不计；净持仓加权。
+      let walletHistory;
+      try {
+        const whCfg = this._convictionConfig.walletHistory;
+        if (!whCfg || whCfg.enabled === false || !this._walletTicksPreloaded || !this._tokenTicksPreloaded) {
+          walletHistory = { available: false, reason: 'disabled_or_no_index', score: null };
+        } else {
+          const allH = [];
+          for (const [addr, netRaw] of (faState._walletNetTokens || new Map())) {
+            const net = Number(netRaw);
+            if (Number.isFinite(net) && net > 0) allH.push({ address: addr, net });
+          }
+          allH.sort((a, b) => b.net - a.net);
+          const topH = allH.slice(0, this._maxHolders);
+          const items = [];
+          for (const h of topH) {
+            const wTicks = this._walletTicksPreloaded.get(h.address);
+            let q;
+            if (!wTicks || !wTicks.length) {
+              q = { score: 0, counted: 0 };
+            } else {
+              q = computeWalletHistoryQuality({
+                walletTicks: wTicks,
+                getTokenTicks: (tok) => this._tokenTicksPreloaded.get(tok),
+                getTokenCategory: (tok) => {
+                  const tp = this._tokenProfileCache.get(tok);
+                  return tp && tp.category ? tp.category : null;
+                },
+                asOfMs: asOf,
+                currentTokenAddress: tokenAddress,
+                config: { walletHistory: whCfg },
+              });
+            }
+            items.push({ netTokens: h.net, score: q.score, counted: q.counted });
+          }
+          const aggW = aggregateWalletHistoryQuality(items);
+          walletHistory = { available: true, score: aggW.score, top3Score: aggW.top3Score, holderCount: aggW.holderCount, holdersWithHistory: aggW.holdersWithHistory };
+        }
+      } catch (e) {
+        walletHistory = { available: false, reason: `wallet_history_error:${String(e && e.message || e)}`, score: null };
+      }
+
       const ratioInfinite = !Number.isFinite(zhuangRetailRatio);
       return evaluateTpaGate({
         lines: this._lines,
@@ -747,6 +798,7 @@ class TpaGateService {
         conviction,
         convictionLines: this._convictionConfig.lines,
         convictionEnabled: this._convictionConfig.enabled,
+        walletHistory,
       });
     } catch (err) {
       return { status: 'fail', reason: String(err?.message || err), lines: this._lines, durationMs: Date.now() - t0 };
@@ -1238,6 +1290,8 @@ module.exports = {
   // conviction-v1（庄散意愿新语义；见 ./tpa-conviction.js）
   resolveConvictionConfig,
   computeConviction,
+  computeWalletHistoryQuality,
+  aggregateWalletHistoryQuality,
   evaluateConvictionGate,
   DEFAULT_CONVICTION_CONFIG,
   DEFAULT_CONVICTION_LINES,

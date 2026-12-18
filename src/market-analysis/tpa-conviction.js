@@ -24,6 +24,15 @@
  *      - willingness = 100 × (0.4×留存 + 0.2×广度 + 0.2×承接率 + 0.2×(1−卖压))
  *   convictionScore = 100 × (0.5×zhuang/100 + 0.5×retail/100) = 0.5×zhuang + 0.5×retail
  *
+ * ★钱包历史质量（wallet-history，2026-12-18 用户思路）：
+ *   对每个持仓钱包取它的历史买入（as-of，不含当前代币；每 token 取首笔买入价为准）→ 该代币
+ *   从首笔买入到 asOf 的非 outlier 最高价 → multiple = maxPrice / firstBuyPrice；
+ *   流水盘三类（category ∈ excludeCategories，缺省 wash / high_mcap_wash / pump_dump）不计；
+ *   单钱包分数 = Σ log2(max(1, multiple))（3 个 5x ≈ 6.97 > 5 个 2x = 5.0，满足用户例）；
+ *   代币级 = 持仓者净持仓加权平均（top20；另出 top3 加权）。
+ *   仅作为观察字段输出（conviction.walletHistory / TPAPre_walletHistoryScore）——五窗静态验证
+ *   与成交 PnL 及前瞻涨幅均为弱负/近零相关（见 T397 续），不参与 hit 判定。
+ *
  * 门判定 evaluateConvictionGate（命中顺序）：
  *   zhuang_dumped（top1HoldFrac < zhuangDumpLine）
  *   → weak_zhuang（zhuangStrength ≤ zhuangStrengthThr）
@@ -49,6 +58,12 @@ const DEFAULT_CONVICTION_LINES = Object.freeze({
   zhuangDumpLine: 0.8, // top1 最大持仓者 holdFrac < 此值 = 庄已卖出 ≥20% 筹码 → 拦
 });
 
+const DEFAULT_WALLET_HISTORY_CONFIG = Object.freeze({
+  enabled: true,
+  // 流水盘三类按 token_profiles.category 剔除（golden-dog-miss 同口径）；未知分类不剔（无证据）
+  excludeCategories: Object.freeze(['wash', 'high_mcap_wash', 'pump_dump']),
+});
+
 const DEFAULT_CONVICTION_CONFIG = Object.freeze({
   enabled: true, // TPA 门缺省语义=conviction（旧 score/ratio 仅留作观察字段）
   zhuangTopN: 3,
@@ -58,6 +73,7 @@ const DEFAULT_CONVICTION_CONFIG = Object.freeze({
   recentWindowSec: 30,
   minTickBnb: 0.001,
   lines: DEFAULT_CONVICTION_LINES,
+  walletHistory: DEFAULT_WALLET_HISTORY_CONFIG,
 });
 
 function _assertNum(name, v, { min = -Infinity, max = Infinity, integer = false } = {}) {
@@ -82,6 +98,15 @@ function _resolveLines(src) {
  * 合并默认 + 实验覆盖并 fail-fast 校验（tpaGate.conviction 段）。
  * @param {Object} [cfg]
  */
+function _resolveWalletHistoryConfig(src) {
+  const s = (src && typeof src === 'object') ? src : {};
+  const ex = s.excludeCategories !== undefined ? s.excludeCategories : DEFAULT_WALLET_HISTORY_CONFIG.excludeCategories;
+  if (!Array.isArray(ex) || ex.some((x) => typeof x !== 'string' || !x)) {
+    throw new Error(`[TpaConviction] conviction.walletHistory.excludeCategories 非法（=${JSON.stringify(ex)}，须字符串数组）`);
+  }
+  return { enabled: s.enabled !== false, excludeCategories: [...ex] };
+}
+
 function resolveConvictionConfig(cfg) {
   const src = (cfg && typeof cfg === 'object') ? cfg : {};
   const d = DEFAULT_CONVICTION_CONFIG;
@@ -95,6 +120,7 @@ function resolveConvictionConfig(cfg) {
     recentWindowSec: _assertNum('conviction.recentWindowSec', num('recentWindowSec'), { min: 0.001 }),
     minTickBnb: _assertNum('conviction.minTickBnb', num('minTickBnb'), { min: 0 }),
     lines: _resolveLines(src.lines),
+    walletHistory: _resolveWalletHistoryConfig(src.walletHistory),
   };
 }
 
@@ -117,6 +143,16 @@ function _r1(x) {
 }
 function _r2(x) {
   return Math.round(x * 100) / 100;
+}
+function _r3(x) {
+  return Math.round(x * 1000) / 1000;
+}
+function _tickPrice(t) {
+  const u = Number(t.price_usd);
+  if (Number.isFinite(u) && u > 0) return u;
+  const b = Number(t.price_bnb);
+  if (Number.isFinite(b) && b > 0) return b;
+  return 0;
 }
 function _r4(x) {
   return Math.round(x * 10000) / 10000;
@@ -291,6 +327,106 @@ function computeConviction({ tokenTicks, netTokens, asOfMs, config } = {}) {
 }
 
 /**
+ * 钱包历史最高涨幅分（用户思路：钱包历史买入的代币最高涨幅打分；流水盘不算）。
+ *   对 walletTicks 中 as-of 的历史买入按 token 去重取首笔买入价 → 该 token 从首笔买入到 asOf
+ *   的非 outlier 最高价 → multiple = maxPrice / firstBuyPrice；单 token 贡献 log2(max(1, multiple))；
+ *   例：3 个 5x（3×log2 5≈6.97）> 5 个 2x/涨1倍（5×1=5.0）> 5 个 1x（0）。
+ *   流水盘类别分类（缺省 wash / high_mcap_wash / pump_dump）的 token 不计；当前代币不计（防自指）。
+ *   零 DB 零网络；getTokenTicks / getTokenCategory 由调用方注入（服务用 token 索引 / token_profiles 缓存）。
+ * @param {Object} p
+ * @param {Array<Object>} p.walletTicks 该钱包的 as-of 全量 ticks（任意顺序；函数内按 asOfMs 截窗）
+ * @param {Function} p.getTokenTicks (tokenAddress) => tick[] | null
+ * @param {Function} [p.getTokenCategory] (tokenAddress) => category|null
+ * @param {number} p.asOfMs
+ * @param {string} [p.currentTokenAddress] 当前代币（不计入历史）
+ * @param {Object} [p.config] resolveConvictionConfig 的 walletHistory 段或整段 conviction 配置
+ */
+function computeWalletHistoryQuality({ walletTicks, getTokenTicks, getTokenCategory, asOfMs, currentTokenAddress, config } = {}) {
+  const cfg = resolveConvictionConfig(config).walletHistory;
+  const base = { available: false, reason: null, score: 0, counted: 0, excluded: 0, hit2x: 0, tokens: 0, bestMultiple: 1 };
+  if (!cfg.enabled) return { ...base, reason: 'disabled' };
+  if (!Array.isArray(walletTicks) || !walletTicks.length) return { ...base, reason: 'no_wallet_ticks' };
+  const asOf = Number.isFinite(asOfMs) && asOfMs > 0 ? asOfMs : null;
+  if (asOf == null) return { ...base, reason: 'no_as_of_ms' };
+  if (typeof getTokenTicks !== 'function') return { ...base, reason: 'no_token_ticks_accessor' };
+  // 1) 历史买入：按 token 取首笔买入（as-of；不含当前代币）
+  const first = new Map();
+  for (const t of walletTicks) {
+    if (!t || t.trade_type !== 'buy') continue;
+    const ts = _tickTs(t);
+    if (ts == null || ts > asOf) continue;
+    const tok = t.token_address;
+    if (!tok || tok === currentTokenAddress) continue;
+    const price = _tickPrice(t);
+    if (!(price > 0)) continue;
+    const prev = first.get(tok);
+    if (!prev || ts < prev.ts) first.set(tok, { ts, price });
+  }
+  const excl = new Set(cfg.excludeCategories);
+  let score = 0, counted = 0, excluded = 0, hit2x = 0, best = 1;
+  for (const [tok, f] of first) {
+    let cat = null;
+    if (typeof getTokenCategory === 'function') {
+      try { cat = getTokenCategory(tok); } catch (e) { cat = null; }
+    }
+    if (cat && excl.has(cat)) { excluded += 1; continue; }
+    let series = null;
+    try { series = getTokenTicks(tok); } catch (e) { series = null; }
+    if (!Array.isArray(series) || !series.length) continue;
+    let maxP = 0;
+    for (const st of series) {
+      if (!st) continue;
+      const ts = _tickTs(st);
+      if (ts == null || ts < f.ts || ts > asOf) continue;
+      if (st.price_outlier === true || st.outlier === true) continue;
+      const p = _tickPrice(st);
+      if (p > maxP) maxP = p;
+    }
+    if (!(maxP > 0)) continue;
+    const mult = maxP / f.price;
+    counted += 1;
+    if (mult > 1) score += Math.log2(mult);
+    if (mult >= 2) hit2x += 1;
+    if (mult > best) best = mult;
+  }
+  return {
+    available: true,
+    reason: null,
+    score: _r3(score),
+    counted,
+    excluded,
+    hit2x,
+    tokens: first.size,
+    bestMultiple: _r2(best),
+  };
+}
+
+/**
+ * 代币级钱包历史质量聚合：按净持仓加权的钱包历史分（items 已按净持仓降序）。
+ * @param {Array<{netTokens:number, score:number, counted?:number}>} items
+ * @returns {{score:number, top3Score:number|null, holderCount:number, holdersWithHistory:number}}
+ */
+function aggregateWalletHistoryQuality(items) {
+  const arr = Array.isArray(items) ? items : [];
+  let sumNet = 0, ws = 0, sum3 = 0, ws3 = 0, withHist = 0;
+  for (let i = 0; i < arr.length; i++) {
+    const it = arr[i] || {};
+    const net = Number(it.netTokens) || 0;
+    if (!(net > 0)) continue;
+    const sc = Number(it.score) || 0;
+    if ((Number(it.counted) || 0) > 0) withHist += 1;
+    sumNet += net; ws += sc * net;
+    if (i < 3) { sum3 += net; ws3 += sc * net; }
+  }
+  return {
+    score: sumNet > 0 ? _r3(ws / sumNet) : 0,
+    top3Score: sum3 > 0 ? _r3(ws3 / sum3) : null,
+    holderCount: arr.length,
+    holdersWithHistory: withHist,
+  };
+}
+
+/**
  * 纯函数判定核：庄散意愿门。
  * hit 顺序：zhuang_dumped → weak_zhuang → low_retail_willingness → low_conviction；
  * unavailable（available!==true）→ fail-open 不 hit。
@@ -325,7 +461,10 @@ module.exports = {
   TPA_CONVICTION_MODEL,
   DEFAULT_CONVICTION_LINES,
   DEFAULT_CONVICTION_CONFIG,
+  DEFAULT_WALLET_HISTORY_CONFIG,
   resolveConvictionConfig,
   computeConviction,
+  computeWalletHistoryQuality,
+  aggregateWalletHistoryQuality,
   evaluateConvictionGate,
 };

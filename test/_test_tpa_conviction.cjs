@@ -420,6 +420,154 @@ console.log('\nE. TpaGateService 索引与端到端');
     assert.strictEqual(r.conviction.available, false);
     assert.strictEqual(r.hit, false);
     assert.strictEqual(r.code, null);
+    assert.ok(r.walletHistory && r.walletHistory.available === true);
+  });
+
+  // ═══════════ F. 钱包历史最高涨幅分（wallet-history） ═══════════
+  console.log('\nF. 钱包历史最高涨幅分（wallet-history）');
+  const mkP = (addr, tok, ts, side, priceUsd, bnb = 0.5, tokens = 1000) => {
+    const t = mkTick(addr, tok, ts, side, bnb, tokens);
+    return { ...t, price_usd: priceUsd, price_bnb: priceUsd * 1e-9 };
+  };
+  const seriesOf = (entries) => ({
+    get: (tok) => entries[tok] || null,
+    cat: () => null,
+  });
+
+  await checkAsync('F1 用户例：3 个 5x 的钱包分（6.966）> 5 个 2x/涨1倍（5.0）> 5 个 1x（0）', async () => {
+    const mkWalletCase = (nToks, peakMult) => {
+      const tokens = Array.from({ length: nToks }, (_, i) => `0xaaa${String(i).padStart(3, '0')}0000000000000000000000000000000000`);
+      const walletTicks = tokens.map((tok) => mkP(A, tok, T0 + 10000, 'buy', 1));
+      const series = {};
+      for (const tok of tokens) series[tok] = [mkP(A, tok, T0 + 10000, 'buy', 1), mkP(B, tok, T0 + 20000, 'buy', peakMult)];
+      const s = seriesOf(series);
+      return C.computeWalletHistoryQuality({ walletTicks, getTokenTicks: s.get, getTokenCategory: s.cat, asOfMs: ASOF, currentTokenAddress: TOK });
+    };
+    const r3x5 = mkWalletCase(3, 5);
+    const r5x2 = mkWalletCase(5, 2);
+    const r5x1 = mkWalletCase(5, 1);
+    assert.strictEqual(r3x5.score, 6.966);
+    assert.strictEqual(r5x2.score, 5);
+    assert.strictEqual(r5x1.score, 0);
+    assert.ok(r3x5.score > r5x2.score && r5x2.score > r5x1.score);
+    assert.strictEqual(r3x5.counted, 3);
+    assert.strictEqual(r3x5.hit2x, 3);
+    assert.strictEqual(r3x5.tokens, 3);
+  });
+
+  await checkAsync('F2 流水盘不算：wash / high_mcap_wash / pump_dump 类别的 10x 被剔除，normal 计入', async () => {
+    const T = { w: '0xw1', h: '0xh1', p: '0xp1', n: '0xn1' };
+    const tokens = Object.values(T);
+    const walletTicks = tokens.map((tok) => mkP(A, tok, T0 + 10000, 'buy', 1));
+    const series = {};
+    for (const tok of tokens) series[tok] = [mkP(A, tok, T0 + 10000, 'buy', 1), mkP(B, tok, T0 + 20000, 'buy', 10)];
+    const cats = { [T.w]: 'wash', [T.h]: 'high_mcap_wash', [T.p]: 'pump_dump', [T.n]: 'normal' };
+    const r = C.computeWalletHistoryQuality({
+      walletTicks,
+      getTokenTicks: (tok) => series[tok],
+      getTokenCategory: (tok) => cats[tok] || null,
+      asOfMs: ASOF,
+      currentTokenAddress: TOK,
+    });
+    assert.strictEqual(r.excluded, 3);
+    assert.strictEqual(r.counted, 1);
+    assert.strictEqual(r.score, 3.322); // log2(10) = 3.3219
+    assert.strictEqual(r.hit2x, 1);
+  });
+
+  await checkAsync('F3 asOf 截窗 + 当前代币不计 + 未来买入不计', async () => {
+    const H1 = '0xaaaa000000000000000000000000000000000001';
+    const walletTicks = [
+      mkP(A, H1, T0 + 10000, 'buy', 1),          // 历史买
+      mkP(A, TOK, T0 + 10000, 'buy', 1),         // 当前代币（不计）
+      mkP(A, '0xaaaa000000000000000000000000000000000002', T0 + 70000, 'buy', 1), // asOf 后买入（不计）
+    ];
+    const futurePeakTok = H1;
+    const series = {
+      [H1]: [mkP(A, H1, T0 + 10000, 'buy', 1), mkP(B, H1, T0 + 20000, 'buy', 2), mkP(B, H1, T0 + 70000, 'buy', 10)],
+      [TOK]: [mkP(A, TOK, T0 + 10000, 'buy', 1), mkP(B, TOK, T0 + 20000, 'buy', 100)],
+    };
+    const r = C.computeWalletHistoryQuality({
+      walletTicks,
+      getTokenTicks: (tok) => series[tok] || null,
+      getTokenCategory: () => null,
+      asOfMs: ASOF,
+      currentTokenAddress: TOK,
+    });
+    assert.strictEqual(r.tokens, 1); // 仅 H1（当前代币与 asOf 后买入不计）
+    assert.strictEqual(r.counted, 1);
+    assert.strictEqual(r.score, 1); // 只看到 2x（asOf 后 10x 不算）
+  });
+
+  await checkAsync('F4 outlier 价格跳过 + price_usd 缺失回落 price_bnb', async () => {
+    const H1 = '0xaaaa000000000000000000000000000000000001';
+    const buyT = { ...mkP(A, H1, T0 + 10000, 'buy', 0), price_usd: 0, price_bnb: 1e-8 };
+    const t2 = { ...mkP(B, H1, T0 + 15000, 'buy', 0), price_usd: 0, price_bnb: 5e-8 };
+    const badOut = { ...mkP(B, H1, T0 + 20000, 'buy', 0), price_usd: 0, price_bnb: 1e-6, price_outlier: true };
+    const r = C.computeWalletHistoryQuality({
+      walletTicks: [buyT],
+      getTokenTicks: (tok) => tok === H1 ? [buyT, t2, badOut] : null,
+      getTokenCategory: () => null,
+      asOfMs: ASOF,
+      currentTokenAddress: TOK,
+    });
+    assert.strictEqual(r.counted, 1);
+    assert.strictEqual(r.score, 2.322); // log2(5)，outlier 1e-6 不计
+  });
+
+  await checkAsync('F5 配置校验与 disabled 形状', async () => {
+    assert.throws(() => C.resolveConvictionConfig({ walletHistory: { excludeCategories: 'wash' } }), /excludeCategories 非法/);
+    assert.throws(() => C.resolveConvictionConfig({ walletHistory: { excludeCategories: [''] } }), /excludeCategories 非法/);
+    const r = C.computeWalletHistoryQuality({
+      walletTicks: [mkP(A, '0xaaaa000000000000000000000000000000000001', T0 + 1000, 'buy', 1)],
+      getTokenTicks: () => null,
+      getTokenCategory: () => null,
+      asOfMs: ASOF,
+      currentTokenAddress: TOK,
+      config: { walletHistory: { enabled: false } },
+    });
+    assert.strictEqual(r.available, false);
+    assert.strictEqual(r.reason, 'disabled');
+    const rNoTicks = C.computeWalletHistoryQuality({ walletTicks: [], getTokenTicks: () => null, asOfMs: ASOF });
+    assert.strictEqual(rNoTicks.available, false);
+    assert.strictEqual(rNoTicks.reason, 'no_wallet_ticks');
+  });
+
+  await checkAsync('F6 aggregateWalletHistoryQuality：净持仓加权 / top3 / holdersWithHistory', async () => {
+    const agg = C.aggregateWalletHistoryQuality([
+      { netTokens: 100, score: 10, counted: 1 },
+      { netTokens: 100, score: 0, counted: 0 },
+      { netTokens: 100, score: 5, counted: 2 },
+      { netTokens: 100, score: 1, counted: 1 },
+    ]);
+    assert.strictEqual(agg.score, 4); // (10+0+5+1)/4
+    assert.strictEqual(agg.top3Score, 5); // (10+0+5)/3
+    assert.strictEqual(agg.holderCount, 4);
+    assert.strictEqual(agg.holdersWithHistory, 3);
+  });
+
+  await checkAsync('F7 服务端到端：历史 token 计入 walletHistory，快照含新键', async () => {
+    const OTHER = '0x8888888888888888888888888888888888888888';
+    const svc = new TPA.TpaGateService({}, {});
+    svc._getClient = () => throwingClient;
+    svc.setWalletTicksIndex([
+      mkP(A, OTHER, T0 + 10000, 'buy', 1, 0.5, 1000),
+      mkP(B, OTHER, T0 + 20000, 'buy', 5, 0.2, 100), // 该 token 最高价 5
+      mkP(A, TOK, T0 + 50000, 'buy', 1, 0.5, 1000),
+    ]);
+    svc._tokenProfileCache.set(TOK, null);
+    svc._tokenProfileCache.set(OTHER, { category: 'normal', flashCrashPeriod: null, firstTickTime: null, classifiedAtMs: null, categoryVisibleAtMs: null });
+    const faState = { _walletNetTokens: new Map([[A, 1000]]), _walletRoutedBuyBnb: new Map(), creatorAddress: null, totalSupply: 1e9, totalBuyTokens: 1000, totalSellTokens: 0 };
+    const r = await svc.evaluate({ tokenAddress: TOK, faState, asOfMs: ASOF });
+    assert.strictEqual(r.status, 'assessed');
+    assert.strictEqual(r.walletHistory.available, true);
+    assert.strictEqual(r.walletHistory.score, 2.322); // A 历史只买 OTHER：1→5x
+    assert.strictEqual(r.walletHistory.top3Score, 2.322);
+    assert.strictEqual(r.walletHistory.holdersWithHistory, 1);
+    const snap = TPA.buildTpaFactorsSnapshot(r);
+    assert.strictEqual(snap.TPAPre_walletHistoryScore, 2.322);
+    assert.strictEqual(snap.TPAPre_walletHistoryTop3Score, 2.322);
+    assert.strictEqual(snap.TPAPre_walletHistoryHolders, 1);
   });
 
   console.log(`\n${fail === 0 ? '✅' : '❌'} TPA conviction-v1 单测：${pass} 通过, ${fail} 失败`);
