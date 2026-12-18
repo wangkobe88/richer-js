@@ -11634,4 +11634,4 @@ AND tradedBlkCount >= 3 AND minMaxBlockSpan >= 3
 
 *验证*：`_test_mm_breakdown_low_point` 11/11、`_test_sell_debounce_leg_config` 284/284、`_test_mm_late_type` 20/20、`_test_mm_shape_monitor` 97/97、`_test_corrective_reentry` 34/34、`_test_strategy_pack` 87/87、`_test_signals_leg_lookup` 53/53、`_test_t280g_bundle_pump_exit` 44/44、`_test_entry_premise` 91/91、`_test_sell_gate_layer` 206/206、`_test_factor_sell_filter` 全绿；`deploy-trading-strategy.cjs` 本地 dry-run 校验通过。
 
-*状态*：代码/单测/文档完成；主包 `trading-standard-v1` 部署 v161 → v162（182 闸门执行）；五窗引擎 A/B 未跑（静态仅方向，如需对拍按同代码 ctl vs arm 流程补跑）；新进程/实盘重启吃 v162，存量回测/旧实验按旧行。
+*状态*：代码/单测/文档完成并已 push（`52dabe5c`）；主包 `trading-standard-v1` 已部署 v161 → **v162**（2026-12-18，182 隔离工作树 `/home/ubuntu/richer-js-t396` @ `52dabe5c`，闸门 HEAD 硬断言 + 树内 PT245 / FP128 / 条件串 `currentVsLaunchPct < 70` 断言 + `_test_mm_breakdown_low_point` 11/11 + `_test_sell_debounce_leg_config` 284/284 通过后 `--commit`；回读 VER=162 且条件含 `currentVsLaunchPct < 70`）；五窗引擎 A/B 未跑（静态仅方向，如需对拍按同代码 ctl vs arm 流程补跑）；新进程/实盘重启吃 v162，存量回测/旧实验按旧行。
