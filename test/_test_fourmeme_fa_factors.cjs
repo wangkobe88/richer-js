@@ -932,6 +932,9 @@ function scenarioFactorKeys(FA, baselineKeys) {
         'marketAvgTradeBnb10m', 'marketBnbPerWallet10m',
         // T351 mm_pure_pair_share 豁免原料（典型做市票）：每块成交额中位（升序第 floor(n/2) 个）/ 块成交额 CV
         'blockLiquidityMedBnb', 'blockLiquidityCv', 'singleSellerBlockSellBnb',
+        // T387 高市值后程票坑位反弹四键（FA 状态机：事件存活 / 触发跌幅 / 坑前 15s 高点市值 / 自坑底反弹 %；
+        // 新点位类型 high_cap_dip_bounce 判据键）——详见 _test_high_cap_dip_bounce.cjs
+        'dipActive', 'dipTriggerDropPct', 'dipPreHighMcap', 'dipReboundPct',
     ];
     const added = [...keys].filter(k => !baselineKeys.has(k));
     // T71（2026-10-26）防复活反证：earlyTrades* 出生锚 90s 冻结窗十键整族已删

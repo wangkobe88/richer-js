@@ -11172,6 +11172,27 @@ AND tradedBlkCount >= 3 AND minMaxBlockSpan >= 3
 
 ---
 
-## T387 高市值后程票「坑位反弹」买点研究（占号——正文随同步提交补齐）
+## T387 高市值后程票「坑位反弹」候选点位类型 `high_cap_dip_bounce` + 专属买腿 P32 / 卖腿 `dipBounceExit`（PT232 → PT233；主包 v153 → v154；2026-12-18 用户立项「高市值后程票不要用 high_hold_60s_band，应该买『坑』……如果上涨则拿住，如果继续深跌则卖出」）
 
-（占号——正文随同步提交补齐；研究：t384 五窗 tick 静态验证 高市值后程票 15s 急跌≥12% 后坑底确认反弹入场，待立项为候选点位类型并做引擎 A/B。）
+*起因/立项*：用户看 t384-w0 实验 `e10cc5f9` 高点站住 `high_hold_retail` 在高市值区间的买入票——w0 `0xeb5dbdc8…ffff` 美祥善（P27，marketCap **24.74** BNB）、w1 `0x1c9cc14f…7777`（24.90）、w3 `0x606bb322…7777`（24.54），跨五窗 HHR 高市值 ≥24.74 仅 2 票 / ≥24 3 票 / ≥20 6 票（HHR 共买 118 票；全腿 ≥24.74 为 112 票，主要来自 `market_maker_late_pit` 109 票）——用户提出改变后程高市值票的买点：不追高位平台，改买「价格突然暴跌的坑位」（举例 0x1c9c 21:37:51、0x606b 21:31:52 / 21:34:31、0xeb5d 18:27:15 / 18:29:02，均为北京时间）。
+
+*静态验证（182 五窗 t384 tick 缓存，fourmeme+flap 全量；FA 可靠价口径 bnb≥0.002；触发=15s 滚动高点回撤 ≤−12%，事件窗 15s，冷却 60s；入场=自坑底反弹 ≥2%；坑前高点市值分桶）*：
+- **不能见跌就买**：急跌当帧直接入场（cross）坑前市值 24~25 n=131，60s 中位 −1.6% / 均值 +0.9% / 胜率 43%；20~25 n=930，中位 −2.7% / 均值 −1.5% / 胜率 42% → 必须等反弹确认。
+- **坑底反弹 +2% 确认（核心候选）**：坑前 24~25 n=87~88，60s 中位 +1.6~3.9% / 均值 +6.4~7.1% / 胜率 57%；30min 移动止盈 10%（trail10h1800）中位 +2.0~3.1% / 均值 +5.3~5.7% / 胜率 57%，p10 −9% / p90 +30~36%。坑前 20~25（放宽桶 + ≥0.1 BNB 买盘）n=505 / 362 票：60s 中位 +1.5% / 均值 +4.6% / 胜率 55%；60s MFE 中位 12.6%（均值 19.2）vs MAE 中位 −5.2%（均值 −9.6）；300s MFE 20.3/38.0 vs MAE −18.8/−21.5；屏障 +10/−10 = 306 胜/185 负/14 平，+15/−10 = 249/231/25，+20/−10 = 212/256/37。
+- **出场口径**：移动止盈 10% + 30min 上限（`drawdownFromHighestSinceLastBuy <= -10 OR realHoldDuration >= 1800`）与「−10% 固定止损 + 10% 移动」静态接近；固定止损无移动（−10/−15%）被正常波动扫损（中位 −10~−15% / 胜率 28~37%）；无上限长持 3000s 中位 −38.8% / 均值 −10.9% / 胜率 15% → 必须设移动止盈与时间上限。更深阈值（20%/25% 30s 窗）明显变弱/转负；坑前 25~35 桶亦弱于 24~25。
+- **对照**：同五窗中位价格带任意 tick 持有 60s 中位仅 +0.3~0.6% / 胜率 54~56%；HHR 现有高市值 6 笔成交 2 胜 4 负、中位 −9.4%（+2.7 / −28.4 / +135.9 / −18.2 / −0.5 / −23.1）。
+
+*实现*：
+- `src/services/FourMemeFactorAggregator.js`：新 FA 四键 `dipActive`（事件存活 1/0）/ `dipTriggerDropPct`（触发帧较 15s 高点跌幅 %，无事件 0）/ `dipPreHighMcap`（触发时 15s 高点价 × totalSupply，BNB 市值；无事件 null fail-closed）/ `dipReboundPct`（自坑底反弹 %，无事件 0）。价格段可靠价 `_relPriceTrend.push` 之后调用 `_updateDipState(state, ts, priceBnb)`：15s 滚动高点单调队列（O(1) 摊还）→ 无事件且距上次触发 >60s 冷却且跌幅 ≤−12% 建事件（记录 `trigTs/preHighPrice/dropPct/troughPrice/reboundPct`）→ 事件存活 15s 内持续更新坑底/反弹，超时清除；读点用 `now` 入参判定事件过期（禁 Date.now，回测虚拟时钟）；四键登记 `_TRIGGER_CHEAP_KEY_LIST` 与 `_SUBSET_FAST_KEY_LIST`，`_buildFactorMap` 与 `_buildSubsetFactorMap` 同式发射（完整路径先算标量再写普通键，无对象展开）。
+- `src/trading-engine/core/FactorBuilder.js`：快照白名单透传四键。
+- `src/market-analysis/point-type-router.js`：`POINT_TYPE_VERSION` PT232 → **PT233**；新增类型 `high_cap_dip_bounce`（`active:false` 试验候选，排位在 `high_hold_retail` 之后、`normal` 之前），判据 `tokenAgeSec >= 180 AND dipActive == 1 AND dipTriggerDropPct <= -12 AND dipPreHighMcap >= 20 AND dipPreHighMcap <= 25 AND dipReboundPct >= 2`；policy 同高点站住 `{factorCheckArms:'skip', actFront:'pass', cheatCheck:'skip', buyPoint:'stuffingOnly'}`。
+- `scripts/deploy-trading-strategy.cjs`：主包末位追加 P32 专属买腿（与注册表同文，`buyPhase:'first'`、`signalGate:{maxTriggers:3, triggerCooldownSec:30, ...}`、`cards:4`）与专属卖腿 `dipBounceExit`（`src/market-analysis/dip-bounce-exit.js`：`boughtByPointType == 'high_cap_dip_bounce' AND (drawdownFromHighestSinceLastBuy <= -10 OR realHoldDuration >= 1800)`，`cards:'all'`、P0、`bypassDebounce:true`、无冷却；追加卖腿数组末位 → 位置 id `sell_19_0`，既有位置零漂移）；`ENTRY_DESC` 前置 T387 留痕；主包 v153 → v154。
+- `src/trading-engine/core/sell-gate-layer.js`：按签名（`boughtByPointType == 'high_cap_dip_bounce'` ∧ `drawdownFromHighestSinceLastBuy`）识别 `dipBounceExit` 为风险退出腿，famous/smart/machine/recovery 四个在场门豁免（`exempt='dip_bounce_exit'`）；其余门（strongDowntrend/stall_quiet/activity/weak_zhuang）结构性不适用该腿。
+- Web：`experiment_token_returns.js` 短名 `high_cap_dip_bounce: '坑位反弹'`，模板 `?v=6.17 → 6.18`。
+- 单测：新增 `test/_test_high_cap_dip_bounce.cjs`（19 条：状态机触发/冷却/事件窗/反弹/读点过期/缺 totalSupply fail-closed/注册表排位与判据/两层同文/卖腿条件与门豁免/短名）；`_test_fourmeme_fa_factors` 键白名单加四键；受影响计数/版本锁同步（`_test_point_type_router`、`_test_high_hold_retail`、`_test_strategy_pack`、`_test_sell_debounce_leg_config`、`_test_entry_premise`、`_test_mm_regular_type`、`_test_mm_late_type`、`_test_smart_money_trend_climb`、`_test_signals_leg_lookup`、`_test_launch_bundle_factors`、`_test_point_types_picker`、`_test_t280g_bundle_pump_exit`、`_test_prior_buyers_gone_arm` 及 32 个 PT232→PT233 版本锁）。
+
+*验证*：`_test_high_cap_dip_bounce` 19/19、`_test_fourmeme_fa_factors`、`_test_fa_factor_map_hot_path`、`_test_backtest_trigger_factor_subset`、`_test_sell_gate_layer`、`_test_factor_gate_categories`、`_test_fp_arm_add_mix`、`_test_gate_layer`、`_test_point_type_router`、`_test_strategy_pack`、`_test_sell_debounce_leg_config`（284）、`_test_entry_premise`（91）、`_test_high_hold_retail`（47）、`_test_mm_regular_type`（34）、`_test_mm_late_type`（20）、`_test_point_types_picker`（41）、`_test_prior_buyers_gone_arm`（35）、`_test_t280g_bundle_pump_exit`（44）等全绿；全量单测串行跑，新增失败仅上述 T387 相关断言（已全部修齐），其余失败集与基线 `5bff0bf6` 一致（既有环境/漂移失败，非本次改动）。部署 dry-run 校验通过（买 8 腿 / 卖 20 腿）。
+
+*文档*：`docs/当前最优买卖策略.md` 顶部新增 T387 注记。
+
+*状态*：代码/单测/文档完成；待部署主包 `trading-standard-v1` v153 → v154 并跑五窗引擎 A/B（ctl=PT233 不激活该类型 vs arm=显式激活 `high_cap_dip_bounce` 同代码）。

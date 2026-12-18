@@ -311,7 +311,7 @@ check('A6 子集快速路径（buildTriggerFactorMap）六新键逐键等于全�
 console.log('B. 注册表条目与判据真值表');
 check('B1 注册表条目：PT217 / active:true 缺省激活 / label / condition ≡ 草案 / policy 全豁+塞单门（两臂）/ 排位紧跟 mm_early_confirm', () => {
     assert.ok(LATE, 'market_maker_late_pit 缺失');
-    assert.strictEqual(R.POINT_TYPE_VERSION, 'PT232');
+    assert.strictEqual(R.POINT_TYPE_VERSION, 'PT233');
     assert.strictEqual(LATE.active, true, 'T363 续五落定：缺省激活');
     assert.strictEqual(LATE.label, '做市币-后段做市-每块有交易-同块钱包成对买入-台阶式拉盘-中途回调次低价坑');
     assert.strictEqual(LATE.condition, LATE_COND);
@@ -455,7 +455,8 @@ const L31 = byPrio(31);
 const L26 = byPrio(26);
 check('C1 ★P31：追加末位 / 绑定 market_maker_late_pit / condition ≡ 注册表 / buyPhase first / maxExecutions null / cards 4 / signalGate 同 P26', () => {
     assert.ok(L31, '缺 P31');
-    assert.strictEqual(PACK.buyLegs[PACK.buyLegs.length - 1], L31, 'P31 追加买腿数组末位（既有位置 id 零漂移）');
+    assert.strictEqual(PACK.buyLegs[PACK.buyLegs.length - 2], L31, 'P31 原追加末位（T387 起 P32 追加在其后，既有位置 id 零漂移）');
+    assert.strictEqual(PACK.buyLegs[PACK.buyLegs.length - 1].priority, 32);
     assert.strictEqual(L31.action, 'buy');
     assert.strictEqual(L31.pointType, LATE_ID);
     assert.strictEqual(L31.condition, LATE.condition, '两层逐字同文');

@@ -205,6 +205,16 @@ const SLAM_NO_COVER_TYPES = Object.freeze(['mm_early_confirm', 'market_maker_reg
 //   会放进赢家（R2 42 票 +0.294；块差≤2 13 票含 BPQW +0.07）→ 必须严格相邻且 ≥3 块。
 const MICRO_BUNDLE_MIN_WALLETS = 6;
 const MICRO_BUNDLE_MAX_PER_WALLET_MEDIAN_BNB = 0.08;
+// T387 高市值后程票「坑位反弹」状态机（新点位类型 high_cap_dip_bounce 载体）：
+//   可靠价流上维护 15s 滚动最高（单调队列）；自滚动高点急跌 <= -12% 触发一次「坑位事件」，
+//   事件 15s 内跟踪坑底与自坑底反弹 %；两次触发间隔 60s 冷却（与静态研究口径一致）。
+//   因子四键：dipActive（事件存活 1/否则 0）/ dipTriggerDropPct（触发时较 15s 高点跌幅 %）/
+//   dipPreHighMcap（触发时 15s 高点价 × totalSupply，BNB 市值）/ dipReboundPct（自坑底反弹 %）。
+const DIP_WINDOW_MS = 15000;
+const DIP_EPISODE_MS = 15000;
+const DIP_COOLDOWN_MS = 60000;
+const DIP_TRIGGER_DROP_PCT = -12;
+const _DIP_FACTOR_KEYS = ['dipActive', 'dipTriggerDropPct', 'dipPreHighMcap', 'dipReboundPct'];
 /** T326 增量维护用：桶 buyMin 变化后重扫最小序两件（与 rtBookContribution 扫描序一致） */
 function _rtBookRefreshMin(bk) {
     let min1 = Infinity, w1 = null, min2 = Infinity;
@@ -1206,6 +1216,8 @@ const _TRIGGER_CHEAP_KEY_LIST = [
     'launchMinVsFloorPct', 'launchConstVsPct', 'currentVsFloorPct', 'currentVsLaunchPct',
     'tradedBlkCount', 'tradedBlkChg5Pct', 'tradedBlkChg10Pct', 'tradedBlkChg20Pct',
     'minMaxBlockSpan',
+    // T387 高市值坑位反弹四键（标量状态直读——便宜预筛可判确定 false）
+    'dipActive', 'dipTriggerDropPct', 'dipPreHighMcap', 'dipReboundPct',
 ];
 const _TRIGGER_CHEAP_KEY_SET = new Set(_TRIGGER_CHEAP_KEY_LIST);
 
@@ -1249,6 +1261,7 @@ const _SUBSET_FAST_KEY_LIST = [
     'tradedBlkChg10Pct', 'tradedBlkChg20Pct', 'tradedBlkChg5Pct', 'tradedBlkConcPct',
     'tradedBlkCount', 'tradesPerSecSinceLaunch', 'tradesRouterPct', 'tvl', 'txVolumeU24h',
     'uniqueTraderCount',
+    'dipActive', 'dipTriggerDropPct', 'dipPreHighMcap', 'dipReboundPct',
 ];
 const _SUBSET_FAST_KEY_SET = new Set(_SUBSET_FAST_KEY_LIST);
 
@@ -2582,6 +2595,8 @@ class FourMemeFactorAggregator extends EventEmitter {
             //    chg5Pct/chg10Pct/chg30Pct；_pruneRelPriceTrend 摊销裁剪（65s 窗
             //    三键共用原料，2× 窗余量）──
             state._relPriceTrend.push({ ts, price: priceBnb, blk: blockNumber });
+            // T387 坑位反弹状态机更新（可靠价流；写点价格段=直推/defer 每 tick 恰计一次）
+            this._updateDipState(state, ts, priceBnb);
             // ── T249 有交易块末价链（2026-11-28 用户裁定「要看买点之前有交易的 10 个块
             //    增长情况……不能只看时间」——时间窗对冷票失真：0x5287 案 fire 前 30s
             //    只有 3 笔买、时间窗 chg30=+13.9 照过，块窗键 null fail-closed 拦）：
@@ -4770,6 +4785,9 @@ class FourMemeFactorAggregator extends EventEmitter {
             _priceSeries: [],    // 10s 桶价格序列（trend* 因子，8 点）
             _relPriceTrend: [],  // 可靠价时序 {ts,price}（T185 chg5/10/30 短窗动量原料；链序 push+摊销裁剪，见 _pruneRelPriceTrend）
             _relPriceTrendLastPruned: null, // T317 _pruneRelPriceTrend 裁掉的最后一个点 {ts,price}（超 600s 停滞再复苏时的窗口延续价锚）
+            _dipHighDeque: [],   // T387 15s 滚动最高可靠价单调队列 {ts,price}
+            _dipState: null,     // T387 当前坑位事件 {trigTs,preHighPrice,dropPct,troughPrice,reboundPct}
+            _dipLastTriggerTs: null, // T387 上次坑位触发时刻 ms（60s 冷却）
             _tradedBlockPrices: [], // T249 有交易块末价链 {blockNumber,ts,price}（块窗键原料；同块末笔更新/push 新块；保留最近 40 块）
             _tradedBlockCount: 0, // T249 全史有交易块数（观察键——「撑不起趋势」的块数不足形状）
             _max5sRisePct: 0,  // PT45 陡升历史最大（5s 窗 min→max 涨幅单调 max——开源圣人 2s +74% 垂直拉案；famous 主导豁免原料）
@@ -5553,6 +5571,42 @@ class FourMemeFactorAggregator extends EventEmitter {
      * 即停）。chg5/chg10/chg30 三窗共用原料，65s=最长窗 30s 的 2× 余量；被裁掉的
      * 头段对三键读点均不可见（cutoff 基准=序列末 ts，裁后仍保末 65s 完整）。
      */
+    /**
+     * T387 高市值后程票「坑位反弹」状态机（写点=价格段可靠价流，updateDipState）：
+     *   - 15s 滚动最高价单调队列（O(1) 摊还）；
+     *   - 无事件时：距上次触发 >60s 冷却 ∧ 现价较 15s 最高跌 <= -12% → 建事件（记录触发时高点/跌幅/坑底）；
+     *   - 事件存活 15s（自触发时刻起）：持续更新坑底价与自坑底反弹 %；超时清除；
+     *   - 与静态研究口径一致：事件内不重复触发、结束后 60s 冷却。
+     */
+    _updateDipState(state, ts, priceBnb) {
+        const dq = state._dipHighDeque || (state._dipHighDeque = []);
+        while (dq.length && dq[dq.length - 1].price <= priceBnb) dq.pop();
+        dq.push({ ts, price: priceBnb });
+        while (dq.length && ts - dq[0].ts > DIP_WINDOW_MS) dq.shift();
+        const high15 = dq[0].price;
+        let st = state._dipState;
+        if (st && ts - st.trigTs > DIP_EPISODE_MS) {
+            state._dipState = null;
+            st = null;
+        }
+        if (!st && high15 > 0) {
+            const cooldownOk = state._dipLastTriggerTs === null
+                || ts - state._dipLastTriggerTs > DIP_COOLDOWN_MS;
+            if (cooldownOk) {
+                const dropPct = (priceBnb / high15 - 1) * 100;
+                if (dropPct <= DIP_TRIGGER_DROP_PCT) {
+                    st = { trigTs: ts, preHighPrice: high15, dropPct, troughPrice: priceBnb, reboundPct: 0 };
+                    state._dipState = st;
+                    state._dipLastTriggerTs = ts;
+                }
+            }
+        }
+        if (st) {
+            if (priceBnb < st.troughPrice) st.troughPrice = priceBnb;
+            st.reboundPct = st.troughPrice > 0 ? (priceBnb / st.troughPrice - 1) * 100 : 0;
+        }
+    }
+
     _pruneRelPriceTrend(state, now) {
         const arr = state._relPriceTrend;
         if (arr.length <= 64) return;
@@ -7687,6 +7741,18 @@ class FourMemeFactorAggregator extends EventEmitter {
         if (need('riseSpeed')) factors.riseSpeed = riseSpeed;
         if (need('highestPrice')) factors.highestPrice = bnbUsd > 0 ? state.highestPriceBnb * bnbUsd : 0;
         if (need('drawdownFromHighest')) factors.drawdownFromHighest = drawdownFromHighest;
+        // T387 坑位反弹四键（与完整路径同式；无事件=dipActive 0 / dipReboundPct 0 / dipPreHighMcap null）
+        if (needAny(_DIP_FACTOR_KEYS)) {
+            const _dipRaw = state._dipState;
+            // 事件存活期按 now 入参判定（回测虚拟时钟；无可靠价 tick 期间不读陈旧事件）
+            const _dipSt = (_dipRaw && !(typeof now === 'number' && Number.isFinite(now) && now - _dipRaw.trigTs > DIP_EPISODE_MS))
+                ? _dipRaw : null;
+            if (need('dipActive')) factors.dipActive = _dipSt ? 1 : 0;
+            if (need('dipTriggerDropPct')) factors.dipTriggerDropPct = _dipSt ? parseFloat(_dipSt.dropPct.toFixed(2)) : 0;
+            if (need('dipPreHighMcap')) factors.dipPreHighMcap = (_dipSt && state.totalSupply > 0)
+                ? parseFloat((_dipSt.preHighPrice * state.totalSupply).toFixed(4)) : null;
+            if (need('dipReboundPct')) factors.dipReboundPct = _dipSt ? parseFloat((_dipSt.reboundPct || 0).toFixed(2)) : 0;
+        }
 
         // ── 市值 / 发行价锚族 ──
         if (need('marketCap')) {
@@ -8840,6 +8906,21 @@ class FourMemeFactorAggregator extends EventEmitter {
             && (_epSt.failed === true
                 || (typeof now === 'number' && Number.isFinite(now) && now > _epSt.sinceMs + _epSt.timeoutMs)))
             ? 1 : 0;
+        // T387 坑位反弹四键（状态机字段现读；无事件=有证据零值：dipActive 0 / dipTriggerDropPct 0 /
+        //   dipReboundPct 0 / dipPreHighMcap null 缺证据 fail-closed；与 _buildSubsetFactorMap 同式）
+        let _dipActive = 0, _dipTriggerDropPct = 0, _dipPreHighMcap = null, _dipReboundPct = 0;
+        if (_needAny(_DIP_FACTOR_KEYS)) {
+            const _dipRaw = state._dipState;
+            const _dipSt = (_dipRaw && !(typeof now === 'number' && Number.isFinite(now) && now - _dipRaw.trigTs > DIP_EPISODE_MS))
+                ? _dipRaw : null;
+            if (_dipSt) {
+                _dipActive = 1;
+                _dipTriggerDropPct = parseFloat(_dipSt.dropPct.toFixed(2));
+                _dipPreHighMcap = state.totalSupply > 0
+                    ? parseFloat((_dipSt.preHighPrice * state.totalSupply).toFixed(4)) : null;
+                _dipReboundPct = parseFloat((_dipSt.reboundPct || 0).toFixed(2));
+            }
+        }
         const factors = {
             age,
             tokenAgeSec,
@@ -8995,6 +9076,11 @@ class FourMemeFactorAggregator extends EventEmitter {
             // T317 续七 最近 60s 可靠成交笔数（窗口 (now-60s, now]，同 relTrades180s/300s 口径——
             // 高点站住臂因子门臂 high_hold_peak_dry 的判据键之一；零新数组分配，同趟计数）
             relTrades60s: _wf.cnt60,
+            // T387 高市值后程票「坑位反弹」四键（high_cap_dip_bounce 判据键；状态机见 _updateDipState）
+            dipActive: _dipActive,
+            dipTriggerDropPct: _dipTriggerDropPct,
+            dipPreHighMcap: _dipPreHighMcap,
+            dipReboundPct: _dipReboundPct,
             // T317 续九 买点价较近 180s 可靠成交均笔价升水 %（currentPriceBnb/mean180 − 1）×100；
             // 高点站住臂因子门臂 high_hold_mean180_premium 判据键；无 180s 可靠成交 → null fail-closed
             priceVsMean180Pct: _priceVsMean180Pct,
