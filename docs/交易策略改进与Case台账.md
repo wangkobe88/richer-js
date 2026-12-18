@@ -11774,3 +11774,40 @@ AND tradedBlkCount >= 3 AND minMaxBlockSpan >= 3
 - 420 线分窗/分类型：五窗 ROI/胜率全升（w0 −3.19→−1.93% / 34.8→38.1%｜w1 9.55→11.19% / 40.3→41.8%｜w2 12.41→14.54% / 28.0→28.6%｜w3 2.40→5.62% / 39.3→44.4%｜w4 0.43→1.69% / 40.0→42.9%）；净额 w0 +0.066 / w3 +0.212 / w4 +0.050 / w2 −0.029 / w1 −0.144（w1 含切除奥恩 +0.284）合计 +0.155B。分类型：late_pit 70→55 回合 净 1.8559→1.9456B ROI13.26→17.69% 胜率31.4→36.4%；late_pit_shakeout_reclaim 186→150 回合 净1.5480→1.6133B ROI4.16→5.38% 胜率37.6→38.7%。切除 51 回合合计净 −0.155（14 胜 37 负；赢家仅奥恩 +0.284 / LION +0.101 / 波林 +0.052 等）。
 - 附带 `lifetimeTradeVolumeBnb` 线对比（age<420 基础上）：无额外线 205 回合/+3.5589/8.68%｜≥4.8 204/+3.5483/8.70%｜≥8.8 185/+3.1994/8.65%（续五 8.8 线会切掉 BNCT 8.7 +0.254 / Jobless 4.8 +0.186 等，净额反低于基线，不采用；保留 4.8 基础线）。未跑五窗引擎 A/B（静态仅方向）。
 
+
+---
+
+## T399 强势做市币严格形态失位卖腿 `mmStrongShapeLostExit` + 强势做市币买侧激活 `mm_thin_main_blocks`（PT249；主包 v164 → v165 随并行 T387 方案A 续五修订一并部署）
+
+*起因（2026-12-18 用户看 t398-w0 `5e85778a` 票 MiMo `0x5925b973cc9cfbc5bca217c838758abc18717777` 信号页）*：「强势做市币，也要检测做市币形态，检测标准要更严（如果已经召回问题case不更严也可以），一旦失去做市币形态，它需要更快卖出。还有，这个虽然是捆绑交易，但是额度太小了，这种一看也是庄无钱，看看加一个门，不买入最好。」中途追问「强势做市币是不是要求至少一个 famous 参与」——核实判据确有 `(famousLifetimeBuyN >= 1 OR currentVsLaunchPct <= 100)`（PT134 定的 famous 参与或低价豁免）+ 占比上限 `famousBuySharePct<=20 ∧ famousHoldSharePct<=15`；MiMo 买点 `famousLifetimeBuyN=0 / currentVsLaunchPct=99.08 ≤ 100` 走低价豁免。
+
+*案源复盘（t398-w0，flap，`market_maker_rhythm_pit`）*：
+- 11:29:01 P29 早买被 `mm_thin_main_blocks` 拦；11:29:10 P20 强势做市币信号通过（`cvs=99.08` 低价豁免）买 0.2 BNB，其买点帧已被 `mm_thin_main_blocks` 判据命中（`launchBuyBundleWaves=5 / launchBundleWaveMinWallets=9 / launchBundleWaveMaxWalletBnb=0.0927`——5 个前期波次块均为 9~10 钱包、每钱包最大 0.0927B 的小额捆绑穷庄）但属类型 policy 未激活该臂。
+- 买后 14s 做市形态破位（11:29:24 起）：宽松线 `mmShapeBrokenSec` 1s（11:29:25）→34s（11:30:01）→46s（11:30:13）→56s（11:30:23）。
+- 11:29:25 弱庄检测「状态检测-上涨50%」被 `weak_zhuang` 通过门拦（未检出弱庄变热=持有）；11:30:01 下跌止损F 被 `strong_downtrend_hold` 拦（high_cap 30s·20%，腿龄 6s/17.31%）；11:30:13 下跌止损A 同门拦（腿龄 18s/21.53%）；11:30:14 状态检测-持仓1分钟被 `weak_zhuang` 拦；拖到 11:30:23 高点回撤锁利才 **−48.77%** 全清。
+
+*改动（commit `de8e5f14`，后并行会话 T387 续五修订把 PT 顺延到 PT251；主包 v165 部署）*：
+- **卖侧**：
+  - `src/market-analysis/mm-shape-monitor.js`：新增强势做市币严格形态线 `MM_SHAPE_STRICT_LINES` = `blockGapLe1Pct16>=75 / tradesPerSecSinceLaunch>=1.25 / actTotalBnb>=1.0 / bundle2WalletBnbSharePct>=50 / bundle2WalletBnbShareWinPct>=50`、`MM_SHAPE_STRICT_CUR_VS_FLOOR_PCT=75`、`isMmShapeAliveStrict(factors)`（介于强势做市买入判据与 T390 宽松线之间；六键任一缺失/非有限 → null 证据不足）。
+  - `FourMemeFactorAggregator`：新因子 `mmShapeBrokenStrictSec`（独立状态机 `_mmShapeStrictBrokenSinceMs` / `_mmShapeStrictLastEvalMs` / `_noteMmShapeStrictState` / `_mmShapeBrokenStrictSecAt`；锁存/恢复清零/缺证据清零/now 回退不倒退/同刻重评最后一次生效；`_buildFactorMap` 尾部发射；`neededKeys` 子集路径只读不推进；不动 T390 `mmShapeBrokenSec` 与 famous 豁免）。
+  - `FactorBuilder.js` 时序快照白名单透传；`test/_test_fourmeme_fa_factors` 键白名单登记。
+  - 主包末位卖腿 `mmStrongShapeLostExit`（index 20 → 位置 id `sell_20_1`，P1、cards all、bypassDebounce 立即卖、cooldownSec 10）：
+    `boughtByPointType == 'market_maker_rhythm_pit' AND mmShapeBrokenStrictSec >= 5 AND (profitPercent <= 20 OR drawdownFromHighestSinceLastBuy <= -10)`。
+    （形态失位持续 ≥5s 是警报；再要求浮盈已回落到 ≤20% 或自最高点回撤 ≥10% 才确认失位——不卖飞仍处主升的强势票；静态对比 pure strict2>=5 的 rhythm +0.3716B(w1 −0.198) vs 加确认 +0.5240B 5/5 窗正。）
+- **买侧**：`src/market-analysis/point-type-router.js` 强势做市币（`market_maker_rhythm_pit`）`policy.factorCheckArmActivate` 末位追加 `mm_thin_main_blocks`；`POINT_TYPE_VERSION` PT248→PT249（后并行 T387 续五修订 PT250→PT251 顺延）。
+- **单测**：新增 `test/_test_mm_strong_shape_lost.cjs` 70 条（严格判据真值表/边界/缺证据、FA 严格状态机、因子发射+neededKeys 只读+FactorBuilder、卖腿条件字面量与主包定义锁、ConditionEvaluator 真值表+D0 主包末位腿字面量）；同步 59 个受影响单测的 PT 版本锁与强势做市币 policy 清单断言；同步 6 个主包定义锁测试（`_test_sell_debounce_leg_config` F/G/I/J/K 段 20→21 腿/立即卖 7/确认窗 14、`_test_entry_premise`、`_test_mm_shakeout_reclaim`、`_test_t280g_bundle_pump_exit`、`_test_signals_leg_lookup`、`_test_mm_strong_shape_lost`）。
+
+*五窗引擎 A/B（2026-12-18，182；工作树 `/home/ubuntu/richer-js-t399` @ `de8e5f14`（PT249/FP128）；对拍包 `t399-pin-v164` v1 `6340837d`（主包 v164 逐字冻结）、`t399-mm-strong-shape` v1 `aa1ebb6c`（v164 + 末位 `mmStrongShapeLostExit`）；`FROZEN_MODE=all`，同窗只读 tick 快照）*：
+- 基线 `t398-w0..w4`（PT248/主包 v164）：925 票 / 341 胜 36.86% / +19.8044 B / 成本 192.00 / ROI 10.31%。
+- **卖侧 only**（`t399so-w0..w4`：本地临时工作树 `7ec5fda0` = `de8e5f14` 撤 rhythm policy 买门 + 包 `t399-mm-strong-shape`；w0..w4 = `f5ed66e8`/`608d0493`/`0e0f02d2`/`fbe377cf`/`ce5d43c6`）：
+  `925 票 / 344 胜 37.19% / +20.3606 B / 成本 192.00 / ROI 10.60%` → **Δ净 +0.5562 B / Δ胜率 +0.32pt / ΔROI +0.29pt / 票 0**；逐窗 Δ +0.2735 / +0.1842 / +0.0436 / +0.0129 / +0.0420（5/5 窗正）。
+  案源 MiMo：11:30:00 新卖腿触发（strictSec=37、pp=+55.4%）→ 回合 −0.0975 → +0.1107（+0.2082）；其它受影响票：ONE +0.0581、三阳开泰 +0.0072（w0）、币安火种 +0.0432、ペッパー +0.0386、Silent Scream +0.0075、Rune4 +0.0949（w1）、CASGOAT +0.1019、犬DOGE +0.0518、币安量子 −0.0134、mehao −0.0968（w2）、波比 +0.0269、potato +0.0006、QBIT −0.0146（w3）、SYNC +0.0420（w4）。
+- **买门 only**（`t399ctl-w0..w4`：`de8e5f14` PT249 + `t399-pin-v164`；w0..w4 = `ea6738ad`/`5022962d`/`6204d971`/`ab871d94`/`ae1640ce`）：
+  `923 票 / 341 胜 36.94% / +20.0226 B / 成本 191.60 / ROI 10.45%` → **Δ净 +0.2182 B / 票 −2 / 胜 0 / ΔROI +0.14pt**。拦掉 2 票全为负：MiMo −0.0975、Rune4 −0.1206；其余 923 票与基线逐票一致（零赢家误伤）。
+- **合并（卖腿 + 买门）**（`t399-w0..w4`：`de8e5f14` PT249 + `t399-mm-strong-shape`；w0..w4 = `00d7425b`/`5afced42`/`a3f9df52`/`efb2c9ab`/`201e86d0`）：
+  `923 票 / 343 胜 37.16% / +20.2756 B / 成本 191.40 / ROI 10.59%` → 对 t398 **Δ净 +0.4712 B / Δ胜率 +0.30pt / ΔROI +0.28pt / 票 −2**；逐窗 Δ +0.1628 / +0.2099 / +0.0436 / +0.0129 / +0.0420。
+  对 sell-only：**−0.0850 B**（MiMo 被买门拦=0 vs 卖腿 +0.1107 → −0.1107；Rune4 被买门拦=+0.1206 vs 卖腿 +0.0949 → +0.0257；其余票两臂完全一致）。
+- 新卖腿信号（五窗）：sell-only 24 条（12 executed / 12 blocked：famous_hold 8、smart_hold 1 等）；合并 22 条（12 executed / 10 blocked：famous_hold 8、smart_hold 1 等）。blocked 后原卖腿仍按各自时机离场。
+- 完整性：15 行均「收益统计已写入」、逐票对账通过；横幅 `t399-pin-v164 v1` / `t399-mm-strong-shape v1` + `PT249 / FP128`；落库失败、因子门异常全 0（sell-only w2 另有 1 条 `因子卖出过滤拦截行落库失败（已吞）fetch failed` WARN）；`[ERROR]` 全为 Supabase 瞬时 `fetch failed`（ctl w1 4 / w3 4；arm w1 120 / w2 68；sellonly w0 1 / w1 217 / w2 137 / w3 10），runner 因 ERROR 非 0 终态 rc=1。
+
+*用户裁定（2026-12-18）*：「上 卖腿 + 买门 吧，能尽量避免买入我认为是对的」——两改动都落：主包 v165（卖腿 21 条，与并行 T387 方案A 续五修订的 P31/P32 条件同批部署）；PT249（顺延至 PT251）。`t399-pin-v164` / `t399-mm-strong-shape` 对拍包保留（引用实验 10+5 行）。

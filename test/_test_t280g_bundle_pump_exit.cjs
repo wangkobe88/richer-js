@@ -371,10 +371,11 @@ console.log('C. 投影与包');
     assert.strictEqual(LEG.cooldownSec, 10);
     assert.strictEqual(PACK.sellLegs[15].id, 'bundlePumpExit', '捆绑拉盘腿位置 id 15（毕业止盈②删除后前移）');
     assert.ok(!PACK.sellLegs.some((l) => l.id === 'mmStopLoss'), 'T373 做市币止损腿 mmStopLoss 已从主包删除');
-    assert.strictEqual(PACK.sellLegs[PACK.sellLegs.length - 4].id, 'mmBreakdownExit', 'T342 做市币破位即卖后续追加');
-    assert.strictEqual(PACK.sellLegs[PACK.sellLegs.length - 3].id, 'profitLockExit', 'T360 高点回撤锁利后续追加');
-    assert.strictEqual(PACK.sellLegs[PACK.sellLegs.length - 2].id, 'premiseFailExit', 'T367 早买前提失效因子卖腿追加');
-    assert.strictEqual(PACK.sellLegs[PACK.sellLegs.length - 1].id, 'dipBounceExit', 'T387 方案A 续三 波段坑位反弹专属卖腿追加');
+    assert.strictEqual(PACK.sellLegs[PACK.sellLegs.length - 5].id, 'mmBreakdownExit', 'T342 做市币破位即卖后续追加');
+    assert.strictEqual(PACK.sellLegs[PACK.sellLegs.length - 4].id, 'profitLockExit', 'T360 高点回撤锁利后续追加');
+    assert.strictEqual(PACK.sellLegs[PACK.sellLegs.length - 3].id, 'premiseFailExit', 'T367 早买前提失效因子卖腿追加');
+    assert.strictEqual(PACK.sellLegs[PACK.sellLegs.length - 2].id, 'dipBounceExit', 'T387 方案A 续三 波段坑位反弹专属卖腿追加');
+    assert.strictEqual(PACK.sellLegs[PACK.sellLegs.length - 1].id, 'mmStrongShapeLostExit', 'T399 强势做市币形态失位卖腿追加');
   });
   check('C3 getFactorKeys 探针含两键 + 腿条件过三防线校验（未知因子被拦的反证一并）', () => {
     const fa = new FA({ fourmemeWs: {} }, { info() {}, warn() {}, error() {} });

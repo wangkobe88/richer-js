@@ -471,10 +471,11 @@ console.log('G. 引擎行为（AbstractTradingEngine 真方法 × 桩 this）');
     assert.strictEqual(PREMISE_FAIL_EXIT_CONDITION, s.condition);
     assert.strictEqual(s.action, 'sell'); assert.strictEqual(s.cards, 'all'); assert.strictEqual(s.bypassDebounce, true);
     assert.strictEqual(s.priority, 0); assert.strictEqual(s.cooldownSec, null); assert.strictEqual(s.maxExecutions, null);
-    // T387 方案A 续三：波段坑位反弹专属卖腿 dipBounceExit 追加末位；premiseFailExit 紧随其后移位
+    // T387 方案A 续三：dipBounceExit 追加末位；T399：mmStrongShapeLostExit 再追加末位；premiseFailExit 仍紧随其后
     const _pfi = PACK_DEFINITION.sellLegs.findIndex((l) => l.id === 'premiseFailExit');
-    assert.strictEqual(_pfi, PACK_DEFINITION.sellLegs.length - 2, 'premiseFailExit 位于 dipBounceExit 之前');
-    assert.strictEqual(PACK_DEFINITION.sellLegs[PACK_DEFINITION.sellLegs.length - 1].id, 'dipBounceExit', 'dipBounceExit 末位追加');
+    assert.strictEqual(_pfi, PACK_DEFINITION.sellLegs.length - 3, 'premiseFailExit 位于 dipBounceExit 之前');
+    assert.strictEqual(PACK_DEFINITION.sellLegs[PACK_DEFINITION.sellLegs.length - 2].id, 'dipBounceExit', 'dipBounceExit 倒数第二');
+    assert.strictEqual(PACK_DEFINITION.sellLegs[PACK_DEFINITION.sellLegs.length - 1].id, 'mmStrongShapeLostExit', 'T399 mmStrongShapeLostExit 末位追加');
     assert.strictEqual(PACK_DEFINITION.sellLegs[_pfi].condition, 'entryPremiseFailed == 1');
     assert.strictEqual(EP.isPremiseFailLeg({ conditionText: s.condition }), true);
     assert.strictEqual(EP.isPremiseFailLeg({ conditionText: 'profitPercent <= -30' }), false);

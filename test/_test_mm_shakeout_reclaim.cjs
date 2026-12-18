@@ -167,11 +167,12 @@ check('C1 P31=旧 late_pit 判据/gate 3次30s；P32=候选判据/gate 6次60s�
   assert.strictEqual(P32.cards, 4);
   assert.strictEqual(validatePack(PACK_DEFINITION).valid, true);
 });
-check('C2 专属卖腿 dipBounceExit：20 卖腿末位绑定候选类型（回撤10%/1800s）、立即全清；sell-gate-layer 豁免四在场门', () => {
+check('C2 专属卖腿 dipBounceExit：21 卖腿倒数第二绑定候选类型（回撤10%/1800s）、立即全清（T399 mmStrongShapeLostExit 末位）；sell-gate-layer 豁免四在场门', () => {
   const DIP = require(path.join(ROOT, 'src/market-analysis/dip-bounce-exit.js'));
   assert.strictEqual(DIP.DIP_BOUNCE_EXIT_BUY_TYPE, CAND_ID);
-  assert.strictEqual(PACK_DEFINITION.sellLegs.length, 20);
-  const leg = PACK_DEFINITION.sellLegs[PACK_DEFINITION.sellLegs.length - 1];
+  assert.strictEqual(PACK_DEFINITION.sellLegs.length, 21);
+  assert.strictEqual(PACK_DEFINITION.sellLegs[PACK_DEFINITION.sellLegs.length - 1].id, 'mmStrongShapeLostExit');
+  const leg = PACK_DEFINITION.sellLegs[PACK_DEFINITION.sellLegs.length - 2];
   assert.strictEqual(leg.id, 'dipBounceExit');
   assert.strictEqual(leg.condition, `boughtByPointType == '${CAND_ID}' AND (drawdownFromHighestSinceLastBuy <= -10 OR realHoldDuration >= 1800)`);
   assert.strictEqual(leg.cards, 'all');
@@ -182,7 +183,7 @@ check('C2 专属卖腿 dipBounceExit：20 卖腿末位绑定候选类型（回�
 });
 check('C3 dipBounceExit 条件真值表：候选类型回撤 -10 或持有 1800s 触发；其它类型/未到线不触发', () => {
   const ev = new ConditionEvaluator();
-  const leg = PACK_DEFINITION.sellLegs[PACK_DEFINITION.sellLegs.length - 1];
+  const leg = PACK_DEFINITION.sellLegs[PACK_DEFINITION.sellLegs.length - 2];
   const base = { boughtByPointType: CAND_ID, drawdownFromHighestSinceLastBuy: 0, realHoldDuration: 10 };
   assert.strictEqual(ev.evaluate(leg.condition, base), false);
   assert.strictEqual(ev.evaluate(leg.condition, { ...base, drawdownFromHighestSinceLastBuy: -10 }), true);
@@ -193,7 +194,7 @@ check('C3 dipBounceExit 条件真值表：候选类型回撤 -10 或持有 1800s
 });
 check('C4 卖出过滤门：dipBounceExit 签名命中 → famous/smart/machine/recovery 四在场门豁免（其余腿不误豁免）', () => {
   const SGL = require(path.join(ROOT, 'src/trading-engine/core/sell-gate-layer.js'));
-  const leg = PACK_DEFINITION.sellLegs[PACK_DEFINITION.sellLegs.length - 1];
+  const leg = PACK_DEFINITION.sellLegs[PACK_DEFINITION.sellLegs.length - 2];
   const otherLeg = PACK_DEFINITION.sellLegs.find((l) => l.id === 'hardStopLoss');
   const cfg = {
     famousHold: { maxSinceBuySec: 180, sellReleaseBnb: 0.4, releaseNoBuySec: 180, cheapExitBuyBnb: 0 },

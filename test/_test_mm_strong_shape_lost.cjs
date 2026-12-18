@@ -34,7 +34,7 @@ const ALIVE = {
 };
 
 // ── 强势做市币形态失位卖腿条件（对拍包 t399-mm-strong-shape-pack / 待裁定主包） ──
-const STRONG_SHAPE_LOST_COND = "(boughtByPointType == 'market_maker_rhythm_pit') AND mmShapeBrokenStrictSec >= 5 AND (profitPercent <= 20 OR drawdownFromHighestSinceLastBuy <= -10)";
+const STRONG_SHAPE_LOST_COND = "boughtByPointType == 'market_maker_rhythm_pit' AND mmShapeBrokenStrictSec >= 5 AND (profitPercent <= 20 OR drawdownFromHighestSinceLastBuy <= -10)";
 
 console.log('A. 严格形态判据');
 {
@@ -148,6 +148,11 @@ console.log('D. 卖腿条件字面量');
     const ce = new ConditionEvaluator();
     const valid = ce.validateCondition(ce.parseCondition(STRONG_SHAPE_LOST_COND), new FA({}, { info() {}, warn() {}, error() {}, debug() {} }).getFactorKeys());
     ok(!valid || valid.valid !== false, 'D1 条件引用因子键全部在 getFactorKeys 内（未知因子防线）', valid);
+    const { PACK_DEFINITION } = require('../scripts/deploy-trading-strategy.cjs');
+    const leg = PACK_DEFINITION.sellLegs[PACK_DEFINITION.sellLegs.length - 1];
+    ok(PACK_DEFINITION.sellLegs.length === 21 && leg.id === 'mmStrongShapeLostExit' && leg.condition === STRONG_SHAPE_LOST_COND
+        && leg.priority === 1 && leg.cards === 'all' && leg.bypassDebounce === true && leg.cooldownSec === 10 && leg.maxExecutions == null,
+        'D0 主包 v165 末位卖腿 mmStrongShapeLostExit 字面量与对拍包/A-B 条件一致（21 腿 / P1 / 全清 / 立即卖 / 冷却 10s）', leg);
     const base = { boughtByPointType: 'market_maker_rhythm_pit', mmShapeBrokenStrictSec: 5, profitPercent: 20, drawdownFromHighestSinceLastBuy: 0 };
     ok(ce.evaluate(STRONG_SHAPE_LOST_COND, base) === true, 'D2 恰线 pp=20 → 触发（<= 含恰线）');
     ok(ce.evaluate(STRONG_SHAPE_LOST_COND, { ...base, profitPercent: 20.01 }) === false, 'D3 pp=20.01 且回撤 0 → 不触发');
