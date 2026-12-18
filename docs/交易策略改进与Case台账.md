@@ -11145,3 +11145,27 @@ AND tradedBlkCount >= 3 AND minMaxBlockSpan >= 3
 *文档*：`docs/当前最优买卖策略.md` 顶部新增 T385 注记，普通做市币 / 早买待确认两处 condition 同步 `<= 300`。
 
 *状态*：代码/单测/文档完成；主包 `trading-standard-v1` 已部署 **v151 → v152**（2026-12-18，182 隔离 worktree `/home/ubuntu/richer-js-t385` @ `9eb78b70`，HEAD/PT232/P26·P29·P31 curVs<=300 硬断言后 `--commit`）；新启动实验吃 PT232/主包 v152，存量实验/已跑回测按旧行。
+
+---
+
+## T386 买信号触发层冷却 1→3 秒（缺省 + 主包前期腿 P20/P22/P23/P26/P29；主包 v152→v153；2026-12-18 用户裁定）
+
+*起因/裁定*：用户看 t384-w0 实验 `e10cc5f9-f2c9-4045-a3b5-743307123327` 票 ONE `0x3160de2203470e41e10e4df84272d75c4e6a7777` 信号页：「早期买入策略，冷却时间一秒依然不够，你看这个信号发出的太密集。改为冷却 3 秒」。
+
+*现场（t384-w0，v151/PT228/FP117 主包 v151）*：该票 12 条信号（BUY 7 条）：
+- 14:51:17.40 / 14:51:19.65 / 14:51:25.05 三条 `mm_early_confirm`（P29，早买确认，间隔 2.25s / 5.4s）；
+- 14:52:09.15 / 14:52:12.30 / 14:52:15.45 三条 `market_maker_regular_pit`（P26，普通做市，间隔 3.15s / 3.15s）；
+- 14:53:16.35 一条 `market_maker_late_pit`（P31）成交，14:54:00 卖出。
+重放该票 272 ticks（本地只读）：P29 条件于 14:51:17（+12s，最后一个 tick）首次成立并持续到 14:51:24 tick（+19s）→ 3 次触发即消耗满 `maxTriggers=3`；14:51:26（+21s）起 curVs 回落 <80、blockGapLe1Pct16 跌破 80、之后 `tradesPerSecSinceLaunch` 长期 1.29~1.49 <1.5，P29/P26 条件直到 14:52:08 末两条 sell tick 才首次同时成立（act=4.648 / tps=1.508 / curVs=197.6）→ P29 已耗尽不再触发，P26 于 14:52:09.15 落第一条信号。
+- 用户追问「22:51:26 到 22:52:08 一个信号都无」= 上述两因叠加：**P29 3 次触发已用尽 + P26 严格判据（actTotalBnb>=2.5 / tradedBlkCount>=8 / minMaxBlockSpan>=8 等，加 tradesPerSecSinceLaunch>=1.5）在该区间未达标**，不是漏评。
+
+*实现*：
+- `src/strategies/StrategyEngine.js` `normalizeSignalGate`：`triggerCooldownSec` 缺省 **1 → 3**（秒；值域 `(0, 3600]` 不变，腿显式覆盖；注释 T386）。
+- `scripts/deploy-trading-strategy.cjs`：主包前期腿 P20/P22/P23/P26/P29 `signalGate.triggerCooldownSec` **1 → 3**（P27/P31 显式 30 不变）；`ENTRY_DESC` 加 T386 前缀；主包 v152 → v153。
+- 单测同步：`_test_signal_gate_trigger_cooldown`（A1 缺省 3 / B 段缺省腿 3s 冷却窗 2999 内排除、恰线 3000 放行 / C9 源码锁缺省 3）、`_test_signal_gate_engine`（D1 归一化默认 3 两处）、`_test_corrective_reentry`（E1 P22/P23 期望 3）、`_test_mm_late_type`（P26 期望 3，P31 30 不变）、`_test_mm_regular_type`（P26 期望 3）。
+
+*验证*：上述 9 个相关单测全绿（`_test_signal_gate_trigger_cooldown` / `_test_signal_gate_engine` 143 / `_test_corrective_reentry` 34 / `_test_mm_late_type` 20 / `_test_mm_regular_type` 34 / `_test_high_hold_retail` 47 / `_test_strategy_pack` 87 / `_test_strategy_library_validate_legs` 81 / `_test_fp_retry_gate`）；部署 dry-run 校验通过。
+
+*文档*：`docs/当前最优买卖策略.md` 顶部新增 T386 注记。
+
+*状态*：代码/单测/文档完成；主包 `trading-standard-v1` 已部署 **v152 → v153**（2026-12-18，182 隔离 worktree，HEAD/缺省 3/P20·P22·P23·P26·P29=3 硬断言后 `--commit`）。

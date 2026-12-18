@@ -215,7 +215,7 @@ console.log('E. 主包 P22/P23 腿形状锁');
     const legs = PACK_DEFINITION.buyLegs;
     const p22 = legs.find((l) => l.priority === 22);
     const p23 = legs.find((l) => l.priority === 23);
-    check('E1 P22/P23 形状：priority 22/23 / 绑定类型 / buyPhase repeat / maxExecutions 1 / cards 4 / signalGate(maxTriggers 3·fpRetry 0·T377 triggerCooldownSec 1)',
+    check('E1 P22/P23 形状：priority 22/23 / 绑定类型 / buyPhase repeat / maxExecutions 1 / cards 4 / signalGate(maxTriggers 3·fpRetry 0·T386 triggerCooldownSec 3)',
         () => {
             assert.ok(p22 && p23);
             for (const [l, pt] of [[p22, DOWN], [p23, STALL]]) {
@@ -224,7 +224,7 @@ console.log('E. 主包 P22/P23 腿形状锁');
                 assert.strictEqual(l.buyPhase, 'repeat');
                 assert.strictEqual(l.maxExecutions, 1);
                 assert.strictEqual(l.cards, 4);
-                assert.deepStrictEqual(l.signalGate, { maxTriggers: 3, recheckCondition: null, fpRetry: 0, bpPassLevels: ['good', 'neutral'], triggerCooldownSec: 1 });
+                assert.deepStrictEqual(l.signalGate, { maxTriggers: 3, recheckCondition: null, fpRetry: 0, bpPassLevels: ['good', 'neutral'], triggerCooldownSec: 3 });
             }
         });
     check('E2 腿条件=类型判据加严版（类型子句全在腿条件里）+ 无作弊式砸盘门 + rebought 跨腿去重 + 票龄双边（臂1 带价格门 vsL<=120、两臂均无 athVs）',

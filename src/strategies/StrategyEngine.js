@@ -245,9 +245,10 @@ const SIGNAL_GATE_BP_LEVELS = ['good', 'neutral', 'poor', 'insufficient'];
  *     信号上）。效果好坏由策略层负责（用户原话「相当于给实验运行打补丁，效果
  *     不好只能怪效果层面没做好」）——机制件与效果解耦，本键=效果层旋钮。
  *   - triggerCooldownSec（T370 2026-12-17 腿级触发冷却；T377 2026-12-18 用户裁定
- *     「买入信号触发层也加一个冷却吧，冷却1秒」→ 缺省 null → 1）：上次触发（含
- *     门拒/丢弃）起算 N 秒内该腿不再评估（与 maxTriggers 独立）；腿显式值覆盖缺省
- *     （如 P27/P31 显式 30s 不变）。
+ *     「买入信号触发层也加一个冷却吧，冷却1秒」→ 缺省 null → 1；T386 2026-12-18
+ *     用户看 t384-w0 票 ONE 0x3160de…7777「早期买入策略，冷却时间一秒依然不够，
+ *     信号发出的太密集」→ 缺省 1 → 3）：上次触发（含门拒/丢弃）起算 N 秒内该腿
+ *     不再评估（与 maxTriggers 独立）；腿显式值覆盖缺省（如 P27/P31 显式 30s 不变）。
  * 非法形状/未知键/越界值 → error 字符串（loadStrategies throw 拒启 /
  * StrategyLibraryService.validateLegs 400，sellDebounce 同款 fail-fast）。
  * @param {*} raw - 腿配置原始值
@@ -258,7 +259,7 @@ function normalizeSignalGate(raw) {
     if (typeof raw !== 'object' || Array.isArray(raw)) {
         return { normalized: null, error: `signalGate 必须是对象（键：maxTriggers/cheatRecheck/bpPassLevels），实际 ${JSON.stringify(raw)}` };
     }
-    const out = { maxTriggers: 1, cheatRecheck: false, recheckCondition: null, bpPassLevels: ['good', 'neutral'], triggerCooldownSec: 1, fpRetry: 0 };
+    const out = { maxTriggers: 1, cheatRecheck: false, recheckCondition: null, bpPassLevels: ['good', 'neutral'], triggerCooldownSec: 3, fpRetry: 0 };
     for (const k of Object.keys(raw)) {
         if (!['maxTriggers', 'cheatRecheck', 'recheckCondition', 'bpPassLevels', 'fpRetry', 'triggerCooldownSec'].includes(k)) {
             return { normalized: null, error: `signalGate 未知键 "${k}"（仅支持 maxTriggers/cheatRecheck/recheckCondition/bpPassLevels/fpRetry/triggerCooldownSec）` };
@@ -295,7 +296,7 @@ function normalizeSignalGate(raw) {
         }
         out.bpPassLevels = arr.slice();
     }
-    // T370 腿级触发冷却（秒）：上次触发（含门拒/丢弃）起算 N 秒内该腿不再评估（与 maxTriggers 独立；T377 起缺省 1=触发层默认冷却 1 秒，腿显式值覆盖）
+    // T370 腿级触发冷却（秒）：上次触发（含门拒/丢弃）起算 N 秒内该腿不再评估（与 maxTriggers 独立；T377 缺省 1→T386 缺省 3=触发层默认冷却 3 秒，腿显式值覆盖）
     if (raw.triggerCooldownSec != null) {
         const n = Number(raw.triggerCooldownSec);
         if (!Number.isFinite(n) || n <= 0 || n > 3600) {

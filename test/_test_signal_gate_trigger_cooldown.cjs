@@ -2,14 +2,14 @@
 'use strict';
 /**
  * T370 买腿腿级触发冷却 signalGate.triggerCooldownSec（秒）零 DB 零网络单测
- * （T377：缺省 null → 1 秒——触发层全局默认冷却 1s，腿显式值覆盖）：
- *   A. normalizeSignalGate：triggerCooldownSec 缺省 1 / 合法正数保留 / 非法值 fail-fast / 未知键仍在
+ * （T377：缺省 null → 1 秒；T386：缺省 1 → 3 秒——触发层全局默认冷却 3s，腿显式值覆盖）：
+ *   A. normalizeSignalGate：triggerCooldownSec 缺省 3 / 合法正数保留 / 非法值 fail-fast / 未知键仍在
  *   B. AbstractTradingEngine._sgRecordTrigger / _signalGateExcludedIds：
  *      - 记录 count + 触发时刻
  *      - 冷却窗内（上次触发后 < triggerCooldownSec 秒）排除本腿；恰线放行（半开窗）
  *      - 门拒也起算（触发记账发生在门上之前，与 maxTriggers 同源）
  *      - maxTriggers 耗尽仍永久排除（不因冷却期满复活）
- *      - 缺省 1s 的腿 1s 内排除、恰线放行；显式 30s 腿照旧 30s
+ *      - 缺省 3s 的腿 3s 内排除、恰线放行；显式 30s 腿照旧 30s
  *      - per-token / per-leg 隔离
  *      - nowMs 缺失时只做耗尽排除
  *   C. 两引擎接线源码锁：_signalSourceLastTriggerAt 初始化 + 全部调用点传时刻参数
@@ -29,7 +29,7 @@ function ok(name, cond, extra) {
 }
 
 console.log('A. normalizeSignalGate.triggerCooldownSec');
-ok('A1 缺省 1（T377 触发层全局默认冷却 1 秒）', normalizeSignalGate({}).normalized.triggerCooldownSec === 1);
+ok('A1 缺省 3（T386 触发层全局默认冷却 3 秒）', normalizeSignalGate({}).normalized.triggerCooldownSec === 3);
 ok('A2 合法 30 保留（腿显式值覆盖缺省）', normalizeSignalGate({ triggerCooldownSec: 30 }).normalized.triggerCooldownSec === 30);
 ok('A3 合法字符串 Number 强转', normalizeSignalGate({ triggerCooldownSec: '15' }).normalized.triggerCooldownSec === 15);
 for (const v of [0, -1, 3601, 'abc', NaN, Infinity]) {
@@ -58,14 +58,14 @@ function mkCtx(strategies) {
     { id: 'exhaust', signalGate: { maxTriggers: 1, triggerCooldownSec: 30 } },
   ];
   const ctx = mkCtx(legs);
-  ok('B0 缺省归一化腿自带 triggerCooldownSec=1', legs[1].signalGate.triggerCooldownSec === 1);
+  ok('B0 缺省归一化腿自带 triggerCooldownSec=3', legs[1].signalGate.triggerCooldownSec === 3);
   ok('B1 无触发 → null', ctx._signalGateExcludedIds('0xtok', 1000) === null);
   ctx._sgRecordTrigger('0xtok', 'late', 1000);
   ctx._sgRecordTrigger('0xtok', 'early', 1000);
   ok('B2 触发后冷却窗内排除 late 与 early（门拒同算：记账即起算）',
-    (() => { const ex = ctx._signalGateExcludedIds('0xtok', 1000 + 999); return ex && ex.has('late') && ex.has('early'); })());
-  ok('B3 恰线 1s（半开窗）放行 early、late 仍在 30s 冷却',
-    (() => { const ex = ctx._signalGateExcludedIds('0xtok', 1000 + 1000); return ex && ex.has('late') && !ex.has('early'); })());
+    (() => { const ex = ctx._signalGateExcludedIds('0xtok', 1000 + 2999); return ex && ex.has('late') && ex.has('early'); })());
+  ok('B3 恰线 3s（半开窗）放行 early、late 仍在 30s 冷却',
+    (() => { const ex = ctx._signalGateExcludedIds('0xtok', 1000 + 3000); return ex && ex.has('late') && !ex.has('early'); })());
   ok('B3b 恰线 30s（半开窗）放行 late', ctx._signalGateExcludedIds('0xtok', 1000 + 30000) === null);
   ctx._sgRecordTrigger('0xtok', 'exhaust', 1000);
   ok('B5 maxTriggers 耗尽且冷却中也排除', (() => { const ex = ctx._signalGateExcludedIds('0xtok', 1000 + 1000); return ex && ex.has('exhaust'); })());
@@ -103,7 +103,7 @@ console.log('C. 两引擎接线源码锁');
     ABS.includes('s.signalGate.triggerCooldownSec') && ABS.includes('nowMs - last < cdSec * 1000'));
   ok('C8 基类记账写触发时刻（Number.isFinite(nowMs) → _signalSourceLastTriggerAt.set）',
     ABS.includes("this._signalSourceLastTriggerAt.get(tokenAddress)") && ABS.includes('t.set(legId, nowMs);'));
-  ok('C9 normalizeSignalGate 白名单含 triggerCooldownSec 且缺省 1（T377）',
-    SE.includes("'triggerCooldownSec'") && SE.includes('triggerCooldownSec: 1'));
+  ok('C9 normalizeSignalGate 白名单含 triggerCooldownSec 且缺省 3（T386）',
+    SE.includes("'triggerCooldownSec'") && SE.includes('triggerCooldownSec: 3'));
 }
 console.log(`\nsignalGate 腿级触发冷却单测：${pass} 通过`);

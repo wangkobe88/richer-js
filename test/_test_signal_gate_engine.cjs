@@ -577,10 +577,10 @@ console.log('D. StrategyEngine（归一化/fail-fast/互斥/evaluate 排除）')
   // D1 缺省默认值（maxTriggers=1 / cheatRecheck=false / recheckCondition=null / bpPassLevels=good+neutral）
   const se1 = load([leg({ signalGate: {} })]);
   check('signalGate={} → 归一化默认值', se1.getAllStrategies()[0].signalGate,
-    { maxTriggers: 1, cheatRecheck: false, recheckCondition: null, bpPassLevels: ['good', 'neutral'], triggerCooldownSec: 1, fpRetry: 0 });
+    { maxTriggers: 1, cheatRecheck: false, recheckCondition: null, bpPassLevels: ['good', 'neutral'], triggerCooldownSec: 3, fpRetry: 0 });
   const se1b = load([leg({ signalGate: { maxTriggers: 3, cheatRecheck: true, recheckCondition: 'tradeCount >= 5', bpPassLevels: ['good'] } })]);
   check('显式值原样归一化', se1b.getAllStrategies()[0].signalGate,
-    { maxTriggers: 3, cheatRecheck: true, recheckCondition: 'tradeCount >= 5', bpPassLevels: ['good'], triggerCooldownSec: 1, fpRetry: 0 });
+    { maxTriggers: 3, cheatRecheck: true, recheckCondition: 'tradeCount >= 5', bpPassLevels: ['good'], triggerCooldownSec: 3, fpRetry: 0 });
   ok('无 signalGate 腿 → null（零变化）', load([leg({ id: 'plain' })]).getAllStrategies()[0].signalGate === null);
 
   // D2 非法形状 fail-fast throw
