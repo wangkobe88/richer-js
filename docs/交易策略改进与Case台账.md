@@ -11635,3 +11635,18 @@ AND tradedBlkCount >= 3 AND minMaxBlockSpan >= 3
 *验证*：`_test_mm_breakdown_low_point` 11/11、`_test_sell_debounce_leg_config` 284/284、`_test_mm_late_type` 20/20、`_test_mm_shape_monitor` 97/97、`_test_corrective_reentry` 34/34、`_test_strategy_pack` 87/87、`_test_signals_leg_lookup` 53/53、`_test_t280g_bundle_pump_exit` 44/44、`_test_entry_premise` 91/91、`_test_sell_gate_layer` 206/206、`_test_factor_sell_filter` 全绿；`deploy-trading-strategy.cjs` 本地 dry-run 校验通过。
 
 *状态*：代码/单测/文档完成并已 push（`52dabe5c`）；主包 `trading-standard-v1` 已部署 v161 → **v162**（2026-12-18，182 隔离工作树 `/home/ubuntu/richer-js-t396` @ `52dabe5c`，闸门 HEAD 硬断言 + 树内 PT245 / FP128 / 条件串 `currentVsLaunchPct < 70` 断言 + `_test_mm_breakdown_low_point` 11/11 + `_test_sell_debounce_leg_config` 284/284 通过后 `--commit`；回读 VER=162 且条件含 `currentVsLaunchPct < 70`）；五窗引擎 A/B 未跑（静态仅方向，如需对拍按同代码 ctl vs arm 流程补跑）；新进程/实盘重启吃 v162，存量回测/旧实验按旧行。
+
+## T387 方案A 续二（2026-12-18，用户「好，继续推进」）候选 `late_pit_shakeout_reclaim` 改为独立波段形态（PT245 → PT246；FP128；主包 v162 → v163）
+
+*改动*：按「平稳腿偏好较久不乱波动的形态、波段腿偏好有波动的做市形态」的讨论，候选判据由「旧 16 条 ∧ `shakeoutReclaim==1`」（旧 late_pit 子集）改为**做市结构核心 10 条 ∧ `shakeoutReclaim==1`**——保留 `tokenAgeSec >= 90 ∧ actTotalBnb >= 1.4 ∧ actTotalBnb60s >= 4 ∧ blockGapLe1Pct64 >= 60 ∧ bundle2WalletBnbShareWin32Pct >= 60 ∧ firstBlockBuySupplyPct < 25 ∧ tradedBlkWin60s >= 16 ∧ minMaxBlockSpan >= 8 ∧ athVsLaunchPct <= 500 ∧ currentVsLaunchPct <= 300`，剔除旧 late_pit 的 6 条平滑趋势/短窗流速子句（`actTotalBnb30s >= 2.5` / `actTradesPerSec >= 1.5` / `actTradesPerSec30s >= 1.5` / `blockGapLe1Pct16 >= 80` / `priceVsMean180Pct >= 10` / `chg30Pct >= 0`）；旧 `market_maker_late_pit` 平稳趋势 16 条原样保留。候选 policy / 做市卖侧识别 / P22/P23 回补与 T395 新臂（`mm_recent_block_rise`）保持；P32 两层同文；卖侧仍 19 腿零新增策略；主包 v163 部署（提交 `1b9c28c1`）。
+- 单测 `_test_mm_shakeout_reclaim` 增独立形态反证：6 条平滑/流速子句全破时候选为 true、旧 late_pit 为 false；全量仅剩既有 29 基线失败。
+
+*五窗同代码 A/B（提交 `1b9c28c1` / PT246 / FP128 / 冻结包 v163；FROZEN_MODE=all；串行干净跑；对照=旧平稳趋势 late_pit + 候选关，处理=旧 late_pit + 独立波段候选双腿）*：
+- 对照：`t387hctl-w0` 9f0e4727 101票/33.7%/+0.1185/0.56%；`t387hctl-w1` f62eadd3 254/37.0%/+5.1079/9.75%；`t387hctl-w2` eec55ba0 235/33.2%/+6.4758/13.22%；`t387hctl-w3` 954eac59 160/36.9%/+4.3721/13.01%；`t387hctl-w4` e69d47c1 57/36.8%/+3.1488/26.24% → **807票 / 286胜(35.44%) / +19.2231B / 成本168.20 / ROI 11.43% / 841回合**。
+- 处理：`t387h-w0` 68683407 123票/30.1%/−0.0645/−0.25%；`t387h-w1` 27c97a52 279/35.5%/+5.0306/8.79%；`t387h-w2` 0800b725 270/31.5%/+7.2902/13.02%；`t387h-w3` be2f5145 188/34.6%/+4.1701/10.64%；`t387h-w4` 4e9b2095 66/31.8%/+3.1564/22.87% → **926票 / 307胜(33.15%) / +19.5828B / 成本191.80 / ROI 10.21% / 959回合**。
+- **Δ：票 +119 / 胜 +21 / 胜率 −2.29pt / 净 +0.3597B / 成本 +23.60 / ROI −1.22pt**；逐窗净 Δ w0 −0.1830 / w1 −0.0773 / w2 +0.8144 / w3 −0.2020 / w4 +0.0076。
+- 候选类型处理侧 216 回合 / 19%胜 / 净 +1.8353B / 成本43.20 / ROI 4.25%（逐窗 w0 34/−0.5546、w1 62/+0.1591、w2 59/+2.4019、w3 46/−0.3572、w4 15/+0.1862）；处理侧旧 late_pit 41 回合 +1.1306B（对照旧 late_pit 131 回合 +2.1623B）；late_pit 家族合计 257 回合 +2.9659B（ROI 5.77%）vs 对照 131 回合 +2.1623B（ROI 8.25%）。
+- 完整性：10/10 DB trades=回放成功数；`ERROR=0 / WRITE_FAIL=0 / GATE_EXC=0`；`tmp-round-pnl` 逐票对账通过。
+- 结论：独立波段形态确实打开了新机会面（额外 +119 票、净额 +0.3597B），但胜率 −2.29pt、ROI −1.22pt、候选自身 ROI 仅 4.25% 且 4/5 窗净额微弱/为负（w2 单窗贡献 +2.4019B），当前不足以启用；候选保持 `active:false`，默认仍只有平稳趋势 `market_maker_late_pit`。形态偏好课题仍待细化（如何区分波段腿的高质量波动与噪声）。
+
+*文档*：`docs/当前最优买卖策略.md` 顶部追加注记。
