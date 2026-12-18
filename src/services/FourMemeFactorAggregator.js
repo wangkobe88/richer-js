@@ -1072,6 +1072,9 @@ const SNIPER_TOKEN_COUNT_THR = 50;
 // cheat-snapshot burst 族同线（BURST_STALL_GAP_SEC=30 / CD422）；刻意独立于 quiet 族
 // 的 factorParams.quietThresholdMs（缺省 60000，T225 独舞腿/类型消费——不为 burst 调低）
 const BURST_STALL_GAP_MS = 30000;
+// T392 长断档结束时刻记录线：相邻有效 tick 间隔 ≥300s（与 T280c maxTickGapSec / high_hold_long_gap 同线）
+// ——记录「最近一次长断档结束（恢复第一笔 tick）的 ts」供恢复期豁免键 secSinceLastLongTickGap 现算。
+const LONG_TICK_GAP_RECORD_MIN_SEC = 300;
 // 窗口常量（定义非调参——改=改口径，须同步 _test_market_regime.cjs；cohort 三参数在
 // FACTOR_PARAM_DEFAULTS，可经 factorParams 覆盖）：
 const MARKET_NEWBORN_WIN_MS = 60 * 60 * 1000;      // marketNewbornCount1h：trailing 60m 出生数
@@ -2904,6 +2907,8 @@ class FourMemeFactorAggregator extends EventEmitter {
         if (_prevTickAt !== null && ts > _prevTickAt) {
             const _gapSec = (ts - _prevTickAt) / 1000;
             if (state._maxTickGapSec === null || _gapSec > state._maxTickGapSec) state._maxTickGapSec = _gapSec;
+            // T392：≥300s 长断档结束时刻（本笔=恢复首笔 tick）；high_hold_long_gap 恢复期豁免原料
+            if (_gapSec >= LONG_TICK_GAP_RECORD_MIN_SEC) state._lastLongTickGapEndAt = ts;
         }
 
         // ── T118/T233 断流足额门水位（0x48ce 案 2026-11-05 用户指令「这个级别的交易就
@@ -4792,6 +4797,7 @@ class FourMemeFactorAggregator extends EventEmitter {
             _secVol: [], // T315 续七 自首笔 tick 起逐秒成交额稀疏数组（下标=距首笔的整秒；postPeakLiqPct 原料；只累计首 10 分钟）
             lastTickAt: null,
             _maxTickGapSec: null, // T280c 全史最长 tick 静默秒（单调锁存；首笔前 null）
+            _lastLongTickGapEndAt: null, // T392 最近一次 ≥300s tick 断档结束（恢复首笔 tick）的 ts（首笔前/无长断档 null）
             _lastTickGapSec: null, // T358 最近一个 tick 间隔秒（当前 tick 与上一 tick 的 ts 差；首笔前 null）
             _lastTickGapBlocks: null, // T358 最近一个块间隔（当前 tick 与上一 tick 块号差；首笔前 null）
             _entryBundleBuyClusters: 0, // T280g 入场后捆绑买入拉盘簇计数（单调；判据 ≥2 触发卖腿）
@@ -9979,6 +9985,10 @@ class FourMemeFactorAggregator extends EventEmitter {
             // T280c 全史最长 tick 静默秒（单调锁存——fire 前历史里「存在过 ≥N 断流段」的判据键；
             // null=票史不足两笔 tick）
             maxTickGapSec: state._maxTickGapSec != null ? parseFloat(state._maxTickGapSec.toFixed(2)) : null,
+            // T392 最近一次 ≥300s 长断档结束（恢复首笔 tick）距 now 秒数（无长断档=null）；
+            // high_hold_long_gap 恢复期豁免判据（<600s 未恢复才拦）；as-of 走 now，禁 Date.now
+            secSinceLastLongTickGap: state._lastLongTickGapEndAt != null
+                ? Math.max(0, parseFloat(((now - state._lastLongTickGapEndAt) / 1000).toFixed(2))) : null,
             // T358 最近一个 tick 间隔两键（做市买点帧门 mm_tail_quiet 展示键，量买点前尾段空窗）：
             // prevTickGapBlocks=当前 tick 与上一 tick 块号差（同块 0；空 k 块=k+1）；
             // prevTickGapSec=与上一 tick 的秒差（整秒 ts 差，同秒 0）。无上一笔 tick → null

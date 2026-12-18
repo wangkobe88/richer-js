@@ -11364,3 +11364,26 @@ AND tradedBlkCount >= 3 AND minMaxBlockSpan >= 3
 *验证*：`_test_profit_lock_exit` 38/38、`_test_sell_debounce_leg_config` 284/284、`_test_mm_shape_monitor` 97/97、`_test_sell_gate_layer` 206/206、`_test_t280g_bundle_pump_exit` 44/44、`_test_strategy_pack` 87/87 全绿；`deploy-trading-strategy.cjs` dry-run 校验通过。
 
 *部署*：主包 `trading-standard-v1` 已部署 **v157 → v158**（2026-12-18，182 隔离工作树 `/home/ubuntu/richer-js-t360x5` @ `7dc3ba37`，闸门 HEAD 硬断言 + 树内 PT238/FP123/`bypassDebounce=false`/`sellDebounce={1500,3,60000}` 断言 + 两条相关单测全绿 + dry-run 校验通过后 `--commit`；并行 T387 修订二已先部署 v157，故本条落 v158）。纯卖腿去抖配置变更，PT238/FP123 不变；引用主包的实验重启生效。
+
+---
+
+## T392 高点站住臂 `high_hold_long_gap` 恢复期豁免（FA 新键 `secSinceLastLongTickGap` < 600s 才拦；FP123 → FP124 / PT238 → PT239；2026-12-18 用户裁定）
+
+*起因/现场（t384-w0 `e10cc5f9` 票 羊羊得亿 `0x6f9dbe90d3e02c06aa7db89b4d0dbe7b35184444`）*：用户看信号页问前两条 P27 买入信号（14:45:38.3 / 14:46:09.8）为何未买进去 → 两帧均归 `high_hold_retail`，统一门层因子过滤门拒 `factor_gate_high_hold_long_gap`（①号另命中 `high_hold_60s_band` chg60Pct 27.75%、`high_hold_mean180_premium` 22.34%；②号另命中 `high_hold_60s_band` 17.85%）。读 `wss_price_ticks` 该票 1862 行：首 tick 14:02:48，14:02:53→14:14:17 间 115/252/317s 早期稀疏段，**14:14:17（t+689s）→14:31:44（t+1736s）1047s 零成交**，此后交易恢复连续；到 14:45:38 买点已连续恢复交易 **834s（14 分钟）**、近 60s 相对成交笔数 18（②号 25）。用户裁定「很早期的出现交易间隔没必要影响策略」「买入前一段时间，交易活跃度已然恢复了」→ 给 `high_hold_long_gap` 加**恢复期豁免**（W=600s 用户选定；AskUserQuestion 选 600s）。注：信号页默认展示窗=首末信号 ±5min（14:40:38 起），断档位于 14:14~14:31 窗外所以默认图看不到；且该票前两帧即便 long_gap 豁免仍会被 `high_hold_60s_band` 拒（60s 涨幅超 [0,15] 带）。
+
+*判据*：FA 新键 `secSinceLastLongTickGap` = 最近一次 ≥300s tick 断档结束（恢复首笔 tick）距 now 秒数（无长断档=null；state `_lastLongTickGapEndAt` 在 `_maxTickGapSec` 同写点记录，`_gapSec >= 300` 时置本笔 ts；`now` 由 buildFactorMap 传入，禁 `Date.now`）；`armHighHoldLongGap` 改为 **`maxTickGapSec >= 300 AND secSinceLastLongTickGap < 600`**（恢复 ≥600s 不再拦；键缺席/null/非有限 → fail-open 不命中）。`maxTickGapSec` 语义与 `famous_holder_cold_pit` 判据、其它臂/条件串/主包全部零改动。
+
+*五窗静态初算（t384-w0..w4 信号页读数，仅定方向）*：`high_hold_long_gap` 命中 241 条信号（w0 38 / w1 82 / w2 63 / w3 49 / w4 9），绝大多数与它臂共拦；**单独因本臂拦下 35 条信号（25 票）**（w0 3 / w1 13 / w2 9 / w3 10 / w4 0）。按最近一次 ≥300s 断档结束距买点恢复时长（tick 可靠价口径初算）：≥300s 26 条（21 票）/ ≥600s 16 条（13 票）/ ≥900s 8 条（7 票）；W=600 五窗将豁免 16 条信号（13 票）；恢复 <600s 仍照拦（如 2s / 16s / 78s / 139s / 272s / 289s / 397s / 418s 等）。
+
+*实现*：
+- `src/services/FourMemeFactorAggregator.js`：常量 `LONG_TICK_GAP_RECORD_MIN_SEC = 300`；state `_lastLongTickGapEndAt`；gap 写点记录；`_buildFactorMap` 发射 `secSinceLastLongTickGap`。
+- `src/trading-engine/core/FactorBuilder.js`：`trendFactors` 白名单透传 `secSinceLastLongTickGap`。
+- `src/market-analysis/factor-pre-buy-check.js`：`FACTOR_PREBUY_VERSION` FP123 → **FP124**；常量 `HIGH_HOLD_LONG_GAP_RECOVERY_SEC = 600`；`armHighHoldLongGap` 判据 + 返回读数含 `secSinceLastLongTickGap`；门行 value 加「上次长断档结束距今」、line 同步新判据；导出新常量。
+- `src/market-analysis/point-type-router.js`：`POINT_TYPE_VERSION` PT238 → **PT239**；policy 激活清单/类型判据/条件零改动（主包无需部署）。
+- 单测：`_test_high_hold_gate_arms.cjs` B4 真值表重写 + 新增 B4b FA 重放（299s 不记 / 1047s 断档记结束时刻 / 距结束 599s 命中、600s 豁免 / 羊羊得亿 834s 恢复豁免反证）；`_test_fourmeme_fa_factors.cjs` 白名单登记新键；版本锁 46 个测试文件 FP123→FP124 / PT238→PT239 同步；`_test_prior_buyers_gone_arm.cjs` 版本正则白名单追加 239/124。
+
+*验证*：`_test_high_hold_gate_arms` 67/67、`_test_fourmeme_fa_factors` 全过、`_test_factor_prebuy_check` 307/307、`_test_fp_arm_add_mix` 59/59、`_test_gate_layer` 125/125、`_test_point_type_router` 89/89、`_test_factor_gate_categories` 130/130、`_test_high_hold_retail` 47/47、`_test_prior_buyers_gone_arm` 35/35、`_test_mm_tail_quiet_arm` 13/13、`_test_mm_uniform_buy_amount` 14/14（隔离工作树最新 main 基线）；全量 395 单测失败集与基线一致（既有环境失败非本次新增）。
+
+*文档*：`docs/当前最优买卖策略.md` 顶部新增 T392 注记。
+
+*状态*：代码/单测/文档完成；主包 `trading-standard-v1` 与触发条件零改动、无需部署；新进程/回测/实盘重启吃 FP124/PT239；五窗引擎 A/B 未跑（静态仅方向；如需对拍按同代码 ctl vs arm 流程补跑）。

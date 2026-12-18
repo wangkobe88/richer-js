@@ -943,6 +943,9 @@ function scenarioFactorKeys(FA, baselineKeys) {
         'blkNetBuyRatioPct',
         // T390 做市币形态持续监测·连续破位秒数（0=形态仍在/证据不足；famous 在场门豁免判据键）——详见 _test_mm_shape_monitor.cjs
         'mmShapeBrokenSec',
+        // T392 最近一次 ≥300s tick 断档结束（恢复首笔 tick）距 now 秒数（高点站住臂 high_hold_long_gap
+        // 恢复期豁免判据键；无长断档=null）——详见 _test_high_hold_gate_arms.cjs B4b
+        'secSinceLastLongTickGap',
     ];
     const added = [...keys].filter(k => !baselineKeys.has(k));
     // T71（2026-10-26）防复活反证：earlyTrades* 出生锚 90s 冻结窗十键整族已删
