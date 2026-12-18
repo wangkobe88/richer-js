@@ -938,6 +938,8 @@ function scenarioFactorKeys(FA, baselineKeys) {
         // T388 块窗净额失衡度（最近 netBuyWinBlocks=20 个块号 (Σ买−Σ卖)/(Σ买+Σ卖)×100；
         // 做市买点帧门 mm_heavy_sell_pressure 新判据键）——详见 _test_mm_heavy_sell_pressure_arm.cjs
         'blkNetBuyRatioPct',
+        // T390 做市币形态持续监测·连续破位秒数（0=形态仍在/证据不足；famous 在场门豁免判据键）——详见 _test_mm_shape_monitor.cjs
+        'mmShapeBrokenSec',
     ];
     const added = [...keys].filter(k => !baselineKeys.has(k));
     // T71（2026-10-26）防复活反证：earlyTrades* 出生锚 90s 冻结窗十键整族已删

@@ -137,6 +137,9 @@ const { classifySellPointType, STALL_QUIET_HOLD_DEFAULTS, ACTIVITY_HOLD_DEFAULTS
 const { isMarketMakerBuyType } = require('../../market-analysis/market-maker-types');
 const { PROFIT_LOCK_HIGH_TIER_MIN_MCAP, PROFIT_LOCK_HIGH_TIER_EXEMPT_MAX_AGE_SEC } = require('../../market-analysis/profit-lock-exit');
 const { DIP_BOUNCE_EXIT_BUY_TYPE } = require('../../market-analysis/dip-bounce-exit');
+const {
+    MM_SHAPE_BROKEN_MIN_SEC, isMmShapeExemptBuyType, isMmDownsideExitLeg,
+} = require('../../market-analysis/mm-shape-monitor');
 
 /** 门层留痕形状版本（metadata.sellGateLayer.v；SG2=五门 + 强下跌趋势门，T265 续；SG3=T265 续二起
  *  加第七门「低活跃度断流过滤」；SG4=T265 续三加第八门「活跃度尚在不小亏离场」；SG5=T268 加第九门「弱庄形态变热保持」；
@@ -208,6 +211,7 @@ const SELL_GATE_EXEMPT_LABELS = Object.freeze({
     smart_unwound: '聪明钱大持仓已基本卖出（T318）',
     profit_lock: '高点回撤锁利腿（T360）',
     dip_bounce_exit: '坑位反弹回撤止盈离场腿（T387）',
+    mm_shape_broken: '做市币形态连续破位（T390）',
 });
 
 /** 未激活原因码 → 展示文案 */
@@ -365,6 +369,15 @@ function evaluateSellGateArms(cfg, factors, leg, policy = null) {
     const mmLossBrokenExempt = isMarketMakerBuyType(boughtPType) // T313：两个做市买入类型都认（market-maker-types.js）
         && isNum(pp) && pp < 0
         && ((isNum(gap64) && gap64 < MM_LOSS_BROKEN_GAP64_PCT) || (isNum(idleSub) && idleSub >= MM_LOSS_BROKEN_IDLE_SEC));
+    // T390 做市币形态连续破位豁免（只豁 famous_hold）：前期做市三类型仓位（rhythm/regular/early_confirm；
+    // late_pit 不纳入）∧ FA 因子 mmShapeBrokenSec（宽松做市形态连续破位时长，秒）>= 3s ∧ 触发腿是下跌/破位
+    // 卖腿（条件含正向做市 boughtByPointType 子句 ∧ 亏损/回撤子句——现行 mmBreakdownExit / mmShapeBreak；
+    // 下跌止损 A/B/F 本就受 T257 豁免 famous，不在本臂管辖）。判据与阈值单一真相源=mm-shape-monitor.js；
+    // 缺因子/非有限数 → 不豁免（fail-closed）。
+    const mmShapeBrokenSec = f.mmShapeBrokenSec;
+    const mmShapeBrokenLongExempt = isMmShapeExemptBuyType(boughtPType)
+        && isNum(mmShapeBrokenSec) && mmShapeBrokenSec >= MM_SHAPE_BROKEN_MIN_SEC
+        && isMmDownsideExitLeg(leg);
     const downtrendConfirmedExempt = isNum(pp) && pp <= 0
         && isNum(fallSec) && fallSec >= DOWNTREND_CONFIRM_SEC
         && isNum(fallDepth) && fallDepth >= DOWNTREND_CONFIRM_DEPTH_PCT;
@@ -384,9 +397,10 @@ function evaluateSellGateArms(cfg, factors, leg, policy = null) {
             : (profitLockFsExempt ? 'profit_lock'
             : (spikeTrimExempt ? 'spike_trim'
                 : (mmLossBrokenExempt ? 'mm_loss_broken'
-                    : (downtrendConfirmedExempt ? 'downtrend_confirmed'
-                        : (famousCheapExit ? 'famous_cheap_exit' : null))))));
-    const famousHit = famousEvidence && !dipBounceExitLeg && !profitLockFsExempt && !spikeTrimExempt && !mmLossBrokenExempt && !downtrendConfirmedExempt && !downtrendLeg && !famousCheapExit;
+                    : (mmShapeBrokenLongExempt ? 'mm_shape_broken'
+                        : (downtrendConfirmedExempt ? 'downtrend_confirmed'
+                            : (famousCheapExit ? 'famous_cheap_exit' : null)))))));
+    const famousHit = famousEvidence && !dipBounceExitLeg && !profitLockFsExempt && !spikeTrimExempt && !mmLossBrokenExempt && !mmShapeBrokenLongExempt && !downtrendConfirmedExempt && !downtrendLeg && !famousCheapExit;
 
     // ── smart_hold（T183 时间窗臂 + T228 状态臂；豁免 T246 / T257b，无低价建仓镜像）──
     const smartStateHit = !!sh && sh.releaseNoBuySec > 0
@@ -493,7 +507,7 @@ function evaluateSellGateArms(cfg, factors, leg, policy = null) {
         profitLockLeg, profitLockExempt, profitLockFsExempt, profitLockLowTierExempt, profitLockHighTierExempt,
         dipBounceExitLeg,
         detectionLeg, passGate,
-        mmLossBrokenExempt, downtrendConfirmedExempt,
+        mmLossBrokenExempt, mmShapeBrokenLongExempt, downtrendConfirmedExempt,
         famous: { hit: famousHit, exempt: famousExempt },
         smart: { hit: smartHit, exempt: smartExempt, unwound: smartUnwound, unwoundOn: smartUnwoundOn },
         machine: { hit: machineHit, exempt: machineExempt },
@@ -508,7 +522,7 @@ function evaluateSellGateArms(cfg, factors, leg, policy = null) {
         ev: { pp, curVs, peakPct, chg5, chg30, sinceLast, recentSell, famousCirc, sinceAnyBuy,
             smartSinceLast, smartRecentSell, smartCirc, smartAnyBuy, smartRemain, machNet, fallSec, fallDepth, fallMaxDrop3s,
         entryAct, sinceBuyDd, actBuy, actSell, idleSub, act30, entryWeakZhuang, lastTickBuy,
-        mcapPeak, tokenAgeSec },
+        mcapPeak, tokenAgeSec, boughtByPointType: boughtPType, mmShapeBrokenSec },
     };
 }
 
@@ -638,7 +652,10 @@ function triggerRuleOf(id, arms) {
 function rowValue(id, cfg, arms) {
     const e = arms.ev;
     if (id === 'famous_hold') {
-        return `浮盈=${fmt(e.pp)}% · 现价较发行价=${fmt(e.curVs)}% · 大买距今=${fmt(e.sinceLast)}s · 60s卖出=${fmt(e.recentSell)}B · 持仓占比=${fmt(e.famousCirc)}% · 任意买距今=${fmt(e.sinceAnyBuy)}s`;
+        const base = `浮盈=${fmt(e.pp)}% · 现价较发行价=${fmt(e.curVs)}% · 大买距今=${fmt(e.sinceLast)}s · 60s卖出=${fmt(e.recentSell)}B · 持仓占比=${fmt(e.famousCirc)}% · 任意买距今=${fmt(e.sinceAnyBuy)}s`;
+        // T390：前期做市仓位恒展示破位时长（阈值与豁免判据见 mm-shape-monitor.js）
+        return isMmShapeExemptBuyType(e.boughtByPointType) && isNum(e.mmShapeBrokenSec)
+            ? `${base} · 破位时长=${fmt(e.mmShapeBrokenSec)}s` : base;
     }
     if (id === 'smart_hold') {
         // T318：臂开着（unwoundReleasePct>0，缺省即是）才多出「大持仓剩余」一段；显式关（0）时留痕与 T318 之前逐字相同

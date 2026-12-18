@@ -94,6 +94,8 @@ const { detectSwings } = require('../market-analysis/buy-point-snapshot');
 // SPT 卖出点位类型注册表（SELL_CAP_LINES.megaCapBnb=40；无环：router 不反向 require FA）
 const { SELL_CAP_LINES: _SELL_CAP_LINES } = require('../market-analysis/sell-point-type-router');
 const _MEGA_CAP_MCAP_BNB = _SELL_CAP_LINES.megaCapBnb;
+// T390 做市币形态持续监测（宽松形态判据；破位时长因子 mmShapeBrokenSec 原料；无环：monitor 不反向 require FA）
+const { isMmShapeAliveLoose: _isMmShapeAliveLoose } = require('../market-analysis/mm-shape-monitor');
 // PROTOCOL_ADDRS import 已随 earlyTrades* top1 剔除删除（T71 2026-10-26）——FA 内
 // 已无消费者；legacy preBuy 层自持引用（sniper-detector 单一真相源不动）
 
@@ -4807,6 +4809,8 @@ class FourMemeFactorAggregator extends EventEmitter {
             _dipHighDeque: [],   // T387 15s 滚动最高可靠价单调队列 {ts,price}
             _dipState: null,     // T387 当前坑位事件 {trigTs,preHighPrice,dropPct,troughPrice,reboundPct}
             _dipLastTriggerTs: null, // T387 上次坑位触发时刻 ms（60s 冷却）
+            _mmShapeBrokenSinceMs: null, // T390 做市形态连续破位起点 ms（null=形态仍在/证据不足）
+            _mmShapeLastEvalMs: null,    // T390 上次形态监测评估时刻 ms（单调守卫：乱序/历史 as-of 不倒退）
             _tradedBlockPrices: [], // T249 有交易块末价链 {blockNumber,ts,price}（块窗键原料；同块末笔更新/push 新块；保留最近 40 块）
             _tradedBlockCount: 0, // T249 全史有交易块数（观察键——「撑不起趋势」的块数不足形状）
             _max5sRisePct: 0,  // PT45 陡升历史最大（5s 窗 min→max 涨幅单调 max——开源圣人 2s +74% 垂直拉案；famous 主导豁免原料）
@@ -5628,6 +5632,38 @@ class FourMemeFactorAggregator extends EventEmitter {
             if (priceBnb < st.troughPrice) st.troughPrice = priceBnb;
             st.reboundPct = st.troughPrice > 0 ? (priceBnb / st.troughPrice - 1) * 100 : 0;
         }
+    }
+
+    /**
+     * T390 做市形态持续监测状态机（「已经破位的时间长度」原料；写点=完整因子构建 `_buildFactorMap` 尾部，
+     * 用本帧产物因子表评估——实时 / 虚拟 / 回测同源；`neededKeys` 子集路径只读不推进，持仓 / 卖出评估 /
+     * 公开 buildFactorMap 恒走完整构建）。
+     *   - 宽松形态判据全过（alive=true）→ 破位计时清零；
+     *   - 任一子句跌破（alive=false）→ 首次破位锁存起点（now），持续期间保持起点 = 连续破位时长；
+     *   - 证据不足（alive=null）→ 清零（fail-closed 于豁免：缺证据不累计破位时长）；
+     *   - 单调守卫：now 回退（乱序回推 / 历史 as-of 调用）不推进不倒退；
+     *     now 相同（实时 defer 价格段 + 钱包段两次构建 / 同秒多 tick）重复评估、最后一次生效。
+     */
+    _noteMmShapeState(state, now, factors) {
+        if (typeof now !== 'number' || !Number.isFinite(now)) return;
+        if (state._mmShapeLastEvalMs !== null && now < state._mmShapeLastEvalMs) return;
+        const alive = _isMmShapeAliveLoose(factors);
+        if (alive === true) {
+            state._mmShapeBrokenSinceMs = null;
+        } else if (alive === false) {
+            if (state._mmShapeBrokenSinceMs === null) state._mmShapeBrokenSinceMs = now;
+        } else {
+            state._mmShapeBrokenSinceMs = null;
+        }
+        state._mmShapeLastEvalMs = now;
+    }
+
+    /** T390 破位时长读数（秒，1 位小数；未破位 / 证据不足 / now 早于破位起点 → 0） */
+    _mmShapeBrokenSecAt(state, now) {
+        const since = state._mmShapeBrokenSinceMs;
+        if (since === null || since === undefined) return 0;
+        if (typeof now !== 'number' || !Number.isFinite(now) || now < since) return 0;
+        return parseFloat(((now - since) / 1000).toFixed(1));
     }
 
     _pruneRelPriceTrend(state, now) {
@@ -10315,6 +10351,12 @@ class FourMemeFactorAggregator extends EventEmitter {
             factors.factorPreBuyBlocked = _fp ? _fp.blocked : null;
             factors.factorPreBuyReason = _fp ? _fp.reason : null;
         }
+
+        // ── T390 做市币形态持续监测·破位时长因子 mmShapeBrokenSec ──
+        // 连续破位秒数（0=形态仍在/证据不足 fail-closed）；完整构建（!_neededKeys）按本帧因子表推进
+        // 状态机，neededKeys 子集路径只读不推进。读点以 now 现算（无新 tick 时随墙钟/虚拟时钟走）。
+        if (!_neededKeys) this._noteMmShapeState(state, now, factors);
+        factors.mmShapeBrokenSec = this._mmShapeBrokenSecAt(state, now);
 
         return factors;
     }

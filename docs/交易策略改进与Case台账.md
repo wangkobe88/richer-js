@@ -11240,3 +11240,5 @@ AND tradedBlkCount >= 3 AND minMaxBlockSpan >= 3
 *文档*：`docs/当前最优买卖策略.md` 顶部新增 T388 注记 + 做市币因子门表 `mm_heavy_sell_pressure` 行更新。
 
 *状态*：代码/单测/文档完成并已 push（`e856a8cd`）；新启动实验/回测吃 FP121/PT234；存量实验/已跑回测按旧行；五窗 A/B 净 +0.6260 B / ROI +0.26pt（集中 1 票）已记录，阈值加固待用户裁定。
+
+## T390 做市币形态持续监测·破位时长因子 `mmShapeBrokenSec` + famous 在场门连续破位豁免（占号——正文随文档同步提交补齐）
