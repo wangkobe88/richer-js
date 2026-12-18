@@ -668,7 +668,7 @@ console.log('I. A/B 对拍包构造纯函数（scripts/mm-early-study/ab-definit
     assert.ok(regularPolicy.factorCheckArmActivate.includes('mm_multi_wallet_bundle'), '普通做市币 policy 带 T325 新臂');
     assert.ok(!earlyPolicy.factorCheckArmActivate.includes('mm_multi_wallet_bundle'), '早买待确认 policy 不带 T325 新臂');
     // 线值钉死（对拍臂就是这三条三个数；改线=改对拍定义，须连同静态分析台账一起动）
-    assert.deepStrictEqual(DEF.RELAXED.map((x) => x[1]), ['tokenAgeSec >= 4', 'actTotalBnb >= 1.4', 'tradedBlkCount >= 5', 'minMaxBlockSpan >= 5']);
+    assert.deepStrictEqual(DEF.RELAXED.map((x) => x[1]), ['tokenAgeSec >= 4', 'actTotalBnb >= 2.1', 'tradedBlkCount >= 5', 'minMaxBlockSpan >= 5']);
     assert.strictEqual(DEF.TIMEOUT_SEC, 3);
   });
   check('I2 ★事故现场反证：普通做市币判据改了（片段不再恰出现一次）→ 构造即 throw（判据漂移后对拍臂静默失真）', () => {

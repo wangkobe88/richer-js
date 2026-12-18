@@ -80,7 +80,7 @@ function makeStub(over = {}) {
     _sgRecordTrigger: (addr, legId) => calls.push(`sgRecordTrigger:${legId}`),
     _classifyPointType: () => {
       calls.push('classify');
-      return { type: 'normal', label: '普通兜底', policy: {}, version: 'PT259', snapshot: {} };
+      return { type: 'normal', label: '普通兜底', policy: {}, version: 'PT260', snapshot: {} };
     },
     _premiseEnabled: false,
     _gateLayerUnified: true,
@@ -181,7 +181,7 @@ async function main() {
   console.log('D. 非 normal 类型：缺省仍 insert（开关只影响 normal 兜底行）');
   {
     const stub = makeStub({
-      _classifyPointType: () => ({ type: 'market_maker_regular_pit', label: '普通做市币', policy: {}, version: 'PT259', snapshot: {} }),
+      _classifyPointType: () => ({ type: 'market_maker_regular_pit', label: '普通做市币', policy: {}, version: 'PT260', snapshot: {} }),
     });
     const r = await run(stub);
     check('D1 非 normal 仍 insert 且进 pointType 更新（门层 BP 拒为 stub 预期）',
