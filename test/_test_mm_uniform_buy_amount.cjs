@@ -52,7 +52,7 @@ const viaPolicy = (policy, tf) => FP.evaluateFactorPreBuy(cleanSnapshot(), {
 console.log('A. 判据真值表 + 常量 + 注册');
 check('A1 版本 FP122 / PT235；常量 2.2 / 10；注册：显式激活臂集末位、门码表末位、类别=组织性协同、确认帧补门跳过', () => {
   assert.strictEqual(FP.FACTOR_PREBUY_VERSION, 'FP128');
-  assert.strictEqual(PTR.POINT_TYPE_VERSION, 'PT247');
+  assert.strictEqual(PTR.POINT_TYPE_VERSION, 'PT248');
   assert.strictEqual(FP.MM_UNIFORM_BUY_AMOUNT_MAX_CORE_RATIO, 2.2);
   assert.strictEqual(FP.MM_UNIFORM_BUY_AMOUNT_MIN_CORE_COUNT, 10);
   assert.deepStrictEqual(FA.BUY_AMOUNT_CORE_LINES, { dustBnb: 0.01, halfMedianFactor: 0.5 });

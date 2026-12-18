@@ -106,8 +106,8 @@ check('A4 子集快速路径与完整路径逐键对拍 + getFactorKeys/FactorBu
 console.log('B. 注册表：late_pit 恢复旧判据 + 新候选类型（active:false）');
 const LATE = POINT_TYPES.find((t) => t.id === LATE_ID);
 const CAND = POINT_TYPES.find((t) => t.id === CAND_ID);
-check('B1 PT247 / 15 类型 / late_pit 旧 16 条判据逐字恢复 / policy 不变', () => {
-  assert.strictEqual(POINT_TYPE_VERSION, 'PT247');
+check('B1 PT248 / 15 类型 / late_pit 旧 16 条判据逐字恢复 / policy 不变', () => {
+  assert.strictEqual(POINT_TYPE_VERSION, 'PT248');
   assert.strictEqual(POINT_TYPES.length, 15);
   assert.ok(!POINT_TYPES.some((t) => t.id === 'high_cap_dip_bounce'));
   assert.strictEqual(LATE.active, true);
@@ -118,17 +118,17 @@ check('B1 PT247 / 15 类型 / late_pit 旧 16 条判据逐字恢复 / policy 不
   });
   assertPointTypesValid([...mkFA().getFactorKeys()]);
 });
-check('B2 候选类型：active:false / 判据 = 结构核心10 ∧ 坑位反弹确认（dipActive/dipTriggerDropPct/dipReboundPct，不含平滑趋势6子句）/ 排位紧邻 late_pit 之前 / 常量导出', () => {
+check('B2 候选类型：active:true 缺省启用 / 判据 = 结构核心10 ∧ 坑位反弹确认（dipActive/dipTriggerDropPct/dipReboundPct，不含平滑趋势6子句）/ 排位紧邻 late_pit 之前 / 常量导出', () => {
   assert.ok(CAND);
-  assert.strictEqual(CAND.active, false);
+  assert.strictEqual(CAND.active, true);
   assert.strictEqual(CAND.condition, CAND_COND);
   assert.strictEqual(PTR.LATE_PIT_SHAKEOUT_RECLAIM_CONDITION, CAND_COND);
   const ids = POINT_TYPES.map((t) => t.id);
   assert.strictEqual(ids.indexOf(CAND_ID) + 1, ids.indexOf(LATE_ID));
   assert.deepStrictEqual(CAND.policy, LATE.policy);
-  assert.strictEqual(effectivePointTypeActive(null)[CAND_ID], false);
+  assert.strictEqual(effectivePointTypeActive(null)[CAND_ID], true);
 });
-check('B3 分类端到端：候选激活且坑位确认成立优先；候选缺省关闭回落 late_pit；dipActive=0 落 late_pit', () => {
+check('B3 分类端到端：候选缺省激活且坑位确认成立优先；候选显式停用回落 late_pit；dipActive=0 落 late_pit', () => {
   const base = {
     tokenAgeSec: 90, actTotalBnb: 1.4, actTotalBnb30s: 2.5, actTotalBnb60s: 4,
     actTradesPerSec: 1.5, actTradesPerSec30s: 1.5, blockGapLe1Pct16: 80, blockGapLe1Pct64: 60,
@@ -136,9 +136,10 @@ check('B3 分类端到端：候选激活且坑位确认成立优先；候选缺�
     minMaxBlockSpan: 8, priceVsMean180Pct: 10, chg30Pct: 0, athVsLaunchPct: 500, currentVsLaunchPct: 300,
     dipActive: 1, dipTriggerDropPct: -12, dipReboundPct: 2,
   };
-  const effOn = { ...effectivePointTypeActive(null), [CAND_ID]: true };
+  const effOn = effectivePointTypeActive(null);
+  const effOff = { ...effOn, [CAND_ID]: false };
   assert.strictEqual(classifyPointType(base, effOn).type, CAND_ID);
-  assert.strictEqual(classifyPointType(base, effectivePointTypeActive(null)).type, LATE_ID);
+  assert.strictEqual(classifyPointType(base, effOff).type, LATE_ID);
   assert.strictEqual(classifyPointType({ ...base, dipActive: 0 }, effOn).type, LATE_ID);
   assert.strictEqual(new ConditionEvaluator().evaluate(CAND.condition, { ...base, dipActive: 0 }), false);
   assert.strictEqual(new ConditionEvaluator().evaluate(CAND.condition, base), true);
