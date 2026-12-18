@@ -105,8 +105,8 @@ check('A3 探针含既有键 athVsFloorPct（零新增 FA 键）', () => {
 
 console.log('B. 版本与注册 / 激活面 / 确认帧补门 / 门层分派');
 check('B1 版本 FP94 / PT183；常量 150；注册：显式激活臂集末位、门码末位 [本臂]、门码总数 65、类别=点位形态', () => {
-    assert.strictEqual(FP.FACTOR_PREBUY_VERSION, 'FP120');
-    assert.strictEqual(R.POINT_TYPE_VERSION, 'PT233');
+    assert.strictEqual(FP.FACTOR_PREBUY_VERSION, 'FP121');
+    assert.strictEqual(R.POINT_TYPE_VERSION, 'PT234');
     assert.strictEqual(FP.MM_EARLY_HIGH_ATH_MIN_PCT, 150);
     assert.ok(FP.ACTIVATION_ONLY_ARM_CODES.has(ARM));
     assert.strictEqual([...FP.ACTIVATION_ONLY_ARM_CODES].slice(-3)[0], 'mm_low_block_liquidity');
@@ -151,7 +151,7 @@ check('B4 真门层分派·早买确认真 policy：athVsFloorPct>=150 → 拒 r
     }
 });
 check('B5 链序：更前臂（mm_heavy_sell_pressure）同命中时领拒因=更前臂、本臂仍计入拦截集；仅本臂命中时本臂领拒（T384 停 famous 后）', () => {
-    const both = viaReg(pol(EARLY_ID), { [K]: 200, tradesNetBuyRatioLongWin: 40, currentVsLaunchPct: 150 });
+    const both = viaReg(pol(EARLY_ID), { [K]: 200, blkNetBuyRatioPct: -20, currentVsLaunchPct: 150 });
     assert.strictEqual(both.reason, 'mm_heavy_sell_pressure');
     assert.ok(both.arms.includes(ARM));
     const only = viaReg(pol(EARLY_ID), { [K]: 200 });
@@ -203,7 +203,7 @@ check('C2 信号页类别镜像对锁 + 模板脚本版本 ≥469 + 主包触发
 });
 check('C3 接线源码锁：版本行 / 常量 / 臂函数 / 门行 / onlyHits / buildFactorGates / 导出 / 注册表 policy 恰 1 处', () => {
     const fp = fs.readFileSync(path.join(ROOT, 'src', 'market-analysis', 'factor-pre-buy-check.js'), 'utf8');
-    assert.ok(fp.includes("const FACTOR_PREBUY_VERSION = 'FP120';") && fp.includes('T336 做市买点帧门·早买点历史最高涨幅过高臂 mm_early_high_ath'));
+    assert.ok(fp.includes("const FACTOR_PREBUY_VERSION = 'FP121';") && fp.includes('T336 做市买点帧门·早买点历史最高涨幅过高臂 mm_early_high_ath'));
     assert.ok(fp.includes('const MM_EARLY_HIGH_ATH_MIN_PCT = 150;'));
     assert.ok(fp.includes('function armMmEarlyHighAth(tf)'));
     assert.ok(fp.includes("id: 'mm_early_high_ath', label: '点位形态·早买点历史最高已涨过高',"));
@@ -212,7 +212,7 @@ check('C3 接线源码锁：版本行 / 常量 / 臂函数 / 门行 / onlyHits /
     assert.ok(fp.includes('mmFamousHeavy, highHoldMachineNetBuy, mmEarlyHighAth, mmEarlyLowExactSell, marketNewbornHot, highHoldThinRoundtrip, highHoldThinTurnover, highHoldMa60DeepFall, highHoldNearPeakHighCap, highHoldHolderShrink, mmThinMainBlocks, mmTailQuiet, mmLowBlockLiquidity, mmMicroBundleStreak, mmFirstBlockSmallBundle, holderTrendLoss'));
     assert.ok(fp.includes('MM_EARLY_HIGH_ATH_MIN_PCT, armMmEarlyHighAth,'));
     const rsrc = fs.readFileSync(path.join(ROOT, 'src', 'market-analysis', 'point-type-router.js'), 'utf8');
-    assert.ok(/const POINT_TYPE_VERSION = 'PT233';/.test(rsrc) && /PT183=2026-12-16/.test(rsrc));
+    assert.ok(/const POINT_TYPE_VERSION = 'PT234';/.test(rsrc) && /PT183=2026-12-16/.test(rsrc));
     assert.strictEqual((rsrc.match(/'mm_early_high_ath'/g) || []).length, 1, '注册表带引号臂码恰 1 处（仅早买确认）');
     assert.ok(rsrc.includes("'mm_burst_then_dry', 'mm_holder_stall', 'mm_early_high_ath', 'mm_early_low_exact_sell', 'mm_thin_main_blocks', 'mm_micro_bundle_streak'],"));
 });

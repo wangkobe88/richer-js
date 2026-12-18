@@ -935,6 +935,9 @@ function scenarioFactorKeys(FA, baselineKeys) {
         // T387 高市值后程票坑位反弹四键（FA 状态机：事件存活 / 触发跌幅 / 坑前 15s 高点市值 / 自坑底反弹 %；
         // 新点位类型 high_cap_dip_bounce 判据键）——详见 _test_high_cap_dip_bounce.cjs
         'dipActive', 'dipTriggerDropPct', 'dipPreHighMcap', 'dipReboundPct',
+        // T388 块窗净额失衡度（最近 netBuyWinBlocks=20 个块号 (Σ买−Σ卖)/(Σ买+Σ卖)×100；
+        // 做市买点帧门 mm_heavy_sell_pressure 新判据键）——详见 _test_mm_heavy_sell_pressure_arm.cjs
+        'blkNetBuyRatioPct',
     ];
     const added = [...keys].filter(k => !baselineKeys.has(k));
     // T71（2026-10-26）防复活反证：earlyTrades* 出生锚 90s 冻结窗十键整族已删

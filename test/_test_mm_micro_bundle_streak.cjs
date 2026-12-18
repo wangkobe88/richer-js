@@ -1,6 +1,6 @@
 #!/usr/bin/env node
 'use strict';
-// T383：做市买点帧门·连续小额多钱包捆绑块臂 mm_micro_bundle_streak（FP120 / PT231）零 DB 零网络单测
+// T383：做市买点帧门·连续小额多钱包捆绑块臂 mm_micro_bundle_streak（FP121 / PT231）零 DB 零网络单测
 // 起因：用户看 t380 五窗 w0 票 能源币 `0xdbee62e433565fad831e106320ad430fdb287777` 信号页：「买入前形态
 //   极差，属于超小额捆绑买入占比极高」→ 读 ticks（age 7.35s 买点前块 139661415/417/418/419/420 连续 5 块各
 //   6/6/13/14/11 个不同钱包每钱包 0.04~0.06 BNB、走同一聚合路由 0x9689992f…、买入后同批钱包同块集体卖出）
@@ -52,9 +52,9 @@ const viaPolicy = (policy, tf) => FP.evaluateFactorPreBuy(cleanSnapshot(), {
 });
 
 console.log('A. 判据真值表 + 常量 + 注册');
-check('A1 版本 FP120 / PT231；常量 streak>=3 / K=6 / M=0.08；注册：显式激活臂集末位、门码表末位、类别=组织性协同、确认帧补门跳过', () => {
-  assert.strictEqual(FP.FACTOR_PREBUY_VERSION, 'FP120');
-  assert.strictEqual(PTR.POINT_TYPE_VERSION, 'PT233');
+check('A1 版本 FP121 / PT231；常量 streak>=3 / K=6 / M=0.08；注册：显式激活臂集末位、门码表末位、类别=组织性协同、确认帧补门跳过', () => {
+  assert.strictEqual(FP.FACTOR_PREBUY_VERSION, 'FP121');
+  assert.strictEqual(PTR.POINT_TYPE_VERSION, 'PT234');
   assert.strictEqual(FP.MM_MICRO_BUNDLE_MIN_STREAK, 3);
   assert.deepStrictEqual(FA.MICRO_BUNDLE_LINES, { minWallets: 6, maxPerWalletMedianBnb: 0.08 });
   assert.ok(FP.ACTIVATION_ONLY_ARM_CODES.has(ARM));
@@ -150,7 +150,7 @@ check('C3 接线源码锁：FA 常量/读点/键/导出；FP 臂函数/onlyHits/
   assert.ok(fa.includes('microBundleBlockStreak: _microBundleBlockStreak,') && fa.includes('microBundleBlockCount: _microBundleBlockCount,'));
   assert.ok(fa.includes('FourMemeFactorAggregator.MICRO_BUNDLE_LINES = Object.freeze({'));
   const fp = fs.readFileSync(path.join(ROOT, 'src', 'market-analysis', 'factor-pre-buy-check.js'), 'utf8');
-  assert.ok(fp.includes("const FACTOR_PREBUY_VERSION = 'FP120';") && fp.includes('function armMmMicroBundleStreak(tf)'));
+  assert.ok(fp.includes("const FACTOR_PREBUY_VERSION = 'FP121';") && fp.includes('function armMmMicroBundleStreak(tf)'));
   assert.ok(fp.includes("id: 'mm_micro_bundle_streak', label: '组织性协同·连续小额多钱包捆绑块',"));
   assert.ok(fp.includes("mm_micro_bundle_streak: 'organized'") && fp.includes("mm_micro_bundle_streak: ['mm_micro_bundle_streak']"));
   assert.ok(fp.includes('...mmLowBlockLiquidityCode, ...mmMicroBundleStreakCode, ...mmFirstBlockSmallBundleCode];'));

@@ -803,6 +803,11 @@ const FACTOR_PARAM_DEFAULTS = {
                                   //   对照 bt-v151 共现 151 票 +2.16B/39.07% vs bt-v152
                                   //   在场腿 113 票 +1.38B/38.05%，被筛「前者已走」面
                                   //   +0.79B 更肥）；显式 0.05 可恢复在场腿口径
+    // ── T388 块窗净额失衡度 blkNetBuyRatioPct（T313 续四 卖压偏重臂 mm_heavy_sell_pressure 换指标）：
+    //    最近 netBuyWinBlocks 个块号（BSC ~0.45s/块 → 20 块 ≈ 9s，与 activityWinMs 10s 对齐）内
+    //    (Σ买BNB − Σ卖BNB) ÷ (Σ买BNB + Σ卖BNB) ×100，∈[-100,100]；0=买卖均衡，<0=净卖压；窗内无成交 → null
+    //    fail-open。与 tradesNetBuyRatioLongWin（T88 笔数窗）不同：固定时长窗、归一化有界、不受开盘大单滚出影响。
+    netBuyWinBlocks: 20,
     netBuyWinTrades: 20,        // tradesNetBuyRatioShortWin 净买短窗笔数（T87 2026-10-28
                                  //   0xdf7a 案用户裁定「10 秒窗口换交易数窗口——慢热票 10s 内
                                  //   无行情」：T77 时间窗的 null fail-closed 对慢热票缺证据；
@@ -3662,6 +3667,20 @@ class FourMemeFactorAggregator extends EventEmitter {
         // T291：li=logIndex（anchorTickIsBuy 同秒并列按块号、块内按 logIndex 定序的原料——
         //        三 collector _feedFa/_feedWallet 与回测 tick 恒带；同样只加字段不动其它消费方）
         state._activityEvents.push({ ts: tick.timestamp, w: walletAddr, buy: isBuy, bnb: bnbAmount, bn: tick.block_number, li: tick.log_index });
+        // T388 块窗净额失衡度原料（同写点恰计一次，直推 / defer 回推均恰一次）：块号 → {b,s} 累计
+        if (blockNumber !== null && blockNumber !== undefined) {
+            const _bfn = Number(blockNumber);
+            if (Number.isFinite(_bfn)) {
+                let _bf = state._blkFlow.get(_bfn);
+                if (!_bf) { _bf = { b: 0, s: 0 }; state._blkFlow.set(_bfn, _bf); }
+                if (isBuy) _bf.b += bnbAmount; else _bf.s += bnbAmount;
+                if (_bfn > state._blkFlowMax) state._blkFlowMax = _bfn;
+                if (state._blkFlow.size > 96) {
+                    const _lim = state._blkFlowMax - 64;
+                    for (const k of state._blkFlow.keys()) if (k <= _lim) state._blkFlow.delete(k);
+                }
+            }
+        }
         // T363 tradedBlkWin30s 原料（同写点恰计一次）：块号→最近事件 ts；>64 块时摊销清理 60s 外旧块
         if (tick.block_number != null) {
             const _ab = Number(tick.block_number);
@@ -4860,9 +4879,13 @@ class FourMemeFactorAggregator extends EventEmitter {
             _sellBlockMap: null,
 
             _recentTicks: [],    // 滑窗速率原料 {ts, isBuy, bnb, priceBnb, priceReliable, blockNumber}
-            _activityEvents: [], // act* 8 键原料 {ts, w, buy, bnb, bn, li}（到达序 push，读点按 ts 过滤容忍
+            _activityEvents: [], // act* 8 键原料 {ts, w, buy, bnb, bn, li, ...}（到达序 push，读点按 ts 过滤容忍
                                  // defer 乱序回推；摊销裁剪 _pruneActivityEvents，2026-10-15；bn=块号〔T280e〕
                                  // / li=logIndex〔T291〕=锚 tick 同秒并列定序原料）
+            _blkFlow: new Map(), // T388 块窗净额失衡度原料：块号 → { b: 买入BNB, s: 卖出BNB }（钱包段唯一汇合点
+                                 // 每 tick 恰计一次；与 _activityEvents 同源；只保留最近 ~64 块，读点按
+                                 // 块号 > _blkFlowMax − netBuyWinBlocks 过滤）
+            _blkFlowMax: -1,     // T388 _blkFlow 已见最大块号（迟到旧块行不回拨）
             _actBlockTs: null,   // T363 tradedBlkWin30s 原料：块号 → 该块最近一笔活动事件 ts（Map 惰性建；写点活动环 push 处）
             _walletFirstSeenTs: new Map(), // wallet → 首次参与时刻（min 语义保链上真相；actNewTraders 判据）
 
@@ -6944,6 +6967,30 @@ class FourMemeFactorAggregator extends EventEmitter {
         };
     }
 
+    /**
+     * T388 块窗净额失衡度 blkNetBuyRatioPct：最近 netBuyWinBlocks（默认 20 ≈ 9s）个块号内
+     * (Σ买BNB − Σ卖BNB) ÷ (Σ买BNB + Σ卖BNB) × 100，∈[-100,100]；0=买卖均衡，<0=卖额>买额（净卖压）。
+     * 窗口 = 块号 ∈ (_blkFlowMax − N, _blkFlowMax]（空块占时间、含 fire 块）；原料 state._blkFlow
+     * （与 _activityEvents 同写点：喂 FA 的非尘 tick，无 priceReliable/chainLate 过滤；块内买卖
+     * 累加序无关 → defer 乱序回推收敛）；窗内无成交或尚无块号证据 → null（缺证据 fail-open）。
+     * 纯读零副作用、不消费 now（与笔数窗旧键 tradesNetBuyRatioLongWin 并存、旧键语义不动）。
+     */
+    _blkNetBuyRatioPct(state) {
+        const map = state._blkFlow;
+        if (!map || map.size === 0) return null;
+        const maxBn = state._blkFlowMax;
+        if (!(maxBn >= 0)) return null;
+        const N = this._fp.netBuyWinBlocks;
+        const lo = maxBn - N;
+        let b = 0, s = 0;
+        for (const [bn, v] of map) {
+            if (bn > lo && bn <= maxBn) { b += v.b; s += v.s; }
+        }
+        const tot = b + s;
+        if (!(tot > 0)) return null;
+        return parseFloat(((b - s) / tot * 100).toFixed(2));
+    }
+
     // _earlyWindowAdvance（出窗冻结）与 _earlyTradesFactors（10 键派生）已随 T71
     // 2026-10-26 删除——冻结窗族整族退役（慢热票失真，消费键换 trades* 实时对；
     // 消费口径历史见台账 C84 立案/T71 退役）
@@ -8456,6 +8503,8 @@ class FourMemeFactorAggregator extends EventEmitter {
         const netBuyWin = _needAny(_NET_BUY_WIN_FACTOR_KEYS)
             ? this._netBuyWinFactors(state)
             : { tradesNetBuyShortWinBnb: 0, tradesNetBuyRatioShortWin: null, tradesNetBuyRatioLongWin: null };
+        // T388 块窗净额失衡度（mm_heavy_sell_pressure 臂新判据键；先算成标量再写普通键）
+        const _blkNetBuyRatioVal = _need('blkNetBuyRatioPct') ? this._blkNetBuyRatioPct(state) : null;
 
         // ── T91a 流通分母口径修复（2026-10-28 孙权 0x3b1b…7777 top3=114% 案用户裁定
         //    「无论如何都要解决大于 100 的问题」）：全部 ÷circ 键的分母统一取
@@ -9315,6 +9364,10 @@ class FourMemeFactorAggregator extends EventEmitter {
             tradesNetBuyRatioShortWin: netBuyWin.tradesNetBuyRatioShortWin,
             tradesNetBuyShortWinBnb: netBuyWin.tradesNetBuyShortWinBnb,
             tradesNetBuyRatioLongWin: netBuyWin.tradesNetBuyRatioLongWin,
+            // T388 块窗净额失衡度（最近 netBuyWinBlocks 个块号 (买−卖)/(买+卖)×100；<0=净卖压；
+            // 窗内无成交 null fail-open）——mm_heavy_sell_pressure 臂新判据键（旧盘口笔数窗
+            // tradesNetBuyRatioLongWin 保留不动，其它条件串照旧引用）
+            blkNetBuyRatioPct: _blkNetBuyRatioVal,
 
             // ── T137 KOL HOLD 两键（2026-11-13 KOL 研究：pp≥100 ∧ famous 仍在
             //    入场 → 延缓该卡卖出吃到高点）。token 级（未持仓也发射——观察用）：

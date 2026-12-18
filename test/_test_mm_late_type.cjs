@@ -311,7 +311,7 @@ check('A6 子集快速路径（buildTriggerFactorMap）六新键逐键等于全�
 console.log('B. 注册表条目与判据真值表');
 check('B1 注册表条目：PT217 / active:true 缺省激活 / label / condition ≡ 草案 / policy 全豁+塞单门（两臂）/ 排位紧跟 mm_early_confirm', () => {
     assert.ok(LATE, 'market_maker_late_pit 缺失');
-    assert.strictEqual(R.POINT_TYPE_VERSION, 'PT233');
+    assert.strictEqual(R.POINT_TYPE_VERSION, 'PT234');
     assert.strictEqual(LATE.active, true, 'T363 续五落定：缺省激活');
     assert.strictEqual(LATE.label, '做市币-后段做市-每块有交易-同块钱包成对买入-台阶式拉盘-中途回调次低价坑');
     assert.strictEqual(LATE.condition, LATE_COND);
@@ -422,10 +422,10 @@ check('B5 policy 经决策核：显式激活两臂（原数往返 / 连续小额
     const clean = evalDec({});
     assert.deepStrictEqual([clean.fp.pass, clean.dec.pass, clean.dec.primary], [true, true, null]);
     // 激活两臂逐条：触发帧当场拒（armed 模式只拦激活臂）；PT217：卖压偏重臂已从本类型 policy 删除 → 命中也不拦
-    const h = evalDec({ tradesNetBuyRatioLongWin: 40, currentVsLaunchPct: 150 });
+    const h = evalDec({ blkNetBuyRatioPct: -20, currentVsLaunchPct: 150 });
     assert.deepStrictEqual([h.fp.pass, h.dec.pass, h.dec.primary], [true, true, null], 'PT217 卖压偏重臂不在后段做市激活清单 → 命中只展示不拦');
     assert.ok(!act.fpActiveArms.includes('mm_heavy_sell_pressure'), '卖压偏重臂不在后段做市激活清单');
-    const hEx = evalDec({ tradesNetBuyRatioLongWin: 40, currentVsLaunchPct: 100 });
+    const hEx = evalDec({ blkNetBuyRatioPct: -20, currentVsLaunchPct: 100 });
     assert.deepStrictEqual([hEx.fp.pass, hEx.dec.pass], [true, true]);
     const ex = evalDec({ exactRoundTripSellSharePct: 60, crossWalletExactSellCount: 2 });
     assert.deepStrictEqual([ex.fp.pass, ex.fp.reason, ex.dec.pass, ex.dec.primary], [false, 'mm_exact_roundtrip', false, { gate: 'fp', code: 'factor_gate_mm_exact_roundtrip' }]);

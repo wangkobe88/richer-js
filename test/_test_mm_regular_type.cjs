@@ -174,7 +174,7 @@ const decideReal = (typeId, tf, snap) => {
 console.log(`A. 注册表条目（版本 ${R.POINT_TYPE_VERSION}）`);
 check('A1 旧类型「强势做市币」：id 不变、active:true（T362 重新激活）、label、判据（T362 首块口径）与 policy', () => {
     assert.ok(OLD, '旧类型缺失');
-    assert.strictEqual(R.POINT_TYPE_VERSION, 'PT233');
+    assert.strictEqual(R.POINT_TYPE_VERSION, 'PT234');
     assert.strictEqual(OLD.active, true);
     assert.strictEqual(OLD.label, OLD_LABEL);
     assert.strictEqual(OLD.condition, OLD_COND);
@@ -276,11 +276,11 @@ check('C1 新类型激活态：FP 整门直通 + 显式激活十一条臂（落�
     assert.deepStrictEqual(act.fpExempt, []);
 });
 check('C2 ★卖压偏重命中 → 门层拒 factor_gate_mm_heavy_sell_pressure；买点价 ≤110% 豁免放行', () => {
-    const hit = decideReal(NEW_ID, { tradesNetBuyRatioLongWin: 40, currentVsLaunchPct: 150, notoriousWalletCircPct: 0 });
+    const hit = decideReal(NEW_ID, { blkNetBuyRatioPct: -20, currentVsLaunchPct: 150, notoriousWalletCircPct: 0 });
     assert.deepStrictEqual([hit.dec.pass, hit.dec.primary, hit.dec.reason], [false, { gate: 'fp', code: 'factor_gate_mm_heavy_sell_pressure' }, '因子门拒买（mm_heavy_sell_pressure）']);
     assert.deepStrictEqual(triple(hit.dec.sections.factorCheck, 'mm_heavy_sell_pressure'), [true, true, true]);
     assert.strictEqual(hit.dec.statusUpdate.message, '因子门拒买: mm_heavy_sell_pressure');
-    const low = decideReal(NEW_ID, { tradesNetBuyRatioLongWin: 40, currentVsLaunchPct: 100, notoriousWalletCircPct: 0 });
+    const low = decideReal(NEW_ID, { blkNetBuyRatioPct: -20, currentVsLaunchPct: 100, notoriousWalletCircPct: 0 });
     assert.deepStrictEqual([low.dec.pass, low.dec.primary], [true, null], '低价 ≤110% 豁免');
     assert.deepStrictEqual(triple(low.dec.sections.factorCheck, 'mm_heavy_sell_pressure'), [false, true, false]);
 });
@@ -368,7 +368,7 @@ check('C5 ★替换式 armed：常规臂命中也只展示不拦（两条激活�
 check('C6 强势做市币 policy（T372 撤回后）：armed 激活 mm_micro_bundle_streak / mm_first_block_small_bundle 两条；常规做市门臂全部命中也不拦', () => {
     const act = GL.resolveGateActivation(OLD.policy);
     assert.deepStrictEqual([act.fp, act.fpActiveArms], ['skip', ['mm_micro_bundle_streak', 'mm_first_block_small_bundle']]);
-    const hit = decideReal(OLD_ID, { tradesNetBuyRatioLongWin: 40, currentVsLaunchPct: 150, notoriousWalletCircPct: 15, maxBlockBuyBnb: 3.2, dumpingBuyerMaxBuyBnb: 1.6, dumpingBuyerLastSellSec: 3, bundle2WalletBnbSharePct: 95.45, tradedBlkChg10Pct: 124.46, riseConcentrationPct: 100 });
+    const hit = decideReal(OLD_ID, { blkNetBuyRatioPct: -20, currentVsLaunchPct: 150, notoriousWalletCircPct: 15, maxBlockBuyBnb: 3.2, dumpingBuyerMaxBuyBnb: 1.6, dumpingBuyerLastSellSec: 3, bundle2WalletBnbSharePct: 95.45, tradedBlkChg10Pct: 124.46, riseConcentrationPct: 100 });
     assert.deepStrictEqual([hit.dec.pass, hit.dec.primary], [true, null]);
     for (const arm of SEVEN_ARMS) assert.deepStrictEqual(triple(hit.dec.sections.factorCheck, arm), [true, false, false], arm);
     assert.deepStrictEqual(triple(hit.dec.sections.factorCheck, EIGHTH), [false, false, false], EIGHTH);
@@ -484,7 +484,7 @@ check('E1 ★缺省：同时满足两版判据 → 强势做市币先认领（T3
     const r = R.classifyPointType(BOTH);
     assert.strictEqual(r.type, OLD_ID);
     assert.deepStrictEqual(r.policy, OLD_POLICY);
-    assert.strictEqual(r.version, 'PT233');
+    assert.strictEqual(r.version, 'PT234');
     assert.strictEqual(r.label, OLD_LABEL);
     assert.deepStrictEqual(Object.keys(r.snapshot).sort(), ['actTotalBnb', 'blockGapLe1Pct16', 'bundle2WalletBnbSharePct', 'bundleBlockDensityPct',
         'currentVsLaunchPct', 'devHoldSupplyPct', 'devSelfBuySupplyPct', 'famousBuySharePct', 'famousHoldSharePct', 'famousLifetimeBuyN',
@@ -495,7 +495,7 @@ check('E2 实验级停用强势做市币：同时满足两版 → 归普通做�
     const r = R.classifyPointType(BOTH, OFF_OLD);
     assert.strictEqual(r.type, NEW_ID);
     assert.deepStrictEqual(r.policy, NEW_POLICY);
-    assert.strictEqual(r.version, 'PT233');
+    assert.strictEqual(r.version, 'PT234');
     assert.strictEqual(r.label, NEW_LABEL);
     assert.deepStrictEqual(Object.keys(r.snapshot).sort(), ['actTotalBnb', 'blockGapLe1Pct16', 'bundle2WalletBnbSharePct', 'currentVsLaunchPct', 'firstBlockBuySupplyPct',
         'launchBundleClusterSharePct', 'minMaxBlockSpan', 'tokenAgeSec', 'tradedBlkCount', 'tradesPerSecSinceLaunch'].sort());

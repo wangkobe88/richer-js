@@ -11205,3 +11205,26 @@ AND tradedBlkCount >= 3 AND minMaxBlockSpan >= 3
 - 完整性：w4 对照/处理与处理 w0 三条全 0；其余窗口 ERROR 均为 `[BacktestWriteBuffer] 更新信号失败: fetch failed` 瞬时抖动（对照 w0 4 / w1 46 / w2 11 / w3 1；处理 w1 8 / w2 200+`因子卖出过滤拦截行落库失败` 1 / w3 6），GATE_EXC=0，全部「收益统计已写入」且 `tmp-round-pnl` 逐票对账通过；处理 w2 44 条买信号未匹配归 unknown（+2.2837B，为既有类型信号更新失败、不影响新类型 45 回合归因与官方净额）；与 T380/T384 同款 Supabase 瞬时形态。
 
 *状态*：代码/单测/文档完成；主包已部署 v154；`high_cap_dip_bounce` 维持注册表 `active:false`（不自行设缺省）；五窗同代码 A/B 净额 +1.7571 B / 胜率 +1.95pt / ROI −0.90pt（新类型自身 ROI 3.77% 低于组合 10.46% 稀释整体 ROI；四窗正一窗负），是否激活为缺省/调参（收紧入场或提高坑前市值桶 24~25）待用户裁定。旧/异常行未删除。
+
+---
+
+## T388 做市买点帧门·买前卖压偏重臂（`mm_heavy_sell_pressure`）换块窗指标（FP120 → FP121 / PT233 → PT234；FA 新键 `blkNetBuyRatioPct`；2026-12-18 用户裁定「要不换个指标？最近多少个 block？这个指标是个上古指标了」）
+
+*起因/现场（t384-w0 `e10cc5f9` 票 ONE `0x3160de22…7777`）*：用户问「前期买入为何被挡住？」→ 14:52:09.15 / 14:52:12.30 / 14:52:15.45 三条 `market_maker_regular_pit`（P26）以 `execution_reason=factor_gate_mm_heavy_sell_pressure` 被拒；用户读 ticks 后指出「在买入信号的时候，没见强买压，算是正常状态」。本地读 `wss_price_ticks` 该票 14:51~14:55 共 507 行（flap，链序，尘 tick 8 条跳过）复算与信号 `metadata.trendFactors` 逐位一致：
+- 旧键三帧窗口 99 / 100 / 100 笔：买笔 63/63/59，卖笔 36/37/41，买额 9.800 / 8.635 / 8.044 B，卖额 5.418 / 5.443 / 5.636 B，**净额 +4.382 / +3.192 / +2.408 B**，卖/买 55.3% / 63.0% / 70.1%，旧 `tradesNetBuyRatioLongWin` = 44.71 / 36.96 / 29.93（≤50）；
+- 近 10s 净买額 +1.792 / +1.394 / +1.389 B、价 +31.4% / +26.0% / +26.3%，价较发行 +176.8% / +231.26% / +225.46%（>110% 豁免不生效）；
+- 前 8 大卖单 5 笔为同钱包首块买入的原数往返精确匹配（如 `0xa6f1e2` 14:51:05 买 0.600 → 14:51:26 卖 0.938；`exactRoundTripSellSharePct` 66%~72%）；
+- 缺陷根因：① 阈值 50 =「卖额 ≥ 买额一半」仍是净买入，称不上卖压偏重；② 尾 100 笔是笔数窗，开盘 14:51:05~17 的 3.61 B 买单滚出窗口即机械压低比率（75.1 → 44.7 → 37.0 → 29.9）；③ 卖额把原数往返对倒计入。
+
+*实现*：
+- `src/services/FourMemeFactorAggregator.js`：`FACTOR_PARAM_DEFAULTS.netBuyWinBlocks = 20`；state 新增 `_blkFlow`（块号 → `{b,s}` 买入/卖出 BNB 累计，`_applyWalletAggregation` 活动环 push 同点每 tick 恰计一次，直推/defer 均恰一次，>96 块清 `<= max−64`）与 `_blkFlowMax`；新增纯读 `_blkNetBuyRatioPct(state)` = 块号 ∈ `(maxBn−N, maxBn]` 的 `(Σ买−Σ卖)/(Σ买+Σ卖)×100`（2 位小数；窗内无成交/无块号=null fail-open；不消费 now）；`_buildFactorMap` 算成标量后写普通键 `blkNetBuyRatioPct`（不展开、走 `_need` 守卫）；旧键 `tradesNetBuyRatioLongWin` 语义原样保留。`test/_test_fourmeme_fa_factors.cjs` ADDED_KEYS 登记该键。
+- `src/market-analysis/factor-pre-buy-check.js`：`FACTOR_PREBUY_VERSION` FP120 → **FP121**；常量 `MM_SELL_PRESSURE_MAX_NET_LONG` 删除 → `MM_SELL_PRESSURE_BLK_NET_MAX_PCT = 0`；`armMmHeavySellPressure` 判据改为 `blkNetBuyRatioPct < 0 && currentVsLaunchPct > 110`（缺键/非有限数 fail-open）；门行 value `块窗净额失衡度…`、line 文案同步；导出更新。
+- `src/market-analysis/point-type-router.js`：`POINT_TYPE_VERSION` PT233 → **PT234**（并行 T387 已占 PT233）；policy 激活清单/判据/主包/触发 condition 零改动（主包无需部署）。
+- 单测：`_test_mm_heavy_sell_pressure_arm.cjs` 重写 16 条（A 真值表/旧键不再消费/缺证据 fail-open；B ONE 三帧豁免 + 真净卖压命中 + 低价豁免；C/D 激活约束与门层核；E 前后端镜像；F FA 块窗：20 块边界恰线、参数覆盖 N=5、仅买/仅卖/无成交/无块号 null、同块乱序收敛、defer 两阶段恰计一次、旧键语义保留）；全量版本串 FP120→FP121 / PT233→PT234 同步（含并行 T387 新增测试文件）；依赖旧臂命中的链序夹具（`_test_mm_early_high_ath_arm` / `_test_mm_giant_buy_block_arm` / `_test_mm_pull_speed_arms` / `_test_mm_thin_main_blocks_arm` / `_test_mm_regular_type` / `_test_mm_pure_pair_arm` / `_test_mm_notorious_holder_arm` / `_test_mm_early_low_exact_sell_arm` / `_test_mm_big_buyer_dumping_arm` / `_test_mm_low_block_liquidity_arm` / `_test_mm_tail_quiet_arm` / `_test_mm_late_type`）改为 `blkNetBuyRatioPct: -20`（不拦侧改用正值或省略）；`_test_prior_buyers_gone_arm` 版本枚举补 234/121。
+- 五窗静态方向（T370 审计 `logs/mm-audit-20261217-t370`，as-of fire tick，仅定方向）：旧判据五窗被本臂拦 464 条（sole 22 条 hyp300 −0.229 B）；按块窗净买豁免思路对照，ONE 三帧块窗值 N=10 块 11.5/15.0/−1.7（过短易被单块卖单打翻）、N=15 块 1.0/33.6/15.7（A 贴 0）、**N=20 块 15.7/34.4/23.0（选 20 ≈9s，与 10s activity 窗对齐）**、N=30 块 18.6/46.0/17.5。
+
+*验证*：受影响单测全绿（`_test_mm_heavy_sell_pressure_arm` 16 / `_test_mm_regular_type` 34 / `_test_mm_late_type` 20 / `_test_gate_layer` 125 / `_test_fp_arm_add_mix` 59 / `_test_factor_prebuy_check` 307 / `_test_fp_arm_prune` 80 断言 / `_test_fourmeme_fa_factors` 42 / `_test_fa_factor_map_hot_path` 7 / `_test_netbuy_window_factors` 44 / `_test_strategy_pack` 87 / `_test_factor_gate_categories` 130 / `_test_high_cap_dip_bounce` / `_test_point_type_router` 等）。五窗引擎 A/B 未跑（如需对拍按同代码 ctl vs arm 隔离 worktree 流程）。
+
+*文档*：`docs/当前最优买卖策略.md` 顶部新增 T388 注记 + 做市币因子门表 `mm_heavy_sell_pressure` 行更新。
+
+*状态*：代码/单测/文档完成；新启动实验/回测吃 FP121/PT234；存量实验/已跑回测按旧行。

@@ -155,8 +155,8 @@ check('B1 条目：active:false / label / 判据全文 / policy 全豁免+塞单
   assert.deepStrictEqual(e.policy, { factorCheckArms: 'skip', actFront: 'pass', cheatCheck: 'skip', buyPoint: 'stuffingOnly' });
   assertPointTypesValid([...mkFA().getFactorKeys()]);
 });
-check('B2 版本 PT233 + 排位 high_hold_retail → high_cap_dip_bounce → normal（总数 15）', () => {
-  assert.strictEqual(POINT_TYPE_VERSION, 'PT233');
+check('B2 版本 PT234 + 排位 high_hold_retail → high_cap_dip_bounce → normal（总数 15）', () => {
+  assert.strictEqual(POINT_TYPE_VERSION, 'PT234');
   const ids = POINT_TYPES.map((t) => t.id);
   const i = ids.indexOf(ID);
   assert.strictEqual(ids[i - 1], 'high_hold_retail');

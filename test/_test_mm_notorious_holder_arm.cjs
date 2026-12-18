@@ -32,7 +32,7 @@ function cleanSnapshot() {
 
 console.log('A. 纯函数真值表 armMmNotoriousHolder');
 check('A1 版本 FP71 + 常量 10 + ACTIVATION_ONLY_ARM_CODES 含 mm_notorious_holder', () => {
-  assert.strictEqual(FP.FACTOR_PREBUY_VERSION, 'FP120');
+  assert.strictEqual(FP.FACTOR_PREBUY_VERSION, 'FP121');
   assert.strictEqual(FP.MM_NOTORIOUS_MIN_CIRC_PCT, 10);
   assert.ok(FP.ACTIVATION_ONLY_ARM_CODES.has('mm_notorious_holder'));
 });
@@ -80,7 +80,7 @@ check('C2 做市双门 armed 模式：单中臭名→reason=mm_notorious_holder�
   assert.deepStrictEqual([row.hit, row.activated, row.blocked], [true, true, true]);
 
   const rBoth = FP.evaluateFactorPreBuy(cleanSnapshot(), {
-    trendFactors: { tradesNetBuyRatioLongWin: 30, currentVsLaunchPct: 150, notoriousWalletCircPct: 15.05 },
+    trendFactors: { blkNetBuyRatioPct: -20, currentVsLaunchPct: 150, notoriousWalletCircPct: 15.05 },
     armAllow: allow,
   });
   assert.strictEqual(rBoth.reason, 'mm_heavy_sell_pressure');
