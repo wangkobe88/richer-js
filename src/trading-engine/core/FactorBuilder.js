@@ -499,6 +499,11 @@ function buildFactorValuesForTimeSeries(factorResults) {
     launchBundleWaveMinWallets: factorResults.launchBundleWaveMinWallets ?? null,
     launchBundleWaveMaxBnb: factorResults.launchBundleWaveMaxBnb ?? null,
     launchBundleWaveMaxWalletBnb: factorResults.launchBundleWaveMaxWalletBnb ?? null,
+    // T393（2026-12-18 Catfooding 案）：首时点（首块所在 block_time 秒内同秒块）买入额 + 首时点外
+    // 最大单钱包买入额——做市买点帧门 mm_no_buyer_after_first_wave 载体（首block大 + 无后续正常买家）；
+    // 同族出生窗累计+冻结不可离线重算，不落库即丢；旧 FA 无键 → null 不掩盖
+    launchFirstSecondBuyBnb: factorResults.launchFirstSecondBuyBnb ?? null,
+    launchPostFirstSecondMaxWalletBuyBnb: factorResults.launchPostFirstSecondMaxWalletBuyBnb ?? null,
     // T358（2026-12-17 幸运小羊案买点前空块/购买力空白）：最近 4/6 秒买单额 + 最近一个
     // tick 间隔块/秒——做市买点帧门 mm_tail_quiet 载体；活动环/尾段快变量不可离线重算，
     // 不落库即丢；旧 FA 无键 → null 不掩盖

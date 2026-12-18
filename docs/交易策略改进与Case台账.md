@@ -11520,3 +11520,39 @@ AND tradedBlkCount >= 3 AND minMaxBlockSpan >= 3
 *验证*：`_test_mm_dev_partial_sell.cjs` 9/9；全量单测失败集与基线（origin/main f9057a91 之前的 23100c70 worktree）一致，其余相关测试全绿。
 
 *状态*：代码/单测/文档完成；主包/触发条件零改动、无需部署；新进程/重启吃 FP126/PT241；五窗引擎 A/B 未跑。
+
+---
+
+## T393 做市买点帧门·首时点大买入后无像样买家臂 `mm_no_buyer_after_first_wave`（FP126 → FP127 / PT242 → PT243；FA 新键 `launchFirstSecondBuyBnb` / `launchPostFirstSecondMaxWalletBuyBnb`；激活方=仅 `mm_early_confirm`；2026-12-18 用户看 t384-w0 票 Catfooding）
+
+*起因/现场（t384-w0 `e10cc5f9` 票 Catfooding `0xc42514cb4e444ec8133ef994a210cdffaa377777`，flap，`mm_early_confirm` 早买 09:56:52.85Z / 票龄 5.85s / 0.2 BNB / 买后 2.15s `noBuyExit` −14.8% / −0.0296 B）*：用户看信号页「买入前的形态太差了，首块买入过大，然后另一个买入方只有一个超多块捆绑」→ 澄清「这个票说白了，就是在首 block 外，没有任何像样的买家。因为小额捆绑基本上跟作弊者差不多……单纯首 block 大，似乎并不是坏事」「并且首block还太大了」「首block大 + 无后续正常买家」。读 `wss_price_ticks` 该票 119 行核实买点前 5 块 17 笔全买单共 3.5934 BNB：
+- 首时点 09:56:47（信号页 tick 图 x 轴 `block_time` 秒粒度，两块同位）7 户共 **2.4942 BNB**：blk 139661119 4 户 1.2914（0.1642 / 0.2278 / 0.3493 / 0.5501，直连 EOA）+ blk 139661120 3 户 1.2028（0.5 经路由 0x68e41e7d + 2×0.3514 等额）；
+- 其后 139661129（2 户 0.2772，via GMGN 主路由 0x1de460f3）+ 139661130（0.03 via 0x722cde70）+ 139661131（7 户 0.7920 全 via 0x1de460f3，每笔 0.1018~0.1221）—— 9 户同一聚合路由小额钱包，**首时点外最大单钱包仅 0.1571 BNB**（0x12494f19）= 没有像样买家；
+- 买后 1.1s 起 0x68e41e7d 路由钱包全卖 0.7092、2.1s 起 0x6b2be95d 卖 0.3983 等。
+- 现行早买激活臂为何都未拦：`mm_early_high_ath` athVsFloorPct 147.6 < 150；`mm_double_giant_block` top2BlockBuyBnb 2.4942 < 2.6；`mm_thin_main_blocks` launchBuyBundleWaves=1 < 2（1 波 7 钱包、每钱包 ~0.11）；`mm_big_block_buy` maxBlockBuyBnb 1.2914 < 1.3 且仅普通做市币激活；`mm_multi_wallet_bundle`（bundle4WalletBuyerSharePct 64.71≥60 ∧ perWalletMedian 0.1195<0.14）本案命中但只普通做市币激活（T325 早买帧反向）；`mm_burst_then_dry` 1.29<1.41 且 postPeakLiqPct 22>15；`mm_uniform_buy_amount` coreRatio 5.4 不中。
+
+*判据（FA 新键两键合取）*：
+- `launchFirstSecondBuyBnb >= 1.47`：**首时点买入额** = 首块所在 `block_time` 秒内同秒块（`_launchBlkFirstTs` 与首块块首 ts 差 <1000ms）全部买入 BNB 合计（`_launchBlockBuys` 逐钱包求和；无首块/无 ts → 0）——「首block太大」；
+- `launchPostFirstSecondMaxWalletBuyBnb < 0.21`：**首时点外最大单钱包买入额** = 首买块（`_launchFirstBuys.blk`）不在首时点块集合内的钱包，出生窗累计买入额（`_launchWalletBuys`）最大值（无此类钱包 → 0）——「首波之后没有像样买家、只剩小额捆绑（≈作弊者）」。
+- 任一键缺席 / 非有限数 fail-open 不命中；阈值线：首时点 1.45~1.50 同集（数据空档 1.4422 周继平→1.4448），1.47 避开类整数线；首时点外 0.21 位于 0.2000↔0.2214 空档（同类整数线余量）。
+
+*五窗静态（t384 五窗 329 票 / t387 五窗 332 票 `mm_early_confirm` 已执行 buy 票级 pnl，as-of fire 帧，逐票一致）*：
+- 命中 8 票（t387 9 票）2 胜、净 **−0.176 B**（t387 −0.198 B）：善 −0.0798 / 小梅 −0.0377 / Catfooding −0.0296 / BBS −0.0253 / 小黄 −0.0142 / TRUST −0.0003 / QBNB +0.0002 / 구삐 +0.0108；最大赢家 +0.011 B。
+- 分口径子集单看：`firstBlockBuyAmountSharePct>=35` 单条件 63 票 +0.84 B（不正）；`bundle4WalletBuyerSharePct>=60 ∧ med<0.14` 75 票 +1.98 B；「≥1 波≥7 钱包小额捆绑 (w1MaxW≤0.17)」65 票 +0.97 B —— 粗口径在早买票整体为正（含 周继平 +0.74 / 马上有¥ +0.45 同形大赢家），所以必须叠加「首时点大 + 无后续正常买家」组合。
+- 边界敏感：首时点阈值降到 1.42 会放进 周继平 +0.738（净转 +0.543）；首时点外放宽到 0.23 净转 +0.045（放进 羊年不打羊 +0.107）。
+- 只命中 `mm_early_confirm`（普通做市币/后段/强势做市 0 票）；显式激活臂，仅本类型 `policy.factorCheckArmActivate` 末位激活，其它类型/主包/触发条件零改动。
+
+*实现*：
+- `src/services/FourMemeFactorAggregator.js`：`_launchBundleFactors` 计算 `launchFirstSecondBuyBnb`（同秒块 = `_launchBlkFirstTs` 与首块块首 ts 差 <1000ms；`_launchBlockBuys` 求和；4 位小数）与 `launchPostFirstSecondMaxWalletBuyBnb`（`_launchFirstBuys.blk` 不在首时点块集合的钱包 → `_launchWalletBuys` 最大值；4 位小数）；`_LAUNCH_BUNDLE_FACTOR_KEYS` / `_LAUNCH_BUNDLE_ZERO` / `_buildFactorMap`（先算标量再写普通键）三处同步。
+- `src/trading-engine/core/FactorBuilder.js`：`trendFactors` 白名单透传两键。
+- `src/market-analysis/factor-pre-buy-check.js`：`FACTOR_PREBUY_VERSION` FP126 → **FP127**；常量 `MM_NO_BUYER_AFTER_FIRST_WAVE_MIN_FIRST_SECOND_BNB=1.47` / `MM_NO_BUYER_AFTER_FIRST_WAVE_MAX_FOLLOWUP_WALLET_BNB=0.21` + `armMmNoBuyerAfterFirstWave`；类别 `participation`（门行 label「参与结构·首时点大买入后无像样买家」，value/line 同步）；`GATE_ARM_CODES` / `ACTIVATION_ONLY_ARM_CODES` / 门行 / `evalArm`+`onlyHits` / `buildFactorGates` 接线 / 导出 末位；不进 `CONFIRM_GATE_SKIP_ARM_CODES`（早买专属、只挂 early policy）。
+- `src/market-analysis/point-type-router.js`：`POINT_TYPE_VERSION` PT242 → **PT243**；`mm_early_confirm.policy.factorCheckArmActivate` 末位追加 `mm_no_buyer_after_first_wave`；其它类型 policy/判据零改动。
+- Web：`experiment_signals.js` 类别镜像 `mm_no_buyer_after_first_wave: 'participation'`；`experiment_signals.html` 脚本 `?v=484 → 485`。
+- `scripts/mm-early-study/ab-definition-confirm.cjs` `EARLY_ONLY_ARMS` 追加。
+- 单测：新增 `test/_test_mm_no_buyer_after_first_wave.cjs`（13 条：真值表/缺证据 fail-open/版本与注册/激活面仅 mm_early_confirm/门层分派/门行/镜像与模板版本≥485/接线源码锁/案源 Catfooding 17 笔真 FA 端到端 2.4942/0.1571/同秒口径/像样买家放行/首时点不够大与跨块合并）；`_test_fourmeme_fa_factors` 白名单登记两键；版本锁 38+35 文件 FP126→FP127 / PT241→PT243；沿新臂追加导致的 TAIL/门行数/激活集/早买 policy 长度（13→14）等引用单测同步。
+
+*验证*：`_test_mm_no_buyer_after_first_wave` 13/13；`_test_fourmeme_fa_factors` / `_test_factor_prebuy_check` / `_test_gate_layer` / `_test_factor_gate_categories` / `_test_crash_form_gate` 等既有单测按版本锁与清单同步更新后全过；全量单测失败集与基线（284bb057 worktree）一致（既有环境失败非本次新增）。
+
+*文档*：`docs/当前最优买卖策略.md` 顶部新增 T393 注记 + 早买待确认节新增 T393 条。
+
+*状态*：代码/单测/文档完成；主包 `trading-standard-v1` 与触发条件零改动、无需部署；新进程/回测/实盘重启吃 FP127/PT243；五窗引擎 A/B 未跑（静态仅方向；如需对拍按同代码 ctl vs arm 流程补跑）。

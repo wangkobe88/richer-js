@@ -51,8 +51,8 @@ const viaPolicy = (policy, tf) => FP.evaluateFactorPreBuy(cleanSnapshot(), {
 
 console.log('A. 判据真值表 + 常量 + 注册');
 check('A1 版本 FP122 / PT235；常量 2.2 / 10；注册：显式激活臂集末位、门码表末位、类别=组织性协同、确认帧补门跳过', () => {
-  assert.strictEqual(FP.FACTOR_PREBUY_VERSION, 'FP126');
-  assert.strictEqual(PTR.POINT_TYPE_VERSION, 'PT242');
+  assert.strictEqual(FP.FACTOR_PREBUY_VERSION, 'FP127');
+  assert.strictEqual(PTR.POINT_TYPE_VERSION, 'PT243');
   assert.strictEqual(FP.MM_UNIFORM_BUY_AMOUNT_MAX_CORE_RATIO, 2.2);
   assert.strictEqual(FP.MM_UNIFORM_BUY_AMOUNT_MIN_CORE_COUNT, 10);
   assert.deepStrictEqual(FA.BUY_AMOUNT_CORE_LINES, { dustBnb: 0.01, halfMedianFactor: 0.5 });
@@ -166,11 +166,11 @@ check('C3 接线源码锁：FA 常量/读点/键/导出；FP 臂函数/onlyHits/
   assert.ok(fa.includes('buyAmountCoreCount: _buyAmountCoreCount,') && fa.includes('buyAmountCoreRatio: _buyAmountCoreRatio,'));
   assert.ok(fa.includes('FourMemeFactorAggregator.BUY_AMOUNT_CORE_LINES = Object.freeze({'));
   const fp = fs.readFileSync(path.join(ROOT, 'src', 'market-analysis', 'factor-pre-buy-check.js'), 'utf8');
-  assert.ok(fp.includes("const FACTOR_PREBUY_VERSION = 'FP126';") && fp.includes('function armMmUniformBuyAmount(tf)'));
+  assert.ok(fp.includes("const FACTOR_PREBUY_VERSION = 'FP127';") && fp.includes('function armMmUniformBuyAmount(tf)'));
   assert.ok(fp.includes("id: 'mm_uniform_buy_amount', label: '组织性协同·买单额度同区间（单庄分仓）',"));
   assert.ok(fp.includes("mm_uniform_buy_amount: 'organized'") && fp.includes("mm_uniform_buy_amount: ['mm_uniform_buy_amount']"));
-  assert.ok(fp.includes('...mmMicroBundleStreakCode, ...mmFirstBlockSmallBundleCode, ...mmUniformBuyAmountCode, ...mmDevPartialSellCode];'));
-  assert.ok(fp.includes('mmMicroBundleStreak, mmFirstBlockSmallBundle, mmUniformBuyAmount, mmDevPartialSell, holderTrendLoss,'));
+  assert.ok(fp.includes('...mmMicroBundleStreakCode, ...mmFirstBlockSmallBundleCode, ...mmUniformBuyAmountCode, ...mmDevPartialSellCode, ...mmNoBuyerAfterFirstWaveCode];'));
+  assert.ok(fp.includes('mmMicroBundleStreak, mmFirstBlockSmallBundle, mmUniformBuyAmount, mmDevPartialSell, mmNoBuyerAfterFirstWave, holderTrendLoss,'));
   assert.ok(fp.includes('MM_UNIFORM_BUY_AMOUNT_MAX_CORE_RATIO, MM_UNIFORM_BUY_AMOUNT_MIN_CORE_COUNT, armMmUniformBuyAmount,'));
   const rsrc = fs.readFileSync(path.join(ROOT, 'src', 'market-analysis', 'point-type-router.js'), 'utf8');
   assert.strictEqual((rsrc.match(/'mm_uniform_buy_amount'/g) || []).length, 5, '注册表带引号臂码恰 5 处（做市系五类型）');

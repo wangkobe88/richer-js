@@ -1134,14 +1134,16 @@ const _LAUNCH_BUNDLE_FACTOR_KEYS = [
     'launchEqualClusterBnb', 'launchFirstBlockWallets', 'launchFirstWaveWallets',
     'launchBigBuyBnb', 'launchSellBundleClusterSize', 'launchBuyBundleWaves',
     'launchBuyBundleDominancePct', 'launchBundleWaveMinWallets', 'launchBundleWaveMaxBnb',
-    'launchBundleWaveMaxWalletBnb',
+    'launchBundleWaveMaxWalletBnb', 'launchFirstSecondBuyBnb',
+    'launchPostFirstSecondMaxWalletBuyBnb',
 ];
 const _LAUNCH_BUNDLE_ZERO = Object.freeze({
     launchBundleClusterSize: 0, launchBundleClusterSharePct: 0, launchEqualClusterWallets: 0,
     launchEqualClusterBnb: 0, launchFirstBlockWallets: 0, launchFirstWaveWallets: 0,
     launchBigBuyBnb: 0, launchSellBundleClusterSize: 0, launchBuyBundleWaves: 0,
     launchBuyBundleDominancePct: 0, launchBundleWaveMinWallets: 0, launchBundleWaveMaxBnb: 0,
-    launchBundleWaveMaxWalletBnb: 0,
+    launchBundleWaveMaxWalletBnb: 0, launchFirstSecondBuyBnb: 0,
+    launchPostFirstSecondMaxWalletBuyBnb: 0,
 });
 const _SWEEP_BLOCK_FACTOR_KEYS = ['maxBlockBuyWallets', 'postSweepMedBlockBuyBnb'];
 const _BIG_HOLDER_FACTOR_KEYS = ['bigHolderPresent', 'bigHolderTotal', 'bigHolderShare'];
@@ -7638,6 +7640,38 @@ class FourMemeFactorAggregator extends EventEmitter {
             waveMaxWalletBnb = parseFloat(Math.max(firstTwo[0].maxWallet, firstTwo[1].maxWallet).toFixed(4));
         }
         const waveDomPct = state._launchBuyBnb > 0 ? waveBnb / state._launchBuyBnb * 100 : 0;
+        // T393（2026-12-18 用户看 t384-w0 票 Catfooding 0xc42514cb…7777「在首 block 外没有任何像样的
+        //   买家……单纯首 block 大，似乎并不是坏事」→「首block大 + 无后续正常买家」）：首时点买入额 +
+        //   首时点外最大单钱包买入额两键。
+        //   「首时点」= 首块所在 block_time 秒（信号页 tick 图 x 轴以 block_time 秒计，同秒块在图上同位）
+        //   —— 取 _launchBlkFirstTs 与首块差 <1000ms 的全部块；本案块 139661119/139661120 同为 09:56:47。
+        //   launchFirstSecondBuyBnb = 首时点块内买入 BNB 合计（_launchBlockBuys 逐钱包求和；无首块/无 ts → 0）。
+        //   launchPostFirstSecondMaxWalletBuyBnb = 首买块不在首时点块集合内的钱包（_launchFirstBuys.blk 判定）
+        //   出生窗累计买入额（_launchWalletBuys）的最大值（无此类钱包 → 0）——「首波之后有没有像样买家」。
+        let firstSecondBuyBnb = 0;
+        let postFirstSecondMaxWalletBnb = 0;
+        if (fb !== null) {
+            const fbTs = state._launchBlkFirstTs.get(fb);
+            if (fbTs !== undefined) {
+                const firstSecondBlocks = new Set();
+                for (const [blk, ts] of state._launchBlkFirstTs) {
+                    if (ts - fbTs < 1000) firstSecondBlocks.add(blk);
+                }
+                for (const blk of firstSecondBlocks) {
+                    const bm = state._launchBlockBuys.get(blk);
+                    if (!bm) continue;
+                    for (const v of bm.values()) firstSecondBuyBnb += v;
+                }
+                const firstSecondWallets = new Set();
+                for (const e of rows) {
+                    if (e.blk !== null && firstSecondBlocks.has(e.blk)) firstSecondWallets.add(e.w);
+                }
+                for (const [w, v] of state._launchWalletBuys) {
+                    if (firstSecondWallets.has(w)) continue;
+                    if (v > postFirstSecondMaxWalletBnb) postFirstSecondMaxWalletBnb = v;
+                }
+            }
+        }
         return {
             launchBundleClusterSize: size,
             launchBundleClusterSharePct: Math.round(sharePct * 10) / 10,
@@ -7652,6 +7686,8 @@ class FourMemeFactorAggregator extends EventEmitter {
             launchBundleWaveMinWallets: waveMinWallets,
             launchBundleWaveMaxBnb: waveMaxBnb,
             launchBundleWaveMaxWalletBnb: waveMaxWalletBnb,
+            launchFirstSecondBuyBnb: parseFloat(firstSecondBuyBnb.toFixed(4)),
+            launchPostFirstSecondMaxWalletBuyBnb: parseFloat(postFirstSecondMaxWalletBnb.toFixed(4)),
         };
     }
 
@@ -9782,6 +9818,10 @@ class FourMemeFactorAggregator extends EventEmitter {
             launchBundleWaveMinWallets: launch.launchBundleWaveMinWallets,
             launchBundleWaveMaxBnb: launch.launchBundleWaveMaxBnb,
             launchBundleWaveMaxWalletBnb: launch.launchBundleWaveMaxWalletBnb,
+            // T393 首时点买入额 / 首时点外最大单钱包买入额——做市买点帧门
+            // mm_no_buyer_after_first_wave 载体（首block大 + 无后续正常买家）；口径见 _launchBundleFactors
+            launchFirstSecondBuyBnb: launch.launchFirstSecondBuyBnb,
+            launchPostFirstSecondMaxWalletBuyBnb: launch.launchPostFirstSecondMaxWalletBuyBnb,
             // TOP1 持仓集中度（2026-10-16 用户裁定门键；0=无持仓证据零值非 null；
             // 口径=链上交易者集中度，creator 预 mint 不在分子，见上方注释）
             top1HolderCircPct,

@@ -98,7 +98,7 @@ console.log('B. 注册表：late_pit 恢复旧判据 + 新候选类型（active:
 const LATE = POINT_TYPES.find((t) => t.id === LATE_ID);
 const CAND = POINT_TYPES.find((t) => t.id === CAND_ID);
 check('B1 PT242 / 15 类型 / late_pit 旧 16 条判据逐字恢复 / policy 不变', () => {
-  assert.strictEqual(POINT_TYPE_VERSION, 'PT242');
+  assert.strictEqual(POINT_TYPE_VERSION, 'PT243');
   assert.strictEqual(POINT_TYPES.length, 15);
   assert.ok(!POINT_TYPES.some((t) => t.id === 'high_cap_dip_bounce'));
   assert.strictEqual(LATE.active, true);
