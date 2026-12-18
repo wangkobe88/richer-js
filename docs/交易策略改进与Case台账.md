@@ -11811,3 +11811,13 @@ AND tradedBlkCount >= 3 AND minMaxBlockSpan >= 3
 - 完整性：15 行均「收益统计已写入」、逐票对账通过；横幅 `t399-pin-v164 v1` / `t399-mm-strong-shape v1` + `PT249 / FP128`；落库失败、因子门异常全 0（sell-only w2 另有 1 条 `因子卖出过滤拦截行落库失败（已吞）fetch failed` WARN）；`[ERROR]` 全为 Supabase 瞬时 `fetch failed`（ctl w1 4 / w3 4；arm w1 120 / w2 68；sellonly w0 1 / w1 217 / w2 137 / w3 10），runner 因 ERROR 非 0 终态 rc=1。
 
 *用户裁定（2026-12-18）*：「上 卖腿 + 买门 吧，能尽量避免买入我认为是对的」——两改动都落：主包 v165（卖腿 21 条，与并行 T387 方案A 续五修订的 P31/P32 条件同批部署）；PT249（顺延至 PT251）。`t399-pin-v164` / `t399-mm-strong-shape` 对拍包保留（引用实验 10+5 行）。
+
+## T387 方案A 续六 波段坑位反弹臂做市形态检测与 `market_maker_late_pit` 持平（PT251 → PT252；主包 P32 条件更新待部署）
+
+*起因*：用户问「`late_pit_shakeout_reclaim` 检测了做市币形态了吗」→ 复核发现其判据仅保留「做市结构核心 10 条」（`actTotalBnb>=1.4 / actTotalBnb60s>=4 / blockGapLe1Pct64>=60 / bundle2WalletBnbShareWin32Pct>=60 / firstBlockBuySupplyPct<25 / tradedBlkWin60s>=16 / minMaxBlockSpan>=8` 等）+ 坑位反弹三键，T387 方案A 续二刻意剔除了旧 `market_maker_late_pit` 的 6 条平滑趋势/短窗流速子句；用户裁定「把要求提高一些，它对于做市形态的检测应该跟 `market_maker_late_pit` 持平才对」。
+
+*改动*：
+- `src/market-analysis/point-type-router.js`：新增共享常量 `MM_LATE_PIT_CONDITION`（`market_maker_late_pit` 做市形态 16 条，单一行内定义）；`market_maker_late_pit.condition` 改引用该常量（字面值零变化）；`LATE_PIT_SHAKEOUT_RECLAIM_CONDITION = MM_LATE_PIT_CONDITION + ' AND dipActive == 1 AND dipTriggerDropPct <= -12 AND dipReboundPct >= 2'`——恢复 6 条子句（`actTotalBnb30s >= 2.5` / `actTradesPerSec >= 1.5` / `actTradesPerSec30s >= 1.5` / `blockGapLe1Pct16 >= 80` / `priceVsMean180Pct >= 10` / `chg30Pct >= 0`），由共享常量派生保证两层同文；`POINT_TYPE_VERSION` PT251 → **PT252**。
+- `scripts/deploy-trading-strategy.cjs`：P32 `late_pit_shakeout_reclaim` condition 同步为 `MM_LATE_PIT_CONDITION ∧ 坑位反弹三键`（与 P31 `market_maker_late_pit` 逐字同前缀 + 三键）；P32 description / `ENTRY_DESC` 追记；P31/gate 零改动；**主包定义变更待 182 部署**（部署走 `--commit` upsert 时自动版本 +1）。
+- 单测：`test/_test_mm_shakeout_reclaim.cjs` B2/B3 改断言「候选判据 = late_pit 判据逐字前缀 ∧ 坑位反弹三键」「6 条形态子句任一跌破则候选与 late_pit 均不命中」；全部 PT 版本锁同步 PT252（38 个测试文件 + `_test_prior_buyers_gone_arm.cjs` 版本白名单正则）。
+- 因子/卖侧/策略包其它腿零改动；无新 FA 因子。五窗引擎 A/B 未跑（本次为条件收紧，待用户需要时再验证）。
