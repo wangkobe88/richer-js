@@ -39,8 +39,9 @@ const MM_TYPES_AB = Object.freeze([...MM_TYPES_MAIN, TYPE_ID]);
 const REGULAR = REG.POINT_TYPES.find((t) => t.id === CONFIRM_TYPE_ID);
 if (!REGULAR || typeof REGULAR.condition !== 'string') throw new Error('注册表缺普通做市币类型');
 
-/** 三个被放宽的子句：原片段 → 新片段（原片段须在普通做市币判据里恰出现一次） */
+/** 被放宽/收紧的子句：原片段 → 新片段（原片段须在普通做市币判据里恰出现一次；PT259 增年龄下界 3→4） */
 const RELAXED = Object.freeze([
+  ['tokenAgeSec >= 3', 'tokenAgeSec >= 4'],
   ['actTotalBnb >= 2.5', 'actTotalBnb >= 1.4'],
   ['tradedBlkCount >= 8', 'tradedBlkCount >= 5'],
   ['minMaxBlockSpan >= 8', 'minMaxBlockSpan >= 5'],

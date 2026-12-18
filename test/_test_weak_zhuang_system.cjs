@@ -74,7 +74,7 @@ console.log('A. 买侧 pointType 判据真值表');
         });
     check('A7 版本号 ≥PT93（弱庄立版）且新类型 active:false（PT225 默认不开启）、policy 同 steady 去掉仅持续上涨激活的臂（当前仅 market_newborn_hot 为持续上涨专属）',
         () => {
-            assert.strictEqual(R.POINT_TYPE_VERSION, 'PT258'); // PT152=回退大单/低密度两臂，三份清单恢复逐字相同 15 条；PT138=聪明钱买过的持续上涨独立类型（排弱庄之后、steady 之前——弱庄优先认领不变）
+            assert.strictEqual(R.POINT_TYPE_VERSION, 'PT259'); // PT152=回退大单/低密度两臂，三份清单恢复逐字相同 15 条；PT138=聪明钱买过的持续上涨独立类型（排弱庄之后、steady 之前——弱庄优先认领不变）
             const pts = Array.isArray(R.POINT_TYPES) ? R.POINT_TYPES : Object.values(R.POINT_TYPES);
             const wz = pts.find((p) => p.id === 'suspected_weak_zhuang');
             const st = pts.find((p) => p.id === 'steady_trend_climb');
