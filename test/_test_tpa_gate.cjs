@@ -313,9 +313,24 @@ console.log('\nD. evaluate 语义矩阵');
     };
     const r1 = await mk().evaluate({ tokenAddress: TOK, faState: mkState([[A1, 2000], [A2, 1000]]), asOfMs: T0 + 60000 });
     assert.strictEqual(r1.status, 'assessed');
-    // 两钱包均为小额新钱包 → 中性/低分形状（score 可能 ≤2）——只锁结构不断言具体命中
+    // 2026-12-18 conviction-v1 起缺省判定=庄散意愿（legacy score/ratio 仅观察字段）
     assert.strictEqual(r1.pass, !r1.hit);
-    assert.ok(r1.hit === true ? r1.code === 'low_score' || r1.code === 'low_zhuang_ratio' : r1.code === null);
+    assert.strictEqual(r1.model, TPA.TPA_CONVICTION_MODEL);
+    assert.ok(r1.conviction && r1.conviction.available === true);
+    assert.ok(r1.hit === true
+      ? ['zhuang_dumped', 'weak_zhuang', 'low_retail_willingness', 'low_conviction'].includes(r1.code)
+      : r1.code === null);
+    assert.ok(['zhuang_dumped', 'weak_zhuang', 'low_retail_willingness', 'low_conviction'].includes(r1.code)); // 无散户持有人 → retailWillingness 低
+  });
+  check('D4b conviction.enabled=false 回退 legacy 判定（低分 → low_score）', async () => {
+    const svc = new TPA.TpaGateService({ conviction: { enabled: false } }, {});
+    svc._getClient = () => throwingClient;
+    svc.setWalletTicksIndex([mkTick(A1, TOK, T0 + 1000, 'buy', 0.5, 2000), mkTick(A2, TOK, T0 + 2000, 'buy', 0.3, 1000)]);
+    svc._tokenProfileCache.set(TOK, null);
+    const r = await svc.evaluate({ tokenAddress: TOK, faState: mkState([[A1, 2000], [A2, 1000]]), asOfMs: T0 + 60000 });
+    assert.strictEqual(r.status, 'assessed');
+    assert.strictEqual(r.model, 'legacy');
+    assert.ok(r.hit === true ? (r.code === 'low_score' || r.code === 'low_zhuang_ratio') : r.code === null);
   });
   check('D5 top5 摘要截断（6 持仓者 → 摘要 5 行；holdersAnalyzed=6）', async () => {
     const svc = new TPA.TpaGateService({}, {});

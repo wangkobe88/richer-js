@@ -11650,3 +11650,33 @@ AND tradedBlkCount >= 3 AND minMaxBlockSpan >= 3
 - 结论：独立波段形态确实打开了新机会面（额外 +119 票、净额 +0.3597B），但胜率 −2.29pt、ROI −1.22pt、候选自身 ROI 仅 4.25% 且 4/5 窗净额微弱/为负（w2 单窗贡献 +2.4019B），当前不足以启用；候选保持 `active:false`，默认仍只有平稳趋势 `market_maker_late_pit`。形态偏好课题仍待细化（如何区分波段腿的高质量波动与噪声）。
 
 *文档*：`docs/当前最优买卖策略.md` 顶部追加注记。
+
+---
+
+## T397 TPA 持仓因子门语义重构 conviction-v1：从「流水盘恶意度」改为「庄强不强 / 散户有没有持仓意愿」（`src/market-analysis/tpa-conviction.js` 新增 + `tpa-gate.js` 接入；无 PT/FP/主包/策略包改动；门缺省不激活）
+
+*起因（2026-12-18 用户）*：用户看 t384-w0 `e10cc5f9` 票 美祥善 `0xf2ded0188de1a8f80f608fb5403ebc64ffef7777`（`mm_early_confirm` 早买 0.2 BNB → −13.71%）后追问 7 个同块捆绑买方钱包的 TPA Profile，并指出「这个模块当时主要是为了应对流水盘的，然而现在流水盘（断头台暴跌盘）在系统中已经很少了，其实要解决的问题是：庄到底强不强/散户有没有持仓意愿。问题不一样了，解决方案也应该有变化」。
+
+*原始数据分析（t384-w0..w4 五窗；`/tmp` 研究数据 + 182 tick 缓存，只读）*：
+- 案源票 7 个 blk5 钱包 `wallet_offline_profiles` 画像逐项同构（~975 票/12 天、中位持有 48~53s、badSellRatio=1.0），现行 `scoreProfile` 全 0.24（maliciousCap severe）；但 336 条 `mm_early_confirm` 已执行买入里同口径低分不是亏钱桶。
+- **旧 TPA in-window 口径**（`TpaGateService` + 窗口内存 tick 索引，336 回合）：tokenScore p10/p50/p90=0.675/1.103/1.584；hit 332/336（98.8%，全 `low_score`），放行 4 条净 −0.102；score 四分位净额全正（Q1 84 回合 33.3% 胜/+1.280B/ROI 7.62% → Q4 +1.751B/10.30%），阈值扫描最佳「拦 ≤0.7」仅省 0.104 BNB 噪声级。离线 14 天快照旁证同样 330/336 hit、低分档全正。→ 旧语义（malicious 靶向率）在预做市/当前盘面已失去判别力。
+- **Q1（84 回合、1257 holder 出现）内部**：667 个（53%）score=0.24 全部是 maliciousCap severe/effBadRatio=1.0，未封顶 `totalBeforeCap` 中位 **1.98**（本来 1~3 分被硬钉地板）；cap 侧 sell 476/buy 191；cap 侧分母=1 的单样本 cap 占 318/667（48%，sell 侧 crashLargeSellCount=1 225 个、buy 侧 earlyLargeBuyCount=1 93 个），totalCand≤3 占 32%；Q1 净持仓加权 69.9% 在 capped 钱包（severe 58.5%）。全 336 signals 4947 holder 出现中 2041（41%）触发 maliciousCap（severe 1580）、被 cap 者 totalCand=1 有 329、未封顶分中位 2.12。典型原始例：tokenCount 50/tickCount 212/totalBnb 52.5/未封顶分 2.884 的钱包，因 `crashLargeSellCount=1` 且 badSell=1 → effBadRatio=1 → 地板 0.24；0.25 分 37 个为碎钱包（vol0+avg0+hold0.25）。持仓者窗口内 token 分类计数 low_quality 116,914 / quality 45,544 / normal 39,563 / high_mcap 36,486 / wash 30,463 / low_activity 6,471 / pump_dump 2,643 / null 18,313——坏类多于好类，早买 ≥0.1B 极易打满 badBuyRatio。→ 旧分本质是「小分母 cap 命中率」，不是钱包质量/当下问题。
+- 用原始数据试算 8 种细化旧分口径（未封顶 totalBeforeCap、cap 分母门槛 2/3/5、低历史记中性 1.5 等）：四分位与阈值扫描仍无净负拦截桶。
+
+*新方案（conviction-v1，`src/market-analysis/tpa-conviction.js`，零 DB 纯函数）*：
+- 输入 as-of 当前代币 ticks（服务新增 `_tokenTicksPreloaded` token 索引，与 wallet 索引同步 setWalletTicksIndex / initWalletTicksBuffer / ingestWalletTick / trimWalletTicksBuffer）+ `faState._walletNetTokens`（net>0 持仓者）+ asOfMs；尘门 `minTickBnb=0.001` 同 FA/collector。
+- **庄强度 `zhuangStrength`（0-100）**：top3 净持仓者 + big（净份额 ≥5%）：留存 holdFrac（当前净持仓÷累计买入 token；top1 / top3 均 / big 均三项均值，缺证据=1 不判出货）+ 投入 top3 累计买入 BNB 饱和比（/2 BNB）；`=100×(0.5×retention+0.5×commitment)`。
+- **散户持仓意愿 `retailWillingness`（0-100）**：散户 = 本盘有买入且不在 top3 主要持仓者的钱包（**含已清仓散户**，避免只统计仍持仓者使留存恒=1）：`100×(0.4×Σ散户净持仓/Σ散户买入 token + 0.2×min(1,非top3净持仓者数/15) + 0.2×散户买方仍净持仓率 + 0.2×(1−近30s 卖压比 Σ近期卖BNB/(买+卖)))`。
+- `convictionScore = 0.5×zhuangStrength + 0.5×retailWillingness`。
+- 判定 `evaluateConvictionGate`：默认（`tpaGate.conviction.enabled!==false`）hit 顺序 `zhuang_dumped`(top1HoldFrac<0.8) → `weak_zhuang`(≤65) → `low_retail_willingness`(≤60) → `low_conviction`(≤60)；数据不足（无 token ticks/无净持仓者）`available:false` fail-open。旧 `score/ratio/zhuangRetail` 照算保留为 `legacyHit/legacyCode` 与旧 `TPAPre_*` 键（`conviction.enabled:false` 可回退 legacy）；`gmgnExempt` 仍优先强制 pass（gmgnFilter 缺省关）。`TPAPre_*` 快照新增 `convictionModel/zhuangStrength/retailWillingness/convictionScore/zhuangHoldRetentionPct/zhuangCommitBnb/top1HoldFrac/retailHoldRetentionPct/retailHolders/retailSellRatioPct`；门行 `tpa_position` 文案按 conviction 输出。默认线为初始保守值（65/60/60/0.8），**无点位类型写 tpaCheck、TPA 门仍缺省 skip，零交易行为变化**。
+
+*静态回放（t384 五窗 879 条已执行买信号，原始 tick 重算 conviction，静态只定方向）*：
+- 全 879：基线胜 36.5% / 净 +17.137B / ROI 9.75%；**默认线 hit 225（胜 27.6% / 净 +2.603B / ROI 5.78%）vs pass 654（39.6% / +14.534B / 11.11%）**；分码：`zhuang_dumped` 108（胜 23.1% / +0.739B / ROI 3.42%）、`low_retail_willingness` 90（33.3% / +1.717B / 9.54%）、`weak_zhuang` 27（25.9% / +0.146B / 2.71%）。逐窗 hit 净额 w0 −0.098 / w1 +0.890 / w2 −0.074 / w3 +1.295 / w4 +0.589。
+- `mm_early_confirm` 336：基线 38.4% / +5.502B / 8.19%；hit 48（27.1% / +0.787B / 8.20%）vs pass 288（40.3% / +4.715B / 8.19%）；其中 `weak_zhuang` 15（胜 6.7% / 净 −0.184B / −6.13%）。非早买 543：hit 177（27.7% / +1.815B / 5.13%）vs pass 366（39.1% / +9.819B / 13.41%）。
+- 结论：新语义把「弱庄/庄出货/散户意愿差」的胜率与 ROI 压低（全 879 hit 胜率 −9.0pt、ROI −5.3pt；非早买 −11.4pt / −8.3pt），方向成立；但 hit 集合净额仍为正（拦掉会丢 +2.6B），**不是净负拦截桶，门仍不激活**，线值需引擎 A/B 校准后由用户裁定。
+
+*单测*：新增 `test/_test_tpa_conviction.cjs` 25 条（配置校验/standard 场景精确数值 69.7/42.3/56.0/尘门与 asOf 截窗反证/缺账本/四类命中优先级与恰线/legacy 回退/gmgnExempt/门行文案/快照新键/索引建灌裁/服务端到端）；`_test_tpa_gate.cjs` 更新 D4 + 新增 D4b（29/29）；`_test_gate_layer` 125/125、`_test_backtest_tpa_tick_time` 12/12 全绿。
+
+*文档*：`CLAUDE.md` TPA 段更新为 conviction-v1 现状；台账本 T 案（T397）。
+
+*状态*：代码/单测/文档完成提交 push（无主包/PT/FP 变更、无需部署）；门缺省不激活，未跑引擎 A/B——如要启用按「五窗静态 → 同代码 ctl vs arm 引擎 A/B」流程，且先由用户裁定阈值/是否激活。

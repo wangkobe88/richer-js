@@ -4,11 +4,13 @@
  * 定位：钱包画像信息作为统一门层（T253）的独立门段，链序在因子门 FP 之后、活跃度门 AF 之前。
  *   只在触发信号（且 FP 有效通过）时惰性计算——零信号零资源，效果可单独观察。
  *
- * 判定：信号触发时刻（asOf）该代币 top20 净持仓者（GMGN 用户剔除）的实时 as-of 钱包画像
+ * 判定（旧，2026-12-18 起缺省被 conviction-v1 取代，仅 conviction.enabled=false 回退时生效）：
+ *   信号触发时刻（asOf）该代币 top20 净持仓者（GMGN 用户剔除）的实时 as-of 钱包画像
  *   → 钱包评分（wallet-scorer，单一真相源）→ 代币总分 tokenScore + 庄散比 zhuangRetailRatio。
  *   hit ⇔ tokenScore ≤ lines.scoreThr ∨ zhuangRetailRatio ≤ lines.ratioThr
  *   （ratio=∞/null 不 hit；GMGN 主导盘豁免 gmgnExempt 强制 pass）。
  *   数据不足（无净持仓者）/计算失败 → fail-open pass（与 FP/AF 同向；BP 门 fail-closed 兜底不变）。
+ *   现役缺省判定 = conviction-v1（庄强度 / 散户持仓意愿，见下方 2026-12-18 注记与 ./tpa-conviction.js）。
  *
  * 数据源（全内存，与统一门层零 DB 红线一致）：
  *   - live：initWalletTicksBuffer + preloadRecentWalletTicks（启动期唯一 tick 回填）+ collector
@@ -26,10 +28,27 @@
  * 纯函数核（resolveTpaLines/evaluateTpaGate/buildTpaGateRow/buildTpaFactorsSnapshot）零 DB 零网络
  *   禁 Date.now，可单测；service 壳（async）DB/网络只在此层。
  * 案史：案号分配后补台账；原始实现 git 历史 src/services/TokenPositionAnalyzer.js。
+ *
+ * ★2026-12-18 语义重构（conviction-v1，见 ./tpa-conviction.js）：
+ *   旧判定（tokenScore≤scoreThr ∨ 庄散比≤ratioThr）建立在 wallet-scorer 的 maliciousCap
+ *   （钱包历史 bad_action 靶向率——为流水盘/断头台暴跌盘设计）；流水盘已罕见，实盘买点
+ *   要回答的是「庄强不强 / 散户有没有持仓意愿」。新判定默认（tpaGate.conviction.enabled!==false）
+ *   改用 as-of 当前代币持仓者行为算 zhuangStrength / retailWillingness / convictionScore：
+ *     hit ⇔ zhuang_dumped(top1 留存<线) ∨ weak_zhuang ∨ low_retail_willingness ∨ low_conviction
+ *   旧 score/ratio/zhuangRetail 仍照算并保留在结果与 TPAPre_* 快照（观察/兼容）；
+ *   设置 conviction.enabled=false 可回到旧判定（legacy）。
  */
 'use strict';
 
 const { HIGH_FREQ_THRESHOLD } = require('../../scripts/shared/wallet-category');
+const {
+  computeConviction,
+  evaluateConvictionGate,
+  resolveConvictionConfig,
+  DEFAULT_CONVICTION_CONFIG,
+  DEFAULT_CONVICTION_LINES,
+  TPA_CONVICTION_MODEL,
+} = require('./tpa-conviction');
 // 钱包画像核心算法（buildProfileFromTicks）：实时 TPA / 离线 build-wallet-profiles.cjs 共用
 // 同一算法（口径单一真相源）。mergeOfflineProfile 随离线体系退役不再引入。
 const { buildProfileFromTicks } = require('../services/wallet-profile-builder');
@@ -72,23 +91,55 @@ function resolveTpaLines(cfg) {
 function evaluateTpaGate(input) {
   const lines = input.lines || DEFAULT_LINES;
   const { score, ratio, ratioInfinite, gmgnExempt } = input;
+  // ── legacy 判定（malicious 钱包分 / 庄散比）照算，供观察与回滚 ──
+  let legacyHit = false;
+  let legacyCode = null;
+  if (gmgnExempt) {
+    legacyCode = 'gmgn_exempt';
+  } else if (score != null && score <= lines.scoreThr) {
+    legacyHit = true;
+    legacyCode = 'low_score';
+  } else if (!ratioInfinite && ratio != null && ratio <= lines.ratioThr) {
+    legacyHit = true;
+    legacyCode = 'low_zhuang_ratio';
+  }
+  // ── conviction 判定（默认语义；enabled===false → 回退 legacy）──
+  const convictionInput = input.conviction || null;
+  const convictionEnabled = !!(convictionInput && input.convictionEnabled !== false);
+  const convictionLines = input.convictionLines || DEFAULT_CONVICTION_LINES;
   let hit = false;
   let code = null;
-  if (gmgnExempt) {
-    code = 'gmgn_exempt';
-  } else if (score != null && score <= lines.scoreThr) {
-    hit = true;
-    code = 'low_score';
-  } else if (!ratioInfinite && ratio != null && ratio <= lines.ratioThr) {
-    hit = true;
-    code = 'low_zhuang_ratio';
+  let legacyHitOut = legacyHit;
+  let legacyCodeOut = legacyCode;
+  if (convictionEnabled) {
+    if (gmgnExempt) {
+      // 配置显式开启的 GMGN 主导盘豁免仍优先（默认 gmgnFilter 关）；conviction 语义下
+      //   正常散户里含 GMGN 用户，一般不该再启用该豁免——配置层面的选择保留兼容。
+      code = 'gmgn_exempt';
+    } else {
+      const dec = evaluateConvictionGate(convictionInput, convictionLines);
+      hit = dec.hit;
+      code = dec.code;
+    }
+  } else {
+    hit = legacyHit;
+    code = legacyCode;
   }
   const z = input.zhuang || {};
+  const c = convictionInput;
   return {
     status: 'assessed',
     pass: !hit,
     hit,
     code,
+    model: convictionEnabled ? TPA_CONVICTION_MODEL : 'legacy',
+    legacyHit: legacyHitOut,
+    legacyCode: legacyCodeOut,
+    conviction: c || null,
+    convictionLines: convictionEnabled ? convictionLines : null,
+    zhuangStrength: c && c.zhuangStrength != null ? c.zhuangStrength : null,
+    retailWillingness: c && c.retailWillingness != null ? c.retailWillingness : null,
+    convictionScore: c && c.convictionScore != null ? c.convictionScore : null,
     score: score != null ? score : null,
     ratio: ratio != null ? ratio : null,
     ratioInfinite: !!ratioInfinite,
@@ -124,14 +175,29 @@ function buildTpaGateRow(activation, tpa) {
   const activated = activation === 'active';
   const assessed = !!(tpa && tpa.status === 'assessed');
   const hit = !!(assessed && tpa.hit);
+  const isConviction = !!(tpa && tpa.model === TPA_CONVICTION_MODEL);
   const lines = (tpa && tpa.lines) || DEFAULT_LINES;
-  const line = `score ≤ ${lines.scoreThr} ∨ ratio ≤ ${lines.ratioThr}`;
+  const convLines = (tpa && tpa.convictionLines) || DEFAULT_CONVICTION_LINES;
+  const line = isConviction
+    ? `庄强度 ≤ ${convLines.zhuangStrengthThr} ∨ 散户意愿 ≤ ${convLines.retailWillingnessThr} ∨ 综合意愿 ≤ ${convLines.convictionThr} ∨ 最大持仓留存 < ${convLines.zhuangDumpLine}（庄已出货）`
+    : `score ≤ ${lines.scoreThr} ∨ ratio ≤ ${lines.ratioThr}`;
   let value = null;
   let code = null;
   if (assessed) {
-    const scoreDisp = tpa.score == null ? 'null' : Number(tpa.score.toFixed(2));
-    const ratioDisp = tpa.ratioInfinite ? '∞' : (tpa.ratio == null ? 'null' : Number(tpa.ratio.toFixed(2)));
-    value = `score ${scoreDisp} / ratio ${ratioDisp} / holders ${tpa.holdersAnalyzed}`;
+    if (isConviction) {
+      const c = tpa.conviction || {};
+      if (c.available === true) {
+        const fmt = (v, d = 1) => (v == null ? 'null' : Number(v).toFixed(d));
+        const hf = c.zhuang && c.zhuang.top1HoldFrac;
+        value = `庄强度 ${fmt(tpa.zhuangStrength)} / 散户意愿 ${fmt(tpa.retailWillingness)} / 综合 ${fmt(tpa.convictionScore)} / 最大持仓留存 ${fmt(hf, 2)} / holders ${tpa.holdersAnalyzed}`;
+      } else {
+        value = `conviction 不可用(${c.reason || 'unknown'}，fail-open 放行) / holders ${tpa.holdersAnalyzed}`;
+      }
+    } else {
+      const scoreDisp = tpa.score == null ? 'null' : Number(tpa.score.toFixed(2));
+      const ratioDisp = tpa.ratioInfinite ? '∞' : (tpa.ratio == null ? 'null' : Number(tpa.ratio.toFixed(2)));
+      value = `score ${scoreDisp} / ratio ${ratioDisp} / holders ${tpa.holdersAnalyzed}`;
+    }
     code = tpa.code;
   } else if (tpa && tpa.status === 'insufficient_data') {
     value = '数据不足（fail-open 放行）';
@@ -185,6 +251,23 @@ function buildTpaFactorsSnapshot(tpa) {
     TPAPre_retention: null,
     TPAPre_asofRelFirst: null,
     TPAPre_analyzeDurationMs: tpa.durationMs,
+    // ── 2026-12-18 conviction-v1 新语义字段（旧字段照留兼容）──
+    TPAPre_convictionModel: tpa.model || 'legacy',
+    TPAPre_zhuangStrength: tpa.zhuangStrength != null ? tpa.zhuangStrength : null,
+    TPAPre_retailWillingness: tpa.retailWillingness != null ? tpa.retailWillingness : null,
+    TPAPre_convictionScore: tpa.convictionScore != null ? tpa.convictionScore : null,
+    TPAPre_zhuangHoldRetentionPct: tpa.conviction && tpa.conviction.zhuang && tpa.conviction.zhuang.retention != null
+      ? Number((tpa.conviction.zhuang.retention * 100).toFixed(1)) : null,
+    TPAPre_zhuangCommitBnb: tpa.conviction && tpa.conviction.zhuang && tpa.conviction.zhuang.top3BuyBnbSum != null
+      ? tpa.conviction.zhuang.top3BuyBnbSum : null,
+    TPAPre_top1HoldFrac: tpa.conviction && tpa.conviction.zhuang && tpa.conviction.zhuang.top1HoldFrac != null
+      ? tpa.conviction.zhuang.top1HoldFrac : null,
+    TPAPre_retailHoldRetentionPct: tpa.conviction && tpa.conviction.retail && tpa.conviction.retail.retention != null
+      ? Number((tpa.conviction.retail.retention * 100).toFixed(1)) : null,
+    TPAPre_retailHolders: tpa.conviction && tpa.conviction.retail && tpa.conviction.retail.holderCount != null
+      ? tpa.conviction.retail.holderCount : null,
+    TPAPre_retailSellRatioPct: tpa.conviction && tpa.conviction.retail && tpa.conviction.retail.recentSellRatio != null
+      ? Number((tpa.conviction.retail.recentSellRatio * 100).toFixed(1)) : null,
     // 旧快照的「已检测」旗标（signals 页 tpaFactors 块状态行消费；新快照只在 assessed
     // 时产出 → 恒 1=已评估，与旧语义「TPA 已产出结果」等价）
     TPAAnalyzed: 1,
@@ -217,6 +300,9 @@ const DEFAULT_CONFIG = {
   //   GMGN 占比（净持仓量加权）≥ exemptPct 的主导盘豁免 = hit 强制 false（gmgnExempt=1）。
   //   缺省关 = 存量零变化。
   gmgnFilter: { enabled: false, exemptPct: 60 },
+  // 2026-12-18 conviction-v1（庄强不强 / 散户持仓意愿）：替换旧 malicious 钱包分门判定；
+  //   enabled=false 回退 legacy（score/ratio）；其余为指标构造参数（见 ./tpa-conviction.js）。
+  conviction: DEFAULT_CONVICTION_CONFIG,
   // live 缓冲预载窗口：0=auto（离线体系已退役，auto 回退 liveTicksPreloadMaxMinutes）、
   //   >0=固定分钟、-1=关闭。运行期零 DB ticks 查询——启动一次性加载 + collector tick 增量补充。
   liveTicksPreloadMinutes: 0,
@@ -242,6 +328,16 @@ function mergeConfig(exp) {
   // GMGN 用户剔除 + 主导盘豁免：浅合并（enabled + exemptPct 整体覆盖）
   if (exp.gmgnFilter !== undefined) {
     merged.gmgnFilter = { ...DEFAULT_CONFIG.gmgnFilter, ...exp.gmgnFilter };
+  }
+  // conviction-v1：浅合并 + lines 子对象逐键合并
+  if (exp.conviction === null) {
+    merged.conviction = { ...DEFAULT_CONVICTION_CONFIG, enabled: false };
+  } else if (exp.conviction !== undefined) {
+    merged.conviction = {
+      ...DEFAULT_CONVICTION_CONFIG,
+      ...exp.conviction,
+      lines: { ...DEFAULT_CONVICTION_CONFIG.lines, ...((exp.conviction && exp.conviction.lines) || {}) },
+    };
   }
   return merged;
 }
@@ -270,6 +366,7 @@ class TpaGateService {
   constructor(expConfig = {}, deps = {}) {
     const config = mergeConfig(expConfig);
     this._lines = resolveTpaLines(config);
+    this._convictionConfig = resolveConvictionConfig(config.conviction); // 2026-12-18 conviction-v1 新语义配置
     this._profileLookbackDays = config.profileLookbackDays;
     this._cacheTtlMs = config.walletProfileCacheTtlMs;
     this._maxHolders = config.maxHoldersToAnalyze;
@@ -294,6 +391,7 @@ class TpaGateService {
     this._walletProfileCache = new Map(); // cacheKey=address → { ts(asOfTime), profile }，TTL=walletProfileCacheTtlMs(10min)
     this._tokenProfileCache = new Map(); // token → { category, flashCrashPeriod, firstTickTime } | null（token_profiles 表；分类属性稳定，缓存不过期）
     this._walletTicksPreloaded = null; // Map<wallet(sender||trader),tick[]>|null：回测 setWalletTicksIndex（本实验全量 ticks）一次填充 / 实时引擎 initWalletTicksBuffer 空表起步 + preloadRecentWalletTicks 预载 + collector tick 逐笔累积；web 保持 null → 走 DB 分支。
+    this._tokenTicksPreloaded = null; // Map<token_address,tick[]>|null：conviction-v1 庄散意愿评估用（与钱包索引同源、同步建/灌/裁）
     this._liveTicksBufferStartMs = null; // live 缓冲覆盖起点（initWalletTicksBuffer 置启动时刻，preloadRecentWalletTicks 向前扩）。null=非 live 缓冲路径（回测/web）→ 缺口计数不生效
     this._liveTicksPreloadMinutes = config.liveTicksPreloadMinutes != null ? Number(config.liveTicksPreloadMinutes) : 0; // 0=auto（回退上限）/-1=off/>0=固定分钟
     this._liveTicksPreloadMaxMinutes = config.liveTicksPreloadMaxMinutes != null ? Number(config.liveTicksPreloadMaxMinutes) : 1440;
@@ -328,11 +426,21 @@ class TpaGateService {
    * @returns {number} 索引内钱包数（wallet 口径，二期 2026-10-10）
    */
   setWalletTicksIndex(ticks) {
-    if (!Array.isArray(ticks) || !ticks.length) { this._walletTicksPreloaded = null; return 0; }
+    if (!Array.isArray(ticks) || !ticks.length) {
+      this._walletTicksPreloaded = null;
+      this._tokenTicksPreloaded = null;
+      return 0;
+    }
     const idx = new Map();
+    const tidx = new Map();
     let noBlockTime = 0;
     for (const t of ticks) {
       if (t.block_time == null) noBlockTime++;
+      if (t.token_address) {
+        let tarr = tidx.get(t.token_address);
+        if (!tarr) { tarr = []; tidx.set(t.token_address, tarr); }
+        tarr.push(t);
+      }
       const w = t.sender_address || t.trader_address; // wallet 口径（与 FA/画像库同批切）
       if (!w) continue;
       let arr = idx.get(w);
@@ -343,6 +451,7 @@ class TpaGateService {
       log('warn', `setWalletTicksIndex: ${noBlockTime}/${ticks.length} 行 tick 缺 block_time——这些行会被钱包画像的 as-of 截窗全部过滤（T266 事故形状；回测引擎须先 ensureTicksBlockTime）`);
     }
     this._walletTicksPreloaded = idx;
+    this._tokenTicksPreloaded = tidx;
     if (process.env.DBG_WALLET) {
       const _a = idx.get(process.env.DBG_WALLET);
       console.error(`[DBG_SETHIST] ${process.env.DBG_WALLET.slice(0, 10)} injected=${_a ? _a.length : 0} ticks / ${idx.size} wallets`);
@@ -360,6 +469,7 @@ class TpaGateService {
    */
   initWalletTicksBuffer() {
     this._walletTicksPreloaded = new Map();
+    this._tokenTicksPreloaded = new Map();
     this._liveTicksBufferStartMs = Date.now();
   }
 
@@ -373,6 +483,12 @@ class TpaGateService {
    */
   ingestWalletTick(tick) {
     if (!this._walletTicksPreloaded) return;
+    if (tick && tick.token_address) {
+      if (!this._tokenTicksPreloaded) this._tokenTicksPreloaded = new Map();
+      let tarr = this._tokenTicksPreloaded.get(tick.token_address);
+      if (!tarr) { tarr = []; this._tokenTicksPreloaded.set(tick.token_address, tarr); }
+      tarr.push(tick);
+    }
     const w = tick?.sender_address || tick?.trader_address;
     if (!w) return;
     let arr = this._walletTicksPreloaded.get(w);
@@ -400,13 +516,27 @@ class TpaGateService {
     const cutoffMs = nowMs - this._liveTicksRetainHours * 3600000;
     if (cutoffMs <= this._liveTicksBufferStartMs) return { rows: 0, wallets: 0 }; // 裁剪线未过覆盖起点（buffer 内无更老行）
     let removedRows = 0, removedWallets = 0;
+    const tsOf = (t) => {
+      if (t == null) return NaN;
+      if (typeof t.timestamp === 'number' && Number.isFinite(t.timestamp)) return t.timestamp;
+      return new Date(t.block_time).getTime();
+    };
     for (const [w, arr] of this._walletTicksPreloaded) {
-      const kept = arr.filter(t => new Date(t.block_time).getTime() >= cutoffMs);
+      const kept = arr.filter(t => tsOf(t) >= cutoffMs);
       const removed = arr.length - kept.length;
       if (removed === 0) continue; // 零裁剪：保留原数组引用（ingest 进行中的 push 目标不变）
       removedRows += removed;
       if (kept.length) this._walletTicksPreloaded.set(w, kept);
       else { this._walletTicksPreloaded.delete(w); removedWallets++; }
+    }
+    // token 索引（conviction-v1 用）同窗裁剪：与钱包索引同源同步
+    if (this._tokenTicksPreloaded) {
+      for (const [tok, arr] of this._tokenTicksPreloaded) {
+        const kept = arr.filter(t => tsOf(t) >= cutoffMs);
+        if (kept.length === arr.length) continue;
+        if (kept.length) this._tokenTicksPreloaded.set(tok, kept);
+        else this._tokenTicksPreloaded.delete(tok);
+      }
     }
     // ★起点推进到裁剪线（max 单调：preload 向前扩的窗口不因空裁剪回拨）
     this._liveTicksBufferStartMs = Math.max(this._liveTicksBufferStartMs, cutoffMs);
@@ -580,6 +710,26 @@ class TpaGateService {
         isCreator: !!p.isCreator,
       }));
 
+      // 6b. conviction-v1（2026-12-18 新语义）：as-of 当前代币持仓者行为 → 庄强度 / 散户持仓意愿。
+      //     数据 = _tokenTicksPreloaded（与钱包索引同源）；缺 token 索引/无 ticks → available:false
+      //     → 判定核 fail-open 不 hit（与旧 insufficient/fail 同向）。
+      let conviction;
+      try {
+        const tokTicks = this._tokenTicksPreloaded ? this._tokenTicksPreloaded.get(tokenAddress) : null;
+        if (!tokTicks || !tokTicks.length) {
+          conviction = { model: TPA_CONVICTION_MODEL, available: false, reason: 'no_token_ticks' };
+        } else {
+          conviction = computeConviction({
+            tokenTicks: tokTicks,
+            netTokens: faState._walletNetTokens,
+            asOfMs: asOf,
+            config: this._convictionConfig,
+          });
+        }
+      } catch (e) {
+        conviction = { model: TPA_CONVICTION_MODEL, available: false, reason: `conviction_error:${String(e && e.message || e)}` };
+      }
+
       const ratioInfinite = !Number.isFinite(zhuangRetailRatio);
       return evaluateTpaGate({
         lines: this._lines,
@@ -594,6 +744,9 @@ class TpaGateService {
         topHoldersSummary,
         durationMs: Date.now() - t0,
         asOfMs: asOf,
+        conviction,
+        convictionLines: this._convictionConfig.lines,
+        convictionEnabled: this._convictionConfig.enabled,
       });
     } catch (err) {
       return { status: 'fail', reason: String(err?.message || err), lines: this._lines, durationMs: Date.now() - t0 };
@@ -1068,6 +1221,7 @@ class TpaGateService {
     this._walletProfileCache.clear();
     this._tokenProfileCache.clear();
     this._walletTicksPreloaded = null;
+    this._tokenTicksPreloaded = null;
     this._liveTicksBufferStartMs = null;
   }
 }
@@ -1081,4 +1235,11 @@ module.exports = {
   DEFAULT_LINES,
   DEFAULT_CONFIG,
   mergeConfig,
+  // conviction-v1（庄散意愿新语义；见 ./tpa-conviction.js）
+  resolveConvictionConfig,
+  computeConviction,
+  evaluateConvictionGate,
+  DEFAULT_CONVICTION_CONFIG,
+  DEFAULT_CONVICTION_LINES,
+  TPA_CONVICTION_MODEL,
 };
