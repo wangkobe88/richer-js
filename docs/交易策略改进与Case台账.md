@@ -11714,3 +11714,10 @@ AND tradedBlkCount >= 3 AND minMaxBlockSpan >= 3
 - 净持仓加权 top20 钱包历史分 `whqEntryLogW`（本次实现口径）：与回合 PnL 秩相关 rho = **−0.086**（only early_confirm 336 为 −0.049）、与 fwd300 相关 rho = **−0.035**（早买 +0.029）；四分位：Q1(0~5.51) 胜 45.2% / 净 +7.397B / ROI 16.89%｜Q2 33.6%/+3.297/7.49%｜Q3 34.1%/+3.243/7.37%｜Q4 33.2%/+3.199/7.27%——低分档反而最好。
 - 变体同号：launch 基准（token 首价）rho −0.085；持有期间最高价（到末次卖）rho −0.082；每 token 平均 log 涨幅 rho −0.113（早买 −0.123）；流水盘三桶+low_quality+low_activity 全剔 rho −0.083；top3 加权 rho −0.073；hit2x 命中率 rho −0.072。→ 「历史抓过暴涨票的钱包」并未让当前票更赚钱/更易涨；可能是此类高分钱包多为打一枪换一票的狙击/做市/拉盘团伙，当前票同样被当作下一站，且我们的统计在窗口内存 tick 上、只含窗口内历史。
 - 处置：作为观察字段保留（有 tpaFactors 快照），不进 hit，不激活；如需继续该方向，需换归因口径/限定钱包类型（如排除高频/团伙钱包或只统计少数精选钱包）后再验证。
+
+## T387 方案A 续四（落定，2026-12-18 用户裁定「将波段做市买入臂设为缺省启用」）：`late_pit_shakeout_reclaim` active:false → true（PT247 → PT248；主包 v164 不变）
+
+- `point-type-router.js`：`late_pit_shakeout_reclaim` 注册表 `active: true`（缺省激活）→ 新启动/无 pointTypes 覆盖的实验默认同时启用旧微涨 `market_maker_late_pit`（旧 16 条 + P31 3次/30s）与波段坑位反弹臂（结构核心10 ∧ `dipActive==1 ∧ dipTriggerDropPct<=-12 ∧ dipReboundPct>=2`，P32 6次/60s）+ 专属卖腿 `dipBounceExit`；`POINT_TYPE_VERSION` PT247 → **PT248**；主包 v164（买8/卖20）已含 P32 与 dipBounceExit，无需重新部署。
+- 单测同步：`_test_mm_shakeout_reclaim`（active:true / 缺省有效表 / 显式停用回落 late_pit）、`_test_point_type_router`、`_test_strategy_pack`（默认组装 P32 / inactive 去掉候选 / disabledLegs=[27]）、`_test_point_types_picker`（默认 activeN 8 / disabledLegs=['P27']）、`_test_mm_regular_type`（有效阶梯含候选）；全量仅剩既有 29 基线失败。
+- 对照依据=v164 五窗同代码 A/B（T387 方案A 续三）：对照 807票/35.44%/+19.2231B/ROI11.43%；双腿处理 925票/36.86%/+19.8044B/ROI10.31%（Δ票+118 / 胜率+1.43pt / 净+0.5813B / ROI−1.11pt）；波段臂自身 188回合/37.8%/+1.5935B/ROI4.24% 五窗净额全正。
+- 提交 `dd205a38`；文档同步 `docs/当前最优买卖策略.md`。
