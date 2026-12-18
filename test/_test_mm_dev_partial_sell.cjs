@@ -1,6 +1,6 @@
 #!/usr/bin/env node
 'use strict';
-// T394：做市买点帧门·dev 自买仓已部分减持臂 mm_dev_partial_sell（FP128 / PT245）零 DB 零网络单测
+// T394：做市买点帧门·dev 自买仓已部分减持臂 mm_dev_partial_sell（FP128 / PT246）零 DB 零网络单测
 // 起因：用户看 t384-w0 e10cc5f9 票 窃听风云 0x55589154564381863e60e775f5618343fe367777 信号页：
 //   「直观上看，无钱弱庄币」→ 读 ticks：dev 创建交易自买 0.7B＝11.23% 总供应，t+8s / t+10s 已连卖 2 笔 0.42B
 //   （自买 token 的 46%），买点（t+11.35s）留存 6.06%＝54%；买后 16s −15.1% 全清。
@@ -48,9 +48,9 @@ const viaPolicy = (policy, tf) => FP.evaluateFactorPreBuy(cleanSnapshot(), {
 });
 
 console.log('A. 判据真值表 + 常量 + 注册');
-check('A1 版本 FP128 / PT245；常量 7.5 / 50 / 75；注册：显式激活臂集含本臂、门码 [本臂]、类别=参与结构、确认帧补门跳过', () => {
+check('A1 版本 FP128 / PT246；常量 7.5 / 50 / 75；注册：显式激活臂集含本臂、门码 [本臂]、类别=参与结构、确认帧补门跳过', () => {
   assert.strictEqual(FP.FACTOR_PREBUY_VERSION, 'FP128');
-  assert.strictEqual(PTR.POINT_TYPE_VERSION, 'PT245');
+  assert.strictEqual(PTR.POINT_TYPE_VERSION, 'PT246');
   assert.strictEqual(FP.MM_DEV_PARTIAL_SELL_MIN_SELFBUY_PCT, 7.5);
   assert.strictEqual(FP.MM_DEV_PARTIAL_SELL_MIN_HOLD_PCT, 6);
   assert.strictEqual(FP.MM_DEV_PARTIAL_SELL_MIN_RETAIN_PCT, 50);

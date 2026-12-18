@@ -194,7 +194,7 @@ console.log('D. 注册表两类型逐字锁（T371 起 mm_recovery_reentry/P30 �
             assert.strictEqual(R.POINT_TYPES[0].id, DOWN);
             assert.strictEqual(R.POINT_TYPES[1].id, STALL);
             assert.ok(!R.POINT_TYPES.some((t) => t.id === 'mm_recovery_reentry'));
-            assert.strictEqual(R.POINT_TYPE_VERSION, 'PT245');
+            assert.strictEqual(R.POINT_TYPE_VERSION, 'PT246');
         });
     check('D2 判据 / policy 逐字',
         () => {

@@ -27,7 +27,16 @@ const LATE_COND = 'tokenAgeSec >= 90 '
   + 'AND priceVsMean180Pct >= 10 AND chg30Pct >= 0 '
   + 'AND athVsLaunchPct <= 500 '
   + 'AND currentVsLaunchPct <= 300';
-const CAND_COND = LATE_COND + ' AND shakeoutReclaim == 1';
+const CAND_COND = 'tokenAgeSec >= 90 '
+    + 'AND actTotalBnb >= 1.4 AND actTotalBnb60s >= 4 '
+    + 'AND blockGapLe1Pct64 >= 60 '
+    + 'AND bundle2WalletBnbShareWin32Pct >= 60 '
+    + 'AND firstBlockBuySupplyPct < 25 '
+    + 'AND tradedBlkWin60s >= 16 '
+    + 'AND minMaxBlockSpan >= 8 '
+    + 'AND athVsLaunchPct <= 500 '
+    + 'AND currentVsLaunchPct <= 300 '
+    + 'AND shakeoutReclaim == 1';
 let pass = 0, fail = 0;
 function check(name, fn) {
   try { fn(); pass++; console.log('  ✓', name); }
@@ -98,7 +107,7 @@ console.log('B. 注册表：late_pit 恢复旧判据 + 新候选类型（active:
 const LATE = POINT_TYPES.find((t) => t.id === LATE_ID);
 const CAND = POINT_TYPES.find((t) => t.id === CAND_ID);
 check('B1 PT242 / 15 类型 / late_pit 旧 16 条判据逐字恢复 / policy 不变', () => {
-  assert.strictEqual(POINT_TYPE_VERSION, 'PT245');
+  assert.strictEqual(POINT_TYPE_VERSION, 'PT246');
   assert.strictEqual(POINT_TYPES.length, 15);
   assert.ok(!POINT_TYPES.some((t) => t.id === 'high_cap_dip_bounce'));
   assert.strictEqual(LATE.active, true);
@@ -109,7 +118,7 @@ check('B1 PT242 / 15 类型 / late_pit 旧 16 条判据逐字恢复 / policy 不
   });
   assertPointTypesValid([...mkFA().getFactorKeys()]);
 });
-check('B2 候选类型：active:false / 判据 = 旧16 ∧ shakeoutReclaim==1 / 排位紧邻 late_pit 之前 / 常量导出', () => {
+check('B2 候选类型：active:false / 判据 = 结构核心10 ∧ shakeoutReclaim==1（不含平滑趋势6子句）/ 排位紧邻 late_pit 之前 / 常量导出', () => {
   assert.ok(CAND);
   assert.strictEqual(CAND.active, false);
   assert.strictEqual(CAND.condition, CAND_COND);
@@ -133,6 +142,11 @@ check('B3 分类端到端：候选激活且 reclaim=1 优先；候选缺省关�
   assert.strictEqual(classifyPointType({ ...base, shakeoutReclaim: 0 }, effOn).type, LATE_ID);
   assert.strictEqual(new ConditionEvaluator().evaluate(CAND.condition, { ...base, shakeoutReclaim: 0 }), false);
   assert.strictEqual(new ConditionEvaluator().evaluate(CAND.condition, base), true);
+  // ★独立波段形态：平滑趋势/短窗流速 6 子句全破仍命中候选，旧 late_pit 判据 false
+  const vol = { ...base, priceVsMean180Pct: -5, chg30Pct: -10, actTotalBnb30s: 0.1, actTradesPerSec: 0.2, actTradesPerSec30s: 0.1, blockGapLe1Pct16: 10 };
+  assert.strictEqual(new ConditionEvaluator().evaluate(CAND.condition, vol), true);
+  assert.strictEqual(new ConditionEvaluator().evaluate(LATE.condition, vol), false);
+  assert.strictEqual(classifyPointType(vol, effOn).type, CAND_ID);
 });
 
 console.log('C. 两层同文 + 卖出侧零改动');
