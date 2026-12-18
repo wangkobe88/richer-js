@@ -11416,3 +11416,36 @@ AND tradedBlkCount >= 3 AND minMaxBlockSpan >= 3
 
 *状态*：代码/单测/文档完成；PT238/FP123 已 push main（`dc3bd08e`，随后并行 T360 落定续五在其上部署主包 v158）；修订二判据与 P31 6次/60s 已在库内 v158。同代码五窗 A/B：**机会点覆盖扩大（后段做市回合 152→247，组合票 +86），胜率五窗全升（+3.28pt），净额 −0.7070 B / ROI −1.41pt**；是否保留此口径/调整（例如 cooldown 45s 或替换结构核心边界）待用户裁定。
 
+---
+
+## T390 做市币形态持续监测·破位时长因子 `mmShapeBrokenSec` + famous 在场门连续破位豁免（代码机制，无 PT/FP/主包改动；2026-12-18 用户裁定）
+
+*起因*：用户看 t384-w0 实验 `e10cc5f9` 票 ZSHEEP `0x7c438be6fefcb3b4eb51466e2959adacada27777` 信号页：「持续监测做市币形态（要求适当低于买入），并且有一个因子是：已经破位的时间长度。如果破位时间够长，下跌卖出不被 famous 的买入挡住。这个票其实已经失位很久了，卖出的有点迟。」
+
+*案源复盘（12:32:28 P29 早买待确认买入，票龄 5.2s，curVs 114.4%）*：
+- 12:32:38 见顶（curVs≈161%，浮盈峰值 +21.9%），随后成对钱包原数卖出、做市节奏中断；
+- 12:32:40 下跌止损B 被 strong_downtrend_hold 拦（买入后腿龄 2s < mid_cap 15s 线）；12:32:49 下跌止损F 被强跌门拦（腿龄 7s）——下跌止损腿自 T257 起本就不受 famous/聪明钱门管；
+- 12:32:54「做市币破位-失活浮亏全清」`mmBreakdownExit` 触发（pp −12.83%，actTotalBnb 0.95 <1.4）被 **famous_hold** 拦（famous 12:32:41 大买距今 13s / 持仓占比 12.65% / 60s 卖出 0）；当时因子 curVs 66.9、gap16 68.75、tps 1.97、b2 80.37；curVs 自 12:32:49（68.11）持续跌破 70 → 已连续破位 5.0s；
+- 12:33:02 才由高点回撤锁利腿（profit_lock 低档豁免）以 −20.7% 全清。
+
+*与 T368 关系*：T368（已回滚）是「宽松形态任一跌破 → 立即豁免全部过滤门」，五窗 A/B 两版均负（−0.89B / −0.14B），负因主在豁掉强下跌趋势门/低位回涨门 + 回补轮误豁。本机制收窄为：① 连续破位满 3 秒（非一瞬）才豁免；② 只豁 famous_hold 一门（smart/machine/recovery/strong_downtrend/stall_quiet/activity 全不动）；③ 只对下跌/破位卖腿（正向做市 `boughtByPointType` 子句 ∧ 亏损/回撤子句——现行 `mmBreakdownExit` / `mmShapeBreak`）；④ 只对前期做市三类型（rhythm/regular/mm_early_confirm；late_pit 判据另一套且 T363 续五刻意保留 famous 拦截，不纳入）。
+
+*实现*（commit `0750da0c`，无 PT/FP/主包版本改动）：
+- 新模块 `src/market-analysis/mm-shape-monitor.js`：宽松做市形态判据（低于买入）`blockGapLe1Pct16 >= 60`（买入 80）/ `tradesPerSecSinceLaunch >= 1.0`（1.5）/ `actTotalBnb >= 0.29`（1.4/2.5）/ `bundle2WalletBnbSharePct >= 40` ∧ `bundle2WalletBnbShareWinPct >= 40`（60）/ **`currentVsLaunchPct >= 70`**（买入下沿 80 −10，不设上界；「失位」价位带子句）；六键任一缺失/非有限 → 证据不足不计破位（fail-closed 于豁免）；`MM_SHAPE_BROKEN_MIN_SEC=3`；`isMmDownsideExitLeg` 下跌/破位卖腿签名；`MM_SHAPE_EXEMPT_BUY_TYPES` 前期做市三类型。
+- `src/services/FourMemeFactorAggregator.js`：新因子 `mmShapeBrokenSec`（连续破位秒数，1 位小数；0=形态仍在/证据不足）；`_buildFactorMap` 尾部 `_noteMmShapeState` 维护 per-token `_mmShapeBrokenSinceMs`（恢复清零 / 破位锁存起点 / now 回退不倒退 / 同刻重评最后一次生效；`neededKeys` 子集路径只读不推进——持仓/卖出评估/公开 buildFactorMap 恒走完整构建）；`_mmShapeBrokenSecAt` 以 now 现算（无新 tick 也按时钟走）。
+- `src/trading-engine/core/sell-gate-layer.js`：famous_hold 新增豁免臂 `mmShapeBrokenLongExempt` = 前期做市三类型 ∧ `mmShapeBrokenSec >= 3` ∧ `isMmDownsideExitLeg(leg)`；只并入 famousExempt/famousHit；留痕 `exempt='mm_shape_broken'`（标签「做市币形态连续破位（T390）」）；famous 行值对前期做市仓位追加 `破位时长=Ns`；smart/machine/recovery/strong_downtrend/stall/activity 全零改动。
+- `src/trading-engine/core/FactorBuilder.js` 快照白名单补 `mmShapeBrokenSec`。
+
+*单测*：新 `test/_test_mm_shape_monitor.cjs` 97 条（A 宽松判据边界/缺证据；B 真实主包 v155 卖腿条件签名 + 反例；C 适用类型；D FA 状态机锁存/计时/清零/缺证据/单调守卫/同刻；E FA 因子发射 + getFactorKeys + neededKeys 只读；F 案源帧重放 12:32:49→12:32:54 = 5.0s；G 门层豁免真值表：案源帧豁免 + 2.9s 照拦 / 3.0s 边界 + 缺因子 fail-closed + 止盈/尖刺腿不豁 + late_pit 不豁 + 非做市不豁 + 只动 famous 不动 smart（高市值档 smart 仍拦）+ 留痕）；`_test_fourmeme_fa_factors` 键白名单登记 `mmShapeBrokenSec`；相关单测全绿（`_test_sell_gate_layer` 206 / `_test_fourmeme_fa_factors` 42 / `_test_backtest_trigger_factor_subset` 18 / `_test_fa_factor_map_hot_path` 7 / `_test_fa_backtest_speedups` 7 / `_test_factor_sell_filter` / `_test_mm_regular_type` 34 / `_test_mm_late_type` 20 / `_test_mm_late_dip_entry` 16 / `_test_sell_point_type_router` 115 / `_test_fa_deferred_wallet_feeding` 49 / `_test_backtest_tick_build_skip` 39 / `_test_entry_premise` 91 等；`_test_smart_unwound_release` H1 源锁失败为 origin/main 既有问题，非本改动）。
+
+*五窗同代码 A/B（2026-12-18，182；冻结策略包防并行部署漂移）*：
+- 背景：首次对拍期间并行会话连续部署主包 v155→v156→v157，旧 `t390ctl-w*`/`t390-w*`（w0/w1 在 v155、w2/w3 在 v156、w4 在 v157）作废留行不引用；改为冻结对照包 `t390-pin-v155`（uuid `eebfbd09-bc11-45ec-bbfd-bceb896de7f1` v1 = `310f8a4d` 的 v155 定义逐字 7 买/20 卖），同窗同包重跑。
+- 代码：对照工作树 `/home/ubuntu/richer-js-t390ctl` @ `310f8a4d`（PT235/FP121）；处理工作树 `/home/ubuntu/richer-js-t390` @ `0750da0c`（= 310f8a4d + 文档提交 `85ee655f` + T390 提交；PT235/FP121）；两臂策略包均 `t390-pin-v155` v1；`FROZEN_MODE=all`，同窗 tick 缓存快照。
+- 对照 `t390pctl-w0..w4`（`26d5900e` 105 票 42.9% +1.4742｜`7352a1fa` 235 票 42.6% +5.4487｜`a62b51ca` 217 票 37.8% +3.8653｜`5d9a90ae` 151 票 41.7% +4.3375｜`cf4efa1e` 57 票 47.4% +1.9625）：合计 **765 票 / 胜 317（41.44%）/ 净 +17.0882 B / 成本 158.80 / ROI 10.76%**。
+- 处理 `t390p-w0..w4`（`733fa1f6` 105 票 42.9% +1.4903｜`b669ace5` 235 票 42.6% +5.4487｜`63a521ae` 217 票 37.8% +3.9091｜`365fdf66` 151 票 41.7% +4.3375｜`a63728bd` 57 票 47.4% +1.9975）：合计 **765 票 / 胜 317（41.44%）/ 净 +17.1831 B / 成本 158.80 / ROI 10.82%**。
+- **Δ（处理−对照）：票 0 / 胜 0 / 胜率 0.00pt / 净 +0.0948 B / 成本 0 / ROI +0.06pt**；逐窗 Δ净 w0 +0.0161 / w1 0 / w2 +0.0437 / w3 0 / w4 +0.0350。
+- 逐票（`tmp-ab-compare` 5 窗；变化 5 票全为正、0 负、0 新增/丢失票）：w0 案源 ZSHEEP `0x7c438be6` −0.0414→−0.0253（**Δ+0.0161**；卖 12:33:02→12:32:54，破位时长 5s）；w2 `0xc70d50fd` −0.0639→−0.0310（+0.0329；卖 10:48:43→10:48:40，破位 4s）、`0x6a0b4ae2` −0.0393→−0.0285（+0.0108；卖 13:00:31→12:58:24，破位 25s）；w4 `0x7c1b37f3` −0.0693→−0.0463（+0.0230；卖 06:00:28→06:00:23，破位 13s）、`0xefb7e8ac` −0.0331→−0.0212（+0.0120；卖 06:45:22→06:45:20，破位 13s；06:44:55 浮盈 +30% 的非破位/早期信号破位时长 0s 未豁免仍拦——边界留痕）。`mm_shape_broken` 豁免在 5 票均落 famous 门行 `exempt='mm_shape_broken'` 且值列带 `破位时长=Ns`。
+- 完整性：10 行全部「收益统计已写入」、横幅均 `t390-pin-v155 v1 / PT235 / FP121`；`落库失败`/`因子门异常` 全 0；`[ERROR]` 仅 w2/w3 的 `更新信号失败: TypeError: fetch failed`（对照 9/55，处理 9/45，全为 Supabase 瞬时抖动，非本机制）；runner 因 ERROR 非 0 终态 rc=1。工作树与冻结包条目留档（`t390-pin-v155` 被本对拍 10 行引用，不删）。
+
+*状态*：代码已 push main（`0750da0c`，已含于后续主线）；机制默认生效、无实验配置/主包/PT/FP 改动。五窗 A/B 净 **+0.0948 B / ROI +0.06pt**，5/5 受影响票均为正向（提前离场减亏），零负向/零新增票；保留。
+
