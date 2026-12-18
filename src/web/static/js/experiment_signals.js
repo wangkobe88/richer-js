@@ -229,6 +229,7 @@ const FACTOR_GATE_CATEGORY_BY_ID = {
   mm_dev_partial_sell: 'participation', // T394 做市买点帧门·dev 自买仓已部分减持（做市系四类型激活；devSelfBuySupplyPct>=7.5 ∧ devHold/devSelfBuy ∈ (50%, 75%]）
   mm_no_buyer_after_first_wave: 'participation', // T393 做市买点帧门·首时点大买入后无像样买家（仅 mm_early_confirm 激活；launchFirstSecondBuyBnb>=1.47 ∧ launchPostFirstSecondMaxWalletBuyBnb<0.21）
   mm_recent_block_rise: 'entry', // T395 做市买点帧门·近期单块急拉（仅后段做市激活；recentMaxBlockRisePct>=40）
+  mm_post_peak_dry: 'entry', // T402 续三 做市买点帧门·峰后流动性枯竭（仅 mm_early_confirm 激活；postPeakLiqPct<16）
   stall_restart: 'pathway',
   // TPA 持仓因子门行（独立门段 FP 之后：钱包画像版「像样的买家和主力」；2026-11-29）
   tpa_position: 'participation',

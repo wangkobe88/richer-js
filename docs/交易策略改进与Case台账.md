@@ -11992,3 +11992,19 @@ AND tradedBlkCount >= 3 AND minMaxBlockSpan >= 3
 - `scripts/deploy-trading-strategy.cjs`：主包 P29 腿 condition 两层同文 `actTotalBnb >= 2.1`，ENTRY_DESC 追记；182 主树 gate fast-forward 到 `43dd5b3f` 后部署主包 **v167 → v168**（回读 DB：`trading-standard-v1 v168` / id `479f3109-…` / P29=`tokenAgeSec >= 4 AND actTotalBnb >= 2.1 …`，与 HEAD 逐键一致）。`scripts/mm-early-study/ab-definition-confirm.cjs` RELAXED 新片段 `actTotalBnb >= 2.1`；`_test_entry_premise` I1 同步；41 个测试文件 PT259→PT260 + `_test_prior_buyers_gone_arm` C8 白名单补 260；45 个相关单测（含 entry_premise/point_type_router/mm_regular_type/strategy_pack/gate_layer）全部通过。
 - 实盘说明：当前实盘 `00057948` 进程仍加载启动时的 v166/PT258（内存态），重启才吃 PT260/v168；本次未重启实盘（待后续指令）。
 - 备注：静态扫描口径剩余 238 回合（T400 五窗，`age>=4`）`actTotalBnb >= 2.1` 移除 49 回合净 −0.110 B，剩 189 回合 ROI 14.44%（基线 11.23%）；`>=2.12` 起翻向切正收益，故 2.1 为可砍上限；引擎 A/B 尚未跑。
+
+## T402 续三 `mm_early_confirm` 新增峰后流动性枯竭门 `mm_post_peak_dry`（`postPeakLiqPct < 16`；FP129 / PT261，2026-12-19）
+
+*起因（用户）*：先要求扫描「没有进入到判据中的因子」（`logs/mm-audit-20261218-t400-early/scan-other-factors.cjs`，T400 五窗 `age>=4 ∧ actTotalBnb>=2.1` 189 回合 / 276 个数值因子）；`trendCV/trendTotalReturn` 经复核为 10s 墙钟桶两桶价差口径（29 个命中全部恰好 2 点、25/29 币龄 <10s、相位相关性 +0.37、阈值 0.009 邻域一个 +0.738B 赢家即可翻正），判定为口径人为产物 + 小样本胖尾 + 多重检验，**用户裁定排除**。随后看 `postPeakLiqPct < 16` 命中 10 个信号页（`data/type-study/out/open-tabs/t400-postpeakliq-hit10-*`），用户「postPeakLiqPct < 16 控的是拉高后流动性一下子丧失的票，看了形态，应该可以砍掉」→「这个门落」。
+
+*静态依据（189 回合，as-of fire 帧；`postPeakLiqPct` 为既有 FA 键=峰后流动性比：峰值秒之后有成交各秒成交额中位数 ÷ 峰值秒 ×100）*：
+- `postPeakLiqPct < 16`：命中 24 回合（胜 3 / 12.5%），净 **−0.417 B** / 成本 4.8 / ROI −8.7%；5 窗全负（w0 −0.101 / w1 −0.121 / w2 −0.116 / w3 −0.040 / w4 −0.039）；最大赢家 +0.034B；阈值边界 15.94 ↔ 16.95 空档（16.95 为周继平 +0.738B，<17 会翻正，本门取 16）。
+- 这 24 回合 `maxBlockBuyBnb` 全部 <1.41（最大 1.33），故现有 FP 臂 `mm_burst_then_dry`（`maxBlockBuyBnb>=1.41 ∧ postPeakLiqPct<15`）一条未覆盖。
+- `postPeakLiqPct = null` 33 回合（峰值就在此刻=流动性正集中在此刻）净 +0.776B → 键缺席 / 非有限数 fail-open 不命中（保留这 33 回合）。
+
+*改动*：
+- `src/market-analysis/factor-pre-buy-check.js`：`FACTOR_PREBUY_VERSION` FP128 → **FP129**；新增常量 `MM_POST_PEAK_DRY_MAX_POST_PEAK_LIQ_PCT = 16` 与纯函数 `armMmPostPeakDry(tf)`（`postPeakLiqPct < 16`；null / 非有限数 → hit=false）；新显式激活臂 `mm_post_peak_dry`（类别 `entry`，门行 label「点位形态·峰后流动性枯竭」）；注册 `FACTOR_GATE_CATEGORY_BY_ID` / `GATE_ARM_CODES` / `ACTIVATION_ONLY_ARM_CODES` 末位、`onlyHits`、`buildFactorGates` 参数与门行、导出。
+- `src/market-analysis/point-type-router.js`：`POINT_TYPE_VERSION` PT260 → **PT261**；仅 `mm_early_confirm` policy `factorCheckArmActivate` 末尾追加 `'mm_post_peak_dry'`（普通做市币/后段/强势做市及其它类型 policy/判据零改动；主包 P29 condition 不动，无需重新部署主包）。
+- 信号页镜像：`src/web/static/js/experiment_signals.js` 加 `mm_post_peak_dry: 'entry'`；模板版本 `?v=486 → 487`。
+- 单测：新增 `test/_test_mm_post_peak_dry_arm.cjs`（11 断言：真值表/null fail-open/仅早买激活/门层分派/门行/源码锁/真 FA 逐秒成交额端到端）；同步修改 40+ 相关臂测试的版本锁、臂清单末尾、门行数（92→93，gate_layer 96→97）、模板版本；59 个被改单测全部通过。
+- 实盘说明：当前实盘 `00057948` 仍运行启动时 v166/PT258/FP128；重启才加载主包 v168/PT261/FP129（本次未重启）。
