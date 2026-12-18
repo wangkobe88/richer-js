@@ -1,6 +1,6 @@
 #!/usr/bin/env node
 'use strict';
-// T393：做市买点帧门·首时点大买入后无像样买家臂 mm_no_buyer_after_first_wave（FP128 / PT257）零 DB 零网络单测
+// T393：做市买点帧门·首时点大买入后无像样买家臂 mm_no_buyer_after_first_wave（FP128 / PT258）零 DB 零网络单测
 // 判据 = FA 新键两键合取（fire 因子表透传零取数）：
 //   launchFirstSecondBuyBnb >= 1.47（首时点买入额：首块所在 block_time 秒内同秒块的买入 BNB 合计 ——「首block太大」）
 //   ∧ launchPostFirstSecondMaxWalletBuyBnb < 0.21（首时点外最大单钱包买入额：首买块不在首时点块集合内的钱包
@@ -55,9 +55,9 @@ const triple = (r, id = ARM) => { const g = row(r, id); return [g.hit, g.activat
 const viaReg = (policy, tf) => FP.evaluateFactorPreBuy(cleanSnapshot(), { armAllow: policy.factorCheckArmActivate, armExempt: policy.factorCheckArmExempt, trendFactors: tf });
 
 console.log('A. 纯函数真值表 + 版本与注册');
-check('A1 版本 FP128 / PT257；常量 1.47 / 0.21；注册：显式激活臂集、门码 [本臂]、类别=参与结构', () => {
+check('A1 版本 FP128 / PT258；常量 1.47 / 0.21；注册：显式激活臂集、门码 [本臂]、类别=参与结构', () => {
   assert.strictEqual(FP.FACTOR_PREBUY_VERSION, 'FP128');
-  assert.strictEqual(PTR.POINT_TYPE_VERSION, 'PT257');
+  assert.strictEqual(PTR.POINT_TYPE_VERSION, 'PT258');
   assert.strictEqual(FP.MM_NO_BUYER_AFTER_FIRST_WAVE_MIN_FIRST_SECOND_BNB, 1.47);
   assert.strictEqual(FP.MM_NO_BUYER_AFTER_FIRST_WAVE_MAX_FOLLOWUP_WALLET_BNB, 0.21);
   assert.ok(FP.ACTIVATION_ONLY_ARM_CODES.has(ARM));
@@ -151,7 +151,7 @@ check('C3 接线源码锁：版本行 / 常量 / 臂函数 / 门行 / onlyHits /
   assert.ok(fp.includes('mmFirstBlockSmallBundle, mmUniformBuyAmount, mmDevPartialSell, mmNoBuyerAfterFirstWave, mmRecentBlockRise, holderTrendLoss,'));
   assert.ok(fp.includes('MM_NO_BUYER_AFTER_FIRST_WAVE_MIN_FIRST_SECOND_BNB, MM_NO_BUYER_AFTER_FIRST_WAVE_MAX_FOLLOWUP_WALLET_BNB, armMmNoBuyerAfterFirstWave,'));
   assert.ok(rsrc.includes("'mm_uniform_buy_amount', 'mm_dev_partial_sell', 'mm_no_buyer_after_first_wave'],"), '注册表早买清单末位');
-  assert.ok(rsrc.includes("const POINT_TYPE_VERSION = 'PT257';"));
+  assert.ok(rsrc.includes("const POINT_TYPE_VERSION = 'PT258';"));
   assert.ok(fa.includes("'launchFirstSecondBuyBnb',\n    'launchPostFirstSecondMaxWalletBuyBnb',"));
   assert.ok(fa.includes('launchFirstSecondBuyBnb: parseFloat(firstSecondBuyBnb.toFixed(4)),'));
   assert.ok(fa.includes('launchPostFirstSecondMaxWalletBuyBnb: parseFloat(postFirstSecondMaxWalletBnb.toFixed(4)),'));
