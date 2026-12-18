@@ -28,7 +28,7 @@ const LATE_COND = 'tokenAgeSec >= 120 '
   + 'AND priceVsMean180Pct >= 10 AND chg30Pct >= 0 '
   + 'AND athVsLaunchPct <= 500 '
   + 'AND currentVsLaunchPct <= 300';
-// T387 方案A 续七（PT255）：对象初步过滤层（sinceFirstTradeSec>=120 ∧ lifetimeTradeVolumeBnb>=8 ∧ sinceLaunchTrades>=80）→ 再找点位（结构核心 10 条 ∧ 坑位反弹确认三键）
+// T387 方案A 续七（PT256）+ 续八（PT256）：对象过滤层（sinceFirstTradeSec>=120 ∧ lifetimeTradeVolumeBnb>=8 ∧ sinceLaunchTrades>=80）→ 点位=结构核心 10 条 ∧ 浅坑反弹确认（dipTriggerDropPct ∈ [-15,-12] ∧ dipReboundPct >= 5）
 const CAND_COND = 'tokenAgeSec >= 90 '
     + 'AND tokenAgeSec < 420 '
     + 'AND sinceFirstTradeSec >= 120 '
@@ -42,7 +42,7 @@ const CAND_COND = 'tokenAgeSec >= 90 '
     + 'AND minMaxBlockSpan >= 8 '
     + 'AND athVsLaunchPct <= 500 '
     + 'AND currentVsLaunchPct <= 300 '
-    + 'AND dipActive == 1 AND dipTriggerDropPct <= -12 AND dipReboundPct >= 2';
+    + 'AND dipActive == 1 AND dipTriggerDropPct >= -15 AND dipTriggerDropPct <= -12 AND dipReboundPct >= 5';
 let pass = 0, fail = 0;
 function check(name, fn) {
   try { fn(); pass++; console.log('  ✓', name); }
@@ -112,8 +112,8 @@ check('A4 子集快速路径与完整路径逐键对拍 + getFactorKeys/FactorBu
 console.log('B. 注册表：late_pit [120,450) 形态16条 + 候选类型（结构核心10 ∧ 坑位反弹，active:true）');
 const LATE = POINT_TYPES.find((t) => t.id === LATE_ID);
 const CAND = POINT_TYPES.find((t) => t.id === CAND_ID);
-check('B1 PT255 / 15 类型 / late_pit [120,450) 形态16条判据 / policy 不变', () => {
-  assert.strictEqual(POINT_TYPE_VERSION, 'PT255');
+check('B1 PT256 / 15 类型 / late_pit [120,450) 形态16条判据 / policy 不变', () => {
+  assert.strictEqual(POINT_TYPE_VERSION, 'PT256');
   assert.strictEqual(POINT_TYPES.length, 15);
   assert.ok(!POINT_TYPES.some((t) => t.id === 'high_cap_dip_bounce'));
   assert.strictEqual(LATE.active, true);
@@ -129,13 +129,17 @@ check('B2 候选类型：active:true 缺省启用 / 判据 = 结构核心10 ∧ 
   assert.strictEqual(CAND.active, true);
   assert.strictEqual(CAND.condition, CAND_COND);
   assert.strictEqual(PTR.LATE_PIT_SHAKEOUT_RECLAIM_CONDITION, CAND_COND);
-  // ★续六回退（PT255）：候选不含 6 条平滑趋势/短窗流速子句（与 P31 形态 16 条不同）
+  // ★续六回退（PT256）：候选不含 6 条平滑趋势/短窗流速子句（与 P31 形态 16 条不同）
   for (const frag of ['actTotalBnb30s', 'actTradesPerSec', 'blockGapLe1Pct16', 'priceVsMean180Pct', 'chg30Pct']) {
     assert.ok(!CAND.condition.includes(frag), `候选判据不应含 late_pit 形态子句：${frag}`);
   }
   // ★续七对象初步过滤层（先筛对象再找点位）
   for (const frag of ['sinceFirstTradeSec >= 120', 'lifetimeTradeVolumeBnb >= 8', 'sinceLaunchTrades >= 80']) {
     assert.ok(CAND.condition.includes(frag), `候选判据须含对象过滤子句：${frag}`);
+  }
+  // ★续八浅坑 + 强反弹点位
+  for (const frag of ['dipTriggerDropPct >= -15', 'dipTriggerDropPct <= -12', 'dipReboundPct >= 5']) {
+    assert.ok(CAND.condition.includes(frag), `候选判据须含浅坑反弹子句：${frag}`);
   }
   const ids = POINT_TYPES.map((t) => t.id);
   assert.strictEqual(ids.indexOf(CAND_ID) + 1, ids.indexOf(LATE_ID));
@@ -149,7 +153,7 @@ check('B3 分类端到端：候选缺省激活且坑位确认成立优先；候�
     actTradesPerSec: 1.5, actTradesPerSec30s: 1.5, blockGapLe1Pct16: 80, blockGapLe1Pct64: 60,
     bundle2WalletBnbShareWin32Pct: 60, firstBlockBuySupplyPct: 24.99, tradedBlkWin60s: 16,
     minMaxBlockSpan: 8, priceVsMean180Pct: 10, chg30Pct: 0, athVsLaunchPct: 500, currentVsLaunchPct: 300,
-    dipActive: 1, dipTriggerDropPct: -12, dipReboundPct: 2,
+    dipActive: 1, dipTriggerDropPct: -12, dipReboundPct: 5,
   };
   const effOn = effectivePointTypeActive(null);
   const effOff = { ...effOn, [CAND_ID]: false };
@@ -158,6 +162,14 @@ check('B3 分类端到端：候选缺省激活且坑位确认成立优先；候�
   assert.strictEqual(classifyPointType({ ...base, dipActive: 0 }, effOn).type, LATE_ID);
   assert.strictEqual(new ConditionEvaluator().evaluate(CAND.condition, { ...base, dipActive: 0 }), false);
   assert.strictEqual(new ConditionEvaluator().evaluate(CAND.condition, base), true);
+  // ★续八点位边界：浅坑 [-15,-12] ∧ rebound >=5
+  const ev = new ConditionEvaluator();
+  assert.strictEqual(ev.evaluate(CAND.condition, { ...base, dipTriggerDropPct: -15 }), true);
+  assert.strictEqual(ev.evaluate(CAND.condition, { ...base, dipTriggerDropPct: -15.01 }), false);
+  assert.strictEqual(ev.evaluate(CAND.condition, { ...base, dipTriggerDropPct: -12 }), true);
+  assert.strictEqual(ev.evaluate(CAND.condition, { ...base, dipTriggerDropPct: -11.99 }), false);
+  assert.strictEqual(ev.evaluate(CAND.condition, { ...base, dipReboundPct: 5 }), true);
+  assert.strictEqual(ev.evaluate(CAND.condition, { ...base, dipReboundPct: 4.99 }), false);
   // ★续六回退：平滑趋势/短窗流速 6 子句全破仍命中候选，旧 late_pit 判据 false
   const vol = { ...base, priceVsMean180Pct: -5, chg30Pct: -10, actTotalBnb30s: 0.1, actTradesPerSec: 0.2, actTradesPerSec30s: 0.1, blockGapLe1Pct16: 10 };
   assert.strictEqual(new ConditionEvaluator().evaluate(CAND.condition, vol), true);
