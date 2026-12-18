@@ -11449,3 +11449,20 @@ AND tradedBlkCount >= 3 AND minMaxBlockSpan >= 3
 
 *状态*：代码已 push main（`0750da0c`，已含于后续主线）；机制默认生效、无实验配置/主包/PT/FP 改动。五窗 A/B 净 **+0.0948 B / ROI +0.06pt**，5/5 受影响票均为正向（提前离场减亏），零负向/零新增票；保留。
 
+---
+
+## T387 修订三 卖出侧不动（用户裁定「没必要有坑位反弹全清策略，买入的点位低，是希望更加稳健；有一部分代币应该是奔着出内盘去的」）：撤销 dipBounceExit 与卖出门豁免 + 修订三 A/B（主包 v158 → v159 / PT239 / FP124）
+
+*改动*：
+- 删除 `src/market-analysis/dip-bounce-exit.js` 与主包 `dipBounceExit` 卖腿（卖腿 20→**19** 条，`premiseFailExit` 回到末位 `sell_18_0`；`profitLockExit` T360 落定续四/五 等既有卖腿零改动）；`sell-gate-layer.js` 撤销 `dip_bounce_exit` 豁免/识别/标签（T390 `mm_shape_broken` 等其它臂保留）；`_test_mm_late_dip_entry` 删除卖侧测试并断言主包无 dipBounceExit、无 `dip_bounce_exit` 残留、文件不存在；`_test_sell_debounce_leg_config` / `_test_signals_leg_lookup` / `_test_entry_premise` / `_test_t280g_bundle_pump_exit` / `_test_mm_shape_monitor` 同步回 19 卖腿；全量受影响单测通过。
+- 买入侧维持修订二：`market_maker_late_pit` 结构形态核心 + 坑位反弹三键；P31 `maxTriggers 6 / triggerCooldownSec 60`；主包部署 **v158 → v159**（代码 `4d9c4674`，PT239/FP124；随后并行 T391/T360 已在 main 内，本修订基于其最新代码）。
+
+*同代码五窗 A/B（冻结策略包；无卖侧改动；代码同 `4d9c4674` / PT239 / FP124；FROZEN_MODE=all）*：
+- 冻结对照包 `trading-standard-v1-t387ctl` v1（旧 late_pit 16 条 + P31 3次/30s，19 卖腿无 dipBounceExit）；冻结处理包 `trading-standard-v1-t387t2` v1（修订二买入侧 + P31 6次/60s，19 卖腿无 dipBounceExit）；对照工作树 `/home/ubuntu/richer-js-t387ctl`（仅本地提交恢复旧判据）/ 处理 `/home/ubuntu/richer-js-t387`。
+- 对照 `t387ectl-w0..w4`：`8d47d2de` 110 票 33.6% +0.3057B｜`4d627ca6` 263 票 35.7% +5.1651B｜`6ef57ef7` 246 票 30.9% +6.7047B｜`01ba02a3` 163 票 36.2% +4.3450B｜`71031812` 60 票 31.7% +2.9302B；合计 **842 票 / 胜 285（33.85%）/ 净 +19.4507 B / 成本 174.60 / ROI 11.14% / 回合 873**。
+- 处理 `t387e-w0..w4`：`4e00b2f6` 118 票 35.6% +0.5778B｜`084e8bc6` 275 票 33.8% +3.5006B｜`702b8193` 268 票 28.7% +6.7685B｜`c21d4259` 192 票 34.4% +4.1836B｜`48a3d342` 75 票 30.7% +2.8767B；合计 **928 票 / 胜 301（32.44%）/ 净 +17.9072 B / 成本 192.80 / ROI 9.29% / 回合 964**。
+- **Δ（处理−对照）：票 +86 / 胜 +16 / 胜率 −1.41pt / 净 −1.5435 B / 成本 +18.20 / ROI −1.85pt**；逐窗净 w0 +0.2721 / w1 −1.6645 / w2 +0.0638 / w3 −0.1614 / w4 −0.0535。
+- 后段做市自身（tmp-round-pnl）：对照 148 回合 / 净 +2.3585 B / ROI 7.97% → 处理 247 回合 / 净 +1.5399 B / ROI 3.12%（+99 回合但净额 −0.8186 B）；卖出侧不动后，修订二里 dipBounceExit 对 late_pit 的收益贡献消失，买入侧单独改为坑位反弹导致组合净额/ROI/胜率均下降。
+- 完整性：两臂全部「收益统计已写入」、`tmp-round-pnl` 逐票对账通过、DB trades=回放交易数（对照 238/565/534/357/137，处理 257/591/576/415/167）；ERROR 仅 `更新信号失败 fetch failed`（对照 w2=117/w3=31；处理 w1=25/w2=34），WRITE_FAIL=0、GATE_EXC=0；买信号未匹配对照 w2=10/w3=6、处理 w1=5/w2=2。临时对照工作树与冻结包留档。
+
+*状态*：卖出侧按用户裁定完全不动（主包 v159 已部署；卖腿 19 条恢复）。修订三同代码 A/B：票 +86 但 **净额 −1.5435 B / ROI −1.85pt / 胜率 −1.41pt**，late_pit 自身 148→247 回合、净 +2.3585→+1.5399 B（ROI 7.97→3.12%）；是否保留/回退买入侧改动待用户裁定。
