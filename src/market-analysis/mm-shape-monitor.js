@@ -85,7 +85,7 @@ const _MM_LOSS_DRAWDOWN_RE = /\b(?:profitPercent|drawdownFromHighestSinceLastBuy
  * 触发腿是否为「做市下跌/破位卖腿」：条件含正向做市 `boughtByPointType == '<做市类型>'` 子句
  * ∧ 亏损或自峰回撤子句（`profitPercent <= …` 或 `drawdownFromHighestSinceLastBuy <= …`）。
  * 现行主包匹配：mmBreakdownExit（做市币破位-失活浮亏全清）、mmShapeBreak（做市形态破位-浮亏全清）。
- * 排除：dipBounceExit（买入类型非前期做市且由 T387 自有豁免管）、profitLockExit（无正向做市子句）、
+ * 排除：dipBounceExit（历史腿，T387 修订三 已撤出主包；买入类型非前期做市）、profitLockExit（无正向做市子句）、
  * hardStopLoss（`!=` 排除臂，不是 `==` 正向子句）、纯止盈腿（无亏损/回撤子句）。
  * @param {Object|null} leg - 触发卖腿（字符串腿读 condition；loadStrategies 腿读 conditionText）
  * @returns {boolean}

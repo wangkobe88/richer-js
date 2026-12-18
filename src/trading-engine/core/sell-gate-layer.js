@@ -136,7 +136,6 @@ const { STALL_SIGNATURE_FACTOR } = require('./stall-sell-leg');
 const { classifySellPointType, STALL_QUIET_HOLD_DEFAULTS, ACTIVITY_HOLD_DEFAULTS } = require('../../market-analysis/sell-point-type-router');
 const { isMarketMakerBuyType } = require('../../market-analysis/market-maker-types');
 const { PROFIT_LOCK_HIGH_TIER_MIN_MCAP, PROFIT_LOCK_HIGH_TIER_EXEMPT_MAX_AGE_SEC } = require('../../market-analysis/profit-lock-exit');
-const { DIP_BOUNCE_EXIT_BUY_TYPE } = require('../../market-analysis/dip-bounce-exit');
 const {
     MM_SHAPE_BROKEN_MIN_SEC, isMmShapeExemptBuyType, isMmDownsideExitLeg,
 } = require('../../market-analysis/mm-shape-monitor');
@@ -210,7 +209,6 @@ const SELL_GATE_EXEMPT_LABELS = Object.freeze({
     straight_dump: '直线砸盘腿（T269）',
     smart_unwound: '聪明钱大持仓已基本卖出（T318）',
     profit_lock: '高点回撤锁利腿（T360）',
-    dip_bounce_exit: '坑位反弹回撤止盈离场腿（T387）',
     mm_shape_broken: '做市币形态连续破位（T390）',
 });
 
@@ -357,14 +355,6 @@ function evaluateSellGateArms(cfg, factors, leg, policy = null) {
     // T360 落定续二：低两档（<15）任何门都不拦，优先于本类型表
     const profitLockFsExempt = profitLockLowTierExempt
         || (profitLockHighTierExempt && !PROFIT_LOCK_FAMOUS_SMART_ENFORCED_BUY_TYPES.includes(boughtPType));
-    // T387 坑位反弹专属卖腿 dipBounceExit：条件含 `boughtByPointType == 'market_maker_late_pit'` ∧
-    // `drawdownFromHighestSinceLastBuy` → 风险退出腿（回撤止盈/破位），famous/smart/machine/recovery
-    // 四个在场门豁免（exempt='dip_bounce_exit'）——「继续深跌则卖出」不被在场证据拖延；其余门对
-    // 本腿结构性不适用（strongDowntrend/stall_quiet/activity 仅管下跌/断流腿）。
-    const dipBounceExitLeg = !!(condText
-        && condText.includes(`boughtByPointType == '${DIP_BOUNCE_EXIT_BUY_TYPE}' AND`)
-        && condText.includes('drawdownFromHighestSinceLastBuy'));
-
     // ── 信号态豁免（T246 做市亏损形态失去 / T257b 下跌趋势确认 ∧ 亏损；null fail-closed 于豁免）──
     const mmLossBrokenExempt = isMarketMakerBuyType(boughtPType) // T313：两个做市买入类型都认（market-maker-types.js）
         && isNum(pp) && pp < 0
@@ -393,14 +383,13 @@ function evaluateSellGateArms(cfg, factors, leg, policy = null) {
         && (!_released(recentSell, fh.sellReleaseBnb) || famousStateHit)
         && (_freshWithin(sinceLast, fh.maxSinceBuySec) || famousStateHit);
     const famousExempt = !famousEvidence ? null
-        : (dipBounceExitLeg ? 'dip_bounce_exit'
-            : (profitLockFsExempt ? 'profit_lock'
-            : (spikeTrimExempt ? 'spike_trim'
-                : (mmLossBrokenExempt ? 'mm_loss_broken'
-                    : (mmShapeBrokenLongExempt ? 'mm_shape_broken'
-                        : (downtrendConfirmedExempt ? 'downtrend_confirmed'
-                            : (famousCheapExit ? 'famous_cheap_exit' : null)))))));
-    const famousHit = famousEvidence && !dipBounceExitLeg && !profitLockFsExempt && !spikeTrimExempt && !mmLossBrokenExempt && !mmShapeBrokenLongExempt && !downtrendConfirmedExempt && !downtrendLeg && !famousCheapExit;
+        : (profitLockFsExempt ? 'profit_lock'
+        : (spikeTrimExempt ? 'spike_trim'
+            : (mmLossBrokenExempt ? 'mm_loss_broken'
+                : (mmShapeBrokenLongExempt ? 'mm_shape_broken'
+                    : (downtrendConfirmedExempt ? 'downtrend_confirmed'
+                        : (famousCheapExit ? 'famous_cheap_exit' : null))))));
+    const famousHit = famousEvidence && !profitLockFsExempt && !spikeTrimExempt && !mmLossBrokenExempt && !mmShapeBrokenLongExempt && !downtrendConfirmedExempt && !downtrendLeg && !famousCheapExit;
 
     // ── smart_hold（T183 时间窗臂 + T228 状态臂；豁免 T246 / T257b，无低价建仓镜像）──
     const smartStateHit = !!sh && sh.releaseNoBuySec > 0
@@ -416,26 +405,25 @@ function evaluateSellGateArms(cfg, factors, leg, policy = null) {
     const smartUnwound = smartUnwoundOn && isNum(smartRemain) && smartRemain <= sh.unwoundReleasePct;
     const smartEvidence = smartEvidenceRaw && !smartUnwound;
     const smartExempt = !smartEvidenceRaw ? null
-        : (dipBounceExitLeg ? 'dip_bounce_exit'
-            : (smartUnwound ? 'smart_unwound'
-            : (profitLockFsExempt ? 'profit_lock'
-                : (spikeTrimExempt ? 'spike_trim'
-                    : (mmLossBrokenExempt ? 'mm_loss_broken' : (downtrendConfirmedExempt ? 'downtrend_confirmed' : null))))));
-    const smartHit = smartEvidence && !dipBounceExitLeg && !profitLockFsExempt && !spikeTrimExempt && !mmLossBrokenExempt && !downtrendConfirmedExempt && !downtrendLeg;
+        : (smartUnwound ? 'smart_unwound'
+        : (profitLockFsExempt ? 'profit_lock'
+            : (spikeTrimExempt ? 'spike_trim'
+                : (mmLossBrokenExempt ? 'mm_loss_broken' : (downtrendConfirmedExempt ? 'downtrend_confirmed' : null)))));
+    const smartHit = smartEvidence && !profitLockFsExempt && !spikeTrimExempt && !mmLossBrokenExempt && !downtrendConfirmedExempt && !downtrendLeg;
 
     // ── machine_hold（T228k）──
     const machineEvidence = !!mh && isNum(machNet) && machNet >= mh.minNetBuyBnb
         && isNum(chg30) && chg30 <= mh.maxChg30Pct;
     const machineExempt = !machineEvidence ? null
-        : (dipBounceExitLeg ? 'dip_bounce_exit' : (profitLockExempt ? 'profit_lock' : (spikeTrimExempt ? 'spike_trim' : null)));
-    const machineHit = machineEvidence && !dipBounceExitLeg && !profitLockExempt && !spikeTrimExempt;
+        : (profitLockExempt ? 'profit_lock' : (spikeTrimExempt ? 'spike_trim' : null));
+    const machineHit = machineEvidence && !profitLockExempt && !spikeTrimExempt;
 
     // ── recovery_hold（T185 独立管辖；T233 断流腿豁免）──
     const recoveryEvidence = !!rh
         && isNum(peakPct) && peakPct >= rh.minPeakProfitPct
         && isNum(curVs) && curVs <= rh.maxLaunchPct
         && isNum(chg5) && chg5 > rh.minChg5Pct;
-    const recoveryHit = recoveryEvidence && !dipBounceExitLeg && !stallLeg && !profitLockLowTierExempt;
+    const recoveryHit = recoveryEvidence && !stallLeg && !profitLockLowTierExempt;
 
     // ── strong_downtrend_hold（SG2：下跌止损腿须达到本类型的下跌强度线；因子缺失=无证据不算强）──
     // T270：强度线两键可同缺——未设强度线的类型可只启用过滤臂（blockIfUptrend / blockIfBuyTick），此时强度不参与判定
@@ -505,13 +493,12 @@ function evaluateSellGateArms(cfg, factors, leg, policy = null) {
     return {
         stallLeg, downtrendLeg, spikeLeg, spikeTrimExempt,
         profitLockLeg, profitLockExempt, profitLockFsExempt, profitLockLowTierExempt, profitLockHighTierExempt,
-        dipBounceExitLeg,
         detectionLeg, passGate,
         mmLossBrokenExempt, mmShapeBrokenLongExempt, downtrendConfirmedExempt,
         famous: { hit: famousHit, exempt: famousExempt },
         smart: { hit: smartHit, exempt: smartExempt, unwound: smartUnwound, unwoundOn: smartUnwoundOn },
         machine: { hit: machineHit, exempt: machineExempt },
-        recovery: { hit: recoveryHit, exempt: recoveryEvidence && !stallLeg && (dipBounceExitLeg ? 'dip_bounce_exit' : (profitLockLowTierExempt ? 'profit_lock' : null)) },
+        recovery: { hit: recoveryHit, exempt: recoveryEvidence && !stallLeg && (profitLockLowTierExempt ? 'profit_lock' : null) },
         strongDowntrend: { hit: strongDowntrendHit, line: strongLine, strong: downtrendStrong, strengthLine: hasStrengthLine, uptrendOrBuying, blockIfUptrend,
             latestTickIsBuy, blockIfBuyTick,
             dumpDropPct, maxDrop3s: fallMaxDrop3s, straightDump },

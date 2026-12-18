@@ -95,7 +95,7 @@ console.log('B. 下跌/破位卖腿签名');
     ok(MM.isMmDownsideExitLeg({ id: 'mmShapeBreak', condition: MM_SHAPEBREAK_COND }) === true, 'B2 mmShapeBreak 真实条件串命中');
     ok(MM.isMmDownsideExitLeg({ id: 'x', conditionText: MM_BREAKDOWN_COND }) === true, 'B3 conditionText 形态（loadStrategies 腿）命中');
     ok(MM.isMmDownsideExitLeg({ id: 'x', condition: { type: 'ast' }, conditionText: MM_SHAPEBREAK_COND }) === true, 'B4 condition=AST + conditionText 命中');
-    ok(MM.isMmDownsideExitLeg({ id: 'dipBounceExit', condition: DIP_BOUNCE_EXIT_COND }) === true, 'B5 dipBounceExit 文本命中签名（但其买入类型=late_pit 且豁免面由 T387 自管——见 G 段反证）');
+    ok(MM.isMmDownsideExitLeg({ id: 'dipBounceExit', condition: DIP_BOUNCE_EXIT_COND }) === true, 'B5 历史 dipBounceExit 文本形态命中签名（T387 修订三 该腿已撤出主包；仅测签名纯函数）');
     ok(MM.isMmDownsideExitLeg({ id: 'profitLockExit', condition: PROFIT_LOCK_COND }) === false, 'B6 profitLockExit 无正向做市类型子句 → 不命中');
     ok(MM.isMmDownsideExitLeg({ id: 'hardStopLoss', condition: HARD_STOP_COND }) === false, 'B7 hardStopLoss 是 != 排除臂 → 不命中');
     ok(MM.isMmDownsideExitLeg({ id: 'spikeUpTrim', condition: SPIKE_COND }) === false, 'B8 尖刺上涨止盈腿 → 不命中');
@@ -282,9 +282,9 @@ console.log('G. 门层 famous_hold 豁免');
         'G12 late_pit 仓位破位 30s → famous 照拦（不适用本臂）');
     const rOther = at({ boughtByPointType: 'steady_trend_climb', mmShapeBrokenSec: 30 });
     ok(rOther.blocked && rOther.rule === 'famous_hold', 'G13 非做市买入类型 → famous 照拦');
-    // dipBounceExit 在 late_pit 上由 T387 自管（dip_bounce_exit 豁免），本臂不参与
+    // T387 修订三：卖出侧不动，dip_bounce_exit 豁免已撤销；late_pit 也不适用 T390 豁免 → famous 照拦
     const rDip = SGL.judgeSellGateLayer(CFG, { ...FRAME, boughtByPointType: 'market_maker_late_pit', mmShapeBrokenSec: 30 }, { id: 'x', condition: DIP_BOUNCE_EXIT_COND });
-    ok(rowOf(rDip, 'famous_hold').exempt === 'dip_bounce_exit', 'G14 dipBounceExit 仍走 T387 dip_bounce_exit 豁免（本臂不抢）');
+    ok(rDip.blocked && rDip.rule === 'famous_hold' && rowOf(rDip, 'famous_hold').exempt === null, 'G14 late_pit + dip 条件文本：无 dip_bounce_exit 豁免、T390 不适用 → famous 照拦');
 
     // 只动 famous 不动 smart：高市值档 smart 激活，破位豁免后 famous 放行、smart 仍拦
     const HIGH = {

@@ -5,7 +5,7 @@
 //   A. FA 坑位状态机四键（dipActive / dipTriggerDropPct / dipPreHighMcap / dipReboundPct）：触发/事件窗/冷却/滑出/outlier/null/子集对拍
 //   B. 注册表：PT235 / 14 类型（无 high_cap_dip_bounce）/ market_maker_late_pit 原 16 条形态判据逐字保留 + 末尾追加坑位反弹三键
 //   C. 两层同文锁：主包 P31 condition ≡ 注册表 market_maker_late_pit.condition；P32 已删除；买 7 腿 P31 末位；validatePack
-//   D. 卖腿 dipBounceExit 改绑 market_maker_late_pit（主包末位 index 19 / sell_19_0 / P0 立即全清）+ 卖出过滤门在场门豁免
+//   D. 卖出侧不动：主包 19 卖腿无 dipBounceExit、sell-gate-layer 无 T387 豁免/文件已删
 //   E. 分类端到端：缺坑位子句时落 normal（不误归 late_pit）；坑位恰线命中归 market_maker_late_pit
 const assert = require('assert');
 const fs = require('fs');
@@ -17,8 +17,6 @@ const { POINT_TYPES, POINT_TYPE_VERSION, classifyPointType, assertPointTypesVali
 const { PACK_DEFINITION } = require(path.join(ROOT, 'scripts/deploy-trading-strategy.cjs'));
 const { validatePack } = require(path.join(ROOT, 'src/web/services/StrategyLibraryService.js'));
 const { ConditionEvaluator } = require(path.join(ROOT, 'src/strategies/ConditionEvaluator.js'));
-const DIP_EXIT = require(path.join(ROOT, 'src/market-analysis/dip-bounce-exit.js'));
-const SGL = require(path.join(ROOT, 'src/trading-engine/core/sell-gate-layer.js'));
 
 const LATE_ID = 'market_maker_late_pit';
 const NEW_FA_KEYS = ['dipActive', 'dipTriggerDropPct', 'dipPreHighMcap', 'dipReboundPct'];
@@ -182,56 +180,19 @@ check('C1 P31 condition ≡ 注册表；买 7 腿 P31 末位；P32 已删除；v
   assert.ok(!PACK_DEFINITION.buyLegs.some((l) => l.priority === 32), 'P32 已删除');
   assert.strictEqual(L31.pointType, LATE_ID);
   assert.strictEqual(L31.condition, LATE.condition);
-  assert.strictEqual(PACK_DEFINITION.sellLegs.length, 20);
+  assert.strictEqual(PACK_DEFINITION.sellLegs.length, 19);
   assert.deepStrictEqual(L31.signalGate, { maxTriggers: 6, recheckCondition: null, fpRetry: 0, bpPassLevels: ['good', 'neutral'], triggerCooldownSec: 60 });
   assert.strictEqual(validatePack(PACK_DEFINITION).valid, true);
 });
 
-console.log('D. 卖腿 dipBounceExit 改绑后段做市 + 卖出过滤门豁免');
-check('D1 dipBounceExit：主包末位 index 19（sell_19_0）/ 绑定 market_maker_late_pit / P0 立即全清', () => {
-  const leg = PACK_DEFINITION.sellLegs[PACK_DEFINITION.sellLegs.length - 1];
-  assert.strictEqual(leg.id, 'dipBounceExit');
-  assert.strictEqual(leg.condition, "boughtByPointType == 'market_maker_late_pit' AND (drawdownFromHighestSinceLastBuy <= -10 OR realHoldDuration >= 1800)");
-  assert.strictEqual(leg.bypassDebounce, true);
-  assert.strictEqual(leg.cards, 'all');
-  assert.strictEqual(leg.priority, 0);
-  assert.strictEqual(DIP_EXIT.DIP_BOUNCE_EXIT_BUY_TYPE, LATE_ID);
-  assert.strictEqual(DIP_EXIT.DIP_BOUNCE_EXIT_CONDITION, leg.condition);
-});
-check('D2 条件真值表：late_pit 持仓回撤 -10 或持有 1800s 触发；其它类型/未到线不触发', () => {
-  const ev = new ConditionEvaluator();
-  const cond = PACK_DEFINITION.sellLegs[PACK_DEFINITION.sellLegs.length - 1].condition;
-  const base = { boughtByPointType: LATE_ID, drawdownFromHighestSinceLastBuy: 0, realHoldDuration: 10 };
-  assert.strictEqual(ev.evaluate(cond, base), false);
-  assert.strictEqual(ev.evaluate(cond, { ...base, drawdownFromHighestSinceLastBuy: -10 }), true);
-  assert.strictEqual(ev.evaluate(cond, { ...base, drawdownFromHighestSinceLastBuy: -9.99 }), false);
-  assert.strictEqual(ev.evaluate(cond, { ...base, realHoldDuration: 1800 }), true);
-  assert.strictEqual(ev.evaluate(cond, { ...base, realHoldDuration: 1799 }), false);
-  assert.strictEqual(ev.evaluate(cond, { ...base, boughtByPointType: 'high_hold_retail', drawdownFromHighestSinceLastBuy: -50 }), false);
-});
-check('D3 卖出过滤门：dipBounceExit 签名命中 → famous/smart/machine/recovery 四个在场门豁免（其余腿不误豁免）', () => {
-  const leg = PACK_DEFINITION.sellLegs[PACK_DEFINITION.sellLegs.length - 1];
-  const otherLeg = PACK_DEFINITION.sellLegs.find((l) => l.id === 'hardStopLoss');
-  const cfg = {
-    famousHold: { maxSinceBuySec: 180, sellReleaseBnb: 0.4, releaseNoBuySec: 180, cheapExitBuyBnb: 0 },
-    smartHold: { enabled: true, maxSinceBuySec: 180, sellReleaseBnb: 0.4, releaseNoBuySec: 180, unwoundReleasePct: 0 },
-    machineHold: { enabled: true, minNetBuyBnb: 0.2, maxChg30Pct: 0 },
-    recoveryHold: { enabled: true, minPeakProfitPct: 80, maxLaunchPct: 40, minChg5Pct: 0 },
-  };
-  const factors = {
-    boughtByPointType: LATE_ID, profitPercent: 0, currentVsLaunchPct: 30, peakProfitPct: 100, chg5Pct: 5, chg30Pct: 0,
-    sinceLastFamousBigBuySec: 10, recentFamousSellBnb: 0, famousCopyWalletCircPct: 1, sinceLastFamousAnyBuySec: 10,
-    sinceLastSmartBigBuySec: 10, recentSmartSellBnb: 0, smartCopyWalletCircPct: 1, sinceLastSmartAnyBuySec: 10, smartBigPosRemainPct: null,
-    machineNetBuy180: 1, tokenAgeSec: 200,
-  };
-  const hit = SGL.evaluateSellGateArms(cfg, factors, leg, null);
-  assert.strictEqual(hit.dipBounceExitLeg, true);
-  assert.deepStrictEqual([hit.famous.hit, hit.smart.hit, hit.machine.hit, hit.recovery.hit], [false, false, false, false]);
-  assert.deepStrictEqual([hit.famous.exempt, hit.smart.exempt, hit.machine.exempt, hit.recovery.exempt],
-    ['dip_bounce_exit', 'dip_bounce_exit', 'dip_bounce_exit', 'dip_bounce_exit']);
-  const ctl = SGL.evaluateSellGateArms(cfg, factors, otherLeg, null);
-  assert.strictEqual(ctl.dipBounceExitLeg, false);
-  assert.deepStrictEqual([ctl.famous.hit, ctl.smart.hit, ctl.machine.hit, ctl.recovery.hit], [true, true, true, true]);
+console.log('D. 卖出侧不动（T387 修订三 用户裁定：一部分代币奔着出内盘去）');
+check('D1 主包卖腿 19 条（无 dipBounceExit；premiseFailExit 末位）；validatePack 通过', () => {
+  assert.strictEqual(PACK_DEFINITION.sellLegs.length, 19);
+  assert.ok(!PACK_DEFINITION.sellLegs.some((l) => l.id === 'dipBounceExit'));
+  assert.strictEqual(PACK_DEFINITION.sellLegs[PACK_DEFINITION.sellLegs.length - 1].id, 'premiseFailExit');
+  const sgl = fs.readFileSync(path.join(ROOT, 'src/trading-engine/core/sell-gate-layer.js'), 'utf8');
+  assert.ok(!sgl.includes('dip_bounce_exit') && !sgl.includes('dipBounceExitLeg') && !sgl.includes('dip-bounce-exit'), '卖出过滤门层无 T387 卖侧豁免残留');
+  assert.ok(!fs.existsSync(path.join(ROOT, 'src/market-analysis/dip-bounce-exit.js')), 'dip-bounce-exit.js 已删除');
 });
 
 console.log('E. 分类端到端：坑位子句是后段做市判据的一部分');
