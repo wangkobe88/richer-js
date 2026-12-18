@@ -11346,3 +11346,5 @@ AND tradedBlkCount >= 3 AND minMaxBlockSpan >= 3
 - 单测：`test/_test_profit_lock_exit.cjs`（37 条）更新 A4 五档期望 `[-20,-25,-30,-40,-45]`、B 真值表/档界/突变反证、C 案源帧（峰市值 30.99 属 27~40 档：−15.8% 不命中、−25% 命中）、D 段档界夹具同步；`test/_test_mm_shape_monitor.cjs` `PROFIT_LOCK_COND` 夹具同步。
 
 *验证*：`node test/_test_profit_lock_exit.cjs` 37/37、`node test/_test_mm_shape_monitor.cjs` 97/97、`node scripts/deploy-trading-strategy.cjs` dry-run 校验通过（卖腿 [17] P0(profitLockExit) 条件为新五档）。
+
+*部署*：主包 `trading-standard-v1` 已部署 **v155 → v156**（2026-12-18，182 隔离工作树 `/home/ubuntu/richer-js-t360x4` @ `5658b5df`，闸门 HEAD 硬断言 + 树内 PT237/FP123/条件串逐字断言 + `_test_profit_lock_exit` 37/37 + dry-run 校验通过后 `--commit`）。纯卖腿条件变更，PT237/FP123 不变；引用主包的实验重启生效。
