@@ -147,7 +147,7 @@ const BASE16 = 'tokenAgeSec >= 90 '
   + 'AND currentVsLaunchPct <= 300';
 const LATE_COND = BASE16 + ' ' + DIP_CLAUSES;
 check('B1 版本 PT235 / 类型总数 14 / 无 high_cap_dip_bounce', () => {
-  assert.strictEqual(POINT_TYPE_VERSION, 'PT240');
+  assert.strictEqual(POINT_TYPE_VERSION, 'PT241');
   assert.strictEqual(POINT_TYPES.length, 14);
   assert.ok(!POINT_TYPES.some((t) => t.id === 'high_cap_dip_bounce'));
   assert.strictEqual(POINT_TYPES[POINT_TYPES.length - 1].id, 'normal');

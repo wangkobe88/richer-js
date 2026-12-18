@@ -11502,3 +11502,21 @@ AND tradedBlkCount >= 3 AND minMaxBlockSpan >= 3
 *文档*：`docs/当前最优买卖策略.md` 顶部新增 T394 注记。
 
 *状态*：代码/单测/文档完成；主包 `trading-standard-v1` 与触发条件零改动、无需部署；新进程/回测/实盘重启吃 FP125/PT240；五窗引擎 A/B 未跑（静态仅方向，如需对拍按同代码 ctl vs arm 流程补跑）。
+
+---
+
+## T394 续 dev 自买仓已部分减持臂加 dev 当前持仓绝对值下界 `devHoldSupplyPct >= 6`（FP125 → FP126 / PT240 → PT241；2026-12-18 用户裁定「那我觉得还是加一个 devHoldSupplyPct >= 6 吧，怕未来再造成误伤」）
+
+*起因*：用户追问「dev 留存比这个策略的触发，是不是也应该是 dev 持仓足够大？」→ 说明现有 `devSelfBuySupplyPct >= 7.5 ∧ 留存 >50%` 已隐含买点 dev 当前持仓 >3.75% 总供应；按绝对持仓下限扫描（t384 五窗，命中集）：`>=5` → 20 票 5.0% −0.590 / `>=6` → 17 票 0 胜 −0.606（唯一赢家 SOLAR 留存 5.98% 被挡掉；净额变化仅 0.002 B）→ 用户裁定显式取 **6%**，避免未来在低持仓边界误伤。
+
+*实现*：
+- `src/market-analysis/factor-pre-buy-check.js`：`FACTOR_PREBUY_VERSION` FP125 → **FP126**；新增常量 `MM_DEV_PARTIAL_SELL_MIN_HOLD_PCT = 6` 并导出；`armMmDevPartialSell` 判据 = `devSelfBuySupplyPct >= 7.5 ∧ devHoldSupplyPct >= 6 ∧ devHoldSupplyPct > devSelfBuySupplyPct × 50% ∧ devHoldSupplyPct <= devSelfBuySupplyPct × 75% + ε`；门行 line 同步加 `devHoldSupplyPct >= 6` 子句与说明。
+- `src/market-analysis/point-type-router.js`：`POINT_TYPE_VERSION` PT240 → **PT241**（激活面/判据/主包零改动）。
+- 单测：`_test_mm_dev_partial_sell.cjs` 增常量与真值表（hold=6 恰线命中 / 5.9999 不命中 / 5.0001 不命中 / self=8 hold=6 命中）与门行 line 锁；版本锁 46 文件 FP125→FP126 / PT240→PT241。
+- 文档：`docs/当前最优买卖策略.md` 顶部新增 T394 续注记。
+
+*五窗静态（as-of fire 帧，同 T394 五窗口径）*：t384 命中 22 → **17 票 / 0 胜 17 负 / 净 −0.606 B / ROI −13.8%**（SOLAR +0.041 留存 5.98 被挡掉；案源窃听风云 6.06 仍命中 −0.030）；t387ctl 19→17 票 0 胜 −0.537；t388 18→16 票 0 胜 −0.474；t380 15→14 票 0 胜 −0.397。
+
+*验证*：`_test_mm_dev_partial_sell.cjs` 9/9；全量单测失败集与基线（origin/main f9057a91 之前的 23100c70 worktree）一致，其余相关测试全绿。
+
+*状态*：代码/单测/文档完成；主包/触发条件零改动、无需部署；新进程/重启吃 FP126/PT241；五窗引擎 A/B 未跑。

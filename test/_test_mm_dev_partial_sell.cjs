@@ -1,6 +1,6 @@
 #!/usr/bin/env node
 'use strict';
-// T394：做市买点帧门·dev 自买仓已部分减持臂 mm_dev_partial_sell（FP125 / PT240）零 DB 零网络单测
+// T394：做市买点帧门·dev 自买仓已部分减持臂 mm_dev_partial_sell（FP126 / PT241）零 DB 零网络单测
 // 起因：用户看 t384-w0 e10cc5f9 票 窃听风云 0x55589154564381863e60e775f5618343fe367777 信号页：
 //   「直观上看，无钱弱庄币」→ 读 ticks：dev 创建交易自买 0.7B＝11.23% 总供应，t+8s / t+10s 已连卖 2 笔 0.42B
 //   （自买 token 的 46%），买点（t+11.35s）留存 6.06%＝54%；买后 16s −15.1% 全清。
@@ -48,10 +48,11 @@ const viaPolicy = (policy, tf) => FP.evaluateFactorPreBuy(cleanSnapshot(), {
 });
 
 console.log('A. 判据真值表 + 常量 + 注册');
-check('A1 版本 FP125 / PT240；常量 7.5 / 50 / 75；注册：显式激活臂集含本臂、门码 [本臂]、类别=参与结构、确认帧补门跳过', () => {
-  assert.strictEqual(FP.FACTOR_PREBUY_VERSION, 'FP125');
-  assert.strictEqual(PTR.POINT_TYPE_VERSION, 'PT240');
+check('A1 版本 FP126 / PT241；常量 7.5 / 50 / 75；注册：显式激活臂集含本臂、门码 [本臂]、类别=参与结构、确认帧补门跳过', () => {
+  assert.strictEqual(FP.FACTOR_PREBUY_VERSION, 'FP126');
+  assert.strictEqual(PTR.POINT_TYPE_VERSION, 'PT241');
   assert.strictEqual(FP.MM_DEV_PARTIAL_SELL_MIN_SELFBUY_PCT, 7.5);
+  assert.strictEqual(FP.MM_DEV_PARTIAL_SELL_MIN_HOLD_PCT, 6);
   assert.strictEqual(FP.MM_DEV_PARTIAL_SELL_MIN_RETAIN_PCT, 50);
   assert.strictEqual(FP.MM_DEV_PARTIAL_SELL_MAX_RETAIN_PCT, 75);
   assert.ok(FP.ACTIVATION_ONLY_ARM_CODES.has(ARM));
@@ -65,17 +66,20 @@ check('A1 版本 FP125 / PT240；常量 7.5 / 50 / 75；注册：显式激活臂
   assert.ok(!stripped.factorCheckArmActivate.includes(ARM), '确认帧补门剔除本臂');
   assert.ok(pol('market_maker_regular_pit').factorCheckArmActivate.includes(ARM), '普通买点帧 policy 原样保留');
 });
-check('A2 真值表：案源值 11.23→6.06 命中；留存比 (50%,75%] 恰线；ε 容差；越线不命中', () => {
+check('A2 真值表：案源值 11.23→6.06 命中；持仓 ≥6% 下界；留存比 (50%,75%] 恰线；ε 容差；越线不命中', () => {
   const t = arm({ [K_SELF]: 11.227520402985512, [K_HOLD]: 6.062861017612177 });
   assert.strictEqual(t.hit, true);
   assert.strictEqual(t.retainPct, 54);
   assert.deepStrictEqual(arm({ [K_SELF]: 10, [K_HOLD]: 7.5 }), { hit: true, selfBuyPct: 10, holdPct: 7.5, retainPct: 75 });
-  assert.strictEqual(arm({ [K_SELF]: 10, [K_HOLD]: 5.0001 }).hit, true);
+  assert.strictEqual(arm({ [K_SELF]: 10, [K_HOLD]: 6 }).hit, true, '持仓恰 6% 命中');
+  assert.strictEqual(arm({ [K_SELF]: 10, [K_HOLD]: 5.9999 }).hit, false, '持仓不足 6% 不命中（防误伤）');
+  assert.strictEqual(arm({ [K_SELF]: 12, [K_HOLD]: 6.0001 }).hit, true, '自买 12% 留存恰 >50% 且持仓 ≥6 命中');
+  assert.strictEqual(arm({ [K_SELF]: 10, [K_HOLD]: 5.0001 }).hit, false, '留存 50.001% 但持仓 <6 → 不命中');
   assert.strictEqual(arm({ [K_SELF]: 10, [K_HOLD]: 5 }).hit, false, '留存恰 50%（未卖 ≥25%）不命中');
   assert.strictEqual(arm({ [K_SELF]: 10, [K_HOLD]: 7.5000005 }).hit, true, '0.750000 浮点边界 ε 容差内命中');
   assert.strictEqual(arm({ [K_SELF]: 10, [K_HOLD]: 7.51 }).hit, false, '留存 75.1% 不命中');
-  assert.strictEqual(arm({ [K_SELF]: 7.5, [K_HOLD]: 5.625 }).hit, true, 'self 恰 7.5 且 ratio 恰 0.75 → 命中');
-  assert.strictEqual(arm({ [K_SELF]: 7.49, [K_HOLD]: 5.0 }).hit, false, 'self 不足 7.5 不命中');
+  assert.strictEqual(arm({ [K_SELF]: 8.0, [K_HOLD]: 6.0 }).hit, true, 'self 8 / hold 6 / ratio 0.75 → 命中');
+  assert.strictEqual(arm({ [K_SELF]: 7.49, [K_HOLD]: 6.0 }).hit, false, 'self 不足 7.5 不命中');
   assert.strictEqual(arm({ [K_SELF]: 10, [K_HOLD]: 10 }).hit, false, '没卖不命中');
   assert.strictEqual(arm({ [K_SELF]: 10, [K_HOLD]: 3 }).hit, false, '卖超一半不命中');
 });
@@ -139,7 +143,7 @@ check('C1 门行末位=本臂：label / value / line / 类别 / 命中；键缺�
   const g = row(r);
   assert.strictEqual(g.label, '参与结构·dev 自买仓已部分减持（留存 50%~75%）');
   assert.ok(g.value.includes('11.23%') && g.value.includes('6.06%') && g.value.includes('54%'), g.value);
-  assert.ok(g.line.includes('devSelfBuySupplyPct >= 7.5') && g.line.includes('devHoldSupplyPct > devSelfBuySupplyPct × 50%') && g.line.includes('做市系四类型'), g.line);
+  assert.ok(g.line.includes('devSelfBuySupplyPct >= 7.5') && g.line.includes('devHoldSupplyPct >= 6') && g.line.includes('devHoldSupplyPct > devSelfBuySupplyPct × 50%') && g.line.includes('做市系四类型'), g.line);
   assert.strictEqual(g.category, 'participation');
   assert.strictEqual(g.hit, true);
   const miss = FP.evaluateFactorPreBuy(cleanSnapshot(), { armAllow: [ARM] });
@@ -159,13 +163,13 @@ check('C2 信号页类别镜像对锁 + 模板版本 ≥484 + 触发层条件不
 });
 check('C3 接线源码锁：FP 常量/臂函数/门行/类别/门码/onlyHits/buildFactorGates/导出；注册表激活四类型', () => {
   const fp = fs.readFileSync(path.join(ROOT, 'src', 'market-analysis', 'factor-pre-buy-check.js'), 'utf8');
-  assert.ok(fp.includes("const FACTOR_PREBUY_VERSION = 'FP125';") && fp.includes('function armMmDevPartialSell(tf)'));
-  assert.ok(fp.includes('const MM_DEV_PARTIAL_SELL_MIN_SELFBUY_PCT = 7.5;'));
+  assert.ok(fp.includes("const FACTOR_PREBUY_VERSION = 'FP126';") && fp.includes('function armMmDevPartialSell(tf)'));
+  assert.ok(fp.includes('const MM_DEV_PARTIAL_SELL_MIN_SELFBUY_PCT = 7.5;') && fp.includes('const MM_DEV_PARTIAL_SELL_MIN_HOLD_PCT = 6;'));
   assert.ok(fp.includes("id: 'mm_dev_partial_sell', label: '参与结构·dev 自买仓已部分减持（留存 50%~75%）',"));
   assert.ok(fp.includes("mm_dev_partial_sell: 'participation'") && fp.includes("mm_dev_partial_sell: ['mm_dev_partial_sell']"));
   assert.ok(fp.includes('...mmMicroBundleStreakCode, ...mmFirstBlockSmallBundleCode, ...mmUniformBuyAmountCode, ...mmDevPartialSellCode];'));
   assert.ok(fp.includes('mmMicroBundleStreak, mmFirstBlockSmallBundle, mmUniformBuyAmount, mmDevPartialSell, holderTrendLoss,'));
-  assert.ok(fp.includes('MM_DEV_PARTIAL_SELL_MIN_SELFBUY_PCT, MM_DEV_PARTIAL_SELL_MIN_RETAIN_PCT, MM_DEV_PARTIAL_SELL_MAX_RETAIN_PCT, MM_DEV_PARTIAL_SELL_EPS_PCT, armMmDevPartialSell,'));
+  assert.ok(fp.includes('MM_DEV_PARTIAL_SELL_MIN_SELFBUY_PCT, MM_DEV_PARTIAL_SELL_MIN_HOLD_PCT, MM_DEV_PARTIAL_SELL_MIN_RETAIN_PCT, MM_DEV_PARTIAL_SELL_MAX_RETAIN_PCT, MM_DEV_PARTIAL_SELL_EPS_PCT, armMmDevPartialSell,'));
   const rsrc = fs.readFileSync(path.join(ROOT, 'src', 'market-analysis', 'point-type-router.js'), 'utf8');
   assert.strictEqual((rsrc.match(/'mm_dev_partial_sell'/g) || []).length, 4, '注册表带引号臂码恰 4 处（做市系四类型）');
   assert.ok(rsrc.includes("'mm_micro_bundle_streak', 'mm_first_block_small_bundle', 'mm_uniform_buy_amount', 'mm_dev_partial_sell'],"));
