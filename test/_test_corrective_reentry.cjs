@@ -41,14 +41,14 @@ function check(name, fn) {
 const DOWN = 'downtrend_recovery_reentry';
 const STALL = 'stall_recovery_reentry';
 const POLICY = { factorCheckArms: 'skip', actFront: 'pass', cheatCheck: 'skip', buyPoint: 'stuffingOnly' };
-const DOWN_TYPE_COND = "(boughtByPointType == 'market_maker_rhythm_pit' OR boughtByPointType == 'market_maker_regular_pit' OR boughtByPointType == 'mm_early_confirm' OR boughtByPointType == 'market_maker_late_pit') AND lastExitKind == 'downtrend' "
+const DOWN_TYPE_COND = "(boughtByPointType == 'market_maker_rhythm_pit' OR boughtByPointType == 'market_maker_regular_pit' OR boughtByPointType == 'mm_early_confirm' OR boughtByPointType == 'market_maker_late_pit' OR boughtByPointType == 'late_pit_shakeout_reclaim') AND lastExitKind == 'downtrend' "
     + 'AND (riseLegSec >= 15 OR (chg5Pct > 0 AND chg10Pct > 0 AND chg30Pct > 0 AND surgeStartSec >= 15)) '
     + 'AND riseLegAmplPct >= 5 '
     + 'AND (riseConcentrationPct < 85 OR riseConcentrationPct IS NULL) '
     + 'AND (tradedBlkConcPct < 60 OR tradedBlkConcPct IS NULL) '
     + 'AND (tradedBlkChg5Pct >= 0 AND (tradedBlkChg5Pct < 40 OR tradedBlkConcPct < 60) OR tradedBlkChg5Pct IS NULL) '
     + 'AND secSinceLastExit <= 300 AND currentVsLaunchPct <= 100';
-const STALL_TYPE_COND = "(boughtByPointType == 'market_maker_rhythm_pit' OR boughtByPointType == 'market_maker_regular_pit' OR boughtByPointType == 'mm_early_confirm' OR boughtByPointType == 'market_maker_late_pit') AND lastExitKind == 'stall' "
+const STALL_TYPE_COND = "(boughtByPointType == 'market_maker_rhythm_pit' OR boughtByPointType == 'market_maker_regular_pit' OR boughtByPointType == 'mm_early_confirm' OR boughtByPointType == 'market_maker_late_pit' OR boughtByPointType == 'late_pit_shakeout_reclaim') AND lastExitKind == 'stall' "
     + 'AND (lastExitWeakZhuang != 1 OR lastExitWeakZhuang IS NULL) '
     + 'AND anchorTickIsBuy == 1 AND anchor15sMaxBuyBnb >= 0.05 '
     + 'AND (riseLegSec >= 15 OR (chg5Pct > 0 AND chg10Pct > 0 AND chg30Pct > 0 AND surgeStartSec >= 15)) '
@@ -73,10 +73,10 @@ console.log('A. classifyExitKind 纯函数（离场腿签名 → kind）');
         () => assert.strictEqual(classifyExitKind({ sellKind: 'detection', passGate: 'weak_zhuang', condition: 'realHoldDuration >= 60' }), 'weak_zhuang'));
     check('A5 做市专属卖腿 → mm_exit（T353；反证：hardStopLoss 的 != 排除臂不误归 / 尖刺 / 收益100%止盈仍 → other）',
         () => {
-            assert.strictEqual(f("(boughtByPointType == 'market_maker_rhythm_pit' OR boughtByPointType == 'market_maker_regular_pit' OR boughtByPointType == 'mm_early_confirm' OR boughtByPointType == 'market_maker_late_pit') AND blockGapLe1Pct64 < 75 AND profitPercent <= -20"), 'mm_exit');
-            assert.strictEqual(f("(boughtByPointType == 'market_maker_rhythm_pit' OR boughtByPointType == 'market_maker_regular_pit' OR boughtByPointType == 'mm_early_confirm' OR boughtByPointType == 'market_maker_late_pit') AND profitPercent <= -25 AND anchorTickIsBuy == 0"), 'mm_exit');
-            assert.strictEqual(f("(boughtByPointType == 'market_maker_rhythm_pit' OR boughtByPointType == 'market_maker_regular_pit' OR boughtByPointType == 'mm_early_confirm' OR boughtByPointType == 'market_maker_late_pit') AND profitPercent <= -10 AND (actTotalBnb < 1.4 OR (tradesPerSecSinceLaunch < 1.5 AND blockGapLe1Pct16 < 80))"), 'mm_exit');
-            assert.strictEqual(f("profitPercent <= -30 AND ((boughtByPointType != 'market_maker_rhythm_pit' AND boughtByPointType != 'market_maker_regular_pit' AND boughtByPointType != 'mm_early_confirm' AND boughtByPointType != 'market_maker_late_pit') OR boughtByPointType IS NULL)"), 'other');
+            assert.strictEqual(f("(boughtByPointType == 'market_maker_rhythm_pit' OR boughtByPointType == 'market_maker_regular_pit' OR boughtByPointType == 'mm_early_confirm' OR boughtByPointType == 'market_maker_late_pit' OR boughtByPointType == 'late_pit_shakeout_reclaim') AND blockGapLe1Pct64 < 75 AND profitPercent <= -20"), 'mm_exit');
+            assert.strictEqual(f("(boughtByPointType == 'market_maker_rhythm_pit' OR boughtByPointType == 'market_maker_regular_pit' OR boughtByPointType == 'mm_early_confirm' OR boughtByPointType == 'market_maker_late_pit' OR boughtByPointType == 'late_pit_shakeout_reclaim') AND profitPercent <= -25 AND anchorTickIsBuy == 0"), 'mm_exit');
+            assert.strictEqual(f("(boughtByPointType == 'market_maker_rhythm_pit' OR boughtByPointType == 'market_maker_regular_pit' OR boughtByPointType == 'mm_early_confirm' OR boughtByPointType == 'market_maker_late_pit' OR boughtByPointType == 'late_pit_shakeout_reclaim') AND profitPercent <= -10 AND (actTotalBnb < 1.4 OR (tradesPerSecSinceLaunch < 1.5 AND blockGapLe1Pct16 < 80))"), 'mm_exit');
+            assert.strictEqual(f("profitPercent <= -30 AND ((boughtByPointType != 'market_maker_rhythm_pit' AND boughtByPointType != 'market_maker_regular_pit' AND boughtByPointType != 'mm_early_confirm' AND boughtByPointType != 'market_maker_late_pit' AND boughtByPointType != 'late_pit_shakeout_reclaim') OR boughtByPointType IS NULL)"), 'other');
             assert.strictEqual(f('chg5Pct >= 30 AND profitPercent >= 20'), 'other');
             assert.strictEqual(f('profitPercent > 100 AND fallLegDepthPct >= 5'), 'other');
         });
@@ -194,7 +194,7 @@ console.log('D. 注册表两类型逐字锁（T371 起 mm_recovery_reentry/P30 �
             assert.strictEqual(R.POINT_TYPES[0].id, DOWN);
             assert.strictEqual(R.POINT_TYPES[1].id, STALL);
             assert.ok(!R.POINT_TYPES.some((t) => t.id === 'mm_recovery_reentry'));
-            assert.strictEqual(R.POINT_TYPE_VERSION, 'PT244');
+            assert.strictEqual(R.POINT_TYPE_VERSION, 'PT245');
         });
     check('D2 判据 / policy 逐字',
         () => {

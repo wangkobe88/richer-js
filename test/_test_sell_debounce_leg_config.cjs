@@ -473,7 +473,7 @@ const BT = { low_cap: WF, mid_cap: WM }; // T278 起 A/B byType 去 normal 档�
     ok(legs[13] === stopAFloor && legs[14] === stopBFloor && legs[15].id === 'bundlePumpExit' && legs[17].id === 'profitLockExit' && legs[18].id === 'premiseFailExit' && legs.length === 19 && !legs.some((l) => l.id === 'mmStopLoss'),
       'F11e ★ 地板臂在弱庄四腿之后（idx13/14）、bundlePumpExit / mmBreakdownExit / profitLockExit / premiseFailExit 后续追加；T387 修订三 数组 19 腿', legs.map((l) => l.id));
     const hard = byId('hardStopLoss');
-    ok(hard && hard.condition === "profitPercent <= -30 AND ((boughtByPointType != 'market_maker_rhythm_pit' AND boughtByPointType != 'market_maker_regular_pit' AND boughtByPointType != 'mm_early_confirm' AND boughtByPointType != 'market_maker_late_pit') OR boughtByPointType IS NULL)" // T313：排做市扩到两个做市买入类型（强势 / 普通）；T319 续二 + 早买待确认（SPT5）
+    ok(hard && hard.condition === "profitPercent <= -30 AND ((boughtByPointType != 'market_maker_rhythm_pit' AND boughtByPointType != 'market_maker_regular_pit' AND boughtByPointType != 'mm_early_confirm' AND boughtByPointType != 'market_maker_late_pit' AND boughtByPointType != 'late_pit_shakeout_reclaim') OR boughtByPointType IS NULL)" // T313：排做市扩到两个做市买入类型（强势 / 普通）；T319 续二 + 早买待确认（SPT5）
       && hard.priority === 2 && hard.cards === 'all' && hard.cooldownSec == null
       && same(eff(hard), W8), 'F12 硬止损 −30（兜底，T299 续六排做市）：冻结 3500ms · 证据 8 tick · 上限 120s · 无冷却', hard && { c: hard.condition, sd: hard.sellDebounce });
 
@@ -492,7 +492,7 @@ const BT = { low_cap: WF, mid_cap: WM }; // T278 起 A/B byType 去 normal 档�
 
     // 特殊情况类
     const mm = byId('mmShapeBreak');
-    ok(mm && mm.condition === "(boughtByPointType == 'market_maker_rhythm_pit' OR boughtByPointType == 'market_maker_regular_pit' OR boughtByPointType == 'mm_early_confirm' OR boughtByPointType == 'market_maker_late_pit') AND blockGapLe1Pct64 < 75 AND ((marketCap >= 13.4 AND profitPercent <= -20) OR (marketCap >= 8.1 AND marketCap < 13.4 AND drawdownFromHighestSinceLastBuy <= -30) OR ((marketCap < 8.1 OR marketCap IS NULL) AND drawdownFromHighestSinceLastBuy <= -40))" // T313：条件扩到两个做市买入类型（强势 / 普通）；T319 续二 + 早买待确认（SPT5）；T324：低市值档（mid_cap >=-30 / low_cap·normal >=-40）改用 drawdownFromHighestSinceLastBuy（自买入以来最高价回撤），high_cap 及以上保持 profitPercent <= -20
+    ok(mm && mm.condition === "(boughtByPointType == 'market_maker_rhythm_pit' OR boughtByPointType == 'market_maker_regular_pit' OR boughtByPointType == 'mm_early_confirm' OR boughtByPointType == 'market_maker_late_pit' OR boughtByPointType == 'late_pit_shakeout_reclaim') AND blockGapLe1Pct64 < 75 AND ((marketCap >= 13.4 AND profitPercent <= -20) OR (marketCap >= 8.1 AND marketCap < 13.4 AND drawdownFromHighestSinceLastBuy <= -30) OR ((marketCap < 8.1 OR marketCap IS NULL) AND drawdownFromHighestSinceLastBuy <= -40))" // T313：条件扩到两个做市买入类型（强势 / 普通）；T319 续二 + 早买待确认（SPT5）；T324：低市值档（mid_cap >=-30 / low_cap·normal >=-40）改用 drawdownFromHighestSinceLastBuy（自买入以来最高价回撤），high_cap 及以上保持 profitPercent <= -20
       && mm.priority === 1 && mm.cards === 'all' && mm.cooldownSec == null && eff(mm) === 'bypass', 'F16 做市形态破位（保留，v77 原样；T313 做市类型一个扩两个）：全清 · 立即卖', mm && { c: mm.condition });
     const spike = byId('spikeUpTrim');
     ok(spike && spike.condition === 'chg5Pct >= 30 AND profitPercent >= 20' && spike.priority === 5 && spike.cards === 1
@@ -502,7 +502,7 @@ const BT = { low_cap: WF, mid_cap: WM }; // T278 起 A/B byType 去 normal 档�
     // 分布
     ok(same(legs.filter((l) => eff(l) === 'bypass').map((l) => l.id), ['stallStop', 'mmShapeBreak', 'bundlePumpExit', 'mmBreakdownExit', 'premiseFailExit']), 'F18 立即卖恰 5 条（断流止损〔空窗零 tick 确认窗永不凑齐〕+ 做市破位 + T280g 捆绑拉盘〔作弊形状立即卖〕+ T342 做市币破位即卖 + T367 早买前提失效因子卖腿；T360 落定续五 高点回撤锁利改为确认窗）；T360 落定续五 profitLockExit 走 W15 确认窗 1500ms·3tick·60s');
     const mmBreak = byId('mmBreakdownExit');
-    ok(mmBreak && mmBreak.condition === "(boughtByPointType == 'market_maker_rhythm_pit' OR boughtByPointType == 'market_maker_regular_pit' OR boughtByPointType == 'mm_early_confirm' OR boughtByPointType == 'market_maker_late_pit') AND profitPercent <= -10 AND (actTotalBnb < 1.4 OR (tradesPerSecSinceLaunch < 1.5 AND blockGapLe1Pct16 < 80))"
+    ok(mmBreak && mmBreak.condition === "(boughtByPointType == 'market_maker_rhythm_pit' OR boughtByPointType == 'market_maker_regular_pit' OR boughtByPointType == 'mm_early_confirm' OR boughtByPointType == 'market_maker_late_pit' OR boughtByPointType == 'late_pit_shakeout_reclaim') AND profitPercent <= -10 AND (actTotalBnb < 1.4 OR (tradesPerSecSinceLaunch < 1.5 AND blockGapLe1Pct16 < 80))"
       && mmBreak.priority === 1 && mmBreak.cards === 'all' && mmBreak.maxExecutions == null && mmBreak.cooldownSec === 10 && eff(mmBreak) === 'bypass',
       'F18b ★ T342 做市币破位即卖：做市三类型 ∧ 浮亏 ≤−10% ∧（近10s成交额 <1.4 或 做市速率+每块交易节奏同时失效）· 全清 · 立即卖 · P1 · 冷却 10s · 位置 id sell_17_1', mmBreak && { c: mmBreak.condition, p: mmBreak.priority });
     ok(same(legs.filter((l) => same(eff(l), W15)).map((l) => l.id), ['spikeUpTrim', 'profitTakeProfit100', 'weakZhuangTime60', 'weakZhuangTime180', 'weakZhuangTime300', 'weakZhuangProfit50', 'profitLockExit'])

@@ -735,10 +735,10 @@ console.log('I. A/B 对拍包构造纯函数（scripts/mm-early-study/ab-definit
     assert.deepStrictEqual(leg.signalGate, regular.signalGate); assert.strictEqual(leg.cards, 4); assert.strictEqual(leg.buyPhase, 'first');
   });
   check('I7 ★落地后主库做市类型清单 = 旧清单 + 早买类型（末位）；对拍定义补丁后清单 ≡ 主库清单', () => {
-    assert.deepStrictEqual([...MM.MARKET_MAKER_BUY_TYPES], [...DEF.MM_TYPES_MAIN, DEF.TYPE_ID, 'market_maker_late_pit']);
+    assert.deepStrictEqual([...MM.MARKET_MAKER_BUY_TYPES], [...DEF.MM_TYPES_MAIN, DEF.TYPE_ID, 'market_maker_late_pit', 'late_pit_shakeout_reclaim']);
     assert.strictEqual(MM.isMarketMakerBuyType(DEF.TYPE_ID), true);
     assert.deepStrictEqual([...DEF.MM_TYPES_AB], [...DEF.MM_TYPES_MAIN, DEF.TYPE_ID]);
-    assert.strictEqual(MM.marketMakerBuyTypeCondition(), mmAb + " OR boughtByPointType == 'market_maker_late_pit'");
+    assert.strictEqual(MM.marketMakerBuyTypeCondition(), mmAb + " OR boughtByPointType == 'market_maker_late_pit' OR boughtByPointType == 'late_pit_shakeout_reclaim'");
   });
 }
 
