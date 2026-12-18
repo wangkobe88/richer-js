@@ -11680,3 +11680,21 @@ AND tradedBlkCount >= 3 AND minMaxBlockSpan >= 3
 *文档*：`CLAUDE.md` TPA 段更新为 conviction-v1 现状；台账本 T 案（T397）。
 
 *状态*：代码/单测/文档完成提交 push（无主包/PT/FP 变更、无需部署）；门缺省不激活，未跑引擎 A/B——如要启用按「五窗静态 → 同代码 ctl vs arm 引擎 A/B」流程，且先由用户裁定阈值/是否激活。
+
+## T387 方案A 续三（2026-12-18，用户「原先的微涨做市买入臂不变，你增加的波段做市买入臂再加入进去，就是那个有专属卖腿的策略」）双买腿并行 + 恢复波段坑位反弹专属卖腿 `dipBounceExit`（PT246 → PT247；FP128；主包 v163 → v164；卖腿 19 → 20）
+
+*改动*：恢复旧微涨趋势 `market_maker_late_pit`（旧 16 条 + P31 maxTriggers3/冷却30s）原样不变；独立候选类型 `late_pit_shakeout_reclaim` 改为**波段坑位反弹做市买入臂**：
+- 判据 = 结构核心 10 条（`tokenAgeSec >= 90 ∧ actTotalBnb >= 1.4 ∧ actTotalBnb60s >= 4 ∧ blockGapLe1Pct64 >= 60 ∧ bundle2WalletBnbShareWin32Pct >= 60 ∧ firstBlockBuySupplyPct < 25 ∧ tradedBlkWin60s >= 16 ∧ minMaxBlockSpan >= 8 ∧ athVsLaunchPct <= 500 ∧ currentVsLaunchPct <= 300`）∧ 坑位反弹确认 `dipActive == 1 ∧ dipTriggerDropPct <= -12 ∧ dipReboundPct >= 2`（FA 15s 滚动高点急跌 ≤−12% 事件存活 15s 内自坑底反弹 ≥2%）；不含旧微涨的 6 条平滑/短窗流速子句；P32 `maxTriggers 6 / triggerCooldownSec 60`；policy 同做市；排位在 `market_maker_late_pit` 之前。
+- 恢复 `src/market-analysis/dip-bounce-exit.js` 与主包专属卖腿 `dipBounceExit`（追加卖腿末位 index20 → `sell_19_0`，cards:'all'、priority 0、立即卖、无冷却）：`boughtByPointType == 'late_pit_shakeout_reclaim' AND (drawdownFromHighestSinceLastBuy <= -10 OR realHoldDuration >= 1800)`；`sell-gate-layer` 恢复 `dip_bounce_exit` 豁免（famous/smart/machine/recovery 四在场门豁免）。
+- Web 短名 `late_pit_shakeout_reclaim: '波段坑位'`；单测 `_test_mm_shakeout_reclaim` 扩至 11 条（含专属卖腿真值表 + 四门豁免 + 独立波段形态反证）；主包 v164 已部署（提交 `d6fe3923`，PT247/FP128）。
+- 全量单测仅剩既有 29 基线失败（`_test_replay_yield` 偶发重跑通过）。
+
+*五窗同代码 A/B（`d6fe3923` / PT247 / FP128 / 冻结包 v164；FROZEN_MODE=all；串行干净跑；对照=旧微涨 late_pit + 波段候选关，处理=旧微涨 late_pit + 波段坑位反弹臂（含专属 dipBounceExit））*：
+- 对照：`t387ictl-w0` 85c0c4ff 101票/33.7%/+0.1185；`t387ictl-w1` f36dfd43 254/37.0%/+5.1079；`t387ictl-w2` b39a0ce5 235/33.2%/+6.4758；`t387ictl-w3` 2e851dd8 160/36.9%/+4.3721；`t387ictl-w4` b04682d7 57/36.8%/+3.1488 → **807票 / 286胜(35.44%) / +19.2231B / 成本168.20 / ROI 11.43% / 841回合**。
+- 处理：`t387i-w0` 8ba1030d 112票/37.5%/+0.3974；`t387i-w1` 4abb60a7 281/39.9%/+5.6612；`t387i-w2` b5946b5e 267/31.1%/+5.8188；`t387i-w3` 57c71baa 193/39.9%/+4.9712；`t387i-w4` 75fccda0 72/37.5%/+2.9558 → **925票 / 341胜(36.86%) / +19.8044B / 成本192.00 / ROI 10.31% / 960回合**。
+- **Δ：票 +118 / 胜 +55 / 胜率 +1.43pt / 净 +0.5813B / 成本 +23.80 / ROI −1.11pt**；逐窗净 Δ w0 +0.2789 / w1 +0.5533 / w2 −0.6570 / w3 +0.5991 / w4 −0.1930（三正两负）。
+- 候选自身：188 回合 / 37.8%胜 / 净 +1.5935B / 成本37.60 / ROI 4.24%；**五窗净额全正**（w0 +0.0951 / w1 +0.2176 / w2 +0.7000 / w3 +0.5652 / w4 +0.0158），相比续二（19%胜、4/5 窗弱/负）专用卖腿 + 坑底反弹入场显著恢复质量；旧 late_pit 处理侧 74 回合 +1.7285B（ROI11.68%），对照 131 回合 +2.1623B（ROI8.25%）。
+- 完整性：10/10 DB trades=回放成功数；ERROR=0 / WRITE_FAIL=0 / GATE_EXC=0；`tmp-round-pnl` 逐票对账通过。所有实验行保留未删。
+- 结论：把「微涨腿」与「波段坑位反弹腿（专属卖腿）」拆成并行双腿后，组合净额转正 +0.5813B、胜率 +1.43pt，且候选五窗全正；但组合 ROI −1.11pt（候选自身 ROI 4.24% 低于基线 11.43%，靠更多交易量换净额）。候选保持 `active:false`，是否启用/是否进一步调参待用户裁定。
+
+*文档*：`docs/当前最优买卖策略.md` 顶部追加注记。
