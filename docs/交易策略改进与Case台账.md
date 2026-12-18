@@ -11753,3 +11753,17 @@ AND tradedBlkCount >= 3 AND minMaxBlockSpan >= 3
 - 完整性：5/5 交易全成功（回放交易数 240/603/583/416/161 = DB trades 行数）、收益统计已写入、逐票对账全部通过、WRITE_FAIL=0、GATE_EXC=0；ERROR=w0 1 / w1 113 / w2 0 / w3 0 / w4 0——w0/w1 全部为 `[BacktestWriteBuffer] 更新信号失败: TypeError: fetch failed`（Supabase 瞬时抖动，同 T380/T384/T387 形态）；w1 有 19 条买信号未匹配（更新信号失败）归 unknown（+0.0701 B），回合口径合计 +19.4423 与官方 +19.8044 差 0.3622；分类型表 `late_pit_shakeout_reclaim` 相应比 t387i 干净跑少 2 回合（186 回合 / +1.5480 vs 188 / +1.5935）。对窗口票级交易/官方统计零影响。w0/w1 是否需要干净重跑待用户裁定。
 
 *状态*：整合验证跑批（未改代码/包/注册表）；`t398-w0..w4` 留库，`t380`/`t387*` 既有实验行未删。
+
+---
+
+## T387 方案A 续五 后段做市双臂加「持续热度」门控（PT249 → PT250；主包 P31/P32 两层同文，v164 → v165 待部署；2026-12-18）
+
+*起因（用户）*：看 ≥3600s 老币信号页后指出「这两个买入臂，希望买入的都是交易热度持续的代币。买入点位虽然要求了年龄，但是看起来不够，对于交易总额应该有一个基础要求，并且也得是持续热度交易了一定时间（可能至少 1.5 分钟），而不是虽然币龄大，但是刚开始有热度」，并要求「你看看加个门控」。
+
+*数据佐证（t398-w0..w4 执行买入 256 回合 / 256 票，PT248；t398 五窗 late_pit 两类型 70+186 回合）*：
+- ≥3600s 老币 24 回合（24 票）：净额仅 −0.0093B / 胜率 16.7%；按附近原始 tick 计算，近 90s 有成交的 10s 桶数中位 5/9（<3600s 为 9/9）、(60,90]s 成交额中位 0.00B（young 2.37）、`tradesPerSecSinceLaunch` 全部 <0.02（young 中位 0.93）——确为「币龄大但刚开始热度」。
+- 候选门控静态回放（仅对执行回合按 fire 时因子过滤；非引擎 A/B、未建模延迟再触发）：base 256 回合 / 35.9% / +3.4039B / cost 51.2 / ROI 6.65% → 门控后 181 回合 / 37.6% / +2.3109B / cost 36.2 / ROI 6.38%；老币 0/24 保留；top10 赢家保留 5/10（被切：羊高 0.327 / 奥恩 0.284 / 羊羔子 0.270 / BNCT 0.254 / Jobless 0.186）。分类型：market_maker_late_pit 70→51 回合 / 净 1.8559→1.0007B / ROI 13.26→9.81%；late_pit_shakeout_reclaim 186→130 回合 / 净 1.5480→1.3102B / ROI 4.16→5.04%。逐窗净额：w0 −0.0864 / w1 +0.7714 / w2 +1.5484 / w3 +0.0728 / w4 +0.0047。**静态看净额 −1.09B、ROI −0.27pt，主要因为砍掉若干短期突发大赢家；实际效果待五窗引擎 A/B（延迟再触发可能部分补回）。**
+
+*改动*：`src/market-analysis/point-type-router.js` `late_pit_shakeout_reclaim` 与 `market_maker_late_pit` 判据在 `tokenAgeSec >= 90` 后同加五子句：
+`sinceFirstTradeSec >= 90`（距首笔可靠买价 ≥90s，交易已持续 ≥1.5min）∧ `tradesPerSecSinceLaunch >= 0.19`（全程平均笔速；滤老币刚起热度）∧ `lifetimeTradeVolumeBnb >= 8.8`（全史累计成交总额基础线；线=样本 p10 附近避开类整数线）∧ `actTotalBnb60Ex15 >= 0.12`（15–60s 前段成交额）∧ `actTotalBnb90Ex60 >= 0.12`（60–90s 前段成交额；与近期 10s/30s/60s 条件合起=热度贯穿 90s）。`POINT_TYPE_VERSION` PT249→**PT250**；`scripts/deploy-trading-strategy.cjs` P31/P32 condition 同步（主包 v164→v165 待部署）；`FourMemeFactorAggregator.js` `_SUBSET_FAST_KEY_LIST` 补 `actTotalBnb90Ex60`（判据新引用键保持子集快路径）。零新 FA 键。单测 `_test_mm_late_type` 20/20、`_test_mm_shakeout_reclaim` 11/11、受影响全部单测（50 文件）通过；PT 版本锁测试同步 PT250。
+

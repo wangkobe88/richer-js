@@ -1259,7 +1259,7 @@ const _TRIGGER_CHEAP_KEY_SET = new Set(_TRIGGER_CHEAP_KEY_LIST);
 // 键时显式回退原 _buildFactorMap({neededKeys})（慢路径，语义不变）。
 const _SUBSET_FAST_KEY_LIST = [
     'actTotalBnb', 'actTotalBnb15s', 'actTotalBnb300s', 'actTotalBnb30s', 'actTotalBnb60Ex15',
-    'actTotalBnb60Ex15Buy', 'actTotalBnb60s', 'actTotalBnb90Ex60Buy', 'actTotalBnb90s', 'age',
+    'actTotalBnb60Ex15Buy', 'actTotalBnb60s', 'actTotalBnb90Ex60', 'actTotalBnb90Ex60Buy', 'actTotalBnb90s', 'age',
     'actTradesPerSec', 'actTradesPerSec30s', 'tradedBlkWin30s', 'tradedBlkWin60s',
     'anchor15sMaxBuyBnb', 'anchorTickIsBuy', 'athVsFloorPct', 'athVsLaunchPct', 'bigBuyersCount',
     'bigBuyersHeldDust', 'blockGapLe1Pct16', 'blockGapLe1Pct64', 'boughtByPointType',

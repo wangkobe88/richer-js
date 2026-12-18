@@ -17,6 +17,9 @@ const T0 = 1700000000000;
 const CAND_ID = 'late_pit_shakeout_reclaim';
 const LATE_ID = 'market_maker_late_pit';
 const LATE_COND = 'tokenAgeSec >= 90 '
+  + 'AND sinceFirstTradeSec >= 90 AND tradesPerSecSinceLaunch >= 0.19 '
+  + 'AND lifetimeTradeVolumeBnb >= 8.8 '
+  + 'AND actTotalBnb60Ex15 >= 0.12 AND actTotalBnb90Ex60 >= 0.12 '
   + 'AND actTotalBnb >= 1.4 AND actTotalBnb30s >= 2.5 AND actTotalBnb60s >= 4 '
   + 'AND actTradesPerSec >= 1.5 AND actTradesPerSec30s >= 1.5 '
   + 'AND blockGapLe1Pct16 >= 80 AND blockGapLe1Pct64 >= 60 '
@@ -28,6 +31,9 @@ const LATE_COND = 'tokenAgeSec >= 90 '
   + 'AND athVsLaunchPct <= 500 '
   + 'AND currentVsLaunchPct <= 300';
 const CAND_COND = 'tokenAgeSec >= 90 '
+    + 'AND sinceFirstTradeSec >= 90 AND tradesPerSecSinceLaunch >= 0.19 '
+    + 'AND lifetimeTradeVolumeBnb >= 8.8 '
+    + 'AND actTotalBnb60Ex15 >= 0.12 AND actTotalBnb90Ex60 >= 0.12 '
     + 'AND actTotalBnb >= 1.4 AND actTotalBnb60s >= 4 '
     + 'AND blockGapLe1Pct64 >= 60 '
     + 'AND bundle2WalletBnbShareWin32Pct >= 60 '
@@ -106,8 +112,8 @@ check('A4 子集快速路径与完整路径逐键对拍 + getFactorKeys/FactorBu
 console.log('B. 注册表：late_pit 恢复旧判据 + 新候选类型（active:false）');
 const LATE = POINT_TYPES.find((t) => t.id === LATE_ID);
 const CAND = POINT_TYPES.find((t) => t.id === CAND_ID);
-check('B1 PT249 / 15 类型 / late_pit 旧 16 条判据逐字恢复 / policy 不变', () => {
-  assert.strictEqual(POINT_TYPE_VERSION, 'PT249');
+check('B1 PT250 / 15 类型 / late_pit 旧 16 条判据逐字恢复 / policy 不变', () => {
+  assert.strictEqual(POINT_TYPE_VERSION, 'PT250');
   assert.strictEqual(POINT_TYPES.length, 15);
   assert.ok(!POINT_TYPES.some((t) => t.id === 'high_cap_dip_bounce'));
   assert.strictEqual(LATE.active, true);
@@ -130,7 +136,9 @@ check('B2 候选类型：active:true 缺省启用 / 判据 = 结构核心10 ∧ 
 });
 check('B3 分类端到端：候选缺省激活且坑位确认成立优先；候选显式停用回落 late_pit；dipActive=0 落 late_pit', () => {
   const base = {
-    tokenAgeSec: 90, actTotalBnb: 1.4, actTotalBnb30s: 2.5, actTotalBnb60s: 4,
+    tokenAgeSec: 90, sinceFirstTradeSec: 90, tradesPerSecSinceLaunch: 0.19, lifetimeTradeVolumeBnb: 8.8,
+    actTotalBnb60Ex15: 0.12, actTotalBnb90Ex60: 0.12,
+    actTotalBnb: 1.4, actTotalBnb30s: 2.5, actTotalBnb60s: 4,
     actTradesPerSec: 1.5, actTradesPerSec30s: 1.5, blockGapLe1Pct16: 80, blockGapLe1Pct64: 60,
     bundle2WalletBnbShareWin32Pct: 60, firstBlockBuySupplyPct: 24.99, tradedBlkWin60s: 16,
     minMaxBlockSpan: 8, priceVsMean180Pct: 10, chg30Pct: 0, athVsLaunchPct: 500, currentVsLaunchPct: 300,
