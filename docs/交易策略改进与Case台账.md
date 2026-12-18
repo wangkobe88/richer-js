@@ -11882,3 +11882,10 @@ AND tradedBlkCount >= 3 AND minMaxBlockSpan >= 3
 - 对比上轮 PT251 ctl（`t387x6ctl-w0..w4`：875票/329胜 37.60%/+20.2459B/ROI11.15%；候选147回合/+1.6824B/ROI5.72%）：本轮 PT255 对照（含 PT253 的 P31 [120,450) 与对象过滤层）票 −80 / 净 −1.6717B / ROI +0.09pt、候选 147→74 回合/净 1.6824→0.2974B/ROI5.72→2.01%；与 PT256 的差 +0.20pt ROI 见上，跨轮改动非单变量。
 - 完整性：10/10 RC=0、收益统计已写入、逐票对账通过、WRITE_FAIL=0、GATE_EXC=0；`[ERROR]` 全为 Supabase 瞬时 `更新信号失败: fetch failed`（ctl w0 7/w1 5/w2 151/w3 100/w4 0=263；arm w0 0/w1 23/w2 102/w3 0/w4 12=137）；买信号未匹配 ctl 1/3/24/13/0（unknown 41 回合 +1.9734B），arm 0/1/16/0/0（unknown 17 回合 +1.4108B），官方口径不受影响；runner 因 ERROR rc=1。
 - 结论：浅坑+反弹≥5 的点位在对象过滤层之上把候选 ROI 2.01%→2.72%、整体 ROI 11.24%→11.44%，但净额 −0.1313B、票 −19、胜率 −0.75pt；代价是候选 74→45 回合、收益来源更窄。是否保留/调整（如 rebound≥4 / drop 上界 -13 等）待用户裁定。
+
+### T387 方案A 续八后裁定：`late_pit_shakeout_reclaim` 注册表停用（PT256 → PT257；用户「这一臂设置为不激活（ROI实在太低了）」）
+
+- 裁定：用户看完续八 A/B（候选 45 回合 / ROI 2.72%、整体 ROI 11.44% 但净额 −0.1313B / 候选 ROE 低）后裁定该臂设置为不激活。
+- 代码：`src/market-analysis/point-type-router.js` `late_pit_shakeout_reclaim.active` `true → false`；判据（对象过滤层 + 结构核心10 + 浅坑反弹点位）、P32 包腿、专属卖腿 `dipBounceExit`、做市类型清单（`market-maker-types.js`）均留档不动；`POINT_TYPE_VERSION` PT256 → **PT257**。主包 `PACK_DEFINITION` 不变（P32 仍在包内；type inactive 时引擎按 `disabledLegs` 不组装 P32）。
+- 单测：`_test_mm_shakeout_reclaim.cjs` B2 改 active:false / 默认有效表 false / 显式覆盖 true 可启用，B3 用显式覆盖表测分类；同步默认激活断言：`_test_strategy_pack`（E1d/E7a/F2 停用列表与 disabledLegs=[27,32]、P32 不组装）、`_test_point_types_picker`（A8/A9/A11 activeN 7 / disabledLegs [P27,P32]）、`_test_point_type_router` G12、`_test_mm_regular_type` A3、全部 PT257 版本锁；受影响 52 个测试文件全通过。
+- 影响口径：新实验/无实验级覆盖默认停用；存量实验 `config.pointTypes.active.late_pit_shakeout_reclaim=true` 的实验级覆盖仍生效（需用 `--point-types`/改覆盖表才关）。主包 DB v165 仍待部署（PT253 P31 / PT257 registry）。

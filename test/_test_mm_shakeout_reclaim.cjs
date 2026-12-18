@@ -28,7 +28,7 @@ const LATE_COND = 'tokenAgeSec >= 120 '
   + 'AND priceVsMean180Pct >= 10 AND chg30Pct >= 0 '
   + 'AND athVsLaunchPct <= 500 '
   + 'AND currentVsLaunchPct <= 300';
-// T387 方案A 续七（PT256）+ 续八（PT256）：对象过滤层（sinceFirstTradeSec>=120 ∧ lifetimeTradeVolumeBnb>=8 ∧ sinceLaunchTrades>=80）→ 点位=结构核心 10 条 ∧ 浅坑反弹确认（dipTriggerDropPct ∈ [-15,-12] ∧ dipReboundPct >= 5）
+// T387 方案A 续七（PT257）+ 续八（PT257）：对象过滤层（sinceFirstTradeSec>=120 ∧ lifetimeTradeVolumeBnb>=8 ∧ sinceLaunchTrades>=80）→ 点位=结构核心 10 条 ∧ 浅坑反弹确认（dipTriggerDropPct ∈ [-15,-12] ∧ dipReboundPct >= 5）
 const CAND_COND = 'tokenAgeSec >= 90 '
     + 'AND tokenAgeSec < 420 '
     + 'AND sinceFirstTradeSec >= 120 '
@@ -112,8 +112,8 @@ check('A4 子集快速路径与完整路径逐键对拍 + getFactorKeys/FactorBu
 console.log('B. 注册表：late_pit [120,450) 形态16条 + 候选类型（结构核心10 ∧ 坑位反弹，active:true）');
 const LATE = POINT_TYPES.find((t) => t.id === LATE_ID);
 const CAND = POINT_TYPES.find((t) => t.id === CAND_ID);
-check('B1 PT256 / 15 类型 / late_pit [120,450) 形态16条判据 / policy 不变', () => {
-  assert.strictEqual(POINT_TYPE_VERSION, 'PT256');
+check('B1 PT257 / 15 类型 / late_pit [120,450) 形态16条判据 / policy 不变', () => {
+  assert.strictEqual(POINT_TYPE_VERSION, 'PT257');
   assert.strictEqual(POINT_TYPES.length, 15);
   assert.ok(!POINT_TYPES.some((t) => t.id === 'high_cap_dip_bounce'));
   assert.strictEqual(LATE.active, true);
@@ -124,12 +124,12 @@ check('B1 PT256 / 15 类型 / late_pit [120,450) 形态16条判据 / policy 不�
   });
   assertPointTypesValid([...mkFA().getFactorKeys()]);
 });
-check('B2 候选类型：active:true 缺省启用 / 判据 = 结构核心10 ∧ 坑位反弹确认（dipActive/dipTriggerDropPct/dipReboundPct，不含平滑趋势6子句）/ 排位紧邻 late_pit 之前 / 常量导出', () => {
+check('B2 候选类型：active:false 缺省不激活（PT257 停用；实验级可显式启用）/ 判据 = 结构核心10 ∧ 浅坑反弹确认 / 排位紧邻 late_pit 之前 / 常量导出', () => {
   assert.ok(CAND);
-  assert.strictEqual(CAND.active, true);
+  assert.strictEqual(CAND.active, false);
   assert.strictEqual(CAND.condition, CAND_COND);
   assert.strictEqual(PTR.LATE_PIT_SHAKEOUT_RECLAIM_CONDITION, CAND_COND);
-  // ★续六回退（PT256）：候选不含 6 条平滑趋势/短窗流速子句（与 P31 形态 16 条不同）
+  // ★续六回退（PT257）：候选不含 6 条平滑趋势/短窗流速子句（与 P31 形态 16 条不同）
   for (const frag of ['actTotalBnb30s', 'actTradesPerSec', 'blockGapLe1Pct16', 'priceVsMean180Pct', 'chg30Pct']) {
     assert.ok(!CAND.condition.includes(frag), `候选判据不应含 late_pit 形态子句：${frag}`);
   }
@@ -144,7 +144,8 @@ check('B2 候选类型：active:true 缺省启用 / 判据 = 结构核心10 ∧ 
   const ids = POINT_TYPES.map((t) => t.id);
   assert.strictEqual(ids.indexOf(CAND_ID) + 1, ids.indexOf(LATE_ID));
   assert.deepStrictEqual(CAND.policy, LATE.policy);
-  assert.strictEqual(effectivePointTypeActive(null)[CAND_ID], true);
+  assert.strictEqual(effectivePointTypeActive(null)[CAND_ID], false);
+  assert.strictEqual(effectivePointTypeActive({ [CAND_ID]: true })[CAND_ID], true);
 });
 check('B3 分类端到端：候选缺省激活且坑位确认成立优先；候选显式停用回落 late_pit；dipActive=0 落 late_pit', () => {
   const base = {
@@ -155,8 +156,8 @@ check('B3 分类端到端：候选缺省激活且坑位确认成立优先；候�
     minMaxBlockSpan: 8, priceVsMean180Pct: 10, chg30Pct: 0, athVsLaunchPct: 500, currentVsLaunchPct: 300,
     dipActive: 1, dipTriggerDropPct: -12, dipReboundPct: 5,
   };
-  const effOn = effectivePointTypeActive(null);
-  const effOff = { ...effOn, [CAND_ID]: false };
+  const effOn = effectivePointTypeActive({ [CAND_ID]: true });
+  const effOff = effectivePointTypeActive(null);
   assert.strictEqual(classifyPointType(base, effOn).type, CAND_ID);
   assert.strictEqual(classifyPointType(base, effOff).type, LATE_ID);
   assert.strictEqual(classifyPointType({ ...base, dipActive: 0 }, effOn).type, LATE_ID);

@@ -60,7 +60,7 @@ const snapOf = (c, extra) => buildBuyPointSnapshot(mkRows(c), META_OF(c), { capp
 console.log(`A. 纯函数真值表 armPriorBuyersGone / priorBuyersStats（版本 ${FP.FACTOR_PREBUY_VERSION}）`);
 check('A1 版本 FP75 + 常量（0.03 / 5 / 25 / 3 / 0.001）+ 注册三件（显式激活臂集末位、门码、类别=参与结构）', () => {
   assert.strictEqual(FP.FACTOR_PREBUY_VERSION, 'FP128');
-  assert.strictEqual(PTR.POINT_TYPE_VERSION, 'PT256');
+  assert.strictEqual(PTR.POINT_TYPE_VERSION, 'PT257');
   assert.deepStrictEqual([FP.PRIOR_BUYERS_GONE_DECENT_BNB, FP.PRIOR_BUYERS_GONE_MIN_WALLETS, FP.PRIOR_BUYERS_GONE_MAX_HOLD_PCT, FP.PRIOR_BUYERS_GONE_TRIGGER_SKIP_SEC, FP.PRIOR_BUYERS_GONE_DUST_BNB], [0.03, 5, 25, 3, 0.001]);
   assert.ok(FP.ACTIVATION_ONLY_ARM_CODES.has(ARM));
   assert.deepStrictEqual(FP.GATE_ARM_CODES[ARM], [ARM]);
@@ -278,7 +278,7 @@ check('C8 版本注记：注册表 / 因子门源码的版本行都写明本臂�
   const rsrc = fs.readFileSync(path.join(ROOT, 'src/market-analysis/point-type-router.js'), 'utf8');
   const fsrc = fs.readFileSync(path.join(ROOT, 'src/market-analysis/factor-pre-buy-check.js'), 'utf8');
   // 版本行会随新臂 / 新类型继续前移：只要求「版本行里写明 PT145=T313 续十四（做市两版并存）、PT143=T313 续十三 续二 与 prior_buyers_gone」
-  assert.ok(/const POINT_TYPE_VERSION = 'PT(145|146|147|148|149|151|152|153|154|155|156|157|158|159|160|161|162|163|164|165|166|167|168|169|170|171|172|173|174|175|176|178|179|180|181|182|183|184|185|186|187|188|189|190|191|192|193|194|195|196|197|198|199|200|201|202|203|204|205|206|207|208|211|212|213|214|215|216|217|218|219|220|221|222|223|224|225|226|227|228|229|230|231|232|233|234|235|236|237|238|239|240|241|242|243|244|245|246|247|248|249|250|251|252|253|254|255|256)';.*T313 续十四.*T313 续十三 续二.*prior_buyers_gone/.test(rsrc), '注册表版本行');
+  assert.ok(/const POINT_TYPE_VERSION = 'PT(145|146|147|148|149|151|152|153|154|155|156|157|158|159|160|161|162|163|164|165|166|167|168|169|170|171|172|173|174|175|176|178|179|180|181|182|183|184|185|186|187|188|189|190|191|192|193|194|195|196|197|198|199|200|201|202|203|204|205|206|207|208|211|212|213|214|215|216|217|218|219|220|221|222|223|224|225|226|227|228|229|230|231|232|233|234|235|236|237|238|239|240|241|242|243|244|245|246|247|248|249|250|251|252|253|254|255|256|257)';.*T313 续十四.*T313 续十三 续二.*prior_buyers_gone/.test(rsrc), '注册表版本行');
   assert.ok(/const FACTOR_PREBUY_VERSION = 'FP(75|76|77|78|79|80|81|82|83|84|85|86|87|89|90|91|92|93|94|95|96|98|99|100|101|102|103|104|105|106|107|108|109|110|111|112|113|114|115|116|117|118|119|120|121|122|123|124|125|126|127|128)';.*T313 续十三.*prior_buyers_gone/.test(fsrc), '因子门版本行');
   const cold = rsrc.slice(rsrc.indexOf("id: 'famous_holder_cold_pit'"), rsrc.indexOf("id: 'strongbacker_solo_dance'"));
   assert.ok(cold.includes("factorCheckArmActivate: ['prior_buyers_gone']"), '冷寂坑');
