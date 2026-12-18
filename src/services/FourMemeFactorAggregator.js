@@ -207,6 +207,13 @@ const SLAM_NO_COVER_TYPES = Object.freeze(['mm_early_confirm', 'market_maker_reg
 //   会放进赢家（R2 42 票 +0.294；块差≤2 13 票含 BPQW +0.07）→ 必须严格相邻且 ≥3 块。
 const MICRO_BUNDLE_MIN_WALLETS = 6;
 const MICRO_BUNDLE_MAX_PER_WALLET_MEDIAN_BNB = 0.08;
+// T389 做市买点帧门·买单额度同区间（单庄分仓）两键原料口径（2026-12-18 用户看 t384-w0 票 666
+//   0x8e4862f8b3659c47d323d4690426c55be5957777 信号页「所有的买入额度，基本上都在一个区间，这种单庄币的味道
+//   非常浓」）——「核心带」= 去尘买单（bnb_amount >= 0.01）中金额 >= 中位买额 × 0.5 的部分；
+//   buyAmountCoreCount = 核心带买单笔数；buyAmountCoreRatio = 核心带最大买额 ÷ 最小买额（核心带 <2 笔 → null
+//   fail-open）。原料 state._buyAmountsAll（全史买单金额列表，钱包段唯一汇合点恰计一次、序无关）。
+const BUY_AMOUNT_CORE_DUST_BNB = 0.01;
+const BUY_AMOUNT_CORE_HALF_MEDIAN_FACTOR = 0.5;
 // T387 后段做市「坑位反弹」状态机（market_maker_late_pit 判据键载体）：
 //   可靠价流上维护 15s 滚动最高（单调队列）；自滚动高点急跌 <= -12% 触发一次「坑位事件」，
 //   事件 15s 内跟踪坑底与自坑底反弹 %；两次触发间隔 60s 冷却（与静态研究口径一致）。
@@ -3721,6 +3728,8 @@ class FourMemeFactorAggregator extends EventEmitter {
         //    判重——乱序回推下晚到的更早首买要顶掉先记的伪首买，读点再按钱包去重保最早）──
         state._circTokens += isBuy ? tokenAmount : -tokenAmount;
         if (isBuy) {
+            // T389 买单额度同区间原料：全史买入 tick 的 BNB 金额（钱包段唯一汇合点恰计一次；只追加、序无关）
+            if (bnbAmount > 0) state._buyAmountsAll.push(bnbAmount);
             if (blockNumber !== null) {
                 const _bb = state._blockBuyAgg.get(blockNumber);
                 if (_bb) {
@@ -4934,6 +4943,9 @@ class FourMemeFactorAggregator extends EventEmitter {
                                      //   全史不裁（与 _blockBuyWalletsAll 同款）、写点同处（wallet 段，真 sender）、
                                      //   累加=交换律 → defer 乱序回推收敛；读点取「块内买入钱包数 >=4」各块里
                                      //   每个钱包的该块累计买额的合并中位数（bundle4WalletPerWalletMedianBnb）
+            _buyAmountsAll: [],   // T389 买单额度同区间原料：全史买入 tick 的 BNB 金额列表（钱包段唯一汇合点
+                                  //   恰计一次；只追加、读点统计与序无关 → defer 乱序回推收敛）；去尘在读点按
+                                  //   BUY_AMOUNT_CORE_DUST_BNB 过滤
             _rtWalletBuyTok: new Map(),   // T326 原数往返（钱包级）：wallet → 累计买入 token 量
             _rtWalletSellTok: new Map(),  // T326 原数往返（钱包级）：wallet → 累计卖出 token 量
             _rtWalletExactCount: 0,       // T326 累计买 ≈ 累计卖（精确往返）的钱包数
@@ -8975,6 +8987,38 @@ class FourMemeFactorAggregator extends EventEmitter {
                 _mprev = _mbn;
             }
         }
+        // T389 买单额度同区间两键（先算成标量再写普通键；原料 state._buyAmountsAll 全史买单金额列表，
+        //   去尘 >= BUY_AMOUNT_CORE_DUST_BNB；核心带 = 去尘买单中金额 >= 中位买额 × 0.5 的部分）：
+        //   buyAmountCoreCount = 核心带买单笔数（无去尘买单=0 有证据零值）；
+        //   buyAmountCoreRatio = 核心带最大买额 ÷ 最小买额（核心带 <2 笔=null 缺证据 fail-open）。
+        //   排序 O(n log n) 只在 _needAny 命中时跑（门层按需/回测子集裁剪时跳过）。
+        let _buyAmountCoreCount = 0;
+        let _buyAmountCoreRatio = null;
+        if (_needAny(['buyAmountCoreCount', 'buyAmountCoreRatio'])) {
+            const _baVals = [];
+            for (const _bav of state._buyAmountsAll) {
+                if (_bav >= BUY_AMOUNT_CORE_DUST_BNB) _baVals.push(_bav);
+            }
+            if (_baVals.length > 0) {
+                _baVals.sort((a, b) => a - b);
+                const _baMid = _baVals.length >> 1;
+                const _baMed = _baVals.length % 2 === 1
+                    ? _baVals[_baMid]
+                    : (_baVals[_baMid - 1] + _baVals[_baMid]) / 2;
+                const _baCoreLo = _baMed * BUY_AMOUNT_CORE_HALF_MEDIAN_FACTOR;
+                let _baCoreMin = Infinity;
+                let _baCoreMax = 0;
+                for (const _bav of _baVals) {
+                    if (_bav < _baCoreLo) continue;
+                    _buyAmountCoreCount++;
+                    if (_bav < _baCoreMin) _baCoreMin = _bav;
+                    if (_bav > _baCoreMax) _baCoreMax = _bav;
+                }
+                if (_buyAmountCoreCount >= 2 && _baCoreMin > 0) {
+                    _buyAmountCoreRatio = parseFloat((_baCoreMax / _baCoreMin).toFixed(2));
+                }
+            }
+        }
         // T326 原数买回原数卖回三键（先算成标量再写普通键；分母/缺证据口径见各键注）
         const _exactRoundTripWalletSharePct = state._buyerAddresses.size > 0
             ? parseFloat((100 * state._rtWalletExactCount / state._buyerAddresses.size).toFixed(2))
@@ -9886,6 +9930,13 @@ class FourMemeFactorAggregator extends EventEmitter {
             //   原料=_blockBuyWalletBnbAll（T366 同源），显式激活臂（ACTIVATION_ONLY）激活方=做市系四类型。
             microBundleBlockStreak: _microBundleBlockStreak,
             microBundleBlockCount: _microBundleBlockCount,
+            // T389 做市买点帧门·买单额度同区间（单庄分仓；做市买点帧门 mm_uniform_buy_amount 判据源）：
+            // buyAmountCoreCount = 核心带（去尘 >=0.01 且金额 >= 中位买额 0.5 倍）买单笔数（无去尘买单=0）；
+            // buyAmountCoreRatio = 核心带最大买额 ÷ 最小买额（核心带 <2 笔=null fail-open）。
+            // 原料=_buyAmountsAll（全史买单金额列表，钱包段唯一汇合点）。显式激活臂（ACTIVATION_ONLY）
+            // 激活方=做市系四类型。
+            buyAmountCoreCount: _buyAmountCoreCount,
+            buyAmountCoreRatio: _buyAmountCoreRatio,
             // T326 原数买回原数卖回三键（做市买点帧门 mm_exact_roundtrip / FP88 判据源，仅普通做市币激活）：
             // exactRoundTripWalletSharePct = 累计买入 token ≈ 累计卖出 token 的钱包数 ÷ 全史买入钱包数 ×100
             //   （同钱包精确往返平仓；无买入钱包=null fail-open）
@@ -10597,5 +10648,9 @@ FourMemeFactorAggregator.SLAM_NO_COVER_TYPES = SLAM_NO_COVER_TYPES;
 // T383 做市买点帧门·连续小额多钱包捆绑块阈值（单一真相源——FA 计算 / 门臂文案 / 单测对锁）
 FourMemeFactorAggregator.MICRO_BUNDLE_LINES = Object.freeze({
     minWallets: MICRO_BUNDLE_MIN_WALLETS, maxPerWalletMedianBnb: MICRO_BUNDLE_MAX_PER_WALLET_MEDIAN_BNB,
+});
+// T389 做市买点帧门·买单额度同区间（单庄分仓）阈值（单一真相源——FA 计算 / 门臂文案 / 单测对锁）
+FourMemeFactorAggregator.BUY_AMOUNT_CORE_LINES = Object.freeze({
+    dustBnb: BUY_AMOUNT_CORE_DUST_BNB, halfMedianFactor: BUY_AMOUNT_CORE_HALF_MEDIAN_FACTOR,
 });
 module.exports = FourMemeFactorAggregator;

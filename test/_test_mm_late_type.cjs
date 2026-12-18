@@ -54,7 +54,7 @@ const LATE_COND = 'tokenAgeSec >= 90 '
     + 'AND athVsLaunchPct <= 500 '
     + 'AND currentVsLaunchPct <= 300 '
     + 'AND dipActive == 1 AND dipTriggerDropPct <= -12 AND dipReboundPct >= 2';
-const LATE_ARMS = ['mm_exact_roundtrip', 'mm_micro_bundle_streak']; // T384 停用 mm_famous_heavy（做市系全类型删除，代码留档休眠）
+const LATE_ARMS = ['mm_exact_roundtrip', 'mm_micro_bundle_streak', 'mm_uniform_buy_amount']; // T384 停用 mm_famous_heavy（做市系全类型删除，代码留档休眠）；T389 追加买单额度同区间臂
 const LATE_POLICY = { factorCheckArms: 'skip', factorCheckArmActivate: LATE_ARMS, actFront: 'pass', cheatCheck: 'skip', buyPoint: 'stuffingOnly' };
 
 let pass = 0, fail = 0;
@@ -312,7 +312,7 @@ check('A6 子集快速路径（buildTriggerFactorMap）六新键逐键等于全�
 console.log('B. 注册表条目与判据真值表');
 check('B1 注册表条目：PT217 / active:true 缺省激活 / label / condition ≡ 草案 / policy 全豁+塞单门（两臂）/ 排位紧跟 mm_early_confirm', () => {
     assert.ok(LATE, 'market_maker_late_pit 缺失');
-    assert.strictEqual(R.POINT_TYPE_VERSION, 'PT235');
+    assert.strictEqual(R.POINT_TYPE_VERSION, 'PT236');
     assert.strictEqual(LATE.active, true, 'T363 续五落定：缺省激活');
     assert.strictEqual(LATE.label, '做市币-后段做市-每块有交易-同块钱包成对买入-台阶式拉盘-中途回调次低价坑');
     assert.strictEqual(LATE.condition, LATE_COND);

@@ -11242,3 +11242,34 @@ AND tradedBlkCount >= 3 AND minMaxBlockSpan >= 3
 *状态*：代码/单测/文档完成并已 push（`e856a8cd`）；新启动实验/回测吃 FP121/PT234；存量实验/已跑回测按旧行；五窗 A/B 净 +0.6260 B / ROI +0.26pt（集中 1 票）已记录，阈值加固待用户裁定。
 
 ## T390 做市币形态持续监测·破位时长因子 `mmShapeBrokenSec` + famous 在场门连续破位豁免（占号——正文随文档同步提交补齐）
+
+---
+
+## T389 做市买点帧门·买单额度同区间（单庄分仓）臂 `mm_uniform_buy_amount`（FP121 → FP122 / PT235 → PT236〔并行 T387 修订 310f8a4d 占 PT235〕；激活方=做市系四类型；2026-12-18 用户裁定「好，加吧」）
+
+*起因/现场（t384-w0 `e10cc5f9` 票 666 `0x8e4862f8b3659c47d323d4690426c55be5957777`）*：用户看信号页「所有的买入额度，基本上都在一个区间，这种单庄币的味道非常浓」。本地读 `wss_price_ticks` 该票 108 行（买 50 笔 5.10 BNB / 卖 58 笔 4.90 BNB，04:43:37~10:28:54）：
+- 买单金额高度集中且成批等额：去尘 ≥0.01 的 44 笔中 42 笔落在 0.03~0.23 BNB（中位 0.1001）；精确等额批 `0.0988×6`（+0.0989/0.0997/0.0999/0.1001 共 10 笔 ≈0.1）、`0.1317×3`、`0.0424~0.0436×4`、`0.0494~0.0497×3`、`0.1998×2`；
+- 同块多钱包同额同 router：blk 139811600 3 钱包各 `0.1317`（同一 router `0x3508dca9`）｜blk 139811792 3 钱包各 `0.0988`｜blk 139811866 2 钱包各 `0.0988`｜blk 139811311 4 钱包 `0.1496/0.1632/0.1887/0.1692`（同一 router `0x1de460f3`）；
+- 同 router 买入占 3.29/5.10 BNB=65%（`0x1de460f3` 2.01B + `0x3508dca9` 1.28B）；49 个钱包中 39 个跨 ≥2 块出现、27 个买卖额差 ≤15%（原数往返，如 0xba370e08 0.0988 买→0.0853 卖、0xe5d75e56 0.2280 买→0.2313 卖）；
+- 回测 t384-w0 在 04:43:40.7（age 3.7s，第 14 笔买单后）按 `mm_early_confirm` 买 4 卡=0.2 BNB → 04:43:46 早买确认失败但下跌止损F 被 `strong_downtrend_hold` 拦 → 04:44:08 `mmBreakdownExit` −21.3% 全清（−0.0425 B）。买点帧可见量：去尘 ≥0.01 的 13 笔中位 0.1632，核心带（金额 ≥ 中位买额 × 0.5）10 笔落在 0.1248~0.219 = max/min 1.755；跨块精确等额是买后 2 分钟才出现（买点门不可用，只能用买点帧已有量）。
+
+*判据（新因子两键 + 新显式激活臂）*：FA 新键 `buyAmountCoreCount`（核心带买单笔数——去尘 ≥0.01 且金额 ≥ 中位买额 0.5 倍的买单数；无去尘买单=0 有证据零值）与 `buyAmountCoreRatio`（核心带最大买额 ÷ 最小买额；核心带 <2 笔=null fail-open）；臂 `mm_uniform_buy_amount` = `buyAmountCoreRatio <= 2.2 ∧ buyAmountCoreCount >= 10`（核心带买单全部挤在 ≤2.2 倍区间内且至少 10 笔 = 多钱包分仓统一额度买单、无大额与超小额离散 = 单庄批量分派形状）；任一键缺席/非有限数 fail-open 不命中。原料新增 state `_buyAmountsAll`（全史买入 tick 的 BNB 金额列表，`_applyWalletAggregation` 钱包段唯一汇合点 `if (isBuy && bnbAmount > 0)` push——直推 / defer 两阶段恰计一次，只追加、读点统计与序无关 → defer 乱序回推收敛）。常量 `BUY_AMOUNT_CORE_DUST_BNB=0.01` / `BUY_AMOUNT_CORE_HALF_MEDIAN_FACTOR=0.5`（FA 导出 `BUY_AMOUNT_CORE_LINES` 单一真相源）；`MM_UNIFORM_BUY_AMOUNT_MAX_CORE_RATIO=2.2` / `MM_UNIFORM_BUY_AMOUNT_MIN_CORE_COUNT=10`。
+
+*五窗静态（t387ctl 五窗 703 票 / t384 五窗 743 票已执行做市系四类型逐票以买点帧前 ticks 重算，两套五窗命中集逐票相同；仅定方向）*：
+- `coreRatio<=2.2 ∧ coreN>=10`（去尘 ≥0.01）：命中 **12 票**（11 早买待确认 + 1 普通做市币；案源票 666 −0.0425 命中），3 胜 9 负、**净 −0.2522 B**（赢家 M69Q +0.0201 / NET +0.0060 / Watercoin +0.0015 合计 +0.0276；亏损户含 RDJ时代 −0.0049 / HODL −0.0234 / 小吉羊 −0.0260 / 咩羊羊 −0.0277 / CZ −0.0333 / Tommie −0.0367 / 羹 −0.0382 / 666 −0.0425 / SATOSHI −0.0472）。
+- 阈值邻域/边界：`coreRatio` 2.0~2.4 五档同向为负（N≥10：−0.157 / −0.168 / −0.252 / −0.213 / −0.112）；放宽到 2.6 翻至 +0.013（32 票 12 胜）；`coreN>=8` 且 coreRatio≥2.1 时翻正并误伤赢家 **UPJAK +0.3524**（N≥8/ratio≤2.2：20 票 6 胜 +0.051）；去尘阈值 0.01 vs 0.001 两类结果同向（0.01 净略更负）。因此取 **2.2 / 10**。
+- 机制侧：做市系四类型本就有「捆绑」常态（T384 用户裁定不做`mm_pure_pair_share`这类简单粗暴捆绑门），本条抓的是「买单金额无离散地挤在同一窄带」的额度同质化形状；与既有臂关系——案源票 `mm_micro_bundle_streak=0`（每块最多 4 钱包、每钱包 0.1~0.2B 不达 K6/M0.08）、`mm_thin_main_blocks` 不命中（launchBuyBundleWaves=0）、`mm_pure_pair_share`（bundle2WalletBnbSharePct=100）会命中但已停用。
+
+*实现*：
+- `src/services/FourMemeFactorAggregator.js`：常量 `BUY_AMOUNT_CORE_DUST_BNB=0.01` / `BUY_AMOUNT_CORE_HALF_MEDIAN_FACTOR=0.5`；state 新增 `_buyAmountsAll: []`；`_applyWalletAggregation` `if (isBuy)` 首行 `if (bnbAmount > 0) state._buyAmountsAll.push(bnbAmount)`；`_buildFactorMap` 在 `_needAny(['buyAmountCoreCount','buyAmountCoreRatio'])` 下排序去尘清单算中位/核心带 → 标量 `_buyAmountCoreCount` / `_buyAmountCoreRatio`（先算标量再写普通键，不展开）；发射两键；导出 `BUY_AMOUNT_CORE_LINES = Object.freeze({ dustBnb: 0.01, halfMedianFactor: 0.5 })`。未进触发子集快速路径清单（仅门层消费；非触发条件引用）。
+- `src/market-analysis/factor-pre-buy-check.js`：`FACTOR_PREBUY_VERSION` FP121 → **FP122**；常量 `MM_UNIFORM_BUY_AMOUNT_MAX_CORE_RATIO=2.2` / `MM_UNIFORM_BUY_AMOUNT_MIN_CORE_COUNT=10` + `armMmUniformBuyAmount`；类别 `organized`（门行 label「组织性协同·买单额度同区间（单庄分仓）」）；`GATE_ARM_CODES` / `ACTIVATION_ONLY_ARM_CODES` / `CONFIRM_GATE_SKIP_ARM_CODES` 末位追加；`buildFactorGates` 门行恒算展示；`evalArm`/`onlyHits`/`buildFactorGates` 接线/导出。
+- `src/market-analysis/point-type-router.js`：`POINT_TYPE_VERSION` PT234 → PT235（并行 T387 修订先占 PT235）→ **PT236**；做市系四类型（`market_maker_rhythm_pit` / `market_maker_regular_pit` / `mm_early_confirm` / `market_maker_late_pit`）`policy.factorCheckArmActivate` 各末位追加 `'mm_uniform_buy_amount'`；分类 condition / 主包 / 触发条件零改动。
+- Web：`experiment_signals.js` 类别镜像 `mm_uniform_buy_amount: 'organized'`；模板脚本 `?v=482 → 483`。
+- 脚本：`scripts/mm-early-study/ab-definition-confirm.cjs` EARLY_ONLY_ARMS 追加。
+- 单测：新增 `test/_test_mm_uniform_buy_amount.cjs`（13 条：A 版本/常量/注册/真值表/缺证据 fail-open；B 激活面=四类型/门层分派/链序；C 门行/镜像/源码锁；D 真 FA 端到端案源 13 笔→coreCount 10 / ratio 1.75 命中、尘单不进统计、边界 9 笔不命中/2.5 倍不命中/2.2 恰线命中、defer 乱序逐位一致、无买单 coreCount=0/ratio=null）。同步：`_test_fourmeme_fa_factors` 键白名单两键；全部 46 个版本锁测试 FP121/PT234→FP122/PT235；沿 `mm_micro_bundle_streak`/`mm_first_block_small_bundle` 追加引起的门行/显式激活集从末尾计位、门行总数（77→78 / 行 92→93）、policy 清单长度/末位（regular 17→18 / early 12→13 / late 2→3 / rhythm 2→3）、确认帧补门集、强势/普通/早买/后段 policy 期望清单相关单测同步。
+
+*验证*：新建/改动/引用 `factor-pre-buy-check` / `point-type-router` / `FourMemeFactorAggregator` 的相关单测（56 个直接相关 + 46 个版本锁测试）全绿；全量相关单测与基线 `e856a8cd` 对比失败集一致（既有环境失败非本次新增）。
+
+*文档*：`docs/当前最优买卖策略.md` 顶部新增 T389 注记。
+
+*状态*：代码/单测/文档完成；主包 `trading-standard-v1` 与触发条件零改动、无需部署；新进程/回测吃 FP122/PT236，存量实验/已跑回测按旧行；五窗引擎 A/B 未跑（按 T383/T382 轻量路径；如需对拍按同代码 ctl vs arm 流程另行补跑）。

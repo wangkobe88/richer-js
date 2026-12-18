@@ -914,6 +914,9 @@ function scenarioFactorKeys(FA, baselineKeys) {
         'bundle4WalletPerWalletMedianBnb',
         'microBundleBlockStreak',
         'microBundleBlockCount',
+        // T389 做市买点帧门·买单额度同区间（单庄分仓）两键（核心带买单笔数 / 核心带最大买额÷最小买额；
+        // 做市买点帧门 mm_uniform_buy_amount 判据源）——详见 _test_mm_uniform_buy_amount.cjs
+        'buyAmountCoreCount', 'buyAmountCoreRatio',
         // T367 买入前提失效因子（待确认∧未确认∧超时/门拒=1，否则 0；策略包因子卖腿 premiseFailExit 触发条件）——详见 _test_entry_premise.cjs
         'entryPremiseFailed',
         // T326 原数买回原数卖回三键（同钱包累计买卖相等钱包占比 / 卖单中「原数卖回」笔数占比 % / 跨地址同额配对卖单数；
