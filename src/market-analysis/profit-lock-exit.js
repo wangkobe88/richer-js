@@ -59,7 +59,7 @@ function buildProfitLockCondition(tiers = PROFIT_LOCK_MCAP_TIERS) {
 
 const PROFIT_LOCK_EXIT_CONDITION = buildProfitLockCondition();
 
-/** 卖腿定义（追加卖腿数组末位；bypassDebounce 立即全清） */
+/** 卖腿定义（追加卖腿数组末位；T360 落定续五 走卖确认窗 1500ms·3tick·上限 60s 后全清） */
 const PROFIT_LOCK_SELL_LEG = Object.freeze({
     id: 'profitLockExit',
     name: '高点回撤锁利-即刻全清',
@@ -67,12 +67,13 @@ const PROFIT_LOCK_SELL_LEG = Object.freeze({
     cards: 'all',
     priority: 0,
     condition: PROFIT_LOCK_EXIT_CONDITION,
-    bypassDebounce: true,
+    bypassDebounce: false,
+    sellDebounce: { debounceMs: 1500, minTicks: 3, maxWaitMs: 60000 },
     cooldownSec: null,
     maxExecutions: null,
-    description: '【T360 落定续四 高点回撤锁利（全部策略可用：不限定买入点类型）】持仓期峰市值五档容忍自峰回撤：'
-        + '≥40 BNB 回撤 ≥20% / 27~40 ≥25% / 15~27 ≥30% / 10~15 ≥40% / <10 ≥45% → 立即全清'
-        + '（bypassDebounce 立即卖；不经过卖确认窗）。门层分档豁免（T360 落定续二 用户裁定）：'
+    description: '【T360 落定续五 高点回撤锁利（全部策略可用：不限定买入点类型）】持仓期峰市值五档容忍自峰回撤：'
+        + '≥40 BNB 回撤 ≥20% / 27~40 ≥25% / 15~27 ≥30% / 10~15 ≥40% / <10 ≥45% → 确认窗 1500ms·3tick·上限 60s 后全清'
+        + '（T360 落定续五 用户裁定「增加适当的 debounce」）。门层分档豁免（T360 落定续二 用户裁定）：'
         + '低两档（峰市值 <15：10~15 / <10）任何过滤门都不拦（famous/smart/machine/recovery 等，exempt=profit_lock）；'
         + '高三档（峰市值 ≥15：≥40 / 27~40 / 15~27）仅币龄 tokenAgeSec ≤90s 时豁免 famous/smart/machine 三在场门，'
         + '币龄 >90s 后照常被 famous 等门过滤。触发腿条件同时引用 mcapPeakBnb 与 drawdownFromHighestSinceLastBuy，'

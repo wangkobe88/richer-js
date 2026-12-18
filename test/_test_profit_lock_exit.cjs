@@ -1,7 +1,7 @@
 #!/usr/bin/env node
 /**
  * T360 落定续三 高点回撤锁利卖腿（T360 落定续三放开至全部策略：条件不限定买入点类型；按持仓期峰市值五档：
- * ≥40 −20% / 27~40 −25% / 15~27 −30% / 10~15 −40% / <10 −45%（T360 落定续四）；全卖即刻；低两档任何过滤门不拦，
+ * ≥40 −20% / 27~40 −25% / 15~27 −30% / 10~15 −40% / <10 −45%（T360 落定续四）；全卖（T360 落定续五：卖确认窗 1500ms·3tick·上限 60s）；低两档任何过滤门不拦，
  * 高三档仅币龄 ≤90s 豁免 famous/smart/machine、币龄 >90s 照常被 famous 等门过滤）单测——零 DB 零网络。
  *
  * 覆盖：
@@ -11,7 +11,7 @@
  *   D. 门层豁免分档（低两档 any-gate 豁免；高三档 ≤90s 豁免三在场门、>90s 照常过滤；缺证据 fail-closed；
  *      T363 续五 late_pit 恢复 famous/smart 拦截保留；留痕 exempt=profit_lock / 无签名对照腿照拦 / 突变反证）
  *   E. 离场 kind（classifyExitKind → mm_exit；T371 起 P30 已删，mm_exit 仅留分类）
- *   F. 卖腿形状（全清/立即卖/末位追加 priority 0）
+ *   F. 卖腿形状（全清/确认窗 1500ms·3tick·上限 60s/末位追加 priority 0）
  */
 'use strict';
 const assert = require('assert');
@@ -22,6 +22,7 @@ const { classifyExitKind } = require(path.join(ROOT, 'src/trading-engine/core/st
 const Legacy = require(path.join(ROOT, 'src/trading-engine/core/factor-sell-filter.js'));
 const SGL = require(path.join(ROOT, 'src/trading-engine/core/sell-gate-layer.js'));
 const PL = require(path.join(ROOT, 'src/market-analysis/profit-lock-exit.js'));
+const { normalizeSellLegDebounce } = require(path.join(ROOT, 'src/strategies/StrategyEngine.js'));
 
 let passed = 0, failed = 0;
 process.exitCode = 1;
@@ -304,17 +305,25 @@ console.log('E. 离场 kind（T371 起 P30 已删，mm_exit 仅留分类）');
     });
 }
 
-console.log('F. 卖腿形状（全清 / 立即卖 / priority 0 末位追加）');
+console.log('F. 卖腿形状（全清 / T360 落定续五 确认窗 1500ms·3tick·上限 60s / priority 0 末位追加）');
 {
     const L = PL.PROFIT_LOCK_SELL_LEG;
-    check('F1 全清即刻卖：action=sell / cards=all / bypassDebounce=true / priority=0 / condition 同 buildProfitLockCondition', () => {
+    check('F1 全清 + 确认窗：action=sell / cards=all / bypassDebounce=false / sellDebounce={1500,3,60000} / priority=0 / condition 同 buildProfitLockCondition', () => {
         assert.strictEqual(L.action, 'sell');
         assert.strictEqual(L.cards, 'all');
-        assert.strictEqual(L.bypassDebounce, true);
+        assert.strictEqual(L.bypassDebounce, false);
+        assert.deepStrictEqual(L.sellDebounce, { debounceMs: 1500, minTicks: 3, maxWaitMs: 60000 });
         assert.strictEqual(L.priority, 0);
         assert.strictEqual(L.id, 'profitLockExit');
         assert.strictEqual(L.condition, PL.PROFIT_LOCK_EXIT_CONDITION);
         assert.strictEqual(L.condition, PL.buildProfitLockCondition());
+    });
+    check('F2 去抖配置合规（normalizeSellLegDebounce 零 error、非旁路、三键=1500/3/60000、无 byType）', () => {
+        const n = normalizeSellLegDebounce(L);
+        assert.strictEqual(n.error, null);
+        assert.strictEqual(n.bypass, false);
+        assert.deepStrictEqual(n.params, { debounceMs: 1500, minTicks: 3, maxWaitMs: 60000 });
+        assert.strictEqual(n.byType, null);
     });
 }
 
