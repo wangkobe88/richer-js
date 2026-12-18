@@ -58,7 +58,7 @@ const POINT_TYPE_SHORT = {
   mm_early_confirm:         '早买确认',
   // T363 做市币-后段做市（2026-12-17；滚动窗口版做市识别，针对发出后一段时间才形成做市形态的票）
   market_maker_late_pit:    '后段做市',
-  late_pit_shakeout_reclaim: '收复坑',
+  late_pit_shakeout_reclaim: '波段坑位',
   // T244 活跃度三类型（2026-11-26；注册表每个类型都要有短名——本表与注册表对锁）
   // T287（2026-12-02）：activity_high 改名 high_activity_pullback_low「高活跃度票持续交易中的回调低点」——短名跟着换
   //   （旧 id 的历史信号行不在本表，按既有规则直接显示信号自带 label）

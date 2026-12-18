@@ -92,9 +92,9 @@ const SELL_N = PACK.sellLegs.length; // 19 = T265 续二十腿 + T268 弱庄四�
   // ── 夹具自检：主包里确有自带 id 的卖腿（否则本单测的「事故面」为空、形同虚设）──
   const named = PACK.sellLegs.map((l, i) => (l.id ? [i, l.id] : null)).filter(Boolean);
   out('\n[A] 夹具：主包自带 id 的卖腿 = ' + named.map(([i, id]) => `${id}@${posId('sell', PACK.sellLegs[i], i)}`).join(' / '));
-  ok(named.length === 19 && SELL_N === 19 && ['stallStop', 'mmShapeBreak', 'downtrendStopA', 'downtrendStopB', 'downtrendStopF',
-    'weakZhuangTime60', 'weakZhuangTime180', 'weakZhuangTime300', 'weakZhuangProfit50', 'downtrendStopAFloor', 'downtrendStopBFloor', 'bundlePumpExit', 'mmBreakdownExit', 'profitLockExit', 'premiseFailExit'].every((id) => namedIdx(id) >= 0) && namedIdx('mmStopLoss') < 0,
-    'A1 主包 19 条卖腿全部自带库内 id（T373 删做市币止损 mmStopLoss：19 条；T387 修订三 撤销卖侧 dipBounceExit）');
+  ok(named.length === 20 && SELL_N === 20 && ['stallStop', 'mmShapeBreak', 'downtrendStopA', 'downtrendStopB', 'downtrendStopF',
+    'weakZhuangTime60', 'weakZhuangTime180', 'weakZhuangTime300', 'weakZhuangProfit50', 'downtrendStopAFloor', 'downtrendStopBFloor', 'bundlePumpExit', 'mmBreakdownExit', 'profitLockExit', 'premiseFailExit', 'dipBounceExit'].every((id) => namedIdx(id) >= 0) && namedIdx('mmStopLoss') < 0,
+    'A1 主包 20 条卖腿全部自带库内 id（T373 删 mmStopLoss；T387 方案A 续三 恢复 dipBounceExit 末位：20 条）');
   ok(named.every(([i]) => i < SELL_N) && STALL_FIRST === STALL_COND,
     'A2 首腿=断流止损腿，条件===buildStallLegConditionSparseHold()（T271 稀疏盘豁免两段式——历史上被错挂到别的腿上的那条「首腿条件」');
 
