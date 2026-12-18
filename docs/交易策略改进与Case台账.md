@@ -11172,7 +11172,7 @@ AND tradedBlkCount >= 3 AND minMaxBlockSpan >= 3
 
 ---
 
-## T387 高市值后程票「坑位反弹」候选点位类型 `high_cap_dip_bounce` + 专属买腿 P32 / 卖腿 `dipBounceExit`（PT232 → PT233；主包 v153 → v154；2026-12-18 用户立项「高市值后程票不要用 high_hold_60s_band，应该买『坑』……如果上涨则拿住，如果继续深跌则卖出」）
+## T387（首版·已撤回）高市值后程票「坑位反弹」候选点位类型 `high_cap_dip_bounce` + 专属买腿 P32 / 卖腿 `dipBounceExit`（PT232 → PT233；主包 v153 → v154；2026-12-18 用户立项「高市值后程票不要用 high_hold_60s_band，应该买『坑』……如果上涨则拿住，如果继续深跌则卖出」）
 
 *起因/立项*：用户看 t384-w0 实验 `e10cc5f9` 高点站住 `high_hold_retail` 在高市值区间的买入票——w0 `0xeb5dbdc8…ffff` 美祥善（P27，marketCap **24.74** BNB）、w1 `0x1c9cc14f…7777`（24.90）、w3 `0x606bb322…7777`（24.54），跨五窗 HHR 高市值 ≥24.74 仅 2 票 / ≥24 3 票 / ≥20 6 票（HHR 共买 118 票；全腿 ≥24.74 为 112 票，主要来自 `market_maker_late_pit` 109 票）——用户提出改变后程高市值票的买点：不追高位平台，改买「价格突然暴跌的坑位」（举例 0x1c9c 21:37:51、0x606b 21:31:52 / 21:34:31、0xeb5d 18:27:15 / 18:29:02，均为北京时间）。
 
@@ -11206,6 +11206,34 @@ AND tradedBlkCount >= 3 AND minMaxBlockSpan >= 3
 
 *状态*：代码/单测/文档完成；主包已部署 v154；`high_cap_dip_bounce` 维持注册表 `active:false`（不自行设缺省）；五窗同代码 A/B 净额 +1.7571 B / 胜率 +1.95pt / ROI −0.90pt（新类型自身 ROI 3.77% 低于组合 10.46% 稀释整体 ROI；四窗正一窗负），是否激活为缺省/调参（收紧入场或提高坑前市值桶 24~25）待用户裁定。旧/异常行未删除。
 
+> **⚠ 本首版已按用户纠正撤回**：用户指出「我想的是将后阶段做市票的买入策略改成这个思路，不是增加新的 point type。做市币的形态不能丢」——同日改为下节「T387 修订」：删除本首版的 `high_cap_dip_bounce` 新类型与 P32 买腿，将坑位反弹入场并入既有 `market_maker_late_pit`，原 16 条做市形态判据原文保留；本首版 A/B 数据仅为历史留档（`t387ctl` 现为 T388 对照组）。
+
+---
+
+## T387 修订 坑位反弹并入后段做市 `market_maker_late_pit`（PT234 → PT235；主包 v154 → v155；2026-12-18 用户纠正）
+
+*起因/裁定*：用户纠正 T387 首版方向——「我想的是将 后阶段做市票 的买入策略改成这个思路，不是增加新的 point type。做市币的形态不能丢。」→ 删除 `high_cap_dip_bounce` 新类型与主包 P32；直接把既有 `market_maker_late_pit`（后段做市）买入判据改为「原做市形态判据 ∧ 坑位反弹入场」；`dipBounceExit` 卖腿改绑 `market_maker_late_pit`。
+
+*实现*：
+- `src/market-analysis/point-type-router.js`：`POINT_TYPE_VERSION` PT234 → **PT235**；删除 `high_cap_dip_bounce` 类型与 `HIGH_CAP_DIP_BOUNCE_CONDITION`（注册表回到 14 类型，normal 末位）；`market_maker_late_pit.condition` 原 16 条判据（tokenAgeSec≥90 / actTotalBnb≥1.4 / actTotalBnb30s≥2.5 / actTotalBnb60s≥4 / actTradesPerSec≥1.5 / actTradesPerSec30s≥1.5 / blockGapLe1Pct16≥80 / blockGapLe1Pct64≥60 / bundle2WalletBnbShareWin32Pct≥60 / firstBlockBuySupplyPct<25 / tradedBlkWin60s≥16 / minMaxBlockSpan≥8 / priceVsMean180Pct≥10 / chg30Pct≥0 / athVsLaunchPct≤500 / currentVsLaunchPct≤300）一字保留，末尾追加 `AND dipActive == 1 AND dipTriggerDropPct <= -12 AND dipReboundPct >= 2`；policy（两臂显式激活 + 全豁 + 塞单门）不变。
+- `scripts/deploy-trading-strategy.cjs`：主包删除 P32 买腿（买腿回到 7 腿 P20/P22/P23/P26/P27/P29/P31，P31 末位）；P31 condition 与注册表 `market_maker_late_pit.condition` 两层逐字同文；`dipBounceExit` 卖腿保留（index 19 → `sell_19_0`），条件改绑 `boughtByPointType == 'market_maker_late_pit' AND (drawdownFromHighestSinceLastBuy <= -10 OR realHoldDuration >= 1800)`；`ENTRY_DESC` 加修订前缀；主包 v154 → **v155**。
+- `src/market-analysis/dip-bounce-exit.js`：`DIP_BOUNCE_EXIT_BUY_TYPE = 'market_maker_late_pit'`；`src/trading-engine/core/sell-gate-layer.js`：dipBounceExit 签名识别改为 `boughtByPointType == 'market_maker_late_pit' AND` ∧ `drawdownFromHighestSinceLastBuy`（famous/smart/machine/recovery 四门豁免不变）。
+- FA 四键状态机（`dipActive` / `dipTriggerDropPct` / `dipPreHighMcap` / `dipReboundPct`，`_updateDipState` 15s 滚动高点/15s 事件/60s 冷却）保留自首版，供 `market_maker_late_pit` 判据消费；`dipPreHighMcap` 保留为观察键（本修订判据不再引用）。
+- Web：撤销首版 `high_cap_dip_bounce` 短名，模板版本回到 6.17。
+- 单测：删除 `_test_high_cap_dip_bounce.cjs`，新增 `test/_test_mm_late_dip_entry.cjs`（16 条：FA 状态机 A1~A8 / 注册表 PT235 与 14 类型及原 16 条前置判据逐字保留 / P31 两层同文 / P32 删除 / dipBounceExit 改绑与真值表 / sell-gate 四门豁免 / 分类端到端）；`_test_mm_late_type`、`_test_point_type_router`、`_test_high_hold_retail`、`_test_strategy_pack`、`_test_mm_regular_type`、`_test_smart_money_trend_climb`、`_test_launch_bundle_factors`、`_test_point_types_picker`、`_test_sell_debounce_leg_config`、`_test_entry_premise`、`_test_prior_buyers_gone_arm` 及 PT 版本锁同步（合并并行 T388 的 FP121/PT234 后本改动为 PT235）。
+
+*验证*：关键受影响单测全部通过（`_test_mm_late_dip_entry` 16、`_test_mm_late_type` 20、`_test_point_type_router`、`_test_high_hold_retail` 47、`_test_strategy_pack` 87、`_test_mm_regular_type` 34、`_test_sell_debounce_leg_config` 284、`_test_sell_gate_layer` 206、`_test_factor_prebuy_check` 307、`_test_fourmeme_fa_factors` 等）；全量 394 单测串行失败集恰为基线 29 个既有环境/漂移失败，无新增。部署 dry-run 校验通过（买 7 / 卖 20 腿）。
+
+*部署*：主包 `trading-standard-v1` 已部署 **v154 → v155**（2026-12-18，182 隔离工作树 `/home/ubuntu/richer-js-t387` @ `310f8a4d`，HEAD/PT235/FP121/P31 含 dip 三键/dipBounceExit 绑定 late_pit 硬断言后 `--commit`；`trading-standard-v1` v155 = T388 FP121 代码 + T387 修订）。
+
+*五窗引擎 A/B（同代码 `310f8a4d` / PT235 / FP121 / 主包 v155；对照 = 并行 T388 五窗 `t388-w0..w4`（e856a8cd / PT234 / FP121 / v154，同 FP121 代码、旧 late_pit 判据、无 dipBounceExit 生效）；处理 = `t387b-w0..w4`，其中 w1/w2 因首跑 Supabase 抖动缺 trades 行改用干净重跑 `t387b2-w1/w2`；FROZEN_MODE=all）*：
+- 对照 `t388`：w0 `90497676` 112 票 38.4% +1.2565B｜w1 `57b1376d` 260 票 38.5% +6.5699B｜w2 `5b291b0f` 244 票 34.0% +4.6229B｜w3 `b57116a6` 164 票 38.4% +4.2287B｜w4 `3958d276` 61 票 42.6% +1.9983B；合计 **841 票 / 胜 315（37.46%）/ 净 +18.6763 B / 成本 174.20 / ROI 10.72% / 回合 871**。
+- 处理 `t387b`（w1/w2 用 `t387b2` 干净行）：w0 `cf658306` 105 票 42.9% +1.4742B｜w1 `e6ab88a4` 235 票 42.6% +5.4487B｜w2 `5c590662` 217 票 37.8% +3.8653B｜w3 `88c199b7` 151 票 41.7% +4.3375B｜w4 `858b633d` 57 票 47.4% +1.9625B；合计 **765 票 / 胜 317（41.44%）/ 净 +17.0882 B / 成本 158.80 / ROI 10.76% / 回合 794**。
+- **Δ（处理−对照）：票 −76 / 胜 +2 / 胜率 +3.98pt（五窗全正） / 净 −1.5881 B / 成本 −15.40 / ROI +0.04pt**；逐窗净 w0 +0.2177 / w1 −1.1212 / w2 −0.7576 / w3 +0.1088 / w4 −0.0358；逐窗胜率 +4.46/+4.1/+3.8/+3.31/+4.75pt。
+- **后段做市类型自身（tmp-round-pnl 分类型）**：对照 148 回合 / 净 +2.3351 B / 成本 29.60 / ROI 7.89% → 处理 56 回合 / 净 +0.2478 B / 成本 11.20 / ROI 2.21%（逐窗 w0 5 回合 +0.0152｜w1 17 +0.1794｜w2 16 +0.0265｜w3 11 +0.0114｜w4 7 +0.0153）；净额减少 −2.0873 B 但胜率抬升、其它类型受交互/归因变化 +0.4992 B，组合净额 −1.5881 B、ROI 持平、胜率 +3.98pt。
+- 完整性：w0 `cf658306` / w4 `858b633d` 三条全 0；w3 `88c199b7` ERROR=1（fetch failed）WRITE_FAIL=0 GATE_EXC=0；w1 `e6ab88a4` ERROR=224、w2 `5c590662` ERROR=223（全为 `[BacktestWriteBuffer] 更新信号失败: TypeError: fetch failed`），WRITE_FAIL=0 GATE_EXC=0，DB trades 数=回放交易数（501/468）逐票对账通过（买信号未匹配 38/37，仅影响既有类型归因）；首跑 w1 `7c930e28`/w2 `9fc8123f` 因 DB FK/HTML 5xx 缺 1/8 条 trades 已弃用留行，未删除任何实验行。
+
+*状态*：代码/单测/文档完成；PT235/FP121/主包 v155 已部署；`market_maker_late_pit` 判据已改为坑位反弹入场且原形态判据全保留。五窗对拍显示**净额 −1.5881 B（三窗负两窗正）、ROI 持平（+0.04pt）、胜率五窗全升（+3.98pt）、交易数 −76**；后段做市自身 56 回合 +0.2478 B（ROI 2.21%）显著弱于旧 late_pit 148 回合 +2.3351 B（ROI 7.89%）。规律符合「坑位帧 ∧ 完整 late_pit 形态」交集很窄（五窗 56 回合）；是否保留此修订、回退旧判据、或放宽坑位帧不兼容的趋势类子句（保留 bundle/blockGap/firstBlock/minMaxBlockSpan 等结构形态）待用户裁定。
 ---
 
 ## T388 做市买点帧门·买前卖压偏重臂（`mm_heavy_sell_pressure`）换块窗指标（FP120 → FP121 / PT233 → PT234；FA 新键 `blkNetBuyRatioPct`；2026-12-18 用户裁定「要不换个指标？最近多少个 block？这个指标是个上古指标了」）
