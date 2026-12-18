@@ -11387,3 +11387,32 @@ AND tradedBlkCount >= 3 AND minMaxBlockSpan >= 3
 *文档*：`docs/当前最优买卖策略.md` 顶部新增 T392 注记。
 
 *状态*：代码/单测/文档完成；主包 `trading-standard-v1` 与触发条件零改动、无需部署；新进程/回测/实盘重启吃 FP124/PT239；五窗引擎 A/B 未跑（静态仅方向；如需对拍按同代码 ctl vs arm 流程补跑）。
+
+---
+
+## T387 修订二 后段做市判据收敛为结构形态核心 + 坑位反弹，P31 触发 6 次/冷却 60s（PT237 → PT238；主包 v158；2026-12-18 用户指示）
+
+*起因/裁定*：用户指出①「`priceVsMean180Pct>=10`、`chg30Pct>=0`、`actTradesPerSec30s>=1.5` 是否应该带我觉得你可以基于分析得到结论，不是一定要带的」②「`market_maker_late_pit` 我记得之前是只发出 3 个信号，可以改为 6 个，冷却时间可以稍微长一点，这样希望覆盖更多的机会点位」。
+
+*子句取舍分析（186 个坑位反弹样本 `high_cap_dip_bounce` executed 上评估；结构核心=tokenAgeSec≥90 ∧ actTotalBnb≥1.4 ∧ blockGapLe1Pct64≥60 ∧ bundle2WalletBnbShareWin32Pct≥60 ∧ firstBlockBuySupplyPct<25 ∧ tradedBlkWin60s≥16 ∧ minMaxBlockSpan≥8）*：
+- 核心：18 票 / 胜率 56% / 净 +0.3356 B / ROI 9.32%；
+- 核心 + `priceVsMean180Pct>=10`：**9 票 / 44% / +0.0806 B / ROI 4.48%（覆盖腰斩、ROI 大降）**；+`chg30Pct>=0`：**10 票 / 40% / +0.0723 B / ROI 3.62%**；两者都是上涨趋势确认，与「买急跌坑底反弹」结构性冲突——**剔除**。
+- 核心 + `actTradesPerSec30s>=1.5`：**6 票 / 67% / +0.1416 B / ROI 11.80%（ROI 高但覆盖砍 2/3）**；用户目标是覆盖更多机会点，且核心已有 `actTotalBnb≥1.4`/`actTotalBnb60s≥4`/`blockGapLe1Pct64≥60`/`tradedBlkWin60s≥16` 的慢窗活跃与每块有交易形态——**剔除**。
+- 同类短窗瞬时子句一并剔除：`actTradesPerSec>=1.5`（核心+9 票/67%/+0.1735/9.64%）、`actTotalBnb30s>=2.5`（16 票/+0.2985/9.33%）、`blockGapLe1Pct16>=80`（6 票/67%/+0.1333/11.11%）；保留慢窗 `actTotalBnb60s>=4`（17 票/53%/+0.2866/8.43%）与 `athVsLaunchPct<=500 ∧ currentVsLaunchPct<=300`（16 票/50%/+0.2332/7.29%）作为做市形态结构核心边界。
+
+*实现*：
+- `src/market-analysis/point-type-router.js`：`POINT_TYPE_VERSION` PT237 → **PT238**；`market_maker_late_pit.condition` = `tokenAgeSec >= 90 AND actTotalBnb >= 1.4 AND actTotalBnb60s >= 4 AND blockGapLe1Pct64 >= 60 AND bundle2WalletBnbShareWin32Pct >= 60 AND firstBlockBuySupplyPct < 25 AND tradedBlkWin60s >= 16 AND minMaxBlockSpan >= 8 AND athVsLaunchPct <= 500 AND currentVsLaunchPct <= 300 AND dipActive == 1 AND dipTriggerDropPct <= -12 AND dipReboundPct >= 2`。
+- `scripts/deploy-trading-strategy.cjs`：P31 condition 两层同文；P31 `signalGate.maxTriggers` **3 → 6**、`triggerCooldownSec` **30 → 60s**（仅 P31；T110 全局 3s 冷却与 P31 `bpPassLevels` 不变）；`ENTRY_DESC`/P31 description 加修订二留痕。主包由 v157 → **v158**（并行 T360 落定续五 的 profitLockExit 卖确认窗也在 v158 内；库内 v158 已核对 P31 条件/gate/dipBounceExit 与修订二一致）。
+- 卖腿 `dipBounceExit` 保持绑定 `market_maker_late_pit`（`boughtByPointType == 'market_maker_late_pit' AND (drawdownFromHighestSinceLastBuy <= -10 OR realHoldDuration >= 1800)`，P0 全清，sell_19_0）；FA 四键状态机不变。
+- 单测：`_test_mm_late_type`（新 LATE_COND 键集/边界/有效激活/P31 gate=6/60）、`_test_mm_late_dip_entry`（结构核心留场、剔除子句断言、P31 gate）、全部 PT237→PT238 版本锁；受影响单测全绿；全量单测串行失败集与基线一致。
+
+*同代码五窗 A/B（冻结策略包，消除并行部署串扰）*：
+- 冻结对照包 `trading-standard-v1-t387ctl`（uuid `f364d931-41ea-4bb7-bb91-101fa9c23de7` v1：当前 v158 基线 − T387 包改动，P31 旧 16 条判据 + maxTriggers 3/cooldown 30s、无 dipBounceExit）；冻结处理包 `trading-standard-v1-t387t`（uuid `98899d98-8e43-4849-acad-775bf961b1eb` v1：v158 + T387 修订二 P31 判据/gate/dipBounceExit）。代码同 commit `136aba8b`（对照工作树 `/home/ubuntu/richer-js-t387ctl` 仅本地提交恢复旧 late_pit 判据；处理 `/home/ubuntu/richer-js-t387`）；PT238/FP123；FROZEN_MODE=all。
+- 对照 `t387dctl-w0..w4`（`24d4b19d` 108 票 33.3% +0.2749｜`a128c943` 258 票 36.0% +5.2148｜`7d9e8009` 243 票 30.9% +6.7775｜`acbc4b79` 160 票 35.6% +4.2377｜`87531f1d` 60 票 31.7% +2.9302）：合计 **829 票 / 胜 280（33.78%）/ 净 +19.4351 B / 成本 172.00 / ROI 11.30% / 回合 860**。
+- 处理 `t387d-w0..w4`（`6274e5a6` 116 票 40.5% +0.8431｜`1429395e` 270 票 39.3% +4.6388｜`81040d01` 265 票 31.7% +5.3002｜`3a5a86f9` 189 票 38.6% +5.0259｜`fd97a631` 75 票 38.7% +2.9201）：合计 **915 票 / 胜 339（37.05%）/ 净 +18.7281 B / 成本 189.40 / ROI 9.89% / 回合 947**。
+- **Δ（处理−对照）：票 +86 / 胜 +59 / 胜率 +3.28pt（五窗全升 +7.18/+3.21/+0.83/+3.00/+7.00pt） / 净 −0.7070 B / 成本 +17.40 / ROI −1.41pt**；逐窗净 w0 +0.5682 / w1 −0.5760 / w2 −1.4773 / w3 +0.7882 / w4 −0.0101。
+- **后段做市自身（tmp-round-pnl 分类型）**：对照 152 回合（胜率约 23%）/ 净 +2.2548 B / 成本 30.40 / ROI 7.42% → 处理 **247 回合（+95 回合 / 胜率约 40%）/ 净 +2.4064 B / 成本 49.40 / ROI 4.87%**（逐窗回合 22/69/72/57/27，净 +0.1465/+0.4085/+1.3089/+0.4942/+0.0483）；覆盖显著扩大、净额略增 +0.1516 B，但 ROI 降低；组合其余类型受交互/归因变化约 −0.8586 B，组合净额 −0.7070 B。
+- 完整性：两臂全部「收益统计已写入」、`tmp-round-pnl` 逐票对账通过、DB trades 行数=回放交易数（对照 234/555/528/351/137，处理 250/578/568/407/165）；ERROR 仅 `更新信号失败 fetch failed`（对照 w4=1；处理 w1=15 / w2=2 / w3=14），WRITE_FAIL=0、GATE_EXC=0；买信号未匹配仅处理 w1 4 / w3 3（只影响既有类型归因，不影响官方净额）。临时对照工作树与冻结包条目留档。
+
+*状态*：代码/单测/文档完成；PT238/FP123 已 push main（`dc3bd08e`，随后并行 T360 落定续五在其上部署主包 v158）；修订二判据与 P31 6次/60s 已在库内 v158。同代码五窗 A/B：**机会点覆盖扩大（后段做市回合 152→247，组合票 +86），胜率五窗全升（+3.28pt），净额 −0.7070 B / ROI −1.41pt**；是否保留此口径/调整（例如 cooldown 45s 或替换结构核心边界）待用户裁定。
+
