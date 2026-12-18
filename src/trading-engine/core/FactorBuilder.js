@@ -397,6 +397,7 @@ function buildFactorValuesForTimeSeries(factorResults) {
     dipTriggerDropPct: factorResults.dipTriggerDropPct ?? null,
     dipPreHighMcap: factorResults.dipPreHighMcap ?? null,
     dipReboundPct: factorResults.dipReboundPct ?? null,
+    shakeoutReclaim: factorResults.shakeoutReclaim ?? null,
     // T390 做市币形态持续监测·连续破位秒数（famous 在场门豁免判据键，FA 状态机现算）
     mmShapeBrokenSec: factorResults.mmShapeBrokenSec ?? null,
     // T240 v9 微观动量（2026-11-27；状态机不可离线重算不落库即丢）

@@ -1,0 +1,161 @@
+#!/usr/bin/env node
+'use strict';
+// T387 方案A「洗盘后收复」候选臂（late_pit_shakeout_reclaim / P32）+ FA shakeoutReclaim 零 DB 零网络单测。
+const assert = require('assert');
+const fs = require('fs');
+const path = require('path');
+const ROOT = path.join(__dirname, '..');
+const FA = require(path.join(ROOT, 'src/services/FourMemeFactorAggregator.js'));
+const PTR = require(path.join(ROOT, 'src/market-analysis/point-type-router.js'));
+const { POINT_TYPES, POINT_TYPE_VERSION, classifyPointType, assertPointTypesValid, effectivePointTypeActive } = PTR;
+const { PACK_DEFINITION } = require(path.join(ROOT, 'scripts/deploy-trading-strategy.cjs'));
+const { validatePack } = require(path.join(ROOT, 'src/web/services/StrategyLibraryService.js'));
+const { ConditionEvaluator } = require(path.join(ROOT, 'src/strategies/ConditionEvaluator.js'));
+const { buildFactorValuesForTimeSeries } = require(path.join(ROOT, 'src/trading-engine/core/FactorBuilder.js'));
+
+const T0 = 1700000000000;
+const CAND_ID = 'late_pit_shakeout_reclaim';
+const LATE_ID = 'market_maker_late_pit';
+const LATE_COND = 'tokenAgeSec >= 90 '
+  + 'AND actTotalBnb >= 1.4 AND actTotalBnb30s >= 2.5 AND actTotalBnb60s >= 4 '
+  + 'AND actTradesPerSec >= 1.5 AND actTradesPerSec30s >= 1.5 '
+  + 'AND blockGapLe1Pct16 >= 80 AND blockGapLe1Pct64 >= 60 '
+  + 'AND bundle2WalletBnbShareWin32Pct >= 60 '
+  + 'AND firstBlockBuySupplyPct < 25 '
+  + 'AND tradedBlkWin60s >= 16 '
+  + 'AND minMaxBlockSpan >= 8 '
+  + 'AND priceVsMean180Pct >= 10 AND chg30Pct >= 0 '
+  + 'AND athVsLaunchPct <= 500 '
+  + 'AND currentVsLaunchPct <= 300';
+const CAND_COND = LATE_COND + ' AND shakeoutReclaim == 1';
+let pass = 0, fail = 0;
+function check(name, fn) {
+  try { fn(); pass++; console.log('  ✓', name); }
+  catch (e) { fail++; console.error('  ✗', name, '→', e.message); }
+}
+const mkFA = () => new FA({ fourmemeWs: { maxTrackedTokens: 1000 }, maintainClassifierTracks: false }, null);
+let _seq = 0;
+const mkTick = (addr, { ts, price, bnb = 0.01, w = '0xw1' } = {}) => ({
+  token_address: addr, trade_type: 'buy', trader_address: w, sender_address: w, price_bnb: price,
+  bnb_amount: bnb, token_amount: price > 0 ? bnb / price : 0,
+  block_number: ++_seq, log_index: 1, timestamp: ts, tx_hash: `0x${_seq}`, price_outlier: false, platform: 'flap',
+});
+const mk = (addr, totalSupply = 1e9) => { const fa = mkFA(); fa.registerToken(addr, { createdAtMs: T0, totalSupply, symbol: 'X', platform: 'flap' }); return fa; };
+const feed = (fa, addr, spec) => fa.processTick(mkTick(addr, spec), { emitFactors: false });
+const fmap = (fa, addr, now) => fa.buildFactorMap(addr, now);
+
+console.log('A. FA 洗盘后收复状态机（shakeoutReclaim）');
+check('A1 触发坑位事件后尚未收复：dipActive=1 / shakeoutReclaim=0', () => {
+  const a = '0xa1', fa = mk(a);
+  feed(fa, a, { ts: T0 + 200000, price: 2.5e-8 });
+  feed(fa, a, { ts: T0 + 205000, price: 2.0e-8 });
+  const f = fmap(fa, a, T0 + 205000);
+  assert.strictEqual(f.dipActive, 1);
+  assert.strictEqual(f.shakeoutReclaim, 0);
+});
+check('A2 反弹未到坑前高点=0；收复坑前高点=1；回落至下方=0', () => {
+  const a = '0xa2', fa = mk(a);
+  feed(fa, a, { ts: T0 + 200000, price: 2.5e-8 });
+  feed(fa, a, { ts: T0 + 205000, price: 2.0e-8 });
+  feed(fa, a, { ts: T0 + 220000, price: 2.4e-8 });
+  assert.strictEqual(fmap(fa, a, T0 + 220000).shakeoutReclaim, 0);
+  feed(fa, a, { ts: T0 + 221000, price: 2.5e-8 });
+  assert.strictEqual(fmap(fa, a, T0 + 221000).shakeoutReclaim, 1);
+  feed(fa, a, { ts: T0 + 222000, price: 2.45e-8 });
+  assert.strictEqual(fmap(fa, a, T0 + 222000).shakeoutReclaim, 0);
+});
+check('A3 收复后 60s 环境窗过期 → 0；未收复 5min 过期 → 0', () => {
+  const a = '0xa3', fa = mk(a);
+  feed(fa, a, { ts: T0 + 200000, price: 2.5e-8 });
+  feed(fa, a, { ts: T0 + 205000, price: 2.0e-8 });
+  feed(fa, a, { ts: T0 + 210000, price: 2.5e-8 });
+  assert.strictEqual(fmap(fa, a, T0 + 210000).shakeoutReclaim, 1);
+  assert.strictEqual(fmap(fa, a, T0 + 270000).shakeoutReclaim, 1);
+  feed(fa, a, { ts: T0 + 271000, price: 2.5e-8 });
+  assert.strictEqual(fmap(fa, a, T0 + 271000).shakeoutReclaim, 0);
+  const b = '0xa3b', fb = mk(b);
+  feed(fb, b, { ts: T0 + 200000, price: 2.5e-8 });
+  feed(fb, b, { ts: T0 + 205000, price: 2.0e-8 });
+  feed(fb, b, { ts: T0 + 505001, price: 2.5e-8 });
+  assert.strictEqual(fmap(fb, b, T0 + 505001).shakeoutReclaim, 0);
+});
+check('A4 子集快速路径与完整路径逐键对拍 + getFactorKeys/FactorBuilder 透传', () => {
+  const a = '0xa4', fa = mk(a);
+  feed(fa, a, { ts: T0 + 200000, price: 2.5e-8 });
+  feed(fa, a, { ts: T0 + 205000, price: 2.0e-8 });
+  feed(fa, a, { ts: T0 + 210000, price: 2.55e-8 });
+  const now = T0 + 210000;
+  const full = fa.buildFactorMap(a, now);
+  const keys = new Set(['shakeoutReclaim', 'dipActive', 'dipTriggerDropPct', 'dipReboundPct', 'tokenAgeSec']);
+  const sub = fa.buildTriggerFactorMap(a, now, keys);
+  for (const k of keys) assert.ok(Object.is(full[k], sub[k]), `${k}: ${full[k]} vs ${sub[k]}`);
+  assert.ok(new Set(fa.getFactorKeys()).has('shakeoutReclaim'));
+  assert.strictEqual(buildFactorValuesForTimeSeries({ shakeoutReclaim: 1 }).shakeoutReclaim, 1);
+  assert.strictEqual(buildFactorValuesForTimeSeries({}).shakeoutReclaim, null);
+});
+
+console.log('B. 注册表：late_pit 恢复旧判据 + 新候选类型（active:false）');
+const LATE = POINT_TYPES.find((t) => t.id === LATE_ID);
+const CAND = POINT_TYPES.find((t) => t.id === CAND_ID);
+check('B1 PT242 / 15 类型 / late_pit 旧 16 条判据逐字恢复 / policy 不变', () => {
+  assert.strictEqual(POINT_TYPE_VERSION, 'PT242');
+  assert.strictEqual(POINT_TYPES.length, 15);
+  assert.ok(!POINT_TYPES.some((t) => t.id === 'high_cap_dip_bounce'));
+  assert.strictEqual(LATE.active, true);
+  assert.strictEqual(LATE.condition, LATE_COND);
+  assert.deepStrictEqual(LATE.policy, {
+    factorCheckArms: 'skip', factorCheckArmActivate: ['mm_exact_roundtrip', 'mm_micro_bundle_streak', 'mm_uniform_buy_amount', 'mm_dev_partial_sell'],
+    actFront: 'pass', cheatCheck: 'skip', buyPoint: 'stuffingOnly',
+  });
+  assertPointTypesValid([...mkFA().getFactorKeys()]);
+});
+check('B2 候选类型：active:false / 判据 = 旧16 ∧ shakeoutReclaim==1 / 排位紧邻 late_pit 之前 / 常量导出', () => {
+  assert.ok(CAND);
+  assert.strictEqual(CAND.active, false);
+  assert.strictEqual(CAND.condition, CAND_COND);
+  assert.strictEqual(PTR.LATE_PIT_SHAKEOUT_RECLAIM_CONDITION, CAND_COND);
+  const ids = POINT_TYPES.map((t) => t.id);
+  assert.strictEqual(ids.indexOf(CAND_ID) + 1, ids.indexOf(LATE_ID));
+  assert.deepStrictEqual(CAND.policy, LATE.policy);
+  assert.strictEqual(effectivePointTypeActive(null)[CAND_ID], false);
+});
+check('B3 分类端到端：候选激活且 reclaim=1 优先；候选缺省关闭回落 late_pit；reclaim=0 落 late_pit', () => {
+  const base = {
+    tokenAgeSec: 90, actTotalBnb: 1.4, actTotalBnb30s: 2.5, actTotalBnb60s: 4,
+    actTradesPerSec: 1.5, actTradesPerSec30s: 1.5, blockGapLe1Pct16: 80, blockGapLe1Pct64: 60,
+    bundle2WalletBnbShareWin32Pct: 60, firstBlockBuySupplyPct: 24.99, tradedBlkWin60s: 16,
+    minMaxBlockSpan: 8, priceVsMean180Pct: 10, chg30Pct: 0, athVsLaunchPct: 500, currentVsLaunchPct: 300,
+    shakeoutReclaim: 1,
+  };
+  const effOn = { ...effectivePointTypeActive(null), [CAND_ID]: true };
+  assert.strictEqual(classifyPointType(base, effOn).type, CAND_ID);
+  assert.strictEqual(classifyPointType(base, effectivePointTypeActive(null)).type, LATE_ID);
+  assert.strictEqual(classifyPointType({ ...base, shakeoutReclaim: 0 }, effOn).type, LATE_ID);
+  assert.strictEqual(new ConditionEvaluator().evaluate(CAND.condition, { ...base, shakeoutReclaim: 0 }), false);
+  assert.strictEqual(new ConditionEvaluator().evaluate(CAND.condition, base), true);
+});
+
+console.log('C. 两层同文 + 卖出侧零改动');
+const P31 = PACK_DEFINITION.buyLegs.find((l) => l.priority === 31);
+const P32 = PACK_DEFINITION.buyLegs.find((l) => l.priority === 32);
+check('C1 P31=旧 late_pit 判据/gate 3次30s；P32=候选判据/gate 3次30s；买 8 腿 P32 末位；validatePack', () => {
+  assert.strictEqual(PACK_DEFINITION.buyLegs.length, 8);
+  assert.strictEqual(PACK_DEFINITION.buyLegs[PACK_DEFINITION.buyLegs.length - 1], P32);
+  assert.strictEqual(P31.condition, LATE.condition);
+  assert.deepStrictEqual(P31.signalGate, { maxTriggers: 3, recheckCondition: null, fpRetry: 0, bpPassLevels: ['good', 'neutral'], triggerCooldownSec: 30 });
+  assert.strictEqual(P32.pointType, CAND_ID);
+  assert.strictEqual(P32.condition, CAND.condition);
+  assert.deepStrictEqual(P32.signalGate, P31.signalGate);
+  assert.strictEqual(P32.cards, 4);
+  assert.strictEqual(validatePack(PACK_DEFINITION).valid, true);
+});
+check('C2 卖出侧零改动：19 卖腿、无 dipBounceExit、sell-gate-layer 无 T387 残留', () => {
+  assert.strictEqual(PACK_DEFINITION.sellLegs.length, 19);
+  assert.ok(!PACK_DEFINITION.sellLegs.some((l) => l.id === 'dipBounceExit'));
+  assert.strictEqual(PACK_DEFINITION.sellLegs[PACK_DEFINITION.sellLegs.length - 1].id, 'premiseFailExit');
+  const sgl = fs.readFileSync(path.join(ROOT, 'src/trading-engine/core/sell-gate-layer.js'), 'utf8');
+  assert.ok(!sgl.includes('dip_bounce_exit') && !sgl.includes('dipBounceExitLeg'));
+  assert.ok(!fs.existsSync(path.join(ROOT, 'src/market-analysis/dip-bounce-exit.js')));
+});
+console.log(`\n_test_mm_shakeout_reclaim: ${pass} passed, ${fail} failed`);
+if (fail > 0) process.exit(1);

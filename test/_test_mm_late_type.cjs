@@ -43,15 +43,16 @@ const { buildFactorValuesForTimeSeries } = require(path.join(ROOT, 'src/trading-
 const LATE_ID = 'market_maker_late_pit';
 const LATE = R.POINT_TYPES.find((t) => t.id === LATE_ID);
 const LATE_COND = 'tokenAgeSec >= 90 '
-    + 'AND actTotalBnb >= 1.4 AND actTotalBnb60s >= 4 '
-    + 'AND blockGapLe1Pct64 >= 60 '
+    + 'AND actTotalBnb >= 1.4 AND actTotalBnb30s >= 2.5 AND actTotalBnb60s >= 4 '
+    + 'AND actTradesPerSec >= 1.5 AND actTradesPerSec30s >= 1.5 '
+    + 'AND blockGapLe1Pct16 >= 80 AND blockGapLe1Pct64 >= 60 '
     + 'AND bundle2WalletBnbShareWin32Pct >= 60 '
     + 'AND firstBlockBuySupplyPct < 25 '
     + 'AND tradedBlkWin60s >= 16 '
     + 'AND minMaxBlockSpan >= 8 '
+    + 'AND priceVsMean180Pct >= 10 AND chg30Pct >= 0 '
     + 'AND athVsLaunchPct <= 500 '
-    + 'AND currentVsLaunchPct <= 300 '
-    + 'AND dipActive == 1 AND dipTriggerDropPct <= -12 AND dipReboundPct >= 2';
+    + 'AND currentVsLaunchPct <= 300';
 const LATE_ARMS = ['mm_exact_roundtrip', 'mm_micro_bundle_streak', 'mm_uniform_buy_amount', 'mm_dev_partial_sell']; // T384 停用 mm_famous_heavy（做市系全类型删除，代码留档休眠）；T389 追加买单额度同区间臂
 const LATE_POLICY = { factorCheckArms: 'skip', factorCheckArmActivate: LATE_ARMS, actFront: 'pass', cheatCheck: 'skip', buyPoint: 'stuffingOnly' };
 
@@ -310,14 +311,15 @@ check('A6 子集快速路径（buildTriggerFactorMap）六新键逐键等于全�
 console.log('B. 注册表条目与判据真值表');
 check('B1 注册表条目：PT217 / active:true 缺省激活 / label / condition ≡ 草案 / policy 全豁+塞单门（两臂）/ 排位紧跟 mm_early_confirm', () => {
     assert.ok(LATE, 'market_maker_late_pit 缺失');
-    assert.strictEqual(R.POINT_TYPE_VERSION, 'PT241');
+    assert.strictEqual(R.POINT_TYPE_VERSION, 'PT242');
     assert.strictEqual(LATE.active, true, 'T363 续五落定：缺省激活');
     assert.strictEqual(LATE.label, '做市币-后段做市-每块有交易-同块钱包成对买入-台阶式拉盘-中途回调次低价坑');
     assert.strictEqual(LATE.condition, LATE_COND);
     assert.deepStrictEqual(LATE.policy, LATE_POLICY);
     assert.ok(!('premise' in LATE), '后段做市不挂买入前提确认');
     const ids = R.POINT_TYPES.map((t) => t.id);
-    assert.strictEqual(ids.indexOf(LATE_ID), ids.indexOf('mm_early_confirm') + 1, '紧随早买待确认之后');
+    assert.strictEqual(ids.indexOf('late_pit_shakeout_reclaim'), ids.indexOf('mm_early_confirm') + 1, 'T387 方案A 候选臂紧随早买待确认');
+    assert.strictEqual(ids.indexOf(LATE_ID), ids.indexOf('late_pit_shakeout_reclaim') + 1, 'late_pit 紧随候选臂');
     assert.strictEqual(ids[ids.indexOf(LATE_ID) + 1], 'unfired_low_activity');
     const eff = R.POINT_TYPES.filter((t) => t.active !== false).map((t) => t.id);
     assert.ok(eff.includes(LATE_ID), '缺省有效阶梯含后段做市');
@@ -329,9 +331,9 @@ check('B2 判据引用键全在 FA 键集；注册表自校验通过；validateC
     R.assertPointTypesValid([...keys]);
     const used = [...new Set(LATE_COND.match(/[A-Za-z_][A-Za-z0-9_]*/g))].filter((k) => !['AND', 'OR', 'IS', 'NULL', 'NOT'].includes(k));
     for (const k of used) assert.ok(keys.has(k), `判据键 ${k} 不在 FA 键集`);
-    assert.deepStrictEqual(used.sort(), ['actTotalBnb', 'actTotalBnb60s',
-        'athVsLaunchPct', 'blockGapLe1Pct64', 'bundle2WalletBnbShareWin32Pct', 'currentVsLaunchPct', 'firstBlockBuySupplyPct',
-        'minMaxBlockSpan', 'tokenAgeSec', 'tradedBlkWin60s', 'dipActive', 'dipTriggerDropPct', 'dipReboundPct'].sort());
+    assert.deepStrictEqual(used.sort(), ['actTotalBnb', 'actTotalBnb30s', 'actTotalBnb60s', 'actTradesPerSec', 'actTradesPerSec30s',
+        'athVsLaunchPct', 'blockGapLe1Pct16', 'blockGapLe1Pct64', 'bundle2WalletBnbShareWin32Pct', 'chg30Pct', 'currentVsLaunchPct', 'firstBlockBuySupplyPct',
+        'minMaxBlockSpan', 'priceVsMean180Pct', 'tokenAgeSec', 'tradedBlkWin60s'].sort());
     const ev = new ConditionEvaluator();
     assert.strictEqual(ev.validateCondition(LATE_COND, keys).valid, true);
 });
@@ -370,25 +372,25 @@ check('B3 ★两个正例帧真值表：咩咩羊 10:15:14 首帧（bn139791528�
 check('B4 每条子句边界（含等号/严格不等/null fail-closed）：恰线通过、差 0.01 不通过', () => {
     const ev = new ConditionEvaluator();
     const base = {
-        tokenAgeSec: 90, actTotalBnb: 1.4, actTotalBnb60s: 4,
-        blockGapLe1Pct64: 60, bundle2WalletBnbShareWin32Pct: 60,
+        tokenAgeSec: 90, actTotalBnb: 1.4, actTotalBnb30s: 2.5, actTotalBnb60s: 4,
+        actTradesPerSec: 1.5, actTradesPerSec30s: 1.5,
+        blockGapLe1Pct16: 80, blockGapLe1Pct64: 60, bundle2WalletBnbShareWin32Pct: 60,
         firstBlockBuySupplyPct: 24.99, tradedBlkWin60s: 16,
-        minMaxBlockSpan: 8, athVsLaunchPct: 500, currentVsLaunchPct: 300,
-        dipActive: 1, dipTriggerDropPct: -12, dipReboundPct: 2,
+        minMaxBlockSpan: 8, priceVsMean180Pct: 10, chg30Pct: 0, athVsLaunchPct: 500, currentVsLaunchPct: 300,
     };
     assert.strictEqual(ev.evaluate(LATE_COND, base), true, '全部恰线应通过（<25 与 >= 含等号）');
     const failCases = [
-        ['tokenAgeSec', 89.99], ['actTotalBnb', 1.39], ['actTotalBnb60s', 3.99],
-        ['blockGapLe1Pct64', 59.99], ['bundle2WalletBnbShareWin32Pct', 59.99],
+        ['tokenAgeSec', 89.99], ['actTotalBnb', 1.39], ['actTotalBnb30s', 2.49], ['actTotalBnb60s', 3.99],
+        ['actTradesPerSec', 1.49], ['actTradesPerSec30s', 1.49],
+        ['blockGapLe1Pct16', 79.99], ['blockGapLe1Pct64', 59.99], ['bundle2WalletBnbShareWin32Pct', 59.99],
         ['firstBlockBuySupplyPct', 25], ['tradedBlkWin60s', 15],
-        ['minMaxBlockSpan', 7], ['athVsLaunchPct', 500.01], ['currentVsLaunchPct', 300.01],
-        ['dipActive', 0], ['dipTriggerDropPct', -11.99], ['dipReboundPct', 1.99],
+        ['minMaxBlockSpan', 7], ['priceVsMean180Pct', 9.99], ['chg30Pct', -0.01], ['athVsLaunchPct', 500.01], ['currentVsLaunchPct', 300.01],
     ];
     for (const [k, v] of failCases) {
         assert.strictEqual(ev.evaluate(LATE_COND, { ...base, [k]: v }), false, `${k}=${v} 应不通过`);
     }
-    for (const k of ['tokenAgeSec', 'actTotalBnb60s', 'blockGapLe1Pct64',
-        'bundle2WalletBnbShareWin32Pct', 'tradedBlkWin60s', 'athVsLaunchPct', 'currentVsLaunchPct', 'dipActive', 'dipTriggerDropPct', 'dipReboundPct']) {
+    for (const k of ['tokenAgeSec', 'actTradesPerSec30s', 'actTotalBnb60s', 'blockGapLe1Pct64',
+        'bundle2WalletBnbShareWin32Pct', 'tradedBlkWin60s', 'priceVsMean180Pct', 'athVsLaunchPct', 'currentVsLaunchPct']) {
         assert.strictEqual(ev.evaluate(LATE_COND, { ...base, [k]: null }), false, `${k}=null fail-closed`);
     }
 });
@@ -457,15 +459,15 @@ const L31 = byPrio(31);
 const L26 = byPrio(26);
 check('C1 ★P31：追加末位 / 绑定 market_maker_late_pit / condition ≡ 注册表 / buyPhase first / maxExecutions null / cards 4 / signalGate 同 P26', () => {
     assert.ok(L31, '缺 P31');
-    assert.strictEqual(PACK.buyLegs[PACK.buyLegs.length - 1], L31, 'P31 追加末位（T387 修订删除 P32 后回到末位）');
-    assert.ok(!PACK.buyLegs.some((l) => l.priority === 32), 'T387 修订已删除 P32');
+    assert.strictEqual(PACK.buyLegs[PACK.buyLegs.length - 2], L31, 'P31 在 P32 候选腿之前');
+    assert.strictEqual(PACK.buyLegs[PACK.buyLegs.length - 1].priority, 32, 'T387 方案A 新增候选买腿 P32');
     assert.strictEqual(L31.action, 'buy');
     assert.strictEqual(L31.pointType, LATE_ID);
     assert.strictEqual(L31.condition, LATE.condition, '两层逐字同文');
     assert.strictEqual(L31.buyPhase, 'first');
     assert.strictEqual(L31.maxExecutions, null);
     assert.strictEqual(L31.cards, 4);
-    assert.deepStrictEqual(L31.signalGate, { maxTriggers: 6, recheckCondition: null, fpRetry: 0, bpPassLevels: ['good', 'neutral'], triggerCooldownSec: 60 });
+    assert.deepStrictEqual(L31.signalGate, { maxTriggers: 3, recheckCondition: null, fpRetry: 0, bpPassLevels: ['good', 'neutral'], triggerCooldownSec: 30 });
     assert.strictEqual(L26.signalGate.maxTriggers, 3, 'T377 触发次数 5→3');
     assert.strictEqual(L26.signalGate.triggerCooldownSec, 3, 'T386 前期腿触发层冷却 3s（P31 显式 30s 不变）');
     assert.strictEqual(validatePack(PACK).valid, true);

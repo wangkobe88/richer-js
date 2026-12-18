@@ -937,7 +937,7 @@ function scenarioFactorKeys(FA, baselineKeys) {
         'blockLiquidityMedBnb', 'blockLiquidityCv', 'singleSellerBlockSellBnb',
         // T387 高市值后程票坑位反弹四键（FA 状态机：事件存活 / 触发跌幅 / 坑前 15s 高点市值 / 自坑底反弹 %；
         // T387 后段做市坑位反弹判据键）——详见 _test_mm_late_dip_entry.cjs
-        'dipActive', 'dipTriggerDropPct', 'dipPreHighMcap', 'dipReboundPct',
+        'dipActive', 'dipTriggerDropPct', 'dipPreHighMcap', 'dipReboundPct', 'shakeoutReclaim',
         // T388 块窗净额失衡度（最近 netBuyWinBlocks=20 个块号 (Σ买−Σ卖)/(Σ买+Σ卖)×100；
         // 做市买点帧门 mm_heavy_sell_pressure 新判据键）——详见 _test_mm_heavy_sell_pressure_arm.cjs
         'blkNetBuyRatioPct',

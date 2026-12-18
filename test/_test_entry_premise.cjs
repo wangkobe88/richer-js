@@ -689,7 +689,8 @@ console.log('I. A/B 对拍包构造纯函数（scripts/mm-early-study/ab-definit
     assert.deepStrictEqual(live.policy, e.policy);
     assert.deepStrictEqual(live.premise, e.premise);
     const ids = PTR.POINT_TYPES.map((t) => t.id);
-    assert.strictEqual(ids[ids.indexOf('mm_early_confirm') + 1], 'market_maker_late_pit');
+    assert.strictEqual(ids[ids.indexOf('mm_early_confirm') + 1], 'late_pit_shakeout_reclaim');
+    assert.strictEqual(ids[ids.indexOf('late_pit_shakeout_reclaim') + 1], 'market_maker_late_pit');
     assert.strictEqual(ids[ids.indexOf('mm_early_confirm') - 1], 'market_maker_regular_pit');
   });
   const mmMain = DEF.mmTypeCondition(DEF.MM_TYPES_MAIN), notMain = DEF.notMmTypeCondition(DEF.MM_TYPES_MAIN);
