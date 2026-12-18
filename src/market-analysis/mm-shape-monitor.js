@@ -72,6 +72,50 @@ function isMmShapeAliveLoose(factors) {
     return true;
 }
 
+/**
+ * T399 强势做市币严格形态线（`mmShapeBrokenStrictSec` 原料；只供强势做市币形态失位卖腿）。
+ *
+ * 与宽松线（T390，买入判据「适当低于」→ 前期做市三类型 famous 豁免）的区别：强势做市币的买入判据
+ * 更严（blockGapLe1Pct16>=85 / tradesPerSecSinceLaunch>=1.5 / actTotalBnb>=3.75 或 curVs<=100 /
+ * bundle2WalletBnbSharePct>=60 / curVs>=80），持续形态监测按用户「强势做市币也要检测做市币形态，
+ * 检测标准要更严」用介于买入判据与宽松线之间的严格线：
+ *   blockGapLe1Pct16 >= 75（买入 85 / 宽松 60）
+ *   tradesPerSecSinceLaunch >= 1.25（买入 1.5 / 宽松 1.0）
+ *   actTotalBnb >= 1.0（买入 2.5~3.75 / 宽松 0.29）
+ *   bundle2WalletBnbSharePct >= 50 ∧ bundle2WalletBnbShareWinPct >= 50（买入 60 / 宽松 40）
+ *   currentVsLaunchPct >= 75（买入下沿 80 / 宽松 70；不设上界）
+ * 三态同宽松线：任一键缺失/非有限数 → null（证据不足，不推进破位计时）。
+ */
+const MM_SHAPE_STRICT_LINES = Object.freeze({
+    blockGapLe1Pct16: 75,
+    tradesPerSecSinceLaunch: 1.25,
+    actTotalBnb: 1.0,
+    bundle2WalletBnbSharePct: 50,
+    bundle2WalletBnbShareWinPct: 50,
+});
+const MM_SHAPE_STRICT_CUR_VS_FLOOR_PCT = 75;
+const MM_SHAPE_STRICT_KEYS = Object.freeze([
+    'blockGapLe1Pct16', 'tradesPerSecSinceLaunch', 'actTotalBnb',
+    'bundle2WalletBnbSharePct', 'bundle2WalletBnbShareWinPct', 'currentVsLaunchPct',
+]);
+
+/**
+ * 当前帧是否仍在「强势做市币严格形态」内。
+ * @param {Object|null} factors - FA 因子表
+ * @returns {boolean|null} true=仍在严格线内 / false=严格线已破 / null=证据不足（fail-closed）
+ */
+function isMmShapeAliveStrict(factors) {
+    if (!factors) return null;
+    for (const k of MM_SHAPE_STRICT_KEYS) {
+        if (!_isFiniteNum(factors[k])) return null;
+    }
+    for (const k of Object.keys(MM_SHAPE_STRICT_LINES)) {
+        if (factors[k] < MM_SHAPE_STRICT_LINES[k]) return false;
+    }
+    if (factors.currentVsLaunchPct < MM_SHAPE_STRICT_CUR_VS_FLOOR_PCT) return false;
+    return true;
+}
+
 /** 买入点位类型是否属于本豁免适用面（前期做市三类型） */
 function isMmShapeExemptBuyType(pointTypeId) {
     return MM_SHAPE_EXEMPT_BUY_TYPES.includes(pointTypeId);
@@ -104,7 +148,11 @@ module.exports = {
     MM_SHAPE_LOOSE_KEYS,
     MM_SHAPE_BROKEN_MIN_SEC,
     MM_SHAPE_EXEMPT_BUY_TYPES,
+    MM_SHAPE_STRICT_LINES,
+    MM_SHAPE_STRICT_CUR_VS_FLOOR_PCT,
+    MM_SHAPE_STRICT_KEYS,
     isMmShapeAliveLoose,
+    isMmShapeAliveStrict,
     isMmShapeExemptBuyType,
     isMmDownsideExitLeg,
 };

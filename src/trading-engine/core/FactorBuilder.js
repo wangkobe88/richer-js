@@ -403,6 +403,8 @@ function buildFactorValuesForTimeSeries(factorResults) {
     shakeoutReclaim: factorResults.shakeoutReclaim ?? null,
     // T390 做市币形态持续监测·连续破位秒数（famous 在场门豁免判据键，FA 状态机现算）
     mmShapeBrokenSec: factorResults.mmShapeBrokenSec ?? null,
+    // T399 强势做市币严格形态持续破位秒数（强势做市币形态失位卖腿判据键，FA 状态机现算）
+    mmShapeBrokenStrictSec: factorResults.mmShapeBrokenStrictSec ?? null,
     // T240 v9 微观动量（2026-11-27；状态机不可离线重算不落库即丢）
     chg3Pct: factorResults.chg3Pct ?? null,
     // T240 v13 GMGN 画像买家占比（2026-11-27；名单依赖型——值取决于加载时的画像库

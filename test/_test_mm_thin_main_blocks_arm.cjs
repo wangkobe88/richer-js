@@ -1,6 +1,6 @@
 #!/usr/bin/env node
 'use strict';
-// T357/T391：做市买点帧门·前期主买波次超小额多钱包捆绑臂 mm_thin_main_blocks（FP128 / PT248）零 DB 零网络单测
+// T357/T391：做市买点帧门·前期主买波次超小额多钱包捆绑臂 mm_thin_main_blocks（FP128 / PT249）零 DB 零网络单测
 // 判据 = FA 三键合取（T391 改每钱包最大值口径）：
 //   launchBuyBundleWaves >= 2（出生窗 ≥2 个「≥5 尘线钱包同块买入」的捆绑波次）
 //   ∧ launchBundleWaveMinWallets >= 8（最早两个波次块中较小的尘线钱包数 ≥8 = 都是超多钱包捆绑）
@@ -57,9 +57,9 @@ const triple = (r, id = ARM) => { const g = row(r, id); return [g.hit, g.activat
 const viaReg = (policy, tf) => FP.evaluateFactorPreBuy(cleanSnapshot(), { armAllow: policy.factorCheckArmActivate, armExempt: policy.factorCheckArmExempt, trendFactors: tf });
 
 console.log('A. 纯函数真值表 + 版本与注册');
-check('A1 版本 FP128 / PT248；常量 2 / 8 / 0.17；注册：显式激活臂集、门码 [本臂]、类别=组织性', () => {
+check('A1 版本 FP128 / PT249；常量 2 / 8 / 0.17；注册：显式激活臂集、门码 [本臂]、类别=组织性', () => {
   assert.strictEqual(FP.FACTOR_PREBUY_VERSION, 'FP128');
-  assert.strictEqual(PTR.POINT_TYPE_VERSION, 'PT248');
+  assert.strictEqual(PTR.POINT_TYPE_VERSION, 'PT249');
   assert.strictEqual(FP.MM_THIN_MAIN_BLOCKS_MIN_WAVES, 2);
   assert.strictEqual(FP.MM_THIN_MAIN_BLOCKS_MIN_WAVE_WALLETS, 8);
   assert.strictEqual(FP.MM_THIN_MAIN_BLOCKS_MAX_WAVE_WALLET_BNB, 0.17);
@@ -107,9 +107,10 @@ check('A3 缺证据 fail-open：任一键 null / undefined / NaN / 字符串 / �
 });
 
 console.log('B. 激活面 / 门层分派 / 链序');
-check('B1 激活面：普通做市币 + 早买待确认两个类型；其余类型一律不激活', () => {
+check('B1 激活面：强势做市币（T399）+ 普通做市币 + 早买待确认三个类型；其余类型一律不激活', () => {
   const on = PTR.POINT_TYPES.filter((t) => ((t.policy || {}).factorCheckArmActivate || []).includes(ARM)).map((t) => t.id);
-  assert.deepStrictEqual(on, [MM_ID, EARLY_ID]);
+  assert.deepStrictEqual(on, ['market_maker_rhythm_pit', MM_ID, EARLY_ID]);
+  assert.deepStrictEqual(pol('market_maker_rhythm_pit').factorCheckArmActivate, ['mm_micro_bundle_streak', 'mm_first_block_small_bundle', 'mm_uniform_buy_amount', 'mm_dev_partial_sell', ARM]);
   assert.strictEqual(MM_POLICY().length, 19);
   assert.strictEqual(MM_POLICY()[MM_POLICY().length - 5], 'mm_tail_quiet');
   assert.strictEqual(MM_POLICY()[MM_POLICY().length - 6], ARM);
@@ -118,7 +119,7 @@ check('B1 激活面：普通做市币 + 早买待确认两个类型；其余类�
   assert.strictEqual(EARLY_POLICY()[EARLY_POLICY().length - 5], ARM);
   assert.strictEqual(EARLY_POLICY()[EARLY_POLICY().length - 6], 'mm_early_low_exact_sell');
   for (const t of PTR.POINT_TYPES) {
-    if (t.id === MM_ID || t.id === EARLY_ID) continue;
+    if (t.id === 'market_maker_rhythm_pit' || t.id === MM_ID || t.id === EARLY_ID) continue;
     assert.ok(!((t.policy || {}).factorCheckArmActivate || []).includes(ARM), `${t.id} 不应激活`);
   }
 });
@@ -203,8 +204,8 @@ check('C3 接线源码锁：版本行 / 常量 / 臂函数 / 门行 / onlyHits /
   assert.ok(fp.includes('highHoldNearPeakHighCap, highHoldHolderShrink, mmThinMainBlocks, mmTailQuiet, mmLowBlockLiquidity, mmMicroBundleStreak, mmFirstBlockSmallBundle, mmUniformBuyAmount, mmDevPartialSell, mmNoBuyerAfterFirstWave, mmRecentBlockRise, holderTrendLoss,'));
   assert.ok(fp.includes('MM_THIN_MAIN_BLOCKS_MIN_WAVES, MM_THIN_MAIN_BLOCKS_MIN_WAVE_WALLETS, MM_THIN_MAIN_BLOCKS_MAX_WAVE_WALLET_BNB, armMmThinMainBlocks,'));
   const rsrc = fs.readFileSync(path.join(ROOT, 'src', 'market-analysis', 'point-type-router.js'), 'utf8');
-  assert.ok(/const POINT_TYPE_VERSION = 'PT248';/.test(rsrc) && /PT235=2026-12-18 T387 修订/.test(rsrc));
-  assert.strictEqual((rsrc.match(/'mm_thin_main_blocks'/g) || []).length, 2, '注册表带引号臂码恰 2 处（普通做市币 + 早买待确认清单）');
+  assert.ok(/const POINT_TYPE_VERSION = 'PT249';/.test(rsrc) && /PT235=2026-12-18 T387 修订/.test(rsrc));
+  assert.strictEqual((rsrc.match(/'mm_thin_main_blocks'/g) || []).length, 3, '注册表带引号臂码恰 3 处（强势做市币 + 普通做市币 + 早买待确认清单）');
   assert.ok(rsrc.includes("'mm_first_block_pump_fade', 'mm_thin_main_blocks', 'mm_tail_quiet', 'mm_low_block_liquidity', 'mm_micro_bundle_streak', 'mm_uniform_buy_amount', 'mm_dev_partial_sell'],"));
   assert.ok(rsrc.includes("'mm_early_high_ath', 'mm_early_low_exact_sell', 'mm_thin_main_blocks', 'mm_micro_bundle_streak', 'mm_uniform_buy_amount', 'mm_dev_partial_sell', 'mm_no_buyer_after_first_wave'],"));
   const fa = fs.readFileSync(path.join(ROOT, 'src', 'services', 'FourMemeFactorAggregator.js'), 'utf8');

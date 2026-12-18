@@ -1,6 +1,6 @@
 #!/usr/bin/env node
 'use strict';
-// T394：做市买点帧门·dev 自买仓已部分减持臂 mm_dev_partial_sell（FP128 / PT248）零 DB 零网络单测
+// T394：做市买点帧门·dev 自买仓已部分减持臂 mm_dev_partial_sell（FP128 / PT249）零 DB 零网络单测
 // 起因：用户看 t384-w0 e10cc5f9 票 窃听风云 0x55589154564381863e60e775f5618343fe367777 信号页：
 //   「直观上看，无钱弱庄币」→ 读 ticks：dev 创建交易自买 0.7B＝11.23% 总供应，t+8s / t+10s 已连卖 2 笔 0.42B
 //   （自买 token 的 46%），买点（t+11.35s）留存 6.06%＝54%；买后 16s −15.1% 全清。
@@ -48,9 +48,9 @@ const viaPolicy = (policy, tf) => FP.evaluateFactorPreBuy(cleanSnapshot(), {
 });
 
 console.log('A. 判据真值表 + 常量 + 注册');
-check('A1 版本 FP128 / PT248；常量 7.5 / 50 / 75；注册：显式激活臂集含本臂、门码 [本臂]、类别=参与结构、确认帧补门跳过', () => {
+check('A1 版本 FP128 / PT249；常量 7.5 / 50 / 75；注册：显式激活臂集含本臂、门码 [本臂]、类别=参与结构、确认帧补门跳过', () => {
   assert.strictEqual(FP.FACTOR_PREBUY_VERSION, 'FP128');
-  assert.strictEqual(PTR.POINT_TYPE_VERSION, 'PT248');
+  assert.strictEqual(PTR.POINT_TYPE_VERSION, 'PT249');
   assert.strictEqual(FP.MM_DEV_PARTIAL_SELL_MIN_SELFBUY_PCT, 7.5);
   assert.strictEqual(FP.MM_DEV_PARTIAL_SELL_MIN_HOLD_PCT, 6);
   assert.strictEqual(FP.MM_DEV_PARTIAL_SELL_MIN_RETAIN_PCT, 50);
@@ -108,6 +108,9 @@ check('B1 激活面=做市系四类型（rhythm / regular / early / late）；�
       assert.deepStrictEqual(pol(id).factorCheckArmActivate.slice(-2), [ARM, 'mm_no_buyer_after_first_wave'], `${id} 清单倒数第二`);
     } else if (id === 'market_maker_late_pit' || id === 'late_pit_shakeout_reclaim') {
       assert.deepStrictEqual(pol(id).factorCheckArmActivate.slice(-2), [ARM, 'mm_recent_block_rise'], `${id} 清单倒数第二`);
+    } else if (id === 'market_maker_rhythm_pit') {
+      // T399：强势做市币末位追加 mm_thin_main_blocks
+      assert.deepStrictEqual(pol(id).factorCheckArmActivate.slice(-2), [ARM, 'mm_thin_main_blocks'], `${id} 清单倒数第二`);
     } else {
       assert.strictEqual(pol(id).factorCheckArmActivate.slice(-1)[0], ARM, `${id} 清单末位`);
     }
@@ -115,7 +118,7 @@ check('B1 激活面=做市系四类型（rhythm / regular / early / late）；�
   assert.strictEqual(pol('market_maker_regular_pit').factorCheckArmActivate.length, 19);
   assert.strictEqual(pol('mm_early_confirm').factorCheckArmActivate.length, 15);
   assert.deepStrictEqual(pol('market_maker_late_pit').factorCheckArmActivate, ['mm_exact_roundtrip', 'mm_micro_bundle_streak', 'mm_uniform_buy_amount', ARM, 'mm_recent_block_rise']);
-  assert.deepStrictEqual(pol('market_maker_rhythm_pit').factorCheckArmActivate, ['mm_micro_bundle_streak', 'mm_first_block_small_bundle', 'mm_uniform_buy_amount', ARM]);
+  assert.deepStrictEqual(pol('market_maker_rhythm_pit').factorCheckArmActivate, ['mm_micro_bundle_streak', 'mm_first_block_small_bundle', 'mm_uniform_buy_amount', ARM, 'mm_thin_main_blocks']);
   for (const t of PTR.POINT_TYPES) {
     if (MM_TYPES.includes(t.id)) continue;
     assert.ok(!((t.policy || {}).factorCheckArmActivate || []).includes(ARM), `${t.id} 不应激活`);
@@ -181,7 +184,7 @@ check('C3 接线源码锁：FP 常量/臂函数/门行/类别/门码/onlyHits/bu
   assert.ok(fp.includes('MM_DEV_PARTIAL_SELL_MIN_SELFBUY_PCT, MM_DEV_PARTIAL_SELL_MIN_HOLD_PCT, MM_DEV_PARTIAL_SELL_MIN_RETAIN_PCT, MM_DEV_PARTIAL_SELL_MAX_RETAIN_PCT, MM_DEV_PARTIAL_SELL_EPS_PCT, armMmDevPartialSell,'));
   const rsrc = fs.readFileSync(path.join(ROOT, 'src', 'market-analysis', 'point-type-router.js'), 'utf8');
   assert.strictEqual((rsrc.match(/'mm_dev_partial_sell'/g) || []).length, 5, '注册表带引号臂码恰 5 处（做市系五类型）');
-  assert.ok(rsrc.includes("'mm_micro_bundle_streak', 'mm_first_block_small_bundle', 'mm_uniform_buy_amount', 'mm_dev_partial_sell'],"));
+  assert.ok(rsrc.includes("'mm_micro_bundle_streak', 'mm_first_block_small_bundle', 'mm_uniform_buy_amount', 'mm_dev_partial_sell', 'mm_thin_main_blocks'],"));
   assert.ok(rsrc.includes("'mm_micro_bundle_streak', 'mm_uniform_buy_amount', 'mm_dev_partial_sell'],"));
   assert.ok(rsrc.includes("factorCheckArmActivate: ['mm_exact_roundtrip', 'mm_micro_bundle_streak', 'mm_uniform_buy_amount', 'mm_dev_partial_sell', 'mm_recent_block_rise'],"));
 });

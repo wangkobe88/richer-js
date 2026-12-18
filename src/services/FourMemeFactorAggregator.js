@@ -95,7 +95,7 @@ const { detectSwings } = require('../market-analysis/buy-point-snapshot');
 const { SELL_CAP_LINES: _SELL_CAP_LINES } = require('../market-analysis/sell-point-type-router');
 const _MEGA_CAP_MCAP_BNB = _SELL_CAP_LINES.megaCapBnb;
 // T390 做市币形态持续监测（宽松形态判据；破位时长因子 mmShapeBrokenSec 原料；无环：monitor 不反向 require FA）
-const { isMmShapeAliveLoose: _isMmShapeAliveLoose } = require('../market-analysis/mm-shape-monitor');
+const { isMmShapeAliveLoose: _isMmShapeAliveLoose, isMmShapeAliveStrict: _isMmShapeAliveStrict } = require('../market-analysis/mm-shape-monitor');
 // PROTOCOL_ADDRS import 已随 earlyTrades* top1 剔除删除（T71 2026-10-26）——FA 内
 // 已无消费者；legacy preBuy 层自持引用（sniper-detector 单一真相源不动）
 
@@ -4859,6 +4859,8 @@ class FourMemeFactorAggregator extends EventEmitter {
             _shakeoutState: null, // T387 方案A 洗盘后收复跟踪 {trigTs,preHighPrice,reclaimedAt,holdUntil,lastPrice}
             _mmShapeBrokenSinceMs: null, // T390 做市形态连续破位起点 ms（null=形态仍在/证据不足）
             _mmShapeLastEvalMs: null,    // T390 上次形态监测评估时刻 ms（单调守卫：乱序/历史 as-of 不倒退）
+            _mmShapeStrictBrokenSinceMs: null, // T399 强势做市币严格形态连续破位起点 ms（null=严格线内/证据不足）
+            _mmShapeStrictLastEvalMs: null,    // T399 严格形态监测上次评估时刻 ms（单调守卫）
             _tradedBlockPrices: [], // T249 有交易块末价链 {blockNumber,ts,price}（块窗键原料；同块末笔更新/push 新块；保留最近 40 块）
             _tradedBlockCount: 0, // T249 全史有交易块数（观察键——「撑不起趋势」的块数不足形状）
             _max5sRisePct: 0,  // PT45 陡升历史最大（5s 窗 min→max 涨幅单调 max——开源圣人 2s +74% 垂直拉案；famous 主导豁免原料）
@@ -5733,6 +5735,34 @@ class FourMemeFactorAggregator extends EventEmitter {
     /** T390 破位时长读数（秒，1 位小数；未破位 / 证据不足 / now 早于破位起点 → 0） */
     _mmShapeBrokenSecAt(state, now) {
         const since = state._mmShapeBrokenSinceMs;
+        if (since === null || since === undefined) return 0;
+        if (typeof now !== 'number' || !Number.isFinite(now) || now < since) return 0;
+        return parseFloat(((now - since) / 1000).toFixed(1));
+    }
+
+    /**
+     * T399 强势做市币严格形态持续监测状态机：与 `_noteMmShapeState` 同构（锁存/持续/恢复清零/缺证据清零/
+     * 单调守卫/同刻重评最后一次生效），只是用严格形态线 `isMmShapeAliveStrict`（介于强势做市买入判据
+     * 与 T390 宽松线之间）。独立字段 `_mmShapeStrictBrokenSinceMs` / `_mmShapeStrictLastEvalMs`，不影响
+     * T390 `mmShapeBrokenSec`（famous 豁免）状态。
+     */
+    _noteMmShapeStrictState(state, now, factors) {
+        if (typeof now !== 'number' || !Number.isFinite(now)) return;
+        if (state._mmShapeStrictLastEvalMs !== null && now < state._mmShapeStrictLastEvalMs) return;
+        const alive = _isMmShapeAliveStrict(factors);
+        if (alive === true) {
+            state._mmShapeStrictBrokenSinceMs = null;
+        } else if (alive === false) {
+            if (state._mmShapeStrictBrokenSinceMs === null) state._mmShapeStrictBrokenSinceMs = now;
+        } else {
+            state._mmShapeStrictBrokenSinceMs = null;
+        }
+        state._mmShapeStrictLastEvalMs = now;
+    }
+
+    /** T399 严格形态破位时长读数（秒，1 位小数；未破位 / 证据不足 / now 早于破位起点 → 0） */
+    _mmShapeBrokenStrictSecAt(state, now) {
+        const since = state._mmShapeStrictBrokenSinceMs;
         if (since === null || since === undefined) return 0;
         if (typeof now !== 'number' || !Number.isFinite(now) || now < since) return 0;
         return parseFloat(((now - since) / 1000).toFixed(1));
@@ -10550,6 +10580,12 @@ class FourMemeFactorAggregator extends EventEmitter {
         // 状态机，neededKeys 子集路径只读不推进。读点以 now 现算（无新 tick 时随墙钟/虚拟时钟走）。
         if (!_neededKeys) this._noteMmShapeState(state, now, factors);
         factors.mmShapeBrokenSec = this._mmShapeBrokenSecAt(state, now);
+
+        // ── T399 强势做市币严格形态持续监测·破位时长因子 mmShapeBrokenStrictSec ──
+        // 严格线（介于强势做市买入判据与 T390 宽松线之间）连续破位秒数（0=严格线内/证据不足）；
+        // 同 T390：完整构建推进状态机，neededKeys 子集路径只读不推进，以 now 现算。
+        if (!_neededKeys) this._noteMmShapeStrictState(state, now, factors);
+        factors.mmShapeBrokenStrictSec = this._mmShapeBrokenStrictSecAt(state, now);
 
         return factors;
     }
