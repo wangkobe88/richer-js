@@ -42,8 +42,8 @@ const { buildFactorValuesForTimeSeries } = require(path.join(ROOT, 'src/trading-
 
 const LATE_ID = 'market_maker_late_pit';
 const LATE = R.POINT_TYPES.find((t) => t.id === LATE_ID);
-const LATE_COND = 'tokenAgeSec >= 90 '
-    + 'AND tokenAgeSec < 420 AND lifetimeTradeVolumeBnb >= 4.8 '
+const LATE_COND = 'tokenAgeSec >= 120 '
+    + 'AND tokenAgeSec < 450 AND lifetimeTradeVolumeBnb >= 4.8 '
     + 'AND actTotalBnb >= 1.4 AND actTotalBnb30s >= 2.5 AND actTotalBnb60s >= 4 '
     + 'AND actTradesPerSec >= 1.5 AND actTradesPerSec30s >= 1.5 '
     + 'AND blockGapLe1Pct16 >= 80 AND blockGapLe1Pct64 >= 60 '
@@ -312,7 +312,7 @@ check('A6 子集快速路径（buildTriggerFactorMap）六新键逐键等于全�
 console.log('B. 注册表条目与判据真值表');
 check('B1 注册表条目：PT217 / active:true 缺省激活 / label / condition ≡ 草案 / policy 全豁+塞单门（两臂）/ 排位紧跟 mm_early_confirm', () => {
     assert.ok(LATE, 'market_maker_late_pit 缺失');
-    assert.strictEqual(R.POINT_TYPE_VERSION, 'PT252');
+    assert.strictEqual(R.POINT_TYPE_VERSION, 'PT253');
     assert.strictEqual(LATE.active, true, 'T363 续五落定：缺省激活');
     assert.strictEqual(LATE.label, '做市币-后段做市-每块有交易-同块钱包成对买入-台阶式拉盘-中途回调次低价坑');
     assert.strictEqual(LATE.condition, LATE_COND);
@@ -352,12 +352,15 @@ check('B3 ★两个正例帧真值表：咩咩羊 10:15:14 首帧（bn139791528�
         dipActive: 1, dipTriggerDropPct: -12, dipReboundPct: 2,
     };
     assert.strictEqual(ev.evaluate(LATE_COND, mmy), true, 'MMY 帧应命中');
-    assert.strictEqual(ev.evaluate(LATE_COND, { ...mmy, tokenAgeSec: 420 }), false, '高龄上限：age=420 不通过（<420）');
+    assert.strictEqual(ev.evaluate(LATE_COND, { ...mmy, tokenAgeSec: 119.99 }), false, '年龄下界：age=119.99 不通过（>=120）');
+    assert.strictEqual(ev.evaluate(LATE_COND, { ...mmy, tokenAgeSec: 120 }), true, '年龄下界：age=120 恰线通过');
+    assert.strictEqual(ev.evaluate(LATE_COND, { ...mmy, tokenAgeSec: 449.99 }), true, '年龄上界：age=449.99 恰线通过');
+    assert.strictEqual(ev.evaluate(LATE_COND, { ...mmy, tokenAgeSec: 450 }), false, '高龄上限：age=450 不通过（<450）');
     assert.strictEqual(ev.evaluate(LATE_COND, { ...mmy, tokenAgeSec: 26137 }), false, '高龄上限：老币 26137s 不通过');
     // SFM（0xd7ab95…7777，flap）：初版 age60 首帧仍被 actTradesPerSec30s>=1.5（0.9）拒，后续 age90 帧满足；
     // age90 扫帧（bn139780582，actTotalBnb 5.585 / act30 12.9243 / actPs30 3.33 / gap16 100 / b2w32 86.2 / blkW60 47 / pv82.47 / chg30 104.02）满足判据
     const sfmDelay = {
-        tokenAgeSec: 90, lifetimeTradeVolumeBnb: 30,
+        tokenAgeSec: 120, lifetimeTradeVolumeBnb: 30,
         actTotalBnb: 5.585, actTotalBnb30s: 12.9243, actTotalBnb60s: 16.0,
         actTradesPerSec: 4.5, actTradesPerSec30s: 3.33,
         blockGapLe1Pct16: 100, blockGapLe1Pct64: 85.0, bundle2WalletBnbShareWin32Pct: 86.2,
@@ -377,7 +380,7 @@ check('B3 ★两个正例帧真值表：咩咩羊 10:15:14 首帧（bn139791528�
 check('B4 每条子句边界（含等号/严格不等/null fail-closed）：恰线通过、差 0.01 不通过', () => {
     const ev = new ConditionEvaluator();
     const base = {
-        tokenAgeSec: 90, lifetimeTradeVolumeBnb: 4.8,
+        tokenAgeSec: 120, lifetimeTradeVolumeBnb: 4.8,
         actTotalBnb: 1.4, actTotalBnb30s: 2.5, actTotalBnb60s: 4,
         actTradesPerSec: 1.5, actTradesPerSec30s: 1.5,
         blockGapLe1Pct16: 80, blockGapLe1Pct64: 60, bundle2WalletBnbShareWin32Pct: 60,
@@ -386,7 +389,7 @@ check('B4 每条子句边界（含等号/严格不等/null fail-closed）：恰�
     };
     assert.strictEqual(ev.evaluate(LATE_COND, base), true, '全部恰线应通过（<25 与 >= 含等号）');
     const failCases = [
-        ['tokenAgeSec', 89.99], ['tokenAgeSec', 420], ['lifetimeTradeVolumeBnb', 4.79],
+        ['tokenAgeSec', 119.99], ['tokenAgeSec', 450], ['lifetimeTradeVolumeBnb', 4.79],
         ['actTotalBnb', 1.39], ['actTotalBnb30s', 2.49], ['actTotalBnb60s', 3.99],
         ['actTradesPerSec', 1.49], ['actTradesPerSec30s', 1.49],
         ['blockGapLe1Pct16', 79.99], ['blockGapLe1Pct64', 59.99], ['bundle2WalletBnbShareWin32Pct', 59.99],
@@ -483,15 +486,15 @@ check('C1 ★P31：追加末位 / 绑定 market_maker_late_pit / condition ≡ �
     assert.ok(bind.some((b) => b.priority === 31 && b.pointType === LATE_ID), '腿↔类型绑定清单含 P31');
     assert.deepStrictEqual(bind.filter((b) => MM.isMarketMakerBuyType(b.pointType)).map((b) => b.priority), [20, 26, 29, 31, 32]);
 });
-check('C2 ★红线 14：P31 age 子句区间 = {minAgeMinutes: 1.5, maxAgeMinutes: 7}（90s–420s），不压低/不抬首回合并集下界（首回合并集恒 0.05）', () => {
-    assert.deepStrictEqual(ConditionEvaluator.extractBuyRangeFromCondition(L31.condition), { minAgeMinutes: 1.5, maxAgeMinutes: 7 });
+check('C2 ★红线 14：P31 age 子句区间 = {minAgeMinutes: 2, maxAgeMinutes: 7.5}（120s–450s），不压低/不抬首回合并集下界（首回合并集恒 0.05）', () => {
+    assert.deepStrictEqual(ConditionEvaluator.extractBuyRangeFromCondition(L31.condition), { minAgeMinutes: 2, maxAgeMinutes: 7.5 });
     const first = PACK.buyLegs.filter((l) => l.buyPhase === 'first');
     // 首回合中非「特定类型专属且其类型缺省不激活」的腿：至少 P26（3s=0.05）在场 → 并集下界 0.05 不变
     const ranges = first.map((l) => ConditionEvaluator.extractBuyRangeFromCondition(l.condition)).filter(Boolean);
     const minLo = Math.min(...ranges.map((r) => r.minAgeMinutes ?? -Infinity));
     assert.strictEqual(minLo, 0.05, '首回合并集下界仍为 0.05（P31 的 1.5 在上方，不改变并集）');
-    // 后段做市「非首回合下界 >= 首回合最小下界」也成立（1.5 >= 0.05，红线 14 要求）
-    assert.ok(1.5 >= minLo);
+    // 后段做市「非首回合下界 >= 首回合最小下界」也成立（2 >= 0.05，红线 14 要求）
+    assert.ok(2 >= minLo);
 });
 
 // ═══════════════════════════════════════════════════════════════════════════

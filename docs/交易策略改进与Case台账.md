@@ -11821,3 +11821,10 @@ AND tradedBlkCount >= 3 AND minMaxBlockSpan >= 3
 - `scripts/deploy-trading-strategy.cjs`：P32 `late_pit_shakeout_reclaim` condition 同步为 `MM_LATE_PIT_CONDITION ∧ 坑位反弹三键`（与 P31 `market_maker_late_pit` 逐字同前缀 + 三键）；P32 description / `ENTRY_DESC` 追记；P31/gate 零改动；**主包定义变更待 182 部署**（部署走 `--commit` upsert 时自动版本 +1）。
 - 单测：`test/_test_mm_shakeout_reclaim.cjs` B2/B3 改断言「候选判据 = late_pit 判据逐字前缀 ∧ 坑位反弹三键」「6 条形态子句任一跌破则候选与 late_pit 均不命中」；全部 PT 版本锁同步 PT252（38 个测试文件 + `_test_prior_buyers_gone_arm.cjs` 版本白名单正则）。
 - 因子/卖侧/策略包其它腿零改动；无新 FA 因子。五窗引擎 A/B 未跑（本次为条件收紧，待用户需要时再验证）。
+
+### T387 方案A 续五修订二（2026-12-18 用户裁定：「market_maker_late_pit 改为 tokenAgeSec ∈ [120,450)」；`late_pit_shakeout_reclaim` 先不动）
+
+- 起因：用户判断后段做市两臂效果差异大，要求按币龄分桶分析并分别提方案 → 结论：`market_maker_late_pit` 年龄小容易接盘第一波涨幅高点、年龄大做市方偏弱；`late_pit_shakeout_reclaim` 由另一会话继续提升基础效果，本次不动。
+- 静态依据（t398 五窗 `market_maker_late_pit` 执行回合 n=70）：全量 70 回合 / 胜率 31.4% / 净 +1.8559B / 成本 14.0 / ROI 13.26% / 中位 −7.0% → `[120,450)` **28 回合 / 胜率 50.0% / 净 +1.7012B / 成本 5.6 / ROI 30.38% / 中位 −0.9%**；`[120,420)` 27/48.1%/+1.6918/31.33%；`[90,420)` 55/+1.9456/17.69%；`[110,450)` 30/+1.7932/29.89%；`[130,450)` 26/+1.7044/32.78%；`[150,450)` 18/+1.3910/38.64%。`<120` 28 回合净 +0.2538 / ROI 4.53% / 胜率 25.0% / 中位 −11.9%，但主要靠善 90.0 +0.367 / 羊羔子 92.7 +0.270 / GALAXYCOIN 98.8 +0.138 / 量子佩佩 119.7 +0.070 四个大赢家，剔除后其余 24 回合约 −0.59B。`sinceFirstTradeSec [120,450)` 多放入状态重置老币（牡丹币 age12510 sf227 −0.0041、ALM age19291 sf158 −0.0660）净 +1.6311 / ROI27.18%，劣于 tokenAge 版本，故用 `tokenAgeSec`。风险：28 回合小样本、头部集中（去 top5 净约 +0.089 / ROI1.93%），w1/w2 承载利润，静态仅方向，待五窗引擎 A/B。
+- 代码：`point-type-router.js` 将原共享 `MM_LATE_PIT_CONDITION` 拆为 `MM_LATE_PIT_SHAPE_CLAUSES`（`lifetimeTradeVolumeBnb >= 4.8` + 做市形态 16 条）+ 各自年龄窗：`market_maker_late_pit` = `tokenAgeSec >= 120 AND tokenAgeSec < 450`；`late_pit_shakeout_reclaim` 保持续六（`tokenAgeSec >= 90 AND tokenAgeSec < 420`）不动。PT252→**PT253**；`scripts/deploy-trading-strategy.cjs` 仅更新 P31 condition（主包 v165 已由 T399 部署，本次 v165→v166 待部署）；零新 FA 键。单测 `_test_mm_late_type` 20/20、`_test_mm_shakeout_reclaim` 11/11、受影响单测全通过。
+

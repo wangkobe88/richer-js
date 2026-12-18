@@ -16,8 +16,8 @@ const { buildFactorValuesForTimeSeries } = require(path.join(ROOT, 'src/trading-
 const T0 = 1700000000000;
 const CAND_ID = 'late_pit_shakeout_reclaim';
 const LATE_ID = 'market_maker_late_pit';
-const LATE_COND = 'tokenAgeSec >= 90 '
-  + 'AND tokenAgeSec < 420 AND lifetimeTradeVolumeBnb >= 4.8 '
+const LATE_COND = 'tokenAgeSec >= 120 '
+  + 'AND tokenAgeSec < 450 AND lifetimeTradeVolumeBnb >= 4.8 '
   + 'AND actTotalBnb >= 1.4 AND actTotalBnb30s >= 2.5 AND actTotalBnb60s >= 4 '
   + 'AND actTradesPerSec >= 1.5 AND actTradesPerSec30s >= 1.5 '
   + 'AND blockGapLe1Pct16 >= 80 AND blockGapLe1Pct64 >= 60 '
@@ -28,8 +28,19 @@ const LATE_COND = 'tokenAgeSec >= 90 '
   + 'AND priceVsMean180Pct >= 10 AND chg30Pct >= 0 '
   + 'AND athVsLaunchPct <= 500 '
   + 'AND currentVsLaunchPct <= 300';
-// T387 方案A 续六：做市形态与 market_maker_late_pit 持平（同一 16 条）∧ 坑位反弹确认三键
-const CAND_COND = LATE_COND
+// T387 方案A 续六：做市形态与 market_maker_late_pit 持平（同一 16 条）∧ 坑位反弹确认三键；年龄窗保持 [90,420) 不动
+const CAND_COND = 'tokenAgeSec >= 90 '
+    + 'AND tokenAgeSec < 420 AND lifetimeTradeVolumeBnb >= 4.8 '
+    + 'AND actTotalBnb >= 1.4 AND actTotalBnb30s >= 2.5 AND actTotalBnb60s >= 4 '
+    + 'AND actTradesPerSec >= 1.5 AND actTradesPerSec30s >= 1.5 '
+    + 'AND blockGapLe1Pct16 >= 80 AND blockGapLe1Pct64 >= 60 '
+    + 'AND bundle2WalletBnbShareWin32Pct >= 60 '
+    + 'AND firstBlockBuySupplyPct < 25 '
+    + 'AND tradedBlkWin60s >= 16 '
+    + 'AND minMaxBlockSpan >= 8 '
+    + 'AND priceVsMean180Pct >= 10 AND chg30Pct >= 0 '
+    + 'AND athVsLaunchPct <= 500 '
+    + 'AND currentVsLaunchPct <= 300'
     + ' AND dipActive == 1 AND dipTriggerDropPct <= -12 AND dipReboundPct >= 2';
 let pass = 0, fail = 0;
 function check(name, fn) {
@@ -100,8 +111,8 @@ check('A4 子集快速路径与完整路径逐键对拍 + getFactorKeys/FactorBu
 console.log('B. 注册表：late_pit 旧 16 条判据 + 候选类型（做市形态持平 ∧ 坑位反弹，active:true）');
 const LATE = POINT_TYPES.find((t) => t.id === LATE_ID);
 const CAND = POINT_TYPES.find((t) => t.id === CAND_ID);
-check('B1 PT252 / 15 类型 / late_pit 旧 16 条判据逐字恢复 / policy 不变', () => {
-  assert.strictEqual(POINT_TYPE_VERSION, 'PT252');
+check('B1 PT253 / 15 类型 / late_pit 旧 16 条判据逐字恢复 / policy 不变', () => {
+  assert.strictEqual(POINT_TYPE_VERSION, 'PT253');
   assert.strictEqual(POINT_TYPES.length, 15);
   assert.ok(!POINT_TYPES.some((t) => t.id === 'high_cap_dip_bounce'));
   assert.strictEqual(LATE.active, true);
@@ -117,8 +128,8 @@ check('B2 候选类型：active:true 缺省启用 / 判据 = 做市形态 16 条
   assert.strictEqual(CAND.active, true);
   assert.strictEqual(CAND.condition, CAND_COND);
   assert.strictEqual(PTR.LATE_PIT_SHAKEOUT_RECLAIM_CONDITION, CAND_COND);
-  // ★做市形态持平（T387 方案A 续六）：候选判据 = late_pit 判据逐字前缀 + 坑位反弹三键
-  assert.ok(CAND.condition.startsWith(LATE.condition + ' AND '));
+  // ★做市形态持平（T387 方案A 续六）：候选判据的形态部分与 late_pit 逐字相同（年龄窗各自独立：P31 120–450 / P32 90–420）
+  assert.ok(CAND.condition.replace('tokenAgeSec >= 90 AND tokenAgeSec < 420', 'tokenAgeSec >= 120 AND tokenAgeSec < 450').startsWith(LATE.condition + ' AND '));
   for (const frag of ['actTotalBnb30s >= 2.5', 'actTradesPerSec >= 1.5', 'actTradesPerSec30s >= 1.5',
     'blockGapLe1Pct16 >= 80', 'priceVsMean180Pct >= 10', 'chg30Pct >= 0']) {
     assert.ok(CAND.condition.includes(frag), `候选判据须含 late_pit 形态子句：${frag}`);
@@ -130,7 +141,7 @@ check('B2 候选类型：active:true 缺省启用 / 判据 = 做市形态 16 条
 });
 check('B3 分类端到端：候选缺省激活且坑位确认成立优先；候选显式停用回落 late_pit；dipActive=0 落 late_pit', () => {
   const base = {
-    tokenAgeSec: 90, lifetimeTradeVolumeBnb: 4.8,
+    tokenAgeSec: 120, lifetimeTradeVolumeBnb: 4.8,
     actTotalBnb: 1.4, actTotalBnb30s: 2.5, actTotalBnb60s: 4,
     actTradesPerSec: 1.5, actTradesPerSec30s: 1.5, blockGapLe1Pct16: 80, blockGapLe1Pct64: 60,
     bundle2WalletBnbShareWin32Pct: 60, firstBlockBuySupplyPct: 24.99, tradedBlkWin60s: 16,
