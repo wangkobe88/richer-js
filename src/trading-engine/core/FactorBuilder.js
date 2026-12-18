@@ -390,7 +390,7 @@ function buildFactorValuesForTimeSeries(factorResults) {
     // T240 v6 长窗趋势两键（2026-11-27；状态机不可离线重算不落库即丢）
     chg60Pct: factorResults.chg60Pct ?? null,
     chg300Pct: factorResults.chg300Pct ?? null,
-    // T387 高市值后程票坑位反弹四键（high_cap_dip_bounce 判据/观察键，FA 状态机现算）
+    // T387 后段做市坑位反弹四键（market_maker_late_pit 判据键，FA 状态机现算）
     dipActive: factorResults.dipActive ?? null,
     dipTriggerDropPct: factorResults.dipTriggerDropPct ?? null,
     dipPreHighMcap: factorResults.dipPreHighMcap ?? null,

@@ -473,7 +473,7 @@ console.log('G. 引擎行为（AbstractTradingEngine 真方法 × 桩 this）');
     assert.strictEqual(s.priority, 0); assert.strictEqual(s.cooldownSec, null); assert.strictEqual(s.maxExecutions, null);
     // T387 起 dipBounceExit 追加在更末位；premiseFailExit 为原末位（倒数第二）
     const _pfi = PACK_DEFINITION.sellLegs.findIndex((l) => l.id === 'premiseFailExit');
-    assert.strictEqual(_pfi, PACK_DEFINITION.sellLegs.length - 2, 'premiseFailExit 追加位次不变（T387 新腿追加在其后）');
+    assert.strictEqual(_pfi, PACK_DEFINITION.sellLegs.length - 2, 'premiseFailExit 追加位次不变（T387 卖腿 dipBounceExit 追加在其后）');
     assert.strictEqual(PACK_DEFINITION.sellLegs[PACK_DEFINITION.sellLegs.length - 1].id, 'dipBounceExit');
     assert.strictEqual(PACK_DEFINITION.sellLegs[_pfi].condition, 'entryPremiseFailed == 1');
     assert.strictEqual(EP.isPremiseFailLeg({ conditionText: s.condition }), true);

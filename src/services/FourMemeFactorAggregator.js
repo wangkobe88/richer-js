@@ -205,7 +205,7 @@ const SLAM_NO_COVER_TYPES = Object.freeze(['mm_early_confirm', 'market_maker_reg
 //   会放进赢家（R2 42 票 +0.294；块差≤2 13 票含 BPQW +0.07）→ 必须严格相邻且 ≥3 块。
 const MICRO_BUNDLE_MIN_WALLETS = 6;
 const MICRO_BUNDLE_MAX_PER_WALLET_MEDIAN_BNB = 0.08;
-// T387 高市值后程票「坑位反弹」状态机（新点位类型 high_cap_dip_bounce 载体）：
+// T387 后段做市「坑位反弹」状态机（market_maker_late_pit 判据键载体）：
 //   可靠价流上维护 15s 滚动最高（单调队列）；自滚动高点急跌 <= -12% 触发一次「坑位事件」，
 //   事件 15s 内跟踪坑底与自坑底反弹 %；两次触发间隔 60s 冷却（与静态研究口径一致）。
 //   因子四键：dipActive（事件存活 1/否则 0）/ dipTriggerDropPct（触发时较 15s 高点跌幅 %）/
@@ -9125,7 +9125,7 @@ class FourMemeFactorAggregator extends EventEmitter {
             // T317 续七 最近 60s 可靠成交笔数（窗口 (now-60s, now]，同 relTrades180s/300s 口径——
             // 高点站住臂因子门臂 high_hold_peak_dry 的判据键之一；零新数组分配，同趟计数）
             relTrades60s: _wf.cnt60,
-            // T387 高市值后程票「坑位反弹」四键（high_cap_dip_bounce 判据键；状态机见 _updateDipState）
+            // T387 后段做市「坑位反弹」四键（market_maker_late_pit 判据键；状态机见 _updateDipState）
             dipActive: _dipActive,
             dipTriggerDropPct: _dipTriggerDropPct,
             dipPreHighMcap: _dipPreHighMcap,

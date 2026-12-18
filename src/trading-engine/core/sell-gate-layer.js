@@ -353,12 +353,12 @@ function evaluateSellGateArms(cfg, factors, leg, policy = null) {
     // T360 落定续二：低两档（<15）任何门都不拦，优先于本类型表
     const profitLockFsExempt = profitLockLowTierExempt
         || (profitLockHighTierExempt && !PROFIT_LOCK_FAMOUS_SMART_ENFORCED_BUY_TYPES.includes(boughtPType));
-    // T387 坑位反弹专属卖腿 dipBounceExit：条件含 `boughtByPointType == 'high_cap_dip_bounce'` ∧
+    // T387 坑位反弹专属卖腿 dipBounceExit：条件含 `boughtByPointType == 'market_maker_late_pit'` ∧
     // `drawdownFromHighestSinceLastBuy` → 风险退出腿（回撤止盈/破位），famous/smart/machine/recovery
     // 四个在场门豁免（exempt='dip_bounce_exit'）——「继续深跌则卖出」不被在场证据拖延；其余门对
     // 本腿结构性不适用（strongDowntrend/stall_quiet/activity 仅管下跌/断流腿）。
     const dipBounceExitLeg = !!(condText
-        && condText.includes(`boughtByPointType == '${DIP_BOUNCE_EXIT_BUY_TYPE}'`)
+        && condText.includes(`boughtByPointType == '${DIP_BOUNCE_EXIT_BUY_TYPE}' AND`)
         && condText.includes('drawdownFromHighestSinceLastBuy'));
 
     // ── 信号态豁免（T246 做市亏损形态失去 / T257b 下跌趋势确认 ∧ 亏损；null fail-closed 于豁免）──

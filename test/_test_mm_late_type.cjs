@@ -52,7 +52,8 @@ const LATE_COND = 'tokenAgeSec >= 90 '
     + 'AND minMaxBlockSpan >= 8 '
     + 'AND priceVsMean180Pct >= 10 AND chg30Pct >= 0 '
     + 'AND athVsLaunchPct <= 500 '
-    + 'AND currentVsLaunchPct <= 300';
+    + 'AND currentVsLaunchPct <= 300 '
+    + 'AND dipActive == 1 AND dipTriggerDropPct <= -12 AND dipReboundPct >= 2';
 const LATE_ARMS = ['mm_exact_roundtrip', 'mm_micro_bundle_streak']; // T384 停用 mm_famous_heavy（做市系全类型删除，代码留档休眠）
 const LATE_POLICY = { factorCheckArms: 'skip', factorCheckArmActivate: LATE_ARMS, actFront: 'pass', cheatCheck: 'skip', buyPoint: 'stuffingOnly' };
 
@@ -311,7 +312,7 @@ check('A6 子集快速路径（buildTriggerFactorMap）六新键逐键等于全�
 console.log('B. 注册表条目与判据真值表');
 check('B1 注册表条目：PT217 / active:true 缺省激活 / label / condition ≡ 草案 / policy 全豁+塞单门（两臂）/ 排位紧跟 mm_early_confirm', () => {
     assert.ok(LATE, 'market_maker_late_pit 缺失');
-    assert.strictEqual(R.POINT_TYPE_VERSION, 'PT234');
+    assert.strictEqual(R.POINT_TYPE_VERSION, 'PT235');
     assert.strictEqual(LATE.active, true, 'T363 续五落定：缺省激活');
     assert.strictEqual(LATE.label, '做市币-后段做市-每块有交易-同块钱包成对买入-台阶式拉盘-中途回调次低价坑');
     assert.strictEqual(LATE.condition, LATE_COND);
@@ -332,7 +333,7 @@ check('B2 判据引用键全在 FA 键集；注册表自校验通过；validateC
     for (const k of used) assert.ok(keys.has(k), `判据键 ${k} 不在 FA 键集`);
     assert.deepStrictEqual(used.sort(), ['actTotalBnb', 'actTotalBnb30s', 'actTotalBnb60s', 'actTradesPerSec', 'actTradesPerSec30s',
         'athVsLaunchPct', 'blockGapLe1Pct16', 'blockGapLe1Pct64', 'bundle2WalletBnbShareWin32Pct', 'chg30Pct', 'currentVsLaunchPct', 'firstBlockBuySupplyPct',
-        'minMaxBlockSpan', 'priceVsMean180Pct', 'tokenAgeSec', 'tradedBlkWin60s'].sort());
+        'minMaxBlockSpan', 'priceVsMean180Pct', 'tokenAgeSec', 'tradedBlkWin60s', 'dipActive', 'dipTriggerDropPct', 'dipReboundPct'].sort());
     const ev = new ConditionEvaluator();
     assert.strictEqual(ev.validateCondition(LATE_COND, keys).valid, true);
 });
@@ -346,6 +347,7 @@ check('B3 ★两个正例帧真值表：咩咩羊 10:15:14 首帧（bn139791528�
         blockGapLe1Pct16: 87.5, blockGapLe1Pct64: 81.25, bundle2WalletBnbShareWin32Pct: 65.01,
         firstBlockBuySupplyPct: 9.2493, tradedBlkWin60s: 62, minMaxBlockSpan: 43,
         priceVsMean180Pct: 13.76, chg30Pct: 5.35, athVsLaunchPct: 366.2, currentVsLaunchPct: 150,
+        dipActive: 1, dipTriggerDropPct: -12, dipReboundPct: 2,
     };
     assert.strictEqual(ev.evaluate(LATE_COND, mmy), true, 'MMY 帧应命中');
     // SFM（0xd7ab95…7777，flap）：初版 age60 首帧仍被 actTradesPerSec30s>=1.5（0.9）拒，后续 age90 帧满足；
@@ -356,12 +358,14 @@ check('B3 ★两个正例帧真值表：咩咩羊 10:15:14 首帧（bn139791528�
         blockGapLe1Pct16: 100, blockGapLe1Pct64: 85.0, bundle2WalletBnbShareWin32Pct: 86.2,
         firstBlockBuySupplyPct: 2.2018, tradedBlkWin60s: 47, minMaxBlockSpan: 55,
         priceVsMean180Pct: 82.47, chg30Pct: 104.02, athVsLaunchPct: 688.8, currentVsLaunchPct: 230,
+        dipActive: 1, dipTriggerDropPct: -12, dipReboundPct: 2,
     };
     assert.strictEqual(ev.evaluate(LATE_COND, sfmDelay), false, 'SFM 延迟帧被 athVsLaunchPct<=500 高买上限拒');
     // 反证：SFM 初版 age60 首帧被 age>=90 拒绝（PT211 另被 30s 笔速 0.9<1.5 拒）
     const sfmOld = { ...sfmDelay, tokenAgeSec: 60, athVsLaunchPct: 150, actTotalBnb: 3.10458, actTotalBnb30s: 3.70454, actTotalBnb60s: 5.51,
         actTradesPerSec: 2, actTradesPerSec30s: 0.9, tradedBlkWin60s: 19, bundle2WalletBnbShareWin32Pct: 62.97,
-        blockGapLe1Pct64: 76.74, minMaxBlockSpan: 19, priceVsMean180Pct: 57.4, chg30Pct: 101.29, currentVsLaunchPct: 120 };
+        blockGapLe1Pct64: 76.74, minMaxBlockSpan: 19, priceVsMean180Pct: 57.4, chg30Pct: 101.29, currentVsLaunchPct: 120,
+        dipActive: 1, dipTriggerDropPct: -12, dipReboundPct: 2 };
     assert.strictEqual(ev.evaluate(LATE_COND, sfmOld), false, 'SFM 初版首帧（age60）不即时触发');
 });
 
@@ -373,6 +377,7 @@ check('B4 每条子句边界（含等号/严格不等/null fail-closed）：恰�
         blockGapLe1Pct16: 80, blockGapLe1Pct64: 60, bundle2WalletBnbShareWin32Pct: 60,
         firstBlockBuySupplyPct: 24.99, tradedBlkWin60s: 16,
         minMaxBlockSpan: 8, priceVsMean180Pct: 10, chg30Pct: 0, athVsLaunchPct: 500, currentVsLaunchPct: 300,
+        dipActive: 1, dipTriggerDropPct: -12, dipReboundPct: 2,
     };
     assert.strictEqual(ev.evaluate(LATE_COND, base), true, '全部恰线应通过（<25 与 >= 含等号）');
     const failCases = [
@@ -381,12 +386,13 @@ check('B4 每条子句边界（含等号/严格不等/null fail-closed）：恰�
         ['blockGapLe1Pct16', 79.99], ['blockGapLe1Pct64', 59.99], ['bundle2WalletBnbShareWin32Pct', 59.99],
         ['firstBlockBuySupplyPct', 25], ['tradedBlkWin60s', 15],
         ['minMaxBlockSpan', 7], ['priceVsMean180Pct', 9.99], ['chg30Pct', -0.01], ['athVsLaunchPct', 500.01], ['currentVsLaunchPct', 300.01],
+        ['dipActive', 0], ['dipTriggerDropPct', -11.99], ['dipReboundPct', 1.99],
     ];
     for (const [k, v] of failCases) {
         assert.strictEqual(ev.evaluate(LATE_COND, { ...base, [k]: v }), false, `${k}=${v} 应不通过`);
     }
     for (const k of ['tokenAgeSec', 'actTradesPerSec30s', 'actTotalBnb60s', 'blockGapLe1Pct64',
-        'bundle2WalletBnbShareWin32Pct', 'tradedBlkWin60s', 'priceVsMean180Pct', 'athVsLaunchPct', 'currentVsLaunchPct']) {
+        'bundle2WalletBnbShareWin32Pct', 'tradedBlkWin60s', 'priceVsMean180Pct', 'athVsLaunchPct', 'currentVsLaunchPct', 'dipActive', 'dipTriggerDropPct', 'dipReboundPct']) {
         assert.strictEqual(ev.evaluate(LATE_COND, { ...base, [k]: null }), false, `${k}=null fail-closed`);
     }
 });
@@ -455,8 +461,8 @@ const L31 = byPrio(31);
 const L26 = byPrio(26);
 check('C1 ★P31：追加末位 / 绑定 market_maker_late_pit / condition ≡ 注册表 / buyPhase first / maxExecutions null / cards 4 / signalGate 同 P26', () => {
     assert.ok(L31, '缺 P31');
-    assert.strictEqual(PACK.buyLegs[PACK.buyLegs.length - 2], L31, 'P31 原追加末位（T387 起 P32 追加在其后，既有位置 id 零漂移）');
-    assert.strictEqual(PACK.buyLegs[PACK.buyLegs.length - 1].priority, 32);
+    assert.strictEqual(PACK.buyLegs[PACK.buyLegs.length - 1], L31, 'P31 追加末位（T387 修订删除 P32 后回到末位）');
+    assert.ok(!PACK.buyLegs.some((l) => l.priority === 32), 'T387 修订已删除 P32');
     assert.strictEqual(L31.action, 'buy');
     assert.strictEqual(L31.pointType, LATE_ID);
     assert.strictEqual(L31.condition, LATE.condition, '两层逐字同文');
