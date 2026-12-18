@@ -502,9 +502,9 @@ const BT = { low_cap: WF, mid_cap: WM }; // T278 起 A/B byType 去 normal 档�
     // 分布
     ok(same(legs.filter((l) => eff(l) === 'bypass').map((l) => l.id), ['stallStop', 'mmShapeBreak', 'bundlePumpExit', 'mmBreakdownExit', 'premiseFailExit']), 'F18 立即卖恰 5 条（断流止损〔空窗零 tick 确认窗永不凑齐〕+ 做市破位 + T280g 捆绑拉盘〔作弊形状立即卖〕+ T342 做市币破位即卖 + T367 早买前提失效因子卖腿；T360 落定续五 高点回撤锁利改为确认窗）；T360 落定续五 profitLockExit 走 W15 确认窗 1500ms·3tick·60s');
     const mmBreak = byId('mmBreakdownExit');
-    ok(mmBreak && mmBreak.condition === "(boughtByPointType == 'market_maker_rhythm_pit' OR boughtByPointType == 'market_maker_regular_pit' OR boughtByPointType == 'mm_early_confirm' OR boughtByPointType == 'market_maker_late_pit' OR boughtByPointType == 'late_pit_shakeout_reclaim') AND profitPercent <= -10 AND (actTotalBnb < 1.4 OR (tradesPerSecSinceLaunch < 1.5 AND blockGapLe1Pct16 < 80))"
+    ok(mmBreak && mmBreak.condition === "(boughtByPointType == 'market_maker_rhythm_pit' OR boughtByPointType == 'market_maker_regular_pit' OR boughtByPointType == 'mm_early_confirm' OR boughtByPointType == 'market_maker_late_pit' OR boughtByPointType == 'late_pit_shakeout_reclaim') AND currentVsLaunchPct < 70 AND profitPercent <= -10 AND (actTotalBnb < 1.4 OR (tradesPerSecSinceLaunch < 1.5 AND blockGapLe1Pct16 < 80))"
       && mmBreak.priority === 1 && mmBreak.cards === 'all' && mmBreak.maxExecutions == null && mmBreak.cooldownSec === 10 && eff(mmBreak) === 'bypass',
-      'F18b ★ T342 做市币破位即卖：做市三类型 ∧ 浮亏 ≤−10% ∧（近10s成交额 <1.4 或 做市速率+每块交易节奏同时失效）· 全清 · 立即卖 · P1 · 冷却 10s · 位置 id sell_17_1', mmBreak && { c: mmBreak.condition, p: mmBreak.priority });
+      'F18b ★ T342 做市币破位即卖 + T396 低位门槛：做市类型 ∧ currentVsLaunchPct < 70 ∧ 浮亏 ≤−10% ∧（近10s成交额 <1.4 或 做市速率+每块交易节奏同时失效）· 全清 · 立即卖 · P1 · 冷却 10s · 位置 id sell_16_1', mmBreak && { c: mmBreak.condition, p: mmBreak.priority });
     ok(same(legs.filter((l) => same(eff(l), W15)).map((l) => l.id), ['spikeUpTrim', 'profitTakeProfit100', 'weakZhuangTime60', 'weakZhuangTime180', 'weakZhuangTime300', 'weakZhuangProfit50', 'profitLockExit'])
       && same(legs.filter((l) => same(eff(l), W25)).map((l) => l.id), ['downtrendStopA', 'downtrendStopB'])
       && same(legs.filter((l) => same(eff(l), W)).map((l) => l.id), ['graduationTakeProfit1'])

@@ -11612,3 +11612,26 @@ AND tradedBlkCount >= 3 AND minMaxBlockSpan >= 3
 - 前序 v160 口径（候选未纳入做市清单、用通用卖侧）A/B 也跑过：对照 830票/285胜/+19.7671B/ROI11.48%，处理 832票/291胜/+19.2081B/ROI11.13%（Δ净 −0.5590B/ROI −0.35pt；候选主要接管旧 late_pit 部分信号）。结论：候选判据含旧 16 条平滑上涨子句=旧 late_pit 子集，双腿并行的增量仅 +3 票/+0.2020B（ROI +0.08pt），**不能算独立的波段形态腿**；当前默认保持旧趋势延续 `market_maker_late_pit`（候选 `active:false` 未启用）。后续若要真正抓波动型做市币，应让波段腿用区别于「平稳上涨」的结构核心+波动/洗盘收复判据，而不是继承旧 16 条子句。
 
 *文档*：`docs/当前最优买卖策略.md` 顶部新增 T387 方案A 注记。
+
+---
+
+## T396 做市币破位-失活浮亏全清卖腿 `mmBreakdownExit` 加低位门槛 `currentVsLaunchPct < 70`（主包 v161 → v162；2026-12-18 用户看 t384-w0 票 NPC 信号页「做市失位浮亏全清，应该在低点位进行。或者看一下，如何豁免误伤」→ 裁定口径「相对发行价低位 cvs<70」）
+
+*起因/现场（t384-w0 `e10cc5f9` 票 NPC `0x83c4686c98ca07a0b1f7d6b31ae436488185ffff`）*：
+- 07:04:26.15 P31 后段做市 `market_maker_late_pit` 买入 4 卡 0.2 BNB @ 9.7397e-6（高点 1.138e-5 已在买前）；07:05:09 卖腿 `sell_16_1` `mmBreakdownExit`「做市币破位-失活浮亏全清」在 8.5305e-6（`profitPercent=-12.41%`，`holdDuration=42.85s`）全清。
+- 触发三项全中：做市类型 ✓、`profitPercent <= -10` ✓、失活支路 A/B 均 ✓（`actTotalBnb=0.1285 < 1.4`；`tradesPerSecSinceLaunch=0.8788 < 1.5 ∧ blockGapLe1Pct16=50 < 80`）。但 A 支路纯由 07:05:02→07:05:09 **7 秒无 tick**（`prevTickGapSec=7`）造成：30s 成交额仍 2.92 B、60s 12.45 B；触发时 `currentVsLaunchPct=337.9`（现价仍在 3.4× 发行价高位）、`chg5Pct=+0.85%`、`anchorTickIsBuy=1`（最新 tick 是买单），价格已从 07:04:49 低点 −19.2%（最低 −20.75%）反弹到 −12.41%。
+- 门层：07:05:09 `smart_hold` 原始命中（大买距今=0s、任意买距今=0s、持仓占比 4.63%）被 T246 `mm_loss_broken` 豁免（`blockGapLe1Pct64=71.88 < 75 ∧ pp<0`）放行；此前 07:04:36 首次 `mmBreakdownExit` 触发（−10.65%）被 `smart_hold` 拦（gap64=85.94 未达豁免线）；07:04:49 下跌止损 F（−19.2%）被 `strong_downtrend_hold` 拦（买入后腿龄 5 s / 新增跌幅 19.53%，未达 high_cap 30 s·20% 线）。
+- 卖后走势：07:07:20 左右最高较买价 **+93.6%**（较卖价 +121%）。
+
+*五窗静态（t384-w0..w4，`mmBreakdownExit` 执行 92 次 / 被拦 33 次）*：
+- 92 次执行中位浮亏 −11.96%（−10.04 ~ −23.03%）；卖后 5min 内 46/92 回到买价以上、29/92 到买价 +20% 以上、14/92 到买价 +50% 以上（相对卖价 ≥+50% 20 次）；同时 58/92 卖后 5min 继续跌超 20%——误伤与有效止损混杂，一刀切废弃不可行。35/92 的成交靠 T246 `mm_loss_broken` 豁免放行。
+- 候选口径对比（50/60/65/70/75/80/100/120/160/200 扫描；静态持有到固定时长仅定方向）：**`currentVsLaunchPct < 70`**（与 T390 宽松做市形态失位价位带下沿 70 同线）五窗保留 34/92（早买 24 / 普通 6 / 后段 3 / 强势 1）——保留组卖后 5min 持有比卖出多亏 0.65 B（卖出有效），10min 基本持平；被豁免 58 例（含 NPC）持有 5min/10min 相对卖出 +0.30/+0.52 B，但其中 34 例 5min 内仍继续跌 ≥20%（静态混合，需引擎 A/B 才能定净效应）。其它候选：浮亏阈值 −15 留 15/92 但 NPC 5 秒后仍会在 −15.6% 再触发、−20 仅留 5/92；浅亏+chg5Pct>−2 豁免仅 11 例且 NPC 会在 −15.6% 再触发；收窄 T246 豁免影响 35/92 且静态这 35 例整体卖优于持有（Δ5 −0.56 B / Δ10 −0.45 B）风险最大。用户 AskUserQuestion 选「相对发行价低位 cvs<70」。
+
+*实现（纯策略包卖腿条件，零代码/PT/FP/SPT 改动）*：
+- `scripts/deploy-trading-strategy.cjs`：`PACK_DEFINITION.sellLegs` 的 `mmBreakdownExit.condition` 在类型前缀后加 `AND currentVsLaunchPct < 70`（全文 = `(...五做市类型...) AND currentVsLaunchPct < 70 AND profitPercent <= -10 AND (actTotalBnb < 1.4 OR (tradesPerSecSinceLaunch < 1.5 AND blockGapLe1Pct16 < 80))`）；`description`/`ENTRY_DESC` 追加 T396 留痕；主包 `trading-standard-v1` v161 → **v162**（买 8 / 卖 19 腿不变；PT245 / FP128 不变）。
+- 单测：新增 `test/_test_mm_breakdown_low_point.cjs` 11 条（包条件字面量含 `currentVsLaunchPct < 70`、卖腿形状/位置 id 不变、`isMmDownsideExitLeg` 腿签名仍命中、NPC 帧 cvs=337.9 不触发、仅 cvs 改 69.99 触发、恰线 70 不触发、cvs null/缺/NaN fail-closed、浮亏与失活两支路真值表、五做市类型含候选均触发/非做市不触发、T390 案源 ZSHEEP cvs=66.9 仍触发）；同步 `_test_sell_debounce_leg_config` F18b 条件串、`_test_mm_late_type` D2 前缀断言、`_test_mm_shape_monitor` MM_BREAKDOWN_COND 夹具、`_test_corrective_reentry` A5 条件串。
+- 文档：`docs/当前最优买卖策略.md` 顶部新增 T396 注记 + 卖腿表 `mmBreakdownExit` 行条件同步；`CLAUDE.md` 卖腿条同步加 `currentVsLaunchPct < 70`。
+
+*验证*：`_test_mm_breakdown_low_point` 11/11、`_test_sell_debounce_leg_config` 284/284、`_test_mm_late_type` 20/20、`_test_mm_shape_monitor` 97/97、`_test_corrective_reentry` 34/34、`_test_strategy_pack` 87/87、`_test_signals_leg_lookup` 53/53、`_test_t280g_bundle_pump_exit` 44/44、`_test_entry_premise` 91/91、`_test_sell_gate_layer` 206/206、`_test_factor_sell_filter` 全绿；`deploy-trading-strategy.cjs` 本地 dry-run 校验通过。
+
+*状态*：代码/单测/文档完成；主包 `trading-standard-v1` 部署 v161 → v162（182 闸门执行）；五窗引擎 A/B 未跑（静态仅方向，如需对拍按同代码 ctl vs arm 流程补跑）；新进程/实盘重启吃 v162，存量回测/旧实验按旧行。

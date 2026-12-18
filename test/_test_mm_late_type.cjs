@@ -502,7 +502,7 @@ check('D2 包内做市卖腿/回补/破位即卖条件字面量 ≡ 清单辅助
     assert.strictEqual(g('mmShapeBreak').condition, `(${MM.marketMakerBuyTypeCondition()}) AND blockGapLe1Pct64 < 75 AND ((marketCap >= 13.4 AND profitPercent <= -20) OR (marketCap >= 8.1 AND marketCap < 13.4 AND drawdownFromHighestSinceLastBuy <= -30) OR ((marketCap < 8.1 OR marketCap IS NULL) AND drawdownFromHighestSinceLastBuy <= -40))`);
     assert.strictEqual(g('mmStopLoss'), undefined, 'T373：做市币止损腿 mmStopLoss 已从主包删除（下跌止损臂接管）');
     assert.strictEqual(g('hardStopLoss').condition, `profitPercent <= -30 AND ((${MM.notMarketMakerBuyTypeCondition()}) OR boughtByPointType IS NULL)`);
-    assert.ok(g('mmBreakdownExit').condition.startsWith(`(${MM.marketMakerBuyTypeCondition()}) AND profitPercent <= -10 AND `), 'mmBreakdownExit 含新类型');
+    assert.ok(g('mmBreakdownExit').condition.startsWith(`(${MM.marketMakerBuyTypeCondition()}) AND currentVsLaunchPct < 70 AND profitPercent <= -10 AND `), 'mmBreakdownExit 含新类型 + T396 低位门槛');
     assert.ok(byPrio(22).condition.startsWith(`(${MM.marketMakerBuyTypeCondition()}) AND lastExitKind == 'downtrend'`), 'P22 回补含新类型');
     assert.ok(byPrio(23).condition.startsWith(`(${MM.marketMakerBuyTypeCondition()}) AND lastExitKind == 'stall'`), 'P23 回补含新类型');
 });
