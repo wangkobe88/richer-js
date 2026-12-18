@@ -11362,3 +11362,5 @@ AND tradedBlkCount >= 3 AND minMaxBlockSpan >= 3
 - 单测：`test/_test_profit_lock_exit.cjs` F1 改断言 `bypassDebounce=false` + `sellDebounce={1500,3,60000}`，新增 F2 `normalizeSellLegDebounce` 合规断言（共 38 条）；`test/_test_sell_debounce_leg_config.cjs` 同步主包口径（立即卖 7→6 条、确认窗 13→14 条、1500ms·3tick·60s ×6→×7，F18/F19/F21/G8/I2/J4/J23 断言同步）。
 
 *验证*：`_test_profit_lock_exit` 38/38、`_test_sell_debounce_leg_config` 284/284、`_test_mm_shape_monitor` 97/97、`_test_sell_gate_layer` 206/206、`_test_t280g_bundle_pump_exit` 44/44、`_test_strategy_pack` 87/87 全绿；`deploy-trading-strategy.cjs` dry-run 校验通过。
+
+*部署*：主包 `trading-standard-v1` 已部署 **v157 → v158**（2026-12-18，182 隔离工作树 `/home/ubuntu/richer-js-t360x5` @ `7dc3ba37`，闸门 HEAD 硬断言 + 树内 PT238/FP123/`bypassDebounce=false`/`sellDebounce={1500,3,60000}` 断言 + 两条相关单测全绿 + dry-run 校验通过后 `--commit`；并行 T387 修订二已先部署 v157，故本条落 v158）。纯卖腿去抖配置变更，PT238/FP123 不变；引用主包的实验重启生效。
