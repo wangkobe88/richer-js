@@ -139,28 +139,27 @@ check('A8 subset 快速路径与完整路径逐键 Object.is 对拍（四键）+
 console.log('B. 注册表：后段做市判据追加坑位反弹，无新 point type');
 const LATE = POINT_TYPES.find((t) => t.id === LATE_ID);
 const BASE16 = 'tokenAgeSec >= 90 '
-  + 'AND actTotalBnb >= 1.4 AND actTotalBnb30s >= 2.5 AND actTotalBnb60s >= 4 '
-  + 'AND actTradesPerSec >= 1.5 AND actTradesPerSec30s >= 1.5 '
-  + 'AND blockGapLe1Pct16 >= 80 AND blockGapLe1Pct64 >= 60 '
+  + 'AND actTotalBnb >= 1.4 AND actTotalBnb60s >= 4 '
+  + 'AND blockGapLe1Pct64 >= 60 '
   + 'AND bundle2WalletBnbShareWin32Pct >= 60 '
   + 'AND firstBlockBuySupplyPct < 25 '
   + 'AND tradedBlkWin60s >= 16 '
   + 'AND minMaxBlockSpan >= 8 '
-  + 'AND priceVsMean180Pct >= 10 AND chg30Pct >= 0 '
   + 'AND athVsLaunchPct <= 500 '
   + 'AND currentVsLaunchPct <= 300';
 const LATE_COND = BASE16 + ' ' + DIP_CLAUSES;
 check('B1 版本 PT235 / 类型总数 14 / 无 high_cap_dip_bounce', () => {
-  assert.strictEqual(POINT_TYPE_VERSION, 'PT237');
+  assert.strictEqual(POINT_TYPE_VERSION, 'PT238');
   assert.strictEqual(POINT_TYPES.length, 14);
   assert.ok(!POINT_TYPES.some((t) => t.id === 'high_cap_dip_bounce'));
   assert.strictEqual(POINT_TYPES[POINT_TYPES.length - 1].id, 'normal');
 });
-check('B2 market_maker_late_pit 判据 = 原 16 条形态判据逐字保留 + 末尾追加坑位反弹三键；active:true；policy 不变', () => {
+check('B2 market_maker_late_pit 判据 = 结构形态核心（修订二剔除瞬时趋势/短窗流速子句）+ 末尾追加坑位反弹三键；active:true；policy 不变', () => {
   assert.ok(LATE);
   assert.strictEqual(LATE.active, true);
   assert.strictEqual(LATE.condition, LATE_COND);
-  assert.ok(LATE.condition.startsWith(BASE16), '原 16 条形态判据必须原样保留（做市币形态不能丢）');
+  assert.ok(LATE.condition.startsWith(BASE16), '结构形态核心必须在场（做市币形态不能丢）');
+  for (const gone of ['priceVsMean180Pct', 'chg30Pct', 'actTradesPerSec', 'blockGapLe1Pct16', 'actTotalBnb30s']) assert.ok(!LATE.condition.includes(gone), `修订二剔除子句 ${gone}`);
   assert.deepStrictEqual(LATE.policy, {
     factorCheckArms: 'skip',
     factorCheckArmActivate: ['mm_exact_roundtrip', 'mm_micro_bundle_streak', 'mm_uniform_buy_amount'],
@@ -184,6 +183,7 @@ check('C1 P31 condition ≡ 注册表；买 7 腿 P31 末位；P32 已删除；v
   assert.strictEqual(L31.pointType, LATE_ID);
   assert.strictEqual(L31.condition, LATE.condition);
   assert.strictEqual(PACK_DEFINITION.sellLegs.length, 20);
+  assert.deepStrictEqual(L31.signalGate, { maxTriggers: 6, recheckCondition: null, fpRetry: 0, bpPassLevels: ['good', 'neutral'], triggerCooldownSec: 60 });
   assert.strictEqual(validatePack(PACK_DEFINITION).valid, true);
 });
 
@@ -238,11 +238,10 @@ console.log('E. 分类端到端：坑位子句是后段做市判据的一部分'
 check('E1 形态 16 条全满足但无坑位 → 不归 market_maker_late_pit（落 normal 丢弃）；补坑位恰线 → 归 market_maker_late_pit', () => {
   const eff = effectivePointTypeActive(null);
   const base = {
-    tokenAgeSec: 90, actTotalBnb: 1.4, actTotalBnb30s: 2.5, actTotalBnb60s: 4,
-    actTradesPerSec: 1.5, actTradesPerSec30s: 1.5,
-    blockGapLe1Pct16: 80, blockGapLe1Pct64: 60, bundle2WalletBnbShareWin32Pct: 60,
+    tokenAgeSec: 90, actTotalBnb: 1.4, actTotalBnb60s: 4,
+    blockGapLe1Pct64: 60, bundle2WalletBnbShareWin32Pct: 60,
     firstBlockBuySupplyPct: 24.99, tradedBlkWin60s: 16, minMaxBlockSpan: 8,
-    priceVsMean180Pct: 10, chg30Pct: 0, athVsLaunchPct: 500, currentVsLaunchPct: 300,
+    athVsLaunchPct: 500, currentVsLaunchPct: 300,
     dipActive: 0, dipTriggerDropPct: 0, dipReboundPct: 0,
   };
   assert.notStrictEqual(classifyPointType(base, eff).type, LATE_ID, '无坑位不得归后段做市');

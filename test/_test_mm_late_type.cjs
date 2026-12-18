@@ -43,14 +43,12 @@ const { buildFactorValuesForTimeSeries } = require(path.join(ROOT, 'src/trading-
 const LATE_ID = 'market_maker_late_pit';
 const LATE = R.POINT_TYPES.find((t) => t.id === LATE_ID);
 const LATE_COND = 'tokenAgeSec >= 90 '
-    + 'AND actTotalBnb >= 1.4 AND actTotalBnb30s >= 2.5 AND actTotalBnb60s >= 4 '
-    + 'AND actTradesPerSec >= 1.5 AND actTradesPerSec30s >= 1.5 '
-    + 'AND blockGapLe1Pct16 >= 80 AND blockGapLe1Pct64 >= 60 '
+    + 'AND actTotalBnb >= 1.4 AND actTotalBnb60s >= 4 '
+    + 'AND blockGapLe1Pct64 >= 60 '
     + 'AND bundle2WalletBnbShareWin32Pct >= 60 '
     + 'AND firstBlockBuySupplyPct < 25 '
     + 'AND tradedBlkWin60s >= 16 '
     + 'AND minMaxBlockSpan >= 8 '
-    + 'AND priceVsMean180Pct >= 10 AND chg30Pct >= 0 '
     + 'AND athVsLaunchPct <= 500 '
     + 'AND currentVsLaunchPct <= 300 '
     + 'AND dipActive == 1 AND dipTriggerDropPct <= -12 AND dipReboundPct >= 2';
@@ -312,7 +310,7 @@ check('A6 子集快速路径（buildTriggerFactorMap）六新键逐键等于全�
 console.log('B. 注册表条目与判据真值表');
 check('B1 注册表条目：PT217 / active:true 缺省激活 / label / condition ≡ 草案 / policy 全豁+塞单门（两臂）/ 排位紧跟 mm_early_confirm', () => {
     assert.ok(LATE, 'market_maker_late_pit 缺失');
-    assert.strictEqual(R.POINT_TYPE_VERSION, 'PT237');
+    assert.strictEqual(R.POINT_TYPE_VERSION, 'PT238');
     assert.strictEqual(LATE.active, true, 'T363 续五落定：缺省激活');
     assert.strictEqual(LATE.label, '做市币-后段做市-每块有交易-同块钱包成对买入-台阶式拉盘-中途回调次低价坑');
     assert.strictEqual(LATE.condition, LATE_COND);
@@ -331,9 +329,9 @@ check('B2 判据引用键全在 FA 键集；注册表自校验通过；validateC
     R.assertPointTypesValid([...keys]);
     const used = [...new Set(LATE_COND.match(/[A-Za-z_][A-Za-z0-9_]*/g))].filter((k) => !['AND', 'OR', 'IS', 'NULL', 'NOT'].includes(k));
     for (const k of used) assert.ok(keys.has(k), `判据键 ${k} 不在 FA 键集`);
-    assert.deepStrictEqual(used.sort(), ['actTotalBnb', 'actTotalBnb30s', 'actTotalBnb60s', 'actTradesPerSec', 'actTradesPerSec30s',
-        'athVsLaunchPct', 'blockGapLe1Pct16', 'blockGapLe1Pct64', 'bundle2WalletBnbShareWin32Pct', 'chg30Pct', 'currentVsLaunchPct', 'firstBlockBuySupplyPct',
-        'minMaxBlockSpan', 'priceVsMean180Pct', 'tokenAgeSec', 'tradedBlkWin60s', 'dipActive', 'dipTriggerDropPct', 'dipReboundPct'].sort());
+    assert.deepStrictEqual(used.sort(), ['actTotalBnb', 'actTotalBnb60s',
+        'athVsLaunchPct', 'blockGapLe1Pct64', 'bundle2WalletBnbShareWin32Pct', 'currentVsLaunchPct', 'firstBlockBuySupplyPct',
+        'minMaxBlockSpan', 'tokenAgeSec', 'tradedBlkWin60s', 'dipActive', 'dipTriggerDropPct', 'dipReboundPct'].sort());
     const ev = new ConditionEvaluator();
     assert.strictEqual(ev.validateCondition(LATE_COND, keys).valid, true);
 });
@@ -372,27 +370,25 @@ check('B3 ★两个正例帧真值表：咩咩羊 10:15:14 首帧（bn139791528�
 check('B4 每条子句边界（含等号/严格不等/null fail-closed）：恰线通过、差 0.01 不通过', () => {
     const ev = new ConditionEvaluator();
     const base = {
-        tokenAgeSec: 90, actTotalBnb: 1.4, actTotalBnb30s: 2.5, actTotalBnb60s: 4,
-        actTradesPerSec: 1.5, actTradesPerSec30s: 1.5,
-        blockGapLe1Pct16: 80, blockGapLe1Pct64: 60, bundle2WalletBnbShareWin32Pct: 60,
+        tokenAgeSec: 90, actTotalBnb: 1.4, actTotalBnb60s: 4,
+        blockGapLe1Pct64: 60, bundle2WalletBnbShareWin32Pct: 60,
         firstBlockBuySupplyPct: 24.99, tradedBlkWin60s: 16,
-        minMaxBlockSpan: 8, priceVsMean180Pct: 10, chg30Pct: 0, athVsLaunchPct: 500, currentVsLaunchPct: 300,
+        minMaxBlockSpan: 8, athVsLaunchPct: 500, currentVsLaunchPct: 300,
         dipActive: 1, dipTriggerDropPct: -12, dipReboundPct: 2,
     };
     assert.strictEqual(ev.evaluate(LATE_COND, base), true, '全部恰线应通过（<25 与 >= 含等号）');
     const failCases = [
-        ['tokenAgeSec', 89.99], ['actTotalBnb', 1.39], ['actTotalBnb30s', 2.49], ['actTotalBnb60s', 3.99],
-        ['actTradesPerSec', 1.49], ['actTradesPerSec30s', 1.49],
-        ['blockGapLe1Pct16', 79.99], ['blockGapLe1Pct64', 59.99], ['bundle2WalletBnbShareWin32Pct', 59.99],
+        ['tokenAgeSec', 89.99], ['actTotalBnb', 1.39], ['actTotalBnb60s', 3.99],
+        ['blockGapLe1Pct64', 59.99], ['bundle2WalletBnbShareWin32Pct', 59.99],
         ['firstBlockBuySupplyPct', 25], ['tradedBlkWin60s', 15],
-        ['minMaxBlockSpan', 7], ['priceVsMean180Pct', 9.99], ['chg30Pct', -0.01], ['athVsLaunchPct', 500.01], ['currentVsLaunchPct', 300.01],
+        ['minMaxBlockSpan', 7], ['athVsLaunchPct', 500.01], ['currentVsLaunchPct', 300.01],
         ['dipActive', 0], ['dipTriggerDropPct', -11.99], ['dipReboundPct', 1.99],
     ];
     for (const [k, v] of failCases) {
         assert.strictEqual(ev.evaluate(LATE_COND, { ...base, [k]: v }), false, `${k}=${v} 应不通过`);
     }
-    for (const k of ['tokenAgeSec', 'actTradesPerSec30s', 'actTotalBnb60s', 'blockGapLe1Pct64',
-        'bundle2WalletBnbShareWin32Pct', 'tradedBlkWin60s', 'priceVsMean180Pct', 'athVsLaunchPct', 'currentVsLaunchPct', 'dipActive', 'dipTriggerDropPct', 'dipReboundPct']) {
+    for (const k of ['tokenAgeSec', 'actTotalBnb60s', 'blockGapLe1Pct64',
+        'bundle2WalletBnbShareWin32Pct', 'tradedBlkWin60s', 'athVsLaunchPct', 'currentVsLaunchPct', 'dipActive', 'dipTriggerDropPct', 'dipReboundPct']) {
         assert.strictEqual(ev.evaluate(LATE_COND, { ...base, [k]: null }), false, `${k}=null fail-closed`);
     }
 });
@@ -469,7 +465,7 @@ check('C1 ★P31：追加末位 / 绑定 market_maker_late_pit / condition ≡ �
     assert.strictEqual(L31.buyPhase, 'first');
     assert.strictEqual(L31.maxExecutions, null);
     assert.strictEqual(L31.cards, 4);
-    assert.deepStrictEqual(L31.signalGate, { maxTriggers: 3, recheckCondition: null, fpRetry: 0, bpPassLevels: ['good', 'neutral'], triggerCooldownSec: 30 });
+    assert.deepStrictEqual(L31.signalGate, { maxTriggers: 6, recheckCondition: null, fpRetry: 0, bpPassLevels: ['good', 'neutral'], triggerCooldownSec: 60 });
     assert.strictEqual(L26.signalGate.maxTriggers, 3, 'T377 触发次数 5→3');
     assert.strictEqual(L26.signalGate.triggerCooldownSec, 3, 'T386 前期腿触发层冷却 3s（P31 显式 30s 不变）');
     assert.strictEqual(validatePack(PACK).valid, true);
