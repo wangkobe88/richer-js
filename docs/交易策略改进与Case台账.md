@@ -11466,3 +11466,39 @@ AND tradedBlkCount >= 3 AND minMaxBlockSpan >= 3
 - 完整性：两臂全部「收益统计已写入」、`tmp-round-pnl` 逐票对账通过、DB trades=回放交易数（对照 238/565/534/357/137，处理 257/591/576/415/167）；ERROR 仅 `更新信号失败 fetch failed`（对照 w2=117/w3=31；处理 w1=25/w2=34），WRITE_FAIL=0、GATE_EXC=0；买信号未匹配对照 w2=10/w3=6、处理 w1=5/w2=2。临时对照工作树与冻结包留档。
 
 *状态*：卖出侧按用户裁定完全不动（主包 v159 已部署；卖腿 19 条恢复）。修订三同代码 A/B：票 +86 但 **净额 −1.5435 B / ROI −1.85pt / 胜率 −1.41pt**，late_pit 自身 148→247 回合、净 +2.3585→+1.5399 B（ROI 7.97→3.12%）；是否保留/回退买入侧改动待用户裁定。
+
+---
+
+## T394 做市买点帧门·dev 自买仓已部分减持臂 `mm_dev_partial_sell`（FP124 → FP125 / PT239 → PT240；零新 FA 键；激活方=做市系四类型；2026-12-18 用户看 t384-w0 票 窃听风云「直观上看，无钱弱庄币」）
+
+*起因/现场（t384-w0 `e10cc5f9` 票 窃听风云 `0x55589154564381863e60e775f5618343fe367777`，flap，`market_maker_regular_pit` P26 首买 08:11:58.35Z / 票龄 11.35s / 0.2 BNB / 买后 16s `mmBreakdownExit` −15.1% 全清 −0.0303 B）*：
+- 本地读该票 220 条 ticks：创建交易 dev `0x1b9d…86b0` 自买 0.7B（112.28M tokens＝**11.23% 总供应**）；t+8s 卖 0.356B、t+10s 卖 0.064B（共 51.65M tokens＝自买量的 **46%**，距买点 1.4s）；买点时刻 `devHoldSupplyPct=6.06` → 留存比 **54%**（自买仓还剩一半多在手）。
+- 买点帧其他「无钱弱庄」形状（均为边缘位）：`blockLiquidityMedBnb=0.2426`（刚过 T375 的 0.22 线）、`bigBuyersCount=7`（差 1 才够豁免 8）、`maxBlockBuyBnb=0.7`（12% 分位）、`top2BlockBuyBnb=1.294`（13%）、`bundle2WalletBnbSharePct=60.02`（3% 分位，贴类型判据 ≥60 边界）、`knownRouterBnbSharePct=81.4%`（93%）、`netExCreateBnb=1.70`（16%）、`riseConcentrationPct=49`（17%，碎步爬非脉冲）；creator 边拉边卖（`dumpingBuyerMaxBuyBnb=0.7` / `lastSellSec=1.4`，同形状但金额 < `mm_big_buyer_dumping` 1.5B 线；`dev_unwound` 只在 steady/弱庄激活）。
+- 全史结构：68/81 个 sender 钱包买卖相抵来回倒（买 9.66B / 卖 9.46B）、仅 9 个只买钱包共 0.89B；GMGN 路由 `0x1de4…` 占 53.3%；`4.6B` 总买/`9.84B` 总卖中除去 creator 首块 0.7B 后全市场净流入仅约 0.01B；第一波 42s 见顶 +82%、70s 跌回发行价；creator 在 29s 内连卖 8 笔 ≈0.98B。
+
+*判据（FA 既有 T304 dev 筹码两键，零新 FA 键；三条件合取）*：
+- `devSelfBuySupplyPct >= 7.5`（与 `DEV_UNWOUND_MIN_SELFBUY_PCT` 同线：创建交易 dev 自买 ≥7.5% 总供应＝像样的自买底仓）
+- ∧ `devHoldSupplyPct > devSelfBuySupplyPct × 50%`（仍留存 > 一半自买仓）
+- ∧ `devHoldSupplyPct <= devSelfBuySupplyPct × 75% + ε`（已卖掉 ≥25% 自买仓；ε=1e-6 处理 0.750000 的浮点边界，如 咩阳阳 h/s=0.7500000000000001）
+- ＝ dev 买点前已开始分批出货（卖出 25%~50%）、手里仍捂着 50%~75% 大额抛压 → 弱庄边拉边出；恰好对应「已卖 25% 一档 / 卖 46% 两笔」等庄家分批行为。任一键缺席 / 非有限数 / devSelfBuy<7.5 → fail-open 不命中；显式激活臂（ACTIVATION_ONLY + `CONFIRM_GATE_SKIP_ARM_CODES`），激活方=做市系四类型（`market_maker_rhythm_pit` / `market_maker_regular_pit` / `mm_early_confirm` / `market_maker_late_pit`）；触发帧当场拒。
+- ★不直接对做市系开 `dev_unwound`：其「留存 ≥50%」整组在五窗 743 票净 +0.604 B（正，n=123），坏的只是「已卖 25%~50%」子区间；留存 ≤50% 组净 +1.345 B、留存 >75% 组 +1.21 B。
+
+*五窗静态（t384 五窗 743 已执行做市系四类型票级 FIFO 盈亏，as-of fire 帧；每窗每票首个执行买信号）*：
+- 本臂命中 **22 票 / 1 胜 21 负 / 净 −0.6076 B / 成本 4.40 / ROI −13.81%**（唯一赢家 SOLAR +0.041；中位收益 −12.2%；案源窃听风云 −0.030）。逐窗全负：w0 3 票 −0.075 / w1 6 票 1 胜 −0.093 / w2 4 票 −0.145 / w3 3 票 −0.097 / w4 6 票 −0.198；分类型：regular 10 票 0 胜 −0.320 / early 4 票 0 胜 −0.141 / late 8 票 1 胜 −0.147。
+- 留成桶对照（t384，selfBuy≥7.5）：留存比 ≤0.5 n=67 31.3% +1.345；**(0.5,0.75] n=22 4.5% −0.608**；(0.75,0.9] n=50 26.0% +0.444；(0.9,1.0] n=50 46.0% +0.766；基线 743 票 33.6% +13.488 / ROI +8.74%。
+- 同五窗另三套做市实验（token 高度重叠仅作同口径复核）：t387ctl 19 票 0 胜 −0.555（ROI −14.6%）｜t388 18 票 0 胜 −0.492（−13.7%）｜t380 15 票 0 胜 −0.402（−13.4%）；四套去重 22 票唯一盈利仅 SOLAR +0.041。
+- 阈值敏感度（四套合并）：selfBuy≥7.5 才成立（≥5 时 (0.5,0.75] n=101 净 +0.536 不成立；≥10 n=45 0 胜 −1.494）；下界 0.5 合理（0.4~0.5 那 15 票合计 +0.394）；上界 0.75 之外 (0.75,0.8] 基本打平。
+- ★「dev 持仓足够大」问答（2026-12-18 用户问）：现有条件 `selfBuy≥7.5 ∧ 留存>50%` 已隐含买点 dev 当前持仓 >3.75% 总供应；若显式加 `devHoldSupplyPct>=5` → 20 票 5.0% −0.590（SOLAR 5.98 保留）；≥6 → 17 票 0 胜 −0.606（把唯一赢家 SOLAR 5.98 踢掉，净额仅差 0.002，边界敏感），故不另加绝对持仓线。
+
+*实现*：
+- `src/market-analysis/factor-pre-buy-check.js`：`FACTOR_PREBUY_VERSION` FP124 → **FP125**；常量 `MM_DEV_PARTIAL_SELL_MIN_SELFBUY_PCT=7.5` / `MM_DEV_PARTIAL_SELL_MIN_RETAIN_PCT=50` / `MM_DEV_PARTIAL_SELL_MAX_RETAIN_PCT=75` / `MM_DEV_PARTIAL_SELL_EPS_PCT=1e-6` + `armMmDevPartialSell(tf)`；类别 `participation`（门行 label「参与结构·dev 自买仓已部分减持（留存 50%~75%）」）；`GATE_ARM_CODES` / `ACTIVATION_ONLY_ARM_CODES` / `CONFIRM_GATE_SKIP_ARM_CODES` 末位追加；`buildFactorGates` 门行恒算展示；`evalArm` / `onlyHits` / `buildFactorGates` 接线 / 导出。
+- `src/market-analysis/point-type-router.js`：`POINT_TYPE_VERSION` PT239 → **PT240**；做市系四类型 `policy.factorCheckArmActivate` 各末位追加 `'mm_dev_partial_sell'`；分类 condition / 主包 / 触发条件零改动。
+- Web：`experiment_signals.js` 类别镜像 `mm_dev_partial_sell: 'participation'`；模板脚本 `?v=483 → 484`。
+- `scripts/mm-early-study/ab-definition-confirm.cjs` EARLY_ONLY_ARMS 追加。
+- 单测：新增 `test/_test_mm_dev_partial_sell.cjs`（9 条：版本/常量/注册、真值表与 ε 边界、缺证据 fail-open、激活面=做市系四类型、门层分派与链序、门行/镜像/模板版本/源码锁）；版本锁 46 文件 FP124→FP125 / PT239→PT240；沿新臂追加同步门行数/激活集/策略清单/隐藏索引断言（`_test_factor_prebuy_check` 307、`_test_gate_layer` 125、`_test_factor_gate_categories` 130、`_test_fp_arm_add_mix`、`_test_mm_*` 等）。
+
+*验证*：新增 `_test_mm_dev_partial_sell` 9/9；全量 397 个单测与基线 origin/main（23100c70 worktree）逐文件对比失败集完全一致（29 个既有环境失败非本次新增；其余全部通过）。
+
+*文档*：`docs/当前最优买卖策略.md` 顶部新增 T394 注记。
+
+*状态*：代码/单测/文档完成；主包 `trading-standard-v1` 与触发条件零改动、无需部署；新进程/回测/实盘重启吃 FP125/PT240；五窗引擎 A/B 未跑（静态仅方向，如需对拍按同代码 ctl vs arm 流程补跑）。

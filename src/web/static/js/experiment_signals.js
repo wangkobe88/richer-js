@@ -226,6 +226,7 @@ const FACTOR_GATE_CATEGORY_BY_ID = {
   mm_micro_bundle_streak: 'organized', // T383 做市买点帧门·连续小额多钱包捆绑块（做市系四类型激活；microBundleBlockStreak>=3）
   mm_first_block_small_bundle: 'organized', // T382 修订 强势做市币·首块多钱包超小额捆绑（仅强势做市币激活；launchFirstBlockWallets>=4 ∧ firstBlockBuyMaxWalletBnb<=0.17 ∧ firstBlockBuyTotalBnb>=0.49）
   mm_uniform_buy_amount: 'organized', // T389 做市买点帧门·买单额度同区间（单庄分仓）（做市系四类型激活；buyAmountCoreRatio<=2.2 ∧ buyAmountCoreCount>=10）
+  mm_dev_partial_sell: 'participation', // T394 做市买点帧门·dev 自买仓已部分减持（做市系四类型激活；devSelfBuySupplyPct>=7.5 ∧ devHold/devSelfBuy ∈ (50%, 75%]）
   stall_restart: 'pathway',
   // TPA 持仓因子门行（独立门段 FP 之后：钱包画像版「像样的买家和主力」；2026-11-29）
   tpa_position: 'participation',

@@ -147,7 +147,7 @@ const BASE16 = 'tokenAgeSec >= 90 '
   + 'AND currentVsLaunchPct <= 300';
 const LATE_COND = BASE16 + ' ' + DIP_CLAUSES;
 check('B1 版本 PT235 / 类型总数 14 / 无 high_cap_dip_bounce', () => {
-  assert.strictEqual(POINT_TYPE_VERSION, 'PT239');
+  assert.strictEqual(POINT_TYPE_VERSION, 'PT240');
   assert.strictEqual(POINT_TYPES.length, 14);
   assert.ok(!POINT_TYPES.some((t) => t.id === 'high_cap_dip_bounce'));
   assert.strictEqual(POINT_TYPES[POINT_TYPES.length - 1].id, 'normal');
@@ -160,7 +160,7 @@ check('B2 market_maker_late_pit 判据 = 结构形态核心（修订二剔除瞬
   for (const gone of ['priceVsMean180Pct', 'chg30Pct', 'actTradesPerSec', 'blockGapLe1Pct16', 'actTotalBnb30s']) assert.ok(!LATE.condition.includes(gone), `修订二剔除子句 ${gone}`);
   assert.deepStrictEqual(LATE.policy, {
     factorCheckArms: 'skip',
-    factorCheckArmActivate: ['mm_exact_roundtrip', 'mm_micro_bundle_streak', 'mm_uniform_buy_amount'],
+    factorCheckArmActivate: ['mm_exact_roundtrip', 'mm_micro_bundle_streak', 'mm_uniform_buy_amount', 'mm_dev_partial_sell'],
     actFront: 'pass', cheatCheck: 'skip', buyPoint: 'stuffingOnly',
   });
   assertPointTypesValid([...mkFA().getFactorKeys()]);
