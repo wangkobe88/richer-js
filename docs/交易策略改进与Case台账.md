@@ -11721,3 +11721,35 @@ AND tradedBlkCount >= 3 AND minMaxBlockSpan >= 3
 - 单测同步：`_test_mm_shakeout_reclaim`（active:true / 缺省有效表 / 显式停用回落 late_pit）、`_test_point_type_router`、`_test_strategy_pack`（默认组装 P32 / inactive 去掉候选 / disabledLegs=[27]）、`_test_point_types_picker`（默认 activeN 8 / disabledLegs=['P27']）、`_test_mm_regular_type`（有效阶梯含候选）；全量仅剩既有 29 基线失败。
 - 对照依据=v164 五窗同代码 A/B（T387 方案A 续三）：对照 807票/35.44%/+19.2231B/ROI11.43%；双腿处理 925票/36.86%/+19.8044B/ROI10.31%（Δ票+118 / 胜率+1.43pt / 净+0.5813B / ROI−1.11pt）；波段臂自身 188回合/37.8%/+1.5935B/ROI4.24% 五窗净额全正。
 - 提交 `dd205a38`；文档同步 `docs/当前最优买卖策略.md`。
+
+---
+
+## T398 整合当前所有改进五窗引擎验证（PT248 / FP128 / 主包 v164；代码 `f36f3662`；2026-12-18 用户「整合当前的所有改进，重新跑 5 窗测试」）
+
+*整合范围*：T380 五窗（`t380-w0..w4`，PT224/FP114/主包 v151）之后已落 main 的全部改动——T381~T397：做市买点帧门两臂阈值放宽（T381，FP115）、停用 `mm_pure_pair_share`/`mm_famous_heavy`（T384，PT228）、价格上限收紧（T385，PT232）、触发层冷却 1→3s（T386，主包 v153）、T387 后段做市恢复旧 16 条 + 波段坑位反弹臂 `late_pit_shakeout_reclaim` 缺省启用（PT248）+ 专属卖腿 `dipBounceExit`（主包 v164，T387 方案A 续三/续四）、T389/T391/T393/T394/T395 做市买点帧门新臂/阈值（FP121→FP128）、T390 `mmShapeBrokenSec` + famous 豁免、T392 `high_hold_long_gap` 恢复期豁免、T396 `mmBreakdownExit` 低位门槛 `currentVsLaunchPct < 70`（主包 v161→v162）、T397 TPA conviction-v1 与钱包历史分（观察字段，缺省不激活，零交易行为）。主包库内 v164 定义与 HEAD `PACK_DEFINITION` dry-run 校验一致，无需重部署。
+
+*实验（命名 `t398-w0..w4`，从 `t387i-w0..w4` 克隆；激活 9 类 = normal/high_hold_retail/mm_early_confirm/market_maker_late_pit/market_maker_rhythm_pit/market_maker_regular_pit/late_pit_shakeout_reclaim/downtrend_recovery_reentry/stall_recovery_reentry，与 T387 续三处理同表；窗口同 T370/T380 五窗；182 隔离工作树 `/home/ubuntu/richer-js-t398` @ `f36f3662`，`data/tick-cache` 链 b1217 缓存，`FROZEN_MODE=all`、`MAX_CONCURRENT=2`、tag `t398`，日志 `logs/run-parallel-t398.out`）*：
+- w0 `5e85778a-1ae7-4bb3-b6e4-0993b2bf6d3f`（12-16 07:50 ~ 12-17 11:45Z）
+- w1 `8fdafff3-b5f8-4390-85f9-736ccaf07e62`（12-14 07:50 ~ 12-16 07:50Z）
+- w2 `8c90e9bf-5954-4f87-aefa-f19b228c980f`（12-12 07:50 ~ 12-14 07:50Z）
+- w3 `2c15b908-e07a-41b8-bf7f-2e9cfae3f867`（12-10 07:50 ~ 12-12 07:50Z）
+- w4 `a84cd6e4-2de4-437c-9db2-f7fde885cab5`（12-08 07:50 ~ 12-10 07:50Z）
+- 横幅 5/5 均为 `trading-standard-v1 v164 | 买8/20 腿 | PT248 cheatCheck:CF1 factorCheck:FP128 actFrontGate:AF3 buyPointCheck:BPF3`；激活 9 类。
+
+*结果（引擎官方命中率统计；`tmp-round-pnl` 逐票对账全部通过；与 T387 方案A 续三处理 `t387i-w0..w4` 逐票逐位相同：trades 行 240/603/583/416/161 与 token 集合、每 token 买卖额 diffTokens=0）*：
+
+| 窗 | 票 / 胜率 / 净额 / ROI / 成本 | 回合（回合口径） | 对照 T380 Δ净 |
+|---|---|---|---:|
+| w0 | 112 / 37.5% / +0.3974 B / 1.70% / 23.40 | 117 | +0.4035 |
+| w1 | 281 / 39.9% / +5.6612 B / 9.79% / 57.80 | 289 | +0.2267 |
+| w2 | 267 / 31.1% / +5.8188 B / 10.47% / 55.60 | 278 | +0.9348 |
+| w3 | 193 / 39.9% / +4.9712 B / 12.37% / 40.20 | 201 | +1.0740 |
+| w4 | 72 / 37.5% / +2.9558 B / 19.71% / 15.00 | 75 | +1.6202 |
+| **合计** | **925 / 36.86% / +19.8044 B / 10.31% / 192.00** | **960 / 36%** | **+4.2594** |
+
+- 对 T380 旧整合基线（753 票 / 36.92% / +15.5450 B / 成本 155.80 / ROI 9.98%）：Δ票 +172 / Δ胜 +63 / Δ胜率 −0.06pt / Δ净 +4.2594 B / Δ成本 +36.20 / ΔROI +0.33pt；五窗净额全正（w0 +0.4035 / w1 +0.2267 / w2 +0.9348 / w3 +1.0740 / w4 +1.6202）。整批改动叠加，非单变量。
+- 对 T387 续三处理（`t387i-w0..w4`，v164/PT247）：925 票 / 341 胜 / 36.86% / +19.8044 B / 成本 192.00 / ROI 10.31%，逐位一致——PT248 只把已显式激活的波段臂并回注册表缺省、T397 观察字段零交易行为。
+- 分类型回合（`tmp-round-pnl.cjs`，五窗合并）：mm_early_confirm 315 回合 / 34% / +5.5723 B（ROI 8.84%）｜high_hold_retail 126 / 56% / +5.1517（20.44%）｜market_maker_regular_pit 162 / 29% / +4.7143（14.55%）｜market_maker_late_pit 70 / 31% / +1.8559（13.26%）｜late_pit_shakeout_reclaim 186 / 38% / +1.5480（4.16%）｜market_maker_rhythm_pit 69 / 29% / +0.5764（4.18%）｜unknown 19 / 32% / +0.0701｜stall_recovery_reentry 2 / 0% / −0.0009｜downtrend_recovery_reentry 11 / 36% / −0.0456。
+- 完整性：5/5 交易全成功（回放交易数 240/603/583/416/161 = DB trades 行数）、收益统计已写入、逐票对账全部通过、WRITE_FAIL=0、GATE_EXC=0；ERROR=w0 1 / w1 113 / w2 0 / w3 0 / w4 0——w0/w1 全部为 `[BacktestWriteBuffer] 更新信号失败: TypeError: fetch failed`（Supabase 瞬时抖动，同 T380/T384/T387 形态）；w1 有 19 条买信号未匹配（更新信号失败）归 unknown（+0.0701 B），回合口径合计 +19.4423 与官方 +19.8044 差 0.3622；分类型表 `late_pit_shakeout_reclaim` 相应比 t387i 干净跑少 2 回合（186 回合 / +1.5480 vs 188 / +1.5935）。对窗口票级交易/官方统计零影响。w0/w1 是否需要干净重跑待用户裁定。
+
+*状态*：整合验证跑批（未改代码/包/注册表）；`t398-w0..w4` 留库，`t380`/`t387*` 既有实验行未删。
