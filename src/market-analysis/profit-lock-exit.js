@@ -10,8 +10,9 @@
  * 触发层（策略包卖腿，写进门层签名豁免）：T360 落定续三（2026-12-17 用户裁定「"高点回撤锁利"这个卖腿，
  * 当前所有的策略皆可用」）→ 放开至**全部买入点类型**（条件不再带做市类型前缀；任意持仓只要因子可达即生效）；
  * 持仓期峰市值 `mcapPeakBnb` 分五档（档位越高允许回撤越小——高市值回撤更危险、快跑）：
- *   ≥40 −15% / 27~40 −20% / 15~27 −25%（高三档）；10~15 −35% / <10 −45%（低两档）
- * （T360 落定续二 2026-12-17 用户裁定补两档）；同峰价轨 `drawdownFromHighestSinceLastBuy` 达本档回撤线 → 立即全清
+ *   ≥40 −20% / 27~40 −25% / 15~27 −30%（高三档）；10~15 −40% / <10 −45%（低两档）
+ * （T360 落定续二 2026-12-17 用户裁定补两档；T360 落定续四 2026-12-18 用户裁定前四档回撤线各放宽 5pt，
+ *   <10 −45% 不变）；同峰价轨 `drawdownFromHighestSinceLastBuy` 达本档回撤线 → 立即全清
  * （bypassDebounce + cards:'all'）。三键均已有 FA 因子，零新 FA 键；null 比较恒 false fail-closed
  * （mcapPeakBnb 缺失不触发）。
  *
@@ -26,18 +27,19 @@
  */
 
 /** 持仓期峰市值分档（BNB，与 sell-point-type-router SELL_CAP_LINES 同线）→ 自峰回撤触发线（负百分比 %）：
- *  档位越高（市值越大）允许的下跌越小。T360 落定续二（2026-12-17 用户裁定：「10 ~ 15 BNB → 回撤 ≤ −35% 卖出；
- *  10 以下 高点回撤 -45% 卖出」）补两档低市值：10~15 −35% / <10 −45%。
+ *  档位越高（市值越大）允许的下跌越小。T360 落定续二（2026-12-17 用户裁定）补两档低市值：10~15 / <10；
+ *  T360 落定续四（2026-12-18 用户裁定）五档线修订为 ≥40 −20% / 27~40 −25% / 15~27 −30% /
+ *  10~15 −40% / <10 −45%（前四档各放宽 5pt，末档不变）。
  *  mcapPeakBnb 缺失（totalSupply 不可得）= null → 全部比较恒 false fail-closed。
  *  ⚠门层豁免分档线见 PROFIT_LOCK_HIGH_TIER_MIN_MCAP：<15（低两档）任何过滤门不拦；
  *  ≥15（高三档）仅币龄 ≤ PROFIT_LOCK_HIGH_TIER_EXEMPT_MAX_AGE_SEC 时豁免 famous/smart/machine 三门。 */
 const PROFIT_LOCK_HIGH_TIER_MIN_MCAP = 15;
 const PROFIT_LOCK_HIGH_TIER_EXEMPT_MAX_AGE_SEC = 90;
 const PROFIT_LOCK_MCAP_TIERS = Object.freeze([
-    Object.freeze({ minMcap: 40, maxMcap: null, drawdownPct: -15, label: '极高市值≥40' }),
-    Object.freeze({ minMcap: 27, maxMcap: 40, drawdownPct: -20, label: '超高市值27~40' }),
-    Object.freeze({ minMcap: 15, maxMcap: 27, drawdownPct: -25, label: '高市值15~27' }),
-    Object.freeze({ minMcap: 10, maxMcap: 15, drawdownPct: -35, label: '中高市值10~15' }),
+    Object.freeze({ minMcap: 40, maxMcap: null, drawdownPct: -20, label: '极高市值≥40' }),
+    Object.freeze({ minMcap: 27, maxMcap: 40, drawdownPct: -25, label: '超高市值27~40' }),
+    Object.freeze({ minMcap: 15, maxMcap: 27, drawdownPct: -30, label: '高市值15~27' }),
+    Object.freeze({ minMcap: 10, maxMcap: 15, drawdownPct: -40, label: '中高市值10~15' }),
     Object.freeze({ minMcap: null, maxMcap: 10, drawdownPct: -45, label: '低市值<10' }),
 ]);
 
@@ -68,8 +70,8 @@ const PROFIT_LOCK_SELL_LEG = Object.freeze({
     bypassDebounce: true,
     cooldownSec: null,
     maxExecutions: null,
-    description: '【T360 落定续三 高点回撤锁利（全部策略可用：不限定买入点类型）】持仓期峰市值五档容忍自峰回撤：'
-        + '≥40 BNB 回撤 ≥15% / 27~40 ≥20% / 15~27 ≥25% / 10~15 ≥35% / <10 ≥45% → 立即全清'
+    description: '【T360 落定续四 高点回撤锁利（全部策略可用：不限定买入点类型）】持仓期峰市值五档容忍自峰回撤：'
+        + '≥40 BNB 回撤 ≥20% / 27~40 ≥25% / 15~27 ≥30% / 10~15 ≥40% / <10 ≥45% → 立即全清'
         + '（bypassDebounce 立即卖；不经过卖确认窗）。门层分档豁免（T360 落定续二 用户裁定）：'
         + '低两档（峰市值 <15：10~15 / <10）任何过滤门都不拦（famous/smart/machine/recovery 等，exempt=profit_lock）；'
         + '高三档（峰市值 ≥15：≥40 / 27~40 / 15~27）仅币龄 tokenAgeSec ≤90s 时豁免 famous/smart/machine 三在场门，'

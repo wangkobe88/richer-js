@@ -11332,3 +11332,17 @@ AND tradedBlkCount >= 3 AND minMaxBlockSpan >= 3
 *文档*：`docs/当前最优买卖策略.md` 顶部新增 T391 注记 + 做市币因子门表 `mm_thin_main_blocks` 行更新。
 
 *状态*：代码/单测/文档完成；主包无需部署（零触发层改动）；五窗静态仅 2 票全负（−0.1086 B 止损），是否跑五窗引擎 A/B 待定。
+
+---
+
+## T360 落定续四 高点回撤锁利卖腿 `profitLockExit` 五档回撤线修订（主包 v155 → v156；2026-12-18 用户裁定）
+
+*起因/裁定*：用户给出新条件串——五档自峰回撤线由 `≥40 −15% / 27~40 −20% / 15~27 −25% / 10~15 −35% / <10 −45%` 调整为 `≥40 −20% / 27~40 −25% / 15~27 −30% / 10~15 −40% / <10 −45%`（前四档各放宽 5pt，末档 −45% 不变）。
+
+*实现*：
+- `src/market-analysis/profit-lock-exit.js`：`PROFIT_LOCK_MCAP_TIERS` 前四档 `drawdownPct` −15→−20 / −20→−25 / −25→−30 / −35→−40（`<10` 档 −45 不变）；`PROFIT_LOCK_SELL_LEG.description` 与注释同步 T360 落定续四口径。
+- 卖腿形状（P0 / cards all / bypassDebounce 立即全清 / 条件不限定买入点类型）、门层分档豁免（低两档 `<15` 任何过滤门不拦；高三档 `≥15` 仅币龄 ≤90s 豁免 famous/smart/machine；`late_pit` T363 续五例外）、`classifyExitKind` 归 `mm_exit` 均不变。
+- `scripts/deploy-trading-strategy.cjs`：ENTRY_DESC 置顶 T360 落定续四说明（主包 v155 → v156；PT237 / FP123 不变，纯卖腿条件）。
+- 单测：`test/_test_profit_lock_exit.cjs`（37 条）更新 A4 五档期望 `[-20,-25,-30,-40,-45]`、B 真值表/档界/突变反证、C 案源帧（峰市值 30.99 属 27~40 档：−15.8% 不命中、−25% 命中）、D 段档界夹具同步；`test/_test_mm_shape_monitor.cjs` `PROFIT_LOCK_COND` 夹具同步。
+
+*验证*：`node test/_test_profit_lock_exit.cjs` 37/37、`node test/_test_mm_shape_monitor.cjs` 97/97、`node scripts/deploy-trading-strategy.cjs` dry-run 校验通过（卖腿 [17] P0(profitLockExit) 条件为新五档）。

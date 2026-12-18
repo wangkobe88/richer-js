@@ -1,7 +1,7 @@
 #!/usr/bin/env node
 /**
  * T360 落定续三 高点回撤锁利卖腿（T360 落定续三放开至全部策略：条件不限定买入点类型；按持仓期峰市值五档：
- * ≥40 −15% / 27~40 −20% / 15~27 −25% / 10~15 −35% / <10 −45%；全卖即刻；低两档任何过滤门不拦，
+ * ≥40 −20% / 27~40 −25% / 15~27 −30% / 10~15 −40% / <10 −45%（T360 落定续四）；全卖即刻；低两档任何过滤门不拦，
  * 高三档仅币龄 ≤90s 豁免 famous/smart/machine、币龄 >90s 照常被 famous 等门过滤）单测——零 DB 零网络。
  *
  * 覆盖：
@@ -51,9 +51,9 @@ console.log('A. 条件串结构');
         for (const k of ['fallLegSec', 'idleSecSinceLastSubstantialTick', 'entryWeakZhuangShape']) assert.ok(!c.includes(k), k);
         assert.ok(!classifyExitKind({ condition: c }).includes('downtrend'));
     });
-    check('A4 五档（T360 落定续二补低两档）：≥40 −15% / 27~40 −20% / 15~27 −25% / 10~15 −35% / <10 −45%（回撤线随档位升高而收紧）', () => {
+    check('A4 五档（T360 落定续四修订）：≥40 −20% / 27~40 −25% / 15~27 −30% / 10~15 −40% / <10 −45%（回撤线随档位升高而收紧）', () => {
         const dw = PL.PROFIT_LOCK_MCAP_TIERS.map((t) => t.drawdownPct);
-        assert.deepStrictEqual(dw, [-15, -20, -25, -35, -45]);
+        assert.deepStrictEqual(dw, [-20, -25, -30, -40, -45]);
         for (let i = 1; i < dw.length; i++) assert.ok(dw[i] < dw[i - 1], '档位越高回撤线应越小');
         assert.deepStrictEqual(PL.PROFIT_LOCK_MCAP_TIERS.map((t) => t.minMcap), [40, 27, 15, 10, null]);
         assert.deepStrictEqual(PL.PROFIT_LOCK_MCAP_TIERS.map((t) => t.maxMcap), [null, 40, 27, 15, 10]);
@@ -70,10 +70,10 @@ console.log('A. 条件串结构');
 console.log('B. 真值表（按持仓期峰市值五档 × 自峰回撤线）');
 {
     const T = [
-        ['极高≥40', 40, -15],
-        ['超高27~40', 27, -20],
-        ['高15~27', 15, -25],
-        ['中高10~15', 10, -35],
+        ['极高≥40', 40, -20],
+        ['超高27~40', 27, -25],
+        ['高15~27', 15, -30],
+        ['中高10~15', 10, -40],
         ['低<10', 9.99, -45],
     ];
     for (const [name, mcap, dd] of T) {
@@ -82,24 +82,24 @@ console.log('B. 真值表（按持仓期峰市值五档 × 自峰回撤线）');
             assert.strictEqual(hit({ mcapPeakBnb: mcap, drawdownFromHighestSinceLastBuy: dd + 0.01 }), false, `dd 略浅于线`);
         });
     }
-    check('B1b 上一档边界不上溢：39.99@-15 / 26.99@-20 / 14.99@-25 / 9.99@-35 均不命中（须达本档更紧的线）', () => {
-        assert.strictEqual(hit({ mcapPeakBnb: 39.99, drawdownFromHighestSinceLastBuy: -15 }), false);
-        assert.strictEqual(hit({ mcapPeakBnb: 26.99, drawdownFromHighestSinceLastBuy: -20 }), false);
-        assert.strictEqual(hit({ mcapPeakBnb: 14.99, drawdownFromHighestSinceLastBuy: -25 }), false);
-        assert.strictEqual(hit({ mcapPeakBnb: 9.99, drawdownFromHighestSinceLastBuy: -35 }), false);
-    });
-    check('B1c 低两档档界：14.99@-35 命中 / 14.99@-30 不命中；9.99@-45 命中 / 9.99@-40 不命中；10@-35 命中 / 10@-34 不命中', () => {
-        assert.strictEqual(hit({ mcapPeakBnb: 14.99, drawdownFromHighestSinceLastBuy: -35 }), true);
+    check('B1b 上一档边界不上溢：39.99@-20 / 26.99@-25 / 14.99@-30 / 9.99@-40 均不命中（须达本档更紧的线）', () => {
+        assert.strictEqual(hit({ mcapPeakBnb: 39.99, drawdownFromHighestSinceLastBuy: -20 }), false);
+        assert.strictEqual(hit({ mcapPeakBnb: 26.99, drawdownFromHighestSinceLastBuy: -25 }), false);
         assert.strictEqual(hit({ mcapPeakBnb: 14.99, drawdownFromHighestSinceLastBuy: -30 }), false);
-        assert.strictEqual(hit({ mcapPeakBnb: 9.99, drawdownFromHighestSinceLastBuy: -45 }), true);
         assert.strictEqual(hit({ mcapPeakBnb: 9.99, drawdownFromHighestSinceLastBuy: -40 }), false);
-        assert.strictEqual(hit({ mcapPeakBnb: 10, drawdownFromHighestSinceLastBuy: -35 }), true);
-        assert.strictEqual(hit({ mcapPeakBnb: 10, drawdownFromHighestSinceLastBuy: -34 }), false);
+    });
+    check('B1c 低两档档界：14.99@-40 命中 / 14.99@-39 不命中；9.99@-45 命中 / 9.99@-44 不命中；10@-40 命中 / 10@-39 不命中', () => {
+        assert.strictEqual(hit({ mcapPeakBnb: 14.99, drawdownFromHighestSinceLastBuy: -40 }), true);
+        assert.strictEqual(hit({ mcapPeakBnb: 14.99, drawdownFromHighestSinceLastBuy: -39 }), false);
+        assert.strictEqual(hit({ mcapPeakBnb: 9.99, drawdownFromHighestSinceLastBuy: -45 }), true);
+        assert.strictEqual(hit({ mcapPeakBnb: 9.99, drawdownFromHighestSinceLastBuy: -44 }), false);
+        assert.strictEqual(hit({ mcapPeakBnb: 10, drawdownFromHighestSinceLastBuy: -40 }), true);
+        assert.strictEqual(hit({ mcapPeakBnb: 10, drawdownFromHighestSinceLastBuy: -39 }), false);
     });
     check('B2 高市值允许的下跌更小（同一回撤深度，高市值触发/低市值不触发）', () => {
-        assert.strictEqual(hit({ mcapPeakBnb: 30, drawdownFromHighestSinceLastBuy: -21 }), true);
-        assert.strictEqual(hit({ mcapPeakBnb: 20, drawdownFromHighestSinceLastBuy: -21 }), false);
-        assert.strictEqual(hit({ mcapPeakBnb: 20, drawdownFromHighestSinceLastBuy: -26 }), true);
+        assert.strictEqual(hit({ mcapPeakBnb: 30, drawdownFromHighestSinceLastBuy: -26 }), true);
+        assert.strictEqual(hit({ mcapPeakBnb: 20, drawdownFromHighestSinceLastBuy: -26 }), false);
+        assert.strictEqual(hit({ mcapPeakBnb: 20, drawdownFromHighestSinceLastBuy: -31 }), true);
     });
     check('B3 缺证据 fail-closed：mcapPeakBnb null / undefined / NaN 或 dd null / undefined / NaN → 不命中', () => {
         for (const o of [{ mcapPeakBnb: null }, { mcapPeakBnb: undefined }, { mcapPeakBnb: NaN }, { drawdownFromHighestSinceLastBuy: null }, { drawdownFromHighestSinceLastBuy: undefined }, { drawdownFromHighestSinceLastBuy: NaN }]) {
@@ -114,7 +114,7 @@ console.log('B. 真值表（按持仓期峰市值五档 × 自峰回撤线）');
             assert.strictEqual(hit({ ...o, boughtByPointType: t }), true, String(t));
         }
     });
-    check('B5 突变检验：把 27~40 档线收紧 -20→-15 后，原不命中的 dd -17 变命中；原命中的 dd -25 仍命中；原条件 dd -17 不命中（证真值表确实在跑条件）', () => {
+    check('B5 突变检验：把 27~40 档线收紧 -25→-15 后，原不命中的 dd -17 变命中；原命中的 dd -25 仍命中；原条件 dd -17 不命中（证真值表确实在跑条件）', () => {
         const tight = PL.buildProfitLockCondition(PL.PROFIT_LOCK_MCAP_TIERS.map((t) => (t.minMcap === 27 ? { ...t, drawdownPct: -15 } : t)));
         assert.strictEqual(ev.evaluate(PL.PROFIT_LOCK_EXIT_CONDITION, base({ mcapPeakBnb: 30, drawdownFromHighestSinceLastBuy: -17 })), false);
         assert.strictEqual(ev.evaluate(tight, base({ mcapPeakBnb: 30, drawdownFromHighestSinceLastBuy: -17 })), true);
@@ -128,11 +128,11 @@ console.log('C. ★案源帧回归（w0 ONE 0x79659c9b…7777：普通做市币�
     // 14:43:12 卖出信号因子：profitPercent +135.46 / peakProfitPct +179.70 → 自峰回撤 = (1+pp)/(1+pk) - 1 ≈ -15.8%
     const ddAtSignal = ((1 + 1.354616353827697) / (1 + 1.7970375943715555) - 1) * 100;
     check('C1 案源回撤读数约 -15.8%（独立算：profitPercent/peakProfitPct 比值）', () => assert.ok(Math.abs(ddAtSignal + 15.82) < 0.1, String(ddAtSignal)));
-    check('C2 修订口径：案源峰市值 30.99（27~40 档 -20 线）→ 14:43:12 的 -15.8% 不命中；跌到 -20% 才命中', () => {
+    check('C2 修订口径：案源峰市值 30.99（27~40 档 -25 线）→ 14:43:12 的 -15.8% 不命中；跌到 -25% 才命中', () => {
         assert.strictEqual(hit({ mcapPeakBnb: 30.992612486, drawdownFromHighestSinceLastBuy: ddAtSignal }), false);
-        assert.strictEqual(hit({ mcapPeakBnb: 30.992612486, drawdownFromHighestSinceLastBuy: -20 }), true);
+        assert.strictEqual(hit({ mcapPeakBnb: 30.992612486, drawdownFromHighestSinceLastBuy: -25 }), true);
     });
-    check('C3 反证：同帧回撤仅 -14%（未到 27~40 档 -20 线）→ 不命中；回撤 -25% → 命中', () => {
+    check('C3 反证：同帧回撤仅 -14%（未到 27~40 档 -25 线）→ 不命中；回撤 -25% → 命中', () => {
         assert.strictEqual(hit({ mcapPeakBnb: 30.992612486, drawdownFromHighestSinceLastBuy: -14 }), false);
         assert.strictEqual(hit({ mcapPeakBnb: 30.992612486, drawdownFromHighestSinceLastBuy: -25 }), true);
     });
@@ -144,7 +144,7 @@ console.log('D. 卖出门层签名豁免（famous / smart / machine 三在场门
     const leg = { condition: PL.PROFIT_LOCK_EXIT_CONDITION };
     const noSigLeg = { condition: 'peakProfitPct >= 100 AND fallLegDepthPct >= 5' };
     const F = (o) => Object.assign({
-        profitPercent: 135, marketCap: 20, mcapPeakBnb: 30.99, drawdownFromHighestSinceLastBuy: -20,
+        profitPercent: 135, marketCap: 20, mcapPeakBnb: 30.99, drawdownFromHighestSinceLastBuy: -25,
         tokenAgeSec: 60,
         currentVsLaunchPct: 300, peakProfitPct: 180, chg5Pct: -9, chg30Pct: -5, actTotalBnb30s: 1,
         sinceLastFamousBigBuySec: 2, recentFamousSellBnb: 0, famousCopyWalletCircPct: 2, sinceLastFamousAnyBuySec: 2,
@@ -242,10 +242,10 @@ console.log('D. 卖出门层签名豁免（famous / smart / machine 三在场门
             assert.strictEqual(rows(d).famous_hold.exempt, null, String(age));
         }
     });
-    check('D12 ★低两档（10~15 与 <10）任何过滤门都不拦：mcapPeak=12@dd-36 / mcapPeak=8@dd-46（币龄 5000s）→ famous/smart/machine 全豁免 + recovery_hold 也豁免，exempt=profit_lock、pass=true', () => {
+    check('D12 ★低两档（10~15 与 <10）任何过滤门都不拦：mcapPeak=12@dd-41 / mcapPeak=8@dd-46（币龄 5000s）→ famous/smart/machine 全豁免 + recovery_hold 也豁免，exempt=profit_lock、pass=true', () => {
         for (const mc of [12, 8]) {
             const d = SGL.judgeSellGateLayer(CFG, F({
-                mcapPeakBnb: mc, drawdownFromHighestSinceLastBuy: mc < 10 ? -46 : -36, tokenAgeSec: 5000,
+                mcapPeakBnb: mc, drawdownFromHighestSinceLastBuy: mc < 10 ? -46 : -41, tokenAgeSec: 5000,
                 // 构造 recovery_hold 原始证据（峰值浮盈 ≥80 ∧ 现价较发行价 ≤40 ∧ chg5 >0）
                 peakProfitPct: 120, currentVsLaunchPct: 30, chg5Pct: 5,
             }), leg, null, null);
@@ -261,10 +261,10 @@ console.log('D. 卖出门层签名豁免（famous / smart / machine 三在场门
         }
     });
     check('D13 ★分档边界 15：mcapPeak=14.99 ∧ age=200 → 低两档→仍全豁免 pass=true；mcapPeak=15 ∧ age=200 → 高三档→被 famous_hold 拦；mcapPeak=9.99 vs 10 同为低档均豁免', () => {
-        const low1499 = SGL.judgeSellGateLayer(CFG, F({ mcapPeakBnb: 14.99, drawdownFromHighestSinceLastBuy: -36, tokenAgeSec: 200 }), leg, null, null);
+        const low1499 = SGL.judgeSellGateLayer(CFG, F({ mcapPeakBnb: 14.99, drawdownFromHighestSinceLastBuy: -41, tokenAgeSec: 200 }), leg, null, null);
         assert.strictEqual(low1499.blocked, false, JSON.stringify(low1499.gateLayer.rows.map((r) => [r.id, r.hit, r.exempt, r.blocked])));
         assert.strictEqual(rows(low1499).famous_hold.exempt, 'profit_lock');
-        const high15 = SGL.judgeSellGateLayer(CFG, F({ mcapPeakBnb: 15, drawdownFromHighestSinceLastBuy: -26, tokenAgeSec: 200 }), leg, null, null);
+        const high15 = SGL.judgeSellGateLayer(CFG, F({ mcapPeakBnb: 15, drawdownFromHighestSinceLastBuy: -31, tokenAgeSec: 200 }), leg, null, null);
         assert.strictEqual(high15.blocked, true);
         assert.strictEqual(high15.rule, 'famous_hold');
         assert.strictEqual(rows(high15).famous_hold.exempt, null);
@@ -274,14 +274,14 @@ console.log('D. 卖出门层签名豁免（famous / smart / machine 三在场门
         }
     });
     check('D14 ★突变反证：同一帧仅把 mcapPeakBnb 从低档 12 改为高档 20（age=200）→ 从全豁免变为被 famous_hold 拦（分档豁免由峰市值决定）', () => {
-        const low = SGL.judgeSellGateLayer(CFG, F({ mcapPeakBnb: 12, drawdownFromHighestSinceLastBuy: -36, tokenAgeSec: 200 }), leg, null, null);
+        const low = SGL.judgeSellGateLayer(CFG, F({ mcapPeakBnb: 12, drawdownFromHighestSinceLastBuy: -41, tokenAgeSec: 200 }), leg, null, null);
         assert.strictEqual(low.blocked, false);
-        const high = SGL.judgeSellGateLayer(CFG, F({ mcapPeakBnb: 20, drawdownFromHighestSinceLastBuy: -36, tokenAgeSec: 200 }), leg, null, null);
+        const high = SGL.judgeSellGateLayer(CFG, F({ mcapPeakBnb: 20, drawdownFromHighestSinceLastBuy: -31, tokenAgeSec: 200 }), leg, null, null);
         assert.strictEqual(high.blocked, true);
         assert.strictEqual(high.rule, 'famous_hold');
     });
     check('D15 ★低两档优先于 T363 续五类型表：late_pit 峰市值 12 ∧ age 5000 → 任何过滤门不拦（含 famous/smart），pass=true', () => {
-        const d = SGL.judgeSellGateLayer(CFG, F({ boughtByPointType: 'market_maker_late_pit', mcapPeakBnb: 12, drawdownFromHighestSinceLastBuy: -36, tokenAgeSec: 5000 }), leg, null, null);
+        const d = SGL.judgeSellGateLayer(CFG, F({ boughtByPointType: 'market_maker_late_pit', mcapPeakBnb: 12, drawdownFromHighestSinceLastBuy: -41, tokenAgeSec: 5000 }), leg, null, null);
         const rr = rows(d);
         assert.strictEqual(d.blocked, false, JSON.stringify(d.gateLayer.rows.map((r) => [r.id, r.hit, r.exempt, r.blocked])));
         for (const id of ['famous_hold', 'smart_hold', 'machine_hold']) {
