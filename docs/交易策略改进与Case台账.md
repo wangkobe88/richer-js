@@ -11144,4 +11144,4 @@ AND tradedBlkCount >= 3 AND minMaxBlockSpan >= 3
 
 *文档*：`docs/当前最优买卖策略.md` 顶部新增 T385 注记，普通做市币 / 早买待确认两处 condition 同步 `<= 300`。
 
-*状态*：代码/单测/文档完成；主包 `trading-standard-v1` 待部署（P26/P29/P31 三腿 condition 改动；新启动实验吃 PT232，存量实验/已跑回测按旧行）。
+*状态*：代码/单测/文档完成；主包 `trading-standard-v1` 已部署 **v151 → v152**（2026-12-18，182 隔离 worktree `/home/ubuntu/richer-js-t385` @ `9eb78b70`，HEAD/PT232/P26·P29·P31 curVs<=300 硬断言后 `--commit`）；新启动实验吃 PT232/主包 v152，存量实验/已跑回测按旧行。
