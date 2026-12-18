@@ -1252,31 +1252,34 @@ console.log('Zb. T357 最早两波次块最小钱包数 / 最大块买入额（�
   ];
   const fa1 = newFA();
   // 块到达乱序（573 先于 562 到达）——必须按块号升序取最早两块，不按到达序
-  feed(fa1, [...mk10('b', 573, 1600, 0.06386), ...mk10('a', 562, 1000, 0.07224), ...caseRows.slice(0, 1), ...caseRows.slice(20)]);
+  feed(fa1, [...mk10('b', 573, 1600, 0.06386), ...mk10('a', 562, 1000, 0.07224), ...caseRows.slice(0, 1), ...caseRows.slice(21)]);
   const m1 = F(fa1, T0 + 5000);
-  check('Zb1 案源形状：两键 = 最早两波次块 10/10 钱包、0.7224 BNB；后期大额单买不入两键', () => {
+  check('Zb1 案源形状：三键 = 最早两波次块 10/10 钱包、0.7224 BNB、单钱包最大 0.0722；后期大额单买不入三键', () => {
     assert.strictEqual(m1.launchBuyBundleWaves, 2);
     assert.strictEqual(m1.launchBundleWaveMinWallets, 10);
     assert.strictEqual(m1.launchBundleWaveMaxBnb, 0.7224);
+    assert.strictEqual(m1.launchBundleWaveMaxWalletBnb, 0.0722);
   });
 
   // 第三波在更晚块：两键只看最早两块
   feed(fa1, mk10('c', 590, 2000, 0.09)); // 0.9 B 第三波（更大金额，不得替换最早两块）
   const m1b = F(fa1, T0 + 6000);
-  check('Zb2 第三波（更晚块、更大金额 0.9B）不改最早两块读数', () => {
+  check('Zb2 第三波（更晚块、更大金额 0.9B / 单钱包 0.09）不改最早两块读数（maxWallet 仍 0.0722）', () => {
     assert.strictEqual(m1b.launchBuyBundleWaves, 3);
     assert.strictEqual(m1b.launchBundleWaveMinWallets, 10);
     assert.strictEqual(m1b.launchBundleWaveMaxBnb, 0.7224);
+    assert.strictEqual(m1b.launchBundleWaveMaxWalletBnb, 0.0722);
   });
 
   // 少于两波 → 0/0
   const fa2 = newFA();
   feed(fa2, mk10('d', 600, 1000, 0.07224));
   const m2 = F(fa2, T0 + 5000);
-  check('Zb3 仅 1 个波次 → 两键 0/0（不足两波不冒充）', () => {
+  check('Zb3 仅 1 个波次 → 三键 0/0/0（不足两波不冒充）', () => {
     assert.strictEqual(m2.launchBuyBundleWaves, 1);
     assert.strictEqual(m2.launchBundleWaveMinWallets, 0);
     assert.strictEqual(m2.launchBundleWaveMaxBnb, 0);
+    assert.strictEqual(m2.launchBundleWaveMaxWalletBnb, 0);
   });
 
   // 按块号升序：块号大的先到达也不能占「最早两块」；第三块（块号最大）排除
@@ -1288,10 +1291,11 @@ console.log('Zb. T357 最早两波次块最小钱包数 / 最大块买入额（�
   const late = mk10('g', 30, 2000, 0.07); // 块号最大，10 户 0.7B
   feed(fa3, [...late, ...W8, ...W10]);
   const m3 = F(fa3, T0 + 5000);
-  check('Zb4 乱序块按块号升序取最早两块：min 钱包=8（块 10 的 10 / 块 20 的 8）、max 块额=0.5（不含块 30 的 0.7）', () => {
+  check('Zb4 乱序块按块号升序取最早两块：min 钱包=8（块 10 的 10 / 块 20 的 8）、max 块额=0.5、maxWallet=0.0625（不含块 30 的 0.7/0.07）', () => {
     assert.strictEqual(m3.launchBuyBundleWaves, 3);
     assert.strictEqual(m3.launchBundleWaveMinWallets, 8);
     assert.strictEqual(m3.launchBundleWaveMaxBnb, 0.5);
+    assert.strictEqual(m3.launchBundleWaveMaxWalletBnb, 0.0625);
   });
 
   // 尘线以下钱包不比成波（10 户 ×0.01 < holderDustBnb 0.015）
@@ -1299,10 +1303,11 @@ console.log('Zb. T357 最早两波次块最小钱包数 / 最大块买入额（�
   feed(fa4, Array.from({ length: 10 }, (_, i) => ({ timestamp: T0 + 1000, block_number: 40, log_index: i,
     sender_address: 'h' + i, trader_address: '0xh' + i, bnb_amount: 0.01 })));
   const m4 = F(fa4, T0 + 5000);
-  check('Zb5 尘线：10 户各 0.01（<0.015）不算波 → 两键 0/0', () => {
+  check('Zb5 尘线：10 户各 0.01（<0.015）不算波 → 三键 0/0/0', () => {
     assert.strictEqual(m4.launchBuyBundleWaves, 0);
     assert.strictEqual(m4.launchBundleWaveMinWallets, 0);
     assert.strictEqual(m4.launchBundleWaveMaxBnb, 0);
+    assert.strictEqual(m4.launchBundleWaveMaxWalletBnb, 0);
   });
 
   // 出窗冻结：窗后第三波不改冻结值
@@ -1313,11 +1318,13 @@ console.log('Zb. T357 最早两波次块最小钱包数 / 最大块买入额（�
   const frozen = F(fa5, T0 + 93000);
   feed(fa5, mk10('r', 620, 95000, 0.03));
   const after = F(fa5, T0 + 100000);
-  check('Zb6 出窗冻结：最早两波 10/0.5 保持，窗外第三波不计', () => {
+  check('Zb6 出窗冻结：最早两波 10/0.5/0.05 保持，窗外第三波不计', () => {
     assert.strictEqual(frozen.launchBundleWaveMinWallets, 10);
     assert.strictEqual(frozen.launchBundleWaveMaxBnb, 0.5);
+    assert.strictEqual(frozen.launchBundleWaveMaxWalletBnb, 0.05);
     assert.strictEqual(after.launchBundleWaveMinWallets, frozen.launchBundleWaveMinWallets);
     assert.strictEqual(after.launchBundleWaveMaxBnb, frozen.launchBundleWaveMaxBnb);
+    assert.strictEqual(after.launchBundleWaveMaxWalletBnb, frozen.launchBundleWaveMaxWalletBnb);
   });
 
   // defer 乱序回推收敛 + 快照透传 + 探针收键 + 零默认键注册
@@ -1325,15 +1332,38 @@ console.log('Zb. T357 最早两波次块最小钱包数 / 最大块买入额（�
   const rows6 = [...mk10('a', 562, 1000, 0.07224), ...mk10('b', 573, 1600, 0.06386)];
   feed(fa6, [...rows6].map((r, i) => rows6[(i * 7 + 3) % rows6.length]));
   const m6 = F(fa6, T0 + 5000);
-  check('Zb7 乱序回推：两键 10/0.7224 同值；FactorBuilder 透传 + 探针收键', () => {
+  check('Zb7 乱序回推：三键 10/0.7224/0.0722 同值；FactorBuilder 透传 + 探针收键', () => {
     assert.strictEqual(m6.launchBundleWaveMinWallets, 10);
     assert.strictEqual(m6.launchBundleWaveMaxBnb, 0.7224);
+    assert.strictEqual(m6.launchBundleWaveMaxWalletBnb, 0.0722);
     const fbSrc = fs.readFileSync(path.join(ROOT, 'src', 'trading-engine', 'core', 'FactorBuilder.js'), 'utf8');
     assert.ok(/launchBundleWaveMinWallets: factorResults\.launchBundleWaveMinWallets \?\? null/.test(fbSrc));
     assert.ok(/launchBundleWaveMaxBnb: factorResults\.launchBundleWaveMaxBnb \?\? null/.test(fbSrc));
+    assert.ok(/launchBundleWaveMaxWalletBnb: factorResults\.launchBundleWaveMaxWalletBnb \?\? null/.test(fbSrc));
     const keys = newFA().getFactorKeys();
-    assert.ok(keys.has('launchBundleWaveMinWallets') && keys.has('launchBundleWaveMaxBnb'), '探针未收键');
-    assert.ok(src.includes("'launchBundleWaveMinWallets', 'launchBundleWaveMaxBnb'"));
+    assert.ok(keys.has('launchBundleWaveMinWallets') && keys.has('launchBundleWaveMaxBnb') && keys.has('launchBundleWaveMaxWalletBnb'), '探针未收键');
+    assert.ok(src.includes("'launchBundleWaveMinWallets', 'launchBundleWaveMaxBnb',"));
+    assert.ok(src.includes("'launchBundleWaveMaxWalletBnb'"));
+  });
+
+  // T391（2026-12-18）：t384-w0 BUBBLECOIN 案三波块 —— 14 户小块总额 0.9876（每钱包最大 0.1171 / 中位 0.0673）、
+  // 8 户 0.4938（最大 0.0915 / 中位 0.0659）、8 户 0.7958（最大 0.1212 / 中位 0.1015）；最早两波次
+  // maxWallet = 0.1171（块总额 0.9876 会越过旧 0.79 线，新键不受钱包数/块总额影响）；第 15 个钱包在
+  // 邻块单户 0.0503 不成波次。不足两波 → maxWallet 0/0/0。
+  const fa7 = newFA();
+  const T391_W1 = [0.1016, 0.1082, 0.0487, 0.0562, 0.1171, 0.0299, 0.0813, 0.0275, 0.1080, 0.0839, 0.0456, 0.0783, 0.0514, 0.0499];
+  const T391_W2 = [0.0763, 0.0697, 0.0370, 0.0375, 0.0480, 0.0915, 0.0718, 0.0620];
+  feed(fa7, [
+    ...T391_W1.map((amt, i) => ({ timestamp: T0 + 30000, block_number: 700, log_index: i, sender_address: 'u1_' + i, trader_address: '0xu1_' + i, bnb_amount: amt })),
+    { timestamp: T0 + 30000, block_number: 701, log_index: 0, sender_address: 'solo', trader_address: '0xsolo', bnb_amount: 0.0503 },
+    ...T391_W2.map((amt, i) => ({ timestamp: T0 + 40000, block_number: 720, log_index: i, sender_address: 'u2_' + i, trader_address: '0xu2_' + i, bnb_amount: amt })),
+  ]);
+  const m7 = F(fa7, T0 + 45000);
+  check('Zb8 T391 BUBBLECOIN 案：14 户块 0.9876（总额越 0.79 线）→ 新键 maxWallet=0.1171；邻块单户不入波；minWallets=8', () => {
+    assert.strictEqual(m7.launchBuyBundleWaves, 2);
+    assert.strictEqual(m7.launchBundleWaveMinWallets, 8);
+    assert.strictEqual(m7.launchBundleWaveMaxBnb, 0.9876);
+    assert.strictEqual(m7.launchBundleWaveMaxWalletBnb, 0.1171);
   });
 }
 

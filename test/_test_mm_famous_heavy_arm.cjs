@@ -109,8 +109,8 @@ check('A3 探针含既有键 famousBuySharePct（零新增 FA 键）', () => {
 
 console.log('B. 版本与注册 / 激活面 / 确认帧补门 / 门层分派');
 check('B1 版本 FP114 / PT224；常量 10；注册：显式激活臂集末位、门码末位 [本臂]、门码总数 74、类别=参与结构', () => {
-    assert.strictEqual(FP.FACTOR_PREBUY_VERSION, 'FP122');
-    assert.strictEqual(R.POINT_TYPE_VERSION, 'PT236');
+    assert.strictEqual(FP.FACTOR_PREBUY_VERSION, 'FP123');
+    assert.strictEqual(R.POINT_TYPE_VERSION, 'PT237');
     assert.strictEqual(FP.MM_FAMOUS_HEAVY_MIN_BUY_SHARE_PCT, 12);
     assert.ok(FP.ACTIVATION_ONLY_ARM_CODES.has(ARM));
     assert.strictEqual([...FP.ACTIVATION_ONLY_ARM_CODES].slice(-(16))[0], ARM);
@@ -216,7 +216,7 @@ check('C2 信号页类别镜像对锁 + 模板脚本版本 ≥467 + 主包触发
 });
 check('C3 接线源码锁：版本行 / 常量 / 臂函数 / 门行 / onlyHits / buildFactorGates / 导出 / 注册表两处 policy / 确认帧 skip', () => {
     const fp = fs.readFileSync(path.join(ROOT, 'src', 'market-analysis', 'factor-pre-buy-check.js'), 'utf8');
-    assert.ok(fp.includes("const FACTOR_PREBUY_VERSION = 'FP122';") && fp.includes('T335 做市买点帧门·famous 买前参与过重臂 mm_famous_heavy'));
+    assert.ok(fp.includes("const FACTOR_PREBUY_VERSION = 'FP123';") && fp.includes('T335 做市买点帧门·famous 买前参与过重臂 mm_famous_heavy'));
     assert.ok(fp.includes('const MM_FAMOUS_HEAVY_MIN_BUY_SHARE_PCT = 12;'));
     assert.ok(fp.includes('function armMmFamousHeavy(tf)'));
     assert.ok(fp.includes("id: 'mm_famous_heavy', label: '参与结构·famous买前参与过重',"));
@@ -226,7 +226,7 @@ check('C3 接线源码锁：版本行 / 常量 / 臂函数 / 门行 / onlyHits /
     assert.ok(fp.includes('MM_FAMOUS_HEAVY_MIN_BUY_SHARE_PCT, armMmFamousHeavy,'));
     assert.ok(fp.includes("const CONFIRM_GATE_SKIP_ARM_CODES = new Set(['mm_multi_wallet_bundle', 'mm_exact_roundtrip', 'mm_big_block_buy', 'mm_first_block_pump_fade', 'mm_famous_heavy', 'mm_tail_quiet', 'mm_low_block_liquidity', 'mm_micro_bundle_streak', 'mm_uniform_buy_amount']);"));
     const rsrc = fs.readFileSync(path.join(ROOT, 'src', 'market-analysis', 'point-type-router.js'), 'utf8');
-    assert.ok(/const POINT_TYPE_VERSION = 'PT236';/.test(rsrc) && /PT181=2026-12-16 T335/.test(rsrc));
+    assert.ok(/const POINT_TYPE_VERSION = 'PT237';/.test(rsrc) && /PT181=2026-12-16 T335/.test(rsrc));
     assert.strictEqual((rsrc.match(/'mm_famous_heavy'/g) || []).length, 0, 'T384 停用：注册表带引号臂码 0 处（全类型激活清单已删）');
     assert.ok(rsrc.includes("factorCheckArmActivate: ['mm_exact_roundtrip', 'mm_micro_bundle_streak', 'mm_uniform_buy_amount'],"), '后段做市激活清单不含本臂');
     assert.ok(rsrc.includes("'mm_big_block_buy', 'mm_first_block_pump_fade', 'mm_thin_main_blocks', 'mm_tail_quiet', 'mm_low_block_liquidity', 'mm_micro_bundle_streak', 'mm_uniform_buy_amount'],"));

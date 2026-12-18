@@ -491,9 +491,11 @@ function buildFactorValuesForTimeSeries(factorResults) {
     launchBuyBundleWaves: factorResults.launchBuyBundleWaves ?? null,
     launchBuyBundleDominancePct: factorResults.launchBuyBundleDominancePct ?? null,
     // T357（2026-12-17 回本猴案）：最早两个捆绑波次块的最小钱包数 / 最大块买入额——
-    // 做市买点帧门 mm_thin_main_blocks 载体；同族出生窗累计+冻结不可离线重算
+    // 做市买点帧门 mm_thin_main_blocks 载体；T391 追加最早两波次块内单钱包买入额最大值
+    // launchBundleWaveMaxWalletBnb（每钱包超小额口径）；同族出生窗累计+冻结不可离线重算
     launchBundleWaveMinWallets: factorResults.launchBundleWaveMinWallets ?? null,
     launchBundleWaveMaxBnb: factorResults.launchBundleWaveMaxBnb ?? null,
+    launchBundleWaveMaxWalletBnb: factorResults.launchBundleWaveMaxWalletBnb ?? null,
     // T358（2026-12-17 幸运小羊案买点前空块/购买力空白）：最近 4/6 秒买单额 + 最近一个
     // tick 间隔块/秒——做市买点帧门 mm_tail_quiet 载体；活动环/尾段快变量不可离线重算，
     // 不落库即丢；旧 FA 无键 → null 不掩盖

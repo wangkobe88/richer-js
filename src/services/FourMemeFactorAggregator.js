@@ -1126,12 +1126,14 @@ const _LAUNCH_BUNDLE_FACTOR_KEYS = [
     'launchEqualClusterBnb', 'launchFirstBlockWallets', 'launchFirstWaveWallets',
     'launchBigBuyBnb', 'launchSellBundleClusterSize', 'launchBuyBundleWaves',
     'launchBuyBundleDominancePct', 'launchBundleWaveMinWallets', 'launchBundleWaveMaxBnb',
+    'launchBundleWaveMaxWalletBnb',
 ];
 const _LAUNCH_BUNDLE_ZERO = Object.freeze({
     launchBundleClusterSize: 0, launchBundleClusterSharePct: 0, launchEqualClusterWallets: 0,
     launchEqualClusterBnb: 0, launchFirstBlockWallets: 0, launchFirstWaveWallets: 0,
     launchBigBuyBnb: 0, launchSellBundleClusterSize: 0, launchBuyBundleWaves: 0,
     launchBuyBundleDominancePct: 0, launchBundleWaveMinWallets: 0, launchBundleWaveMaxBnb: 0,
+    launchBundleWaveMaxWalletBnb: 0,
 });
 const _SWEEP_BLOCK_FACTOR_KEYS = ['maxBlockBuyWallets', 'postSweepMedBlockBuyBnb'];
 const _BIG_HOLDER_FACTOR_KEYS = ['bigHolderPresent', 'bigHolderTotal', 'bigHolderShare'];
@@ -7573,25 +7575,36 @@ class FourMemeFactorAggregator extends EventEmitter {
         // 0.6386 B）都是每钱包 ~0.065B 的超小额超多钱包捆绑。不足两波 → 0（fail-open
         // 方向由门臂判据决定）；块买入额四位小数与 launchEqualClusterBnb 同款。
         const waveDust = this._fp.holderDustBnb || 0;
+        // T391（2026-12-18 t384-w0 票 BUBBLECOIN 0x2b71615b…7777，用户「3 个 小额超大量钱包
+        // 捆绑入场，盘面形态极度难看，一眼作弊盘」）：追加 launchBundleWaveMaxWalletBnb =
+        // 最早两个波次块（按块号升序前两块）中「块内单钱包买入额最大值」的较大者（四位小数；
+        // 口径=每钱包在块内累计买入，只数尘线合格钱包；不足两波 → 0）。原 launchBundleWaveMaxBnb
+        // 是块总额：14 钱包×0.067 的波次块总额 0.99 B 会越过 0.79 总额线——按总额判会因钱包多反而
+        // 漏拦「超多钱包×每钱包超小额」；每钱包最大值口径（同 T382 firstBlockBuyMaxWalletBnb）
+        // 不受钱包数与块总额干扰。
         let buyWaves = 0, waveBnb = 0;
         const waveBlocks = [];
         for (const [blk, bm] of state._launchBlockBuys) {
-            let n = 0, bnb = 0;
+            let n = 0, bnb = 0, maxWallet = 0;
             for (const [w, v] of bm) {
-                if ((state._launchWalletBuys.get(w) || 0) >= waveDust) { n++; bnb += v; }
+                if ((state._launchWalletBuys.get(w) || 0) >= waveDust) {
+                    n++; bnb += v;
+                    if (v > maxWallet) maxWallet = v;
+                }
             }
             if (n >= LAUNCH_BUNDLE_WAVE_MIN_WALLETS) {
                 buyWaves++;
                 waveBnb += bnb;
-                waveBlocks.push({ blk, n, bnb });
+                waveBlocks.push({ blk, n, bnb, maxWallet });
             }
         }
-        let waveMinWallets = 0, waveMaxBnb = 0;
+        let waveMinWallets = 0, waveMaxBnb = 0, waveMaxWalletBnb = 0;
         if (waveBlocks.length >= 2) {
             waveBlocks.sort((a, b) => a.blk - b.blk);
             const firstTwo = waveBlocks.slice(0, 2);
             waveMinWallets = Math.min(firstTwo[0].n, firstTwo[1].n);
             waveMaxBnb = parseFloat(Math.max(firstTwo[0].bnb, firstTwo[1].bnb).toFixed(4));
+            waveMaxWalletBnb = parseFloat(Math.max(firstTwo[0].maxWallet, firstTwo[1].maxWallet).toFixed(4));
         }
         const waveDomPct = state._launchBuyBnb > 0 ? waveBnb / state._launchBuyBnb * 100 : 0;
         return {
@@ -7607,6 +7620,7 @@ class FourMemeFactorAggregator extends EventEmitter {
             launchBuyBundleDominancePct: Math.round(waveDomPct * 10) / 10,
             launchBundleWaveMinWallets: waveMinWallets,
             launchBundleWaveMaxBnb: waveMaxBnb,
+            launchBundleWaveMaxWalletBnb: waveMaxWalletBnb,
         };
     }
 
@@ -9719,9 +9733,11 @@ class FourMemeFactorAggregator extends EventEmitter {
             launchBuyBundleWaves: launch.launchBuyBundleWaves,
             launchBuyBundleDominancePct: launch.launchBuyBundleDominancePct,
             // T357（2026-12-17 回本猴案）最早两个捆绑波次块的最小钱包数 / 最大块买入额——
-            // 做市买点帧门 mm_thin_main_blocks 载体；口径见 _launchBundleFactors
+            // 做市买点帧门 mm_thin_main_blocks 载体；T391 追加最早两波次块内单钱包买入额
+            // 最大值 launchBundleWaveMaxWalletBnb（每钱包超小额口径）；口径见 _launchBundleFactors
             launchBundleWaveMinWallets: launch.launchBundleWaveMinWallets,
             launchBundleWaveMaxBnb: launch.launchBundleWaveMaxBnb,
+            launchBundleWaveMaxWalletBnb: launch.launchBundleWaveMaxWalletBnb,
             // TOP1 持仓集中度（2026-10-16 用户裁定门键；0=无持仓证据零值非 null；
             // 口径=链上交易者集中度，creator 预 mint 不在分子，见上方注释）
             top1HolderCircPct,

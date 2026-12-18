@@ -11301,3 +11301,34 @@ AND tradedBlkCount >= 3 AND minMaxBlockSpan >= 3
 *文档*：`docs/当前最优买卖策略.md` 顶部新增 T389 注记。
 
 *状态*：代码/单测/文档完成；主包 `trading-standard-v1` 与触发条件零改动、无需部署；新进程/回测吃 FP122/PT236，存量实验/已跑回测按旧行；五窗引擎 A/B 未跑（按 T383/T382 轻量路径；如需对拍按同代码 ctl vs arm 流程另行补跑）。
+
+---
+
+## T391 做市买点帧门·前期主买波次超小额多钱包捆绑臂 `mm_thin_main_blocks` 改每钱包最大值口径（FP122 → FP123 / PT236 → PT237；FA 新键 `launchBundleWaveMaxWalletBnb`；2026-12-18 用户看 t384-w0 票 BUBBLECOIN「同样也是 3个 小额超大量钱包捆绑入场，盘面形态极度难看，一眼作弊盘，得控住」）
+
+*起因/现场（t384-w0 `e10cc5f9` 票 BUBBLECOIN `0x2b71615b48fed6038523a90f8fc90a49ea567777`，flap，`mm_early_confirm` 早买 08:43:19.85Z / 票龄 50.85s / 0.2 BNB）*：
+- 买点前 3 波捆绑买入（每波 8~14 个不同 sender 钱包、每钱包 0.03~0.12 BNB、几乎全走同一聚合路由 `0x1de460`）：
+  - blk 139843212（30s，14 户）：0.9877 BNB，单钱包最大 0.1171、中位 0.0673；邻块 139843213 单户 0.0503（不成波）；
+  - blk 139843235（40s，8 户）：0.4938 BNB，单钱包最大 0.0915、中位 0.0659；
+  - blk 139843257（50s，8 户）：0.7958 BNB，单钱包最大 0.1212、中位 0.1015（fire 帧在本块之后）。
+- fire 帧 `trendFactors`：`launchBuyBundleWaves=3` / `launchBundleWaveMinWallets=8` / `launchBundleWaveMaxBnb=0.9877` / `launchBuyBundleDominancePct=34.8` / `microBundleBlockStreak=1`（波次块间隔 22~23 块，不满足连续相邻块）/ `bundle4WalletBuyerSharePct=55.1`（<60）/ `bundle4WalletPerWalletMedianBnb=0.0782` / `mm_thin_main_blocks` 旧判据被 `launchBundleWaveMaxBnb<=0.79` 漏掉（第一波 14 户 × ~0.07 = 0.9877 越线——块总额口径钱包越多越容易漏，与「超大量钱包」方向相反）；`mm_micro_bundle_streak` 漏（不连续）；其它早买激活臂全未中。
+- 买后 58s/66s/70s 原批钱包在 blk 139843274/292/302 同块集中全砸（单块 17~19 笔同批卖出），成交 −19.1%（0.2 → 0.1618 BNB，−0.0382 B）。
+
+*实现*：
+- `src/services/FourMemeFactorAggregator.js`：`_launchBundleFactors` 的波次块逐块累计 `maxWallet`（尘线合格钱包块内累计买入最大值），`launchBundleWaveMaxWalletBnb` = 最早两波次块（按块号升序前两块）`maxWallet` 的较大者（四位小数；不足两波 → 0）；加入 `_LAUNCH_BUNDLE_FACTOR_KEYS` / `_LAUNCH_BUNDLE_ZERO` / `_buildFactorMap`（旧键 `launchBundleWaveMaxBnb` 保留观察不删）。
+- `src/trading-engine/core/FactorBuilder.js`：快照白名单透传 `launchBundleWaveMaxWalletBnb`。
+- `src/market-analysis/factor-pre-buy-check.js`：`FACTOR_PREBUY_VERSION` FP122 → **FP123**（T389 已占 FP122）；`armMmThinMainBlocks` 判据改 `launchBuyBundleWaves >= 2 ∧ launchBundleWaveMinWallets >= 8 ∧ launchBundleWaveMaxWalletBnb <= 0.17`（常量 `MM_THIN_MAIN_BLOCKS_MAX_WAVE_BNB=0.79` → `MM_THIN_MAIN_BLOCKS_MAX_WAVE_WALLET_BNB=0.17`，与 T382 `firstBlockBuyMaxWalletBnb<=0.17` 同线、最大值口径——一个大额混着若干超小额豁免）；门行 label 改「组织性·前期主买波次超小额多钱包捆绑」、value/line 同步；键缺席/非有限数 fail-open。激活面（普通做市币 + `mm_early_confirm`）/其它臂/主包/触发条件零改动。
+- `src/market-analysis/point-type-router.js`：`POINT_TYPE_VERSION` PT236 → **PT237**（T389 已占 PT236）。
+- 单测：`test/_test_mm_thin_main_blocks_arm.cjs` 重写 12 条（边界 2∧8∧0.17、回本猴 2∧10∧0.1269、T391 3∧8∧0.1171、下一档 20 0.2549 / who 0.4139 不误伤、缺证据 fail-open、激活面/链序/门行/源码锁、案源一/案源二真 FA 端到端）；`test/_test_launch_bundle_factors.cjs` Zb 段扩展三键读数 + Zb8 T391 三波案（14 户块总额 0.9876 越旧线但 maxWallet=0.1171）；`test/_test_fourmeme_fa_factors.cjs` 键白名单加新键；全量版本锁 FP122→FP123 / PT236→PT237 同步。
+
+*五窗静态（已执行买信号，as-of fire 帧，t388/t384/t387ctl/t387 各 839/879/854/987 票）*：
+- 旧判据（`maxBnb<=0.79`）在激活面（普通做市币 + 早买待确认）五窗命中 0 票。
+- 新判据激活面命中 2 票全负：**w0 BUBBLECOIN −0.0382 B**（maxWallet 0.1171/0.0915，块总额 0.9877）与 **w1 PORSCHE −0.0704 B**（maxWallet 0.1491/0.1329，块总额 0.9894），合计 −0.1086 B，0 正收益误伤。四套数据同集（t384/t387ctl/t387 同）。
+- 非激活面（仅观察不拦）：MM4 另命中 w0 MiMo（rhythm +0.0804）/ w1 Rune4（rhythm −0.0476）/ w2 橘宝（late −0.0504）/ w2 BTW（late −0.0549，部分套有）；旧命中全保留（回本猴 maxWallet 0.1269）。
+- 下一步档：20 maxWallet 0.2549、who 0.4139、¥ 0.8399 不命中；阈值 0.15~0.20 激活面命中集相同，0.17 取 T382 同线（非类整数线）。
+
+*验证*：`_test_mm_thin_main_blocks_arm` 12/12、`_test_launch_bundle_factors` 151/151、`_test_fourmeme_fa_factors` 全过；`_test_factor_prebuy_check` 307 / `_test_gate_layer` 125 / `_test_fp_arm_add_mix` 59 全过（全量单测见工作树跑批结果）。
+
+*文档*：`docs/当前最优买卖策略.md` 顶部新增 T391 注记 + 做市币因子门表 `mm_thin_main_blocks` 行更新。
+
+*状态*：代码/单测/文档完成；主包无需部署（零触发层改动）；五窗静态仅 2 票全负（−0.1086 B 止损），是否跑五窗引擎 A/B 待定。

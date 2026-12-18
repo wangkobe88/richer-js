@@ -586,9 +586,9 @@ function scenarioFactorKeys(FA, baselineKeys) {
         // 过高）波数+占流动性比两键——ladder v31 G4 绝对 veto 载体（详见
         // _test_launch_bundle_factors.cjs Z 段）
         'launchBuyBundleWaves', 'launchBuyBundleDominancePct',
-        // T357 2026-12-17 回本猴案：最早两个捆绑波次块的最小钱包数 / 最大块买入额
-        // （mm_thin_main_blocks 载体；详见 _test_launch_bundle_factors.cjs T357 段）
-        'launchBundleWaveMinWallets', 'launchBundleWaveMaxBnb',
+        // T357 2026-12-17 回本猴案：最早两个捆绑波次块的最小钱包数 / 最大块买入额；
+        // T391 2026-12-18 追加最早两波次块内单钱包最大买入额（mm_thin_main_blocks 载体；详见 _test_launch_bundle_factors.cjs T357/T391 段）
+        'launchBundleWaveMinWallets', 'launchBundleWaveMaxBnb', 'launchBundleWaveMaxWalletBnb',
         // T358 2026-12-17 幸运小羊案：最近 4/6 秒买单额 + 最近一个 tick 间隔块/秒
         // （mm_tail_quiet 载体；详见 _test_mm_tail_quiet_arm.cjs）
         'tailBuyBnb4s', 'tailBuyBnb6s', 'prevTickGapBlocks', 'prevTickGapSec',
