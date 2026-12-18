@@ -331,8 +331,9 @@ function buildFactorValuesForTimeSeries(factorResults) {
     // T334 首块急拉后买盘衰减两键（mm_first_block_pump_fade 判据源）
     firstBlockRiseFromLaunchPct: factorResults.firstBlockRiseFromLaunchPct ?? null,
     firstBlockBuyAmountSharePct: factorResults.firstBlockBuyAmountSharePct ?? null,
-    // T382 首块每钱包买入额中位 BNB（强势做市币首块多钱包小额捆绑门 mm_first_block_small_bundle 判据键）
-    firstBlockBuyPerWalletMedianBnb: factorResults.firstBlockBuyPerWalletMedianBnb ?? null,
+    // T382 修订 首块多钱包超小额捆绑两键（首块买单总额 BNB / 首块内单钱包最大买入额 BNB；门 mm_first_block_small_bundle 判据键）
+    firstBlockBuyTotalBnb: factorResults.firstBlockBuyTotalBnb ?? null,
+    firstBlockBuyMaxWalletBnb: factorResults.firstBlockBuyMaxWalletBnb ?? null,
     // 名单因子（回迁批 3.3，2 键）——名单依赖型：值取决于加载时的名单快照，离线回放重算
     // 会因名单演进失真，必须在线记录（回测亦走此路径=同名单快照 parity）
     smartBotCount: factorResults.smartBotCount ?? null,

@@ -8765,21 +8765,23 @@ class FourMemeFactorAggregator extends EventEmitter {
         const _bundle4WalletBuyerSharePct = state._buyerAddresses.size > 0
             ? parseFloat((100 * state._multiWalletBlockBuyers.size / state._buyerAddresses.size).toFixed(2))
             : null;
-        // T382 首块内每钱包买入额中位（BNB）：首块（firstBlockNumber）买入钱包各自的块内累计买入额
-        //   （_firstBlockBuyerBnb：钱包段唯一写点、真 sender、直推 / defer 恰一次、累加交换律→乱序收敛）
-        //   合并取中位数（偶数取中间两数均值，4 位小数）；首块无买入钱包 → null（缺证据 fail-open）。
-        //   做市买点帧门 mm_first_block_small_bundle 判据键（仅强势做市币激活）：首块 ≥4 钱包 ∧ 中位过小
-        //   = 第一批购买就是多钱包小额捆绑（穷庄小资金捆绑）。need 守护：触发子集构建不含本键时跳过遍历。
-        let _firstBlockBuyPerWalletMedianBnb = null;
-        if (_need('firstBlockBuyPerWalletMedianBnb')) {
-            const _fbPwVals = [];
-            for (const _fbPwV of state._firstBlockBuyerBnb.values()) if (_fbPwV > 0) _fbPwVals.push(_fbPwV);
-            if (_fbPwVals.length > 0) {
-                _fbPwVals.sort((a, b) => a - b);
-                const _fbPwMid = _fbPwVals.length >> 1;
-                const _fbPwMed = _fbPwVals.length % 2 === 1 ? _fbPwVals[_fbPwMid] : (_fbPwVals[_fbPwMid - 1] + _fbPwVals[_fbPwMid]) / 2;
-                _firstBlockBuyPerWalletMedianBnb = parseFloat(_fbPwMed.toFixed(4));
-            }
+        // T382 修订 首块多钱包超小额捆绑两键（BNB）：
+        //   firstBlockBuyTotalBnb = 首块（firstBlockNumber）买单 BNB 合计（_firstBlockBuyBnbAmount，价格段
+        //     累计、每 tick 恰计一次；无首块=null；4 位小数）——「这批小额捆绑的总额度足够大」的总额键；
+        //   firstBlockBuyMaxWalletBnb = 首块内各买入钱包在该块累计买入额（_firstBlockBuyerBnb，钱包段唯一
+        //     写点、真 sender、直推 / defer 恰一次）的最大值（无买入钱包=null；4 位小数）——用最大值不用
+        //     中位：一批钱包全部超小额才算该形态，一个大额钱包混着两个超小额不误伤（OSKAK 0.5B 混 2×0.116B）；
+        //   做市买点帧门 mm_first_block_small_bundle 判据键（仅强势做市币激活）。need 守护：触发子集不含时跳过。
+        let _firstBlockBuyTotalBnb = null;
+        let _firstBlockBuyMaxWalletBnb = null;
+        if (_need('firstBlockBuyTotalBnb')) {
+            _firstBlockBuyTotalBnb = state.firstBlockNumber !== null
+                ? parseFloat((state._firstBlockBuyBnbAmount || 0).toFixed(4)) : null;
+        }
+        if (_need('firstBlockBuyMaxWalletBnb')) {
+            let _fbMaxWallet = -1;
+            for (const _fbPwV of state._firstBlockBuyerBnb.values()) if (_fbPwV > _fbMaxWallet) _fbMaxWallet = _fbPwV;
+            if (_fbMaxWallet >= 0) _firstBlockBuyMaxWalletBnb = parseFloat(_fbMaxWallet.toFixed(4));
         }
         // T366 多钱包块内每钱包买额中位（BNB）：块内买入钱包数 >=4 的块，取块内每个钱包在该块的累计
         // 买入额（_blockBuyWalletBnbAll），全部多钱包块的钱包买额合并后取中位数（偶数取中间两数均值，
@@ -9685,9 +9687,10 @@ class FourMemeFactorAggregator extends EventEmitter {
             //   mm_first_block_pump_fade 显式激活臂判据源，仅普通做市币激活）
             firstBlockRiseFromLaunchPct: _firstBlockRiseFromLaunchPct,
             firstBlockBuyAmountSharePct: _firstBlockBuyAmountSharePct,
-            // T382 首块每钱包买入额中位 BNB（首块内各买入钱包块内累计买入额中位；无首块买入=null 缺证据）；
-            //   强势做市币首块多钱包小额捆绑门 mm_first_block_small_bundle 判据键
-            firstBlockBuyPerWalletMedianBnb: _firstBlockBuyPerWalletMedianBnb,
+            // T382 修订 首块多钱包超小额捆绑两键（首块买单总额 BNB / 首块内单钱包最大买入额 BNB；无首块=null）；
+            //   强势做市币首块多钱包超小额捆绑门 mm_first_block_small_bundle 判据键
+            firstBlockBuyTotalBnb: _firstBlockBuyTotalBnb,
+            firstBlockBuyMaxWalletBnb: _firstBlockBuyMaxWalletBnb,
             // T317 续四 捆绑块扫筹 → 小单托价两键（口径见 _sweepBlockStats；high_hold_retail 判据载体）：
             // maxBlockBuyWallets=全史单块买入钱包数最大值（无买入块 0）；
             // postSweepMedBlockBuyBnb=钱包数最多的买入块之后各买入块买入额中位数（之后无买入块 null=缺证据）
