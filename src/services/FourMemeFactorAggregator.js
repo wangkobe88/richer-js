@@ -1080,6 +1080,9 @@ const BURST_STALL_GAP_MS = 30000;
 // T392 长断档结束时刻记录线：相邻有效 tick 间隔 ≥300s（与 T280c maxTickGapSec / high_hold_long_gap 同线）
 // ——记录「最近一次长断档结束（恢复第一笔 tick）的 ts」供恢复期豁免键 secSinceLastLongTickGap 现算。
 const LONG_TICK_GAP_RECORD_MIN_SEC = 300;
+// T395 近期单块急拉门（做市买点帧门 mm_recent_block_rise）近窗：只统计买点前 30s 内已结算块的最大单块涨幅 %
+// （相邻可靠价块收盘对涨幅；与 maxBlockDropPct 同结算点同口径；W=30s——t384 五窗 late_pit 静态 20~40s 均负）
+const BLOCK_RISE_RECENT_WINDOW_MS = 30000;
 // 窗口常量（定义非调参——改=改口径，须同步 _test_market_regime.cjs；cohort 三参数在
 // FACTOR_PARAM_DEFAULTS，可经 factorParams 覆盖）：
 const MARKET_NEWBORN_WIN_MS = 60 * 60 * 1000;      // marketNewbornCount1h：trailing 60m 出生数
@@ -2794,6 +2797,26 @@ class FourMemeFactorAggregator extends EventEmitter {
                             if (_blockDrop > 0
                                 && (state._maxBlockDropPct === null || _blockDrop > state._maxBlockDropPct)) {
                                 state._maxBlockDropPct = _blockDrop;
+                            }
+                        }
+                        // T395 单块涨幅（相邻块收盘对：正涨幅更新全史最大值 + 记入近窗环；
+                        //   与 _blockDrop 同结算点同口径，环内时间戳=本笔（结算时刻）ts，
+                        //   读取侧按 now 过滤 BLOCK_RISE_RECENT_WINDOW_MS——as-of 禁 Date.now）
+                        if (state._curBlockClose !== null && state._prevBlockClose !== null
+                            && state._prevBlockClose > 0) {
+                            const _blockRise = (state._curBlockClose - state._prevBlockClose)
+                                / state._prevBlockClose * 100;
+                            if (_blockRise > 0) {
+                                if (state._maxBlockRisePct === null || _blockRise > state._maxBlockRisePct) {
+                                    state._maxBlockRisePct = _blockRise;
+                                }
+                                state._blockRiseRing.push({ ts, pct: _blockRise });
+                            }
+                        }
+                        {
+                            const _riseCutoff = ts - BLOCK_RISE_RECENT_WINDOW_MS;
+                            while (state._blockRiseRing.length && state._blockRiseRing[0].ts < _riseCutoff) {
+                                state._blockRiseRing.shift();
                             }
                         }
                         state._prevBlockClose = state._curBlockClose;
@@ -5126,6 +5149,8 @@ class FourMemeFactorAggregator extends EventEmitter {
             _curBlockHigh: null,
             _prevBlockClose: null,      // 前块收盘（相邻对结算；断链=null）
             _maxBlockDropPct: null,     // 单块最大跌幅 %（null=从无跌幅证据）
+            _maxBlockRisePct: null,     // T395 单块最大涨幅 %（相邻已闭合可靠价块收盘对，正涨幅取最大；null=从无涨幅证据）
+            _blockRiseRing: [],         // T395 近期已结算块涨幅事件环 [{ts, pct}]（ts=结算时刻；保留 ≤BLOCK_RISE_RECENT_WINDOW_MS）
 
             // ── T117 信号源 t5/t7 原料（2026-11-05 买入策略整体调整）──
             _blockCloseRing: [],        // 最近 ≤4 个已闭合块收盘价（recentBlockDropPct 原料；
@@ -9908,6 +9933,19 @@ class FourMemeFactorAggregator extends EventEmitter {
 
             // P 组防砸盘（maxBlockDropPct null=从无跌幅证据）
             maxBlockDropPct: state._maxBlockDropPct,
+            // T395 单块价格涨幅两键：maxBlockRisePct=全史最大相邻可靠价块收盘涨幅 %（正涨幅取最大，
+            //   null=无涨幅证据）；recentMaxBlockRisePct=近 BLOCK_RISE_RECENT_WINDOW_MS 内已结算块
+            //   最大单块涨幅 %（做市买点帧门 mm_recent_block_rise 判据键；无近窗正向涨幅块=null
+            //   fail-open；as-of 走 now 禁 Date.now，结算时刻=后一块首可靠 tick ts）
+            maxBlockRisePct: state._maxBlockRisePct != null ? parseFloat(state._maxBlockRisePct.toFixed(2)) : null,
+            recentMaxBlockRisePct: (() => {
+                let _m = null;
+                const _cut = now - BLOCK_RISE_RECENT_WINDOW_MS;
+                for (const _e of state._blockRiseRing) {
+                    if (_e.ts >= _cut && (_m === null || _e.pct > _m)) _m = _e.pct;
+                }
+                return _m !== null ? parseFloat(_m.toFixed(2)) : null;
+            })(),
             // ── T117 信号源 t5/t7 键（2026-11-05 买入策略整体调整）──
             // t5 连续区块跌幅：最近 ≤5 时点价格（≤4 已闭合块收盘环+当前块实时收盘）内
             //   窗宽 1/2/3 块的最深跌幅 %（正数=跌幅，与 maxBlockDropPct 同号；后者是

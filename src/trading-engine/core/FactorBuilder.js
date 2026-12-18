@@ -135,6 +135,9 @@ function buildFactorValuesForTimeSeries(factorResults) {
     maxTickGapSec: factorResults.maxTickGapSec ?? null,
     // T392 最近一次 ≥300s 长断档结束距 now 秒数（high_hold_long_gap 恢复期豁免判据键）
     secSinceLastLongTickGap: factorResults.secSinceLastLongTickGap ?? null,
+    // T395 单块价格涨幅两键（mm_recent_block_rise 判据键 + 全史观察键）
+    maxBlockRisePct: factorResults.maxBlockRisePct ?? null,
+    recentMaxBlockRisePct: factorResults.recentMaxBlockRisePct ?? null,
     // T280d 剔 notorious 后的 famous 参与钱包数（冷寂坑「≥2 个 famous 参与」判据键）
     famousParticipantWallets: factorResults.famousParticipantWallets ?? null,
     // T280g 入场后捆绑买入拉盘簇计数（「两次连续大数量捆绑买入」卖腿判据键）

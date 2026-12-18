@@ -11556,3 +11556,38 @@ AND tradedBlkCount >= 3 AND minMaxBlockSpan >= 3
 *文档*：`docs/当前最优买卖策略.md` 顶部新增 T393 注记 + 早买待确认节新增 T393 条。
 
 *状态*：代码/单测/文档完成；主包 `trading-standard-v1` 与触发条件零改动、无需部署；新进程/回测/实盘重启吃 FP127/PT243；五窗引擎 A/B 未跑（静态仅方向；如需对拍按同代码 ctl vs arm 流程补跑）。
+
+---
+
+## T395 做市买点帧门·近期单块急拉臂 `mm_recent_block_rise`（FP127 → FP128 / PT243 → PT244；FA 新键 `maxBlockRisePct` / `recentMaxBlockRisePct`；激活方=仅 `market_maker_late_pit`（+ 未激活 sibling `late_pit_shakeout_reclaim`）；2026-12-18 用户看 t384-w0 票 叠甲狗「一个超大 block 拉盘上来，我记得也是要控的呀」）
+
+*起因/现场（t384-w0 `e10cc5f9` 票 叠甲狗 `0x0a3f50caba9ed0f705e49d00708bf4e998b87777`，flap，`market_maker_late_pit` P31 首买 10:07:50.30Z / 票龄 138.3s / 0.1 BNB / 买后 19.7s `mmBreakdownExit` −13.8% 全清 −0.0276 B）*：
+- 本地读该票 ticks：10:06:41（块 139854368）后断档 41s，块 **139854458（10:07:22）单块买入 2.5437 BNB / 3 钱包（0d091c / 45d388 / c9facf）**，块收盘较上一块收盘 **+74.03%**（块内首→末 +52.41%）；买点 10:07:50.30（距该块结算 28.3s，chg30Pct 124.78 / athVsLaunchPct 108.89）追在拉盘后。
+- 买点帧已有块类臂因子：`maxBlockBuyBnb=2.5437`（≥ `mm_big_block_buy` 1.35 → 命中；< `mm_giant_buy_block` 3）、`top2BlockBuyBnb=3.6822`（≥ `mm_double_giant_block` 2.6 → 命中）、`postPeakLiqPct=3.29`（`mm_burst_then_dry` 命中）——但三臂只在 `market_maker_regular_pit`（及 early 部分）激活，**后段做市 late_pit 当轮 policy 仅 `mm_exact_roundtrip` / `mm_micro_bundle_streak`（两臂均不命中，exactRoundTripSellSharePct 32.14 / crossWalletExactSellCount 1 / microBundleBlockStreak 0）**；该票 `tradesPerSecSinceLaunch=0.5712 < 1.5` 过不了普通做市币判据 → 归 late_pit → 未控住。
+
+*判据（FA 新键两键 + 显式激活臂）*：
+- `maxBlockRisePct`（全史观察键）= 相邻已结算可靠价块收盘对正涨幅最大值 %（结算上一块时 `(curClose − prevClose)/prevClose×100`，与 `maxBlockDropPct` 同结算点同口径；无证据 null）。
+- `recentMaxBlockRisePct`（判据键）= 买点前 **30s** 内已结算块的最大单块收盘涨幅 %（环 `_blockRiseRing [{ts,pct}]`，ts=后一块首可靠 tick 的结算时刻；读取按 `now − 30000` 闭区间过滤，无近窗正向块=null fail-open；as-of 走 `now` 禁 `Date.now`；仅可靠价 `!outlier && price_bnb>0 && bnb_amount>=0.002` 推块，块号单调 guard）。
+- `armMmRecentBlockRise` 判据 = **`recentMaxBlockRisePct >= 40`**（`MM_RECENT_BLOCK_RISE_WINDOW_SEC=30` / `MM_RECENT_BLOCK_RISE_MIN_PCT=40`；全史 `maxBlockRisePct` 仅展示不参与判据）。键缺席/非有限数 fail-open；显式激活臂（`ACTIVATION_ONLY_ARM_CODES` 末位），触发帧当场拒。
+
+*为什么加近期限制 & 为什么只激活后段做市（t384 五窗静态，852 已执行买信号 / 743 做市系四类型票级 FIFO 盈亏，as-of fire 帧；每窗每票首个执行买信号）*：
+- 全史版 `maxBlockRisePct>=40` 在 late_pit 203 票里命中 51 票仅 **−0.037 B（ROI −0.36%）**——拉盘随时间分布太散几乎无区分度；加近期限制 W=30s 后命中 22 票 2 胜 20 负 **净 −0.3918 B / 成本 4.40 / ROI −8.90%**；逐窗 **w0 4票 −0.131 / w1 7票 −0.117 / w2 7票 −0.036 / w3 4票 −0.108 / w4 0票**（有命中 4 窗全负）。唯一正收益仅筷子 +0.2119（+114.48%，age 31612s）与 BTCSENPAI +0.0028。
+- 窗口敏感度（late_pit，th=40）：W=15s −0.185(16) / 20s −0.314(19) / 30s −0.392(22) / 35s −0.404(24) / 40s −0.471(27) / 45s −0.211(30) / 60s −0.026(34)；W=20~40s 均负，W=30s 为常用窗且不贴 45s 边界。阈值敏感度（W=30s）：38→−0.038(27) / 39→−0.127(25) / **40→−0.392(22)** / 41→−0.384(21) / 42→−0.333(20) / 45→−0.193(17)；40 位于 39.5~40.45 数据空档、连续 39~45 全负。块内高点口径 `maxBlockHighRisePct`（high vs prevClose）同向（intra30≥40 23 票 −0.393）。
+- 同判据在其它类型均为正：`mm_early_confirm` 6 票 +0.531、`market_maker_rhythm_pit` 20 票 +0.364、`market_maker_regular_pit` 0 票；`high_hold_retail` 0 票 → **只对后段做市激活**（激活分型同层；与 late_pit 已有 4 臂零重叠——22 票中 exact/micro/uniform/dev 均不命中）。
+- 现状对照（t384 203 late_pit 票）：exact/micro/uniform 命中 0（当时已执行=未拦），dev_partial_sell 命中 8 票 −0.147（T394 已落地）与本臂 22 票无交集。
+
+*与 T393 并行共存*：本提交基于 origin/main 54bd4ba4（T393 `mm_no_buyer_after_first_wave` 已占 FP127/PT243 并将模板升至 v485）；本臂版本顺延 FP128/PT244、模板 v486，两臂并列入显式激活臂集/门码/门行末两位（T393 臂在前、本臂末位）；早买清单不受本臂影响，本臂仅进后段做市两类型。
+
+*实现*：
+- `src/services/FourMemeFactorAggregator.js`：常量 `BLOCK_RISE_RECENT_WINDOW_MS=30000`；state `_maxBlockRisePct` / `_blockRiseRing`；块结算点（`_blockDrop` 同点）计算正涨幅并更新全史最大值与近窗环（按结算 ts 剪枝）；全量因子表发射 `maxBlockRisePct` / `recentMaxBlockRisePct`。
+- `src/trading-engine/core/FactorBuilder.js`：`trendFactors` 白名单透传两键。
+- `src/market-analysis/factor-pre-buy-check.js`：`FACTOR_PREBUY_VERSION` FP127 → **FP128**；常量 `MM_RECENT_BLOCK_RISE_WINDOW_SEC=30` / `MM_RECENT_BLOCK_RISE_MIN_PCT=40` + `armMmRecentBlockRise(tf)`；类别 `entry`（门行 label「点位形态·近期单块急拉」）；`GATE_ARM_CODES` / `ACTIVATION_ONLY_ARM_CODES` 末位追加；`evalArm` / `onlyHits` / `buildFactorGates` 接线 / 导出。
+- `src/market-analysis/point-type-router.js`：`POINT_TYPE_VERSION` PT243 → **PT244**；`market_maker_late_pit` 与 `late_pit_shakeout_reclaim`（同步 sibling，保持 policy 同文）`policy.factorCheckArmActivate` 末位追加 `'mm_recent_block_rise'`；分类 condition / 主包 / 触发条件零改动。
+- Web：`experiment_signals.js` 类别镜像 `mm_recent_block_rise: 'entry'`；模板 `?v=484 → 485`。
+- 单测：新增 `test/_test_mm_recent_block_rise.cjs` 11 条（版本/常量/注册、真值表与 fail-open、FA 重放块涨幅链与 30s 恰线边界、叠甲狗案源反证 28.3s 命中 / 30.4s 豁免、FactorBuilder 透传、激活面=仅后段做市、门层分派与链序、门行/镜像/模板版本/源码锁）；`_test_fourmeme_fa_factors` 白名单两键；版本锁测试文件 FP127→FP128 / PT243→PT244；沿新臂追加同步各 `_test_mm_*` / `gate_layer` / `factor_gate_categories` / `factor_prebuy_check` / `fp_arm_add_mix` / `fp_arm_prune` 计数与末位断言。
+
+*验证*：`_test_mm_recent_block_rise` 11/11；全量 399 个单测失败集与基线（origin/main 54bd4ba4 worktree）逐文件一致（30 个既有环境失败非本次新增；其余全部通过）。
+
+*文档*：`docs/当前最优买卖策略.md` 顶部新增 T395 注记。
+
+*状态*：代码/单测/文档完成；主包 `trading-standard-v1` 与触发条件零改动、无需部署；新进程/回测/实盘重启吃 FP128/PT244；五窗引擎 A/B 未跑（静态仅方向，如需对拍按同代码 ctl vs arm 流程补跑）。
