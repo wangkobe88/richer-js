@@ -11889,3 +11889,48 @@ AND tradedBlkCount >= 3 AND minMaxBlockSpan >= 3
 - 代码：`src/market-analysis/point-type-router.js` `late_pit_shakeout_reclaim.active` `true → false`；判据（对象过滤层 + 结构核心10 + 浅坑反弹点位）、P32 包腿、专属卖腿 `dipBounceExit`、做市类型清单（`market-maker-types.js`）均留档不动；`POINT_TYPE_VERSION` PT256 → **PT257**。主包 `PACK_DEFINITION` 不变（P32 仍在包内；type inactive 时引擎按 `disabledLegs` 不组装 P32）。
 - 单测：`_test_mm_shakeout_reclaim.cjs` B2 改 active:false / 默认有效表 false / 显式覆盖 true 可启用，B3 用显式覆盖表测分类；同步默认激活断言：`_test_strategy_pack`（E1d/E7a/F2 停用列表与 disabledLegs=[27,32]、P32 不组装）、`_test_point_types_picker`（A8/A9/A11 activeN 7 / disabledLegs [P27,P32]）、`_test_point_type_router` G12、`_test_mm_regular_type` A3、全部 PT257 版本锁；受影响 52 个测试文件全通过。
 - 影响口径：新实验/无实验级覆盖默认停用；存量实验 `config.pointTypes.active.late_pit_shakeout_reclaim=true` 的实验级覆盖仍生效（需用 `--point-types`/改覆盖表才关）。主包 DB v165 仍待部署（PT253 P31 / PT257 registry）。
+
+---
+
+## T400 整合当前所有修改五窗引擎验证（PT257 / FP128 / 主包 v166；代码 `b89329a7`；2026-12-18 用户「整合当前的所有修改，重新跑 5 窗回测」）
+
+*整合范围*：T398 五窗（`t398-w0..w4`，PT248/FP128/主包 v164）之后已落 main 的全部改动——T399 强势做市币严格形态失位卖腿 `mmStrongShapeLostExit`（主包卖腿 20→21）+ 强势做市币 policy 激活 `mm_thin_main_blocks`（PT249→并入 PT251）；T387 方案A 续五修订/修订二：后段做市 `market_maker_late_pit` 判据 = `tokenAgeSec ∈ [120,450) ∧ lifetimeTradeVolumeBnb >= 4.8` + 形态 16 条（PT253）；波段坑位反弹臂续六~续八迭代后按用户裁定停用 `late_pit_shakeout_reclaim.active:false`（PT257，判据/P32 腿/`dipBounceExit` 留档不动）。主包 DB 在此次验证前从 v165 部署到 **v166**（`trading-standard-v1` 定义与 HEAD `PACK_DEFINITION` 逐键一致：P31 [120,450) 形态16条、P32 PT256 对象过滤+浅坑反弹（type 停用、启动不组装）、卖腿 21 条末位 `mmStrongShapeLostExit`）；此前 v165 为 PT251 条件。隔离工作树 `/home/ubuntu/richer-js-t400` @ `b89329a7`，`data/tick-cache` 链 b1217 缓存，`EXPECT_FP=FP128`、`MAX_CONCURRENT=2`、`FROZEN_MODE=all`，tag `t400`。
+
+*实验（命名 `t400-w0..w4`，从 `t398-w0..w4` 克隆；激活 8 类 = normal/high_hold_retail/mm_early_confirm/market_maker_late_pit/market_maker_rhythm_pit/market_maker_regular_pit/downtrend_recovery_reentry/stall_recovery_reentry；与 T398 同表去掉已停用的 `late_pit_shakeout_reclaim`；窗口同 T398/T370 五窗）*：
+- w0 `92a90b55-569f-4648-aec9-2ddd18f39564`（12-16 07:50 ~ 12-17 11:45Z）
+- w1 `3f7dddaf-ca29-4d3d-b9f5-5cc7d552797f`（12-14 07:50 ~ 12-16 07:50Z）
+- w2 `de54dc95-49ca-416e-a5a7-00927c530424`（12-12 07:50 ~ 12-14 07:50Z）
+- w3 `e3741d7a-6add-4c45-af9c-8d89ee7ce476`（12-10 07:50 ~ 12-12 07:50Z）
+- w4 `b92bbd51-bad5-4b77-af13-8de4c453419a`（12-08 07:50 ~ 12-10 07:50Z）
+- 横幅 5/5 均为 `trading-standard-v1 v166 | 买7/21 腿（包 8 买腿，专属腿停用 P32）| PT257 cheatCheck:CF1 factorCheck:FP128 actFrontGate:AF3 buyPointCheck:BPF3`；8 类激活。
+
+*结果（引擎官方命中率统计；`tmp-round-pnl` 逐票对账全部通过）*：
+
+| 窗 | 票 / 胜率 / 净额 / ROI / 成本 | 回合（回合口径） | 对照 T398 Δ净 |
+|---|---|---|---:|
+| w0 | 95 / 36.8% / +0.3622 B / 1.83% / 19.80 | 99 | −0.0352 |
+| w1 | 233 / 38.2% / +4.7546 B / 9.91% / 48.00 | 240 | −0.9066 |
+| w2 | 219 / 32.9% / +6.3504 B / 13.93% / 45.60 | 228 | +0.5316 |
+| w3 | 153 / 38.6% / +4.6230 B / 14.45% / 32.00 | 160 | −0.3482 |
+| w4 | 53 / 37.7% / +2.9976 B / 26.76% / 11.20 | 56 | +0.0418 |
+| **合计** | **753 / 36.52% / +19.0878 B / 12.19% / 156.60** | **783 / 36%** | **−0.7166** |
+
+- 对 T398 基线（925 票 / 36.86% / +19.8044 B / 成本 192.00 / ROI 10.31% / 960 回合）：Δ票 −172 / Δ胜 −66 / Δ胜率 −0.34pt / Δ净 −0.7166 B / Δ成本 −35.40 B / ΔROI +1.88pt / Δ回合 −177；逐窗净额 w0 −0.0352 / w1 −0.9066 / w2 +0.5316 / w3 −0.3482 / w4 +0.0418。整批叠加、非单变量：停用 `late_pit_shakeout_reclaim`（T398 中 186 回合 / +1.5480 B / ROI 4.16%）直接带走约 −1.55 B 净额与 −37.2 B 成本，是净额下降与 ROI 提升的主要来源；T399 卖腿 + 买门使 `market_maker_rhythm_pit` 净额 +0.5764→+1.0475 B、ROI 4.18→7.82%；`market_maker_late_pit` 年龄窗收紧后 70→66 回合、净 +1.8559→+1.5508 B、ROI 13.26→11.75%；`high_hold_retail` +5.1517→+6.0278 B（126→144 回合）。
+- 分 pointType（回合口径，五窗合并；`tmp-round-pnl --by-type`）：
+
+| 类型 | 回合 | 胜率 | 净额(B) | 成本(B) | ROI | 逐轮中位 | T398 对照（回合/净额/ROI） |
+|---|---:|---:|---:|---:|---:|---:|---|
+| high_hold_retail | 144 | 53% | +6.0278 | 28.80 | 20.93% | +0.3% | 126 / +5.1517 / 20.44% |
+| mm_early_confirm | 304 | 34% | +5.1828 | 60.80 | 8.52% | −3.8% | 315 / +5.5723 / 8.84% |
+| market_maker_regular_pit | 162 | 30% | +4.7868 | 32.40 | 14.77% | −5.5% | 162 / +4.7143 / 14.55% |
+| market_maker_late_pit | 66 | 30% | +1.5508 | 13.20 | 11.75% | −6.5% | 70 / +1.8559 / 13.26% |
+| market_maker_rhythm_pit | 67 | 33% | +1.0475 | 13.40 | 7.82% | −10.7% | 69 / +0.5764 / 4.18% |
+| unknown | 27 | 33% | +0.5495 | 5.40 | 10.18% | −7.2% | 19 / +0.0701 / — |
+| stall_recovery_reentry | 1 | 0% | −0.0009 | 0.20 | −0.44% | −0.4% | 2 / −0.0009 / — |
+| downtrend_recovery_reentry | 12 | 33% | −0.0567 | 2.40 | −2.36% | −2.4% | 11 / −0.0456 / — |
+| late_pit_shakeout_reclaim | 0（停用） | — | — | — | — | — | 186 / +1.5480 / 4.16% |
+| **合计** | **783** | **36%** | **+19.0878** | **156.60** | **12.19%** | — | 960 / +19.8044 / 10.31% |
+
+- 分窗×类型净额（B）：w0 HHR −0.0236 / early +0.0179 / regular +0.3550 / late −0.2172 / rhythm +0.2283 / downtrend +0.0026 / stall −0.0009；w1 HHR +1.1108 / early +2.0096 / regular +0.1132 / late +0.6839 / rhythm +0.7780 / unknown +0.0907 / downtrend −0.0315；w2 HHR +1.4411 / early +1.8587 / regular +1.6178 / late +0.9644 / rhythm +0.4768 / unknown −0.0059 / downtrend −0.0024；w3 HHR +3.3765 / early +0.0563 / regular +1.1155 / late +0.0463 / rhythm −0.4110 / unknown +0.4648 / downtrend −0.0254；w4 HHR +0.1231 / early +1.2403 / regular +1.5853 / late +0.0734 / rhythm −0.0245。
+- 完整性：5/5 交易=回放（DB trades=回放数：204/503/483/335/123）、收益统计已写入、逐票对账全部通过、GATE_EXC=0。`[ERROR]` 全为 Supabase 瞬时 `更新信号失败: TypeError: fetch failed`（w0 0 / w1 7 / w2 12 / w3 127 / w4 0）；`落库失败` w3 1 / w4 1 均为 `因子卖出过滤拦截行落库失败（已吞）| TypeError: fetch failed`（非其他失败）；买信号未匹配 w1 3 / w2 2 / w3 22（归 unknown 27 回合 +0.5495 B，w3 的 22 回合 +0.4648 B 含归因噪声），官方票级/回合合计不受影响。w0 干净（0/0/0）；w1~w4 有 Supabase 瞬时抖动，是否干净重跑待用户裁定；runner 因 ERROR/WRITE_FAIL 终态 rc=1。`t398`/`t399*`/`t387*` 既有实验行留库未删。
+- *状态*：整合验证跑批（未改代码/注册表）；本批已执行主包 v166 部署（`logs/deploy-v166.out`）。
