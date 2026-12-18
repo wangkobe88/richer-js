@@ -11591,3 +11591,24 @@ AND tradedBlkCount >= 3 AND minMaxBlockSpan >= 3
 *文档*：`docs/当前最优买卖策略.md` 顶部新增 T395 注记。
 
 *状态*：代码/单测/文档完成；主包 `trading-standard-v1` 与触发条件零改动、无需部署；新进程/回测/实盘重启吃 FP128/PT244；五窗引擎 A/B 未跑（静态仅方向，如需对拍按同代码 ctl vs arm 流程补跑）。
+
+## T387 方案A（2026-12-18，用户「那你试试 方案A 吧」）恢复后段做市旧趋势延续腿 + 独立候选类型 `late_pit_shakeout_reclaim`（洗盘后收复；PT242 → PT245［并行 T393/T394/T395 顺延］；FP128；主包 v159 → v161）
+
+*背景*：修订二/三将坑位反弹并入 `market_maker_late_pit`（趋势延续腿）后两轮同代码五窗 A/B 均负（修订二 Δ净 −0.7070B/ROI −1.41pt；修订三撤卖腿 Δ净 −1.5435B/ROI −1.85pt）。用户指出「一个认为下跌是应该止损的，一个把下跌视为好点位」，要求深入思考并试方案 A：**把旧趋势延续腿恢复原样、把坑位思路独立成新候选腿、卖出侧零改动**。
+
+*实现（提交 `24d981c6` + 续 `81c27998`）*：
+- FA `FourMemeFactorAggregator.js`：新状态 `_shakeoutState`（`_updateDipState` 内：可靠价 15s 滚动高点急跌 ≤−12% 触发坑位事件后，5min 内价格收复坑前高点且现价站稳上方 → `shakeoutReclaim=1`，维持 60s）；因子 `shakeoutReclaim` 进 FA 键集 + FactorBuilder 白名单；FA 热路径普通键无展开。
+- 注册表 `point-type-router.js`：`market_maker_late_pit` 恢复旧 16 条趋势延续判据（`tokenAgeSec >= 90 ∧ actTotalBnb >= 1.4 ∧ actTotalBnb30s >= 2.5 ∧ actTotalBnb60s >= 4 ∧ actTradesPerSec >= 1.5 ∧ actTradesPerSec30s >= 1.5 ∧ blockGapLe1Pct16 >= 80 ∧ blockGapLe1Pct64 >= 60 ∧ bundle2WalletBnbShareWin32Pct >= 60 ∧ firstBlockBuySupplyPct < 25 ∧ tradedBlkWin60s >= 16 ∧ minMaxBlockSpan >= 8 ∧ priceVsMean180Pct >= 10 ∧ chg30Pct >= 0 ∧ athVsLaunchPct <= 500 ∧ currentVsLaunchPct <= 300`）；新增候选类型 `late_pit_shakeout_reclaim`（`active:false`，排位在 late_pit 之前，判据=旧 16 条 ∧ `shakeoutReclaim == 1`，policy 同 late_pit 并可随 T393/T394/T395 同步激活臂）；`POINT_TYPE_VERSION` PT242（后顺延 PT245）。
+- 主包 `deploy-trading-strategy.cjs`：P31 恢复旧 16 条判据 + `signalGate {maxTriggers:3, triggerCooldownSec:30}`；追加候选买腿 P32（同文、绑定 `late_pit_shakeout_reclaim`、cards 4、mt3/冷却 30s）；**卖腿 19 条零新增**（撤销修订三卖侧仍保持）。
+- 方案A 续（`81c27998`，用户「新研究的波段交易腿是指做市形态的币」）：候选类型加入 `market-maker-types.js` 清单 → 既有 P22/P23 回补条件与 `mmShapeBreak` / `mmBreakdownExit` / `hardStopLoss` 排除条件同步认候选（做市卖侧既有逻辑，不新增策略）；主包 v160 → v161 部署，PT245 / FP128（`_test_mm_shakeout_reclaim` 9 条等）。
+- 卖出侧：仍 19 卖腿、无 `dipBounceExit`；T390 `mm_shape_broken` 豁免等全部保留。
+
+*同代码五窗 A/B（v161 最终口径，提交 `81c27998` / PT245 / FP128 / 冻结包 v161；FROZEN_MODE=all；对照=旧趋势延续 late_pit + 候选关，处理=旧 late_pit + 候选双腿且含做市卖侧识别）*：
+- 对照（干净）：`t387gctl-w0` 9eedfb96 101票/33.7%/+0.2185/1.03%；`t387gctl2-w1` c6e35130 254/36.2%/+5.2893/10.13%；`t387gctl2-w2` a608518d 235/31.9%/+6.6905/13.88%；`t387gctl2-w3` 8dcf52e8 160/36.9%/+4.5312/13.49%；`t387gctl-w4` b02dc99d 57/35.1%/+3.1272/26.06% → 合计 **807票 / 280胜(34.70%) / +19.8567B / 成本167.20 / ROI 11.88% / 836回合**。
+- 处理（干净）：`t387g-w0` dc4a743f 103票/34.0%/+0.4531/2.10%；`t387g2-w1` 9d887fd9 254/36.2%/+5.2781/10.11%；`t387g2-w2` db78bcea 236/31.8%/+6.6691/13.78%；`t387g2-w3` 0069ce95 160/36.9%/+4.5312/13.49%；`t387g-w4` 67b34eeb 57/35.1%/+3.1272/26.06% → 合计 **810票 / 281胜(34.69%) / +20.0587B / 成本167.80 / ROI 11.95% / 839回合**。
+- **Δ：票 +3 / 胜 +1 / 胜率 −0.01pt / 净 +0.2020B / 成本 +0.60 / ROI +0.08pt**；逐窗净 Δ w0 +0.2346 / w1 −0.0112 / w2 −0.0214 / w3 0 / w4 0。
+- 候选类型处理侧 83 回合 / 22%胜 / 净 +1.4920B / 成本16.60 / ROI 8.99%；处理侧旧 late_pit 51 回合 / 29% / +1.1757B / ROI 11.53% → late_pit 家族合计 134 回合 +2.6677B（成本26.80/ROI9.95%）vs 对照旧 late_pit 131 回合 +2.4656B（成本26.20/ROI9.41%）；其余类型逐位一致。
+- 完整性：10 个干净实验 DB trades = 回放成功交易数全过；ERROR/WRITE_FAIL/GATE_EXC 三条全 0；`tmp-round-pnl` 逐票对账全过。中途并行跑批/w1-w3 并发出现 `更新信号失败 fetch failed` 的旧行按红线留行（不删），已用新行干净重跑；`t387f-w4` 被外层 timeout 杀后置 stopped 留行。
+- 前序 v160 口径（候选未纳入做市清单、用通用卖侧）A/B 也跑过：对照 830票/285胜/+19.7671B/ROI11.48%，处理 832票/291胜/+19.2081B/ROI11.13%（Δ净 −0.5590B/ROI −0.35pt；候选主要接管旧 late_pit 部分信号）。结论：候选判据含旧 16 条平滑上涨子句=旧 late_pit 子集，双腿并行的增量仅 +3 票/+0.2020B（ROI +0.08pt），**不能算独立的波段形态腿**；当前默认保持旧趋势延续 `market_maker_late_pit`（候选 `active:false` 未启用）。后续若要真正抓波动型做市币，应让波段腿用区别于「平稳上涨」的结构核心+波动/洗盘收复判据，而不是继承旧 16 条子句。
+
+*文档*：`docs/当前最优买卖策略.md` 顶部新增 T387 方案A 注记。
