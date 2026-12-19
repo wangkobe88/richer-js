@@ -1,6 +1,7 @@
 #!/usr/bin/env node
 'use strict';
-// T313 续五：做市买点帧门·臭名昭著钱包重仓臂 mm_notorious_holder（FP71）零 DB 零网络单测
+// T313 续五 / T407：做市买点帧门·臭名昭著钱包重仓臂 mm_notorious_holder（FP71→FP135）零 DB 零网络单测
+// T407 判据=双条件：notoriousWalletCircPct >= 10 ∧ notoriousWalletSupplyPct >= 5（流通与总供应量占比同时过线；任一键缺席 fail-open）
 const assert = require('assert');
 const fs = require('fs');
 const path = require('path');
@@ -30,36 +31,57 @@ function cleanSnapshot() {
   };
 }
 
-console.log('A. 纯函数真值表 armMmNotoriousHolder');
-check('A1 版本 FP71 + 常量 10 + ACTIVATION_ONLY_ARM_CODES 含 mm_notorious_holder', () => {
-  assert.strictEqual(FP.FACTOR_PREBUY_VERSION, 'FP134');
+console.log('A. 纯函数真值表 armMmNotoriousHolder（T407 双条件）');
+check('A1 版本 FP135 + 常量 10 / 5 + ACTIVATION_ONLY_ARM_CODES 含 mm_notorious_holder', () => {
+  assert.strictEqual(FP.FACTOR_PREBUY_VERSION, 'FP135');
   assert.strictEqual(FP.MM_NOTORIOUS_MIN_CIRC_PCT, 10);
+  assert.strictEqual(FP.MM_NOTORIOUS_MIN_SUPPLY_PCT, 5);
   assert.ok(FP.ACTIVATION_ONLY_ARM_CODES.has('mm_notorious_holder'));
 });
-check('A2 恰线边界：10 → hit=true；9.99 / 0 → hit=false；null/undefined/NaN/string → fail-open false', () => {
-  assert.strictEqual(FP.armMmNotoriousHolder({ notoriousWalletCircPct: 10 }).hit, true);
-  assert.strictEqual(FP.armMmNotoriousHolder({ notoriousWalletCircPct: 22.65 }).hit, true);
-  assert.strictEqual(FP.armMmNotoriousHolder({ notoriousWalletCircPct: 9.99 }).hit, false);
-  assert.strictEqual(FP.armMmNotoriousHolder({ notoriousWalletCircPct: 0 }).hit, false);
-  for (const tf of [null, {}, { notoriousWalletCircPct: null }, { notoriousWalletCircPct: NaN }, { notoriousWalletCircPct: '15' }]) {
-    assert.strictEqual(FP.armMmNotoriousHolder(tf).hit, false);
+check('A2 恰线边界：circ=10 ∧ supply=5 → hit=true；任一不达标 → hit=false', () => {
+  assert.strictEqual(FP.armMmNotoriousHolder({ notoriousWalletCircPct: 10, notoriousWalletSupplyPct: 5 }).hit, true);
+  assert.strictEqual(FP.armMmNotoriousHolder({ notoriousWalletCircPct: 22.65, notoriousWalletSupplyPct: 9.1 }).hit, true);
+  assert.strictEqual(FP.armMmNotoriousHolder({ notoriousWalletCircPct: 10, notoriousWalletSupplyPct: 4.99 }).hit, false);
+  assert.strictEqual(FP.armMmNotoriousHolder({ notoriousWalletCircPct: 9.99, notoriousWalletSupplyPct: 5 }).hit, false);
+  assert.strictEqual(FP.armMmNotoriousHolder({ notoriousWalletCircPct: 22.65, notoriousWalletSupplyPct: 0 }).hit, false);
+  assert.strictEqual(FP.armMmNotoriousHolder({ notoriousWalletCircPct: 0, notoriousWalletSupplyPct: 0 }).hit, false);
+});
+check('A3 缺任一键 / 非有限数 → fail-open false（单 supply 大不够）', () => {
+  for (const tf of [
+    null, {},
+    { notoriousWalletCircPct: 22.65 },
+    { notoriousWalletSupplyPct: 10 },
+    { notoriousWalletCircPct: null, notoriousWalletSupplyPct: 10 },
+    { notoriousWalletCircPct: 15, notoriousWalletSupplyPct: null },
+    { notoriousWalletCircPct: NaN, notoriousWalletSupplyPct: 10 },
+    { notoriousWalletCircPct: 15, notoriousWalletSupplyPct: NaN },
+    { notoriousWalletCircPct: '15', notoriousWalletSupplyPct: 10 },
+    { notoriousWalletCircPct: 15, notoriousWalletSupplyPct: '10' },
+  ]) {
+    const r = FP.armMmNotoriousHolder(tf);
+    assert.strictEqual(r.hit, false, JSON.stringify(tf));
   }
 });
 
-console.log('B. 案源帧回归（b70-cd3 真实触发帧）');
-check('B1 亏损臭名接盘票全部命中（4GACHA / Troll / CZ效应 / STARCOIN / 加密永存 / 安安羊）', () => {
+console.log('B. 案源帧回归（b70-cd3 真实触发帧 + T407 新案源 SHEEP）');
+check('B1 亏损臭名接盘票（circ 全部过 10%，supply 过 5% 即命中）', () => {
   for (const [name, nc] of [['4GACHA', 14.32], ['Troll', 15.40], ['CZ效应', 15.05], ['STARCOIN', 14.53], ['加密永存', 24.82], ['安安羊', 22.65]]) {
-    assert.strictEqual(FP.armMmNotoriousHolder({ notoriousWalletCircPct: nc }).hit, true, name);
+    assert.strictEqual(FP.armMmNotoriousHolder({ notoriousWalletCircPct: nc, notoriousWalletSupplyPct: 6 }).hit, true, name);
   }
 });
 check('B2 低占比大赢家放行（币安先生 8.24% / 无臭名 0%）', () => {
-  assert.strictEqual(FP.armMmNotoriousHolder({ notoriousWalletCircPct: 8.24 }).hit, false);
-  assert.strictEqual(FP.armMmNotoriousHolder({ notoriousWalletCircPct: 0 }).hit, false);
+  assert.strictEqual(FP.armMmNotoriousHolder({ notoriousWalletCircPct: 8.24, notoriousWalletSupplyPct: 3 }).hit, false);
+  assert.strictEqual(FP.armMmNotoriousHolder({ notoriousWalletCircPct: 0, notoriousWalletSupplyPct: 0 }).hit, false);
+});
+check('B3 T407 案源 SHEEP（circ 11.37% / supply 3.81%）→ 放行；supply 4.99 放行、5.01 命中', () => {
+  assert.strictEqual(FP.armMmNotoriousHolder({ notoriousWalletCircPct: 11.37204627420719, notoriousWalletSupplyPct: 3.81 }).hit, false);
+  assert.strictEqual(FP.armMmNotoriousHolder({ notoriousWalletCircPct: 11.37, notoriousWalletSupplyPct: 4.99 }).hit, false);
+  assert.strictEqual(FP.armMmNotoriousHolder({ notoriousWalletCircPct: 11.37, notoriousWalletSupplyPct: 5.01 }).hit, true);
 });
 
 console.log('C. 显式激活约束 + 与卖压门双激活联调');
 check('C1 常规模式（无 armAllow）不拦、只算展示 hit=true/activated=false/blocked=false', () => {
-  const r = FP.evaluateFactorPreBuy(cleanSnapshot(), { trendFactors: { notoriousWalletCircPct: 22.65 } });
+  const r = FP.evaluateFactorPreBuy(cleanSnapshot(), { trendFactors: { notoriousWalletCircPct: 22.65, notoriousWalletSupplyPct: 9.1 } });
   const row = r.gates.find((g) => g.id === 'mm_notorious_holder');
   assert.ok(row);
   assert.strictEqual(row.category, 'famous');
@@ -71,7 +93,7 @@ check('C1 常规模式（无 armAllow）不拦、只算展示 hit=true/activated
 check('C2 做市双门 armed 模式：单中臭名→reason=mm_notorious_holder；双中→卖压门在前领拒因；低占比→放行', () => {
   const allow = ['mm_heavy_sell_pressure', 'mm_notorious_holder'];
   const rNot = FP.evaluateFactorPreBuy(cleanSnapshot(), {
-    trendFactors: { tradesNetBuyRatioLongWin: 80, currentVsLaunchPct: 150, notoriousWalletCircPct: 15.05 },
+    trendFactors: { tradesNetBuyRatioLongWin: 80, currentVsLaunchPct: 150, notoriousWalletCircPct: 15, notoriousWalletSupplyPct: 6.5 },
     armAllow: allow,
   });
   assert.strictEqual(rNot.pass, false);
@@ -80,17 +102,23 @@ check('C2 做市双门 armed 模式：单中臭名→reason=mm_notorious_holder�
   assert.deepStrictEqual([row.hit, row.activated, row.blocked], [true, true, true]);
 
   const rBoth = FP.evaluateFactorPreBuy(cleanSnapshot(), {
-    trendFactors: { blkNetBuyRatioPct: -20, currentVsLaunchPct: 150, notoriousWalletCircPct: 15.05 },
+    trendFactors: { blkNetBuyRatioPct: -20, currentVsLaunchPct: 150, notoriousWalletCircPct: 15, notoriousWalletSupplyPct: 6.5 },
     armAllow: allow,
   });
   assert.strictEqual(rBoth.reason, 'mm_heavy_sell_pressure');
   assert.deepStrictEqual(rBoth.arms, ['mm_heavy_sell_pressure', 'mm_notorious_holder']);
 
   const rOk = FP.evaluateFactorPreBuy(cleanSnapshot(), {
-    trendFactors: { tradesNetBuyRatioLongWin: 80, currentVsLaunchPct: 150, notoriousWalletCircPct: 8.24 },
+    trendFactors: { tradesNetBuyRatioLongWin: 80, currentVsLaunchPct: 150, notoriousWalletCircPct: 8.24, notoriousWalletSupplyPct: 3 },
     armAllow: allow,
   });
   assert.strictEqual(rOk.pass, true);
+  // T407：流通过线但供应量不足 → 放行
+  const rLowSup = FP.evaluateFactorPreBuy(cleanSnapshot(), {
+    trendFactors: { tradesNetBuyRatioLongWin: 80, currentVsLaunchPct: 150, notoriousWalletCircPct: 15, notoriousWalletSupplyPct: 4.2 },
+    armAllow: allow,
+  });
+  assert.strictEqual(rLowSup.pass, true);
 });
 check('C3 resolveGateActivation + 前端类别镜像对锁', () => {
   const act = GL.resolveGateActivation({ factorCheckArms: 'skip', factorCheckArmActivate: ['mm_heavy_sell_pressure', 'mm_notorious_holder'], actFront: 'pass', cheatCheck: 'skip', buyPoint: 'stuffingOnly' });

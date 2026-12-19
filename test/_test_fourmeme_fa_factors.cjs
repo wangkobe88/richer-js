@@ -819,6 +819,8 @@ function scenarioFactorKeys(FA, baselineKeys) {
         // 2026-11-23 T222 臭名昭著钱包总流通持仓占比（用户点名 bf00 大割集合合计
         // 正净持仓 ÷ 流通 ×100；0 语义——详见 _test_notorious_wallet.cjs）
         'notoriousWalletCircPct',
+        // T407 臭名昭著钱包总供应量持仓占比（集合合计正净持仓 ÷ totalSupply ×100；门臂双条件用）
+        'notoriousWalletSupplyPct',
         // 2026-11-23 T223 锚点买盘存在两键（锚 tick 是否买入 + 15s 窗最大单笔买额——
         // 「完全死寂不回弹点」对策；详见 _test_activity_window_multi.cjs A+ 段）
         'anchorTickIsBuy', 'anchor15sMaxBuyBnb',

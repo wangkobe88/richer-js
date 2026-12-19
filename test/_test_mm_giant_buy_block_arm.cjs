@@ -48,7 +48,7 @@ const triple = (r, id) => { const row = r.gates.find((g) => g.id === id); return
 
 console.log('A. 纯函数真值表 armMmGiantBuyBlock');
 check('A1 版本=FP75（本臂落地时 FP73；FP74=T313 续十 大单钱包出货臂、FP75=T313 续十三 前期买家已跑光臂在其后追加）/ 常量 3 + 注册三件（显式激活臂集第三位、门码、类别=组织性）', () => {
-  assert.strictEqual(FP.FACTOR_PREBUY_VERSION, 'FP134');
+  assert.strictEqual(FP.FACTOR_PREBUY_VERSION, 'FP135');
   assert.strictEqual(FP.MM_GIANT_BUY_BLOCK_MIN_BNB, 3);
   assert.ok(FP.ACTIVATION_ONLY_ARM_CODES.has(ARM));
   assert.deepStrictEqual(FP.GATE_ARM_CODES[ARM], [ARM]);
@@ -174,7 +174,7 @@ check('C3 armed 模式（armAllow 含本臂）：命中 → 拒 reason=mm_giant_
 });
 check('C4 与做市卖压门 / 臭名钱包门同清单：链序=卖压门 → 臭名门 → 本臂；差集可撤', () => {
   const allow = ['mm_heavy_sell_pressure', 'mm_notorious_holder', ARM];
-  const both = FP.evaluateFactorPreBuy(cleanSnapshot(), { armAllow: allow, trendFactors: { ...HIT, blkNetBuyRatioPct: -20, currentVsLaunchPct: 150, notoriousWalletCircPct: 15 } });
+  const both = FP.evaluateFactorPreBuy(cleanSnapshot(), { armAllow: allow, trendFactors: { ...HIT, blkNetBuyRatioPct: -20, currentVsLaunchPct: 150, notoriousWalletCircPct: 15, notoriousWalletSupplyPct: 10 } });
   assert.strictEqual(both.reason, 'mm_heavy_sell_pressure', '领拒因=链序在前的臂');
   assert.deepStrictEqual(both.arms, allow);
   const only = FP.evaluateFactorPreBuy(cleanSnapshot(), { armAllow: allow, trendFactors: HIT });

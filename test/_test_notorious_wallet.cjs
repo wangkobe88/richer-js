@@ -110,4 +110,36 @@ console.log('F. 探针收键');
   });
 }
 
+console.log('G. T407 总供应量占比 notoriousWalletSupplyPct');
+{
+  const fa = newFA();
+  inject(new Set(['N1']));
+  // N1 净买 3e8、wX 买 1e8 → 流通=4e8 → circ=75；总供应量=1e9 → supply=30（两口径分母不同）
+  fa.processTick(mkTick({ ts: T0 + 1000, w: 'N1', tok: 3e8 }), {});
+  fa.processTick(mkTick({ ts: T0 + 2000, w: 'wX', tok: 1e8 }), {});
+  const f = fa.buildFactorMap('0xtoken', T0 + 2500);
+  check('G1 总供应量口径 = Σ正净持仓 ÷ totalSupply ×100 = 30（circ 口径 75）', () => {
+    assert.ok(Math.abs(f.notoriousWalletSupplyPct - 30) < 1e-9);
+    assert.ok(Math.abs(f.notoriousWalletCircPct - 75) < 1e-9);
+  });
+  check('G2 同键合计算子集路径 ≡ 完整路径', () => {
+    const sub = fa.buildTriggerFactorMap(' 0xtoken'.trim(), T0 + 2500, new Set(['notoriousWalletSupplyPct', 'notoriousWalletCircPct']));
+    assert.ok(Math.abs(sub.notoriousWalletSupplyPct - 30) < 1e-9);
+    assert.ok(Math.abs(sub.notoriousWalletCircPct - 75) < 1e-9);
+  });
+  FourMemeFactorAggregator.setNotoriousWalletsForTest(null);
+  const f0 = fa.buildFactorMap(' 0xtoken'.trim(), T0 + 2500);
+  check('G3 名单未启用 → supply 0（同 0 语义 fail-open）', () => assert.strictEqual(f0.notoriousWalletSupplyPct, 0));
+  check('G4 探针键集含 notoriousWalletSupplyPct', () => assert.ok(fa.getFactorKeys().has('notoriousWalletSupplyPct')));
+}
+{
+  const fa = new FourMemeFactorAggregator({}, { info() {}, warn() {}, error() {} });
+  fa.registerToken(' 0xtoken'.trim(), { createdAtMs: T0, totalSupply: 0, symbol: 'T', creatorAddress: null });
+  inject(new Set(['N1']));
+  fa.processTick(mkTick({ ts: T0 + 1000, w: 'N1', tok: 3e8 }), {});
+  const f = fa.buildFactorMap(' 0xtoken'.trim(), T0 + 1500);
+  check('G5 totalSupply 缺失 → null（缺证据 fail-open，非 0 冒充）', () => assert.strictEqual(f.notoriousWalletSupplyPct, null));
+  FourMemeFactorAggregator.setNotoriousWalletsForTest(null);
+}
+
 console.log(`\n全部通过 ${passed} 断言`);

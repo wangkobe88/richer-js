@@ -1251,7 +1251,7 @@ const _ACTIVITY_FACTOR_EMPTY = Object.freeze({
 });
 const _CIRC_DEN_FACTOR_KEYS = [
     'top1HolderCircPct', 'top2HolderCircPct',
-    'maxCopyWalletHolderCircPct', 'notoriousWalletCircPct',
+    'maxCopyWalletHolderCircPct', 'notoriousWalletCircPct', 'notoriousWalletSupplyPct',
     'famousCopyWalletCircPct', 'famousCopyWalletSupplyPct',
     'famousHoldSharePct', 'smartCopyWalletCircPct',
     'sybilClusterHolderCircPct',
@@ -1318,7 +1318,7 @@ const _SUBSET_FAST_KEY_LIST = [
     'launchSellBundleClusterSize', 'lifetimeBuyVolumeBnb', 'lifetimeTradeVolumeBnb', 'marketCap',
     'max10sDropPct', 'max5sRisePct', 'maxBlockBuyBnb', 'maxBlockBuyCircPct', 'maxBlockBuyWallets',
     'maxBlockDropPct', 'maxTickGapSec', 'mcapFromPeakPct', 'minCurVs180sPct', 'minCurVs300sPct',
-    'minMaxBlockSpan', 'minMcap180s', 'minMcap300s', 'notoriousWalletCircPct', 'platform',
+    'minMaxBlockSpan', 'minMcap180s', 'minMcap300s', 'notoriousWalletCircPct', 'notoriousWalletSupplyPct', 'platform',
     'postSweepMedBlockBuyBnb', 'priceMa60SlopePct', 'priceVsMean180Pct', 'quietExitBigBuyers',
     'quietExitEndWithSell', 'quietExitLatchHoldPct', 'quietExitOthersBuyBnb', 'quietExitTailBuyBnbEx',
     'quietExitVsLaunchPct', 'quietSpanMs', 'quietSurgeBuyBnb', 'quietSurgeSec', 'quietSurgeSellBnb',
@@ -8666,16 +8666,21 @@ class FourMemeFactorAggregator extends EventEmitter {
         if (need('famousBuySharePct')) factors.famousBuySharePct = famousBuySharePct;
         if (need('famousHoldSharePct')) factors.famousHoldSharePct = famousHoldSharePct;
 
-        if (need('notoriousWalletCircPct')) {
+        if (need('notoriousWalletCircPct') || need('notoriousWalletSupplyPct')) {
             let notoriousWalletCircPct = 0;
+            let notoriousWalletSupplyPct = 0;
             if (_notoriousWallets && _notoriousWallets.size > 0) {
                 let _notNet = 0;
                 for (const [addr, v] of state._walletNetTokens) {
                     if (v > 0 && _notoriousWallets.has(addr.toLowerCase())) _notNet += v;
                 }
                 notoriousWalletCircPct = _circDen > 0 ? _notNet / _circDen * 100 : 0;
+                // T407 总供应量占比（同 famousCopyWalletSupplyPct 口径）：分母 totalSupply；
+                // 缺失 → null（缺证据 fail-open——门臂两键都须有限数才判）
+                notoriousWalletSupplyPct = state.totalSupply > 0 ? _notNet / state.totalSupply * 100 : null;
             }
-            factors.notoriousWalletCircPct = notoriousWalletCircPct;
+            if (need('notoriousWalletCircPct')) factors.notoriousWalletCircPct = notoriousWalletCircPct;
+            if (need('notoriousWalletSupplyPct')) factors.notoriousWalletSupplyPct = notoriousWalletSupplyPct;
         }
         if (need('cheatCrewBuyBnb')) {
             let cheatCrewBuyBnb = 0;
@@ -9172,12 +9177,18 @@ class FourMemeFactorAggregator extends EventEmitter {
         // 0 语义：名单未启用/空/无命中 → 0 放行（「持仓不多还行」=0 与放行同侧；
         // 负净持仓自然出局——只计正持仓，净卖光的地址不占额度）
         let notoriousWalletCircPct = 0;
-        if (_need('notoriousWalletCircPct') && _notoriousWallets && _notoriousWallets.size > 0) {
+        // T407 臭名昭著钱包总供应量持仓占比（同 famousCopyWalletSupplyPct 口径）：
+        // 同一分母族新键——集合钱包合计正净持仓 ÷ totalSupply ×100；0 语义同流通版
+        //（名单未启用/空/无命中 → 0 放行），totalSupply 缺失 → null（缺证据 fail-open）
+        let notoriousWalletSupplyPct = 0;
+        if ((_need('notoriousWalletCircPct') || _need('notoriousWalletSupplyPct'))
+            && _notoriousWallets && _notoriousWallets.size > 0) {
             let _notNet = 0;
             for (const [addr, v] of state._walletNetTokens) {
                 if (v > 0 && _notoriousWallets.has(addr.toLowerCase())) _notNet += v;
             }
             notoriousWalletCircPct = _circDen > 0 ? _notNet / _circDen * 100 : 0;
+            notoriousWalletSupplyPct = state.totalSupply > 0 ? _notNet / state.totalSupply * 100 : null;
         }
         if (_needAny(['famousCopyWalletCircPct', 'famousCopyWalletSupplyPct', 'famousBuySharePct', 'famousHoldSharePct'])
             && _famousCopyWallets && _famousCopyWallets.size > 0) {
@@ -10253,6 +10264,9 @@ class FourMemeFactorAggregator extends EventEmitter {
             // T222 臭名昭著钱包总流通持仓占比（集合合计正净持仓 ÷ 流通；0=未启用/
             // 无命中 fail-open——见计算处注释块）
             notoriousWalletCircPct,
+            // T407 臭名昭著钱包总供应量持仓占比（集合合计正净持仓 ÷ totalSupply；0=未启用/
+            // 无命中 fail-open；totalSupply 缺失 → null）
+            notoriousWalletSupplyPct,
             // sybil 大簇钱包合计净持仓占比（2026-10-20 乌龟案用户裁定；null=未启用
             // IS NULL 臂放行 / 0 起=有证据零值；口径=合计非单钱包最大，见上方注释）
             sybilClusterHolderCircPct,

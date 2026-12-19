@@ -12343,3 +12343,21 @@ AND tradedBlkCount >= 3 AND minMaxBlockSpan >= 3
 - 静态依据（T400 五窗 147 回合，全部按胜率/ROI）：基线 147 回合胜率 53.1% / ROI +20.84%；本门命中 37 回合胜率 45.9% / ROI −0.55%；保留 110 回合胜率 55.5% / ROI +28.03%。示例 🧲 `0x402d4b9a…7777` 空窗开始前仅 3 笔（前期豁免）本回合 ROI +43.0%；ALM `0xe3ca2dee…ffff` famous 2.44/6 笔（famous≥1.0 高热豁免）本回合 ROI +36.8%。静态只定方向，本次未补引擎五窗 A/B；按红线 15/16 如上线前跑批须在 182 按目标提交版本核对。
 - 口径注：FA state 重置/prune 复流会重置 `tradeCount` 与 `_maxTickGapAfter20TradesSec`（旧票从前 20 笔重新计）；全历史回放与 FA 现行 `maxTickGapSec` 在 147 中有 2 票差（通/ISO13133 旧前置空窗被状态重置丢），本门按现行 FA state 口径实现。
 - 单测：新增 `test/_test_high_hold_gap90_arm.cjs`（A1~A5 FA 边界/前期豁免/篡改窗口最大值、B1~B3 真值表/缺口/示例票、C1~C4 policy/门层/行展示、D1~D2 版本/注册/镜像源码锁，14 断言，零 DB 零网络）；同步 `_test_high_hold_gate_arms.cjs` / `_test_fourmeme_fa_factors.cjs` / 相关臂与门层单测（版本/臂集尾位/门行数）。
+
+## T407 臭名昭著钱包门 `mm_notorious_holder` 改双条件：流通占比 ≥10% ∧ 供应量占比 ≥5%（FP135 / PT267，2026-12-19）
+
+**用户裁定（2026-12-19）**：看 `t400-w2` 票 SHEEP `0x668feba10d594242940c6aac46b97b4beb0a7777` 的 `mm_early_confirm` 信号（age 6s，被 `mm_notorious_holder` 拦，`factor_gate_mm_notorious_holder`）：「臭名昭著钱包门，我建议调成持有供应量的比例，我觉得这个买入量还好（挡住了早期做市币的买入）」→ 口径确认「分母改总供应量 totalSupply（新增 FA 键 `notoriousWalletSupplyPct`，同 `famousCopyWalletSupplyPct` 口径）」→ 线值裁定「两个指标结合吧，流通量大于 10%，供应量也要大于 5%。或者你扫描看看，尽量不要误伤好票」→ 静态扫描汇报后裁定「直接按 5% 落」。
+
+**口径与实现**：
+- FA 新键 `notoriousWalletSupplyPct`（`FourMemeFactorAggregator.js`）：臭名昭著钱包集合（`config/rosters/notorious-wallets.json`，4 个钱包）**合计**正净持仓 ÷ `totalSupply` ×100（同 `famousCopyWalletSupplyPct` 口径；与流通口径 `notoriousWalletCircPct` = 合计正净持仓 ÷ `_circDen` ×100 共用一次遍历）。0 语义同流通版：名单未启用/空/无命中 → 0 放行；`totalSupply` 缺失 → `null`（缺证据 fail-open）。subset `_buildSubsetFactorMap` / full `_buildFactorMap` 与 `FactorBuilder` 时序快照同步落键（`_CIRC_DEN_FACTOR_KEYS` / `_SUBSET_FAST_KEY_LIST` 登记）。
+- 臂 `armMmNotoriousHolder`（`factor-pre-buy-check.js`）：判据改 `notoriousWalletCircPct >= 10 ∧ notoriousWalletSupplyPct >= 5`（新常量 `MM_NOTORIOUS_MIN_SUPPLY_PCT = 5`，原 `MM_NOTORIOUS_MIN_CIRC_PCT = 10` 保留）；任一键缺席/非有限数 → fail-open 不命中；门行 value 显示「占流通 X% 占供应量 Y%」、line 改为双条件；仍是显式激活臂（`ACTIVATION_ONLY`），各类型激活清单（普通做市币 / `mm_early_confirm`）零改动。
+- 注册：`FACTOR_PREBUY_VERSION FP134→FP135`、`POINT_TYPE_VERSION PT266→PT267`（policy / condition 零改动）；主包 / 策略库条目零改动。
+
+**静态扫描（T400 五窗审计 `logs/mm-audit-20261218-t400-early`；只取 `xr=factor_gate_mm_notorious_holder` 的 351 信号 / 171 票；oc.ret300 = fire 价 → +300s，hyp300 = 0.2 BNB 买/300s 卖；供指方向，未建模引擎卖出路径与触发动力学）**：
+- 现行全拦：hyp300 +2.54 B（w0 −1.12 / w1 +2.19 / w2 +1.26 / w3 +1.41 / w4 −1.20）。
+- 双条件 `circ>=10 ∧ supply>=5`：放行 71 信号 / 47 票、hyp300 ≈ +0.006 B（w0 −0.66 / w1 −0.53 / w2 +2.08 全靠 SHEEP 646% 与 Nihao 628% 两票 / w3 −0.47 / w4 −0.43）；放行组剔除这两票后 68 信号均值 −28%；`supply∈[4,5)` 这档 47 信号 hyp300 −2.42 是负桶。
+- supply 线 4%：放行 24 信号 / 16 票 hyp300 +2.43 B（同样 SHEEP/Nihao 驱动，w1 −0.47），避开 4~5% 负桶。
+- 5% 放行票里同窗另有成交信号的 9 票实绩合计 +0.52 B（Nihao +0.686、BI +0.107、SHEEP −0.038…）。
+- 案源 SHEEP（`t400-w2`，11:26:24.8 早买信号被拦）：fire 帧 `notoriousWalletCircPct=11.37` / est. supply 3.81% → 新判据放行；同票 0.9s 后 `market_maker_rhythm_pit` 信号成交并回合 −0.038 B（`mm_early_high_ath` 同时命中，156.83 ≥ 150）。
+
+**单测**：`test/_test_mm_notorious_holder_arm.cjs` 重写真值表（A2 双条件恰线 / A3 缺任一键 fail-open / B3 SHEEP 案源放行 / C2 流通过线但供应量不足放行）；`test/_test_notorious_wallet.cjs` 增 G 段（G1 总供应量口径 30 vs 流通 75、G2 subset≡full、G3 名单未启用 0、G4 探针收键、G5 totalSupply 缺失 null）；其它测试注入 `notoriousWalletCircPct: 15` 期望命中处补 `notoriousWalletSupplyPct: 10`；全部测试 FP134→FP135 / PT266→PT267 版本断言同步（60 个改动测试文件全过）。

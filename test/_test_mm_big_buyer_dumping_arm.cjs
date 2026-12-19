@@ -66,7 +66,7 @@ const SF_ADDR = '0x3c0e463c95e721df0bcc8267867dadab09287777';
 
 console.log('A. 纯函数真值表 armMmBigBuyerDumping');
 check('A1 版本=FP75（本臂落地时 FP74；FP75=T313 续十三 前期买家已跑光臂在其后追加）+ 常量（1.5 / 10）+ 注册三件（显式激活臂集次末位、门码、类别=出货）', () => {
-  assert.strictEqual(FP.FACTOR_PREBUY_VERSION, 'FP134');
+  assert.strictEqual(FP.FACTOR_PREBUY_VERSION, 'FP135');
   assert.strictEqual(FP.MM_BIG_BUYER_DUMP_MIN_BNB, 1.5);
   assert.strictEqual(FP.MM_BIG_BUYER_DUMP_MAX_LAST_SELL_SEC, 10);
   assert.ok(FP.ACTIVATION_ONLY_ARM_CODES.has(ARM));
@@ -279,7 +279,7 @@ check('C3 armed 模式（armAllow 含本臂）：命中 → 拒 reason=mm_big_bu
 });
 check('C4 与做市卖压门 / 臭名钱包门 / 巨大购买块门同清单：链序=卖压门 → 臭名门 → 巨大购买块 → 本臂；差集可撤', () => {
   const allow = ['mm_heavy_sell_pressure', 'mm_notorious_holder', PREV, ARM];
-  const all = { ...HIT, blkNetBuyRatioPct: -20, currentVsLaunchPct: 150, notoriousWalletCircPct: 15, maxBlockBuyBnb: 5.9702 };
+  const all = { ...HIT, blkNetBuyRatioPct: -20, currentVsLaunchPct: 150, notoriousWalletCircPct: 15, notoriousWalletSupplyPct: 10, maxBlockBuyBnb: 5.9702 };
   const first = FP.evaluateFactorPreBuy(cleanSnapshot(), { armAllow: allow, trendFactors: all });
   assert.strictEqual(first.reason, 'mm_heavy_sell_pressure', '领拒因=链序在前的臂');
   assert.deepStrictEqual(first.arms, allow);

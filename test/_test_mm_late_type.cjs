@@ -312,7 +312,7 @@ check('A6 子集快速路径（buildTriggerFactorMap）六新键逐键等于全�
 console.log('B. 注册表条目与判据真值表');
 check('B1 注册表条目：PT217 / active:true 缺省激活 / label / condition ≡ 草案 / policy 全豁+塞单门（两臂）/ 排位紧跟 mm_early_confirm', () => {
     assert.ok(LATE, 'market_maker_late_pit 缺失');
-    assert.strictEqual(R.POINT_TYPE_VERSION, 'PT266');
+    assert.strictEqual(R.POINT_TYPE_VERSION, 'PT267');
     assert.strictEqual(LATE.active, true, 'T363 续五落定：缺省激活');
     assert.strictEqual(LATE.label, '做市币-后段做市-每块有交易-同块钱包成对买入-台阶式拉盘-中途回调次低价坑');
     assert.strictEqual(LATE.condition, LATE_COND);
@@ -448,7 +448,7 @@ check('B5 policy 经决策核：显式激活两臂（原数往返 / 连续小额
     assert.deepStrictEqual([fam.fp.pass, fam.dec.pass, fam.dec.primary], [true, true, null], 'T384 停用 famous 臂后命中只展示不拦');
     assert.ok(!act.fpActiveArms.includes('mm_famous_heavy'), 'famous 臂不在后段做市激活清单');
     // 未激活做市臂（如卖压偏重〔PT217 起〕/ 巨大购买块 / 臭名昭著 / 快速拉盘等）命中不拦（policy 只挂两条）
-    const un = evalDec({ notoriousWalletCircPct: 15, maxBlockBuyBnb: 3.2, dumpingBuyerMaxBuyBnb: 1.6, dumpingBuyerLastSellSec: 3,
+    const un = evalDec({ notoriousWalletCircPct: 15, notoriousWalletSupplyPct: 10, maxBlockBuyBnb: 3.2, dumpingBuyerMaxBuyBnb: 1.6, dumpingBuyerLastSellSec: 3,
         bundle2WalletBnbSharePct: 95.45, tradedBlkChg10Pct: 124.46, riseConcentrationPct: 100, tradesNetBuyRatioLongWin: 90 });
     assert.deepStrictEqual([un.fp.pass, un.dec.pass, un.dec.primary], [true, true, null], '未激活做市臂命中只展示不拦');
     // BP 塞单门仍在：BP 桶 poor → 仍拒
@@ -458,7 +458,7 @@ check('B5 policy 经决策核：显式激活两臂（原数往返 / 连续小额
     // 对照：普通做市币同一张「未激活臂全命中」因子表被常规做市币自身激活臂拦
     const reg = R.POINT_TYPES.find((t) => t.id === 'market_maker_regular_pit');
     const actReg = GL.resolveGateActivation(reg.policy);
-    const tfAll = { notoriousWalletCircPct: 15, maxBlockBuyBnb: 3.2, dumpingBuyerMaxBuyBnb: 1.6, dumpingBuyerLastSellSec: 3,
+    const tfAll = { notoriousWalletCircPct: 15, notoriousWalletSupplyPct: 10, maxBlockBuyBnb: 3.2, dumpingBuyerMaxBuyBnb: 1.6, dumpingBuyerLastSellSec: 3,
         bundle2WalletBnbSharePct: 95.45, tradedBlkChg10Pct: 124.46, riseConcentrationPct: 100, tradesNetBuyRatioLongWin: 90 };
     const fpRegRaw = FP.evaluateFactorPreBuy(snap, { trendFactors: tfAll, armAllow: actReg.fpActiveArms });
     assert.strictEqual(fpRegRaw.pass, false, '对照：普通做市币激活臂对同一因子表命中');

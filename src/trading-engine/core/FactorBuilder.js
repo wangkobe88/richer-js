@@ -568,6 +568,8 @@ function buildFactorValuesForTimeSeries(factorResults) {
     famousFollowSlotMaxWallets: factorResults.famousFollowSlotMaxWallets ?? null,
     // T222 臭名昭著钱包总流通持仓占比（集合合计正净持仓 ÷ 流通；0=未启用/无命中）
     notoriousWalletCircPct: factorResults.notoriousWalletCircPct ?? null,
+    // T407 臭名昭著钱包总供应量持仓占比（集合合计正净持仓 ÷ totalSupply；0=未启用/无命中）
+    notoriousWalletSupplyPct: factorResults.notoriousWalletSupplyPct ?? null,
     // sybil 大簇合计净持仓（2026-10-20 乌龟案用户裁定）：null=未启用（IS NULL 臂放行），随快照透传
     sybilClusterHolderCircPct: factorResults.sybilClusterHolderCircPct ?? null,
     // 平台标签（2026-10-17 C84 起进快照）：新模型单一买条件 platform != 'flap' 分门 +
