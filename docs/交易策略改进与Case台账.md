@@ -12774,3 +12774,11 @@ AND tradedBlkCount >= 3 AND minMaxBlockSpan >= 3
 - 边界：`riseLegAmplPct >= 7` 严格数值比较；恰 7 放行、6.99 拒；键缺失/null/非有限数为严格 fail-closed（不归 HHR，落 normal/后续类型），**不加 IS NULL 豁免**——按用户「只允许符合要求」执行。
 - **T410 五窗 HHR 116 回合静态**：拒 32 回合 = 28 个 `riseLegAmplPct < 7`（ROI −0.49%）+ 4 个 null（T410 中 3 胜 / ROI +74%）；保留 84 回合 56.0% / ROI **31.76%**（基线 116 / 53.4% / 25.43%，ΔROI +6.33pt）。对照：若按旧门臂思路 null fail-open 保留则为 88 回合 56.8% / ROI 33.68%；这里按「只允许符合要求」把 null 4 回合也拒掉。
 - **单测**：新增 `test/_test_high_hold_rise_leg_condition.cjs`（6/6：PT273/FP136、HHR 判据末尾、P27 同文、FA 键存在、边界 7/6.99/null、classify 端到端、policy 11 臂不变）；`_test_high_hold_retail` 同步判据全文与边界/null/D1/D2/D2c/D5/F1 夹具；PT272→PT273 相关 49 个受影响单测通过。
+
+
+### T414 续二 `holderTrendSlope <= 0.0388` 口径与误伤复核（2026-12-19 用户「目测，误伤有点重」；只读）
+- 上条开页错位：先开的 15 个是 `holderTrendSlope > 0.0388`（门不拦一侧；豹发 0.0438 在内）；随后已改开真正被该门拦下的 `holderTrendSlope <= 0.0388` 15 票（`open-tabs-slope-le-0388-urls.txt`）。
+- **因子口径**：`holderTrendSlope` = HolderTrendDetector 对最近 ≤8 个 blockNumber 桶（≈4s）持币数做线性回归斜率 ÷ 8 点平均持币数（relativeSlope）；`holderTrendSlopeExSniper` 同式剔前 4 块。豹发 fire±6s 实测 holders 20→27→34（涨），8 桶回归 relativeSlope=0.0438（+42.1% growthRatio）。
+- **被拦组（slope<=0.0388，63 回合 ROI −8.3%）误伤重**：`holderTrendMedianUp==1` 63/63；`holderTrendGrowthRatio>0` 61/63（中位 +20.5%，p25 14.3 / p75 30.0）；`holderTrendHolderCountUp==1` 61/63；slope<=0 仅 1 回合。阈值 0.0388 = 全池 211 的 **29.9 分位**（p25 0.0344 / 中位 0.0682 / p75 0.151）——实质是「最近 8 个块桶相对斜率处于后 30%」，不是「持有者增长停滞」（KEEP 组 growthRatio 中位 126.8% —— 区分的是涨得多快不是涨不涨）。
+- 被拦组内 12 个盈利回合合计 +0.956 B：Frog +125.5%（0.0256）、CC +70.2%（0.0310）、DCID +56.7%（0.0295）、BAM +56.2%（0.0363）、BNBHOLDER +33.9%、CASHCAT +30.9%、uponly +27.2%、Lee +25.4%、GOAT +21.9%、羊高 +19.0%、ZachXBT +6.8%、花花 +4.3%；其余 51 亏 −1.999 B。
+- 更贴「停滞/下降」语义的替代切分（同一 211 回合）：`slope<=0` 1 回合（−7.2%）；`countUp==0` 2 回合（−11.1%）；`consecDec>=2` 4 回合 0 胜 −14.6%；`growthRatio<=10%` 7 回合 14.3% 胜 −11.2%；`slope<=0.02` 20 回合 15.0% 胜 −12.2%；`slope<=0.03` 40 回合 22.5% 胜 −7.6%。阈值越贴语义覆盖越小；`<=0.0388` 覆盖 30% 但混入大量仍在涨的票。结论：该门按当前语义/阈值**不建议落**，若要用需改口径/阈值并 A/B。
