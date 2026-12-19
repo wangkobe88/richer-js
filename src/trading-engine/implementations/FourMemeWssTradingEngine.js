@@ -2049,7 +2049,7 @@ class FourMemeWssTradingEngine extends AbstractTradingEngine {
             `${token.symbol || tokenAddress.slice(0, 10)} 首块买入钱包清仓离场异常: ${e.message}`));
         return;
       }
-      // T347 做市币成交后无新买盘硬出口（做市三类型）：成交后 2~8 秒内累计外部买入 < 0.02 BNB → 立即全清
+      // T347 做市币成交后无新买盘硬出口（做市三类型）：成交后 5~8 秒内累计外部买入 < 0.02 BNB → 立即全清（T408 改 5s）
       const _nbExitHit = this._noBuyExitHit(tokenAddress, factors, Date.now());
       if (_nbExitHit) {
         this._emitNoBuyExitSell(token, factors, Date.now(), _nbExitHit)

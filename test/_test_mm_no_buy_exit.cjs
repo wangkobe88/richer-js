@@ -4,7 +4,7 @@
  *
  * 机制（2026-12-16 用户裁定；静态依据 w48 四窗 158 做市回合）：
  *   做市三类型（market_maker_regular_pit / mm_early_confirm / market_maker_rhythm_pit）买入成交后
- *   [minWaitMs=2000, windowMs=8000] 内，任一 tick 到达时若「成交后累计外部买入额 < maxBuyBnb=0.02」
+ *   [minWaitMs=5000, windowMs=8000] 内（T408 2026-12-19 用户裁定 2.5s→5s），任一 tick 到达时若「成交后累计外部买入额 < maxBuyBnb=0.02」
  *   → 引擎硬出口立即全清（不过卖确认窗 / 卖出过滤门）。
  *   A FA 原料（价格段写点）与读点真值表（T364：记账起点=成交锚所在整秒的下一秒——成交当秒买单不计）
  *   B 引擎 _noBuyExitHit 真值表（类型 / 时间窗边界 / 累计额边界）
@@ -120,28 +120,28 @@ console.log('B. 引擎 _noBuyExitHit 真值表');
   const MM_TYPES = ['market_maker_regular_pit', 'mm_early_confirm', 'market_maker_rhythm_pit'];
   check('B1 做市三类型命中；其它类型 / null 不命中', () => {
     for (const t of MM_TYPES) {
-      const r = hitM.call(mkCtx(st), 'tok', { boughtByPointType: t }, 3000);
+      const r = hitM.call(mkCtx(st), 'tok', { boughtByPointType: t }, 6000);
       assert.ok(r, `${t} 应命中`);
-      assert.strictEqual(r.elapsedMs, 2000);
+      assert.strictEqual(r.elapsedMs, 5000);
       assert.strictEqual(r.cumBuyBnb, 0);
     }
     for (const t of ['steady_trend_climb', 'high_hold_retail', 'suspected_weak_zhuang', null, undefined]) {
-      assert.strictEqual(hitM.call(mkCtx(st), 'tok', { boughtByPointType: t }, 3000), null, `${t} 不应命中`);
+      assert.strictEqual(hitM.call(mkCtx(st), 'tok', { boughtByPointType: t }, 6000), null, `${t} 不应命中`);
     }
-    assert.strictEqual(hitM.call(mkCtx(st), 'tok', null, 3000), null);
+    assert.strictEqual(hitM.call(mkCtx(st), 'tok', null, 6000), null);
   });
-  check('B2 时间窗边界：1999ms 不命中 / 恰 2000ms 命中 / 恰 8000ms 命中 / 8001ms 不命中', () => {
-    assert.strictEqual(hitM.call(mkCtx(st), 'tok', { boughtByPointType: MM_TYPES[0] }, 1000 + 1999), null);
-    assert.ok(hitM.call(mkCtx(st), 'tok', { boughtByPointType: MM_TYPES[0] }, 1000 + 2000));
+  check('B2 时间窗边界：4999ms 不命中 / 恰 5000ms 命中 / 恰 8000ms 命中 / 8001ms 不命中', () => {
+    assert.strictEqual(hitM.call(mkCtx(st), 'tok', { boughtByPointType: MM_TYPES[0] }, 1000 + 4999), null);
+    assert.ok(hitM.call(mkCtx(st), 'tok', { boughtByPointType: MM_TYPES[0] }, 1000 + 5000));
     assert.ok(hitM.call(mkCtx(st), 'tok', { boughtByPointType: MM_TYPES[0] }, 1000 + 8000));
     assert.strictEqual(hitM.call(mkCtx(st), 'tok', { boughtByPointType: MM_TYPES[0] }, 1000 + 8001), null);
   });
   check('B3 累计买入额边界：<0.02 命中；恰 0.02 不命中；0.0199 命中', () => {
     const f = { boughtByPointType: MM_TYPES[0] };
-    assert.ok(hitM.call(mkCtx({ anchorMs: 1000, cumBuyBnb: 0.0199 }), 'tok', f, 4000));
-    assert.strictEqual(hitM.call(mkCtx({ anchorMs: 1000, cumBuyBnb: 0.02 }), 'tok', f, 4000), null);
-    assert.strictEqual(hitM.call(mkCtx({ anchorMs: 1000, cumBuyBnb: 0.5 }), 'tok', f, 4000), null);
-    assert.strictEqual(hitM.call(mkCtx(null), 'tok', f, 4000), null);
+    assert.ok(hitM.call(mkCtx({ anchorMs: 1000, cumBuyBnb: 0.0199 }), 'tok', f, 6000));
+    assert.strictEqual(hitM.call(mkCtx({ anchorMs: 1000, cumBuyBnb: 0.02 }), 'tok', f, 6000), null);
+    assert.strictEqual(hitM.call(mkCtx({ anchorMs: 1000, cumBuyBnb: 0.5 }), 'tok', f, 6000), null);
+    assert.strictEqual(hitM.call(mkCtx(null), 'tok', f, 6000), null);
   });
   check('B4 nowMs / anchorMs 非有限 → null（不误触发）', () => {
     const f = { boughtByPointType: MM_TYPES[0] };
@@ -152,18 +152,18 @@ console.log('B. 引擎 _noBuyExitHit 真值表');
   check('B5 ★待确认前提（重跑首轮事故现场）：pending / checking 一律跳过；已确认 / 无前提照常命中', () => {
     const f = { boughtByPointType: 'mm_early_confirm' };
     // 事故现场：早买待确认仓位在 2s 时被本硬出口抢卖（不回退回合）→ 首买腿不可见、丢掉前提离场后的回补轮
-    assert.strictEqual(hitM.call(mkCtx(st, { confirmed: false, checking: false }), 'tok', f, 4000), null);
-    assert.strictEqual(hitM.call(mkCtx(st, { confirmed: false, checking: true }), 'tok', f, 4000), null);
-    assert.ok(hitM.call(mkCtx(st, { confirmed: true, checking: false }), 'tok', f, 4000), '前提已确认 → 照常生效');
-    assert.ok(hitM.call(mkCtx(st, null), 'tok', f, 4000), '无前提（普通做市 / 手工等）→ 照常生效');
+    assert.strictEqual(hitM.call(mkCtx(st, { confirmed: false, checking: false }), 'tok', f, 6000), null);
+    assert.strictEqual(hitM.call(mkCtx(st, { confirmed: false, checking: true }), 'tok', f, 6000), null);
+    assert.ok(hitM.call(mkCtx(st, { confirmed: true, checking: false }), 'tok', f, 6000), '前提已确认 → 照常生效');
+    assert.ok(hitM.call(mkCtx(st, null), 'tok', f, 6000), '无前提（普通做市 / 手工等）→ 照常生效');
   });
 }
 
 console.log('C. hard-exit 卖腿形状与常数单一真相源');
 {
   const ctx = { _factorAggregator: { getPostFillBuyStats: () => ({ anchorMs: 1000, cumBuyBnb: 0.004 }) } };
-  check('C1 常数对锁：MM_NO_BUY_EXIT = {minWaitMs:2000, windowMs:8000, maxBuyBnb:0.02}', () => {
-    assert.deepStrictEqual(FourMemeFactorAggregator.MM_NO_BUY_EXIT, { minWaitMs: 2000, windowMs: 8000, maxBuyBnb: 0.02 });
+  check('C1 常数对锁：MM_NO_BUY_EXIT = {minWaitMs:5000, windowMs:8000, maxBuyBnb:0.02}', () => {
+    assert.deepStrictEqual(FourMemeFactorAggregator.MM_NO_BUY_EXIT, { minWaitMs: 5000, windowMs: 8000, maxBuyBnb: 0.02 });
   });
   check('C2 卖腿形状：id=noBuyExit / 全清 / 立即卖 / priority 0 / 无 maxExecutions', () => {
     const s = AbstractTradingEngine.prototype._noBuyExitStrategy.call(ctx, 'tok', { elapsedMs: 3180, cumBuyBnb: 0.0018 });
@@ -184,17 +184,19 @@ console.log('C. hard-exit 卖腿形状与常数单一真相源');
 
 console.log('D. 事故现场复刻（区块链不打羊 10:56:19.5 买入 → 10:56:24.2 无新买盘）');
 {
-  // 场景：成交后到 3.2s 只有一笔 0.0018 BNB 尘埃级买单，其余买单 ≥0.5 BNB 的对照臂不命中
+  // 场景：成交后到 5.18s 只有一笔 0.0018 BNB 尘埃级买单，其余买单 ≥0.5 BNB 的对照臂不命中
   const fa = newFA();
   arm(fa, T0 + 5000); // 成交时刻
-  check('D1 成交后 3.1s 只有 0.0018 买 → _noBuyExitHit 命中（cum 0.0018 < 0.02）', () => {
-    feed(fa, mkTick({ timestamp: T0 + 5000 + 3180, sender_address: 'wDust', bnb_amount: 0.0018 }));
+  check('D1 成交后 5.18s 只有 0.0018 买 → _noBuyExitHit 命中（cum 0.0018 < 0.02；T408 后 3.18s 不再命中）', () => {
+    feed(fa, mkTick({ timestamp: T0 + 5000 + 5180, sender_address: 'wDust', bnb_amount: 0.0018 }));
     const factors = { boughtByPointType: 'mm_early_confirm' };
+    assert.strictEqual(AbstractTradingEngine.prototype._noBuyExitHit.call(
+      { _factorAggregator: fa }, '0xtoken', factors, T0 + 5000 + 3180), null, '3.18s 未到 5s 不命中');
     const h = AbstractTradingEngine.prototype._noBuyExitHit.call(
-      { _factorAggregator: fa }, '0xtoken', factors, T0 + 5000 + 3180);
+      { _factorAggregator: fa }, '0xtoken', factors, T0 + 5000 + 5180);
     assert.ok(h, '应命中');
     assert.ok(Math.abs(h.cumBuyBnb - 0.0018) < 1e-12);
-    assert.strictEqual(h.elapsedMs, 3180);
+    assert.strictEqual(h.elapsedMs, 5180);
   });
   check('D2 对照：成交后 1s 来了一笔像样买单 0.5 BNB → 窗口内后 tick 不命中', () => {
     const fa2 = newFA();
@@ -203,17 +205,17 @@ console.log('D. 事故现场复刻（区块链不打羊 10:56:19.5 买入 → 10
     feed(fa2, mkTick({ timestamp: T0 + 7000, sender_address: 'w2', bnb_amount: 0.004 }));
     const factors = { boughtByPointType: 'market_maker_regular_pit' };
     const h = AbstractTradingEngine.prototype._noBuyExitHit.call(
-      { _factorAggregator: fa2 }, '0xtoken', factors, T0 + 8000);
+      { _factorAggregator: fa2 }, '0xtoken', factors, T0 + 11000);
     assert.strictEqual(h, null);
   });
-  check('D3 成交后 1.9s（未到 minWait）不命中；2.0s 命中（即使只有 0.0018 尘买）', () => {
+  check('D3 成交后 4.9s（未到 minWait）不命中；5.0s 命中（即使只有 0.0018 尘买）', () => {
     const fa3 = newFA();
     arm(fa3, T0 + 5000);
-    feed(fa3, mkTick({ timestamp: T0 + 6900, sender_address: 'wDust', bnb_amount: 0.0018 }));
+    feed(fa3, mkTick({ timestamp: T0 + 9900, sender_address: 'wDust', bnb_amount: 0.0018 }));
     const factors = { boughtByPointType: 'mm_early_confirm' };
     const ctx = { _factorAggregator: fa3 };
-    assert.strictEqual(AbstractTradingEngine.prototype._noBuyExitHit.call(ctx, '0xtoken', factors, T0 + 5000 + 1900), null);
-    assert.ok(AbstractTradingEngine.prototype._noBuyExitHit.call(ctx, '0xtoken', factors, T0 + 5000 + 2000));
+    assert.strictEqual(AbstractTradingEngine.prototype._noBuyExitHit.call(ctx, '0xtoken', factors, T0 + 5000 + 4900), null);
+    assert.ok(AbstractTradingEngine.prototype._noBuyExitHit.call(ctx, '0xtoken', factors, T0 + 5000 + 5000));
   });
   check('D4 成交后 8.1s（已出窗）不命中', () => {
     const fa4 = newFA();
@@ -222,9 +224,9 @@ console.log('D. 事故现场复刻（区块链不打羊 10:56:19.5 买入 → 10
     assert.strictEqual(AbstractTradingEngine.prototype._noBuyExitHit.call(
       { _factorAggregator: fa4 }, '0xtoken', { boughtByPointType: 'mm_early_confirm' }, T0 + 5000 + 8100), null);
   });
-  check('D5 ★T364 事故现场（w0 回测 区块链不打羊 10:56:23 应命中）：成交 19.3s + 同秒 blk53 买 0.1188 + 20s 买 0.004 + 23s 买 0.0018', () => {
+  check('D5 ★T364 事故现场（w0 回测 区块链不打羊）：成交 19.3s + 同秒 blk53 买 0.1188 + 20s 买 0.004 + 23s 买 0.0018 → 23.0s 未到 5s 窗不命中、25.0s 命中', () => {
     // 旧口径（floor 锚）累计 = 0.1188+0.004+0.0018 = 0.1246 ≥ 0.02 → 不命中 → 拖到 10:56:30 下跌止损B −39%；
-    // 新口径（成交次秒起）累计 = 0.004+0.0018 = 0.0058 < 0.02 → 10:56:23 当 tick 命中 → 硬出口全清（+2.6%）
+    // 新口径（成交次秒起）累计 = 0.004+0.0018 = 0.0058 < 0.02；T408 起 minWait=5s：23.0s（elapsed 3.7s）不命中，25.0s（elapsed 5.7s）命中
     const fa = newFA();
     const T = T0 + 19300; // 成交锚 19.3s（亚秒）
     arm(fa, T);
@@ -233,10 +235,12 @@ console.log('D. 事故现场复刻（区块链不打羊 10:56:19.5 买入 → 10
     feed(fa, mkTick({ timestamp: T0 + 23000, sender_address: 'w23', bnb_amount: 0.0018 }));
     const st = fa.getPostFillBuyStats('0xtoken');
     assert.ok(Math.abs(st.cumBuyBnb - 0.0058) < 1e-12, `新口径 cum=${st.cumBuyBnb}（应 0.0058，非旧口径 0.1246）`);
+    assert.strictEqual(AbstractTradingEngine.prototype._noBuyExitHit.call(
+      { _factorAggregator: fa }, '0xtoken', { boughtByPointType: 'mm_early_confirm' }, T0 + 23000), null, '23.0s elapsed 3.7s 未到 5s 窗不命中');
     const h = AbstractTradingEngine.prototype._noBuyExitHit.call(
-      { _factorAggregator: fa }, '0xtoken', { boughtByPointType: 'mm_early_confirm' }, T0 + 23000);
-    assert.ok(h, '23.0s tick 应命中无新买盘硬出口');
-    assert.strictEqual(h.elapsedMs, 3700);
+      { _factorAggregator: fa }, '0xtoken', { boughtByPointType: 'mm_early_confirm' }, T0 + 25000);
+    assert.ok(h, '25.0s tick 应命中无新买盘硬出口');
+    assert.strictEqual(h.elapsedMs, 5700);
     assert.ok(Math.abs(h.cumBuyBnb - 0.0058) < 1e-12);
   });
 }

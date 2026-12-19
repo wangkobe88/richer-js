@@ -3211,7 +3211,7 @@ class AbstractTradingEngine extends ITradingEngine {
    * T347 做市币成交后无新买盘硬出口（卖侧；做市三类型持仓）：成交后 MIN_WAIT~WINDOW 内，任一 tick
    * 到达时若「成交后累计外部买入额 < MAX_BUY_BNB」→ 返回 { elapsedMs, cumBuyBnb, anchorMs }，否则 null。
    * 两引擎持仓 tick 路径在 premise / T333 之后、引擎级止损之前调用（_emitNoBuyExitSell 硬出口）。
-   * 参数单一真相源=FA 静态 MM_NO_BUY_EXIT（minWaitMs 2000 / windowMs 8000 / maxBuyBnb 0.02）。
+   * 参数单一真相源=FA 静态 MM_NO_BUY_EXIT（minWaitMs 5000 / windowMs 8000 / maxBuyBnb 0.02；T408 改 5s）。
    */
   _noBuyExitHit(tokenAddress, factors, nowMs) {
     if (!factors || !isMarketMakerBuyType(factors.boughtByPointType)) return null;

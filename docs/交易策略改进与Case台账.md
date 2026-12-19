@@ -12391,3 +12391,12 @@ AND tradedBlkCount >= 3 AND minMaxBlockSpan >= 3
 
 - **ROI 主导下的变化**：净额最优 ≠ ROI 最优（如 `firstBlockBuyAmountSharePct` 净额最优 ≥6.68 ROI 15.65% vs ROI 最优 ≥12.17 ROI 21.42%）；`actTotalBnb` / `bundle2Wallet` / `tradesPerSec` 的 ROI 头名都落在小 n（15）档，n≥20 档仍分别有 33.23% / 33.54% / 35.12%，须防过拟合；`famousHoldSharePct ≤12.38`、`blockGapLe1Pct16 ≥93.75`、`bundleBlockDensity ≤88.89` 的 ROI 提升仅 3~5pt，优先级应下调。
 - 以 ROI ≥7.8%+且机制清晰的首选：`devSelfBuy` 下限（40.6% 胜 / 26.89% ROI，n32）、`top2HolderCircPct` 下限（38.5% / 28.56%，n26）、`bundle2Wallet` 上限（53.3% / 51.20%，n15；n20 档 33.54%）、`tradesPerSec` 上限（40% / 35.12%，n20）、`sinceLaunchTrades` 下限（36.4% / 28.60%，n22）、`firstBlockBuyAmountSharePct` 下限（43.8% / 21.42%，n32）。
+
+## T408 T347「做市币成交后无新买盘」硬出口等待窗 minWaitMs 2000 → 5000（引擎机制；2026-12-19 用户裁定）
+
+**用户裁定（2026-12-19）**：看实验 `de54dc95-49ca-416e-a5a7-00927c530424` 信号页票 `0xbdfa26b1ab6ff8069466c25f694394bce4297777` 的卖信号「做市币无新买盘离场(成交后 2.5s 累计外部买 0.000B)」：「我认为 2.5秒有点太短了，我拍一个，改成 5 秒吧」。
+
+**改动**：`src/services/FourMemeFactorAggregator.js` `MM_NO_BUY_EXIT_MIN_WAIT_MS` 2000 → 5000（`MM_NO_BUY_EXIT = {minWaitMs:5000, windowMs:8000, maxBuyBnb:0.02}`；windowMs / maxBuyBnb 不变）。`_noBuyExitHit` 判定窗变为成交后 [5000, 8000] ms 内任一 tick 到达且成交后累计外部买入 < 0.02 BNB → 立即全清；两引擎挂点、硬出口卖腿形状、`mm_exit` 离场归类、前提让位均不变（仅改阈值常量；注释同步「5~8 秒」）。纯引擎级机制，策略包 / PT / FP / SPT 零改动。
+**影响面**：回测/虚拟/live 一致（同一常量）；已运行中的实验与实盘进程需重启后生效；原 2~5s 内本会触发的 noBuyExit 信号推迟到 5s 判（若 5s 前已有外部买入 ≥0.02B 则不再触发，交回其它卖腿）。
+
+**单测**：`test/_test_mm_no_buy_exit.cjs` 真值表按 5000 更新（B1/B2 边界 4999/5000/8000/8001、B3/B5 判定时刻、C1 常数对锁、D1/D3/D5 时间轴：23.0s elapsed 3.7s 不再命中、25.0s elapsed 5.7s 命中），27/27 通过；`_test_early_slam_exit.cjs` 20/20、`_test_mm_no_buyer_after_first_wave.cjs` 13/13 通过。

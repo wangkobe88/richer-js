@@ -175,7 +175,9 @@ const FIRST_BLOCK_BUYER_EXIT_DOWNTREND = Object.freeze({
 //   阈值放宽到 0.05 翻负；无差别早卖对照 −4.3~−5.5 B。
 // T364（2026-12-17）：累计起点改「成交锚所在整秒的下一秒」（成交当秒买单不计——回测亚秒成交后同秒
 //   后续块 tick 带整秒 timestamp 曾把入场瞬间 0.1188B 买盘算成「成交后新买盘」掩盖无新买盘；w0 案源）。
-const MM_NO_BUY_EXIT_MIN_WAIT_MS = 2000;
+// T408（2026-12-19 用户裁定「2.5秒有点太短了，我拍一个，改成 5 秒吧」）：minWaitMs 2000 → 5000
+//   （任一 tick 判定窗 [5000, 8000] 内；windowMs / maxBuyBnb 不变）。
+const MM_NO_BUY_EXIT_MIN_WAIT_MS = 5000;
 const MM_NO_BUY_EXIT_WINDOW_MS = 8000;
 const MM_NO_BUY_EXIT_MAX_BUY_BNB = 0.02;
 // T379 早期做市「单块砸盘太狠 + 没有像样承接 → 立即全清」硬出口（卖侧；2026-12-18 用户裁定「好，这么落吧」；
