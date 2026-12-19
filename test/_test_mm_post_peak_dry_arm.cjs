@@ -1,6 +1,6 @@
 #!/usr/bin/env node
 'use strict';
-// T402 续三：做市买点帧门·峰后流动性枯竭臂 mm_post_peak_dry（FP130 / PT262）零 DB 零网络单测
+// T402 续三：做市买点帧门·峰后流动性枯竭臂 mm_post_peak_dry（FP131 / PT263）零 DB 零网络单测
 // 判据 = FA 既有键 postPeakLiqPct < 16（峰后流动性比 %：自首笔起逐秒成交额里，峰值秒之后有成交各秒成交额
 //   中位数 ÷ 峰值秒 ×100；null=峰值就在此刻/键缺席 → fail-open 不命中）
 // 静态依据：T400 五窗 mm_early_confirm（age>=4 ∧ actTotalBnb>=2.1）189 回合，命中 24 回合（胜 3 / 12.5%）
@@ -33,14 +33,14 @@ const cleanSnapshot = () => ({ ticks: [{ dt: 400 }], wallets: [{ maxBuyBnb: 0.29
 const viaReg = (policy, tf) => FP.evaluateFactorPreBuy(cleanSnapshot(), { armAllow: policy.factorCheckArmActivate, armExempt: policy.factorCheckArmExempt, trendFactors: tf });
 
 console.log('A. 纯函数真值表 + 版本与注册');
-check('A1 版本 FP130 / PT262；常量 16；注册：显式激活臂集末位、门码 [本臂]、类别=点位形态', () => {
-  assert.strictEqual(FP.FACTOR_PREBUY_VERSION, 'FP130');
-  assert.strictEqual(PTR.POINT_TYPE_VERSION, 'PT262');
+check('A1 版本 FP131 / PT263；常量 16；注册：显式激活臂集末位、门码 [本臂]、类别=点位形态', () => {
+  assert.strictEqual(FP.FACTOR_PREBUY_VERSION, 'FP131');
+  assert.strictEqual(PTR.POINT_TYPE_VERSION, 'PT263');
   assert.strictEqual(FP.MM_POST_PEAK_DRY_MAX_POST_PEAK_LIQ_PCT, LINE);
   assert.ok(FP.ACTIVATION_ONLY_ARM_CODES.has(ARM));
-  assert.strictEqual([...FP.ACTIVATION_ONLY_ARM_CODES].slice(-2)[0], ARM, '显式激活臂集末位');
+  assert.strictEqual([...FP.ACTIVATION_ONLY_ARM_CODES].slice(-3)[0], ARM, '显式激活臂集末位');
   assert.deepStrictEqual(FP.GATE_ARM_CODES[ARM], [ARM]);
-  assert.strictEqual(Object.keys(FP.GATE_ARM_CODES).slice(-2)[0], ARM, '门码表末位');
+  assert.strictEqual(Object.keys(FP.GATE_ARM_CODES).slice(-3)[0], ARM, '门码表末位');
   assert.strictEqual(FP.factorGateCategory(ARM), 'entry');
   assert.strictEqual(FP.FACTOR_GATE_CATEGORY_BY_ID[ARM], 'entry');
 });
@@ -64,7 +64,7 @@ console.log('B. 激活面 / 门层分派');
 check('B1 激活面=仅 mm_early_confirm（早买待确认清单末位本臂）；普通做市币/后段/强势做市/其余类型一律不激活', () => {
   const on = PTR.POINT_TYPES.filter((t) => ((t.policy || {}).factorCheckArmActivate || []).includes(ARM)).map((t) => t.id);
   assert.deepStrictEqual(on, [EARLY_ID]);
-  assert.strictEqual(EARLY_POLICY()[EARLY_POLICY().length - 2], ARM, '早买待确认清单倒数第二（续四 mm_first_big_buy_blocks 末位）');
+  assert.strictEqual(EARLY_POLICY()[EARLY_POLICY().length - 3], ARM, '早买待确认清单倒数第二（续四 mm_first_big_buy_blocks 末位）');
   assert.ok(!pol(MM_ID).factorCheckArmActivate.includes(ARM), '普通做市币不激活');
   assert.ok(!pol('market_maker_late_pit').factorCheckArmActivate.includes(ARM), '后段做市不激活');
   assert.ok(!pol('market_maker_rhythm_pit').factorCheckArmActivate.includes(ARM), '强势做市不激活');
@@ -106,19 +106,19 @@ check('C2 信号页镜像 + 模板版本 ≥487 + 源码锁（版本/常量/臂�
   const rsrc = fs.readFileSync(path.join(ROOT, 'src/market-analysis/point-type-router.js'), 'utf8');
   const js = fs.readFileSync(path.join(ROOT, 'src/web/static/js/experiment_signals.js'), 'utf8');
   const html = fs.readFileSync(path.join(ROOT, 'src/web/templates/experiment_signals.html'), 'utf8');
-  assert.ok(fp.includes("const FACTOR_PREBUY_VERSION = 'FP130';"));
+  assert.ok(fp.includes("const FACTOR_PREBUY_VERSION = 'FP131';"));
   assert.ok(fp.includes('const MM_POST_PEAK_DRY_MAX_POST_PEAK_LIQ_PCT = 16;'));
   assert.ok(fp.includes('function armMmPostPeakDry(tf)'));
   assert.ok(fp.includes("id: 'mm_post_peak_dry'"));
   assert.ok(fp.includes("const mmPostPeakDryCode = mmPostPeakDry.hit ? ['mm_post_peak_dry'] : [];"));
-  assert.ok(fp.includes('...mmNoBuyerAfterFirstWaveCode, ...mmRecentBlockRiseCode, ...mmPostPeakDryCode, ...mmFirstBigBuyBlocksCode];'));
-  assert.ok(fp.includes('mmDevPartialSell, mmNoBuyerAfterFirstWave, mmRecentBlockRise, mmPostPeakDry, mmFirstBigBuyBlocks, holderTrendLoss,'));
+  assert.ok(fp.includes('...mmNoBuyerAfterFirstWaveCode, ...mmRecentBlockRiseCode, ...mmPostPeakDryCode, ...mmFirstBigBuyBlocksCode, ...mmFirstBigBuyStaleCode];'));
+  assert.ok(fp.includes('mmDevPartialSell, mmNoBuyerAfterFirstWave, mmRecentBlockRise, mmPostPeakDry, mmFirstBigBuyBlocks, mmFirstBigBuyStale, holderTrendLoss,'));
   assert.ok(fp.includes('MM_POST_PEAK_DRY_MAX_POST_PEAK_LIQ_PCT, armMmPostPeakDry,'));
-  assert.ok(rsrc.includes("const POINT_TYPE_VERSION = 'PT262';"));
-  assert.ok(rsrc.includes("'mm_no_buyer_after_first_wave', 'mm_post_peak_dry', 'mm_first_big_buy_blocks'],"), '注册表早买清单末位');
+  assert.ok(rsrc.includes("const POINT_TYPE_VERSION = 'PT263';"));
+  assert.ok(rsrc.includes("'mm_no_buyer_after_first_wave', 'mm_post_peak_dry', 'mm_first_big_buy_blocks', 'mm_first_big_buy_stale'],"), '注册表早买清单末位');
   assert.ok(/mm_post_peak_dry:\s*'entry'/.test(js));
   const v = Number(/experiment_signals\.js\?v=(\d+)/.exec(html)[1]);
-  assert.ok(v >= 488, `模板版本 ${v}`);
+  assert.ok(v >= 489, `模板版本 ${v}`);
 });
 
 console.log('D. 真 FA 端到端（逐秒成交额 → postPeakLiqPct → 早买真 policy）');

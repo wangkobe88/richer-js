@@ -12101,3 +12101,18 @@ AND tradedBlkCount >= 3 AND minMaxBlockSpan >= 3
 2. **P1 候选门臂方向（需用户看信号页+裁定机制）**：famous 轻中度参与带（`famousLifetimeBuyBnb (0.3,0.6)` 或同簇 `famousBuySharePct [2.62,4.07]`/`famousCopyWalletCircPct [4.68,11.15]`）；`smartBigPosRemainPct (5,35)`；`marketCap [17,19.25)`；`firstBlockRiseFromLaunchPct >=85`；`riseLegAmplPct <5.58`；`famousSellPendingSec >136`。全部应作为「触发帧当场拒」的显式激活臂候选（仅 HHR policy），带空值 fail-open，落前先看命中票（尤其 marketCap 带/区间边界）并跑引擎 A/B；本轮未自行设缺省。
 3. **P2 触发/现有臂调线复核**：`tokenAgeSec<1800` 上界（弱、概念张力）；`chg60Pct` 现有 60s_band 下界/中段（0–1%、5.2–7.3% 偏弱）；`marketCap` 上限 17（ROI 交易）；`famous-only` 若要求 smart；现有臂 peak_dry/thin_turnover/ma60 阈值静态线索——均仅静态方向，需 A/B。
 4. **方法学留档**：置换校准证明本样本全空间阈值/区间扫描不具备统计显著性；以后同臂扫描报告必须带置换/null 或跨独立窗验证，不能只报「五窗全负」；`gmgnProfiledBuyerPct` 属于前视快照键，严禁当门臂；`mmShapeBrokenStrictSec` 零值=trig1 代理，不能当形态因子；任何候选必须先过机制解释（谁在买/为什么亏）与信号页肉眼检查。
+
+## T402 续五 `mm_early_confirm` 新增首个大买入块距今过久门 `mm_first_big_buy_stale`（`tokenAgeSecSinceFirstBigBuy08 > 20`；FP131 / PT263，2026-12-19）
+
+*起因（用户）*：看 B0=0.8 `bigAgeSec > 11` 的 14 回合 / 13 个信号页后指出「这个怕误伤，因为 BPrice 温暖小羊 都算好票，但是确实偏弱，我的建议是加 bigAgeSec <= 18 控住 全世界都是中国的等 极端情况就好」→ mid-turn 修订「bigAgeSec <= 20 吧，怕误伤」。
+
+*静态依据（T400 五窗 `mm_early_confirm` 剩余 189 回合：`tokenAgeSec >= 4 ∧ actTotalBnb >= 2.1`；指标主列胜率 + ROI）*：
+- `tokenAgeSecSinceFirstBigBuy08 > 20` 命中 1 回合：全世界都是中国的（38s，胜 0 / ROI −3.40%）；BPrice（12s）/ 温暖小羊（17s）/ 熊走（19s）/ SATS 两回合（15s/19s）全部 ≤20 放行（不误伤）。
+- 与续四块数门叠加后（任一成立即拒）：续四命中 43 回合（胜 12 / 27.9% / ROI 2.69%）；续五命中 1 回合（胜 0 / ROI −3.40%）；无交叠合计 44 回合（胜 12 / 27.3% / ROI 2.55%）→ 保留 145 回合（胜 56 / 38.6% / ROI 18.04%）；对比续四单独保留 146 回合（胜 38.4% / ROI 17.90%）、基线 189 回合（胜 36.0% / ROI 14.44%）。
+
+*改动*：
+- `src/market-analysis/factor-pre-buy-check.js`：`FACTOR_PREBUY_VERSION` FP130 → **FP131**；新增常量 `MM_FIRST_BIG_BUY_STALE_MAX_AGE_SEC = 20`、纯函数 `armMmFirstBigBuyStale(tf)`（`tokenAgeSecSinceFirstBigBuy08 > 20`；键缺席/null/非有限数 fail-open），显式激活臂 `mm_first_big_buy_stale`（类别 `entry`，门行 label「点位形态·首个大买入块距今过久」）；注册到 `FACTOR_GATE_CATEGORY_BY_ID` / `GATE_ARM_CODES` / `ACTIVATION_ONLY_ARM_CODES` 末位 / gate row / evalArm / onlyHits / buildFactorGates / 导出。
+- `src/market-analysis/point-type-router.js`：`POINT_TYPE_VERSION` PT262 → **PT263**；仅 `mm_early_confirm` policy `factorCheckArmActivate` 末尾追加 `'mm_first_big_buy_stale'`（普通做市币/后段/强势做市及其它类型 policy/判据零改动；主包 P29 condition 不动，无需重新部署主包）。
+- 信号页镜像：`experiment_signals.js` 加 `mm_first_big_buy_stale: 'entry'`；模板 `?v=488 → 489`。`scripts/mm-early-study/ab-definition-confirm.cjs` `EARLY_ONLY_ARMS` 追加。
+- 单测：新增 `test/_test_mm_first_big_buy_stale_arm.cjs`（10 断言：真值表/20 恰线/− 两边边界/null fail-open/仅早买激活/与续四链序/门行/源码锁/真 FA 端到端）；同步 40+ 相关臂测试版本、尾偏移、门数（83→84 门码 / 94→95 门行，gate_layer 98→99）、早买 policy 卡 17→18、模板 489、`_test_fp_arm_prune`（54）及分类计数（22→23）。
+- 实盘说明：当前实盘 `00057948` 仍运行启动时 v166/PT258/FP128（未重启）；重启后加载主包 v168/PT263/FP131。引擎 A/B 尚未跑。

@@ -231,6 +231,7 @@ const FACTOR_GATE_CATEGORY_BY_ID = {
   mm_recent_block_rise: 'entry', // T395 做市买点帧门·近期单块急拉（仅后段做市激活；recentMaxBlockRisePct>=40）
   mm_post_peak_dry: 'entry', // T402 续三 做市买点帧门·峰后流动性枯竭（仅 mm_early_confirm 激活；postPeakLiqPct<16）
   mm_first_big_buy_blocks: 'liquidity', // T402 续四 首个大买入块后有交易块数不足（仅 mm_early_confirm 激活；tradedBlkCountSinceFirstBigBuy05/08<5）
+  mm_first_big_buy_stale: 'entry', // T402 续五 首个大买入块距今过久（仅 mm_early_confirm 激活；tokenAgeSecSinceFirstBigBuy08>20）
   stall_restart: 'pathway',
   // TPA 持仓因子门行（独立门段 FP 之后：钱包画像版「像样的买家和主力」；2026-11-29）
   tpa_position: 'participation',
