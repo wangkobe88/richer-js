@@ -146,6 +146,8 @@ function buildFactorValuesForTimeSeries(factorResults) {
     fallLegDepthPct: factorResults.fallLegDepthPct ?? null,
     // T280c 全史最长 tick 静默秒（冷寂坑「买前存在过 ≥5 分钟断流段」判据键；单调锁存）
     maxTickGapSec: factorResults.maxTickGapSec ?? null,
+    // T405 交易途中(空窗前累计交易>20笔)最长 tick 静默秒（high_hold_gap90 判据键）
+    maxTickGapAfter20TradesSec: factorResults.maxTickGapAfter20TradesSec ?? null,
     // T392 最近一次 ≥300s 长断档结束距 now 秒数（high_hold_long_gap 恢复期豁免判据键）
     secSinceLastLongTickGap: factorResults.secSinceLastLongTickGap ?? null,
     // T395 单块价格涨幅两键（mm_recent_block_rise 判据键 + 全史观察键）

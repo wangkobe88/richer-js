@@ -849,6 +849,8 @@ function scenarioFactorKeys(FA, baselineKeys) {
         'fallLegSecAfterEntry', 'fallLegDepthPctAfterEntry',
         // T280c 全史最长 tick 静默秒（冷寂坑「买前存在过 ≥5 分钟断流段」判据键）
         'maxTickGapSec',
+        // T405 交易途中(空窗前累计交易>20笔)最长 tick 静默秒（high_hold_gap90 判据键；前20笔内空窗不计）
+        'maxTickGapAfter20TradesSec',
         // T280d 剔 notorious 后的 famous 参与钱包数（冷寂坑「≥2 个 famous 参与」判据键）
         'famousParticipantWallets',
         // T280e 买前 30s 涌入钱包数（捆绑合一；FP59 crowd_buy_in 判据键）

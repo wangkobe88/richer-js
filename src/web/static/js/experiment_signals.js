@@ -235,6 +235,7 @@ const FACTOR_GATE_CATEGORY_BY_ID = {
   mm_launch_break_big_age: 'entry', // T402 续六 长期交易后破发（仅 mm_early_confirm 激活；minVsFirstPricePct<0 ∧ tokenAgeSecSinceFirstBigBuy08>11）
   mm_holder_recent4_no_growth: 'participation', // T404 最近4个有成交块持有者净不增长（仅 mm_early_confirm 激活；holderRecent4BlockNetChange<=0）
   mm_holder_fast_drawdown_rebound: 'participation', // T404 持有者快速深回撤又拉回（仅 mm_early_confirm 激活；holderFastDrawdownHit==1）
+  high_hold_gap90: 'liquidity', // T405 高点站住臂·交易途中90秒空窗（仅 high_hold_retail 激活；maxTickGapAfter20TradesSec>90 ∧ famousLifetimeBuyBnb<1.0；前期20笔豁免/高热famous≥1.0豁免）
   stall_restart: 'pathway',
   // TPA 持仓因子门行（独立门段 FP 之后：钱包画像版「像样的买家和主力」；2026-11-29）
   tpa_position: 'participation',

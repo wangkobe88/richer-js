@@ -1093,6 +1093,10 @@ const BURST_STALL_GAP_MS = 30000;
 // T392 长断档结束时刻记录线：相邻有效 tick 间隔 ≥300s（与 T280c maxTickGapSec / high_hold_long_gap 同线）
 // ——记录「最近一次长断档结束（恢复第一笔 tick）的 ts」供恢复期豁免键 secSinceLastLongTickGap 现算。
 const LONG_TICK_GAP_RECORD_MIN_SEC = 300;
+// T405（FP134/PT266）高点站住臂·交易途中 90 秒空窗门原料：空窗前累计交易 ≤20 笔属前期薄盘豁免，
+// 只统计「空窗开始前累计交易 >20 笔」的相邻有效 tick 间隔；恢复首笔 tick 进入时 state.tradeCount
+// 已在 processTick 顶部自增（含当前笔），故空窗前累计笔数 = state.tradeCount - 1。
+const TICK_GAP_AFTER_EARLY_TRADES = 20;
 // T395 近期单块急拉门（做市买点帧门 mm_recent_block_rise）近窗：只统计买点前 30s 内已结算块的最大单块涨幅 %
 // （相邻可靠价块收盘对涨幅；与 maxBlockDropPct 同结算点同口径；W=30s——t384 五窗 late_pit 静态 20~40s 均负）
 const BLOCK_RISE_RECENT_WINDOW_MS = 30000;
@@ -2979,6 +2983,11 @@ class FourMemeFactorAggregator extends EventEmitter {
         if (_prevTickAt !== null && ts > _prevTickAt) {
             const _gapSec = (ts - _prevTickAt) / 1000;
             if (state._maxTickGapSec === null || _gapSec > state._maxTickGapSec) state._maxTickGapSec = _gapSec;
+            // T405：空窗开始前累计交易 >20 笔才计入（前 20 笔内为前期薄盘豁免）；state.tradeCount 已含当前恢复笔
+            if ((state.tradeCount - 1) > TICK_GAP_AFTER_EARLY_TRADES
+                && (state._maxTickGapAfter20TradesSec === null || _gapSec > state._maxTickGapAfter20TradesSec)) {
+                state._maxTickGapAfter20TradesSec = _gapSec;
+            }
             // T392：≥300s 长断档结束时刻（本笔=恢复首笔 tick）；high_hold_long_gap 恢复期豁免原料
             if (_gapSec >= LONG_TICK_GAP_RECORD_MIN_SEC) state._lastLongTickGapEndAt = ts;
         }
@@ -4871,6 +4880,7 @@ class FourMemeFactorAggregator extends EventEmitter {
             _secVol: [], // T315 续七 自首笔 tick 起逐秒成交额稀疏数组（下标=距首笔的整秒；postPeakLiqPct 原料；只累计首 10 分钟）
             lastTickAt: null,
             _maxTickGapSec: null, // T280c 全史最长 tick 静默秒（单调锁存；首笔前 null）
+            _maxTickGapAfter20TradesSec: null, // T405 交易途中(空窗前累计交易>20笔)最长 tick 静默秒（单调锁存；首笔前/前20笔内 null）
             _lastLongTickGapEndAt: null, // T392 最近一次 ≥300s tick 断档结束（恢复首笔 tick）的 ts（首笔前/无长断档 null）
             _lastTickGapSec: null, // T358 最近一个 tick 间隔秒（当前 tick 与上一 tick 的 ts 差；首笔前 null）
             _lastTickGapBlocks: null, // T358 最近一个块间隔（当前 tick 与上一 tick 块号差；首笔前 null）
@@ -8479,6 +8489,7 @@ class FourMemeFactorAggregator extends EventEmitter {
         if (need('max5sRisePct')) factors.max5sRisePct = state._max5sRisePct ? parseFloat((state._max5sRisePct * 100).toFixed(2)) : 0;
         if (need('max10sDropPct')) factors.max10sDropPct = state._max10sDropPct ? parseFloat(state._max10sDropPct.toFixed(2)) : 0;
         if (need('maxTickGapSec')) factors.maxTickGapSec = state._maxTickGapSec != null ? parseFloat(state._maxTickGapSec.toFixed(2)) : null;
+        if (need('maxTickGapAfter20TradesSec')) factors.maxTickGapAfter20TradesSec = state._maxTickGapAfter20TradesSec != null ? parseFloat(state._maxTickGapAfter20TradesSec.toFixed(2)) : null;
         if (need('entryBundleBuyClusters')) factors.entryBundleBuyClusters = state._entryBundleBuyClusters || 0;
         if (need('entryBundlePairGapSec')) {
             factors.entryBundlePairGapSec = state._entryBundlePairMinGapSec == null
@@ -10447,6 +10458,8 @@ class FourMemeFactorAggregator extends EventEmitter {
             // T280c 全史最长 tick 静默秒（单调锁存——fire 前历史里「存在过 ≥N 断流段」的判据键；
             // null=票史不足两笔 tick）
             maxTickGapSec: state._maxTickGapSec != null ? parseFloat(state._maxTickGapSec.toFixed(2)) : null,
+            // T405 交易途中(空窗前累计交易>20笔)最长 tick 静默秒（high_hold_gap90 判据键；前 20 笔内空窗不计；无则 null fail-open）
+            maxTickGapAfter20TradesSec: state._maxTickGapAfter20TradesSec != null ? parseFloat(state._maxTickGapAfter20TradesSec.toFixed(2)) : null,
             // T392 最近一次 ≥300s 长断档结束（恢复首笔 tick）距 now 秒数（无长断档=null）；
             // high_hold_long_gap 恢复期豁免判据（<600s 未恢复才拦）；as-of 走 now，禁 Date.now
             secSinceLastLongTickGap: state._lastLongTickGapEndAt != null

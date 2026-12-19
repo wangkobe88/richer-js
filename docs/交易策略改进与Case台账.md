@@ -12331,3 +12331,15 @@ AND tradedBlkCount >= 3 AND minMaxBlockSpan >= 3
 3. **专项三键的优化方向**：curVs 中段 (100,210] 最差（−0.757，5/5 窗负）但下界切点在 98.3 赢家边界前（cliff）；act 收紧下界无收益、去 act 轨=只留 curVs≤100（20 回合 ROI 29.3%）；age 下限抬高到 ~4.7（−0.293，4/5 窗负）是唯一正方向、上界无意义。
 4. **不可动**：`tradesPerSecSinceLaunch` / `tradedBlkCount` / `minMaxBlockSpan` / `famousLifetimeBuyN` / `top1HolderSupplyPct` 现有侧收紧全部切正钱；`famousBuySharePct`/`famousHoldSharePct` 上界调整只切小负。
 5. **口径提醒**：以上都是「在 67 回合已成交集合上连续切」的静态结果，改 condition 在引擎里=不触发/延后触发（非纯拒），且同键的相邻切点多在 ±1 回合之间跳动；任何落地前先核机制 + 看信号页票 + 引擎 A/B（红线 15/16），不要叠组合。
+
+## T406 高点站住臂 `high_hold_retail` 新增交易途中 90 秒空窗门 `high_hold_gap90`（前期≤20笔 / 高热 famous≥1.0 豁免；FP134 / PT266，2026-12-19）
+
+**用户裁定（2026-12-19）**：「将出现空窗大于 90 秒的代币控住，原因是，在交易途中出现这么大的空窗期，一般来讲是流动性出了问题，买入点位容易是随机形成的。但是前期/高热票需要豁免，例如 0x402d4b9a…7777 在非常前期出现了一个空窗，0xe3ca2dee…ffff 的交易也出现一个高点的停滞交易期（交易额度足够，famous 参与足够）」→「落 期=空窗前累计交易≤20 笔，高热=famous≥1.0 的 90 秒空窗门。」；并要求记忆：分析尽量给 ROI，BNB 绝对值意义不大；ROI 需要足够高（链上交易磨损约 7%，低胜率策略无意义；历史集合优化上线后还会有折损，须在符合业务理解前提下提升 ROI）。
+
+**口径与实现**：
+- FA 新键 `maxTickGapAfter20TradesSec`（`FourMemeFactorAggregator.js`）：只统计「空窗开始前累计交易 >20 笔」的相邻有效 tick 间隔（单段单调取最大；首笔前/前 20 笔内为 null fail-open）；恢复首笔 tick 进来时 `state.tradeCount` 已含当前笔，故空窗前累计笔数 = `tradeCount - 1`；`tradeCount` 为 FA 全量 tick 计数（回测尘门跳过尘 tick 与回放非尘口径一致）；state 初始化 `_maxTickGapAfter20TradesSec: null`；subset/full factor map 与 FactorBuilder 时序快照同步落键。
+- FP 新显式激活臂 `high_hold_gap90`（类别 `liquidity`「流动性·交易途中90秒空窗」）：`maxTickGapAfter20TradesSec > 90 ∧ famousLifetimeBuyBnb < 1.0` → 拒；前 20 笔内前期空窗由 FA 键直接排除，famous≥1.0（高热票）在臂内豁免；键缺席/非有限数 fail-open；恒算展示、仅 policy `factorCheckArmActivate` 激活才拦（仅 `high_hold_retail` 激活，追加激活清单末位；触发帧当场拒、不推迟，触发层 condition 零改动）；旧 `high_hold_long_gap`（maxTickGapSec≥300 ∧ 恢复<600s）保持不动。
+- 注册：`FACTOR_PREBUY_VERSION FP133→FP134`、`POINT_TYPE_VERSION PT265→PT266`；`high_hold_retail` policy `factorCheckArmActivate` 末尾追加 `high_hold_gap90`；信号页映射 `high_hold_gap90:'liquidity'` + 模板 `experiment_signals.js?v=491→492`。
+- 静态依据（T400 五窗 147 回合，全部按胜率/ROI）：基线 147 回合胜率 53.1% / ROI +20.84%；本门命中 37 回合胜率 45.9% / ROI −0.55%；保留 110 回合胜率 55.5% / ROI +28.03%。示例 🧲 `0x402d4b9a…7777` 空窗开始前仅 3 笔（前期豁免）本回合 ROI +43.0%；ALM `0xe3ca2dee…ffff` famous 2.44/6 笔（famous≥1.0 高热豁免）本回合 ROI +36.8%。静态只定方向，本次未补引擎五窗 A/B；按红线 15/16 如上线前跑批须在 182 按目标提交版本核对。
+- 口径注：FA state 重置/prune 复流会重置 `tradeCount` 与 `_maxTickGapAfter20TradesSec`（旧票从前 20 笔重新计）；全历史回放与 FA 现行 `maxTickGapSec` 在 147 中有 2 票差（通/ISO13133 旧前置空窗被状态重置丢），本门按现行 FA state 口径实现。
+- 单测：新增 `test/_test_high_hold_gap90_arm.cjs`（A1~A5 FA 边界/前期豁免/篡改窗口最大值、B1~B3 真值表/缺口/示例票、C1~C4 policy/门层/行展示、D1~D2 版本/注册/镜像源码锁，14 断言，零 DB 零网络）；同步 `_test_high_hold_gate_arms.cjs` / `_test_fourmeme_fa_factors.cjs` / 相关臂与门层单测（版本/臂集尾位/门行数）。

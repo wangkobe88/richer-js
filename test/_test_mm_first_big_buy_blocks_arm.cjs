@@ -1,6 +1,6 @@
 #!/usr/bin/env node
 'use strict';
-// T402 续四：首个较大买入块锚定因子 + 做市买点帧门 mm_first_big_buy_blocks（FP133 / PT265）零 DB 零网络单测
+// T402 续四：首个较大买入块锚定因子 + 做市买点帧门 mm_first_big_buy_blocks（FP134 / PT266）零 DB 零网络单测
 // 判据 = FA 新键析取式：tradedBlkCountSinceFirstBigBuy05 < 5 OR tradedBlkCountSinceFirstBigBuy08 < 5
 //   （首个大买入块 = 块买入额 ≥0.5 / 0.8 BNB 的首个块；自该块起有交易块数不足 5 → 拒；键缺席/非有限数 fail-open）
 // 静态依据：T400 五窗 mm_early_confirm（age>=4 ∧ actTotalBnb>=2.1）189 回合，任一 <5 命中 43 回合（胜 27.9% /
@@ -44,14 +44,14 @@ const viaReg = (policy, tf) => FP.evaluateFactorPreBuy(cleanSnapshot(), {
 const viaArm = (tf) => FP.evaluateFactorPreBuy(cleanSnapshot(), { armAllow: [ARM], trendFactors: tf });
 
 console.log('A. 纯函数真值表 + 版本与注册');
-check('A1 版本 FP133 / PT265；常量 5；注册：显式激活臂集末位、门码 [本臂]、类别=活跃度流动性', () => {
-  assert.strictEqual(FP.FACTOR_PREBUY_VERSION, 'FP133');
-  assert.strictEqual(PTR.POINT_TYPE_VERSION, 'PT265');
+check('A1 版本 FP134 / PT266；常量 5；注册：显式激活臂集末位、门码 [本臂]、类别=活跃度流动性', () => {
+  assert.strictEqual(FP.FACTOR_PREBUY_VERSION, 'FP134');
+  assert.strictEqual(PTR.POINT_TYPE_VERSION, 'PT266');
   assert.strictEqual(FP.MM_FIRST_BIG_BUY_BLOCKS_MIN_COUNT, LINE);
   assert.ok(FP.ACTIVATION_ONLY_ARM_CODES.has(ARM));
-  assert.strictEqual([...FP.ACTIVATION_ONLY_ARM_CODES].slice(-5)[0], ARM, '显式激活臂集末位');
+  assert.strictEqual([...FP.ACTIVATION_ONLY_ARM_CODES].slice(-6)[0], ARM, '显式激活臂集末位');
   assert.deepStrictEqual(FP.GATE_ARM_CODES[ARM], [ARM]);
-  assert.strictEqual(Object.keys(FP.GATE_ARM_CODES).slice(-5)[0], ARM, '门码表末位');
+  assert.strictEqual(Object.keys(FP.GATE_ARM_CODES).slice(-6)[0], ARM, '门码表末位');
   assert.strictEqual(FP.factorGateCategory(ARM), 'liquidity');
   assert.strictEqual(FP.FACTOR_GATE_CATEGORY_BY_ID[ARM], 'liquidity');
 });
@@ -130,15 +130,15 @@ check('C2 信号页镜像 + 模板版本 ≥488 + 源码锁（版本/常量/臂�
   const js = fs.readFileSync(path.join(ROOT, 'src/web/static/js/experiment_signals.js'), 'utf8');
   const html = fs.readFileSync(path.join(ROOT, 'src/web/templates/experiment_signals.html'), 'utf8');
   const fb = fs.readFileSync(path.join(ROOT, 'src/trading-engine/core/FactorBuilder.js'), 'utf8');
-  assert.ok(fp.includes("const FACTOR_PREBUY_VERSION = 'FP133';"));
+  assert.ok(fp.includes("const FACTOR_PREBUY_VERSION = 'FP134';"));
   assert.ok(fp.includes('const MM_FIRST_BIG_BUY_BLOCKS_MIN_COUNT = 5;'));
   assert.ok(fp.includes('function armMmFirstBigBuyBlocks(tf)'));
   assert.ok(fp.includes("id: 'mm_first_big_buy_blocks'"));
   assert.ok(fp.includes("const mmFirstBigBuyBlocksCode = mmFirstBigBuyBlocks.hit ? ['mm_first_big_buy_blocks'] : [];"));
-  assert.ok(fp.includes('...mmPostPeakDryCode, ...mmFirstBigBuyBlocksCode, ...mmFirstBigBuyStaleCode, ...mmLaunchBreakBigAgeCode, ...mmHolderRecent4NoGrowthCode, ...mmHolderFastDrawdownReboundCode];'));
-  assert.ok(fp.includes('mmPostPeakDry, mmFirstBigBuyBlocks, mmFirstBigBuyStale, mmLaunchBreakBigAge, mmHolderRecent4NoGrowth, mmHolderFastDrawdownRebound, holderTrendLoss,'));
+  assert.ok(fp.includes('...mmPostPeakDryCode, ...mmFirstBigBuyBlocksCode, ...mmFirstBigBuyStaleCode, ...mmLaunchBreakBigAgeCode, ...mmHolderRecent4NoGrowthCode, ...mmHolderFastDrawdownReboundCode, ...highHoldGap90Code];'));
+  assert.ok(fp.includes('mmPostPeakDry, mmFirstBigBuyBlocks, mmFirstBigBuyStale, mmLaunchBreakBigAge, mmHolderRecent4NoGrowth, mmHolderFastDrawdownRebound, highHoldGap90, holderTrendLoss,'));
   assert.ok(fp.includes('MM_FIRST_BIG_BUY_BLOCKS_MIN_COUNT, armMmFirstBigBuyBlocks,'));
-  assert.ok(rsrc.includes("const POINT_TYPE_VERSION = 'PT265';"));
+  assert.ok(rsrc.includes("const POINT_TYPE_VERSION = 'PT266';"));
   assert.ok(rsrc.includes("'mm_post_peak_dry', 'mm_first_big_buy_blocks', 'mm_first_big_buy_stale', 'mm_launch_break_big_age', 'mm_holder_recent4_no_growth', 'mm_holder_fast_drawdown_rebound'],"), '注册表早买清单末位');
   assert.ok(/mm_first_big_buy_blocks:\s*'liquidity'/.test(js));
   const v = Number(/experiment_signals\.js\?v=(\d+)/.exec(html)[1]);
