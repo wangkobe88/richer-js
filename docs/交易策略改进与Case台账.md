@@ -12770,7 +12770,7 @@ AND tradedBlkCount >= 3 AND minMaxBlockSpan >= 3
 
 **口径与实现**：
 - `src/market-analysis/point-type-router.js`：`high_hold_retail.condition` 末尾追加 `AND riseLegAmplPct >= 7`（其余子句不变；触发层/分类层同一判据）；`POINT_TYPE_VERSION PT272 → PT273`。不外挂 FP 臂、`FACTOR_PREBUY_VERSION` 保持 FP136、HHR policy 仍 11 臂不变。
-- `scripts/deploy-trading-strategy.cjs`：主包 `trading-standard-v1` P27 买腿 `condition` 同步追加同一子句（两层同文），`ENTRY_DESC` 加 T419 说明；待部署（v171 → v172）。
+- `scripts/deploy-trading-strategy.cjs`：主包 `trading-standard-v1` P27 买腿 `condition` 同步追加同一子句（两层同文），`ENTRY_DESC` 加 T419 说明；已部署：182 主树 `83543289` 执行 `deploy-trading-strategy.cjs --commit` → `trading-standard-v1 v171 → v172`（引用实验/实盘进程需重启加载 PT273/FP136/v172）。
 - 边界：`riseLegAmplPct >= 7` 严格数值比较；恰 7 放行、6.99 拒；键缺失/null/非有限数为严格 fail-closed（不归 HHR，落 normal/后续类型），**不加 IS NULL 豁免**——按用户「只允许符合要求」执行。
 - **T410 五窗 HHR 116 回合静态**：拒 32 回合 = 28 个 `riseLegAmplPct < 7`（ROI −0.49%）+ 4 个 null（T410 中 3 胜 / ROI +74%）；保留 84 回合 56.0% / ROI **31.76%**（基线 116 / 53.4% / 25.43%，ΔROI +6.33pt）。对照：若按旧门臂思路 null fail-open 保留则为 88 回合 56.8% / ROI 33.68%；这里按「只允许符合要求」把 null 4 回合也拒掉。
 - **单测**：新增 `test/_test_high_hold_rise_leg_condition.cjs`（6/6：PT273/FP136、HHR 判据末尾、P27 同文、FA 键存在、边界 7/6.99/null、classify 端到端、policy 11 臂不变）；`_test_high_hold_retail` 同步判据全文与边界/null/D1/D2/D2c/D5/F1 夹具；PT272→PT273 相关 49 个受影响单测通过。
