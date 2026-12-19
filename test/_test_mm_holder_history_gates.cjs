@@ -212,11 +212,11 @@ check('C2 defer 乱序回推：块末快照与 direct 逐点一致，7 因子逐
 });
 
 console.log('D. FP 门臂 / 注册表 / 门行 / 镜像');
-check('D1 版本 FP139/PT277；两臂为 EXPLICIT ACTIVATION ONLY 末位；仅 mm_early_confirm 激活且末尾两位', () => {
-  assert.strictEqual(FP.FACTOR_PREBUY_VERSION, 'FP139');
-  assert.strictEqual(PTR.POINT_TYPE_VERSION, 'PT277');
+check('D1 版本 FP140/PT278；两臂为 EXPLICIT ACTIVATION ONLY 末位；仅 mm_early_confirm 激活且末尾两位', () => {
+  assert.strictEqual(FP.FACTOR_PREBUY_VERSION, 'FP140');
+  assert.strictEqual(PTR.POINT_TYPE_VERSION, 'PT278');
   const act = [...FP.ACTIVATION_ONLY_ARM_CODES];
-  assert.deepStrictEqual(act.slice(-6, -4), [ARM_A, ARM_B]);
+  assert.deepStrictEqual(act.slice(-7, -5), [ARM_A, ARM_B]);
   assert.deepStrictEqual(FP.GATE_ARM_CODES[ARM_A], [ARM_A]);
   assert.deepStrictEqual(FP.GATE_ARM_CODES[ARM_B], [ARM_B]);
   assert.strictEqual(FP.factorGateCategory(ARM_A), 'participation');

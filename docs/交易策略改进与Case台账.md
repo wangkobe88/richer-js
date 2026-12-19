@@ -12978,3 +12978,14 @@ AND tradedBlkCount >= 3 AND minMaxBlockSpan >= 3
   - **裁定建议**：阈值 0.45 在补全后的画像/名单口径下依然合适（拦截集与结论不变）；仍属 T410 五窗 in-sample 静态证据，落地前按 T420 续二建议跑五窗引擎 A/B。
 - **生效范围**：`config/rosters/machine-wallets.json` v2→v3 仅源码/配置；未重启任何进程（实盘 `00057948` 仍载旧名单与旧 PT258/FP128）。GMGN 画像表更新即时生效于后续查表/画像工具。
 
+### T424 普通做市币新增显式激活臂 `mm_machine_net_buy_heavy`（machineNetBuy180 >= 0.45；FP139 → FP140 / PT277 → PT278；主包零改动；2026-12-19 用户「那就落 0.45 吧」）
+
+- **依据**：T422 续一补全 GMGN 画像（16,607 行）→ 机器钱包名单 v3（1,734 址）；重算 T410 五窗 regular 211 回合：`machineNetBuy180 >= 0.45` DROP **73 回合 / 胜 19.2% / 净 −1.540 B / ROI −10.5%**，KEEP 138 / 34.1% / +3.737 B / ROI +13.54%，ΔROI **+8.3pt**（5/5 窗 DROP 低于窗基线、top5 零误伤）；在现行 r4>=3 保留集（127 回合；基线 34.6% / +3.502 B / +13.79%）上：DROP 50 / 22.0% / −0.929 B / ROI −9.3%，KEEP 77 / 42.9% / +4.431 B / ROI +28.77%，ΔROI **+15.0pt**（5/5 窗改善、top5 0）；阈值扫描 0.40 及以下窗一致性掉到 ≤4/5 且误伤 top5，0.50 起 ΔROI 递减，0.45 仍为一致阈值中最优平台顶部。
+- **代码**：
+  - `src/market-analysis/factor-pre-buy-check.js`（FP139 → **FP140**）：新增显式激活臂 `mm_machine_net_buy_heavy`（`MM_MACHINE_NET_BUY_HEAVY_MIN_BNB = 0.45`，`armMmMachineNetBuyHeavy(tf)` 读既有 FA 键 `machineNetBuy180`：`>= 0.45` 命中，非有限数/缺席 fail-open 读数 null）；类别 `organized`；`GATE_ARM_CODES` / `ACTIVATION_ONLY_ARM_CODES` 末位；`CONFIRM_GATE_SKIP_ARM_CODES` 追加（仅普通做市币激活，早买确认帧补门跳过）；`onlyHits` / `buildFactorGates` / 门行 / 导出接线；门行 `label='组织性协同·买前机器净买过重'`、`value='买前180s机器钱包净买入 X B'`、`line` 写明 `machineNetBuy180 >= 0.45B`。
+  - `src/market-analysis/point-type-router.js`（PT277 → **PT278**）：仅 `market_maker_regular_pit.policy.factorCheckArmActivate` 末位追加 `mm_machine_net_buy_heavy`（21 条）；早买确认/强势/低位/后段做市不激活；触发判据与主包 P26 零改动。
+  - 前端 `experiment_signals.js` 类别镜像 `mm_machine_net_buy_heavy: 'organized'`（置于 mm_holder_recent4_weak 后与后端键序一致）+ `experiment_signals.html` `?v=495 → 496`。
+  - `config/rosters/machine-wallets.json` v3（1,734 址，T422 续一）随代码生效；FA 启动静态加载，进程重启生效。
+- **单测**：新增 `test/_test_mm_machine_net_buy_heavy_arm.cjs`（7/7：真值表/恰线 0.45、fail-open、仅普通做市币激活/确认帧跳过、门层分派与门行、源码锁、v3 名单快照）；同步更新全局门码 92 / 显式激活臂 62 / 常规做市币清单 21 / 门行数 103 与版本锁；相关 87 个单测文件通过。
+- **生效范围**：仅源码/注册表，主包与策略库零部署；进程重启后生效（实盘 `00057948` 仍载旧版本）。下一轮五窗回测将整合 T416/T421/T422/T423/T424 与机器名单 v3。
+

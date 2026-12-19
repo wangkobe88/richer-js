@@ -1,6 +1,6 @@
 #!/usr/bin/env node
 'use strict';
-// T393：做市买点帧门·首时点大买入后无像样买家臂 mm_no_buyer_after_first_wave（FP139 / PT277）零 DB 零网络单测
+// T393：做市买点帧门·首时点大买入后无像样买家臂 mm_no_buyer_after_first_wave（FP140 / PT278）零 DB 零网络单测
 // 判据 = FA 新键两键合取（fire 因子表透传零取数）：
 //   launchFirstSecondBuyBnb >= 1.47（首时点买入额：首块所在 block_time 秒内同秒块的买入 BNB 合计 ——「首block太大」）
 //   ∧ launchPostFirstSecondMaxWalletBuyBnb < 0.21（首时点外最大单钱包买入额：首买块不在首时点块集合内的钱包
@@ -55,15 +55,15 @@ const triple = (r, id = ARM) => { const g = row(r, id); return [g.hit, g.activat
 const viaReg = (policy, tf) => FP.evaluateFactorPreBuy(cleanSnapshot(), { armAllow: policy.factorCheckArmActivate, armExempt: policy.factorCheckArmExempt, trendFactors: tf });
 
 console.log('A. 纯函数真值表 + 版本与注册');
-check('A1 版本 FP139 / PT277；常量 1.47 / 0.21；注册：显式激活臂集、门码 [本臂]、类别=参与结构', () => {
-  assert.strictEqual(FP.FACTOR_PREBUY_VERSION, 'FP139');
-  assert.strictEqual(PTR.POINT_TYPE_VERSION, 'PT277');
+check('A1 版本 FP140 / PT278；常量 1.47 / 0.21；注册：显式激活臂集、门码 [本臂]、类别=参与结构', () => {
+  assert.strictEqual(FP.FACTOR_PREBUY_VERSION, 'FP140');
+  assert.strictEqual(PTR.POINT_TYPE_VERSION, 'PT278');
   assert.strictEqual(FP.MM_NO_BUYER_AFTER_FIRST_WAVE_MIN_FIRST_SECOND_BNB, 1.47);
   assert.strictEqual(FP.MM_NO_BUYER_AFTER_FIRST_WAVE_MAX_FOLLOWUP_WALLET_BNB, 0.21);
   assert.ok(FP.ACTIVATION_ONLY_ARM_CODES.has(ARM));
-  assert.strictEqual([...FP.ACTIVATION_ONLY_ARM_CODES].slice(-(12))[0], ARM, '显式激活臂集倒数第二（T395 近期单块急拉臂在其后）');
+  assert.strictEqual([...FP.ACTIVATION_ONLY_ARM_CODES].slice(-(13))[0], ARM, '显式激活臂集倒数第二（T395 近期单块急拉臂在其后）');
   assert.deepStrictEqual(FP.GATE_ARM_CODES[ARM], [ARM]);
-  assert.strictEqual(Object.keys(FP.GATE_ARM_CODES).slice(-(12))[0], ARM, '门码表倒数第二（T395 近期单块急拉臂在其后）');
+  assert.strictEqual(Object.keys(FP.GATE_ARM_CODES).slice(-(13))[0], ARM, '门码表倒数第二（T395 近期单块急拉臂在其后）');
   assert.strictEqual(FP.factorGateCategory(ARM), 'participation');
   assert.strictEqual(FP.FACTOR_GATE_CATEGORY_BY_ID[ARM], 'participation');
 });
@@ -143,17 +143,17 @@ check('C3 接线源码锁：版本行 / 常量 / 臂函数 / 门行 / onlyHits /
   const fa = fs.readFileSync(path.join(ROOT, 'src/services/FourMemeFactorAggregator.js'), 'utf8');
   const fb = fs.readFileSync(path.join(ROOT, 'src/trading-engine/core/FactorBuilder.js'), 'utf8');
   const rsrc = fs.readFileSync(path.join(ROOT, 'src/market-analysis/point-type-router.js'), 'utf8');
-  assert.ok(fp.includes("const FACTOR_PREBUY_VERSION = 'FP139';"));
+  assert.ok(fp.includes("const FACTOR_PREBUY_VERSION = 'FP140';"));
   assert.ok(fp.includes('const MM_NO_BUYER_AFTER_FIRST_WAVE_MIN_FIRST_SECOND_BNB = 1.47;'));
   assert.ok(fp.includes('const MM_NO_BUYER_AFTER_FIRST_WAVE_MAX_FOLLOWUP_WALLET_BNB = 0.21;'));
   assert.ok(fp.includes('function armMmNoBuyerAfterFirstWave(tf)'));
   assert.ok(fp.includes("id: 'mm_no_buyer_after_first_wave'"));
   assert.ok(fp.includes("const mmNoBuyerAfterFirstWaveCode = mmNoBuyerAfterFirstWave.hit ? ['mm_no_buyer_after_first_wave'] : [];"));
-  assert.ok(fp.includes('...mmUniformBuyAmountCode, ...mmDevPartialSellCode, ...mmNoBuyerAfterFirstWaveCode, ...mmRecentBlockRiseCode, ...mmPostPeakDryCode, ...mmFirstBigBuyBlocksCode, ...mmFirstBigBuyStaleCode, ...mmLaunchBreakBigAgeCode, ...mmHolderRecent4NoGrowthCode, ...mmHolderFastDrawdownReboundCode, ...highHoldGap90Code, ...highHoldLaunchMcapDumpCode, ...mmHolderRecent4WeakCode, ...mmTop2BundleHoldLowCode];'));
-  assert.ok(fp.includes('mmFirstBlockSmallBundle, mmUniformBuyAmount, mmDevPartialSell, mmNoBuyerAfterFirstWave, mmRecentBlockRise, mmPostPeakDry, mmFirstBigBuyBlocks, mmFirstBigBuyStale, mmLaunchBreakBigAge, mmHolderRecent4NoGrowth, mmHolderFastDrawdownRebound, highHoldGap90, highHoldLaunchMcapDump, mmHolderRecent4Weak, mmTop2BundleHoldLow, holderTrendLoss,'));
+  assert.ok(fp.includes('...mmUniformBuyAmountCode, ...mmDevPartialSellCode, ...mmNoBuyerAfterFirstWaveCode, ...mmRecentBlockRiseCode, ...mmPostPeakDryCode, ...mmFirstBigBuyBlocksCode, ...mmFirstBigBuyStaleCode, ...mmLaunchBreakBigAgeCode, ...mmHolderRecent4NoGrowthCode, ...mmHolderFastDrawdownReboundCode, ...highHoldGap90Code, ...highHoldLaunchMcapDumpCode, ...mmHolderRecent4WeakCode, ...mmTop2BundleHoldLowCode, ...mmMachineNetBuyHeavyCode];'));
+  assert.ok(fp.includes('mmFirstBlockSmallBundle, mmUniformBuyAmount, mmDevPartialSell, mmNoBuyerAfterFirstWave, mmRecentBlockRise, mmPostPeakDry, mmFirstBigBuyBlocks, mmFirstBigBuyStale, mmLaunchBreakBigAge, mmHolderRecent4NoGrowth, mmHolderFastDrawdownRebound, highHoldGap90, highHoldLaunchMcapDump, mmHolderRecent4Weak, mmTop2BundleHoldLow, mmMachineNetBuyHeavy, holderTrendLoss,'));
   assert.ok(fp.includes('MM_NO_BUYER_AFTER_FIRST_WAVE_MIN_FIRST_SECOND_BNB, MM_NO_BUYER_AFTER_FIRST_WAVE_MAX_FOLLOWUP_WALLET_BNB, armMmNoBuyerAfterFirstWave,'));
   assert.ok(rsrc.includes("'mm_uniform_buy_amount', 'mm_dev_partial_sell', 'mm_no_buyer_after_first_wave', 'mm_post_peak_dry', 'mm_first_big_buy_blocks', 'mm_first_big_buy_stale', 'mm_launch_break_big_age', 'mm_holder_recent4_no_growth', 'mm_holder_fast_drawdown_rebound'],"), '注册表早买清单末位');
-  assert.ok(rsrc.includes("const POINT_TYPE_VERSION = 'PT277';"));
+  assert.ok(rsrc.includes("const POINT_TYPE_VERSION = 'PT278';"));
   assert.ok(fa.includes("'launchFirstSecondBuyBnb',\n    'launchPostFirstSecondMaxWalletBuyBnb',"));
   assert.ok(fa.includes('launchFirstSecondBuyBnb: parseFloat(firstSecondBuyBnb.toFixed(4)),'));
   assert.ok(fa.includes('launchPostFirstSecondMaxWalletBuyBnb: parseFloat(postFirstSecondMaxWalletBnb.toFixed(4)),'));
