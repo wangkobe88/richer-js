@@ -1,6 +1,6 @@
 #!/usr/bin/env node
 /**
- * T409 强势做市币拆分（PT269）单测——零 DB 零网络。
+ * T409 强势做市币拆分（PT270）单测——零 DB 零网络。
  *
  * 用户裁定（2026-12-19，T405 五窗扫描依据）：
  *   「这个买入臂……初衷是爆拉快速出内盘的代币，不在底部区间停留，curVs ≥ 238.92 中有一部分是这样的；
@@ -43,7 +43,7 @@ const REGULAR = R.POINT_TYPES.find((t) => t.id === 'market_maker_regular_pit');
 const IDS = R.POINT_TYPES.map((t) => t.id);
 
 console.log(`A. 注册表（${R.POINT_TYPE_VERSION}）`);
-ok(R.POINT_TYPE_VERSION === 'PT269', 'A1 版本 PT269');
+ok(R.POINT_TYPE_VERSION === 'PT270', 'A1 版本 PT270');
 ok(!!RHYTHM && !!LOW && LOW.active === false && RHYTHM.active === true, 'A2 rhythm 缺省 active:true；T410 起 low active:false 留档不激活');
 ok(IDS.indexOf(LOW.id) === IDS.indexOf(RHYTHM.id) + 1 && IDS.indexOf(REGULAR.id) === IDS.indexOf(LOW.id) + 1,
     'A3 排位 rhythm → low → regular');
@@ -51,10 +51,11 @@ ok(R.effectivePointTypeActive(null)['market_maker_low_pit'] === false
     && R.effectivePointTypeActive({ market_maker_low_pit: true })['market_maker_low_pit'] === true,
     'A4 effectivePointTypeActive(null) 缺省不激活低位臂；实验级显式覆盖可再启用');
 ok(RHYTHM.condition.includes('currentVsLaunchPct >= 238.92 AND currentVsLaunchPct <= 600')
-    && !RHYTHM.condition.includes('currentVsLaunchPct >= 80'), 'A5 快出内盘臂 curVs 区间 [238.92, 600]（下界 80→238.92）');
+    && !RHYTHM.condition.includes('currentVsLaunchPct >= 80')
+    && RHYTHM.condition.includes('AND marketBnbPerWallet10m >= 0.26 '), 'A5 快出内盘臂 curVs 区间 [238.92, 600] + marketBnbPerWallet10m >= 0.26');
 ok(LOW.condition.includes('currentVsLaunchPct >= 80 AND currentVsLaunchPct <= 100'), 'A6 低位臂 curVs 区间 [80, 100]');
-ok(LOW.condition === RHYTHM.condition.replace('>= 238.92 AND currentVsLaunchPct <= 600', '>= 80 AND currentVsLaunchPct <= 100'),
-    'A7 低位臂判据 = 快出内盘臂判据只换 curVs 区间（其余子句逐字同文）');
+ok(LOW.condition === RHYTHM.condition.replace('>= 238.92 AND currentVsLaunchPct <= 600', '>= 80 AND currentVsLaunchPct <= 100').replace(' AND marketBnbPerWallet10m >= 0.26', ''),
+    'A7 低位臂判据 = 快出内盘臂判据只换 curVs 区间（T414 起快出内盘臂多 marketBnbPerWallet10m 门；低位臂留档不动）');
 ok(LOW.condition.includes('(actTotalBnb >= 3.75 OR currentVsLaunchPct <= 100)')
     && LOW.condition.includes('(famousLifetimeBuyN >= 1 OR currentVsLaunchPct <= 100)'),
     'A8 低位臂保留原策略两条 curVs<=100 放宽臂（以当前策略为基准）');
@@ -67,7 +68,7 @@ ok(JSON.stringify(LOW.policy) === JSON.stringify(RHYTHM.policy), 'A9 低位臂 p
     const base = {
         tokenAgeSec: 5, actTotalBnb: 4, tradesPerSecSinceLaunch: 2, blockGapLe1Pct16: 90, bundleBlockDensityPct: 60,
         firstBlockBuyAmountSharePct: 10, tradedBlkCount: 10, minMaxBlockSpan: 10, bundle2WalletBnbSharePct: 70,
-        launchBundleClusterSharePct: 20, currentVsLaunchPct: 300, sinceLaunchTrades: 50, famousBuySharePct: 5,
+        launchBundleClusterSharePct: 20, currentVsLaunchPct: 300, marketBnbPerWallet10m: 0.5, sinceLaunchTrades: 50, famousBuySharePct: 5,
         famousHoldSharePct: 3, famousLifetimeBuyN: 1, top1HolderSupplyPct: 5, top2HolderCircPct: 20,
         devSelfBuySupplyPct: 0, devHoldSupplyPct: 0,
     };
@@ -83,6 +84,10 @@ ok(JSON.stringify(LOW.policy) === JSON.stringify(RHYTHM.policy), 'A9 低位臂 p
         && ev.evaluate(LOW.condition, { ...base, currentVsLaunchPct: 150 }) === false, 'A15 中间带 (100, 238.92) 两臂均不认（刻意空档）');
     ok(ev.evaluate(LOW.condition, { ...base, currentVsLaunchPct: 90, actTotalBnb: 0.5, famousLifetimeBuyN: 0 }) === true,
         'A16 低位带 actTotalBnb 低于 3.75 且无 famous 仍命中（原 rhythm 的 curVs<=100 放宽臂保留）');
+    ok(ev.evaluate(RHYTHM.condition, base) === true && ev.evaluate(RHYTHM.condition, { ...base, marketBnbPerWallet10m: 0.26 }) === true
+        && ev.evaluate(RHYTHM.condition, { ...base, marketBnbPerWallet10m: 0.259 }) === false
+        && ev.evaluate(RHYTHM.condition, { ...base, marketBnbPerWallet10m: null }) === false,
+        'A17 T414 marketBnbPerWallet10m >= 0.26（恰线过 / 0.259 不过 / null fail-closed）');
 }
 
 console.log('B. 主包两层同文与位置');

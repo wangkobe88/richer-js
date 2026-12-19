@@ -186,7 +186,7 @@ console.log('D. 注册表两类型逐字锁（T371 起 mm_recovery_reentry/P30 �
 {
     const d = R.POINT_TYPES.find((t) => t.id === DOWN);
     const s = R.POINT_TYPES.find((t) => t.id === STALL);
-    check('D1 两类型在场、active:false（PT269 用户裁定停用）、排位前两位（downtrend[0] / stall[1]；mm_recovery_reentry 已删）',
+    check('D1 两类型在场、active:false（PT270 用户裁定停用）、排位前两位（downtrend[0] / stall[1]；mm_recovery_reentry 已删）',
         () => {
             assert.ok(d && s);
             assert.strictEqual(d.active, false);
@@ -194,7 +194,7 @@ console.log('D. 注册表两类型逐字锁（T371 起 mm_recovery_reentry/P30 �
             assert.strictEqual(R.POINT_TYPES[0].id, DOWN);
             assert.strictEqual(R.POINT_TYPES[1].id, STALL);
             assert.ok(!R.POINT_TYPES.some((t) => t.id === 'mm_recovery_reentry'));
-            assert.strictEqual(R.POINT_TYPE_VERSION, 'PT269');
+            assert.strictEqual(R.POINT_TYPE_VERSION, 'PT270');
         });
     check('D2 判据 / policy 逐字',
         () => {
@@ -203,7 +203,7 @@ console.log('D. 注册表两类型逐字锁（T371 起 mm_recovery_reentry/P30 �
             assert.deepStrictEqual(d.policy, POLICY);
             assert.deepStrictEqual(s.policy, POLICY);
         });
-    check('D3 缺省激活表：两类型已停用（PT269）；实验级显式覆盖可再启用',
+    check('D3 缺省激活表：两类型已停用（PT270）；实验级显式覆盖可再启用',
         () => {
             assert.strictEqual(R.effectivePointTypeActive(null)[DOWN], false);
             assert.strictEqual(R.effectivePointTypeActive(null)[STALL], false);
