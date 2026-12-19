@@ -323,6 +323,14 @@ function buildFactorValuesForTimeSeries(factorResults) {
     // 剔狙击段趋势键（2026-10-29：前 4 个有交易 slot 不进趋势；不足 4 点=undefined 不落）
     holderTrendSlopeExSniper: factorResults.holderTrendSlopeExSniper,
     holderTrendDataPointsExSniper: factorResults.holderTrendDataPointsExSniper,
+    // T404 全史块级持有者形态键（两门 mm_holder_recent4_no_growth / mm_holder_fast_drawdown_rebound 载体）
+    holderRecent4BlockNetChange: factorResults.holderRecent4BlockNetChange ?? null,
+    holderFastDrawdownHit: factorResults.holderFastDrawdownHit ?? null,
+    holderFastDrawdownAbs: factorResults.holderFastDrawdownAbs ?? null,
+    holderFastDrawdownDropBlocks: factorResults.holderFastDrawdownDropBlocks ?? null,
+    holderFastDrawdownRecoveryBlocks: factorResults.holderFastDrawdownRecoveryBlocks ?? null,
+    holderFastDrawdownRecoveryMs: factorResults.holderFastDrawdownRecoveryMs ?? null,
+    holderFastDrawdownReboundJump: factorResults.holderFastDrawdownReboundJump ?? null,
     // 推文作者类型因子（0=普通, 1=A级SuperIP, 2=S级SuperIP）
     tweetAuthorType: factorResults.tweetAuthorType ?? 0,
     // 数据采集轮数因子
@@ -859,6 +867,9 @@ function getAvailableFactorIds() {
     'holderTrendGrowthRatio', 'holderTrendRiseRatio', 'holderTrendSlope', 'holderTrendDataPoints',
     'holderTrendRecentDecreaseCount', 'holderTrendRecentDecreaseRatio', 'holderTrendConsecutiveDecreases',
     'holderTrendSlopeExSniper', 'holderTrendDataPointsExSniper',
+    'holderRecent4BlockNetChange', 'holderFastDrawdownHit',
+    'holderFastDrawdownAbs', 'holderFastDrawdownDropBlocks', 'holderFastDrawdownRecoveryBlocks',
+    'holderFastDrawdownRecoveryMs', 'holderFastDrawdownReboundJump',
   ]);
   // 惰性 require（函数调用时加载，无循环依赖：FA 不依赖 FactorBuilder）
   const FourMemeFactorAggregator = require('../../services/FourMemeFactorAggregator');

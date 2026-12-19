@@ -666,6 +666,10 @@ function scenarioFactorKeys(FA, baselineKeys) {
         'gmgnEntryWhaleWallets', 'gmgnEntryRenownedWallets',
         // holderTrend 两 ExSniper 键（剔狙击者口径）
         'holderTrendDataPointsExSniper', 'holderTrendSlopeExSniper',
+        // T404 全史块级持有者形态七键（两门载体）
+        'holderRecent4BlockNetChange', 'holderFastDrawdownHit', 'holderFastDrawdownAbs',
+        'holderFastDrawdownDropBlocks', 'holderFastDrawdownRecoveryBlocks',
+        'holderFastDrawdownRecoveryMs', 'holderFastDrawdownReboundJump',
         // CD1/CD158 cheat 投影族（grade 三键+16 题档位+数值锚族——键集真相源=
         // getFactorKeys 探针，此处白名单只防意外新增）
         'cheatGrade', 'cheatUnhealthyGrades', 'cheatBlocked',

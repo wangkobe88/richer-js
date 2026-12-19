@@ -12149,3 +12149,24 @@ AND tradedBlkCount >= 3 AND minMaxBlockSpan >= 3
 - 当前门链累计拦截 62 回合（首拒因：post_peak 24 / blocks 36 / stale 1 / launch_break 1，含重叠按门序归因）；逐窗保留：w0 14 场/胜4/−0.078B/ROI−2.79%，w1 32/19/1.6719/26.12%，w2 48/19/2.2704/23.65%，w3 25/9/0.4339/8.68%，w4 8/3/1.2804/80.03%。
 - 当前保留池前 5 赢家合计 +3.0247B（周继平 +0.7376 / 喜羊羊 +0.7094 / 肥强 +0.5430 / BWBF +0.5283 / DOGE +0.5064），占净额 54%，右尾集中；静态仅方向，四门叠加尚未做引擎 A/B。
 - 续四/五/六各条的增量剔除组（单独对 189 口径）仍有效：blocks 43 回合 ROI2.69%、stale 1 回合（全世界38s）ROI−3.40%、launch_break 1 回合（HEYI）ROI−18.34%；累计表为现行策略真实口径。
+
+## T404 `mm_early_confirm` 新增持有者形态两门（最近4有成交块净不增长 / 快速深回撤又拉回；FP133 / PT265，2026-12-19）
+
+*起因（用户）*：review 损失票 holder 变化趋势后，用户提出「绝对回撤≥3 ∧ 最大单块回升≥5 ∧ 回撤≤3块 ∧ 拉回≤4块（≤2s），再结合最近 4 块净不增长，我觉得可以立两个门？」，并要求梳理漏洞后「好，搞吧」。口径定为两个独立显式激活门（均仅挂 `mm_early_confirm`，不进其他类型）：
+- **A `mm_holder_recent4_no_growth`**：最近 4 个有成交块持有者净不增长——FA 新键 `holderRecent4BlockNetChange = c[-1] - c[-5] <= 0`（最近 5 个有成交块快照；不足 5 块点=null fail-open；`<=` 持平也算不增长）。
+- **B `mm_holder_fast_drawdown_rebound`**：running-peak 回撤 episode 同时满足：绝对回撤 ≥3 ∧ 回撤跨真实 `block_number` 差 ≤3 块 ∧ 谷底→首次收回前高（`>= peak`）≤4 真实区块且 ≤2000ms ∧ **谷底→收回窗口内**最大单块回升 ≥5；块点<2=null、否则 0/1 fail-open。峰值平台取最后一个等于峰的块起算；速度按真实区块号差（非有成交块序号）；单块回升只认谷底→收回窗口内（Parity 序列 `4,6,3,3,6,7,8,18` 收回前高后才有 +10，窗口内最大仅 +3 → 不命中；PQS 回撤 10 块/4s、BTC 11 块/5s 因慢淘汰）。多 episode 任一满足即 hit，指标取命中段中回撤最大者。
+
+*静态依据（T400 五窗现行 127 回合口径，as-of fire）*：
+- A 命中 4 回合 0 胜：SNOWGUY（w0 −0.0374）/ FA（w2 −0.0353）/ 柴犬（w3 −0.0569）/ Hangsi（w3 −0.0263）——净 −0.1559 B / ROI −19.49%。
+- B 命中 2 回合 0 胜：肌肉羊（w2 −0.0054）/ 神采飞羊（w2 −0.0596）——净 −0.0650 B / ROI −16.26%。Parity 因窗口内最大回升仅 +3 被排除（其 +10 发生在收回前高之后）。
+- 两门无重叠：并集 6 回合 0 胜 / 净 −0.2209 B / ROI −18.41%；保留 121 回合 54 胜（44.6%）/ 净 +5.7995 B / 成本 24.20 / ROI **23.97%**（原 127 回合 42.5% / 21.96%）。阈值邻域敏感：`abs>=2`/`jump>=4` 会混入赢家，`rec<=3` 排除肌肉羊；样本仅 6 回合，静态只定方向，引擎 A/B 未跑。
+- 自查漏洞已钉死：速度按真实区块号；峰值平台/恢复 `>=`；回升限谷底→收回窗口；最近 4 块=最近 4 个有成交块；当前块未完成+defer 乱序采用按块号聚合钱包净变动后序无关重放；全史块快照独立于 8 点 `holderSeries`（不改 holderTrend 契约）。
+
+*改动*：
+- `src/services/FourMemeFactorAggregator.js`：新增全史块级持有者快照状态 `_holderHistorySnapshots`（非 defer 正序写点 `_recordHolderHistoryDirect`）/ `_holderHistoryBlocksMap`（defer 乱序写点 `_recordHolderHistoryDeferred`，按块聚合 wallet→净 token delta，`_rebuildHolderHistory` 按块号升序重放）/ `_holderHistoryFactors(state)`；新增 7 键 `holderRecent4BlockNetChange`、`holderFastDrawdownHit`、`holderFastDrawdownAbs/DropBlocks/RecoveryBlocks/RecoveryMs/ReboundJump`；完整 `_buildFactorMap` 与子集 `_buildSubsetFactorMap` 双发射。
+- `src/trading-engine/core/FactorBuilder.js`：时序快照白名单直传 7 键（`?? null`）；`getAvailableFactorIds` 补列；`_test_fourmeme_fa_factors` 白名单登记。
+- `src/market-analysis/factor-pre-buy-check.js`：`FACTOR_PREBUY_VERSION` FP132 → **FP133**；新增 `armMmHolderRecent4NoGrowth`（`holderRecent4BlockNetChange <= 0`）、`armMmHolderFastDrawdownRebound`（`holderFastDrawdownHit == 1` + 五指标阈值防御校验）；显式激活臂 `mm_holder_recent4_no_growth`、`mm_holder_fast_drawdown_rebound`（均类别 `participation`，门行 label「参与结构·最近4个有成交块持有者净不增长」/「参与结构·持有者快速深回撤又拉回」）；注册类别/门码/显式激活臂末位/gate row/evalArm/onlyHits/buildFactorGates/导出。
+- `src/market-analysis/point-type-router.js`：`POINT_TYPE_VERSION` PT264 → **PT265**；仅 `mm_early_confirm` policy `factorCheckArmActivate` 末尾追加两臂（早买 policy 19→21 臂；其他类型零改动；主包 P29 condition 不动，无需重部署）。
+- 信号页镜像：`experiment_signals.js` 两类映射加 `mm_holder_recent4_no_growth: 'participation'` / `mm_holder_fast_drawdown_rebound: 'participation'`；模板 `?v=490 → 491`。`scripts/mm-early-study/ab-definition-confirm.cjs` `EARLY_ONLY_ARMS` 追加两臂。
+- 单测：新增 `test/_test_mm_holder_history_gates.cjs`（18 断言：FA 因子真值表/肌肉羊/神采飞羊/Parity 排除/PQS/BTC 慢回撤/峰平台/阈值边界/多 episode/direct↔defer 乱序逐键对拍/FP 两臂真值表/真门层分派/门行/源码锁）；同步相关臂测试的版本、门数（85→87 门码 / 100→102 门行、gate_layer 102、分类计数：参与结构 17→19，点位形态保持 24、模板 491、`_test_fp_arm_prune` 55→57）与尾部偏移。
+- 实盘说明：当前实盘 `00057948` 仍运行启动时 v166/PT258/FP128（未重启）；重启后加载最新 PT265/FP133（主包 v169 未动）。

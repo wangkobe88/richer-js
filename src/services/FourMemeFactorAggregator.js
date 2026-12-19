@@ -1184,6 +1184,28 @@ const _HOLDER_TREND_FACTOR_KEYS = [
     'holderTrendSlope', 'holderTrendStrengthScore', 'holderTrendDataPointsExSniper',
     'holderTrendSlopeExSniper',
 ];
+// T404（2026-12-19 用户「绝对回撤≥3 ∧ 最大单块回升≥5 ∧ 回撤≤3块 ∧ 拉回≤4块（≤2s），再结合最近 4 块净不增长，立两个门」）：
+// 全史块级持有者快照因子（独立于 8 块窗 holderTrend 系列，不改变 holderTrend 契约）：
+//   - holderRecent4BlockNetChange：最近 4 个有成交块净变化 c[-1]-c[-5]（不足 5 个块点=null fail-open）
+//   - holderFastDrawdownHit：存在 running-peak 峰→首次收回前高的回撤 episode 同时满足
+//       绝对回撤≥3 ∧ 回撤≤3 真实区块 ∧ 拉回≤4 真实区块且≤2000ms ∧ 谷底→收回窗口内最大单块回升≥5；
+//       块点<2=null、否则 0/1（空值 fail-open）
+//   - holderFastDrawdown* 五键：速度过关 episode 的读数（命中态取满足全条件中绝对回撤最大者；无命中取速度过关中绝对回撤最大者；无候选=null）
+const HOLDER_HISTORY_FACTOR_KEYS = [
+    'holderRecent4BlockNetChange',
+    'holderFastDrawdownHit',
+    'holderFastDrawdownAbs',
+    'holderFastDrawdownDropBlocks',
+    'holderFastDrawdownRecoveryBlocks',
+    'holderFastDrawdownRecoveryMs',
+    'holderFastDrawdownReboundJump',
+];
+const HOLDER_HISTORY_RECENT_BLOCKS = 4;
+const HOLDER_FAST_DRAWDOWN_MIN_ABS = 3;
+const HOLDER_FAST_DRAWDOWN_MAX_DROP_BLOCKS = 3;
+const HOLDER_FAST_DRAWDOWN_MAX_RECOVERY_BLOCKS = 4;
+const HOLDER_FAST_DRAWDOWN_MAX_RECOVERY_MS = 2000;
+const HOLDER_FAST_DRAWDOWN_MIN_REBOUND_JUMP = 5;
 const _TREND_COG_FACTOR_KEYS = [
     'riseLegSec', 'surgeStartSec', 'riseLegAmplPct', 'riseConcentrationPct',
     'riseConcentrationEndPct', 'launchPullbackN', 'launchMaxPullbackPct',
@@ -3713,8 +3735,10 @@ class FourMemeFactorAggregator extends EventEmitter {
         if (blockNumber !== null) {
             if (vars.deferred === true) {
                 this._recordHolderEvent(state, blockNumber, tokenAmount > 0 ? walletAddr : null, isBuy, tokenAmount);
+                this._recordHolderHistoryDeferred(state, blockNumber, tick.timestamp, walletAddr, isBuy, tokenAmount);
             } else {
                 this._pushHolderSeriesPoint(state, blockNumber);
+                this._recordHolderHistoryDirect(state, blockNumber, tick.timestamp);
             }
         }
 
@@ -4890,6 +4914,13 @@ class FourMemeFactorAggregator extends EventEmitter {
             _holderSeries: [],   // blockNumber 桶持有者序列（holderTrend* 因子，8 块 ≈4s，2026-10-14 slot 化）
             _holderExSniperStartBlock: null, // 剔狙击段边界（write-once）：第 5 个有 tick 的不同 block（ExSniper 序列起点）
             _holderDistinctBlocks: 0,        // 非 defer 路径已见不同 block 计数（仅边界定型前有意义）
+            // T404 全史块级持有者序列（独立于 8 块窗 holderTrend；乱序 defer 免疫）：
+            //   _holderHistorySnapshots 非 defer 路径逐块快照 [{block,count,ts}]（正序追加/同块覆盖）
+            //   _holderHistoryBlocksMap defer 路径块号→{block,ts,deltas:Map<wallet,netTokenDelta>}（读取时按块号排序重放）
+            _holderHistorySnapshots: [],
+            _holderHistoryBlocksMap: null,
+            _holderHistoryDirty: false,
+            _holderHistoryDeferred: false,
 
             // 计数
             tradeCount: 0,
@@ -5583,6 +5614,165 @@ class FourMemeFactorAggregator extends EventEmitter {
         if (series.length > HOLDER_SERIES_MAX_POINTS) series.splice(0, series.length - HOLDER_SERIES_MAX_POINTS);
         state._holderSeries = series;
         state._holderSeriesDirty = false;
+    }
+
+    /**
+     * T404 全史块级持有者快照·非 defer 正序路径写点：每 tick 钱包段更新 holderCount 后
+     * 覆盖当前块快照/新块追加。与 _holderSeries（8 块窗）并存，互不改动。
+     */
+    _recordHolderHistoryDirect(state, blockNumber, ts) {
+        state._holderHistoryDeferred = false;
+        const arr = state._holderHistorySnapshots;
+        const tsv = (typeof ts === 'number' && Number.isFinite(ts)) ? ts : null;
+        const last = arr.length ? arr[arr.length - 1] : null;
+        if (last && last.block === blockNumber) {
+            last.count = state.holderCount;
+            if (tsv !== null && (last.ts === null || tsv < last.ts)) last.ts = tsv;
+            return;
+        }
+        if (!last || blockNumber > last.block) {
+            arr.push({ block: blockNumber, count: state.holderCount, ts: tsv });
+            return;
+        }
+        // 非 defer 路径理论上链序单调（与 _pushHolderSeriesPoint 同假设）；若乱序迟到行
+        // 出现则按块号有序放置，保持新因子原料有序（不改 holderTrend 8 块序列行为）。
+        for (let i = arr.length - 1; i >= 0; i--) {
+            if (arr[i].block === blockNumber) {
+                arr[i].count = state.holderCount;
+                if (tsv !== null && (arr[i].ts === null || tsv < arr[i].ts)) arr[i].ts = tsv;
+                return;
+            }
+            if (arr[i].block < blockNumber) {
+                arr.splice(i + 1, 0, { block: blockNumber, count: state.holderCount, ts: tsv });
+                return;
+            }
+        }
+        arr.unshift({ block: blockNumber, count: state.holderCount, ts: tsv });
+    }
+
+    /**
+     * T404 全史块级持有者快照·defer 乱序回推路径写点：按块号聚合每钱包净 token 变动 +
+     * 块时间戳（取最早 tick ts），读取时按块号升序重放得每块末 holderCount（与回推序无关）。
+     * 无钱包/零 tokenAmount 行也登记空块占位（与 holderTrend 桶集口径一致）。
+     */
+    _recordHolderHistoryDeferred(state, blockNumber, ts, walletAddr, isBuy, tokenAmount) {
+        state._holderHistoryDeferred = true;
+        let map = state._holderHistoryBlocksMap;
+        if (!map) map = state._holderHistoryBlocksMap = new Map();
+        let rec = map.get(blockNumber);
+        if (!rec) {
+            rec = { block: blockNumber, ts: null, deltas: new Map() };
+            map.set(blockNumber, rec);
+        }
+        if (typeof ts === 'number' && Number.isFinite(ts) && (rec.ts === null || ts < rec.ts)) rec.ts = ts;
+        if (walletAddr && tokenAmount > 0) {
+            const delta = isBuy ? tokenAmount : -tokenAmount;
+            rec.deltas.set(walletAddr, (rec.deltas.get(walletAddr) || 0) + delta);
+        }
+        state._holderHistoryDirty = true;
+    }
+
+    /** T404 defer 路径全史快照重放（按块号升序，块末钱包净持仓跨界计数）：与回推序无关。 */
+    _rebuildHolderHistory(state) {
+        const map = state._holderHistoryBlocksMap;
+        const snapshots = [];
+        if (map && map.size > 0) {
+            const blocks = [...map.values()].sort((a, b) => a.block - b.block);
+            const nets = new Map();
+            let count = 0;
+            for (const rec of blocks) {
+                for (const [wallet, delta] of rec.deltas) {
+                    const prev = nets.get(wallet) || 0;
+                    const cur = prev + delta;
+                    nets.set(wallet, cur);
+                    if (prev <= 0 && cur > 0) count++;
+                    else if (prev > 0 && cur <= 0) count--;
+                }
+                snapshots.push({ block: rec.block, count, ts: rec.ts });
+            }
+        }
+        state._holderHistorySnapshots = snapshots;
+        state._holderHistoryDirty = false;
+    }
+
+    /**
+     * T404 持有者形态因子（两门各自载体）：
+     *   holderRecent4BlockNetChange = 最近 4 个有成交块净变化 c[-1]-c[-5]（<5 块点 null fail-open）
+     *   holderFastDrawdownHit = 任一 running-peak 回撤 episode 同时满足
+     *     绝对回撤≥3 ∧ 回撤≤3 真实区块 ∧ 谷底→首次收回前高(>=peak) ≤4 区块且≤2000ms ∧
+     *     谷底→收回窗口内最大单块回升≥5；块点<2 null、否则 1/0
+     *   五键指标=速度过关 episode（命中取满足全条件中回撤最大者；未命中取速度过关中回撤最大者）。
+     */
+    _holderHistoryFactors(state) {
+        if (state._holderHistoryDeferred && state._holderHistoryDirty) this._rebuildHolderHistory(state);
+        const snaps = state._holderHistorySnapshots || [];
+        const out = {
+            holderRecent4BlockNetChange: null,
+            holderFastDrawdownHit: snaps.length >= 2 ? 0 : null,
+            holderFastDrawdownAbs: null,
+            holderFastDrawdownDropBlocks: null,
+            holderFastDrawdownRecoveryBlocks: null,
+            holderFastDrawdownRecoveryMs: null,
+            holderFastDrawdownReboundJump: null,
+        };
+        if (snaps.length >= HOLDER_HISTORY_RECENT_BLOCKS + 1) {
+            out.holderRecent4BlockNetChange =
+                snaps[snaps.length - 1].count - snaps[snaps.length - 1 - HOLDER_HISTORY_RECENT_BLOCKS].count;
+        }
+        if (snaps.length >= 2) {
+            let runMax = -1;
+            let bestHit = null, bestSpeed = null;
+            const maxLookBlocks = HOLDER_FAST_DRAWDOWN_MAX_DROP_BLOCKS + HOLDER_FAST_DRAWDOWN_MAX_RECOVERY_BLOCKS;
+            for (let p = 0; p < snaps.length; p++) {
+                const cp = snaps[p].count;
+                const isRunningMax = cp >= runMax;
+                if (cp > runMax) runMax = cp;
+                if (!isRunningMax) continue;
+                let recIdx = -1, troughIdx = -1, minC = Infinity;
+                for (let j = p + 1; j < snaps.length; j++) {
+                    if (snaps[j].block - snaps[p].block > maxLookBlocks) break;
+                    if (snaps[j].count >= cp) { recIdx = j; break; }
+                    if (snaps[j].count < minC) { minC = snaps[j].count; troughIdx = j; }
+                }
+                if (recIdx < 0 || troughIdx < 0) continue;
+                const abs = cp - minC;
+                const dropBlocks = snaps[troughIdx].block - snaps[p].block;
+                const recoveryBlocks = snaps[recIdx].block - snaps[troughIdx].block;
+                const t0 = snaps[troughIdx].ts, t1 = snaps[recIdx].ts;
+                const recoveryMs = (typeof t0 === 'number' && Number.isFinite(t0)
+                    && typeof t1 === 'number' && Number.isFinite(t1)) ? (t1 - t0) : null;
+                if (recoveryMs === null || recoveryMs < 0) continue;
+                let jump = 0;
+                for (let j = troughIdx + 1; j <= recIdx; j++) {
+                    const dj = snaps[j].count - snaps[j - 1].count;
+                    if (dj > jump) jump = dj;
+                }
+                if (dropBlocks > HOLDER_FAST_DRAWDOWN_MAX_DROP_BLOCKS
+                    || recoveryBlocks > HOLDER_FAST_DRAWDOWN_MAX_RECOVERY_BLOCKS
+                    || recoveryMs > HOLDER_FAST_DRAWDOWN_MAX_RECOVERY_MS) continue;
+                const cand = { abs, dropBlocks, recoveryBlocks, recoveryMs, jump, peakBlock: snaps[p].block };
+                if (!bestSpeed || abs > bestSpeed.abs
+                    || (abs === bestSpeed.abs && cand.peakBlock < bestSpeed.peakBlock)) {
+                    bestSpeed = cand;
+                }
+                if (abs >= HOLDER_FAST_DRAWDOWN_MIN_ABS && jump >= HOLDER_FAST_DRAWDOWN_MIN_REBOUND_JUMP) {
+                    out.holderFastDrawdownHit = 1;
+                    if (!bestHit || abs > bestHit.abs
+                        || (abs === bestHit.abs && cand.peakBlock < bestHit.peakBlock)) {
+                        bestHit = cand;
+                    }
+                }
+            }
+            const chosen = bestHit || bestSpeed;
+            if (chosen) {
+                out.holderFastDrawdownAbs = chosen.abs;
+                out.holderFastDrawdownDropBlocks = chosen.dropBlocks;
+                out.holderFastDrawdownRecoveryBlocks = chosen.recoveryBlocks;
+                out.holderFastDrawdownRecoveryMs = chosen.recoveryMs;
+                out.holderFastDrawdownReboundJump = chosen.jump;
+            }
+        }
+        return out;
     }
 
     _pruneRecentTicks(state, now) {
@@ -8505,6 +8695,11 @@ class FourMemeFactorAggregator extends EventEmitter {
             factors.sinceLastFamousBigBuySec = state._famousBigBuyLastAt === null ? null
                 : Number(((now - state._famousBigBuyLastAt) / 1000).toFixed(1));
         }
+        // T404 全史持有者块级形态因子（两门载体；与完整 _buildFactorMap 同源 helper）
+        if (needAny(HOLDER_HISTORY_FACTOR_KEYS)) {
+            const _hhf = this._holderHistoryFactors(state);
+            for (const k of HOLDER_HISTORY_FACTOR_KEYS) if (need(k)) factors[k] = _hhf[k];
+        }
         return factors;
     }
 
@@ -10451,6 +10646,12 @@ class FourMemeFactorAggregator extends EventEmitter {
         if (_needAny(_FIRST_BIG_BUY_FACTOR_KEYS)) {
             const _fbb = this._firstBigBuySinceFactors(state, now);
             for (const k of _FIRST_BIG_BUY_FACTOR_KEYS) if (_need(k)) factors[k] = _fbb[k];
+        }
+
+        // ── T404 全史持有者块级形态因子（两门载体；完整图与子集图同源）──
+        if (_needAny(HOLDER_HISTORY_FACTOR_KEYS)) {
+            const _hhf = this._holderHistoryFactors(state);
+            for (const k of HOLDER_HISTORY_FACTOR_KEYS) if (_need(k)) factors[k] = _hhf[k];
         }
 
         // ── 账号信息复检注入（C166，2026-10-22 一次性专号 rug 家族案）：issuerAccountState
