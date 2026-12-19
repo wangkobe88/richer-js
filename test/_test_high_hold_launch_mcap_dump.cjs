@@ -1,5 +1,5 @@
 #!/usr/bin/env node
-// 单测：T415 高点站住臂·首笔高市值回落门 high_hold_launch_mcap_dump（FP137 / PT275）零 DB 零网络
+// 单测：T415 高点站住臂·首笔高市值回落门 high_hold_launch_mcap_dump（FP138 / PT276）零 DB 零网络
 //   - 判据：首笔成交价折算市值 launchMarketCapBnb = marketCap × firstPrice / currentPrice > 25 BNB
 //     ∧ earlyReturn < 0（当前价低于首笔成交价）→ 拒；任一键缺席/非有限数 fail-open
 'use strict';
@@ -108,30 +108,30 @@ check('B4 门行 label / line / value / 类别 entry；未命中展示 —', () 
 });
 
 console.log('C. 版本 / 注册 / 前端镜像 / 触发层零改动');
-check('C1 版本 FP137 / PT275；常量 25 / 0；导出与注册末位', () => {
-  assert.strictEqual(FP.FACTOR_PREBUY_VERSION, 'FP137');
-  assert.strictEqual(PTR.POINT_TYPE_VERSION, 'PT275');
+check('C1 版本 FP138 / PT276；常量 25 / 0；导出与注册末位', () => {
+  assert.strictEqual(FP.FACTOR_PREBUY_VERSION, 'FP138');
+  assert.strictEqual(PTR.POINT_TYPE_VERSION, 'PT276');
   assert.deepStrictEqual([FP.HIGH_HOLD_HIGH_LAUNCH_MIN_MCAP_BNB, FP.HIGH_HOLD_HIGH_LAUNCH_MAX_EARLY_RETURN_PCT], [25, 0]);
   assert.strictEqual(typeof FP.armHighHoldLaunchMcapDump, 'function');
-  assert.strictEqual([...FP.ACTIVATION_ONLY_ARM_CODES].slice(-(2))[0], ARM);
+  assert.strictEqual([...FP.ACTIVATION_ONLY_ARM_CODES].slice(-(3))[0], ARM);
   assert.deepStrictEqual(FP.GATE_ARM_CODES[ARM], [ARM]);
   assert.strictEqual(FP.factorGateCategory(ARM), 'entry');
 });
-check('C2 前端镜像 + 模板 ?v=494 + 源码锁（行展示/求值/导出/onlyHits/buildFactorGates）', () => {
+check('C2 前端镜像 + 模板 ?v=495 + 源码锁（行展示/求值/导出/onlyHits/buildFactorGates）', () => {
   const js = fs.readFileSync(path.join(ROOT, 'src/web/static/js/experiment_signals.js'), 'utf8');
   assert.ok(new RegExp(`${ARM}:\\s*'entry'`).test(js));
   const html = fs.readFileSync(path.join(ROOT, 'src/web/templates/experiment_signals.html'), 'utf8');
-  assert.ok(html.includes('/static/js/experiment_signals.js?v=494'));
+  assert.ok(html.includes('/static/js/experiment_signals.js?v=495'));
   const fp = fs.readFileSync(path.join(ROOT, 'src/market-analysis/factor-pre-buy-check.js'), 'utf8');
-  assert.ok(fp.includes("const FACTOR_PREBUY_VERSION = 'FP137';") && fp.includes('T415 高点站住臂'));
+  assert.ok(fp.includes("const FACTOR_PREBUY_VERSION = 'FP138';") && fp.includes('T415 高点站住臂'));
   assert.ok(fp.includes("const highHoldLaunchMcapDump = evalArm('high_hold_launch_mcap_dump', () => armHighHoldLaunchMcapDump(opts.trendFactors || null));"));
-  assert.ok(fp.includes('...highHoldGap90Code, ...highHoldLaunchMcapDumpCode, ...mmHolderRecent4WeakCode];'));
-  assert.ok(fp.includes('highHoldGap90, highHoldLaunchMcapDump, mmHolderRecent4Weak, holderTrendLoss,'));
+  assert.ok(fp.includes('...highHoldGap90Code, ...highHoldLaunchMcapDumpCode, ...mmHolderRecent4WeakCode, ...mmTop2BundleHoldLowCode];'));
+  assert.ok(fp.includes('highHoldGap90, highHoldLaunchMcapDump, mmHolderRecent4Weak, mmTop2BundleHoldLow, holderTrendLoss,'));
   assert.ok(fp.includes("id: 'high_hold_launch_mcap_dump', label: '点位形态·首笔高市值回落',"));
   assert.ok(fp.includes("high_hold_launch_mcap_dump: ['high_hold_launch_mcap_dump'],"));
   assert.ok(fp.includes("high_hold_launch_mcap_dump: 'entry',"));
   const rsrc = fs.readFileSync(path.join(ROOT, 'src/market-analysis/point-type-router.js'), 'utf8');
-  assert.ok(/const POINT_TYPE_VERSION = 'PT275';/.test(rsrc));
+  assert.ok(/const POINT_TYPE_VERSION = 'PT276';/.test(rsrc));
   assert.ok(rsrc.includes("'high_hold_gap90', 'high_hold_launch_mcap_dump'],"));
   assert.ok(!ENTRY.condition.includes('firstPrice') && !ENTRY.condition.includes('earlyReturn'));
 });

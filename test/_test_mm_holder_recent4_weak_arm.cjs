@@ -1,6 +1,6 @@
 #!/usr/bin/env node
 'use strict';
-// T422：做市买点帧门·最近 4 块持有者上涨步数不足臂 mm_holder_recent4_weak（FP137 / PT275）零 DB 零网络单测
+// T422：做市买点帧门·最近 4 块持有者上涨步数不足臂 mm_holder_recent4_weak（FP138 / PT276）零 DB 零网络单测
 // 判据 = FA 新键 holderTrendRecent4RiseCount < 3（最近 4 次块间变更中 holderCount 严格上涨步数 ≤2 → 拒；
 //   不足 5 个块点（4 步）→ null fail-open；显式激活臂，仅普通做市币 market_maker_regular_pit 激活）。
 const assert = require('assert');
@@ -40,9 +40,9 @@ const triple = (r) => { const g = row(r); return [g.hit, g.activated, g.blocked]
 const viaReg = (policy, tf) => FP.evaluateFactorPreBuy(cleanSnapshot(), { armAllow: policy.factorCheckArmActivate, armExempt: policy.factorCheckArmExempt, trendFactors: tf });
 
 console.log('A. 纯函数真值表 + 版本与注册');
-check('A1 版本 FP137 / PT275；常量 3；显式激活臂集/门码表/类别/确认帧跳过', () => {
-  assert.strictEqual(FP.FACTOR_PREBUY_VERSION, 'FP137');
-  assert.strictEqual(PTR.POINT_TYPE_VERSION, 'PT275');
+check('A1 版本 FP138 / PT276；常量 3；显式激活臂集/门码表/类别/确认帧跳过', () => {
+  assert.strictEqual(FP.FACTOR_PREBUY_VERSION, 'FP138');
+  assert.strictEqual(PTR.POINT_TYPE_VERSION, 'PT276');
   assert.strictEqual(FP.MM_HOLDER_RECENT4_WEAK_MIN_RISES, 3);
   assert.strictEqual(typeof FP.armMmHolderRecent4Weak, 'function');
   assert.ok(FP.ACTIVATION_ONLY_ARM_CODES.has(ARM));
@@ -172,11 +172,11 @@ check('D3 链序末位：更前臂同命中时领拒因=更前臂，本臂仍计
 console.log('E. 接线源码锁');
 check('E1 因子门源码：臂函数 / 评估调用 / onlyHits / buildFactorGates / 门行 / 导出', () => {
   const fp = fs.readFileSync(path.join(ROOT, 'src', 'market-analysis', 'factor-pre-buy-check.js'), 'utf8');
-  assert.ok(fp.includes("const FACTOR_PREBUY_VERSION = 'FP137';") && fp.includes('T422'));
+  assert.ok(fp.includes("const FACTOR_PREBUY_VERSION = 'FP138';") && fp.includes('T422'));
   assert.ok(fp.includes('function armMmHolderRecent4Weak(tf)'));
   assert.ok(fp.includes("const mmHolderRecent4Weak = evalArm('mm_holder_recent4_weak', () => armMmHolderRecent4Weak(opts.trendFactors || null));"));
-  assert.ok(fp.includes('...mmHolderRecent4WeakCode];'));
-  assert.ok(fp.includes('mmHolderRecent4Weak, holderTrendLoss,'));
+  assert.ok(fp.includes('...mmHolderRecent4WeakCode, ...mmTop2BundleHoldLowCode];'));
+  assert.ok(fp.includes('mmHolderRecent4Weak, mmTop2BundleHoldLow, holderTrendLoss,'));
   assert.ok(fp.includes("id: 'mm_holder_recent4_weak', label: '参与结构·最近4块持有者上涨步数不足',"));
   assert.ok(fp.includes("mm_holder_recent4_weak: ['mm_holder_recent4_weak'],"));
   assert.ok(fp.includes("mm_holder_recent4_weak: 'participation'"));
@@ -187,7 +187,7 @@ check('E1 因子门源码：臂函数 / 评估调用 / onlyHits / buildFactorGat
   assert.ok(fa.includes('factors.holderTrendRecent4RiseCount = recent4Rise;'));
   assert.ok(fa.includes('factors.holderTrendRecent4RiseCount = null;'));
   const rsrc = fs.readFileSync(path.join(ROOT, 'src', 'market-analysis', 'point-type-router.js'), 'utf8');
-  assert.ok(/const POINT_TYPE_VERSION = 'PT275';/.test(rsrc) && /T422/.test(rsrc));
+  assert.ok(/const POINT_TYPE_VERSION = 'PT276';/.test(rsrc) && /T422/.test(rsrc));
   assert.ok(rsrc.includes("'mm_uniform_buy_amount', 'mm_dev_partial_sell', 'mm_holder_recent4_weak'],"));
 });
 

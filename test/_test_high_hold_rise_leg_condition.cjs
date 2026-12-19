@@ -1,5 +1,5 @@
 #!/usr/bin/env node
-// 单测：T419 高点站住臂判据追加 riseLegAmplPct >= 7（PT275 / FP137）零 DB 零网络
+// 单测：T419 高点站住臂判据追加 riseLegAmplPct >= 7（PT276 / FP138）零 DB 零网络
 'use strict';
 const assert = require('assert');
 const path = require('path');
@@ -28,9 +28,9 @@ const GOOD = {
 const eff = PTR.effectivePointTypeActive({ [ID]: true });
 
 console.log('A. 判据 / 版本 / 两层同文');
-check('A1 版本 PT275 / FP137；HHR 判据末尾恰为 AND riseLegAmplPct >= 7；无 IS NULL 豁免', () => {
-  assert.strictEqual(PTR.POINT_TYPE_VERSION, 'PT275');
-  assert.strictEqual(FP.FACTOR_PREBUY_VERSION, 'FP137');
+check('A1 版本 PT276 / FP138；HHR 判据末尾恰为 AND riseLegAmplPct >= 7；无 IS NULL 豁免', () => {
+  assert.strictEqual(PTR.POINT_TYPE_VERSION, 'PT276');
+  assert.strictEqual(FP.FACTOR_PREBUY_VERSION, 'FP138');
   assert.ok(ENTRY.condition.endsWith(' AND riseLegAmplPct >= 7'), ENTRY.condition);
   assert.ok(!ENTRY.condition.includes('riseLegAmplPct IS NULL'));
 });

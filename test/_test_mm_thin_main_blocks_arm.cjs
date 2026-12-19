@@ -1,6 +1,6 @@
 #!/usr/bin/env node
 'use strict';
-// T357/T391：做市买点帧门·前期主买波次超小额多钱包捆绑臂 mm_thin_main_blocks（FP137 / PT275）零 DB 零网络单测
+// T357/T391：做市买点帧门·前期主买波次超小额多钱包捆绑臂 mm_thin_main_blocks（FP138 / PT276）零 DB 零网络单测
 // 判据 = FA 三键合取（T391 改每钱包最大值口径）：
 //   launchBuyBundleWaves >= 2（出生窗 ≥2 个「≥5 尘线钱包同块买入」的捆绑波次）
 //   ∧ launchBundleWaveMinWallets >= 8（最早两个波次块中较小的尘线钱包数 ≥8 = 都是超多钱包捆绑）
@@ -15,7 +15,7 @@
 // 最大 0.0915 / blk 257 8 户 0.7958B；邻块 213 单户 0.0503 不成波）；三波同出聚合路由 0x1de460，买后 58s/66s/70s
 // 原批钱包同块集中全砸 −19.1%。旧第三腿 maxBnb<=0.79 被第一波块总额 0.9877 越过 → 改每钱包最大值 0.1171 <= 0.17 命中。
 // 历史：FP105 初版 top2BlockBuyBnb<=1.51 四窗引擎 A/B 拦 94 票 Σ+3.03 B（净额 −3.0767 B）过宽；
-// FP106 用全史 maxBlockBuyBnb 被用户澄清否定（后期大额买入污染全史）；FP107 改出生窗最早两波次键；FP137 改每钱包最大值口径。
+// FP106 用全史 maxBlockBuyBnb 被用户澄清否定（后期大额买入污染全史）；FP107 改出生窗最早两波次键；FP138 改每钱包最大值口径。
 const assert = require('assert');
 const fs = require('fs');
 const path = require('path');
@@ -57,20 +57,20 @@ const triple = (r, id = ARM) => { const g = row(r, id); return [g.hit, g.activat
 const viaReg = (policy, tf) => FP.evaluateFactorPreBuy(cleanSnapshot(), { armAllow: policy.factorCheckArmActivate, armExempt: policy.factorCheckArmExempt, trendFactors: tf });
 
 console.log('A. 纯函数真值表 + 版本与注册');
-check('A1 版本 FP137 / PT275；常量 2 / 8 / 0.17；注册：显式激活臂集、门码 [本臂]、类别=组织性', () => {
-  assert.strictEqual(FP.FACTOR_PREBUY_VERSION, 'FP137');
-  assert.strictEqual(PTR.POINT_TYPE_VERSION, 'PT275');
+check('A1 版本 FP138 / PT276；常量 2 / 8 / 0.17；注册：显式激活臂集、门码 [本臂]、类别=组织性', () => {
+  assert.strictEqual(FP.FACTOR_PREBUY_VERSION, 'FP138');
+  assert.strictEqual(PTR.POINT_TYPE_VERSION, 'PT276');
   assert.strictEqual(FP.MM_THIN_MAIN_BLOCKS_MIN_WAVES, 2);
   assert.strictEqual(FP.MM_THIN_MAIN_BLOCKS_MIN_WAVE_WALLETS, 8);
   assert.strictEqual(FP.MM_THIN_MAIN_BLOCKS_MAX_WAVE_WALLET_BNB, 0.17);
   assert.ok(FP.ACTIVATION_ONLY_ARM_CODES.has(ARM));
   assert.deepStrictEqual(FP.GATE_ARM_CODES[ARM], [ARM]);
-  assert.strictEqual([...FP.ACTIVATION_ONLY_ARM_CODES].slice(-(18))[0], ARM, '显式激活臂集倒数第六（T372/T383/T382/T389 新臂）');
-  assert.strictEqual([...FP.ACTIVATION_ONLY_ARM_CODES].slice(-(16))[0], 'mm_low_block_liquidity');
-  assert.strictEqual([...FP.ACTIVATION_ONLY_ARM_CODES].slice(-(19))[0], 'high_hold_holder_shrink');
-  assert.strictEqual(Object.keys(FP.GATE_ARM_CODES).slice(-(18))[0], ARM, '门码表倒数第六（T372/T383/T382/T389 新臂）');
-  assert.strictEqual(Object.keys(FP.GATE_ARM_CODES).slice(-(16))[0], 'mm_low_block_liquidity');
-  assert.strictEqual(Object.keys(FP.GATE_ARM_CODES).slice(-(19))[0], 'high_hold_holder_shrink');
+  assert.strictEqual([...FP.ACTIVATION_ONLY_ARM_CODES].slice(-(19))[0], ARM, '显式激活臂集倒数第六（T372/T383/T382/T389 新臂）');
+  assert.strictEqual([...FP.ACTIVATION_ONLY_ARM_CODES].slice(-(17))[0], 'mm_low_block_liquidity');
+  assert.strictEqual([...FP.ACTIVATION_ONLY_ARM_CODES].slice(-(20))[0], 'high_hold_holder_shrink');
+  assert.strictEqual(Object.keys(FP.GATE_ARM_CODES).slice(-(19))[0], ARM, '门码表倒数第六（T372/T383/T382/T389 新臂）');
+  assert.strictEqual(Object.keys(FP.GATE_ARM_CODES).slice(-(17))[0], 'mm_low_block_liquidity');
+  assert.strictEqual(Object.keys(FP.GATE_ARM_CODES).slice(-(20))[0], 'high_hold_holder_shrink');
   assert.strictEqual(FP.factorGateCategory(ARM), 'organized');
   assert.strictEqual(FP.FACTOR_GATE_CATEGORY_BY_ID[ARM], 'organized');
 });
@@ -163,10 +163,10 @@ console.log('C. 门行展示 / 镜像 / 接线源码锁');
 check('C1 门行末位=本臂：label / value / line / 类别；键缺席值如实「—」', () => {
   const r = FP.evaluateFactorPreBuy(cleanSnapshot(), { armAllow: [ARM], trendFactors: { launchBuyBundleWaves: 2, launchBundleWaveMinWallets: 10, launchBundleWaveMaxWalletBnb: 0.1269 } });
   const ids = r.gates.map((g) => g.id);
-  assert.strictEqual(ids[ids.length - (17)], 'mm_tail_quiet');
-  assert.strictEqual(ids[ids.length - (18)], ARM);
-  assert.strictEqual(ids[ids.length - (19)], 'high_hold_holder_shrink');
-  assert.strictEqual(ids[ids.length - (31)], 'mm_big_block_buy');
+  assert.strictEqual(ids[ids.length - (18)], 'mm_tail_quiet');
+  assert.strictEqual(ids[ids.length - (19)], ARM);
+  assert.strictEqual(ids[ids.length - (20)], 'high_hold_holder_shrink');
+  assert.strictEqual(ids[ids.length - (32)], 'mm_big_block_buy');
   const g = row(r);
   assert.strictEqual(g.label, '组织性·前期主买波次超小额多钱包捆绑');
   assert.ok(g.value.includes('2 个') && g.value.includes('10 钱包') && g.value.includes('0.13B'), g.value);
@@ -192,7 +192,7 @@ check('C2 信号页类别镜像对锁 + 模板脚本版本 ≥476 + 主包触发
 });
 check('C3 接线源码锁：版本行 / 常量 / 臂函数 / 门行 / onlyHits / buildFactorGates / 导出 / 注册表 policy / FA 新键接线', () => {
   const fp = fs.readFileSync(path.join(ROOT, 'src', 'market-analysis', 'factor-pre-buy-check.js'), 'utf8');
-  assert.ok(fp.includes("const FACTOR_PREBUY_VERSION = 'FP137';") && fp.includes('T357 做市买点帧门·前期两主买区块超小额超多钱包捆绑臂 mm_thin_main_blocks'));
+  assert.ok(fp.includes("const FACTOR_PREBUY_VERSION = 'FP138';") && fp.includes('T357 做市买点帧门·前期两主买区块超小额超多钱包捆绑臂 mm_thin_main_blocks'));
   assert.ok(fp.includes('const MM_THIN_MAIN_BLOCKS_MIN_WAVES = 2;') && fp.includes('const MM_THIN_MAIN_BLOCKS_MIN_WAVE_WALLETS = 8;') && fp.includes('const MM_THIN_MAIN_BLOCKS_MAX_WAVE_WALLET_BNB = 0.17;'));  assert.ok(fp.includes('function armMmThinMainBlocks(tf)'));
   const armSrc = fp.slice(fp.indexOf('function armMmThinMainBlocks(tf)'), fp.indexOf('\n}', fp.indexOf('function armMmThinMainBlocks(tf)')) + 2);
   assert.ok(armSrc.includes('const wmw = f.launchBundleWaveMinWallets;') && armSrc.includes('const wmax = f.launchBundleWaveMaxWalletBnb;'));
@@ -200,11 +200,11 @@ check('C3 接线源码锁：版本行 / 常量 / 臂函数 / 门行 / onlyHits /
   assert.ok(!armSrc.includes('launchBundleWaveMaxBnb'), '臂函数不再读旧块总额键');
   assert.ok(fp.includes("id: 'mm_thin_main_blocks', label: '组织性·前期主买波次超小额多钱包捆绑',"));
   assert.ok(fp.includes("mm_thin_main_blocks: 'organized'") && fp.includes("mm_thin_main_blocks: ['mm_thin_main_blocks']"));
-  assert.ok(fp.includes('...highHoldHolderShrinkCode, ...mmThinMainBlocksCode, ...mmTailQuietCode, ...mmLowBlockLiquidityCode, ...mmMicroBundleStreakCode, ...mmFirstBlockSmallBundleCode, ...mmUniformBuyAmountCode, ...mmDevPartialSellCode, ...mmNoBuyerAfterFirstWaveCode, ...mmRecentBlockRiseCode, ...mmPostPeakDryCode, ...mmFirstBigBuyBlocksCode, ...mmFirstBigBuyStaleCode, ...mmLaunchBreakBigAgeCode, ...mmHolderRecent4NoGrowthCode, ...mmHolderFastDrawdownReboundCode, ...highHoldGap90Code, ...highHoldLaunchMcapDumpCode, ...mmHolderRecent4WeakCode];'));
-  assert.ok(fp.includes('highHoldNearPeakHighCap, highHoldHolderShrink, mmThinMainBlocks, mmTailQuiet, mmLowBlockLiquidity, mmMicroBundleStreak, mmFirstBlockSmallBundle, mmUniformBuyAmount, mmDevPartialSell, mmNoBuyerAfterFirstWave, mmRecentBlockRise, mmPostPeakDry, mmFirstBigBuyBlocks, mmFirstBigBuyStale, mmLaunchBreakBigAge, mmHolderRecent4NoGrowth, mmHolderFastDrawdownRebound, highHoldGap90, highHoldLaunchMcapDump, mmHolderRecent4Weak, holderTrendLoss,'));
+  assert.ok(fp.includes('...highHoldHolderShrinkCode, ...mmThinMainBlocksCode, ...mmTailQuietCode, ...mmLowBlockLiquidityCode, ...mmMicroBundleStreakCode, ...mmFirstBlockSmallBundleCode, ...mmUniformBuyAmountCode, ...mmDevPartialSellCode, ...mmNoBuyerAfterFirstWaveCode, ...mmRecentBlockRiseCode, ...mmPostPeakDryCode, ...mmFirstBigBuyBlocksCode, ...mmFirstBigBuyStaleCode, ...mmLaunchBreakBigAgeCode, ...mmHolderRecent4NoGrowthCode, ...mmHolderFastDrawdownReboundCode, ...highHoldGap90Code, ...highHoldLaunchMcapDumpCode, ...mmHolderRecent4WeakCode, ...mmTop2BundleHoldLowCode];'));
+  assert.ok(fp.includes('highHoldNearPeakHighCap, highHoldHolderShrink, mmThinMainBlocks, mmTailQuiet, mmLowBlockLiquidity, mmMicroBundleStreak, mmFirstBlockSmallBundle, mmUniformBuyAmount, mmDevPartialSell, mmNoBuyerAfterFirstWave, mmRecentBlockRise, mmPostPeakDry, mmFirstBigBuyBlocks, mmFirstBigBuyStale, mmLaunchBreakBigAge, mmHolderRecent4NoGrowth, mmHolderFastDrawdownRebound, highHoldGap90, highHoldLaunchMcapDump, mmHolderRecent4Weak, mmTop2BundleHoldLow, holderTrendLoss,'));
   assert.ok(fp.includes('MM_THIN_MAIN_BLOCKS_MIN_WAVES, MM_THIN_MAIN_BLOCKS_MIN_WAVE_WALLETS, MM_THIN_MAIN_BLOCKS_MAX_WAVE_WALLET_BNB, armMmThinMainBlocks,'));
   const rsrc = fs.readFileSync(path.join(ROOT, 'src', 'market-analysis', 'point-type-router.js'), 'utf8');
-  assert.ok(/const POINT_TYPE_VERSION = 'PT275';/.test(rsrc) && /PT235=2026-12-18 T387 修订/.test(rsrc));
+  assert.ok(/const POINT_TYPE_VERSION = 'PT276';/.test(rsrc) && /PT235=2026-12-18 T387 修订/.test(rsrc));
   assert.strictEqual((rsrc.match(/'mm_thin_main_blocks'/g) || []).length, 4, '注册表带引号臂码恰 4 处（强势做市币 + 低位做市币 + 普通做市币 + 早买待确认清单）');
   assert.ok(rsrc.includes("'mm_first_block_pump_fade', 'mm_thin_main_blocks', 'mm_tail_quiet', 'mm_low_block_liquidity', 'mm_micro_bundle_streak', 'mm_uniform_buy_amount', 'mm_dev_partial_sell', 'mm_holder_recent4_weak'],"));
   assert.ok(rsrc.includes("'mm_early_high_ath', 'mm_early_low_exact_sell', 'mm_thin_main_blocks', 'mm_micro_bundle_streak', 'mm_uniform_buy_amount', 'mm_dev_partial_sell', 'mm_no_buyer_after_first_wave', 'mm_post_peak_dry', 'mm_first_big_buy_blocks', 'mm_first_big_buy_stale', 'mm_launch_break_big_age', 'mm_holder_recent4_no_growth', 'mm_holder_fast_drawdown_rebound'],"));
