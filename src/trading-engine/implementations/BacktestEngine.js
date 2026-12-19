@@ -509,6 +509,13 @@ class BacktestEngine extends AbstractTradingEngine {
       ...(baseConfig[wsSection] || {}),
       ...(this._experiment?.config?.[wsSection] || {}),
     };
+    // T412 实验级硬出口开关（fourmemeWs/flapWs.sellHardExitsEnabled=false → 停 firstBlockExit/
+    // noBuyExit/slamNoCoverExit；缺省/true=旧行为）。启动横幅打印供跑批闸门核对。
+    this._sellHardExitsEnabled = wsConfig.sellHardExitsEnabled !== false;
+    if (!this._sellHardExitsEnabled) {
+      this.logger.info(this._experimentId, 'BacktestEngine',
+        '⛔ 引擎卖侧硬出口已停用（sellHardExitsEnabled=false）：firstBlockExit / noBuyExit / slamNoCoverExit');
+    }
     // P2b 死重维护开关（2026-10-12 回测性能案）：回测结构性不嵌 OPB（无写表副作用）→
     // 分类器轨迹（_clsTicks/_lastBigTickAt/afterFirst9s 族/_relHighestPriceUsd）恒零读关闭
     // P17 虚拟时钟 prune（2026-10-13 OOM 根治）：live 引擎 5min setInterval 调

@@ -239,6 +239,8 @@ class FourMemeWssTradingEngine extends AbstractTradingEngine {
     // 成交集合不一致的主因（7 张不一致票里 6 张只靠这一个差异即可复现）。2026-11-20 起缺省
     // 曾为 true（存量零变化），live 实验经 clone-experiment.cjs --mode live 标准段显式注入 false。
     this._signalGatePerTickEval = this._wsConfig.signalGatePerTickEval === true;
+    // T412 实验级硬出口开关（缺省/true=旧行为；显式 false 停 firstBlockExit/noBuyExit/slamNoCoverExit）
+    this._sellHardExitsEnabled = this._wsConfig.sellHardExitsEnabled !== false;
 
     // live 执行层参数（实验级覆盖在 _initializeLiveTrader 中重读 trading 段）
     const liveConfig = this._wsConfig.live || {};
@@ -287,6 +289,10 @@ class FourMemeWssTradingEngine extends AbstractTradingEngine {
     // 实验级 fourmemeWs 覆盖重读（构造器时 _experiment 未注入，只有 base 段；
     // debounce/live 参数随之生效，debouncer 按最终参数重建——初始化阶段无 pending，安全）
     this._applyWsConfig(this._mergedWsConfig());
+    if (!this._sellHardExitsEnabled) {
+      this.logger.info(this._experimentId, 'FourMemeWssTradingEngine',
+        '⛔ 引擎卖侧硬出口已停用（sellHardExitsEnabled=false）：firstBlockExit / noBuyExit / slamNoCoverExit');
+    }
     // T263：实验 config 自带 ws 段的引擎级卖确认去抖键已退役（卖腿去抖一律读策略包腿级
     // 配置）——携带即告警一次，不拒启（存量实验克隆标准段普遍带 sellDebounceMinTicks:5）
     this._warnRetiredSellDebounceKeys();

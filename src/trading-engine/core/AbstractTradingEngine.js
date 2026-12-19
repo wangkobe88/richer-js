@@ -90,6 +90,12 @@ class AbstractTradingEngine extends ITradingEngine {
     this._premiseLegIds = new Set();
     this._premiseLegTypeByLegId = new Map();
     this._premiseConfirmLegIds = new Map(); // 回测时限扫描的虚拟时钟节流锚（与 _lastBurstCdScanTs 同款）
+    // 本包是否存在 premiseFailExit 卖腿（T412：停用前提失效卖腿时不再按时限扫描强评卖路径；
+    // 前提确认/让位机制本身仍保留）
+    this._premiseFailExitActive = false;
+    // 引擎级卖侧硬出口开关（T412：fourmemeWs/flapWs.sellHardExitsEnabled 显式 false 关闭
+    // firstBlockExit / noBuyExit / slamNoCoverExit 三个硬出口；缺省/true=旧行为）
+    this._sellHardExitsEnabled = true;
 
     // 实验相关
     this._experiment = null;
@@ -492,6 +498,7 @@ class AbstractTradingEngine extends ITradingEngine {
     this._premiseLegIds = new Set();
     this._premiseLegTypeByLegId = new Map();
     this._premiseConfirmLegIds = new Map();
+    this._premiseFailExitActive = false;
     const legacyLegs = cfg.strategiesConfig
       && (Array.isArray(cfg.strategiesConfig.buyStrategies) || Array.isArray(cfg.strategiesConfig.sellStrategies));
     if (!cfg.strategyId) {
@@ -567,6 +574,10 @@ class AbstractTradingEngine extends ITradingEngine {
         + ` | 未激活 ${pointTypeAudit.inactive.join('/') || '无'}`
         + ` | 专属腿停用 ${this._pointTypeDisabledLegs.length ? 'P' + this._pointTypeDisabledLegs.join('/P') : '无'}`);
     }
+    // T412：本包是否携带 premiseFailExit 因子卖腿（condition 引用 entryPremiseFailed）。
+    // 无此腿时前提确认/让位仍按 P29 语义运行，但不再定时限扫描强制评估卖路径（避免 1s 扫描
+    // 在没有新 tick 时以陈旧因子表触发其它卖腿）。
+    this._premiseFailExitActive = (def.sellLegs || []).some((l) => EP.isPremiseFailLeg(l));
     // T319 续二 买入前提确认：本实验生效的前提表 = 有效激活表里携带 premise 的类型 ∩ 包里绑定它的买腿。
     // 无 → 机制不启用（存量实验零行为）；有 → 启动横幅留痕（跑在什么机制上必须可指认）
     this._premiseEnabled = false;
@@ -584,7 +595,10 @@ class AbstractTradingEngine extends ITradingEngine {
         this._premiseConfirmLegIds = legIds.confirmLegIdsByType;
         this._premiseEnabled = true;
         this._logger.info(this._experimentId, this.constructor.name,
-          `🧷 买入前提确认已启用 | ${Object.entries(premise.byType).map(([id, p]) => `${id} → ${p.confirmTypeId} ≤${p.timeoutMs / 1000}s`).join('；')}（买入后前提未在时限内成立 = 因子卖腿 premiseFailExit 全清）`);
+          `🧷 买入前提确认已启用 | ${Object.entries(premise.byType).map(([id, p]) => `${id} → ${p.confirmTypeId} ≤${p.timeoutMs / 1000}s`).join('；')}`
+          + (this._premiseFailExitActive
+            ? '（买入后前提未在时限内成立 = 因子卖腿 premiseFailExit 全清）'
+            : '（本包无 premiseFailExit 卖腿：不因前提超时强平，仅保留确认/让位）'));
       }
     }
     // T233 stallClose 段退役 fail-fast（2026-11-24 腿化）：v16 及更早包携带 stallClose
@@ -3069,6 +3083,7 @@ class AbstractTradingEngine extends ITradingEngine {
    */
   async _scanPremiseExit(nowMs) {
     if (!this._premiseEnabled) return;
+    if (this._premiseFailExitActive === false) return; // T412：包内无 premiseFailExit 卖腿时不强评卖路径
     for (const holding of this._getAllHoldings()) {
       const tokenAddress = holding.tokenAddress;
       if (!tokenAddress) continue;
@@ -3181,6 +3196,7 @@ class AbstractTradingEngine extends ITradingEngine {
    * 参数单一真相源 = FA 静态 FIRST_BLOCK_BUYER_EXIT_DOWNTREND。
    */
   _firstBlockExitHit(tokenAddress, factors) {
+    if (this._sellHardExitsEnabled === false) return null; // T412 实验级停用
     if (!factors || factors.boughtByPointType !== 'market_maker_regular_pit') return null;
     const hit = this._factorAggregator.getFirstBlockBuyerExit(tokenAddress);
     if (!hit) return null;
@@ -3214,6 +3230,7 @@ class AbstractTradingEngine extends ITradingEngine {
    * 参数单一真相源=FA 静态 MM_NO_BUY_EXIT（minWaitMs 5000 / windowMs 8000 / maxBuyBnb 0.02；T408 改 5s）。
    */
   _noBuyExitHit(tokenAddress, factors, nowMs) {
+    if (this._sellHardExitsEnabled === false) return null; // T412 实验级停用
     if (!factors || !isMarketMakerBuyType(factors.boughtByPointType)) return null;
     if (!Number.isFinite(nowMs)) return null;
     // T347 续（首轮引擎 A/B w3 暴露）：待确认前提的早买仓位交给 premise 机制（3s 未确认 = premiseExit 且
@@ -3252,6 +3269,7 @@ class AbstractTradingEngine extends ITradingEngine {
    *   判据重放在 FA.getSlamNoCoverExit（纯函数读 _slamRing，只认命中发生在当 tick=as-of）；本方法做类型/票龄门。
    */
   _slamNoCoverExitHit(tokenAddress, factors, nowMs) {
+    if (this._sellHardExitsEnabled === false) return null; // T412 实验级停用
     if (!factors) return null;
     const FA = require('../../services/FourMemeFactorAggregator');
     const types = FA.SLAM_NO_COVER_TYPES;
