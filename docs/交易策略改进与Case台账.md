@@ -12496,3 +12496,35 @@ AND tradedBlkCount >= 3 AND minMaxBlockSpan >= 3
 **探索性组合（仅方向，不落线）**：`top1HolderSupplyPct≤4.33 OR holderFastDrawdownDropBlocks==1` → DROP 76 回合 50.0% / 4.81%，KEEP 40 回合 60.0% / **64.61%**（KEEP 首触 23 回合 73.9%/91.36%、重触发 17 回合 41.2%/28.43%；逐窗 KEEP ROI 仅 w0 1 回合不可读）；两键交集仅 15 回合，组合后样本仅 40，过拟合风险高，须引擎 A/B。
 
 **结论/下一步**：当前 HHR 的瓶颈不在 `high_hold_gap90`（其漏拦/归属已复盘），而在①首触被 60s 带拦后重触发帧 ROI 仅 4.75%，②盈利高度依赖少数尾部大赢家（拿掉 top5 ROI 从 25.43% 掉到 12.02%），③已成交池中「持有者快速回撤/无大户托底/上涨腿振幅过小/买前买盘断档」几类低 ROI 票占比高。优先候选=现有 FA 键 `holderFastDrawdownDropBlocks==1` 与 `top1HolderSupplyPct` 低（无需新增 FA 键），其次 `riseLegAmplPct` 低（注意 8% 边界 cliff）；任何落地前须按平台选线 + 引擎五窗 A/B 对拍确认 ROI 与胜率同时可接受（扣 ~7% 磨损）。
+
+
+## T413 快出内盘强势做市币 `market_maker_rhythm_pit` T410 五窗因子扫描（只读，无落地；2026-12-19 用户「基于新实验的数据，做一下因子扫描，看一下 market_maker_rhythm_pit 如何优化」）
+
+**数据源**：T410 干净五窗（代码 `b70f021e` / PT269 / FP135 / 主包 v170；w0 `f9c5eb52` / w1 `d78de04d` / w2 `4adcd435` / w3 `cab4e0c9` / w4 `0bdfe468`）`metadata.pointType.type = market_maker_rhythm_pit` 的全部 BUY 信号 17 条（16 executed，1 w1 Rune4 execution failed 未成交不计）；逐票 FIFO 对账通过。**基线：16 回合 / 胜 7（43.75%）/ +0.5906 B / 成本 3.20 / ROI 18.46%**；逐窗：w0 4 回合 2 胜 +0.1897｜w1 8 回合 4 胜 +0.5149｜w2 4 回合 1 胜 −0.1140；w3/w4 0 回合（快出内盘臂只在 3/5 窗有成交，样本极小）。PnL 高度集中：galaxycoin +0.4582（77.6% 净额）+ PICKLE +0.2319（39.3%）两只占绝大部分。
+
+**方法**：取 fire 帧 `trendFactors`（455~462 键；snapshot 回退）中 295 个全回合覆盖的数值因子 + 19 个触发判据子句，逐因子做 ≤/≥ 阈值穷举；稳健筛=保留回合 n≥8 ∧ 剔除净额<0 ∧ 保留净额/ROI>基线 ∧ w0/w1/w2 三窗保留净额均不低于各自基线 ∧ 保留 galaxycoin/PICKLE。共 465 条规则通过（因子高度共线，语义归并见下表）。**⚠ n=16 / 295 因子多重扫描，纯静态 in-sample 线索，任何切分都必须引擎 A/B 才能定论；阈值均落在样本观测值缝隙上，极可能过拟合。**
+
+**候选规则表（阈值取缝隙内整数化值）**：
+| 候选 | 保留 n/胜/胜率 | 保留净额 / ROI | 剔除净额 | 剔除明细 | 三窗保留净额(w0/w1/w2) |
+|---|---:|---:|---:|---|---|
+| `marketBnbPerWallet10m >= 0.26` | 10 / 7 / 70.0% | +0.8808 / 44.04% | −0.2902 | 6 只全亏：如意羊/GRINCH/4/CAS20/BUBBLE/MEME | .328/.595/−.042 |
+| `marketTotalBnb10m >= 200`（或 `marketSellBnb10m >= 85` 同档） | 11 / 7 / 63.6% | +0.8528 / 38.76% | −0.2622 | 5 只全亏：如意羊/CAS20/4/GRINCH/BUBBLE | .328/.567/−.042 |
+| `famousLifetimeBuyBnb >= 0.75` | 11 / 7 / 63.6% | +0.8488 / 38.58% | −0.2582 | 5 只全亏：如意羊/¥来/CAS20/4/GRINCH | .257/.567/+.025 |
+| `launchPostFirstSecondMaxWalletBuyBnb >= 0.75` | 10 / 6 / 60.0% | +0.8483 / 42.42% | −0.2577 | 5 只亏 + Flapjak(+0.0004) | .257/.566/+.025 |
+| `famousHoldSharePct >= 5` / `famousBuySharePct >= 8` | 12 / 7 / 58.3% | +0.7798 / 32.49%（+.7763 / 32.35%） | −0.189 / −0.186 | 4 只全亏：¥来/CAS20/4/GRINCH（Hold 换 BUBBLE 替 GRINCH） | .260/.567/−.047 |
+| `tradesRouterPct >= 58` | 12 / 7 / 58.3% | +0.8034 / 33.48% | −0.2129 | 4 只全亏：如意羊/4/GRINCH/BUBBLE | .328/.517/−.042 |
+| `currentVsLaunchPct >= 245`（现行下界 238.92→） | 14 / 7 / 50.0% | +0.7303 / 26.08% | −0.1397 | 2 只全亏：如意羊(238.92)/GRINCH(240.83) | .257/.515/−.042 |
+| `bundleBlockDensityPct >= 70`（现行 55→） | 10 / 6 / 60.0% | +0.7626 / 38.13% | −0.1720 | 5 只亏 + SHIPPY(+0.0353) | .257/.583/−.077 |
+| `tokenAgeSec >= 4.6`（现行 3→） | 13 / 7 / 53.8% | +0.7382 / 28.39% | −0.1476 | 3 只亏：who/¥来/BUBBLE | .260/.515/−.037 |
+| `actTotalBnb >= 5.5`（现行 3.75→） | 14 / 7 / 50.0% | +0.6655 / 23.77% | −0.0749 | 2 只亏：如意羊/4 | .190/.517/−.042 |
+| `devHoldSupplyPct <= 3.4`（重构 dev OR 子句） | 13 / 7 / 53.8% | +0.6955 / 26.75% | −0.1049 | 3 只亏：who/¥来/MEME | .190/.543/−.037 |
+
+**19 个现行触发子句的扫描要点**：`curVs` 实际覆盖 [238.92, 476.04]（下界恰在最低值，收紧到 245 可去 2 亏）；`tokenAgeSec` [3.55,20.60]（->4.6 去 3 亏，但 4.55→4.70 缝隙极窄，提到 5 会误切 C20BNB/Flapjak）；`actTotalBnb` [4.57,21.29]（->5.5 去 2 亏，过 6.20 会切 PICKLE）；`bundleBlockDensityPct` [55.56,100]（->70 去 6，过 70.6 切红包）；`blockGapLe1Pct16` 全≥87.5 无稳健切分；`tradedBlkCount`/`minMaxBlockSpan` 无稳健切分；`famousBuySharePct` 现为纯上限≤20，但亏损集中在下沿（CAS20 3.27 / ¥来 6.34 / 4 6.68 / GRINCH 7.36），加下限 ≥8 去 4 亏；`famousHoldSharePct` 同理下沿≤4.59 亏、≥5.65 全保留赢家（最低赢家 红包 5.65）。
+
+**语义归并（机制解读）**：
+1. **famous 真金白银参与**：现行 `(famousLifetimeBuyN >= 1)` 只数笔数，dust 一笔也算；`famousLifetimeBuyBnb >= ~0.75`（5 个亏损全 ≤0.693，7 个赢家全 ≥0.832）或 `famousBuySharePct >= ~8` / `famousHoldSharePct >= ~5` 筛掉“famous 只在场没真买”。这是最贴合现有因子的 token 级方向，建议优先做引擎 A/B。
+2. **首时点外独立买家**：`launchPostFirstSecondMaxWalletBuyBnb >= ~0.75`（5 个亏损全 ≤0.693，赢家 SHIPPY 0.832）——首波之外没有像样单钱包接力=全是首块捆绑堆量；与既有 `mm_no_buyer_after_first_wave`（阈值 0.21、仅 early 激活）同源但更严，可考虑给 rhythm 加显式臂或调条件。
+3. **市场热度/活跃度截面**：`marketBnbPerWallet10m >= 0.26`（每活跃钱包 10 分钟成交额；快出内盘臂亏损全部在 0.19~0.26 冷市场，但赢家 红包 0.267、¥来/ POPVAX 亏损也在 0.30~0.43）——数值最优（保留 7/7 赢家、6 亏全清）却属大盘 regime 因子且受 3 窗时间混杂，谨慎；`marketTotalBnb10m/marketSellBnb10m` 等价同族。
+4. **现有子句微调**：`curVs` 下界 238.92→~245（去 2 亏最简、无赢家误伤）；`bundleBlockDensityPct` 55→70（去 5 亏+SHIPPY 小赢、三窗全改善，但切 37.5% 回合）；`tradesRouterPct >= 58`（去 4 亏，C20BNB 59.88 贴线）。
+
+**卖出侧观察（辅助，不构成结论）**：16 回合最终执行卖出腿——`mmInnerTradesExit` 4 次 3 胜净 +0.3167（牛回+0.089/红包+0.063/PICKLE+0.232/GRINCH−0.067）；毕业全清 2 次 2 胜 +0.5539（galaxycoin/C20BNB）；profitLockExit 6 次 1 胜净 −0.0705；slamNoCover 2 次 −0.0663；noBuyExit 1 次 −0.0725（如意羊 5.8s）；downtrendStopB 1 次 −0.0707。
