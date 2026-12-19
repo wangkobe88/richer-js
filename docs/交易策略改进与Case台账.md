@@ -12782,3 +12782,32 @@ AND tradedBlkCount >= 3 AND minMaxBlockSpan >= 3
 - **被拦组（slope<=0.0388，63 回合 ROI −8.3%）误伤重**：`holderTrendMedianUp==1` 63/63；`holderTrendGrowthRatio>0` 61/63（中位 +20.5%，p25 14.3 / p75 30.0）；`holderTrendHolderCountUp==1` 61/63；slope<=0 仅 1 回合。阈值 0.0388 = 全池 211 的 **29.9 分位**（p25 0.0344 / 中位 0.0682 / p75 0.151）——实质是「最近 8 个块桶相对斜率处于后 30%」，不是「持有者增长停滞」（KEEP 组 growthRatio 中位 126.8% —— 区分的是涨得多快不是涨不涨）。
 - 被拦组内 12 个盈利回合合计 +0.956 B：Frog +125.5%（0.0256）、CC +70.2%（0.0310）、DCID +56.7%（0.0295）、BAM +56.2%（0.0363）、BNBHOLDER +33.9%、CASHCAT +30.9%、uponly +27.2%、Lee +25.4%、GOAT +21.9%、羊高 +19.0%、ZachXBT +6.8%、花花 +4.3%；其余 51 亏 −1.999 B。
 - 更贴「停滞/下降」语义的替代切分（同一 211 回合）：`slope<=0` 1 回合（−7.2%）；`countUp==0` 2 回合（−11.1%）；`consecDec>=2` 4 回合 0 胜 −14.6%；`growthRatio<=10%` 7 回合 14.3% 胜 −11.2%；`slope<=0.02` 20 回合 15.0% 胜 −12.2%；`slope<=0.03` 40 回合 22.5% 胜 −7.6%。阈值越贴语义覆盖越小；`<=0.0388` 覆盖 30% 但混入大量仍在涨的票。结论：该门按当前语义/阈值**不建议落**，若要用需改口径/阈值并 A/B。
+
+
+---
+
+## T420 普通做市币 holder「上涨腿」静态可行性研究（只读原型，无落地；2026-12-19 用户「如果给 holder 设计一个上涨腿，是不是有可能有效果」→「好，继续搞吧」）
+
+**数据与回放口径**：T410 五窗 regular 211 成交回合（`logs/t410-regular-scan-20261219/rows.json`）。182 上按 `wss_price_ticks` 重放每票全史 holder 序列（与 `holder-series.js`/FA `_applyWalletAggregation` 同五要素：wallet=`sender_address||trader_address`、尘 tick `bnb_amount < 0.001` 剔除、`token_amount>0`、净持仓跨 0 边界 ±1、链上真序 `(block_number,log_index)`；按块末快照取 `_holderSeries` 同款块级序列）。回测买评估发生在 `_advanceDebouncer(tickNow)`（tick 的亚秒 `vt`），此时 FA 状态=该块之前的所有 tick → 以 fire 秒内逐块前缀与快照对齐：**holders + holderTrendSlope + holderTrendGrowthRatio 三键全等 211/211**（5 票有同分多前缀取最早，holderRecent4BlockNetChange 207/211）；「成交回合」211 票与 T414 一致。脚本/明细：`logs/t410-regular-scan-20261219/legs3.json`、`holder_leg_scan.py`、`holder_leg_scan.out`（不进 git）。
+
+**原型特征**（每块末 holder 快照 c[] / ts[]；nBlocks 8~66、lifeSec 3~91s）：全史腿部 `legND`（尾段非降）/`legStrict`（尾段严格增）/`legSinceDec`（最后一次下降之后）/`legWin8/16/32`（近窗内自最低点）；`zz`/`zz2`（zigzag 5%·2 钱包 / 3%·1 钱包阈值，dir=1 占 194、−1 占 17）；时间窗 `win2s/5s/10s/20s/30s`（holder 增量/entries/exits/速率）；全史 `maxDDpct`/`maxBlockShareOfGrowthPct`/`decSteps`/`entriesSharePct`/`avgEntryBnb`；价格侧 `priceChgWin8Pct/16Pct/priceChgHolderLegPct`。
+
+**方向性结果（与 ROI 同向的形态）**：`zz.riseRatio`（腿内上涨步占比）最高档 [0.889,1] n=43 ROI **+30.7%** vs 最低 [0,0.586] n=43 **−9.7%**；`zz.maxDDPct` 0~2.94（几乎无回撤）128 回合 +10.2% vs ≥4.76 −4.4%；`legWin16.riseRatio >= 0.867` n=43 **+22.4%** vs [0.786,0.867) −2.1%；`legND.amplPct <= 10%` −10.1%；`win2s.amplPct` [20,47] +18.1% vs [3.13,8.33] −8.5%；`win5s.amplPct <= 21.4` −6.7%。**但整体与现有 8 块因子/价格腿高度共线**：`zz.riseRatio` ~ `holderTrendRiseRatio` **+0.76**、`holderTrendSlope` +0.56、`holderTrendGrowthRatio` +0.57、`actSellBnb` −0.52、`riseLegSec` +0.47、`tradedBlkCount` −0.45、`tokenAgeSec` −0.43；`legWin16.amplPct` ~ `tradedBlkCount` −0.71、`tokenAgeSec` −0.60。
+
+**候选门（DROP=拟拦组；单因子阈值扫描 9,249 掩码）**：
+| 候选 | DROP n / 胜 / ROI / 净额 | KEEP n / 胜 / ROI | ΔROI | 一致性 | top5 | 备注 |
+|---|---|---|---:|---|---:|---|
+| `zz2.maxBlockRise <= 2`（腿内单块最大新增 ≤2 个钱包） | 58 / 19.0% / −8.2% / −0.955 | 153 / 32.7% / +10.3% | +5.1 | 逐窗 w1 +1% 其余负 | 0 | 腿涨得靠单块爆量→差 |
+| `legND.amplPct <= 28.6`（尾段非降腿增幅） | 64 / 20.3% / −8.6% / −1.096 | 147 / 32.7% / +11.2% | +6.0 | under 5/5・LOO 5/5 | 0 | 与 0.0388 同类「涨得慢」 |
+| `zz2.riseRatio <= 0.75` | 91 / 24.2% / −4.6% / −0.832 | 120 / 32.5% / +12.6% | +7.4 | under 4/5・LOO 5/5 | 0 | 腿内震荡多者差 |
+| `zz.riseRatio <= 0.744` | 96 / 26.0% / −4.7% / −0.902 | 115 / 31.3% / +13.5% | +8.3 | under 4/5・LOO 5/5（w0 例外 +17% n=10） | 0 | **T1 36 回合 +0.04% vs +21.8%；T2+ 60 回合 −7.5% vs −9.2%（重触发侧反向）** |
+| `win2s.amplAbs <= 2`（近 2s 新增持有人 ≤2） | 96 / 22.9% / −4.9% / −0.946 | 115 / 33.9% / +13.7% | +8.5 | under 5/5・LOO 5/5 | 1 | 近期无新增接力 |
+| `win5s.amplAbs <= 8` | 89 / 24.7% / −5.2% / −0.921 | 122 / 32.0% / +12.8% | +7.6 | under 4/5・LOO 5/5 | 0 | |
+| `priceChgWin8Pct <= 20.99`（价格不是 holder） | 100 / 27.0% / −4.2% / −0.847 | 111 / 30.6% / +13.7% | +8.5 | under 5/5・LOO 5/5 | 0 | 与 `riseLegAmplPct` +0.62 共线 |
+**置换校准**：holder-leg 家族 10,735 掩码 obs max +40.3pt vs null 中位 33.7 / p95 48.8 → **p≈0.22**；ALL non-time 7,667 掩码 p≈0.22 → 无多重检验显著，全部为线索。
+
+**增量/正交性**：
+- 价格动量强组（`priceChgWin8Pct > 21` 或 null，111 回合 +13.7%）内：`zz.riseRatio <= 0.744` 27 回合 −8.0% vs >0.744 84 回合 **+20.7%**；`riseRatio8 ∈ [0.6,0.86)` 内 zz<=0.744 −8.7% vs > +6.1%；`slope8 > 0.0388` 内 zz<=0.744 48 回合 +1.4% vs > +15.5%、`win2s<=2` 53 回合 +0.8% vs >2 95 回合 +16.6%。→ 腿形态在现有 8 块快照/价格动量之外有一定增量，但 `slope8 <= 0.0388` 组内 zz>0.744 仅 15 回合 −0.3%，覆盖弱。
+- **价-持背离测不了**：执行池里「holder 腿上行 ∧ 价格相对腿起点下跌」只有 3 回合（0 胜 −9.6%）——常规做市买点都在价格上行帧；该方向要测需改在全部 regular 触发帧或全类型池。
+
+**结论**：holder 上涨腿原型方向成立（“稳定、单调、无回撤、近期持续新增”的 holder 腿 → ROI 更高），但①与现有 8 块 holderTrend 因子和价格动量高度共线，②主要来自 T1 侧（T2+ 侧反向或弱）、本质仍是“早帧/快涨”代理，③置换不显著、与 `holderTrendSlope<=0.0388` 同类的阈值语义风险。**不建议直接按 `zz.riseRatio<=0.744` 或任何单一原型阈值立门**；若要继续，下一版腿定义应做正交化（控制 `holderTrendRiseRatio/slope/growthRatio8`、`riseLegAmplPct`、`tradedBlkCount`、`tokenAgeSec`）并优先在 T2+ 子集找能区分「弱腿重触发」的形态，再考虑 FA 新键 + 策略臂 + 五窗引擎 A/B。
