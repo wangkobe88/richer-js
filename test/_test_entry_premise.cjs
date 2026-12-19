@@ -162,10 +162,13 @@ const REG = [
     assert.deepStrictEqual(withPremise.map((t) => t.id), ['mm_early_confirm']);
     assert.deepStrictEqual(EP.normalizePremise(withPremise[0], PTR.POINT_TYPES),
       { confirmTypeId: 'market_maker_regular_pit', timeoutMs: 3000, confirmGate: false, confirmCondition: PTR.MM_EARLY_CONFIRM_CONDITION },
-      'T354 起 confirmGate:false；T367 起 confirmCondition=普通做市币判据去掉两条累积子句（tradedBlkCount>=8 / minMaxBlockSpan>=8）');
+      'T354 起 confirmGate:false；T367 起 confirmCondition=普通做市币判据去掉两条累积子句（tradedBlkCount>=8 / minMaxBlockSpan>=8）；T418 再放宽四条确认线（act 2.1 / tps 1.3 / gap 75 / curVs 75）');
     const cc = PTR.MM_EARLY_CONFIRM_CONDITION;
     assert.ok(!cc.includes('tradedBlkCount >= 8') && !cc.includes('minMaxBlockSpan >= 8'), '两条累积子句已去');
-    assert.ok(cc.includes('tradedBlkCount <= 70') && cc.includes('blockGapLe1Pct16 >= 80') && cc.includes('tradesPerSecSinceLaunch >= 1.5'), '其余形态/节奏子句保留');
+    assert.ok(cc.includes('tradedBlkCount <= 70') && cc.includes('blockGapLe1Pct16 >= 75') && cc.includes('tradesPerSecSinceLaunch >= 1.3')
+      && cc.includes('actTotalBnb >= 2.1') && cc.includes('currentVsLaunchPct >= 75') && cc.includes('currentVsLaunchPct <= 300'), 'T418 放宽四条确认线且其余形态/节奏子句保留');
+    assert.ok(!cc.includes('actTotalBnb >= 2.5') && !cc.includes('tradesPerSecSinceLaunch >= 1.5')
+      && !cc.includes('blockGapLe1Pct16 >= 80') && !cc.includes('currentVsLaunchPct >= 80'), '旧四条确认线不再出现在 confirmCondition');
     assert.strictEqual(PTR.MM_REGULAR_PIT_CONDITION, PTR.POINT_TYPES.find((t) => t.id === 'market_maker_regular_pit').condition, '普通做市币判据本身不动');
     assert.ok(PTR.MM_REGULAR_PIT_CONDITION.includes('tradedBlkCount >= 8') && PTR.MM_REGULAR_PIT_CONDITION.includes('AND minMaxBlockSpan >= 8'));
     assert.strictEqual(withPremise[0].active, true);
@@ -1082,7 +1085,7 @@ console.log('K. 确认帧补门（T319 续二 续二：前提成立的那一刻 
     // 没有前提 / 已确认 → 调补门也是 no-op
     assert.strictEqual(await off._premiseConfirmGate(TOKEN, F_YES, T0 + 600), 'none', '已确认（无评估标记）→ 补门 no-op');
   });
-  check('K6b ★T354/T367 现行注册表 mm_early_confirm（confirmGate:false + confirmCondition 去两条累积子句）全链路：tradedBlkCount=5 帧直接 confirmed（普通做市币严格判据本不过）；blockGap=75 形态不成立 → wait', () => {
+  check('K6b ★T354/T367/T418 现行注册表 mm_early_confirm（confirmGate:false + confirmCondition 去两条累积子句 + 放宽四条确认线）全链路：gap=70 → wait；act2.1/tps1.3/gap75/curVs75 + tradedBlkCount=5 帧直接 confirmed（普通做市币严格判据本不过）', () => {
     const live0 = PTR.POINT_TYPES.find((t) => t.id === 'mm_early_confirm');
     const np = EP.normalizePremise(live0, PTR.POINT_TYPES);
     assert.strictEqual(np.confirmGate, false, '现行注册表 mm_early_confirm confirmGate:false');
@@ -1098,8 +1101,8 @@ console.log('K. 确认帧补门（T319 续二 续二：前提成立的那一刻 
     ctx.arm(T0);
     assert.strictEqual(ctx._factorAggregator.getEntryPremise(ADDR).confirmGate, false, '锁存保留 confirmGate:false');
     assert.strictEqual(ctx._factorAggregator.getEntryPremise(ADDR).confirmCondition, PTR.MM_EARLY_CONFIRM_CONDITION, '锁存覆盖判据');
-    assert.strictEqual(ctx._premiseObserve(ADDR, mkFrame({ blockGapLe1Pct16: 75 }), T0 + 500), 'wait', 'blockGap=75<80 形态不成立');
-    assert.strictEqual(ctx._premiseObserve(ADDR, mkFrame({ tradedBlkCount: 5 }), T0 + 600), 'confirmed', 'tradedBlkCount=5（早买帧只 5 块）在 T367 确认判据下成立——普通做市币严格判据 >=8 本不过');
+    assert.strictEqual(ctx._premiseObserve(ADDR, mkFrame({ blockGapLe1Pct16: 70 }), T0 + 500), 'wait', 'blockGap=70<75 形态不成立');
+    assert.strictEqual(ctx._premiseObserve(ADDR, mkFrame({ actTotalBnb: 2.1, tradesPerSecSinceLaunch: 1.3, blockGapLe1Pct16: 75, currentVsLaunchPct: 75, tradedBlkCount: 5 }), T0 + 600), 'confirmed', 'T418 放宽线（act2.1/tps1.3/gap75/curVs75）+ tradedBlkCount=5 帧成立——普通做市币严格判据本不过');
     assert.strictEqual(ctx._factorAggregator.getEntryPremise(ADDR).confirmed, true);
     assert.strictEqual(ctx.gateCalls.length, 0, '零统一门层调用（不再过因子过滤门臂）');
     assert.strictEqual(ctx.classifyCalls, 0, '零确认帧分类调用');

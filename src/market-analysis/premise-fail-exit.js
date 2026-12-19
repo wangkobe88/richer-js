@@ -4,7 +4,8 @@
  *
  * 背景（用户看回测 dfe3d767 第0窗票 0x84ab1280…7777 早买前提离场后 +98.7% 裁定）：
  *   ① 「只改早买确认判据即可」——mm_early_confirm.premise.confirmCondition = 普通做市币判据去掉
- *      tradedBlkCount>=8 / minMaxBlockSpan>=8 两条累积子句（普通做市币类型与 P26 腿判据不动）；
+ *      tradedBlkCount>=8 / minMaxBlockSpan>=8 两条累积子句（T418 再放宽 act>=2.1 / tps>=1.3 / gap>=75 / curVs>=75；
+ *      普通做市币类型与 P26 腿判据不动）；
  *   ② 「把早买确认判据判定做市币不成立的时候改为发出一个由因子组成的卖出交易信号 / 做成因子卖腿（走正常信号）」——
  *      原引擎硬出口 premiseExit 退役，改为策略包普通卖腿 `premiseFailExit`：condition 由 FA 因子
  *      `entryPremiseFailed == 1` 组成（FA buildFactorMap 现算：待确认 ∧ 未确认 ∧〔now 严格超过
@@ -40,7 +41,7 @@ const PREMISE_FAIL_EXIT_SELL_LEG = Object.freeze({
         + 'bypassDebounce 立即卖、cards:all 全清、无冷却（被拦/失败下个 tick 或 1s 时限扫描重试）。'
         + '卖出成功按签名撤回本轮已完成交易对并复位入场锚（前提没成立=这一轮不算数）。'
         + '替代原引擎硬出口 premiseExit（T319 续二 落地、T367 退役）；确认判据由 mm_early_confirm.premise.confirmCondition'
-        + ' 覆盖（普通做市币判据去掉 tradedBlkCount>=8 与 minMaxBlockSpan>=8 两条累积子句）。',
+        + ' 覆盖（T367 普通做市币判据去掉 tradedBlkCount>=8 与 minMaxBlockSpan>=8；T418 再放宽 act>=2.1 / tps>=1.3 / gap>=75 / curVs>=75）。',
 });
 
 module.exports = {

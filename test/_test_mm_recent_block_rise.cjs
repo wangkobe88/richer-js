@@ -1,6 +1,6 @@
 #!/usr/bin/env node
 'use strict';
-// T395：做市买点帧门·近期单块急拉臂 mm_recent_block_rise（FP136 / PT271）零 DB 零网络单测
+// T395：做市买点帧门·近期单块急拉臂 mm_recent_block_rise（FP136 / PT272）零 DB 零网络单测
 // 起因：用户看 t384-w0 e10cc5f9 票 叠甲狗 0x0a3f50caba9ed0f705e49d00708bf4e998b87777 信号页：
 //   「一个超大 block 拉盘上来，我记得也是要控的呀」→ 读 ticks：块 139854458（10:07:22）单块买入 2.5437B /
 //   3 钱包（前块 10:06:41 后断档 41s），较上一块收盘 +74.03%；买点 10:07:50 距该块 28.3s 追高，19.7s 后
@@ -48,9 +48,9 @@ const mkTick = (addr, { type = 'buy', blk, li = 1, ts, price, bnb = 0.2, w = '0x
 const T0 = 1796500000000;
 
 console.log('A. 判据真值表 + 常量 + 注册');
-check('A1 版本 FP136 / PT271；常量 30 / 40；注册：显式激活臂集末位、门码 [本臂]、类别=点位形态、导出', () => {
+check('A1 版本 FP136 / PT272；常量 30 / 40；注册：显式激活臂集末位、门码 [本臂]、类别=点位形态、导出', () => {
   assert.strictEqual(FP.FACTOR_PREBUY_VERSION, 'FP136');
-  assert.strictEqual(PTR.POINT_TYPE_VERSION, 'PT271');
+  assert.strictEqual(PTR.POINT_TYPE_VERSION, 'PT272');
   assert.strictEqual(FP.MM_RECENT_BLOCK_RISE_WINDOW_SEC, 30);
   assert.strictEqual(FP.MM_RECENT_BLOCK_RISE_MIN_PCT, 40);
   assert.ok(FP.ACTIVATION_ONLY_ARM_CODES.has(ARM));
@@ -218,7 +218,7 @@ check('D3 接线源码锁：FP 常量/臂函数/门行/类别/门码/onlyHits/bu
   const rsrc = fs.readFileSync(path.join(ROOT, 'src/market-analysis/point-type-router.js'), 'utf8');
   assert.strictEqual((rsrc.match(/'mm_recent_block_rise'/g) || []).length, 2, '注册表带引号臂码恰 2 处（后段做市 + 洗盘收复候选）');
   assert.ok(rsrc.includes("factorCheckArmActivate: ['mm_exact_roundtrip', 'mm_micro_bundle_streak', 'mm_uniform_buy_amount', 'mm_dev_partial_sell', 'mm_recent_block_rise'],"));
-  assert.ok(/const POINT_TYPE_VERSION = 'PT271';/.test(rsrc));
+  assert.ok(/const POINT_TYPE_VERSION = 'PT272';/.test(rsrc));
   const fa = fs.readFileSync(path.join(ROOT, 'src/services/FourMemeFactorAggregator.js'), 'utf8');
   assert.ok(fa.includes('const BLOCK_RISE_RECENT_WINDOW_MS = 30000;'));
   assert.ok(fa.includes('_maxBlockRisePct: null') && fa.includes('_blockRiseRing: []'));
