@@ -317,6 +317,7 @@ function buildFactorValuesForTimeSeries(factorResults) {
     holderTrendStrengthScore: factorResults.holderTrendStrengthScore,
     holderTrendGrowthRatio: factorResults.holderTrendGrowthRatio,
     holderTrendRiseRatio: factorResults.holderTrendRiseRatio,
+    holderTrendRecent4RiseCount: factorResults.holderTrendRecent4RiseCount ?? null,
     holderTrendSlope: factorResults.holderTrendSlope,
     holderTrendDataPoints: factorResults.holderTrendDataPoints,
     holderTrendRecentDecreaseCount: factorResults.holderTrendRecentDecreaseCount,
@@ -868,7 +869,7 @@ function getAvailableFactorIds() {
     'trendRecentDownCount', 'trendRecentDownRatio', 'trendConsecutiveDowns', 'trendDrawdownFromWindowHigh',
     // 持有者趋势因子（固定窗口8个点）
     'holderTrendCV', 'holderTrendHolderCountUp', 'holderTrendMedianUp', 'holderTrendStrengthScore',
-    'holderTrendGrowthRatio', 'holderTrendRiseRatio', 'holderTrendSlope', 'holderTrendDataPoints',
+    'holderTrendGrowthRatio', 'holderTrendRiseRatio', 'holderTrendRecent4RiseCount', 'holderTrendSlope', 'holderTrendDataPoints',
     'holderTrendRecentDecreaseCount', 'holderTrendRecentDecreaseRatio', 'holderTrendConsecutiveDecreases',
     'holderTrendSlopeExSniper', 'holderTrendDataPointsExSniper',
     'holderRecent4BlockNetChange', 'holderFastDrawdownHit',

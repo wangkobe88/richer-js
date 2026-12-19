@@ -312,7 +312,7 @@ check('A6 子集快速路径（buildTriggerFactorMap）六新键逐键等于全�
 console.log('B. 注册表条目与判据真值表');
 check('B1 注册表条目：PT217 / active:true 缺省激活 / label / condition ≡ 草案 / policy 全豁+塞单门（两臂）/ 排位紧跟 mm_early_confirm', () => {
     assert.ok(LATE, 'market_maker_late_pit 缺失');
-    assert.strictEqual(R.POINT_TYPE_VERSION, 'PT274');
+    assert.strictEqual(R.POINT_TYPE_VERSION, 'PT275');
     assert.strictEqual(LATE.active, true, 'T363 续五落定：缺省激活');
     assert.strictEqual(LATE.label, '做市币-后段做市-每块有交易-同块钱包成对买入-台阶式拉盘-中途回调次低价坑');
     assert.strictEqual(LATE.condition, LATE_COND);
@@ -339,7 +339,7 @@ check('B2 判据引用键全在 FA 键集；注册表自校验通过；validateC
     assert.strictEqual(ev.validateCondition(LATE_COND, keys).valid, true);
 });
 
-check('B3 ★正例帧真值表（PT274 T421 后）：咩咩羊原帧 actTotalBnb=1.5425/chg30Pct=5.35 被新四线拒（补足后命中）；SFM 延迟帧 age90（athVsLaunchPct=688.8）被 ath<=300 拒', () => {
+check('B3 ★正例帧真值表（PT275 T421 后）：咩咩羊原帧 actTotalBnb=1.5425/chg30Pct=5.35 被新四线拒（补足后命中）；SFM 延迟帧 age90（athVsLaunchPct=688.8）被 ath<=300 拒', () => {
     const ev = new ConditionEvaluator();
     // MMY（0xf13116…7777，flap quote 盘，2026-12-17 10:15:14 北京，age 26137s，扫帧读数）
     const mmy = {
@@ -374,7 +374,7 @@ check('B3 ★正例帧真值表（PT274 T421 后）：咩咩羊原帧 actTotalBn
         priceVsMean180Pct: 82.47, chg30Pct: 104.02, athVsLaunchPct: 688.8, currentVsLaunchPct: 230,
         dipActive: 1, dipTriggerDropPct: -12, dipReboundPct: 2,
     };
-    assert.strictEqual(ev.evaluate(LATE_COND, sfmDelay), false, 'SFM 延迟帧被 athVsLaunchPct<=300 高买上限拒（688.8；旧 500 已拒，PT274 更严）');
+    assert.strictEqual(ev.evaluate(LATE_COND, sfmDelay), false, 'SFM 延迟帧被 athVsLaunchPct<=300 高买上限拒（688.8；旧 500 已拒，PT275 更严）');
     // 反证：SFM 初版 age60 首帧被 age>=90 拒绝（PT211 另被 30s 笔速 0.9<1.5 拒）
     const sfmOld = { ...sfmDelay, tokenAgeSec: 60, athVsLaunchPct: 150, actTotalBnb: 3.10458, actTotalBnb30s: 3.70454, actTotalBnb60s: 5.51,
         actTradesPerSec: 2, actTradesPerSec30s: 0.9, tradedBlkWin60s: 19, bundle2WalletBnbShareWin32Pct: 62.97,

@@ -1,6 +1,6 @@
 #!/usr/bin/env node
 'use strict';
-// T402 续六：破发且首个大买入块距今过久臂 mm_launch_break_big_age（FP136 / PT274）零 DB 零网络单测
+// T402 续六：破发且首个大买入块距今过久臂 mm_launch_break_big_age（FP137 / PT275）零 DB 零网络单测
 // 判据 = FA 新键 minVsFirstPricePct < 0（历史最低可靠价跌破首笔成交价 = 破发）
 //        AND tokenAgeSecSinceFirstBigBuy08 > 11（B0=0.8 首个大买入块距今 >11s = 长期交易后破发）
 // 区分早期筹码对倒/短时回踩：马上有¥ bigAge7、DOGE bigAge10 放行；HEYI bigAge15 命中。
@@ -39,14 +39,14 @@ const viaReg = (policy, tf) => FP.evaluateFactorPreBuy(cleanSnapshot(), {
 const viaArm = (tf) => FP.evaluateFactorPreBuy(cleanSnapshot(), { armAllow: [ARM], trendFactors: tf });
 
 console.log('A. 纯函数真值表 + 版本与注册');
-check('A1 版本 FP136 / PT274；常量 11；注册：显式激活臂集末位、门码 [本臂]、类别=点位形态', () => {
-  assert.strictEqual(FP.FACTOR_PREBUY_VERSION, 'FP136');
-  assert.strictEqual(PTR.POINT_TYPE_VERSION, 'PT274');
+check('A1 版本 FP137 / PT275；常量 11；注册：显式激活臂集末位、门码 [本臂]、类别=点位形态', () => {
+  assert.strictEqual(FP.FACTOR_PREBUY_VERSION, 'FP137');
+  assert.strictEqual(PTR.POINT_TYPE_VERSION, 'PT275');
   assert.strictEqual(FP.MM_LAUNCH_BREAK_BIG_AGE_MAX_BIG_AGE_SEC, LINE);
   assert.ok(FP.ACTIVATION_ONLY_ARM_CODES.has(ARM));
-  assert.strictEqual([...FP.ACTIVATION_ONLY_ARM_CODES].slice(-5)[0], ARM, '显式激活臂集末位');
+  assert.strictEqual([...FP.ACTIVATION_ONLY_ARM_CODES].slice(-(6))[0], ARM, '显式激活臂集末位');
   assert.deepStrictEqual(FP.GATE_ARM_CODES[ARM], [ARM]);
-  assert.strictEqual(Object.keys(FP.GATE_ARM_CODES).slice(-5)[0], ARM, '门码表末位');
+  assert.strictEqual(Object.keys(FP.GATE_ARM_CODES).slice(-(6))[0], ARM, '门码表末位');
   assert.strictEqual(FP.factorGateCategory(ARM), 'entry');
   assert.strictEqual(FP.FACTOR_GATE_CATEGORY_BY_ID[ARM], 'entry');
 });
@@ -133,15 +133,15 @@ check('C2 信号页镜像 + 模板版本 ≥490 + 源码锁（版本/常量/臂�
   const html = fs.readFileSync(path.join(ROOT, 'src/web/templates/experiment_signals.html'), 'utf8');
   const fb = fs.readFileSync(path.join(ROOT, 'src/trading-engine/core/FactorBuilder.js'), 'utf8');
   const fa = fs.readFileSync(path.join(ROOT, 'src/services/FourMemeFactorAggregator.js'), 'utf8');
-  assert.ok(fp.includes("const FACTOR_PREBUY_VERSION = 'FP136';"));
+  assert.ok(fp.includes("const FACTOR_PREBUY_VERSION = 'FP137';"));
   assert.ok(fp.includes('const MM_LAUNCH_BREAK_BIG_AGE_MAX_BIG_AGE_SEC = 11;'));
   assert.ok(fp.includes('function armMmLaunchBreakBigAge(tf)'));
   assert.ok(fp.includes("id: 'mm_launch_break_big_age'"));
   assert.ok(fp.includes("const mmLaunchBreakBigAgeCode = mmLaunchBreakBigAge.hit ? ['mm_launch_break_big_age'] : [];"));
-  assert.ok(fp.includes('...mmFirstBigBuyBlocksCode, ...mmFirstBigBuyStaleCode, ...mmLaunchBreakBigAgeCode, ...mmHolderRecent4NoGrowthCode, ...mmHolderFastDrawdownReboundCode, ...highHoldGap90Code, ...highHoldLaunchMcapDumpCode];'));
-  assert.ok(fp.includes('mmPostPeakDry, mmFirstBigBuyBlocks, mmFirstBigBuyStale, mmLaunchBreakBigAge, mmHolderRecent4NoGrowth, mmHolderFastDrawdownRebound, highHoldGap90, highHoldLaunchMcapDump, holderTrendLoss,'));
+  assert.ok(fp.includes('...mmFirstBigBuyBlocksCode, ...mmFirstBigBuyStaleCode, ...mmLaunchBreakBigAgeCode, ...mmHolderRecent4NoGrowthCode, ...mmHolderFastDrawdownReboundCode, ...highHoldGap90Code, ...highHoldLaunchMcapDumpCode, ...mmHolderRecent4WeakCode];'));
+  assert.ok(fp.includes('mmPostPeakDry, mmFirstBigBuyBlocks, mmFirstBigBuyStale, mmLaunchBreakBigAge, mmHolderRecent4NoGrowth, mmHolderFastDrawdownRebound, highHoldGap90, highHoldLaunchMcapDump, mmHolderRecent4Weak, holderTrendLoss,'));
   assert.ok(fp.includes('MM_LAUNCH_BREAK_BIG_AGE_MAX_BIG_AGE_SEC, armMmLaunchBreakBigAge,'));
-  assert.ok(rsrc.includes("const POINT_TYPE_VERSION = 'PT274';"));
+  assert.ok(rsrc.includes("const POINT_TYPE_VERSION = 'PT275';"));
   assert.ok(rsrc.includes("'mm_first_big_buy_stale', 'mm_launch_break_big_age', 'mm_holder_recent4_no_growth', 'mm_holder_fast_drawdown_rebound'],"), '注册表早买清单末位');
   assert.ok(/mm_launch_break_big_age:\s*'entry'/.test(js));
   const v = Number(/experiment_signals\.js\?v=(\d+)/.exec(html)[1]);

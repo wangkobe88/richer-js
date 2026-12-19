@@ -666,6 +666,8 @@ function scenarioFactorKeys(FA, baselineKeys) {
         'gmgnEntryWhaleWallets', 'gmgnEntryRenownedWallets',
         // holderTrend 两 ExSniper 键（剔狙击者口径）
         'holderTrendDataPointsExSniper', 'holderTrendSlopeExSniper',
+        // T422 最近 4 个块桶持有者上涨步数（mm_holder_recent4_weak 臂判据）
+        'holderTrendRecent4RiseCount',
         // T404 全史块级持有者形态七键（两门载体）
         'holderRecent4BlockNetChange', 'holderFastDrawdownHit', 'holderFastDrawdownAbs',
         'holderFastDrawdownDropBlocks', 'holderFastDrawdownRecoveryBlocks',

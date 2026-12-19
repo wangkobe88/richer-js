@@ -1188,7 +1188,7 @@ const _HOLDER_TREND_FACTOR_KEYS = [
     'holderTrendRecentDecreaseCount', 'holderTrendRecentDecreaseRatio',
     'holderTrendConsecutiveDecreases', 'holderTrendHolderCountUp', 'holderTrendMedianUp',
     'holderTrendSlope', 'holderTrendStrengthScore', 'holderTrendDataPointsExSniper',
-    'holderTrendSlopeExSniper',
+    'holderTrendSlopeExSniper', 'holderTrendRecent4RiseCount',
 ];
 // T404（2026-12-19 用户「绝对回撤≥3 ∧ 最大单块回升≥5 ∧ 回撤≤3块 ∧ 拉回≤4块（≤2s），再结合最近 4 块净不增长，立两个门」）：
 // 全史块级持有者快照因子（独立于 8 块窗 holderTrend 系列，不改变 holderTrend 契约）：
@@ -2270,7 +2270,7 @@ class FourMemeFactorAggregator extends EventEmitter {
             'holderTrendGrowthRatio', 'holderTrendRiseRatio', 'holderTrendCV',
             'holderTrendRecentDecreaseCount', 'holderTrendRecentDecreaseRatio', 'holderTrendConsecutiveDecreases',
             'holderTrendHolderCountUp', 'holderTrendMedianUp', 'holderTrendSlope', 'holderTrendStrengthScore',
-            'holderTrendSlopeExSniper',
+            'holderTrendSlopeExSniper', 'holderTrendRecent4RiseCount',
         ]) {
             keys.add(k);
         }
@@ -10590,6 +10590,17 @@ class FourMemeFactorAggregator extends EventEmitter {
                 if (holderCounts[i] > holderCounts[i - 1]) hRiseCount++;
             }
             factors.holderTrendRiseRatio = hRiseCount / Math.max(1, holderCounts.length - 1);
+            // T422 最近 4 次块间变更中严格上涨步数（0..4；不足 5 个块点 = null fail-open）：
+            // 与 holderTrendRiseRatio（全 8 点 7 步占比）独立，只看最近 4 步
+            if (holderCounts.length >= 5) {
+                let recent4Rise = 0;
+                for (let i = holderCounts.length - 4; i < holderCounts.length; i++) {
+                    if (holderCounts[i] > holderCounts[i - 1]) recent4Rise++;
+                }
+                factors.holderTrendRecent4RiseCount = recent4Rise;
+            } else {
+                factors.holderTrendRecent4RiseCount = null;
+            }
             factors.holderTrendCV = this._holderTrendDetector._calculateCV(holderCounts);
 
             const hCheckSize = Math.min(5, holderCounts.length);
