@@ -18,17 +18,17 @@ const CAND_ID = 'late_pit_shakeout_reclaim';
 const LATE_ID = 'market_maker_late_pit';
 const LATE_COND = 'tokenAgeSec >= 120 '
   + 'AND tokenAgeSec < 450 AND lifetimeTradeVolumeBnb >= 4.8 '
-  + 'AND actTotalBnb >= 1.4 AND actTotalBnb30s >= 2.5 AND actTotalBnb60s >= 4 '
-  + 'AND actTradesPerSec >= 1.5 AND actTradesPerSec30s >= 1.5 '
+  + 'AND actTotalBnb >= 2.5 AND actTotalBnb30s >= 2.5 AND actTotalBnb60s >= 4 '
+  + 'AND actTradesPerSec >= 2.5 AND actTradesPerSec30s >= 1.5 '
   + 'AND blockGapLe1Pct16 >= 80 AND blockGapLe1Pct64 >= 60 '
   + 'AND bundle2WalletBnbShareWin32Pct >= 60 '
   + 'AND firstBlockBuySupplyPct < 25 '
   + 'AND tradedBlkWin60s >= 16 '
   + 'AND minMaxBlockSpan >= 8 '
-  + 'AND priceVsMean180Pct >= 10 AND chg30Pct >= 0 '
-  + 'AND athVsLaunchPct <= 500 '
+  + 'AND priceVsMean180Pct >= 10 AND chg30Pct >= 10 '
+  + 'AND athVsLaunchPct <= 300 '
   + 'AND currentVsLaunchPct <= 300';
-// T387 方案A 续七（PT273）+ 续八（PT273）：对象过滤层（sinceFirstTradeSec>=120 ∧ lifetimeTradeVolumeBnb>=8 ∧ sinceLaunchTrades>=80）→ 点位=结构核心 10 条 ∧ 浅坑反弹确认（dipTriggerDropPct ∈ [-15,-12] ∧ dipReboundPct >= 5）
+// T387 方案A 续七（PT274）+ 续八（PT274）：对象过滤层（sinceFirstTradeSec>=120 ∧ lifetimeTradeVolumeBnb>=8 ∧ sinceLaunchTrades>=80）→ 点位=结构核心 10 条 ∧ 浅坑反弹确认（dipTriggerDropPct ∈ [-15,-12] ∧ dipReboundPct >= 5）
 const CAND_COND = 'tokenAgeSec >= 90 '
     + 'AND tokenAgeSec < 420 '
     + 'AND sinceFirstTradeSec >= 120 '
@@ -112,8 +112,8 @@ check('A4 子集快速路径与完整路径逐键对拍 + getFactorKeys/FactorBu
 console.log('B. 注册表：late_pit [120,450) 形态16条 + 候选类型（结构核心10 ∧ 坑位反弹，active:true）');
 const LATE = POINT_TYPES.find((t) => t.id === LATE_ID);
 const CAND = POINT_TYPES.find((t) => t.id === CAND_ID);
-check('B1 PT273 / 16 类型 / late_pit [120,450) 形态16条判据 / policy 不变', () => {
-  assert.strictEqual(POINT_TYPE_VERSION, 'PT273');
+check('B1 PT274 / 16 类型 / late_pit [120,450) 形态16条判据 / policy 不变', () => {
+  assert.strictEqual(POINT_TYPE_VERSION, 'PT274');
   assert.strictEqual(POINT_TYPES.length, 16);
   assert.ok(!POINT_TYPES.some((t) => t.id === 'high_cap_dip_bounce'));
   assert.strictEqual(LATE.active, true);
@@ -124,12 +124,12 @@ check('B1 PT273 / 16 类型 / late_pit [120,450) 形态16条判据 / policy 不�
   });
   assertPointTypesValid([...mkFA().getFactorKeys()]);
 });
-check('B2 候选类型：active:false 缺省不激活（PT273 停用；实验级可显式启用）/ 判据 = 结构核心10 ∧ 浅坑反弹确认 / 排位紧邻 late_pit 之前 / 常量导出', () => {
+check('B2 候选类型：active:false 缺省不激活（PT274 停用；实验级可显式启用）/ 判据 = 结构核心10 ∧ 浅坑反弹确认 / 排位紧邻 late_pit 之前 / 常量导出', () => {
   assert.ok(CAND);
   assert.strictEqual(CAND.active, false);
   assert.strictEqual(CAND.condition, CAND_COND);
   assert.strictEqual(PTR.LATE_PIT_SHAKEOUT_RECLAIM_CONDITION, CAND_COND);
-  // ★续六回退（PT273）：候选不含 6 条平滑趋势/短窗流速子句（与 P31 形态 16 条不同）
+  // ★续六回退（PT274）：候选不含 6 条平滑趋势/短窗流速子句（与 P31 形态 16 条不同）
   for (const frag of ['actTotalBnb30s', 'actTradesPerSec', 'blockGapLe1Pct16', 'priceVsMean180Pct', 'chg30Pct']) {
     assert.ok(!CAND.condition.includes(frag), `候选判据不应含 late_pit 形态子句：${frag}`);
   }
@@ -150,10 +150,10 @@ check('B2 候选类型：active:false 缺省不激活（PT273 停用；实验级
 check('B3 分类端到端：候选缺省激活且坑位确认成立优先；候选显式停用回落 late_pit；dipActive=0 落 late_pit', () => {
   const base = {
     tokenAgeSec: 120, sinceFirstTradeSec: 120, lifetimeTradeVolumeBnb: 8, sinceLaunchTrades: 80,
-    actTotalBnb: 1.4, actTotalBnb30s: 2.5, actTotalBnb60s: 4,
-    actTradesPerSec: 1.5, actTradesPerSec30s: 1.5, blockGapLe1Pct16: 80, blockGapLe1Pct64: 60,
+    actTotalBnb: 2.5, actTotalBnb30s: 2.5, actTotalBnb60s: 4,
+    actTradesPerSec: 2.5, actTradesPerSec30s: 1.5, blockGapLe1Pct16: 80, blockGapLe1Pct64: 60,
     bundle2WalletBnbShareWin32Pct: 60, firstBlockBuySupplyPct: 24.99, tradedBlkWin60s: 16,
-    minMaxBlockSpan: 8, priceVsMean180Pct: 10, chg30Pct: 0, athVsLaunchPct: 500, currentVsLaunchPct: 300,
+    minMaxBlockSpan: 8, priceVsMean180Pct: 10, chg30Pct: 10, athVsLaunchPct: 300, currentVsLaunchPct: 300,
     dipActive: 1, dipTriggerDropPct: -12, dipReboundPct: 5,
   };
   const effOn = effectivePointTypeActive({ [CAND_ID]: true });
