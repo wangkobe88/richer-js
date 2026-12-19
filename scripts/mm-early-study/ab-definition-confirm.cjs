@@ -67,7 +67,7 @@ const EARLY_CONFIRM_EXTRA_SKIP_ARMS = new Set(['mm_famous_heavy']);
 // PT189：mm_pulse_leg 自早买确认 policy 移除（C 四窗因子扫描——早买该门拦掉正净额 +0.664 B、只缩分母提 ROI；普通做市币保留）
 const EARLY_EXCLUDED_ARMS = new Set(['mm_pulse_leg', 'mm_thin_main_blocks']);
 // T336：早买专属臂 mm_early_high_ath（athVsFloorPct>=150）只写在早买确认 policy（普通做市币不含）——静默追加到末位
-const EARLY_ONLY_ARMS = ['mm_early_high_ath', 'mm_early_low_exact_sell', 'mm_thin_main_blocks', 'mm_micro_bundle_streak', 'mm_uniform_buy_amount', 'mm_dev_partial_sell', 'mm_no_buyer_after_first_wave', 'mm_post_peak_dry']; // T402 续三：早买专属门臂 mm_post_peak_dry（postPeakLiqPct<16） // T383/T389/T394/T393：早买确认同增（均在确认帧补门跳过 → 走清单纯追加，位置与注册表一致）
+const EARLY_ONLY_ARMS = ['mm_early_high_ath', 'mm_early_low_exact_sell', 'mm_thin_main_blocks', 'mm_micro_bundle_streak', 'mm_uniform_buy_amount', 'mm_dev_partial_sell', 'mm_no_buyer_after_first_wave', 'mm_post_peak_dry', 'mm_first_big_buy_blocks']; // T402 续三/四：早买专属门臂 mm_post_peak_dry（postPeakLiqPct<16）+ mm_first_big_buy_blocks（tradedBlkCountSinceFirstBigBuy05/08<5 拦） // T383/T389/T394/T393：早买确认同增（均在确认帧补门跳过 → 走清单纯追加，位置与注册表一致）
 if (Array.isArray(POLICY.factorCheckArmActivate)) {
   POLICY.factorCheckArmActivate = POLICY.factorCheckArmActivate.filter(
     (c) => (!CONFIRM_GATE_SKIP_ARM_CODES.has(c) || EARLY_CONFIRM_EXTRA_SKIP_ARMS.has(c)) && !EARLY_EXCLUDED_ARMS.has(c))

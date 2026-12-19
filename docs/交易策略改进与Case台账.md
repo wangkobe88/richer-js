@@ -12008,3 +12008,23 @@ AND tradedBlkCount >= 3 AND minMaxBlockSpan >= 3
 - 信号页镜像：`src/web/static/js/experiment_signals.js` 加 `mm_post_peak_dry: 'entry'`；模板版本 `?v=486 → 487`。
 - 单测：新增 `test/_test_mm_post_peak_dry_arm.cjs`（11 断言：真值表/null fail-open/仅早买激活/门层分派/门行/源码锁/真 FA 逐秒成交额端到端）；同步修改 40+ 相关臂测试的版本锁、臂清单末尾、门行数（92→93，gate_layer 96→97）、模板版本；59 个被改单测全部通过。
 - 实盘说明：当前实盘 `00057948` 仍运行启动时 v166/PT258/FP128；重启才加载主包 v168/PT261/FP129（本次未重启）。
+
+## T402 续四 `mm_early_confirm` 新增首个大买入块后有交易块数不足门 `mm_first_big_buy_blocks`（两套 0.5 / 0.8 BNB 锚定因子；FP130 / PT262，2026-12-19）
+
+*起因（用户）*：看 `firstBlockBuyShare < 0.16` 命中的信号页后指出「firstBlockBuyShare 低其实没问题，因为第一个块买入低之后的块买入大就没事，但我直观感觉是这个现象让『有交易的块数』/『币龄』等因子失效了……建议增加几个从『第一个较大买入块』开始算的因子，卡一个阈值」→ 明确「例如币龄 增加一个『第一个大买入块到现在的币龄』」→ 离线基于新增因子做因子过滤扫描 → 用户裁定「可以，那我觉得按照 0.5/0.8 各增加一套因子，使用 tradedBlkCountSinceFirstBig（0.5/0.8）Buy >= 5 增加一个门，或者更好的方式也行」。
+
+*静态扫描依据（T400 五窗 `mm_early_confirm` 剩余 189 回合：`tokenAgeSec >= 4 ∧ actTotalBnb >= 2.1`；`/tmp/early189-merged.json` 离线复算；指标主列胜率 + ROI）*：
+- 首个大买入块 = 按块号最小、块买入额 ≥0.5 / 0.8 BNB 的块；`tradedBlkCountSinceFirstBigBuy` = 该块起（含）有交易块数。
+- 基线 189 回合：胜 68 / 胜率 **36.0%** / 净 +5.4573 B / 成本 37.80 / ROI **14.44%**。
+- 任一阈值块数 `<5` 命中 43 回合：胜 12 / 胜率 **27.9%** / 净 +0.2312 B / 成本 8.60 / ROI **2.69%** → 保留 146 回合：胜 56 / 胜率 **38.4%** / 净 +5.2261 B / 成本 29.20 / ROI **17.90%**（ROI +3.46pt）。
+- 单阈值：`0.5 BNB` 锚起 <5 命中 25 回合（胜 32.0% / 净 +0.0716 B / 成本 5.00 / ROI 1.43%）；`0.8 BNB` 锚起 <5 命中 34 回合（胜 23.5% / 净 +0.2066 B / 成本 6.80 / ROI 3.04%）；两阈值同向，取 OR（任一 <5 即拒）。
+- 空锚 fail-open：0.8 阈值无大买入块 50 回合（其中 9 回合被 0.5 阈值 `<5` 命中，41 回合放行：胜 14 / 34.1% / 净 +0.9117 B / ROI 11.12%）；0.5 阈值无大买入块 2 回合（均放行，胜 1 / 净 −0.0185 B）→ 键 null 不拦，与静态扫描口径一致。
+
+*改动*：
+- `src/services/FourMemeFactorAggregator.js`：新增两套锚定因子各 6 键（共 12 键），`FIRST_BIG_BUY_BLOCK_MIN_BNB_05=0.5` / `FIRST_BIG_BUY_BLOCK_MIN_BNB_08=0.8`；原料 = `_blockBuyBnbAll`（全史块买入额）+ 新增 `_blockFirstTsAll`（块首笔 tick ts min，价格段写点）+ `_blockTickCountAll`（块 tick 数，价格段每 tick 恰计一次）+ `_tradedBlockPrices`（有交易块链，后缀计数）；helper `_firstBigBuySinceFactors(state, now)`；`_buildFactorMap` 末尾 `_needAny(_FIRST_BIG_BUY_FACTOR_KEYS)` 发射（放在账号信息注入块之前）。键：`tokenAgeSecSinceFirstBigBuy05/08`、`tradedBlkCountSinceFirstBigBuy05/08`、`tradesPerSecSinceFirstBigBuy05/08`、`minMaxBlockSpanSinceFirstBigBuy05/08`、`launchToFirstBigBuy05Sec/launchToFirstBigBuy08Sec`、`buyVolumeBnbSinceFirstBigBuy05/08`；无大买入块全部 null；defer 两阶段乱序下 Map 求和/min/链过滤序无关。
+- `src/trading-engine/core/FactorBuilder.js`：时序快照白名单透传 12 键；`getFactorKeys()` 探针自动含 12 键（`_test_fourmeme_fa_factors` ADDED_KEYS 登记）。
+- `src/market-analysis/factor-pre-buy-check.js`：`FACTOR_PREBUY_VERSION` FP129 → **FP130**；新增常量 `MM_FIRST_BIG_BUY_BLOCKS_MIN_COUNT = 5`、纯函数 `armMmFirstBigBuyBlocks(tf)`（`(has05 && n05 < 5) || (has08 && n08 < 5)`，两键各自缺失/null/非有限数 fail-open）、显式激活臂 `mm_first_big_buy_blocks`（类别 `liquidity`，门行 label「活跃度·首个大买入块后有交易块数不足」）；注册到 `FACTOR_GATE_CATEGORY_BY_ID` / `GATE_ARM_CODES` / `ACTIVATION_ONLY_ARM_CODES` 末位 / gate row / evalArm / onlyHits / buildFactorGates / 导出。
+- `src/market-analysis/point-type-router.js`：`POINT_TYPE_VERSION` PT261 → **PT262**；仅 `mm_early_confirm` policy `factorCheckArmActivate` 末尾追加 `'mm_first_big_buy_blocks'`（普通做市币/后段/强势做市及其它类型 policy/判据零改动；主包 P29 condition 不动，无需重新部署主包）。
+- 信号页镜像：`src/web/static/js/experiment_signals.js` 加 `mm_first_big_buy_blocks: 'liquidity'`；模板 `?v=487 → 488`。`scripts/mm-early-study/ab-definition-confirm.cjs` `EARLY_ONLY_ARMS` 追加。
+- 单测：新增 `test/_test_mm_first_big_buy_blocks_arm.cjs`（15 断言：真值表/边界 0.5/0.8/null fail-open/仅早买激活/门层分派/门行/源码锁/真 FA 两套读数+defer 逆序 parity+FactorBuilder 透传）；同步 40+ 相关臂测试版本锁、尾清单、门数（82→83 门码 / 93→94 门行，gate_layer 97→98）、早买 policy 16→17、模板版本 488、`_test_fp_arm_prune`（53）、`_test_famous_behavior_tooltip`（488）。全部改后单测通过（全量套件另有若干与本轮无关的既有失败）。
+- 实盘说明：当前实盘 `00057948` 仍运行启动时 v166/PT258/FP128（未重启）；重启才加载主包 v168/PT262/FP130。引擎 A/B 尚未跑（静态依据已列，可另起五窗回测验证）。

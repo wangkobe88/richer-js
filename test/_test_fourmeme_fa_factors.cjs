@@ -950,6 +950,12 @@ function scenarioFactorKeys(FA, baselineKeys) {
         // T392 最近一次 ≥300s tick 断档结束（恢复首笔 tick）距 now 秒数（高点站住臂 high_hold_long_gap
         // 恢复期豁免判据键；无长断档=null）——详见 _test_high_hold_gate_arms.cjs B4b
         'secSinceLastLongTickGap',
+        // T402 续四 首个较大买入块锚定因子 0.5 / 0.8 BNB 两套各六键（见 FourMemeFactorAggregator
+        // _firstBigBuySinceFactors；门 mm_first_big_buy_blocks 判据源）
+        'tokenAgeSecSinceFirstBigBuy05', 'tradedBlkCountSinceFirstBigBuy05', 'tradesPerSecSinceFirstBigBuy05',
+        'minMaxBlockSpanSinceFirstBigBuy05', 'launchToFirstBigBuy05Sec', 'buyVolumeBnbSinceFirstBigBuy05',
+        'tokenAgeSecSinceFirstBigBuy08', 'tradedBlkCountSinceFirstBigBuy08', 'tradesPerSecSinceFirstBigBuy08',
+        'minMaxBlockSpanSinceFirstBigBuy08', 'launchToFirstBigBuy08Sec', 'buyVolumeBnbSinceFirstBigBuy08',
     ];
     const added = [...keys].filter(k => !baselineKeys.has(k));
     // T71（2026-10-26）防复活反证：earlyTrades* 出生锚 90s 冻结窗十键整族已删

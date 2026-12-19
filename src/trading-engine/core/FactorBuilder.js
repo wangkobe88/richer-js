@@ -113,6 +113,19 @@ function buildFactorValuesForTimeSeries(factorResults) {
     tradedBlkChg20Pct: factorResults.tradedBlkChg20Pct ?? null,
     tradedBlkConcPct: factorResults.tradedBlkConcPct ?? null,
     tradedBlkCount: factorResults.tradedBlkCount ?? null,
+    // T402 续四 首个较大买入块锚定因子（0.5 / 0.8 BNB 两套；门 mm_first_big_buy_blocks 判据源）
+    tokenAgeSecSinceFirstBigBuy05: factorResults.tokenAgeSecSinceFirstBigBuy05 ?? null,
+    tradedBlkCountSinceFirstBigBuy05: factorResults.tradedBlkCountSinceFirstBigBuy05 ?? null,
+    tradesPerSecSinceFirstBigBuy05: factorResults.tradesPerSecSinceFirstBigBuy05 ?? null,
+    minMaxBlockSpanSinceFirstBigBuy05: factorResults.minMaxBlockSpanSinceFirstBigBuy05 ?? null,
+    launchToFirstBigBuy05Sec: factorResults.launchToFirstBigBuy05Sec ?? null,
+    buyVolumeBnbSinceFirstBigBuy05: factorResults.buyVolumeBnbSinceFirstBigBuy05 ?? null,
+    tokenAgeSecSinceFirstBigBuy08: factorResults.tokenAgeSecSinceFirstBigBuy08 ?? null,
+    tradedBlkCountSinceFirstBigBuy08: factorResults.tradedBlkCountSinceFirstBigBuy08 ?? null,
+    tradesPerSecSinceFirstBigBuy08: factorResults.tradesPerSecSinceFirstBigBuy08 ?? null,
+    minMaxBlockSpanSinceFirstBigBuy08: factorResults.minMaxBlockSpanSinceFirstBigBuy08 ?? null,
+    launchToFirstBigBuy08Sec: factorResults.launchToFirstBigBuy08Sec ?? null,
+    buyVolumeBnbSinceFirstBigBuy08: factorResults.buyVolumeBnbSinceFirstBigBuy08 ?? null,
     gmgnRouterBuySharePct: factorResults.gmgnRouterBuySharePct ?? null,
     // T253b 反作弊识别臂两键（2026-11-28 用户裁定）：买笔占比（全量 tick 计数比，
     // 零交易 null）+ ≥0.02B 双向成交钱包数——对倒钱包簇门 wash_wallet_cluster 原料

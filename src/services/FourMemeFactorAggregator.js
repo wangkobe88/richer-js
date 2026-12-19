@@ -268,6 +268,19 @@ function rtBookContribution(bk) {
 // 块链保留上限/摊销触发线（chg20 需 21 块，40 留 2× 余量；>60 才裁防高频 splice）
 const TRADED_BLOCK_KEEP = 40;
 const TRADED_BLOCK_PRUNE_AT = 60;
+// T402 续四 首个较大买入块锚定因子（2026-12-19 用户「按照 0.5/0.8 各增加一套因子，使用
+// tradedBlkCountSinceFirstBigBuy（0.5/0.8）>=5 增加一个门」）：首个大买入块 = 链序上首个
+// 买入额 ≥ 阈值（0.5 / 0.8 BNB）的块；以其块首笔 tick 为锚计算币龄/有交易块数/笔速/块跨度/
+// 启动到首大买入延迟/同期买入额。原料=_blockBuyBnbAll（全史买入额）+ _blockFirstTsAll /
+// _blockTickCountAll（价格段写点）+ _tradedBlockPrices（有交易块链）。键缺席/null fail-open。
+const FIRST_BIG_BUY_BLOCK_MIN_BNB_05 = 0.5;
+const FIRST_BIG_BUY_BLOCK_MIN_BNB_08 = 0.8;
+const _FIRST_BIG_BUY_FACTOR_KEYS = [
+    'tokenAgeSecSinceFirstBigBuy05', 'tradedBlkCountSinceFirstBigBuy05', 'tradesPerSecSinceFirstBigBuy05',
+    'minMaxBlockSpanSinceFirstBigBuy05', 'launchToFirstBigBuy05Sec', 'buyVolumeBnbSinceFirstBigBuy05',
+    'tokenAgeSecSinceFirstBigBuy08', 'tradedBlkCountSinceFirstBigBuy08', 'tradesPerSecSinceFirstBigBuy08',
+    'minMaxBlockSpanSinceFirstBigBuy08', 'launchToFirstBigBuy08Sec', 'buyVolumeBnbSinceFirstBigBuy08',
+];
 // T363 做市币-后段做市（market_maker_late_pit）窗口化原料：
 //   - tradedBlkWin30s = 近 30 秒内有成交的 distinct 块数（活动事件环同源块号，写点维护）
 //   - bundle2WalletBnbShareWinPct = 最近 16 个已闭合买入块（排除当前最大未闭合块）的双钱包块 BNB 占比
@@ -2449,6 +2462,13 @@ class FourMemeFactorAggregator extends EventEmitter {
         if (blockNumber !== null && bnbAmount > 0) {
             if (!state._blockLiqMap) state._blockLiqMap = new Map();
             state._blockLiqMap.set(blockNumber, (state._blockLiqMap.get(blockNumber) || 0) + bnbAmount);
+        }
+        // ── T402 续四 首个大买入块锚定因子原料（价格段写点；每 tick 恰计一次）：块首笔 ts（min）+ 块 tick 计数 ──
+        if (blockNumber !== null) {
+            const _bfs = state._blockFirstTsAll;
+            const _prevTs = _bfs.get(blockNumber);
+            if (_prevTs === undefined || ts < _prevTs) _bfs.set(blockNumber, ts);
+            state._blockTickCountAll.set(blockNumber, (state._blockTickCountAll.get(blockNumber) || 0) + 1);
         }
 
         // ── wallet 聚合段（2026-10-14 鸡蛋案两阶段喂食抽出 → _applyWalletAggregation）：holders/
@@ -4977,6 +4997,8 @@ class FourMemeFactorAggregator extends EventEmitter {
                                      //   买盘行，wallet 非空才入 Set（null wallet 无法归簇）
             _blockBuyBnbAll: new Map(),  // T317 续四 blk → 该块买入额（BNB）合计，无尘埃门、全史不裁
                                      //   （postSweepMedBlockBuyBnb 原料；写点在 _blockBuyAgg 的 isBuy 段）
+            _blockFirstTsAll: new Map(), // T402 续四 首个大买入块锚定因子：blk → 该块首笔 tick ts（min；价格段写点）
+            _blockTickCountAll: new Map(), // T402 续四 首个大买入块锚定因子：blk → 该块 tick 数（价格段每 tick 恰计一次）
             _multiWalletBlockBuyers: new Set(), // T325 多钱包捆绑买盘钱包占比（bundle4WalletBuyerSharePct 分子）：
                                      //   在任一「同块 >=4 个买入钱包」的块里买过的钱包并集；全史不裁、
                                      //   写点=_blockBuyWalletsAll 同处（wallet 段），Set.add 幂等 → defer 乱序收敛
@@ -6534,6 +6556,89 @@ class FourMemeFactorAggregator extends EventEmitter {
             if (chain[i].price > chain[maxIdx].price) maxIdx = i;
         }
         out.minMaxBlockSpan = Math.abs(maxIdx - minIdx) + 1;
+        return out;
+    }
+
+    /**
+     * T402 续四 首个较大买入块锚定因子（0.5 / 0.8 BNB 两套）：
+     *   - 首个大买入块 = 链序块号最小、该块买入额 ≥ 阈值（0.5 / 0.8）的块（原料 _blockBuyBnbAll 全史）
+     *   - tokenAgeSecSinceFirstBigBuy：该块首笔 tick → now（秒）
+     *   - tradedBlkCountSinceFirstBigBuy：该块起（含）有交易块数（_tradedBlockPrices 链；<2 块 span=null；
+     *     该块已滑出保留链时用保留链内后缀计数=下界，≥40 远大于门限 5）
+     *   - tradesPerSecSinceFirstBigBuy：该块起 tick 数 ÷ 币龄秒；minMaxBlockSpanSinceFirstBigBuy：块末价
+     *     最低/最高块索引跨度（同 minMaxBlockSpan 口径，仅取该块起子链；块<2 → null）
+     *   - launchToFirstBigBuySec：首笔 tick → 大买入块首笔 tick 秒数；buyVolumeBnbSinceFirstBigBuy：该块起买入额合计
+     *   无大买入块时全部 null（fail-open 语义由消费侧门臂决定）；对 defer 乱序回推序无关（Map 求和/min/计数）。
+     */
+    _firstBigBuySinceFactors(state, now) {
+        const out = {
+            tokenAgeSecSinceFirstBigBuy05: null, tradedBlkCountSinceFirstBigBuy05: null,
+            tradesPerSecSinceFirstBigBuy05: null, minMaxBlockSpanSinceFirstBigBuy05: null,
+            launchToFirstBigBuy05Sec: null, buyVolumeBnbSinceFirstBigBuy05: null,
+            tokenAgeSecSinceFirstBigBuy08: null, tradedBlkCountSinceFirstBigBuy08: null,
+            tradesPerSecSinceFirstBigBuy08: null, minMaxBlockSpanSinceFirstBigBuy08: null,
+            launchToFirstBigBuy08Sec: null, buyVolumeBnbSinceFirstBigBuy08: null,
+        };
+        const buyMap = state._blockBuyBnbAll;
+        if (!(buyMap instanceof Map) || buyMap.size === 0) return out;
+        let a05 = null, a08 = null;
+        for (const [blk, buy] of buyMap) {
+            const b = Number(blk), v = Number(buy);
+            if (!Number.isFinite(b) || !Number.isFinite(v) || v <= 0) continue;
+            if (v >= FIRST_BIG_BUY_BLOCK_MIN_BNB_05 && (a05 === null || b < a05)) a05 = b;
+            if (v >= FIRST_BIG_BUY_BLOCK_MIN_BNB_08 && (a08 === null || b < a08)) a08 = b;
+        }
+        if (a05 === null && a08 === null) return out;
+        const chain = Array.isArray(state._tradedBlockPrices) ? state._tradedBlockPrices : [];
+        const fill = (tag, anchor) => {
+            if (anchor === null) return;
+            const firstTs = state._blockFirstTsAll ? state._blockFirstTsAll.get(anchor) : undefined;
+            const hasTs = firstTs !== undefined && firstTs !== null && Number.isFinite(firstTs);
+            const ageSec = hasTs ? parseFloat(Math.max(0, (now - firstTs) / 1000).toFixed(2)) : null;
+            const launchSec = (hasTs && state.firstTickAt !== null && state.firstTickAt !== undefined)
+                ? parseFloat(Math.max(0, (firstTs - state.firstTickAt) / 1000).toFixed(2)) : null;
+            const since = chain.filter((x) => x.blockNumber >= anchor);
+            const spanned = since.length >= 2;
+            let span = null;
+            if (spanned) {
+                let minI = 0, maxI = 0;
+                for (let i = 1; i < since.length; i++) {
+                    if (since[i].price < since[minI].price) minI = i;
+                    if (since[i].price > since[maxI].price) maxI = i;
+                }
+                span = Math.abs(maxI - minI) + 1;
+            }
+            let ticks = 0;
+            if (state._blockTickCountAll) {
+                for (const [blk, c] of state._blockTickCountAll) {
+                    const b = Number(blk);
+                    if (Number.isFinite(b) && b >= anchor && Number.isFinite(c)) ticks += c;
+                }
+            }
+            const tps = (ageSec !== null && ageSec > 0) ? parseFloat((ticks / ageSec).toFixed(3)) : null;
+            let buySince = 0;
+            for (const [blk, buy] of buyMap) {
+                const b = Number(blk), v = Number(buy);
+                if (Number.isFinite(b) && b >= anchor && Number.isFinite(v)) buySince += v;
+            }
+            if (tag === '05') {
+                out.tokenAgeSecSinceFirstBigBuy05 = ageSec;
+                out.tradedBlkCountSinceFirstBigBuy05 = since.length;
+                out.tradesPerSecSinceFirstBigBuy05 = tps;
+                out.minMaxBlockSpanSinceFirstBigBuy05 = span;
+                out.launchToFirstBigBuy05Sec = launchSec;
+                out.buyVolumeBnbSinceFirstBigBuy05 = parseFloat(buySince.toFixed(4));
+            } else {
+                out.tokenAgeSecSinceFirstBigBuy08 = ageSec;
+                out.tradedBlkCountSinceFirstBigBuy08 = since.length;
+                out.tradesPerSecSinceFirstBigBuy08 = tps;
+                out.minMaxBlockSpanSinceFirstBigBuy08 = span;
+                out.launchToFirstBigBuy08Sec = launchSec;
+                out.buyVolumeBnbSinceFirstBigBuy08 = parseFloat(buySince.toFixed(4));
+            }
+        };
+        fill('05', a05);
+        fill('08', a08);
         return out;
     }
 
@@ -10324,6 +10429,12 @@ class FourMemeFactorAggregator extends EventEmitter {
                 && now - _nar.completedAt >= (_nar.corpusEmpty === true && _nar.accountOnly !== true
                     ? _narrativeFactorConfig.noCorpusIntervalMs : _narrativeFactorConfig.intervalMs))
                 ? 1 : 0;
+        }
+
+        // ── T402 续四 首个较大买入块锚定因子（0.5 / 0.8 BNB 两套；门 mm_first_big_buy_blocks 判据源）──
+        if (_needAny(_FIRST_BIG_BUY_FACTOR_KEYS)) {
+            const _fbb = this._firstBigBuySinceFactors(state, now);
+            for (const k of _FIRST_BIG_BUY_FACTOR_KEYS) if (_need(k)) factors[k] = _fbb[k];
         }
 
         // ── 账号信息复检注入（C166，2026-10-22 一次性专号 rug 家族案）：issuerAccountState
