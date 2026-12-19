@@ -8171,6 +8171,16 @@ class FourMemeFactorAggregator extends EventEmitter {
                     ? parseFloat((100 * (state._relPriceBnb / floor - 1)).toFixed(2)) : null;
             }
         }
+        // T402 续六 破发历史事实锚（2026-12-19 用户「破发 + bigAgeSec 大于某阈值 为门的条件」）：
+        // 历史最低可靠价 vs 首笔成交价 firstPriceBnb %（<0=曾跌破首笔成交价=破发；0=首笔即最低未破发；
+        // null=无可靠价/无首价 fail-open）。供 FP 臂 mm_launch_break_big_age 与 B0=0.8 bigAgeSec 合取。
+        if (need('minVsFirstPricePct')) {
+            if (!(state._minRelPriceBnb > 0) || !(state.firstPriceBnb > 0)) {
+                factors.minVsFirstPricePct = null;
+            } else {
+                factors.minVsFirstPricePct = parseFloat((100 * (state._minRelPriceBnb / state.firstPriceBnb - 1)).toFixed(2));
+            }
+        }
 
         // ── 人气 / 计数 / 量 ──
         if (need('holders')) factors.holders = state.holderCount;
@@ -9585,6 +9595,12 @@ class FourMemeFactorAggregator extends EventEmitter {
                 );
                 return (floor > 0)
                     ? parseFloat((100 * (state._relPriceBnb / floor - 1)).toFixed(2)) : null;
+            })(),
+            // T402 续六 破发历史事实锚：历史最低可靠价 vs 首笔成交价 %（<0=曾跌破首笔成交价=破发；
+            // 0=首笔即最低未破发；null=无可靠价/无首价 fail-open）。供 FP 臂 mm_launch_break_big_age。
+            minVsFirstPricePct: (() => {
+                if (!(state._minRelPriceBnb > 0) || !(state.firstPriceBnb > 0)) return null;
+                return parseFloat((100 * (state._minRelPriceBnb / state.firstPriceBnb - 1)).toFixed(2));
             })(),
             // 毕业进度（E5 卖侧）：four.meme = 可靠价市值 / 72 锚（实测 11 token 收敛 72.1）；
             // flap/gang = 资金口径 池净入金 / 毕业阈值（flap 2026-10-24 替换价格锚：R 恒比

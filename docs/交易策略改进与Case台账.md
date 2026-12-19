@@ -12116,3 +12116,20 @@ AND tradedBlkCount >= 3 AND minMaxBlockSpan >= 3
 - 信号页镜像：`experiment_signals.js` 加 `mm_first_big_buy_stale: 'entry'`；模板 `?v=488 → 489`。`scripts/mm-early-study/ab-definition-confirm.cjs` `EARLY_ONLY_ARMS` 追加。
 - 单测：新增 `test/_test_mm_first_big_buy_stale_arm.cjs`（10 断言：真值表/20 恰线/− 两边边界/null fail-open/仅早买激活/与续四链序/门行/源码锁/真 FA 端到端）；同步 40+ 相关臂测试版本、尾偏移、门数（83→84 门码 / 94→95 门行，gate_layer 98→99）、早买 policy 卡 17→18、模板 489、`_test_fp_arm_prune`（54）及分类计数（22→23）。
 - 实盘说明：当前实盘 `00057948` 仍运行启动时 v166/PT258/FP128（未重启）；重启后加载主包 v168/PT263/FP131。引擎 A/B 尚未跑。
+
+## T402 续六 `mm_early_confirm` 新增长期交易后破发门 `mm_launch_break_big_age`（破发 ∧ B0=0.8 `bigAgeSec > 11`；FP132 / PT264，2026-12-19）
+
+*起因（用户）*：看 189 回合中破发票后指出「这两个也可以说都破发，但是意义还是非常不一样，一个是经过长期交易破发，一个是早期筹码对倒。我觉得可以以 破发 + bigAgeSec 大于某阈值 为门的条件」（首笔成交价 `firstPriceBnb` 作为破发锚；HEYI −4.69% 破发且 bigAge15 为长期交易后破发；马上有¥ 破发但 bigAge7 为早期对倒/回踩）。
+
+*静态依据（T400 五窗 `mm_early_confirm` 剩余 189 回合；破发 = 历史最低可靠价 < 首笔成交价，即新 FA 键 `minVsFirstPricePct < 0`）*：
+- 189 回合中破发 5 个：DOGE（−0.2% / bigAge8=10 / +0.5064）、牡丹币（−3.9% / bigAge8=0 / −0.0030）、马上有¥（−15.83% / bigAge8=7 / +0.2707）、HEYI（−4.69% / bigAge8=15 / −0.0367）、たわごと（−3.5% / bigAge8=null / −0.0040）。
+- 阈值取 `tokenAgeSecSinceFirstBigBuy08 > 11`：命中 1 回合 **HEYI**（胜 0 / ROI −18.34%）；马上有¥（7）、DOGE（10）放行，区分早期筹码对倒/短时回踩；bigAge8=null fail-open 不拦。
+- 与续四块数门 + 续五 bigAge>20 门叠加后：合计命中 45 回合（胜 12 / 27.3% / ROI 2.09%）→ 保留 144 回合（胜 56 / **38.9%** / 净 +5.2696 B / 成本 28.80 / ROI **18.30%**）；对比续四+续五门 145 回合（38.6% / ROI 18.04%）、基线 189 回合（36.0% / 14.44%）。
+
+*改动*：
+- `src/services/FourMemeFactorAggregator.js`：新增 FA 键 `minVsFirstPricePct` = 历史最低可靠价 `_minRelPriceBnb` vs 首笔成交价 `state.firstPriceBnb` 的百分比（<0=曾跌破首笔成交价=破发；0=首笔即最低未破发；null=无可靠价/无首价 fail-open）；完整因子图字面量与子集快速路径 `_buildSubsetFactorMap` 双发射。`src/trading-engine/core/FactorBuilder.js` 时序快照透传；`_test_fourmeme_fa_factors` 新增键白名单登记。
+- `src/market-analysis/factor-pre-buy-check.js`：`FACTOR_PREBUY_VERSION` FP131 → **FP132**；新增常量 `MM_LAUNCH_BREAK_BIG_AGE_MAX_BIG_AGE_SEC = 11`、纯函数 `armMmLaunchBreakBigAge(tf)`（`minVsFirstPricePct < 0 AND tokenAgeSecSinceFirstBigBuy08 > 11`；任一键缺席/非有限数 fail-open），显式激活臂 `mm_launch_break_big_age`（类别 `entry`，门行 label「点位形态·破发且首个大买入块距今过久」）；注册到 `FACTOR_GATE_CATEGORY_BY_ID` / `GATE_ARM_CODES` / `ACTIVATION_ONLY_ARM_CODES` 末位 / gate row / evalArm / onlyHits / buildFactorGates / 导出。
+- `src/market-analysis/point-type-router.js`：`POINT_TYPE_VERSION` PT263 → **PT264**；仅 `mm_early_confirm` policy `factorCheckArmActivate` 末尾追加 `'mm_launch_break_big_age'`（普通做市币/后段/强势做市及其它类型 policy/判据零改动；主包 P29 condition 不动，无需重新部署主包）。
+- 信号页镜像：`experiment_signals.js` 加 `mm_launch_break_big_age: 'entry'`；模板 `?v=489 → 490`。`scripts/mm-early-study/ab-definition-confirm.cjs` `EARLY_ONLY_ARMS` 追加。
+- 单测：新增 `test/_test_mm_launch_break_big_age_arm.cjs`（12 断言：真值表/阈值 11 恰线/键缺席 fail-open/仅早买激活/链序/门行/源码锁/真 FA 端到端含首价锚与未破发）；同步 50+ 相关臂测试版本、尾偏移、门数（84→85 门码 / 95→96 门行，gate_layer 99→100）、早买 policy 卡 18→19、模板 490、`_test_fp_arm_prune`（55）及分类计数（23→24）。
+- 实盘说明：当前实盘 `00057948` 仍运行启动时 v166/PT258/FP128（未重启）；重启后加载最新 PT264/FP132（主包当前 v169 未动）。引擎 A/B 尚未跑。

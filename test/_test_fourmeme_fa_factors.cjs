@@ -956,6 +956,7 @@ function scenarioFactorKeys(FA, baselineKeys) {
         'minMaxBlockSpanSinceFirstBigBuy05', 'launchToFirstBigBuy05Sec', 'buyVolumeBnbSinceFirstBigBuy05',
         'tokenAgeSecSinceFirstBigBuy08', 'tradedBlkCountSinceFirstBigBuy08', 'tradesPerSecSinceFirstBigBuy08',
         'minMaxBlockSpanSinceFirstBigBuy08', 'launchToFirstBigBuy08Sec', 'buyVolumeBnbSinceFirstBigBuy08',
+        'minVsFirstPricePct',
     ];
     const added = [...keys].filter(k => !baselineKeys.has(k));
     // T71（2026-10-26）防复活反证：earlyTrades* 出生锚 90s 冻结窗十键整族已删

@@ -69,9 +69,9 @@ function testA() {
   check('A8 行模型：注册表顺序 / normal 标记 / 专属腿挂到对应类型 / 未勾如实 / 未激活缺省如实（T371 删 mm_recovery_reentry/P30）',
     [rows.map((r) => r.id), rows.filter((r) => r.isNormal).map((r) => r.id), rows.filter((r) => r.legs.length).map((r) => [r.id, r.legs]), rows.find((r) => r.id === 'market_maker_regular_pit').checked, rows.filter((r) => !r.registryActive).map((r) => r.id)],
     [IDS, ['normal'], [['downtrend_recovery_reentry', ['P22']], ['stall_recovery_reentry', ['P23']], ['market_maker_rhythm_pit', ['P20']], ['market_maker_regular_pit', ['P26']], ['mm_early_confirm', ['P29']], ['late_pit_shakeout_reclaim', ['P32']], ['market_maker_late_pit', ['P31']], ['high_hold_retail', ['P27']]], false, ['downtrend_recovery_reentry', 'stall_recovery_reentry', 'famous_holder_cold_pit', 'strongbacker_solo_dance', 'suspected_weak_zhuang', 'smart_money_trend_climb', 'steady_trend_climb', 'late_pit_shakeout_reclaim', 'unfired_low_activity', 'high_hold_retail']]);
-  check('A9 摘要：缺省态（PT263 起 downtrend/stall 两回补停用 + famous/smart/steady 三类缺省不开启 + 弱庄缺省不开启 + 独舞/未火低活 + 高点站住/波段坑位未激活；T370 删 P1–P14/P16/P17/P19、T371 删 mm_recovery/P30，余 8 专属腿中缺省 P22/P23/P27/P32 停用）', P.summary(TYPES, BOUND, defaults), { activeN: 5, inactiveN: IDS.length - 5, disabledLegs: ['P22', 'P23', 'P27', 'P32'] });
+  check('A9 摘要：缺省态（PT264 起 downtrend/stall 两回补停用 + famous/smart/steady 三类缺省不开启 + 弱庄缺省不开启 + 独舞/未火低活 + 高点站住/波段坑位未激活；T370 删 P1–P14/P16/P17/P19、T371 删 mm_recovery/P30，余 8 专属腿中缺省 P22/P23/P27/P32 停用）', P.summary(TYPES, BOUND, defaults), { activeN: 5, inactiveN: IDS.length - 5, disabledLegs: ['P22', 'P23', 'P27', 'P32'] });
   check('A10 摘要：只激活 normal → 全部 7 条专属腿全停', P.summary(TYPES, BOUND, onlyOn()), { activeN: 1, inactiveN: IDS.length - 1, disabledLegs: ['P20', 'P22', 'P23', 'P26', 'P27', 'P29', 'P31', 'P32'] });
-  check('A11 摘要：无专属腿的类型停用不进停用腿清单（PT263 后缺省态停用腿=P22/P23/P27/P32；smart/weak_zhuang/unfired 无专属腿不计）', P.summary(TYPES, BOUND, defaults).disabledLegs, ['P22', 'P23', 'P27', 'P32']);
+  check('A11 摘要：无专属腿的类型停用不进停用腿清单（PT264 后缺省态停用腿=P22/P23/P27/P32；smart/weak_zhuang/unfired 无专属腿不计）', P.summary(TYPES, BOUND, defaults).disabledLegs, ['P22', 'P23', 'P27', 'P32']);
 }
 
 function testB() {

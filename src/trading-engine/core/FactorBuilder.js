@@ -191,6 +191,8 @@ function buildFactorValuesForTimeSeries(factorResults) {
     // （min(常量, 首买价)）——ladder v22 首两波门豁免臂主键，信号复盘须落库；
     // 旧 FA/未见可靠价/无常量平台 → null 不掩盖
     launchMinVsFloorPct: factorResults.launchMinVsFloorPct ?? null,
+    // T402 续六 破发历史事实锚（历史最低可靠价较首笔成交价 %；<0=曾破发；FP 臂 mm_launch_break_big_age 原料）
+    minVsFirstPricePct: factorResults.minVsFirstPricePct ?? null,
     // T170b 破发档断流延长锚（2026-11-18）：现价 vs T130 地板（min(常量, 首买价)，
     // 无滚动最低）——stallClose 破发档主键，卖出信号复盘须落库；
     // 旧 FA/未见可靠价/无常量平台 → null 不掩盖
