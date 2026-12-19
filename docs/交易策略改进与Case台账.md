@@ -12699,3 +12699,37 @@ AND tradedBlkCount >= 3 AND minMaxBlockSpan >= 3
 - 前端镜像：`src/web/static/js/experiment_signals.js` 增加 `high_hold_launch_mcap_dump: 'entry'`；`src/web/templates/experiment_signals.html` `experiment_signals.js?v=492→493`。
 - **T410 五窗 HHR 116 回合静态**：命中仅 LABUBU 1 回合（0 胜 / ROI −38.61%）；保留 115 回合 / 胜 62（53.9%）/ ROI **25.99%**（基线 116 / 53.4% / 25.43%，ΔROI **+0.56pt**）。无新 FA 键、无主包/策略包改动；已有实验/实盘进程需重启加载 PT271/FP136。
 - **单测**：新增 `test/_test_high_hold_launch_mcap_dump.cjs`（10/10：案源帧、恰线严格 >25 / <0、先涨后跌不误伤、缺键 fail-open、真 policy 经门层三元组、非激活路径只展示、门行文案/类别、版本/注册/镜像/源锁）；同步 FP136/PT271/v493 与臂计数/末位偏移的 64 个受影响单测全部通过。
+
+---
+
+## T417 P29 早买冷却 3s→1s 单变量五窗对拍（未入主包）+ 四类特殊离场误伤全面分析（只读）
+
+### A. P29 `triggerCooldownSec` 3→1s 单变量 A/B（硬出口 + premiseFailExit 全部保留）
+
+**口径**：主包 v170 定义派生对拍包 `t417-cooldown1-arm`（`8cd7557c-b865-4e33-9d42-810c715611b2` v1；仅 P29 `mm_early_confirm` `signalGate.triggerCooldownSec` 3→1，9 买/22 卖腿与硬出口/premiseFailExit 全保留）；五窗由 t410-w0..w4 克隆，代码 HEAD `b07bb83b`（PT269/FP135，与 T410 基线 `b70f021e` 行为同；硬出口开关缺省 true），FROZEN 只读快照，串行 MAX_CONCURRENT=1，5/5 ERROR=0/WRITE_FAIL=0/GATE_EXC=0。
+
+| 窗口 | T417 实验 id | 票 / 胜率 / 净额 / ROI | T410 基线（票/胜率/净额/ROI） | Δ净 |
+|---|---|---|---:|---:|
+| w0 | `ecee1e43-3e44-4e77-8ccf-cd5dbf6bf0f7` | 65 / 33.8% / −0.0319 B / −0.25% | 62 / 32.3% / +0.0216 B / 0.17% | −0.0535 |
+| w1 | `cb78a5ca-52a1-4376-b678-88bea3917f48` | 179 / 40.2% / +3.8322 B / 10.70% | 177 / 39.5% / +3.7659 B / 10.64% | +0.0663 |
+| w2 | `8973f599-1ff0-430c-861d-43e4d3b86450` | 178 / 30.3% / +4.0435 B / 11.23% | 174 / 31.0% / +4.1959 B / 11.92% | −0.1524 |
+| w3 | `79e3829b-27f7-4c1f-ac8f-cd90c0d60d98` | 118 / 41.5% / +4.4612 B / 18.59% | 118 / 41.5% / +4.4374 B / 18.49% | +0.0238 |
+| w4 | `b1d33eb4-5520-47a2-bcba-fae5c9c419df` | 46 / 39.1% / +2.8503 B / 30.98% | 45 / 40.0% / +2.8784 B / 31.98% | −0.0281 |
+
+**五窗合计**：T417 586 票 / 胜 215（36.69%）/ **+15.1553 B** / 成本 118.00 B / ROI **12.84%** / 590 回合 vs T410 576 票 / 211（36.63%）/ +15.2992 B / 成本 116.00 / ROI 13.19% / 580 回合 → **Δ票 +10 / Δ胜率 +0.06pt / Δ净 −0.1439 B / ΔROI −0.35pt / Δ成本 +2.00 B**（2 窗正 3 窗负，基本持平略负）。
+分类型：HHR 115/54%/+5.9424/25.84%；early 178/38%/+5.7091/16.04%（vs T410 165/38%/+5.5022/16.67%：回合 +13、净 +0.2069 B、ROI −0.63pt）；regular 210/29%/+1.7505/4.17%（vs 211/29%/+2.1977/5.21%；−0.4472 B）；late 71/28%/+1.1628/8.19%（+0.0539）；rhythm 16/44%/+0.5906/18.46% 平。结论：只降冷却让 early 多做 13 个回合、净额小涨但 ROI 下降，整体无正收益；**未入主包/未部署**。
+
+### B. 四类特殊离场门误伤全面分析（T410 五窗只读）：`firstBlockExit` / `noBuyExit` / `slamNoCoverExit` / `premiseFailExit`
+
+**口径**：T410 五窗（f9c5eb52/d78de04d/4adcd435/cab4e0c9/0bdfe468）全部已执行特殊卖信号 95 笔：firstBlockExit 18、noBuyExit 32、slamNoCoverExit 20、premiseFailExit（`sell_18_0`）25；卖额合计 17.74 BNB。以成交行 `created_at`（虚拟时间）为锚、tick 缓存非 outlier 可靠价 last tick ≤ anchor 为基准，统计锚后 30/60/120/300/600s 收益与 600s 内 max/min（本地留档 `logs/t410-special-exits.jsonl` 仅远端，分析脚本已删）。
+
+| 离场 | n | 退出时浮盈均值/中位 | 退出后 ret300 均值/中位 | ret300≥+20% | ret300≤−20% | 600s max≥20/50/100% | 固定持有 300s 金额差（按卖额） | 600s max 理论少赚（按卖额） | laterBuy |
+|---|---:|---:|---:|---:|---:|---:|---:|---:|---:|
+| firstBlockExit | 18 | −8.43% / −7.67% | −1.66% / −43.16% | 2 | 15 | 11 / 6 / 2 | −0.10 B | +2.18 B | 0 |
+| noBuyExit | 32 | −10.82% / −8.79% | −11.21% / −21.15% | 2 | 17 | 14 / 7 / 2 | −0.69 B | +2.16 B | 0 |
+| slamNoCoverExit | 20 | +2.54% / +2.53% | −10.10% / −45.50% | 4 | 14 | 10 / 4 / 4 | −0.41 B | +1.90 B | 0 |
+| premiseFailExit | 25 | −2.46% / 0.00% | +8.30% / −19.02% | 4 | 12 | 11 / 8 / 4 | **+0.44 B** | **+3.93 B** | 4 |
+
+- **共性**：四类离场大多数正确——中位路径在离场后继续大幅下跌（ret300 中位 −19%~−45%），三个硬出口固定持有 300s 的卖额加权差均为负（−0.10/−0.69/−0.41 B）；误伤高度集中在少数右尾大反弹（max≥100%：firstBlock 2 / noBuy 2 / slam 4 / premise 4）。停硬出口的代价见 T412（T412 五窗总 Δ净 −1.2615 B，其中 regular −1.2535 B；停硬出口让 95 笔特殊卖中的 3 个硬出口 70 笔改由 mmBreakdownExit/mmShapeBreak/profitLockExit 等更晚承接）。
+- **各门主要误伤个案**（ret300 持续大涨）：firstBlockExit：人生曲线 `0xcec2f0df970cbd6103e57942fea11d57b3d47777`（+481.8%）、HEYI `0xbc14fa63732406b8e1bcf832bd26c06588857777`（+96.7%）；noBuyExit：HOLD `0x95c8f2b04dfd959b50963b86e0e235ad07397777`（+173.4%）、康康 `0x1f0e267c30d5d5f8ddae8064474937f06ed47777`（+169.0%）；slamNoCoverExit：ZERODAY `0xaf6c607cc11588837f56a43a39ffc7bdec9b7777`（+277.5%）、天堂的 `0xbaf3df326816c35b4c29e54b2d08e881f4707777`（+106.9%）、推雪球 `0xff3f42f87165e42fd972f45989800418f2157777`（+66.4%）、波比 `0x9bcc9df5e9320e74cd02db6bf0a1b152811d7777`（+29.0%）；premiseFailExit：花花 `0xc5669ac8d98f37fab1925bef71413a96470d7777`（+272.7%，max677%，laterBuy）、熊走 `0x118a24a617c0a1d03310e27bd141e409ecee7777`（+291.1%，max529%，laterBuy）、羴 `0x0bf7bafd264594dea8dce6903d751847c7387777`（+96.9%）、SigmaNaiwa `0xaa3df52caf2d3a66709b70993e8f330b57e87777`（+43.1%）；另有 max600 高但 ret300 已回落的瞬弹（猫 +132%、财来 +91%、flapbeat +92% 等）。
+- **premiseFailExit 是四类中唯一固定持有 300s 加权为正（+0.44 B）且误伤比例最高的门**；25 笔退出时全部 hold≤15s（23 笔 3.1~3.9s）。退出帧 `confirmCondition` 不满足子句分布：`actTotalBnb>=2.5` 16/25、`blockGapLe1Pct16>=80` 10/25、`tradesPerSecSinceLaunch>=1.5` 8/25、`currentVsLaunchPct>=80` 8/25、`bundle2WalletBnbSharePct>=60` 1/25；多数只差一点（如花花 gap 78.57 / curVs 77.67；熊走 act 2.32 / tps 1.43；羴 act 2.19 / tps 1.44；flapbeat act 2.485；汤圆 curVs 76.63）。**放宽候选**：`confirmCondition` 放宽到 `actTotalBnb>=2.1 ∧ tradesPerSecSinceLaunch>=1.3 ∧ blockGapLe1Pct16>=75 ∧ currentVsLaunchPct>=75`（其余判据不变）→ 在 25 笔退出帧上会避免 10 笔离场（含熊走/羴/花花三只持续大反弹，且猫 max+132% 亦留仓；代价是幸运小羊/汤圆/羊羔/flapbeat/美国队长/SATS 六笔后续 ret300 −24%~−43% 会多拿），按卖额固定持有 300s 差 +0.91 B；更松 `act>=1.8 ∧ tps>=1.2 ∧ gap>=75 ∧ curVs>=75` → 避免 12 笔（含 SigmaNaiwa +43%），金额差 +0.96 B。⚠ n=25 单窗静态口径且未模拟其它卖腿后续接管，**是否放宽、放宽线须做引擎五窗 A/B 验证后再落**；当前未改主包/注册表。
