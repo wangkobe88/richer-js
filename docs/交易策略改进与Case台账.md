@@ -12924,3 +12924,12 @@ AND tradedBlkCount >= 3 AND minMaxBlockSpan >= 3
   | + `firstBlockBuyMaxWalletBnb < 0.43` | 85 | 35.3% | +3.433 | +20.2% | +10/+1/+18/+24/+37pt |
 - 多因子示例：CORE + `currentVsLaunchPct>=95` + `actSellBnb<1.25` → n=78 / 37.2% / +3.909 B / ROI +25.1%；再加 `machineNetBuy180<0.45` → n=51（24%）/ 45.1% / +4.349 B / ROI +42.6%（w0 仅 2 回合 −7pt，其余 +19/+37/+79/+48pt；top5 全留）。再叠 fresh/fbSup/price 至 n=19~31、ROI +62~87%（样本小、过拟合风险高）。
 - 实现提示：`holderTrendRiseRatio` 现有 FA 键可直接用（阈值 4/7≈0.5714）；「最近 4 步上涨数」无现成键（`recentDec` 含 flat 推不出），若要落需在 FA 的 `_holderSeries` 上新增键（最后 5 点 4 步严格增计数），零新状态。⚠静态拼合缩量到 24% 仍为同窗 in-sample 筛选，落地前必须五窗引擎 A/B。
+
+### T421 续一 四线判据落地（2026-12-19 用户裁定「athVsLaunchPct/actTotalBnb/actTradesPerSec/chg30Pct 都可以根据你的建议去落，也都算合理」；PT273 → PT274；主包 v172 → v173 已部署）
+
+- **代码**：`src/market-analysis/point-type-router.js` `MM_LATE_PIT_SHAPE_CLAUSES`（仅 `market_maker_late_pit` 引用；停用候选臂 `late_pit_shakeout_reclaim` 有独立条件字面量、不受影响）四线收紧：`actTotalBnb >= 1.4 → >= 2.5`、`actTradesPerSec >= 1.5 → >= 2.5`、`chg30Pct >= 0 → >= 10`、`athVsLaunchPct <= 500 → <= 300`；其余子句 / policy / 年龄窗 `[120,450)` 不动；`POINT_TYPE_VERSION` PT273 → **PT274**（行内注记 T421）；零新 FA 键；FP136 不变。
+- **主包**：`scripts/deploy-trading-strategy.cjs` P31 `market_maker_late_pit` `condition` 同步四线（两层同文；`ENTRY_DESC` 头部追加 T421；P31 description 追记）；`docs/当前最优买卖策略.md` 顶部新增 T421 条目。
+- **单测**：`_test_mm_late_type` 20/20（B3 正例帧真值表按新线更新——MMY 原帧 `actTotalBnb=1.5425` / `chg30Pct=5.35` / `athVsLaunchPct=366.2` 被新线拒，补足 2.5 / 10 / 300 后命中；B4 恰线与 failCases 改新线：2.5 / 2.5 / 10 / 300）；`_test_mm_shakeout_reclaim` 11/11（LATE_COND 副本同步、B3 base 同步）；全部 PT274 版本锁 50 文件通过、全部涉及 `late_pit` 的 30 个单测通过；`_test_prior_buyers_gone_arm` C8 版本白名单补 274。
+- **部署**：182 主树（pull 至 `599a10b7`）`deploy-trading-strategy.cjs` dry-run 校验通过 → `--commit` → **`trading-standard-v1` v172 → v173**（引用实验 / 实盘进程重启生效；本次未重启任何进程——实盘 `00057948` 仍载旧 PT273 / v172）。代码已 push main（`194f06e8` T421 改动 + `599a10b7` 清理被误加的重复单测副本 `test/_test_high_hold_launch_mcap_dump 2.cjs`）。
+- **静态依据（T421 正文）**：`actTotalBnb>=2.5` KEEP 50 回合 36.0% / +14.8% / 毕业 4/4 全留；`chg30Pct>=10` KEEP 58 / 31.0% / +13.5% / 毕业 4/4 全留；`actTradesPerSec>=2.5` KEEP 40 / 32.5% / +15.7% / 毕业 4/4 全留；`athVsLaunchPct<=300` KEEP 62 / 29.0% / +10.3%（5/5 窗正、top5 零误伤，砍 1 个低权重毕业票 `0x53a87380` +0.195 B）。四线同用效果待五窗引擎 A/B（置换 p≈0.143，静态仅方向）。
+- **附**：按用户要求把 `top2BundleClusterHoldCircPct <= 32.3` 命中（DROP 52 票）中净额最低 10 张打开了本地信号页（`logs/t410-late-scan-20261219/open-tabs-top2le323-10.cjs`：Jobless / ONE / 羊高 / COWIF / 橘宝 / e-CNY / Estela / 淘淘 / いしづかあかり / 5）。
