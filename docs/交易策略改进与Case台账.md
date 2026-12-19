@@ -12811,3 +12811,74 @@ AND tradedBlkCount >= 3 AND minMaxBlockSpan >= 3
 - **价-持背离测不了**：执行池里「holder 腿上行 ∧ 价格相对腿起点下跌」只有 3 回合（0 胜 −9.6%）——常规做市买点都在价格上行帧；该方向要测需改在全部 regular 触发帧或全类型池。
 
 **结论**：holder 上涨腿原型方向成立（“稳定、单调、无回撤、近期持续新增”的 holder 腿 → ROI 更高），但①与现有 8 块 holderTrend 因子和价格动量高度共线，②主要来自 T1 侧（T2+ 侧反向或弱）、本质仍是“早帧/快涨”代理，③置换不显著、与 `holderTrendSlope<=0.0388` 同类的阈值语义风险。**不建议直接按 `zz.riseRatio<=0.744` 或任何单一原型阈值立门**；若要继续，下一版腿定义应做正交化（控制 `holderTrendRiseRatio/slope/growthRatio8`、`riseLegAmplPct`、`tradedBlkCount`、`tokenAgeSec`）并优先在 T2+ 子集找能区分「弱腿重触发」的形态，再考虑 FA 新键 + 策略臂 + 五窗引擎 A/B。
+
+## T421 后段做市币 `market_maker_late_pit` T410 五窗因子过滤分析（只读，无落地；2026-12-19 用户「基于最新的回测实验，给一下 后期做市币 做一个全面的因子过滤分析」）
+
+**数据源**：T410 干净五窗（代码 `b70f021e` / PT269 / FP135 / 主包 v170；w0 `f9c5eb52` / w1 `d78de04d` / w2 `4adcd435` / w3 `cab4e0c9` / w4 `0bdfe468`）`metadata.pointType.type = market_maker_late_pit` 的 executed BUY 回合 **72 个（72 唯一 token，每票恰 1 回合；trade.signal_id 直连信号匹配、未匹配买 0）**。逐窗 FIFO 对账全过：**72 回合 / 胜 20（27.8%）/ +1.1089 B / 成本 14.40 / ROI 7.70%**（与 T410 台账逐位一致；T418 五窗 late 段逐位同 T410）。逐窗：w0 5 回合 −21.7%｜w1 26 +9.7%｜w2 20 +20.7%｜w3 15 −1.9%｜w4 6 +4.1%。因子源 = `signals.metadata.trendFactors` fire 快照（466 键 union；数值覆盖 ≥40 的 315 键）+ `pointType.snapshot` 17 键；扫描脚本/明细在本地 `logs/t410-late-scan-20261219/`（不进 git）。
+
+**方法**：逐因子 ≤/≥ 阈值穷举 18,041 掩码（DROP 8..N−20=52；代价 0.2 BNB/回合）；置换校准 300 次洗牌。**置换 p≈0.143（观测最大 ΔROI +36.4pt vs null 中位 +31.3 / p95 +39.2），无单因子阈值通过多重检验——以下全部是 in-sample 候选线索，落地前须引擎 A/B。** 候选表另列「毕业票 K/D」「非毕业 KEEP ROI（去 4 个毕业回合后）」与 T414 regular（211 回合）同键同阈值交叉。
+
+### 结构瓶颈
+1. **PnL 高度依赖右尾**：top1 +0.482 B（全盘 43%）、top3 +1.164（105%）、top5 +1.667（150%）、top10 +2.465（222%）；**去 top5 后 67 回合 −0.558 B / ROI −4.2%**。**4 个毕业卖回合（w1 羊高 ×2、w2 菜猫猫 ×2）+1.358 B / 100% 胜 / ROI +169.8%；非毕业 68 回合 −0.249 B / ROI −1.8%**。盈利 20 回合净 +2.972 B（均值 +74.3%）/ 亏损 52 回合 −1.863 B（均值 −17.9%）。
+2. **触发序**：trig1 70 回合 27.1% / +1.063 B / ROI 7.6%；trig2 2 回合 50% / +0.046 / 11.5%——本臂几乎全是首触发（late 100 条信号里 97 个 token 仅 1 次信号），无重触发课题（按 [[repeated-trigger-not-rollback]] 不动配额）。
+3. **快亏 / 慢赢**：持有时间（最大卖出 hold）<20s 8 回合 −0.308 B（0 胜，ROI −7.8%/−26.1%）；[20,30) 5 +37.3%；[30,60) 14 +10.4%；[60,120) 15 −7.2%；[120,240) 16 +4.0%；**≥240s 14 回合 64.3% 胜 +30.1% / 净 +0.842 B**。主出口腿（按卖出所得最大段）：`sell_17_0` 高点回撤锁利 38 回合 26.3% / −0.087 B / ROI −1.1%；`sell_1_1` 做市形态破位 10 回合 **0 胜** / −0.401 B / −20.1%；`sell_2_1` 下跌止损 A 9 回合 33.3% / +0.049 / +2.7%；`graduationSell` 4 回合 100% / +1.358 / +169.8%；`noBuyExit` 2 回合 0% / −0.022；`sell_16_1` 2 回合 −17.9%；`sell_3_1` 2 回合 −34.3%；`sell_5_3` 毕业止盈① 2 回合 100% +0.320；`sell_7_7` 1 回合 +64.7%。卖点类型（主出口）：`high_cap` 35 回合 11.4% / −0.613 B / −8.8%；`market_maker_loss` 13 回合 0 胜 / −0.833 / −32.0%；`ultra_cap` 11 回合 81.8% / +1.023 / +46.5%；`mega_cap` 2 回合 100% +0.320；`None` 6 回合 66.7% +1.336（含 4 毕业）；`mid_cap` 5 回合 20% −0.125。
+4. **门拦截面**：late 信号 100 条 / 97 token（executed 72 / failed 28）。failed 归因（primary）：`factor_gate_mm_exact_roundtrip` 9、`factor_gate_mm_recent_block_rise` 8、`factor_gate_mm_dev_partial_sell` 5、`bp_gate_assessment` 4、`factor_gate_mm_micro_bundle_streak` 2——全部落在现行 policy 五臂（`mm_exact_roundtrip`/`mm_micro_bundle_streak`/`mm_uniform_buy_amount`/`mm_dev_partial_sell`/`mm_recent_block_rise`）+ BP 塞单门；`mm_uniform_buy_amount` 0 命中。failed 的 28 token 仅 2 个被 HHR 后续接走（其余 26 未成交）。**late 成交的 72 token 上有其它类型信号且全部 failed**：regular 60 条 / 22 token、early 18 条 / 14 token、HHR 17 条 / 9 token——这些票先被更严的形态类型拒，晚段才由 late 接住。同票多次 late 信号仅 3 token（2 个 trig2 成交：`0xa5c9918e` 首帧 exact_roundtrip 拒 30.2s 后成交、`0xcbb50541` 首帧 exact_roundtrip 拒 61.2s 后成交；`0x5cb042ff` 两次 BP 拒未成交）。
+5. **判据实际约束面**：`lifetimeTradeVolumeBnb` 实际最小 8.72（≥4.8 无约束）；`athVsLaunchPct` 最大 371（≤500 无约束）；`currentVsLaunchPct` 最大 299.4（≤300 几乎无约束）；`actTradesPerSec30s` 最小 1.5（≥1.5 无约束）；`blockGapLe1Pct16` 最小 81.2（≥80 几乎无约束）。
+
+### 判据参数分桶（现行 P31 两层同文，PT269 版）
+- **`tokenAgeSec` [120,450)**：细桶 [120,150) 28 回合 25.0% +2.6%｜[150,180) 8 +11.4%｜[180,210) 8 +10.5%｜[210,240) 9 +7.9%｜[240,270) 6 −5.3%｜[270,300) 4 −1.7%｜[300,350) 4 75% +51.2%｜[350,400) 3 +29.8%｜[400,450) 2 −10.1%；下界上抬（≥200：KEEP 29 回合 37.9% +18.9%，Δ+11.2，LOO 5/5）但 top5 误伤 3 个 → **不改年龄窗**（非单调 + 误伤头部）。
+- **`currentVsLaunchPct` ≤300**：[120,140) 8 回合 −9.3%｜[140,160) 5 −9.7%｜[160,180) 2 +14.9%｜[180,200) 11 45.5% +25.1%｜[200,240) 12 +10.5%｜[240,300) 30 23.3% +5.1%；上界 220 仅 Δ+3.7 且 top5 误伤 3；下界 140/160 弱（LOO 4/5）→ **不改**（中间带 [120,180) 偏弱但非单调）。
+- **`athVsLaunchPct` ≤500**（实际 max 371）：上界 200：KEEP 33 回合 36.4% +11.6%（Δ+3.9，LOO 5/5）但 top5 误伤 2；**上界 300：DROP(>300) 10 回合 20.0% / −8.1% / −0.162 B，KEEP(≤300) 62 回合 29.0% / +10.3% / +1.271 B，Δ+2.6pt、5/5 窗正、top5=0、毕业票 KEEP 3/4（砍 `0x53a87380` 菜猫猫 +0.195 / ROI +97.4，其 athVsLaunchPct=308.0）** → 候选（判据改上界 500→300）。
+- **`lifetimeTradeVolumeBnb` ≥4.8**：实际 min 8.72；抬高任意线更差 → 不动。
+- **`actTotalBnb` ≥1.4**：**≥2.5：DROP(<2.5) 22 回合 9.1% / −8.5% / −0.376 B；KEEP(≥2.5) 50 回合 36.0% / +14.8% / +1.485 B（Δ+7.1pt，U4/5，LOO 5/5，top5 误伤 1，毕业 4/4 全留，非毕业 KEEP ROI +1.4% vs 基线 −1.8%）**；≥4：KEEP 26 回合 50% +21.5%（Δ+13.8，top5 误伤 3）→ **候选（下界 1.4→2.5）**。
+- **`actTotalBnb30s` ≥2.5**：抬到 6 仅 Δ+1.3 → 不动。**`actTotalBnb60s` ≥4**：抬到 12 仅 Δ+1.2（LOO 4/5）→ 不动。
+- **`actTradesPerSec` ≥1.5**：**≥2.5：DROP(<2.5) 32 回合 21.9% / −2.3%；KEEP(≥2.5) 40 回合 32.5% / +15.7%（Δ+8.0pt，LOO 5/5，top5 误伤 1，毕业 4/4 全留，非毕业 KEEP +1.0%）**；≥3 仅 Δ+5.5 → 候选（弱，下界 1.5→2.5）。
+- **`actTradesPerSec30s` ≥1.5**：当前无约束（min 1.5）；抬到 2 反向（KEEP ROI −7.0%）→ 不动。
+- **`blockGapLe1Pct16` ≥80**：85/90/95 提升 ≤+3.5pt → 不动。**`blockGapLe1Pct64` ≥60**：到 80 KEEP 16 回合 +15.0%（Δ+7.3）但 top5 误伤 3 → 不动。**`bundle2WalletBnbShareWin32Pct` ≥60**：到 70 仅 Δ+3.5（LOO 4/5）→ 不动。**`firstBlockBuySupplyPct` <25**：收紧到 <10 仅 Δ+2.1（DROP 28 回合仍正 +9.8%）→ 不动。**`tradedBlkWin60s` ≥16**：抬高任意线单调更差 → 不动。**`minMaxBlockSpan` ≥8**：抬高更差（≥25 时 KEEP +0.4%）→ 不动。
+- **`priceVsMean180Pct` ≥10**：**≥20：DROP(<20) 19 回合 26.3% / −5.3%；KEEP(≥20) 53 回合 28.3% / +12.4%（Δ+4.7pt，U5/5，LOO 5/5，top5=0，毕业 KEEP 3/4，非毕业 KEEP ROI +1.5%）**；**≥30：DROP(<30) 31 回合 22.6% / −5.1%；KEEP(≥30) 41 回合 31.7% / +17.4%（Δ+9.7pt，U3/5，LOO 5/5，top5=0，毕业 KEEP 3/4，非毕业 KEEP +3.5%）**；≥50 KEEP 20 回合 35.0% +31.3%（Δ+23.6，LOO 5/5，top5=0，毕业 3/4）→ **候选（下界 10→20~30；折损 1 个低权重毕业票 `0x53a87380`，其值 15.37）**。
+- **`chg30Pct` ≥0**：**≥10：DROP(<10) 14 回合 14.3% / −16.4% / −0.460 B；KEEP(≥10) 58 回合 31.0% / +13.5% / +1.568 B（Δ+5.8pt，LOO 5/5，top5=0，毕业 4/4 全留，非毕业 KEEP +1.9%）**（<10 样本只出现在 w1/w2/w3 三窗：w2 +10.8、w1 +12.4、w3 −0.8）→ 候选（下界 0→10）。
+- 以上全部保持「薄样本 + in-sample」限定；判据改动须 P31 两层同文 + bump PT + 五窗引擎 A/B。
+
+### 因子候选表（`DROP`=拟拦组，`KEEP`=保留组；ΔROI = KEEP ROI − 基线 7.70%；U/N = DROP 组低于当窗基线 / 为负的窗数；LOO=5 窗留一；毕业 K/D = KEEP 保留 / DROP 拦掉的 4 个毕业票数；非毕业 KEEP = 剔除 4 个毕业回合后的 KEEP 组 ROI（非毕业基线 68 回合 / −1.8%））
+| 候选（FA 键） | 拟拦（DROP）条件 | DROP n / 胜 / ROI / 净额 | KEEP n / 胜 / ROI | ΔROI | 一致性 | top5 误伤 | 毕业 K/D | 非毕业 KEEP | regular 同阈值 ΔROI（n_drop） |
+|---|---|---|---:|---:|---|---:|---|---|---|
+| **`top2BundleClusterHoldCircPct`**（前两大捆绑簇持仓占流通） | `<= 32.3`（要求 >32.3%） | 52 / 15.4% / −6.3% / −0.654 B | 20 / 60.0% / +44.08% | +36.4 | U4/5 · N4/5 · LOO5/5 | 1 | 3/1 | +17.6%（17 回合，52.9% 胜） | +2.2（35） |
+| **`tradedBlkChg10Pct`**（近 10 交易块涨幅） | `<= 24.28` | 52 / 19.2% / −5.6% / −0.584 B | 20 / 50.0% / +42.33% | +34.6 | U4/5 · N4/5 · LOO5/5 | 1 | 3/1 | +15.6%（17） | +7.5（84） |
+| **`maxCopyWalletHolderCircPct`**（跟单簇单钱包最大净持仓÷流通） | `>= 1.53` | 52 / 19.2% / −5.5% / −0.573 B | 20 / 50.0% / +42.04% | +34.3 | U4/5 · N4/5 · LOO5/5 | 1 | 3/1 | +15.2%（17） | +7.6（168） |
+| **`relTrades60s`**（60s 相对交易数） | `>= 63` | 52 / 21.2% / −4.5% / −0.465 B | 20 / 45.0% / +39.35% | +31.6 | U4/5 · N4/5 · LOO5/5 | 1 | 3/1 | +12.1%（17） | +0.3（22） |
+| **`actTotalBnb60Ex15`**（买前 15~60s 窗成交额） | `>= 4.30` | 49 / 22.4% / −4.6% / −0.452 B | 23 / 39.1% / +33.94% | +26.2 | U4/5 · N4/5 · LOO5/5 | 1 | 3/1 | +9.9%（20） | +1.2（24） |
+| **`tailBuyBnb6s`**（买前 6s 买额） | `<= 2.06` | 51 / 21.6% / −2.9% / −0.300 B | 21 / 42.9% / +33.54% | +25.8 | U3/5 · N3/5 · LOO5/5 | 1 | 4/0 | +1.5%（17） | +3.5（105） |
+| **`rsi14Sec`** | `<= 74.49` | 52 / 25.0% / −1.7% / −0.181 B | 20 / 35.0% / +32.25% | +24.5 | U5/5 · N2/5 · LOO5/5 | **0** | 3/1 | +3.7%（17） | +0.4（28） |
+| **`actTotalBnb90s`** | `>= 10.36` | 52 / 25.0% / −0.6% / −0.066 B | 20 / 35.0% / +29.38% | +21.7 | U5/5 · N4/5 · LOO5/5 | 1 | 2/2 | +13.7%（18） | −0.1（26） |
+| **`drawdownFromHighest`**（自近期高点回撤） | `<= −5.95`（要求回撤 <6%） | 49 / 26.5% / −1.7% / −0.163 B | 23 / 30.4% / +27.64% | +19.9 | U5/5 · N3/5 · LOO5/5 | **0** | 3/1 | +2.7%（20） | +1.4（87） |
+| `priceVsMean180Pct`（=判据键收紧） | `<= 49.42` | 52 / 25.0% / −1.4% / −0.144 B | 20 / 35.0% / +31.33% | +23.6 | U4/5 · N2/5 · LOO5/5 | **0** | 3/1 | +2.6%（17） | −35.3（208，KEEP 仅 3 小样本不可比） |
+| `actNewTradersRatio` | `<= 64.7` | 52 / 23.1% / −1.4% / −0.144 B | 20 / 40.0% / +31.31% | +23.6 | U4/5 · N2/5 · LOO5/5 | 1 | 3/1 | +2.6%（17） | +1.3（26） |
+| `holderTrendSlope` | `<= 0.0262` | 52 / 23.1% / −1.2% / −0.127 B | 20 / 40.0% / +30.90% | +23.2 | U4/5 · N2/5 · LOO5/5 | 1 | 3/1 | +2.1%（17） | +2.4（29） |
+| **`marketActiveSellers10m`**（全市场 10 分钟活跃卖家数） | `>= 561` | 29 / 17.2% / −9.1% / −0.527 B | 43 / 34.9% / +19.02% | +11.3 | U4/5 · N5/5 · LOO5/5 | **0** | **4/0** | +3.6%（39） | +0.1（68） |
+| **`holderTrendRecentDecreaseCount`** | `>= 1`（要求 ==0） | 28 / 17.9% / −8.1% / −0.455 B | 44 / 34.1% / +17.77% | +10.1 | U4/5 · N4/5 · LOO5/5 | **0** | **4/0** | +2.6%（40） | +2.8（61） |
+| `holderFastDrawdownReboundJump` | `>= 2`（**13 个 null 需 `IS NULL OR` 放任**） | 22 / 9.1% / −11.9% / −0.524 B | 50 / 36.0% / +16.33% | +8.6 | U5/5 · N4/5 · LOO5/5 | **0** | 3/1 | +5.0%（47） | +0.9（56） |
+| `postPeakLiqPct` | `<= 16.25`（**6 个 null 需 `IS NULL OR` 放行**） | 45 / 20.0% / −2.6% / −0.236 B | 27 / 40.7% / +24.90% | +17.2 | U5/5 · N4/5 · LOO5/5 | 1 | **4/0** | −0.3%（23） | +1.6（28） |
+| `uniqueTraderCount` | `>= 19` | 49 / 26.5% / +1.7% / +0.163 B | 23 / 30.4% / +20.57% | +12.9 | U4/5 · N3/5 · LOO5/5 | 1 | 3/1 | −5.4%（20） | −2.2（17） |
+| `dipActive` | `>= 1`（要求 ==0） | 17 / 11.8% / −5.8% / −0.198 B | 55 / 32.7% / +11.88% | +4.2 | U4/5 · N5/5 · LOO5/5 | **0** | **4/0** | −0.5%（51） | +4.9（99） |
+| `actSellBnb`（同 T414 regular 顶部候选） | `>= 1.24` | 31 / 35.5% / +2.3% / +0.140 B | 41 / 22.0% / +11.8% | +4.1 | U4/5 · N2/5 · LOO5/5 | **0** | 3/1 | −0.7%（41） | +9.1（94） |
+| `machineNetBuy180`（同 T414 顶部候选） | `>= 0.66` | 19 / 15.8% / −1.2% / −0.046 B | 53 / 32.1% / +10.90% | +3.2 | LOO4/5 | 1 | 3/1 | −0.1%（50） | +2.8（31） |
+
+同族/同方向（不单列）：`tradedBlkChg5Pct <= 20.65`（KEEP +37.3%，+4.9pt，全毕业，nongrad +4.1%）、`splitBuySharePct90 <= 14.2`、`actNetBnb <= 1.74`、`bundleClusterHoldCircPct <= 19.4`（KEEP 26 回合 +32.3%，全毕业）、`holderTrendGrowthRatio <= 20.9`、`actTotalBnb60Ex15Buy >= 2.51`、`actBuyBnb <= 2.96`、`evenClusterGroups >= 4`、`marketFlowBsRatio10m <= 1.28`、`actTradersPerBnb >= 4.89`、`launchPullbackN >= 16`、`tradedBlkConcPct >= 37.6`、`marketRocketRate30m <= 0.091`、`trendCV <= 0.237`、`firstBigBuyerHoldPct >= 3.84`、`holderFastDrawdownAbs >= 2`、`bundleClusterSharePct >= 40.3`、`max10sDropPct >= 23.4`、`famousScalperBuyBnb >= 0.198` 等（与上表多共线；多数 KEEP ~20 回合，见 `scan_results.json` / `candidates.out`）。
+
+**机制解读**：①「强势动量延续」是 late 的最高一致主题——`rsi14Sec` 高、`priceVsMean180Pct` 高、`chg30Pct` 高、`tradedBlkChg10Pct` 高、`drawdownFromHighest` 浅（回撤 <6%）、`tailBuyBnb6s` 高（买前 6s 买额大）在 KEEP 侧全部指向「买在还在涨的高位段」；买在弱反弹/深回落（<20~50 均线位置、RSI 低）的后期做市票多数继续走弱。②「筹码在庄/做市方手里」：`top2BundleClusterHoldCircPct` 高（>32%）、`bundleClusterHoldCircPct` 高、跟单簇单钱包最大净持仓（`maxCopyWalletHolderCircPct`）**低**（<1.53%）好——后者与「跟单簇大持仓 vs 筹码集中」哪个是庄要分开看；`marketActiveSellers10m` 低（<561，市场卖家人少）与 `holderTrendRecentDecreaseCount == 0`（持有人近期没掉）在 KEEP 侧是少数「零 top5 误伤 + 毕业 4/4 全留 + 非毕业也转正」的稳健候选。③「15~60s 前窗过热」：`actTotalBnb60Ex15` 高、`actTotalBnb90s` 高、`relTrades60s` 高都在 DROP（差）侧——买前 15~60 秒已大幅放量/换手的票反而差（与现判据 `actTotalBnb60s >= 4` 的「总成交足够」不矛盾：总热度要有，但 15~60s 那段放量过大=已拉过一波）。④ 与 T414 regular 的交叉：`top2BundleClusterHoldCircPct`/`tradedBlkChg10Pct`/`maxCopyWalletHolderCircPct` 在 regular 亦同向（+2.2/+7.5/+7.6），`machineNetBuy180`/`actSellBnb` 在 late 上显著更弱（各仅 +3.2/+4.1pt，且 `machineNetBuy180` LOO 4/5），**不可把 T414 regular 的顶部候选直接照搬**。
+
+### 组合方向（仅方向，不落线）
+- `actTotalBnb<2.5 OR chg30Pct<10`：DROP 31 回合 12.9% / −10.1% / −0.626 B｜**KEEP 41 回合 39.0% / +21.2% / +1.735 B / Δ+13.5pt｜毕业 4/4 全留｜非毕业 KEEP +5.0%（37 回合）**（机制干净、可作为判据收紧的组合试跑）。
+- `priceVsMean180Pct<30 OR actTotalBnb<2.5`：DROP 40 回合 22.5% / −3.3%｜KEEP 32 回合 34.4% / +21.5% / Δ+13.8pt｜非毕业 KEEP +3.6%（29 回合）｜砍 1 毕业。
+- `priceVsMean180Pct<30 OR rsi14Sec<=70`：DROP 47 回合 25.5% / −1.6%｜KEEP 25 回合 32.0% / +25.1% / Δ+17.4pt｜非毕业 KEEP +2.1%｜砍 1 毕业。
+- `drawdownFromHighest<=−5.95 OR rsi14Sec<=74.49`：DROP 59 回合 23.7% / −3.4%｜KEEP 13 回合 46.2% / +58.0%（缩量 82%，过拟合示意）。
+- `actNewTradersRatio<=48 OR rsi14Sec<=74.49`：DROP 58 / 22.4% / −3.9%｜KEEP 14 回合 50.0% / +55.7%（缩量示意）。
+- 四路 OR（`priceVsMean180Pct<30 / rsi14Sec<=70 / chg30Pct<10 / actTotalBnb<2.5`）：KEEP 21 回合 +26.1% 但**非毕业 KEEP −1.9%**（与基线相同）→ 纯凑数，不作候选。
+
+### 结论 / 下一步（全部只读、未部署、未改包）
+1. **置换不显著（p≈0.143）+ 72 回合小样本 + top5 集中 150% + 4 毕业票贡献 +1.358 B**：全部候选是 in-sample 线索，落地前必须逐项五窗引擎 A/B（按 [[gate-effect-engine-ab]] / [[baseline-first-minimal-backtests]]），看胜率 + ROI + 缩量。
+2. **优先候选（现有 FA 键零新增；形态 = late_pit policy `factorCheckArmActivate` 新增显式激活臂，不碰主包买腿/判据）**：`marketActiveSellers10m < 561`、`holderTrendRecentDecreaseCount == 0`（这两个零 top5 误伤 / 4 毕业全留 / 非毕业 KEEP 转正 / LOO 5/5）；次级 `priceVsMean180Pct`、`actTotalBnb60Ex15 < 4.3`、`top2BundleClusterHoldCircPct > 32.3`、`tradedBlkChg10Pct > 24.3`、`maxCopyWalletHolderCircPct < 1.53`、`relTrades60s < 63`、`rsi14Sec > 74.5`、`drawdownFromHighest > −6`、`postPeakLiqPct > 16.25`（**null 须 `IS NULL OR` 放行**）、`holderFastDrawdownReboundJump < 2`（**13 个 null 须 `IS NULL OR` 放行**）。
+3. **判据参数 A/B（改 P31 两层同文 + bump PT）**：首选 `actTotalBnb` 下界 1.4→2.5（DROP 22 −8.5% / KEEP 50 +14.8% / 全留 4 毕业）、`chg30Pct` 下界 0→10（DROP 14 −16.4% / KEEP 58 +13.5% / 全留 4 毕业）、`actTradesPerSec` 下界 1.5→2.5（KEEP 40 +15.7% / 全留 4 毕业）；次选 `priceVsMean180Pct` 10→20/30（KEEP +12.4%/+17.4%，零 top5 误伤，但砍 1 个低权重毕业票）、`athVsLaunchPct` 500→300（5/5 窗正，砍同 1 个低权重毕业票）。**不改**：`tokenAgeSec` [120,450)、`currentVsLaunchPct`、`lifetimeTradeVolumeBnb`、`tradedBlkWin60s`、`minMaxBlockSpan`、`blockGapLe1Pct16/64`、`firstBlockBuySupplyPct`、`bundle2WalletBnbShareWin32Pct`、`actTotalBnb30s/60s`、`actTradesPerSec30s`。
+4. **卖出侧**：非毕业 68 回合 −0.249 B / −1.8%；亏损集中 `sell_1_1`（10 回合 0 胜 / −0.401 B）与 `sell_17_0`（38 回合 ROI −1.1% 打平）；`high_cap` 卖点 −8.8%、`market_maker_loss` 0 胜 −32.0%，`ultra_cap` +46.5%、`None`（毕业） +111%；快亏（<20s）−0.308 B。买点即坏为主，卖侧优化需 tick 路径回放另做。
+5. **门拦截面**：28 条 failed 全部落在现行 5 臂 + BP 门；`mm_uniform_buy_amount` 0 命中；5 臂在 late 上的机会成本（26 个未被接走的拒票表现）需 tick 重放另测。
+6. **数据/脚本**：本地 `logs/t410-late-scan-20261219/`（不进 git）——`extract-late.cjs`（182 抽取）、`rows.json(.gz)`（72 回合，含 tf/pts/sells）、`sigs.json`（4689 全类型 buy 信号）、`sell_sigs.json`、`scan.py`/`scan.out`/`scan_results.json`（18,041 掩码）、`perm.py`/`perm.out`（300 次置换）、`detail.py`/`detail.out`（结构 + 17 判据键分桶 + 边界扫描）、`candidates.py`/`candidates.out`（候选精炼 + 曲线 + OR 组合）、`reports.py`/`reports.out`（非毕业明细）。
