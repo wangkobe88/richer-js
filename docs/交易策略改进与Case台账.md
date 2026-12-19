@@ -12445,3 +12445,12 @@ AND tradedBlkCount >= 3 AND minMaxBlockSpan >= 3
 ### T409 续二 五窗回测清理（2026-12-19 用户「每个窗就保留一个回测实验即可」）
 
 按清理四步（清单→归档→删除→回读）：`/home/ubuntu/exp-bt-cleanup-20261219-t409`（archive md5 `96aff3560d0ce56d363f64f804d02444`，8 行 = t400-w0..w4 旧基线 5 行 + 首轮并行 t409-w1/w2/w4 三行 fetch failed 行）；保留干净 T409 五窗（t409b-w1/w2/w4 重命名为 t409-w1/w2/w4）：w0 `1a07159c-6fc0-4b01-8123-0d52373c08d4` / w1 `28096215-5ad2-4351-80a6-4bd00a11c8ca` / w2 `8ae737ae-ef45-45ac-a657-373bfe11a579` / w3 `37b6498f-08b2-4c25-9b91-5b5ea7cf85bb` / w4 `f90246ff-909e-44cb-acda-265d552b63ce`。独立回读：实验表 28→20（backtest/completed 5、live 5、virtual 10），删除集子表残留全 0，无悬空引用。
+
+
+## T410 停用 `market_maker_low_pit`（active:true → false；PT268 → PT269；主包 v170 不变）
+
+**用户裁定（2026-12-19）**：「直接去掉 market_maker_low_pit 这一臂吧，设置为不激活」（承接 T409 续一复盘：低位臂 26 回合 27% 胜 / ROI 6.52%，明显低于 T405 预期 29.33%）。
+
+**改动**：`src/market-analysis/point-type-router.js` `market_maker_low_pit.active: true → false`（判据 / policy / 主包 P21 买腿 / 做市类型清单 / 卖侧相关常量全部原样留档，实验级 `--point-types` 可再启用；缺省不组装 P21）；`POINT_TYPE_VERSION` PT268 → **PT269**。主包 `trading-standard-v1` 定义不变（仍 v170，P21 留包内按未激活类型不组装）；快出内盘 `market_maker_rhythm_pit`（curVs ≥238.92）与 `mmInnerTradesExit` 照常生效。缺省激活类型 = rhythm / regular / mm_early_confirm / market_maker_late_pit / normal（+ 实验级 HHR）；中间带 (100,238.92) 与低位带（≤100）均不再被旧 rhythm 体系覆盖。
+**单测**：`_test_mm_split_t409.cjs` 更新 A2/A4（low active:false、显式覆盖可启用）；`_test_mm_regular_type`、`_test_point_type_router`（G12 缺省未激活清单加 low）、`_test_point_types_picker`（A8/A9/A11：activeN 6→5、disabledLegs 增 P21）、`_test_strategy_pack`（E1d/E7a/F2：disabledLegs `[22,23,27,32,21]`、P21 不组装）及全部 PT269 版本锁更新通过；其余受影响单测复跑通过。
+**影响**：新实验/无实验级覆盖默认不买低位带（与 T409 回测不同——T409 五窗回测是在 PT268 low active 下跑的，已完成的 t409-w0..w4 行保留）；已有实验若显式 `config.pointTypes.active.market_maker_low_pit=true` 仍生效，需改覆盖表才关。主树 182 快进后生效（无需重部署策略包）。
