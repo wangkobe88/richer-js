@@ -12958,3 +12958,10 @@ AND tradedBlkCount >= 3 AND minMaxBlockSpan >= 3
 - **并行共存**：基于 T422（`00eac2d0`，FP137/PT275）顺延 FP138/PT276、模板 v495；T422 先占位，本臂在其后追加，未覆盖任何 T422 改动。
 - 静态置换 p≈0.143（T421 正文），famous 豁免后仅拦 2 回合、缩量小；四线同用 + 本门效果待五窗引擎 A/B。
 
+### T423 续一 famous 豁免线改为「famous 高热 ≥1.0 BNB」（2026-12-19 用户「换成『famous 高热 ≥1.0 BNB』」；FP138 → FP139 / PT276 → PT277）
+
+- **改动**：`mm_top2_bundle_hold_low` 判据由 `top2BundleClusterHoldCircPct <= 32.3 ∧ famousLifetimeBuyN < 1` → **`top2BundleClusterHoldCircPct <= 32.3 ∧ famousLifetimeBuyBnb < 1.0`**（famous 高热 ≥1.0 BNB 豁免，与 `high_hold_gap90` 同款 `famousLifetimeBuyBnb < 1.0` 口径；键缺席/非有限数 fail-open）；常量 `MM_TOP2_BUNDLE_HOLD_LOW_FAMOUS_EXEMPT_N` → `MM_TOP2_BUNDLE_HOLD_LOW_FAMOUS_MAX_BNB = 1.0`；门行 value 改显示 `famous买入 X.XX BNB`、line 文案同步。仅 `factor-pre-buy-check.js` + 注释/单测/文档改动；注册表 policy / 触发判据 / 主包零改动。`FACTOR_PREBUY_VERSION` **FP139**、`POINT_TYPE_VERSION` **PT277**。
+- **新池 24 回合静态（thr 32.3 + famousLifetimeBuyBnb < 1.0）**：**DROP 11 回合 9.1% 胜 / ROI −12.9% / 净 −0.284 B**（被拦：羊高 −36.0（0.00）/ e-CNY −28.3（0.00）/ 狗哥 −21.6（0.45）/ Future −20.8（0.50）/ 敢狗 −17.5（0.13）/ BWBF −16.0（0.64）/ TESLA −15.4（0.49）/ Shippy −11.2（0.20）/ GALAXYCOIN −9.0（0.08）/ Grogu −5.9（0.67）/ 暴富币 +39.6（0.23，唯一被拦赢家））｜**KEEP 13 回合 69.2% 胜 / ROI +72.5% / 净 +1.884 B**（top5 零误伤、毕业 3/3 全留）；相对新池基线 24 回合（41.7% / 33.3% / +1.600 B）：**Δ净 +0.284 B / ΔROI +39.2pt / 缩量 45.8%**。famous 高热豁免 4 回合：BI +53.6%（fBnb 1.02）、K线人生 +33.1%（1.12）、1元 −7.0%（1.13）、Tertip −0.3%（1.86）。
+- **单测**：`_test_mm_top2_bundle_hold_low` 8/8（真值表改为 famousLifetimeBuyBnb：0/0.999 命中、恰线 1.0 豁免、缺失/NaN fail-open）；63 个版本锁 FP139/PT277 同步；相关 79 单测全绿（`_test_prior_buyers_gone_arm` 白名单补 277/139）。
+- 主包零改动不部署；引用实验重启后加载 PT277 / FP139。
+

@@ -1,6 +1,6 @@
 #!/usr/bin/env node
 'use strict';
-// T313 续五 / T407：做市买点帧门·臭名昭著钱包重仓臂 mm_notorious_holder（FP71→FP138）零 DB 零网络单测
+// T313 续五 / T407：做市买点帧门·臭名昭著钱包重仓臂 mm_notorious_holder（FP71→FP139）零 DB 零网络单测
 // T407 判据=双条件：notoriousWalletCircPct >= 10 ∧ notoriousWalletSupplyPct >= 5（流通与总供应量占比同时过线；任一键缺席 fail-open）
 const assert = require('assert');
 const fs = require('fs');
@@ -32,8 +32,8 @@ function cleanSnapshot() {
 }
 
 console.log('A. 纯函数真值表 armMmNotoriousHolder（T407 双条件）');
-check('A1 版本 FP138 + 常量 10 / 5 + ACTIVATION_ONLY_ARM_CODES 含 mm_notorious_holder', () => {
-  assert.strictEqual(FP.FACTOR_PREBUY_VERSION, 'FP138');
+check('A1 版本 FP139 + 常量 10 / 5 + ACTIVATION_ONLY_ARM_CODES 含 mm_notorious_holder', () => {
+  assert.strictEqual(FP.FACTOR_PREBUY_VERSION, 'FP139');
   assert.strictEqual(FP.MM_NOTORIOUS_MIN_CIRC_PCT, 10);
   assert.strictEqual(FP.MM_NOTORIOUS_MIN_SUPPLY_PCT, 5);
   assert.ok(FP.ACTIVATION_ONLY_ARM_CODES.has('mm_notorious_holder'));

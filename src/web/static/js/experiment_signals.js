@@ -238,7 +238,7 @@ const FACTOR_GATE_CATEGORY_BY_ID = {
   high_hold_gap90: 'liquidity', // T405 高点站住臂·交易途中90秒空窗（仅 high_hold_retail 激活；maxTickGapAfter20TradesSec>90 ∧ famousLifetimeBuyBnb<1.0；前期20笔豁免/高热famous≥1.0豁免）
   high_hold_launch_mcap_dump: 'entry', // T415 高点站住臂·首笔高市值回落（仅 high_hold_retail 激活；marketCap×firstPrice/currentPrice>25 BNB ∧ earlyReturn<0）
   mm_holder_recent4_weak: 'participation', // T422 做市买点帧门·最近4块持有者上涨步数不足（仅普通做市币激活；holderTrendRecent4RiseCount<3）
-  mm_top2_bundle_hold_low: 'participation', // T423 做市买点帧门·前两大捆绑簇持仓过低（仅 market_maker_late_pit 激活；top2BundleClusterHoldCircPct<=32.3 ∧ famousLifetimeBuyN<1；famous 参与豁免）
+  mm_top2_bundle_hold_low: 'participation', // T423 做市买点帧门·前两大捆绑簇持仓过低（仅 market_maker_late_pit 激活；top2BundleClusterHoldCircPct<=32.3 ∧ famousLifetimeBuyBnb<1.0；famous 高热 >=1.0 BNB 豁免）
   stall_restart: 'pathway',
   // TPA 持仓因子门行（独立门段 FP 之后：钱包画像版「像样的买家和主力」；2026-11-29）
   tpa_position: 'participation',

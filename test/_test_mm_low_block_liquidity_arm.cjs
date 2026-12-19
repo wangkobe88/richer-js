@@ -56,8 +56,8 @@ const viaReg = (policy, tf) => FP.evaluateFactorPreBuy(cleanSnapshot(), { armAll
 
 console.log('A. 纯函数真值表 + 版本与注册');
 check('A1 版本 FP114 / PT224；常量 0.22 / 73.9 / 8；注册：显式激活臂集末位、门码表末位、门码 [本臂]、类别=活跃度流动性、确认帧补门跳过', () => {
-  assert.strictEqual(FP.FACTOR_PREBUY_VERSION, 'FP138');
-  assert.strictEqual(PTR.POINT_TYPE_VERSION, 'PT276');
+  assert.strictEqual(FP.FACTOR_PREBUY_VERSION, 'FP139');
+  assert.strictEqual(PTR.POINT_TYPE_VERSION, 'PT277');
   assert.strictEqual(FP.MM_LOW_BLOCK_LIQUIDITY_MAX_MED_BNB, 0.22);
   assert.strictEqual(FP.MM_LOW_BLOCK_LIQUIDITY_EXEMPT_MIN_BUY_COUNT_RATIO_PCT, 73.9);
   assert.strictEqual(FP.MM_LOW_BLOCK_LIQUIDITY_EXEMPT_MIN_BIG_BUYERS, 8);
@@ -213,7 +213,7 @@ check('C2 信号页类别镜像对锁 + 模板脚本版本 ≥479 + 触发层条
 });
 check('C3 接线源码锁：版本行 / 常量 / 臂函数 / 门行 / onlyHits / buildFactorGates / 导出 / 注册表 policy / 类别映射', () => {
   const fp = fs.readFileSync(path.join(ROOT, 'src', 'market-analysis', 'factor-pre-buy-check.js'), 'utf8');
-  assert.ok(fp.includes("const FACTOR_PREBUY_VERSION = 'FP138';") && fp.includes('T375 做市买点帧门·低单块成交额弱庄臂 mm_low_block_liquidity'));
+  assert.ok(fp.includes("const FACTOR_PREBUY_VERSION = 'FP139';") && fp.includes('T375 做市买点帧门·低单块成交额弱庄臂 mm_low_block_liquidity'));
   assert.ok(fp.includes('const MM_LOW_BLOCK_LIQUIDITY_MAX_MED_BNB = 0.22;')
     && fp.includes('const MM_LOW_BLOCK_LIQUIDITY_EXEMPT_MIN_BUY_COUNT_RATIO_PCT = 73.9;')
     && fp.includes('const MM_LOW_BLOCK_LIQUIDITY_EXEMPT_MIN_BIG_BUYERS = 8;'));
@@ -230,7 +230,7 @@ check('C3 接线源码锁：版本行 / 常量 / 臂函数 / 门行 / onlyHits /
   assert.ok(fp.includes("'mm_famous_heavy', 'mm_tail_quiet', 'mm_low_block_liquidity', 'mm_micro_bundle_streak', 'mm_uniform_buy_amount', 'mm_dev_partial_sell', 'mm_holder_recent4_weak']);"), '确认帧补门跳过集合含本臂');
   assert.ok(fp.includes("'mm_tail_quiet', 'mm_low_block_liquidity', 'mm_micro_bundle_streak', 'mm_first_block_small_bundle', 'mm_uniform_buy_amount', 'mm_dev_partial_sell', 'mm_no_buyer_after_first_wave', 'mm_recent_block_rise', 'mm_post_peak_dry', 'mm_first_big_buy_blocks', 'mm_first_big_buy_stale', 'mm_launch_break_big_age', 'mm_holder_recent4_no_growth', 'mm_holder_fast_drawdown_rebound', 'high_hold_gap90', 'high_hold_launch_mcap_dump', 'mm_holder_recent4_weak', 'mm_top2_bundle_hold_low']);"), '显式激活臂集末位');
   const rsrc = fs.readFileSync(path.join(ROOT, 'src', 'market-analysis', 'point-type-router.js'), 'utf8');
-  assert.ok(/const POINT_TYPE_VERSION = 'PT276';/.test(rsrc) && /PT224=2026-12-18 T376/.test(rsrc));
+  assert.ok(/const POINT_TYPE_VERSION = 'PT277';/.test(rsrc) && /PT224=2026-12-18 T376/.test(rsrc));
   assert.strictEqual((rsrc.match(/'mm_low_block_liquidity'/g) || []).length, 1, '注册表带引号臂码恰 1 处（仅普通做市币清单）');
   assert.ok(rsrc.includes("'mm_first_block_pump_fade', 'mm_thin_main_blocks', 'mm_tail_quiet', 'mm_low_block_liquidity', 'mm_micro_bundle_streak', 'mm_uniform_buy_amount', 'mm_dev_partial_sell', 'mm_holder_recent4_weak'],"));
 });

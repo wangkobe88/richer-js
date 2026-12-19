@@ -1,5 +1,5 @@
 #!/usr/bin/env node
-// 单测：T405 高点站住臂·交易途中 90 秒空窗门 high_hold_gap90（FP138 / PT276）零 DB 零网络
+// 单测：T405 高点站住臂·交易途中 90 秒空窗门 high_hold_gap90（FP139 / PT277）零 DB 零网络
 //   - FA 新键 maxTickGapAfter20TradesSec：只统计「空窗开始前累计交易 >20 笔」的相邻有效 tick 间隔
 //     （前 20 笔内空窗=前期薄盘豁免；恢复首笔 tick 时 state.tradeCount 已含当前笔 → 空窗前笔数 = tradeCount-1）
 //   - 门臂判据：maxTickGapAfter20TradesSec > 90 ∧ famousLifetimeBuyBnb < 1.0（famous≥1.0 高热豁免；键缺席/非有限数 fail-open）
@@ -157,9 +157,9 @@ check('C4 门行 label / line / value / 类别 liquidity；未命中展示 —',
 });
 
 console.log('D. 版本 / 注册 / 前端镜像 / 触发层零改动');
-check('D1 版本 FP138 / PT276；常量 90 / 20 / 1.0；导出与注册末位', () => {
-  assert.strictEqual(FP.FACTOR_PREBUY_VERSION, 'FP138');
-  assert.strictEqual(PTR.POINT_TYPE_VERSION, 'PT276');
+check('D1 版本 FP139 / PT277；常量 90 / 20 / 1.0；导出与注册末位', () => {
+  assert.strictEqual(FP.FACTOR_PREBUY_VERSION, 'FP139');
+  assert.strictEqual(PTR.POINT_TYPE_VERSION, 'PT277');
   assert.deepStrictEqual([FP.HIGH_HOLD_GAP90_MIN_SEC, FP.HIGH_HOLD_GAP90_EARLY_TRADES, FP.HIGH_HOLD_GAP90_FAMOUS_MIN], [90, 20, 1.0]);
   assert.strictEqual(typeof FP.armHighHoldGap90, 'function');
   assert.strictEqual([...FP.ACTIVATION_ONLY_ARM_CODES].slice(-(4))[0], ARM);
@@ -172,7 +172,7 @@ check('D2 前端镜像 + 模板 ?v=495 + 源码锁（行展示/求值/导出/onl
   const html = fs.readFileSync(path.join(ROOT, 'src/web/templates/experiment_signals.html'), 'utf8');
   assert.ok(html.includes('/static/js/experiment_signals.js?v=495'));
   const fp = fs.readFileSync(path.join(ROOT, 'src/market-analysis/factor-pre-buy-check.js'), 'utf8');
-  assert.ok(fp.includes("const FACTOR_PREBUY_VERSION = 'FP138';") && fp.includes('T405 高点站住臂'));
+  assert.ok(fp.includes("const FACTOR_PREBUY_VERSION = 'FP139';") && fp.includes('T405 高点站住臂'));
   assert.ok(fp.includes("const highHoldGap90 = evalArm('high_hold_gap90', () => armHighHoldGap90(opts.trendFactors || null));"));
   assert.ok(fp.includes("...highHoldGap90Code, ...highHoldLaunchMcapDumpCode, ...mmHolderRecent4WeakCode, ...mmTop2BundleHoldLowCode];"));
   assert.ok(fp.includes('mmHolderFastDrawdownRebound, highHoldGap90, highHoldLaunchMcapDump, mmHolderRecent4Weak, mmTop2BundleHoldLow, holderTrendLoss,'));
@@ -180,7 +180,7 @@ check('D2 前端镜像 + 模板 ?v=495 + 源码锁（行展示/求值/导出/onl
   assert.ok(fp.includes("high_hold_gap90: ['high_hold_gap90'],"));
   assert.ok(fp.includes("high_hold_gap90: 'liquidity',"));
   const rsrc = fs.readFileSync(path.join(ROOT, 'src/market-analysis/point-type-router.js'), 'utf8');
-  assert.ok(/const POINT_TYPE_VERSION = 'PT276';/.test(rsrc));
+  assert.ok(/const POINT_TYPE_VERSION = 'PT277';/.test(rsrc));
   const entry = PTR.POINT_TYPES.find((t) => t.id === ID);
   assert.ok(!entry.condition.includes('maxTickGapAfter20TradesSec') && !entry.condition.includes('famousLifetimeBuyBnb'));
   assert.ok(fp.includes('maxTickGapAfter20TradesSec>') && fp.includes('famousLifetimeBuyBnb<'));
