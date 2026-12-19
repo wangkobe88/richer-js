@@ -12590,3 +12590,28 @@ AND tradedBlkCount >= 3 AND minMaxBlockSpan >= 3
 3. **重触发**（91 回合 −1.476 B）：按红线不动 `maxTriggers`；候选门在 T2+ 子集的表现已单列，选臂时优先双侧同向的四个。
 4. **卖侧**：110 回合快亏 −3.072 B 是买点即坏（亏损幅度控在 −14% ROI 量级），单纯卖侧无法挽回；卖飞/锁利线/回补评估需 tick 路径回放另做。
 5. **召回面**：581 token 从未成交，sole 拒主要 `mm_pulse_leg` 113 / `fast_block_pull` 55 / `low_block_liquidity` 50 / `big_block_buy` 46；放行价值需 tick 重放另测。
+
+---
+
+## T412 卖侧特殊离场停用试点（硬出口+premiseFailExit）+ 早买冷却 3s→1s（五窗对拍未采纳；主包未动）
+
+**用户方向（2026-12-19）**：随着买入质量提升，部分特殊卖出策略容易误伤；先停 `firstBlockExit` / `noBuyExit` / `slamNoCoverExit` + `premiseFailExit`，其它卖腿全留；早买腿 `triggerCooldownSec` 3→1s，让 `mm_first_big_buy_blocks` 的延迟验证窗前能多触发几次。`mm_first_big_buy_blocks` 保留不动（价值=延迟）。先五窗回测对拍再决定上不上。
+
+**代码（`b07bb83b`）**：实验级 `fourmemeWs/flapWs.sellHardExitsEnabled`（缺省/true=旧行为；显式 false 时 `_firstBlockExitHit` / `_noBuyExitHit` / `_slamNoCoverExitHit` 一律 return null 且不消费锁存；两引擎启动横幅打印停用行）；`_resolveStrategyPack` 按 `EP.isPremiseFailLeg` 判 `_premiseFailExitActive`，包内无该卖腿时 `_scanPremiseExit` 早退（前提确认/让位机制仍保留）；单测 `test/_test_t412_sell_switch.cjs` 12/12；既有卖腿/前提/策略包相关 8 个单测通过。
+
+**对拍包**：`t412-nohardexits-arm`（`6cb088bc-3c89-44d1-9664-0741cc1d5313` v1，基底主包 `trading-standard-v1` v170）：删 `premiseFailExit`（原 idx18），P29 `mm_early_confirm` `triggerCooldownSec` 3→1，其余 9 买 / 21 卖腿与 modules 原样。五窗实验由 t410-w0..w4 克隆，config 写 `fourmemeWs.sellHardExitsEnabled=false`，FROZEN 只读快照，HEAD `b07bb83b` PT269/FP135；正式行 5/5 ERROR=0/WRITE_FAIL=0/GATE_EXC=0（并行初跑 w1/w2/w4 受 fetch failed 污染的行未采用，串行 MAX_CONCURRENT=1 重跑三条得洁净行）。
+
+| 窗口 | T412 洁净实验 id | 票/胜率 | 净额/ROI | T410 基线（票/胜率/净额/ROI） | Δ净 |
+|---|---|---|---:|---|---:|
+| w0 | `075a90ff-895a-4ee3-88a8-5fae705f2381` | 65 / 30.8% | −0.1795 B / −1.38% | 62 / 32.3% / +0.0216 B / 0.17% | −0.2011 |
+| w1 | `62ff1dd1-419d-4c6c-b272-7e3f3a8558c4` | 179 / 37.4% | +3.1547 B / 8.81% | 177 / 39.5% / +3.7659 B / 10.64% | −0.6112 |
+| w2 | `310367a5-e314-4998-b11b-c37680787b2f` | 178 / 30.9% | +4.2535 B / 11.95% | 174 / 31.0% / +4.1959 B / 11.92% | +0.0576 |
+| w3 | `1a91891d-0d90-4f5d-8dd1-d187599c567c` | 118 / 38.1% | +4.0488 B / 17.16% | 118 / 41.5% / +4.4374 B / 18.49% | −0.3886 |
+| w4 | `0eb4cf97-fca5-4921-8407-f6328a8c2f7f` | 46 / 39.1% | +2.7602 B / 30.00% | 45 / 40.0% / +2.8784 B / 31.98% | −0.1182 |
+
+**五窗合计**：T412 586 票 / 胜 205（35.0%）/ +14.0377 B / 成本 117.20 B / ROI 11.98% / 586 回合 vs T410 576 票 / 211（36.63%）/ +15.2992 B / 成本 116.00 / ROI 13.19% / 580 回合 → **Δ票 +10 / Δ胜率 −1.65pt / Δ净 −1.2615 B / ΔROI −1.21pt / Δ成本 +1.20 B / Δ回合 +6；4/5 窗为负**。
+分类型（回合口径）：HHR 115/54%/+5.9424/25.84%（vs +5.8999/25.43%）；early 177/33%/+5.4705/15.45%（vs 165/38%/+5.5022/16.67%；票 165→177、ROI −1.22pt）；**regular 207/29%/+0.9442/2.28%（vs 211/29%/+2.1977/5.21%；Δ净 −1.2535 B，几乎等于总差值——三个硬出口对 regular 的净保护为正）**；late 71/28%/+1.1014/7.76%（vs 72/28%/+1.1089/7.70%）；rhythm 16/38%/+0.5792/18.10%（vs 16/44%/+0.5906/18.46%）。
+
+**信号构成证据**：early 买信号 811→966（+155，触发 token 数同为 634；单票信号数 1/2/3 次分布 504/83/47 → 406/124/104）；early 成交 165→177（+12），fb hit 118→126；被删硬出口/前提卖腿执行次数消失（T410：noBuyExit 32 / firstBlockExit 18 / slamNoCoverExit 20 / premiseFailExit 25 = 95），改由其它卖腿承接（profitLockExit 188→206、mmBreakdownExit 51→84、mmShapeBreak 58→77、downtrendStopB 19→29 等）。
+
+**结论**：组合臂负向（−1.26 B、ROI −1.21pt、4/5 窗负）；主要拖累是停硬出口后的 regular pit 段（−1.25 B），early 冷却 1s 虽把早买触发/成交次数抬上去但质量摊薄（ROI −1.22pt、净额基本持平）。**未部署主包/未改实盘**；并行初跑三条污染行保留未删（待用户裁定清理）；后续可考虑拆分单变量（只改 P29 冷却 / 只停 premiseFailExit）再验。
