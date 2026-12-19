@@ -473,9 +473,10 @@ console.log('G. 引擎行为（AbstractTradingEngine 真方法 × 桩 this）');
     assert.strictEqual(s.priority, 0); assert.strictEqual(s.cooldownSec, null); assert.strictEqual(s.maxExecutions, null);
     // T387 方案A 续三：dipBounceExit 追加末位；T399：mmStrongShapeLostExit 再追加末位；premiseFailExit 仍紧随其后
     const _pfi = PACK_DEFINITION.sellLegs.findIndex((l) => l.id === 'premiseFailExit');
-    assert.strictEqual(_pfi, PACK_DEFINITION.sellLegs.length - 3, 'premiseFailExit 位于 dipBounceExit 之前');
-    assert.strictEqual(PACK_DEFINITION.sellLegs[PACK_DEFINITION.sellLegs.length - 2].id, 'dipBounceExit', 'dipBounceExit 倒数第二');
-    assert.strictEqual(PACK_DEFINITION.sellLegs[PACK_DEFINITION.sellLegs.length - 1].id, 'mmStrongShapeLostExit', 'T399 mmStrongShapeLostExit 末位追加');
+    assert.strictEqual(_pfi, PACK_DEFINITION.sellLegs.length - 4, 'premiseFailExit 位于 dipBounceExit 之前');
+    assert.strictEqual(PACK_DEFINITION.sellLegs[PACK_DEFINITION.sellLegs.length - 3].id, 'dipBounceExit', 'dipBounceExit 倒数第三');
+    assert.strictEqual(PACK_DEFINITION.sellLegs[PACK_DEFINITION.sellLegs.length - 2].id, 'mmStrongShapeLostExit', 'T399 mmStrongShapeLostExit');
+    assert.strictEqual(PACK_DEFINITION.sellLegs[PACK_DEFINITION.sellLegs.length - 1].id, 'mmInnerTradesExit', 'T409 mmInnerTradesExit 末位追加');
     assert.strictEqual(PACK_DEFINITION.sellLegs[_pfi].condition, 'entryPremiseFailed == 1');
     assert.strictEqual(EP.isPremiseFailLeg({ conditionText: s.condition }), true);
     assert.strictEqual(EP.isPremiseFailLeg({ conditionText: 'profitPercent <= -30' }), false);
@@ -736,10 +737,10 @@ console.log('I. A/B 对拍包构造纯函数（scripts/mm-early-study/ab-definit
     assert.deepStrictEqual(leg.signalGate, regular.signalGate); assert.strictEqual(leg.cards, 4); assert.strictEqual(leg.buyPhase, 'first');
   });
   check('I7 ★落地后主库做市类型清单 = 旧清单 + 早买类型（末位）；对拍定义补丁后清单 ≡ 主库清单', () => {
-    assert.deepStrictEqual([...MM.MARKET_MAKER_BUY_TYPES], [...DEF.MM_TYPES_MAIN, DEF.TYPE_ID, 'market_maker_late_pit', 'late_pit_shakeout_reclaim']);
+    assert.deepStrictEqual([...MM.MARKET_MAKER_BUY_TYPES], ['market_maker_rhythm_pit', 'market_maker_low_pit', 'market_maker_regular_pit', DEF.TYPE_ID, 'market_maker_late_pit', 'late_pit_shakeout_reclaim']);
     assert.strictEqual(MM.isMarketMakerBuyType(DEF.TYPE_ID), true);
     assert.deepStrictEqual([...DEF.MM_TYPES_AB], [...DEF.MM_TYPES_MAIN, DEF.TYPE_ID]);
-    assert.strictEqual(MM.marketMakerBuyTypeCondition(), mmAb + " OR boughtByPointType == 'market_maker_late_pit' OR boughtByPointType == 'late_pit_shakeout_reclaim'");
+    assert.strictEqual(MM.marketMakerBuyTypeCondition(), "boughtByPointType == 'market_maker_rhythm_pit' OR boughtByPointType == 'market_maker_low_pit' OR boughtByPointType == 'market_maker_regular_pit' OR boughtByPointType == 'mm_early_confirm' OR boughtByPointType == 'market_maker_late_pit' OR boughtByPointType == 'late_pit_shakeout_reclaim'");
   });
 }
 

@@ -12400,3 +12400,25 @@ AND tradedBlkCount >= 3 AND minMaxBlockSpan >= 3
 **影响面**：回测/虚拟/live 一致（同一常量）；已运行中的实验与实盘进程需重启后生效；原 2~5s 内本会触发的 noBuyExit 信号推迟到 5s 判（若 5s 前已有外部买入 ≥0.02B 则不再触发，交回其它卖腿）。
 
 **单测**：`test/_test_mm_no_buy_exit.cjs` 真值表按 5000 更新（B1/B2 边界 4999/5000/8000/8001、B3/B5 判定时刻、C1 常数对锁、D1/D3/D5 时间轴：23.0s elapsed 3.7s 不再命中、25.0s elapsed 5.7s 命中），27/27 通过；`_test_early_slam_exit.cjs` 20/20、`_test_mm_no_buyer_after_first_wave.cjs` 13/13 通过。
+
+
+## T409 强势做市币拆分两臂（`market_maker_rhythm_pit` 快出内盘高 curVs 臂 + `market_maker_low_pit` 低位弱做市臂）+ 快出内盘「内盘交易次数过多」卖腿 `mmInnerTradesExit`（PT268；主包 v169 → v170 待部署；FP 不变仍是 FP135）
+
+**用户裁定（2026-12-19，基于 T405 五窗扫描）**：「这个买入臂我建议这么处理，首先它的初衷是爆拉快速出内盘的代币，不在底部区间停留，curVs ≥ 238.92 中有一部分是这样的，你可以看一下（很少几个块出内盘），这一臂如果在内盘交易的次数过多，就说明我们卖出了，就可以卖出了。第二种，就是 curVs ≤ 99.79 这种，前期多块捆绑较多，但是绝非快速拉盘型的，庄偏弱，这种就求一个性价比，这一臂跟常规做市币有点像，所以常规做市币的一些优化可以拿过来用。总体上，我认为可以把这个臂拆分为两个臂，因为本质上，是两种交易对象。」→ 修正低位臂：「如果要把 regular 迁移过来，那它就没有单独存在的意义了，我的建议还是以当前策略为基准。」→ 批准：「可以，搞吧。拆分成两个腿以后，我认为其实还可以继续优化，可以再做一次拆分的因子扫描。」→「或者先回测一次也可以，但是这次回测，要带上所有改进。」
+
+**T405 依据（T400 五窗 67 回合）**：curVs ≤99.79 20 回合 40.0% 胜 / ROI 29.33%；(100,210] 26 回合 15.4% / −14.6%；(210,238.58] 6 回合 33.3% / +6.1%；≥238.92 15 回合 53.3% / 18.59%（其中快出内盘 4 只有毕业事件：galaxycoin 7 块/3s、牛回 6 块/2s、C20BNB 12 块/4s、who 27 块/12s → 4 回合 75% / ROI 81.5%；其余 11 只 45.5% / −4.3%）。→ 两臂形态本质不同、中间带 (100,238.92) 最差；拆开后各自再做因子扫描。
+
+**改动（PT267 → PT268；FP 仍 FP135；主包 v170）**：
+1. 注册表 `src/market-analysis/point-type-router.js`：
+   - `market_maker_rhythm_pit`（沿用原 id，快出内盘高 curVs 臂）condition 仅改 `currentVsLaunchPct >= 80 AND currentVsLaunchPct <= 600` → `currentVsLaunchPct >= 238.92 AND currentVsLaunchPct <= 600`（其余子句与 policy 同原样）；label 保留原名。
+   - 新增 `market_maker_low_pit`「低位做市币-每块有交易-多块捆绑-庄偏弱-性价比」`active:true`，排位紧随 rhythm（`rhythm → low → regular`；两带不相交、低位带先于普通做市币认领）：condition = 原 rhythm 判据逐字，只把 `currentVsLaunchPct >= 80 AND <= 600` 换成 `>= 80 AND <= 100`（保留原策略 `(actTotalBnb >= 3.75 OR curVs <= 100)` 与 `(famousLifetimeBuyN >= 1 OR curVs <= 100)` 两条低位放宽臂，符合「以当前策略为基准」）；policy 与 rhythm 逐字同一组五臂（`mm_micro_bundle_streak` / `mm_first_block_small_bundle` / `mm_uniform_buy_amount` / `mm_dev_partial_sell` / `mm_thin_main_blocks` + `actFront:pass` / `cheatCheck:skip` / `buyPoint:stuffingOnly`）。
+   - 中间带 (100, 238.92) 两臂均不认（按用户划分刻意空档）。
+2. 主包 `scripts/deploy-trading-strategy.cjs`：
+   - P20 condition 跟注册表改为快出内盘版（两层同文）。
+   - 买腿数组末位追加 P21（priority 21、pointType `market_maker_low_pit`、condition 同注册表低臂、首买腿/不限次/4 卡/signalGate 同 P20 `maxTriggers:3, triggerCooldownSec:3`）——既有腿位置 id 零漂移，评估按 priority 排在 P20 后 P22 前。
+   - P22/P23 回补条件、`mmShapeBreak` / `mmBreakdownExit` 做市类型 OR 列表、`hardStopLoss` 做市排除列表全部加入 `market_maker_low_pit`（由 `market-maker-types.js` 清单生成者随清单自动更新）。
+   - 卖腿数组末位追加 `mmInnerTradesExit`「强势做市币-内盘交易次数过多全清」：condition `boughtByPointType == 'market_maker_rhythm_pit' AND sinceLaunchTrades >= 120`，cards all / bypassDebounce / priority 1 / cooldownSec 10 / maxExecutions null（index 21 → 位置 id `sell_21_1`，既有位置 id 零漂移；**只针对快出内盘 rhythm 臂**，低位做市币与其它做市类型不触发）。K=120 为首版线值（182 tick 路径标定：四只快出内盘票毕业时笔数 galaxycoin 82 / C20BNB 79 / 牛回 132 / who 184；K 线待引擎回测再校准 100/120/140）。
+3. 做市类型清单/相关常量：`src/market-analysis/market-maker-types.js` `MARKET_MAKER_BUY_TYPES` 插入 `market_maker_low_pit`（rhythm 后），卖侧「做市币止损」档/`mmShapeBreak`/`mmBreakdownExit`/`hardStopLoss`/`mmLossBrokenExempt` 由清单自动纳入低位臂；`mm-shape-monitor.js` `MM_SHAPE_EXEMPT_BUY_TYPES`、`FourMemeFactorAggregator.js` `SLAM_NO_COVER_TYPES` 纳入低位臂（前期做市形态家族）；`experiment_token_returns.js` 短名 `market_maker_low_pit: '低位做市'`。
+
+**单测**：新增 `test/_test_mm_split_t409.cjs`（42/42 通过：注册表判据边界/两臂互斥/中间带/低位放宽臂/policy 同文、P20/P21 两层同文与末位、做市类型列表全链、`mmInnerTradesExit` 真值表、豁免清单与短名）；全量受影响单测（`_test_mm_regular_type`、`_test_point_type_router`、`_test_point_types_picker`、`_test_strategy_pack`、`_test_sell_point_type_router`、`_test_sell_debounce_leg_config`、`_test_high_hold_retail`、`_test_entry_premise`、`_test_mm_shakeout_reclaim`、`_test_mm_late_type`、`_test_corrective_reentry`、`_test_mm_*` 激活面/源码锁、`_test_signals_leg_lookup`、`_test_t280g_bundle_pump_exit`、`_test_launch_bundle_factors` 等）全部通过；仓库其余失败经干净 HEAD worktree 复核均为既有失败（与本次无关）。
+**部署/验证**：主包 v169 → v170 待 182 `node scripts/deploy-trading-strategy.cjs --commit`；随后 182 五窗回测（带 T401~T408 全部改进）待跑；回测后再分别对快出内盘 15 回合 / 低位 20 回合子集做拆分后因子扫描。

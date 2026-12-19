@@ -28,7 +28,7 @@ const LATE_COND = 'tokenAgeSec >= 120 '
   + 'AND priceVsMean180Pct >= 10 AND chg30Pct >= 0 '
   + 'AND athVsLaunchPct <= 500 '
   + 'AND currentVsLaunchPct <= 300';
-// T387 方案A 续七（PT267）+ 续八（PT267）：对象过滤层（sinceFirstTradeSec>=120 ∧ lifetimeTradeVolumeBnb>=8 ∧ sinceLaunchTrades>=80）→ 点位=结构核心 10 条 ∧ 浅坑反弹确认（dipTriggerDropPct ∈ [-15,-12] ∧ dipReboundPct >= 5）
+// T387 方案A 续七（PT268）+ 续八（PT268）：对象过滤层（sinceFirstTradeSec>=120 ∧ lifetimeTradeVolumeBnb>=8 ∧ sinceLaunchTrades>=80）→ 点位=结构核心 10 条 ∧ 浅坑反弹确认（dipTriggerDropPct ∈ [-15,-12] ∧ dipReboundPct >= 5）
 const CAND_COND = 'tokenAgeSec >= 90 '
     + 'AND tokenAgeSec < 420 '
     + 'AND sinceFirstTradeSec >= 120 '
@@ -112,9 +112,9 @@ check('A4 子集快速路径与完整路径逐键对拍 + getFactorKeys/FactorBu
 console.log('B. 注册表：late_pit [120,450) 形态16条 + 候选类型（结构核心10 ∧ 坑位反弹，active:true）');
 const LATE = POINT_TYPES.find((t) => t.id === LATE_ID);
 const CAND = POINT_TYPES.find((t) => t.id === CAND_ID);
-check('B1 PT267 / 15 类型 / late_pit [120,450) 形态16条判据 / policy 不变', () => {
-  assert.strictEqual(POINT_TYPE_VERSION, 'PT267');
-  assert.strictEqual(POINT_TYPES.length, 15);
+check('B1 PT268 / 16 类型 / late_pit [120,450) 形态16条判据 / policy 不变', () => {
+  assert.strictEqual(POINT_TYPE_VERSION, 'PT268');
+  assert.strictEqual(POINT_TYPES.length, 16);
   assert.ok(!POINT_TYPES.some((t) => t.id === 'high_cap_dip_bounce'));
   assert.strictEqual(LATE.active, true);
   assert.strictEqual(LATE.condition, LATE_COND);
@@ -124,12 +124,12 @@ check('B1 PT267 / 15 类型 / late_pit [120,450) 形态16条判据 / policy 不�
   });
   assertPointTypesValid([...mkFA().getFactorKeys()]);
 });
-check('B2 候选类型：active:false 缺省不激活（PT267 停用；实验级可显式启用）/ 判据 = 结构核心10 ∧ 浅坑反弹确认 / 排位紧邻 late_pit 之前 / 常量导出', () => {
+check('B2 候选类型：active:false 缺省不激活（PT268 停用；实验级可显式启用）/ 判据 = 结构核心10 ∧ 浅坑反弹确认 / 排位紧邻 late_pit 之前 / 常量导出', () => {
   assert.ok(CAND);
   assert.strictEqual(CAND.active, false);
   assert.strictEqual(CAND.condition, CAND_COND);
   assert.strictEqual(PTR.LATE_PIT_SHAKEOUT_RECLAIM_CONDITION, CAND_COND);
-  // ★续六回退（PT267）：候选不含 6 条平滑趋势/短窗流速子句（与 P31 形态 16 条不同）
+  // ★续六回退（PT268）：候选不含 6 条平滑趋势/短窗流速子句（与 P31 形态 16 条不同）
   for (const frag of ['actTotalBnb30s', 'actTradesPerSec', 'blockGapLe1Pct16', 'priceVsMean180Pct', 'chg30Pct']) {
     assert.ok(!CAND.condition.includes(frag), `候选判据不应含 late_pit 形态子句：${frag}`);
   }
@@ -181,9 +181,10 @@ check('B3 分类端到端：候选缺省激活且坑位确认成立优先；候�
 console.log('C. 两层同文 + 专属卖腿 dipBounceExit');
 const P31 = PACK_DEFINITION.buyLegs.find((l) => l.priority === 31);
 const P32 = PACK_DEFINITION.buyLegs.find((l) => l.priority === 32);
-check('C1 P31=旧 late_pit 判据/gate 3次30s；P32=候选判据/gate 6次60s；买 8 腿 P32 末位；validatePack', () => {
-  assert.strictEqual(PACK_DEFINITION.buyLegs.length, 8);
-  assert.strictEqual(PACK_DEFINITION.buyLegs[PACK_DEFINITION.buyLegs.length - 1], P32);
+check('C1 P31=旧 late_pit 判据/gate 3次30s；P32=候选判据/gate 6次60s；买 9 腿 P32 倒数第二（T409 P21 末位）；validatePack', () => {
+  assert.strictEqual(PACK_DEFINITION.buyLegs.length, 9);
+  assert.strictEqual(PACK_DEFINITION.buyLegs[PACK_DEFINITION.buyLegs.length - 2], P32);
+  assert.strictEqual(PACK_DEFINITION.buyLegs[PACK_DEFINITION.buyLegs.length - 1].priority, 21);
   assert.strictEqual(P31.condition, LATE.condition);
   assert.deepStrictEqual(P31.signalGate, { maxTriggers: 3, recheckCondition: null, fpRetry: 0, bpPassLevels: ['good', 'neutral'], triggerCooldownSec: 30 });
   assert.strictEqual(P32.pointType, CAND_ID);
@@ -192,12 +193,13 @@ check('C1 P31=旧 late_pit 判据/gate 3次30s；P32=候选判据/gate 6次60s�
   assert.strictEqual(P32.cards, 4);
   assert.strictEqual(validatePack(PACK_DEFINITION).valid, true);
 });
-check('C2 专属卖腿 dipBounceExit：21 卖腿倒数第二绑定候选类型（回撤10%/1800s）、立即全清（T399 mmStrongShapeLostExit 末位）；sell-gate-layer 豁免四在场门', () => {
+check('C2 专属卖腿 dipBounceExit：22 卖腿倒数第三绑定候选类型（回撤10%/1800s）、立即全清（T409 mmInnerTradesExit 末位）；sell-gate-layer 豁免四在场门', () => {
   const DIP = require(path.join(ROOT, 'src/market-analysis/dip-bounce-exit.js'));
   assert.strictEqual(DIP.DIP_BOUNCE_EXIT_BUY_TYPE, CAND_ID);
-  assert.strictEqual(PACK_DEFINITION.sellLegs.length, 21);
-  assert.strictEqual(PACK_DEFINITION.sellLegs[PACK_DEFINITION.sellLegs.length - 1].id, 'mmStrongShapeLostExit');
-  const leg = PACK_DEFINITION.sellLegs[PACK_DEFINITION.sellLegs.length - 2];
+  assert.strictEqual(PACK_DEFINITION.sellLegs.length, 22);
+  assert.strictEqual(PACK_DEFINITION.sellLegs[PACK_DEFINITION.sellLegs.length - 1].id, 'mmInnerTradesExit');
+  assert.strictEqual(PACK_DEFINITION.sellLegs[PACK_DEFINITION.sellLegs.length - 2].id, 'mmStrongShapeLostExit');
+  const leg = PACK_DEFINITION.sellLegs[PACK_DEFINITION.sellLegs.length - 3];
   assert.strictEqual(leg.id, 'dipBounceExit');
   assert.strictEqual(leg.condition, `boughtByPointType == '${CAND_ID}' AND (drawdownFromHighestSinceLastBuy <= -10 OR realHoldDuration >= 1800)`);
   assert.strictEqual(leg.cards, 'all');
@@ -208,7 +210,7 @@ check('C2 专属卖腿 dipBounceExit：21 卖腿倒数第二绑定候选类型�
 });
 check('C3 dipBounceExit 条件真值表：候选类型回撤 -10 或持有 1800s 触发；其它类型/未到线不触发', () => {
   const ev = new ConditionEvaluator();
-  const leg = PACK_DEFINITION.sellLegs[PACK_DEFINITION.sellLegs.length - 2];
+  const leg = PACK_DEFINITION.sellLegs[PACK_DEFINITION.sellLegs.length - 3];
   const base = { boughtByPointType: CAND_ID, drawdownFromHighestSinceLastBuy: 0, realHoldDuration: 10 };
   assert.strictEqual(ev.evaluate(leg.condition, base), false);
   assert.strictEqual(ev.evaluate(leg.condition, { ...base, drawdownFromHighestSinceLastBuy: -10 }), true);
@@ -219,7 +221,7 @@ check('C3 dipBounceExit 条件真值表：候选类型回撤 -10 或持有 1800s
 });
 check('C4 卖出过滤门：dipBounceExit 签名命中 → famous/smart/machine/recovery 四在场门豁免（其余腿不误豁免）', () => {
   const SGL = require(path.join(ROOT, 'src/trading-engine/core/sell-gate-layer.js'));
-  const leg = PACK_DEFINITION.sellLegs[PACK_DEFINITION.sellLegs.length - 2];
+  const leg = PACK_DEFINITION.sellLegs[PACK_DEFINITION.sellLegs.length - 3];
   const otherLeg = PACK_DEFINITION.sellLegs.find((l) => l.id === 'hardStopLoss');
   const cfg = {
     famousHold: { maxSinceBuySec: 180, sellReleaseBnb: 0.4, releaseNoBuySec: 180, cheapExitBuyBnb: 0 },

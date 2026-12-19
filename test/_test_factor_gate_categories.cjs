@@ -475,7 +475,7 @@ console.log('\nD. ⓪点位类型通路卡：判据表达式 + 逐子句因子 c
   const OR_NOTE = '（OR 另一臂已满足）';
   const chip = (cls, text) => `<code class="px-1.5 py-0.5 rounded text-xs ${cls}">${text}</code>`;
   // 真实快照：bt 实验 3cc285ba 的 0x8861…7777（market_maker_rhythm_pit，PT72 命中票）
-  const SNAP_MM = { tokenAgeSec: 36.2, actTotalBnb: 4.5, currentVsLaunchPct: 150.58,
+  const SNAP_MM = { tokenAgeSec: 36.2, actTotalBnb: 4.5, currentVsLaunchPct: 260.58,
     tradesPerSecSinceLaunch: 2.5, blockGapLe1Pct16: 90, bundleBlockDensityPct: 60,
     firstBlockBuyAmountSharePct: 15, tradedBlkCount: 12, minMaxBlockSpan: 12,
     bundle2WalletBnbSharePct: 70, launchBundleClusterSharePct: 20,
@@ -517,7 +517,7 @@ console.log('\nD. ⓪点位类型通路卡：判据表达式 + 逐子句因子 c
     && seg1.includes(chip(GREEN, 'tradedBlkCount = 12.00 >= 8 ✓')) && seg1.includes(chip(GREEN, 'top1HolderSupplyPct = 8.00 <= 15 ✓'))
     && seg1.includes(chip(GREEN, 'famousLifetimeBuyN = 2.00 >= 1 ✓')));
   ok('D1 OR 臂降灰：currentVsLaunchPct <= 100 ✗（actTotalBnb≥3.75 / famousLifetimeBuyN≥1 两臂已满足）与 dev 自买未清仓两条 IS NULL ✗',
-    seg1.includes(chip(DIM, `currentVsLaunchPct = 150.58 <= 100 ✗${OR_NOTE}`))
+    seg1.includes(chip(DIM, `currentVsLaunchPct = 260.58 <= 100 ✗${OR_NOTE}`))
     && seg1.includes(chip(DIM, `devSelfBuySupplyPct IS NULL ✗${OR_NOTE}（实际 0）`)) && seg1.includes(chip(DIM, `devHoldSupplyPct IS NULL ✗${OR_NOTE}（实际 0）`))
     && seg1.includes(chip(GREEN, 'devSelfBuySupplyPct = 0 < 7.5 ✓')) && seg1.includes(chip(GREEN, 'devHoldSupplyPct = 0 <= 0 ✓')));
   ok('D1 命中票判据区无红 ✗（全部子句满足或属 OR 另一臂——做市类型每张命中票带两臂，照标红=永久红鲱鱼）',

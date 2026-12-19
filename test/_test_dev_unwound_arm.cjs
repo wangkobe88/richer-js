@@ -233,7 +233,7 @@ console.log('D. 臂判据真值表 armDevUnwound');
     const arm = FP.armDevUnwound;
     check('D1 常量 7.5 / 留存上界 50 / 尘埃 1；FP 版本 FP69；注册表版本 PT138（本臂落地时 PT137）', () => {
         assert.strictEqual(FP.DEV_UNWOUND_MIN_SELFBUY_PCT, 7.5); assert.strictEqual(FP.DEV_UNWOUND_RETAIN_HIGH_PCT, 50); assert.strictEqual(FP.DEV_UNWOUND_RETAIN_DUST_PCT, 1);
-        assert.strictEqual(FP.FACTOR_PREBUY_VERSION, 'FP135'); assert.strictEqual(PTR.POINT_TYPE_VERSION, 'PT267');
+        assert.strictEqual(FP.FACTOR_PREBUY_VERSION, 'FP135'); assert.strictEqual(PTR.POINT_TYPE_VERSION, 'PT268');
     });
     check('D2 ★U 型真值表：留存 ≥50%（还没走）拦 / 中间（卖一部分仍留一部分）放 / 尘埃（≤1% 全卖光）拦', () => {
         // 留存比 = devHold/devSelfBuy；尘埃线 = devHoldSupplyPct ≤ 1%（总量）
@@ -363,7 +363,7 @@ console.log('F. ★做市判据子句 ≡ NOT 臂 + 两层同文');
 {
     const mmType = PTR.POINT_TYPES.find((t) => t.id === 'market_maker_rhythm_pit');
     const MM = { tokenAgeSec: 30, actTotalBnb: 4, tradesPerSecSinceLaunch: 2, blockGapLe1Pct16: 90, bundleBlockDensityPct: 55, firstBlockBuyAmountSharePct: 10,
-        tradedBlkCount: 10, minMaxBlockSpan: 10, bundle2WalletBnbSharePct: 70, launchBundleClusterSharePct: 20, currentVsLaunchPct: 200, sinceLaunchTrades: 50,
+        tradedBlkCount: 10, minMaxBlockSpan: 10, bundle2WalletBnbSharePct: 70, launchBundleClusterSharePct: 20, currentVsLaunchPct: 300, sinceLaunchTrades: 50,
         famousBuySharePct: 0, famousHoldSharePct: 0, famousLifetimeBuyN: 1, top1HolderSupplyPct: 5, top2HolderCircPct: 30 };
     const ev = new ConditionEvaluator();
     check('F1 ★暴力对锁：做市判据 ≡ 二值版 NOT（自买≥7.5 ∧ 持仓>0）——做市子句维持二值，与 U 型臂有意分叉（2026-12-07 用户裁定 B）', () => {

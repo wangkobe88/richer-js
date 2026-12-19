@@ -198,7 +198,7 @@ console.log('C. 对锁：条件文本 / 源码');
 {
     check('C1 注册表条件 = 做市系买入类型 ∧ marketCap >= 40 ∧ tokenAgeAtMcap40Sec <= 180；常量 180；键在 FA 键集/启动防线通过', () => {
         const type = SPTR.SELL_POINT_TYPES.find((t) => t.id === 'mega_cap');
-        assert.strictEqual(SPTR.sellPointTypeConditionText(type), "(boughtByPointType == 'market_maker_rhythm_pit' OR boughtByPointType == 'market_maker_regular_pit' OR boughtByPointType == 'mm_early_confirm' OR boughtByPointType == 'market_maker_late_pit' OR boughtByPointType == 'late_pit_shakeout_reclaim') AND marketCap >= 40 AND tokenAgeAtMcap40Sec <= 180");
+        assert.strictEqual(SPTR.sellPointTypeConditionText(type), "(boughtByPointType == 'market_maker_rhythm_pit' OR boughtByPointType == 'market_maker_low_pit' OR boughtByPointType == 'market_maker_regular_pit' OR boughtByPointType == 'mm_early_confirm' OR boughtByPointType == 'market_maker_late_pit' OR boughtByPointType == 'late_pit_shakeout_reclaim') AND marketCap >= 40 AND tokenAgeAtMcap40Sec <= 180");
         assert.strictEqual(SPTR.MEGA_CAP_FIRST_REACH_MAX_AGE_SEC, 180);
         const keys = new FA({}).getFactorKeys();
         SPTR.assertSellPointTypesValid(keys); // 未知因子会 throw

@@ -50,7 +50,7 @@ const MM_SHAPE_LOOSE_KEYS = Object.freeze([
 const MM_SHAPE_BROKEN_MIN_SEC = 3;
 /** 本豁免适用的做市买入类型（前期三类型；late_pit 判据另一套且 T363 续五刻意保留 famous 拦截，不纳入） */
 const MM_SHAPE_EXEMPT_BUY_TYPES = Object.freeze([
-    'market_maker_rhythm_pit', 'market_maker_regular_pit', 'mm_early_confirm',
+    'market_maker_rhythm_pit', 'market_maker_low_pit', 'market_maker_regular_pit', 'mm_early_confirm',
 ]);
 
 const _isFiniteNum = (v) => typeof v === 'number' && Number.isFinite(v);

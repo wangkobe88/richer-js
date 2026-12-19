@@ -19,7 +19,7 @@ const FA = require('../src/services/FourMemeFactorAggregator.js');
 const ARM = 'mm_uniform_buy_amount';
 const KEY_R = 'buyAmountCoreRatio';
 const KEY_C = 'buyAmountCoreCount';
-const MM_TYPES = ['market_maker_rhythm_pit', 'market_maker_regular_pit', 'mm_early_confirm', 'late_pit_shakeout_reclaim', 'market_maker_late_pit'];
+const MM_TYPES = ['market_maker_rhythm_pit', 'market_maker_low_pit', 'market_maker_regular_pit', 'mm_early_confirm', 'late_pit_shakeout_reclaim', 'market_maker_late_pit'];
 let pass = 0, fail = 0;
 function check(name, fn) {
   try { fn(); pass++; console.log('  ✓', name); }
@@ -52,7 +52,7 @@ const viaPolicy = (policy, tf) => FP.evaluateFactorPreBuy(cleanSnapshot(), {
 console.log('A. 判据真值表 + 常量 + 注册');
 check('A1 版本 FP122 / PT235；常量 2.2 / 10；注册：显式激活臂集末位、门码表末位、类别=组织性协同、确认帧补门跳过', () => {
   assert.strictEqual(FP.FACTOR_PREBUY_VERSION, 'FP135');
-  assert.strictEqual(PTR.POINT_TYPE_VERSION, 'PT267');
+  assert.strictEqual(PTR.POINT_TYPE_VERSION, 'PT268');
   assert.strictEqual(FP.MM_UNIFORM_BUY_AMOUNT_MAX_CORE_RATIO, 2.2);
   assert.strictEqual(FP.MM_UNIFORM_BUY_AMOUNT_MIN_CORE_COUNT, 10);
   assert.deepStrictEqual(FA.BUY_AMOUNT_CORE_LINES, { dustBnb: 0.01, halfMedianFactor: 0.5 });
@@ -99,8 +99,8 @@ check('B1 激活面=做市系四类型（rhythm / regular / early / late）；�
   const on = PTR.POINT_TYPES.filter((t) => ((t.policy || {}).factorCheckArmActivate || []).includes(ARM)).map((t) => t.id);
   assert.deepStrictEqual(on, MM_TYPES);
   for (const id of MM_TYPES) {
-    if (id === 'market_maker_rhythm_pit') {
-      // T399：强势做市币末位追加 mm_thin_main_blocks
+    if (id === 'market_maker_rhythm_pit' || id === 'market_maker_low_pit') {
+      // T399：强势做市币末位追加 mm_thin_main_blocks（T409 低位做市币同组臂）
       assert.strictEqual(pol(id).factorCheckArmActivate.slice(-3)[0], ARM, `${id} 清单倒数第三`);
     } else if (id === 'market_maker_regular_pit') {
       assert.strictEqual(pol(id).factorCheckArmActivate.slice(-2)[0], ARM, `${id} 清单倒数第二`);
@@ -182,7 +182,7 @@ check('C3 接线源码锁：FA 常量/读点/键/导出；FP 臂函数/onlyHits/
   assert.ok(fp.includes('mmMicroBundleStreak, mmFirstBlockSmallBundle, mmUniformBuyAmount, mmDevPartialSell, mmNoBuyerAfterFirstWave, mmRecentBlockRise, mmPostPeakDry, mmFirstBigBuyBlocks, mmFirstBigBuyStale, mmLaunchBreakBigAge, mmHolderRecent4NoGrowth, mmHolderFastDrawdownRebound, highHoldGap90, holderTrendLoss,'));
   assert.ok(fp.includes('MM_UNIFORM_BUY_AMOUNT_MAX_CORE_RATIO, MM_UNIFORM_BUY_AMOUNT_MIN_CORE_COUNT, armMmUniformBuyAmount,'));
   const rsrc = fs.readFileSync(path.join(ROOT, 'src', 'market-analysis', 'point-type-router.js'), 'utf8');
-  assert.strictEqual((rsrc.match(/'mm_uniform_buy_amount'/g) || []).length, 5, '注册表带引号臂码恰 5 处（做市系五类型）');
+  assert.strictEqual((rsrc.match(/'mm_uniform_buy_amount'/g) || []).length, 6, '注册表带引号臂码恰 6 处（T409 起做市系六类型）');
 });
 
 console.log('D. 真 FA 端到端（全史买单金额 → 核心带笔数/比例）');

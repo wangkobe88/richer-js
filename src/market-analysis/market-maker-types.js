@@ -20,7 +20,7 @@
  *   ③ 包内三条卖腿条件（做市形态破位 / 做市币止损 / 硬止损排除）——它们是因子表达式字符串，由
  *      marketMakerBuyTypeCondition / notMarketMakerBuyTypeCondition 生成，单测与包内字面量对锁。
  */
-const MARKET_MAKER_BUY_TYPES = Object.freeze(['market_maker_rhythm_pit', 'market_maker_regular_pit', 'mm_early_confirm', 'market_maker_late_pit', 'late_pit_shakeout_reclaim']);
+const MARKET_MAKER_BUY_TYPES = Object.freeze(['market_maker_rhythm_pit', 'market_maker_low_pit', 'market_maker_regular_pit', 'mm_early_confirm', 'market_maker_late_pit', 'late_pit_shakeout_reclaim']);
 const MARKET_MAKER_BUY_TYPE_SET = new Set(MARKET_MAKER_BUY_TYPES);
 
 /** 买入点位类型是否属于做市（undefined / null / 非字符串 → false） */

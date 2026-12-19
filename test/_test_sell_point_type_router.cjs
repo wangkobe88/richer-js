@@ -52,7 +52,7 @@ console.log('A. 注册表形状');
         && byId.high_cap.policy.strongDowntrend === R.STRONG_DOWNTREND_LINES.high_cap,
         'A5 超高 / 高市值 = 在场门全激活（famous+聪明钱+机器在场门都拦，无 skip）+ 强下跌趋势线');
     // SPT6（2026-12-15 用户裁定「如果市值过了 40 BNB，不因为 famous 等阻挡卖出，因为价格已经足够高了」）
-    ok(byId.mega_cap.condition() === "(boughtByPointType == 'market_maker_rhythm_pit' OR boughtByPointType == 'market_maker_regular_pit' OR boughtByPointType == 'mm_early_confirm' OR boughtByPointType == 'market_maker_late_pit' OR boughtByPointType == 'late_pit_shakeout_reclaim') AND marketCap >= 40 AND tokenAgeAtMcap40Sec <= 180"
+    ok(byId.mega_cap.condition() === "(boughtByPointType == 'market_maker_rhythm_pit' OR boughtByPointType == 'market_maker_low_pit' OR boughtByPointType == 'market_maker_regular_pit' OR boughtByPointType == 'mm_early_confirm' OR boughtByPointType == 'market_maker_late_pit' OR boughtByPointType == 'late_pit_shakeout_reclaim') AND marketCap >= 40 AND tokenAgeAtMcap40Sec <= 180"
         && R.MEGA_CAP_FIRST_REACH_MAX_AGE_SEC === 180
         && byId.mega_cap.label === '极高市值（价格已经足够高）'
         && PRESENCE.every((k) => byId.mega_cap.policy[k] === 'skip')
@@ -94,13 +94,13 @@ console.log('A. 注册表形状');
     ok(R.sellCapUsdNote(40) === '$29.8K' && R.sellCapUsdNote(27) === '$20.1K' && R.sellCapUsdNote(13.4) === '$10K'
         && R.sellCapUsdNote(8.1) === '$6K' && R.sellCapUsdNote(6) === '$4.5K',
         'A13 美元备注：40→$29.8K · 27→$20.1K · 13.4→$10K · 8.1→$6K · 6→$4.5K');
-    ok(R.sellPointTypeConditionText(byId.mega_cap) === "(boughtByPointType == 'market_maker_rhythm_pit' OR boughtByPointType == 'market_maker_regular_pit' OR boughtByPointType == 'mm_early_confirm' OR boughtByPointType == 'market_maker_late_pit' OR boughtByPointType == 'late_pit_shakeout_reclaim') AND marketCap >= 40 AND tokenAgeAtMcap40Sec <= 180"
+    ok(R.sellPointTypeConditionText(byId.mega_cap) === "(boughtByPointType == 'market_maker_rhythm_pit' OR boughtByPointType == 'market_maker_low_pit' OR boughtByPointType == 'market_maker_regular_pit' OR boughtByPointType == 'mm_early_confirm' OR boughtByPointType == 'market_maker_late_pit' OR boughtByPointType == 'late_pit_shakeout_reclaim') AND marketCap >= 40 AND tokenAgeAtMcap40Sec <= 180"
         && R.sellPointTypeConditionText(byId.ultra_cap) === 'marketCap >= 27'
         && R.sellPointTypeConditionText(byId.high_cap) === 'marketCap >= 13.4'
         && R.sellPointTypeConditionText(byId.mid_cap) === 'marketCap >= 8.1'
         && R.sellPointTypeConditionText(byId.low_cap) === 'marketCap >= 6'
         && R.sellPointTypeConditionText(byId.normal) === null
-        && R.sellPointTypeConditionText(byId.market_maker_loss) === "(boughtByPointType == 'market_maker_rhythm_pit' OR boughtByPointType == 'market_maker_regular_pit' OR boughtByPointType == 'mm_early_confirm' OR boughtByPointType == 'market_maker_late_pit' OR boughtByPointType == 'late_pit_shakeout_reclaim') AND profitPercent <= -25",
+        && R.sellPointTypeConditionText(byId.market_maker_loss) === "(boughtByPointType == 'market_maker_rhythm_pit' OR boughtByPointType == 'market_maker_low_pit' OR boughtByPointType == 'market_maker_regular_pit' OR boughtByPointType == 'mm_early_confirm' OR boughtByPointType == 'market_maker_late_pit' OR boughtByPointType == 'late_pit_shakeout_reclaim') AND profitPercent <= -25",
         'A14 判据文本=FA marketCap（BNB 市值）——用户裁定「因子表达式使用 BNB 市值」；做市币止损档=买入点位类型 ∈ 四个做市类型（SPT5，T319 续二 落地 + T363 后段做市）∧ 亏损≥25%');
     ok(types.every((t) => typeof t.note === 'string')
         && ['mega_cap', 'ultra_cap', 'high_cap', 'mid_cap', 'low_cap', 'normal'].every((id) => byId[id].note.includes('BNB') && byId[id].note.includes('≈ $')),
@@ -152,7 +152,7 @@ console.log('B. 分类真值表');
 {
     // SPT6 续二：mega_cap 还要求 tokenAgeAtMcap40Sec <= 180（FA 键：首达 40 BNB 市值时 token 年龄秒数）
     // SPT6 续三：mega_cap 只认做市系买入票（marketMakerBuyTypeCondition）——其它买入类型落 ultra_cap 原规则
-    const MM_BPTS = ['market_maker_rhythm_pit', 'market_maker_regular_pit', 'mm_early_confirm'];
+    const MM_BPTS = ['market_maker_rhythm_pit', 'market_maker_low_pit', 'market_maker_regular_pit', 'mm_early_confirm'];
     const expectedOf = (cap, age, bpt) => (isNum(cap) && cap >= 40 && MM_BPTS.includes(bpt) && isNum(age) && age <= 180) ? 'mega_cap'
         : (isNum(cap) && cap >= 27) ? 'ultra_cap'
         : (isNum(cap) && cap >= 13.4) ? 'high_cap'
@@ -212,7 +212,7 @@ console.log('B. 分类真值表');
     {
         const NEW = 'market_maker_regular_pit';
         const frames = [];
-        for (const bpt of ['market_maker_rhythm_pit', NEW, 'mm_early_confirm']) for (const pp of [-40, -25, -24.99, -10, 0, 12, null, NaN]) for (const cap of [null, undefined, 3, 5.99, 6, 8, 13, 27, 100, NaN]) frames.push([bpt, pp, cap]);
+        for (const bpt of ['market_maker_rhythm_pit', 'market_maker_low_pit', NEW, 'mm_early_confirm']) for (const pp of [-40, -25, -24.99, -10, 0, 12, null, NaN]) for (const cap of [null, undefined, 3, 5.99, 6, 8, 13, 27, 100, NaN]) frames.push([bpt, pp, cap]);
         let bad = null;
         for (const [bpt, pp, cap] of frames) {
             const a = R.classifySellPointType({ boughtByPointType: bpt, profitPercent: pp, marketCap: cap });

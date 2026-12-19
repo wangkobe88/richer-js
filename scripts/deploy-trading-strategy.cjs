@@ -60,6 +60,19 @@ const MM_STRONG_SHAPE_LOST_EXIT_SELL_LEG = {
   "bypassDebounce": true,
   "description": "【T399 强势做市币形态失位卖腿】仅 boughtByPointType == market_maker_rhythm_pit 生效：强势做市币严格形态线（blockGapLe1Pct16>=75 / tradesPerSecSinceLaunch>=1.25 / actTotalBnb>=1.0 / bundle2WalletBnbSharePct>=50 / WinPct>=50 / currentVsLaunchPct>=75）连续破位 >=5 秒（FA mmShapeBrokenStrictSec）且（浮盈 <=20% 或 自最高点回撤 >=10%）→ 立即全清（bypassDebounce、cards:all、冷却 10s）。失去做市币形态后不再等浮亏扩大/强下跌趋势门，提前离场。五窗引擎 A/B（t398 基线，sell-only）：Δ净 +0.5562B / ΔROI +0.29pt / 5/5 窗正；案源 t398-w0 MiMo 0x5925b973 11:30:00 严格破位 37s 时 +55.4% 全清（原 −48.8%）。"
 };
+// T409 快出内盘强势做市币「内盘交易次数过多全清」卖腿（用户：「如果在内盘交易的次数过多，就说明我们卖出了，就可以卖出了」）
+const MM_INNER_TRADES_EXIT_SELL_LEG = {
+  "id": "mmInnerTradesExit",
+  "name": "强势做市币-内盘交易次数过多全清",
+  "action": "sell",
+  "priority": 1,
+  "condition": "boughtByPointType == 'market_maker_rhythm_pit' AND sinceLaunchTrades >= 120",
+  "cards": "all",
+  "maxExecutions": null,
+  "cooldownSec": 10,
+  "bypassDebounce": true,
+  "description": "【T409 快出内盘强势做市币·内盘交易次数过多全清】仅 boughtByPointType == market_maker_rhythm_pit（T409 拆分后的快出内盘高 curVs 臂）生效：全史内盘成交笔数 sinceLaunchTrades >= 120 → 立即全清（bypassDebounce、cards:all、冷却 10s）。语义=该臂初衷是「爆拉快速出内盘、不在底部区间停留」；内盘交易次数越攒越多说明拉盘势头耗尽/不是快出内盘票，离场。快出内盘票毕业早（T405 标定四只毕业时笔数 79~184，galaxycoin 82 / C20BNB 79 不触达，牛回 132 / who 184 触达）；182 tick 路径标定 K=100/120/140 待引擎 A/B 定线，首版 K=120。追加在卖腿数组末位（index 21 → 位置 id sell_21_1；既有位置 id 零漂移）。"
+};
 const STALL_LEG_CONDITION = buildStallLegConditionSparseHold();
 
 const ENTRY_NAME = 'trading-standard-v1';
@@ -70,7 +83,7 @@ const PACK_DEFINITION = {
       "action": "buy",
       "priority": 20,
       "pointType": "market_maker_rhythm_pit",
-      "condition": "tokenAgeSec >= 3 AND (actTotalBnb >= 3.75 OR currentVsLaunchPct <= 100) AND tradesPerSecSinceLaunch >= 1.5 AND blockGapLe1Pct16 >= 85 AND bundleBlockDensityPct >= 55 AND firstBlockBuyAmountSharePct < 25 AND tradedBlkCount >= 8 AND minMaxBlockSpan >= 8 AND bundle2WalletBnbSharePct >= 60 AND launchBundleClusterSharePct <= 40 AND currentVsLaunchPct >= 80 AND currentVsLaunchPct <= 600 AND sinceLaunchTrades <= 80 AND tradedBlkCount <= 20 AND famousBuySharePct <= 20 AND famousHoldSharePct <= 15 AND (famousLifetimeBuyN >= 1 OR currentVsLaunchPct <= 100) AND top1HolderSupplyPct <= 15 AND top2HolderCircPct <= 40 AND (devSelfBuySupplyPct IS NULL OR devSelfBuySupplyPct < 7.5 OR devHoldSupplyPct <= 0 OR devHoldSupplyPct IS NULL)",
+      "condition": "tokenAgeSec >= 3 AND (actTotalBnb >= 3.75 OR currentVsLaunchPct <= 100) AND tradesPerSecSinceLaunch >= 1.5 AND blockGapLe1Pct16 >= 85 AND bundleBlockDensityPct >= 55 AND firstBlockBuyAmountSharePct < 25 AND tradedBlkCount >= 8 AND minMaxBlockSpan >= 8 AND bundle2WalletBnbSharePct >= 60 AND launchBundleClusterSharePct <= 40 AND currentVsLaunchPct >= 238.92 AND currentVsLaunchPct <= 600 AND sinceLaunchTrades <= 80 AND tradedBlkCount <= 20 AND famousBuySharePct <= 20 AND famousHoldSharePct <= 15 AND (famousLifetimeBuyN >= 1 OR currentVsLaunchPct <= 100) AND top1HolderSupplyPct <= 15 AND top2HolderCircPct <= 40 AND (devSelfBuySupplyPct IS NULL OR devSelfBuySupplyPct < 7.5 OR devHoldSupplyPct <= 0 OR devHoldSupplyPct IS NULL)",
       "maxExecutions": null,
       "buyPhase": "first",
       "signalGate": {
@@ -90,7 +103,7 @@ const PACK_DEFINITION = {
       "action": "buy",
       "priority": 22,
       "pointType": "downtrend_recovery_reentry",
-      "condition": "(boughtByPointType == 'market_maker_rhythm_pit' OR boughtByPointType == 'market_maker_regular_pit' OR boughtByPointType == 'mm_early_confirm' OR boughtByPointType == 'market_maker_late_pit' OR boughtByPointType == 'late_pit_shakeout_reclaim') AND lastExitKind == 'downtrend' AND (riseLegSec >= 15 OR (chg5Pct > 0 AND chg10Pct > 0 AND chg30Pct > 0 AND surgeStartSec >= 15)) AND riseLegAmplPct >= 5 AND (riseConcentrationPct < 85 OR riseConcentrationPct IS NULL) AND (tradedBlkConcPct < 60 OR tradedBlkConcPct IS NULL) AND (tradedBlkChg5Pct >= 0 AND (tradedBlkChg5Pct < 40 OR tradedBlkConcPct < 60) OR tradedBlkChg5Pct IS NULL) AND secSinceLastExit <= 300 AND currentVsLaunchPct <= 100 AND rebought IS NULL AND max10sDropPct <= 30 AND tokenAgeSec >= 15 AND (tokenAgeSec <= 1200 OR lifetimeTradeVolumeBnb <= 10)",
+      "condition": "(boughtByPointType == 'market_maker_rhythm_pit' OR boughtByPointType == 'market_maker_low_pit' OR boughtByPointType == 'market_maker_regular_pit' OR boughtByPointType == 'mm_early_confirm' OR boughtByPointType == 'market_maker_late_pit' OR boughtByPointType == 'late_pit_shakeout_reclaim') AND lastExitKind == 'downtrend' AND (riseLegSec >= 15 OR (chg5Pct > 0 AND chg10Pct > 0 AND chg30Pct > 0 AND surgeStartSec >= 15)) AND riseLegAmplPct >= 5 AND (riseConcentrationPct < 85 OR riseConcentrationPct IS NULL) AND (tradedBlkConcPct < 60 OR tradedBlkConcPct IS NULL) AND (tradedBlkChg5Pct >= 0 AND (tradedBlkChg5Pct < 40 OR tradedBlkConcPct < 60) OR tradedBlkChg5Pct IS NULL) AND secSinceLastExit <= 300 AND currentVsLaunchPct <= 100 AND rebought IS NULL AND max10sDropPct <= 30 AND tokenAgeSec >= 15 AND (tokenAgeSec <= 1200 OR lifetimeTradeVolumeBnb <= 10)",
       "maxExecutions": 1,
       "buyPhase": "repeat",
       "signalGate": {
@@ -110,7 +123,7 @@ const PACK_DEFINITION = {
       "action": "buy",
       "priority": 23,
       "pointType": "stall_recovery_reentry",
-      "condition": "(boughtByPointType == 'market_maker_rhythm_pit' OR boughtByPointType == 'market_maker_regular_pit' OR boughtByPointType == 'mm_early_confirm' OR boughtByPointType == 'market_maker_late_pit' OR boughtByPointType == 'late_pit_shakeout_reclaim') AND lastExitKind == 'stall' AND (lastExitWeakZhuang != 1 OR lastExitWeakZhuang IS NULL) AND anchorTickIsBuy == 1 AND anchor15sMaxBuyBnb >= 0.09 AND (riseLegSec >= 15 OR (chg5Pct > 0 AND chg10Pct > 0 AND chg30Pct > 0 AND surgeStartSec >= 15)) AND riseLegAmplPct >= 5 AND (riseConcentrationPct < 85 OR riseConcentrationPct IS NULL) AND (tradedBlkConcPct < 60 OR tradedBlkConcPct IS NULL) AND (tradedBlkChg5Pct >= 0 AND (tradedBlkChg5Pct < 40 OR tradedBlkConcPct < 60) OR tradedBlkChg5Pct IS NULL) AND secSinceLastExit <= 300 AND rebought IS NULL AND max10sDropPct <= 30 AND tokenAgeSec >= 15 AND (tokenAgeSec <= 1200 OR lifetimeTradeVolumeBnb <= 10)",
+      "condition": "(boughtByPointType == 'market_maker_rhythm_pit' OR boughtByPointType == 'market_maker_low_pit' OR boughtByPointType == 'market_maker_regular_pit' OR boughtByPointType == 'mm_early_confirm' OR boughtByPointType == 'market_maker_late_pit' OR boughtByPointType == 'late_pit_shakeout_reclaim') AND lastExitKind == 'stall' AND (lastExitWeakZhuang != 1 OR lastExitWeakZhuang IS NULL) AND anchorTickIsBuy == 1 AND anchor15sMaxBuyBnb >= 0.09 AND (riseLegSec >= 15 OR (chg5Pct > 0 AND chg10Pct > 0 AND chg30Pct > 0 AND surgeStartSec >= 15)) AND riseLegAmplPct >= 5 AND (riseConcentrationPct < 85 OR riseConcentrationPct IS NULL) AND (tradedBlkConcPct < 60 OR tradedBlkConcPct IS NULL) AND (tradedBlkChg5Pct >= 0 AND (tradedBlkChg5Pct < 40 OR tradedBlkConcPct < 60) OR tradedBlkChg5Pct IS NULL) AND secSinceLastExit <= 300 AND rebought IS NULL AND max10sDropPct <= 30 AND tokenAgeSec >= 15 AND (tokenAgeSec <= 1200 OR lifetimeTradeVolumeBnb <= 10)",
       "maxExecutions": 1,
       "buyPhase": "repeat",
       "signalGate": {
@@ -225,6 +238,26 @@ const PACK_DEFINITION = {
       },
       "description": "做市币-后段做市-波段坑位反弹臂（T387 方案A 续八 2026-12-18，PT256；active:true 缺省启用；两层同文）：先筛「要交易的对象」再找点位——对象初步过滤层 sinceFirstTradeSec >= 120 ∧ lifetimeTradeVolumeBnb >= 8 ∧ sinceLaunchTrades >= 80；点位收紧为浅坑 dipTriggerDropPct ∈ [-15,-12] ∧ dipReboundPct >= 5（原 <=-12 ∧ >=2）；其后做市结构核心 10 条（tokenAgeSec ∈ [90,420) ∧ 不含 6 条平滑趋势/短窗流速子句）∧ 坑位反弹确认（dipActive == 1 ∧ dipTriggerDropPct <= -12 ∧ dipReboundPct >= 2；15s 内自高点急跌 ≤−12% 事件存活 15s 内自坑底反弹 ≥2%）；P32 maxTriggers 6 / 冷却 60s；与旧微涨趋势腿 market_maker_late_pit 并行；专属卖腿 dipBounceExit（回撤10%移动止盈 / 1800s 上限 / 卖出门豁免）。",
       "cards": 4
+    },
+    {
+      "action": "buy",
+      "priority": 21,
+      "pointType": "market_maker_low_pit",
+      "condition": "tokenAgeSec >= 3 AND (actTotalBnb >= 3.75 OR currentVsLaunchPct <= 100) AND tradesPerSecSinceLaunch >= 1.5 AND blockGapLe1Pct16 >= 85 AND bundleBlockDensityPct >= 55 AND firstBlockBuyAmountSharePct < 25 AND tradedBlkCount >= 8 AND minMaxBlockSpan >= 8 AND bundle2WalletBnbSharePct >= 60 AND launchBundleClusterSharePct <= 40 AND currentVsLaunchPct >= 80 AND currentVsLaunchPct <= 100 AND sinceLaunchTrades <= 80 AND tradedBlkCount <= 20 AND famousBuySharePct <= 20 AND famousHoldSharePct <= 15 AND (famousLifetimeBuyN >= 1 OR currentVsLaunchPct <= 100) AND top1HolderSupplyPct <= 15 AND top2HolderCircPct <= 40 AND (devSelfBuySupplyPct IS NULL OR devSelfBuySupplyPct < 7.5 OR devHoldSupplyPct <= 0 OR devHoldSupplyPct IS NULL)",
+      "maxExecutions": null,
+      "buyPhase": "first",
+      "signalGate": {
+        "maxTriggers": 3,
+        "recheckCondition": null,
+        "fpRetry": 0,
+        "bpPassLevels": [
+          "good",
+          "neutral"
+        ],
+        "triggerCooldownSec": 3
+      },
+      "description": "低位做市币臂（T409 2026-12-19 用户裁定拆分强势做市币，T405 五窗扫描依据：「curVs ≤ 99.79 这种，前期多块捆绑较多，但是绝非快速拉盘型的，庄偏弱，这种就求一个性价比……以当前策略为基准」）。pointType 类型=market_maker_low_pit〔PT268，label「低位做市币-每块有交易-多块捆绑-庄偏弱-性价比」，active:true〕——判据=原强势做市币判据逐字同文，只把 currentVsLaunchPct 上界 600→100（区间 [80,100]；原 actTotalBnb 放宽臂与 famousLifetimeBuyN 放宽臂在此价格带恒真=保留原策略对低位的放宽）；policy 与强势做市币同一组五臂（mm_micro_bundle_streak / mm_first_block_small_bundle / mm_uniform_buy_amount / mm_dev_partial_sell / mm_thin_main_blocks + actFront:pass + cheatCheck:skip + buyPoint:stuffingOnly）。追加在买腿数组末位（P21，既有腿位置 id 零漂移；评估按 priority 排在 P20 后 P22 前）；两层同文（注册表↔本腿单测对锁）。",
+      "cards": 4
     }
   ],
   "sellLegs": [
@@ -246,7 +279,7 @@ const PACK_DEFINITION = {
       "name": "做市形态破位-浮亏全清",
       "action": "sell",
       "priority": 1,
-      "condition": "(boughtByPointType == 'market_maker_rhythm_pit' OR boughtByPointType == 'market_maker_regular_pit' OR boughtByPointType == 'mm_early_confirm' OR boughtByPointType == 'market_maker_late_pit' OR boughtByPointType == 'late_pit_shakeout_reclaim') AND blockGapLe1Pct64 < 75 AND ((marketCap >= 13.4 AND profitPercent <= -20) OR (marketCap >= 8.1 AND marketCap < 13.4 AND drawdownFromHighestSinceLastBuy <= -30) OR ((marketCap < 8.1 OR marketCap IS NULL) AND drawdownFromHighestSinceLastBuy <= -40))",
+      "condition": "(boughtByPointType == 'market_maker_rhythm_pit' OR boughtByPointType == 'market_maker_low_pit' OR boughtByPointType == 'market_maker_regular_pit' OR boughtByPointType == 'mm_early_confirm' OR boughtByPointType == 'market_maker_late_pit' OR boughtByPointType == 'late_pit_shakeout_reclaim') AND blockGapLe1Pct64 < 75 AND ((marketCap >= 13.4 AND profitPercent <= -20) OR (marketCap >= 8.1 AND marketCap < 13.4 AND drawdownFromHighestSinceLastBuy <= -30) OR ((marketCap < 8.1 OR marketCap IS NULL) AND drawdownFromHighestSinceLastBuy <= -40))",
       "cards": "all",
       "bypassDebounce": true,
       "cooldownSec": null,
@@ -300,7 +333,7 @@ const PACK_DEFINITION = {
       "name": "硬止损-浮亏30%全清(兜底)",
       "cards": "all",
       "priority": 2,
-      "condition": "profitPercent <= -30 AND ((boughtByPointType != 'market_maker_rhythm_pit' AND boughtByPointType != 'market_maker_regular_pit' AND boughtByPointType != 'mm_early_confirm' AND boughtByPointType != 'market_maker_late_pit' AND boughtByPointType != 'late_pit_shakeout_reclaim') OR boughtByPointType IS NULL)",
+      "condition": "profitPercent <= -30 AND ((boughtByPointType != 'market_maker_rhythm_pit' AND boughtByPointType != 'market_maker_low_pit' AND boughtByPointType != 'market_maker_regular_pit' AND boughtByPointType != 'mm_early_confirm' AND boughtByPointType != 'market_maker_late_pit' AND boughtByPointType != 'late_pit_shakeout_reclaim') OR boughtByPointType IS NULL)",
       "cooldownSec": null,
       "description": "止损臂-30（T259 自主研究 2026-11-29：-40→-30——持仓期最大浮亏扫描〔wss_price_ticks 重建 378 票〕dd[-40,-30) 桶 22 票 21 终亏 −0.654/仅 1 收复 +0.063，-30 截断正期望；-25 太浅〔误杀面含 +0.627 大收复〕；历史：2026-11-04 用户指令 P0(-50)/P2(-35) 合并为单一 -40）：fire 时刻成本锚起算浮亏达 30% 全清；profitPercent null（无锚）→ 恒 false fail-closed 同 P0 口径；maxExecutions 刻意不设（卖出失败每轮重试直到清仓）；minTicks 8 继承原 -35 主止损确认门；断流冻结票归 stall 断流卖腿（T233 腿化，55s）管。T265（2026-11-30 卖出体系重整）：保留作最后兜底（用户裁定「保留硬止损 −30 作兜底」）——下跌止损 A/B 排在它之前（3 tick 证据门比 8 tick 更快），它是价格下限的最后一道〔T313 2026-12-10 做市两版并存：做市买入类型由一个扩为两个（强势做市币 / 普通做市币）——排除条件同步认两个类型，非做市仓位行为不变",
       "sellDebounce": {
@@ -504,7 +537,7 @@ const PACK_DEFINITION = {
       "name": "做市币破位-失活浮亏全清",
       "action": "sell",
       "priority": 1,
-      "condition": "(boughtByPointType == 'market_maker_rhythm_pit' OR boughtByPointType == 'market_maker_regular_pit' OR boughtByPointType == 'mm_early_confirm' OR boughtByPointType == 'market_maker_late_pit' OR boughtByPointType == 'late_pit_shakeout_reclaim') AND currentVsLaunchPct < 70 AND profitPercent <= -10 AND (actTotalBnb < 1.4 OR (tradesPerSecSinceLaunch < 1.5 AND blockGapLe1Pct16 < 80))",
+      "condition": "(boughtByPointType == 'market_maker_rhythm_pit' OR boughtByPointType == 'market_maker_low_pit' OR boughtByPointType == 'market_maker_regular_pit' OR boughtByPointType == 'mm_early_confirm' OR boughtByPointType == 'market_maker_late_pit' OR boughtByPointType == 'late_pit_shakeout_reclaim') AND currentVsLaunchPct < 70 AND profitPercent <= -10 AND (actTotalBnb < 1.4 OR (tradesPerSecSinceLaunch < 1.5 AND blockGapLe1Pct16 < 80))",
       "cards": "all",
       "maxExecutions": null,
       "cooldownSec": 10,
@@ -529,6 +562,8 @@ PACK_DEFINITION.sellLegs.push(JSON.parse(JSON.stringify(PREMISE_FAIL_EXIT_SELL_L
 PACK_DEFINITION.sellLegs.push(JSON.parse(JSON.stringify(DIP_BOUNCE_EXIT_SELL_LEG)));
 // T399 强势做市币形态失位卖腿 mmStrongShapeLostExit 追加卖腿数组末位（index 20 → 位置 id sell_20_1；不改既有位置 id）
 PACK_DEFINITION.sellLegs.push(JSON.parse(JSON.stringify(MM_STRONG_SHAPE_LOST_EXIT_SELL_LEG)));
+// T409 快出内盘强势做市币内盘交易次数过多卖腿 mmInnerTradesExit 追加卖腿数组末位（index 21 → 位置 id sell_21_1；不改既有位置 id）
+PACK_DEFINITION.sellLegs.push(JSON.parse(JSON.stringify(MM_INNER_TRADES_EXIT_SELL_LEG)));
 
 async function main() {
   const { validatePack } = require('../src/web/services/StrategyLibraryService');

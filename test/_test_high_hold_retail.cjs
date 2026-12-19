@@ -238,7 +238,7 @@ check('B1 条目存在 / active:false / label / 判据全文 / policy 全豁免+
   });
 });
 check('B2 版本 PT175（PT169=本臂名单参与子句；PT171=T319 续二 mm_early_confirm；PT175=删 T315/T321 休眠类型）+ assertPointTypesValid 过 FA 真键集', () => {
-  assert.strictEqual(POINT_TYPE_VERSION, 'PT267');
+  assert.strictEqual(POINT_TYPE_VERSION, 'PT268');
   assertPointTypesValid([...mkFA().getFactorKeys()]);
 });
 
@@ -252,7 +252,7 @@ check('C1 排位：mm_early_confirm（T319 续二）→ unfired_low_activity →
   assert.strictEqual(ids[idx - 4], 'mm_early_confirm');
   assert.strictEqual(ids[idx + 1], 'normal');
   assert.strictEqual(ids[ids.length - (1)], 'normal');
-  assert.strictEqual(POINT_TYPES.length, 15);
+  assert.strictEqual(POINT_TYPES.length, 16);
 });
 check('C2 缺省有效阶梯不含本类型（对既有活跃类型零行为变化）', () => {
   const eff = effectivePointTypeActive(null);
@@ -438,11 +438,12 @@ check('E1 ★两层同文：注册表判据 ≡ 主包 P27 判据；无算术运
   assert.strictEqual(validatePack(PACK_DEFINITION).valid, true);
 });
 check('E2 腿形状：T371 后买腿 7 条（P20/P22/P23/P26/P27/P29/P31；P27 位置=倒数第三位、P29 倒数第二、P31 末位）/ pointType / first / cards 4 / signalGate', () => {
-  assert.strictEqual(PACK_DEFINITION.buyLegs.length, 8);
-  assert.strictEqual(PACK_DEFINITION.buyLegs[PACK_DEFINITION.buyLegs.length - 4], L27);
-  assert.strictEqual(PACK_DEFINITION.buyLegs[PACK_DEFINITION.buyLegs.length - 3].priority, 29);
-  assert.strictEqual(PACK_DEFINITION.buyLegs[PACK_DEFINITION.buyLegs.length - 2].priority, 31);
-  assert.strictEqual(PACK_DEFINITION.buyLegs[PACK_DEFINITION.buyLegs.length - 1].priority, 32);
+  assert.strictEqual(PACK_DEFINITION.buyLegs.length, 9);
+  assert.strictEqual(PACK_DEFINITION.buyLegs[PACK_DEFINITION.buyLegs.length - 5], L27);
+  assert.strictEqual(PACK_DEFINITION.buyLegs[PACK_DEFINITION.buyLegs.length - 4].priority, 29);
+  assert.strictEqual(PACK_DEFINITION.buyLegs[PACK_DEFINITION.buyLegs.length - 3].priority, 31);
+  assert.strictEqual(PACK_DEFINITION.buyLegs[PACK_DEFINITION.buyLegs.length - 2].priority, 32);
+  assert.strictEqual(PACK_DEFINITION.buyLegs[PACK_DEFINITION.buyLegs.length - 1].priority, 21);
   assert.strictEqual(L27.action, 'buy');
   assert.strictEqual(L27.pointType, ID);
   assert.strictEqual(L27.buyPhase, 'first');
