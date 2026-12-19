@@ -12615,3 +12615,15 @@ AND tradedBlkCount >= 3 AND minMaxBlockSpan >= 3
 **信号构成证据**：early 买信号 811→966（+155，触发 token 数同为 634；单票信号数 1/2/3 次分布 504/83/47 → 406/124/104）；early 成交 165→177（+12），fb hit 118→126；被删硬出口/前提卖腿执行次数消失（T410：noBuyExit 32 / firstBlockExit 18 / slamNoCoverExit 20 / premiseFailExit 25 = 95），改由其它卖腿承接（profitLockExit 188→206、mmBreakdownExit 51→84、mmShapeBreak 58→77、downtrendStopB 19→29 等）。
 
 **结论**：组合臂负向（−1.26 B、ROI −1.21pt、4/5 窗负）；主要拖累是停硬出口后的 regular pit 段（−1.25 B），early 冷却 1s 虽把早买触发/成交次数抬上去但质量摊薄（ROI −1.22pt、净额基本持平）。**未部署主包/未改实盘**；并行初跑三条污染行保留未删（待用户裁定清理）；后续可考虑拆分单变量（只改 P29 冷却 / 只停 premiseFailExit）再验。
+
+
+## T416 快出内盘强势做市币 `market_maker_rhythm_pit` 触发判据追加市场流动性门 `marketBnbPerWallet10m >= 0.26`（PT269 → PT270；主包 v170 → v171 待部署）
+
+**用户裁定（2026-12-19，承接 T413 因子扫描）**：「我觉得 marketBnbPerWallet10m >= 0.26 可以落，主要是，这一臂要求是流动性特别强，庄尽量不给散户多少筹码，快速出内盘，所以流动性要特别充裕，要有钱，而每个钱包花费，应该是这个的好代理。但这里请不要误伤任何出内盘的票，阈值落得谨慎一些。」
+
+**改动**：`src/market-analysis/point-type-router.js` `market_maker_rhythm_pit.condition` 在 `currentVsLaunchPct >= 238.92 AND currentVsLaunchPct <= 600` 之后追加 `AND marketBnbPerWallet10m >= 0.26`（其余子句/policy 不动；`market_maker_low_pit` 仍 active:false 留档不动）；主包 `scripts/deploy-trading-strategy.cjs` P20 condition 两层同文（主包 v170 → **v171**）；`POINT_TYPE_VERSION` **PT270**；`FACTOR_PREBUY_VERSION` FP135 不变（无新因子键，`marketBnbPerWallet10m` 为既有 FA 市场截面键，来自 `_getMarketSnapshot` 近 10 分钟全市场成交额÷活跃钱包数）。
+
+**「不误伤出内盘票」核对（T410 五窗 17 条 rhythm 信号）**：有毕业（graduation）事件的 4 票全部保留且全部过线——C20BNB `marketBnbPerWallet10m`=0.3021（最低，距 0.26 余量 +0.042 / +16%）、who 0.6685、牛回 0.6821、galaxycoin 0.8510；被 0.26 门剔除的 6 回合全部**非毕业**且全部亏损：如意羊 0.1917(−0.0725)、GRINCH 0.1999(−0.0672)、4 0.2218(−0.0025)、CAS20 0.2381(−0.0493)、BUBBLE 0.2401(−0.0707)、MEME年度报告 0.2592(−0.0280)。阈值取 0.26（不是扫描最紧的 0.2674，保留 红包 0.2674 与全部毕业票）。
+**静态影响（T410 16 回合→10 回合）**：保留 10 回合 / 7 胜（胜率 43.75%→70.0%）/ +0.8808 B（+0.5906→+0.8808）/ 成本 3.20→2.00 / ROI 18.46%→44.04%；逐窗保留净额 w0 +0.3276（原 +0.1897）/ w1 +0.5948（原 +0.5149）/ w2 −0.0416（原 −0.1140），三窗全不差。⚠仍为 16 回合小样本静态扫描结果，门值效果待后续引擎五窗 A/B 验证。
+
+**单测**：`_test_mm_regular_type`（OLD_COND/BOTH 快照键 +20 键）、`_test_mm_split_t409`（A5/A7/A17 边界 0.26/0.259/null fail-closed）、`_test_factor_gate_categories`（SNAP_MM 补 marketBnbPerWallet10m=0.55 + chip）及全部 PT270 版本锁更新通过；主包 dry-run 校验通过。
