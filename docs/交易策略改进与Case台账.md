@@ -12965,3 +12965,16 @@ AND tradedBlkCount >= 3 AND minMaxBlockSpan >= 3
 - **单测**：`_test_mm_top2_bundle_hold_low` 8/8（真值表改为 famousLifetimeBuyBnb：0/0.999 命中、恰线 1.0 豁免、缺失/NaN fail-open）；63 个版本锁 FP139/PT277 同步；相关 79 单测全绿（`_test_prior_buyers_gone_arm` 白名单补 277/139）。
 - 主包零改动不部署；引用实验重启后加载 PT277 / FP139。
 
+### T422 续一 GMGN 画像补全（只补热门缺失）+ 机器名单 v3 + `machineNetBuy180` 0.45 阈值复核（2026-12-19 用户「更新一下最新的 GMGN profile（只补充热门且没有画像的，我预计一两千？），看看阈值是不是依然合适」）
+
+- **画像补全范围**：182 只读扫描 `wss_price_ticks`（id>12373423 = 2026-12-12T00:00Z 起；buy/sell，bnb_amount≥0.01 与现行画像回填口径一致）→ 50,243 个活跃钱包；与 `gmgn_wallet_profiles` 现表 14,450 址比对：已在库 9,571、缺画像 40,672。热门口径沿用画像库 `tokens` 优先：缺失钱包中独立 token 数 ≥10 共 **2,157 址**（tokens≥11 为 1,915；tokens≥15 为 1,253），全部为「只补缺失」、不刷新存量行。
+- **补全结果**：GMGN 30d `getWalletStats` 逐钱包拉取 2,157/2,157 成功（empty 0 / fail 0；中途 429 一次自动退避 30s）；`gmgn_wallet_profiles` 14,450 → **16,607** 行；新命中 tags `{arbitrager,sandwich_bot}` **176 址**。
+- **机器名单 v3**：`scripts/build-machine-wallets-roster.cjs` dry-run：tags 提取 1,734 址（v2 1,558 +176，removed 0）→ 写入 `config/rosters/machine-wallets.json` **v3**（2026-12-19；FA 启动加载静态快照，进程重启生效）。
+- **重算与复核（182）**：旧 v2 名单复现口径先对 T410 regular 211 回合校验——按 fire 时刻 `at`、`idleSecSinceLastTick` 定末秒、`currentPriceBnb` 匹配触发块（排除同秒后续块），尘门 0.001、整秒 timestamp、`sender||trader`、买正卖负，**211/211 与原 `metadata.trendFactors.machineNetBuy180` 逐位一致**。换 v3 名单重算：仅 **7/211** 行数值变化（w0 CC 0.264→0.314、能源币 0.3989→0.4088；w1 got 0.8513→0.9501、uponly 0.5596→0.5854、咣当 0.7094→1.3775；w2 ドッグコイン 1.4442→1.9202；w3 NCI6900 1.6779→1.6884），**无一行跨越 0.45 阈值**；r4>=3 中仅 got/uponly 两行变化且均仍在 0.45 以上。
+- **0.45 阈值结论（新名单 v3，T410 五窗静态）**：
+  - 全部 regular 211：DROP `>=0.45` **73 回合 / 胜 19.2% / 净 −1.540 B / ROI −10.5%**，KEEP 138 / 34.1% / +3.737 B / ROI +13.54%，ΔROI **+8.3pt**，DROP 低于窗基线 5/5、top5 0（与旧名单完全一致）。
+  - 在现行 r4>=3 保留集（127 回合，基线 34.6% / +3.502 B / ROI +13.79%）上：DROP **50 / 22.0% / −0.929 B / ROI −9.3%**，KEEP **77 / 42.9% / +4.431 B / ROI +28.77%**，ΔROI **+15.0pt**，5/5 窗改善、top5 0。
+  - 阈值扫描（新值 0.25~0.80）：0.40 及以下 DROP 窗一致性掉到 ≤4/5 且 top5 出现误伤（0.40 top5=2），0.50→delta 降到 +6.2（全量）/ +11.1（r4>=3），0.55→+3.8/+6.9；**0.45 仍是一致阈值中最优平台顶部**（全量 good top1 T=0.4503；r4>=3 good top1 T=0.4503，另 0.4491 相邻 delta 14.9）。更低阈值（如 ~0.17）原始 ΔROI 更高但窗一致性 4/5 且误伤 3 个 top5 赢家，不取。
+  - **裁定建议**：阈值 0.45 在补全后的画像/名单口径下依然合适（拦截集与结论不变）；仍属 T410 五窗 in-sample 静态证据，落地前按 T420 续二建议跑五窗引擎 A/B。
+- **生效范围**：`config/rosters/machine-wallets.json` v2→v3 仅源码/配置；未重启任何进程（实盘 `00057948` 仍载旧名单与旧 PT258/FP128）。GMGN 画像表更新即时生效于后续查表/画像工具。
+
