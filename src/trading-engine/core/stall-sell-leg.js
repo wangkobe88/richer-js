@@ -19,6 +19,7 @@
  */
 
 'use strict';
+const { isProfitLockExitCondition } = require('../../market-analysis/profit-lock-exit');
 
 const { MARKET_MAKER_BUY_TYPES } = require('../../market-analysis/market-maker-types');
 
@@ -108,8 +109,9 @@ function isStallSellLeg(leg) {
  * T364 特例：`noBuyExit`（T347 做市币成交后无新买盘硬出口——仅做市三类型持仓生效的做市专属硬出口）
  * 归 `mm_exit`（T364 原供 P30 回补；T371 起 P30 `mm_recovery_reentry` 已删除，mm_exit 仅留离场分类留痕）。
  * T360 落定续三（2026-12-17 用户裁定「"高点回撤锁利"这个卖腿，当前所有的策略皆可用」）：`profitLockExit`
- * 条件去掉做市类型前缀后改按签名（同时引用 `mcapPeakBnb` 与 `drawdownFromHighestSinceLastBuy`）归 `mm_exit`
- * （其它做市专属卖腿继续走正向做市类型子句签名）。
+ * 条件去掉做市类型前缀后改按签名归 `mm_exit`（旧包=同时引用 `mcapPeakBnb` 与 `drawdownFromHighestSinceLastBuy`；
+ * T360 落定续六 2026-12-19 分档基准改当前市值后=同时引用 `marketCap` 与 `drawdownFromHighestSinceLastBuy`
+ * 且不含 `boughtByPointType`，见 isProfitLockExitCondition；其它做市专属卖腿继续走正向做市类型子句签名）。
  */
 function classifyExitKind(leg) {
     const text = legConditionTextOf(leg) || '';
@@ -117,7 +119,7 @@ function classifyExitKind(leg) {
     if (text.includes('fallLegSecAfterEntry') || text.includes('fallLegSec')) return 'downtrend';
     if (text.includes('entryWeakZhuangShape')
         || (leg && leg.sellKind === 'detection' && leg.passGate === 'weak_zhuang')) return 'weak_zhuang';
-    if (text.includes('mcapPeakBnb') && text.includes('drawdownFromHighestSinceLastBuy')) return 'mm_exit';
+    if (isProfitLockExitCondition(text)) return 'mm_exit';
     if (MARKET_MAKER_BUY_TYPES.some((t) => text.includes(`boughtByPointType == '${t}'`))) return 'mm_exit';
     if (leg && leg.id === 'noBuyExit') return 'mm_exit';
     return 'other';

@@ -135,7 +135,7 @@ const Legacy = require('./factor-sell-filter');
 const { STALL_SIGNATURE_FACTOR } = require('./stall-sell-leg');
 const { classifySellPointType, STALL_QUIET_HOLD_DEFAULTS, ACTIVITY_HOLD_DEFAULTS } = require('../../market-analysis/sell-point-type-router');
 const { isMarketMakerBuyType } = require('../../market-analysis/market-maker-types');
-const { PROFIT_LOCK_HIGH_TIER_MIN_MCAP, PROFIT_LOCK_HIGH_TIER_EXEMPT_MAX_AGE_SEC } = require('../../market-analysis/profit-lock-exit');
+const { PROFIT_LOCK_HIGH_TIER_MIN_MCAP, PROFIT_LOCK_HIGH_TIER_EXEMPT_MAX_AGE_SEC, isProfitLockExitCondition, profitLockTierBasis } = require('../../market-analysis/profit-lock-exit');
 const { DIP_BOUNCE_EXIT_BUY_TYPE } = require('../../market-analysis/dip-bounce-exit');
 const {
     MM_SHAPE_BROKEN_MIN_SEC, isMmShapeExemptBuyType, isMmDownsideExitLeg,
@@ -175,13 +175,14 @@ const SELL_PASS_GATE_IDS = Object.freeze(['weak_zhuang']);
 /** T269 冲高落袋腿签名（condition 引用 `chg5Pct >=`——短窗上涨；主包=尖刺上涨「冲高落袋 1 卡」。
  *  `chg5Pct < 0` 一类「下跌才卖」的旧腿不匹配（正则要求 >= 比较）） */
 const SPIKE_LEG_SIGNATURE_RE = /\bchg5Pct\s*>=/;
-/** T360 高点回撤锁利腿签名（condition 同时引用持仓期峰市值 `mcapPeakBnb` 与自峰回撤
- *  `drawdownFromHighestSinceLastBuy`）：触发腿身份事实。**分档豁免（T360 落定续二 2026-12-17 用户裁定）**：
- *   - 低两档（mcapPeakBnb < 15：10~15 −35% / <10 −45%）→ 任何过滤门都不拦（famous/smart/machine/recovery 等）；
- *   - 高三档（mcapPeakBnb >= 15：≥40 −15% / 27~40 −20% / 15~27 −25%）→ 仅币龄 `tokenAgeSec` ≤90s 时
+/** T360 高点回撤锁利腿签名（新包：当前市值 `marketCap` + 自峰回撤 `drawdownFromHighestSinceLastBuy`；
+ *  旧包：持仓期峰市值 `mcapPeakBnb` + 自峰回撤；共用 isProfitLockExitCondition）：触发腿身份事实。
+ *  **分档豁免（T360 落定续二 2026-12-17 用户裁定；T360 落定续六 2026-12-19 分档基准同步为当前市值）**：
+ *   - 低两档（分档市值 < 15：10~15 −40% / <10 −45%）→ 任何过滤门都不拦（famous/smart/machine/recovery 等）；
+ *   - 高三档（分档市值 >= 15：≥40 −20% / 27~40 −25% / 15~27 −30%）→ 仅币龄 `tokenAgeSec` ≤90s 时
  *     豁免 famous / 聪明钱 / 机器三在场门；币龄 >90s 后照常被 famous 等门过滤（缺证据 fail-closed 不豁免）。
+ *  分档市值 = 该腿条件实际引用的分档因子：旧包 mcapPeakBnb / 新包 marketCap（profitLockTierBasis）。
  *  与 T257 下跌止损腿同款：写在门里、不进策略包 */
-const PROFIT_LOCK_LEG_SIGNATURE_KEYS = Object.freeze(['mcapPeakBnb', 'drawdownFromHighestSinceLastBuy']);
 /** T363 续五（2026-12-17 用户裁定）：下列买入点类型的 profitLockExit 恢复 famous/smart 两在场门拦截（不再走 profit_lock 签名豁免；machine 仍按原豁免；T360 落定续二低两档 any-gate 豁免优先于本表） */
 const PROFIT_LOCK_FAMOUS_SMART_ENFORCED_BUY_TYPES = Object.freeze(['market_maker_late_pit']);
 /** T269 强下跌趋势门豁免键：policy.strongDowntrend.dumpDropPct（直线砸盘=腿内任意 3 秒窗口跌幅 ≥ 此值；未写=不豁免） */
@@ -337,20 +338,23 @@ function evaluateSellGateArms(cfg, factors, leg, policy = null) {
     // 类型 policy 或实验级覆盖显式写 'active' 才启用）
     const spikeLeg = !!(condText && SPIKE_LEG_SIGNATURE_RE.test(condText));
     const spikeTrimExempt = spikeLeg && !!policy && policy.spikeExempt === 'active';
-    // T360 高点回撤锁利腿：触发腿条件同时引用持仓期峰市值与自峰回撤 → 按分档豁免（触发腿身份事实，
+    // T360 高点回撤锁利腿：触发腿条件引用分档市值与自峰回撤 → 按分档豁免（触发腿身份事实，
     // 与 T257 下跌止损腿同款写在门里、不进策略包；无对应腿时零命中零行为变化）。
-    // T360 落定续二（2026-12-17 用户裁定）：
-    //   - 低两档（mcapPeakBnb < 15：10~15 −35% / <10 −45%）→ 任何过滤门都不拦（profitLockLowTierExempt）；
-    //   - 高三档（mcapPeakBnb >= 15）→ 仅币龄 tokenAgeSec ≤90s 豁免 famous/smart/machine 三门，
+    // T360 落定续二（2026-12-17 用户裁定；T360 落定续六 2026-12-19 分档基准改为当前市值 marketCap）：
+    //   - 低两档（分档市值 < 15：10~15 −40% / <10 −45%）→ 任何过滤门都不拦（profitLockLowTierExempt）；
+    //   - 高三档（分档市值 >= 15）→ 仅币龄 tokenAgeSec ≤90s 豁免 famous/smart/machine 三门，
     //     币龄 >90s 后照常被 famous 等门过滤；tokenAgeSec 缺证据 fail-closed 不豁免。
-    // 缺 mcapPeakBnb / 非有限数 → 两档都不成立（不豁免 fail-closed）。
-    const profitLockLeg = !!(condText && PROFIT_LOCK_LEG_SIGNATURE_KEYS.every((k) => condText.includes(k)));
+    // 分档市值 = 该腿条件实际引用的分档因子（旧包 mcapPeakBnb / 新包 marketCap）；缺值/非有限数 → 两档都不成立（不豁免 fail-closed）。
+    const profitLockLeg = !!(condText && isProfitLockExitCondition(condText));
+    const profitLockTierMcap = profitLockLeg
+        ? (profitLockTierBasis(condText) === 'mcapPeakBnb' ? f.mcapPeakBnb : f.marketCap)
+        : null;
     const mcapPeak = f.mcapPeakBnb;
     const tokenAgeSec = f.tokenAgeSec;
-    const profitLockLowTierExempt = profitLockLeg && isNum(mcapPeak) && mcapPeak < PROFIT_LOCK_HIGH_TIER_MIN_MCAP;
+    const profitLockLowTierExempt = profitLockLeg && isNum(profitLockTierMcap) && profitLockTierMcap < PROFIT_LOCK_HIGH_TIER_MIN_MCAP;
     const profitLockAgeWithin = isNum(tokenAgeSec) && tokenAgeSec <= PROFIT_LOCK_HIGH_TIER_EXEMPT_MAX_AGE_SEC;
-    const profitLockHighTierExempt = profitLockLeg && isNum(mcapPeak)
-        && mcapPeak >= PROFIT_LOCK_HIGH_TIER_MIN_MCAP && profitLockAgeWithin;
+    const profitLockHighTierExempt = profitLockLeg && isNum(profitLockTierMcap)
+        && profitLockTierMcap >= PROFIT_LOCK_HIGH_TIER_MIN_MCAP && profitLockAgeWithin;
     // machine（及其它过滤门）：低两档 ∨ 高三档且币龄 ≤90s 豁免
     const profitLockExempt = profitLockLowTierExempt || profitLockHighTierExempt;
     // T363 续五：market_maker_late_pit 的 profitLockExit 恢复 famous/smart 在场门拦截（其它做市类型维持 profit_lock 豁免）；
@@ -503,7 +507,7 @@ function evaluateSellGateArms(cfg, factors, leg, policy = null) {
 
     return {
         stallLeg, downtrendLeg, spikeLeg, spikeTrimExempt,
-        profitLockLeg, profitLockExempt, profitLockFsExempt, profitLockLowTierExempt, profitLockHighTierExempt,
+        profitLockLeg, profitLockTierMcap, profitLockExempt, profitLockFsExempt, profitLockLowTierExempt, profitLockHighTierExempt,
         dipBounceExitLeg,
         detectionLeg, passGate,
         mmLossBrokenExempt, mmShapeBrokenLongExempt, downtrendConfirmedExempt,
@@ -521,7 +525,7 @@ function evaluateSellGateArms(cfg, factors, leg, policy = null) {
         ev: { pp, curVs, peakPct, chg5, chg30, sinceLast, recentSell, famousCirc, sinceAnyBuy,
             smartSinceLast, smartRecentSell, smartCirc, smartAnyBuy, smartRemain, machNet, fallSec, fallDepth, fallMaxDrop3s,
         entryAct, sinceBuyDd, actBuy, actSell, idleSub, act30, entryWeakZhuang, lastTickBuy,
-        mcapPeak, tokenAgeSec, boughtByPointType: boughtPType, mmShapeBrokenSec },
+        mcapPeak, profitLockTierMcap, tokenAgeSec, boughtByPointType: boughtPType, mmShapeBrokenSec },
     };
 }
 

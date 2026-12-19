@@ -12028,3 +12028,15 @@ AND tradedBlkCount >= 3 AND minMaxBlockSpan >= 3
 - 信号页镜像：`src/web/static/js/experiment_signals.js` 加 `mm_first_big_buy_blocks: 'liquidity'`；模板 `?v=487 → 488`。`scripts/mm-early-study/ab-definition-confirm.cjs` `EARLY_ONLY_ARMS` 追加。
 - 单测：新增 `test/_test_mm_first_big_buy_blocks_arm.cjs`（15 断言：真值表/边界 0.5/0.8/null fail-open/仅早买激活/门层分派/门行/源码锁/真 FA 两套读数+defer 逆序 parity+FactorBuilder 透传）；同步 40+ 相关臂测试版本锁、尾清单、门数（82→83 门码 / 93→94 门行，gate_layer 97→98）、早买 policy 16→17、模板版本 488、`_test_fp_arm_prune`（53）、`_test_famous_behavior_tooltip`（488）。全部改后单测通过（全量套件另有若干与本轮无关的既有失败）。
 - 实盘说明：当前实盘 `00057948` 仍运行启动时 v166/PT258/FP128（未重启）；重启才加载主包 v168/PT262/FP130。引擎 A/B 尚未跑（静态依据已列，可另起五窗回测验证）。
+
+## T360 落定续六 高点回撤锁利卖腿 `profitLockExit` 分档基准 `mcapPeakBnb` → 当前市值 `marketCap`（主包 v168 → v169；2026-12-19 用户裁定「mcapPeakBnb 改为 当前市值」）
+
+*起因（用户看信号页）*：实验 `de54dc95`（t400-w2）PQS `0x0a548ac8…7777` 在 2026-12-13 04:54:58 触发 `profitLockExit`「高点回撤锁利-即刻全清」卖出——买入价 `0.0000058361`、峰价 `0.0000073985`、卖出价 `0.0000044985`，`mcapPeakBnb`=16.355（15~27 档 −30 线）、`drawdownFromHighestSinceLastBuy`=−39.20% → 命中；但当前市值 `marketCap`=9.944 BNB（<10 档 −45 线），用户问「在这个区间不是要下跌 45% 才卖吗」→ 核实分档键旧口径是峰值市值而非当前市值 → 用户裁定「mcapPeakBnb 改为 当前市值」。
+
+*改动*：
+- `src/market-analysis/profit-lock-exit.js`：`tierClause` / `buildProfitLockCondition` 分档键 `mcapPeakBnb` → **`marketCap`**；五档回撤线不变（`PROFIT_LOCK_MCAP_TIERS`：≥40 −20% / 27~40 −25% / 15~27 −30% / 10~15 −40% / <10 −45%）；新增 `isProfitLockExitCondition(condText)` / `profitLockTierBasis(condText)`（新包=marketCap 签名；旧包=mcapPeakBnb 签名兼容）；`PROFIT_LOCK_SELL_LEG` 描述同步。marketCap 缺失 → 全部比较恒 false fail-closed。
+- `src/trading-engine/core/sell-gate-layer.js`：profitLock 腿签名改调 `isProfitLockExitCondition`；分档豁免基准随条件实际引用的分档因子（旧包 mcapPeakBnb / 新包 marketCap；`profitLockTierMcap`）——低两档（<15）全门豁免、高三档（≥15）仅币龄 ≤90s 豁免 famous/smart/machine 不变；`late_pit` 恢复 famous/smart 拦截（T363 续五）不变。
+- `src/trading-engine/core/stall-sell-leg.js`：`classifyExitKind` 改调 `isProfitLockExitCondition`（新包 marketCap+drawdown 归 `mm_exit`，旧包兼容）。
+- `scripts/deploy-trading-strategy.cjs`：`ENTRY_DESC` 追记；主包 `trading-standard-v1` 部署 **v168 → v169**（条件串回读含 `marketCap >= 40` 且不含 `mcapPeakBnb`）；PT262 / FP130 不变。
+- 单测：`test/_test_profit_lock_exit.cjs` 改写为当前市值口径并新增 B2b/C4/C5（PQS 案源：当前市值 9.944 ∧ −39.2% 不命中；旧口径对照命中）/ A6/D16 旧包兼容 + 43 条全通过；`test/_test_mm_shape_monitor.cjs` 主包条件串常量同步。相关单测 `_test_sell_gate_layer` 206 / `_test_sell_debounce_leg_config` 284 / `_test_signals_leg_lookup` 53 / `_test_t280g_bundle_pump_exit` 44 / `_test_strategy_pack` 87 全通过。
+- 实盘说明：主包部署后运行中的实验/实盘需重启才加载新版本；本次不改 PT/FP，不触发买侧。
