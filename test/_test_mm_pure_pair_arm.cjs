@@ -404,7 +404,7 @@ check('C4 与做市四门同清单：链序=卖压门 → 臭名门 → 巨大�
 });
 check('C5 ★T384：注册表真 policy 已停用本臂（普通做市币激活清单不含本臂；resolveGateActivation 原样进 fpActiveArms）', () => {
   const mm = R.POINT_TYPES.find((t) => t.id === 'market_maker_regular_pit');
-  assert.strictEqual(R.POINT_TYPE_VERSION, 'PT272');
+  assert.strictEqual(R.POINT_TYPE_VERSION, 'PT273');
   assert.ok(!mm.policy.factorCheckArmActivate.includes(ARM), 'T384 停用：mm_pure_pair_share 不在普通做市币激活清单');
   assert.ok(mm.policy.factorCheckArmActivate.includes('mm_fast_block_pull') && mm.policy.factorCheckArmActivate.includes('mm_pulse_leg'));
   const act = GL.resolveGateActivation(mm.policy);

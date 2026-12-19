@@ -12760,3 +12760,17 @@ AND tradedBlkCount >= 3 AND minMaxBlockSpan >= 3
 **机制验证**：五窗执行卖腿中 `premiseFailExit`（`sell_18_0`）25 → **1**（仅 w1 夯）；硬出口保留不变：`firstBlockExit` 18→18、`slamNoCoverExit` 20→20、`noBuyExit` 32→38（更多早买确认后仓位进入 noBuyExit 职责）；其余卖腿：profitLockExit 188→189、mmBreakdownExit 51→57、mmShapeBreak 58→58、downtrendStopB 19→20。early 段净额/ROI 改善主要来自避免 24 笔 3 秒前提失效（含 T417 盘点出的花花/熊走/羴等右尾），代价与收益在引擎口径下净正。
 
 **状态**：`63bc5002` 已 push main（含 T415/T416 父链）；**主包 `trading-standard-v1` 仍为 v171（并行 T416 部署），本单不改包；实盘/主树未因本单重启**。T418 结论为单变量正向；合并到当前 main（含 T415/T416）后的整体效果尚未重跑，上实盘前应按红线 15 在 182 主树核对 HEAD/PT272/FP136 并评估是否重启实盘。
+
+
+---
+
+## T419 高点站住臂 `high_hold_retail` 判据追加 `riseLegAmplPct >= 7`（PT273；主包 P27 两层同文 v171 → v172 待部署；2026-12-19 用户「那就先落 < 7%，这里我想直接修改 point Type 判据是否更好，只允许 riseLegAmplPct 符合要求的信号」）
+
+**用户裁定**：落 `riseLegAmplPct < 7%` 控，并选择**直接改 pointType 判据**而不是新增 FP 门臂——只允许当前上涨腿达到要求的信号归 `high_hold_retail`（“整体的思路就成了以一个像样的上涨腿为信号”）。
+
+**口径与实现**：
+- `src/market-analysis/point-type-router.js`：`high_hold_retail.condition` 末尾追加 `AND riseLegAmplPct >= 7`（其余子句不变；触发层/分类层同一判据）；`POINT_TYPE_VERSION PT272 → PT273`。不外挂 FP 臂、`FACTOR_PREBUY_VERSION` 保持 FP136、HHR policy 仍 11 臂不变。
+- `scripts/deploy-trading-strategy.cjs`：主包 `trading-standard-v1` P27 买腿 `condition` 同步追加同一子句（两层同文），`ENTRY_DESC` 加 T419 说明；待部署（v171 → v172）。
+- 边界：`riseLegAmplPct >= 7` 严格数值比较；恰 7 放行、6.99 拒；键缺失/null/非有限数为严格 fail-closed（不归 HHR，落 normal/后续类型），**不加 IS NULL 豁免**——按用户「只允许符合要求」执行。
+- **T410 五窗 HHR 116 回合静态**：拒 32 回合 = 28 个 `riseLegAmplPct < 7`（ROI −0.49%）+ 4 个 null（T410 中 3 胜 / ROI +74%）；保留 84 回合 56.0% / ROI **31.76%**（基线 116 / 53.4% / 25.43%，ΔROI +6.33pt）。对照：若按旧门臂思路 null fail-open 保留则为 88 回合 56.8% / ROI 33.68%；这里按「只允许符合要求」把 null 4 回合也拒掉。
+- **单测**：新增 `test/_test_high_hold_rise_leg_condition.cjs`（6/6：PT273/FP136、HHR 判据末尾、P27 同文、FA 键存在、边界 7/6.99/null、classify 端到端、policy 11 臂不变）；`_test_high_hold_retail` 同步判据全文与边界/null/D1/D2/D2c/D5/F1 夹具；PT272→PT273 相关 49 个受影响单测通过。
