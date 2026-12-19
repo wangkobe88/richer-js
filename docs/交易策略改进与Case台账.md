@@ -12683,3 +12683,19 @@ AND tradedBlkCount >= 3 AND minMaxBlockSpan >= 3
 - **下界不能抬**：任何抬下界（4/5/6/8/10/12…）KEEP ΔROI 均为负（丢 <4 的 8 回合 ROI +53%、top5 1；丢 <8 的 47 回合 +27%、top5 3），LOO 0/5。
 - **上界/中段**：keep age<X 的扫描 X=8 +21.8pt（top5 误伤 2、w0/w4 变差）、X=10 +14.7pt（top5 1、LOO 5/5、w0 −7.4）、X=12 +9.3pt（top5 1、w0 −10.9）、X=14 +5.7pt（top5 1、逐窗 +5.6/+7.3/+0.2/+14.5/−2.3）、X=16 +3.9pt（top5 1、w4 −7.8）；drop >16 的 84 回合 ROI −0.7%。→「早买好」但大幅含 top5 赢家且与 trig 混杂（T1 占 3~8s 桶 45/47）；**中段 16~20s 是唯一全窗稳定负口袋**（T1 6 回合 +4.2% 弱、T2+ 18 回合 0% 胜 −20.9%），但需复合门（`age >= 16 AND age < 20/25`）且和 tradedBlkCount∈[12,20)（−6.4~−6.6%）、minMaxBlockSpan∈[12,16)（−10.7%）是同一族效应，须引擎 A/B 判独立性。
 - 交叉表（cv×age）：[80,95) 在 5 个 age 列全负/持平（−3/−8/+1/−24/−11%），说明低 cv 坏效应不靠 age 解释；age 16-25 列除 cv≥170（+10%，n=7）外全负；age 3-8 列以 cv [95,110) +67%（n=10）、[130,170) +51%（n=10）最好。
+
+
+---
+
+## T415 高点站住臂 `high_hold_retail` 新增「首笔高市值回落」门 `high_hold_launch_mcap_dump`（FP136 / PT271；2026-12-19 用户「先把这个给控一下 http://localhost:3010/token-ticks?token=0x5a450496…7777 从特别高的市值下来就不要买了」）
+
+**用户裁定与案源**：用户看 LABUBU `0x5a4504967c513ad8d8a548a6c29d258fc6d47777`（T410 w1，HHR 首触成交，ROI −38.61%）token-ticks：**特别高的市值下来就不要买了**。案源 fire 因子表（T410 w1 `754fb83e`）：`marketCap=20.665 BNB`、`firstPrice=1.6528746e-5`、`currentPrice=8.976799e-6`、`earlyReturn=−45.6898%`、`mcapFromPeakPct=45.97`；首笔成交价折算市值 = `marketCap × firstPrice / currentPrice = 38.05 BNB`，首笔/峰值时间 05:32:52，HHR 买点 05:36:46（tokenAge 297.65s）。
+
+**口径辨析（为什么不是「历史峰值高 + 回撤」）**：T410 HHR 116 回合里，历史峰值市值（`marketCap/(1−mcapFromPeakPct/100)`）≥30 BNB 的有 11 回合，胜率 63.6% / ROI 71.97%（含 HEARTBEAT / QARC / MIND / QI / 早安暴富 / 暴力雪球等大赢家），拿「峰值高 + 回撤」当门会误杀大赢家、拖累 HHR ROI；LABUBU 的独特点是**首笔就开在 38.05 BNB（高于 HHR 市值上限 25 BNB）并低于首笔价 45.69%**——其余 115 回合首笔折算市值最高仅 11.3 BNB、`earlyReturn<=0` 仅 LABUBU 1 回合。故门定义为「首笔高市值开盘后回落」，不伤害先涨后跌票。
+
+**改动**：
+- `src/market-analysis/factor-pre-buy-check.js`：`FACTOR_PREBUY_VERSION FP135→FP136`；新增常量 `HIGH_HOLD_HIGH_LAUNCH_MIN_MCAP_BNB=25`、`HIGH_HOLD_HIGH_LAUNCH_MAX_EARLY_RETURN_PCT=0` 与纯函数 `armHighHoldLaunchMcapDump(tf)`：`launchMarketCapBnb = marketCap × firstPrice / currentPrice > 25 ∧ earlyReturn < 0 → hit`；任一键缺席 / 非有限数 / 首笔或现价非正 → fail-open 不命中；读数 `{hit, launchMarketCapBnb, earlyReturn}`。注册显式激活臂 `high_hold_launch_mcap_dump`（类别 `entry`，label「点位形态·首笔高市值回落」），加入 `GATE_ARM_CODES` / `ACTIVATION_ONLY_ARM_CODES` 末位、`onlyHits` / `buildFactorGates` 接线与门行展示（值：首笔折算市值 … BNB｜较首笔 …%）。
+- `src/market-analysis/point-type-router.js`：`POINT_TYPE_VERSION PT270→PT271`（T416 已用 PT270）；`high_hold_retail.policy.factorCheckArmActivate` 末位追加 `high_hold_launch_mcap_dump`（现 11 臂）；触发层 condition 与主包零改动（主包 v171 保持）。
+- 前端镜像：`src/web/static/js/experiment_signals.js` 增加 `high_hold_launch_mcap_dump: 'entry'`；`src/web/templates/experiment_signals.html` `experiment_signals.js?v=492→493`。
+- **T410 五窗 HHR 116 回合静态**：命中仅 LABUBU 1 回合（0 胜 / ROI −38.61%）；保留 115 回合 / 胜 62（53.9%）/ ROI **25.99%**（基线 116 / 53.4% / 25.43%，ΔROI **+0.56pt**）。无新 FA 键、无主包/策略包改动；已有实验/实盘进程需重启加载 PT271/FP136。
+- **单测**：新增 `test/_test_high_hold_launch_mcap_dump.cjs`（10/10：案源帧、恰线严格 >25 / <0、先涨后跌不误伤、缺键 fail-open、真 policy 经门层三元组、非激活路径只展示、门行文案/类别、版本/注册/镜像/源锁）；同步 FP136/PT271/v493 与臂计数/末位偏移的 64 个受影响单测全部通过。

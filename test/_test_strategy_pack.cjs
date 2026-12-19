@@ -411,7 +411,7 @@ async function testE() {
         check('E1c 买腿仅组装未停用腿（1 条 P1）且包缓存数组不被改写（3 条）',
             out.buyStrategies.length === 1 && out.buyStrategies[0].priority === 1 && self._strategyDefinition.buyLegs.length === 3
             && out.sellStrategies === self._strategyDefinition.sellLegs);
-        check('E1d 审计 strategyResolved.pointTypes：source=registry / 未激活=downtrend_recovery_reentry,stall_recovery_reentry,famous_holder_cold_pit,strongbacker_solo_dance,suspected_weak_zhuang,smart_money_trend_climb,steady_trend_climb,late_pit_shakeout_reclaim,unfired_low_activity,high_hold_retail（PT270 两回补停用 + PT216 三类缺省关 + PT225 弱庄缺省关 + T356/T317 + PT257）/ 停用腿 [16,19]',
+        check('E1d 审计 strategyResolved.pointTypes：source=registry / 未激活=downtrend_recovery_reentry,stall_recovery_reentry,famous_holder_cold_pit,strongbacker_solo_dance,suspected_weak_zhuang,smart_money_trend_climb,steady_trend_climb,late_pit_shakeout_reclaim,unfired_low_activity,high_hold_retail（PT271 两回补停用 + PT216 三类缺省关 + PT225 弱庄缺省关 + T356/T317 + PT257）/ 停用腿 [16,19]',
             self._strategyResolved.pointTypes.source === 'registry'
             && self._strategyResolved.pointTypes.inactive.join(',') === 'downtrend_recovery_reentry,stall_recovery_reentry,famous_holder_cold_pit,strongbacker_solo_dance,suspected_weak_zhuang,smart_money_trend_climb,steady_trend_climb,market_maker_low_pit,late_pit_shakeout_reclaim,unfired_low_activity,high_hold_retail'
             && self._strategyResolved.pointTypes.active.includes('market_maker_rhythm_pit')
@@ -496,7 +496,7 @@ async function testE() {
         await call(selfM);
         {
             const outM = build(selfM);
-            check('E7a 主包缺省（无覆盖；PT270 停用 downtrend/stall 两回补 + T410 停低 位做市币后：强势做市币 P20 + 普通做市币 P26 + 后段做市 P31 + 早买 P29 已组装，回补腿 P22/P23、P27、P32、P21 不组装）；审计 disabledLegs=[22,23,27,32,21] / inactive 首位=downtrend_recovery_reentry / source=registry',
+            check('E7a 主包缺省（无覆盖；PT271 停用 downtrend/stall 两回补 + T410 停低 位做市币后：强势做市币 P20 + 普通做市币 P26 + 后段做市 P31 + 早买 P29 已组装，回补腿 P22/P23、P27、P32、P21 不组装）；审计 disabledLegs=[22,23,27,32,21] / inactive 首位=downtrend_recovery_reentry / source=registry',
                 outM.buyStrategies.length === MAIN.buyLegs.length - 5
                 && !outM.buyStrategies.some((l) => l.priority === 21)
                 && outM.buyStrategies.some((l) => l.priority === 26 && l.pointType === 'market_maker_regular_pit')
@@ -551,7 +551,7 @@ function testF() {
         && legs.every((l) => (l.priority in BIND) && l.pointType === BIND[l.priority])
         && legs.filter((l) => l.pointType === undefined).length === 0,
         JSON.stringify(bound.map((l) => [l.priority, l.pointType])));
-    check('F2 绑定类型全在注册表；缺省激活=P20 / P26 / P29 / P31（按包腿顺序）；缺省不激活=P22 / P23 / P27 / P32（PT270 停用 downtrend/stall + high_hold_retail + PT257 波段坑位）',
+    check('F2 绑定类型全在注册表；缺省激活=P20 / P26 / P29 / P31（按包腿顺序）；缺省不激活=P22 / P23 / P27 / P32（PT271 停用 downtrend/stall + high_hold_retail + PT257 波段坑位）',
         bound.every((l) => POINT_TYPES.some((t) => t.id === l.pointType))
         && bound.filter((l) => POINT_TYPES.some((t) => t.id === l.pointType && t.active === true)).map((l) => l.pointType).join(',') === 'market_maker_rhythm_pit,market_maker_regular_pit,mm_early_confirm,market_maker_late_pit'
         && bound.filter((l) => POINT_TYPES.some((t) => t.id === l.pointType && t.active === false)).map((l) => l.pointType).join(',') === 'downtrend_recovery_reentry,stall_recovery_reentry,high_hold_retail,late_pit_shakeout_reclaim,market_maker_low_pit');
