@@ -12454,3 +12454,40 @@ AND tradedBlkCount >= 3 AND minMaxBlockSpan >= 3
 **改动**：`src/market-analysis/point-type-router.js` `market_maker_low_pit.active: true → false`（判据 / policy / 主包 P21 买腿 / 做市类型清单 / 卖侧相关常量全部原样留档，实验级 `--point-types` 可再启用；缺省不组装 P21）；`POINT_TYPE_VERSION` PT268 → **PT269**。主包 `trading-standard-v1` 定义不变（仍 v170，P21 留包内按未激活类型不组装）；快出内盘 `market_maker_rhythm_pit`（curVs ≥238.92）与 `mmInnerTradesExit` 照常生效。缺省激活类型 = rhythm / regular / mm_early_confirm / market_maker_late_pit / normal（+ 实验级 HHR）；中间带 (100,238.92) 与低位带（≤100）均不再被旧 rhythm 体系覆盖。
 **单测**：`_test_mm_split_t409.cjs` 更新 A2/A4（low active:false、显式覆盖可启用）；`_test_mm_regular_type`、`_test_point_type_router`（G12 缺省未激活清单加 low）、`_test_point_types_picker`（A8/A9/A11：activeN 6→5、disabledLegs 增 P21）、`_test_strategy_pack`（E1d/E7a/F2：disabledLegs `[22,23,27,32,21]`、P21 不组装）及全部 PT269 版本锁更新通过；其余受影响单测复跑通过。
 **影响**：新实验/无实验级覆盖默认不买低位带（与 T409 回测不同——T409 五窗回测是在 PT268 low active 下跑的，已完成的 t409-w0..w4 行保留）；已有实验若显式 `config.pointTypes.active.market_maker_low_pit=true` 仍生效，需改覆盖表才关。主树 182 快进后生效（无需重部署策略包）。
+
+
+---
+
+## T411 高点站住臂 `high_hold_retail` T409 五窗因子扫描（只读，无落地；2026-12-19 用户「对这一轮的 HHR 再做一轮因子扫描，看看当前瓶颈在哪里」）
+
+**口径**：T409 干净五窗（PT268/FP135；w0 `1a07159c` / w1 `28096215` / w2 `8ae737ae` / w3 `37b6498f` / w4 `f90246ff`）执行 HHR 116 回合（逐窗 10/34/29/32/11；与 T409 报告口径一致）。基线 **胜率 53.4% / ROI 25.43%**（逐窗 ROI −8.73% / 18.18% / 24.25% / 51.45% / 6.30%）；逐轮 ROI 中位仅 +2.09%，拿掉前 5 大赢家后 ROI 12.02%（收益高度依赖尾部大赢家）。盈利回合 62 个均值 +64.7%（中位 +24.7%），亏损回合 54 个均值 −19.7%。因子源=`signals.metadata.trendFactors` 的 466 键 fire 快照；扫描脚本/明细在本地 `logs/t409-hhr-scan-20261219/`（不进 git）。
+
+**结构瓶颈①：重触发帧是当前最大低效来源**
+- 首触（triggerNo=1）61 回合：胜率 67.2% / **ROI 44.08%**（剔除组内前 2 大赢家后仍 33.34%）。
+- 重触发（triggerNo≥2）55 回合：胜率 38.2% / **ROI 4.75%**；其中 triggerNo=2 34 回合 41.2% / **−2.12%**（剔除组内前 2 后 −5.78%）；triggerNo=3 21 回合 33.3% / 15.88%（剔除组内前 2 后 26.3% / −4.77%，仅靠夯/QARC 两票）。
+- 重触发链的来路：55 个重触发成交中 **54 个的前序首触信号被 `high_hold_60s_band` 拒**（全 HHR 非成交信号主拒因：`high_hold_60s_band` 906 信号/501 票、`high_hold_peak_dry` 462/247、`high_hold_long_gap` 131/63、`high_hold_mean180_premium` 65/58、`high_hold_holder_shrink` 63/54、`high_hold_thin_turnover` 49/44、`high_hold_gap90` 45/38）。按 [[repeated-trigger-not-rollback]] 红线**不建议回退 maxTriggers/触发配额**；后续只能复核 60s 带门的判据/时点语义，或在重触发帧用因子/门定义区分。
+
+**单因子扫描（探索性；466 键中 311 个≥70% 覆盖数值键参与统计；≥40% 覆盖数值键共生成 34,556 个单边阈值掩码，置换校准未见全局显著）**
+- 置换校准（300 次洗牌，drop_n 8~55 掩码集合）：观测最大 ΔROI +21.02pt，null 中位 +19.07pt / p95 +23.10pt / **p≈0.18**——**没有任何单因子阈值通过多重检验**，以下只能作候选线索，落线前必须引擎 A/B。
+- 候选门（DROP=拟拦组，KEEP=其余；先胜率后 ROI；ΔROI=KEEP 相对基线 25.43% 的提升）：
+
+| 候选（现有 FA 键，零新键） | DROP 组 | KEEP 组 | ΔROI | 备注 |
+|---|---|---:|---:|---|
+| **`holderFastDrawdownDropBlocks == 1`**（T404 持有者快速回撤 episode 跨块数=1；null/2/3 fail-open） | 45 回合 46.7% / **3.86%** | 71 回合 57.7% / **39.10%** | **+13.7pt** | 最干净：离散自然切点（值 1/2/3/null，2 档 66.7%/64.9%、null 60%/32.2%）；5/5 窗 KEEP ROI 均改善；保留前 5 大赢家（掉前 10 的 HEARTBEAT/暴力雪球，二者 fd=1）；首触/重触发两侧都改善（KEEP 首触 44 回合 65.9%/50.74%、重触发 27 回合 44.4%/20.14%）；现无 HHR 门臂 |
+| **`top1HolderSupplyPct` 低**（头号持筹占总量；≤4.0% / ≤4.33% / 平台 3.5~5.0%） | ≤4.0%：42 回合 47.6% / **3.86%**；≤4.33%：46 回合 45.7% / **1.82%** | ≤4.0%：74 回合 56.8% / **37.67%**；≤4.33%：70 回合 58.6% / **40.94%** | **+12.2pt / +15.5pt** | 平台 3.5~5.0% KEEP ROI 33~43%；4.33% 保留全部前 10 赢家（夯 4.372 当前 4.5% 仍 38.5% 可接受，非硬 cliff）；4/5 窗改善（w0 仅 5 回合仍负）；首触/重触发两侧都改善（KEEP 35/35：77.1%/72.64% 与 40.0%/9.25%）；同族 `top2HolderSupplyPct≤7.03`（DROP 41/43.9%/1.43%，KEEP 75/58.7%/38.55%）、`top3HolderShare≤0.091`（DROP 33/45.5%/2.98%，KEEP 83/56.6%/34.36%）同向；机制：无大户托底的高位散户盘站不住 |
+| **`riseLegAmplPct` 低**（当前上涨腿振幅%；≤7.88% / 平台约 6.5~10%） | ≤7.88%：44 回合 45.5% / **1.21%** | 72 回合 58.3% / **40.23%** | **+14.8pt** | null 4 回合保留（75%/74%）；5/5 窗 KEEP ROI 改善；首触/重触发两侧都改善（KEEP 41/31 回合：68.3%/61.30% 与 45.2%/12.36%）；⚠阈值 8% 附近有 cliff：ISO13133（riseAmp 7.98，top1 赢家）刚过 7.88 线，≤8.0 时 DROP 变 45/46.7%/9.44%、KEEP 71/57.7%/35.56%；≤8.5~10 仍有 KEEP 40~42%，但会掉 ISO13133/QARC/分U分麻三个前 10 赢家——需按平台选线而非贴赢家边界（T403 旧扫描同键已记非单调/边界 cliff） |
+| `dumpingBuyerLastSellSec ≥ 238~260s`（最大「先买后卖」钱包最近卖出距今） | ≥238.3s：33 回合 48.5% / **1.83%**（≥260s：29 回合 48.3% / −2.31%） | 83 回合 55.4% / **34.81%**（≥260s：87/55.2%/34.68%） | +9.4pt | null 11 回合保留（72.7%/21.66%）；保留前 10 赢家；首触/重触发两侧都负 ROI；机制解释较弱（大买家已出货较久且无新承接） |
+| `idleSecSinceLastSubstantialTick ≥ 0.9~0.95`（买前距上笔足额 tick 秒数） | ≥0.9：35 回合 45.7% / **6.91%**（≥0.95：33/42.4%/7.11%） | 81 回合 56.8% / **33.43%**（≥0.95：83/57.8%/32.70%） | +8.0pt | 高尾平台 ~0.9~1.0 仍稳；5/5 窗 KEEP 改善；掉了 QARC（1.0，top8）等前 10 2 票；机制：买点前即时买盘断档、高位缺乏接力 |
+
+- **需排除/警惕的“假候选”**：
+  - `mmShapeBrokenStrictSec ≥30.1` 表面 ΔROI +21.0pt，但 DROP 55 回合里 54 个是 triggerNo≥2（几乎=重触发代理）——属于变相回退触发配额，不采用。
+  - `anchor15sMaxBuyBnb ≤0.1979`：阈值 0.1979→0.19823 一步从 DROP 14.0% 变 24.6%（多个前 10 赢家恰在 0.198），cliff 伪影。
+  - `maxBlockBuyCircPct ≥24.9`：DROP 15/33.3%/−9.02% 好看，但放宽到 ≥23.8 组内 ROI 变 +25.0%、KEEP 仅 25.5%（刚好避开 CHAINWORKS/HEARTBEAT/分U分麻 24.6/24.7/24.2），不稳健。
+  - `exactRoundTripWalletSharePct ≥52.68`：DROP 19/47.4%/−3.32%、KEEP 31.06%，但平台 51~54% 仅 +4~5pt 且贴近多条赢家边界；次级。
+  - `actAvgTradeBnb ≤0.10`：DROP 59/52.5%/12.52%、KEEP 57/54.4%/38.79%，但非单调（最低 10% 分位组 ROI 33.7%，含 QARC/暴力雪球/HEARTBEAT 三赢家），不采用。
+  - `graduationProgress ≤0.154`、`launchBundleClusterSharePct ≤7.8`、`bundleClusterHoldCircPct ≤11.7`：阈值均紧贴前 10 赢家（ISO13133 0.157、夯 7.9/13.4 等），cliff 风险高，降级。
+  - `market*` 为观察键、不能进 condition/门臂，未纳入候选。
+
+**探索性组合（仅方向，不落线）**：`top1HolderSupplyPct≤4.33 OR holderFastDrawdownDropBlocks==1` → DROP 76 回合 50.0% / 4.81%，KEEP 40 回合 60.0% / **64.61%**（KEEP 首触 23 回合 73.9%/91.36%、重触发 17 回合 41.2%/28.43%；逐窗 KEEP ROI 仅 w0 1 回合不可读）；两键交集仅 15 回合，组合后样本仅 40，过拟合风险高，须引擎 A/B。
+
+**结论/下一步**：当前 HHR 的瓶颈不在 `high_hold_gap90`（其漏拦/归属已复盘），而在①首触被 60s 带拦后重触发帧 ROI 仅 4.75%，②盈利高度依赖少数尾部大赢家（拿掉 top5 ROI 从 25.43% 掉到 12.02%），③已成交池中「持有者快速回撤/无大户托底/上涨腿振幅过小/买前买盘断档」几类低 ROI 票占比高。优先候选=现有 FA 键 `holderFastDrawdownDropBlocks==1` 与 `top1HolderSupplyPct` 低（无需新增 FA 键），其次 `riseLegAmplPct` 低（注意 8% 边界 cliff）；任何落地前须按平台选线 + 引擎五窗 A/B 对拍确认 ROI 与胜率同时可接受（扣 ~7% 磨损）。
