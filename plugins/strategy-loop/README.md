@@ -1,4 +1,4 @@
-# strategy-loop（Claude Code 插件 v0.2.15 · Agent Team 自治交互版）
+# strategy-loop（Claude Code 插件 v0.2.16 · Agent Team 自治交互版）
 
 每日链上策略研究闭环：基于最近 **10 天（5 个连续 48h 窗口）** 跑五窗基线 → 按 pointType 做胜率 / ROI 健康检查（不佳类型自动进入因子过滤分析）→ 结合近期金狗漏买扫描 → 产出策略修改方案 → **Agent 自己开启 A/B、互相交互并把结果汇总给 Lead，持续迭代到最终结论** → 落定（代码 / 注册表 / 策略包 / 台账 / 基线）。
 
@@ -110,6 +110,11 @@ claude --plugin-dir ./plugins/strategy-loop
 - **Track B · 金狗召回改进**（独立流程 `docs/agent-playbooks/flow-golden-dog-recall.md`，`loop-golden-dog-analyst`）：产出 `findings/golden-dog-recall-proposals.json` 两类：`new_point_type`（新 pointType 设计）与 `existing_gate_remove_or_relax`（拆/放宽已有门）；金狗只是发现入口，所有候选必须进入全局全信号池静态 + 全局五窗 A/B + 落定。
 - 两轨候选统一由 Lead 合并 → skeptic pre_ab → `ab-plan.cjs` → `loop-ab-executor`/`loop-backtest-runner` 全局五窗 A/B → post_ab → 落定；报告分 Track A / Track B 两节。
 - 配置：`team.tracks`；新增脚本 `scripts/gate-injury-scan.cjs`。
+
+## 门控简单原则（v0.2.16，2026-12-21 用户裁定）
+
+- 市场剧烈变化，门容易建但拆门麻烦：新门/放宽/判据必须保持简单——优先**单因子单阈值原子门（1 条件）**；必要复合最多「主条件 + 同一机制证据门」2 条件；**禁止多条件 OR 组合臂 / 一条臂多个独立理由**。多个独立有效条件拆成多条独立显式激活臂（可单独开关/拆除）。
+- 配置 `team.gateSimplicity`（`maxConditionsPerArm:2`、`allowOrComposite:false`、`legacyCompositeArms:['mm_early_bad_entry_quality']`）；`proposal-store.cjs` 导出 `assessGateSimplicity(proposal,cfg)`；skeptic pre_ab 对违规 `gate_too_complex`/`multi_or_composite` 须 `revise` 拆原子臂；Lead 不把违规候选送 A/B。既有 6-OR `mm_early_bad_entry_quality` 标 legacy 待原子化，不再新增同类复合门。
 
 ## 每轮 A/B 回测方案规划（v0.2.14）
 

@@ -26,6 +26,9 @@ node plugins/strategy-loop/scripts/gate-injury-scan.cjs \
 
 脚本纯读文件（支持 .jsonl/.jsonl.gz，零 DB 零网络）；输出按 pointType×门臂的 blockedSignals/sole/multi/唯一票/逐窗/ret300 均值中位胜率/max600≥100/误伤嫌疑分/高误伤样例。嫌疑分只用于排序，**不是**拆门裁决。
 
+
+> **门控简单原则（v0.2.16 用户裁定）**：拆门/放宽/豁免提案一次只针对一个原子门臂/阈值/分支；评估复合门（如 legacy `mm_early_bad_entry_quality`）按 6 条子条件/单臂分别给 verdict 与拆分建议；不得新造多条件 OR 复合臂。
+
 ## 检查清单
 
 - [ ] 全门覆盖：目标 pointType `policy.factorCheckArmActivate` 每条已激活门臂都有 `gateInjuryReview`（含 keep/loosen_threshold/remove_gate/exempt_branch/needs_evidence + 理由）；无静默跳过。

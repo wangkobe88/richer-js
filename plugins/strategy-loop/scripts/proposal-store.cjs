@@ -102,6 +102,53 @@ function validatePackage(pkg) {
   return { ok: errors.length === 0, errors };
 }
 
+/**
+ * 门控简单原则评估（v0.2.16，2026-12-21 用户裁定；纯函数，不阻断旧提案）。
+ * 返回 {ok, severity, conditionCount, orCount, andCount, composite, legacyComposite, violations[], warnings[]}。
+ * - 单因子单阈值/单条件 => ok；
+ * - 2 条件 AND 且有证据门语义 => ok（warning 提示确保同一机制）；
+ * - 多条件 OR 组合臂 / >2 条件 => violation（应拆成多条独立显式激活臂；legacyCompositeArms 豁免为 legacy 提醒）。
+ */
+function assessGateSimplicity(proposal, cfg) {
+  const p = proposal || {};
+  const gs = (cfg && cfg.team && cfg.team.gateSimplicity) || {};
+  const maxConditions = gs.maxConditionsPerArm != null ? Number(gs.maxConditionsPerArm) : 2;
+  const allowOr = gs.allowOrComposite === true;
+  const legacyArms = Array.isArray(gs.legacyCompositeArms) ? gs.legacyCompositeArms : [];
+  const ch = p.change || {};
+  const condRaw = ch.condition != null ? ch.condition : (p.condition != null ? p.condition : null);
+  const arm = ch.armName || ch.arm || null;
+  const legacyComposite = !!(arm && legacyArms.includes(arm));
+  if (!condRaw || typeof condRaw !== 'string' || !condRaw.trim()) {
+    return { ok: true, severity: 'not_applicable', conditionCount: 0, orCount: 0, andCount: 0, composite: false, legacyComposite, violations: [], warnings: [] };
+  }
+  // 仅统计顶层（括号外、引号外）的 AND/OR；括号内子表达式折叠为一个子句占位符（避免 (A OR B) 被误算顶层 OR）
+  let s = condRaw;
+  for (let iter = 0; iter < 20; iter++) {
+    const next = s.replace(/\([^()]*\)/g, ' __SUB__ ');
+    if (next === s) break;
+    s = next;
+  }
+  const orParts = s.split(/\bOR\b/i).map((x) => x.trim()).filter(Boolean);
+  const orCount = orParts.length;
+  let andCount = 0;
+  for (const part of orParts) {
+    const ands = part.split(/\bAND\b/i).map((x) => x.trim()).filter(Boolean);
+    andCount += Math.max(0, ands.length - 1);
+  }
+  const conditionCount = orParts.reduce((sum, part) => sum + part.split(/\bAND\b/i).map((x) => x.trim()).filter(Boolean).length, 0);
+  const composite = orCount > 1 || conditionCount > 2;
+  const violations = [];
+  const warnings = [];
+  if (!allowOr && orCount > 1) violations.push(`multi_or_composite(${orCount}_or_clauses)`);
+  if (conditionCount > maxConditions) violations.push(`too_many_conditions(${conditionCount}>${maxConditions})`);
+  if (violations.length === 0 && conditionCount === 2 && orCount === 1) warnings.push('two_condition_and_verify_same_mechanism_or_evidence_gate');
+  if (violations.length && legacyComposite) {
+    return { ok: false, severity: 'legacy_composite', conditionCount, orCount, andCount, composite: true, legacyComposite: true, violations, warnings: [...warnings, 'legacy_composite_needs_atomic_refactor'] };
+  }
+  return { ok: violations.length === 0, severity: violations.length ? 'violation' : (warnings.length ? 'warn' : 'ok'), conditionCount, orCount, andCount, composite, legacyComposite, violations, warnings };
+}
+
 function validateProposalShape(p) {
   const errors = [];
   if (!isObj(p)) return { ok: false, errors: ['提案必须是对象'] };
@@ -327,6 +374,7 @@ function main() {
 }
 
 module.exports = {
+  assessGateSimplicity,
   SCHEMA_VERSION, STATUSES, TRANSITIONS, PROPOSAL_TYPES, SOURCES,
   SKEPTIC_VERDICTS, SKEPTIC_STAGES, TERMINAL_STATUSES,
   validateSkepticVerdict, validatePackage, validateProposalShape,

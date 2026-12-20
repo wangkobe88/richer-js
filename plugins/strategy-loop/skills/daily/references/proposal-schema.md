@@ -1,5 +1,11 @@
 # 提案 / A-B 结果 JSON 形状
 
+## 门控简单原则字段（v0.2.16，2026-12-21 用户裁定）
+
+- 新门/放宽/判据候选必须遵守**原子门控**：`change.condition` 优选 1 条独立条件（单因子单阈值）；必要复合最多 2 条（主条件 + 同机制证据门）；**禁止多条件 OR 组合臂/一条臂多个独立理由**。多个独立条件拆成多条独立显式激活臂（每条可单独开关/拆门）。
+- 必填/建议字段：`change.conditionShape: 'atomic'|'evidence_gated'|'composite_legacy'`、`change.conditionCount: number`、`change.independentClauseCount: number`；新提案不得 `composite_legacy`（仅既有 `mm_early_bad_entry_quality` 等 `team.gateSimplicity.legacyCompositeArms` 登记豁免，需后续原子化）。
+- 可用 `require('plugins/strategy-loop/scripts/proposal-store.cjs').assessGateSimplicity(proposal)` 自检；skeptic 违规应 `revise` 要求拆分，Lead 不送 A/B。
+
 ## 常规分析双轨字段（v0.2.15，2026-12-21 用户裁定）
 
 - `track`：候选所属流程——

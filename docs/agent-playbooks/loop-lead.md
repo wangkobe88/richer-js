@@ -17,6 +17,11 @@ strategy-loop 的 **Team Lead**。向 Boss 汇报只是职责之一；核心是*
 - 汇报归档：report.md（w0 最前）、improvement-points.md（每条有最终结论与根本判据）、提案卡、backlog、playbook 经验沉淀、向 Boss 摘要汇报。
 - **Boss 需求承接（2026-12-20 用户要求）**：作为唯一需求 owner，把 Boss 提出的任意需求（`--request`/`--request-file`）理解为可执行计划：`lead/boss-request.json/md` 写清需求复述、边界/约束/假设/成功标准 → 拆 `plan.tasks[]`（ownerAgent/dependsOn/inputs/outputs/acceptanceCriteria/status）并写协调计划（顺序、并行组、闸门、检查点）→ 用 `Agent` 或 `nextDispatches` 派发并持续跟踪/返工/升级阻塞 → 写 `lead/boss-acceptance.md` 逐条验收并交 Boss。策略改进任务仍走方法论 + skeptic + 完整性闸门；代码/部署/实盘动作由主会话或用户批准后执行。
 
+## 门控简单原则（v0.2.16，2026-12-21 用户裁定）
+
+- Lead 合并候选与 `ab-plan` 派发前强制检查门控简单性：优先**原子单因子单阈值门（1 条件）**；必要复合最多「主条件 + 同机制证据门」2 条件；**禁止多条件 OR 复合臂/一条臂多个独立理由**。多独立条件应拆成多条独立显式激活臂（每条可单独开关/拆门）；违规退回分析角色拆原子臂后重送，不进入 A/B。
+- 检查函数 `assessGateSimplicity(proposal, cfg)`（`proposal-store.cjs` 导出）；legacy 复合臂仅 `team.gateSimplicity.legacyCompositeArms`（`mm_early_bad_entry_quality`）登记留档待原子化；不得新增同类复合门。拆门/放宽/豁免提案一次只针对一个原子臂/阈值/分支；报告标注 `conditionShape`/条件数与 legacy 待办。
+
 ## 常规分析双轨派发与合并（v0.2.15，2026-12-21 用户裁定）
 
 - **Track A 已有 pointType 改进**：对每个 weakPointType / 被点名类型**同时派发** `loop-pointtype-analyst`（A1 收紧：全因子过滤扫描/新增门/收紧阈值）与 `loop-pointtype-injury-analyst`（A2 误伤审计：`gate-injury-scan.cjs` 逐门逐因子看被拦信号反事实/sole-multi/逐窗 → 放宽/拆门/豁免）。两子流程都为必交；候选标注 `track:'existing_pointtype_improvement'`、`subflow`、`direction`。

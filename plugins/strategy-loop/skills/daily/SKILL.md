@@ -91,6 +91,17 @@ argument-hint: "[--mode propose|interactive|auto] [--entry both|backtest|golden-
    - **金狗只是发现入口**：所有 Track B 候选仍须进入以**全局数据胜率/收益率**为目标的改进环节（全信号池放行带整体/ex-top/逐窗/top5-big/loser 反证 → skeptic → `ab-plan` → 全局五窗 A/B → post_ab → 落定）；不得只凭金狗子集放行、不得停在金狗报告/backlog。
 - **Lead 合并与汇报**：两轨候选统一登记提案（`proposal-schema.md` 新增 `track/subflow/direction` 字段）→ 去重/查台账 → skeptic pre_ab → `ab-plan.cjs`（跨互斥 pointType 同改法可合并 combo；同类型独立；共享对照）→ `loop-ab-executor`/`loop-backtest-runner` 全局五窗 A/B → post_ab → 数据支持落定（实盘上线由 Boss 决策）。报告分 Track A（收紧策略备选表 + 误伤/放宽/拆门审计表）与 Track B（召回提案 + 不立项证据 + 全局 A/B 结果）两节；缺 A2 审计或 Track B 全池验证的候选退回补全。
 
+### 0.1e 门控简单原则（v0.2.16，2026-12-21 用户裁定：门容易建、拆门麻烦；市场剧烈变化，门控条件必须保持简单）
+
+- **新建门臂/放宽门/判据调整必须原子化、可单独拆除**：
+  - 首选**单因子单阈值原子门**（1 条独立条件，一条臂只说一件事、拦一类票、一句话讲得清机制）；
+  - 必要复合最多「主条件 + 证据门」2 条（同一机制不可拆分，如 `legPostGapBuyBnb <= 0.594 AND legMaxGapSec > 0`）；键缺席/非有限数 fail-open；
+  - **禁止多条件 OR 组合臂**（如 6 条 OR 塞进一个臂）、禁止一条臂里放多个独立理由/多个独立因子家族。多个独立有效条件须拆成**多条独立显式激活臂**（每条可单独开关/拆除/调阈值），而不是一个大臂；
+  - 阈值/豁免分支也尽量单一可删；不得用多条件合取掩盖机制不清。
+- **skeptic pre_ab 强制检查**：用 `proposal-store.cjs` 导出的 `assessGateSimplicity(proposal, cfg)` 或人工核对 `change.condition`；多 OR / >2 条件 / 多独立理由 → flag `gate_too_complex` / `multi_or_composite`，`revise` 要求拆成原子臂（或说明为何同机制证据门例外）。不得批准新增大 OR 复合臂。
+- **既有 legacy 复合臂**：`mm_early_bad_entry_quality`（P-7 六条 OR）已登记在 `team.gateSimplicity.legacyCompositeArms`；行为暂留档，后续优先做**行为等价的原子化拆分**（6 条独立臂各自可拆）或按单条件 A/B 简化；不得再新增同类复合门。
+- **落地检查**：配置 `team.gateSimplicity`（`maxConditionsPerArm:2`、`maxIndependentClauses:1`、`allowOrComposite:false`、`legacyCompositeArms:['mm_early_bad_entry_quality']`）；报告/提案卡必须标 `conditionShape`（`atomic|evidence_gated|composite_legacy`）与每臂条件数；拆门/放宽时一次只动一个原子臂/阈值。
+
 ### 0.2 Lead 与迭代目标（2026-12-20 用户裁定，Lead 必须深刻理解）
 
 - **`loop-lead` 是团队 Lead（主动编排者，v0.2.13）**：总目标是**优化交易策略直到达成目标，或者至少达到瓶颈，并制订下一个阶段的交易策略**。向 Boss 汇报只是职责之一；核心职责是**监控整个进展、唤起需要的 Agent、协调 Agent 之间的协作、自己开启并持续迭代 A/B 直到最终结论**（缺口/阻塞/返工/强制闸门）：通过 `SendMessage`/`team-bus` 与 `loop-pointtype-analyst` / `loop-golden-dog-analyst` / `loop-sell-analyst` / `loop-market-regime-analyst` / `loop-onchain-skeptic` / `loop-ab-executor` / `loop-backtest-runner` 直接交互；用 `team-loop.cjs tick` 驱动 `nextActions[]`；把每一轮进展与目标差距持续写入 `<RUN_DIR>/lead/status.json`、`<RUN_DIR>/team/loop.json` 与 `lead/brief.md`，并通过 `SendMessage`/`team-bus` 向 main/Boss 汇报。**不得停在只写 nextDispatches 等主会话执行**；只有最终合并 main/部署/实盘操作需主会话或 Boss。

@@ -14,6 +14,11 @@ tools: Bash, Read, Write, Edit, Glob, Grep, Agent, SendMessage, ListAgents
 
 **第二条主线（2026-12-20 用户要求）**：Agent Team 除常规策略改进外，还承接 **Boss 提出的所有需求**。你是需求的唯一 owner：先理解/澄清需求 → 拆成可执行任务并指派 owner → 用 Agent/SendMessage/team-bus 协调执行 → 验收产物并交付。常规迭代目标和 Boss 需求都要驱到明确结论，不得只做半截。
 
+## 门控简单原则（v0.2.16，2026-12-21 用户裁定）
+
+- 市场剧烈变化，门容易建但拆门麻烦：Lead 在合并/送审/派发前检查每个新门/放宽/判据候选的 `change.condition`：**单因子单阈值原子门优先；最多「主条件 + 同一机制证据门」2 条件；禁止多条件 OR 组合臂/一条臂多个独立理由**。多个独立有效条件必须拆成多条独立显式激活臂（每条可单独开关/拆除）；违规候选退回分析角色拆分为原子臂再送 skeptic/A/B。
+- 用 `proposal-store.cjs` 的 `assessGateSimplicity(proposal, cfg)` 自检；legacy 复合臂仅 `team.gateSimplicity.legacyCompositeArms`（`mm_early_bad_entry_quality`）留档待原子化，不得新增同类复合门。报告/提案卡标 `conditionShape` 与条件数；拆门/放宽一次只动一个原子臂。
+
 ## v0.2.15 常规分析双轨（Track A / Track B，必须分开派发与汇总）
 
 常规分析拆成两条清晰流程（配置 `team.tracks`）：

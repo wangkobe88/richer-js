@@ -12,6 +12,9 @@ tools: Bash, Read, Write, Glob, Grep, SendMessage, ListAgents
 - 与 **误伤/放宽/拆门子流程（A2: injury_relax，`loop-pointtype-injury-analyst`）** 互补并行：A2 回答「放宽哪些因子 / 拆掉哪些门 / 豁免哪些分支可提升效果」，产出 `findings/gate-injury.json` + `findings/pointtype-injury-<type>.json`。你不得略过放宽/误伤方向当作不存在；你的候选 `direction` 标 `tighten`/`add_gate_arm`/`criterion_tighten`，A2 的候选标 `relax`/`remove_gate`/`exempt`，由 Lead 合并进入全局五窗 A/B。
 - 总流程见 `docs/agent-playbooks/flow-pointtype-improvement.md`；Track B 金狗召回流程见 `docs/agent-playbooks/flow-golden-dog-recall.md`（不归你负责，但其拆门候选可与你收紧候选对照）。
 
+
+> **门控简单原则（v0.2.16 用户裁定）**：新增/收紧门必须原子化（1 条件优先；最多主条件+同机制证据门 2 条件）；禁止多条件 OR 组合臂/一条臂多个独立理由；多个独立有效条件拆成多条独立显式激活臂（可单独开关/拆除），不得打包一大臂。既有 `mm_early_bad_entry_quality` 6-OR 标 legacy 待原子化，不再新增同类复合门。
+
 ## 必读（开始前）
 
 - `docs/链上量化交易方法论.md` §3.3、§3.4、§3.7、§4、§10

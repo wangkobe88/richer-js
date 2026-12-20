@@ -116,3 +116,8 @@
 | 2026-12-21 | loop-20261220-1355Z | GD-P-3 / GD-P-5 / 金狗 6 新形态 | 金狗误伤/观察 | high_hold_retail / new_shape | G-P-3 gap90 90→180s、G-P-5 thin_turnover 12→20 留观察/补证；6 新形态（pullback_relaunch 76 / instant_spike 24 / fast_ladder 20 / steady_climb 10 / slow_heat 8 / choppy_wave 1）全部不立项 | 观察/不立项 | 逐臂 45 条：keep 42 / needs_evidence 2 / exempt_candidate 1（peak_dry 已 A/B 否决）；全信号池静态 G-P-3 sole ex-top2 −2.64%、G-P-5 −3.53%；逐形态证据见 `findings/golden-dog.json`、`report.md §3.3` |
 | 2026-12-21 | loop-20261220-1355Z | 全因子扫描 backlog/needs_evidence | gate_arm/new_factor | three weak types | 非 rejected 思路共 71 条（含 cardQuota、active:false、各单因子阈值等） | 观察/backlog/待 Boss 裁定（下一轮候选） | 完整清单见 `improvement-points.json/.md`；本轮 ab-plan 选 5 提案执行 20 条 A/B |
 | 2026-12-21 | loop-20261220-1355Z | LIVE-SWITCH | 实盘 | combo 三臂落定（P-7/P-8/P-10；PT285/FP143；主包 v175 零部署） | 旧 25f48868 优雅停止（SIGTERM 2s，DB stopped，持仓/链上尘已核）；新 b549193f 启动（同钱包/6类/0.001x4/GMGN off，PID 4044100，ERROR=0） | **已完成**（PT285/FP143/SPT6/v175；日志/版本/锁核对通过） | live-start-b549193f.out / DB |
+
+## 门控简单原则（2026-12-21 用户裁定）
+
+- 新门必须原子化：单因子单阈值（1 条件）优先；最多主条件+同机制证据门 2 条件；禁止多条件 OR 复合臂/一条臂多个独立理由；多个独立条件拆成多条独立显式激活臂（可单独开关/拆除）。
+- 既有 legacy 复合臂 `mm_early_bad_entry_quality`（P-7 6-OR，T433 已上线）：标 legacy 待后续行为等价拆为 6 条独立原子臂（或按单条件 A/B 简化）；不再新增同类复合门。配置 `team.gateSimplicity`；skeptic pre_ab 违规 `gate_too_complex`/`multi_or_composite` 必须 revise 拆分；检查函数 `proposal-store.assessGateSimplicity`。

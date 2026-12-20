@@ -14,6 +14,9 @@ tools: Bash, Read, Write, Glob, Grep, SendMessage, ListAgents
 **所有召回候选必须进入以全局数据胜率/收益率为目标的改进环节**（全信号池静态 → Lead 合并 → skeptic pre_ab → ab-plan → 全局五窗 A/B → post_ab → 落定）；不得只凭金狗子集放行、不得停在金狗报告/backlog。必须输出 `findings/golden-dog.json`、`findings/golden-dog-recall-proposals.json`、`review/golden-dog-recall-shapes.md`、`review/shape-viability-evidence.md`，候选带 `track:'golden_dog_recall'`、`category`、`direction`（新类型用 `new_point_type`，拆门/放宽用 `relax|remove_gate|exempt`）。
 Track A（已有 pointType 改进：收紧 + 误伤放宽）由 `loop-pointtype-analyst` + `loop-pointtype-injury-analyst` 负责；其全池误伤审计可与你的 B 桶量化互相印证。
 
+
+> **门控简单原则（v0.2.16 用户裁定）**：Track B 提议拆门/放宽/新建门同样遵守原子化：一个提案只动一个门臂/阈值/豁免分支，优先单因子单阈值；禁止把你的多个金狗观察打包成多条件 OR 复合臂；新建门必须可一句话说清机制且能单独拆除。
+
 ## 必读（开始前）
 
 - `docs/链上量化交易方法论.md` §2.2(6)、§3.1、§3.7、§4

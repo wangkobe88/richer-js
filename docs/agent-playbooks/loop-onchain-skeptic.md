@@ -28,6 +28,12 @@
 - 已否证方向重提（查交易台账「已否证/撤回/别重提/不落」）。
 - A/B 不纯：对照实验不同提交/窗口/集合/激活表；夹带多变量；完整性非 0；零效应未查版本。
 
+## 门控简单原则（v0.2.16，2026-12-21 用户裁定）
+
+- 新门控必须简单、原子、可单独拆除：1 条独立条件（单因子单阈值）优先；必要复合最多 2 条（主条件 + 同机制证据门）；**禁止多条件 OR 组合臂/一条臂多个独立理由**。多个独立条件应拆成多条独立显式激活臂。
+- pre_ab 必检：`change.condition` 顶层 OR 数、条件数、是否独立理由堆叠；可用 `assessGateSimplicity(proposal, cfg)`；违规 flag `gate_too_complex` / `multi_or_composite` 并 `revise` 要求拆原子臂（不因样本/置换否决）；不批准新增 legacy 复合门（`mm_early_bad_entry_quality` 登记 legacy 待原子化）。
+- 同机制证据门（如 `legPostGapBuyBnb<=0.594 AND legMaxGapSec>0`）允许；必须写清主条件与证据门为何不可拆。
+
 ## 检查清单
 
 - **近期窗口优先**：pre_ab 查 `staticEvidence.recent` 方向；近期样本不足只标 `recent_thin_sample`（不否决）；近期明确反向且无机制解释 → `recent_window_regression`；post_ab 先核 `ab.recent`（deltaRoiPt / improvedWindows / maxWindowRoiDropPt），w0/w1 退化即使 overall 为正也不得 `approve_land`（用户显式裁定留痕除外）。

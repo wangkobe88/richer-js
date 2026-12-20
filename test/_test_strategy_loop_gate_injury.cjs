@@ -99,7 +99,7 @@ check('gate-injury-scan: pointType 过滤 / minRet / CLI 读写 gz jsonl', () =>
   fs.rmSync(runDir, { recursive: true, force: true });
 });
 
-check('双轨配置/文档：Track A（收紧+误伤放宽）/ Track B（金狗召回）/ 新 agent / v0.2.15 接线', () => {
+check('双轨配置/文档：Track A（收紧+误伤放宽）/ Track B（金狗召回）/ 新 agent / v0.2.16 接线', () => {
   const cfg = JSON.parse(fs.readFileSync(path.join(ROOT, 'plugins/strategy-loop/config.default.json'), 'utf8'));
   assert.ok(cfg.team.tracks && cfg.team.tracks.enabled === true);
   assert.strictEqual(cfg.team.tracks.mode, 'parallel_two_tracks');
@@ -116,7 +116,7 @@ check('双轨配置/文档：Track A（收紧+误伤放宽）/ Track B（金狗�
   assert.ok(B.proposalCategories.includes('existing_gate_remove_or_relax'));
   assert.ok(cfg.team.coreAgents.includes('loop-pointtype-injury-analyst'));
   const pj = JSON.parse(fs.readFileSync(path.join(ROOT, 'plugins/strategy-loop/.claude-plugin/plugin.json'), 'utf8'));
-  assert.strictEqual(pj.version, '0.2.15');
+  assert.strictEqual(pj.version, '0.2.16');
   for (const rel of [
     'plugins/strategy-loop/agents/loop-pointtype-injury-analyst.md',
     'docs/agent-playbooks/loop-pointtype-injury-analyst.md',

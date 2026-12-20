@@ -12,6 +12,9 @@
 - 产出 `gate_arm` / `policy_change` / `criterion_change` / `sell_leg_config` 候选。
 - 输出 `findings/pointtype-<type>.json`。
 
+
+> **门控简单原则（v0.2.16 用户裁定）**：新增/收紧门必须原子化（1 条件优先；最多主条件+同机制证据门 2 条件）；禁止多条件 OR 组合臂/一条臂多个独立理由；多个独立有效条件拆成多条独立显式激活臂，不得打包一大臂。既有 `mm_early_bad_entry_quality` 6-OR 标 legacy 待原子化。
+
 ## 检查清单
 
 - [ ] **全因子覆盖**：消费/生成 `factorCoverage`（scannedKeys 全量、excludedFactors 逐条原因）；`factorReview[]` 对每一个 scanned key 都有 `bestLow/bestHigh` 与 verdict（candidate/no_signal/rejected + reason），不得静默跳过。

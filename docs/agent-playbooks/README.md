@@ -77,3 +77,8 @@
 - 确定性闸门（完整性四条、版本断言、A/B 对比、`decide.cjs`）不下放给 agent。
 - 仅 `loop-ab-executor` 可在隔离提案 worktree/分支 `loop/<runId>/<proposalId>` 执行 git 写（add/commit/push 提案分支）；其余 agent 不得执行 git 写；**任何 agent 不得改 main/合并/推 main/部署主包/操作实盘**（主会话/Boss 批准后执行）。
 - 分析方法论与口径以 `docs/链上量化交易方法论.md` 为准；已知红线不重复。
+
+## 门控简单原则（v0.2.16，2026-12-21 用户裁定）
+
+- 新门/放宽/判据必须原子化：单因子单阈值（1 条件）优先；最多「主条件 + 同机制证据门」2 条件；禁止多条件 OR 复合臂/一臂多独立理由；多个独立条件拆为多条独立显式激活臂（可单独开关/拆除）。
+- skeptic pre_ab 必检（`assessGateSimplicity`；flag `gate_too_complex`/`multi_or_composite`，违规 revise 拆分）；Lead 不送违规候选 A/B；既有 `mm_early_bad_entry_quality` 6-OR 标 legacy 待原子化。
