@@ -45,6 +45,7 @@
 const WebSocket = require('ws');
 const { ethers } = require('ethers');
 const { ROUTER_EVENT_SUBSCRIPTION, extractRouterEventUsers } = require('./router-events.js');
+const latencyTrace = require('../trading-engine/core/latency-trace');
 
 // ── 事件签名（TokenCreated/Bought/Sold 实测验证；LaunchedToDEX/TokenQuoteSet 待大样本确认）──
 const EVENT_SIGS = {
@@ -180,6 +181,9 @@ class FlapAnkrWsCollector {
         this._blockTimes = new Map();
         // 未知块时间的待处理 log
         this._pendingLogs = [];
+        // LAT 埋点：log 到达（_handleLog）时刻表（key=txHash:logIndex）与最近 head 到达时刻
+        this._logArrivals = new Map();
+        this._lastHeadAt = null;
 
         // 去重：(txHash, logIndex) —— 同 tx 可有多条同类型事件（聚合交易）
         this._processedTickKeys = new Set();
@@ -268,6 +272,13 @@ class FlapAnkrWsCollector {
             poolUpdates: 0,
             pendingLogsResolved: 0,
             pendingLogsFallbackRpc: 0,
+            // LAT 埋点（纯进程统计）：pending log 等 head 时长 / quote 换算等待时长
+            pendingWaitCount: 0,
+            pendingWaitMsSum: 0,
+            pendingWaitMsMax: 0,
+            quoteConversionAwaitCount: 0,
+            quoteConversionAwaitMsSum: 0,
+            quoteConversionAwaitMsMax: 0,
             ticksBuffered: 0,
             ticksWritten: 0,
             ticksFlushFailed: 0,
@@ -537,6 +548,7 @@ class FlapAnkrWsCollector {
 
     _handleHead(head) {
         this.stats.headsReceived++;
+        this._lastHeadAt = Date.now();
         const blockNumber = parseInt(head.number, 16);
         const ts = parseInt(head.timestamp, 16);
         if (Number.isNaN(blockNumber) || Number.isNaN(ts)) return;
@@ -555,6 +567,7 @@ class FlapAnkrWsCollector {
             for (const item of this._pendingLogs) {
                 if (this._blockTimes.has(item.blockNumber)) {
                     this.stats.pendingLogsResolved++;
+                    this._recordPendingWait(item);
                     this._processLog(item.logEntry, this._blockTimes.get(item.blockNumber));
                 } else {
                     remain.push(item);
@@ -594,6 +607,7 @@ class FlapAnkrWsCollector {
         for (const item of this._pendingLogs) {
             if (this._blockTimes.has(item.blockNumber)) {
                 this.stats.pendingLogsResolved++;
+                this._recordPendingWait(item);
                 this._processLog(item.logEntry, this._blockTimes.get(item.blockNumber));
             } else {
                 remain.push(item);
@@ -603,6 +617,30 @@ class FlapAnkrWsCollector {
     }
 
     // ═══════════════ logs：事件解码与分发 ═══════════════
+
+    /** LAT：pending log 等块时间的等待时长（receivedAt → 解析出块时间）。 */
+    _recordPendingWait(item) {
+        if (!item || !Number.isFinite(item.receivedAt)) return;
+        const ms = Math.max(0, Date.now() - item.receivedAt);
+        this.stats.pendingWaitCount++;
+        this.stats.pendingWaitMsSum += ms;
+        if (ms > this.stats.pendingWaitMsMax) this.stats.pendingWaitMsMax = ms;
+    }
+
+    _logArrivalKey(logEntry) {
+        const h = logEntry && logEntry.transactionHash;
+        const li = logEntry && logEntry.logIndex != null ? parseInt(logEntry.logIndex, 16) : null;
+        if (!h || li == null || Number.isNaN(li)) return null;
+        return `${String(h).toLowerCase()}:${li}`;
+    }
+
+    _takeLogArrival(logEntry) {
+        const key = this._logArrivalKey(logEntry);
+        if (!key) return null;
+        const at = this._logArrivals.get(key);
+        if (at !== undefined) this._logArrivals.delete(key);
+        return at !== undefined ? at : null;
+    }
 
     _handleLog(logEntry) {
         this.stats.logsReceived++;
@@ -615,6 +653,14 @@ class FlapAnkrWsCollector {
         }
 
         const blockNumber = logEntry.blockNumber != null ? parseInt(logEntry.blockNumber, 16) : null;
+        const arrivalKey = blockNumber != null ? this._logArrivalKey(logEntry) : null;
+        if (arrivalKey) {
+            this._logArrivals.set(arrivalKey, Date.now());
+            if (this._logArrivals.size > 50000) {
+                const keys = [...this._logArrivals.keys()];
+                for (let i = 0; i < keys.length - 25000; i++) this._logArrivals.delete(keys[i]);
+            }
+        }
         if (blockNumber == null) {
             this.stats.decodeFailed++;
             return;
@@ -636,6 +682,7 @@ class FlapAnkrWsCollector {
     async _processLog(logEntry, blockTimeSec) {
         const eventName = TOPIC0_MAP.get(logEntry.topics[0]);
         if (!eventName) return;
+        const wsLogAt = this._takeLogArrival(logEntry);
 
         const data = logEntry.data || '0x';
 
@@ -745,6 +792,7 @@ class FlapAnkrWsCollector {
                     blockTimeMs,
                     txHash: logEntry.transactionHash,
                     logIndex: parseInt(logEntry.logIndex, 16),
+                    wsLogAt,
                 });
                 return;
             }
@@ -880,7 +928,20 @@ class FlapAnkrWsCollector {
                 return { rate: cached.rate };
             }
         }
-        return this._refreshQuoteRate(quote);
+        return this._awaitQuoteWithStats(this._refreshQuoteRate(quote));
+    }
+
+    /** LAT：等待 quote 换算的墙钟时长（TTL 未命中路径；进程统计）。 */
+    async _awaitQuoteWithStats(p) {
+        const t0 = Date.now();
+        try {
+            return await p;
+        } finally {
+            const ms = Math.max(0, Date.now() - t0);
+            this.stats.quoteConversionAwaitCount++;
+            this.stats.quoteConversionAwaitMsSum += ms;
+            if (ms > this.stats.quoteConversionAwaitMsMax) this.stats.quoteConversionAwaitMsMax = ms;
+        }
     }
 
     /**
@@ -1263,6 +1324,12 @@ class FlapAnkrWsCollector {
         const bnbUsd = this._bnbUsd;
         const priceUsd = bnbUsd > 0 ? decoded.priceBnb * bnbUsd : null;
         const receivedAt = Date.now();
+        latencyTrace.noteTick(decoded.token, {
+            blockTimeMs: decoded.blockTimeMs,
+            wsLogAt: decoded.wsLogAt ?? null,
+            emitAt: receivedAt,
+            platform: 'flap',
+        });
 
         // 1) TokenPool 价格更新（只对已在池中的代币；USD 价有效才更新）
         if (this.tokenPool && priceUsd && priceUsd > 0) {

@@ -1,3 +1,4 @@
+const latencyTrace = require('../trading-engine/core/latency-trace');
 /**
  * 买入点位分析服务（BP1 引擎融合，T117 2026-11-05 用户裁定「买入策略整体调整」）
  * ——Jev 驱动的入场时机判定门，镜像 CheatCheckService 骨架裁剪。
@@ -300,6 +301,7 @@ class BuyPointCheckService {
     if (!token) return { ok: false, status: 'error', reason: 'invalid_token' };
     this.stats.gateLayerPrepared++;
     try {
+      latencyTrace.markActive(token, 'settleStartAt', Date.now());
       const waitIdle = this._deps.waitIdle;
       if (waitIdle && this._settleDelayMs > 0) {
         await Promise.race([
@@ -309,6 +311,7 @@ class BuyPointCheckService {
       } else if (this._settleDelayMs > 0) {
         await new Promise((r) => setTimeout(r, this._settleDelayMs));
       }
+      latencyTrace.markActive(token, 'settleDoneAt', Date.now());
       if (typeof opts.pullTicks !== 'function') {
         this.stats.insufficientHistory++;
         return { ok: false, status: 'insufficient_history', reason: 'pullTicks_absent', anchorTickCount: 0 };
@@ -337,6 +340,7 @@ class BuyPointCheckService {
         anchorTickCount: pull.anchorTickCount,
         arbBotWallets: await this._loadArbBotWallets(),
       });
+      latencyTrace.markActive(token, 'prepareDoneAt', Date.now());
       return { ok: true, token, snapshot, pull, meta };
     } catch (e) {
       this.stats.errors++;

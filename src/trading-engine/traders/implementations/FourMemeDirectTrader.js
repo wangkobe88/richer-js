@@ -6,6 +6,7 @@
 const { ethers } = require('ethers');
 const BaseTrader = require('../core/BaseTrader');
 const { assertMinOut } = require('../core/preTradeCheck');
+const latencyTrace = require('../../core/latency-trace');
 
 class FourMemeDirectTrader extends BaseTrader {
     constructor(config = {}) {
@@ -614,6 +615,7 @@ class FourMemeDirectTrader extends BaseTrader {
      * 购买代币（使用 FourMeme TokenManager2）
      */
     async buyToken(tokenAddress, amountIn, options = {}) {
+        latencyTrace.markActive(tokenAddress, 'traderBuyStartAt', Date.now());
         try {
             // 确保 amountIn 是 BigInt 格式（wei）
             let amountInWei = amountIn;
@@ -634,9 +636,11 @@ class FourMemeDirectTrader extends BaseTrader {
 
             // B5 decimals 断言（fail-closed：≠18 拒绝交易防数量错乱）
             await this._assertDecimals18(tokenAddress);
+            latencyTrace.markActive(tokenAddress, 'decimalsDoneAt', Date.now());
 
             // 首先获取价格报价
             const priceQuote = await this.quotePrice(tokenAddress, amountInWei);
+            latencyTrace.markActive(tokenAddress, 'quoteDoneAt', Date.now());
             if (!priceQuote.success) {
                 throw new Error(`无法获取价格报价: ${priceQuote.error}`);
             }
@@ -667,6 +671,7 @@ class FourMemeDirectTrader extends BaseTrader {
 
             // 准备交易参数（B4 动态 gas：链上价≤上限用链上价；gasLimit=估算×1.3 钳 cap）
             const gasPrice = await this._resolveGasPrice(options.maxGasPrice);
+            latencyTrace.markActive(tokenAddress, 'gasPriceDoneAt', Date.now());
             const buyData = platformContract.interface.encodeFunctionData(
                 'buyTokenAMAP(address,uint256,uint256)',
                 [tokenAddress, priceQuote.amountMsgValue || amountIn, minAmountOut]
@@ -676,6 +681,7 @@ class FourMemeDirectTrader extends BaseTrader {
                 options.gasLimit || this.fourMemeConfig.gasLimit,
                 this.fourMemeConfig.gasLimitHardCap
             );
+            latencyTrace.markActive(tokenAddress, 'estimateDoneAt', Date.now());
 
             this.log(`执行购买:`);
             this.log(`   预期获得: ${ethers.formatUnits(priceQuote.amountOut, 18)} tokens`);
@@ -686,7 +692,9 @@ class FourMemeDirectTrader extends BaseTrader {
             // Transfer」启发式——对税币到手量天然免疫）
             const tokenContract = new ethers.Contract(tokenAddress, this.erc20Abi, this.provider);
             const tokenBalanceBefore = await tokenContract.balanceOf(this.wallet.address);
+            latencyTrace.markActive(tokenAddress, 'balanceBeforeDoneAt', Date.now());
 
+            latencyTrace.markActive(tokenAddress, 'signStartAt', Date.now());
             let tx;
             try {
                 // 使用 buyTokenAMAP 函数 - 明确指定重载版本（B2：nonce 守卫）
@@ -716,10 +724,12 @@ class FourMemeDirectTrader extends BaseTrader {
                 ));
             }
 
+            latencyTrace.markActive(tokenAddress, 'broadcastAt', Date.now());
             this.log(`交易已发送，哈希: ${tx.hash}`);
             this.log('等待交易确认...');
 
             const receipt = await this._awaitReceipt(tx, '买入');
+            latencyTrace.markActive(tokenAddress, 'receiptAt', Date.now());
 
             {
                 this.log(`✅ 购买成功！`);
@@ -767,6 +777,7 @@ class FourMemeDirectTrader extends BaseTrader {
      */
     async sellToken(tokenAddress, amountOut, options = {}) {
         // 方法入口日志 - 确保能看到调用
+        latencyTrace.markActive(tokenAddress, 'traderSellStartAt', Date.now());
         this.log(`========== sellToken 被调用 ==========`);
         this.log(`tokenAddress=${tokenAddress}, amountOut=${amountOut}, options=${JSON.stringify(options)}`);
 
@@ -776,6 +787,7 @@ class FourMemeDirectTrader extends BaseTrader {
 
             // B5 decimals 断言（fail-closed：≠18 拒绝交易防数量错乱）
             await this._assertDecimals18(tokenAddress);
+            latencyTrace.markActive(tokenAddress, 'decimalsDoneAt', Date.now());
 
             // 归一化到 wei 域 bigint（B5 重构：三分支统一先归一，单点做 6 位舍入）
             let amountOutWei = amountOut;
@@ -818,6 +830,7 @@ class FourMemeDirectTrader extends BaseTrader {
 
             // 检查代币余额
             const tokenBalance = await tokenContract.balanceOf(this.wallet.address);
+            latencyTrace.markActive(tokenAddress, 'balanceBeforeDoneAt', Date.now());
             this.log(`代币余额: ${tokenBalance} (${ethers.formatUnits(tokenBalance, 18)} tokens)`);
 
             // 安全检查：确保卖出数量不超过实际余额
@@ -847,6 +860,7 @@ class FourMemeDirectTrader extends BaseTrader {
             if (inflightApprove) await inflightApprove;
 
             const currentAllowance = await tokenContract.allowance(this.wallet.address, platformAddress);
+            latencyTrace.markActive(tokenAddress, 'allowanceDoneAt', Date.now());
 
             // 大额一次授权（2026-10-15 GROK 案：旧精确额度=卖出即耗光，每笔卖出重发 approve+等
             // 回执 3.5-8s；flap/four.meme 同口径改 MaxUint256，首卖一笔授权此后恒充足；
@@ -911,6 +925,8 @@ class FourMemeDirectTrader extends BaseTrader {
                 this.log(`预估失败: ${error.message}`, 'warning');
                 // 预估失败不影响继续执行卖出（独立工具路径，无预期锚）
             }
+
+            latencyTrace.markActive(tokenAddress, 'estimateDoneAt', Date.now());
 
             // L1 预成交校验（卖出侧绝对锚，与预估 try-catch 分离——校验拒绝不被预估
             // catch 吞语义）：报价净收入 vs 引擎按信号价推导的预期 BNB。
@@ -1023,7 +1039,9 @@ class FourMemeDirectTrader extends BaseTrader {
             this.log(`交易已发送，哈希: ${tx.hash}`);
             this.log('等待交易确认...');
 
+            latencyTrace.markActive(tokenAddress, 'broadcastAt', Date.now());
             const receipt = await this._awaitReceipt(tx, '卖出');
+            latencyTrace.markActive(tokenAddress, 'receiptAt', Date.now());
 
             {
                 this.log(`✅ 卖出成功！`);

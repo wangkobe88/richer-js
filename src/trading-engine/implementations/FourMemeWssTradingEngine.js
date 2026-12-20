@@ -37,6 +37,7 @@
 const { TradingMode, EngineStatus } = require('../interfaces/ITradingEngine');
 const { AbstractTradingEngine } = require('../core/AbstractTradingEngine');
 const EP = require('../core/entry-premise');
+const latencyTrace = require('../core/latency-trace');
 const { TxSeenSignal } = require('../core/TxSeenSignal.js');
 const { createIpfsCacheWriter } = require('../core/IpfsCacheWriter.js');
 const { BURST_COOLDOWN_DEFAULTS, evaluateBurstCooldown } = require('../core/burst-cooldown-exit');
@@ -103,6 +104,7 @@ class FourMemeWssTradingEngine extends AbstractTradingEngine {
     });
 
     this._isLive = engineConfig.tradingMode === 'live';
+    if (this._isLive) latencyTrace.startEventLoopMonitor();
 
     this.initialBalance = engineConfig.initialBalance || 100;
     this._currentBalance = this.initialBalance;
@@ -1997,6 +1999,7 @@ class FourMemeWssTradingEngine extends AbstractTradingEngine {
    * 卖腿 fire-and-forget（同步事件内不 await）；买腿走去抖调度。
    */
   _onFactorsUpdated({ tokenAddress, factors, tick, tokenState }) {
+    latencyTrace.noteFactorUpdated(tokenAddress, Date.now());
     this.metrics.lastFactorsUpdatedAt = Date.now();
     this.metrics.factorsUpdatedCount++;
 
@@ -2465,6 +2468,7 @@ class FourMemeWssTradingEngine extends AbstractTradingEngine {
     // 不烧叙事直调/GMGN 配额；repeat-buy 再入场同经此路天然覆盖
     if (this._manualBuyLocks.has(tokenAddress)) return;
 
+    latencyTrace.noteFire(tokenAddress, 'buy', Date.now());
     this._evaluateBuyPath(token, factors, tick)
       .catch(e => this.logger.error(this._experimentId, 'BuyEval',
         `${token.symbol || tokenAddress.slice(0, 10)} 买腿评估异常: ${e.message}`));
@@ -2478,6 +2482,9 @@ class FourMemeWssTradingEngine extends AbstractTradingEngine {
    */
   async _evaluateBuyPath(token, factorResults, tick, opts = {}) {
     const tokenAddress = token.token;
+    const _ltHandle = latencyTrace.begin(tokenAddress, 'buy', { at: Date.now(), platform: token.platform || null });
+    latencyTrace.mark(_ltHandle, 'evalStartAt', Date.now());
+    let _ltOutcome = 'blocked';
     const { buildFactorValuesForTimeSeries, buildPreBuyCheckFactorValues } = require('../core/FactorBuilder');
 
     // faState 提升到函数域（活引用零语义变化）：preBuy 块与 CD1 cheat gate/观察点
@@ -2635,6 +2642,7 @@ class FourMemeWssTradingEngine extends AbstractTradingEngine {
 
       let signalId = null;
       if (!opts.resume) {
+      latencyTrace.mark(_ltHandle, 'signalSaveStartAt', Date.now());
       try {
         const { TradeSignal } = require('../entities');
         const tradeSignal = new TradeSignal({
@@ -2682,6 +2690,8 @@ class FourMemeWssTradingEngine extends AbstractTradingEngine {
         });
         signalId = await tradeSignal.save();
         this._registerSignalRow(signalId, tradeSignal._insertedRow);
+        latencyTrace.attachSignalId(tokenAddress, signalId);
+        latencyTrace.mark(_ltHandle, 'signalSaveEndAt', Date.now());
       } catch (saveError) {
         this.logger.error(this._experimentId, 'BuyEval', `信号保存失败 | ${token.symbol} ${saveError.message}`);
         return { success: false, reason: `信号保存失败: ${saveError.message}` };
@@ -2862,6 +2872,8 @@ class FourMemeWssTradingEngine extends AbstractTradingEngine {
         }
         // ↑↑↑ 原门链结束 ↑↑↑
       }
+
+      latencyTrace.mark(_ltHandle, 'gateEndAt', Date.now());
 
       // ── 购买前检查 ──
       let preCheckPassed = true;
@@ -3206,6 +3218,7 @@ class FourMemeWssTradingEngine extends AbstractTradingEngine {
       // signal metadata.gmgnPreBuy 供后续反作弊分析与过滤门升级。
       let gmgnPreBuyInfo = null;
       if (this._gmgnPreBuyEnabled && this._gmgnPreBuyService) {
+        latencyTrace.mark(_ltHandle, 'gmgnStartAt', Date.now());
         try {
           gmgnPreBuyInfo = await this._gmgnPreBuyService.fetchPreBuy(
             token.token, token.chain || 'bsc',
@@ -3223,6 +3236,7 @@ class FourMemeWssTradingEngine extends AbstractTradingEngine {
             summary: null, attention: null, raw: null,
           };
         }
+        latencyTrace.mark(_ltHandle, 'gmgnEndAt', Date.now());
         if (gmgnPreBuyInfo.status === 'ok' && gmgnPreBuyInfo.summary) {
           const s = gmgnPreBuyInfo.summary;
           const wt = s.walletTags || {};
@@ -3273,17 +3287,23 @@ class FourMemeWssTradingEngine extends AbstractTradingEngine {
         }
       }
 
+      latencyTrace.mark(_ltHandle, 'preProcessAt', Date.now());
       const result = await this.processSignal(signal, signalId);
+      latencyTrace.mark(_ltHandle, 'processSignalEndAt', Date.now());
 
       if (result && result.success) {
+        _ltOutcome = 'executed';
         // 持仓锚点价：live 用实际成交价（result.priceUsd），虚拟用信号时刻因子价
         const execPriceUsd = result.priceUsd || latestPrice;
         this._tokenPool.markAsBought(token.token, token.chain, {
           buyPrice: execPriceUsd,
           buyTime: Date.now(),
         });
+        latencyTrace.mark(_ltHandle, 'boughtMarkedAt', Date.now());
         this._tokenPool.recordStrategyExecution(token.token, token.chain, strategy.id);
+        latencyTrace.mark(_ltHandle, 'tokenStatusDbStartAt', Date.now());
         await this.dataService.updateTokenStatus(this._experimentId, token.token, 'bought');
+        latencyTrace.mark(_ltHandle, 'tokenStatusDbEndAt', Date.now());
 
         // FA 持仓锚点（per-position 止盈/止损因子原料；单仓 'default'）。
         // buyPriceBnb = fire 时刻因子价（2026-10-13 口径统一裁定；fire 后市场移动
@@ -3300,6 +3320,7 @@ class FourMemeWssTradingEngine extends AbstractTradingEngine {
           buySignalAt: signal.timestamp instanceof Date ? signal.timestamp.getTime() : Date.now(),
           buyExecutedPriceBnb: result.priceBnb ?? null,
         });
+        latencyTrace.mark(_ltHandle, 'buyStateReadyAt', Date.now());
         // T240 做市专属卖腿：买入臂 pointType 写一次（买成交点；写失败/无类型 no-op）
         this._factorAggregator.markBoughtByPointType(token.token,
           signal?.metadata?.pointType?.type || null);
@@ -3364,6 +3385,18 @@ class FourMemeWssTradingEngine extends AbstractTradingEngine {
       return { success: false, reason: result?.reason || result?.message || '交易执行失败' };
     } finally {
       this._buyingTokens.delete(tokenAddress);
+      const _ltSnap = latencyTrace.finish(_ltHandle, _ltOutcome, Date.now());
+      if (_ltSnap) {
+        try {
+          const _lag = latencyTrace.eventLoopLagP99Ms();
+          this.logger.info(this._experimentId, 'LatencyTrace',
+            `buy ${_ltOutcome} ${token.symbol || tokenAddress.slice(0, 10)} ${latencyTrace.summarize(_ltSnap)}`
+            + (_lag != null ? ` el99=${_lag}` : ''));
+          if (_ltSnap.signalId != null) {
+            this._queueSignalMetadataWrite(_ltSnap.signalId, { latencyTrace: _ltSnap });
+          }
+        } catch (_) { /* 埋点失败绝不影响买路径收口 */ }
+      }
       // T117 收口补丁（2026-11-05）：作弊门超时放行→迟到拉黑在 buying 窗内到达时，
       // _cheatGateLateConsume 的 _cheatExitPosition 因 _buyingTokens 拦截跳过=持仓
       // 滞留缺口（CD158 秒级窗已有；T117 门链串 BP 门放大至 ~30-50s）——买路径
@@ -4190,6 +4223,8 @@ class FourMemeWssTradingEngine extends AbstractTradingEngine {
     }
 
     this._sellingTokens.add(tokenAddress);
+    const _ltHandle = latencyTrace.begin(tokenAddress, 'sell', { at: Date.now(), platform: token.platform || null });
+    let _ltOutcome = 'blocked';
     try {
       this.logger.info(this._experimentId, 'SellEval',
         `${token.symbol} 触发卖出策略: ${strategy.name}${tick ? '' : '（去抖确认后）'} | ` +
@@ -4258,9 +4293,12 @@ class FourMemeWssTradingEngine extends AbstractTradingEngine {
         timestamp: new Date(),
       };
 
+      latencyTrace.mark(_ltHandle, 'gateEndAt', Date.now());
       const result = await this.processSignal(signal);
+      latencyTrace.mark(_ltHandle, 'processSignalEndAt', Date.now());
 
       if (result && result.success) {
+        _ltOutcome = 'executed';
         this._tokenPool.recordStrategyExecution(token.token, token.chain, strategy.id);
         this._sellConfirmDebouncer.clear(tokenAddress);
         // T367 前提失效因子卖腿离场 = 这一轮不算数：撤回本轮「已完成交易对」并复位入场锚
@@ -4310,6 +4348,18 @@ class FourMemeWssTradingEngine extends AbstractTradingEngine {
       return { success: false, reason: result?.reason || result?.message || '卖出执行失败' };
     } finally {
       this._sellingTokens.delete(tokenAddress);
+      const _ltSnap = latencyTrace.finish(_ltHandle, _ltOutcome, Date.now());
+      if (_ltSnap) {
+        try {
+          const _lag = latencyTrace.eventLoopLagP99Ms();
+          this.logger.info(this._experimentId, 'LatencyTrace',
+            `sell ${_ltOutcome} ${token.symbol || tokenAddress.slice(0, 10)} ${latencyTrace.summarize(_ltSnap)}`
+            + (_lag != null ? ` el99=${_lag}` : ''));
+          if (_ltSnap.signalId != null) {
+            this._queueSignalMetadataWrite(_ltSnap.signalId, { latencyTrace: _ltSnap });
+          }
+        } catch (_) { /* 埋点失败绝不影响卖路径收口 */ }
+      }
     }
   }
 
@@ -4526,6 +4576,7 @@ class FourMemeWssTradingEngine extends AbstractTradingEngine {
    * 链上事实优先：记账异常不改变交易成功语义（cash 由 _reconcileLiveCash 对账兜底）。
    */
   async _executeBuyLive(signal, signalId = null, metadata = {}) {
+    latencyTrace.markActive(signal.tokenAddress, 'liveExecStartAt', Date.now());
     try {
       // 非 BNB 计价盘不再拒买（2026-10-14 用户裁定「所有非 BNB 盘都可以买，只要能正常
       // 买入」——推翻同日早些的 BNB-only 防线；买入可行性由 estimateGas 天然保证：多跳
@@ -4560,6 +4611,7 @@ class FourMemeWssTradingEngine extends AbstractTradingEngine {
 
       // 链上资金检查（portfolio cash 是记账镜像，真金白银以链上为准）
       const nativeBalance = new Decimal(await this._trader.getNativeBalance());
+      latencyTrace.markActive(signal.tokenAddress, 'balanceCheckDoneAt', Date.now());
       if (nativeBalance.lt(new Decimal(amountInBNB).plus(this._reserveNative))) {
         return {
           success: false,
@@ -4589,7 +4641,9 @@ class FourMemeWssTradingEngine extends AbstractTradingEngine {
       this.logger.info(this._experimentId, '_executeBuyLive',
         `📡 live 买入 | ${signal.symbol} ${amountInBNB} BNB（滑点 ${this._liveSlippagePct}% gas≤${this._liveMaxGasPriceGwei}gwei）`);
 
+      latencyTrace.markActive(signal.tokenAddress, 'buyCallStartAt', Date.now());
       const buyResult = await this._liveTraderFor(signal.tokenAddress).buyToken(signal.tokenAddress, amountInWei, options);
+      latencyTrace.markActive(signal.tokenAddress, 'buyCallEndAt', Date.now());
       if (!buyResult.success) {
         // preflightReject（gang 1% 帽退款等前置拒单）不计熔断：非 token 买不进，
         // 是金额形状问题——拉黑会永久错过该 token 后续可买的窗口
@@ -4624,6 +4678,7 @@ class FourMemeWssTradingEngine extends AbstractTradingEngine {
       const actualPriceBnb = new Decimal(amountInBNB).div(actualTokenAmount).toNumber();
 
       await this._liveRecordTrade('buy', signal, actualTokenAmount, actualPriceUsd);
+      latencyTrace.markActive(signal.tokenAddress, 'recordTradeDoneAt', Date.now());
 
       const { Trade } = require('../entities');
       const trade = new Trade({
@@ -4659,6 +4714,7 @@ class FourMemeWssTradingEngine extends AbstractTradingEngine {
         },
       });
       const tradeId = await _liveSaveTradeRow(this, trade, 'buy', signal, buyResult.transactionHash || buyResult.txHash || null);
+      latencyTrace.markActive(signal.tokenAddress, 'tradeRowSavedAt', Date.now());
 
       this.logger.info(this._experimentId, '_executeBuyLive',
         `✅ live 买入成交 | ${signal.symbol} tx=${trade.txHash} 得 ${actualTokenAmount} @ ${actualPriceUsd.toExponential(4)} USD`);
@@ -4724,6 +4780,7 @@ class FourMemeWssTradingEngine extends AbstractTradingEngine {
    * 实收 BNB 换算 USD 记账（fee=0）→ Trade 落库。
    */
   async _executeSellLive(signal, signalId = null, metadata = {}, holding, sellPct = 1, traderOverride = null) {
+    latencyTrace.markActive(signal.tokenAddress, 'liveExecStartAt', Date.now());
     const { ethers } = require('ethers');
     // E5：按腿比例卖执行时点余仓（holding.amount 此刻尚未被改写，无需额外快照——
     // PM 部分卖改写在交易返回之后）
@@ -4736,6 +4793,7 @@ class FourMemeWssTradingEngine extends AbstractTradingEngine {
       this._getOnChainTokenBalance(signal.tokenAddress),
       this._liveGraduatedInfo(signal.tokenAddress),
     ]);
+    latencyTrace.markActive(signal.tokenAddress, 'balanceReadDoneAt', Date.now());
     let qtySold = amountToSell;
     if (onChainQty !== null && onChainQty < amountToSell) {
       if (onChainQty <= 0) {
@@ -4809,9 +4867,11 @@ class FourMemeWssTradingEngine extends AbstractTradingEngine {
     this.logger.info(this._experimentId, '_executeSellLive',
       `📡 live 卖出 | ${signal.symbol} ${qtySold}（滑点 ${this._liveSlippagePct}%${pcsRoute ? '，PCS 外盘' : ''}）`);
 
+    latencyTrace.markActive(signal.tokenAddress, 'sellCallStartAt', Date.now());
     let sellResult;
     try {
       sellResult = await (trader || this._liveTraderFor(signal.tokenAddress)).sellToken(signal.tokenAddress, amountOutWei, options);
+      latencyTrace.markActive(signal.tokenAddress, 'sellCallEndAt', Date.now());
     } catch (err) {
       // trader 抛异常也必须转失败结果（不能冒泡到 _executeSell 外层 catch 绕过卖出冷却/熔断）
       this.logger.error(this._experimentId, '_executeSellLive',
@@ -4844,6 +4904,7 @@ class FourMemeWssTradingEngine extends AbstractTradingEngine {
     // 零，下一条全清腿会精确清掉）
     const ledgerQty = sellPct >= 1 ? holdingDec : new Decimal(qtySold);
     await this._liveRecordTrade('sell', signal, ledgerQty, actualPriceUsd);
+    latencyTrace.markActive(signal.tokenAddress, 'recordTradeDoneAt', Date.now());
 
     const { Trade } = require('../entities');
     const trade = new Trade({
@@ -4876,6 +4937,7 @@ class FourMemeWssTradingEngine extends AbstractTradingEngine {
       },
     });
     const tradeId = await _liveSaveTradeRow(this, trade, 'sell', signal, sellResult.transactionHash || sellResult.txHash || null);
+    latencyTrace.markActive(signal.tokenAddress, 'tradeRowSavedAt', Date.now());
 
     this.logger.info(this._experimentId, '_executeSellLive',
       `✅ live 卖出成交 | ${signal.symbol} ${(sellPct * 100).toFixed(0)}%腿 tx=${trade.txHash} 得 ${bnbReceived} BNB @ ${actualPriceUsd.toExponential(4)} USD`);
@@ -5701,11 +5763,15 @@ class FourMemeWssTradingEngine extends AbstractTradingEngine {
         metadata: signalMetadata,
         createdAt: signal.timestamp || new Date(),
       });
+      latencyTrace.markActive(signal.tokenAddress, 'signalSaveStartAt', Date.now());
       signalId = await tradeSignal.save();
+      latencyTrace.markActive(signal.tokenAddress, 'signalSaveEndAt', Date.now());
       signalRow = tradeSignal._insertedRow || null;
       this._registerSignalRow(signalId, tradeSignal._insertedRow);
+      latencyTrace.attachSignalId(signal.tokenAddress, signalId);
     }
 
+    latencyTrace.markActive(signal.tokenAddress, 'processSignalAt', Date.now());
     const signalTime = signal.timestamp || new Date();
     const metadata = {
       signalId,
@@ -5717,6 +5783,7 @@ class FourMemeWssTradingEngine extends AbstractTradingEngine {
         ? { externalMarket: signal.metadata.externalMarket } : {}),
     };
 
+    latencyTrace.markActive(signal.tokenAddress, 'execStartAt', Date.now());
     try {
       if (signal.action.toLowerCase() === 'buy') {
         result = await this._executeBuy(signal, signalId, metadata);
@@ -5726,7 +5793,10 @@ class FourMemeWssTradingEngine extends AbstractTradingEngine {
         result = { success: false, message: `未知动作: ${signal.action}` };
       }
 
+      latencyTrace.markActive(signal.tokenAddress, 'execEndAt', Date.now());
+      latencyTrace.markActive(signal.tokenAddress, 'statusStartAt', Date.now());
       await this._updateSignalStatus(signalId, result.success ? 'executed' : 'failed', result, signalRow);
+      latencyTrace.markActive(signal.tokenAddress, 'statusEndAt', Date.now());
     } catch (error) {
       this.logger.error(this._experimentId, 'processSignal',
         `信号执行失败 | signalId=${signalId} error=${error.message}`);

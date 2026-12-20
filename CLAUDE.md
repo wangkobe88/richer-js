@@ -10,6 +10,7 @@ Richer-js：BSC four.meme + flap + gang meme 币自动交易引擎（BSC-only）
 - **当前最优买卖策略快照**：`docs/当前最优买卖策略.md`（现行最优买/卖腿 condition 全文+机制配置+证据链，版本以 strategy_library 最新版为准；**每次策略演进同步维护**）
 - **聪明钱涌入信号专题台账**：`docs/聪明钱涌入信号专题台账.md`（SI 编号；famous/聪明钱连续涌入备选策略专题，与现行 ladder 体系刻意隔离）
 - **金狗 Case 集合台账**：`docs/金狗Case集合台账.md`（JG 编号；金狗集合 a8414632 的用户观点/数据验证/处理留档——集合=用户筛选高涨幅基准资产、发现系统性误拦用；触发机制改动的 case 同步对应主台账，**集合内新 case 同步追加**）
+- **实盘信号执行延迟专题台账**：`docs/实盘信号执行延迟专题台账.md`（LAT 编号；WSS 到达→触发→决策→广播/确认全链路延迟埋点、基线拆解与逐项优化；**每个延迟改动/实测同步追加**）
 - 现行基线实验 id：auto-memory `current-baseline-experiments`；点位类型缺省激活/判据/策略包以 `src/market-analysis/point-type-router.js` 注册表与 strategy_library 最新版为准（缺省停用 4 类：`strongbacker_solo_dance` / `market_maker_rhythm_pit` / `unfired_low_activity` / `high_hold_retail`）
 - 历史实现：git 历史
 

@@ -24,6 +24,7 @@ const WebSocket = require('ws');
 const { ethers } = require('ethers');
 const { ROUTER_EVENT_SUBSCRIPTION, extractRouterEventUsers } = require('./router-events.js');
 const { p0BnbFromMaxRaising } = require('../market-analysis/launch-price');
+const latencyTrace = require('../trading-engine/core/latency-trace');
 
 // ── 事件签名（Phase 0 验证，全 data 无 indexed）──
 const EVENT_SIGS = {
@@ -164,6 +165,9 @@ class FourMemeAnkrWsCollector {
         this._blockTimes = new Map();
         // 未知块时间的待处理 log
         this._pendingLogs = [];
+        // LAT 埋点：log 到达（_handleLog）时刻表（key=txHash:logIndex）与最近 head 到达时刻
+        this._logArrivals = new Map();
+        this._lastHeadAt = null;
 
         // GMGN 路由事件订阅 subId（sender 回查加速 0b；resolver 存在且开关开才订阅）
         this._routerEventSubId = null;
@@ -232,6 +236,13 @@ class FourMemeAnkrWsCollector {
             poolUpdates: 0,
             pendingLogsResolved: 0,
             pendingLogsFallbackRpc: 0,
+            // LAT 埋点（纯进程统计）：pending log 等 head 时长 / quote 查询等待时长
+            pendingWaitCount: 0,
+            pendingWaitMsSum: 0,
+            pendingWaitMsMax: 0,
+            tokenQuoteAwaitCount: 0,
+            tokenQuoteAwaitMsSum: 0,
+            tokenQuoteAwaitMsMax: 0,
             ticksBuffered: 0,
             ticksWritten: 0,
             ticksFlushFailed: 0,
@@ -492,6 +503,7 @@ class FourMemeAnkrWsCollector {
 
     _handleHead(head) {
         this.stats.headsReceived++;
+        this._lastHeadAt = Date.now();
         const blockNumber = parseInt(head.number, 16);
         const ts = parseInt(head.timestamp, 16);
         if (Number.isNaN(blockNumber) || Number.isNaN(ts)) return;
@@ -510,6 +522,7 @@ class FourMemeAnkrWsCollector {
             for (const item of this._pendingLogs) {
                 if (this._blockTimes.has(item.blockNumber)) {
                     this.stats.pendingLogsResolved++;
+                    this._recordPendingWait(item);
                     this._processLog(item.logEntry, this._blockTimes.get(item.blockNumber)).catch((err) => {
                         this.logger.error('', 'FourMemeAnkrWsCollector', `pending log 回放处理异常: ${err.message}`);
                     });
@@ -551,6 +564,7 @@ class FourMemeAnkrWsCollector {
         for (const item of this._pendingLogs) {
             if (this._blockTimes.has(item.blockNumber)) {
                 this.stats.pendingLogsResolved++;
+                this._recordPendingWait(item);
                 this._processLog(item.logEntry, this._blockTimes.get(item.blockNumber));
             } else {
                 remain.push(item);
@@ -560,6 +574,30 @@ class FourMemeAnkrWsCollector {
     }
 
     // ═══════════════ logs：事件解码与分发 ═══════════════
+
+    /** LAT：pending log 等块时间的等待时长（receivedAt → 解析出块时间）。 */
+    _recordPendingWait(item) {
+        if (!item || !Number.isFinite(item.receivedAt)) return;
+        const ms = Math.max(0, Date.now() - item.receivedAt);
+        this.stats.pendingWaitCount++;
+        this.stats.pendingWaitMsSum += ms;
+        if (ms > this.stats.pendingWaitMsMax) this.stats.pendingWaitMsMax = ms;
+    }
+
+    _logArrivalKey(logEntry) {
+        const h = logEntry && logEntry.transactionHash;
+        const li = logEntry && logEntry.logIndex != null ? parseInt(logEntry.logIndex, 16) : null;
+        if (!h || li == null || Number.isNaN(li)) return null;
+        return `${String(h).toLowerCase()}:${li}`;
+    }
+
+    _takeLogArrival(logEntry) {
+        const key = this._logArrivalKey(logEntry);
+        if (!key) return null;
+        const at = this._logArrivals.get(key);
+        if (at !== undefined) this._logArrivals.delete(key);
+        return at !== undefined ? at : null;
+    }
 
     _handleLog(logEntry) {
         this.stats.logsReceived++;
@@ -571,6 +609,15 @@ class FourMemeAnkrWsCollector {
         }
 
         const blockNumber = logEntry.blockNumber != null ? parseInt(logEntry.blockNumber, 16) : null;
+        const arrivalKey = blockNumber != null ? this._logArrivalKey(logEntry) : null;
+        if (arrivalKey) {
+            this._logArrivals.set(arrivalKey, Date.now());
+            if (this._logArrivals.size > 50000) {
+                // 防未知路径残留（正常每条 log 只在 _processLog 取走一次）
+                const keys = [...this._logArrivals.keys()];
+                for (let i = 0; i < keys.length - 25000; i++) this._logArrivals.delete(keys[i]);
+            }
+        }
         if (blockNumber == null) {
             this.stats.decodeFailed++;
             return;
@@ -595,6 +642,7 @@ class FourMemeAnkrWsCollector {
     async _processLog(logEntry, blockTimeSec) {
         const eventName = TOPIC0_MAP.get(logEntry.topics[0]);
         if (!eventName) return;
+        const wsLogAt = this._takeLogArrival(logEntry);
         const data = logEntry.data || '0x';
         const blockNumber = parseInt(logEntry.blockNumber, 16);
         const blockTimeMs = blockTimeSec * 1000;
@@ -676,6 +724,7 @@ class FourMemeAnkrWsCollector {
                     blockTimeMs,
                     txHash: logEntry.transactionHash,
                     logIndex: parseInt(logEntry.logIndex, 16),
+                    wsLogAt,
                 });
                 return;
             }
@@ -830,6 +879,12 @@ class FourMemeAnkrWsCollector {
         const bnbUsd = this._bnbUsd;
         const priceUsd = bnbUsd > 0 ? decoded.priceBnb * bnbUsd : null;
         const receivedAt = Date.now();
+        latencyTrace.noteTick(decoded.token, {
+            blockTimeMs: decoded.blockTimeMs,
+            wsLogAt: decoded.wsLogAt ?? null,
+            emitAt: receivedAt,
+            platform: 'fourmeme',
+        });
 
         // 1) TokenPool 价格更新（只对已在池中的代币；USD 价有效才更新。
         //    AVE 专属因子 txVolumeU24h/holders/tvl/fdv 不再由价格轮询注入，由 FA 从 tick 自建）
@@ -1231,7 +1286,7 @@ class FourMemeAnkrWsCollector {
         const cached = this._tokenQuote.get(token);
         if (cached !== undefined) return cached;
         const inflight = this._tokenQuoteInflight.get(token);
-        if (inflight) return inflight;
+        if (inflight) return this._awaitQuoteWithStats(inflight);
 
         const p = (async () => {
             this._ensurePcsContracts();
@@ -1279,9 +1334,22 @@ class FourMemeAnkrWsCollector {
 
         this._tokenQuoteInflight.set(token, p);
         try {
-            return await p;
+            return await this._awaitQuoteWithStats(p);
         } finally {
             this._tokenQuoteInflight.delete(token);
+        }
+    }
+
+    /** LAT：等待盘型查询/换算的墙钟时长（cache miss 路径；进程统计）。 */
+    async _awaitQuoteWithStats(p) {
+        const t0 = Date.now();
+        try {
+            return await p;
+        } finally {
+            const ms = Math.max(0, Date.now() - t0);
+            this.stats.tokenQuoteAwaitCount++;
+            this.stats.tokenQuoteAwaitMsSum += ms;
+            if (ms > this.stats.tokenQuoteAwaitMsMax) this.stats.tokenQuoteAwaitMsMax = ms;
         }
     }
 

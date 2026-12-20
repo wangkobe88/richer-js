@@ -17,6 +17,7 @@ const baseConfig = require('../../../config/default.json');
 // T157 因子卖出过滤门 → SPT/SG1 卖出过滤门层引擎入口（卖出点位类型归类 + 五门恒算决策；
 // core/factor-sell-filter 留作对拍基线与拦截行 info 来源——包装层决策来源唯一=本入口）
 const { judgeSellGateLayer } = require('./sell-gate-layer');
+const latencyTrace = require('./latency-trace');
 // T245 上涨趋势十键观察门（policy skip 分支附加；market-analysis 纯函数——无环）
 const { buildTrendValueGates, stripConfirmGateSkipArms } = require('../../market-analysis/factor-pre-buy-check');
 // T253 因子过滤门层决策核（纯函数）：全因子代包的买信号门链由 _gateLayerEvaluate 统一编排
@@ -2024,6 +2025,7 @@ class AbstractTradingEngine extends ITradingEngine {
    *   t189SbwBurst:boolean, activation:Object, gateLayer:Object, sections:Object}>}
    */
   async _gateLayerEvaluate(tokenAddress, token, faState, signalId, strategy, factorResults, ctx = {}) {
+    latencyTrace.markActive(tokenAddress, 'gateStartAt');
     const bpSvc = this._buyPointCheckService;
     const cheatSvc = this._cheatCheckService;
     const activation = GL.resolveGateActivation(ctx.pointTypePolicy);
@@ -2051,6 +2053,7 @@ class AbstractTradingEngine extends ITradingEngine {
       pullTicks: (t, a) => this._gateLayerPullTicks(t, a),
       ...(anchorMs ? { anchorMs } : {}),
     });
+    latencyTrace.markActive(tokenAddress, 'prepareDoneAt');
     const prepOk = prep.ok === true;
 
     // ② 四门恒算（同一份快照）。FP：类型直通=全臂原样算（门行整体去激活）；作弊类/臂差集
@@ -2074,15 +2077,18 @@ class AbstractTradingEngine extends ITradingEngine {
         pruneInactiveArms: true,
         trendFactors: ctx.fireFactors,
       });
+      latencyTrace.markActive(tokenAddress, 'fpDoneAt');
       if (this._actFrontGateEnabled === true) {
         af = await cheatSvc.evaluateActFront(tokenAddress, meta, context, { prebuilt: prep });
       }
+      latencyTrace.markActive(tokenAddress, 'afDoneAt');
     }
     try {
       cheat = await cheatSvc.gateBuyPoint(tokenAddress, {}, { experimentId: this._experimentId, signalId }, {});
     } catch (e) {
       cheat = { status: 'fail', reason: 'factor_error' };
     }
+    latencyTrace.markActive(tokenAddress, 'cheatDoneAt');
     // ②b TPA 持仓因子门（惰性：仅 policy 激活 ∧ FP 有效通过才计算——资源只在信号上消耗；
     //     取数独立于门层快照：live=内存 tick 缓冲 / 回测=内存钱包索引，信号时刻零 DB）
     let tpa = null;
@@ -2105,6 +2111,7 @@ class AbstractTradingEngine extends ITradingEngine {
     if (prepOk) {
       bp = await bpSvc.evaluateFactorBp(prep, context, { stuffingOnly: plan.stuffingOnly, writeRow: plan.writeBpRow });
     }
+    latencyTrace.markActive(tokenAddress, 'bpDoneAt');
 
     // ③ 激活集决策
     const sg = (strategy && strategy.signalGate) || null;

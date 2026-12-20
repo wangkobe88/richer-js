@@ -34,6 +34,7 @@ const { ethers } = require('ethers');
 const Decimal = require('decimal.js');
 const BaseTrader = require('../core/BaseTrader');
 const { assertMinOut } = require('../core/preTradeCheck');
+const latencyTrace = require('../../core/latency-trace');
 
 const BNB_ADDRESS = ethers.ZeroAddress; // Portal 契约口径：0x0 = BNB
 // Portal v5.23.1 NativeToQuoteSwapNotSupported() selector（OpenChain verified）
@@ -330,6 +331,7 @@ class FlapPortalTrader extends BaseTrader {
      * （缺失即拒绝，见 preTradeCheck）；options.minOutRatio 默认 0.5
      */
     async buyToken(tokenAddress, amountInWei, options = {}) {
+        latencyTrace.markActive(tokenAddress, 'traderBuyStartAt', Date.now());
         try {
             tokenAddress = ethers.getAddress(tokenAddress);
             if (typeof amountInWei !== 'bigint') {
@@ -351,6 +353,7 @@ class FlapPortalTrader extends BaseTrader {
                 this._resolveGasPrice(options.maxGasPrice),         // B4 动态 gasPrice
                 tokenContract.balanceOf(this.wallet.address),       // 余额差法基准：买入前 token 余额
             ]);
+            latencyTrace.markActive(tokenAddress, 'preludeDoneAt', Date.now());
             if (!quoteRes.ok) {
                 if (this._isNativeToQuoteSwapNotSupported(quoteRes.error)) {
                     return await this._buyViaNonNativeQuote(tokenAddress, amountInWei, options, {
@@ -400,15 +403,19 @@ class FlapPortalTrader extends BaseTrader {
                 options.gasLimit || this.flapConfig.gasLimit,
                 this.flapConfig.gasLimitHardCap
             );
+            latencyTrace.markActive(tokenAddress, 'estimateDoneAt', Date.now());
 
+            latencyTrace.markActive(tokenAddress, 'signStartAt', Date.now());
             this.log(`执行 swapExactInput: BNB→token value=${ethers.formatEther(amountInWei)} minOut=${ethers.formatUnits(minOutputAmount, 18)}`);
             const tx = await this._nonceGuard(() => this.portalContract.swapExactInput(
                 { inputToken: BNB_ADDRESS, outputToken: tokenAddress, inputAmount: amountInWei, minOutputAmount, permitData: '0x' },
                 { value: amountInWei, gasLimit, gasPrice },
             ));
+            latencyTrace.markActive(tokenAddress, 'broadcastAt', Date.now());
             this.log(`交易已发送，哈希: ${tx.hash}`);
 
             const receipt = await this._awaitReceipt(tx, '买入');
+            latencyTrace.markActive(tokenAddress, 'receiptAt', Date.now());
 
             // 实得 token（余额差，税后真相；after 读零重读防 RPC 滞后——妹珠案）
             const balanceAfter = await this._settleBalanceRead(
@@ -583,6 +590,7 @@ class FlapPortalTrader extends BaseTrader {
      * 校验 + 预估失败 fail-closed（与 FourMemeDirectTrader 卖出契约一致）
      */
     async sellToken(tokenAddress, amountOutWei, options = {}) {
+        latencyTrace.markActive(tokenAddress, 'traderSellStartAt', Date.now());
         try {
             tokenAddress = ethers.getAddress(tokenAddress);
             if (typeof amountOutWei !== 'bigint') {
@@ -601,6 +609,7 @@ class FlapPortalTrader extends BaseTrader {
                 tokenContract.balanceOf(this.wallet.address),       // 余额钳制原料（税币可卖量=余额）
                 this._resolveGasPrice(options.maxGasPrice),         // B4 动态 gasPrice（allowance 之后亦须用）
             ]);
+            latencyTrace.markActive(tokenAddress, 'preludeDoneAt', Date.now());
             if (amountOutWei > tokenBalance) {
                 this.log(`⚠️ 卖出数量超过余额，钳制为余额 | 请求 ${ethers.formatUnits(amountOutWei, 18)} 余额 ${ethers.formatUnits(tokenBalance, 18)}`, 'warning');
                 amountOutWei = tokenBalance;
@@ -619,6 +628,7 @@ class FlapPortalTrader extends BaseTrader {
             // 每笔卖出重发 approve+等回执 3.5-8s，改 MaxUint256 首卖一笔此后恒充足；
             // 2026-12-15 312fab43 案：回执等待走 _awaitApproveReceipt 快轮询，不再等 ethers 4s 轮询）
             const currentAllowance = await tokenContract.allowance(this.wallet.address, this.flapConfig.portalAddress);
+            latencyTrace.markActive(tokenAddress, 'allowanceDoneAt', Date.now());
             if (currentAllowance < amountOutWei) {
                 this.log('授权 Portal 使用代币（MaxUint256 一次授权）...');
                 // 显式 gas（FastLegacyNonceManager 要求，不隐式补查；gasPrice 已并行取得）
@@ -687,15 +697,19 @@ class FlapPortalTrader extends BaseTrader {
                 options.gasLimit || this.flapConfig.gasLimit,
                 this.flapConfig.gasLimitHardCap
             );
+            latencyTrace.markActive(tokenAddress, 'estimateDoneAt', Date.now());
 
+            latencyTrace.markActive(tokenAddress, 'signStartAt', Date.now());
             this.log(`执行 swapExactInput: token→BNB amount=${ethers.formatUnits(amountOutWei, 18)} minOut=${ethers.formatEther(minOutputAmount)}`);
             const tx = await this._nonceGuard(() => this.portalContract.swapExactInput(
                 { inputToken: tokenAddress, outputToken: BNB_ADDRESS, inputAmount: amountOutWei, minOutputAmount, permitData: '0x' },
                 { gasLimit, gasPrice },
             ));
+            latencyTrace.markActive(tokenAddress, 'broadcastAt', Date.now());
             this.log(`交易已发送，哈希: ${tx.hash}`);
 
             const receipt = await this._awaitReceipt(tx, '卖出');
+            latencyTrace.markActive(tokenAddress, 'receiptAt', Date.now());
 
             // 实收 BNB（余额差 + gas 补偿——交易费也出自钱包；after 读零重读防 RPC 滞后）
             const gasCost = (receipt.gasUsed || 0n) * (receipt.gasPrice || gasPrice);
