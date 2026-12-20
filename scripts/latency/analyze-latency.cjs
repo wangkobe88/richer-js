@@ -195,12 +195,12 @@ async function main() {
   const tokens = new Set();
   const outcomes = {};
   for (const s of signals) {
+    if (s.token_address) tokens.add(String(s.token_address).toLowerCase());
     const tr = s.metadata && s.metadata.latencyTrace;
     if (!tr || !tr.marks) { noTrace++; continue; }
     outcomes[`${tr.kind || s.action}:${tr.outcome || '-'}`] = (outcomes[`${tr.kind || s.action}:${tr.outcome || '-'}`] || 0) + 1;
     if (tr.kind === 'sell' || s.action === 'sell') sellTraces.push(tr);
     else buyTraces.push(tr);
-    if (s.token_address) tokens.add(String(s.token_address).toLowerCase());
   }
   console.log(`含 latencyTrace ${buyTraces.length + sellTraces.length} 条（无埋点/旧行 ${noTrace}；outcome: ${JSON.stringify(outcomes)}）`);
   const elLags = [...buyTraces, ...sellTraces].map(t => t.elLag99Ms).filter(v => Number.isFinite(v));
