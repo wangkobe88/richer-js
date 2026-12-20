@@ -387,7 +387,15 @@ class BuyPointCheckService {
         return { status: 'fail', reason: 'mapper_error' };
       }
       if (opts.writeRow === true && this._persist) {
-        await this._writeRow(token, meta, pull, obs, { answers: res.answers, model: res.model, usage: res.usage, state: null }, context, snapshot, null);
+        const _rowArgs = [token, meta, pull, obs, { answers: res.answers, model: res.model, usage: res.usage, state: null }, context, snapshot, null];
+        if (opts.deferWriteRow === true) {
+          // LAT-11：live 门层 pass 路径的 BP 分析行落库不阻塞广播（判定结果已返回；
+          // 落行失败仅告警不回滚交易）
+          this._writeRow(..._rowArgs).catch((e) => this._log('warn',
+            `BP 分析行落库失败（异步，不阻断门层判定） | ${token} ${e && e.message ? e.message : e}`));
+        } else {
+          await this._writeRow(..._rowArgs);
+        }
       }
       this.stats.analyzed++;
       return {

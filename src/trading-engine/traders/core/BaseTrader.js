@@ -56,6 +56,12 @@ class BaseTrader extends ITrader {
         this.gasStrategy = (this.config.trading && this.config.trading.gasStrategy)
             || this.config.gasStrategy || 'dynamic';
 
+        // LAT-12 gasLimit 策略：'fixed'（默认，直接给足默认高 gasLimit，跳过 estimateGas RPC，
+        // 实测该 RPC 串行依赖 quote 且 66~216ms 抖动；BSC 按 gasUsed 计费，gasLimit 高只多占
+        // 余额校验额度）| 'estimate'（旧行为：estimate×1.3 钳 hardCap，回滚开关）
+        this.gasLimitStrategy = (this.config.trading && this.config.trading.gasLimitStrategy)
+            || this.config.gasLimitStrategy || 'fixed';
+
         // per-token decimals 缓存（B5：_assertDecimals18 首笔交易查一次）
         this._tokenDecimalsCache = new Map();
 
@@ -312,6 +318,12 @@ class BaseTrader extends ITrader {
      */
     async _resolveGasLimit(txRequest, fallbackLimit, hardCapLimit) {
         const fallback = BigInt(fallbackLimit);
+        if (this.gasLimitStrategy === 'fixed') {
+            const cap = BigInt(hardCapLimit);
+            const resolved = fallback > cap ? cap : fallback;
+            this.log(`⛽ gasLimit 固定档 ${resolved}（跳过 estimateGas；cap ${cap}）`);
+            return resolved;
+        }
         try {
             const est = await this.provider.estimateGas({ from: this.wallet.address, ...txRequest });
             const buffered = (est * 13n) / 10n;

@@ -89,6 +89,20 @@ async function _liveSaveTradeRow(self, trade, direction, signal, txHash) {
   }
 }
 
+/** LAT-11：trade 行 INSERT 前等异步 signal 行落库（FK trades.signal_id→strategy_signals）——
+ *  live 异步 INSERT 通常与回执等待并行完成，此处仅在 DB 极慢时等残余；失败留大声 error
+ *  （trade.save 会因 FK 失败走 _liveSaveTradeRow 的 LIVE_TRADE_ROW_LOST，交易按成功收口）。
+ *  模块级函数（兼容既有 prototype._executeSellLive.call(fakeSelf) 单测桩）。 */
+async function _awaitSignalRowReadyForTrade(self, signal, signalId = null) {
+  if (!signal || !signal._signalRowReady) return;
+  const r = await signal._signalRowReady;
+  latencyTrace.markActive(signal.tokenAddress, 'signalRowReadyAt', Date.now());
+  if (!r || r.ok !== true) {
+    self.logger.error(self._experimentId, 'SignalRowLost',
+      `signal 行未落库（trade 行 FK 将失败，交易按成功收口）| ${signal.symbol || signal.tokenAddress} signalId=${signalId || (r && r.id) || '-'}`);
+  }
+}
+
 class FourMemeWssTradingEngine extends AbstractTradingEngine {
   /**
    * @param {Object} engineConfig
@@ -2725,10 +2739,19 @@ class FourMemeWssTradingEngine extends AbstractTradingEngine {
             ...signal.factors,
           },
         });
-        signalId = await tradeSignal.save();
-        this._registerSignalRow(signalId, tradeSignal._insertedRow);
-        latencyTrace.attachSignalId(tokenAddress, signalId);
-        latencyTrace.mark(_ltHandle, 'signalSaveEndAt', Date.now());
+        if (this._isLive) {
+          // LAT-11：live 信号行异步落库（不阻塞门层/广播）；立即可用 UUID 进 metadata/门层
+          const _enq = this._enqueueSignalInsert(tradeSignal);
+          signalId = _enq.signalId;
+          signal._signalRowReady = _enq.ready;
+          latencyTrace.attachSignalId(tokenAddress, signalId);
+          latencyTrace.mark(_ltHandle, 'signalInsertQueuedAt', Date.now());
+        } else {
+          signalId = await tradeSignal.save();
+          this._registerSignalRow(signalId, tradeSignal._insertedRow);
+          latencyTrace.attachSignalId(tokenAddress, signalId);
+          latencyTrace.mark(_ltHandle, 'signalSaveEndAt', Date.now());
+        }
       } catch (saveError) {
         this.logger.error(this._experimentId, 'BuyEval', `信号保存失败 | ${token.symbol} ${saveError.message}`);
         return { success: false, reason: `信号保存失败: ${saveError.message}` };
@@ -2765,11 +2788,16 @@ class FourMemeWssTradingEngine extends AbstractTradingEngine {
           signal.metadata = { ...(signal.metadata || {}), pointType: _ptInfo };
         }
         if (_ptInfo && signalId) {
-          try {
-            await this._updateSignalMetadata(signalId, { pointType: _ptInfo });
-          } catch (updateError) {
-            this.logger.warn(this._experimentId, 'SignalGate',
-              `更新信号元数据失败 | ${token.symbol} ${updateError.message}`);
+          if (this._isLive) {
+            // LAT-11：pointType 留痕排队写（等异步 INSERT 完成后自动落库，不挡门层）
+            this._queueSignalMetadataWrite(signalId, { pointType: _ptInfo });
+          } else {
+            try {
+              await this._updateSignalMetadata(signalId, { pointType: _ptInfo });
+            } catch (updateError) {
+              this.logger.warn(this._experimentId, 'SignalGate',
+                `更新信号元数据失败 | ${token.symbol} ${updateError.message}`);
+            }
           }
         }
         // T274 未归入任何点位类型 → 丢弃不交易（2026-12-01 用户裁定「没有被任何一个
@@ -2783,11 +2811,15 @@ class FourMemeWssTradingEngine extends AbstractTradingEngine {
             signal.metadata = { ...(signal.metadata || {}), execution_status: 'blocked', execution_reason: '未归入任何点位类型（丢弃不交易）' };
           }
           if (signalId) {
-            try {
-              await this._updateSignalMetadata(signalId, { execution_status: 'blocked', execution_reason: '未归入任何点位类型（丢弃不交易）' });
-            } catch (updateError) {
-              this.logger.warn(this._experimentId, 'SignalGate',
-                `更新信号元数据失败 | ${token.symbol} ${updateError.message}`);
+            if (this._isLive) {
+              this._queueSignalMetadataWrite(signalId, { execution_status: 'blocked', execution_reason: '未归入任何点位类型（丢弃不交易）' });
+            } else {
+              try {
+                await this._updateSignalMetadata(signalId, { execution_status: 'blocked', execution_reason: '未归入任何点位类型（丢弃不交易）' });
+              } catch (updateError) {
+                this.logger.warn(this._experimentId, 'SignalGate',
+                  `更新信号元数据失败 | ${token.symbol} ${updateError.message}`);
+              }
             }
           }
           this.logger.info(this._experimentId, 'BuyEval', `🚫 点位类型未捕捉，丢弃不交易 | ${token.symbol || tokenAddress.slice(0, 10)}`);
@@ -4835,6 +4867,7 @@ class FourMemeWssTradingEngine extends AbstractTradingEngine {
           method: buyResult.method || 'buyTokenAMAP',
         },
       });
+      await _awaitSignalRowReadyForTrade(this, signal, signalId);
       const tradeId = await _liveSaveTradeRow(this, trade, 'buy', signal, buyResult.transactionHash || buyResult.txHash || null);
       latencyTrace.markActive(signal.tokenAddress, 'tradeRowSavedAt', Date.now());
 
@@ -5058,6 +5091,7 @@ class FourMemeWssTradingEngine extends AbstractTradingEngine {
         method: sellResult.method || 'sellToken',
       },
     });
+    await _awaitSignalRowReadyForTrade(this, signal, signalId);
     const tradeId = await _liveSaveTradeRow(this, trade, 'sell', signal, sellResult.transactionHash || sellResult.txHash || null);
     latencyTrace.markActive(signal.tokenAddress, 'tradeRowSavedAt', Date.now());
 
@@ -5104,6 +5138,7 @@ class FourMemeWssTradingEngine extends AbstractTradingEngine {
         reason: `粉尘残仓清理：预期卖出所得 ${expectedNativeOut} BNB < 清理价值线 ${this._dustCloseValueBnb} BNB（不值 gas，就地清账）`,
       },
     });
+    await _awaitSignalRowReadyForTrade(this, signal, signalId);
     const tradeId = await _liveSaveTradeRow(this, trade, 'dust', signal, null);
 
     this.logger.warn(this._experimentId, '_executeSellLive',
@@ -5938,11 +5973,21 @@ class FourMemeWssTradingEngine extends AbstractTradingEngine {
         createdAt: signal.timestamp || new Date(),
       });
       latencyTrace.markActive(signal.tokenAddress, 'signalSaveStartAt', Date.now());
-      signalId = await tradeSignal.save();
-      latencyTrace.markActive(signal.tokenAddress, 'signalSaveEndAt', Date.now());
-      signalRow = tradeSignal._insertedRow || null;
-      this._registerSignalRow(signalId, tradeSignal._insertedRow);
-      latencyTrace.attachSignalId(signal.tokenAddress, signalId);
+      if (this._isLive) {
+        // LAT-11：live 卖信号同样异步落库（不挡卖执行；trade 行落库前 await 行就绪）
+        const _enq = this._enqueueSignalInsert(tradeSignal);
+        signalId = _enq.signalId;
+        signalRow = null;
+        signal._signalRowReady = _enq.ready;
+        latencyTrace.attachSignalId(signal.tokenAddress, signalId);
+        latencyTrace.markActive(signal.tokenAddress, 'signalInsertQueuedAt', Date.now());
+      } else {
+        signalId = await tradeSignal.save();
+        latencyTrace.markActive(signal.tokenAddress, 'signalSaveEndAt', Date.now());
+        signalRow = tradeSignal._insertedRow || null;
+        this._registerSignalRow(signalId, tradeSignal._insertedRow);
+        latencyTrace.attachSignalId(signal.tokenAddress, signalId);
+      }
     }
 
     latencyTrace.markActive(signal.tokenAddress, 'processSignalAt', Date.now());

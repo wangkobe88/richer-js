@@ -31,8 +31,8 @@ class FourMemeDirectTrader extends BaseTrader {
             v1PurchaseMethodId: '0x0240f3d2', // purchase 方法签名 (V1)
             v2PurchaseMethodId: '0x0da74935', // buyToken 方法签名 (V2)
             // Gas 配置
-            gasLimit: 300000, // 根据实际交易记录调整（B4：作为 estimateGas 失败的回落值）
-            gasLimitHardCap: 600000, // B4：动态 gasLimit 上限（estimate×1.3 钳制）
+            gasLimit: 600000, // LAT-12 固定档（跳过 estimateGas；TM2 buy/sell 需 ~200~350k，留余量）
+            gasLimitHardCap: 900000, // gasLimit 上限（estimate 回滚模式下钳制）
             gasPrice: ethers.parseUnits('10', 'gwei') // 根据实际交易记录调整
         };
 
@@ -995,7 +995,7 @@ class FourMemeDirectTrader extends BaseTrader {
             );
             const gasLimit = await this._resolveGasLimit(
                 { to: platformAddress, data: sellData },
-                options.gasLimit || 300000,
+                options.gasLimit || this.fourMemeConfig.gasLimit,
                 this.fourMemeConfig.gasLimitHardCap
             );
 

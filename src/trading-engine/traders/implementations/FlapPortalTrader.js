@@ -60,7 +60,7 @@ class FlapPortalTrader extends BaseTrader {
             pcsRouter: (config.contracts && typeof config.contracts.pancakeV2Router === 'string' && config.contracts.pancakeV2Router)
                 || PCS_V2_ROUTER,
             wbnb: (config.contracts && config.contracts.wbnb) || WBNB_ADDRESS,
-            gasLimit: 350000, // swap + 潜在内部换路径（B4：作为 estimateGas 失败的回落值）
+            gasLimit: 1500000, // LAT-12 固定档（实测税币/two-hop 最高 735k gasUsed，留 ~2× 余量；不再每条等 estimateGas）
             gasLimitHardCap: 2000000, // B4：动态 gasLimit 上限（estimate×1.3 钳制）。2026-10-14
             // 700000→2000000：非 BNB 计价盘卖出多跳路径实测 estimate 811k-889k（우땅이 案，
             // estimateGas 模拟成功但被 cap 钳 700k → 子调用 OOG 假 revert 连败熔断）；

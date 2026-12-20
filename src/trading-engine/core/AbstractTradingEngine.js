@@ -131,6 +131,9 @@ class AbstractTradingEngine extends ITradingEngine {
     // 门层/买前观测等留痕写不再阻塞下单，但仍按 signal 串行，_updateSignalStatus 先等
     // 链尾再写终态（防并发 merge 丢字段 / 乱序覆写）
     this._signalMetaWriteChains = new Map();
+    // LAT-11：异步 signal 行插入等待表（signalId → Promise<{ok}>）——live 买/卖信号
+    // INSERT 不再阻塞门层/广播；元数据/终态写入口先等本表（未插完先排队），失败则跳过写
+    this._signalInsertWaits = new Map();
 
     // 事件写入服务
     this._eventService = new ExperimentEventService();
@@ -874,6 +877,14 @@ class AbstractTradingEngine extends ITradingEngine {
         this._signalMetaWriteChains.delete(signalId);
       }
     }
+    // LAT-11：异步 signal INSERT 未完成时先等它；失败则跳终态写（大声留痕）
+    if (this._signalInsertWaits && this._signalInsertWaits.has(signalId)) {
+      const ins = await this._signalInsertWaits.get(signalId);
+      if (!ins || ins.ok !== true) {
+        this._logger.error('信号行未落库，终态更新跳过', { signalId, status });
+        return;
+      }
+    }
     const supabase = dbManager.getClient();
 
     // 确保 result 是一个对象
@@ -1226,6 +1237,55 @@ class AbstractTradingEngine extends ITradingEngine {
    * @param {string} signalId - 信号ID
    * @param {Object|null} row - INSERT .select() 回读行
    */
+  /**
+   * LAT-11：异步插入 signal 行（live 关键路径零 DB 等待）。
+   * - signalId 用 TradeSignal 构造器已生成的 UUID（`tradeSignal.id`），立即可用于
+   *   门层留痕/BP 行/trade.signal_id；
+   * - INSERT 在后台跑（失败重试 1 次，仍失败打 SignalRowLost error，不 throw）；
+   * - 插入期间/之后到达的 `_updateSignalMetadata` 与 `_updateSignalStatus` 先 await
+   *   本表（pending 时等行就绪，失败则跳过写并留 warning），成功时登记 `_signalRowCache`。
+   * - 调用方把 `ready` 挂到 `signal._signalRowReady`；`_executeBuyLive/_executeSellLive`
+   *   在写 trade 行（有 signal_id 外键）前 await 它（在回执等待之后，通常早已完成）。
+   * @returns {{signalId:string, ready:Promise<{ok:boolean, id?:string}>}}
+   */
+  _enqueueSignalInsert(tradeSignal) {
+    if (!this._signalInsertWaits) this._signalInsertWaits = new Map();
+    const signalId = tradeSignal.id;
+    const saveOnce = async () => {
+      try {
+        const id = await tradeSignal.save();
+        const finalId = id || signalId;
+        this._registerSignalRow(finalId, tradeSignal._insertedRow || null);
+        return { ok: true, id: finalId };
+      } catch (err) {
+        return { ok: false, error: err };
+      }
+    };
+    const p = (async () => {
+      const first = await saveOnce();
+      if (first.ok) return first;
+      const logger = this._logger || this.logger;
+      if (logger && logger.error) {
+        logger.error('信号行异步落库失败（150ms 后重试一次）', { signalId, error: first.error && first.error.message ? first.error.message : String(first.error) });
+      }
+      await new Promise((r) => setTimeout(r, 150));
+      const second = await saveOnce();
+      if (!second.ok) {
+        const msg = second.error && second.error.message ? second.error.message : String(second.error);
+        if (logger && logger.error) logger.error('SignalRowLost', { signalId, error: msg });
+      }
+      return second;
+    })();
+    this._signalInsertWaits.set(signalId, p);
+    const cleanup = () => {
+      if (this._signalInsertWaits && this._signalInsertWaits.get(signalId) === p) {
+        this._signalInsertWaits.delete(signalId);
+      }
+    };
+    p.then(cleanup, cleanup);
+    return { signalId, ready: p };
+  }
+
   _registerSignalRow(signalId, row) {
     if (!signalId || !row || typeof row !== 'object') return;
     // FIFO 有界防线：极端滞留路径（网络异常 throw 双失败未走到终态 delete）下
@@ -1250,6 +1310,15 @@ class AbstractTradingEngine extends ITradingEngine {
     if (!additionalMetadata || typeof additionalMetadata !== 'object') {
       this._logger.warn('无效的元数据对象', { signalId });
       return;
+    }
+
+    // LAT-11：异步 signal INSERT 未完成时先等它；失败则跳过本次写（不误写/不报 SELECT 错）
+    if (this._signalInsertWaits && this._signalInsertWaits.has(signalId)) {
+      const ins = await this._signalInsertWaits.get(signalId);
+      if (!ins || ins.ok !== true) {
+        this._logger.warn('信号行未落库，跳过元数据更新', { signalId });
+        return;
+      }
     }
 
     // 当前 metadata 基底：进程内缓存命中免 SELECT（批次 4a；命中行由本进程 save 登记，
@@ -2109,7 +2178,7 @@ class AbstractTradingEngine extends ITradingEngine {
     // BP 计划：到达（前四门无有效拒）∧ 全门才落行；未到达/直通/塞单门-only 仍恒算（零落行）
     const plan = GL.gateLayerBpPlan({ activation, prep, fp, tpa, af, cheat });
     if (prepOk) {
-      bp = await bpSvc.evaluateFactorBp(prep, context, { stuffingOnly: plan.stuffingOnly, writeRow: plan.writeBpRow });
+      bp = await bpSvc.evaluateFactorBp(prep, context, { stuffingOnly: plan.stuffingOnly, writeRow: plan.writeBpRow, ...(this._isLive === true ? { deferWriteRow: true } : {}) });
     }
     latencyTrace.markActive(tokenAddress, 'bpDoneAt');
 

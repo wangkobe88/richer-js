@@ -119,6 +119,25 @@ async function main() {
             '×1.3 缓冲是 bigint 整数运算');
     }
 
+    // LAT-12：fixed 策略（跳过 estimateGas，直接固定高 gasLimit；超 cap 钳 cap）
+    console.log('\n[3b] LAT-12 gasLimit 固定档（跳过 estimateGas）');
+    {
+        let calls = 0;
+        const t = mkTrader({ estimate: 999999n });
+        const orig = t.provider.estimateGas;
+        t.provider.estimateGas = async (...a) => { calls++; return await orig(...a); };
+        t.gasLimitStrategy = 'fixed';
+        ok((await t._resolveGasLimit({ to: '0x1', data: '0x' }, 1500000, 2000000)) === 1500000n,
+            'fixed：直接返回默认高 gasLimit 1500000（不调 estimateGas）');
+        ok(calls === 0, 'fixed：estimateGas 零调用');
+        ok((await t._resolveGasLimit({ to: '0x1', data: '0x' }, 1500000, 1000000)) === 1000000n,
+            'fixed：默认值超 cap 钳到 cap');
+        t.gasLimitStrategy = 'estimate';
+        ok((await t._resolveGasLimit({ to: '0x1', data: '0x' }, 1500000, 2000000)) === 1299998n,
+            'estimate 回滚开关：恢复 estimate×1.3（999999×1.3→1,299,998）');
+        ok(calls === 1, 'estimate：调用 estimateGas 一次');
+    }
+
     // ═══════════════ 4. gasStrategy 配置链 ═══════════════
     console.log('\n[4] gasStrategy 读取链');
     {
