@@ -1,4 +1,4 @@
-# strategy-loop（Claude Code 插件 v0.2.2 · Agent Team）
+# strategy-loop（Claude Code 插件 v0.2.3 · Agent Team）
 
 每日链上策略研究闭环：基于最近 **10 天（5 个连续 48h 窗口）** 跑五窗基线 → 按 pointType 做胜率 / ROI 健康检查（不佳类型自动进入因子过滤分析）→ 结合近期金狗漏买扫描 → 产出策略修改方案 → 交互确认或自动决策 → 五窗 A/B → 落定（代码 / 注册表 / 策略包 / 台账 / 基线）。
 
