@@ -2676,6 +2676,7 @@ class FourMemeWssTradingEngine extends AbstractTradingEngine {
 
       let signalId = null;
       if (!opts.resume) {
+      if (this._isLive) this._startNativeBalancePrefetch(tokenAddress);
       latencyTrace.mark(_ltHandle, 'signalSaveStartAt', Date.now());
       try {
         const { TradeSignal } = require('../entities');
@@ -3419,6 +3420,9 @@ class FourMemeWssTradingEngine extends AbstractTradingEngine {
       return { success: false, reason: result?.reason || result?.message || '交易执行失败' };
     } finally {
       this._buyingTokens.delete(tokenAddress);
+      if (this._nativeBalancePrefetch && this._nativeBalancePrefetch.tokenAddress === tokenAddress) {
+        this._nativeBalancePrefetch = null;
+      }
       const _ltSnap = latencyTrace.finish(_ltHandle, _ltOutcome, Date.now());
       // 只记录真正落库成信号的评估（无触发策略/节流等前置早退不落日志——防高频刷屏）
       if (_ltSnap && _ltSnap.signalId != null) {
@@ -4606,6 +4610,38 @@ class FourMemeWssTradingEngine extends AbstractTradingEngine {
    * 成交差价里）→ Trade 落库（isVirtualTrade=false + txHash）。
    * 链上事实优先：记账异常不改变交易成功语义（cash 由 _reconcileLiveCash 对账兜底）。
    */
+  /**
+   * LAT-6：live 买入前链上余额预取（在信号落库/门层评估期间并行取 getNativeBalance，
+   * 隐藏实测 ~426ms 的 RPC 等待；消费时校验 token 归属 + ≤5s 新鲜度 + epoch 未变
+   *（任何买单开始后 epoch++ 使旧预取失效——防并发/连续买入读到旧余额），不命中回落直查）。
+   */
+  _startNativeBalancePrefetch(tokenAddress) {
+    if (!this._isLive || !this._trader) return null;
+    const entry = {
+      tokenAddress,
+      epoch: this._nativeBalanceEpoch || 0,
+      startedAt: Date.now(),
+      promise: Promise.resolve()
+        .then(() => this._trader.getNativeBalance())
+        .then((value) => ({ ok: true, value }))
+        .catch(() => ({ ok: false })),
+    };
+    this._nativeBalancePrefetch = entry;
+    return entry;
+  }
+
+  _takeNativeBalancePrefetch(tokenAddress) {
+    const pf = this._nativeBalancePrefetch;
+    if (!pf) return null;
+    this._nativeBalancePrefetch = null;
+    if (pf.tokenAddress === tokenAddress
+        && pf.epoch === (this._nativeBalanceEpoch || 0)
+        && Date.now() - pf.startedAt <= 5000) {
+      return pf.promise;
+    }
+    return null;
+  }
+
   async _executeBuyLive(signal, signalId = null, metadata = {}) {
     latencyTrace.markActive(signal.tokenAddress, 'liveExecStartAt', Date.now());
     try {
@@ -4641,7 +4677,21 @@ class FourMemeWssTradingEngine extends AbstractTradingEngine {
       }
 
       // 链上资金检查（portfolio cash 是记账镜像，真金白银以链上为准）
-      const nativeBalance = new Decimal(await this._trader.getNativeBalance());
+      // LAT-6：优先消费门层/落库期间预取的余额（命中省一次 ~百 ms 级 RPC）；否则直查
+      let _nativeBalRaw = null;
+      const _pfNative = this._takeNativeBalancePrefetch(signal.tokenAddress);
+      if (_pfNative) {
+        latencyTrace.markActive(signal.tokenAddress, 'balanceCheckPrefetchStartAt', Date.now());
+        const _pfRes = await _pfNative;
+        if (_pfRes && _pfRes.ok) {
+          _nativeBalRaw = _pfRes.value;
+          latencyTrace.markActive(signal.tokenAddress, 'balanceCheckPrefetchDoneAt', Date.now());
+        }
+      }
+      if (_nativeBalRaw == null) _nativeBalRaw = await this._trader.getNativeBalance();
+      // 本次买入后余额可能变化：递增 epoch 使其它在途预取失效
+      this._nativeBalanceEpoch = (this._nativeBalanceEpoch || 0) + 1;
+      const nativeBalance = new Decimal(_nativeBalRaw);
       latencyTrace.markActive(signal.tokenAddress, 'balanceCheckDoneAt', Date.now());
       if (nativeBalance.lt(new Decimal(amountInBNB).plus(this._reserveNative))) {
         return {
@@ -5197,6 +5247,7 @@ class FourMemeWssTradingEngine extends AbstractTradingEngine {
     const _ltHandle = latencyTrace.begin(tokenAddress, 'buy', { at: Date.now(), platform: token.platform || null });
     let _ltOutcome = 'blocked';
     try {
+      this._startNativeBalancePrefetch(tokenAddress);
       latencyTrace.mark(_ltHandle, 'signalSaveStartAt', Date.now());
       const { signalId, signalRow } = await this._saveManualSignal(signal, row);
       latencyTrace.mark(_ltHandle, 'signalSaveEndAt', Date.now());
@@ -5238,6 +5289,9 @@ class FourMemeWssTradingEngine extends AbstractTradingEngine {
       return result;
     } finally {
       this._buyingTokens.delete(tokenAddress);
+      if (this._nativeBalancePrefetch && this._nativeBalancePrefetch.tokenAddress === tokenAddress) {
+        this._nativeBalancePrefetch = null;
+      }
       const _ltSnap = latencyTrace.finish(_ltHandle, _ltOutcome, Date.now());
       if (_ltSnap && _ltSnap.signalId != null) {
         try {
