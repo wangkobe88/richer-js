@@ -68,6 +68,9 @@ const POINT_TYPE_SHORT = {
   unfired_low_activity:     '未火低活',
   // T317 高点站住的散户票（2026-12-14；active:false 试验期）
   high_hold_retail:         '高点站住',
+  // T429 五窗金狗漏放复盘新增两类型（2026-12-20；active:false 试验期；短名 ≤4 全角宽）
+  mm_early_organic_momentum: '强动早买',
+  high_momentum_cool_turnover: '强势换手',
   // T387 高市值后程票坑位反弹（active:false 试验臂；与注册表对锁）
   // T279 再点火回补类型（2026-12-01；active:false 未激活——每个类型都要有短名，与注册表对锁）
   // 纠正过错式买入两臂（2026-12-02；active:false 未激活——短名与注册表对锁）

@@ -1,6 +1,6 @@
 #!/usr/bin/env node
 'use strict';
-// T424：做市买点帧门·买前机器钱包净买入过重臂 mm_machine_net_buy_heavy（FP140 / PT278）零 DB 零网络单测
+// T424：做市买点帧门·买前机器钱包净买入过重臂 mm_machine_net_buy_heavy（FP140 / PT279）零 DB 零网络单测
 // 判据 = FA 既有键 machineNetBuy180 >= 0.45（买前 180s 机器钱包静态名单净买入 BNB，买 + 卖 −）→ 拒；
 //   键缺席 / 非有限数 fail-open；显式激活臂，仅 market_maker_regular_pit 激活。
 const assert = require('assert');
@@ -38,9 +38,9 @@ const triple = (r) => { const g = row(r); return [g.hit, g.activated, g.blocked]
 const viaReg = (policy, tf) => FP.evaluateFactorPreBuy(cleanSnapshot(), { armAllow: policy.factorCheckArmActivate, armExempt: policy.factorCheckArmExempt, trendFactors: tf });
 
 console.log('A. 纯函数真值表 + 版本与注册');
-check('A1 版本 FP140 / PT278；常量 0.45；显式激活臂集/门码表/类别/确认帧跳过', () => {
+check('A1 版本 FP140 / PT279；常量 0.45；显式激活臂集/门码表/类别/确认帧跳过', () => {
   assert.strictEqual(FP.FACTOR_PREBUY_VERSION, 'FP140');
-  assert.strictEqual(PTR.POINT_TYPE_VERSION, 'PT278');
+  assert.strictEqual(PTR.POINT_TYPE_VERSION, 'PT279');
   assert.strictEqual(FP.MM_MACHINE_NET_BUY_HEAVY_MIN_BNB, 0.45);
   assert.strictEqual(typeof FP.armMmMachineNetBuyHeavy, 'function');
   assert.ok(FP.ACTIVATION_ONLY_ARM_CODES.has(ARM));
@@ -128,7 +128,7 @@ check('D1 因子门源码：臂函数 / 评估调用 / onlyHits / buildFactorGat
   assert.ok(fp.includes("mm_machine_net_buy_heavy: 'organized'"));
   assert.ok(fp.includes('MM_MACHINE_NET_BUY_HEAVY_MIN_BNB, armMmMachineNetBuyHeavy,'));
   const rsrc = fs.readFileSync(path.join(ROOT, 'src', 'market-analysis', 'point-type-router.js'), 'utf8');
-  assert.ok(/const POINT_TYPE_VERSION = 'PT278';/.test(rsrc) && /T424/.test(rsrc));
+  assert.ok(/const POINT_TYPE_VERSION = 'PT279';/.test(rsrc) && /T424/.test(rsrc));
   assert.ok(rsrc.includes("'mm_dev_partial_sell', 'mm_holder_recent4_weak', 'mm_machine_net_buy_heavy'],"));
 });
 

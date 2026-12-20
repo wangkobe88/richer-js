@@ -1,6 +1,6 @@
 #!/usr/bin/env node
 'use strict';
-// T402 续五：首个大买入块距今过久臂 mm_first_big_buy_stale（FP140 / PT278）零 DB 零网络单测
+// T402 续五：首个大买入块距今过久臂 mm_first_big_buy_stale（FP140 / PT279）零 DB 零网络单测
 // 判据 = FA 新键 tokenAgeSecSinceFirstBigBuy08 > 20（B0=0.8 首个大买入块首笔 tick 至今 >20s → 拒；
 //   ≤20s 放行；键缺席 / null / 非有限数 fail-open；仅 mm_early_confirm policy 激活）
 // 静态依据：T400 五窗 mm_early_confirm（age>=4 ∧ actTotalBnb>=2.1）189 回合，>20s 命中 1 回合
@@ -37,9 +37,9 @@ const viaReg = (policy, tf) => FP.evaluateFactorPreBuy(cleanSnapshot(), {
 const viaArm = (tf) => FP.evaluateFactorPreBuy(cleanSnapshot(), { armAllow: [ARM], trendFactors: tf });
 
 console.log('A. 纯函数真值表 + 版本与注册');
-check('A1 版本 FP140 / PT278；常量 20；注册：显式激活臂集末位、门码 [本臂]、类别=点位形态', () => {
+check('A1 版本 FP140 / PT279；常量 20；注册：显式激活臂集末位、门码 [本臂]、类别=点位形态', () => {
   assert.strictEqual(FP.FACTOR_PREBUY_VERSION, 'FP140');
-  assert.strictEqual(PTR.POINT_TYPE_VERSION, 'PT278');
+  assert.strictEqual(PTR.POINT_TYPE_VERSION, 'PT279');
   assert.strictEqual(FP.MM_FIRST_BIG_BUY_STALE_MAX_AGE_SEC, LINE);
   assert.ok(FP.ACTIVATION_ONLY_ARM_CODES.has(ARM));
   assert.strictEqual([...FP.ACTIVATION_ONLY_ARM_CODES].slice(-(9))[0], ARM, '显式激活臂集末位');
@@ -125,7 +125,7 @@ check('C2 信号页镜像 + 模板版本 ≥489 + 源码锁（版本/常量/臂�
   assert.ok(fp.includes('...mmPostPeakDryCode, ...mmFirstBigBuyBlocksCode, ...mmFirstBigBuyStaleCode, ...mmLaunchBreakBigAgeCode, ...mmHolderRecent4NoGrowthCode, ...mmHolderFastDrawdownReboundCode, ...highHoldGap90Code, ...highHoldLaunchMcapDumpCode, ...mmHolderRecent4WeakCode, ...mmTop2BundleHoldLowCode, ...mmMachineNetBuyHeavyCode];'));
   assert.ok(fp.includes('mmPostPeakDry, mmFirstBigBuyBlocks, mmFirstBigBuyStale, mmLaunchBreakBigAge, mmHolderRecent4NoGrowth, mmHolderFastDrawdownRebound, highHoldGap90, highHoldLaunchMcapDump, mmHolderRecent4Weak, mmTop2BundleHoldLow, mmMachineNetBuyHeavy, holderTrendLoss,'));
   assert.ok(fp.includes('MM_FIRST_BIG_BUY_STALE_MAX_AGE_SEC, armMmFirstBigBuyStale,'));
-  assert.ok(rsrc.includes("const POINT_TYPE_VERSION = 'PT278';"));
+  assert.ok(rsrc.includes("const POINT_TYPE_VERSION = 'PT279';"));
   assert.ok(rsrc.includes("'mm_first_big_buy_blocks', 'mm_first_big_buy_stale', 'mm_launch_break_big_age', 'mm_holder_recent4_no_growth', 'mm_holder_fast_drawdown_rebound'],"), '注册表早买清单末位');
   assert.ok(/mm_first_big_buy_stale:\s*'entry'/.test(js));
   const v = Number(/experiment_signals\.js\?v=(\d+)/.exec(html)[1]);

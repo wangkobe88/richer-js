@@ -92,7 +92,7 @@ console.log('A. 纯函数真值表 + 版本与注册');
 const arm = FP.armMmExactRoundtrip;
 check('A1 版本 FP88 / PT177；常量 60/2；注册：显式激活臂集末位、门码 [本臂]、门码总数 59、类别=反作弊识别', () => {
   assert.strictEqual(FP.FACTOR_PREBUY_VERSION, 'FP140');
-  assert.strictEqual(R.POINT_TYPE_VERSION, 'PT278');
+  assert.strictEqual(R.POINT_TYPE_VERSION, 'PT279');
   assert.strictEqual(FP.MM_EXACT_ROUNDTRIP_MIN_SELL_SHARE_PCT, 60);
   assert.strictEqual(FP.MM_EXACT_ROUNDTRIP_MIN_CROSS_SELLS, 2);
   assert.ok(FP.ACTIVATION_ONLY_ARM_CODES.has(ARM));
@@ -289,9 +289,9 @@ check('B7 getFactorKeys 探针含三键 / FactorBuilder 透传 / ConditionEvalua
 });
 
 console.log('C. 激活范围 / 门层分派 / 确认帧补门跳过');
-check('C1 ★激活面：market_maker_regular_pit + market_maker_late_pit（T363 续仅三臂）；mm_early_confirm 不激活；普通做市币清单 12 条本臂末位', () => {
+check('C1 ★激活面：regular / late（T363 续仅三臂）+ T429 新两类型（保护臂清单）；mm_early_confirm 不激活；普通做市币清单 12 条本臂末位', () => {
   const on = R.POINT_TYPES.filter((t) => ((t.policy || {}).factorCheckArmActivate || []).includes(ARM)).map((t) => t.id);
-  assert.deepStrictEqual(on, [MM_ID, 'late_pit_shakeout_reclaim', 'market_maker_late_pit']);
+  assert.deepStrictEqual(on, ['mm_early_organic_momentum', 'high_momentum_cool_turnover', MM_ID, 'late_pit_shakeout_reclaim', 'market_maker_late_pit']);
   assert.deepStrictEqual((pol('market_maker_late_pit').factorCheckArmActivate || []), [ARM, 'mm_micro_bundle_streak', 'mm_uniform_buy_amount', 'mm_dev_partial_sell', 'mm_recent_block_rise', 'mm_top2_bundle_hold_low'], 'T384 停 famous 后后段做市两臂');
   assert.deepStrictEqual(MM_POLICY().slice(-(14)), ['mm_burst_then_dry', 'mm_holder_stall', 'mm_multi_wallet_bundle', ARM, 'mm_big_block_buy', 'mm_first_block_pump_fade', 'mm_thin_main_blocks', 'mm_tail_quiet', 'mm_low_block_liquidity', 'mm_micro_bundle_streak', 'mm_uniform_buy_amount', 'mm_dev_partial_sell', 'mm_holder_recent4_weak', 'mm_machine_net_buy_heavy']);
   assert.strictEqual(MM_POLICY().length, 21);
@@ -300,7 +300,7 @@ check('C1 ★激活面：market_maker_regular_pit + market_maker_late_pit（T363
   assert.strictEqual(early.factorCheckArmActivate.length, 21);
   assert.ok(!(pol('market_maker_rhythm_pit').factorCheckArmActivate || []).includes(ARM));
   for (const t of R.POINT_TYPES) {
-    if (t.id === MM_ID || t.id === 'late_pit_shakeout_reclaim' || t.id === 'market_maker_late_pit') continue;
+    if (t.id === MM_ID || t.id === 'late_pit_shakeout_reclaim' || t.id === 'market_maker_late_pit' || t.id === 'mm_early_organic_momentum' || t.id === 'high_momentum_cool_turnover') continue;
     assert.ok(!((t.policy || {}).factorCheckArmActivate || []).includes(ARM), `${t.id} 不应激活`);
   }
 });
@@ -344,8 +344,12 @@ check('C4 cheatOnly 不激活；常规臂链只展示；armExempt 可撤；普�
   assert.deepStrictEqual([ex.pass, ...triple(ex)], [true, true, false, false]);
   const late = viaReg(pol('market_maker_late_pit'), { [KEY_SHARE]: 80, [KEY_CROSS]: 5 });
   assert.deepStrictEqual([late.pass, late.reason], [false, ARM], 'T363 续后段做市三臂激活本臂');
+  for (const nid of ['mm_early_organic_momentum', 'high_momentum_cool_turnover']) {
+    const r = viaReg(pol(nid), { [KEY_SHARE]: 80, [KEY_CROSS]: 5 });
+    assert.deepStrictEqual([r.pass, r.reason], [false, ARM], `T429 ${nid} 保护臂激活本臂`);
+  }
   for (const t of R.POINT_TYPES) {
-    if (!t || !t.policy || t.id === MM_ID || t.id === 'late_pit_shakeout_reclaim' || t.id === 'market_maker_late_pit') continue;
+    if (!t || !t.policy || t.id === MM_ID || t.id === 'late_pit_shakeout_reclaim' || t.id === 'market_maker_late_pit' || t.id === 'mm_early_organic_momentum' || t.id === 'high_momentum_cool_turnover') continue;
     const r = viaReg(t.policy, { [KEY_SHARE]: 80, [KEY_CROSS]: 5 });
     assert.deepStrictEqual([r.pass, r.reason], [true, null], t.id);
     assert.strictEqual(triple(r)[2], false, `${t.id} 不得拦`);
@@ -412,7 +416,7 @@ check('D3 接线源码锁：FA 状态/写点/读点/纯函数；因子门臂函�
   assert.ok(fp.includes('MM_EXACT_ROUNDTRIP_MIN_SELL_SHARE_PCT, MM_EXACT_ROUNDTRIP_MIN_CROSS_SELLS, armMmExactRoundtrip,'), '导出');
   assert.ok(fp.includes("const CONFIRM_GATE_SKIP_ARM_CODES = new Set(['mm_multi_wallet_bundle', 'mm_exact_roundtrip', 'mm_big_block_buy', 'mm_first_block_pump_fade', 'mm_famous_heavy', 'mm_tail_quiet', 'mm_low_block_liquidity', 'mm_micro_bundle_streak', 'mm_uniform_buy_amount', 'mm_dev_partial_sell', 'mm_holder_recent4_weak', 'mm_machine_net_buy_heavy']);"));
   const rsrc = fs.readFileSync(path.join(__dirname, '..', 'src', 'market-analysis', 'point-type-router.js'), 'utf8');
-  assert.strictEqual((rsrc.match(/'mm_exact_roundtrip'/g) || []).length, 3, '注册表源码带引号臂码恰 3 处（普通做市币清单 + T363 续后段做市两臂清单 + T387 候选复刻）');
+  assert.strictEqual((rsrc.match(/'mm_exact_roundtrip'/g) || []).length, 5, '注册表源码带引号臂码恰 5 处（普通做市币清单 + 后段做市两臂清单 + T429 新两类型保护臂）');
   assert.ok(rsrc.includes("factorCheckArmActivate: ['mm_exact_roundtrip', 'mm_micro_bundle_streak', 'mm_uniform_buy_amount', 'mm_dev_partial_sell', 'mm_recent_block_rise', 'mm_top2_bundle_hold_low'],"), '后段做市两臂清单（PT217 删 mm_heavy_sell_pressure；T384 停 famous）');
   assert.ok(rsrc.includes("'mm_multi_wallet_bundle', 'mm_exact_roundtrip', 'mm_big_block_buy', 'mm_first_block_pump_fade', 'mm_thin_main_blocks', 'mm_tail_quiet', 'mm_low_block_liquidity', 'mm_micro_bundle_streak', 'mm_uniform_buy_amount', 'mm_dev_partial_sell', 'mm_holder_recent4_weak', 'mm_machine_net_buy_heavy'],"), '普通做市币清单末位（T384 停 famous 后）');
 });

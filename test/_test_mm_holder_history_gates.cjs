@@ -212,9 +212,9 @@ check('C2 defer 乱序回推：块末快照与 direct 逐点一致，7 因子逐
 });
 
 console.log('D. FP 门臂 / 注册表 / 门行 / 镜像');
-check('D1 版本 FP140/PT278；两臂为 EXPLICIT ACTIVATION ONLY 末位；仅 mm_early_confirm 激活且末尾两位', () => {
+check('D1 版本 FP140/PT279；两臂为 EXPLICIT ACTIVATION ONLY 末位；ARM_B 仅 mm_early_confirm 激活且末尾两位，ARM_A 另被 T429 新两类型保护臂清单激活', () => {
   assert.strictEqual(FP.FACTOR_PREBUY_VERSION, 'FP140');
-  assert.strictEqual(PTR.POINT_TYPE_VERSION, 'PT278');
+  assert.strictEqual(PTR.POINT_TYPE_VERSION, 'PT279');
   const act = [...FP.ACTIVATION_ONLY_ARM_CODES];
   assert.deepStrictEqual(act.slice(-7, -5), [ARM_A, ARM_B]);
   assert.deepStrictEqual(FP.GATE_ARM_CODES[ARM_A], [ARM_A]);
@@ -223,7 +223,7 @@ check('D1 版本 FP140/PT278；两臂为 EXPLICIT ACTIVATION ONLY 末位；仅 m
   assert.strictEqual(FP.factorGateCategory(ARM_B), 'participation');
   const onA = PTR.POINT_TYPES.filter((t) => ((t.policy || {}).factorCheckArmActivate || []).includes(ARM_A)).map((t) => t.id);
   const onB = PTR.POINT_TYPES.filter((t) => ((t.policy || {}).factorCheckArmActivate || []).includes(ARM_B)).map((t) => t.id);
-  assert.deepStrictEqual(onA, [EARLY_ID]);
+  assert.deepStrictEqual(onA, ['mm_early_organic_momentum', 'high_momentum_cool_turnover', EARLY_ID]);
   assert.deepStrictEqual(onB, [EARLY_ID]);
   const ep = pol(EARLY_ID).factorCheckArmActivate;
   assert.strictEqual(ep.length, 21);

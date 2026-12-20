@@ -1332,6 +1332,13 @@ const _SUBSET_FAST_KEY_LIST = [
     'tradedBlkCount', 'tradesPerSecSinceLaunch', 'tradesRouterPct', 'tvl', 'txVolumeU24h',
     'uniqueTraderCount',
     'dipActive', 'dipTriggerDropPct', 'dipPreHighMcap', 'dipReboundPct', 'shakeoutReclaim',
+    // T429 补齐：市场截面 14 键（_MARKET_SNAPSHOT_FACTOR_KEYS）——T416 P20 condition 引用
+    // marketBnbPerWallet10m 但清单漏列导致主包买触发子集整体回落完整路径；子集路径按完整路径同式输出。
+    'marketNewbornCount1h', 'marketRocketRate30m', 'marketYoungMeanRet30m',
+    'marketDeathRate30m', 'marketFlowBsRatio10m',
+    'marketBuyBnb10m', 'marketSellBnb10m', 'marketTotalBnb10m', 'marketTradeCount10m',
+    'marketActiveWallets10m', 'marketActiveBuyers10m', 'marketActiveSellers10m',
+    'marketAvgTradeBnb10m', 'marketBnbPerWallet10m',
 ];
 const _SUBSET_FAST_KEY_SET = new Set(_SUBSET_FAST_KEY_LIST);
 
@@ -8279,6 +8286,24 @@ class FourMemeFactorAggregator extends EventEmitter {
         if (need('riseSpeed')) factors.riseSpeed = riseSpeed;
         if (need('highestPrice')) factors.highestPrice = bnbUsd > 0 ? state.highestPriceBnb * bnbUsd : 0;
         if (need('drawdownFromHighest')) factors.drawdownFromHighest = drawdownFromHighest;
+        // T429 市场截面 14 键（与完整路径 _buildFactorMap 同式：_getMarketSnapshot 分钟桶 memo；未 feed → null）
+        if (needAny(_MARKET_SNAPSHOT_FACTOR_KEYS)) {
+            const _mkt = this._getMarketSnapshot(now);
+            if (need('marketNewbornCount1h')) factors.marketNewbornCount1h = _mkt ? _mkt.newborn1h : null;
+            if (need('marketRocketRate30m')) factors.marketRocketRate30m = _mkt ? _mkt.rocketRate : null;
+            if (need('marketYoungMeanRet30m')) factors.marketYoungMeanRet30m = _mkt ? _mkt.youngMeanRetPct : null;
+            if (need('marketDeathRate30m')) factors.marketDeathRate30m = _mkt ? _mkt.deathRate : null;
+            if (need('marketFlowBsRatio10m')) factors.marketFlowBsRatio10m = _mkt ? _mkt.flowBsRatio : null;
+            if (need('marketBuyBnb10m')) factors.marketBuyBnb10m = _mkt ? _mkt.flowBuyBnb : null;
+            if (need('marketSellBnb10m')) factors.marketSellBnb10m = _mkt ? _mkt.flowSellBnb : null;
+            if (need('marketTotalBnb10m')) factors.marketTotalBnb10m = _mkt ? _mkt.totalBnb : null;
+            if (need('marketTradeCount10m')) factors.marketTradeCount10m = _mkt ? _mkt.tradeCount : null;
+            if (need('marketActiveWallets10m')) factors.marketActiveWallets10m = _mkt ? _mkt.activeWallets : null;
+            if (need('marketActiveBuyers10m')) factors.marketActiveBuyers10m = _mkt ? _mkt.activeBuyers : null;
+            if (need('marketActiveSellers10m')) factors.marketActiveSellers10m = _mkt ? _mkt.activeSellers : null;
+            if (need('marketAvgTradeBnb10m')) factors.marketAvgTradeBnb10m = _mkt ? _mkt.avgTradeBnb : null;
+            if (need('marketBnbPerWallet10m')) factors.marketBnbPerWallet10m = _mkt ? _mkt.bnbPerWallet : null;
+        }
         // T387 坑位反弹四键（与完整路径同式；无事件=dipActive 0 / dipReboundPct 0 / dipPreHighMcap null）
         if (needAny(_DIP_FACTOR_KEYS)) {
             const _dipRaw = state._dipState;
