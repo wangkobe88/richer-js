@@ -28,6 +28,13 @@ function isNum(v) { return typeof v === 'number' && Number.isFinite(v); }
 function pct(from, to) { if (!isNum(from) || !isNum(to) || !(from > 0)) return null; return +((to / from - 1) * 100).toFixed(2); }
 function round2(v) { return isNum(v) ? +v.toFixed(2) : null; }
 function round6(v) { return isNum(v) ? +v.toFixed(6) : null; }
+// 链上单价常在 1e-9 ~ 1e-6 量级：按有效数字保留（不能按小数位 round 成 0）
+function roundPrice(v) { return isNum(v) ? Number(v.toPrecision(6)) : null; }
+function fmtPrice(v) {
+  if (!isNum(v)) return '—';
+  if (v !== 0 && Math.abs(v) < 0.001) return v.toExponential(3);
+  return String(Number(v.toPrecision(6)));
+}
 
 /** DB 行 → 可靠 tick（纯函数；price_outlier 剔除，价格/时间非法丢弃） */
 function normalizeTick(row) {
@@ -75,7 +82,7 @@ function buildKlineBars(ticks, startMs, bucketMs) {
   return [...map.values()].sort((a, b) => a.idx - b.idx).map((b) => ({
     idx: b.idx,
     start: new Date(b.start).toISOString(),
-    open: round6(b.open), high: round6(b.high), low: round6(b.low), close: round6(b.close),
+    open: roundPrice(b.open), high: roundPrice(b.high), low: roundPrice(b.low), close: roundPrice(b.close),
     buyBnb: round6(b.buyBnb), sellBnb: round6(b.sellBnb), volBnb: round6(b.buyBnb + b.sellBnb),
     trades: b.trades, buyTrades: b.buyTrades, sellTrades: b.sellTrades,
     wallets: b.wallets.size, blocks: b.blocks.size,
@@ -137,9 +144,9 @@ function computeShapeProfile(rows, meta = {}) {
     tradesPerBlock: blocks.size ? +((first60Ticks.length / blocks.size)).toFixed(2) : null,
     oneBlockPct: first60Ticks.length ? +((firstBlockTicks.length / first60Ticks.length) * 100).toFixed(2) : null,
     firstBlockBuyWallets, firstBlockBuyBnb: round6(firstBlockBuyBnb),
-    priceStart: round6(firstPrice),
-    priceEnd: round6(first60Ticks[first60Ticks.length - 1].price),
-    high: round6(high60), low: round6(low60),
+    priceStart: roundPrice(firstPrice),
+    priceEnd: roundPrice(first60Ticks[first60Ticks.length - 1].price),
+    high: roundPrice(high60), low: roundPrice(low60),
     maxRisePct: round2(pct(firstPrice, high60)),
     maxDropPct: round2(pct(firstPrice, low60)),
     changePct: round2(pct(firstPrice, first60Ticks[first60Ticks.length - 1].price)),
@@ -187,7 +194,7 @@ function computeShapeProfile(rows, meta = {}) {
     ticksTotal: ticks.length,
     peakAt: new Date(peak.t).toISOString(),
     timeToPeakSec,
-    peakPrice: round6(peak.price),
+    peakPrice: roundPrice(peak.price),
     maxGainPct,
     finalGainPct,
     drawdownFromPeakPct,
@@ -230,7 +237,7 @@ function describeShape(p) {
   const trendPart = t.secondLeg
     ? `峰前 ${t.bars1mCount} 根 1m K 线中 ${t.upBarsBeforePeak} 涨/${t.downBarsBeforePeak} 跌，最大回撤 ${t.maxDrawdownBeforePeakPct}%，出现 ≥20% 回调后再创新高（多段拉升，回调 ${t.pullbackCount20} 次）`
     : `峰前 ${t.bars1mCount} 根 1m K 线中 ${t.upBarsBeforePeak} 涨/${t.downBarsBeforePeak} 跌（最大连涨 ${t.maxConsecutiveUp} 根），峰前最大回撤 ${t.maxDrawdownBeforePeakPct}%`;
-  return `【${p.shapeLabel || p.shape}】首60s：${f.trades} 笔（买 ${f.buyTrades}/卖 ${f.sellTrades}）、成交买 ${f.buyBnb} BNB / 卖 ${f.sellBnb} BNB、${f.wallets} 个钱包、${f.blocks} 个区块，${firstBlockPart}，价格 ${f.priceStart}→${f.priceEnd}（${f.changePct >= 0 ? '+' : ''}${f.changePct}%）。`
+  return `【${p.shapeLabel || p.shape}】首60s：${f.trades} 笔（买 ${f.buyTrades}/卖 ${f.sellTrades}）、成交买 ${f.buyBnb} BNB / 卖 ${f.sellBnb} BNB、${f.wallets} 个钱包、${f.blocks} 个区块，${firstBlockPart}，价格 ${fmtPrice(f.priceStart)}→${fmtPrice(f.priceEnd)}（${f.changePct >= 0 ? '+' : ''}${f.changePct}%）。`
     + ` 1m K 线：${trendPart}；见顶在第 ${t.peakBar1m + 1} 分钟（约 ${t.timeToPeakSec}s，峰值较首笔 +${t.maxGainPct}%），5m K 线共 ${t.bars5mCount} 根、见顶在第 ${t.peakBar5m + 1} 根；首 60s 末到峰值再涨 ${t.post60PriceGainToPeakPct}%（历时 ${t.post60ToPeakSec}s），末价较峰值 ${t.drawdownFromPeakPct}%、较首笔 ${t.finalGainPct >= 0 ? '+' : ''}${t.finalGainPct}%。`;
 }
 

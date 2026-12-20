@@ -745,6 +745,15 @@ check('golden-shape-scan: 前 60s 指标 / 1m / 5m K 线 / 形态描述', () => 
   assert.ok(p.kline5m.length >= 2);
   assert.ok(p.kline1m[0].trades >= 5);
   assert.ok(p.description.includes('首60s') && p.description.includes('1m K 线') && p.description.includes('5m K 线'));
+  // 极小价格（1e-9 量级）不得被小数位四舍五入成 0（否则 K 线涨跌/回撤全失真）
+  const tinyBase = Date.parse('2026-12-20T00:00:00Z');
+  const tiny = gShape.computeShapeProfile([
+    { id: 1, price_bnb: 2e-8, block_time: new Date(tinyBase).toISOString(), block_number: 1, log_index: 1, trade_type: 'buy', bnb_amount: 0.5, sender_address: '0xa' },
+    { id: 2, price_bnb: 3e-8, block_time: new Date(tinyBase + 70000).toISOString(), block_number: 10, log_index: 1, trade_type: 'buy', bnb_amount: 0.5, sender_address: '0xb' },
+  ], { address: '0xtiny' });
+  assert.ok(tiny.first60s.priceStart > 0, 'priceStart 保留有效数字');
+  assert.ok(tiny.kline1m[0].open > 0 && tiny.kline1m[0].close > 0, 'K 线价格保留有效数字');
+  assert.ok(tiny.trend.upBarsBeforePeak >= 1, 'K 线涨跌判定基于真实价格');
   // 空/全 outlier → 明确错误而非编造
   const empty = gShape.computeShapeProfile([{ id: 1, price_bnb: 0.001, block_time: '2026-12-20T00:00:00Z', price_outlier: true, block_number: 1, log_index: 1 }], { address: '0x0' });
   assert.strictEqual(empty.error, 'no_reliable_ticks');
