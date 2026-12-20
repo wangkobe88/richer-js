@@ -39,6 +39,14 @@ $BUS status --run-dir "$RUN_DIR"
 - **连续迭代**：Lead 每完成一轮用 `team-loop.cjs new-round --note` + 根据 `analysis`/backlog/weak 类型开启下一轮分析→提案→A/B；每轮选 3–5 个最合理提案（`run.abRoundsPerRun`）；直到 `team-loop.cjs converged`（全提案终态 / `set-bottleneck` 记录瓶颈证据 / 达 `maxIterationsPerRun` / `set-final` 最终结论）或发 `escalation` 等 Boss 决策。Lead 必须把最终结论发 `final_conclusion` 给 main/Boss 并写 `<RUN_DIR>/report.md`。
 - **状态与通知**：`team/loop.json` 为机器可读账本；`lead/status.json` / `lead/brief.md` 持续更新并向 main 汇报（每阶段）；`loop-lead` 不得以「等主会话」为由停在半截。
 
+## 每轮 A/B 回测方案规划（`ab-plan.cjs`，v0.2.14）
+
+- 责任：`loop-lead` 每轮在派发 `loop-ab-executor` 前运行 `node plugins/strategy-loop/scripts/ab-plan.cjs plan --run-dir "$RUN_DIR" [--proposals ...] [--base-commit <sha>]`，生成 `ab/plan.json` 与 `ab/plan.md`；`--reuse-baseline --baseline-ids ...` 可选（须证明行为等价并留痕）。
+- 分组规则：① 不同 `targetType`（pointType 互斥）且默认同 `type`（gate_arm/criterion_change/sell_leg_config 等）的提案可合并为一个 `combo` 处理臂；② 同一 `targetType` 的提案绝不同组；③ `targetType` 缺失/all/global 强制独立；④ 所有处理臂共享同一控制臂 `ctl`（同提交 base-arms 未激活；复用旧基线时 `control.reuseBaseline=true`、实验数 0 并记录版本口径）；⑤ `--merge-mixed` 可放开不同改法类型跨类型合并（仍禁止同类型）。
+- 输出字段：`{schemaVersion, kind:'strategy-loop-ab-plan', runId, anchor, windows:{count,keys}, control, groups:[{groupId,kind,proposalIds,targetTypes,changeTypes,attribution,conflictCheck,proposals}], batches:[{batch,purpose,groupId,proposalIds,targetTypes,experiments,treatmentCommit,description}], totals:{proposals,treatmentGroups,controlExperiments,treatmentExperiments,totalExperiments,perProposalBaselineExperiments,savedExperiments}, excludedProposals, redlines, notes}`。
+- 组合臂归因：`attribution.mode='perPointType'`；A/B 结果必须给出拆分表（各类型 n/胜率/ROI/净额 vs 共享对照），并核验非目标类型与对照一致（防资金池/持仓耦合）；若某类型反向，按类型剥离并单独复验。
+- `loop-lead` 把 `ab/plan.json` 路径写入 `implement_request`/`ab_request` payload；`loop-ab-executor` 按 `groups[]` 建处理分支（combo 组所有提案 package 指向同一 branch/commit）、按 `control` 建共享对照；`loop-backtest-runner` 按批次跑批并在 `ab/<groupId or proposalId>.json` 中保留 per-type 拆解。提案集合变化后重新 `ab-plan plan` 并留痕。
+
 ## 通用 finding 外壳
 
 除 `skeptic/*.json` 与 `live-ops/*.json` 外，各分析/执行 agent 的输出均为：

@@ -22,7 +22,13 @@ tools: Bash, Read, Edit, Write, Glob, Grep, Agent, SendMessage, ListAgents
 - 本提案的 `skeptic/<proposalId>.json` 必须 `verdict=approve_for_ab`（提案状态 `skeptic_passed` 或 `user_approved`）；否则拒绝启动并 `team-bus send --type blocker --to loop-lead`。
 - 任何 `rework_request` 必须带 `requiredChanges[]`；未通过 pre_ab 或 post_ab `revise` 未落实前不得继续 A/B。
 
-## 工作流程（每个提案单变量）
+## 每轮回测方案（v0.2.14，必须遵守）
+
+- 收到 `implement_request`/`ab_request` 时先读 Lead 生成的 `RUN_DIR/ab/plan.json`（`ab-plan.cjs plan` 产物）：按 `groups[]` 建处理分支/组合臂（`combo` 组把组内全部提案的唯一变量放在**同一分支 commit**，各提案 `package` 指向同一 commit；`single` 组照常单提案）；共享 `control` 只跑 1 套 5 条，不重复跑。
+- 组合臂 A/B 结果必须按 `pointType` 拆解（各类型 n/胜率/ROI/净额 vs 对照），并核验非目标类型与对照一致；发现跨类型耦合/非目标类型结果变化 → 写 `blocker` 给 Lead。同 pointType 的多个提案绝不合并。
+- 若 `ab/plan.json` 不存在或过期（提案集合/状态变化），先向 Lead 发 `question` 请其重新 `ab-plan plan`，不要自行按提案各开对照。规划脚本可只读重算供参考。
+
+## 工作流程（每个提案/组合臂单变量）
 
 1. **收件与核验**：读自己的收件箱（若环境有原生 `SendMessage`，同步用；否则/同时执行）：
    ```bash

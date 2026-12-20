@@ -198,7 +198,8 @@
       "messageBus": true,
       "selfDriveAbLoop": true,
       "statusFile": "lead/status.json",
-      "loopStateFile": "team/loop.json"
+      "loopStateFile": "team/loop.json",
+      "plansBacktestDesign": true
     },
     "bossRequests": {
       "enabled": true,
@@ -288,6 +289,20 @@
         "ab_result"
       ],
       "note": "仅 loop-ab-executor 可创建提案分支、在隔离 worktree 实现并推送提案分支供 182 跑 A/B；不得改 main/合并/部署主包/操作实盘；落定合并与实盘上线仍需 Boss 决策/主会话执行"
+    },
+    "abPlanning": {
+      "enabled": true,
+      "script": "plugins/strategy-loop/scripts/ab-plan.cjs",
+      "outputFile": "ab/plan.json",
+      "markdownFile": "ab/plan.md",
+      "mergeAcrossDisjointTargetTypes": true,
+      "mergeOnlySameChangeType": true,
+      "sameTargetTypeNeverMerge": true,
+      "sharedControl": true,
+      "requirePerPointTypeAttribution": true,
+      "defaultWindows": 5,
+      "redlineSameTypeConflict": "同一 pointType 的多个提案绝不合并到同一处理臂（无法归因）",
+      "note": "Lead 每轮 A/B 前必须用 ab-plan.cjs 规划：跨互斥 pointType 的同改法提案合并为一个组合臂+按 pointType 拆解；同类型提案独立；所有处理臂共享 1 套对照；输出 ab/plan.json 并随 implement_request/ab_request 传给 executor/runner"
     }
   }
 }

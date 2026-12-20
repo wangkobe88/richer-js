@@ -100,6 +100,14 @@ claude --plugin-dir ./plugins/strategy-loop
 - `team.bossRequests`：Boss 需求承接开关 / owner / 交付物（缺省 `enabled:true, intakeOwner:"loop-lead"`；需求建模文件 `lead/boss-request.json`、`lead/boss-request.md`、`lead/boss-acceptance.md`）。
 - **Lead 目标 / 近期窗口优先**（2026-12-20 用户裁定）：`team.recentWindows`（缺省 `["w0","w1"]`）与 `autoDecision.recentWindowKeys` 一致——`analyze-windows.cjs` 候选 `recent` 段加权排序 ×2、近期弱类型优先纳入；`compare-ab.cjs` 输出 `recent` 聚合段；`decide.cjs` 要求近期改善窗数 ≥ `minRecentWindowsImproved`（缺省 2）且近期单窗回落 ≤ `maxRecentWindowRoiDropPt`（缺省 1.5pt）；各 agent 与 reporter 均以近期窗口为主表头。
 
+## 每轮 A/B 回测方案规划（v0.2.14）
+
+- Lead 每轮 A/B 前调用 `ab-plan.cjs` 生成 `ab/plan.json` / `ab/plan.md`：
+  - 不同 pointType（且同改法类型）的提案合并为一个组合处理臂，按 pointType 拆解归因；**同 pointType 的提案绝不合并**；
+  - 所有处理臂共享 1 套 5 窗对照（base-arms 未激活），不按提案重复跑对照；可选 `--reuse-baseline`（须证明行为等价并留版本/口径）；
+  - 输出批次、总实验数、相对“每提案各开对照+处理”的节省条数与归因红线；5 提案示例从 30 条降为 20 条（combo 1 组 + 单提案 2 组 + 共享对照）。
+- 配置：`team.abPlanning`（enabled/script/merge 规则/requirePerPointTypeAttribution）与 `team.lead.plansBacktestDesign=true`。
+
 ## 脚本
 
 - `scripts/plan-windows.cjs`：纯本地窗口计算。
@@ -111,6 +119,7 @@ claude --plugin-dir ./plugins/strategy-loop
 - `scripts/proposal-store.cjs`：提案状态机与形状校验（本地纯函数 + CLI）。
 - `scripts/team-bus.cjs`：Agent 间文件消息总线（发送/收件/已读/等待/线程/状态；零 DB 零网络）。
 - `scripts/team-loop.cjs`：自治迭代循环状态机（tick/nextActions/convergence/bottleneck/finalConclusion）。
+- `scripts/ab-plan.cjs`：每轮 A/B 回测方案规划（跨互斥 pointType 合并 combo、同类型独立、共享对照、批次数/归因红线）。
 - `scripts/analyze-sell.cjs`：卖侧诊断（182 只读；卖飞/卖错/回吐/终末尖刺/回补）。
 - `scripts/live-status.cjs`：实盘只读健康快照（182；进程锁 / DB live 行 / 日志尾部 / alerts）。
 

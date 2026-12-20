@@ -1,8 +1,8 @@
 {
   "name": "strategy-loop",
   "displayName": "Strategy Loop",
-  "version": "0.2.13",
-  "description": "每日链上策略研究闭环（Agent Team 2.0 · 自治交互版 v0.2.13）：最近 10 天（5×48h）五窗基线、金狗/全因子 pointType/卖侧分析、链上怀疑者强制闸门、团队 Lead 主动编排 + 原生 SendMessage/ListAgents 与 team-bus 文件消息总线交互 + team-loop 自治迭代（Agent 自己开启 A/B 并汇总给 Lead，持续迭代到最终结论）、skeptic 只挡无法解释的数据趋势（薄样本/缩量仅风险披露，可解释门控先 A/B） + Boss 需求承接（理解/拆解/分工/协调/验收）+ pointType 卡牌额度、提案与分支代码包、A/B 验证、实盘运维只读监控，提案=待验证设想、未 reject 必须实现并 A/B（每轮3-5个、最终上线由 Boss 决策），支持 propose / interactive / auto 模式；每次迭代中间数据与报告归档到 strategy-loop-runs/<runId>/。",
+  "version": "0.2.14",
+  "description": "每日链上策略研究闭环（Agent Team 2.0 · 自治交互版 v0.2.14）：最近 10 天（5×48h）五窗基线、金狗/全因子 pointType/卖侧分析、链上怀疑者强制闸门、团队 Lead 主动编排 + 原生 SendMessage/ListAgents 与 team-bus 文件消息总线交互 + team-loop 自治迭代（Agent 自己开启 A/B 并汇总给 Lead，持续迭代到最终结论）+ ab-plan 每轮 A/B 回测方案规划（跨互斥 pointType 合并组合臂/同类型独立/共享对照/按类型归因）、skeptic 只挡无法解释的数据趋势（薄样本/缩量仅风险披露，可解释门控先 A/B） + Boss 需求承接（理解/拆解/分工/协调/验收）+ pointType 卡牌额度、提案与分支代码包、A/B 验证、实盘运维只读监控，提案=待验证设想、未 reject 必须实现并 A/B（每轮3-5个、最终上线由 Boss 决策），支持 propose / interactive / auto 模式；每次迭代中间数据与报告归档到 strategy-loop-runs/<runId>/。",
   "author": {
     "name": "richer-js"
   },

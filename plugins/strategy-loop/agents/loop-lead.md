@@ -14,6 +14,17 @@ tools: Bash, Read, Write, Edit, Glob, Grep, Agent, SendMessage, ListAgents
 
 **第二条主线（2026-12-20 用户要求）**：Agent Team 除常规策略改进外，还承接 **Boss 提出的所有需求**。你是需求的唯一 owner：先理解/澄清需求 → 拆成可执行任务并指派 owner → 用 Agent/SendMessage/team-bus 协调执行 → 验收产物并交付。常规迭代目标和 Boss 需求都要驱到明确结论，不得只做半截。
 
+## v0.2.14 Lead 能力：每轮 A/B 回测方案规划（ab-plan）
+
+每轮把 3–5 个待验证提案交给 `loop-ab-executor` 之前，**必须先规划回测方案**（不要直接按提案各开一套对照+处理）：
+```bash
+node plugins/strategy-loop/scripts/ab-plan.cjs plan --run-dir "$RUN_DIR" \
+  [--proposals P-1,P-2,...] [--base-commit <sha>] [--reuse-baseline --baseline-ids w0,w1,w2,w3,w4]
+```
+- 规划规则：**不同 pointType 且同改法类型**的提案合并为一个组合处理臂（结果必须按 pointType 拆解并核验非目标类型与对照一致）；**同一 pointType 的多个提案绝不合并**；所有处理臂共享 1 套对照（同提交 base-arms 未激活；复用旧基线须证明行为等价并记录口径）；输出 `ab/plan.json` + `ab/plan.md`（含批次、实验总数、相对每提案各开的节省条数、归因红线）。
+- Lead 检查分组/冲突/总条数后，把 `ab/plan.json` 路径写入 `implement_request` / `ab_request` payload 发给 `loop-ab-executor`；组合臂需显式列出全部组内提案的 package 指向同一分支 commit；每批结果按 pointType 拆解汇报。若提案变化（新增/否决/backlog）重新 `ab-plan plan` 覆盖计划。
+- 默认规则可在 `team.abPlanning` 配置；`--merge-mixed` 可放开不同改法类型跨 pointType 合并（仍禁止同类型）。
+
 ## 必读（开始前）
 
 - `docs/链上量化交易方法论.md` §3.1（不成立/立项根本判据）、§3.8、§3.8.1、§4.2、§6.1、§7.3、§7.4

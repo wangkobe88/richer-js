@@ -54,6 +54,14 @@
 
 - `loop-pointtype-analyst` 对目标类型必须覆盖**全部因子**做详细因子过滤扫描（`factorCoverage` 全键 + 排除原因、`factorSummaries` 每键 bestLow/bestHigh/逐窗/recent/误伤/directionEligible），逐键写 `factorReview[]`，在 `improvementIdeas[]` 完整枚举所有改进思路（含否决/backlog 理由），不得只看 top candidates。
 
+## 每轮 A/B 回测方案规划（v0.2.14，Lead 能力）
+
+- Lead 每轮在派发 A/B 前用 `plugins/strategy-loop/scripts/ab-plan.cjs plan --run-dir "$RUN_DIR"` 生成 `ab/plan.json/md`：
+  - 不同 pointType 且同改法类型（如 gate_arm）提案合并为 combo 处理臂，必须按 pointType 拆解并核验非目标类型与对照一致；
+  - 同一 pointType 的多个提案绝不合并（各自独立处理臂）；
+  - 所有处理臂共享 1 套 5 窗对照；可选复用已有基线但须证明行为等价并记录版本/口径；
+  - 输出批次/总实验数/节省条数/归因红线；提案变化后重新规划；executor/runner 必须按计划分组与共享对照执行。
+
 ## 团队纪律（所有角色 · v0.2.13 自治交互）
 
 - 交接走 `<RUN_DIR>` 结构化文件（`strategy-loop-runs/<runId>/`，进 git）+ **Agent 直接交互**：同一会话优先原生 `ListAgents`/`SendMessage`；跨会话/持久用 `team-bus.cjs`（`team/messages/<id>.json` 审计 + `team/acks/<agent>.json` 回执）。关键交接双落盘。

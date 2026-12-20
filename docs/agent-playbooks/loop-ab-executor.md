@@ -15,6 +15,13 @@
 - 输入：`RUN_DIR`；`proposalId`（或列表）；`proposals/<id>.json`；`skeptic/<id>.json`（pre_ab）；`team/messages`（`implement_request` / `rework_request`）；配置 `team.abExecution` / `team.autonomousLoop`。
 - 输出：提案分支 commit + `package`（proposal-store `implemented`）；`RUN_DIR/ab/<proposalId>.json`；`ab-run.json`（runner）；`team/messages` 的 `implement_result` / `ab_result` / `rework_result` / `blocker`。
 
+## 每轮 A/B 回测方案（v0.2.14）
+
+- 先读 `RUN_DIR/ab/plan.json` / `ab/plan.md`（Lead 用 `scripts/ab-plan.cjs plan` 生成）：按 `groups[]` 执行，不按提案各开一套对照。
+- `combo` 组：组内提案（不同 pointType、同改法类型）合并到同一处理分支 commit（例如 `loop/<runId>/combo-...`），同时激活组内全部唯一变量；各提案 package 指向同一 branch/commit；A/B 结果必须按 pointType 拆解并核验非目标类型与对照一致；`single` 组独立分支/包。
+- 共享对照 `ctl` 只建 1 套 5 窗；除非 Lead 已按规则显式 `--reuse-baseline` 并留版本/口径说明。
+- 同 pointType 的多个提案绝不合并；若计划缺失/过期发 `question` 给 Lead 重新规划。每批实验创建/结果回传 Lead 与 runner。
+
 ## 与 Agent 交互
 
 ```bash

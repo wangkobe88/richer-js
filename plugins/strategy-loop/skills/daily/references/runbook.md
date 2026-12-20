@@ -298,8 +298,11 @@ node plugins/strategy-loop/scripts/team-loop.cjs set-bottleneck --run-dir "$RUN_
 node plugins/strategy-loop/scripts/team-loop.cjs set-final --run-dir "$RUN_DIR" --conclusion "最终结论..."
 node plugins/strategy-loop/scripts/team-loop.cjs converged --run-dir "$RUN_DIR"   # exit 0=已收敛
 # 4) Lead -> loop-ab-executor（实现+单测+推提案分支+派发 runner 跑五窗 A/B）
+# 4a) Lead 每轮回测方案规划（跨互斥 pointType 同改法合并 combo / 同类型独立 / 共享对照）
+node plugins/strategy-loop/scripts/ab-plan.cjs plan --run-dir "$RUN_DIR" --base-commit <base-arms-sha>
+# 4b) Lead -> loop-ab-executor（实现+单测+推提案分支+派发 runner 跑五窗 A/B）
 node plugins/strategy-loop/scripts/team-bus.cjs send --run-dir "$RUN_DIR" --from loop-lead --to loop-ab-executor \
-  --type implement_request --subject "A/B <proposalId>" --payload-file <implement-request.json>
+  --type implement_request --subject "A/B <groupId/proposalId>" --payload-file <implement-request.json>
 # 5) executor -> loop-backtest-runner -> ab_result -> Lead/skeptic -> post_ab -> 下一轮/落定
 ```
 

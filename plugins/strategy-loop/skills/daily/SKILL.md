@@ -68,6 +68,16 @@ argument-hint: "[--mode propose|interactive|auto] [--entry both|backtest|golden-
   - 每轮 A/B 选择 3–5 个最合理提案（`run.abRoundsPerRun`）；Lead 根据 A/B/post_ab 结果自动进入下一轮（`team-loop new-round` + 派分析/backlog 候选）直到目标达成/瓶颈/最终结论。
   - 启动方式：主会话先初始化 `team-loop.cjs init` 与 `team-bus.cjs init`，派发 `loop-lead`（prompt 写明 `RUN_DIR`、runId、`--mode`、`--anchor` 等）后进入等待；Lead 用 `team-bus wait --agent loop-lead --timeout-sec 300` 阻塞等待消息，用 `SendMessage` 向 main 汇报阶段；需要用户决策时发 `escalation` 给 main 并置 `loop.json` 相应状态。
 
+### 0.1c 每轮 A/B 回测方案规划（v0.2.14，Lead 能力）
+
+- **每轮 A/B 前由 Lead 用 `scripts/ab-plan.cjs plan --run-dir "$RUN_DIR" [--proposals ...] [--base-commit <sha>] [--reuse-baseline --baseline-ids ...]` 生成 `ab/plan.json` + `ab/plan.md`**，再按计划派发 `loop-ab-executor`/`loop-backtest-runner`：
+  - **跨互斥 pointType（且同改法类型）**的提案合并为一个组合处理臂（combo），结果必须按 pointType 拆解（n/胜率/ROI/净额 vs 共享对照）并核验非目标类型与对照一致；
+  - **同一 pointType 上的多个提案绝不合并**（如 HHR 的 P-10/G-P-4/P-11 必须分开），各自独立处理臂；
+  - 共享对照只跑 1 套 5 条（base-arms 未激活提交），不按提案重复跑；复用已有基线须证明行为等价并记录版本/口径；
+  - 输出批次/总实验数/相对“每提案各开对照+处理”的节省条数/归因红线；提案变化时重新规划；
+  - 示例：5 提案（P-7+P-8+P-10 跨类型 gate_arm 合并 combo；G-P-4 独立；P-11 独立）= 共享对照 5 + 处理 15 = 20 条，而不是 30 条。
+- Lead 把 `ab/plan.json` 路径写入 `implement_request`/`ab_request` payload；executor/runner 必须遵守计划分组与共享对照；`team.abPlanning` 配置开关/规则。
+
 ### 0.2 Lead 与迭代目标（2026-12-20 用户裁定，Lead 必须深刻理解）
 
 - **`loop-lead` 是团队 Lead（主动编排者，v0.2.13）**：总目标是**优化交易策略直到达成目标，或者至少达到瓶颈，并制订下一个阶段的交易策略**。向 Boss 汇报只是职责之一；核心职责是**监控整个进展、唤起需要的 Agent、协调 Agent 之间的协作、自己开启并持续迭代 A/B 直到最终结论**（缺口/阻塞/返工/强制闸门）：通过 `SendMessage`/`team-bus` 与 `loop-pointtype-analyst` / `loop-golden-dog-analyst` / `loop-sell-analyst` / `loop-market-regime-analyst` / `loop-onchain-skeptic` / `loop-ab-executor` / `loop-backtest-runner` 直接交互；用 `team-loop.cjs tick` 驱动 `nextActions[]`；把每一轮进展与目标差距持续写入 `<RUN_DIR>/lead/status.json`、`<RUN_DIR>/team/loop.json` 与 `lead/brief.md`，并通过 `SendMessage`/`team-bus` 向 main/Boss 汇报。**不得停在只写 nextDispatches 等主会话执行**；只有最终合并 main/部署/实盘操作需主会话或 Boss。
@@ -180,7 +190,7 @@ node "${CLAUDE_PLUGIN_ROOT}/scripts/run-state.cjs" init --run-id <runId> --mode 
 
 ## 6. 第四阶段：实现（分支代码包）与五窗 A/B
 
-1. **Agent 自治 A/B 主路径（v0.2.13）**：Lead `team-loop tick` 发现 `skeptic_passed`（`autoApproveForAb=true`）→ 自动 `proposal-store transition --to user_approved` → 用 `SendMessage`/`team-bus` 发 `implement_request` 给 `loop-ab-executor`（每轮 3–5 个提案按优先级排队/并行；同一 182 跑批由 runner 合并单批跑）。
+1. **Agent 自治 A/B 主路径（v0.2.13；v0.2.14 加回测方案规划）**：Lead `team-loop tick` 发现 `skeptic_passed`（`autoApproveForAb=true`）→ 自动 `proposal-store transition --to user_approved` → **先 `ab-plan.cjs plan` 生成 `ab/plan.json`**（跨互斥 pointType 同改法组合并 combo、同类型独立、共享对照）→ 用 `SendMessage`/`team-bus` 发 `implement_request` 给 `loop-ab-executor`（每轮 3–5 个提案；按 plan groups 派发；同一 182 跑批由 runner 合并/串行执行）。
 2. **`loop-ab-executor`** 在独立 worktree/分支 `loop/<runId>/<proposalId>` 按候选规格实现最小改动（单变量）；写/改零 DB 零网络单测并运行；判据改动确保两层同文、bump 版本；门臂优先现有 FA 键 + policy 显式激活；卖腿按位置 / 确认窗 / 硬出口规则；在提案分支提交代码 + 单测并推送提案分支（**不合并 main、不部署**），用 `proposal-store.cjs transition --to implemented --patch <{package:{...}}>` 写入 `package`（branch/commit/files/diffStat/unitTests/notPushed:true + `branchPushedForExperiment:true`）；发 `implement_result` 给 Lead。
 3. `loop-ab-executor` 通过 `SendMessage` 或 `team-bus`（`ab_request`）派发 `loop-backtest-runner`（`mode=ab`，brief 含 RUN_DIR、`proposalId`、`treatmentCommit`/`controlCommit`、对照/实验设计、`--point-types` 等）；runner 按 runbook 阶段 C 克隆对照臂与实验臂各 5 条并跑批，核对 `ab-run.json` 完整性 `status=ok` 后写 `ab/<proposalId>.json` 并发 `ab_result` 给 Lead/executor。
 4. `loop-ab-executor`/Lead 将 `ab` 写入提案并 `transition --to ab_done`；发 `review_request` 给 `loop-onchain-skeptic`（`stage=post_ab`，输入提案 JSON、`package`、`ab.json`、diff）；skeptic 写 `skeptic/<proposalId>-post.json` 并发 `review_result` 给 Lead/executor；Lead 用 `proposal-store.cjs set-skeptic --stage post_ab` 写入 `skepticPostAb`。只有 `approve_land` 才能进入落定（或用户明确 override 并写 `overrideReason`）；`revise` → Lead 发 `rework_request` 给 executor/分析角色重新迭代，`reject` → 记录否决关闭。
