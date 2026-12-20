@@ -191,9 +191,9 @@
     "note": "in-sample 线索；近期窗口 w0/w1 为主判据（旧窗仅稳健性背景）；所有门/阈值/策略改动必须走引擎五窗 A/B 与完整性三条全 0。"
   },
   "schemaVersion": 1,
-  "status": "skeptic_passed",
+  "status": "landed",
   "createdAt": "2026-12-20T12:10:17.842Z",
-  "updatedAt": "2026-12-20T12:35:49.555Z",
+  "updatedAt": "2026-12-20T13:42:46.731Z",
   "skepticVerdict": {
     "schemaVersion": 1,
     "agent": "loop-onchain-skeptic",
@@ -254,5 +254,254 @@
     "reviewedAt": "2026-12-20T12:35:49.555Z"
   },
   "factorMeaning": "actTotalBnb15s = 买点 fire 帧前 15 秒滑窗内买入+卖出总成交额（BNB）。它包含最近 10 秒（不是只算 5~15 秒前）；由 FA _activityEvents 计算、写点在 _applyWalletAggregation 钱包段（与 act 族同写点，实盘两阶段有已知 wallet 段残余滞后）。普通做市币类型判据已要求最近 10 秒 actTotalBnb >= 2.5；再叠加 15s 总成交额 >=3.9669 表示买点前 15 秒内成交更密集，是「临近买入点过热」的代理。",
-  "changeExplanation": "在 market_maker_regular_pit.policy.factorCheckArmActivate 末尾追加显式激活臂 mm_reg_act15s_overheated：fire 帧若 actTotalBnb15s >= 3.9669 拒（买点附近成交过热/追高段），否则放行。零新 FA 键、仅 policy 显式激活臂、不改主包买腿与类型判据；实际 A/B 会测「加这道过热门槛」是否改善收益及误伤多少。"
+  "changeExplanation": "在 market_maker_regular_pit.policy.factorCheckArmActivate 末尾追加显式激活臂 mm_reg_act15s_overheated：fire 帧若 actTotalBnb15s >= 3.9669 拒（买点附近成交过热/追高段），否则放行。零新 FA 键、仅 policy 显式激活臂、不改主包买腿与类型判据；实际 A/B 会测「加这道过热门槛」是否改善收益及误伤多少。",
+  "package": {
+    "baseBranch": "main",
+    "branch": "loop/loop-20261220-1130Z/P-20261220-4",
+    "commit": "1d900974",
+    "files": [
+      "src/market-analysis/factor-pre-buy-check.js",
+      "src/market-analysis/point-type-router.js",
+      "src/web/static/js/experiment_signals.js"
+    ],
+    "notPushed": true,
+    "branchPushedForExperiment": true,
+    "summary": "T432 单变量 A/B 处理臂 P-20261220-4（PT283/FP142）；分支为实验用，落定见 main 集成分支"
+  },
+  "ab": {
+    "performed": true,
+    "control": {
+      "n": 588,
+      "wins": 236,
+      "winRatePct": 40.14,
+      "roiPct": 18.57,
+      "pnlBnb": 21.839482,
+      "costBnb": 117.6
+    },
+    "treatment": {
+      "n": 524,
+      "wins": 220,
+      "winRatePct": 41.98,
+      "roiPct": 21.04,
+      "pnlBnb": 22.045374,
+      "costBnb": 104.8
+    },
+    "overall": {
+      "deltaRoiPt": 2.47,
+      "deltaWinRatePt": 1.84,
+      "deltaPnlBnb": 0.205892,
+      "controlRoiPct": 18.57,
+      "treatmentRoiPct": 21.04,
+      "controlWinRatePct": 40.14,
+      "treatmentWinRatePct": 41.98,
+      "volumeDropPct": 10.88
+    },
+    "windows": [
+      {
+        "key": "w0",
+        "control": {
+          "n": 98,
+          "winRatePct": 30.61,
+          "roiPct": 2,
+          "pnlBnb": 0.391879
+        },
+        "treatment": {
+          "n": 86,
+          "winRatePct": 32.56,
+          "roiPct": 2.65,
+          "pnlBnb": 0.45499
+        },
+        "deltaRoiPt": 0.65,
+        "deltaWinRatePt": 1.95
+      },
+      {
+        "key": "w1",
+        "control": {
+          "n": 101,
+          "winRatePct": 38.61,
+          "roiPct": 14,
+          "pnlBnb": 2.828689
+        },
+        "treatment": {
+          "n": 85,
+          "winRatePct": 41.18,
+          "roiPct": 16.81,
+          "pnlBnb": 2.857244
+        },
+        "deltaRoiPt": 2.81,
+        "deltaWinRatePt": 2.57
+      },
+      {
+        "key": "w2",
+        "control": {
+          "n": 155,
+          "winRatePct": 46.45,
+          "roiPct": 23.44,
+          "pnlBnb": 7.267502
+        },
+        "treatment": {
+          "n": 139,
+          "winRatePct": 47.48,
+          "roiPct": 26,
+          "pnlBnb": 7.227763
+        },
+        "deltaRoiPt": 2.56,
+        "deltaWinRatePt": 1.03
+      },
+      {
+        "key": "w3",
+        "control": {
+          "n": 125,
+          "winRatePct": 40,
+          "roiPct": 16.63,
+          "pnlBnb": 4.158574
+        },
+        "treatment": {
+          "n": 117,
+          "winRatePct": 41.88,
+          "roiPct": 18.44,
+          "pnlBnb": 4.315724
+        },
+        "deltaRoiPt": 1.81,
+        "deltaWinRatePt": 1.88
+      },
+      {
+        "key": "w4",
+        "control": {
+          "n": 109,
+          "winRatePct": 41.28,
+          "roiPct": 32.99,
+          "pnlBnb": 7.192838
+        },
+        "treatment": {
+          "n": 97,
+          "winRatePct": 43.3,
+          "roiPct": 37.06,
+          "pnlBnb": 7.189653
+        },
+        "deltaRoiPt": 4.07,
+        "deltaWinRatePt": 2.02
+      }
+    ],
+    "improvedWindows": 5,
+    "maxWindowRoiDropPt": 0,
+    "recent": {
+      "windowKeys": [
+        "w0",
+        "w1"
+      ],
+      "control": {
+        "n": 199,
+        "wins": 69,
+        "winRatePct": 34.67,
+        "roiPct": 8.09,
+        "pnlBnb": 3.220568,
+        "costBnb": 39.8
+      },
+      "treatment": {
+        "n": 171,
+        "wins": 63,
+        "winRatePct": 36.84,
+        "roiPct": 9.68,
+        "pnlBnb": 3.312234,
+        "costBnb": 34.2
+      },
+      "deltaRoiPt": 1.59,
+      "deltaWinRatePt": 2.17,
+      "improvedWindows": 2,
+      "windowsTotal": 2,
+      "maxWindowRoiDropPt": 0,
+      "windows": [
+        {
+          "key": "w0",
+          "control": {
+            "n": 98,
+            "winRatePct": 30.61,
+            "roiPct": 2,
+            "pnlBnb": 0.391879
+          },
+          "treatment": {
+            "n": 86,
+            "winRatePct": 32.56,
+            "roiPct": 2.65,
+            "pnlBnb": 0.45499
+          },
+          "deltaRoiPt": 0.65,
+          "deltaWinRatePt": 1.95
+        },
+        {
+          "key": "w1",
+          "control": {
+            "n": 101,
+            "winRatePct": 38.61,
+            "roiPct": 14,
+            "pnlBnb": 2.828689
+          },
+          "treatment": {
+            "n": 85,
+            "winRatePct": 41.18,
+            "roiPct": 16.81,
+            "pnlBnb": 2.857244
+          },
+          "deltaRoiPt": 2.81,
+          "deltaWinRatePt": 2.57
+        }
+      ]
+    },
+    "top5Miss": 0,
+    "top5MissList": [],
+    "bigWinnerMiss": 1,
+    "bigWinnerMissList": [
+      "0x2de973b1d2ca6829e3c5da73ac3898809bf67777"
+    ],
+    "graduationMiss": 0,
+    "graduationMissProxy": false,
+    "integrity": {
+      "errorCount": 0,
+      "writeFailCount": 0,
+      "gateExceptionCount": 0,
+      "buySignalUnmatched": 0
+    },
+    "notes": [
+      "近期窗口优先：recent 段聚合 w0/w1（可配）——裁定与汇报主看 recent.deltaRoiPt / improvedWindows，整体 overall 作背景；近期窗口退化即使整体为正也应否决或降级。",
+      "top5Miss / bigWinnerMiss 由对照臂 top5 / ROI≥100% 票是否出现在实验臂已交易票集合计算。",
+      "graduationMiss 暂用 bigWinnerMiss 代理；如能从日志/卖腿确认毕业回合误伤，应覆盖为真实值。",
+      "静态候选与 summary 扫描只作方向，A/B 结果以本文件与完整性检查为准。"
+    ],
+    "graduationMissAudit": {
+      "token": "0x2de973b1d2ca6829e3c5da73ac3898809bf67777",
+      "symbol": "筷子",
+      "graduated": false,
+      "evidence": "wss_events 仅 token_create（2026-12-11T03:03:38+00:00），无 graduation 行"
+    }
+  },
+  "skepticPostAb": {
+    "schemaVersion": 1,
+    "agent": "loop-onchain-skeptic",
+    "runId": "loop-20261220-1130Z",
+    "stage": "post_ab",
+    "proposalId": "P-20261220-4",
+    "verdict": "approve_land",
+    "flags": [
+      "big_winner_miss_1"
+    ],
+    "summary": "五窗 A/B 最强：overall 18.57→21.04% (+2.47pt/+0.2059B)，5/5 窗升，recent +1.59pt，缩量 10.88%，top5Miss 0；bigWinnerMiss=1 为 筷子(ROI119%)，非毕业票（graduationMiss=0）；批准落定。",
+    "factorMeaning": "actTotalBnb15s = 买点 fire 帧前 15 秒滑窗内买入+卖出总成交额（BNB）。它包含最近 10 秒（不是只算 5~15 秒前）；由 FA _activityEvents 计算、写点在 _applyWalletAggregation 钱包段（与 act 族同写点，实盘两阶段有已知 wallet 段残余滞后）。普通做市币类型判据已要求最近 10 秒 actTotalBnb >= 2.5；再叠加 15s 总成交额 >=3.9669 表示买点前 15 秒内成交更密集，是「临近买入点过热」的代理。",
+    "changeExplanation": "在 market_maker_regular_pit.policy.factorCheckArmActivate 末尾追加显式激活臂 mm_reg_act15s_overheated：fire 帧若 actTotalBnb15s >= 3.9669 拒（买点附近成交过热/追高段），否则放行。零新 FA 键、仅 policy 显式激活臂、不改主包买腿与类型判据；实际 A/B 会测「加这道过热门槛」是否改善收益及误伤多少。",
+    "reasoning": "五窗 A/B 最强：overall 18.57→21.04% (+2.47pt/+0.2059B)，5/5 窗升，recent +1.59pt，缩量 10.88%，top5Miss 0；bigWinnerMiss=1 为 筷子(ROI119%)，非毕业票（graduationMiss=0）；批准落定。",
+    "requiredChanges": [],
+    "evidenceChecked": [
+      "ab/ab-p4.json",
+      "skeptic pre_ab",
+      "decision-p4.json"
+    ],
+    "reviewedAt": "2026-12-20T13:42:46.731Z"
+  },
+  "landing": {
+    "commit": "1d900974",
+    "decision": "land",
+    "liveRestartRequired": true,
+    "liveRestarted": false,
+    "note": "代码/注册表合并 main；实盘重启与上线哪些由 Boss 决定"
+  }
 }

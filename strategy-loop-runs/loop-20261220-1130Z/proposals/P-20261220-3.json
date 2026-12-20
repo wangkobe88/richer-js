@@ -191,9 +191,9 @@
     "note": "in-sample 线索；近期窗口 w0/w1 为主判据（旧窗仅稳健性背景）；所有门/阈值/策略改动必须走引擎五窗 A/B 与完整性三条全 0。"
   },
   "schemaVersion": 1,
-  "status": "skeptic_passed",
+  "status": "landed",
   "createdAt": "2026-12-20T12:10:17.727Z",
-  "updatedAt": "2026-12-20T12:35:49.555Z",
+  "updatedAt": "2026-12-20T13:42:46.731Z",
   "skepticVerdict": {
     "schemaVersion": 1,
     "agent": "loop-onchain-skeptic",
@@ -241,5 +241,244 @@
     "reviewedAt": "2026-12-20T12:35:49.555Z"
   },
   "factorMeaning": "blkNetBuyRatioPct = 最近 20 个块号（BSC ~0.45s/块 ≈9s）内（Σ买入 BNB − Σ卖出 BNB）÷（Σ买入 BNB + Σ卖出 BNB）× 100，∈[-100,100]；0=买卖额均衡，<0=净卖压，>0=净买主导；窗内无成交 → null fail-open。原料 state._blkFlow 写点在 _applyWalletAggregation 钱包段（与 act 族同写点），实盘两阶段喂食下有 wallet 段残余滞后，不是价格段即算。",
-  "changeExplanation": "在 market_maker_regular_pit.policy.factorCheckArmActivate 末尾追加显式激活臂 mm_reg_blk_net_buy_weak：fire 帧若 blkNetBuyRatioPct <= 50.59 拒（最近 ~9 秒净买没有明显压过卖盘，处于均衡或弱净卖），>50.59 放行。与现役 mm_heavy_sell_pressure（同键且 <0 ∧ curVs>110）同键但覆盖 0~50.59 弱净买与较低涨幅区间，增量需 A/B 的 sole/primary 验证。零新 FA 键、仅 policy 显式激活、不改主包与触发腿。"
+  "changeExplanation": "在 market_maker_regular_pit.policy.factorCheckArmActivate 末尾追加显式激活臂 mm_reg_blk_net_buy_weak：fire 帧若 blkNetBuyRatioPct <= 50.59 拒（最近 ~9 秒净买没有明显压过卖盘，处于均衡或弱净卖），>50.59 放行。与现役 mm_heavy_sell_pressure（同键且 <0 ∧ curVs>110）同键但覆盖 0~50.59 弱净买与较低涨幅区间，增量需 A/B 的 sole/primary 验证。零新 FA 键、仅 policy 显式激活、不改主包与触发腿。",
+  "package": {
+    "baseBranch": "main",
+    "branch": "loop/loop-20261220-1130Z/P-20261220-3",
+    "commit": "beafcc48",
+    "files": [
+      "src/market-analysis/factor-pre-buy-check.js",
+      "src/market-analysis/point-type-router.js",
+      "src/web/static/js/experiment_signals.js"
+    ],
+    "notPushed": true,
+    "branchPushedForExperiment": true,
+    "summary": "T432 单变量 A/B 处理臂 P-20261220-3（PT283/FP142）；分支为实验用，落定见 main 集成分支"
+  },
+  "ab": {
+    "performed": true,
+    "control": {
+      "n": 588,
+      "wins": 236,
+      "winRatePct": 40.14,
+      "roiPct": 18.57,
+      "pnlBnb": 21.839482,
+      "costBnb": 117.6
+    },
+    "treatment": {
+      "n": 541,
+      "wins": 224,
+      "winRatePct": 41.4,
+      "roiPct": 20.5,
+      "pnlBnb": 22.177891,
+      "costBnb": 108.2
+    },
+    "overall": {
+      "deltaRoiPt": 1.93,
+      "deltaWinRatePt": 1.26,
+      "deltaPnlBnb": 0.338409,
+      "controlRoiPct": 18.57,
+      "treatmentRoiPct": 20.5,
+      "controlWinRatePct": 40.14,
+      "treatmentWinRatePct": 41.4,
+      "volumeDropPct": 7.99
+    },
+    "windows": [
+      {
+        "key": "w0",
+        "control": {
+          "n": 98,
+          "winRatePct": 30.61,
+          "roiPct": 2,
+          "pnlBnb": 0.391879
+        },
+        "treatment": {
+          "n": 90,
+          "winRatePct": 32.22,
+          "roiPct": 3.23,
+          "pnlBnb": 0.581401
+        },
+        "deltaRoiPt": 1.23,
+        "deltaWinRatePt": 1.61
+      },
+      {
+        "key": "w1",
+        "control": {
+          "n": 101,
+          "winRatePct": 38.61,
+          "roiPct": 14,
+          "pnlBnb": 2.828689
+        },
+        "treatment": {
+          "n": 89,
+          "winRatePct": 41.57,
+          "roiPct": 16.08,
+          "pnlBnb": 2.862718
+        },
+        "deltaRoiPt": 2.08,
+        "deltaWinRatePt": 2.96
+      },
+      {
+        "key": "w2",
+        "control": {
+          "n": 155,
+          "winRatePct": 46.45,
+          "roiPct": 23.44,
+          "pnlBnb": 7.267502
+        },
+        "treatment": {
+          "n": 144,
+          "winRatePct": 46.53,
+          "roiPct": 24.41,
+          "pnlBnb": 7.0303
+        },
+        "deltaRoiPt": 0.97,
+        "deltaWinRatePt": 0.08
+      },
+      {
+        "key": "w3",
+        "control": {
+          "n": 125,
+          "winRatePct": 40,
+          "roiPct": 16.63,
+          "pnlBnb": 4.158574
+        },
+        "treatment": {
+          "n": 119,
+          "winRatePct": 40.34,
+          "roiPct": 17.96,
+          "pnlBnb": 4.274286
+        },
+        "deltaRoiPt": 1.33,
+        "deltaWinRatePt": 0.34
+      },
+      {
+        "key": "w4",
+        "control": {
+          "n": 109,
+          "winRatePct": 41.28,
+          "roiPct": 32.99,
+          "pnlBnb": 7.192838
+        },
+        "treatment": {
+          "n": 99,
+          "winRatePct": 43.43,
+          "roiPct": 37.52,
+          "pnlBnb": 7.429186
+        },
+        "deltaRoiPt": 4.53,
+        "deltaWinRatePt": 2.15
+      }
+    ],
+    "improvedWindows": 5,
+    "maxWindowRoiDropPt": 0,
+    "recent": {
+      "windowKeys": [
+        "w0",
+        "w1"
+      ],
+      "control": {
+        "n": 199,
+        "wins": 69,
+        "winRatePct": 34.67,
+        "roiPct": 8.09,
+        "pnlBnb": 3.220568,
+        "costBnb": 39.8
+      },
+      "treatment": {
+        "n": 179,
+        "wins": 66,
+        "winRatePct": 36.87,
+        "roiPct": 9.62,
+        "pnlBnb": 3.444119,
+        "costBnb": 35.8
+      },
+      "deltaRoiPt": 1.53,
+      "deltaWinRatePt": 2.2,
+      "improvedWindows": 2,
+      "windowsTotal": 2,
+      "maxWindowRoiDropPt": 0,
+      "windows": [
+        {
+          "key": "w0",
+          "control": {
+            "n": 98,
+            "winRatePct": 30.61,
+            "roiPct": 2,
+            "pnlBnb": 0.391879
+          },
+          "treatment": {
+            "n": 90,
+            "winRatePct": 32.22,
+            "roiPct": 3.23,
+            "pnlBnb": 0.581401
+          },
+          "deltaRoiPt": 1.23,
+          "deltaWinRatePt": 1.61
+        },
+        {
+          "key": "w1",
+          "control": {
+            "n": 101,
+            "winRatePct": 38.61,
+            "roiPct": 14,
+            "pnlBnb": 2.828689
+          },
+          "treatment": {
+            "n": 89,
+            "winRatePct": 41.57,
+            "roiPct": 16.08,
+            "pnlBnb": 2.862718
+          },
+          "deltaRoiPt": 2.08,
+          "deltaWinRatePt": 2.96
+        }
+      ]
+    },
+    "top5Miss": 0,
+    "top5MissList": [],
+    "bigWinnerMiss": 0,
+    "bigWinnerMissList": [],
+    "graduationMiss": 0,
+    "graduationMissProxy": true,
+    "integrity": {
+      "errorCount": 0,
+      "writeFailCount": 0,
+      "gateExceptionCount": 0,
+      "buySignalUnmatched": 0
+    },
+    "notes": [
+      "近期窗口优先：recent 段聚合 w0/w1（可配）——裁定与汇报主看 recent.deltaRoiPt / improvedWindows，整体 overall 作背景；近期窗口退化即使整体为正也应否决或降级。",
+      "top5Miss / bigWinnerMiss 由对照臂 top5 / ROI≥100% 票是否出现在实验臂已交易票集合计算。",
+      "graduationMiss 暂用 bigWinnerMiss 代理；如能从日志/卖腿确认毕业回合误伤，应覆盖为真实值。",
+      "静态候选与 summary 扫描只作方向，A/B 结果以本文件与完整性检查为准。"
+    ]
+  },
+  "skepticPostAb": {
+    "schemaVersion": 1,
+    "agent": "loop-onchain-skeptic",
+    "runId": "loop-20261220-1130Z",
+    "stage": "post_ab",
+    "proposalId": "P-20261220-3",
+    "verdict": "approve_land",
+    "flags": [],
+    "summary": "五窗 A/B 通过且最强之一：overall 18.57→20.50% (+1.93pt/+0.3384B)，5/5 窗升，recent +1.53pt，top5/bigWinner/毕业误伤 0，缩量 7.99%。",
+    "factorMeaning": "blkNetBuyRatioPct = 最近 20 个块号（BSC ~0.45s/块 ≈9s）内（Σ买入 BNB − Σ卖出 BNB）÷（Σ买入 BNB + Σ卖出 BNB）× 100，∈[-100,100]；0=买卖额均衡，<0=净卖压，>0=净买主导；窗内无成交 → null fail-open。原料 state._blkFlow 写点在 _applyWalletAggregation 钱包段（与 act 族同写点），实盘两阶段喂食下有 wallet 段残余滞后，不是价格段即算。",
+    "changeExplanation": "在 market_maker_regular_pit.policy.factorCheckArmActivate 末尾追加显式激活臂 mm_reg_blk_net_buy_weak：fire 帧若 blkNetBuyRatioPct <= 50.59 拒（最近 ~9 秒净买没有明显压过卖盘，处于均衡或弱净卖），>50.59 放行。与现役 mm_heavy_sell_pressure（同键且 <0 ∧ curVs>110）同键但覆盖 0~50.59 弱净买与较低涨幅区间，增量需 A/B 的 sole/primary 验证。零新 FA 键、仅 policy 显式激活、不改主包与触发腿。",
+    "reasoning": "五窗 A/B 通过且最强之一：overall 18.57→20.50% (+1.93pt/+0.3384B)，5/5 窗升，recent +1.53pt，top5/bigWinner/毕业误伤 0，缩量 7.99%。",
+    "requiredChanges": [],
+    "evidenceChecked": [
+      "ab/ab-p3.json",
+      "skeptic pre_ab",
+      "decision-p3.json"
+    ],
+    "reviewedAt": "2026-12-20T13:42:46.731Z"
+  },
+  "landing": {
+    "commit": "beafcc48",
+    "decision": "land",
+    "liveRestartRequired": true,
+    "liveRestarted": false,
+    "note": "代码/注册表合并 main；实盘重启与上线哪些由 Boss 决定"
+  }
 }

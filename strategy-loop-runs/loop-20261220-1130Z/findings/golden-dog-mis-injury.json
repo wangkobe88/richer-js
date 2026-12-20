@@ -1,0 +1,1725 @@
+{
+  "schemaVersion": 1,
+  "agent": "loop-lead",
+  "runId": "loop-20261220-1130Z",
+  "generatedAt": "2026-12-20T13:00:28.841Z",
+  "definition": "金狗误伤 = B 桶金狗（maxChangePct>=500% 但被因子门/保护臂拦截）被某臂拦截；同时报告普通票被拦数量/中位最高涨幅作为误伤成本（in-sample 线索）。审计基于当前 PT282/FP141 五窗基线的 5 个策略信号审计（5627 BUY 信号）；金狗 B 桶 69 个地址来自 findings/golden-dog.json。",
+  "auditSummary": {
+    "totalSignals": 5627,
+    "goldenB": 69,
+    "armsWithGoldenBlocks": 40,
+    "topMisInjuryArms": [
+      {
+        "arm": "high_hold_60s_band",
+        "family": "HHR 显式激活保护臂（门控挡住）",
+        "goldenBlockedSignals": 99,
+        "goldenBlockedTokens": 48,
+        "goldenSoleTokens": 13,
+        "nonGoldenBlockedTokens": 182,
+        "nonGoldenMaxChangeMedianPct": 240.46,
+        "fullPoolSole": 79,
+        "fullPoolAny": 463,
+        "priorVerdict": "keep",
+        "ledgerNote": "T317 续八三窗引擎 A/B 显著正向（739→433 票、ROI 5.07%→9.83%）；T403 五窗复核 sole <0 167 条 hyp −0.29（拦对）、15–25 +1.05（n34 复核点）、25–50 −0.37；60s_band 首拒后重触发 54/55 前序。改线须引擎 A/B，不因金狗个案豁免。",
+        "audit5w": {
+          "anySignals": 1416,
+          "soleSignals": 255,
+          "goldenAnySignals": 95,
+          "goldenSoleSignals": 17,
+          "hypAny": -11.34,
+          "hypSole": 0.323
+        }
+      },
+      {
+        "arm": "high_hold_peak_dry",
+        "family": "HHR 显式激活保护臂（门控挡住）",
+        "goldenBlockedSignals": 53,
+        "goldenBlockedTokens": 28,
+        "goldenSoleTokens": 8,
+        "nonGoldenBlockedTokens": 72,
+        "nonGoldenMaxChangeMedianPct": 243.13,
+        "fullPoolSole": 30,
+        "fullPoolAny": 199,
+        "priorVerdict": "exempt_candidate",
+        "ledgerNote": "T317 续七显式激活臂；T403 复核 sole 80 条：ppl 0–2 −0.25 / 2–4 −0.11（拦对）vs 4–6 +0.19 / 6–8 +0.43（疑似过宽复核点，需引擎 A/B）；w0-w1 无稳健误拦结论。",
+        "audit5w": {
+          "anySignals": 542,
+          "soleSignals": 91,
+          "goldenAnySignals": 52,
+          "goldenSoleSignals": 10,
+          "hypAny": -2.325,
+          "hypSole": 1.09
+        }
+      },
+      {
+        "arm": "high_hold_ma60_deep_fall",
+        "family": "HHR 显式激活保护臂（门控挡住）",
+        "goldenBlockedSignals": 37,
+        "goldenBlockedTokens": 23,
+        "goldenSoleTokens": 2,
+        "nonGoldenBlockedTokens": 70,
+        "nonGoldenMaxChangeMedianPct": 319.52,
+        "fullPoolSole": 4,
+        "fullPoolAny": 132,
+        "priorVerdict": "exempt_candidate",
+        "ledgerNote": "T348 高点站住显式臂；T403 sole 12 条：−30~−20 −0.38 vs −20~−15 +0.45（复核点）。",
+        "audit5w": {
+          "anySignals": 465,
+          "soleSignals": 17,
+          "goldenAnySignals": 36,
+          "goldenSoleSignals": 2,
+          "hypAny": -5.704,
+          "hypSole": 0.242
+        }
+      },
+      {
+        "arm": "high_hold_mean180_premium",
+        "family": "HHR 显式激活保护臂（门控挡住）",
+        "goldenBlockedSignals": 33,
+        "goldenBlockedTokens": 22,
+        "goldenSoleTokens": 0,
+        "nonGoldenBlockedTokens": 85,
+        "nonGoldenMaxChangeMedianPct": 218.03,
+        "fullPoolSole": 8,
+        "fullPoolAny": 156,
+        "priorVerdict": "keep",
+        "ledgerNote": "T317 续七显式臂；T403 sole 39 hyp +0.64（12–15 +0.40 / 15–20 +0.16 / 20–30 +0.14）。",
+        "audit5w": {
+          "anySignals": 494,
+          "soleSignals": 42,
+          "goldenAnySignals": 32,
+          "goldenSoleSignals": 0,
+          "hypAny": -2.264,
+          "hypSole": -0.006
+        }
+      },
+      {
+        "arm": "high_hold_holder_shrink",
+        "family": "HHR 显式激活保护臂（门控挡住）",
+        "goldenBlockedSignals": 40,
+        "goldenBlockedTokens": 21,
+        "goldenSoleTokens": 3,
+        "nonGoldenBlockedTokens": 96,
+        "nonGoldenMaxChangeMedianPct": 214.75,
+        "fullPoolSole": 13,
+        "fullPoolAny": 216,
+        "priorVerdict": "needs_evidence",
+        "ledgerNote": "T350 高点站住显式臂；T403 sole 47 条 hyp +0.60（8/4，正向偏误伤复核点，需引擎 A/B）。",
+        "audit5w": {
+          "anySignals": 693,
+          "soleSignals": 56,
+          "goldenAnySignals": 40,
+          "goldenSoleSignals": 3,
+          "hypAny": -7.919,
+          "hypSole": -0.025
+        }
+      },
+      {
+        "arm": "mm_pulse_leg",
+        "family": "做市系显式激活保护臂（门控挡住）",
+        "goldenBlockedSignals": 24,
+        "goldenBlockedTokens": 18,
+        "goldenSoleTokens": 1,
+        "nonGoldenBlockedTokens": 120,
+        "nonGoldenMaxChangeMedianPct": 147.8,
+        "fullPoolSole": 25,
+        "fullPoolAny": 183,
+        "priorVerdict": "keep",
+        "ledgerNote": "T313 续·上涨腿一跳成形（riseConcentrationPct>=98%）；T424b 复核多共拦，sole w0-w1 极小。",
+        "audit5w": {
+          "anySignals": 604,
+          "soleSignals": 67,
+          "goldenAnySignals": 20,
+          "goldenSoleSignals": 2,
+          "hypAny": -10.678,
+          "hypSole": -2.533
+        }
+      },
+      {
+        "arm": "mm_holder_recent4_weak",
+        "family": "做市系显式激活保护臂（门控挡住）",
+        "goldenBlockedSignals": 24,
+        "goldenBlockedTokens": 18,
+        "goldenSoleTokens": 0,
+        "nonGoldenBlockedTokens": 166,
+        "nonGoldenMaxChangeMedianPct": 161.02,
+        "fullPoolSole": 30,
+        "fullPoolAny": 270,
+        "priorVerdict": "keep",
+        "ledgerNote": "T422 普通做市币新增臂；不在本轮金狗 sole 显著面。",
+        "audit5w": {
+          "anySignals": 904,
+          "soleSignals": 79,
+          "goldenAnySignals": 23,
+          "goldenSoleSignals": 0,
+          "hypAny": -16.31,
+          "hypSole": -2.467
+        }
+      },
+      {
+        "arm": "mm_big_block_buy",
+        "family": "做市系显式激活保护臂（门控挡住）",
+        "goldenBlockedSignals": 40,
+        "goldenBlockedTokens": 17,
+        "goldenSoleTokens": 0,
+        "nonGoldenBlockedTokens": 94,
+        "nonGoldenMaxChangeMedianPct": 208.41,
+        "fullPoolSole": 6,
+        "fullPoolAny": 276,
+        "priorVerdict": "keep",
+        "ledgerNote": "T424b/T428 五窗复核与既有台账未见 w0-w1 稳健误拦结论；如改线须先全信号静态复核 + 五窗引擎 A/B（红线 15/16）。",
+        "audit5w": {
+          "anySignals": 952,
+          "soleSignals": 17,
+          "goldenAnySignals": 40,
+          "goldenSoleSignals": 0,
+          "hypAny": 3.502,
+          "hypSole": 1.648
+        }
+      },
+      {
+        "arm": "mm_fast_block_pull",
+        "family": "做市系显式激活保护臂（门控挡住）",
+        "goldenBlockedSignals": 19,
+        "goldenBlockedTokens": 17,
+        "goldenSoleTokens": 0,
+        "nonGoldenBlockedTokens": 93,
+        "nonGoldenMaxChangeMedianPct": 195.74,
+        "fullPoolSole": 9,
+        "fullPoolAny": 132,
+        "priorVerdict": "keep",
+        "ledgerNote": "T313 续·近10块涨幅过快；T424b 复核 sole 4 条 −0.26 / any −0.98 拦对。",
+        "audit5w": {
+          "anySignals": 375,
+          "soleSignals": 26,
+          "goldenAnySignals": 16,
+          "goldenSoleSignals": 0,
+          "hypAny": 0.324,
+          "hypSole": -1.322
+        }
+      },
+      {
+        "arm": "high_hold_thin_turnover",
+        "family": "HHR 显式激活保护臂（门控挡住）",
+        "goldenBlockedSignals": 20,
+        "goldenBlockedTokens": 15,
+        "goldenSoleTokens": 2,
+        "nonGoldenBlockedTokens": 36,
+        "nonGoldenMaxChangeMedianPct": 233.74,
+        "fullPoolSole": 11,
+        "fullPoolAny": 72,
+        "priorVerdict": "keep",
+        "ledgerNote": "T344 高点站住显式臂；T403 sole 26 条：<0.01 −0.14 vs 0.02–0.03 +0.33（复核点）。",
+        "audit5w": {
+          "anySignals": 161,
+          "soleSignals": 19,
+          "goldenAnySignals": 20,
+          "goldenSoleSignals": 3,
+          "hypAny": 1.12,
+          "hypSole": 0.122
+        }
+      },
+      {
+        "arm": "mm_double_giant_block",
+        "family": "做市系显式激活保护臂（门控挡住）",
+        "goldenBlockedSignals": 37,
+        "goldenBlockedTokens": 14,
+        "goldenSoleTokens": 0,
+        "nonGoldenBlockedTokens": 90,
+        "nonGoldenMaxChangeMedianPct": 193.27,
+        "fullPoolSole": 2,
+        "fullPoolAny": 275,
+        "priorVerdict": "keep",
+        "ledgerNote": "T313 续·组织性双大捆绑块（top2BlockBuyBnb>=2.6）；T424/T428 结论为共拦大户（w0-w1 sole 极少），放宽本臂单独无效。",
+        "audit5w": {
+          "anySignals": 901,
+          "soleSignals": 16,
+          "goldenAnySignals": 37,
+          "goldenSoleSignals": 0,
+          "hypAny": 5.632,
+          "hypSole": 1.225
+        }
+      },
+      {
+        "arm": "high_hold_gap90",
+        "family": "HHR 显式激活保护臂（门控挡住）",
+        "goldenBlockedSignals": 35,
+        "goldenBlockedTokens": 13,
+        "goldenSoleTokens": 2,
+        "nonGoldenBlockedTokens": 51,
+        "nonGoldenMaxChangeMedianPct": 196.15,
+        "fullPoolSole": 12,
+        "fullPoolAny": 155,
+        "priorVerdict": "keep",
+        "ledgerNote": "T392 显式臂（maxTickGapAfter20TradesSec>90 ∧ famousLifetimeBuyBnb<1）；T403 sole 45 条信号/38 票；本轮 w0-w1 金狗 sole 各 1 票。",
+        "audit5w": {
+          "anySignals": 483,
+          "soleSignals": 51,
+          "goldenAnySignals": 35,
+          "goldenSoleSignals": 3,
+          "hypAny": 1.902,
+          "hypSole": 0.503
+        }
+      },
+      {
+        "arm": "high_hold_near_peak_high_cap",
+        "family": "HHR 显式激活保护臂（门控挡住）",
+        "goldenBlockedSignals": 20,
+        "goldenBlockedTokens": 13,
+        "goldenSoleTokens": 2,
+        "nonGoldenBlockedTokens": 43,
+        "nonGoldenMaxChangeMedianPct": 272.94,
+        "fullPoolSole": 2,
+        "fullPoolAny": 83,
+        "priorVerdict": "keep",
+        "ledgerNote": "T349 高点站住显式臂；T403 sole 10 hyp −0.11（静态有效）。",
+        "audit5w": {
+          "anySignals": 253,
+          "soleSignals": 13,
+          "goldenAnySignals": 18,
+          "goldenSoleSignals": 1,
+          "hypAny": -2.338,
+          "hypSole": -0.42
+        }
+      },
+      {
+        "arm": "mm_machine_net_buy_heavy",
+        "family": "做市系显式激活保护臂（门控挡住）",
+        "goldenBlockedSignals": 27,
+        "goldenBlockedTokens": 13,
+        "goldenSoleTokens": 1,
+        "nonGoldenBlockedTokens": 79,
+        "nonGoldenMaxChangeMedianPct": 213.82,
+        "fullPoolSole": 16,
+        "fullPoolAny": 167,
+        "priorVerdict": "keep",
+        "ledgerNote": "T424 普通做市币新增臂（machineNetBuy180>=0.45）；本轮金狗多为共拦。",
+        "audit5w": {
+          "anySignals": 702,
+          "soleSignals": 66,
+          "goldenAnySignals": 26,
+          "goldenSoleSignals": 1,
+          "hypAny": -2.763,
+          "hypSole": -0.294
+        }
+      },
+      {
+        "arm": "mm_multi_wallet_bundle",
+        "family": "做市系显式激活保护臂（门控挡住）",
+        "goldenBlockedSignals": 21,
+        "goldenBlockedTokens": 12,
+        "goldenSoleTokens": 1,
+        "nonGoldenBlockedTokens": 60,
+        "nonGoldenMaxChangeMedianPct": 372.46,
+        "fullPoolSole": 10,
+        "fullPoolAny": 135,
+        "priorVerdict": "keep",
+        "ledgerNote": "T424b/T428 五窗复核与既有台账未见 w0-w1 稳健误拦结论；如改线须先全信号静态复核 + 五窗引擎 A/B（红线 15/16）。",
+        "audit5w": {
+          "anySignals": 346,
+          "soleSignals": 22,
+          "goldenAnySignals": 21,
+          "goldenSoleSignals": 1,
+          "hypAny": -5.629,
+          "hypSole": -0.713
+        }
+      }
+    ]
+  },
+  "arms": [
+    {
+      "arm": "high_hold_60s_band",
+      "family": "HHR 显式激活保护臂（门控挡住）",
+      "goldenBlockedSignals": 99,
+      "goldenBlockedTokens": 48,
+      "goldenSoleTokens": 13,
+      "nonGoldenBlockedTokens": 182,
+      "nonGoldenMaxChangeMedianPct": 240.46,
+      "fullPoolSole": 79,
+      "fullPoolAny": 463,
+      "priorVerdict": "keep",
+      "ledgerNote": "T317 续八三窗引擎 A/B 显著正向（739→433 票、ROI 5.07%→9.83%）；T403 五窗复核 sole <0 167 条 hyp −0.29（拦对）、15–25 +1.05（n34 复核点）、25–50 −0.37；60s_band 首拒后重触发 54/55 前序。改线须引擎 A/B，不因金狗个案豁免。",
+      "audit5w": {
+        "anySignals": 1416,
+        "soleSignals": 255,
+        "goldenAnySignals": 95,
+        "goldenSoleSignals": 17,
+        "hypAny": -11.34,
+        "hypSole": 0.323
+      }
+    },
+    {
+      "arm": "high_hold_peak_dry",
+      "family": "HHR 显式激活保护臂（门控挡住）",
+      "goldenBlockedSignals": 53,
+      "goldenBlockedTokens": 28,
+      "goldenSoleTokens": 8,
+      "nonGoldenBlockedTokens": 72,
+      "nonGoldenMaxChangeMedianPct": 243.13,
+      "fullPoolSole": 30,
+      "fullPoolAny": 199,
+      "priorVerdict": "exempt_candidate",
+      "ledgerNote": "T317 续七显式激活臂；T403 复核 sole 80 条：ppl 0–2 −0.25 / 2–4 −0.11（拦对）vs 4–6 +0.19 / 6–8 +0.43（疑似过宽复核点，需引擎 A/B）；w0-w1 无稳健误拦结论。",
+      "audit5w": {
+        "anySignals": 542,
+        "soleSignals": 91,
+        "goldenAnySignals": 52,
+        "goldenSoleSignals": 10,
+        "hypAny": -2.325,
+        "hypSole": 1.09
+      }
+    },
+    {
+      "arm": "high_hold_ma60_deep_fall",
+      "family": "HHR 显式激活保护臂（门控挡住）",
+      "goldenBlockedSignals": 37,
+      "goldenBlockedTokens": 23,
+      "goldenSoleTokens": 2,
+      "nonGoldenBlockedTokens": 70,
+      "nonGoldenMaxChangeMedianPct": 319.52,
+      "fullPoolSole": 4,
+      "fullPoolAny": 132,
+      "priorVerdict": "exempt_candidate",
+      "ledgerNote": "T348 高点站住显式臂；T403 sole 12 条：−30~−20 −0.38 vs −20~−15 +0.45（复核点）。",
+      "audit5w": {
+        "anySignals": 465,
+        "soleSignals": 17,
+        "goldenAnySignals": 36,
+        "goldenSoleSignals": 2,
+        "hypAny": -5.704,
+        "hypSole": 0.242
+      }
+    },
+    {
+      "arm": "high_hold_mean180_premium",
+      "family": "HHR 显式激活保护臂（门控挡住）",
+      "goldenBlockedSignals": 33,
+      "goldenBlockedTokens": 22,
+      "goldenSoleTokens": 0,
+      "nonGoldenBlockedTokens": 85,
+      "nonGoldenMaxChangeMedianPct": 218.03,
+      "fullPoolSole": 8,
+      "fullPoolAny": 156,
+      "priorVerdict": "keep",
+      "ledgerNote": "T317 续七显式臂；T403 sole 39 hyp +0.64（12–15 +0.40 / 15–20 +0.16 / 20–30 +0.14）。",
+      "audit5w": {
+        "anySignals": 494,
+        "soleSignals": 42,
+        "goldenAnySignals": 32,
+        "goldenSoleSignals": 0,
+        "hypAny": -2.264,
+        "hypSole": -0.006
+      }
+    },
+    {
+      "arm": "high_hold_holder_shrink",
+      "family": "HHR 显式激活保护臂（门控挡住）",
+      "goldenBlockedSignals": 40,
+      "goldenBlockedTokens": 21,
+      "goldenSoleTokens": 3,
+      "nonGoldenBlockedTokens": 96,
+      "nonGoldenMaxChangeMedianPct": 214.75,
+      "fullPoolSole": 13,
+      "fullPoolAny": 216,
+      "priorVerdict": "needs_evidence",
+      "ledgerNote": "T350 高点站住显式臂；T403 sole 47 条 hyp +0.60（8/4，正向偏误伤复核点，需引擎 A/B）。",
+      "audit5w": {
+        "anySignals": 693,
+        "soleSignals": 56,
+        "goldenAnySignals": 40,
+        "goldenSoleSignals": 3,
+        "hypAny": -7.919,
+        "hypSole": -0.025
+      }
+    },
+    {
+      "arm": "mm_pulse_leg",
+      "family": "做市系显式激活保护臂（门控挡住）",
+      "goldenBlockedSignals": 24,
+      "goldenBlockedTokens": 18,
+      "goldenSoleTokens": 1,
+      "nonGoldenBlockedTokens": 120,
+      "nonGoldenMaxChangeMedianPct": 147.8,
+      "fullPoolSole": 25,
+      "fullPoolAny": 183,
+      "priorVerdict": "keep",
+      "ledgerNote": "T313 续·上涨腿一跳成形（riseConcentrationPct>=98%）；T424b 复核多共拦，sole w0-w1 极小。",
+      "audit5w": {
+        "anySignals": 604,
+        "soleSignals": 67,
+        "goldenAnySignals": 20,
+        "goldenSoleSignals": 2,
+        "hypAny": -10.678,
+        "hypSole": -2.533
+      }
+    },
+    {
+      "arm": "mm_holder_recent4_weak",
+      "family": "做市系显式激活保护臂（门控挡住）",
+      "goldenBlockedSignals": 24,
+      "goldenBlockedTokens": 18,
+      "goldenSoleTokens": 0,
+      "nonGoldenBlockedTokens": 166,
+      "nonGoldenMaxChangeMedianPct": 161.02,
+      "fullPoolSole": 30,
+      "fullPoolAny": 270,
+      "priorVerdict": "keep",
+      "ledgerNote": "T422 普通做市币新增臂；不在本轮金狗 sole 显著面。",
+      "audit5w": {
+        "anySignals": 904,
+        "soleSignals": 79,
+        "goldenAnySignals": 23,
+        "goldenSoleSignals": 0,
+        "hypAny": -16.31,
+        "hypSole": -2.467
+      }
+    },
+    {
+      "arm": "mm_big_block_buy",
+      "family": "做市系显式激活保护臂（门控挡住）",
+      "goldenBlockedSignals": 40,
+      "goldenBlockedTokens": 17,
+      "goldenSoleTokens": 0,
+      "nonGoldenBlockedTokens": 94,
+      "nonGoldenMaxChangeMedianPct": 208.41,
+      "fullPoolSole": 6,
+      "fullPoolAny": 276,
+      "priorVerdict": "keep",
+      "ledgerNote": "T424b/T428 五窗复核与既有台账未见 w0-w1 稳健误拦结论；如改线须先全信号静态复核 + 五窗引擎 A/B（红线 15/16）。",
+      "audit5w": {
+        "anySignals": 952,
+        "soleSignals": 17,
+        "goldenAnySignals": 40,
+        "goldenSoleSignals": 0,
+        "hypAny": 3.502,
+        "hypSole": 1.648
+      }
+    },
+    {
+      "arm": "mm_fast_block_pull",
+      "family": "做市系显式激活保护臂（门控挡住）",
+      "goldenBlockedSignals": 19,
+      "goldenBlockedTokens": 17,
+      "goldenSoleTokens": 0,
+      "nonGoldenBlockedTokens": 93,
+      "nonGoldenMaxChangeMedianPct": 195.74,
+      "fullPoolSole": 9,
+      "fullPoolAny": 132,
+      "priorVerdict": "keep",
+      "ledgerNote": "T313 续·近10块涨幅过快；T424b 复核 sole 4 条 −0.26 / any −0.98 拦对。",
+      "audit5w": {
+        "anySignals": 375,
+        "soleSignals": 26,
+        "goldenAnySignals": 16,
+        "goldenSoleSignals": 0,
+        "hypAny": 0.324,
+        "hypSole": -1.322
+      }
+    },
+    {
+      "arm": "high_hold_thin_turnover",
+      "family": "HHR 显式激活保护臂（门控挡住）",
+      "goldenBlockedSignals": 20,
+      "goldenBlockedTokens": 15,
+      "goldenSoleTokens": 2,
+      "nonGoldenBlockedTokens": 36,
+      "nonGoldenMaxChangeMedianPct": 233.74,
+      "fullPoolSole": 11,
+      "fullPoolAny": 72,
+      "priorVerdict": "keep",
+      "ledgerNote": "T344 高点站住显式臂；T403 sole 26 条：<0.01 −0.14 vs 0.02–0.03 +0.33（复核点）。",
+      "audit5w": {
+        "anySignals": 161,
+        "soleSignals": 19,
+        "goldenAnySignals": 20,
+        "goldenSoleSignals": 3,
+        "hypAny": 1.12,
+        "hypSole": 0.122
+      }
+    },
+    {
+      "arm": "mm_double_giant_block",
+      "family": "做市系显式激活保护臂（门控挡住）",
+      "goldenBlockedSignals": 37,
+      "goldenBlockedTokens": 14,
+      "goldenSoleTokens": 0,
+      "nonGoldenBlockedTokens": 90,
+      "nonGoldenMaxChangeMedianPct": 193.27,
+      "fullPoolSole": 2,
+      "fullPoolAny": 275,
+      "priorVerdict": "keep",
+      "ledgerNote": "T313 续·组织性双大捆绑块（top2BlockBuyBnb>=2.6）；T424/T428 结论为共拦大户（w0-w1 sole 极少），放宽本臂单独无效。",
+      "audit5w": {
+        "anySignals": 901,
+        "soleSignals": 16,
+        "goldenAnySignals": 37,
+        "goldenSoleSignals": 0,
+        "hypAny": 5.632,
+        "hypSole": 1.225
+      }
+    },
+    {
+      "arm": "high_hold_gap90",
+      "family": "HHR 显式激活保护臂（门控挡住）",
+      "goldenBlockedSignals": 35,
+      "goldenBlockedTokens": 13,
+      "goldenSoleTokens": 2,
+      "nonGoldenBlockedTokens": 51,
+      "nonGoldenMaxChangeMedianPct": 196.15,
+      "fullPoolSole": 12,
+      "fullPoolAny": 155,
+      "priorVerdict": "keep",
+      "ledgerNote": "T392 显式臂（maxTickGapAfter20TradesSec>90 ∧ famousLifetimeBuyBnb<1）；T403 sole 45 条信号/38 票；本轮 w0-w1 金狗 sole 各 1 票。",
+      "audit5w": {
+        "anySignals": 483,
+        "soleSignals": 51,
+        "goldenAnySignals": 35,
+        "goldenSoleSignals": 3,
+        "hypAny": 1.902,
+        "hypSole": 0.503
+      }
+    },
+    {
+      "arm": "high_hold_near_peak_high_cap",
+      "family": "HHR 显式激活保护臂（门控挡住）",
+      "goldenBlockedSignals": 20,
+      "goldenBlockedTokens": 13,
+      "goldenSoleTokens": 2,
+      "nonGoldenBlockedTokens": 43,
+      "nonGoldenMaxChangeMedianPct": 272.94,
+      "fullPoolSole": 2,
+      "fullPoolAny": 83,
+      "priorVerdict": "keep",
+      "ledgerNote": "T349 高点站住显式臂；T403 sole 10 hyp −0.11（静态有效）。",
+      "audit5w": {
+        "anySignals": 253,
+        "soleSignals": 13,
+        "goldenAnySignals": 18,
+        "goldenSoleSignals": 1,
+        "hypAny": -2.338,
+        "hypSole": -0.42
+      }
+    },
+    {
+      "arm": "mm_machine_net_buy_heavy",
+      "family": "做市系显式激活保护臂（门控挡住）",
+      "goldenBlockedSignals": 27,
+      "goldenBlockedTokens": 13,
+      "goldenSoleTokens": 1,
+      "nonGoldenBlockedTokens": 79,
+      "nonGoldenMaxChangeMedianPct": 213.82,
+      "fullPoolSole": 16,
+      "fullPoolAny": 167,
+      "priorVerdict": "keep",
+      "ledgerNote": "T424 普通做市币新增臂（machineNetBuy180>=0.45）；本轮金狗多为共拦。",
+      "audit5w": {
+        "anySignals": 702,
+        "soleSignals": 66,
+        "goldenAnySignals": 26,
+        "goldenSoleSignals": 1,
+        "hypAny": -2.763,
+        "hypSole": -0.294
+      }
+    },
+    {
+      "arm": "mm_multi_wallet_bundle",
+      "family": "做市系显式激活保护臂（门控挡住）",
+      "goldenBlockedSignals": 21,
+      "goldenBlockedTokens": 12,
+      "goldenSoleTokens": 1,
+      "nonGoldenBlockedTokens": 60,
+      "nonGoldenMaxChangeMedianPct": 372.46,
+      "fullPoolSole": 10,
+      "fullPoolAny": 135,
+      "priorVerdict": "keep",
+      "ledgerNote": "T424b/T428 五窗复核与既有台账未见 w0-w1 稳健误拦结论；如改线须先全信号静态复核 + 五窗引擎 A/B（红线 15/16）。",
+      "audit5w": {
+        "anySignals": 346,
+        "soleSignals": 22,
+        "goldenAnySignals": 21,
+        "goldenSoleSignals": 1,
+        "hypAny": -5.629,
+        "hypSole": -0.713
+      }
+    },
+    {
+      "arm": "mm_burst_then_dry",
+      "family": "做市系显式激活保护臂（门控挡住）",
+      "goldenBlockedSignals": 17,
+      "goldenBlockedTokens": 10,
+      "goldenSoleTokens": 0,
+      "nonGoldenBlockedTokens": 51,
+      "nonGoldenMaxChangeMedianPct": 242.05,
+      "fullPoolSole": 0,
+      "fullPoolAny": 105,
+      "priorVerdict": "keep",
+      "ledgerNote": "T424b/T428 五窗复核与既有台账未见 w0-w1 稳健误拦结论；如改线须先全信号静态复核 + 五窗引擎 A/B（红线 15/16）。",
+      "audit5w": {
+        "anySignals": 297,
+        "soleSignals": 0,
+        "goldenAnySignals": 17,
+        "goldenSoleSignals": 0,
+        "hypAny": 3.189,
+        "hypSole": 0
+      }
+    },
+    {
+      "arm": "mm_notorious_holder",
+      "family": "做市系显式激活保护臂（门控挡住）",
+      "goldenBlockedSignals": 18,
+      "goldenBlockedTokens": 9,
+      "goldenSoleTokens": 0,
+      "nonGoldenBlockedTokens": 36,
+      "nonGoldenMaxChangeMedianPct": 213.61,
+      "fullPoolSole": 4,
+      "fullPoolAny": 98,
+      "priorVerdict": "keep",
+      "ledgerNote": "T313 续·臭名昭著钱包重仓；T424b 复核 any 72 primary 72 sole 8 hyp +2.91/+2.91/−0.37，绝大多数共拦非独立瓶颈。",
+      "audit5w": {
+        "anySignals": 332,
+        "soleSignals": 21,
+        "goldenAnySignals": 16,
+        "goldenSoleSignals": 0,
+        "hypAny": 4.703,
+        "hypSole": -1.254
+      }
+    },
+    {
+      "arm": "mm_early_high_ath",
+      "family": "早买系共享保护臂（门控挡住）",
+      "goldenBlockedSignals": 10,
+      "goldenBlockedTokens": 8,
+      "goldenSoleTokens": 0,
+      "nonGoldenBlockedTokens": 77,
+      "nonGoldenMaxChangeMedianPct": 167.36,
+      "fullPoolSole": 13,
+      "fullPoolAny": 127,
+      "priorVerdict": "keep",
+      "ledgerNote": "T424b/T428 五窗复核与既有台账未见 w0-w1 稳健误拦结论；如改线须先全信号静态复核 + 五窗引擎 A/B（红线 15/16）。",
+      "audit5w": {
+        "anySignals": 357,
+        "soleSignals": 53,
+        "goldenAnySignals": 8,
+        "goldenSoleSignals": 0,
+        "hypAny": 2.551,
+        "hypSole": 0.088
+      }
+    },
+    {
+      "arm": "mm_early_low_exact_sell",
+      "family": "早买系共享保护臂（门控挡住）",
+      "goldenBlockedSignals": 8,
+      "goldenBlockedTokens": 7,
+      "goldenSoleTokens": 3,
+      "nonGoldenBlockedTokens": 48,
+      "nonGoldenMaxChangeMedianPct": 126.4,
+      "fullPoolSole": 19,
+      "fullPoolAny": 71,
+      "priorVerdict": "keep",
+      "ledgerNote": "早买系共享保护臂（exactRoundTripSellSharePct<20%）；T424b 五窗全信号静态复核 sole n=50 hyp −1.09（w0 +0.73 由 SPACE SHEEP 单票拖正、剔除后 −0.35；w1 −0.71）→ 稳拦对；A/B 新类型共用保护臂清单。严禁按金狗个案直接放宽。",
+      "audit5w": {
+        "anySignals": 194,
+        "soleSignals": 46,
+        "goldenAnySignals": 6,
+        "goldenSoleSignals": 1,
+        "hypAny": -1.881,
+        "hypSole": -0.033
+      }
+    },
+    {
+      "arm": "high_hold_thin_roundtrip",
+      "family": "HHR 显式激活保护臂（门控挡住）",
+      "goldenBlockedSignals": 12,
+      "goldenBlockedTokens": 7,
+      "goldenSoleTokens": 0,
+      "nonGoldenBlockedTokens": 27,
+      "nonGoldenMaxChangeMedianPct": 140.3,
+      "fullPoolSole": 9,
+      "fullPoolAny": 48,
+      "priorVerdict": "keep",
+      "ledgerNote": "T344 高点站住显式臂；T403 sole 20 hyp +0.38（5/1）。",
+      "audit5w": {
+        "anySignals": 113,
+        "soleSignals": 20,
+        "goldenAnySignals": 12,
+        "goldenSoleSignals": 0,
+        "hypAny": 0.11,
+        "hypSole": 0.496
+      }
+    },
+    {
+      "arm": "mm_first_big_buy_blocks",
+      "family": "做市系显式激活保护臂（门控挡住）",
+      "goldenBlockedSignals": 6,
+      "goldenBlockedTokens": 6,
+      "goldenSoleTokens": 1,
+      "nonGoldenBlockedTokens": 49,
+      "nonGoldenMaxChangeMedianPct": 183.53,
+      "fullPoolSole": 21,
+      "fullPoolAny": 56,
+      "priorVerdict": "keep",
+      "ledgerNote": "T424b/T428 五窗复核与既有台账未见 w0-w1 稳健误拦结论；如改线须先全信号静态复核 + 五窗引擎 A/B（红线 15/16）。",
+      "audit5w": {
+        "anySignals": 139,
+        "soleSignals": 46,
+        "goldenAnySignals": 5,
+        "goldenSoleSignals": 1,
+        "hypAny": -2.442,
+        "hypSole": -0.523
+      }
+    },
+    {
+      "arm": "mm_heavy_sell_pressure",
+      "family": "做市系显式激活保护臂（门控挡住）",
+      "goldenBlockedSignals": 9,
+      "goldenBlockedTokens": 6,
+      "goldenSoleTokens": 0,
+      "nonGoldenBlockedTokens": 45,
+      "nonGoldenMaxChangeMedianPct": 395.18,
+      "fullPoolSole": 0,
+      "fullPoolAny": 65,
+      "priorVerdict": "keep",
+      "ledgerNote": "T313 续·买前卖压偏重；T424b 复核 sole=0（全共拦）；T217 后段做市已移除该臂。",
+      "audit5w": {
+        "anySignals": 164,
+        "soleSignals": 1,
+        "goldenAnySignals": 9,
+        "goldenSoleSignals": 0,
+        "hypAny": 2.255,
+        "hypSole": -0.007
+      }
+    },
+    {
+      "arm": "mm_exact_roundtrip",
+      "family": "做市系显式激活保护臂（门控挡住）",
+      "goldenBlockedSignals": 9,
+      "goldenBlockedTokens": 6,
+      "goldenSoleTokens": 0,
+      "nonGoldenBlockedTokens": 39,
+      "nonGoldenMaxChangeMedianPct": 185.29,
+      "fullPoolSole": 8,
+      "fullPoolAny": 85,
+      "priorVerdict": "keep",
+      "ledgerNote": "T424b/T428 五窗复核与既有台账未见 w0-w1 稳健误拦结论；如改线须先全信号静态复核 + 五窗引擎 A/B（红线 15/16）。",
+      "audit5w": {
+        "anySignals": 219,
+        "soleSignals": 28,
+        "goldenAnySignals": 6,
+        "goldenSoleSignals": 0,
+        "hypAny": -4.801,
+        "hypSole": 1.08
+      }
+    },
+    {
+      "arm": "mm_holder_stall",
+      "family": "做市系显式激活保护臂（门控挡住）",
+      "goldenBlockedSignals": 7,
+      "goldenBlockedTokens": 6,
+      "goldenSoleTokens": 0,
+      "nonGoldenBlockedTokens": 72,
+      "nonGoldenMaxChangeMedianPct": 173.08,
+      "fullPoolSole": 2,
+      "fullPoolAny": 90,
+      "priorVerdict": "keep",
+      "ledgerNote": "T424b/T428 五窗复核与既有台账未见 w0-w1 稳健误拦结论；如改线须先全信号静态复核 + 五窗引擎 A/B（红线 15/16）。",
+      "audit5w": {
+        "anySignals": 296,
+        "soleSignals": 10,
+        "goldenAnySignals": 7,
+        "goldenSoleSignals": 0,
+        "hypAny": -4.355,
+        "hypSole": -0.058
+      }
+    },
+    {
+      "arm": "mm_dev_partial_sell",
+      "family": "做市系显式激活保护臂（门控挡住）",
+      "goldenBlockedSignals": 8,
+      "goldenBlockedTokens": 5,
+      "goldenSoleTokens": 1,
+      "nonGoldenBlockedTokens": 28,
+      "nonGoldenMaxChangeMedianPct": 174.89,
+      "fullPoolSole": 5,
+      "fullPoolAny": 54,
+      "priorVerdict": "needs_evidence",
+      "ledgerNote": "T424b/T428 五窗复核与既有台账未见 w0-w1 稳健误拦结论；如改线须先全信号静态复核 + 五窗引擎 A/B（红线 15/16）。",
+      "audit5w": {
+        "anySignals": 157,
+        "soleSignals": 8,
+        "goldenAnySignals": 8,
+        "goldenSoleSignals": 1,
+        "hypAny": -3.467,
+        "hypSole": 0.114
+      }
+    },
+    {
+      "arm": "high_hold_long_gap",
+      "family": "HHR 显式激活保护臂（门控挡住）",
+      "goldenBlockedSignals": 10,
+      "goldenBlockedTokens": 5,
+      "goldenSoleTokens": 0,
+      "nonGoldenBlockedTokens": 19,
+      "nonGoldenMaxChangeMedianPct": 211.94,
+      "fullPoolSole": 0,
+      "fullPoolAny": 48,
+      "priorVerdict": "keep",
+      "ledgerNote": "T317 续七显式臂 + T392 恢复期豁免（secSinceLastLongTickGap<600s）；T403 sole 19 hyp +0.85 复核点。",
+      "audit5w": {
+        "anySignals": 153,
+        "soleSignals": 2,
+        "goldenAnySignals": 10,
+        "goldenSoleSignals": 0,
+        "hypAny": 2.57,
+        "hypSole": -0.062
+      }
+    },
+    {
+      "arm": "mm_low_block_liquidity",
+      "family": "做市系显式激活保护臂（门控挡住）",
+      "goldenBlockedSignals": 9,
+      "goldenBlockedTokens": 5,
+      "goldenSoleTokens": 0,
+      "nonGoldenBlockedTokens": 55,
+      "nonGoldenMaxChangeMedianPct": 158.79,
+      "fullPoolSole": 4,
+      "fullPoolAny": 92,
+      "priorVerdict": "keep",
+      "ledgerNote": "T424b/T428 五窗复核与既有台账未见 w0-w1 稳健误拦结论；如改线须先全信号静态复核 + 五窗引擎 A/B（红线 15/16）。",
+      "audit5w": {
+        "anySignals": 282,
+        "soleSignals": 20,
+        "goldenAnySignals": 9,
+        "goldenSoleSignals": 0,
+        "hypAny": -4.919,
+        "hypSole": -0.6
+      }
+    },
+    {
+      "arm": "mm_giant_buy_block",
+      "family": "做市系显式激活保护臂（门控挡住）",
+      "goldenBlockedSignals": 14,
+      "goldenBlockedTokens": 4,
+      "goldenSoleTokens": 2,
+      "nonGoldenBlockedTokens": 13,
+      "nonGoldenMaxChangeMedianPct": 383.82,
+      "fullPoolSole": 4,
+      "fullPoolAny": 48,
+      "priorVerdict": "keep",
+      "ledgerNote": "T424b/T428 五窗复核与既有台账未见 w0-w1 稳健误拦结论；如改线须先全信号静态复核 + 五窗引擎 A/B（红线 15/16）。",
+      "audit5w": {
+        "anySignals": 118,
+        "soleSignals": 7,
+        "goldenAnySignals": 14,
+        "goldenSoleSignals": 2,
+        "hypAny": 4.351,
+        "hypSole": 0.777
+      }
+    },
+    {
+      "arm": "mm_first_block_pump_fade",
+      "family": "做市系显式激活保护臂（门控挡住）",
+      "goldenBlockedSignals": 4,
+      "goldenBlockedTokens": 4,
+      "goldenSoleTokens": 0,
+      "nonGoldenBlockedTokens": 18,
+      "nonGoldenMaxChangeMedianPct": 96.87,
+      "fullPoolSole": 3,
+      "fullPoolAny": 28,
+      "priorVerdict": "keep",
+      "ledgerNote": "T424b/T428 五窗复核与既有台账未见 w0-w1 稳健误拦结论；如改线须先全信号静态复核 + 五窗引擎 A/B（红线 15/16）。",
+      "audit5w": {
+        "anySignals": 150,
+        "soleSignals": 10,
+        "goldenAnySignals": 2,
+        "goldenSoleSignals": 0,
+        "hypAny": -0.419,
+        "hypSole": -0.535
+      }
+    },
+    {
+      "arm": "stuffing_gate",
+      "family": "BP 塞单门（代码门）（门控挡住）",
+      "goldenBlockedSignals": 13,
+      "goldenBlockedTokens": 3,
+      "goldenSoleTokens": 0,
+      "nonGoldenBlockedTokens": 20,
+      "nonGoldenMaxChangeMedianPct": 402.19,
+      "fullPoolSole": 4,
+      "fullPoolAny": 67,
+      "priorVerdict": "keep",
+      "ledgerNote": "T424b/T428 五窗复核与既有台账未见 w0-w1 稳健误拦结论；如改线须先全信号静态复核 + 五窗引擎 A/B（红线 15/16）。",
+      "audit5w": {
+        "anySignals": 0,
+        "soleSignals": 0,
+        "goldenAnySignals": 0,
+        "goldenSoleSignals": 0,
+        "hypAny": 0,
+        "hypSole": 0
+      }
+    },
+    {
+      "arm": "mm_post_peak_dry",
+      "family": "做市系显式激活保护臂（门控挡住）",
+      "goldenBlockedSignals": 3,
+      "goldenBlockedTokens": 3,
+      "goldenSoleTokens": 0,
+      "nonGoldenBlockedTokens": 56,
+      "nonGoldenMaxChangeMedianPct": 151.15,
+      "fullPoolSole": 15,
+      "fullPoolAny": 72,
+      "priorVerdict": "keep",
+      "ledgerNote": "T424b/T428 五窗复核与既有台账未见 w0-w1 稳健误拦结论；如改线须先全信号静态复核 + 五窗引擎 A/B（红线 15/16）。",
+      "audit5w": {
+        "anySignals": 183,
+        "soleSignals": 32,
+        "goldenAnySignals": 3,
+        "goldenSoleSignals": 0,
+        "hypAny": -5.161,
+        "hypSole": -1.023
+      }
+    },
+    {
+      "arm": "mm_top2_bundle_hold_low",
+      "family": "做市系显式激活保护臂（门控挡住）",
+      "goldenBlockedSignals": 2,
+      "goldenBlockedTokens": 2,
+      "goldenSoleTokens": 1,
+      "nonGoldenBlockedTokens": 10,
+      "nonGoldenMaxChangeMedianPct": 287.31,
+      "fullPoolSole": 9,
+      "fullPoolAny": 14,
+      "priorVerdict": "keep",
+      "ledgerNote": "T424b/T428 五窗复核与既有台账未见 w0-w1 稳健误拦结论；如改线须先全信号静态复核 + 五窗引擎 A/B（红线 15/16）。",
+      "audit5w": {
+        "anySignals": 35,
+        "soleSignals": 28,
+        "goldenAnySignals": 2,
+        "goldenSoleSignals": 1,
+        "hypAny": -1.199,
+        "hypSole": -0.883
+      }
+    },
+    {
+      "arm": "mm_tail_quiet",
+      "family": "做市系显式激活保护臂（门控挡住）",
+      "goldenBlockedSignals": 2,
+      "goldenBlockedTokens": 2,
+      "goldenSoleTokens": 1,
+      "nonGoldenBlockedTokens": 9,
+      "nonGoldenMaxChangeMedianPct": 105.65,
+      "fullPoolSole": 1,
+      "fullPoolAny": 11,
+      "priorVerdict": "keep",
+      "ledgerNote": "T424b/T428 五窗复核与既有台账未见 w0-w1 稳健误拦结论；如改线须先全信号静态复核 + 五窗引擎 A/B（红线 15/16）。",
+      "audit5w": {
+        "anySignals": 25,
+        "soleSignals": 2,
+        "goldenAnySignals": 2,
+        "goldenSoleSignals": 1,
+        "hypAny": -0.1,
+        "hypSole": 0.441
+      }
+    },
+    {
+      "arm": "mm_big_buyer_dumping",
+      "family": "做市系显式激活保护臂（门控挡住）",
+      "goldenBlockedSignals": 7,
+      "goldenBlockedTokens": 2,
+      "goldenSoleTokens": 0,
+      "nonGoldenBlockedTokens": 10,
+      "nonGoldenMaxChangeMedianPct": 320.13,
+      "fullPoolSole": 0,
+      "fullPoolAny": 30,
+      "priorVerdict": "keep",
+      "ledgerNote": "T424b/T428 五窗复核与既有台账未见 w0-w1 稳健误拦结论；如改线须先全信号静态复核 + 五窗引擎 A/B（红线 15/16）。",
+      "audit5w": {
+        "anySignals": 58,
+        "soleSignals": 0,
+        "goldenAnySignals": 7,
+        "goldenSoleSignals": 0,
+        "hypAny": 0.445,
+        "hypSole": 0
+      }
+    },
+    {
+      "arm": "mm_holder_recent4_no_growth",
+      "family": "做市系显式激活保护臂（门控挡住）",
+      "goldenBlockedSignals": 2,
+      "goldenBlockedTokens": 2,
+      "goldenSoleTokens": 0,
+      "nonGoldenBlockedTokens": 40,
+      "nonGoldenMaxChangeMedianPct": 104.3,
+      "fullPoolSole": 3,
+      "fullPoolAny": 46,
+      "priorVerdict": "keep",
+      "ledgerNote": "T424b/T428 五窗复核与既有台账未见 w0-w1 稳健误拦结论；如改线须先全信号静态复核 + 五窗引擎 A/B（红线 15/16）。",
+      "audit5w": {
+        "anySignals": 104,
+        "soleSignals": 3,
+        "goldenAnySignals": 2,
+        "goldenSoleSignals": 0,
+        "hypAny": -1.476,
+        "hypSole": -0.151
+      }
+    },
+    {
+      "arm": "mm_thin_main_blocks",
+      "family": "做市系显式激活保护臂（门控挡住）",
+      "goldenBlockedSignals": 4,
+      "goldenBlockedTokens": 1,
+      "goldenSoleTokens": 0,
+      "nonGoldenBlockedTokens": 16,
+      "nonGoldenMaxChangeMedianPct": 167.58,
+      "fullPoolSole": 6,
+      "fullPoolAny": 47,
+      "priorVerdict": "keep",
+      "ledgerNote": "T424b/T428 五窗复核与既有台账未见 w0-w1 稳健误拦结论；如改线须先全信号静态复核 + 五窗引擎 A/B（红线 15/16）。",
+      "audit5w": {
+        "anySignals": 64,
+        "soleSignals": 8,
+        "goldenAnySignals": 4,
+        "goldenSoleSignals": 0,
+        "hypAny": -3.58,
+        "hypSole": -0.797
+      }
+    },
+    {
+      "arm": "mm_micro_bundle_streak",
+      "family": "做市系显式激活保护臂（门控挡住）",
+      "goldenBlockedSignals": 4,
+      "goldenBlockedTokens": 1,
+      "goldenSoleTokens": 0,
+      "nonGoldenBlockedTokens": 3,
+      "nonGoldenMaxChangeMedianPct": null,
+      "fullPoolSole": 0,
+      "fullPoolAny": 11,
+      "priorVerdict": "keep",
+      "ledgerNote": "T424b/T428 五窗复核与既有台账未见 w0-w1 稳健误拦结论；如改线须先全信号静态复核 + 五窗引擎 A/B（红线 15/16）。",
+      "audit5w": {
+        "anySignals": 28,
+        "soleSignals": 3,
+        "goldenAnySignals": 4,
+        "goldenSoleSignals": 1,
+        "hypAny": 0.237,
+        "hypSole": 0.13
+      }
+    },
+    {
+      "arm": "mm_uniform_buy_amount",
+      "family": "做市系显式激活保护臂（门控挡住）",
+      "goldenBlockedSignals": 1,
+      "goldenBlockedTokens": 1,
+      "goldenSoleTokens": 0,
+      "nonGoldenBlockedTokens": 8,
+      "nonGoldenMaxChangeMedianPct": 85.62,
+      "fullPoolSole": 3,
+      "fullPoolAny": 10,
+      "priorVerdict": "keep",
+      "ledgerNote": "T424b/T428 五窗复核与既有台账未见 w0-w1 稳健误拦结论；如改线须先全信号静态复核 + 五窗引擎 A/B（红线 15/16）。",
+      "audit5w": {
+        "anySignals": 37,
+        "soleSignals": 10,
+        "goldenAnySignals": 1,
+        "goldenSoleSignals": 0,
+        "hypAny": -1.644,
+        "hypSole": -0.091
+      }
+    },
+    {
+      "arm": "dev_unwound",
+      "family": "dev 弱庄显式激活臂（门控挡住）",
+      "goldenBlockedSignals": 1,
+      "goldenBlockedTokens": 1,
+      "goldenSoleTokens": 0,
+      "nonGoldenBlockedTokens": 1,
+      "nonGoldenMaxChangeMedianPct": null,
+      "fullPoolSole": 1,
+      "fullPoolAny": 2,
+      "priorVerdict": "keep",
+      "ledgerNote": "T424b/T428 五窗复核与既有台账未见 w0-w1 稳健误拦结论；如改线须先全信号静态复核 + 五窗引擎 A/B（红线 15/16）。",
+      "audit5w": {
+        "anySignals": 15,
+        "soleSignals": 6,
+        "goldenAnySignals": 1,
+        "goldenSoleSignals": 0,
+        "hypAny": 0.751,
+        "hypSole": -0.722
+      }
+    },
+    {
+      "arm": "mm_holder_fast_drawdown_rebound",
+      "family": "做市系显式激活保护臂（门控挡住）",
+      "goldenBlockedSignals": 1,
+      "goldenBlockedTokens": 1,
+      "goldenSoleTokens": 0,
+      "nonGoldenBlockedTokens": 2,
+      "nonGoldenMaxChangeMedianPct": 92.26,
+      "fullPoolSole": 0,
+      "fullPoolAny": 5,
+      "priorVerdict": "keep",
+      "ledgerNote": "T424b/T428 五窗复核与既有台账未见 w0-w1 稳健误拦结论；如改线须先全信号静态复核 + 五窗引擎 A/B（红线 15/16）。",
+      "audit5w": {
+        "anySignals": 10,
+        "soleSignals": 2,
+        "goldenAnySignals": 1,
+        "goldenSoleSignals": 0,
+        "hypAny": -0.281,
+        "hypSole": -0.141
+      }
+    }
+  ],
+  "variants": [
+    {
+      "id": "G1-giant-buy-block-3to5",
+      "arm": "mm_giant_buy_block",
+      "mechanism": "单块买入额 >=3→5 BNB：保留极端巨块 >=5 拦截，释放 3~5 BNB 的「大人但非极端」金狗（Pampuh 3.09B、我在北京 4.99B），避免把高涨幅票的一笔大单当拉盘顶部",
+      "priorCaveat": "未发现既往引擎 A/B 否决（T313 续七阈值 3B 来源 SAFUPILL，本轮为 5B 新阈值）",
+      "current": {
+        "anySignals": 118,
+        "soleSignals": 7
+      },
+      "released": {
+        "soleSignals": 7,
+        "soleHyp300Bnb": 0.777,
+        "soleWin": 3,
+        "soleMax600Gte100": 3,
+        "goldenSoleSignals": 2,
+        "goldenSoleTokens": [
+          "Pampuh",
+          "我在北京"
+        ],
+        "byWindow": {
+          "w0": {
+            "n": 2,
+            "hyp": 0.451,
+            "golden": 1
+          },
+          "w1": {
+            "n": 2,
+            "hyp": 0.688,
+            "golden": 1
+          },
+          "w2": {
+            "n": 2,
+            "hyp": -0.271,
+            "golden": 0
+          },
+          "w4": {
+            "n": 1,
+            "hyp": -0.09,
+            "golden": 0
+          }
+        },
+        "anyReleasedSignals": 101,
+        "anyReleasedGoldenSignals": 13,
+        "anyReleasedGoldenHyp": 4.733
+      }
+    },
+    {
+      "id": "G2-peak-dry-8to6",
+      "arm": "high_hold_peak_dry",
+      "mechanism": "峰后流动性比 <=8→6：只豁免 6~8% 的「量能尚未枯竭」区间（T403 桶 6–8 +0.43）；与已否决 GD-P-1（4–8 宽豁免 overall −1.12pt）不同，属更窄新切点；释放 w1 金狗 串子、福咩咩",
+      "priorCaveat": "⚠旧 A/B GD-P-1 否决的是 (4,8] 宽豁免；本轮 (6,8] 窄阈值未测试，样本小",
+      "current": {
+        "anySignals": 542,
+        "soleSignals": 91
+      },
+      "released": {
+        "soleSignals": 10,
+        "soleHyp300Bnb": 1.037,
+        "soleWin": 5,
+        "soleMax600Gte100": 1,
+        "goldenSoleSignals": 2,
+        "goldenSoleTokens": [
+          "串子",
+          "福咩咩"
+        ],
+        "byWindow": {
+          "w1": {
+            "n": 2,
+            "hyp": -0.013,
+            "golden": 2
+          },
+          "w2": {
+            "n": 3,
+            "hyp": 0.988,
+            "golden": 0
+          },
+          "w3": {
+            "n": 4,
+            "hyp": 0.169,
+            "golden": 0
+          },
+          "w4": {
+            "n": 1,
+            "hyp": -0.108,
+            "golden": 0
+          }
+        },
+        "anyReleasedSignals": 139,
+        "anyReleasedGoldenSignals": 16,
+        "anyReleasedGoldenHyp": 0.474
+      }
+    },
+    {
+      "id": "G3-gap90-90to180",
+      "arm": "high_hold_gap90",
+      "mechanism": "交易途中 90 秒空窗阈值 90→180 秒：只拦超长空窗/尚未恢复的票，释放 90~180 秒空窗（w1 金狗 未央央 132s）",
+      "priorCaveat": "新阈值；T392 已有恢复期豁免，本轮延长阈值",
+      "current": {
+        "anySignals": 483,
+        "soleSignals": 51
+      },
+      "released": {
+        "soleSignals": 26,
+        "soleHyp300Bnb": 0.363,
+        "soleWin": 14,
+        "soleMax600Gte100": 2,
+        "goldenSoleSignals": 1,
+        "goldenSoleTokens": [
+          "未央央"
+        ],
+        "byWindow": {
+          "w0": {
+            "n": 2,
+            "hyp": -0.075,
+            "golden": 0
+          },
+          "w1": {
+            "n": 4,
+            "hyp": 0.106,
+            "golden": 1
+          },
+          "w2": {
+            "n": 13,
+            "hyp": 0.326,
+            "golden": 0
+          },
+          "w3": {
+            "n": 2,
+            "hyp": -0.016,
+            "golden": 0
+          },
+          "w4": {
+            "n": 5,
+            "hyp": 0.022,
+            "golden": 0
+          }
+        },
+        "anyReleasedSignals": 234,
+        "anyReleasedGoldenSignals": 12,
+        "anyReleasedGoldenHyp": 1.298
+      }
+    },
+    {
+      "id": "G4-thin-turnover-minMcap-12to20",
+      "arm": "high_hold_thin_turnover",
+      "mechanism": "高市值低换手门的最低市值 12→20 BNB：高处空心风险主要在高市值；释放 12~20 BNB 的金狗（燃烧羊2027 14.85B、美善祥 12.3B）",
+      "priorCaveat": "静态总 hyp +0.122 很小、w2~w4 负，列观察不优先",
+      "current": {
+        "anySignals": 161,
+        "soleSignals": 19
+      },
+      "released": {
+        "soleSignals": 19,
+        "soleHyp300Bnb": 0.122,
+        "soleWin": 9,
+        "soleMax600Gte100": 1,
+        "goldenSoleSignals": 3,
+        "goldenSoleTokens": [
+          "燃烧羊2027",
+          "美善祥"
+        ],
+        "byWindow": {
+          "w0": {
+            "n": 6,
+            "hyp": 0.212,
+            "golden": 2
+          },
+          "w1": {
+            "n": 5,
+            "hyp": 0.081,
+            "golden": 1
+          },
+          "w2": {
+            "n": 2,
+            "hyp": -0.034,
+            "golden": 0
+          },
+          "w3": {
+            "n": 3,
+            "hyp": -0.046,
+            "golden": 0
+          },
+          "w4": {
+            "n": 3,
+            "hyp": -0.091,
+            "golden": 0
+          }
+        },
+        "anyReleasedSignals": 128,
+        "anyReleasedGoldenSignals": 11,
+        "anyReleasedGoldenHyp": 0.355
+      }
+    },
+    {
+      "id": "G5-near-peak-drawdown-20to10",
+      "arm": "high_hold_near_peak_high_cap",
+      "mechanism": "高市值贴近峰顶的回撤带 <=20→<=10：只拦真正贴顶，释放距峰 10~20% 的回踩票（w1 笨笨 18.95%）",
+      "priorCaveat": "数据验证为负：sole hyp −0.224B，不推荐",
+      "current": {
+        "anySignals": 253,
+        "soleSignals": 13
+      },
+      "released": {
+        "soleSignals": 9,
+        "soleHyp300Bnb": -0.224,
+        "soleWin": 3,
+        "soleMax600Gte100": 1,
+        "goldenSoleSignals": 1,
+        "goldenSoleTokens": [
+          "笨笨"
+        ],
+        "byWindow": {
+          "w0": {
+            "n": 2,
+            "hyp": -0.006,
+            "golden": 0
+          },
+          "w1": {
+            "n": 1,
+            "hyp": -0.068,
+            "golden": 1
+          },
+          "w2": {
+            "n": 3,
+            "hyp": -0.121,
+            "golden": 0
+          },
+          "w3": {
+            "n": 2,
+            "hyp": -0.02,
+            "golden": 0
+          },
+          "w4": {
+            "n": 1,
+            "hyp": -0.009,
+            "golden": 0
+          }
+        },
+        "anyReleasedSignals": 77,
+        "anyReleasedGoldenSignals": 7,
+        "anyReleasedGoldenHyp": 0.345
+      }
+    },
+    {
+      "id": "G6-mean180-premium-12to15",
+      "arm": "high_hold_mean180_premium",
+      "mechanism": "近180秒均价升水阈值 >12→>15：释放 12~15% 升水桶（T403 +0.40）",
+      "priorCaveat": "数据验证接近零：sole hyp −0.012B，不推荐",
+      "current": {
+        "anySignals": 494,
+        "soleSignals": 42
+      },
+      "released": {
+        "soleSignals": 15,
+        "soleHyp300Bnb": -0.012,
+        "soleWin": 4,
+        "soleMax600Gte100": 1,
+        "goldenSoleSignals": 0,
+        "goldenSoleTokens": [],
+        "byWindow": {
+          "w0": {
+            "n": 1,
+            "hyp": -0.014,
+            "golden": 0
+          },
+          "w1": {
+            "n": 1,
+            "hyp": -0.026,
+            "golden": 0
+          },
+          "w2": {
+            "n": 5,
+            "hyp": -0.147,
+            "golden": 0
+          },
+          "w3": {
+            "n": 3,
+            "hyp": 0.012,
+            "golden": 0
+          },
+          "w4": {
+            "n": 5,
+            "hyp": 0.162,
+            "golden": 0
+          }
+        },
+        "anyReleasedSignals": 115,
+        "anyReleasedGoldenSignals": 5,
+        "anyReleasedGoldenHyp": 0.26
+      }
+    },
+    {
+      "id": "G7-long-gap-recovery-600to900",
+      "arm": "high_hold_long_gap",
+      "mechanism": "长断档恢复期豁免 600→900 秒：恢复交易 10~15 分钟也豁免",
+      "priorCaveat": "数据验证为负：sole hyp −0.062B（n2），不推荐",
+      "current": {
+        "anySignals": 153,
+        "soleSignals": 2
+      },
+      "released": {
+        "soleSignals": 2,
+        "soleHyp300Bnb": -0.062,
+        "soleWin": 0,
+        "soleMax600Gte100": 0,
+        "goldenSoleSignals": 0,
+        "goldenSoleTokens": [],
+        "byWindow": {
+          "w2": {
+            "n": 2,
+            "hyp": -0.062,
+            "golden": 0
+          }
+        },
+        "anyReleasedSignals": 153,
+        "anyReleasedGoldenSignals": 10,
+        "anyReleasedGoldenHyp": 0.217
+      }
+    },
+    {
+      "id": "G8-thin-turnover-ratio-3to2",
+      "arm": "high_hold_thin_turnover",
+      "mechanism": "高市值低换手比例阈值 3%→2%：只拦换手 <2% 的极端空心",
+      "priorCaveat": "数据验证为负：sole hyp −0.094B（n9），不推荐",
+      "current": {
+        "anySignals": 161,
+        "soleSignals": 19
+      },
+      "released": {
+        "soleSignals": 9,
+        "soleHyp300Bnb": -0.094,
+        "soleWin": 3,
+        "soleMax600Gte100": 0,
+        "goldenSoleSignals": 0,
+        "goldenSoleTokens": [],
+        "byWindow": {
+          "w0": {
+            "n": 3,
+            "hyp": 0.021,
+            "golden": 0
+          },
+          "w1": {
+            "n": 1,
+            "hyp": 0.009,
+            "golden": 0
+          },
+          "w2": {
+            "n": 1,
+            "hyp": -0.001,
+            "golden": 0
+          },
+          "w3": {
+            "n": 2,
+            "hyp": -0.056,
+            "golden": 0
+          },
+          "w4": {
+            "n": 2,
+            "hyp": -0.067,
+            "golden": 0
+          }
+        },
+        "anyReleasedSignals": 68,
+        "anyReleasedGoldenSignals": 12,
+        "anyReleasedGoldenHyp": 0.694
+      }
+    }
+  ],
+  "modificationProposals": [
+    {
+      "id": "G-P-20261220-1",
+      "arm": "mm_giant_buy_block",
+      "type": "criterion_change",
+      "title": "mm_giant_buy_block 单块买入额阈值 3→5 BNB（释放金狗 Pampuh/我在北京）",
+      "mechanism": "单块买入额 >=3 BNB=单块大买单拉盘顶部；但 3~5 BNB 的大单在强金狗早期换手中常见（金狗 Pampuh 3.09B、我在北京 4.99B 被拦），把阈值抬到 5 BNB 只拦真正极端巨块。",
+      "dataValidation": {
+        "auditFile": "strategy-loop-runs/loop-20261220-1130Z/audit/audit-1130-w*.jsonl.gz",
+        "eightWindow": "五窗 5627 BUY signals; B 桶金狗 69 地址",
+        "releasedSoleSignals": 7,
+        "releasedSoleHyp300Bnb": 0.777,
+        "soleWin": 3,
+        "max600Gte100": 3,
+        "goldenSoleTokens": [
+          "Pampuh",
+          "我在北京"
+        ],
+        "byWindow": {
+          "w0": {
+            "n": 2,
+            "hyp": 0.451,
+            "golden": 1
+          },
+          "w1": {
+            "n": 2,
+            "hyp": 0.688,
+            "golden": 1
+          },
+          "w2": {
+            "n": 2,
+            "hyp": -0.271,
+            "golden": 0
+          },
+          "w4": {
+            "n": 1,
+            "hyp": -0.09,
+            "golden": 0
+          }
+        },
+        "anyReleasedGoldenSignals": 13,
+        "anyReleasedGoldenHyp": 4.733,
+        "verdict": "static_positive"
+      },
+      "status": "backlog_next_round_ab",
+      "reason": "静态验证正（sole +0.777B，释放 2 只金狗），本轮 5 个 A/B 名额用于 pointType P1~P5；下一轮优先 A/B"
+    },
+    {
+      "id": "G-P-20261220-2",
+      "arm": "high_hold_peak_dry",
+      "type": "criterion_change",
+      "title": "high_hold_peak_dry 峰后流动性比阈值 8→6（只豁免 6~8 桶）",
+      "mechanism": "原 <=8 把 6~8% 的峰后流动性尚未完全枯竭也拦掉；收窄到 <=6 仅拦更枯竭的 0~6%，释放 6~8 桶（T403 +0.43；金狗 串子 7.38% / 福咩咩）。",
+      "dataValidation": {
+        "soleSignals": 10,
+        "soleHyp300Bnb": 1.037,
+        "soleWin": 5,
+        "soleMax600Gte100": 1,
+        "goldenSoleSignals": 2,
+        "goldenSoleTokens": [
+          "串子",
+          "福咩咩"
+        ],
+        "byWindow": {
+          "w1": {
+            "n": 2,
+            "hyp": -0.013,
+            "golden": 2
+          },
+          "w2": {
+            "n": 3,
+            "hyp": 0.988,
+            "golden": 0
+          },
+          "w3": {
+            "n": 4,
+            "hyp": 0.169,
+            "golden": 0
+          },
+          "w4": {
+            "n": 1,
+            "hyp": -0.108,
+            "golden": 0
+          }
+        },
+        "anyReleasedSignals": 139,
+        "anyReleasedGoldenSignals": 16,
+        "anyReleasedGoldenHyp": 0.474,
+        "verdict": "static_positive_thin"
+      },
+      "status": "backlog_next_round_ab",
+      "reason": "静态正但样本小、w4 为负；与已否决 GD-P-1(4,8] 宽豁免不同，需下轮 A/B 验证"
+    },
+    {
+      "id": "G-P-20261220-3",
+      "arm": "high_hold_gap90",
+      "type": "criterion_change",
+      "title": "high_hold_gap90 空窗阈值 90→180 秒",
+      "mechanism": "90 秒空窗后仍有大量 90~180s 空窗被拦；把阈值提高到 180s 减少对恢复较快票的误伤（金狗 未央央 132s）。",
+      "dataValidation": {
+        "soleSignals": 26,
+        "soleHyp300Bnb": 0.363,
+        "soleWin": 14,
+        "soleMax600Gte100": 2,
+        "goldenSoleSignals": 1,
+        "goldenSoleTokens": [
+          "未央央"
+        ],
+        "byWindow": {
+          "w0": {
+            "n": 2,
+            "hyp": -0.075,
+            "golden": 0
+          },
+          "w1": {
+            "n": 4,
+            "hyp": 0.106,
+            "golden": 1
+          },
+          "w2": {
+            "n": 13,
+            "hyp": 0.326,
+            "golden": 0
+          },
+          "w3": {
+            "n": 2,
+            "hyp": -0.016,
+            "golden": 0
+          },
+          "w4": {
+            "n": 5,
+            "hyp": 0.022,
+            "golden": 0
+          }
+        },
+        "anyReleasedSignals": 234,
+        "anyReleasedGoldenSignals": 12,
+        "anyReleasedGoldenHyp": 1.298,
+        "verdict": "static_moderate"
+      },
+      "status": "backlog_next_round_ab",
+      "reason": "静态正（+0.363B）但 w0/w3 为负、only 1 金狗；次优候选"
+    }
+  ],
+  "rejectedVariants": [
+    {
+      "id": "G5-near-peak-drawdown-20to10",
+      "arm": "high_hold_near_peak_high_cap",
+      "mechanism": "高市值贴近峰顶的回撤带 <=20→<=10：只拦真正贴顶，释放距峰 10~20% 的回踩票（w1 笨笨 18.95%）",
+      "releasedSoleSignals": 9,
+      "soleHyp300Bnb": -0.224,
+      "goldenSoleTokens": [
+        "笨笨"
+      ],
+      "verdict": "static_negative"
+    },
+    {
+      "id": "G6-mean180-premium-12to15",
+      "arm": "high_hold_mean180_premium",
+      "mechanism": "近180秒均价升水阈值 >12→>15：释放 12~15% 升水桶（T403 +0.40）",
+      "releasedSoleSignals": 15,
+      "soleHyp300Bnb": -0.012,
+      "goldenSoleTokens": [],
+      "verdict": "static_negative"
+    },
+    {
+      "id": "G7-long-gap-recovery-600to900",
+      "arm": "high_hold_long_gap",
+      "mechanism": "长断档恢复期豁免 600→900 秒：恢复交易 10~15 分钟也豁免",
+      "releasedSoleSignals": 2,
+      "soleHyp300Bnb": -0.062,
+      "goldenSoleTokens": [],
+      "verdict": "static_negative"
+    },
+    {
+      "id": "G8-thin-turnover-ratio-3to2",
+      "arm": "high_hold_thin_turnover",
+      "mechanism": "高市值低换手比例阈值 3%→2%：只拦换手 <2% 的极端空心",
+      "releasedSoleSignals": 9,
+      "soleHyp300Bnb": -0.094,
+      "goldenSoleTokens": [],
+      "verdict": "static_negative"
+    }
+  ],
+  "nextRoundNote": "本轮 A/B 名额 3-5 给 pointType P1~P5；上述 G-P-1/2/3 为下一轮优先验证的金狗误伤修改提案（已做 182 全信号静态数据验证）。"
+}

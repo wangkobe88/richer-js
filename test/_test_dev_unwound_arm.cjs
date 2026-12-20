@@ -233,7 +233,7 @@ console.log('D. 臂判据真值表 armDevUnwound');
     const arm = FP.armDevUnwound;
     check('D1 常量 7.5 / 留存上界 50 / 尘埃 1；FP 版本 FP69；注册表版本 PT138（本臂落地时 PT137）', () => {
         assert.strictEqual(FP.DEV_UNWOUND_MIN_SELFBUY_PCT, 7.5); assert.strictEqual(FP.DEV_UNWOUND_RETAIN_HIGH_PCT, 50); assert.strictEqual(FP.DEV_UNWOUND_RETAIN_DUST_PCT, 1);
-        assert.strictEqual(FP.FACTOR_PREBUY_VERSION, 'FP142'); assert.strictEqual(PTR.POINT_TYPE_VERSION, 'PT282');
+        assert.strictEqual(FP.FACTOR_PREBUY_VERSION, 'FP142'); assert.strictEqual(PTR.POINT_TYPE_VERSION, 'PT283');
     });
     check('D2 ★U 型真值表：留存 ≥50%（还没走）拦 / 中间（卖一部分仍留一部分）放 / 尘埃（≤1% 全卖光）拦', () => {
         // 留存比 = devHold/devSelfBuy；尘埃线 = devHoldSupplyPct ≤ 1%（总量）
@@ -287,20 +287,20 @@ console.log('E. 激活范围与门层');
     check('E4 cheatOnly 不激活（显式激活臂不进常规臂链）', () => assert.deepStrictEqual([...triple(r2, 'dev_unwound')], [true, false, false]));
     check('E5 门行位置链：dev_unwound 在 launch_bundle_dom 之后；链序：两臂同命中 → 领拒因 launch_bundle_dom', () => {
         const ids = r1.gates.map((g) => g.id);
-        assert.strictEqual(ids[ids.length - (52)], 'launch_bundle_dom');
-        assert.strictEqual(ids[ids.length - (51)], 'dev_unwound');
-        assert.strictEqual(ids[ids.length - (50)], 'mm_heavy_sell_pressure');
-        assert.strictEqual(ids[ids.length - (49)], 'mm_notorious_holder');
-        assert.strictEqual(ids[ids.length - (48)], 'mm_giant_buy_block');
-        assert.strictEqual(ids[ids.length - (47)], 'mm_double_giant_block');
-        assert.strictEqual(ids[ids.length - (46)], 'mm_big_buyer_dumping');
-        assert.strictEqual(ids[ids.length - (45)], 'prior_buyers_gone');
-        assert.strictEqual(ids[ids.length - (44)], 'mm_pure_pair_share');
-        assert.strictEqual(ids[ids.length - (43)], 'mm_fast_block_pull');
-        assert.strictEqual(ids[ids.length - (42)], 'mm_pulse_leg');
-        assert.strictEqual(ids[ids.length - (41)], 'mm_burst_then_dry');
-        assert.strictEqual(ids[ids.length - (40)], 'mm_holder_stall');
-        assert.strictEqual(ids[ids.length - (37)], 'mm_multi_wallet_bundle');
+        assert.strictEqual(ids[ids.length - (57)], 'launch_bundle_dom');
+        assert.strictEqual(ids[ids.length - (56)], 'dev_unwound');
+        assert.strictEqual(ids[ids.length - (55)], 'mm_heavy_sell_pressure');
+        assert.strictEqual(ids[ids.length - (54)], 'mm_notorious_holder');
+        assert.strictEqual(ids[ids.length - (53)], 'mm_giant_buy_block');
+        assert.strictEqual(ids[ids.length - (52)], 'mm_double_giant_block');
+        assert.strictEqual(ids[ids.length - (51)], 'mm_big_buyer_dumping');
+        assert.strictEqual(ids[ids.length - (50)], 'prior_buyers_gone');
+        assert.strictEqual(ids[ids.length - (49)], 'mm_pure_pair_share');
+        assert.strictEqual(ids[ids.length - (48)], 'mm_fast_block_pull');
+        assert.strictEqual(ids[ids.length - (47)], 'mm_pulse_leg');
+        assert.strictEqual(ids[ids.length - (46)], 'mm_burst_then_dry');
+        assert.strictEqual(ids[ids.length - (45)], 'mm_holder_stall');
+        assert.strictEqual(ids[ids.length - (42)], 'mm_multi_wallet_bundle');
         const both = FP.evaluateFactorPreBuy({ ...clean(), buyDerived: { launchSquad: { domPct: 40, waveWallets: 1 } } }, { armAllow: ['dev_unwound', 'launch_bundle_dom'], trendFactors: HIT });
         assert.strictEqual(both.reason, 'launch_bundle_dom', '领拒因=链序在前的臂');
         assert.deepStrictEqual([...triple(both, 'dev_unwound')], [true, true, true], '因子门内命中臂全部计入拦截集（reason 取链序首臂）');

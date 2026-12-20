@@ -75,6 +75,36 @@
 
 > 按 2026-12-20 用户新哲学：skeptic 只挡「完全无法解释的数据趋势」、前视/观察键、口径/实现错误；不因数据稀疏/薄样本/未做置换/缩量而自动否决可解释策略。可解释的弱腿门控先进入五窗 A/B，发现误伤再撤。
 
+## 4.0 被提案 pointType 的交易理念与数据情况（用户 2026-12-20 要求）
+
+###> 按用户 2026-12-20 要求：pointType 提案不仅要给因子/阈值，须先陈述该 pointType 的**交易理念**（它交易的是什么市场行为、对手盘是谁、为什么能赚钱）及当前全窗/近期数据。
+
+##### 1. high_hold_retail（P-20261220-1 / P-20261220-2 的目标类型）
+
+###### 交易理念
+**「高点站住的散户票：拉升后长时间不跌穿市值底线、非快拉接盘」**。类型判据（现行注册表）要求：票龄 ≥180 秒；近 180 秒最低市值仍 ≥10 BNB（拉升后没有跌穿底板）；近 180 秒相对成交 ≥6 笔；当前市值 ≤25 BNB；剔尘后持币钱包 ≥15；有 famous 或聪明钱历史买入；首块买入占供应 <29%；最近 30 秒成交额 `actTotalBnb30s <= 4.5`（买点当下不热）；最新 tick 是买入；5 秒涨幅 ≥0；无活跃下跌腿（或极短）；上涨腿振幅 ≥7%。
+
+**为什么能赚钱 / 对手盘**：早期拉升后能横住、没有砸穿市值底线的票，说明筹码没有恐慌出逃、有 famous/聪明钱参与；在它「缩量站住」的横盘平台买回踩（不是追急拉），赌的是筹码稳定后的下一波抬升。**亏钱来源**：高位横盘其实是派发/放量换手后的接力枯竭（成交已在高位派发、买盘透支），或卖单笔数已经多于买盘、承接变弱——买在派发平台会先被下跌止损 A 截断。P1/P2 的门控正是针对这两种「高位站住变成高位派发」的误判，而不是改变 HHR 本身的交易理念。
+
+###### 数据情况（PT282/FP141 五窗基线）
+- 全窗：141 回合 / 46.10% 胜 / ROI +15.73% / 净 +4.4364 BNB。
+- recent（w0+w1）：39 回合 / 38.46% / ROI −1.40% / 净 −0.1092 BNB。
+- 逐窗：w0 17/35.29%/−3.79%；w1 22/40.91%/+0.45%；w2 33/48.48%/+7.57%；w3 28/50.00%/+19.99%；w4 41/48.78%/+35.69%。
+- 结论：理念成立且旧窗强，近期弱（w0 负、recent 负）→ 需要在不破坏核心理念前提下过滤高位派发型买点；P1/P2 是这一方向的显式激活门臂，均只改 policy、零新键、可随时移除。
+
+##### 2. market_maker_regular_pit（P-20261220-3 / P-20261220-4 / P-20261220-5 的目标类型）
+
+###### 交易理念
+**「普通做市币：每块有交易、同块钱包成对买入、台阶式拉盘、中途回调次低价坑」**。类型判据要求：票龄 ≥3 秒；最近 10 秒成交额 `actTotalBnb >= 2.5`；上市后每秒交易数 ≥1.5；有交易的块时间间隔 ≤1 的占比 ≥80%（每块有交易）；同块 ≥2 钱包买入块的 BNB 占比 ≥60%（成对钱包）；首块买入占供应 <25%；开盘捆绑簇占比 ≤40%；相对发行价涨幅 `currentVsLaunchPct` ∈ [80,600]；有交易块数 8~70 且首末块跨度 ≥8。
+
+**为什么能赚钱 / 对手盘**：做市方/庄家在低位收集筹码后用「同块钱包成对买入」的方式一级一级把价格台阶推上去，中间常会有一次回调到次低价的坑；类型识别这种有节奏、有配对钱包、不是一波流（有块数跨度/每块有交易）的台阶盘，在回调坑位买下一级台阶的起点，赚庄家继续拉台阶的波段。**亏钱来源**：台阶已经走到末端/成交过热时追高（P4 过热）、最近 ~9 秒净买不占优/卖压压过买盘（P3 缺接力）、上涨腿出现实空档后买盘没接上（P5 空心台阶）——三者分别对应「追高」「内部人先出」「断档后没接力」三种做市失败方式。门控只过滤这些不合格买点，不改变普通做市币识别理念。
+
+###### 数据情况（PT282/FP141 五窗基线）
+- 全窗：107 回合 / 31.78% 胜 / ROI +9.85% / 净 +2.1068 BNB；均胜 ROI 51.60% / 均亏 −15.86%。
+- recent（w0+w1）：39 回合 / 25.64% / ROI +1.44% / 净 +0.1119 BNB。
+- 逐窗：w0 19/26.32%/−3.76%；w1 20/25.00%/+6.37%；w2 30/43.33%/+16.08%；w3 20/30.00%/+13.51%；w4 18/27.78%/+13.60%。
+- 结论：交易理念有效（w1~w4 四窗均正、全窗 ROI 正），但整体 ROI <15%、w0 弱 → 适合用可解释门控逐项过滤失败形态；P3~P5 均在 policy 末位加显式臂，零新键、不改触发判据。
+
 ### P-20261220-1 — 高点站住新增显式激活臂 high_hold_sell_tick_heavy（buyCountRatioPct <= 56.71 拒）
 
 - **目标 / 类型 / 状态**：high_hold_retail / gate_arm / `skeptic_passed`；skeptic：**✅ approve_for_ab**（flags: thin_sample, recent_thin_sample, multiple_testing, mechanism_text_corrected, other:threshold_plateau_narrow, other:t1_drop_positive）
@@ -113,11 +143,11 @@
 
 ### P-20261220-5 — 普通做市币新增显式激活臂 mm_reg_post_gap_buy_thin（legPostGapBuyBnb <= 0.594 且空档证据在场 拒）
 
-- **目标 / 类型 / 状态**：market_maker_regular_pit / gate_arm / `skeptic_rejected`；skeptic：**⚠ revise**（flags: thin_sample, recent_thin_sample, multiple_testing, collinearity, other:evidence_gate_zero_gap_hole, other:big_winner_drop_1, other:windows_w2_w4_positive, other:t1_drop_positive）
+- **目标 / 类型 / 状态**：market_maker_regular_pit / gate_arm / `skeptic_passed`；skeptic：**✅ approve_for_ab**（证据门已按 requiredChanges 修正为 `legMaxGapSec > 0`；flags: thin_sample, recent_thin_sample, multiple_testing, collinearity, other:big_winner_drop_1, other:windows_w2_w4_positive, other:t1_drop_positive, other:evidence_gate_fixed_legMaxGapSec_gt_0）
 - **因子含义**：legPostGapBuyBnb = 当前上涨腿内「最大块间时间空档」之后累计买入额（BNB）；它是断档后买盘接力强弱的代理。注意 FA _legBlockFactors 仅在腿内块数 >=2 时进入计算：若最大空档为 0（相邻块同时间戳、无分界），legMaxGapSec/legGapRatioPct 会写 0（非 null）而 legPostGapBuyBnb 保持缺省 0；腿内块 <2 时三键分别为 null/null/0。因此证据在场必须用 legMaxGapSec > 0 判断，不能用 IS NOT NULL。
 - **改法含义**：在 market_maker_regular_pit.policy.factorCheckArmActivate 末尾追加显式激活臂 mm_reg_post_gap_buy_thin：fire 帧若上涨腿存在真实空档（legMaxGapSec > 0）且断档后累计买入 legPostGapBuyBnb <= 0.594 BNB 则拒；无真实空档证据 fail-open 放行。零新键、仅 policy 显式激活、不改主包与触发腿。
 - **静态证据**：DROP 28 回合 21.43% / ROI -2.78%（-0.155403 BNB）vs KEEP 79 回合 35.44% / ROI 14.32%；ΔROI +4.47pt；recent DROP 9 回合 0% / ROI -15.81%，recent Δ 5.17pt；逐窗负 2/5；top5Drop 0 / bigWinnerDrop 1。
-- **skeptic 结论**：机制可解释（断档后买盘薄=空心台阶），不因样本薄/recent n=9 否决；但当前证据门 legGapRatioPct/legMaxGapSec IS NOT NULL 有实现口径漏洞：FA 在无真实空档（maxGap=0）时也写 0 而非 null，会把 0 缺省/无分界票误当证据在场。须改为 legMaxGapSec > 0 并重算静态后再送 A/B（这是技术修正，不是统计卡关）。
+- **skeptic 结论**：机制可解释（断档后买盘薄=空心台阶），不因样本薄/recent n=9 否决；但当前证据门 legGapRatioPct/legMaxGapSec IS NOT NULL 有实现口径漏洞：FA 在无真实空档（maxGap=0）时也写 0 而非 null，会把 0 缺省/无分界票误当证据在场。已按 requiredChanges 把证据门修正为 `legMaxGapSec > 0` 并补单测（maxGap=0 fail-open / 真实空档后 post=0 命中），按用户裁定送单变量五窗 A/B。
 - **逐条理由**：①因子含义：legPostGapBuyBnb 是上涨腿最大时间空档之后的累计买入额；空档后买盘薄意味着台阶没有接力，机制可以理解。②提案当前条件用 legGapRatioPct IS NOT NULL AND legMaxGapSec IS NOT NULL 作证据门，但 FA _legBlockFactors 在 blkArr.length>=2 且 maxGap=0（相邻块同时间戳、无分界）时仍会写 legMaxGapSec=0 / legGapRatioPct=0，legPostGapBuyBnb 保持默认 0；该条件会把「无真实空档」的票误纳入证据在场，属于实现/定义错误（不是稀疏数据问题），必须修成 legMaxGapSec > 0 并重算受影响样本。③数据风险：带当前门重算 DROP 28 回合 21.43%/-2.78% vs KEEP 79 35.44%/+14.32%，ΔROI +4.47pt；近期 DROP 9 回合 0%/-15.81%，recent Δ +5.17pt；但 w2/w3/w4 DROP 为正、T1 DROP +11.45% 正、bigWinnerDrop=1、与 mm_tail_quiet 等买盘薄臂可能共线；按新哲学这些列为风险披露而非自动拒绝。④结论：revise（仅因证据门技术漏洞；修正并重算后即送 A/B，不以薄样本拒绝）。
 - **requiredChanges**：
   1. 把证据门条件改为 legMaxGapSec > 0（并核 legGapRatioPct > 0 等真实分界判据，不得用 IS NOT NULL）；重算证据在场回合数、零空档误纳数，以及 gated DROP/KEEP/逐窗/recent/T1-T2+/缩量与误伤，确认无「缺省 0」污染后再送 A/B。
@@ -248,11 +278,122 @@
 | market_maker_regular_pit ≤55.55 过滤（riseConcentrationEndPct，低侧） | 17/56 | +13.88 | +6.45 | 未达可候选样本质量门槛：覆盖低(68.2%)；方向为 in-sample 噪声 |
 | market_maker_regular_pit ≤55.55 过滤（riseConcentrationPct，低侧） | 18/55 | +13.68 | +4.95 | 未达可候选样本质量门槛：覆盖低(68.2%)；方向为 in-sample 噪声 |
 
-## 6. 金狗漏买（w0/w1；139 只）
+## 6. 金狗漏买与金狗误伤分析
+
+### 6.1 漏买总览
 
 - 合计：A 已买入 31 / B 有信号被拒 69 / C 0 / D3 零信号 39 / D4 0。
 - PT282 相对上轮 PT281 精确把 6 只金狗 B→A（w0 SPACE SHEEP/Djungelskog/APARTMENT；w1 量子/吉祥羊/招财猫），0 新增 0 丢失；A 桶 31 只 21 胜（67.74%）/ 均 ROI +66.76%，新放行 6 只 5 胜 / +102.17%。
 - B 桶 69 只 primary 全在统一因子门层（无 AF/cheat/BP 主拒）；33 臂全 keep，6 个形态均不立项。w1 两票（美祥善、最牛逼的不打羊）首次失败单票重试成功。详见 `findings/golden-dog.json`、`golden-dog-deep-dive.md`。
+
+
+#### 6.2 金狗误伤分析与修改提案（数据验证）
+
+
+> 定义：金狗误伤 = B 桶金狗（maxChangePct≥500% 被拦）被因子门/保护臂拦截；同时列普通票被拦数量与中位最高涨幅作为误伤成本。金狗集合 = findings/golden-dog.json B 桶 69 只（w0/w1）；当前五窗审计 = 5,627 条 BUY 信号（182 audit.cjs PT282 基线）。
+
+#### 1. 逐臂误伤表（w0/w1 B 桶 69 只 + 五窗审计补充）
+
+| 臂 | 家族 | 金狗被拦(信号/票) | 金狗 sole 票 | 普通票被拦 | 普通中位最高涨幅 | 全信号 sole | 五窗审计 any/sole 信号 | 五窗审计 golden any/sole 信号 | 既往结论 |
+|---|---|---:|---:|---:|---:|---:|---:|---:|---|
+| high_hold_60s_band | HHR 显式激活保护臂（门控挡住） | 99/48 | 13 | 182 | 240.46% | 79 | 1416/255 | 95/17 | keep |
+| high_hold_peak_dry | HHR 显式激活保护臂（门控挡住） | 53/28 | 8 | 72 | 243.13% | 30 | 542/91 | 52/10 | exempt_candidate |
+| high_hold_ma60_deep_fall | HHR 显式激活保护臂（门控挡住） | 37/23 | 2 | 70 | 319.52% | 4 | 465/17 | 36/2 | exempt_candidate |
+| high_hold_mean180_premium | HHR 显式激活保护臂（门控挡住） | 33/22 | 0 | 85 | 218.03% | 8 | 494/42 | 32/0 | keep |
+| high_hold_holder_shrink | HHR 显式激活保护臂（门控挡住） | 40/21 | 3 | 96 | 214.75% | 13 | 693/56 | 40/3 | needs_evidence |
+| mm_pulse_leg | 做市系显式激活保护臂（门控挡住） | 24/18 | 1 | 120 | 147.8% | 25 | 604/67 | 20/2 | keep |
+| mm_holder_recent4_weak | 做市系显式激活保护臂（门控挡住） | 24/18 | 0 | 166 | 161.02% | 30 | 904/79 | 23/0 | keep |
+| mm_big_block_buy | 做市系显式激活保护臂（门控挡住） | 40/17 | 0 | 94 | 208.41% | 6 | 952/17 | 40/0 | keep |
+| mm_fast_block_pull | 做市系显式激活保护臂（门控挡住） | 19/17 | 0 | 93 | 195.74% | 9 | 375/26 | 16/0 | keep |
+| high_hold_thin_turnover | HHR 显式激活保护臂（门控挡住） | 20/15 | 2 | 36 | 233.74% | 11 | 161/19 | 20/3 | keep |
+| mm_double_giant_block | 做市系显式激活保护臂（门控挡住） | 37/14 | 0 | 90 | 193.27% | 2 | 901/16 | 37/0 | keep |
+| high_hold_gap90 | HHR 显式激活保护臂（门控挡住） | 35/13 | 2 | 51 | 196.15% | 12 | 483/51 | 35/3 | keep |
+| high_hold_near_peak_high_cap | HHR 显式激活保护臂（门控挡住） | 20/13 | 2 | 43 | 272.94% | 2 | 253/13 | 18/1 | keep |
+| mm_machine_net_buy_heavy | 做市系显式激活保护臂（门控挡住） | 27/13 | 1 | 79 | 213.82% | 16 | 702/66 | 26/1 | keep |
+| mm_multi_wallet_bundle | 做市系显式激活保护臂（门控挡住） | 21/12 | 1 | 60 | 372.46% | 10 | 346/22 | 21/1 | keep |
+| mm_burst_then_dry | 做市系显式激活保护臂（门控挡住） | 17/10 | 0 | 51 | 242.05% | 0 | 297/0 | 17/0 | keep |
+| mm_notorious_holder | 做市系显式激活保护臂（门控挡住） | 18/9 | 0 | 36 | 213.61% | 4 | 332/21 | 16/0 | keep |
+| mm_early_high_ath | 早买系共享保护臂（门控挡住） | 10/8 | 0 | 77 | 167.36% | 13 | 357/53 | 8/0 | keep |
+| mm_early_low_exact_sell | 早买系共享保护臂（门控挡住） | 8/7 | 3 | 48 | 126.4% | 19 | 194/46 | 6/1 | keep |
+| high_hold_thin_roundtrip | HHR 显式激活保护臂（门控挡住） | 12/7 | 0 | 27 | 140.3% | 9 | 113/20 | 12/0 | keep |
+| mm_first_big_buy_blocks | 做市系显式激活保护臂（门控挡住） | 6/6 | 1 | 49 | 183.53% | 21 | 139/46 | 5/1 | keep |
+| mm_heavy_sell_pressure | 做市系显式激活保护臂（门控挡住） | 9/6 | 0 | 45 | 395.18% | 0 | 164/1 | 9/0 | keep |
+| mm_exact_roundtrip | 做市系显式激活保护臂（门控挡住） | 9/6 | 0 | 39 | 185.29% | 8 | 219/28 | 6/0 | keep |
+| mm_holder_stall | 做市系显式激活保护臂（门控挡住） | 7/6 | 0 | 72 | 173.08% | 2 | 296/10 | 7/0 | keep |
+| mm_dev_partial_sell | 做市系显式激活保护臂（门控挡住） | 8/5 | 1 | 28 | 174.89% | 5 | 157/8 | 8/1 | needs_evidence |
+
+（其余臂见 findings/golden-dog-mis-injury.json）
+
+#### 2. 误伤修改提案与数据验证（182 当前五窗全信号审计）
+
+| 提案 | 臂与修改 | 机制 | 放行 sole 信号 | sole hyp300 | 胜/大涨幅 | 放行金狗 | 逐窗 hyp300 | 数据结论 |
+|---|---|---|---:|---:|---:|---|---|---|
+| G1-giant-buy-block-3to5 | mm_giant_buy_block: >=3→>=5 | 单块买入额 >=3→5 BNB：保留极端巨块 >=5 拦截，释放 3~5 BNB 的「大人但非极端」金狗（Pampuh 3.09B、我在北京 4.99B），避免把高涨幅票的一笔大单当拉盘顶部 | 7 | 0.777 | 3/3 | Pampuh、我在北京 | w0:0.451 w1:0.688 w2:-0.271 w4:-0.09 | 静态正 |
+| G2-peak-dry-8to6 | high_hold_peak_dry: <=8→<=6 | 峰后流动性比 <=8→6：只豁免 6~8% 的「量能尚未枯竭」区间（T403 桶 6–8 +0.43）；与已否决 GD-P-1（4–8 宽豁免 overall −1.12pt）不同，属更窄新切点；释放 w1 金狗 串子、 | 10 | 1.037 | 5/1 | 串子、福咩咩 | w1:-0.013 w2:0.988 w3:0.169 w4:-0.108 | 静态正 |
+| G3-gap90-90to180 | high_hold_gap90: >90→>180 | 交易途中 90 秒空窗阈值 90→180 秒：只拦超长空窗/尚未恢复的票，释放 90~180 秒空窗（w1 金狗 未央央 132s） | 26 | 0.363 | 14/2 | 未央央 | w0:-0.075 w1:0.106 w2:0.326 w3:-0.016 w4:0.022 | 静态正 |
+| G4-thin-turnover-minMcap-12to20 | high_hold_thin_turnover: mcap>=12→20 | 高市值低换手门的最低市值 12→20 BNB：高处空心风险主要在高市值；释放 12~20 BNB 的金狗（燃烧羊2027 14.85B、美善祥 12.3B） | 19 | 0.122 | 9/1 | 燃烧羊2027、美善祥 | w0:0.212 w1:0.081 w2:-0.034 w3:-0.046 w4:-0.091 | 静态正 |
+| G5-near-peak-drawdown-20to10 | high_hold_near_peak_high_cap: drawdown<=20→10 | 高市值贴近峰顶的回撤带 <=20→<=10：只拦真正贴顶，释放距峰 10~20% 的回踩票（w1 笨笨 18.95%） | 9 | -0.224 | 3/1 | 笨笨 | w0:-0.006 w1:-0.068 w2:-0.121 w3:-0.02 w4:-0.009 | 静态负/观察 |
+| G6-mean180-premium-12to15 | high_hold_mean180_premium: >12→>15 | 近180秒均价升水阈值 >12→>15：释放 12~15% 升水桶（T403 +0.40） | 15 | -0.012 | 4/1 | — | w0:-0.014 w1:-0.026 w2:-0.147 w3:0.012 w4:0.162 | 静态负/观察 |
+| G7-long-gap-recovery-600to900 | high_hold_long_gap: recovery600→900 | 长断档恢复期豁免 600→900 秒：恢复交易 10~15 分钟也豁免 | 2 | -0.062 | 0/0 | — | w2:-0.062 | 静态负/观察 |
+| G8-thin-turnover-ratio-3to2 | high_hold_thin_turnover: >3%→2% | 高市值低换手比例阈值 3%→2%：只拦换手 <2% 的极端空心 | 9 | -0.094 | 3/0 | — | w0:0.021 w1:0.009 w2:-0.001 w3:-0.056 w4:-0.067 | 静态负/观察 |
+
+#### 3. 误伤修改提案（下一轮 A/B 优先）
+
+- **G-P-20261220-1** mm_giant_buy_block 单块买入额阈值 3→5 BNB（释放金狗 Pampuh/我在北京）
+  - 机制：单块买入额 >=3 BNB=单块大买单拉盘顶部；但 3~5 BNB 的大单在强金狗早期换手中常见（金狗 Pampuh 3.09B、我在北京 4.99B 被拦），把阈值抬到 5 BNB 只拦真正极端巨块。
+  - 数据验证：放行 sole 7 信号 / hyp300 0.777 B / 胜 3 / max600≥100% 3 / 放行金狗 Pampuh、我在北京 / 逐窗 {"w0":{"n":2,"hyp":0.451,"golden":1},"w1":{"n":2,"hyp":0.688,"golden":1},"w2":{"n":2,"hyp":-0.271,"golden":0},"w4":{"n":1,"hyp":-0.09,"golden":0}}
+  - 状态：backlog_next_round_ab；理由：静态验证正（sole +0.777B，释放 2 只金狗），本轮 5 个 A/B 名额用于 pointType P1~P5；下一轮优先 A/B
+- **G-P-20261220-2** high_hold_peak_dry 峰后流动性比阈值 8→6（只豁免 6~8 桶）
+  - 机制：原 <=8 把 6~8% 的峰后流动性尚未完全枯竭也拦掉；收窄到 <=6 仅拦更枯竭的 0~6%，释放 6~8 桶（T403 +0.43；金狗 串子 7.38% / 福咩咩）。
+  - 数据验证：放行 sole undefined 信号 / hyp300 undefined B / 胜 5 / max600≥100% undefined / 放行金狗 串子、福咩咩 / 逐窗 {"w1":{"n":2,"hyp":-0.013,"golden":2},"w2":{"n":3,"hyp":0.988,"golden":0},"w3":{"n":4,"hyp":0.169,"golden":0},"w4":{"n":1,"hyp":-0.108,"golden":0}}
+  - 状态：backlog_next_round_ab；理由：静态正但样本小、w4 为负；与已否决 GD-P-1(4,8] 宽豁免不同，需下轮 A/B 验证
+- **G-P-20261220-3** high_hold_gap90 空窗阈值 90→180 秒
+  - 机制：90 秒空窗后仍有大量 90~180s 空窗被拦；把阈值提高到 180s 减少对恢复较快票的误伤（金狗 未央央 132s）。
+  - 数据验证：放行 sole undefined 信号 / hyp300 undefined B / 胜 14 / max600≥100% undefined / 放行金狗 未央央 / 逐窗 {"w0":{"n":2,"hyp":-0.075,"golden":0},"w1":{"n":4,"hyp":0.106,"golden":1},"w2":{"n":13,"hyp":0.326,"golden":0},"w3":{"n":2,"hyp":-0.016,"golden":0},"w4":{"n":5,"hyp":0.022,"golden":0}}
+  - 状态：backlog_next_round_ab；理由：静态正（+0.363B）但 w0/w3 为负、only 1 金狗；次优候选
+
+#### 4. 数据验证为负的修改（不推荐/关闭）
+
+- G5-near-peak-drawdown-20to10（high_hold_near_peak_high_cap）：放行 sole 9 条，hyp300 -0.224B，金狗 笨笨 → 静态负/接近零，不推荐
+- G6-mean180-premium-12to15（high_hold_mean180_premium）：放行 sole 15 条，hyp300 -0.012B，金狗 — → 静态负/接近零，不推荐
+- G7-long-gap-recovery-600to900（high_hold_long_gap）：放行 sole 2 条，hyp300 -0.062B，金狗 — → 静态负/接近零，不推荐
+- G8-thin-turnover-ratio-3to2（high_hold_thin_turnover）：放行 sole 9 条，hyp300 -0.094B，金狗 — → 静态负/接近零，不推荐
+
+#### 5. 历史已关闭的误伤方向（不再重提，除非新机制证据）
+- high_hold_peak_dry (4,8] 宽豁免（GD-P-1 五窗 A/B 否决 overall −1.12pt/ADDED 34 只 −1.95%）；本轮 G2 是新的 (6,8] 窄切点，不同。
+- high_hold_ma60_deep_fall (-20,-15] 豁免（GD-P-2 五窗 A/B 否决，w0 严格持平/ADDED ex-top2 −15.97%）。
+- high_hold_60s_band 上沿 15→25（GD-IP-5 补证否决）；mm_early_low_exact_sell 整臂放宽（GD-IP-6 维持 keep）；high_hold_holder_shrink / mm_dev_partial_sell（GD-IP-3/4 keep）。
+
+## 6B. 五窗 A/B 实验与落定（T432；2026-12-20）
+
+> 按用户 2026-12-20 裁定：每轮选 3–5 个最合理/潜在收益最大的提案做单变量五窗 A/B（本轮 5 个：P1–P5）；A/B 是验证必经之路；代码/注册表落定由闭环执行，最终是否上线实盘、上线哪些由 Boss 决策。
+
+- 对照臂：C0 基础提交 `8b3e1573`（FP142/PT282，新增 5 臂代码但均未激活；五窗 588 回合 / 236 胜 / 40.14% / ROI 18.57% / +21.8395B，精确复现原基线）；实验 id `09794eaa` / `b617ec7c` / `fb847081` / `861a252e` / `5a1b0657`（w0..w4）。
+- 处理臂：每提案独立分支，仅预注册 1 个臂加入对应 pointType policy，PT282→PT283、FP142；五窗串行、FROZEN_MODE=all、MAX_CONCURRENT=1；10 条实验全 `RC=0 / ERROR=0 / WRITE_FAIL=0 / GATE_EXC=0 / 买信号未匹配 0`，完整性四条全 0。
+
+### 6B.1 A/B 结果总表（recent=w0+w1 优先）
+
+| 提案 / 解释 | 对照 → 处理（总体回合/胜率/ROI/净额） | ΔROI / Δ净额 | recent 对照→处理（ΔROI，改善窗） | 逐窗 ΔROI w0/w1/w2/w3/w4 | 缩量 | top5Miss | bigWinnerMiss | 毕业误伤 | autoDecision | 落定结论 |
+|---|---|---|---|---|---:|---:|---:|---:|---|---|
+| P-20261220-1 high_hold_sell_tick_heavy | 588/40.14%/18.57% / 21.839482B → 560/40.36%/19.84% / 22.22001B | Δ+1.27pt / Δ+0.380528B | 199/8.09% → 192/8.96%（Δ+0.87pt，2/2） | +0.14/+1.93/+1.39/+1.31/+2.15 | 4.76% | 0 | 0 | 0 | land → **已落定** |  |
+| P-20261220-2 high_hold_act90_heavy | 588/40.14%/18.57% / 21.839482B → 568/41.02%/19.68% / 22.356812B | Δ+1.11pt / Δ+0.51733B | 199/8.09% → 191/9.23%（Δ+1.14pt，2/2） | +0.55/+1.85/+0.81/-0.64/+3.69 | 3.4% | 0 | 1（0x1786cf…） | 1（QI：已毕业） | hold_for_user | hold_for_user |
+| P-20261220-3 mm_reg_blk_net_buy_weak | 588/40.14%/18.57% / 21.839482B → 541/41.4%/20.5% / 22.177891B | Δ+1.93pt / Δ+0.338409B | 199/8.09% → 179/9.62%（Δ+1.53pt，2/2） | +1.23/+2.08/+0.97/+1.33/+4.53 | 7.99% | 0 | 0 | 0 | land → **已落定** |  |
+| P-20261220-4 mm_reg_act15s_overheated | 588/40.14%/18.57% / 21.839482B → 524/41.98%/21.04% / 22.045374B | Δ+2.47pt / Δ+0.205892B | 199/8.09% → 171/9.68%（Δ+1.59pt，2/2） | +0.65/+2.81/+2.56/+1.81/+4.07 | 10.88% | 0 | 1（0x2de973…） | 0（筷子：非毕业） | land → **已落定** |  |
+| P-20261220-5 mm_reg_post_gap_buy_thin | 588/40.14%/18.57% / 21.839482B → 569/40.95%/19.18% / 21.821705B | Δ+0.61pt / Δ-0.017777B | 199/8.09% → 194/8.75%（Δ+0.66pt，2/2） | +0.41/+0.96/+0.58/+0.53/+1 | 3.23% | 0 | 1（0x2de973…） | 0（筷子：非毕业） | reject → 不落定 | reject |
+
+### 6B.2 逐提案 A/B 解释与决策
+
+- **P-20261220-1**（HHR `high_hold_sell_tick_heavy`，`buyCountRatioPct<=56.71` 拒）A/B：overall **18.57%→19.84%（+1.27pt / 净 +0.3805B）**，5/5 窗改善（w0 +0.14 / w1 +1.93 / w2 +1.39 / w3 +1.31 / w4 +2.15pt），recent **+0.87pt**，缩量 4.76%，top5/big/毕业误伤 0 → **已落定**（合并 main 代码/注册表；实盘是否重启由 Boss 决策）。
+- **P-20261220-2**（HHR `high_hold_act90_heavy`，`actTotalBnb90s>=6.7491` 拒）A/B：overall **+1.11pt / +0.5173B**，recent +1.14pt，4/5 窗（w3 −0.64pt），缩量 3.4%，top5 0；bigWinnerMiss=1 为 **QI（w3，ROI 116%，wss_events 有 graduation 2026-12-13T04:50:56Z）→ 毕业误伤 1** → autoDecision **hold_for_user**；代码分支留档不落定，待 Boss 裁定是否加毕业豁免/重设阈值。
+- **P-20261220-3**（regular `mm_reg_blk_net_buy_weak`，`blkNetBuyRatioPct<=50.59` 拒）A/B：overall **18.57%→20.50%（+1.93pt / +0.3384B）**，5/5 窗改善（+1.23/+2.08/+0.97/+1.33/+4.53pt），recent **+1.53pt**，缩量 7.99%，top5/big/毕业误伤 0 → **已落定**。
+- **P-20261220-4**（regular `mm_reg_act15s_overheated`，`actTotalBnb15s>=3.9669` 拒）A/B：overall **18.57%→21.04%（+2.47pt / +0.2059B）**，5/5 窗改善（+0.65/+2.81/+2.56/+1.81/+4.07pt），recent **+1.59pt**，缩量 10.88%，top5Miss 0；bigWinnerMiss=1 为 **筷子（w4，ROI 119%，wss_events 仅 token_create、无 graduation → 非毕业，graduationMiss=0）** → autoDecision **land** → **已落定**（风险：误伤一只大赢家，Boss 可在上线时选择不上该臂）。
+- **P-20261220-5**（regular `mm_reg_post_gap_buy_thin`，`legPostGapBuyBnb<=0.594 ∧ legMaxGapSec>0`）A/B：overall **+0.61pt（<1pt 门槛）/ 净额 −0.0178B**，recent +0.66pt，5/5 窗升但幅度小，缩量 3.23%，bigWinnerMiss=1（筷子，非毕业）→ autoDecision **reject**，不落定；分支留档。
+
+### 6B.3 落定与实盘边界
+
+- 集成代码：C0（`8b3e1573`，FP142 五个臂实现、均未激活）上仅激活 **P1/P3/P4** 三臂（`high_hold_retail` 追加 `high_hold_sell_tick_heavy`；`market_maker_regular_pit` 追加 `mm_reg_blk_net_buy_weak` + `mm_reg_act15s_overheated`），PT282→PT283；P2/P5 臂保持未激活（分支留档）。
+- 已更新 T432 交易台账、`docs/当前最优买卖策略.md`、backlog 与本轮 run 归档；主包 `trading-standard-v1 v175` 零部署；**未重启实盘进程**（当前实盘仍载 PT282/FP141；是否重启及上线哪些臂由 Boss 决策）。
+- 下一轮 A/B 候选：金狗误伤修改 G-P-20261220-1（mm_giant_buy_block 3→5，静态验证放行 2 金狗 / sole hyp +0.777B）、G-P-2（peak_dry 8→6）、G-P-3（gap90 90→180）；P2（需毕业豁免/调线）与 P6（卖侧 bundlePumpExit famous exempt）同列。
 
 ## 7. 卖侧诊断
 
@@ -275,7 +416,7 @@
 
 ## 9. 迭代目标达成度与瓶颈
 
-- w0 ROI 2.00%，距 10% 目标差 8.0pt、距理想 20% 差 18.0pt；recent 8.09%；总体 18.57%。目标未达。
+- w0 ROI 2.00%（基线 PT282），距 10% 目标差 8.0pt、距理想 20% 差 18.0pt；recent 8.09%；总体 18.57%。目标未达（本轮 P1/P3/P4 单变量 A/B 均正向：P1 overall +1.27pt/ P3 +1.93pt/ P4 +2.47pt，但未做组合 A/B）。
 - 瓶颈判断：**尚未到瓶颈**——本轮首次完整跑通全因子审计，识别出 4 个可解释的 pointType 门控候选（HHR 2 + regular 3）与 1 个卖侧候选，均待 A/B；w0 弱主要来自弱类型赢单压缩（同窗 organic +27.68% 证明仍可获利），下一抓手是买侧门控 A/B 与卖侧 profitLock 右尾截断专项。
 
 ## 10. 下一阶段交易策略摘要（next-strategy.md）
@@ -285,5 +426,5 @@
 
 ## 11. 失败与中止 / 待裁事项
 
-- 无阶段失败；state 当前已到 proposed 终态前（skeptic 重审完成、报告生成）。
-- 待 Boss 裁定：①是否批准 P1~P4/P6 进入单变量五窗 A/B；②P5 按 requiredChanges 修正后是否送 A/B；③是否修复 analyze-sell.cjs 4 处缺陷。
+- 无阶段失败；P1~P5 五轮单变量五窗 A/B 全部完成且完整性四条全 0；P1/P3/P4 已落定代码/台账（实盘未重启）；P2 hold_for_user（毕业票 QI 误伤）；P5 reject（ΔROI 0.61<1pt）。
+- 待 Boss 裁定：①是否重启实盘并上线已落定三臂（P1/P3/P4）及上线哪些；②P2 是否加毕业豁免/调阈值后再验；③P6 卖侧提案与金狗 G-P-1/2/3 下一轮 A/B 排序；④是否修复 analyze-sell.cjs 4 处缺陷。

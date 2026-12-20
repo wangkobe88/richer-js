@@ -57,13 +57,13 @@ const viaReg = (policy, tf) => FP.evaluateFactorPreBuy(cleanSnapshot(), { armAll
 console.log('A. 纯函数真值表 + 版本与注册');
 check('A1 版本 FP140 / PT280；常量 1.47 / 0.21；注册：显式激活臂集、门码 [本臂]、类别=参与结构', () => {
   assert.strictEqual(FP.FACTOR_PREBUY_VERSION, 'FP142');
-  assert.strictEqual(PTR.POINT_TYPE_VERSION, 'PT282');
+  assert.strictEqual(PTR.POINT_TYPE_VERSION, 'PT283');
   assert.strictEqual(FP.MM_NO_BUYER_AFTER_FIRST_WAVE_MIN_FIRST_SECOND_BNB, 1.47);
   assert.strictEqual(FP.MM_NO_BUYER_AFTER_FIRST_WAVE_MAX_FOLLOWUP_WALLET_BNB, 0.21);
   assert.ok(FP.ACTIVATION_ONLY_ARM_CODES.has(ARM));
-  assert.strictEqual([...FP.ACTIVATION_ONLY_ARM_CODES].slice(-(14))[0], ARM, '显式激活臂集倒数第二（T395 近期单块急拉臂在其后）');
+  assert.strictEqual([...FP.ACTIVATION_ONLY_ARM_CODES].slice(-(19))[0], ARM, '显式激活臂集倒数第二（T395 近期单块急拉臂在其后）');
   assert.deepStrictEqual(FP.GATE_ARM_CODES[ARM], [ARM]);
-  assert.strictEqual(Object.keys(FP.GATE_ARM_CODES).slice(-(14))[0], ARM, '门码表倒数第二（T395 近期单块急拉臂在其后）');
+  assert.strictEqual(Object.keys(FP.GATE_ARM_CODES).slice(-(19))[0], ARM, '门码表倒数第二（T395 近期单块急拉臂在其后）');
   assert.strictEqual(FP.factorGateCategory(ARM), 'participation');
   assert.strictEqual(FP.FACTOR_GATE_CATEGORY_BY_ID[ARM], 'participation');
 });
@@ -153,7 +153,7 @@ check('C3 接线源码锁：版本行 / 常量 / 臂函数 / 门行 / onlyHits /
   assert.ok(fp.includes('mmFirstBlockSmallBundle, mmUniformBuyAmount, mmDevPartialSell, mmNoBuyerAfterFirstWave, mmRecentBlockRise, mmPostPeakDry, mmFirstBigBuyBlocks, mmFirstBigBuyStale, mmLaunchBreakBigAge, mmHolderRecent4NoGrowth, mmHolderFastDrawdownRebound, highHoldGap90, highHoldLaunchMcapDump, mmHolderRecent4Weak, mmTop2BundleHoldLow, mmMachineNetBuyHeavy, mmEarlyRealHoldersThin, highHoldSellTickHeavy, highHoldAct90Heavy, mmRegBlkNetBuyWeak, mmRegAct15sOverheated, mmRegPostGapBuyThin, holderTrendLoss,'));
   assert.ok(fp.includes('MM_NO_BUYER_AFTER_FIRST_WAVE_MIN_FIRST_SECOND_BNB, MM_NO_BUYER_AFTER_FIRST_WAVE_MAX_FOLLOWUP_WALLET_BNB, armMmNoBuyerAfterFirstWave,'));
   assert.ok(rsrc.includes("'mm_uniform_buy_amount', 'mm_dev_partial_sell', 'mm_no_buyer_after_first_wave', 'mm_post_peak_dry', 'mm_first_big_buy_blocks', 'mm_first_big_buy_stale', 'mm_launch_break_big_age', 'mm_holder_recent4_no_growth', 'mm_holder_fast_drawdown_rebound', 'mm_early_real_holders_thin'],"), '注册表早买清单末位');
-  assert.ok(rsrc.includes("const POINT_TYPE_VERSION = 'PT282';"));
+  assert.ok(rsrc.includes("const POINT_TYPE_VERSION = 'PT283';"));
   assert.ok(fa.includes("'launchFirstSecondBuyBnb',\n    'launchPostFirstSecondMaxWalletBuyBnb',"));
   assert.ok(fa.includes('launchFirstSecondBuyBnb: parseFloat(firstSecondBuyBnb.toFixed(4)),'));
   assert.ok(fa.includes('launchPostFirstSecondMaxWalletBuyBnb: parseFloat(postFirstSecondMaxWalletBnb.toFixed(4)),'));

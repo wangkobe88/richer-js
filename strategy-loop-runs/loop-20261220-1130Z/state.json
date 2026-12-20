@@ -3,7 +3,7 @@
   "runId": "loop-20261220-1130Z",
   "mode": "propose",
   "createdAt": "2026-12-20T11:31:00.785Z",
-  "updatedAt": "2026-12-20T12:37:08.028Z",
+  "updatedAt": "2026-12-20T13:43:49.277Z",
   "anchor": "2026-12-20T01:30:00Z",
   "windows": [
     {
@@ -128,6 +128,18 @@
       "status": "done",
       "note": "大报告 report.md（逐提案因子/改法/理由+4类型备选表+宏观表）、improvement-points.md/json(113)、next-strategy.md、proposals/*.md；lead/status 置 proposed_complete",
       "at": "2026-12-20T12:37:07.983Z"
+    },
+    {
+      "name": "ab",
+      "status": "done",
+      "note": "五轮单变量五窗 A/B 完成（P1~P5）：完整性全0；P1 +1.27pt 5/5, P2 +1.11pt 4/5 但误伤毕业QI, P3 +1.93pt 5/5, P4 +2.47pt 5/5, P5 +0.61pt reject",
+      "at": "2026-12-20T13:43:49.277Z"
+    },
+    {
+      "name": "landing",
+      "status": "done",
+      "note": "P1/P3/P4 落定 main（PT283/FP142）；P2 hold_for_user；P5 reject；主包v175零部署；实盘未重启",
+      "at": "2026-12-20T13:43:49.277Z"
     }
   ],
   "baseline": {
@@ -206,7 +218,55 @@
       "source": "sell_side"
     }
   ],
-  "landing": null,
+  "landing": {
+    "pushed": false,
+    "deployed": false,
+    "packVersion": "v175 unchanged",
+    "liveRestartRequired": true,
+    "liveRestarted": false,
+    "landedProposals": [
+      "P-20261220-1",
+      "P-20261220-3",
+      "P-20261220-4"
+    ],
+    "heldProposals": [
+      "P-20261220-2"
+    ],
+    "rejectedProposals": [
+      "P-20261220-5"
+    ]
+  },
   "log": [],
-  "status": "proposed"
+  "status": "landed_code_pending_boss_live",
+  "ab": {
+    "rounds": 5,
+    "controlCommit": "8b3e1573",
+    "results": {
+      "P-20261220-1": {
+        "decision": null,
+        "status": "landed",
+        "ab": "ab/ab-p1.json"
+      },
+      "P-20261220-2": {
+        "decision": "hold_for_user",
+        "status": "ab_done",
+        "ab": "ab/ab-p2.json"
+      },
+      "P-20261220-3": {
+        "decision": null,
+        "status": "landed",
+        "ab": "ab/ab-p3.json"
+      },
+      "P-20261220-4": {
+        "decision": null,
+        "status": "landed",
+        "ab": "ab/ab-p4.json"
+      },
+      "P-20261220-5": {
+        "decision": "reject",
+        "status": "ab_done",
+        "ab": "ab/ab-p5.json"
+      }
+    }
+  }
 }

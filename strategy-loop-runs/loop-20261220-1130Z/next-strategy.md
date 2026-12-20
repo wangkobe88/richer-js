@@ -31,3 +31,8 @@
 1. 若 Boss 批准：对 P-20261220-1/2/3/4/6 依次实现并做单变量五窗 A/B（每次只测一个变量；P5 先修证据门）。
 2. w0 继续攻坚：买侧弱类型门控 A/B + 卖侧 profitLock/右尾截断专项（本轮卖侧证据显示 holdToEnd 为负，不盲目放宽 profitLock）。
 3. 同步修复 analyze-sell.cjs 4 处缺陷需 Boss 裁定。
+
+## 本轮 A/B 落地状态（2026-12-20 T432，覆盖基线 PT282 → 代码 PT283）
+- 已落定（代码/注册表合并 main，实盘未重启）：P1 `high_hold_sell_tick_heavy`（HHR，A/B +1.27pt/5/5窗）、P3 `mm_reg_blk_net_buy_weak`（regular，+1.93pt/5/5窗）、P4 `mm_reg_act15s_overheated`（regular，+2.47pt/5/5窗；误伤 筷子 ROI119% 非毕业）。
+- 待 Boss 裁定：P2 `high_hold_act90_heavy`（+1.11pt，但误伤毕业 QI）；实盘重启与上线哪些臂；金狗 G-P-1/2/3 下一轮 A/B；P5 reject。
+- 组合 P1+P3+P4 未做叠加 A/B；上述 cardQuota 投影仍以 PT282 基线为参照，实盘上线前建议由 Boss 决定是否按 PT283 做一次组合验证。

@@ -107,3 +107,11 @@ sellFly 126/错卖 35/回吐 55；holdEnd −4.44B 不支持放宽 profitLock。
 - 2E/2F 大报告新增：每个提案逐项解释 **因子含义**、**改法含义**、**skeptic 完整理由**（不只结论）；宏观归因表格补充（新币数量/cohort/流量/收益分位/死亡率）+ w0 分类型盈亏拆解；4 个 pointType 各一张**因子过滤策略备选表**。
 - 按用户新哲学（只挡完全无法解释的数据趋势；薄样本/未做置换/缩量只作风险披露；可解释弱腿门控先 A/B、误伤再撤）重审 6 提案：P1/P2/P3/P4/P6 → approve_for_ab；P5 → revise（唯一原因是证据门 legGapSec>0 技术漏洞，非样本薄）。
 - 产出：report.md / improvement-points.md/json / next-strategy.md / proposals/*.md；完整表格见 report.md。
+
+---
+
+# 阶段 3 五窗 A/B 与落定（2026-12-20T13:43:49.277Z）
+
+- C0 对照 8b3e1573（PT282/FP142）588/40.14%/18.57%/+21.8395B。五轮 A/B（全完整性 0）：P1 19.84% +1.27pt 5/5 recent+0.87 → 落定；P2 19.68% +1.11pt 4/5 recent+1.14，毕业误伤 QI 1 → hold_for_user；P3 20.50% +1.93pt 5/5 recent+1.53 → 落定；P4 21.04% +2.47pt 5/5 recent+1.59（bigWinner 筷子非毕业）→ 落定；P5 19.18% +0.61pt → reject。
+- 落定：main 集成 P1+P3+P4（PT283/FP142）；主包 v175 零部署；实盘未重启，上线哪些由 Boss 决策。
+- 新增：金狗误伤分析 + G-P-1/2/3 数据验证提案；被提案 pointType 交易理念/数据章节；提案语义修正（v0.2.11）与每轮 3-5 A/B 规则。

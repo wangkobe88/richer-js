@@ -79,3 +79,16 @@
 | 2026-12-20 | loop-20261220-1130Z | P-20261220-5 | gate_arm | market_maker_regular_pit | mm_reg_post_gap_buy_thin（legPostGapBuyBnb<=0.594 且真空档拒；断档后买盘薄） | skeptic revise（证据门 IS NOT NULL 误纳 maxGap=0 缺省；改 legMaxGapSec>0 重算后送 A/B，逻辑可解释并非样本薄否决） | Δ+4.47pt；skeptic/P-20261220-5.json |
 | 2026-12-20 | loop-20261220-1130Z | P-20261220-6 | policy_change | 卖出门层 | bundlePumpExit 对 famous_hold 单独豁免（作弊离场全清腿不被 famous 在场门拖） | skeptic approve_for_ab（薄样本 9/recent 5；反事实近似；T315 反证列 A/B 风险） | 9/9 后续卖价更低，Δ+0.8115B（recent +0.2678B）；findings/sell.json |
 | 2026-12-20 | loop-20261220-1130Z | DEFECT-analyze-sell | defect | 工具 | analyze-sell.cjs 4 处缺陷（allRounds/hasSells、tradeTs、unit_price 口径、50-token 超时、classifyRound 价格字段） | 待 Boss 裁定修复（本轮只读补丁） | findings/sell.json notes |
+
+## 2026-12-20 · loop-20261220-1130Z 五窗 A/B 结果与落定
+
+| 日期 | runId | proposalId | 目标 | A/B 结果 | 决策 | 证据 |
+|---|---|---|---|---|---|---|
+| 2026-12-20 | loop-20261220-1130Z | P-20261220-1 | high_hold_retail | high_hold_sell_tick_heavy：18.57→19.84% +1.27pt / +0.3805B，5/5 窗，recent+0.87pt，缩量4.76%，top5/big/毕业0 | **已落定**（PT283/FP142；实盘未重启） | ab/ab-p1.json；skeptic/P-20261220-1-post.json |
+| 2026-12-20 | loop-20261220-1130Z | P-20261220-2 | high_hold_retail | high_hold_act90_heavy：18.57→19.68% +1.11pt / +0.5173B，4/5 窗（w3 −0.64），recent+1.14pt；误伤毕业票 QI（ROI116%，graduation 12-13 04:50:56Z） | **hold_for_user**（待 Boss 决定毕业豁免/调线；不落定） | ab/ab-p2.json；graduationMissAudit |
+| 2026-12-20 | loop-20261220-1130Z | P-20261220-3 | market_maker_regular_pit | mm_reg_blk_net_buy_weak：18.57→20.50% +1.93pt / +0.3384B，5/5 窗，recent+1.53pt，缩量7.99%，top5/big/毕业0 | **已落定**（PT283/FP142；实盘未重启） | ab/ab-p3.json |
+| 2026-12-20 | loop-20261220-1130Z | P-20261220-4 | market_maker_regular_pit | mm_reg_act15s_overheated：18.57→21.04% +2.47pt / +0.2059B，5/5 窗，recent+1.59pt，缩量10.88%，top5 0；bigWinner 筷子 ROI119% 非毕业 | **已落定**（PT283/FP142；实盘未重启；Boss 可决定不上该臂） | ab/ab-p4.json |
+| 2026-12-20 | loop-20261220-1130Z | P-20261220-5 | market_maker_regular_pit | mm_reg_post_gap_buy_thin（证据门 legMaxGapSec>0）：+0.61pt / 净−0.0178B <1pt 门槛，recent+0.66pt，缩量3.23% | **不落-已否决**（autoDecision reject） | ab/ab-p5.json |
+| 2026-12-20 | loop-20261220-1130Z | G-P-20261220-1 | 金狗误伤 | mm_giant_buy_block 单块买入阈值 3→5 BNB：182 五窗全信号审计 sole 放行7信号 hyp+0.777B / 3个max600≥100% / 放行2金狗 Pampuh&我在北京 | 下一轮 A/B 优先（本轮5名额已给P1~P5） | findings/golden-dog-mis-injury.json |
+| 2026-12-20 | loop-20261220-1130Z | G-P-20261220-2 | 金狗误伤 | high_hold_peak_dry 阈值 8→6（仅豁免 6–8 桶）：放行 sole 10 信号 hyp+1.037B / 2金狗 串子&福咩咩；w4 −0.108 风险 | 下一轮 A/B 候选 | findings/golden-dog-mis-injury.json |
+| 2026-12-20 | loop-20261220-1130Z | G-P-20261220-3 | 金狗误伤 | high_hold_gap90 空窗阈值 90→180s：放行 sole 26 信号 hyp+0.363B / 1金狗 未央央 | 下一轮 A/B 候选 | findings/golden-dog-mis-injury.json |

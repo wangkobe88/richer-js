@@ -52,14 +52,14 @@ const viaPolicy = (policy, tf) => FP.evaluateFactorPreBuy(cleanSnapshot(), {
 console.log('A. 判据真值表 + 常量 + 注册');
 check('A1 版本 FP122 / PT235；常量 2.2 / 10；注册：显式激活臂集末位、门码表末位、类别=组织性协同、确认帧补门跳过', () => {
   assert.strictEqual(FP.FACTOR_PREBUY_VERSION, 'FP142');
-  assert.strictEqual(PTR.POINT_TYPE_VERSION, 'PT282');
+  assert.strictEqual(PTR.POINT_TYPE_VERSION, 'PT283');
   assert.strictEqual(FP.MM_UNIFORM_BUY_AMOUNT_MAX_CORE_RATIO, 2.2);
   assert.strictEqual(FP.MM_UNIFORM_BUY_AMOUNT_MIN_CORE_COUNT, 10);
   assert.deepStrictEqual(FA.BUY_AMOUNT_CORE_LINES, { dustBnb: 0.01, halfMedianFactor: 0.5 });
   assert.ok(FP.ACTIVATION_ONLY_ARM_CODES.has(ARM));
-  assert.strictEqual([...FP.ACTIVATION_ONLY_ARM_CODES].slice(-(16))[0], ARM, '显式激活臂集倒数第四');
+  assert.strictEqual([...FP.ACTIVATION_ONLY_ARM_CODES].slice(-(21))[0], ARM, '显式激活臂集倒数第四');
   assert.deepStrictEqual(FP.GATE_ARM_CODES[ARM], [ARM]);
-  assert.strictEqual(Object.keys(FP.GATE_ARM_CODES).slice(-(16))[0], ARM, '门码表倒数第四');
+  assert.strictEqual(Object.keys(FP.GATE_ARM_CODES).slice(-(21))[0], ARM, '门码表倒数第四');
   assert.strictEqual(FP.factorGateCategory(ARM), 'organized');
   assert.strictEqual(FP.FACTOR_GATE_CATEGORY_BY_ID[ARM], 'organized');
   assert.ok(FP.CONFIRM_GATE_SKIP_ARM_CODES.has(ARM), '确认帧补门跳过');
@@ -147,7 +147,7 @@ console.log('C. 门行展示 / 镜像 / 接线源码锁');
 check('C1 门行末位=本臂：label / value / line / 类别 / 命中；键缺席值如实「—」', () => {
   const r = FP.evaluateFactorPreBuy(cleanSnapshot(), { armAllow: [ARM], trendFactors: { [KEY_R]: 1.76, [KEY_C]: 10 } });
   const ids = r.gates.map((g) => g.id);
-  assert.strictEqual(ids[ids.length - (16)], ARM);
+  assert.strictEqual(ids[ids.length - (21)], ARM);
   const g = row(r);
   assert.strictEqual(g.label, '组织性协同·买单额度同区间（单庄分仓）');
   assert.ok(g.value.includes('1.76×') && g.value.includes(' 10'), g.value);

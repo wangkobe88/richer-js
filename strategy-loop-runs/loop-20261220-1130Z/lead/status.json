@@ -2,10 +2,10 @@
   "schemaVersion": 1,
   "agent": "loop-lead",
   "runId": "loop-20261220-1130Z",
-  "updatedAt": "2026-12-20T12:37:07.887Z",
+  "updatedAt": "2026-12-20T13:43:49.277Z",
   "mode": "propose",
   "entry": "both",
-  "currentStage": "proposed_complete",
+  "currentStage": "landed_code_pending_boss_live",
   "preflight": {
     "passed": true,
     "anchor": "2026-12-20T01:30:00Z",
@@ -94,7 +94,9 @@
     "阶段 2D 金狗漏买分析完成（findings/golden-dog.json status=ok + golden-dog-deep-dive.md + golden-block-w0/w1.json + golden-shapes-w0/w1.json + review/golden-dog-recall-shapes.md + review/shape-viability-evidence.md/json）：w0 58 只（A12/B31/C0/D3 15/D4 0）、w1 81 只（A19/B38/C0/D3 24/D4 0），合计 139 只（A31/B69/C0/D3 39/D4 0）；PT282 相对 0709Z 精确 6 只 B→A（0 新增/丢失）；B 桶 primary 全部 fp 统一门层，TOP 误伤臂 high_hold_60s_band / high_hold_peak_dry / mm_double_giant_block 等，33 条 qualifying 臂全部 verdict=keep（0 非 keep、candidates=[]），B 桶 32 只有 sole 信号；6 种形态（pullback_relaunch 76 / instant_spike 24 / fast_ladder 20 / steady_climb 10 / slow_heat 8 / choppy_wave 1）逐形态证据均不立项，candidateShapes 9 条留观察/backlog；A 桶 31 只 21 胜/67.74%/均 ROI +66.76%（ex-top2 +56.19%），real_capture 16 / sell_leg_truncated 8 / failed_stop_loss_reversal 7 / peak_before_entry 0，PT282 新放行 6 只 5 胜 1 负均 +102.17%（+1.22B）；异常：w1 美祥善 fetch failed 单票重试成功（D3）、最牛逼不打羊 shape statement timeout 单票重试成功（pullback_relaunch），无 partial/replayError/D3_OR_D4 未决",
     "阶段 2E 候选合并与提案建档完成（主会话，6 个 proposal JSON 在 proposals/）：P-20261220-1 HHR high_hold_sell_tick_heavy（buyCountRatioPct<=56.71 拒；DROP 28/35.71%/-6.80% vs KEEP 113/48.67%/+21.31%，recent Δ+3.15pt，top5/bigWinner 0，T1 DROP 正）；P-20261220-2 HHR high_hold_act90_heavy（actTotalBnb90s>=6.7491 拒；DROP 21/14.29%/-13.13% vs KEEP 120/51.67%/+20.78%，recent Δ+4.58pt，bigWinnerDrop=1，w3 DROP +42.87%）；P-20261220-3 regular mm_reg_blk_net_buy_weak（blkNetBuyRatioPct<=50.59 拒；DROP 48/27.08%/-3.06% vs KEEP 59/35.59%/+20.34%，recent Δ+6.63pt，缩量 45%，top5/bigWinner 0）；P-20261220-4 regular mm_reg_act15s_overheated（actTotalBnb15s>=3.9669 拒；DROP 68/26.47%/-2.22% vs KEEP 39/41.03%/+30.88%，recent Δ+11.78pt，缩量 64%，bigWinnerDrop=1）；P-20261220-5 regular mm_reg_post_gap_buy_thin（legPostGapBuyBnb<=0.594 且证据门；带门 DROP 28/21.43%/-2.78% vs KEEP 79/35.44%/+14.32%，recent Δ+5.17pt，wNeg 2/5，bigWinner 1，第二梯队）；P-20261220-6 SELL-1 bundlePumpExit 对 famous_hold 单独豁免（9 回合 9/9 Δ+0.8115B，recent 5 回合 +0.2678B，样本薄）；late_pit/early 0 候选；金狗 0 候选、6 形态不立项；卖侧 analyze-sell.cjs 4 处缺陷列 defect/backlog（不改仓库，propose 模式）",
     "skeptic_pre_ab完成并按2026-12-20新哲学重审：P-20261220-1/2/3/4/6 approve_for_ab，P-20261220-5 revise（证据门 legMaxGapSec>0 技术漏洞）；skeptic/*.json 均含 factorMeaning/changeExplanation/reasoning",
-    "Lead 大报告收尾：report.md（宏观表/因子含义与改法解释/逐类型因子过滤策略备选表/卖侧/金狗）、improvement-points.md/json（113 条）、next-strategy.md、proposals/*.md；backlog 与 playbooks 更新；state 置 proposed"
+    "Lead 大报告收尾：report.md（宏观表/因子含义与改法解释/逐类型因子过滤策略备选表/卖侧/金狗）、improvement-points.md/json（113 条）、next-strategy.md、proposals/*.md；backlog 与 playbooks 更新；state 置 proposed",
+    "阶段 2E/2F 按用户修改要求重写（因子/改法/理由、pointType 交易理念、金狗误伤分析+修改提案数据验证）",
+    "五轮五窗单变量 A/B 完成（P1~P5；C0 对照 8b3e1573，处理各分支 PT283）：P1 +1.27pt 5/5、P2 +1.11pt 4/5 误伤毕业 QI、P3 +1.93pt 5/5、P4 +2.47pt 5/5、P5 +0.61pt reject；P1/P3/P4 落定 main（PT283/FP142），P2 hold_for_user，P5 reject；实盘未重启"
   ],
   "missing": [],
   "blockers": [],
@@ -183,32 +185,41 @@
   },
   "decisionsNeeded": [
     {
-      "question": "是否批准 P-20261220-1/2/3/4/6 进入单变量五窗 A/B？",
+      "question": "是否重启实盘并上线已落定的 P1/P3/P4（PT283/FP142）？上线哪些臂？",
       "options": [
-        "全部批准",
-        "按优先级逐个批准",
-        "暂缓"
+        "全部上线",
+        "部分上线",
+        "暂不上线"
       ],
-      "recommendation": "P4/P1/P2/P3 可解释弱腿门控先试（P4 缩量 64% 重点看），P6 卖侧样本薄先试；均由 A/B 决定去留"
+      "recommendation": "建议先重启/上线 P1+P3+P4（A/B 均正、5/5 窗升、top5 0；P4 误伤筷子 ROI119% 非毕业，仍净正）"
     },
     {
-      "question": "P-20261220-5 是否按 requiredChanges 修正证据门（legMaxGapSec>0）重算后送 A/B？",
+      "question": "P2（+1.11pt 但误伤毕业 QI）是否加毕业豁免/调阈值后再验？",
       "options": [
-        "修后送 A/B",
-        "暂缓"
+        "加毕业豁免再 A/B",
+        "重设阈值",
+        "放弃"
       ],
-      "recommendation": "修正技术漏洞后送 A/B（机制可解释，不以样本薄拒绝）"
+      "recommendation": "先加毕业票豁免或收窄阈值后再 A/B；暂不落定"
+    },
+    {
+      "question": "下一轮 A/B 是否优先金狗误伤 G-P-1/2/3 与卖侧 P6？",
+      "options": [
+        "是",
+        "按优先级选3个"
+      ],
+      "recommendation": "G-P-1（mm_giant_buy_block 3→5）静态正且释放2金狗，优先"
     },
     {
       "question": "是否修复 analyze-sell.cjs 4 处缺陷？",
       "options": [
-        "修并补单测",
+        "修",
         "暂不修"
       ],
-      "recommendation": "修，避免后续卖侧分析口径失真"
+      "recommendation": "修"
     }
   ],
-  "bossSummary": "【propose 完成】PT282/FP141/SPT6/v175 五窗基线 588 回合/40.14%/+21.8395B/ROI 18.57%（w0 98/30.61%/+2.00%，recent 199/34.67%/+8.09%）。按用户 2026-12-20 新 skeptic 哲学重审 6 提案：P1 high_hold_sell_tick_heavy（buyCountRatioPct<=56.71）、P2 high_hold_act90_heavy（actTotalBnb90s>=6.7491）、P3 mm_reg_blk_net_buy_weak（blkNetBuyRatioPct<=50.59）、P4 mm_reg_act15s_overheated（actTotalBnb15s>=3.9669）、P6 bundlePumpExit 豁 famous_hold 均 approve_for_ab；P5 mm_reg_post_gap_buy_thin revise（证据门 maxGap=0 技术漏洞，修 legMaxGapSec>0 后送 A/B）。报告逐提案含因子含义/改法含义/完整理由 + 4 类型因子过滤策略备选表 + 详细宏观表（新币数量等）+ 金狗/卖侧；产出 report.md、improvement-points.md、next-strategy.md、proposals/*.md。",
+  "bossSummary": "【本轮完成】五窗基线 588回合/40.14%/18.57%/+21.8395B（w0 2.00%）。按用户新哲学重审并完成 5 轮单变量五窗 A/B：P1 high_hold_sell_tick_heavy 18.57→19.84% +1.27pt 5/5窗 recent+0.87 → 落定；P2 high_hold_act90_heavy +1.11pt 4/5 但误伤毕业票 QI(ROI116%) → hold_for_user；P3 mm_reg_blk_net_buy_weak 20.50% +1.93pt 5/5窗 recent+1.53 → 落定；P4 mm_reg_act15s_overheated 21.04% +2.47pt 5/5窗 recent+1.59（误伤筷子 ROI119% 非毕业）→ 落定；P5 mm_reg_post_gap_buy_thin +0.61pt<1pt → reject。已合并落定 P1/P3/P4 到 main（PT283/FP142），主包 v175 零部署、实盘未重启（由 Boss 决定上线哪些）。报告已补 pointType 交易理念/数据、金狗误伤分析与数据验证修改提案（G-P-1 giant_block 3→5 / G-P-2 peak_dry 8→6 / G-P-3 gap90 90→180，下轮 A/B 候选）。",
   "nextStrategy": {
     "active": true,
     "cardQuota": {
@@ -294,6 +305,33 @@
         "winRatePct": 40.1
       }
     },
-    "note": "线性投影仅方向，生效前需引擎 A/B；propose 模式未部署未重启实盘"
+    "note": "PT282 baseline cardQuota；P1/P3/P4 已落定 PT283 代码，组合效果未单独 A/B；实盘上线由 Boss 决策"
+  },
+  "abResults": {
+    "P-20261220-1": {
+      "decision": null,
+      "status": "landed",
+      "ab": "ab/ab-p1.json"
+    },
+    "P-20261220-2": {
+      "decision": "hold_for_user",
+      "status": "ab_done",
+      "ab": "ab/ab-p2.json"
+    },
+    "P-20261220-3": {
+      "decision": null,
+      "status": "landed",
+      "ab": "ab/ab-p3.json"
+    },
+    "P-20261220-4": {
+      "decision": null,
+      "status": "landed",
+      "ab": "ab/ab-p4.json"
+    },
+    "P-20261220-5": {
+      "decision": "reject",
+      "status": "ab_done",
+      "ab": "ab/ab-p5.json"
+    }
   }
 }

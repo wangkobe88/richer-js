@@ -1,0 +1,20 @@
+{
+  "schemaVersion": 1,
+  "agent": "loop-onchain-skeptic",
+  "runId": "loop-20261220-1130Z",
+  "stage": "post_ab",
+  "proposalId": "P-20261220-3",
+  "verdict": "approve_land",
+  "flags": [],
+  "summary": "五窗 A/B 通过且最强之一：overall 18.57→20.50% (+1.93pt/+0.3384B)，5/5 窗升，recent +1.53pt，top5/bigWinner/毕业误伤 0，缩量 7.99%。",
+  "factorMeaning": "blkNetBuyRatioPct = 最近 20 个块号（BSC ~0.45s/块 ≈9s）内（Σ买入 BNB − Σ卖出 BNB）÷（Σ买入 BNB + Σ卖出 BNB）× 100，∈[-100,100]；0=买卖额均衡，<0=净卖压，>0=净买主导；窗内无成交 → null fail-open。原料 state._blkFlow 写点在 _applyWalletAggregation 钱包段（与 act 族同写点），实盘两阶段喂食下有 wallet 段残余滞后，不是价格段即算。",
+  "changeExplanation": "在 market_maker_regular_pit.policy.factorCheckArmActivate 末尾追加显式激活臂 mm_reg_blk_net_buy_weak：fire 帧若 blkNetBuyRatioPct <= 50.59 拒（最近 ~9 秒净买没有明显压过卖盘，处于均衡或弱净卖），>50.59 放行。与现役 mm_heavy_sell_pressure（同键且 <0 ∧ curVs>110）同键但覆盖 0~50.59 弱净买与较低涨幅区间，增量需 A/B 的 sole/primary 验证。零新 FA 键、仅 policy 显式激活、不改主包与触发腿。",
+  "reasoning": "五窗 A/B 通过且最强之一：overall 18.57→20.50% (+1.93pt/+0.3384B)，5/5 窗升，recent +1.53pt，top5/bigWinner/毕业误伤 0，缩量 7.99%。",
+  "requiredChanges": [],
+  "evidenceChecked": [
+    "ab/ab-p3.json",
+    "skeptic pre_ab",
+    "decision-p3.json"
+  ],
+  "reviewedAt": "2026-12-20T13:42:46.731Z"
+}

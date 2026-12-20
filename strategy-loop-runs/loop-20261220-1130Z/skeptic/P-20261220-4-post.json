@@ -1,0 +1,22 @@
+{
+  "schemaVersion": 1,
+  "agent": "loop-onchain-skeptic",
+  "runId": "loop-20261220-1130Z",
+  "stage": "post_ab",
+  "proposalId": "P-20261220-4",
+  "verdict": "approve_land",
+  "flags": [
+    "big_winner_miss_1"
+  ],
+  "summary": "五窗 A/B 最强：overall 18.57→21.04% (+2.47pt/+0.2059B)，5/5 窗升，recent +1.59pt，缩量 10.88%，top5Miss 0；bigWinnerMiss=1 为 筷子(ROI119%)，非毕业票（graduationMiss=0）；批准落定。",
+  "factorMeaning": "actTotalBnb15s = 买点 fire 帧前 15 秒滑窗内买入+卖出总成交额（BNB）。它包含最近 10 秒（不是只算 5~15 秒前）；由 FA _activityEvents 计算、写点在 _applyWalletAggregation 钱包段（与 act 族同写点，实盘两阶段有已知 wallet 段残余滞后）。普通做市币类型判据已要求最近 10 秒 actTotalBnb >= 2.5；再叠加 15s 总成交额 >=3.9669 表示买点前 15 秒内成交更密集，是「临近买入点过热」的代理。",
+  "changeExplanation": "在 market_maker_regular_pit.policy.factorCheckArmActivate 末尾追加显式激活臂 mm_reg_act15s_overheated：fire 帧若 actTotalBnb15s >= 3.9669 拒（买点附近成交过热/追高段），否则放行。零新 FA 键、仅 policy 显式激活臂、不改主包买腿与类型判据；实际 A/B 会测「加这道过热门槛」是否改善收益及误伤多少。",
+  "reasoning": "五窗 A/B 最强：overall 18.57→21.04% (+2.47pt/+0.2059B)，5/5 窗升，recent +1.59pt，缩量 10.88%，top5Miss 0；bigWinnerMiss=1 为 筷子(ROI119%)，非毕业票（graduationMiss=0）；批准落定。",
+  "requiredChanges": [],
+  "evidenceChecked": [
+    "ab/ab-p4.json",
+    "skeptic pre_ab",
+    "decision-p4.json"
+  ],
+  "reviewedAt": "2026-12-20T13:42:46.731Z"
+}

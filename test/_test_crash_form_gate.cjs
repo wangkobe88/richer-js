@@ -164,7 +164,7 @@ console.log('\nB. 因子门接线（FP48 臂 crash_form）');
   ok('B10 不在作弊类臂清单（CHEAT_CLASS_ARM_CODES）', !FP.CHEAT_CLASS_ARM_CODES.has('crash_form'));
   // 存量臂不受影响：全臂放行形状的门行数 = 39 存量 + 1（crash_form）
   const plain = FP.evaluateFactorPreBuy(snap({ chg30Pct: 0 }));
-  check('B11 门行数 58（FP48 crash_form + T253b wash + T256 参与结构三臂 + TPA 持仓门行 + T267 老票临买复热 + T280e 买前涌入 + T283 买点下跌腿 + T289 买点最后一跳 + T292 上涨腿不足 30 秒 + T292 上涨腿起点过高 + T293 最后一分钟涌入的买单大多是超小额 + T294 最后一分钟买入靠尘埃单凑够 + T295 开盘捆绑块 + T304 dev 自买未清仓 + T315 续十三 买点前短窗买入额过猛 + T313 续七 巨大购买块 + T313 续十 大单钱包已开始出货 + T313 续十三 前期买家已跑光 + T313 续十七 同块成对买入占比过高 + T313 续十八 做市两条点位形态臂 + T313 续二十一 续 持续上涨家族大单买入臂 + T313 续二十五 持续上涨参与密度低臂 + T313 续二十七 做市短时突拉后流动性消减臂 + T313 续三十五 双大捆绑块臂）且每行带类别', [plain.gates.length, plain.gates.filter((x) => !x.category).length, plain.version], [93, 0, 'FP142']);
+  check('B11 门行数 58（FP48 crash_form + T253b wash + T256 参与结构三臂 + TPA 持仓门行 + T267 老票临买复热 + T280e 买前涌入 + T283 买点下跌腿 + T289 买点最后一跳 + T292 上涨腿不足 30 秒 + T292 上涨腿起点过高 + T293 最后一分钟涌入的买单大多是超小额 + T294 最后一分钟买入靠尘埃单凑够 + T295 开盘捆绑块 + T304 dev 自买未清仓 + T315 续十三 买点前短窗买入额过猛 + T313 续七 巨大购买块 + T313 续十 大单钱包已开始出货 + T313 续十三 前期买家已跑光 + T313 续十七 同块成对买入占比过高 + T313 续十八 做市两条点位形态臂 + T313 续二十一 续 持续上涨家族大单买入臂 + T313 续二十五 持续上涨参与密度低臂 + T313 续二十七 做市短时突拉后流动性消减臂 + T313 续三十五 双大捆绑块臂）且每行带类别', [plain.gates.length, plain.gates.filter((x) => !x.category).length, plain.version], [98, 0, 'FP142']);
 }
 
 console.log('\nC. BP 因子代 BPF3：不再答维度题');

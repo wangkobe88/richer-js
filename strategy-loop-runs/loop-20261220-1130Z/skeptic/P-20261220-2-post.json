@@ -1,0 +1,23 @@
+{
+  "schemaVersion": 1,
+  "agent": "loop-onchain-skeptic",
+  "runId": "loop-20261220-1130Z",
+  "stage": "post_ab",
+  "proposalId": "P-20261220-2",
+  "verdict": "reject",
+  "flags": [
+    "graduation_miss",
+    "hold_for_user"
+  ],
+  "summary": "五窗 A/B 正（overall +1.11pt/+0.5173B，recent +1.14pt，4/5 窗，缩量 3.4%）但误伤毕业票 QI（w3，ROI 116%，毕业事件确认）→ autoDecision hold_for_user（graduationMiss=1），待 Boss 裁定是否放宽/重设阈值。",
+  "factorMeaning": "actTotalBnb90s = 买点 fire 帧前 90 秒滑窗内买入+卖出总成交额（BNB），由 FA _activityEvents 计算，写点在 _applyWalletAggregation 钱包段（与 act 族同写点，实盘两阶段喂食下存在已知 wallet 段残余滞后）。HHR 类型判据本身要求最近 30 秒 actTotalBnb30s <= 4.5；因此 actTotalBnb90s >= 6.7491 表示成交主要堆积在 30~90 秒前的高位换手，而最近 30 秒已经降温——高位放量换手后买盘接力枯竭。",
+  "changeExplanation": "在 high_hold_retail.policy.factorCheckArmActivate 末尾追加显式激活臂 high_hold_act90_heavy：fire 帧若 actTotalBnb90s >= 6.7491 拒，否则放行。零新 FA 键、仅 policy 显式激活、不改类型判据与主包 P27 买腿。",
+  "reasoning": "五窗 A/B 正（overall +1.11pt/+0.5173B，recent +1.14pt，4/5 窗，缩量 3.4%）但误伤毕业票 QI（w3，ROI 116%，毕业事件确认）→ autoDecision hold_for_user（graduationMiss=1），待 Boss 裁定是否放宽/重设阈值。",
+  "requiredChanges": [],
+  "evidenceChecked": [
+    "ab/ab-p2.json",
+    "skeptic pre_ab",
+    "decision-p2.json"
+  ],
+  "reviewedAt": "2026-12-20T13:42:46.731Z"
+}

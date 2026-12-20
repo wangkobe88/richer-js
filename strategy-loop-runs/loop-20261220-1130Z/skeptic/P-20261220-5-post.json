@@ -1,0 +1,23 @@
+{
+  "schemaVersion": 1,
+  "agent": "loop-onchain-skeptic",
+  "runId": "loop-20261220-1130Z",
+  "stage": "post_ab",
+  "proposalId": "P-20261220-5",
+  "verdict": "reject",
+  "flags": [
+    "below_delta_threshold",
+    "big_winner_miss_1"
+  ],
+  "summary": "五窗 A/B 方向正但幅度不足：overall +0.61pt (<1pt 门槛) / 净额 −0.0178B，recent +0.66pt，5/5 窗升但缩量 3.23%；bigWinnerMiss=1 为 筷子(非毕业)。autoDecision reject（deltaRoiPt=0.61<1）；不落定。",
+  "factorMeaning": "legPostGapBuyBnb = 当前上涨腿内「最大块间时间空档」之后累计买入额（BNB）；它是断档后买盘接力强弱的代理。注意 FA _legBlockFactors 仅在腿内块数 >=2 时进入计算：若最大空档为 0（相邻块同时间戳、无分界），legMaxGapSec/legGapRatioPct 会写 0（非 null）而 legPostGapBuyBnb 保持缺省 0；腿内块 <2 时三键分别为 null/null/0。因此证据在场必须用 legMaxGapSec > 0 判断，不能用 IS NOT NULL。",
+  "changeExplanation": "在 market_maker_regular_pit.policy.factorCheckArmActivate 末尾追加显式激活臂 mm_reg_post_gap_buy_thin：fire 帧若上涨腿存在真实空档（legMaxGapSec > 0）且断档后累计买入 legPostGapBuyBnb <= 0.594 BNB 则拒；无真实空档证据 fail-open 放行。零新键、仅 policy 显式激活、不改主包与触发腿。",
+  "reasoning": "五窗 A/B 方向正但幅度不足：overall +0.61pt (<1pt 门槛) / 净额 −0.0178B，recent +0.66pt，5/5 窗升但缩量 3.23%；bigWinnerMiss=1 为 筷子(非毕业)。autoDecision reject（deltaRoiPt=0.61<1）；不落定。",
+  "requiredChanges": [],
+  "evidenceChecked": [
+    "ab/ab-p5.json",
+    "skeptic pre_ab",
+    "decision-p5.json"
+  ],
+  "reviewedAt": "2026-12-20T13:42:46.731Z"
+}
