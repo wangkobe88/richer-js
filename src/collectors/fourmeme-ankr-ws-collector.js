@@ -98,7 +98,7 @@ const ERC20_DECIMALS_ABI = ['function decimals() view returns (uint8)'];
 
 // logs 事件可能先于对应 newHeads 到达：未知块时间的 log 进 pending 队列，
 // 由后续 head 回填；超过 15s 仍无 head 的走 RPC eth_getBlockByNumber 兜底
-const PENDING_LOG_MAX_WAIT_MS = 15000;
+const PENDING_LOG_MAX_WAIT_MS = 300; // LAT-4：等 head 宽限（原 15000ms）；超宽限后由定时器/新 log 触发 RPC 查块时间（不改 block_time 语义）
 const BLOCK_TIME_CACHE_SIZE = 600; // BSC ~0.75s/块 → 覆盖 ~7.5 分钟
 
 function lowerAddr(a) {
@@ -172,6 +172,7 @@ class FourMemeAnkrWsCollector {
         // LAT 埋点：log 到达（_handleLog）时刻表（key=txHash:logIndex）与最近 head 到达时刻
         this._logArrivals = new Map();
         this._lastHeadAt = null;
+        this._pendingFallbackTimer = null;
 
         // GMGN 路由事件订阅 subId（sender 回查加速 0b；resolver 存在且开关开才订阅）
         this._routerEventSubId = null;
@@ -326,7 +327,7 @@ class FourMemeAnkrWsCollector {
             }
             this._ws = null;
         }
-        for (const t of [this._pingTimer, this._heartbeatTimer, this._tickFlushTimer, this._bnbUsdTimer, this._reconnectTimer]) {
+        for (const t of [this._pingTimer, this._heartbeatTimer, this._tickFlushTimer, this._bnbUsdTimer, this._reconnectTimer, this._pendingFallbackTimer]) {
             if (t) { clearInterval(t); clearTimeout(t); }
         }
         this._pingTimer = this._heartbeatTimer = this._tickFlushTimer = this._bnbUsdTimer = this._reconnectTimer = null;
@@ -549,6 +550,19 @@ class FourMemeAnkrWsCollector {
         }
     }
 
+    /** LAT-4：pending 队列非空时按宽限定时检查（不依赖后续流量；空队列/断连不排） */
+    _schedulePendingFallback() {
+        if (this._pendingFallbackTimer || this._pendingLogs.length === 0) return;
+        this._pendingFallbackTimer = setTimeout(() => {
+            this._pendingFallbackTimer = null;
+            this._maybeFallbackPendingBlocks();
+            if (this._pendingLogs.length > 0 && this._ws && this._ws.readyState === 1) {
+                this._schedulePendingFallback();
+            }
+        }, PENDING_LOG_MAX_WAIT_MS);
+        if (this._pendingFallbackTimer.unref) this._pendingFallbackTimer.unref();
+    }
+
     /** pending 超时的 log 用 RPC eth_getBlockByNumber 主动查块时间 */
     _maybeFallbackPendingBlocks() {
         const now = Date.now();
@@ -645,6 +659,7 @@ class FourMemeAnkrWsCollector {
                 this._pendingLogs.splice(0, this._pendingLogs.length - 2000);
             }
             this._maybeFallbackPendingBlocks();
+            this._schedulePendingFallback();
             return;
         }
         this._processLog(logEntry, blockTimeSec).catch((err) => {
@@ -909,6 +924,9 @@ class FourMemeAnkrWsCollector {
 
         // 每票真实发行价 P₀：链上读 maxRaising（fire-and-forget，不阻塞 tick 处理；失败静默回落平台常量）
         this._fetchLaunchPriceBnb(info.token).catch(() => {});
+        // LAT-3：创建即预热盘型（quote）查询（fire-and-forget；首笔 trade 的
+        // `_getTokenQuote` 命中缓存或 join 同一 inflight，不再同步等 RPC）
+        if (info.token) this._getTokenQuote(String(info.token).toLowerCase()).catch(() => {});
     }
 
     /**
@@ -920,9 +938,12 @@ class FourMemeAnkrWsCollector {
         try {
             this._ensurePcsContracts();
             const info = await this._tm2Contract._tokenInfos(token);
+            const quote = (info.quote || ZERO_ADDRESS).toLowerCase();
+            // LAT-3：顺带回填盘型缓存（quote 在创建块即不可变终态；与 _getTokenQuote 同值）
+            const tk = String(token).toLowerCase();
+            if (!this._tokenQuote.has(tk)) this._tokenQuote.set(tk, quote);
             const maxRaisingWei = info.maxRaising;
             if (!(Number(maxRaisingWei) > 0)) return;
-            const quote = (info.quote || ZERO_ADDRESS).toLowerCase();
             let quoteBnbRate = 1;
             if (quote !== ZERO_ADDRESS) {
                 const rate = await this._fetchQuoteRateFromRpc(quote);

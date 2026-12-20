@@ -1672,6 +1672,34 @@ class FourMemeWssTradingEngine extends AbstractTradingEngine {
       });
     }, 60 * 1000);
 
+    // LAT：WSS 采集通道延迟统计（60s，仅 live 且有变化时打一行；进程统计不写库）
+    if (this._isLive) {
+      let lastLatencyStatsSig = '';
+      this._intervals.latencyStats = setInterval(() => {
+        try {
+          const parts = [];
+          for (const c of this._collectors || []) {
+            const st = c.stats || {};
+            const name = c.constructor && c.constructor.name ? c.constructor.name : '';
+            const plat = /Flap/.test(name) ? 'flap' : (/FourMeme/.test(name) ? 'fourmeme' : 'other');
+            const pn = st.pendingWaitCount || 0, ps = st.pendingWaitMsSum || 0, pm = st.pendingWaitMsMax || 0;
+            const qn = st.tokenQuoteAwaitCount || 0, qs = st.tokenQuoteAwaitMsSum || 0, qm = st.tokenQuoteAwaitMsMax || 0;
+            const cn = st.quoteConversionAwaitCount || 0, cs = st.quoteConversionAwaitMsSum || 0, cm = st.quoteConversionAwaitMsMax || 0;
+            parts.push(`${plat}{pendWait=${pn} avg=${pn ? Math.round(ps / pn) : 0} max=${pm} fbRpc=${st.pendingLogsFallbackRpc || 0}`
+              + ` quoteWait=${qn} avg=${qn ? Math.round(qs / qn) : 0} max=${qm}`
+              + ` convWait=${cn} avg=${cn ? Math.round(cs / cn) : 0} max=${cm}}`);
+          }
+          const sig = parts.join(' ');
+          if (sig && sig !== lastLatencyStatsSig) {
+            lastLatencyStatsSig = sig;
+            const el = latencyTrace.eventLoopLagP99Ms();
+            this.logger.info(this._experimentId, 'LatencyStats',
+              `${sig}${el != null ? ` el99=${el}` : ''}`);
+          }
+        } catch (_) { /* 观测失败不影响引擎 */ }
+      }, 60 * 1000);
+    }
+
     // FA 陈旧状态清理（持仓保护）+ TPA live ticks 缓冲裁剪（批次 3b，默认关）
     this._intervals.prune = setInterval(() => {
       try {

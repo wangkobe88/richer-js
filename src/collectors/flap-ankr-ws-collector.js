@@ -116,7 +116,7 @@ const QUOTE_BACKFILL_BLOCKS_PER_MIN = 80;
 
 // logs 事件可能先于对应 newHeads 到达：未知块时间的 log 进 pending 队列，
 // 由后续 head 回填；超过 15s 仍无 head 的走 RPC eth_getBlockByNumber 兜底
-const PENDING_LOG_MAX_WAIT_MS = 15000;
+const PENDING_LOG_MAX_WAIT_MS = 300; // LAT-4：等 head 宽限（原 15000ms）；超宽限后由定时器/新 log 触发 RPC 查块时间（不改 block_time 语义）
 const BLOCK_TIME_CACHE_SIZE = 600; // BSC ~0.75s/块 → 覆盖 ~7.5 分钟
 
 function lowerAddr(a) {
@@ -189,6 +189,7 @@ class FlapAnkrWsCollector {
         // LAT 埋点：log 到达（_handleLog）时刻表（key=txHash:logIndex）与最近 head 到达时刻
         this._logArrivals = new Map();
         this._lastHeadAt = null;
+        this._pendingFallbackTimer = null;
 
         // 去重：(txHash, logIndex) —— 同 tx 可有多条同类型事件（聚合交易）
         this._processedTickKeys = new Set();
@@ -356,10 +357,10 @@ class FlapAnkrWsCollector {
             }
             this._ws = null;
         }
-        for (const t of [this._pingTimer, this._heartbeatTimer, this._tickFlushTimer, this._bnbUsdTimer, this._reconnectTimer, this._quoteBackfillRetryTimer]) {
+        for (const t of [this._pingTimer, this._heartbeatTimer, this._tickFlushTimer, this._bnbUsdTimer, this._reconnectTimer, this._quoteBackfillRetryTimer, this._pendingFallbackTimer]) {
             if (t) { clearInterval(t); clearTimeout(t); }
         }
-        this._pingTimer = this._heartbeatTimer = this._tickFlushTimer = this._bnbUsdTimer = this._reconnectTimer = this._quoteBackfillRetryTimer = null;
+        this._pingTimer = this._heartbeatTimer = this._tickFlushTimer = this._bnbUsdTimer = this._reconnectTimer = this._quoteBackfillRetryTimer = this._pendingFallbackTimer = null;
 
         await this._flushTickBuffer(); // 关闭前把缓冲写完
         // 回放仍未完成：暂存事件的计价不可判定，丢弃（重放=可能冒充 BNB 价；宁丢不污染）。
@@ -591,6 +592,19 @@ class FlapAnkrWsCollector {
         }
     }
 
+    /** LAT-4：pending 队列非空时按宽限定时检查（不依赖后续流量；空队列/断连不排） */
+    _schedulePendingFallback() {
+        if (this._pendingFallbackTimer || this._pendingLogs.length === 0) return;
+        this._pendingFallbackTimer = setTimeout(() => {
+            this._pendingFallbackTimer = null;
+            this._maybeFallbackPendingBlocks();
+            if (this._pendingLogs.length > 0 && this._ws && this._ws.readyState === 1) {
+                this._schedulePendingFallback();
+            }
+        }, PENDING_LOG_MAX_WAIT_MS);
+        if (this._pendingFallbackTimer.unref) this._pendingFallbackTimer.unref();
+    }
+
     /** pending 超时的 log 用 RPC eth_getBlockByNumber 主动查块时间 */
     _maybeFallbackPendingBlocks() {
         const now = Date.now();
@@ -687,6 +701,7 @@ class FlapAnkrWsCollector {
                 this._pendingLogs.splice(0, this._pendingLogs.length - 2000);
             }
             this._maybeFallbackPendingBlocks();
+            this._schedulePendingFallback();
             return;
         }
         this._processLog(logEntry, blockTimeSec);
@@ -813,6 +828,10 @@ class FlapAnkrWsCollector {
                     });
                 }
                 if (applied && quoteToken !== ZERO_ADDRESS) {
+                    // LAT-3：非 BNB 盘创建即预热 quote→BNB 汇率（fire-and-forget；首笔 tick 换算命中缓存）
+                    if (!this._quoteRates.has(quoteToken) && !this._quoteRateInflight.has(quoteToken)) {
+                        this._refreshQuoteRate(quoteToken).catch(() => {});
+                    }
                     this.logger.info('', 'FlapAnkrWsCollector',
                         `非 BNB 计价代币: token=${token} quote=${quoteToken} tx=${logEntry.transactionHash}`);
                 }

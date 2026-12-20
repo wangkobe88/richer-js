@@ -634,13 +634,23 @@ class FourMemeDirectTrader extends BaseTrader {
             this.log(`准备通过 FourMeme TokenManager2 购买代币: ${tokenAddress}`);
             this.log(`购买金额: ${ethers.formatEther(amountInWei)} BNB`);
 
-            // B5 decimals 断言（fail-closed：≠18 拒绝交易防数量错乱）
-            await this._assertDecimals18(tokenAddress);
-            latencyTrace.markActive(tokenAddress, 'decimalsDoneAt', Date.now());
-
-            // 首先获取价格报价
-            const priceQuote = await this.quotePrice(tokenAddress, amountInWei);
-            latencyTrace.markActive(tokenAddress, 'quoteDoneAt', Date.now());
+            // LAT-3（2026-12-20 执行提速）：独立链上读并行（P0-2 只做了 Flap）：
+            // decimals 断言 / 报价 / gasPrice / 买入前 token 余额互不依赖 → 单批并发
+            // （ethers JsonRpcProvider batchStallTime=10ms 下并发 eth_call 合并成一个
+            //  HTTP JSON-RPC 批量请求；182 实测并发 3 个 _perform 16ms vs 串行 3×~40ms）
+            const tokenContract = new ethers.Contract(tokenAddress, this.erc20Abi, this.provider);
+            const [, priceQuote, gasPrice, tokenBalanceBefore] = await Promise.all([
+                this._assertDecimals18(tokenAddress),               // B5 decimals 断言（fail-closed）
+                this.quotePrice(tokenAddress, amountInWei),        // 价格报价
+                this._resolveGasPrice(options.maxGasPrice),        // B4 动态 gasPrice
+                tokenContract.balanceOf(this.wallet.address),      // 余额差法基准
+            ]);
+            const preludeDoneAt = Date.now();
+            latencyTrace.markActive(tokenAddress, 'preludeDoneAt', preludeDoneAt);
+            latencyTrace.markActive(tokenAddress, 'decimalsDoneAt', preludeDoneAt);
+            latencyTrace.markActive(tokenAddress, 'quoteDoneAt', preludeDoneAt);
+            latencyTrace.markActive(tokenAddress, 'gasPriceDoneAt', preludeDoneAt);
+            latencyTrace.markActive(tokenAddress, 'balanceBeforeDoneAt', preludeDoneAt);
             if (!priceQuote.success) {
                 throw new Error(`无法获取价格报价: ${priceQuote.error}`);
             }
@@ -669,9 +679,7 @@ class FourMemeDirectTrader extends BaseTrader {
                 (priceQuote.amountOut * BigInt(10000 - options.slippageTolerance * 100)) / BigInt(10000) :
                 (priceQuote.amountOut * BigInt(9500)) / BigInt(10000); // 默认5%滑点
 
-            // 准备交易参数（B4 动态 gas：链上价≤上限用链上价；gasLimit=估算×1.3 钳 cap）
-            const gasPrice = await this._resolveGasPrice(options.maxGasPrice);
-            latencyTrace.markActive(tokenAddress, 'gasPriceDoneAt', Date.now());
+            // 准备交易参数（gasPrice 已在上方并行批次取得；gasLimit=估算×1.3 钳 cap）
             const buyData = platformContract.interface.encodeFunctionData(
                 'buyTokenAMAP(address,uint256,uint256)',
                 [tokenAddress, priceQuote.amountMsgValue || amountIn, minAmountOut]
@@ -688,12 +696,7 @@ class FourMemeDirectTrader extends BaseTrader {
             this.log(`   最小获得: ${ethers.formatUnits(minAmountOut, 18)} tokens`);
             this.log(`   实际需发送: ${ethers.formatEther(priceQuote.amountMsgValue || amountIn)} BNB`);
 
-            // 余额差法基准：发送前 token 余额（B3：实收=链上到账真相，替代「块内最后
-            // Transfer」启发式——对税币到手量天然免疫）
-            const tokenContract = new ethers.Contract(tokenAddress, this.erc20Abi, this.provider);
-            const tokenBalanceBefore = await tokenContract.balanceOf(this.wallet.address);
-            latencyTrace.markActive(tokenAddress, 'balanceBeforeDoneAt', Date.now());
-
+            // 余额差法基准 tokenBalanceBefore 已在上方并行批次取得（B3）
             latencyTrace.markActive(tokenAddress, 'signStartAt', Date.now());
             let tx;
             try {
@@ -785,10 +788,6 @@ class FourMemeDirectTrader extends BaseTrader {
             // 确保 tokenAddress 是 checksum 格式（ethers.js v6 要求）
             tokenAddress = ethers.getAddress(tokenAddress);
 
-            // B5 decimals 断言（fail-closed：≠18 拒绝交易防数量错乱）
-            await this._assertDecimals18(tokenAddress);
-            latencyTrace.markActive(tokenAddress, 'decimalsDoneAt', Date.now());
-
             // 归一化到 wei 域 bigint（B5 重构：三分支统一先归一，单点做 6 位舍入）
             let amountOutWei = amountOut;
             if (typeof amountOut === 'string') {
@@ -823,14 +822,19 @@ class FourMemeDirectTrader extends BaseTrader {
                 'function totalSupply() view returns (uint256)'
             ], this.signer);
 
-            // 检查当前授权
+            // LAT-3：独立链上读并行（decimals 断言 / 余额钳制原料 / gasPrice 互不依赖）
             const platformAddress = this.currentPlatformAddress || this.fourMemeConfig.v2PlatformAddress;
             this.log(`使用的 platformAddress: ${platformAddress}`);
             this.log(`钱包地址: ${this.wallet.address}`);
-
-            // 检查代币余额
-            const tokenBalance = await tokenContract.balanceOf(this.wallet.address);
-            latencyTrace.markActive(tokenAddress, 'balanceBeforeDoneAt', Date.now());
+            const [, tokenBalance, gasPrice] = await Promise.all([
+                this._assertDecimals18(tokenAddress),               // B5 decimals 断言（fail-closed）
+                tokenContract.balanceOf(this.wallet.address),       // 余额钳制原料
+                this._resolveGasPrice(options.maxGasPrice),         // B4 动态 gasPrice（approve/sell 复用）
+            ]);
+            const preludeDoneAt = Date.now();
+            latencyTrace.markActive(tokenAddress, 'preludeDoneAt', preludeDoneAt);
+            latencyTrace.markActive(tokenAddress, 'decimalsDoneAt', preludeDoneAt);
+            latencyTrace.markActive(tokenAddress, 'balanceBeforeDoneAt', preludeDoneAt);
             this.log(`代币余额: ${tokenBalance} (${ethers.formatUnits(tokenBalance, 18)} tokens)`);
 
             // 安全检查：确保卖出数量不超过实际余额
@@ -867,14 +871,13 @@ class FourMemeDirectTrader extends BaseTrader {
             // 2026-12-15 312fab43 案：回执等待走 _awaitApproveReceipt 快轮询，不再等 ethers 4s 轮询）
             if (currentAllowance < amountOutWei) {
                 this.log('授权 TokenManager2 使用代币（MaxUint256 一次授权）...');
-                // 显式 gas（FastLegacyNonceManager 要求，不隐式补查）
-                const approveGasPrice = await this._resolveGasPrice(options.maxGasPrice);
+                // 显式 gas（FastLegacyNonceManager 要求，不隐式补查；gasPrice 已并行取得）
                 const approveData = tokenContract.interface.encodeFunctionData(
                     'approve', [platformAddress, ethers.MaxUint256]);
                 const approveGasLimit = await this._resolveGasLimit(
                     { to: tokenAddress, data: approveData }, 100000, 500000);
                 const approveTx = await this._nonceGuard(
-                    () => tokenContract.approve(platformAddress, ethers.MaxUint256, { gasLimit: approveGasLimit, gasPrice: approveGasPrice }),
+                    () => tokenContract.approve(platformAddress, ethers.MaxUint256, { gasLimit: approveGasLimit, gasPrice }),
                     'approve');
                 await this._awaitApproveReceipt(approveTx, 'approve');
                 this.log('✅ 授权完成');
@@ -971,8 +974,7 @@ class FourMemeDirectTrader extends BaseTrader {
             const fourParamSellAbi = ['function sellToken(uint256 origin, address token, uint256 amount, uint256 minFunds) external'];
             const platformContract4Param = new ethers.Contract(platformAddress, fourParamSellAbi, this.signer);
 
-            // 准备交易参数（B4 动态 gas；估算放在 approve 完成后——allowance 就绪才能估准）
-            const gasPrice = await this._resolveGasPrice(options.maxGasPrice);
+            // 准备交易参数（gasPrice 已在上方并行取得；估算放在 approve 完成后——allowance 就绪才能估准）
             const sellData = platformContract4Param.interface.encodeFunctionData(
                 'sellToken(uint256,address,uint256,uint256)',
                 [0, tokenAddress, amountOutWei, minFunds]

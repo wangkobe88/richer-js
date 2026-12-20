@@ -142,6 +142,9 @@ class SenderResolver {
         // 最坏=多等到 deadline 帽，等待语义无害）
         this._enqSeq = new Map();
         this._doneSeq = new Map();
+        // LAT-2：waitTokenIdle 事件驱动 waiter（token → Set<{target, resolve, timer}>）——
+        // 水位追平即唤醒（替代 25ms 轮询，消除 0~25ms 轮询尾；语义=同 deadline 帽）
+        this._idleWaiters = new Map();
 
         this._backlog = [];   // 待处理项 FIFO
         this._timers = new Set(); // { timer, item }（重试退避中的项，不在 backlog）
@@ -309,12 +312,36 @@ class SenderResolver {
      */
     async waitTokenIdle(token, deadlineMs = 4000) {
         const target = this._enqSeq.get(token) || 0;
-        const deadline = Date.now() + Math.max(0, deadlineMs);
-        while ((this._doneSeq.get(token) || 0) < target) {
-            if (Date.now() >= deadline) return false;
-            await new Promise((r) => setTimeout(r, 25));
+        if ((this._doneSeq.get(token) || 0) >= target) return true;
+        const waitMs = Math.max(0, deadlineMs);
+        return new Promise((resolve) => {
+            const waiter = { target, resolve: null, timer: null };
+            const cleanup = () => {
+                if (waiter.timer) { clearTimeout(waiter.timer); waiter.timer = null; }
+                const set = this._idleWaiters.get(token);
+                if (set) {
+                    set.delete(waiter);
+                    if (set.size === 0) this._idleWaiters.delete(token);
+                }
+            };
+            waiter.resolve = (ok) => { cleanup(); resolve(ok); };
+            let set = this._idleWaiters.get(token);
+            if (!set) { set = new Set(); this._idleWaiters.set(token, set); }
+            set.add(waiter);
+            waiter.timer = setTimeout(() => waiter.resolve(false), waitMs);
+            // 注册后复查（同步路径无竞态；防御 done 已更新）
+            if ((this._doneSeq.get(token) || 0) >= target) waiter.resolve(true);
+        });
+    }
+
+    /** LAT-2：per-token done 水位推进后唤醒已达标的 waiter（O(waiters)） */
+    _notifyIdleWaiters(token) {
+        const set = this._idleWaiters.get(token);
+        if (!set || set.size === 0) return;
+        const done = this._doneSeq.get(token) || 0;
+        for (const w of [...set]) {
+            if (done >= w.target) w.resolve(true);
         }
-        return true;
     }
 
     /**
@@ -324,6 +351,12 @@ class SenderResolver {
     async stop() {
         if (this._stopped) return;
         this._stopped = true;
+        if (this._idleWaiters) {
+            for (const set of [...this._idleWaiters.values()]) {
+                for (const w of [...set]) w.resolve(false);
+            }
+            this._idleWaiters.clear();
+        }
         this._wssFn = null; // CD378：collector 先 stop 后 resolver.stop——fn 已死，
         // 置 null 防残余 in-flight 行再走 WSS 层（await 中的行拿旧 promise 无害）
 
@@ -699,7 +732,14 @@ class SenderResolver {
         entry.resolved = true;
         entry.tickRow.sender_address = sender;
         const token = entry.tickRow.token_address || null;
-        if (token) this._bumpSeq(this._doneSeq, token);
+        if (token) {
+            this._bumpSeq(this._doneSeq, token);
+            // LAT-2：事件驱动唤醒用 setImmediate 合并同一拍（同块多行/同泵多行先推完，
+            // 与旧 25ms 轮询下「同块批量解析后一起醒来」的观测一致）
+            if (this._idleWaiters && this._idleWaiters.size > 0 && this._idleWaiters.has(token)) {
+                setImmediate(() => this._notifyIdleWaiters(token));
+            }
+        }
         try {
             entry.pushRow(entry.tickRow);
         } catch (err) {

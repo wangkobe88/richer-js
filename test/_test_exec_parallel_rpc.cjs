@@ -26,6 +26,7 @@ const fs = require('fs');
 const { ethers } = require('ethers');
 const ROOT = path.resolve(__dirname, '..');
 const FlapPortalTrader = require(path.join(ROOT, 'src/trading-engine/traders/implementations/FlapPortalTrader'));
+const FourMemeDirectTrader = require(path.join(ROOT, 'src/trading-engine/traders/implementations/FourMemeDirectTrader'));
 
 let passed = 0;
 function ok(cond, label, detail) {
@@ -161,6 +162,78 @@ async function main() {
         const seg = engine.slice(engine.indexOf('async _executeSellLive('), engine.indexOf('async _executeSellLive(') + 3000);
         ok(/Promise\.all\(\[\s*this\._getOnChainTokenBalance\(signal\.tokenAddress\),\s*this\._liveGraduatedInfo\(signal\.tokenAddress\),\s*\]\)/.test(seg),
             '_executeSellLive：onChainQty 与 gradInfo 同一 Promise.all 并行');
+    }
+
+    console.log('\n[4] FourMemeDirectTrader buyToken：decimals / quote / gasPrice / balanceOf 四路并发（LAT-3）');
+    {
+        const provider = new ethers.JsonRpcProvider('http://localhost:1');
+        const barrier = makeBarrier(['decimals', 'quote', 'fee', 'balance']);
+        let balReads = 0;
+        provider.call = async ({ data }) => {
+            const sel = data.slice(0, 10);
+            if (sel === SEL_BALANCE_OF) {
+                balReads++;
+                if (balReads === 1) { await barrier.arrive('balance'); return coder.encode(['uint256'], [0n]); }
+                return coder.encode(['uint256'], [Q('990')]);
+            }
+            throw new Error(`unexpected selector ${sel}`);
+        };
+        const trader = new FourMemeDirectTrader({});
+        trader.log = () => {};
+        trader.provider = provider;
+        trader.wallet = { address: '0x' + '22'.repeat(20) };
+        trader.signer = {};
+        trader.currentPlatformAddress = '0x5c952063c7fc8610FFDB798152D69F0B9550762b';
+        trader.currentVersion = 2;
+        trader.balanceSettleRetryMs = 0;
+        trader._assertDecimals18 = async () => { await barrier.arrive('decimals'); };
+        trader.quotePrice = async () => { await barrier.arrive('quote'); return { success: true, amountOut: Q('1000'), amountMsgValue: Q('0.004') }; };
+        trader._resolveGasPrice = async () => { await barrier.arrive('fee'); return 10n ** 9n; };
+        trader._resolveGasLimit = async () => 200000n;
+        trader._awaitReceipt = async () => ({ status: 1, hash: '0xbtx', blockNumber: 1, gasUsed: 100000n, gasPrice: 10n ** 9n, logs: [] });
+        trader._nonceGuard = async () => ({ hash: '0xbtx' });
+        trader._startPreApprove = () => {};
+        const res = await trader.buyToken(TOKEN, Q('0.004'), { expectedTokenOut: '900', minOutRatio: 0.5, maxGasPrice: 10 });
+        barrier.dispose();
+        ok(res.success === true, `FourMeme 买入成功（${res.error || ''}）`);
+        ok(barrier.arrived().length === 4, `四路在任一到达前全部并发启动（到达：${barrier.arrived().join(',')}）`);
+        ok(res.actualAmountOut === ethers.formatUnits(Q('990'), 18), 'FourMeme 成交后余额差记账不变（990）');
+        ok(balReads === 2, 'FourMeme balanceOf 读次不变（before + after 各 1 次）');
+    }
+
+    console.log('\n[5] FourMemeDirectTrader sellToken：decimals / balanceOf / gasPrice 三路并发（LAT-3）');
+    {
+        const provider = new ethers.JsonRpcProvider('http://localhost:1');
+        const barrier = makeBarrier(['decimals', 'balance', 'fee']);
+        const platformAddr = '0x5c952063c7fc8610FFDB798152D69F0B9550762b';
+        provider.call = async ({ data }) => {
+            const sel = data.slice(0, 10);
+            if (sel === SEL_BALANCE_OF) { await barrier.arrive('balance'); return coder.encode(['uint256'], [Q('500')]); }
+            if (sel === SEL_ALLOWANCE) return coder.encode(['uint256'], [ethers.MaxUint256]);
+            throw new Error(`unexpected selector ${sel}`);
+        };
+        let bnbReads = 0;
+        provider.getBalance = async () => { bnbReads++; return bnbReads === 1 ? Q('10') : Q('11'); };
+        const trader = new FourMemeDirectTrader({});
+        trader.log = () => {};
+        trader.provider = provider;
+        trader.wallet = { address: '0x' + '22'.repeat(20) };
+        trader.signer = {};
+        trader.currentPlatformAddress = platformAddr;
+        trader.currentVersion = 2;
+        trader.balanceSettleRetryMs = 0;
+        trader._erc20Contract = (addr, abi) => new ethers.Contract(addr, abi, provider);
+        trader._assertDecimals18 = async () => { await barrier.arrive('decimals'); };
+        trader._resolveGasPrice = async () => { await barrier.arrive('fee'); return 10n ** 9n; };
+        trader._resolveGasLimit = async () => 200000n;
+        trader._awaitReceipt = async () => ({ status: 1, hash: '0xstx', blockNumber: 2, gasUsed: 100000n, gasPrice: 10n ** 9n, logs: [] });
+        trader._nonceGuard = async () => ({ hash: '0xstx' });
+        trader.helperContract = { trySell: async () => ({ tokenManager: platformAddr, quote: '0x' + '00'.repeat(20), funds: Q('0.004'), fee: 0n }) };
+        const res = await trader.sellToken(TOKEN, Q('100'), { maxGasPrice: 10 });
+        barrier.dispose();
+        ok(res.success === true, `FourMeme 卖出成功（${res.error || ''}）`);
+        ok(barrier.arrived().length === 3, `三路在任一到达前全部并发启动（到达：${barrier.arrived().join(',')}）`);
+        ok(bnbReads === 2, 'FourMeme getBalance 读次不变（bnbBefore + after 各 1 次）');
     }
 
     console.log(`\n全部通过：${passed} 项断言`);
