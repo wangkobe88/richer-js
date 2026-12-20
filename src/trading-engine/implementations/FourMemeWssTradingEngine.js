@@ -5320,7 +5320,7 @@ class FourMemeWssTradingEngine extends AbstractTradingEngine {
     }
 
     this._sellingTokens.add(tokenAddress);
-    const _ltHandle = latencyTrace.begin(tokenAddress, 'sell', { at: Date.now(), platform: token.platform || null });
+    const _ltHandle = latencyTrace.begin(tokenAddress, 'sell', { at: Date.now(), platform: (this._tokenPool.getToken(tokenAddress, 'bsc') || {}).platform || null });
     let _ltOutcome = 'blocked';
     try {
       latencyTrace.mark(_ltHandle, 'signalSaveStartAt', Date.now());
