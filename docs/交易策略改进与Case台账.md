@@ -13184,3 +13184,18 @@ AND tradedBlkCount >= 3 AND minMaxBlockSpan >= 3
 - 对 t424b 基线：Δ净 **+3.3168 B** / ΔROI +0.01pt / Δ胜率 +0.53pt / Δ票 +100；5/5 窗净额全正（+1.1221 / +0.6447 / +0.4269 / +0.1969 / +0.9262）。
 - 分类型（回合口径，合并五窗）：**B 66→32 回合、胜率 36%→53%、净额 +0.9341→+2.1087 B、ROI 7.08%→32.95%**；A 99 回合 43% / +3.5252 B / ROI 17.80%（未动）；early 190 / +4.9579；HHR 140 / +4.4624；regular 103 / +2.2206；late 26 / +2.0132；rhythm 7 / +0.4684。
 - 产物：`/home/ubuntu/richer-js-t429b/logs/run-parallel-t429bo-summary.txt` + `logs/experiment-*`；本回合临时导出脚本已清理。结论：B 优化显著提升绝对净额、ROI 与胜率，5/5 窗改善；两类型仍 `active:false` 待用户裁定翻缺省或继续优化。
+
+## T430 `mm_early_confirm` 新增显式激活臂 `mm_early_real_holders_thin`（holdersExSybil <= 9；FP140 → FP141 / PT280 → PT281；主包零改动；2026-12-20 用户「这个门可以加」）
+
+- **来源与裁定**：每日策略闭环插件（`strategy-loop`，运行 `loop-20261220-0458Z` / `loop-20261220-0552Z`）propose 报告 P1；用户查看命中票信号页（34 回合 / 34 唯一 token）后批准「这个门可以加」。
+- **判据**：FA 既有键 `holdersExSybil <= 9`（`holderCount` 净持仓钱包数扣除 sybil 大簇名单中正净持仓钱包数；名单未加载/为空时不扣=fail-open）→ 拒；键缺席/非有限数 fail-open。仅 `mm_early_confirm` policy `factorCheckArmActivate` 末位激活（现 22 条）；显式激活臂不进常规臂链、确认帧补门不跳过；类别 `participation`。
+- **机制**：剔 sybil 簇后真实持币钱包 ≤9 = 筹码未扩散、真实散户参与不足；早买确认在极早期接盘，缺少接力买盘易回落；fire 帧可得。
+- **静态依据（T429 续一 t429bo 五窗 early 190 回合，基线 ROI 13.05%）**：命中 34 回合（34 唯一 token）8 胜 / 23.53% / 净 −0.3867 B / ROI −5.69%（逐窗净额 w0 5 回合 −0.1379 / w1 5 −0.0912 / w2 7 +0.3221 / w3 9 −0.3484 / w4 8 −0.1312；负 4/5）→ KEEP 156 回合 / 32.69% / +5.3446 B / ROI 17.13%；ΔROI +4.08pt、top5 误伤 0、大赢家误伤 0、候选级置换 p=0.0465。命中组仍有 8 张盈利票（含小丑鼻子 +80.17%），误伤存在。
+- **实现（提交 `10a0ea60`）**：`src/market-analysis/factor-pre-buy-check.js` 新增 `armMmEarlyRealHoldersThin` / `GATE_ARM_CODES` / `ACTIVATION_ONLY_ARM_CODES` 末位 / 门行 / 类别映射 / 导出；`point-type-router.js` 早买 policy 末位追加；`experiment_signals.js` 镜像 + 模板 `?v=497`；`scripts/mm-early-study/ab-definition-confirm.cjs` 早买对拍臂清单同步。主包/策略库零部署（仅源码与注册表，进程重启后生效）。
+- **单测**：新增 `test/_test_mm_early_real_holders_thin_arm.cjs` 7/7；受影响测试（版本号/臂清单/门行偏移/夹具）全部通过；`_test_token_pool_buytime` 既有 2 处与本案无关（未触碰）。
+- **五窗引擎 A/B（182 工作树 `/home/ubuntu/richer-js-loop`，代码 `10a0ea60` / PT281 / FP141 / 主包 v175 / SPT6 / FROZEN_MODE=all / MAX_CONCURRENT=1；5/5 RC=0、ERROR=0 WRITE_FAIL=0 GATE_EXC=0，unmatched 0、mismatchTokens 0、officialErrors 0）**：
+  - 对照 t429bo（`d1c64cab` / `a71bf36f` / `70d6b3c6` / `6d320325` / `a21647f8`）：**597 回合 / 234 胜（39.20%）/ +19.7565 B / 成本 119.40 / ROI 16.55%**。
+  - 处理 `t430-w0..w4`（`8869112d` / `8c2119e7` / `a53a4a19` / `54746e4d` / `e223c95f`）：**570 回合 / 226 胜（39.65%）/ +19.8420 B / 成本 114.00 / ROI 17.41%**；逐窗成交/胜率/ROI/净额：w0 92/30.43%/+0.28%/+0.0513｜w1 96/35.42%/+9.12%/+1.7512｜w2 152/46.05%/+22.27%/+6.7709｜w3 123/40.65%/+17.44%/+4.2901｜w4 107/41.12%/+32.61%/+6.9784。
+  - Δ：回合 −27（−4.52%）、净额 **+0.0855 B**、ROI **+0.86pt**、胜率 **+0.45pt**；逐窗净额 w0 +0.1119 / w1 +0.0649 / w2 −0.3285 / w3 +0.2163 / w4 +0.0209（4/5 窗上升、w2 回落）；分类型 early 190→157 回合、胜率 31.05%→32.48%、净额 +4.9579→+5.2701 B、ROI 13.05%→16.78%；其它类型资金/回合联动小幅变化（HHR 140→141、regular 103→107、B 32→33；A/late/rhythm 不变）。
+  - 产物：`/home/ubuntu/richer-js-loop/logs/run-parallel-t430.out` + summary；本地 `logs/strategy-loop/loop-20261220-0552Z/ab-t430/analysis.json`。
+  - **结论**：方向为正但幅度有限（ΔROI 0.86pt < 插件 `autoDecision.minDeltaRoiPt=1.0` 线），w2 单独为负；代码/注册表已提交推送，实盘 `bd1c5d51` 未重启仍载旧版本，去留/是否重启由用户裁定。
