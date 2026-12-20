@@ -3420,15 +3420,14 @@ class FourMemeWssTradingEngine extends AbstractTradingEngine {
     } finally {
       this._buyingTokens.delete(tokenAddress);
       const _ltSnap = latencyTrace.finish(_ltHandle, _ltOutcome, Date.now());
-      if (_ltSnap) {
+      // 只记录真正落库成信号的评估（无触发策略/节流等前置早退不落日志——防高频刷屏）
+      if (_ltSnap && _ltSnap.signalId != null) {
         try {
           const _lag = latencyTrace.eventLoopLagP99Ms();
           this.logger.info(this._experimentId, 'LatencyTrace',
             `buy ${_ltOutcome} ${token.symbol || tokenAddress.slice(0, 10)} ${latencyTrace.summarize(_ltSnap)}`
             + (_lag != null ? ` el99=${_lag}` : ''));
-          if (_ltSnap.signalId != null) {
-            this._queueSignalMetadataWrite(_ltSnap.signalId, { latencyTrace: _ltSnap });
-          }
+          this._queueSignalMetadataWrite(_ltSnap.signalId, { latencyTrace: _ltSnap });
         } catch (_) { /* 埋点失败绝不影响买路径收口 */ }
       }
       // T117 收口补丁（2026-11-05）：作弊门超时放行→迟到拉黑在 buying 窗内到达时，
@@ -4383,15 +4382,13 @@ class FourMemeWssTradingEngine extends AbstractTradingEngine {
     } finally {
       this._sellingTokens.delete(tokenAddress);
       const _ltSnap = latencyTrace.finish(_ltHandle, _ltOutcome, Date.now());
-      if (_ltSnap) {
+      if (_ltSnap && _ltSnap.signalId != null) {
         try {
           const _lag = latencyTrace.eventLoopLagP99Ms();
           this.logger.info(this._experimentId, 'LatencyTrace',
             `sell ${_ltOutcome} ${token.symbol || tokenAddress.slice(0, 10)} ${latencyTrace.summarize(_ltSnap)}`
             + (_lag != null ? ` el99=${_lag}` : ''));
-          if (_ltSnap.signalId != null) {
-            this._queueSignalMetadataWrite(_ltSnap.signalId, { latencyTrace: _ltSnap });
-          }
+          this._queueSignalMetadataWrite(_ltSnap.signalId, { latencyTrace: _ltSnap });
         } catch (_) { /* 埋点失败绝不影响卖路径收口 */ }
       }
     }
