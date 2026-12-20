@@ -1,0 +1,136 @@
+#!/usr/bin/env node
+'use strict';
+// T430：做市买点帧门·早买真实持币者过少臂 mm_early_real_holders_thin（FP141 / PT281）零 DB 零网络单测
+// 判据 = FA 既有键 holdersExSybil <= 9（净持仓钱包数剔除 sybil 大簇正净持仓钱包后的真实持币人数）→ 拒；
+//   键缺席 / 非有限数 fail-open；显式激活臂，仅 mm_early_confirm 激活。
+const assert = require('assert');
+const fs = require('fs');
+const path = require('path');
+const ROOT = path.join(__dirname, '..');
+const FP = require('../src/market-analysis/factor-pre-buy-check.js');
+const PTR = require('../src/market-analysis/point-type-router.js');
+
+const ARM = 'mm_early_real_holders_thin';
+const EARLY_ID = 'mm_early_confirm';
+let pass = 0, fail = 0;
+function check(name, fn) {
+  try { fn(); pass++; console.log('  ✓', name); }
+  catch (e) { fail++; console.error('  ✗', name, '→', e.message); }
+}
+const arm = FP.armMmEarlyRealHoldersThin;
+const pol = (id) => PTR.POINT_TYPES.find((t) => t.id === id).policy;
+const cleanSnapshot = () => ({
+  ticks: 40, anchorTickCount: 40, ageSec: 25,
+  totalVolumeBnb: 12, totalBuyBnb: 8, totalSellBnb: 4, uniqueWallets: 25,
+  derived: {
+    pvp: { reason: null, bigBuyers: 5, retailOnly: false },
+    activity: { level: 'high', branch: 'high_alive' },
+    tail: { reason: null, branch: 'ok' },
+    famous: { reason: null, branch: 'none' },
+    launch: { dom: 10 },
+    win60: { buys: 20, sells: 5, buyBnb: 5, sellBnb: 1 },
+    win30: { buys: 12, sells: 3, buyBnb: 3, sellBnb: 0.5 },
+    win120: { buys: 30, sells: 8, buyBnb: 7, sellBnb: 1.5, tpm: 30 },
+  },
+});
+const row = (r) => r.gates.find((g) => g.id === ARM);
+const triple = (r) => { const g = row(r); return [g.hit, g.activated, g.blocked]; };
+const viaReg = (policy, tf) => FP.evaluateFactorPreBuy(cleanSnapshot(), { armAllow: policy.factorCheckArmActivate, armExempt: policy.factorCheckArmExempt, trendFactors: tf });
+
+console.log('A. 纯函数真值表 + 版本与注册');
+check('A1 版本 FP141 / PT281；常量 9；显式激活臂集/门码表/类别/确认帧补门不跳过', () => {
+  assert.strictEqual(FP.FACTOR_PREBUY_VERSION, 'FP141');
+  assert.strictEqual(PTR.POINT_TYPE_VERSION, 'PT281');
+  assert.strictEqual(FP.MM_EARLY_REAL_HOLDERS_THIN_MAX, 9);
+  assert.strictEqual(typeof FP.armMmEarlyRealHoldersThin, 'function');
+  assert.ok(FP.ACTIVATION_ONLY_ARM_CODES.has(ARM));
+  assert.deepStrictEqual(FP.GATE_ARM_CODES[ARM], [ARM]);
+  assert.strictEqual(FP.factorGateCategory(ARM), 'participation');
+  assert.strictEqual(FP.FACTOR_GATE_CATEGORY_BY_ID[ARM], 'participation');
+  assert.ok(!FP.CONFIRM_GATE_SKIP_ARM_CODES.has(ARM), '触发帧当场拒，不走确认帧补门跳过');
+});
+check('A2 真值表：≤9 命中（9/8/0）；9.01/10 放行；缺席/非有限数 fail-open 读数 null', () => {
+  assert.deepStrictEqual(arm({ holdersExSybil: 9 }), { hit: true, holdersExSybil: 9 });
+  assert.deepStrictEqual(arm({ holdersExSybil: 3 }), { hit: true, holdersExSybil: 3 });
+  assert.deepStrictEqual(arm({ holdersExSybil: 0 }), { hit: true, holdersExSybil: 0 });
+  assert.deepStrictEqual(arm({ holdersExSybil: 9.01 }), { hit: false, holdersExSybil: 9.01 });
+  assert.deepStrictEqual(arm({ holdersExSybil: 10 }), { hit: false, holdersExSybil: 10 });
+  for (const bad of [null, undefined, NaN, Infinity, -Infinity, '9']) {
+    assert.deepStrictEqual(arm({ holdersExSybil: bad }), { hit: false, holdersExSybil: null });
+  }
+  for (const tf of [null, undefined, {}]) assert.deepStrictEqual(arm(tf), { hit: false, holdersExSybil: null });
+});
+
+console.log('B. 注册与激活面');
+check('B1 仅 mm_early_confirm 激活（末位）；普通做市/强势/低位/后段/新类型不激活', () => {
+  assert.strictEqual(pol(EARLY_ID).factorCheckArmActivate.slice(-1)[0], ARM);
+  assert.strictEqual(pol(EARLY_ID).factorCheckArmActivate.length, 22);
+  assert.strictEqual(pol(EARLY_ID).factorCheckArmActivate.filter((a) => a === ARM).length, 1);
+  for (const t of PTR.POINT_TYPES) {
+    if (t.id === EARLY_ID) continue;
+    assert.ok(!((t.policy || {}).factorCheckArmActivate || []).includes(ARM), `${t.id} 不应激活`);
+  }
+  const reg = PTR.POINT_TYPES.find((t) => t.id === EARLY_ID);
+  assert.ok(!reg.condition.includes('holdersExSybil'));
+});
+check('B2 前端镜像与模板版本', () => {
+  const js = fs.readFileSync(path.join(ROOT, 'src', 'web', 'static', 'js', 'experiment_signals.js'), 'utf8');
+  assert.ok(/mm_early_real_holders_thin:\s*'participation'/.test(js));
+  const html = fs.readFileSync(path.join(ROOT, 'src', 'web', 'templates', 'experiment_signals.html'), 'utf8');
+  const v = Number((html.match(/experiment_signals\.js\?v=(\d+)/) || [])[1]);
+  assert.ok(v >= 497, `模板版本 ${v}`);
+});
+
+console.log('C. 真门层分派（mm_early_confirm policy）');
+check('C1 9 拒 reason=mm_early_real_holders_thin；9.01/缺席/null 放行；未激活只展示不拦；cheatOnly 不激活', () => {
+  const hit = viaReg(pol(EARLY_ID), { holdersExSybil: 9 });
+  assert.deepStrictEqual([hit.pass, hit.reason, hit.arms], [false, ARM, [ARM]]);
+  assert.deepStrictEqual(triple(hit), [true, true, true]);
+  for (const tf of [{ holdersExSybil: 9.01 }, { holdersExSybil: null }, {}]) {
+    const ok = viaReg(pol(EARLY_ID), tf);
+    assert.deepStrictEqual([ok.pass, ok.reason], [true, null], JSON.stringify(tf));
+    assert.deepStrictEqual(triple(ok), [false, true, false], JSON.stringify(tf));
+  }
+  const off = FP.evaluateFactorPreBuy(cleanSnapshot(), { armAllow: ['mm_holder_stall'], trendFactors: { holdersExSybil: 2 } });
+  assert.deepStrictEqual([off.pass, off.reason], [true, null]);
+  assert.deepStrictEqual(triple(off), [true, false, false]);
+  const cheatOnly = FP.evaluateFactorPreBuy(cleanSnapshot(), { armClass: 'cheat', trendFactors: { holdersExSybil: 2 } });
+  assert.deepStrictEqual([cheatOnly.pass, cheatOnly.reason], [true, null]);
+});
+check('C2 门行 label / value / line / category；缺席值如实「—」；更前臂同命中时领拒因=更前臂', () => {
+  const r = viaReg(pol(EARLY_ID), { holdersExSybil: 6 });
+  const g = row(r);
+  assert.strictEqual(g.label, '参与结构·早买真实持币者过少');
+  assert.ok(g.value.includes(' 6'), g.value);
+  assert.ok(g.line.includes('holdersExSybil <= 9'));
+  assert.strictEqual(g.category, 'participation');
+  const miss = viaReg(pol(EARLY_ID), {});
+  assert.ok(row(miss).value.includes('—'));
+  assert.strictEqual(row(miss).hit, false);
+  const both = viaReg(pol(EARLY_ID), { holdersExSybil: 5, athVsFloorPct: 200 });
+  assert.strictEqual(both.reason, 'mm_early_high_ath');
+  assert.ok(both.arms.includes(ARM));
+  assert.ok(both.gates.some((x) => x.id === 'mm_early_high_ath' && x.blocked));
+  assert.ok(both.gates.some((x) => x.id === ARM && x.blocked));
+});
+
+console.log('D. 接线源码锁');
+check('D1 因子门源码：臂函数 / 评估调用 / onlyHits / buildFactorGates / 门行 / 导出', () => {
+  const fp = fs.readFileSync(path.join(ROOT, 'src', 'market-analysis', 'factor-pre-buy-check.js'), 'utf8');
+  assert.ok(fp.includes("const FACTOR_PREBUY_VERSION = 'FP141';") && fp.includes('T430'));
+  assert.ok(fp.includes('function armMmEarlyRealHoldersThin(tf)'));
+  assert.ok(fp.includes("const mmEarlyRealHoldersThin = evalArm('mm_early_real_holders_thin', () => armMmEarlyRealHoldersThin(opts.trendFactors || null));"));
+  assert.ok(fp.includes('...mmEarlyRealHoldersThinCode];'));
+  assert.ok(fp.includes('mmMachineNetBuyHeavy, mmEarlyRealHoldersThin, holderTrendLoss,'));
+  assert.ok(fp.includes("id: 'mm_early_real_holders_thin', label: '参与结构·早买真实持币者过少',"));
+  assert.ok(fp.includes("mm_early_real_holders_thin: ['mm_early_real_holders_thin'],"));
+  assert.ok(fp.includes("mm_early_real_holders_thin: 'participation'"));
+  assert.ok(fp.includes("'mm_machine_net_buy_heavy', 'mm_early_real_holders_thin']);"));
+  assert.ok(fp.includes('MM_EARLY_REAL_HOLDERS_THIN_MAX, armMmEarlyRealHoldersThin,'));
+  const rsrc = fs.readFileSync(path.join(ROOT, 'src', 'market-analysis', 'point-type-router.js'), 'utf8');
+  assert.ok(/const POINT_TYPE_VERSION = 'PT281';/.test(rsrc) && /T430/.test(rsrc));
+  assert.ok(rsrc.includes("'mm_holder_fast_drawdown_rebound', 'mm_early_real_holders_thin'],"));
+});
+
+console.log(`\n_test_mm_early_real_holders_thin_arm: ${pass} passed, ${fail} failed`);
+process.exit(fail ? 1 : 0);

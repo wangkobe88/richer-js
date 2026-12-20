@@ -239,6 +239,7 @@ const FACTOR_GATE_CATEGORY_BY_ID = {
   high_hold_launch_mcap_dump: 'entry', // T415 高点站住臂·首笔高市值回落（仅 high_hold_retail 激活；marketCap×firstPrice/currentPrice>25 BNB ∧ earlyReturn<0）
   mm_holder_recent4_weak: 'participation', // T422 做市买点帧门·最近4块持有者上涨步数不足（仅普通做市币激活；holderTrendRecent4RiseCount<3）
   mm_machine_net_buy_heavy: 'organized', // T424 做市买点帧门·买前机器净买过重（仅普通做市币激活；machineNetBuy180>=0.45）
+  mm_early_real_holders_thin: 'participation', // T430 做市买点帧门·早买真实持币者过少（仅 mm_early_confirm 激活；holdersExSybil<=9）
   mm_top2_bundle_hold_low: 'participation', // T423 做市买点帧门·前两大捆绑簇持仓过低（仅 market_maker_late_pit 激活；top2BundleClusterHoldCircPct<=32.3 ∧ famousLifetimeBuyBnb<1.0；famous 高热 >=1.0 BNB 豁免）
   stall_restart: 'pathway',
   // TPA 持仓因子门行（独立门段 FP 之后：钱包画像版「像样的买家和主力」；2026-11-29）

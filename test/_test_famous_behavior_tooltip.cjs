@@ -112,7 +112,7 @@ check('A8 ★中文名只认名单 behaviorTaxonomy.label：模块里没有内�
 
 // ─────────── B. 模板 ───────────
 OUT('B. 模板：口径模块先于页面脚本加载');
-for (const [tpl, pageJs, ver] of [['src/web/templates/experiment_signals.html', 'experiment_signals.js', 490], ['src/web/templates/token_ticks.html', 'token-ticks.js', '1.15']]) {
+for (const [tpl, pageJs, ver] of [['src/web/templates/experiment_signals.html', 'experiment_signals.js', 497], ['src/web/templates/token_ticks.html', 'token-ticks.js', '1.15']]) {
     check(`B ${path.basename(tpl)}：famous_behavior.js 恰一个标签且排在 ${pageJs} 之前；${pageJs} 版本号 = v${ver}`, () => {
         const html = SRC(tpl);
         const re = new RegExp(`<script src="/static/js/${pageJs.replace('.', '\\.')}\\?v=([^"]+)"></script>`);

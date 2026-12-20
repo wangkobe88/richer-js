@@ -39,8 +39,8 @@ const viaReg = (policy, tf) => FP.evaluateFactorPreBuy(cleanSnapshot(), { armAll
 
 console.log('A. 纯函数真值表 + 版本与注册');
 check('A1 版本 FP140 / PT280；常量 0.45；显式激活臂集/门码表/类别/确认帧跳过', () => {
-  assert.strictEqual(FP.FACTOR_PREBUY_VERSION, 'FP140');
-  assert.strictEqual(PTR.POINT_TYPE_VERSION, 'PT280');
+  assert.strictEqual(FP.FACTOR_PREBUY_VERSION, 'FP141');
+  assert.strictEqual(PTR.POINT_TYPE_VERSION, 'PT281');
   assert.strictEqual(FP.MM_MACHINE_NET_BUY_HEAVY_MIN_BNB, 0.45);
   assert.strictEqual(typeof FP.armMmMachineNetBuyHeavy, 'function');
   assert.ok(FP.ACTIVATION_ONLY_ARM_CODES.has(ARM));
@@ -118,17 +118,17 @@ check('C2 门行 label / value / line / category；缺席值如实「—」；�
 console.log('D. 接线源码锁');
 check('D1 因子门源码：臂函数 / 评估调用 / onlyHits / buildFactorGates / 门行 / 导出', () => {
   const fp = fs.readFileSync(path.join(ROOT, 'src', 'market-analysis', 'factor-pre-buy-check.js'), 'utf8');
-  assert.ok(fp.includes("const FACTOR_PREBUY_VERSION = 'FP140';") && fp.includes('T424'));
+  assert.ok(fp.includes("const FACTOR_PREBUY_VERSION = 'FP141';") && fp.includes('T424'));
   assert.ok(fp.includes('function armMmMachineNetBuyHeavy(tf)'));
   assert.ok(fp.includes("const mmMachineNetBuyHeavy = evalArm('mm_machine_net_buy_heavy', () => armMmMachineNetBuyHeavy(opts.trendFactors || null));"));
-  assert.ok(fp.includes('...mmMachineNetBuyHeavyCode];'));
-  assert.ok(fp.includes('mmMachineNetBuyHeavy, holderTrendLoss,'));
+  assert.ok(fp.includes('...mmMachineNetBuyHeavyCode, ...mmEarlyRealHoldersThinCode];'));
+  assert.ok(fp.includes('mmMachineNetBuyHeavy, mmEarlyRealHoldersThin, holderTrendLoss,'));
   assert.ok(fp.includes("id: 'mm_machine_net_buy_heavy', label: '组织性协同·买前机器净买过重',"));
   assert.ok(fp.includes("mm_machine_net_buy_heavy: ['mm_machine_net_buy_heavy'],"));
   assert.ok(fp.includes("mm_machine_net_buy_heavy: 'organized'"));
   assert.ok(fp.includes('MM_MACHINE_NET_BUY_HEAVY_MIN_BNB, armMmMachineNetBuyHeavy,'));
   const rsrc = fs.readFileSync(path.join(ROOT, 'src', 'market-analysis', 'point-type-router.js'), 'utf8');
-  assert.ok(/const POINT_TYPE_VERSION = 'PT280';/.test(rsrc) && /T424/.test(rsrc));
+  assert.ok(/const POINT_TYPE_VERSION = 'PT281';/.test(rsrc) && /T424/.test(rsrc));
   assert.ok(rsrc.includes("'mm_dev_partial_sell', 'mm_holder_recent4_weak', 'mm_machine_net_buy_heavy'],"));
 });
 
