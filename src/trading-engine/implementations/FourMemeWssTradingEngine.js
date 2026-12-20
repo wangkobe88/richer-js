@@ -1309,6 +1309,12 @@ class FourMemeWssTradingEngine extends AbstractTradingEngine {
             this._eventWriter.enqueue('token_create', platform, info);
             this._handleNewToken(info, platform);
           },
+          // T426 停机空窗 token_create 回填：只补 wss_events 持久行（token 全局资产），
+          // 不注册 tokenPool/FA、不写 experiment_tokens、不播种行环——空窗 tick 缺失，
+          // 历史不完整不得冒充完整（D4 partial 语义）；回填在 collector 首次 logs 订阅确认触发
+          onBackfillTokenCreate: (info) => {
+            this._eventWriter.enqueue('token_create', platform, info);
+          },
           onGraduation: (info) => {
             this._eventWriter.enqueue('graduation', platform, info);
             this._handleGraduation(info);

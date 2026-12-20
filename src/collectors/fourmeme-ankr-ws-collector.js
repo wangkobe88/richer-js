@@ -25,6 +25,10 @@ const { ethers } = require('ethers');
 const { ROUTER_EVENT_SUBSCRIPTION, extractRouterEventUsers } = require('./router-events.js');
 const { p0BnbFromMaxRaising } = require('../market-analysis/launch-price');
 const latencyTrace = require('../trading-engine/core/latency-trace');
+const {
+    normalizeTokenCreateBackfillConfig,
+    backfillMissedTokenCreates,
+} = require('./token-create-backfill.js');
 
 // ── 事件签名（Phase 0 验证，全 data 无 indexed）──
 const EVENT_SIGS = {
@@ -186,6 +190,10 @@ class FourMemeAnkrWsCollector {
         this._ringLastSweepAt = 0;
 
         this._supabase = null;
+        // TokenCreate 启动回填（T426）：首次 logs 订阅确认后按 DB 水位回放停机空窗事件，
+        // 只补 wss_events 持久行（不注册 pool/FA、不播种行环）
+        this._tokenCreateBackfillCfg = normalizeTokenCreateBackfillConfig(this.config.tokenCreateBackfill);
+        this._tokenCreateBackfilled = false;
 
         this._bnbUsd = 0;
         this._bnbUsdTimer = null;
@@ -436,7 +444,13 @@ class FourMemeAnkrWsCollector {
         // 订阅确认帧
         if (msg.id !== undefined && msg.result !== undefined && typeof msg.result === 'string') {
             if (msg.id === 1) this._headSubId = msg.result;
-            if (msg.id === 2) this._logSubId = msg.result;
+            if (msg.id === 2) {
+                this._logSubId = msg.result;
+                if (!this._tokenCreateBackfilled) {
+                    this._tokenCreateBackfilled = true;
+                    this._scheduleTokenCreateBackfill();
+                }
+            }
             if (msg.id === 3) this._routerEventSubId = msg.result;
             if (msg.id === 1 || msg.id === 2 || msg.id === 3) {
                 this.logger.info('', 'FourMemeAnkrWsCollector', `订阅确认 id=${msg.id} subId=${msg.result}`);
@@ -649,20 +663,8 @@ class FourMemeAnkrWsCollector {
 
         try {
             if (eventName === 'TokenCreate') {
-                const d = ethers.AbiCoder.defaultAbiCoder().decode(CREATE_DATA_TYPES, data);
                 this.stats.createDecoded++;
-                this._handleTokenCreate({
-                    creator: lowerAddr(d[0]),
-                    token: lowerAddr(d[1]),
-                    requestId: d[2].toString(),
-                    name: d[3],
-                    symbol: d[4],
-                    totalSupply: Number(ethers.formatEther(d[5])), // 18 decimals → UI 数量
-                    // d[6]=launchTime 恒 0，d[7]=launchFee 恒 0（Phase 0 实测，不用）
-                    blockNumber,
-                    blockTimeMs,
-                    txHash: logEntry.transactionHash,
-                });
+                this._handleTokenCreate(this._parseTokenCreateInfo(data, blockNumber, blockTimeMs, logEntry.transactionHash));
                 return;
             }
 
@@ -782,6 +784,75 @@ class FourMemeAnkrWsCollector {
     }
 
     // ═══════════════ TokenCreate：发现 ═══════════════
+
+    /** TokenCreate data → info（实时订阅与启动回填共用同一形状） */
+    _parseTokenCreateInfo(data, blockNumber, blockTimeMs, txHash) {
+        const d = ethers.AbiCoder.defaultAbiCoder().decode(CREATE_DATA_TYPES, data);
+        return {
+            creator: lowerAddr(d[0]),
+            token: lowerAddr(d[1]),
+            requestId: d[2].toString(),
+            name: d[3],
+            symbol: d[4],
+            totalSupply: Number(ethers.formatEther(d[5])), // 18 decimals → UI 数量
+            // d[6]=launchTime 恒 0，d[7]=launchFee 恒 0（Phase 0 实测，不用）
+            blockNumber,
+            blockTimeMs,
+            txHash,
+        };
+    }
+
+    /** TokenCreate 启动回填（T426）：首次 logs 订阅确认触发一次，失败只 warn 不阻断实时流 */
+    _scheduleTokenCreateBackfill() {
+        if (this._dryRun || !this._tokenCreateBackfillCfg.enabled) return;
+        if (!this._callbacks || typeof this._callbacks.onBackfillTokenCreate !== 'function') return;
+        this._backfillMissedTokenCreates().catch((err) => {
+            this.logger.warn('', 'FourMemeAnkrWsCollector',
+                `TokenCreate 启动回填失败（不影响实时采集）: ${err.message}`);
+        });
+    }
+
+    _resolveTokenCreateBackfillRpcUrl() {
+        if (this._tokenCreateBackfillCfg.rpcUrl) return this._tokenCreateBackfillCfg.rpcUrl;
+        const ankr = this._resolveAnkrHttpUrl();
+        if (ankr) return ankr;
+        const { BlockchainConfig } = require('../utils/BlockchainConfig');
+        return BlockchainConfig.CHAIN_CONFIGS.bsc.network.rpcUrl;
+    }
+
+    /** 回填 provider 工厂（单测打桩点）：batchMaxCount=1 避开 getLogs batch 限流 */
+    _makeTokenCreateBackfillProvider(rpcUrl) {
+        return new ethers.JsonRpcProvider(rpcUrl, 56, { batchMaxCount: 1 });
+    }
+
+    async _backfillMissedTokenCreates() {
+        if (this._dryRun) return { skipped: 'dry_run' };
+        if (!this._tokenCreateBackfillCfg.enabled) return { skipped: 'disabled' };
+        if (!this._callbacks || typeof this._callbacks.onBackfillTokenCreate !== 'function') return { skipped: 'no_callback' };
+        const rpcUrl = this._resolveTokenCreateBackfillRpcUrl();
+        const provider = this._makeTokenCreateBackfillProvider(rpcUrl);
+        let supabase = this._supabase;
+        if (!supabase) {
+            const { dbManager } = require('../services/dbManager');
+            supabase = dbManager.getClient();
+        }
+        const addresses = [this._tokenManagerV2];
+        if (this._subscribeV1 && this._tokenManagerV1) addresses.push(this._tokenManagerV1);
+        return await backfillMissedTokenCreates({
+            platform: 'fourmeme',
+            moduleName: 'FourMemeAnkrWsCollector',
+            addresses,
+            topic0: ethers.id(EVENT_SIGS.TokenCreate),
+            decodeLog: (logLike, blockTimeMs) => this._parseTokenCreateInfo(
+                logLike.data || '0x', parseInt(logLike.blockNumber, 16), blockTimeMs, logLike.transactionHash),
+            callbacks: this._callbacks,
+            logger: this.logger,
+            config: this._tokenCreateBackfillCfg,
+            provider,
+            supabase,
+            dryRun: this._dryRun,
+        });
+    }
 
     _handleTokenCreate(info) {
         // C：记录创建块号——盘型按创建块归档查询（quote 在创建块即不可变终态，确定性无竞态）

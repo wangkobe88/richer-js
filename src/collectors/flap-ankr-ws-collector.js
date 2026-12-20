@@ -46,6 +46,11 @@ const WebSocket = require('ws');
 const { ethers } = require('ethers');
 const { ROUTER_EVENT_SUBSCRIPTION, extractRouterEventUsers } = require('./router-events.js');
 const latencyTrace = require('../trading-engine/core/latency-trace');
+const {
+    normalizeTokenCreateBackfillConfig,
+    resolveAnkrHttpFromEnv,
+    backfillMissedTokenCreates,
+} = require('./token-create-backfill.js');
 
 // ── 事件签名（TokenCreated/Bought/Sold 实测验证；LaunchedToDEX/TokenQuoteSet 待大样本确认）──
 const EVENT_SIGS = {
@@ -202,6 +207,10 @@ class FlapAnkrWsCollector {
         this._pcsV3FactoryContract = null;    // 惰性（V2 miss 时 V3 fallback 用）
         this._quoteBackfilled = false;        // 启动回放 TokenQuoteSet 只跑一次（重连不重跑）
         this._quoteBackfillRetryTimer = null; // 回放失败退避重试定时器（stop 清理）
+        // TokenCreate 启动回填（T426）：首次 logs 订阅确认后按 DB 水位回放停机空窗事件，
+        // 只补 wss_events 持久行（不注册 pool/FA、不播种行环）
+        this._tokenCreateBackfillCfg = normalizeTokenCreateBackfillConfig(this.config.tokenCreateBackfill);
+        this._tokenCreateBackfilled = false;
         // 回放缺口保护：settled=true 表示计价表状态可信（未启动，或回放已完成）。订阅确认
         // 触发回放时置 false——期间 trade/graduation 事件暂存 _pendingDuringBackfill，回放
         // 成功后按序重放（防 quote 价冒充 BNB 价）；BNB 盘 tick 也会暂存（回放完成前无法
@@ -481,6 +490,10 @@ class FlapAnkrWsCollector {
                     this._quoteBackfillSettled = false;
                     this._scheduleQuoteBackfill();
                 }
+                if (!this._tokenCreateBackfilled) {
+                    this._tokenCreateBackfilled = true;
+                    this._scheduleTokenCreateBackfill();
+                }
             }
             if (msg.id === 1 || msg.id === 2) {
                 this.logger.info('', 'FlapAnkrWsCollector', `订阅确认 id=${msg.id} subId=${msg.result}`);
@@ -722,25 +735,12 @@ class FlapAnkrWsCollector {
 
         try {
             if (eventName === 'TokenCreated') {
-                const d = ethers.AbiCoder.defaultAbiCoder().decode(CREATE_DATA_TYPES, data);
                 this.stats.tokenCreated++;
-                const token = lowerAddr(d[3]);
-                this._sessionCreatedTokens.add(token); // 盲期白名单正源（见 _stashExemptDuringBackfill）
+                const info = this._parseTokenCreatedInfo(data, blockNumber, blockTimeMs, logEntry.transactionHash);
+                this._sessionCreatedTokens.add(info.token); // 盲期白名单正源（见 _stashExemptDuringBackfill）
                 // TokenQuoteSet 的 logIndex 后于 TokenCreated（实测），create 时无法预知计价币：
                 // 一律入池落库（用户决策：非 BNB 币照常发现记录），仅 tick 层按计价币跳过
-                this._handleTokenCreate({
-                    eventTsSec: Number(d[0]), // 事件自带秒级时间戳，仅存档（年龄统一用块时间）
-                    creator: lowerAddr(d[1]),
-                    nonce: d[2].toString(),
-                    token,
-                    name: d[4],
-                    symbol: d[5],
-                    meta: d[6], // IPFS 元数据 URL
-                    taxToken: token.endsWith('7777'), // 税币地址后缀 7777（标准币 8888）
-                    blockNumber,
-                    blockTimeMs,
-                    txHash: logEntry.transactionHash,
-                });
+                this._handleTokenCreate(info);
                 return;
             }
 
@@ -1262,6 +1262,76 @@ class FlapAnkrWsCollector {
     }
 
     // ═══════════════ TokenCreated：发现 ═══════════════
+
+
+    /** TokenCreated data → info（实时订阅与启动回填共用同一形状） */
+    _parseTokenCreatedInfo(data, blockNumber, blockTimeMs, txHash) {
+        const d = ethers.AbiCoder.defaultAbiCoder().decode(CREATE_DATA_TYPES, data);
+        const token = lowerAddr(d[3]);
+        return {
+            eventTsSec: Number(d[0]), // 事件自带秒级时间戳，仅存档（年龄统一用块时间）
+            creator: lowerAddr(d[1]),
+            nonce: d[2].toString(),
+            token,
+            name: d[4],
+            symbol: d[5],
+            meta: d[6], // IPFS 元数据 URL
+            taxToken: token.endsWith('7777'), // 税币地址后缀 7777（标准币 8888）
+            blockNumber,
+            blockTimeMs,
+            txHash,
+        };
+    }
+
+    /** TokenCreate 启动回填（T426）：首次 logs 订阅确认触发一次，失败只 warn 不阻断实时流 */
+    _scheduleTokenCreateBackfill() {
+        if (this._dryRun || !this._tokenCreateBackfillCfg.enabled) return;
+        if (!this._callbacks || typeof this._callbacks.onBackfillTokenCreate !== 'function') return;
+        this._backfillMissedTokenCreates().catch((err) => {
+            this.logger.warn('', 'FlapAnkrWsCollector',
+                `TokenCreate 启动回填失败（不影响实时采集）: ${err.message}`);
+        });
+    }
+
+    _resolveTokenCreateBackfillRpcUrl() {
+        if (this._tokenCreateBackfillCfg.rpcUrl) return this._tokenCreateBackfillCfg.rpcUrl;
+        const ankr = resolveAnkrHttpFromEnv();
+        if (ankr) return ankr;
+        const { BlockchainConfig } = require('../utils/BlockchainConfig');
+        return BlockchainConfig.CHAIN_CONFIGS.bsc.network.rpcUrl;
+    }
+
+    /** 回填 provider 工厂（单测打桩点）：batchMaxCount=1 避开 getLogs batch 限流 */
+    _makeTokenCreateBackfillProvider(rpcUrl) {
+        return new ethers.JsonRpcProvider(rpcUrl, 56, { batchMaxCount: 1 });
+    }
+
+    async _backfillMissedTokenCreates() {
+        if (this._dryRun) return { skipped: 'dry_run' };
+        if (!this._tokenCreateBackfillCfg.enabled) return { skipped: 'disabled' };
+        if (!this._callbacks || typeof this._callbacks.onBackfillTokenCreate !== 'function') return { skipped: 'no_callback' };
+        const rpcUrl = this._resolveTokenCreateBackfillRpcUrl();
+        const provider = this._makeTokenCreateBackfillProvider(rpcUrl);
+        let supabase = this._supabase;
+        if (!supabase) {
+            const { dbManager } = require('../services/dbManager');
+            supabase = dbManager.getClient();
+        }
+        return await backfillMissedTokenCreates({
+            platform: 'flap',
+            moduleName: 'FlapAnkrWsCollector',
+            addresses: [this._portal],
+            topic0: ethers.id(EVENT_SIGS.TokenCreated),
+            decodeLog: (logLike, blockTimeMs) => this._parseTokenCreatedInfo(
+                logLike.data || '0x', parseInt(logLike.blockNumber, 16), blockTimeMs, logLike.transactionHash),
+            callbacks: this._callbacks,
+            logger: this.logger,
+            config: this._tokenCreateBackfillCfg,
+            provider,
+            supabase,
+            dryRun: this._dryRun,
+        });
+    }
 
     _handleTokenCreate(info) {
         // T253 D4 行环播种：由 TokenCreate 建的条目=历史完整（partial:false）。完整性规则

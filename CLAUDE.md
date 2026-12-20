@@ -83,6 +83,7 @@ node scripts/gmgn-token-forensics.cjs --token <addr> [--anchor <ISO> --window <s
 
 - 三引擎（`src/trading-engine/implementations/`）：`FourMemeWssTradingEngine`（virtual+live 同体）、`FlapWssTradingEngine`（extends 前者）、`GangWssTradingEngine`（extends 前者，gang 单平台薄子类）、`BacktestEngine`（回放同一因子-策略管线）
 - WSS 订阅由实验进程自己持有：`_createCollectors()` per `_wsPlatforms()`（both=双 collector）；`factorsUpdated → OPB/卖腿实时/买腿 debounce` 管线
+- **TokenCreate 启动回填（T426）**：collector 首次 logs 订阅确认后，按 `wss_events` 本平台最新 `token_create` 行的 `payload.blockNumber` 作水位，ANKR HTTP `getLogs` 回放 `[水位-overlapBlocks, head]` 的 `TokenCreate/TokenCreated`（`fourmemeWs/flapWs.tokenCreateBackfill` 缺省开：maxBlocks 20000 / chunkBlocks 5000 / overlapBlocks 50，可 `enabled:false` 关）→ 解码成与实时一致的 info → 按 `wss_events` 已有 token_address 去重 → 经 `onBackfillTokenCreate` **只 enqueue `wss_events kind='token_create'`**（不注册 tokenPool/FA/experiment_tokens、不播种行环——空窗 tick 缺失不冒充完整历史；不补 tick/graduation）；DB 无水位跳过；失败只 warn 不阻断实时订阅。历史已知块区间缺口用 `node scripts/backfill-token-creates.cjs --from-block <n> --to-block <n> [--dry]`；单测 `_test_token_create_backfill`
 - collector 要点：
   - tick 三路输出（`_emitTick` 实时）：pool.updatePrice / tickBuffer 批量落库（500ms flush）/ FA.processTick；price_outlier 行入 buffer 前定值（首写者口径）；尘 tick（< minTickBnb）只落表不进因子；tickBuffer 水位告警**全程零 splice/shift/drop 绝不丢行**
   - `token_create` → FA.registerToken（meta 带 platform 键）+ `_handleNewToken`；`graduation` → `_handleGraduation` 毕业卖
