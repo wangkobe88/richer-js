@@ -72,13 +72,24 @@ function main() {
     return;
   }
   let anchorMs;
-  if (!args.anchor || args.anchor === 'now') {
+  let anchorArg = args.anchor;
+  if (!anchorArg) {
+    // 缺省优先用配置固定锚（五窗不随每次运行漂移，便于跨轮对比）；无配置才回落当前整点
+    try {
+      const { loadMergedConfig } = require('./config.cjs');
+      const cfg = loadMergedConfig();
+      anchorArg = (cfg.windows && cfg.windows.anchor) || 'now';
+    } catch (_) {
+      anchorArg = 'now';
+    }
+  }
+  if (!anchorArg || anchorArg === 'now') {
     anchorMs = floorToHour(Date.now());
   } else {
-    anchorMs = Date.parse(args.anchor);
-    if (!Number.isFinite(anchorMs)) throw new Error(`无法解析 --anchor: ${args.anchor}`);
+    anchorMs = Date.parse(anchorArg);
+    if (!Number.isFinite(anchorMs)) throw new Error(`无法解析 --anchor: ${anchorArg}`);
   }
-  if (args.anchor && args.anchor !== 'now' && !args.anchor.includes('T')) {
+  if (anchorArg && anchorArg !== 'now' && !anchorArg.includes('T')) {
     // Date.parse 对无时分秒日期会按本地时区；拒绝模糊输入，要求完整 ISO
     throw new Error('--anchor 须为完整 ISO 时间（含 T 与时区），如 2026-12-20T12:00:00Z');
   }

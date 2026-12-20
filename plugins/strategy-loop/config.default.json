@@ -5,15 +5,17 @@
     "repoPath": "/home/ubuntu/richer-js",
     "worktreeBase": "/home/ubuntu",
     "worktreePath": "/home/ubuntu/richer-js-loop",
-    "nodeBin": "/usr/local/bin/node"
+    "nodeBin": "/usr/local/bin/node",
+    "tickCachePath": "/home/ubuntu/richer-js-b1217/data/tick-cache"
   },
   "windows": {
     "count": 5,
     "hours": 48,
-    "anchorMode": "floorHour"
+    "anchorMode": "floorHour",
+    "anchor": "2026-12-20T01:30:00Z"
   },
   "baseline": {
-    "templateExperimentId": "b547ca5a-6140-47d6-8a5f-e44277fce6b5",
+    "templateExperimentId": "d1c64cab-3139-465f-9b65-6a97204369ee",
     "existingIds": null,
     "pointTypes": null,
     "expectedActivation": [
@@ -22,7 +24,9 @@
       "mm_early_confirm",
       "market_maker_late_pit",
       "market_maker_rhythm_pit",
-      "market_maker_regular_pit"
+      "market_maker_regular_pit",
+      "mm_early_organic_momentum",
+      "high_momentum_cool_turnover"
     ],
     "initialBalance": 100,
     "cards": 4,
@@ -45,7 +49,9 @@
       "maxCandidatesPerType": 25,
       "permutations": 300,
       "permutationTopN": 10,
-      "seed": 1
+      "seed": 1,
+      "thresholdMode": "full",
+      "maxThresholdsPerKey": 120
     },
     "weakPointType": {
       "minRounds": 12,

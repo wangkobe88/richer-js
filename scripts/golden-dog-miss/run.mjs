@@ -52,6 +52,7 @@ require_('dotenv').config({ path: path.join(__dirname, '../../config/.env') });
 
 const { dbManager } = require_('../../src/services/dbManager.js');
 const { tokenMetaFromCreatePayload } = require_('../../src/trading-engine/core/token-create-meta.js');
+const PTR = require_('../../src/market-analysis/point-type-router.js');
 
 // ── 参数 ──
 const args = process.argv.slice(2);
@@ -268,10 +269,19 @@ async function main() {
   if (mode === 'window' && !DEEP) { console.log('\n[window 模式无实验信号可归因] 仅圈金狗；加 --deep 用 --pack 重放「该买哪条腿」'); return; }
 
   // 4) 买腿 age 并集
-  const { pack, buyLegs } = await resolveBuyLegs(db, packKey);
+  const { pack, buyLegs: packBuyLegs } = await resolveBuyLegs(db, packKey);
+  // exp 模式按实验有效激活点位类型过滤重放买腿（未激活类型专属腿不参与 D3/D4 重放，避免误报 D4）
+  let buyLegs = packBuyLegs;
+  let expActiveTypeIds = null;
+  if (mode === 'exp') {
+    const cfgPointTypes = (uni.exp && uni.exp.config && uni.exp.config.pointTypes) || null;
+    const activeTable = PTR.effectivePointTypeActive(PTR.resolvePointTypeOverride(cfgPointTypes));
+    expActiveTypeIds = PTR.POINT_TYPES.map((t) => t.id).filter((id) => activeTable[id] === true);
+    buyLegs = packBuyLegs.filter((l) => !l.pointType || activeTable[l.pointType] === true);
+  }
   const ageUnion = computeLegsAgeUnion(buyLegs);
   const minEvaluableAgeMs = ageUnion ? (Number.isFinite(ageUnion.minAgeMinutes) ? ageUnion.minAgeMinutes * 60000 : 0) : 0;
-  console.log(`== 策略包 == ${pack.name} v${pack.version}（买 ${buyLegs.length} 腿）| age 并集=${ageUnion ? `[${ageUnion.minAgeMinutes}m, ${ageUnion.maxAgeMinutes}m]` : '无界'}`);
+  console.log(`== 策略包 == ${pack.name} v${pack.version}（买 ${buyLegs.length}/${packBuyLegs.length} 腿${mode === 'exp' ? '，已按实验有效激活类型过滤' : ''}）| age 并集=${ageUnion ? `[${ageUnion.minAgeMinutes}m, ${ageUnion.maxAgeMinutes}m]` : '无界'}${mode === 'exp' ? ` | 激活类型=${expActiveTypeIds.join(',')}` : ''}`);
 
   // 5) 信号（exp 模式）
   let signalsByToken = new Map();

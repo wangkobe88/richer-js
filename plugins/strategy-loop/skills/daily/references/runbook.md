@@ -11,6 +11,7 @@
 - `REMOTE_REPO`（默认 `/home/ubuntu/richer-js`）
 - `WT`（默认 `REMOTE_REPO` 的兄弟目录 `/home/ubuntu/richer-js-loop`；配置可覆盖）
 - `TEMPLATE_ID`（基线模板实验 id，配置 `baseline.templateExperimentId` 或 `--template`）
+- `TICK_CACHE_PATH`（可选共享 tick 缓存目录，配置 `remote.tickCachePath`；软链到 WT/data/tick-cache 避免每轮重复建缓存与占盘）
 - `RUN_ID`（默认 `loop-<UTC YYYYMMDD-HHMMZ>`）
 - `LOCAL_RUN_DIR` = `logs/strategy-loop/<RUN_ID>`（本地）
 - `COMMIT` = 本地 `origin/main` 的完整 sha（预检确认本地 `HEAD == origin/main`）
@@ -23,11 +24,11 @@
 
 ```bash
 mkdir -p logs/strategy-loop/<RUN_ID>
-node plugins/strategy-loop/scripts/plan-windows.cjs --anchor now --windows 5 --hours 48 --out logs/strategy-loop/<RUN_ID>/plan.json
+node plugins/strategy-loop/scripts/plan-windows.cjs --windows 5 --hours 48 --out logs/strategy-loop/<RUN_ID>/plan.json
 node plugins/strategy-loop/scripts/run-state.cjs init --run-id <RUN_ID> --mode <mode> --plan logs/strategy-loop/<RUN_ID>/plan.json
 ```
 
-`plan.json` 给出 `w0`（最新）…`w4`（最早）的 `start` / `end` ISO 时间。若 `--dry-run`，到此打印计划并停止。
+`plan.json` 给出 `w0`（最新）…`w4`（最早）的 `start` / `end` ISO 时间（缺省锚=配置 `windows.anchor` 固定五窗，保证跨轮可比；只有要换新窗口时才显式传 `--anchor now` 或指定新 ISO，并在报告注明窗口变更）。若 `--dry-run`，到此打印计划并停止。
 
 ### A2. 182 隔离工作树与预检
 
@@ -43,6 +44,7 @@ ssh -i <KEY> -o StrictHostKeyChecking=no -o ConnectTimeout=15 <HOST> "
   test \"\$(git rev-parse HEAD)\" = \"<COMMIT>\"
   test -e node_modules || ln -s <REMOTE_REPO>/node_modules node_modules
   test -e config/.env || cp <REMOTE_REPO>/config/.env config/.env
+  if [ -n "<TICK_CACHE_PATH>" ] && [ -d "<TICK_CACHE_PATH>" ] && [ ! -e data/tick-cache ]; then mkdir -p data; ln -s "<TICK_CACHE_PATH>" data/tick-cache; fi
   mkdir -p logs
   echo WT_READY \$(git rev-parse --short HEAD)
 "

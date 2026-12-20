@@ -228,6 +228,8 @@ function scanType(roundsAll, opts = {}) {
   const permutations = opts.permutations ?? 300;
   const permTopN = opts.permutationTopN ?? 10;
   const seed = opts.seed ?? 1;
+  const thresholdMode = opts.thresholdMode === 'quantile' ? 'quantile' : 'full';
+  const maxThresholdsPerKey = Math.max(11, Number(opts.maxThresholdsPerKey) || 120);
   const rounds = roundsAll.filter((r) => r.factors && Number.isFinite(r.pnl) && r.cost > 0);
   if (rounds.length < minTypeRounds) return null;
   const base = computeStats(rounds);
@@ -252,7 +254,19 @@ function scanType(roundsAll, opts = {}) {
   let masksTested = 0;
   const thSet = [0.08, 0.16, 0.25, 0.34, 0.42, 0.5, 0.58, 0.66, 0.75, 0.84, 0.92];
   for (const { key, vals } of usableKeys) {
-    const ths = [...new Set(thSet.map((p) => quantile(vals, p)).filter((x) => x !== null))];
+    let ths;
+    if (thresholdMode === 'full') {
+      const uniq = [...new Set(vals)];
+      if (uniq.length <= maxThresholdsPerKey) ths = uniq;
+      else {
+        ths = [];
+        const n = uniq.length;
+        for (let i = 0; i < maxThresholdsPerKey; i++) ths.push(uniq[Math.round(i * (n - 1) / (maxThresholdsPerKey - 1))]);
+        ths = [...new Set(ths)];
+      }
+    } else {
+      ths = [...new Set(thSet.map((p) => quantile(vals, p)).filter((x) => x !== null))];
+    }
     for (const side of ['low', 'high']) {
       for (const t of ths) {
         masksTested++;
@@ -296,6 +310,29 @@ function scanType(roundsAll, opts = {}) {
   };
 }
 
+function loadLedgerText() {
+  try {
+    const p = path.join(REPO_ROOT, 'docs', '交易策略改进与Case台账.md');
+    return fs.existsSync(p) ? fs.readFileSync(p, 'utf8') : '';
+  } catch (_) { return ''; }
+}
+
+function ledgerHint(key, text) {
+  if (!text || !key) return { mentions: 0, caution: false };
+  let n = 0, caution = false;
+  let idx = 0;
+  for (;;) {
+    const i = text.indexOf(key, idx);
+    if (i < 0) break;
+    n++;
+    const ctx = text.slice(Math.max(0, i - 250), i + key.length + 250);
+    if (/已否证|撤回|别重提|不落|已废除|已退役|不建议/.test(ctx)) caution = true;
+    idx = i + key.length;
+    if (n >= 50) break;
+  }
+  return { mentions: n, caution };
+}
+
 function scanCandidates(rounds, opts = {}) {
   const types = [...new Set(rounds.map((r) => r.type || 'unknown'))];
   const perType = {};
@@ -322,6 +359,8 @@ function parseArgs(argv) {
     else if (a === '--permutations') out.permutations = Number(argv[++i]);
     else if (a === '--perm-top-n') out.permutationTopN = Number(argv[++i]);
     else if (a === '--seed') out.seed = Number(argv[++i]);
+    else if (a === '--threshold-mode') out.thresholdMode = argv[++i];
+    else if (a === '--max-thresholds-per-key') out.maxThresholdsPerKey = Number(argv[++i]);
     else if (a === '--help' || a === '-h') out.help = true;
     else throw new Error(`未知参数: ${a}`);
   }
@@ -522,11 +561,19 @@ async function main() {
     permutations: args.permutations ?? analysisCfg.permutations,
     permutationTopN: args.permutationTopN ?? analysisCfg.permutationTopN,
     seed: args.seed ?? analysisCfg.seed,
+    thresholdMode: args.thresholdMode ?? analysisCfg.thresholdMode ?? 'full',
+    maxThresholdsPerKey: args.maxThresholdsPerKey ?? analysisCfg.maxThresholdsPerKey ?? 120,
   };
   // weakPointType 配置可来自项目配置（默认：样本>=12 且 ROI<15 或 胜率<30 或 净额为负）
   const weakCfg = (cfg.run && cfg.run.weakPointType) || cfg.weakPointType || { minRounds: 12, roiPctBelow: 15, winRateBelow: 30 };
   const summary = summarizeRounds(allRounds, windows, { weakPointType: weakCfg });
   const scan = args.cmd === 'summary' ? null : scanCandidates(allRounds, analysisOpts);
+  if (scan) {
+    const ledgerText = loadLedgerText();
+    for (const v of Object.values(scan.perType)) {
+      for (const c of v.candidates) c.ledger = ledgerHint(c.key, ledgerText);
+    }
+  }
   const output = {
     generatedAt: new Date().toISOString(),
     repoRoot: REPO_ROOT,
@@ -539,6 +586,7 @@ async function main() {
     notes: [
       '静态扫描只用于候选筛选，不得作为落地依据；所有门/阈值/判据/卖腿改动必须走引擎五窗 A/B。',
       'EXCLUDED_KEYS / OBSERVATION_ONLY_KEYS 用于排除已知前视/占位键与市场截面观察红线键；候选仍需逐项核对实盘 fire 帧可得性。',
+      '候选附 ledger.mentions/ledger.caution（台账关键词命中提示，仅供机制审查参考，不替代人工查台账）；thresholdMode=full 为全唯一阈值扫描（上限 maxThresholdsPerKey）。',
       'graduationProxyNetBnb 本版未计算，毕业误伤请在 A/B / 卖侧脚本中补核。',
     ],
   };

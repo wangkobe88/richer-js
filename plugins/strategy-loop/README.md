@@ -33,10 +33,10 @@ claude --plugin-dir ./plugins/strategy-loop
 - `--mode interactive`（缺省）：分析后与用户逐项确认是否实现 / A/B / 落定。
 - `--mode auto`：把决策权交给流程；按 `scripts/decide.cjs` 的自动决策规则直接落定或否决，`hold_for_user` 不落定。默认不自动重启实盘进程。
 - `--entry both|backtest|golden-dog`（缺省 `both`）：`both` = 全窗回测 + pointType 健康检查 + 近期金狗漏买；`backtest` = 只从全窗回测出发；`golden-dog` = 基于已有五窗基线（`--baseline-ids` 或配置 `baseline.existingIds`）从全窗尤其近期金狗漏买出发。
-- `--anchor 2026-12-20T12:00:00Z`：自定义窗口结束锚点；缺省当前 UTC 向下取整到小时。
+- `--anchor 2026-12-20T12:00:00Z`：自定义窗口结束锚点；缺省用配置 `windows.anchor`（当前固定 `2026-12-20T01:30:00Z`，五窗不漂移，便于跨轮对比）；传 `now` 才滚动到当前整点。
 - `--run-id <id>` / `--resume`：指定或续跑某次 run（状态在 `logs/strategy-loop/<runId>/state.json`）。
 - `--template <expId>`：覆盖基线模板实验 id。
-- `--baseline-ids w0,w1,w2,w3,w4`：`golden-dog` 入口使用的已有五窗基线实验 id。
+- `--baseline-ids w0,w1,w2,w3,w4`：复用已有五窗基线实验 id（任意 entry；跳过新建/跑批，仍做健康检查/因子扫描与金狗扫描）。
 - `--dry-run`：只生成窗口计划与状态文件，不跑远程。
 
 ## 每日流程
@@ -57,6 +57,9 @@ claude --plugin-dir ./plugins/strategy-loop
 重点字段：
 
 - `baseline.templateExperimentId`：用来克隆配置的基线回测模板（须存在且为 `backtest`；定时检查，失效则改配置）。
+- `windows.anchor`：固定五窗结束锚（缺省 `2026-12-20T01:30:00Z`；改它会改变全部对比窗口，须经确认）。
+- `remote.tickCachePath`：可选共享 tick 缓存目录，工作树启动时软链到 `data/tick-cache`（避免重复预热与缓存堆积）。
+- `run.analysis.thresholdMode`：`full`（缺省，全唯一阈值/上限 120/键）或 `quantile`（旧 11 分位扫描）。
 - `run.weakPointType`：`{minRounds, roiPctBelow, winRateBelow}`，触发不佳类型因子过滤分析的阈值。
 - `run.goldenDog`：`{enabled, scanWindows, minGain, excludeCat, deep}`。
 - `autoDecision`：自动落定门槛与开关（`autoPush` / `autoDeployStrategyPack` / `autoRestartLive`）。

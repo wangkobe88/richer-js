@@ -36,7 +36,7 @@ argument-hint: "[--mode propose|interactive|auto] [--entry both|backtest|golden-
 
 ## 2. 建立运行状态与窗口计划
 
-run 目录：`logs/strategy-loop/<runId>/`（logs/ 不进 git；runId 默认 `loop-<UTC YYYYMMDD-HHMMZ>`）。
+run 目录：`logs/strategy-loop/<runId>/`（logs/ 不进 git；runId 默认 `loop-<UTC YYYYMMDD-HHMMZ>`）。五窗锚缺省取配置 `windows.anchor`（固定五窗，保证跨轮对比；仅当用户明确要换窗口时才传 `--anchor now`/新 ISO）。
 
 ```bash
 node "${CLAUDE_PLUGIN_ROOT}/scripts/plan-windows.cjs" --anchor <anchor|now> --windows 5 --hours 48 --out <RUN_DIR>/plan.json
@@ -47,7 +47,7 @@ node "${CLAUDE_PLUGIN_ROOT}/scripts/run-state.cjs" init --run-id <runId> --mode 
 
 ## 3. 第一阶段：五窗基线（全部窗口回测）
 
-若 `--entry golden-dog`：跳过本节的新建与跑批，使用 `--baseline-ids` / `baseline.existingIds` / 上一次完成 run 的 `state.baseline.expIds`（按 w0..w4 顺序）；在 182 对应工作树对已有基线跑 `analyze-windows.cjs summary`（只读）作为上下文并写入 state，然后直接进入第 4 节（重点 4B）。
+若提供 `--baseline-ids`（任意 entry）或配置 `baseline.existingIds` / `--entry golden-dog` 复用上一次完成 run 的 `state.baseline.expIds`（按 w0..w4 顺序）：跳过本节的新建与跑批；在 182 对应工作树对已有基线跑 `analyze-windows.cjs all`（`--entry golden-dog` 可只跑 summary）作为上下文并写入 state，然后进入第 4 节（`entry=both` 同时做 4A 健康检查/因子扫描与 4B 金狗；`golden-dog` 重点 4B；`backtest` 只 4A）。
 
 其余情况严格按 `references/runbook.md` 的「阶段 A」执行：
 
