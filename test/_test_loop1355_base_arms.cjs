@@ -1,6 +1,6 @@
 #!/usr/bin/env node
 'use strict';
-// loop-20261220-1355Z 公共对照臂（base-arms，FP143 / PT284）零 DB 零网络单测：
+// loop-20261220-1355Z 公共对照臂（base-arms，FP144 / PT284）零 DB 零网络单测：
 //   mm_early_bad_entry_quality（6 子句 OR）/ high_hold_anchor_whale_buy（anchor15sMaxBuyBnb >= 0.2943118412427969）
 //   / mm_late_weak_rebound_pit（reboundFromLow5sPct <= 14.58）
 // 三条显式激活臂均未进任何 policy（对照提交与 PT284/FP142 行为一致）；覆盖真值表/恰线/逐子键 fail-open/
@@ -22,8 +22,8 @@ const row = (r, id) => r.gates.find((g) => g.id === id);
 const triple = (r, id) => { const g = row(r, id); return [g.hit, g.activated, g.blocked]; };
 const ARMS = ['mm_early_bad_entry_quality', 'high_hold_anchor_whale_buy', 'mm_late_weak_rebound_pit'];
 
-check('A1 版本 FP143 / PT284；三条臂登记（显式激活/门码/类别/导出）', () => {
-  assert.strictEqual(FP.FACTOR_PREBUY_VERSION, 'FP143');
+check('A1 版本 FP144 / PT284；三条臂登记（显式激活/门码/类别/导出）', () => {
+  assert.strictEqual(FP.FACTOR_PREBUY_VERSION, 'FP144');
   assert.strictEqual(PTR.POINT_TYPE_VERSION, 'PT284');
   for (const a of ARMS) {
     assert.ok(FP.ACTIVATION_ONLY_ARM_CODES.has(a), a + ' 显式激活');
@@ -147,7 +147,7 @@ check('D1 信号页镜像 / 模板版本 / 源码接线', () => {
   const html = fs.readFileSync(path.join(ROOT, 'src/web/templates/experiment_signals.html'), 'utf8');
   assert.ok(html.includes('/static/js/experiment_signals.js?v=499'));
   const fp = fs.readFileSync(path.join(ROOT, 'src/market-analysis/factor-pre-buy-check.js'), 'utf8');
-  assert.ok(fp.includes("const FACTOR_PREBUY_VERSION = 'FP143';"));
+  assert.ok(fp.includes("const FACTOR_PREBUY_VERSION = 'FP144';"));
   assert.ok(fp.includes('function armMmEarlyBadEntryQuality(tf)') && fp.includes('function armHighHoldAnchorWhaleBuy(tf)') && fp.includes('function armMmLateWeakReboundPit(tf)'));
   assert.ok(fp.includes('...mmEarlyBadEntryQualityCode, ...highHoldAnchorWhaleBuyCode, ...mmLateWeakReboundPitCode];'));
   assert.ok(fp.includes('mmEarlyBadEntryQuality, highHoldAnchorWhaleBuy, mmLateWeakReboundPit, holderTrendLoss,'));

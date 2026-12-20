@@ -1,6 +1,6 @@
 #!/usr/bin/env node
 'use strict';
-// T432 5 条显式激活门控臂（FP143）零 DB 零网络单测：真值表/恰线/fail-open/门码/类别/门行/导出
+// T432 5 条显式激活门控臂（FP144）零 DB 零网络单测：真值表/恰线/fail-open/门码/类别/门行/导出
 const assert = require('assert');
 const FP = require('../src/market-analysis/factor-pre-buy-check.js');
 let pass = 0, fail = 0;
@@ -8,8 +8,8 @@ function check(name, fn) { try { fn(); pass++; console.log('  ✓ ' + name); } c
 const row = (res, id) => res.gates.find((g) => g.id === id);
 const clean = () => ({ pvp: { status: 'pass' }, activity: { level: 'mid' }, famous: { status: 'none' }, tail: { status: 'none' }, domFall: { status: 'none' }, cd: {}, bd: {} });
 
-check('版本 FP143 / 常量与显式激活集/门码/类别', () => {
-  assert.strictEqual(FP.FACTOR_PREBUY_VERSION, 'FP143');
+check('版本 FP144 / 常量与显式激活集/门码/类别', () => {
+  assert.strictEqual(FP.FACTOR_PREBUY_VERSION, 'FP144');
   assert.strictEqual(FP.HIGH_HOLD_SELL_TICK_HEAVY_MAX_BUY_RATIO_PCT, 56.71);
   assert.strictEqual(FP.HIGH_HOLD_ACT90_HEAVY_MIN_BNB, 6.7491026058394485);
   assert.strictEqual(FP.MM_REG_BLK_NET_BUY_WEAK_MAX_PCT, 50.59);

@@ -110,7 +110,7 @@ check('B4 门行 label / line / value / 类别 entry；未命中展示 —', () 
 
 console.log('C. 版本 / 注册 / 前端镜像 / 触发层零改动');
 check('C1 版本 FP140 / PT280；常量 25 / 0；导出与注册末位', () => {
-  assert.strictEqual(FP.FACTOR_PREBUY_VERSION, 'FP143');
+  assert.strictEqual(FP.FACTOR_PREBUY_VERSION, 'FP144');
   assert.strictEqual(PTR.POINT_TYPE_VERSION, 'PT284');
   assert.deepStrictEqual([FP.HIGH_HOLD_HIGH_LAUNCH_MIN_MCAP_BNB, FP.HIGH_HOLD_HIGH_LAUNCH_MAX_EARLY_RETURN_PCT], [25, 0]);
   assert.strictEqual(typeof FP.armHighHoldLaunchMcapDump, 'function');
@@ -124,7 +124,7 @@ check('C2 前端镜像 + 模板 ?v=497 + 源码锁（行展示/求值/导出/onl
   const html = fs.readFileSync(path.join(ROOT, 'src/web/templates/experiment_signals.html'), 'utf8');
   assert.ok(html.includes('/static/js/experiment_signals.js?v=499'));
   const fp = fs.readFileSync(path.join(ROOT, 'src/market-analysis/factor-pre-buy-check.js'), 'utf8');
-  assert.ok(fp.includes("const FACTOR_PREBUY_VERSION = 'FP143';") && fp.includes('T415 高点站住臂'));
+  assert.ok(fp.includes("const FACTOR_PREBUY_VERSION = 'FP144';") && fp.includes('T415 高点站住臂'));
   assert.ok(fp.includes("const highHoldLaunchMcapDump = evalArm('high_hold_launch_mcap_dump', () => armHighHoldLaunchMcapDump(opts.trendFactors || null));"));
   assert.ok(fp.includes('...highHoldGap90Code, ...highHoldLaunchMcapDumpCode, ...mmHolderRecent4WeakCode, ...mmTop2BundleHoldLowCode, ...mmMachineNetBuyHeavyCode, ...mmEarlyRealHoldersThinCode, ...highHoldSellTickHeavyCode, ...highHoldAct90HeavyCode, ...mmRegBlkNetBuyWeakCode, ...mmRegAct15sOverheatedCode, ...mmRegPostGapBuyThinCode, ...mmEarlyBadEntryQualityCode, ...highHoldAnchorWhaleBuyCode, ...mmLateWeakReboundPitCode];'));
   assert.ok(fp.includes('highHoldGap90, highHoldLaunchMcapDump, mmHolderRecent4Weak, mmTop2BundleHoldLow, mmMachineNetBuyHeavy, mmEarlyRealHoldersThin, highHoldSellTickHeavy, highHoldAct90Heavy, mmRegBlkNetBuyWeak, mmRegAct15sOverheated, mmRegPostGapBuyThin, mmEarlyBadEntryQuality, highHoldAnchorWhaleBuy, mmLateWeakReboundPit, holderTrendLoss,'));
