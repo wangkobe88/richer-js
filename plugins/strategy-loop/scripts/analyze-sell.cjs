@@ -307,9 +307,17 @@ function analyzeSellRounds(rounds, opts = {}) {
     if (!isNum(r.entryPrice) || !isNum(r.avgSellPrice)) { skipped.push({ token: r.token, reason: '入场价或卖价缺失' }); continue; }
     classified.push(classifyRound(r, o));
   }
+  const recentWindowKeys = Array.isArray(o.recentWindowKeys) && o.recentWindowKeys.length ? o.recentWindowKeys : ['w0', 'w1'];
+  const recentSet = new Set(recentWindowKeys);
+  const recentList = classified.filter((r) => recentSet.has(r.windowKey));
   const overall = aggregateClassifications(classified);
   const byType = groupStats(classified, 'type');
   const byLeg = groupStats(classified, 'exitLeg');
+  const byWindow = groupStats(classified, 'windowKey');
+  const recent = {
+    windowKeys: recentWindowKeys,
+    ...aggregateClassifications(recentList),
+  };
   const topSellFly = classified.filter((r) => r.sellFly)
     .sort((a, b) => b.missedUpperBnb - a.missedUpperBnb)
     .slice(0, 40);
@@ -331,7 +339,10 @@ function analyzeSellRounds(rounds, opts = {}) {
       rebought: '同 token 在统计范围内存在其它回合（回补标注）',
     },
     skipped: { n: skipped.length, items: skipped.slice(0, 20) },
+    recentWindowKeys,
+    recent,
     overall,
+    byWindow,
     byType,
     byLeg,
     topSellFly,
@@ -378,6 +389,7 @@ function parseArgs(argv) {
     else if (a === '--post-window-sec') out.postWindowSec = Number(argv[++i]);
     else if (a === '--persistence-sec') out.persistenceSec = Number(argv[++i]);
     else if (a === '--sell-fly-pct') out.sellFlyPct = Number(argv[++i]);
+    else if (a === '--recent-keys') out.recentWindowKeys = argv[++i].split(',').map((s) => s.trim()).filter(Boolean);
     else if (a === '--help' || a === '-h') out.help = true;
     else throw new Error(`未知参数: ${a}`);
   }
@@ -394,6 +406,7 @@ async function main() {
   if (Number.isFinite(args.persistenceSec) && args.persistenceSec > 0) opts.persistenceSec = args.persistenceSec;
   if (Number.isFinite(args.postWindowSec) && args.postWindowSec > 0) opts.postWindowSec = args.postWindowSec;
   if (Number.isFinite(args.sellFlyPct) && args.sellFlyPct > 0) opts.sellFlyPct = args.sellFlyPct;
+  if (args.recentWindowKeys) opts.recentWindowKeys = args.recentWindowKeys;
   const keys = args.keys || args.ids.map((_, i) => `w${i}`);
   if (keys.length !== args.ids.length) throw new Error('--keys 与 --ids 数量不一致');
 
@@ -591,6 +604,7 @@ async function main() {
     stats,
     notes: [
       '只读诊断；卖飞/卖错/回吐只是线索，任何卖腿调整必须走引擎五窗 A/B。',
+      '近期窗口优先：recent 段聚合 recentWindowKeys（缺省 w0/w1）+ byWindow 逐窗，卖侧改进先看近期窗口。',
       '卖价=回合成交加权均价；入场价=买入成本/买入数量；卖后 600s 内峰值只取可靠价（price_outlier!=true）。',
       '终末尖刺=卖后峰值恰为该 token 最后一笔 tick（随后无成交，不可卖）；last tick 被查询窗截断时不计终末尖刺。',
       'max600GainPct 近似以入场价为基准计算（与 fire tick 基准可能略有差异）。',

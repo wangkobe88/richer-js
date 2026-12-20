@@ -66,6 +66,16 @@
   `overrideSkeptic:true` + `overrideReason` 时例外——用户裁定优先，但反例须写入档案）。
 - `revise` 必须给 `requiredChanges`（`proposal-store.cjs` 校验）。
 
+## 近期窗口优先（recent，2026-12-20 用户裁定）
+
+- 近期窗口键 = 配置 `team.recentWindows`（缺省 `["w0","w1"]`，与分析/决策配置 `autoDecision.recentWindowKeys` 对齐）；w0 最新、w1 次新。
+- 策略改进以近期窗口为主判据，w2~w4 只作稳健性背景；**近期窗口退化即使五窗合计为正也应否决或降级**。
+- `analysis.json`：`weakPointTypes` 含 `recent`（n/winRatePct/roiPct/pnlBnb）与 `recentWeak`，近期样本 ≥ `weakPointType.minRecentRounds`（缺省 6）不佳即触发分析；候选 `factorScan.perType[*].candidates[*].recent` 含 `{windowKeys, nRounds, baseline, drop, keep, deltaRoiPt, dropN, keepN, windowsDropNegative}`，且 `score` 对 `recent.deltaRoiPt` 加权 ×2。
+- 候选 `staticEvidence` 必须附 `recent` 段（近期 DROP/KEEP/baseline/deltaRoiPt；缺近期样本须注明）。
+- `ab.json` 增加 `recent` 段：`{windowKeys, control:{n,wins,winRatePct,roiPct,pnlBnb,costBnb}, treatment:{...}, deltaRoiPt, deltaWinRatePt, improvedWindows, windowsTotal, maxWindowRoiDropPt, windows}`。
+- `autoDecision` 新增：`recentWindowKeys`（缺省 w0/w1）、`minRecentWindowsImproved`（缺省 2）、`maxRecentWindowRoiDropPt`（缺省 1.5）；近期改善不达标或近期单窗回落超线 → 自动 `reject`。
+- skeptic 额外 flag：`recent_window_regression`（近期窗口退化）、`recent_thin_sample`（近期样本不足以下结论）。
+
 ## 提案状态机（`scripts/proposal-store.cjs`）
 
 ```

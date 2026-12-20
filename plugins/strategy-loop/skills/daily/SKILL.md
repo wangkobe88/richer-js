@@ -44,6 +44,12 @@ argument-hint: "[--mode propose|interactive|auto] [--entry both|backtest|golden-
 | `loop-reporter` | 每轮收尾 | `report.md`、`proposals/<id>.md`、backlog 与 playbook 经验增量 |
 | `loop-live-ops` | 按需（实盘监控/经批准处置） | `live-ops/<ts>.json` |
 
+**近期窗口优先（2026-12-20 用户裁定，全程生效）**：近期窗口 `w0/w1`（配置 `team.recentWindows`）是策略改进主判据，`w2~w4` 只作稳健性背景：
+- 分析：`weakPointTypes` 近期样本 ≥ `weakPointType.minRecentRounds` 不佳即纳入；候选排序以 `recent.deltaRoiPt` 加权（×2）；所有候选 `staticEvidence` 必须列 `recent` 段（w0/w1 的 DROP/KEEP/baseline/ΔROI）。
+- 审查：skeptic 发现 w0/w1 退化标 `recent_window_regression` → 不得 `approve_for_ab` / `approve_land`（除非用户裁定并留痕）。
+- A/B 与决策：`ab.json` 的 `recent` 段为主表头；`autoDecision` 要求近期改善窗数 ≥ `minRecentWindowsImproved`（缺省 2）且近期单窗回落 ≤ `maxRecentWindowRoiDropPt`（缺省 1.5pt）。
+- 汇报：先列 w0/w1 再列总体与旧窗；近期整体负/异常时先做 market-regime 归因再下策略结论。
+
 派发规则：
 - 每次派发在 prompt 里写明：`RUN_DIR` 绝对路径、`runId`、任务、输入文件路径、输出文件路径、`docs/agent-playbooks/<role>.md` 路径。
 - 阶段 A 完成后，`loop-pointtype-analyst` 与 `loop-golden-dog-analyst` 可同一消息并行派发；`loop-sell-analyst` / `loop-market-regime-analyst` / `loop-pointtype-designer` 按条件补充派发。
@@ -90,7 +96,7 @@ node "${CLAUDE_PLUGIN_ROOT}/scripts/run-state.cjs" init --run-id <runId> --mode 
   - `loop-pointtype-designer`：仅当 golden-dog findings 或全局分析给出满足方法论 §3.1 立项门槛的候选形态；否则不派发。
 
 候选合并（主会话）：
-1. 去重、确认非已否证（查交易台账「已否证/撤回/别重提/不落」与 `docs/strategy-loop-backlog.md`）。
+1. 去重、确认非已否证（查交易台账「已否证/撤回/别重提/不落」与 `docs/strategy-loop-backlog.md`）；**按近期窗口优先排序**（近期弱类型与近期窗口改善候选优先，近期窗口退化候选降级或排除）。
 2. 每个候选组装提案 JSON（`proposal-schema.md` 形状；`id=P-<YYYYMMDD>-<n>`），用 `proposal-store.cjs create --dir <RUN_DIR>/proposals --input <file>` 建立 `status=proposed` 记录。
 3. 把全部候选路径派发 `loop-onchain-skeptic`（`stage=pre_ab`）；读回各 `skeptic/<proposalId>.json`，用 `proposal-store.cjs set-skeptic --stage pre_ab` 落状态：
    - `approve_for_ab` → `skeptic_passed`（可进入第 5/6 步）；
@@ -143,7 +149,7 @@ node "${CLAUDE_PLUGIN_ROOT}/scripts/run-state.cjs" init --run-id <runId> --mode 
 2. 五窗基线：总与逐窗 ROI / 胜率 / 回合 / 净额（括号）/ 成本；分 pointType 表；漏斗；右尾与 top5 集中度。
 3. 健康检查：weakPointTypes 与理由；金狗漏买摘要（各窗 B/C/D 数量与首要原因、案例地址）；宏观归因与可比性提醒（如有）。
 4. 候选与提案：机制、静态证据、skeptic 裁决（verdict/flags/requiredChanges）、排序、未入选 backlog、已排除候选理由。
-5. A/B：对照 vs 实验逐窗与总体、缩量、top5/大涨误伤、完整性三条、实验 id；post_ab 裁决。
+5. A/B：**近期窗口 w0/w1 优先表头**（recent 聚合 + 逐窗），再列总体与旧窗；缩量、top5/大涨误伤、完整性三条、实验 id；post_ab 裁决（近期窗口退化标 `recent_window_regression`）。
 6. 决策与落定：landed / rejected / held_for_user / backlog；分支、文件与提交；部署与生效范围；下一步观察点。
 7. 失败与中止：停止在哪一步、原因、已写入的状态（便于 `--resume`）。
 

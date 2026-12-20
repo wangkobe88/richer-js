@@ -12,6 +12,9 @@ const P = path.join(PLUGIN, 'scripts');
 const store = require(path.join(P, 'proposal-store.cjs'));
 const live = require(path.join(P, 'live-status.cjs'));
 const sell = require(path.join(P, 'analyze-sell.cjs'));
+const analyze = require(path.join(P, 'analyze-windows.cjs'));
+const ab = require(path.join(P, 'compare-ab.cjs'));
+const decide = require(path.join(P, 'decide.cjs'));
 
 let failed = 0;
 function check(name, fn) {
@@ -88,7 +91,7 @@ check('docs/config: SKILL/契约/配置/plugin.json 接线一致', () => {
   assert.strictEqual(cfg.team.liveOps.autoExecute, false);
   assert.strictEqual(cfg.autoDecision.autoRestartLive, false);
   const pj = JSON.parse(fs.readFileSync(path.join(PLUGIN, '.claude-plugin/plugin.json'), 'utf8'));
-  assert.strictEqual(pj.version, '0.2.0');
+  assert.strictEqual(pj.version, '0.2.1');
 });
 
 // ───────────────────────── proposal-store ─────────────────────────
@@ -453,6 +456,177 @@ check('analyze-sell: analyzeSellRounds 汇总与 skipped', () => {
   assert.ok(out.topSellMistake.length === 1 && out.topSellMistake[0].token === '0xb');
   assert.ok(out.definitions.sellFly.includes('600s'));
   assert.ok(out.definitions.terminalSpike.includes('最后一笔'));
+});
+
+// ───────────────────────── 近期窗口优先（2026-12-20 用户裁定） ─────────────────────────
+
+check('recent-priority: 配置 / 文档 / agent 均接入近期窗口优先', () => {
+  const cfg = JSON.parse(fs.readFileSync(path.join(PLUGIN, 'config.default.json'), 'utf8'));
+  assert.deepStrictEqual(cfg.team.recentWindows, ['w0', 'w1']);
+  assert.strictEqual(cfg.team.recentWindowPriority, true);
+  assert.deepStrictEqual(cfg.autoDecision.recentWindowKeys, ['w0', 'w1']);
+  assert.strictEqual(cfg.autoDecision.minRecentWindowsImproved, 2);
+  assert.strictEqual(cfg.autoDecision.maxRecentWindowRoiDropPt, 1.5);
+  const skill = fs.readFileSync(path.join(PLUGIN, 'skills/daily/SKILL.md'), 'utf8');
+  const contracts = fs.readFileSync(path.join(PLUGIN, 'skills/daily/references/agent-contracts.md'), 'utf8');
+  assert.ok(skill.includes('近期窗口优先'));
+  assert.ok(contracts.includes('近期窗口优先') && contracts.includes('recent_window_regression'));
+  for (const name of ['loop-pointtype-analyst', 'loop-onchain-skeptic', 'loop-reporter', 'loop-sell-analyst', 'loop-golden-dog-analyst']) {
+    const t = fs.readFileSync(path.join(PLUGIN, 'agents', `${name}.md`), 'utf8');
+    assert.ok(t.includes('近期窗口优先'), `${name} 含近期窗口优先`);
+  }
+  const method = fs.readFileSync(path.join(ROOT, 'docs/链上量化交易方法论.md'), 'utf8');
+  assert.ok(method.includes('近期窗口优先'));
+});
+
+check('recent-priority: analyze-windows weakPointTypes 近期弱也纳入并排前', () => {
+  const rounds = [];
+  // 类型 X：近期 w0/w1 全亏（8 回合），旧窗 w2~w4 全赚（15 回合）→ 总体不弱，但近期弱
+  for (let i = 0; i < 8; i++) rounds.push({ windowKey: i % 2 ? 'w1' : 'w0', type: 'X', pnl: -0.1, cost: 0.2, roiPct: -50, signalId: `xr${i}`, factors: {} });
+  for (let i = 0; i < 15; i++) rounds.push({ windowKey: `w${2 + (i % 3)}`, type: 'X', pnl: 0.2, cost: 0.2, roiPct: 100, signalId: `xo${i}`, factors: {} });
+  // 类型 Y：总体弱且近期也弱（排序应在 X 之后？X 与 Y 均近期弱时按近期 ROI 升序：Y 更差排前）
+  for (let i = 0; i < 6; i++) rounds.push({ windowKey: i % 2 ? 'w1' : 'w0', type: 'Y', pnl: -0.2, cost: 0.2, roiPct: -100, signalId: `yr${i}`, factors: {} });
+  const windows = ['w0', 'w1', 'w2', 'w3', 'w4'].map((k) => ({ key: k, start: 's', end: 'e' }));
+  const sum = analyze.summarizeRounds(rounds, windows, { weakPointType: { minRounds: 12, minRecentRounds: 6, roiPctBelow: 15, winRateBelow: 30 } });
+  assert.deepStrictEqual(sum.recentWindowKeys, ['w0', 'w1']);
+  assert.strictEqual(sum.weakPointTypes.length, 2);
+  assert.strictEqual(sum.weakPointTypes[0].type, 'Y'); // 近期 ROI 更低（-100）排前
+  const x = sum.weakPointTypes.find((w) => w.type === 'X');
+  assert.ok(x, 'X 因近期弱入选');
+  assert.strictEqual(x.recentWeak, true);
+  assert.strictEqual(x.recent.n, 8);
+  assert.strictEqual(x.recent.roiPct, -50);
+  assert.ok(x.reasons.some((r) => r.includes('recent')));
+  const byTypeX = sum.byType.find((t) => t.type === 'X');
+  assert.strictEqual(byTypeX.recent.n, 8);
+  // 自定义近期窗口（w2）：X 在 w2 全是好票 → 不再因近期弱入选，且总体不弱
+  const sumCustom = analyze.summarizeRounds(rounds, windows, { weakPointType: { minRounds: 12, minRecentRounds: 3, roiPctBelow: 15, winRateBelow: 30 }, recentWindowKeys: ['w2'] });
+  assert.deepStrictEqual(sumCustom.recentWindowKeys, ['w2']);
+  assert.strictEqual(sumCustom.weakPointTypes.some((w) => w.type === 'X'), false);
+});
+
+check('recent-priority: 因子扫描候选附 recent 段且 score 含近期加权', () => {
+  const rounds = [];
+  for (let i = 0; i < 20; i++) {
+    // 近 10 回合：f 高=亏、f 低=赚；旧 10 回合：全部赚（f 混合）
+    const recent = i < 10;
+    const bad = recent && i < 5;
+    rounds.push({
+      windowKey: recent ? (i % 2 ? 'w1' : 'w0') : `w${2 + (i % 3)}`,
+      type: 'T', token: `t${i}`, signalId: `s${i}`, ordinal: 1,
+      pnl: bad ? -0.15 : 0.15, cost: 0.2, roiPct: bad ? -75 : 75,
+      factors: { f: bad ? 90 + i : (recent ? i + 1 : 1) },
+    });
+  }
+  const r = analyze.scanType(rounds, { minTypeRounds: 10, minDropRounds: 4, minKeepRounds: 4, maxCandidatesPerType: 10, permutations: 20, permutationTopN: 2, seed: 1, recentWindowKeys: ['w0', 'w1'] });
+  assert.deepStrictEqual(r.recentWindowKeys, ['w0', 'w1']);
+  const c = r.candidates.find((x) => x.key === 'f' && x.side === 'high' && x.threshold >= 90);
+  assert.ok(c, '应找到 f 高侧阈值≥90 的候选');
+  assert.ok(c.recent, '候选应含 recent 段');
+  assert.deepStrictEqual(c.recent.windowKeys, ['w0', 'w1']);
+  assert.strictEqual(c.recent.nRounds, 10);
+  assert.strictEqual(c.recent.dropN, 5);
+  assert.strictEqual(c.recent.drop.n, 5);
+  assert.strictEqual(c.recent.deltaRoiPt, 75); // recentKeep 75% vs recentBase 0%
+  const expectedScore = +(c.deltaRoiPt + c.recent.deltaRoiPt * 2 + c.windowsDropNegative * 0.5 - c.top5Drop * 100 - c.bigWinnerDrop * 5).toFixed(4);
+  assert.strictEqual(c.score, expectedScore);
+});
+
+check('recent-priority: compare-ab 输出 recent 聚合段', () => {
+  const mkPerWindow = (arr) => arr.map(([key, n, wins, pnl, cost]) => ({ key, n, wins, winRatePct: +(wins / n * 100).toFixed(2), pnlBnb: pnl, costBnb: cost, roiPct: +(pnl / cost * 100).toFixed(2) }));
+  const ctl = { baseline: {
+    overall: { n: 30, wins: 10, winRatePct: 33.33, roiPct: 10, pnlBnb: 1, costBnb: 10 },
+    perWindow: mkPerWindow([['w0', 10, 3, 0.2, 2], ['w1', 10, 3, 0.3, 2], ['w2', 10, 4, 0.5, 6]]),
+    concentration: { top5: [] }, tradedTokens: [], bigWinnerTokens: [],
+  } };
+  const trt = { baseline: {
+    overall: { n: 30, wins: 12, winRatePct: 40, roiPct: 13, pnlBnb: 1.3, costBnb: 10 },
+    perWindow: mkPerWindow([['w0', 10, 4, 0.5, 2], ['w1', 10, 3, 0.4, 2], ['w2', 10, 5, 0.4, 6]]),
+    tradedTokens: [], bigWinnerTokens: [],
+  } };
+  const r = ab.compare(ctl, trt, { errorCount: 0, writeFailCount: 0, gateExceptionCount: 0, buySignalUnmatched: 0 }, { recentWindows: ['w0', 'w1'] });
+  assert.deepStrictEqual(r.recent.windowKeys, ['w0', 'w1']);
+  assert.strictEqual(r.recent.control.n, 20);
+  assert.strictEqual(r.recent.treatment.n, 20);
+  // ctl recent roi = (0.2+0.3)/4 = 12.5%; trt = (0.5+0.4)/4 = 22.5% → delta +10
+  assert.strictEqual(r.recent.control.roiPct, 12.5);
+  assert.strictEqual(r.recent.treatment.roiPct, 22.5);
+  assert.strictEqual(r.recent.deltaRoiPt, 10);
+  assert.strictEqual(r.recent.improvedWindows, 2); // w0 10%→25% 升、w1 15%→20% 升
+  assert.strictEqual(r.recent.maxWindowRoiDropPt, 0);
+});
+
+check('recent-priority: decide 近期窗口不达标自动 reject（含用户可配阈值）', () => {
+  const mk = (windows) => ({
+    type: 'gate_arm',
+    mechanism: '臭名钱包在开盘抢筹后砸出，后续缺少真实买盘承接，追进去容易接盘亏损。',
+    ab: {
+      performed: true,
+      overall: { deltaRoiPt: 2.5, deltaWinRatePt: 1.2, treatmentRoiPct: 18.2, volumeDropPct: 10 },
+      windows,
+      top5Miss: 0, graduationMiss: 0,
+      integrity: { errorCount: 0, writeFailCount: 0, gateExceptionCount: 0, buySignalUnmatched: 0 },
+    },
+  });
+  const policy = { allowedTypes: ['gate_arm'], minDeltaRoiPt: 1, minTreatmentRoiPct: 15, minWindowsImproved: 4, maxWindowRoiDropPt: 3, maxTop5Miss: 0, maxGraduationMiss: 0, requireIntegrityZeros: true, maxVolumeDropPct: 50, requireMechanism: true };
+  // 4/5 窗改善但近期 w0 退化 2pt（w1 改善）→ recent improved 1/2 <2 → reject
+  const p1 = mk([
+    { key: 'w0', control: { roiPct: 10 }, treatment: { roiPct: 8 } },
+    { key: 'w1', control: { roiPct: 5 }, treatment: { roiPct: 9 } },
+    { key: 'w2', control: { roiPct: 10 }, treatment: { roiPct: 12 } },
+    { key: 'w3', control: { roiPct: 10 }, treatment: { roiPct: 12 } },
+    { key: 'w4', control: { roiPct: 10 }, treatment: { roiPct: 12 } },
+  ]);
+  const r1 = decide.evaluateProposal(p1, policy);
+  assert.strictEqual(r1.decision, 'reject');
+  assert.ok(r1.checks.some((c) => c.name === 'recent_windows_improved' && c.pass === false));
+  // 近期 1 窗改善 + w1 回落 2pt，阈值 minRecent=1/maxDrop=1.5 → recent_no_collapse 失败 reject
+  const p2 = mk([
+    { key: 'w0', control: { roiPct: 10 }, treatment: { roiPct: 12 } },
+    { key: 'w1', control: { roiPct: 10 }, treatment: { roiPct: 8 } },
+    { key: 'w2', control: { roiPct: 10 }, treatment: { roiPct: 12 } },
+    { key: 'w3', control: { roiPct: 10 }, treatment: { roiPct: 12 } },
+    { key: 'w4', control: { roiPct: 10 }, treatment: { roiPct: 12 } },
+  ]);
+  const r2 = decide.evaluateProposal(p2, { ...policy, minRecentWindowsImproved: 1, maxRecentWindowRoiDropPt: 1.5 });
+  assert.strictEqual(r2.decision, 'reject');
+  assert.ok(r2.checks.some((c) => c.name === 'recent_no_collapse' && c.pass === false));
+  // 近期两窗均改善且无回落 → 全部通过 land
+  const p3 = mk([
+    { key: 'w0', control: { roiPct: 5 }, treatment: { roiPct: 8 } },
+    { key: 'w1', control: { roiPct: 5 }, treatment: { roiPct: 9 } },
+    { key: 'w2', control: { roiPct: 10 }, treatment: { roiPct: 12 } },
+    { key: 'w3', control: { roiPct: 10 }, treatment: { roiPct: 12 } },
+    { key: 'w4', control: { roiPct: 10 }, treatment: { roiPct: 12 } },
+  ]);
+  const r3 = decide.evaluateProposal(p3, policy);
+  assert.strictEqual(r3.decision, 'land');
+});
+
+check('recent-priority: analyze-sell 输出 recent / byWindow 与自定义近期键', () => {
+  const exitAtMs = Date.parse('2026-12-20T00:01:00Z');
+  const tick = (sec, price) => ({ t: exitAtMs + sec * 1000, price });
+  const mk = (token, windowKey, roiPct, pnl, postTicks) => ({
+    token, windowKey, type: 't1', exitLeg: 'legA', entryAtMs: exitAtMs - 60000, exitAtMs,
+    entryPrice: 1, avgSellPrice: 1.5, holdingMaxPrice: 1.6, cost: 0.2, pnl, roiPct,
+    hasSells: true, tokenLastTickAtMs: null, otherRoundsSameToken: 0, postTicks,
+  });
+  const out = sell.analyzeSellRounds([
+    mk('0xa', 'w0', 50, 0.1, [tick(120, 2.4)]),
+    mk('0xb', 'w1', -10, -0.02, []),
+    mk('0xc', 'w3', 10, 0.02, [tick(60, 1.6)]),
+  ]);
+  assert.deepStrictEqual(out.recentWindowKeys, ['w0', 'w1']);
+  assert.strictEqual(out.recent.n, 2);
+  assert.strictEqual(out.recent.sellFly, 1);
+  assert.strictEqual(out.byWindow.length, 3);
+  assert.strictEqual(out.byWindow.find((w) => w.windowKey === 'w0').n, 1);
+  const custom = sell.analyzeSellRounds([
+    mk('0xa', 'w0', 50, 0.1, []),
+    mk('0xc', 'w3', 10, 0.02, []),
+  ], { recentWindowKeys: ['w3'] });
+  assert.strictEqual(custom.recent.n, 1);
+  assert.strictEqual(custom.recent.pnlBnb, 0.02);
 });
 
 if (failed > 0) {

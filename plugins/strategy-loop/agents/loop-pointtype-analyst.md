@@ -20,8 +20,9 @@ tools: Bash, Read, Write, Glob, Grep
 
 ## 工作步骤
 
-1. 读取该类型的健康指标（n / 胜率 / ROI / 净额 / 逐窗 / 集中度 / 右尾依赖），确认是否薄样本（<20~30 回合须标注）。
-2. 读 `factorScan.perType[type].candidates`（DROP/KEEP 胜率与 ROI、ΔROI、逐窗、T1/T2+、top5/大涨误伤、置换 p、台账 ledgerHint）。注意：静态扫描只是 in-sample 线索，不是预期收益。
+0. **近期窗口优先**（用户 2026-12-20 裁定）：以最近窗口 `w0/w1`（配置 `team.recentWindows`）为主判据，w2~w4 只作稳健性背景。`analysis.json` 的 `weakPointTypes` 已含 `recent` / `recentWeak`（近期样本 ≥ `minRecentRounds` 不佳即列入）；候选 `factorScan...candidates[*].recent` 是近期 DROP/KEEP/baseline/ΔROI，`score` 已按 recent.deltaRoiPt ×2 加权。按 `weakPointTypes` 排序优先处理近期弱的类型。
+1. 读取该类型的健康指标（n / 胜率 / ROI / 净额 / 逐窗 / 近期 `recent` / 集中度 / 右尾依赖），确认是否薄样本（<20~30 回合或近期样本不足须标注）。
+2. 读 `factorScan.perType[type].candidates`（DROP/KEEP 胜率与 ROI、ΔROI、逐窗、**recent 近期 DROP/KEEP/baseline/ΔROI**、T1/T2+、top5/大涨误伤、置换 p、台账 ledgerHint）。注意：静态扫描只是 in-sample 线索，不是预期收益。**近期窗口改善且近期 DROP 为负的候选优先**；仅旧窗改善或近期窗口退化的候选标注 `recent_window_regression` 并降级/排除。
 3. 必要时补充损失票解剖：收盘卖腿分布、亏损口袋（急跌/假反弹/断流/做市破位等）、与赢家/毕业票在候选因子上的重叠；输出 top 赢家保护数字。
 4. 对每个候选做机制审查：
    - 谁在买、谁在卖、为什么在这里亏/被误拦；为什么可事前识别（fire 帧可得、实盘两阶段喂食下同帧可得）。
@@ -30,7 +31,7 @@ tools: Bash, Read, Write, Glob, Grep
 5. 把通过审查的写成提案候选（形状对齐 `proposal-schema.md`）：
    - 类型：`gate_arm`（优先零新 FA 键 + policy 显式激活臂）/ `policy_change` / `criterion_change`（须两层同文 + age preFilter 并集核对 + bump 版本）/ `sell_leg_config`（位置 id 末位追加）。
    - `change` 写清目标文件、臂名、条件表达式、阈值、是否需要新 FA 键、是否改 policy 激活集、两层同文要求、相关单测。
-   - `staticEvidence` 附 DROP/KEEP n、胜率、ROI、净额、逐窗、top5/大涨误伤、置换 p，并注明「静态仅线索，需引擎五窗 A/B」。
+   - `staticEvidence` 附 DROP/KEEP n、胜率、ROI、净额、逐窗、**`recent` 段（w0/w1 的 DROP/KEEP/baseline/ΔROI，必填）**、top5/大涨误伤、置换 p，并注明「静态仅线索，需引擎五窗 A/B；近期窗口优先」。
 6. 未入选候选写入 `notes`/backlog 摘要（含排除理由）。
 
 ## 输出
@@ -44,4 +45,5 @@ tools: Bash, Read, Write, Glob, Grep
 - 不得把过滤写进触发腿 condition（触发是触发、过滤是过滤）；不得为测试新门槛改触发动力学；
 - 不得用买后/卖后信息、市场截面观察键（OBSERVATION_ONLY_KEYS）或绝对时间切点造候选。
 - 不得一次提出叠多变量的组合候选；多候选联合只作上界说明。
+- 不得用旧窗收益掩盖近期窗口（w0/w1）退化；候选排序与推荐必须体现近期窗口表现。
 - 结束时在 `lessons` 写 0–3 条可复用经验（有效臂形态、失效模式、阈值先验）。

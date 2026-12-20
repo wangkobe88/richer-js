@@ -117,6 +117,8 @@ node plugins/strategy-loop/scripts/run-state.cjs set --state logs/strategy-loop/
 
 检查输出：`baseline.overall`、`perWindow`、`byType`、`weakPointTypes`、`funnel`、`factorScan`。确认每个实验 `funnel[].reconcile.mismatchTokens === 0`、`officialErrors === 0`、`unmatchedBuyTrades === 0`、`unmatchedRounds === 0`（任一非 0 要停下来核对口径）。
 
+**近期窗口优先**：`weakPointTypes[*].recent` / `recentWeak` 标出近期（缺省 w0/w1）弱的类型；`factorScan.perType[*].candidates[*].recent` 是近期 DROP/KEEP/baseline/ΔROI，候选 `score` 已对 `recent.deltaRoiPt` 加权 ×2。筛选候选时近期窗口是主判据，旧窗仅作稳健性背景；可用 `--recent-keys w0,w1` 显式指定。
+
 ### A6. 金狗漏买扫描（双入口之一）
 
 对配置 `run.goldenDog.scanWindows` 中的每个窗口（缺省 `w0,w1`；`all` 表示五个窗口）——**用该窗基线实验 id 走 `--exp` 模式**（`--window` 模式不读实验信号与实验级激活表，会用整包全部买腿重放，把未激活新类型腿误报成 D4，且分不出 A/B/C）：
@@ -207,7 +209,7 @@ node plugins/strategy-loop/scripts/compare-ab.cjs \
   --out logs/strategy-loop/<RUN_ID>/ab.json
 ```
 
-检查 `ab.json`：`overall`、`windows`、`volumeDropPct`、`top5Miss`、`bigWinnerMiss`、`graduationMiss`（代理，如能从卖腿确认毕业误伤则覆盖）。把 `proposal.ab` 写成 `ab.json` 内容并存入 state / 提案文件。
+检查 `ab.json`：`recent`（近期窗口聚合——主表头）、`overall`、`windows`、`volumeDropPct`、`top5Miss`、`bigWinnerMiss`、`graduationMiss`（代理，如能从卖腿确认毕业误伤则覆盖）。`recent.deltaRoiPt <= 0` 或 `recent.maxWindowRoiDropPt` 超线（缺省 1.5pt）时标记 `recent_window_regression`，报告须明确提示；`compare-ab.cjs` 可用 `--recent-keys w0,w1` 覆盖。把 `proposal.ab` 写成 `ab.json` 内容并存入 state / 提案文件。
 
 ## 阶段 D：决策与落定
 
@@ -224,6 +226,8 @@ node plugins/strategy-loop/scripts/decide.cjs \
 ```
 
 `hold_for_user` 只写报告，不落定；`reject` 记录理由并确保候选改动不生效（若改了代码，提交回退或保持臂未激活/未部署，并在报告注明）。
+
+**近期窗口优先闸门**（`decide.cjs` 内置）：`recentWindowKeys` 内窗口 ROI 改善数 ≥ `minRecentWindowsImproved`（缺省 2）且近期单窗回落 ≤ `maxRecentWindowRoiDropPt`（缺省 1.5pt），否则 `reject`；报告须列 `recent` 聚合与近期逐窗，先于 overall。
 
 ### D2. 落定清单（仅 decision=land 或用户批准）
 
@@ -323,3 +327,4 @@ ssh ... "cat <WT>/logs/strategy-loop/<RUN_ID>/live-status.json" > logs/strategy-
 - auto 模式绕开 `decide.cjs` 结果自行落定。
 - 任何 agent 执行 git 写操作；skeptic 未 `approve_for_ab` 就实现、未 `approve_land` 就落定（用户显式 override 且写 `overrideReason` 除外）；审批前 push 提案分支。
 - 把市场截面观察键、买后/卖后信息写成策略条件；让 `loop-market-regime-analyst` 产策略候选。
+- 忽略近期窗口优先：用旧窗收益掩盖 w0/w1 退化，或在 A/B 主表头/候选排序中不列近期窗口证据。

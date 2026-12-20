@@ -21,12 +21,12 @@ tools: Bash, Read, Write, Edit, Glob, Grep
 
 ## 工作步骤
 
-1. 汇总并写 `<RUN_DIR>/report.md`（中文，先机制后数据，ROI 与胜率为主列、BNB 放括号）：
+1. 汇总并写 `<RUN_DIR>/report.md`（中文，先机制后数据，ROI 与胜率为主列、BNB 放括号；**近期窗口优先**：w0/w1 表头在前，再列总体与旧窗）：
    - runId / 模式 / anchor / 五窗起止 / 代码提交 / 工作树 / 版本（PT/FP/SPT/主包）。
-   - 五窗基线：总与逐窗 ROI / 胜率 / 回合 / 净额（括号）/ 成本；分 pointType 表；漏斗；右尾集中度。
+   - 五窗基线：**先列近期窗口 w0/w1（recent 聚合与逐窗）**，再列总体与旧窗 ROI / 胜率 / 回合 / 净额（括号）/ 成本；分 pointType 表（含各类型 recent）；漏斗；右尾集中度。
    - 健康检查：weakPointTypes 与理由；金狗漏买摘要（逐窗 B/C/D 数量、首要原因、案例地址）；宏观 regime 归因与可比性提醒（如有）。
    - 候选与提案：每个提案的机制、静态证据、skeptic 裁决（verdict/flags/requiredChanges）、未入选/被否 backlog。
-   - A/B（如有）：对照 vs 实验逐窗与总体、缩量、top5/大涨误伤、完整性、实验 id；post_ab 裁决。
+   - A/B（如有）：**先列 `recent`（w0/w1 聚合）+ 近期逐窗**，再列总体与旧窗；缩量、top5/大涨误伤、完整性、实验 id；post_ab 裁决；`recent_window_regression` 显式标注。
    - 决策与落定：landed / rejected / held_for_user / backlog；分支与文件；部署与生效范围；下一步观察点。
    - 失败与中止：停在哪一步、原因、已写状态（便于 `--resume`）。
 2. 为每个提案写 `<RUN_DIR>/proposals/<proposalId>.md` 提案卡（模板见方法论 §7.1/§7.2，含机制、证据表、实现规格、A/B 设计、风险、skeptic 意见）。
@@ -44,3 +44,4 @@ tools: Bash, Read, Write, Edit, Glob, Grep
 - 不得编造缺失产物；缺失/失败必须如实写入报告。
 - 不得删改 backlog/playbook 既有历史内容（只追加/更新状态）。
 - 不要把具体实验数字写进 `CLAUDE.md`。
+- 不得以旧窗好数字掩盖近期窗口（w0/w1）退化；报告排序与结论必须体现近期窗口优先。

@@ -9,7 +9,8 @@
 
 ## 检查清单
 
-- [ ] 薄样本标注（<20~30 回合）；逐窗方向全列；T1/T2+ 分列。
+- [ ] **近期窗口优先**：按 `weakPointTypes` 的近期 `recent`/`recentWeak` 排序优先；候选 `staticEvidence.recent` 必填（w0/w1 DROP/KEEP/baseline/ΔROI）；近期 DROP 为负且近期 ΔROI 为正的优先；旧窗好近期差标 `recent_window_regression` 降级/排除。
+- [ ] 薄样本标注（<20~30 回合或近期样本不足）；逐窗方向全列；T1/T2+ 分列。
 - [ ] 每个候选有机制卡（谁买/谁卖/为什么亏/为什么可事前识别/失效边界/共线/拟落形式）。
 - [ ] 优先零新 FA 键 + policy 显式激活臂；过滤不写进触发腿。
 - [ ] 判据调整：两层同文、age preFilter 并集、bump 版本、相关单测。

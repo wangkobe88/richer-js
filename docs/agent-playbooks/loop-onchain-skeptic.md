@@ -22,6 +22,7 @@
 
 ## 检查清单
 
+- **近期窗口优先**：pre_ab 查 `staticEvidence.recent` 是否齐全、近期方向与样本；近期退化/无改善 → `recent_window_regression`（近期样本不足标 `recent_thin_sample`）；post_ab 先核 `ab.recent`（deltaRoiPt / improvedWindows / maxWindowRoiDropPt），w0/w1 退化即使 overall 为正也不得 `approve_land`（用户显式裁定留痕除外）。
 - 逐项对照方法论 §9.2 / §9.3；每个 flag 给依据。
 - `revise` 必须给 `requiredChanges`；`reject` 给清机制/证据哪条不成立。
 - post_ab 读 `git diff` 确认单变量与无夹带。

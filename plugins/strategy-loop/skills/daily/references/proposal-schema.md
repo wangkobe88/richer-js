@@ -21,11 +21,19 @@
     "analysisFile": "logs/strategy-loop/<runId>/analysis.json",
     "drop": {"n": 13, "winRatePct": 0, "roiPct": -26.6, "pnlBnb": -0.6923},
     "keep": {"n": 95, "winRatePct": 37.9, "roiPct": 20.25, "pnlBnb": 3.8466},
+    "recent": {
+      "windowKeys": ["w0", "w1"],
+      "drop": {"n": 6, "winRatePct": 0, "roiPct": -30.1, "pnlBnb": -0.3612},
+      "keep": {"n": 38, "winRatePct": 39.5, "roiPct": 19.4, "pnlBnb": 1.4752},
+      "baseline": {"n": 44, "winRatePct": 34.1, "roiPct": 12.2, "pnlBnb": 1.114},
+      "deltaRoiPt": 7.2,
+      "windowsDropNegative": 2
+    },
     "windowsDropNegative": 5,
     "top5Drop": 0,
     "bigWinnerDrop": 0,
     "permutationP": 0.12,
-    "note": "in-sample 线索，只用于候选筛选"
+    "note": "in-sample 线索；近期窗口 w0/w1 为主判据（旧窗仅稳健性背景）"
   },
   "status": "proposed",
   "skepticVerdict": {
@@ -71,6 +79,16 @@
     ],
     "improvedWindows": 5,
     "maxWindowRoiDropPt": 0,
+    "recent": {
+      "windowKeys": ["w0", "w1"],
+      "control": {"n": 151, "wins": 36, "winRatePct": 23.84, "roiPct": -1.2, "pnlBnb": -0.36, "costBnb": 30.2},
+      "treatment": {"n": 148, "wins": 39, "winRatePct": 26.35, "roiPct": 1.8, "pnlBnb": 0.55, "costBnb": 29.7},
+      "deltaRoiPt": 3.0,
+      "deltaWinRatePt": 2.51,
+      "improvedWindows": 2,
+      "windowsTotal": 2,
+      "maxWindowRoiDropPt": 0
+    },
     "top5Miss": 0,
     "bigWinnerMiss": 0,
     "graduationMiss": 0,
@@ -102,6 +120,7 @@
 - `ab.overall.deltaWinRatePt >= 0`。
 - `ab.windows` 中 ROI 改善窗数 ≥ `minWindowsImproved`（默认 4）。
 - 单窗最大 ROI 回落 ≤ `maxWindowRoiDropPt`（默认 3.0pt）。
+- **近期窗口优先**：`ab.windows` 中 `recentWindowKeys`（默认 w0/w1）改善窗数 ≥ `minRecentWindowsImproved`（默认 2），且近期窗单窗最大 ROI 回落 ≤ `maxRecentWindowRoiDropPt`（默认 1.5pt）；任一不达标 → `reject`。
 - `top5Miss <= maxTop5Miss`（默认 0）；`graduationMiss <= maxGraduationMiss`（默认 0）。
 - `volumeDropPct <= maxVolumeDropPct`（默认 50）。
 - 结果：

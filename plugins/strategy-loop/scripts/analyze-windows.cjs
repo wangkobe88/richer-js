@@ -38,6 +38,9 @@ const OBSERVATION_ONLY_KEYS = new Set([
   'marketAvgTradeBnb10m', 'marketBnbPerWallet10m',
 ]);
 
+// 近期窗口优先（w0 最新 / w1 次新）：策略改进主要服务当前市场，旧窗只作稳健性背景
+const DEFAULT_RECENT_WINDOW_KEYS = ['w0', 'w1'];
+
 function num(v) {
   return typeof v === 'number' && Number.isFinite(v) ? v : null;
 }
@@ -93,7 +96,8 @@ function flattenFactorSnapshot(meta) {
   return out;
 }
 
-function buildTypeStats(rounds, windowKeys) {
+function buildTypeStats(rounds, windowKeys, recentKeys = DEFAULT_RECENT_WINDOW_KEYS) {
+  const recentSet = new Set(recentKeys);
   const byType = new Map();
   for (const r of rounds) {
     const t = r.type || 'unknown';
@@ -107,13 +111,17 @@ function buildTypeStats(rounds, windowKeys) {
       const sub = list.filter((r) => r.windowKey === wk);
       if (sub.length) perWindow[wk] = computeStats(sub);
     }
-    out.push({ type, ...computeStats(list), perWindow });
+    const recentList = list.filter((r) => recentSet.has(r.windowKey));
+    const recent = computeStats(recentList);
+    out.push({ type, ...computeStats(list), perWindow, recent: { ...recent, windowKeys: recentKeys } });
   }
   out.sort((a, b) => b.pnlBnb - a.pnlBnb);
   return out;
 }
 
 function summarizeRounds(rounds, windows, opts = {}) {
+  const recentWindowKeys = Array.isArray(opts.recentWindowKeys) && opts.recentWindowKeys.length
+    ? opts.recentWindowKeys : DEFAULT_RECENT_WINDOW_KEYS;
   const windowKeys = windows.map((w) => w.key);
   const perWindow = windows.map((w) => {
     const sub = rounds.filter((r) => r.windowKey === w.key);
@@ -135,21 +143,44 @@ function summarizeRounds(rounds, windows, opts = {}) {
   const bigWinnerTokens = [...new Set(rounds.filter((r) => r.roiPct >= 100).map((r) => r.token))];
   const weakCfg = opts.weakPointType || {};
   const minRounds = num(weakCfg.minRounds) ?? 12;
+  const minRecentRounds = num(weakCfg.minRecentRounds) ?? 6;
   const roiBelow = num(weakCfg.roiPctBelow) ?? 15;
   const winRateBelow = num(weakCfg.winRateBelow) ?? 30;
-  const byType = buildTypeStats(rounds, windowKeys);
+  const byType = buildTypeStats(rounds, windowKeys, recentWindowKeys);
   const weakPointTypes = byType
-    .filter((t) => t.n >= minRounds && (t.roiPct < roiBelow || t.winRatePct < winRateBelow || t.pnlBnb < 0))
-    .map((t) => ({
-      type: t.type, n: t.n, winRatePct: t.winRatePct, roiPct: t.roiPct, pnlBnb: t.pnlBnb,
-      reasons: [
-        ...(t.roiPct < roiBelow ? [`roiPct ${t.roiPct} < ${roiBelow}`] : []),
-        ...(t.winRatePct < winRateBelow ? [`winRatePct ${t.winRatePct} < ${winRateBelow}`] : []),
-        ...(t.pnlBnb < 0 ? [`pnlBnb ${t.pnlBnb} < 0`] : []),
-      ],
-      perWindow: t.perWindow,
-    }));
-  return { overall, perWindow, byType, concentration, tradedTokens, bigWinnerTokens, weakPointTypes };
+    .map((t) => {
+      const recent = t.recent || computeStats([]);
+      const recentWeak = recent.n >= minRecentRounds && (recent.roiPct < roiBelow || recent.winRatePct < winRateBelow);
+      const overallWeak = t.n >= minRounds && (t.roiPct < roiBelow || t.winRatePct < winRateBelow || t.pnlBnb < 0);
+      if (!overallWeak && !recentWeak) return null;
+      const reasons = [];
+      if (t.n >= minRounds && t.roiPct < roiBelow) reasons.push(`roiPct ${t.roiPct} < ${roiBelow}`);
+      if (t.n >= minRounds && t.winRatePct < winRateBelow) reasons.push(`winRatePct ${t.winRatePct} < ${winRateBelow}`);
+      if (t.n >= minRounds && t.pnlBnb < 0) reasons.push(`pnlBnb ${t.pnlBnb} < 0`);
+      if (recentWeak) {
+        if (recent.roiPct < roiBelow) reasons.push(`recent(${recentWindowKeys.join('/')}) roiPct ${recent.roiPct} < ${roiBelow}`);
+        if (recent.winRatePct < winRateBelow) reasons.push(`recent(${recentWindowKeys.join('/')}) winRatePct ${recent.winRatePct} < ${winRateBelow}`);
+      }
+      return {
+        type: t.type, n: t.n, winRatePct: t.winRatePct, roiPct: t.roiPct, pnlBnb: t.pnlBnb,
+        recent: { n: recent.n, winRatePct: recent.winRatePct, roiPct: recent.roiPct, pnlBnb: recent.pnlBnb },
+        recentWeak,
+        reasons,
+        perWindow: t.perWindow,
+      };
+    })
+    .filter(Boolean)
+    // 近期窗口优先：近期样本足够的弱类型排前，同组内按近期 ROI 升序
+    .sort((a, b) => {
+      const ar = a.recent.n >= minRecentRounds ? 0 : 1;
+      const br = b.recent.n >= minRecentRounds ? 0 : 1;
+      if (ar !== br) return ar - br;
+      return (a.recent.n >= minRecentRounds ? a.recent.roiPct - b.recent.roiPct : a.roiPct - b.roiPct);
+    });
+  return {
+    overall, perWindow, byType, concentration, tradedTokens, bigWinnerTokens, weakPointTypes,
+    recentWindowKeys,
+  };
 }
 
 function mulberry32(seed) {
@@ -176,7 +207,9 @@ function candidateKey(k, side, t) {
   return `${k}|${side}|${t}`;
 }
 
-function evaluateMask(rounds, key, side, t, baseStats, top5Ids, bigWinnerIds) {
+function evaluateMask(rounds, key, side, t, baseStats, top5Ids, bigWinnerIds, opts = {}) {
+  const recentWindowKeys = Array.isArray(opts.recentWindowKeys) && opts.recentWindowKeys.length
+    ? opts.recentWindowKeys : DEFAULT_RECENT_WINDOW_KEYS;
   const drop = [];
   const keep = [];
   for (const r of rounds) {
@@ -200,10 +233,24 @@ function evaluateMask(rounds, key, side, t, baseStats, top5Ids, bigWinnerIds) {
     return { windowKey, n: st.n, winRatePct: st.winRatePct, roiPct: st.roiPct, pnlBnb: st.pnlBnb, baselineRoiPct: computeStats(winRound).roiPct };
   });
   const windowsDropNegative = windowDrop.filter((w) => w.pnlBnb < 0).length;
+  // 近期窗口优先：单独统计 w0/w1 的 DROP/KEEP 与基线，作为候选排序主权重
+  const recentSet = new Set(recentWindowKeys);
+  const recentAll = rounds.filter((r) => recentSet.has(r.windowKey));
+  const recentDrop = drop.filter((r) => recentSet.has(r.windowKey));
+  const recentKeep = keep.filter((r) => recentSet.has(r.windowKey));
+  const recentBase = recentAll.length ? computeStats(recentAll) : null;
+  const recentDropStats = recentDrop.length ? computeStats(recentDrop) : null;
+  const recentKeepStats = recentKeep.length ? computeStats(recentKeep) : null;
+  const recentDeltaRoiPt = (recentKeepStats && recentBase) ? +(recentKeepStats.roiPct - recentBase.roiPct).toFixed(2) : null;
+  const recentWindowsDropNegative = recentWindowKeys.filter((wk) => {
+    const inWin = recentDrop.filter((r) => r.windowKey === wk);
+    return inWin.length > 0 && computeStats(inWin).pnlBnb < 0;
+  }).length;
   const t1 = drop.filter((r) => r.ordinal === 1);
   const t2 = drop.filter((r) => r.ordinal > 1);
   const top5Drop = drop.filter((r) => top5Ids.has(r.signalId)).length;
   const bigWinnerDrop = drop.filter((r) => bigWinnerIds.has(r.signalId)).length;
+  const recentBoost = recentDeltaRoiPt != null ? recentDeltaRoiPt * 2 : 0;
   return {
     key, side, threshold: t,
     drop: { ...ds, dropN: ds.n },
@@ -212,11 +259,22 @@ function evaluateMask(rounds, key, side, t, baseStats, top5Ids, bigWinnerIds) {
     windowsDropNegative,
     windowsWithDrop: windowDrop.length,
     windowDrop,
+    recent: {
+      windowKeys: recentWindowKeys,
+      nRounds: recentAll.length,
+      baseline: recentBase,
+      drop: recentDropStats ? { ...recentDropStats, dropN: recentDrop.length } : null,
+      keep: recentKeepStats,
+      deltaRoiPt: recentDeltaRoiPt,
+      dropN: recentDrop.length,
+      keepN: recentKeep.length,
+      windowsDropNegative: recentWindowsDropNegative,
+    },
     t1Drop: t1.length ? computeStats(t1) : null,
     t2Drop: t2.length ? computeStats(t2) : null,
     top5Drop,
     bigWinnerDrop,
-    score: +(deltaRoiPt + windowsDropNegative * 0.5 - top5Drop * 100 - bigWinnerDrop * 5).toFixed(4),
+    score: +(deltaRoiPt + recentBoost + windowsDropNegative * 0.5 - top5Drop * 100 - bigWinnerDrop * 5).toFixed(4),
   };
 }
 
@@ -270,7 +328,7 @@ function scanType(roundsAll, opts = {}) {
     for (const side of ['low', 'high']) {
       for (const t of ths) {
         masksTested++;
-        const c = evaluateMask(rounds, key, side, t, base, top5Ids, bigWinnerIds);
+        const c = evaluateMask(rounds, key, side, t, base, top5Ids, bigWinnerIds, opts);
         if (!c) continue;
         if (c.drop.n < minDrop || c.keep.n < minKeep) continue;
         allCandidates.push(c);
@@ -306,6 +364,8 @@ function scanType(roundsAll, opts = {}) {
     baseline: base,
     keysScanned: usableKeys.length,
     masksTested,
+    recentWindowKeys: Array.isArray(opts.recentWindowKeys) && opts.recentWindowKeys.length
+      ? opts.recentWindowKeys : DEFAULT_RECENT_WINDOW_KEYS,
     candidates: filtered,
   };
 }
@@ -361,6 +421,7 @@ function parseArgs(argv) {
     else if (a === '--seed') out.seed = Number(argv[++i]);
     else if (a === '--threshold-mode') out.thresholdMode = argv[++i];
     else if (a === '--max-thresholds-per-key') out.maxThresholdsPerKey = Number(argv[++i]);
+    else if (a === '--recent-keys') out.recentWindowKeys = argv[++i].split(',').map((s) => s.trim()).filter(Boolean);
     else if (a === '--help' || a === '-h') out.help = true;
     else throw new Error(`未知参数: ${a}`);
   }
@@ -553,6 +614,10 @@ async function main() {
     });
   }
 
+  const recentWindowKeys = args.recentWindowKeys
+    || (cfg.team && Array.isArray(cfg.team.recentWindows) && cfg.team.recentWindows)
+    || (cfg.run && Array.isArray(cfg.run.recentWindows) && cfg.run.recentWindows)
+    || DEFAULT_RECENT_WINDOW_KEYS;
   const analysisOpts = {
     minTypeRounds: args.minTypeRounds ?? analysisCfg.minTypeRounds,
     minDropRounds: args.minDropRounds ?? analysisCfg.minDropRounds,
@@ -563,10 +628,11 @@ async function main() {
     seed: args.seed ?? analysisCfg.seed,
     thresholdMode: args.thresholdMode ?? analysisCfg.thresholdMode ?? 'full',
     maxThresholdsPerKey: args.maxThresholdsPerKey ?? analysisCfg.maxThresholdsPerKey ?? 120,
+    recentWindowKeys,
   };
-  // weakPointType 配置可来自项目配置（默认：样本>=12 且 ROI<15 或 胜率<30 或 净额为负）
+  // weakPointType 配置可来自项目配置（默认：样本>=12 且 ROI<15 或 胜率<30 或 净额为负；近期窗口样本>=6 且不佳也纳入）
   const weakCfg = (cfg.run && cfg.run.weakPointType) || cfg.weakPointType || { minRounds: 12, roiPctBelow: 15, winRateBelow: 30 };
-  const summary = summarizeRounds(allRounds, windows, { weakPointType: weakCfg });
+  const summary = summarizeRounds(allRounds, windows, { weakPointType: weakCfg, recentWindowKeys });
   const scan = args.cmd === 'summary' ? null : scanCandidates(allRounds, analysisOpts);
   if (scan) {
     const ledgerText = loadLedgerText();
@@ -585,6 +651,7 @@ async function main() {
     factorScan: scan,
     notes: [
       '静态扫描只用于候选筛选，不得作为落地依据；所有门/阈值/判据/卖腿改动必须走引擎五窗 A/B。',
+      '近期窗口优先：recentWindowKeys（缺省 w0/w1）——候选 recent.deltaRoiPt 计入排序权重（×2）；weakPointTypes 近期弱也纳入并按近期 ROI 排序；旧窗只作稳健性背景。',
       'EXCLUDED_KEYS / OBSERVATION_ONLY_KEYS 用于排除已知前视/占位键与市场截面观察红线键；候选仍需逐项核对实盘 fire 帧可得性。',
       '候选附 ledger.mentions/ledger.caution（台账关键词命中提示，仅供机制审查参考，不替代人工查台账）；thresholdMode=full 为全唯一阈值扫描（上限 maxThresholdsPerKey）。',
       'graduationProxyNetBnb 本版未计算，毕业误伤请在 A/B / 卖侧脚本中补核。',
@@ -612,6 +679,7 @@ async function main() {
 module.exports = {
   computeStats, summarizeRounds, buildTypeStats, flattenFactorSnapshot,
   scanType, scanCandidates, evaluateMask, mulberry32, EXCLUDED_KEYS, OBSERVATION_ONLY_KEYS,
+  DEFAULT_RECENT_WINDOW_KEYS,
 };
 
 if (require.main === module) {

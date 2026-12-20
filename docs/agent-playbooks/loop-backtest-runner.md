@@ -20,7 +20,7 @@
 - [ ] 每条克隆 `SET_WINDOW_OK`；写窗口后回读断言。
 - [ ] 逐条 done 文件：`RC=0`、`ERROR=0 WRITE_FAIL=0 GATE_EXC=0`、有「收益统计已写入」、横幅版本含期望 PT 与主包版本。
 - [ ] analysis reconcile：`mismatchTokens=0 / officialErrors=0 / unmatchedBuyTrades=0 / unmatchedRounds=0`。
-- [ ] A/B：两臂同提交同窗口同激活表、仅唯一变量不同；`integrity.json` 四项全 0。
+- [ ] A/B：两臂同提交同窗口同激活表、仅唯一变量不同；`integrity.json` 四项全 0；`ab.json` 含 `recent` 段（w0/w1 聚合）。
 
 ## 红线
 

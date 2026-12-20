@@ -28,7 +28,8 @@ node plugins/strategy-loop/scripts/analyze-sell.cjs --ids <id0>,<id1>,... --keys
 
 ## 工作步骤
 
-1. 读 `analyze-sell.cjs` 的 `definitions` 与结果：overall、byType、byLeg、topSellFly、topSellMistake、skipped。
+0. **近期窗口优先**（用户 2026-12-20 裁定）：卖侧改进以最近窗口 `w0/w1`（配置 `team.recentWindows`）为主判据，w2~w4 只作稳健性背景。优先解读 `recent` 段与 `byWindow` 中 w0/w1 的卖飞/卖错/回吐；旧窗独有问题降级为观察。
+1. 读 `analyze-sell.cjs` 的 `definitions` 与结果：`recent`（近期聚合）、byWindow、overall、byType、byLeg、topSellFly、topSellMistake、skipped。
 2. 必看反证（方法论 §3.4.6）：
    - 终末尖刺（峰值在最后一笔 tick，不可卖）必须单列剔除后再下结论；
    - 用 exit+600s **末价**（`end600VsSellPct` / `holdToEndDelta600`）而非最高价衡量「一直持有」；
@@ -39,12 +40,12 @@ node plugins/strategy-loop/scripts/analyze-sell.cjs --ids <id0>,<id1>,... --keys
 4. 产出候选（须可配置落位）：
    - `sell_leg_config`：卖腿条件阈值 / 确认窗 / 冷却 / 卡数；位置 id 追加末位；明确是否旁路去抖、硬出口、与现有卖腿优先级互动。
    - 涉及卖出过滤门（sell-gate-layer / sellPointType policy）的改动说明挂点与类型范围。
-   - 每候选附 `staticEvidence`（按卖腿/类型分组的回合数、胜率、ROI、卖飞数、末价反证数字）与预期反证指标；注明须引擎五窗 A/B。
+   - 每候选附 `staticEvidence`（近期 `recent` + 逐窗按卖腿/类型分组的回合数、胜率、ROI、卖飞数、末价反证数字）与预期反证指标；注明须引擎五窗 A/B；近期窗口退化的候选标 `recent_window_regression`。
 5. 已否证/不建议方向写入 `notes`，检索台账确认未重提。
 
 ## 输出
 
-- `<RUN_DIR>/findings/sell.json`（形状见 `agent-contracts.md`）：`overall`、`byType`、`byLeg`、`topSellFly`、`topSellMistake`、`candidates[]`、`notes`、`summary`、`lessons`。
+- `<RUN_DIR>/findings/sell.json`（形状见 `agent-contracts.md`）：`recent`、`byWindow`、`overall`、`byType`、`byLeg`、`topSellFly`、`topSellMistake`、`candidates[]`、`notes`、`summary`、`lessons`。
 - 返回主会话：卖飞/卖错/回吐总览（含终末尖刺剔除与末价反证）、按卖腿 top 发现、候选提案摘要、输出文件路径。
 
 ## 红线

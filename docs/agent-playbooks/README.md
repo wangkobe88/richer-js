@@ -27,6 +27,14 @@
 | 汇报归档 | `agents/loop-reporter.md` | `loop-reporter.md` | 每轮收尾 |
 | 实盘运维 | `agents/loop-live-ops.md` | `loop-live-ops.md` | 按需（只读/批准后执行） |
 
+## 近期窗口优先纪律（2026-12-20 用户裁定）
+
+- 策略目标是适应当前市场：**近期窗口 w0/w1 是主判据**，w2~w4 只作稳健性背景。
+- 分析/候选：`staticEvidence` 必须列 `recent`（w0/w1 的 DROP/KEEP 与 baseline、ΔROI）与逐窗；近期弱的类型优先分析；旧窗好、近期差的候选标 `recent_window_regression` 不推荐。
+- A/B：`ab.json` 的 `recent` 段（`recent.deltaRoiPt` / `improvedWindows` / `maxWindowRoiDropPt`）是主表头；近期窗口退化即使整体为正也应否决或仅交用户裁定；auto 模式近期改善不达标自动 `reject`。
+- 汇报：先列 w0/w1，再列总体与旧窗；指出近期 regime 差异时先归因再下结论。
+- 注意：近期窗口样本更小，需同时看回合数/缩量/薄样本标注；`recent` 弱不等于是策略缺陷，可能需宏观归因。
+
 ## 团队纪律（所有角色）
 
 - 交接只走 `<RUN_DIR>` 文件（`logs/strategy-loop/<runId>/`），主会话是唯一用户闸门。

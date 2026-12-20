@@ -80,6 +80,9 @@
     "minTreatmentRoiPct": 15.0,
     "minWindowsImproved": 4,
     "maxWindowRoiDropPt": 3.0,
+    "recentWindowKeys": ["w0", "w1"],
+    "minRecentWindowsImproved": 2,
+    "maxRecentWindowRoiDropPt": 1.5,
     "maxTop5Miss": 0,
     "maxGraduationMiss": 0,
     "requireIntegrityZeros": true,
@@ -91,6 +94,8 @@
   },
   "team": {
     "enabled": true,
+    "recentWindows": ["w0", "w1"],
+    "recentWindowPriority": true,
     "coreAgents": [
       "loop-backtest-runner",
       "loop-golden-dog-analyst",

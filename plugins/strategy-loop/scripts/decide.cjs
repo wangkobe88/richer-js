@@ -94,6 +94,29 @@ function evaluateProposal(proposal, policy) {
   add('no_window_collapse', windows.length > 0 && maxDrop <= (num(p.maxWindowRoiDropPt) ?? 3),
     `maxWindowRoiDropPt=${maxDrop.toFixed(2)} 门槛=${p.maxWindowRoiDropPt ?? 3}`);
 
+  // 近期窗口优先（w0/w1）：近期窗口退化即使整体为正也不自动落定
+  const recentKeys = Array.isArray(p.recentWindowKeys) && p.recentWindowKeys.length ? p.recentWindowKeys : ['w0', 'w1'];
+  const recentWs = windows.filter((w) => w && recentKeys.includes(w.key));
+  if (recentWs.length > 0) {
+    const recentImproved = recentWs.filter((w) => {
+      const c = num(w && w.control && w.control.roiPct);
+      const t = num(w && w.treatment && w.treatment.roiPct);
+      return c !== null && t !== null && t > c;
+    }).length;
+    const recentMaxDrop = recentWs.reduce((mx, w) => {
+      const c = num(w && w.control && w.control.roiPct);
+      const t = num(w && w.treatment && w.treatment.roiPct);
+      if (c === null || t === null) return mx;
+      return Math.max(mx, c - t);
+    }, 0);
+    const minRecentImproved = num(p.minRecentWindowsImproved) ?? 2;
+    const maxRecentDrop = num(p.maxRecentWindowRoiDropPt) ?? 1.5;
+    add('recent_windows_improved', recentImproved >= minRecentImproved,
+      `recent(${recentKeys.join('/')}) improved=${recentImproved}/${recentWs.length} 门槛=${minRecentImproved}`);
+    add('recent_no_collapse', recentMaxDrop <= maxRecentDrop,
+      `recent maxWindowRoiDropPt=${recentMaxDrop.toFixed(2)} 门槛=${maxRecentDrop}`);
+  }
+
   const top5Miss = num(ab.top5Miss) ?? 0;
   const graduationMiss = num(ab.graduationMiss) ?? 0;
   add('top5_protected', top5Miss <= (num(p.maxTop5Miss) ?? 0), `top5Miss=${top5Miss}`);
@@ -104,7 +127,7 @@ function evaluateProposal(proposal, policy) {
       `volumeDropPct=${volumeDropPct} 门槛=${p.maxVolumeDropPct ?? 50}`);
   }
 
-  const hardRejectNames = ['integrity_zero', 'delta_roi_positive', 'windows_improved'];
+  const hardRejectNames = ['integrity_zero', 'delta_roi_positive', 'windows_improved', 'recent_windows_improved', 'recent_no_collapse'];
   const failedHard = checks.filter((c) => !c.pass && hardRejectNames.includes(c.name));
   // integrity 不过或缺 A/B 或明显不达标 → 不采纳；其余取舍类失败 → 交用户裁定
   if (!integrityOk && p.requireIntegrityZeros !== false) {

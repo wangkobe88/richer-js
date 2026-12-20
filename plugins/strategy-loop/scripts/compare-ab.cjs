@@ -10,10 +10,34 @@
 const fs = require('fs');
 const path = require('path');
 
+const DEFAULT_RECENT_WINDOW_KEYS = ['w0', 'w1'];
+
 function load(file) { return JSON.parse(fs.readFileSync(path.resolve(file), 'utf8')); }
 function num(v) { return typeof v === 'number' && Number.isFinite(v) ? v : 0; }
 
-function compare(control, treatment, integrity) {
+function aggregateWindowGroup(windowMap, keys) {
+  let n = 0, wins = 0, pnl = 0, cost = 0;
+  for (const k of keys) {
+    const x = windowMap.get(k);
+    if (!x) continue;
+    n += num(x.n);
+    wins += num(x.wins);
+    pnl += num(x.pnlBnb);
+    cost += num(x.costBnb);
+  }
+  return {
+    n,
+    wins,
+    winRatePct: n ? +(wins / n * 100).toFixed(2) : 0,
+    roiPct: cost > 0 ? +(pnl / cost * 100).toFixed(2) : 0,
+    pnlBnb: +pnl.toFixed(6),
+    costBnb: +cost.toFixed(6),
+  };
+}
+
+function compare(control, treatment, integrity, opts = {}) {
+  const recentKeys = Array.isArray(opts.recentWindows) && opts.recentWindows.length
+    ? opts.recentWindows : DEFAULT_RECENT_WINDOW_KEYS;
   const c = control.baseline || control;
   const t = treatment.baseline || treatment;
   const co = c.overall;
@@ -40,6 +64,25 @@ function compare(control, treatment, integrity) {
   const top5MissList = cTop5.filter((r) => !treatmentTokens.has(r.token));
   const bigWinnerMissList = cBigWinners.filter((tok) => !treatmentTokens.has(tok));
   const volumeDropPct = co.n > 0 ? +(((co.n - to.n) / co.n) * 100).toFixed(2) : 0;
+  // 近期窗口优先：w0/w1 单独聚合，A/B 裁定与报告主看近期窗口表现
+  const presentRecentKeys = recentKeys.filter((k) => cw.has(k) || tw.has(k));
+  const recentWindows = windows.filter((w) => presentRecentKeys.includes(w.key));
+  const recentControl = aggregateWindowGroup(cw, presentRecentKeys);
+  const recentTreatment = aggregateWindowGroup(tw, presentRecentKeys);
+  const recentImprovedWindows = recentWindows.filter((w) => w.deltaRoiPt > 0).length;
+  const recentMaxWindowRoiDropPt = recentWindows.reduce(
+    (mx, w) => Math.max(mx, num(w.control.roiPct) - num(w.treatment.roiPct)), 0);
+  const recent = {
+    windowKeys: presentRecentKeys,
+    control: recentControl,
+    treatment: recentTreatment,
+    deltaRoiPt: +(recentTreatment.roiPct - recentControl.roiPct).toFixed(2),
+    deltaWinRatePt: +(recentTreatment.winRatePct - recentControl.winRatePct).toFixed(2),
+    improvedWindows: recentImprovedWindows,
+    windowsTotal: recentWindows.length,
+    maxWindowRoiDropPt: +recentMaxWindowRoiDropPt.toFixed(2),
+    windows: recentWindows,
+  };
   const out = {
     performed: true,
     control: {
@@ -61,6 +104,7 @@ function compare(control, treatment, integrity) {
     windows,
     improvedWindows,
     maxWindowRoiDropPt: +maxWindowRoiDropPt.toFixed(2),
+    recent,
     top5Miss: top5MissList.length,
     top5MissList,
     bigWinnerMiss: bigWinnerMissList.length,
@@ -70,6 +114,7 @@ function compare(control, treatment, integrity) {
     graduationMissProxy: true,
     integrity: integrity || { errorCount: null, writeFailCount: null, gateExceptionCount: null, buySignalUnmatched: null },
     notes: [
+      '近期窗口优先：recent 段聚合 w0/w1（可配）——裁定与汇报主看 recent.deltaRoiPt / improvedWindows，整体 overall 作背景；近期窗口退化即使整体为正也应否决或降级。',
       'top5Miss / bigWinnerMiss 由对照臂 top5 / ROI≥100% 票是否出现在实验臂已交易票集合计算。',
       'graduationMiss 暂用 bigWinnerMiss 代理；如能从日志/卖腿确认毕业回合误伤，应覆盖为真实值。',
       '静态候选与 summary 扫描只作方向，A/B 结果以本文件与完整性检查为准。',
@@ -88,7 +133,9 @@ function main() {
   const control = load(arg('--control'));
   const treatment = load(arg('--treatment'));
   const integrity = arg('--integrity') ? load(arg('--integrity')) : null;
-  const out = compare(control, treatment, integrity);
+  const recentKeysArg = arg('--recent-keys');
+  const recentWindows = recentKeysArg ? recentKeysArg.split(',').map((s) => s.trim()).filter(Boolean) : undefined;
+  const out = compare(control, treatment, integrity, { recentWindows });
   const json = JSON.stringify(out, null, 2);
   if (arg('--out')) {
     const abs = path.resolve(arg('--out'));
@@ -98,10 +145,10 @@ function main() {
   } else {
     console.log(json);
   }
-  console.log(`AB control(${out.control.n}/${out.control.winRatePct}%/${out.control.roiPct}%) -> treatment(${out.treatment.n}/${out.treatment.winRatePct}%/${out.treatment.roiPct}%) deltaRoiPt=${out.overall.deltaRoiPt} improvedWindows=${out.improvedWindows}/${out.windows.length} top5Miss=${out.top5Miss} bigWinnerMiss=${out.bigWinnerMiss}`);
+  console.log(`AB control(${out.control.n}/${out.control.winRatePct}%/${out.control.roiPct}%) -> treatment(${out.treatment.n}/${out.treatment.winRatePct}%/${out.treatment.roiPct}%) deltaRoiPt=${out.overall.deltaRoiPt} improvedWindows=${out.improvedWindows}/${out.windows.length} recentDeltaRoiPt=${out.recent.deltaRoiPt} recentImproved=${out.recent.improvedWindows}/${out.recent.windowsTotal} top5Miss=${out.top5Miss} bigWinnerMiss=${out.bigWinnerMiss}`);
 }
 
-module.exports = { compare };
+module.exports = { compare, aggregateWindowGroup, DEFAULT_RECENT_WINDOW_KEYS };
 
 if (require.main === module) {
   try { main(); } catch (e) { console.error('FATAL ' + (e.stack || e.message)); process.exit(1); }
