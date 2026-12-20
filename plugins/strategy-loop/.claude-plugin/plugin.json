@@ -1,7 +1,7 @@
 {
   "name": "strategy-loop",
   "displayName": "Strategy Loop",
-  "version": "0.2.7",
+  "version": "0.2.8",
   "description": "每日链上策略研究闭环（Agent Team 2.0）：最近 10 天（5×48h）五窗基线、金狗/因子/卖侧分析、链上怀疑者强制闸门、团队 Lead 全程监控与协调 + pointType 卡牌额度、提案与分支代码包、A/B 验证、实盘运维只读监控，支持 propose / interactive / auto 模式；每次迭代中间数据与报告归档到 strategy-loop-runs/<runId>/。",
   "author": {
     "name": "richer-js"

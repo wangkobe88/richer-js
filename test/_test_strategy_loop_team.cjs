@@ -94,7 +94,7 @@ check('docs/config: SKILL/契约/配置/plugin.json 接线一致', () => {
   assert.strictEqual(cfg.team.liveOps.autoExecute, false);
   assert.strictEqual(cfg.autoDecision.autoRestartLive, false);
   const pj = JSON.parse(fs.readFileSync(path.join(PLUGIN, '.claude-plugin/plugin.json'), 'utf8'));
-  assert.strictEqual(pj.version, '0.2.7');
+  assert.strictEqual(pj.version, '0.2.8');
   assert.strictEqual(cfg.run.stateDir, 'strategy-loop-runs');
   assert.ok(cfg.team.lead && cfg.team.lead.enabled === true && cfg.team.lead.wakeAgents === true);
   assert.strictEqual(cfg.team.lead.goals.w0RoiTargetPct, 10);
@@ -806,7 +806,7 @@ check('fundamental-criteria: 业务可理解/数据支持/15% ROI 与召回/金�
   const method = fs.readFileSync(path.join(ROOT, 'docs/链上量化交易方法论.md'), 'utf8');
   for (const kw of ['不成立 / 立项的根本判据', '业务上是否容易理解', '数据能不能支持', '15%', '召回数量较多', '倾向于构建新的 pointType']) assert.ok(method.includes(kw), `方法论含 ${kw}`);
   for (const [f, kws] of [
-    ['plugins/strategy-loop/agents/loop-golden-dog-analyst.md', ['业务可理解性', '数据支持', '15%', '召回', '根本判据']],
+    ['plugins/strategy-loop/agents/loop-golden-dog-analyst.md', ['业务可理解性', '数据支持', '15%', '召回', '根本判据', '能召回 vs 不能召回金狗形态结论']],
     ['plugins/strategy-loop/agents/loop-pointtype-designer.md', ['业务可理解性', '15%', '召回']],
     ['plugins/strategy-loop/agents/loop-onchain-skeptic.md', ['业务可理解性', '15%', '召回']],
     ['plugins/strategy-loop/agents/loop-lead.md', ['业务可理解性', 'shape-viability-evidence.md', '15%']],
@@ -825,7 +825,7 @@ check('improvement-loop: 改进点必须续跑审核/实验并产出最终结论
   const reporterPb = fs.readFileSync(path.join(ROOT, 'docs/agent-playbooks/loop-lead.md'), 'utf8');
   for (const [name, text, kws] of [
     ['contracts', contracts, ['improvement-points', 'improvement-points.md', 'shouldLandByBusiness', 'dataSupports', 'validationResult', 'engineAB']],
-    ['SKILL', skill, ['改进点闭环', 'improvement-points.json', 'improvement-points.md', '业务理解', '数据支持', '验证方式与结果']],
+    ['SKILL', skill, ['改进点闭环', 'improvement-points.json', 'improvement-points.md', '业务理解', '数据支持', '验证方式与结果', '能召回的金狗是什么样子']],
     ['runbook', runbook, ['improvement-points.json', 'improvement-points.md', '业务判断', '数据支持', '验证结果']],
     ['reporter', reporter, ['improvement-points.md', '改进点最终结论表']],
     ['pointtype-analyst', ptAnalyst, ['上游改进点审核', 'improvement-points']],

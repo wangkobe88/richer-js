@@ -119,6 +119,7 @@ node "${CLAUDE_PLUGIN_ROOT}/scripts/run-state.cjs" init --run-id <runId> --mode 
 - 把本轮所有改进点（金狗 `blockingArmAssessments` 的非 keep / 重点复核点、新形态立项判断、已有类型候选、卖侧候选）写入 `<RUN_DIR>/improvement-points.json`，每条必须有：**业务理解（机制上是否应该落）**、**数据支持（静态全信号池/台账/近期窗口）**、**验证方式与结果（静态审计 / 五窗引擎 A/B / 未验证原因）**、**最终结论（建议落定 / 不落-已否决 / 退回补证据 / 观察 / 待用户裁定）**。
 - 路由（不得停在金狗报告）：金狗/分析产出改进点 → `loop-pointtype-analyst`（或对应分析角色）审核改进思路 + 全信号静态审计 → `loop-onchain-skeptic` pre_ab → 通过且需要实验 → 实现独立分支代码包 + `loop-backtest-runner` 五窗 A/B → post_ab → 用户裁定。静态支持、业务成立的改进点应进入实验验证，不得只留在 backlog；被驳回/证据不足的也要写清业务/数据结论与下一步。
 - `loop-lead` 收尾必须产出 `<RUN_DIR>/improvement-points.md` 汇总表（ID / 改进点 / 业务判断 / 数据支持 / 验证方式与结果 / 最终结论），不得留未说明理由的空项。
+- 金狗收尾必须产出「能召回的金狗是什么样子 / 不能召回的金狗都长什么样子（按形态尽可能分类，含数量、代表票、为何不能召回/性质）」结论（`review/golden-dog-recall-shapes.md`，并入报告）。
 
 ## 5. 第三阶段：修改方案呈现与用户决策
 
