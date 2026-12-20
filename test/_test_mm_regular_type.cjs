@@ -89,7 +89,7 @@ const TWENTY_ARMS = [...NINETEEN_ARMS, TWENTIETH];
 const TWENTY_FIRST = 'mm_dev_partial_sell';
 const TWENTY_SECOND = 'mm_holder_recent4_weak';
 const TWENTY_THIRD = 'mm_machine_net_buy_heavy';
-const TWENTY_ONE_ARMS = [...TWENTY_ARMS, TWENTY_FIRST, TWENTY_SECOND, TWENTY_THIRD, 'mm_reg_blk_net_buy_weak', 'mm_reg_act15s_overheated'];
+const TWENTY_ONE_ARMS = [...TWENTY_ARMS, TWENTY_FIRST, TWENTY_SECOND, TWENTY_THIRD, 'mm_reg_blk_net_buy_weak', 'mm_reg_act15s_overheated', 'mm_reg_post_gap_buy_thin'];
 // PT231（T384）：停用两臂 mm_pure_pair_share（FIFTH）与 mm_famous_heavy（FIFTEENTH）——从做市系四类型 policy 激活清单删除（代码留档休眠无激活方）
 const DORMANT_ARMS = [FIFTH, FIFTEENTH];
 const REGULAR_ARMS = TWENTY_ONE_ARMS.filter((a) => !DORMANT_ARMS.includes(a));
@@ -186,7 +186,7 @@ const decideReal = (typeId, tf, snap) => {
 console.log(`A. 注册表条目（版本 ${R.POINT_TYPE_VERSION}）`);
 check('A1 旧类型「强势做市币」：id 不变、active:true（T362 重新激活）、label、判据（T362 首块口径）与 policy', () => {
     assert.ok(OLD, '旧类型缺失');
-    assert.strictEqual(R.POINT_TYPE_VERSION, 'PT283');
+    assert.strictEqual(R.POINT_TYPE_VERSION, 'PT284');
     assert.strictEqual(OLD.active, true);
     assert.strictEqual(OLD.label, OLD_LABEL);
     assert.strictEqual(OLD.condition, OLD_COND);
@@ -244,7 +244,7 @@ check('A5 ★★落地的就是最后一轮对拍的那一份：新判据与激�
     assert.deepStrictEqual(NEW.policy.factorCheckArmActivate.slice(4, 5), ['mm_big_buyer_dumping'], '落库计划第四条臂');
     assert.ok(!NEW.policy.factorCheckArmActivate.includes(FIFTH), 'T384 停用：PT146 第五条臂 mm_pure_pair_share 已从激活清单删除（休眠留档）');
     assert.deepStrictEqual(NEW.policy.factorCheckArmActivate.slice(5, 7), [SIXTH, SEVENTH], 'PT147 追加的两条点位形态臂');
-    assert.deepStrictEqual(NEW.policy.factorCheckArmActivate.slice(7), [EIGHTH, NINTH, ELEVENTH, TWELFTH, THIRTEENTH, FOURTEENTH, SIXTEENTH, SEVENTEENTH, EIGHTEENTH, NINETEENTH, TWENTIETH, TWENTY_FIRST, TWENTY_SECOND, TWENTY_THIRD, 'mm_reg_blk_net_buy_weak', 'mm_reg_act15s_overheated'], 'PT151 / PT158 / PT175 / PT177 / PT178 / PT180 / PT202 / T358 / T375 / T383 / T389 / T394 追加臂（T335 FIFTEENTH 已被 T384 停用）');
+    assert.deepStrictEqual(NEW.policy.factorCheckArmActivate.slice(7), [EIGHTH, NINTH, ELEVENTH, TWELFTH, THIRTEENTH, FOURTEENTH, SIXTEENTH, SEVENTEENTH, EIGHTEENTH, NINETEENTH, TWENTIETH, TWENTY_FIRST, TWENTY_SECOND, TWENTY_THIRD, 'mm_reg_blk_net_buy_weak', 'mm_reg_act15s_overheated', 'mm_reg_post_gap_buy_thin'], 'PT151 / PT158 / PT175 / PT177 / PT178 / PT180 / PT202 / T358 / T375 / T383 / T389 / T394 追加臂（T335 FIFTEENTH 已被 T384 停用）');
 });
 
 // ══════════════════════════════════════════════════════════════════════════════════
@@ -519,7 +519,7 @@ check('E1 ★缺省：同时满足两版判据 → 强势做市币先认领（T3
     const r = R.classifyPointType(BOTH);
     assert.strictEqual(r.type, OLD_ID);
     assert.deepStrictEqual(r.policy, OLD_POLICY);
-    assert.strictEqual(r.version, 'PT283');
+    assert.strictEqual(r.version, 'PT284');
     assert.strictEqual(r.label, OLD_LABEL);
     assert.deepStrictEqual(Object.keys(r.snapshot).sort(), ['actTotalBnb', 'blockGapLe1Pct16', 'bundle2WalletBnbSharePct', 'bundleBlockDensityPct',
         'currentVsLaunchPct', 'devHoldSupplyPct', 'devSelfBuySupplyPct', 'famousBuySharePct', 'famousHoldSharePct', 'famousLifetimeBuyN',
@@ -530,7 +530,7 @@ check('E2 实验级停用强势做市币：同时满足两版 → 归普通做�
     const r = R.classifyPointType(BOTH, OFF_OLD);
     assert.strictEqual(r.type, NEW_ID);
     assert.deepStrictEqual(r.policy, NEW_POLICY);
-    assert.strictEqual(r.version, 'PT283');
+    assert.strictEqual(r.version, 'PT284');
     assert.strictEqual(r.label, NEW_LABEL);
     assert.deepStrictEqual(Object.keys(r.snapshot).sort(), ['actTotalBnb', 'blockGapLe1Pct16', 'bundle2WalletBnbSharePct', 'currentVsLaunchPct', 'firstBlockBuySupplyPct',
         'launchBundleClusterSharePct', 'minMaxBlockSpan', 'tokenAgeSec', 'tradedBlkCount', 'tradesPerSecSinceLaunch'].sort());

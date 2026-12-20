@@ -41,7 +41,7 @@ const viaArm = (tf) => FP.evaluateFactorPreBuy(cleanSnapshot(), { armAllow: [ARM
 console.log('A. 纯函数真值表 + 版本与注册');
 check('A1 版本 FP140 / PT280；常量 11；注册：显式激活臂集末位、门码 [本臂]、类别=点位形态', () => {
   assert.strictEqual(FP.FACTOR_PREBUY_VERSION, 'FP142');
-  assert.strictEqual(PTR.POINT_TYPE_VERSION, 'PT283');
+  assert.strictEqual(PTR.POINT_TYPE_VERSION, 'PT284');
   assert.strictEqual(FP.MM_LAUNCH_BREAK_BIG_AGE_MAX_BIG_AGE_SEC, LINE);
   assert.ok(FP.ACTIVATION_ONLY_ARM_CODES.has(ARM));
   assert.strictEqual([...FP.ACTIVATION_ONLY_ARM_CODES].slice(-(14))[0], ARM, '显式激活臂集末位');
@@ -141,7 +141,7 @@ check('C2 信号页镜像 + 模板版本 ≥490 + 源码锁（版本/常量/臂�
   assert.ok(fp.includes('...mmFirstBigBuyBlocksCode, ...mmFirstBigBuyStaleCode, ...mmLaunchBreakBigAgeCode, ...mmHolderRecent4NoGrowthCode, ...mmHolderFastDrawdownReboundCode, ...highHoldGap90Code, ...highHoldLaunchMcapDumpCode, ...mmHolderRecent4WeakCode, ...mmTop2BundleHoldLowCode, ...mmMachineNetBuyHeavyCode, ...mmEarlyRealHoldersThinCode, ...highHoldSellTickHeavyCode, ...highHoldAct90HeavyCode, ...mmRegBlkNetBuyWeakCode, ...mmRegAct15sOverheatedCode, ...mmRegPostGapBuyThinCode];'));
   assert.ok(fp.includes('mmPostPeakDry, mmFirstBigBuyBlocks, mmFirstBigBuyStale, mmLaunchBreakBigAge, mmHolderRecent4NoGrowth, mmHolderFastDrawdownRebound, highHoldGap90, highHoldLaunchMcapDump, mmHolderRecent4Weak, mmTop2BundleHoldLow, mmMachineNetBuyHeavy, mmEarlyRealHoldersThin, highHoldSellTickHeavy, highHoldAct90Heavy, mmRegBlkNetBuyWeak, mmRegAct15sOverheated, mmRegPostGapBuyThin, holderTrendLoss,'));
   assert.ok(fp.includes('MM_LAUNCH_BREAK_BIG_AGE_MAX_BIG_AGE_SEC, armMmLaunchBreakBigAge,'));
-  assert.ok(rsrc.includes("const POINT_TYPE_VERSION = 'PT283';"));
+  assert.ok(rsrc.includes("const POINT_TYPE_VERSION = 'PT284';"));
   assert.ok(rsrc.includes("'mm_first_big_buy_stale', 'mm_launch_break_big_age', 'mm_holder_recent4_no_growth', 'mm_holder_fast_drawdown_rebound', 'mm_early_real_holders_thin'],"), '注册表早买清单末位');
   assert.ok(/mm_launch_break_big_age:\s*'entry'/.test(js));
   const v = Number(/experiment_signals\.js\?v=(\d+)/.exec(html)[1]);
