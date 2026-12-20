@@ -10,6 +10,8 @@
   "title": "普通做市币新增显式激活臂 mm_xxx",
   "targetType": "market_maker_regular_pit",
   "mechanism": "一句话到几句话：谁在买 / 谁在卖 / 为什么这里会亏 / 为什么可事前识别",
+  "factorMeaning": "涉及因子的通俗解释：怎么计算/口径/写入时点/实盘可得性/高低值含义",
+  "changeExplanation": "改法含义：改在哪个门/policy/条件，拦掉哪类票、放过哪类票",
   "change": {
     "files": ["src/market-analysis/factor-pre-buy-check.js", "src/market-analysis/point-type-router.js"],
     "armName": "mm_xxx",
@@ -40,7 +42,10 @@
     "stage": "pre_ab",
     "verdict": "approve_for_ab",
     "flags": [],
-    "summary": "机制清楚、事前可算、无前视；样本与逐窗方向可接受，可进入小集合/五窗 A/B。",
+    "summary": "机制清楚、事前可算、无前视；样本可薄但方向可解释，进入五窗 A/B 验证，薄样本/缩量/右尾误伤列为 A/B 观察项。",
+    "factorMeaning": "因子的通俗口径与高低值含义",
+    "changeExplanation": "改法落在哪层、条件、拦哪类票",
+    "reasoning": "支持证据 + 风险披露 + 为什么允许先试 A/B（或为什么不该试）",
     "requiredChanges": [],
     "reviewedAt": "2026-12-20T00:00:00Z"
   },

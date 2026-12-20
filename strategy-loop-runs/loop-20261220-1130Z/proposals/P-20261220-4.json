@@ -1,0 +1,258 @@
+{
+  "id": "P-20261220-4",
+  "proposalId": "P-20261220-4",
+  "source": "factor_filter",
+  "type": "gate_arm",
+  "targetType": "market_maker_regular_pit",
+  "title": "普通做市币新增显式激活臂 mm_reg_act15s_overheated（actTotalBnb15s >= 3.9669 拒）",
+  "mechanism": "actTotalBnb15s = 买点前 15 秒买+卖总成交额（包含最近 10s）。普通做市币要求最近 10 秒成交额 >=2.5 BNB；若 15 秒总成交额已 >=3.97 BNB，说明买点紧邻一段更密集的成交/加速段，买到的是临近买点过热的追高位置，而不是温和台阶坑位；后续获利盘砸出/买盘不继容易亏损。谁在买=追涨跟风盘；谁在卖=前期获利盘/做市方派发。可事前识别：FA 现有 fire 因子表键。风险：缩量大（64%/近期 74%）、bigWinnerDrop=1、阈值贴近 4；按 2026-12-20 哲学作为可解释的卖弱腿门控先上 A/B，误伤/缩量不可接受再去掉。",
+  "change": {
+    "files": [
+      "src/market-analysis/factor-pre-buy-check.js",
+      "src/market-analysis/point-type-router.js",
+      "src/web/static/js/experiment_signals.js"
+    ],
+    "armName": "mm_reg_act15s_overheated",
+    "condition": "actTotalBnb15s >= 3.9668898916079063（键缺席/非有限数 fail-open 不命中）",
+    "threshold": "3.9668898916079063",
+    "newFAKeys": [],
+    "policyActivation": [
+      "market_maker_regular_pit.policy.factorCheckArmActivate 末位追加（其余类型/判据/主包零改动）"
+    ],
+    "sameTextRequired": false,
+    "mainPackChange": false,
+    "notes": "仅新增显式激活臂并追加到 regular policy 末位；不碰主包 P26 买腿与类型判据；零新 FA 键；键源为既有 FA 因子表透传。预期 FP141→FP142 / PT282→PT283。⚠ 高缩量（64% 总体 / 74% 近期）与 bigWinnerDrop=1，需在 A/B 评估召回损失与右尾影响。",
+    "unitTests": [
+      "新增 test/_test_mm_reg_act15s_overheated_arm.cjs（真值表/恰线 3.9669/缺键 fail-open/仅 regular policy 激活/门行三元组/FA 透传）",
+      "同步版本钉/门行数量/信号页镜像相关既有测试"
+    ]
+  },
+  "staticEvidence": {
+    "analysisFile": "strategy-loop-runs/loop-20261220-1130Z/analysis.json",
+    "drop": {
+      "n": 68,
+      "wins": 18,
+      "winRatePct": 26.47,
+      "roiPct": -2.22,
+      "pnlBnb": -0.301552,
+      "costBnb": 13.6
+    },
+    "keep": {
+      "n": 39,
+      "wins": 16,
+      "winRatePct": 41.03,
+      "roiPct": 30.88,
+      "pnlBnb": 2.408384,
+      "costBnb": 7.8
+    },
+    "deltaRoiPt": 21.03,
+    "windowsDropNegative": 4,
+    "windowsWithDrop": 5,
+    "windows": [
+      {
+        "windowKey": "w0",
+        "dropN": 13,
+        "winRatePct": 15.38,
+        "roiPct": -4.77,
+        "pnlBnb": -0.123991,
+        "baselineRoiPct": -3.76
+      },
+      {
+        "windowKey": "w1",
+        "dropN": 16,
+        "winRatePct": 25,
+        "roiPct": -0.89,
+        "pnlBnb": -0.028554,
+        "baselineRoiPct": 6.37
+      },
+      {
+        "windowKey": "w2",
+        "dropN": 16,
+        "winRatePct": 37.5,
+        "roiPct": 1.24,
+        "pnlBnb": 0.039739,
+        "baselineRoiPct": 16.08
+      },
+      {
+        "windowKey": "w3",
+        "dropN": 9,
+        "winRatePct": 22.22,
+        "roiPct": -8.29,
+        "pnlBnb": -0.149292,
+        "baselineRoiPct": 13.51
+      },
+      {
+        "windowKey": "w4",
+        "dropN": 14,
+        "winRatePct": 28.57,
+        "roiPct": -1.41,
+        "pnlBnb": -0.039453,
+        "baselineRoiPct": 13.6
+      }
+    ],
+    "recent": {
+      "windowKeys": [
+        "w0",
+        "w1"
+      ],
+      "nRounds": 39,
+      "baseline": {
+        "n": 39,
+        "wins": 10,
+        "winRatePct": 25.64,
+        "pnlBnb": 0.111944,
+        "costBnb": 7.8,
+        "roiPct": 1.44,
+        "medianRoiPct": -12.8,
+        "meanRoiPct": 1.44,
+        "avgWinRoiPct": 51.6,
+        "avgLossRoiPct": -15.86
+      },
+      "drop": {
+        "n": 29,
+        "wins": 6,
+        "winRatePct": 20.69,
+        "pnlBnb": -0.152546,
+        "costBnb": 5.8,
+        "roiPct": -2.63,
+        "medianRoiPct": -13.01,
+        "meanRoiPct": -2.63,
+        "avgWinRoiPct": 46.27,
+        "avgLossRoiPct": -15.39,
+        "dropN": 29
+      },
+      "keep": {
+        "n": 10,
+        "wins": 4,
+        "winRatePct": 40,
+        "pnlBnb": 0.264489,
+        "costBnb": 2,
+        "roiPct": 13.22,
+        "medianRoiPct": -10.82,
+        "meanRoiPct": 13.22,
+        "avgWinRoiPct": 59.61,
+        "avgLossRoiPct": -17.7
+      },
+      "deltaRoiPt": 11.78,
+      "dropN": 29,
+      "keepN": 10,
+      "windowsDropNegative": 2
+    },
+    "top5Drop": 0,
+    "bigWinnerDrop": 1,
+    "permutationP": 0.0066,
+    "triggerOrdinalSplit": {
+      "note": "按全量 BUY 信号触发序（182 只读脚本补算；analysis.json ordinal 为唯一 token 回合序恒 1）。T1=该票第 1 条 BUY 信号，T2+=第 2 条及以后。",
+      "t1Drop": {
+        "n": 27,
+        "wins": 10,
+        "winRatePct": 37.04,
+        "roiPct": 7.46,
+        "pnlBnb": 0.403092,
+        "costBnb": 5.4,
+        "medianRoiPct": -7.222953487692655,
+        "avgWinRoiPct": 51.24,
+        "avgLossRoiPct": -18.29
+      },
+      "t1Keep": {
+        "n": 22,
+        "wins": 11,
+        "winRatePct": 50,
+        "roiPct": 35.4,
+        "pnlBnb": 1.557733,
+        "costBnb": 4.4,
+        "medianRoiPct": -0.46,
+        "avgWinRoiPct": 87.49,
+        "avgLossRoiPct": -16.69
+      },
+      "t2Drop": {
+        "n": 41,
+        "wins": 8,
+        "winRatePct": 19.51,
+        "roiPct": -8.59,
+        "pnlBnb": -0.704644,
+        "costBnb": 8.2,
+        "medianRoiPct": -14.888365805702062,
+        "avgWinRoiPct": 34.84,
+        "avgLossRoiPct": -19.12
+      },
+      "t2Keep": {
+        "n": 17,
+        "wins": 5,
+        "winRatePct": 29.41,
+        "roiPct": 25.02,
+        "pnlBnb": 0.850651,
+        "costBnb": 3.4,
+        "medianRoiPct": -11.74083676303031,
+        "avgWinRoiPct": 126.57,
+        "avgLossRoiPct": -17.29
+      }
+    },
+    "note": "in-sample 线索；近期窗口 w0/w1 为主判据（旧窗仅稳健性背景）；所有门/阈值/策略改动必须走引擎五窗 A/B 与完整性三条全 0。"
+  },
+  "schemaVersion": 1,
+  "status": "skeptic_passed",
+  "createdAt": "2026-12-20T12:10:17.842Z",
+  "updatedAt": "2026-12-20T12:35:49.555Z",
+  "skepticVerdict": {
+    "schemaVersion": 1,
+    "agent": "loop-onchain-skeptic",
+    "runId": "loop-20261220-1130Z",
+    "stage": "pre_ab",
+    "proposalId": "P-20261220-4",
+    "verdict": "approve_for_ab",
+    "flags": [
+      "thin_sample",
+      "recent_thin_sample",
+      "multiple_testing",
+      "tail_risk",
+      "volume_drop",
+      "other:big_winner_drop_1",
+      "other:threshold_near_4",
+      "other:t1_drop_positive",
+      "other:bome_single_ticket_dependence",
+      "other:rejected_before_under_old_policy"
+    ],
+    "summary": "机制可解释：actTotalBnb15s>=3.9669 是对「临近买入点成交过热/追高」的门控，与 regular 判据 10s 成交额>=2.5 同向加强；零新键、实现正确。此前因重复提交、样本薄、缩量 64%/74%、BOME 单票依赖、误伤 1 个 bigWinner 被拒，按 2026-12-20 新哲学这些改为风险披露/A/B 观察项，批准进入单变量五窗 A/B 验证（若右尾误伤或召回损失不可接受则撤）。",
+    "factorMeaning": "actTotalBnb15s = 买点 fire 帧前 15 秒滑窗内买入+卖出总成交额（BNB）。它包含最近 10 秒（不是只算 5~15 秒前）；由 FA _activityEvents 计算、写点在 _applyWalletAggregation 钱包段（与 act 族同写点，实盘两阶段有已知 wallet 段残余滞后）。普通做市币类型判据已要求最近 10 秒 actTotalBnb >= 2.5；再叠加 15s 总成交额 >=3.9669 表示买点前 15 秒内成交更密集，是「临近买入点过热」的代理。",
+    "changeExplanation": "在 market_maker_regular_pit.policy.factorCheckArmActivate 末尾追加显式激活臂 mm_reg_act15s_overheated：fire 帧若 actTotalBnb15s >= 3.9669 拒（买点附近成交过热/追高段），否则放行。零新 FA 键、仅 policy 显式激活臂、不改主包买腿与类型判据；实际 A/B 会测「加这道过热门槛」是否改善收益及误伤多少。",
+    "reasoning": "①机制与因子含义：actTotalBnb15s 是 15 秒总成交额（含最近 10 秒），本次按用户理解明确为「临近买入点过热」门槛，不再使用旧提案「放量主要在 5~15 秒前」的错误说法；热度过高追高亏损的对手盘逻辑可理解。②数据：全窗 DROP 68 回合 26.47%/-2.22% vs KEEP 39 回合 41.03%/+30.88%，ΔROI +21.03pt；近期 DROP 29 回合 20.69%/-2.63% vs KEEP 10 回合，recent Δ +11.78pt；top5Drop=0、bigWinnerDrop=1（筷子 +0.238B/ROI 119%）。③风险：缩量 64%（近期 74%）是本轮最大召回代价，阈值 3.9669 贴近 4.0 且距 top 赢家不远，近期 KEEP 仅 10 回合且靠 BOME 单票，T1 DROP 为正（改善主要 T2+），前轮曾 reject。按 2026-12-20 用户新哲学：链上数据稀疏，skeptic 不能因样本薄/缩量/多重检验挡住能解释的策略；对效果较差的腿可以加门控，发现误伤再去掉——否则很多改进无法上线。故批准 A/B，但要求 A/B 必报缩量、top5/bigWinner/毕业误伤、w0/w1 与逐窗，并由 A/B 结果决定去留。④实现正确：零新键、policy 显式激活、不碰触发腿。结论：approve_for_ab。",
+    "requiredChanges": [],
+    "evidenceChecked": [
+      "plugins/strategy-loop/agents/loop-onchain-skeptic.md、docs/agent-playbooks/loop-onchain-skeptic.md、plugins/strategy-loop/skills/daily/references/agent-contracts.md、proposal-schema.md、docs/链上量化交易方法论.md（§0.3/§3.4/§4/§9）",
+      "strategy-loop-runs/loop-20261220-1130Z/proposals/P-20261220-4.json",
+      "strategy-loop-runs/loop-20261220-0709Z/proposals/P-20261220-2.json 与 skeptic/P-20261220-2.json（同键同阈值上轮 reject 全文：T1 DROP 38 回合 +0.35%、T2+ DROP 30 回合 −5.46%、BOME 单票依赖、阈值贴 羊来/筷子、缩量 64%/近期 74%、口径错配、多重检验等）",
+      "docs/strategy-loop-backlog.md（已否决表 loop-20261220-0709Z P-20261220-2 行；PT-2 行「关闭；同键再提需新机制证据（如 actTotalBnb15s − actTotalBnb10s 或比值）并先解决 T1 无效/单票依赖/缩量/右尾误伤」）",
+      "findings/pointtype-market_maker_regular_pit.json（factorScanCoverage 349/296/53、factorReview 296 键含 actTotalBnb15s high@3.9668898916079063 与 bestHigh 2.7080 directionEligible=false、improvementIdeas 282 含 PF-reg-278、notes/lessons/lossAnatomy：T1 49/T2 40/T3 13/T4 5、topWinners 羊来/FLAPPY/我羊你啊/中式英语/BOME/币安火种/筷子/4meme、triggerOrdinal 按全量 BUY 信号序）",
+      "analysis.json（market_maker_regular_pit 107 回合 / 34 胜 31.78% / ROI 9.85%；actTotalBnb15s high@3.9669 drop 68/26.47%/-2.22%/-0.3016B vs keep 39/41.03%/+30.88%/+2.4084B；Δ21.03；逐窗 drop w0 n13 -4.77、w1 n16 -0.89、w2 n16 +1.24、w3 n9 -8.29、w4 n14 -1.41；recent drop 29/20.69%/-2.63%/-0.1525B vs keep 10/40%/+13.22%/+0.2645B，Δ11.78；top5Drop 0、bigWinnerDrop 1；permutationP 0.0066/候选级 300 次；masksTested 31,716）",
+      "src/services/FourMemeFactorAggregator.js:6574-6710（_activityFactors：t15/W15=15s 半开窗与 cutoff=now-activityWinMs 的 act 10s 窗同趟累计，15s 包含最近 10s；_activityEvents 写点 :3777 在 _applyWalletAggregation 钱包段）",
+      "src/market-analysis/point-type-router.js（PT282；MM_REGULAR_PIT_CONDITION 含 actTotalBnb>=2.5；regular policy 21 臂清单无 actTotalBnb15s）与 src/market-analysis/factor-pre-buy-check.js（FP141；无该键臂）",
+      "docs/交易策略改进与Case台账.md（T428 actTotalBnb15s>=4.0 列 ΔROI 大但多为砍重触发/尾部裁剪、不作本轮主推、置换 p=0.68；T414 actTotalBnb15s>=5.22 仅次级/重触发侧；T338 bundlePumpExit actTotalBnb15s<1.9 卖侧 hot15；T430/T431 基线）与 docs/当前最优买卖策略.md",
+      "findings/market-regime.json（CW-6 w0/w1 薄样本与右尾薄）；baseline-run.json（PT282/FP141/SPT6/v175；recent w0+w1 199 票 ROI 8.09%）",
+      "说明：本会话无法 ssh 43.153.196.182（Permission denied），未执行 182 只读重查；数据以 RUN_DIR 产物、上轮 skeptic 记录与本地源码核对为准"
+    ],
+    "priorVerdict": "reject",
+    "priorFlags": [
+      "rejected_before",
+      "mechanism_weak",
+      "multiple_testing",
+      "tail_dependent",
+      "recent_thin_sample",
+      "trigger_dynamics",
+      "definition_changed",
+      "other:volume_drop_64pct_recent_74pct",
+      "other:near_integer_threshold_3.9669",
+      "other:threshold_hugs_top_winner",
+      "other:t1_drop_positive_only_t2_negative",
+      "other:mechanism_measure_mismatch",
+      "other:big_winner_mishit_1",
+      "other:BOME_single_ticket_dependence",
+      "other:graduation_misjury_unreported",
+      "other:trigger_ordinal_caliber_changed"
+    ],
+    "reviewPolicy": "lenient-2026-12-20",
+    "reviewedAt": "2026-12-20T12:35:49.555Z"
+  },
+  "factorMeaning": "actTotalBnb15s = 买点 fire 帧前 15 秒滑窗内买入+卖出总成交额（BNB）。它包含最近 10 秒（不是只算 5~15 秒前）；由 FA _activityEvents 计算、写点在 _applyWalletAggregation 钱包段（与 act 族同写点，实盘两阶段有已知 wallet 段残余滞后）。普通做市币类型判据已要求最近 10 秒 actTotalBnb >= 2.5；再叠加 15s 总成交额 >=3.9669 表示买点前 15 秒内成交更密集，是「临近买入点过热」的代理。",
+  "changeExplanation": "在 market_maker_regular_pit.policy.factorCheckArmActivate 末尾追加显式激活臂 mm_reg_act15s_overheated：fire 帧若 actTotalBnb15s >= 3.9669 拒（买点附近成交过热/追高段），否则放行。零新 FA 键、仅 policy 显式激活臂、不改主包买腿与类型判据；实际 A/B 会测「加这道过热门槛」是否改善收益及误伤多少。"
+}

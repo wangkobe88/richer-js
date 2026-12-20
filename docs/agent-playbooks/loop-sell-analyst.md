@@ -25,3 +25,5 @@
 ## 经验记录
 
 （首轮运行后由 loop-lead 追加）
+
+- [2026-12-20] [loop-20261220-1130Z] 本机 analyze-sell.cjs 4 处缺陷（allRounds 漏 hasSells、tradeTs 优先 created_at、虚拟 unit_price USD/token 需转 BNB、50-token .in() 超时/classifyRound 未回传价格）需先修；本轮唯一卖侧候选 SELL-1 bundlePumpExit 豁免 famous_hold 9/9 后续价更低（+0.8115B）已 approve_for_ab，薄样本与 T315 反证须在 A/B 核。

@@ -1,0 +1,818 @@
+{
+  "generatedAt": "2026-12-20T11:47:56.564Z",
+  "windows": {
+    "w0": {
+      "expId": "a388c325-65c5-4768-9681-169f922089a7",
+      "totals": {
+        "buySignals": 809,
+        "blockedSignals": 711,
+        "passSignals": 98,
+        "executedSignals": 98,
+        "tokens": 325,
+        "blockedTokens": 261
+      },
+      "arms": {
+        "mm_heavy_sell_pressure": {
+          "arm": "mm_heavy_sell_pressure",
+          "label": "砸盘出货·买前卖压偏重",
+          "category": "dumping",
+          "line": "blkNetBuyRatioPct<0%（最近 netBuyWinBlocks=20 个块号≈9s (Σ买−Σ卖)/(Σ买+Σ卖)×100，<0=卖额>买额）∧ currentVsLaunchPct>110%（低价≤+110%豁免）——激活=policy factorCheckArmActivate",
+          "anySignals": 30,
+          "anyTokens": 18,
+          "primarySignals": 30,
+          "primaryTokens": 18,
+          "soleSignals": 0,
+          "soleTokens": 0,
+          "solePointTypes": {},
+          "anyPointTypes": {
+            "market_maker_regular_pit": 21,
+            "mm_early_confirm": 7,
+            "mm_early_organic_momentum": 2
+          }
+        },
+        "mm_giant_buy_block": {
+          "arm": "mm_giant_buy_block",
+          "label": "组织性·巨大购买块",
+          "category": "organized",
+          "line": "maxBlockBuyBnb>=3B（单个区块内的买入总额，全史最大）——激活=policy factorCheckArmActivate",
+          "anySignals": 24,
+          "anyTokens": 8,
+          "primarySignals": 4,
+          "primaryTokens": 3,
+          "soleSignals": 2,
+          "soleTokens": 2,
+          "solePointTypes": {
+            "mm_early_organic_momentum": 2
+          },
+          "anyPointTypes": {
+            "market_maker_regular_pit": 11,
+            "mm_early_confirm": 8,
+            "mm_early_organic_momentum": 4,
+            "high_momentum_cool_turnover": 1
+          }
+        },
+        "mm_double_giant_block": {
+          "arm": "mm_double_giant_block",
+          "label": "组织性·双大捆绑块",
+          "category": "organized",
+          "line": "top2BlockBuyBnb>=2.6B（两个最大单块买入额之和，全史）——激活=policy factorCheckArmActivate",
+          "anySignals": 114,
+          "anyTokens": 44,
+          "primarySignals": 78,
+          "primaryTokens": 32,
+          "soleSignals": 1,
+          "soleTokens": 1,
+          "solePointTypes": {
+            "mm_early_confirm": 1
+          },
+          "anyPointTypes": {
+            "market_maker_regular_pit": 76,
+            "mm_early_confirm": 38
+          }
+        },
+        "mm_big_buyer_dumping": {
+          "arm": "mm_big_buyer_dumping",
+          "label": "出货·大单钱包已开始出货",
+          "category": "dumping",
+          "line": "单笔买入>=1.5B 的钱包在那笔之后又卖出>=2笔 且 最近一笔卖出距今<=10s——激活=policy factorCheckArmActivate",
+          "anySignals": 17,
+          "anyTokens": 7,
+          "primarySignals": 0,
+          "primaryTokens": 0,
+          "soleSignals": 0,
+          "soleTokens": 0,
+          "solePointTypes": {},
+          "anyPointTypes": {
+            "mm_early_confirm": 11,
+            "market_maker_regular_pit": 6
+          }
+        },
+        "mm_burst_then_dry": {
+          "arm": "mm_burst_then_dry",
+          "label": "点位形态·短时突拉后流动性消减",
+          "category": "entry",
+          "line": "maxBlockBuyBnb>=1.41B ∧ postPeakLiqPct<15%（一个区块的买入总额把价格短时顶上去，峰值那一秒之后每一秒的成交额只剩峰值的不到 15%——突拉之后买盘没跟上）——激活=policy factorCheckArmActivate",
+          "anySignals": 43,
+          "anyTokens": 26,
+          "primarySignals": 3,
+          "primaryTokens": 2,
+          "soleSignals": 0,
+          "soleTokens": 0,
+          "solePointTypes": {},
+          "anyPointTypes": {
+            "market_maker_regular_pit": 28,
+            "mm_early_confirm": 15
+          }
+        },
+        "mm_early_high_ath": {
+          "arm": "mm_early_high_ath",
+          "label": "点位形态·早买点历史最高已涨过高",
+          "category": "entry",
+          "line": "athVsFloorPct>=150%（历史最高可靠价较发行地板涨幅 >=150%——早买点位已在历史高位/曾冲高回落——激活=policy factorCheckArmActivate）",
+          "anySignals": 57,
+          "anyTokens": 36,
+          "primarySignals": 22,
+          "primaryTokens": 15,
+          "soleSignals": 8,
+          "soleTokens": 7,
+          "solePointTypes": {
+            "mm_early_confirm": 8
+          },
+          "anyPointTypes": {
+            "mm_early_confirm": 57
+          }
+        },
+        "mm_post_peak_dry": {
+          "arm": "mm_post_peak_dry",
+          "label": "点位形态·峰后流动性枯竭",
+          "category": "entry",
+          "line": "postPeakLiqPct < 16%（峰后流动性比：峰值秒之后有成交各秒成交额中位数 ÷ 峰值秒 ×100 <16%——最大一波流动性过去后买盘枯竭；键缺席 / 非有限数 fail-open——激活=policy factorCheckArmActivate，仅早买待确认 mm_early_confirm）",
+          "anySignals": 29,
+          "anyTokens": 20,
+          "primarySignals": 7,
+          "primaryTokens": 6,
+          "soleSignals": 5,
+          "soleTokens": 5,
+          "solePointTypes": {
+            "mm_early_confirm": 5
+          },
+          "anyPointTypes": {
+            "mm_early_confirm": 29
+          }
+        },
+        "mm_first_big_buy_stale": {
+          "arm": "mm_first_big_buy_stale",
+          "label": "点位形态·首个大买入块距今过久",
+          "category": "entry",
+          "line": "tokenAgeSecSinceFirstBigBuy08 > 20（首个块买入额 ≥0.8 BNB 的首个大买入块首笔 tick 至今 >20s 即拒；≤20s 放行；键缺席/非有限数 fail-open——激活=policy factorCheckArmActivate，仅早买待确认 mm_early_confirm）",
+          "anySignals": 12,
+          "anyTokens": 9,
+          "primarySignals": 1,
+          "primaryTokens": 1,
+          "soleSignals": 1,
+          "soleTokens": 1,
+          "solePointTypes": {
+            "mm_early_confirm": 1
+          },
+          "anyPointTypes": {
+            "mm_early_confirm": 12
+          }
+        },
+        "mm_holder_recent4_weak": {
+          "arm": "mm_holder_recent4_weak",
+          "label": "参与结构·最近4块持有者上涨步数不足",
+          "category": "participation",
+          "line": "holderTrendRecent4RiseCount < 3（最近 4 次块间变更中持币数严格上涨步数 ≤2=最近 4 块上涨不足 3 步；不足 5 个块点 / 键缺席 / 非有限数 fail-open——激活=policy factorCheckArmActivate，仅普通做市币）",
+          "anySignals": 108,
+          "anyTokens": 78,
+          "primarySignals": 13,
+          "primaryTokens": 11,
+          "soleSignals": 12,
+          "soleTokens": 10,
+          "solePointTypes": {
+            "market_maker_regular_pit": 12
+          },
+          "anyPointTypes": {
+            "market_maker_regular_pit": 108
+          }
+        },
+        "high_hold_60s_band": {
+          "arm": "high_hold_60s_band",
+          "label": "点位形态·60秒涨幅不在缓慢抬升带",
+          "category": "entry",
+          "line": "chg60Pct >= 0 AND chg60Pct <= 15（只放行 60 秒涨幅 ∈ [0,15] 的缓慢抬升；<0 仍在下跌 或 >15 已急拉追高都拒——激活=policy factorCheckArmActivate）",
+          "anySignals": 210,
+          "anyTokens": 103,
+          "primarySignals": 167,
+          "primaryTokens": 87,
+          "soleSignals": 40,
+          "soleTokens": 32,
+          "solePointTypes": {
+            "high_hold_retail": 40
+          },
+          "anyPointTypes": {
+            "high_hold_retail": 210
+          }
+        },
+        "high_hold_ma60_deep_fall": {
+          "arm": "high_hold_ma60_deep_fall",
+          "label": "点位形态·买前1分钟均价深跌反抽",
+          "category": "entry",
+          "line": "priceMa60SlopePct < -15%（近 60s 均笔价 vs 前 60s 均笔价涨跌 % < -15%——买点前 1 分钟整体均价仍在深跌，近 5 秒反弹只是下跌途中反抽；键缺席 / 非有限数 fail-open——激活=policy factorCheckArmActivate）",
+          "anySignals": 62,
+          "anyTokens": 44,
+          "primarySignals": 4,
+          "primaryTokens": 4,
+          "soleSignals": 1,
+          "soleTokens": 1,
+          "solePointTypes": {
+            "high_hold_retail": 1
+          },
+          "anyPointTypes": {
+            "high_hold_retail": 62
+          }
+        },
+        "high_hold_holder_shrink": {
+          "arm": "high_hold_holder_shrink",
+          "label": "参与结构·峰后持币人数净减少",
+          "category": "participation",
+          "line": "holdersNow − holdersAtHigh <= -5 或 降幅 <= -10%（买点时刻持币地址数较历史最高价所在秒结束时净减少 ≥5 个钱包 或 降幅 ≥10%——峰后前期持币者派发、新进散户补不满，高位站不住/没有足够用户接；缺证据 fail-open——激活=policy factorCheckArmActivate）",
+          "anySignals": 90,
+          "anyTokens": 51,
+          "primarySignals": 11,
+          "primaryTokens": 9,
+          "soleSignals": 5,
+          "soleTokens": 4,
+          "solePointTypes": {
+            "high_hold_retail": 5
+          },
+          "anyPointTypes": {
+            "high_hold_retail": 90
+          }
+        },
+        "mm_first_big_buy_blocks": {
+          "arm": "mm_first_big_buy_blocks",
+          "label": "活跃度·首个大买入块后有交易块数不足",
+          "category": "liquidity",
+          "line": "tradedBlkCountSinceFirstBigBuy05 < 5 OR tradedBlkCountSinceFirstBigBuy08 < 5（首个大买入块=块买入额 ≥0.5 / 0.8 BNB 的首个块；自该块起有交易块数 <5 的一个成立即拒；两键各自键缺席 / 非有限数 fail-open——激活=policy factorCheckArmActivate，仅早买待确认 mm_early_confirm）",
+          "anySignals": 21,
+          "anyTokens": 21,
+          "primarySignals": 10,
+          "primaryTokens": 10,
+          "soleSignals": 9,
+          "soleTokens": 9,
+          "solePointTypes": {
+            "mm_early_confirm": 9
+          },
+          "anyPointTypes": {
+            "mm_early_confirm": 21
+          }
+        },
+        "mm_holder_stall": {
+          "arm": "mm_holder_stall",
+          "label": "参与结构·持有人增长停滞",
+          "category": "participation",
+          "line": "holderTrendMedianUp == 0（最近 8 块 ≈4 秒内持有人数中位数没有上升——持有者已停涨/开始退出，庄家停手、接力断了；大涨票的持有人数在买点前必然上升）——激活=policy factorCheckArmActivate",
+          "anySignals": 47,
+          "anyTokens": 35,
+          "primarySignals": 14,
+          "primaryTokens": 13,
+          "soleSignals": 1,
+          "soleTokens": 1,
+          "solePointTypes": {
+            "market_maker_regular_pit": 1
+          },
+          "anyPointTypes": {
+            "market_maker_regular_pit": 34,
+            "mm_early_confirm": 12,
+            "mm_early_organic_momentum": 1
+          }
+        },
+        "mm_machine_net_buy_heavy": {
+          "arm": "mm_machine_net_buy_heavy",
+          "label": "组织性协同·买前机器净买过重",
+          "category": "organized",
+          "line": "machineNetBuy180 >= 0.45B（买前 180 秒机器钱包（静态名单 arbitrager/sandwich_bot）净买入额，买 + 卖 −；机器净买过大=短期易被砸/做市方要先洗出去；键缺席/非有限数 fail-open——激活=policy factorCheckArmActivate 显式列出才拦）",
+          "anySignals": 55,
+          "anyTokens": 31,
+          "primarySignals": 1,
+          "primaryTokens": 1,
+          "soleSignals": 1,
+          "soleTokens": 1,
+          "solePointTypes": {
+            "market_maker_regular_pit": 1
+          },
+          "anyPointTypes": {
+            "market_maker_regular_pit": 55
+          }
+        },
+        "high_hold_long_gap": {
+          "arm": "high_hold_long_gap",
+          "label": "流动性·买前长断档",
+          "category": "liquidity",
+          "line": "maxTickGapSec>=300s ∧ secSinceLastLongTickGap<600s（全史最长 tick 静默 ≥5 分钟且最近一次 ≥300s 断档结束距买点不足 10 分钟＝活跃度尚未恢复；买入前已恢复交易 ≥10 分钟不拦——激活=policy factorCheckArmActivate）",
+          "anySignals": 16,
+          "anyTokens": 8,
+          "primarySignals": 14,
+          "primaryTokens": 6,
+          "soleSignals": 0,
+          "soleTokens": 0,
+          "solePointTypes": {},
+          "anyPointTypes": {
+            "high_hold_retail": 16
+          }
+        },
+        "high_hold_thin_roundtrip": {
+          "arm": "high_hold_thin_roundtrip",
+          "label": "反作弊识别·原数往返微单撑线",
+          "category": "anti_cheat",
+          "line": "exactRoundTripSellSharePct>=60% ∧ crossWalletExactSellCount>=2 ∧ actAvgTradeBnb / marketAvgTradeBnb10m <= 0.3（卖单中「原数卖回」占比 ≥60% 且跨地址同额配对卖单 ≥2 笔〔原数买回原数卖回=对倒刷量〕∧ 笔均成交额 ≤ 全市场 10 分钟笔均的 30%〔微单撑笔数、金额撑不起线〕——激活=policy factorCheckArmActivate）",
+          "anySignals": 30,
+          "anyTokens": 21,
+          "primarySignals": 13,
+          "primaryTokens": 11,
+          "soleSignals": 8,
+          "soleTokens": 6,
+          "solePointTypes": {
+            "high_hold_retail": 8
+          },
+          "anyPointTypes": {
+            "high_hold_retail": 30
+          }
+        },
+        "high_hold_gap90": {
+          "arm": "high_hold_gap90",
+          "label": "流动性·交易途中90秒空窗",
+          "category": "liquidity",
+          "line": "maxTickGapAfter20TradesSec>90s ∧ famousLifetimeBuyBnb<1（空窗开始前累计交易>20 笔后出现 >90s 无成交空窗 ∧ famous 累计买入不足 1.0＝既非前期薄盘、也非高热 famous 票；前期 20 笔内空窗不计 / 键缺席 fail-open——激活=policy factorCheckArmActivate，仅 high_hold_retail）",
+          "anySignals": 67,
+          "anyTokens": 28,
+          "primarySignals": 6,
+          "primaryTokens": 4,
+          "soleSignals": 6,
+          "soleTokens": 4,
+          "solePointTypes": {
+            "high_hold_retail": 6
+          },
+          "anyPointTypes": {
+            "high_hold_retail": 67
+          }
+        },
+        "stuffing_gate": {
+          "arm": "stuffing_gate",
+          "label": "BP77·同块等额塞单",
+          "category": "organized",
+          "line": "同一区块 ∧ 金额四位小数全等 ∧ ≥8 钱包（BP 门，纯代码）",
+          "anySignals": 19,
+          "anyTokens": 5,
+          "primarySignals": 0,
+          "primaryTokens": 0,
+          "soleSignals": 1,
+          "soleTokens": 1,
+          "solePointTypes": {
+            "mm_early_confirm": 1
+          },
+          "anyPointTypes": {
+            "high_hold_retail": 10,
+            "market_maker_regular_pit": 6,
+            "mm_early_confirm": 2,
+            "market_maker_late_pit": 1
+          }
+        },
+        "mm_pulse_leg": {
+          "arm": "mm_pulse_leg",
+          "label": "点位形态·上涨腿一跳成形",
+          "category": "entry",
+          "line": "riseConcentrationPct>=98%——腿的涨幅全部落在一个 10 秒桶里；做市币的上涨腿几乎都短于 10 秒，实际判的是「腿起点那一笔是该秒最后一笔：同一秒没人接盘、下一秒才反弹」或一跳型腿——激活=policy factorCheckArmActivate",
+          "anySignals": 89,
+          "anyTokens": 70,
+          "primarySignals": 48,
+          "primaryTokens": 40,
+          "soleSignals": 18,
+          "soleTokens": 17,
+          "solePointTypes": {
+            "market_maker_regular_pit": 18
+          },
+          "anyPointTypes": {
+            "market_maker_regular_pit": 89
+          }
+        },
+        "mm_big_block_buy": {
+          "arm": "mm_big_block_buy",
+          "label": "点位形态·单块大买单拉盘",
+          "category": "entry",
+          "line": "maxBlockBuyBnb>=1.35B（单个区块内的买入总额，全史最大——一个块里的大买单把价格顶上去、买点接在拉盘块顶部）——激活=policy factorCheckArmActivate",
+          "anySignals": 109,
+          "anyTokens": 45,
+          "primarySignals": 8,
+          "primaryTokens": 5,
+          "soleSignals": 4,
+          "soleTokens": 3,
+          "solePointTypes": {
+            "market_maker_regular_pit": 4
+          },
+          "anyPointTypes": {
+            "market_maker_regular_pit": 109
+          }
+        },
+        "mm_exact_roundtrip": {
+          "arm": "mm_exact_roundtrip",
+          "label": "反作弊识别·原数买回原数卖回",
+          "category": "anti_cheat",
+          "line": "exactRoundTripSellSharePct>=60% ∧ crossWalletExactSellCount>=2（卖单中「原数卖回」占比——卖出 token 量与此前某笔买入 tick 精确相等〔同钱包=原数往返平仓 / 跨地址=同额配对搬运〕——≥60% 且跨地址同额配对卖单 ≥2 笔：买入的筹码又被原数卖回=对倒刷量——激活=policy factorCheckArmActivate）",
+          "anySignals": 30,
+          "anyTokens": 15,
+          "primarySignals": 10,
+          "primaryTokens": 7,
+          "soleSignals": 4,
+          "soleTokens": 2,
+          "solePointTypes": {
+            "mm_early_organic_momentum": 4
+          },
+          "anyPointTypes": {
+            "market_maker_regular_pit": 25,
+            "mm_early_organic_momentum": 4,
+            "market_maker_late_pit": 1
+          }
+        },
+        "mm_early_real_holders_thin": {
+          "arm": "mm_early_real_holders_thin",
+          "label": "参与结构·早买真实持币者过少",
+          "category": "participation",
+          "line": "holdersExSybil <= 9（净持仓钱包数扣除 sybil 大簇正净持仓钱包后的真实持币钱包 ≤9=筹码未扩散/真实散户参与不足；键缺席/非有限数 fail-open——激活=policy factorCheckArmActivate 显式列出才拦）",
+          "anySignals": 16,
+          "anyTokens": 15,
+          "primarySignals": 6,
+          "primaryTokens": 5,
+          "soleSignals": 6,
+          "soleTokens": 5,
+          "solePointTypes": {
+            "mm_early_confirm": 6
+          },
+          "anyPointTypes": {
+            "mm_early_confirm": 16
+          }
+        },
+        "mm_fast_block_pull": {
+          "arm": "mm_fast_block_pull",
+          "label": "点位形态·区块角度拉盘过快",
+          "category": "entry",
+          "line": "tradedBlkChg10Pct>=50%（最近 10 个有交易的块的区间涨幅——台阶没走几级、价格已经上去一大截，买点在急拉的顶上）——激活=policy factorCheckArmActivate",
+          "anySignals": 51,
+          "anyTokens": 46,
+          "primarySignals": 31,
+          "primaryTokens": 28,
+          "soleSignals": 4,
+          "soleTokens": 4,
+          "solePointTypes": {
+            "market_maker_regular_pit": 4
+          },
+          "anyPointTypes": {
+            "market_maker_regular_pit": 42,
+            "mm_early_confirm": 9
+          }
+        },
+        "mm_dev_partial_sell": {
+          "arm": "mm_dev_partial_sell",
+          "label": "参与结构·dev 自买仓已部分减持（留存 50%~75%）",
+          "category": "participation",
+          "line": "devSelfBuySupplyPct >= 7.5 ∧ devHoldSupplyPct >= 6 ∧ devHoldSupplyPct > devSelfBuySupplyPct × 50% ∧ devHoldSupplyPct <= devSelfBuySupplyPct × 75% + ε（dev 创建交易自买 ≥7.5% 总供应 ∧ 到买点 dev 当前持仓 ≥6% 总供应 ∧ 已卖出 25%~50% 自买仓、仍留存 50%~75%——庄已开始分批出货且仍握大额抛压=弱庄边拉边出；任一键缺席 / 非有限数 fail-open——激活=policy factorCheckArmActivate，做市系四类型）",
+          "anySignals": 24,
+          "anyTokens": 14,
+          "primarySignals": 6,
+          "primaryTokens": 5,
+          "soleSignals": 3,
+          "soleTokens": 3,
+          "solePointTypes": {
+            "mm_early_organic_momentum": 3
+          },
+          "anyPointTypes": {
+            "market_maker_regular_pit": 16,
+            "mm_early_confirm": 4,
+            "mm_early_organic_momentum": 3,
+            "market_maker_late_pit": 1
+          }
+        },
+        "high_hold_mean180_premium": {
+          "arm": "high_hold_mean180_premium",
+          "label": "点位形态·近180秒均价升水过高",
+          "category": "entry",
+          "line": "priceVsMean180Pct > 12%（买点价较近 180 秒可靠成交均笔价的升水 >12% → 拒：高过横盘期均笔价 12% 以上=追在站住后再脉冲的顶端——激活=policy factorCheckArmActivate）",
+          "anySignals": 74,
+          "anyTokens": 45,
+          "primarySignals": 9,
+          "primaryTokens": 8,
+          "soleSignals": 6,
+          "soleTokens": 5,
+          "solePointTypes": {
+            "high_hold_retail": 6
+          },
+          "anyPointTypes": {
+            "high_hold_retail": 74
+          }
+        },
+        "high_hold_peak_dry": {
+          "arm": "high_hold_peak_dry",
+          "label": "点位形态·冲高后流动性缩水",
+          "category": "entry",
+          "line": "postPeakLiqPct<=8% ∧ athVsLaunchPct>=100% ∧ relTrades60s<=25（冲高后峰后流动性缩水 ∧ 近 60s 成交稀疏——激活=policy factorCheckArmActivate）",
+          "anySignals": 91,
+          "anyTokens": 44,
+          "primarySignals": 91,
+          "primaryTokens": 44,
+          "soleSignals": 13,
+          "soleTokens": 12,
+          "solePointTypes": {
+            "high_hold_retail": 13
+          },
+          "anyPointTypes": {
+            "high_hold_retail": 91
+          }
+        },
+        "mm_low_block_liquidity": {
+          "arm": "mm_low_block_liquidity",
+          "label": "活跃度流动性·单块成交额过小弱庄",
+          "category": "liquidity",
+          "line": "blockLiquidityMedBnb <= 0.22B（有交易块成交额中位 ≤0.22 BNB——块数多而单块额度小=零散小单慢磨弱庄）∧ 豁免：buyCountRatioPct>=73.9 ∧ bigBuyersCount>=8（买笔占比高、卖压轻 ∧ 0.19B 级大户 ≥8 在场）——激活=policy factorCheckArmActivate，仅普通做市币",
+          "anySignals": 40,
+          "anyTokens": 25,
+          "primarySignals": 13,
+          "primaryTokens": 10,
+          "soleSignals": 3,
+          "soleTokens": 3,
+          "solePointTypes": {
+            "market_maker_regular_pit": 3
+          },
+          "anyPointTypes": {
+            "market_maker_regular_pit": 40
+          }
+        },
+        "mm_top2_bundle_hold_low": {
+          "arm": "mm_top2_bundle_hold_low",
+          "label": "参与结构·前两大捆绑簇持仓过低",
+          "category": "participation",
+          "line": "top2BundleClusterHoldCircPct <= 32.3 ∧ famousLifetimeBuyBnb < 1（前两大捆绑簇持仓占流通 ≤32.3% 且 famous 买入不足 1 BNB=涨幅靠少数大捆绑拉起、散户承接不够 → 拒；famous 高热 ≥1 BNB 豁免；键缺席/非有限数 fail-open——激活=policy factorCheckArmActivate 显式列出才拦）",
+          "anySignals": 6,
+          "anyTokens": 5,
+          "primarySignals": 4,
+          "primaryTokens": 3,
+          "soleSignals": 4,
+          "soleTokens": 3,
+          "solePointTypes": {
+            "market_maker_late_pit": 4
+          },
+          "anyPointTypes": {
+            "market_maker_late_pit": 6
+          }
+        },
+        "mm_holder_fast_drawdown_rebound": {
+          "arm": "mm_holder_fast_drawdown_rebound",
+          "label": "参与结构·持有者快速深回撤又拉回",
+          "category": "participation",
+          "line": "holderFastDrawdownHit == 1（running-peak 持有者回撤绝对 ≥3 ∧ 回撤跨真实区块 ≤3 ∧ 谷底→首次收回前高(>=peak) ≤4 真实区块且 ≤2000ms ∧ 谷底→收回窗口内最大单块回升 ≥5；块点不足 / 键缺席 fail-open——激活=policy factorCheckArmActivate，仅早买待确认 mm_early_confirm）",
+          "anySignals": 4,
+          "anyTokens": 2,
+          "primarySignals": 0,
+          "primaryTokens": 0,
+          "soleSignals": 0,
+          "soleTokens": 0,
+          "solePointTypes": {},
+          "anyPointTypes": {
+            "mm_early_confirm": 4
+          }
+        },
+        "mm_first_block_pump_fade": {
+          "arm": "mm_first_block_pump_fade",
+          "label": "点位形态·首块急拉后买盘衰减",
+          "category": "entry",
+          "line": "firstBlockRiseFromLaunchPct>=50% ∧ firstBlockBuyAmountSharePct>=25%（首块相对发布价锚已涨 >=50% 且首块买入额占截至买点总买入额 >=25%——首块把价格拉完、之后买盘/流动性衰减——激活=policy factorCheckArmActivate）",
+          "anySignals": 13,
+          "anyTokens": 11,
+          "primarySignals": 2,
+          "primaryTokens": 2,
+          "soleSignals": 1,
+          "soleTokens": 1,
+          "solePointTypes": {
+            "market_maker_regular_pit": 1
+          },
+          "anyPointTypes": {
+            "market_maker_regular_pit": 13
+          }
+        },
+        "mm_multi_wallet_bundle": {
+          "arm": "mm_multi_wallet_bundle",
+          "label": "参与结构·小额多钱包捆绑买盘占比过高",
+          "category": "participation",
+          "line": "bundle4WalletBuyerSharePct>=60% ∧ bundle4WalletPerWalletMedianBnb<0.14（买入钱包中在「同块 >=4 个买入钱包」的块里买过的钱包占比 >=60% ∧ 这些块内每钱包买入额中位 <0.14 BNB——小额多钱包捆绑为主（庄无钱）、缺少独立散户参与；大额捆绑（每钱包买额中位 >=0.14 BNB）豁免；含 fire 所在当前块——激活=policy factorCheckArmActivate）",
+          "anySignals": 45,
+          "anyTokens": 25,
+          "primarySignals": 13,
+          "primaryTokens": 10,
+          "soleSignals": 5,
+          "soleTokens": 4,
+          "solePointTypes": {
+            "market_maker_regular_pit": 5
+          },
+          "anyPointTypes": {
+            "market_maker_regular_pit": 45
+          }
+        },
+        "high_hold_thin_turnover": {
+          "arm": "high_hold_thin_turnover",
+          "label": "活跃度流动性·高市值低换手空心",
+          "category": "liquidity",
+          "line": "marketCap >= 12 ∧ actTotalBnb60s / marketCap < 3%（高市值 ≥12 BNB ∧ 近 60 秒成交额不足市值 3%——换手撑不起市值、高价线靠少量成交撑着——激活=policy factorCheckArmActivate）",
+          "anySignals": 30,
+          "anyTokens": 20,
+          "primarySignals": 7,
+          "primaryTokens": 5,
+          "soleSignals": 6,
+          "soleTokens": 4,
+          "solePointTypes": {
+            "high_hold_retail": 6
+          },
+          "anyPointTypes": {
+            "high_hold_retail": 30
+          }
+        },
+        "mm_tail_quiet": {
+          "arm": "mm_tail_quiet",
+          "label": "活跃度流动性·买点前尾窗买盘空白",
+          "category": "liquidity",
+          "line": "tailBuyBnb6s <= 0.99B ∧ prevTickGapBlocks >= 5（买点前最近 6 秒累计买单额 ≤0.99 BNB 连续买盘很薄 ∧ 紧邻买点有空块（上一笔 tick→当前块块差 ≥5＝中间至少空 4 块）——购买力空白 + 空窗断档同时成立（单看买盘额会误杀无空窗票，FP108 五窗 A/B Δ净 −1.3112B）；任一键缺席 / 非有限数 fail-open——激活=policy factorCheckArmActivate）",
+          "anySignals": 4,
+          "anyTokens": 4,
+          "primarySignals": 3,
+          "primaryTokens": 3,
+          "soleSignals": 1,
+          "soleTokens": 1,
+          "solePointTypes": {
+            "market_maker_regular_pit": 1
+          },
+          "anyPointTypes": {
+            "market_maker_regular_pit": 4
+          }
+        },
+        "mm_holder_recent4_no_growth": {
+          "arm": "mm_holder_recent4_no_growth",
+          "label": "参与结构·最近4个有成交块持有者净不增长",
+          "category": "participation",
+          "line": "holderRecent4BlockNetChange <= 0（最近 4 个有成交块：最新块持有者数 − 4 块前持有者数 ≤0=买点前 4 块持有者净不增长；不足 5 个块点 / 键缺席 / 非有限数 fail-open——激活=policy factorCheckArmActivate，仅早买待确认 mm_early_confirm）",
+          "anySignals": 23,
+          "anyTokens": 21,
+          "primarySignals": 2,
+          "primaryTokens": 2,
+          "soleSignals": 1,
+          "soleTokens": 1,
+          "solePointTypes": {
+            "mm_early_confirm": 1
+          },
+          "anyPointTypes": {
+            "mm_early_confirm": 21,
+            "high_momentum_cool_turnover": 1,
+            "mm_early_organic_momentum": 1
+          }
+        },
+        "mm_notorious_holder": {
+          "arm": "mm_notorious_holder",
+          "label": "famous 行为·臭名昭著钱包重仓",
+          "category": "famous",
+          "line": "notoriousWalletCircPct>=10% ∧ notoriousWalletSupplyPct>=5%（流通与总供应量口径同时过线）——激活=policy factorCheckArmActivate",
+          "anySignals": 43,
+          "anyTokens": 18,
+          "primarySignals": 38,
+          "primaryTokens": 17,
+          "soleSignals": 3,
+          "soleTokens": 3,
+          "solePointTypes": {
+            "market_maker_regular_pit": 3
+          },
+          "anyPointTypes": {
+            "market_maker_regular_pit": 37,
+            "mm_early_confirm": 6
+          }
+        },
+        "mm_thin_main_blocks": {
+          "arm": "mm_thin_main_blocks",
+          "label": "组织性·前期主买波次超小额多钱包捆绑",
+          "category": "organized",
+          "line": "launchBuyBundleWaves>=2 ∧ launchBundleWaveMinWallets>=8 ∧ launchBundleWaveMaxWalletBnb<=0.17B（≥2 个前期捆绑波次 ∧ 最早两波次块较小钱包数 ≥8 ∧ 最早两波次块单钱包买入额最大值 ≤0.17 BNB——两个最前期主买波次块都是超多钱包捆绑 × 每钱包超小额（最大值口径：一个大额混着若干超小额不误伤）=穷庄批量小额扫单、拉不起来倾向同块集中砸盘；T391 改每钱包最大值口径取代块总额≤0.79——14 钱包×0.07 块总额 0.99 会越过总额线；任一键缺席 / 非有限数 fail-open——激活=policy factorCheckArmActivate）",
+          "anySignals": 6,
+          "anyTokens": 2,
+          "primarySignals": 0,
+          "primaryTokens": 0,
+          "soleSignals": 0,
+          "soleTokens": 0,
+          "solePointTypes": {},
+          "anyPointTypes": {
+            "market_maker_regular_pit": 5,
+            "mm_early_confirm": 1
+          }
+        },
+        "mm_early_low_exact_sell": {
+          "arm": "mm_early_low_exact_sell",
+          "label": "参与结构·早买前原数卖回占比过低",
+          "category": "participation",
+          "line": "exactRoundTripSellSharePct<20%（卖单中原数卖回笔数占比 <20%——有卖单但极少/没有原数卖回，缺乏原数接盘/纯散卖出货；无卖单 null fail-open——激活=policy factorCheckArmActivate）",
+          "anySignals": 28,
+          "anyTokens": 20,
+          "primarySignals": 10,
+          "primaryTokens": 7,
+          "soleSignals": 6,
+          "soleTokens": 5,
+          "solePointTypes": {
+            "mm_early_confirm": 6
+          },
+          "anyPointTypes": {
+            "mm_early_confirm": 27,
+            "high_momentum_cool_turnover": 1
+          }
+        },
+        "high_hold_near_peak_high_cap": {
+          "arm": "high_hold_near_peak_high_cap",
+          "label": "点位形态·高市值贴近峰顶",
+          "category": "entry",
+          "line": "marketCap >= 20 ∧ mcapFromPeakPct <= 20%（当前市值 ≥20 BNB ∧ 现价距全史最高价回撤 ≤20%——高市值贴着历史峰顶买＝高点接盘、没有性价比；键缺席 / 非有限数 fail-open——激活=policy factorCheckArmActivate）",
+          "anySignals": 43,
+          "anyTokens": 29,
+          "primarySignals": 2,
+          "primaryTokens": 2,
+          "soleSignals": 1,
+          "soleTokens": 1,
+          "solePointTypes": {
+            "high_hold_retail": 1
+          },
+          "anyPointTypes": {
+            "high_hold_retail": 43
+          }
+        },
+        "mm_no_buyer_after_first_wave": {
+          "arm": "mm_no_buyer_after_first_wave",
+          "label": "参与结构·首时点大买入后无像样买家",
+          "category": "participation",
+          "line": "launchFirstSecondBuyBnb >= 1.47 ∧ launchPostFirstSecondMaxWalletBuyBnb < 0.21（首时点=首块所在 block_time 秒内同秒块的买入 BNB 合计；首时点外最大单钱包=首买块不在首时点块集合内的钱包累计买入额最大值——首波大买入之后没有任何像样买家、只剩小额捆绑（≈作弊者）；任一键缺席 / 非有限数 fail-open——激活=policy factorCheckArmActivate，仅早买待确认）",
+          "anySignals": 5,
+          "anyTokens": 4,
+          "primarySignals": 4,
+          "primaryTokens": 3,
+          "soleSignals": 2,
+          "soleTokens": 1,
+          "solePointTypes": {
+            "mm_early_confirm": 2
+          },
+          "anyPointTypes": {
+            "mm_early_confirm": 5
+          }
+        },
+        "mm_uniform_buy_amount": {
+          "arm": "mm_uniform_buy_amount",
+          "label": "组织性协同·买单额度同区间（单庄分仓）",
+          "category": "organized",
+          "line": "buyAmountCoreRatio <= 2.2 ∧ buyAmountCoreCount >= 10（核心带=去尘 ≥0.01 且金额 ≥ 中位买额 0.5 倍的买单；核心带最大买额 ÷ 最小买额 ≤2.2 且笔数 ≥10——多钱包分仓统一额度买单全部挤在同一窄区间、没有大额也没有超小额离散=单庄批量分派；任一键缺席 / 非有限数 fail-open——激活=policy factorCheckArmActivate，做市系四类型）",
+          "anySignals": 4,
+          "anyTokens": 3,
+          "primarySignals": 2,
+          "primaryTokens": 2,
+          "soleSignals": 1,
+          "soleTokens": 1,
+          "solePointTypes": {
+            "mm_early_confirm": 1
+          },
+          "anyPointTypes": {
+            "market_maker_regular_pit": 3,
+            "mm_early_confirm": 1
+          }
+        },
+        "mm_micro_bundle_streak": {
+          "arm": "mm_micro_bundle_streak",
+          "label": "组织性协同·连续小额多钱包捆绑块",
+          "category": "organized",
+          "line": "microBundleBlockStreak >= 3（连续 ≥3 个相邻块（块号+1）每块同块 ≥6 个买入钱包 ∧ 该块每钱包买入额中位 ≤0.08 BNB——批量钱包脚本循环小额扫单、买盘非真实散户；键缺席 / 非有限数 fail-open——激活=policy factorCheckArmActivate，做市系四类型）",
+          "anySignals": 4,
+          "anyTokens": 1,
+          "primarySignals": 2,
+          "primaryTokens": 1,
+          "soleSignals": 0,
+          "soleTokens": 0,
+          "solePointTypes": {},
+          "anyPointTypes": {
+            "market_maker_regular_pit": 3,
+            "mm_early_confirm": 1
+          }
+        },
+        "dev_unwound": {
+          "arm": "dev_unwound",
+          "label": "参与结构·dev 自买未清仓",
+          "category": "participation",
+          "line": "devSelfBuySupplyPct>=7.5% ∧（留存比 devHoldSupplyPct/自买 >=50%〔还没走，未来抛压〕∨ devHoldSupplyPct<=1%〔已全卖光，抛压已现〕）——只豁免「卖一部分仍留一部分」的中间区间（0<留存<50%）——激活=policy factorCheckArmActivate",
+          "anySignals": 1,
+          "anyTokens": 1,
+          "primarySignals": 1,
+          "primaryTokens": 1,
+          "soleSignals": 0,
+          "soleTokens": 0,
+          "solePointTypes": {},
+          "anyPointTypes": {
+            "high_momentum_cool_turnover": 1
+          }
+        },
+        "mm_launch_break_big_age": {
+          "arm": "mm_launch_break_big_age",
+          "label": "点位形态·破发且首个大买入块距今过久",
+          "category": "entry",
+          "line": "minVsFirstPricePct < 0 AND tokenAgeSecSinceFirstBigBuy08 > 11（历史最低可靠价跌破首笔成交价=破发 ∧ B0=0.8 首个大买入块距今 >11s=长期交易后破发；任一键缺席/非有限数 fail-open——激活=policy factorCheckArmActivate，仅早买待确认 mm_early_confirm）",
+          "anySignals": 3,
+          "anyTokens": 2,
+          "primarySignals": 0,
+          "primaryTokens": 0,
+          "soleSignals": 0,
+          "soleTokens": 0,
+          "solePointTypes": {},
+          "anyPointTypes": {
+            "mm_early_confirm": 3
+          }
+        }
+      }
+    }
+  }
+}

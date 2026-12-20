@@ -1,0 +1,46 @@
+{
+  "schemaVersion": 1,
+  "agent": "loop-onchain-skeptic",
+  "runId": "loop-20261220-1130Z",
+  "stage": "pre_ab",
+  "proposalId": "P-20261220-6",
+  "verdict": "approve_for_ab",
+  "flags": [
+    "thin_sample",
+    "recent_thin_sample",
+    "multiple_testing",
+    "tail_risk",
+    "other:analysis_script_patch_uncommitted",
+    "other:counterfactual_price_proxy",
+    "other:historical_contra_T315x3"
+  ],
+  "summary": "批准进入单变量五窗 A/B：bundlePumpExit 是作弊离场全清腿，被 famous_hold 在场门拖到更低离场价；机制真实、改动范围仅 famous_hold 单项豁免、与 T390 做市破位 famous 豁免先例一致；样本薄（9 回合，recent 5）、反事实用最终卖价近似、历史 T315 续三有相反证据，均列为 A/B 必报风险，由引擎结果裁决。",
+  "factorMeaning": "bundlePumpExit 是主包卖腿（sell_16_2）：入场后出现 ≥2 个相邻时间近的捆绑拉盘簇（同块 ≥5 钱包买入、簇合计 ≥0.2 BNB）、最新一笔 tick 为卖出（anchorTickIsBuy==0）且近 15s 成交额 <1.9 BNB 的冷票时，立即全清（bypassDebounce）。famous_hold 是卖出过滤门中的在场门：famous 名单钱包近 180s 大买或仍持仓且 180s 内有新入场时，拦截普通卖信号。",
+  "changeExplanation": "在卖出过滤门层对 bundlePumpExit 腿单独豁免 famous_hold（仅此一臂）：当卖信号由 bundlePumpExit 触发时，famous_hold 行记 exempt（如 bundle_pump）不拦截；smart_hold/machine_hold/recovery_hold/strong_downtrend_hold/stall_quiet_hold/activity_hold 全不动，famous+smart 双拦仍保持拦截。零策略包/零新 FA 键/PT/FP/SPT 不变，仅改 sell-gate-layer 与标签/单测。",
+  "reasoning": "①机制：bundlePumpExit 是识别到入场后两次近邻捆绑拉盘+转卖出的作弊离场腿，应快速离场；famous_hold 是「famous 仍持有/刚买则等一等」的在场保护，不应拦作弊硬离场腿。前者是离场信号、后者保护在场，逻辑冲突可解释。②数据：famous_hold 单独拦截的 bundlePumpExit 9 个唯一回合（w0 2/w1 3/w2 3/w4 1），9/9 后续离场价低于被拦价，反事实增厚 overall +0.8115B、recent +0.2678B；famous+smart 双拦 12 回合保持拦截，smart_only 7 回合不动。③风险：样本薄（9/5 回合）、反事实未重放后续卖腿路径、analyze-sell.cjs 4 处缺陷用只读补丁副本重算、T315 续三历史曾有 famous 冻结对 bundlePumpExit 好票正作用。④实现范围精确，只改 famous_hold 对 bundlePumpExit 的豁免，post_ab 必须核 top5/bigWinner/毕业误伤与 smart 行为逐位不变。结论：approve_for_ab。",
+  "requiredChanges": [],
+  "evidenceChecked": [
+    "plugins/strategy-loop/agents/loop-onchain-skeptic.md、docs/agent-playbooks/loop-onchain-skeptic.md、plugins/strategy-loop/skills/daily/references/agent-contracts.md、proposal-schema.md、docs/链上量化交易方法论.md（§2.2/§3.4.6/§4/§9）",
+    "strategy-loop-runs/loop-20261220-1130Z/proposals/P-20261220-6.json",
+    "findings/sell.json（summary/notes/lessons、sellGateBlockedAnalysis.bundlePumpBlocked：uniqueRoundsAll 28/uniqueTokens 28、famousOnly roundsAll 9/roundsRecent 5/deltaPnlBnbAll 0.8115/deltaPnlBnbRecent 0.2678/positiveRounds 9/byWindow w0 2 +0.1039、w1 3 +0.1639、w2 3 +0.4366、w3 0、w4 1 +0.1071；smartOnly 7 +0.199 4 正 3 负；bothFamousAndSmart 12 −0.147 含 中式英语 −0.362B / 喜羊羊 −0.490B；affectedFamousOnlyRounds 9 条明细；assessedDirections OBS-1..6；roundLevelPerGate famous_hold recent 58 回合 avgExitVsBlock w0 −5.72/w1 −1.11、all +10.92）",
+    "strategy-loop-runs/loop-20261220-1130Z/sell-analysis.json（未在本文件找到 bundlePumpExit 字段，为底层回合分析；与 findings/sell.json 同轮产物）与 analysis.json baseline（588/236/40.14%/ROI+18.57%/+21.839478B）、baseline-run.json（PT282/FP141/SPT6/trading-standard-v1 v175；recent 199 票 ROI 8.09%）",
+    "plugins/strategy-loop/scripts/analyze-sell.cjs:55-58（tradeTs executed_at || created_at）、:66-126（fifoReconstructRounds）、:480-520（allRounds.push 无 hasSells）、:545-551（wss_price_ticks .in(batch) 查询）——确认 sell agent 所述 4 处缺陷在 main 存在",
+    "src/trading-engine/core/sell-gate-layer.js:319-434（downtrendLeg=fallLegSec 签名；profitLockLeg/T360；dipBounceExitLeg；mmShapeBrokenLongExempt/T390；famousEvidence/famousExempt/famousHit；smartHit/smartUnwound；bundlePumpExit 不命中 downtrendLeg 且受 famous 门管）、:206-215（SELL_GATE_EXEMPT_LABELS 含 profit_lock/mm_shape_broken 等；需新增 bundle_pump 标签）、:647/:657/:672/:685（门行文案/豁免说明）",
+    "src/market-analysis/profit-lock-exit.js 与 src/market-analysis/mm-shape-monitor.js（T360/T390 豁免签名范式：isProfitLockExitCondition / isMmDownsideExitLeg 等 helper）",
+    "docs/当前最优买卖策略.md（bundlePumpExit sell_15_2 现行 condition：entryBundleBuyClusters >= 2 AND entryBundlePairGapSec <= 30 AND anchorTickIsBuy == 0 AND actTotalBnb15s < 1.9 AND (marketCap < 27 OR marketCap IS NULL)；立即卖/priority 2/cooldown 10s；T338 hot15 修订）",
+    "docs/交易策略改进与Case台账.md（T315 续三 旧研究 famous 冻结挡 bundlePumpExit 有正作用及旧腿定义；T390 famous-only 豁免代码机制无 PT/FP/主包改动、五窗 A/B +0.0948B；T360 落定/续二/续五与 T363 续五 profitLock 分档豁免先例；T246/T257b/T269 在场门豁免先例；T338 bundlePumpExit hot15）",
+    "test/_test_sell_gate_layer.cjs、test/_test_mm_shape_monitor.cjs（G 段 exempt 标签与行为锁）、test/_test_profit_lock_exit.cjs（SELL_GATE_EXEMPT_LABELS.profit_lock 断言）、test/_test_sell_point_type_router.cjs（SPT6 版本锁）；src/web/static/js/experiment_signals.js:6388/:6405/:6440（信号页豁免文案由注册表 labels 下发，无需硬编码镜像）",
+    "说明：本会话无法 ssh 43.153.196.182（Permission denied），未执行 182 只读重查；数据以 RUN_DIR 产物（findings/sell.json、sell-analysis.json、analysis.json、baseline-run.json）与本地源码核对为准"
+  ],
+  "priorVerdict": "approve_for_ab",
+  "priorFlags": [
+    "thin_sample",
+    "recent_thin_sample",
+    "multiple_testing",
+    "other:analysis_script_patch_uncommitted",
+    "other:counterfactual_price_proxy",
+    "other:historical_contra_T315x3"
+  ],
+  "reviewPolicy": "lenient-2026-12-20",
+  "reviewedAt": "2026-12-20T12:35:49.555Z"
+}

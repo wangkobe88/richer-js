@@ -1,0 +1,646 @@
+{
+  "schemaVersion": 1,
+  "agent": "loop-market-regime-analyst",
+  "runId": "loop-20261220-1130Z",
+  "generatedAt": "2026-12-20T11:48:10Z",
+  "status": "ok",
+  "inputs": [
+    "strategy-loop-runs/loop-20261220-1130Z/analysis.json",
+    "strategy-loop-runs/loop-20261220-1130Z/baseline-run.json",
+    "strategy-loop-runs/loop-20261220-1130Z/lead/brief.md",
+    "182 只读查询：market_regime_snapshots（2026-12-10T01:30Z ~ 2026-12-20T01:30Z，14,296 分钟行）",
+    "182 只读查询：baseline 五窗实验 trades 表（按 token 聚合回合盈亏/右尾分布/平台构成，小表 eq experiment_id 分页）",
+    "182 只读查询：experiments 表（market_regime_snapshots 10 个 source 的 platform/trading_mode）",
+    "strategy-loop-runs/loop-20261220-0709Z/findings/golden-dog.json（同 w0/w1 窗口的上一轮金狗扫描，仅作环境背景参照；PT281/FP141/SPT6/v175）",
+    "docs/链上量化交易方法论.md §1.1 / §3.3.2 / §3.3.3 / §4.2 / §4.5"
+  ],
+  "summary": "近期窗口优先：w0（12-18 01:30Z~12-20 01:30Z）是明显的「缩量 + 低新币 + 低右尾」状态，不是单边死亡潮。182 market_regime_snapshots 分钟级中位数（剔除 <15min warmup 与流量离群分钟）显示 w0 的 newborn_count_1h=225、cohort_n=110、10m 流买 64.0 BNB/min、流卖 59.1 BNB/min，均为五窗最低（w2 为 305/155/101.2/95.2；w1 为 288/140/71.4/67.2），young_mean_ret_30m 中位数 1.23% 高于 w1 的 0.21% 但低于 w2 1.65% / w4 2.40%，而 p90 右尾 9.7% 为五窗最低（w2~w4 11.9%~16.7%）；death_rate 中位 0.849 与各窗 0.839~0.852 基本持平。10 天逐日看，流量自 12-16~12-17 起从约 100~122 BNB/min 台阶式降到 67~75 BNB/min，12-18/19 新币数也降到 219~227/h，说明 w0 处于一轮持续 4 天的低活跃 regime 谷底。环境之外，w0 弱表现的可直接会计来源是右尾变薄 + 弱类型退化：w0 98 回合里 ROI≥100% 的大赢家仅 4 只（w1 9 / w2 19 / w3 14 / w4 18），≥200% 仅 2 只，top3 净额 1.231 BNB 而全窗净额仅 0.392 BNB；同窗内 mm_early_organic_momentum 仍 +27.68%（23 回合，avgWin 100.3%），而 mm_early_confirm −9.34%（29 回合，20.7% 胜率，avgWin 仅 30.7%）、late_pit −23.51%（n=4 薄样本）、HHR −3.79%（avgWin 22.9%）、regular −3.76%（avgWin 27.4%）。结论：w0 弱 = 低活跃/低右尾 regime（中等把握，方向性证据多源一致但快照有源切换与离群污染）+ 弱类型赢单高度被压缩（高把握，直接账面归因），不能把原因全部归给市场退潮（同窗 A organic 证明仍有可捕获右尾）。任何市场截面观察键/绝对时间切点不得进入交易条件。",
+  "candidates": [],
+  "windowAttribution": [
+    {
+      "windowKey": "w0",
+      "start": "2026-12-18T01:30:00Z",
+      "end": "2026-12-20T01:30:00Z",
+      "recentPriority": "primary（第 1 优先）",
+      "regimeHypothesis": "低活跃缩量 + 新币供给收缩 + 右尾变薄的浅盘/薄尾 regime（非死亡潮、非普跌）：市场仍有个别可盈利口袋，但大赢家密度和赢单高度明显下降，策略整体 ROI 对少数右尾赢家的实现高度敏感；弱类型（mm_early_confirm/HHR/regular）的赢单被压缩且样本内出现 0 胜薄样本（late_pit）。",
+      "evidence": {
+        "marketSnapshot": {
+          "source": "182 market_regime_snapshots（分钟级，剔除 fed_age_ms<900000 的行；流量取 flow_buy_bnb<5000 ∧ flow_sell_bnb<5000 的分钟中位数）",
+          "windowMinutes": 2868,
+          "warmupRowsRemoved": 32,
+          "newborn_count_1h_median": 225,
+          "cohort_n_median": 110,
+          "rocket_rate_30m_median": 0.035,
+          "young_mean_ret_30m_median": 1.229,
+          "young_mean_ret_30m_p90_fullRows": 9.736,
+          "death_rate_30m_median": 0.849,
+          "flow_buy_bnb_median_clean": 64.041,
+          "flow_sell_bnb_median_clean": 59.138,
+          "flow_bs_ratio_10m_median_clean": 1.098,
+          "note": "五窗中 newborn/cohort/流买/流卖均最低；young 回报中位数高于 w1 但低于 w2~w4，p90 右尾全窗最低。"
+        },
+        "goldenDogContext": {
+          "source": "loop-20261220-0709Z findings/golden-dog.json（窗口与 w0/w1 相同；PT281/FP141/SPT6/v175，PT282 仅差 organic policy 保护臂）",
+          "totalTokens": 17199,
+          "goldenDogs": 58,
+          "goldenRatePct": 0.337,
+          "buckets": {
+            "A": 9,
+            "B": 34,
+            "C": 0,
+            "D3": 15,
+            "D4": 0
+          }
+        },
+        "strategyOutcome": {
+          "n": 98,
+          "wins": 30,
+          "winRatePct": 30.61,
+          "roiPct": 2.0,
+          "pnlBnb": 0.391879,
+          "costBnb": 19.6,
+          "medianRoiPct": -11.1,
+          "avgWinRoiPct": 53.26,
+          "avgLossRoiPct": -20.62,
+          "totalBuySignals": 809,
+          "executedBuySignals": 98,
+          "executionRatePct": 12.11
+        },
+        "roundLevel": {
+          "source": "182 trades 按 token 聚合（成功买卖，成本=买入 input_amount 合计，收益=卖出 output_amount 合计）",
+          "winRoiMedianPct": 35.58,
+          "winRoiP90Pct": 150.52,
+          "lossRoiMedianPct": -16.83,
+          "big100Count": 4,
+          "big100PnlBnb": 1.524,
+          "big200Count": 2,
+          "top1PnlBnb": 0.453,
+          "top3PnlBnb": 1.231,
+          "top5PnlBnb": 1.665,
+          "top3ShareOfNetPct": 314.1,
+          "avgSellsPerRound": 1.12,
+          "platformMix": {
+            "flap": 92,
+            "fourmeme": 6
+          },
+          "entryAgeMedianMin": 0.16,
+          "entryFdvMedianBnb": 13.3
+        },
+        "weakTypesInWindow": [
+          {
+            "type": "mm_early_confirm",
+            "n": 29,
+            "winRatePct": 20.69,
+            "roiPct": -9.34,
+            "pnlBnb": -0.541908,
+            "avgWinRoiPct": 30.73,
+            "avgLossRoiPct": -19.8
+          },
+          {
+            "type": "market_maker_late_pit",
+            "n": 4,
+            "winRatePct": 0,
+            "roiPct": -23.51,
+            "pnlBnb": -0.188045,
+            "avgWinRoiPct": null,
+            "avgLossRoiPct": -23.51
+          },
+          {
+            "type": "market_maker_regular_pit",
+            "n": 19,
+            "winRatePct": 26.32,
+            "roiPct": -3.76,
+            "pnlBnb": -0.142992,
+            "avgWinRoiPct": 27.41,
+            "avgLossRoiPct": -14.9
+          },
+          {
+            "type": "high_hold_retail",
+            "n": 17,
+            "winRatePct": 35.29,
+            "roiPct": -3.79,
+            "pnlBnb": -0.128922,
+            "avgWinRoiPct": 22.87,
+            "avgLossRoiPct": -18.34
+          },
+          {
+            "type": "mm_early_organic_momentum",
+            "n": 23,
+            "winRatePct": 43.48,
+            "roiPct": 27.68,
+            "pnlBnb": 1.273146,
+            "avgWinRoiPct": 100.26,
+            "avgLossRoiPct": -28.16
+          },
+          {
+            "type": "high_momentum_cool_turnover",
+            "n": 4,
+            "winRatePct": 75.0,
+            "roiPct": 24.84,
+            "pnlBnb": 0.198692,
+            "avgWinRoiPct": 45.51
+          }
+        ]
+      },
+      "evidenceSummary": [
+        "五窗对比：w0 的 newborn_count_1h 中位 225（w1 288/w2 305/w3 234/w4 224）、cohort_n 110（140/155/117/114）、流买中位 64.0 BNB/min（71.4/101.2/87.1/93.9）、流卖中位 59.1（67.2/95.2/78.6/91.3）均为最低，说明盘面收缩；但 young_mean_ret_30m 中位 1.23%（高于 w1 0.21%，低于 w2 1.65%/w3 1.65%/w4 2.40%）、death_rate 0.849 与其他窗 0.839~0.852 几乎相同 → 不是崩塌式退潮，而是浅盘低量。",
+        "右尾：w0 的 young_mean_ret_30m p90 9.74%（w1 9.70%/w2 11.93%/w3 13.13%/w4 16.69%），实际成交里 ROI≥100% 大赢家 4 只（w1 9/w2 19/w3 14/w4 18）、ROI≥200% 2 只（w1 2/w2 8/w3 5/w4 9）、avgWinRoiPct 53.26%（w1 67.09%/w2 75.10%/w3 71.85%/w4 106.03%）。",
+        "金狗机会池：同窗口上一轮金狗扫描 w0 58 只/17199 token（0.337%）vs w1 81 只/20674 token（0.392%）；w0 金狗数比 w1 少 28.4%、总 token 少 16.8%，头部机会池确实收缩。",
+        "账面归因：w0 净额 +0.392 BNB 完全由少数赢家撑住（top3 合计 1.231 BNB，top3Share 314%），其余为负；同窗 mm_early_organic_momentum 以 23 回合赚 +1.273 BNB（avgWin 100.3%），说明市场仍有可捕获右尾；亏损集中在 mm_early_confirm（−0.542 BNB，29 回合 20.7% 胜率，avgWin 仅 30.7%）、late_pit（−0.188，4 回合 0 胜，薄样本）、regular（−0.143，avgWin 27.4%）、HHR（−0.129，avgWin 22.9%）。",
+        "10 天逐日台阶：流买中位从 12-10~12-15 的 ~95~122 BNB/min 降到 12-16~12-19 的 ~67~89 BNB/min，newborn 中位从 12-13~12-17 的 268~344 降到 12-18/19 的 219~227；w0 位于这轮台阶的低点，非单日噪声。"
+      ],
+      "confidence": "medium",
+      "confidenceRationale": "「w0 处于低活跃/低右尾 regime」由快照 4 项中位数 + 金狗数 + 成交右尾三类独立证据同向支撑，中等把握（快照来源切换、离群污染、样本仅 48h 限制强度）；「弱类型赢单高度压缩贡献主要亏损」是账面直接计算，高把握；「市场环境解释 w0 ROI 偏弱」仅低~中等把握——同窗 A organic 正 ROI、w0 与 w1 宏观差有限且 w0 ROI 对 4 只大赢家高度敏感，策略选型/买点/卖腿同样可能解释。",
+      "limitations": [
+        "w0 仅 98 回合；ROI 对 1~3 只大赢家极度敏感（big100 由 4 变 9 即可接近 w1 水平），不能把 2.00% 当稳定 regime 常数。",
+        "market_regime_snapshots 的 host 实验在 w0 内切换 3 次（1d63ad47 → 00057948 → bd1c5d51），反映的是运行中实验 collector 所喂 token 的截面，不是全市场普查；source 切换可能带来统计口径/覆盖小差异。",
+        "flow 值约 9%~23% 分钟为极端离群（单分钟数万~数百万 BNB，疑似个别 token 报价/换算异常在 10min 环内拖尾）；已用中位数与 <5000 过滤，但流量绝对值仍只宜作跨窗方向比较。",
+        "金狗数来自上一轮 PT281 扫描（同 w0/w1 窗口）；本轮 golden-dog 产物尚未生成，待本轮 findings/golden-dog.json 落地后应复核。",
+        "w0 覆盖 12-18~12-20（含周末），与 w1~w4 存在星期构成差异；10 天内无法把周末效应与持续缩量趋势分离。"
+      ]
+    },
+    {
+      "windowKey": "w1",
+      "start": "2026-12-16T01:30:00Z",
+      "end": "2026-12-18T01:30:00Z",
+      "recentPriority": "primary（第 2 优先，与 w0 合并 recent）",
+      "regimeHypothesis": "缩量过渡窗：新币供给仍高（只比 w2 略低）但 10m 成交流已明显下滑、年轻币 30m 中位回报接近 0（0.21%），属于从活跃期(w2~w4)向低活跃期(w0)下台阶的中段；策略端靠 9 只大赢家（含 organic momentum 与 early_confirm 的少数右尾）把 ROI 拉回 +14.00%。",
+      "evidence": {
+        "marketSnapshot": {
+          "windowMinutes": 2854,
+          "warmupRowsRemoved": 30,
+          "newborn_count_1h_median": 288,
+          "cohort_n_median": 140,
+          "rocket_rate_30m_median": 0.033,
+          "young_mean_ret_30m_median": 0.207,
+          "young_mean_ret_30m_p90_fullRows": 9.7,
+          "death_rate_30m_median": 0.848,
+          "flow_buy_bnb_median_clean": 71.415,
+          "flow_sell_bnb_median_clean": 67.169,
+          "flow_bs_ratio_10m_median_clean": 1.076
+        },
+        "goldenDogContext": {
+          "source": "loop-20261220-0709Z findings/golden-dog.json（同 w1 窗口；PT281）",
+          "totalTokens": 20674,
+          "goldenDogs": 81,
+          "goldenRatePct": 0.392,
+          "buckets": {
+            "A": 16,
+            "B": 41,
+            "C": 0,
+            "D3": 24,
+            "D4": 0
+          }
+        },
+        "strategyOutcome": {
+          "n": 101,
+          "wins": 39,
+          "winRatePct": 38.61,
+          "roiPct": 14.0,
+          "pnlBnb": 2.828689,
+          "costBnb": 20.2,
+          "medianRoiPct": -6.31,
+          "avgWinRoiPct": 67.09,
+          "avgLossRoiPct": -19.39,
+          "totalBuySignals": 1040,
+          "executedBuySignals": 101,
+          "executionRatePct": 9.71
+        },
+        "roundLevel": {
+          "winRoiMedianPct": 48.82,
+          "winRoiP90Pct": 135.99,
+          "lossRoiMedianPct": -16.63,
+          "big100Count": 9,
+          "big100PnlBnb": 2.754,
+          "big200Count": 2,
+          "top1PnlBnb": 0.427,
+          "top3PnlBnb": 1.229,
+          "top5PnlBnb": 1.786,
+          "top3ShareOfNetPct": 43.4,
+          "platformMix": {
+            "flap": 93,
+            "fourmeme": 8
+          },
+          "entryAgeMedianMin": 0.2,
+          "entryFdvMedianBnb": 13.74
+        },
+        "typeHighlights": [
+          {
+            "type": "mm_early_organic_momentum",
+            "n": 30,
+            "winRatePct": 53.33,
+            "roiPct": 36.67,
+            "pnlBnb": 2.200269,
+            "avgWinRoiPct": 92.5
+          },
+          {
+            "type": "mm_early_confirm",
+            "n": 22,
+            "winRatePct": 27.27,
+            "roiPct": 0.83,
+            "pnlBnb": 0.03632,
+            "avgWinRoiPct": 45.25
+          },
+          {
+            "type": "high_hold_retail",
+            "n": 22,
+            "winRatePct": 40.91,
+            "roiPct": 0.45,
+            "pnlBnb": 0.019712,
+            "avgWinRoiPct": 27.72
+          },
+          {
+            "type": "market_maker_regular_pit",
+            "n": 20,
+            "winRatePct": 25.0,
+            "roiPct": 6.37,
+            "pnlBnb": 0.254935,
+            "avgWinRoiPct": 75.79
+          },
+          {
+            "type": "market_maker_late_pit",
+            "n": 3,
+            "winRatePct": 33.33,
+            "roiPct": 19.66,
+            "pnlBnb": 0.117976,
+            "avgWinRoiPct": 89.45
+          }
+        ]
+      },
+      "evidenceSummary": [
+        "w1 新币供给仍高（newborn 288，cohort 140），但流买中位 71.4 BNB/min 已明显低于 w2 的 101.2；young 30m 回报中位仅 0.21%（五窗最低），说明多数新币赚钱效应差。",
+        "金狗 81 只/20674 token（0.392%），金狗数明显高于 w0（58），是 w1 结果好于 w0 的直接环境差异之一。",
+        "成交结构：ROI≥100% 赢家 9 只（为 w0 的 2.25 倍），avgWinRoiPct 67.09%（w0 53.26%）；organic momentum 单类型贡献 +2.20 BNB（30 回合，53.3% 胜率，avgWin 92.5%）。"
+      ],
+      "confidence": "medium",
+      "limitations": [
+        "young_mean_ret_30m 中位数接近 0 但 p90 并不低（9.7%），且 w1/w0 差异在分钟级指标上并非压倒性；w1 与 w0 的策略 ROI 差（14% vs 2%）更多来自右尾实现数量与类型表现。",
+        "w1 内 host 实验切换（e4444744 → 1d63ad47 于 12-17 00:22）；已剔除 warmup 行，仍属方向性证据。"
+      ]
+    },
+    {
+      "windowKey": "w2",
+      "start": "2026-12-14T01:30:00Z",
+      "end": "2026-12-16T01:30:00Z",
+      "recentPriority": "background（旧窗，仅作稳健性对照）",
+      "regimeHypothesis": "活跃期高位：五窗中 newborn（305/h）、cohort（155）、流买（101.2 BNB/min）最高，右尾充足（p90 年轻币回报 11.9%、big100 19 只、big200 8 只），整体市场赚钱效应最好；策略 ROI 23.44% 的主要环境基础。",
+      "evidence": {
+        "marketSnapshot": {
+          "windowMinutes": 2852,
+          "warmupRowsRemoved": 91,
+          "newborn_count_1h_median": 305,
+          "cohort_n_median": 155,
+          "rocket_rate_30m_median": 0.038,
+          "young_mean_ret_30m_median": 1.649,
+          "young_mean_ret_30m_p90_fullRows": 11.933,
+          "death_rate_30m_median": 0.852,
+          "flow_buy_bnb_median_clean": 101.174,
+          "flow_sell_bnb_median_clean": 95.156,
+          "flow_bs_ratio_10m_median_clean": 1.07
+        },
+        "strategyOutcome": {
+          "n": 155,
+          "wins": 72,
+          "winRatePct": 46.45,
+          "roiPct": 23.44,
+          "pnlBnb": 7.267502,
+          "costBnb": 31.0,
+          "avgWinRoiPct": 75.1,
+          "avgLossRoiPct": -21.37,
+          "totalBuySignals": 1553,
+          "executedBuySignals": 155,
+          "executionRatePct": 9.98
+        },
+        "roundLevel": {
+          "winRoiMedianPct": 45.69,
+          "winRoiP90Pct": 207.86,
+          "lossRoiMedianPct": -21.4,
+          "big100Count": 19,
+          "big100PnlBnb": 7.571,
+          "big200Count": 8,
+          "top3PnlBnb": 1.941,
+          "top3ShareOfNetPct": 26.7,
+          "platformMix": {
+            "flap": 154,
+            "fourmeme": 1
+          },
+          "entryAgeMedianMin": 0.15,
+          "entryFdvMedianBnb": 13.72
+        }
+      },
+      "evidenceSummary": [
+        "五窗中最活跃：newborn/cohort/流买最高，big100=19/big200=8 为五窗最多；类型层面多数类型同时为正（mm_early_confirm +40.2%、late_pit +46.1%、regular +16.1%、HHR +7.6%、organic +14.5%）。",
+        "w2 后半段（12-15 09:13Z 起）host 从虚拟实验切到实盘实验，且流买中位在 12-15~12-16 仍约 95~122；需注意 snapshot source 切换不改变同窗对比方向。"
+      ],
+      "confidence": "medium",
+      "limitations": [
+        "仅有分钟级市场截面与策略成交两份数据，无同期全市场金狗逐窗计数（w2~w4 未跑同工具），活跃度对比主要依赖快照。",
+        "旧窗仅作背景，不可用 w2~w4 的好数字推断 w0/w1 应维持原参数。"
+      ]
+    },
+    {
+      "windowKey": "w3",
+      "start": "2026-12-12T01:30:00Z",
+      "end": "2026-12-14T01:30:00Z",
+      "recentPriority": "background（旧窗）",
+      "regimeHypothesis": "中高活跃+较厚右尾：newborn 234/h、流买 87.1 BNB/min 处于中段，但年轻币回报中位 1.65%、p90 13.1% 较高，ROI≥100% 赢家 14 只（avgWinRoiPct 71.85%），策略 ROI 16.63% 但类型分化明显（organic −3.58%，其余多为正）。",
+      "evidence": {
+        "marketSnapshot": {
+          "windowMinutes": 2848,
+          "warmupRowsRemoved": 61,
+          "newborn_count_1h_median": 234,
+          "cohort_n_median": 117,
+          "rocket_rate_30m_median": 0.034,
+          "young_mean_ret_30m_median": 1.651,
+          "young_mean_ret_30m_p90_fullRows": 13.129,
+          "death_rate_30m_median": 0.839,
+          "flow_buy_bnb_median_clean": 87.052,
+          "flow_sell_bnb_median_clean": 78.62,
+          "flow_bs_ratio_10m_median_clean": 1.179
+        },
+        "strategyOutcome": {
+          "n": 125,
+          "wins": 50,
+          "winRatePct": 40.0,
+          "roiPct": 16.63,
+          "pnlBnb": 4.158574,
+          "costBnb": 25.0,
+          "avgWinRoiPct": 71.85,
+          "avgLossRoiPct": -20.18,
+          "totalBuySignals": 1147,
+          "executedBuySignals": 125,
+          "executionRatePct": 10.9
+        },
+        "roundLevel": {
+          "winRoiMedianPct": 36.28,
+          "winRoiP90Pct": 173.16,
+          "lossRoiMedianPct": -20.63,
+          "big100Count": 14,
+          "big100PnlBnb": 5.141,
+          "big200Count": 5,
+          "top3PnlBnb": 1.854,
+          "top3ShareOfNetPct": 44.6,
+          "platformMix": {
+            "flap": 124,
+            "fourmeme": 1
+          },
+          "entryAgeMedianMin": 0.14,
+          "entryFdvMedianBnb": 12.75
+        }
+      },
+      "evidenceSummary": [
+        "流买中位 87.1 BNB/min 高于 w0/w1，年轻币右尾 p90 13.1% 高于 w0/w1（9.7%）；big100 14 只。",
+        "类型端已现早期分化：mm_early_organic_momentum w3 −3.58%（14 回合）而 w0/w1 反而强；说明单类型在相邻旧窗的波动也不能全归因市场。"
+      ],
+      "confidence": "low",
+      "limitations": [
+        "旧窗背景用途，仅作方向对照；w3 中 12-12 13:30Z 后流买降至 ~104→ 12-13 后抬升 ~175，日内/日间波动大，48h 聚合会平滑。",
+        "无对应金狗逐只统计。"
+      ]
+    },
+    {
+      "windowKey": "w4",
+      "start": "2026-12-10T01:30:00Z",
+      "end": "2026-12-12T01:30:00Z",
+      "recentPriority": "background（最旧窗）",
+      "regimeHypothesis": "量价背离的「厚右尾」窗：新币数与流买（224/h、93.9 BNB/min）并不高于 w2/w3、甚至 newborn 接近 w0 低位，但 young 回报中位 2.40%、p90 16.69%、ROI≥100% 赢家 18 只（avgWinRoiPct 106.03%），是五窗中赢单高度最高、策略 ROI 最高（32.99%）的窗口；说明「新币数量/流量」不是右尾丰厚度的充分代理，头部单票爆发力差异很大。",
+      "evidence": {
+        "marketSnapshot": {
+          "windowMinutes": 2873,
+          "warmupRowsRemoved": 15,
+          "newborn_count_1h_median": 224,
+          "cohort_n_median": 114,
+          "rocket_rate_30m_median": 0.041,
+          "young_mean_ret_30m_median": 2.402,
+          "young_mean_ret_30m_p90_fullRows": 16.687,
+          "death_rate_30m_median": 0.841,
+          "flow_buy_bnb_median_clean": 93.893,
+          "flow_sell_bnb_median_clean": 91.326,
+          "flow_bs_ratio_10m_median_clean": 1.048
+        },
+        "strategyOutcome": {
+          "n": 109,
+          "wins": 45,
+          "winRatePct": 41.28,
+          "roiPct": 32.99,
+          "pnlBnb": 7.192838,
+          "costBnb": 21.8,
+          "avgWinRoiPct": 106.03,
+          "avgLossRoiPct": -18.36,
+          "totalBuySignals": 1078,
+          "executedBuySignals": 109,
+          "executionRatePct": 10.11
+        },
+        "roundLevel": {
+          "winRoiMedianPct": 54.74,
+          "winRoiP90Pct": 289.8,
+          "lossRoiMedianPct": -16.16,
+          "big100Count": 18,
+          "big100PnlBnb": 7.826,
+          "big200Count": 9,
+          "top3PnlBnb": 2.243,
+          "top3ShareOfNetPct": 31.2,
+          "platformMix": {
+            "flap": 104,
+            "fourmeme": 5
+          },
+          "entryAgeMedianMin": 0.26,
+          "entryFdvMedianBnb": 13.35
+        }
+      },
+      "evidenceSummary": [
+        "w4 的新币供给 224/h、cohort 114 与 w0（225/110）几乎相同，但 young 回报中位 2.40% vs w0 1.23%、p90 16.69% vs 9.74%、big100 18 只 vs 4 只、avgWinRoiPct 106.03% vs 53.26% → 右尾分布/头部质量差异远大于数量差异。",
+        "流买中位 93.9 BNB/min 高于 w0/w1（64.0/71.4），但低于 w2（101.2）；rocket_rate 0.041 为五窗最高。"
+      ],
+      "confidence": "low",
+      "limitations": [
+        "最旧窗，仅作背景；12-10~12-11 期间前 4 个 source 为虚拟实验，12-14 08:42 后才全部 run 实盘，快照口径跨模式切换本身可能带来微小偏差。",
+        "无对应金狗逐只统计。"
+      ]
+    }
+  ],
+  "comparabilityWarnings": [
+    {
+      "id": "CW-1",
+      "severity": "high",
+      "warning": "旧窗（w2~w4，12-10~12-16）处于更高活跃/更厚右尾阶段，不可用其 ROI/赢单高度直接预期或要求当前（w0/w1）持平，也不可据旧窗好数字否决近期退化候选（近期窗口优先）。",
+      "evidence": "w0 newborn/cohort/流买中位 225/110/64.0 vs w2 305/155/101.2；w0 big100=4 vs w2=19/w4=18；w0 avgWinRoiPct 53.26% vs w4 106.03%。",
+      "implication": "候选筛选、弱类型判定与 A/B 裁定以 w0/w1 为主判据；w2~w4 只用于检查方向稳健性。"
+    },
+    {
+      "id": "CW-2",
+      "severity": "high",
+      "warning": "market_regime_snapshots 的 host 实验在 10 天内切换 10 次（4 个虚拟 + 6 个实盘，12-14 08:42 前后有一次 virtual→live 切换；w0 内切换 3 次），且 snapshot 由 host 实验自身 collector 内存喂入生成，不是全市场普查；跨窗绝对流量/新币数只宜作方向性对比。",
+      "evidence": "182 experiments 查询：da5547de/50586f6c/e1d945d7/7ffcee37 为 virtual；312fab43/b2f2c713/e4444744/1d63ad47/00057948/bd1c5d51 为 live，platform 均为 both；w0 内 source 切换在 12-18 14:06、12-19 14:30 附近。",
+      "implication": "引用快照数字时须写「观察母体为当期运行实验的 collector 截面」，不能把差异归为全市场绝对成交量变化；窗口内不要用 source 切换点当 regime 断点。"
+    },
+    {
+      "id": "CW-3",
+      "severity": "high",
+      "warning": "market_regime_snapshots 流量列存在大量极端离群分钟（全窗 14,296 分钟中 2,323 行满足 flow_buy>5000 或 flow_sell>5000 或 bs_ratio>50，约 16.2%；单分钟 flow_sell 可达 5 万~6 百万 BNB），疑似少数 token 的异常大额/计价异常在 10 分钟环内拖尾；均值与 trimmed mean 均被严重污染。",
+      "evidence": "182 查询样例：2026-12-10T01:37Z flow_buy_bnb=108.6 而 flow_sell_bnb=51163.97、bs_ratio=0.0021；各窗离群分钟占比 9.1%（w0）~22.9%（w3）；w0 flow_buy 均值 49,282 BNB vs 中位 71 BNB。",
+      "implication": "任何引用 market_regime_snapshots 的归因只用分钟中位数并剔除离群分钟/暖机行；不要把均值或比值均值当 market beta。"
+    },
+    {
+      "id": "CW-4",
+      "severity": "medium",
+      "warning": "强日内节律：按 12h 桶看，01:30Z 起始半日的 newborn/流买约为 13:30Z 半日的 1.5~2.5 倍（如 12-16 01:30Z newborn 中位 311/流买 123.5 vs 13:30Z 188/45.3；12-19 01:30Z 264/92.3 vs 13:30Z 146/33.7）。五窗虽然都起始于 01:30Z（完整 48h 对齐、相位一致），但任何半窗切片或临时改窗对比都会混淆日内周期与 regime 变化。",
+      "evidence": "182 12h 桶聚合：w0 两个 12h 桶（12-18 01:30Z 279.5/101.8；12-18 13:30Z 174/45.4；12-19 01:30Z 264/92.3；12-19 13:30Z 146/33.7）。",
+      "implication": "只做完整 48h 同相位窗口对比；不要用 w0 的 13:30Z 低值半窗证明盘中 regime 突变，也不要据此设时间条件。"
+    },
+    {
+      "id": "CW-5",
+      "severity": "medium",
+      "warning": "w0 处于 12-18~12-20（含周末），与 w1~w4 的工作日构成不同；同时 10 天样本显示 12-15 之后流量/新币持续下台阶，周末效应与持续退潮不可分离。",
+      "evidence": "逐日流买中位：12-10 108.6 → 12-17 74.4 → 12-18 74.6 → 12-19 67.2；12-20 仅 88 分钟（周日）流买 34.7、newborn 135。",
+      "implication": "w0 低活跃既有趋势性也有星期构成的可能贡献；不据此编造「周末因子」或绝对时间条件。"
+    },
+    {
+      "id": "CW-6",
+      "severity": "medium",
+      "warning": "w0/w1 回合样本各仅 98/101，跨类型样本更薄（w0 late_pit n=4、rhythm n=2、cool_turnover n=4）；大赢家数量极少（w0 big100=4），单窗 ROI 方差极大；跨窗比较应同时看胜率、avgWinRoiPct、big100/big200 数量与净额，不宜只拿 ROI 一个数做 Δ。",
+      "evidence": "w0 98 回合中 top3 净额 1.231 BNB、全窗净额 0.392 BNB；w0 avgWinRoiPct 53.26% vs w1 67.09%；w0 big100 4 只、big200 2 只。",
+      "implication": "对 w0 弱类型的结论（尤其 late_pit 0/4）优先标 recent_thin_sample/薄样本；A/B 评估须以 recent(w0+w1) 合并与现实右尾保护为主。"
+    },
+    {
+      "id": "CW-7",
+      "severity": "medium",
+      "warning": "本轮五窗都在 PT282/FP141/SPT6/主包 trading-standard-v1 v175 同一代码与同一激活表（8 类：normal、high_hold_retail、mm_early_confirm、market_maker_late_pit、market_maker_rhythm_pit、market_maker_regular_pit、mm_early_organic_momentum、high_momentum_cool_turnover）下运行，窗间内部可比；但不可与本轮之前旧版本/旧激活表/旧五窗（如 PT281 或 t424b）的任一单窗数字直接做 Δ。",
+      "evidence": "baseline-run.json versions=PT282/FP141/SPT6/v175、commit=dd5c0f2f；lead/brief.md 明确要求本轮在 PT282 上重跑基线，不复用 PT281 旧数字。",
+      "implication": "只把同一 run 的 control/treatment A/B 或同一 commit 重跑视为干净对比；引用旧轮次数字须标版本与窗口锚点。"
+    },
+    {
+      "id": "CW-8",
+      "severity": "medium",
+      "warning": "金狗机会池对比目前只有 w0/w1 两窗可用，且来自上一轮 0709Z 的同窗口扫描（PT281/FP141/SPT6/v175）：goldenDogs 总数（58/81）与 token 总数（17199/20674）取决于 token_profiles 全量扫描，基本不随策略版本变化，但 A 桶（已买入）依赖有效激活表与买腿；PT281→PT282 仅移除 organic policy 误继承 early_low_exact_sell 保护臂，对 A 桶的影响应很小但需本轮 golden-dog.json 落地后复核。",
+      "evidence": "loop-20261220-0709Z/findings/golden-dog.json windows: w0 totalTokens=17199 goldenDogs=58 buckets A9/B34/D3 15；w1 totalTokens=20674 goldenDogs=81 buckets A16/B41/D3 24。",
+      "implication": "引用「w0 金狗 58 vs w1 81」时注明来源轮次与版本；w2~w4 无同口径金狗数，不作跨窗金狗率结论。"
+    },
+    {
+      "id": "CW-9",
+      "severity": "high",
+      "warning": "市场截面观察键（marketNewbornCount1h / marketRocketRate30m / marketFlowBsRatio10m 等）及任何事后市场状态标签、绝对时间切点属于观察红线，不得写入任何策略 condition/门/臂/阈值，也不得作为候选筛选依据。",
+      "evidence": "docs/链上量化交易方法论.md §0.3 铁律 3（只允许事前 as-of 信息）+ scripts/sql/create-market-regime-snapshots.sql 注释红线（market* 观察版禁止条件引用，audit 脚本报错）+ agent 契约。",
+      "implication": "若后续候选/提案引用上述键或时间/regime 条件，skeptic 应直接以观察红线/前视风险拒绝；本文件只做归因。"
+    }
+  ],
+  "advisorNotes": [
+    {
+      "id": "AN-1",
+      "audience": [
+        "loop-lead",
+        "loop-pointtype-analyst",
+        "loop-onchain-skeptic"
+      ],
+      "priority": "high",
+      "note": "w0 的弱是「低活跃低右尾环境」与「弱类型赢单高度压缩」叠加，不是单一市场退潮：同一 w0 窗口内 mm_early_organic_momentum 23 回合同样面对 64 BNB/min 的薄盘，仍拿到 43.5% 胜率 / +27.68% ROI / avgWin 100.3%。请 pointtype 分析优先按「同一 regime 下为何 A 能抓右尾、early_confirm/HHR/regular 抓不到」做机制对照，而不是把 w0 弱类型亏损笼统归因环境。",
+      "evidence": "w0：organic +1.2731 BNB（n=23, avgWin 100.26%）；early_confirm −0.5419（n=29, avgWin 30.73%）；HHR −0.1289（n=17, avgWin 22.87%）；regular −0.1430（n=19, avgWin 27.41%）。"
+    },
+    {
+      "id": "AN-2",
+      "audience": [
+        "loop-pointtype-analyst",
+        "loop-lead",
+        "loop-onchain-skeptic"
+      ],
+      "priority": "high",
+      "note": "mm_early_confirm 是 w0 最大亏损口袋（−0.54 BNB），但更关键的是其赢单高度退化：w0 avgWinRoiPct 仅 30.73%（全窗 87.96%、w2 104.35%、w4 177.17%），而 avgLossRoiPct −19.8% 与历史相近 → 低胜率 + 赢单不长。请优先检查是否卖腿/离场确认在缩量期过早截断赢单，或买点进场时机偏晚导致右尾抓不到；仅在 w0/w1 上做静态阈值拟合会把 regime 噪声当因子。",
+      "evidence": "analysis.json byType mm_early_confirm perWindow w0/w1/w2/w3/w4 avgWinRoiPct = 30.73 / 45.25 / 104.35 / 76.33 / 177.17；w0 winRate 20.69%，n=29。"
+    },
+    {
+      "id": "AN-3",
+      "audience": [
+        "loop-pointtype-analyst",
+        "loop-lead"
+      ],
+      "priority": "medium",
+      "note": "market_maker_late_pit 的 w0 0 胜是 n=4 薄样本（recent 共 7 回合、14.29% 胜率），不可据 w0 单窗判定类型失效；全窗 26 回合仍 50% 胜率 / +38.72% ROI（主要靠 w2/w3 的 17 回合 11 胜）。任何基于 recent 的 late_pit 改动都须标 recent_thin_sample，并把 w0+w1 合并后再判，必要时退回补证据而非硬改阈值。",
+      "evidence": "late_pit perWindow: w0 n=4 ROI −23.51%，w1 n=3 +19.66%，w2 n=11 +46.11%，w3 n=6 +81.80%，w4 n=2 +21.83%。"
+    },
+    {
+      "id": "AN-4",
+      "audience": [
+        "loop-sell-analyst",
+        "loop-pointtype-analyst"
+      ],
+      "priority": "medium",
+      "note": "w0 的赢单高度被普遍压缩：w0 整体 avgWinRoiPct 53.26%（w1 67.09%、w2 75.10%、w4 106.03%），winRoiMedian 35.6%（仅高于 w3 36.3% 但低于 w1 48.8%）；HHR/regular/early_confirm 在 w0 的 avgWin 仅 22.9%/27.4%/30.7% 与其 avgLoss（−18.3/−14.9/−19.8）几乎 1:1~1.6:1 → 盈亏比无补偿。结合 w0 平均每回合卖出笔数 1.12（与各窗 1.12~1.21 相当），请卖侧分析优先核对 w0 赢家是「入场后没拉起来」还是「拉起后被卖腿过早卖出」（可用卖飞/错卖静态线索），再决定是否属于卖侧问题。",
+      "evidence": "182 trades 聚合 w0 winRoiMedian=35.58、p90=150.52、avgSells=1.12；analysis.json w0 avgWinRoiPct=53.26。"
+    },
+    {
+      "id": "AN-5",
+      "audience": [
+        "loop-lead",
+        "loop-onchain-skeptic"
+      ],
+      "priority": "high",
+      "note": "本轮的对比基线必须在同一 commit/同一窗口锚点内比较：w0 处于 10 天低流量的谷底（流买中位 64 BNB/min vs w2 101），也是含周末的窗口；任何候选在 w0 上的 ΔROI 都同时混有「右尾实现噪声（big100 仅 4 只）+ regime 差异」。建议评审时要求候选同时给出 w0/w1 合并(recent) 的样本量、right-tail 保护（top5/毕业影响）和逐窗一致性，避免把 1~2 只大赢家的盈亏差解读为门收益。",
+      "evidence": "w0 top3 净额 1.231 BNB vs 全窗 0.392 BNB；w0 big100=4 只；w0/w1 recent 共 199 回合。"
+    },
+    {
+      "id": "AN-6",
+      "audience": [
+        "loop-lead",
+        "loop-pointtype-analyst",
+        "loop-onchain-skeptic"
+      ],
+      "priority": "high",
+      "note": "观察红线提醒：market_regime_snapshots 粒度/FA market* 观察键（如 marketNewbornCount1h/marketRocketRate30m/marketFlowBsRatio10m/marketYoungMeanRet30m/marketDeathRate30m）只能用于本文件的宏观解释，严禁进入任何买/卖 condition、门臂、policy 或候选阈值；也不得用「w0 是退潮窗」这类事后标签构造时间/状态过滤条件。发现此类候选请在 skeptic 阶段以观察红线（lookahead_risk/other:observation_key）拒绝。",
+      "evidence": "scripts/sql/create-market-regime-snapshots.sql 红线注释 + docs/链上量化交易方法论.md §0.3 铁律 3/11 + agent 契约。"
+    },
+    {
+      "id": "AN-7",
+      "audience": [
+        "loop-lead"
+      ],
+      "priority": "medium",
+      "note": "金狗扫描必须等本轮 findings/golden-dog.json 产出后复核：本文件引用的 w0 58 / w1 81 来自 0709Z 同窗口 PT281 扫描（totalTokens 17199/20674），可作为「w0 头部机会池少 28%」的方向性证据；若本轮 PT282 扫描结果差异较大，以本轮产物为准并同步修正环境归因口径。w2~w4 无同口径金狗计数，不要编造跨窗金狗率。",
+      "evidence": "loop-20261220-0709Z/findings/golden-dog.json windows[]；本轮 findings/ 目前尚无 golden-dog.json（截至 11:48Z）。"
+    },
+    {
+      "id": "AN-8",
+      "audience": [
+        "loop-lead",
+        "loop-pointtype-analyst"
+      ],
+      "priority": "medium",
+      "note": "类型结构的新旧对照注意：本轮 8 类激活里包含较新的 mm_early_organic_momentum（全窗 117 回合、recent 53 回合）与 high_momentum_cool_turnover（全窗 33 回合、recent 仅 7 回合）。w0 的正收益几乎全部来自 organic（+1.273 BNB，占 w0 净额 +0.392 的 325%）与 B（+0.199）；这既说明这两个类型是当前低活跃 regime 的少数有效口袋，也意味着若把它们从组合里移除，w0 将是明显负值。评估「旧弱类型」与「新类型额度/卡牌配额」时应把该结构依赖写入说明，避免用五窗合计掩盖 w0 对单类型的依赖。",
+      "evidence": "analysis.json byType perWindow：w0 organic n=23 pnl+1.2731；B n=4 pnl+0.1987；有机/B 以外 5 类合计 −1.0799 BNB（= 全窗净额 0.3919 − organic 1.2731 − B 0.1987）。"
+    }
+  ],
+  "dataSources": [
+    {
+      "name": "run analysis.json / baseline-run.json",
+      "path": "strategy-loop-runs/loop-20261220-1130Z/analysis.json, strategy-loop-runs/loop-20261220-1130Z/baseline-run.json",
+      "content": "五窗 baseline overall/perWindow/byType/funnel/concentration/weakPointTypes；commit dd5c0f2f，versions PT282/FP141/SPT6/v175，integrity 四条全 0、reconcile 全 0"
+    },
+    {
+      "name": "market_regime_snapshots（182 只读）",
+      "detail": "2026-12-10T01:30Z ~ 2026-12-20T01:30Z 共 14,296 分钟行；按窗聚合中位数（剔除 fed_age_ms<900000、flow_buy/flow_sell>=5000 的离群分钟），并取 full rows 的 p90；source 共 10 个（4 虚拟 + 6 实盘，platform 均为 both）"
+    },
+    {
+      "name": "baseline trades 表按 token 聚合（182 只读）",
+      "detail": "五窗实验 id：w0 a388c325-65c5-4768-9681-169f922089a7 / w1 fdf6fa82-4bea-4faf-9bb4-c4ccea6e7b58 / w2 f6ad75fd-14d5-4886-ae20-e8025c27b3e0 / w3 59e4b2fa-f240-4dde-8664-1ffcdb7ad999 / w4 c691b8bf-e58c-4111-8a8a-f5e9f4eff6bd；成功买卖按 token 聚合得到回合盈亏、win/loss ROI 分位、big100/big200 数量、top1/top3/top5、平台构成、entryAge/entryFdv 中位数"
+    },
+    {
+      "name": "experiments 表（182 只读）",
+      "detail": "确认 market_regime_snapshots 的 10 个 source 的 trading_mode（virtual 4 / live 6）与 platform（均 both）"
+    },
+    {
+      "name": "上一轮同窗金狗扫描",
+      "path": "strategy-loop-runs/loop-20261220-0709Z/findings/golden-dog.json",
+      "detail": "w0 totalTokens=17199 goldenDogs=58 buckets A9/B34/D3 15；w1 totalTokens=20674 goldenDogs=81 buckets A16/B41/D3 24；PT281/FP141/SPT6/v175（与 PT282 仅差 organic policy 保护臂）"
+    }
+  ],
+  "notes": [
+    "本文件只做宏观/regime 归因与可比性提醒，candidates 恒为空数组；未产出任何交易条件/门/臂/策略候选。",
+    "结论按近期窗口优先组织：w0/w1 在前且为主判据；w2~w4 仅作背景对照。",
+    "已明确区分「环境可观测证据」（market_regime_snapshots 中位数、金狗数量、逐日台阶）与「策略账面归因」（右尾数量、弱类型赢单高度、top 贡献比），未把环境指标做成任何事前交易条件。",
+    "数据限制已在各窗 limitations 与 comparabilityWarnings 中列明：快照非全市场普查、source 10 次切换、流量离群污染、日内强节律、周末混杂、w0/w1 小样本与薄类型。"
+  ],
+  "lessons": [
+    "用 market_regime_snapshots 做跨窗 regime 比较时：只用分钟级中位数并剔除 fed_age<15min 与 flow>5000 BNB 的离群分钟（约 16% 分钟离群，均值可被放大百倍）；同时记录 source 切换与 virtual/live 模式切换，绝对流量仅作方向性证据，不能当全市场成交量。",
+    "48h 窗口起始统一到 01:30Z 后仍含强日内节律（01:30Z 半日 new/流量约为 13:30Z 半日的 1.5~2.5 倍）：不要用半窗/日内片段做 regime 结论；跨窗比较必须完整 48h 且同相位。",
+    "缩量/薄尾窗（如 w0：98 回合仅 4 只 big100，top3 净额 1.23 vs 总净额 0.39）里 ROI 对少数赢家极敏感：归因必须并列「右尾数量与高度 + 胜率 + 同窗内正收益类型」，不能只看总 ROI/BNB，更不能把弱类型亏损一概归因市场退潮。"
+  ]
+}

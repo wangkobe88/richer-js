@@ -16,7 +16,8 @@
 - [ ] **完整改进思路**：`improvementIdeas[]` 全量枚举因子门/判据/policy/卖侧/结构/new_factor_code 及上游改进点；被否决或 backlog 的也必须写清理由；`directionEligible` 思路不得遗漏。
 - [ ] **近期窗口优先**：按 `weakPointTypes` 的近期 `recent`/`recentWeak` 排序优先；候选 `staticEvidence.recent` 必填（w0/w1 DROP/KEEP/baseline/ΔROI）；近期 DROP 为负且近期 ΔROI 为正的优先；旧窗好近期差标 `recent_window_regression` 降级/排除。
 - [ ] 薄样本标注（<20~30 回合或近期样本不足）；逐窗方向全列；T1/T2+ 分列。
-- [ ] 每个候选有机制卡（谁买/谁卖/为什么亏/为什么可事前识别/失效边界/共线/拟落形式）。
+- [ ] 每个候选有机制卡（**因子含义（通俗口径/高低值含义）+ 改法解释（拦哪类票/放过哪类票）** + 谁买/谁卖/为什么亏/为什么可事前识别/失效边界/共线/拟落形式）；每条 improvementIdeas 也尽量带 `factorMeaning` / `changeExplanation`，供大报告直接呈现。
+- [ ] 不因样本薄/未做置换把可解释的门控思路直接 rejected：列 candidate/backlog 交 A/B 验证，风险（thin_sample/volume_drop/tail_risk）写进 reason。
 - [ ] 优先零新 FA 键 + policy 显式激活臂；过滤不写进触发腿。
 - [ ] 判据调整：两层同文、age preFilter 并集、bump 版本、相关单测。
 - [ ] 阈值：天然空档、相邻阈值稳定、避开类整数线与大赢家。
@@ -39,3 +40,5 @@
 - [2026-12-20] [loop-20261220-0709Z] 豁免候选必须用最新五窗审计做 ex-top1/ex-top2 拆票 + 近期窗口（w0/w1）检验 + 分布空档检查，不能沿用旧轮静态：小样本分带正向多为单票或 1~2 票驱动（peak_dry (4,6] T424b −0.27、ma60 (−20,−15] ex-top2 −0.22、60s_band (15,25] ex-ALM −0.25），且同一臂在不同审计版本可能被新窗口翻负（holder_shrink T403 +0.60→T424b −0.03），以更新且覆盖近期窗口的审计为主判据。
 - [2026-12-20] [loop-20261220-0709Z] 金狗门臂豁免经过五窗引擎 A/B 后的落定教训：GD-P-1（peak_dry 8→4）overall −1.12pt / recent −0.17pt / HHR −3.51pt / ADDED 34 只 −1.95%、放行 4 只金狗 ROI 4.85%（ex-top1 转负）→ post_ab reject；GD-P-2（ma60 −15→−20）recent +0.64pt 但 w0 持平（严格 1/2）、overall +0.07pt、ADDED 9 只 ex-top2 −15.97%（两票驱动）、w3/w4 负 → post_ab reject。金狗右尾被 profitLock −30% 截断属卖侧独立课题，不能与买门豁免混在一个变量。
 - [2026-12-20] [loop-20261220-0709Z] 放行带（ADDED）整体期望必须与「金狗子集」一起报：GD-P-1 的 4 只金狗 +4.85% 看似正，但 30 只非金狗 −2.85%、整带 34 只 −1.95%；金狗是放行带里的小子集，不能作为放宽依据。
+
+- [2026-12-20] [loop-20261220-1130Z] 报告呈现与 skeptic 哲学：每条 improvementIdeas 尽量带 factorMeaning/changeExplanation；不要因样本薄/未做置换把可解释门控直接 rejected，列 candidate/backlog 交 A/B 验证。本轮 4 类型全覆盖（320/295/317/296 键，improvementIdeas 157/286/305/282），P1~P5 进入 skeptic。

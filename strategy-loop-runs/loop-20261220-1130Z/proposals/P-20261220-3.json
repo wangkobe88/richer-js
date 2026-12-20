@@ -1,0 +1,245 @@
+{
+  "id": "P-20261220-3",
+  "proposalId": "P-20261220-3",
+  "source": "factor_filter",
+  "type": "gate_arm",
+  "targetType": "market_maker_regular_pit",
+  "title": "普通做市币新增显式激活臂 mm_reg_blk_net_buy_weak（blkNetBuyRatioPct <= 50.59 拒）",
+  "mechanism": "blkNetBuyRatioPct = 最近 20 个块号（≈9s）净买额占比。普通做市币台阶拉升需要真实净买接力；买点前净买额占比 <=50.59% 说明最近 ~9 秒买方资金没有明显压过卖方（均衡/弱净卖），台阶拉升后继乏力，买回调易接在半途。谁在卖=前期获利盘/埋伏盘拉高兑现；谁在买=零星散户未形成净买流。可事前识别：FA 现有 fire 因子表键（钱包段聚合）。与 mm_heavy_sell_pressure 同键但覆盖不同区间；缩量较大（45%/近期 54%）与共线风险交由 A/B 验证。",
+  "change": {
+    "files": [
+      "src/market-analysis/factor-pre-buy-check.js",
+      "src/market-analysis/point-type-router.js",
+      "src/web/static/js/experiment_signals.js"
+    ],
+    "armName": "mm_reg_blk_net_buy_weak",
+    "condition": "blkNetBuyRatioPct <= 50.59（键缺席/非有限数 fail-open 不命中）",
+    "threshold": "50.59",
+    "newFAKeys": [],
+    "policyActivation": [
+      "market_maker_regular_pit.policy.factorCheckArmActivate 末位追加（其余类型/判据/主包零改动）"
+    ],
+    "sameTextRequired": false,
+    "mainPackChange": false,
+    "notes": "仅新增显式激活臂并追加到 regular policy 末位；不碰主包 P26 买腿与类型判据（过滤不写进触发腿）；零新 FA 键；键源为既有 FA 因子表透传。预期 FACTOR_PREBUY_VERSION FP141→FP142、POINT_TYPE_VERSION PT282→PT283（以实际实现为准）。",
+    "unitTests": [
+      "新增 test/_test_mm_reg_blk_net_buy_weak_arm.cjs（真值表/恰线 50.59/缺键 fail-open/仅 regular policy 激活/门行三元组/FA 透传）",
+      "同步版本钉/门行数量/信号页镜像相关既有测试"
+    ]
+  },
+  "staticEvidence": {
+    "analysisFile": "strategy-loop-runs/loop-20261220-1130Z/analysis.json",
+    "drop": {
+      "n": 48,
+      "wins": 13,
+      "winRatePct": 27.08,
+      "roiPct": -3.06,
+      "pnlBnb": -0.293538,
+      "costBnb": 9.6
+    },
+    "keep": {
+      "n": 59,
+      "wins": 21,
+      "winRatePct": 35.59,
+      "roiPct": 20.34,
+      "pnlBnb": 2.40037,
+      "costBnb": 11.8
+    },
+    "deltaRoiPt": 10.49,
+    "windowsDropNegative": 3,
+    "windowsWithDrop": 5,
+    "windows": [
+      {
+        "windowKey": "w0",
+        "dropN": 8,
+        "winRatePct": 12.5,
+        "roiPct": -11.85,
+        "pnlBnb": -0.189522,
+        "baselineRoiPct": -3.76
+      },
+      {
+        "windowKey": "w1",
+        "dropN": 13,
+        "winRatePct": 23.08,
+        "roiPct": 0.42,
+        "pnlBnb": 0.010842,
+        "baselineRoiPct": 6.37
+      },
+      {
+        "windowKey": "w2",
+        "dropN": 11,
+        "winRatePct": 45.45,
+        "roiPct": 10.78,
+        "pnlBnb": 0.237202,
+        "baselineRoiPct": 16.08
+      },
+      {
+        "windowKey": "w3",
+        "dropN": 6,
+        "winRatePct": 33.33,
+        "roiPct": -9.64,
+        "pnlBnb": -0.115711,
+        "baselineRoiPct": 13.51
+      },
+      {
+        "windowKey": "w4",
+        "dropN": 10,
+        "winRatePct": 20,
+        "roiPct": -11.82,
+        "pnlBnb": -0.236348,
+        "baselineRoiPct": 13.6
+      }
+    ],
+    "recent": {
+      "windowKeys": [
+        "w0",
+        "w1"
+      ],
+      "nRounds": 39,
+      "baseline": {
+        "n": 39,
+        "wins": 10,
+        "winRatePct": 25.64,
+        "pnlBnb": 0.111944,
+        "costBnb": 7.8,
+        "roiPct": 1.44,
+        "medianRoiPct": -12.8,
+        "meanRoiPct": 1.44,
+        "avgWinRoiPct": 51.6,
+        "avgLossRoiPct": -15.86
+      },
+      "drop": {
+        "n": 21,
+        "wins": 4,
+        "winRatePct": 19.05,
+        "pnlBnb": -0.17868,
+        "costBnb": 4.2,
+        "roiPct": -4.25,
+        "medianRoiPct": -13.32,
+        "meanRoiPct": -4.25,
+        "avgWinRoiPct": 43.09,
+        "avgLossRoiPct": -15.39,
+        "dropN": 21
+      },
+      "keep": {
+        "n": 18,
+        "wins": 6,
+        "winRatePct": 33.33,
+        "pnlBnb": 0.290624,
+        "costBnb": 3.6,
+        "roiPct": 8.07,
+        "medianRoiPct": -7.39,
+        "meanRoiPct": 8.07,
+        "avgWinRoiPct": 57.28,
+        "avgLossRoiPct": -16.53
+      },
+      "deltaRoiPt": 6.63,
+      "dropN": 21,
+      "keepN": 18,
+      "windowsDropNegative": 1
+    },
+    "top5Drop": 0,
+    "bigWinnerDrop": 0,
+    "permutationP": null,
+    "triggerOrdinalSplit": {
+      "note": "按全量 BUY 信号触发序（182 只读脚本补算；analysis.json ordinal 为唯一 token 回合序恒 1）。T1=该票第 1 条 BUY 信号，T2+=第 2 条及以后。",
+      "t1Drop": {
+        "n": 18,
+        "wins": 6,
+        "winRatePct": 33.33,
+        "roiPct": 3.1,
+        "pnlBnb": 0.111482,
+        "costBnb": 3.6,
+        "medianRoiPct": -12.05,
+        "avgWinRoiPct": 49.66,
+        "avgLossRoiPct": -20.19
+      },
+      "t1Keep": {
+        "n": 31,
+        "wins": 15,
+        "winRatePct": 48.39,
+        "roiPct": 29.83,
+        "pnlBnb": 1.849343,
+        "costBnb": 6.2,
+        "medianRoiPct": -1.752847917922462,
+        "avgWinRoiPct": 78.46,
+        "avgLossRoiPct": -15.76
+      },
+      "t2Drop": {
+        "n": 30,
+        "wins": 7,
+        "winRatePct": 23.33,
+        "roiPct": -6.75,
+        "pnlBnb": -0.405019,
+        "costBnb": 6,
+        "medianRoiPct": -14.68,
+        "avgWinRoiPct": 36.18,
+        "avgLossRoiPct": -19.82
+      },
+      "t2Keep": {
+        "n": 28,
+        "wins": 6,
+        "winRatePct": 21.43,
+        "roiPct": 9.84,
+        "pnlBnb": 0.551027,
+        "costBnb": 5.6,
+        "medianRoiPct": -12.06,
+        "avgWinRoiPct": 109.71,
+        "avgLossRoiPct": -17.4
+      }
+    },
+    "note": "in-sample 线索；近期窗口 w0/w1 为主判据（旧窗仅稳健性背景）；所有门/阈值/策略改动必须走引擎五窗 A/B 与完整性三条全 0。"
+  },
+  "schemaVersion": 1,
+  "status": "skeptic_passed",
+  "createdAt": "2026-12-20T12:10:17.727Z",
+  "updatedAt": "2026-12-20T12:35:49.555Z",
+  "skepticVerdict": {
+    "schemaVersion": 1,
+    "agent": "loop-onchain-skeptic",
+    "runId": "loop-20261220-1130Z",
+    "stage": "pre_ab",
+    "proposalId": "P-20261220-3",
+    "verdict": "approve_for_ab",
+    "flags": [
+      "thin_sample",
+      "recent_thin_sample",
+      "multiple_testing",
+      "collinearity",
+      "volume_drop",
+      "other:threshold_near_50",
+      "other:live_caliber_corrected"
+    ],
+    "summary": "机制可解释（最近 ~9 秒净买额未占优=做市台阶缺净买接力），零新键、实现形式正确、top5/bigWinner 误伤 0、近期方向正（+6.63pt）；已更正「价格段即算」口径（实际钱包段，与 act 族同滞后），与 mm_heavy_sell_pressure 共线、缩量 45%/54%、阈值贴近 50 列为 A/B 重点观察项。按 2026-12-20 新哲学批准进入单变量五窗 A/B。",
+    "factorMeaning": "blkNetBuyRatioPct = 最近 20 个块号（BSC ~0.45s/块 ≈9s）内（Σ买入 BNB − Σ卖出 BNB）÷（Σ买入 BNB + Σ卖出 BNB）× 100，∈[-100,100]；0=买卖额均衡，<0=净卖压，>0=净买主导；窗内无成交 → null fail-open。原料 state._blkFlow 写点在 _applyWalletAggregation 钱包段（与 act 族同写点），实盘两阶段喂食下有 wallet 段残余滞后，不是价格段即算。",
+    "changeExplanation": "在 market_maker_regular_pit.policy.factorCheckArmActivate 末尾追加显式激活臂 mm_reg_blk_net_buy_weak：fire 帧若 blkNetBuyRatioPct <= 50.59 拒（最近 ~9 秒净买没有明显压过卖盘，处于均衡或弱净卖），>50.59 放行。与现役 mm_heavy_sell_pressure（同键且 <0 ∧ curVs>110）同键但覆盖 0~50.59 弱净买与较低涨幅区间，增量需 A/B 的 sole/primary 验证。零新 FA 键、仅 policy 显式激活、不改主包与触发腿。",
+    "reasoning": "①机制：净买占比 <=50.59% 即最近 9 秒买卖额没有净买主导，对做市台阶拉升意味着缺买盘接力，机制合理。②数据：DROP 48 回合 27.08%/-3.06% vs KEEP 59 回合 35.59%/+20.34%，ΔROI +10.49pt；recent DROP 21 回合 19.05%/-4.25% vs KEEP 18 回合 33.33%/+8.07%，recent Δ +6.63pt；top5/bigWinner=0。③风险：与现役 mm_heavy_sell_pressure 同键（后者只覆盖 <0 且 curVs>110），0~50.59 区间是否独立增量需 A/B sole/primary 验证；缩量 44.9%（近期 53.8%）较大、阈值 50.59 贴 50% 均衡线、T1 DROP 正收益、w1/w2 DROP 为正。按新哲学共线/缩量/薄样本是风险披露，不因数据稀疏否决可解释策略；A/B 若显示只是重复已有臂或召回损失过大再去掉。④实现形式正确；原机制文案「价格段即算」已更正为钱包段写点。结论：approve_for_ab。",
+    "requiredChanges": [],
+    "evidenceChecked": [
+      "plugins/strategy-loop/agents/loop-onchain-skeptic.md、docs/agent-playbooks/loop-onchain-skeptic.md、plugins/strategy-loop/skills/daily/references/agent-contracts.md、proposal-schema.md、docs/链上量化交易方法论.md（§2.2/§3.4/§4/§9）",
+      "strategy-loop-runs/loop-20261220-1130Z/proposals/P-20261220-3.json",
+      "findings/pointtype-market_maker_regular_pit.json（factorScanCoverage 349/296/53；factorReview blkNetBuyRatioPct low@50.59 drop 48/27.08%/-3.06%/-0.2935B vs keep 59/35.59%/+20.34%/+2.4004B、Δ10.49、wNeg 3/5、recent drop 21/19.05%/-4.25%、keep 18/33.33%/+8.07%、Δ6.63、top5 0/big 0、无 permutationP；improvementIdeas 282 含 PF-reg-023；directionEligible 正侧全覆盖；notes/lossAnatomy）",
+      "analysis.json（market_maker_regular_pit 107 回合 / 34 胜 31.78% / ROI 9.85%；逐窗 drop w0 n8 -11.85、w1 n13 +0.42、w2 n11 +10.78、w3 n6 -9.64、w4 n10 -11.82；triggerOrdinal T1 49 ROI +20.01 / T2 40 +6.93 / T3 13 -9.57 / T4 5 -15.93；masksTested 31,716；candidatesTruncated=true；notes 未计算毕业误伤）",
+      "src/services/FourMemeFactorAggregator.js:3777-3790（_activityEvents/_blkFlow 同写点在 _applyWalletAggregation 钱包段）与 :7423-7450（_blkNetBuyRatioPct 读 _blkFlow，窗口 (maxBn-20, maxBn]，窗内无成交/无块号→null）→ 推翻提案「价格段即算」表述",
+      "src/market-analysis/point-type-router.js（PT282；market_maker_regular_pit active:true、MM_REGULAR_PIT_CONDITION 含 actTotalBnb>=2.5，policy.factorCheckArmActivate 21 臂首条 mm_heavy_sell_pressure，含 mm_tail_quiet/mm_low_block_liquidity 等）与 src/market-analysis/factor-pre-buy-check.js（FP141；T388 mm_heavy_sell_pressure 判据 blkNetBuyRatioPct<0 ∧ currentVsLaunchPct>110）",
+      "docs/交易策略改进与Case台账.md（T428 同键 blkNetBuyRatioPct≤50.59 列 ΔROI 大但 T1 DROP≈0/正、w2–w4 反伤不作为本轮主推、置换 p=0.68；T414 同键列为次级/重触发线索；T388 mm_heavy_sell_pressure 换块窗指标与阈值收紧评估；T403/T411 全空间扫描无显著）与 docs/strategy-loop-backlog.md（OBS-20261220-2 行要求 ex-top/逐窗/sole-primary 与 mm_heavy_sell_pressure 重叠审计）",
+      "baseline-run.json（PT282/FP141/SPT6/v175；recent w0+w1 199 票 ROI 8.09%）、findings/market-regime.json（CW-6 近期样本与右尾薄）",
+      "说明：本会话无法 ssh 43.153.196.182（Permission denied），未执行 182 只读重查；数据以 RUN_DIR 产物与本地源码核对为准"
+    ],
+    "priorVerdict": "revise",
+    "priorFlags": [
+      "collinearity",
+      "mechanism_weak",
+      "multiple_testing",
+      "other:live_caliber_misstatement",
+      "other:threshold_near_50_missing_sensitivity",
+      "other:t1_drop_positive",
+      "other:volume_drop_45pct_recent_54pct",
+      "other:required_changes_unaddressed"
+    ],
+    "reviewPolicy": "lenient-2026-12-20",
+    "reviewedAt": "2026-12-20T12:35:49.555Z"
+  },
+  "factorMeaning": "blkNetBuyRatioPct = 最近 20 个块号（BSC ~0.45s/块 ≈9s）内（Σ买入 BNB − Σ卖出 BNB）÷（Σ买入 BNB + Σ卖出 BNB）× 100，∈[-100,100]；0=买卖额均衡，<0=净卖压，>0=净买主导；窗内无成交 → null fail-open。原料 state._blkFlow 写点在 _applyWalletAggregation 钱包段（与 act 族同写点），实盘两阶段喂食下有 wallet 段残余滞后，不是价格段即算。",
+  "changeExplanation": "在 market_maker_regular_pit.policy.factorCheckArmActivate 末尾追加显式激活臂 mm_reg_blk_net_buy_weak：fire 帧若 blkNetBuyRatioPct <= 50.59 拒（最近 ~9 秒净买没有明显压过卖盘，处于均衡或弱净卖），>50.59 放行。与现役 mm_heavy_sell_pressure（同键且 <0 ∧ curVs>110）同键但覆盖 0~50.59 弱净买与较低涨幅区间，增量需 A/B 的 sole/primary 验证。零新 FA 键、仅 policy 显式激活、不改主包与触发腿。"
+}

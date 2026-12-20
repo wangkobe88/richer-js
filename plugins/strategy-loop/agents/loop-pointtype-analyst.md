@@ -51,8 +51,8 @@ tools: Bash, Read, Write, Glob, Grep
      * 损失票解剖得到的卖侧/止损/确认窗/冷却/触发条件/策略结构改进思路（sell_leg_config/criterion_change/policy_change/new_factor_code 等）；
      * 上游（金狗/卖侧/主会话）交办的改进点及你的审核结论；
      * 因台账已否证/前视/薄样本/缩量过大/右尾误伤/共线等被否决或仅入 backlog 的思路（保留理由，不得省略）。
-   - 每条字段至少：`{ id, source: 'factor_filter'|'loss_anatomy'|'golden_dog_miss'|'sell_side'|'upstream'|'other', kind, factor|keys, direction, threshold|range, title, mechanismBusiness, staticEvidence|summaryStats, verdict: 'candidate'|'backlog'|'rejected'|'needs_evidence', reason, nextAction }`；`candidate` 条目须与 `candidates[]` 对齐（可在 `improvementIdeas` 内引用 proposalDraft 或 id）。
-   - 对每个 `factorSummaries` 中 `directionEligible=true` 的键/方向必须有对应 `improvementIdeas` 条目或 `factorReview.verdict=rejected` 的明确理由；做到「因子全覆盖、思路全留痕」。
+   - 每条字段至少：`{ id, source: 'factor_filter'|'loss_anatomy'|'golden_dog_miss'|'sell_side'|'upstream'|'other', kind, factor|keys, direction, threshold|range, title, factorMeaning, changeExplanation, mechanismBusiness, staticEvidence|summaryStats, verdict: 'candidate'|'backlog'|'rejected'|'needs_evidence', reason, nextAction }`；`candidate` 条目须与 `candidates[]` 对齐（可在 `improvementIdeas` 内引用 proposalDraft 或 id）。**`factorMeaning` 必须用通俗语言写清因子口径/高低值含义；`changeExplanation` 写清改法拦哪类票、放过哪类票**；报告表格会直接展示，不能只写内部缩写。
+   - 对每个 `factorSummaries` 中 `directionEligible=true` 的键/方向必须有对应 `improvementIdeas` 条目或 `factorReview.verdict=rejected` 的明确理由；做到「因子全覆盖、思路全留痕」。**不要仅因样本薄/未做置换把可解释的门控思路标 rejected**——可解释的弱腿门控应列 candidate/backlog 供 skeptic 与 A/B 验证，薄样本/缩量/误伤写进 reason 作风险披露。
 7. 未入选候选/仅观察项写入 `notes` 与 `improvementIdeas`；在 `summary` 写清全因子覆盖统计（扫描键数/排除键数/候选数/否决数）与最强思路。
 
 ## 输出

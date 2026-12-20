@@ -1,0 +1,212 @@
+{
+  "version": 1,
+  "runId": "loop-20261220-1130Z",
+  "mode": "propose",
+  "createdAt": "2026-12-20T11:31:00.785Z",
+  "updatedAt": "2026-12-20T12:37:08.028Z",
+  "anchor": "2026-12-20T01:30:00Z",
+  "windows": [
+    {
+      "key": "w0",
+      "start": "2026-12-18T01:30:00Z",
+      "end": "2026-12-20T01:30:00Z"
+    },
+    {
+      "key": "w1",
+      "start": "2026-12-16T01:30:00Z",
+      "end": "2026-12-18T01:30:00Z"
+    },
+    {
+      "key": "w2",
+      "start": "2026-12-14T01:30:00Z",
+      "end": "2026-12-16T01:30:00Z"
+    },
+    {
+      "key": "w3",
+      "start": "2026-12-12T01:30:00Z",
+      "end": "2026-12-14T01:30:00Z"
+    },
+    {
+      "key": "w4",
+      "start": "2026-12-10T01:30:00Z",
+      "end": "2026-12-12T01:30:00Z"
+    }
+  ],
+  "stages": [
+    {
+      "name": "preflight",
+      "status": "done",
+      "note": "HEAD=dd5c0f2f clean; 182 WT=/home/ubuntu/richer-js-loop-1130 HEAD=dd5c0f2f; versions PT282/FP141/SPT6 pack v175; template=d1c64cab; no running backtests",
+      "at": "2026-12-20T11:31:49.418Z"
+    },
+    {
+      "name": "baseline",
+      "status": "in_progress",
+      "note": "dispatched loop-backtest-runner: 5 clones+backtests on 182 WT loop-1130",
+      "at": "2026-12-20T11:31:49.482Z"
+    },
+    {
+      "name": "baseline",
+      "status": "done",
+      "note": "5/5 回测完成，完整性三条全0，对账全0；PT282/FP141/SPT6/v175；588票/40.14%/+21.8395B/ROI18.57%；weak=late_pit/early_confirm/HHR/regular；analysis.json pulled",
+      "at": "2026-12-20T11:42:25.194Z"
+    },
+    {
+      "name": "analysis",
+      "status": "done",
+      "note": "analyze-windows all 全因子扫描完成（factorCoverage/factorSummaries 全键覆盖）",
+      "at": "2026-12-20T11:42:25.246Z"
+    },
+    {
+      "name": "golden_dog",
+      "status": "in_progress",
+      "note": "dispatched loop-golden-dog-analyst: w0/w1 deep",
+      "at": "2026-12-20T11:43:27.709Z"
+    },
+    {
+      "name": "pointtype_analysis",
+      "status": "in_progress",
+      "note": "dispatched loop-pointtype-analyst: weak types late_pit/early_confirm/HHR/regular 全因子审计+完整改进思路",
+      "at": "2026-12-20T11:43:27.761Z"
+    },
+    {
+      "name": "pointtype_analysis",
+      "status": "done",
+      "note": "4 类型全因子审计完成（factorReview/improvementIdeas 全量；HHR 2 + regular 3 候选）",
+      "at": "2026-12-20T12:08:24.412Z"
+    },
+    {
+      "name": "sell_analysis",
+      "status": "done",
+      "note": "卖侧分析完成：sellFly126/sellMistake35/giveBack55；候选 SELL-1 bundlePumpExit famous_hold 豁免；发现 analyze-sell 4 处缺陷",
+      "at": "2026-12-20T12:08:24.460Z"
+    },
+    {
+      "name": "market_regime",
+      "status": "done",
+      "note": "宏观归因完成：w0 浅盘但 organic 仍强，弱类型赢单压缩",
+      "at": "2026-12-20T12:08:24.506Z"
+    },
+    {
+      "name": "golden_dog",
+      "status": "in_progress",
+      "note": "w0/w1 deep 与 block/shape 已完成落盘，agent 收尾中",
+      "at": "2026-12-20T12:08:24.552Z"
+    },
+    {
+      "name": "golden_dog",
+      "status": "done",
+      "note": "w0 58(A12/B31/D3 15/D4 0) w1 81(A19/B38/D3 24/D4 0)；33臂全keep；6形态全不立项；A桶31只均ROI+66.76%；美祥善/最牛逼重试成功；candidates=[]",
+      "at": "2026-12-20T12:08:59.463Z"
+    },
+    {
+      "name": "analysis",
+      "status": "done",
+      "note": "2A/2B/2C/2D 全部完成：regime/4×pointtype(全因子)/sell/golden-dog",
+      "at": "2026-12-20T12:11:11.649Z"
+    },
+    {
+      "name": "candidate_proposals",
+      "status": "done",
+      "note": "6 proposals created: P-20261220-1..5 pointtype, P-20261220-6 sell",
+      "at": "2026-12-20T12:11:11.695Z"
+    },
+    {
+      "name": "skeptic_pre_ab",
+      "status": "in_progress",
+      "note": "dispatched loop-onchain-skeptic for 6 proposals",
+      "at": "2026-12-20T12:11:11.738Z"
+    },
+    {
+      "name": "skeptic_pre_ab",
+      "status": "done",
+      "note": "按用户新哲学重审：P1/P2/P3/P4/P6 approve_for_ab；P5 revise（证据门漏洞）；skeptic JSON 含 factorMeaning/changeExplanation/reasoning",
+      "at": "2026-12-20T12:37:07.938Z"
+    },
+    {
+      "name": "report",
+      "status": "done",
+      "note": "大报告 report.md（逐提案因子/改法/理由+4类型备选表+宏观表）、improvement-points.md/json(113)、next-strategy.md、proposals/*.md；lead/status 置 proposed_complete",
+      "at": "2026-12-20T12:37:07.983Z"
+    }
+  ],
+  "baseline": {
+    "commit": "dd5c0f2f24ecd29041939e8fc5ea28509b29bf85",
+    "worktree": "/home/ubuntu/richer-js-loop-1130",
+    "versions": {
+      "pointType": "PT282",
+      "factorPrebuy": "FP141",
+      "sellPointType": "SPT6",
+      "pack": "trading-standard-v1",
+      "packVersion": 175
+    },
+    "templateId": "d1c64cab-3139-465f-9b65-6a97204369ee",
+    "expIds": {
+      "w0": "a388c325-65c5-4768-9681-169f922089a7",
+      "w1": "fdf6fa82-4bea-4faf-9bb4-c4ccea6e7b58",
+      "w2": "f6ad75fd-14d5-4886-ae20-e8025c27b3e0",
+      "w3": "59e4b2fa-f240-4dde-8664-1ffcdb7ad999",
+      "w4": "c691b8bf-e58c-4111-8a8a-f5e9f4eff6bd"
+    },
+    "overall": {
+      "n": 588,
+      "wins": 236,
+      "winRatePct": 40.14,
+      "roiPct": 18.57,
+      "pnlBnb": 21.839482,
+      "costBnb": 117.6
+    },
+    "integrity": {
+      "errorCount": 0,
+      "writeFailCount": 0,
+      "gateExceptionCount": 0,
+      "buySignalUnmatched": 0,
+      "mismatchTokens": 0,
+      "officialErrors": 0
+    }
+  },
+  "analysis": {
+    "file": "strategy-loop-runs/loop-20261220-1130Z/analysis.json"
+  },
+  "proposals": [
+    {
+      "id": "P-20261220-1",
+      "targetType": "high_hold_retail",
+      "arm": "high_hold_sell_tick_heavy",
+      "source": "factor_filter"
+    },
+    {
+      "id": "P-20261220-2",
+      "targetType": "high_hold_retail",
+      "arm": "high_hold_act90_heavy",
+      "source": "factor_filter"
+    },
+    {
+      "id": "P-20261220-3",
+      "targetType": "market_maker_regular_pit",
+      "arm": "mm_reg_blk_net_buy_weak",
+      "source": "factor_filter"
+    },
+    {
+      "id": "P-20261220-4",
+      "targetType": "market_maker_regular_pit",
+      "arm": "mm_reg_act15s_overheated",
+      "source": "factor_filter"
+    },
+    {
+      "id": "P-20261220-5",
+      "targetType": "market_maker_regular_pit",
+      "arm": "mm_reg_post_gap_buy_thin",
+      "source": "factor_filter"
+    },
+    {
+      "id": "P-20261220-6",
+      "targetType": "all",
+      "arm": "bundle_pump_famous_exempt",
+      "source": "sell_side"
+    }
+  ],
+  "landing": null,
+  "log": [],
+  "status": "proposed"
+}

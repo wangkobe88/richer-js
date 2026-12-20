@@ -78,6 +78,9 @@
   "verdict": "approve_for_ab | approve_land | revise | reject",
   "flags": ["lookahead_risk", "multiple_testing", "collinearity", "trigger_dynamics", "live_unavailable", "rejected_before", "thin_sample", "other:<说明>"],
   "summary": "<结论理由（≥8 字）>",
+  "factorMeaning": "<涉及因子的通俗口径：怎么算/何时写入/买点前是否可得/高低值含义>",
+  "changeExplanation": "<改法含义：落在哪个门或 policy、条件、拦哪类票、放过哪类票>",
+  "reasoning": "<逐步理由：支持证据、风险/反证、为什么允许进 A/B 或为什么不该试（被拒必须逐条解释）>",
   "requiredChanges": ["<verdict=revise 时必填，逐条列出必须修改项>"],
   "evidenceChecked": ["<实际核对的文件/命令/台账条目>"],
   "reviewedAt": "<ISO>"
@@ -88,6 +91,8 @@
 - `post_ab` 阶段：`approve_land` 才允许落定；`revise` / `reject` 阻断落定（用户显式
   `overrideSkeptic:true` + `overrideReason` 时例外——用户裁定优先，但反例须写入档案）。
 - `revise` 必须给 `requiredChanges`（`proposal-store.cjs` 校验）。
+- **审查哲学（2026-12-20 用户裁定）**：skeptic 目标是挡住「完全无法解释的数据趋势」而非以稀疏/薄样本卡死可解释改进；`thin_sample`/`recent_thin_sample`/`multiple_testing`/`volume_drop`/`collinearity` 等只作风险披露 flags，不是自动否决。机制可理解、实现正确、非前视/观察键、数据方向不反 → `approve_for_ab`（弱腿门控先上 A/B，误伤后撤）；`revise` 只用于明确可修的口径/实现错误；`reject` 仅用于机制不成立/机制与因子口径矛盾/前视或不可得/已否证无新证据/数据方向明确反向。所有裁决须填 `factorMeaning` / `changeExplanation` / `reasoning`，`summary` 不得只有一个结论。
+- **报告呈现要求（2026-12-20 用户裁定）**：2E/2F 与 `report.md` 必须逐提案解释因子含义、「改法」含义与 skeptic 完整理由；对每个 pointType 给「因子过滤策略备选表」（含方向含义/条件/DROP-KEEP/ΔROI/近期Δ/风险/裁决理由）。
 
 ## 近期窗口优先（recent，2026-12-20 用户裁定）
 

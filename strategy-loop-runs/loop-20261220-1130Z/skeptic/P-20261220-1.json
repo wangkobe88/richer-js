@@ -1,0 +1,47 @@
+{
+  "schemaVersion": 1,
+  "agent": "loop-onchain-skeptic",
+  "runId": "loop-20261220-1130Z",
+  "stage": "pre_ab",
+  "proposalId": "P-20261220-1",
+  "verdict": "approve_for_ab",
+  "flags": [
+    "thin_sample",
+    "recent_thin_sample",
+    "multiple_testing",
+    "mechanism_text_corrected",
+    "other:threshold_plateau_narrow",
+    "other:t1_drop_positive"
+  ],
+  "summary": "机制可解释（全生命周期买笔占比偏低=卖单笔数偏多、高位承接弱），零新键、仅 HHR policy 显式激活、不碰触发腿，top5/bigWinner 误伤 0，近期方向为正（+3.15pt）；recent DROP 仅 7 回合、阈值平台窄、T1 正收益已列风险。按 2026-12-20 新哲学薄样本不自动否决，批准进入单变量五窗 A/B 验证，A/B 以 w0/w1 为主判据并重点看右尾与误伤。",
+  "factorMeaning": "buyCountRatioPct = 自上线至买点 fire 帧的累计买入 tick 笔数 ÷（买入 tick + 卖出 tick 总笔数）× 100（FA state.buyCount / state.tradeCount，toFixed(2)，无成交 null）。是全生命周期笔数比，不是横盘阶段/近窗比例；<=56.71 表示买单笔数仍占 56.71% 多数，但卖单笔数占比至少 43.29%，属于卖单笔数偏多、承接偏弱的一侧。",
+  "changeExplanation": "在 high_hold_retail.policy.factorCheckArmActivate 末尾追加显式激活臂 high_hold_sell_tick_heavy：fire 帧若 buyCountRatioPct <= 56.71（键缺失/null/非有限数 fail-open 不命中）则因子过滤门拒绝该买信号；>56.71 放行。只在统一门层加一条门臂，不改类型判据、不碰主包买腿、零新 FA 键，门行可归因。",
+  "reasoning": "①因子含义与机制：buyCountRatioPct 是全生命周期买笔数占比；<=56.71% 时卖笔数至少 43.29%，对「高点站住」票代表高位卖单笔数偏密集、承接偏弱，机制可以解释；原提案把 56.71% 写成「卖单笔数占优」不准确（买笔数仍过半），已更正，但这是文案口径错误而非机制不成立。②数据：DROP 28 回合 35.71%/-6.80%，KEEP 113 回合 48.67%/+21.31%，ΔROI +5.58pt；近期 DROP 7 回合 14.29%/-15.81% vs KEEP 32 回合 43.75%/+1.75%，Δ +3.15pt；top5Drop=0、bigWinnerDrop=0；缩量 28/141=19.9% 温和。③风险：recent n=7 薄、w0 仅 1 回合、T1 DROP ROI +10.94% 为正（改善主要 T2+）、ΔROI +5.58pt 低于全空间扫描随机最大典型水平、阈值 56.4~56.7 平台窄。按 2026-12-20 用户裁定，这些是 flags/风险与 A/B 观察项，不是自动否决理由；可解释的门控先上 A/B，误伤再撤。④实现形式正确：零新键、仅 HHR policy 末位追加显式激活臂、不碰主包/触发腿、无前视。结论：approve_for_ab（带风险披露）。",
+  "requiredChanges": [],
+  "evidenceChecked": [
+    "plugins/strategy-loop/agents/loop-onchain-skeptic.md、docs/agent-playbooks/loop-onchain-skeptic.md、plugins/strategy-loop/skills/daily/references/agent-contracts.md、proposal-schema.md、docs/链上量化交易方法论.md（§0.3/§2.2/§3.4/§4/§9）",
+    "strategy-loop-runs/loop-20261220-1130Z/proposals/P-20261220-1.json",
+    "strategy-loop-runs/loop-20261220-0709Z/skeptic/P-20261220-1.json（上轮 revise 5 项 requiredChanges 原文）与 proposals/P-20261220-1.json（同候选对拍）",
+    "findings/pointtype-high_hold_retail.json（factorScanCoverage totalFactorKeys=360/scannedKeyCount=317/excludedKeyCount=43；factorReview 317 条覆盖全键、verdict/reason 无缺；excludedFactors 43 条有原因；improvementIdeas 305 条含 PF-hhr-012 与 candidates 对应；notes 与 lossAnatomy）",
+    "analysis.json（factorScan.perType.high_hold_retail：buyCountRatioPct low@56.71 drop 28/35.71%/-6.80%/-0.3805B vs keep 113/48.67%/+21.31%/+4.8169B；ΔROI 5.58；windows 5 窗：w0 n1 -11.26、w1 n6 -16.57、w2 n10 +3.38、w3 n6 -9.22、w4 n5 -11.61；recent drop 7/-15.81% vs keep 32/+1.75%，Δ3.15；windowsDropNegative 4；top5Drop 0/bigWinnerDrop 0；permutationP 0.0033/permutationNote 候选级 300 次全族 max-stat 未校准；masksTested 46,418；candidatesTruncated=true）",
+    "baseline-run.json（PT282/FP141/SPT6/trading-standard-v1 v175；w0 98 票 30.61%/ROI +2.00%，w1 101 票 38.61%/ROI +14.00%，recent 199 票 ROI +8.09%）",
+    "src/services/FourMemeFactorAggregator.js:2397-2398（state.tradeCount++/state.buyCount++ 在 processTick 顶部全量 tick 无条件累计）与 :9946-9947（buyCountRatioPct=state.buyCount/state.tradeCount*100 toFixed(2)，tradeCount=0→null）→ 价格段可得、无前视",
+    "src/market-analysis/point-type-router.js（PT282；high_hold_retail active:false、condition 含 actTotalBnb30s<=4.5、policy.factorCheckArmActivate 11 臂均不引用 buyCountRatioPct）与 src/market-analysis/factor-pre-buy-check.js（FP141；wash_wallet_cluster 仅 buyCountRatioPct>80 高尾且 HHR 不激活）",
+    "docs/交易策略改进与Case台账.md（T317 系列、T403、T411、T413、T428、T430、T431；旧 3 窗 v88 团伙形状 buyCountRatioPct≥75 研究不落）与 docs/strategy-loop-backlog.md（0709Z P-20261220-1 revise 未改 requiredChanges 行；PT-1 行）",
+    "本地文件核对：src/web/static/js/experiment_signals.js 存在（本轮 change.files 路径已修正）；模板 ?v= 未在 change.files/unitTests 中提及",
+    "说明：本会话无法 ssh 43.153.196.182（Permission denied），未执行 182 只读重查；数据以 RUN_DIR 产物（analysis.json/findings/baseline-run.json）与本地源码核对为准"
+  ],
+  "priorVerdict": "revise",
+  "priorFlags": [
+    "mechanism_weak",
+    "multiple_testing",
+    "recent_thin_sample",
+    "thin_sample",
+    "other:mechanism_text_mismatch",
+    "other:required_changes_unaddressed",
+    "other:threshold_plateau_narrow",
+    "other:recent_improvement_only_w1"
+  ],
+  "reviewPolicy": "lenient-2026-12-20",
+  "reviewedAt": "2026-12-20T12:35:49.555Z"
+}

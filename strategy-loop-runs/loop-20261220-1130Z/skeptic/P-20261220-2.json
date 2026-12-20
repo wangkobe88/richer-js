@@ -1,0 +1,47 @@
+{
+  "schemaVersion": 1,
+  "agent": "loop-onchain-skeptic",
+  "runId": "loop-20261220-1130Z",
+  "stage": "pre_ab",
+  "proposalId": "P-20261220-2",
+  "verdict": "approve_for_ab",
+  "flags": [
+    "thin_sample",
+    "recent_thin_sample",
+    "multiple_testing",
+    "tail_risk",
+    "other:big_winner_drop_1_unquantified",
+    "other:window_w3_reverse"
+  ],
+  "summary": "机制可解释（HHR 要求 act30<=4.5，高 act90s 表示放量发生在前段 30~90s、最近 30s 已降温的高位派发/接力枯竭形态）；零新键、实现形式正确、近期 w0/w1 方向均正（recent Δ +4.58pt）、缩量仅 14.9%；bigWinnerDrop=1、w3 反例、近期薄列为 A/B 重点风险。按 2026-12-20 新哲学批准进入单变量五窗 A/B。",
+  "factorMeaning": "actTotalBnb90s = 买点 fire 帧前 90 秒滑窗内买入+卖出总成交额（BNB），由 FA _activityEvents 计算，写点在 _applyWalletAggregation 钱包段（与 act 族同写点，实盘两阶段喂食下存在已知 wallet 段残余滞后）。HHR 类型判据本身要求最近 30 秒 actTotalBnb30s <= 4.5；因此 actTotalBnb90s >= 6.7491 表示成交主要堆积在 30~90 秒前的高位换手，而最近 30 秒已经降温——高位放量换手后买盘接力枯竭。",
+  "changeExplanation": "在 high_hold_retail.policy.factorCheckArmActivate 末尾追加显式激活臂 high_hold_act90_heavy：fire 帧若 actTotalBnb90s >= 6.7491 拒，否则放行。零新 FA 键、仅 policy 显式激活、不改类型判据与主包 P27 买腿。",
+  "reasoning": "①机制：HHR 判据 actTotalBnb30s<=4.5 保证买点当下不热；actTotalBnb90s>=6.75 说明热度集中在 30~90 秒前，属于「高位放量换手后冷却」而非「安静站住」，机制直观可解释，且提案已按真实口径说明 act 族写入时点。②数据：DROP 21 回合 14.29%/-13.13% vs KEEP 120 回合 51.67%/+20.78%，ΔROI +5.05pt；recent DROP 8 回合 12.5%/-19.13% vs KEEP 31 回合 45.16%/+3.18%，recent Δ +4.58pt，w0/w1 均正；top5Drop=0，缩量 21/141=14.9%。③风险：bigWinnerDrop=1 未量化（HHR 净额高度依赖毕业回合）、w3 DROP ROI +42.87%（n=3）反向、recent DROP 仅 8 回合、多重检验/显著性不足。按新哲学，薄样本/未做置换/单窗反例不等于否决；这些列为 A/B 必报项（top5/bigWinner/毕业误伤、w0/w1 与逐窗）。④实现正确：零新键、policy 显式激活、不碰触发腿。结论：approve_for_ab。",
+  "requiredChanges": [],
+  "evidenceChecked": [
+    "plugins/strategy-loop/agents/loop-onchain-skeptic.md、docs/agent-playbooks/loop-onchain-skeptic.md、plugins/strategy-loop/skills/daily/references/agent-contracts.md、proposal-schema.md、docs/链上量化交易方法论.md（§1.2/§3.4/§4/§9）",
+    "strategy-loop-runs/loop-20261220-1130Z/proposals/P-20261220-2.json",
+    "findings/pointtype-high_hold_retail.json（factorScanCoverage 360/317/43、factorReview 317 键含 actTotalBnb90s bestHigh 6.7491026058394485、excludedFactors 43、improvementIdeas 305 含 PF-hhr-025、notes/lossAnatomy：triggerOrdinal T1 59 回合 ROI +26.14%、topWinners 8 个 ≥100% 赢家、winnerProtection bigWinnerDrop=1）",
+    "analysis.json（high_hold_retail：actTotalBnb90s high@6.7491 drop 21/14.29%/-13.13%/-0.5517B vs keep 120/51.67%/+20.78%/+4.9880B；Δ5.05；逐窗 drop w0 n3 -15.30 / w1 n5 -21.44 / w2 n4 -17.51 / w3 n3 +42.87 / w4 n6 -30.22；recent drop 8/12.5%/-19.13%/-0.3062B vs keep 31/45.16%/+3.18%/+0.1969B，Δ4.58；top5Drop 0、bigWinnerDrop 1；该候选无 permutationP 字段；masksTested 46,418）",
+    "strategy-loop-runs/loop-20261220-0709Z/skeptic/P-20261220-1.json 与 docs/strategy-loop-backlog.md（OBS-20261220-1 观察行：未送 skeptic、bigWinnerDrop=1、无置换 p、w3 反号、样本中等偏薄；要求全信号静态分带含 ex-top 赢家 + T403/T424b 审计后复核）",
+    "src/services/FourMemeFactorAggregator.js:6574-6710（_activityFactors：t90/W90 90s 半开窗同趟累计，actTotalBnb 10s 用 cutoff=now-activityWinMs）+ :3777（_activityEvents 写点在 _applyWalletAggregation 钱包段，live defer 回推）",
+    "src/market-analysis/point-type-router.js（PT282；high_hold_retail condition 含 actTotalBnb30s <= 4.5、minMcap180s>=10、tokenAgeSec>=180、riseLegAmplPct>=7；policy.factorCheckArmActivate 11 臂清单）",
+    "docs/交易策略改进与Case台账.md（T221 actTotalBnb90s 90s 窗键与旧黄金坑 ≤1.0 口径；T403/T411 HHR 全空间扫描与置换校准无显著；T428 late_pit 同族键；T430/T431 新五窗基线）与 docs/当前最优买卖策略.md",
+    "findings/market-regime.json（CW-6：w0/w1 各 98/101 回合，大赢家少、单窗方差大，不可仅看 ROI）；baseline-run.json（PT282/FP141/SPT6/v175；recent 199 票 ROI 8.09%）",
+    "说明：本会话无法 ssh 43.153.196.182（Permission denied），未执行 182 只读重查；数据以 RUN_DIR 产物与本地源码核对为准"
+  ],
+  "priorVerdict": "revise",
+  "priorFlags": [
+    "mechanism_weak",
+    "multiple_testing",
+    "thin_sample",
+    "recent_thin_sample",
+    "other:big_winner_drop_1_unquantified",
+    "other:threshold_sensitivity_missing",
+    "other:window_w3_reverse",
+    "other:recent_keep_below_wear",
+    "other:overlap_audit_missing"
+  ],
+  "reviewPolicy": "lenient-2026-12-20",
+  "reviewedAt": "2026-12-20T12:35:49.555Z"
+}

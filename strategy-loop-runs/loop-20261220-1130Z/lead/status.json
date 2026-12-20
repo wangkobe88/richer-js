@@ -1,0 +1,299 @@
+{
+  "schemaVersion": 1,
+  "agent": "loop-lead",
+  "runId": "loop-20261220-1130Z",
+  "updatedAt": "2026-12-20T12:37:07.887Z",
+  "mode": "propose",
+  "entry": "both",
+  "currentStage": "proposed_complete",
+  "preflight": {
+    "passed": true,
+    "anchor": "2026-12-20T01:30:00Z",
+    "windows": {
+      "w0": "2026-12-18T01:30:00Z ~ 2026-12-20T01:30:00Z",
+      "w1": "2026-12-16T01:30:00Z ~ 2026-12-18T01:30:00Z",
+      "w2": "2026-12-14T01:30:00Z ~ 2026-12-16T01:30:00Z",
+      "w3": "2026-12-12T01:30:00Z ~ 2026-12-14T01:30:00Z",
+      "w4": "2026-12-10T01:30:00Z ~ 2026-12-12T01:30:00Z"
+    },
+    "local": {
+      "head": "dd5c0f2f",
+      "originMain": "dd5c0f2f",
+      "clean": true
+    },
+    "remote": {
+      "host": "43.153.196.182",
+      "runningBacktests": [],
+      "worktree": "/home/ubuntu/richer-js-loop-1130",
+      "worktreeHead": "dd5c0f2f"
+    },
+    "versions": {
+      "pointType": "PT282",
+      "factorPrebuy": "FP141",
+      "sellPointType": "SPT6",
+      "packName": "trading-standard-v1",
+      "packVersion": 175
+    },
+    "templateExperimentId": "d1c64cab-3139-465f-9b65-6a97204369ee",
+    "expectedActivation": [
+      "normal",
+      "high_hold_retail",
+      "mm_early_confirm",
+      "market_maker_late_pit",
+      "market_maker_rhythm_pit",
+      "market_maker_regular_pit",
+      "mm_early_organic_momentum",
+      "high_momentum_cool_turnover"
+    ]
+  },
+  "baselineSummary": {
+    "commit": "dd5c0f2f24ecd29041939e8fc5ea28509b29bf85",
+    "versions": {
+      "pointType": "PT282",
+      "factorPrebuy": "FP141",
+      "sellPointType": "SPT6",
+      "pack": "trading-standard-v1",
+      "packVersion": 175
+    },
+    "experiments": {
+      "w0": "a388c325-65c5-4768-9681-169f922089a7",
+      "w1": "fdf6fa82-4bea-4faf-9bb4-c4ccea6e7b58",
+      "w2": "f6ad75fd-14d5-4886-ae20-e8025c27b3e0",
+      "w3": "59e4b2fa-f240-4dde-8664-1ffcdb7ad999",
+      "w4": "c691b8bf-e58c-4111-8a8a-f5e9f4eff6bd"
+    },
+    "healthCheck": {
+      "integrity": "5/5 窗 errorCount=writeFailCount=gateExceptionCount=buySignalUnmatched=0, bannerOk=true, statsWritten=true",
+      "reconcile": "5/5 窗 mismatchTokens=0 officialErrors=0 maxOfficialDiff=0 unmatchedRounds=0",
+      "status": "healthy"
+    },
+    "funnel": {
+      "w0": "809 buy signals → 98 executed",
+      "w1": "1040 → 101",
+      "w2": "1553 → 155",
+      "w3": "1147 → 125",
+      "w4": "1078 → 109"
+    },
+    "concentration": {
+      "top5PnlBnb": 3.758145,
+      "top5SharePct": 17.21,
+      "bigWinnerCount": 64
+    },
+    "weakPointTypesSource": "analysis.json.baseline.weakPointTypes（4 类：market_maker_late_pit / mm_early_confirm / high_hold_retail / market_maker_regular_pit）"
+  },
+  "completed": [
+    "预检通过：本地 HEAD=origin/main=dd5c0f2f 干净；远端 182 无运行中 backtest；隔离工作树 /home/ubuntu/richer-js-loop-1130 HEAD=dd5c0f2f",
+    "版本核对：PT282 / FP141 / SPT6 / 主包 trading-standard-v1 v175",
+    "阶段 A 基线完成（baseline-run.json status=ok，5/5 窗）：commit dd5c0f2f，588 回合/236 胜（40.14%）/+21.8395 BNB/成本 117.6/ROI 18.57%；w0 n98/30.61%/+2.00%/+0.3919B；w1 n101/38.61%/+14.00%/+2.8287B；w2 n155/46.45%/+23.44%/+7.2675B；w3 n125/40.00%/+16.63%/+4.1586B；w4 n109/41.28%/+32.99%/+7.1928B",
+    "完整性检查通过：5 窗 errorCount/writeFailCount/gateExceptionCount/buySignalUnmatched 全 0，bannerOk=true，statsWritten=true；reconcile 四项全 0",
+    "阶段 A 分析完成（analysis.json）：分 pointType（含 recent=w0+w1）与全局漏斗/右尾集中度；weakPointTypes 4 类已识别；factorScan.perType 全因子覆盖扫描完成（6 类型 × scannedKeys 286~320 键，含 factorCoverage/factorSummaries，candidatesTruncated=true）",
+    "Lead 阶段 1 基线扫描已写入 lead/status.json + lead/brief.md（阶段 1 基线简报）",
+    "阶段 2A 宏观归因完成（findings/market-regime.json status=ok，0 候选）：w0 为低新币/低流量/薄右尾浅盘（newborn 225/h、流买 64.0 BNB/min 五窗最低、big100 仅 4 vs w1 9/w2 19），但同窗 organic 仍 +27.68%，弱类型主因赢单压缩（avgWin 22.9~30.7%）非纯市场退潮；旧窗不可直接对比（comparabilityWarnings CW-1/CW-2）",
+    "阶段 2B pointType 全因子审计完成（4 文件 status=ok；improvementIdeas late_pit 157/early 286/HHR 305/regular 282 条全量；factorReview 320/295/317/296 键逐键覆盖）：正式候选 5 = HHR 2（buyCountRatioPct<=56.71 拒 recent Δ+3.15pt；actTotalBnb90s>=6.7491 拒 recent Δ+4.58pt）+ regular 3（blkNetBuyRatioPct<=50.59 拒 recent Δ+6.63pt；actTotalBnb15s>=3.9669 拒 recent Δ+11.78pt/缩量 64%；legPostGapBuyBnb<=0.594 且证据门重算 Δ+4.47pt）；late_pit/early 0 正式候选",
+    "阶段 2C 卖侧诊断完成（findings/sell.json status=ok）：overall sellFly 126/strong 51/sustained 107、sellMistake 35、giveBack 55；recent sellFly 50/sellMistake 12/giveBack 20；holdEnd Δ600 −4.44B（recent −4.91B）不支持放宽 profitLock；候选 SELL-1 bundlePumpExit 对 famous_hold 单独豁免（五窗 9 回合 9/9 Δ+0.8115B，recent 5 回合 +0.2678B，样本薄）；另发现 analyze-sell.cjs 4 处缺陷待主会话立 defect",
+    "阶段 2D 金狗漏买分析完成（findings/golden-dog.json status=ok + golden-dog-deep-dive.md + golden-block-w0/w1.json + golden-shapes-w0/w1.json + review/golden-dog-recall-shapes.md + review/shape-viability-evidence.md/json）：w0 58 只（A12/B31/C0/D3 15/D4 0）、w1 81 只（A19/B38/C0/D3 24/D4 0），合计 139 只（A31/B69/C0/D3 39/D4 0）；PT282 相对 0709Z 精确 6 只 B→A（0 新增/丢失）；B 桶 primary 全部 fp 统一门层，TOP 误伤臂 high_hold_60s_band / high_hold_peak_dry / mm_double_giant_block 等，33 条 qualifying 臂全部 verdict=keep（0 非 keep、candidates=[]），B 桶 32 只有 sole 信号；6 种形态（pullback_relaunch 76 / instant_spike 24 / fast_ladder 20 / steady_climb 10 / slow_heat 8 / choppy_wave 1）逐形态证据均不立项，candidateShapes 9 条留观察/backlog；A 桶 31 只 21 胜/67.74%/均 ROI +66.76%（ex-top2 +56.19%），real_capture 16 / sell_leg_truncated 8 / failed_stop_loss_reversal 7 / peak_before_entry 0，PT282 新放行 6 只 5 胜 1 负均 +102.17%（+1.22B）；异常：w1 美祥善 fetch failed 单票重试成功（D3）、最牛逼不打羊 shape statement timeout 单票重试成功（pullback_relaunch），无 partial/replayError/D3_OR_D4 未决",
+    "阶段 2E 候选合并与提案建档完成（主会话，6 个 proposal JSON 在 proposals/）：P-20261220-1 HHR high_hold_sell_tick_heavy（buyCountRatioPct<=56.71 拒；DROP 28/35.71%/-6.80% vs KEEP 113/48.67%/+21.31%，recent Δ+3.15pt，top5/bigWinner 0，T1 DROP 正）；P-20261220-2 HHR high_hold_act90_heavy（actTotalBnb90s>=6.7491 拒；DROP 21/14.29%/-13.13% vs KEEP 120/51.67%/+20.78%，recent Δ+4.58pt，bigWinnerDrop=1，w3 DROP +42.87%）；P-20261220-3 regular mm_reg_blk_net_buy_weak（blkNetBuyRatioPct<=50.59 拒；DROP 48/27.08%/-3.06% vs KEEP 59/35.59%/+20.34%，recent Δ+6.63pt，缩量 45%，top5/bigWinner 0）；P-20261220-4 regular mm_reg_act15s_overheated（actTotalBnb15s>=3.9669 拒；DROP 68/26.47%/-2.22% vs KEEP 39/41.03%/+30.88%，recent Δ+11.78pt，缩量 64%，bigWinnerDrop=1）；P-20261220-5 regular mm_reg_post_gap_buy_thin（legPostGapBuyBnb<=0.594 且证据门；带门 DROP 28/21.43%/-2.78% vs KEEP 79/35.44%/+14.32%，recent Δ+5.17pt，wNeg 2/5，bigWinner 1，第二梯队）；P-20261220-6 SELL-1 bundlePumpExit 对 famous_hold 单独豁免（9 回合 9/9 Δ+0.8115B，recent 5 回合 +0.2678B，样本薄）；late_pit/early 0 候选；金狗 0 候选、6 形态不立项；卖侧 analyze-sell.cjs 4 处缺陷列 defect/backlog（不改仓库，propose 模式）",
+    "skeptic_pre_ab完成并按2026-12-20新哲学重审：P-20261220-1/2/3/4/6 approve_for_ab，P-20261220-5 revise（证据门 legMaxGapSec>0 技术漏洞）；skeptic/*.json 均含 factorMeaning/changeExplanation/reasoning",
+    "Lead 大报告收尾：report.md（宏观表/因子含义与改法解释/逐类型因子过滤策略备选表/卖侧/金狗）、improvement-points.md/json（113 条）、next-strategy.md、proposals/*.md；backlog 与 playbooks 更新；state 置 proposed"
+  ],
+  "missing": [],
+  "blockers": [],
+  "nextDispatches": [],
+  "goalMetrics": {
+    "w0RoiPct": 2,
+    "w0TargetPct": 10,
+    "w0IdealPct": 20,
+    "w0GapToTargetPt": 8,
+    "recent": {
+      "windowKeys": [
+        "w0",
+        "w1"
+      ],
+      "roiPct": 8.09,
+      "n": 199,
+      "winRatePct": 34.67,
+      "pnlBnb": 3.2206
+    },
+    "overall": {
+      "n": 588,
+      "winRatePct": 40.14,
+      "roiPct": 18.57,
+      "pnlBnb": 21.8395,
+      "costBnb": 117.6
+    },
+    "byPointType": [
+      {
+        "type": "mm_early_organic_momentum",
+        "n": 117,
+        "winRatePct": 45.3,
+        "roiPct": 23.6,
+        "recentRoiPct": 32.77
+      },
+      {
+        "type": "high_momentum_cool_turnover",
+        "n": 33,
+        "winRatePct": 51.52,
+        "roiPct": 30.63,
+        "recentRoiPct": 21.6
+      },
+      {
+        "type": "mm_early_confirm",
+        "n": 157,
+        "winRatePct": 32.48,
+        "roiPct": 16.78,
+        "recentRoiPct": -4.96
+      },
+      {
+        "type": "high_hold_retail",
+        "n": 141,
+        "winRatePct": 46.1,
+        "roiPct": 15.73,
+        "recentRoiPct": -1.4
+      },
+      {
+        "type": "market_maker_regular_pit",
+        "n": 107,
+        "winRatePct": 31.78,
+        "roiPct": 9.85,
+        "recentRoiPct": 1.44
+      },
+      {
+        "type": "market_maker_late_pit",
+        "n": 26,
+        "winRatePct": 50,
+        "roiPct": 38.72,
+        "recentRoiPct": -5
+      },
+      {
+        "type": "market_maker_rhythm_pit",
+        "n": 7,
+        "winRatePct": 42.86,
+        "roiPct": 33.46,
+        "recentRoiPct": 2.94
+      }
+    ],
+    "bottleneck": {
+      "reached": false,
+      "evidence": [
+        "w0 2.00% 距 10% 目标 8pt；同窗 organic +27.68% 证明可获利",
+        "本轮识别 4 个可解释 pointType 门控候选（P1~P4）+1 卖侧候选（P6）+1 技术修正候选（P5），均未 A/B，未排除可执行方向",
+        "卖侧 holdToEnd Δ600=-4.44B 说明不能盲目放宽 profitLock，需专项右尾截断分析"
+      ]
+    }
+  },
+  "decisionsNeeded": [
+    {
+      "question": "是否批准 P-20261220-1/2/3/4/6 进入单变量五窗 A/B？",
+      "options": [
+        "全部批准",
+        "按优先级逐个批准",
+        "暂缓"
+      ],
+      "recommendation": "P4/P1/P2/P3 可解释弱腿门控先试（P4 缩量 64% 重点看），P6 卖侧样本薄先试；均由 A/B 决定去留"
+    },
+    {
+      "question": "P-20261220-5 是否按 requiredChanges 修正证据门（legMaxGapSec>0）重算后送 A/B？",
+      "options": [
+        "修后送 A/B",
+        "暂缓"
+      ],
+      "recommendation": "修正技术漏洞后送 A/B（机制可解释，不以样本薄拒绝）"
+    },
+    {
+      "question": "是否修复 analyze-sell.cjs 4 处缺陷？",
+      "options": [
+        "修并补单测",
+        "暂不修"
+      ],
+      "recommendation": "修，避免后续卖侧分析口径失真"
+    }
+  ],
+  "bossSummary": "【propose 完成】PT282/FP141/SPT6/v175 五窗基线 588 回合/40.14%/+21.8395B/ROI 18.57%（w0 98/30.61%/+2.00%，recent 199/34.67%/+8.09%）。按用户 2026-12-20 新 skeptic 哲学重审 6 提案：P1 high_hold_sell_tick_heavy（buyCountRatioPct<=56.71）、P2 high_hold_act90_heavy（actTotalBnb90s>=6.7491）、P3 mm_reg_blk_net_buy_weak（blkNetBuyRatioPct<=50.59）、P4 mm_reg_act15s_overheated（actTotalBnb15s>=3.9669）、P6 bundlePumpExit 豁 famous_hold 均 approve_for_ab；P5 mm_reg_post_gap_buy_thin revise（证据门 maxGap=0 技术漏洞，修 legMaxGapSec>0 后送 A/B）。报告逐提案含因子含义/改法含义/完整理由 + 4 类型因子过滤策略备选表 + 详细宏观表（新币数量等）+ 金狗/卖侧；产出 report.md、improvement-points.md、next-strategy.md、proposals/*.md。",
+  "nextStrategy": {
+    "active": true,
+    "cardQuota": {
+      "mm_early_organic_momentum": 1,
+      "high_momentum_cool_turnover": 1,
+      "mm_early_confirm": 0.5,
+      "high_hold_retail": 0.5,
+      "market_maker_regular_pit": 0.5,
+      "market_maker_late_pit": 0.5
+    },
+    "perType": [
+      {
+        "type": "mm_early_organic_momentum",
+        "allocation": "full",
+        "ratio": 1,
+        "recentRoiPct": 32.77,
+        "w0RoiPct": 27.68,
+        "reason": "近窗/w0/总体均正"
+      },
+      {
+        "type": "high_momentum_cool_turnover",
+        "allocation": "full",
+        "ratio": 1,
+        "recentRoiPct": 21.6,
+        "w0RoiPct": 24.84,
+        "reason": "各窗均正，样本薄持续监测"
+      },
+      {
+        "type": "mm_early_confirm",
+        "allocation": "half",
+        "ratio": 0.5,
+        "recentRoiPct": -4.96,
+        "w0RoiPct": -9.34,
+        "reason": "前期好、近窗差"
+      },
+      {
+        "type": "high_hold_retail",
+        "allocation": "half",
+        "ratio": 0.5,
+        "recentRoiPct": -1.4,
+        "w0RoiPct": -3.79,
+        "reason": "前期好、近窗差；P1/P2 A/B 后重评"
+      },
+      {
+        "type": "market_maker_regular_pit",
+        "allocation": "half",
+        "ratio": 0.5,
+        "recentRoiPct": 1.44,
+        "w0RoiPct": -3.76,
+        "reason": "全窗 ROI<15、近窗弱；P3~P5 A/B"
+      },
+      {
+        "type": "market_maker_late_pit",
+        "allocation": "half",
+        "ratio": 0.5,
+        "recentRoiPct": -5,
+        "w0RoiPct": -23.51,
+        "reason": "前期强、近期薄且差"
+      },
+      {
+        "type": "market_maker_rhythm_pit",
+        "allocation": "inactive",
+        "ratio": 0,
+        "recentRoiPct": 2.94,
+        "w0RoiPct": -19.52,
+        "reason": "样本薄、方向反复"
+      }
+    ],
+    "projected": {
+      "w0": {
+        "roiPct": 7.89,
+        "n": 96,
+        "winRatePct": 31.25
+      },
+      "recent": {
+        "roiPct": 13.63,
+        "n": 196,
+        "winRatePct": 34.69
+      },
+      "overall": {
+        "roiPct": 19.78,
+        "n": 581,
+        "winRatePct": 40.1
+      }
+    },
+    "note": "线性投影仅方向，生效前需引擎 A/B；propose 模式未部署未重启实盘"
+  }
+}

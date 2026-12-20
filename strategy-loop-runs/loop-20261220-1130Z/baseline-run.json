@@ -1,0 +1,201 @@
+{
+  "schemaVersion": 1,
+  "agent": "loop-backtest-runner",
+  "runId": "loop-20261220-1130Z",
+  "generatedAt": "2026-12-20T11:43:00Z",
+  "mode": "baseline",
+  "status": "ok",
+  "commit": "dd5c0f2f24ecd29041939e8fc5ea28509b29bf85",
+  "head": "dd5c0f2f",
+  "remoteWorktree": "/home/ubuntu/richer-js-loop-1130",
+  "versions": {
+    "pointType": "PT282",
+    "factorPrebuy": "FP141",
+    "sellPointType": "SPT6",
+    "packName": "trading-standard-v1",
+    "packVersion": 175,
+    "packId": "479f3109-41ac-4424-bb2b-5309c47ee88a"
+  },
+  "template": {
+    "id": "d1c64cab-3139-465f-9b65-6a97204369ee",
+    "name": "t429bo-w0",
+    "trading_mode": "backtest",
+    "effectiveActiveTypes": [
+      "market_maker_rhythm_pit",
+      "mm_early_organic_momentum",
+      "high_momentum_cool_turnover",
+      "market_maker_regular_pit",
+      "mm_early_confirm",
+      "market_maker_late_pit",
+      "high_hold_retail",
+      "normal"
+    ]
+  },
+  "runner": {
+    "label": "t1130",
+    "maxConcurrent": 1,
+    "frozenMode": "auto",
+    "expectFp": "FP141",
+    "timeoutSec": 43200,
+    "parallelDone": "PARALLEL_DONE t1130 rc=0",
+    "summaryLog": "/home/ubuntu/richer-js-loop-1130/logs/run-parallel-t1130-summary.txt"
+  },
+  "experiments": {
+    "w0": {
+      "id": "a388c325-65c5-4768-9681-169f922089a7",
+      "name": "loop-20261220-1130Z-w0",
+      "start": "2026-12-18T01:30:00Z",
+      "end": "2026-12-20T01:30:00Z",
+      "n": 98,
+      "wins": 30,
+      "winRatePct": 30.61,
+      "roiPct": 2,
+      "pnlBnb": 0.391879,
+      "costBnb": 19.6
+    },
+    "w1": {
+      "id": "fdf6fa82-4bea-4faf-9bb4-c4ccea6e7b58",
+      "name": "loop-20261220-1130Z-w1",
+      "start": "2026-12-16T01:30:00Z",
+      "end": "2026-12-18T01:30:00Z",
+      "n": 101,
+      "wins": 39,
+      "winRatePct": 38.61,
+      "roiPct": 14,
+      "pnlBnb": 2.828689,
+      "costBnb": 20.2
+    },
+    "w2": {
+      "id": "f6ad75fd-14d5-4886-ae20-e8025c27b3e0",
+      "name": "loop-20261220-1130Z-w2",
+      "start": "2026-12-14T01:30:00Z",
+      "end": "2026-12-16T01:30:00Z",
+      "n": 155,
+      "wins": 72,
+      "winRatePct": 46.45,
+      "roiPct": 23.44,
+      "pnlBnb": 7.267502,
+      "costBnb": 31
+    },
+    "w3": {
+      "id": "59e4b2fa-f240-4dde-8664-1ffcdb7ad999",
+      "name": "loop-20261220-1130Z-w3",
+      "start": "2026-12-12T01:30:00Z",
+      "end": "2026-12-14T01:30:00Z",
+      "n": 125,
+      "wins": 50,
+      "winRatePct": 40,
+      "roiPct": 16.63,
+      "pnlBnb": 4.158574,
+      "costBnb": 25
+    },
+    "w4": {
+      "id": "c691b8bf-e58c-4111-8a8a-f5e9f4eff6bd",
+      "name": "loop-20261220-1130Z-w4",
+      "start": "2026-12-10T01:30:00Z",
+      "end": "2026-12-12T01:30:00Z",
+      "n": 109,
+      "wins": 45,
+      "winRatePct": 41.28,
+      "roiPct": 32.99,
+      "pnlBnb": 7.192838,
+      "costBnb": 21.8
+    }
+  },
+  "overall": {
+    "n": 588,
+    "wins": 236,
+    "winRatePct": 40.14,
+    "roiPct": 18.57,
+    "pnlBnb": 21.839482,
+    "costBnb": 117.6
+  },
+  "integrity": [
+    {
+      "windowKey": "w0",
+      "expId": "a388c325-65c5-4768-9681-169f922089a7",
+      "errorCount": 0,
+      "writeFailCount": 0,
+      "gateExceptionCount": 0,
+      "buySignalUnmatched": 0,
+      "bannerOk": true,
+      "statsWritten": true,
+      "rc": 0,
+      "reconcileMismatchTokens": 0,
+      "reconcileOfficialErrors": 0,
+      "unmatchedRounds": 0
+    },
+    {
+      "windowKey": "w1",
+      "expId": "fdf6fa82-4bea-4faf-9bb4-c4ccea6e7b58",
+      "errorCount": 0,
+      "writeFailCount": 0,
+      "gateExceptionCount": 0,
+      "buySignalUnmatched": 0,
+      "bannerOk": true,
+      "statsWritten": true,
+      "rc": 0,
+      "reconcileMismatchTokens": 0,
+      "reconcileOfficialErrors": 0,
+      "unmatchedRounds": 0
+    },
+    {
+      "windowKey": "w2",
+      "expId": "f6ad75fd-14d5-4886-ae20-e8025c27b3e0",
+      "errorCount": 0,
+      "writeFailCount": 0,
+      "gateExceptionCount": 0,
+      "buySignalUnmatched": 0,
+      "bannerOk": true,
+      "statsWritten": true,
+      "rc": 0,
+      "reconcileMismatchTokens": 0,
+      "reconcileOfficialErrors": 0,
+      "unmatchedRounds": 0
+    },
+    {
+      "windowKey": "w3",
+      "expId": "59e4b2fa-f240-4dde-8664-1ffcdb7ad999",
+      "errorCount": 0,
+      "writeFailCount": 0,
+      "gateExceptionCount": 0,
+      "buySignalUnmatched": 0,
+      "bannerOk": true,
+      "statsWritten": true,
+      "rc": 0,
+      "reconcileMismatchTokens": 0,
+      "reconcileOfficialErrors": 0,
+      "unmatchedRounds": 0
+    },
+    {
+      "windowKey": "w4",
+      "expId": "c691b8bf-e58c-4111-8a8a-f5e9f4eff6bd",
+      "errorCount": 0,
+      "writeFailCount": 0,
+      "gateExceptionCount": 0,
+      "buySignalUnmatched": 0,
+      "bannerOk": true,
+      "statsWritten": true,
+      "rc": 0,
+      "reconcileMismatchTokens": 0,
+      "reconcileOfficialErrors": 0,
+      "unmatchedRounds": 0
+    }
+  ],
+  "analysis": {
+    "localPath": "/Users/nobody1/Desktop/Codes/richer-js/strategy-loop-runs/loop-20261220-1130Z/analysis.json",
+    "remotePath": "/home/ubuntu/richer-js-loop-1130/logs/analysis-loop-20261220-1130Z.json",
+    "weakPointTypes": [
+      "market_maker_late_pit",
+      "mm_early_confirm",
+      "high_hold_retail",
+      "market_maker_regular_pit"
+    ]
+  },
+  "failure": null,
+  "lessons": [
+    "macOS zsh 不对未加引号的变量做分词：`set -- $row` 会把整行赋给 $1，后续参数为空（tmp-mm-set-window 报 ABORT 起止时刻非法，无 DB 变更）；逐窗显式传参或改用 bash。",
+    "ssh 远端命令 `cd WT && ... && setsid nohup ... &` 会把整条 && 链放到后台，紧接的命令可能在 cd 前执行（logs/ 文件读不到）；启动后另起 ssh 查状态即可，不要依赖同条链的后续命令。",
+    "FROZEN_MODE=auto 下五个不同窗口 scope 各自 warm 预热，单窗耗时 83~115s，五窗串行（MAX_CONCURRENT=1）总计约 8 分钟。"
+  ]
+}

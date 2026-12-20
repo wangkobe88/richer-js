@@ -1,0 +1,271 @@
+{
+  "id": "P-20261220-5",
+  "proposalId": "P-20261220-5",
+  "source": "factor_filter",
+  "type": "gate_arm",
+  "targetType": "market_maker_regular_pit",
+  "title": "普通做市币新增显式激活臂 mm_reg_post_gap_buy_thin（legPostGapBuyBnb <= 0.594 且空档证据在场 拒）",
+  "mechanism": "legPostGapBuyBnb = 当前上涨腿内最大块间空档之后的累计买入额。上涨腿中途出现明显时间空档、断档后只有 <=0.594 BNB 买入，说明该级台阶断档后没有实质买盘接力（空心拉升/后继乏力）；KEEP >0.594 表示断档后仍有买盘推进。谁在卖=前期获利盘；谁在买=断档后零星小额追单。可事前识别：FA 现有键（全史 _blockBuyAgg 计算，钱包段写点）。",
+  "change": {
+    "files": [
+      "src/market-analysis/factor-pre-buy-check.js",
+      "src/market-analysis/point-type-router.js",
+      "src/web/static/js/experiment_signals.js"
+    ],
+    "armName": "mm_reg_post_gap_buy_thin",
+    "condition": "legPostGapBuyBnb <= 0.594 AND legGapRatioPct IS NOT NULL AND legMaxGapSec IS NOT NULL（证据键缺席/非有限数 fail-open 不命中）",
+    "threshold": "0.594",
+    "newFAKeys": [],
+    "policyActivation": [
+      "market_maker_regular_pit.policy.factorCheckArmActivate 末位追加（其余类型/判据/主包零改动）"
+    ],
+    "sameTextRequired": false,
+    "mainPackChange": false,
+    "notes": "仅新增显式激活臂并追加到 regular policy 末位；不碰主包 P26 买腿与类型判据；零新 FA 键；键源为既有 FA 因子表透传。证据门是必要条件（无空档证据 fail-open 不拦）。预期 FP141→FP142 / PT282→PT283。⚠ 带证据门后静态效应缩小（Δ+4.47pt、wNeg 2/5、bigWinner 1、T1 DROP 为正），列为第二梯队候选，A/B 前 skeptic 应评估是否值得为其消耗一次实验。",
+    "unitTests": [
+      "新增 test/_test_mm_reg_post_gap_buy_thin_arm.cjs（真值表/恰线 0.594/无证据 legGapRatioPct null fail-open/仅 regular policy 激活/门行三元组/FA 透传）",
+      "同步版本钉/门行数量/信号页镜像相关既有测试"
+    ]
+  },
+  "staticEvidence": {
+    "analysisFile": "strategy-loop-runs/loop-20261220-1130Z/analysis.json",
+    "drop": {
+      "n": 28,
+      "wins": 6,
+      "winRatePct": 21.43,
+      "roiPct": -2.78,
+      "pnlBnb": -0.155403,
+      "costBnb": 5.6
+    },
+    "keep": {
+      "n": 79,
+      "wins": 28,
+      "winRatePct": 35.44,
+      "roiPct": 14.32,
+      "pnlBnb": 2.262236,
+      "costBnb": 15.8
+    },
+    "deltaRoiPt": 4.47,
+    "windowsDropNegative": 2,
+    "windowsWithDrop": 5,
+    "windows": [
+      {
+        "windowKey": "w0",
+        "dropN": 4,
+        "winRatePct": 0,
+        "roiPct": -15.29,
+        "pnlBnb": -0.122317
+      },
+      {
+        "windowKey": "w1",
+        "dropN": 5,
+        "winRatePct": 0,
+        "roiPct": -16.22,
+        "pnlBnb": -0.162248
+      },
+      {
+        "windowKey": "w2",
+        "dropN": 5,
+        "winRatePct": 60,
+        "roiPct": 6.26,
+        "pnlBnb": 0.062631
+      },
+      {
+        "windowKey": "w3",
+        "dropN": 7,
+        "winRatePct": 28.57,
+        "roiPct": 2.54,
+        "pnlBnb": 0.035522
+      },
+      {
+        "windowKey": "w4",
+        "dropN": 7,
+        "winRatePct": 14.29,
+        "roiPct": 2.21,
+        "pnlBnb": 0.031009
+      }
+    ],
+    "recent": {
+      "windowKeys": [
+        "w0",
+        "w1"
+      ],
+      "nRounds": 39,
+      "baseline": {
+        "n": 39,
+        "wins": 10,
+        "winRatePct": 25.64,
+        "roiPct": 1.44,
+        "pnlBnb": 0.111944,
+        "costBnb": 7.8,
+        "medianRoiPct": -12.799365656991176,
+        "avgWinRoiPct": 51.6,
+        "avgLossRoiPct": -15.86
+      },
+      "drop": {
+        "n": 9,
+        "wins": 0,
+        "winRatePct": 0,
+        "roiPct": -15.81,
+        "pnlBnb": -0.284566,
+        "costBnb": 1.8,
+        "medianRoiPct": -13.150393919278386,
+        "avgWinRoiPct": null,
+        "avgLossRoiPct": -15.81,
+        "dropN": 9
+      },
+      "keep": {
+        "n": 30,
+        "wins": 10,
+        "winRatePct": 33.33,
+        "roiPct": 6.61,
+        "pnlBnb": 0.396509,
+        "costBnb": 6,
+        "medianRoiPct": -9.92,
+        "avgWinRoiPct": 51.6,
+        "avgLossRoiPct": -15.89
+      },
+      "deltaRoiPt": 5.17,
+      "dropN": 9,
+      "keepN": 30,
+      "windowsDropNegative": 2
+    },
+    "top5Drop": 0,
+    "bigWinnerDrop": 1,
+    "permutationP": null,
+    "triggerOrdinalSplit": {
+      "note": "按全量 BUY 信号触发序（182 只读脚本补算；analysis.json ordinal 为唯一 token 回合序恒 1）。T1=该票第 1 条 BUY 信号，T2+=第 2 条及以后。",
+      "t1Drop": {
+        "n": 11,
+        "wins": 5,
+        "winRatePct": 45.45,
+        "roiPct": 11.45,
+        "pnlBnb": 0.25184,
+        "costBnb": 2.2,
+        "medianRoiPct": -2.4068696353101164,
+        "avgWinRoiPct": 49.57,
+        "avgLossRoiPct": -20.32
+      },
+      "t1Keep": {
+        "n": 38,
+        "wins": 16,
+        "winRatePct": 42.11,
+        "roiPct": 22.49,
+        "pnlBnb": 1.708986,
+        "costBnb": 7.6,
+        "medianRoiPct": -5.29,
+        "avgWinRoiPct": 76.69,
+        "avgLossRoiPct": -16.93
+      },
+      "t2Drop": {
+        "n": 17,
+        "wins": 1,
+        "winRatePct": 5.88,
+        "roiPct": -11.98,
+        "pnlBnb": -0.407243,
+        "costBnb": 3.4,
+        "medianRoiPct": -14.402596282447014,
+        "avgWinRoiPct": 46.97,
+        "avgLossRoiPct": -15.66
+      },
+      "t2Keep": {
+        "n": 41,
+        "wins": 12,
+        "winRatePct": 29.27,
+        "roiPct": 6.75,
+        "pnlBnb": 0.55325,
+        "costBnb": 8.2,
+        "medianRoiPct": -12.799365656991176,
+        "avgWinRoiPct": 72.05,
+        "avgLossRoiPct": -20.28
+      }
+    },
+    "note": "in-sample 线索；近期窗口 w0/w1 为主判据（旧窗仅稳健性背景）；所有门/阈值/策略改动必须走引擎五窗 A/B 与完整性三条全 0。",
+    "evidenceGate": {
+      "condition": "legGapRatioPct IS NOT NULL AND legMaxGapSec IS NOT NULL（无空档证据 fail-open 不拦）",
+      "evidenceAvailableN": 78,
+      "totalN": 107,
+      "rawNoGate": {
+        "note": "analysis.json factorSummaries raw（无证据门，含 FA 默认 0 的无空档票）",
+        "dropN": 57,
+        "dropRoiPct": -2.56,
+        "dropPnlBnb": -0.291422,
+        "keepN": 50,
+        "keepRoiPct": 23.98,
+        "keepPnlBnb": 2.398254,
+        "deltaRoiPt": 14.13,
+        "windowsDropNegative": 4
+      },
+      "gated": {
+        "dropN": 28,
+        "dropRoiPct": -2.78,
+        "dropPnlBnb": -0.155403,
+        "keepN": 79,
+        "keepRoiPct": 14.32,
+        "keepPnlBnb": 2.262236,
+        "deltaRoiPt": 4.47,
+        "windowsDropNegative": 2
+      }
+    }
+  },
+  "schemaVersion": 1,
+  "status": "skeptic_rejected",
+  "createdAt": "2026-12-20T12:10:17.915Z",
+  "updatedAt": "2026-12-20T12:35:49.555Z",
+  "skepticVerdict": {
+    "schemaVersion": 1,
+    "agent": "loop-onchain-skeptic",
+    "runId": "loop-20261220-1130Z",
+    "stage": "pre_ab",
+    "proposalId": "P-20261220-5",
+    "verdict": "revise",
+    "flags": [
+      "thin_sample",
+      "recent_thin_sample",
+      "multiple_testing",
+      "collinearity",
+      "other:evidence_gate_zero_gap_hole",
+      "other:big_winner_drop_1",
+      "other:windows_w2_w4_positive",
+      "other:t1_drop_positive"
+    ],
+    "summary": "机制可解释（断档后买盘薄=空心台阶），不因样本薄/recent n=9 否决；但当前证据门 legGapRatioPct/legMaxGapSec IS NOT NULL 有实现口径漏洞：FA 在无真实空档（maxGap=0）时也写 0 而非 null，会把 0 缺省/无分界票误当证据在场。须改为 legMaxGapSec > 0 并重算静态后再送 A/B（这是技术修正，不是统计卡关）。",
+    "factorMeaning": "legPostGapBuyBnb = 当前上涨腿内「最大块间时间空档」之后累计买入额（BNB）；它是断档后买盘接力强弱的代理。注意 FA _legBlockFactors 仅在腿内块数 >=2 时进入计算：若最大空档为 0（相邻块同时间戳、无分界），legMaxGapSec/legGapRatioPct 会写 0（非 null）而 legPostGapBuyBnb 保持缺省 0；腿内块 <2 时三键分别为 null/null/0。因此证据在场必须用 legMaxGapSec > 0 判断，不能用 IS NOT NULL。",
+    "changeExplanation": "在 market_maker_regular_pit.policy.factorCheckArmActivate 末尾追加显式激活臂 mm_reg_post_gap_buy_thin：fire 帧若上涨腿存在真实空档（legMaxGapSec > 0）且断档后累计买入 legPostGapBuyBnb <= 0.594 BNB 则拒；无真实空档证据 fail-open 放行。零新键、仅 policy 显式激活、不改主包与触发腿。",
+    "reasoning": "①因子含义：legPostGapBuyBnb 是上涨腿最大时间空档之后的累计买入额；空档后买盘薄意味着台阶没有接力，机制可以理解。②提案当前条件用 legGapRatioPct IS NOT NULL AND legMaxGapSec IS NOT NULL 作证据门，但 FA _legBlockFactors 在 blkArr.length>=2 且 maxGap=0（相邻块同时间戳、无分界）时仍会写 legMaxGapSec=0 / legGapRatioPct=0，legPostGapBuyBnb 保持默认 0；该条件会把「无真实空档」的票误纳入证据在场，属于实现/定义错误（不是稀疏数据问题），必须修成 legMaxGapSec > 0 并重算受影响样本。③数据风险：带当前门重算 DROP 28 回合 21.43%/-2.78% vs KEEP 79 35.44%/+14.32%，ΔROI +4.47pt；近期 DROP 9 回合 0%/-15.81%，recent Δ +5.17pt；但 w2/w3/w4 DROP 为正、T1 DROP +11.45% 正、bigWinnerDrop=1、与 mm_tail_quiet 等买盘薄臂可能共线；按新哲学这些列为风险披露而非自动拒绝。④结论：revise（仅因证据门技术漏洞；修正并重算后即送 A/B，不以薄样本拒绝）。",
+    "requiredChanges": [
+      "把证据门条件改为 legMaxGapSec > 0（并核 legGapRatioPct > 0 等真实分界判据，不得用 IS NOT NULL）；重算证据在场回合数、零空档误纳数，以及 gated DROP/KEEP/逐窗/recent/T1-T2+/缩量与误伤，确认无「缺省 0」污染后再送 A/B。",
+      "在 A/B 前补充与现行 mm_tail_quiet 等买盘薄臂的 signal 级 sole/primary 重叠与独立增量说明；A/B 必报 recent w0/w1、w2/w3/w4 反伤、bigWinnerDrop=1 与 T1 DROP 正收益。",
+      "实现门臂时同步 add 单测：maxGap=0/无空档必须 fail-open 不命中，真实断档后 post=0 必须命中；版本钉与信号页镜像按常规更新。"
+    ],
+    "evidenceChecked": [
+      "plugins/strategy-loop/agents/loop-onchain-skeptic.md、docs/agent-playbooks/loop-onchain-skeptic.md、plugins/strategy-loop/skills/daily/references/agent-contracts.md、proposal-schema.md、docs/链上量化交易方法论.md（§2.2/§3.4/§4/§9）",
+      "strategy-loop-runs/loop-20261220-1130Z/proposals/P-20261220-5.json",
+      "findings/pointtype-market_maker_regular_pit.json（factorScanCoverage 349/296/53；factorReview legPostGapBuyBnb low@0.594 raw drop 57/24.56%/-2.56%/-0.2914B vs keep 50/40%/+23.98%/+2.3983B、Δ14.13、wNeg4/5、recent raw drop 20 -6.48% keep 19 +9.77%、bigWinnerDrop 1、ledger mentions 1/caution true；legGapRatioPct coverage 72.9% bestLow 20.62；legMaxGapSec coverage 72.9% bestLow 0.0 ledger caution true mentions 8；improvementIdeas 282 含 PF-reg-019；directionEligible 正侧全覆盖；notes/lessons）",
+      "analysis.json（market_maker_regular_pit 107 回合基线 34 胜 31.78% / ROI 9.85%；factorSummaries legPostGapBuyBnb 等；masksTested 31,716；candidatesTruncated=true）",
+      "src/services/FourMemeFactorAggregator.js:6990-7004（_trendCognitionFactors 缺省 legMaxGapSec/legGapRatioPct=null、legPostGapBuyBnb=0）、:7310-7350（_legBlockFactors：blkArr.length>=2 且 legDur>0 时写 legMaxGapSec/legGapRatioPct；gapIdx<1（maxGap=0）时 legPre/PostBuyBnb 保持缺省 0，仅 gapIdx>=1 才计算 post）、:3827-3839（_blockBuyAgg 写入在 _applyWalletAggregation 钱包段）",
+      "src/market-analysis/point-type-router.js（PT282；market_maker_regular_pit active:true、MM_REGULAR_PIT_CONDITION、policy.factorCheckArmActivate 21 臂含 mm_tail_quiet / mm_low_block_liquidity / mm_burst_then_dry / mm_holder_stall / mm_heavy_sell_pressure 等）与 src/market-analysis/factor-pre-buy-check.js（FP141；mm_tail_quiet 载体 tailBuyBnb6s）",
+      "docs/交易策略改进与Case台账.md（台账 9238 行旧「两波大买单夹空窗」legMaxGapSec>=2 ∧ legPreGapBuyBnb>=0.5 ∧ legPostGapBuyBnb>=0.5 不落；T358 mm_tail_quiet；T313 续二十七 mm_burst_then_dry；T403/T411/T428 全空间扫描无显著及置换 p）与 docs/strategy-loop-backlog.md（OBS-20261220-3 行：需证据门重算+与 mm_tail_quiet 共线/增量审计+大赢家复核）",
+      "baseline-run.json（PT282/FP141/SPT6/v175；recent w0+w1 199 票 ROI 8.09%）、findings/market-regime.json（CW-6 薄样本/右尾薄）",
+      "说明：本会话无法 ssh 43.153.196.182（Permission denied），未执行 182 只读重查；数据以 RUN_DIR 产物与本地源码核对为准"
+    ],
+    "priorVerdict": "revise",
+    "priorFlags": [
+      "mechanism_weak",
+      "multiple_testing",
+      "collinearity",
+      "thin_sample",
+      "recent_thin_sample",
+      "other:evidence_gate_zero_gap_hole",
+      "other:big_winner_drop_1_unquantified",
+      "other:windows_w2_w4_drop_positive",
+      "other:t1_drop_positive",
+      "other:threshold_sensitivity_missing",
+      "other:required_changes_unaddressed"
+    ],
+    "reviewPolicy": "lenient-2026-12-20",
+    "reviewedAt": "2026-12-20T12:35:49.555Z"
+  },
+  "factorMeaning": "legPostGapBuyBnb = 当前上涨腿内「最大块间时间空档」之后累计买入额（BNB）；它是断档后买盘接力强弱的代理。注意 FA _legBlockFactors 仅在腿内块数 >=2 时进入计算：若最大空档为 0（相邻块同时间戳、无分界），legMaxGapSec/legGapRatioPct 会写 0（非 null）而 legPostGapBuyBnb 保持缺省 0；腿内块 <2 时三键分别为 null/null/0。因此证据在场必须用 legMaxGapSec > 0 判断，不能用 IS NOT NULL。",
+  "changeExplanation": "在 market_maker_regular_pit.policy.factorCheckArmActivate 末尾追加显式激活臂 mm_reg_post_gap_buy_thin：fire 帧若上涨腿存在真实空档（legMaxGapSec > 0）且断档后累计买入 legPostGapBuyBnb <= 0.594 BNB 则拒；无真实空档证据 fail-open 放行。零新键、仅 policy 显式激活、不改主包与触发腿。"
+}

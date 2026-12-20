@@ -100,10 +100,11 @@ tools: Bash, Read, Write, Edit, Glob, Grep, Agent
    - 元信息：runId / 模式 / anchor / 五窗起止 / 代码提交 / 工作树 / 版本（PT/FP/SPT/主包）。
    - 五窗基线：**w0 单列最前** + w1（recent 聚合）+ 总体 w2~w4；分 pointType（含 recent）；漏斗；右尾集中度。
    - 健康检查：weakPointTypes、金狗漏买与逐只拦截原因、新形态（含逐形态不立项明确证据，引用 `review/shape-viability-evidence.md`，不能只写一句不立项）、宏观归因（如有）。
-   - 候选与提案：机制、静态证据、skeptic 裁决（verdict/flags/requiredChanges）、未入选/被否 backlog。
+   - 候选与提案（大报告核心）：逐提案给 **①因子解释**（通俗含义/口径/写入时点/实盘可得性/高低值含义）**②改法解释**（改在哪层门/policy、加什么条件、拦哪类票/放过哪类票）③机制（先写）④静态证据（DROP/KEEP、ΔROI、近期Δ、逐窗、top5/bigWinner）⑤skeptic 裁决 verdict/flags/requiredChanges **与完整理由**（为什么允许试/为什么不该试，被拒必须逐条解释，不得只贴结论）；未入选/被否 backlog。每个 pointType 必须给「因子过滤策略备选表」。
    - A/B：对照 vs 处理（**近期 w0/w1 在前，再总体与旧窗**）、缩量、top5/大涨/毕业误伤、完整性、实验 id、post_ab 裁决、`recent_window_regression` 显式标注；以及深度对账/ADDED·DROPPED/放行金狗实际 ROI 与其峰位归因。
    - 决策与落定：landed / rejected / held_for_user / backlog；分支与文件；部署与生效范围；下一步观察点。
    - **迭代目标达成度**：w0 ROI 与 10%/20% 目标的差距、各 pointType 健康度、若未达目标说明瓶颈证据（`lead/status.json` 的 `bottleneck`）。
+   - **宏观归因表**：至少包含五窗市场截面（新币/小时、cohort_n、流买/流卖、青年币收益中位/p90、死亡率）与五窗策略结果/右尾对照表，以及 w0 分类型盈亏拆解；逐窗数据用表格陈列。
    - 失败与中止：停在哪一步、原因、已写状态（便于 `--resume`）。
 2. **改进点最终结论表**：读 `<RUN_DIR>/improvement-points.json` 写 `<RUN_DIR>/improvement-points.md`，每条必须有：ID / 改进点 / 业务可理解性 / 数据支持 / 验证方式与结果（静态审计 / 五窗引擎 A/B 的近期/逐窗/总体/实际放行 case / 未验证原因）/ 初步收益与可改进空间（ROI ≥15% 且召回较多）/ 最终结论；不得留无理由空白项。新形态不立项必须并入明确证据。
 3. 为每个提案写 `<RUN_DIR>/proposals/<proposalId>.md` 提案卡。

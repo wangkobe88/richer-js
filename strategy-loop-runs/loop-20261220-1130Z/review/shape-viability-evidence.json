@@ -1,0 +1,2059 @@
+{
+  "generatedAt": "2026-12-20T12:08:26.213Z",
+  "runId": "loop-20261220-1130Z",
+  "fundamentalRules": [
+    "①业务可理解性（对手盘逻辑/为什么能赚/为什么可事前识别）",
+    "②数据支持（近期窗口优先、样本/分桶/覆盖/跨窗一致/全信号或引擎证据；无前视/保右尾）",
+    "③初步收益与可改进空间（目标 ROI≥15% 且召回数量较多）",
+    "④金狗漏放特别严重时倾向新 pointType，但新类型同样必须能盈利"
+  ],
+  "shapes": [
+    {
+      "shape": "pullback_relaunch",
+      "name": "回调后再启动（多段拉升）",
+      "sampleCount": 76,
+      "windowDistribution": {
+        "w0": 35,
+        "w1": 41
+      },
+      "bucketDistribution": {
+        "A": 14,
+        "B": 43,
+        "C": 0,
+        "D3": 19,
+        "D4": 0
+      },
+      "representativeTokens": [
+        {
+          "address": "0xa1496185ccd9618b35531f48a205488a5683ffff",
+          "symbol": "ANON",
+          "windowKey": "w0",
+          "bucket": "B",
+          "sub": null,
+          "maxChangePct": 1390.57,
+          "tag": "最高涨幅"
+        },
+        {
+          "address": "0xd4ff7c3292af3868c9c12077481fbb9f20acffff",
+          "symbol": "WAJ",
+          "windowKey": "w0",
+          "bucket": "B",
+          "sub": null,
+          "maxChangePct": 1364.52,
+          "tag": "次高涨幅"
+        },
+        {
+          "address": "0x7533293b6f8ab7e38b017742e20c4e03911d7777",
+          "symbol": "羊你一生",
+          "windowKey": "w1",
+          "bucket": "A",
+          "sub": null,
+          "maxChangePct": 872.22,
+          "tag": "中位附近"
+        },
+        {
+          "address": "0xa7759cb35cdc7c021b4788da2576b819cea67777",
+          "symbol": "BIBI",
+          "windowKey": "w0",
+          "bucket": "A",
+          "sub": null,
+          "maxChangePct": 1195.86,
+          "tag": "A 桶代表"
+        },
+        {
+          "address": "0xa1496185ccd9618b35531f48a205488a5683ffff",
+          "symbol": "ANON",
+          "windowKey": "w0",
+          "bucket": "B",
+          "sub": null,
+          "maxChangePct": 1390.57,
+          "tag": "B 桶代表"
+        },
+        {
+          "address": "0x3b2b0439b755faf88e10d8c96ecbbf2dfc147777",
+          "symbol": "币安不打烊",
+          "windowKey": "w0",
+          "bucket": "D",
+          "sub": "D3",
+          "maxChangePct": 1195.94,
+          "tag": "D3 代表"
+        }
+      ],
+      "first60Summary": "首60s 中位：58 笔（买 36/卖 14.5）、买额 4.79 BNB / 卖额 2.2 BNB、31 钱包、36.5 区块（每块 1.71 笔）、首块买 1 钱包/0.52 BNB；60s 涨跌 51.41%（最大涨 82.94%）；区间：笔数 1.00–585.00、钱包 1.00–235.00、60s 涨跌 -18.34–469.76%。",
+      "kline1mTrend": "1m K 线：峰前中位约 150.5 根（31.5 涨/22 跌、最大连涨 6 根），峰前最大回撤中位 45.86%，≥20% 回调次数中位 2，二段拉升占比 100%；见顶中位 4865s（范围 175.00–334097.00s），对应第 80.5 分钟；峰值涨幅中位 +872.22%（532.11–1390.57%）。",
+      "kline5mTrend": "5m K 线：中位 60.5 根、见顶中位第 15.5 根；首60s末到峰值再涨中位 515.54%（历时 4805s）；tick 时长中位 71110s；末价较首笔中位 856.61%，末价相对峰值中位 0%（分桶：A 0% / B -71.84% / D3 0%）。",
+      "longTermTrend": "长期趋势：回调后再启动（多段拉升）：n=76（w0 35/w1 41；A 14/B 43/D3 19）。首60s 中位 58 笔（买 36/卖 14.5）、买额 4.79 BNB、31 钱包、36.5 块、60s 涨跌 51.41%；1m/5m 见顶中位 4865s（约第 80.5 根 1m、第 15.5 根 5m），峰前最大回撤中位 45.86%，峰值涨幅中位 872.22%，末价相对峰值中位 0%（A 0% / B -71.84% / D3 0%）。 首波冲高后 ≥20% 回调、随后二波/多段拉升再创新高（多段拉升占多数）；买点若落在第二波后段即追高。",
+      "preBuyObservableFeatures": [
+        {
+          "key": "mcapFromPeakPct",
+          "status": "existing",
+          "note": "距全史最高回撤（HHR 显式门已用），可观测回调深度"
+        },
+        {
+          "key": "chg5Pct/chg30Pct/chg60Pct",
+          "status": "existing",
+          "note": "短中周期动量（HHR 60s 带与做市触发用）"
+        },
+        {
+          "key": "priceMa60SlopePct / priceVsMean180Pct",
+          "status": "existing",
+          "note": "1 分钟/3 分钟均价斜率与升水（HHR 显式门）"
+        },
+        {
+          "key": "recentBlockDropPct / max10sDropPct",
+          "status": "existing",
+          "note": "近期块回撤与 10s 最大跌幅"
+        },
+        {
+          "key": "relTrades60s / relTrades180s / actTotalBnb30s",
+          "status": "existing",
+          "note": "活跃度与交易笔数"
+        },
+        {
+          "key": "tokenAgeSec / minMcap180s / holdersExDust / famousLifetimeBuyN / smartLifetimeBuyN",
+          "status": "existing",
+          "note": "HHR 触发层对象/持有人/名单参与"
+        },
+        {
+          "key": "fallLegSec / riseLegAmplPct / anchorTickIsBuy",
+          "status": "existing",
+          "note": "HHR 买点不在下跌腿/上涨腿振幅/最新 tick 方向"
+        },
+        {
+          "key": "pullbackCount20 / secondLeg（as-of fire 版本）",
+          "status": "to_build",
+          "note": "离线形态扫描已算；若要做独立多段拉升类型，需新增买点前可算的「回撤次数/回调后再新高」FA 键（本轮无新提案）"
+        }
+      ],
+      "existingTypeRelation": "不是新对象：现有 high_hold_retail（触发层）与做市/早买系已有覆盖；B 桶主拒为 high_hold_60s_band / peak_dry / mm 保护臂，D3 全程零信号。",
+      "d3ZeroSignal": {
+        "count": 19,
+        "byWindow": {
+          "w0": 10,
+          "w1": 9
+        },
+        "byActivityClass": [
+          {
+            "cls": "low_activity_pullback",
+            "n": 11
+          },
+          {
+            "cls": "mid_high_pullback",
+            "n": 8
+          }
+        ],
+        "note": "D3 19 只零信号：low_activity_pullback 11 / mid_high_pullback 8；首60s 中位 10 笔/1 BNB/7 钱包，见顶中位 20233s。",
+        "tokens": [
+          {
+            "address": "0x3b2b0439b755faf88e10d8c96ecbbf2dfc147777",
+            "symbol": "币安不打烊",
+            "windowKey": "w0",
+            "maxChangePct": 1195.94,
+            "first60sTrades": 3,
+            "first60sWallets": 3,
+            "timeToPeakSec": 20444,
+            "drawdownFromPeakPct": 0,
+            "activityClass": "low_activity_pullback"
+          },
+          {
+            "address": "0x02eac8bca758e3f1176c7892ec5fb658ce9a7777",
+            "symbol": "马始皇",
+            "windowKey": "w0",
+            "maxChangePct": 1192.19,
+            "first60sTrades": 69,
+            "first60sWallets": 36,
+            "timeToPeakSec": 529,
+            "drawdownFromPeakPct": 0,
+            "activityClass": "mid_high_pullback"
+          },
+          {
+            "address": "0x0b00494577c64b852a3530bd2069ea88e1b67777",
+            "symbol": "ZGOAT",
+            "windowKey": "w0",
+            "maxChangePct": 1068.69,
+            "first60sTrades": 29,
+            "first60sWallets": 16,
+            "timeToPeakSec": 3828,
+            "drawdownFromPeakPct": 0,
+            "activityClass": "mid_high_pullback"
+          },
+          {
+            "address": "0x59b97c48fb0bdf6bc43c4152ca3b0ca9f4b87777",
+            "symbol": "善绵绵",
+            "windowKey": "w0",
+            "maxChangePct": 1050.4,
+            "first60sTrades": 38,
+            "first60sWallets": 28,
+            "timeToPeakSec": 998,
+            "drawdownFromPeakPct": 0,
+            "activityClass": "mid_high_pullback"
+          },
+          {
+            "address": "0x35af26380c7261a77b27d7e56b57c88f1a587777",
+            "symbol": "不打羊就不打烊",
+            "windowKey": "w0",
+            "maxChangePct": 1010.6,
+            "first60sTrades": 5,
+            "first60sWallets": 5,
+            "timeToPeakSec": 17038,
+            "drawdownFromPeakPct": -82.48,
+            "activityClass": "low_activity_pullback"
+          },
+          {
+            "address": "0x1143b5f1519658091c77284bf22e32e2503d7777",
+            "symbol": "SPACESHEEP",
+            "windowKey": "w0",
+            "maxChangePct": 882.85,
+            "first60sTrades": 65,
+            "first60sWallets": 51,
+            "timeToPeakSec": 3763,
+            "drawdownFromPeakPct": 0,
+            "activityClass": "mid_high_pullback"
+          },
+          {
+            "address": "0xa411a9d93dc4b02ab695453729927fab61057777",
+            "symbol": "WAJ",
+            "windowKey": "w0",
+            "maxChangePct": 866.76,
+            "first60sTrades": 1,
+            "first60sWallets": 1,
+            "timeToPeakSec": 4752,
+            "drawdownFromPeakPct": 0,
+            "activityClass": "low_activity_pullback"
+          },
+          {
+            "address": "0x801f48c3ee85b65f2541faa9ed026d3e9d907777",
+            "symbol": "羊光大道",
+            "windowKey": "w0",
+            "maxChangePct": 634.57,
+            "first60sTrades": 5,
+            "first60sWallets": 5,
+            "timeToPeakSec": 69473,
+            "drawdownFromPeakPct": 0,
+            "activityClass": "low_activity_pullback"
+          },
+          {
+            "address": "0xbb5efca18c3c101a27f54acc6208d79921687777",
+            "symbol": "Flap不打羊",
+            "windowKey": "w0",
+            "maxChangePct": 586.91,
+            "first60sTrades": 67,
+            "first60sWallets": 28,
+            "timeToPeakSec": 8230,
+            "drawdownFromPeakPct": -75.85,
+            "activityClass": "mid_high_pullback"
+          },
+          {
+            "address": "0xb497dd1b52eeec89c2b35270730487cb70607777",
+            "symbol": "Santa",
+            "windowKey": "w0",
+            "maxChangePct": 552.38,
+            "first60sTrades": 1,
+            "first60sWallets": 1,
+            "timeToPeakSec": 5986,
+            "drawdownFromPeakPct": -43.95,
+            "activityClass": "low_activity_pullback"
+          },
+          {
+            "address": "0x14eb8864d4a84a9bdf41e0fd05fd35a693f3ffff",
+            "symbol": "TWO",
+            "windowKey": "w1",
+            "maxChangePct": 1349.49,
+            "first60sTrades": 38,
+            "first60sWallets": 35,
+            "timeToPeakSec": 2924,
+            "drawdownFromPeakPct": 0,
+            "activityClass": "mid_high_pullback"
+          },
+          {
+            "address": "0x79da8e49da3c4068c633404947e56c7151ed4444",
+            "symbol": "喜气洋洋",
+            "windowKey": "w1",
+            "maxChangePct": 1317.25,
+            "first60sTrades": 1,
+            "first60sWallets": 1,
+            "timeToPeakSec": 74060,
+            "drawdownFromPeakPct": 0,
+            "activityClass": "low_activity_pullback"
+          },
+          {
+            "address": "0xf131160fdce2b0e6a6c4196177fcad5f6a837777",
+            "symbol": "咩咩羊",
+            "windowKey": "w1",
+            "maxChangePct": 1109.31,
+            "first60sTrades": 10,
+            "first60sWallets": 7,
+            "timeToPeakSec": 26611,
+            "drawdownFromPeakPct": 0,
+            "activityClass": "low_activity_pullback"
+          },
+          {
+            "address": "0x5e1885efd9bce971afee71c1300419abb2e57777",
+            "symbol": "未央央",
+            "windowKey": "w1",
+            "maxChangePct": 1051.47,
+            "first60sTrades": 71,
+            "first60sWallets": 30,
+            "timeToPeakSec": 20233,
+            "drawdownFromPeakPct": 0,
+            "activityClass": "mid_high_pullback"
+          },
+          {
+            "address": "0x1ecb62fa38df6f2d7fbf08d4b8c2bd8044ff7777",
+            "symbol": "绵绵吉祥喜气洋洋",
+            "windowKey": "w1",
+            "maxChangePct": 1010.45,
+            "first60sTrades": 12,
+            "first60sWallets": 9,
+            "timeToPeakSec": 61652,
+            "drawdownFromPeakPct": 0,
+            "activityClass": "low_activity_pullback"
+          },
+          {
+            "address": "0xe413ef33afae62b434cdb5c1435ac69bc82c7777",
+            "symbol": "春晚不打羊",
+            "windowKey": "w1",
+            "maxChangePct": 991.34,
+            "first60sTrades": 1,
+            "first60sWallets": 1,
+            "timeToPeakSec": 159623,
+            "drawdownFromPeakPct": -65.68,
+            "activityClass": "low_activity_pullback"
+          },
+          {
+            "address": "0xd03c0244975e27a9cdf1f58f11b8c9ac9f027777",
+            "symbol": "像素谷",
+            "windowKey": "w1",
+            "maxChangePct": 910.67,
+            "first60sTrades": 1,
+            "first60sWallets": 1,
+            "timeToPeakSec": 143409,
+            "drawdownFromPeakPct": 0,
+            "activityClass": "low_activity_pullback"
+          },
+          {
+            "address": "0x6d2d51e04fa66b92267273fb32ef8d5d29ea7777",
+            "symbol": "最牛逼的不打羊",
+            "windowKey": "w1",
+            "maxChangePct": 726.23,
+            "first60sTrades": 56,
+            "first60sWallets": 25,
+            "timeToPeakSec": 48393,
+            "drawdownFromPeakPct": -87.47,
+            "activityClass": "mid_high_pullback"
+          },
+          {
+            "address": "0xbf9efbf34f06b82bde896f59cdb29468a4e97777",
+            "symbol": "领头羊",
+            "windowKey": "w1",
+            "maxChangePct": 542.41,
+            "first60sTrades": 4,
+            "first60sWallets": 4,
+            "timeToPeakSec": 186761,
+            "drawdownFromPeakPct": -18.91,
+            "activityClass": "low_activity_pullback"
+          }
+        ]
+      },
+      "bBlockingSummary": {
+        "bTokens": 43,
+        "bSignals": 147,
+        "topPrimaryArms": [
+          {
+            "arm": "high_hold_60s_band",
+            "n": 27
+          },
+          {
+            "arm": "high_hold_peak_dry",
+            "n": 20
+          },
+          {
+            "arm": "high_hold_thin_turnover",
+            "n": 7
+          },
+          {
+            "arm": "mm_double_giant_block",
+            "n": 4
+          },
+          {
+            "arm": "mm_pulse_leg",
+            "n": 4
+          },
+          {
+            "arm": "mm_fast_block_pull",
+            "n": 4
+          }
+        ],
+        "bPointTypes": [
+          {
+            "pointType": "high_hold_retail",
+            "n": 39
+          },
+          {
+            "pointType": "market_maker_regular_pit",
+            "n": 11
+          },
+          {
+            "pointType": "mm_early_confirm",
+            "n": 4
+          },
+          {
+            "pointType": "market_maker_late_pit",
+            "n": 2
+          }
+        ],
+        "bDrawdownFromPeakMedianPct": -71.84,
+        "aBuyPointTypes": [
+          {
+            "pointType": "mm_early_organic_momentum",
+            "n": 8
+          },
+          {
+            "pointType": "high_hold_retail",
+            "n": 3
+          },
+          {
+            "pointType": "mm_early_confirm",
+            "n": 2
+          },
+          {
+            "pointType": "market_maker_late_pit",
+            "n": 1
+          }
+        ]
+      },
+      "viability": {
+        "verdict": "不立项",
+        "reason": "n=76（w0 35/w1 41；A 14/B 43/D3 19）已被现有类型覆盖：A 桶由现有买腿买入（mm_early_organic_momentum×8、high_hold_retail×3、mm_early_confirm×2），B 桶信号均由现有类型触发后被既有 HHR/做市/早买保护臂拦截（主拒 high_hold_60s_band×27、high_hold_peak_dry×20、high_hold_thin_turnover×7），D3 19 只 replayHits=[] 零命中；B 桶末价相对峰值中位 -71.84%，无独立正收益/退出证据或五窗引擎 A/B → 不立项（不新增 pointType，不重提已否决策略）。",
+        "relation": "不是新对象：现有 high_hold_retail（触发层）与做市/早买系已有覆盖；B 桶主拒为 high_hold_60s_band / peak_dry / mm 保护臂，D3 全程零信号。"
+      },
+      "evidence": {
+        "decision": "不立项",
+        "decisionCategory": "不落-已否决（不立项）",
+        "oneLineStrongestEvidence": "n=76（w0 35/w1 41；A 14/B 43/D3 19）已被现有类型覆盖：A 桶由现有买腿买入（mm_early_organic_momentum×8、high_hold_retail×3、mm_early_confirm×2），B 桶信号均由现有类型触发后被既有 HHR/做市/早买保护臂拦截（主拒 high_hold_60s_band×27、high_hold_peak_dry×20、high_hold_thin_turnover×7），D3 19 只 replayHits=[] 零命中；B 桶末价相对峰值中位 -71.84%，无独立正收益/退出证据或五窗引擎 A/B → 不立项（不新增 pointType，不重提已否决策略）。",
+        "evidenceSummary": [
+          "业务可理解性：该形态是事后（全历史 1m/5m）分型，不是新对手盘对象：参与者结构/拉盘方式已被现有 high_hold_retail 或做市/早买/动量类型覆盖；B 桶被拦是既有门臂保护取舍（全信号静态/引擎 A/B 多数保护净值），无独立业务机制支持新类型。",
+          "数据支持：近期两窗 w0 35/w1 41（A 14/B 43/D3 19），B 桶末价相对峰值中位 -71.84%、D3 中位 0%；B 桶 0 或极薄 sole 可归因；D3 replayHits=[]；全信号池/五窗引擎 A/B 无正收益支持（既有相关豁免 GD-IP-1~6 已被否决或补证维持）。",
+          "初步收益与可改进空间：无买点前编码的独立正收益策略：D3 19 只无信号、B 桶被既有保护臂拦截且多为共拦/下挫回吐，未达「ROI ≥15% 且召回数量较多」门槛；无可用退出设计与五窗 A/B 证据。",
+          "新 pointType 倾向：金狗漏放量（76/139，其中 B 43/D3 19）已由现有 8 个有效类型 + 既有门臂保护解释；漏放严重性不构成新建 pointType 理由（新建亦必须盈利）。",
+          "D3 零信号细分：D3 19 只零信号：low_activity_pullback 11 / mid_high_pullback 8；首60s 中位 10 笔/1 BNB/7 钱包，见顶中位 20233s。"
+        ],
+        "criteriaStatus": {
+          "C1": "部分满足",
+          "C2": "满足",
+          "C3": "部分满足",
+          "C4": "不满足",
+          "C5": "不满足"
+        },
+        "fundamentalCriteria": {
+          "businessUnderstandable": {
+            "pass": false,
+            "evidence": "该形态是事后（全历史 1m/5m）分型，不是新对手盘对象：参与者结构/拉盘方式已被现有 high_hold_retail 或做市/早买/动量类型覆盖；B 桶被拦是既有门臂保护取舍（全信号静态/引擎 A/B 多数保护净值），无独立业务机制支持新类型。"
+          },
+          "dataSupport": {
+            "pass": false,
+            "evidence": "近期两窗 w0 35/w1 41（A 14/B 43/D3 19），B 桶末价相对峰值中位 -71.84%、D3 中位 0%；B 桶 0 或极薄 sole 可归因；D3 replayHits=[]；全信号池/五窗引擎 A/B 无正收益支持（既有相关豁免 GD-IP-1~6 已被否决或补证维持）。"
+          },
+          "initialProfitAndImprovement": {
+            "pass": false,
+            "evidence": "无买点前编码的独立正收益策略：D3 19 只无信号、B 桶被既有保护臂拦截且多为共拦/下挫回吐，未达「ROI ≥15% 且召回数量较多」门槛；无可用退出设计与五窗 A/B 证据。"
+          },
+          "newPointTypePreference": {
+            "pass": false,
+            "evidence": "金狗漏放量（76/139，其中 B 43/D3 19）已由现有 8 个有效类型 + 既有门臂保护解释；漏放严重性不构成新建 pointType 理由（新建亦必须盈利）。"
+          }
+        },
+        "sampleSummary": {
+          "n": 76,
+          "shareOfAllGoldenPct": 54.7,
+          "windowDistribution": {
+            "w0": 35,
+            "w1": 41
+          },
+          "bucketDistribution": {
+            "A": 14,
+            "B": 43,
+            "C": 0,
+            "D3": 19,
+            "D4": 0
+          },
+          "d3ShareOfAllD3Pct": 48.7,
+          "first60sMedian": {
+            "trades": 58,
+            "buyTrades": 36,
+            "sellTrades": 14.5,
+            "buyBnb": 4.79,
+            "sellBnb": 2.2,
+            "wallets": 31,
+            "blocks": 36.5,
+            "tradesPerBlock": 1.71,
+            "oneBlockPct": 2.75,
+            "firstBlockBuyWallets": 1,
+            "firstBlockBuyBnb": 0.52,
+            "changePct": 51.41,
+            "maxRisePct": 82.94,
+            "buyTradesSharePct": 70.19,
+            "ranges": {
+              "trades": "1.00–585.00",
+              "wallets": "1.00–235.00",
+              "buyBnb": "0.00–35.90",
+              "changePct": "-18.34–469.76"
+            }
+          },
+          "trendMedian": {
+            "timeToPeakSec": 4865,
+            "peakBar1m": 80.5,
+            "bars1mCount": 150.5,
+            "upBarsBeforePeak": 31.5,
+            "downBarsBeforePeak": 22,
+            "maxDrawdownBeforePeakPct": 45.86,
+            "pullbackCount20": 2,
+            "secondLegPct": 100,
+            "maxConsecutiveUp": 6,
+            "bars5mCount": 60.5,
+            "peakBar5m": 15.5,
+            "post60PriceGainToPeakPct": 515.54,
+            "post60ToPeakSec": 4805,
+            "drawdownFromPeakPct": 0,
+            "finalGainPct": 856.61,
+            "maxGainPct": 872.22,
+            "durationSec": 71110,
+            "timeToPeakRangeSec": "175.00–334097.00",
+            "maxGainRangePct": "532.11–1390.57"
+          }
+        },
+        "futureConditions": [
+          "先在 182 对 D3 与该形态 B 桶票做 fire 帧因子重放定位 7 条有效买腿失配子句；若属既有门臂取舍，按既有臂阈值/豁免审计（全信号静态+五窗引擎 A/B，不重提已否决 GD-IP-1~6），不新建 pointType。"
+        ]
+      }
+    },
+    {
+      "shape": "instant_spike",
+      "name": "首2分钟急拉见顶",
+      "sampleCount": 24,
+      "windowDistribution": {
+        "w0": 10,
+        "w1": 14
+      },
+      "bucketDistribution": {
+        "A": 8,
+        "B": 10,
+        "C": 0,
+        "D3": 6,
+        "D4": 0
+      },
+      "representativeTokens": [
+        {
+          "address": "0x8538cdd6fd820cee7d89a39673c34f6fda007777",
+          "symbol": "电子羊",
+          "windowKey": "w0",
+          "bucket": "D",
+          "sub": "D3",
+          "maxChangePct": 1176.62,
+          "tag": "最高涨幅"
+        },
+        {
+          "address": "0x806c8c6027205654392eae85f99aea3843887777",
+          "symbol": "大孜然",
+          "windowKey": "w0",
+          "bucket": "A",
+          "sub": null,
+          "maxChangePct": 1159.07,
+          "tag": "次高涨幅"
+        },
+        {
+          "address": "0xf30d2a828bbd8e9bf46fbaf8a814c23dc6907777",
+          "symbol": "埃隆·",
+          "windowKey": "w0",
+          "bucket": "B",
+          "sub": null,
+          "maxChangePct": 977.33,
+          "tag": "中位附近"
+        },
+        {
+          "address": "0x806c8c6027205654392eae85f99aea3843887777",
+          "symbol": "大孜然",
+          "windowKey": "w0",
+          "bucket": "A",
+          "sub": null,
+          "maxChangePct": 1159.07,
+          "tag": "A 桶代表"
+        },
+        {
+          "address": "0x6c06a8122ee5c637914028b349d60bea0dd87777",
+          "symbol": "Pampuh",
+          "windowKey": "w0",
+          "bucket": "B",
+          "sub": null,
+          "maxChangePct": 1120.81,
+          "tag": "B 桶代表"
+        },
+        {
+          "address": "0x8538cdd6fd820cee7d89a39673c34f6fda007777",
+          "symbol": "电子羊",
+          "windowKey": "w0",
+          "bucket": "D",
+          "sub": "D3",
+          "maxChangePct": 1176.62,
+          "tag": "D3 代表"
+        }
+      ],
+      "first60Summary": "首60s 中位：141 笔（买 115.5/卖 22.5）、买额 22.07 BNB / 卖额 5.46 BNB、93.5 钱包、45.5 区块（每块 3.8 笔）、首块买 2 钱包/1.21 BNB；60s 涨跌 666.11%（最大涨 702.97%）；区间：笔数 9.00–562.00、钱包 7.00–213.00、60s 涨跌 -21.35–1176.62%。",
+      "kline1mTrend": "1m K 线：峰前中位约 2 根（1 涨/0 跌、最大连涨 1 根），峰前最大回撤中位 0%，≥20% 回调次数中位 0，二段拉升占比 0%；见顶中位 47s（范围 9.00–120.00s），对应第 0.5 分钟；峰值涨幅中位 +988.22%（544.61–1176.62%）。",
+      "kline5mTrend": "5m K 线：中位 1 根、见顶中位第 0 根；首60s末到峰值再涨中位 28.58%（历时 -13s）；tick 时长中位 64s；末价较首笔中位 988.22%，末价相对峰值中位 0%（分桶：A 0% / B 0% / D3 0%）。",
+      "longTermTrend": "长期趋势：首2分钟急拉见顶：n=24（w0 10/w1 14；A 8/B 10/D3 6）。首60s 中位 141 笔（买 115.5/卖 22.5）、买额 22.07 BNB、93.5 钱包、45.5 块、60s 涨跌 666.11%；1m/5m 见顶中位 47s（约第 0.5 根 1m、第 0 根 5m），峰前最大回撤中位 0%，峰值涨幅中位 988.22%，末价相对峰值中位 0%（A 0% / B 0% / D3 0%）。 开盘/出生后 ≤120s 单段垂直脉冲见顶，首分钟成交与涨幅极大，峰值靠前；之后高位承接无保证。",
+      "preBuyObservableFeatures": [
+        {
+          "key": "tokenAgeSec",
+          "status": "existing",
+          "note": "见顶多在 age≤120s，早于 HHR age≥180"
+        },
+        {
+          "key": "chg5Pct/chg30Pct/chg60Pct",
+          "status": "existing",
+          "note": "首分钟涨幅极大"
+        },
+        {
+          "key": "actTotalBnb/actTrades/tradesPerSecSinceLaunch",
+          "status": "existing",
+          "note": "瞬时高活跃"
+        },
+        {
+          "key": "maxBlockBuyBnb / riseConcentrationPct / tradedBlkChg10Pct",
+          "status": "existing",
+          "note": "单块/脉冲集中度（既有做市臂键）"
+        },
+        {
+          "key": "firstBlockRiseFromLaunchPct / firstBlockBuyAmountSharePct / firstBlockBuySupplyPct",
+          "status": "existing",
+          "note": "首块急拉程度与首块买占比（做市臂键）"
+        },
+        {
+          "key": "bundle2WalletBnbSharePct / gmgnRouterBuySharePct / riseSpeed / buyCount",
+          "status": "existing",
+          "note": "做市/早买/高位换手类型判据键"
+        }
+      ],
+      "existingTypeRelation": "与现有做市系/早买系/动量类型重叠；峰值中位远早于 HHR age≥180；B 桶被做市/早买/HHR 保护臂拦。",
+      "d3ZeroSignal": {
+        "count": 6,
+        "byWindow": {
+          "w0": 1,
+          "w1": 5
+        },
+        "byActivityClass": [
+          {
+            "cls": "high_activity_spike_ladder",
+            "n": 6
+          }
+        ],
+        "note": "D3 6 只零信号：high_activity_spike_ladder 6；首60s 中位 89 笔/18.98 BNB/67 钱包，见顶中位 18.5s。",
+        "tokens": [
+          {
+            "address": "0x8538cdd6fd820cee7d89a39673c34f6fda007777",
+            "symbol": "电子羊",
+            "windowKey": "w0",
+            "maxChangePct": 1176.62,
+            "first60sTrades": 73,
+            "first60sWallets": 58,
+            "timeToPeakSec": 22,
+            "drawdownFromPeakPct": 0,
+            "activityClass": "high_activity_spike_ladder"
+          },
+          {
+            "address": "0xf6e92c8e808979bbc470f3d0dd54f29b2e7a7777",
+            "symbol": "美祥善",
+            "windowKey": "w1",
+            "maxChangePct": 1122.04,
+            "first60sTrades": 145,
+            "first60sWallets": 92,
+            "timeToPeakSec": 10,
+            "drawdownFromPeakPct": 0,
+            "activityClass": "high_activity_spike_ladder"
+          },
+          {
+            "address": "0x8b03369ced70662b26b06cbf5f771e00b2e67777",
+            "symbol": "YZ",
+            "windowKey": "w1",
+            "maxChangePct": 1049.72,
+            "first60sTrades": 105,
+            "first60sWallets": 103,
+            "timeToPeakSec": 30,
+            "drawdownFromPeakPct": 0,
+            "activityClass": "high_activity_spike_ladder"
+          },
+          {
+            "address": "0x0ca370ec2eb339e9e6b98be18f8b1382642c7777",
+            "symbol": "美绵绵祥绵绵善绵绵",
+            "windowKey": "w1",
+            "maxChangePct": 922.31,
+            "first60sTrades": 9,
+            "first60sWallets": 7,
+            "timeToPeakSec": 105,
+            "drawdownFromPeakPct": 0,
+            "activityClass": "high_activity_spike_ladder"
+          },
+          {
+            "address": "0xf36eaafe8d5150d2f3d3bdeb6a92ceebc1637777",
+            "symbol": "K线上羊",
+            "windowKey": "w1",
+            "maxChangePct": 752.99,
+            "first60sTrades": 58,
+            "first60sWallets": 56,
+            "timeToPeakSec": 15,
+            "drawdownFromPeakPct": 0,
+            "activityClass": "high_activity_spike_ladder"
+          },
+          {
+            "address": "0x045556c6b2444e16387ea75065f4de24e0cc7777",
+            "symbol": "美祥善",
+            "windowKey": "w1",
+            "maxChangePct": 652.95,
+            "first60sTrades": 139,
+            "first60sWallets": 76,
+            "timeToPeakSec": 15,
+            "drawdownFromPeakPct": 0,
+            "activityClass": "high_activity_spike_ladder"
+          }
+        ]
+      },
+      "bBlockingSummary": {
+        "bTokens": 10,
+        "bSignals": 34,
+        "topPrimaryArms": [
+          {
+            "arm": "mm_notorious_holder",
+            "n": 3
+          },
+          {
+            "arm": "mm_heavy_sell_pressure",
+            "n": 2
+          },
+          {
+            "arm": "mm_dev_partial_sell",
+            "n": 2
+          },
+          {
+            "arm": "mm_fast_block_pull",
+            "n": 2
+          },
+          {
+            "arm": "mm_double_giant_block",
+            "n": 2
+          },
+          {
+            "arm": "high_hold_60s_band",
+            "n": 2
+          }
+        ],
+        "bPointTypes": [
+          {
+            "pointType": "market_maker_regular_pit",
+            "n": 8
+          },
+          {
+            "pointType": "high_momentum_cool_turnover",
+            "n": 3
+          },
+          {
+            "pointType": "high_hold_retail",
+            "n": 3
+          },
+          {
+            "pointType": "mm_early_organic_momentum",
+            "n": 2
+          },
+          {
+            "pointType": "mm_early_confirm",
+            "n": 2
+          }
+        ],
+        "bDrawdownFromPeakMedianPct": 0,
+        "aBuyPointTypes": [
+          {
+            "pointType": "mm_early_organic_momentum",
+            "n": 6
+          },
+          {
+            "pointType": "market_maker_rhythm_pit",
+            "n": 1
+          },
+          {
+            "pointType": "high_momentum_cool_turnover",
+            "n": 1
+          }
+        ]
+      },
+      "viability": {
+        "verdict": "不立项",
+        "reason": "n=24（w0 10/w1 14；A 8/B 10/D3 6）已被现有类型覆盖：A 桶由现有买腿买入（mm_early_organic_momentum×6、market_maker_rhythm_pit×1、high_momentum_cool_turnover×1），B 桶信号均由现有类型触发后被既有 HHR/做市/早买保护臂拦截（主拒 mm_notorious_holder×3、mm_heavy_sell_pressure×2、mm_dev_partial_sell×2），D3 6 只 replayHits=[] 零命中；B 桶末价相对峰值中位 0%，无独立正收益/退出证据或五窗引擎 A/B → 不立项（不新增 pointType，不重提已否决策略）。",
+        "relation": "与现有做市系/早买系/动量类型重叠；峰值中位远早于 HHR age≥180；B 桶被做市/早买/HHR 保护臂拦。"
+      },
+      "evidence": {
+        "decision": "不立项",
+        "decisionCategory": "不落-已否决（不立项）",
+        "oneLineStrongestEvidence": "n=24（w0 10/w1 14；A 8/B 10/D3 6）已被现有类型覆盖：A 桶由现有买腿买入（mm_early_organic_momentum×6、market_maker_rhythm_pit×1、high_momentum_cool_turnover×1），B 桶信号均由现有类型触发后被既有 HHR/做市/早买保护臂拦截（主拒 mm_notorious_holder×3、mm_heavy_sell_pressure×2、mm_dev_partial_sell×2），D3 6 只 replayHits=[] 零命中；B 桶末价相对峰值中位 0%，无独立正收益/退出证据或五窗引擎 A/B → 不立项（不新增 pointType，不重提已否决策略）。",
+        "evidenceSummary": [
+          "业务可理解性：该形态是事后（全历史 1m/5m）分型，不是新对手盘对象：参与者结构/拉盘方式已被现有 high_hold_retail 或做市/早买/动量类型覆盖；B 桶被拦是既有门臂保护取舍（全信号静态/引擎 A/B 多数保护净值），无独立业务机制支持新类型。",
+          "数据支持：近期两窗 w0 10/w1 14（A 8/B 10/D3 6），B 桶末价相对峰值中位 0%、D3 中位 0%；B 桶 0 或极薄 sole 可归因；D3 replayHits=[]；全信号池/五窗引擎 A/B 无正收益支持（既有相关豁免 GD-IP-1~6 已被否决或补证维持）。",
+          "初步收益与可改进空间：无买点前编码的独立正收益策略：D3 6 只无信号、B 桶被既有保护臂拦截且多为共拦/下挫回吐，未达「ROI ≥15% 且召回数量较多」门槛；无可用退出设计与五窗 A/B 证据。",
+          "新 pointType 倾向：金狗漏放量（24/139，其中 B 10/D3 6）已由现有 8 个有效类型 + 既有门臂保护解释；漏放严重性不构成新建 pointType 理由（新建亦必须盈利）。",
+          "D3 零信号细分：D3 6 只零信号：high_activity_spike_ladder 6；首60s 中位 89 笔/18.98 BNB/67 钱包，见顶中位 18.5s。"
+        ],
+        "criteriaStatus": {
+          "C1": "部分满足",
+          "C2": "部分满足",
+          "C3": "部分满足",
+          "C4": "不满足",
+          "C5": "不满足"
+        },
+        "fundamentalCriteria": {
+          "businessUnderstandable": {
+            "pass": false,
+            "evidence": "该形态是事后（全历史 1m/5m）分型，不是新对手盘对象：参与者结构/拉盘方式已被现有 high_hold_retail 或做市/早买/动量类型覆盖；B 桶被拦是既有门臂保护取舍（全信号静态/引擎 A/B 多数保护净值），无独立业务机制支持新类型。"
+          },
+          "dataSupport": {
+            "pass": false,
+            "evidence": "近期两窗 w0 10/w1 14（A 8/B 10/D3 6），B 桶末价相对峰值中位 0%、D3 中位 0%；B 桶 0 或极薄 sole 可归因；D3 replayHits=[]；全信号池/五窗引擎 A/B 无正收益支持（既有相关豁免 GD-IP-1~6 已被否决或补证维持）。"
+          },
+          "initialProfitAndImprovement": {
+            "pass": false,
+            "evidence": "无买点前编码的独立正收益策略：D3 6 只无信号、B 桶被既有保护臂拦截且多为共拦/下挫回吐，未达「ROI ≥15% 且召回数量较多」门槛；无可用退出设计与五窗 A/B 证据。"
+          },
+          "newPointTypePreference": {
+            "pass": false,
+            "evidence": "金狗漏放量（24/139，其中 B 10/D3 6）已由现有 8 个有效类型 + 既有门臂保护解释；漏放严重性不构成新建 pointType 理由（新建亦必须盈利）。"
+          }
+        },
+        "sampleSummary": {
+          "n": 24,
+          "shareOfAllGoldenPct": 17.3,
+          "windowDistribution": {
+            "w0": 10,
+            "w1": 14
+          },
+          "bucketDistribution": {
+            "A": 8,
+            "B": 10,
+            "C": 0,
+            "D3": 6,
+            "D4": 0
+          },
+          "d3ShareOfAllD3Pct": 15.4,
+          "first60sMedian": {
+            "trades": 141,
+            "buyTrades": 115.5,
+            "sellTrades": 22.5,
+            "buyBnb": 22.07,
+            "sellBnb": 5.46,
+            "wallets": 93.5,
+            "blocks": 45.5,
+            "tradesPerBlock": 3.8,
+            "oneBlockPct": 1.82,
+            "firstBlockBuyWallets": 2,
+            "firstBlockBuyBnb": 1.21,
+            "changePct": 666.11,
+            "maxRisePct": 702.97,
+            "buyTradesSharePct": 76.09,
+            "ranges": {
+              "trades": "9.00–562.00",
+              "wallets": "7.00–213.00",
+              "buyBnb": "1.30–38.33",
+              "changePct": "-21.35–1176.62"
+            }
+          },
+          "trendMedian": {
+            "timeToPeakSec": 47,
+            "peakBar1m": 0.5,
+            "bars1mCount": 2,
+            "upBarsBeforePeak": 1,
+            "downBarsBeforePeak": 0,
+            "maxDrawdownBeforePeakPct": 0,
+            "pullbackCount20": 0,
+            "secondLegPct": 0,
+            "maxConsecutiveUp": 1,
+            "bars5mCount": 1,
+            "peakBar5m": 0,
+            "post60PriceGainToPeakPct": 28.58,
+            "post60ToPeakSec": -13,
+            "drawdownFromPeakPct": 0,
+            "finalGainPct": 988.22,
+            "maxGainPct": 988.22,
+            "durationSec": 64,
+            "timeToPeakRangeSec": "9.00–120.00",
+            "maxGainRangePct": "544.61–1176.62"
+          }
+        },
+        "futureConditions": [
+          "先在 182 对 D3 与该形态 B 桶票做 fire 帧因子重放定位 7 条有效买腿失配子句；若属既有门臂取舍，按既有臂阈值/豁免审计（全信号静态+五窗引擎 A/B，不重提已否决 GD-IP-1~6），不新建 pointType。"
+        ]
+      }
+    },
+    {
+      "shape": "fast_ladder",
+      "name": "快速阶梯拉升",
+      "sampleCount": 20,
+      "windowDistribution": {
+        "w0": 6,
+        "w1": 14
+      },
+      "bucketDistribution": {
+        "A": 7,
+        "B": 9,
+        "C": 0,
+        "D3": 4,
+        "D4": 0
+      },
+      "representativeTokens": [
+        {
+          "address": "0x8c378067c90994b731929f8dd76dce4abd8f7777",
+          "symbol": "PEPEOW",
+          "windowKey": "w1",
+          "bucket": "B",
+          "sub": null,
+          "maxChangePct": 1191.35,
+          "tag": "最高涨幅"
+        },
+        {
+          "address": "0xce257a2d3af5b854c918781309bb57e1bff47777",
+          "symbol": "你放羊过来",
+          "windowKey": "w1",
+          "bucket": "D",
+          "sub": "D3",
+          "maxChangePct": 1169.11,
+          "tag": "次高涨幅"
+        },
+        {
+          "address": "0x343bf4189679f77a0a507e3a76f7a4b5ecef7777",
+          "symbol": "PI",
+          "windowKey": "w1",
+          "bucket": "D",
+          "sub": "D3",
+          "maxChangePct": 746.27,
+          "tag": "中位附近"
+        },
+        {
+          "address": "0x203d214702980d2d759cddbdd051b6d7cb9e7777",
+          "symbol": "alife",
+          "windowKey": "w0",
+          "bucket": "A",
+          "sub": null,
+          "maxChangePct": 1139.92,
+          "tag": "A 桶代表"
+        },
+        {
+          "address": "0xb4790f64afac17510a9617a2d86b31c399f97777",
+          "symbol": "LOCKIN",
+          "windowKey": "w0",
+          "bucket": "B",
+          "sub": null,
+          "maxChangePct": 524.48,
+          "tag": "B 桶代表"
+        },
+        {
+          "address": "0xc423edb39a6ca119d747b0ed5174e532dc2e7777",
+          "symbol": "Plink",
+          "windowKey": "w0",
+          "bucket": "D",
+          "sub": "D3",
+          "maxChangePct": 1130.5,
+          "tag": "D3 代表"
+        }
+      ],
+      "first60Summary": "首60s 中位：98.5 笔（买 65.5/卖 36.5）、买额 11.21 BNB / 卖额 5.02 BNB、59 钱包、56 区块（每块 2.37 笔）、首块买 1 钱包/0.41 BNB；60s 涨跌 187.43%（最大涨 232.43%）；区间：笔数 23.00–913.00、钱包 19.00–330.00、60s 涨跌 45.03–426.31%。",
+      "kline1mTrend": "1m K 线：峰前中位约 7.5 根（4 涨/1 跌、最大连涨 3 根），峰前最大回撤中位 5.79%，≥20% 回调次数中位 0，二段拉升占比 0%；见顶中位 287s（范围 122.00–599.00s），对应第 4 分钟；峰值涨幅中位 +907.94%（501.41–1191.35%）。",
+      "kline5mTrend": "5m K 线：中位 2 根、见顶中位第 0 根；首60s末到峰值再涨中位 233.28%（历时 227s）；tick 时长中位 457s；末价较首笔中位 907.94%，末价相对峰值中位 0%（分桶：A 0% / B -82.11% / D3 0%）。",
+      "longTermTrend": "长期趋势：快速阶梯拉升：n=20（w0 6/w1 14；A 7/B 9/D3 4）。首60s 中位 98.5 笔（买 65.5/卖 36.5）、买额 11.21 BNB、59 钱包、56 块、60s 涨跌 187.43%；1m/5m 见顶中位 287s（约第 4 根 1m、第 0 根 5m），峰前最大回撤中位 5.79%，峰值涨幅中位 907.94%，末价相对峰值中位 0%（A 0% / B -82.11% / D3 0%）。 5–10 分钟内多级台阶抬升、峰前小回撤、见顶快；买在后段台阶追高风险高。",
+      "preBuyObservableFeatures": [
+        {
+          "key": "tradedBlkChg10Pct / maxBlockBuyBnb",
+          "status": "existing",
+          "note": "最近 10 个交易块涨幅与单块买额（做市臂键）"
+        },
+        {
+          "key": "riseConcentrationPct / riseSpeed / tradesPerSecSinceLaunch",
+          "status": "existing",
+          "note": "脉冲集中度/早期动能/交易速率"
+        },
+        {
+          "key": "blockGapLe1Pct16 / bundle2WalletBnbSharePct / firstBlockBuySupplyPct",
+          "status": "existing",
+          "note": "每块交易/成对捆绑/首块占比（做市触发层）"
+        },
+        {
+          "key": "currentVsLaunchPct / chg30Pct / relTrades180s / buyCount",
+          "status": "existing",
+          "note": "A/B 类型与 HHR 判据键"
+        },
+        {
+          "key": "maxDrawdownBeforePeakPct / upBarsBeforePeak（as-of）",
+          "status": "to_build",
+          "note": "连续台阶/小回撤结构目前仅离线形态扫描有；若做阶梯专属类型需新 FA 键（本轮不提案）"
+        }
+      ],
+      "existingTypeRelation": "与做市系（台阶/每块交易/捆绑）与动量早期类型重叠；B 桶被 HHR 与做市保护臂拦；D3 对有效 7 腿零命中。",
+      "d3ZeroSignal": {
+        "count": 4,
+        "byWindow": {
+          "w0": 1,
+          "w1": 3
+        },
+        "byActivityClass": [
+          {
+            "cls": "high_activity_spike_ladder",
+            "n": 4
+          }
+        ],
+        "note": "D3 4 只零信号：high_activity_spike_ladder 4；首60s 中位 89 笔/11.21 BNB/51 钱包，见顶中位 212s。",
+        "tokens": [
+          {
+            "address": "0xc423edb39a6ca119d747b0ed5174e532dc2e7777",
+            "symbol": "Plink",
+            "windowKey": "w0",
+            "maxChangePct": 1130.5,
+            "first60sTrades": 115,
+            "first60sWallets": 64,
+            "timeToPeakSec": 213,
+            "drawdownFromPeakPct": 0,
+            "activityClass": "high_activity_spike_ladder"
+          },
+          {
+            "address": "0xce257a2d3af5b854c918781309bb57e1bff47777",
+            "symbol": "你放羊过来",
+            "windowKey": "w1",
+            "maxChangePct": 1169.11,
+            "first60sTrades": 103,
+            "first60sWallets": 62,
+            "timeToPeakSec": 211,
+            "drawdownFromPeakPct": 0,
+            "activityClass": "high_activity_spike_ladder"
+          },
+          {
+            "address": "0xd7ab9513476ec7f2a27b1d5965ddcfe771637777",
+            "symbol": "SFM",
+            "windowKey": "w1",
+            "maxChangePct": 1148.8,
+            "first60sTrades": 50,
+            "first60sWallets": 38,
+            "timeToPeakSec": 221,
+            "drawdownFromPeakPct": 0,
+            "activityClass": "high_activity_spike_ladder"
+          },
+          {
+            "address": "0x343bf4189679f77a0a507e3a76f7a4b5ecef7777",
+            "symbol": "PI",
+            "windowKey": "w1",
+            "maxChangePct": 746.27,
+            "first60sTrades": 75,
+            "first60sWallets": 40,
+            "timeToPeakSec": 134,
+            "drawdownFromPeakPct": 0,
+            "activityClass": "high_activity_spike_ladder"
+          }
+        ]
+      },
+      "bBlockingSummary": {
+        "bTokens": 9,
+        "bSignals": 37,
+        "topPrimaryArms": [
+          {
+            "arm": "high_hold_60s_band",
+            "n": 4
+          },
+          {
+            "arm": "high_hold_peak_dry",
+            "n": 4
+          },
+          {
+            "arm": "mm_pulse_leg",
+            "n": 2
+          },
+          {
+            "arm": "mm_fast_block_pull",
+            "n": 2
+          },
+          {
+            "arm": "mm_heavy_sell_pressure",
+            "n": 2
+          },
+          {
+            "arm": "mm_first_big_buy_blocks",
+            "n": 1
+          }
+        ],
+        "bPointTypes": [
+          {
+            "pointType": "high_hold_retail",
+            "n": 6
+          },
+          {
+            "pointType": "market_maker_regular_pit",
+            "n": 5
+          },
+          {
+            "pointType": "mm_early_confirm",
+            "n": 2
+          },
+          {
+            "pointType": "mm_early_organic_momentum",
+            "n": 1
+          },
+          {
+            "pointType": "high_momentum_cool_turnover",
+            "n": 1
+          }
+        ],
+        "bDrawdownFromPeakMedianPct": -82.11,
+        "aBuyPointTypes": [
+          {
+            "pointType": "high_momentum_cool_turnover",
+            "n": 2
+          },
+          {
+            "pointType": "mm_early_organic_momentum",
+            "n": 2
+          },
+          {
+            "pointType": "market_maker_regular_pit",
+            "n": 2
+          },
+          {
+            "pointType": "high_hold_retail",
+            "n": 1
+          }
+        ]
+      },
+      "viability": {
+        "verdict": "不立项",
+        "reason": "n=20（w0 6/w1 14；A 7/B 9/D3 4）已被现有类型覆盖：A 桶由现有买腿买入（high_momentum_cool_turnover×2、mm_early_organic_momentum×2、market_maker_regular_pit×2），B 桶信号均由现有类型触发后被既有 HHR/做市/早买保护臂拦截（主拒 high_hold_60s_band×4、high_hold_peak_dry×4、mm_pulse_leg×2），D3 4 只 replayHits=[] 零命中；B 桶末价相对峰值中位 -82.11%，无独立正收益/退出证据或五窗引擎 A/B → 不立项（不新增 pointType，不重提已否决策略）。",
+        "relation": "与做市系（台阶/每块交易/捆绑）与动量早期类型重叠；B 桶被 HHR 与做市保护臂拦；D3 对有效 7 腿零命中。"
+      },
+      "evidence": {
+        "decision": "不立项",
+        "decisionCategory": "不落-已否决（不立项）",
+        "oneLineStrongestEvidence": "n=20（w0 6/w1 14；A 7/B 9/D3 4）已被现有类型覆盖：A 桶由现有买腿买入（high_momentum_cool_turnover×2、mm_early_organic_momentum×2、market_maker_regular_pit×2），B 桶信号均由现有类型触发后被既有 HHR/做市/早买保护臂拦截（主拒 high_hold_60s_band×4、high_hold_peak_dry×4、mm_pulse_leg×2），D3 4 只 replayHits=[] 零命中；B 桶末价相对峰值中位 -82.11%，无独立正收益/退出证据或五窗引擎 A/B → 不立项（不新增 pointType，不重提已否决策略）。",
+        "evidenceSummary": [
+          "业务可理解性：该形态是事后（全历史 1m/5m）分型，不是新对手盘对象：参与者结构/拉盘方式已被现有 high_hold_retail 或做市/早买/动量类型覆盖；B 桶被拦是既有门臂保护取舍（全信号静态/引擎 A/B 多数保护净值），无独立业务机制支持新类型。",
+          "数据支持：近期两窗 w0 6/w1 14（A 7/B 9/D3 4），B 桶末价相对峰值中位 -82.11%、D3 中位 0%；B 桶 0 或极薄 sole 可归因；D3 replayHits=[]；全信号池/五窗引擎 A/B 无正收益支持（既有相关豁免 GD-IP-1~6 已被否决或补证维持）。",
+          "初步收益与可改进空间：无买点前编码的独立正收益策略：D3 4 只无信号、B 桶被既有保护臂拦截且多为共拦/下挫回吐，未达「ROI ≥15% 且召回数量较多」门槛；无可用退出设计与五窗 A/B 证据。",
+          "新 pointType 倾向：金狗漏放量（20/139，其中 B 9/D3 4）已由现有 8 个有效类型 + 既有门臂保护解释；漏放严重性不构成新建 pointType 理由（新建亦必须盈利）。",
+          "D3 零信号细分：D3 4 只零信号：high_activity_spike_ladder 4；首60s 中位 89 笔/11.21 BNB/51 钱包，见顶中位 212s。"
+        ],
+        "criteriaStatus": {
+          "C1": "部分满足",
+          "C2": "部分满足",
+          "C3": "部分满足",
+          "C4": "不满足",
+          "C5": "不满足"
+        },
+        "fundamentalCriteria": {
+          "businessUnderstandable": {
+            "pass": false,
+            "evidence": "该形态是事后（全历史 1m/5m）分型，不是新对手盘对象：参与者结构/拉盘方式已被现有 high_hold_retail 或做市/早买/动量类型覆盖；B 桶被拦是既有门臂保护取舍（全信号静态/引擎 A/B 多数保护净值），无独立业务机制支持新类型。"
+          },
+          "dataSupport": {
+            "pass": false,
+            "evidence": "近期两窗 w0 6/w1 14（A 7/B 9/D3 4），B 桶末价相对峰值中位 -82.11%、D3 中位 0%；B 桶 0 或极薄 sole 可归因；D3 replayHits=[]；全信号池/五窗引擎 A/B 无正收益支持（既有相关豁免 GD-IP-1~6 已被否决或补证维持）。"
+          },
+          "initialProfitAndImprovement": {
+            "pass": false,
+            "evidence": "无买点前编码的独立正收益策略：D3 4 只无信号、B 桶被既有保护臂拦截且多为共拦/下挫回吐，未达「ROI ≥15% 且召回数量较多」门槛；无可用退出设计与五窗 A/B 证据。"
+          },
+          "newPointTypePreference": {
+            "pass": false,
+            "evidence": "金狗漏放量（20/139，其中 B 9/D3 4）已由现有 8 个有效类型 + 既有门臂保护解释；漏放严重性不构成新建 pointType 理由（新建亦必须盈利）。"
+          }
+        },
+        "sampleSummary": {
+          "n": 20,
+          "shareOfAllGoldenPct": 14.4,
+          "windowDistribution": {
+            "w0": 6,
+            "w1": 14
+          },
+          "bucketDistribution": {
+            "A": 7,
+            "B": 9,
+            "C": 0,
+            "D3": 4,
+            "D4": 0
+          },
+          "d3ShareOfAllD3Pct": 10.3,
+          "first60sMedian": {
+            "trades": 98.5,
+            "buyTrades": 65.5,
+            "sellTrades": 36.5,
+            "buyBnb": 11.21,
+            "sellBnb": 5.02,
+            "wallets": 59,
+            "blocks": 56,
+            "tradesPerBlock": 2.37,
+            "oneBlockPct": 1.89,
+            "firstBlockBuyWallets": 1,
+            "firstBlockBuyBnb": 0.41,
+            "changePct": 187.43,
+            "maxRisePct": 232.43,
+            "buyTradesSharePct": 66.88,
+            "ranges": {
+              "trades": "23.00–913.00",
+              "wallets": "19.00–330.00",
+              "buyBnb": "2.06–58.04",
+              "changePct": "45.03–426.31"
+            }
+          },
+          "trendMedian": {
+            "timeToPeakSec": 287,
+            "peakBar1m": 4,
+            "bars1mCount": 7.5,
+            "upBarsBeforePeak": 4,
+            "downBarsBeforePeak": 1,
+            "maxDrawdownBeforePeakPct": 5.79,
+            "pullbackCount20": 0,
+            "secondLegPct": 0,
+            "maxConsecutiveUp": 3,
+            "bars5mCount": 2,
+            "peakBar5m": 0,
+            "post60PriceGainToPeakPct": 233.28,
+            "post60ToPeakSec": 227,
+            "drawdownFromPeakPct": 0,
+            "finalGainPct": 907.94,
+            "maxGainPct": 907.94,
+            "durationSec": 457,
+            "timeToPeakRangeSec": "122.00–599.00",
+            "maxGainRangePct": "501.41–1191.35"
+          }
+        },
+        "futureConditions": [
+          "先在 182 对 D3 与该形态 B 桶票做 fire 帧因子重放定位 7 条有效买腿失配子句；若属既有门臂取舍，按既有臂阈值/豁免审计（全信号静态+五窗引擎 A/B，不重提已否决 GD-IP-1~6），不新建 pointType。"
+        ]
+      }
+    },
+    {
+      "shape": "steady_climb",
+      "name": "稳步爬升",
+      "sampleCount": 10,
+      "windowDistribution": {
+        "w0": 6,
+        "w1": 4
+      },
+      "bucketDistribution": {
+        "A": 2,
+        "B": 4,
+        "C": 0,
+        "D3": 4,
+        "D4": 0
+      },
+      "representativeTokens": [
+        {
+          "address": "0x32e51de0ff6c307371ceac7383aec04ee0d87777",
+          "symbol": "币安人不打羊",
+          "windowKey": "w0",
+          "bucket": "D",
+          "sub": "D3",
+          "maxChangePct": 1179.91,
+          "tag": "最高涨幅"
+        },
+        {
+          "address": "0x3ee70b611952c6fcf1dcc8511263395f90897777",
+          "symbol": "FLOOR",
+          "windowKey": "w0",
+          "bucket": "A",
+          "sub": null,
+          "maxChangePct": 1152.36,
+          "tag": "次高涨幅"
+        },
+        {
+          "address": "0xd31e43089f86bee42f3fbd9663dd8cefd9717777",
+          "symbol": "人生不打羊",
+          "windowKey": "w1",
+          "bucket": "B",
+          "sub": null,
+          "maxChangePct": 619.32,
+          "tag": "中位附近"
+        },
+        {
+          "address": "0x3ee70b611952c6fcf1dcc8511263395f90897777",
+          "symbol": "FLOOR",
+          "windowKey": "w0",
+          "bucket": "A",
+          "sub": null,
+          "maxChangePct": 1152.36,
+          "tag": "A 桶代表"
+        },
+        {
+          "address": "0x225a5091e05b48e4772bc04a223330af04697777",
+          "symbol": "One",
+          "windowKey": "w0",
+          "bucket": "B",
+          "sub": null,
+          "maxChangePct": 586.61,
+          "tag": "B 桶代表"
+        },
+        {
+          "address": "0x32e51de0ff6c307371ceac7383aec04ee0d87777",
+          "symbol": "币安人不打羊",
+          "windowKey": "w0",
+          "bucket": "D",
+          "sub": "D3",
+          "maxChangePct": 1179.91,
+          "tag": "D3 代表"
+        }
+      ],
+      "first60Summary": "首60s 中位：60.5 笔（买 41.5/卖 20）、买额 5.73 BNB / 卖额 0.81 BNB、37 钱包、47 区块（每块 2.25 笔）、首块买 1 钱包/0.12 BNB；60s 涨跌 88.55%（最大涨 138.53%）；区间：笔数 18.00–355.00、钱包 15.00–175.00、60s 涨跌 6.06–443.09%。",
+      "kline1mTrend": "1m K 线：峰前中位约 205 根（18 涨/6 跌、最大连涨 6 根），峰前最大回撤中位 15.3%，≥20% 回调次数中位 0，二段拉升占比 0%；见顶中位 1679.5s（范围 150.00–86286.00s），对应第 27.5 分钟；峰值涨幅中位 +678.61%（532.42–1179.91%）。",
+      "kline5mTrend": "5m K 线：中位 83 根、见顶中位第 5 根；首60s末到峰值再涨中位 383.97%（历时 1619.5s）；tick 时长中位 100184.5s；末价较首笔中位 67.28%，末价相对峰值中位 -77.44%（分桶：A -37.3% / B -80.8% / D3 -79.09%）。",
+      "longTermTrend": "长期趋势：稳步爬升：n=10（w0 6/w1 4；A 2/B 4/D3 4）。首60s 中位 60.5 笔（买 41.5/卖 20）、买额 5.73 BNB、37 钱包、47 块、60s 涨跌 88.55%；1m/5m 见顶中位 1679.5s（约第 27.5 根 1m、第 5 根 5m），峰前最大回撤中位 15.3%，峰值涨幅中位 678.61%，末价相对峰值中位 -77.44%（A -37.3% / B -80.8% / D3 -79.09%）。 长时低回撤上行，但末价相对峰值回撤大；与高点站住机制重叠。",
+      "preBuyObservableFeatures": [
+        {
+          "key": "minMcap180s / relTrades180s / holdersExDust",
+          "status": "existing",
+          "note": "HHR 站住判据的对象/活跃度/持有人下限"
+        },
+        {
+          "key": "famousLifetimeBuyN / smartLifetimeBuyN",
+          "status": "existing",
+          "note": "HHR 名单参与（T317 续六）"
+        },
+        {
+          "key": "chg60Pct / priceVsMean180Pct / priceMa60SlopePct",
+          "status": "existing",
+          "note": "HHR 显式门臂动量/均价键"
+        },
+        {
+          "key": "riseLegAmplPct / anchorTickIsBuy / actTotalBnb30s",
+          "status": "existing",
+          "note": "HHR 触发层上涨腿/方向/30s 活跃"
+        },
+        {
+          "key": "长窗低回撤斜率（as-of）",
+          "status": "to_build",
+          "note": "长期爬升斜率/阶段回撤目前无专用 FA 键，需新建才可区分"
+        }
+      ],
+      "existingTypeRelation": "与 high_hold_retail 最接近（触发更早、爬升更平滑）；B 桶由 HHR 信号触发后被 HHR/mm 臂拦；D3 为零信号。",
+      "d3ZeroSignal": {
+        "count": 4,
+        "byWindow": {
+          "w0": 2,
+          "w1": 2
+        },
+        "byActivityClass": [
+          {
+            "cls": "mid_high_steady",
+            "n": 4
+          }
+        ],
+        "note": "D3 4 只零信号：mid_high_steady 4；首60s 中位 36 笔/2.77 BNB/25 钱包，见顶中位 8060.5s。",
+        "tokens": [
+          {
+            "address": "0x32e51de0ff6c307371ceac7383aec04ee0d87777",
+            "symbol": "币安人不打羊",
+            "windowKey": "w0",
+            "maxChangePct": 1179.91,
+            "first60sTrades": 61,
+            "first60sWallets": 47,
+            "timeToPeakSec": 4473,
+            "drawdownFromPeakPct": 0,
+            "activityClass": "mid_high_steady"
+          },
+          {
+            "address": "0x1ba6cf2480a1d5e6388844ed954b7f1468557777",
+            "symbol": "币安不打羊",
+            "windowKey": "w0",
+            "maxChangePct": 758.79,
+            "first60sTrades": 27,
+            "first60sWallets": 27,
+            "timeToPeakSec": 86286,
+            "drawdownFromPeakPct": -89.57,
+            "activityClass": "mid_high_steady"
+          },
+          {
+            "address": "0xd257a47be9b7c7534573b5191863364e18487777",
+            "symbol": "祥绵绵",
+            "windowKey": "w1",
+            "maxChangePct": 737.9,
+            "first60sTrades": 19,
+            "first60sWallets": 16,
+            "timeToPeakSec": 11648,
+            "drawdownFromPeakPct": -77.47,
+            "activityClass": "mid_high_steady"
+          },
+          {
+            "address": "0xc5dbaea572235704c91dc2dc008912c1a2417777",
+            "symbol": "薅羊毛",
+            "windowKey": "w1",
+            "maxChangePct": 532.42,
+            "first60sTrades": 45,
+            "first60sWallets": 23,
+            "timeToPeakSec": 3616,
+            "drawdownFromPeakPct": -80.71,
+            "activityClass": "mid_high_steady"
+          }
+        ]
+      },
+      "bBlockingSummary": {
+        "bTokens": 4,
+        "bSignals": 16,
+        "topPrimaryArms": [
+          {
+            "arm": "high_hold_60s_band",
+            "n": 2
+          },
+          {
+            "arm": "mm_double_giant_block",
+            "n": 1
+          },
+          {
+            "arm": "high_hold_peak_dry",
+            "n": 1
+          },
+          {
+            "arm": "mm_notorious_holder",
+            "n": 1
+          },
+          {
+            "arm": "high_hold_ma60_deep_fall",
+            "n": 1
+          },
+          {
+            "arm": "high_hold_thin_roundtrip",
+            "n": 1
+          }
+        ],
+        "bPointTypes": [
+          {
+            "pointType": "high_hold_retail",
+            "n": 3
+          },
+          {
+            "pointType": "market_maker_regular_pit",
+            "n": 2
+          },
+          {
+            "pointType": "mm_early_confirm",
+            "n": 1
+          }
+        ],
+        "bDrawdownFromPeakMedianPct": -80.8,
+        "aBuyPointTypes": [
+          {
+            "pointType": "mm_early_organic_momentum",
+            "n": 1
+          },
+          {
+            "pointType": "mm_early_confirm",
+            "n": 1
+          }
+        ]
+      },
+      "viability": {
+        "verdict": "不立项",
+        "reason": "n=10（w0 6/w1 4；A 2/B 4/D3 4）已被现有类型覆盖：A 桶由现有买腿买入（mm_early_organic_momentum×1、mm_early_confirm×1），B 桶信号均由现有类型触发后被既有 HHR/做市/早买保护臂拦截（主拒 high_hold_60s_band×2、mm_double_giant_block×1、high_hold_peak_dry×1），D3 4 只 replayHits=[] 零命中；B 桶末价相对峰值中位 -80.8%，无独立正收益/退出证据或五窗引擎 A/B → 不立项（不新增 pointType，不重提已否决策略）。",
+        "relation": "与 high_hold_retail 最接近（触发更早、爬升更平滑）；B 桶由 HHR 信号触发后被 HHR/mm 臂拦；D3 为零信号。"
+      },
+      "evidence": {
+        "decision": "不立项",
+        "decisionCategory": "不落-已否决（不立项）",
+        "oneLineStrongestEvidence": "n=10（w0 6/w1 4；A 2/B 4/D3 4）已被现有类型覆盖：A 桶由现有买腿买入（mm_early_organic_momentum×1、mm_early_confirm×1），B 桶信号均由现有类型触发后被既有 HHR/做市/早买保护臂拦截（主拒 high_hold_60s_band×2、mm_double_giant_block×1、high_hold_peak_dry×1），D3 4 只 replayHits=[] 零命中；B 桶末价相对峰值中位 -80.8%，无独立正收益/退出证据或五窗引擎 A/B → 不立项（不新增 pointType，不重提已否决策略）。",
+        "evidenceSummary": [
+          "业务可理解性：该形态是事后（全历史 1m/5m）分型，不是新对手盘对象：参与者结构/拉盘方式已被现有 high_hold_retail 或做市/早买/动量类型覆盖；B 桶被拦是既有门臂保护取舍（全信号静态/引擎 A/B 多数保护净值），无独立业务机制支持新类型。",
+          "数据支持：近期两窗 w0 6/w1 4（A 2/B 4/D3 4），B 桶末价相对峰值中位 -80.8%、D3 中位 -79.09%；B 桶 0 或极薄 sole 可归因；D3 replayHits=[]；全信号池/五窗引擎 A/B 无正收益支持（既有相关豁免 GD-IP-1~6 已被否决或补证维持）。",
+          "初步收益与可改进空间：无买点前编码的独立正收益策略：D3 4 只无信号、B 桶被既有保护臂拦截且多为共拦/下挫回吐，未达「ROI ≥15% 且召回数量较多」门槛；无可用退出设计与五窗 A/B 证据。",
+          "新 pointType 倾向：金狗漏放量（10/139，其中 B 4/D3 4）已由现有 8 个有效类型 + 既有门臂保护解释；漏放严重性不构成新建 pointType 理由（新建亦必须盈利）。",
+          "D3 零信号细分：D3 4 只零信号：mid_high_steady 4；首60s 中位 36 笔/2.77 BNB/25 钱包，见顶中位 8060.5s。"
+        ],
+        "criteriaStatus": {
+          "C1": "部分满足",
+          "C2": "不满足",
+          "C3": "部分满足",
+          "C4": "不满足",
+          "C5": "不满足"
+        },
+        "fundamentalCriteria": {
+          "businessUnderstandable": {
+            "pass": false,
+            "evidence": "该形态是事后（全历史 1m/5m）分型，不是新对手盘对象：参与者结构/拉盘方式已被现有 high_hold_retail 或做市/早买/动量类型覆盖；B 桶被拦是既有门臂保护取舍（全信号静态/引擎 A/B 多数保护净值），无独立业务机制支持新类型。"
+          },
+          "dataSupport": {
+            "pass": false,
+            "evidence": "近期两窗 w0 6/w1 4（A 2/B 4/D3 4），B 桶末价相对峰值中位 -80.8%、D3 中位 -79.09%；B 桶 0 或极薄 sole 可归因；D3 replayHits=[]；全信号池/五窗引擎 A/B 无正收益支持（既有相关豁免 GD-IP-1~6 已被否决或补证维持）。"
+          },
+          "initialProfitAndImprovement": {
+            "pass": false,
+            "evidence": "无买点前编码的独立正收益策略：D3 4 只无信号、B 桶被既有保护臂拦截且多为共拦/下挫回吐，未达「ROI ≥15% 且召回数量较多」门槛；无可用退出设计与五窗 A/B 证据。"
+          },
+          "newPointTypePreference": {
+            "pass": false,
+            "evidence": "金狗漏放量（10/139，其中 B 4/D3 4）已由现有 8 个有效类型 + 既有门臂保护解释；漏放严重性不构成新建 pointType 理由（新建亦必须盈利）。"
+          }
+        },
+        "sampleSummary": {
+          "n": 10,
+          "shareOfAllGoldenPct": 7.2,
+          "windowDistribution": {
+            "w0": 6,
+            "w1": 4
+          },
+          "bucketDistribution": {
+            "A": 2,
+            "B": 4,
+            "C": 0,
+            "D3": 4,
+            "D4": 0
+          },
+          "d3ShareOfAllD3Pct": 10.3,
+          "first60sMedian": {
+            "trades": 60.5,
+            "buyTrades": 41.5,
+            "sellTrades": 20,
+            "buyBnb": 5.73,
+            "sellBnb": 0.81,
+            "wallets": 37,
+            "blocks": 47,
+            "tradesPerBlock": 2.25,
+            "oneBlockPct": 1.95,
+            "firstBlockBuyWallets": 1,
+            "firstBlockBuyBnb": 0.12,
+            "changePct": 88.55,
+            "maxRisePct": 138.53,
+            "buyTradesSharePct": 70.6,
+            "ranges": {
+              "trades": "18.00–355.00",
+              "wallets": "15.00–175.00",
+              "buyBnb": "0.25–26.30",
+              "changePct": "6.06–443.09"
+            }
+          },
+          "trendMedian": {
+            "timeToPeakSec": 1679.5,
+            "peakBar1m": 27.5,
+            "bars1mCount": 205,
+            "upBarsBeforePeak": 18,
+            "downBarsBeforePeak": 6,
+            "maxDrawdownBeforePeakPct": 15.3,
+            "pullbackCount20": 0,
+            "secondLegPct": 0,
+            "maxConsecutiveUp": 6,
+            "bars5mCount": 83,
+            "peakBar5m": 5,
+            "post60PriceGainToPeakPct": 383.97,
+            "post60ToPeakSec": 1619.5,
+            "drawdownFromPeakPct": -77.44,
+            "finalGainPct": 67.28,
+            "maxGainPct": 678.61,
+            "durationSec": 100184.5,
+            "timeToPeakRangeSec": "150.00–86286.00",
+            "maxGainRangePct": "532.42–1179.91"
+          }
+        },
+        "futureConditions": [
+          "先在 182 对 D3 与该形态 B 桶票做 fire 帧因子重放定位 7 条有效买腿失配子句；若属既有门臂取舍，按既有臂阈值/豁免审计（全信号静态+五窗引擎 A/B，不重提已否决 GD-IP-1~6），不新建 pointType。"
+        ]
+      }
+    },
+    {
+      "shape": "slow_heat",
+      "name": "慢热低早期活跃（长时爬升）",
+      "sampleCount": 8,
+      "windowDistribution": {
+        "w0": 1,
+        "w1": 7
+      },
+      "bucketDistribution": {
+        "A": 0,
+        "B": 2,
+        "C": 0,
+        "D3": 6,
+        "D4": 0
+      },
+      "representativeTokens": [
+        {
+          "address": "0xb4230d77bc9b3c520e7fe7dbf6144832c19a7777",
+          "symbol": "恩皮西",
+          "windowKey": "w1",
+          "bucket": "D",
+          "sub": "D3",
+          "maxChangePct": 1163.44,
+          "tag": "最高涨幅"
+        },
+        {
+          "address": "0xa453df7cb863a9422746f63c2b6fda89967a7777",
+          "symbol": "火羊",
+          "windowKey": "w1",
+          "bucket": "D",
+          "sub": "D3",
+          "maxChangePct": 1109.18,
+          "tag": "次高涨幅"
+        },
+        {
+          "address": "0x6f9dbe90d3e02c06aa7db89b4d0dbe7b35184444",
+          "symbol": "羊羊得亿",
+          "windowKey": "w1",
+          "bucket": "B",
+          "sub": null,
+          "maxChangePct": 633.14,
+          "tag": "中位附近"
+        },
+        {
+          "address": "0x6f9dbe90d3e02c06aa7db89b4d0dbe7b35184444",
+          "symbol": "羊羊得亿",
+          "windowKey": "w1",
+          "bucket": "B",
+          "sub": null,
+          "maxChangePct": 633.14,
+          "tag": "B 桶代表"
+        },
+        {
+          "address": "0x0d3a335ae5257b57511dc2f7a05712f6d75e7777",
+          "symbol": "Djungelskog",
+          "windowKey": "w0",
+          "bucket": "D",
+          "sub": "D3",
+          "maxChangePct": 927.01,
+          "tag": "D3 代表"
+        }
+      ],
+      "first60Summary": "首60s 中位：2.5 笔（买 2/卖 0）、买额 0.94 BNB / 卖额 0 BNB、2 钱包、2.5 区块（每块 1 笔）、首块买 1 钱包/0.53 BNB；60s 涨跌 0.01%（最大涨 1.67%）；区间：笔数 1.00–6.00、钱包 1.00–4.00、60s 涨跌 -20.32–15.42%。",
+      "kline1mTrend": "1m K 线：峰前中位约 79.5 根（10 涨/1.5 跌、最大连涨 4.5 根），峰前最大回撤中位 13.32%，≥20% 回调次数中位 0，二段拉升占比 0%；见顶中位 1064.5s（范围 612.00–65046.00s），对应第 17.5 分钟；峰值涨幅中位 +741.59%（501.97–1163.44%）。",
+      "kline5mTrend": "5m K 线：中位 28.5 根、见顶中位第 3 根；首60s末到峰值再涨中位 831.62%（历时 1004.5s）；tick 时长中位 111881.5s；末价较首笔中位 426.88%，末价相对峰值中位 -42.08%（分桶：A — / B -85.79% / D3 0%）。",
+      "longTermTrend": "长期趋势：慢热低早期活跃（长时爬升）：n=8（w0 1/w1 7；A 0/B 2/D3 6）。首60s 中位 2.5 笔（买 2/卖 0）、买额 0.94 BNB、2 钱包、2.5 块、60s 涨跌 0.01%；1m/5m 见顶中位 1064.5s（约第 17.5 根 1m、第 3 根 5m），峰前最大回撤中位 13.32%，峰值涨幅中位 741.59%，末价相对峰值中位 -42.08%（A — / B -85.79% / D3 0%）。 首60s 极低活跃（常 1–5 笔、1–5 钱包、买额 <1 BNB），长时慢热爬升；长尾依赖少人数/叙事主题。",
+      "preBuyObservableFeatures": [
+        {
+          "key": "tokenAgeSec / actTotalBnb30s / relTrades180s",
+          "status": "existing",
+          "note": "现有活跃度类键诊断极低早期活跃"
+        },
+        {
+          "key": "tradesPerSecSinceLaunch / blockGapLe1Pct16 / bundle2WalletBnbSharePct",
+          "status": "existing",
+          "note": "做市/早买判据——慢热首帧结构性不满足"
+        },
+        {
+          "key": "minMcap180s / holdersExDust / famousLifetimeBuyN / smartLifetimeBuyN / firstBlockBuySupplyPct",
+          "status": "existing",
+          "note": "HHR 判据——D3 零信号说明至少一条未满足"
+        },
+        {
+          "key": "早期低活跃 + 长时爬升斜率/阶梯（as-of）",
+          "status": "to_build",
+          "note": "需新增买点前可算的慢热长爬升因子；本轮无正向证据（既有 late-entry 候选 S1–S6/H1–H5 在 w0/w1 前向收益为负）"
+        }
+      ],
+      "existingTypeRelation": "与现有做市/早买（每块交易/成对捆绑/高 tps）及 HHR 门槛结构性失配；D3 6 只零命中；多为羊系/仿盘叙事主题。",
+      "d3ZeroSignal": {
+        "count": 6,
+        "byWindow": {
+          "w0": 1,
+          "w1": 5
+        },
+        "byActivityClass": [
+          {
+            "cls": "low_activity_slow_heat",
+            "n": 6
+          }
+        ],
+        "note": "D3 6 只零信号：low_activity_slow_heat 6；首60s 中位 2 笔/0.5 BNB/2 钱包，见顶中位 1064.5s。",
+        "tokens": [
+          {
+            "address": "0x0d3a335ae5257b57511dc2f7a05712f6d75e7777",
+            "symbol": "Djungelskog",
+            "windowKey": "w0",
+            "maxChangePct": 927.01,
+            "first60sTrades": 3,
+            "first60sWallets": 3,
+            "timeToPeakSec": 768,
+            "drawdownFromPeakPct": 0,
+            "activityClass": "low_activity_slow_heat"
+          },
+          {
+            "address": "0xb4230d77bc9b3c520e7fe7dbf6144832c19a7777",
+            "symbol": "恩皮西",
+            "windowKey": "w1",
+            "maxChangePct": 1163.44,
+            "first60sTrades": 5,
+            "first60sWallets": 3,
+            "timeToPeakSec": 833,
+            "drawdownFromPeakPct": 0,
+            "activityClass": "low_activity_slow_heat"
+          },
+          {
+            "address": "0xa453df7cb863a9422746f63c2b6fda89967a7777",
+            "symbol": "火羊",
+            "windowKey": "w1",
+            "maxChangePct": 1109.18,
+            "first60sTrades": 1,
+            "first60sWallets": 1,
+            "timeToPeakSec": 982,
+            "drawdownFromPeakPct": 0,
+            "activityClass": "low_activity_slow_heat"
+          },
+          {
+            "address": "0x79ac9945818c63654fa860f199ff0814de167777",
+            "symbol": "RSG",
+            "windowKey": "w1",
+            "maxChangePct": 850.03,
+            "first60sTrades": 2,
+            "first60sWallets": 2,
+            "timeToPeakSec": 55284,
+            "drawdownFromPeakPct": 0,
+            "activityClass": "low_activity_slow_heat"
+          },
+          {
+            "address": "0x25c7b164fb515490ce7fb5647b5406386cc27777",
+            "symbol": "春晚不打羊",
+            "windowKey": "w1",
+            "maxChangePct": 551.83,
+            "first60sTrades": 1,
+            "first60sWallets": 1,
+            "timeToPeakSec": 65046,
+            "drawdownFromPeakPct": -84.16,
+            "activityClass": "low_activity_slow_heat"
+          },
+          {
+            "address": "0x8c404241312bcb2bad68033f26403472d07d7777",
+            "symbol": "善绵绵",
+            "windowKey": "w1",
+            "maxChangePct": 537.93,
+            "first60sTrades": 2,
+            "first60sWallets": 2,
+            "timeToPeakSec": 1147,
+            "drawdownFromPeakPct": -85.55,
+            "activityClass": "low_activity_slow_heat"
+          }
+        ]
+      },
+      "bBlockingSummary": {
+        "bTokens": 2,
+        "bSignals": 6,
+        "topPrimaryArms": [
+          {
+            "arm": "high_hold_60s_band",
+            "n": 2
+          }
+        ],
+        "bPointTypes": [
+          {
+            "pointType": "high_hold_retail",
+            "n": 2
+          }
+        ],
+        "bDrawdownFromPeakMedianPct": -85.79,
+        "aBuyPointTypes": []
+      },
+      "viability": {
+        "verdict": "不立项",
+        "reason": "n=8（w0 1/w1 7；D3 6），首60s 中位仅 2.5 笔/2 钱包/0.94 BNB，与做市/早买/HHR 门槛结构性失配；D3 零命中；羊系/仿盘主题属叙事层不可编码；无引擎 A/B、无正向前向收益证据 → 不立项。",
+        "relation": "与现有做市/早买（每块交易/成对捆绑/高 tps）及 HHR 门槛结构性失配；D3 6 只零命中；多为羊系/仿盘叙事主题。"
+      },
+      "evidence": {
+        "decision": "不立项",
+        "decisionCategory": "不落-已否决（不立项）",
+        "oneLineStrongestEvidence": "n=8（w0 1/w1 7；D3 6），首60s 中位仅 2.5 笔/2 钱包/0.94 BNB，与做市/早买/HHR 门槛结构性失配；D3 零命中；羊系/仿盘主题属叙事层不可编码；无引擎 A/B、无正向前向收益证据 → 不立项。",
+        "evidenceSummary": [
+          "业务可理解性：低早期活跃慢热票的对手盘逻辑不清晰：样本常 1–5 笔/1–5 钱包，无厚买盘接力证据；羊系/仿盘主题是叙事/注意力层，不能作为链上截面因子（观察键红线）；业务上无法解释为何能事前稳定筛出并盈利。",
+          "数据支持：近期两窗 w0 1/w1 7（A 0/B 2/D3 6），B 桶末价相对峰值中位 -85.79%、D3 中位 0%；B 桶 0 或极薄 sole 可归因；D3 replayHits=[]；全信号池/五窗引擎 A/B 无正收益支持（既有相关豁免 GD-IP-1~6 已被否决或补证维持）。",
+          "初步收益与可改进空间：无买点前编码的独立正收益策略：D3 6 只无信号、B 桶被既有保护臂拦截且多为共拦/下挫回吐，未达「ROI ≥15% 且召回数量较多」门槛；无可用退出设计与五窗 A/B 证据。",
+          "新 pointType 倾向：金狗漏放量（8/139，其中 B 2/D3 6）已由现有 8 个有效类型 + 既有门臂保护解释；漏放严重性不构成新建 pointType 理由（新建亦必须盈利）。",
+          "D3 零信号细分：D3 6 只零信号：low_activity_slow_heat 6；首60s 中位 2 笔/0.5 BNB/2 钱包，见顶中位 1064.5s。"
+        ],
+        "criteriaStatus": {
+          "C1": "部分满足",
+          "C2": "不满足",
+          "C3": "不满足",
+          "C4": "部分满足",
+          "C5": "不满足"
+        },
+        "fundamentalCriteria": {
+          "businessUnderstandable": {
+            "pass": false,
+            "evidence": "低早期活跃慢热票的对手盘逻辑不清晰：样本常 1–5 笔/1–5 钱包，无厚买盘接力证据；羊系/仿盘主题是叙事/注意力层，不能作为链上截面因子（观察键红线）；业务上无法解释为何能事前稳定筛出并盈利。"
+          },
+          "dataSupport": {
+            "pass": false,
+            "evidence": "近期两窗 w0 1/w1 7（A 0/B 2/D3 6），B 桶末价相对峰值中位 -85.79%、D3 中位 0%；B 桶 0 或极薄 sole 可归因；D3 replayHits=[]；全信号池/五窗引擎 A/B 无正收益支持（既有相关豁免 GD-IP-1~6 已被否决或补证维持）。"
+          },
+          "initialProfitAndImprovement": {
+            "pass": false,
+            "evidence": "无买点前编码的独立正收益策略：D3 6 只无信号、B 桶被既有保护臂拦截且多为共拦/下挫回吐，未达「ROI ≥15% 且召回数量较多」门槛；无可用退出设计与五窗 A/B 证据。"
+          },
+          "newPointTypePreference": {
+            "pass": false,
+            "evidence": "金狗漏放量（8/139，其中 B 2/D3 6）已由现有 8 个有效类型 + 既有门臂保护解释；漏放严重性不构成新建 pointType 理由（新建亦必须盈利）。"
+          }
+        },
+        "sampleSummary": {
+          "n": 8,
+          "shareOfAllGoldenPct": 5.8,
+          "windowDistribution": {
+            "w0": 1,
+            "w1": 7
+          },
+          "bucketDistribution": {
+            "A": 0,
+            "B": 2,
+            "C": 0,
+            "D3": 6,
+            "D4": 0
+          },
+          "d3ShareOfAllD3Pct": 15.4,
+          "first60sMedian": {
+            "trades": 2.5,
+            "buyTrades": 2,
+            "sellTrades": 0,
+            "buyBnb": 0.94,
+            "sellBnb": 0,
+            "wallets": 2,
+            "blocks": 2.5,
+            "tradesPerBlock": 1,
+            "oneBlockPct": 50,
+            "firstBlockBuyWallets": 1,
+            "firstBlockBuyBnb": 0.53,
+            "changePct": 0.01,
+            "maxRisePct": 1.67,
+            "buyTradesSharePct": 100,
+            "ranges": {
+              "trades": "1.00–6.00",
+              "wallets": "1.00–4.00",
+              "buyBnb": "0.00–1.95",
+              "changePct": "-20.32–15.42"
+            }
+          },
+          "trendMedian": {
+            "timeToPeakSec": 1064.5,
+            "peakBar1m": 17.5,
+            "bars1mCount": 79.5,
+            "upBarsBeforePeak": 10,
+            "downBarsBeforePeak": 1.5,
+            "maxDrawdownBeforePeakPct": 13.32,
+            "pullbackCount20": 0,
+            "secondLegPct": 0,
+            "maxConsecutiveUp": 4.5,
+            "bars5mCount": 28.5,
+            "peakBar5m": 3,
+            "post60PriceGainToPeakPct": 831.62,
+            "post60ToPeakSec": 1004.5,
+            "drawdownFromPeakPct": -42.08,
+            "finalGainPct": 426.88,
+            "maxGainPct": 741.59,
+            "durationSec": 111881.5,
+            "timeToPeakRangeSec": "612.00–65046.00",
+            "maxGainRangePct": "501.97–1163.44"
+          }
+        },
+        "futureConditions": [
+          "需在近期窗口积累足够样本并给出买点前可算的链上慢热因子（非主题/叙事标签）与正向前向收益证据（ROI≥15% 且召回较多），再走全信号静态+五窗引擎 A/B。"
+        ]
+      }
+    },
+    {
+      "shape": "choppy_wave",
+      "name": "震荡上行（回撤大/方向反复）",
+      "sampleCount": 1,
+      "windowDistribution": {
+        "w0": 0,
+        "w1": 1
+      },
+      "bucketDistribution": {
+        "A": 0,
+        "B": 1,
+        "C": 0,
+        "D3": 0,
+        "D4": 0
+      },
+      "representativeTokens": [
+        {
+          "address": "0x3160de2203470e41e10e4df84272d75c4e6a7777",
+          "symbol": "ONE",
+          "windowKey": "w1",
+          "bucket": "B",
+          "sub": null,
+          "maxChangePct": 523.18,
+          "tag": "最高涨幅"
+        },
+        {
+          "address": "0x3160de2203470e41e10e4df84272d75c4e6a7777",
+          "symbol": "ONE",
+          "windowKey": "w1",
+          "bucket": "B",
+          "sub": null,
+          "maxChangePct": 523.18,
+          "tag": "中位附近"
+        },
+        {
+          "address": "0x3160de2203470e41e10e4df84272d75c4e6a7777",
+          "symbol": "ONE",
+          "windowKey": "w1",
+          "bucket": "B",
+          "sub": null,
+          "maxChangePct": 523.18,
+          "tag": "B 桶代表"
+        }
+      ],
+      "first60Summary": "首60s 中位：84 笔（买 55/卖 29）、买额 8.33 BNB / 卖额 4.41 BNB、58 钱包、42 区块（每块 2 笔）、首块买 1 钱包/0.2 BNB；60s 涨跌 139.27%（最大涨 161.57%）；区间：笔数 84.00–84.00、钱包 58.00–58.00、60s 涨跌 139.27–139.27%。",
+      "kline1mTrend": "1m K 线：峰前中位约 60 根（2 涨/1 跌、最大连涨 2 根），峰前最大回撤中位 53.56%，≥20% 回调次数中位 1，二段拉升占比 0%；见顶中位 151s（范围 151.00–151.00s），对应第 2 分钟；峰值涨幅中位 +523.18%（523.18–523.18%）。",
+      "kline5mTrend": "5m K 线：中位 27 根、见顶中位第 0 根；首60s末到峰值再涨中位 160.45%（历时 91s）；tick 时长中位 253485s；末价较首笔中位 -5.51%，末价相对峰值中位 -84.84%（分桶：A — / B -84.84% / D3 —）。",
+      "longTermTrend": "长期趋势：震荡上行（回撤大/方向反复）：n=1（w0 0/w1 1；A 0/B 1/D3 0）。首60s 中位 84 笔（买 55/卖 29）、买额 8.33 BNB、58 钱包、42 块、60s 涨跌 139.27%；1m/5m 见顶中位 151s（约第 2 根 1m、第 0 根 5m），峰前最大回撤中位 53.56%，峰值涨幅中位 523.18%，末价相对峰值中位 -84.84%（A — / B -84.84% / D3 —）。 大幅回撤与方向反复的震荡上行；仅 1 只样本，无统计意义。",
+      "preBuyObservableFeatures": [
+        {
+          "key": "mcapFromPeakPct / chg5Pct/chg30Pct/chg60Pct / priceMa60SlopePct",
+          "status": "existing",
+          "note": "回撤与动量类键"
+        },
+        {
+          "key": "峰前最大回撤/方向反复指标（as-of）",
+          "status": "to_build",
+          "note": "需新因子；样本量不足"
+        }
+      ],
+      "existingTypeRelation": "样本仅 1 只，已被现有类型保护臂共拦；无独立机制。",
+      "d3ZeroSignal": {
+        "count": 0,
+        "byWindow": {
+          "w0": 0,
+          "w1": 0
+        },
+        "byActivityClass": [],
+        "note": "无 D3 零信号样本。",
+        "tokens": []
+      },
+      "bBlockingSummary": {
+        "bTokens": 1,
+        "bSignals": 7,
+        "topPrimaryArms": [
+          {
+            "arm": "mm_double_giant_block",
+            "n": 1
+          },
+          {
+            "arm": "high_hold_peak_dry",
+            "n": 1
+          },
+          {
+            "arm": "high_hold_60s_band",
+            "n": 1
+          }
+        ],
+        "bPointTypes": [
+          {
+            "pointType": "mm_early_confirm",
+            "n": 1
+          },
+          {
+            "pointType": "market_maker_regular_pit",
+            "n": 1
+          },
+          {
+            "pointType": "high_hold_retail",
+            "n": 1
+          }
+        ],
+        "bDrawdownFromPeakMedianPct": -84.84,
+        "aBuyPointTypes": []
+      },
+      "viability": {
+        "verdict": "不立项",
+        "reason": "n=1（仅 w1），无任何统计/跨窗证据；已被现有类型共拦且 0 sole；末价回撤大，不构成正收益候选 → 不立项。",
+        "relation": "样本仅 1 只，已被现有类型保护臂共拦；无独立机制。"
+      },
+      "evidence": {
+        "decision": "不立项",
+        "decisionCategory": "不落-已否决（不立项）",
+        "oneLineStrongestEvidence": "n=1（仅 w1），无任何统计/跨窗证据；已被现有类型共拦且 0 sole；末价回撤大，不构成正收益候选 → 不立项。",
+        "evidenceSummary": [
+          "业务可理解性：仅 1 只样本，无法说清对手盘与可事前识别的参与者结构。",
+          "数据支持：近期两窗 w0 0/w1 1（A 0/B 1/D3 0），B 桶末价相对峰值中位 -84.84%、D3 中位 —；B 桶 0 或极薄 sole 可归因；D3 replayHits=[]；全信号池/五窗引擎 A/B 无正收益支持（既有相关豁免 GD-IP-1~6 已被否决或补证维持）。",
+          "初步收益与可改进空间：无买点前编码的独立正收益策略：D3 0 只无信号、B 桶被既有保护臂拦截且多为共拦/下挫回吐，未达「ROI ≥15% 且召回数量较多」门槛；无可用退出设计与五窗 A/B 证据。",
+          "新 pointType 倾向：金狗漏放量（1/139，其中 B 1/D3 0）已由现有 8 个有效类型 + 既有门臂保护解释；漏放严重性不构成新建 pointType 理由（新建亦必须盈利）。",
+          "D3 零信号细分：无 D3 零信号样本。"
+        ],
+        "criteriaStatus": {
+          "C1": "部分满足",
+          "C2": "不满足",
+          "C3": "不满足",
+          "C4": "不满足",
+          "C5": "不满足"
+        },
+        "fundamentalCriteria": {
+          "businessUnderstandable": {
+            "pass": false,
+            "evidence": "仅 1 只样本，无法说清对手盘与可事前识别的参与者结构。"
+          },
+          "dataSupport": {
+            "pass": false,
+            "evidence": "近期两窗 w0 0/w1 1（A 0/B 1/D3 0），B 桶末价相对峰值中位 -84.84%、D3 中位 —；B 桶 0 或极薄 sole 可归因；D3 replayHits=[]；全信号池/五窗引擎 A/B 无正收益支持（既有相关豁免 GD-IP-1~6 已被否决或补证维持）。"
+          },
+          "initialProfitAndImprovement": {
+            "pass": false,
+            "evidence": "无买点前编码的独立正收益策略：D3 0 只无信号、B 桶被既有保护臂拦截且多为共拦/下挫回吐，未达「ROI ≥15% 且召回数量较多」门槛；无可用退出设计与五窗 A/B 证据。"
+          },
+          "newPointTypePreference": {
+            "pass": false,
+            "evidence": "金狗漏放量（1/139，其中 B 1/D3 0）已由现有 8 个有效类型 + 既有门臂保护解释；漏放严重性不构成新建 pointType 理由（新建亦必须盈利）。"
+          }
+        },
+        "sampleSummary": {
+          "n": 1,
+          "shareOfAllGoldenPct": 0.7,
+          "windowDistribution": {
+            "w0": 0,
+            "w1": 1
+          },
+          "bucketDistribution": {
+            "A": 0,
+            "B": 1,
+            "C": 0,
+            "D3": 0,
+            "D4": 0
+          },
+          "d3ShareOfAllD3Pct": 0,
+          "first60sMedian": {
+            "trades": 84,
+            "buyTrades": 55,
+            "sellTrades": 29,
+            "buyBnb": 8.33,
+            "sellBnb": 4.41,
+            "wallets": 58,
+            "blocks": 42,
+            "tradesPerBlock": 2,
+            "oneBlockPct": 1.19,
+            "firstBlockBuyWallets": 1,
+            "firstBlockBuyBnb": 0.2,
+            "changePct": 139.27,
+            "maxRisePct": 161.57,
+            "buyTradesSharePct": 65.48,
+            "ranges": {
+              "trades": "84.00–84.00",
+              "wallets": "58.00–58.00",
+              "buyBnb": "8.33–8.33",
+              "changePct": "139.27–139.27"
+            }
+          },
+          "trendMedian": {
+            "timeToPeakSec": 151,
+            "peakBar1m": 2,
+            "bars1mCount": 60,
+            "upBarsBeforePeak": 2,
+            "downBarsBeforePeak": 1,
+            "maxDrawdownBeforePeakPct": 53.56,
+            "pullbackCount20": 1,
+            "secondLegPct": 0,
+            "maxConsecutiveUp": 2,
+            "bars5mCount": 27,
+            "peakBar5m": 0,
+            "post60PriceGainToPeakPct": 160.45,
+            "post60ToPeakSec": 91,
+            "drawdownFromPeakPct": -84.84,
+            "finalGainPct": -5.51,
+            "maxGainPct": 523.18,
+            "durationSec": 253485,
+            "timeToPeakRangeSec": "151.00–151.00",
+            "maxGainRangePct": "523.18–523.18"
+          }
+        },
+        "futureConditions": [
+          "需至少跨 w0/w1 合计 ≥10–20 只独立票（且每窗有样本）才重新评估；当前 n=1 仅留档 backlog。"
+        ]
+      }
+    }
+  ]
+}

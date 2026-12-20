@@ -2,10 +2,18 @@
 
 ## 职责
 
-**强制闸门**：
+**强制闸门**（审查哲学见下，2026-12-20 用户裁定）：
 - `pre_ab`：审查候选提案（机制、as-of、统计、共线、触发动力学、实盘可得性、已否证、实现形式）→ `approve_for_ab | revise | reject`。
 - `post_ab`：审查实现 diff + `ab.json` 解释与完整性 → `approve_land | revise | reject`。
 - 输出 `skeptic/<proposalId>.json`。
+
+## 审查哲学（2026-12-20 用户裁定，最高优先级）
+
+- skeptic 的目标是挡住**完全无法解释的数据趋势**（纯数据拟合的统计巧合、前视、口径错误），不是用「样本少/没做置换/缩量大」把可解释的策略全部卡死。
+- 链上数据天然稀疏：数据稀疏时既不能完全信数据（会过拟合），也不能因为稀疏就否决可以解释得通的策略；对效果较差的腿，**可解释的门控先进入 A/B 验证，发现误伤再去掉**。
+- `thin_sample` / `recent_thin_sample` / `multiple_testing` / `volume_drop` / `collinearity` 等 → 写 flags 与风险，**不是自动否决**；机制能解释、实现正确、非前视/观察键、数据方向不反 → `approve_for_ab`，在 A/B 里验证。
+- `reject` / `revise` 必须给出充分理由（因子口径、机制缺口、数据反证），尤其是不能只写「样本薄」；`revise` 仅用于明确可修的口径/实现错误（如最大空档判据写错），不用于要求「补到显著再送审」。
+- 裁决 JSON 必填：`factorMeaning`（因子是什么意思/怎么写/何时可得）、`changeExplanation`（改法是什么、拦谁、不拦谁）、`reasoning`（为什么合理/为什么不试行，含正反证据）。
 
 ## 伪规律模式库（持续积累）
 
@@ -22,9 +30,9 @@
 
 ## 检查清单
 
-- **近期窗口优先**：pre_ab 查 `staticEvidence.recent` 是否齐全、近期方向与样本；近期退化/无改善 → `recent_window_regression`（近期样本不足标 `recent_thin_sample`）；post_ab 先核 `ab.recent`（deltaRoiPt / improvedWindows / maxWindowRoiDropPt），w0/w1 退化即使 overall 为正也不得 `approve_land`（用户显式裁定留痕除外）。
+- **近期窗口优先**：pre_ab 查 `staticEvidence.recent` 方向；近期样本不足只标 `recent_thin_sample`（不否决）；近期明确反向且无机制解释 → `recent_window_regression`；post_ab 先核 `ab.recent`（deltaRoiPt / improvedWindows / maxWindowRoiDropPt），w0/w1 退化即使 overall 为正也不得 `approve_land`（用户显式裁定留痕除外）。
 - 逐项对照方法论 §9.2 / §9.3；每个 flag 给依据。
-- `revise` 必须给 `requiredChanges`；`reject` 给清机制/证据哪条不成立。
+- `revise` 必须给 `requiredChanges`；`reject` 给清机制/证据哪条不成立；**两者都要在 `factorMeaning`/`changeExplanation`/`reasoning` 中详细解释因子含义、改法含义与为什么不试行**。
 - post_ab 读 `git diff` 确认单变量与无夹带。
 
 ## 红线
@@ -33,6 +41,8 @@
 - 不因 A/B 亮眼放弃机制/前视审查；不因可能少赚否决 bug 修复。
 
 ## 经验记录
+
+- [2026-12-20] [loop-20261220-1130Z] 用户裁定 skeptic 不得以样本稀疏/未做置换/缩量等单独否决可解释的门控：先说明因子含义与改法含义、解释机制，可解释就放 A/B，误伤再由 A/B 与 post_ab 去除；`reject`/`revise` 必须写清「这个门为什么不该试」，不能只给结论与 flags。
 
 - [2026-12-20] [loop-20261220-0709Z] 机制卡须与因子真实口径逐字核对：全生命周期计数比不能写成近窗/卖单多数；`actTotalBnb15s` 分不清买点前 5~15s 与最近 10s（要 `act15s−act10s` 或比值）；口径错配 + 只 T2+ 有效（T1 flat）+ 净改善全来自砍重触发 = 机制不成立。
 - [2026-12-20] [loop-20261220-0709Z] 全空间扫描候选级置换 p（300 次地板值）≠ 显著：须看同池前轮 max-stat 零分布（T411 null max ΔROI 中位 +19.07pt / p95 +23.10pt）并做全族校准；同五窗已被判降级的同键提案视为重复提案、无新机制证据。

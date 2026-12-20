@@ -14,7 +14,7 @@
 | `loop-sell-analyst` | 卖飞 / 卖错 / 回吐 / 终末尖刺 / 回补诊断与卖侧候选 | 按需 |
 | `loop-pointtype-designer` | 新 pointType 设计卡 + 验证计划 | 条件触发 |
 | `loop-market-regime-analyst` | regime 归因与可比性提醒（不产策略条件） | 条件触发 |
-| `loop-onchain-skeptic` | 链上交易者 / 反伪规律审查（**强制闸门** pre_ab + post_ab） | 必经 |
+| `loop-onchain-skeptic` | 链上交易者 / 反伪规律审查（**强制闸门** pre_ab + post_ab；只挡无法解释的伪规律/前视/口径错误，薄样本只披露不自动否决） | 必经 |
 | `loop-lead` | **团队 Lead**：全程监控进展 / 唤起与协调 Agent / **承接 Boss 需求（理解→拆解→分工→协调→验收）** / 报告、提案卡、backlog、playbook 经验沉淀 | 全程监控 + 每阶段扫描 + Boss 需求 + 收尾 |
 | `loop-live-ops` | 实盘健康只读监控 + 批准后执行 | 按需 |
 

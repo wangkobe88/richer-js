@@ -94,7 +94,7 @@ check('docs/config: SKILL/契约/配置/plugin.json 接线一致', () => {
   assert.strictEqual(cfg.team.liveOps.autoExecute, false);
   assert.strictEqual(cfg.autoDecision.autoRestartLive, false);
   const pj = JSON.parse(fs.readFileSync(path.join(PLUGIN, '.claude-plugin/plugin.json'), 'utf8'));
-  assert.strictEqual(pj.version, '0.2.9');
+  assert.strictEqual(pj.version, '0.2.10');
   assert.strictEqual(cfg.run.stateDir, 'strategy-loop-runs');
   assert.ok(cfg.team.lead && cfg.team.lead.enabled === true && cfg.team.lead.wakeAgents === true);
   assert.strictEqual(cfg.team.lead.goals.w0RoiTargetPct, 10);
@@ -217,6 +217,7 @@ check('proposal-store: 非法转移（跳步/终态/回退）', () => {
   assert.strictEqual(store.canTransition('proposed', 'abandoned'), true);
   assert.strictEqual(store.canTransition('landed', 'proposed'), false);
   assert.strictEqual(store.canTransition('skeptic_rejected', 'user_approved'), false);
+  assert.strictEqual(store.canTransition('skeptic_rejected', 'proposed'), true, 'skeptic 重审可回到 proposed');
 });
 
 // ───────────────────────── live-status ─────────────────────────
@@ -922,6 +923,25 @@ check('boss-request: SKILL / agents / contracts / config / README 接入 Boss �
   assert.ok(cfg.team.bossRequests.deliverables.includes('lead/boss-request.json'));
   const readme = fs.readFileSync(path.join(PLUGIN, 'README.md'), 'utf8');
   assert.ok(readme.includes('--request') && readme.includes('Boss 需求'));
+});
+
+check('skeptic-lenient-policy: 只挡无法解释的趋势；薄样本/未做置换不自动否决；裁决须解释因子/改法/理由', () => {
+  const skeptic = fs.readFileSync(path.join(PLUGIN, 'agents/loop-onchain-skeptic.md'), 'utf8');
+  for (const kw of ['完全无法解释的数据趋势', '不能因为数据稀疏就挡住', 'factorMeaning', 'changeExplanation', 'reasoning', '不是自动否决', 'approve_for_ab']) {
+    assert.ok(skeptic.includes(kw), `skeptic agent 含 ${kw}`);
+  }
+  const pb = fs.readFileSync(path.join(ROOT, 'docs/agent-playbooks/loop-onchain-skeptic.md'), 'utf8');
+  for (const kw of ['完全无法解释的数据趋势', '不是自动否决', 'factorMeaning', 'changeExplanation', 'reasoning']) assert.ok(pb.includes(kw), `skeptic playbook 含 ${kw}`);
+  const skill = fs.readFileSync(path.join(PLUGIN, 'skills/daily/SKILL.md'), 'utf8');
+  for (const kw of ['因子解释', '改法解释', '完整理由', '因子过滤策略备选表', '不得因数据稀疏']) assert.ok(skill.includes(kw), `SKILL 含 ${kw}`);
+  const contracts = fs.readFileSync(path.join(PLUGIN, 'skills/daily/references/agent-contracts.md'), 'utf8');
+  for (const kw of ['factorMeaning', 'changeExplanation', 'reasoning', '不是自动否决', '因子过滤策略备选表']) assert.ok(contracts.includes(kw), `contracts 含 ${kw}`);
+  const lead = fs.readFileSync(path.join(PLUGIN, 'agents/loop-lead.md'), 'utf8');
+  for (const kw of ['因子解释', '改法解释', '完整理由', '因子过滤策略备选表', '宏观归因表']) assert.ok(lead.includes(kw), `lead 含 ${kw}`);
+  const leadPb = fs.readFileSync(path.join(ROOT, 'docs/agent-playbooks/loop-lead.md'), 'utf8');
+  for (const kw of ['因子含义', '改法含义', 'skeptic 裁决理由', '因子过滤策略备选表', '宏观归因']) assert.ok(leadPb.includes(kw), `lead playbook 含 ${kw}`);
+  const ps = fs.readFileSync(path.join(PLUGIN, 'skills/daily/references/proposal-schema.md'), 'utf8');
+  for (const kw of ['factorMeaning', 'changeExplanation', 'reasoning']) assert.ok(ps.includes(kw), `proposal-schema 含 ${kw}`);
 });
 
 if (failed > 0) {

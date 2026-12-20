@@ -6,7 +6,7 @@
  * 状态流：
  *   proposed ── skeptic(approve_for_ab) ──▶ skeptic_passed ── 用户批准 ──▶ user_approved
  *      │                                        │                              │
- *      ├── skeptic(reject/revise) ─▶ skeptic_rejected                          │
+ *      ├── skeptic(reject/revise) ─▶ skeptic_rejected ─(重审)─▶ proposed         │
  *      ├── abandoned ◀──────────────────────────┴──────────────────────────────┤
  *      │                                                                        ▼
  *      │                                                                  implemented
@@ -36,7 +36,7 @@ const STATUSES = Object.freeze([
 const TRANSITIONS = Object.freeze({
   proposed: ['skeptic_passed', 'skeptic_rejected', 'abandoned'],
   skeptic_passed: ['user_approved', 'user_rejected', 'abandoned'],
-  skeptic_rejected: [],
+  skeptic_rejected: ['proposed'], // 允许 skeptic 规则更新/补充证据后重新送审
   user_approved: ['implemented', 'abandoned'],
   user_rejected: [],
   implemented: ['ab_done', 'abandoned'],

@@ -67,3 +67,15 @@
 - **P-20261220-3**：业务成立（误继承保护臂、按类型校准）+ 静态支持 + 同树五窗 A/B 通过（w0/w1/recent 均改善、6/6 新金狗买入、0 丢失/0 top5 miss；如实披露 w0 新票 ex-top2 为负，依赖两只金狗）+ post_ab skeptic approve_land；**用户 2026-12-20 批准，已落定**：合并 main `1250ae73`（候选分支 `5ff977ba`，PT282/FP141/v175），交易台账 T431 / 当前最优策略已更新；主包 v175 无部署；实盘更新见 T431 / live-ops。
 - 未立项候选：high_hold_thin_roundtrip/thin_turnover（w0 小正、样本薄）、high_hold_peak_dry（GD-P-1 已否决）、high_hold_60s_band（w0 sole≈0）、mm_multi_wallet_bundle（w0 sole 负）、early_low on cool_turnover/early_confirm（不稳健/仍强保护，保留）。
 - 下一阶段策略（PT282 + cardQuota 投影，未部署）：w0 2.00%→7.89%、recent 8.09%→13.63%、overall 18.57%→19.78%、成本 117.6→73.1；w0 仍低于 10%，下一抓手为卖侧 profitLock 右尾截断等。详见 `strategy-loop-runs/loop-20261220-1035Z/next-strategy.md`。
+
+## 2026-12-20 · loop-20261220-1130Z（PT282/FP141/SPT6/v175；propose；按用户 2026-12-20 新 skeptic 哲学重审）
+
+| 日期 | runId | proposalId | 类型 | 目标 | 改进点/结论 | 状态 | 证据 |
+|---|---|---|---|---|---|---|---|
+| 2026-12-20 | loop-20261220-1130Z | P-20261220-1 | gate_arm | high_hold_retail | high_hold_sell_tick_heavy（buyCountRatioPct<=56.71 拒；全生命周期买笔占比偏低=卖笔数偏多/承接弱） | skeptic approve_for_ab（待 Boss 批准 A/B；thin/recent thin/plateau 风险） | Δ+5.58pt，recent +3.15pt，top5/big 0；findings/pointtype-high_hold_retail.json；skeptic/P-20261220-1.json |
+| 2026-12-20 | loop-20261220-1130Z | P-20261220-2 | gate_arm | high_hold_retail | high_hold_act90_heavy（actTotalBnb90s>=6.7491 拒；30~90s前放量换手后最近30s降温） | skeptic approve_for_ab（bigWinnerDrop=1/w3反例列 A/B 风险） | Δ+5.05pt，recent +4.58pt；findings/pointtype-high_hold_retail.json |
+| 2026-12-20 | loop-20261220-1130Z | P-20261220-3 | gate_arm | market_maker_regular_pit | mm_reg_blk_net_buy_weak（blkNetBuyRatioPct<=50.59 拒；最近9s净买不占优） | skeptic approve_for_ab（与 mm_heavy_sell_pressure 共线/缩量45%；A/B 看 sole/primary） | Δ+10.49pt，recent +6.63pt；skeptic/P-20261220-3.json |
+| 2026-12-20 | loop-20261220-1130Z | P-20261220-4 | gate_arm | market_maker_regular_pit | mm_reg_act15s_overheated（actTotalBnb15s>=3.9669 拒；临近买点过热/追高） | skeptic approve_for_ab（缩量64%/recent 74%、BOME 单票/bigWinner 1 列 A/B 风险；用户认为可解释先试） | Δ+21.03pt，recent +11.78pt；skeptic/P-20261220-4.json |
+| 2026-12-20 | loop-20261220-1130Z | P-20261220-5 | gate_arm | market_maker_regular_pit | mm_reg_post_gap_buy_thin（legPostGapBuyBnb<=0.594 且真空档拒；断档后买盘薄） | skeptic revise（证据门 IS NOT NULL 误纳 maxGap=0 缺省；改 legMaxGapSec>0 重算后送 A/B，逻辑可解释并非样本薄否决） | Δ+4.47pt；skeptic/P-20261220-5.json |
+| 2026-12-20 | loop-20261220-1130Z | P-20261220-6 | policy_change | 卖出门层 | bundlePumpExit 对 famous_hold 单独豁免（作弊离场全清腿不被 famous 在场门拖） | skeptic approve_for_ab（薄样本 9/recent 5；反事实近似；T315 反证列 A/B 风险） | 9/9 后续卖价更低，Δ+0.8115B（recent +0.2678B）；findings/sell.json |
+| 2026-12-20 | loop-20261220-1130Z | DEFECT-analyze-sell | defect | 工具 | analyze-sell.cjs 4 处缺陷（allRounds/hasSells、tradeTs、unit_price 口径、50-token 超时、classifyRound 价格字段） | 待 Boss 裁定修复（本轮只读补丁） | findings/sell.json notes |

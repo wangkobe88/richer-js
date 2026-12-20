@@ -1,0 +1,2078 @@
+{
+  "generatedAt": "2026-12-20T12:01:37.507Z",
+  "windowKey": "w1",
+  "expId": "fdf6fa82-4bea-4faf-9bb4-c4ccea6e7b58",
+  "summary": {
+    "band": {
+      "n": 19,
+      "wins": 13,
+      "winRatePct": 68.42,
+      "avgRoiPct": 65.88,
+      "medianRoiPct": 47.87,
+      "totalPnlBnb": 2.51,
+      "totalCostBnb": 3.8,
+      "roiPct": 66.05
+    },
+    "exTop1": {
+      "n": 18,
+      "wins": 12,
+      "winRatePct": 66.67,
+      "avgRoiPct": 57.67,
+      "medianRoiPct": 44.61,
+      "totalPnlBnb": 2.08,
+      "totalCostBnb": 3.6,
+      "roiPct": 57.78
+    },
+    "exTop2": {
+      "n": 17,
+      "wins": 11,
+      "winRatePct": 64.71,
+      "avgRoiPct": 48.63,
+      "medianRoiPct": 41.34,
+      "totalPnlBnb": 1.66,
+      "totalCostBnb": 3.4,
+      "roiPct": 48.82
+    },
+    "classificationCounts": {
+      "real_capture": 12,
+      "failed_stop_loss_reversal": 4,
+      "sell_leg_truncated": 3
+    }
+  },
+  "tokens": [
+    {
+      "windowKey": "w1",
+      "address": "0x1e290c1e746ce85098c47f4de49bee78dd327777",
+      "symbol": "QRM",
+      "bucket": "A",
+      "sub": null,
+      "category": "high_mcap",
+      "maxChangePct": 1151.83700113515,
+      "signalCount": 1,
+      "entryMs": 1797385541100,
+      "exitMs": 1797385778000,
+      "entryIso": "2026-12-16T01:45:41.100Z",
+      "exitIso": "2026-12-16T01:49:38.000Z",
+      "holdSec": 237,
+      "costBnb": 0.2,
+      "tokens": 28994.07,
+      "proceedsBnb": 0.4,
+      "pnlBnb": 0.2,
+      "realizedRoiPct": 99.12,
+      "entryPrice": 1.5990387364e-8,
+      "tradeFillUnitPrice": 0.0000068979621577674454,
+      "tradeFillVsTickPct": 43038.18,
+      "exitPrice": 0.0000137354,
+      "buyPointType": "high_momentum_cool_turnover",
+      "buySignalCount": 1,
+      "exitLeg": "收益100%止盈-回踩落袋1卡 + 高点回撤锁利-即刻全清",
+      "exitLegs": [
+        "收益100%止盈-回踩落袋1卡",
+        "高点回撤锁利-即刻全清"
+      ],
+      "sellReasons": [
+        "收益100%止盈-回踩落袋1卡",
+        "高点回撤锁利-即刻全清"
+      ],
+      "exitCount": 2,
+      "reliableTicks": 541,
+      "launch": {
+        "at": "2026-12-16T01:45:20.000Z",
+        "price": 5.759727007e-9
+      },
+      "ath": {
+        "at": "2026-12-16T01:50:35.000Z",
+        "price": 7.2102393838e-8,
+        "gainVsLaunchPct": 1151.84,
+        "secAfterLaunch": 315,
+        "relEntrySec": 294,
+        "relExitSec": 57
+      },
+      "firstHit500": {
+        "at": "2026-12-16T01:47:10.000Z",
+        "price": 3.5916050478e-8,
+        "secAfterLaunch": 110,
+        "relEntrySec": 89,
+        "relExitSec": -148
+      },
+      "goldensHitDuringHold": true,
+      "athBeforeEntry": false,
+      "preEntryAth": {
+        "at": "2026-12-16T01:45:40.000Z",
+        "price": 1.6069488337e-8,
+        "gainVsLaunchPct": 179
+      },
+      "postEntryPeak": {
+        "at": "2026-12-16T01:50:35.000Z",
+        "price": 7.2102393838e-8,
+        "gainVsEntryPct": 350.91,
+        "relEntrySec": 294
+      },
+      "postEntryPeakRelEntrySec": 294,
+      "postEntryPeakGainPct": 350.91,
+      "holdPeak": {
+        "at": "2026-12-16T01:49:24.000Z",
+        "price": 4.5205528343e-8,
+        "gainVsEntryPct": 182.7,
+        "secIntoHold": 223
+      },
+      "holdLow": {
+        "at": "2026-12-16T01:45:51.000Z",
+        "price": 1.4053936382e-8,
+        "dropVsEntryPct": -12.11,
+        "secIntoHold": 10
+      },
+      "mfePct": 182.7,
+      "maePct": -12.11,
+      "entryVsAthPct": -77.82,
+      "athVsEntryPct": 350.91,
+      "peakRelEntrySec": 294,
+      "goldenHitRelEntrySec": 89,
+      "goldenHitRelExitSec": -148,
+      "postExitToPeakSec": 57,
+      "tickAtEntry": {
+        "at": "2026-12-16T01:45:41.000Z",
+        "price": 1.5990387364e-8,
+        "vsLaunchPct": 177.62
+      },
+      "tickAfterEntry": {
+        "at": "2026-12-16T01:45:43.000Z",
+        "price": 1.5174205177e-8,
+        "vsLaunchPct": 163.45
+      },
+      "virtualEntryVsTickEntryPct": 43038.18,
+      "lastTick": {
+        "at": "2026-12-16T01:50:35.000Z",
+        "price": 7.2102393838e-8,
+        "vsLaunchPct": 1151.84
+      },
+      "classification": "real_capture"
+    },
+    {
+      "windowKey": "w1",
+      "address": "0xf82200fd4b9c5f24040ee8d42feec0a5d4e17777",
+      "symbol": "ARTEX",
+      "bucket": "A",
+      "sub": null,
+      "category": "high_mcap",
+      "maxChangePct": 1148.42221329734,
+      "signalCount": 1,
+      "entryMs": 1797548573700,
+      "exitMs": 1797548607000,
+      "entryIso": "2026-12-17T23:02:53.700Z",
+      "exitIso": "2026-12-17T23:03:27.000Z",
+      "holdSec": 33,
+      "costBnb": 0.2,
+      "tokens": 31682.58,
+      "proceedsBnb": 0.45,
+      "pnlBnb": 0.25,
+      "realizedRoiPct": 123.74,
+      "entryPrice": 1.4477257683254933e-8,
+      "tradeFillUnitPrice": 0.0000063126166065388415,
+      "tradeFillVsTickPct": 43503.68,
+      "exitPrice": 0.0000141241,
+      "buyPointType": "mm_early_organic_momentum",
+      "buySignalCount": 1,
+      "exitLeg": "尖刺上涨-冲高落袋1卡 + 收益100%止盈-回踩落袋1卡 + 高点回撤锁利-即刻全清",
+      "exitLegs": [
+        "尖刺上涨-冲高落袋1卡",
+        "收益100%止盈-回踩落袋1卡",
+        "高点回撤锁利-即刻全清"
+      ],
+      "sellReasons": [
+        "尖刺上涨-冲高落袋1卡",
+        "收益100%止盈-回踩落袋1卡",
+        "高点回撤锁利-即刻全清"
+      ],
+      "exitCount": 3,
+      "reliableTicks": 1066,
+      "launch": {
+        "at": "2026-12-17T23:02:48.000Z",
+        "price": 7.225868839953725e-9
+      },
+      "ath": {
+        "at": "2026-12-17T23:10:59.000Z",
+        "price": 9.020935170171341e-8,
+        "gainVsLaunchPct": 1148.42,
+        "secAfterLaunch": 491,
+        "relEntrySec": 485,
+        "relExitSec": 452
+      },
+      "firstHit500": {
+        "at": "2026-12-17T23:03:16.000Z",
+        "price": 4.3632356546878733e-8,
+        "secAfterLaunch": 28,
+        "relEntrySec": 22,
+        "relExitSec": -11
+      },
+      "goldensHitDuringHold": true,
+      "athBeforeEntry": false,
+      "preEntryAth": {
+        "at": "2026-12-17T23:02:53.000Z",
+        "price": 1.4477257683254933e-8,
+        "gainVsLaunchPct": 100.35
+      },
+      "postEntryPeak": {
+        "at": "2026-12-17T23:10:59.000Z",
+        "price": 9.020935170171341e-8,
+        "gainVsEntryPct": 523.11,
+        "relEntrySec": 485
+      },
+      "postEntryPeakRelEntrySec": 485,
+      "postEntryPeakGainPct": 523.11,
+      "holdPeak": {
+        "at": "2026-12-17T23:03:16.000Z",
+        "price": 4.407151044927214e-8,
+        "gainVsEntryPct": 204.42,
+        "secIntoHold": 22
+      },
+      "holdLow": {
+        "at": "2026-12-17T23:02:54.000Z",
+        "price": 1.3760081894202127e-8,
+        "dropVsEntryPct": -4.95,
+        "secIntoHold": 0
+      },
+      "mfePct": 204.42,
+      "maePct": -4.95,
+      "entryVsAthPct": -83.95,
+      "athVsEntryPct": 523.11,
+      "peakRelEntrySec": 485,
+      "goldenHitRelEntrySec": 22,
+      "goldenHitRelExitSec": -11,
+      "postExitToPeakSec": 452,
+      "tickAtEntry": {
+        "at": "2026-12-17T23:02:53.000Z",
+        "price": 1.4477257683254933e-8,
+        "vsLaunchPct": 100.35
+      },
+      "tickAfterEntry": {
+        "at": "2026-12-17T23:02:54.000Z",
+        "price": 1.3760081894202127e-8,
+        "vsLaunchPct": 90.43
+      },
+      "virtualEntryVsTickEntryPct": 43503.68,
+      "lastTick": {
+        "at": "2026-12-17T23:10:59.000Z",
+        "price": 9.020935170171341e-8,
+        "vsLaunchPct": 1148.42
+      },
+      "classification": "real_capture"
+    },
+    {
+      "windowKey": "w1",
+      "address": "0xca5204f98bcd1c57e8b6a34fb2c634244dfc7777",
+      "symbol": "C20BNB",
+      "bucket": "A",
+      "sub": null,
+      "category": "high_mcap",
+      "maxChangePct": 1126.06383667984,
+      "signalCount": 1,
+      "entryMs": 1797416816750,
+      "exitMs": 1797416821000,
+      "entryIso": "2026-12-16T10:26:56.750Z",
+      "exitIso": "2026-12-16T10:27:01.000Z",
+      "holdSec": 4,
+      "costBnb": 0.2,
+      "tokens": 16106.98,
+      "proceedsBnb": 0.3,
+      "pnlBnb": 0.1,
+      "realizedRoiPct": 47.87,
+      "entryPrice": 2.9179921425e-8,
+      "tradeFillUnitPrice": 0.000012416973992508011,
+      "tradeFillVsTickPct": 42453.14,
+      "exitPrice": 0.0000183615,
+      "buyPointType": "market_maker_rhythm_pit",
+      "buySignalCount": 1,
+      "exitLeg": "毕业事件全清",
+      "exitLegs": [
+        "毕业事件全清"
+      ],
+      "sellReasons": [
+        "毕业事件全清"
+      ],
+      "exitCount": 1,
+      "reliableTicks": 81,
+      "launch": {
+        "at": "2026-12-16T10:26:52.000Z",
+        "price": 5.880802588e-9
+      },
+      "ath": {
+        "at": "2026-12-16T10:27:01.000Z",
+        "price": 7.2102393838e-8,
+        "gainVsLaunchPct": 1126.06,
+        "secAfterLaunch": 9,
+        "relEntrySec": 4,
+        "relExitSec": 0
+      },
+      "firstHit500": {
+        "at": "2026-12-16T10:26:58.000Z",
+        "price": 3.5395970116e-8,
+        "secAfterLaunch": 6,
+        "relEntrySec": 1,
+        "relExitSec": -3
+      },
+      "goldensHitDuringHold": true,
+      "athBeforeEntry": false,
+      "preEntryAth": {
+        "at": "2026-12-16T10:26:56.000Z",
+        "price": 2.9179921425e-8,
+        "gainVsLaunchPct": 396.19
+      },
+      "postEntryPeak": {
+        "at": "2026-12-16T10:27:01.000Z",
+        "price": 7.2102393838e-8,
+        "gainVsEntryPct": 147.1,
+        "relEntrySec": 4
+      },
+      "postEntryPeakRelEntrySec": 4,
+      "postEntryPeakGainPct": 147.1,
+      "holdPeak": {
+        "at": "2026-12-16T10:27:01.000Z",
+        "price": 7.2102393838e-8,
+        "gainVsEntryPct": 147.1,
+        "secIntoHold": 4
+      },
+      "holdLow": {
+        "at": "2026-12-16T10:26:57.000Z",
+        "price": 2.9880680361e-8,
+        "dropVsEntryPct": 2.4,
+        "secIntoHold": 0
+      },
+      "mfePct": 147.1,
+      "maePct": 2.4,
+      "entryVsAthPct": -59.53,
+      "athVsEntryPct": 147.1,
+      "peakRelEntrySec": 4,
+      "goldenHitRelEntrySec": 1,
+      "goldenHitRelExitSec": -3,
+      "postExitToPeakSec": 0,
+      "tickAtEntry": {
+        "at": "2026-12-16T10:26:56.000Z",
+        "price": 2.9179921425e-8,
+        "vsLaunchPct": 396.19
+      },
+      "tickAfterEntry": {
+        "at": "2026-12-16T10:26:57.000Z",
+        "price": 2.9880680361e-8,
+        "vsLaunchPct": 408.11
+      },
+      "virtualEntryVsTickEntryPct": 42453.14,
+      "lastTick": {
+        "at": "2026-12-16T10:27:01.000Z",
+        "price": 7.2102393838e-8,
+        "vsLaunchPct": 1126.06
+      },
+      "classification": "real_capture"
+    },
+    {
+      "windowKey": "w1",
+      "address": "0x4fd661c094cee5fdbf461f814c2344ce17357777",
+      "symbol": "量子",
+      "bucket": "A",
+      "sub": null,
+      "category": "high_mcap",
+      "maxChangePct": 1121.58580065562,
+      "signalCount": 1,
+      "entryMs": 1797510789550,
+      "exitMs": 1797510795000,
+      "entryIso": "2026-12-17T12:33:09.550Z",
+      "exitIso": "2026-12-17T12:33:15.000Z",
+      "holdSec": 5,
+      "costBnb": 0.2,
+      "tokens": 21358.22,
+      "proceedsBnb": 0.46,
+      "pnlBnb": 0.26,
+      "realizedRoiPct": 131.68,
+      "entryPrice": 3.1520243329e-8,
+      "tradeFillUnitPrice": 0.000009364074955844588,
+      "tradeFillVsTickPct": 29608.13,
+      "exitPrice": 0.0000216944,
+      "buyPointType": "mm_early_organic_momentum",
+      "buySignalCount": 1,
+      "exitLeg": "尖刺上涨-冲高落袋1卡 + 毕业事件全清",
+      "exitLegs": [
+        "尖刺上涨-冲高落袋1卡",
+        "毕业事件全清"
+      ],
+      "sellReasons": [
+        "尖刺上涨-冲高落袋1卡",
+        "毕业事件全清"
+      ],
+      "exitCount": 2,
+      "reliableTicks": 112,
+      "launch": {
+        "at": "2026-12-17T12:33:06.000Z",
+        "price": 5.902360178e-9
+      },
+      "ath": {
+        "at": "2026-12-17T12:33:15.000Z",
+        "price": 7.2102393838e-8,
+        "gainVsLaunchPct": 1121.59,
+        "secAfterLaunch": 9,
+        "relEntrySec": 5,
+        "relExitSec": 0
+      },
+      "firstHit500": {
+        "at": "2026-12-17T12:33:11.000Z",
+        "price": 3.5635379612e-8,
+        "secAfterLaunch": 5,
+        "relEntrySec": 1,
+        "relExitSec": -4
+      },
+      "goldensHitDuringHold": true,
+      "athBeforeEntry": false,
+      "preEntryAth": {
+        "at": "2026-12-17T12:33:09.000Z",
+        "price": 3.1520243329e-8,
+        "gainVsLaunchPct": 434.03
+      },
+      "postEntryPeak": {
+        "at": "2026-12-17T12:33:15.000Z",
+        "price": 7.2102393838e-8,
+        "gainVsEntryPct": 128.75,
+        "relEntrySec": 5
+      },
+      "postEntryPeakRelEntrySec": 5,
+      "postEntryPeakGainPct": 128.75,
+      "holdPeak": {
+        "at": "2026-12-17T12:33:15.000Z",
+        "price": 7.2102393838e-8,
+        "gainVsEntryPct": 128.75,
+        "secIntoHold": 5
+      },
+      "holdLow": {
+        "at": "2026-12-17T12:33:10.000Z",
+        "price": 3.0183170937e-8,
+        "dropVsEntryPct": -4.24,
+        "secIntoHold": 0
+      },
+      "mfePct": 128.75,
+      "maePct": -4.24,
+      "entryVsAthPct": -56.28,
+      "athVsEntryPct": 128.75,
+      "peakRelEntrySec": 5,
+      "goldenHitRelEntrySec": 1,
+      "goldenHitRelExitSec": -4,
+      "postExitToPeakSec": 0,
+      "tickAtEntry": {
+        "at": "2026-12-17T12:33:09.000Z",
+        "price": 3.1520243329e-8,
+        "vsLaunchPct": 434.03
+      },
+      "tickAfterEntry": {
+        "at": "2026-12-17T12:33:10.000Z",
+        "price": 3.1855340672e-8,
+        "vsLaunchPct": 439.71
+      },
+      "virtualEntryVsTickEntryPct": 29608.13,
+      "lastTick": {
+        "at": "2026-12-17T12:33:15.000Z",
+        "price": 7.2102393838e-8,
+        "vsLaunchPct": 1121.59
+      },
+      "classification": "real_capture"
+    },
+    {
+      "windowKey": "w1",
+      "address": "0xf3be3196a5cdedac9e11a5052e7e48a320ad7777",
+      "symbol": "Hooke",
+      "bucket": "A",
+      "sub": null,
+      "category": "high_mcap",
+      "maxChangePct": 1113.29660200105,
+      "signalCount": 1,
+      "entryMs": 1797525429000,
+      "exitMs": 1797525585000,
+      "entryIso": "2026-12-17T16:37:09.000Z",
+      "exitIso": "2026-12-17T16:39:45.000Z",
+      "holdSec": 156,
+      "costBnb": 0.2,
+      "tokens": 32413.23,
+      "proceedsBnb": 0.19,
+      "pnlBnb": -0.01,
+      "realizedRoiPct": -4.74,
+      "entryPrice": 1.4069824573e-8,
+      "tradeFillUnitPrice": 0.000006170320528320124,
+      "tradeFillVsTickPct": 43754.99,
+      "exitPrice": 0.00000587801,
+      "buyPointType": "high_hold_retail",
+      "buySignalCount": 1,
+      "exitLeg": "下跌止损B-短腿深跌全清",
+      "exitLegs": [
+        "下跌止损B-短腿深跌全清"
+      ],
+      "sellReasons": [
+        "下跌止损B-短腿深跌全清"
+      ],
+      "exitCount": 1,
+      "reliableTicks": 661,
+      "launch": {
+        "at": "2026-12-17T16:29:47.000Z",
+        "price": 5.94268489e-9
+      },
+      "ath": {
+        "at": "2026-12-17T20:46:06.000Z",
+        "price": 7.2102393838e-8,
+        "gainVsLaunchPct": 1113.3,
+        "secAfterLaunch": 15379,
+        "relEntrySec": 14937,
+        "relExitSec": 14781
+      },
+      "firstHit500": {
+        "at": "2026-12-17T20:37:20.000Z",
+        "price": 3.6138457121e-8,
+        "secAfterLaunch": 14853,
+        "relEntrySec": 14411,
+        "relExitSec": 14255
+      },
+      "goldensHitDuringHold": false,
+      "athBeforeEntry": false,
+      "preEntryAth": {
+        "at": "2026-12-17T16:36:45.000Z",
+        "price": 1.6208239256e-8,
+        "gainVsLaunchPct": 172.74
+      },
+      "postEntryPeak": {
+        "at": "2026-12-17T20:46:06.000Z",
+        "price": 7.2102393838e-8,
+        "gainVsEntryPct": 412.46,
+        "relEntrySec": 14937
+      },
+      "postEntryPeakRelEntrySec": 14937,
+      "postEntryPeakGainPct": 412.46,
+      "holdPeak": {
+        "at": "2026-12-17T16:38:11.000Z",
+        "price": 1.8597866087e-8,
+        "gainVsEntryPct": 32.18,
+        "secIntoHold": 62
+      },
+      "holdLow": {
+        "at": "2026-12-17T16:39:44.000Z",
+        "price": 1.3356841871e-8,
+        "dropVsEntryPct": -5.07,
+        "secIntoHold": 155
+      },
+      "mfePct": 32.18,
+      "maePct": -5.07,
+      "entryVsAthPct": -80.49,
+      "athVsEntryPct": 412.46,
+      "peakRelEntrySec": 14937,
+      "goldenHitRelEntrySec": 14411,
+      "goldenHitRelExitSec": 14255,
+      "postExitToPeakSec": 14781,
+      "tickAtEntry": {
+        "at": "2026-12-17T16:37:09.000Z",
+        "price": 1.4069824573e-8,
+        "vsLaunchPct": 136.76
+      },
+      "tickAfterEntry": {
+        "at": "2026-12-17T16:37:10.000Z",
+        "price": 1.4081106472e-8,
+        "vsLaunchPct": 136.95
+      },
+      "virtualEntryVsTickEntryPct": 43754.99,
+      "lastTick": {
+        "at": "2026-12-17T20:46:06.000Z",
+        "price": 7.2102393838e-8,
+        "vsLaunchPct": 1113.3
+      },
+      "classification": "failed_stop_loss_reversal"
+    },
+    {
+      "windowKey": "w1",
+      "address": "0xb065ff9a1092773070edb295cb665ed596497777",
+      "symbol": "美绵绵祥绵绵善绵绵",
+      "bucket": "A",
+      "sub": null,
+      "category": "high_mcap",
+      "maxChangePct": 1107.758191742,
+      "signalCount": 1,
+      "entryMs": 1797502901650,
+      "exitMs": 1797502980000,
+      "entryIso": "2026-12-17T10:21:41.650Z",
+      "exitIso": "2026-12-17T10:23:00.000Z",
+      "holdSec": 78,
+      "costBnb": 0.2,
+      "tokens": 30379.83,
+      "proceedsBnb": 0.62,
+      "pnlBnb": 0.42,
+      "realizedRoiPct": 211.38,
+      "entryPrice": 1.52245766742799e-8,
+      "tradeFillUnitPrice": 0.000006583315019201699,
+      "tradeFillVsTickPct": 43141.37,
+      "exitPrice": 0.0000204989,
+      "buyPointType": "mm_early_organic_momentum",
+      "buySignalCount": 1,
+      "exitLeg": "收益100%止盈-回踩落袋1卡 + 毕业事件全清",
+      "exitLegs": [
+        "收益100%止盈-回踩落袋1卡",
+        "毕业事件全清"
+      ],
+      "sellReasons": [
+        "收益100%止盈-回踩落袋1卡",
+        "毕业事件全清"
+      ],
+      "exitCount": 2,
+      "reliableTicks": 229,
+      "launch": {
+        "at": "2026-12-17T10:21:29.000Z",
+        "price": 7.634769820767891e-9
+      },
+      "ath": {
+        "at": "2026-12-17T10:23:00.000Z",
+        "price": 9.220955793097e-8,
+        "gainVsLaunchPct": 1107.76,
+        "secAfterLaunch": 91,
+        "relEntrySec": 78,
+        "relExitSec": 0
+      },
+      "firstHit500": {
+        "at": "2026-12-17T10:22:57.000Z",
+        "price": 4.602878307537675e-8,
+        "secAfterLaunch": 88,
+        "relEntrySec": 75,
+        "relExitSec": -3
+      },
+      "goldensHitDuringHold": true,
+      "athBeforeEntry": false,
+      "preEntryAth": {
+        "at": "2026-12-17T10:21:39.000Z",
+        "price": 1.6393729231369737e-8,
+        "gainVsLaunchPct": 114.72
+      },
+      "postEntryPeak": {
+        "at": "2026-12-17T10:23:00.000Z",
+        "price": 9.220955793097e-8,
+        "gainVsEntryPct": 505.66,
+        "relEntrySec": 78
+      },
+      "postEntryPeakRelEntrySec": 78,
+      "postEntryPeakGainPct": 505.66,
+      "holdPeak": {
+        "at": "2026-12-17T10:23:00.000Z",
+        "price": 9.220955793097e-8,
+        "gainVsEntryPct": 505.66,
+        "secIntoHold": 78
+      },
+      "holdLow": {
+        "at": "2026-12-17T10:21:42.000Z",
+        "price": 1.5462773985359735e-8,
+        "dropVsEntryPct": 1.56,
+        "secIntoHold": 0
+      },
+      "mfePct": 505.66,
+      "maePct": 1.56,
+      "entryVsAthPct": -83.49,
+      "athVsEntryPct": 505.66,
+      "peakRelEntrySec": 78,
+      "goldenHitRelEntrySec": 75,
+      "goldenHitRelExitSec": -3,
+      "postExitToPeakSec": 0,
+      "tickAtEntry": {
+        "at": "2026-12-17T10:21:41.000Z",
+        "price": 1.52245766742799e-8,
+        "vsLaunchPct": 99.41
+      },
+      "tickAfterEntry": {
+        "at": "2026-12-17T10:21:42.000Z",
+        "price": 1.5462773985359735e-8,
+        "vsLaunchPct": 102.53
+      },
+      "virtualEntryVsTickEntryPct": 43141.37,
+      "lastTick": {
+        "at": "2026-12-17T10:23:00.000Z",
+        "price": 9.220955793097e-8,
+        "vsLaunchPct": 1107.76
+      },
+      "classification": "real_capture"
+    },
+    {
+      "windowKey": "w1",
+      "address": "0x396f7fbe81815b88f9e469d011dfe5bfd7b47777",
+      "symbol": "BOME",
+      "bucket": "A",
+      "sub": null,
+      "category": "high_mcap",
+      "maxChangePct": 1105.59381578508,
+      "signalCount": 2,
+      "entryMs": 1797518826350,
+      "exitMs": 1797519005000,
+      "entryIso": "2026-12-17T14:47:06.350Z",
+      "exitIso": "2026-12-17T14:50:05.000Z",
+      "holdSec": 179,
+      "costBnb": 0.2,
+      "tokens": 28596.85,
+      "proceedsBnb": 0.58,
+      "pnlBnb": 0.38,
+      "realizedRoiPct": 189.57,
+      "entryPrice": 1.600616723559356e-8,
+      "tradeFillUnitPrice": 0.0000069937761797369135,
+      "tradeFillVsTickPct": 43594.26,
+      "exitPrice": 0.0000202518,
+      "buyPointType": "market_maker_regular_pit",
+      "buySignalCount": 2,
+      "exitLeg": "尖刺上涨-冲高落袋1卡 + 收益100%止盈-回踩落袋1卡 + 毕业事件全清",
+      "exitLegs": [
+        "尖刺上涨-冲高落袋1卡",
+        "收益100%止盈-回踩落袋1卡",
+        "毕业事件全清"
+      ],
+      "sellReasons": [
+        "尖刺上涨-冲高落袋1卡",
+        "收益100%止盈-回踩落袋1卡",
+        "毕业事件全清"
+      ],
+      "exitCount": 3,
+      "reliableTicks": 726,
+      "launch": {
+        "at": "2026-12-17T14:46:46.000Z",
+        "price": 7.589986133760177e-9
+      },
+      "ath": {
+        "at": "2026-12-17T14:50:05.000Z",
+        "price": 9.150440344755763e-8,
+        "gainVsLaunchPct": 1105.59,
+        "secAfterLaunch": 199,
+        "relEntrySec": 179,
+        "relExitSec": 0
+      },
+      "firstHit500": {
+        "at": "2026-12-17T14:49:27.000Z",
+        "price": 4.6065391791512616e-8,
+        "secAfterLaunch": 161,
+        "relEntrySec": 141,
+        "relExitSec": -38
+      },
+      "goldensHitDuringHold": true,
+      "athBeforeEntry": false,
+      "preEntryAth": {
+        "at": "2026-12-17T14:47:06.000Z",
+        "price": 1.609095827792949e-8,
+        "gainVsLaunchPct": 112
+      },
+      "postEntryPeak": {
+        "at": "2026-12-17T14:50:05.000Z",
+        "price": 9.150440344755763e-8,
+        "gainVsEntryPct": 471.68,
+        "relEntrySec": 179
+      },
+      "postEntryPeakRelEntrySec": 179,
+      "postEntryPeakGainPct": 471.68,
+      "holdPeak": {
+        "at": "2026-12-17T14:50:05.000Z",
+        "price": 9.150440344755763e-8,
+        "gainVsEntryPct": 471.68,
+        "secIntoHold": 179
+      },
+      "holdLow": {
+        "at": "2026-12-17T14:47:07.000Z",
+        "price": 1.542440049647688e-8,
+        "dropVsEntryPct": -3.63,
+        "secIntoHold": 1
+      },
+      "mfePct": 471.68,
+      "maePct": -3.63,
+      "entryVsAthPct": -82.51,
+      "athVsEntryPct": 471.68,
+      "peakRelEntrySec": 179,
+      "goldenHitRelEntrySec": 141,
+      "goldenHitRelExitSec": -38,
+      "postExitToPeakSec": 0,
+      "tickAtEntry": {
+        "at": "2026-12-17T14:47:06.000Z",
+        "price": 1.600616723559356e-8,
+        "vsLaunchPct": 110.89
+      },
+      "tickAfterEntry": {
+        "at": "2026-12-17T14:47:07.000Z",
+        "price": 1.5703659320317692e-8,
+        "vsLaunchPct": 106.9
+      },
+      "virtualEntryVsTickEntryPct": 43594.26,
+      "lastTick": {
+        "at": "2026-12-17T14:50:05.000Z",
+        "price": 9.150440344755763e-8,
+        "vsLaunchPct": 1105.59
+      },
+      "classification": "real_capture"
+    },
+    {
+      "windowKey": "w1",
+      "address": "0x03a5df0cec593787cbf55b7bb47b1603060d7777",
+      "symbol": "CARDS",
+      "bucket": "A",
+      "sub": null,
+      "category": "high_mcap",
+      "maxChangePct": 1074.88234715633,
+      "signalCount": 2,
+      "entryMs": 1797468622300,
+      "exitMs": 1797468816000,
+      "entryIso": "2026-12-17T00:50:22.300Z",
+      "exitIso": "2026-12-17T00:53:36.000Z",
+      "holdSec": 194,
+      "costBnb": 0.2,
+      "tokens": 27932.61,
+      "proceedsBnb": 0.47,
+      "pnlBnb": 0.27,
+      "realizedRoiPct": 133.89,
+      "entryPrice": 1.7435411050364393e-8,
+      "tradeFillUnitPrice": 0.000007160088838928018,
+      "tradeFillVsTickPct": 40966.36,
+      "exitPrice": 0.0000167464,
+      "buyPointType": "mm_early_organic_momentum",
+      "buySignalCount": 2,
+      "exitLeg": "尖刺上涨-冲高落袋1卡 + 收益100%止盈-回踩落袋1卡 + 高点回撤锁利-即刻全清",
+      "exitLegs": [
+        "尖刺上涨-冲高落袋1卡",
+        "收益100%止盈-回踩落袋1卡",
+        "高点回撤锁利-即刻全清"
+      ],
+      "sellReasons": [
+        "尖刺上涨-冲高落袋1卡",
+        "收益100%止盈-回踩落袋1卡",
+        "高点回撤锁利-即刻全清"
+      ],
+      "exitCount": 4,
+      "reliableTicks": 698,
+      "launch": {
+        "at": "2026-12-17T00:50:13.000Z",
+        "price": 8.853599792596935e-9
+      },
+      "ath": {
+        "at": "2026-12-17T01:27:12.000Z",
+        "price": 1.0401938105109069e-7,
+        "gainVsLaunchPct": 1074.88,
+        "secAfterLaunch": 2219,
+        "relEntrySec": 2210,
+        "relExitSec": 2016
+      },
+      "firstHit500": {
+        "at": "2026-12-17T00:51:25.000Z",
+        "price": 5.3854423336677345e-8,
+        "secAfterLaunch": 72,
+        "relEntrySec": 63,
+        "relExitSec": -131
+      },
+      "goldensHitDuringHold": true,
+      "athBeforeEntry": false,
+      "preEntryAth": {
+        "at": "2026-12-17T00:50:22.000Z",
+        "price": 1.7435411050364393e-8,
+        "gainVsLaunchPct": 96.93
+      },
+      "postEntryPeak": {
+        "at": "2026-12-17T01:27:12.000Z",
+        "price": 1.0401938105109069e-7,
+        "gainVsEntryPct": 496.6,
+        "relEntrySec": 2210
+      },
+      "postEntryPeakRelEntrySec": 2210,
+      "postEntryPeakGainPct": 496.6,
+      "holdPeak": {
+        "at": "2026-12-17T00:51:27.000Z",
+        "price": 5.449464302018686e-8,
+        "gainVsEntryPct": 212.55,
+        "secIntoHold": 65
+      },
+      "holdLow": {
+        "at": "2026-12-17T00:50:23.000Z",
+        "price": 1.7563468389193918e-8,
+        "dropVsEntryPct": 0.73,
+        "secIntoHold": 1
+      },
+      "mfePct": 212.55,
+      "maePct": 0.73,
+      "entryVsAthPct": -83.24,
+      "athVsEntryPct": 496.6,
+      "peakRelEntrySec": 2210,
+      "goldenHitRelEntrySec": 63,
+      "goldenHitRelExitSec": -131,
+      "postExitToPeakSec": 2016,
+      "tickAtEntry": {
+        "at": "2026-12-17T00:50:22.000Z",
+        "price": 1.7435411050364393e-8,
+        "vsLaunchPct": 96.93
+      },
+      "tickAfterEntry": {
+        "at": "2026-12-17T00:50:23.000Z",
+        "price": 1.7563468389193918e-8,
+        "vsLaunchPct": 98.38
+      },
+      "virtualEntryVsTickEntryPct": 40966.36,
+      "lastTick": {
+        "at": "2026-12-17T01:27:12.000Z",
+        "price": 1.0401938105109069e-7,
+        "vsLaunchPct": 1074.88
+      },
+      "classification": "real_capture"
+    },
+    {
+      "windowKey": "w1",
+      "address": "0x295339d688c22ac33ccd34f36175c9c7bc4e7777",
+      "symbol": "NIUNIU",
+      "bucket": "A",
+      "sub": null,
+      "category": "high_mcap",
+      "maxChangePct": 1069.61261316382,
+      "signalCount": 2,
+      "entryMs": 1797434260300,
+      "exitMs": 1797434295000,
+      "entryIso": "2026-12-16T15:17:40.300Z",
+      "exitIso": "2026-12-16T15:18:15.000Z",
+      "holdSec": 35,
+      "costBnb": 0.2,
+      "tokens": 26707.52,
+      "proceedsBnb": 0.28,
+      "pnlBnb": 0.08,
+      "realizedRoiPct": 41.34,
+      "entryPrice": 1.7807429298e-8,
+      "tradeFillUnitPrice": 0.000007488527716607134,
+      "tradeFillVsTickPct": 41952.83,
+      "exitPrice": 0.000010584,
+      "buyPointType": "mm_early_organic_momentum",
+      "buySignalCount": 2,
+      "exitLeg": "高点回撤锁利-即刻全清",
+      "exitLegs": [
+        "高点回撤锁利-即刻全清"
+      ],
+      "sellReasons": [
+        "高点回撤锁利-即刻全清"
+      ],
+      "exitCount": 1,
+      "reliableTicks": 350,
+      "launch": {
+        "at": "2026-12-16T15:17:29.000Z",
+        "price": 6.164638875e-9
+      },
+      "ath": {
+        "at": "2026-12-16T15:19:31.000Z",
+        "price": 7.2102393838e-8,
+        "gainVsLaunchPct": 1069.61,
+        "secAfterLaunch": 122,
+        "relEntrySec": 111,
+        "relExitSec": 76
+      },
+      "firstHit500": {
+        "at": "2026-12-16T15:17:48.000Z",
+        "price": 3.7416614919e-8,
+        "secAfterLaunch": 19,
+        "relEntrySec": 8,
+        "relExitSec": -27
+      },
+      "goldensHitDuringHold": true,
+      "athBeforeEntry": false,
+      "preEntryAth": {
+        "at": "2026-12-16T15:17:38.000Z",
+        "price": 2.0581574251e-8,
+        "gainVsLaunchPct": 233.87
+      },
+      "postEntryPeak": {
+        "at": "2026-12-16T15:19:31.000Z",
+        "price": 7.2102393838e-8,
+        "gainVsEntryPct": 304.9,
+        "relEntrySec": 111
+      },
+      "postEntryPeakRelEntrySec": 111,
+      "postEntryPeakGainPct": 304.9,
+      "holdPeak": {
+        "at": "2026-12-16T15:17:48.000Z",
+        "price": 3.7416614919e-8,
+        "gainVsEntryPct": 110.12,
+        "secIntoHold": 8
+      },
+      "holdLow": {
+        "at": "2026-12-16T15:17:42.000Z",
+        "price": 1.7010105254e-8,
+        "dropVsEntryPct": -4.48,
+        "secIntoHold": 2
+      },
+      "mfePct": 110.12,
+      "maePct": -4.48,
+      "entryVsAthPct": -75.3,
+      "athVsEntryPct": 304.9,
+      "peakRelEntrySec": 111,
+      "goldenHitRelEntrySec": 8,
+      "goldenHitRelExitSec": -27,
+      "postExitToPeakSec": 76,
+      "tickAtEntry": {
+        "at": "2026-12-16T15:17:40.000Z",
+        "price": 1.7807429298e-8,
+        "vsLaunchPct": 188.86
+      },
+      "tickAfterEntry": {
+        "at": "2026-12-16T15:17:41.000Z",
+        "price": 1.7870616526e-8,
+        "vsLaunchPct": 189.89
+      },
+      "virtualEntryVsTickEntryPct": 41952.83,
+      "lastTick": {
+        "at": "2026-12-16T15:19:31.000Z",
+        "price": 7.2102393838e-8,
+        "vsLaunchPct": 1069.61
+      },
+      "classification": "real_capture"
+    },
+    {
+      "windowKey": "w1",
+      "address": "0xd905eecd197349d92695504b7b70955b6e217777",
+      "symbol": "币圈不打羊",
+      "bucket": "A",
+      "sub": null,
+      "category": "high_mcap",
+      "maxChangePct": 872.217415875388,
+      "signalCount": 1,
+      "entryMs": 1797386967600,
+      "exitMs": 1797387109000,
+      "entryIso": "2026-12-16T02:09:27.600Z",
+      "exitIso": "2026-12-16T02:11:49.000Z",
+      "holdSec": 141,
+      "costBnb": 0.2,
+      "tokens": 25404.72,
+      "proceedsBnb": 0.13,
+      "pnlBnb": -0.07,
+      "realizedRoiPct": -35.45,
+      "entryPrice": 1.8288335004e-8,
+      "tradeFillUnitPrice": 0.000007872552193548785,
+      "tradeFillVsTickPct": 42946.85,
+      "exitPrice": 0.0000050816,
+      "buyPointType": "high_hold_retail",
+      "buySignalCount": 1,
+      "exitLeg": "下跌止损A-趋势确认全清",
+      "exitLegs": [
+        "下跌止损A-趋势确认全清"
+      ],
+      "sellReasons": [
+        "下跌止损A-趋势确认全清"
+      ],
+      "exitCount": 1,
+      "reliableTicks": 15107,
+      "launch": {
+        "at": "2026-12-16T02:01:41.000Z",
+        "price": 7.416282887e-9
+      },
+      "ath": {
+        "at": "2026-12-16T07:05:48.000Z",
+        "price": 7.2102393838e-8,
+        "gainVsLaunchPct": 872.22,
+        "secAfterLaunch": 18247,
+        "relEntrySec": 17780,
+        "relExitSec": 17639
+      },
+      "firstHit500": {
+        "at": "2026-12-16T06:33:57.000Z",
+        "price": 4.4705240935e-8,
+        "secAfterLaunch": 16336,
+        "relEntrySec": 15869,
+        "relExitSec": 15728
+      },
+      "goldensHitDuringHold": false,
+      "athBeforeEntry": false,
+      "preEntryAth": {
+        "at": "2026-12-16T02:04:35.000Z",
+        "price": 2.1322614124e-8,
+        "gainVsLaunchPct": 187.51
+      },
+      "postEntryPeak": {
+        "at": "2026-12-16T07:05:48.000Z",
+        "price": 7.2102393838e-8,
+        "gainVsEntryPct": 294.25,
+        "relEntrySec": 17780
+      },
+      "postEntryPeakRelEntrySec": 17780,
+      "postEntryPeakGainPct": 294.25,
+      "holdPeak": {
+        "at": "2026-12-16T02:09:47.000Z",
+        "price": 1.7993435563e-8,
+        "gainVsEntryPct": -1.61,
+        "secIntoHold": 19
+      },
+      "holdLow": {
+        "at": "2026-12-16T02:11:48.000Z",
+        "price": 1.1805315568e-8,
+        "dropVsEntryPct": -35.45,
+        "secIntoHold": 140
+      },
+      "mfePct": -1.61,
+      "maePct": -35.45,
+      "entryVsAthPct": -74.64,
+      "athVsEntryPct": 294.25,
+      "peakRelEntrySec": 17780,
+      "goldenHitRelEntrySec": 15869,
+      "goldenHitRelExitSec": 15728,
+      "postExitToPeakSec": 17639,
+      "tickAtEntry": {
+        "at": "2026-12-16T02:09:27.000Z",
+        "price": 1.8288335004e-8,
+        "vsLaunchPct": 146.6
+      },
+      "tickAfterEntry": {
+        "at": "2026-12-16T02:09:28.000Z",
+        "price": 1.7979261556e-8,
+        "vsLaunchPct": 142.43
+      },
+      "virtualEntryVsTickEntryPct": 42946.85,
+      "lastTick": {
+        "at": "2026-12-16T07:05:48.000Z",
+        "price": 7.2102393838e-8,
+        "vsLaunchPct": 872.22
+      },
+      "classification": "failed_stop_loss_reversal"
+    },
+    {
+      "windowKey": "w1",
+      "address": "0x7533293b6f8ab7e38b017742e20c4e03911d7777",
+      "symbol": "羊你一生",
+      "bucket": "A",
+      "sub": null,
+      "category": "high_mcap",
+      "maxChangePct": 872.217415875388,
+      "signalCount": 1,
+      "entryMs": 1797419021650,
+      "exitMs": 1797419461000,
+      "entryIso": "2026-12-16T11:03:41.650Z",
+      "exitIso": "2026-12-16T11:11:01.000Z",
+      "holdSec": 439,
+      "costBnb": 0.2,
+      "tokens": 42874.82,
+      "proceedsBnb": 0.19,
+      "pnlBnb": -0.01,
+      "realizedRoiPct": -5.19,
+      "entryPrice": 1.0982412299e-8,
+      "tradeFillUnitPrice": 0.000004664742529802197,
+      "tradeFillVsTickPct": 42374.66,
+      "exitPrice": 0.00000442243,
+      "buyPointType": "mm_early_organic_momentum",
+      "buySignalCount": 1,
+      "exitLeg": "断流止损-无成交超时55s全清（稀疏盘豁免：没热∧没人卖∧人少 → 120s）",
+      "exitLegs": [
+        "断流止损-无成交超时55s全清（稀疏盘豁免：没热∧没人卖∧人少 → 120s）"
+      ],
+      "sellReasons": [
+        "断流止损-无成交超时55s全清（稀疏盘豁免：没热∧没人卖∧人少 → 120s）"
+      ],
+      "exitCount": 1,
+      "reliableTicks": 14900,
+      "launch": {
+        "at": "2026-12-16T11:03:36.000Z",
+        "price": 7.416282887e-9
+      },
+      "ath": {
+        "at": "2026-12-17T15:45:33.000Z",
+        "price": 7.2102393838e-8,
+        "gainVsLaunchPct": 872.22,
+        "secAfterLaunch": 103317,
+        "relEntrySec": 103311,
+        "relExitSec": 102872
+      },
+      "firstHit500": {
+        "at": "2026-12-17T14:47:20.000Z",
+        "price": 4.4973969741e-8,
+        "secAfterLaunch": 99824,
+        "relEntrySec": 99818,
+        "relExitSec": 99379
+      },
+      "goldensHitDuringHold": false,
+      "athBeforeEntry": false,
+      "preEntryAth": {
+        "at": "2026-12-16T11:03:41.000Z",
+        "price": 1.0982412299e-8,
+        "gainVsLaunchPct": 48.09
+      },
+      "postEntryPeak": {
+        "at": "2026-12-17T15:45:33.000Z",
+        "price": 7.2102393838e-8,
+        "gainVsEntryPct": 556.53,
+        "relEntrySec": 103311
+      },
+      "postEntryPeakRelEntrySec": 103311,
+      "postEntryPeakGainPct": 556.53,
+      "holdPeak": {
+        "at": "2026-12-16T11:04:44.000Z",
+        "price": 1.1710050312e-8,
+        "gainVsEntryPct": 6.63,
+        "secIntoHold": 62
+      },
+      "holdLow": {
+        "at": "2026-12-16T11:08:19.000Z",
+        "price": 9.126378491e-9,
+        "dropVsEntryPct": -16.9,
+        "secIntoHold": 277
+      },
+      "mfePct": 6.63,
+      "maePct": -16.9,
+      "entryVsAthPct": -84.77,
+      "athVsEntryPct": 556.53,
+      "peakRelEntrySec": 103311,
+      "goldenHitRelEntrySec": 99818,
+      "goldenHitRelExitSec": 99379,
+      "postExitToPeakSec": 102872,
+      "tickAtEntry": {
+        "at": "2026-12-16T11:03:41.000Z",
+        "price": 1.0982412299e-8,
+        "vsLaunchPct": 48.09
+      },
+      "tickAfterEntry": {
+        "at": "2026-12-16T11:03:42.000Z",
+        "price": 1.0982661871e-8,
+        "vsLaunchPct": 48.09
+      },
+      "virtualEntryVsTickEntryPct": 42374.66,
+      "lastTick": {
+        "at": "2026-12-17T15:45:33.000Z",
+        "price": 7.2102393838e-8,
+        "vsLaunchPct": 872.22
+      },
+      "classification": "failed_stop_loss_reversal"
+    },
+    {
+      "windowKey": "w1",
+      "address": "0x3636b425cf1ae63b3460ded96566e5c65d2d7777",
+      "symbol": "psyopcat",
+      "bucket": "A",
+      "sub": null,
+      "category": "high_mcap",
+      "maxChangePct": 866.763191499316,
+      "signalCount": 1,
+      "entryMs": 1797555317550,
+      "exitMs": 1797555327000,
+      "entryIso": "2026-12-18T00:55:17.550Z",
+      "exitIso": "2026-12-18T00:55:27.000Z",
+      "holdSec": 9,
+      "costBnb": 0.2,
+      "tokens": 30371.82,
+      "proceedsBnb": 0.13,
+      "pnlBnb": -0.07,
+      "realizedRoiPct": -32.99,
+      "entryPrice": 1.7299607208e-8,
+      "tradeFillUnitPrice": 0.000006585050580398587,
+      "tradeFillVsTickPct": 37964.74,
+      "exitPrice": 0.00000441259,
+      "buyPointType": "mm_early_organic_momentum",
+      "buySignalCount": 1,
+      "exitLeg": "高点回撤锁利-即刻全清",
+      "exitLegs": [
+        "高点回撤锁利-即刻全清"
+      ],
+      "sellReasons": [
+        "高点回撤锁利-即刻全清"
+      ],
+      "exitCount": 1,
+      "reliableTicks": 1179,
+      "launch": {
+        "at": "2026-12-18T00:55:14.000Z",
+        "price": 7.45812361e-9
+      },
+      "ath": {
+        "at": "2026-12-18T01:08:18.000Z",
+        "price": 7.2102393838e-8,
+        "gainVsLaunchPct": 866.76,
+        "secAfterLaunch": 784,
+        "relEntrySec": 780,
+        "relExitSec": 771
+      },
+      "firstHit500": {
+        "at": "2026-12-18T01:07:31.000Z",
+        "price": 4.7165999332e-8,
+        "secAfterLaunch": 737,
+        "relEntrySec": 733,
+        "relExitSec": 724
+      },
+      "goldensHitDuringHold": false,
+      "athBeforeEntry": false,
+      "preEntryAth": {
+        "at": "2026-12-18T00:55:17.000Z",
+        "price": 1.7299607208e-8,
+        "gainVsLaunchPct": 131.96
+      },
+      "postEntryPeak": {
+        "at": "2026-12-18T01:08:18.000Z",
+        "price": 7.2102393838e-8,
+        "gainVsEntryPct": 316.79,
+        "relEntrySec": 780
+      },
+      "postEntryPeakRelEntrySec": 780,
+      "postEntryPeakGainPct": 316.79,
+      "holdPeak": {
+        "at": "2026-12-18T00:55:18.000Z",
+        "price": 1.711069036e-8,
+        "gainVsEntryPct": -1.09,
+        "secIntoHold": 0
+      },
+      "holdLow": {
+        "at": "2026-12-18T00:55:27.000Z",
+        "price": 8.640550115e-9,
+        "dropVsEntryPct": -50.05,
+        "secIntoHold": 9
+      },
+      "mfePct": -1.09,
+      "maePct": -50.05,
+      "entryVsAthPct": -76.01,
+      "athVsEntryPct": 316.79,
+      "peakRelEntrySec": 780,
+      "goldenHitRelEntrySec": 733,
+      "goldenHitRelExitSec": 724,
+      "postExitToPeakSec": 771,
+      "tickAtEntry": {
+        "at": "2026-12-18T00:55:17.000Z",
+        "price": 1.7299607208e-8,
+        "vsLaunchPct": 131.96
+      },
+      "tickAfterEntry": {
+        "at": "2026-12-18T00:55:18.000Z",
+        "price": 1.711069036e-8,
+        "vsLaunchPct": 129.42
+      },
+      "virtualEntryVsTickEntryPct": 37964.74,
+      "lastTick": {
+        "at": "2026-12-18T01:08:18.000Z",
+        "price": 7.2102393838e-8,
+        "vsLaunchPct": 866.76
+      },
+      "classification": "failed_stop_loss_reversal"
+    },
+    {
+      "windowKey": "w1",
+      "address": "0x9f393c9f6906df84c3b3bae85333b32169727777",
+      "symbol": "吉祥羊",
+      "bucket": "A",
+      "sub": null,
+      "category": "high_mcap",
+      "maxChangePct": 846.450237783067,
+      "signalCount": 1,
+      "entryMs": 1797485916550,
+      "exitMs": 1797486711000,
+      "entryIso": "2026-12-17T05:38:36.550Z",
+      "exitIso": "2026-12-17T05:51:51.000Z",
+      "holdSec": 794,
+      "costBnb": 0.2,
+      "tokens": 36232.62,
+      "proceedsBnb": 0.27,
+      "pnlBnb": 0.07,
+      "realizedRoiPct": 35.79,
+      "entryPrice": 1.249730777e-8,
+      "tradeFillUnitPrice": 0.000005519887869419145,
+      "tradeFillVsTickPct": 44068.62,
+      "exitPrice": 0.00000749523,
+      "buyPointType": "mm_early_organic_momentum",
+      "buySignalCount": 1,
+      "exitLeg": "断流止损-无成交超时55s全清（稀疏盘豁免：没热∧没人卖∧人少 → 120s）",
+      "exitLegs": [
+        "断流止损-无成交超时55s全清（稀疏盘豁免：没热∧没人卖∧人少 → 120s）"
+      ],
+      "sellReasons": [
+        "断流止损-无成交超时55s全清（稀疏盘豁免：没热∧没人卖∧人少 → 120s）"
+      ],
+      "exitCount": 1,
+      "reliableTicks": 13984,
+      "launch": {
+        "at": "2026-12-17T05:38:32.000Z",
+        "price": 7.61819174e-9
+      },
+      "ath": {
+        "at": "2026-12-19T07:12:32.000Z",
+        "price": 7.2102393838e-8,
+        "gainVsLaunchPct": 846.45,
+        "secAfterLaunch": 178440,
+        "relEntrySec": 178435,
+        "relExitSec": 177641
+      },
+      "firstHit500": {
+        "at": "2026-12-19T07:02:05.000Z",
+        "price": 4.7250956547e-8,
+        "secAfterLaunch": 177813,
+        "relEntrySec": 177808,
+        "relExitSec": 177014
+      },
+      "goldensHitDuringHold": false,
+      "athBeforeEntry": false,
+      "preEntryAth": {
+        "at": "2026-12-17T05:38:36.000Z",
+        "price": 1.2748398202e-8,
+        "gainVsLaunchPct": 67.34
+      },
+      "postEntryPeak": {
+        "at": "2026-12-19T07:12:32.000Z",
+        "price": 7.2102393838e-8,
+        "gainVsEntryPct": 476.94,
+        "relEntrySec": 178435
+      },
+      "postEntryPeakRelEntrySec": 178435,
+      "postEntryPeakGainPct": 476.94,
+      "holdPeak": {
+        "at": "2026-12-17T05:46:13.000Z",
+        "price": 2.1342041862e-8,
+        "gainVsEntryPct": 70.77,
+        "secIntoHold": 456
+      },
+      "holdLow": {
+        "at": "2026-12-17T05:38:44.000Z",
+        "price": 8.781019416e-9,
+        "dropVsEntryPct": -29.74,
+        "secIntoHold": 7
+      },
+      "mfePct": 70.77,
+      "maePct": -29.74,
+      "entryVsAthPct": -82.67,
+      "athVsEntryPct": 476.94,
+      "peakRelEntrySec": 178435,
+      "goldenHitRelEntrySec": 177808,
+      "goldenHitRelExitSec": 177014,
+      "postExitToPeakSec": 177641,
+      "tickAtEntry": {
+        "at": "2026-12-17T05:38:36.000Z",
+        "price": 1.249730777e-8,
+        "vsLaunchPct": 64.05
+      },
+      "tickAfterEntry": {
+        "at": "2026-12-17T05:38:39.000Z",
+        "price": 1.2497849921e-8,
+        "vsLaunchPct": 64.05
+      },
+      "virtualEntryVsTickEntryPct": 44068.62,
+      "lastTick": {
+        "at": "2026-12-19T07:12:32.000Z",
+        "price": 7.2102393838e-8,
+        "vsLaunchPct": 846.45
+      },
+      "classification": "sell_leg_truncated"
+    },
+    {
+      "windowKey": "w1",
+      "address": "0x2ff4aa9c15c80a16fcd01555892806f38eeb7777",
+      "symbol": "温暖小羊",
+      "bucket": "A",
+      "sub": null,
+      "category": "high_mcap",
+      "maxChangePct": 796.969406977904,
+      "signalCount": 1,
+      "entryMs": 1797399257050,
+      "exitMs": 1797399368000,
+      "entryIso": "2026-12-16T05:34:17.050Z",
+      "exitIso": "2026-12-16T05:36:08.000Z",
+      "holdSec": 111,
+      "costBnb": 0.2,
+      "tokens": 26629.35,
+      "proceedsBnb": 0.19,
+      "pnlBnb": -0.01,
+      "realizedRoiPct": -6.31,
+      "entryPrice": 1.9126484677291814e-8,
+      "tradeFillUnitPrice": 0.000007510511226988962,
+      "tradeFillVsTickPct": 39167.6,
+      "exitPrice": 0.00000703681,
+      "buyPointType": "mm_early_confirm",
+      "buySignalCount": 1,
+      "exitLeg": "高点回撤锁利-即刻全清",
+      "exitLegs": [
+        "高点回撤锁利-即刻全清"
+      ],
+      "sellReasons": [
+        "高点回撤锁利-即刻全清"
+      ],
+      "exitCount": 1,
+      "reliableTicks": 2706,
+      "launch": {
+        "at": "2026-12-16T05:33:55.000Z",
+        "price": 8.259311947895372e-9
+      },
+      "ath": {
+        "at": "2026-12-20T02:22:12.000Z",
+        "price": 1.0487950614980579e-7,
+        "gainVsLaunchPct": 1169.83,
+        "secAfterLaunch": 334097,
+        "relEntrySec": 334075,
+        "relExitSec": 333964
+      },
+      "firstHit500": {
+        "at": "2026-12-18T05:39:11.000Z",
+        "price": 4.977841720399339e-8,
+        "secAfterLaunch": 173116,
+        "relEntrySec": 173094,
+        "relExitSec": 172983
+      },
+      "goldensHitDuringHold": false,
+      "athBeforeEntry": false,
+      "preEntryAth": {
+        "at": "2026-12-16T05:34:17.000Z",
+        "price": 1.9126484677291814e-8,
+        "gainVsLaunchPct": 131.57
+      },
+      "postEntryPeak": {
+        "at": "2026-12-20T02:22:12.000Z",
+        "price": 1.0487950614980579e-7,
+        "gainVsEntryPct": 448.35,
+        "relEntrySec": 334075
+      },
+      "postEntryPeakRelEntrySec": 334075,
+      "postEntryPeakGainPct": 448.35,
+      "holdPeak": {
+        "at": "2026-12-16T05:34:46.000Z",
+        "price": 3.4199656692593163e-8,
+        "gainVsEntryPct": 78.81,
+        "secIntoHold": 29
+      },
+      "holdLow": {
+        "at": "2026-12-16T05:36:07.000Z",
+        "price": 1.619906555894491e-8,
+        "dropVsEntryPct": -15.31,
+        "secIntoHold": 110
+      },
+      "mfePct": 78.81,
+      "maePct": -15.31,
+      "entryVsAthPct": -81.76,
+      "athVsEntryPct": 448.35,
+      "peakRelEntrySec": 334075,
+      "goldenHitRelEntrySec": 173094,
+      "goldenHitRelExitSec": 172983,
+      "postExitToPeakSec": 333964,
+      "tickAtEntry": {
+        "at": "2026-12-16T05:34:17.000Z",
+        "price": 1.9126484677291814e-8,
+        "vsLaunchPct": 131.57
+      },
+      "tickAfterEntry": {
+        "at": "2026-12-16T05:34:18.000Z",
+        "price": 1.886695273508041e-8,
+        "vsLaunchPct": 128.43
+      },
+      "virtualEntryVsTickEntryPct": 39167.6,
+      "lastTick": {
+        "at": "2026-12-20T02:22:12.000Z",
+        "price": 1.0487950614980579e-7,
+        "vsLaunchPct": 1169.83
+      },
+      "classification": "sell_leg_truncated"
+    },
+    {
+      "windowKey": "w1",
+      "address": "0xae4040dc0fc1f5e199b2365b08635b8274c67777",
+      "symbol": "招财猫",
+      "bucket": "A",
+      "sub": null,
+      "category": "high_mcap",
+      "maxChangePct": 715.821266226667,
+      "signalCount": 1,
+      "entryMs": 1797471030300,
+      "exitMs": 1797471387000,
+      "entryIso": "2026-12-17T01:30:30.300Z",
+      "exitIso": "2026-12-17T01:36:27.000Z",
+      "holdSec": 357,
+      "costBnb": 0.2,
+      "tokens": 32887.64,
+      "proceedsBnb": 0.63,
+      "pnlBnb": 0.43,
+      "realizedRoiPct": 213.58,
+      "entryPrice": 1.4401183709452277e-8,
+      "tradeFillUnitPrice": 0.000006081312847294385,
+      "tradeFillVsTickPct": 42127.87,
+      "exitPrice": 0.0000190697,
+      "buyPointType": "mm_early_organic_momentum",
+      "buySignalCount": 1,
+      "exitLeg": "尖刺上涨-冲高落袋1卡 + 收益100%止盈-回踩落袋1卡",
+      "exitLegs": [
+        "尖刺上涨-冲高落袋1卡",
+        "收益100%止盈-回踩落袋1卡"
+      ],
+      "sellReasons": [
+        "尖刺上涨-冲高落袋1卡",
+        "收益100%止盈-回踩落袋1卡"
+      ],
+      "exitCount": 4,
+      "reliableTicks": 1757,
+      "launch": {
+        "at": "2026-12-17T01:30:25.000Z",
+        "price": 7.980767888316624e-9
+      },
+      "ath": {
+        "at": "2026-12-17T01:36:28.000Z",
+        "price": 6.510880164107588e-8,
+        "gainVsLaunchPct": 715.82,
+        "secAfterLaunch": 363,
+        "relEntrySec": 358,
+        "relExitSec": 1
+      },
+      "firstHit500": {
+        "at": "2026-12-17T01:36:23.000Z",
+        "price": 4.8555398561455824e-8,
+        "secAfterLaunch": 358,
+        "relEntrySec": 353,
+        "relExitSec": -4
+      },
+      "goldensHitDuringHold": true,
+      "athBeforeEntry": false,
+      "preEntryAth": {
+        "at": "2026-12-17T01:30:30.000Z",
+        "price": 1.4401183709452277e-8,
+        "gainVsLaunchPct": 80.45
+      },
+      "postEntryPeak": {
+        "at": "2026-12-17T01:36:28.000Z",
+        "price": 6.510880164107588e-8,
+        "gainVsEntryPct": 352.11,
+        "relEntrySec": 358
+      },
+      "postEntryPeakRelEntrySec": 358,
+      "postEntryPeakGainPct": 352.11,
+      "holdPeak": {
+        "at": "2026-12-17T01:36:27.000Z",
+        "price": 6.357638847525403e-8,
+        "gainVsEntryPct": 341.47,
+        "secIntoHold": 357
+      },
+      "holdLow": {
+        "at": "2026-12-17T01:30:34.000Z",
+        "price": 1.3555507045164127e-8,
+        "dropVsEntryPct": -5.87,
+        "secIntoHold": 4
+      },
+      "mfePct": 341.47,
+      "maePct": -5.87,
+      "entryVsAthPct": -77.88,
+      "athVsEntryPct": 352.11,
+      "peakRelEntrySec": 358,
+      "goldenHitRelEntrySec": 353,
+      "goldenHitRelExitSec": -4,
+      "postExitToPeakSec": 1,
+      "tickAtEntry": {
+        "at": "2026-12-17T01:30:30.000Z",
+        "price": 1.4401183709452277e-8,
+        "vsLaunchPct": 80.45
+      },
+      "tickAfterEntry": {
+        "at": "2026-12-17T01:30:33.000Z",
+        "price": 1.4103870844090072e-8,
+        "vsLaunchPct": 76.72
+      },
+      "virtualEntryVsTickEntryPct": 42127.87,
+      "lastTick": {
+        "at": "2026-12-19T15:14:00.000Z",
+        "price": 6.840369659328057e-9,
+        "vsLaunchPct": -14.29
+      },
+      "classification": "real_capture"
+    },
+    {
+      "windowKey": "w1",
+      "address": "0x83c4686c98ca07a0b1f7d6b31ae436488185ffff",
+      "symbol": "NPC",
+      "bucket": "A",
+      "sub": null,
+      "category": "high_mcap",
+      "maxChangePct": 619.495541498662,
+      "signalCount": 1,
+      "entryMs": 1797491096300,
+      "exitMs": 1797491397000,
+      "entryIso": "2026-12-17T07:04:56.300Z",
+      "exitIso": "2026-12-17T07:09:57.000Z",
+      "holdSec": 301,
+      "costBnb": 0.2,
+      "tokens": 23987.33,
+      "proceedsBnb": 0.24,
+      "pnlBnb": 0.04,
+      "realizedRoiPct": 17.8,
+      "entryPrice": 1.9243515485e-8,
+      "tradeFillUnitPrice": 0.000008337736443617567,
+      "tradeFillVsTickPct": 43227.51,
+      "exitPrice": 0.00000982203,
+      "buyPointType": "high_hold_retail",
+      "buySignalCount": 1,
+      "exitLeg": "高点回撤锁利-即刻全清",
+      "exitLegs": [
+        "高点回撤锁利-即刻全清"
+      ],
+      "sellReasons": [
+        "高点回撤锁利-即刻全清"
+      ],
+      "exitCount": 1,
+      "reliableTicks": 1939,
+      "launch": {
+        "at": "2026-12-17T07:00:45.000Z",
+        "price": 6.057716248e-9
+      },
+      "ath": {
+        "at": "2026-12-17T07:07:30.000Z",
+        "price": 4.3584998321e-8,
+        "gainVsLaunchPct": 619.5,
+        "secAfterLaunch": 405,
+        "relEntrySec": 154,
+        "relExitSec": -147
+      },
+      "firstHit500": {
+        "at": "2026-12-17T07:07:04.000Z",
+        "price": 3.7853155016e-8,
+        "secAfterLaunch": 379,
+        "relEntrySec": 128,
+        "relExitSec": -173
+      },
+      "goldensHitDuringHold": true,
+      "athBeforeEntry": false,
+      "preEntryAth": {
+        "at": "2026-12-17T07:04:16.000Z",
+        "price": 2.6267027275e-8,
+        "gainVsLaunchPct": 333.61
+      },
+      "postEntryPeak": {
+        "at": "2026-12-17T07:07:30.000Z",
+        "price": 4.3584998321e-8,
+        "gainVsEntryPct": 126.49,
+        "relEntrySec": 154
+      },
+      "postEntryPeakRelEntrySec": 154,
+      "postEntryPeakGainPct": 126.49,
+      "holdPeak": {
+        "at": "2026-12-17T07:07:30.000Z",
+        "price": 4.3584998321e-8,
+        "gainVsEntryPct": 126.49,
+        "secIntoHold": 154
+      },
+      "holdLow": {
+        "at": "2026-12-17T07:05:14.000Z",
+        "price": 1.8165187458e-8,
+        "dropVsEntryPct": -5.6,
+        "secIntoHold": 18
+      },
+      "mfePct": 126.49,
+      "maePct": -5.6,
+      "entryVsAthPct": -55.85,
+      "athVsEntryPct": 126.49,
+      "peakRelEntrySec": 154,
+      "goldenHitRelEntrySec": 128,
+      "goldenHitRelExitSec": -173,
+      "postExitToPeakSec": -147,
+      "tickAtEntry": {
+        "at": "2026-12-17T07:04:56.000Z",
+        "price": 1.9243515485e-8,
+        "vsLaunchPct": 217.67
+      },
+      "tickAfterEntry": {
+        "at": "2026-12-17T07:04:57.000Z",
+        "price": 1.9339160633e-8,
+        "vsLaunchPct": 219.25
+      },
+      "virtualEntryVsTickEntryPct": 43227.51,
+      "lastTick": {
+        "at": "2026-12-20T12:00:05.000Z",
+        "price": 6.418140401e-9,
+        "vsLaunchPct": 5.95
+      },
+      "classification": "real_capture"
+    },
+    {
+      "windowKey": "w1",
+      "address": "0xdb8bbaa829c1bb72d66345946bb0f9d0a4327777",
+      "symbol": "BSC不打烊",
+      "bucket": "A",
+      "sub": null,
+      "category": "high_mcap",
+      "maxChangePct": 598.547027671201,
+      "signalCount": 3,
+      "entryMs": 1797389558000,
+      "exitMs": 1797390363000,
+      "entryIso": "2026-12-16T02:52:38.000Z",
+      "exitIso": "2026-12-16T03:06:03.000Z",
+      "holdSec": 805,
+      "costBnb": 0.2,
+      "tokens": 29895.88,
+      "proceedsBnb": 0.3,
+      "pnlBnb": 0.1,
+      "realizedRoiPct": 50.7,
+      "entryPrice": 1.5655452361e-8,
+      "tradeFillUnitPrice": 0.000006689885695197164,
+      "tradeFillVsTickPct": 42631.99,
+      "exitPrice": 0.0000100816,
+      "buyPointType": "high_hold_retail",
+      "buySignalCount": 3,
+      "exitLeg": "下跌止损A-趋势确认全清",
+      "exitLegs": [
+        "下跌止损A-趋势确认全清"
+      ],
+      "sellReasons": [
+        "下跌止损A-趋势确认全清"
+      ],
+      "exitCount": 1,
+      "reliableTicks": 8727,
+      "launch": {
+        "at": "2026-12-16T02:44:59.000Z",
+        "price": 6.066183041e-9
+      },
+      "ath": {
+        "at": "2026-12-16T03:26:43.000Z",
+        "price": 4.2375141326e-8,
+        "gainVsLaunchPct": 598.55,
+        "secAfterLaunch": 2504,
+        "relEntrySec": 2045,
+        "relExitSec": 1240
+      },
+      "firstHit500": {
+        "at": "2026-12-16T03:10:24.000Z",
+        "price": 3.6424649253e-8,
+        "secAfterLaunch": 1525,
+        "relEntrySec": 1066,
+        "relExitSec": 261
+      },
+      "goldensHitDuringHold": false,
+      "athBeforeEntry": false,
+      "preEntryAth": {
+        "at": "2026-12-16T02:50:20.000Z",
+        "price": 1.7946865479e-8,
+        "gainVsLaunchPct": 195.85
+      },
+      "postEntryPeak": {
+        "at": "2026-12-16T03:26:43.000Z",
+        "price": 4.2375141326e-8,
+        "gainVsEntryPct": 170.67,
+        "relEntrySec": 2045
+      },
+      "postEntryPeakRelEntrySec": 2045,
+      "postEntryPeakGainPct": 170.67,
+      "holdPeak": {
+        "at": "2026-12-16T03:05:15.000Z",
+        "price": 2.9409861712e-8,
+        "gainVsEntryPct": 87.86,
+        "secIntoHold": 757
+      },
+      "holdLow": {
+        "at": "2026-12-16T02:59:57.000Z",
+        "price": 1.5854461727e-8,
+        "dropVsEntryPct": 1.27,
+        "secIntoHold": 439
+      },
+      "mfePct": 87.86,
+      "maePct": 1.27,
+      "entryVsAthPct": -63.06,
+      "athVsEntryPct": 170.67,
+      "peakRelEntrySec": 2045,
+      "goldenHitRelEntrySec": 1066,
+      "goldenHitRelExitSec": 261,
+      "postExitToPeakSec": 1240,
+      "tickAtEntry": {
+        "at": "2026-12-16T02:52:38.000Z",
+        "price": 1.5655452361e-8,
+        "vsLaunchPct": 158.08
+      },
+      "tickAfterEntry": {
+        "at": "2026-12-16T02:52:40.000Z",
+        "price": 1.5946998969e-8,
+        "vsLaunchPct": 162.88
+      },
+      "virtualEntryVsTickEntryPct": 42631.99,
+      "lastTick": {
+        "at": "2026-12-20T10:46:16.000Z",
+        "price": 6.71779358e-9,
+        "vsLaunchPct": 10.74
+      },
+      "classification": "sell_leg_truncated"
+    },
+    {
+      "windowKey": "w1",
+      "address": "0xad72518488bef11567e033c10ec529786fc87777",
+      "symbol": "nobodyinc",
+      "bucket": "A",
+      "sub": null,
+      "category": "high_mcap",
+      "maxChangePct": 577.317296804568,
+      "signalCount": 3,
+      "entryMs": 1797426351100,
+      "exitMs": 1797426647000,
+      "entryIso": "2026-12-16T13:05:51.100Z",
+      "exitIso": "2026-12-16T13:10:47.000Z",
+      "holdSec": 296,
+      "costBnb": 0.2,
+      "tokens": 25465.93,
+      "proceedsBnb": 0.17,
+      "pnlBnb": -0.03,
+      "realizedRoiPct": -16.44,
+      "entryPrice": 1.8214236432e-8,
+      "tradeFillUnitPrice": 0.000007853629590669406,
+      "tradeFillVsTickPct": 43018.08,
+      "exitPrice": 0.00000656211,
+      "buyPointType": "high_momentum_cool_turnover",
+      "buySignalCount": 3,
+      "exitLeg": "高点回撤锁利-即刻全清",
+      "exitLegs": [
+        "高点回撤锁利-即刻全清"
+      ],
+      "sellReasons": [
+        "高点回撤锁利-即刻全清"
+      ],
+      "exitCount": 1,
+      "reliableTicks": 754,
+      "launch": {
+        "at": "2026-12-16T13:05:39.000Z",
+        "price": 5.866259632e-9
+      },
+      "ath": {
+        "at": "2026-12-16T13:07:31.000Z",
+        "price": 3.9733191163e-8,
+        "gainVsLaunchPct": 577.32,
+        "secAfterLaunch": 112,
+        "relEntrySec": 100,
+        "relExitSec": -196
+      },
+      "firstHit500": {
+        "at": "2026-12-16T13:07:10.000Z",
+        "price": 3.576444321e-8,
+        "secAfterLaunch": 91,
+        "relEntrySec": 79,
+        "relExitSec": -217
+      },
+      "goldensHitDuringHold": true,
+      "athBeforeEntry": false,
+      "preEntryAth": {
+        "at": "2026-12-16T13:05:46.000Z",
+        "price": 2.1051398752e-8,
+        "gainVsLaunchPct": 258.86
+      },
+      "postEntryPeak": {
+        "at": "2026-12-16T13:07:31.000Z",
+        "price": 3.9733191163e-8,
+        "gainVsEntryPct": 118.14,
+        "relEntrySec": 100
+      },
+      "postEntryPeakRelEntrySec": 100,
+      "postEntryPeakGainPct": 118.14,
+      "holdPeak": {
+        "at": "2026-12-16T13:07:31.000Z",
+        "price": 3.9733191163e-8,
+        "gainVsEntryPct": 118.14,
+        "secIntoHold": 100
+      },
+      "holdLow": {
+        "at": "2026-12-16T13:06:03.000Z",
+        "price": 1.3954259538e-8,
+        "dropVsEntryPct": -23.39,
+        "secIntoHold": 12
+      },
+      "mfePct": 118.14,
+      "maePct": -23.39,
+      "entryVsAthPct": -54.16,
+      "athVsEntryPct": 118.14,
+      "peakRelEntrySec": 100,
+      "goldenHitRelEntrySec": 79,
+      "goldenHitRelExitSec": -217,
+      "postExitToPeakSec": -196,
+      "tickAtEntry": {
+        "at": "2026-12-16T13:05:51.000Z",
+        "price": 1.8214236432e-8,
+        "vsLaunchPct": 210.49
+      },
+      "tickAfterEntry": {
+        "at": "2026-12-16T13:05:54.000Z",
+        "price": 1.8167272202e-8,
+        "vsLaunchPct": 209.69
+      },
+      "virtualEntryVsTickEntryPct": 43018.08,
+      "lastTick": {
+        "at": "2026-12-17T09:15:21.000Z",
+        "price": 5.871904611e-9,
+        "vsLaunchPct": 0.1
+      },
+      "classification": "real_capture"
+    },
+    {
+      "windowKey": "w1",
+      "address": "0x20ea7020dc8ef4904134a293463ac6f71bed7777",
+      "symbol": "BC",
+      "bucket": "A",
+      "sub": null,
+      "category": "high_mcap",
+      "maxChangePct": 544.614083563378,
+      "signalCount": 1,
+      "entryMs": 1797474167400,
+      "exitMs": 1797474408000,
+      "entryIso": "2026-12-17T02:22:47.400Z",
+      "exitIso": "2026-12-17T02:26:48.000Z",
+      "holdSec": 241,
+      "costBnb": 0.2,
+      "tokens": 29661.89,
+      "proceedsBnb": 0.31,
+      "pnlBnb": 0.11,
+      "realizedRoiPct": 56.37,
+      "entryPrice": 1.5562230107468067e-8,
+      "tradeFillUnitPrice": 0.000006742659484296091,
+      "tradeFillVsTickPct": 43227.08,
+      "exitPrice": 0.0000105435,
+      "buyPointType": "mm_early_organic_momentum",
+      "buySignalCount": 1,
+      "exitLeg": "高点回撤锁利-即刻全清",
+      "exitLegs": [
+        "高点回撤锁利-即刻全清"
+      ],
+      "sellReasons": [
+        "高点回撤锁利-即刻全清"
+      ],
+      "exitCount": 1,
+      "reliableTicks": 602,
+      "launch": {
+        "at": "2026-12-17T02:22:44.000Z",
+        "price": 7.787333440025477e-9
+      },
+      "ath": {
+        "at": "2026-12-17T02:24:10.000Z",
+        "price": 5.0202746761831665e-8,
+        "gainVsLaunchPct": 544.67,
+        "secAfterLaunch": 86,
+        "relEntrySec": 83,
+        "relExitSec": -158
+      },
+      "firstHit500": {
+        "at": "2026-12-17T02:24:09.000Z",
+        "price": 4.724393843179947e-8,
+        "secAfterLaunch": 85,
+        "relEntrySec": 82,
+        "relExitSec": -159
+      },
+      "goldensHitDuringHold": true,
+      "athBeforeEntry": false,
+      "preEntryAth": {
+        "at": "2026-12-17T02:22:47.000Z",
+        "price": 1.5562230107468067e-8,
+        "gainVsLaunchPct": 99.84
+      },
+      "postEntryPeak": {
+        "at": "2026-12-17T02:24:10.000Z",
+        "price": 5.0202746761831665e-8,
+        "gainVsEntryPct": 222.59,
+        "relEntrySec": 83
+      },
+      "postEntryPeakRelEntrySec": 83,
+      "postEntryPeakGainPct": 222.59,
+      "holdPeak": {
+        "at": "2026-12-17T02:24:10.000Z",
+        "price": 5.0202746761831665e-8,
+        "gainVsEntryPct": 222.59,
+        "secIntoHold": 83
+      },
+      "holdLow": {
+        "at": "2026-12-17T02:22:48.000Z",
+        "price": 1.5813591078168777e-8,
+        "dropVsEntryPct": 1.62,
+        "secIntoHold": 1
+      },
+      "mfePct": 222.59,
+      "maePct": 1.62,
+      "entryVsAthPct": -69,
+      "athVsEntryPct": 222.59,
+      "peakRelEntrySec": 83,
+      "goldenHitRelEntrySec": 82,
+      "goldenHitRelExitSec": -159,
+      "postExitToPeakSec": -158,
+      "tickAtEntry": {
+        "at": "2026-12-17T02:22:47.000Z",
+        "price": 1.5562230107468067e-8,
+        "vsLaunchPct": 99.84
+      },
+      "tickAfterEntry": {
+        "at": "2026-12-17T02:22:48.000Z",
+        "price": 1.5813591078168777e-8,
+        "vsLaunchPct": 103.07
+      },
+      "virtualEntryVsTickEntryPct": 43227.08,
+      "lastTick": {
+        "at": "2026-12-17T19:39:25.000Z",
+        "price": 7.496888796616482e-9,
+        "vsLaunchPct": -3.73
+      },
+      "classification": "real_capture"
+    }
+  ]
+}

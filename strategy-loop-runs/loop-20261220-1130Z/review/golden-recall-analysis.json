@@ -1,0 +1,2803 @@
+{
+  "generatedAt": "2026-12-20T12:08:26.210Z",
+  "runId": "loop-20261220-1130Z",
+  "baseline": {
+    "versions": {
+      "pointType": "PT282",
+      "factorPrebuy": "FP141",
+      "sellPointType": "SPT6",
+      "packName": "trading-standard-v1",
+      "packVersion": 175,
+      "packId": "479f3109-41ac-4424-bb2b-5309c47ee88a"
+    },
+    "exps": {
+      "w0": "a388c325-65c5-4768-9681-169f922089a7",
+      "w1": "fdf6fa82-4bea-4faf-9bb4-c4ccea6e7b58"
+    },
+    "windows": {
+      "w0": {
+        "start": "2026-12-18T01:30:00Z",
+        "end": "2026-12-20T01:30:00Z",
+        "totalTokens": 17194
+      },
+      "w1": {
+        "start": "2026-12-16T01:30:00Z",
+        "end": "2026-12-18T01:30:00Z",
+        "totalTokens": 20674
+      }
+    }
+  },
+  "totals": {
+    "goldenDogs": 139,
+    "A": 31,
+    "B": 69,
+    "C": 0,
+    "D3": 39,
+    "D4": 0
+  },
+  "shapeTable": [
+    {
+      "shape": "pullback_relaunch",
+      "shapeLabel": "回调后再启动（多段拉升）",
+      "n": 76,
+      "A": 14,
+      "B": 43,
+      "D3": 19,
+      "recallPct": 18.4,
+      "featureAll": {
+        "n": 76,
+        "first60s": {
+          "trades": 58,
+          "buyTrades": 36,
+          "sellTrades": 14.5,
+          "buyBnb": 4.79,
+          "sellBnb": 2.2,
+          "wallets": 31,
+          "blocks": 36.5,
+          "tradesPerBlock": 1.71,
+          "oneBlockPct": 2.75,
+          "firstBlockBuyWallets": 1,
+          "firstBlockBuyBnb": 0.52,
+          "changePct": 51.41,
+          "maxRisePct": 82.94,
+          "buyTradesSharePct": 70.19,
+          "ranges": {
+            "trades": "1.00–585.00",
+            "wallets": "1.00–235.00",
+            "buyBnb": "0.00–35.90",
+            "changePct": "-18.34–469.76"
+          }
+        },
+        "trend": {
+          "timeToPeakSec": 4865,
+          "peakBar1m": 80.5,
+          "bars1mCount": 150.5,
+          "upBarsBeforePeak": 31.5,
+          "downBarsBeforePeak": 22,
+          "maxDrawdownBeforePeakPct": 45.86,
+          "pullbackCount20": 2,
+          "secondLegPct": 100,
+          "maxConsecutiveUp": 6,
+          "bars5mCount": 60.5,
+          "peakBar5m": 15.5,
+          "post60PriceGainToPeakPct": 515.54,
+          "post60ToPeakSec": 4805,
+          "drawdownFromPeakPct": 0,
+          "finalGainPct": 856.61,
+          "maxGainPct": 872.22,
+          "durationSec": 71110,
+          "timeToPeakRangeSec": "175.00–334097.00",
+          "maxGainRangePct": "532.11–1390.57"
+        }
+      },
+      "featureA": {
+        "n": 14,
+        "first60s": {
+          "trades": 98.5,
+          "buyTrades": 77,
+          "sellTrades": 19.5,
+          "buyBnb": 9.67,
+          "sellBnb": 3.15,
+          "wallets": 56,
+          "blocks": 60.5,
+          "tradesPerBlock": 1.79,
+          "oneBlockPct": 1.04,
+          "firstBlockBuyWallets": 1,
+          "firstBlockBuyBnb": 1,
+          "changePct": 126.9,
+          "maxRisePct": 221.62,
+          "buyTradesSharePct": 69.78,
+          "ranges": {
+            "trades": "24.00–437.00",
+            "wallets": "19.00–177.00",
+            "buyBnb": "3.06–25.67",
+            "changePct": "47.93–375.67"
+          }
+        },
+        "trend": {
+          "timeToPeakSec": 3002,
+          "peakBar1m": 49.5,
+          "bars1mCount": 169.5,
+          "upBarsBeforePeak": 29,
+          "downBarsBeforePeak": 21.5,
+          "maxDrawdownBeforePeakPct": 51.7,
+          "pullbackCount20": 2,
+          "secondLegPct": 100,
+          "maxConsecutiveUp": 5,
+          "bars5mCount": 54,
+          "peakBar5m": 9.5,
+          "post60PriceGainToPeakPct": 280.89,
+          "post60ToPeakSec": 2942,
+          "drawdownFromPeakPct": 0,
+          "finalGainPct": 872.22,
+          "maxGainPct": 869.49,
+          "durationSec": 35489.5,
+          "timeToPeakRangeSec": "363.00–334097.00",
+          "maxGainRangePct": "588.16–1195.86"
+        }
+      },
+      "featureB": {
+        "n": 43,
+        "first60s": {
+          "trades": 60,
+          "buyTrades": 34,
+          "sellTrades": 20,
+          "buyBnb": 4.92,
+          "sellBnb": 2.28,
+          "wallets": 33,
+          "blocks": 40,
+          "tradesPerBlock": 1.8,
+          "oneBlockPct": 2.5,
+          "firstBlockBuyWallets": 1,
+          "firstBlockBuyBnb": 0.5,
+          "changePct": 50.16,
+          "maxRisePct": 82.91,
+          "buyTradesSharePct": 65.06,
+          "ranges": {
+            "trades": "3.00–585.00",
+            "wallets": "2.00–235.00",
+            "buyBnb": "0.42–35.90",
+            "changePct": "-18.34–469.40"
+          }
+        },
+        "trend": {
+          "timeToPeakSec": 3303,
+          "peakBar1m": 55,
+          "bars1mCount": 140,
+          "upBarsBeforePeak": 29,
+          "downBarsBeforePeak": 11,
+          "maxDrawdownBeforePeakPct": 45.64,
+          "pullbackCount20": 2,
+          "secondLegPct": 100,
+          "maxConsecutiveUp": 5,
+          "bars5mCount": 60,
+          "peakBar5m": 11,
+          "post60PriceGainToPeakPct": 500.95,
+          "post60ToPeakSec": 3243,
+          "drawdownFromPeakPct": -71.84,
+          "finalGainPct": 214.58,
+          "maxGainPct": 821.69,
+          "durationSec": 95919,
+          "timeToPeakRangeSec": "175.00–158682.00",
+          "maxGainRangePct": "532.11–1390.57"
+        }
+      },
+      "featureD3": {
+        "n": 19,
+        "first60s": {
+          "trades": 10,
+          "buyTrades": 7,
+          "sellTrades": 0,
+          "buyBnb": 1,
+          "sellBnb": 0,
+          "wallets": 7,
+          "blocks": 5,
+          "tradesPerBlock": 1.33,
+          "oneBlockPct": 20,
+          "firstBlockBuyWallets": 1,
+          "firstBlockBuyBnb": 0.49,
+          "changePct": 8.98,
+          "maxRisePct": 11.63,
+          "buyTradesSharePct": 100,
+          "ranges": {
+            "trades": "1.00–71.00",
+            "wallets": "1.00–51.00",
+            "buyBnb": "0.00–12.03",
+            "changePct": "0.00–469.76"
+          }
+        },
+        "trend": {
+          "timeToPeakSec": 20233,
+          "peakBar1m": 337,
+          "bars1mCount": 276,
+          "upBarsBeforePeak": 48,
+          "downBarsBeforePeak": 28,
+          "maxDrawdownBeforePeakPct": 44.69,
+          "pullbackCount20": 2,
+          "secondLegPct": 100,
+          "maxConsecutiveUp": 8,
+          "bars5mCount": 67,
+          "peakBar5m": 67,
+          "post60PriceGainToPeakPct": 690.52,
+          "post60ToPeakSec": 20173,
+          "drawdownFromPeakPct": 0,
+          "finalGainPct": 1010.45,
+          "maxGainPct": 1010.45,
+          "durationSec": 61652,
+          "timeToPeakRangeSec": "529.00–186761.00",
+          "maxGainRangePct": "542.41–1349.49"
+        }
+      }
+    },
+    {
+      "shape": "instant_spike",
+      "shapeLabel": "首2分钟急拉见顶",
+      "n": 24,
+      "A": 8,
+      "B": 10,
+      "D3": 6,
+      "recallPct": 33.3,
+      "featureAll": {
+        "n": 24,
+        "first60s": {
+          "trades": 141,
+          "buyTrades": 115.5,
+          "sellTrades": 22.5,
+          "buyBnb": 22.07,
+          "sellBnb": 5.46,
+          "wallets": 93.5,
+          "blocks": 45.5,
+          "tradesPerBlock": 3.8,
+          "oneBlockPct": 1.82,
+          "firstBlockBuyWallets": 2,
+          "firstBlockBuyBnb": 1.21,
+          "changePct": 666.11,
+          "maxRisePct": 702.97,
+          "buyTradesSharePct": 76.09,
+          "ranges": {
+            "trades": "9.00–562.00",
+            "wallets": "7.00–213.00",
+            "buyBnb": "1.30–38.33",
+            "changePct": "-21.35–1176.62"
+          }
+        },
+        "trend": {
+          "timeToPeakSec": 47,
+          "peakBar1m": 0.5,
+          "bars1mCount": 2,
+          "upBarsBeforePeak": 1,
+          "downBarsBeforePeak": 0,
+          "maxDrawdownBeforePeakPct": 0,
+          "pullbackCount20": 0,
+          "secondLegPct": 0,
+          "maxConsecutiveUp": 1,
+          "bars5mCount": 1,
+          "peakBar5m": 0,
+          "post60PriceGainToPeakPct": 28.58,
+          "post60ToPeakSec": -13,
+          "drawdownFromPeakPct": 0,
+          "finalGainPct": 988.22,
+          "maxGainPct": 988.22,
+          "durationSec": 64,
+          "timeToPeakRangeSec": "9.00–120.00",
+          "maxGainRangePct": "544.61–1176.62"
+        }
+      },
+      "featureA": {
+        "n": 8,
+        "first60s": {
+          "trades": 130,
+          "buyTrades": 113,
+          "sellTrades": 18,
+          "buyBnb": 14.81,
+          "sellBnb": 3.72,
+          "wallets": 93.5,
+          "blocks": 45.5,
+          "tradesPerBlock": 2.9,
+          "oneBlockPct": 1.82,
+          "firstBlockBuyWallets": 2.5,
+          "firstBlockBuyBnb": 0.42,
+          "changePct": 634.75,
+          "maxRisePct": 635.72,
+          "buyTradesSharePct": 86.45,
+          "ranges": {
+            "trades": "81.00–172.00",
+            "wallets": "55.00–126.00",
+            "buyBnb": "9.57–36.69",
+            "changePct": "230.30–1126.06"
+          }
+        },
+        "trend": {
+          "timeToPeakSec": 74.5,
+          "peakBar1m": 1,
+          "bars1mCount": 2,
+          "upBarsBeforePeak": 2,
+          "downBarsBeforePeak": 0,
+          "maxDrawdownBeforePeakPct": 0,
+          "pullbackCount20": 0,
+          "secondLegPct": 0,
+          "maxConsecutiveUp": 2,
+          "bars5mCount": 1,
+          "peakBar5m": 0,
+          "post60PriceGainToPeakPct": 37.61,
+          "post60ToPeakSec": 14.5,
+          "drawdownFromPeakPct": 0,
+          "finalGainPct": 1114.67,
+          "maxGainPct": 1114.67,
+          "durationSec": 77,
+          "timeToPeakRangeSec": "9.00–120.00",
+          "maxGainRangePct": "544.61–1159.07"
+        }
+      },
+      "featureB": {
+        "n": 10,
+        "first60s": {
+          "trades": 209,
+          "buyTrades": 146.5,
+          "sellTrades": 75.5,
+          "buyBnb": 25.39,
+          "sellBnb": 13.23,
+          "wallets": 111.5,
+          "blocks": 78,
+          "tradesPerBlock": 3.8,
+          "oneBlockPct": 0.84,
+          "firstBlockBuyWallets": 1,
+          "firstBlockBuyBnb": 1.1,
+          "changePct": 515.32,
+          "maxRisePct": 560.26,
+          "buyTradesSharePct": 63.18,
+          "ranges": {
+            "trades": "75.00–562.00",
+            "wallets": "55.00–213.00",
+            "buyBnb": "11.90–38.33",
+            "changePct": "179.01–977.33"
+          }
+        },
+        "trend": {
+          "timeToPeakSec": 65,
+          "peakBar1m": 1,
+          "bars1mCount": 2,
+          "upBarsBeforePeak": 1.5,
+          "downBarsBeforePeak": 0,
+          "maxDrawdownBeforePeakPct": 0,
+          "pullbackCount20": 0,
+          "secondLegPct": 0,
+          "maxConsecutiveUp": 1.5,
+          "bars5mCount": 1,
+          "peakBar5m": 0,
+          "post60PriceGainToPeakPct": 43.55,
+          "post60ToPeakSec": 5,
+          "drawdownFromPeakPct": 0,
+          "finalGainPct": 897.73,
+          "maxGainPct": 897.73,
+          "durationSec": 87.5,
+          "timeToPeakRangeSec": "9.00–115.00",
+          "maxGainRangePct": "546.07–1128.02"
+        }
+      },
+      "featureD3": {
+        "n": 6,
+        "first60s": {
+          "trades": 89,
+          "buyTrades": 83.5,
+          "sellTrades": 8.5,
+          "buyBnb": 18.98,
+          "sellBnb": 2.54,
+          "wallets": 67,
+          "blocks": 22.5,
+          "tradesPerBlock": 4.7,
+          "oneBlockPct": 17.27,
+          "firstBlockBuyWallets": 7,
+          "firstBlockBuyBnb": 3.91,
+          "changePct": 901.36,
+          "maxRisePct": 901.36,
+          "buyTradesSharePct": 84.88,
+          "ranges": {
+            "trades": "9.00–145.00",
+            "wallets": "7.00–103.00",
+            "buyBnb": "1.30–30.05",
+            "changePct": "-21.35–1176.62"
+          }
+        },
+        "trend": {
+          "timeToPeakSec": 18.5,
+          "peakBar1m": 0,
+          "bars1mCount": 1,
+          "upBarsBeforePeak": 1,
+          "downBarsBeforePeak": 0,
+          "maxDrawdownBeforePeakPct": 0,
+          "pullbackCount20": 0,
+          "secondLegPct": 0,
+          "maxConsecutiveUp": 1,
+          "bars5mCount": 1,
+          "peakBar5m": 0,
+          "post60PriceGainToPeakPct": 0,
+          "post60ToPeakSec": -41.5,
+          "drawdownFromPeakPct": 0,
+          "finalGainPct": 986.01,
+          "maxGainPct": 986.01,
+          "durationSec": 18.5,
+          "timeToPeakRangeSec": "10.00–105.00",
+          "maxGainRangePct": "652.95–1176.62"
+        }
+      }
+    },
+    {
+      "shape": "fast_ladder",
+      "shapeLabel": "快速阶梯拉升",
+      "n": 20,
+      "A": 7,
+      "B": 9,
+      "D3": 4,
+      "recallPct": 35,
+      "featureAll": {
+        "n": 20,
+        "first60s": {
+          "trades": 98.5,
+          "buyTrades": 65.5,
+          "sellTrades": 36.5,
+          "buyBnb": 11.21,
+          "sellBnb": 5.02,
+          "wallets": 59,
+          "blocks": 56,
+          "tradesPerBlock": 2.37,
+          "oneBlockPct": 1.89,
+          "firstBlockBuyWallets": 1,
+          "firstBlockBuyBnb": 0.41,
+          "changePct": 187.43,
+          "maxRisePct": 232.43,
+          "buyTradesSharePct": 66.88,
+          "ranges": {
+            "trades": "23.00–913.00",
+            "wallets": "19.00–330.00",
+            "buyBnb": "2.06–58.04",
+            "changePct": "45.03–426.31"
+          }
+        },
+        "trend": {
+          "timeToPeakSec": 287,
+          "peakBar1m": 4,
+          "bars1mCount": 7.5,
+          "upBarsBeforePeak": 4,
+          "downBarsBeforePeak": 1,
+          "maxDrawdownBeforePeakPct": 5.79,
+          "pullbackCount20": 0,
+          "secondLegPct": 0,
+          "maxConsecutiveUp": 3,
+          "bars5mCount": 2,
+          "peakBar5m": 0,
+          "post60PriceGainToPeakPct": 233.28,
+          "post60ToPeakSec": 227,
+          "drawdownFromPeakPct": 0,
+          "finalGainPct": 907.94,
+          "maxGainPct": 907.94,
+          "durationSec": 457,
+          "timeToPeakRangeSec": "122.00–599.00",
+          "maxGainRangePct": "501.41–1191.35"
+        }
+      },
+      "featureA": {
+        "n": 7,
+        "first60s": {
+          "trades": 184,
+          "buyTrades": 126,
+          "sellTrades": 80,
+          "buyBnb": 15.92,
+          "sellBnb": 9.12,
+          "wallets": 121,
+          "blocks": 77,
+          "tradesPerBlock": 2.62,
+          "oneBlockPct": 2.17,
+          "firstBlockBuyWallets": 4,
+          "firstBlockBuyBnb": 1.23,
+          "changePct": 223,
+          "maxRisePct": 254.27,
+          "buyTradesSharePct": 60,
+          "ranges": {
+            "trades": "44.00–442.00",
+            "wallets": "27.00–178.00",
+            "buyBnb": "4.38–31.36",
+            "changePct": "80.62–426.31"
+          }
+        },
+        "trend": {
+          "timeToPeakSec": 280,
+          "peakBar1m": 4,
+          "bars1mCount": 6,
+          "upBarsBeforePeak": 4,
+          "downBarsBeforePeak": 1,
+          "maxDrawdownBeforePeakPct": 4.12,
+          "pullbackCount20": 0,
+          "secondLegPct": 0,
+          "maxConsecutiveUp": 3,
+          "bars5mCount": 2,
+          "peakBar5m": 0,
+          "post60PriceGainToPeakPct": 185.69,
+          "post60ToPeakSec": 220,
+          "drawdownFromPeakPct": 0,
+          "finalGainPct": 1069.61,
+          "maxGainPct": 1069.61,
+          "durationSec": 315,
+          "timeToPeakRangeSec": "122.00–405.00",
+          "maxGainRangePct": "612.75–1151.84"
+        }
+      },
+      "featureB": {
+        "n": 9,
+        "first60s": {
+          "trades": 80,
+          "buyTrades": 61,
+          "sellTrades": 22,
+          "buyBnb": 8.62,
+          "sellBnb": 3.54,
+          "wallets": 56,
+          "blocks": 41,
+          "tradesPerBlock": 1.95,
+          "oneBlockPct": 1.25,
+          "firstBlockBuyWallets": 1,
+          "firstBlockBuyBnb": 0.23,
+          "changePct": 122.35,
+          "maxRisePct": 165.43,
+          "buyTradesSharePct": 69.23,
+          "ranges": {
+            "trades": "23.00–913.00",
+            "wallets": "19.00–330.00",
+            "buyBnb": "2.06–58.04",
+            "changePct": "45.03–283.87"
+          }
+        },
+        "trend": {
+          "timeToPeakSec": 310,
+          "peakBar1m": 5,
+          "bars1mCount": 91,
+          "upBarsBeforePeak": 5,
+          "downBarsBeforePeak": 1,
+          "maxDrawdownBeforePeakPct": 15.35,
+          "pullbackCount20": 0,
+          "secondLegPct": 0,
+          "maxConsecutiveUp": 3,
+          "bars5mCount": 44,
+          "peakBar5m": 1,
+          "post60PriceGainToPeakPct": 254.97,
+          "post60ToPeakSec": 250,
+          "drawdownFromPeakPct": -82.11,
+          "finalGainPct": 17.68,
+          "maxGainPct": 597.4,
+          "durationSec": 125777,
+          "timeToPeakRangeSec": "203.00–599.00",
+          "maxGainRangePct": "501.41–1191.35"
+        }
+      },
+      "featureD3": {
+        "n": 4,
+        "first60s": {
+          "trades": 89,
+          "buyTrades": 58,
+          "sellTrades": 36,
+          "buyBnb": 11.21,
+          "sellBnb": 4.03,
+          "wallets": 51,
+          "blocks": 46.5,
+          "tradesPerBlock": 2.03,
+          "oneBlockPct": 2.94,
+          "firstBlockBuyWallets": 2.5,
+          "firstBlockBuyBnb": 0.95,
+          "changePct": 275.3,
+          "maxRisePct": 280,
+          "buyTradesSharePct": 66.88,
+          "ranges": {
+            "trades": "50.00–115.00",
+            "wallets": "38.00–64.00",
+            "buyBnb": "6.84–12.82",
+            "changePct": "156.27–287.67"
+          }
+        },
+        "trend": {
+          "timeToPeakSec": 212,
+          "peakBar1m": 3,
+          "bars1mCount": 4,
+          "upBarsBeforePeak": 3.5,
+          "downBarsBeforePeak": 0,
+          "maxDrawdownBeforePeakPct": 0,
+          "pullbackCount20": 0,
+          "secondLegPct": 0,
+          "maxConsecutiveUp": 3.5,
+          "bars5mCount": 1,
+          "peakBar5m": 0,
+          "post60PriceGainToPeakPct": 228.8,
+          "post60ToPeakSec": 152,
+          "drawdownFromPeakPct": 0,
+          "finalGainPct": 1139.65,
+          "maxGainPct": 1139.65,
+          "durationSec": 212,
+          "timeToPeakRangeSec": "134.00–221.00",
+          "maxGainRangePct": "746.27–1169.11"
+        }
+      }
+    },
+    {
+      "shape": "steady_climb",
+      "shapeLabel": "稳步爬升",
+      "n": 10,
+      "A": 2,
+      "B": 4,
+      "D3": 4,
+      "recallPct": 20,
+      "featureAll": {
+        "n": 10,
+        "first60s": {
+          "trades": 60.5,
+          "buyTrades": 41.5,
+          "sellTrades": 20,
+          "buyBnb": 5.73,
+          "sellBnb": 0.81,
+          "wallets": 37,
+          "blocks": 47,
+          "tradesPerBlock": 2.25,
+          "oneBlockPct": 1.95,
+          "firstBlockBuyWallets": 1,
+          "firstBlockBuyBnb": 0.12,
+          "changePct": 88.55,
+          "maxRisePct": 138.53,
+          "buyTradesSharePct": 70.6,
+          "ranges": {
+            "trades": "18.00–355.00",
+            "wallets": "15.00–175.00",
+            "buyBnb": "0.25–26.30",
+            "changePct": "6.06–443.09"
+          }
+        },
+        "trend": {
+          "timeToPeakSec": 1679.5,
+          "peakBar1m": 27.5,
+          "bars1mCount": 205,
+          "upBarsBeforePeak": 18,
+          "downBarsBeforePeak": 6,
+          "maxDrawdownBeforePeakPct": 15.3,
+          "pullbackCount20": 0,
+          "secondLegPct": 0,
+          "maxConsecutiveUp": 6,
+          "bars5mCount": 83,
+          "peakBar5m": 5,
+          "post60PriceGainToPeakPct": 383.97,
+          "post60ToPeakSec": 1619.5,
+          "drawdownFromPeakPct": -77.44,
+          "finalGainPct": 67.28,
+          "maxGainPct": 678.61,
+          "durationSec": 100184.5,
+          "timeToPeakRangeSec": "150.00–86286.00",
+          "maxGainRangePct": "532.42–1179.91"
+        }
+      },
+      "featureA": {
+        "n": 2,
+        "first60s": {
+          "trades": 170,
+          "buyTrades": 106.5,
+          "sellTrades": 63.5,
+          "buyBnb": 14.72,
+          "sellBnb": 7.7,
+          "wallets": 88.5,
+          "blocks": 69,
+          "tradesPerBlock": 2.48,
+          "oneBlockPct": 1.43,
+          "firstBlockBuyWallets": 2.5,
+          "firstBlockBuyBnb": 0.46,
+          "changePct": 255.95,
+          "maxRisePct": 305.94,
+          "buyTradesSharePct": 63.25,
+          "ranges": {
+            "trades": "161.00–179.00",
+            "wallets": "71.00–106.00",
+            "buyBnb": "11.39–18.05",
+            "changePct": "68.81–443.09"
+          }
+        },
+        "trend": {
+          "timeToPeakSec": 880,
+          "peakBar1m": 14,
+          "bars1mCount": 154,
+          "upBarsBeforePeak": 11,
+          "downBarsBeforePeak": 4,
+          "maxDrawdownBeforePeakPct": 15.7,
+          "pullbackCount20": 0,
+          "secondLegPct": 0,
+          "maxConsecutiveUp": 4.5,
+          "bars5mCount": 73,
+          "peakBar5m": 2.5,
+          "post60PriceGainToPeakPct": 215.86,
+          "post60ToPeakSec": 820,
+          "drawdownFromPeakPct": -37.3,
+          "finalGainPct": 612.16,
+          "maxGainPct": 864.73,
+          "durationSec": 47361.5,
+          "timeToPeakRangeSec": "828.00–932.00",
+          "maxGainRangePct": "577.10–1152.36"
+        }
+      },
+      "featureB": {
+        "n": 4,
+        "first60s": {
+          "trades": 166.5,
+          "buyTrades": 95,
+          "sellTrades": 71.5,
+          "buyBnb": 10.81,
+          "sellBnb": 7.22,
+          "wallets": 80.5,
+          "blocks": 74,
+          "tradesPerBlock": 2.59,
+          "oneBlockPct": 1.11,
+          "firstBlockBuyWallets": 1,
+          "firstBlockBuyBnb": 0.26,
+          "changePct": 145.62,
+          "maxRisePct": 173.11,
+          "buyTradesSharePct": 57.55,
+          "ranges": {
+            "trades": "18.00–355.00",
+            "wallets": "15.00–175.00",
+            "buyBnb": "1.17–26.30",
+            "changePct": "15.42–432.00"
+          }
+        },
+        "trend": {
+          "timeToPeakSec": 877,
+          "peakBar1m": 14.5,
+          "bars1mCount": 140,
+          "upBarsBeforePeak": 10,
+          "downBarsBeforePeak": 5.5,
+          "maxDrawdownBeforePeakPct": 14.5,
+          "pullbackCount20": 0,
+          "secondLegPct": 0,
+          "maxConsecutiveUp": 4.5,
+          "bars5mCount": 62.5,
+          "peakBar5m": 2.5,
+          "post60PriceGainToPeakPct": 303.84,
+          "post60ToPeakSec": 817,
+          "drawdownFromPeakPct": -80.8,
+          "finalGainPct": 34.69,
+          "maxGainPct": 602.97,
+          "durationSec": 107621.5,
+          "timeToPeakRangeSec": "150.00–2273.00",
+          "maxGainRangePct": "575.40–1083.91"
+        }
+      },
+      "featureD3": {
+        "n": 4,
+        "first60s": {
+          "trades": 36,
+          "buyTrades": 28.5,
+          "sellTrades": 7,
+          "buyBnb": 2.77,
+          "sellBnb": 0.26,
+          "wallets": 25,
+          "blocks": 27.5,
+          "tradesPerBlock": 1.4,
+          "oneBlockPct": 2.96,
+          "firstBlockBuyWallets": 1,
+          "firstBlockBuyBnb": 0.05,
+          "changePct": 59.93,
+          "maxRisePct": 69.52,
+          "buyTradesSharePct": 86.72,
+          "ranges": {
+            "trades": "19.00–61.00",
+            "wallets": "16.00–47.00",
+            "buyBnb": "0.25–7.99",
+            "changePct": "6.06–409.01"
+          }
+        },
+        "trend": {
+          "timeToPeakSec": 8060.5,
+          "peakBar1m": 134,
+          "bars1mCount": 291,
+          "upBarsBeforePeak": 55,
+          "downBarsBeforePeak": 20.5,
+          "maxDrawdownBeforePeakPct": 17.28,
+          "pullbackCount20": 0,
+          "secondLegPct": 0,
+          "maxConsecutiveUp": 9.5,
+          "bars5mCount": 152,
+          "peakBar5m": 26,
+          "post60PriceGainToPeakPct": 490.66,
+          "post60ToPeakSec": 8000.5,
+          "drawdownFromPeakPct": -79.09,
+          "finalGainPct": 55.37,
+          "maxGainPct": 748.35,
+          "durationSec": 159315,
+          "timeToPeakRangeSec": "3616.00–86286.00",
+          "maxGainRangePct": "532.42–1179.91"
+        }
+      }
+    },
+    {
+      "shape": "slow_heat",
+      "shapeLabel": "慢热低早期活跃（长时爬升）",
+      "n": 8,
+      "A": 0,
+      "B": 2,
+      "D3": 6,
+      "recallPct": 0,
+      "featureAll": {
+        "n": 8,
+        "first60s": {
+          "trades": 2.5,
+          "buyTrades": 2,
+          "sellTrades": 0,
+          "buyBnb": 0.94,
+          "sellBnb": 0,
+          "wallets": 2,
+          "blocks": 2.5,
+          "tradesPerBlock": 1,
+          "oneBlockPct": 50,
+          "firstBlockBuyWallets": 1,
+          "firstBlockBuyBnb": 0.53,
+          "changePct": 0.01,
+          "maxRisePct": 1.67,
+          "buyTradesSharePct": 100,
+          "ranges": {
+            "trades": "1.00–6.00",
+            "wallets": "1.00–4.00",
+            "buyBnb": "0.00–1.95",
+            "changePct": "-20.32–15.42"
+          }
+        },
+        "trend": {
+          "timeToPeakSec": 1064.5,
+          "peakBar1m": 17.5,
+          "bars1mCount": 79.5,
+          "upBarsBeforePeak": 10,
+          "downBarsBeforePeak": 1.5,
+          "maxDrawdownBeforePeakPct": 13.32,
+          "pullbackCount20": 0,
+          "secondLegPct": 0,
+          "maxConsecutiveUp": 4.5,
+          "bars5mCount": 28.5,
+          "peakBar5m": 3,
+          "post60PriceGainToPeakPct": 831.62,
+          "post60ToPeakSec": 1004.5,
+          "drawdownFromPeakPct": -42.08,
+          "finalGainPct": 426.88,
+          "maxGainPct": 741.59,
+          "durationSec": 111881.5,
+          "timeToPeakRangeSec": "612.00–65046.00",
+          "maxGainRangePct": "501.97–1163.44"
+        }
+      },
+      "featureA": {
+        "n": 0,
+        "first60s": {
+          "trades": null,
+          "buyTrades": null,
+          "sellTrades": null,
+          "buyBnb": null,
+          "sellBnb": null,
+          "wallets": null,
+          "blocks": null,
+          "tradesPerBlock": null,
+          "oneBlockPct": null,
+          "firstBlockBuyWallets": null,
+          "firstBlockBuyBnb": null,
+          "changePct": null,
+          "maxRisePct": null,
+          "buyTradesSharePct": null,
+          "ranges": {
+            "trades": null,
+            "wallets": null,
+            "buyBnb": null,
+            "changePct": null
+          }
+        },
+        "trend": {
+          "timeToPeakSec": null,
+          "peakBar1m": null,
+          "bars1mCount": null,
+          "upBarsBeforePeak": null,
+          "downBarsBeforePeak": null,
+          "maxDrawdownBeforePeakPct": null,
+          "pullbackCount20": null,
+          "secondLegPct": null,
+          "maxConsecutiveUp": null,
+          "bars5mCount": null,
+          "peakBar5m": null,
+          "post60PriceGainToPeakPct": null,
+          "post60ToPeakSec": null,
+          "drawdownFromPeakPct": null,
+          "finalGainPct": null,
+          "maxGainPct": null,
+          "durationSec": null,
+          "timeToPeakRangeSec": null,
+          "maxGainRangePct": null
+        }
+      },
+      "featureB": {
+        "n": 2,
+        "first60s": {
+          "trades": 5.5,
+          "buyTrades": 3,
+          "sellTrades": 2.5,
+          "buyBnb": 1.56,
+          "sellBnb": 1.19,
+          "wallets": 3,
+          "blocks": 4.5,
+          "tradesPerBlock": 1.25,
+          "oneBlockPct": 35,
+          "firstBlockBuyWallets": 2,
+          "firstBlockBuyBnb": 1.08,
+          "changePct": -10.15,
+          "maxRisePct": 23.88,
+          "buyTradesSharePct": 53.34,
+          "ranges": {
+            "trades": "5.00–6.00",
+            "wallets": "2.00–4.00",
+            "buyBnb": "1.16–1.95",
+            "changePct": "-20.32–0.01"
+          }
+        },
+        "trend": {
+          "timeToPeakSec": 1759,
+          "peakBar1m": 29,
+          "bars1mCount": 232.5,
+          "upBarsBeforePeak": 11,
+          "downBarsBeforePeak": 3.5,
+          "maxDrawdownBeforePeakPct": 31.07,
+          "pullbackCount20": 0.5,
+          "secondLegPct": 0,
+          "maxConsecutiveUp": 6.5,
+          "bars5mCount": 117,
+          "peakBar5m": 5.5,
+          "post60PriceGainToPeakPct": 661.01,
+          "post60ToPeakSec": 1699,
+          "drawdownFromPeakPct": -85.79,
+          "finalGainPct": -5.55,
+          "maxGainPct": 567.56,
+          "durationSec": 226787.5,
+          "timeToPeakRangeSec": "612.00–2906.00",
+          "maxGainRangePct": "501.97–633.14"
+        }
+      },
+      "featureD3": {
+        "n": 6,
+        "first60s": {
+          "trades": 2,
+          "buyTrades": 2,
+          "sellTrades": 0,
+          "buyBnb": 0.5,
+          "sellBnb": 0,
+          "wallets": 2,
+          "blocks": 2,
+          "tradesPerBlock": 1,
+          "oneBlockPct": 50,
+          "firstBlockBuyWallets": 1,
+          "firstBlockBuyBnb": 0.18,
+          "changePct": 0.37,
+          "maxRisePct": 1.07,
+          "buyTradesSharePct": 100,
+          "ranges": {
+            "trades": "1.00–5.00",
+            "wallets": "1.00–3.00",
+            "buyBnb": "0.00–1.20",
+            "changePct": "0.00–15.42"
+          }
+        },
+        "trend": {
+          "timeToPeakSec": 1064.5,
+          "peakBar1m": 17.5,
+          "bars1mCount": 49.5,
+          "upBarsBeforePeak": 9,
+          "downBarsBeforePeak": 1,
+          "maxDrawdownBeforePeakPct": 12.64,
+          "pullbackCount20": 0,
+          "secondLegPct": 0,
+          "maxConsecutiveUp": 3.5,
+          "bars5mCount": 17.5,
+          "peakBar5m": 3,
+          "post60PriceGainToPeakPct": 877.95,
+          "post60ToPeakSec": 1004.5,
+          "drawdownFromPeakPct": 0,
+          "finalGainPct": 888.58,
+          "maxGainPct": 888.52,
+          "durationSec": 28133,
+          "timeToPeakRangeSec": "768.00–65046.00",
+          "maxGainRangePct": "537.93–1163.44"
+        }
+      }
+    },
+    {
+      "shape": "choppy_wave",
+      "shapeLabel": "震荡上行（回撤大/方向反复）",
+      "n": 1,
+      "A": 0,
+      "B": 1,
+      "D3": 0,
+      "recallPct": 0,
+      "featureAll": {
+        "n": 1,
+        "first60s": {
+          "trades": 84,
+          "buyTrades": 55,
+          "sellTrades": 29,
+          "buyBnb": 8.33,
+          "sellBnb": 4.41,
+          "wallets": 58,
+          "blocks": 42,
+          "tradesPerBlock": 2,
+          "oneBlockPct": 1.19,
+          "firstBlockBuyWallets": 1,
+          "firstBlockBuyBnb": 0.2,
+          "changePct": 139.27,
+          "maxRisePct": 161.57,
+          "buyTradesSharePct": 65.48,
+          "ranges": {
+            "trades": "84.00–84.00",
+            "wallets": "58.00–58.00",
+            "buyBnb": "8.33–8.33",
+            "changePct": "139.27–139.27"
+          }
+        },
+        "trend": {
+          "timeToPeakSec": 151,
+          "peakBar1m": 2,
+          "bars1mCount": 60,
+          "upBarsBeforePeak": 2,
+          "downBarsBeforePeak": 1,
+          "maxDrawdownBeforePeakPct": 53.56,
+          "pullbackCount20": 1,
+          "secondLegPct": 0,
+          "maxConsecutiveUp": 2,
+          "bars5mCount": 27,
+          "peakBar5m": 0,
+          "post60PriceGainToPeakPct": 160.45,
+          "post60ToPeakSec": 91,
+          "drawdownFromPeakPct": -84.84,
+          "finalGainPct": -5.51,
+          "maxGainPct": 523.18,
+          "durationSec": 253485,
+          "timeToPeakRangeSec": "151.00–151.00",
+          "maxGainRangePct": "523.18–523.18"
+        }
+      },
+      "featureA": {
+        "n": 0,
+        "first60s": {
+          "trades": null,
+          "buyTrades": null,
+          "sellTrades": null,
+          "buyBnb": null,
+          "sellBnb": null,
+          "wallets": null,
+          "blocks": null,
+          "tradesPerBlock": null,
+          "oneBlockPct": null,
+          "firstBlockBuyWallets": null,
+          "firstBlockBuyBnb": null,
+          "changePct": null,
+          "maxRisePct": null,
+          "buyTradesSharePct": null,
+          "ranges": {
+            "trades": null,
+            "wallets": null,
+            "buyBnb": null,
+            "changePct": null
+          }
+        },
+        "trend": {
+          "timeToPeakSec": null,
+          "peakBar1m": null,
+          "bars1mCount": null,
+          "upBarsBeforePeak": null,
+          "downBarsBeforePeak": null,
+          "maxDrawdownBeforePeakPct": null,
+          "pullbackCount20": null,
+          "secondLegPct": null,
+          "maxConsecutiveUp": null,
+          "bars5mCount": null,
+          "peakBar5m": null,
+          "post60PriceGainToPeakPct": null,
+          "post60ToPeakSec": null,
+          "drawdownFromPeakPct": null,
+          "finalGainPct": null,
+          "maxGainPct": null,
+          "durationSec": null,
+          "timeToPeakRangeSec": null,
+          "maxGainRangePct": null
+        }
+      },
+      "featureB": {
+        "n": 1,
+        "first60s": {
+          "trades": 84,
+          "buyTrades": 55,
+          "sellTrades": 29,
+          "buyBnb": 8.33,
+          "sellBnb": 4.41,
+          "wallets": 58,
+          "blocks": 42,
+          "tradesPerBlock": 2,
+          "oneBlockPct": 1.19,
+          "firstBlockBuyWallets": 1,
+          "firstBlockBuyBnb": 0.2,
+          "changePct": 139.27,
+          "maxRisePct": 161.57,
+          "buyTradesSharePct": 65.48,
+          "ranges": {
+            "trades": "84.00–84.00",
+            "wallets": "58.00–58.00",
+            "buyBnb": "8.33–8.33",
+            "changePct": "139.27–139.27"
+          }
+        },
+        "trend": {
+          "timeToPeakSec": 151,
+          "peakBar1m": 2,
+          "bars1mCount": 60,
+          "upBarsBeforePeak": 2,
+          "downBarsBeforePeak": 1,
+          "maxDrawdownBeforePeakPct": 53.56,
+          "pullbackCount20": 1,
+          "secondLegPct": 0,
+          "maxConsecutiveUp": 2,
+          "bars5mCount": 27,
+          "peakBar5m": 0,
+          "post60PriceGainToPeakPct": 160.45,
+          "post60ToPeakSec": 91,
+          "drawdownFromPeakPct": -84.84,
+          "finalGainPct": -5.51,
+          "maxGainPct": 523.18,
+          "durationSec": 253485,
+          "timeToPeakRangeSec": "151.00–151.00",
+          "maxGainRangePct": "523.18–523.18"
+        }
+      },
+      "featureD3": {
+        "n": 0,
+        "first60s": {
+          "trades": null,
+          "buyTrades": null,
+          "sellTrades": null,
+          "buyBnb": null,
+          "sellBnb": null,
+          "wallets": null,
+          "blocks": null,
+          "tradesPerBlock": null,
+          "oneBlockPct": null,
+          "firstBlockBuyWallets": null,
+          "firstBlockBuyBnb": null,
+          "changePct": null,
+          "maxRisePct": null,
+          "buyTradesSharePct": null,
+          "ranges": {
+            "trades": null,
+            "wallets": null,
+            "buyBnb": null,
+            "changePct": null
+          }
+        },
+        "trend": {
+          "timeToPeakSec": null,
+          "peakBar1m": null,
+          "bars1mCount": null,
+          "upBarsBeforePeak": null,
+          "downBarsBeforePeak": null,
+          "maxDrawdownBeforePeakPct": null,
+          "pullbackCount20": null,
+          "secondLegPct": null,
+          "maxConsecutiveUp": null,
+          "bars5mCount": null,
+          "peakBar5m": null,
+          "post60PriceGainToPeakPct": null,
+          "post60ToPeakSec": null,
+          "drawdownFromPeakPct": null,
+          "finalGainPct": null,
+          "maxGainPct": null,
+          "durationSec": null,
+          "timeToPeakRangeSec": null,
+          "maxGainRangePct": null
+        }
+      }
+    }
+  ],
+  "A": {
+    "n": 31,
+    "feature": {
+      "n": 31,
+      "first60s": {
+        "trades": 125,
+        "buyTrades": 104,
+        "sellTrades": 33,
+        "buyBnb": 14.09,
+        "sellBnb": 4.37,
+        "wallets": 78,
+        "blocks": 60,
+        "tradesPerBlock": 2.5,
+        "oneBlockPct": 1.33,
+        "firstBlockBuyWallets": 2,
+        "firstBlockBuyBnb": 0.77,
+        "changePct": 232.74,
+        "maxRisePct": 270.92,
+        "buyTradesSharePct": 71.6,
+        "ranges": {
+          "trades": "24.00–442.00",
+          "wallets": "19.00–178.00",
+          "buyBnb": "3.06–36.69",
+          "changePct": "47.93–1126.06"
+        }
+      },
+      "trend": {
+        "timeToPeakSec": 405,
+        "peakBar1m": 6,
+        "bars1mCount": 40,
+        "upBarsBeforePeak": 5,
+        "downBarsBeforePeak": 3,
+        "maxDrawdownBeforePeakPct": 16.39,
+        "pullbackCount20": 0,
+        "secondLegPct": 45.2,
+        "maxConsecutiveUp": 3,
+        "bars5mCount": 12,
+        "peakBar5m": 1,
+        "post60PriceGainToPeakPct": 185.69,
+        "post60ToPeakSec": 345,
+        "drawdownFromPeakPct": 0,
+        "finalGainPct": 1000.36,
+        "maxGainPct": 975.19,
+        "durationSec": 3500,
+        "timeToPeakRangeSec": "9.00–334097.00",
+        "maxGainRangePct": "544.61–1195.86"
+      }
+    },
+    "byPointType": [
+      [
+        "mm_early_organic_momentum",
+        17
+      ],
+      [
+        "high_hold_retail",
+        4
+      ],
+      [
+        "mm_early_confirm",
+        3
+      ],
+      [
+        "high_momentum_cool_turnover",
+        3
+      ],
+      [
+        "market_maker_regular_pit",
+        2
+      ],
+      [
+        "market_maker_late_pit",
+        1
+      ],
+      [
+        "market_maker_rhythm_pit",
+        1
+      ]
+    ],
+    "byLeg": [
+      [
+        "高点回撤锁利-即刻全清",
+        12
+      ],
+      [
+        "尖刺上涨-冲高落袋1卡 + 毕业事件全清",
+        4
+      ],
+      [
+        "下跌止损A-趋势确认全清",
+        3
+      ],
+      [
+        "尖刺上涨-冲高落袋1卡 + 收益100%止盈-回踩落袋1卡 + 高点回撤锁利-即刻全清",
+        2
+      ],
+      [
+        "断流止损-无成交超时55s全清（稀疏盘豁免：没热∧没人卖∧人少 → 120s）",
+        2
+      ],
+      [
+        "尖刺上涨-冲高落袋1卡 + 毕业止盈①-进度90%卖半 + 收益100%止盈-回踩落袋1卡",
+        1
+      ],
+      [
+        "做市币无新买盘离场(成交后 5.3s 累计外部买 0.012B)",
+        1
+      ],
+      [
+        "收益100%止盈-回踩落袋1卡 + 高点回撤锁利-即刻全清",
+        1
+      ],
+      [
+        "毕业事件全清",
+        1
+      ],
+      [
+        "下跌止损B-短腿深跌全清",
+        1
+      ],
+      [
+        "收益100%止盈-回踩落袋1卡 + 毕业事件全清",
+        1
+      ],
+      [
+        "尖刺上涨-冲高落袋1卡 + 收益100%止盈-回踩落袋1卡 + 毕业事件全清",
+        1
+      ],
+      [
+        "尖刺上涨-冲高落袋1卡 + 收益100%止盈-回踩落袋1卡",
+        1
+      ]
+    ],
+    "byShape": [
+      [
+        "pullback_relaunch",
+        14
+      ],
+      [
+        "instant_spike",
+        8
+      ],
+      [
+        "fast_ladder",
+        7
+      ],
+      [
+        "steady_climb",
+        2
+      ]
+    ],
+    "byPlatform": [
+      [
+        "flap",
+        30
+      ],
+      [
+        "fourmeme",
+        1
+      ]
+    ],
+    "byWindow": [
+      [
+        "w1",
+        19
+      ],
+      [
+        "w0",
+        12
+      ]
+    ],
+    "realized": {
+      "method": "放行/已买金狗 = 基线实验 A 桶金狗（实验实际成交买入）；band ROI 为票级等权平均已实现 ROI（每票成本0.2 BNB）；exTop1/exTop2 按 pnlBnb 剔除最大盈利票；相对指标用 tickAtEntry 价（wss_price_ticks.price_bnb）基准（trade.unit_price 与 tick 价口径不同，仅留档 tradeFillUnitPrice）；分类：peak_before_entry=ATH 在买入前且买入后峰值 <50%；failed_stop_loss_reversal=止损/断流后亏损且金狗在卖出后；sell_leg_truncated=金狗未在持仓内兑现或兑现后仍负（MFE 足够/卖腿截断）；real_capture=持仓内达到 ≥500% 且盈利退出。",
+      "w0": {
+        "windowKey": "w0",
+        "band": {
+          "n": 12,
+          "wins": 8,
+          "winRatePct": 66.67,
+          "avgRoiPct": 68.16,
+          "medianRoiPct": 28.42,
+          "totalPnlBnb": 1.61,
+          "totalCostBnb": 2.4,
+          "roiPct": 67.08
+        },
+        "exTop1": {
+          "n": 11,
+          "wins": 7,
+          "winRatePct": 63.64,
+          "avgRoiPct": 53.75,
+          "medianRoiPct": 20.48,
+          "totalPnlBnb": 1.16,
+          "totalCostBnb": 2.2,
+          "roiPct": 52.73
+        },
+        "exTop2": {
+          "n": 10,
+          "wins": 6,
+          "winRatePct": 60,
+          "avgRoiPct": 38.95,
+          "medianRoiPct": 18.73,
+          "totalPnlBnb": 0.76,
+          "totalCostBnb": 2,
+          "roiPct": 38
+        },
+        "classificationCounts": {
+          "sell_leg_truncated": 4,
+          "real_capture": 5,
+          "failed_stop_loss_reversal": 3
+        }
+      },
+      "w1": {
+        "windowKey": "w1",
+        "band": {
+          "n": 19,
+          "wins": 13,
+          "winRatePct": 68.42,
+          "avgRoiPct": 65.88,
+          "medianRoiPct": 47.87,
+          "totalPnlBnb": 2.51,
+          "totalCostBnb": 3.8,
+          "roiPct": 66.05
+        },
+        "exTop1": {
+          "n": 18,
+          "wins": 12,
+          "winRatePct": 66.67,
+          "avgRoiPct": 57.67,
+          "medianRoiPct": 44.61,
+          "totalPnlBnb": 2.08,
+          "totalCostBnb": 3.6,
+          "roiPct": 57.78
+        },
+        "exTop2": {
+          "n": 17,
+          "wins": 11,
+          "winRatePct": 64.71,
+          "avgRoiPct": 48.63,
+          "medianRoiPct": 41.34,
+          "totalPnlBnb": 1.66,
+          "totalCostBnb": 3.4,
+          "roiPct": 48.82
+        },
+        "classificationCounts": {
+          "real_capture": 11,
+          "failed_stop_loss_reversal": 4,
+          "sell_leg_truncated": 4
+        }
+      },
+      "combined": {
+        "band": {
+          "n": 31,
+          "wins": 21,
+          "winRatePct": 67.74,
+          "avgRoiPct": 66.76,
+          "medianRoiPct": 41.34,
+          "totalPnlBnb": 4.12,
+          "totalCostBnb": 6.2,
+          "roiPct": 66.45
+        },
+        "exTop1": {
+          "n": 30,
+          "wins": 20,
+          "winRatePct": 66.67,
+          "avgRoiPct": 61.43,
+          "medianRoiPct": 38.85,
+          "totalPnlBnb": 3.67,
+          "totalCostBnb": 6,
+          "roiPct": 61.17
+        },
+        "exTop2": {
+          "n": 29,
+          "wins": 19,
+          "winRatePct": 65.52,
+          "avgRoiPct": 56.19,
+          "medianRoiPct": 36.36,
+          "totalPnlBnb": 3.24,
+          "totalCostBnb": 5.8,
+          "roiPct": 55.86
+        },
+        "classificationCounts": {
+          "sell_leg_truncated": 8,
+          "real_capture": 16,
+          "failed_stop_loss_reversal": 7
+        }
+      },
+      "pt282Released": {
+        "band": {
+          "n": 6,
+          "wins": 5,
+          "winRatePct": 83.33,
+          "avgRoiPct": 102.17,
+          "medianRoiPct": 84.02,
+          "totalPnlBnb": 1.22,
+          "totalCostBnb": 1.2,
+          "roiPct": 101.67
+        },
+        "exTop1": {
+          "n": 5,
+          "wins": 4,
+          "winRatePct": 80,
+          "avgRoiPct": 77.29,
+          "medianRoiPct": 36.36,
+          "totalPnlBnb": 0.77,
+          "totalCostBnb": 1,
+          "roiPct": 77
+        },
+        "exTop2": {
+          "n": 4,
+          "wins": 3,
+          "winRatePct": 75,
+          "avgRoiPct": 43.22,
+          "medianRoiPct": 36.08,
+          "totalPnlBnb": 0.34,
+          "totalCostBnb": 0.8,
+          "roiPct": 42.5
+        },
+        "classificationCounts": {
+          "real_capture": 3,
+          "sell_leg_truncated": 2,
+          "failed_stop_loss_reversal": 1
+        }
+      },
+      "baselineOverall": {
+        "w0": {
+          "id": "a388c325-65c5-4768-9681-169f922089a7",
+          "name": "loop-20261220-1130Z-w0",
+          "start": "2026-12-18T01:30:00Z",
+          "end": "2026-12-20T01:30:00Z",
+          "n": 98,
+          "wins": 30,
+          "winRatePct": 30.61,
+          "roiPct": 2,
+          "pnlBnb": 0.391879,
+          "costBnb": 19.6
+        },
+        "w1": {
+          "id": "fdf6fa82-4bea-4faf-9bb4-c4ccea6e7b58",
+          "name": "loop-20261220-1130Z-w1",
+          "start": "2026-12-16T01:30:00Z",
+          "end": "2026-12-18T01:30:00Z",
+          "n": 101,
+          "wins": 39,
+          "winRatePct": 38.61,
+          "roiPct": 14,
+          "pnlBnb": 2.828689,
+          "costBnb": 20.2
+        }
+      }
+    }
+  },
+  "B": {
+    "n": 69,
+    "feature": {
+      "n": 69,
+      "first60s": {
+        "trades": 75,
+        "buyTrades": 54,
+        "sellTrades": 26,
+        "buyBnb": 7.11,
+        "sellBnb": 3.07,
+        "wallets": 50,
+        "blocks": 45,
+        "tradesPerBlock": 2,
+        "oneBlockPct": 1.67,
+        "firstBlockBuyWallets": 1,
+        "firstBlockBuyBnb": 0.48,
+        "changePct": 98.75,
+        "maxRisePct": 145.84,
+        "buyTradesSharePct": 65.06,
+        "ranges": {
+          "trades": "3.00–913.00",
+          "wallets": "2.00–330.00",
+          "buyBnb": "0.42–58.04",
+          "changePct": "-20.32–977.33"
+        }
+      },
+      "trend": {
+        "timeToPeakSec": 1141,
+        "peakBar1m": 19,
+        "bars1mCount": 117,
+        "upBarsBeforePeak": 12,
+        "downBarsBeforePeak": 6,
+        "maxDrawdownBeforePeakPct": 30.31,
+        "pullbackCount20": 1,
+        "secondLegPct": 62.3,
+        "maxConsecutiveUp": 4,
+        "bars5mCount": 44,
+        "peakBar5m": 3,
+        "post60PriceGainToPeakPct": 350.34,
+        "post60ToPeakSec": 1081,
+        "drawdownFromPeakPct": -76.98,
+        "finalGainPct": 69.58,
+        "maxGainPct": 805.92,
+        "durationSec": 78308,
+        "timeToPeakRangeSec": "9.00–158682.00",
+        "maxGainRangePct": "501.41–1390.57"
+      }
+    },
+    "primaryArms": [
+      [
+        "high_hold_60s_band",
+        22
+      ],
+      [
+        "high_hold_peak_dry",
+        12
+      ],
+      [
+        "mm_double_giant_block",
+        5
+      ],
+      [
+        "high_hold_thin_turnover",
+        4
+      ],
+      [
+        "mm_pulse_leg",
+        4
+      ],
+      [
+        "mm_heavy_sell_pressure",
+        3
+      ],
+      [
+        "mm_notorious_holder",
+        3
+      ],
+      [
+        "high_hold_long_gap",
+        3
+      ],
+      [
+        "mm_dev_partial_sell",
+        2
+      ],
+      [
+        "mm_tail_quiet",
+        1
+      ],
+      [
+        "mm_early_high_ath",
+        1
+      ],
+      [
+        "high_hold_gap90",
+        1
+      ],
+      [
+        "dev_unwound",
+        1
+      ],
+      [
+        "mm_multi_wallet_bundle",
+        1
+      ],
+      [
+        "high_hold_near_peak_high_cap",
+        1
+      ],
+      [
+        "mm_fast_block_pull",
+        1
+      ],
+      [
+        "mm_low_block_liquidity",
+        1
+      ],
+      [
+        "mm_machine_net_buy_heavy",
+        1
+      ],
+      [
+        "high_hold_ma60_deep_fall",
+        1
+      ],
+      [
+        "high_hold_holder_shrink",
+        1
+      ]
+    ],
+    "primaryFamily": [
+      [
+        "HHR门臂",
+        45
+      ],
+      [
+        "做市保护臂",
+        22
+      ],
+      [
+        "早买保护臂",
+        1
+      ],
+      [
+        "dev_unwound",
+        1
+      ]
+    ],
+    "shapeFamily": [
+      [
+        "pullback_relaunch|HHR",
+        35
+      ],
+      [
+        "instant_spike|mm",
+        8
+      ],
+      [
+        "pullback_relaunch|mm",
+        7
+      ],
+      [
+        "fast_ladder|mm",
+        5
+      ],
+      [
+        "fast_ladder|HHR",
+        4
+      ],
+      [
+        "steady_climb|HHR",
+        3
+      ],
+      [
+        "slow_heat|HHR",
+        2
+      ],
+      [
+        "pullback_relaunch|early",
+        1
+      ],
+      [
+        "instant_spike|dev_unwound",
+        1
+      ],
+      [
+        "instant_spike|HHR",
+        1
+      ],
+      [
+        "steady_climb|mm",
+        1
+      ],
+      [
+        "choppy_wave|mm",
+        1
+      ]
+    ],
+    "byShape": [
+      [
+        "pullback_relaunch",
+        43
+      ],
+      [
+        "instant_spike",
+        10
+      ],
+      [
+        "fast_ladder",
+        9
+      ],
+      [
+        "steady_climb",
+        4
+      ],
+      [
+        "slow_heat",
+        2
+      ],
+      [
+        "choppy_wave",
+        1
+      ]
+    ],
+    "byPointType": [
+      [
+        "high_hold_retail",
+        54
+      ],
+      [
+        "market_maker_regular_pit",
+        27
+      ],
+      [
+        "mm_early_confirm",
+        10
+      ],
+      [
+        "high_momentum_cool_turnover",
+        4
+      ],
+      [
+        "mm_early_organic_momentum",
+        3
+      ],
+      [
+        "market_maker_late_pit",
+        2
+      ]
+    ],
+    "soleEligible": 32,
+    "singleArmReleaseAll": [
+      {
+        "symbol": "埃隆·",
+        "address": "0xf30d2a828bbd8e9bf46fbaf8a814c23dc6907777",
+        "windowKey": "w0",
+        "arm": "mm_dev_partial_sell"
+      }
+    ]
+  },
+  "D3": {
+    "n": 39,
+    "feature": {
+      "n": 39,
+      "first60s": {
+        "trades": 27,
+        "buyTrades": 26,
+        "sellTrades": 1,
+        "buyBnb": 1.47,
+        "sellBnb": 0.07,
+        "wallets": 16,
+        "blocks": 11,
+        "tradesPerBlock": 1.65,
+        "oneBlockPct": 20,
+        "firstBlockBuyWallets": 1,
+        "firstBlockBuyBnb": 0.52,
+        "changePct": 15.42,
+        "maxRisePct": 25.29,
+        "buyTradesSharePct": 94.74,
+        "ranges": {
+          "trades": "1.00–145.00",
+          "wallets": "1.00–103.00",
+          "buyBnb": "0.00–30.05",
+          "changePct": "-21.35–1176.62"
+        }
+      },
+      "trend": {
+        "timeToPeakSec": 3828,
+        "peakBar1m": 63,
+        "bars1mCount": 55,
+        "upBarsBeforePeak": 27,
+        "downBarsBeforePeak": 7,
+        "maxDrawdownBeforePeakPct": 21.49,
+        "pullbackCount20": 1,
+        "secondLegPct": 48.7,
+        "maxConsecutiveUp": 5,
+        "bars5mCount": 13,
+        "peakBar5m": 12,
+        "post60PriceGainToPeakPct": 553.85,
+        "post60ToPeakSec": 3768,
+        "drawdownFromPeakPct": 0,
+        "finalGainPct": 927.01,
+        "maxGainPct": 991.34,
+        "durationSec": 4752,
+        "timeToPeakRangeSec": "10.00–186761.00",
+        "maxGainRangePct": "532.42–1349.49"
+      }
+    },
+    "byShape": [
+      [
+        "pullback_relaunch",
+        19
+      ],
+      [
+        "instant_spike",
+        6
+      ],
+      [
+        "slow_heat",
+        6
+      ],
+      [
+        "steady_climb",
+        4
+      ],
+      [
+        "fast_ladder",
+        4
+      ]
+    ],
+    "byWindow": [
+      [
+        "w1",
+        24
+      ],
+      [
+        "w0",
+        15
+      ]
+    ],
+    "byClass": [
+      {
+        "cls": "low_activity_slow_heat",
+        "n": 6,
+        "w0": 1,
+        "w1": 5,
+        "shapes": [
+          [
+            "slow_heat",
+            6
+          ]
+        ],
+        "feature": {
+          "n": 6,
+          "first60s": {
+            "trades": 2,
+            "buyTrades": 2,
+            "sellTrades": 0,
+            "buyBnb": 0.5,
+            "sellBnb": 0,
+            "wallets": 2,
+            "blocks": 2,
+            "tradesPerBlock": 1,
+            "oneBlockPct": 50,
+            "firstBlockBuyWallets": 1,
+            "firstBlockBuyBnb": 0.18,
+            "changePct": 0.37,
+            "maxRisePct": 1.07,
+            "buyTradesSharePct": 100,
+            "ranges": {
+              "trades": "1.00–5.00",
+              "wallets": "1.00–3.00",
+              "buyBnb": "0.00–1.20",
+              "changePct": "0.00–15.42"
+            }
+          },
+          "trend": {
+            "timeToPeakSec": 1064.5,
+            "peakBar1m": 17.5,
+            "bars1mCount": 49.5,
+            "upBarsBeforePeak": 9,
+            "downBarsBeforePeak": 1,
+            "maxDrawdownBeforePeakPct": 12.64,
+            "pullbackCount20": 0,
+            "secondLegPct": 0,
+            "maxConsecutiveUp": 3.5,
+            "bars5mCount": 17.5,
+            "peakBar5m": 3,
+            "post60PriceGainToPeakPct": 877.95,
+            "post60ToPeakSec": 1004.5,
+            "drawdownFromPeakPct": 0,
+            "finalGainPct": 888.58,
+            "maxGainPct": 888.52,
+            "durationSec": 28133,
+            "timeToPeakRangeSec": "768.00–65046.00",
+            "maxGainRangePct": "537.93–1163.44"
+          }
+        },
+        "symbols": [
+          {
+            "symbol": "Djungelskog",
+            "address": "0x0d3a335ae5257b57511dc2f7a05712f6d75e7777",
+            "windowKey": "w0",
+            "shape": "slow_heat",
+            "maxChangePct": 927.01,
+            "trades60": 3,
+            "wallets60": 3,
+            "buyBnb60": 0.85036,
+            "timeToPeakSec": 768
+          },
+          {
+            "symbol": "恩皮西",
+            "address": "0xb4230d77bc9b3c520e7fe7dbf6144832c19a7777",
+            "windowKey": "w1",
+            "shape": "slow_heat",
+            "maxChangePct": 1163.44,
+            "trades60": 5,
+            "wallets60": 3,
+            "buyBnb60": 0.151597,
+            "timeToPeakSec": 833
+          },
+          {
+            "symbol": "火羊",
+            "address": "0xa453df7cb863a9422746f63c2b6fda89967a7777",
+            "windowKey": "w1",
+            "shape": "slow_heat",
+            "maxChangePct": 1109.18,
+            "trades60": 1,
+            "wallets60": 1,
+            "buyBnb60": 0.0015,
+            "timeToPeakSec": 982
+          },
+          {
+            "symbol": "RSG",
+            "address": "0x79ac9945818c63654fa860f199ff0814de167777",
+            "windowKey": "w1",
+            "shape": "slow_heat",
+            "maxChangePct": 850.03,
+            "trades60": 2,
+            "wallets60": 2,
+            "buyBnb60": 1.200769,
+            "timeToPeakSec": 55284
+          },
+          {
+            "symbol": "春晚不打羊",
+            "address": "0x25c7b164fb515490ce7fb5647b5406386cc27777",
+            "windowKey": "w1",
+            "shape": "slow_heat",
+            "maxChangePct": 551.83,
+            "trades60": 1,
+            "wallets60": 1,
+            "buyBnb60": 0.0005,
+            "timeToPeakSec": 65046
+          },
+          {
+            "symbol": "善绵绵",
+            "address": "0x8c404241312bcb2bad68033f26403472d07d7777",
+            "windowKey": "w1",
+            "shape": "slow_heat",
+            "maxChangePct": 537.93,
+            "trades60": 2,
+            "wallets60": 2,
+            "buyBnb60": 1.030752,
+            "timeToPeakSec": 1147
+          }
+        ]
+      },
+      {
+        "cls": "low_activity_pullback",
+        "n": 11,
+        "w0": 5,
+        "w1": 6,
+        "shapes": [
+          [
+            "pullback_relaunch",
+            11
+          ]
+        ],
+        "feature": {
+          "n": 11,
+          "first60s": {
+            "trades": 3,
+            "buyTrades": 3,
+            "sellTrades": 0,
+            "buyBnb": 0.8,
+            "sellBnb": 0,
+            "wallets": 3,
+            "blocks": 2,
+            "tradesPerBlock": 1.25,
+            "oneBlockPct": 66.67,
+            "firstBlockBuyWallets": 1,
+            "firstBlockBuyBnb": 0.41,
+            "changePct": 1.72,
+            "maxRisePct": 1.72,
+            "buyTradesSharePct": 100,
+            "ranges": {
+              "trades": "1.00–12.00",
+              "wallets": "1.00–9.00",
+              "buyBnb": "0.00–4.21",
+              "changePct": "0.00–46.91"
+            }
+          },
+          "trend": {
+            "timeToPeakSec": 61652,
+            "peakBar1m": 1027,
+            "bars1mCount": 285,
+            "upBarsBeforePeak": 65,
+            "downBarsBeforePeak": 28,
+            "maxDrawdownBeforePeakPct": 30.86,
+            "pullbackCount20": 2,
+            "secondLegPct": 100,
+            "maxConsecutiveUp": 6,
+            "bars5mCount": 139,
+            "peakBar5m": 205,
+            "post60PriceGainToPeakPct": 910.67,
+            "post60ToPeakSec": 61592,
+            "drawdownFromPeakPct": 0,
+            "finalGainPct": 910.67,
+            "maxGainPct": 991.34,
+            "durationSec": 74060,
+            "timeToPeakRangeSec": "4752.00–186761.00",
+            "maxGainRangePct": "542.41–1317.25"
+          }
+        },
+        "symbols": [
+          {
+            "symbol": "币安不打烊",
+            "address": "0x3b2b0439b755faf88e10d8c96ecbbf2dfc147777",
+            "windowKey": "w0",
+            "shape": "pullback_relaunch",
+            "maxChangePct": 1195.94,
+            "trades60": 3,
+            "wallets60": 3,
+            "buyBnb60": 0.0647,
+            "timeToPeakSec": 20444
+          },
+          {
+            "symbol": "不打羊就不打烊",
+            "address": "0x35af26380c7261a77b27d7e56b57c88f1a587777",
+            "windowKey": "w0",
+            "shape": "pullback_relaunch",
+            "maxChangePct": 1010.6,
+            "trades60": 5,
+            "wallets60": 5,
+            "buyBnb60": 1.468554,
+            "timeToPeakSec": 17038
+          },
+          {
+            "symbol": "WAJ",
+            "address": "0xa411a9d93dc4b02ab695453729927fab61057777",
+            "windowKey": "w0",
+            "shape": "pullback_relaunch",
+            "maxChangePct": 866.76,
+            "trades60": 1,
+            "wallets60": 1,
+            "buyBnb60": 1,
+            "timeToPeakSec": 4752
+          },
+          {
+            "symbol": "羊光大道",
+            "address": "0x801f48c3ee85b65f2541faa9ed026d3e9d907777",
+            "windowKey": "w0",
+            "shape": "pullback_relaunch",
+            "maxChangePct": 634.57,
+            "trades60": 5,
+            "wallets60": 5,
+            "buyBnb60": 0.800363,
+            "timeToPeakSec": 69473
+          },
+          {
+            "symbol": "Santa",
+            "address": "0xb497dd1b52eeec89c2b35270730487cb70607777",
+            "windowKey": "w0",
+            "shape": "pullback_relaunch",
+            "maxChangePct": 552.38,
+            "trades60": 1,
+            "wallets60": 1,
+            "buyBnb60": 0.722958,
+            "timeToPeakSec": 5986
+          },
+          {
+            "symbol": "喜气洋洋",
+            "address": "0x79da8e49da3c4068c633404947e56c7151ed4444",
+            "windowKey": "w1",
+            "shape": "pullback_relaunch",
+            "maxChangePct": 1317.25,
+            "trades60": 1,
+            "wallets60": 1,
+            "buyBnb60": 0.260392,
+            "timeToPeakSec": 74060
+          },
+          {
+            "symbol": "咩咩羊",
+            "address": "0xf131160fdce2b0e6a6c4196177fcad5f6a837777",
+            "windowKey": "w1",
+            "shape": "pullback_relaunch",
+            "maxChangePct": 1109.31,
+            "trades60": 10,
+            "wallets60": 7,
+            "buyBnb60": 0.950592,
+            "timeToPeakSec": 26611
+          },
+          {
+            "symbol": "绵绵吉祥喜气洋洋",
+            "address": "0x1ecb62fa38df6f2d7fbf08d4b8c2bd8044ff7777",
+            "windowKey": "w1",
+            "shape": "pullback_relaunch",
+            "maxChangePct": 1010.45,
+            "trades60": 12,
+            "wallets60": 9,
+            "buyBnb60": 4.207458,
+            "timeToPeakSec": 61652
+          },
+          {
+            "symbol": "春晚不打羊",
+            "address": "0xe413ef33afae62b434cdb5c1435ac69bc82c7777",
+            "windowKey": "w1",
+            "shape": "pullback_relaunch",
+            "maxChangePct": 991.34,
+            "trades60": 1,
+            "wallets60": 1,
+            "buyBnb60": 0.0005,
+            "timeToPeakSec": 159623
+          },
+          {
+            "symbol": "像素谷",
+            "address": "0xd03c0244975e27a9cdf1f58f11b8c9ac9f027777",
+            "windowKey": "w1",
+            "shape": "pullback_relaunch",
+            "maxChangePct": 910.67,
+            "trades60": 1,
+            "wallets60": 1,
+            "buyBnb60": 0.998399,
+            "timeToPeakSec": 143409
+          },
+          {
+            "symbol": "领头羊",
+            "address": "0xbf9efbf34f06b82bde896f59cdb29468a4e97777",
+            "windowKey": "w1",
+            "shape": "pullback_relaunch",
+            "maxChangePct": 542.41,
+            "trades60": 4,
+            "wallets60": 4,
+            "buyBnb60": 0.179652,
+            "timeToPeakSec": 186761
+          }
+        ]
+      },
+      {
+        "cls": "high_activity_spike_ladder",
+        "n": 10,
+        "w0": 2,
+        "w1": 8,
+        "shapes": [
+          [
+            "instant_spike",
+            6
+          ],
+          [
+            "fast_ladder",
+            4
+          ]
+        ],
+        "feature": {
+          "n": 10,
+          "first60s": {
+            "trades": 89,
+            "buyTrades": 64.5,
+            "sellTrades": 16.5,
+            "buyBnb": 14.74,
+            "sellBnb": 3.77,
+            "wallets": 60,
+            "blocks": 25.5,
+            "tradesPerBlock": 2.69,
+            "oneBlockPct": 4.12,
+            "firstBlockBuyWallets": 4.5,
+            "firstBlockBuyBnb": 1.67,
+            "changePct": 470.31,
+            "maxRisePct": 470.31,
+            "buyTradesSharePct": 84.5,
+            "ranges": {
+              "trades": "9.00–145.00",
+              "wallets": "7.00–103.00",
+              "buyBnb": "1.30–30.05",
+              "changePct": "-21.35–1176.62"
+            }
+          },
+          "trend": {
+            "timeToPeakSec": 67.5,
+            "peakBar1m": 0.5,
+            "bars1mCount": 1.5,
+            "upBarsBeforePeak": 1,
+            "downBarsBeforePeak": 0,
+            "maxDrawdownBeforePeakPct": 0,
+            "pullbackCount20": 0,
+            "secondLegPct": 0,
+            "maxConsecutiveUp": 1,
+            "bars5mCount": 1,
+            "peakBar5m": 0,
+            "post60PriceGainToPeakPct": 112.2,
+            "post60ToPeakSec": 7.5,
+            "drawdownFromPeakPct": 0,
+            "finalGainPct": 1085.88,
+            "maxGainPct": 1085.88,
+            "durationSec": 67.5,
+            "timeToPeakRangeSec": "10.00–221.00",
+            "maxGainRangePct": "652.95–1176.62"
+          }
+        },
+        "symbols": [
+          {
+            "symbol": "电子羊",
+            "address": "0x8538cdd6fd820cee7d89a39673c34f6fda007777",
+            "windowKey": "w0",
+            "shape": "instant_spike",
+            "maxChangePct": 1176.62,
+            "trades60": 73,
+            "wallets60": 58,
+            "buyBnb60": 20.809509,
+            "timeToPeakSec": 22
+          },
+          {
+            "symbol": "Plink",
+            "address": "0xc423edb39a6ca119d747b0ed5174e532dc2e7777",
+            "windowKey": "w0",
+            "shape": "fast_ladder",
+            "maxChangePct": 1130.5,
+            "trades60": 115,
+            "wallets60": 64,
+            "buyBnb60": 12.823397,
+            "timeToPeakSec": 213
+          },
+          {
+            "symbol": "你放羊过来",
+            "address": "0xce257a2d3af5b854c918781309bb57e1bff47777",
+            "windowKey": "w1",
+            "shape": "fast_ladder",
+            "maxChangePct": 1169.11,
+            "trades60": 103,
+            "wallets60": 62,
+            "buyBnb60": 11.72598,
+            "timeToPeakSec": 211
+          },
+          {
+            "symbol": "SFM",
+            "address": "0xd7ab9513476ec7f2a27b1d5965ddcfe771637777",
+            "windowKey": "w1",
+            "shape": "fast_ladder",
+            "maxChangePct": 1148.8,
+            "trades60": 50,
+            "wallets60": 38,
+            "buyBnb60": 6.835084,
+            "timeToPeakSec": 221
+          },
+          {
+            "symbol": "美祥善",
+            "address": "0xf6e92c8e808979bbc470f3d0dd54f29b2e7a7777",
+            "windowKey": "w1",
+            "shape": "instant_spike",
+            "maxChangePct": 1122.04,
+            "trades60": 145,
+            "wallets60": 92,
+            "buyBnb60": 30.047505,
+            "timeToPeakSec": 10
+          },
+          {
+            "symbol": "YZ",
+            "address": "0x8b03369ced70662b26b06cbf5f771e00b2e67777",
+            "windowKey": "w1",
+            "shape": "instant_spike",
+            "maxChangePct": 1049.72,
+            "trades60": 105,
+            "wallets60": 103,
+            "buyBnb60": 16.664672,
+            "timeToPeakSec": 30
+          },
+          {
+            "symbol": "美绵绵祥绵绵善绵绵",
+            "address": "0x0ca370ec2eb339e9e6b98be18f8b1382642c7777",
+            "windowKey": "w1",
+            "shape": "instant_spike",
+            "maxChangePct": 922.31,
+            "trades60": 9,
+            "wallets60": 7,
+            "buyBnb60": 1.302677,
+            "timeToPeakSec": 105
+          },
+          {
+            "symbol": "K线上羊",
+            "address": "0xf36eaafe8d5150d2f3d3bdeb6a92ceebc1637777",
+            "windowKey": "w1",
+            "shape": "instant_spike",
+            "maxChangePct": 752.99,
+            "trades60": 58,
+            "wallets60": 56,
+            "buyBnb60": 17.143447,
+            "timeToPeakSec": 15
+          },
+          {
+            "symbol": "PI",
+            "address": "0x343bf4189679f77a0a507e3a76f7a4b5ecef7777",
+            "windowKey": "w1",
+            "shape": "fast_ladder",
+            "maxChangePct": 746.27,
+            "trades60": 75,
+            "wallets60": 40,
+            "buyBnb60": 10.685467,
+            "timeToPeakSec": 134
+          },
+          {
+            "symbol": "美祥善",
+            "address": "0x045556c6b2444e16387ea75065f4de24e0cc7777",
+            "windowKey": "w1",
+            "shape": "instant_spike",
+            "maxChangePct": 652.95,
+            "trades60": 139,
+            "wallets60": 76,
+            "buyBnb60": 26.962969,
+            "timeToPeakSec": 15
+          }
+        ]
+      },
+      {
+        "cls": "mid_high_pullback",
+        "n": 8,
+        "w0": 5,
+        "w1": 3,
+        "shapes": [
+          [
+            "pullback_relaunch",
+            8
+          ]
+        ],
+        "feature": {
+          "n": 8,
+          "first60s": {
+            "trades": 60.5,
+            "buyTrades": 39,
+            "sellTrades": 16.5,
+            "buyBnb": 5.45,
+            "sellBnb": 0.54,
+            "wallets": 29,
+            "blocks": 35,
+            "tradesPerBlock": 1.73,
+            "oneBlockPct": 2.21,
+            "firstBlockBuyWallets": 1,
+            "firstBlockBuyBnb": 0.53,
+            "changePct": 73.34,
+            "maxRisePct": 87.14,
+            "buyTradesSharePct": 72.58,
+            "ranges": {
+              "trades": "29.00–71.00",
+              "wallets": "16.00–51.00",
+              "buyBnb": "0.64–12.03",
+              "changePct": "4.52–469.76"
+            }
+          },
+          "trend": {
+            "timeToPeakSec": 3795.5,
+            "peakBar1m": 62.5,
+            "bars1mCount": 59,
+            "upBarsBeforePeak": 32.5,
+            "downBarsBeforePeak": 25.5,
+            "maxDrawdownBeforePeakPct": 48.26,
+            "pullbackCount20": 1,
+            "secondLegPct": 100,
+            "maxConsecutiveUp": 9.5,
+            "bars5mCount": 13,
+            "peakBar5m": 12,
+            "post60PriceGainToPeakPct": 552.13,
+            "post60ToPeakSec": 3735.5,
+            "drawdownFromPeakPct": 0,
+            "finalGainPct": 1050.93,
+            "maxGainPct": 1050.93,
+            "durationSec": 3795.5,
+            "timeToPeakRangeSec": "529.00–48393.00",
+            "maxGainRangePct": "586.91–1349.49"
+          }
+        },
+        "symbols": [
+          {
+            "symbol": "马始皇",
+            "address": "0x02eac8bca758e3f1176c7892ec5fb658ce9a7777",
+            "windowKey": "w0",
+            "shape": "pullback_relaunch",
+            "maxChangePct": 1192.19,
+            "trades60": 69,
+            "wallets60": 36,
+            "buyBnb60": 6.702639,
+            "timeToPeakSec": 529
+          },
+          {
+            "symbol": "ZGOAT",
+            "address": "0x0b00494577c64b852a3530bd2069ea88e1b67777",
+            "windowKey": "w0",
+            "shape": "pullback_relaunch",
+            "maxChangePct": 1068.69,
+            "trades60": 29,
+            "wallets60": 16,
+            "buyBnb60": 4.205598,
+            "timeToPeakSec": 3828
+          },
+          {
+            "symbol": "善绵绵",
+            "address": "0x59b97c48fb0bdf6bc43c4152ca3b0ca9f4b87777",
+            "windowKey": "w0",
+            "shape": "pullback_relaunch",
+            "maxChangePct": 1050.4,
+            "trades60": 38,
+            "wallets60": 28,
+            "buyBnb60": 7.132372,
+            "timeToPeakSec": 998
+          },
+          {
+            "symbol": "SPACESHEEP",
+            "address": "0x1143b5f1519658091c77284bf22e32e2503d7777",
+            "windowKey": "w0",
+            "shape": "pullback_relaunch",
+            "maxChangePct": 882.85,
+            "trades60": 65,
+            "wallets60": 51,
+            "buyBnb60": 12.032878,
+            "timeToPeakSec": 3763
+          },
+          {
+            "symbol": "Flap不打羊",
+            "address": "0xbb5efca18c3c101a27f54acc6208d79921687777",
+            "windowKey": "w0",
+            "shape": "pullback_relaunch",
+            "maxChangePct": 586.91,
+            "trades60": 67,
+            "wallets60": 28,
+            "buyBnb60": 0.635193,
+            "timeToPeakSec": 8230
+          },
+          {
+            "symbol": "TWO",
+            "address": "0x14eb8864d4a84a9bdf41e0fd05fd35a693f3ffff",
+            "windowKey": "w1",
+            "shape": "pullback_relaunch",
+            "maxChangePct": 1349.49,
+            "trades60": 38,
+            "wallets60": 35,
+            "buyBnb60": 9.284141,
+            "timeToPeakSec": 2924
+          },
+          {
+            "symbol": "未央央",
+            "address": "0x5e1885efd9bce971afee71c1300419abb2e57777",
+            "windowKey": "w1",
+            "shape": "pullback_relaunch",
+            "maxChangePct": 1051.47,
+            "trades60": 71,
+            "wallets60": 30,
+            "buyBnb60": 3.114379,
+            "timeToPeakSec": 20233
+          },
+          {
+            "symbol": "最牛逼的不打羊",
+            "address": "0x6d2d51e04fa66b92267273fb32ef8d5d29ea7777",
+            "windowKey": "w1",
+            "shape": "pullback_relaunch",
+            "maxChangePct": 726.23,
+            "trades60": 56,
+            "wallets60": 25,
+            "buyBnb60": 0.782073,
+            "timeToPeakSec": 48393
+          }
+        ]
+      },
+      {
+        "cls": "mid_high_steady",
+        "n": 4,
+        "w0": 2,
+        "w1": 2,
+        "shapes": [
+          [
+            "steady_climb",
+            4
+          ]
+        ],
+        "feature": {
+          "n": 4,
+          "first60s": {
+            "trades": 36,
+            "buyTrades": 28.5,
+            "sellTrades": 7,
+            "buyBnb": 2.77,
+            "sellBnb": 0.26,
+            "wallets": 25,
+            "blocks": 27.5,
+            "tradesPerBlock": 1.4,
+            "oneBlockPct": 2.96,
+            "firstBlockBuyWallets": 1,
+            "firstBlockBuyBnb": 0.05,
+            "changePct": 59.93,
+            "maxRisePct": 69.52,
+            "buyTradesSharePct": 86.72,
+            "ranges": {
+              "trades": "19.00–61.00",
+              "wallets": "16.00–47.00",
+              "buyBnb": "0.25–7.99",
+              "changePct": "6.06–409.01"
+            }
+          },
+          "trend": {
+            "timeToPeakSec": 8060.5,
+            "peakBar1m": 134,
+            "bars1mCount": 291,
+            "upBarsBeforePeak": 55,
+            "downBarsBeforePeak": 20.5,
+            "maxDrawdownBeforePeakPct": 17.28,
+            "pullbackCount20": 0,
+            "secondLegPct": 0,
+            "maxConsecutiveUp": 9.5,
+            "bars5mCount": 152,
+            "peakBar5m": 26,
+            "post60PriceGainToPeakPct": 490.66,
+            "post60ToPeakSec": 8000.5,
+            "drawdownFromPeakPct": -79.09,
+            "finalGainPct": 55.37,
+            "maxGainPct": 748.35,
+            "durationSec": 159315,
+            "timeToPeakRangeSec": "3616.00–86286.00",
+            "maxGainRangePct": "532.42–1179.91"
+          }
+        },
+        "symbols": [
+          {
+            "symbol": "币安人不打羊",
+            "address": "0x32e51de0ff6c307371ceac7383aec04ee0d87777",
+            "windowKey": "w0",
+            "shape": "steady_climb",
+            "maxChangePct": 1179.91,
+            "trades60": 61,
+            "wallets60": 47,
+            "buyBnb60": 3.476388,
+            "timeToPeakSec": 4473
+          },
+          {
+            "symbol": "币安不打羊",
+            "address": "0x1ba6cf2480a1d5e6388844ed954b7f1468557777",
+            "windowKey": "w0",
+            "shape": "steady_climb",
+            "maxChangePct": 758.79,
+            "trades60": 27,
+            "wallets60": 27,
+            "buyBnb60": 7.987281,
+            "timeToPeakSec": 86286
+          },
+          {
+            "symbol": "祥绵绵",
+            "address": "0xd257a47be9b7c7534573b5191863364e18487777",
+            "windowKey": "w1",
+            "shape": "steady_climb",
+            "maxChangePct": 737.9,
+            "trades60": 19,
+            "wallets60": 16,
+            "buyBnb60": 0.245824,
+            "timeToPeakSec": 11648
+          },
+          {
+            "symbol": "薅羊毛",
+            "address": "0xc5dbaea572235704c91dc2dc008912c1a2417777",
+            "windowKey": "w1",
+            "shape": "steady_climb",
+            "maxChangePct": 532.42,
+            "trades60": 45,
+            "wallets60": 23,
+            "buyBnb60": 2.059707,
+            "timeToPeakSec": 3616
+          }
+        ]
+      }
+    ]
+  },
+  "releasedSummary": {
+    "method": "放行/已买金狗 = 基线实验 A 桶金狗（实验实际成交买入）；band ROI 为票级等权平均已实现 ROI（每票成本0.2 BNB）；exTop1/exTop2 按 pnlBnb 剔除最大盈利票；相对指标用 tickAtEntry 价（wss_price_ticks.price_bnb）基准（trade.unit_price 与 tick 价口径不同，仅留档 tradeFillUnitPrice）；分类：peak_before_entry=ATH 在买入前且买入后峰值 <50%；failed_stop_loss_reversal=止损/断流后亏损且金狗在卖出后；sell_leg_truncated=金狗未在持仓内兑现或兑现后仍负（MFE 足够/卖腿截断）；real_capture=持仓内达到 ≥500% 且盈利退出。",
+    "w0": {
+      "windowKey": "w0",
+      "band": {
+        "n": 12,
+        "wins": 8,
+        "winRatePct": 66.67,
+        "avgRoiPct": 68.16,
+        "medianRoiPct": 28.42,
+        "totalPnlBnb": 1.61,
+        "totalCostBnb": 2.4,
+        "roiPct": 67.08
+      },
+      "exTop1": {
+        "n": 11,
+        "wins": 7,
+        "winRatePct": 63.64,
+        "avgRoiPct": 53.75,
+        "medianRoiPct": 20.48,
+        "totalPnlBnb": 1.16,
+        "totalCostBnb": 2.2,
+        "roiPct": 52.73
+      },
+      "exTop2": {
+        "n": 10,
+        "wins": 6,
+        "winRatePct": 60,
+        "avgRoiPct": 38.95,
+        "medianRoiPct": 18.73,
+        "totalPnlBnb": 0.76,
+        "totalCostBnb": 2,
+        "roiPct": 38
+      },
+      "classificationCounts": {
+        "sell_leg_truncated": 4,
+        "real_capture": 5,
+        "failed_stop_loss_reversal": 3
+      }
+    },
+    "w1": {
+      "windowKey": "w1",
+      "band": {
+        "n": 19,
+        "wins": 13,
+        "winRatePct": 68.42,
+        "avgRoiPct": 65.88,
+        "medianRoiPct": 47.87,
+        "totalPnlBnb": 2.51,
+        "totalCostBnb": 3.8,
+        "roiPct": 66.05
+      },
+      "exTop1": {
+        "n": 18,
+        "wins": 12,
+        "winRatePct": 66.67,
+        "avgRoiPct": 57.67,
+        "medianRoiPct": 44.61,
+        "totalPnlBnb": 2.08,
+        "totalCostBnb": 3.6,
+        "roiPct": 57.78
+      },
+      "exTop2": {
+        "n": 17,
+        "wins": 11,
+        "winRatePct": 64.71,
+        "avgRoiPct": 48.63,
+        "medianRoiPct": 41.34,
+        "totalPnlBnb": 1.66,
+        "totalCostBnb": 3.4,
+        "roiPct": 48.82
+      },
+      "classificationCounts": {
+        "real_capture": 11,
+        "failed_stop_loss_reversal": 4,
+        "sell_leg_truncated": 4
+      }
+    },
+    "combined": {
+      "band": {
+        "n": 31,
+        "wins": 21,
+        "winRatePct": 67.74,
+        "avgRoiPct": 66.76,
+        "medianRoiPct": 41.34,
+        "totalPnlBnb": 4.12,
+        "totalCostBnb": 6.2,
+        "roiPct": 66.45
+      },
+      "exTop1": {
+        "n": 30,
+        "wins": 20,
+        "winRatePct": 66.67,
+        "avgRoiPct": 61.43,
+        "medianRoiPct": 38.85,
+        "totalPnlBnb": 3.67,
+        "totalCostBnb": 6,
+        "roiPct": 61.17
+      },
+      "exTop2": {
+        "n": 29,
+        "wins": 19,
+        "winRatePct": 65.52,
+        "avgRoiPct": 56.19,
+        "medianRoiPct": 36.36,
+        "totalPnlBnb": 3.24,
+        "totalCostBnb": 5.8,
+        "roiPct": 55.86
+      },
+      "classificationCounts": {
+        "sell_leg_truncated": 8,
+        "real_capture": 16,
+        "failed_stop_loss_reversal": 7
+      }
+    },
+    "pt282Released": {
+      "band": {
+        "n": 6,
+        "wins": 5,
+        "winRatePct": 83.33,
+        "avgRoiPct": 102.17,
+        "medianRoiPct": 84.02,
+        "totalPnlBnb": 1.22,
+        "totalCostBnb": 1.2,
+        "roiPct": 101.67
+      },
+      "exTop1": {
+        "n": 5,
+        "wins": 4,
+        "winRatePct": 80,
+        "avgRoiPct": 77.29,
+        "medianRoiPct": 36.36,
+        "totalPnlBnb": 0.77,
+        "totalCostBnb": 1,
+        "roiPct": 77
+      },
+      "exTop2": {
+        "n": 4,
+        "wins": 3,
+        "winRatePct": 75,
+        "avgRoiPct": 43.22,
+        "medianRoiPct": 36.08,
+        "totalPnlBnb": 0.34,
+        "totalCostBnb": 0.8,
+        "roiPct": 42.5
+      },
+      "classificationCounts": {
+        "real_capture": 3,
+        "sell_leg_truncated": 2,
+        "failed_stop_loss_reversal": 1
+      }
+    },
+    "baselineOverall": {
+      "w0": {
+        "id": "a388c325-65c5-4768-9681-169f922089a7",
+        "name": "loop-20261220-1130Z-w0",
+        "start": "2026-12-18T01:30:00Z",
+        "end": "2026-12-20T01:30:00Z",
+        "n": 98,
+        "wins": 30,
+        "winRatePct": 30.61,
+        "roiPct": 2,
+        "pnlBnb": 0.391879,
+        "costBnb": 19.6
+      },
+      "w1": {
+        "id": "fdf6fa82-4bea-4faf-9bb4-c4ccea6e7b58",
+        "name": "loop-20261220-1130Z-w1",
+        "start": "2026-12-16T01:30:00Z",
+        "end": "2026-12-18T01:30:00Z",
+        "n": 101,
+        "wins": 39,
+        "winRatePct": 38.61,
+        "roiPct": 14,
+        "pnlBnb": 2.828689,
+        "costBnb": 20.2
+      }
+    }
+  }
+}

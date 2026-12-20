@@ -1,0 +1,330 @@
+{
+  "proposalId": "P-20261220-6",
+  "source": "sell_side",
+  "type": "policy_change",
+  "title": "bundlePumpExit 对 famous_hold 单独豁免（捆绑拉盘作弊离场腿不被 famous 在场门拦）",
+  "targetType": "all",
+  "mechanism": "bundlePumpExit 是作弊离场腿：入场后出现两个近邻捆绑拉盘簇（同块≥5钱包买入且合计≥0.2B、间距≤30s）且最新一笔 tick 是卖出、冷票（act15s<1.9B）、市值<27B 时全清。当前它仍走卖出过滤门层，会被 famous_hold 拦：famous_hold 的时间窗臂（180s 内 famous 大买）或状态臂（残余 famous 持仓>0 且 180s 内有任意买入）命中后，即使 famous 近 60s 已卖出 ≥0.4B（9 例中 5 例：树懒 1.36B / 何以绵绵 1.03B / Packz 0.72B / 富贵 0.64B / Besci 0.64B）也照样拦住，把已见顶的捆绑出货信号压成后来的 profitLockExit/下跌止损A/做市形态破位等更低价离场。五窗基线里 famous_hold 单独拦截（smart_hold 未拦/策略 skip/已基本卖出放行）的 bundlePumpExit 信号共 9 个唯一回合，全部 9 例后续离场价都低于被拦信号价（9/9），静态按被拦信号价成交的反事实增厚 +0.8115 BNB（recent w0+w1 5 例 +0.2678 BNB，w0/w1 全正）。本提案只在卖出门层给该腿豁免 famous_hold 一门，smart_hold 及其它门全部保留——famous+smart 双拦的 12 回合（含 w3 两例毕业大赢家 中式英语 −0.362B / 喜羊羊 −0.490B）不受影响。先例：T390 已对做市形态破位/破位下跌腿做过 famous_hold-only 豁免；T360 profitLockExit 也按签名豁免著名/聪明钱。",
+  "change": {
+    "files": [
+      "src/trading-engine/core/sell-gate-layer.js",
+      "test/_test_sell_gate_layer.cjs"
+    ],
+    "arm": "bundle_pump_famous_exempt",
+    "armAction": "add_famous_hold_exemption",
+    "signature": "触发腿 condition 含 entryBundleBuyClusters ∧ entryBundlePairGapSec（bundlePumpExit 签名）",
+    "description": "sell-gate-layer 新增 bundlePumpExit 腿签名判定；仅并入 famousExempt/famousHit 链（留痕 exempt=bundle_pump），famous 门行文案可注「捆绑拉盘作弊离场腿（T提案）」；smart_hold/machine_hold/recovery_hold/weak_zhuang/strong_downtrend_hold/stall_quiet_hold/activity_hold 一行不改。零策略包改动、零新 FA 键、PT/FP/SPT 不变。可加单测：bundlePumpExit 签名 ∧ famous 证据 → famous_hold hit=false/blocked=false；∧ smart 证据 → smart_hold 仍 blocked=true；非 bundlePump 腿行为逐位不变；签名缺一子句不匹配。",
+    "notes": "单变量=只豁免 famous_hold；不做 famous+smart 联合豁免（smart-only 7 例仅 +0.199B 且 3 例为负；双拦含两例毕业大赢家）。若 A/B 显示过宽，可再评估收窄到「famous 近60s 卖出≥0.4B 的状态臂压过释放线」子形态（本样本 3/9 例 +0.120B），但缺够证据，不作为缺省。"
+  },
+  "staticEvidence": {
+    "analysisFile": "strategy-loop-runs/loop-20261220-1130Z/sell-analysis.json",
+    "caliber": "五窗基线 PT282/FP141/SPT6/v175（w0 a388c325 / w1 fdf6fa82 / w2 f6ad75fd / w3 59e4b2fa / w4 c691b8bf）。口径：trades 按 created_at（回测虚拟时钟）FIFO 重建已平仓回合；bundlePumpExit 卖出信号 metadata.strategyId=sell_15_2 且 executed=false ∧ gate pass=false，按 token + 时间落在回合并取首个被拦信号；被拦价取信号 metadata.price（USD/虚拟 token），实际离场价取回合最终成交卖信号 metadata.price；反事实盈亏增量 = cost×(1+roiPct/100)×(被拦价/离场价−1)（虚拟盘无费或近似，等价于在被拦信号价即时全清）。",
+    "changedCount": {
+      "overallRounds": 9,
+      "uniqueTokens": 9,
+      "recentRounds": 5
+    },
+    "recent": {
+      "windowKeys": [
+        "w0",
+        "w1"
+      ],
+      "n": 5,
+      "baseline": {
+        "n": 199,
+        "winRatePct": 34.67,
+        "roiPct": 8.09,
+        "pnlBnb": 3.220562,
+        "costBnb": 39.8
+      },
+      "treatmentProxy": {
+        "pnlBnb": 3.4884,
+        "roiPct": 8.76,
+        "deltaRoiPt": 0.67
+      },
+      "deltaPnlBnb": 0.2678,
+      "deltaRoiPt": 0.67,
+      "windowsImproved": 2,
+      "windowsTotal": 2,
+      "windowsDropNegative": 0,
+      "perWindow": {
+        "w0": {
+          "n": 2,
+          "deltaPnlBnb": 0.1039
+        },
+        "w1": {
+          "n": 3,
+          "deltaPnlBnb": 0.1639
+        },
+        "w2": {
+          "n": 3,
+          "deltaPnlBnb": 0.4366
+        },
+        "w3": {
+          "n": 0,
+          "deltaPnlBnb": 0
+        },
+        "w4": {
+          "n": 1,
+          "deltaPnlBnb": 0.1071
+        }
+      },
+      "note": "反事实静态代理（同成本、按被拦价即时成交、不改其它卖腿）；仅作方向证据，必须引擎五窗 A/B。"
+    },
+    "overall": {
+      "baseline": {
+        "n": 588,
+        "winRatePct": 40.14,
+        "roiPct": 18.57,
+        "pnlBnb": 21.839478,
+        "costBnb": 117.6
+      },
+      "treatmentProxy": {
+        "pnlBnb": 22.651,
+        "roiPct": 19.26,
+        "deltaRoiPt": 0.69
+      },
+      "deltaPnlBnb": 0.8115,
+      "deltaRoiPt": 0.69,
+      "changedRounds": 9,
+      "directionConsistency": "9/9 回合后续离场价低于被拦信号价（收益为 0 或正）"
+    },
+    "byWindow": {
+      "w0": {
+        "n": 2,
+        "deltaPnlBnb": 0.1039
+      },
+      "w1": {
+        "n": 3,
+        "deltaPnlBnb": 0.1639
+      },
+      "w2": {
+        "n": 3,
+        "deltaPnlBnb": 0.4366
+      },
+      "w3": {
+        "n": 0,
+        "deltaPnlBnb": 0
+      },
+      "w4": {
+        "n": 1,
+        "deltaPnlBnb": 0.1071
+      }
+    },
+    "affectedRounds": [
+      {
+        "wk": "w2",
+        "tok": "0x37c5a40b5361fe4bc0decb76388f286e5e197777",
+        "symbol": "咩咩",
+        "type": "market_maker_regular_pit",
+        "blockAt": "2026-12-14T11:42:33+00:00",
+        "blockPP": 107.16,
+        "blockPrice": 0.000011734045372299244,
+        "exitLeg": "高点回撤锁利-即刻全清",
+        "exitAtMs": 1797248613000,
+        "roiPct": 6.74,
+        "counterfactualRoiPct": 107.24,
+        "deltaPnlBnb": 0.201,
+        "gates": [
+          "famous_hold"
+        ]
+      },
+      {
+        "wk": "w2",
+        "tok": "0xaea2551bd3cee8c17be36e8e7acb76872ab57777",
+        "symbol": "Packz",
+        "type": "market_maker_regular_pit",
+        "blockAt": "2026-12-14T04:19:00+00:00",
+        "blockPP": 89.53,
+        "blockPrice": 0.000009931343419056937,
+        "exitLeg": "高点回撤锁利-即刻全清",
+        "exitAtMs": 1797222175000,
+        "roiPct": -5.38,
+        "counterfactualRoiPct": 89.46,
+        "deltaPnlBnb": 0.1897,
+        "gates": [
+          "famous_hold"
+        ]
+      },
+      {
+        "wk": "w4",
+        "tok": "0x80beb8a71ebb5af4f3aa3ea12fb03359e1967777",
+        "symbol": "喵勒个咪",
+        "type": "mm_early_confirm",
+        "blockAt": "2026-12-10T12:42:54+00:00",
+        "blockPP": 53.08,
+        "blockPrice": 0.00000936601256691098,
+        "exitLeg": "高点回撤锁利-即刻全清",
+        "exitAtMs": 1796907006000,
+        "roiPct": -0.16,
+        "counterfactualRoiPct": 53.39,
+        "deltaPnlBnb": 0.1071,
+        "gates": [
+          "famous_hold"
+        ]
+      },
+      {
+        "wk": "w1",
+        "tok": "0x8d1a4a5714394570afdc097f06c07cfebc27ffff",
+        "symbol": "Besci",
+        "type": "market_maker_regular_pit",
+        "blockAt": "2026-12-16T09:23:43+00:00",
+        "blockPP": 60.47,
+        "blockPrice": 0.000008903701054770304,
+        "exitLeg": "高点回撤锁利-即刻全清",
+        "exitAtMs": 1797413127000,
+        "roiPct": 13.23,
+        "counterfactualRoiPct": 60.49,
+        "deltaPnlBnb": 0.0945,
+        "gates": [
+          "famous_hold"
+        ]
+      },
+      {
+        "wk": "w0",
+        "tok": "0x004646adf281376c3eede8558fc68cea16747777",
+        "symbol": "树懒",
+        "type": "mm_early_confirm",
+        "blockAt": "2026-12-19T09:54:00+00:00",
+        "blockPP": -4.39,
+        "blockPrice": 0.000005603162959851589,
+        "exitLeg": "高点回撤锁利-即刻全清",
+        "exitAtMs": 1797674054000,
+        "roiPct": -35.42,
+        "counterfactualRoiPct": -4.39,
+        "deltaPnlBnb": 0.0621,
+        "gates": [
+          "famous_hold"
+        ]
+      },
+      {
+        "wk": "w1",
+        "tok": "0x819f50dc3e43b305b50d1efd778b6886836c7777",
+        "symbol": "GALAXYCOIN",
+        "type": "mm_early_confirm",
+        "blockAt": "2026-12-16T04:22:00+00:00",
+        "blockPP": 17.35,
+        "blockPrice": 0.000006997328965712762,
+        "exitLeg": "下跌止损A-趋势确认全清",
+        "exitAtMs": 1797395002000,
+        "roiPct": -9.15,
+        "counterfactualRoiPct": 17.38,
+        "deltaPnlBnb": 0.0531,
+        "gates": [
+          "famous_hold"
+        ]
+      },
+      {
+        "wk": "w2",
+        "tok": "0x1e4121f01d15389209cf33cdd34772dd3ade7777",
+        "symbol": "HOPE",
+        "type": "mm_early_confirm",
+        "blockAt": "2026-12-14T14:58:07+00:00",
+        "blockPP": 86.32,
+        "blockPrice": 0.000011317027666037706,
+        "exitLeg": "捆绑拉盘-作弊离场全清",
+        "exitAtMs": 1797260450000,
+        "roiPct": 63.56,
+        "counterfactualRoiPct": 86.49,
+        "deltaPnlBnb": 0.0459,
+        "gates": [
+          "famous_hold"
+        ]
+      },
+      {
+        "wk": "w0",
+        "tok": "0x4886d3e1c1b4eda87272bcbfa9cbee683c327777",
+        "symbol": "富贵",
+        "type": "mm_early_confirm",
+        "blockAt": "2026-12-18T06:39:00+00:00",
+        "blockPP": 12.21,
+        "blockPrice": 0.000005488906125107741,
+        "exitLeg": "做市形态破位-浮亏全清",
+        "exitAtMs": 1797575965000,
+        "roiPct": -8.69,
+        "counterfactualRoiPct": 12.21,
+        "deltaPnlBnb": 0.0418,
+        "gates": [
+          "famous_hold"
+        ]
+      },
+      {
+        "wk": "w1",
+        "tok": "0xf4ddd09951ee7280052e50093e70b7b9e4187777",
+        "symbol": "何以绵绵",
+        "type": "market_maker_regular_pit",
+        "blockAt": "2026-12-17T12:20:08+00:00",
+        "blockPP": -8.53,
+        "blockPrice": 0.000005671560699042998,
+        "exitLeg": "做市币破位-失活浮亏全清",
+        "exitAtMs": 1797510011000,
+        "roiPct": -16.62,
+        "counterfactualRoiPct": -8.47,
+        "deltaPnlBnb": 0.0163,
+        "gates": [
+          "famous_hold"
+        ]
+      }
+    ],
+    "counterEvidence": [
+      "样本薄：全五窗仅 9 个唯一回合（recent 5），其中 w2 3 例贡献 +0.4366B（三例均约 +0.15~0.20B，非单票依赖但样本仍小）；w4 1 例、w0 2 例、w1 3 例、w3 0 例；skeptic 应关注 thin_sample / multiple_testing。",
+      "T315 续三曾指出 bundlePumpExit 本体是「把好票卖在低点」的腿、famous 冻结在挡它时有正作用（该案源过毕业）；本提案只豁免 famous_hold 且不动 smart_hold，双拦 12 回合（含 w3 两例毕业 中式英语 +204.4%、喜羊羊 +354.7%）仍保持拦截，因此不以双拦/毕业票作反例；但机制上 famous 在场有时确是对的趋势证据，A/B 可能不如静态。",
+      "静态对照用「最终离场价」作反事实，没有重放其它卖腿在同时段的路径；若被拦后价格先上涨再回落，本代理可能高估。",
+      "9 例里 5 例的 famous_hold 证据是「残余 famous 持仓>0 + 180s 内任意买入」状态臂且 60s famous 卖出已 ≥0.4B（树懒 1.36B / 何以绵绵 1.03B / Packz 0.72B / 富贵 0.64B / Besci 0.64B）；另 4 例 famous 60s 卖出=0（喵勒个咪 / 咩咩 / HOPE / GALAXYCOIN，famous 真在买入但随后 bundle pump 仍砸下）。机制不能只依赖「famous 已撤退」，需 A/B 验证。"
+    ],
+    "note": "in-sample 静态线索；近期窗口 w0/w1 为主判据（两窗均正），必须引擎五窗 A/B（单变量）验证，不得据此自行设缺省。"
+  },
+  "id": "P-20261220-6",
+  "schemaVersion": 1,
+  "status": "skeptic_passed",
+  "createdAt": "2026-12-20T12:10:17.983Z",
+  "updatedAt": "2026-12-20T12:35:49.555Z",
+  "skepticVerdict": {
+    "schemaVersion": 1,
+    "agent": "loop-onchain-skeptic",
+    "runId": "loop-20261220-1130Z",
+    "stage": "pre_ab",
+    "proposalId": "P-20261220-6",
+    "verdict": "approve_for_ab",
+    "flags": [
+      "thin_sample",
+      "recent_thin_sample",
+      "multiple_testing",
+      "tail_risk",
+      "other:analysis_script_patch_uncommitted",
+      "other:counterfactual_price_proxy",
+      "other:historical_contra_T315x3"
+    ],
+    "summary": "批准进入单变量五窗 A/B：bundlePumpExit 是作弊离场全清腿，被 famous_hold 在场门拖到更低离场价；机制真实、改动范围仅 famous_hold 单项豁免、与 T390 做市破位 famous 豁免先例一致；样本薄（9 回合，recent 5）、反事实用最终卖价近似、历史 T315 续三有相反证据，均列为 A/B 必报风险，由引擎结果裁决。",
+    "factorMeaning": "bundlePumpExit 是主包卖腿（sell_16_2）：入场后出现 ≥2 个相邻时间近的捆绑拉盘簇（同块 ≥5 钱包买入、簇合计 ≥0.2 BNB）、最新一笔 tick 为卖出（anchorTickIsBuy==0）且近 15s 成交额 <1.9 BNB 的冷票时，立即全清（bypassDebounce）。famous_hold 是卖出过滤门中的在场门：famous 名单钱包近 180s 大买或仍持仓且 180s 内有新入场时，拦截普通卖信号。",
+    "changeExplanation": "在卖出过滤门层对 bundlePumpExit 腿单独豁免 famous_hold（仅此一臂）：当卖信号由 bundlePumpExit 触发时，famous_hold 行记 exempt（如 bundle_pump）不拦截；smart_hold/machine_hold/recovery_hold/strong_downtrend_hold/stall_quiet_hold/activity_hold 全不动，famous+smart 双拦仍保持拦截。零策略包/零新 FA 键/PT/FP/SPT 不变，仅改 sell-gate-layer 与标签/单测。",
+    "reasoning": "①机制：bundlePumpExit 是识别到入场后两次近邻捆绑拉盘+转卖出的作弊离场腿，应快速离场；famous_hold 是「famous 仍持有/刚买则等一等」的在场保护，不应拦作弊硬离场腿。前者是离场信号、后者保护在场，逻辑冲突可解释。②数据：famous_hold 单独拦截的 bundlePumpExit 9 个唯一回合（w0 2/w1 3/w2 3/w4 1），9/9 后续离场价低于被拦价，反事实增厚 overall +0.8115B、recent +0.2678B；famous+smart 双拦 12 回合保持拦截，smart_only 7 回合不动。③风险：样本薄（9/5 回合）、反事实未重放后续卖腿路径、analyze-sell.cjs 4 处缺陷用只读补丁副本重算、T315 续三历史曾有 famous 冻结对 bundlePumpExit 好票正作用。④实现范围精确，只改 famous_hold 对 bundlePumpExit 的豁免，post_ab 必须核 top5/bigWinner/毕业误伤与 smart 行为逐位不变。结论：approve_for_ab。",
+    "requiredChanges": [],
+    "evidenceChecked": [
+      "plugins/strategy-loop/agents/loop-onchain-skeptic.md、docs/agent-playbooks/loop-onchain-skeptic.md、plugins/strategy-loop/skills/daily/references/agent-contracts.md、proposal-schema.md、docs/链上量化交易方法论.md（§2.2/§3.4.6/§4/§9）",
+      "strategy-loop-runs/loop-20261220-1130Z/proposals/P-20261220-6.json",
+      "findings/sell.json（summary/notes/lessons、sellGateBlockedAnalysis.bundlePumpBlocked：uniqueRoundsAll 28/uniqueTokens 28、famousOnly roundsAll 9/roundsRecent 5/deltaPnlBnbAll 0.8115/deltaPnlBnbRecent 0.2678/positiveRounds 9/byWindow w0 2 +0.1039、w1 3 +0.1639、w2 3 +0.4366、w3 0、w4 1 +0.1071；smartOnly 7 +0.199 4 正 3 负；bothFamousAndSmart 12 −0.147 含 中式英语 −0.362B / 喜羊羊 −0.490B；affectedFamousOnlyRounds 9 条明细；assessedDirections OBS-1..6；roundLevelPerGate famous_hold recent 58 回合 avgExitVsBlock w0 −5.72/w1 −1.11、all +10.92）",
+      "strategy-loop-runs/loop-20261220-1130Z/sell-analysis.json（未在本文件找到 bundlePumpExit 字段，为底层回合分析；与 findings/sell.json 同轮产物）与 analysis.json baseline（588/236/40.14%/ROI+18.57%/+21.839478B）、baseline-run.json（PT282/FP141/SPT6/trading-standard-v1 v175；recent 199 票 ROI 8.09%）",
+      "plugins/strategy-loop/scripts/analyze-sell.cjs:55-58（tradeTs executed_at || created_at）、:66-126（fifoReconstructRounds）、:480-520（allRounds.push 无 hasSells）、:545-551（wss_price_ticks .in(batch) 查询）——确认 sell agent 所述 4 处缺陷在 main 存在",
+      "src/trading-engine/core/sell-gate-layer.js:319-434（downtrendLeg=fallLegSec 签名；profitLockLeg/T360；dipBounceExitLeg；mmShapeBrokenLongExempt/T390；famousEvidence/famousExempt/famousHit；smartHit/smartUnwound；bundlePumpExit 不命中 downtrendLeg 且受 famous 门管）、:206-215（SELL_GATE_EXEMPT_LABELS 含 profit_lock/mm_shape_broken 等；需新增 bundle_pump 标签）、:647/:657/:672/:685（门行文案/豁免说明）",
+      "src/market-analysis/profit-lock-exit.js 与 src/market-analysis/mm-shape-monitor.js（T360/T390 豁免签名范式：isProfitLockExitCondition / isMmDownsideExitLeg 等 helper）",
+      "docs/当前最优买卖策略.md（bundlePumpExit sell_15_2 现行 condition：entryBundleBuyClusters >= 2 AND entryBundlePairGapSec <= 30 AND anchorTickIsBuy == 0 AND actTotalBnb15s < 1.9 AND (marketCap < 27 OR marketCap IS NULL)；立即卖/priority 2/cooldown 10s；T338 hot15 修订）",
+      "docs/交易策略改进与Case台账.md（T315 续三 旧研究 famous 冻结挡 bundlePumpExit 有正作用及旧腿定义；T390 famous-only 豁免代码机制无 PT/FP/主包改动、五窗 A/B +0.0948B；T360 落定/续二/续五与 T363 续五 profitLock 分档豁免先例；T246/T257b/T269 在场门豁免先例；T338 bundlePumpExit hot15）",
+      "test/_test_sell_gate_layer.cjs、test/_test_mm_shape_monitor.cjs（G 段 exempt 标签与行为锁）、test/_test_profit_lock_exit.cjs（SELL_GATE_EXEMPT_LABELS.profit_lock 断言）、test/_test_sell_point_type_router.cjs（SPT6 版本锁）；src/web/static/js/experiment_signals.js:6388/:6405/:6440（信号页豁免文案由注册表 labels 下发，无需硬编码镜像）",
+      "说明：本会话无法 ssh 43.153.196.182（Permission denied），未执行 182 只读重查；数据以 RUN_DIR 产物（findings/sell.json、sell-analysis.json、analysis.json、baseline-run.json）与本地源码核对为准"
+    ],
+    "priorVerdict": "approve_for_ab",
+    "priorFlags": [
+      "thin_sample",
+      "recent_thin_sample",
+      "multiple_testing",
+      "other:analysis_script_patch_uncommitted",
+      "other:counterfactual_price_proxy",
+      "other:historical_contra_T315x3"
+    ],
+    "reviewPolicy": "lenient-2026-12-20",
+    "reviewedAt": "2026-12-20T12:35:49.555Z"
+  },
+  "factorMeaning": "bundlePumpExit 是主包卖腿（sell_16_2）：入场后出现 ≥2 个相邻时间近的捆绑拉盘簇（同块 ≥5 钱包买入、簇合计 ≥0.2 BNB）、最新一笔 tick 为卖出（anchorTickIsBuy==0）且近 15s 成交额 <1.9 BNB 的冷票时，立即全清（bypassDebounce）。famous_hold 是卖出过滤门中的在场门：famous 名单钱包近 180s 大买或仍持仓且 180s 内有新入场时，拦截普通卖信号。",
+  "changeExplanation": "在卖出过滤门层对 bundlePumpExit 腿单独豁免 famous_hold（仅此一臂）：当卖信号由 bundlePumpExit 触发时，famous_hold 行记 exempt（如 bundle_pump）不拦截；smart_hold/machine_hold/recovery_hold/strong_downtrend_hold/stall_quiet_hold/activity_hold 全不动，famous+smart 双拦仍保持拦截。零策略包/零新 FA 键/PT/FP/SPT 不变，仅改 sell-gate-layer 与标签/单测。"
+}
