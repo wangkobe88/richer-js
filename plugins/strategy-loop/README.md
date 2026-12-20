@@ -75,7 +75,7 @@ claude --plugin-dir ./plugins/strategy-loop
    - **金狗漏买扫描**：默认扫描最近两窗（可配为全部窗）的 `golden-dog-miss --deep`，优先看 B（门链拒）/ C（过门未成交）/ D4（重放命中未成交）。
 3. **候选 → 提案**：先写机制再写数据；排除前视键 / 纯扫线 / 误伤大赢家 / 已否证方向；每天最多选 `run.maxCandidatesToTestPerRun` 个候选做单变量 A/B。
 4. **A/B**：同提交、同窗口、同模板激活表；对照 vs 实验各五窗；`compare-ab.cjs` 生成逐窗对比、缩量、top5/大赢家误伤与完整性对象。
-5. **决策与落定**：`propose` 只报告；`interactive` 由用户确认；`auto` 由 `decide.cjs` 判定（`land` / `reject` / `hold_for_user`）。落定包含版本、台账、当前最优策略快照、策略包部署、提交推送；实盘进程默认不自动重启。
+5. **决策与落定**：提案=待验证改进设想；**所有未 reject 的提案必须实现并跑五窗 A/B**（revise 修正后继续），A/B 通过后落定代码/台账/策略包，**最终上线实盘与否/上线哪些由 Boss 决策**；实盘进程默认不自动重启。
 
 ## 配置
 

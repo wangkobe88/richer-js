@@ -88,6 +88,7 @@
 ```
 
 - `pre_ab` 阶段：`approve_for_ab` → `skeptic_passed`；`reject` / `revise` → `skeptic_rejected`。
+- **提案语义（2026-12-20 用户修正）**：提案 = 待验证的改进设想；`revise` 表示按 `requiredChanges` 修正（可改代码/口径）后**继续送 A/B**，不是最终否决；`reject` 才关闭。**五窗引擎 A/B 是所有可解释改进思路的必经之路**；A/B 通过后落定代码/台账/策略包，**最终上线实盘与否/上线哪些由 Boss 决策**。不得停在「propose 待裁定」而不做 A/B。
 - `post_ab` 阶段：`approve_land` 才允许落定；`revise` / `reject` 阻断落定（用户显式
   `overrideSkeptic:true` + `overrideReason` 时例外——用户裁定优先，但反例须写入档案）。
 - `revise` 必须给 `requiredChanges`（`proposal-store.cjs` 校验）。

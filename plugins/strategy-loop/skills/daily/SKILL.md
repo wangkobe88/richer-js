@@ -66,6 +66,7 @@ argument-hint: "[--mode propose|interactive|auto] [--entry both|backtest|golden-
 - 阶段 A 完成后，`loop-pointtype-analyst` 与 `loop-golden-dog-analyst` 可同一消息并行派发；`loop-sell-analyst` / `loop-market-regime-analyst` / `loop-pointtype-designer` 按条件补充派发。
 - 所有 agent 只写各自契约文件（`loop-lead` 另可写 backlog/playbook）；**git 提交/分支/合并/推送只由主会话执行**。
 - 任何候选在进入实现前必须得到 `loop-onchain-skeptic` 的 `pre_ab` 裁决 `approve_for_ab`；A/B 完成后必须得到 `post_ab` 裁决 `approve_land` 才能落定（用户显式 override 例外并写反例档案）。
+- **「提案」与 A/B 的语义（2026-12-20 用户修正）**：提案 = 待验证的改进设想，**不是最终拒绝/不上线的结论**；**五窗引擎 A/B 是验证任何改进思路是否可接受的必经之路**。skeptic `revise` 只表示应按 `requiredChanges` 修正（可以改代码/修改口径）后继续送 A/B，不是终止；只要不是 `reject`（机制完全不可解释/前视/观察键/不可得/明确数据反向），都应按提案实现并跑 A/B。**最终上线实盘与否、上线哪些由 Boss（用户）决策**；实现代码/A/B/数据验证可由闭环自行推进，不得以「propose 模式/待裁定」跳过可解释提案的 A/B。
 - **skeptic 审查哲学（2026-12-20 用户裁定）**：skeptic 只挡「完全无法解释的数据趋势」、前视/观察键、口径/实现错误与已否证无新证据方向；**不得因数据稀疏/样本薄/没做置换/缩量大而单独否决一个机制讲得通的策略**。链上数据稀疏，完全看数据会过拟合；可解释的弱腿门控默认 `approve_for_ab` 交五窗 A/B 验证，发现误伤再去掉。`thin_sample`/`multiple_testing`/`volume_drop` 等只作风险 flags 与 A/B 观察项。
 - 提案状态与字段用 `scripts/proposal-store.cjs` 管理（`<RUN_DIR>/proposals/<proposalId>.json`）。
 
@@ -192,9 +193,9 @@ node "${CLAUDE_PLUGIN_ROOT}/scripts/run-state.cjs" init --run-id <runId> --mode 
 
 1. runId / 模式 / anchor / 五窗起止 / 代码提交 / 工作树 / 版本（PT/FP/SPT/主包）。
 2. 五窗基线：总与逐窗 ROI / 胜率 / 回合 / 净额（括号）/ 成本；分 pointType 表；漏斗；右尾与 top5 集中度。
-3. 健康检查：weakPointTypes 与理由；金狗漏买摘要（各窗 B/C/D 数量与首要原因、案例地址）；宏观归因与可比性提醒（如有）。
-4. 候选与提案（**大报告必须逐提案讲清楚，不能只给表格结论**）：①**因子解释**——每个涉及因子的通俗含义、计算公式/口径、写入时点与实盘 fire 帧可得性（如 `actTotalBnb15s` = 买点前 15 秒买+卖总成交额，越高=临近买点越热）；②**改法解释**——改在哪个模块/门/policy、加什么条件、命中时拦哪类票/放过哪类票、对现有臂与主包有什么影响；③机制（先写）；④静态证据（含近期）；⑤skeptic 裁决（verdict/flags/requiredChanges）**以及完整理由**——对每个提案逐条说明「为什么可以试 / 为什么不该试」，被拒候选必须具体解释数据反证或机制缺口，不能只给 flags/结论；⑥排序、未入选 backlog、已排除候选理由。pointType 全因子审计须按每个类型给「因子过滤策略备选表」（列因子/条件/方向含义、DROP/KEEP、ΔROI、近期Δ、逐窗负、top5/bigWinner、裁决与理由）。
-5. A/B：**近期窗口 w0/w1 优先表头**（recent 聚合 + 逐窗），再列总体与旧窗；缩量、top5/大涨误伤、完整性三条、实验 id；post_ab 裁决（近期窗口退化标 `recent_window_regression`）。
+3. 健康检查：weakPointTypes 与理由；金狗漏买摘要（各窗 B/C/D 数量与首要原因、案例地址）+ **金狗误伤分析专节**（逐臂误伤表：金狗被拦/sole/普通票误伤/全信号池静态，以及每项**误伤修改提案与数据验证结果**，不得只写「33 臂全 keep」）；宏观归因与可比性提醒（如有，多用表格含新币数量等）。
+4. 候选与提案（**大报告必须逐提案讲清楚，不能只给表格结论**）：⓪**被提案 pointType 的交易理念与数据情况**——该类型为什么能赚钱/交易的是什么对手盘与形态（交易理念），当前全窗与近期回合/胜率/ROI/净额；①**因子解释**——每个涉及因子的通俗含义、计算公式/口径、写入时点与实盘 fire 帧可得性（如 `actTotalBnb15s` = 买点前 15 秒买+卖总成交额，越高=临近买点越热）；②**改法解释**——改在哪个模块/门/policy、加什么条件、命中时拦哪类票/放过哪类票、对现有臂与主包有什么影响；③机制（先写）；④静态证据（含近期）；⑤skeptic 裁决（verdict/flags/requiredChanges）**以及完整理由**——对每个提案逐条说明「为什么可以试 / 为什么不该试」，被拒候选必须具体解释数据反证或机制缺口，不能只给 flags/结论；⑥排序、未入选 backlog、已排除候选理由。pointType 全因子审计须按每个类型给「因子过滤策略备选表」（列因子/条件/方向含义、DROP/KEEP、ΔROI、近期Δ、逐窗负、top5/bigWinner、裁决与理由）。
+5. A/B：**所有未被 `reject` 的提案都必须完成实现与五窗 A/B**（含 P 编号点类型门控与金狗误伤修改提案）；**近期窗口 w0/w1 优先表头**（recent 聚合 + 逐窗），再列总体与旧窗；缩量、top5/大涨误伤、完整性三条、实验 id；post_ab 裁决（近期窗口退化标 `recent_window_regression`）；A/B 通过后按既定规则落定代码/台账/策略包（实盘是否上线哪些由 Boss 决策）。
 6. 决策与落定：landed / rejected / held_for_user / backlog；分支、文件与提交；部署与生效范围；下一步观察点。
 7. **改进点最终结论表**（`improvement-points.md`）：逐条列出 业务理解是否该落 / 数据支持与否 / 验证方式与结果（静态审计、五窗引擎 A/B 数字或未验证原因）/ 初步收益与可改进空间（ROI ≥15% 且召回较多）/ 最终结论；新形态不立项并入逐形态明确证据；金狗放行须含峰位/卖腿归因（见 `review/golden-dog-low-roi-rootcause.md`）。
 8. **迭代目标达成度与瓶颈**：w0 ROI 单列最前并与 10%/20% 目标对比、各 pointType 健康度；未达目标须列瓶颈证据（或下一步继续迭代计划）；Lead 的 `nextDispatches[]` 与需 Boss 裁定项。

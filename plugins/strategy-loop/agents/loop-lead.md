@@ -99,8 +99,8 @@ tools: Bash, Read, Write, Edit, Glob, Grep, Agent
 1. 写 `<RUN_DIR>/report.md`（中文，先机制后数据；ROI/胜率为主列、BNB 放括号；**w0 / w1 表头最前**）：
    - 元信息：runId / 模式 / anchor / 五窗起止 / 代码提交 / 工作树 / 版本（PT/FP/SPT/主包）。
    - 五窗基线：**w0 单列最前** + w1（recent 聚合）+ 总体 w2~w4；分 pointType（含 recent）；漏斗；右尾集中度。
-   - 健康检查：weakPointTypes、金狗漏买与逐只拦截原因、新形态（含逐形态不立项明确证据，引用 `review/shape-viability-evidence.md`，不能只写一句不立项）、宏观归因（如有）。
-   - 候选与提案（大报告核心）：逐提案给 **①因子解释**（通俗含义/口径/写入时点/实盘可得性/高低值含义）**②改法解释**（改在哪层门/policy、加什么条件、拦哪类票/放过哪类票）③机制（先写）④静态证据（DROP/KEEP、ΔROI、近期Δ、逐窗、top5/bigWinner）⑤skeptic 裁决 verdict/flags/requiredChanges **与完整理由**（为什么允许试/为什么不该试，被拒必须逐条解释，不得只贴结论）；未入选/被否 backlog。每个 pointType 必须给「因子过滤策略备选表」。
+   - 健康检查：weakPointTypes、金狗漏买与逐只拦截原因、**金狗误伤分析专节**（逐臂：金狗被拦/sole、普通票误伤、全信号池静态；至少 1 个可执行的误伤修改提案 + 数据验证结果，不得只写 33 臂全 keep）、新形态（含逐形态不立项明确证据，引用 `review/shape-viability-evidence.md`，不能只写一句不立项）、宏观归因（如有，表格化含新币数量）。
+   - 候选与提案（大报告核心）：逐提案给 **⓪被提案 pointType 的交易理念（为什么能赚钱/对手盘/形态，用交易语言解释）+ 该类型全窗与近期数据情况**①因子解释（通俗含义/口径/写入时点/实盘可得性/高低值含义）②改法解释（改在哪层门/policy、加什么条件、拦哪类票/放过哪类票）③机制（先写）④静态证据（DROP/KEEP、ΔROI、近期Δ、逐窗、top5/bigWinner）⑤skeptic 裁决 verdict/flags/requiredChanges **与完整理由**（为什么允许试/为什么不该试，被拒必须逐条解释，不得只贴结论）；未入选/被否 backlog。每个 pointType 必须给「因子过滤策略备选表」。**所有未被 reject 的提案都要继续实现并跑五窗 A/B，不得停在 propose 报告**（最终上线实盘由 Boss 决策）。
    - A/B：对照 vs 处理（**近期 w0/w1 在前，再总体与旧窗**）、缩量、top5/大涨/毕业误伤、完整性、实验 id、post_ab 裁决、`recent_window_regression` 显式标注；以及深度对账/ADDED·DROPPED/放行金狗实际 ROI 与其峰位归因。
    - 决策与落定：landed / rejected / held_for_user / backlog；分支与文件；部署与生效范围；下一步观察点。
    - **迭代目标达成度**：w0 ROI 与 10%/20% 目标的差距、各 pointType 健康度、若未达目标说明瓶颈证据（`lead/status.json` 的 `bottleneck`）。

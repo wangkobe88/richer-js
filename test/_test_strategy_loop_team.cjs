@@ -94,7 +94,7 @@ check('docs/config: SKILL/契约/配置/plugin.json 接线一致', () => {
   assert.strictEqual(cfg.team.liveOps.autoExecute, false);
   assert.strictEqual(cfg.autoDecision.autoRestartLive, false);
   const pj = JSON.parse(fs.readFileSync(path.join(PLUGIN, '.claude-plugin/plugin.json'), 'utf8'));
-  assert.strictEqual(pj.version, '0.2.10');
+  assert.strictEqual(pj.version, '0.2.11');
   assert.strictEqual(cfg.run.stateDir, 'strategy-loop-runs');
   assert.ok(cfg.team.lead && cfg.team.lead.enabled === true && cfg.team.lead.wakeAgents === true);
   assert.strictEqual(cfg.team.lead.goals.w0RoiTargetPct, 10);
@@ -942,6 +942,17 @@ check('skeptic-lenient-policy: 只挡无法解释的趋势；薄样本/未做置
   for (const kw of ['因子含义', '改法含义', 'skeptic 裁决理由', '因子过滤策略备选表', '宏观归因']) assert.ok(leadPb.includes(kw), `lead playbook 含 ${kw}`);
   const ps = fs.readFileSync(path.join(PLUGIN, 'skills/daily/references/proposal-schema.md'), 'utf8');
   for (const kw of ['factorMeaning', 'changeExplanation', 'reasoning']) assert.ok(ps.includes(kw), `proposal-schema 含 ${kw}`);
+});
+
+check('proposal-semantics: 提案=待验证设想、未 reject 必须实现并 A/B（最终上线 Boss 决策）；报告含 pointType 交易理念与金狗误伤提案', () => {
+  const skill = fs.readFileSync(path.join(PLUGIN, 'skills/daily/SKILL.md'), 'utf8');
+  for (const kw of ['提案 = 待验证的改进设想', '五窗引擎 A/B 是验证任何改进思路是否可接受的必经之路', '最终上线实盘与否、上线哪些由 Boss', '金狗误伤分析专节', '交易理念与数据情况', '误伤修改提案与数据验证']) assert.ok(skill.includes(kw), `SKILL 含 ${kw}`);
+  const contracts = fs.readFileSync(path.join(PLUGIN, 'skills/daily/references/agent-contracts.md'), 'utf8');
+  for (const kw of ['提案语义', '不是最终否决', '必经之路', '最终上线实盘与否/上线哪些由 Boss 决策', '交易理念与数据情况']) assert.ok(contracts.includes(kw), `contracts 含 ${kw}`);
+  const lead = fs.readFileSync(path.join(PLUGIN, 'agents/loop-lead.md'), 'utf8');
+  for (const kw of ['交易理念', '金狗误伤分析专节', '误伤修改提案', '所有未被 reject 的提案都要继续实现并跑五窗 A/B']) assert.ok(lead.includes(kw), `lead 含 ${kw}`);
+  const leadPb = fs.readFileSync(path.join(ROOT, 'docs/agent-playbooks/loop-lead.md'), 'utf8');
+  for (const kw of ['提案语义与 A/B 必经之路', '交易理念', '误伤分析专节', '数据验证']) assert.ok(leadPb.includes(kw), `lead playbook 含 ${kw}`);
 });
 
 if (failed > 0) {
