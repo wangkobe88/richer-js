@@ -34,8 +34,8 @@ const viaReg = (policy, tf) => FP.evaluateFactorPreBuy(cleanSnapshot(), { armAll
 
 console.log('A. 纯函数真值表 + 版本与注册');
 check('A1 版本 FP140 / PT280；常量 16；注册：显式激活臂集末位、门码 [本臂]、类别=点位形态', () => {
-  assert.strictEqual(FP.FACTOR_PREBUY_VERSION, 'FP141');
-  assert.strictEqual(PTR.POINT_TYPE_VERSION, 'PT281');
+  assert.strictEqual(FP.FACTOR_PREBUY_VERSION, 'FP142');
+  assert.strictEqual(PTR.POINT_TYPE_VERSION, 'PT282');
   assert.strictEqual(FP.MM_POST_PEAK_DRY_MAX_POST_PEAK_LIQ_PCT, LINE);
   assert.ok(FP.ACTIVATION_ONLY_ARM_CODES.has(ARM));
   assert.strictEqual([...FP.ACTIVATION_ONLY_ARM_CODES].slice(-(12))[0], ARM, '显式激活臂集末位');
@@ -106,7 +106,7 @@ check('C2 信号页镜像 + 模板版本 ≥487 + 源码锁（版本/常量/臂�
   const rsrc = fs.readFileSync(path.join(ROOT, 'src/market-analysis/point-type-router.js'), 'utf8');
   const js = fs.readFileSync(path.join(ROOT, 'src/web/static/js/experiment_signals.js'), 'utf8');
   const html = fs.readFileSync(path.join(ROOT, 'src/web/templates/experiment_signals.html'), 'utf8');
-  assert.ok(fp.includes("const FACTOR_PREBUY_VERSION = 'FP141';"));
+  assert.ok(fp.includes("const FACTOR_PREBUY_VERSION = 'FP142';"));
   assert.ok(fp.includes('const MM_POST_PEAK_DRY_MAX_POST_PEAK_LIQ_PCT = 16;'));
   assert.ok(fp.includes('function armMmPostPeakDry(tf)'));
   assert.ok(fp.includes("id: 'mm_post_peak_dry'"));
@@ -114,7 +114,7 @@ check('C2 信号页镜像 + 模板版本 ≥487 + 源码锁（版本/常量/臂�
   assert.ok(fp.includes('...mmNoBuyerAfterFirstWaveCode, ...mmRecentBlockRiseCode, ...mmPostPeakDryCode, ...mmFirstBigBuyBlocksCode, ...mmFirstBigBuyStaleCode, ...mmLaunchBreakBigAgeCode, ...mmHolderRecent4NoGrowthCode, ...mmHolderFastDrawdownReboundCode, ...highHoldGap90Code, ...highHoldLaunchMcapDumpCode, ...mmHolderRecent4WeakCode, ...mmTop2BundleHoldLowCode, ...mmMachineNetBuyHeavyCode, ...mmEarlyRealHoldersThinCode];'));
   assert.ok(fp.includes('mmDevPartialSell, mmNoBuyerAfterFirstWave, mmRecentBlockRise, mmPostPeakDry, mmFirstBigBuyBlocks, mmFirstBigBuyStale, mmLaunchBreakBigAge, mmHolderRecent4NoGrowth, mmHolderFastDrawdownRebound, highHoldGap90, highHoldLaunchMcapDump, mmHolderRecent4Weak, mmTop2BundleHoldLow, mmMachineNetBuyHeavy, mmEarlyRealHoldersThin, holderTrendLoss,'));
   assert.ok(fp.includes('MM_POST_PEAK_DRY_MAX_POST_PEAK_LIQ_PCT, armMmPostPeakDry,'));
-  assert.ok(rsrc.includes("const POINT_TYPE_VERSION = 'PT281';"));
+  assert.ok(rsrc.includes("const POINT_TYPE_VERSION = 'PT282';"));
   assert.ok(rsrc.includes("'mm_no_buyer_after_first_wave', 'mm_post_peak_dry', 'mm_first_big_buy_blocks', 'mm_first_big_buy_stale', 'mm_launch_break_big_age', 'mm_holder_recent4_no_growth', 'mm_holder_fast_drawdown_rebound', 'mm_early_real_holders_thin'],"), '注册表早买清单末位');
   assert.ok(/mm_post_peak_dry:\s*'entry'/.test(js));
   const v = Number(/experiment_signals\.js\?v=(\d+)/.exec(html)[1]);
