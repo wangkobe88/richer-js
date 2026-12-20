@@ -1,0 +1,60 @@
+{
+  "schemaVersion": 1,
+  "id": "msg-20261220161422-955fe751",
+  "runId": "loop-20261220-1355Z",
+  "createdAt": "2026-12-20T16:14:22.273Z",
+  "from": "loop-onchain-skeptic",
+  "to": "loop-lead",
+  "type": "review_result",
+  "priority": "high",
+  "subject": "post_ab P-20261220-7: approve_land（combo early_confirm +13.90pt/+1.2962B）",
+  "body": "post_ab verdict=approve_land。combo 7c03fc60 5/5 窗 +6.40pt/recent +6.39pt 2/2；目标 mm_early_confirm 157→107、ROI 16.78→30.68%（+13.90pt，+1.2962B）、recent -4.96→+2.62%；3 笔跨类型溢出 -0.2125B 已披露（真实净 +1.0837B）；top5/big 0、完整性全0。落地后必补 6 子条件命中分布/消融归因；合并须带 base-arms 793a4542。",
+  "payload": {
+    "schemaVersion": 1,
+    "agent": "loop-onchain-skeptic",
+    "runId": "loop-20261220-1355Z",
+    "stage": "post_ab",
+    "proposalId": "P-20261220-7",
+    "verdict": "approve_land",
+    "flags": [
+      "multiple_testing",
+      "collinearity",
+      "other:composite_6_or_in_sample",
+      "other:threshold_cliff_risk",
+      "other:volume_drop_31_8pct",
+      "other:cross_type_spillover_opportunity_cost",
+      "other:post_land_subcondition_attribution_pending",
+      "other:w0_target_roi_still_negative"
+    ],
+    "summary": "combo-cross-type（PT285/FP143，7c03fc60）五窗 A/B 完整干净：overall 469→396 回合、43.50%→49.49%、ROI 24.27%→30.67%（+6.40pt）、净额 +1.5255B、5/5 窗改善，recent(w0/w1) 12.26%→18.65%（+6.39pt，2/2，maxDrop 0），top5/bigWinner/毕业代理误伤均 0；本提案目标 mm_early_confirm 157→107 回合（缩量 31.8%）、32.48%→43.93%、ROI 16.78%→30.68%（+13.90pt，+1.2962B）、recent 51→26 回合 -4.96%→+2.62%（+7.58pt）、5/5 窗改善。3 笔被拦同票在 0.45~1.8s 后以非目标类型成交造成 -0.2125B 跨类型溢出机会成本（真实净收益约 +1.0837B），机制可解释、无前视、实现单变量且完整性全 0，approve_land；落地后须补 6 子条件命中分布/消融归因并继续观察 w0（目标类型仍 -3.63%）。",
+    "factorMeaning": "六个既有 FA 因子均在买信号 fire 帧 as-of 可算、无前视/观察键：① launchFirstWaveWallets（出生后首块+首块后≤2s 各块首买钱包数，单钱包累计买入≥0.015BNB 才计；高值≥14=首波抢筹钱包拥挤/浮筹多）；② firstBlockRiseFromLaunchPct（首块末可靠价相对发行地板 min(平台常量,首买价) 的涨幅%；高值≥71.84=首块已把价格拉高、追高）；③ earlyReturn（现价相对首笔成交价涨幅%；低值≤32.45=出生后几乎无跟涨、动能弱）；④ launchMinVsFloorPct（历史最低可靠价相对发行地板溢价%；高值≥59.83=全史从未回踩地板、全程高溢价未换手）；⑤ blkNetBuyRatioPct（最近20个块号内 (Σ买BNB−Σ卖BNB)/(Σ买+Σ卖)×100；低值≤15.56=近20块净买吸收薄或净卖压，无块证据 null fail-open）；⑥ holdersExDust（净持仓按首可靠价折合≥0.015BNB 的钱包数；高值≥24=早期筹码分散/持币拥挤）。逐子句缺失/null/非有限数该子句 fail-open 不命中；任一子句命中即拒。",
+    "changeExplanation": "在 src/market-analysis/factor-pre-buy-check.js 实现显式激活臂 mm_early_bad_entry_quality（ACTIVATION_ONLY，6 条件 OR：launchFirstWaveWallets>=14 OR firstBlockRiseFromLaunchPct>=71.84 OR earlyReturn<=32.45 OR launchMinVsFloorPct>=59.83 OR blkNetBuyRatioPct<=15.56 OR holdersExDust>=24；全部门行留痕、触发帧当场拒），仅在 point-type-router.js 的 mm_early_confirm.policy.factorCheckArmActivate 末位追加该臂（combo 提交 7c03fc60 一并把另两臂分别追加到 market_maker_late_pit / high_hold_retail，PT284→PT285）。三臂实现已在公共对照提交 base-arms 793a4542（FP143）中但未进入任何 policy（对照行为与 PT284/FP142 逐位一致）；combo 只激活不重写判据。不改触发判据/主包 P29/卖侧/其它类型类型条件，零新 FA 键，主包 trading-standard-v1 v175 未变。拦掉六项早买启动质量劣化任一命中的 mm_early_confirm 信号，放过六项结构均未劣化的早买票。",
+    "reasoning": "1) 完整性与单变量：ctl（base-arms 793a4542 PT284/FP143）五窗 469/43.50%/ROI 24.27%/+22.7632B 与旧基线（PT284/FP142，commit e1b9d2bc）逐位一致，验证 base-arms 三条未激活臂零行为影响；combo 7c03fc60 相对 base-arms 仅改 point-type-router.js（PT284→PT285 + 三个目标类型 policy 末位各追加 1 臂）+ 脚本镜像 + 单测版本/清单更新（55 files），无夹带逻辑改动；三臂函数实现逐条核对阈值/严格度（>=14、>=71.84、<=32.45、>=59.83、<=15.56、>=24；有限数检查 null fail-open）与提案逐字一致。combo 5 窗（f8f09375/c04eb2c7/72bde98c/3c47922c/cb26e720）errorCount/writeFailCount/gateExceptionCount/buySignalUnmatched/unmatchedRounds/reconcileMismatchTokens/officialErrors 全 0，maxOfficialDiff=0，bannerOk=true，statsWritten=true；funnel 五窗 unmatchedBuyTrades=0、unmatchedRounds=0、reconcile 全 0；无 discarded 行。版本横幅 PT285/FP143/SPT6/trading-standard-v1 v175 符合预期。2) 近期窗口优先：combo recent(w0+w1) 156→125 回合、39.74%→47.20%、ROI 12.26%→18.65%（deltaRoiPt +6.39）、improvedWindows 2/2、maxWindowRoiDropPt 0；逐窗 5/5 改善（w0 +6.71 / w1 +5.04 / w2 +3.83 / w3 +4.76 / w4 +11.42pt）。overall 469→396（volDrop 15.57%）、胜率 +5.99pt、ROI +6.40pt、净额 +1.5255B。满足 autoDecision 全部门槛（ΔROI 6.40≥1、treatment ROI 30.67≥15、improvedWindows 5≥4、maxWindowRoiDropPt 0≤3、recent 2/2、maxRecentWindowRoiDropPt 0≤1.5、top5/big/毕业代理 0、integrity 0、volDrop 15.57≤50）。3) 本提案目标 mm_early_confirm：157→107 回合（-50，-31.8%），胜率 32.48%→43.93%（+11.45pt），ROI 16.78%→30.68%（+13.90pt），净额 5.2701→6.5663B（+1.2962B）；逐窗 ROI 均改善（w0 -9.34→-3.63 +5.71、w1 0.83→8.86 +8.03、w2 40.20→51.37 +11.17、w3 14.29→23.66 +9.37、w4 35.69→56.32 +20.63）；recent 51→26 回合、胜率 23.53%→34.62%、ROI -4.96%→+2.62%（+7.58pt）、净额 -0.5056→+0.1361B（+0.6416B）。top5Miss/bigWinnerMiss=0。4) 溢出与归因：非目标类型核验 high_momentum_cool_turnover、market_maker_rhythm_pit 五窗逐位一致；normal 两臂 0 成交；mm_early_organic_momentum（w1 +1 笔）与 market_maker_regular_pit（w0/w2 各 +1 笔）共多 3 笔 0.2 BNB 亏损 -0.212489B（MarsCapy -0.0618B / 能源币 -0.0817B / 汤圆 -0.0690B），均为 ctl 以 mm_early_confirm 成交、被新臂拦截后同票 0.45~1.8s 以另一类型/腿再成交（spilloverTrades 已披露），属 P-7 拦截的机会成本而非资金池/持仓耦合。计入后 P-7 真实净收益约 +1.2962-0.2125=+1.0837B，方向与幅度仍强正；差异来自跨类型转由其它 leg 买入，总组合层面已由 overall ΔPnlBnb +1.5255B 覆盖。5) 机制与风险/反证：六子条件静态分项各自独立方向一致（DROP ROI -11.17/-12.86/-11.06/-14.41/-18.97/-13.66%，DROP 净额均负，recent ΔROI +1.15/+0.86/+0.59/+0.90/+0.96/+1.11，逐项 windowsDropNegative 4~5/5，top5/big 0），机制统一为早买启动质量六种事前劣化形态。风险仍在：6 阈值来自同一 157 回合 in-sample 扫描（permP=0.002 未做全族 max-stat 校准）、阈值邻近临界存在悬崖风险；与既有 mm_heavy_sell_pressure（blkNetBuyRatioPct<0 ∧ currentVsLaunchPct>110）在部分票上共线但后者先拦；缩量 31.8% 较大（w0 29→13、w1 22→13）；w0 目标类型 KEEP 后 ROI 仍为 -3.63%（只是相对改善，仍亏）；pre_ab 要求的『A/B 后若为正须补逐子条件命中分布/移除单子条件敏感度』在现有 ab 产物中尚未提供（仅静态分项证据），作为落地后必补归因项（见 notes），不以此阻断——因为整体 5/5 窗强正、三目标类型均正向、六分项静态全部同向、无右尾误伤，按用户 2026-12-20 裁定『不在证据上卡死可解释改进』。6) 结论：实现正确、单变量、完整性全 0、近期与全窗一致强正、无 top5/big 误伤；跨类型溢出已定量披露且计入后仍 +1.0837B，可接受。approve_land，三提案（P-7/P-8/P-10）随 combo 合并落定；合并落 main 时必须带上 base-arms 793a4542（三臂实现）与 7c03fc60（激活+PT285），仅 cherry-pick 激活提交会缺臂代码。",
+    "requiredChanges": [],
+    "evidenceChecked": [
+      "proposals/P-20261220-7.json + .md（change/factorMeaning/staticEvidence.components）",
+      "ab/P-20261220-7.json、ab/combo-cross-type.json、ab/combo-summary.json（overall/recent/windows/perPointType/spilloverTrades/perWindowIntegrity）",
+      "ab/ctl-summary.json 与 baseline-run.json 逐位对拍（overall/perWindow 完全一致）",
+      "team/ab-result-P-20261220-7/8/10.json 与 ab/combo-cross-type.json 同结果核对",
+      "git diff 793a4542 7c03fc60 -- src/market-analysis/point-type-router.js（PT284→PT285；三 policy 各追加 1 臂）",
+      "git diff --stat/--name-only 793a4542 7c03fc60（55 文件：1 路由 + 1 研究脚本 + 53 测试/版本清单）",
+      "git show 793a4542:src/market-analysis/factor-pre-buy-check.js（armMmEarlyBadEntryQuality 阈值/有限数 fail-open/ACTIVATION_ONLY 注册）",
+      "git diff 793a4542 7c03fc60 -- test/_test_loop1355_base_arms.cjs 等单测（仅版本与激活清单断言更新）",
+      "team/messages/msg-20261220151200-3550f593.json（Boss 裁定跨类型 combo 合并）",
+      "team/messages/msg-20261220160909-7d1b4571.json（20 窗完成与完整性说明）",
+      "docs/交易策略改进与Case台账.md 现行机制（未发现 P-7 方向已否证）"
+    ],
+    "reviewedAt": "2026-12-20T16:12:38Z",
+    "notes": [
+      "落地后必补：从 combo 信号 metadata 统计 mm_early_bad_entry_quality 六子条件各自命中分布（互斥/重叠计数）与移除单子条件敏感度（离线重放或冻结快照消融），回报 Lead/next round；若发现某单子条件主导或过宽，再单独 A/B 收窄，不影响本次 combo 落定。",
+      "落地合并注意：combo 分支包含 base-arms 793a4542（三臂实现，FP143）与 7c03fc60（三臂 policy 激活，PT285），main 合并须带完整分支或依次 cherry-pick 两提交并跑单测（_test_loop1355_base_arms 等版本断言须更新到 PT285）。",
+      "w0 目标类型 ROI 仍 -3.63%，后续轮次继续优先优化近期早买确认；缩量 31.8% 需在实盘/虚拟前向观察早买确认触发量与新增被拒票后续表现。"
+    ],
+    "lessons": [
+      "跨类型 combo 必须把同票跨类型再成交（被目标臂拦截后 0.45~1.8s 以其它类型/腿重新成交）计入机会成本并在 perPointType.spilloverTrades 留痕；否则会把非目标类型的表观变化误当独立机制变化。",
+      "组合臂非目标类型若出现少量差异，先对到逐笔同票跨类型再成交并核算净机会成本；总组合净额与逐类型增量要能逐分对平。"
+    ]
+  },
+  "threadId": "th-20261220161422-955fe751",
+  "replyTo": null
+}

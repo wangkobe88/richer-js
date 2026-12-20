@@ -1,0 +1,30 @@
+{
+  "schemaVersion": 1,
+  "agent": "loop-onchain-skeptic",
+  "runId": "loop-20261220-1355Z",
+  "stage": "pre_ab",
+  "proposalId": "P-20261220-13",
+  "verdict": "approve_for_ab",
+  "flags": [
+    "thin_sample",
+    "recent_thin_sample",
+    "multiple_testing",
+    "other:windows_drop_mixed",
+    "other:threshold_near_big_winner",
+    "other:t106_history_different_direction"
+  ],
+  "summary": "high_hold_retail 新增 high_hold_top2_holder_thin（top2HolderCircPct<=14.10，前两大持有人合计不足流通 1/7=无核心托底筹码极散）机制可解释、fire 帧可得、非前视；全窗 Δ+7.08pt、近期 Δ+2.10pt、top5/big 0，允许 A/B；但 w1/w3 DROP 净额为正、阈值距大赢家夯(14.72,+287%) 仅 4.4%、历史 T106 曾退役同键高侧集中度门（方向不同）为风险披露，建议本轮 backlog（与 P-10 同类型不叠加）。",
+  "factorMeaning": "top2HolderCircPct = 池内净持仓排名前两大钱包的正净持仓合计 ÷ 流通分母 ×100：wallet=sender||trader，只统计池内买卖 tick 形成的净持仓（不并入 creator 预留、不跟踪普通转账），流通分母=max(_circTokens, Σ所有钱包正净持仓)（恒≤100）；不足 2 个正持仓者退化为 top1；FA 钱包聚合段更新（两阶段喂食下最新 tick 钱包段滞回，与 HHR 既有 holdersExDust 等同源），fire 时 asOf 可得、覆盖 100%；低≤14.10=前两大持有人合计只占流通约七分之一以下、筹码极度分散无核心主力/托底，高=有主力控盘或核心持有人托底。",
+  "changeExplanation": "在 src/market-analysis/factor-pre-buy-check.js 新增 ACTIVATION_ONLY 显式激活臂 high_hold_top2_holder_thin（top2HolderCircPct 为有限数且 <=14.102868412574171 → hit 拒；键缺席/null/非有限数 fail-open），仅在 point-type-router.js 的 high_hold_retail.policy.factorCheckArmActivate 末位追加、experiment_signals.js 类别镜像；仅 HHR 触发帧当场拒「无核心持有人托底、筹码极分散」的高点站住买点，放过 top2 持仓较充足（>14.1%）的票；不改主包 P27/类型判据，零新 FA 键。",
+  "reasoning": "支持证据：HHR 全窗 102 回合 52.94%/ROI 24.72%，近期 28 回合 50%/ROI 4.74% 弱；静态 DROP 18 回合 33.33% / -8.33% / -0.2998B vs KEEP 84 回合 57.14% / +31.8% / +5.342B（Δ+7.08pt），recent DROP 6 回合 50% / -2.98% / -0.0358B vs KEEP 22 回合 50% / +6.84% / +0.30098B（Δ+2.10pt）；T1 DROP 6 回合 33.3%/-9.43% 与 T2+ DROP 12 回合 33.3%/-7.78% 均负；top5Drop=0、bigWinnerDrop=0、nullCoverage 100%。机制：高点站住要求高位横盘期间有持续持有/承托，前两大净持仓合计过低说明无明确主力/核心持有人护盘，高位回落时缺承接，易被下跌止损A/B 截断（DROP 含 BTW -32.8%、FREEZE -31.3%、嗅嗅 -30.8%、币安金羊 -27.1%）。T106 核验：T106 退役的是 `top2HolderCircPct < 55` 高侧集中度门（拦控盘过高、过拦），本臂是低侧<=14.10 且仅 HHR 类型，方向相反、机制不同，不属已否证方向重提，但历史说明该键有‘线位过拦’前科须谨慎。风险披露：①w1/w3 DROP 净额小幅为正（+3.19%/+0.53%），5 个有 DROP 窗中 3 个为负，recent w0 DROP ROI -15.32% 但 w1 DROP +3.19%，direction 混合；②阈值 14.10 距大赢家夯(14.72,+287%) 仅约 4.4%，邻近有 14.23/14.31/14.53 正收益小票，存在阈值崖/误伤大赢家风险；③近期 DROP 仅 6 回合、permP=0.003 未做全族校准；④与 P-10 同类型 HHR，两门臂不能同轮叠加。为何仍允许 A/B：机制可解释、事前可算、全窗与近期 Δ 均为正且大赢家/前五零误伤，按 2026-12-20 裁定允许 A/B；但相对 P-10（5/5 窗 DROP 净额负、T1/T2+ 双层均负、阈值距大赢家更远）本臂方向混合且更贴大赢家，建议本轮先跑 P-10，本臂留 backlog/下一轮独立验证。",
+  "requiredChanges": [],
+  "evidenceChecked": [
+    "proposals/P-20261220-13.json + .md",
+    "baseline-run.json：high_hold_retail n=102 / 52.94% / 24.72%；recent 28 / 50% / 4.74%",
+    "findings/pointtype-high_hold_retail.json：factorReview(top2HolderCircPct bestLow/bestHigh)、improvementIdeas(PF-hhr-020/021)、triggerOrdinalSplit",
+    "src/services/FourMemeFactorAggregator.js：_circDen/top2HolderCircPct 计算(8620-8662/9130)、FactorBuilder.js:553 投影",
+    "src/market-analysis/point-type-router.js：high_hold_retail 类型判据（marketCap<=25）与 13 条激活臂清单",
+    "docs/交易策略改进与Case台账.md：T106（删 top2HolderCircPct<55 与 top1HolderCircPct<35 集中度门，整族退役，两键转观察）"
+  ],
+  "reviewedAt": "2026-12-20T14:35:52Z"
+}

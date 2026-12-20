@@ -1,0 +1,56 @@
+{
+  "schemaVersion": 1,
+  "id": "msg-20261220161422-11511501",
+  "runId": "loop-20261220-1355Z",
+  "createdAt": "2026-12-20T16:14:22.449Z",
+  "from": "loop-onchain-skeptic",
+  "to": "loop-lead",
+  "type": "review_result",
+  "priority": "high",
+  "subject": "post_ab G-P-20261220-4: reject（high_hold_peak_dry 8→5 五窗负向）",
+  "body": "post_ab verdict=reject。overall 489 回合 ROI 24.27→23.27%（-1.00pt，-0.0013B）、recent -0.46pt（1/2）、1/5 窗改善；目标 HHR 102→122（+20）ROI 24.72→20.66%（-4.06pt），新增 20 笔成本 4.0B 净额 -0.0013B（静态 hyp300 +26.61% 被引擎推翻）；非目标 6 类型逐位一致、top5/big 0、完整性全0。与已否决 GD-P-1(8→4) 同臂同向且无新机制证据；分支 be64c458 不落定，backlog 标不落-已否决不再重提。",
+  "payload": {
+    "schemaVersion": 1,
+    "agent": "loop-onchain-skeptic",
+    "runId": "loop-20261220-1355Z",
+    "stage": "post_ab",
+    "proposalId": "G-P-20261220-4",
+    "verdict": "reject",
+    "flags": [
+      "recent_window_regression",
+      "rejected_before",
+      "multiple_testing",
+      "other:overall_roi_regression",
+      "other:target_type_roi_regression",
+      "other:added_trades_low_quality",
+      "other:static_hypothesis_not_confirmed",
+      "other:single_window_improved"
+    ],
+    "summary": "G-P-20261220-4（high_hold_peak_dry 阈值 postPeakLiqPct 8→5，FP144，be64c458）五窗 A/B 反向：overall 489 回合（+20）、胜率 43.50%→43.56%（+0.06pt）、ROI 24.27%→23.27%（ΔROI -1.00pt）、净额 -0.0013B、缩量 -4.26%（增 20 笔）；recent(w0/w1) ΔROI -0.46pt（w0 +0.15、w1 -0.83，improvedWindows 1/2）；逐窗仅 w0 +0.15pt，w1 -0.83/w2 -1.23/w3 -0.71/w4 -1.61（1/5 窗改善）；目标 HHR 102→122 回合 ROI 24.72%→20.66%（-4.06pt）、新增 20 笔成本 4.0B 净额 -0.0013B（≈-0.03% ROI，非静态 hyp300 的 +26.61%）；非目标 6 类型五窗逐位一致、top5/big/毕业代理 0、完整性全 0。机制/数据方向明确反向且同臂前案 GD-P-1 已否决、无新机制证据，reject 并关闭 backlog 不再重提 8→5。",
+    "factorMeaning": "postPeakLiqPct = 峰后流动性比（%）：自首笔 tick 起逐秒统计成交额（买+卖，仅累计首 600 秒），找成交额峰值秒，取峰值秒之后有成交的各秒成交额的中位数 ÷ 峰值秒成交额 ×100；越低=冲高后流动性越干涸；峰值秒之后无成交=null（fail-open 不命中）。athVsLaunchPct = 历史最高可靠价相对发行地板/首价的涨幅%（>=100=曾经冲高）；relTrades60s = 最近 60 秒可靠成交笔数（<=25=现在也稀）。三键均为 FA 买点前 as-of 因子、无前视/观察键。本提案把 high_hold_peak_dry 的 postPeakLiqPct 阈值从 8 改为 5，保留 athVsLaunchPct>=100 ∧ relTrades60s<=25 不变：只放行 postPeakLiqPct∈(5,8] 的高点站住信号，仍拦截 0~5 真正干涸带。",
+    "changeExplanation": "把 src/market-analysis/factor-pre-buy-check.js 的 HIGH_HOLD_PEAK_DRY_MAX_POST_PEAK_LIQ_PCT 常量从 8 改为 5（同步 FP 版本 FP143→FP144 与类别镜像注释/单测；PT284、主包 v175、其它类型判据/触发层零改动），仅 high_hold_retail 已激活臂 high_hold_peak_dry 放宽阈值使 (5,8] 带信号不再被该臂拦截。",
+    "reasoning": "1) 完整性与单变量：be64c458 相对 base-arms 793a4542 的 src diff 仅 factor-pre-buy-check.js 阈值常量 8→5 + 版本注释 FP143→FP144 + 类别注释，及 experiment_signals.js 注释镜像；其它 56 文件均为测试版本断言/新单测 _test_gp4_peak_dry_threshold（3/3）；PT284/SPT6/主包 v175 不变；ctl 与旧基线逐位一致；gp4 五窗（d0ffe3a4/0afa1548/2a391551/748968e8/b9f107a2）完整性全 0（ERROR/WRITE_FAIL/GATE_EXC/buySignalUnmatched/unmatchedRounds/reconcileMismatchTokens/officialErrors/maxOfficialDiff 全 0、bannerOk、statsWritten），funnel unmatched 0/reconcile 0；旧 w1 行 50d9d7e9（WRITE_FAIL=1）按红线保留未删、不入 summary/ab，由同窗干净克隆 0afa1548（w1b）替代 0/0/0；非目标 6 类型五窗逐位一致（nonTargetIsolation rows 全 identical=true）。2) 近期窗口优先：recent(w0+w1) 156→163 回合（+7）、胜率 39.74%→39.26%（-0.48pt）、ROI 12.26%→11.80%（deltaRoiPt -0.46pt）、improvedWindows 1/2（w0 +0.15pt、w1 -0.83pt），maxWindowRoiDropPt 1.61；recent 明确退化，直接触发 recent_window_regression。目标 HHR recent n 28→35（+7，cost +1.4B）、ROI 4.74%→4.09%（-0.65pt）、胜率 50%→45.71%（-4.29pt），仅净额 +0.0208B（新增 7 笔净额微正但摊薄 ROI）。3) overall/逐窗：overall 469→489（+20，volDrop -4.26% 增投 4.0B 成本），胜率 43.50%→43.56%（+0.06pt），ROI 24.27%→23.27%（ΔROI -1.00pt），净额 22.7632→22.7619B（-0.0013B）；逐窗仅 w0 +0.15pt，w1 -0.83、w2 -1.23、w3 -0.71、w4 -1.61pt（improvedWindows 1/5，maxWindowRoiDropPt 1.61）；不满足 autoDecision（ΔROI -1.00<1、improvedWindows 1<4、recent 1<2），且方向为负。4) 目标类型：HHR 102→122（+20 笔），胜率 52.94%→51.64%（-1.30pt），ROI 24.72%→20.66%（-4.06pt），净额 5.0421→5.0408B（-0.0013B），成本 20.4→24.4B（+4.0B）；新增 20 笔合计净额约 -0.0013B、对应成本 4.0B 的 ROI ≈ -0.03%，几乎无 alpha 且严重摊薄原类型 ROI。HHR 逐窗 ROI：w0 +2.00pt（-0.56→1.44）、w1 -2.44、w2 -2.33、w3 -3.83、w4 -4.24（1/5 窗正）；净额仅 w0/w2/w3 微增、w1/w4 减（w1 -0.0456B、w4 -0.1003B，w4 最差）。5) 机制与静态预期反证：提案假设 postPeakLiqPct 5~8% 仍有成交承接、不等于 0~5% 枯竭，静态 hyp300 显示放行 (5,8] 带 26 sole 信号/21 票 ROI +26.61%/+1.3835B；但引擎真实卖腿结算表明这 20 笔新增入场整体净额近零（-0.0013B）且 ROI 被稀释（HHR -4.06pt、整体 -1.00pt），静态 hyp300 乐观被引擎推翻（与金狗台账经验『放行金狗静态 hyp300 ≠ 引擎真实卖腿收益』一致；且静态本已披露 w2 主导 93%、w1/w4 负、recent 合计≈0）。同臂前案 GD-P-1（8→4）已 A/B 否决，本提案 8→5 虽切点更窄但仍站在同一『放宽 high_hold_peak_dry』方向，本次引擎结果再次在方向与近期上失败，无新机制证据支持重提。6) 为什么不是 revise 而是 reject：实现与提案逐字一致（单变量、阈值正确、单测通过、完整性全 0、无非目标污染、无 top5/bigWinner/毕业代理误伤），不存在可修的实现/口径错误；失败在机制/数据方向本身（recent 与 overall 双负、目标类型 ROI -4.06pt、新增交易无收益、1/5 窗改善），故 reject。建议 backlog 标记『G-P-20261220-4 否决落定：high_hold_peak_dry 8→5 不落；GD-P-1(8→4) 与本次 8→5 均否决，除非未来有新机制证据（如新的盘后流动性锚口径）否则不再重提放宽/改线』。",
+    "requiredChanges": [],
+    "evidenceChecked": [
+      "proposals/G-P-20261220-4.json + .md（mechanism/staticEvidence/releasedSole/byWindow）",
+      "ab/G-P-20261220-4.json、ab/gp4-summary.json（overall/recent/windows/perTargetType/nonTargetIsolation/perWindowIntegrity/notes）",
+      "ab/ctl-summary.json 与 baseline-run.json 逐位一致核对",
+      "git diff 793a4542 be64c458 -- src/market-analysis/factor-pre-buy-check.js（HIGH_HOLD_PEAK_DRY_MAX_POST_PEAK_LIQ_PCT 8→5、FP144）",
+      "git diff --name-only 793a4542 be64c458（2 src 文件 + 测试/新单测 _test_gp4_peak_dry_threshold，PT284 未变）",
+      "team/messages/msg-20261220160851-bd22ac67.json 与 msg-20261220160909-7d1b4571.json（AB 结果、w1 弃用替换、完整性）",
+      "strategy-loop-runs/loop-20261220-0709Z/report.md 与 docs/strategy-loop-backlog.md（GD-P-1 同臂否决记录）",
+      "plugins/strategy-loop/config.default.json autoDecision 门槛（minDeltaRoiPt=1/minWindowsImproved=4/minRecentWindowsImproved=2）"
+    ],
+    "reviewedAt": "2026-12-20T16:12:38Z",
+    "notes": [
+      "否决关闭：请在 docs/strategy-loop-backlog.md 将 G-P-20261220-4 标为『不落-已否决（五窗负向）』，并与 GD-P-1(8→4) 合并记录『high_hold_peak_dry 阈值放宽 8→4/8→5 均已引擎 A/B 否决，无新机制证据不再重提』。",
+      "本臂不落定：G-P-4 分支 be64c458（FP144）不得合入 main；HHR 保持 high_hold_peak_dry 原 8% 阈值。"
+    ],
+    "lessons": [
+      "静态 hyp300（放行 sole 信号事后高点涨幅）在卖腿真实结算下可能完全失效：本例 26 信号 +26.61% 静态 ROI → 引擎新增 20 笔净额 -0.0013B/摊薄 HHR ROI -4.06pt；金狗/放宽类提案必须以引擎 A/B 新增交易真实 ROI 为准，不得采信静态 hyp300 预期。",
+      "同一臂同方向前案已否决且切点更窄时，仍可能再次失败；post_ab 应对『recent + 目标类型 ROI + 新增交易净额』三重判据，不能因切点更窄或单窗微正放行。"
+    ]
+  },
+  "threadId": "th-20261220161422-11511501",
+  "replyTo": null
+}

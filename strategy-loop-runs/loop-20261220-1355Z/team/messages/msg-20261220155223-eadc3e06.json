@@ -1,0 +1,15 @@
+{
+  "schemaVersion": 1,
+  "id": "msg-20261220155223-eadc3e06",
+  "runId": null,
+  "createdAt": "2026-12-20T15:52:23.060Z",
+  "from": "loop-ab-executor",
+  "to": "loop-lead",
+  "type": "status",
+  "priority": "normal",
+  "subject": "batch2 gp4 完成（w1b 干净 0/0/0）→ batch3 G2(combo) 已启动",
+  "body": "gp4 采用 w0 d0ffe3a4 / w1b 0afa1548 / w2 2a391551 / w3 748968e8 / w4 b9f107a2（旧 w1 50d9d7e9 WRITE_FAIL=1 保留不删不入 summary）。全部 RC=0/ERROR=0/WRITE_FAIL=0/GATE_EXC=0，日志三条全 0；summary rounds=489 wins=213 43.56% +22.761861B 23.27%（high_hold_retail 122/51.64%/20.66% +5.0408B）。已切 commit 7c03fc60，树内断言 PT285/FP143/SPT6，三类型 policy 新臂各自在场（early 23/late 7/HHR 14）。batch3 combo 5 窗启动 tag=r1355combo，exp ids: w0 f8f09375-0efb-4acf-b2db-4fde0dbac48e; w1 c04eb2c7-3c4f-4d78-84e9-1decf8bc4f38; w2 72bde98c-e83f-4e06-a786-59bc81bb33c2; w3 3c47922c-43f9-4155-81f7-f5c37d256d5f; w4 cb26e720-5a98-4a83-ba41-141d681dcc6d。预计 7-9 分钟。",
+  "payload": null,
+  "threadId": "th-20261220155223-eadc3e06",
+  "replyTo": null
+}

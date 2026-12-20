@@ -1,0 +1,283 @@
+{
+  "schemaVersion": 1,
+  "agent": "loop-lead",
+  "runId": "loop-20261220-1355Z",
+  "mode": "interactive",
+  "createdAt": "2026-12-20T14:55:48.324Z",
+  "updatedAt": "2026-12-20T16:18:11.309Z",
+  "status": "converged",
+  "iteration": {
+    "current": 1,
+    "max": 10,
+    "startedAt": "2026-12-20T14:55:48.324Z"
+  },
+  "rounds": [
+    {
+      "round": 1,
+      "startedAt": "2026-12-20T14:55:48.324Z",
+      "note": "initial"
+    }
+  ],
+  "participants": [
+    "loop-lead",
+    "loop-ab-executor",
+    "loop-backtest-runner",
+    "loop-onchain-skeptic",
+    "loop-pointtype-analyst",
+    "loop-golden-dog-analyst",
+    "loop-sell-analyst",
+    "loop-market-regime-analyst",
+    "Boss"
+  ],
+  "autoApproveForAb": true,
+  "proposals": [
+    {
+      "id": "G-P-20261220-4",
+      "title": "high_hold_peak_dry 峰后流动性比阈值 8→5（豁免 (5,8]，保留 0~5 干涸带）",
+      "source": "golden_dog_miss",
+      "type": "criterion_change",
+      "targetType": "high_hold_retail",
+      "status": "land_rejected",
+      "terminal": true,
+      "hasPreAb": true,
+      "preAbVerdict": "approve_for_ab",
+      "hasPackage": true,
+      "packageCommit": "be64c45897def51bf1801e1e55efa1342ebc551a",
+      "hasAb": true,
+      "abSummary": {
+        "deltaRoiPt": -1,
+        "treatmentRoiPct": 23.27,
+        "deltaWinRatePt": 0.06,
+        "recentDeltaRoiPt": -0.46,
+        "recentImprovedWindows": 1,
+        "volumeDropPct": -4.26
+      },
+      "hasPostAb": true,
+      "postAbVerdict": "reject"
+    },
+    {
+      "id": "P-20261220-10",
+      "title": "高点站住新增显式激活臂 high_hold_anchor_whale_buy（anchor15sMaxBuyBnb >= 0.2943 拒）",
+      "source": "factor_filter",
+      "type": "gate_arm",
+      "targetType": "high_hold_retail",
+      "status": "ab_done",
+      "terminal": false,
+      "hasPreAb": true,
+      "preAbVerdict": "approve_for_ab",
+      "hasPackage": true,
+      "packageCommit": "7c03fc60fff9b9e5cb1af0130a840595daa078c6",
+      "hasAb": true,
+      "abSummary": {
+        "deltaRoiPt": 6.4,
+        "treatmentRoiPct": 30.67,
+        "deltaWinRatePt": 5.99,
+        "recentDeltaRoiPt": 6.39,
+        "recentImprovedWindows": 2,
+        "volumeDropPct": 15.57
+      },
+      "hasPostAb": true,
+      "postAbVerdict": "approve_land"
+    },
+    {
+      "id": "P-20261220-11",
+      "title": "high_hold_retail 新增 -12% 首次触达硬止损腿（慢跌亏损票提前离场）",
+      "source": "sell_side",
+      "type": "sell_leg_config",
+      "targetType": "high_hold_retail",
+      "status": "ab_done",
+      "terminal": false,
+      "hasPreAb": true,
+      "preAbVerdict": "approve_for_ab",
+      "hasPackage": true,
+      "packageCommit": "5aae38a76874890b1ff70c03203d5fdbf7f7ad2d",
+      "hasAb": true,
+      "abSummary": {
+        "deltaRoiPt": 0.15,
+        "treatmentRoiPct": 24.42,
+        "deltaWinRatePt": -0.64,
+        "recentDeltaRoiPt": 0.53,
+        "recentImprovedWindows": 2,
+        "volumeDropPct": 0
+      },
+      "hasPostAb": true,
+      "postAbVerdict": "approve_land"
+    },
+    {
+      "id": "P-20261220-12",
+      "title": "mm_early_confirm 新增显式激活臂 mm_early_micro_bundle_single：microBundleBlockStreak >= 1 拒",
+      "source": "factor_filter",
+      "type": "gate_arm",
+      "targetType": "mm_early_confirm",
+      "status": "skeptic_passed",
+      "terminal": false,
+      "hasPreAb": true,
+      "preAbVerdict": "approve_for_ab",
+      "hasPackage": false,
+      "packageCommit": null,
+      "hasAb": false,
+      "abSummary": null,
+      "hasPostAb": false,
+      "postAbVerdict": null
+    },
+    {
+      "id": "P-20261220-13",
+      "title": "高点站住新增显式激活臂 high_hold_top2_holder_thin（top2HolderCircPct <= 14.10 拒）",
+      "source": "factor_filter",
+      "type": "gate_arm",
+      "targetType": "high_hold_retail",
+      "status": "skeptic_passed",
+      "terminal": false,
+      "hasPreAb": true,
+      "preAbVerdict": "approve_for_ab",
+      "hasPackage": false,
+      "packageCommit": null,
+      "hasAb": false,
+      "abSummary": null,
+      "hasPostAb": false,
+      "postAbVerdict": null
+    },
+    {
+      "id": "P-20261220-7",
+      "title": "mm_early_confirm 组合强门控 mm_early_bad_entry_quality（6 条早买结构劣化子条件 OR）",
+      "source": "factor_filter",
+      "type": "gate_arm",
+      "targetType": "mm_early_confirm",
+      "status": "ab_done",
+      "terminal": false,
+      "hasPreAb": true,
+      "preAbVerdict": "approve_for_ab",
+      "hasPackage": true,
+      "packageCommit": "7c03fc60fff9b9e5cb1af0130a840595daa078c6",
+      "hasAb": true,
+      "abSummary": {
+        "deltaRoiPt": 6.4,
+        "treatmentRoiPct": 30.67,
+        "deltaWinRatePt": 5.99,
+        "recentDeltaRoiPt": 6.39,
+        "recentImprovedWindows": 2,
+        "volumeDropPct": 15.57
+      },
+      "hasPostAb": true,
+      "postAbVerdict": "approve_land"
+    },
+    {
+      "id": "P-20261220-8",
+      "title": "market_maker_late_pit 新增显式激活臂 mm_late_weak_rebound_pit（reboundFromLow5sPct <= 14.58 拒）",
+      "source": "factor_filter",
+      "type": "gate_arm",
+      "targetType": "market_maker_late_pit",
+      "status": "ab_done",
+      "terminal": false,
+      "hasPreAb": true,
+      "preAbVerdict": "approve_for_ab",
+      "hasPackage": true,
+      "packageCommit": "7c03fc60fff9b9e5cb1af0130a840595daa078c6",
+      "hasAb": true,
+      "abSummary": {
+        "deltaRoiPt": 6.4,
+        "treatmentRoiPct": 30.67,
+        "deltaWinRatePt": 5.99,
+        "recentDeltaRoiPt": 6.39,
+        "recentImprovedWindows": 2,
+        "volumeDropPct": 15.57
+      },
+      "hasPostAb": true,
+      "postAbVerdict": "approve_land"
+    },
+    {
+      "id": "P-20261220-9",
+      "title": "market_maker_late_pit 新增显式激活臂 mm_late_choppy_pullback_pit（launchPullbackN >= 18 拒）",
+      "source": "factor_filter",
+      "type": "gate_arm",
+      "targetType": "market_maker_late_pit",
+      "status": "skeptic_passed",
+      "terminal": false,
+      "hasPreAb": true,
+      "preAbVerdict": "approve_for_ab",
+      "hasPackage": false,
+      "packageCommit": null,
+      "hasAb": false,
+      "abSummary": null,
+      "hasPostAb": false,
+      "postAbVerdict": null
+    }
+  ],
+  "backlog": [
+    {
+      "proposalId": "P-20261220-9",
+      "note": "skeptic 建议留待下轮，避免同类型叠加/共线",
+      "recordedAt": "2026-12-20T14:55:48.368Z"
+    },
+    {
+      "proposalId": "P-20261220-12",
+      "note": "skeptic 建议留待下轮，避免同类型叠加/共线",
+      "recordedAt": "2026-12-20T14:55:48.368Z"
+    },
+    {
+      "proposalId": "P-20261220-13",
+      "note": "skeptic 建议留待下轮，避免同类型叠加/共线",
+      "recordedAt": "2026-12-20T14:55:48.368Z"
+    }
+  ],
+  "nextActions": [
+    {
+      "proposalId": "P-20261220-10",
+      "actor": "loop-lead",
+      "type": "decide_landing",
+      "reason": "post_ab approve_land：按模式落定或交 Boss 裁定（实盘上线由 Boss 决策）",
+      "messageType": null
+    },
+    {
+      "proposalId": "P-20261220-11",
+      "actor": "loop-lead",
+      "type": "decide_landing",
+      "reason": "post_ab approve_land：按模式落定或交 Boss 裁定（实盘上线由 Boss 决策）",
+      "messageType": null
+    },
+    {
+      "proposalId": "P-20261220-7",
+      "actor": "loop-lead",
+      "type": "decide_landing",
+      "reason": "post_ab approve_land：按模式落定或交 Boss 裁定（实盘上线由 Boss 决策）",
+      "messageType": null
+    },
+    {
+      "proposalId": "P-20261220-8",
+      "actor": "loop-lead",
+      "type": "decide_landing",
+      "reason": "post_ab approve_land：按模式落定或交 Boss 裁定（实盘上线由 Boss 决策）",
+      "messageType": null
+    }
+  ],
+  "unresolved": [
+    "P-20261220-10",
+    "P-20261220-11",
+    "P-20261220-7",
+    "P-20261220-8"
+  ],
+  "bottlenecks": [],
+  "bottleneck": {
+    "reached": false,
+    "evidence": []
+  },
+  "decisionsNeeded": [],
+  "convergence": {
+    "converged": true,
+    "reason": "needs_boss",
+    "unresolved": [
+      "P-20261220-10",
+      "P-20261220-11",
+      "P-20261220-7",
+      "P-20261220-8"
+    ],
+    "pendingActions": 4,
+    "maxIterationsReached": false
+  },
+  "finalConclusion": {
+    "text": "loop-20261220-1355Z 本轮 5 提案/20 条五窗 A/B 完成（完整性四条全 0；ctl 与旧基线逐位一致）：combo-cross-type（P-7+P-8+P-10 @7c03fc60，含 base-arms 793a4542；PT285/FP143/v175）overall ROI 24.27→30.67%（+6.40pt，5/5 窗，recent +6.39pt 2/2，w0 4.15→10.86%，top5/big/毕业 0 误伤），三目标类型均正（early +13.90pt、late +39.48pt、HHR +5.44pt），3 笔跨类型 spillover -0.2125B 已披露 → post_ab 三提案 approve_land，建议落定；P-20261220-11 HHR -12% 硬止损腿 @5aae38a7 独立 A/B +0.15pt/4-5 窗/recent+0.53pt/缩量 0/w4 -1.60pt 反证 → approve_land 但 ΔROI<minDeltaRoiPt=1 须 Boss 取舍；G-P-20261220-4 peak_dry 8→5 -1.00pt/recent -0.46pt → reject（land_rejected，不再重提）；P-9/P-12/P-13 留 backlog 下一轮。交付 report.md/improvement-points(132)/next-strategy.md/lead status+ brief；落定合并与实盘切换由 main 在 Boss 批准后执行。",
+    "status": "needs_boss",
+    "recordedAt": "2026-12-20T16:18:11.203Z"
+  },
+  "lastTickAt": "2026-12-20T16:18:11.309Z"
+}

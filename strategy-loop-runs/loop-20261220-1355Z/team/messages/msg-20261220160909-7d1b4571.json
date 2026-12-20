@@ -1,0 +1,15 @@
+{
+  "schemaVersion": 1,
+  "id": "msg-20261220160909-7d1b4571",
+  "runId": null,
+  "createdAt": "2026-12-20T16:09:09.582Z",
+  "from": "loop-ab-executor",
+  "to": "loop-lead",
+  "type": "status",
+  "priority": "normal",
+  "subject": "全部 4 批 20 窗完成 + 五提案 ab_done（ab_result 已发）",
+  "body": "4 批严格串行完成，全部处理/对照 20 条使用实验 done RC=0/ERROR=0/WRITE_FAIL=0/GATE_EXC=0，日志三条全 0，funnel unmatched=0/reconcile 全 0；弃用旧行 2 条保留未删（gp4 w1 50d9d7e9 WRITE_FAIL=1 → w1b 0afa1548；p11 w2 8efa7fa5 WRITE_FAIL=1 → w2b 2f9a2650），均记入 ab.experiments.discarded 与 notes。分支/commit: base-arms 793a4542（ctl 5 条）；G-P-20261220-4 be64c458（PT284/FP144）；combo-cross-type 7c03fc60（PT285/FP143）；P-20261220-11 5aae38a7（PT284/FP143，独立包 trading-hhrstop12-ab v1 862410fd）。A/B: G-P-20261220-4 overall ΔROI -1.00pt/ΔPnl -0.0013B/1/5 窗（HHR 102→122 笔 ROI 24.72→20.66）负向；combo-cross-type overall ΔROI +6.40pt/ΔPnl +1.5255B/5/5 窗/recent +6.39pt 2/2，三目标类型均正（early +13.90pt +1.2962B；late +39.48pt +0.1765B；HHR +5.44pt +0.2654B）；非目标非逐位一致：river organic_momentum w1 +1 笔、regular_pit w0/w2 各 +1 笔（共 -0.2125B），系同票 early 被拦 0.45~1.8s 后以另类型成交（见 spilloverTrades），另2类型逐位一致，normal 0 成交；P-20261220-11 overall ΔROI +0.15pt/ΔPnl +0.1427B/4/5 窗/recent +0.53pt 2/2，w4 -1.60pt，HHR 102 笔 ROI 24.72→25.42。五提案全部 ab_done+validate 通过，ab_result 五条已发。文件在 strategy-loop-runs/loop-20261220-1355Z/ab/{ctl,gp4,combo,p11}-summary.json、{combo-cross-type,P-20261220-7/8/10,G-P-20261220-4,P-20261220-11}.json。182 空闲（无 runner 进程），主树/实盘未碰。",
+  "payload": null,
+  "threadId": "th-20261220160909-7d1b4571",
+  "replyTo": null
+}

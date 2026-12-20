@@ -1,0 +1,160 @@
+{
+  "id": "P-20261220-9",
+  "proposalId": "P-20261220-9",
+  "source": "factor_filter",
+  "type": "gate_arm",
+  "targetType": "market_maker_late_pit",
+  "title": "market_maker_late_pit 新增显式激活臂 mm_late_choppy_pullback_pit（launchPullbackN >= 18 拒）",
+  "mechanism": "发行以来价格自高点回撤 ≥5% 的次数 ≥18 = 票已反复冲高回落、抛压/杂讯多，后段做市的台阶形态已被多次打断，更可能是派发/衰竭盘而非干净台阶后的回调坑；本类型在买点位于衰竭阶段时后续缺少承接，容易被止损/形态破位。近期(w0+w1) 5 个 DROP 回合全亏（含财神YE/太空水豚/ONE/CZ/橘宝；漏 MEMECOIN 因 launchPullbackN=6）。",
+  "factorMeaning": "发行以来价格自高点回撤 ≥5% 的次数（全生命计数）；低值=单边干净、回调少，高值=反复冲高回落、抛压/杂讯多、台阶形态已被多次打断。",
+  "changeExplanation": "仅 market_maker_late_pit policy.factorCheckArmActivate 末位追加显式激活臂 mm_late_choppy_pullback_pit（条件 launchPullbackN >= 18，键缺失/非有限数 fail-open 不拦）→ 拒；拦“反复回调的衰竭后段做市盘”，放过“回调少/台阶干净的强势票”（全窗 5 个 bigWinner 全保留）。不改触发判据/主包 P31，零新 FA 键。",
+  "change": {
+    "files": [
+      "src/market-analysis/factor-pre-buy-check.js",
+      "src/market-analysis/point-type-router.js",
+      "test/_test_mm_late_type.cjs",
+      "test/_test_factor_gate_categories.cjs"
+    ],
+    "armName": "mm_late_choppy_pullback_pit",
+    "condition": "launchPullbackN >= 18（键缺失/非有限数 fail-open 不拦）",
+    "threshold": "18",
+    "notes": "仅 market_maker_late_pit policy.factorCheckArmActivate 末位追加显式激活臂；不改触发判据/主包 P31；零新 FA 键（launchPullbackN 已在 FA + FactorBuilder 投影）；FP142→FP143 / PT284→PT285；阈值 18 位于 15→18→19 连续分布带，需在 A/B 同时观察 19/22 邻近阈值。"
+  },
+  "staticEvidence": {
+    "analysisFile": "strategy-loop-runs/loop-20261220-1355Z/analysis.json",
+    "drop": {
+      "n": 15,
+      "winRatePct": 26.67,
+      "roiPct": -2.08,
+      "pnlBnb": -0.062365
+    },
+    "keep": {
+      "n": 11,
+      "winRatePct": 81.82,
+      "roiPct": 94.35,
+      "pnlBnb": 2.075592
+    },
+    "deltaRoiPt": 55.63,
+    "windowsDropNegative": 3,
+    "windowsWithDrop": 5,
+    "windows": [
+      {
+        "windowKey": "w0",
+        "n": 3,
+        "winRatePct": 0,
+        "roiPct": -20.53,
+        "pnlBnb": -0.123197,
+        "baselineRoiPct": -23.51
+      },
+      {
+        "windowKey": "w1",
+        "n": 2,
+        "winRatePct": 0,
+        "roiPct": -15.23,
+        "pnlBnb": -0.060932,
+        "baselineRoiPct": 19.66
+      },
+      {
+        "windowKey": "w2",
+        "n": 6,
+        "winRatePct": 33.33,
+        "roiPct": -0.16,
+        "pnlBnb": -0.001944,
+        "baselineRoiPct": 46.11
+      },
+      {
+        "windowKey": "w3",
+        "n": 3,
+        "winRatePct": 33.33,
+        "roiPct": 18.4,
+        "pnlBnb": 0.110395,
+        "baselineRoiPct": 81.8
+      },
+      {
+        "windowKey": "w4",
+        "n": 1,
+        "winRatePct": 100,
+        "roiPct": 6.66,
+        "pnlBnb": 0.013313,
+        "baselineRoiPct": 21.83
+      }
+    ],
+    "recent": {
+      "windowKeys": [
+        "w0",
+        "w1"
+      ],
+      "drop": {
+        "n": 5,
+        "winRatePct": 0,
+        "roiPct": -18.41,
+        "pnlBnb": -0.184128
+      },
+      "keep": {
+        "n": 2,
+        "winRatePct": 50,
+        "roiPct": 28.51,
+        "pnlBnb": 0.114059
+      },
+      "baseline": {
+        "n": 7,
+        "winRatePct": 14.29,
+        "roiPct": -5,
+        "pnlBnb": -0.070069
+      },
+      "deltaRoiPt": 33.51,
+      "dropN": 5,
+      "keepN": 2,
+      "windowsDropNegative": 2
+    },
+    "top5Drop": 0,
+    "bigWinnerDrop": 0,
+    "permutationP": null,
+    "note": "静态扫描 + 182 回合解剖仅作 in-sample 线索；必须引擎五窗 A/B。薄样本（总 n=26、近期 n=7）风险已披露。"
+  },
+  "flags": [
+    "aggressive_priority",
+    "thin_sample",
+    "recent_thin_sample",
+    "multiple_testing"
+  ],
+  "risk": "thin_sample；recent_thin_sample；tail_risk(砍羊羔子/中国羊能飞/BI/大A四个赢家，bigWinnerDrop=0)；multiple_testing",
+  "aggressive": true,
+  "aggressivePriority": 2,
+  "schemaVersion": 1,
+  "status": "skeptic_passed",
+  "createdAt": "2026-12-20T14:32:47.290340Z",
+  "updatedAt": "2026-12-20T14:37:24.004Z",
+  "skepticVerdict": {
+    "schemaVersion": 1,
+    "agent": "loop-onchain-skeptic",
+    "runId": "loop-20261220-1355Z",
+    "stage": "pre_ab",
+    "proposalId": "P-20261220-9",
+    "verdict": "approve_for_ab",
+    "flags": [
+      "thin_sample",
+      "recent_thin_sample",
+      "multiple_testing",
+      "trigger_dynamics",
+      "volume_drop",
+      "collinearity",
+      "other:drop_edge_small",
+      "other:t1_drop_positive"
+    ],
+    "summary": "launchPullbackN>=18（发行以来≥5%回调次数过多=反复冲高回落、后段做市台阶已被打断）机制可解释、fire 时可得且全史单调计数非前视；近期 DROP 5/5 全亏，但全窗 DROP 15 回合 ROI 仅 -2.08%、净省 -0.062B 而砍掉 58% 回合与 4 个赢家，绝对增益弱于 P-8；允许单变量 A/B（不与 P-8 串联），建议排 P-8 之后/本轮 backlog。",
+    "factorMeaning": "launchPullbackN = 发行以来价格自高点回撤 ≥5% 的次数：FA 可靠价写点（_relPriceTrend 同源，chainLate/outlier/尘不进）逐笔单调累计——当前价低于本轮峰值且 (峰−价)/峰×100 ≥ TREND_SWING_PCT(5) 时计数 +1 并把峰值重置为当前价，待创新高再开新峰；全生命周期计数、单调不减、不随滑动窗丢历史；0=从未回调（有证据零值）；无可靠价时累计恒 0/键缺席 fail-open。fire 帧 asOf 可得、无前视；低=单边干净回调少，高≥18=反复冲高回落、抛压/杂讯多、后段做市台阶形态被多次打断（偏衰竭/派发）。",
+    "changeExplanation": "仅 market_maker_late_pit.policy.factorCheckArmActivate 末位追加显式激活臂 mm_late_choppy_pullback_pit（launchPullbackN 为有限数且 >=18 → hit 拒；键缺席/非有限数 fail-open 不命中）；拦「反复回调的衰竭后段做市盘」，放过回调次数少/台阶干净的强势后段做市票；不改触发判据/主包 P31/卖侧，零新 FA 键，bump FP/PT 并同步门行/版本单测。",
+    "reasoning": "支持证据：late_pit 近期 w0/w1 7 回合仅 1 胜 ROI -5.00%；近期 6 个亏损中 5 个满足 launchPullbackN>=18（橘宝/财神YE/太空水豚/ONE/CZ；漏 MEMECOIN 因 pullback=6）。静态全窗 DROP 15 回合 26.67%/-2.08%/-0.0624B vs KEEP 11 回合 81.82%/+94.35%/+2.0756B（Δ+55.63pt）；近期 DROP 5 回合 0 胜 -18.41%/-0.184B vs KEEP 2 回合 50%/+28.51%/+0.114B（Δ+33.51pt）；top5/bigWinner 0（砍羊羔子/中国羊能飞/BI/大A 四个非 big 赢家）。机制：后段做市币的台阶形态需要干净的单边节奏，反复 ≥5% 回调意味着抛压/杂讯持续打断台阶，更可能是衰竭派发盘，后续缺乏承接。风险披露：①极薄样本（总 n=26、recent n=7、近期 KEEP 仅 2 回合），permutationP 未做全族校准；②全窗 DROP ROI 仅 -2.08%、净省 -0.062B（w3 +18.4%、w4 +6.66% 为正，3/5 窗为负），其 ΔROI +55.63pt 很大程度来自 KEEP 留存的高 ROI 子集而非 DROP 本身够坏；阈值 18 位于 15→18→19 连续分布带；③volume_drop 严重：DROP 15/26=57.7% 成交会被拦，与 P-8 互补但高度重叠（P-8 12 回合、P-9 15 回合，近期 DROP 5 几乎重合换掉 MEMECOIN/CZ），同时命中概率高；④T1/T2+ 拆分：DROP 中 T1 3 回合 1 胜 ROI +6.39%、T2+ 12 回合 3 胜 -4.20%，正收益主要在 T2+，触发帧一律拒有 T1 误伤/触发动力学风险；⑤与 P-8 不可串联（用户明确互补不要同时串联），须各自单变量对基线做 A/B。为何仍允许 A/B：机制可解释、非前视/观察键、近期 5/5 亏损、无 big 误伤；按 2026-12-20 裁定薄样本/缩量只作 flags 不自动否决。但优先度低于 P-8（P-8 DROP 更坏 -7.35% 且只砍 12 回合、保留 14 回合 +2.19B），建议 P-9 留本轮 backlog 或排在 P-8 结果之后复核，避免同一类型同轮双改。",
+    "requiredChanges": [],
+    "evidenceChecked": [
+      "proposals/P-20261220-9.json + .md",
+      "baseline-run.json：market_maker_late_pit n=26 / 50% / 38.72% / +2.0132B；recent n=7 / 14.29% / -5.00%",
+      "findings/pointtype-market_maker_late_pit.json + .md（近期 6 票解剖、与 PTL-1355-1 互补说明、T1/T2+ 拆分）",
+      "src/services/FourMemeFactorAggregator.js：TREND_SWING_PCT=5(132)、_trendPullbackN 写点(2706-2721)、launchPullbackN(7010/7051/7276)、FactorBuilder.js:103 投影",
+      "src/market-analysis/point-type-router.js：market_maker_late_pit 现行 policy 激活臂清单",
+      "docs/交易策略改进与Case台账.md：T313 续二十四（弱庄判据 launchPullbackN==0 既有用法，同一键不同语义）"
+    ],
+    "reviewedAt": "2026-12-20T14:35:52Z"
+  }
+}

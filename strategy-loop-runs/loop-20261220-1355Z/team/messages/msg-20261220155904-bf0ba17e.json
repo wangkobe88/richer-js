@@ -1,0 +1,15 @@
+{
+  "schemaVersion": 1,
+  "id": "msg-20261220155904-bf0ba17e",
+  "runId": null,
+  "createdAt": "2026-12-20T15:59:04.713Z",
+  "from": "loop-ab-executor",
+  "to": "loop-lead",
+  "type": "status",
+  "priority": "normal",
+  "subject": "batch3 combo 完成（5/5 全零）→ batch4 P11 已启动（独立包 trading-hhrstop12-ab v1）",
+  "body": "batch3 combo tag=r1355combo 5 条全部 RC=0/ERROR=0/WRITE_FAIL=0/GATE_EXC=0，日志三条全 0。summary: 396 票/196 胜/49.49%/+24.288693B/ROI 30.67%（ctl 469/204/43.50%/+22.763190B/24.27%）。exp ids: w0 f8f09375-0efb-4acf-b2db-4fde0dbac48e; w1 c04eb2c7-3c4f-4d78-84e9-1decf8bc4f38; w2 72bde98c-e83f-4e06-a786-59bc81bb33c2; w3 3c47922c-43f9-4155-81f7-f5c37d256d5f; w4 cb26e720-5a98-4a83-ba41-141d681dcc6d。batch4 P11 已切 commit 5aae38a7（PT284/FP143/SPT6 断言过），克隆 5 条 --pack 862410fd-56f1-452f-99b4-a947d720c8f6（trading-hhrstop12-ab v1，主包 trading-standard-v1 仍 v175/22 腿未动），id: w0 40df88c2-cc4d-472b-b8ef-f93db927a3e7; w1 a5fb2163-9a51-4dae-8380-98b85ada7383; w2 8efa7fa5-23ab-43fb-bebd-49b237379c82; w3 c498327c-3345-4f7f-a6bf-380fa4e90440; w4 4452ecda-1682-4655-9e0c-cb8239dd582b；tag=r1355p11 预计 7-9 分钟。",
+  "payload": null,
+  "threadId": "th-20261220155904-bf0ba17e",
+  "replyTo": null
+}

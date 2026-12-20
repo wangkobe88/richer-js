@@ -1,0 +1,569 @@
+{
+  "schemaVersion": 1,
+  "id": "msg-20261220161826-aa42e597",
+  "runId": null,
+  "createdAt": "2026-12-20T16:18:26.136Z",
+  "from": "loop-lead",
+  "to": "main",
+  "type": "final_conclusion",
+  "priority": "high",
+  "subject": "loop-20261220-1355Z 最终结论：combo +6.40pt/5-5窗（建议落定）；P-11 +0.15pt 待Boss；G-P-4 reject",
+  "body": "详见 report.md §6 / next-strategy.md；combo-cross-type 7c03fc60（带 base-arms 793a4542）→ PT285/FP143/v175 建议落定；P-11 5aae38a7 须 Boss 取舍（+0.15pt<minDeltaRoiPt=1、w4 -1.60pt）；G-P-4 be64c458 reject（land_rejected）。Lead 未改 main/未部署/未操作实盘，落定与实盘切换由 main 执行。",
+  "payload": {
+    "schemaVersion": 1,
+    "agent": "loop-lead",
+    "runId": "loop-20261220-1355Z",
+    "updatedAt": "2026-12-20T16:18:06.094Z",
+    "mode": "interactive",
+    "currentStage": "final_reported_waiting_boss_and_main",
+    "completed": [
+      "基线五窗完成：PT284/FP142/SPT6/v175（commit e1b9d2bc）；469 回合/43.50%/+22.7632B/ROI 24.27%；w0 80/35.00%/+4.15%；w1 76/44.74%/+20.80%；recent(w0+w1) 156/39.74%/12.26%",
+      "六角色分析产物齐全（findings/*）；8 提案 skeptic pre_ab 全 approve_for_ab；Boss 2026-12-20 裁定合并跨类型（P-7+P-8+P-10 combo-cross-type，G-P-4/P-11 独立），ab-plan v0.2.14 生成本轮计划：4 批 20 条实验（节省 10 条）",
+      "4 个提案分支实现/单测/推送：base-arms 793a4542（FP143/PT284，3 臂未激活；76 项单测全绿）、combo-cross-type 7c03fc60（PT285/FP143，激活 P-7/P-8/P-10 三臂）、G-P-20261220-4 be64c458（FP144/PT284）、P-20261220-11 5aae38a7（deploy 包定义追加 hhrHardStop12 sell_22_0）+ 182 独立 A/B 包 trading-hhrstop12-ab v1 id=862410fd-56f1-452f-99b4-a947d720c8f6（主包 v175 未动）",
+      "4 批五窗 A/B 完成（20 条使用实验；完整性四条全 0；summary reconcile 全 0；版本横幅断言通过）：batch1 ctl 793a4542 五窗与旧基线逐位一致；batch2 gp4；batch3 combo；batch4 p11",
+      "瞬断 WRITE_FAIL=1 旧行 2 条（gp4 w1 50d9d7e9、p11 w2 8efa7fa5）保留不删标 discarded，全新克隆同窗口重跑 0/0/0（0afa1548 / 2f9a2650）",
+      "post_ab 终审完成（5 条 review_result）：P-7/P-10/P-8 approve_land（combo 7c03fc60 +6.40pt/5-5 窗/recent +6.39pt 2-2；三分类型均正；3 笔 spillover -0.2125B 已披露）；P-11 approve_land 但 flags requires_user_tradeoff_decision（+0.15pt<minDeltaRoiPt=1、w4 -1.60pt 反证）；G-P-4 reject（overall -1.00pt/recent -0.46pt/1-5 窗）",
+      "proposal 状态：P-7/P-10/P-8/P-11 ab_done + skepticPostAb approve_land（待 Boss/main 落定）；G-P-4 land_rejected；P-9/P-12/P-13 skeptic_passed/backlog",
+      "最终交付：report.md、improvement-points.json/.md（132 条）、next-strategy.md（逐 pointType cardQuota + 投影）、lead/status.json、lead/brief.md、team/loop.json（set-final needs_boss）、backlog 与 playbooks 更新、提案卡追加 A/B 结果"
+    ],
+    "missing": [
+      "Boss 对落定建议（尤其 P-11）的裁定；main 执行合并 main / 主包 v176 部署（如 P-11 落定）/ 实盘切换"
+    ],
+    "blockers": [],
+    "nextDispatches": [
+      {
+        "agent": "main",
+        "priority": "high",
+        "reason": "按 §6 落定建议执行：合并 combo-cross-type（含 base-arms 793a4542 + 7c03fc60，PT285/FP143/v175）→ 重启/切换实盘（沿用 25f48868 6 类激活/0.001x4/同钱包）；P-11 待 Boss 裁定后合并 5aae38a7 + 部署主包 v176；G-P-4 不合并",
+        "inputs": [
+          "strategy-loop-runs/loop-20261220-1355Z/report.md",
+          "strategy-loop-runs/loop-20261220-1355Z/next-strategy.md",
+          "strategy-loop-runs/loop-20261220-1355Z/ab/plan.json",
+          "strategy-loop-runs/loop-20261220-1355Z/skeptic/*-post.json"
+        ],
+        "outputs": [
+          "落定 main 提交",
+          "实盘切换日志"
+        ]
+      },
+      {
+        "agent": "loop-lead / next-round",
+        "priority": "normal",
+        "reason": "下一轮候选：P-20261220-9/P-20261220-12/P-20261220-13（待对应同类型落定后单变量 A/B）、SELL-1/SELL-3、G-P-3/G-P-5 补证、P-7 落地后补 6 子条件命中分布/消融、P-10 静态17 vs 引擎14 核对、P-11 组合增量复核",
+        "inputs": [
+          "strategy-loop-runs/loop-20261220-1355Z/improvement-points.json",
+          "strategy-loop-runs/loop-20261220-1355Z/next-strategy.md"
+        ],
+        "outputs": [
+          "下一轮 ab/plan.json"
+        ]
+      }
+    ],
+    "abPlan": {
+      "file": "ab/plan.json",
+      "md": "ab/plan.md",
+      "groups": [
+        {
+          "groupId": "G1",
+          "kind": "single",
+          "proposalIds": [
+            "G-P-20261220-4"
+          ]
+        },
+        {
+          "groupId": "G2",
+          "kind": "combo",
+          "proposalIds": [
+            "P-20261220-10",
+            "P-20261220-8",
+            "P-20261220-7"
+          ],
+          "attribution": "perPointType+checkUnaffectedTypesMatchControl"
+        },
+        {
+          "groupId": "G3",
+          "kind": "single",
+          "proposalIds": [
+            "P-20261220-12"
+          ]
+        }
+      ],
+      "totals": {
+        "proposals": 5,
+        "treatmentGroups": 3,
+        "controlExperiments": 5,
+        "treatmentExperiments": 15,
+        "totalExperiments": 20,
+        "perProposalBaselineExperiments": 30,
+        "savedExperiments": 10
+      },
+      "commits": {
+        "ctl": "793a45421ed062e4733381f0c05422ccdc995f66",
+        "G1": "be64c45897def51bf1801e1e55efa1342ebc551a",
+        "G2": "7c03fc60fff9b9e5cb1af0130a840595daa078c6",
+        "G3": "5aae38a76874890b1ff70c03203d5fdbf7f7ad2d"
+      }
+    },
+    "abResults": {
+      "ctl": {
+        "commit": "793a45421ed062e4733381f0c05422ccdc995f66",
+        "versions": {
+          "PT": "PT284",
+          "FP": "FP143",
+          "SPT": "SPT6",
+          "pack": "trading-standard-v1 v175"
+        },
+        "overall": {
+          "n": 469,
+          "wins": 204,
+          "winRatePct": 43.5,
+          "roiPct": 24.27,
+          "pnlBnb": 22.76319
+        },
+        "integrity": {
+          "errorCount": 0,
+          "writeFailCount": 0,
+          "gateExceptionCount": 0,
+          "buySignalUnmatched": 0
+        },
+        "experiments": {
+          "w0": "9559ad41-3413-4288-b799-3b3fb6442a80",
+          "w1": "bde2c00a-01a9-491a-b974-ad5e41700646",
+          "w2": "2ed07dd9-47ab-4233-ba5d-2ace3ab877d7",
+          "w3": "dab7f660-5006-495e-9b9c-8c2838f80224",
+          "w4": "c759b5de-71fe-47d3-98c0-a5a21f6a0a5d"
+        }
+      },
+      "combo": {
+        "commit": "7c03fc60fff9b9e5cb1af0130a840595daa078c6",
+        "versions": {
+          "PT": "PT285",
+          "FP": "FP143",
+          "SPT": "SPT6",
+          "pack": "trading-standard-v1 v175"
+        },
+        "proposalIds": [
+          "P-20261220-7",
+          "P-20261220-10",
+          "P-20261220-8"
+        ],
+        "overall": {
+          "n": 396,
+          "wins": 196,
+          "winRatePct": 49.49,
+          "roiPct": 30.67,
+          "pnlBnb": 24.288693,
+          "deltaRoiPt": 6.4
+        },
+        "recent": {
+          "n": 125,
+          "winRatePct": 47.2,
+          "roiPct": 18.65,
+          "deltaRoiPt": 6.39,
+          "improvedWindows": 2
+        },
+        "perPointType": {
+          "mm_early_confirm": {
+            "n": 107,
+            "winRatePct": 43.93,
+            "roiPct": 30.68,
+            "deltaRoiPt": 13.9,
+            "pnlCtlB": 5.270082,
+            "pnlTrtB": 6.566261,
+            "recentDeltaRoiPt": 7.58
+          },
+          "market_maker_late_pit": {
+            "n": 14,
+            "winRatePct": 78.57,
+            "roiPct": 78.2,
+            "deltaRoiPt": 39.48,
+            "pnlCtlB": 2.013228,
+            "pnlTrtB": 2.18969,
+            "recentDeltaRoiPt": 45.94
+          },
+          "high_hold_retail": {
+            "n": 88,
+            "winRatePct": 59.09,
+            "roiPct": 30.16,
+            "deltaRoiPt": 5.44,
+            "pnlCtlB": 5.042095,
+            "pnlTrtB": 5.307446,
+            "recentDeltaRoiPt": 2.66
+          }
+        },
+        "nonTargetSpillover": {
+          "trades": 3,
+          "pnlBnb": -0.212489,
+          "tokens": [
+            "MarsCapy",
+            "能源币",
+            "汤圆"
+          ],
+          "note": "同票被 mm_early_confirm 新臂拦截后 0.45~1.8s 以另类型再成交，非资金池耦合；unaffected identical: high_momentum_cool_turnover, market_maker_rhythm_pit"
+        },
+        "integrity": {
+          "errorCount": 0,
+          "writeFailCount": 0,
+          "gateExceptionCount": 0,
+          "buySignalUnmatched": 0
+        },
+        "experiments": {
+          "w0": "f8f09375-0efb-4acf-b2db-4fde0dbac48e",
+          "w1": "c04eb2c7-3c4f-4d78-84e9-1decf8bc4f38",
+          "w2": "72bde98c-e83f-4e06-a786-59bc81bb33c2",
+          "w3": "3c47922c-43f9-4155-81f7-f5c37d256d5f",
+          "w4": "cb26e720-5a98-4a83-ba41-141d681dcc6d"
+        }
+      },
+      "gp4": {
+        "commit": "be64c45897def51bf1801e1e55efa1342ebc551a",
+        "versions": {
+          "PT": "PT284",
+          "FP": "FP144",
+          "SPT": "SPT6",
+          "pack": "trading-standard-v1 v175"
+        },
+        "overall": {
+          "n": 489,
+          "wins": 213,
+          "winRatePct": 43.56,
+          "roiPct": 23.27,
+          "pnlBnb": 22.761861,
+          "deltaRoiPt": -1
+        },
+        "recent": {
+          "deltaRoiPt": -0.46
+        },
+        "integrity": {
+          "errorCount": 0,
+          "writeFailCount": 0,
+          "gateExceptionCount": 0,
+          "buySignalUnmatched": 0
+        },
+        "experiments": {
+          "w0": "d0ffe3a4-687f-4ec1-bfb9-bb1dde7cf608",
+          "w1": "0afa1548-5f57-4446-8688-c738b09bd8f0",
+          "w2": "2a391551-af09-4658-a7ea-4879edb42898",
+          "w3": "748968e8-73a5-4957-ac2e-99282dfcbda0",
+          "w4": "b9f107a2-09cd-46fe-adb5-3426b8a4d675"
+        },
+        "discarded": [
+          "50d9d7e9-8528-4b8e-8c10-d3210f4dc071"
+        ]
+      },
+      "p11": {
+        "commit": "5aae38a76874890b1ff70c03203d5fdbf7f7ad2d",
+        "versions": {
+          "PT": "PT284",
+          "FP": "FP143",
+          "SPT": "SPT6",
+          "pack": "trading-hhrstop12-ab v1",
+          "packId": "862410fd-56f1-452f-99b4-a947d720c8f6"
+        },
+        "overall": {
+          "n": 469,
+          "winRatePct": 42.86,
+          "roiPct": 24.42,
+          "pnlBnb": 22.905859,
+          "deltaRoiPt": 0.15
+        },
+        "recent": {
+          "deltaRoiPt": 0.53,
+          "improvedWindows": 2
+        },
+        "integrity": {
+          "errorCount": 0,
+          "writeFailCount": 0,
+          "gateExceptionCount": 0,
+          "buySignalUnmatched": 0
+        },
+        "experiments": {
+          "w0": "40df88c2-cc4d-472b-b8ef-f93db927a3e7",
+          "w1": "a5fb2163-9a51-4dae-8380-98b85ada7383",
+          "w2": "2f9a2650-9c12-4da1-93eb-53fd77a8cfbe",
+          "w3": "c498327c-3345-4f7f-a6bf-380fa4e90440",
+          "w4": "4452ecda-1682-4655-9e0c-cb8239dd582b"
+        },
+        "discarded": [
+          "8efa7fa5-23ab-43fb-bebd-49b237379c82"
+        ]
+      }
+    },
+    "goalMetrics": {
+      "w0RoiPct": 4.15,
+      "w0TargetPct": 10,
+      "w0IdealPct": 20,
+      "w0GapToTargetPt": 5.85,
+      "recent": {
+        "windowKeys": [
+          "w0",
+          "w1"
+        ],
+        "roiPct": 12.26,
+        "n": 156,
+        "winRatePct": 39.74,
+        "pnlBnb": 3.825564
+      },
+      "byPointType": [
+        {
+          "type": "mm_early_organic_momentum",
+          "n": 117,
+          "winRatePct": 45.3,
+          "roiPct": 23.6,
+          "recentRoiPct": 32.77
+        },
+        {
+          "type": "mm_early_confirm",
+          "n": 157,
+          "winRatePct": 32.48,
+          "roiPct": 16.78,
+          "recentRoiPct": -4.96
+        },
+        {
+          "type": "high_hold_retail",
+          "n": 102,
+          "winRatePct": 52.94,
+          "roiPct": 24.72,
+          "recentRoiPct": 4.74
+        },
+        {
+          "type": "market_maker_regular_pit",
+          "n": 26,
+          "winRatePct": 46.15,
+          "roiPct": 46.48,
+          "recentRoiPct": 24.47
+        },
+        {
+          "type": "high_momentum_cool_turnover",
+          "n": 34,
+          "winRatePct": 52.94,
+          "roiPct": 29.85,
+          "recentRoiPct": 21.6
+        },
+        {
+          "type": "market_maker_late_pit",
+          "n": 26,
+          "winRatePct": 50,
+          "roiPct": 38.72,
+          "recentRoiPct": -5
+        },
+        {
+          "type": "market_maker_rhythm_pit",
+          "n": 7,
+          "winRatePct": 42.86,
+          "roiPct": 33.46,
+          "recentRoiPct": 2.94
+        }
+      ],
+      "afterComboLanding": {
+        "w0RoiPct": 10.86,
+        "recentRoiPct": 18.65,
+        "overallRoiPct": 30.67,
+        "overallN": 396,
+        "volumeDropPct": 15.57,
+        "w0GapToTargetPt": -0.86,
+        "w0GapToIdealPt": 9.14
+      },
+      "bottleneck": {
+        "reached": false,
+        "evidence": [
+          "w0 已越 10% 但未达 20% 理想；backlog 候选仍待下一轮",
+          "G-P-4 已否证；P-11 待 Boss 取舍"
+        ]
+      }
+    },
+    "nextStrategy": {
+      "file": "next-strategy.md",
+      "assumption": "combo-cross-type 落定后（PT285/FP143/v175）",
+      "active": {
+        "normal": true,
+        "high_hold_retail": true,
+        "mm_early_confirm": true,
+        "market_maker_late_pit": true,
+        "market_maker_regular_pit": true,
+        "market_maker_rhythm_pit": true,
+        "high_momentum_cool_turnover": true,
+        "mm_early_organic_momentum": true,
+        "others": false
+      },
+      "cardQuota": {
+        "high_hold_retail": 1,
+        "mm_early_confirm": 1,
+        "market_maker_regular_pit": 1,
+        "high_momentum_cool_turnover": 1,
+        "mm_early_organic_momentum": 1,
+        "market_maker_late_pit": 0.5,
+        "market_maker_rhythm_pit": 0.5
+      },
+      "perType": [
+        {
+          "type": "high_hold_retail",
+          "allocation": "full",
+          "ratio": 1,
+          "windows": {
+            "n": 88,
+            "roiPct": 30.16,
+            "winRatePct": 59.09
+          },
+          "recent": {
+            "n": 25,
+            "roiPct": 7.4
+          },
+          "reason": "P-10 近窗正（+5.44pt 全窗，5/5 窗）；P-11 可选 +0.70pt"
+        },
+        {
+          "type": "mm_early_confirm",
+          "allocation": "full",
+          "ratio": 1,
+          "windows": {
+            "n": 107,
+            "roiPct": 30.68,
+            "winRatePct": 43.93
+          },
+          "recent": {
+            "n": 26,
+            "roiPct": 2.62
+          },
+          "reason": "P-7 近期转正 +7.58pt、5/5 窗；w0 仍 -3.63% 观察"
+        },
+        {
+          "type": "market_maker_late_pit",
+          "allocation": "half",
+          "ratio": 0.5,
+          "windows": {
+            "n": 14,
+            "roiPct": 78.2,
+            "winRatePct": 78.57
+          },
+          "recent": {
+            "n": 2,
+            "roiPct": 40.94
+          },
+          "reason": "方向正但 treatment n=14/recent n=2/缩量46%，保守半额"
+        },
+        {
+          "type": "market_maker_regular_pit",
+          "allocation": "full",
+          "ratio": 1,
+          "windows": {
+            "n": 28,
+            "roiPct": 40.82,
+            "winRatePct": 42.86
+          },
+          "recent": {
+            "n": 8,
+            "roiPct": 17.55
+          },
+          "reason": "近窗正（w0 +1.5/w1 +81.87），未被本轮改动"
+        },
+        {
+          "type": "high_momentum_cool_turnover",
+          "allocation": "full",
+          "ratio": 1,
+          "windows": {
+            "n": 34,
+            "roiPct": 29.85,
+            "winRatePct": 52.94
+          },
+          "recent": {
+            "n": 7,
+            "roiPct": 21.6
+          },
+          "reason": "近窗正；现盘6类未启用由Boss定"
+        },
+        {
+          "type": "mm_early_organic_momentum",
+          "allocation": "full",
+          "ratio": 1,
+          "windows": {
+            "n": 118,
+            "roiPct": 23.06,
+            "winRatePct": 44.92
+          },
+          "recent": {
+            "n": 54,
+            "roiPct": 31.41
+          },
+          "reason": "近窗强正；现盘6类未启用由Boss定"
+        },
+        {
+          "type": "market_maker_rhythm_pit",
+          "allocation": "half",
+          "ratio": 0.5,
+          "windows": {
+            "n": 7,
+            "roiPct": 33.46,
+            "winRatePct": 42.86
+          },
+          "recent": {
+            "n": 3,
+            "roiPct": 2.94
+          },
+          "reason": "w0 2回合 -19.52% 且样本极薄，保守半额"
+        },
+        {
+          "type": "normal",
+          "allocation": "full",
+          "ratio": 1,
+          "windows": {
+            "n": 0
+          },
+          "recent": {
+            "n": 0
+          },
+          "reason": "兜底桶必激活（无成交）"
+        }
+      ],
+      "inactive": [
+        "steady_trend_climb",
+        "market_maker_low_pit",
+        "unfired_low_activity",
+        "suspected_weak_zhuang",
+        "famous_holder_cold_pit",
+        "stall_recovery_reentry",
+        "strongbacker_solo_dance",
+        "downtrend_recovery_reentry",
+        "late_pit_shakeout_reclaim"
+      ],
+      "projected": {
+        "allFull": {
+          "w0RoiPct": 10.86,
+          "recentRoiPct": 18.65,
+          "overallRoiPct": 30.67,
+          "costBnb": 79.2,
+          "pnlBnb": 24.2887
+        },
+        "withRecommendedQuota": {
+          "w0RoiPct": 11.38,
+          "recentRoiPct": 18.66,
+          "overallRoiPct": 29.78,
+          "costBnb": 77.1,
+          "pnlBnb": 22.9596
+        }
+      }
+    },
+    "decisionsNeeded": [
+      {
+        "question": "P-20261220-11（HHR -12% 硬止损卖腿）：post_ab approve_land 但 ΔROI +0.15pt < autoDecision.minDeltaRoiPt=1、w4 -1.60pt（HHR -4.12pt）反证、与 P-10 组合增量未联合验证——是否落定？",
+        "options": [
+          "落定：合并 5aae38a7 + 部署主包 v176 + 重启实盘",
+          "暂缓：先落 combo，用新基线下一轮复核 P-11",
+          "否决"
+        ],
+        "recommendation": "可先落 combo（三臂 A/B 强正）；P-11 如要落定按 Boss 裁定执行并披露组合增量未联合验证"
+      },
+      {
+        "question": "是否采纳 next-strategy cardQuota（late_pit/rhythm 0.5，其余 1）及是否在实盘启用 organic_momentum/cool_turnover（现 25f48868 为 false）？",
+        "options": [
+          "实盘沿用 6 类全 1（与现盘一致）",
+          "实盘叠加 cardQuota 半额",
+          "启用 8 类并叠加 quota"
+        ],
+        "recommendation": "严格沿用现 6 类全 1 先上线 combo；quota 与两类启用留待 Boss 裁量"
+      }
+    ],
+    "bossSummary": "本轮 5 提案/20 条五窗 A/B 完成：combo-cross-type（P-7+P-8+P-10）overall ROI 24.27→30.67%（+6.40pt，5/5 窗，recent +6.39pt 2/2，w0 4.15→10.86%，top5/big 0 误伤，完整性全 0；三目标类型均正，3 笔跨类型 spillover -0.2125B 已披露）→ 建议落定；P-11 独立 +0.15pt/4-5 窗/recent+0.53pt（须 Boss 取舍）；G-P-4 已否决（-1.00pt）。请 main 按 report.md §6 与 next-strategy.md 执行落定合并与实盘切换。"
+  },
+  "threadId": "th-20261220161826-aa42e597",
+  "replyTo": null
+}

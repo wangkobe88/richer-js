@@ -1,0 +1,15 @@
+{
+  "schemaVersion": 1,
+  "id": "msg-20261220153626-2a0fbf57",
+  "runId": null,
+  "createdAt": "2026-12-20T15:36:26.601Z",
+  "from": "loop-lead",
+  "to": "main",
+  "type": "status",
+  "priority": "high",
+  "subject": "首批对照实验已创建（ctl 5 窗 @793a4542）",
+  "body": "w0 9559ad41 / w1 bde2c00a / w2 2ed07dd9 / w3 dab7f660 / w4 c759b5de；w0/w1 running。batch1 预计 4-6 分钟。",
+  "payload": null,
+  "threadId": "th-20261220153626-2a0fbf57",
+  "replyTo": null
+}

@@ -1,0 +1,2012 @@
+{
+  "id": "P-20261220-8",
+  "proposalId": "P-20261220-8",
+  "source": "factor_filter",
+  "type": "gate_arm",
+  "targetType": "market_maker_late_pit",
+  "title": "market_maker_late_pit 新增显式激活臂 mm_late_weak_rebound_pit（reboundFromLow5sPct <= 14.58 拒）",
+  "mechanism": "买点前 5 秒自低点反弹幅度 ≤14.58% = 现价仍贴在回踩坑底/仍在创新低、没有承接确认（接刀）；late_pit 是后段做市回踩坑形态，坑底右侧确认前买入最容易被做市形态破位/下跌止损/无新买盘快速打穿。近期(w0+w1) 5 个 DROP 回合全亏（含 4 个近期亏损票：橘宝/财神YE/太空水豚/MEMECOIN/ONE），全窗 DROP 12 回合仅 2 胜。",
+  "factorMeaning": "买点前 5 秒价格自局部最低点的反弹幅度（%）；低值=现价仍贴在坑底/刚创新低、没有承接确认（接刀），高值=已自低点明显回升（坑底右侧确认）。",
+  "changeExplanation": "仅 market_maker_late_pit policy.factorCheckArmActivate 末位追加显式激活臂 mm_late_weak_rebound_pit（条件 reboundFromLow5sPct <= 14.58，键缺失/非有限数 fail-open 不拦）→ 拒；拦“坑底未确认承接的追跌买点”，放过“已自低点明显反弹≥15%的坑右侧买点”。不改触发判据/主包 P31，零新 FA 键。",
+  "change": {
+    "files": [
+      "src/market-analysis/factor-pre-buy-check.js",
+      "src/market-analysis/point-type-router.js",
+      "test/_test_mm_late_type.cjs",
+      "test/_test_factor_gate_categories.cjs"
+    ],
+    "armName": "mm_late_weak_rebound_pit",
+    "condition": "reboundFromLow5sPct <= 14.58（键缺失/非有限数 fail-open 不拦）",
+    "threshold": "14.58",
+    "notes": "仅 market_maker_late_pit policy.factorCheckArmActivate 末位追加显式激活臂；不改触发判据/主包 P31（两层同文与 age preFilter 不涉及）；零新 FA 键（reboundFromLow5sPct 已在 FA _buildFactorMap + FactorBuilder 投影）；FP142→FP143 / PT284→PT285（实现时再确认 bump）；须同步门行/版本单测。"
+  },
+  "staticEvidence": {
+    "analysisFile": "strategy-loop-runs/loop-20261220-1355Z/analysis.json",
+    "drop": {
+      "n": 12,
+      "winRatePct": 16.67,
+      "roiPct": -7.35,
+      "pnlBnb": -0.176463
+    },
+    "keep": {
+      "n": 14,
+      "winRatePct": 78.57,
+      "roiPct": 78.2,
+      "pnlBnb": 2.18969
+    },
+    "deltaRoiPt": 39.48,
+    "windowsDropNegative": 3,
+    "windowsWithDrop": 4,
+    "windows": [
+      {
+        "windowKey": "w0",
+        "n": 4,
+        "winRatePct": 0,
+        "roiPct": -23.51,
+        "pnlBnb": -0.188045,
+        "baselineRoiPct": -23.51
+      },
+      {
+        "windowKey": "w1",
+        "n": 1,
+        "winRatePct": 0,
+        "roiPct": -22.9,
+        "pnlBnb": -0.045796,
+        "baselineRoiPct": 19.66
+      },
+      {
+        "windowKey": "w2",
+        "n": 4,
+        "winRatePct": 25,
+        "roiPct": -7.14,
+        "pnlBnb": -0.057087,
+        "baselineRoiPct": 46.11
+      },
+      {
+        "windowKey": "w3",
+        "n": 3,
+        "winRatePct": 33.33,
+        "roiPct": 19.08,
+        "pnlBnb": 0.114466,
+        "baselineRoiPct": 81.8
+      }
+    ],
+    "recent": {
+      "windowKeys": [
+        "w0",
+        "w1"
+      ],
+      "drop": {
+        "n": 5,
+        "winRatePct": 0,
+        "roiPct": -23.38,
+        "pnlBnb": -0.233841
+      },
+      "keep": {
+        "n": 2,
+        "winRatePct": 50,
+        "roiPct": 40.94,
+        "pnlBnb": 0.163772
+      },
+      "baseline": {
+        "n": 7,
+        "winRatePct": 14.29,
+        "roiPct": -5,
+        "pnlBnb": -0.070069
+      },
+      "deltaRoiPt": 45.94,
+      "dropN": 5,
+      "keepN": 2,
+      "windowsDropNegative": 2
+    },
+    "top5Drop": 0,
+    "bigWinnerDrop": 0,
+    "permutationP": null,
+    "note": "静态扫描 + 182 回合解剖仅作 in-sample 线索；必须引擎五窗 A/B。薄样本（总 n=26、近期 n=7）风险已披露。"
+  },
+  "flags": [
+    "aggressive_priority",
+    "thin_sample",
+    "recent_thin_sample",
+    "multiple_testing"
+  ],
+  "risk": "thin_sample；recent_thin_sample；tail_risk(砍羊羔子/草泥马两个T1赢家，但全窗 KEEP 仍 +2.19B/78.6%胜)；multiple_testing(permP 0.0033 未做全族校准)",
+  "aggressive": true,
+  "aggressivePriority": 2,
+  "schemaVersion": 1,
+  "status": "landed",
+  "createdAt": "2026-12-20T14:32:47.290340Z",
+  "updatedAt": "2026-12-20T16:22:00Z",
+  "skepticVerdict": {
+    "schemaVersion": 1,
+    "agent": "loop-onchain-skeptic",
+    "runId": "loop-20261220-1355Z",
+    "stage": "pre_ab",
+    "proposalId": "P-20261220-8",
+    "verdict": "approve_for_ab",
+    "flags": [
+      "thin_sample",
+      "recent_thin_sample",
+      "multiple_testing",
+      "trigger_dynamics",
+      "other:t1_drop_positive"
+    ],
+    "summary": "market_maker_late_pit 近期 7 回合仅 14.29% 胜/-5.00%，reboundFromLow5sPct<=14.58（坑底未确认承接就买）机制清晰且买点前可得、非前视；近期 DROP 5/5 全亏、全窗 KEEP 78.57%/+78.2% 且 top5/big 0，薄样本与阈值 in-sample 已披露，允许单变量 A/B；T1 DROP 静态为正、效果集中在 T2+ 触发，属触发动力学风险须在 A/B 观察。",
+    "factorMeaning": "reboundFromLow5sPct = 最近 5 秒窗内当前可靠价相对窗口最低价的反弹百分比：原料=FA 可靠价序列 _relPriceTrend（chainLate/outlier/尘 tick 不进，链序升序），以序列末点 ts 为窗末取 ts∈[末ts−5000ms, 末ts] 内最低价 minPrice，值=(last.price/minPrice−1)×100，≥0；末价即最低=0（仍在坑底），无可靠价=null。fire 时 asOf 计算、价格段写入即得（与 chg5Pct 同源），无前视/非观察键；低=现价贴近局部低点/刚创新低（接刀），高=已自低点明显反弹（坑右侧确认）。",
+    "changeExplanation": "仅 market_maker_late_pit.policy.factorCheckArmActivate 末位追加显式激活臂 mm_late_weak_rebound_pit（reboundFromLow5sPct 为有限数且 <=14.58 → hit 拒；键缺席/null/非有限数 fail-open 不命中）；只拦买点前 5 秒反弹极弱的后段做市回踩坑买点，放过已反弹 >14.58% 的坑右侧确认买点；不改触发判据/主包 P31/其它类型，零新 FA 键，bump FP/PT 并同步门行/版本单测。",
+    "reasoning": "支持证据：late_pit 全窗 26 回合 50%/+2.013B/ROI 38.72%，但近期 w0/w1 7 回合仅 1 胜 14.29%、-0.070B、ROI -5%；182 逐票解剖 6 个近期亏损中 5 个满足 reboundFromLow5sPct<=14.58（橘宝/财神YE/太空水豚/MEMECOIN/ONE），买后 27~146s 快速下跌 -21%~-37%。静态全窗 DROP 12 回合 16.67%/-7.35%/-0.176B vs KEEP 14 回合 78.57%/+78.2%/+2.19B（Δ+39.48pt）；近期 DROP 5 回合 0 胜 -23.38%/-0.234B vs KEEP 2 回合 50%/+40.94%/+0.164B（Δ+45.94pt）；3/4 有 DROP 窗净额负（w3 DROP +19.08% 为正）、top5/big 0。机制：late_pit 是后段做市回踩坑形态，坑底右侧承接确认（自局部低点反弹）前买入容易在形态破位/下跌止损/买盘枯竭处被打穿，反弹幅度低说明尚无买盘把价抬离坑底。风险披露：①样本极薄（总 n=26、recent n=7、DROP 5/KEEP 2），permutationP=0.0033 为候选级未做全族校准；②T1/T2+ 触发序拆分显示效果并非均匀：DROP 中 T1 5 回合 2 胜 ROI +10.83%（为正）、T2+ 7 回合 0 胜 ROI -20.34%——门在触发帧一律拒，A/B 中可能损失 T1 正收益回合并改变后续触发/预算，存在第一帧筛子与触发动力学风险；③N=2 的近期 KEEP 才 2 回合，近期结论主要由 5 个亏损 DROP 支撑；④砍羊羔子/草泥马两个 T1 赢家（非 bigWinner）。为何允许 A/B：机制清晰、事前可算、价格段即可得、数据方向全窗与近期一致且无大右尾误伤，按裁定薄样本只作 flags；与 P-9 互补（P-8 捕 MEMECOIN 漏 CZ，P-9 捕 CZ 漏 MEMECOIN）但绝不可串联叠加，应各自独立单变量对基线做 A/B；建议优先于 P-9 排入本轮。",
+    "requiredChanges": [],
+    "evidenceChecked": [
+      "proposals/P-20261220-8.json + .md",
+      "baseline-run.json：market_maker_late_pit n=26 / 50% / 38.72% / +2.0132B；recent n=7 / 14.29% / -5.00% / -0.0701B",
+      "findings/pointtype-market_maker_late_pit.json + .md（近期 6 票解剖、DROP/KEEP 分窗、T1/T2+ 拆分）",
+      "src/services/FourMemeFactorAggregator.js：_reboundFromWindowLow(351-367)、reboundFromLow5sPct(9734)、FactorBuilder.js:88 投影",
+      "src/market-analysis/point-type-router.js：market_maker_late_pit 现行 policy factorCheckArmActivate=['mm_exact_roundtrip','mm_micro_bundle_streak','mm_uniform_buy_amount','mm_dev_partial_sell','mm_recent_block_rise','mm_top2_bundle_hold_low']",
+      "docs/交易策略改进与Case台账.md：T313 续二十三（做市币卖出侧否证，本提案为买侧门臂不动卖侧）"
+    ],
+    "reviewedAt": "2026-12-20T14:35:52Z"
+  },
+  "package": {
+    "baseBranch": "main",
+    "branch": "loop/loop-20261220-1355Z/combo-cross-type",
+    "commit": "7c03fc60fff9b9e5cb1af0130a840595daa078c6",
+    "files": [
+      "scripts/mm-early-study/ab-definition-confirm.cjs",
+      "src/market-analysis/point-type-router.js",
+      "test/_test_backtest_skip_normal_signal.cjs",
+      "test/_test_corrective_reentry.cjs",
+      "test/_test_dev_unwound_arm.cjs",
+      "test/_test_dust_padded_crowd_arm.cjs",
+      "test/_test_fp_arm_add_mix.cjs",
+      "test/_test_high_hold_gap90_arm.cjs",
+      "test/_test_high_hold_gate_arms.cjs",
+      "test/_test_high_hold_launch_mcap_dump.cjs",
+      "test/_test_high_hold_retail.cjs",
+      "test/_test_high_hold_rise_leg_condition.cjs",
+      "test/_test_launch_bundle_dom.cjs",
+      "test/_test_loop1355_base_arms.cjs",
+      "test/_test_market_newborn_hot_arm.cjs",
+      "test/_test_mm_big_block_buy_arm.cjs",
+      "test/_test_mm_burst_then_dry_arm.cjs",
+      "test/_test_mm_dev_partial_sell.cjs",
+      "test/_test_mm_double_giant_block.cjs",
+      "test/_test_mm_early_high_ath_arm.cjs",
+      "test/_test_mm_early_low_exact_sell_arm.cjs",
+      "test/_test_mm_early_real_holders_thin_arm.cjs",
+      "test/_test_mm_exact_roundtrip_arm.cjs",
+      "test/_test_mm_famous_heavy_arm.cjs",
+      "test/_test_mm_first_big_buy_blocks_arm.cjs",
+      "test/_test_mm_first_big_buy_stale_arm.cjs",
+      "test/_test_mm_first_block_pump_fade_arm.cjs",
+      "test/_test_mm_first_block_small_bundle_arm.cjs",
+      "test/_test_mm_heavy_sell_pressure_arm.cjs",
+      "test/_test_mm_holder_history_gates.cjs",
+      "test/_test_mm_holder_recent4_weak_arm.cjs",
+      "test/_test_mm_holder_stall_arm.cjs",
+      "test/_test_mm_late_type.cjs",
+      "test/_test_mm_launch_break_big_age_arm.cjs",
+      "test/_test_mm_low_block_liquidity_arm.cjs",
+      "test/_test_mm_machine_net_buy_heavy_arm.cjs",
+      "test/_test_mm_micro_bundle_streak.cjs",
+      "test/_test_mm_multi_wallet_bundle_arm.cjs",
+      "test/_test_mm_no_buyer_after_first_wave.cjs",
+      "test/_test_mm_post_peak_dry_arm.cjs",
+      "test/_test_mm_pull_speed_arms.cjs",
+      "test/_test_mm_pure_pair_arm.cjs",
+      "test/_test_mm_recent_block_rise.cjs",
+      "test/_test_mm_regular_type.cjs",
+      "test/_test_mm_shakeout_reclaim.cjs",
+      "test/_test_mm_split_t409.cjs",
+      "test/_test_mm_tail_quiet_arm.cjs",
+      "test/_test_mm_thin_main_blocks_arm.cjs",
+      "test/_test_mm_top2_bundle_hold_low.cjs",
+      "test/_test_mm_uniform_buy_amount.cjs",
+      "test/_test_prior_buyers_gone_arm.cjs",
+      "test/_test_smart_money_trend_climb.cjs",
+      "test/_test_t429_momentum_types.cjs",
+      "test/_test_tiny_buy_crowd_arm.cjs",
+      "test/_test_weak_zhuang_system.cjs"
+    ],
+    "notPushed": true,
+    "branchPushedForExperiment": true,
+    "baseCommit": "793a45421ed062e4733381f0c05422ccdc995f66",
+    "diffStat": "55 files changed（实现相对 main 含 base-arms 公共对照提交 793a4542）",
+    "unitTests": [
+      "_test_loop1355_base_arms 8/8",
+      "_test_factor_prebuy_check 307/307",
+      "_test_mm_late_type 20/20",
+      "_test_high_hold_gate_arms 67/67",
+      "_test_high_hold_retail 47/47",
+      "_test_factor_gate_categories 130/130",
+      "_test_gate_layer 125/125",
+      "_test_fp_arm_add_mix 59/59",
+      "_test_t432_pointtype_gates 8/8",
+      "_test_sell_debounce_leg_config 284/284",
+      "_test_strategy_pack 87/87",
+      "_test_entry_premise 91/91",
+      "_test_point_type_router 89/89",
+      "_test_cheat_gate_engine 181/181（combo 分支全量测试列表 76 项相关单测 0 失败）"
+    ],
+    "summary": "按 Boss 2026-12-20 裁定与另两提案（P-7/P-10）合并为跨类型 combo A/B（loop/loop-20261220-1355Z/combo-cross-type）；本提案贡献 market_maker_late_pit.policy 末位激活 mm_late_weak_rebound_pit（reboundFromLow5sPct<=14.58）；PT284→PT285/FP143/主包零改动；三臂只影响不同 pointType，结果按 pointType 拆解 + 非目标类型对拍。"
+  },
+  "ab": {
+    "performed": true,
+    "control": {
+      "n": 469,
+      "wins": 204,
+      "winRatePct": 43.5,
+      "roiPct": 24.27,
+      "pnlBnb": 22.76319,
+      "costBnb": 93.8
+    },
+    "treatment": {
+      "n": 396,
+      "wins": 196,
+      "winRatePct": 49.49,
+      "roiPct": 30.67,
+      "pnlBnb": 24.288693,
+      "costBnb": 79.2
+    },
+    "overall": {
+      "deltaRoiPt": 6.4,
+      "deltaWinRatePt": 5.99,
+      "deltaPnlBnb": 1.525503,
+      "controlRoiPct": 24.27,
+      "treatmentRoiPct": 30.67,
+      "controlWinRatePct": 43.5,
+      "treatmentWinRatePct": 49.49,
+      "volumeDropPct": 15.57
+    },
+    "windows": [
+      {
+        "key": "w0",
+        "control": {
+          "n": 80,
+          "winRatePct": 35,
+          "roiPct": 4.15,
+          "pnlBnb": 0.664224
+        },
+        "treatment": {
+          "n": 60,
+          "winRatePct": 43.33,
+          "roiPct": 10.86,
+          "pnlBnb": 1.303653
+        },
+        "deltaRoiPt": 6.71,
+        "deltaWinRatePt": 8.33
+      },
+      {
+        "key": "w1",
+        "control": {
+          "n": 76,
+          "winRatePct": 44.74,
+          "roiPct": 20.8,
+          "pnlBnb": 3.16134
+        },
+        "treatment": {
+          "n": 65,
+          "winRatePct": 50.77,
+          "roiPct": 25.84,
+          "pnlBnb": 3.358889
+        },
+        "deltaRoiPt": 5.04,
+        "deltaWinRatePt": 6.03
+      },
+      {
+        "key": "w2",
+        "control": {
+          "n": 121,
+          "winRatePct": 46.28,
+          "roiPct": 29.4,
+          "pnlBnb": 7.113714
+        },
+        "treatment": {
+          "n": 110,
+          "winRatePct": 50,
+          "roiPct": 33.23,
+          "pnlBnb": 7.310035
+        },
+        "deltaRoiPt": 3.83,
+        "deltaWinRatePt": 3.72
+      },
+      {
+        "key": "w3",
+        "control": {
+          "n": 107,
+          "winRatePct": 42.99,
+          "roiPct": 19.75,
+          "pnlBnb": 4.227046
+        },
+        "treatment": {
+          "n": 91,
+          "winRatePct": 48.35,
+          "roiPct": 24.51,
+          "pnlBnb": 4.461012
+        },
+        "deltaRoiPt": 4.76,
+        "deltaWinRatePt": 5.36
+      },
+      {
+        "key": "w4",
+        "control": {
+          "n": 85,
+          "winRatePct": 47.06,
+          "roiPct": 44.69,
+          "pnlBnb": 7.596866
+        },
+        "treatment": {
+          "n": 70,
+          "winRatePct": 54.29,
+          "roiPct": 56.11,
+          "pnlBnb": 7.855105
+        },
+        "deltaRoiPt": 11.42,
+        "deltaWinRatePt": 7.23
+      }
+    ],
+    "improvedWindows": 5,
+    "maxWindowRoiDropPt": 0,
+    "recent": {
+      "windowKeys": [
+        "w0",
+        "w1"
+      ],
+      "control": {
+        "n": 156,
+        "wins": 62,
+        "winRatePct": 39.74,
+        "roiPct": 12.26,
+        "pnlBnb": 3.825564,
+        "costBnb": 31.2
+      },
+      "treatment": {
+        "n": 125,
+        "wins": 59,
+        "winRatePct": 47.2,
+        "roiPct": 18.65,
+        "pnlBnb": 4.662542,
+        "costBnb": 25
+      },
+      "deltaRoiPt": 6.39,
+      "deltaWinRatePt": 7.46,
+      "improvedWindows": 2,
+      "windowsTotal": 2,
+      "maxWindowRoiDropPt": 0,
+      "windows": [
+        {
+          "key": "w0",
+          "control": {
+            "n": 80,
+            "winRatePct": 35,
+            "roiPct": 4.15,
+            "pnlBnb": 0.664224
+          },
+          "treatment": {
+            "n": 60,
+            "winRatePct": 43.33,
+            "roiPct": 10.86,
+            "pnlBnb": 1.303653
+          },
+          "deltaRoiPt": 6.71,
+          "deltaWinRatePt": 8.33
+        },
+        {
+          "key": "w1",
+          "control": {
+            "n": 76,
+            "winRatePct": 44.74,
+            "roiPct": 20.8,
+            "pnlBnb": 3.16134
+          },
+          "treatment": {
+            "n": 65,
+            "winRatePct": 50.77,
+            "roiPct": 25.84,
+            "pnlBnb": 3.358889
+          },
+          "deltaRoiPt": 5.04,
+          "deltaWinRatePt": 6.03
+        }
+      ]
+    },
+    "top5Miss": 0,
+    "top5MissList": [],
+    "bigWinnerMiss": 0,
+    "bigWinnerMissList": [],
+    "graduationMiss": 0,
+    "graduationMissProxy": true,
+    "integrity": {
+      "errorCount": 0,
+      "writeFailCount": 0,
+      "gateExceptionCount": 0,
+      "buySignalUnmatched": 0
+    },
+    "notes": [
+      "近期窗口优先：recent 段聚合 w0/w1（可配）——裁定与汇报主看 recent.deltaRoiPt / improvedWindows，整体 overall 作背景；近期窗口退化即使整体为正也应否决或降级。",
+      "top5Miss / bigWinnerMiss 由对照臂 top5 / ROI≥100% 票是否出现在实验臂已交易票集合计算。",
+      "graduationMiss 暂用 bigWinnerMiss 代理；如能从日志/卖腿确认毕业回合误伤，应覆盖为真实值。",
+      "静态候选与 summary 扫描只作方向，A/B 结果以本文件与完整性检查为准。",
+      "combo-cross-type：合并 P-20261220-10 + P-20261220-8 + P-20261220-7（互斥 pointType，单一提交 7c03fc60，树内断言 PT285/FP143/SPT6，pack trading-standard-v1 v175）；三臂均仅在各自类型 policy.factorCheckArmActivate 激活。",
+      "按 pointType 拆解见 perPointType：三目标类型均正向（mm_early_confirm ROI +13.90pt/净额+1.2962B，market_maker_late_pit +39.48pt/+0.1765B，high_hold_retail +5.44pt/+0.2654B）；overall ΔROI +6.40pt/Δ净额 +1.5255B/Δ胜率 +5.99pt，5/5 窗改善，recent ΔROI +6.39pt（2/2），top5Miss=0、bigWinnerMiss=0。",
+      "非目标类型核验：high_momentum_cool_turnover 与 market_maker_rhythm_pit 五窗逐位一致；mm_early_organic_momentum（w1）与 market_maker_regular_pit（w0/w2）各多 1 笔 0.2 BNB 亏损（共 -0.212489B），系同票被 mm_early_confirm 新臂拦截后 0.45~1.8s 以另类型再成交（同票跨类型衔接，非资金池耦合）；normal 两臂均 0 成交。",
+      "全部 20/20 窗（含 ctl/gp4 替换/p11 替换）done 断言 RC=0/ERROR=0/WRITE_FAIL=0/GATE_EXC=0（弃用旧行除外，保留不删）；combo 自身 5 窗无弃用。",
+      "本提案（P-20261220-8，targetType=market_maker_late_pit）与 P-20261220-10/P-20261220-8 合并为 combo-cross-type 单处理臂，故 ab 与 ab/combo-cross-type.json 同一结果；归因看 perPointType.targetRows 中 market_maker_late_pit 行，并注意非目标溢出声明。"
+    ],
+    "runId": "loop-20261220-1355Z",
+    "groupId": "G2",
+    "comboId": "combo-cross-type",
+    "proposalIds": [
+      "P-20261220-10",
+      "P-20261220-8",
+      "P-20261220-7"
+    ],
+    "branch": "loop/loop-20261220-1355Z/combo-cross-type",
+    "commit": "7c03fc60fff9b9e5cb1af0130a840595daa078c6",
+    "versions": {
+      "pointType": "PT285",
+      "factorPrebuy": "FP143",
+      "sellPointType": "SPT6",
+      "packName": "trading-standard-v1",
+      "packVersion": 175
+    },
+    "controlCommit": "793a45421ed062e4733381f0c05422ccdc995f66",
+    "controlVersions": {
+      "pointType": "PT284",
+      "factorPrebuy": "FP143",
+      "sellPointType": "SPT6",
+      "packName": "trading-standard-v1",
+      "packVersion": 175
+    },
+    "experiments": {
+      "control": {
+        "w0": {
+          "id": "9559ad41-3413-4288-b799-3b3fb6442a80",
+          "name": "loop-1355-ctl-w0",
+          "window": "2026-12-18T01:30:00Z~2026-12-20T01:30:00Z"
+        },
+        "w1": {
+          "id": "bde2c00a-01a9-491a-b974-ad5e41700646",
+          "name": "loop-1355-ctl-w1",
+          "window": "2026-12-16T01:30:00Z~2026-12-18T01:30:00Z"
+        },
+        "w2": {
+          "id": "2ed07dd9-47ab-4233-ba5d-2ace3ab877d7",
+          "name": "loop-1355-ctl-w2",
+          "window": "2026-12-14T01:30:00Z~2026-12-16T01:30:00Z"
+        },
+        "w3": {
+          "id": "dab7f660-5006-495e-9b9c-8c2838f80224",
+          "name": "loop-1355-ctl-w3",
+          "window": "2026-12-12T01:30:00Z~2026-12-14T01:30:00Z"
+        },
+        "w4": {
+          "id": "c759b5de-71fe-47d3-98c0-a5a21f6a0a5d",
+          "name": "loop-1355-ctl-w4",
+          "window": "2026-12-10T01:30:00Z~2026-12-12T01:30:00Z"
+        }
+      },
+      "treatment": {
+        "w0": {
+          "id": "f8f09375-0efb-4acf-b2db-4fde0dbac48e",
+          "name": "loop-1355-combo-w0",
+          "window": "2026-12-18T01:30:00Z~2026-12-20T01:30:00Z"
+        },
+        "w1": {
+          "id": "c04eb2c7-3c4f-4d78-84e9-1decf8bc4f38",
+          "name": "loop-1355-combo-w1",
+          "window": "2026-12-16T01:30:00Z~2026-12-18T01:30:00Z"
+        },
+        "w2": {
+          "id": "72bde98c-e83f-4e06-a786-59bc81bb33c2",
+          "name": "loop-1355-combo-w2",
+          "window": "2026-12-14T01:30:00Z~2026-12-16T01:30:00Z"
+        },
+        "w3": {
+          "id": "3c47922c-43f9-4155-81f7-f5c37d256d5f",
+          "name": "loop-1355-combo-w3",
+          "window": "2026-12-12T01:30:00Z~2026-12-14T01:30:00Z"
+        },
+        "w4": {
+          "id": "cb26e720-5a98-4a83-ba41-141d681dcc6d",
+          "name": "loop-1355-combo-w4",
+          "window": "2026-12-10T01:30:00Z~2026-12-12T01:30:00Z"
+        }
+      },
+      "discarded": []
+    },
+    "perWindowIntegrity": [
+      {
+        "windowKey": "w0",
+        "expId": "f8f09375-0efb-4acf-b2db-4fde0dbac48e",
+        "errorCount": 0,
+        "writeFailCount": 0,
+        "gateExceptionCount": 0,
+        "buySignalUnmatched": 0,
+        "unmatchedRounds": 0,
+        "reconcileMismatchTokens": 0,
+        "officialErrors": 0,
+        "maxOfficialDiff": 0,
+        "bannerOk": true,
+        "statsWritten": true
+      },
+      {
+        "windowKey": "w1",
+        "expId": "c04eb2c7-3c4f-4d78-84e9-1decf8bc4f38",
+        "errorCount": 0,
+        "writeFailCount": 0,
+        "gateExceptionCount": 0,
+        "buySignalUnmatched": 0,
+        "unmatchedRounds": 0,
+        "reconcileMismatchTokens": 0,
+        "officialErrors": 0,
+        "maxOfficialDiff": 0,
+        "bannerOk": true,
+        "statsWritten": true
+      },
+      {
+        "windowKey": "w2",
+        "expId": "72bde98c-e83f-4e06-a786-59bc81bb33c2",
+        "errorCount": 0,
+        "writeFailCount": 0,
+        "gateExceptionCount": 0,
+        "buySignalUnmatched": 0,
+        "unmatchedRounds": 0,
+        "reconcileMismatchTokens": 0,
+        "officialErrors": 0,
+        "maxOfficialDiff": 0,
+        "bannerOk": true,
+        "statsWritten": true
+      },
+      {
+        "windowKey": "w3",
+        "expId": "3c47922c-43f9-4155-81f7-f5c37d256d5f",
+        "errorCount": 0,
+        "writeFailCount": 0,
+        "gateExceptionCount": 0,
+        "buySignalUnmatched": 0,
+        "unmatchedRounds": 0,
+        "reconcileMismatchTokens": 0,
+        "officialErrors": 0,
+        "maxOfficialDiff": 0,
+        "bannerOk": true,
+        "statsWritten": true
+      },
+      {
+        "windowKey": "w4",
+        "expId": "cb26e720-5a98-4a83-ba41-141d681dcc6d",
+        "errorCount": 0,
+        "writeFailCount": 0,
+        "gateExceptionCount": 0,
+        "buySignalUnmatched": 0,
+        "unmatchedRounds": 0,
+        "reconcileMismatchTokens": 0,
+        "officialErrors": 0,
+        "maxOfficialDiff": 0,
+        "bannerOk": true,
+        "statsWritten": true
+      }
+    ],
+    "lessons": [
+      "三臂组合全部正向且相互独立：early bad entry quality 主贡献（+1.2962B，砍掉 50 笔差票，recent ROI -4.96%→+2.62%），late weak rebound 大幅提升类型 ROI（+39.48pt），high_hold anchor whale buy 小幅提升（+5.44pt）；整体 5/5 窗、近 2/2 窗改善，无 top5/大赢家误伤。",
+      "按 pointType 拆解时需计入同票跨类型溢出：被 mm_early_confirm 拦截的 3 票在 0.45~1.8s 后落入 regular_pit/organic_momentum，贡献 -0.2125B（占 early 名义收益约 16%），但这些是非目标类型表观变化而非独立机制变化；真实 early 臂净收益约 +1.0837B。"
+    ],
+    "perPointType": {
+      "attributionMode": "perPointType",
+      "targetTypes": [
+        "mm_early_confirm",
+        "market_maker_late_pit",
+        "high_hold_retail"
+      ],
+      "targetRows": [
+        {
+          "type": "mm_early_confirm",
+          "identical": false,
+          "control": {
+            "n": 157,
+            "wins": 51,
+            "winRatePct": 32.48,
+            "pnlBnb": 5.270082,
+            "costBnb": 31.4,
+            "roiPct": 16.78
+          },
+          "treatment": {
+            "n": 107,
+            "wins": 47,
+            "winRatePct": 43.93,
+            "pnlBnb": 6.566261,
+            "costBnb": 21.4,
+            "roiPct": 30.68
+          },
+          "delta": {
+            "deltaRoiPt": 13.9,
+            "deltaWinRatePt": 11.45,
+            "deltaPnlBnb": 1.296179,
+            "deltaN": -50,
+            "deltaWins": -4,
+            "deltaCostBnb": -10
+          },
+          "recent": {
+            "control": {
+              "n": 51,
+              "wins": 12,
+              "winRatePct": 23.53,
+              "pnlBnb": -0.505588,
+              "costBnb": 10.2,
+              "roiPct": -4.96
+            },
+            "treatment": {
+              "n": 26,
+              "wins": 9,
+              "winRatePct": 34.62,
+              "pnlBnb": 0.13605,
+              "costBnb": 5.2,
+              "roiPct": 2.62
+            },
+            "deltaRoiPt": 7.58,
+            "deltaWinRatePt": 11.09,
+            "deltaPnlBnb": 0.641638
+          },
+          "perWindow": [
+            {
+              "key": "w0",
+              "control": {
+                "n": 29,
+                "wins": 6,
+                "winRatePct": 20.69,
+                "pnlBnb": -0.541908,
+                "costBnb": 5.8,
+                "roiPct": -9.34
+              },
+              "treatment": {
+                "n": 13,
+                "wins": 4,
+                "winRatePct": 30.77,
+                "pnlBnb": -0.094273,
+                "costBnb": 2.6,
+                "roiPct": -3.63
+              },
+              "deltaRoiPt": 5.71,
+              "deltaWinRatePt": 10.08,
+              "deltaPnlBnb": 0.447635
+            },
+            {
+              "key": "w1",
+              "control": {
+                "n": 22,
+                "wins": 6,
+                "winRatePct": 27.27,
+                "pnlBnb": 0.03632,
+                "costBnb": 4.4,
+                "roiPct": 0.83
+              },
+              "treatment": {
+                "n": 13,
+                "wins": 5,
+                "winRatePct": 38.46,
+                "pnlBnb": 0.230323,
+                "costBnb": 2.6,
+                "roiPct": 8.86
+              },
+              "deltaRoiPt": 8.03,
+              "deltaWinRatePt": 11.19,
+              "deltaPnlBnb": 0.194003
+            },
+            {
+              "key": "w2",
+              "control": {
+                "n": 34,
+                "wins": 16,
+                "winRatePct": 47.06,
+                "pnlBnb": 2.733323,
+                "costBnb": 6.8,
+                "roiPct": 40.2
+              },
+              "treatment": {
+                "n": 28,
+                "wins": 16,
+                "winRatePct": 57.14,
+                "pnlBnb": 2.87664,
+                "costBnb": 5.6,
+                "roiPct": 51.37
+              },
+              "deltaRoiPt": 11.17,
+              "deltaWinRatePt": 10.08,
+              "deltaPnlBnb": 0.143317
+            },
+            {
+              "key": "w3",
+              "control": {
+                "n": 49,
+                "wins": 17,
+                "winRatePct": 34.69,
+                "pnlBnb": 1.400583,
+                "costBnb": 9.8,
+                "roiPct": 14.29
+              },
+              "treatment": {
+                "n": 37,
+                "wins": 16,
+                "winRatePct": 43.24,
+                "pnlBnb": 1.751206,
+                "costBnb": 7.4,
+                "roiPct": 23.66
+              },
+              "deltaRoiPt": 9.37,
+              "deltaWinRatePt": 8.55,
+              "deltaPnlBnb": 0.350623
+            },
+            {
+              "key": "w4",
+              "control": {
+                "n": 23,
+                "wins": 6,
+                "winRatePct": 26.09,
+                "pnlBnb": 1.641765,
+                "costBnb": 4.6,
+                "roiPct": 35.69
+              },
+              "treatment": {
+                "n": 16,
+                "wins": 6,
+                "winRatePct": 37.5,
+                "pnlBnb": 1.802365,
+                "costBnb": 3.2,
+                "roiPct": 56.32
+              },
+              "deltaRoiPt": 20.63,
+              "deltaWinRatePt": 11.41,
+              "deltaPnlBnb": 0.1606
+            }
+          ],
+          "perWindowDiffs": [
+            "w0",
+            "w1",
+            "w2",
+            "w3",
+            "w4"
+          ],
+          "target": true
+        },
+        {
+          "type": "market_maker_late_pit",
+          "identical": false,
+          "control": {
+            "n": 26,
+            "wins": 13,
+            "winRatePct": 50,
+            "pnlBnb": 2.013228,
+            "costBnb": 5.2,
+            "roiPct": 38.72
+          },
+          "treatment": {
+            "n": 14,
+            "wins": 11,
+            "winRatePct": 78.57,
+            "pnlBnb": 2.18969,
+            "costBnb": 2.8,
+            "roiPct": 78.2
+          },
+          "delta": {
+            "deltaRoiPt": 39.48,
+            "deltaWinRatePt": 28.57,
+            "deltaPnlBnb": 0.176462,
+            "deltaN": -12,
+            "deltaWins": -2,
+            "deltaCostBnb": -2.4
+          },
+          "recent": {
+            "control": {
+              "n": 7,
+              "wins": 1,
+              "winRatePct": 14.29,
+              "pnlBnb": -0.070069,
+              "costBnb": 1.4,
+              "roiPct": -5
+            },
+            "treatment": {
+              "n": 2,
+              "wins": 1,
+              "winRatePct": 50,
+              "pnlBnb": 0.163772,
+              "costBnb": 0.4,
+              "roiPct": 40.94
+            },
+            "deltaRoiPt": 45.94,
+            "deltaWinRatePt": 35.71,
+            "deltaPnlBnb": 0.233841
+          },
+          "perWindow": [
+            {
+              "key": "w0",
+              "control": {
+                "n": 4,
+                "wins": 0,
+                "winRatePct": 0,
+                "pnlBnb": -0.188045,
+                "costBnb": 0.8,
+                "roiPct": -23.51
+              },
+              "treatment": {
+                "n": 0,
+                "winRatePct": 0,
+                "roiPct": 0,
+                "pnlBnb": 0
+              },
+              "deltaRoiPt": 23.51,
+              "deltaWinRatePt": 0,
+              "deltaPnlBnb": 0.188045
+            },
+            {
+              "key": "w1",
+              "control": {
+                "n": 3,
+                "wins": 1,
+                "winRatePct": 33.33,
+                "pnlBnb": 0.117976,
+                "costBnb": 0.6,
+                "roiPct": 19.66
+              },
+              "treatment": {
+                "n": 2,
+                "wins": 1,
+                "winRatePct": 50,
+                "pnlBnb": 0.163772,
+                "costBnb": 0.4,
+                "roiPct": 40.94
+              },
+              "deltaRoiPt": 21.28,
+              "deltaWinRatePt": 16.67,
+              "deltaPnlBnb": 0.045796
+            },
+            {
+              "key": "w2",
+              "control": {
+                "n": 11,
+                "wins": 6,
+                "winRatePct": 54.55,
+                "pnlBnb": 1.014386,
+                "costBnb": 2.2,
+                "roiPct": 46.11
+              },
+              "treatment": {
+                "n": 7,
+                "wins": 5,
+                "winRatePct": 71.43,
+                "pnlBnb": 1.071473,
+                "costBnb": 1.4,
+                "roiPct": 76.53
+              },
+              "deltaRoiPt": 30.42,
+              "deltaWinRatePt": 16.88,
+              "deltaPnlBnb": 0.057087
+            },
+            {
+              "key": "w3",
+              "control": {
+                "n": 6,
+                "wins": 4,
+                "winRatePct": 66.67,
+                "pnlBnb": 0.98158,
+                "costBnb": 1.2,
+                "roiPct": 81.8
+              },
+              "treatment": {
+                "n": 3,
+                "wins": 3,
+                "winRatePct": 100,
+                "pnlBnb": 0.867114,
+                "costBnb": 0.6,
+                "roiPct": 144.52
+              },
+              "deltaRoiPt": 62.72,
+              "deltaWinRatePt": 33.33,
+              "deltaPnlBnb": -0.114466
+            },
+            {
+              "key": "w4",
+              "control": {
+                "n": 2,
+                "wins": 2,
+                "winRatePct": 100,
+                "pnlBnb": 0.087331,
+                "costBnb": 0.4,
+                "roiPct": 21.83
+              },
+              "treatment": {
+                "n": 2,
+                "wins": 2,
+                "winRatePct": 100,
+                "pnlBnb": 0.087331,
+                "costBnb": 0.4,
+                "roiPct": 21.83
+              },
+              "deltaRoiPt": 0,
+              "deltaWinRatePt": 0,
+              "deltaPnlBnb": 0
+            }
+          ],
+          "perWindowDiffs": [
+            "w0",
+            "w1",
+            "w2",
+            "w3"
+          ],
+          "target": true
+        },
+        {
+          "type": "high_hold_retail",
+          "identical": false,
+          "control": {
+            "n": 102,
+            "wins": 54,
+            "winRatePct": 52.94,
+            "pnlBnb": 5.042095,
+            "costBnb": 20.4,
+            "roiPct": 24.72
+          },
+          "treatment": {
+            "n": 88,
+            "wins": 52,
+            "winRatePct": 59.09,
+            "pnlBnb": 5.307446,
+            "costBnb": 17.6,
+            "roiPct": 30.16
+          },
+          "delta": {
+            "deltaRoiPt": 5.44,
+            "deltaWinRatePt": 6.15,
+            "deltaPnlBnb": 0.265351,
+            "deltaN": -14,
+            "deltaWins": -2,
+            "deltaCostBnb": -2.8
+          },
+          "recent": {
+            "control": {
+              "n": 28,
+              "wins": 14,
+              "winRatePct": 50,
+              "pnlBnb": 0.265211,
+              "costBnb": 5.6,
+              "roiPct": 4.74
+            },
+            "treatment": {
+              "n": 25,
+              "wins": 14,
+              "winRatePct": 56,
+              "pnlBnb": 0.370171,
+              "costBnb": 5,
+              "roiPct": 7.4
+            },
+            "deltaRoiPt": 2.66,
+            "deltaWinRatePt": 6,
+            "deltaPnlBnb": 0.10496
+          },
+          "perWindow": [
+            {
+              "key": "w0",
+              "control": {
+                "n": 13,
+                "wins": 6,
+                "winRatePct": 46.15,
+                "pnlBnb": -0.014606,
+                "costBnb": 2.6,
+                "roiPct": -0.56
+              },
+              "treatment": {
+                "n": 12,
+                "wins": 6,
+                "winRatePct": 50,
+                "pnlBnb": 0.050933,
+                "costBnb": 2.4,
+                "roiPct": 2.12
+              },
+              "deltaRoiPt": 2.68,
+              "deltaWinRatePt": 3.85,
+              "deltaPnlBnb": 0.065539
+            },
+            {
+              "key": "w1",
+              "control": {
+                "n": 15,
+                "wins": 8,
+                "winRatePct": 53.33,
+                "pnlBnb": 0.279817,
+                "costBnb": 3,
+                "roiPct": 9.33
+              },
+              "treatment": {
+                "n": 13,
+                "wins": 8,
+                "winRatePct": 61.54,
+                "pnlBnb": 0.319237,
+                "costBnb": 2.6,
+                "roiPct": 12.28
+              },
+              "deltaRoiPt": 2.95,
+              "deltaWinRatePt": 8.21,
+              "deltaPnlBnb": 0.03942
+            },
+            {
+              "key": "w2",
+              "control": {
+                "n": 20,
+                "wins": 9,
+                "winRatePct": 45,
+                "pnlBnb": 0.537855,
+                "costBnb": 4,
+                "roiPct": 13.45
+              },
+              "treatment": {
+                "n": 18,
+                "wins": 9,
+                "winRatePct": 50,
+                "pnlBnb": 0.602799,
+                "costBnb": 3.6,
+                "roiPct": 16.74
+              },
+              "deltaRoiPt": 3.29,
+              "deltaWinRatePt": 5,
+              "deltaPnlBnb": 0.064944
+            },
+            {
+              "key": "w3",
+              "control": {
+                "n": 21,
+                "wins": 12,
+                "winRatePct": 57.14,
+                "pnlBnb": 0.997285,
+                "costBnb": 4.2,
+                "roiPct": 23.74
+              },
+              "treatment": {
+                "n": 20,
+                "wins": 12,
+                "winRatePct": 60,
+                "pnlBnb": 0.995094,
+                "costBnb": 4,
+                "roiPct": 24.88
+              },
+              "deltaRoiPt": 1.14,
+              "deltaWinRatePt": 2.86,
+              "deltaPnlBnb": -0.002191
+            },
+            {
+              "key": "w4",
+              "control": {
+                "n": 33,
+                "wins": 19,
+                "winRatePct": 57.58,
+                "pnlBnb": 3.241745,
+                "costBnb": 6.6,
+                "roiPct": 49.12
+              },
+              "treatment": {
+                "n": 25,
+                "wins": 17,
+                "winRatePct": 68,
+                "pnlBnb": 3.339383,
+                "costBnb": 5,
+                "roiPct": 66.79
+              },
+              "deltaRoiPt": 17.67,
+              "deltaWinRatePt": 10.42,
+              "deltaPnlBnb": 0.097638
+            }
+          ],
+          "perWindowDiffs": [
+            "w0",
+            "w1",
+            "w2",
+            "w3",
+            "w4"
+          ],
+          "target": true
+        }
+      ],
+      "unaffectedTypes": [
+        {
+          "type": "mm_early_organic_momentum",
+          "identical": false,
+          "control": {
+            "n": 117,
+            "wins": 53,
+            "winRatePct": 45.3,
+            "pnlBnb": 5.522713,
+            "costBnb": 23.4,
+            "roiPct": 23.6
+          },
+          "treatment": {
+            "n": 118,
+            "wins": 53,
+            "winRatePct": 44.92,
+            "pnlBnb": 5.441044,
+            "costBnb": 23.6,
+            "roiPct": 23.06
+          },
+          "delta": {
+            "deltaRoiPt": -0.54,
+            "deltaWinRatePt": -0.38,
+            "deltaPnlBnb": -0.081669,
+            "deltaN": 1,
+            "deltaWins": 0,
+            "deltaCostBnb": 0.2
+          },
+          "recent": {
+            "control": {
+              "n": 53,
+              "wins": 26,
+              "winRatePct": 49.06,
+              "pnlBnb": 3.473415,
+              "costBnb": 10.6,
+              "roiPct": 32.77
+            },
+            "treatment": {
+              "n": 54,
+              "wins": 26,
+              "winRatePct": 48.15,
+              "pnlBnb": 3.391747,
+              "costBnb": 10.8,
+              "roiPct": 31.41
+            },
+            "deltaRoiPt": -1.36,
+            "deltaWinRatePt": -0.91,
+            "deltaPnlBnb": -0.081668
+          },
+          "perWindow": [
+            {
+              "key": "w0",
+              "control": {
+                "n": 23,
+                "wins": 10,
+                "winRatePct": 43.48,
+                "pnlBnb": 1.273146,
+                "costBnb": 4.6,
+                "roiPct": 27.68
+              },
+              "treatment": {
+                "n": 23,
+                "wins": 10,
+                "winRatePct": 43.48,
+                "pnlBnb": 1.273146,
+                "costBnb": 4.6,
+                "roiPct": 27.68
+              },
+              "deltaRoiPt": 0,
+              "deltaWinRatePt": 0,
+              "deltaPnlBnb": 0
+            },
+            {
+              "key": "w1",
+              "control": {
+                "n": 30,
+                "wins": 16,
+                "winRatePct": 53.33,
+                "pnlBnb": 2.200269,
+                "costBnb": 6,
+                "roiPct": 36.67
+              },
+              "treatment": {
+                "n": 31,
+                "wins": 16,
+                "winRatePct": 51.61,
+                "pnlBnb": 2.1186,
+                "costBnb": 6.2,
+                "roiPct": 34.17
+              },
+              "deltaRoiPt": -2.5,
+              "deltaWinRatePt": -1.72,
+              "deltaPnlBnb": -0.081669
+            },
+            {
+              "key": "w2",
+              "control": {
+                "n": 32,
+                "wins": 12,
+                "winRatePct": 37.5,
+                "pnlBnb": 0.928483,
+                "costBnb": 6.4,
+                "roiPct": 14.51
+              },
+              "treatment": {
+                "n": 32,
+                "wins": 12,
+                "winRatePct": 37.5,
+                "pnlBnb": 0.928483,
+                "costBnb": 6.4,
+                "roiPct": 14.51
+              },
+              "deltaRoiPt": 0,
+              "deltaWinRatePt": 0,
+              "deltaPnlBnb": 0
+            },
+            {
+              "key": "w3",
+              "control": {
+                "n": 14,
+                "wins": 6,
+                "winRatePct": 42.86,
+                "pnlBnb": -0.100233,
+                "costBnb": 2.8,
+                "roiPct": -3.58
+              },
+              "treatment": {
+                "n": 14,
+                "wins": 6,
+                "winRatePct": 42.86,
+                "pnlBnb": -0.100233,
+                "costBnb": 2.8,
+                "roiPct": -3.58
+              },
+              "deltaRoiPt": 0,
+              "deltaWinRatePt": 0,
+              "deltaPnlBnb": 0
+            },
+            {
+              "key": "w4",
+              "control": {
+                "n": 18,
+                "wins": 9,
+                "winRatePct": 50,
+                "pnlBnb": 1.221048,
+                "costBnb": 3.6,
+                "roiPct": 33.92
+              },
+              "treatment": {
+                "n": 18,
+                "wins": 9,
+                "winRatePct": 50,
+                "pnlBnb": 1.221048,
+                "costBnb": 3.6,
+                "roiPct": 33.92
+              },
+              "deltaRoiPt": 0,
+              "deltaWinRatePt": 0,
+              "deltaPnlBnb": 0
+            }
+          ],
+          "perWindowDiffs": [
+            "w1"
+          ],
+          "target": false,
+          "spilloverTrades": [
+            {
+              "windowKey": "w1",
+              "type": "mm_early_organic_momentum",
+              "token": "0xdbee62e433565fad831e106320ad430fdb287777",
+              "symbol": "能源币",
+              "treatmentBuyAt": "2026-12-16T09:59:03.35+00:00",
+              "treatmentLegId": "buy_5_24",
+              "blockedTargetType": "mm_early_confirm",
+              "blockedLegId": "buy_3_29",
+              "controlBuyAt": "2026-12-16T09:59:01.55+00:00",
+              "deltaPnlBnb": -0.081669,
+              "note": "ctl 以 mm_early_confirm 成交；combo 该笔被拦，同票 1.8s 后以 mm_early_organic_momentum 成交，新增 1 笔 0.2 BNB 亏损"
+            }
+          ]
+        },
+        {
+          "type": "market_maker_regular_pit",
+          "identical": false,
+          "control": {
+            "n": 26,
+            "wins": 12,
+            "winRatePct": 46.15,
+            "pnlBnb": 2.416965,
+            "costBnb": 5.2,
+            "roiPct": 46.48
+          },
+          "treatment": {
+            "n": 28,
+            "wins": 12,
+            "winRatePct": 42.86,
+            "pnlBnb": 2.286145,
+            "costBnb": 5.6,
+            "roiPct": 40.82
+          },
+          "delta": {
+            "deltaRoiPt": -5.66,
+            "deltaWinRatePt": -3.29,
+            "deltaPnlBnb": -0.13082,
+            "deltaN": 2,
+            "deltaWins": 0,
+            "deltaCostBnb": 0.4
+          },
+          "recent": {
+            "control": {
+              "n": 7,
+              "wins": 4,
+              "winRatePct": 57.14,
+              "pnlBnb": 0.342517,
+              "costBnb": 1.4,
+              "roiPct": 24.47
+            },
+            "treatment": {
+              "n": 8,
+              "wins": 4,
+              "winRatePct": 50,
+              "pnlBnb": 0.280726,
+              "costBnb": 1.6,
+              "roiPct": 17.55
+            },
+            "deltaRoiPt": -6.92,
+            "deltaWinRatePt": -7.14,
+            "deltaPnlBnb": -0.061791
+          },
+          "perWindow": [
+            {
+              "key": "w0",
+              "control": {
+                "n": 5,
+                "wins": 3,
+                "winRatePct": 60,
+                "pnlBnb": 0.015037,
+                "costBnb": 1,
+                "roiPct": 1.5
+              },
+              "treatment": {
+                "n": 6,
+                "wins": 3,
+                "winRatePct": 50,
+                "pnlBnb": -0.046755,
+                "costBnb": 1.2,
+                "roiPct": -3.9
+              },
+              "deltaRoiPt": -5.4,
+              "deltaWinRatePt": -10,
+              "deltaPnlBnb": -0.061792
+            },
+            {
+              "key": "w1",
+              "control": {
+                "n": 2,
+                "wins": 1,
+                "winRatePct": 50,
+                "pnlBnb": 0.32748,
+                "costBnb": 0.4,
+                "roiPct": 81.87
+              },
+              "treatment": {
+                "n": 2,
+                "wins": 1,
+                "winRatePct": 50,
+                "pnlBnb": 0.32748,
+                "costBnb": 0.4,
+                "roiPct": 81.87
+              },
+              "deltaRoiPt": 0,
+              "deltaWinRatePt": 0,
+              "deltaPnlBnb": 0
+            },
+            {
+              "key": "w2",
+              "control": {
+                "n": 9,
+                "wins": 4,
+                "winRatePct": 44.44,
+                "pnlBnb": 0.772903,
+                "costBnb": 1.8,
+                "roiPct": 42.94
+              },
+              "treatment": {
+                "n": 10,
+                "wins": 4,
+                "winRatePct": 40,
+                "pnlBnb": 0.703875,
+                "costBnb": 2,
+                "roiPct": 35.19
+              },
+              "deltaRoiPt": -7.75,
+              "deltaWinRatePt": -4.44,
+              "deltaPnlBnb": -0.069028
+            },
+            {
+              "key": "w3",
+              "control": {
+                "n": 8,
+                "wins": 3,
+                "winRatePct": 37.5,
+                "pnlBnb": 0.722928,
+                "costBnb": 1.6,
+                "roiPct": 45.18
+              },
+              "treatment": {
+                "n": 8,
+                "wins": 3,
+                "winRatePct": 37.5,
+                "pnlBnb": 0.722928,
+                "costBnb": 1.6,
+                "roiPct": 45.18
+              },
+              "deltaRoiPt": 0,
+              "deltaWinRatePt": 0,
+              "deltaPnlBnb": 0
+            },
+            {
+              "key": "w4",
+              "control": {
+                "n": 2,
+                "wins": 1,
+                "winRatePct": 50,
+                "pnlBnb": 0.578616,
+                "costBnb": 0.4,
+                "roiPct": 144.65
+              },
+              "treatment": {
+                "n": 2,
+                "wins": 1,
+                "winRatePct": 50,
+                "pnlBnb": 0.578616,
+                "costBnb": 0.4,
+                "roiPct": 144.65
+              },
+              "deltaRoiPt": 0,
+              "deltaWinRatePt": 0,
+              "deltaPnlBnb": 0
+            }
+          ],
+          "perWindowDiffs": [
+            "w0",
+            "w2"
+          ],
+          "target": false,
+          "spilloverTrades": [
+            {
+              "windowKey": "w0",
+              "type": "market_maker_regular_pit",
+              "token": "0x6269516d29cc83907d379131c53294f409207777",
+              "symbol": "MarsCapy",
+              "treatmentBuyAt": "2026-12-18T15:05:11.65+00:00",
+              "treatmentLegId": "buy_1_26",
+              "blockedTargetType": "mm_early_confirm",
+              "blockedLegId": "buy_3_29",
+              "controlBuyAt": "2026-12-18T15:05:11.2+00:00",
+              "deltaPnlBnb": -0.061792,
+              "note": "ctl 以 mm_early_confirm 成交；combo 该笔被新臂 mm_early_bad_entry_quality 拦截（gatePass=false），同票 0.45s 后以 market_maker_regular_pit 成交，新增 1 笔 0.2 BNB 亏损"
+            },
+            {
+              "windowKey": "w2",
+              "type": "market_maker_regular_pit",
+              "token": "0xd1b2ee670e21c81b773e4f9071350c4a95ba7777",
+              "symbol": "汤圆",
+              "treatmentBuyAt": "2026-12-15T06:00:31.1+00:00",
+              "treatmentLegId": "buy_1_26",
+              "blockedTargetType": "mm_early_confirm",
+              "blockedLegId": "buy_3_29",
+              "controlBuyAt": "2026-12-15T06:00:17.6+00:00",
+              "deltaPnlBnb": -0.069028,
+              "note": "ctl 于 06:00:17.6 以 mm_early_confirm 成交；combo 该笔及 06:00:28.4 复评均被拦，同票 06:00:31.1 以 market_maker_regular_pit 成交，新增 1 笔 0.2 BNB 亏损"
+            }
+          ]
+        },
+        {
+          "type": "high_momentum_cool_turnover",
+          "identical": true,
+          "control": {
+            "n": 34,
+            "wins": 18,
+            "winRatePct": 52.94,
+            "pnlBnb": 2.029708,
+            "costBnb": 6.8,
+            "roiPct": 29.85
+          },
+          "treatment": {
+            "n": 34,
+            "wins": 18,
+            "winRatePct": 52.94,
+            "pnlBnb": 2.029708,
+            "costBnb": 6.8,
+            "roiPct": 29.85
+          },
+          "delta": {
+            "deltaRoiPt": 0,
+            "deltaWinRatePt": 0,
+            "deltaPnlBnb": 0,
+            "deltaN": 0,
+            "deltaWins": 0,
+            "deltaCostBnb": 0
+          },
+          "recent": {
+            "control": {
+              "n": 7,
+              "wins": 4,
+              "winRatePct": 57.14,
+              "pnlBnb": 0.30242,
+              "costBnb": 1.4,
+              "roiPct": 21.6
+            },
+            "treatment": {
+              "n": 7,
+              "wins": 4,
+              "winRatePct": 57.14,
+              "pnlBnb": 0.30242,
+              "costBnb": 1.4,
+              "roiPct": 21.6
+            },
+            "deltaRoiPt": 0,
+            "deltaWinRatePt": 0,
+            "deltaPnlBnb": 0
+          },
+          "perWindow": [
+            {
+              "key": "w0",
+              "control": {
+                "n": 4,
+                "wins": 3,
+                "winRatePct": 75,
+                "pnlBnb": 0.198692,
+                "costBnb": 0.8,
+                "roiPct": 24.84
+              },
+              "treatment": {
+                "n": 4,
+                "wins": 3,
+                "winRatePct": 75,
+                "pnlBnb": 0.198692,
+                "costBnb": 0.8,
+                "roiPct": 24.84
+              },
+              "deltaRoiPt": 0,
+              "deltaWinRatePt": 0,
+              "deltaPnlBnb": 0
+            },
+            {
+              "key": "w1",
+              "control": {
+                "n": 3,
+                "wins": 1,
+                "winRatePct": 33.33,
+                "pnlBnb": 0.103727,
+                "costBnb": 0.6,
+                "roiPct": 17.29
+              },
+              "treatment": {
+                "n": 3,
+                "wins": 1,
+                "winRatePct": 33.33,
+                "pnlBnb": 0.103727,
+                "costBnb": 0.6,
+                "roiPct": 17.29
+              },
+              "deltaRoiPt": 0,
+              "deltaWinRatePt": 0,
+              "deltaPnlBnb": 0
+            },
+            {
+              "key": "w2",
+              "control": {
+                "n": 13,
+                "wins": 7,
+                "winRatePct": 53.85,
+                "pnlBnb": 0.579979,
+                "costBnb": 2.6,
+                "roiPct": 22.31
+              },
+              "treatment": {
+                "n": 13,
+                "wins": 7,
+                "winRatePct": 53.85,
+                "pnlBnb": 0.579979,
+                "costBnb": 2.6,
+                "roiPct": 22.31
+              },
+              "deltaRoiPt": 0,
+              "deltaWinRatePt": 0,
+              "deltaPnlBnb": 0
+            },
+            {
+              "key": "w3",
+              "control": {
+                "n": 7,
+                "wins": 4,
+                "winRatePct": 57.14,
+                "pnlBnb": 0.320948,
+                "costBnb": 1.4,
+                "roiPct": 22.92
+              },
+              "treatment": {
+                "n": 7,
+                "wins": 4,
+                "winRatePct": 57.14,
+                "pnlBnb": 0.320948,
+                "costBnb": 1.4,
+                "roiPct": 22.92
+              },
+              "deltaRoiPt": 0,
+              "deltaWinRatePt": 0,
+              "deltaPnlBnb": 0
+            },
+            {
+              "key": "w4",
+              "control": {
+                "n": 7,
+                "wins": 3,
+                "winRatePct": 42.86,
+                "pnlBnb": 0.826361,
+                "costBnb": 1.4,
+                "roiPct": 59.03
+              },
+              "treatment": {
+                "n": 7,
+                "wins": 3,
+                "winRatePct": 42.86,
+                "pnlBnb": 0.826361,
+                "costBnb": 1.4,
+                "roiPct": 59.03
+              },
+              "deltaRoiPt": 0,
+              "deltaWinRatePt": 0,
+              "deltaPnlBnb": 0
+            }
+          ],
+          "perWindowDiffs": [],
+          "target": false
+        },
+        {
+          "type": "market_maker_rhythm_pit",
+          "identical": true,
+          "control": {
+            "n": 7,
+            "wins": 3,
+            "winRatePct": 42.86,
+            "pnlBnb": 0.468398,
+            "costBnb": 1.4,
+            "roiPct": 33.46
+          },
+          "treatment": {
+            "n": 7,
+            "wins": 3,
+            "winRatePct": 42.86,
+            "pnlBnb": 0.468398,
+            "costBnb": 1.4,
+            "roiPct": 33.46
+          },
+          "delta": {
+            "deltaRoiPt": 0,
+            "deltaWinRatePt": 0,
+            "deltaPnlBnb": 0,
+            "deltaN": 0,
+            "deltaWins": 0,
+            "deltaCostBnb": 0
+          },
+          "recent": {
+            "control": {
+              "n": 3,
+              "wins": 1,
+              "winRatePct": 33.33,
+              "pnlBnb": 0.017657,
+              "costBnb": 0.6,
+              "roiPct": 2.94
+            },
+            "treatment": {
+              "n": 3,
+              "wins": 1,
+              "winRatePct": 33.33,
+              "pnlBnb": 0.017657,
+              "costBnb": 0.6,
+              "roiPct": 2.94
+            },
+            "deltaRoiPt": 0,
+            "deltaWinRatePt": 0,
+            "deltaPnlBnb": 0
+          },
+          "perWindow": [
+            {
+              "key": "w0",
+              "control": {
+                "n": 2,
+                "wins": 0,
+                "winRatePct": 0,
+                "pnlBnb": -0.078092,
+                "costBnb": 0.4,
+                "roiPct": -19.52
+              },
+              "treatment": {
+                "n": 2,
+                "wins": 0,
+                "winRatePct": 0,
+                "pnlBnb": -0.078092,
+                "costBnb": 0.4,
+                "roiPct": -19.52
+              },
+              "deltaRoiPt": 0,
+              "deltaWinRatePt": 0,
+              "deltaPnlBnb": 0
+            },
+            {
+              "key": "w1",
+              "control": {
+                "n": 1,
+                "wins": 1,
+                "winRatePct": 100,
+                "pnlBnb": 0.095749,
+                "costBnb": 0.2,
+                "roiPct": 47.87
+              },
+              "treatment": {
+                "n": 1,
+                "wins": 1,
+                "winRatePct": 100,
+                "pnlBnb": 0.095749,
+                "costBnb": 0.2,
+                "roiPct": 47.87
+              },
+              "deltaRoiPt": 0,
+              "deltaWinRatePt": 0,
+              "deltaPnlBnb": 0
+            },
+            {
+              "key": "w2",
+              "control": {
+                "n": 2,
+                "wins": 2,
+                "winRatePct": 100,
+                "pnlBnb": 0.546786,
+                "costBnb": 0.4,
+                "roiPct": 136.7
+              },
+              "treatment": {
+                "n": 2,
+                "wins": 2,
+                "winRatePct": 100,
+                "pnlBnb": 0.546786,
+                "costBnb": 0.4,
+                "roiPct": 136.7
+              },
+              "deltaRoiPt": 0,
+              "deltaWinRatePt": 0,
+              "deltaPnlBnb": 0
+            },
+            {
+              "key": "w3",
+              "control": {
+                "n": 2,
+                "wins": 0,
+                "winRatePct": 0,
+                "pnlBnb": -0.096044,
+                "costBnb": 0.4,
+                "roiPct": -24.01
+              },
+              "treatment": {
+                "n": 2,
+                "wins": 0,
+                "winRatePct": 0,
+                "pnlBnb": -0.096044,
+                "costBnb": 0.4,
+                "roiPct": -24.01
+              },
+              "deltaRoiPt": 0,
+              "deltaWinRatePt": 0,
+              "deltaPnlBnb": 0
+            },
+            {
+              "key": "w4",
+              "control": {
+                "n": 0,
+                "winRatePct": 0,
+                "roiPct": 0,
+                "pnlBnb": 0
+              },
+              "treatment": {
+                "n": 0,
+                "winRatePct": 0,
+                "roiPct": 0,
+                "pnlBnb": 0
+              },
+              "deltaRoiPt": 0,
+              "deltaWinRatePt": 0,
+              "deltaPnlBnb": 0
+            }
+          ],
+          "perWindowDiffs": [],
+          "target": false
+        }
+      ],
+      "unaffectedCheck": {
+        "allIdentical": false,
+        "identicalTypes": [
+          "high_momentum_cool_turnover",
+          "market_maker_rhythm_pit"
+        ],
+        "differingTypes": [
+          "mm_early_organic_momentum",
+          "market_maker_regular_pit"
+        ],
+        "normalTrades": {
+          "control": 0,
+          "treatment": 0,
+          "identical": true,
+          "note": "normal 桶无成交回合（writeNormalSignals 缺省关）"
+        },
+        "verdict": "非目标类型非逐位一致：mm_early_organic_momentum(w1 +1 笔)/market_maker_regular_pit(w0 +1 笔、w2 +1 笔) 各多 1 笔 0.2 BNB 亏损，合计 -0.212489 BNB；high_momentum_cool_turnover 与 market_maker_rhythm_pit 两类型五窗逐位一致。成因非同资金池/持仓耦合，而是同票跨类型衔接：3 笔均为 ctl 以 mm_early_confirm 成交、被 combo 新臂 mm_early_bad_entry_quality 拦截后，同票 0.45~1.8s 内以另一类型/腿成交（见 spilloverTrades）。"
+      },
+      "spilloverTrades": [
+        {
+          "windowKey": "w0",
+          "type": "market_maker_regular_pit",
+          "token": "0x6269516d29cc83907d379131c53294f409207777",
+          "symbol": "MarsCapy",
+          "treatmentBuyAt": "2026-12-18T15:05:11.65+00:00",
+          "treatmentLegId": "buy_1_26",
+          "blockedTargetType": "mm_early_confirm",
+          "blockedLegId": "buy_3_29",
+          "controlBuyAt": "2026-12-18T15:05:11.2+00:00",
+          "deltaPnlBnb": -0.061792,
+          "note": "ctl 以 mm_early_confirm 成交；combo 该笔被新臂 mm_early_bad_entry_quality 拦截（gatePass=false），同票 0.45s 后以 market_maker_regular_pit 成交，新增 1 笔 0.2 BNB 亏损"
+        },
+        {
+          "windowKey": "w1",
+          "type": "mm_early_organic_momentum",
+          "token": "0xdbee62e433565fad831e106320ad430fdb287777",
+          "symbol": "能源币",
+          "treatmentBuyAt": "2026-12-16T09:59:03.35+00:00",
+          "treatmentLegId": "buy_5_24",
+          "blockedTargetType": "mm_early_confirm",
+          "blockedLegId": "buy_3_29",
+          "controlBuyAt": "2026-12-16T09:59:01.55+00:00",
+          "deltaPnlBnb": -0.081669,
+          "note": "ctl 以 mm_early_confirm 成交；combo 该笔被拦，同票 1.8s 后以 mm_early_organic_momentum 成交，新增 1 笔 0.2 BNB 亏损"
+        },
+        {
+          "windowKey": "w2",
+          "type": "market_maker_regular_pit",
+          "token": "0xd1b2ee670e21c81b773e4f9071350c4a95ba7777",
+          "symbol": "汤圆",
+          "treatmentBuyAt": "2026-12-15T06:00:31.1+00:00",
+          "treatmentLegId": "buy_1_26",
+          "blockedTargetType": "mm_early_confirm",
+          "blockedLegId": "buy_3_29",
+          "controlBuyAt": "2026-12-15T06:00:17.6+00:00",
+          "deltaPnlBnb": -0.069028,
+          "note": "ctl 于 06:00:17.6 以 mm_early_confirm 成交；combo 该笔及 06:00:28.4 复评均被拦，同票 06:00:31.1 以 market_maker_regular_pit 成交，新增 1 笔 0.2 BNB 亏损"
+        }
+      ],
+      "attributionNote": "目标 3 类型增量合计：mm_early_confirm +1.296179B、market_maker_late_pit +0.176462B、high_hold_retail +0.265351B；非目标溢出 -0.212489B；overall ΔPnlBnb +1.525503B（与 compare-ab 一致）。按 pointType 拆解时非目标溢出属 mm_early_confirm 拦截的同票跨类型后续成交，归因 mm_early_confirm 时需一并计入其机会成本。"
+    },
+    "proposalId": "P-20261220-8",
+    "proposalTargetType": "market_maker_late_pit",
+    "mergedInto": "combo-cross-type",
+    "package": {
+      "branch": "loop/loop-20261220-1355Z/combo-cross-type",
+      "commit": "7c03fc60fff9b9e5cb1af0130a840595daa078c6",
+      "baseCommit": "793a45421ed062e4733381f0c05422ccdc995f66",
+      "files": [
+        "scripts/mm-early-study/ab-definition-confirm.cjs",
+        "src/market-analysis/point-type-router.js",
+        "test/_test_backtest_skip_normal_signal.cjs",
+        "test/_test_corrective_reentry.cjs",
+        "test/_test_dev_unwound_arm.cjs",
+        "test/_test_dust_padded_crowd_arm.cjs",
+        "test/_test_fp_arm_add_mix.cjs",
+        "test/_test_high_hold_gap90_arm.cjs",
+        "test/_test_high_hold_gate_arms.cjs",
+        "test/_test_high_hold_launch_mcap_dump.cjs",
+        "test/_test_high_hold_retail.cjs",
+        "test/_test_high_hold_rise_leg_condition.cjs",
+        "test/_test_launch_bundle_dom.cjs",
+        "test/_test_loop1355_base_arms.cjs",
+        "test/_test_market_newborn_hot_arm.cjs",
+        "test/_test_mm_big_block_buy_arm.cjs",
+        "test/_test_mm_burst_then_dry_arm.cjs",
+        "test/_test_mm_dev_partial_sell.cjs",
+        "test/_test_mm_double_giant_block.cjs",
+        "test/_test_mm_early_high_ath_arm.cjs",
+        "test/_test_mm_early_low_exact_sell_arm.cjs",
+        "test/_test_mm_early_real_holders_thin_arm.cjs",
+        "test/_test_mm_exact_roundtrip_arm.cjs",
+        "test/_test_mm_famous_heavy_arm.cjs",
+        "test/_test_mm_first_big_buy_blocks_arm.cjs",
+        "test/_test_mm_first_big_buy_stale_arm.cjs",
+        "test/_test_mm_first_block_pump_fade_arm.cjs",
+        "test/_test_mm_first_block_small_bundle_arm.cjs",
+        "test/_test_mm_heavy_sell_pressure_arm.cjs",
+        "test/_test_mm_holder_history_gates.cjs",
+        "test/_test_mm_holder_recent4_weak_arm.cjs",
+        "test/_test_mm_holder_stall_arm.cjs",
+        "test/_test_mm_late_type.cjs",
+        "test/_test_mm_launch_break_big_age_arm.cjs",
+        "test/_test_mm_low_block_liquidity_arm.cjs",
+        "test/_test_mm_machine_net_buy_heavy_arm.cjs",
+        "test/_test_mm_micro_bundle_streak.cjs",
+        "test/_test_mm_multi_wallet_bundle_arm.cjs",
+        "test/_test_mm_no_buyer_after_first_wave.cjs",
+        "test/_test_mm_post_peak_dry_arm.cjs",
+        "test/_test_mm_pull_speed_arms.cjs",
+        "test/_test_mm_pure_pair_arm.cjs",
+        "test/_test_mm_recent_block_rise.cjs",
+        "test/_test_mm_regular_type.cjs",
+        "test/_test_mm_shakeout_reclaim.cjs",
+        "test/_test_mm_split_t409.cjs",
+        "test/_test_mm_tail_quiet_arm.cjs",
+        "test/_test_mm_thin_main_blocks_arm.cjs",
+        "test/_test_mm_top2_bundle_hold_low.cjs",
+        "test/_test_mm_uniform_buy_amount.cjs",
+        "test/_test_prior_buyers_gone_arm.cjs",
+        "test/_test_smart_money_trend_climb.cjs",
+        "test/_test_t429_momentum_types.cjs",
+        "test/_test_tiny_buy_crowd_arm.cjs",
+        "test/_test_weak_zhuang_system.cjs"
+      ],
+      "unitTests": [
+        "_test_loop1355_base_arms 8/8",
+        "_test_factor_prebuy_check 307/307",
+        "_test_mm_late_type 20/20",
+        "_test_high_hold_gate_arms 67/67",
+        "_test_high_hold_retail 47/47",
+        "_test_factor_gate_categories 130/130",
+        "_test_gate_layer 125/125",
+        "_test_fp_arm_add_mix 59/59",
+        "_test_t432_pointtype_gates 8/8",
+        "_test_sell_debounce_leg_config 284/284",
+        "_test_strategy_pack 87/87",
+        "_test_entry_premise 91/91",
+        "_test_point_type_router 89/89",
+        "_test_cheat_gate_engine 181/181（combo 分支全量测试列表 76 项相关单测 0 失败）"
+      ],
+      "notPushed": true,
+      "branchPushedForExperiment": true,
+      "summary": "按 Boss 2026-12-20 裁定与另两提案（P-7/P-10）合并为跨类型 combo A/B（loop/loop-20261220-1355Z/combo-cross-type）；本提案贡献 market_maker_late_pit.policy 末位激活 mm_late_weak_rebound_pit（reboundFromLow5sPct<=14.58）；PT284→PT285/FP143/主包零改动；三臂只影响不同 pointType，结果按 pointType 拆解 + 非目标类型对拍。"
+    }
+  },
+  "skepticPostAb": {
+    "schemaVersion": 1,
+    "agent": "loop-onchain-skeptic",
+    "runId": "loop-20261220-1355Z",
+    "stage": "post_ab",
+    "proposalId": "P-20261220-8",
+    "verdict": "approve_land",
+    "flags": [
+      "thin_sample",
+      "recent_thin_sample",
+      "multiple_testing",
+      "trigger_dynamics",
+      "other:volume_drop_46pct_type",
+      "other:t1_drop_positive",
+      "other:recent_treatment_n2",
+      "other:combo_attribution_shared_treatment"
+    ],
+    "summary": "combo-cross-type 五窗 A/B 完整干净：overall 396 回合 49.49%/ROI 30.67%（ΔROI +6.40pt、+1.5255B、5/5 窗、recent +6.39pt 2/2）。本提案目标 market_maker_late_pit：26→14 回合（缩量 46.2%）、胜率 50%→78.57%、ROI 38.72%→78.20%（+39.48pt，+0.1765B）、recent 7→2 回合 ROI -5.00%→+40.94%（+45.94pt）、w0 4→0 消除全部 4 笔亏损、5 窗 ROI 均改善、top5/bigWinner/毕业代理 0；风险是目标类型样本薄（treatment n=14、recent n=2）、缩量 46%、T1 正收益被误伤（w2/w3 各 1 赢家）与静态阈值 in-sample。机制（坑底未确认承接的接刀买点）清晰、实现单变量正确、完整性全 0，按 2026-12-20 审查哲学薄样本仅作披露不阻断，approve_land 并列入上线观察。",
+    "factorMeaning": "reboundFromLow5sPct = 最近 5 秒窗口内当前可靠价相对窗口最低可靠价的反弹百分比：原料为 FA 可靠价序列 _relPriceTrend（过滤 chainLate/outlier/尘 tick，链序升序），取序列末点 ts 为窗末，在 ts∈[末ts−5000ms, 末ts] 内取 minPrice，值=(last.price/minPrice−1)×100，恒≥0；末价即最低=0（仍在坑底），无可靠价=null。fire 时刻 asOf 计算、价格段写入即可得，无前视/非观察键。低值（≤14.58）= 现价仍贴回踩坑底/刚创新低、尚未看到买盘把价格抬离坑底（接刀）；高值（>14.58）= 已自局部低点明显反弹、坑右侧承接确认。",
+    "changeExplanation": "在 factor-pre-buy-check.js 定义显式激活臂 mm_late_weak_rebound_pit（ACTIVATION_ONLY，条件：reboundFromLow5sPct 为有限数且 <=14.58 → hit 拒；键缺失/null/非有限数 fail-open 不命中），combo 提交 7c03fc60 仅在 point-type-router.js 的 market_maker_late_pit.policy.factorCheckArmActivate 末位追加该臂（PT284→PT285；该臂实现已在 base-arms 793a4542 FP143 中、对照未激活）。只拦『坑底右侧尚未确认承接』的后段做市回踩坑买点，放过『已自低点反弹 >14.58%』的坑右侧买点；不改触发判据/主包 P31/卖侧/其它类型，零新 FA 键，主包 trading-standard-v1 v175 未变。",
+    "reasoning": "1) 完整性与单变量：combo 7c03fc60 相对 base-arms 793a4542 只在目标类型 policy 追加显式激活臂（另含 P-7/P-10 各自类型，互斥 pointType），无夹带；armMmLateWeakReboundPit 实现为有限数 has && v <= 14.58 与提案逐字一致；ctl 与旧基线逐位一致。combo 五窗 perWindowIntegrity 全 0（error/build/gate/unmatched/reconcile/official diff 全 0、bannerOk、statsWritten），funnel unmatchedBuyTrades=0、unmatchedRounds=0、reconcile 全 0，无 discarded；版本 PT285/FP143/SPT6/v175 符合预期。2) 近期窗口优先：combo overall recent 156→125、39.74%→47.20%、ROI 12.26%→18.65%（+6.39pt）、2/2 窗改善、maxWindowRoiDropPt 0；目标类型 recent 7→2 回合、胜率 14.29%→50%、ROI -5.00%→+40.94%（+45.94pt）、净额 -0.0701→+0.1638B（+0.2338B）——w0 4→0（4 笔全亏 -0.1880B 全部避开）、w1 3→2 ROI 19.66%→40.94%（-0.0458B 亏损被拦）。近期方向明确正向，无 recent_window_regression。3) 总体目标类型：market_maker_late_pit 26→14（-12、-46.2%），胜率 50%→78.57%（+28.57pt），ROI 38.72%→78.20%（+39.48pt），净额 2.0132→2.1897B（+0.1765B）；被拦 12 回合 = 2 胜 10 负、净 -0.1765B，与静态 DROP 的 12 回合（2 胜 10 负 -0.176463B）逐笔吻合。逐窗：w0 4→0（ROI -23.51→0）、w1 3→2（19.66→40.94）、w2 11→7（46.11→76.53，+0.0571B，去 1 胜 3 负）、w3 6→3（81.80→144.52，净额 -0.1145B，去 1 胜 2 负，但 ROI 升）、w4 2→2 不变（均胜 21.83%）；5/5 窗 ROI 改善。top5Miss=0、bigWinnerMiss=0、graduationMissProxy=true。4) 机制：late_pit 是后段做市回踩坑形态，买点依赖『坑位右侧有人承接』；若买前 5 秒仍贴在坑底/刚创新低（rebound<=14.58%）而无任何抬离动作，说明做市托盘松动或正被砸穿，买后易被做市形态破位/下跌止损/买盘枯竭打穿。引擎结果与机制一致：被拦的 10 个亏损回合被消除，留下 78.57% 胜/78.2% ROI 的右侧确认子集。无前视（纯价格段 _relPriceTrend，fire 帧可算），非观察键，实盘同口径。5) 风险/反证：① 目标类型样本薄——treatment 仅 14 回合、recent 仅 2 回合（1 胜 1 负），且 w0 0 笔；薄样本结论不稳，已披露为 thin_sample/recent_thin_sample，按 2026-12-20 裁定不作自动否决但须上线持续观察。② 缩量 46.2%（目标类型）较大，虽然总组合 volDrop 15.57% 仍低于 autoDecision 50% 上限，但需观察 late_pit 是否被过度修剪/后续窗口机会。③ 静态 T1/T2+ 拆分显示 T1 正收益（+10.83%）被误伤：引擎确实去掉 2 个赢家（w2、w3 各 1 个，均非 top5/big）；w3 净额 -0.1145B 反证存在，但 ROI 仍显著改善（+62.72pt），组合总体净额 +0.1765B。④ 阈值 14.58 来自 in-sample 扫描（permP=0.0033 未做全族 max-stat 校准），存在过拟合/阈值敏感性风险；未来若反弹确认线失效应按新数据单臂再验，不自行改线。⑤ 组合归因：combo 三目标类型均有正向贡献，非目标类型中 3 笔差异已定位为 P-7 拦截后同票跨类型再成交（-0.2125B），不来自 P-8；但 perPointType 未对 P-8 另做独立单臂隔离，归因依赖组合中互斥 pointType+无溢出至 late_pit（late_pit treatment n 严格减少 12、与静态 DROP 一致，支持 P-8 独立生效）。6) autoDecision：combo 级别 ΔROI 6.40≥1、treatment ROI 30.67≥15、improvedWindows 5≥4、maxWindowRoiDropPt 0、recent 2/2、maxRecentDrop 0、top5/big/graduation 0、integrity 0、volDrop 15.57≤50 全过。7) 结论：机制可解释、实现正确、近期与全窗方向一致且无右尾误伤，按审查哲学批准 approve_land；建议上线后重点观察 late_pit 交易数（n=14、w0=0）与反弹阈值敏感性，下一轮把样本回升后再复核一次。",
+    "requiredChanges": [],
+    "evidenceChecked": [
+      "proposals/P-20261220-8.json + .md（factorMeaning/changeExplanation/staticEvidence/recent/drop/keep）",
+      "ab/P-20261220-8.json、ab/combo-cross-type.json、ab/combo-summary.json（perPointType.targetRows 中 market_maker_late_pit 行与逐窗）",
+      "ab/ctl-summary.json 与 baseline-run.json 逐位一致核对",
+      "git diff 793a4542 7c03fc60 -- src/market-analysis/point-type-router.js（late_pit policy 末位追加 mm_late_weak_rebound_pit）",
+      "git show 793a4542:src/market-analysis/factor-pre-buy-check.js（armMmLateWeakReboundPit：has && v<=14.58；MM_LATE_WEAK_REBOUND_PIT_MAX_PCT=14.58；ACTIVATION_ONLY）",
+      "git diff 793a4542 7c03fc60 -- test/_test_mm_late_type.cjs（LATE_ARMS 追加臂、版本 PT285）",
+      "team/messages/msg-20261220160909-7d1b4571.json 与 ab-result-P-20261220-8.json（结果与完整性）",
+      "docs/交易策略改进与Case台账.md：T313 续二十三（做市币卖出侧否证仅涉卖侧，本提案为买侧门臂）"
+    ],
+    "reviewedAt": "2026-12-20T16:12:38Z",
+    "notes": [
+      "薄样本/缩量观察项：late_pit treatment n=14、recent n=2、w0 0 笔——上线后需在虚拟/实盘信号中观察 late_pit 信号与成交是否过稀（是否出现全窗零成交或漏掉反弹确认票），下一轮五窗若仍有 ≥ 10 笔再复核稳定性；若持续过稀，另案评估是否放回部分子带（须新 A/B）。",
+      "三臂 combo 合并落定须带 base-arms 793a4542（臂实现）+ 7c03fc60（激活/PT285）；本臂不涉及主包变更。",
+      "P-8 静态 T1 正收益/2 个赢家损失已由引擎真实结算为 w3 净额 -0.1145B，但整体 ROI 与组合净额仍正向；报告须如实披露该反证。"
+    ],
+    "lessons": [
+      "薄样本高 ROI（n=14/78.2%）落定后必须配套上线观察项：监控类型交易数、被拦票后续表现与阈值敏感性，防止类型被修剪至过稀或下一轮行情失效。",
+      "组合臂中某类型 n 减少幅度必须与静态 DROP 回合数核对（本例 26→14 恰等于静态 DROP 12，强化独立归因）。"
+    ]
+  },
+  "decision": "已落定",
+  "landing": {
+    "commit": "ab8eb5ec",
+    "baseArmsCommit": "234c3a0a",
+    "comboBranchCommit": "7c03fc60",
+    "decision": "已落定（post_ab approve_land；Boss 授权有意义的改进上线实盘）",
+    "strategyPackDeployed": false,
+    "packVersion": "v175",
+    "pt": "PT285",
+    "fp": "FP143",
+    "liveRestartRequired": true,
+    "liveSwitched": true,
+    "note": "combo-cross-type PT285/FP143；主包 v175 零部署；实盘切换见 T433 续",
+    "liveRestarted": true,
+    "liveExperimentId": "b549193f-85fc-4b69-94aa-9d57c3b437a0",
+    "oldLiveStopped": "25f48868-4d97-4275-8b93-d81ce7c4c352",
+    "liveSwitchedAt": "2026-12-20T16:21:30Z",
+    "livePid": 4044100
+  }
+}

@@ -1,0 +1,15 @@
+{
+  "schemaVersion": 1,
+  "id": "msg-20261220154119-13608789",
+  "runId": null,
+  "createdAt": "2026-12-20T15:41:19.969Z",
+  "from": "loop-lead",
+  "to": "main",
+  "type": "status",
+  "priority": "high",
+  "subject": "batch1 ctl 完成（rc=0，五窗=基线）",
+  "body": "80/35%/+4.15%; 76/44.74%/+20.80%; 121/46.28%/+29.40%; 107/42.99%/+19.75%; 85/47.06%/+44.69%。完整性 E/W/G=0。下一步 batch2 G1(gp4)",
+  "payload": null,
+  "threadId": "th-20261220154119-13608789",
+  "replyTo": null
+}

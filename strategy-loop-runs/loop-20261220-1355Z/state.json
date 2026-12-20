@@ -1,0 +1,211 @@
+{
+  "version": 1,
+  "runId": "loop-20261220-1355Z",
+  "mode": "interactive",
+  "createdAt": "2026-12-20T13:55:09.269Z",
+  "updatedAt": "2026-12-20T16:23:33.963Z",
+  "anchor": "2026-12-20T01:30:00Z",
+  "windows": [
+    {
+      "key": "w0",
+      "start": "2026-12-18T01:30:00Z",
+      "end": "2026-12-20T01:30:00Z"
+    },
+    {
+      "key": "w1",
+      "start": "2026-12-16T01:30:00Z",
+      "end": "2026-12-18T01:30:00Z"
+    },
+    {
+      "key": "w2",
+      "start": "2026-12-14T01:30:00Z",
+      "end": "2026-12-16T01:30:00Z"
+    },
+    {
+      "key": "w3",
+      "start": "2026-12-12T01:30:00Z",
+      "end": "2026-12-14T01:30:00Z"
+    },
+    {
+      "key": "w4",
+      "start": "2026-12-10T01:30:00Z",
+      "end": "2026-12-12T01:30:00Z"
+    }
+  ],
+  "stages": [
+    {
+      "name": "baseline",
+      "status": "done",
+      "note": "PT284/FP142 五窗基线：469回合/43.5%/+22.7632B/ROI24.27%；w0 80/35%/+4.15%；w1 76/44.74/+20.8；w2 121/46.28/+29.4；w3 107/42.99/+19.75；w4 85/47.06/+44.69；w1/w2初跑WRITE_FAIL=1已新建干净克隆重跑，全干净",
+      "at": "2026-12-20T14:05:45.858Z"
+    },
+    {
+      "name": "analysis",
+      "status": "done",
+      "note": "analyze-windows all 完成（PT284/FP142）；weak=market_maker_late_pit/mm_early_confirm/high_hold_retail",
+      "at": "2026-12-20T14:05:45.904Z"
+    },
+    {
+      "name": "skeptic_pre_ab",
+      "status": "done",
+      "note": "8提案全部 approve_for_ab（无 revise/reject）；推荐本轮A/B 5个：P7(early组合门)/P10(HHR whale)/P8(late rebound)/P11(HHR -12%硬止损)/G-P-4(peak_dry 8→5)；P9/P12/P13 留 backlog",
+      "at": "2026-12-20T14:37:36.918Z"
+    },
+    {
+      "name": "ab",
+      "status": "done",
+      "note": "4 批 20 条实验串行完成（共享对照 ctl+combo+G-P-4+P-11；2 条瞬断 WRITE_FAIL 旧行保留+全新克隆重跑）；全部采用窗完整性四条全 0；ctl 与基线逐位一致",
+      "at": "2026-12-20T16:18:06.094Z"
+    },
+    {
+      "name": "post_ab",
+      "status": "done",
+      "note": "5 提案 post_ab：P-7/P-10/P-8 approve_land；P-11 approve_land（须 Boss 取舍，ΔROI+0.15pt<minDeltaRoiPt=1、w4-1.60pt）；G-P-4 reject→land_rejected",
+      "at": "2026-12-20T16:18:06.094Z"
+    },
+    {
+      "name": "report",
+      "status": "done",
+      "note": "report.md/improvement-points(132)/next-strategy.md/lead/status.json/lead/brief.md/backlog/playbooks 完成；team-loop set-final needs_boss",
+      "at": "2026-12-20T16:18:06.094Z"
+    }
+  ],
+  "baseline": null,
+  "analysis": null,
+  "proposals": [],
+  "landing": {
+    "status": "pending_boss",
+    "suggestedProposals": [
+      "P-20261220-7",
+      "P-20261220-10",
+      "P-20261220-8"
+    ],
+    "pendingTradeoff": [
+      "P-20261220-11"
+    ],
+    "rejected": [
+      "G-P-20261220-4"
+    ],
+    "comboCommit": "7c03fc60fff9b9e5cb1af0130a840595daa078c6",
+    "baseArmsCommit": "793a45421ed062e4733381f0c05422ccdc995f66",
+    "note": "Lead 未合并 main/未部署/未操作实盘；由 main 在 Boss 批准后执行"
+  },
+  "log": [
+    {
+      "at": "2026-12-20T14:11:58.487Z",
+      "message": "market-regime-analyst 完成：PT282→PT284增量+0.9237B全归因新门控；w0弱=低供给低流量+右尾薄+early_confirm(-0.5419B)小样本；产出findings/market-regime.{json,md}"
+    },
+    {
+      "at": "2026-12-20T14:17:54.197Z",
+      "message": "pointtype-analyst(market_maker_late_pit)完成：全因子320/320覆盖，4候选（mm_late_weak_rebound_pit / mm_late_choppy_pullback_pit / cardQuota 0.5 / active:false），近期亏损主因买点层reboundFromLow5s<=14.58+launchPullbackN>=18；卖侧放宽全窗反证为负"
+    },
+    {
+      "at": "2026-12-20T14:18:05.962Z",
+      "message": "pointtype-analyst(high_hold_retail)完成：360键全覆盖，4个激进候选（high_hold_anchor_whale_buy 0.294 / first_window_thin 0.0268 / top2_holder_thin 14.1 / burst_buy_heavy 6.04），bigWinner/top5误伤0；主负卖腿downtrendStopA"
+    },
+    {
+      "at": "2026-12-20T14:20:27.489Z",
+      "message": "sell-analyst完成：4缺陷修正后精确对账；候选 SELL-1 bundlePumpExit豁免famous_hold(全窗+0.4996B/recent+0.1569B)、SELL-2 HHR -12%首次触达硬止损(全窗+0.2012B/recent+0.2034B；w4 -0.246B反证)、SELL-3 organic -10%快止损(低优先级)；early_confirm/late_pit卖侧非主因"
+    },
+    {
+      "at": "2026-12-20T14:21:56.596Z",
+      "message": "pointtype-analyst(mm_early_confirm)完成：348键全覆盖，近期-4.96%/w0 -9.34%亏损主因买后无承接+退潮追高；激进候选 P-early-1 六条OR强门控(KEEP107/43.93%/+30.68%,近期+2.62%)、P-early-2 cardQuota0.5、P-early-3 microBundleBlockStreak、P-early-4 launchFirstWaveWallets≥14、P-early-5 firstBlockRise≥71.84，另active:false投影recent20.62%/w0 11.82%但放弃+5.27B/16大赢家"
+    },
+    {
+      "at": "2026-12-20T14:32:49.928Z",
+      "message": "Agent Team 六角色产物齐全；合并候选 8 条提案送 skeptic pre_ab：P7 early组合门/P8 late-rebound/P9 late-choppy/HHR-whale P10/SELL-2 HHR硬止损 P11/G-P-4 peak_dry 8→5/P12 early-micro-bundle/P13 HHR-top2-thin"
+    },
+    {
+      "at": "2026-12-20T16:18:06.094Z",
+      "message": "本轮 A/B 与 post_ab 完成：combo-cross-type +6.40pt/5-5窗/recent+6.39pt/w0 10.86%（P-7/P-10/P-8 approve_land）；P-11 +0.15pt approve_land 须 Boss 取舍；G-P-4 -1.00pt reject；报告/台账/next-strategy 齐全，等 main 执行落定"
+    },
+    {
+      "at": "2026-12-20T16:23:33.959Z",
+      "message": "main执行落定与实盘切换：combo P7/P8/P10 landed（main 234c3a0a+ab8eb5ec，PT285/FP143/v175）；P11 hold_for_user；G-P-4 land_rejected；旧实盘25f48868优雅停止（持仓平/仅尘）；新实盘b549193f running PID4044100（PT285/FP143/SPT6/v175，6类，0.001x4，GMGN off，ERROR=0）"
+    }
+  ],
+  "status": "ab_done_waiting_boss",
+  "ab": {
+    "rounds": 4,
+    "totalExperiments": 20,
+    "savedExperiments": 10,
+    "controlCommit": "793a45421ed062e4733381f0c05422ccdc995f66",
+    "groups": {
+      "G1": {
+        "commit": "be64c45897def51bf1801e1e55efa1342ebc551a",
+        "proposalIds": [
+          "G-P-20261220-4"
+        ],
+        "decision": "reject"
+      },
+      "G2": {
+        "commit": "7c03fc60fff9b9e5cb1af0130a840595daa078c6",
+        "proposalIds": [
+          "P-20261220-10",
+          "P-20261220-8",
+          "P-20261220-7"
+        ],
+        "decision": "suggest_land"
+      },
+      "G3": {
+        "commit": "5aae38a76874890b1ff70c03203d5fdbf7f7ad2d",
+        "proposalIds": [
+          "P-20261220-11"
+        ],
+        "decision": "approve_land_pending_boss"
+      }
+    },
+    "results": {
+      "combo-cross-type": {
+        "overall": {
+          "n": 396,
+          "winRatePct": 49.49,
+          "roiPct": 30.67,
+          "pnlBnb": 24.288693,
+          "deltaRoiPt": 6.4
+        },
+        "recent": {
+          "deltaRoiPt": 6.39,
+          "improvedWindows": 2
+        },
+        "integrity": {
+          "errorCount": 0,
+          "writeFailCount": 0,
+          "gateExceptionCount": 0,
+          "buySignalUnmatched": 0
+        }
+      },
+      "G-P-20261220-4": {
+        "overall": {
+          "n": 489,
+          "winRatePct": 43.56,
+          "roiPct": 23.27,
+          "pnlBnb": 22.761861,
+          "deltaRoiPt": -1
+        },
+        "recent": {
+          "deltaRoiPt": -0.46
+        },
+        "decision": "reject"
+      },
+      "P-20261220-11": {
+        "overall": {
+          "n": 469,
+          "winRatePct": 42.86,
+          "roiPct": 24.42,
+          "pnlBnb": 22.905859,
+          "deltaRoiPt": 0.15
+        },
+        "recent": {
+          "deltaRoiPt": 0.53,
+          "improvedWindows": 2
+        },
+        "decision": "approve_land_pending_boss"
+      }
+    },
+    "discarded": [
+      "50d9d7e9-8528-4b8e-8c10-d3210f4dc071",
+      "8efa7fa5-23ab-43fb-bebd-49b237379c82"
+    ]
+  }
+}

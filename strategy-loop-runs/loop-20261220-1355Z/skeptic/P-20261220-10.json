@@ -1,0 +1,28 @@
+{
+  "schemaVersion": 1,
+  "agent": "loop-onchain-skeptic",
+  "runId": "loop-20261220-1355Z",
+  "stage": "pre_ab",
+  "proposalId": "P-20261220-10",
+  "verdict": "approve_for_ab",
+  "flags": [
+    "thin_sample",
+    "recent_thin_sample",
+    "multiple_testing",
+    "other:wallet_segment_ring_timing"
+  ],
+  "summary": "高点站住（high_hold_retail）近期 28 回合 50% / 4.74% 偏弱，anchor15sMaxBuyBnb>=0.2943（买前 15s 单笔大额买单脉冲）机制清晰、fire 帧可得、无前视/观察键；全窗 5/5 窗 DROP 净额负、T1/T2+ 双层均负、覆盖 100%、bigWinner/top5 0，允许 A/B；近期 DROP 仅 3 回合、permP 未全族校准为风险披露。",
+  "factorMeaning": "anchor15sMaxBuyBnb = 买点前 15 秒窗内最大单笔买入额（BNB）：FA 活动事件环 _activityEvents 在 asOf=fire 时刻单趟扫描，对 buy 事件且 ts>=now−15000 取 max(bnb)，窗内无买=0（有证据零值）；金额口径不依赖 sender 分组，但事件环写点在钱包聚合段（两阶段喂食下最新 tick 钱包段回推前可能尚未入环，与同环的 anchorTickIsBuy/actTotalBnb30s 既有 HHR 判据同源）；无前视/非观察键。高≥0.2943=临近买点有单笔大额买单（大户/机器人脉冲进货或对倒拉抬），低=买盘由小额分散散户构成。",
+  "changeExplanation": "在 src/market-analysis/factor-pre-buy-check.js 新增 ACTIVATION_ONLY 显式激活臂 high_hold_anchor_whale_buy（anchor15sMaxBuyBnb 为有限数且 >=0.2943118412427969 → hit 拒；键缺席/null/非有限数 fail-open），仅在 point-type-router.js 的 high_hold_retail.policy.factorCheckArmActivate 末位追加、experiment_signals.js 类别镜像；仅 HHR 触发帧当场拒「大单脉冲拉高、无散户接力」的买点，放过小额分散承接的高点站住票；不改主包 P27/类型判据，零新 FA 键。",
+  "reasoning": "支持证据：HHR 全窗 102 回合 52.94%/+5.042B/ROI 24.72%，近期 w0/w1 28 回合 50%/+0.265B/ROI 4.74% 被判 weak；静态 DROP 17 回合 17.65% 胜 / -10.31% / -0.3505B vs KEEP 85 回合 60.0% / +31.72% / +5.393B（Δ+7.0pt），5/5 窗 DROP 净额负（w0 -0.0655/w1 -0.0394/w2 -0.0649/w3 -0.0473/w4 -0.1334B），recent DROP 3 回合 0 胜 ROI -17.49% / KEEP 25 回合 56%/+7.40%（Δ+2.66pt）；T1 DROP 9 回合 33.3%/-6.17% 与 T2+ DROP 8 回合 0%/-14.97% 双层均负；nullCoverage 100%；top5Drop=0、bigWinnerDrop=0；阈值 0.2943 附近 0.29~0.30 DROP ROI 稳定为负（-6.5%~-10.1%），最大大赢家 0.2712（BCASH）距线 +8.5%；与 HHR 现有 13 条激活臂无同键重叠（anchor15sMaxBuyBnb 仅用于其它类型的低阈值买盘存在臂）。机制：高点站住是慢热散户共识形态，若临近买点的最大买盘是单笔大户脉冲而非分散小额承接，大单打完缺接力，价格回落被下跌止损A/断流止损截断（DROP 回合 10 个 downtrendStopA、5 个 stallStop）。风险披露：①近期 DROP 仅 3 回合（样本薄）、permP=0.003 为候选级未做全族 max-stat 校准；②因子含义中「纯价格段金额」表述需理解为金额口径不依赖 sender 分组，事件环实际写点在钱包聚合段，与既有 HHR 判据同源；③阈值取自扫描最优单点，邻域有 0.2907（麦穗与羊 +58.9%）在 KEEP，非贴近大赢家但存在阈值敏感性。为何允许 A/B：机制清晰、事前可算、全窗 5/5 窗 direction 一致且无右尾误伤，按裁定薄样本只写 flags；HHR 是弱类型，本轮优先作为激进买侧门控进入单变量五窗 A/B。",
+  "requiredChanges": [],
+  "evidenceChecked": [
+    "proposals/P-20261220-10.json + .md",
+    "baseline-run.json：high_hold_retail n=102 / 52.94% / 24.72% / +5.0421B；recent 28 / 50% / 4.74%",
+    "findings/pointtype-high_hold_retail.json：summary/health/lossAnatomy/factorReview(anchor15sMaxBuyBnb bestHigh)/improvementIdeas(PF-hhr-016)",
+    "src/services/FourMemeFactorAggregator.js：_activityEvents push(3777)、anchor15sMaxBuyBnb 计算(6619-6713)、FactorBuilder.js:401 投影",
+    "src/market-analysis/point-type-router.js：high_hold_retail 类型判据与 13 条激活臂清单（无 anchor15sMaxBuyBnb 臂）",
+    "src/market-analysis/factor-pre-buy-check.js：ACTIVATION_ONLY 显式激活臂模式与门行接线"
+  ],
+  "reviewedAt": "2026-12-20T14:35:52Z"
+}

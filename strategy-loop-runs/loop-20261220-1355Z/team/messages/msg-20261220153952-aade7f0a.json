@@ -1,0 +1,51 @@
+{
+  "schemaVersion": 1,
+  "id": "msg-20261220153952-aade7f0a",
+  "runId": null,
+  "createdAt": "2026-12-20T15:39:52.486Z",
+  "from": "loop-ab-executor",
+  "to": "loop-lead",
+  "type": "implement_result",
+  "priority": "normal",
+  "subject": "实现完成 P-20261220-11",
+  "body": "",
+  "payload": {
+    "package": {
+      "baseBranch": "main",
+      "branch": "loop/loop-20261220-1355Z/P-20261220-11",
+      "commit": "5aae38a76874890b1ff70c03203d5fdbf7f7ad2d",
+      "files": [
+        "scripts/deploy-trading-strategy.cjs",
+        "test/_test_entry_premise.cjs",
+        "test/_test_hhr_hard_stop_12_leg.cjs",
+        "test/_test_mm_shakeout_reclaim.cjs",
+        "test/_test_mm_split_t409.cjs",
+        "test/_test_mm_strong_shape_lost.cjs",
+        "test/_test_sell_debounce_leg_config.cjs",
+        "test/_test_signals_leg_lookup.cjs",
+        "test/_test_t280g_bundle_pump_exit.cjs"
+      ],
+      "notPushed": true,
+      "branchPushedForExperiment": true,
+      "baseCommit": "793a45421ed062e4733381f0c05422ccdc995f66",
+      "diffStat": "9 files changed（实现相对 main 含 base-arms 公共对照提交 793a4542）",
+      "unitTests": [
+        "_test_hhr_hard_stop_12_leg 4/4",
+        "_test_sell_debounce_leg_config 284/284",
+        "_test_strategy_pack 87/87",
+        "_test_entry_premise 91/91",
+        "_test_mm_strong_shape_lost 71/71",
+        "_test_mm_split_t409 43/43",
+        "_test_mm_shakeout_reclaim 11/11",
+        "_test_signals_leg_lookup 53/53",
+        "_test_t280g_bundle_pump_exit 44/44",
+        "_test_factor_prebuy_check 307/307",
+        "_test_gate_layer 125/125",
+        "_test_strategy_library_validate_legs 81/81"
+      ],
+      "summary": "P-20261220-11 单变量处理臂（独立 5 窗）：scripts/deploy-trading-strategy.cjs PACK_DEFINITION.sellLegs 末位追加 hhrHardStop12（仅 boughtByPointType == high_hold_retail ∧ profitPercent <= -12 → 立即全清；bypassDebounce:true、cards:all、priority:0、cooldownSec:null、maxExecutions:null；index 22 → 位置 id sell_22_0，既有位置 id 零漂移）；PT284/FP143/SPT6 不变；主包 trading-standard-v1 v175 未改动/未部署。182 独立 A/B 策略包：trading-hhrstop12-ab id=862410fd-56f1-452f-99b4-a947d720c8f6 version=1（回读断言 23 卖腿/末位 hhrHardStop12/buyLegs+modules+前22卖腿与主包 v175 逐键相同）。"
+    }
+  },
+  "threadId": "th-20261220153952-aade7f0a",
+  "replyTo": null
+}

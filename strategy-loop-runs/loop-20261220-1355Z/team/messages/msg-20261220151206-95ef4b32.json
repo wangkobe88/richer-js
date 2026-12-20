@@ -1,0 +1,15 @@
+{
+  "schemaVersion": 1,
+  "id": "msg-20261220151206-95ef4b32",
+  "runId": null,
+  "createdAt": "2026-12-20T15:12:06.802Z",
+  "from": "loop-lead",
+  "to": "main",
+  "type": "status",
+  "priority": "high",
+  "subject": "已按 Boss 裁定调整：P7/P8/P10 合并 combo-cross-type，总 20 条实验 / 4 批；首批 ctl 预计 15-25 分钟内启动",
+  "body": "batch 计划：ctl(base-arms 共享对照 5) + combo(P7+P8+P10 合并处理 5，按 pointType 拆解+非目标类型核验) + G-P-4(5) + P-11(5)。已通知 executor 调整；当前 base-arms 单测中，尚未 push/建实验；无阻塞。",
+  "payload": null,
+  "threadId": "th-20261220151206-95ef4b32",
+  "replyTo": null
+}

@@ -1,0 +1,32 @@
+{
+  "schemaVersion": 1,
+  "agent": "loop-onchain-skeptic",
+  "runId": "loop-20261220-1355Z",
+  "stage": "pre_ab",
+  "proposalId": "P-20261220-9",
+  "verdict": "approve_for_ab",
+  "flags": [
+    "thin_sample",
+    "recent_thin_sample",
+    "multiple_testing",
+    "trigger_dynamics",
+    "volume_drop",
+    "collinearity",
+    "other:drop_edge_small",
+    "other:t1_drop_positive"
+  ],
+  "summary": "launchPullbackN>=18（发行以来≥5%回调次数过多=反复冲高回落、后段做市台阶已被打断）机制可解释、fire 时可得且全史单调计数非前视；近期 DROP 5/5 全亏，但全窗 DROP 15 回合 ROI 仅 -2.08%、净省 -0.062B 而砍掉 58% 回合与 4 个赢家，绝对增益弱于 P-8；允许单变量 A/B（不与 P-8 串联），建议排 P-8 之后/本轮 backlog。",
+  "factorMeaning": "launchPullbackN = 发行以来价格自高点回撤 ≥5% 的次数：FA 可靠价写点（_relPriceTrend 同源，chainLate/outlier/尘不进）逐笔单调累计——当前价低于本轮峰值且 (峰−价)/峰×100 ≥ TREND_SWING_PCT(5) 时计数 +1 并把峰值重置为当前价，待创新高再开新峰；全生命周期计数、单调不减、不随滑动窗丢历史；0=从未回调（有证据零值）；无可靠价时累计恒 0/键缺席 fail-open。fire 帧 asOf 可得、无前视；低=单边干净回调少，高≥18=反复冲高回落、抛压/杂讯多、后段做市台阶形态被多次打断（偏衰竭/派发）。",
+  "changeExplanation": "仅 market_maker_late_pit.policy.factorCheckArmActivate 末位追加显式激活臂 mm_late_choppy_pullback_pit（launchPullbackN 为有限数且 >=18 → hit 拒；键缺席/非有限数 fail-open 不命中）；拦「反复回调的衰竭后段做市盘」，放过回调次数少/台阶干净的强势后段做市票；不改触发判据/主包 P31/卖侧，零新 FA 键，bump FP/PT 并同步门行/版本单测。",
+  "reasoning": "支持证据：late_pit 近期 w0/w1 7 回合仅 1 胜 ROI -5.00%；近期 6 个亏损中 5 个满足 launchPullbackN>=18（橘宝/财神YE/太空水豚/ONE/CZ；漏 MEMECOIN 因 pullback=6）。静态全窗 DROP 15 回合 26.67%/-2.08%/-0.0624B vs KEEP 11 回合 81.82%/+94.35%/+2.0756B（Δ+55.63pt）；近期 DROP 5 回合 0 胜 -18.41%/-0.184B vs KEEP 2 回合 50%/+28.51%/+0.114B（Δ+33.51pt）；top5/bigWinner 0（砍羊羔子/中国羊能飞/BI/大A 四个非 big 赢家）。机制：后段做市币的台阶形态需要干净的单边节奏，反复 ≥5% 回调意味着抛压/杂讯持续打断台阶，更可能是衰竭派发盘，后续缺乏承接。风险披露：①极薄样本（总 n=26、recent n=7、近期 KEEP 仅 2 回合），permutationP 未做全族校准；②全窗 DROP ROI 仅 -2.08%、净省 -0.062B（w3 +18.4%、w4 +6.66% 为正，3/5 窗为负），其 ΔROI +55.63pt 很大程度来自 KEEP 留存的高 ROI 子集而非 DROP 本身够坏；阈值 18 位于 15→18→19 连续分布带；③volume_drop 严重：DROP 15/26=57.7% 成交会被拦，与 P-8 互补但高度重叠（P-8 12 回合、P-9 15 回合，近期 DROP 5 几乎重合换掉 MEMECOIN/CZ），同时命中概率高；④T1/T2+ 拆分：DROP 中 T1 3 回合 1 胜 ROI +6.39%、T2+ 12 回合 3 胜 -4.20%，正收益主要在 T2+，触发帧一律拒有 T1 误伤/触发动力学风险；⑤与 P-8 不可串联（用户明确互补不要同时串联），须各自单变量对基线做 A/B。为何仍允许 A/B：机制可解释、非前视/观察键、近期 5/5 亏损、无 big 误伤；按 2026-12-20 裁定薄样本/缩量只作 flags 不自动否决。但优先度低于 P-8（P-8 DROP 更坏 -7.35% 且只砍 12 回合、保留 14 回合 +2.19B），建议 P-9 留本轮 backlog 或排在 P-8 结果之后复核，避免同一类型同轮双改。",
+  "requiredChanges": [],
+  "evidenceChecked": [
+    "proposals/P-20261220-9.json + .md",
+    "baseline-run.json：market_maker_late_pit n=26 / 50% / 38.72% / +2.0132B；recent n=7 / 14.29% / -5.00%",
+    "findings/pointtype-market_maker_late_pit.json + .md（近期 6 票解剖、与 PTL-1355-1 互补说明、T1/T2+ 拆分）",
+    "src/services/FourMemeFactorAggregator.js：TREND_SWING_PCT=5(132)、_trendPullbackN 写点(2706-2721)、launchPullbackN(7010/7051/7276)、FactorBuilder.js:103 投影",
+    "src/market-analysis/point-type-router.js：market_maker_late_pit 现行 policy 激活臂清单",
+    "docs/交易策略改进与Case台账.md：T313 续二十四（弱庄判据 launchPullbackN==0 既有用法，同一键不同语义）"
+  ],
+  "reviewedAt": "2026-12-20T14:35:52Z"
+}

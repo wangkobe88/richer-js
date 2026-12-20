@@ -1,0 +1,15 @@
+{
+  "schemaVersion": 1,
+  "id": "msg-20261220151200-3550f593",
+  "runId": null,
+  "createdAt": "2026-12-20T15:12:00.877Z",
+  "from": "loop-lead",
+  "to": "loop-ab-executor",
+  "type": "decision",
+  "priority": "high",
+  "subject": "Boss 裁定：P-7/P-8/P-10 合并为 combo-cross-type 处理臂（总 20 实验，4 批）",
+  "body": "1) P-20261220-7 + P-20261220-8 + P-20261220-10 合并为单处理分支 loop/loop-20261220-1355Z/combo-cross-type（from base-arms；同时激活 mm_early_bad_entry_quality / mm_late_weak_rebound_pit / high_hold_anchor_whale_buy；PT285）；三提案 package 指向该分支同 commit；combo A/B 必须按 pointType 拆解（三目标类型 vs 共享对照）并核验非目标类型与对照一致、无跨类型耦合污染。2) G-P-20261220-4 与 P-20261220-11 各独立 5 窗。3) 共享对照 5 条 @ base-arms 只跑 1 批；总 20 条 = 4 批（ctl/combo/gp4/p11）。4) 先 push base-arms + combo + gp4 + p11 四个分支，立刻在 182 起第一批；每批启动请在总线发 status（batch/tag/exp ids）。详见原生消息。",
+  "payload": null,
+  "threadId": "th-20261220151200-3550f593",
+  "replyTo": null
+}

@@ -1,0 +1,15 @@
+{
+  "schemaVersion": 1,
+  "id": "msg-20261220153650-9788ba89",
+  "runId": null,
+  "createdAt": "2026-12-20T15:36:50.205Z",
+  "from": "loop-ab-executor",
+  "to": "loop-lead",
+  "type": "status",
+  "priority": "normal",
+  "subject": "batch1 ctl 已启动",
+  "body": "batch=ctl tag=r1355ctl commit=793a4542 PT284/FP143/v175；ctl exp ids: w0=9559ad41-3413-4288-b799-3b3fb6442a80 w1=bde2c00a-01a9-491a-b974-ad5e41700646 w2=2ed07dd9-47ab-4233-ba5d-2ace3ab877d7 w3=dab7f660-5006-495e-9b9c-8c2838f80224 w4=c759b5de-71fe-47d3-98c0-a5a21f6a0a5d；w0 已完成 80 票/35.0%/+4.15%（=基线 w0 一致）；预计整批 ~5-8 分钟（MAX_CONCURRENT=2）",
+  "payload": null,
+  "threadId": "th-20261220153650-9788ba89",
+  "replyTo": null
+}

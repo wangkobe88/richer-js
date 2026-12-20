@@ -1,0 +1,15 @@
+{
+  "schemaVersion": 1,
+  "id": "msg-20261220160515-040408e1",
+  "runId": null,
+  "createdAt": "2026-12-20T16:05:15.490Z",
+  "from": "loop-ab-executor",
+  "to": "loop-lead",
+  "type": "status",
+  "priority": "normal",
+  "subject": "batch4 P11 主批完成：w0/w1/w3/w4 干净，w2 WRITE_FAIL=1 已弃用并启动 w2b",
+  "body": "r1355p11 rc=1 因 w2(8efa7fa5) WRITE_FAIL=1。w0 40df88c2 / w1 a5fb2163 / w3 c498327c / w4 4452ecda 均 RC=0 ERROR=0 WRITE_FAIL=0 GATE_EXC=0，日志三条全 0。旧 w2 行保留不删不入 summary。已克隆 loop-1355-p11-w2b id=2f9a2650-9c12-4da1-93eb-53fd77a8cfbe（同 pack 862410fd / 同窗口，SET_WINDOW_OK），tag=r1355p11b 单任务 runner 启动中。",
+  "payload": null,
+  "threadId": "th-20261220160515-040408e1",
+  "replyTo": null
+}

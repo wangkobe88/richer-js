@@ -1,0 +1,63 @@
+{
+  "schemaVersion": 1,
+  "id": "msg-20261220161422-1cdafb54",
+  "runId": "loop-20261220-1355Z",
+  "createdAt": "2026-12-20T16:14:22.406Z",
+  "from": "loop-onchain-skeptic",
+  "to": "loop-lead",
+  "type": "review_result",
+  "priority": "high",
+  "subject": "post_ab P-20261220-11: approve_land（HHR -12% 止损 +0.15pt，须 Boss 取舍裁定）",
+  "body": "post_ab verdict=approve_land 但 ΔROI +0.15pt < autoDecision.minDeltaRoiPt=1，不可 auto-land，须 Boss 取舍裁定。469 回合不变/ROI 24.27→24.42%/+0.1427B/4-5 窗正/recent +0.53pt 2/2/缩量 0/top5-big 0；w4 -1.60pt（HHR -4.12pt/-0.2719B，误杀 2 赢家），胜率 -0.64pt。实现单变量正确、非目标 6 类型逐位一致、完整性全0。建议先落 combo 后基于新基线复核 P-11（P-10 会移除 14 笔 HHR，增量不可相加）；上线观察 w4 类反弹窗与 sell-gate 拦截率。",
+  "payload": {
+    "schemaVersion": 1,
+    "agent": "loop-onchain-skeptic",
+    "runId": "loop-20261220-1355Z",
+    "stage": "post_ab",
+    "proposalId": "P-20261220-11",
+    "verdict": "approve_land",
+    "flags": [
+      "thin_sample",
+      "recent_thin_sample",
+      "multiple_testing",
+      "sell_gate_interaction",
+      "other:priority_array_order",
+      "other:below_autoDecision_minDeltaRoiPt",
+      "other:single_window_counterevidence_w4",
+      "other:win_rate_decrease",
+      "other:interaction_with_P10_combo_untested",
+      "other:profit_percent_fire_anchor_live",
+      "other:requires_user_tradeoff_decision"
+    ],
+    "summary": "P-20261220-11 独立单变量 A/B（base-arms 793a4542 PT284/FP143 + 独立包 trading-hhrstop12-ab v1 862410fd）完整干净：469 回合不变、胜率 43.50%→42.86%（-0.64pt）、ROI 24.27%→24.42%（+0.15pt）、净额 +0.1427B、缩量 0%；4/5 窗正（w0 +0.59/w1 +0.47/w2 +0.83/w3 +0.22，w4 -1.60pt），recent(w0/w1) +0.53pt 2/2、maxRecentDrop 0，top5/big/毕业代理 0；HHR n=102 不变、胜率 52.94%→50.00%（-2.94pt）、ROI 24.72%→25.42%（+0.70pt）、净额 +0.1427B、recent 类型 ROI +2.94pt、w4 类型 ROI -4.12pt（-0.2719B；共误伤 3 个最终赢家，w3 1 个、w4 2 个）。实现正确、机制清晰（慢跌截断）、近期正向、无误伤右尾，approve_land；但 ΔROI +0.15pt < autoDecision.minDeltaRoiPt=1 且属『截断慢跌 vs 放过反弹赢家』取舍 + w4 单窗反证，不可自动落定，须 Boss/用户裁定，并要求与 P-10/combo 落定顺序/联合复核及上线观察 w4 类反弹窗。",
+    "factorMeaning": "profitPercent = 当前可靠价相对该仓位买入成本的浮动盈亏百分比（FA 买锚 fire 价 buyPriceBnb，缺失时回落执行价）；卖出评估时刻由持仓+当前可靠价现算，实时/虚拟/回测同口径，缺值 null 比较恒 false（fail-closed）。boughtByPointType = 买成交点锁存的买入点位类型（字符串，首买写一次）；high_hold_retail = 高点站住慢热散户共识类型（非 market-maker-types.js 做市清单）。首次触达 profitPercent <= -12（浮亏 12%）即发卖信号全清。注意：实盘 profitPercent 以 fire 价锚为基准而非实际成交均价，滑点/税会让真实成本略有偏移（上线观察项）。",
+    "changeExplanation": "在 scripts/deploy-trading-strategy.cjs 的 PACK_DEFINITION.sellLegs 数组末位追加卖腿 hhrHardStop12（index 22 → 位置 id sell_22_0；priority 0、cards 'all'、bypassDebounce:true、cooldownSec:null、maxExecutions:null；condition = \"boughtByPointType == 'high_hold_retail' AND profitPercent <= -12\"）；既有 22 条卖腿位置 id 零漂移。A/B 在 182 部署为独立包 trading-hhrstop12-ab v1（id 862410fd-56f1-452f-99b4-a947d720c8f6，回读断言 23 卖腿/末位 hhrHardStop12/buyLegs+modules+前 22 腿与主包 trading-standard-v1 v175 逐键相同），主包 v175 未改动。零代码机制改动、零新 FA 键、PT/FP/SPT 不变。该腿为普通卖腿而非引擎级硬出口：触发后仍经 sell-point-type 分类与 sell-gate-layer（在场门/强下跌/恢复等门），被拦则按冷却/腿规则处理。",
+    "reasoning": "1) 完整性与单变量：5aae38a7 相对 base-arms 793a4542 的 diff 仅 scripts/deploy-trading-strategy.cjs（新增 HHR_HARD_STOP_12_SELL_LEG、push 到 sellLegs 末位、ENTRY_DESC 追加说明）与 8 个单测文件（含新增 _test_hhr_hard_stop_12_leg 4/4，断言 23 腿/末位/sell_22_0/validatePack 通过/normalizeSellLegDebounce=bypass/条件真值表仅 HHR ∧ profitPercent<=-12、null fail-closed、其它类型不触发；既有 22 腿位置与回压断言更新）；PT284/FP143/SPT6 与主包 v175 不变；A/B 使用独立包 trading-hhrstop12-ab v1（id 862410fd）与共享对照 ctl（trading-standard-v1 v175，五窗与基线逐位一致），唯一变量=新增 1 条 HHR -12% 全清卖腿。p11 自身 5 窗（40df88c2/a5fb2163/2f9a2650/c498327c/4452ecda）perWindowIntegrity 全 0（ERROR/WRITE_FAIL/GATE_EXC/buySignalUnmatched/unmatchedRounds/reconcileMismatchTokens/officialErrors/maxOfficialDiff 全 0、bannerOk、statsWritten）；funnel unmatchedBuyTrades=0/unmatchedRounds=0/reconcile 全 0；w2 旧行 8efa7fa5（WRITE_FAIL=1）按红线保留未删、不入 summary/ab，由同窗干净克隆 2f9a2650（w2b）替代（0/0/0）。非目标 6 类型（organic/early_confirm/late_pit/regular/high_momentum_cool_turnover/rhythm_pit）五窗逐位一致，隔离完美。2) 近期窗口优先：recent(w0+w1) 156 回合不变、胜率 39.74% 不变、ROI 12.26%→12.79%（+0.53pt）、净额 3.8256→3.9904B（+0.1648B），improvedWindows 2/2、maxRecentWindowRoiDropPt 0；目标 HHR recent n=28 不变、胜率 50% 不变、ROI 4.74%→7.68%（+2.94pt）、净额 0.2652→0.4300B（+0.1648B，总增量 +0.1427B 基本全来自近期+中段）。近期方向正向，无 recent_window_regression。3) 总体与分窗：469 回合不变，胜率 43.50%→42.86%（-0.64pt），ROI 24.27%→24.42%（+0.15pt），净额 22.7632→22.9059B（+0.1427B），缩量 0%；逐窗 w0 +0.59pt（4.15→4.74，pnl +0.0935B）、w1 +0.47pt（20.80→21.27，+0.0713B）、w2 +0.83pt（29.40→30.23，+0.2023B）、w3 +0.22pt（19.75→19.97，+0.0475B，胜率 -0.93pt）、w4 -1.60pt（44.69→43.09，-0.2719B，胜率 -2.35pt）；improvedWindows 4/5，maxWindowRoiDropPt 1.60。目标 HHR：n 102 不变，胜率 52.94%→50.00%（-2.94pt，3 个最终赢家被提前截断转亏），ROI 24.72%→25.42%（+0.70pt），净额 +0.1427B；逐窗 HHR ROI +3.60/+2.37/+5.05/+1.13/-4.12pt（w0/w1/w2/w3 正、w4 负）。top5Miss=0、bigWinnerMiss=0、graduationMissProxy=true（被误伤的 3 个赢家均非 top5/大赢家）。4) 引擎与静态度量对齐：静态近期 10 触发 10 saved 0 hurt（+0.2034B/+3.63pt），引擎 HHR 近期 +0.1648B/+2.94pt；静态全窗 +0.2012B/+0.99pt，引擎 +0.1427B/+0.70pt；静态 w4 -0.2456B，引擎 HHR w4 -0.2719B——引擎真实行为与『逐轮首次触达 tick 价』静态阶梯接近（未出现 profitLockExit 数组序或卖出门层大幅吞掉止损的现象，腿确实在生效），且损失集中在 w4 同一反例票（暴力雪球 +135.9% ROI、ISO13133 +16.5%，均先跌 ≤-12% 后大涨）。机制（HHR 慢跌亏损票首次跌破 -10% 后仍拖 ~80s 才离场；-12% 首次触达全清截断慢跌左尾）成立。5) autoDecision 门槛：overall ΔROI +0.15pt < minDeltaRoiPt=1 —— 不满足自动落定幅度门槛；其余门槛通过（treatment ROI 24.42≥15、improvedWindows 4≥4、maxWindowRoiDropPt 1.60≤3、recent 2/2、maxRecentDrop 0、top5/big/graduation 0、integrity 0、volumeDrop 0≤50）。因此按 auto 模式不能自动 land，须走 interactive/Boss 裁定。6) 风险与反证：① 幅度很小（+0.15pt/+0.1427B）、类型 ROI 仅 +0.70pt、样本薄（静态全窗 38 触发/近期 10 触发；评估集 HHR recent 28）；② 单窗反证真实：w4 HHR -4.12pt/-0.2719B，w4 是反弹/长尾行情窗，硬止损会砍掉先深蹲再大涨的赢家；w3 也损失 1 个赢家（胜率 -4.76pt）但净额仍微正；③ 胜率下降（overall -0.64pt、HHR -2.94pt），属于『以胜率换左尾/均亏改善』的取舍（avgLossRoiPct 改善）而非纯增益，取舍类问题按方法论 §6.2 须用户裁定；④ 实现细节：追加末位使同 priority 0 的 stallStop(idx0)/profitLockExit(idx17)/premiseFailExit(idx18)/dipBounceExit(idx19)/mmStrongShapeLostExit(idx20) 等数组序在前，若同帧同时命中可能先被其截获；实际引擎结果与静态接近说明慢跌场景多数未被截获，但仍列观察项。⑤ 卖出门层：HHR marketCap≤25，可能落 high_cap(≥13.4 有 famous/smart/machine 在场门)/mid_cap(8.1~13.4 有 famous 门)/low/normal；因 HHR 买入条件要求 famous/smart 累计买入，部分 -12% 信号可能被 famous_hold/smart_hold 暂拦或 recovery_hold 命中，引擎实际效能略低于静态（+0.70 vs +0.99pt）与此一致；上线后应观察被门拦的 hhrHardStop12 信号占比。⑥ 组合交互：本 A/B 在未启用 combo（P-10 HHR 买门 +5.44pt/砍 14 笔 HHR，其中 2 胜 12 负）的基线上测得；若 combo 先落定，HHR 剩余 88 笔上 P-11 的增量会与其被砍的 12 个亏损回合重叠，+0.2654B（P-10）与 +0.1427B（P-11）不可简单相加；若两者同落需联合/顺序复验，或用新基线复跑 P-11 组合臂。⑦ 实盘 profitPercent 以 fire 价锚计算，滑点/税使实际成交成本略有差异；上线前向观察。7) 为何 approve_land 而非 reject/revise：实现与提案逐字一致、无口径错误、非前视/观察键、近期 2/2 与 4/5 窗正向、无 top5/大赢家/毕业误伤、缩量 0、机制可解释；按 2026-12-20 审查哲学（不以样本薄/幅度小自动否决可解释改进），且 revise 只用于可修口径/实现错误，本提案无此类错误；结论是满足 skeptic 落定门槛但未达 autoDecision 幅度线，交 Boss 做取舍裁定（若 Boss 不接受 w4 反例可暂缓/留 backlog，不应标为『逻辑否决』）。",
+    "requiredChanges": [],
+    "evidenceChecked": [
+      "proposals/P-20261220-11.json + .md（mechanism/factorMeaning/change/risk/staticEvidence.byWindow/ladder）",
+      "ab/P-20261220-11.json、ab/p11-summary.json（overall/recent/windows/perTargetType/nonTargetIsolation/perWindowIntegrity/notes）",
+      "ab/ctl-summary.json 与 baseline-run.json 逐位一致核对",
+      "git diff 793a4542 5aae38a7 -- scripts/deploy-trading-strategy.cjs（仅新增 HHR_HARD_STOP_12_SELL_LEG + push 末位 + ENTRY_DESC）",
+      "git show 5aae38a7:test/_test_hhr_hard_stop_12_leg.cjs（位置 id sell_22_0、validatePack、normalizeSellLegDebounce bypass、条件真值表 fail-closed）",
+      "git diff --name-only 793a4542 5aae38a7（9 文件：1 部署脚本 + 8 测试，PT/FP/SPT 未改）",
+      "team/messages/msg-20261220153952-aade7f0a.json（实现摘要与独立包 trading-hhrstop12-ab v1 id 862410fd 回读断言）",
+      "team/messages/msg-20261220160851-39a43a8f.json 与 msg-20261220160909-7d1b4571.json（A/B 结果、w2 弃用替换、完整性）",
+      "plugins/strategy-loop/config.default.json autoDecision 门槛（minDeltaRoiPt=1/minRecentWindowsImproved=2/maxRecentWindowRoiDropPt=1.5）",
+      "docs/交易策略改进与Case台账.md：T313 续二十三（做市币卖出侧否证，HHR 不在 market-maker-types.js，不冲突）"
+    ],
+    "reviewedAt": "2026-12-20T16:12:38Z",
+    "notes": [
+      "未达 autoDecision：ΔROI +0.15pt < minDeltaRoiPt=1，属交互模式/需 Boss 裁定的取舍项（截断慢跌亏损 vs 放过 w4 类反弹赢家）；主会话不得按 auto-land 直接部署。",
+      "与 combo 的交互：建议先落定 combo（PT285 + P-10 HHR 买门）并重跑/复核 P-11 组合臂，再决定主包是否并入 hhrHardStop12；若同时落定须在报告中明确声明组合增量未联合验证、不可将 P-10 +0.2654B 与 P-11 +0.1427B 直接相加。",
+      "上线观察项：① w4 类反弹/长尾窗的 winner 误止损（暴力雪球/ISO13133 型先深跌后大涨）；② 被 sell-gate（尤其 high_cap famous_hold/smart_hold/recovery_hold）拦截的 hhrHardStop12 信号占比；③ profitLockExit 数组序在前对极急跌的截获率；④ 实盘 profitPercent 以 fire 价锚 vs 实际成交均价的偏移。",
+      "落定实现路径：主包需经 scripts/deploy-trading-strategy.cjs 部署 v175→v176（hhrHardStop12 加入 sellLegs 末位 sell_22_0，既有位置 id 不漂移），同步 _test_sell_debounce_leg_config 等卖腿清单单测与文档台账。"
+    ],
+    "lessons": [
+      "卖腿小幅正收益（+0.15pt）但未达 autoDecision minDeltaRoiPt、且存在单窗反证（w4 -1.60pt/类型 -4.12pt）与胜率下降时，post_ab 可 approve_land 但必须标 below_autoDecision、单窗反证、取舍需用户裁定，并要求上线观察项与组合顺序复核。",
+      "同类型已有另一单变量 A/B 提案（P-10 买门）时，卖腿 A/B 的增量可能在买门落地后被部分覆盖；组合增量不可相加，必须按新基线复验或分顺序落定。"
+    ]
+  },
+  "threadId": "th-20261220161422-1cdafb54",
+  "replyTo": null
+}

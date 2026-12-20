@@ -1,0 +1,302 @@
+{
+  "schemaVersion": 1,
+  "kind": "strategy-loop-ab-plan",
+  "runId": "loop-20261220-1355Z",
+  "generatedAt": "2026-12-20T15:16:34.424Z",
+  "anchor": "2026-12-20T01:30:00Z",
+  "windows": {
+    "count": 5,
+    "keys": [
+      "w0",
+      "w1",
+      "w2",
+      "w3",
+      "w4"
+    ]
+  },
+  "control": {
+    "id": "ctl",
+    "reuseBaseline": false,
+    "commit": "793a45421ed062e4733381f0c05422ccdc995f66",
+    "expectedVersions": null,
+    "experiments": 5,
+    "note": "共享对照 1 套（未激活 base-arms 提交），全部处理臂复用，不按提案重复跑对照"
+  },
+  "groups": [
+    {
+      "groupId": "G1",
+      "kind": "single",
+      "proposalIds": [
+        "G-P-20261220-4"
+      ],
+      "targetTypes": [
+        "high_hold_retail"
+      ],
+      "changeTypes": [
+        "criterion_change"
+      ],
+      "conflictCheck": {
+        "sameTargetTypeConflicts": false,
+        "mergeRule": "same_change_type_and_disjoint_target_type",
+        "reason": "单提案处理臂",
+        "soloReason": null
+      },
+      "attribution": {
+        "mode": "overallAndTargetType",
+        "required": true,
+        "types": [
+          "high_hold_retail"
+        ]
+      },
+      "proposals": [
+        {
+          "id": "G-P-20261220-4",
+          "type": "criterion_change",
+          "targetType": "high_hold_retail",
+          "title": "high_hold_peak_dry 峰后流动性比阈值 8→5（豁免 (5,8]，保留 0~5 干涸带）",
+          "armName": "high_hold_peak_dry"
+        }
+      ]
+    },
+    {
+      "groupId": "G2",
+      "kind": "combo",
+      "proposalIds": [
+        "P-20261220-10",
+        "P-20261220-8",
+        "P-20261220-7"
+      ],
+      "targetTypes": [
+        "high_hold_retail",
+        "market_maker_late_pit",
+        "mm_early_confirm"
+      ],
+      "changeTypes": [
+        "gate_arm"
+      ],
+      "conflictCheck": {
+        "sameTargetTypeConflicts": false,
+        "mergeRule": "same_change_type_and_disjoint_target_type",
+        "reason": "跨不同 pointType 合并（gate_arm）：一笔成交只归属一个 pointType，可按 perPointType 拆解归因；无同类型冲突",
+        "soloReason": null
+      },
+      "attribution": {
+        "mode": "perPointType",
+        "required": true,
+        "types": [
+          "high_hold_retail",
+          "market_maker_late_pit",
+          "mm_early_confirm"
+        ],
+        "checkUnaffectedTypesMatchControl": true
+      },
+      "proposals": [
+        {
+          "id": "P-20261220-10",
+          "type": "gate_arm",
+          "targetType": "high_hold_retail",
+          "title": "高点站住新增显式激活臂 high_hold_anchor_whale_buy（anchor15sMaxBuyBnb >= 0.2943 拒）",
+          "armName": "high_hold_anchor_whale_buy"
+        },
+        {
+          "id": "P-20261220-8",
+          "type": "gate_arm",
+          "targetType": "market_maker_late_pit",
+          "title": "market_maker_late_pit 新增显式激活臂 mm_late_weak_rebound_pit（reboundFromLow5sPct <= 14.58 拒）",
+          "armName": "mm_late_weak_rebound_pit"
+        },
+        {
+          "id": "P-20261220-7",
+          "type": "gate_arm",
+          "targetType": "mm_early_confirm",
+          "title": "mm_early_confirm 组合强门控 mm_early_bad_entry_quality（6 条早买结构劣化子条件 OR）",
+          "armName": "mm_early_bad_entry_quality"
+        }
+      ]
+    },
+    {
+      "groupId": "G3",
+      "kind": "single",
+      "proposalIds": [
+        "P-20261220-11"
+      ],
+      "targetTypes": [
+        "high_hold_retail"
+      ],
+      "changeTypes": [
+        "sell_leg_config"
+      ],
+      "conflictCheck": {
+        "sameTargetTypeConflicts": false,
+        "mergeRule": "same_change_type_and_disjoint_target_type",
+        "reason": "单提案处理臂",
+        "soloReason": null
+      },
+      "attribution": {
+        "mode": "overallAndTargetType",
+        "required": true,
+        "types": [
+          "high_hold_retail"
+        ]
+      },
+      "proposals": [
+        {
+          "id": "P-20261220-11",
+          "type": "sell_leg_config",
+          "targetType": "high_hold_retail",
+          "title": "high_hold_retail 新增 -12% 首次触达硬止损腿（慢跌亏损票提前离场）",
+          "armName": "hhr_hard_stop_12"
+        }
+      ]
+    }
+  ],
+  "batches": [
+    {
+      "batch": 1,
+      "purpose": "control",
+      "groupId": "ctl",
+      "experiments": 5,
+      "windows": 5,
+      "proposalIds": [],
+      "treatmentCommit": "793a45421ed062e4733381f0c05422ccdc995f66",
+      "description": "共享对照（base-arms 未激活提交）",
+      "branch": "loop/loop-20261220-1355Z/base-arms",
+      "status": "done",
+      "experimentsCompleted": 5
+    },
+    {
+      "batch": 2,
+      "purpose": "treatment-single",
+      "groupId": "G1",
+      "experiments": 5,
+      "windows": 5,
+      "proposalIds": [
+        "G-P-20261220-4"
+      ],
+      "targetTypes": [
+        "high_hold_retail"
+      ],
+      "treatmentCommit": "be64c45897def51bf1801e1e55efa1342ebc551a",
+      "description": "独立处理臂：G-P-20261220-4",
+      "attribution": {
+        "mode": "overallAndTargetType",
+        "required": true,
+        "types": [
+          "high_hold_retail"
+        ]
+      },
+      "branch": "loop/loop-20261220-1355Z/G-P-20261220-4",
+      "status": "done",
+      "experimentsCompleted": 5
+    },
+    {
+      "batch": 3,
+      "purpose": "treatment-combo",
+      "groupId": "G2",
+      "experiments": 5,
+      "windows": 5,
+      "proposalIds": [
+        "P-20261220-10",
+        "P-20261220-8",
+        "P-20261220-7"
+      ],
+      "targetTypes": [
+        "high_hold_retail",
+        "market_maker_late_pit",
+        "mm_early_confirm"
+      ],
+      "treatmentCommit": "7c03fc60fff9b9e5cb1af0130a840595daa078c6",
+      "description": "组合处理臂：P-20261220-10 + P-20261220-8 + P-20261220-7（每 pointType 拆解）",
+      "attribution": {
+        "mode": "perPointType",
+        "required": true,
+        "types": [
+          "high_hold_retail",
+          "market_maker_late_pit",
+          "mm_early_confirm"
+        ],
+        "checkUnaffectedTypesMatchControl": true
+      },
+      "branch": "loop/loop-20261220-1355Z/combo-cross-type",
+      "status": "done",
+      "experimentsCompleted": 5
+    },
+    {
+      "batch": 4,
+      "purpose": "treatment-single",
+      "groupId": "G3",
+      "experiments": 5,
+      "windows": 5,
+      "proposalIds": [
+        "P-20261220-11"
+      ],
+      "targetTypes": [
+        "high_hold_retail"
+      ],
+      "treatmentCommit": "5aae38a76874890b1ff70c03203d5fdbf7f7ad2d",
+      "description": "独立处理臂：P-20261220-11",
+      "attribution": {
+        "mode": "overallAndTargetType",
+        "required": true,
+        "types": [
+          "high_hold_retail"
+        ]
+      },
+      "branch": "loop/loop-20261220-1355Z/P-20261220-11",
+      "status": "done",
+      "experimentsCompleted": 5
+    }
+  ],
+  "totals": {
+    "proposals": 5,
+    "treatmentGroups": 3,
+    "controlExperiments": 5,
+    "treatmentExperiments": 15,
+    "totalExperiments": 20,
+    "perProposalBaselineExperiments": 30,
+    "savedExperiments": 10,
+    "baselineFormula": "每提案各自对照+处理：(N+1)×5 条；本方案：共享对照 1×5 + 按互斥 pointType 合并后的处理组数×5 条"
+  },
+  "excludedProposals": [
+    {
+      "id": "P-20261220-12",
+      "reason": "not_in_selection"
+    },
+    {
+      "id": "P-20261220-13",
+      "reason": "not_in_selection"
+    },
+    {
+      "id": "P-20261220-9",
+      "reason": "not_in_selection"
+    }
+  ],
+  "redlines": [
+    "同一 pointType 的多个提案绝不合并到同一处理臂（无法归因）；各自独立 A/B",
+    "组合臂只允许互斥 pointType 的提案合并；结果必须按 pointType 拆解（n/胜率/ROI/净额 vs 共享对照），并核验非目标类型与对照一致（防资金池/持仓耦合污染）",
+    "全部处理臂共享同一套对照（同提交未激活 base-arms；或复用基线时须证明行为等价并记录版本差异）",
+    "单处理臂内所有改动共享同一提交/分支；批间在 182 严格串行或按 runner 规则合并；完整性四条全 0、版本断言、买信号未匹配 0、FIFO 对账",
+    "组合臂若出现类型间反向效果，按 pointType 拆解保留正向臂、剥离负向臂并单独复验"
+  ],
+  "notes": [
+    "本计划为调度/归因结构规划；静态证据仍只是线索，最终以五窗引擎 A/B 为准",
+    "每个处理臂内具体激活哪些臂/阈值由 proposal.change 决定；组合臂必须同时激活组内全部提案的唯一变量",
+    "若某提案需要独立策略包（如 sell_leg_config），与该组是否合并需遵循同类型冲突规则并在批次中记录独立包 id"
+  ],
+  "treatmentCommits": {
+    "ctl": "793a45421ed062e4733381f0c05422ccdc995f66",
+    "G1": "be64c45897def51bf1801e1e55efa1342ebc551a",
+    "G2": "7c03fc60fff9b9e5cb1af0130a840595daa078c6",
+    "G3": "5aae38a76874890b1ff70c03203d5fdbf7f7ad2d"
+  },
+  "execution": {
+    "state": "done",
+    "batchesRun": 4,
+    "experimentsUsed": 20,
+    "discardedWriteFailRows": [
+      "50d9d7e9-8528-4b8e-8c10-d3210f4dc071",
+      "8efa7fa5-23ab-43fb-bebd-49b237379c82"
+    ],
+    "completedAt": "2026-12-20T16:18:06.094Z"
+  }
+}

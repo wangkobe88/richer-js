@@ -1,0 +1,15 @@
+{
+  "schemaVersion": 1,
+  "id": "msg-20261220154150-2f08dd47",
+  "runId": null,
+  "createdAt": "2026-12-20T15:41:50.143Z",
+  "from": "loop-ab-executor",
+  "to": "loop-lead",
+  "type": "status",
+  "priority": "normal",
+  "subject": "batch1 ctl 完成（5/5 全 0 完整性，与基线逐位一致）",
+  "body": "ctl 5 条全部 RC=0/ERROR=0/WRITE_FAIL=0/GATE_EXC=0，log 三条 ERROR/落库失败/因子门异常=0；summary 469/204/43.5%/+22.76319B/24.27%，五窗与基线逐位一致；funnel unmatched=0、reconcile maxOfficialDiff=0 mismatchTokens=0 officialErrors=0。即将切 be64c458 启动 batch2 G1(gp4)。",
+  "payload": null,
+  "threadId": "th-20261220154150-2f08dd47",
+  "replyTo": null
+}

@@ -1,0 +1,187 @@
+{
+  "id": "P-20261220-12",
+  "proposalId": "P-20261220-12",
+  "source": "factor_filter",
+  "type": "gate_arm",
+  "targetType": "mm_early_confirm",
+  "title": "mm_early_confirm 新增显式激活臂 mm_early_micro_bundle_single：microBundleBlockStreak >= 1 拒",
+  "mechanism": "早买前已出现 ≥1 个「同块 ≥6 个买入钱包且每钱包买入额中位 ≤0.08 BNB」的小额多钱包捆绑块（原共享臂要求连续 ≥3 块）：这是批量钱包脚本小额扫单/虚假买盘的指纹，买入额离散度极低且钱包数异常多，不是真实散户/做市主力；早买窗口容忍度过高，应直接拦截。",
+  "factorMeaning": "microBundleBlockStreak = 块号严格相邻（bn+1）的小额多钱包块最长连续数；小额多钱包块 = 同块买入钱包数(sender||trader) ≥6 ∧ 每钱包买入额中位 ≤0.08 BNB（FA 全史块表，无前视）。0=未见；≥1=出现脚本化小额捆绑。",
+  "changeExplanation": "新增仅 mm_early_confirm 激活的显式臂 mm_early_micro_bundle_single（threshold=1）；不改共享 mm_micro_bundle_streak 臂（保留 >=3 给其它做市类型），避免影响四类型对拍。",
+  "change": {
+    "files": [
+      "src/market-analysis/factor-pre-buy-check.js",
+      "src/market-analysis/point-type-router.js"
+    ],
+    "armName": "mm_early_micro_bundle_single",
+    "condition": "microBundleBlockStreak >= 1",
+    "threshold": "1",
+    "notes": "新增仅 early_confirm 激活臂；共享 mm_micro_bundle_streak（>=3）不动；零新 FA 键"
+  },
+  "staticEvidence": {
+    "analysisFile": "strategy-loop-runs/loop-20261220-1355Z/analysis.json",
+    "key": "microBundleBlockStreak",
+    "side": "high",
+    "threshold": 1,
+    "drop": {
+      "n": 25,
+      "wins": 6,
+      "winRatePct": 24,
+      "pnlBnb": -0.560985,
+      "costBnb": 5,
+      "roiPct": -11.22,
+      "medianRoiPct": -13.44,
+      "meanRoiPct": -11.22,
+      "avgWinRoiPct": 30.88,
+      "avgLossRoiPct": -24.52,
+      "dropN": 25
+    },
+    "keep": {
+      "n": 132,
+      "wins": 45,
+      "winRatePct": 34.09,
+      "pnlBnb": 5.831065,
+      "costBnb": 26.4,
+      "roiPct": 22.09,
+      "medianRoiPct": -6.6,
+      "meanRoiPct": 22.09,
+      "avgWinRoiPct": 95.58,
+      "avgLossRoiPct": -15.92
+    },
+    "deltaRoiPt": 5.31,
+    "windowsDropNegative": 4,
+    "windowsWithDrop": 4,
+    "windowDrop": [
+      {
+        "windowKey": "w0",
+        "n": 6,
+        "winRatePct": 16.67,
+        "roiPct": -17.92,
+        "pnlBnb": -0.215027,
+        "baselineRoiPct": -9.34
+      },
+      {
+        "windowKey": "w1",
+        "n": 6,
+        "winRatePct": 33.33,
+        "roiPct": -2.3,
+        "pnlBnb": -0.027649,
+        "baselineRoiPct": 0.83
+      },
+      {
+        "windowKey": "w2",
+        "n": 3,
+        "winRatePct": 0,
+        "roiPct": -19.67,
+        "pnlBnb": -0.118021,
+        "baselineRoiPct": 40.2
+      },
+      {
+        "windowKey": "w3",
+        "n": 10,
+        "winRatePct": 30,
+        "roiPct": -10.01,
+        "pnlBnb": -0.200288,
+        "baselineRoiPct": 14.29
+      }
+    ],
+    "recent": {
+      "windowKeys": [
+        "w0",
+        "w1"
+      ],
+      "nRounds": 51,
+      "baseline": {
+        "n": 51,
+        "wins": 12,
+        "winRatePct": 23.53,
+        "pnlBnb": -0.505589,
+        "costBnb": 10.2,
+        "roiPct": -4.96,
+        "medianRoiPct": -8.86,
+        "meanRoiPct": -4.96,
+        "avgWinRoiPct": 37.99,
+        "avgLossRoiPct": -18.17
+      },
+      "drop": {
+        "n": 12,
+        "wins": 3,
+        "winRatePct": 25,
+        "pnlBnb": -0.242676,
+        "costBnb": 2.4,
+        "roiPct": -10.11,
+        "medianRoiPct": -10.95,
+        "meanRoiPct": -10.11,
+        "avgWinRoiPct": 44.81,
+        "avgLossRoiPct": -28.42
+      },
+      "keep": {
+        "n": 39,
+        "wins": 9,
+        "winRatePct": 23.08,
+        "pnlBnb": -0.262913,
+        "costBnb": 7.8,
+        "roiPct": -3.37,
+        "medianRoiPct": -7.31,
+        "meanRoiPct": -3.37,
+        "avgWinRoiPct": 35.72,
+        "avgLossRoiPct": -15.1
+      },
+      "deltaRoiPt": 1.59,
+      "dropN": 12,
+      "keepN": 39,
+      "windowsDropNegative": 2
+    },
+    "t1Drop": null,
+    "t2Drop": null,
+    "top5Drop": 0,
+    "bigWinnerDrop": 0,
+    "score": 8.49,
+    "permutationP": 0.011,
+    "note": "in-sample 静态线索；DROP 含 3 个近期赢家（笑笑牛/PQB/PISS）；需五窗引擎 A/B。"
+  },
+  "flags": [
+    "aggressive_priority",
+    "thin_sample",
+    "recent_drop_12",
+    "existing_shared_arm_collinear"
+  ],
+  "risk": "DROP 25 回合里含 3 个近期赢家（笑笑牛 +50.7% / PQB +27.5% / PISS +56.2%）；原始共享臂阈值 3 为 T383 用户裁定后的较保守线，1 属激进收紧，需防误伤近期小赢家；w4 无命中。",
+  "aggressive": true,
+  "aggressivePriority": 2,
+  "schemaVersion": 1,
+  "status": "skeptic_passed",
+  "createdAt": "2026-12-20T14:32:47.290340Z",
+  "updatedAt": "2026-12-20T14:37:24.332Z",
+  "skepticVerdict": {
+    "schemaVersion": 1,
+    "agent": "loop-onchain-skeptic",
+    "runId": "loop-20261220-1355Z",
+    "stage": "pre_ab",
+    "proposalId": "P-20261220-12",
+    "verdict": "approve_for_ab",
+    "flags": [
+      "thin_sample",
+      "recent_thin_sample",
+      "collinearity",
+      "multiple_testing",
+      "tail_risk",
+      "other:shadow_subsumes_existing_streak3_arm"
+    ],
+    "summary": "microBundleBlockStreak>=1（早买前出现任何一个小额多钱包捆绑块=批量脚本小额扫单指纹）机制可解释、fire 帧可得、无前视；但 mm_early_confirm 已激活共享臂 mm_micro_bundle_streak(>=3)，本臂是同一键阈值 3→1 的激进收紧（仅 early_confirm），近期 DROP 含笑笑牛/PQB/PISS 三个赢家、recent Δ 仅 +1.59pt 且 KEEP 仍为负，与 P-7 也可能重叠；允许留作 A/B 候选，建议本轮 backlog（不与 P-7 同轮叠加）。",
+    "factorMeaning": "microBundleBlockStreak = FA 全史块表（state._blockBuyWalletBnbAll）上「小额多钱包块」的最长连续块数：小额多钱包块 = 同一区块内买入钱包数(wallet=sender||trader) ≥6 ∧ 该块每钱包买入额中位 ≤0.08 BNB（FA 常量 MICRO_BUNDLE_LINES）；streak 要求块号严格相邻(bn+1)，非相邻不累加；0=未见（有证据零值），≥1=出现过脚本化小额捆绑扫单；全史累计写点（复用 T366 同源块表，钱包段写钱包与金额），fire 时 asOf 可得、无前视；高=多钱包小额脚本化买盘指纹越强。",
+    "changeExplanation": "在 src/market-analysis/factor-pre-buy-check.js 新增仅 mm_early_confirm 激活的显式激活臂 mm_early_micro_bundle_single（microBundleBlockStreak >= 1 → hit 拒；键缺席/非有限数 fail-open），在 point-type-router.js 的 mm_early_confirm.policy.factorCheckArmActivate 追加，保持共享臂 mm_micro_bundle_streak (>=3) 对其它做市类型不变；拦早买前已出现任一小额多钱包捆绑块的票，放过零命中（无小额捆绑块）的早买票；零新 FA 键，不改触发判据/主包 P29。",
+    "reasoning": "支持证据：mm_early_confirm 近期 51 回合 23.53% / -0.5056B / ROI -4.96%，是最大量弱类型；早买时若已出现批量钱包同块小额扫单，说明买盘是脚本/虚假买盘而非真实散户或做市主力。静态 DROP 25 回合 24% 胜 / -11.22% / -0.561B vs KEEP 132 回合 34.09% / +22.09% / +5.831B（Δ+5.31pt）；4/4 有 DROP 窗净额负（w0 -0.215/w1 -0.028/w2 -0.118/w3 -0.200B，w4 无命中）；top5Drop=0、bigWinnerDrop=0。共线/差集核查：mm_early_confirm 现行 policy 已含共享臂 mm_micro_bundle_streak（阈值 >=3，T383 用户裁定为保守线），基线已成交 early 回合的 streak 必在 {0,1,2}，因此本臂的增量命中=streak∈{1,2} 的 25 回合，等于仅对 early_confirm 把阈值 3 激进收紧到 1（旧臂在 early 上被完全遮蔽，门行会有两条同键臂，实现时需保留旧共享臂不动）；与 P-7 的 launchFirstWaveWallets>=14（首波钱包拥挤）可能高度重叠——同为多钱包首波/小额捆绑形状，二者不可同轮叠加，若先跑 P-7 须看其拦截是否已覆盖本臂。风险披露：①DROP 25 回合含 3 个近期赢家（笑笑牛 +50.7% / PQB +27.5% / PISS +56.2%），虽 bigWinner=0（<100%）但近期 KEEP 39 回合 23.08% / -3.37% 仍为负、近期 Δ 仅 +1.59pt，改善幅度有限；②T383 的 >=3 线是用户在看到‘连续 2 块 42 票 +0.294 含 10 张赢家’后特意调保守的线，1 属激进收紧，误伤风险由用户裁定背景放大；③permP=0.011 未做全族校准；④样本/近期（recent drop 12 / keep 39）并非极薄但 w4 零命中、分布集中。为何仍允许 A/B：机制可解释、事前可得、非前视/观察键、近期 DROP 净额负且无 bigWinner 误伤，按 2026-12-20 裁定允许进入 A/B；但因与既有共享臂同键共线且与 P-7 可能重叠，建议本轮先看 P-7，本臂留 backlog/下一轮单独 A/B，避免同一类型同时改两条高度相关的门臂导致归因不清。",
+    "requiredChanges": [],
+    "evidenceChecked": [
+      "proposals/P-20261220-12.json + .md",
+      "baseline-run.json：mm_early_confirm recent 51 / 23.53% / -4.96% / -0.5056B；全窗 157 / 32.48% / +5.2701B",
+      "findings/pointtype-mm_early_confirm.json：improvementIdeas PF-early-032（microBundleBlockStreak>=1）与 LA-early-2（combo 含 microBundle 的 7 子条件备选）",
+      "src/market-analysis/factor-pre-buy-check.js：MM_MICRO_BUNDLE_MIN_STREAK=3 / armMmMicroBundleStreak(1286-1300) / 门行(4187-4194)",
+      "src/market-analysis/point-type-router.js：mm_early_confirm.policy.factorCheckArmActivate 已含 'mm_micro_bundle_streak'",
+      "src/services/FourMemeFactorAggregator.js：microBundleBlockStreak 计算(9470-9487)与 _buildFactorMap(10467)、FactorBuilder 投影",
+      "docs/交易策略改进与Case台账.md：T383 案（用户裁定 K6/M0.08/连续≥3，连续2块会误伤赢家）"
+    ],
+    "reviewedAt": "2026-12-20T14:35:52Z"
+  }
+}

@@ -1,0 +1,15 @@
+{
+  "schemaVersion": 1,
+  "id": "msg-20261220150450-1a5c6c97",
+  "runId": null,
+  "createdAt": "2026-12-20T15:04:50.921Z",
+  "from": "loop-lead",
+  "to": "main",
+  "type": "status",
+  "priority": "normal",
+  "subject": "进度：executor 在 base-arms 实现中（未 push/未建实验，无阻塞）",
+  "body": "base-arms 隔离 worktree 已加入 3 条未激活臂 + FP143 bump，正在同步 58 个版本钉测试并串行跑单测；尚未 push、182 尚无新回测实验。测试通过后即 push 分支并启动 6 批五窗 A/B。",
+  "payload": null,
+  "threadId": "th-20261220150450-1a5c6c97",
+  "replyTo": null
+}

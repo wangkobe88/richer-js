@@ -1,0 +1,15 @@
+{
+  "schemaVersion": 1,
+  "id": "msg-20261220154315-22db1321",
+  "runId": null,
+  "createdAt": "2026-12-20T15:43:15.653Z",
+  "from": "loop-ab-executor",
+  "to": "loop-lead",
+  "type": "status",
+  "priority": "normal",
+  "subject": "batch2 G1(gp4) 启动（5 窗，be64c458/PT284/FP144/v175）",
+  "body": "batch2 G1 G-P-20261220-4 已启动 tag=r1355gp4 commit=be64c458 PT284 FP144 SPT6 pack trading-standard-v1 v175。实验 ids: w0 d0ffe3a4-687f-4ec1-bfb9-bb1dde7cf608; w1 50d9d7e9-8528-4b8e-8c10-d3210f4dc071; w2 2a391551-af09-4658-a7ea-4879edb42898; w3 748968e8-73a5-4957-ac2e-99282dfcbda0; w4 b9f107a2-09cd-46fe-adb5-3426b8a4d675。预计 7-9 分钟，串行于 ctl 之后（ctl 已全部完成）。",
+  "payload": null,
+  "threadId": "th-20261220154315-22db1321",
+  "replyTo": null
+}

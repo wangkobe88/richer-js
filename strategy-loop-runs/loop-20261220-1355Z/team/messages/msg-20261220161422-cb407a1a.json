@@ -1,0 +1,56 @@
+{
+  "schemaVersion": 1,
+  "id": "msg-20261220161422-cb407a1a",
+  "runId": "loop-20261220-1355Z",
+  "createdAt": "2026-12-20T16:14:22.321Z",
+  "from": "loop-onchain-skeptic",
+  "to": "loop-lead",
+  "type": "review_result",
+  "priority": "high",
+  "subject": "post_ab P-20261220-10: approve_land（combo HHR anchor_whale_buy +5.44pt）",
+  "body": "post_ab verdict=approve_land。combo 5/5 窗 +6.40pt/recent +6.39pt 2/2；目标 high_hold_retail 102→88、ROI 24.72→30.16%（+5.44pt，+0.2654B）、recent +2.66pt（w0+2.68/w1+2.95）、5/5 窗改善；top5/big 0、完整性全0。注意静态 DROP 17 vs 引擎 HHR -14（3 回合未移除）；与 P-11 组合增量未联合验证，建议先落 combo 后复核 P-11。",
+  "payload": {
+    "schemaVersion": 1,
+    "agent": "loop-onchain-skeptic",
+    "runId": "loop-20261220-1355Z",
+    "stage": "post_ab",
+    "proposalId": "P-20261220-10",
+    "verdict": "approve_land",
+    "flags": [
+      "thin_sample",
+      "recent_thin_sample",
+      "multiple_testing",
+      "other:wallet_segment_ring_timing",
+      "other:static_drop_17_vs_engine_14",
+      "other:combo_attribution_shared_treatment",
+      "other:interaction_with_P11_untested"
+    ],
+    "summary": "combo-cross-type 五窗 A/B 完整干净：overall 396 回合 49.49%/ROI 30.67%（ΔROI +6.40pt、+1.5255B、5/5 窗、recent +6.39pt 2/2）。本提案目标 high_hold_retail：102→88 回合（-13.7%）、胜率 52.94%→59.09%、ROI 24.72%→30.16%（+5.44pt，+0.2654B）、recent 28→25 回合 ROI 4.74%→7.40%（+2.66pt）、w0/w1 分别 +2.68/+2.95pt、5/5 窗 ROI 均改善、top5/bigWinner/毕业代理 0；风险为静态 recent DROP 仅 3 回合、阈值 in-sample、钱包段活动环时序，且静态 DROP 17 回合在引擎中 HHR 仅减 14 回合（3 回合仍被其它触发/再入买回），以及若与 P-11（HHR -12% 硬止损）同时落定其组合增量未联合验证。机制清晰、单变量、完整性全 0，approve_land 并附观察项。",
+    "factorMeaning": "anchor15sMaxBuyBnb = 买信号 fire 帧前 15 秒窗（[now−15000ms, now)）内最大单笔买入 BNB：由 FA 活动事件环 _activityEvents 在 asOf=fire 时刻单趟扫描取 max(bnb)，窗内无买=0（有证据零值）；金额口径不依赖 sender 分组（不依赖钱包解析）；事件环写点在钱包聚合段，两阶段喂食下最新一笔 tick 的 wallet 段回推前可能尚未入环（与同环的 anchorTickIsBuy / actTotalBnb30s 等既有 HHR 判据同源，pre_ab 已披露）。高值（≥0.2943）= 临近买点有单笔大额买单（大户/机器人脉冲式进货或对倒拉抬，打完后缺散户接力）；低值 = 买盘由小额分散散户构成。无前视/观察键。",
+    "changeExplanation": "在 factor-pre-buy-check.js 定义显式激活臂 high_hold_anchor_whale_buy（ACTIVATION_ONLY，条件：anchor15sMaxBuyBnb 为有限数且 >= 0.2943118412427969 → hit 拒；键缺席/null/非有限数 fail-open）；combo 提交 7c03fc60 仅在 point-type-router.js 的 high_hold_retail.policy.factorCheckArmActivate 末位追加该臂（PT284→PT285），并配 experiment_signals.js 类别镜像；臂实现已在 base-arms 793a4542（FP143）中未激活。只拦截『大单脉冲拉高、无散户接力』的高点站住买点，放过小额分散承接的高点站住票；不改类型判据/触发层/主包 P27/卖侧/其它类型，零新 FA 键。",
+    "reasoning": "1) 完整性与单变量：combo 7c03fc60 相对 base-arms 793a4542 仅在目标类型 policy 末位追加显式激活臂；armHighHoldAnchorWhaleBuy 实现为 typeof number && Number.isFinite(v) && v >= 0.2943118412427969（严格等于线命中、null fail-open）与提案逐字一致；ctl 与旧基线逐位一致；combo 五窗完整性全 0（ERROR/WRITE_FAIL/GATE_EXC/unmatchedRounds/reconcileMismatchTokens/officialErrors/maxOfficialDiff 全 0、bannerOk、statsWritten），funnel unmatchedBuyTrades=0、reconcile 全 0，无 discarded；版本 PT285/FP143/SPT6/v175。2) 近期窗口优先：combo recent 12.26%→18.65%（+6.39pt，2/2，maxWindowRoiDropPt 0）；目标 HHR recent 28→25 回合、胜率 50%→56%、ROI 4.74%→7.40%（+2.66pt）、净额 0.2652→0.3702B（+0.1050B）；w0 13→12 回合 ROI -0.56%→2.12%（+2.68pt）、w1 15→13 回合 ROI 9.33%→12.28%（+2.95pt）；近期方向明确正向。3) 总体目标：HHR 102→88（-14、-13.7%），胜率 52.94%→59.09%（+6.15pt），ROI 24.72%→30.16%（+5.44pt），净额 5.0421→5.3074B（+0.2654B），成本降 2.8B；5/5 窗 ROI 全部改善（w0 +2.68、w1 +2.95、w2 +3.29、w3 +1.14、w4 +17.67pt；w4 33→25 回合 ROI 49.12%→66.79%）；top5Miss=0、bigWinnerMiss=0、毕业代理=0。被移除 14 回合 = 2 胜 12 负、净 -0.2654B，与静态 DROP 5/5 窗净额为负一致。4) 机制：高点站住是拉升后长时间站住高位、依靠散户分散共识承接的慢热形态；若买前 15 秒内最大单笔买入达到 0.294 BNB，说明这一段由单笔大单/大户脉冲拉起/对倒而非分散散户接力，大单打完缺后续买盘，价格回落多被下跌止损A/断流止损截断。与本类型其它 13 条激活臂无同键重叠（anchor15sMaxBuyBnb 在其它类型仅用于低阈值买盘存在臂，语义/方向不同）；非前视、fire 帧可得（两阶段喂食时序与既有 HHR 判据同源，风险已披露）。5) 风险/反证与注意：① 静态 recent DROP 仅 3 回合（0 胜 ROI -17.49%），但引擎 recent 恰好减少 w0 1 笔 + w1 2 笔（HHR recent 28→25），与静态对齐；全窗静态 DROP 17 回合（w0 1/w1 2/w2 2/w3 3/w4 9）而引擎 HHR n 仅减 14（w0 -1/w1 -2/w2 -2/w3 -1/w4 -8）：w3/w4 共 3 回合未从 HHR 成交中消失（可能为拦后同票其它时刻/其它腿再入或触发重评，ab 未提供逐笔清单），使静态归因略高于引擎实际；但引擎真实结算 HHR ROI +5.44pt/净额 +0.2654B、5/5 窗正向，归因方向与量级仍支持本臂有效。② 阈值 0.2943 来自 in-sample 扫描（相邻 0.29~0.30 稳定为负、最大大赢家 0.2712 距 +8.5%，permP 未全族校准），存在过拟合/阈值敏感性；③ 钱包段事件环时序：两阶段喂食下最新 tick 的 wallet 段回推前 anchor15sMaxBuyBnb 可能少计最新一笔，与同环既有判据一致，回测/实盘同口径但可能轻微漏拦；④ combo 非目标类型 3 笔差异已定位为 P-7（mm_early_confirm）拦截后同票跨类型再成交（-0.2125B），不涉及 HHR；high_momentum_cool_turnover 与 market_maker_rhythm_pit 逐位一致，normal 0 成交；但组合臂内 P-10 与本提案未另设独立单臂对照，归因依赖互斥 pointType 与 perPointType 拆解，HHR n 严格减少且静态/引擎逐窗方向一致，可接受。⑤ 若 P-11（HHR -12% 硬止损卖腿）同时落定：P-11 的 A/B 是在未启用 P-10 的 HHR 102 回合上测的，P-10 会先移除 14 个 HHR 买入（2 胜 12 负，多为亏损票），其中可能与 P-11 所节省的慢跌亏损回合重叠，两者 HHR 增量不可简单相加——建议落定顺序为先合入 combo，再基于新基线复核 P-11（或同包联合观察），避免把未验证叠加当默认。6) autoDecision：combo 层面全部门槛通过（ΔROI 6.40≥1、treatment ROI 30.67≥15、5/5 窗、recent 2/2、maxRecentDrop 0、top5/big/grad 0、integrity 0、volDrop 15.57≤50）；HHR 类型自身 ROI 30.16%≥15。7) 结论：机制清晰、实现正确、单变量、近期与全窗一致改善且无右尾误伤，approve_land；落地后观察 HHR 信号量/被拦票后续与 anchor15sMaxBuyBnb 阈值稳定性，并与 P-11 做联合/顺序复核。",
+    "requiredChanges": [],
+    "evidenceChecked": [
+      "proposals/P-20261220-10.json + .md（factorMeaning/changeExplanation/staticEvidence.recent/drop/keep）",
+      "ab/P-20261220-10.json、ab/combo-cross-type.json、ab/combo-summary.json（perPointType.targetRows 中 high_hold_retail 行与逐窗）",
+      "ab/ctl-summary.json 与 baseline-run.json 逐位一致核对",
+      "git diff 793a4542 7c03fc60 -- src/market-analysis/point-type-router.js（high_hold_retail policy 末位追加 high_hold_anchor_whale_buy）",
+      "git show 793a4542:src/market-analysis/factor-pre-buy-check.js（armHighHoldAnchorWhaleBuy：finite && >=0.2943118412427969；ACTIVATION_ONLY；类别镜像）",
+      "git diff 793a4542 7c03fc60 -- test/_test_high_hold_gate_arms.cjs（policy 清单末位与 PT285）",
+      "team/messages/msg-20261220160909-7d1b4571.json 与 ab-result-P-20261220-10.json",
+      "ab/P-20261220-11.json（确认 P-11 为 HHR 卖腿、单变量独立测于同 ctl；用于评估组合交互边界）"
+    ],
+    "reviewedAt": "2026-12-20T16:12:38Z",
+    "notes": [
+      "静态 DROP 17 vs 引擎 HHR n -14 的 3 回合差异（w3 2 / w4 1）建议后续在 182 用信号级 metadata 核对：是否同票被其它买腿/后续帧买回归类 HHR，或触发预算/门行交互；不影响方向但应留档。",
+      "若 P-11 也批准落定：必须先合入 combo 或至少以新基线（PT285 + P-10 激活）复跑 P-11 组合臂，因为 P-11 的 +0.1427B 是在含被 P-10 移除的 14 笔 HHR 上测得，二者重叠未量化。",
+      "三臂 combo 合并落定须带 base-arms 793a4542（三臂实现）+ 7c03fc60（激活/PT285）。"
+    ],
+    "lessons": [
+      "显式激活臂的静态 DROP 回合数与引擎成交数变化可能差 1~3 笔（拦后同票其它腿/后续帧再入），post_ab 要核对差值并要求信号级归因留档，不能用静态数直接替代引擎归因。",
+      "同一 pointType 的买侧门臂与卖侧腿即使各自对同对照单变量 A/B 为正，组合增量也不可简单相加（减仓集合重叠），应排顺序或联合复验。"
+    ]
+  },
+  "threadId": "th-20261220161422-cb407a1a",
+  "replyTo": null
+}

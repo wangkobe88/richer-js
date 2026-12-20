@@ -1,0 +1,57 @@
+{
+  "schemaVersion": 1,
+  "id": "msg-20261220161422-2f9d9624",
+  "runId": "loop-20261220-1355Z",
+  "createdAt": "2026-12-20T16:14:22.362Z",
+  "from": "loop-onchain-skeptic",
+  "to": "loop-lead",
+  "type": "review_result",
+  "priority": "high",
+  "subject": "post_ab P-20261220-8: approve_land（combo late_pit +39.48pt，薄样本披露）",
+  "body": "post_ab verdict=approve_land。combo 5/5 窗 +6.40pt/recent +6.39pt 2/2；目标 market_maker_late_pit 26→14、ROI 38.72→78.20%（+39.48pt，+0.1765B）、recent 7→2 (-5.00→+40.94%)、w0 4→0；top5/big 0、完整性全0。风险：treatment n=14/recent n=2 薄样本、缩量 46%、w3 净额 -0.1145B、T1 正收益误伤，已列上线观察项。",
+  "payload": {
+    "schemaVersion": 1,
+    "agent": "loop-onchain-skeptic",
+    "runId": "loop-20261220-1355Z",
+    "stage": "post_ab",
+    "proposalId": "P-20261220-8",
+    "verdict": "approve_land",
+    "flags": [
+      "thin_sample",
+      "recent_thin_sample",
+      "multiple_testing",
+      "trigger_dynamics",
+      "other:volume_drop_46pct_type",
+      "other:t1_drop_positive",
+      "other:recent_treatment_n2",
+      "other:combo_attribution_shared_treatment"
+    ],
+    "summary": "combo-cross-type 五窗 A/B 完整干净：overall 396 回合 49.49%/ROI 30.67%（ΔROI +6.40pt、+1.5255B、5/5 窗、recent +6.39pt 2/2）。本提案目标 market_maker_late_pit：26→14 回合（缩量 46.2%）、胜率 50%→78.57%、ROI 38.72%→78.20%（+39.48pt，+0.1765B）、recent 7→2 回合 ROI -5.00%→+40.94%（+45.94pt）、w0 4→0 消除全部 4 笔亏损、5 窗 ROI 均改善、top5/bigWinner/毕业代理 0；风险是目标类型样本薄（treatment n=14、recent n=2）、缩量 46%、T1 正收益被误伤（w2/w3 各 1 赢家）与静态阈值 in-sample。机制（坑底未确认承接的接刀买点）清晰、实现单变量正确、完整性全 0，按 2026-12-20 审查哲学薄样本仅作披露不阻断，approve_land 并列入上线观察。",
+    "factorMeaning": "reboundFromLow5sPct = 最近 5 秒窗口内当前可靠价相对窗口最低可靠价的反弹百分比：原料为 FA 可靠价序列 _relPriceTrend（过滤 chainLate/outlier/尘 tick，链序升序），取序列末点 ts 为窗末，在 ts∈[末ts−5000ms, 末ts] 内取 minPrice，值=(last.price/minPrice−1)×100，恒≥0；末价即最低=0（仍在坑底），无可靠价=null。fire 时刻 asOf 计算、价格段写入即可得，无前视/非观察键。低值（≤14.58）= 现价仍贴回踩坑底/刚创新低、尚未看到买盘把价格抬离坑底（接刀）；高值（>14.58）= 已自局部低点明显反弹、坑右侧承接确认。",
+    "changeExplanation": "在 factor-pre-buy-check.js 定义显式激活臂 mm_late_weak_rebound_pit（ACTIVATION_ONLY，条件：reboundFromLow5sPct 为有限数且 <=14.58 → hit 拒；键缺失/null/非有限数 fail-open 不命中），combo 提交 7c03fc60 仅在 point-type-router.js 的 market_maker_late_pit.policy.factorCheckArmActivate 末位追加该臂（PT284→PT285；该臂实现已在 base-arms 793a4542 FP143 中、对照未激活）。只拦『坑底右侧尚未确认承接』的后段做市回踩坑买点，放过『已自低点反弹 >14.58%』的坑右侧买点；不改触发判据/主包 P31/卖侧/其它类型，零新 FA 键，主包 trading-standard-v1 v175 未变。",
+    "reasoning": "1) 完整性与单变量：combo 7c03fc60 相对 base-arms 793a4542 只在目标类型 policy 追加显式激活臂（另含 P-7/P-10 各自类型，互斥 pointType），无夹带；armMmLateWeakReboundPit 实现为有限数 has && v <= 14.58 与提案逐字一致；ctl 与旧基线逐位一致。combo 五窗 perWindowIntegrity 全 0（error/build/gate/unmatched/reconcile/official diff 全 0、bannerOk、statsWritten），funnel unmatchedBuyTrades=0、unmatchedRounds=0、reconcile 全 0，无 discarded；版本 PT285/FP143/SPT6/v175 符合预期。2) 近期窗口优先：combo overall recent 156→125、39.74%→47.20%、ROI 12.26%→18.65%（+6.39pt）、2/2 窗改善、maxWindowRoiDropPt 0；目标类型 recent 7→2 回合、胜率 14.29%→50%、ROI -5.00%→+40.94%（+45.94pt）、净额 -0.0701→+0.1638B（+0.2338B）——w0 4→0（4 笔全亏 -0.1880B 全部避开）、w1 3→2 ROI 19.66%→40.94%（-0.0458B 亏损被拦）。近期方向明确正向，无 recent_window_regression。3) 总体目标类型：market_maker_late_pit 26→14（-12、-46.2%），胜率 50%→78.57%（+28.57pt），ROI 38.72%→78.20%（+39.48pt），净额 2.0132→2.1897B（+0.1765B）；被拦 12 回合 = 2 胜 10 负、净 -0.1765B，与静态 DROP 的 12 回合（2 胜 10 负 -0.176463B）逐笔吻合。逐窗：w0 4→0（ROI -23.51→0）、w1 3→2（19.66→40.94）、w2 11→7（46.11→76.53，+0.0571B，去 1 胜 3 负）、w3 6→3（81.80→144.52，净额 -0.1145B，去 1 胜 2 负，但 ROI 升）、w4 2→2 不变（均胜 21.83%）；5/5 窗 ROI 改善。top5Miss=0、bigWinnerMiss=0、graduationMissProxy=true。4) 机制：late_pit 是后段做市回踩坑形态，买点依赖『坑位右侧有人承接』；若买前 5 秒仍贴在坑底/刚创新低（rebound<=14.58%）而无任何抬离动作，说明做市托盘松动或正被砸穿，买后易被做市形态破位/下跌止损/买盘枯竭打穿。引擎结果与机制一致：被拦的 10 个亏损回合被消除，留下 78.57% 胜/78.2% ROI 的右侧确认子集。无前视（纯价格段 _relPriceTrend，fire 帧可算），非观察键，实盘同口径。5) 风险/反证：① 目标类型样本薄——treatment 仅 14 回合、recent 仅 2 回合（1 胜 1 负），且 w0 0 笔；薄样本结论不稳，已披露为 thin_sample/recent_thin_sample，按 2026-12-20 裁定不作自动否决但须上线持续观察。② 缩量 46.2%（目标类型）较大，虽然总组合 volDrop 15.57% 仍低于 autoDecision 50% 上限，但需观察 late_pit 是否被过度修剪/后续窗口机会。③ 静态 T1/T2+ 拆分显示 T1 正收益（+10.83%）被误伤：引擎确实去掉 2 个赢家（w2、w3 各 1 个，均非 top5/big）；w3 净额 -0.1145B 反证存在，但 ROI 仍显著改善（+62.72pt），组合总体净额 +0.1765B。④ 阈值 14.58 来自 in-sample 扫描（permP=0.0033 未做全族 max-stat 校准），存在过拟合/阈值敏感性风险；未来若反弹确认线失效应按新数据单臂再验，不自行改线。⑤ 组合归因：combo 三目标类型均有正向贡献，非目标类型中 3 笔差异已定位为 P-7 拦截后同票跨类型再成交（-0.2125B），不来自 P-8；但 perPointType 未对 P-8 另做独立单臂隔离，归因依赖组合中互斥 pointType+无溢出至 late_pit（late_pit treatment n 严格减少 12、与静态 DROP 一致，支持 P-8 独立生效）。6) autoDecision：combo 级别 ΔROI 6.40≥1、treatment ROI 30.67≥15、improvedWindows 5≥4、maxWindowRoiDropPt 0、recent 2/2、maxRecentDrop 0、top5/big/graduation 0、integrity 0、volDrop 15.57≤50 全过。7) 结论：机制可解释、实现正确、近期与全窗方向一致且无右尾误伤，按审查哲学批准 approve_land；建议上线后重点观察 late_pit 交易数（n=14、w0=0）与反弹阈值敏感性，下一轮把样本回升后再复核一次。",
+    "requiredChanges": [],
+    "evidenceChecked": [
+      "proposals/P-20261220-8.json + .md（factorMeaning/changeExplanation/staticEvidence/recent/drop/keep）",
+      "ab/P-20261220-8.json、ab/combo-cross-type.json、ab/combo-summary.json（perPointType.targetRows 中 market_maker_late_pit 行与逐窗）",
+      "ab/ctl-summary.json 与 baseline-run.json 逐位一致核对",
+      "git diff 793a4542 7c03fc60 -- src/market-analysis/point-type-router.js（late_pit policy 末位追加 mm_late_weak_rebound_pit）",
+      "git show 793a4542:src/market-analysis/factor-pre-buy-check.js（armMmLateWeakReboundPit：has && v<=14.58；MM_LATE_WEAK_REBOUND_PIT_MAX_PCT=14.58；ACTIVATION_ONLY）",
+      "git diff 793a4542 7c03fc60 -- test/_test_mm_late_type.cjs（LATE_ARMS 追加臂、版本 PT285）",
+      "team/messages/msg-20261220160909-7d1b4571.json 与 ab-result-P-20261220-8.json（结果与完整性）",
+      "docs/交易策略改进与Case台账.md：T313 续二十三（做市币卖出侧否证仅涉卖侧，本提案为买侧门臂）"
+    ],
+    "reviewedAt": "2026-12-20T16:12:38Z",
+    "notes": [
+      "薄样本/缩量观察项：late_pit treatment n=14、recent n=2、w0 0 笔——上线后需在虚拟/实盘信号中观察 late_pit 信号与成交是否过稀（是否出现全窗零成交或漏掉反弹确认票），下一轮五窗若仍有 ≥ 10 笔再复核稳定性；若持续过稀，另案评估是否放回部分子带（须新 A/B）。",
+      "三臂 combo 合并落定须带 base-arms 793a4542（臂实现）+ 7c03fc60（激活/PT285）；本臂不涉及主包变更。",
+      "P-8 静态 T1 正收益/2 个赢家损失已由引擎真实结算为 w3 净额 -0.1145B，但整体 ROI 与组合净额仍正向；报告须如实披露该反证。"
+    ],
+    "lessons": [
+      "薄样本高 ROI（n=14/78.2%）落定后必须配套上线观察项：监控类型交易数、被拦票后续表现与阈值敏感性，防止类型被修剪至过稀或下一轮行情失效。",
+      "组合臂中某类型 n 减少幅度必须与静态 DROP 回合数核对（本例 26→14 恰等于静态 DROP 12，强化独立归因）。"
+    ]
+  },
+  "threadId": "th-20261220161422-2f9d9624",
+  "replyTo": null
+}

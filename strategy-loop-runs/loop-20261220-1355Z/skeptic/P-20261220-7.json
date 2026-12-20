@@ -1,0 +1,30 @@
+{
+  "schemaVersion": 1,
+  "agent": "loop-onchain-skeptic",
+  "runId": "loop-20261220-1355Z",
+  "stage": "pre_ab",
+  "proposalId": "P-20261220-7",
+  "verdict": "approve_for_ab",
+  "flags": [
+    "multiple_testing",
+    "collinearity",
+    "other:composite_6_or_in_sample",
+    "other:threshold_cliff_risk",
+    "other:overlap_with_existing_mm_heavy_sell_pressure_and_P12"
+  ],
+  "summary": "mm_early_confirm 是近期最大量弱类型（w0/w1 51 回合 12 胜 23.53% / -0.5056B / ROI -4.96%），组合臂 6 条 OR 子条件全部对应事前可算的早买结构劣化形态、各分项单独方向一致（DROP ROI 均负、recent Δ 均正、top5/bigWinner 0），机制可解释、非前视/观察键；6 阈值 in-sample 叠门与多重检验属风险披露而非自动否决，允许作为单臂 A/B 验证，若通过须补分项归因/消融，若失败可按 PF-early-4~8 拆单复查。",
+  "factorMeaning": "六个 FA 既有键（fire 帧 asOf 因子表现算、无前视、无观察键）：①launchFirstWaveWallets（出生后首块+首块后≤2s 全部块的首买钱包数，钱包出生窗累计买入≥0.015BNB 才计，高≥14=首波抢筹钱包拥挤、浮筹多）；②firstBlockRiseFromLaunchPct（首块末可靠价相对发行地板 min(平台常量,首买价) 的涨幅%，高≥71.84=首块已把价格拉高、追高）；③earlyReturn（现价相对首笔成交价的涨幅%，低≤32.45=出生后几乎无跟涨、动能弱）；④launchMinVsFloorPct（历史最低可靠价相对发行地板的溢价%，高≥59.83=全史从未回踩地板、全程溢价未换手）；⑤blkNetBuyRatioPct（最近20个块号内 (Σ买BNB−Σ卖BNB)/(Σ买+Σ卖)×100，低≤15.56=近20块净买吸收薄或净卖压；无块证据 null fail-open）；⑥holdersExDust（净持仓按首可靠价折合≥0.015BNB 的钱包数，高≥24=早期筹码分散/持币拥挤）。全部键在买点前已写入 FA，缺失/非有限数比较恒 false。",
+  "changeExplanation": "在 src/market-analysis/factor-pre-buy-check.js 新增显式激活臂 mm_early_bad_entry_quality（6 条件 OR：launchFirstWaveWallets>=14 OR firstBlockRiseFromLaunchPct>=71.84 OR earlyReturn<=32.45 OR launchMinVsFloorPct>=59.83 OR blkNetBuyRatioPct<=15.56 OR holdersExDust>=24），仅在 point-type-router.js 的 mm_early_confirm.policy.factorCheckArmActivate 追加该臂；触发帧当场拒命中任一劣化条件的早买信号，放过六项结构均未劣化的早买票；不改触发判据/主包 P29/卖侧/其它类型，零新 FA 键，bump FP/PT 并配单测。",
+  "reasoning": "支持证据：近期弱类型（w0/w1 51 回合胜率 23.53%、ROI -4.96%、净 -0.5056B），静态组合 DROP 50 回合 8% 胜 / ROI -12.96%（-1.296B）vs KEEP 107 回合 43.93% / +30.68%（+6.566B），整体 ΔROI +13.9pt；近期 DROP 25 回合 12% / -12.83% vs KEEP 26 回合 34.62% / +2.62%（+0.136B），ΔROI +7.58pt；5/5 窗 drop 净额负、top5Drop=0、bigWinnerDrop=0；分项各自独立成立：launchFirstWaveWallets Δ3.62pt/recent Δ1.15、firstBlockRiseFromLaunchPct Δ2.91/recent 0.86、earlyReturn Δ1.70/recent 0.59、launchMinVsFloorPct Δ1.90/recent 0.90、blkNetBuyRatioPct Δ1.92/recent 0.96、holdersExDust Δ2.07/recent 1.11，各分项 DROP 回合净额均为负、KEEP ROIs 均高于基线且 top5/big 0。机制统一：早买点位靠做市启动结构成立，首波拥挤/首块脉冲追高/无跟涨/全程溢价未回踩/近期净买薄/持币过度拥挤分别对应六种事前可见的启动质量劣化，与既有 mm_early_confirm 类型理念（证据未齐先买、3 秒不确认即走）互补而非矛盾。风险披露：①6 阈值来自同一 157 回合 in-sample 扫描（permP=0.002 为候选级未做全族 max-stat 校准），阈值贴近邻域临界（max 10/14/15.87/32.73/59.42 等），存在过拟合与阈值悬崖风险；②w0 KEEP 13 回合 ROI 仍为 -3.63%（近期仍弱，只是相对改善）；③丢 4 个小赢家（笑笑牛/PISS/하양이/咪咪大王），bigWinner=0；④部分共线：blkNetBuyRatioPct<=15.56 与既有 mm_heavy_sell_pressure（blkNetBuyRatioPct<0 ∧ currentVsLaunchPct>110）在两者同时满足时由旧臂先拦，P-12 microBundleBlockStreak>=1 与 launchFirstWaveWallets>=14 也可能重叠（均小钱包首波/捆绑形状）；⑤两阶段喂食下 holdersExDust 等钱包段键可能滞后最新一笔 tick，与既有 early 判据同源。为何仍允许 A/B：机制可解释、无前视/观察键、各分项与整体在近期与全窗方向一致且无大赢家误伤，按用户 2026-12-20 裁定可解释弱腿门控先上 A/B、发现误伤再撤；作为单臂 A/B 可接受（一次实现、一次验证、易回滚），不必先拆单，但 A/B 后若为正须在 post_ab 补逐子条件归因（命中分布/移除单子条件敏感度），若为负则按 PF-early-4~8 拆单定位，避免把 6 阈值叠门直接落定。",
+  "requiredChanges": [],
+  "evidenceChecked": [
+    "proposals/P-20261220-7.json + .md（mechanism/factorMeaning/change/staticEvidence/components）",
+    "baseline-run.json：mm_early_confirm 全窗 157 回合 32.48%/+5.2701B/16.78%，recent 51 回合 23.53%/-0.5056B/-4.96%（w0 -0.5419B，w1 +0.0363B）",
+    "findings/pointtype-mm_early_confirm.json：summary/health/lossAnatomy/factorReview/improvementIdeas（PF-early-032/036/060/085/101/102/109）",
+    "src/services/FourMemeFactorAggregator.js：launchFirstWaveWallets(8050/10227)、firstBlockRiseFromLaunchPct(8557)、earlyReturn(8285/9573)、launchMinVsFloorPct(8383/9815)、blkNetBuyRatioPct(7423-7446/9964)、holdersExDust(8414/9630) 及 FactorBuilder 投影(38/195/282/363/516)",
+    "src/market-analysis/point-type-router.js：mm_early_confirm 现有 policy 22 条激活臂清单（未含这 6 键对应臂）",
+    "src/market-analysis/factor-pre-buy-check.js：mm_heavy_sell_pressure 实现（blkNetBuyRatioPct<0 ∧ cv>110）与 mm_micro_bundle_streak 实现（>=3）",
+    "docs/交易策略改进与Case台账.md：T383/T432、mm_early_confirm 现行版本 PT284/FP142"
+  ],
+  "reviewedAt": "2026-12-20T14:35:52Z"
+}

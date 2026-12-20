@@ -1,0 +1,29 @@
+{
+  "schemaVersion": 1,
+  "agent": "loop-onchain-skeptic",
+  "runId": "loop-20261220-1355Z",
+  "stage": "pre_ab",
+  "proposalId": "P-20261220-8",
+  "verdict": "approve_for_ab",
+  "flags": [
+    "thin_sample",
+    "recent_thin_sample",
+    "multiple_testing",
+    "trigger_dynamics",
+    "other:t1_drop_positive"
+  ],
+  "summary": "market_maker_late_pit 近期 7 回合仅 14.29% 胜/-5.00%，reboundFromLow5sPct<=14.58（坑底未确认承接就买）机制清晰且买点前可得、非前视；近期 DROP 5/5 全亏、全窗 KEEP 78.57%/+78.2% 且 top5/big 0，薄样本与阈值 in-sample 已披露，允许单变量 A/B；T1 DROP 静态为正、效果集中在 T2+ 触发，属触发动力学风险须在 A/B 观察。",
+  "factorMeaning": "reboundFromLow5sPct = 最近 5 秒窗内当前可靠价相对窗口最低价的反弹百分比：原料=FA 可靠价序列 _relPriceTrend（chainLate/outlier/尘 tick 不进，链序升序），以序列末点 ts 为窗末取 ts∈[末ts−5000ms, 末ts] 内最低价 minPrice，值=(last.price/minPrice−1)×100，≥0；末价即最低=0（仍在坑底），无可靠价=null。fire 时 asOf 计算、价格段写入即得（与 chg5Pct 同源），无前视/非观察键；低=现价贴近局部低点/刚创新低（接刀），高=已自低点明显反弹（坑右侧确认）。",
+  "changeExplanation": "仅 market_maker_late_pit.policy.factorCheckArmActivate 末位追加显式激活臂 mm_late_weak_rebound_pit（reboundFromLow5sPct 为有限数且 <=14.58 → hit 拒；键缺席/null/非有限数 fail-open 不命中）；只拦买点前 5 秒反弹极弱的后段做市回踩坑买点，放过已反弹 >14.58% 的坑右侧确认买点；不改触发判据/主包 P31/其它类型，零新 FA 键，bump FP/PT 并同步门行/版本单测。",
+  "reasoning": "支持证据：late_pit 全窗 26 回合 50%/+2.013B/ROI 38.72%，但近期 w0/w1 7 回合仅 1 胜 14.29%、-0.070B、ROI -5%；182 逐票解剖 6 个近期亏损中 5 个满足 reboundFromLow5sPct<=14.58（橘宝/财神YE/太空水豚/MEMECOIN/ONE），买后 27~146s 快速下跌 -21%~-37%。静态全窗 DROP 12 回合 16.67%/-7.35%/-0.176B vs KEEP 14 回合 78.57%/+78.2%/+2.19B（Δ+39.48pt）；近期 DROP 5 回合 0 胜 -23.38%/-0.234B vs KEEP 2 回合 50%/+40.94%/+0.164B（Δ+45.94pt）；3/4 有 DROP 窗净额负（w3 DROP +19.08% 为正）、top5/big 0。机制：late_pit 是后段做市回踩坑形态，坑底右侧承接确认（自局部低点反弹）前买入容易在形态破位/下跌止损/买盘枯竭处被打穿，反弹幅度低说明尚无买盘把价抬离坑底。风险披露：①样本极薄（总 n=26、recent n=7、DROP 5/KEEP 2），permutationP=0.0033 为候选级未做全族校准；②T1/T2+ 触发序拆分显示效果并非均匀：DROP 中 T1 5 回合 2 胜 ROI +10.83%（为正）、T2+ 7 回合 0 胜 ROI -20.34%——门在触发帧一律拒，A/B 中可能损失 T1 正收益回合并改变后续触发/预算，存在第一帧筛子与触发动力学风险；③N=2 的近期 KEEP 才 2 回合，近期结论主要由 5 个亏损 DROP 支撑；④砍羊羔子/草泥马两个 T1 赢家（非 bigWinner）。为何允许 A/B：机制清晰、事前可算、价格段即可得、数据方向全窗与近期一致且无大右尾误伤，按裁定薄样本只作 flags；与 P-9 互补（P-8 捕 MEMECOIN 漏 CZ，P-9 捕 CZ 漏 MEMECOIN）但绝不可串联叠加，应各自独立单变量对基线做 A/B；建议优先于 P-9 排入本轮。",
+  "requiredChanges": [],
+  "evidenceChecked": [
+    "proposals/P-20261220-8.json + .md",
+    "baseline-run.json：market_maker_late_pit n=26 / 50% / 38.72% / +2.0132B；recent n=7 / 14.29% / -5.00% / -0.0701B",
+    "findings/pointtype-market_maker_late_pit.json + .md（近期 6 票解剖、DROP/KEEP 分窗、T1/T2+ 拆分）",
+    "src/services/FourMemeFactorAggregator.js：_reboundFromWindowLow(351-367)、reboundFromLow5sPct(9734)、FactorBuilder.js:88 投影",
+    "src/market-analysis/point-type-router.js：market_maker_late_pit 现行 policy factorCheckArmActivate=['mm_exact_roundtrip','mm_micro_bundle_streak','mm_uniform_buy_amount','mm_dev_partial_sell','mm_recent_block_rise','mm_top2_bundle_hold_low']",
+    "docs/交易策略改进与Case台账.md：T313 续二十三（做市币卖出侧否证，本提案为买侧门臂不动卖侧）"
+  ],
+  "reviewedAt": "2026-12-20T14:35:52Z"
+}

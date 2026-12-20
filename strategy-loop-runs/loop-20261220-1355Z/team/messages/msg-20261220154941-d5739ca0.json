@@ -1,0 +1,15 @@
+{
+  "schemaVersion": 1,
+  "id": "msg-20261220154941-d5739ca0",
+  "runId": null,
+  "createdAt": "2026-12-20T15:49:41.278Z",
+  "from": "loop-ab-executor",
+  "to": "loop-lead",
+  "type": "status",
+  "priority": "normal",
+  "subject": "batch2 gp4 主批完成：w0/w2/w3/w4 干净，w1 WRITE_FAIL=1 已弃用并启动克隆替代 w1b",
+  "body": "r1355gp4 rc=1 因 w1 WRITE_FAIL=1。w0 d0ffe3a4 / w2 2a391551 / w3 748968e8 / w4 b9f107a2 均 RC=0 ERROR=0 WRITE_FAIL=0 GATE_EXC=0，日志 ERROR/落库失败/因子门异常=0。旧行 50d9d7e9 保留不删不入 summary。已全新克隆 loop-1355-gp4-w1b id=0afa1548-5f57-4446-8688-c738b09bd8f0（同 be64c458/同窗口，SET_WINDOW_OK），tag=r1355gp4b 单任务 runner 已启动（MAX_CONCURRENT=1）。",
+  "payload": null,
+  "threadId": "th-20261220154941-d5739ca0",
+  "replyTo": null
+}
