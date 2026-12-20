@@ -5194,11 +5194,20 @@ class FourMemeWssTradingEngine extends AbstractTradingEngine {
       timestamp: new Date(),
     };
     this._buyingTokens.add(tokenAddress);
+    const _ltHandle = latencyTrace.begin(tokenAddress, 'buy', { at: Date.now(), platform: token.platform || null });
+    let _ltOutcome = 'blocked';
     try {
+      latencyTrace.mark(_ltHandle, 'signalSaveStartAt', Date.now());
       const { signalId, signalRow } = await this._saveManualSignal(signal, row);
+      latencyTrace.mark(_ltHandle, 'signalSaveEndAt', Date.now());
+      latencyTrace.attachSignalId(tokenAddress, signalId);
+      latencyTrace.mark(_ltHandle, 'processSignalAt', Date.now());
+      latencyTrace.mark(_ltHandle, 'execStartAt', Date.now());
       const result = await this._executeBuy(signal, signalId, { ...meta, signalId });
+      latencyTrace.mark(_ltHandle, 'processSignalEndAt', Date.now());
       await this._finalizeManualSignal(signalId, signalRow, result);
       if (result.success) {
+        _ltOutcome = 'executed';
         const execPriceUsd = result.priceUsd || priceUsd;
         this._tokenPool.markAsBought(tokenAddress, 'bsc', {
           buyPrice: execPriceUsd,
@@ -5215,6 +5224,7 @@ class FourMemeWssTradingEngine extends AbstractTradingEngine {
           buySignalAt: signal.timestamp instanceof Date ? signal.timestamp.getTime() : Date.now(),
           buyExecutedPriceBnb: result.priceBnb ?? null,
         });
+        latencyTrace.mark(_ltHandle, 'buyStateReadyAt', Date.now());
         // 手工买无 pointType → no-op（T240 卖腿判臂键保持 null=惰性）
         this._factorAggregator.markBoughtByPointType(tokenAddress,
           signal?.metadata?.pointType?.type || null);
@@ -5228,6 +5238,16 @@ class FourMemeWssTradingEngine extends AbstractTradingEngine {
       return result;
     } finally {
       this._buyingTokens.delete(tokenAddress);
+      const _ltSnap = latencyTrace.finish(_ltHandle, _ltOutcome, Date.now());
+      if (_ltSnap && _ltSnap.signalId != null) {
+        try {
+          const _lag = latencyTrace.eventLoopLagP99Ms();
+          this.logger.info(this._experimentId, 'LatencyTrace',
+            `buy(manual) ${_ltOutcome} ${symbol} ${latencyTrace.summarize(_ltSnap)}`
+            + (_lag != null ? ` el99=${_lag}` : ''));
+          this._queueSignalMetadataWrite(_ltSnap.signalId, { latencyTrace: _ltSnap });
+        } catch (_) { /* 埋点失败不影响手工买收口 */ }
+      }
     }
   }
 
@@ -5300,15 +5320,35 @@ class FourMemeWssTradingEngine extends AbstractTradingEngine {
     }
 
     this._sellingTokens.add(tokenAddress);
+    const _ltHandle = latencyTrace.begin(tokenAddress, 'sell', { at: Date.now(), platform: token.platform || null });
+    let _ltOutcome = 'blocked';
     try {
+      latencyTrace.mark(_ltHandle, 'signalSaveStartAt', Date.now());
       const { signalId, signalRow } = await this._saveManualSignal(signal, row);
+      latencyTrace.mark(_ltHandle, 'signalSaveEndAt', Date.now());
+      latencyTrace.attachSignalId(tokenAddress, signalId);
+      latencyTrace.mark(_ltHandle, 'gateEndAt', Date.now());
+      latencyTrace.mark(_ltHandle, 'processSignalAt', Date.now());
+      latencyTrace.mark(_ltHandle, 'execStartAt', Date.now());
       // live 价格锚缺省容忍（断流票 FA 无价传 0 → 无绝对锚走 trader 相对滑点锚降级——
       // 应急清仓不能因无价拒绝；virtual 已被上方门拒）
       const result = await this._executeSell(signal, signalId, { ...meta, signalId }, traderOverride);
+      latencyTrace.mark(_ltHandle, 'processSignalEndAt', Date.now());
       await this._finalizeManualSignal(signalId, signalRow, result);
+      if (result && result.success) _ltOutcome = 'executed';
       return result;
     } finally {
       this._sellingTokens.delete(tokenAddress);
+      const _ltSnap = latencyTrace.finish(_ltHandle, _ltOutcome, Date.now());
+      if (_ltSnap && _ltSnap.signalId != null) {
+        try {
+          const _lag = latencyTrace.eventLoopLagP99Ms();
+          this.logger.info(this._experimentId, 'LatencyTrace',
+            `sell(manual) ${_ltOutcome} ${symbol} ${latencyTrace.summarize(_ltSnap)}`
+            + (_lag != null ? ` el99=${_lag}` : ''));
+          this._queueSignalMetadataWrite(_ltSnap.signalId, { latencyTrace: _ltSnap });
+        } catch (_) { /* 埋点失败不影响手工卖收口 */ }
+      }
     }
   }
 
