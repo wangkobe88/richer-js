@@ -217,7 +217,7 @@ const FACTOR_GATE_CATEGORY_BY_ID = {
   market_newborn_hot: 'liquidity', // T339 持续上涨臂·市场过热新币过多（持续上涨 / 聪明钱持续上涨 / 疑似弱庄激活）
   high_hold_thin_roundtrip: 'anti_cheat', // T344 高点站住臂·原数往返微单撑线（仅 high_hold_retail 激活）
   high_hold_thin_turnover: 'liquidity', // T344 高点站住臂·高市值低换手空心（仅 high_hold_retail 激活）
-  high_hold_ma60_deep_fall: 'entry', // T348 高点站住臂·买前1分钟均价深跌反抽（仅 high_hold_retail 激活）
+  high_hold_ma60_deep_fall: 'entry', // T348 高点站住臂·买前1分钟均价深跌反抽（仅 high_hold_retail 激活；GD-P-2 实验分支 priceMa60SlopePct < -20）
   high_hold_near_peak_high_cap: 'entry', // T349 高点站住臂·高市值贴近峰顶（仅 high_hold_retail 激活）
   high_hold_holder_shrink: 'participation', // T350 高点站住臂·峰后持币人数净减少（仅 high_hold_retail 激活）
   mm_thin_main_blocks: 'organized', // T357 做市买点帧门·前期两主买区块金额过小（普通做市币 + 早买确认激活）
