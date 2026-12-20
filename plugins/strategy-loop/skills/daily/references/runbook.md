@@ -133,6 +133,9 @@ ssh ... "cat <OUT_DIR>/report.md" > logs/strategy-loop/<RUN_ID>/golden-dog-<wkey
 
 分析：统计各窗 B / C / D（尤其 D4）数量与拒因（primary / sole），列出误伤好票名单；结合当前策略判断是“该买没买”还是合理过滤。
 
+- ⚠ D4 深挖重放使用策略包全部买腿（含实验级激活表未启用的类型）；必须核对 `should_buy_type` 在基线有效激活类型内，未激活类型腿的 D4 不算真漏买。
+- ⚠ 若输出出现「深挖失败」/`replayError`/残留 `D3_OR_D4` 桶（典型为 fetch failed），该窗结果不完整：必须单票重试（`--only <addr>`）或重跑该窗，不得把未决桶当 D3/D4 统计。
+
 ## 阶段 B：实现候选改动
 
 前提：已完成机制审查，收到用户批准（interactive）或处于 auto 模式；本地仓库已跟踪文件干净、HEAD == origin/main。
