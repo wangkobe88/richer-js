@@ -80,7 +80,7 @@ node "${CLAUDE_PLUGIN_ROOT}/scripts/run-state.cjs" init --run-id <runId> --mode 
 按配置 `run.goldenDog`（缺省扫描 `w0,w1` 最近两窗，`minGain=500`，剔除 wash/high_mcap_wash/pump_dump；可配置为全部窗口）：
 
 - 在 182 工作树对每个目标窗口用**该窗基线实验**运行 `node scripts/golden-dog-miss/run.mjs --exp <baseline.expIds[wkey]> --pack <当前策略包名> --min-gain <...> --exclude-cat <...> --deep`（不要用 `--window`：不读实验信号与实验级激活表，会把未激活类型腿误报成 D4 且分不出 A/B/C）；把产物 `golden-dogs.json` / `report.md` 拉回 `<RUN_DIR>/golden-dog-<wkey>/`。
-- 重点看 **B（有信号被门链拒）**、**C（过门未成交）**、**D4（重放有首命中但实际无信号）**；区分 `primary` 与 `sole` 拒因，统计误伤的好票与窗口分布。D4 重放使用整包全部买腿，须核对 `should_buy_type` 在基线有效激活表内（未激活类型腿不算真漏买）。
+- 重点看 **B（有信号被门链拒）**、**C（过门未成交）**、**D4（重放有首命中但实际无信号）**；区分 `primary` 与 `sole` 拒因，统计误伤的好票与窗口分布。D4 重放使用整包全部买腿，须核对 `should_buy_type` 在基线有效激活表内（未激活类型腿不算真漏买）。若出现「深挖失败」/`replayError`/残留 `D3_OR_D4`（如 fetch failed），结果不完整须单票重试或重跑，不得把未决桶当 D3/D4 统计。
 - 产出候选：系统性误拦（某臂 / 某门 / 准入过严）→ 按「误伤优化支线」形成 `gate_arm` / `policy_change` / `criterion_change` 提案；同时核对 goldens 是否属于当前合理不买（如真正应剔除的作弊盘 / 事后不可买）。
 
 ### 4C. 机制审查与候选筛选
