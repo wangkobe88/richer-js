@@ -34,9 +34,11 @@ async function main() {
   }
   const runningQ = await db.from('experiments').select('id,experiment_name,status,trading_mode')
     .eq('trading_mode', 'backtest').in('status', ['running', 'initializing']);
-  const activeTypes = R.POINT_TYPES.filter((t) => t.active !== false).map((t) => t.id);
+  if (runningQ.error) throw new Error(runningQ.error.message);
+  // 与引擎同口径：实验覆盖只覆盖列出的键，未列出的新类型沿用注册表缺省（旧激活表会缺新类型键）
   const override = (cfg.pointTypes && cfg.pointTypes.active) || null;
-  const effectiveActive = override ? Object.keys(override).filter((k) => override[k] === true) : activeTypes;
+  const effectiveTable = R.effectivePointTypeActive(R.resolvePointTypeOverride(cfg.pointTypes));
+  const effectiveActive = R.POINT_TYPES.map((t) => t.id).filter((id) => effectiveTable[id] === true);
   console.log(JSON.stringify({
     head: process.env.LOOP_HEAD || null,
     versions: {
@@ -63,4 +65,7 @@ async function main() {
   }, null, 2));
 }
 
-main().catch((e) => { console.error('FATAL ' + (e.stack || e.message)); process.exit(1); });
+if (require.main === module) {
+  main().catch((e) => { console.error('FATAL ' + (e.stack || e.message)); process.exit(1); });
+}
+module.exports = { main };

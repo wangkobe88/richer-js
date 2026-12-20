@@ -22,7 +22,7 @@ argument-hint: "[--mode propose|interactive|auto] [--entry both|backtest|golden-
 - `--entry backtest`：从全部五窗回测开始，只做基线 + pointType 健康检查 / 因子过滤分析（不额外跑金狗漏买扫描，除非用户另行要求）。
 - `--entry golden-dog`：从全窗尤其是近期金狗漏买开始——跳过新建基线回测，直接读取 `--baseline-ids`（或配置 `baseline.existingIds` / 最近一次 run 的完成基线）做五窗上下文分析，并重点跑金狗漏买扫描产出提案。缺少可用基线 id 时停下让用户提供，不擅自新建。
 
-- `propose`：只做分析 + 产出修改方案报告，不改仓库代码 / 不部署 / 不写业务库。
+- `propose`：只做分析 + 产出修改方案报告，不改仓库代码 / 不部署 / 不改策略库与注册表 / 不动实盘（阶段 A 仍会克隆并运行五窗基线回测，产生实验行与回测数据；已有基线请用 `--entry golden-dog --baseline-ids`）。
 - `interactive`：分析完用 `AskUserQuestion` 与用户确认；用户批准后再实现、跑五窗 A/B；A/B 后再确认是否落定部署。
 - `auto`：不向用户提问。按 `scripts/decide.cjs` 的自动决策规则处理：`land` 才落定；`reject` 记录否决；`hold_for_user` 只报告待人工裁定、**不落定**。`auto` 下不自动重启实盘进程（除非配置 `autoDecision.autoRestartLive=true` 且用户明确开启）。
 
@@ -51,7 +51,7 @@ node "${CLAUDE_PLUGIN_ROOT}/scripts/run-state.cjs" init --run-id <runId> --mode 
 
 其余情况严格按 `references/runbook.md` 的「阶段 A」执行：
 
-1. 在 182 创建隔离工作树（按 baseline commit；node_modules 软链主树），clone 5 条回测实验 `loop-<runId>-w0..w4` 自模板配置（保留当前策略包与有效类型激活表；若配置了 `baseline.pointTypes` 则显式传 `--point-types`），逐条用 `tmp-mm-set-window.cjs` 写入对应窗口并回读断言。
+1. 在 182 创建隔离工作树（按 baseline commit；node_modules 软链主树），clone 5 条回测实验 `<runId>-w0..w4` 自模板配置（保留当前策略包与有效类型激活表；若配置了 `baseline.pointTypes` 则显式传 `--point-types`），逐条用 `tmp-mm-set-window.cjs` 写入对应窗口并回读断言。
 2. 用 `scripts/run-backtests-parallel.cjs`（在 182 工作树内，`EXPECT_FP` / `MAX_CONCURRENT` / `FROZEN_MODE` 按配置）跑完 5 条；等待终态 `PARALLEL_DONE`，核对每条：完整性三条全为 0、有「收益统计已写入」、引擎横幅含期望 PT 与主包版本、买信号未匹配 0。
 3. 在 182 工作树运行：
    ```bash
@@ -79,8 +79,8 @@ node "${CLAUDE_PLUGIN_ROOT}/scripts/run-state.cjs" init --run-id <runId> --mode 
 
 按配置 `run.goldenDog`（缺省扫描 `w0,w1` 最近两窗，`minGain=500`，剔除 wash/high_mcap_wash/pump_dump；可配置为全部窗口）：
 
-- 在 182 工作树对每个目标窗口运行 `node scripts/golden-dog-miss/run.mjs --window <start> <end> --pack <当前策略包名> --min-gain <...> --exclude-cat <...> --deep`；把产物 `golden-dogs.json` / `report.md` 拉回 `<RUN_DIR>/golden-dog-<wkey>/`。
-- 重点看 **B（有信号被门链拒）**、**C（过门未成交）**、**D4（重放有首命中但实际无信号）**；区分 `primary` 与 `sole` 拒因，统计误伤的好票与窗口分布。
+- 在 182 工作树对每个目标窗口用**该窗基线实验**运行 `node scripts/golden-dog-miss/run.mjs --exp <baseline.expIds[wkey]> --pack <当前策略包名> --min-gain <...> --exclude-cat <...> --deep`（不要用 `--window`：不读实验信号与实验级激活表，会把未激活类型腿误报成 D4 且分不出 A/B/C）；把产物 `golden-dogs.json` / `report.md` 拉回 `<RUN_DIR>/golden-dog-<wkey>/`。
+- 重点看 **B（有信号被门链拒）**、**C（过门未成交）**、**D4（重放有首命中但实际无信号）**；区分 `primary` 与 `sole` 拒因，统计误伤的好票与窗口分布。D4 重放使用整包全部买腿，须核对 `should_buy_type` 在基线有效激活表内（未激活类型腿不算真漏买）。
 - 产出候选：系统性误拦（某臂 / 某门 / 准入过严）→ 按「误伤优化支线」形成 `gate_arm` / `policy_change` / `criterion_change` 提案；同时核对 goldens 是否属于当前合理不买（如真正应剔除的作弊盘 / 事后不可买）。
 
 ### 4C. 机制审查与候选筛选

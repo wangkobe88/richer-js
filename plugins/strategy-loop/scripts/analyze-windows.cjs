@@ -30,6 +30,13 @@ const EXCLUDED_KEYS = new Set([
   'currentPrice',
 ]);
 const EXCLUDED_PATTERNS = [/^gmgnProfile/i, /^profileSnapshot/i];
+// 市场截面观察键（FA 观察版红线：不得进任何交易策略 condition / 门臂；扫描候选一律排除）
+const OBSERVATION_ONLY_KEYS = new Set([
+  'marketNewbornCount1h', 'marketRocketRate30m', 'marketYoungMeanRet30m', 'marketDeathRate30m', 'marketFlowBsRatio10m',
+  'marketBuyBnb10m', 'marketSellBnb10m', 'marketTotalBnb10m', 'marketTradeCount10m',
+  'marketActiveWallets10m', 'marketActiveBuyers10m', 'marketActiveSellers10m',
+  'marketAvgTradeBnb10m', 'marketBnbPerWallet10m',
+]);
 
 function num(v) {
   return typeof v === 'number' && Number.isFinite(v) ? v : null;
@@ -228,7 +235,7 @@ function scanType(roundsAll, opts = {}) {
   for (const r of rounds) for (const k of Object.keys(r.factors)) keySet.add(k);
   const usableKeys = [];
   for (const k of keySet) {
-    if (EXCLUDED_KEYS.has(k) || EXCLUDED_PATTERNS.some((re) => re.test(k))) continue;
+    if (EXCLUDED_KEYS.has(k) || OBSERVATION_ONLY_KEYS.has(k) || EXCLUDED_PATTERNS.some((re) => re.test(k))) continue;
     const vals = [];
     for (const r of rounds) {
       const v = r.factors[k];
@@ -322,15 +329,8 @@ function parseArgs(argv) {
 }
 
 function loadConfigDefaults(configFile) {
-  const files = [path.resolve(__dirname, '..', 'config.default.json')];
-  if (configFile) files.push(path.resolve(configFile));
-  const merged = {};
-  for (const f of files) {
-    if (!fs.existsSync(f)) continue;
-    const cfg = JSON.parse(fs.readFileSync(f, 'utf8'));
-    Object.assign(merged, cfg);
-  }
-  return merged;
+  const { loadMergedConfig } = require('./config.cjs');
+  return loadMergedConfig({ repoRoot: REPO_ROOT, configFile });
 }
 
 async function fetchAll(mk) {
@@ -452,6 +452,7 @@ async function main() {
     let unmatchedRounds = 0;
     let maxOfficialDiff = 0;
     let mismatchTokens = 0;
+    let officialErrors = 0;
     const officialRets = [];
     for (const [token, list] of tradesByToken) {
       const part = attributeRounds(list, (buy) => {
@@ -488,7 +489,7 @@ async function main() {
           if (diff > maxOfficialDiff) maxOfficialDiff = diff;
           if (diff > 1e-6) mismatchTokens++;
         }
-      } catch (_) { /* 单票对账失败只记录，不阻断摘要 */ }
+      } catch (_) { officialErrors++; /* 单票官方对账异常：计数进 reconcile，不静默吞掉 */ }
     }
     rounds.sort((a, b) => (a.buyAt || '').localeCompare(b.buyAt || ''));
     const ordMap = new Map();
@@ -509,7 +510,7 @@ async function main() {
         totalTokens: official.totalTokens, profitCount: official.profitCount,
         winRate: official.winRate, bnbChange: official.bnbChange, totalReturn: official.totalReturn,
       } : null,
-      reconcile: { maxOfficialDiff: +maxOfficialDiff.toFixed(9), mismatchTokens },
+      reconcile: { maxOfficialDiff: +maxOfficialDiff.toFixed(9), mismatchTokens, officialErrors },
     });
   }
 
@@ -537,7 +538,7 @@ async function main() {
     factorScan: scan,
     notes: [
       '静态扫描只用于候选筛选，不得作为落地依据；所有门/阈值/判据/卖腿改动必须走引擎五窗 A/B。',
-      'EXCLUDED_KEYS 用于排除已知前视/占位键；候选仍需逐项核对实盘 fire 帧可得性。',
+      'EXCLUDED_KEYS / OBSERVATION_ONLY_KEYS 用于排除已知前视/占位键与市场截面观察红线键；候选仍需逐项核对实盘 fire 帧可得性。',
       'graduationProxyNetBnb 本版未计算，毕业误伤请在 A/B / 卖侧脚本中补核。',
     ],
   };
@@ -562,7 +563,7 @@ async function main() {
 
 module.exports = {
   computeStats, summarizeRounds, buildTypeStats, flattenFactorSnapshot,
-  scanType, scanCandidates, evaluateMask, mulberry32, EXCLUDED_KEYS,
+  scanType, scanCandidates, evaluateMask, mulberry32, EXCLUDED_KEYS, OBSERVATION_ONLY_KEYS,
 };
 
 if (require.main === module) {

@@ -16,17 +16,9 @@ function mergePolicy(base, override) {
 }
 
 function loadPolicy({ configFile, policyFile }) {
-  let policy = {};
-  if (configFile) {
-    const cfg = JSON.parse(fs.readFileSync(configFile, 'utf8'));
-    policy = mergePolicy(policy, cfg.autoDecision || {});
-  } else {
-    const dflt = path.resolve(__dirname, '..', 'config.default.json');
-    if (fs.existsSync(dflt)) {
-      const cfg = JSON.parse(fs.readFileSync(dflt, 'utf8'));
-      policy = mergePolicy(policy, cfg.autoDecision || {});
-    }
-  }
+  const { loadMergedConfig } = require('./config.cjs');
+  const cfg = loadMergedConfig({ configFile });
+  let policy = mergePolicy({}, cfg.autoDecision || {});
   if (policyFile) policy = mergePolicy(policy, JSON.parse(fs.readFileSync(policyFile, 'utf8')));
   return policy;
 }

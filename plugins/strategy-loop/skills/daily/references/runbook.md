@@ -38,6 +38,7 @@ ssh -i <KEY> -o StrictHostKeyChecking=no -o ConnectTimeout=15 <HOST> "
   git fetch origin main
   if [ ! -d <WT> ]; then git worktree add --detach <WT> <COMMIT>; fi
   cd <WT>
+  if ! git diff --quiet || ! git diff --cached --quiet; then echo DIRTY_WORKTREE; git status --short; exit 1; fi
   git checkout --detach <COMMIT>
   test \"\$(git rev-parse HEAD)\" = \"<COMMIT>\"
   test -e node_modules || ln -s <REMOTE_REPO>/node_modules node_modules
@@ -68,11 +69,11 @@ ssh ... "cd <WT> && LOOP_HEAD=\$(git rev-parse --short HEAD) node plugins/strate
 
 ```bash
 # 1) 克隆模板（保留当前策略包与配置；若配置 baseline.pointTypes 非空则追加 --point-types <列表>）
-ssh ... "cd <WT> && node scripts/clone-experiment.cjs --src <TEMPLATE_ID> --name loop-<RUN_ID>-<wkey> --desc 'daily strategy loop <RUN_ID> <wkey>' [--point-types <list>]"
+ssh ... "cd <WT> && node scripts/clone-experiment.cjs --src <TEMPLATE_ID> --name <RUN_ID>-<wkey> --desc 'daily strategy loop <RUN_ID> <wkey>' [--point-types <list>]"
 # 从输出解析 NEW_ID=<uuid>
 
 # 2) 写入窗口（只能在从未跑过的克隆行上执行；脚本写前/写后都有断言）
-ssh ... "cd <WT> && node scripts/tmp-mm-set-window.cjs <NEW_ID> <startISO> <endISO> loop-<RUN_ID>-<wkey> 'daily strategy loop <RUN_ID> <wkey>'"
+ssh ... "cd <WT> && node scripts/tmp-mm-set-window.cjs <NEW_ID> <startISO> <endISO> <RUN_ID>-<wkey> 'daily strategy loop <RUN_ID> <wkey>'"
 # 必须看到 SET_WINDOW_OK
 ```
 
@@ -82,18 +83,18 @@ ssh ... "cd <WT> && node scripts/tmp-mm-set-window.cjs <NEW_ID> <startISO> <endI
 
 ```bash
 ssh ... "cd <WT> && setsid nohup env EXPECT_FP=<FP> MAX_CONCURRENT=<n> FROZEN_MODE=<mode> \
-  node scripts/run-backtests-parallel.cjs <COMMIT> loop-<RUN_ID> <timeoutSec> <PT> v<packVersion> <id0> <id1> <id2> <id3> <id4> \
-  > logs/run-parallel-loop-<RUN_ID>.out 2>&1 < /dev/null &"
+  node scripts/run-backtests-parallel.cjs <COMMIT> <RUN_ID> <timeoutSec> <PT> v<packVersion> <id0> <id1> <id2> <id3> <id4> \
+  > logs/run-parallel-<RUN_ID>.out 2>&1 < /dev/null &"
 ```
 
 等待期间可多次短轮询（每次 2~3 分钟，打印进度，避免远端静默超时）：
 
 ```bash
-ssh ... "cd <WT> && tail -n 12 logs/run-parallel-loop-<RUN_ID>-summary.txt 2>/dev/null || true; \
-  grep -q 'PARALLEL_DONE' logs/run-parallel-loop-<RUN_ID>-summary.txt 2>/dev/null && echo DONE || echo RUNNING"
+ssh ... "cd <WT> && tail -n 12 logs/run-parallel-<RUN_ID>-summary.txt 2>/dev/null || true; \
+  grep -q 'PARALLEL_DONE' logs/run-parallel-<RUN_ID>-summary.txt 2>/dev/null && echo DONE || echo RUNNING"
 ```
 
-跑完后逐条读 `logs/run-parallel-loop-<RUN_ID>-<id>-done.txt`，硬断言：
+跑完后逐条读 `logs/run-parallel-<RUN_ID>-<id>-done.txt`，硬断言：
 - `RC=0`、`ERROR=0 WRITE_FAIL=0 GATE_EXC=0`；
 - 日志有「收益统计已写入」；
 - 引擎横幅 / done 文件含期望 `<PT>` 与 `v<packVersion>`；
@@ -112,14 +113,14 @@ node plugins/strategy-loop/scripts/run-state.cjs set --state logs/strategy-loop/
   --key analysis --value-json '{"file":"logs/strategy-loop/<RUN_ID>/analysis.json"}'
 ```
 
-检查输出：`baseline.overall`、`perWindow`、`byType`、`weakPointTypes`、`funnel`、`factorScan`。确认每个实验 `funnel[].reconcile.mismatchTokens === 0`（有差异要停下来核对口径）。
+检查输出：`baseline.overall`、`perWindow`、`byType`、`weakPointTypes`、`funnel`、`factorScan`。确认每个实验 `funnel[].reconcile.mismatchTokens === 0`、`officialErrors === 0`、`unmatchedBuyTrades === 0`、`unmatchedRounds === 0`（任一非 0 要停下来核对口径）。
 
 ### A6. 金狗漏买扫描（双入口之一）
 
-对配置 `run.goldenDog.scanWindows` 中的每个窗口（缺省 `w0,w1`；`all` 表示五个窗口）：
+对配置 `run.goldenDog.scanWindows` 中的每个窗口（缺省 `w0,w1`；`all` 表示五个窗口）——**用该窗基线实验 id 走 `--exp` 模式**（`--window` 模式不读实验信号与实验级激活表，会用整包全部买腿重放，把未激活新类型腿误报成 D4，且分不出 A/B/C）：
 
 ```bash
-ssh ... "cd <WT> && node scripts/golden-dog-miss/run.mjs --window <startISO> <endISO> \
+ssh ... "cd <WT> && node scripts/golden-dog-miss/run.mjs --exp <baseline.expIds[wkey]> \
   --pack <pack.name> --min-gain <minGain> --exclude-cat <excludeCat> --deep"
 ```
 
