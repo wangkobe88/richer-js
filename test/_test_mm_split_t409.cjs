@@ -1,6 +1,6 @@
 #!/usr/bin/env node
 /**
- * T409 强势做市币拆分（PT279）单测——零 DB 零网络。
+ * T409 强势做市币拆分（PT280）单测——零 DB 零网络。
  *
  * 用户裁定（2026-12-19，T405 五窗扫描依据）：
  *   「这个买入臂……初衷是爆拉快速出内盘的代币，不在底部区间停留，curVs ≥ 238.92 中有一部分是这样的；
@@ -43,7 +43,7 @@ const REGULAR = R.POINT_TYPES.find((t) => t.id === 'market_maker_regular_pit');
 const IDS = R.POINT_TYPES.map((t) => t.id);
 
 console.log(`A. 注册表（${R.POINT_TYPE_VERSION}）`);
-ok(R.POINT_TYPE_VERSION === 'PT279', 'A1 版本 PT279');
+ok(R.POINT_TYPE_VERSION === 'PT280', 'A1 版本 PT280');
 ok(!!RHYTHM && !!LOW && LOW.active === false && RHYTHM.active === true, 'A2 rhythm 缺省 active:true；T410 起 low active:false 留档不激活');
 ok(IDS.indexOf(LOW.id) === IDS.indexOf(RHYTHM.id) + 1
     && IDS.indexOf('mm_early_organic_momentum') === IDS.indexOf(LOW.id) + 1

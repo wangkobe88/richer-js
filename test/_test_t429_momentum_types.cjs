@@ -1,6 +1,6 @@
 #!/usr/bin/env node
 /**
- * T429 五窗金狗漏放复盘新增两类型（PT279）单测——零 DB 零网络。
+ * T429 五窗金狗漏放复盘新增两类型（PT280）单测——零 DB 零网络。
  *
  * 背景：t424b 五窗（w0~w4）金狗漏放复盘确认 12-17 后新金狗形态变化；在五窗基线被拦 BUY 信号池上
  * 静态筛得两条五窗全正子集，新增两类型（均 active:false 试验期、实验级 --point-types 启用）：
@@ -44,11 +44,12 @@ const TYPE_A = R.POINT_TYPES.find((t) => t.id === ID_A);
 const TYPE_B = R.POINT_TYPES.find((t) => t.id === ID_B);
 const IDS = R.POINT_TYPES.map((t) => t.id);
 const PROTECT_ARMS = ['mm_heavy_sell_pressure', 'mm_giant_buy_block', 'mm_big_buyer_dumping', 'mm_dev_partial_sell', 'mm_exact_roundtrip', 'mm_thin_main_blocks', 'mm_holder_stall', 'mm_holder_recent4_no_growth', 'mm_early_low_exact_sell'];
+const B_PROTECT_ARMS = [...PROTECT_ARMS, 'dev_unwound']; // T429 续一：B 专属追加 dev_unwound
 const BASE_COND = 'tokenAgeSec >= 3 AND actTotalBnb >= 2.1 AND tradesPerSecSinceLaunch >= 1.5 AND blockGapLe1Pct16 >= 80 AND bundle2WalletBnbSharePct >= 60 AND firstBlockBuySupplyPct < 25 AND launchBundleClusterSharePct <= 40 AND currentVsLaunchPct >= 80 AND currentVsLaunchPct <= 300 AND tradedBlkCount >= 5 AND tradedBlkCount <= 70 AND minMaxBlockSpan >= 5';
 
 // 满足共享底形状的基准帧（不命中强势/低位做市：act 3.0 < 3.75 且 curVs 120 > 100）
 const BASE_FRAME = {
-    tokenAgeSec: 10, actTotalBnb: 3.0, tradesPerSecSinceLaunch: 2, blockGapLe1Pct16: 90,
+    tokenAgeSec: 10, buyCount: 30, actTotalBnb: 3.0, tradesPerSecSinceLaunch: 2, blockGapLe1Pct16: 90,
     bundle2WalletBnbSharePct: 70, firstBlockBuySupplyPct: 10, launchBundleClusterSharePct: 10,
     currentVsLaunchPct: 120, tradedBlkCount: 10, minMaxBlockSpan: 10,
     gmgnRouterBuySharePct: 50, riseSpeed: 500, chg30Pct: 200, relTrades180s: 20,
@@ -58,8 +59,8 @@ const BASE_FRAME = {
 const ev = new ConditionEvaluator();
 
 console.log(`A. 注册表（${R.POINT_TYPE_VERSION}）`);
-check('A1 版本 PT279；两类型在场、active:false 缺省不激活；排位 low → A → B → regular；normal 仍末位', () => {
-    assert.strictEqual(R.POINT_TYPE_VERSION, 'PT279');
+check('A1 版本 PT280；两类型在场、active:false 缺省不激活；排位 low → A → B → regular；normal 仍末位', () => {
+    assert.strictEqual(R.POINT_TYPE_VERSION, 'PT280');
     assert.ok(TYPE_A && TYPE_B);
     assert.strictEqual(TYPE_A.active, false);
     assert.strictEqual(TYPE_B.active, false);
@@ -69,22 +70,22 @@ check('A1 版本 PT279；两类型在场、active:false 缺省不激活；排位
     assert.strictEqual(IDS[IDS.length - 1], 'normal');
     assert.strictEqual(IDS.length, 18);
 });
-check('A2 label/判据逐字：A = 底形状 ∧ gmgnRouterBuySharePct <= 60 ∧ riseSpeed >= 450；B = 底形状 ∧ chg30Pct >= 175 ∧ relTrades180s <= 70', () => {
+check('A2 label/判据逐字：A = 底形状 ∧ gmgnRouterBuySharePct <= 60 ∧ riseSpeed >= 450；B = 底形状 ∧ chg30Pct >= 175 ∧ relTrades180s <= 70 ∧ buyCount <= 42', () => {
     assert.strictEqual(TYPE_A.label, '做市币-早买·多渠道强动能：非GMGN主路由包场-开盘快速拉升');
     assert.strictEqual(TYPE_B.label, '高位强势·换手不过热：30秒急涨拉升-近180秒成交笔数克制');
     assert.strictEqual(R.MM_ORGANIC_MOMENTUM_BASE_CONDITION, BASE_COND);
     assert.strictEqual(TYPE_A.condition, `${BASE_COND} AND gmgnRouterBuySharePct <= 60 AND riseSpeed >= 450`);
-    assert.strictEqual(TYPE_B.condition, `${BASE_COND} AND chg30Pct >= 175 AND relTrades180s <= 70`);
+    assert.strictEqual(TYPE_B.condition, `${BASE_COND} AND chg30Pct >= 175 AND relTrades180s <= 70 AND buyCount <= 42`);
     assert.strictEqual(TYPE_A.condition, R.MM_EARLY_ORGANIC_MOMENTUM_CONDITION);
     assert.strictEqual(TYPE_B.condition, R.HIGH_MOMENTUM_COOL_TURNOVER_CONDITION);
 });
-check('A3 policy：全豁 + 塞单门 + 九条保护臂（两类型逐字相同）', () => {
-    const expected = {
+check('A3 policy：全豁 + 塞单门 + 九条保护臂（A）/ 十条（B 追加 dev_unwound；T429 续一）', () => {
+    const expA = {
         factorCheckArms: 'skip', factorCheckArmActivate: PROTECT_ARMS,
         actFront: 'pass', cheatCheck: 'skip', buyPoint: 'stuffingOnly',
     };
-    assert.deepStrictEqual(TYPE_A.policy, expected);
-    assert.deepStrictEqual(TYPE_B.policy, expected);
+    assert.deepStrictEqual(TYPE_A.policy, expA);
+    assert.deepStrictEqual(TYPE_B.policy, { ...expA, factorCheckArmActivate: B_PROTECT_ARMS });
 });
 check('A4 FA 真键集校验通过；九条保护臂均为真实显式激活臂码', () => {
     const keys = new FA({}, { info() {}, warn() {}, error() {} }).getFactorKeys();
@@ -125,6 +126,12 @@ check('B3 键缺席 / null → fail-closed 不命中（gmgnRouterBuySharePct nul
     const goodB = { ...BASE_FRAME, gmgnRouterBuySharePct: 100, riseSpeed: 0 };
     assert.strictEqual(ev.evaluate(TYPE_B.condition, { ...goodB, chg30Pct: null }), false);
     assert.strictEqual(ev.evaluate(TYPE_B.condition, { ...goodB, relTrades180s: null }), false);
+    // T429 续一：buyCount 边界（42 过 / 43 拒 / null 拒）
+    assert.strictEqual(ev.evaluate(TYPE_B.condition, { ...goodB, buyCount: 42 }), true);
+    assert.strictEqual(ev.evaluate(TYPE_B.condition, { ...goodB, buyCount: 43 }), false);
+    assert.strictEqual(ev.evaluate(TYPE_B.condition, { ...goodB, buyCount: null }), false);
+    const noBc = { ...goodB }; delete noBc.buyCount;
+    assert.strictEqual(ev.evaluate(TYPE_B.condition, noBc), false);
     const noKeyA = { ...goodA }; delete noKeyA.gmgnRouterBuySharePct;
     assert.strictEqual(ev.evaluate(TYPE_A.condition, noKeyA), false);
 });
@@ -162,7 +169,7 @@ check('C3 同开 A+B：B 帧归 B；同时满足 A/B 的帧 A 先认领（排位
     assert.strictEqual(rB.policy, TYPE_B.policy);
     assert.strictEqual(rBoth.type, ID_A);
     assert.strictEqual(rBoth.policy, TYPE_A.policy);
-    assert.strictEqual(rBoth.version, 'PT279');
+    assert.strictEqual(rBoth.version, 'PT280');
 });
 check('C4 只激活 normal：两帧一律落 normal（不泄漏给新类型）', () => {
     const eff = Object.fromEntries(IDS.map((id) => [id, id === 'normal']));
