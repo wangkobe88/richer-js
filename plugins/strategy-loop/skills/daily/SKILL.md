@@ -88,7 +88,7 @@ node "${CLAUDE_PLUGIN_ROOT}/scripts/run-state.cjs" init --run-id <runId> --mode 
 ## 4. 第二阶段：健康检查 + 因子过滤 + 金狗漏买 → 候选池
 
 基线完成后**并行**派发：
-- `loop-golden-dog-analyst`（`entry both/golden-dog`）：按配置 `run.goldenDog`（缺省 w0,w1，`minGain=500`，剔除 wash/high_mcap_wash/pump_dump；`--exp` 模式）生产 `findings/golden-dog.json`。
+- `loop-golden-dog-analyst`（`entry both/golden-dog`）：按配置 `run.goldenDog`（缺省 w0,w1，`minGain=500`，剔除 wash/high_mcap_wash/pump_dump；`--exp` 模式）生产 `findings/golden-dog.json`；**必交**（1）逐只金狗买入不了的详细原因：每个拦截臂的中文条件/阈值/因子实际值/sole/primary + 逐臂「能不能去掉 / 能不能豁免」评估（用 `golden-block-scan.cjs`，verdict=`keep|exempt_candidate|remove_candidate|needs_evidence`，不得仅凭个案放宽）；（2）新形态描述：读取前 60 秒 ticks + 构建 1m/5m K 线理解长期价格趋势（用 `golden-shape-scan.cjs`），输出 `newShapes[]` 与人类可读 `golden-dog-deep-dive.md`（D3 零信号金狗也须逐类描述，不得只写不立项）。
 - `loop-pointtype-analyst`（`entry both/backtest`）：对 `analysis.json` 的 `weakPointTypes`（样本 ≥ `run.weakPointType.minRounds` 且 ROI/胜率不佳或净额为负）及有机制候选的类型生产 `findings/pointtype-<type>.json`；无 weak 类型但有跨窗一致候选也可列。
 - 条件派发：
   - `loop-sell-analyst`：`--with-sell` / 配置开启 / 用户点名 / 报告显示卖飞卖错显著时。

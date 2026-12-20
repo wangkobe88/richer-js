@@ -15,6 +15,8 @@ const sell = require(path.join(P, 'analyze-sell.cjs'));
 const analyze = require(path.join(P, 'analyze-windows.cjs'));
 const ab = require(path.join(P, 'compare-ab.cjs'));
 const decide = require(path.join(P, 'decide.cjs'));
+const gBlock = require(path.join(P, 'golden-block-scan.cjs'));
+const gShape = require(path.join(P, 'golden-shape-scan.cjs'));
 
 let failed = 0;
 function check(name, fn) {
@@ -91,7 +93,7 @@ check('docs/config: SKILL/契约/配置/plugin.json 接线一致', () => {
   assert.strictEqual(cfg.team.liveOps.autoExecute, false);
   assert.strictEqual(cfg.autoDecision.autoRestartLive, false);
   const pj = JSON.parse(fs.readFileSync(path.join(PLUGIN, '.claude-plugin/plugin.json'), 'utf8'));
-  assert.strictEqual(pj.version, '0.2.1');
+  assert.strictEqual(pj.version, '0.2.2');
 });
 
 // ───────────────────────── proposal-store ─────────────────────────
@@ -627,6 +629,129 @@ check('recent-priority: analyze-sell 输出 recent / byWindow 与自定义近期
   ], { recentWindowKeys: ['w3'] });
   assert.strictEqual(custom.recent.n, 1);
   assert.strictEqual(custom.recent.pnlBnb, 0.02);
+});
+
+// ───────────────────────── 金狗深入分析（详细拦截原因 + 新形态） ─────────────────────────
+
+check('golden-dog-upgrade: agent / playbook / SKILL / contracts 要求详细原因与 1m/5m K 线形态', () => {
+  const agent = fs.readFileSync(path.join(PLUGIN, 'agents/loop-golden-dog-analyst.md'), 'utf8');
+  for (const kw of ['golden-block-scan.cjs', 'golden-shape-scan.cjs', 'blockingArmAssessments', 'goldenDogBlockDetails', 'newShapes', 'shapeProfiles', '能不能去掉', '能不能豁免', '前 60 秒', '1m/5m K 线', 'golden-dog-deep-dive.md']) {
+    assert.ok(agent.includes(kw), `agent 定义含 ${kw}`);
+  }
+  const pb = fs.readFileSync(path.join(ROOT, 'docs/agent-playbooks/loop-golden-dog-analyst.md'), 'utf8');
+  for (const kw of ['能不能去掉', '能不能豁免', '前 60 秒', '1m/5m K 线', 'golden-shape-scan.cjs', 'D3']) assert.ok(pb.includes(kw), `playbook 含 ${kw}`);
+  const skill = fs.readFileSync(path.join(PLUGIN, 'skills/daily/SKILL.md'), 'utf8');
+  assert.ok(skill.includes('golden-block-scan.cjs') && skill.includes('golden-shape-scan.cjs'));
+  const contracts = fs.readFileSync(path.join(PLUGIN, 'skills/daily/references/agent-contracts.md'), 'utf8');
+  assert.ok(contracts.includes('goldenDogBlockDetails') && contracts.includes('blockingArmAssessments') && contracts.includes('newShapes'));
+});
+
+check('golden-block-scan: normalizeBlockedSignal + aggregateArmBlocks 逐臂/逐金狗统计', () => {
+  const sig = {
+    id: 's1', token_address: '0xAAA', token_symbol: 'AAA', created_at: '2026-12-20T00:00:00Z', executed: false,
+    metadata: {
+      pointType: { type: 'high_hold_retail' },
+      signalGate: { legId: 'buy_2_27', triggerNo: 1 },
+      gateLayer: { pass: false, primary: { gate: 'fp', code: 'factor_gate_high_hold_60s_band' }, pointType: { type: 'high_hold_retail' } },
+      factorCheck: { gates: [
+        { id: 'high_hold_60s_band', blocked: true, label: '点位形态·60秒涨幅不在缓慢抬升带', value: '60秒涨幅 98.85%', category: 'entry' },
+        { id: 'high_hold_mean180_premium', blocked: true, label: '点位形态·近180秒均价升水过高', value: '升水 40%', category: 'entry' },
+        { id: 'other_pass', blocked: false, label: 'ok', value: 'x' },
+      ] },
+    },
+  };
+  const sig2 = {
+    id: 's2', token_address: '0xbbb', token_symbol: 'BBB', created_at: '2026-12-20T00:01:00Z', executed: false,
+    metadata: {
+      pointType: { type: 'mm_early_confirm' },
+      signalGate: { legId: 'buy_3_29', triggerNo: 1 },
+      gateLayer: { pass: false, primary: { gate: 'fp', code: 'factor_gate_mm_early_low_exact_sell' } },
+      factorCheck: { gates: [
+        { id: 'mm_early_low_exact_sell', blocked: true, label: '参与结构·早买前原数卖回占比过低', value: '卖单原数卖回占比 0%', category: 'participation' },
+      ] },
+    },
+  };
+  const n1 = gBlock.normalizeBlockedSignal(sig);
+  assert.strictEqual(n1.token, '0xaaa');
+  assert.strictEqual(n1.primaryArm, 'high_hold_60s_band');
+  assert.strictEqual(n1.blockedCount, 2);
+  assert.strictEqual(n1.sole, false);
+  assert.strictEqual(n1.blockedGates[0].arm, 'high_hold_60s_band');
+  const n2 = gBlock.normalizeBlockedSignal(sig2);
+  assert.strictEqual(n2.sole, true);
+  assert.strictEqual(n2.primaryArm, 'mm_early_low_exact_sell');
+  const goldenMap = new Map([['0xaaa', { symbol: 'AAA', bucket: 'B', maxChangePct: 1390 }], ['0xbbb', { symbol: 'BBB', bucket: 'B', maxChangePct: 1159 }]]);
+  const profileMap = new Map([['0xccc', { category: 'wash', max_change_percent: 30 }], ['0xddd', { category: 'low_quality', max_change_percent: 80 }]]);
+  // 加一条普通代币被同一臂拦截的信号
+  const sig3 = JSON.parse(JSON.stringify(sig));
+  sig3.id = 's3'; sig3.token_address = '0xccc'; sig3.token_symbol = 'CCC';
+  sig3.metadata.gateLayer.primary.code = 'factor_gate_high_hold_60s_band';
+  sig3.metadata.factorCheck.gates = [sig.metadata.factorCheck.gates[0]];
+  const agg = gBlock.aggregateArmBlocks([n1, n2, gBlock.normalizeBlockedSignal(sig3)], goldenMap, profileMap);
+  assert.strictEqual(agg.blockedSignals, 3);
+  const band = agg.arms.find((a) => a.arm === 'high_hold_60s_band');
+  assert.strictEqual(band.goldenBlockedTokens, 1);
+  assert.strictEqual(band.goldenBlockedSignals, 1);
+  assert.strictEqual(band.soleSignals, 1); // sig3 该臂 sole
+  assert.strictEqual(band.nonGoldenBlockedTokens, 1);
+  assert.strictEqual(band.nonGoldenMaxChangeMedianPct, 30);
+  assert.strictEqual(band.goldenExamples[0].symbol, 'AAA');
+  const exact = agg.arms.find((a) => a.arm === 'mm_early_low_exact_sell');
+  assert.strictEqual(exact.goldenSoleTokens, 1);
+  assert.strictEqual(exact.goldenPrimaryTokens, 1);
+  assert.strictEqual(agg.goldenTokenBlocks.length, 2);
+});
+
+check('golden-shape-scan: 前 60s 指标 / 1m / 5m K 线 / 形态描述', () => {
+  const start = Date.parse('2026-12-20T00:00:00Z');
+  const rows = [];
+  let id = 1;
+  const add = (sec, price, bnb, type, sender, bn) => rows.push({
+    id: id++, price_bnb: price, block_time: new Date(start + sec * 1000).toISOString(),
+    block_number: bn, log_index: id, trade_type: type, bnb_amount: bnb,
+    sender_address: sender, trader_address: sender, price_outlier: false,
+  });
+  // 首 60s：首块 3 钱包买入，随后卖单；价格 0.001 → 0.0015
+  add(0, 0.001, 1.0, 'buy', '0xw1', 100);
+  add(1, 0.0011, 0.5, 'buy', '0xw2', 100);
+  add(2, 0.0012, 0.3, 'buy', '0xw3', 100);
+  add(20, 0.0014, 0.2, 'sell', '0xw1', 110);
+  add(45, 0.0015, 0.4, 'buy', '0xw4', 120);
+  // 1~5 分钟：稳步上涨，1m bar 2~5 连续涨到 0.003
+  add(80, 0.0018, 0.5, 'buy', '0xw5', 130);
+  add(130, 0.0022, 0.6, 'buy', '0xw6', 140);
+  add(190, 0.0026, 0.5, 'buy', '0xw7', 150);
+  add(250, 0.0030, 0.5, 'buy', '0xw8', 160);
+  // 6 分钟回调到 0.0024（≥20% 回撤），8 分钟再创新高 0.004
+  add(360, 0.0024, 0.3, 'sell', '0xw5', 170);
+  add(480, 0.0040, 0.8, 'buy', '0xw9', 180);
+  // 之后回落
+  add(600, 0.0028, 0.4, 'sell', '0xw9', 190);
+  const p = gShape.computeShapeProfile(rows, { address: '0xaaa', symbol: 'AAA', bucket: 'B' });
+  assert.strictEqual(p.error, undefined);
+  assert.strictEqual(p.first60s.trades, 5);
+  assert.strictEqual(p.first60s.buyTrades, 4);
+  assert.strictEqual(p.first60s.sellTrades, 1);
+  assert.strictEqual(p.first60s.wallets, 4);
+  assert.strictEqual(p.first60s.blocks, 3);
+  assert.strictEqual(p.first60s.firstBlockBuyWallets, 3);
+  assert.strictEqual(p.first60s.firstBlockBuyBnb, 1.8);
+  assert.strictEqual(p.first60s.changePct, 50);
+  assert.strictEqual(p.trend.timeToPeakSec, 480);
+  assert.strictEqual(p.trend.maxGainPct, 300);
+  assert.strictEqual(p.trend.secondLeg, true);
+  assert.strictEqual(p.shape, 'pullback_relaunch');
+  assert.ok(p.kline1m.length >= 8);
+  assert.ok(p.kline5m.length >= 2);
+  assert.ok(p.kline1m[0].trades >= 5);
+  assert.ok(p.description.includes('首60s') && p.description.includes('1m K 线') && p.description.includes('5m K 线'));
+  // 空/全 outlier → 明确错误而非编造
+  const empty = gShape.computeShapeProfile([{ id: 1, price_bnb: 0.001, block_time: '2026-12-20T00:00:00Z', price_outlier: true, block_number: 1, log_index: 1 }], { address: '0x0' });
+  assert.strictEqual(empty.error, 'no_reliable_ticks');
+  // 形态分类：首 2 分钟见顶
+  assert.strictEqual(gShape.classifyShape({ trades: 10, wallets: 8 }, { timeToPeakSec: 100, secondLeg: false, peakBar1m: 1, maxDrawdownBeforePeakPct: 5, upBarsBeforePeak: 1, downBarsBeforePeak: 0 }), 'instant_spike');
+  // 慢热：首 60s 少笔数 + 峰值 >300s
+  assert.strictEqual(gShape.classifyShape({ trades: 5, wallets: 4 }, { timeToPeakSec: 500, secondLeg: false, peakBar1m: 8, maxDrawdownBeforePeakPct: 10, upBarsBeforePeak: 2, downBarsBeforePeak: 3 }), 'slow_heat');
 });
 
 if (failed > 0) {

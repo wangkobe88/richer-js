@@ -137,6 +137,20 @@ ssh ... "cat <OUT_DIR>/report.md" > logs/strategy-loop/<RUN_ID>/golden-dog-<wkey
 
 分析：统计各窗 B / C / D（尤其 D4）数量与拒因（primary / sole），列出误伤好票名单；结合当前策略判断是“该买没买”还是合理过滤。
 
+**金狗详细原因 + 新形态（必交，v0.2.2 起）**——在 182 工作树只读运行两条扫描并拉回：
+
+```bash
+ssh ... "cd <WT> && node plugins/strategy-loop/scripts/golden-block-scan.cjs \
+  --golden scripts/golden-dog-miss/data/<ts>/golden-dogs.json --exp <基线expId> --window-key <wkey> \
+  --out logs/strategy-loop/<RUN_ID>/golden-block-<wkey>.json"
+ssh ... "cd <WT> && node plugins/strategy-loop/scripts/golden-shape-scan.cjs \
+  --golden scripts/golden-dog-miss/data/<ts>/golden-dogs.json --out logs/strategy-loop/<RUN_ID>/golden-shapes-<wkey>.json"
+```
+
+- `golden-block-scan.cjs`：逐只金狗逐信号 blockedGates（arm/label/因子实际值/sole/primary）+ 按臂聚合（金狗被拦数 vs 普通代币数/画像）+ 条件表达式需读 `factor-pre-buy-check.js` / `point-type-router.js` 核对；用于逐臂「能不能去掉 / 能不能豁免」评估（不得仅凭个案）。
+- `golden-shape-scan.cjs`：每只金狗前 60 秒 ticks 指标 + 1m/5m K 线 + 形态分型 + 中文趋势描述；用于归纳新形态（D3 零信号金狗也须描述）。
+- 产物落 `<RUN_DIR>/findings/golden-dog.json`（新增 `goldenDogBlockDetails` / `blockingArmAssessments` / `shapeProfiles` / `newShapes`）与 `<RUN_DIR>/golden-dog-deep-dive.md`。
+
 - ⚠ D4 深挖重放使用策略包全部买腿（含实验级激活表未启用的类型）；必须核对 `should_buy_type` 在基线有效激活类型内，未激活类型腿的 D4 不算真漏买。
 - ⚠ 若输出出现「深挖失败」/`replayError`/残留 `D3_OR_D4` 桶（典型为 fetch failed），该窗结果不完整：必须单票重试（`--only <addr>`）或重跑该窗，不得把未决桶当 D3/D4 统计。
 

@@ -34,7 +34,7 @@
 | agent | 输出文件 | 顶层关键字段 |
 |---|---|---|
 | `loop-backtest-runner` | `baseline-run.json`（阶段 A）/ `ab-run.json`（阶段 C） | `mode:'baseline'\|'ab'`、`commit`、`versions:{pointType,factorPrebuy,sellPointType,packName,packVersion}`、`experiments:{w0..w4}`、`control`/`treatment`（ab）、`integrity:[{windowKey,expId,errorCount,writeFailCount,gateExceptionCount,buySignalUnmatched,bannerOk,statsWritten}]`、`status`、`failure` |
-| `loop-golden-dog-analyst` | `findings/golden-dog.json` | `bCases[]`、`cCases[]`、`d4Cases[]`、`misInjuries[]`、`candidateShapes[]`、`windows` |
+| `loop-golden-dog-analyst` | `findings/golden-dog.json` + `golden-dog-deep-dive.md` + `golden-block-<wkey>.json` / `golden-shapes-<wkey>.json` | `bCases[]`、`cCases[]`、`d4Cases[]`、`misInjuries[]`、**`goldenDogBlockDetails[]`**（逐只金狗逐信号：primaryGate/primaryArm/blockedGates{arm,label,value,sole}/因子条件与阈值）、**`blockingArmAssessments[]`**（逐臂 verdict keep\|exempt_candidate\|remove_candidate\|needs_evidence + 依据 + 豁免条件 + 是否需 A/B）、**`shapeProfiles[]`**（前 60s + 1m/5m K 线 + 形态）、**`newShapes[]`**（形态描述/代表票/买点前特征/立项判断）、`candidateShapes[]`、`windows` |
 | `loop-pointtype-analyst` | `findings/pointtype-<type>.json` | `type`、`health`、`lossAnatomy`、`candidates[]` |
 | `loop-sell-analyst` | `findings/sell.json` | `overall`、`byType[]`、`byLeg[]`、`topSellFly[]`、`topSellMistake[]`、`candidates[]` |
 | `loop-pointtype-designer` | `findings/new-pointtype-<name>.json` | `designCard`（方法论 3.2.1 十项）、`candidates[]`、`validationPlan` |

@@ -11,7 +11,7 @@ tools: Bash, Read, Write, Glob, Grep
 - `docs/链上量化交易方法论.md` §2.2(6)、§3.1、§3.7、§4
 - `docs/agent-playbooks/loop-golden-dog-analyst.md`
 - `docs/golden-dog-miss.md`、`docs/金狗Case集合台账.md`（JG）、`docs/交易策略改进与Case台账.md`（T，查已否证/别重提）
-- `plugins/strategy-loop/skills/daily/references/agent-contracts.md`
+- `plugins/strategy-loop/skills/daily/references/agent-contracts.md` 与 `runbook.md`（`golden-block-scan.cjs` / `golden-shape-scan.cjs` 用法）
 
 ## 输入（主会话 brief 提供）
 
@@ -30,18 +30,23 @@ node scripts/golden-dog-miss/run.mjs --exp <该窗基线实验 id> --pack <pack.
 0. **近期窗口优先**（用户 2026-12-20 裁定）：缺省只扫 w0/w1（配置 `run.goldenDog.scanWindows`）；即使配置为 all，也以最近窗口 w0/w1 为主判据，旧窗只作跨窗对照。金狗误伤/新形态必须优先证明在近期窗口成立。
 1. 逐窗读结果，核对 D4 重放的 `should_buy_type` 是否在基线有效激活类型内（未激活类型腿的 D4 不算真漏买）。
 2. 若出现「深挖失败」/`replayError`/残留 `D3_OR_D4`：按 `--only <addr>` 单票重试或重跑该窗；无法补齐的票明确标 `status=partial` 与未决数量，**不得把未决桶当 D3/D4 统计**。
-3. 重点分析：
-   - **B（有信号被门链拒）**：门行三元组 primary / sole 拒因分布、被拒好票名单（带地址、窗口、类型、门/臂、静态表现仅作方向）。
-   - **C（过门未成交）**：资金/卡牌/执行等成交层原因。
-   - **D4（重放有首命中但实际无信号）**：区分时序/throttle/腿未激活/age preFilter/preFilter 并集等原因。
-4. 误伤统计：哪些门/臂/判据拦掉了金狗、是否集中于某窗口（**重点近期 w0/w1**）、属于「准入过严」还是「门控挡住」；写清机制（谁在买/谁在卖/为什么误拦）。近期窗口独有的误伤/形态优先，旧窗独有结论降级为观察。
-5. 候选形态：从多张金狗票的买点前形态提炼可事前计算的共性（参与者、筹码、活跃度节奏、价位结构），说明与现有 pointType 的差异、样本分布、是否跨窗；若只是事后赢家或依赖买后信息 → 标「不立项」。
-6. 检索台账确认不是已否证方向（已否证/撤回/别重提需注明并降级为 backlog 记录）。
+3. **金狗买入不了的详细原因（必做，不得只给桶计数）**：
+   - 在 182 工作树只读运行 `node plugins/strategy-loop/scripts/golden-block-scan.cjs --golden <golden-dogs.json> --exp <该窗基线实验id> --window-key <wkey> --out <RUN_DIR>/golden-block-<wkey>.json`（拉回本地），得到逐臂聚合（金狗被拦数 / sole 票数 / 普通代币被拦数 / 因子值样本）与逐只金狗逐信号的 blockedGates 明细。
+   - 对**每只**金狗（重点 B 桶，也覆盖 C/D4）列出：所属窗口/分桶、pointType、legId、每条被拦信号的 primaryGate / primaryArm / 全部拦截臂（arm、中文 label、**条件表达式与阈值**——读 `src/market-analysis/factor-pre-buy-check.js` 与 `point-type-router.js` policy 核对、该票 fire 帧的**因子实际值**）、是否 sole（单臂独占即可放行）；C 的成交层原因、D4 的时序/throttle/激活原因同理写明。
+   - 对每个常见拦截臂给出**「能不能去掉 / 能不能豁免」明确评估**（`blockingArmAssessments[]`）：`verdict ∈ keep | exempt_candidate | remove_candidate | needs_evidence`；依据=金狗覆盖（票/信号/sole）、全信号池或台账既有结论（如 T403/T424b 静态/引擎 A/B）、去掉或放宽后的受益/新增坏票风险、能否用现有或可事前计算的因子构造**豁免形状**（写出具体豁免条件/因子键）、是否必须五窗引擎 A/B。禁止仅凭金狗个案直接建议放宽/豁免；没有全信号池/机制证据时标 `needs_evidence` 并写清要补什么审计。
+4. **新形态描述（必做：读前 60 秒 ticks + 构建 1m/5m K 线，理解长期价格趋势）**：
+   - 在 182 工作树只读运行 `node plugins/strategy-loop/scripts/golden-shape-scan.cjs --golden <golden-dogs.json> --out <RUN_DIR>/golden-shapes-<wkey>.json`（拉回本地），得到每只金狗：前 60 秒 ticks 结构（笔数/买卖、买卖 BNB、钱包数、区块数、首块买入钱包/BNB、价格变化）、1m K 线（OHLCV/买卖量/钱包/区块/涨跌根数/连涨/最大回撤/回调后再创新高）与 5m K 线、峰值时点与长期趋势分型、自动生成的中文趋势描述。
+   - 阅读逐票 profile 与 K 线，归纳**新形态**（`newShapes[]`）：按近期窗口分组，描述首 60s 结构 → 1m K 线 → 5m K 线 → 长期价格趋势（启动方式、拉升段数、回调/再启动、峰值时点、毕业/回落），给代表票（地址/代号/涨幅）、样本量与窗口分布、**买点前可观察特征**（可映射到现有 FA 因子或待建因子）、与现有 pointType 的关系、是否满足立项门槛（不满足写清原因，仍要写形态描述，不能只写「不立项」）。
+   - 对 D3 零信号金狗必须逐类描述形态（例如慢热低活跃长尾爬升、羊系/仿盘主题等需用 K 线与首 60s 数据佐证）。
+5. 误伤统计：哪些门/臂/判据拦掉了金狗、是否集中于某窗口（**重点近期 w0/w1**）、属于「准入过严」还是「门控挡住」；写清机制（谁在买/谁在卖/为什么误拦）。近期窗口独有的误伤/形态优先，旧窗独有结论降级为观察。
+6. 候选提案：仅当存在满足「买点前可算 + 近期跨窗同向 + 全信号静态/台账证据支持 + 有盈利来源」的门臂/豁免/新形态时才产出 proposal 形状 candidates（附机制、阈值、豁免条件、证据）；否则 `candidates=[]` 但详细原因/新形态/backlog 仍必须齐全。
+7. 检索台账确认不是已否证方向（已否证/撤回/别重提需注明并降级为 backlog 记录）。
 
 ## 输出
 
-- `<RUN_DIR>/findings/golden-dog.json`（形状见 `agent-contracts.md`）：`bCases[]`、`cCases[]`、`d4Cases[]`、`misInjuries[]`、`candidateShapes[]`、`windows`、`summary`、`candidates[]`（拟落形式：`gate_arm` / `policy_change` / `criterion_change` 或 `new_point_type` 种子）、`notes`、`lessons`。
-- 返回主会话：各窗 B/C/D 计数与首要拒因、最值得关注的金狗票（带地址）、候选形态与候选提案摘要、输出文件路径。
+- `<RUN_DIR>/findings/golden-dog.json`（形状见 `agent-contracts.md`）：`bCases[]`、`cCases[]`、`d4Cases[]`、`misInjuries[]`、**`goldenDogBlockDetails[]`**（逐只金狗逐信号拦截臂/因子条件/实际值/sole/primary）、**`blockingArmAssessments[]`**（逐臂「能不能去掉/能不能豁免」评估）、**`shapeProfiles[]`**（逐票形态摘要）、**`newShapes[]`**（新形态描述与立项判断）、`candidateShapes[]`、`windows`、`summary`、`candidates[]`、`notes`、`lessons`。
+- `<RUN_DIR>/golden-dog-deep-dive.md`：人类可读详细报告（分窗：逐只金狗买入不了的原因表 + 逐臂去掉/豁免评估表 + 新形态描述与 1m/5m 趋势表；附代表票地址；引用 golden-block/golden-shape 产物路径）。
+- 返回主会话：各窗 B/C/D 计数与首要拒因、逐臂「去掉/豁免」结论要点、新形态描述要点、最值得关注的金狗票（带地址）、输出文件路径与是否有 partial/失败。
 
 ## 红线
 
@@ -50,4 +55,6 @@ node scripts/golden-dog-miss/run.mjs --exp <该窗基线实验 id> --pack <pack.
 - 静态证据只作线索，明确标 in-sample；不得用买后/卖后信息进候选判据。
 - 不得把未决桶/未激活类型 D4 当漏买；不得把作弊/事后不可买票当金狗误伤。
 - 不得用旧窗（w2~w4）结论压过近期窗口（w0/w1）证据；候选形态须标注各窗分布与近期样本量。
+- 不得只给桶计数而省略「逐只金狗拦截臂+因子实际值+能否去掉/豁免」与「前 60s/1m/5m K 线新形态描述」；不得用金狗个案直接建议放宽/豁免（须写清全信号池/台账依据与 A/B 要求）。
+- 形态分析必须读取真实 ticks 构建前 60 秒指标与 1m/5m K 线（用 `golden-shape-scan.cjs`），不得凭印象或只凭最高涨幅编造形态。
 - 结束时在 `lessons` 写 0–3 条可复用经验（形态先验、工具坑、误伤新规律）。
