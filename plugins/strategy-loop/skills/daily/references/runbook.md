@@ -41,6 +41,7 @@ ssh -i <KEY> -o StrictHostKeyChecking=no -o ConnectTimeout=15 <HOST> "
   git checkout --detach <COMMIT>
   test \"\$(git rev-parse HEAD)\" = \"<COMMIT>\"
   test -e node_modules || ln -s <REMOTE_REPO>/node_modules node_modules
+  test -e config/.env || cp <REMOTE_REPO>/config/.env config/.env
   mkdir -p logs
   echo WT_READY \$(git rev-parse --short HEAD)
 "
