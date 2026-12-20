@@ -1,6 +1,6 @@
 #!/usr/bin/env node
 'use strict';
-// T432 5 条显式激活门控臂（FP142）零 DB 零网络单测：真值表/恰线/fail-open/门码/类别/门行/导出
+// T432 5 条显式激活门控臂（FP143）零 DB 零网络单测：真值表/恰线/fail-open/门码/类别/门行/导出
 const assert = require('assert');
 const FP = require('../src/market-analysis/factor-pre-buy-check.js');
 let pass = 0, fail = 0;
@@ -8,8 +8,8 @@ function check(name, fn) { try { fn(); pass++; console.log('  ✓ ' + name); } c
 const row = (res, id) => res.gates.find((g) => g.id === id);
 const clean = () => ({ pvp: { status: 'pass' }, activity: { level: 'mid' }, famous: { status: 'none' }, tail: { status: 'none' }, domFall: { status: 'none' }, cd: {}, bd: {} });
 
-check('版本 FP142 / 常量与显式激活集/门码/类别', () => {
-  assert.strictEqual(FP.FACTOR_PREBUY_VERSION, 'FP142');
+check('版本 FP143 / 常量与显式激活集/门码/类别', () => {
+  assert.strictEqual(FP.FACTOR_PREBUY_VERSION, 'FP143');
   assert.strictEqual(FP.HIGH_HOLD_SELL_TICK_HEAVY_MAX_BUY_RATIO_PCT, 56.71);
   assert.strictEqual(FP.HIGH_HOLD_ACT90_HEAVY_MIN_BNB, 6.7491026058394485);
   assert.strictEqual(FP.MM_REG_BLK_NET_BUY_WEAK_MAX_PCT, 50.59);
@@ -75,7 +75,7 @@ check('门行恒算不激活：5 门行存在 hit 真 activated/blocked 假；al
 check('源码导出与信号页镜像', () => {
   const fs = require('fs'), path = require('path');
   const js = fs.readFileSync(path.join(__dirname, '../src/web/static/js/experiment_signals.js'), 'utf8');
-  for (const id of ['high_hold_sell_tick_heavy', 'high_hold_act90_heavy', 'mm_reg_blk_net_buy_weak', 'mm_reg_act15s_overheated', 'mm_reg_post_gap_buy_thin']) assert.ok(js.includes(id + ':'), id + ' 镜像');
+  for (const id of ['high_hold_sell_tick_heavy', 'high_hold_act90_heavy', 'mm_reg_blk_net_buy_weak', 'mm_reg_act15s_overheated', 'mm_reg_post_gap_buy_thin', 'mm_early_bad_entry_quality', 'high_hold_anchor_whale_buy', 'mm_late_weak_rebound_pit']) assert.ok(js.includes(id + ':'), id + ' 镜像');
 });
 console.log(`\n_test_t432_pointtype_gates: ${pass} passed, ${fail} failed`);
 if (fail) process.exit(1);

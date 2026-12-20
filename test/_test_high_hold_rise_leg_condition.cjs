@@ -30,7 +30,7 @@ const eff = PTR.effectivePointTypeActive({ [ID]: true });
 console.log('A. 判据 / 版本 / 两层同文');
 check('A1 版本 PT280 / FP140；HHR 判据末尾恰为 AND riseLegAmplPct >= 7；无 IS NULL 豁免', () => {
   assert.strictEqual(PTR.POINT_TYPE_VERSION, 'PT284');
-  assert.strictEqual(FP.FACTOR_PREBUY_VERSION, 'FP142');
+  assert.strictEqual(FP.FACTOR_PREBUY_VERSION, 'FP143');
   assert.ok(ENTRY.condition.endsWith(' AND riseLegAmplPct >= 7'), ENTRY.condition);
   assert.ok(!ENTRY.condition.includes('riseLegAmplPct IS NULL'));
 });
@@ -62,8 +62,8 @@ check('B2 classifyPointType（显式激活）：riseLegAmplPct=7 归 HHR；6.99 
   assert.strictEqual(PTR.classifyPointType(GOOD).type, 'normal');
 });
 check('B3 触发层/分类同一判据：HHR policy 仍只含既有 11 条显式激活臂（本改动不是新增 FP 门臂）', () => {
-  assert.strictEqual(ENTRY.policy.factorCheckArmActivate.length, 11);
-  assert.strictEqual(ENTRY.policy.factorCheckArmActivate[ENTRY.policy.factorCheckArmActivate.length - 1], 'high_hold_launch_mcap_dump');
+  assert.strictEqual(ENTRY.policy.factorCheckArmActivate.length, 13);
+  assert.strictEqual(ENTRY.policy.factorCheckArmActivate[ENTRY.policy.factorCheckArmActivate.length - 1], 'high_hold_act90_heavy');
   assert.ok(!ENTRY.policy.factorCheckArmActivate.includes('riseLegAmplPct'));
 });
 
