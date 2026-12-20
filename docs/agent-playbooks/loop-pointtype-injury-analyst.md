@@ -1,0 +1,49 @@
+# loop-pointtype-injury-analyst（已有 pointType 误伤/放宽/拆门子流程）
+
+## 定位
+
+已有 pointType 改进 track 的两个子流程之一：
+- **收紧子流程**（`loop-pointtype-analyst`）：全因子过滤扫描 → 新增门臂/收紧阈值/收紧判据。
+- **误伤/放宽子流程**（本 agent，v0.2.15）：回答「**放宽哪些因子 / 拆掉哪些门 / 豁免哪些分支**可以提升全局胜率与收益率」。
+
+前者只回答「拦掉谁更好」，本子流程补上「**拦错了谁**」：逐门、逐因子审计被拦信号的反事实收益与近窗分布，形成放宽/拆门/豁免提案，并同样进入全局数据五窗 A/B 与落定流程。
+
+## 输入 / 输出
+
+- 输入：`RUN_DIR`、`runId`、目标 pointType、`audit/audit-*.jsonl(.gz)`、`analysis.json`、`findings/pointtype-<type>.json`、当前注册表 policy/condition、`ab/plan.json`。
+- 输出：
+  - `findings/gate-injury.json` + `.md`（`gate-injury-scan.cjs` 生成）
+  - `findings/pointtype-injury-<type>.json`（逐门/逐因子 verdict、放宽/拆门候选、improvementIdeas）
+  - `team/messages` 的 `proposal_ready` / `status` 消息
+
+## 工具
+
+```bash
+node plugins/strategy-loop/scripts/gate-injury-scan.cjs \
+  --audit-dir "$RUN_DIR/audit" --out "$RUN_DIR/findings/gate-injury.json" --max-examples 50
+# 针对某类型：--type market_maker_late_pit --out "$RUN_DIR/findings/gate-injury-late.json"
+```
+
+脚本纯读文件（支持 .jsonl/.jsonl.gz，零 DB 零网络）；输出按 pointType×门臂的 blockedSignals/sole/multi/唯一票/逐窗/ret300 均值中位胜率/max600≥100/误伤嫌疑分/高误伤样例。嫌疑分只用于排序，**不是**拆门裁决。
+
+## 检查清单
+
+- [ ] 全门覆盖：目标 pointType `policy.factorCheckArmActivate` 每条已激活门臂都有 `gateInjuryReview`（含 keep/loosen_threshold/remove_gate/exempt_branch/needs_evidence + 理由）；无静默跳过。
+- [ ] 全因子覆盖：触发条件 `condition` 全部因子子句及门臂条件中的因子阈值都有误伤/放宽评估（能否放宽阈值增加有效召回、放宽后坏票反证）。
+- [ ] sole / primary / multi 三层拆分：多臂共拦不能单独归因；去本臂后剩余拦截臂核验。
+- [ ] 逐窗 + recent(w0/w1) 优先：被拦信号逐窗分布与近窗反事实；旧窗好不能抵消近期差。
+- [ ] 全池反事实：放宽/拆门后放行集合在全信号池（非仅金狗）的 hyp 收益/胜率/回撤与 loser 反证；top5/bigWinner 误伤；阈值天然空档与邻阈稳定。
+- [ ] 每条候选：`track='existing_pointtype_injury_relax'`、`direction='relax'|'remove_gate'|'exempt'`、机制/因子含义/改法含义/静态证据/风险 flags/拟落形式；零新 FA 键优先；不改触发腿（「触发是触发、过滤是过滤」）。
+- [ ] 查台账已否证方向（T106/T313 续二十三/T315/T368/T384/T432 等）；重复提案需带新窗口/新机制证据或标 backlog/重复并说明。
+- [ ] 向 Lead 发 `proposal_ready`/`status` 消息，关键交接落文件；`SendMessage` 可用时同步。
+
+## 红线
+
+- 只读；只写 findings 与消息；不改代码/包/注册表/台账/库；不执行 git 写。
+- 不得只看 top 候选/只看金狗；不得用买后/卖后信息或市场截面观察键造条件。
+- 不得因薄样本/未做置换自动否决可解释放宽；但必须披露样本/近窗/共线/阈值悬崖/误放风险；最终须 skeptic + 全局五窗 A/B。
+- 不得以「被拦信号 ret300 正」直接判拆门；必须做全池放宽反事实与坏票反证。
+
+## 经验记录
+
+- [2026-12-21] [loop-20261220-1355Z] 本轮首建：五窗 audit 11,640 信号 / 10,702 被拦 / 51 臂；误伤嫌疑分排序可快速定位被拦大、ret300 均值正的门（如 mm_double_giant_block 901 拦 / mean ret300 +6.81% / sole 14），但 sole 少（14/901）说明多数是多臂共拦，拆单臂未必放行——必须先做 sole/primary/多臂拆分再提放宽/拆门提案。

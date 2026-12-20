@@ -1,5 +1,14 @@
 # 提案 / A-B 结果 JSON 形状
 
+## 常规分析双轨字段（v0.2.15，2026-12-21 用户裁定）
+
+- `track`：候选所属流程——
+  - `existing_pointtype_improvement` + `subflow:'tighten'`：Track A1 收紧（`loop-pointtype-analyst`）；`direction` ∈ `tighten | add_gate_arm | criterion_tighten`。
+  - `existing_pointtype_injury_relax` + `subflow:'injury_relax'`：Track A2 误伤审计后的放宽/拆门（`loop-pointtype-injury-analyst`）；`direction` ∈ `relax | remove_gate | exempt`。
+  - `golden_dog_recall` + `subflow:'new_point_type'|'gate_remove_or_relax'`：Track B 金狗召回（`loop-golden-dog-analyst`）；`direction` ∈ `new_point_type | relax | remove_gate | exempt`；必附全局全信号池静态证据（不只金狗）与 `review/shape-viability-evidence` 引用。
+- 两类候选最终都进入同一全局数据改进环节（skeptic pre_ab → `ab-plan.cjs` → 全局五窗 A/B → post_ab → 决策/落定）；同一 pointType 的收紧与放宽/拆门不得合并同一处理臂。
+- 误伤/拆门候选额外建议字段：`targetGateArm`、`currentThreshold`、`proposedThresholdOrAction`、`soleBlockedSignals`、`multiBlockedSignals`、`blockedCounterfactual`（ret300/max600 等）、`globalPoolCounterfactual`（放行带整体/ex-top/逐窗/top5-big/loser 反证）、`auditSource`。
+
 `scripts/decide.cjs` 的输入 proposal JSON（auto 模式由 `compare-ab.cjs` 产出 `ab` 段后组装）。
 
 ```json
@@ -7,6 +16,9 @@
   "id": "P-20261220-1",
   "source": "factor_filter | golden_dog_miss | sell_side | defect",
   "type": "gate_arm | policy_change | criterion_change | sell_leg_config | new_point_type | new_factor_code | other",
+  "track": "existing_pointtype_improvement | existing_pointtype_injury_relax | golden_dog_recall | sell_side | defect | other",
+  "subflow": "tighten | injury_relax | new_point_type | gate_remove_or_relax | null",
+  "direction": "tighten | add_gate_arm | criterion_tighten | relax | remove_gate | exempt | new_point_type | null",
   "title": "普通做市币新增显式激活臂 mm_xxx",
   "targetType": "market_maker_regular_pit",
   "mechanism": "一句话到几句话：谁在买 / 谁在卖 / 为什么这里会亏 / 为什么可事前识别",

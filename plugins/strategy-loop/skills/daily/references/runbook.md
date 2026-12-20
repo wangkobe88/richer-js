@@ -320,6 +320,18 @@ brief: RUN_DIR=<abs strategy-loop-runs/<RUN_ID>>; runId=<RUN_ID>; 任务=扫描�
 - w0 ROI 未达 10%（理想 20%）且无瓶颈证据时，Lead 必须要求继续迭代（新候选/补证/卖侧/宏观/金狗新形态），不得直接收尾。
 - 每次迭代的中间数据与最终报告都归档在 `strategy-loop-runs/<RUN_ID>/`（进 git）；远程 `logs/` 只放临时输出。
 
+### Track A2 误伤/放宽/拆门审计（v0.2.15）
+
+```bash
+# 读 RUN_DIR/audit/audit-*.jsonl(.gz)，按 pointType×门臂输出被拦信号/sole-multi/逐窗/ret300/max600/高误伤样例
+node plugins/strategy-loop/scripts/gate-injury-scan.cjs \
+  --audit-dir "$RUN_DIR/audit" --out "$RUN_DIR/findings/gate-injury.json" --max-examples 50
+# 单类型：--type <pointType> --out "$RUN_DIR/findings/gate-injury-<type>.json"
+```
+
+- 产物喂 `loop-pointtype-injury-analyst` 写 `findings/pointtype-injury-<type>.json`（逐门逐因子 verdict + 放宽/拆门/豁免候选）；与 A1 收紧候选一起由 Lead 送 skeptic + 全局五窗 A/B。
+- Track B 金狗召回见 `flow-golden-dog-recall.md`：`golden-dog-recall-proposals.json` 两类候选（`new_point_type` / `existing_gate_remove_or_relax`），必须进全信号池静态 + 全局 A/B。
+
 ### 提案管理（本地，零 DB 零网络）
 
 ```bash

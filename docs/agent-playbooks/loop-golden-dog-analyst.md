@@ -2,6 +2,9 @@
 
 ## 职责
 
+> **v0.2.15 独立 Track B「金狗召回改进」**：完整流程见 `flow-golden-dog-recall.md`。产出两类召回提案 `recallProposals[]`：`new_point_type` 与 `existing_gate_remove_or_relax`；写入 `findings/golden-dog-recall-proposals.json` + `review/golden-dog-recall-shapes.md` + `review/shape-viability-evidence.md`；所有候选必须进入全局全信号池静态与全局五窗 A/B（金狗只是发现入口，不得停在金狗报告）。
+
+
 正样本与召回视角：
 - 182 只读运行 `golden-dog-miss --exp <基线实验> --deep`（不得用 `--window`）。
 - 分桶归因 B（门链拒）/ C（过门未成交）/ D4（重放命中未成交）；统计 primary/sole 拒因与被误拦好票。

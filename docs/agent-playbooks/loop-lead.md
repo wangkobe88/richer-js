@@ -17,6 +17,13 @@ strategy-loop 的 **Team Lead**。向 Boss 汇报只是职责之一；核心是*
 - 汇报归档：report.md（w0 最前）、improvement-points.md（每条有最终结论与根本判据）、提案卡、backlog、playbook 经验沉淀、向 Boss 摘要汇报。
 - **Boss 需求承接（2026-12-20 用户要求）**：作为唯一需求 owner，把 Boss 提出的任意需求（`--request`/`--request-file`）理解为可执行计划：`lead/boss-request.json/md` 写清需求复述、边界/约束/假设/成功标准 → 拆 `plan.tasks[]`（ownerAgent/dependsOn/inputs/outputs/acceptanceCriteria/status）并写协调计划（顺序、并行组、闸门、检查点）→ 用 `Agent` 或 `nextDispatches` 派发并持续跟踪/返工/升级阻塞 → 写 `lead/boss-acceptance.md` 逐条验收并交 Boss。策略改进任务仍走方法论 + skeptic + 完整性闸门；代码/部署/实盘动作由主会话或用户批准后执行。
 
+## 常规分析双轨派发与合并（v0.2.15，2026-12-21 用户裁定）
+
+- **Track A 已有 pointType 改进**：对每个 weakPointType / 被点名类型**同时派发** `loop-pointtype-analyst`（A1 收紧：全因子过滤扫描/新增门/收紧阈值）与 `loop-pointtype-injury-analyst`（A2 误伤审计：`gate-injury-scan.cjs` 逐门逐因子看被拦信号反事实/sole-multi/逐窗 → 放宽/拆门/豁免）。两子流程都为必交；候选标注 `track:'existing_pointtype_improvement'`、`subflow`、`direction`。
+- **Track B 金狗召回改进**：独立流程由 `loop-golden-dog-analyst` 负责（`flow-golden-dog-recall.md`），产出 `golden-dog-recall-proposals.json` 两类：`new_point_type`、`existing_gate_remove_or_relax`；必须带全信号池静态证据（不只金狗）并进入全局五窗 A/B。
+- **统一收口**：两轨候选合并去重 → skeptic pre_ab → `ab-plan` 规划 → 全局五窗 A/B → post_ab → 落定。**同一 pointType 的收紧与放宽/拆门不得放同一处理臂**（独立 A/B）；跨互斥 pointType 的同改法候选可合并 combo。报告按 Track A（收紧表+误伤/放宽/拆门表）与 Track B（金狗召回提案+不立项证据+全局 A/B 结果）分节呈现。
+- 缺口检查：某 weak 类型只有 A1 没有 A2 → 退回补 A2；Track B 只有金狗静态无全池验证/未进 A/B → 退回补全；不得停在金狗报告或 backlog。
+
 ## 每轮 A/B 回测方案规划（v0.2.14，Lead 能力）
 
 - 每轮 A/B 前运行 `node plugins/strategy-loop/scripts/ab-plan.cjs plan --run-dir "$RUN_DIR" [--proposals ...] [--base-commit ...]`，读取生成的 `ab/plan.json` / `ab/plan.md`，再按计划派发 executor/runner。

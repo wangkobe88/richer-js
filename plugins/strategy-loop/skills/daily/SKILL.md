@@ -72,11 +72,24 @@ argument-hint: "[--mode propose|interactive|auto] [--entry both|backtest|golden-
 
 - **每轮 A/B 前由 Lead 用 `scripts/ab-plan.cjs plan --run-dir "$RUN_DIR" [--proposals ...] [--base-commit <sha>] [--reuse-baseline --baseline-ids ...]` 生成 `ab/plan.json` + `ab/plan.md`**，再按计划派发 `loop-ab-executor`/`loop-backtest-runner`：
   - **跨互斥 pointType（且同改法类型）**的提案合并为一个组合处理臂（combo），结果必须按 pointType 拆解（n/胜率/ROI/净额 vs 共享对照）并核验非目标类型与对照一致；
-  - **同一 pointType 上的多个提案绝不合并**（如 HHR 的 P-10/G-P-4/P-11 必须分开），各自独立处理臂；
+  - **同一 pointType 上的多个提案绝不合并**（如 HHR 的 P-10/G-P-4/P-11 必须分开，同一 pointType 的收紧与放宽/拆门也绝不同臂），各自独立处理臂；
   - 共享对照只跑 1 套 5 条（base-arms 未激活提交），不按提案重复跑；复用已有基线须证明行为等价并记录版本/口径；
   - 输出批次/总实验数/相对“每提案各开对照+处理”的节省条数/归因红线；提案变化时重新规划；
   - 示例：5 提案（P-7+P-8+P-10 跨类型 gate_arm 合并 combo；G-P-4 独立；P-11 独立）= 共享对照 5 + 处理 15 = 20 条，而不是 30 条。
 - Lead 把 `ab/plan.json` 路径写入 `implement_request`/`ab_request` payload；executor/runner 必须遵守计划分组与共享对照；`team.abPlanning` 配置开关/规则。
+
+### 0.1d 常规分析双轨（v0.2.15，2026-12-21 用户裁定：Track A 已有 pointType 改进 / Track B 金狗召回改进）
+
+常规分析任务固定拆为两条清晰流程（配置 `team.tracks`），两轨并行、候选统一汇入**全局数据改进环节**（全信号静态 → skeptic pre_ab → `ab-plan` → 全局五窗 A/B → post_ab → 落定）：
+
+1. **Track A · 已有 pointType 改进**（`docs/agent-playbooks/flow-pointtype-improvement.md`）
+   - **A1 收紧**（`loop-pointtype-analyst`）：全因子过滤扫描 → 回答「收紧哪些因子/新增哪些门/收紧哪些阈值或判据能提升效果」→ `findings/pointtype-<type>.json`（方向 `tighten/add_gate_arm/criterion_tighten`）。
+   - **A2 误伤 / 放宽 / 拆门**（`loop-pointtype-injury-analyst`，v0.2.15 新增，`findings/gate-injury.json/.md` + `findings/pointtype-injury-<type>.json`）：用 `gate-injury-scan.cjs` 逐门、逐因子审误伤——被拦信号数/sole-multi/唯一票/逐窗/recent 优先/反事实 ret300/max600/高误伤样例；回答「**放宽哪些因子阈值 / 拆掉哪些门 / 豁免哪些分支**能提升全局胜率与收益率」；方向 `relax/remove_gate/exempt`。
+   - **强制**：weakPointTypes/被点名类型必须**同时派发 A1 + A2**，缺一不可；A2 基于全信号审计池（不是只看金狗）；同一 pointType 的收紧与放宽/拆门候选不得合并同一处理臂，分别独立 A/B。
+2. **Track B · 金狗召回改进**（独立流程 `docs/agent-playbooks/flow-golden-dog-recall.md`，owner `loop-golden-dog-analyst`）
+   - 目的：**建立新 pointType**（`new_point_type`）+ **拆掉/放宽已有 pointType 的门**（`existing_gate_remove_or_relax`）；通过当前金狗情况（w0/w1 deep）产出 `findings/golden-dog-recall-proposals.json` + `review/golden-dog-recall-shapes.md` + `review/shape-viability-evidence.md`，逐形态不立项给证据。
+   - **金狗只是发现入口**：所有 Track B 候选仍须进入以**全局数据胜率/收益率**为目标的改进环节（全信号池放行带整体/ex-top/逐窗/top5-big/loser 反证 → skeptic → `ab-plan` → 全局五窗 A/B → post_ab → 落定）；不得只凭金狗子集放行、不得停在金狗报告/backlog。
+- **Lead 合并与汇报**：两轨候选统一登记提案（`proposal-schema.md` 新增 `track/subflow/direction` 字段）→ 去重/查台账 → skeptic pre_ab → `ab-plan.cjs`（跨互斥 pointType 同改法可合并 combo；同类型独立；共享对照）→ `loop-ab-executor`/`loop-backtest-runner` 全局五窗 A/B → post_ab → 数据支持落定（实盘上线由 Boss 决策）。报告分 Track A（收紧策略备选表 + 误伤/放宽/拆门审计表）与 Track B（召回提案 + 不立项证据 + 全局 A/B 结果）两节；缺 A2 审计或 Track B 全池验证的候选退回补全。
 
 ### 0.2 Lead 与迭代目标（2026-12-20 用户裁定，Lead 必须深刻理解）
 
@@ -153,8 +166,10 @@ node "${CLAUDE_PLUGIN_ROOT}/scripts/run-state.cjs" init --run-id <runId> --mode 
 ## 4. 第二阶段：健康检查 + 因子过滤 + 金狗漏买 → 候选池
 
 基线完成后**并行**派发：
-- `loop-golden-dog-analyst`（`entry both/golden-dog`）：按配置 `run.goldenDog`（缺省 w0,w1，`minGain=500`，剔除 wash/high_mcap_wash/pump_dump；`--exp` 模式）生产 `findings/golden-dog.json`；**必交**（1）逐只金狗买入不了的详细原因：每个拦截臂的中文条件/阈值/因子实际值/sole/primary + 逐臂「能不能去掉 / 能不能豁免」评估（用 `golden-block-scan.cjs`，verdict=`keep|exempt_candidate|remove_candidate|needs_evidence`，不得仅凭个案放宽）；（2）新形态描述：读取前 60 秒 ticks + 构建 1m/5m K 线理解长期价格趋势（用 `golden-shape-scan.cjs`），输出 `newShapes[]` 与人类可读 `golden-dog-deep-dive.md`（D3 零信号金狗也须逐类描述，不得只写不立项）。
-- `loop-pointtype-analyst`（`entry both/backtest`；或 Boss 需求点名类型）：对 `analysis.json` 的 `weakPointTypes`（样本 ≥ `run.weakPointType.minRounds` 且 ROI/胜率不佳或净额为负）及有机制候选/被点名的类型生产 `findings/pointtype-<type>.json`；无 weak 类型但有跨窗一致候选也可列。**强制要求（2026-12-20 用户）**：对所分析 pointType 做**覆盖全部因子的详细因子过滤扫描**——消费/重跑 `factorCoverage`（全键 `scannedKeys` + `excludedFactors` 原因）与 `factorSummaries`（每键 bestLow/bestHigh 双向最优阈值、逐窗、recent、误伤、directionEligible）；在 `factorReview[]` 逐键审计（不得只看 top candidates），并在 `improvementIdeas[]` **完整提案所有改进思路**（candidate/backlog/rejected/needs_evidence 全留痕），缺失退回补全。
+- **Track B · `loop-golden-dog-analyst`**（`entry both/golden-dog`；独立流程 `flow-golden-dog-recall.md`）：按配置 `run.goldenDog`（缺省 w0,w1，`minGain=500`，剔除 wash/high_mcap_wash/pump_dump；`--exp` 模式）生产 `findings/golden-dog.json` + `findings/golden-dog-recall-proposals.json` + `review/golden-dog-recall-shapes.md` + `review/shape-viability-evidence.md`；**必交**（1）逐只金狗买入不了的详细原因：每个拦截臂的中文条件/阈值/因子实际值/sole/primary + 逐臂「能不能去掉 / 能不能豁免」评估（用 `golden-block-scan.cjs`，verdict=`keep|exempt_candidate|remove_candidate|needs_evidence`，不得仅凭个案放宽）→ `existing_gate_remove_or_relax` 候选（带全局全信号池静态）；(2) 新形态描述：读取前 60 秒 ticks + 构建 1m/5m K 线理解长期价格趋势（用 `golden-shape-scan.cjs`），输出 `newShapes[]` 与人类可读 `golden-dog-deep-dive.md`（D3 零信号金狗也须逐类描述，不得只写不立项）→ `new_point_type` 候选；(3) 所有召回候选必须进入全局数据五窗 A/B，不得停在金狗报告。
+- **Track A · `loop-pointtype-analyst`（A1 收紧）+ `loop-pointtype-injury-analyst`（A2 误伤/放宽/拆门，v0.2.15 新增）**（`entry both/backtest`；或 Boss 需求点名类型）：对 `analysis.json` 的 `weakPointTypes`（样本 ≥ `run.weakPointType.minRounds` 且 ROI/胜率不佳或净额为负）及有机制候选/被点名的类型**同时派发两个子流程**：
+  - A1：生产 `findings/pointtype-<type>.json`（全因子过滤扫描→收紧/新增门候选）；
+  - A2：运行 `gate-injury-scan.cjs --audit-dir "$RUN_DIR/audit" --out "$RUN_DIR/findings/gate-injury.json"` 并生产 `findings/pointtype-injury-<type>.json`（逐门/逐因子误伤审计→放宽阈值/拆门/豁免候选）；不得略过 A2。**强制要求（2026-12-20 用户）**：对所分析 pointType 做**覆盖全部因子的详细因子过滤扫描**——消费/重跑 `factorCoverage`（全键 `scannedKeys` + `excludedFactors` 原因）与 `factorSummaries`（每键 bestLow/bestHigh 双向最优阈值、逐窗、recent、误伤、directionEligible）；在 `factorReview[]` 逐键审计（不得只看 top candidates），并在 `improvementIdeas[]` **完整提案所有改进思路**（candidate/backlog/rejected/needs_evidence 全留痕），缺失退回补全。
 - 条件派发：
   - `loop-sell-analyst`：`--with-sell` / 配置开启 / 用户点名 / 报告显示卖飞卖错显著时。
   - `loop-market-regime-analyst`：出现异常窗、多窗为负、或 `--with-regime`；只做归因与可比性提醒，不产策略候选。

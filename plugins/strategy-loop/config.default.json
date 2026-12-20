@@ -119,6 +119,7 @@
       "loop-ab-executor",
       "loop-golden-dog-analyst",
       "loop-pointtype-analyst",
+      "loop-pointtype-injury-analyst",
       "loop-onchain-skeptic",
       "loop-lead"
     ],
@@ -303,6 +304,91 @@
       "defaultWindows": 5,
       "redlineSameTypeConflict": "同一 pointType 的多个提案绝不合并到同一处理臂（无法归因）",
       "note": "Lead 每轮 A/B 前必须用 ab-plan.cjs 规划：跨互斥 pointType 的同改法提案合并为一个组合臂+按 pointType 拆解；同类型提案独立；所有处理臂共享 1 套对照；输出 ab/plan.json 并随 implement_request/ab_request 传给 executor/runner"
+    },
+    "tracks": {
+      "enabled": true,
+      "mode": "parallel_two_tracks",
+      "note": "常规分析任务拆为 Track A 已有 pointType 改进 与 Track B 金狗召回改进；两轨并行，候选统一汇入全局数据改进环节（全信号静态→skeptic→ab-plan→全局五窗 A/B→post_ab→落定）",
+      "existingPointType": {
+        "enabled": true,
+        "name": "已有 pointType 改进",
+        "ownerAgent": "loop-lead",
+        "subflows": [
+          {
+            "id": "tighten",
+            "ownerAgent": "loop-pointtype-analyst",
+            "goal": "全因子过滤扫描：收紧哪些因子/新增哪些条件/收紧阈值/收紧判据可提升效果",
+            "inputs": [
+              "analysis.json",
+              "factorScan.perType",
+              "registry condition/policy"
+            ],
+            "outputs": [
+              "findings/pointtype-<type>.json"
+            ],
+            "candidateDirections": [
+              "add_gate_arm",
+              "tighten_threshold",
+              "criterion_tighten",
+              "new_arm"
+            ],
+            "flowDoc": "docs/agent-playbooks/flow-pointtype-improvement.md"
+          },
+          {
+            "id": "injury_relax",
+            "ownerAgent": "loop-pointtype-injury-analyst",
+            "goal": "逐门/逐因子误伤审计：放宽哪些因子阈值/拆掉哪些门/豁免哪些分支可提升全局效果",
+            "inputs": [
+              "audit/audit-*.jsonl(.gz)",
+              "registry policy.factorCheckArmActivate/condition",
+              "analysis.json"
+            ],
+            "outputs": [
+              "findings/gate-injury.json",
+              "findings/gate-injury.md",
+              "findings/pointtype-injury-<type>.json"
+            ],
+            "script": "plugins/strategy-loop/scripts/gate-injury-scan.cjs",
+            "candidateDirections": [
+              "loosen_threshold",
+              "remove_gate",
+              "exempt_branch",
+              "relax_criterion"
+            ],
+            "flowDoc": "docs/agent-playbooks/flow-pointtype-improvement.md"
+          }
+        ],
+        "dispatchPolicy": "weakPointTypes / 被点名 / 有候选类型同时派发两个子流程（tighten + injury_relax），缺一不可",
+        "globalValidationRequired": true
+      },
+      "goldenDogRecall": {
+        "enabled": true,
+        "name": "金狗召回改进",
+        "ownerAgent": "loop-golden-dog-analyst",
+        "purpose": [
+          "new_point_type",
+          "remove_or_relax_existing_gates"
+        ],
+        "inputs": [
+          "golden-dog-miss --deep w0/w1",
+          "audit/audit-*.jsonl(.gz)",
+          "golden-block-scan.cjs",
+          "golden-shape-scan.cjs"
+        ],
+        "outputs": [
+          "findings/golden-dog.json",
+          "findings/golden-dog-recall-proposals.json",
+          "review/golden-dog-recall-shapes.md",
+          "review/shape-viability-evidence.md"
+        ],
+        "proposalCategories": [
+          "new_point_type",
+          "existing_gate_remove_or_relax"
+        ],
+        "requiresGlobalValidation": true,
+        "globalValidationPolicy": "金狗只是发现入口；所有候选必须以全局全信号池胜率/收益率为目标进入全局五窗 A/B（含放行带整体/ex-top/逐窗/top5-big/loser 反证），不得只凭金狗子集放行",
+        "flowDoc": "docs/agent-playbooks/flow-golden-dog-recall.md"
+      }
     }
   }
 }

@@ -19,8 +19,9 @@
 |---|---|---|---|
 | 回测执行 | `agents/loop-backtest-runner.md` | `loop-backtest-runner.md` | 每轮阶段 A/C（接受 Lead/executor 消息，发 `ab_result`） |
 | A/B 执行 | `agents/loop-ab-executor.md` | `loop-ab-executor.md` | Agent 自治 A/B（隔离分支实现+派发 runner+汇总 Lead） |
-| 金狗分析 | `agents/loop-golden-dog-analyst.md` | `loop-golden-dog-analyst.md` | 每轮（both/golden-dog） |
-| 已有 pointType 分析 | `agents/loop-pointtype-analyst.md` | `loop-pointtype-analyst.md` | 每轮 / 弱类型 / Boss 需求 |
+| 金狗召回（Track B 独立流程） | `agents/loop-golden-dog-analyst.md` | `loop-golden-dog-analyst.md` | 每轮（both/golden-dog） |
+| 已有 pointType 分析（Track A1 收紧） | `agents/loop-pointtype-analyst.md` | `loop-pointtype-analyst.md` | 每轮 / 弱类型 / Boss 需求 |
+| 已有 pointType 误伤/放宽/拆门（Track A2） | `agents/loop-pointtype-injury-analyst.md` | `loop-pointtype-injury-analyst.md` | 每轮 / 弱类型 / Boss 需求（与 A1 同时） |
 | 卖侧分析 | `agents/loop-sell-analyst.md` | `loop-sell-analyst.md` | 按需 |
 | 新 pointType 设计 | `agents/loop-pointtype-designer.md` | `loop-pointtype-designer.md` | 条件触发 |
 | 宏观市场归因 | `agents/loop-market-regime-analyst.md` | `loop-market-regime-analyst.md` | 条件触发 |
@@ -61,6 +62,12 @@
   - 同一 pointType 的多个提案绝不合并（各自独立处理臂）；
   - 所有处理臂共享 1 套 5 窗对照；可选复用已有基线但须证明行为等价并记录版本/口径；
   - 输出批次/总实验数/节省条数/归因红线；提案变化后重新规划；executor/runner 必须按计划分组与共享对照执行。
+
+## 常规分析双轨（v0.2.15）
+
+- **Track A 已有 pointType 改进**：`flow-pointtype-improvement.md`——A1 收紧（`loop-pointtype-analyst`）+ A2 误伤/放宽/拆门（`loop-pointtype-injury-analyst`，`gate-injury-scan.cjs`）；两子流程同时派发、缺一不可；同一 pointType 的收紧与放宽/拆门独立 A/B。
+- **Track B 金狗召回改进**：`flow-golden-dog-recall.md`——`loop-golden-dog-analyst` 独立流程；目标建新 pointType + 拆/放宽已有门；金狗只是发现入口，所有候选必须进入全局全信号池静态 + 全局五窗 A/B。
+- 两轨候选统一由 Lead 合并→skeptic→ab-plan→全局 A/B→post_ab→落定；报告分 Track A/B 两节。
 
 ## 团队纪律（所有角色 · v0.2.13 自治交互）
 

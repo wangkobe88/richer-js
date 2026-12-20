@@ -1,4 +1,4 @@
-# strategy-loop（Claude Code 插件 v0.2.13 · Agent Team 自治交互版）
+# strategy-loop（Claude Code 插件 v0.2.15 · Agent Team 自治交互版）
 
 每日链上策略研究闭环：基于最近 **10 天（5 个连续 48h 窗口）** 跑五窗基线 → 按 pointType 做胜率 / ROI 健康检查（不佳类型自动进入因子过滤分析）→ 结合近期金狗漏买扫描 → 产出策略修改方案 → **Agent 自己开启 A/B、互相交互并把结果汇总给 Lead，持续迭代到最终结论** → 落定（代码 / 注册表 / 策略包 / 台账 / 基线）。
 
@@ -10,8 +10,9 @@
 |---|---|---|
 | `loop-backtest-runner` | 182 隔离工作树跑五窗基线 / A/B + 完整性闸门；接受 Lead/executor 的 `ab_request`，完成后发 `ab_result` | 每轮 |
 | `loop-ab-executor` | **Agent 自主 A/B 执行**：隔离分支实现单变量+单测+推提案分支 → 派发 runner 跑五窗 A/B → 写 `ab/<id>.json` → 发 `ab_result` 给 Lead/skeptic；可响应 `rework_request` 迭代 | skeptic pre_ab 通过后自动派发 |
-| `loop-golden-dog-analyst` | 金狗漏买分桶（B/C/D4）、误伤、候选形态 | 每轮（both/golden-dog） |
+| `loop-golden-dog-analyst` | **Track B 金狗召回**：漏买分桶（B/C/D4）、误伤/拆门候选、新 pointType 形态；产出 recall proposals 后进入全局 A/B | 每轮（both/golden-dog） |
 | `loop-pointtype-analyst` | 已有 pointType 全因子过滤扫描（factorCoverage/factorSummaries 逐键覆盖）+ 完整改进思路枚举（improvementIdeas）+ 机制卡候选 | 每轮 / 弱类型 / Boss 需求 |
+| `loop-pointtype-injury-analyst` | **Track A2 误伤/放宽/拆门**：逐门/逐因子审计被拦信号反事实收益（gate-injury-scan.cjs）+ 放宽阈值/拆门/豁免候选；与 A1 收紧并行必交 | 每轮 / 弱类型 / Boss 需求 |
 | `loop-sell-analyst` | 卖飞 / 卖错 / 回吐 / 终末尖刺 / 回补诊断与卖侧候选 | 按需 |
 | `loop-pointtype-designer` | 新 pointType 设计卡 + 验证计划 | 条件触发 |
 | `loop-market-regime-analyst` | regime 归因与可比性提醒（不产策略条件） | 条件触发 |
@@ -100,6 +101,16 @@ claude --plugin-dir ./plugins/strategy-loop
 - `team.bossRequests`：Boss 需求承接开关 / owner / 交付物（缺省 `enabled:true, intakeOwner:"loop-lead"`；需求建模文件 `lead/boss-request.json`、`lead/boss-request.md`、`lead/boss-acceptance.md`）。
 - **Lead 目标 / 近期窗口优先**（2026-12-20 用户裁定）：`team.recentWindows`（缺省 `["w0","w1"]`）与 `autoDecision.recentWindowKeys` 一致——`analyze-windows.cjs` 候选 `recent` 段加权排序 ×2、近期弱类型优先纳入；`compare-ab.cjs` 输出 `recent` 聚合段；`decide.cjs` 要求近期改善窗数 ≥ `minRecentWindowsImproved`（缺省 2）且近期单窗回落 ≤ `maxRecentWindowRoiDropPt`（缺省 1.5pt）；各 agent 与 reporter 均以近期窗口为主表头。
 
+## 常规分析双轨（v0.2.15，2026-12-21 用户裁定）
+
+- **Track A · 已有 pointType 改进**（`docs/agent-playbooks/flow-pointtype-improvement.md`）：每个 weak pointType / 被点名类型**同时派发**
+  - A1 收紧（`loop-pointtype-analyst`）：全因子过滤扫描 → 新增门臂/收紧阈值/收紧判据；产出 `findings/pointtype-<type>.json`；
+  - A2 误伤/放宽/拆门（`loop-pointtype-injury-analyst`）：`scripts/gate-injury-scan.cjs` 逐门/逐因子审计被拦信号反事实收益与近窗分布 → 放宽阈值/拆门/豁免候选；产出 `findings/gate-injury.json/.md` + `findings/pointtype-injury-<type>.json`。
+  - 两子流程缺一不可；同一 pointType 的收紧与放宽/拆门不合并同一处理臂，独立 A/B 并列。
+- **Track B · 金狗召回改进**（独立流程 `docs/agent-playbooks/flow-golden-dog-recall.md`，`loop-golden-dog-analyst`）：产出 `findings/golden-dog-recall-proposals.json` 两类：`new_point_type`（新 pointType 设计）与 `existing_gate_remove_or_relax`（拆/放宽已有门）；金狗只是发现入口，所有候选必须进入全局全信号池静态 + 全局五窗 A/B + 落定。
+- 两轨候选统一由 Lead 合并 → skeptic pre_ab → `ab-plan.cjs` → `loop-ab-executor`/`loop-backtest-runner` 全局五窗 A/B → post_ab → 落定；报告分 Track A / Track B 两节。
+- 配置：`team.tracks`；新增脚本 `scripts/gate-injury-scan.cjs`。
+
 ## 每轮 A/B 回测方案规划（v0.2.14）
 
 - Lead 每轮 A/B 前调用 `ab-plan.cjs` 生成 `ab/plan.json` / `ab/plan.md`：
@@ -120,6 +131,7 @@ claude --plugin-dir ./plugins/strategy-loop
 - `scripts/team-bus.cjs`：Agent 间文件消息总线（发送/收件/已读/等待/线程/状态；零 DB 零网络）。
 - `scripts/team-loop.cjs`：自治迭代循环状态机（tick/nextActions/convergence/bottleneck/finalConclusion）。
 - `scripts/ab-plan.cjs`：每轮 A/B 回测方案规划（跨互斥 pointType 合并 combo、同类型独立、共享对照、批次数/归因红线）。
+- `scripts/gate-injury-scan.cjs`：Track A2 逐门/逐因子误伤审计（读 audit jsonl(.gz)，输出被拦信号/sole-multi/逐窗/反事实收益/误伤嫌疑分；纯文件零 DB）。
 - `scripts/analyze-sell.cjs`：卖侧诊断（182 只读；卖飞/卖错/回吐/终末尖刺/回补）。
 - `scripts/live-status.cjs`：实盘只读健康快照（182；进程锁 / DB live 行 / 日志尾部 / alerts）。
 

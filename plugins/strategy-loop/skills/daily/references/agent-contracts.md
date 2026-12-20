@@ -47,6 +47,29 @@ $BUS status --run-dir "$RUN_DIR"
 - 组合臂归因：`attribution.mode='perPointType'`；A/B 结果必须给出拆分表（各类型 n/胜率/ROI/净额 vs 共享对照），并核验非目标类型与对照一致（防资金池/持仓耦合）；若某类型反向，按类型剥离并单独复验。
 - `loop-lead` 把 `ab/plan.json` 路径写入 `implement_request`/`ab_request` payload；`loop-ab-executor` 按 `groups[]` 建处理分支（combo 组所有提案 package 指向同一 branch/commit）、按 `control` 建共享对照；`loop-backtest-runner` 按批次跑批并在 `ab/<groupId or proposalId>.json` 中保留 per-type 拆解。提案集合变化后重新 `ab-plan plan` 并留痕。
 
+## 常规分析双轨契约（v0.2.15，2026-12-21 用户裁定）
+
+常规分析拆为两条独立流程（配置 `team.tracks`），由 Lead 并行派发，候选统一汇入全局数据改进环节：
+
+### Track A · 已有 pointType 改进（`flow-pointtype-improvement.md`）
+- **A1 收紧**：`loop-pointtype-analyst` → `findings/pointtype-<type>.json`（原有全因子扫描/收紧候选；`track:'existing_pointtype_improvement'`、`subflow:'tighten'`、`direction:'tighten'|'add_gate_arm'|'criterion_tighten'`）。
+- **A2 误伤/放宽/拆门**：`loop-pointtype-injury-analyst` →
+  1. 跑 `node plugins/strategy-loop/scripts/gate-injury-scan.cjs --audit-dir "$RUN_DIR/audit" --out "$RUN_DIR/findings/gate-injury.json" --max-examples 50`（纯读 audit，输出 `findings/gate-injury.json` + `.md`：按 pointType×门臂的 blockedSignals/sole/multi/唯一票/逐窗/ret300/max600/误伤嫌疑分/高误伤样例；`injurySuspectScore` 仅排序线索）；
+  2. 写 `findings/pointtype-injury-<type>.json`：`auditCoverage`（已激活门臂数/已审门臂数/触发因子数/已审因子数/缺口）、`gateInjuryReview[]`（**每个已激活门臂与触发因子子句都要有一条 verdict**：`keep|loosen_threshold|remove_gate|exempt_branch|needs_evidence` + sole/multi/逐窗/反事实/理由）、`loosenCandidates[]`、`removalCandidates[]`、`improvementIdeas[]`、`candidates[]`（`track:'existing_pointtype_injury_relax'`、`subflow:'injury_relax'`、`direction:'relax'|'remove_gate'|'exempt'`）。
+- Lead 对 weakPointTypes/被点名类型**同时派发 A1+A2**；缺 A2 或门/因子未全覆盖视为产物不完整，退回补全。
+- A1 收紧与 A2 放宽/拆门若指向同一 pointType，**不得合并到同一处理臂**，分别独立 A/B 并列报告。
+
+### Track B · 金狗召回改进（独立流程 `flow-golden-dog-recall.md`）
+- Owner `loop-golden-dog-analyst`；目标=**建立新 pointType** + **拆掉/放宽已有 pointType 的门**。
+- 必交：`findings/golden-dog.json`（原分桶/逐只原因/blockingArmAssessments/newShapes） + `findings/golden-dog-recall-proposals.json`（`recallProposals[]`：`category:'new_point_type'`（含 designCard 种子/形态/代表票/五门槛逐项）与 `category:'existing_gate_remove_or_relax'`（arm、sole/primary/multi、全信号池放行带整体/ex-top/逐窗/top5-big/loser 反证、建议 `direction:'relax'|'remove_gate'|'exempt'`）；`track:'golden_dog_recall'`） + `review/golden-dog-recall-shapes.md`（能召回 vs 不能召回形态结论）+ `review/shape-viability-evidence.md`（逐形态不立项证据）。
+- **全局数据收口红线**：金狗只是正样本发现入口；所有 Track B 候选必须以全局全信号池胜率/收益率为目标进入 skeptic pre_ab → `ab-plan` → 全局五窗 A/B → post_ab → 落定；不得只凭金狗子集放行、不得停在金狗报告/backlog。
+
+### 提案新增字段（`proposal-schema.md`）
+- `track`: `existing_pointtype_improvement | existing_pointtype_injury_relax | golden_dog_recall | sell_side | defect | other`（或与 source 组合）
+- `subflow`: `tighten | injury_relax | new_point_type | gate_remove_or_relax | null`
+- `direction`: `tighten | add_gate_arm | criterion_tighten | relax | remove_gate | exempt | new_point_type`
+- `proposalId` 等其余形状不变；Lead 合并时一并带入 `improvement-points`。
+
 ## 通用 finding 外壳
 
 除 `skeptic/*.json` 与 `live-ops/*.json` 外，各分析/执行 agent 的输出均为：
@@ -76,8 +99,9 @@ $BUS status --run-dir "$RUN_DIR"
 |---|---|---|
 | `loop-backtest-runner` | `baseline-run.json`（阶段 A）/ `ab-run.json`（阶段 C）/ `ab/<proposalId>.json` | `mode:'baseline'\|'ab'`、`proposalId`、`commit`、`versions:{pointType,factorPrebuy,sellPointType,packName,packVersion}`、`experiments:{w0..w4}`、`control`/`treatment`（ab）、`integrity:[{windowKey,expId,errorCount,writeFailCount,gateExceptionCount,buySignalUnmatched,bannerOk,statsWritten}]`、`status`、`failure`；完成后发 `ab_result` 消息 |
 | `loop-ab-executor` | 提案分支 package + `ab/<proposalId>.json` + `team/messages` 消息 | `proposalId`、`package`（branch/commit/files/unitTests/notPushed:true + `branchPushedForExperiment:true`）、`ab`（overall/recent/windows/integrity）、`implement_result` / `ab_result` / `rework_result` / `blocker` 消息 |
-| `loop-golden-dog-analyst` | `findings/golden-dog.json` + `golden-dog-deep-dive.md` + `golden-block-<wkey>.json` / `golden-shapes-<wkey>.json` | `bCases[]`、`cCases[]`、`d4Cases[]`、`misInjuries[]`、**`goldenDogBlockDetails[]`**（逐只金狗逐信号：primaryGate/primaryArm/blockedGates{arm,label,value,sole}/因子条件与阈值）、**`blockingArmAssessments[]`**（逐臂 verdict keep\|exempt_candidate\|remove_candidate\|needs_evidence + 依据 + 豁免条件 + 是否需 A/B）、**`shapeProfiles[]`**（前 60s + 1m/5m K 线 + 形态）、**`newShapes[]`**（形态描述/代表票/买点前特征/立项判断）、`candidateShapes[]`、`windows` |
+| `loop-golden-dog-analyst` | `findings/golden-dog.json` + `findings/golden-dog-recall-proposals.json` + `golden-dog-deep-dive.md` + `review/golden-dog-recall-shapes.md` + `review/shape-viability-evidence.md` + `golden-block-<wkey>.json` / `golden-shapes-<wkey>.json` | `bCases[]`、`cCases[]`、`d4Cases[]`、`misInjuries[]`、**`goldenDogBlockDetails[]`**（逐只金狗逐信号：primaryGate/primaryArm/blockedGates{arm,label,value,sole}/因子条件与阈值）、**`blockingArmAssessments[]`**（逐臂 verdict keep\|exempt_candidate\|remove_candidate\|needs_evidence + 依据 + 豁免条件 + 是否需 A/B）、**`shapeProfiles[]`**（前 60s + 1m/5m K 线 + 形态）、**`newShapes[]`**（形态描述/代表票/买点前特征/立项判断）、`candidateShapes[]`、`windows` |
 | `loop-pointtype-analyst` | `findings/pointtype-<type>.json` | `type`、`health`、`lossAnatomy`、**`factorScanCoverage`、`factorReview[]`（全扫描键逐键审计）、`excludedFactors[]`、`improvementIdeas[]`（完整改进思路）**、`candidates[]` |
+| `loop-pointtype-injury-analyst` | `findings/gate-injury.json`+`.md`（脚本）+ `findings/pointtype-injury-<type>.json` | `auditCoverage`（已激活门臂/触发因子/已审/缺口）、`gateInjuryReview[]`（逐门逐因子：arm/factor、blockedSignals、sole/multi、windows、ret300/max600、verdict keep\|loosen_threshold\|remove_gate\|exempt_branch\|needs_evidence、reason、thresholdOptions）、`loosenCandidates[]`、`removalCandidates[]`、`improvementIdeas[]`、`candidates[]`（`track:'existing_pointtype_injury_relax'`、`direction`） |
 | `loop-sell-analyst` | `findings/sell.json` | `overall`、`byType[]`、`byLeg[]`、`topSellFly[]`、`topSellMistake[]`、`candidates[]` |
 | `loop-pointtype-designer` | `findings/new-pointtype-<name>.json` | `designCard`（方法论 3.2.1 十项）、`candidates[]`、`validationPlan` |
 | `loop-market-regime-analyst` | `findings/market-regime.json` | `windowAttribution[]`、`comparabilityWarnings[]`、`advisorNotes[]`（**不产 candidates**） |

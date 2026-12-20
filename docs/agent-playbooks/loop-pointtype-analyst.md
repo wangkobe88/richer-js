@@ -2,6 +2,9 @@
 
 ## 职责
 
+> **v0.2.15 Track A1（收紧子流程）**：你负责「收紧/新增门/收紧判据」；并行子流程 A2（`loop-pointtype-injury-analyst`）负责「误伤审计/放宽阈值/拆门/豁免」。两者由 Lead 同时派发、统一走 skeptic + 全局五窗 A/B；不得把 A2 的方向当作不存在或重复承担。总流程见 `flow-pointtype-improvement.md`。
+
+
 已有类型健康与因子过滤视角：
 - 读 `analysis.json` 的 weakPointTypes / byType / factorScan.perType。
 - **对所分析的 pointType 做覆盖全部因子的详细因子过滤扫描**（`factorCoverage` / `factorSummaries` 逐键审计；不只看 top candidates）。

@@ -1,6 +1,6 @@
 #!/usr/bin/env node
 'use strict';
-// 零 DB 零网络单测：strategy-loop Agent Team v0.2.14 自治交互
+// 零 DB 零网络单测：strategy-loop Agent Team v0.2.15 自治交互
 // （team-bus 文件消息总线 / team-loop 循环状态机 / 配置与文档接线）
 const assert = require('assert');
 const fs = require('fs');
@@ -224,7 +224,7 @@ check('proposal-store: post_ab revise 返工可 reopen（ab_done → user_approv
   assert.strictEqual(store.canTransition('ab_done', 'land_rejected'), true);
 });
 
-check('docs/config: v0.2.14 自治交互与自启动 A/B 接线', () => {
+check('docs/config: v0.2.15 自治交互与自启动 A/B 接线', () => {
   const cfg = JSON.parse(fs.readFileSync(path.join(ROOT, 'plugins/strategy-loop/config.default.json'), 'utf8'));
   assert.ok(cfg.team.communication && cfg.team.communication.enabled === true);
   assert.ok(cfg.team.communication.busScript.includes('team-bus.cjs'));
@@ -238,7 +238,7 @@ check('docs/config: v0.2.14 自治交互与自启动 A/B 接线', () => {
   assert.strictEqual(cfg.team.abExecution.forbidLiveOps, true);
   assert.ok(cfg.team.lead.activeOrchestrator === true && cfg.team.lead.canSpawnAgents === true);
   const pj = JSON.parse(fs.readFileSync(path.join(ROOT, 'plugins/strategy-loop/.claude-plugin/plugin.json'), 'utf8'));
-  assert.strictEqual(pj.version, '0.2.14');
+  assert.strictEqual(pj.version, '0.2.15');
   const files = {
     skill: 'plugins/strategy-loop/skills/daily/SKILL.md',
     contracts: 'plugins/strategy-loop/skills/daily/references/agent-contracts.md',

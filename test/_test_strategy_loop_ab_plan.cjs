@@ -1,6 +1,6 @@
 #!/usr/bin/env node
 'use strict';
-// 零 DB 零网络单测：strategy-loop 每轮 A/B 回测方案规划器 ab-plan.cjs（v0.2.14）
+// 零 DB 零网络单测：strategy-loop 每轮 A/B 回测方案规划器 ab-plan.cjs（v0.2.15）
 const assert = require('assert');
 const fs = require('fs');
 const os = require('os');
@@ -130,7 +130,7 @@ check('ab-plan: loadRunProposals 排除 backlog/terminal，CLI 写 ab/plan.json/
   fs.rmSync(runDir, { recursive: true, force: true });
 });
 
-check('docs/config: ab-plan 接线（Lead 规划能力/配置/版本 0.2.14）', () => {
+check('docs/config: ab-plan 接线（Lead 规划能力/配置/版本 0.2.15）', () => {
   const cfg = JSON.parse(fs.readFileSync(path.join(ROOT, 'plugins/strategy-loop/config.default.json'), 'utf8'));
   assert.ok(cfg.team.abPlanning && cfg.team.abPlanning.enabled === true);
   assert.ok(cfg.team.abPlanning.script.includes('ab-plan.cjs'));
@@ -141,7 +141,7 @@ check('docs/config: ab-plan 接线（Lead 规划能力/配置/版本 0.2.14）',
   assert.strictEqual(cfg.team.abPlanning.requirePerPointTypeAttribution, true);
   assert.strictEqual(cfg.team.lead.plansBacktestDesign, true);
   const pj = JSON.parse(fs.readFileSync(path.join(ROOT, 'plugins/strategy-loop/.claude-plugin/plugin.json'), 'utf8'));
-  assert.strictEqual(pj.version, '0.2.14');
+  assert.strictEqual(pj.version, '0.2.15');
   for (const rel of ['plugins/strategy-loop/agents/loop-lead.md', 'docs/agent-playbooks/loop-lead.md',
     'plugins/strategy-loop/agents/loop-ab-executor.md', 'docs/agent-playbooks/loop-ab-executor.md',
     'plugins/strategy-loop/skills/daily/SKILL.md', 'plugins/strategy-loop/skills/daily/references/agent-contracts.md',
