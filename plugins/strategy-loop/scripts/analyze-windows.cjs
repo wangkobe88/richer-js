@@ -1,0 +1,570 @@
+#!/usr/bin/env node
+'use strict';
+/**
+ * 每日策略闭环：五窗基线摘要 + 全因子阈值扫描（182 跑，只读）。
+ *
+ * 用法（在 182 工作树内，service key）：
+ *   node plugins/strategy-loop/scripts/analyze-windows.cjs all \
+ *     --ids <w0Id>,<w1Id>,<w2Id>,<w3Id>,<w4Id> --keys w0,w1,w2,w3,w4 --out analysis.json
+ *   或 summary / scan 单独跑；--config 读取项目配置中的 run.analysis 默认参数。
+ *
+ * 输出包含：
+ *   - baseline：总体胜率 / ROI / 成本 / 净额 / 官方对账
+ *   - perWindow / perType（含分窗）
+ *   - funnel：BUY 信号数、成交信号数
+ *   - weakPointTypes：按阈值标出的胜率 / ROI 不佳类型（供后续因子过滤分析入口）
+ *   - factorScan：逐类型全因子阈值扫描候选（DROP/KEEP、逐窗、T1/T2+、top5/大涨误伤、候选级置换 p）
+ *
+ * 注意：静态扫描只用于提出候选方向，不构成落地依据；最终必须走引擎五窗 A/B。
+ * 纯函数（computeStats / scanCandidates / summarizeRounds）可在无 DB 单测中直接 require。
+ */
+const fs = require('fs');
+const path = require('path');
+
+const REPO_ROOT = process.env.RJ_ROOT || path.resolve(__dirname, '..', '..', '..');
+
+const EXCLUDED_KEYS = new Set([
+  'gmgnProfiledBuyerPct',
+  'highestPriceTimestamp',
+  'firstPriceBnb',
+  'currentPrice',
+]);
+const EXCLUDED_PATTERNS = [/^gmgnProfile/i, /^profileSnapshot/i];
+
+function num(v) {
+  return typeof v === 'number' && Number.isFinite(v) ? v : null;
+}
+
+function median(arr) {
+  const a = [...arr].filter((x) => Number.isFinite(x)).sort((x, y) => x - y);
+  if (!a.length) return null;
+  const m = Math.floor(a.length / 2);
+  return a.length % 2 ? a[m] : (a[m - 1] + a[m]) / 2;
+}
+
+function computeStats(rounds) {
+  const n = rounds.length;
+  const wins = rounds.filter((r) => r.pnl > 1e-9).length;
+  const pnl = rounds.reduce((s, r) => s + (Number(r.pnl) || 0), 0);
+  const cost = rounds.reduce((s, r) => s + (Number(r.cost) || 0), 0);
+  const rois = rounds.map((r) => (Number.isFinite(r.roiPct) ? r.roiPct : (r.cost > 0 ? (r.pnl / r.cost) * 100 : 0)));
+  const winP = rounds.filter((r) => r.pnl > 1e-9).map((r) => r.roiPct);
+  const lossP = rounds.filter((r) => r.pnl <= 1e-9).map((r) => r.roiPct);
+  const mean = (a) => (a.length ? a.reduce((s, x) => s + x, 0) / a.length : null);
+  return {
+    n,
+    wins,
+    winRatePct: n ? +(wins / n * 100).toFixed(2) : 0,
+    pnlBnb: +pnl.toFixed(6),
+    costBnb: +cost.toFixed(6),
+    roiPct: cost > 0 ? +(pnl / cost * 100).toFixed(2) : 0,
+    medianRoiPct: median(rois) === null ? null : +median(rois).toFixed(2),
+    meanRoiPct: mean(rois) === null ? null : +mean(rois).toFixed(2),
+    avgWinRoiPct: mean(winP) === null ? null : +mean(winP).toFixed(2),
+    avgLossRoiPct: mean(lossP) === null ? null : +mean(lossP).toFixed(2),
+  };
+}
+
+function flattenFactorSnapshot(meta) {
+  const out = {};
+  if (!meta || typeof meta !== 'object') return out;
+  const tf = meta.trendFactors;
+  if (tf && typeof tf === 'object') {
+    for (const [k, v] of Object.entries(tf)) {
+      if (typeof v === 'number' && Number.isFinite(v)) out[k] = v;
+    }
+  }
+  const snap = meta.pointType && meta.pointType.snapshot;
+  if (snap && typeof snap === 'object') {
+    for (const [k, v] of Object.entries(snap)) {
+      if (typeof v === 'number' && Number.isFinite(v)) {
+        if (!(k in out)) out[k] = v;
+        else if (out[k] !== v) out[`snap.${k}`] = v;
+      }
+    }
+  }
+  return out;
+}
+
+function buildTypeStats(rounds, windowKeys) {
+  const byType = new Map();
+  for (const r of rounds) {
+    const t = r.type || 'unknown';
+    if (!byType.has(t)) byType.set(t, []);
+    byType.get(t).push(r);
+  }
+  const out = [];
+  for (const [type, list] of byType) {
+    const perWindow = {};
+    for (const wk of windowKeys) {
+      const sub = list.filter((r) => r.windowKey === wk);
+      if (sub.length) perWindow[wk] = computeStats(sub);
+    }
+    out.push({ type, ...computeStats(list), perWindow });
+  }
+  out.sort((a, b) => b.pnlBnb - a.pnlBnb);
+  return out;
+}
+
+function summarizeRounds(rounds, windows, opts = {}) {
+  const windowKeys = windows.map((w) => w.key);
+  const perWindow = windows.map((w) => {
+    const sub = rounds.filter((r) => r.windowKey === w.key);
+    return { key: w.key, start: w.start, end: w.end, ...computeStats(sub) };
+  });
+  const overall = computeStats(rounds);
+  const sortedByPnl = [...rounds].sort((a, b) => b.pnl - a.pnl);
+  const top5 = sortedByPnl.slice(0, 5);
+  const top5Pnl = top5.reduce((s, r) => s + r.pnl, 0);
+  const totalPnl = overall.pnlBnb;
+  const concentration = {
+    top5PnlBnb: +top5Pnl.toFixed(6),
+    top5SharePct: Math.abs(totalPnl) > 1e-9 ? +(top5Pnl / totalPnl * 100).toFixed(2) : null,
+    top5: top5.map((r) => ({ token: r.token, type: r.type, windowKey: r.windowKey, pnl: +r.pnl.toFixed(6), roiPct: r.roiPct })),
+    bigWinnerCount: rounds.filter((r) => r.roiPct >= 100).length,
+    graduatedProxyNetBnb: null,
+  };
+  const tradedTokens = [...new Set(rounds.map((r) => r.token))];
+  const bigWinnerTokens = [...new Set(rounds.filter((r) => r.roiPct >= 100).map((r) => r.token))];
+  const weakCfg = opts.weakPointType || {};
+  const minRounds = num(weakCfg.minRounds) ?? 12;
+  const roiBelow = num(weakCfg.roiPctBelow) ?? 15;
+  const winRateBelow = num(weakCfg.winRateBelow) ?? 30;
+  const byType = buildTypeStats(rounds, windowKeys);
+  const weakPointTypes = byType
+    .filter((t) => t.n >= minRounds && (t.roiPct < roiBelow || t.winRatePct < winRateBelow || t.pnlBnb < 0))
+    .map((t) => ({
+      type: t.type, n: t.n, winRatePct: t.winRatePct, roiPct: t.roiPct, pnlBnb: t.pnlBnb,
+      reasons: [
+        ...(t.roiPct < roiBelow ? [`roiPct ${t.roiPct} < ${roiBelow}`] : []),
+        ...(t.winRatePct < winRateBelow ? [`winRatePct ${t.winRatePct} < ${winRateBelow}`] : []),
+        ...(t.pnlBnb < 0 ? [`pnlBnb ${t.pnlBnb} < 0`] : []),
+      ],
+      perWindow: t.perWindow,
+    }));
+  return { overall, perWindow, byType, concentration, tradedTokens, bigWinnerTokens, weakPointTypes };
+}
+
+function mulberry32(seed) {
+  let a = seed >>> 0;
+  return () => {
+    a |= 0; a = (a + 0x6D2B79F5) | 0;
+    let t = Math.imul(a ^ (a >>> 15), 1 | a);
+    t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t;
+    return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
+  };
+}
+
+function quantile(sorted, p) {
+  if (!sorted.length) return null;
+  const idx = Math.min(sorted.length - 1, Math.max(0, Math.floor(p * sorted.length)));
+  return sorted[idx];
+}
+
+function rateStats(rounds) {
+  return computeStats(rounds);
+}
+
+function candidateKey(k, side, t) {
+  return `${k}|${side}|${t}`;
+}
+
+function evaluateMask(rounds, key, side, t, baseStats, top5Ids, bigWinnerIds) {
+  const drop = [];
+  const keep = [];
+  for (const r of rounds) {
+    const v = r.factors ? r.factors[key] : undefined;
+    if (typeof v !== 'number' || !Number.isFinite(v)) continue;
+    const hit = side === 'low' ? v <= t : v >= t;
+    if (hit) drop.push(r); else keep.push(r);
+  }
+  if (!drop.length || !keep.length) return null;
+  const ds = computeStats(drop);
+  const ks = computeStats(keep);
+  const deltaRoiPt = +(ks.roiPct - baseStats.roiPct).toFixed(2);
+  const windowMap = new Map();
+  for (const r of drop) {
+    if (!windowMap.has(r.windowKey)) windowMap.set(r.windowKey, []);
+    windowMap.get(r.windowKey).push(r);
+  }
+  const windowDrop = [...windowMap.entries()].map(([windowKey, list]) => {
+    const st = computeStats(list);
+    const winRound = rounds.filter((r) => r.windowKey === windowKey);
+    return { windowKey, n: st.n, winRatePct: st.winRatePct, roiPct: st.roiPct, pnlBnb: st.pnlBnb, baselineRoiPct: computeStats(winRound).roiPct };
+  });
+  const windowsDropNegative = windowDrop.filter((w) => w.pnlBnb < 0).length;
+  const t1 = drop.filter((r) => r.ordinal === 1);
+  const t2 = drop.filter((r) => r.ordinal > 1);
+  const top5Drop = drop.filter((r) => top5Ids.has(r.signalId)).length;
+  const bigWinnerDrop = drop.filter((r) => bigWinnerIds.has(r.signalId)).length;
+  return {
+    key, side, threshold: t,
+    drop: { ...ds, dropN: ds.n },
+    keep: ks,
+    deltaRoiPt,
+    windowsDropNegative,
+    windowsWithDrop: windowDrop.length,
+    windowDrop,
+    t1Drop: t1.length ? computeStats(t1) : null,
+    t2Drop: t2.length ? computeStats(t2) : null,
+    top5Drop,
+    bigWinnerDrop,
+    score: +(deltaRoiPt + windowsDropNegative * 0.5 - top5Drop * 100 - bigWinnerDrop * 5).toFixed(4),
+  };
+}
+
+function scanType(roundsAll, opts = {}) {
+  const minTypeRounds = opts.minTypeRounds ?? 12;
+  const minDrop = opts.minDropRounds ?? 6;
+  const minKeep = opts.minKeepRounds ?? 10;
+  const maxCandidates = opts.maxCandidatesPerType ?? 25;
+  const permutations = opts.permutations ?? 300;
+  const permTopN = opts.permutationTopN ?? 10;
+  const seed = opts.seed ?? 1;
+  const rounds = roundsAll.filter((r) => r.factors && Number.isFinite(r.pnl) && r.cost > 0);
+  if (rounds.length < minTypeRounds) return null;
+  const base = computeStats(rounds);
+  const keySet = new Set();
+  for (const r of rounds) for (const k of Object.keys(r.factors)) keySet.add(k);
+  const usableKeys = [];
+  for (const k of keySet) {
+    if (EXCLUDED_KEYS.has(k) || EXCLUDED_PATTERNS.some((re) => re.test(k))) continue;
+    const vals = [];
+    for (const r of rounds) {
+      const v = r.factors[k];
+      if (typeof v === 'number' && Number.isFinite(v)) vals.push(v);
+    }
+    if (vals.length < 0.7 * rounds.length) continue;
+    if (new Set(vals).size < 6) continue;
+    usableKeys.push({ key: k, vals: vals.sort((a, b) => a - b) });
+  }
+  const sortedByPnl = [...rounds].sort((a, b) => b.pnl - a.pnl);
+  const top5Ids = new Set(sortedByPnl.slice(0, 5).map((r) => r.signalId));
+  const bigWinnerIds = new Set(rounds.filter((r) => r.roiPct >= 100).map((r) => r.signalId));
+  const allCandidates = [];
+  let masksTested = 0;
+  const thSet = [0.08, 0.16, 0.25, 0.34, 0.42, 0.5, 0.58, 0.66, 0.75, 0.84, 0.92];
+  for (const { key, vals } of usableKeys) {
+    const ths = [...new Set(thSet.map((p) => quantile(vals, p)).filter((x) => x !== null))];
+    for (const side of ['low', 'high']) {
+      for (const t of ths) {
+        masksTested++;
+        const c = evaluateMask(rounds, key, side, t, base, top5Ids, bigWinnerIds);
+        if (!c) continue;
+        if (c.drop.n < minDrop || c.keep.n < minKeep) continue;
+        allCandidates.push(c);
+      }
+    }
+  }
+  const filtered = allCandidates
+    .filter((c) => c.deltaRoiPt > 0 && c.drop.pnlBnb < 0)
+    .sort((a, b) => b.score - a.score || b.deltaRoiPt - a.deltaRoiPt)
+    .slice(0, maxCandidates);
+  // 候选级置换 p 值（只对 topN 做；不是全族 max-stat 校准，结果只作排序参考）
+  const rng = mulberry32(seed);
+  for (const c of filtered.slice(0, permTopN)) {
+    let ge = 0;
+    const shuffled = rounds.map((r) => ({ ...r }));
+    const size = c.drop.n;
+    for (let p = 0; p < permutations; p++) {
+      for (let i = shuffled.length - 1; i > 0; i--) {
+        const j = Math.floor(rng() * (i + 1));
+        [shuffled[i], shuffled[j]] = [shuffled[j], shuffled[i]];
+      }
+      const sample = shuffled.slice(0, size);
+      const rem = shuffled.slice(size);
+      const ks = computeStats(rem);
+      const delta = ks.roiPct - base.roiPct;
+      if (delta >= c.deltaRoiPt - 1e-9) ge++;
+    }
+    c.permutationP = +((ge + 1) / (permutations + 1)).toFixed(4);
+    c.permutationNote = `候选级置换 ${permutations} 次（全族 max-stat 未校准）`;
+  }
+  return {
+    n: rounds.length,
+    baseline: base,
+    keysScanned: usableKeys.length,
+    masksTested,
+    candidates: filtered,
+  };
+}
+
+function scanCandidates(rounds, opts = {}) {
+  const types = [...new Set(rounds.map((r) => r.type || 'unknown'))];
+  const perType = {};
+  for (const t of types) {
+    const sub = rounds.filter((r) => (r.type || 'unknown') === t);
+    const r = scanType(sub, opts);
+    if (r) perType[t] = r;
+  }
+  return { options: { ...opts }, perType };
+}
+
+function parseArgs(argv) {
+  const out = { cmd: argv[0] };
+  for (let i = 1; i < argv.length; i++) {
+    const a = argv[i];
+    if (a === '--ids') out.ids = argv[++i].split(',').map((s) => s.trim()).filter(Boolean);
+    else if (a === '--keys') out.keys = argv[++i].split(',').map((s) => s.trim()).filter(Boolean);
+    else if (a === '--out') out.out = argv[++i];
+    else if (a === '--config') out.config = argv[++i];
+    else if (a === '--min-type-rounds') out.minTypeRounds = Number(argv[++i]);
+    else if (a === '--min-drop') out.minDropRounds = Number(argv[++i]);
+    else if (a === '--min-keep') out.minKeepRounds = Number(argv[++i]);
+    else if (a === '--max-candidates') out.maxCandidatesPerType = Number(argv[++i]);
+    else if (a === '--permutations') out.permutations = Number(argv[++i]);
+    else if (a === '--perm-top-n') out.permutationTopN = Number(argv[++i]);
+    else if (a === '--seed') out.seed = Number(argv[++i]);
+    else if (a === '--help' || a === '-h') out.help = true;
+    else throw new Error(`未知参数: ${a}`);
+  }
+  return out;
+}
+
+function loadConfigDefaults(configFile) {
+  const files = [path.resolve(__dirname, '..', 'config.default.json')];
+  if (configFile) files.push(path.resolve(configFile));
+  const merged = {};
+  for (const f of files) {
+    if (!fs.existsSync(f)) continue;
+    const cfg = JSON.parse(fs.readFileSync(f, 'utf8'));
+    Object.assign(merged, cfg);
+  }
+  return merged;
+}
+
+async function fetchAll(mk) {
+  const out = [];
+  let cur = null;
+  for (;;) {
+    let q = mk();
+    if (cur) q = q.gt('id', cur);
+    const { data, error } = await q.order('id', { ascending: true }).limit(1000);
+    if (error) throw new Error(error.message);
+    if (!data || !data.length) break;
+    out.push(...data);
+    if (data.length < 1000) break;
+    cur = data[data.length - 1].id;
+  }
+  return out;
+}
+
+async function main() {
+  const args = parseArgs(process.argv.slice(2));
+  if (args.help || !args.cmd) {
+    console.log('用法：node analyze-windows.cjs all|summary|scan --ids id0,id1,... [--keys w0,w1,...] [--out analysis.json]');
+    return;
+  }
+  if (!['all', 'summary', 'scan'].includes(args.cmd)) throw new Error(`未知命令: ${args.cmd}`);
+  if (!args.ids || !args.ids.length) throw new Error('--ids 必填');
+
+  require(require.resolve('dotenv', { paths: [REPO_ROOT] })).config({ path: path.join(REPO_ROOT, 'config/.env') });
+  const { dbManager } = require(path.join(REPO_ROOT, 'src/services/dbManager.js'));
+  const { ExperimentStatsService } = require(path.join(REPO_ROOT, 'src/web/services/ExperimentStatsService.js'));
+  const { attributeRounds } = require(path.join(REPO_ROOT, 'scripts/tmp-round-pnl.cjs'));
+  const db = dbManager.getClient();
+  const svc = new ExperimentStatsService();
+  const keys = args.keys || args.ids.map((_, i) => `w${i}`);
+  if (keys.length !== args.ids.length) throw new Error('--keys 与 --ids 数量不一致');
+
+  const cfg = loadConfigDefaults(args.config);
+  const analysisCfg = (cfg.run && cfg.run.analysis) || {};
+  const windows = [];
+  const experimentMeta = {};
+  const allRounds = [];
+  const funnel = [];
+
+  for (let wi = 0; wi < args.ids.length; wi++) {
+    const expId = args.ids[wi];
+    const windowKey = keys[wi];
+    const expQ = await db.from('experiments').select('id,experiment_name,status,config').eq('id', expId).maybeSingle();
+    if (expQ.error) throw new Error(expQ.error.message);
+    if (!expQ.data) throw new Error(`实验不存在: ${expId}`);
+    const exp = expQ.data;
+    const bt = (exp.config && exp.config.backtest) || {};
+    windows.push({ key: windowKey, start: bt.startTime, end: bt.endTime });
+    experimentMeta[windowKey] = {
+      id: exp.id, name: exp.experiment_name, status: exp.status,
+      start: bt.startTime, end: bt.endTime, strategyId: exp.config && exp.config.strategyId,
+    };
+
+    const trades = await fetchAll(() => db.from('trades').select('*').eq('experiment_id', expId));
+    const engineOk = (t) => t.status === 'success' || t.trade_status === 'success';
+    const okTrades = trades.filter(engineOk);
+    const countQ = await db.from('strategy_signals').select('id', { count: 'exact', head: true })
+      .eq('experiment_id', expId).eq('signal_type', 'BUY');
+    const execCountQ = await db.from('strategy_signals').select('id', { count: 'exact', head: true })
+      .eq('experiment_id', expId).eq('signal_type', 'BUY').eq('executed', true);
+    if (countQ.error) throw new Error(countQ.error.message);
+    if (execCountQ.error) throw new Error(execCountQ.error.message);
+    const execSignals = await fetchAll(() => db.from('strategy_signals')
+      .select('id,token_address,token_symbol,created_at,executed,metadata')
+      .eq('experiment_id', expId).eq('signal_type', 'BUY').eq('executed', true));
+
+    const sigById = new Map();
+    const byTokenSigs = new Map();
+    for (const s of execSignals) {
+      const meta = s.metadata || {};
+      const pt = meta.pointType || {};
+      const rec = {
+        id: String(s.id),
+        token: String(s.token_address).toLowerCase(),
+        symbol: s.token_symbol || null,
+        at: Date.parse(s.created_at),
+        type: pt.type || 'unknown',
+        leg: (meta.signalGate && meta.signalGate.legId) || null,
+        factors: flattenFactorSnapshot(meta),
+        windowKey,
+        expId,
+      };
+      sigById.set(rec.id, rec);
+      if (!byTokenSigs.has(rec.token)) byTokenSigs.set(rec.token, []);
+      byTokenSigs.get(rec.token).push(rec);
+    }
+    for (const arr of byTokenSigs.values()) arr.sort((a, b) => a.at - b.at);
+
+    const used = new Set();
+    const sigOfTrade = new Map();
+    let unmatchedBuyTrades = 0;
+    for (const t of okTrades) {
+      if (t.trade_direction !== 'buy' && t.trade_direction !== 'BUY') continue;
+      if (!(Number(t.output_amount) > 0)) continue;
+      const tm = Date.parse(t.created_at || t.executed_at);
+      const arr = byTokenSigs.get(String(t.token_address).toLowerCase()) || [];
+      let best = null;
+      let bestD = Infinity;
+      for (const sig of arr) {
+        if (used.has(sig.id)) continue;
+        const d = tm - sig.at;
+        if (d >= -1500 && d <= 60000 && Math.abs(d) < Math.abs(bestD)) { best = sig.id; bestD = d; }
+      }
+      if (best) { used.add(best); sigOfTrade.set(t.id, best); }
+      else unmatchedBuyTrades++;
+    }
+
+    const tradesByToken = new Map();
+    for (const t of okTrades) {
+      const a = String(t.token_address).toLowerCase();
+      if (!tradesByToken.has(a)) tradesByToken.set(a, []);
+      tradesByToken.get(a).push(t);
+    }
+    const rounds = [];
+    let unmatchedRounds = 0;
+    let maxOfficialDiff = 0;
+    let mismatchTokens = 0;
+    const officialRets = [];
+    for (const [token, list] of tradesByToken) {
+      const part = attributeRounds(list, (buy) => {
+        const sidMeta = buy.metadata && buy.metadata.signalId;
+        const byTime = sigOfTrade.get(buy.id);
+        if (sidMeta && sigById.has(String(sidMeta))) return { type: String(sidMeta) };
+        return { type: byTime || 'unmatched' };
+      });
+      let roundPnl = 0;
+      for (const r of part.rounds) {
+        roundPnl += r.pnl;
+        const sid = r.type;
+        const sig = sigById.get(sid);
+        if (!sig) unmatchedRounds++;
+        const round = {
+          windowKey, expId, token,
+          type: sig ? sig.type : 'unmatched',
+          leg: sig ? sig.leg : null,
+          signalId: sig ? sid : null,
+          buyAt: sig ? new Date(sig.at).toISOString() : null,
+          pnl: r.pnl,
+          cost: r.cost,
+          roiPct: r.roiPct,
+          factors: sig ? sig.factors : null,
+        };
+        rounds.push(round);
+      }
+      try {
+        const official = svc.calculateTokenPnL(token, trades);
+        if (official) {
+          officialRets.push(official);
+          const offPnl = official.totalReceived + official.remainingCost - official.totalSpent;
+          const diff = Math.abs(roundPnl - offPnl);
+          if (diff > maxOfficialDiff) maxOfficialDiff = diff;
+          if (diff > 1e-6) mismatchTokens++;
+        }
+      } catch (_) { /* 单票对账失败只记录，不阻断摘要 */ }
+    }
+    rounds.sort((a, b) => (a.buyAt || '').localeCompare(b.buyAt || ''));
+    const ordMap = new Map();
+    for (const r of rounds) {
+      const k = r.token;
+      const n = (ordMap.get(k) || 0) + 1;
+      ordMap.set(k, n);
+      r.ordinal = n;
+    }
+    allRounds.push(...rounds);
+    const official = officialRets.length ? svc.calculateStatsFromReturns(officialRets) : null;
+    funnel.push({
+      windowKey, expId, totalBuySignals: Number(countQ.count || 0),
+      executedBuySignals: Number(execCountQ.count || 0),
+      executedRows: execSignals.length,
+      unmatchedBuyTrades, unmatchedRounds,
+      official: official ? {
+        totalTokens: official.totalTokens, profitCount: official.profitCount,
+        winRate: official.winRate, bnbChange: official.bnbChange, totalReturn: official.totalReturn,
+      } : null,
+      reconcile: { maxOfficialDiff: +maxOfficialDiff.toFixed(9), mismatchTokens },
+    });
+  }
+
+  const analysisOpts = {
+    minTypeRounds: args.minTypeRounds ?? analysisCfg.minTypeRounds,
+    minDropRounds: args.minDropRounds ?? analysisCfg.minDropRounds,
+    minKeepRounds: args.minKeepRounds ?? analysisCfg.minKeepRounds,
+    maxCandidatesPerType: args.maxCandidatesPerType ?? analysisCfg.maxCandidatesPerType,
+    permutations: args.permutations ?? analysisCfg.permutations,
+    permutationTopN: args.permutationTopN ?? analysisCfg.permutationTopN,
+    seed: args.seed ?? analysisCfg.seed,
+  };
+  // weakPointType 配置可来自项目配置（默认：样本>=12 且 ROI<15 或 胜率<30 或 净额为负）
+  const weakCfg = (cfg.run && cfg.run.weakPointType) || cfg.weakPointType || { minRounds: 12, roiPctBelow: 15, winRateBelow: 30 };
+  const summary = summarizeRounds(allRounds, windows, { weakPointType: weakCfg });
+  const scan = args.cmd === 'summary' ? null : scanCandidates(allRounds, analysisOpts);
+  const output = {
+    generatedAt: new Date().toISOString(),
+    repoRoot: REPO_ROOT,
+    commit: null,
+    experiments: experimentMeta,
+    windows,
+    funnel,
+    baseline: summary,
+    factorScan: scan,
+    notes: [
+      '静态扫描只用于候选筛选，不得作为落地依据；所有门/阈值/判据/卖腿改动必须走引擎五窗 A/B。',
+      'EXCLUDED_KEYS 用于排除已知前视/占位键；候选仍需逐项核对实盘 fire 帧可得性。',
+      'graduationProxyNetBnb 本版未计算，毕业误伤请在 A/B / 卖侧脚本中补核。',
+    ],
+  };
+  const json = JSON.stringify(output, null, 2);
+  if (args.out) {
+    const abs = path.resolve(args.out);
+    fs.mkdirSync(path.dirname(abs), { recursive: true });
+    fs.writeFileSync(abs, json + '\n');
+    console.log(`ANALYZE_OK ${abs}`);
+  } else {
+    console.log(json);
+  }
+  const s = summary.overall;
+  console.log(`BASELINE rounds=${s.n} wins=${s.wins} winRate=${s.winRatePct}% roi=${s.roiPct}% pnl=${s.pnlBnb}B cost=${s.costBnb}B`);
+  console.log(`WEAK_TYPES=${summary.weakPointTypes.map((w) => `${w.type}(${w.reasons.join(';')})`).join(' | ') || 'none'}`);
+  if (scan) {
+    for (const [t, v] of Object.entries(scan.perType)) {
+      console.log(`SCAN ${t} n=${v.n} masks=${v.masksTested} candidates=${v.candidates.length}`);
+    }
+  }
+}
+
+module.exports = {
+  computeStats, summarizeRounds, buildTypeStats, flattenFactorSnapshot,
+  scanType, scanCandidates, evaluateMask, mulberry32, EXCLUDED_KEYS,
+};
+
+if (require.main === module) {
+  main().catch((e) => { console.error('FATAL ' + (e.stack || e.message)); process.exit(1); });
+}

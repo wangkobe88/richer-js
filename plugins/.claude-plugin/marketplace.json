@@ -1,0 +1,14 @@
+{
+  "name": "richer-plugins",
+  "description": "richer-js 本地 Claude Code 插件集",
+  "owner": {
+    "name": "richer-js"
+  },
+  "plugins": [
+    {
+      "name": "strategy-loop",
+      "source": "./strategy-loop",
+      "description": "每日链上策略研究闭环：五窗回测 → 因子/卖侧分析 → 修改方案 → 交互确认或自动落定"
+    }
+  ]
+}

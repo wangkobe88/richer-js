@@ -1,0 +1,16 @@
+{
+  "name": "strategy-loop",
+  "displayName": "Strategy Loop",
+  "version": "0.1.0",
+  "description": "每日链上策略研究闭环：最近 10 天（5×48h）五窗基线、因子/卖侧分析、修改方案与 A/B 验证，支持 propose / interactive / auto 模式。",
+  "author": {
+    "name": "richer-js"
+  },
+  "keywords": [
+    "quant",
+    "trading",
+    "backtest",
+    "strategy",
+    "richer-js"
+  ]
+}

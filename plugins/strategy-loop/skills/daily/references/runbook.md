@@ -1,0 +1,256 @@
+# 每日策略闭环 · 运行手册（runbook）
+
+本文件给出精确命令与硬闸门。执行前先读 `docs/链上量化交易方法论.md` 和主 `SKILL.md`。
+
+## 0. 变量与配置
+
+从 `plugins/strategy-loop/config.default.json` 读取默认值；若 `.claude/strategy-loop.json` 存在则逐键覆盖（浅合并即可，嵌套项按需合并）。常用变量：
+
+- `HOST`（远程 182，默认 `ubuntu@43.153.196.182`）
+- `KEY`（默认 `/Users/nobody1/Downloads/clawbot.pem`）
+- `REMOTE_REPO`（默认 `/home/ubuntu/richer-js`）
+- `WT`（默认 `REMOTE_REPO` 的兄弟目录 `/home/ubuntu/richer-js-loop`；配置可覆盖）
+- `TEMPLATE_ID`（基线模板实验 id，配置 `baseline.templateExperimentId` 或 `--template`）
+- `RUN_ID`（默认 `loop-<UTC YYYYMMDD-HHMMZ>`）
+- `LOCAL_RUN_DIR` = `logs/strategy-loop/<RUN_ID>`（本地）
+- `COMMIT` = 本地 `origin/main` 的完整 sha（预检确认本地 `HEAD == origin/main`）
+
+所有 ssh 命令写死 `-i "$KEY" -o StrictHostKeyChecking=no -o ConnectTimeout=15 -o ServerAliveInterval=15`。macOS zsh 下不要把 ssh 选项放字符串变量再 `$S` 展开（不会分词）——直接写全或使用数组。
+
+## 阶段 A：五窗基线
+
+### A1. 本地计划与状态
+
+```bash
+mkdir -p logs/strategy-loop/<RUN_ID>
+node plugins/strategy-loop/scripts/plan-windows.cjs --anchor now --windows 5 --hours 48 --out logs/strategy-loop/<RUN_ID>/plan.json
+node plugins/strategy-loop/scripts/run-state.cjs init --run-id <RUN_ID> --mode <mode> --plan logs/strategy-loop/<RUN_ID>/plan.json
+```
+
+`plan.json` 给出 `w0`（最新）…`w4`（最早）的 `start` / `end` ISO 时间。若 `--dry-run`，到此打印计划并停止。
+
+### A2. 182 隔离工作树与预检
+
+```bash
+ssh -i <KEY> -o StrictHostKeyChecking=no -o ConnectTimeout=15 <HOST> "
+  set -e
+  cd <REMOTE_REPO>
+  git fetch origin main
+  if [ ! -d <WT> ]; then git worktree add --detach <WT> <COMMIT>; fi
+  cd <WT>
+  git checkout --detach <COMMIT>
+  test \"\$(git rev-parse HEAD)\" = \"<COMMIT>\"
+  test -e node_modules || ln -s <REMOTE_REPO>/node_modules node_modules
+  mkdir -p logs
+  echo WT_READY \$(git rev-parse --short HEAD)
+"
+```
+
+注意：如果工作树已有已跟踪改动，先检查是否是并行会话的未提交内容，**不得 checkout -- 强丢**；停止并让用户处理。若工作树被旧跑批占用，等结束或换配置的新 WT。
+
+预检（读取基线模板、版本、是否有 backtest 在跑）：
+
+```bash
+ssh ... "cd <WT> && LOOP_HEAD=\$(git rev-parse --short HEAD) node plugins/strategy-loop/scripts/inspect-baseline.cjs --template <TEMPLATE_ID>"
+```
+
+硬断言：
+- `runningBacktests` 为空；
+- `template.trading_mode === 'backtest'`，模板 `backtest.startTime/endTime` 存在且不是 source/case 通道（`tmp-mm-set-window.cjs` 会再断言）；
+- 记录 `versions.pointType`（如 `PT278`）、`versions.factorPrebuy`（如 `FP140`）、`versions.sellPointType`（如 `SPT6`）、`pack.name` / `pack.version`（期望主包版本串 `v${pack.version}`）；
+- 有效激活类型 `template.effectiveActiveTypes` 应包含配置 `baseline.expectedActivation`（若配置了）；如不一致，先核对配置或显式传 `--point-types`（不得默认硬闯）。
+- 把结果写入 `state.baseline.versions`、`state.baseline.pack`、`state.baseline.template`。
+
+### A3. 克隆 5 条实验并写入窗口
+
+对 `w0`…`w4` 逐条：
+
+```bash
+# 1) 克隆模板（保留当前策略包与配置；若配置 baseline.pointTypes 非空则追加 --point-types <列表>）
+ssh ... "cd <WT> && node scripts/clone-experiment.cjs --src <TEMPLATE_ID> --name loop-<RUN_ID>-<wkey> --desc 'daily strategy loop <RUN_ID> <wkey>' [--point-types <list>]"
+# 从输出解析 NEW_ID=<uuid>
+
+# 2) 写入窗口（只能在从未跑过的克隆行上执行；脚本写前/写后都有断言）
+ssh ... "cd <WT> && node scripts/tmp-mm-set-window.cjs <NEW_ID> <startISO> <endISO> loop-<RUN_ID>-<wkey> 'daily strategy loop <RUN_ID> <wkey>'"
+# 必须看到 SET_WINDOW_OK
+```
+
+把 `{w0: id, ...}` 写入 `state.baseline.expIds`。若在某一步失败，中断并记录 state；已建但未跑的 stopped 空行保留（不要删）。
+
+### A4. 跑五窗回测（182 后台）
+
+```bash
+ssh ... "cd <WT> && setsid nohup env EXPECT_FP=<FP> MAX_CONCURRENT=<n> FROZEN_MODE=<mode> \
+  node scripts/run-backtests-parallel.cjs <COMMIT> loop-<RUN_ID> <timeoutSec> <PT> v<packVersion> <id0> <id1> <id2> <id3> <id4> \
+  > logs/run-parallel-loop-<RUN_ID>.out 2>&1 < /dev/null &"
+```
+
+等待期间可多次短轮询（每次 2~3 分钟，打印进度，避免远端静默超时）：
+
+```bash
+ssh ... "cd <WT> && tail -n 12 logs/run-parallel-loop-<RUN_ID>-summary.txt 2>/dev/null || true; \
+  grep -q 'PARALLEL_DONE' logs/run-parallel-loop-<RUN_ID>-summary.txt 2>/dev/null && echo DONE || echo RUNNING"
+```
+
+跑完后逐条读 `logs/run-parallel-loop-<RUN_ID>-<id>-done.txt`，硬断言：
+- `RC=0`、`ERROR=0 WRITE_FAIL=0 GATE_EXC=0`；
+- 日志有「收益统计已写入」；
+- 引擎横幅 / done 文件含期望 `<PT>` 与 `v<packVersion>`；
+- 若任一项不满足 → 记 state 失败并停止，**不得**进入分析与落定。
+
+### A5. 基线分析
+
+```bash
+ssh ... "cd <WT> && mkdir -p logs/strategy-loop/<RUN_ID> && \
+  node plugins/strategy-loop/scripts/analyze-windows.cjs all \
+    --ids <id0>,<id1>,<id2>,<id3>,<id4> --keys w0,w1,w2,w3,w4 \
+    --config plugins/strategy-loop/config.default.json \
+    --out logs/strategy-loop/<RUN_ID>/analysis.json"
+ssh ... "cat <WT>/logs/strategy-loop/<RUN_ID>/analysis.json" > logs/strategy-loop/<RUN_ID>/analysis.json
+node plugins/strategy-loop/scripts/run-state.cjs set --state logs/strategy-loop/<RUN_ID>/state.json \
+  --key analysis --value-json '{"file":"logs/strategy-loop/<RUN_ID>/analysis.json"}'
+```
+
+检查输出：`baseline.overall`、`perWindow`、`byType`、`weakPointTypes`、`funnel`、`factorScan`。确认每个实验 `funnel[].reconcile.mismatchTokens === 0`（有差异要停下来核对口径）。
+
+### A6. 金狗漏买扫描（双入口之一）
+
+对配置 `run.goldenDog.scanWindows` 中的每个窗口（缺省 `w0,w1`；`all` 表示五个窗口）：
+
+```bash
+ssh ... "cd <WT> && node scripts/golden-dog-miss/run.mjs --window <startISO> <endISO> \
+  --pack <pack.name> --min-gain <minGain> --exclude-cat <excludeCat> --deep"
+```
+
+输出目录会打印 `== 输出 == <WT>/scripts/golden-dog-miss/data/<ts>/`；把 `golden-dogs.json` 与 `report.md` 拉回 `logs/strategy-loop/<RUN_ID>/golden-dog-<wkey>/`：
+
+```bash
+ssh ... "cat <OUT_DIR>/golden-dogs.json" > logs/strategy-loop/<RUN_ID>/golden-dog-<wkey>/golden-dogs.json
+ssh ... "cat <OUT_DIR>/report.md" > logs/strategy-loop/<RUN_ID>/golden-dog-<wkey>/report.md
+```
+
+分析：统计各窗 B / C / D（尤其 D4）数量与拒因（primary / sole），列出误伤好票名单；结合当前策略判断是“该买没买”还是合理过滤。
+
+## 阶段 B：实现候选改动
+
+前提：已完成机制审查，收到用户批准（interactive）或处于 auto 模式；本地仓库已跟踪文件干净、HEAD == origin/main。
+
+### B1. 改动落点
+
+- **门臂 / policy（`gate_arm` / `policy_change`）**：
+  - 先查是否已有同义臂；优先复用现有 FA 键，在 `src/market-analysis/factor-pre-buy-check.js` 增补臂定义（按现有风格：条件、null/缺失语义、`FACTOR_PREBUY_VERSION` bump 及注释），在 `src/market-analysis/point-type-router.js` 对应类型 `policy.factorCheckArmActivate` 末尾追加臂名并 bump `POINT_TYPE_VERSION`。
+  - 不碰主包买腿 / 触发判据；不把过滤写进触发腿。
+- **判据调整（`criterion_change`）**：
+  - 改 `point-type-router.js` 类型判据（bump PT），并同步主包对应买腿 condition（部署脚本/包内腿），**两层同文**；检查 age 子句与 FA preFilter 并集；跑 `_test_point_type_router` / `_test_reentry_leg` 等相关单测。
+- **卖腿配置（`sell_leg_config`）**：按位置 id 末位追加、确认窗 / 冷却 / 硬出口规则；先检查与现有腿的优先级互动。
+- **新 pointType / 新 FA 键**：`auto` 模式默认不允许自动落定（`decide.cjs` 会 hold）；需用户明确批准并走完整开发、单测、白名单与 A/B。
+- 遵守 `CLAUDE.md` 的所有机制红线（未知因子 fail-fast、无 Date.now、FA 因子表字面量禁止对象展开、新键登记白名单、零 DB 零网络单测等）。
+
+### B2. 单测与提交
+
+- 跑相关单测（至少改到的模块对应 `test/_test_*.cjs`；零 DB 零网络；单测串行跑）。
+- 检查 `git diff` 只含本提案改动；不要夹带无关文件。
+- 提交并推送（interactive 已在方案阶段确认；auto 由模式授权）：
+
+```bash
+git add <改动文件...> && git commit -m "strategy-loop(<RUN_ID>): <一句话方案>" && git push
+```
+
+提交后记录 `CANDIDATE_COMMIT=$(git rev-parse HEAD)` 放入 state。若 push 失败，停止并报告，不要用未推送提交跑远程。
+
+## 阶段 C：五窗 A/B 验证
+
+### C1. 生成对照 / 实验臂实验
+
+原则：**两臂同提交、同窗口、同模板激活表，除唯一变量外全部一致**。
+
+- 若候选改动改变了代码 / 注册表 / 因子门版本：对照臂与实验臂都必须从 `CANDIDATE_COMMIT` 建实验（不能拿旧提交的基线当对照）。
+- 若只是策略库包部署且代码提交不变：可用基线实验作对照；如不确定，一律在新提交上各跑 5 条对照 + 5 条实验（更贵但更稳）。
+- 实验臂通过临时策略包 / 实验级 policy / 注册表修改体现**唯一**变量；若引擎只支持代码改动，则把开关放在实验配置或临时包中，或用现有 `deploy-factor-generation-pack.cjs` 生成对拍包。避免在同一实验里叠两个变量。
+- 实验命名：`loop-<RUN_ID>-ctl-w*` 与 `loop-<RUN_ID>-trt-w*`；清除旧窗口残留，核对有效激活表。
+
+在 182 新提交工作树（`git checkout --detach <CANDIDATE_COMMIT>` + HEAD/版本断言）中为两臂各建 5 条并写入五窗，然后按阶段 A4 跑批（可先跑对照），跑完检查每个 done 文件。
+
+### C2. 汇总与对比
+
+分别对对照组与实验组运行：
+
+```bash
+ssh ... "cd <WT> && node plugins/strategy-loop/scripts/analyze-windows.cjs summary \
+  --ids <ctl0>,<ctl1>,<ctl2>,<ctl3>,<ctl4> --keys w0,w1,w2,w3,w4 \
+  --out logs/strategy-loop/<RUN_ID>/ctl-summary.json"
+ssh ... "cd <WT> && node plugins/strategy-loop/scripts/analyze-windows.cjs summary \
+  --ids <trt0>,<trt1>,<trt2>,<trt3>,<trt4> --keys w0,w1,w2,w3,w4 \
+  --out logs/strategy-loop/<RUN_ID>/trt-summary.json"
+```
+
+把两份 JSON 拉回本地；构造 `integrity.json`（两组合并检查）：
+
+```json
+{"errorCount":0,"writeFailCount":0,"gateExceptionCount":0,"buySignalUnmatched":0}
+```
+
+本地：
+
+```bash
+node plugins/strategy-loop/scripts/compare-ab.cjs \
+  --control logs/strategy-loop/<RUN_ID>/ctl-summary.json \
+  --treatment logs/strategy-loop/<RUN_ID>/trt-summary.json \
+  --integrity logs/strategy-loop/<RUN_ID>/integrity.json \
+  --out logs/strategy-loop/<RUN_ID>/ab.json
+```
+
+检查 `ab.json`：`overall`、`windows`、`volumeDropPct`、`top5Miss`、`bigWinnerMiss`、`graduationMiss`（代理，如能从卖腿确认毕业误伤则覆盖）。把 `proposal.ab` 写成 `ab.json` 内容并存入 state / 提案文件。
+
+## 阶段 D：决策与落定
+
+### D1. 决策
+
+- `interactive`：向用户用 ROI / 胜率为主列展示对照 vs 实验（含逐窗、缩量、top5 误伤），用 `AskUserQuestion` 确认落定 / 否决 / 保留观察。
+- `auto`：写 proposal JSON（至少 `type`, `mechanism`, `ab`）然后：
+
+```bash
+node plugins/strategy-loop/scripts/decide.cjs \
+  --proposal logs/strategy-loop/<RUN_ID>/proposal.json \
+  --config <merged-config.json> > logs/strategy-loop/<RUN_ID>/decision.json
+# 退出码：0=land，10=reject，11=hold_for_user；保留输出 JSON
+```
+
+`hold_for_user` 只写报告，不落定；`reject` 记录理由并确保候选改动不生效（若改了代码，提交回退或保持臂未激活/未部署，并在报告注明）。
+
+### D2. 落定清单（仅 decision=land 或用户批准）
+
+1. **台账**：在 `docs/交易策略改进与Case台账.md` 追加 T 编号条目（先查现有最大编号；格式按 7.4 模板）；若涉及作弊 / 买点 / 金狗 case 同步对应台账（CD / BP / JG / LAT）。更新 `docs/当前最优买卖策略.md` 快照。
+2. **版本 / 部署**：
+   - 代码 / 注册表改动已 commit+push；在 182 主树（或按部署流程隔离树）确认主树干净与 HEAD 包含本次提交、版本打印断言；
+   - 若涉及策略包：先 dry-run：
+     ```bash
+     ssh ... "cd <WT> && node scripts/deploy-trading-strategy.cjs"
+     ```
+     检查 dry-run 关键输出 / validatePack 通过，再 `--commit`；记录部署版本。不得盲部署。
+   - 若配置 `autoDecision.autoDeployStrategyPack=false` 或用户未批准部署 → 只留代码/台账并报告未部署。
+3. **实盘重启**：默认不自动重启。除非配置 `autoDecision.autoRestartLive=true` 且用户明确授权；否则报告「实盘进程重启后生效（当前进程仍载旧版本）」。
+4. **记忆 / 文档**：必要时更新 auto-memory 的长期纪律/基线 id；不要把实验数字写进 CLAUDE.md。提交并推送文档 / 代码（若 `autoPush=false` 则只提交本地并报告）。
+5. **实验保留**：所有实验行保留；禁止删除有数据实验。需要清理时走清单-归档-删除-回读四步且必须用户裁定。
+6. 更新 state：`landing = {commit, pushed, deployed, packVersion, ledgerFiles, liveRestartRequired, liveRestarted}`。
+
+## 阶段 E：报告与收尾
+
+生成 `logs/strategy-loop/<RUN_ID>/report.md`，内容按主 SKILL.md 第 8 节。把核心表格贴回用户回复：
+
+- 五窗基线（胜率 / ROI 为主）；
+- weakPointTypes 与金狗漏买摘要；
+- 提案机制与静态依据；
+- A/B 逐窗与总体、完整性；
+- 决策结果与下一步。
+
+## 不可做清单（违反即停）
+
+- 本地跑重查询 / 回测 / 全表聚合；182 以外跑部署或写库。
+- 不跑完整性三条 / 买信号未匹配 / FIFO 对账就落定。
+- 用静态候选数字当预期收益；用买后 / 卖后信息进因子或门。
+- 一次实验叠多个变量；触发腿与判据不同文；老触发 + 新判据。
+- 遇实现困难擅自改策略定义；加兜底掩盖问题。
+- 删除有数据的实验行；改历史 ticks；跳过 DDL 先于代码。
+- 未授权操作实盘 / 自动重启实盘；在测试阶段开真实交易。
+- auto 模式绕开 `decide.cjs` 结果自行落定。

@@ -1,0 +1,80 @@
+# strategy-loop（Claude Code 插件）
+
+每日链上策略研究闭环：基于最近 **10 天（5 个连续 48h 窗口）** 跑五窗基线 → 按 pointType 做胜率 / ROI 健康检查（不佳类型自动进入因子过滤分析）→ 结合近期金狗漏买扫描 → 产出策略修改方案 → 交互确认或自动决策 → 五窗 A/B → 落定（代码 / 注册表 / 策略包 / 台账 / 基线）。
+
+## 安装（本地插件市场）
+
+```bash
+claude plugin validate plugins/strategy-loop
+claude plugin marketplace add /Users/nobody1/Desktop/Codes/richer-js/plugins
+claude plugin install strategy-loop@richer-plugins
+claude plugin list
+```
+
+或在仓库根目录单次会话加载：
+
+```bash
+claude --plugin-dir ./plugins/strategy-loop
+```
+
+（`--plugin-dir` 必须指向插件根目录，不是 marketplace 根目录。）
+
+## 启动
+
+会话里输入：
+
+```
+/strategy-loop:daily --mode interactive
+```
+
+常用参数：
+
+- `--mode propose`：只分析并出修改方案，不改代码 / 不部署。
+- `--mode interactive`（缺省）：分析后与用户逐项确认是否实现 / A/B / 落定。
+- `--mode auto`：把决策权交给流程；按 `scripts/decide.cjs` 的自动决策规则直接落定或否决，`hold_for_user` 不落定。默认不自动重启实盘进程。
+- `--entry both|backtest|golden-dog`（缺省 `both`）：`both` = 全窗回测 + pointType 健康检查 + 近期金狗漏买；`backtest` = 只从全窗回测出发；`golden-dog` = 基于已有五窗基线（`--baseline-ids` 或配置 `baseline.existingIds`）从全窗尤其近期金狗漏买出发。
+- `--anchor 2026-12-20T12:00:00Z`：自定义窗口结束锚点；缺省当前 UTC 向下取整到小时。
+- `--run-id <id>` / `--resume`：指定或续跑某次 run（状态在 `logs/strategy-loop/<runId>/state.json`）。
+- `--template <expId>`：覆盖基线模板实验 id。
+- `--baseline-ids w0,w1,w2,w3,w4`：`golden-dog` 入口使用的已有五窗基线实验 id。
+- `--dry-run`：只生成窗口计划与状态文件，不跑远程。
+
+## 每日流程
+
+1. **五窗基线**：182 隔离工作树 checkout 当前 `origin/main` → 从基线模板克隆 5 条回测实验 → 写入最近 5×48h 窗口 → 回测 → 完整性三条检查 → `analyze-windows.cjs` 输出总体 / 逐窗 / 分 pointType / 漏斗 / 全因子扫描。
+2. **双入口**：
+   - **pointType 健康检查**：任何样本足够的类型出现 ROI / 胜率不佳或净额为负 → 自动进入该类型的因子过滤分析（扫描候选 + 机制审查）。
+   - **金狗漏买扫描**：默认扫描最近两窗（可配为全部窗）的 `golden-dog-miss --deep`，优先看 B（门链拒）/ C（过门未成交）/ D4（重放命中未成交）。
+3. **候选 → 提案**：先写机制再写数据；排除前视键 / 纯扫线 / 误伤大赢家 / 已否证方向；每天最多选 `run.maxCandidatesToTestPerRun` 个候选做单变量 A/B。
+4. **A/B**：同提交、同窗口、同模板激活表；对照 vs 实验各五窗；`compare-ab.cjs` 生成逐窗对比、缩量、top5/大赢家误伤与完整性对象。
+5. **决策与落定**：`propose` 只报告；`interactive` 由用户确认；`auto` 由 `decide.cjs` 判定（`land` / `reject` / `hold_for_user`）。落定包含版本、台账、当前最优策略快照、策略包部署、提交推送；实盘进程默认不自动重启。
+
+## 配置
+
+默认配置：`plugins/strategy-loop/config.default.json`。
+项目覆盖（可选）：`.claude/strategy-loop.json`（同结构覆盖；ssh 主机 / 密钥 / 模板实验 id / 窗口数 / 扫描参数 / 自动决策门槛等）。
+
+重点字段：
+
+- `baseline.templateExperimentId`：用来克隆配置的基线回测模板（须存在且为 `backtest`；定时检查，失效则改配置）。
+- `run.weakPointType`：`{minRounds, roiPctBelow, winRateBelow}`，触发不佳类型因子过滤分析的阈值。
+- `run.goldenDog`：`{enabled, scanWindows, minGain, excludeCat, deep}`。
+- `autoDecision`：自动落定门槛与开关（`autoPush` / `autoDeployStrategyPack` / `autoRestartLive`）。
+
+## 脚本
+
+- `scripts/plan-windows.cjs`：纯本地窗口计算。
+- `scripts/run-state.cjs`：run 状态管理（可续跑 / 审计）。
+- `scripts/inspect-baseline.cjs`：182 只读预检（版本、模板、策略包、在跑回测）。
+- `scripts/analyze-windows.cjs`：182 只读分析（基线摘要 + 分类型 + 全因子扫描 + 弱类型标记）。
+- `scripts/compare-ab.cjs`：对照 / 实验五窗对比（产出 proposal.ab）。
+- `scripts/decide.cjs`：auto 模式自动决策策略（纯函数）。
+
+## 纪律
+
+完整方法论与红线见 `docs/链上量化交易方法论.md` 与插件内 `skills/daily/SKILL.md` / `references/runbook.md`。要点：
+
+- 所有重查询 / 回测只在远程 182 跑；本地只做轻量脚本与文件编辑。
+- 静态扫描只是候选线索；决策依据必须来自引擎级五窗同窗单变量 A/B + 完整性三条全 0。
+- 绝不删除有数据的实验；绝不改策略定义绕过实现困难；绝不加兜底掩盖问题。
+- 未授权不操作实盘 / 不自动重启实盘。

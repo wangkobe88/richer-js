@@ -1,0 +1,86 @@
+{
+  "remote": {
+    "host": "ubuntu@43.153.196.182",
+    "keyFile": "/Users/nobody1/Downloads/clawbot.pem",
+    "repoPath": "/home/ubuntu/richer-js",
+    "worktreeBase": "/home/ubuntu",
+    "worktreePath": "/home/ubuntu/richer-js-loop",
+    "nodeBin": "/usr/local/bin/node"
+  },
+  "windows": {
+    "count": 5,
+    "hours": 48,
+    "anchorMode": "floorHour"
+  },
+  "baseline": {
+    "templateExperimentId": "b547ca5a-6140-47d6-8a5f-e44277fce6b5",
+    "existingIds": null,
+    "pointTypes": null,
+    "expectedActivation": [
+      "normal",
+      "high_hold_retail",
+      "mm_early_confirm",
+      "market_maker_late_pit",
+      "market_maker_rhythm_pit",
+      "market_maker_regular_pit"
+    ],
+    "initialBalance": 100,
+    "cards": 4,
+    "perCardBnb": 0.05,
+    "runner": {
+      "maxConcurrent": 1,
+      "timeoutSec": 43200,
+      "frozenMode": "auto"
+    }
+  },
+  "run": {
+    "entry": "both",
+    "stateDir": "logs/strategy-loop",
+    "maxCandidatesToTestPerRun": 1,
+    "maxProposalsPerRun": 2,
+    "analysis": {
+      "minTypeRounds": 12,
+      "minDropRounds": 6,
+      "minKeepRounds": 10,
+      "maxCandidatesPerType": 25,
+      "permutations": 300,
+      "permutationTopN": 10,
+      "seed": 1
+    },
+    "weakPointType": {
+      "minRounds": 12,
+      "roiPctBelow": 15,
+      "winRateBelow": 30
+    },
+    "goldenDog": {
+      "enabled": true,
+      "scanWindows": ["w0", "w1"],
+      "minGain": 500,
+      "excludeCat": "wash,high_mcap_wash,pump_dump",
+      "deep": true
+    }
+  },
+  "autoDecision": {
+    "requireMechanism": true,
+    "allowedTypes": [
+      "gate_arm",
+      "policy_change",
+      "criterion_change",
+      "sell_leg_config"
+    ],
+    "allowNewPointType": false,
+    "allowNewFactorCode": false,
+    "minDeltaRoiPt": 1.0,
+    "minTreatmentRoiPct": 15.0,
+    "minWindowsImproved": 4,
+    "maxWindowRoiDropPt": 3.0,
+    "maxTop5Miss": 0,
+    "maxGraduationMiss": 0,
+    "requireIntegrityZeros": true,
+    "maxVolumeDropPct": 50,
+    "maxProposalsLandedPerRun": 1,
+    "autoPush": true,
+    "autoDeployStrategyPack": true,
+    "autoRestartLive": false
+  }
+}
