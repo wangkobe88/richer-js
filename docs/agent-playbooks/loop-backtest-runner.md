@@ -37,3 +37,7 @@
 - 接受 Lead / 消息总线的 `task_assign` / `review_request` / `ab_request` / `rework_request`；开始时 `team-bus inbox --run-dir "$RUN_DIR" --agent <role> --json` 并 `ack`。
 - 完成后用原生 `SendMessage` 与 `team-bus send --from <role> --to loop-lead --type <proposal_ready|review_result|ab_result|status|blocker> --payload-file <输出文件>` 双通道通知 Lead（及请求方）；关键结果同时落契约输出文件。
 - 需要澄清发 `question` 给 Lead；阻塞发 `blocker`；不要等主会话转发。Lead 用 `team-loop.cjs tick` 驱动下一动作。
+
+- [2026-12-21] [loop-20261220-1355Z] 窗口模板找不到时可用基线 w0（同配置/同窗口）作 clone 源，再用 `tmp-mm-set-window` 回读断言；所有实验 id/窗口/批次记录写入 ab.experiments 与 discarded。
+- [2026-12-21] [loop-20261220-1355Z] `WRITE_FAIL=1` 常见于瞬断 `fetch failed`（因子卖出过滤拦截行落库失败已吞）：严格判 rc=1 停下，保留旧行，不删；只对失败窗全新克隆同窗口/同 commit/同 pack 单任务重跑（`--tag` 加后缀），干净 0/0/0 后并入 summary。
+- [2026-12-21] [loop-20261220-1355Z] combo 五窗 A/B 必须同时跑 `analyze-windows summary` 后按 pointType 拆解（`baseline.byType` 或 targetRows）= 目标类型 n/胜率/ROI/净额 + recent + 非目标类型 identical 对比；仅看 overall 会漏掉同票跨类型 spillover 与类型级 ROI 稀释。

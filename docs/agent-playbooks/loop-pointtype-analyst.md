@@ -48,3 +48,12 @@
 - 接受 Lead / 消息总线的 `task_assign` / `review_request` / `ab_request` / `rework_request`；开始时 `team-bus inbox --run-dir "$RUN_DIR" --agent <role> --json` 并 `ack`。
 - 完成后用原生 `SendMessage` 与 `team-bus send --from <role> --to loop-lead --type <proposal_ready|review_result|ab_result|status|blocker> --payload-file <输出文件>` 双通道通知 Lead（及请求方）；关键结果同时落契约输出文件。
 - 需要澄清发 `question` 给 Lead；阻塞发 `blocker`；不要等主会话转发。Lead 用 `team-loop.cjs tick` 驱动下一动作。
+
+- [2026-12-21] [loop-20261220-1355Z] 对右尾依赖型 pointType（本类型 16 大赢家贡献 +6.82B、非 big ROI -5.48%），近期亏损优先用「事前可识别的早买结构劣化门」做大幅收紧，而不是只做小幅单因子微调；单个强门控（wave14/fbr/micro/floor/blknet）与组合强门控都能同时保留全部 top5/bigWinner。
+- [2026-12-21] [loop-20261220-1355Z] 高胜率子集（blkNetBuyRatioPct>99.17：57% 胜/ROI30.3%，近期 58%/+19%）往往伴随 80%+ 缩量和 13/16 大赢家丢失，不能只报胜率/ROI；必须同时报缩量、bigWinnerDrop、整体 PnL 与阈值悬崖（本阈值距 GEORGE 99.24 仅 0.07）。
+
+- [2026-12-21] [loop-20261220-1355Z] HHR 这类右尾依赖型（毕业 6 回合占净额 69.5%，非 big 91 回合 ROI +1.63%）在近期无毕业窗里，强力门控应优先选「全窗/近期/逐窗/T1/T2+ 全负 + bigWinnerDrop=0/top5Drop=0 + 覆盖率 100%」的因子：本轮 anchor15sMaxBuyBnb / firstBlockBuyShare / top2HolderCircPct / burstWaveBuyBnb 四条；同等 
+- [2026-12-21] [loop-20261220-1355Z] 扫描 top 候选里的 SinceFirstBigBuy08 家族（tradedBlkCount/tradesPerSec/buyVolume/launchTo/tokenAge）本轮覆盖 71.6%（29/102 null 且 null 组 ROI +21.65% 正收益）：实盘 fail-open 会保留这 29 个正收益回合，静态 KEEP 的非 null 口径会高估效果，且 tradedBlkCount<=41 阈值紧贴大赢家
+
+- [2026-12-21] [loop-20261220-1355Z] 薄样本类型被用户要求「更激进修改」时，优先用单因子现成显式激活臂拦近期亏损子结构（reboundFromLow5sPct / launchPullbackN），同时并列 cardQuota 0.5 与 active:false 作分工明确的激进档位；不要用固定快止损——逐 tick 回放会砍全窗毕业右尾（late_pit −10% stop 把 PnL 2.013→1.206B）。
+- [2026-12-21] [loop-20261220-1355Z] 近期亏损归因必须拆买点/卖侧：逐票拉全部 sell 信号（含 blocked 行）可见 strong_downtrend_hold/famous_hold/smart_hold 延迟了停损/锁利，但假设放行首个被拦信号在全窗是负的（−0.400B / −0.071B），说明卖门是右尾代价而非可单点关闭的缺陷，应优先买侧门控。

@@ -90,3 +90,7 @@ strategy-loop 的 **Team Lead**。向 Boss 汇报只是职责之一；核心是*
 
 - 每次迭代选择 **3–5 轮 A/B 实验**（按机制合理性与潜在收益排序选最合理的提案），避免流程过长；未入选提案留 backlog / 下一轮，不得删除。
 - 单变量纪律不变；A/B 通过后落定代码/台账/策略包，最终是否上线实盘由 Boss 决定。
+
+- [2026-12-21] [loop-20261220-1355Z] 每轮 A/B 派发前先用 `ab-plan.cjs` 生成 `ab/plan.json`：互斥 pointType 提案合并 combo（按 pointType 拆解 + 非目标类型对拍），同 pointType 绝不合并，共享 1 套对照；本轮 5 提案 30→20 条省 10 条。
+- [2026-12-21] [loop-20261220-1355Z] 瞬断 `WRITE_FAIL=1`（fetch failed 重试耗尽）按「保留旧实验行不删 + 全新克隆同窗口/同 commit/同包重跑 0/0/0 + 记 discarded 不入 summary」处理；combo 非目标类型表观差异要做 spillover 归因（同票被拦后跨类型再成交），不能当资金池耦合或独立机制变化。
+- [2026-12-21] [loop-20261220-1355Z] interactive 模式 post_ab approve_land 后不要越权落定：提案留 `ab_done` + `skepticPostAb`，用 `team-loop set-final --status needs_boss` 收尾并给 main 精确的合并提交/版本/策略包/实盘切换参数与持仓核对清单（含 `minDeltaRoiPt` 未达须 Boss 取舍的提案单列）。

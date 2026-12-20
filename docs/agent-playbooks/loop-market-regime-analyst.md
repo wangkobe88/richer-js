@@ -32,3 +32,6 @@
 - 接受 Lead / 消息总线的 `task_assign` / `review_request` / `ab_request` / `rework_request`；开始时 `team-bus inbox --run-dir "$RUN_DIR" --agent <role> --json` 并 `ack`。
 - 完成后用原生 `SendMessage` 与 `team-bus send --from <role> --to loop-lead --type <proposal_ready|review_result|ab_result|status|blocker> --payload-file <输出文件>` 双通道通知 Lead（及请求方）；关键结果同时落契约输出文件。
 - 需要澄清发 `question` 给 Lead；阻塞发 `blocker`；不要等主会话转发。Lead 用 `team-loop.cjs tick` 驱动下一动作。
+
+- [2026-12-21] [loop-20261220-1355Z] 同 anchor 同日历窗口的跨版本基线对比可干净分离策略与市场：市场快照同源 → 差异全部归代码/门控；本次 PT282→PT284 净额增量 +0.9237 BNB 可逐分对账到 HHR/regular，未受门控的 5 个类型逐窗逐位不变。
+- [2026-12-21] [loop-20261220-1355Z] market_regime_snapshots 跨窗对比口径：速率类（newborn/cohort/young/death）用非暖机行中位数，流量类（flow_buy/flow_sell/bs）再用 5000 BNB 离群过滤后的中位数；离群分钟占 9%~23%，均值不可用。

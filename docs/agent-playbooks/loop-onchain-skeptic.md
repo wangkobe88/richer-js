@@ -55,3 +55,6 @@
 - 接受 Lead / 消息总线的 `task_assign` / `review_request` / `ab_request` / `rework_request`；开始时 `team-bus inbox --run-dir "$RUN_DIR" --agent <role> --json` 并 `ack`。
 - 完成后用原生 `SendMessage` 与 `team-bus send --from <role> --to loop-lead --type <proposal_ready|review_result|ab_result|status|blocker> --payload-file <输出文件>` 双通道通知 Lead（及请求方）；关键结果同时落契约输出文件。
 - 需要澄清发 `question` 给 Lead；阻塞发 `blocker`；不要等主会话转发。Lead 用 `team-loop.cjs tick` 驱动下一动作。
+
+- [2026-12-21] [loop-20261220-1355Z] 跨类型 combo 的 post_ab 必须逐提案按 targetRows 独立裁定，并核对非目标类型 identical：非同票跨类型再成交（spillover）要量化并计入被拦臂机会成本（本轮 3 笔 −0.2125B 计入 early 后净 +1.0837B），不得当资金池耦合。
+- [2026-12-21] [loop-20261220-1355Z] post_ab 遇到「overall/recent 正但 ΔROI < autoDecision.minDeltaRoiPt 且单窗反证」的提案（P-11 +0.15pt / w4 −1.60pt）可 approve_land 但必须标 `requires_user_tradeoff_decision` 并要求 Boss 取舍，不可 auto-land；与已批准同类型臂的联合增量未验证须单列风险。

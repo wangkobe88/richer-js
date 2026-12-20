@@ -42,3 +42,6 @@
 - 接受 Lead / 消息总线的 `task_assign` / `review_request` / `ab_request` / `rework_request`；开始时 `team-bus inbox --run-dir "$RUN_DIR" --agent <role> --json` 并 `ack`。
 - 完成后用原生 `SendMessage` 与 `team-bus send --from <role> --to loop-lead --type <proposal_ready|review_result|ab_result|status|blocker> --payload-file <输出文件>` 双通道通知 Lead（及请求方）；关键结果同时落契约输出文件。
 - 需要澄清发 `question` 给 Lead；阻塞发 `blocker`；不要等主会话转发。Lead 用 `team-loop.cjs tick` 驱动下一动作。
+
+- [2026-12-21] [loop-20261220-1355Z] 同基线跨轮金狗重跑先做逐票桶 diff：本轮 w0/w1 金狗总数与 1130Z 完全一致（139），PT284/FP142 只把 2 只 A→B（WAJ/NPC）→ 新臂拦截面与金狗召回变化精确可定位。
+- [2026-12-21] [loop-20261220-1355Z] PT284 新增 HHR/做市 5 臂后，旧臂 sole 分母显著缩小（例如 60s_band 5w sole 由 255?→109 量级/单臂双窗共拦增多），上一轮基于旧基线得出的 sole 静态结论必须按当前基线重算。

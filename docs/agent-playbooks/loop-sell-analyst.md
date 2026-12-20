@@ -33,3 +33,6 @@
 - 接受 Lead / 消息总线的 `task_assign` / `review_request` / `ab_request` / `rework_request`；开始时 `team-bus inbox --run-dir "$RUN_DIR" --agent <role> --json` 并 `ack`。
 - 完成后用原生 `SendMessage` 与 `team-bus send --from <role> --to loop-lead --type <proposal_ready|review_result|ab_result|status|blocker> --payload-file <输出文件>` 双通道通知 Lead（及请求方）；关键结果同时落契约输出文件。
 - 需要澄清发 `question` 给 Lead；阻塞发 `blocker`；不要等主会话转发。Lead 用 `team-loop.cjs tick` 驱动下一动作。
+
+- [2026-12-21] [loop-20261220-1355Z] 卖侧脚本必须先做与 baseline-run.json 的逐项对账（回合数/胜数/盈亏/成本/ROI）；本轮修复 4 缺陷后精确对账，才能确认时间/价格口径没漂。
+- [2026-12-21] [loop-20261220-1355Z] 卖飞必须同时报终末尖刺剔除与 exit+600s 末价 holdEnd：profitLockExit 表面 holdEnd +3.60B 全部来自 16 个终末尖刺与少量 spike，剔除后 −6.53B（近期 −1.885B）。

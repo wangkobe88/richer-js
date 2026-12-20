@@ -66,3 +66,7 @@ $BUS send --run-dir "$RUN_DIR" --from loop-ab-executor --to loop-onchain-skeptic
 ## 经验记录
 
 （由 loop-lead 汇总追加）
+
+- [2026-12-21] [loop-20261220-1355Z] 公共对照 `base-arms` 提交（新增臂未激活 + FP bump）须先单独跑五窗并与旧基线逐位对拍，确认零行为影响后才复用为多处理臂共享对照；combo 分支必须包含「实现提交 + 激活提交」两个 commit，禁止只 cherry-pick 激活提交。
+- [2026-12-21] [loop-20261220-1355Z] P-11 这类 sell_leg_config 不得 `deploy-trading-strategy.cjs --commit` 改主包：分支只改包定义+单测，182 另建独立 A/B 包（新条目名）并用 `clone-experiment --pack` 指向它；回读断言腿数/末位条件/其余腿与主包逐键一致。
+- [2026-12-21] [loop-20261220-1355Z] 批量改版本钉测试（FP/PT bump）要按 `git show 8b3e1573 --stat` 清单一次性 sync 并 grep 所有 FP/PT 常量与门数量断言，整表重跑 76 项单测；combo 落 ab 时必须输出 `perPointType`（目标类型 + 非目标 identical 检查 + spilloverTrades 明细）。

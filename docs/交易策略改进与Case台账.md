@@ -13234,3 +13234,21 @@ AND tradedBlkCount >= 3 AND minMaxBlockSpan >= 3
 ### T432 续（用户裁定「凡是数据支持的都可以落」+ 实盘切换，2026-12-20）
 - 用户裁定数据支持的都可以落：在 P1/P3/P4 已落基础上追加 P2 `high_hold_act90_heavy`（HHR；A/B 19.68%/+1.11pt/4.5窗/recent+1.14，已披露毕业票 QI 误伤）与 P5 `mm_reg_post_gap_buy_thin`（regular；证据门 legMaxGapSec>0；A/B 19.18%/+0.61pt/5/5窗/recent+0.66，净额−0.0178B）→ main 提交 `13bee8ac`，**PT284/FP142 五臂全激活**（主包 v175 零改动）。
 - 实盘切换：旧 `fd24a205-e3ed-45ea-be47-c8c6a9c0a113`（PT281/FP141,PID 3683233）优雅停止（SIGTERM 2s；DB stopped；锁释放；8 个历史成交 token 净持仓 0，链上仅 4 个微量尘 ~1e-12）；新建并启动 `25f48868-4d97-4275-8b93-d81ce7c4c352`（PID 3869811，running，PT284/FP142，同钱包 `0xc3c9a4f7...2cf20`，6类激活，0.001x4，reserve 0.01/slippage20/GMGN买前 off，启动日志 ERROR=0）。
+
+
+## T433 跨类型三臂组合门控 A/B 落定（combo-cross-type：P-7/P-8/P-10；PT285 / FP143；2026-12-21 loop-20261220-1355Z）
+
+- **来源**：strategy-loop 迭代 loop-20261220-1355Z（PT284/FP142 五窗基线 469 回合 / 43.50% / ROI 24.27% / +22.7632B；weak=mm_early_confirm / market_maker_late_pit / high_hold_retail）。Boss 要求对明显亏损买腿更激进修改，并裁定把不同 pointType 的买入臂提案合并验证；Lead 用新能力 `ab-plan.cjs`（v0.2.14）规划：P-7 + P-8 + P-10 合并 combo 处理臂，G-P-4 与 P-11 独立，共享对照 5 条，总 20 条实验（原按提案各自对照+处理需 30 条，节省 10 条），4 批串行五窗。
+- **实现**（base-arms `793a4542` FP143/PT284 三臂未激活 + combo `7c03fc60` PT285/FP143 三臂同时激活；main cherry-pick `234c3a0a`、`ab8eb5ec`）：
+  - `mm_early_confirm.policy.factorCheckArmActivate` 末位追加 `mm_early_bad_entry_quality`：`launchFirstWaveWallets >= 14 OR firstBlockRiseFromLaunchPct >= 71.84 OR earlyReturn <= 32.45 OR launchMinVsFloorPct >= 59.83 OR blkNetBuyRatioPct <= 15.56 OR holdersExDust >= 24` → 拒（子键缺失/非有限数该子句 fail-open；零新 FA 键）；机制=6 个事前可算的早买结构劣化形态（首波钱包拥挤/首块脉冲追高/无跟涨/全程高溢价未回踩/块净买薄/诚实持币拥挤）任一命中即拒。
+  - `market_maker_late_pit.policy` 末位追加 `mm_late_weak_rebound_pit`：`reboundFromLow5sPct <= 14.58` 拒（键缺失 fail-open；零新键）；机制=买点前 5s 自低点反弹过弱仍贴坑底=无承接接刀。
+  - `high_hold_retail.policy` 末位追加 `high_hold_anchor_whale_buy`：`anchor15sMaxBuyBnb >= 0.2943118412427969` 拒（键缺失 fail-open；零新键）；机制=买点前 15s 单笔大额买单脉冲拉高、非散户分散承接，脉冲后无接力。
+- **五窗 A/B（共享对照 @base-arms 793a4542 PT284/FP143/v175 = 旧基线逐位一致 469/43.50%/24.27%；combo 处理 @7c03fc60，w0 f8f09375 / w1 c04eb2c7 / w2 72bde98c / w3 3c47922c / w4 cb26e720；完整性 ERROR/WRITE_FAIL/GATE_EXC/买信号未匹配全 0）**：
+  - **combo overall**：396 回合 / 49.49% / +24.2887B / **ROI 30.67%**（ΔROI **+6.40pt**，Δ净额 +1.5255B，缩量 15.57%）；**5/5 窗改善**（w0 10.86% / +6.71pt，w1 25.84% / +5.04，w2 33.23% / +3.83，w3 24.51% / +4.76，w4 56.11% / +11.42）；**recent(w0+w1)** 125 回合 / 47.20% / **18.65%**（对照 12.26%，**+6.39pt**，2/2）；top5Miss / bigWinnerMiss / graduationMiss(proxy) 均 0。
+  - **按 pointType 拆解（三目标类全正）**：`mm_early_confirm` 157→107 回合、胜率 32.48→43.93%、ROI 16.78→30.68%（+13.90pt，+1.2962B）、recent −4.96→+2.62%（+7.58pt）、5/5 窗；`market_maker_late_pit` 26→14 回合、50→78.57%、ROI 38.72→78.20%（+39.48pt，+0.1765B）、recent 7→2 回合 −5.00→+40.94%（+45.94pt，薄样本）；`high_hold_retail` 102→88 回合、52.94→59.09%、ROI 24.72→30.16%（+5.44pt，+0.2654B）、recent +4.74→+7.40%（+2.66pt）、5/5 窗。
+  - **非目标类型核验**：`high_momentum_cool_turnover` / `market_maker_rhythm_pit` 五窗逐位一致；`mm_early_organic_momentum`（w1 +1 笔）、`market_maker_regular_pit`（w0/w2 各 +1 笔）共 3 笔 0.2B 亏损 −0.2125B，成因=同票被 P-7 新臂拦后 0.45~1.8s 改以另一类型/腿成交（MarsCapy/能源币/汤圆，spilloverTrades 留痕），非资金池/持仓耦合；计入后 P-7 净收益约 +1.0837B。normal 两臂 0 成交。
+- **同轮其它提案**：
+  - P-20261220-11（HHR −12% 首次触达硬止损卖腿 `hhrHardStop12`，独立 A/B 包 trading-hhrstop12-ab v1，分支 5aae38a7）：overall ROI 24.27→24.42%（+0.15pt，+0.1427B），4/5 窗正（w4 −1.60pt / HHR −4.12pt），recent +0.53pt（2/2），top5/big 0，缩量 0；ΔROI<minDeltaRoiPt=1 且与 P-10 交互未验证 → post_ab approve_land 但须 Boss 取舍，**本轮暂不落定**（留 ab_done；分支/独立包留档）。
+  - G-P-20261220-4（`high_hold_peak_dry` 8→5，be64c458）：overall ROI 24.27→23.27%（−1.00pt），recent −0.46pt，仅 w0 +0.15pt，HHR ROI −4.06pt → post_ab reject、land_rejected（不合并）；静态 hyp300 +26.61% 被引擎 A/B 推翻。前轮 G-P-1（mm_giant_buy_block 3→5）本轮复核 sole ex-top2 −40.8% 不成立；G-P-3/G-P-5 thin 留观察。
+  - 异常留档：瞬断 WRITE_FAIL=1 两例（G-P-4 旧 w1 `50d9d7e9`、P-11 旧 w2 `8efa7fa5`）旧行保留未删、discarded 不入 summary，由全新克隆同窗口重跑 0/0/0 替代（`0afa1548` / `2f9a2650`）。
+- **落定**：main cherry-pick `234c3a0a` + `ab8eb5ec`（combo 两提交；含 FP143/PT285/Spt6/主包 v175 零部署）；P-7/P-8/P-10 proposal 转 landed；P-11 留 ab_done 待 Boss；G-P-4 land_rejected；P-9/P-12/P-13 及 SELL-1/3 留 backlog。归档 `strategy-loop-runs/loop-20261220-1355Z/`。
