@@ -14,6 +14,7 @@
  *   node team-loop.cjs init --run-dir <RUN_DIR> --run-id <id> [--mode interactive|auto|propose] [--max-iterations N]
  *   node team-loop.cjs tick --run-dir <RUN_DIR> [--json]
  *   node team-loop.cjs new-round --run-dir <RUN_DIR> --note "<本轮说明>"
+ *   node team-loop.cjs backlog --run-dir <RUN_DIR> --proposal-id <id[,id...]> --note "<留待下轮>"
  *   node team-loop.cjs set-bottleneck --run-dir <RUN_DIR> (--evidence-file <json|-> | --evidence "<文本>")
  *   node team-loop.cjs set-final --run-dir <RUN_DIR> --conclusion "<最终结论>" [--status converged|needs_boss|blocked]
  *   node team-loop.cjs converged --run-dir <RUN_DIR>   # exit 0=已收敛，1=未收敛
@@ -72,6 +73,7 @@ function initLoop(runDir, opts = {}) {
     ],
     autoApproveForAb: auto.autoApproveForAb !== false,
     proposals: [],
+    backlog: [],
     nextActions: [],
     unresolved: [],
     bottlenecks: [],
@@ -161,9 +163,11 @@ function collectProposals(runDir, loopState, opts = {}) {
 function computeActions(items, loopState, opts = {}) {
   const actions = [];
   const decisionsNeeded = [];
+  const backlogIds = new Set((loopState.backlog || []).map((b) => (typeof b === 'string' ? b : b.proposalId)));
   for (const it of items) {
     const { proposal: p, pre, post, ab, summary } = it;
     if (summary.terminal) continue;
+    if (backlogIds.has(p.id)) continue;
     if (p.status === 'proposed') {
       if (!pre) {
         actions.push(action(p.id, 'loop-onchain-skeptic', 'skeptic_pre_ab', '提案等待 pre_ab 审查', { messageType: 'review_request', stage: 'pre_ab' }));
@@ -214,7 +218,8 @@ function tick(runDir, opts = {}) {
   const state = ensureLoop(runDir, opts);
   const items = collectProposals(runDir, state, opts);
   const { actions, decisionsNeeded } = computeActions(items, state, opts);
-  const unresolved = items.filter((it) => !it.summary.terminal).map((it) => it.summary.id);
+  const backlogIds = new Set((state.backlog || []).map((b) => (typeof b === 'string' ? b : b.proposalId)));
+  const unresolved = items.filter((it) => !it.summary.terminal && !backlogIds.has(it.summary.id)).map((it) => it.summary.id);
   const now = new Date().toISOString();
   state.updatedAt = now;
   state.proposals = items.map((it) => it.summary);
@@ -260,6 +265,22 @@ function newRound(runDir, note) {
   state.updatedAt = now;
   state.status = 'running';
   state.convergence = { converged: false, reason: null };
+  atomicWriteJson(loopFile(runDir), state);
+  return state;
+}
+
+function markBacklog(runDir, proposalIds, note = '') {
+  const state = ensureLoop(runDir);
+  const ids = Array.isArray(proposalIds) ? proposalIds : [proposalIds];
+  state.backlog = state.backlog || [];
+  const now = new Date().toISOString();
+  for (const id of ids) {
+    if (!id) continue;
+    const existing = state.backlog.find((b) => (typeof b === 'string' ? b : b.proposalId) === id);
+    if (existing) { if (typeof existing === 'object') existing.note = note || existing.note; }
+    else state.backlog.push({ proposalId: id, note, recordedAt: now });
+  }
+  state.updatedAt = now;
   atomicWriteJson(loopFile(runDir), state);
   return state;
 }
@@ -322,6 +343,9 @@ function main(argv) {
     }, null, 2));
   } else if (cmd === 'new-round') {
     console.log(JSON.stringify(newRound(req(args, 'run-dir'), args.note || ''), null, 2));
+  } else if (cmd === 'backlog') {
+    const ids = String(req(args, 'proposal-id')).split(',').map((s) => s.trim()).filter(Boolean);
+    console.log(JSON.stringify(markBacklog(req(args, 'run-dir'), ids, args.note || ''), null, 2));
   } else if (cmd === 'set-bottleneck') {
     let evidence = args.evidence ? [args.evidence] : [];
     if (args['evidence-file']) {
@@ -352,5 +376,5 @@ if (require.main === module) {
 module.exports = {
   SCHEMA_VERSION, TERMINAL, DEFAULT_MAX_ITERATIONS,
   loopFile, initLoop, ensureLoop, loadProposals, probeSkeptic, probeAb,
-  computeActions, collectProposals, tick, newRound, setBottleneck, setFinal, isConverged,
+  computeActions, collectProposals, tick, newRound, markBacklog, setBottleneck, setFinal, isConverged,
 };

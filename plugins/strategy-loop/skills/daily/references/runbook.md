@@ -292,6 +292,7 @@ node plugins/strategy-loop/scripts/team-bus.cjs inbox --run-dir "$RUN_DIR" --age
 node plugins/strategy-loop/scripts/team-bus.cjs wait --run-dir "$RUN_DIR" --agent loop-lead --timeout-sec 300 --json
 # 3) Lead 每次醒来按 nextActions 派发，持续迭代到收敛
 node plugins/strategy-loop/scripts/team-loop.cjs tick --run-dir "$RUN_DIR"
+node plugins/strategy-loop/scripts/team-loop.cjs backlog --run-dir "$RUN_DIR" --proposal-id P-xxx --note "留待下轮"
 node plugins/strategy-loop/scripts/team-loop.cjs new-round --run-dir "$RUN_DIR" --note "下一轮：..."
 node plugins/strategy-loop/scripts/team-loop.cjs set-bottleneck --run-dir "$RUN_DIR" --evidence "..."
 node plugins/strategy-loop/scripts/team-loop.cjs set-final --run-dir "$RUN_DIR" --conclusion "最终结论..."

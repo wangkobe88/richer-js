@@ -191,6 +191,32 @@ check('team-loop: revise/reject/未收敛路径', () => {
   fs.rmSync(runDir, { recursive: true, force: true });
 });
 
+check('team-loop: backlog 提案不阻断收敛、不被重复派发', () => {
+  const runDir = tmpRun('loop3');
+  loop.initLoop(runDir, { runId: 'r3', mode: 'interactive' });
+  for (const id of ['P-B-1', 'P-B-2']) {
+    writeJson(path.join(runDir, 'proposals', `${id}.json`), {
+      schemaVersion: 1, id, source: 'factor_filter', type: 'gate_arm', title: 't', mechanism: '机制说明足够长', status: 'skeptic_passed',
+      skepticVerdict: { stage: 'pre_ab', verdict: 'approve_for_ab', flags: [], summary: 'ok', requiredChanges: [] },
+    });
+  }
+  loop.markBacklog(runDir, ['P-B-2'], '留待下轮');
+  let st = loop.tick(runDir);
+  assert.ok(st.nextActions.every((a) => a.proposalId !== 'P-B-2'), 'backlog 提案不派发');
+  // P-B-1 推进到 landed 后，只剩 backlog 项 → 仍可收敛
+  const pf = path.join(runDir, 'proposals', 'P-B-1.json');
+  const p = JSON.parse(fs.readFileSync(pf, 'utf8'));
+  p.status = 'landed';
+  p.package = { baseBranch: 'main', branch: 'loop/r3/P-B-1', commit: '0123456789abcdef0123456789abcdef01234567', files: ['x'], notPushed: true };
+  p.ab = { performed: true, overall: { deltaRoiPt: 1 } };
+  p.skepticPostAb = { stage: 'post_ab', verdict: 'approve_land', flags: [], summary: 'ok', requiredChanges: [] };
+  writeJson(pf, p);
+  st = loop.tick(runDir);
+  assert.strictEqual(st.nextActions.length, 0);
+  assert.strictEqual(st.convergence.converged, true);
+  fs.rmSync(runDir, { recursive: true, force: true });
+});
+
 check('proposal-store: post_ab revise 返工可 reopen（ab_done → user_approved）', () => {
   const store = require(path.join(P, 'proposal-store.cjs'));
   assert.strictEqual(store.canTransition('ab_done', 'user_approved'), true);
