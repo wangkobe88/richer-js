@@ -1,36 +1,61 @@
 ---
 name: daily
-description: 每日链上策略研究闭环。默认基于最近 10 天（5 个连续 48h 窗口）：跑/复用五窗基线 → 检查各 pointType 胜率/ROI（不佳类型自动进入因子过滤分析）→ 结合近期金狗漏买扫描 → 产出策略修改方案；支持 propose（只出方案）/ interactive（与用户交互确认落定）/ auto（按自动决策规则直接落定或否决）。当用户要求“每日策略闭环 / daily strategy loop / 每天启动一次策略流程 / strategy-loop daily”时使用。
-argument-hint: "[--mode propose|interactive|auto] [--entry both|backtest|golden-dog] [--anchor ISO|now] [--run-id ID] [--resume] [--template <expId>] [--baseline-ids <w0,w1,w2,w3,w4>] [--dry-run]"
+description: 每日链上策略研究闭环（Agent Team 2.0）。默认基于最近 10 天（5 个连续 48h 窗口）：由回测执行 / 金狗分析 / 已有 pointType 分析 / 卖侧 / 新类型设计 / 宏观归因 / 链上怀疑者 / 汇报归档等 subagent 协同完成五窗基线 → 健康检查与金狗漏买 → 链上怀疑者审查 → 提案 + 分支代码包（待审批不 push）→ 五窗 A/B → 落定或否决；支持 propose / interactive / auto 模式。当用户要求“每日策略闭环 / daily strategy loop / 每天启动一次策略流程 / strategy-loop daily”时使用。
+argument-hint: "[--mode propose|interactive|auto] [--entry both|backtest|golden-dog] [--anchor ISO|now] [--run-id ID] [--resume] [--template <expId>] [--baseline-ids <w0,w1,w2,w3,w4>] [--dry-run] [--with-sell] [--with-regime]"
 ---
 
-# 每日链上策略研究闭环（daily）
+# 每日链上策略研究闭环（daily · Agent Team 2.0）
 
-你是本闭环的执行者。先读：
+你是本闭环的**编排者 + 唯一用户闸门**。所有阶段闸门与用户交互由你负责；分析与重活派发给插件 subagent（Agent 工具，名称见可用列表 `loop-*`，插件命名空间下可能显示为 `strategy-loop:loop-*`），通过 `<RUN_DIR>` 文件交接。
 
-- `${CLAUDE_PROJECT_DIR}/docs/链上量化交易方法论.md`（方法论总纲）
-- `${CLAUDE_SKILL_DIR}/references/runbook.md`（本插件的精确命令与闸门）
-- `${CLAUDE_SKILL_DIR}/references/proposal-schema.md`
-- 插件配置 `${CLAUDE_PLUGIN_ROOT}/config.default.json` 与项目覆盖 `.claude/strategy-loop.json`（如存在）
-- 最近交易台账条目、`docs/当前最优买卖策略.md`
+先读：
+
+- `docs/链上量化交易方法论.md`（方法论总纲）
+- `plugins/strategy-loop/skills/daily/references/runbook.md`（精确命令与闸门）
+- `plugins/strategy-loop/skills/daily/references/agent-contracts.md`（Agent 交接文件与提案状态机）
+- `plugins/strategy-loop/skills/daily/references/proposal-schema.md`
+- 插件配置 `plugins/strategy-loop/config.default.json` 与项目覆盖 `.claude/strategy-loop.json`（如存在；看 `team` 段）
+- 各 agent playbook `docs/agent-playbooks/loop-*.md`（把路径传给对应 agent）
+- 最近交易台账条目、`docs/当前最优买卖策略.md`、`docs/strategy-loop-backlog.md`
 
 ## 0. 解析参数与模式
 
-参数：`--mode propose|interactive|auto`（缺省 `interactive`）、`--entry both|backtest|golden-dog`（缺省 `both`）、`--anchor <ISO|now>`、`--run-id <id>`、`--resume`、`--template <expId>`、`--baseline-ids <w0,w1,w2,w3,w4>`、`--dry-run`。
+参数：`--mode propose|interactive|auto`（缺省 `interactive`）、`--entry both|backtest|golden-dog`（缺省 `both`）、`--anchor <ISO|now>`、`--run-id <id>`、`--resume`、`--template <expId>`、`--baseline-ids <w0,w1,w2,w3,w4>`、`--dry-run`、`--with-sell`（强制派发卖侧分析）、`--with-regime`（强制派发宏观归因）。
 
-- `--entry both`（缺省）：先跑五窗基线并做 pointType 健康检查（弱类型进入因子过滤分析），同时做近期金狗漏买扫描。
-- `--entry backtest`：从全部五窗回测开始，只做基线 + pointType 健康检查 / 因子过滤分析（不额外跑金狗漏买扫描，除非用户另行要求）。
-- `--entry golden-dog`：从全窗尤其是近期金狗漏买开始——跳过新建基线回测，直接读取 `--baseline-ids`（或配置 `baseline.existingIds` / 最近一次 run 的完成基线）做五窗上下文分析，并重点跑金狗漏买扫描产出提案。缺少可用基线 id 时停下让用户提供，不擅自新建。
+- `--entry both`（缺省）：五窗基线 + pointType 健康检查（弱类型进入因子过滤分析）+ 近期金狗漏买扫描。
+- `--entry backtest`：只做基线 + pointType 健康检查 / 因子过滤分析。
+- `--entry golden-dog`：复用已有基线（`--baseline-ids` / 配置 `baseline.existingIds` / 上次完成 run 的基线），重点跑金狗漏买扫描；缺基线 id 停下让用户提供，不擅自新建。
 
-- `propose`：只做分析 + 产出修改方案报告，不改仓库代码 / 不部署 / 不改策略库与注册表 / 不动实盘（阶段 A 仍会克隆并运行五窗基线回测，产生实验行与回测数据；已有基线请用 `--entry golden-dog --baseline-ids`）。
-- `interactive`：分析完用 `AskUserQuestion` 与用户确认；用户批准后再实现、跑五窗 A/B；A/B 后再确认是否落定部署。
-- `auto`：不向用户提问。按 `scripts/decide.cjs` 的自动决策规则处理：`land` 才落定；`reject` 记录否决；`hold_for_user` 只报告待人工裁定、**不落定**。`auto` 下不自动重启实盘进程（除非配置 `autoDecision.autoRestartLive=true` 且用户明确开启）。
+- `propose`：只做分析 + 提案 + 代码修改方案（分支代码包可选，但不部署/不合并/不 push/不动实盘；阶段 A 仍会克隆并运行五窗基线回测，除非复用 `--baseline-ids`）。
+- `interactive`：提案经 skeptic 预审后与用户确认（`AskUserQuestion`）；用户选定后实现分支代码包 + A/B；A/B 后再确认是否落定部署。
+- `auto`：不向用户提问；按 `scripts/decide.cjs` 自动决策规则处理（`land` 才落定，`reject` 记录否决，`hold_for_user` 只报告不落定）；不自动重启实盘。
+
+## 0.1 Agent Team 分工（`plugins/strategy-loop/agents/`）
+
+| 角色 | 触发 | 产物（`<RUN_DIR>/` 下） |
+|---|---|---|
+| `loop-backtest-runner` | 每轮阶段 A / 阶段 C | `baseline-run.json` / `ab-run.json`（+ `analysis.json`、`ctl/trt-summary.json`、`ab.json`） |
+| `loop-golden-dog-analyst` | 每轮（both/golden-dog） | `findings/golden-dog.json` |
+| `loop-pointtype-analyst` | 每轮 / 弱类型 / 扫描候选 | `findings/pointtype-<type>.json` |
+| `loop-sell-analyst` | 按需（`--with-sell` / 配置 / 用户点名） | `findings/sell.json` |
+| `loop-pointtype-designer` | 条件触发（有可立项形态） | `findings/new-pointtype-<name>.json` |
+| `loop-market-regime-analyst` | 条件触发（异常窗/多窗负/`--with-regime`） | `findings/market-regime.json` |
+| `loop-onchain-skeptic` | **强制闸门**：候选进实现前（pre_ab）、A/B 后落定前（post_ab） | `skeptic/<proposalId>.json` |
+| `loop-reporter` | 每轮收尾 | `report.md`、`proposals/<id>.md`、backlog 与 playbook 经验增量 |
+| `loop-live-ops` | 按需（实盘监控/经批准处置） | `live-ops/<ts>.json` |
+
+派发规则：
+- 每次派发在 prompt 里写明：`RUN_DIR` 绝对路径、`runId`、任务、输入文件路径、输出文件路径、`docs/agent-playbooks/<role>.md` 路径。
+- 阶段 A 完成后，`loop-pointtype-analyst` 与 `loop-golden-dog-analyst` 可同一消息并行派发；`loop-sell-analyst` / `loop-market-regime-analyst` / `loop-pointtype-designer` 按条件补充派发。
+- 所有 agent 只写各自契约文件（`loop-reporter` 另可写 backlog/playbook）；**git 提交/分支/合并/推送只由主会话执行**。
+- 任何候选在进入实现前必须得到 `loop-onchain-skeptic` 的 `pre_ab` 裁决 `approve_for_ab`；A/B 完成后必须得到 `post_ab` 裁决 `approve_land` 才能落定（用户显式 override 例外并写反例档案）。
+- 提案状态与字段用 `scripts/proposal-store.cjs` 管理（`<RUN_DIR>/proposals/<proposalId>.json`）。
 
 ## 1. 预检（任一失败即停，不得带病继续）
 
-1. 本地仓库：已跟踪文件必须干净（`git status --short | grep -v '^??'` 为空）；`git fetch origin main` 后确认 `HEAD == origin/main`（若本地落后按 runbook 只允许干净快进；若本地领先/分叉，停下让用户处理，不自动 push 无关提交）。
-2. 远程 182 可达；配置从 `config.default.json` 叠加 `.claude/strategy-loop.json` 得到。远端必须无其他 backtest 在跑（`inspect-baseline.cjs` 的 `runningBacktests` 为空），否则停。
-3. 远程工作树按 runbook 创建/复用，`HEAD` 硬断言等于本次 baseline commit；树内打印并断言 `POINT_TYPE_VERSION` / `FACTOR_PREBUY_VERSION` / `SELL_POINT_TYPE_VERSION` / 策略包版本；模板实验必须存在且 `trading_mode=backtest`。
+1. 本地仓库：已跟踪文件必须干净（`git status --short | grep -v '^??'` 为空）；`git fetch origin main` 后确认 `HEAD == origin/main`（落后只允许干净快进；领先/分叉停下让用户处理，不自动 push 无关提交）。
+2. 远程 182 可达；合并配置；远端无其他 backtest 在跑（`inspect-baseline.cjs` 的 `runningBacktests` 为空）。
+3. 远程工作树按 runbook 创建/复用，`HEAD` 硬断言等于本次 baseline commit；树内打印并断言 `POINT_TYPE_VERSION` / `FACTOR_PREBUY_VERSION` / `SELL_POINT_TYPE_VERSION` / 策略包版本；模板实验存在且 `trading_mode=backtest`。
 4. `--dry-run` 只生成窗口计划与状态文件，打印计划后停止。
 5. 读取 runbook 的“不可做清单”。重查询 / 回测只能走远程 182，本地只做轻量脚本与文件编辑。
 
@@ -43,105 +68,86 @@ node "${CLAUDE_PLUGIN_ROOT}/scripts/plan-windows.cjs" --anchor <anchor|now> --wi
 node "${CLAUDE_PLUGIN_ROOT}/scripts/run-state.cjs" init --run-id <runId> --mode <mode> --plan <RUN_DIR>/plan.json
 ```
 
-窗口语义：5 个连续 48h 窗口，共 10 天；`w0` 最新、`w4` 最早。anchor 缺省为当前 UTC 向下取整到小时；如用户给 `--anchor` 按给定时间。把每次失败/阶段完成记进 state（`run-state.cjs stage/log/set`）便于 `--resume`。
+窗口语义：5 个连续 48h 窗口，共 10 天；`w0` 最新、`w4` 最早。把每次失败/阶段完成记进 state（`run-state.cjs stage/log/set`）便于 `--resume`。
 
-## 3. 第一阶段：五窗基线（全部窗口回测）
+## 3. 第一阶段：五窗基线（派发 `loop-backtest-runner`）
 
-若提供 `--baseline-ids`（任意 entry）或配置 `baseline.existingIds` / `--entry golden-dog` 复用上一次完成 run 的 `state.baseline.expIds`（按 w0..w4 顺序）：跳过本节的新建与跑批；在 182 对应工作树对已有基线跑 `analyze-windows.cjs all`（`--entry golden-dog` 可只跑 summary）作为上下文并写入 state，然后进入第 4 节（`entry=both` 同时做 4A 健康检查/因子扫描与 4B 金狗；`golden-dog` 重点 4B；`backtest` 只 4A）。
+若提供 `--baseline-ids`（任意 entry）或配置 `baseline.existingIds` / `--entry golden-dog` 复用上一次完成 run 的 `state.baseline.expIds`（按 w0..w4 顺序）：跳过新建与跑批；在 182 对应工作树对已有基线跑 `analyze-windows.cjs all`（`golden-dog` 可只跑 summary）并把产物落到 `<RUN_DIR>/analysis.json`（可派发 runner 仅做分析段，或主会话执行 runbook A5 命令），写入 state 后进入第 4 节（`entry=both` 同时做 4A+4B；`golden-dog` 重点 4B；`backtest` 只 4A）。
 
-其余情况严格按 `references/runbook.md` 的「阶段 A」执行：
+其余情况派发 `loop-backtest-runner`（brief 写明 `RUN_DIR/runId/mode=baseline/commit/templateId/plan.json`），按 `references/runbook.md` 阶段 A 执行。主会话拿到 `baseline-run.json` 后：
+- 核对 `status=ok`；`integrity[]` 每条 `errorCount=writeFailCount=gateExceptionCount=buySignalUnmatched=0`、`bannerOk=true`、`statsWritten=true`；`analysis.json` 的 reconcile 四项为 0。
+- 任一不满足 → 记 state 失败并停止，不进入优化/提案。
+- 若 `--resume` 且 state 已有完成的 baseline/analysis，直接复用，不重复跑批。
 
-1. 在 182 创建隔离工作树（按 baseline commit；node_modules 软链主树），clone 5 条回测实验 `<runId>-w0..w4` 自模板配置（保留当前策略包与有效类型激活表；若配置了 `baseline.pointTypes` 则显式传 `--point-types`），逐条用 `tmp-mm-set-window.cjs` 写入对应窗口并回读断言。
-2. 用 `scripts/run-backtests-parallel.cjs`（在 182 工作树内，`EXPECT_FP` / `MAX_CONCURRENT` / `FROZEN_MODE` 按配置）跑完 5 条；等待终态 `PARALLEL_DONE`，核对每条：完整性三条全为 0、有「收益统计已写入」、引擎横幅含期望 PT 与主包版本、买信号未匹配 0。
-3. 在 182 工作树运行：
-   ```bash
-   node plugins/strategy-loop/scripts/analyze-windows.cjs all --ids <w0Id>,<w1Id>,<w2Id>,<w3Id>,<w4Id> --keys w0,w1,w2,w3,w4 --out logs/strategy-loop/<runId>/analysis.json
-   ```
-   拉回本地 run 目录，写入 state.baseline / state.analysis。若任一完整性/对账异常 → 停止并要求排查，不进入优化。
-4. 若 `--resume` 且 state 已有完成的 baseline/analysis，直接复用，不重复跑批。
+## 4. 第二阶段：健康检查 + 因子过滤 + 金狗漏买 → 候选池
 
-## 4. 第二阶段：健康检查 + 因子过滤 + 金狗漏买（双入口）
+基线完成后**并行**派发：
+- `loop-golden-dog-analyst`（`entry both/golden-dog`）：按配置 `run.goldenDog`（缺省 w0,w1，`minGain=500`，剔除 wash/high_mcap_wash/pump_dump；`--exp` 模式）生产 `findings/golden-dog.json`。
+- `loop-pointtype-analyst`（`entry both/backtest`）：对 `analysis.json` 的 `weakPointTypes`（样本 ≥ `run.weakPointType.minRounds` 且 ROI/胜率不佳或净额为负）及有机制候选的类型生产 `findings/pointtype-<type>.json`；无 weak 类型但有跨窗一致候选也可列。
+- 条件派发：
+  - `loop-sell-analyst`：`--with-sell` / 配置开启 / 用户点名 / 报告显示卖飞卖错显著时。
+  - `loop-market-regime-analyst`：出现异常窗、多窗为负、或 `--with-regime`；只做归因与可比性提醒，不产策略候选。
+  - `loop-pointtype-designer`：仅当 golden-dog findings 或全局分析给出满足方法论 §3.1 立项门槛的候选形态；否则不派发。
 
-基线完成后**同时**做两件事，产出候选池：
-
-### 4A. 分 pointType 健康检查 → 不佳类型进入因子过滤分析
-
-- 读 `analysis.json` 的 `baseline.byType`、`weakPointTypes`、`concentration`、`funnel`。
-- `weakPointTypes` 判定：样本 ≥ `run.weakPointType.minRounds` 且（ROI < `roiPctBelow` 或 胜率 < `winRateBelow` 或净额为负）。凡列入 weak 的类型，**开启该类型的因子过滤分析子流程**：
-  - 看该类型的 `factorScan.perType[type].candidates`（这是已经对已成交回合做的全因子阈值扫描：DROP/KEEP、逐窗、T1/T2+、top5/大涨误伤、候选级置换 p）；
-  - 必要时补充损失票解剖（收尾卖腿、亏损口袋、大赢家保护）；可复用 `scripts/mm-gate-audit/` 工具（只读，182 跑）；
-  - 对每个候选先做机制审查，再决定是否成为提案。
-- 即使没有 weak 类型，若全因子扫描某类型出现机制硬、五窗一致的候选，也可列为候选，但优先级低于 weak 类型与金狗漏买。
-
-### 4B. 近期金狗漏买扫描
-
-（`--entry backtest` 可跳过本节；`--entry golden-dog` 重点做本节。）
-
-按配置 `run.goldenDog`（缺省扫描 `w0,w1` 最近两窗，`minGain=500`，剔除 wash/high_mcap_wash/pump_dump；可配置为全部窗口）：
-
-- 在 182 工作树对每个目标窗口用**该窗基线实验**运行 `node scripts/golden-dog-miss/run.mjs --exp <baseline.expIds[wkey]> --pack <当前策略包名> --min-gain <...> --exclude-cat <...> --deep`（不要用 `--window`：不读实验信号与实验级激活表，会把未激活类型腿误报成 D4 且分不出 A/B/C）；把产物 `golden-dogs.json` / `report.md` 拉回 `<RUN_DIR>/golden-dog-<wkey>/`。
-- 重点看 **B（有信号被门链拒）**、**C（过门未成交）**、**D4（重放有首命中但实际无信号）**；区分 `primary` 与 `sole` 拒因，统计误伤的好票与窗口分布。D4 重放使用整包全部买腿，须核对 `should_buy_type` 在基线有效激活表内（未激活类型腿不算真漏买）。若出现「深挖失败」/`replayError`/残留 `D3_OR_D4`（如 fetch failed），结果不完整须单票重试或重跑，不得把未决桶当 D3/D4 统计。
-- 产出候选：系统性误拦（某臂 / 某门 / 准入过严）→ 按「误伤优化支线」形成 `gate_arm` / `policy_change` / `criterion_change` 提案；同时核对 goldens 是否属于当前合理不买（如真正应剔除的作弊盘 / 事后不可买）。
-
-### 4C. 机制审查与候选筛选
-
-把两个入口的候选合并、去重、按方法论要求审查：
-
-1. 每个候选写清机制：参与者是谁、为什么会亏 / 为什么被误拦、为什么可事前识别（fire 帧可得）、失效边界、与现有臂 / 判据是否共线、拟落形式。
-2. 排除：前视键 / 绝对时间 / 占位键 / 实盘不可得、无机制纯扫线、只改善 T2+ 或仅单窗、紧贴 top 赢家、已否证（先在交易台账检索“已否证 / 撤回 / 别重提 / 不落”）。
-3. 只有通过机制审查的候选才能进入实现与 A/B；每个候选记为 proposal（`source: factor_filter | golden_dog_miss | sell_side | defect`），保留未入选候选到报告 backlog。
-4. 每日最多选 `run.maxCandidatesToTestPerRun`（缺省 1）个候选做实现与 A/B（单变量纪律）；其余列为待办，不并行改多个变量。
+候选合并（主会话）：
+1. 去重、确认非已否证（查交易台账「已否证/撤回/别重提/不落」与 `docs/strategy-loop-backlog.md`）。
+2. 每个候选组装提案 JSON（`proposal-schema.md` 形状；`id=P-<YYYYMMDD>-<n>`），用 `proposal-store.cjs create --dir <RUN_DIR>/proposals --input <file>` 建立 `status=proposed` 记录。
+3. 把全部候选路径派发 `loop-onchain-skeptic`（`stage=pre_ab`）；读回各 `skeptic/<proposalId>.json`，用 `proposal-store.cjs set-skeptic --stage pre_ab` 落状态：
+   - `approve_for_ab` → `skeptic_passed`（可进入第 5/6 步）；
+   - `revise` / `reject` → `skeptic_rejected`（写报告/backlog；revise 的必须修改项由主会话转告提出方或列为 backlog，不自行绕过）。
+4. 每日最多选 `run.maxCandidatesToTestPerRun`（缺省 1）个候选做实现与 A/B（单变量纪律）。
 
 ## 5. 第三阶段：修改方案呈现与用户决策
 
-- 生成 `<RUN_DIR>/proposals.md/report.md`（中文），每个提案包含：
+- 汇编 `<RUN_DIR>/proposals/*.md`（可先由主会话草拟，最终由 reporter 按第 8 节定稿）并准备提案摘要：
   - 编号 / 来源 / 目标 pointType / 类型（`gate_arm` / `policy_change` / `criterion_change` / `sell_leg_config` / `new_point_type` / `new_factor_code`）
   - **机制（先写）**
-  - 静态证据（候选 DROP/KEEP 胜率与 ROI、逐窗、缩量、T1/T2+、top5/大涨误伤、置换 p；注意标注为 in-sample 线索）
-  - 具体改法（文件 / 注册表 policy / 显式臂条件 / 阈值 / 两条腿同文要求 / 卖腿配置）
-  - 风险、豁免与预期影响
+  - 静态证据（DROP/KEEP 胜率与 ROI、逐窗、缩量、T1/T2+、top5/大涨误伤、置换 p；标 in-sample）
+  - 具体改法（文件 / 注册表 policy / 显式臂条件 / 阈值 / 两层同文 / 卖腿配置）
+  - 风险、豁免与预期影响；skeptic 裁决与 flags
   - A/B 设计（对照、处理、五窗、同代码同窗口、完整性）
-- **propose 模式**：写完报告与 state 后停止。
+- **propose 模式**：写完报告与 state 后停止（若用户要求可生成分支代码包但不合并/push/部署）。
 - **interactive 模式**：用 `AskUserQuestion` 逐提案询问用户：批准实现并 A/B / 仅保留方案 / 否决。用户否决则记录并停止该项目。
-- **auto 模式**：不提问，直接进入实现与 A/B；最终是否落定由 `decide.cjs` 按配置规则判定。
+- **auto 模式**：不提问；仅 `skeptic_passed` 的候选进入实现与 A/B，最终由 `decide.cjs` 判定。
 
-## 6. 第四阶段：实现与五窗 A/B
+## 6. 第四阶段：实现（分支代码包）与五窗 A/B
 
-按 `references/runbook.md`「阶段 B / C」：
-
-1. 在本地实现最小改动（单变量）；写/改零 DB 零网络单测并运行；修改判据时确保注册表判据与主包买腿两层同文、bump 版本；门臂优先用现有 FA 键 + policy 显式激活；卖腿按位置 / 确认窗 / 硬出口规则。
-2. 提交并推送到 main（interactive 已获批准；auto 由模式授权；需在报告中注明提交 sha）。如用户侧有未提交改动或并行会话冲突则停。
-3. 在 182 新隔离工作树 checkout 该提交（HEAD 断言 + 版本打印/断言）。按 runbook 克隆对照臂与实验臂各 5 条（若代码 / 注册表变化，对照臂也在新提交上跑，保证单变量；同窗口同 scope 缓存安全），跑完并逐条检查完整性。
-4. 用 `analyze-windows.cjs summary` 导出对照 / 实验分析 JSON，拉回本地；把完整性结果写入 `integrity.json`；运行 `compare-ab.cjs` 产出 `ab.json`（包含 overall / windows / top5Miss / bigWinnerMiss / volumeDropPct / integrity）。如能从卖腿确认真实毕业误伤，覆盖 `graduationMiss`。
-5. 更新 state：proposal.ab = ab.json；写 A/B 报告。
+1. **分支代码包**：主会话在独立 worktree 从 `main` 拉分支 `loop/<runId>/<proposalId>`，按候选规格实现最小改动（单变量）；写/改零 DB 零网络单测并运行；判据改动确保两层同文、bump 版本；门臂优先现有 FA 键 + policy 显式激活；卖腿按位置 / 确认窗 / 硬出口规则。
+2. 在提案分支提交代码 + 单测（**不 push、不部署**）；用 `proposal-store.cjs transition --to implemented --patch <{package:{...}}>` 写入 `package`（branch/commit/files/diffStat/unitTests/notPushed:true）。
+3. 记录 `CANDIDATE_COMMIT`；在 182 新隔离工作树 checkout 该提交（HEAD 断言 + 版本打印/断言）。
+4. 派发 `loop-backtest-runner`（`mode=ab`，brief 含 RUN_DIR、`CANDIDATE_COMMIT`、对照/实验设计、`--point-types` 等），按 runbook 阶段 C 克隆对照臂与实验臂各 5 条并跑批；主会话核对 `ab-run.json` 完整性 `status=ok` 后落状态 `ab_done`（patch `{ab: <ab.json 内容>}`）。
+5. 派发 `loop-onchain-skeptic`（`stage=post_ab`，输入提案 JSON、`package`、`ab.json`、diff）：用 `proposal-store.cjs set-skeptic --stage post_ab` 写入 `skepticPostAb`。只有 `approve_land` 才能进入落定（或用户明确 override 并写 `overrideReason`）。
 
 ## 7. 第五阶段：决策与落定
 
-- **interactive**：把 A/B 结果表（ROI、胜率优先，BNB 括注）交给用户，用 `AskUserQuestion` 确认是否落定。用户拒绝 → 记录否决（可回退实验性代码或保留未激活）；批准 → 走落定。
-- **auto**：构造 proposal JSON（含 mechanism / type / ab / top5Miss 等）运行：
+- **interactive**：把 A/B 结果表（ROI、胜率优先，BNB 括注）交给用户，用 `AskUserQuestion` 确认是否落定。用户拒绝 → 记录否决（分支保留/回退由用户决定）；批准 → 走落定。
+- **auto**：构造 proposal JSON 运行：
   ```bash
-  node "${CLAUDE_PLUGIN_ROOT}/scripts/decide.cjs" --proposal <proposal.json> --config <merged-config.json>
+  node "${CLAUDE_PLUGIN_ROOT}/scripts/decide.cjs" --proposal <RUN_DIR>/proposals/<id>.json --config <merged-config.json>
   ```
-  - `land` → 执行落定；
-  - `reject` → 记录否决原因，不落定；若代码是候选臂则使实验性改动回退 / 保持未激活；
-  - `hold_for_user` → 只写报告标注「需人工裁定」，不落定、不擅自放宽规则。
-- **落定**（按 runbook「阶段 D」）：更新对应台账（T/CD/BP/JG/LAT 等）+ `docs/当前最优买卖策略.md`；bump 版本；需要时用 `scripts/deploy-trading-strategy.cjs --commit` 部署策略包（先 dry-run 断言）；提交并推送代码/文档（除非配置 `autoPush=false`）；记录 `autoRestartLive` 状态。
-  - 默认 **不自动重启实盘进程**；在报告里明确「重启后生效」或「已由配置允许自动重启并完成」。
-  - 绝不删除有数据的实验；不修改历史 ticks；不改策略定义绕过实现困难；不添加掩盖问题的兜底。
+  - `land` → 执行落定（仍需 `skepticPostAb=approve_land`；否则转 `hold_for_user`/记录）；
+  - `reject` → 记录否决原因，不落定；
+  - `hold_for_user` → 只写报告标注「需人工裁定」，不落定。
+- **落定**（按 runbook「阶段 D」；仅用户批准后）：
+  - 合并提案分支回 `main`（确保无并行冲突）、`git push`；
+  - 更新台账（T/CD/BP/JG/LAT）+ `docs/当前最优买卖策略.md`；bump 版本；需要时 `deploy-trading-strategy.cjs`（先 dry-run 再 `--commit`）；
+  - 状态转 `landed`（patch `{package, ab, landing:{...}}`）或 `land_rejected`；
+  - 实盘重启/切换：默认不自动；须用户明确批准后派发 `loop-live-ops` 执行并写 `live-ops/executions.jsonl`；否则报告「重启后生效」。
+  - 绝不删除有数据的实验；不改历史 ticks；不改策略定义绕实现困难；不加掩盖问题的兜底。
 
-## 8. 收尾报告（必须输出并落文件）
+## 8. 收尾报告（派发 `loop-reporter`）
 
-`<RUN_DIR>/report.md` 至少包含：
+把 `<RUN_DIR>` 路径、runId、模式、窗口计划、state、已完成阶段与失败信息交给 `loop-reporter`，由它写 `<RUN_DIR>/report.md`、`proposals/*.md`、更新 `docs/strategy-loop-backlog.md` 并汇总各 agent `lessons` 到 `docs/agent-playbooks/*.md`。报告至少包含：
 
 1. runId / 模式 / anchor / 五窗起止 / 代码提交 / 工作树 / 版本（PT/FP/SPT/主包）。
 2. 五窗基线：总与逐窗 ROI / 胜率 / 回合 / 净额（括号）/ 成本；分 pointType 表；漏斗；右尾与 top5 集中度。
-3. 健康检查：weakPointTypes 与理由；金狗漏买摘要（各窗 B/C/D 数量与首要原因、案例地址）。
-4. 候选与提案：机制、静态证据、排序、未入选 backlog、已排除候选理由。
-5. A/B：对照 vs 实验逐窗与总体、缩量、top5/大涨误伤、完整性三条、实验 id。
-6. 决策与落定：landed / rejected / held_for_user / backlog；文件与提交；部署与生效范围；下一步观察点。
+3. 健康检查：weakPointTypes 与理由；金狗漏买摘要（各窗 B/C/D 数量与首要原因、案例地址）；宏观归因与可比性提醒（如有）。
+4. 候选与提案：机制、静态证据、skeptic 裁决（verdict/flags/requiredChanges）、排序、未入选 backlog、已排除候选理由。
+5. A/B：对照 vs 实验逐窗与总体、缩量、top5/大涨误伤、完整性三条、实验 id；post_ab 裁决。
+6. 决策与落定：landed / rejected / held_for_user / backlog；分支、文件与提交；部署与生效范围；下一步观察点。
 7. 失败与中止：停止在哪一步、原因、已写入的状态（便于 `--resume`）。
 
-完成后把 state 更新到终态，向用户简洁汇报核心表与决策结果。
+完成后把 state 更新到终态，向用户简洁汇报核心表与决策结果（先 ROI/胜率，BNB 括注）。
 
 ## 9. 硬性禁止事项
 
@@ -150,5 +156,6 @@ node "${CLAUDE_PLUGIN_ROOT}/scripts/run-state.cjs" init --run-id <runId> --mode 
 - 不得把静态扫描 ΔROI / p 值当预期收益；不得用未来信息造候选。
 - 不得一次 A/B 多个变量；不得测试「老触发 + 新判据」；不得改定义绕实现。
 - 不得删除有数据的实验行；不得删除 / 修改 wss_price_ticks 历史。
-- 不得在测试阶段或未授权配置下操作实盘 / 重启实盘。
+- 不得在测试阶段或未授权配置下操作实盘 / 重启实盘；`loop-live-ops` 只能只读监控，处置动作须用户明确批准。
 - 不得在 auto 模式下绕开 `decide.cjs` 的 `reject` / `hold_for_user` 自己拍板落定。
+- 不得让任何 agent 执行 git 写操作；不得在 skeptic 未 `approve_for_ab` 时进入实现、未 `approve_land` 时落定（用户显式 override 除外并留痕）；审批前不得 push 提案分支。

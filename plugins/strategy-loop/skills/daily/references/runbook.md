@@ -251,6 +251,66 @@ node plugins/strategy-loop/scripts/decide.cjs \
 - A/B 逐窗与总体、完整性；
 - 决策结果与下一步。
 
+## Agent Team 交接补充（v0.2.0）
+
+交接文件形状与提案状态机见 `agent-contracts.md`；本节点只列新增操作命令。
+
+### 提案管理（本地，零 DB 零网络）
+
+```bash
+# 建立提案（status=proposed）
+node plugins/strategy-loop/scripts/proposal-store.cjs create \
+  --dir logs/strategy-loop/<RUN_ID>/proposals --input <proposal-input.json>
+# pre_ab skeptic 裁决（approve_for_ab → skeptic_passed；reject/revise → skeptic_rejected）
+node plugins/strategy-loop/scripts/proposal-store.cjs set-skeptic \
+  --file logs/strategy-loop/<RUN_ID>/proposals/<id>.json \
+  --verdict-file logs/strategy-loop/<RUN_ID>/skeptic/<id>.json --stage pre_ab
+# 用户批准 / 实现完成 / A/B 完成 状态推进（patch 可内联 JSON 或 --patch-file）
+node plugins/strategy-loop/scripts/proposal-store.cjs transition --file <p.json> --to user_approved
+node plugins/strategy-loop/scripts/proposal-store.cjs transition --file <p.json> --to implemented --patch-file <package.json>
+# post_ab 终审（approve_land / revise / reject）
+node plugins/strategy-loop/scripts/proposal-store.cjs set-skeptic --file <p.json> \
+  --verdict-file logs/strategy-loop/<RUN_ID>/skeptic/<id>-post.json --stage post_ab
+```
+
+### 分支代码包（实现阶段）
+
+- 从 `main` 拉独立 worktree/分支 `loop/<RUN_ID>/<proposalId>`（主工作区保持干净）：
+
+```bash
+git worktree add -b loop/<RUN_ID>/<proposalId> ../richer-js-proposal-<proposalId> main
+# 在提案 worktree 内实现最小单变量改动 + 零 DB 零网络单测，提交（不 push）
+git -C ../richer-js-proposal-<proposalId> add <files...>
+git -C ../richer-js-proposal-<proposalId> commit -m "strategy-loop(<RUN_ID>): <proposalId> <一句话>"
+git -C ../richer-js-proposal-<proposalId> rev-parse HEAD   # → package.commit
+```
+
+- `package.json` 写入 `{baseBranch:'main', branch, commit, files, diffStat, unitTests, notPushed:true, summary}` 后 `transition --to implemented`。
+- **审批前不 push、不合并、不部署**。用户批准后：`git checkout main` → 合并分支 → `git push`（若 main 有并行提交冲突，停下让用户处理，不自动 rebase 丢改动）。
+- 被否决提案的分支保留或由用户决定清理；不得由 agent 删除。
+
+### 卖侧诊断（`loop-sell-analyst` 在 182 只读跑）
+
+```bash
+ssh ... "cd <WT> && node plugins/strategy-loop/scripts/analyze-sell.cjs \
+  --ids <id0>,<id1>,<id2>,<id3>,<id4> --keys w0,w1,w2,w3,w4 \
+  --out logs/strategy-loop/<RUN_ID>/sell-analysis.json"
+ssh ... "cat <WT>/logs/strategy-loop/<RUN_ID>/sell-analysis.json" > logs/strategy-loop/<RUN_ID>/sell-analysis.json
+```
+
+### 阶段 F：实盘运维（`loop-live-ops`，默认只读）
+
+```bash
+ssh ... "cd <WT> && node plugins/strategy-loop/scripts/live-status.cjs \
+  --out logs/strategy-loop/<RUN_ID>/live-status.json"
+ssh ... "cat <WT>/logs/strategy-loop/<RUN_ID>/live-status.json" > logs/strategy-loop/<RUN_ID>/live-ops/live-status-<ts>.json
+```
+
+- 快照只读：进程锁（/tmp `richer-js-exp-*.lock` + pid/cwd）、DB live 行与策略包版本、日志尾部 ERROR/最新日志时刻、在跑回测、alerts（error/warn/info）。
+- 处置建议写进 `live-ops/<ts>.json`（`requiresUserApproval:true`, `executed:false`）。
+- 只有用户在 main 会话明确批准具体动作（部署版本 / 重启 <id> / 停止旧实盘并启动 <newId>）后，主会话才把批准范围写入 brief 让 `loop-live-ops` 执行，并逐动作记 `live-ops/executions.jsonl`；执行后立即重跑快照复查。
+- 实盘只能 `node main.js start-experiment -e <id>` 启动；同一时间仅一个实盘实验；旧实盘停进程 + 置 stopped 留行；不删除任何实验行；不自动 kill 未确认进程。
+
 ## 不可做清单（违反即停）
 
 - 本地跑重查询 / 回测 / 全表聚合；182 以外跑部署或写库。
@@ -259,5 +319,7 @@ node plugins/strategy-loop/scripts/decide.cjs \
 - 一次实验叠多个变量；触发腿与判据不同文；老触发 + 新判据。
 - 遇实现困难擅自改策略定义；加兜底掩盖问题。
 - 删除有数据的实验行；改历史 ticks；跳过 DDL 先于代码。
-- 未授权操作实盘 / 自动重启实盘；在测试阶段开真实交易。
+- 未授权操作实盘 / 自动重启实盘；在测试阶段开真实交易；未经用户在 main 会话明确批准即让 `loop-live-ops` 执行部署/重启/停止/切换。
 - auto 模式绕开 `decide.cjs` 结果自行落定。
+- 任何 agent 执行 git 写操作；skeptic 未 `approve_for_ab` 就实现、未 `approve_land` 就落定（用户显式 override 且写 `overrideReason` 除外）；审批前 push 提案分支。
+- 把市场截面观察键、买后/卖后信息写成策略条件；让 `loop-market-regime-analyst` 产策略候选。

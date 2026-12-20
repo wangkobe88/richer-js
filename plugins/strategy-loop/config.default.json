@@ -88,5 +88,40 @@
     "autoPush": true,
     "autoDeployStrategyPack": true,
     "autoRestartLive": false
+  },
+  "team": {
+    "enabled": true,
+    "coreAgents": [
+      "loop-backtest-runner",
+      "loop-golden-dog-analyst",
+      "loop-pointtype-analyst",
+      "loop-onchain-skeptic",
+      "loop-reporter"
+    ],
+    "optionalAgents": {
+      "sellAnalyst": { "enabled": true, "trigger": "config_or_user" },
+      "pointTypeDesigner": { "enabled": true, "trigger": "candidate_shape" },
+      "marketRegimeAnalyst": { "enabled": true, "trigger": "anomalous_window" },
+      "liveOps": { "enabled": true, "trigger": "on_demand" }
+    },
+    "skeptic": {
+      "required": true,
+      "preAbRequired": true,
+      "postAbRequired": true
+    },
+    "codePackage": {
+      "branchPrefix": "loop",
+      "baseBranch": "main",
+      "notPushed": true
+    },
+    "liveOps": {
+      "logStaleSec": 600,
+      "recentErrorWarnCount": 3,
+      "tailBytes": 131072,
+      "tailLines": 25,
+      "autoExecute": false
+    },
+    "playbooksDir": "docs/agent-playbooks",
+    "backlogFile": "docs/strategy-loop-backlog.md"
   }
 }

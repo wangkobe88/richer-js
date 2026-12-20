@@ -27,6 +27,33 @@
     "permutationP": 0.12,
     "note": "in-sample 线索，只用于候选筛选"
   },
+  "status": "proposed",
+  "skepticVerdict": {
+    "stage": "pre_ab",
+    "verdict": "approve_for_ab",
+    "flags": [],
+    "summary": "机制清楚、事前可算、无前视；样本与逐窗方向可接受，可进入小集合/五窗 A/B。",
+    "requiredChanges": [],
+    "reviewedAt": "2026-12-20T00:00:00Z"
+  },
+  "skepticPostAb": {
+    "stage": "post_ab",
+    "verdict": "approve_land",
+    "flags": [],
+    "summary": "A/B 单变量同码同窗，完整性全 0，逐窗与右尾误伤通过，无伪规律迹象。",
+    "requiredChanges": [],
+    "reviewedAt": "2026-12-20T00:00:00Z"
+  },
+  "package": {
+    "baseBranch": "main",
+    "branch": "loop/<runId>/<proposalId>",
+    "commit": "0123456789abcdef0123456789abcdef01234567",
+    "files": ["src/market-analysis/factor-pre-buy-check.js", "src/market-analysis/point-type-router.js"],
+    "diffStat": { "files": 2, "insertions": 12, "deletions": 1 },
+    "unitTests": { "cmd": "node test/_test_xxx.cjs", "passed": 12, "failed": 0 },
+    "notPushed": true,
+    "summary": "新增显式激活臂 + policy 末位追加；单测通过；未 push 未部署"
+  },
   "ab": {
     "performed": true,
     "control": {"n": 497, "wins": 192, "winRatePct": 38.63, "roiPct": 16.54, "pnlBnb": 16.4397, "costBnb": 99.4},
@@ -57,6 +84,13 @@
   }
 }
 ```
+
+提案生命周期与字段由 `scripts/proposal-store.cjs` 校验（状态机与必填字段见 `agent-contracts.md`）：
+`proposed → skeptic_passed | skeptic_rejected → user_approved | user_rejected → implemented → ab_done → landed | land_rejected`。
+- `implemented` 必须带 `package`（分支 `loop/<runId>/<proposalId>`、commit、files、`notPushed:true`）。
+- `landed` 必须带 `ab.performed=true` 且 `skepticPostAb.verdict=approve_land`（用户显式覆盖时
+  `overrideSkeptic:true` + `overrideReason`，反例写入档案）。
+- `revise` 裁决必须给 `requiredChanges`；`flags` 为字符串数组（见 `agent-contracts.md` 建议标签）。
 
 自动决策（`config.autoDecision`）读取字段与默认门槛：
 

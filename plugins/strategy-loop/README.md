@@ -1,6 +1,28 @@
-# strategy-loop（Claude Code 插件）
+# strategy-loop（Claude Code 插件 v0.2.0 · Agent Team）
 
 每日链上策略研究闭环：基于最近 **10 天（5 个连续 48h 窗口）** 跑五窗基线 → 按 pointType 做胜率 / ROI 健康检查（不佳类型自动进入因子过滤分析）→ 结合近期金狗漏买扫描 → 产出策略修改方案 → 交互确认或自动决策 → 五窗 A/B → 落定（代码 / 注册表 / 策略包 / 台账 / 基线）。
+
+## Agent Team
+
+插件 `agents/` 目录分发 9 个 subagent，由主会话编排、`<RUN_DIR>` 文件交接：
+
+| agent | 角色 | 触发 |
+|---|---|---|
+| `loop-backtest-runner` | 182 隔离工作树跑五窗基线 / A/B + 完整性闸门 | 每轮 |
+| `loop-golden-dog-analyst` | 金狗漏买分桶（B/C/D4）、误伤、候选形态 | 每轮（both/golden-dog） |
+| `loop-pointtype-analyst` | 已有 pointType 健康 / 因子过滤 / 机制卡候选 | 每轮 / 弱类型 |
+| `loop-sell-analyst` | 卖飞 / 卖错 / 回吐 / 终末尖刺 / 回补诊断与卖侧候选 | 按需 |
+| `loop-pointtype-designer` | 新 pointType 设计卡 + 验证计划 | 条件触发 |
+| `loop-market-regime-analyst` | regime 归因与可比性提醒（不产策略条件） | 条件触发 |
+| `loop-onchain-skeptic` | 链上交易者 / 反伪规律审查（**强制闸门** pre_ab + post_ab） | 必经 |
+| `loop-reporter` | 报告 / 提案卡 / backlog / playbook 经验沉淀 | 每轮收尾 |
+| `loop-live-ops` | 实盘健康只读监控 + 批准后执行 | 按需 |
+
+- 交接契约与提案状态机：`skills/daily/references/agent-contracts.md`、`scripts/proposal-store.cjs`
+- 共享经验库：`docs/agent-playbooks/`（每角色手册 + 经验记录）；跨轮 backlog：`docs/strategy-loop-backlog.md`
+- 新增脚本：`scripts/proposal-store.cjs`（提案状态机）、`scripts/analyze-sell.cjs`（卖侧诊断，182 只读）、`scripts/live-status.cjs`（实盘只读健康快照，182）
+- 代码修改包：每提案在独立分支 `loop/<runId>/<proposalId>` 提交（不 push），用户审批后才合并 / 部署
+- 实盘运维：默认只读监控与建议；部署 / 重启 / 切换须用户在 main 会话明确批准后由 `loop-live-ops` 执行
 
 ## 安装（本地插件市场）
 
@@ -29,7 +51,7 @@ claude --plugin-dir ./plugins/strategy-loop
 
 常用参数：
 
-- `--mode propose`：只分析并出修改方案，不改代码 / 不部署。
+- `--mode propose`：只分析并出修改方案，不改代码 / 不部署 / 不合并 / 不 push（可产出等待审批的分支代码包）。
 - `--mode interactive`（缺省）：分析后与用户逐项确认是否实现 / A/B / 落定。
 - `--mode auto`：把决策权交给流程；按 `scripts/decide.cjs` 的自动决策规则直接落定或否决，`hold_for_user` 不落定。默认不自动重启实盘进程。
 - `--entry both|backtest|golden-dog`（缺省 `both`）：`both` = 全窗回测 + pointType 健康检查 + 近期金狗漏买；`backtest` = 只从全窗回测出发；`golden-dog` = 基于已有五窗基线（`--baseline-ids` 或配置 `baseline.existingIds`）从全窗尤其近期金狗漏买出发。
@@ -72,6 +94,9 @@ claude --plugin-dir ./plugins/strategy-loop
 - `scripts/analyze-windows.cjs`：182 只读分析（基线摘要 + 分类型 + 全因子扫描 + 弱类型标记）。
 - `scripts/compare-ab.cjs`：对照 / 实验五窗对比（产出 proposal.ab）。
 - `scripts/decide.cjs`：auto 模式自动决策策略（纯函数）。
+- `scripts/proposal-store.cjs`：提案状态机与形状校验（本地纯函数 + CLI）。
+- `scripts/analyze-sell.cjs`：卖侧诊断（182 只读；卖飞/卖错/回吐/终末尖刺/回补）。
+- `scripts/live-status.cjs`：实盘只读健康快照（182；进程锁 / DB live 行 / 日志尾部 / alerts）。
 
 ## 纪律
 
