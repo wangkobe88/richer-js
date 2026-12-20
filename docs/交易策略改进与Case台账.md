@@ -13026,3 +13026,27 @@ AND tradedBlkCount >= 3 AND minMaxBlockSpan >= 3
 - **方案**：新增 `src/collectors/token-create-backfill.js`。双 collector 首次 logs 订阅确认（`_onMessage id===2`）触发一次：读 `wss_events` 本平台最新 `token_create` 行 `payload.blockNumber` 作水位 → 规划区间 `[水位-overlapBlocks(50), head]`（超 `maxBlocks(20000)` 截尾 + warn；DB 无水位跳过）→ ANKR HTTP `getLogs` 分块（`chunkBlocks 5000`，单块重试 3 次，全量成功才写）→ 每唯一块 `getBlock` 取时间戳（并发 8）→ 归一 hex log 形状复用 collector 解码器（`_parseTokenCreateInfo` / `_parseTokenCreatedInfo`，与实时 info 逐键一致）→ `wss_events` 已有 `token_address` 去重（批 50）→ 经 `onBackfillTokenCreate` 回调仅 `eventWriter.enqueue('token_create', platform, info)`。**不注册 tokenPool/FA/experiment_tokens、不播种行环**（空窗期内 tick 缺失，历史不完整不得冒充完整——D4 partial 语义；不补 tick/graduation）；任何失败只 warn 不阻断实时订阅。配置 `fourmemeWs/flapWs.tokenCreateBackfill` 可关（缺省开）。显式历史块区间补录工具 `scripts/backfill-token-creates.cjs --from-block <n> --to-block <n> [--platforms fourmeme,flap] [--dry]`（直接写 `wss_events` 行 + 回读）。
 - **单测**：新增 `test/_test_token_create_backfill.cjs`（49 断言：配置归一/区间规划/分块 getLogs/块时间/解码归一/去重/跳过条件/maxBlocks 截断/getLogs 失败全量不写/解码失败计数/fourmeme+flap 真实解码器 info 形状/订阅确认只触发一次/引擎接线源码锁）。相关 collector 单测（embedded_collector_architecture / flap_session_created_backfill_bypass / fourmeme_quote_conversion / watcher_quote_conversion / tick_buffer_watermark / live_nonbnb_buy_allowed）全绿。
 - **生效范围**：源码；已同步 182 并补历史空窗 26 条（脚本实跑，回读确认）；下轮实盘重启起自动回填未来重启空窗。
+
+### T424 续二 新一轮五窗回测（48h×5，2026-12-10 01:30Z ~ 2026-12-20 01:30Z；2026-12-20 用户「重新建立回测集合，从当前时间开始往前回溯，每 48 小时为一个窗口，一共建立 5 个窗口，作为新一轮测试的新 5 窗。基于当前最新策略，进行一轮回测，只保留新一轮回测实验，其它请全部清理」；代码 `e6135c16` / PT278 / FP140 / 主包 v173 / SPT6；182 工作树 `/home/ubuntu/richer-js-t424b`）
+
+- **窗口**（每窗 48h 首尾相接，w0=最新；克隆自 T424 五窗，配置除名称/描述/窗口逐键一致，激活 6 类 = normal / high_hold_retail / mm_early_confirm / market_maker_late_pit / market_maker_rhythm_pit / market_maker_regular_pit，主包引用 `trading-standard-v1` v173）：
+  - w0 `2026-12-18T01:30:00Z ~ 2026-12-20T01:30:00Z` → `b547ca5a-6140-47d6-8a5f-e44277fce6b5`
+  - w1 `2026-12-16T01:30:00Z ~ 2026-12-18T01:30:00Z` → `5128fae0-089f-45a7-9b45-a04d74cf834d`
+  - w2 `2026-12-14T01:30:00Z ~ 2026-12-16T01:30:00Z` → `7d41e7b1-a1fc-4ce1-b011-8bed8dc2c4fc`
+  - w3 `2026-12-12T01:30:00Z ~ 2026-12-14T01:30:00Z` → `4a3c3e64-78cc-45c8-a31d-4b77dc66b075`
+  - w4 `2026-12-10T01:30:00Z ~ 2026-12-12T01:30:00Z` → `c11ba890-c4dc-4be1-9ed4-36628c2c5c7e`
+- **跑批**：首轮并行（tag `t424b`，MAX_CONCURRENT=2，冷缓存 warm）w4/w3/w2/w1 尾段均出现 Supabase 瞬时 `更新信号失败: TypeError: fetch failed`（ERROR 6/17/22/24），判脏行并归档删除（`/home/ubuntu/exp-bt-cleanup-20261220a-dirty`，archive md5 `748952983f5e1eae4f91cb3fabbd9b3b`）；重新克隆 4 行后串行冻结缓存重跑 w4→w3→w2→w1（tag `t424b2`，MAX_CONCURRENT=1，FROZEN_MODE=all，缓存 `win-2026121*013000000z_*` 由首轮预热落盘）+ w0 冷缓存单跑（tag `t424b0`，FROZEN_MODE=off）；5/5 窗口 `ERROR=0 / WRITE_FAIL=0 / GATE_EXC=0`，引擎横幅 `trading-standard-v1 v173 | PT278 | FP140 | SPT6`；`tmp-round-pnl --by-type` 逐票对账全过、买信号未匹配 0。
+- **五窗结果（干净行）**：
+
+| 窗口 | 实验 id | 票 / 胜（胜率） | 净额(B) | 成本(B) | ROI | 回合 |
+|---|---|---:|---:|---:|---:|---:|
+| w0 | `b547ca5a-6140-47d6-8a5f-e44277fce6b5` | 78 / 18（23.1%） | −1.1827 | 15.60 | −7.58% | 78 |
+| w1 | `5128fae0-089f-45a7-9b45-a04d74cf834d` | 82 / 27（32.9%） | +1.0416 | 16.40 | 6.35% | 82 |
+| w2 | `7d41e7b1-a1fc-4ce1-b011-8bed8dc2c4fc` | 126 / 64（50.8%） | +6.6725 | 25.20 | 26.48% | 126 |
+| w3 | `4a3c3e64-78cc-45c8-a31d-4b77dc66b075` | 114 / 44（38.6%） | +3.8769 | 22.80 | 17.00% | 114 |
+| w4 | `c11ba890-c4dc-4be1-9ed4-36628c2c5c7e` | 97 / 39（40.2%） | +6.0314 | 19.40 | 31.09% | 97 |
+| **合计** | **t424b-w0..w4** | **497 / 192（38.63%）** | **+16.4397** | **99.40** | **16.54%** | **497** |
+
+- **分 pointType（回合口径，五窗合并）**：`mm_early_confirm` 204 回合 34% / +5.7310 B / 成本 40.80 / ROI 14.05%｜`high_hold_retail` 147 / 46% / +4.8187 / 29.40 / 16.39%｜`market_maker_regular_pit` 108 / 33% / +3.1542 / 21.60 / 14.60%｜`market_maker_late_pit` 26 / 50% / +2.0132 / 5.20 / 38.72%｜`market_maker_rhythm_pit` 12 / 50% / +0.7226 / 2.40 / 30.11%。
+- **注记**：① 新窗口整体相对 T424 五窗平移 4 天（覆盖 12-10~12-20，含 12-17~12-20 新增数据），历史区间与市场环境不同，不直接做 Δ 对比；4/5 窗净额为正，w0（12-18~12-20）为 −1.1827 B（78 票 / 胜率 23.1%）。② w0 窗口内 `01:26:35–01:27:08Z` 为实盘重启采集空洞（并行会话 LAT-0 重启 bd1c5d51），期间 1 张 flap IMAGINE `0x62f0a5aa22d2345b6d691438a30e5515321a7777` 的 token_create 于 01:37Z 由 T426 回填补录，晚于 w0 token 宇宙装载（01:32Z），未进入 w0 宇宙；该票 01:26–01:30Z 零 tick，对结果无影响。③ 覆盖代码 `e6135c16` 与当前 origin/main 的策略版本（PT278/FP140/v173/SPT6）一致；其后的 T425/T426/LAT-* 为实盘 trader/collector/延迟埋点改动，不改策略与门链版本。
+- **清理（用户裁定「只保留新一轮回测实验，其它请全部清理」，并确认保留 livebt）**：四步脚本（182 工作树 `/home/ubuntu/richer-js-t424b`）归档删除 28 个旧回测 = `t410-w0..w4` 5 / `t412-w0..w4` 5 / `t412b-w1,w2,w4` 3 / `t417-w0..w4` 5 / `t418-w0..w4` 5 / `t424-w0..w4` 5；归档 182 `/home/ubuntu/exp-bt-cleanup-20261220a/` + 本地 `logs/exp-bt-cleanup-20261220a/`（`experiments-archive.json` md5 `0212b42c4833ef506e014b209dc1f962`；`derived-data.tar.gz` md5 `37de2cec41a5fd7a33d25a789b910dce`：round-pnl-by-type 28/28 rc=0、tokens 25/28 成功 + 3 个 `买信号未匹配`：`0e79cdcf` / `282be04d` / `85f05d87`）；删除 339.5s 28/28 失败 0；独立回读：实验表 50 → 22 = 5 backtest（`t424b-w0..w4`）+ 16 非回测（10 virtual/stopped + 5 live/stopped + 1 live/running `bd1c5d51`）+ 1 并行会话 livebt（`216c983c-b337-4c51-8540-b4e626c6438a`，用户确认保留）、删除集剩余 0、11 张子表残留全 0、悬空引用 0。⚠旧 t410/t412/t412b/t417/t418/t424 回测 id 自此扑空（整行归档在本地/182 归档目录）。
