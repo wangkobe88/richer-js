@@ -30,4 +30,4 @@
 
 ## 经验记录
 
-（首轮运行后由 loop-lead 追加）
+- 2026-12-20 回测并发化 A：`MAX_CONCURRENT=1` 是旧写缓冲的无奈（`t432ctl` 并发 2 时 3/5 任务因 `_batchSignalUpdates` 无并发帽一次性打 200~480 条 PATCH 触发 `fetch failed`，ERROR=17/21/74 判失败）。`BacktestWriteBuffer` 已改为信号更新有界并发 8 + 瞬断退避重试；并发 2（配置缺省）恢复启用，**所有臂合并进一次 runner 调用**，上限 3。

@@ -89,6 +89,9 @@ ssh ... "cd <WT> && setsid nohup env EXPECT_FP=<FP> MAX_CONCURRENT=<n> FROZEN_MO
   > logs/run-parallel-<RUN_ID>.out 2>&1 < /dev/null &"
 ```
 
+- `MAX_CONCURRENT` 取配置 `baseline.runner.maxConcurrent`（缺省 **2**；182 为 4 vCPU / 15GB，上限 **3**，严禁更高）；frozen 任务只读可并发，同 scope 首个 warm 仍由 planner 串行。
+- 写缓冲已加信号更新并发帽（8）+ 瞬断退避重试（`BacktestWriteBuffer`，2026-12-20 回测并发化 A）——这是并发 2 的前提；若运行日志有 `[ERROR]` / `WRITE_FAIL` 仍按闸门判失败，不得忽略。
+
 等待期间可多次短轮询（每次 2~3 分钟，打印进度，避免远端静默超时）：
 
 ```bash
@@ -192,7 +195,9 @@ git add <改动文件...> && git commit -m "strategy-loop(<RUN_ID>): <一句话�
 - 实验臂通过临时策略包 / 实验级 policy / 注册表修改体现**唯一**变量；若引擎只支持代码改动，则把开关放在实验配置或临时包中，或用现有 `deploy-factor-generation-pack.cjs` 生成对拍包。避免在同一实验里叠两个变量。
 - 实验命名：`loop-<RUN_ID>-ctl-w*` 与 `loop-<RUN_ID>-trt-w*`；清除旧窗口残留，核对有效激活表。
 
-在 182 新提交工作树（`git checkout --detach <CANDIDATE_COMMIT>` + HEAD/版本断言）中为两臂各建 5 条并写入五窗，然后按阶段 A4 跑批（可先跑对照），跑完检查每个 done 文件。
+在 182 新提交工作树（`git checkout --detach <CANDIDATE_COMMIT>` + HEAD/版本断言）中为两臂各建 5 条并写入五窗。
+
+**合并单批跑（并行化效率要求，2026-12-20 起）**：同一 `CANDIDATE_COMMIT` 下的对照臂（同提交同基线配置只需 5 条，可在本轮所有提案间共用）与各处理臂的全部实验 id 合成**一次** `run-backtests-parallel.cjs` 调用（`FROZEN_MODE=all`，`MAX_CONCURRENT=<baseline.runner.maxConcurrent>` 缺省 2，标签用本轮标签如 `<RUN_ID>ab`，超时秒按任务数放大）。不要按提案/按臂拆成多次 runner 调用——闸门③会互相阻塞排队，并发槽位空转。跑完按每个 done 文件逐条做完整性断言（日志按实验 id 区分），再分臂跑 `analyze-windows.cjs summary`。
 
 ### C2. 汇总与对比
 

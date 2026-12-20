@@ -22,6 +22,15 @@
  *    （227b78c1），第三轮对拍挂同一位置=归因不成立；真根因=回放主循环饿死事件循环
  *    （修复=core/replay-yield.js，单测 _test_replay_yield.cjs）。本段只锁「分批行数」
  *    这一无害加固的现状，不作为写库挂起的反证。
+ *  K 信号更新瞬断重试：fetch failed 瞬断 → 退避重试成功（只 WARN 不 ERROR）
+ *  L 信号更新并发帽：worker pool 并发 ≤ signalUpdateConcurrency（缺省 8）
+ *  M 确定性错误不重试：42703 列不存在 → 调用 1 次、记 1 条 ERROR
+ *  N 批插瞬断重试成功：不降级单条、不记 ERROR
+ *  O 批插瞬断重试耗尽：不降级逐条（防请求风暴）、只记 1 条 ERROR
+ *  P 信号更新抛异常（fetch 直接 reject）：同样按瞬断重试
+ *
+ * 2026-12-20 回测并发化 A（t432ctl MAX_CONCURRENT=2 并发 flush 实例：无并发帽的
+ * 200~480 条 PATCH 叠加导致 fetch failed 丢 17/21/74 条信号元数据）。
  */
 
 const fs = require('fs');
@@ -43,16 +52,24 @@ function makeMockDb(opts = {}) {
   const waiters = [];
   const gate = () => new Promise(r => { gateOpen ? r() : waiters.push(r); });
   let insertCalls = 0;
+  const stats = { insertCalls: 0, updateCalls: 0, updateActive: 0, maxUpdateActive: 0 };
   const client = {
     from(table) {
       const c = {};
       c.insert = async (rows) => {
         await gate();
         insertCalls++;
-        const fail = (opts.failNthInsert && insertCalls === opts.failNthInsert)
-          || (opts.failInsertIf ? opts.failInsertIf(rows) : false);
-        if (!fail) writes.push({ table, op: 'insert', rows });
-        return { error: fail ? { message: 'value too long for type character varying(50)' } : null };
+        stats.insertCalls++;
+        let error = null;
+        if (opts.failNthInsert && insertCalls === opts.failNthInsert) {
+          error = { message: 'value too long for type character varying(50)' };
+        } else if (opts.failInsertIf && opts.failInsertIf(rows)) {
+          error = { message: 'value too long for type character varying(50)' };
+        } else if (opts.insertErrorFor) {
+          error = opts.insertErrorFor(rows, insertCalls) || null;
+        }
+        if (!error) writes.push({ table, op: 'insert', rows });
+        return { error };
       };
       c.upsert = async (rows) => {
         await gate();
@@ -60,14 +77,24 @@ function makeMockDb(opts = {}) {
         return { error: null };
       };
       c.update = (payload) => {
+        const eqs = [];
         const u = {
-          eq() { return u; },
+          eq(col, val) { eqs.push([col, val]); return u; },
           then(f, g) {
-            return gate().then(() => {
-              writes.push({ table, op: 'update', payload });
-              const v = { error: null };
-              return f ? f(v) : v;
-            }, g);
+            return gate().then(async () => {
+              stats.updateCalls++;
+              const eqId = eqs.find(([c]) => c === 'id');
+              stats.updateActive++;
+              if (stats.updateActive > stats.maxUpdateActive) stats.maxUpdateActive = stats.updateActive;
+              let v;
+              try {
+                v = opts.onUpdate ? await opts.onUpdate({ table, payload, eqs, id: eqId ? eqId[1] : null }) : { error: null };
+              } finally {
+                stats.updateActive--;
+              }
+              if (!v || !v.error) writes.push({ table, op: 'update', payload, eqs });
+              return v;
+            }).then(v => (f ? f(v) : v), g);
           },
         };
         return u;
@@ -77,6 +104,7 @@ function makeMockDb(opts = {}) {
     pause() { gateOpen = false; },
     resume() { gateOpen = true; waiters.forEach(r => r()); waiters.length = 0; },
     writes,
+    stats,
   };
   return client;
 }
@@ -266,6 +294,117 @@ const sig = (id, metadata = {}) => ({ id, experiment_id: 'exp', metadata });
     assert('250 条信号分 3 批 100/100/50（单请求 ≤ ~3MB）', JSON.stringify(sigBatches) === JSON.stringify([100, 100, 50]), JSON.stringify(sigBatches));
     assert('600 条 trades 仍按 500/100 分批（轻行表不变）', JSON.stringify(trBatches) === JSON.stringify([500, 100]), JSON.stringify(trBatches));
     assert('行数守恒：全部落库', st.signalsInserted === 250 && st.tradesInserted === 600);
+  }
+
+  // ═══ K 信号更新瞬断重试（只 WARN 不 ERROR） ═══
+  {
+    console.log('\n[K] 信号更新瞬断重试：fetch failed 前 3 次失败 → 第 4 次成功，只 WARN 不 ERROR');
+    const warns = [], errs = [];
+    const capLogger = { info() {}, warn: (...a) => warns.push(a.join(' ')), error: (...a) => errs.push(a.join(' ')) };
+    let attempt = 0;
+    const db = makeMockDb({
+      onUpdate: ({ id }) => {
+        if (id !== 'k1') return { error: null };
+        attempt++;
+        return attempt <= 3 ? { error: { message: 'TypeError: fetch failed' } } : { error: null };
+      },
+    });
+    const wb = new BacktestWriteBuffer(db, capLogger, { dbWriteRetryBaseMs: 1 });
+    wb.addSignalUpdate('k1', { metadata: { a: 1 } });
+    const st = await wb.flush('exp');
+    assert('重试后更新成功（signalsUpdated=1）', st.signalsUpdated === 1, `updated=${st.signalsUpdated}`);
+    assert('共 4 次调用（1 初试 + 3 重试）', db.stats.updateCalls === 4, `calls=${db.stats.updateCalls}`);
+    assert('中间重试记 WARN 不记 ERROR', errs.length === 0 && warns.some(w => w.includes('瞬断重试')), JSON.stringify({ warns, errs }));
+    assert('最终写库的 metadata 完整', db.writes.find(w => w.op === 'update')?.payload?.metadata?.a === 1);
+  }
+
+  // ═══ L 信号更新并发帽 ═══
+  {
+    console.log('\n[L] 信号更新并发帽：40 条更新最多 4 并发（worker pool）');
+    const db = makeMockDb({
+      onUpdate: async () => {
+        await new Promise(r => setTimeout(r, 5));
+        return { error: null };
+      },
+    });
+    const wb = new BacktestWriteBuffer(db, logger, { signalUpdateConcurrency: 4 });
+    for (let i = 0; i < 40; i++) wb.addSignalUpdate(`u${i}`, { metadata: { i } });
+    const st = await wb.flush('exp');
+    assert('全部 40 条更新成功', st.signalsUpdated === 40 && db.stats.updateCalls === 40, `updated=${st.signalsUpdated} calls=${db.stats.updateCalls}`);
+    assert('峰值并发 ≤ 4 且确实并发（>1）', db.stats.maxUpdateActive <= 4 && db.stats.maxUpdateActive > 1, `maxActive=${db.stats.maxUpdateActive}`);
+  }
+
+  // ═══ M 确定性错误不重试 ═══
+  {
+    console.log('\n[M] 确定性 DB 错误（42703 列不存在）不重试：只调用 1 次、记 1 条 ERROR');
+    const warns = [], errs = [];
+    const capLogger = { info() {}, warn: (...a) => warns.push(a.join(' ')), error: (...a) => errs.push(a.join(' ')) };
+    const db = makeMockDb({
+      onUpdate: ({ id }) => (id === 'bad'
+        ? { error: { message: 'column "foo" does not exist', code: '42703' } }
+        : { error: null }),
+    });
+    const wb = new BacktestWriteBuffer(db, capLogger, { dbWriteRetryBaseMs: 1 });
+    wb.addSignalUpdate('bad', { metadata: { a: 1 } });
+    wb.addSignalUpdate('good', { metadata: { a: 2 } });
+    const st = await wb.flush('exp');
+    assert('坏行失败 / 好行成功', st.signalsUpdated === 1, `updated=${st.signalsUpdated}`);
+    assert('坏行只调用 1 次（无重试）', db.stats.updateCalls === 2, `calls=${db.stats.updateCalls}`);
+    assert('坏行记 1 条 ERROR、无瞬断重试 WARN', errs.length === 1 && errs[0].includes('更新信号失败') && errs[0].includes('signalId=bad') && warns.length === 0,
+      JSON.stringify({ warns, errs }));
+  }
+
+  // ═══ N 批插瞬断重试成功（不降级单条） ═══
+  {
+    console.log('\n[N] 批插瞬断重试：首次 fetch failed → 整批重试成功，不降级单条、不记 ERROR');
+    const warns = [], errs = [];
+    const capLogger = { info() {}, warn: (...a) => warns.push(a.join(' ')), error: (...a) => errs.push(a.join(' ')) };
+    const db = makeMockDb({
+      insertErrorFor: (rows, callIdx) => (callIdx === 1 ? { message: 'TypeError: fetch failed' } : null),
+    });
+    const wb = new BacktestWriteBuffer(db, capLogger, { dbWriteRetryBaseMs: 1 });
+    wb.addSignalInsert(sig('n1', { a: 1 }));
+    wb.addSignalInsert(sig('n2', { a: 2 }));
+    const st = await wb.flush('exp');
+    assert('两行全部落库', st.signalsInserted === 2, `inserted=${st.signalsInserted}`);
+    assert('只调用 2 次 insert（1 失败 + 1 整批重试），无逐条降级', db.stats.insertCalls === 2 && db.writes.length === 1 && db.writes[0].rows.length === 2,
+      `calls=${db.stats.insertCalls} writes=${db.writes.length}`);
+    assert('无 ERROR、有瞬断重试 WARN', errs.length === 0 && warns.some(w => w.includes('瞬断重试')), JSON.stringify({ warns, errs }));
+  }
+
+  // ═══ O 批插瞬断重试耗尽（不降级逐条风暴） ═══
+  {
+    console.log('\n[O] 批插瞬断重试耗尽：3 次尝试后放弃且不降级逐条（只 1 条 ERROR）');
+    const warns = [], errs = [];
+    const capLogger = { info() {}, warn: (...a) => warns.push(a.join(' ')), error: (...a) => errs.push(a.join(' ')) };
+    const db = makeMockDb({ insertErrorFor: () => ({ message: 'TypeError: fetch failed' }) });
+    const wb = new BacktestWriteBuffer(db, capLogger, { dbWriteMaxAttempts: 3, dbWriteRetryBaseMs: 1 });
+    for (let i = 0; i < 3; i++) wb.addTradeInsert({ id: `o${i}`, experiment_id: 'exp', reason: 'ok' });
+    const st = await wb.flush('exp');
+    assert('tradesInserted=0', st.tradesInserted === 0, `inserted=${st.tradesInserted}`);
+    assert('只调用 3 次 batch insert（无逐条降级）', db.stats.insertCalls === 3, `calls=${db.stats.insertCalls}`);
+    assert('1 条 ERROR（含已尝试 3 次）+ 2 条重试 WARN', errs.length === 1 && errs[0].includes('已尝试3次') && warns.length === 2,
+      JSON.stringify({ warns, errs }));
+  }
+
+  // ═══ P 信号更新抛异常（fetch reject）同样瞬断重试 ═══
+  {
+    console.log('\n[P] 信号更新抛异常：首次 throw TypeError: fetch failed → 重试成功');
+    const errs = [];
+    const capLogger = { info() {}, warn() {}, error: (...a) => errs.push(a.join(' ')) };
+    let calls = 0;
+    const db = makeMockDb({
+      onUpdate: () => {
+        calls++;
+        if (calls === 1) throw new TypeError('fetch failed');
+        return { error: null };
+      },
+    });
+    const wb = new BacktestWriteBuffer(db, capLogger, { dbWriteRetryBaseMs: 1 });
+    wb.addSignalUpdate('p1', { metadata: { p: 1 } });
+    const st = await wb.flush('exp');
+    assert('抛异常后重试成功', st.signalsUpdated === 1 && db.stats.updateCalls === 2 && errs.length === 0,
+      `updated=${st.signalsUpdated} calls=${db.stats.updateCalls} errs=${JSON.stringify(errs)}`);
   }
 
   console.log('\n══════════════════════════════');

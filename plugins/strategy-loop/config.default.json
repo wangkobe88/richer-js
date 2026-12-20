@@ -32,7 +32,7 @@
     "cards": 4,
     "perCardBnb": 0.05,
     "runner": {
-      "maxConcurrent": 1,
+      "maxConcurrent": 2,
       "timeoutSec": 43200,
       "frozenMode": "auto"
     }

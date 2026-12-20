@@ -15,10 +15,51 @@ const BATCH_INSERT_LIMIT = 500;
 const BATCH_INSERT_LIMIT_BY_TABLE = Object.freeze({ strategy_signals: 100 });
 const batchLimitFor = (table) => BATCH_INSERT_LIMIT_BY_TABLE[table] || BATCH_INSERT_LIMIT;
 
+// ── 写库瞬断重试与并发帽（2026-12-20 回测并发化 A）──
+// 事故（t432ctl，MAX_CONCURRENT=2）：并发 flush 时 _batchSignalUpdates 把 200~480 条
+// PATCH 一次性 Promise.all 打出去（无并发帽、无重试），叠加另一回测进程的并发写入后
+// supabase-js 返回 fetch failed → 信号 metadata 更新丢 17/21/74 条、ERROR≠0 判失败。
+// 修复：信号更新改有界并发 worker pool；所有写库调用统一走瞬断退避重试——重试成功只在
+// 中间态记 WARN（不污染完整性三条的 ERROR 计数），最终失败才记 ERROR（口径不变）。
+// 确定性 DB 错误（22xxx/23xxx/PGRST 等约束或类型错误）不重试，_batchInsert 仍按原路径
+// 降级逐条定位坏行。
+const DEFAULT_DB_WRITE_MAX_ATTEMPTS = 4;      // 1 次初试 + 3 次退避重试
+const DEFAULT_DB_WRITE_RETRY_BASE_MS = 500;   // 500 / 1000 / 2000ms
+const MAX_DB_WRITE_RETRY_DELAY_MS = 4000;
+const DEFAULT_SIGNAL_UPDATE_CONCURRENCY = 8;
+
+const _sleep = (ms) => new Promise((resolve) => setTimeout(resolve, ms));
+
+/**
+ * 是否瞬断（可重试）错误：网络/fetch/超时/5xx/429；PostgreSQL 22xxx/23xxx 与
+ * PGRST 确定性错误不重试（重试只会重复失败并刷日志）。
+ */
+function isTransientDbError(err) {
+  if (!err) return false;
+  const msg = String(err.message || err);
+  const code = err.code != null ? String(err.code) : '';
+  const status = Number(err.status || err.statusCode || 0);
+  if (/^(22|23)/.test(code)) return false;
+  if (/^PGRST/.test(code) && !/timeout/i.test(msg)) return false;
+  if (code === '57014') return true;
+  if (status === 408 || status === 425 || status === 429 || (status >= 500 && status < 600)) return true;
+  if (/fetch failed|ECONNRESET|ECONNREFUSED|ETIMEDOUT|EPIPE|EAI_AGAIN|ENOTFOUND|socket hang up|UND_ERR|aborted|network|请求超时|超过 72 秒|timeout|timed out/i.test(msg)) return true;
+  return false;
+}
+
 class BacktestWriteBuffer {
-  constructor(supabase, logger) {
+  constructor(supabase, logger, opts = {}) {
     this._supabase = supabase;
     this._logger = logger;
+    const maxAttempts = Number(opts.dbWriteMaxAttempts);
+    this._dbWriteMaxAttempts = Number.isInteger(maxAttempts) && maxAttempts > 0
+      ? maxAttempts : DEFAULT_DB_WRITE_MAX_ATTEMPTS;
+    const retryBase = Number(opts.dbWriteRetryBaseMs);
+    this._dbWriteRetryBaseMs = Number.isFinite(retryBase) && retryBase >= 0
+      ? retryBase : DEFAULT_DB_WRITE_RETRY_BASE_MS;
+    const conc = Number(opts.signalUpdateConcurrency);
+    this._signalUpdateConcurrency = Number.isInteger(conc) && conc > 0
+      ? conc : DEFAULT_SIGNAL_UPDATE_CONCURRENCY;
 
     this._pendingSignalInserts = [];
     this._pendingTradeInserts = [];
@@ -198,6 +239,7 @@ class BacktestWriteBuffer {
    * @private
    */
   async _doFlush(batch, experimentId) {
+    const _flushT0 = Date.now();
     const stats = {
       signalsInserted: 0,
       tradesInserted: 0,
@@ -206,6 +248,7 @@ class BacktestWriteBuffer {
       analysesUpserted: 0,
       tokensInserted: 0,
       tokenStatusUpdated: 0,
+      durationMs: 0,
       errors: []
     };
 
@@ -265,53 +308,92 @@ class BacktestWriteBuffer {
       stats.tokenStatusUpdated = await this._batchTokenStatusUpdates(batch.tokenStatusUpdates, experimentId);
     }
 
+    stats.durationMs = Date.now() - _flushT0;
     if (this._logger && (stats.signalsInserted || stats.tradesInserted || stats.snapshotsInserted || stats.signalsUpdated || stats.analysesUpserted || stats.tokensInserted || stats.tokenStatusUpdated)) {
       this._logger.info(experimentId, 'BacktestWriteBuffer',
-        `flush 完成 | signals=${stats.signalsInserted}, trades=${stats.tradesInserted}, snapshots=${stats.snapshotsInserted}, signalUpdates=${stats.signalsUpdated}, analyses=${stats.analysesUpserted}, tokens=${stats.tokensInserted}, tokenStatus=${stats.tokenStatusUpdated}`);
+        `flush 完成 | signals=${stats.signalsInserted}, trades=${stats.tradesInserted}, snapshots=${stats.snapshotsInserted}, signalUpdates=${stats.signalsUpdated}, analyses=${stats.analysesUpserted}, tokens=${stats.tokensInserted}, tokenStatus=${stats.tokenStatusUpdated} | 用时 ${stats.durationMs}ms`);
     }
 
     return stats;
   }
 
   /**
-   * 分批 INSERT（Supabase 单次 INSERT 建议不超过 500 条）
+   * 单次写库调用 + 瞬断退避重试（不抛错，返回 { ok, error, attempts }）。
+   * 只有 isTransientDbError 判真的错误才重试；中间重试记 WARN，最终失败由调用方记 ERROR。
+   */
+  async _dbCallWithRetry(fn, { op, table, experimentId }) {
+    let lastError = null;
+    for (let attempt = 1; attempt <= this._dbWriteMaxAttempts; attempt++) {
+      try {
+        const res = await fn();
+        const err = res && res.error ? res.error : null;
+        if (!err) return { ok: true, error: null, attempts: attempt };
+        lastError = err;
+      } catch (e) {
+        lastError = {
+          message: e && e.message ? e.message : String(e),
+          code: e && e.code,
+          status: e && e.status,
+        };
+      }
+      if (!isTransientDbError(lastError) || attempt >= this._dbWriteMaxAttempts) {
+        return { ok: false, error: lastError, attempts: attempt };
+      }
+      if (this._logger && typeof this._logger.warn === 'function') {
+        this._logger.warn(experimentId, 'BacktestWriteBuffer',
+          `${op} ${table} 瞬断重试 ${attempt}/${this._dbWriteMaxAttempts}: ${lastError.message}`);
+      }
+      const delay = Math.min(MAX_DB_WRITE_RETRY_DELAY_MS, this._dbWriteRetryBaseMs * Math.pow(2, attempt - 1));
+      if (delay > 0) await _sleep(delay);
+    }
+    return { ok: false, error: lastError, attempts: this._dbWriteMaxAttempts };
+  }
+
+  /**
+   * 分批 INSERT（Supabase 单次 INSERT 建议不超过 500 条）。
+   * 瞬断错误：批级退避重试；耗尽后不再降级逐条（网络故障逐条同样失败且放大 N 倍请求）。
+   * 确定性错误：沿用原行为降级逐条定位坏行（varchar(50) 超长等）。
    */
   async _batchInsert(table, records, experimentId) {
     let inserted = 0;
     const limit = batchLimitFor(table);
     for (let i = 0; i < records.length; i += limit) {
       const batch = records.slice(i, i + limit);
-      const { error } = await this._supabase
-        .from(table)
-        .insert(batch);
-
-      if (error) {
-        const msg = `批量插入 ${table} 失败: ${error.message} (batch ${Math.floor(i / limit) + 1})`;
-        if (this._logger) {
-          this._logger.error(experimentId, 'BacktestWriteBuffer', msg);
-        }
-        // 降级为逐条插入
-        for (const record of batch) {
-          const { error: singleError } = await this._supabase
-            .from(table)
-            .insert([record]);
-          if (singleError) {
-            if (this._logger) {
-              // 诊断（T242 对比时发现）：trades 多列 varchar(50)，批内个别行超长 → 整批回退逐条后
-              // 该行被丢；日志列出超 50 字符的字符串列，否则无从得知丢的是哪列哪行
-              const longCols = Object.entries(record || {})
-                .filter(([, v]) => typeof v === 'string' && v.length > 50)
-                .map(([k, v]) => `${k}(${v.length})`);
-              this._logger.error(experimentId, 'BacktestWriteBuffer',
-                `单条插入 ${table} 失败: ${singleError.message}, id=${record.id}`
-                + (longCols.length ? ` | 超 50 字符列: ${longCols.join(' ')}` : ''));
-            }
-          } else {
-            inserted++;
-          }
-        }
-      } else {
+      const batchNo = Math.floor(i / limit) + 1;
+      const r = await this._dbCallWithRetry(
+        () => this._supabase.from(table).insert(batch),
+        { op: '批量插入', table, experimentId });
+      if (r.ok) {
         inserted += batch.length;
+        continue;
+      }
+      const error = r.error;
+      const attemptNote = r.attempts > 1 ? `，已尝试${r.attempts}次` : '';
+      if (this._logger) {
+        this._logger.error(experimentId, 'BacktestWriteBuffer',
+          `批量插入 ${table} 失败: ${error.message} (batch ${batchNo}${attemptNote})`);
+      }
+      if (isTransientDbError(error)) continue;
+      // 降级为逐条插入（确定性错误：定位坏行，好行照常落库）
+      for (const record of batch) {
+        const sr = await this._dbCallWithRetry(
+          () => this._supabase.from(table).insert([record]),
+          { op: '单条插入', table, experimentId });
+        if (!sr.ok) {
+          if (this._logger) {
+            const singleError = sr.error;
+            // 诊断（T242 对比时发现）：trades 多列 varchar(50)，批内个别行超长 → 整批回退逐条后
+            // 该行被丢；日志列出超 50 字符的字符串列，否则无从得知丢的是哪列哪行
+            const longCols = Object.entries(record || {})
+              .filter(([, v]) => typeof v === 'string' && v.length > 50)
+              .map(([k, v]) => `${k}(${v.length})`);
+            this._logger.error(experimentId, 'BacktestWriteBuffer',
+              `单条插入 ${table} 失败: ${singleError.message}, id=${record.id}`
+              + (longCols.length ? ` | 超 50 字符列: ${longCols.join(' ')}` : ''));
+          }
+        } else {
+          inserted++;
+        }
       }
     }
     return inserted;
@@ -326,15 +408,17 @@ class BacktestWriteBuffer {
   async _batchTokenStatusUpdates(tokenStatusUpdates, experimentId) {
     let updated = 0;
     for (const u of tokenStatusUpdates) {
-      const { error } = await this._supabase
-        .from('experiment_tokens')
-        .update({ status: u.status, updated_at: new Date().toISOString() })
-        .eq('experiment_id', u.experimentId)
-        .eq('token_address', u.tokenAddress);
-      if (error) {
+      const r = await this._dbCallWithRetry(
+        () => this._supabase
+          .from('experiment_tokens')
+          .update({ status: u.status, updated_at: new Date().toISOString() })
+          .eq('experiment_id', u.experimentId)
+          .eq('token_address', u.tokenAddress),
+        { op: 'token status UPDATE', table: 'experiment_tokens', experimentId });
+      if (!r.ok) {
         if (this._logger) {
           this._logger.error(experimentId, 'BacktestWriteBuffer',
-            `token status UPDATE 失败: ${u.tokenAddress} → ${u.status}: ${error.message}`);
+            `token status UPDATE 失败: ${u.tokenAddress} → ${u.status}: ${r.error.message}`);
         }
       } else {
         updated++;
@@ -394,28 +478,33 @@ class BacktestWriteBuffer {
   }
 
   /**
-   * 批量信号更新（并行；操作 flush 摘走的批快照，不触碰 this._pending*）
+   * 批量信号更新（有界并发 worker pool + 瞬断重试；操作 flush 摘走的批快照，
+   * 不触碰 this._pending*）。每条 updateData 是累计全量 metadata，重试幂等。
    */
   async _batchSignalUpdates(signalUpdates, experimentId) {
     let updated = 0;
-    const updatePromises = signalUpdates.map(({ signalId, updateData }) => {
-      return this._supabase
-        .from('strategy_signals')
-        .update(updateData)
-        .eq('id', signalId)
-        .then(({ error }) => {
-          if (error) {
-            if (this._logger) {
-              this._logger.error(experimentId, 'BacktestWriteBuffer',
-                `更新信号失败: ${error.message}, signalId=${signalId}`);
-            }
-          } else {
-            updated++;
-          }
-        });
-    });
-
-    await Promise.all(updatePromises);
+    let nextIdx = 0;
+    const concurrency = Math.max(1, Math.min(this._signalUpdateConcurrency, signalUpdates.length));
+    const worker = async () => {
+      while (true) {
+        const idx = nextIdx++;
+        if (idx >= signalUpdates.length) return;
+        const { signalId, updateData } = signalUpdates[idx];
+        const r = await this._dbCallWithRetry(
+          () => this._supabase.from('strategy_signals').update(updateData).eq('id', signalId),
+          { op: '更新信号', table: 'strategy_signals', experimentId });
+        if (r.ok) {
+          updated++;
+          continue;
+        }
+        if (this._logger) {
+          this._logger.error(experimentId, 'BacktestWriteBuffer',
+            `更新信号失败: ${r.error.message}, signalId=${signalId}`
+            + (r.attempts > 1 ? `（已尝试${r.attempts}次）` : ''));
+        }
+      }
+    };
+    await Promise.all(Array.from({ length: concurrency }, () => worker()));
     return updated;
   }
 }

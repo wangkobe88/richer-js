@@ -31,8 +31,8 @@ tools: Bash, Read, Write, Glob, Grep
 
 按 runbook「阶段 C」执行：
 1. 在 182 新隔离工作树 checkout `CANDIDATE_COMMIT`（HEAD + 版本断言）。
-2. 克隆对照臂与实验臂各 5 条（命名 `loop-<RUN_ID>-ctl-w*` / `loop-<RUN_ID>-trt-w*`），逐条写窗口并回读断言；两臂除唯一变量外配置一致。
-3. 按 A4 同款跑批（两臂各五窗，串行/按 runbook 缓存纪律）；逐条完整性断言。
+2. 克隆对照臂与实验臂各 5 条（命名 `loop-<RUN_ID>-ctl-w*` / `loop-<RUN_ID>-trt-w*`），逐条写窗口并回读断言；两臂除唯一变量外配置一致。同提交同基线配置的对照臂可在本轮各提案间共用（5 条）。
+3. 按 A4 同款跑批：**所有臂的全部实验 id 合成一次 runner 调用**（`FROZEN_MODE=all`，`MAX_CONCURRENT` 取配置 `baseline.runner.maxConcurrent` 缺省 2，上限 3）；逐条读 done 文件做完整性断言。
 4. 分别运行 `analyze-windows.cjs summary` 导出 ctl / trt summary JSON 到 `<RUN_DIR>/ctl-summary.json`、`<RUN_DIR>/trt-summary.json`；写 `<RUN_DIR>/integrity.json`（两组合并，四项全 0）。
 5. 本地运行 `compare-ab.cjs` 生成 `<RUN_DIR>/ab.json`（含 `recent` 近期窗口聚合段；近期窗口优先，可用 `--recent-keys w0,w1`）。
 
