@@ -178,6 +178,39 @@ async function main() {
         ok(parsed.nonce === 7 && parsed.gasLimit === 100000n && parsed.gasPrice === 100000000n, 'nonce/gas 字段正确');
     }
 
+    console.log('\n[7] LAT-8：prefetchPendingNonce 预取 + stageHook 分段计时 + 失败清缓存');
+    {
+        const { env, nm } = makeEnv();
+        // 预取：立即触发一次 pending nonce RPC 并缓存，随后 sendTransaction 零额外 nonce RPC
+        nm.prefetchPendingNonce();
+        await new Promise((r) => setTimeout(r, 5));
+        ok(env.getTransactionCountCalls === 1, 'prefetch 预取 1 次 pending nonce');
+        const stages = [];
+        nm.setStageHook((stage, at) => stages.push(stage));
+        await nm.sendTransaction(TX);
+        ok(env.getTransactionCountCalls === 1, '预取后发单零额外 nonce RPC');
+        ok(stages.join(',') === 'nonceReady,signed,broadcasted', `stageHook 阶段顺序正确（${stages.join(',')}）`);
+        ok(ethers.Transaction.from(env.broadcastRaw[0]).nonce === 7, '预取 nonce 用于签名');
+        // 取 nonce 失败 → 清缓存不粘滞（下一次可重新取）
+        const env2 = makeEnv().env;
+        const { nm: nm2 } = (() => {
+            const provider = new ethers.JsonRpcProvider('http://localhost:1');
+            let fail = true;
+            provider.getTransactionCount = async () => {
+                env2.getTransactionCountCalls++;
+                if (fail) { fail = false; throw new Error('rpc down'); }
+                return 7;
+            };
+            provider.getFeeData = async () => { throw new Error('no fee'); };
+            provider.broadcastTransaction = async (raw) => ({ hash: ethers.Transaction.from(raw).hash, raw });
+            const wallet = new ethers.Wallet(ethers.Wallet.createRandom().privateKey, provider);
+            return { nm: new FastLegacyNonceManager(wallet, 56) };
+        })();
+        await assert.rejects(() => nm2.sendTransaction(TX), /rpc down/);
+        const resp2 = await nm2.sendTransaction(TX);
+        ok(resp2 && env2.getTransactionCountCalls === 2, 'nonce 获取失败后清缓存，下一次重取成功（不粘滞拒绝态）');
+    }
+
     console.log(`\n全部通过：${passed} 项断言`);
 }
 

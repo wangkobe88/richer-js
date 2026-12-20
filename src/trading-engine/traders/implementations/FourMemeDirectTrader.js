@@ -616,6 +616,13 @@ class FourMemeDirectTrader extends BaseTrader {
      */
     async buyToken(tokenAddress, amountIn, options = {}) {
         latencyTrace.markActive(tokenAddress, 'traderBuyStartAt', Date.now());
+        if (this.signer && typeof this.signer.setStageHook === 'function') {
+            this.signer.setStageHook((stage, at) => {
+                if (stage === 'nonceReady') latencyTrace.markActive(tokenAddress, 'nonceReadyAt', at);
+                else if (stage === 'signed') latencyTrace.markActive(tokenAddress, 'signedAt', at);
+                else if (stage === 'broadcasted') latencyTrace.markActive(tokenAddress, 'broadcastResponseAt', at);
+            });
+        }
         try {
             // 确保 amountIn 是 BigInt 格式（wei）
             let amountInWei = amountIn;
@@ -781,6 +788,13 @@ class FourMemeDirectTrader extends BaseTrader {
     async sellToken(tokenAddress, amountOut, options = {}) {
         // 方法入口日志 - 确保能看到调用
         latencyTrace.markActive(tokenAddress, 'traderSellStartAt', Date.now());
+        if (this.signer && typeof this.signer.setStageHook === 'function') {
+            this.signer.setStageHook((stage, at) => {
+                if (stage === 'nonceReady') latencyTrace.markActive(tokenAddress, 'nonceReadyAt', at);
+                else if (stage === 'signed') latencyTrace.markActive(tokenAddress, 'signedAt', at);
+                else if (stage === 'broadcasted') latencyTrace.markActive(tokenAddress, 'broadcastResponseAt', at);
+            });
+        }
         this.log(`========== sellToken 被调用 ==========`);
         this.log(`tokenAddress=${tokenAddress}, amountOut=${amountOut}, options=${JSON.stringify(options)}`);
 

@@ -332,6 +332,13 @@ class FlapPortalTrader extends BaseTrader {
      */
     async buyToken(tokenAddress, amountInWei, options = {}) {
         latencyTrace.markActive(tokenAddress, 'traderBuyStartAt', Date.now());
+        if (this.signer && typeof this.signer.setStageHook === 'function') {
+            this.signer.setStageHook((stage, at) => {
+                if (stage === 'nonceReady') latencyTrace.markActive(tokenAddress, 'nonceReadyAt', at);
+                else if (stage === 'signed') latencyTrace.markActive(tokenAddress, 'signedAt', at);
+                else if (stage === 'broadcasted') latencyTrace.markActive(tokenAddress, 'broadcastResponseAt', at);
+            });
+        }
         try {
             tokenAddress = ethers.getAddress(tokenAddress);
             if (typeof amountInWei !== 'bigint') {
@@ -591,6 +598,13 @@ class FlapPortalTrader extends BaseTrader {
      */
     async sellToken(tokenAddress, amountOutWei, options = {}) {
         latencyTrace.markActive(tokenAddress, 'traderSellStartAt', Date.now());
+        if (this.signer && typeof this.signer.setStageHook === 'function') {
+            this.signer.setStageHook((stage, at) => {
+                if (stage === 'nonceReady') latencyTrace.markActive(tokenAddress, 'nonceReadyAt', at);
+                else if (stage === 'signed') latencyTrace.markActive(tokenAddress, 'signedAt', at);
+                else if (stage === 'broadcasted') latencyTrace.markActive(tokenAddress, 'broadcastResponseAt', at);
+            });
+        }
         try {
             tokenAddress = ethers.getAddress(tokenAddress);
             if (typeof amountOutWei !== 'bigint') {
