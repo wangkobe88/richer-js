@@ -246,6 +246,9 @@ const FACTOR_GATE_CATEGORY_BY_ID = {
   mm_reg_act15s_overheated: 'entry', // T432 普通做市币·临近买点成交过热（仅 market_maker_regular_pit 激活；actTotalBnb15s>=3.9669）
   mm_reg_post_gap_buy_thin: 'entry', // T432 普通做市币·上涨腿断档后买盘薄（仅 market_maker_regular_pit 激活；legMaxGapSec>0 ∧ legPostGapBuyBnb<=0.594）
   mm_top2_bundle_hold_low: 'participation', // T423 做市买点帧门·前两大捆绑簇持仓过低（仅 market_maker_late_pit 激活；top2BundleClusterHoldCircPct<=32.3 ∧ famousLifetimeBuyBnb<1.0；famous 高热 >=1.0 BNB 豁免）
+  mm_early_bad_entry_quality: 'entry', // loop-20261220-1355Z 公共对照臂·早买结构劣化（6 子句 OR；FP143 未激活）
+  high_hold_anchor_whale_buy: 'participation', // loop-20261220-1355Z 公共对照臂·高点站住买前大单脉冲（anchor15sMaxBuyBnb>=0.2943118412427969；FP143 未激活）
+  mm_late_weak_rebound_pit: 'entry', // loop-20261220-1355Z 公共对照臂·后段做市坑底弱反弹（reboundFromLow5sPct<=14.58；FP143 未激活）
   stall_restart: 'pathway',
   // TPA 持仓因子门行（独立门段 FP 之后：钱包画像版「像样的买家和主力」；2026-11-29）
   tpa_position: 'participation',

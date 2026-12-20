@@ -233,7 +233,7 @@ check('B1 条目存在 / active:false / label / 判据全文 / policy 全豁免+
   assert.strictEqual(ENTRY.condition, COND);
   assert.deepStrictEqual(ENTRY.policy, {
     factorCheckArms: 'skip',
-    factorCheckArmActivate: ['high_hold_peak_dry', 'high_hold_long_gap', 'high_hold_60s_band', 'high_hold_mean180_premium', 'high_hold_thin_roundtrip', 'high_hold_thin_turnover', 'high_hold_ma60_deep_fall', 'high_hold_near_peak_high_cap', 'high_hold_holder_shrink', 'high_hold_gap90', 'high_hold_launch_mcap_dump'],
+    factorCheckArmActivate: ['high_hold_peak_dry', 'high_hold_long_gap', 'high_hold_60s_band', 'high_hold_mean180_premium', 'high_hold_thin_roundtrip', 'high_hold_thin_turnover', 'high_hold_ma60_deep_fall', 'high_hold_near_peak_high_cap', 'high_hold_holder_shrink', 'high_hold_gap90', 'high_hold_launch_mcap_dump', 'high_hold_sell_tick_heavy', 'high_hold_act90_heavy'],
     actFront: 'pass', cheatCheck: 'skip', buyPoint: 'stuffingOnly',
   });
 });
