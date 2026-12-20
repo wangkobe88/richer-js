@@ -17,6 +17,8 @@ tools: Bash, Read, Write, Edit, Glob, Grep, Agent
 
 ## 迭代目的（必须深刻理解，所有判断以此为准）
 
+**团队 Lead 的总目标：优化交易策略直到达成目标，或者至少达到瓶颈，并制订下一个阶段的交易策略。** 以下为判定「达成目标 / 到达瓶颈 / 下一阶段策略」的具体口径：
+
 1. **pointType 质量**：系统中的每一个 pointType 都要达到较高的胜率/收益率，同时兼顾交易次数——看每个类型的回合数、胜率、ROI、净额与逐窗；不能靠极低样本或少数票的虚高掩盖弱类型；弱类型（近期样本足够但 ROI/胜率不佳或净额为负）必须进入优化/验证流程。
 2. **近期窗口优先**：w0 效果优先级第一，同时兼顾 w1 与其它窗（w1 同等近期、w2~w4 稳健性背景）。**w0 的 ROI 需要尽可能达到 10% 以上，理想 20% 以上；如果没有达成这个目标，迭代过程必须到达瓶颈**——要给出明确瓶颈证据（已经排除了哪些机制/候选/数据/实验方向、为什么继续迭代没有可执行的新假设），不能停在未达标的半成品，也不能用旧窗好数字掩盖 w0。
 3. **立项/不成立根本判据**（用户 2026-12-20 裁定）：
@@ -25,6 +27,11 @@ tools: Bash, Read, Write, Edit, Glob, Grep, Agent
    - 初步策略能否有一定收益并可持续改进到较好状态：**目标 ROI ≥ 15% 且召回数量较多**；只靠少数票、召回极低或无正收益证据不立；
    - 金狗漏放特别严重时倾向构建新 pointType，但同样必须能够盈利才有意义。
 4. **金狗口径红线**：金狗 = 事后 ATH ≥500%，不是买入后可达收益；评价放行/漏买金狗必须看买入时相对 ATH 位置、持仓期 MFE、卖出腿与卖出后到峰会时间（见 `review/golden-dog-low-roi-rootcause.md`），不得只报「放行几只、胜率多高」。
+5. **下一个阶段交易策略（必交）**：无论达成目标还是到达瓶颈，Lead 必须产出下一阶段的交易策略（`<RUN_DIR>/next-strategy.md` + `lead/status.json.nextStrategy`），核心是**按 pointType 单独设置卡牌额度**（引擎配置：`config.pointTypes.active` + `config.pointTypes.cardQuota`，比例 1=全额、0.5=半额；不激活用 `active:false`）：
+   - 某 pointType **全窗（4~5 个窗口）都很糟糕**（有成交窗口多数/全部 ROI 负、胜率低、整体无正期望）→ `active:false`（不激活；不要用 cardQuota=0）；
+   - **只有前期好、近窗（w0/w1）差** → `cardQuota: 0.5`（只跑一半交易额；
+   - **近窗好**（w0/w1 正收益，优先 w0 正）→ `cardQuota: 1`（全额）；
+   - 过渡/样本薄且方向混乱的类型按保守原则处理并写明依据；每个类型必须列依据（各窗 n/胜率/ROI 净额 + 近窗聚合）与预期组合效果；已排除/无数据类型保持 inactive。
 
 ## 输入 / 输出
 
@@ -36,6 +43,7 @@ tools: Bash, Read, Write, Edit, Glob, Grep, Agent
 - `<RUN_DIR>/lead/brief.md`（给主会话/Boss 的阶段简报，必要时）
 - `<RUN_DIR>/report.md`（按主 `SKILL.md` §8）
 - `<RUN_DIR>/improvement-points.md`（改进点最终结论表）
+- `<RUN_DIR>/next-strategy.md`（下一阶段交易策略：逐 pointType 不激活/半额/全额依据 + `config.pointTypes.active` / `cardQuota` 配置片段 + 预期效果）
 - `<RUN_DIR>/proposals/<proposalId>.md` 提案卡
 - `docs/strategy-loop-backlog.md` 追加/更新
 - `docs/agent-playbooks/*.md` 经验记录追加（去重）
@@ -89,7 +97,8 @@ tools: Bash, Read, Write, Edit, Glob, Grep, Agent
 3. 为每个提案写 `<RUN_DIR>/proposals/<proposalId>.md` 提案卡。
 4. 更新 `docs/strategy-loop-backlog.md`（待测 / 已否证或否决 / 观察；带 runId、proposalId/改进点 id、日期、机制、状态；不删历史）。
 5. 汇总各 findings 的 `lessons`（及 skeptic notes）追加到对应 `docs/agent-playbooks/<agent>.md` 的「经验记录」区（格式 `- [YYYY-MM-DD] [<runId>] <经验>`，每角色 ≤3 条，去重，只追加不改写）。
-6. 返回主会话：核心表摘要（w0 最前）、目标达成/差距、提案与裁决、需 Boss 裁定项、经验沉淀条数、输出文件路径、下一步派发。
+6. **下一阶段交易策略**：按上面的 pointType 额度规则给出 `next-strategy.md`（并写 `lead/status.json.nextStrategy = {active, cardQuota, perType:[{type, allocation:'inactive'|'half'|'full', ratio, windows, recent, reason}], projected:{w0, recent, overall}}`）；附可直接用于 `scripts/clone-experiment.cjs` 的 `--point-types` 与 `--point-type-quota` 参数。
+7. 返回主会话：核心表摘要（w0 最前）、目标达成/差距、提案与裁决、下一阶段策略摘要、需 Boss 裁定项、经验沉淀条数、输出文件路径、下一步派发。
 
 ## 红线
 

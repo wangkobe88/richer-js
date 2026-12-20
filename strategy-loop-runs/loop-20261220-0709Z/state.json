@@ -3,7 +3,7 @@
   "runId": "loop-20261220-0709Z",
   "mode": "propose",
   "createdAt": "2026-12-20T07:09:16.369Z",
-  "updatedAt": "2026-12-20T10:02:01.589Z",
+  "updatedAt": "2026-12-20T10:20:00.630Z",
   "anchor": "2026-12-20T01:30:00Z",
   "windows": [
     {
@@ -104,6 +104,12 @@
       "status": "done",
       "note": "supervisor upgraded to loop-lead (v0.2.6); iteration archive strategy-loop-runs/loop-20261220-0709Z/",
       "at": "2026-12-20T10:02:01.589Z"
+    },
+    {
+      "name": "next-strategy",
+      "status": "done",
+      "note": "Lead next-stage strategy: pointTypes cardQuota engine support (active/half/full) + next-strategy.md/.json; projected w0 0.28%→5.68%, recent 4.79%→8.85%, overall 17.41%→17.93%",
+      "at": "2026-12-20T10:20:00.630Z"
     }
   ],
   "baseline": {
@@ -185,6 +191,10 @@
     {
       "at": "2026-12-20T10:02:01.589Z",
       "message": "GD-P-1/GD-P-2 A/B done -> post_ab reject both (land_rejected); golden low ROI rootcause concluded; Lead role + iteration archive created"
+    },
+    {
+      "at": "2026-12-20T10:20:00.630Z",
+      "message": "next-stage strategy drafted (pointTypes.active + cardQuota); awaiting Boss approval; no deployment/live change"
     }
   ],
   "status": "done",

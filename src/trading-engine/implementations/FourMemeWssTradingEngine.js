@@ -4463,6 +4463,7 @@ class FourMemeWssTradingEngine extends AbstractTradingEngine {
 
       const price = signal.price || signal.buyPrice || 0;
       const tokenAmount = price > 0 ? new Decimal(amountInBNB).div(price).toNumber() : 0;
+      const _ptQuota = this._pointTypeCardQuotaFor(signal);
 
       const result = await this.executeTrade({
         tokenAddress: signal.tokenAddress,
@@ -4474,6 +4475,7 @@ class FourMemeWssTradingEngine extends AbstractTradingEngine {
         metadata: {
           ...metadata,
           ...(signal?.metadata?.pointType?.type ? { pointType: signal.metadata.pointType.type } : {}),
+          ...(_ptQuota.configured ? { pointTypeCardQuota: { type: _ptQuota.type, ratio: _ptQuota.ratio, legCards: signal.cards != null ? signal.cards : 1 } } : {}),
           ...(cardTrade ? { cardTrade } : {}),
         },
       });
@@ -4835,6 +4837,7 @@ class FourMemeWssTradingEngine extends AbstractTradingEngine {
       latencyTrace.markActive(signal.tokenAddress, 'recordTradeDoneAt', Date.now());
 
       const { Trade } = require('../entities');
+      const _livePtQuota = this._pointTypeCardQuotaFor(signal);
       const trade = new Trade({
         experimentId: this._experimentId,
         signalId,
@@ -4859,6 +4862,7 @@ class FourMemeWssTradingEngine extends AbstractTradingEngine {
           // 重启恢复经 _loadHoldingsLive → _restoreHeldTokenPoolState → _restoreAnchors 回填
           // boughtByPointType；缺此键=重启后 mmShapeBreak(T240)/mmStopLoss(T299) 永不触发
           ...(signal?.metadata?.pointType?.type ? { pointType: signal.metadata.pointType.type } : {}),
+          ...(_livePtQuota && _livePtQuota.configured ? { pointTypeCardQuota: { type: _livePtQuota.type, ratio: _livePtQuota.ratio, legCards: signal.cards != null ? signal.cards : 1 } } : {}),
           txHash: buyResult.transactionHash || buyResult.txHash || null,
           bnbUsd,
           amountInBnb: String(amountInBNB),
@@ -5920,10 +5924,16 @@ class FourMemeWssTradingEngine extends AbstractTradingEngine {
     if (Number.isFinite(signal.manualAmountBnb) && signal.manualAmountBnb > 0) {
       return signal.manualAmountBnb;
     }
+    // 2026-12-20：pointType 卡牌额度（config.pointTypes.cardQuota）——只缩放买入金额；
+    // ratio=1/未配置走原表达式（存量与对拍逐位不变）
+    const quota = this._pointTypeCardQuotaFor(signal);
     if (this._cardsEnabled) {
-      return new Decimal(this._perCardBNB).mul(signal.cards != null ? signal.cards : 1).toNumber();
+      const cards = signal.cards != null ? signal.cards : 1;
+      if (quota.ratio === 1) return new Decimal(this._perCardBNB).mul(cards).toNumber();
+      return new Decimal(this._perCardBNB).mul(cards).mul(quota.ratio).toNumber();
     }
-    return this._tradeAmount;
+    if (quota.ratio === 1) return this._tradeAmount;
+    return new Decimal(this._tradeAmount).mul(quota.ratio).toNumber();
   }
 
   _calculateBuyAmount(signal) {

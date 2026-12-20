@@ -77,6 +77,8 @@ class AbstractTradingEngine extends ITradingEngine {
     // T242 点位类型有效激活表（_resolveStrategyPack 解析；null=包未启用 modules.pointType）
     this._pointTypeActiveById = null;
     this._pointTypeDisabledLegs = [];
+    // 实验级点位类型卡牌额度覆盖（config.pointTypes.cardQuota；null=无覆盖=全额）
+    this._pointTypeCardQuota = null;
     // SPT 卖出点位类型有效激活表（_resolveStrategyPack 解析 config.sellPointTypes 覆盖；
     // null=尚未解析=注册表缺省——卖出类型注册表代码侧恒生效，无包级模块键）
     this._sellPointTypeActiveById = null;
@@ -495,6 +497,7 @@ class AbstractTradingEngine extends ITradingEngine {
     // T242 点位类型有效激活表/停用专属腿：入口归零（早退路径同样不留上一轮残留）
     this._pointTypeActiveById = null;
     this._pointTypeDisabledLegs = [];
+    this._pointTypeCardQuota = null;
     // T319 续二 买入前提确认：入口归零（早退路径同样不留上一轮残留）
     this._premiseEnabled = false;
     this._premiseByType = null;
@@ -548,7 +551,7 @@ class AbstractTradingEngine extends ITradingEngine {
     // 另：覆盖把买腿清空 = 永不触发，拒启。审计落 strategyResolved.pointTypes。
     const pointTypeModuleOn = !!(def.modules && def.modules.pointType);
     const {
-      resolvePointTypeOverride, effectivePointTypeActive, assertLegPointTypeBindings,
+      resolvePointTypeOverride, resolvePointTypeCardQuota, effectivePointTypeActive, assertLegPointTypeBindings,
     } = require('../../market-analysis/point-type-router');
     if (cfg.pointTypes !== undefined && cfg.pointTypes !== null && !pointTypeModuleOn) {
       throw new Error(
@@ -560,6 +563,7 @@ class AbstractTradingEngine extends ITradingEngine {
     if (pointTypeModuleOn) {
       const override = resolvePointTypeOverride(cfg.pointTypes);
       this._pointTypeActiveById = effectivePointTypeActive(override);
+      this._pointTypeCardQuota = resolvePointTypeCardQuota(cfg.pointTypes);
       this._pointTypeDisabledLegs = legBindings
         .filter((b) => this._pointTypeActiveById[b.pointType] === false)
         .map((b) => b.priority);
@@ -572,11 +576,16 @@ class AbstractTradingEngine extends ITradingEngine {
         active: Object.keys(this._pointTypeActiveById).filter((id) => this._pointTypeActiveById[id] === true),
         inactive: Object.keys(this._pointTypeActiveById).filter((id) => this._pointTypeActiveById[id] === false),
         disabledLegs: [...this._pointTypeDisabledLegs],
+        // 2026-12-20：实验级卡牌额度覆盖（比例；null=无覆盖=各类型全额）
+        cardQuota: this._pointTypeCardQuota,
       };
       this._logger.info(this._experimentId, this.constructor.name,
         `🧭 pointType 激活（${pointTypeAudit.source === 'experiment' ? '实验级覆盖' : '注册表缺省'}）| 激活 ${pointTypeAudit.active.join('/')}`
         + ` | 未激活 ${pointTypeAudit.inactive.join('/') || '无'}`
-        + ` | 专属腿停用 ${this._pointTypeDisabledLegs.length ? 'P' + this._pointTypeDisabledLegs.join('/P') : '无'}`);
+        + ` | 专属腿停用 ${this._pointTypeDisabledLegs.length ? 'P' + this._pointTypeDisabledLegs.join('/P') : '无'}`
+        + (this._pointTypeCardQuota
+          ? ` | 卡牌额度 ${Object.entries(this._pointTypeCardQuota).map(([k, v]) => `${k}×${v}`).join('/')}`
+          : ' | 卡牌额度 全额默认'));
     }
     // T412：本包是否携带 premiseFailExit 因子卖腿（condition 引用 entryPremiseFailed）。
     // 无此腿时前提确认/让位仍按 P29 语义运行，但不再定时限扫描强制评估卖路径（避免 1s 扫描
@@ -2610,6 +2619,23 @@ class AbstractTradingEngine extends ITradingEngine {
     }
     const { classifyPointType } = require('../../market-analysis/point-type-router');
     return classifyPointType(factorResults, this._pointTypeActiveById);
+  }
+
+  /**
+   * 2026-12-20 用户裁定：pointType 单独设置卡牌额度（config.pointTypes.cardQuota）。
+   * 返回本信号的额度信息：{type, ratio, configured}。ratio=1 未配置/全额；0.5=半额。
+   * 只影响买入金额（perCardBNB×cards×ratio / tradeAmount×ratio），不改变卡账本张数
+   * （卖腿 cards 仍按原腿张数比例卖，避免买半额后「卖半腿」语义漂移）。
+   * 无 pointType（模块未启用/legacy/手工单）或该类型未转配额 → ratio=1（存量零变化）。
+   */
+  _pointTypeCardQuotaFor(signal) {
+    const type = signal && signal.metadata && signal.metadata.pointType
+      ? signal.metadata.pointType.type
+      : null;
+    if (!type || !this._pointTypeCardQuota || !Object.prototype.hasOwnProperty.call(this._pointTypeCardQuota, type)) {
+      return { type: type || null, ratio: 1, configured: false };
+    }
+    return { type, ratio: this._pointTypeCardQuota[type], configured: true };
   }
 
   async _factorGateEvaluate(tokenAddress, token, faState, signalId, ctx = {}) {

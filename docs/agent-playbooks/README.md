@@ -39,6 +39,7 @@
 
 - **点类型质量**：每个 pointType 达到较高胜率/收益率，同时兼顾交易次数。
 - **近期窗口优先**：w0 第一优先，兼顾其他窗；**w0 ROI >10%，理想 20%**；未达成目标时迭代必须到达瓶颈并给出明确瓶颈证据（不得停在未达标半成品，不得用旧窗掩盖 w0）。
+- **下一阶段交易策略**：Lead 必须产出 `next-strategy.md` + `lead/status.json.nextStrategy`：按 pointType 卡牌额度（`config.pointTypes.cardQuota`，1=全额/0.5=半额；不激活用 `active:false`）——全窗糟糕→不激活；前期好近窗差→半额；近窗好→全额，并附逐窗数据依据与预期组合效果。
 - **根本判据**：业务可理解 / 数据支持 / 初步 ROI ≥15% 且召回较多；金狗漏放特别严重倾向新 pointType 但须盈利。
 - **金狗口径**：事后 ATH≥500% 非买入后可达收益；放行评价须看 `entryVsAthPct` / `mfePct` / `exitLeg` / 卖后到峰时间与放行带整体 ROI。
 

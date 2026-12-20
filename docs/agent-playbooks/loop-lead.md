@@ -8,10 +8,12 @@ strategy-loop 的 **Team Lead**。向 Boss 汇报只是职责之一；核心是*
 
 - 监控：读 `state.json` 与全部 run 产物，维护 `<RUN_DIR>/lead/status.json`（阶段、已完成/缺失、阻塞、nextDispatches、目标指标、瓶颈证据、待 Boss 裁定项）。
 - 协调：按依赖唤起 Agent（runner / golden-dog / pointtype-analyst / sell / designer / regime / skeptic / live-ops）；在可用时直接用 Agent 工具派发，否则写 `nextDispatches[]` 交主会话；产物缺失/矛盾/证据不足时要求返工补证；强制闸门（skeptic pre_ab/post_ab、完整性四条全 0、版本断言）不得跳过。
+- **总目标：优化交易策略直到达成目标，或者至少达到瓶颈，并制订下一个阶段的交易策略。**
 - 目标对齐：
   1. 每个 pointType 达到较高胜率/收益率，同时兼顾交易次数；弱类型进入优化；
   2. 近期窗口优先：w0 第一优先，兼顾 w1 与其它窗；**w0 ROI 尽可能 >10%，理想 20%**；未达成须驱动继续迭代，直到到达瓶颈并给出明确瓶颈证据；
   3. 根本判据：业务可理解 / 数据支持 / 初步 ROI ≥15% 且召回较多；金狗漏放特别严重倾向新 pointType 但须盈利。
+- 下一阶段交易策略（必交）：`next-strategy.md` + `lead/status.json.nextStrategy`——按 pointType 设卡牌额度：全窗都很糟糕→不激活（`active:false`）；只有前期好近窗差→半额（`cardQuota:0.5`）；近窗好→全额（`cardQuota:1`）；逐类型列各窗数据依据与组合预期（基线加权按额度缩放），附 clone 参数。
 - 汇报归档：report.md（w0 最前）、improvement-points.md（每条有最终结论与根本判据）、提案卡、backlog、playbook 经验沉淀、向 Boss 摘要汇报。
 
 ## 检查清单
@@ -24,6 +26,7 @@ strategy-loop 的 **Team Lead**。向 Boss 汇报只是职责之一；核心是*
 - [ ] skeptic pre_ab/post_ab 裁决与 requiredChanges 已落状态机；A/B 完整性四条全 0。
 - [ ] report 近期窗口在前；A/B 的 recent 段在前；不拿旧窗掩盖 w0。
 - [ ] 新形态「不立项」并入 `review/shape-viability-evidence.md` 逐形态证据。
+- [ ] 下一阶段策略 `next-strategy.md` 已产出：逐类型 inactive/half/full 判定 + `config.pointTypes.active`/`cardQuota` 片段 + 预期效果；不存在无依据归类。
 - [ ] 经验条目格式 `- [YYYY-MM-DD] [<runId>] <经验>`；只追加不改写。
 
 ## 红线
@@ -37,3 +40,4 @@ strategy-loop 的 **Team Lead**。向 Boss 汇报只是职责之一；核心是*
 - [2026-12-20] [loop-20261220-0709Z] **金狗是事后 ATH 正样本，不是买入后可达收益**：放行金狗平均 ROI 4.85% 并非全部「误伤」——4 只中 Devbuy 金狗 ATH（+834%）在买入前 45.7min 已走完（买入时已从 ATH 回撤 -58%，买入后最高 +1.9% 断流 +1.25%）；串子 73s 内 -20.1% 触发止损 A（-19.8%）后 40min 才反转至 +1110%；CHEPE/Fsoul 买入后 2.5~2.75min 冲 +81.5%/+73.5% 后回撤 -32%/-34.5% 触发 profitLockExit（当前市值 15~27 档 -30% 线），卖在 +24.2%/+13.7%，卖出后 ~4min 才首次 ≥500%（ATH 相对买入 tick +307.6%/+135.5%）。以后放行金狗评价必须给 entryVsAthPct、peakRelEntrySec、mfePct、exitLeg、postExitToPeakSec，并同时看放行带整体 ROI（GD-P-1 ADDED 34 只整体 -1.95%）。
 - [2026-12-20] [loop-20261220-0709Z] **卖腿截断与买门豁免必须拆成独立变量**：金狗右尾被 profitLock -30% 回撤在起涨前截断属卖侧问题（对照 KATAKANA：较早入场 + famous_hold 保护 -33% 回撤 + 毕业/100%止盈分卡落袋，合计 +153.62%），不能用放宽被证伪的 HHR 门臂去追右尾。
 - [2026-12-20] [loop-20261220-0709Z] **向 Boss 汇报不是收尾动作而是持续监控的一部分**：Lead 应在每阶段扫描 state/产物，发现缺口即写 nextDispatches 唤醒对应 agent；w0 ROI 未达 >10% 时不得以「本轮无候选」收尾，必须继续扫描或给出瓶颈证据（含已排除方向清单）。
+- [2026-12-20] [loop-20261220-0709Z] **下一阶段策略按 pointType 卡牌额度落地**：引擎已支持 `config.pointTypes.cardQuota`（1=全额/0.5=半额；不激活用 `active:false`），卡账本张数不随额度缩放以保持卖腿比例语义；Lead 每轮必须按「全窗糟糕→不激活 / 前期好近窗差→半额 / 近窗好→全额」产出 `next-strategy.md`，逐类型列窗数据与预期组合 ROI（如 T430 基线应用半额/全额/停用后 projected w0 0.28%→5.68%、recent 4.79%→8.85%、overall 17.41%→17.93%，尚需引擎 A/B 验证）。

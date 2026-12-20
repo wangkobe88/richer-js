@@ -246,9 +246,44 @@ function applyPointTypes(cfg, spec, changes) {
   }
   const active = {};
   for (const id of ids) active[id] = list.includes(id);
-  cfg.pointTypes = { active };
+  // 保留基底同段的卡牌额度覆盖（--point-type-quota 单独管；改激活不动额度）
+  const keepQuota = cfg.pointTypes && typeof cfg.pointTypes === 'object' && cfg.pointTypes.cardQuota != null
+    ? { cardQuota: cfg.pointTypes.cardQuota } : {};
+  cfg.pointTypes = { active, ...keepQuota };
   changes.push('config.pointTypes.active=' + JSON.stringify(active));
   return active;
+}
+
+/** 2026-12-20 点位类型卡牌额度覆盖（用户裁定：实盘/虚拟按 pointType 单独设卡牌额度）。
+ *  实验 config.pointTypes.cardQuota = {类型 id: 比例(0,1]}（1=全额，0.5=半额；不激活用 active:false）。
+ *  spec = 'default'      → 剥 cfg.pointTypes.cardQuota（回落全额）
+ *  spec = '<json>'       → 解析类型→比例映射并经 router.resolvePointTypeCardQuota 同口径校验
+ *  fail-fast：无 pointTypes.active / 非 JSON 对象 / 未知类型 / 比例非法 → throw。
+ *  返回写入的 map（default 返回 null）。 */
+function applyPointTypeQuota(cfg, spec, changes) {
+  const pt = cfg.pointTypes;
+  if (!pt || typeof pt !== 'object' || Array.isArray(pt) || !pt.active || typeof pt.active !== 'object' || Array.isArray(pt.active)) {
+    throw new Error('--point-type-quota 需要实验已有 config.pointTypes.active（基底携带或同时传 --point-types）');
+  }
+  if (spec === 'default') {
+    if ('cardQuota' in pt) {
+      delete pt.cardQuota;
+      changes.push('剥 config.pointTypes.cardQuota（点位类型卡牌额度回落全额）');
+    }
+    return null;
+  }
+  let parsed;
+  try {
+    parsed = JSON.parse(String(spec));
+  } catch (e) {
+    throw new Error('--point-type-quota 须为 JSON 对象，如 \'{"high_hold_retail":0.5}\'，或 default');
+  }
+  const router = require('../src/market-analysis/point-type-router');
+  const validated = router.resolvePointTypeCardQuota({ active: pt.active, cardQuota: parsed });
+  if (!validated) throw new Error('--point-type-quota 须为 JSON 对象（非 null/空）或 default');
+  pt.cardQuota = validated;
+  changes.push('config.pointTypes.cardQuota=' + JSON.stringify(validated));
+  return validated;
 }
 
 /** SPT1 卖出点位类型激活覆盖（T242 applyPointTypes 的卖出侧对应物，纯函数，单测覆盖；
@@ -358,7 +393,7 @@ function applyGmgnPreBuy(cfg, mode, spec, changes) {
 
 module.exports = {
   LIVE_STD_WS, LIVE_STD_TOP, ensureLiveStandardSections, convertMode, stripPackOwnedKeys, applyPackReference,
-  applyPointTypes, applySellPointTypes, applySellPointTypePolicy, applyPerCardBnb, applyGmgnPreBuy,
+  applyPointTypes, applyPointTypeQuota, applySellPointTypes, applySellPointTypePolicy, applyPerCardBnb, applyGmgnPreBuy,
 };
 
 async function main() {
@@ -370,6 +405,7 @@ async function main() {
   const packArg = arg('pack');
   const modeArg = arg('mode');
   const pointTypesArg = arg('point-types');
+  const pointTypeQuotaArg = arg('point-type-quota');
   const sellPointTypesArg = arg('sell-point-types');
   const sellPolicyArg = arg('sell-policy');
   const executorId = arg('executor');
@@ -384,6 +420,7 @@ async function main() {
     console.error('用法: --src <expId> --name <名> [--desc ..] [--dry] [--pack <策略包名|uuid>]\n' +
       '                       [--mode live|virtual] [--executor <executorId> | --reuse-wallet <expId>]\n' +
       '                       [--point-types <default|类型id,…>]（T242 点位类型激活：只激活列出的类型，须含 normal）\n' +
+      '                       [--point-type-quota <default|\'{"类型id":比例}\'>]（2026-12-20 卡牌额度覆盖：比例(0,1]，1=全额/0.5=半额；不激活用 --point-types）\n' +
       '                       [--sell-point-types <default|类型id,…>]（SPT1 卖出点位类型激活：只激活列出的卖出类型，须含 normal）\n' +
       "                       [--sell-policy '<json>']（T265 续二 卖出点位类型 policy 实验级覆盖：{类型id或*: {维度: 值}}——强下跌线/断流过滤门/各门启停）\n" +
       '                       [--reserve-native N] [--slippage N] [--max-gas N] [--max-position-tokens N]\n' +
@@ -436,6 +473,8 @@ async function main() {
 
   // ── T242 点位类型激活覆盖（--point-types；纯函数抛错 fail-fast）──
   const pointTypesActive = pointTypesArg !== undefined ? applyPointTypes(cfg, pointTypesArg, changes) : null;
+  // ── 2026-12-20 点位类型卡牌额度覆盖（--point-type-quota；须在激活覆盖之后）──
+  const pointTypeQuota = pointTypeQuotaArg !== undefined ? applyPointTypeQuota(cfg, pointTypeQuotaArg, changes) : null;
 
   // ── SPT1 卖出点位类型激活覆盖（--sell-point-types；纯函数抛错 fail-fast）──
   const sellPointTypesActive = sellPointTypesArg !== undefined ? applySellPointTypes(cfg, sellPointTypesArg, changes) : null;
@@ -561,6 +600,11 @@ async function main() {
     const off = Object.keys(cfg.pointTypes.active).filter((k) => cfg.pointTypes.active[k] === false);
     console.log('点位类型激活（实验级覆盖' + (pointTypesActive ? '' : '：继承基底') + '）: 激活 ' + on.join('/')
       + ' | 未激活 ' + (off.join('/') || '无'));
+  }
+  if (cfg.pointTypes && cfg.pointTypes.cardQuota) {
+    console.log('点位类型卡牌额度（实验级' + (pointTypeQuota ? '' : '：继承基底') + '）: '
+      + Object.entries(cfg.pointTypes.cardQuota).map(([k, v]) => `${k}×${v}`).join(' / ')
+      + '（1=全额 0.5=半额；未列出的类型全额）');
   }
   // SPT1 可观测性：停用卖出类型=其卖出信号回落后续类型的门控（不是纯留痕开关）——如实提示
   if (cfg.sellPointTypes && cfg.sellPointTypes.active) {

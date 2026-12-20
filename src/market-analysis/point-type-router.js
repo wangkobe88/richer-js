@@ -1301,11 +1301,11 @@ function assertPointTypesValid(factorKeys) {
 function resolvePointTypeOverride(cfgPointTypes) {
     if (cfgPointTypes === undefined || cfgPointTypes === null) return null;
     if (typeof cfgPointTypes !== 'object' || Array.isArray(cfgPointTypes)) {
-        throw new Error('[pointType] 实验 config.pointTypes 须为对象 {active: {类型 id: 布尔}}');
+        throw new Error('[pointType] 实验 config.pointTypes 须为对象 {active: {类型 id: 布尔}, cardQuota?: {类型 id: 比例}}');
     }
-    const unknownKeys = Object.keys(cfgPointTypes).filter((k) => k !== 'active');
+    const unknownKeys = Object.keys(cfgPointTypes).filter((k) => k !== 'active' && k !== 'cardQuota');
     if (unknownKeys.length > 0) {
-        throw new Error(`[pointType] 实验 config.pointTypes 携带未知键 ${unknownKeys.join('/')}（仅支持 active）`);
+        throw new Error(`[pointType] 实验 config.pointTypes 携带未知键 ${unknownKeys.join('/')}（仅支持 active / cardQuota）`);
     }
     const active = cfgPointTypes.active;
     if (!active || typeof active !== 'object' || Array.isArray(active)) {
@@ -1328,7 +1328,49 @@ function resolvePointTypeOverride(cfgPointTypes) {
         throw new Error('[pointType] normal 兜底类型不可停用——未命中任何类型的信号恒走 normal 全门语义，'
             + '停用只会丢分类留痕（要停的是各类型时 normal 恒保留）');
     }
+    // 同段可选 cardQuota 一并校验（脏配额静默生效=实盘下单额不是所配额度，启动/克隆阶段拒启）
+    resolvePointTypeCardQuota(cfgPointTypes);
     return { ...active };
+}
+
+/**
+ * 实验级点位类型卡牌额度覆盖解析（2026-12-20 用户裁定：pointType 单独设置卡牌对应的额度）：
+ * config.pointTypes.cardQuota = { 类型 id: 比例 }，比例为 (0,1] 的数——1=全额（缺省），0.5=一半交易额。
+ * 不激活请用同段 active:false（卡牌配额 0 不允许，避免与激活开关语义混淆）。
+ * 执行层只缩放买入金额（perCardBNB×cards×ratio / tradeAmount×ratio）；卡账本仍按腿 cards 记，
+ * 保持卖腿 cards 比例语义不变（买半额后卖 1 卡仍是总持仓的 1/legCards）。
+ * 纯函数；undefined/null/无 cardQuota → null（无覆盖=全额）；脏值 throw 拒启。
+ * @param {*} cfgPointTypes - 实验 config.pointTypes
+ * @returns {Object|null} null=无配额覆盖；否则 {类型 id: number(0,1]}
+ * @throws {Error}
+ */
+function resolvePointTypeCardQuota(cfgPointTypes) {
+    if (cfgPointTypes === undefined || cfgPointTypes === null) return null;
+    if (typeof cfgPointTypes !== 'object' || Array.isArray(cfgPointTypes)) {
+        throw new Error('[pointType] 实验 config.pointTypes 须为对象 {active: {...}, cardQuota?: {类型 id: 比例}}');
+    }
+    const quota = cfgPointTypes.cardQuota;
+    if (quota === undefined || quota === null) return null;
+    if (typeof quota !== 'object' || Array.isArray(quota)) {
+        throw new Error('[pointType] 实验 config.pointTypes.cardQuota 须为对象 {类型 id: 比例(0,1]}');
+    }
+    const ids = Object.keys(quota);
+    if (ids.length === 0) {
+        throw new Error('[pointType] 实验 config.pointTypes.cardQuota 为空（无覆盖请删除该键）');
+    }
+    const known = POINT_TYPES.map((t) => t.id);
+    const out = {};
+    for (const id of ids) {
+        if (!known.includes(id)) {
+            throw new Error(`[pointType] 实验 config.pointTypes.cardQuota 未知类型 "${id}"（可用：${known.join('/')}）`);
+        }
+        const v = quota[id];
+        if (typeof v !== 'number' || !Number.isFinite(v) || !(v > 0) || v > 1) {
+            throw new Error(`[pointType] 实验 config.pointTypes.cardQuota.${id} 须为 (0,1] 的数（1=全额，0.5=半额；不激活请用 active:false），实际 ${JSON.stringify(v)}`);
+        }
+        out[id] = v;
+    }
+    return out;
 }
 
 /**
@@ -1429,6 +1471,7 @@ module.exports = {
     classifyPointType,
     assertPointTypesValid,
     resolvePointTypeOverride,
+    resolvePointTypeCardQuota,
     effectivePointTypeActive,
     assertLegPointTypeBindings,
 };

@@ -2,7 +2,7 @@
   "schemaVersion": 1,
   "agent": "loop-lead",
   "runId": "loop-20261220-0709Z",
-  "updatedAt": "2026-12-20T10:00:27.951Z",
+  "updatedAt": "2026-12-20T10:19:17.528534Z",
   "mode": "propose",
   "currentStage": "phase-E-complete / next-iteration-required",
   "completed": [
@@ -316,5 +316,82 @@
       "recommendation": "纳入 git（首轮归档含全部中间数据与最终报告，原始超大 tick 已 gzip）"
     }
   ],
-  "bossSummary": "本轮 propose 试跑完成：GD-P-1/GD-P-2 五窗 A/B 均被 skeptic post_ab reject（不落，分支未合并）；6 个金狗新形态全部不立项且已给详细证据；4 只放行金狗低 ROI 已定因（Devbuy 金狗峰在买入前 45.7min；串子止损后 40min 反转；CHEPE/Fsoul 被 profitLock -30% 在起涨前截断，卖后 ~4min 才达 ≥500%）。当前 w0 ROI 0.28%（目标 >10%，理想 20%，差 9.72pt/19.72pt），7 个类型中 5 个 w0 为负；Lead 判定瓶颈未到达，已安排下一轮卖侧/regime/弱类型诊断。"
+  "bossSummary": "本轮 propose 试跑完成：GD-P-1/GD-P-2 五窗 A/B 均被 skeptic post_ab reject（不落，分支未合并）；6 个金狗新形态全部不立项且已给详细证据；4 只放行金狗低 ROI 已定因（Devbuy 金狗峰在买入前 45.7min；串子止损后 40min 反转；CHEPE/Fsoul 被 profitLock -30% 在起涨前截断，卖后 ~4min 才达 ≥500%）。当前 w0 ROI 0.28%（目标 >10%，理想 20%，差 9.72pt/19.72pt），7 个类型中 5 个 w0 为负；Lead 判定瓶颈未到达，已安排下一轮卖侧/regime/弱类型诊断。",
+  "mission": "优化交易策略直到达成目标，或者至少达到瓶颈，并制订下一个阶段的交易策略",
+  "nextStrategy": {
+    "file": "strategy-loop-runs/loop-20261220-0709Z/next-strategy.md",
+    "jsonFile": "strategy-loop-runs/loop-20261220-0709Z/next-strategy.json",
+    "rule": "全窗糟糕→active:false；前期好近窗差→cardQuota 0.5（半额）；近窗好→cardQuota 1（全额）",
+    "allocation": {
+      "mm_early_confirm": "half",
+      "high_hold_retail": "half",
+      "mm_early_organic_momentum": "full",
+      "market_maker_regular_pit": "half",
+      "high_momentum_cool_turnover": "full",
+      "market_maker_late_pit": "half",
+      "market_maker_rhythm_pit": "inactive"
+    },
+    "cardQuota": {
+      "mm_early_organic_momentum": 1,
+      "high_momentum_cool_turnover": 1,
+      "mm_early_confirm": 0.5,
+      "high_hold_retail": 0.5,
+      "market_maker_regular_pit": 0.5,
+      "market_maker_late_pit": 0.5
+    },
+    "projected": {
+      "w0": {
+        "baseline": {
+          "n": 92,
+          "winRatePct": 30.43,
+          "roiPct": 0.28,
+          "pnlBnb": 0.0513,
+          "costBnb": 18.4
+        },
+        "next": {
+          "n": 92,
+          "wins": 28,
+          "winRatePct": 30.43,
+          "roiPct": 5.68,
+          "pnlBnb": 0.6303,
+          "costBnb": 11.1
+        }
+      },
+      "recent": {
+        "baseline": {
+          "n": 188,
+          "winRatePct": 32.98,
+          "roiPct": 4.79,
+          "pnlBnb": 1.8025,
+          "costBnb": 37.6
+        },
+        "next": {
+          "n": 188,
+          "wins": 62,
+          "winRatePct": 32.98,
+          "roiPct": 8.85,
+          "pnlBnb": 2.0713,
+          "costBnb": 23.4
+        }
+      },
+      "overall": {
+        "baseline": {
+          "n": 570,
+          "winRatePct": 39.65,
+          "roiPct": 17.41,
+          "pnlBnb": 19.842,
+          "costBnb": 114
+        },
+        "next": {
+          "n": 570,
+          "wins": 226,
+          "winRatePct": 39.65,
+          "roiPct": 17.93,
+          "pnlBnb": 12.4604,
+          "costBnb": 69.5
+        }
+      }
+    },
+    "note": "待 Boss 批准；投影为 T430 基线线性缩放，未跑新五窗引擎 A/B"
+  }
 }

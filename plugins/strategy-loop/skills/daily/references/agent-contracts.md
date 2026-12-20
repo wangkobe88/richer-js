@@ -40,18 +40,19 @@
 | `loop-pointtype-designer` | `findings/new-pointtype-<name>.json` | `designCard`（方法论 3.2.1 十项）、`candidates[]`、`validationPlan` |
 | `loop-market-regime-analyst` | `findings/market-regime.json` | `windowAttribution[]`、`comparabilityWarnings[]`、`advisorNotes[]`（**不产 candidates**） |
 | `loop-onchain-skeptic` | `skeptic/<proposalId>.json` | 见下「skeptic 裁决」 |
-| `loop-lead`（团队 Lead） | `lead/status.json`、`lead/brief.md`、`report.md`、`improvement-points.md` | 进展监控/唤醒/协调（`currentStage`、`completed`、`missing`、`blockers`、`nextDispatches[{agent,priority,reason,inputs,outputs}]`、`goalMetrics{w0RoiPct,w0TargetPct:10,w0IdealPct:20,recent,byPointType,bottleneck{reached,evidence}}`、`decisionsNeeded`、`bossSummary`）；按主 `SKILL.md` 第 8 节产出报告；另产出 `proposals/<proposalId>.md` 提案卡与 `docs/strategy-loop-backlog.md` 增量 |
+| `loop-lead`（团队 Lead） | `lead/status.json`、`lead/brief.md`、`report.md`、`improvement-points.md`、`next-strategy.md` | 进展监控/唤醒/协调（`currentStage`、`completed`、`missing`、`blockers`、`nextDispatches[{agent,priority,reason,inputs,outputs}]`、`goalMetrics{w0RoiPct,w0TargetPct:10,w0IdealPct:20,recent,byPointType,bottleneck{reached,evidence}}`、`nextStrategy{active,cardQuota,perType,projected}`、`decisionsNeeded`、`bossSummary`）；按主 `SKILL.md` 第 8 节产出报告与下一阶段策略；另产出 `proposals/<proposalId>.md` 提案卡与 `docs/strategy-loop-backlog.md` 增量 |
 | `loop-live-ops` | `live-ops/<ts>.json` | `snapshotFile`、`health:'ok'\|'warn'\|'critical'`、`findings[]`、`recommendations[]`、`executed:false` |
 
 ### loop-lead 团队 Lead 契约（2026-12-20 用户裁定）
 
-- 定位：**团队 Lead**（原监督员/汇报归档员）。向 Boss 汇报只是职责之一；核心是监控整个进展、唤起所需 Agent、协调 Agent 间协作（缺口发现、返工、强制闸门、目标差距）。
+- 定位：**团队 Lead**（原监督员/汇报归档员）。**总目标：优化交易策略直到达成目标，或者至少达到瓶颈，并制订下一个阶段的交易策略。** 向 Boss 汇报只是职责之一；核心是监控整个进展、唤起所需 Agent、协调 Agent 间协作（缺口发现、返工、强制闸门、目标差距）。
 - 迭代目标（写入 `lead/status.json.goalMetrics` 与报告）：
   1. 每个 pointType 达到较高胜率/收益率，同时兼顾交易次数（逐类型 n/胜率/ROI/recent，弱类型进入优化）；
   2. 近期窗口优先：w0 第一优先，兼顾 w1 与其它窗；**w0 ROI 目标 >10%，理想 20%**；未达目标时迭代必须到达瓶颈——在 `bottleneck{reached:true,evidence:[...]}` 写清已排除方向、剩余可执行假设与需用户裁定项；未达目标且未到瓶颈时必须在 `nextDispatches[]` 安排下一批 Agent 继续迭代，不得收尾；
   3. 根本判据：业务可理解 / 数据支持 / 初步 ROI ≥15% 且召回较多；金狗漏放严重倾向新 pointType 但须盈利。
 - 唤起与协调：Lead 若可用 `Agent` 工具可直接派发 `loop-*`（或 general-purpose 按角色定义）；否则必须把待派发项写入 `nextDispatches[]` 交主会话执行。任何候选必须经 skeptic `pre_ab approve_for_ab` 才可实现、`post_ab approve_land` 才可落定；A/B 完整性四条全 0。
-- 写范围：`<RUN_DIR>/lead/*`、`<RUN_DIR>/report.md`、`<RUN_DIR>/improvement-points.md`、`<RUN_DIR>/proposals/<id>.md`、`docs/strategy-loop-backlog.md`、`docs/agent-playbooks/*.md`；不改策略代码/注册表/策略包/台账/库，不执行 git 写操作。
+- 下一阶段策略（必交）：`<RUN_DIR>/next-strategy.md` 与 `lead/status.json.nextStrategy`：按 `config.pointTypes.cardQuota`（1=全额、0.5=半额；不激活用 `active:false`）给每个 pointType 归类——全窗糟糕→不激活；只有前期好近窗差→半额；近窗好→全额；附各窗 n/胜率/ROI 依据、预期组合效果与 clone 参数。
+- 写范围：`<RUN_DIR>/lead/*`、`<RUN_DIR>/report.md`、`<RUN_DIR>/improvement-points.md`、`<RUN_DIR>/next-strategy.md`、`<RUN_DIR>/proposals/<id>.md`、`docs/strategy-loop-backlog.md`、`docs/agent-playbooks/*.md`；不改策略代码/注册表/策略包/台账/库，不执行 git 写操作。
 
 ### skeptic 裁决 JSON（`skeptic/<proposalId>.json`，亦嵌入提案 `skepticVerdict` / `skepticPostAb`）
 

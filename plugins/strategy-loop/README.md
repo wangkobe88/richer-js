@@ -1,4 +1,4 @@
-# strategy-loop（Claude Code 插件 v0.2.6 · Agent Team）
+# strategy-loop（Claude Code 插件 v0.2.7 · Agent Team）
 
 每日链上策略研究闭环：基于最近 **10 天（5 个连续 48h 窗口）** 跑五窗基线 → 按 pointType 做胜率 / ROI 健康检查（不佳类型自动进入因子过滤分析）→ 结合近期金狗漏买扫描 → 产出策略修改方案 → 交互确认或自动决策 → 五窗 A/B → 落定（代码 / 注册表 / 策略包 / 台账 / 基线）。
 
@@ -18,7 +18,8 @@
 | `loop-lead` | **团队 Lead**：全程监控进展 / 唤起与协调 Agent / 报告、提案卡、backlog、playbook 经验沉淀 | 全程监控 + 每阶段扫描 + 收尾 |
 | `loop-live-ops` | 实盘健康只读监控 + 批准后执行 | 按需 |
 
-- **团队 Lead（`loop-lead`，2026-12-20 用户裁定）**：向 Boss 汇报只是职责之一；核心是监控整个迭代进展、发现缺口/阻塞、按依赖唤起所需 Agent、协调协作，并持续对齐迭代目标——① 每个 pointType 达到较高胜率/收益率并兼顾交易次数；② 近期窗口优先（w0 第一优先，兼顾其它窗），**w0 ROI 目标 >10%、理想 20%，未达成时迭代必须到达瓶颈并给出明确瓶颈证据**。Lead 输出 `lead/status.json`（含 `nextDispatches[]` / `goalMetrics` / `bottleneck` / `decisionsNeeded`）。
+- **团队 Lead（`loop-lead`，2026-12-20 用户裁定）**：**总目标：优化交易策略直到达成目标，或者至少达到瓶颈，并制订下一个阶段的交易策略。** 向 Boss 汇报只是职责之一；核心是监控整个迭代进展、发现缺口/阻塞、按依赖唤起所需 Agent、协调协作，并持续对齐迭代目标——① 每个 pointType 达到较高胜率/收益率并兼顾交易次数；② 近期窗口优先（w0 第一优先，兼顾其它窗），**w0 ROI 目标 >10%、理想 20%，未达成时迭代必须到达瓶颈并给出明确瓶颈证据**。Lead 输出 `lead/status.json`（含 `nextDispatches[]` / `goalMetrics` / `bottleneck` / `nextStrategy` / `decisionsNeeded`）与 `next-strategy.md`。
+- **pointType 卡牌额度（引擎级，2026-12-20）**：实验配置 `config.pointTypes.cardQuota = {类型 id: 比例(0,1]}`（1=全额、0.5=半额；不激活用 `active:false`）——实盘/虚拟/回测买入金额=perCardBNB×cards×ratio（旧模式 tradeAmount×ratio）；卡账本仍按腿 cards 记，卖腿 cards 比例语义不变；trade metadata 落 `pointTypeCardQuota` 审计；`clone-experiment.cjs --point-type-quota '<json>'` 可写。下一阶段策略按「全窗糟糕→不激活 / 前期好近窗差→半额 / 近窗好→全额」产出 `next-strategy.md`。
 - **迭代数据归档**：每一次迭代的中间数据与最终报告统一落在项目目录 `strategy-loop-runs/<runId>/`（进 git；`run.stateDir` 缺省 `strategy-loop-runs`；`logs/` 仅作远程临时输出）。
 - 交接契约与提案状态机：`skills/daily/references/agent-contracts.md`、`scripts/proposal-store.cjs`
 - 共享经验库：`docs/agent-playbooks/`（每角色手册 + 经验记录）；跨轮 backlog：`docs/strategy-loop-backlog.md`

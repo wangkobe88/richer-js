@@ -54,11 +54,12 @@ argument-hint: "[--mode propose|interactive|auto] [--entry both|backtest|golden-
 
 ### 0.2 Lead 与迭代目标（2026-12-20 用户裁定，Lead 必须深刻理解）
 
-- **`loop-lead` 是团队 Lead**：向 Boss 汇报只是职责之一；核心职责是**监控整个进展、唤起需要的 Agent、协调 Agent 之间的协作**（缺口/阻塞/返工/强制闸门），并把每一轮进展与目标差距持续写入 `<RUN_DIR>/lead/status.json`（含 `nextDispatches[]` 与 `bossSummary`）。
+- **`loop-lead` 是团队 Lead**：总目标是**优化交易策略直到达成目标，或者至少达到瓶颈，并制订下一个阶段的交易策略**。向 Boss 汇报只是职责之一；核心职责是**监控整个进展、唤起需要的 Agent、协调 Agent 之间的协作**（缺口/阻塞/返工/强制闸门），并把每一轮进展与目标差距持续写入 `<RUN_DIR>/lead/status.json`（含 `nextDispatches[]` 与 `bossSummary`）。
 - **目标 1（pointType 质量）**：系统中的每一个 pointType 达到较高的胜率/收益率，同时兼顾交易次数；不能只靠少数票或极低样本虚高，弱类型必须进入优化/验证闭环。
 - **目标 2（近期窗口优先）**：w0 效果优先级第一，同时兼顾 w1 与其它窗；**w0 的 ROI 需要尽可能达到 10% 以上，理想 20% 以上；如果未达成目标，迭代过程必须到达瓶颈**——Lead 必须在报告/`lead/status.json` 给出明确瓶颈证据（已排除方向、为什么继续无可执行新假设、需要什么新数据/机制/用户裁定），不得停在未达标半成品，也不得用 w2~w4 好数字掩盖 w0。
 - **立项/不成立根本判据**：业务上容易理解（对手盘逻辑）+ 数据支持（近期优先 + 静态 + 五窗引擎 A/B）+ 初步策略有收益且可持续改进到较好状态（**ROI ≥15% 且召回数量较多**）；金狗漏放特别严重时倾向新 pointType 但必须能盈利。新形态不立项必须在报告给逐形态明确证据（`review/shape-viability-evidence.md`）。
 - **金狗口径**：金狗 = 事后 ATH ≥500%；放行/漏买金狗评价必须包含 `entryVsAthPct` / `peakRelEntrySec` / `mfePct` / `exitLeg` / `postExitToPeakSec`，并同时看放行带整体 ROI（不得只报「放行几只/胜率」）。
+- **下一阶段交易策略（必交）**：Lead 产出 `<RUN_DIR>/next-strategy.md` + `lead/status.json.nextStrategy`——按 pointType 设置卡牌额度（引擎配置 `config.pointTypes.active` + `config.pointTypes.cardQuota`，1=全额 / 0.5=半额）：某 pointType 全窗（4~5 窗）都很糟糕 → `active:false` 不激活；只有前期好、近窗（w0/w1）差 → `cardQuota: 0.5` 只跑一半交易额；近窗好 → `cardQuota: 1` 全额。逐类型列各窗 n/胜率/ROI 依据与预期组合效果，附 `clone-experiment.cjs --point-types`/`--point-type-quota` 参数。
 
 派发规则：
 - 每次派发在 prompt 里写明：`RUN_DIR` 绝对路径、`runId`、任务、输入文件路径、输出文件路径、`docs/agent-playbooks/<role>.md` 路径。
@@ -159,7 +160,7 @@ node "${CLAUDE_PLUGIN_ROOT}/scripts/run-state.cjs" init --run-id <runId> --mode 
 
 ## 8. 收尾报告（派发 `loop-lead`）
 
-把 `<RUN_DIR>` 路径、runId、模式、窗口计划、state、已完成阶段与失败信息交给 `loop-lead`，由它写 `<RUN_DIR>/report.md`、`improvement-points.md`、`proposals/*.md`、更新 `docs/strategy-loop-backlog.md` 并汇总各 agent `lessons` 到 `docs/agent-playbooks/*.md`；同时写/更新 `<RUN_DIR>/lead/status.json`。报告至少包含：
+把 `<RUN_DIR>` 路径、runId、模式、窗口计划、state、已完成阶段与失败信息交给 `loop-lead`，由它写 `<RUN_DIR>/report.md`、`improvement-points.md`、`next-strategy.md`、`proposals/*.md`、更新 `docs/strategy-loop-backlog.md` 并汇总各 agent `lessons` 到 `docs/agent-playbooks/*.md`；同时写/更新 `<RUN_DIR>/lead/status.json`（含 `nextStrategy`）。报告至少包含：
 
 1. runId / 模式 / anchor / 五窗起止 / 代码提交 / 工作树 / 版本（PT/FP/SPT/主包）。
 2. 五窗基线：总与逐窗 ROI / 胜率 / 回合 / 净额（括号）/ 成本；分 pointType 表；漏斗；右尾与 top5 集中度。
@@ -169,6 +170,7 @@ node "${CLAUDE_PLUGIN_ROOT}/scripts/run-state.cjs" init --run-id <runId> --mode 
 6. 决策与落定：landed / rejected / held_for_user / backlog；分支、文件与提交；部署与生效范围；下一步观察点。
 7. **改进点最终结论表**（`improvement-points.md`）：逐条列出 业务理解是否该落 / 数据支持与否 / 验证方式与结果（静态审计、五窗引擎 A/B 数字或未验证原因）/ 初步收益与可改进空间（ROI ≥15% 且召回较多）/ 最终结论；新形态不立项并入逐形态明确证据；金狗放行须含峰位/卖腿归因（见 `review/golden-dog-low-roi-rootcause.md`）。
 8. **迭代目标达成度与瓶颈**：w0 ROI 单列最前并与 10%/20% 目标对比、各 pointType 健康度；未达目标须列瓶颈证据（或下一步继续迭代计划）；Lead 的 `nextDispatches[]` 与需 Boss 裁定项。
+8b. **下一阶段交易策略**（`next-strategy.md`）：逐 pointType 不激活/半额/全额判定 + 各窗数据依据 + `config.pointTypes.active`/`cardQuota` 配置片段 + 预计组合 ROI/胜率/成本（标注为基线按额度线性投影，实际以引擎 A/B 为准）。
 9. 失败与中止：停止在哪一步、原因、已写入的状态（便于 `--resume`）。
 
 完成后把 state 更新到终态，向用户简洁汇报核心表与决策结果（先 ROI/胜率，BNB 括注）。

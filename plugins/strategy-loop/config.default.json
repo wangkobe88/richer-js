@@ -175,6 +175,16 @@
           "recall": "较多",
           "goldenDogLeakSevereLeansNewPointType": true,
           "mustProfit": true
+        },
+        "mission": "优化交易策略直到达成目标，或者至少达到瓶颈，并制订下一个阶段的交易策略",
+        "nextStageStrategy": {
+          "deliverable": "next-strategy.md + lead/status.json.nextStrategy",
+          "mechanism": "config.pointTypes.active + config.pointTypes.cardQuota（1=全额, 0.5=半额；不激活用 active:false）",
+          "rules": {
+            "allWindowsBad": "active:false（不激活）",
+            "earlyGoodRecentWeak": "cardQuota:0.5（只跑一半交易额）",
+            "recentGood": "cardQuota:1（全额）"
+          }
         }
       }
     }

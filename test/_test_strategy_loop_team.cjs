@@ -94,12 +94,14 @@ check('docs/config: SKILL/契约/配置/plugin.json 接线一致', () => {
   assert.strictEqual(cfg.team.liveOps.autoExecute, false);
   assert.strictEqual(cfg.autoDecision.autoRestartLive, false);
   const pj = JSON.parse(fs.readFileSync(path.join(PLUGIN, '.claude-plugin/plugin.json'), 'utf8'));
-  assert.strictEqual(pj.version, '0.2.6');
+  assert.strictEqual(pj.version, '0.2.7');
   assert.strictEqual(cfg.run.stateDir, 'strategy-loop-runs');
   assert.ok(cfg.team.lead && cfg.team.lead.enabled === true && cfg.team.lead.wakeAgents === true);
   assert.strictEqual(cfg.team.lead.goals.w0RoiTargetPct, 10);
   assert.strictEqual(cfg.team.lead.goals.w0RoiIdealPct, 20);
   assert.ok(/瓶颈/.test(cfg.team.lead.goals.bottleneckRule));
+  assert.ok(/优化交易策略直到达成目标/.test(cfg.team.lead.goals.mission));
+  assert.ok(cfg.team.lead.goals.nextStageStrategy && /cardQuota/.test(cfg.team.lead.goals.nextStageStrategy.mechanism));
 });
 
 // ───────────────────────── proposal-store ─────────────────────────
@@ -775,15 +777,15 @@ check('lead-role: 监督员改为团队 Lead（监控/唤起/协调 + Boss 汇�
   const skill = fs.readFileSync(path.join(PLUGIN, 'skills/daily/SKILL.md'), 'utf8');
   const contracts = fs.readFileSync(path.join(PLUGIN, 'skills/daily/references/agent-contracts.md'), 'utf8');
   const method = fs.readFileSync(path.join(ROOT, 'docs/链上量化交易方法论.md'), 'utf8');
-  for (const kw of ['团队 Lead', '监控', '唤起', '协调', '汇报只是你的职责之一', 'w0', '10%', '20%', '瓶颈证据', 'lead/status.json', 'nextDispatches']) {
+  for (const kw of ['团队 Lead', '优化交易策略直到达成目标', '监控', '唤起', '协调', '汇报只是你的职责之一', 'w0', '10%', '20%', '瓶颈证据', 'lead/status.json', 'nextDispatches', 'next-strategy.md', 'cardQuota']) {
     assert.ok(lead.includes(kw), `lead agent 含 ${kw}`);
   }
-  for (const kw of ['每一个 pointType', '胜率', '收益率', '交易次数', 'w0', '10%', '20%', '瓶颈', 'nextDispatches']) {
+  for (const kw of ['每一个 pointType', '胜率', '收益率', '交易次数', 'w0', '10%', '20%', '瓶颈', 'nextDispatches', '优化交易策略直到达成目标', 'next-strategy.md', 'cardQuota']) {
     assert.ok(skill.includes(kw), `SKILL 含 Lead 目标/协调 ${kw}`);
   }
   assert.ok(contracts.includes('loop-lead 团队 Lead 契约') && contracts.includes('bottleneck'));
   assert.ok(method.includes('团队 Lead') && method.includes('w0 ROI 尽可能达到 10% 以上，理想 20% 以上'));
-  assert.ok(leadPb.includes('瓶颈证据') && leadPb.includes('金狗是事后 ATH 正样本'));
+  assert.ok(leadPb.includes('瓶颈证据') && leadPb.includes('金狗是事后 ATH 正样本') && leadPb.includes('next-strategy.md'));
   assert.ok(!fs.existsSync(path.join(PLUGIN, 'agents/loop-reporter.md')), '旧 reporter agent 已移除');
 });
 

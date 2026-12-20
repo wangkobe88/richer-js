@@ -4296,6 +4296,7 @@ class BacktestEngine extends AbstractTradingEngine {
       const tokenAmount = price > 0 ? new Decimal(amountInBNB).div(price).toNumber() : 0;
 
       // metadata.timestamp 驱动 Trade.createdAt（历史时间）；executedAt 为回测运行时刻
+      const _ptQuota = this._pointTypeCardQuotaFor(signal);
       const result = await this.executeTrade({
         tokenAddress: signal.tokenAddress,
         symbol: signal.symbol,
@@ -4306,6 +4307,7 @@ class BacktestEngine extends AbstractTradingEngine {
         metadata: {
           ...metadata,
           timestamp: timestamp !== null ? new Date(timestamp).toISOString() : undefined,
+          ...(_ptQuota.configured ? { pointTypeCardQuota: { type: _ptQuota.type, ratio: _ptQuota.ratio, legCards: signal.cards != null ? signal.cards : 1 } } : {}),
           ...(cardTrade ? { cardTrade } : {}),
         },
       });
@@ -4452,8 +4454,18 @@ class BacktestEngine extends AbstractTradingEngine {
   _calculateBuyAmount(signal) {
     // 卡牌模式（迁自 rich-js）：金额 = perCardBNB × 本腿张数（cards ?? 1）；
     // 现金不足返 0=买失败，不降张（rich-js 原味语义）
+    // 2026-12-20：pointType 卡牌额度（config.pointTypes.cardQuota）只缩放买入金额；
+    // ratio=1/未配置走原表达式（存量回测逐位不变）
+    const quota = this._pointTypeCardQuotaFor(signal);
     if (this._cardsEnabled) {
-      const amt = new Decimal(this._perCardBNB).mul(signal.cards != null ? signal.cards : 1).toNumber();
+      const cards = signal.cards != null ? signal.cards : 1;
+      const amt = quota.ratio === 1
+        ? new Decimal(this._perCardBNB).mul(cards).toNumber()
+        : new Decimal(this._perCardBNB).mul(cards).mul(quota.ratio).toNumber();
+      return this.currentBalance >= amt ? amt : 0;
+    }
+    if (quota.ratio !== 1) {
+      const amt = new Decimal(this._tradeAmount).mul(quota.ratio).toNumber();
       return this.currentBalance >= amt ? amt : 0;
     }
     if (this.currentBalance < this._tradeAmount) {
