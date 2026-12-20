@@ -14,6 +14,7 @@
 - [ ] **买入不了详细原因（必交）**：逐只金狗 → 逐信号 → primaryGate/primaryArm + 全部拦截臂 + 条件表达式/阈值 + 因子实际值 + sole/primary；C/D4 给各自原因。
 - [ ] **逐臂「能不能去掉/能不能豁免」评估（必交）**：`blockingArmAssessments[]` 给出 verdict（keep / exempt_candidate / remove_candidate / needs_evidence）+ 金狗覆盖/sole + 全信号池或台账依据 + 豁免形状条件（如可豁免）+ 是否需五窗 A/B；不得仅凭个案放宽。
 - [ ] **新形态描述（必交）**：跑 `golden-shape-scan.cjs`，用前 60 秒 ticks + 1m/5m K 线描述长期价格趋势与分型（首 60s 结构 → 1m → 5m → 峰值/回落/毕业），输出 `newShapes[]`（含代表票、样本、买点前可观察特征、立项判断）；D3 零信号金狗必须逐类描述，不能只写「不立项」。
+- [ ] **不立项逐形态明确证据（用户 2026-12-20 要求）**：每形态对照根本判据给证据——①业务可理解性（对手盘逻辑是否讲得通）②数据支持（样本/窗口/分桶/现有类型覆盖/右尾风险）③初步收益与可改进空间（目标 ROI≥15% 且召回较多；无正收益/无引擎证据要写明）④金狗漏放严重时倾向新 pointType 但需能盈利；给出代表票地址、前60s/1m/5m 数字、五门槛矩阵、未来立项条件；报告必须包含（`review/shape-viability-evidence.md` 并入 report）。
 - [ ] D4 的 `should_buy_type` 在基线有效激活类型内（未激活类型腿不算漏买）。
 - [ ] 深挖失败/replayError/残留 D3_OR_D4 → 单票重试或标 partial，不把未决桶当 D3/D4。
 - [ ] 误伤票带地址、窗口、类型、门/臂、primary/sole、静态表现（标仅方向）。

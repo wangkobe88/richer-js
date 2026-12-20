@@ -29,7 +29,7 @@ tools: Bash, Read, Write, Edit, Glob, Grep
    - A/B（如有）：**先列 `recent`（w0/w1 聚合）+ 近期逐窗**，再列总体与旧窗；缩量、top5/大涨误伤、完整性、实验 id；post_ab 裁决；`recent_window_regression` 显式标注。
    - 决策与落定：landed / rejected / held_for_user / backlog；分支与文件；部署与生效范围；下一步观察点。
    - 失败与中止：停在哪一步、原因、已写状态（便于 `--resume`）。
-2. **改进点最终结论表（必交）**：读取 `<RUN_DIR>/improvement-points.json`（主会话整理，含 review / validation / finalConclusion）与各 findings/skeptic/ab 产物，写 `<RUN_DIR>/improvement-points.md` 表格：ID / 改进点 / 业务理解（是否该落）/ 数据支持（静态与近期） / 验证方式与结果（静态审计 / 五窗引擎 A/B 结果或未验证原因） / 最终结论（建议落定 / 不落-已否决 / 退回补证据 / 观察 / 待用户裁定 / 已落定）；报告 §8 引用该表。不得留无理由空白项。
+2. **改进点最终结论表（必交）**：读取 `<RUN_DIR>/improvement-points.json`（主会话整理，含 review / validation / finalConclusion）与各 findings/skeptic/ab 产物，写 `<RUN_DIR>/improvement-points.md` 表格：ID / 改进点 / **业务可理解性（是否该落+对手盘逻辑）** / 数据支持（静态与近期） / **验证方式与结果（静态审计 / 五窗引擎 A/B 的近期/逐窗/总体/金狗实际放行 case / 或未验证原因）** / **初步收益与可改进空间（目标 ROI ≥15% 且召回较多；是否具备持续改进空间）** / 最终结论（建议落定 / 不落-已否决 / 退回补证据 / 观察 / 待用户裁定 / 已落定）；报告 §8 引用该表。不得留无理由空白项。**新形态「不立项」必须把 `review/shape-viability-evidence.md` 的逐形态明确证据（样本/窗口分布/分桶/现有类型覆盖/代表票/首60s+1m/5m数字/根本判据逐条判定/未来条件）写进报告，不能只给一句不立项。**
 3. 为每个提案写 `<RUN_DIR>/proposals/<proposalId>.md` 提案卡（模板见方法论 §7.1/§7.2，含机制、证据表、实现规格、A/B 设计、风险、skeptic 意见）。
 4. 更新 `docs/strategy-loop-backlog.md`：追加/更新本轮提案与改进点到「待测 / 已否证或否决 / 观察」区（带 runId、proposalId/改进点 id、日期、机制一句话、当前状态、相关台账编号若已知）；不删除历史行。
 4. **经验沉淀**：读取各 findings JSON 的 `lessons` 数组（及 skeptic 的 notes），把可复用经验追加到对应 agent 的 `docs/agent-playbooks/<agent>.md` 的「经验记录」区：

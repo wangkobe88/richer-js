@@ -93,7 +93,7 @@ check('docs/config: SKILL/契约/配置/plugin.json 接线一致', () => {
   assert.strictEqual(cfg.team.liveOps.autoExecute, false);
   assert.strictEqual(cfg.autoDecision.autoRestartLive, false);
   const pj = JSON.parse(fs.readFileSync(path.join(PLUGIN, '.claude-plugin/plugin.json'), 'utf8'));
-  assert.strictEqual(pj.version, '0.2.4');
+  assert.strictEqual(pj.version, '0.2.5');
 });
 
 // ───────────────────────── proposal-store ─────────────────────────
@@ -763,6 +763,20 @@ check('golden-shape-scan: 前 60s 指标 / 1m / 5m K 线 / 形态描述', () => 
   assert.strictEqual(gShape.classifyShape({ trades: 5, wallets: 4 }, { timeToPeakSec: 500, secondLeg: false, peakBar1m: 8, maxDrawdownBeforePeakPct: 10, upBarsBeforePeak: 2, downBarsBeforePeak: 3 }), 'slow_heat');
 });
 
+check('fundamental-criteria: 业务可理解/数据支持/15% ROI 与召回/金狗漏放倾向新类型 写入方法论与 agent', () => {
+  const method = fs.readFileSync(path.join(ROOT, 'docs/链上量化交易方法论.md'), 'utf8');
+  for (const kw of ['不成立 / 立项的根本判据', '业务上是否容易理解', '数据能不能支持', '15%', '召回数量较多', '倾向于构建新的 pointType']) assert.ok(method.includes(kw), `方法论含 ${kw}`);
+  for (const [f, kws] of [
+    ['plugins/strategy-loop/agents/loop-golden-dog-analyst.md', ['业务可理解性', '数据支持', '15%', '召回', '根本判据']],
+    ['plugins/strategy-loop/agents/loop-pointtype-designer.md', ['业务可理解性', '15%', '召回']],
+    ['plugins/strategy-loop/agents/loop-onchain-skeptic.md', ['业务可理解性', '15%', '召回']],
+    ['plugins/strategy-loop/agents/loop-reporter.md', ['业务可理解性', 'shape-viability-evidence.md', '15%']],
+  ]) {
+    const t = fs.readFileSync(path.join(ROOT, f), 'utf8');
+    for (const kw of kws) assert.ok(t.includes(kw), `${f} 含 ${kw}`);
+  }
+});
+
 check('improvement-loop: 改进点必须续跑审核/实验并产出最终结论表', () => {
   const contracts = fs.readFileSync(path.join(PLUGIN, 'skills/daily/references/agent-contracts.md'), 'utf8');
   const skill = fs.readFileSync(path.join(PLUGIN, 'skills/daily/SKILL.md'), 'utf8');
@@ -776,7 +790,7 @@ check('improvement-loop: 改进点必须续跑审核/实验并产出最终结论
     ['runbook', runbook, ['improvement-points.json', 'improvement-points.md', '业务判断', '数据支持', '验证结果']],
     ['reporter', reporter, ['improvement-points.md', '改进点最终结论表']],
     ['pointtype-analyst', ptAnalyst, ['上游改进点审核', 'improvement-points']],
-    ['reporter-playbook', reporterPb, ['improvement-points.md']],
+    ['reporter-playbook', reporterPb, ['improvement-points.md', 'shape-viability-evidence.md', '15%']],
   ]) {
     for (const kw of kws) assert.ok(text.includes(kw), `${name} 含 ${kw}`);
   }

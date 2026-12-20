@@ -4,7 +4,7 @@
 
 每轮收尾：
 - 汇总 `RUN_DIR` 全部产物 → `report.md`（按 SKILL §8，先机制后数据，ROI/胜率为主列）。
-- **改进点最终结论表（必交）**：读 `improvement-points.json` 写 `improvement-points.md`（ID/改进点/业务理解是否该落/数据支持/验证方式与结果/最终结论；不得留无理由空白项）；主会话负责把金狗/分析/审核/实验/skeptic 结果汇进 `improvement-points.json`。
+- **改进点最终结论表（必交）**：读 `improvement-points.json` 写 `improvement-points.md`（ID/改进点/业务可理解性/数据支持/验证方式与结果/初步收益与可改进空间（目标 ROI≥15%、召回较多）/最终结论；不得留无理由空白项）；主会话负责把金狗/分析/审核/实验/skeptic 结果汇进 `improvement-points.json`。**新形态不立项必须把 `review/shape-viability-evidence.md` 的详细证据并入报告（逐形态数字/五门槛矩阵/代表票/未来条件）。**
 - 每提案写 `proposals/<proposalId>.md` 提案卡。
 - 更新 `docs/strategy-loop-backlog.md`（待测 / 否决 / 观察；不删历史）。
 - 汇总各 findings 的 `lessons` → 追加到对应 playbook 经验记录（每角色每轮 ≤3 条，去重，只追加）。
