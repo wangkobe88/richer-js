@@ -1,7 +1,7 @@
 ---
 name: daily
-description: 每日链上策略研究闭环（Agent Team 2.0）。默认基于最近 10 天（5 个连续 48h 窗口）：由回测执行 / 金狗分析 / 已有 pointType 分析 / 卖侧 / 新类型设计 / 宏观归因 / 链上怀疑者 / 团队 Lead 等 subagent 协同完成五窗基线 → 健康检查与金狗漏买 → 链上怀疑者审查 → 提案 + 分支代码包（待审批不 push）→ 五窗 A/B → 落定或否决；支持 propose / interactive / auto 模式。当用户要求“每日策略闭环 / daily strategy loop / 每天启动一次策略流程 / strategy-loop daily”时使用。
-argument-hint: "[--mode propose|interactive|auto] [--entry both|backtest|golden-dog] [--anchor ISO|now] [--run-id ID] [--resume] [--template <expId>] [--baseline-ids <w0,w1,w2,w3,w4>] [--dry-run] [--with-sell] [--with-regime]"
+description: 每日链上策略研究闭环（Agent Team 2.0）。默认基于最近 10 天（5 个连续 48h 窗口）：由回测执行 / 金狗分析 / 已有 pointType 全因子分析 / 卖侧 / 新类型设计 / 宏观归因 / 链上怀疑者 / 团队 Lead 等 subagent 协同完成五窗基线 → 健康检查与金狗漏买 → 链上怀疑者审查 → 提案 + 分支代码包（待审批不 push）→ 五窗 A/B → 落定或否决；同时承接 Boss 提出的任意需求（Lead 理解/拆解/分工/协调/验收）；支持 propose / interactive / auto 模式。当用户要求“每日策略闭环 / daily strategy loop / 每天启动一次策略流程 / strategy-loop daily / 承接 Boss 需求”时使用。
+argument-hint: "[--mode propose|interactive|auto] [--entry both|backtest|golden-dog] [--anchor ISO|now] [--run-id ID] [--resume] [--template <expId>] [--baseline-ids <w0,w1,w2,w3,w4>] [--dry-run] [--with-sell] [--with-regime] [--request <Boss需求文本>] [--request-file <path>]"
 ---
 
 # 每日链上策略研究闭环（daily · Agent Team 2.0）
@@ -22,7 +22,7 @@ argument-hint: "[--mode propose|interactive|auto] [--entry both|backtest|golden-
 
 ## 0. 解析参数与模式
 
-参数：`--mode propose|interactive|auto`（缺省 `interactive`）、`--entry both|backtest|golden-dog`（缺省 `both`）、`--anchor <ISO|now>`、`--run-id <id>`、`--resume`、`--template <expId>`、`--baseline-ids <w0,w1,w2,w3,w4>`、`--dry-run`、`--with-sell`（强制派发卖侧分析）、`--with-regime`（强制派发宏观归因）。
+参数：`--mode propose|interactive|auto`（缺省 `interactive`）、`--entry both|backtest|golden-dog`（缺省 `both`）、`--anchor <ISO|now>`、`--run-id <id>`、`--resume`、`--template <expId>`、`--baseline-ids <w0,w1,w2,w3,w4>`、`--dry-run`、`--with-sell`（强制派发卖侧分析）、`--with-regime`（强制派发宏观归因）、`--request "<Boss 需求文本>"` / `--request-file <path>`（承接 Boss 提出的任意需求，由 `loop-lead` 理解/拆解/分工/协调/验收；可与常规闭环叠加或单独运行，见 §0.3）。
 
 - `--entry both`（缺省）：五窗基线 + pointType 健康检查（弱类型进入因子过滤分析）+ 近期金狗漏买扫描。
 - `--entry backtest`：只做基线 + pointType 健康检查 / 因子过滤分析。
@@ -38,7 +38,7 @@ argument-hint: "[--mode propose|interactive|auto] [--entry both|backtest|golden-
 |---|---|---|
 | `loop-backtest-runner` | 每轮阶段 A / 阶段 C | `baseline-run.json` / `ab-run.json`（+ `analysis.json`、`ctl/trt-summary.json`、`ab.json`） |
 | `loop-golden-dog-analyst` | 每轮（both/golden-dog） | `findings/golden-dog.json` |
-| `loop-pointtype-analyst` | 每轮 / 弱类型 / 扫描候选 | `findings/pointtype-<type>.json` |
+| `loop-pointtype-analyst` | 每轮 / 弱类型 / 扫描候选 / Boss 需求 | `findings/pointtype-<type>.json`（全因子审计 `factorCoverage`/`factorReview`/`improvementIdeas`） |
 | `loop-sell-analyst` | 按需（`--with-sell` / 配置 / 用户点名） | `findings/sell.json` |
 | `loop-pointtype-designer` | 条件触发（有可立项形态） | `findings/new-pointtype-<name>.json` |
 | `loop-market-regime-analyst` | 条件触发（异常窗/多窗负/`--with-regime`） | `findings/market-regime.json` |
@@ -67,6 +67,32 @@ argument-hint: "[--mode propose|interactive|auto] [--entry both|backtest|golden-
 - 所有 agent 只写各自契约文件（`loop-lead` 另可写 backlog/playbook）；**git 提交/分支/合并/推送只由主会话执行**。
 - 任何候选在进入实现前必须得到 `loop-onchain-skeptic` 的 `pre_ab` 裁决 `approve_for_ab`；A/B 完成后必须得到 `post_ab` 裁决 `approve_land` 才能落定（用户显式 override 例外并写反例档案）。
 - 提案状态与字段用 `scripts/proposal-store.cjs` 管理（`<RUN_DIR>/proposals/<proposalId>.json`）。
+
+## 0.3 Boss 需求承接（2026-12-20 用户要求：Lead 理解 / 分工 / 协调 / 验收）
+
+**Goal**：Agent Team 不只跑常规策略改进闭环，还必须能接手 Boss（用户）提出的**任意需求**（策略研究、因子扫描、单点排查、代码/机制设计、回测验证、卖侧/金狗专题、实盘检查/切换、文档/流程等），由 `loop-lead` 作为唯一需求 owner 完成任务理解、拆分、分工与协调，直到交付验收。
+
+触发：用户消息包含 `--request` / `--request-file`，或主会话判断用户提出了需要 Agent Team 承接的新需求（把原始需求文本/路径写入 `request` 并纳入本轮 run，必要时新建 run 或 `--resume` 续跑）。
+
+**流程（主会话 + `loop-lead`）**：
+
+1. **捕获与建档（Lead 第一动作）**：把原始 Boss 需求（文本或文件内容）交给 `loop-lead`；Lead 先不急着派发，产出：
+   - `<RUN_DIR>/lead/boss-request.json`（形状见 `references/agent-contracts.md`「Boss 需求承接契约」）与 `<RUN_DIR>/lead/boss-request.md`；
+   - `understanding`：用 Boss 的语言复述目标（restatedGoal）、需求类型（requestType）、范围内/范围外、约束与红线、假设、待澄清问题（openQuestions）、成功/验收标准（successCriteria，逐条可检验）；
+   - 判别是否复用常规迭代路径（`useRegularLoop` / `baselineNeeded` / `baselineIds`）：需要五窗基线就复用/派发 runner；不需要时不要为了走流程强跑全量五窗；若需求涉及策略改进，仍须遵守方法论、skeptic 强制闸门与完整性红线。
+2. **拆分与分工（Lead 责任）**：把需求拆成有依赖的 `plan.tasks[]`（每项必须有 `id/title/description/ownerAgent/dependsOn/inputs/outputs/acceptanceCriteria/status`）；优先映射到现有 `loop-*` agent：
+   - 五窗回测/A/B/分析数据 → `loop-backtest-runner`
+   - 金狗漏买/新形态 → `loop-golden-dog-analyst`
+   - pointType 全因子审计/改进思路/候选 → `loop-pointtype-analyst`
+   - 卖侧诊断/候选 → `loop-sell-analyst`
+   - 新 pointType 设计 → `loop-pointtype-designer`
+   - 宏观/regime 归因 → `loop-market-regime-analyst`
+   - 反伪规律/可行性审查 → `loop-onchain-skeptic`
+   - 实盘只读检查/获批处置 → `loop-live-ops`
+   - 无专属角色的任务（代码实现、数据提取、文档、工具开发等）：Lead 写明由主会话或 `general-purpose` 子 agent 承接，给出精确输入/输出/验收标准；**代码修改/合并/推送/部署/实盘操作仍由主会话执行或用户明确批准**（agent 不执行 git 写操作）。
+   - 写出 `plan.coordination`：顺序/可并行组/强制闸门/检查点/风险。
+3. **协调与跟踪（Lead 持续动作）**：Lead 可用 `Agent` 工具时直接派发（brief 必含 `RUN_DIR`、runId、需求 ID、任务 ID、输入/输出路径、playbook、验收标准）；不可用时写 `lead/status.json.nextDispatches[]` 交主会话执行。任务状态更新为 `pending/in_progress/blocked/done/rejected`；检查产物是否满足 `acceptanceCriteria` 与契约，不满足就返工；阻塞/需用户裁定写入 `blockers[]` / `decisionsNeeded[]`。**不得丢任务、不得在未验收时标 completed。**
+4. **验收与交付**：Lead 写 `<RUN_DIR>/lead/boss-acceptance.md`（逐条需求→任务→产物证据→pass/fail/待用户裁定→剩余项），更新 `boss-request.json.acceptance` 与 `lead/status.json.bossRequests[]`；把验收结果并入 `report.md` 并在向 Boss 的摘要中先给结论、交付物路径、未决项。若需求只需诊断/人工裁定，也要给出明确业务/数据结论与下一步。
 
 ## 1. 预检（任一失败即停，不得带病继续）
 
@@ -100,7 +126,7 @@ node "${CLAUDE_PLUGIN_ROOT}/scripts/run-state.cjs" init --run-id <runId> --mode 
 
 基线完成后**并行**派发：
 - `loop-golden-dog-analyst`（`entry both/golden-dog`）：按配置 `run.goldenDog`（缺省 w0,w1，`minGain=500`，剔除 wash/high_mcap_wash/pump_dump；`--exp` 模式）生产 `findings/golden-dog.json`；**必交**（1）逐只金狗买入不了的详细原因：每个拦截臂的中文条件/阈值/因子实际值/sole/primary + 逐臂「能不能去掉 / 能不能豁免」评估（用 `golden-block-scan.cjs`，verdict=`keep|exempt_candidate|remove_candidate|needs_evidence`，不得仅凭个案放宽）；（2）新形态描述：读取前 60 秒 ticks + 构建 1m/5m K 线理解长期价格趋势（用 `golden-shape-scan.cjs`），输出 `newShapes[]` 与人类可读 `golden-dog-deep-dive.md`（D3 零信号金狗也须逐类描述，不得只写不立项）。
-- `loop-pointtype-analyst`（`entry both/backtest`）：对 `analysis.json` 的 `weakPointTypes`（样本 ≥ `run.weakPointType.minRounds` 且 ROI/胜率不佳或净额为负）及有机制候选的类型生产 `findings/pointtype-<type>.json`；无 weak 类型但有跨窗一致候选也可列。
+- `loop-pointtype-analyst`（`entry both/backtest`；或 Boss 需求点名类型）：对 `analysis.json` 的 `weakPointTypes`（样本 ≥ `run.weakPointType.minRounds` 且 ROI/胜率不佳或净额为负）及有机制候选/被点名的类型生产 `findings/pointtype-<type>.json`；无 weak 类型但有跨窗一致候选也可列。**强制要求（2026-12-20 用户）**：对所分析 pointType 做**覆盖全部因子的详细因子过滤扫描**——消费/重跑 `factorCoverage`（全键 `scannedKeys` + `excludedFactors` 原因）与 `factorSummaries`（每键 bestLow/bestHigh 双向最优阈值、逐窗、recent、误伤、directionEligible）；在 `factorReview[]` 逐键审计（不得只看 top candidates），并在 `improvementIdeas[]` **完整提案所有改进思路**（candidate/backlog/rejected/needs_evidence 全留痕），缺失退回补全。
 - 条件派发：
   - `loop-sell-analyst`：`--with-sell` / 配置开启 / 用户点名 / 报告显示卖飞卖错显著时。
   - `loop-market-regime-analyst`：出现异常窗、多窗为负、或 `--with-regime`；只做归因与可比性提醒，不产策略候选。
@@ -116,7 +142,7 @@ node "${CLAUDE_PLUGIN_ROOT}/scripts/run-state.cjs" init --run-id <runId> --mode 
 
 ### 4D. 改进点闭环与最终结论台账（必做）
 
-- 把本轮所有改进点（金狗 `blockingArmAssessments` 的非 keep / 重点复核点、新形态立项判断、已有类型候选、卖侧候选）写入 `<RUN_DIR>/improvement-points.json`，每条必须有：**业务理解（机制上是否应该落）**、**数据支持（静态全信号池/台账/近期窗口）**、**验证方式与结果（静态审计 / 五窗引擎 A/B / 未验证原因）**、**最终结论（建议落定 / 不落-已否决 / 退回补证据 / 观察 / 待用户裁定）**。
+- 把本轮所有改进点（金狗 `blockingArmAssessments` 的非 keep / 重点复核点、新形态立项判断、已有类型 `improvementIdeas[]`/候选、卖侧候选、Boss 需求提出的改进点）写入 `<RUN_DIR>/improvement-points.json`，每条必须有：**业务理解（机制上是否应该落）**、**数据支持（静态全信号池/台账/近期窗口）**、**验证方式与结果（静态审计 / 五窗引擎 A/B / 未验证原因）**、**最终结论（建议落定 / 不落-已否决 / 退回补证据 / 观察 / 待用户裁定）**。
 - 路由（不得停在金狗报告）：金狗/分析产出改进点 → `loop-pointtype-analyst`（或对应分析角色）审核改进思路 + 全信号静态审计 → `loop-onchain-skeptic` pre_ab → 通过且需要实验 → 实现独立分支代码包 + `loop-backtest-runner` 五窗 A/B → post_ab → 用户裁定。静态支持、业务成立的改进点应进入实验验证，不得只留在 backlog；被驳回/证据不足的也要写清业务/数据结论与下一步。
 - `loop-lead` 收尾必须产出 `<RUN_DIR>/improvement-points.md` 汇总表（ID / 改进点 / 业务判断 / 数据支持 / 验证方式与结果 / 最终结论），不得留未说明理由的空项。
 - 金狗收尾必须产出「能召回的金狗是什么样子 / 不能召回的金狗都长什么样子（按形态尽可能分类，含数量、代表票、为何不能召回/性质）」结论（`review/golden-dog-recall-shapes.md`，并入报告）。
@@ -172,7 +198,8 @@ node "${CLAUDE_PLUGIN_ROOT}/scripts/run-state.cjs" init --run-id <runId> --mode 
 7. **改进点最终结论表**（`improvement-points.md`）：逐条列出 业务理解是否该落 / 数据支持与否 / 验证方式与结果（静态审计、五窗引擎 A/B 数字或未验证原因）/ 初步收益与可改进空间（ROI ≥15% 且召回较多）/ 最终结论；新形态不立项并入逐形态明确证据；金狗放行须含峰位/卖腿归因（见 `review/golden-dog-low-roi-rootcause.md`）。
 8. **迭代目标达成度与瓶颈**：w0 ROI 单列最前并与 10%/20% 目标对比、各 pointType 健康度；未达目标须列瓶颈证据（或下一步继续迭代计划）；Lead 的 `nextDispatches[]` 与需 Boss 裁定项。
 8b. **下一阶段交易策略**（`next-strategy.md`）：逐 pointType 不激活/半额/全额判定 + 各窗数据依据 + `config.pointTypes.active`/`cardQuota` 配置片段 + 预计组合 ROI/胜率/成本（标注为基线按额度线性投影，实际以引擎 A/B 为准）。
-9. 失败与中止：停止在哪一步、原因、已写入的状态（便于 `--resume`）。
+9. **Boss 需求验收**（如有 `--request`）：需求复述/拆解任务/责任人/交付证据/逐条验收结果/未决或待用户裁定项（`lead/boss-acceptance.md` 摘要）。
+10. 失败与中止：停止在哪一步、原因、已写入的状态（便于 `--resume`）。
 
 完成后把 state 更新到终态，向用户简洁汇报核心表与决策结果（先 ROI/胜率，BNB 括注）。
 

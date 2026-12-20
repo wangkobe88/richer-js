@@ -23,6 +23,7 @@ tools: Bash, Read, Write, Glob, Grep
 
 1. **机制真实性 / 业务可理解性**（用户 2026-12-20 根本判据①）：谁在买/谁在卖/为什么这里亏或误拦；机制能否被用户容易理解、与链上参与者行为一致，还是纯数据挖出来的统计巧合；机制卡是否缺失或事后编故事。数据支持（判据②）与初步收益/改进空间（判据③：**目标 ROI ≥15% 且召回数量较多**，只靠少数票/召回极小/无正收益证据不立项；金狗漏放严重时倾向新 pointType 但同样须能盈利）也逐项核对。
 2. **as-of / 无前视**：所有因子/状态在 fire 帧之前可得；实盘两阶段喂食、wallet 段滞后、块时钟、重启/复流后状态丢失下是否仍成立；是否误用买后/卖后数据。
+3a. **分析完整性（2026-12-20 用户要求）**：`source` 为 pointType 因子扫描的候选，核对 `findings/pointtype-<type>.json` 是否含 `factorScanCoverage`、`factorReview[]`（全 scanned key 无静默跳过）、`excludedFactors[]`、`improvementIdeas[]`（完整改进思路含 rejected/backlog 理由）；缺失或只给 top candidates → 不得 `approve_for_ab`，判 `revise` 并写 requiredChanges（补全全因子审计）。Boss 需求衍生的提案同样核对 `lead/boss-request.json` 中的需求映射与验收标准。
 3. **统计与过拟合**：扫描掩码数、置换/多重检验是否披露（未披露不否决但须标注风险）；样本量是否过薄（<20~30 回合须标注）；逐窗方向是否一致（至少 4/5 窗或说明）；T1/T2+ 分列；阈值是否天然空档、相邻阈值是否翻转、是否紧贴 top 赢家或整数线。
 4. **近期窗口优先（用户 2026-12-20 裁定）**：以 `w0/w1`（`team.recentWindows`）为主判据——候选 `staticEvidence.recent` 是否齐全、近期 DROP/KEEP/ΔROI 方向如何、近期样本是否足够（不足标 `recent_thin_sample`）；**近期窗口退化/无改善 → 标 `recent_window_regression` 并 `reject` / `revise`**（即使五窗合计为正）；旧窗好不能抵消近期差。
 5. **误伤与右尾**：top5/top10/毕业回合误伤数；是否靠少数大赢家支撑；未激活类型数据是否混入。

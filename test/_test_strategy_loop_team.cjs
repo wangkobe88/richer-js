@@ -94,7 +94,7 @@ check('docs/config: SKILL/契约/配置/plugin.json 接线一致', () => {
   assert.strictEqual(cfg.team.liveOps.autoExecute, false);
   assert.strictEqual(cfg.autoDecision.autoRestartLive, false);
   const pj = JSON.parse(fs.readFileSync(path.join(PLUGIN, '.claude-plugin/plugin.json'), 'utf8'));
-  assert.strictEqual(pj.version, '0.2.8');
+  assert.strictEqual(pj.version, '0.2.9');
   assert.strictEqual(cfg.run.stateDir, 'strategy-loop-runs');
   assert.ok(cfg.team.lead && cfg.team.lead.enabled === true && cfg.team.lead.wakeAgents === true);
   assert.strictEqual(cfg.team.lead.goals.w0RoiTargetPct, 10);
@@ -833,6 +833,95 @@ check('improvement-loop: 改进点必须续跑审核/实验并产出最终结论
   ]) {
     for (const kw of kws) assert.ok(text.includes(kw), `${name} 含 ${kw}`);
   }
+});
+
+// ───────────────────────── 2026-12-20：全因子覆盖 + Boss 需求承接 ─────────────────────────
+
+check('pointtype-full-scan: analyze-windows.scanType 覆盖全部因子并给双向最优/排除原因', () => {
+  const rounds = [];
+  for (let i = 0; i < 20; i++) {
+    const recent = i < 10;
+    const bad = recent && i < 5;
+    const factors = {
+      good: bad ? 90 + i : (recent ? i + 1 : 1),
+      boolKey: i % 2,
+      constKey: 7,
+      marketRocketRate30m: i * 1.5,
+      highestPriceTimestamp: i,
+      gmgnProfileFoo: i * 2,
+    };
+    if (i < 10) factors.sparse = (i < 5) ? 100 : 10; // 覆盖率 50%：低覆盖但仍纳入审计
+    rounds.push({
+      windowKey: recent ? (i % 2 ? 'w1' : 'w0') : `w${2 + (i % 3)}`,
+      type: 'T', token: `t${i}`, signalId: `s${i}`, ordinal: 1,
+      pnl: bad ? -0.15 : 0.15, cost: 0.2, roiPct: bad ? -75 : 75,
+      factors,
+    });
+  }
+  const r = analyze.scanType(rounds, { minTypeRounds: 10, minDropRounds: 4, minKeepRounds: 4, maxCandidatesPerType: 10, permutations: 10, permutationTopN: 1, seed: 1, recentWindowKeys: ['w0', 'w1'] });
+  assert.ok(r.factorCoverage, '含 factorCoverage');
+  assert.strictEqual(r.factorCoverage.totalFactorKeys, 7);
+  assert.ok(r.factorCoverage.scannedKeys.includes('good') && r.factorCoverage.scannedKeys.includes('boolKey') && r.factorCoverage.scannedKeys.includes('sparse'));
+  assert.ok(r.factorCoverage.scannedKeyCount === 3 && r.factorCoverage.excludedKeyCount === 4);
+  const ex = Object.fromEntries(r.factorCoverage.excludedFactors.map((x) => [x.key, x.reason]));
+  assert.strictEqual(ex.marketRocketRate30m, 'observation_only');
+  assert.strictEqual(ex.highestPriceTimestamp, 'excluded_key');
+  assert.strictEqual(ex.gmgnProfileFoo, 'excluded_pattern');
+  assert.strictEqual(ex.constKey, 'constant_value');
+  assert.ok(Array.isArray(r.factorSummaries) && r.factorSummaries.length === 3, 'factorSummaries 覆盖全部可扫描因子键');
+  const sm = Object.fromEntries(r.factorSummaries.map((x) => [x.key, x]));
+  assert.ok(sm.good && sm.good.bestLow && sm.good.bestHigh, '每个键含 bestLow/bestHigh');
+  assert.ok(sm.good.bestHigh.deltaRoiPt > 0 && sm.good.bestHigh.recent && sm.good.bestHigh.directionEligible === true);
+  assert.strictEqual(sm.good.eligibleForTopCandidates, true);
+  assert.strictEqual(sm.boolKey.eligibleForTopCandidates, false);
+  assert.ok(sm.boolKey.ineligibleReasons.includes('low_variance'));
+  assert.ok(sm.boolKey.bestLow || sm.boolKey.bestHigh, '低方差/布尔键仍审计');
+  assert.strictEqual(sm.sparse.eligibleForTopCandidates, false);
+  assert.ok(sm.sparse.ineligibleReasons.includes('low_coverage'));
+  assert.ok(sm.sparse.bestLow || sm.sparse.bestHigh, '低覆盖键仍审计');
+  assert.ok(r.candidates.every((c) => c.key === 'good'), 'top candidates 仍只取标准可用键（保持既有候选口径）');
+  assert.strictEqual(typeof r.candidatesTotalBeforeLimit, 'number');
+  assert.strictEqual(typeof r.candidatesTruncated, 'boolean');
+});
+
+check('pointtype-full-scan: agent / playbook / SKILL / contracts / skeptic 要求全因子覆盖与完整改进思路', () => {
+  const agent = fs.readFileSync(path.join(PLUGIN, 'agents/loop-pointtype-analyst.md'), 'utf8');
+  for (const kw of ['factorCoverage', 'factorSummaries', 'factorReview', 'excludedFactors', 'improvementIdeas', 'directionEligible', '覆盖全部因子', '完整提案所有改进思路', 'thresholdMode=full']) {
+    assert.ok(agent.includes(kw), `pointtype-agent 含 ${kw}`);
+  }
+  const pb = fs.readFileSync(path.join(ROOT, 'docs/agent-playbooks/loop-pointtype-analyst.md'), 'utf8');
+  for (const kw of ['factorCoverage', 'factorSummaries', 'factorReview', 'improvementIdeas', '覆盖全部因子', 'candidatesTruncated']) {
+    assert.ok(pb.includes(kw), `pointtype-playbook 含 ${kw}`);
+  }
+  const skill = fs.readFileSync(path.join(PLUGIN, 'skills/daily/SKILL.md'), 'utf8');
+  for (const kw of ['factorCoverage', 'factorSummaries', 'factorReview', 'improvementIdeas', '覆盖全部因子']) assert.ok(skill.includes(kw), `SKILL 含 ${kw}`);
+  const contracts = fs.readFileSync(path.join(PLUGIN, 'skills/daily/references/agent-contracts.md'), 'utf8');
+  for (const kw of ['factorScanCoverage', 'factorReview[]', 'improvementIdeas[]', 'excludedFactors[]']) assert.ok(contracts.includes(kw), `contracts 含 ${kw}`);
+  const skeptic = fs.readFileSync(path.join(PLUGIN, 'agents/loop-onchain-skeptic.md'), 'utf8');
+  assert.ok(skeptic.includes('factorReview') && skeptic.includes('improvementIdeas'), 'skeptic 审查全因子交付完整性');
+});
+
+check('boss-request: SKILL / agents / contracts / config / README 接入 Boss 任意需求（Lead 理解-拆解-协调-验收）', () => {
+  const skill = fs.readFileSync(path.join(PLUGIN, 'skills/daily/SKILL.md'), 'utf8');
+  for (const kw of ['--request', '--request-file', 'Boss 需求承接', 'boss-request.json', 'boss-request.md', 'boss-acceptance.md', 'restatedGoal', 'successCriteria', 'plan.tasks', 'nextDispatches', '验收']) {
+    assert.ok(skill.includes(kw), `SKILL 含 ${kw}`);
+  }
+  const lead = fs.readFileSync(path.join(PLUGIN, 'agents/loop-lead.md'), 'utf8');
+  for (const kw of ['Boss 需求', 'boss-request.json', 'boss-request.md', 'boss-acceptance.md', '理解', '拆解', '分工', '协调', '验收', 'acceptanceCriteria', 'ownerAgent']) {
+    assert.ok(lead.includes(kw), `lead 含 ${kw}`);
+  }
+  const leadPb = fs.readFileSync(path.join(ROOT, 'docs/agent-playbooks/loop-lead.md'), 'utf8');
+  for (const kw of ['Boss 需求承接', 'boss-request.json', 'boss-acceptance.md', 'ownerAgent', '验收']) assert.ok(leadPb.includes(kw), `lead-playbook 含 ${kw}`);
+  const contracts = fs.readFileSync(path.join(PLUGIN, 'skills/daily/references/agent-contracts.md'), 'utf8');
+  for (const kw of ['Boss 需求承接契约', 'lead/boss-request.json', 'lead/boss-request.md', 'lead/boss-acceptance.md', 'restatedGoal', 'successCriteria', 'ownerAgent', 'acceptanceCriteria', 'bossRequests[]']) {
+    assert.ok(contracts.includes(kw), `contracts 含 ${kw}`);
+  }
+  const cfg = JSON.parse(fs.readFileSync(path.join(PLUGIN, 'config.default.json'), 'utf8'));
+  assert.strictEqual(cfg.team.bossRequests.enabled, true);
+  assert.strictEqual(cfg.team.bossRequests.intakeOwner, 'loop-lead');
+  assert.ok(cfg.team.bossRequests.deliverables.includes('lead/boss-request.json'));
+  const readme = fs.readFileSync(path.join(PLUGIN, 'README.md'), 'utf8');
+  assert.ok(readme.includes('--request') && readme.includes('Boss 需求'));
 });
 
 if (failed > 0) {

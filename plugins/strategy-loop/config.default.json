@@ -176,7 +176,7 @@
           "goldenDogLeakSevereLeansNewPointType": true,
           "mustProfit": true
         },
-        "mission": "优化交易策略直到达成目标，或者至少达到瓶颈，并制订下一个阶段的交易策略",
+        "mission": "优化交易策略直到达成目标，或者至少到达瓶颈，并制订下一个阶段的交易策略；同时承接并完成 Boss 提出的所有需求（理解/拆解/分工/协调/验收）",
         "nextStageStrategy": {
           "deliverable": "next-strategy.md + lead/status.json.nextStrategy",
           "mechanism": "config.pointTypes.active + config.pointTypes.cardQuota（1=全额, 0.5=半额；不激活用 active:false）",
@@ -187,6 +187,18 @@
           }
         }
       }
+    },
+    "bossRequests": {
+      "enabled": true,
+      "intakeOwner": "loop-lead",
+      "scope": "all_boss_requests",
+      "deliverables": [
+        "lead/boss-request.json",
+        "lead/boss-request.md",
+        "lead/boss-acceptance.md"
+      ],
+      "requiresAcceptanceCriteria": true,
+      "note": "Boss 提出的所有需求由 loop-lead 负责理解/拆解/分工/协调/验收（见 SKILL.md §0.3 与 agent-contracts.md）"
     }
   }
 }

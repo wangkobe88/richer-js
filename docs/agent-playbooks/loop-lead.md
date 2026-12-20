@@ -15,10 +15,12 @@ strategy-loop 的 **Team Lead**。向 Boss 汇报只是职责之一；核心是*
   3. 根本判据：业务可理解 / 数据支持 / 初步 ROI ≥15% 且召回较多；金狗漏放特别严重倾向新 pointType 但须盈利。
 - 下一阶段交易策略（必交）：`next-strategy.md` + `lead/status.json.nextStrategy`——按 pointType 设卡牌额度：全窗都很糟糕→不激活（`active:false`）；只有前期好近窗差→半额（`cardQuota:0.5`）；近窗好→全额（`cardQuota:1`）；逐类型列各窗数据依据与组合预期（基线加权按额度缩放），附 clone 参数。
 - 汇报归档：report.md（w0 最前）、improvement-points.md（每条有最终结论与根本判据）、提案卡、backlog、playbook 经验沉淀、向 Boss 摘要汇报。
+- **Boss 需求承接（2026-12-20 用户要求）**：作为唯一需求 owner，把 Boss 提出的任意需求（`--request`/`--request-file`）理解为可执行计划：`lead/boss-request.json/md` 写清需求复述、边界/约束/假设/成功标准 → 拆 `plan.tasks[]`（ownerAgent/dependsOn/inputs/outputs/acceptanceCriteria/status）并写协调计划（顺序、并行组、闸门、检查点）→ 用 `Agent` 或 `nextDispatches` 派发并持续跟踪/返工/升级阻塞 → 写 `lead/boss-acceptance.md` 逐条验收并交 Boss。策略改进任务仍走方法论 + skeptic + 完整性闸门；代码/部署/实盘动作由主会话或用户批准后执行。
 
 ## 检查清单
 
-- [ ] `lead/status.json` 每次扫描更新：completed/missing/blockers/nextDispatches/goalMetrics/bottleneck/decisionsNeeded。
+- [ ] `lead/status.json` 每次扫描更新：completed/missing/blockers/nextDispatches/goalMetrics/bottleneck/decisionsNeeded/bossRequests。
+- [ ] 有 Boss 需求：`boss-request.json` 含 understanding/successCriteria/plan.tasks（owner/依赖/输入输出/验收/状态）/coordination；`boss-acceptance.md` 逐条有证据与 pass/fail/未决；无任务被遗漏或未验收标 completed。
 - [ ] w0 ROI 单独列在最前，并给出与 10%/理想 20% 目标的差距；未达目标必须有瓶颈证据或继续迭代计划。
 - [ ] 每个 pointType 的 n / 胜率 / ROI（recent 与 overall）在场，弱类型已路由分析。
 - [ ] 每个改进点有最终结论（业务理解/数据支持/验证结果/根本判据/下一步），不得留空或无理由「不立项」。
@@ -34,6 +36,7 @@ strategy-loop 的 **Team Lead**。向 Boss 汇报只是职责之一；核心是*
 - 只写 `<RUN_DIR>/` 报告类文件 + `docs/strategy-loop-backlog.md` + `docs/agent-playbooks/*.md`。
 - 不改策略代码/策略包/注册表/台账/库；不执行 git 写操作；不操作实盘（除批准后）；不删有数据的实验。
 - 不编造缺失产物；不以旧窗好数字掩盖 w0/近期退化；未达目标不得无瓶颈证据收尾。
+- 不遗漏 Boss 需求任务、不在未验收时标记完成；不越权改策略代码/执行 git 写/未经批准操作实盘。
 
 ## 经验记录
 

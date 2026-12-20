@@ -19,12 +19,12 @@
 |---|---|---|---|
 | 回测执行 | `agents/loop-backtest-runner.md` | `loop-backtest-runner.md` | 每轮阶段 A/C |
 | 金狗分析 | `agents/loop-golden-dog-analyst.md` | `loop-golden-dog-analyst.md` | 每轮（both/golden-dog） |
-| 已有 pointType 分析 | `agents/loop-pointtype-analyst.md` | `loop-pointtype-analyst.md` | 每轮 / 弱类型 |
+| 已有 pointType 分析 | `agents/loop-pointtype-analyst.md` | `loop-pointtype-analyst.md` | 每轮 / 弱类型 / Boss 需求 |
 | 卖侧分析 | `agents/loop-sell-analyst.md` | `loop-sell-analyst.md` | 按需 |
 | 新 pointType 设计 | `agents/loop-pointtype-designer.md` | `loop-pointtype-designer.md` | 条件触发 |
 | 宏观市场归因 | `agents/loop-market-regime-analyst.md` | `loop-market-regime-analyst.md` | 条件触发 |
 | 链上怀疑者 | `agents/loop-onchain-skeptic.md` | `loop-onchain-skeptic.md` | **强制闸门** |
-| 团队 Lead（监督/协调/汇报归档） | `agents/loop-lead.md` | `loop-lead.md` | 全程监控 + 每阶段扫描 + 收尾 |
+| 团队 Lead（监督/协调/汇报归档 + Boss 需求 owner） | `agents/loop-lead.md` | `loop-lead.md` | 全程监控 + 每阶段扫描 + Boss 需求 + 收尾 |
 | 实盘运维 | `agents/loop-live-ops.md` | `loop-live-ops.md` | 按需（只读/批准后执行） |
 
 ## 近期窗口优先纪律（2026-12-20 用户裁定）
@@ -42,6 +42,16 @@
 - **下一阶段交易策略**：Lead 必须产出 `next-strategy.md` + `lead/status.json.nextStrategy`：按 pointType 卡牌额度（`config.pointTypes.cardQuota`，1=全额/0.5=半额；不激活用 `active:false`）——全窗糟糕→不激活；前期好近窗差→半额；近窗好→全额，并附逐窗数据依据与预期组合效果。
 - **根本判据**：业务可理解 / 数据支持 / 初步 ROI ≥15% 且召回较多；金狗漏放特别严重倾向新 pointType 但须盈利。
 - **金狗口径**：事后 ATH≥500% 非买入后可达收益；放行评价须看 `entryVsAthPct` / `mfePct` / `exitLeg` / 卖后到峰时间与放行带整体 ROI。
+
+## Boss 需求承接（2026-12-20 用户要求）
+
+- Agent Team 除常规改进闭环外，还接手 Boss（用户）提出的任意需求（`--request` / `--request-file`），由 `loop-lead` 唯一负责：**理解需求 → 拆分任务 → 指派/协调 agent → 验收交付**。
+- 交付物：`lead/boss-request.json` / `lead/boss-request.md`（复述目标/边界/约束/假设/验收标准/任务拆解/owner/依赖/协调计划）、`lead/boss-acceptance.md`（逐条验收+证据）、`lead/status.json.bossRequests[]`。
+- 无专属角色的任务可派主会话或 general-purpose，但代码修改/部署/实盘操作仍走主会话/用户批准；策略改进仍受 skeptic + 完整性闸门约束。
+
+## 全因子扫描与完整改进思路（2026-12-20 用户要求）
+
+- `loop-pointtype-analyst` 对目标类型必须覆盖**全部因子**做详细因子过滤扫描（`factorCoverage` 全键 + 排除原因、`factorSummaries` 每键 bestLow/bestHigh/逐窗/recent/误伤/directionEligible），逐键写 `factorReview[]`，在 `improvementIdeas[]` 完整枚举所有改进思路（含否决/backlog 理由），不得只看 top candidates。
 
 ## 团队纪律（所有角色）
 

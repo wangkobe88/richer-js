@@ -35,13 +35,25 @@
 |---|---|---|
 | `loop-backtest-runner` | `baseline-run.json`（阶段 A）/ `ab-run.json`（阶段 C） | `mode:'baseline'\|'ab'`、`commit`、`versions:{pointType,factorPrebuy,sellPointType,packName,packVersion}`、`experiments:{w0..w4}`、`control`/`treatment`（ab）、`integrity:[{windowKey,expId,errorCount,writeFailCount,gateExceptionCount,buySignalUnmatched,bannerOk,statsWritten}]`、`status`、`failure` |
 | `loop-golden-dog-analyst` | `findings/golden-dog.json` + `golden-dog-deep-dive.md` + `golden-block-<wkey>.json` / `golden-shapes-<wkey>.json` | `bCases[]`、`cCases[]`、`d4Cases[]`、`misInjuries[]`、**`goldenDogBlockDetails[]`**（逐只金狗逐信号：primaryGate/primaryArm/blockedGates{arm,label,value,sole}/因子条件与阈值）、**`blockingArmAssessments[]`**（逐臂 verdict keep\|exempt_candidate\|remove_candidate\|needs_evidence + 依据 + 豁免条件 + 是否需 A/B）、**`shapeProfiles[]`**（前 60s + 1m/5m K 线 + 形态）、**`newShapes[]`**（形态描述/代表票/买点前特征/立项判断）、`candidateShapes[]`、`windows` |
-| `loop-pointtype-analyst` | `findings/pointtype-<type>.json` | `type`、`health`、`lossAnatomy`、`candidates[]` |
+| `loop-pointtype-analyst` | `findings/pointtype-<type>.json` | `type`、`health`、`lossAnatomy`、**`factorScanCoverage`、`factorReview[]`（全扫描键逐键审计）、`excludedFactors[]`、`improvementIdeas[]`（完整改进思路）**、`candidates[]` |
 | `loop-sell-analyst` | `findings/sell.json` | `overall`、`byType[]`、`byLeg[]`、`topSellFly[]`、`topSellMistake[]`、`candidates[]` |
 | `loop-pointtype-designer` | `findings/new-pointtype-<name>.json` | `designCard`（方法论 3.2.1 十项）、`candidates[]`、`validationPlan` |
 | `loop-market-regime-analyst` | `findings/market-regime.json` | `windowAttribution[]`、`comparabilityWarnings[]`、`advisorNotes[]`（**不产 candidates**） |
 | `loop-onchain-skeptic` | `skeptic/<proposalId>.json` | 见下「skeptic 裁决」 |
-| `loop-lead`（团队 Lead） | `lead/status.json`、`lead/brief.md`、`report.md`、`improvement-points.md`、`next-strategy.md` | 进展监控/唤醒/协调（`currentStage`、`completed`、`missing`、`blockers`、`nextDispatches[{agent,priority,reason,inputs,outputs}]`、`goalMetrics{w0RoiPct,w0TargetPct:10,w0IdealPct:20,recent,byPointType,bottleneck{reached,evidence}}`、`nextStrategy{active,cardQuota,perType,projected}`、`decisionsNeeded`、`bossSummary`）；按主 `SKILL.md` 第 8 节产出报告与下一阶段策略；另产出 `proposals/<proposalId>.md` 提案卡与 `docs/strategy-loop-backlog.md` 增量 |
+| `loop-lead`（团队 Lead） | `lead/status.json`、`lead/brief.md`、**`lead/boss-request.json`、`lead/boss-request.md`、`lead/boss-acceptance.md`**、`report.md`、`improvement-points.md`、`next-strategy.md` | 进展监控/唤醒/协调（`currentStage`、`completed`、`missing`、`blockers`、`nextDispatches[{agent,priority,reason,inputs,outputs}]`、`goalMetrics{w0RoiPct,w0TargetPct:10,w0IdealPct:20,recent,byPointType,bottleneck{reached,evidence}}`、`nextStrategy{active,cardQuota,perType,projected}`、`decisionsNeeded`、`bossSummary`）；按主 `SKILL.md` 第 8 节产出报告与下一阶段策略；另产出 `proposals/<proposalId>.md` 提案卡与 `docs/strategy-loop-backlog.md` 增量 |
 | `loop-live-ops` | `live-ops/<ts>.json` | `snapshotFile`、`health:'ok'\|'warn'\|'critical'`、`findings[]`、`recommendations[]`、`executed:false` |
+
+### loop-pointtype-analyst 全因子扫描与完整改进思路契约（2026-12-20 用户要求）
+
+- 对主会话指定的每个 pointType，必须完成**覆盖全部因子的详细因子过滤扫描**：
+  - `analysis.json.factorScan.perType[type]` 须含 `factorCoverage`（`scannedKeys` 全量 + `excludedFactors` 逐条原因）与 `factorSummaries`（每个可扫描因子键的 `bestLow`/`bestHigh` 双向最优阈值、DROP/KEEP、逐窗、recent、top5/bigWinner、score、`directionEligible`）；若产物为旧版或缺少字段，必须在 182 重跑 `analyze-windows.cjs scan`（`thresholdMode=full`）。
+  - 不得只看 `candidates` top N；`candidatesTruncated=true` 时必须用 `factorSummaries` 覆盖其余因子/方向。
+  - `findings/pointtype-<type>.json` 新增必填：
+    - `factorScanCoverage`：`{ totalFactorKeys, scannedKeyCount, excludedKeyCount, candidatesTotalBeforeLimit, candidatesTruncated, analysisFile }`；
+    - `factorReview[]`：每个 scanned key 一条 `{ key, coveragePct, uniqueValues, eligibleForTopCandidates, bestLow, bestHigh, verdict: 'candidate'|'no_signal'|'rejected', reason }`；
+    - `excludedFactors[]`：红线/观察/模式/无值/常量键及原因；
+    - `improvementIdeas[]`：**完整枚举所有改进思路**（因子门/判据/policy/卖侧/触发结构/new_factor_code/上游改进点；每条含 `id, source, kind, factor|keys, direction, threshold|range, title, mechanismBusiness, staticSummary/staticEvidence, verdict: 'candidate'|'backlog'|'rejected'|'needs_evidence', reason, nextAction`）。`directionEligible=true` 的键/方向必须有对应条目或明确 rejected 理由；所有 `candidates[]` 必须在 `improvementIdeas[]` 中有对应条目。
+  - 完整性缺失（无 factorCoverage/factorReview/improvementIdeas 或静默跳过因子）时，skeptic/Lead 应退回补全，不进入候选合并。
 
 ### loop-lead 团队 Lead 契约（2026-12-20 用户裁定）
 
@@ -103,6 +115,17 @@
   4. 通过且需要实验 → 独立分支代码包（待审批、不 push main）+ `loop-backtest-runner` 五窗 A/B（单变量；`ab.json` 含 `recent` 与完整性）→ `loop-onchain-skeptic` `post_ab`；
   5. 用户裁定 → 落定或否决；不需要/不适合实验的（静态不达标、样本不足、机制不成立、观察项）写明原因并关闭；
   6. `loop-lead`（团队 Lead）汇总 `improvement-points.md`（列：ID / 改进点 / 业务判断 / 数据支持 / 验证方式与结果 / 初步收益与可改进空间 / 最终结论）并同步 `docs/strategy-loop-backlog.md`，同时维护 `lead/status.json` 的迭代目标与瓶颈。
+
+## Boss 需求承接契约（2026-12-20 用户要求）
+
+- 目标扩展：Agent Team 除常规策略改进闭环外，还承接 **Boss（用户）提出的任意需求**；`loop-lead` 是唯一需求 owner：**理解需求 → 拆分任务 → 指派/协调各 agent → 验收交付**。主会话用 `--request <文本>` / `--request-file <path>` 把需求交给 Lead（详见 SKILL.md §0.3）。
+- Lead 必交文件：
+  - `<RUN_DIR>/lead/boss-request.json`：`{ schemaVersion, agent:'loop-lead', runId, requestId:'BR-<YYYYMMDD>-<n>', receivedAt, source:'boss', rawRequest, understanding:{ restatedGoal, requestType, inScope[], outOfScope[], constraints[], assumptions[], openQuestions[], successCriteria[] }, plan:{ useRegularLoop:boolean, baselineNeeded:boolean, baselineIds[], tasks:[{ id, title, description, ownerAgent, dependsOn[], inputs[], outputs[], acceptanceCriteria[], status:'pending'|'in_progress'|'blocked'|'done'|'rejected', resultSummary, evidence[] }], coordination:{ sequence[], parallelGroups[][], gates[], checkpoints[], risks[] } }, status:'received'|'analyzing'|'dispatching'|'in_progress'|'blocked'|'completed'|'closed_no_action', acceptance:{ allPassed:boolean, items:[{ criterion, pass, evidence }], remaining[] }, updatedAt }`。
+  - `<RUN_DIR>/lead/boss-request.md`：给 Boss 的人读版（需求复述/边界/假设/任务清单+责任人/依赖/验收标准/进度）。
+  - `<RUN_DIR>/lead/boss-acceptance.md`：逐条需求 → 任务 → 产物证据 → 验收结果（pass/fail/待用户裁定）→ 未决项。
+  - `<RUN_DIR>/lead/status.json` 同步 `bossRequests[]`（requestId/status/progress/blockers/next）与 `nextDispatches[]`；`lead/brief.md` 可给 Boss 阶段简报。
+- 任务路由：可派发给现有 `loop-*` agents；无专属 agent 的子任务由 Lead 指派最接近角色或写 `nextDispatches`（agent:`general-purpose` / 主会话）并明确输入输出与验收标准。代码修改/合并/部署/实盘操作仍由主会话或获用户明确批准的 `loop-live-ops` 执行；Lead 不改策略代码、不执行 git 写操作。策略改进类任务仍必须走 skeptic pre_ab/post_ab + 完整性闸门。
+- 状态纪律：每个 task 必须有状态、产物/证据；阻塞写入 `blockers`/`decisionsNeeded`；需求完成前不得把 status 置 completed；全部验收通过后 Lead 向 Boss 交付验收报告。
 
 ## 提案状态机（`scripts/proposal-store.cjs`）
 

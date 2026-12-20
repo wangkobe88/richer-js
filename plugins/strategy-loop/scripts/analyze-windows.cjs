@@ -278,6 +278,42 @@ function evaluateMask(rounds, key, side, t, baseStats, top5Ids, bigWinnerIds, op
   };
 }
 
+function compactScanCandidate(c) {
+  if (!c) return null;
+  const stat = (x) => x ? {
+    n: x.n, wins: x.wins, winRatePct: x.winRatePct, pnlBnb: x.pnlBnb,
+    costBnb: x.costBnb, roiPct: x.roiPct, medianRoiPct: x.medianRoiPct, meanRoiPct: x.meanRoiPct,
+  } : null;
+  return {
+    key: c.key,
+    side: c.side,
+    threshold: c.threshold,
+    drop: c.drop ? { ...stat(c.drop), dropN: c.drop.dropN } : null,
+    keep: stat(c.keep),
+    deltaRoiPt: c.deltaRoiPt,
+    windowsDropNegative: c.windowsDropNegative,
+    windowsWithDrop: c.windowsWithDrop,
+    windowDrop: c.windowDrop,
+    recent: c.recent ? {
+      windowKeys: c.recent.windowKeys,
+      nRounds: c.recent.nRounds,
+      baseline: stat(c.recent.baseline),
+      drop: c.recent.drop ? { ...stat(c.recent.drop), dropN: c.recent.drop.dropN } : null,
+      keep: stat(c.recent.keep),
+      deltaRoiPt: c.recent.deltaRoiPt,
+      dropN: c.recent.dropN,
+      keepN: c.recent.keepN,
+      windowsDropNegative: c.recent.windowsDropNegative,
+    } : null,
+    t1Drop: stat(c.t1Drop),
+    t2Drop: stat(c.t2Drop),
+    top5Drop: c.top5Drop,
+    bigWinnerDrop: c.bigWinnerDrop,
+    score: c.score,
+    directionEligible: c.deltaRoiPt > 0 && c.drop.pnlBnb < 0,
+  };
+}
+
 function scanType(roundsAll, opts = {}) {
   const minTypeRounds = opts.minTypeRounds ?? 12;
   const minDrop = opts.minDropRounds ?? 6;
@@ -293,25 +329,65 @@ function scanType(roundsAll, opts = {}) {
   const base = computeStats(rounds);
   const keySet = new Set();
   for (const r of rounds) for (const k of Object.keys(r.factors)) keySet.add(k);
-  const usableKeys = [];
-  for (const k of keySet) {
-    if (EXCLUDED_KEYS.has(k) || OBSERVATION_ONLY_KEYS.has(k) || EXCLUDED_PATTERNS.some((re) => re.test(k))) continue;
+  const allKeysSorted = [...keySet].sort();
+  const factorCoverage = {
+    totalFactorKeys: allKeysSorted.length,
+    scannedKeyCount: 0,
+    excludedKeyCount: 0,
+    scannedKeys: [],
+    excludedFactors: [],
+  };
+  // 全因子审计：每个因子键（含低覆盖/低方差/布尔键）都必须有记录——红线键列 excludedFactors，
+  // 其余可数值化且非常量的键全部进入 factorSummaries（bestLow/bestHigh 覆盖双向最优阈值）。
+  const scanEntries = [];
+  for (const k of allKeysSorted) {
     const vals = [];
     for (const r of rounds) {
       const v = r.factors[k];
       if (typeof v === 'number' && Number.isFinite(v)) vals.push(v);
     }
-    if (vals.length < 0.7 * rounds.length) continue;
-    if (new Set(vals).size < 6) continue;
-    usableKeys.push({ key: k, vals: vals.sort((a, b) => a - b) });
+    const nonNullN = vals.length;
+    const coveragePct = rounds.length ? +((nonNullN / rounds.length) * 100).toFixed(1) : 0;
+    let excludedReason = null;
+    if (EXCLUDED_KEYS.has(k)) excludedReason = 'excluded_key';
+    else if (OBSERVATION_ONLY_KEYS.has(k)) excludedReason = 'observation_only';
+    else if (EXCLUDED_PATTERNS.some((re) => re.test(k))) excludedReason = 'excluded_pattern';
+    if (excludedReason) {
+      factorCoverage.excludedFactors.push({ key: k, reason: excludedReason, coveragePct, nonNullN });
+      continue;
+    }
+    if (nonNullN === 0) {
+      factorCoverage.excludedFactors.push({ key: k, reason: 'no_finite_values', coveragePct, nonNullN, uniqueValues: 0 });
+      continue;
+    }
+    const uniqCount = new Set(vals).size;
+    if (uniqCount < 2) {
+      factorCoverage.excludedFactors.push({ key: k, reason: 'constant_value', coveragePct, nonNullN, uniqueValues: uniqCount });
+      continue;
+    }
+    const coverageOk = nonNullN >= 0.7 * rounds.length;
+    const uniqueOk = uniqCount >= 6;
+    const ineligibleReasons = [];
+    if (!coverageOk) ineligibleReasons.push('low_coverage');
+    if (!uniqueOk) ineligibleReasons.push('low_variance');
+    vals.sort((a, b) => a - b);
+    scanEntries.push({
+      key: k, vals, coveragePct, nonNullN, uniqueValues: uniqCount,
+      eligibleForTopCandidates: coverageOk && uniqueOk, ineligibleReasons,
+      bestLow: null, bestHigh: null,
+    });
+    factorCoverage.scannedKeys.push(k);
   }
+  factorCoverage.scannedKeyCount = scanEntries.length;
+  factorCoverage.excludedKeyCount = factorCoverage.excludedFactors.length;
   const sortedByPnl = [...rounds].sort((a, b) => b.pnl - a.pnl);
   const top5Ids = new Set(sortedByPnl.slice(0, 5).map((r) => r.signalId));
   const bigWinnerIds = new Set(rounds.filter((r) => r.roiPct >= 100).map((r) => r.signalId));
   const allCandidates = [];
   let masksTested = 0;
   const thSet = [0.08, 0.16, 0.25, 0.34, 0.42, 0.5, 0.58, 0.66, 0.75, 0.84, 0.92];
-  for (const { key, vals } of usableKeys) {
+  for (const entry of scanEntries) {
+    const { key, vals } = entry;
     let ths;
     if (thresholdMode === 'full') {
       const uniq = [...new Set(vals)];
@@ -330,6 +406,11 @@ function scanType(roundsAll, opts = {}) {
         masksTested++;
         const c = evaluateMask(rounds, key, side, t, base, top5Ids, bigWinnerIds, opts);
         if (!c) continue;
+        const prev = side === 'low' ? entry.bestLow : entry.bestHigh;
+        if (!prev || c.score > prev.score || (c.score === prev.score && c.deltaRoiPt > prev.deltaRoiPt)) {
+          if (side === 'low') entry.bestLow = c; else entry.bestHigh = c;
+        }
+        if (!entry.eligibleForTopCandidates) continue;
         if (c.drop.n < minDrop || c.keep.n < minKeep) continue;
         allCandidates.push(c);
       }
@@ -337,11 +418,12 @@ function scanType(roundsAll, opts = {}) {
   }
   const filtered = allCandidates
     .filter((c) => c.deltaRoiPt > 0 && c.drop.pnlBnb < 0)
-    .sort((a, b) => b.score - a.score || b.deltaRoiPt - a.deltaRoiPt)
-    .slice(0, maxCandidates);
+    .sort((a, b) => b.score - a.score || b.deltaRoiPt - a.deltaRoiPt);
+  const candidateTotalBeforeLimit = filtered.length;
+  const topCandidates = filtered.slice(0, maxCandidates);
   // 候选级置换 p 值（只对 topN 做；不是全族 max-stat 校准，结果只作排序参考）
   const rng = mulberry32(seed);
-  for (const c of filtered.slice(0, permTopN)) {
+  for (const c of topCandidates.slice(0, permTopN)) {
     let ge = 0;
     const shuffled = rounds.map((r) => ({ ...r }));
     const size = c.drop.n;
@@ -359,14 +441,36 @@ function scanType(roundsAll, opts = {}) {
     c.permutationP = +((ge + 1) / (permutations + 1)).toFixed(4);
     c.permutationNote = `候选级置换 ${permutations} 次（全族 max-stat 未校准）`;
   }
+  const factorSummaries = scanEntries.map((e) => {
+    const bestLow = compactScanCandidate(e.bestLow);
+    const bestHigh = compactScanCandidate(e.bestHigh);
+    const scoreOf = (c) => (c && Number.isFinite(c.score) ? c.score : null);
+    const bestScore = Math.max(scoreOf(bestLow) ?? -Infinity, scoreOf(bestHigh) ?? -Infinity);
+    return {
+      key: e.key,
+      coveragePct: e.coveragePct,
+      nonNullN: e.nonNullN,
+      uniqueValues: e.uniqueValues,
+      eligibleForTopCandidates: e.eligibleForTopCandidates,
+      ineligibleReasons: e.ineligibleReasons,
+      bestLow,
+      bestHigh,
+      bestScore: Number.isFinite(bestScore) ? bestScore : null,
+    };
+  }).sort((a, b) => ((b.bestScore ?? -Infinity) - (a.bestScore ?? -Infinity)) || a.key.localeCompare(b.key));
   return {
     n: rounds.length,
     baseline: base,
-    keysScanned: usableKeys.length,
+    keysScanned: scanEntries.length,
+    eligibleKeysCount: scanEntries.filter((e) => e.eligibleForTopCandidates).length,
     masksTested,
     recentWindowKeys: Array.isArray(opts.recentWindowKeys) && opts.recentWindowKeys.length
       ? opts.recentWindowKeys : DEFAULT_RECENT_WINDOW_KEYS,
-    candidates: filtered,
+    factorCoverage,
+    factorSummaries,
+    candidatesTotalBeforeLimit: candidateTotalBeforeLimit,
+    candidatesTruncated: candidateTotalBeforeLimit > topCandidates.length,
+    candidates: topCandidates,
   };
 }
 
@@ -638,6 +742,8 @@ async function main() {
     const ledgerText = loadLedgerText();
     for (const v of Object.values(scan.perType)) {
       for (const c of v.candidates) c.ledger = ledgerHint(c.key, ledgerText);
+      for (const f of (v.factorSummaries || [])) f.ledger = ledgerHint(f.key, ledgerText);
+      for (const f of ((v.factorCoverage && v.factorCoverage.excludedFactors) || [])) f.ledger = ledgerHint(f.key, ledgerText);
     }
   }
   const output = {
@@ -653,6 +759,7 @@ async function main() {
       '静态扫描只用于候选筛选，不得作为落地依据；所有门/阈值/判据/卖腿改动必须走引擎五窗 A/B。',
       '近期窗口优先：recentWindowKeys（缺省 w0/w1）——候选 recent.deltaRoiPt 计入排序权重（×2）；weakPointTypes 近期弱也纳入并按近期 ROI 排序；旧窗只作稳健性背景。',
       'EXCLUDED_KEYS / OBSERVATION_ONLY_KEYS 用于排除已知前视/占位键与市场截面观察红线键；候选仍需逐项核对实盘 fire 帧可得性。',
+      '全因子审计：factorCoverage 列出全部因子键（scannedKeys 逐键扫描 + excludedFactors 原因）；factorSummaries 对每个可扫描因子键给出双向最优阈值 bestLow/bestHigh（含逐窗/近期/recent/directionEligible）；candidates 仍按排序截断 maxCandidatesPerType（candidatesTruncated 标明），完整改进思路由 pointtype 分析 agent 全量审计。',
       '候选附 ledger.mentions/ledger.caution（台账关键词命中提示，仅供机制审查参考，不替代人工查台账）；thresholdMode=full 为全唯一阈值扫描（上限 maxThresholdsPerKey）。',
       'graduationProxyNetBnb 本版未计算，毕业误伤请在 A/B / 卖侧脚本中补核。',
     ],
@@ -678,7 +785,7 @@ async function main() {
 
 module.exports = {
   computeStats, summarizeRounds, buildTypeStats, flattenFactorSnapshot,
-  scanType, scanCandidates, evaluateMask, mulberry32, EXCLUDED_KEYS, OBSERVATION_ONLY_KEYS,
+  scanType, scanCandidates, evaluateMask, compactScanCandidate, mulberry32, EXCLUDED_KEYS, OBSERVATION_ONLY_KEYS,
   DEFAULT_RECENT_WINDOW_KEYS,
 };
 
