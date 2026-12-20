@@ -89,7 +89,7 @@ const TWENTY_ARMS = [...NINETEEN_ARMS, TWENTIETH];
 const TWENTY_FIRST = 'mm_dev_partial_sell';
 const TWENTY_SECOND = 'mm_holder_recent4_weak';
 const TWENTY_THIRD = 'mm_machine_net_buy_heavy';
-const TWENTY_ONE_ARMS = [...TWENTY_ARMS, TWENTY_FIRST, TWENTY_SECOND, TWENTY_THIRD];
+const TWENTY_ONE_ARMS = [...TWENTY_ARMS, TWENTY_FIRST, TWENTY_SECOND, TWENTY_THIRD, 'mm_reg_blk_net_buy_weak', 'mm_reg_act15s_overheated'];
 // PT231（T384）：停用两臂 mm_pure_pair_share（FIFTH）与 mm_famous_heavy（FIFTEENTH）——从做市系四类型 policy 激活清单删除（代码留档休眠无激活方）
 const DORMANT_ARMS = [FIFTH, FIFTEENTH];
 const REGULAR_ARMS = TWENTY_ONE_ARMS.filter((a) => !DORMANT_ARMS.includes(a));
@@ -244,7 +244,7 @@ check('A5 ★★落地的就是最后一轮对拍的那一份：新判据与激�
     assert.deepStrictEqual(NEW.policy.factorCheckArmActivate.slice(4, 5), ['mm_big_buyer_dumping'], '落库计划第四条臂');
     assert.ok(!NEW.policy.factorCheckArmActivate.includes(FIFTH), 'T384 停用：PT146 第五条臂 mm_pure_pair_share 已从激活清单删除（休眠留档）');
     assert.deepStrictEqual(NEW.policy.factorCheckArmActivate.slice(5, 7), [SIXTH, SEVENTH], 'PT147 追加的两条点位形态臂');
-    assert.deepStrictEqual(NEW.policy.factorCheckArmActivate.slice(7), [EIGHTH, NINTH, ELEVENTH, TWELFTH, THIRTEENTH, FOURTEENTH, SIXTEENTH, SEVENTEENTH, EIGHTEENTH, NINETEENTH, TWENTIETH, TWENTY_FIRST, TWENTY_SECOND, TWENTY_THIRD], 'PT151 / PT158 / PT175 / PT177 / PT178 / PT180 / PT202 / T358 / T375 / T383 / T389 / T394 追加臂（T335 FIFTEENTH 已被 T384 停用）');
+    assert.deepStrictEqual(NEW.policy.factorCheckArmActivate.slice(7), [EIGHTH, NINTH, ELEVENTH, TWELFTH, THIRTEENTH, FOURTEENTH, SIXTEENTH, SEVENTEENTH, EIGHTEENTH, NINETEENTH, TWENTIETH, TWENTY_FIRST, TWENTY_SECOND, TWENTY_THIRD, 'mm_reg_blk_net_buy_weak', 'mm_reg_act15s_overheated'], 'PT151 / PT158 / PT175 / PT177 / PT178 / PT180 / PT202 / T358 / T375 / T383 / T389 / T394 追加臂（T335 FIFTEENTH 已被 T384 停用）');
 });
 
 // ══════════════════════════════════════════════════════════════════════════════════
@@ -313,8 +313,8 @@ check('C2 ★卖压偏重命中 → 门层拒 factor_gate_mm_heavy_sell_pressure
     assert.deepStrictEqual(triple(hit.dec.sections.factorCheck, 'mm_heavy_sell_pressure'), [true, true, true]);
     assert.strictEqual(hit.dec.statusUpdate.message, '因子门拒买: mm_heavy_sell_pressure');
     const low = decideReal(NEW_ID, { blkNetBuyRatioPct: -20, currentVsLaunchPct: 100, notoriousWalletCircPct: 0 });
-    assert.deepStrictEqual([low.dec.pass, low.dec.primary], [true, null], '低价 ≤110% 豁免');
-    assert.deepStrictEqual(triple(low.dec.sections.factorCheck, 'mm_heavy_sell_pressure'), [false, true, false]);
+    assert.deepStrictEqual([low.dec.pass, low.dec.primary.code], [false, 'factor_gate_mm_reg_blk_net_buy_weak'], 'T432 P3：低价 ≤110% 由新臂 mm_reg_blk_net_buy_weak 拦');
+    assert.deepStrictEqual(triple(low.dec.sections.factorCheck, 'mm_reg_blk_net_buy_weak'), [true, true, true]);
 });
 check('C3 ★臭名昭著钱包重仓命中 → 门层拒 factor_gate_mm_notorious_holder', () => {
     const hit = decideReal(NEW_ID, { tradesNetBuyRatioLongWin: 90, currentVsLaunchPct: 150, notoriousWalletCircPct: 15, notoriousWalletSupplyPct: 10 });
