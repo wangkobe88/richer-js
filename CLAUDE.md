@@ -355,7 +355,7 @@ Token URL → URL 分类（含 IPFS metadata 解包）→ 数据抓取 → Pre-C
 
 ### Live 交易
 
-- four.meme=`FourMemeDirectTrader`（TokenManager2），flap=`FlapPortalTrader`（Portal swapExactInput）；双平台 live=单引擎双 trader 同一钱包（live 参数恒读 fourmemeWs.live）；**买入不区分计价盘**（可行性由 estimateGas 天然保证）；卖出 token→0x0 全盘支持
+- four.meme=`FourMemeDirectTrader`（TokenManager2），flap=`FlapPortalTrader`（Portal swapExactInput）；双平台 live=单引擎双 trader 同一钱包（live 参数恒读 fourmemeWs.live）；**买入不区分计价盘**（可行性由 estimateGas 天然保证）；卖出 token→0x0 仅 BNB 盘 / nativeToQuoteSwap 启用盘直连可通；**非 BNB quote 且 Portal nativeToQuoteSwap 未启用（如 LTC quote，quoteExactInput revert `NativeToQuoteSwapNotSupported()` selector `0x6a855977`）→ PCS V2 Router 换 BNB↔quote + Portal quote 域 swapExactInput 两段式**（getTokenV8Safe 复核 quoteToken/nativeSwap=false；approve quote→Portal / quote→PCS Router MaxUint256；买 L1 按 quote 域 token 报价、卖按 PCS 折 BNB 域；第 2 段失败报错明示 quote 留存 wallet；T425）
 - live 实验只能 `node main.js start-experiment -e <id>` 启动（run-engine 对 live 显式拒绝）
 - 实收解析**余额差法**（买入 balanceOf 前后差=税后真相；卖出 BNB 差+gas 补偿）——对税币/非 BNB quote 盘免疫
 - **flap minOut 锚取较低者**：`minOutAnchor = min(信号价期望, quote)`；Decimal 域取整

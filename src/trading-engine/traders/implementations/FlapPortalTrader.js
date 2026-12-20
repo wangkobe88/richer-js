@@ -16,9 +16,18 @@
  *     非 BNB quote 盘内部换路径天然免疫（TokenSold 事件 eth 字段在非 BNB 盘记 quote 币，
  *     事件解析有口径歧义；余额差到账即真相）
  *
- * 非 BNB 计价盘（quote_token 非 NULL）买入：BNB→quote 内部换需项目方 nativeToQuoteSwap
- * 启用，未启用时 swapExactInput 直接 revert（fail-closed 天然形成"live 只买 BNB 盘"的
- * 收窄，无需引擎侧预判）；卖出 token→0x0 全盘支持。
+ * 非 BNB 计价盘（quote_token 非 NULL）：
+ *   - 项目方 nativeToQuoteSwap 启用（如 FXIon/BTCB quote）：Portal 内部完成 BNB↔quote，
+ *     quoteExactInput/swapExactInput 直接用 0x0 作输入/输出（原路径零变化）。
+ *   - nativeToQuoteSwap 未启用（如 LTC quote）：Portal quoteExactInput 直接 revert
+ *     NativeToQuoteSwapNotSupported()（selector 0x6a855977，链上实测 2026-12-20）。
+ *     此时改走「PCS V2 Router 换 BNB↔quote + Portal swapExactInput 在 quote 域买卖」：
+ *       买：PCS swapExactETHForTokensSupportingFeeOnTransferTokens(BNB→quote)
+ *           → approve quote→Portal → Portal swapExactInput(quote→token)
+ *       卖：Portal swapExactInput(token→quote) → approve quote→PCS Router
+ *           → PCS swapExactTokensForETHSupportingFeeOnTransferTokens(quote→BNB)
+ *     仅在 Portal 报 0x6a855977 时触发（getTokenV8Safe 复核 quoteTokenAddress 非零且
+ *     nativeToQuoteSwapEnabled===false，状态矛盾 fail-closed）；BNB 盘/已启用盘零额外 RPC。
  */
 
 const { ethers } = require('ethers');
@@ -27,6 +36,10 @@ const BaseTrader = require('../core/BaseTrader');
 const { assertMinOut } = require('../core/preTradeCheck');
 
 const BNB_ADDRESS = ethers.ZeroAddress; // Portal 契约口径：0x0 = BNB
+// Portal v5.23.1 NativeToQuoteSwapNotSupported() selector（OpenChain verified）
+const NATIVE_TO_QUOTE_SWAP_NOT_SUPPORTED = '0x6a855977';
+const WBNB_ADDRESS = '0xbb4CdB9CBd36B01bD1cBaEBF2De08d9173bc095c';
+const PCS_V2_ROUTER = '0x10ED43C718714eb63d5aA57B78B54704E256024E';
 
 class FlapPortalTrader extends BaseTrader {
     constructor(config = {}) {
@@ -42,6 +55,10 @@ class FlapPortalTrader extends BaseTrader {
             // Portal 代理合约（配置可覆盖；默认对齐 config/default.json flapWs.contracts.portal）
             portalAddress: (config.contracts && config.contracts.portal)
                 || '0xe2cE6ab80874Fa9Fa2aAE65D277Dd6B8e65C9De0',
+            // 非 BNB quote 且 Portal nativeToQuoteSwap 未启用时的 BNB↔quote 换算路由
+            pcsRouter: (config.contracts && typeof config.contracts.pancakeV2Router === 'string' && config.contracts.pancakeV2Router)
+                || PCS_V2_ROUTER,
+            wbnb: (config.contracts && config.contracts.wbnb) || WBNB_ADDRESS,
             gasLimit: 350000, // swap + 潜在内部换路径（B4：作为 estimateGas 失败的回落值）
             gasLimitHardCap: 2000000, // B4：动态 gasLimit 上限（estimate×1.3 钳制）。2026-10-14
             // 700000→2000000：非 BNB 计价盘卖出多跳路径实测 estimate 811k-889k（우땅이 案，
@@ -55,8 +72,16 @@ class FlapPortalTrader extends BaseTrader {
         this.portalAbi = [
             'function quoteExactInput((address inputToken, address outputToken, uint256 inputAmount) params) returns (uint256 outputAmount)',
             'function swapExactInput((address inputToken, address outputToken, uint256 inputAmount, uint256 minOutputAmount, bytes permitData) params) payable returns (uint256 outputAmount)',
+            'function getTokenV8Safe(address token) view returns (uint8 status, uint256 reserve, uint256 circulatingSupply, uint256 price, uint8 tokenVersion, uint256 r, uint256 h, uint256 k, uint256 dexSupplyThresh, address quoteTokenAddress, bool nativeToQuoteSwapEnabled, bytes32 extensionID, uint256 buyTaxRate, uint256 sellTaxRate, address pool, uint256 progress, uint8 lpFeeProfile, uint8 dexId)',
             'event TokenBought(uint256 ts, address token, address trader, uint256 amount, uint256 eth, uint256 fee, uint256 postPrice)',
             'event TokenSold(uint256 ts, address token, address trader, uint256 amount, uint256 eth, uint256 fee, uint256 postPrice)',
+        ];
+
+        // PancakeSwap V2 Router 子集（非 BNB quote 且 Portal nativeToQuoteSwap 未启用时换算用）
+        this.pcsRouterAbi = [
+            'function getAmountsOut(uint256 amountIn, address[] path) view returns (uint256[] amounts)',
+            'function swapExactETHForTokensSupportingFeeOnTransferTokens(uint256 amountOutMin, address[] path, address to, uint256 deadline) payable',
+            'function swapExactTokensForETHSupportingFeeOnTransferTokens(uint256 amountIn, uint256 amountOutMin, address[] path, address to, uint256 deadline)',
         ];
 
         this.erc20Abi = [
@@ -113,6 +138,8 @@ class FlapPortalTrader extends BaseTrader {
         // B2：runner=NonceManager signer——swap 发单串行取 nonce（this.wallet 保持 raw
         // Wallet，余额差法/日志里的同步 address 用法不受影响）
         this.portalContract = new ethers.Contract(this.flapConfig.portalAddress, this.portalAbi, this.signer);
+        // 非 BNB quote 换算路由同样绑共享 signer（nonce 单一分配源，严禁另建 wallet/signer）
+        this.routerContract = new ethers.Contract(this.flapConfig.pcsRouter, this.pcsRouterAbi, this.signer);
         this.log(`✅ Flap Portal 连接成功: ${this.flapConfig.portalAddress}`);
         return { success: true, message: 'Flap Portal Trader 准备完成' };
     }
@@ -143,6 +170,72 @@ class FlapPortalTrader extends BaseTrader {
             ? { inputToken: BNB_ADDRESS, outputToken: tokenAddress, inputAmount: amountInWei }
             : { inputToken: tokenAddress, outputToken: BNB_ADDRESS, inputAmount: amountInWei };
         return await this.portalContract.quoteExactInput.staticCall(params);
+    }
+
+    /** Portal quoteExactInput 通用入参（quote 域买卖用；0x0=BNB 口径同 quote()） */
+    async _quoteTokens(inputToken, outputToken, amountInWei) {
+        return await this.portalContract.quoteExactInput.staticCall({ inputToken, outputToken, inputAmount: amountInWei });
+    }
+
+    /** ethers 嵌套 revert 错误里提取 revert data（selector 判定用，不吞原始错误） */
+    _revertDataCandidates(error) {
+        if (error === null || error === undefined) return [];
+        if (typeof error === 'string') return [error];
+        if (typeof error !== 'object') return [];
+        const out = [];
+        if (typeof error.data === 'string') out.push(error.data);
+        if (error.error && typeof error.error === 'object' && typeof error.error.data === 'string') out.push(error.error.data);
+        if (error.info && error.info.error && typeof error.info.error === 'object'
+            && typeof error.info.error.data === 'string') out.push(error.info.error.data);
+        if (error.revert && typeof error.revert === 'object' && typeof error.revert.data === 'string') out.push(error.revert.data);
+        else if (typeof error.revert === 'string') out.push(error.revert);
+        if (typeof error.message === 'string') out.push(error.message);
+        return out;
+    }
+
+    /** Portal NativeToQuoteSwapNotSupported()（0x6a855977）判定——非 BNB quote 且
+     * 项目方未启用 nativeToQuoteSwap 时 quoteExactInput 直接 revert 此错误 */
+    _isNativeToQuoteSwapNotSupported(error) {
+        return this._revertDataCandidates(error)
+            .some((d) => String(d).toLowerCase().includes(NATIVE_TO_QUOTE_SWAP_NOT_SUPPORTED));
+    }
+
+    /** 滑点保留比例（bps，如 slippageTolerance=20 → 8000n；缺省 1% → 9900n） */
+    _keepBps(options) {
+        const slip = options.slippageTolerance;
+        if (slip === undefined || slip === null) return 9900n;
+        if (typeof slip !== 'number' || !Number.isFinite(slip) || slip <= 0 || slip >= 100) {
+            throw new Error(`slippageTolerance 非法: ${slip}（须 ∈ (0,100)）`);
+        }
+        return BigInt(10000 - Math.round(slip * 100));
+    }
+
+    /** Portal 代币状态 → quoteTokenAddress / nativeToQuoteSwapEnabled（quote 域换算前置复核） */
+    async _getTokenQuoteState(tokenAddress) {
+        const st = await this.portalContract.getTokenV8Safe(tokenAddress);
+        const quoteTokenAddress = st && st.quoteTokenAddress;
+        if (!quoteTokenAddress || quoteTokenAddress === ethers.ZeroAddress) {
+            throw new Error(`Portal getTokenV8Safe 无 quoteTokenAddress: ${tokenAddress}`);
+        }
+        return {
+            quoteToken: ethers.getAddress(quoteTokenAddress),
+            nativeToQuoteSwapEnabled: st.nativeToQuoteSwapEnabled,
+        };
+    }
+
+    /** 异步 approve(MaxUint256) 一次性授权（quote 域换算用；allowance 已 Max 跳过——
+     *  Max 一次后恒充足，不需要每笔读后按本次额度判断，避免残留部分额度漏补授权） */
+    async _approveMaxIfNeeded(contract, tokenAddress, spender, currentAllowance, gasPrice, label) {
+        if (currentAllowance >= ethers.MaxUint256) return;
+        this.log(`授权 ${label}（MaxUint256 一次授权）: ${tokenAddress.slice(0, 10)}… → ${spender.slice(0, 10)}…`);
+        const approveData = contract.interface.encodeFunctionData('approve', [spender, ethers.MaxUint256]);
+        const approveGasLimit = await this._resolveGasLimit(
+            { to: tokenAddress, data: approveData }, 100000, 500000);
+        const approveTx = await this._nonceGuard(
+            () => contract.approve(spender, ethers.MaxUint256, { gasLimit: approveGasLimit, gasPrice }),
+            'approve');
+        await this._awaitApproveReceipt(approveTx, label);
+        this.log(`✅ 授权完成（${label}）`);
     }
 
     /** 带超时的交易回执等待（与 FourMemeDirectTrader._awaitReceipt 同语义：超时不重发防双买） */
@@ -249,13 +342,24 @@ class FlapPortalTrader extends BaseTrader {
             // batchMaxCount=100 / batchStallTime=10ms → 并发 eth_call/gasPrice 合成
             // 一个 HTTP JSON-RPC 批量请求；182 实测 3 个并发方法总耗时 17ms vs 串行 3×16ms+）：
             //   decimals 断言 / 报价 / gasPrice / 买入前 token 余额（差额法基准）互不依赖
-            const tokenContract = new ethers.Contract(tokenAddress, this.erc20Abi, this.provider);
-            const [, quoteOut, gasPrice, balanceBefore] = await Promise.all([
+            const tokenContract = this._erc20Contract(tokenAddress, this.erc20Abi, this.provider);
+            const quotePromise = this.quote(tokenAddress, amountInWei, 'buy')
+                .then((value) => ({ ok: true, value }), (error) => ({ ok: false, error }));
+            const [, quoteRes, gasPrice, balanceBefore] = await Promise.all([
                 this._assertDecimals18(tokenAddress),               // B5 decimals 断言（fail-closed）
-                this.quote(tokenAddress, amountInWei, 'buy'),       // 报价（staticCall；毕业盘/非 BNB 盘 revert = fail-closed）
+                quotePromise,                                       // 报价（staticCall；毕业盘/非 BNB 盘 revert = fail-closed）
                 this._resolveGasPrice(options.maxGasPrice),         // B4 动态 gasPrice
                 tokenContract.balanceOf(this.wallet.address),       // 余额差法基准：买入前 token 余额
             ]);
+            if (!quoteRes.ok) {
+                if (this._isNativeToQuoteSwapNotSupported(quoteRes.error)) {
+                    return await this._buyViaNonNativeQuote(tokenAddress, amountInWei, options, {
+                        gasPrice, balanceBefore, tokenContract,
+                    });
+                }
+                throw quoteRes.error;
+            }
+            const quoteOut = quoteRes.value;
 
             // L1 预成交校验（BURNIE 防线）：expectedTokenOut 契约必传
             const minOutRatio = typeof options.minOutRatio === 'number' ? options.minOutRatio : 0.5;
@@ -337,6 +441,143 @@ class FlapPortalTrader extends BaseTrader {
     }
 
     /**
+     * 非 BNB quote 且 Portal nativeToQuoteSwap 未启用（LTC quote 等）买入：
+     *   PCS V2 Router swapEth→quote → approve quote→Portal → Portal swapExactInput(quote→token)
+     * 仅在 quoteExactInput 报 0x6a855977 后进入；状态复核不符/路由无报价即 fail-closed，
+     * 发任何 tx 之前先过 L1 预成交校验（用 route 预测 quote 量向 Portal 询价）。
+     */
+    async _buyViaNonNativeQuote(tokenAddress, amountInWei, options, ctx) {
+        const { gasPrice, balanceBefore, tokenContract } = ctx;
+        if (!this.routerContract) throw new Error('PCS V2 Router 未初始化（prepare 未执行）');
+        const state = await this._getTokenQuoteState(tokenAddress);
+        if (state.quoteToken === BNB_ADDRESS || state.nativeToQuoteSwapEnabled !== false) {
+            throw new Error(`NativeToQuoteSwapNotSupported 与 Portal 状态矛盾: quote=${state.quoteToken} nativeToQuoteSwapEnabled=${state.nativeToQuoteSwapEnabled}`);
+        }
+        const quoteToken = state.quoteToken;
+        this.log(`非 BNB 计价盘（${quoteToken}）nativeToQuoteSwap 未启用 → 走 PCS V2 换算: BNB→quote→token`);
+        const minOutRatio = typeof options.minOutRatio === 'number' ? options.minOutRatio : 0.5;
+        const keepBps = this._keepBps(options);
+        const quoteContract = this._erc20Contract(quoteToken, this.erc20Abi, this.signer);
+        const quotePath = [this.flapConfig.wbnb, quoteToken];
+
+        // 并行读：quote decimals 断言 / quote 余额基准 / PCS 路由报价 / quote→Portal allowance
+        const [, quoteBalanceBefore, routerOutArr, quoteAllowance] = await Promise.all([
+            this._assertDecimals18(quoteToken),
+            quoteContract.balanceOf(this.wallet.address),
+            this.routerContract.getAmountsOut(amountInWei, quotePath),
+            quoteContract.allowance(this.wallet.address, this.flapConfig.portalAddress),
+        ]);
+        const predictedQuoteOut = routerOutArr && routerOutArr[routerOutArr.length - 1];
+        if (!predictedQuoteOut || predictedQuoteOut <= 0n) {
+            throw new Error(`PCS 路由无有效报价（${quotePath.join('→')}）: ${String(predictedQuoteOut)}`);
+        }
+        const pcsMinOut = (predictedQuoteOut * keepBps) / 10000n;
+        if (pcsMinOut <= 0n) throw new Error('PCS 买入换算 minOut 为 0，拒绝执行');
+
+        // 发 tx 前 L1 校验：用 route 预测 quote 量向 Portal 询 token 报价 vs 信号价期望
+        const predictedTokenOut = await this._quoteTokens(quoteToken, tokenAddress, predictedQuoteOut);
+        const assertRes = assertMinOut({
+            expectedOut: options.expectedTokenOut,
+            decimals: 18,
+            quoteOutRaw: predictedTokenOut,
+            minOutRatio,
+            context: `flap buyToken(quote=${quoteToken}) ${tokenAddress}`,
+        });
+        this.log(`[预成交校验通过] ratio=${assertRes.ratio} 报价到手=${assertRes.quoteOutUi}（minOutRatio=${minOutRatio}，quote 域）`);
+        const expectedOutRaw = (options.expectedTokenOut && options.expectedTokenOut > 0)
+            ? BigInt(new Decimal(options.expectedTokenOut).mul(1e18).toFixed(0))
+            : null;
+
+        // approve quote→Portal（发 PCS 换币之前；拒绝则零 BNB 损失）
+        await this._approveMaxIfNeeded(
+            quoteContract, quoteToken, this.flapConfig.portalAddress, quoteAllowance, gasPrice, 'quote→Portal');
+
+        // 第 1 步：PCS BNB→quote
+        const deadline = BigInt(Math.floor(Date.now() / 1000) + 300);
+        const pcsBuyData = this.routerContract.interface.encodeFunctionData(
+            'swapExactETHForTokensSupportingFeeOnTransferTokens',
+            [pcsMinOut, quotePath, this.wallet.address, deadline]);
+        const pcsGasLimit = await this._resolveGasLimit(
+            { to: this.flapConfig.pcsRouter, data: pcsBuyData, value: amountInWei }, 300000, 800000);
+        this.log(`执行 PCS 换算: BNB→quote value=${ethers.formatEther(amountInWei)} minOut=${ethers.formatUnits(pcsMinOut, 18)}`);
+        const tx1 = await this._nonceGuard(() => this.routerContract.swapExactETHForTokensSupportingFeeOnTransferTokens(
+            pcsMinOut, quotePath, this.wallet.address, deadline,
+            { value: amountInWei, gasLimit: pcsGasLimit, gasPrice },
+        ));
+        this.log(`换算交易已发送，哈希: ${tx1.hash}`);
+        const receipt1 = await this._awaitReceipt(tx1, '买入换算');
+
+        const quoteAfter = await this._settleBalanceRead(
+            () => quoteContract.balanceOf(this.wallet.address),
+            (after) => after - quoteBalanceBefore > 0n,
+            `买入 quote 余额差 ${quoteToken.slice(0, 10)}`);
+        const quoteReceived = quoteAfter - quoteBalanceBefore;
+        if (quoteReceived <= 0n) {
+            throw new Error(`买入换算 quote 到账为 0（tx=${receipt1.hash}）`);
+        }
+
+        // 第 2 步：Portal quote→token（用实得 quote 量重新询价并取锚）
+        let quoteOutTokens;
+        try {
+            quoteOutTokens = await this._quoteTokens(quoteToken, tokenAddress, quoteReceived);
+            if (!quoteOutTokens || quoteOutTokens <= 0n) {
+                throw new Error(`Portal quote→token 报价为 0（quote=${quoteToken}，quoteReceived=${quoteReceived}）`);
+            }
+        } catch (e) {
+            throw new Error(`买入换算第 2 段失败（PCS 已换得 ${ethers.formatUnits(quoteReceived, 18)} ${quoteToken} 留存钱包）: ${e.message}`);
+        }
+        const minOutAnchor = (expectedOutRaw && expectedOutRaw < quoteOutTokens) ? expectedOutRaw : quoteOutTokens;
+        if (expectedOutRaw && expectedOutRaw < quoteOutTokens) {
+            this.log(`minOut 锚取较低者（quote 域）: quote=${ethers.formatUnits(quoteOutTokens, 18)} expected=${ethers.formatUnits(expectedOutRaw, 18)}`, 'warning');
+        }
+        const minOutputAmount = (minOutAnchor * keepBps) / 10000n;
+        const portalSwapData = this.portalContract.interface.encodeFunctionData('swapExactInput', [
+            { inputToken: quoteToken, outputToken: tokenAddress, inputAmount: quoteReceived, minOutputAmount, permitData: '0x' },
+        ]);
+        const portalGasLimit = await this._resolveGasLimit(
+            { to: this.flapConfig.portalAddress, data: portalSwapData },
+            options.gasLimit || this.flapConfig.gasLimit,
+            this.flapConfig.gasLimitHardCap
+        );
+        this.log(`执行 swapExactInput: quote→token input=${ethers.formatUnits(quoteReceived, 18)} minOut=${ethers.formatUnits(minOutputAmount, 18)}`);
+        let receipt2;
+        try {
+            const tx2 = await this._nonceGuard(() => this.portalContract.swapExactInput(
+                { inputToken: quoteToken, outputToken: tokenAddress, inputAmount: quoteReceived, minOutputAmount, permitData: '0x' },
+                { gasLimit: portalGasLimit, gasPrice },
+            ));
+            this.log(`交易已发送，哈希: ${tx2.hash}`);
+            receipt2 = await this._awaitReceipt(tx2, '买入');
+        } catch (e) {
+            throw new Error(`买入换算第 2 段失败（PCS 已换得 ${ethers.formatUnits(quoteReceived, 18)} ${quoteToken} 留存钱包）: ${e.message}`);
+        }
+
+        const balanceAfter = await this._settleBalanceRead(
+            () => tokenContract.balanceOf(this.wallet.address),
+            (after) => after - balanceBefore > 0n,
+            `买入 token 余额差 ${tokenAddress.slice(0, 10)}`);
+        const actualAmountOut = balanceAfter - balanceBefore;
+        this.log(`✅ 购买成功（quote 换算）| 区块 ${receipt2.blockNumber} 实得 ${ethers.formatUnits(actualAmountOut, 18)}`);
+
+        this._startPreApprove(tokenAddress, this.flapConfig.portalAddress, { maxGasPrice: options.maxGasPrice });
+        const totalGasUsed = (receipt1.gasUsed || 0n) + (receipt2.gasUsed || 0n);
+        return {
+            success: true,
+            transactionHash: receipt2.hash,
+            blockNumber: receipt2.blockNumber,
+            gasUsed: totalGasUsed.toString(),
+            gasPrice: ethers.formatUnits(receipt2.gasPrice || gasPrice, 'gwei'),
+            amountIn: ethers.formatEther(amountInWei),
+            actualAmountOut: ethers.formatUnits(actualAmountOut, 18),
+            expectedAmount: ethers.formatUnits(quoteOutTokens, 18),
+            protocol: 'Flap Portal',
+            method: 'swapExactInput(PCS quote conversion)',
+            quoteToken,
+            txHashes: { pcsSwap: receipt1.hash, portalSwap: receipt2.hash },
+        };
+    }
+
+    /**
      * 卖出代币：token → BNB。
      * options.expectedNativeOut：引擎推导的预期实收 BNB（UI 单位）；提供时启用绝对锚
      * 校验 + 预估失败 fail-closed（与 FourMemeDirectTrader 卖出契约一致）
@@ -408,6 +649,9 @@ class FlapPortalTrader extends BaseTrader {
                     quoteOut = qRes.v;
                 } else {
                     const error = qRes.e;
+                    if (this._isNativeToQuoteSwapNotSupported(error)) {
+                        return await this._sellViaNonNativeQuote(tokenAddress, amountOutWei, options, { gasPrice });
+                    }
                     if (hasExpectedAnchor) {
                         this.log(`❌ quoteExactInput 失败且引擎提供了预期锚，fail-closed 拒绝卖出: ${error.message}`, 'error');
                         throw new Error(`quoteExactInput 失败（fail-closed 拒绝裸奔卖出）: ${error.message}`);
@@ -482,6 +726,141 @@ class FlapPortalTrader extends BaseTrader {
             this.log(`❌ 卖出失败: ${error.message}`, 'error');
             return { success: false, error: error.message, protocol: 'Flap Portal' };
         }
+    }
+
+    /**
+     * 非 BNB quote 且 Portal nativeToQuoteSwap 未启用（LTC quote 等）卖出：
+     *   Portal swapExactInput(token→quote) → approve quote→PCS Router
+     *   → PCS V2 Router swapExactTokensForETHSupportingFeeOnTransferTokens(quote→BNB)
+     * L1 锚校验用 PCS getAmountsOut(quoteOut→BNB) 折成 BNB 域与 expectedNativeOut 对比；
+     * 实收 BNB = 全钱包余额差 + 两笔 swap gas 补偿（approve 在 bnbBefore 采样之前完成）。
+     */
+    async _sellViaNonNativeQuote(tokenAddress, amountOutWei, options, ctx) {
+        const { gasPrice } = ctx;
+        if (!this.routerContract) throw new Error('PCS V2 Router 未初始化（prepare 未执行）');
+        const state = await this._getTokenQuoteState(tokenAddress);
+        if (state.quoteToken === BNB_ADDRESS || state.nativeToQuoteSwapEnabled !== false) {
+            throw new Error(`NativeToQuoteSwapNotSupported 与 Portal 状态矛盾: quote=${state.quoteToken} nativeToQuoteSwapEnabled=${state.nativeToQuoteSwapEnabled}`);
+        }
+        const quoteToken = state.quoteToken;
+        this.log(`非 BNB 计价盘（${quoteToken}）nativeToQuoteSwap 未启用 → 走 quote 域卖出 + PCS 换算: token→quote→BNB`);
+        const keepBps = this._keepBps(options);
+        const hasExpectedAnchor = options.expectedNativeOut !== undefined && options.expectedNativeOut !== null;
+
+        // Portal token→quote 报价（发 tx 前 fail-closed：毕业/无流动性等直接拒）
+        const quoteOutQuote = await this._quoteTokens(tokenAddress, quoteToken, amountOutWei);
+        if (!quoteOutQuote || quoteOutQuote <= 0n) {
+            throw new Error(`Portal token→quote 报价为 0（quote=${quoteToken}）`);
+        }
+        const quoteContract = this._erc20Contract(quoteToken, this.erc20Abi, this.signer);
+        const quotePath = [quoteToken, this.flapConfig.wbnb];
+        const [, quoteBalanceBefore, quoteRouterAllowance, routerOutArr] = await Promise.all([
+            this._assertDecimals18(quoteToken),
+            quoteContract.balanceOf(this.wallet.address),
+            quoteContract.allowance(this.wallet.address, this.flapConfig.pcsRouter),
+            this.routerContract.getAmountsOut(quoteOutQuote, quotePath),
+        ]);
+        const bnbOutEst = routerOutArr && routerOutArr[routerOutArr.length - 1];
+        if (!bnbOutEst || bnbOutEst <= 0n) {
+            throw new Error(`PCS 路由无有效报价（${quotePath.join('→')}）: ${String(bnbOutEst)}`);
+        }
+        if (hasExpectedAnchor) {
+            const minOutRatio = typeof options.minOutRatio === 'number' ? options.minOutRatio : 0.5;
+            const assertRes = assertMinOut({
+                expectedOut: options.expectedNativeOut,
+                decimals: 18,
+                quoteOutRaw: bnbOutEst,
+                minOutRatio,
+                context: `flap sellToken(quote=${quoteToken}) ${tokenAddress}`,
+            });
+            this.log(`[预成交校验通过] ratio=${assertRes.ratio} 报价净得=${assertRes.quoteOutUi} BNB（quote 域换算，minOutRatio=${minOutRatio}）`);
+        }
+
+        // approve quote→PCS Router（放在 bnbBefore 采样前，其 gas 不进实收差）
+        await this._approveMaxIfNeeded(
+            quoteContract, quoteToken, this.flapConfig.pcsRouter, quoteRouterAllowance, gasPrice, 'quote→PCS');
+
+        const bnbBefore = await this.provider.getBalance(this.wallet.address);
+
+        // 第 1 步：Portal token→quote
+        const minOutputQuote = (quoteOutQuote * keepBps) / 10000n;
+        if (minOutputQuote <= 0n) throw new Error('Portal token→quote minOut 为 0，拒绝执行');
+        const sellSwapData = this.portalContract.interface.encodeFunctionData('swapExactInput', [
+            { inputToken: tokenAddress, outputToken: quoteToken, inputAmount: amountOutWei, minOutputAmount: minOutputQuote, permitData: '0x' },
+        ]);
+        const portalGasLimit = await this._resolveGasLimit(
+            { to: this.flapConfig.portalAddress, data: sellSwapData },
+            options.gasLimit || this.flapConfig.gasLimit,
+            this.flapConfig.gasLimitHardCap
+        );
+        this.log(`执行 swapExactInput: token→quote amount=${ethers.formatUnits(amountOutWei, 18)} minOut=${ethers.formatUnits(minOutputQuote, 18)}`);
+        const tx1 = await this._nonceGuard(() => this.portalContract.swapExactInput(
+            { inputToken: tokenAddress, outputToken: quoteToken, inputAmount: amountOutWei, minOutputAmount: minOutputQuote, permitData: '0x' },
+            { gasLimit: portalGasLimit, gasPrice },
+        ));
+        this.log(`交易已发送，哈希: ${tx1.hash}`);
+        const receipt1 = await this._awaitReceipt(tx1, '卖出');
+
+        const quoteAfter = await this._settleBalanceRead(
+            () => quoteContract.balanceOf(this.wallet.address),
+            (after) => after > quoteBalanceBefore,
+            `卖出 quote 余额差 ${quoteToken.slice(0, 10)}`);
+        const quoteReceived = quoteAfter - quoteBalanceBefore;
+        if (quoteReceived <= 0n) {
+            throw new Error(`卖出换算 quote 到账为 0（tx=${receipt1.hash}）`);
+        }
+
+        // 第 2 步：PCS quote→BNB（用实得 quote 量重新报价取 minOut）
+        let receipt2;
+        try {
+            const routerOutSell = await this.routerContract.getAmountsOut(quoteReceived, quotePath);
+            const bnbMinOut = routerOutSell && routerOutSell[routerOutSell.length - 1];
+            if (!bnbMinOut || bnbMinOut <= 0n) {
+                throw new Error(`PCS 路由无有效报价（${quotePath.join('→')}，quoteReceived=${quoteReceived}）`);
+            }
+            const minOutBnb = (bnbMinOut * keepBps) / 10000n;
+            if (minOutBnb <= 0n) throw new Error('PCS 卖出换算 minOut 为 0，拒绝执行');
+            const deadline = BigInt(Math.floor(Date.now() / 1000) + 300);
+            const pcsSellData = this.routerContract.interface.encodeFunctionData(
+                'swapExactTokensForETHSupportingFeeOnTransferTokens',
+                [quoteReceived, minOutBnb, quotePath, this.wallet.address, deadline]);
+            const pcsGasLimit = await this._resolveGasLimit(
+                { to: this.flapConfig.pcsRouter, data: pcsSellData }, 300000, 800000);
+            this.log(`执行 PCS 换算: quote→BNB amount=${ethers.formatUnits(quoteReceived, 18)} minOut=${ethers.formatUnits(minOutBnb, 18)}`);
+            const tx2 = await this._nonceGuard(() => this.routerContract.swapExactTokensForETHSupportingFeeOnTransferTokens(
+                quoteReceived, minOutBnb, quotePath, this.wallet.address, deadline,
+                { gasLimit: pcsGasLimit, gasPrice },
+            ));
+            this.log(`换算交易已发送，哈希: ${tx2.hash}`);
+            receipt2 = await this._awaitReceipt(tx2, '卖出换算');
+        } catch (e) {
+            throw new Error(`卖出换算第 2 段失败（Portal 已卖出，钱包留存 ${ethers.formatUnits(quoteReceived, 18)} ${quoteToken} 未换回 BNB）: ${e.message}`);
+        }
+
+        const gasCost1 = (receipt1.gasUsed || 0n) * (receipt1.gasPrice || gasPrice);
+        const gasCost2 = (receipt2.gasUsed || 0n) * (receipt2.gasPrice || gasPrice);
+        const totalGasWei = gasCost1 + gasCost2;
+        const bnbAfter = await this._settleBalanceRead(
+            () => this.provider.getBalance(this.wallet.address),
+            (after) => after > bnbBefore,
+            `卖出 BNB 余额差 ${tokenAddress.slice(0, 10)}`);
+        const actualBnbReceived = bnbAfter - bnbBefore + totalGasWei;
+        this.log(`✅ 卖出成功（quote 换算）| 区块 ${receipt2.blockNumber} 实收 ${ethers.formatEther(actualBnbReceived)} BNB`);
+
+        const totalGasUsed = (receipt1.gasUsed || 0n) + (receipt2.gasUsed || 0n);
+        return {
+            success: true,
+            transactionHash: receipt2.hash,
+            blockNumber: receipt2.blockNumber,
+            gasUsed: totalGasUsed.toString(),
+            gasPrice: ethers.formatUnits(receipt2.gasPrice || gasPrice, 'gwei'),
+            amountOut: ethers.formatUnits(amountOutWei, 18),
+            actualReceived: ethers.formatEther(actualBnbReceived),
+            protocol: 'Flap Portal',
+            method: 'swapExactInput(PCS quote conversion)',
+            quoteToken,
+            txHashes: { portalSell: receipt1.hash, pcsSwap: receipt2.hash },
+        };
     }
 
     /** 流动性检查：quoteExactInput 可得即有内盘流动性（毕业盘/未初始化盘 revert） */
