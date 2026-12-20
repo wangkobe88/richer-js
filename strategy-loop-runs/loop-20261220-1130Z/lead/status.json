@@ -333,5 +333,21 @@
       "status": "ab_done",
       "ab": "ab/ab-p5.json"
     }
+  },
+  "landing": {
+    "commit": "e8989d74",
+    "pushed": true,
+    "liveRestarted": false,
+    "landed": [
+      "P-20261220-1",
+      "P-20261220-3",
+      "P-20261220-4"
+    ],
+    "held": [
+      "P-20261220-2"
+    ],
+    "rejected": [
+      "P-20261220-5"
+    ]
   }
 }

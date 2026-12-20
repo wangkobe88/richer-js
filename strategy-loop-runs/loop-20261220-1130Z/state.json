@@ -219,7 +219,7 @@
     }
   ],
   "landing": {
-    "pushed": false,
+    "pushed": true,
     "deployed": false,
     "packVersion": "v175 unchanged",
     "liveRestartRequired": true,
@@ -234,7 +234,9 @@
     ],
     "rejectedProposals": [
       "P-20261220-5"
-    ]
+    ],
+    "commit": "e8989d74",
+    "note": "P1/P3/P4 code merged main e8989d74; branch commits b0921aa3/beafcc48/1d900974; live not restarted"
   },
   "log": [],
   "status": "landed_code_pending_boss_live",
