@@ -135,9 +135,9 @@
     "golden": "至少释放 w0 SPACE SHEEP/APARTMENT/Djungelskog 或 w1 招财猫/吉祥羊/量子 中的金狗，且实际组合期望净正"
   },
   "notes": "主线暂不动；候选分支 loop/loop-20261220-1035Z/P-20261220-3 commit 5ff977ba（待 A/B）\n[post_ab approve_land 2026-12-20T11:00Z] 待 Boss 批准落定；落定范围仅合并候选分支/文档，不自动部署/不重启实盘。诚实披露 w0 集中度：w0 新增 6 票仅 2 胜，ex-top1 −0.1755B、ex-top2 −0.2482B，w0 净增 +0.3406B 主要来自 SPACE SHEEP(+0.4531B) 与 Djungelskog(+0.0727B) 两只金狗；整体剔新增 top2 后 ROI 17.88% 仍高于对照 17.41%。APARTMENT 8s 止损−30.97% 属卖侧时机问题另立提案；w3 −0.81pt/−0.1316B 登记为可接受残差；首轮无效对照 w2/w3 = c9a0e5d5-1256-4566-8d0d-fe1333dab154 / 37635a9a-9f5c-4ad7-b6d0-af58d7f2562f（Supabase 瞬断弃用，留库未删）；后续另立提案补扫 T429 复制到 organic 的其余 8 条保护臂。",
-  "status": "ab_done",
+  "status": "landed",
   "createdAt": "2026-12-20T10:36:01.407Z",
-  "updatedAt": "2026-12-20T11:01:03.595Z",
+  "updatedAt": "2026-12-20T11:05:40.171Z",
   "package": {
     "baseBranch": "main",
     "branch": "loop/loop-20261220-1035Z/P-20261220-3",
@@ -755,5 +755,16 @@
     "登记 w3 退化 −0.81pt/−0.1316B（新票 PQC/FA 各亏约 0.06–0.07B）为已知可接受残差；后续若 w0/w1 连续回落或 organic 新增票 ex-top2 转负，再评估给 organic 单独校准阈值而非直接移除。",
     "在台账注明首轮对照 w2/w3 无效行（Supabase fetch.transient，ERROR=93/WRITE_FAIL=1，已弃用、按红线留库未删）的实验 id/名称，防止后续分析误复用，并在 182 核对确认其非运行态。",
     "后续另立提案对 T429 复制到 organic 的其余 8 条保护臂做静态清单核对，排查是否还有同类误继承臂；本次落定不夹带，任何移除须独立五窗 A/B。"
-  ]
+  ],
+  "landing": {
+    "mergedToMain": true,
+    "mergeCommit": "1250ae73bce858f72f942c52dab9a7b9c99e811f",
+    "branchCommit": "5ff977ba",
+    "branch": "loop/loop-20261220-1035Z/P-20261220-3",
+    "mergedAt": "2026-12-20T11:08:00Z",
+    "approvedByUser": true,
+    "userDirective": "用户 2026-12-20：把当前提案落定，合并到主分支并更新当前的实盘策略",
+    "packVersionUnchanged": "trading-standard-v1 v175 (no strategy_library deployment needed; code/PT282 only)",
+    "liveUpdate": "in-progress (position check / restart handling recorded separately)"
+  }
 }

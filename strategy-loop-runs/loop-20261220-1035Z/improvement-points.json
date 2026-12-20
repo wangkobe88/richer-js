@@ -132,7 +132,7 @@
           "note": "整体剔新增 top2 票后 ROI 17.88% 仍高于对照 17.41%（+0.47pt）；剔 top3 17.69%（+0.28pt）"
         }
       },
-      "status": "ab_done_post_ab_approved_awaiting_boss_approval",
+      "status": "landed",
       "postAbSkeptic": {
         "verdict": "approve_land",
         "reviewedAt": "2026-12-20T11:00:22Z",
@@ -156,6 +156,16 @@
           "在台账注明首轮对照 w2/w3 无效行（Supabase fetch.transient，ERROR=93/WRITE_FAIL=1，已弃用、按红线留库未删）的实验 id/名称，防止后续分析误复用，并在 182 核对确认其非运行态。",
           "后续另立提案对 T429 复制到 organic 的其余 8 条保护臂做静态清单核对，排查是否还有同类误继承臂；本次落定不夹带，任何移除须独立五窗 A/B。"
         ]
+      },
+      "landing": {
+        "mergedToMain": true,
+        "mergeCommit": "1250ae73bce858f72f942c52dab9a7b9c99e811f",
+        "branch": "loop/loop-20261220-1035Z/P-20261220-3",
+        "branchCommit": "5ff977ba",
+        "approvedByUser": true,
+        "userDirective": "用户 2026-12-20：把当前提案落定，合并到主分支并更新当前的实盘策略",
+        "packVersionUnchanged": "v175 (no strategy_library deployment)",
+        "docs": "docs/交易策略改进与Case台账.md T431; docs/当前最优买卖策略.md; docs/strategy-loop-backlog.md"
       }
     }
   ],

@@ -86,6 +86,7 @@ organic 逐窗 sole：w0 12 信号/9 token +0.20（含 3 只新可召回金狗 S
 
 ## 7. 最终结论与下一阶段策略
 
+- **落定（2026-12-20 用户批准）**：已合并 main（merge commit `1250ae73`，含 `5ff977ba` PT282/FP141/v175）；主包 v175 无需策略库部署；交易台账 T431 / `docs/当前最优买卖策略.md` / backlog 已更新；实盘更新见 T431。
 - **P-20261220-3**：业务理解成立（误继承保护臂、按类型校准）、静态数据支持、五窗 A/B 验证通过（w0/w1/recent 全改善，整体剔 top2 仍 +0.47pt，6/6 新金狗实际买入，0 丢失/0 top5 误伤；同时如实披露 w0 新增票 ex-top2 为负、依赖两只金狗）；skeptic **post_ab 已 approve_land**；改为**等待 Boss 明确批准后才合并 main、部署与（另行批准的）实盘重启**。当前状态 `ab_done`，候选分支 `loop/loop-20261220-1035Z/P-20261220-3` @ `5ff977ba`。
 - 剩余不能召回金狗与过拦：本轮松绑后，w0/w1 金狗 A 桶由 25→31（新增买入 6 只），B 桶 75→69；此前「能召回 vs 不能召回」形态结论继续有效（能召回=首 60s 中位 135 笔/14.09B/71 钱包/+258%、见顶 ~491s、多段上涨 44%、flap 24/25；不能召回主因 HHR 保护臂 39、做市保护 28、早买保护 8（本轮已证实并移除其中 organic 误继承臂）、形态 pullback_relaunch 46/instant_spike 12/fast_ladder 10/steady_climb 4/slow_heat 2/choppy_wave 1、D3 零信号 39）。其余手不普遍放宽，逐臂按证据审查。
 - **下一阶段策略**：见 `next-strategy.md/.json`（基于 PT282 实测的 cardQuota 分档：organic/cool 全额 1，early_confirm/HHR/regular/late 半额 0.5，rhythm 不激活；线性投影 w0 2.00%→7.89%、recent 8.09%→13.63%、overall 18.57%→19.78%、成本 117.6→73.1；w0 仍低于 10% 目标，需继续卖侧 profitLock 右尾截断等专项）。该策略未部署、未做新 A/B，须 Boss 批准后按红线验证。

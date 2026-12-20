@@ -3,7 +3,7 @@
   "runId": "loop-20261220-1035Z",
   "mode": "interactive",
   "createdAt": "2026-12-20T10:36:01.258Z",
-  "updatedAt": "2026-12-20T11:01:37.207Z",
+  "updatedAt": "2026-12-20T11:05:57.490Z",
   "anchor": "2026-12-20T01:30:00Z",
   "windows": [
     {
@@ -62,6 +62,12 @@
       "status": "done",
       "note": "approve_land with 6 requiredChanges; w0 concentration disclosed (new-ticket ex-top1 -0.1755B/ex-top2 -0.2482B; driven by SPACE SHEEP+Djungelskog goldens); awaiting Boss approval; not merged/deployed",
       "at": "2026-12-20T11:01:37.072Z"
+    },
+    {
+      "name": "landed",
+      "status": "done",
+      "note": "User approved 2026-12-20; merged main 1250ae73 (5ff977ba PT282); docs T431/current-best/backlog updated; pack v175 unchanged; live update in progress",
+      "at": "2026-12-20T11:05:57.490Z"
     }
   ],
   "baseline": {
@@ -98,8 +104,9 @@
     }
   },
   "landing": {
-    "status": "awaiting_boss_approval",
-    "recommended": "land P-20261220-3 (PT282) per post_ab approve_land; do not auto deploy or restart live"
+    "status": "landed",
+    "recommended": "land P-20261220-3 (PT282) per post_ab approve_land; do not auto deploy or restart live",
+    "mergeCommit": "1250ae73bce858f72f942c52dab9a7b9c99e811f"
   },
   "log": [
     {
