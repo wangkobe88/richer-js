@@ -769,9 +769,9 @@
         "shouldLandByBusiness": true,
         "dataSupports": true,
         "validationResult": "五窗引擎 A/B 完成：overall 18.57%→19.68%（Δ+1.11pt），recent Δ1.14pt，缩量 3.4%，top5Miss 0，bigWinnerMiss 1，毕业误伤 1",
-        "decision": "待用户裁定（A/B 正但误伤毕业票）",
-        "rationale": "overall +1.11pt/+0.5173B，recent +1.14pt，4/5 窗（w3 -0.64）；误伤毕业票 QI(w3,ROI 116%, wss_events graduation 2026-12-13T04:50:56Z) → autoDecision hold_for_user(graduationMiss=1)",
-        "nextAction": "Boss 决定是否 override/加毕业豁免或调阈值；暂不落定"
+        "decision": "已落定",
+        "rationale": "用户 2026-12-20 裁定「凡是数据支持的都可以落」；A/B 正向数据支持，风险已披露（P2 误伤毕业 QI；P5 ΔROI 0.61<1pt/净额略负）",
+        "nextAction": "已合并 main PT284/FP142；新实盘 25f48868 已切换"
       }
     },
     {
@@ -914,9 +914,9 @@
         "shouldLandByBusiness": true,
         "dataSupports": true,
         "validationResult": "五窗引擎 A/B 完成：overall 18.57%→19.18%（Δ+0.61pt），recent Δ0.66pt，缩量 3.23%，top5Miss 0，bigWinnerMiss 1，毕业误伤 0",
-        "decision": "不落-已否决",
-        "rationale": "A/B 方向正但幅度不足：overall +0.61pt (<1pt 门槛)/净额 −0.0178B，recent +0.66pt，5/5 窗升；bigWinnerMiss=筷子(非毕业)；autoDecision reject(deltaRoiPt=0.61<1)",
-        "nextAction": "不落定；如需再议需新机制证据/阈值"
+        "decision": "已落定",
+        "rationale": "用户 2026-12-20 裁定「凡是数据支持的都可以落」；A/B 正向数据支持，风险已披露（P2 误伤毕业 QI；P5 ΔROI 0.61<1pt/净额略负）",
+        "nextAction": "已合并 main PT284/FP142；新实盘 25f48868 已切换"
       }
     },
     {

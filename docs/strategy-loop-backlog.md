@@ -92,3 +92,7 @@
 | 2026-12-20 | loop-20261220-1130Z | G-P-20261220-1 | 金狗误伤 | mm_giant_buy_block 单块买入阈值 3→5 BNB：182 五窗全信号审计 sole 放行7信号 hyp+0.777B / 3个max600≥100% / 放行2金狗 Pampuh&我在北京 | 下一轮 A/B 优先（本轮5名额已给P1~P5） | findings/golden-dog-mis-injury.json |
 | 2026-12-20 | loop-20261220-1130Z | G-P-20261220-2 | 金狗误伤 | high_hold_peak_dry 阈值 8→6（仅豁免 6–8 桶）：放行 sole 10 信号 hyp+1.037B / 2金狗 串子&福咩咩；w4 −0.108 风险 | 下一轮 A/B 候选 | findings/golden-dog-mis-injury.json |
 | 2026-12-20 | loop-20261220-1130Z | G-P-20261220-3 | 金狗误伤 | high_hold_gap90 空窗阈值 90→180s：放行 sole 26 信号 hyp+0.363B / 1金狗 未央央 | 下一轮 A/B 候选 | findings/golden-dog-mis-injury.json |
+
+| 2026-12-20 | loop-20261220-1130Z | P-20261220-2 | high_hold_retail | **最终追加落定**（用户裁定数据支持即落；PT284/FP142，新实盘 25f48868） | 风险：误伤毕业票 QI；A/B +1.11pt/4.5窗/recent+1.14 | ab/ab-p2.json |
+| 2026-12-20 | loop-20261220-1130Z | P-20261220-5 | market_maker_regular_pit | **最终追加落定**（用户裁定数据支持即落；PT284/FP142，新实盘 25f48868） | 风险：ΔROI 0.61<1pt/净额−0.0178B；A/B 5/5窗/recent+0.66 | ab/ab-p5.json |
+| 2026-12-20 | loop-20261220-1130Z | LIVE-SWITCH | 实盘 | 旧 fd24a205 优雅停止；新实盘 25f48868 启动（PT284/FP142，同钱包/6类/0.001x4/GMGN off） | **已完成**（PID 3869811 running；旧 PID 3683233 stopped；持仓净0仅尘） | live status / DB |

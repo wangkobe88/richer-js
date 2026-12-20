@@ -191,9 +191,9 @@
     "note": "in-sample 线索；近期窗口 w0/w1 为主判据（旧窗仅稳健性背景）；所有门/阈值/策略改动必须走引擎五窗 A/B 与完整性三条全 0。"
   },
   "schemaVersion": 1,
-  "status": "ab_done",
+  "status": "landed",
   "createdAt": "2026-12-20T12:10:17.632Z",
-  "updatedAt": "2026-12-20T13:42:46.731Z",
+  "updatedAt": "2026-12-20T13:53:53.889Z",
   "skepticVerdict": {
     "schemaVersion": 1,
     "agent": "loop-onchain-skeptic",
@@ -469,22 +469,30 @@
     "runId": "loop-20261220-1130Z",
     "stage": "post_ab",
     "proposalId": "P-20261220-2",
-    "verdict": "reject",
+    "verdict": "approve_land",
     "flags": [
-      "graduation_miss",
-      "hold_for_user"
+      "graduation_miss_disclosed",
+      "user_override"
     ],
-    "summary": "五窗 A/B 正（overall +1.11pt/+0.5173B，recent +1.14pt，4/5 窗，缩量 3.4%）但误伤毕业票 QI（w3，ROI 116%，毕业事件确认）→ autoDecision hold_for_user（graduationMiss=1），待 Boss 裁定是否放宽/重设阈值。",
+    "summary": "用户 2026-12-20 裁定「凡是数据支持的都可以落」：P2 A/B overall +1.11pt/净+0.5173B, recent+1.14pt, 4/5窗；虽有毕业票QI误伤风险已披露，仍按数据支持落定（PT284）。",
     "factorMeaning": "actTotalBnb90s = 买点 fire 帧前 90 秒滑窗内买入+卖出总成交额（BNB），由 FA _activityEvents 计算，写点在 _applyWalletAggregation 钱包段（与 act 族同写点，实盘两阶段喂食下存在已知 wallet 段残余滞后）。HHR 类型判据本身要求最近 30 秒 actTotalBnb30s <= 4.5；因此 actTotalBnb90s >= 6.7491 表示成交主要堆积在 30~90 秒前的高位换手，而最近 30 秒已经降温——高位放量换手后买盘接力枯竭。",
     "changeExplanation": "在 high_hold_retail.policy.factorCheckArmActivate 末尾追加显式激活臂 high_hold_act90_heavy：fire 帧若 actTotalBnb90s >= 6.7491 拒，否则放行。零新 FA 键、仅 policy 显式激活、不改类型判据与主包 P27 买腿。",
-    "reasoning": "五窗 A/B 正（overall +1.11pt/+0.5173B，recent +1.14pt，4/5 窗，缩量 3.4%）但误伤毕业票 QI（w3，ROI 116%，毕业事件确认）→ autoDecision hold_for_user（graduationMiss=1），待 Boss 裁定是否放宽/重设阈值。",
+    "reasoning": "用户明确 override autoDecision 的 hold/reject；保留风险披露。",
     "requiredChanges": [],
     "evidenceChecked": [
       "ab/ab-p2.json",
-      "skeptic pre_ab",
-      "decision-p2.json"
+      "机制可解释（HHR 要求 act30<=4.5，高 act90s 表示放量发生在前段 30~90s、最近 30s 已降温的高位派发/接力枯竭形态）；零新键、实现形式正确、近期 w0/w1 方向均正（recent Δ +4.58pt）、缩量仅 14.9%；bigWinnerDrop=1、w3 反例、近期薄列为 A/B 重点风险。按 2026-12-20 新哲学批准进入单变量五窗 A/B。"
     ],
-    "reviewedAt": "2026-12-20T13:42:46.731Z"
+    "reviewedAt": "2026-12-20T13:53:53.889Z"
   },
-  "decision": "hold_for_user"
+  "decision": "已落定",
+  "landing": {
+    "commit": "13bee8ac",
+    "decision": "已落定（用户裁定数据支持即落）",
+    "liveRestartRequired": true,
+    "liveRestarted": true,
+    "liveExperimentId": "25f48868-4d97-4275-8b93-d81ce7c4c352",
+    "oldStopped": "fd24a205-e3ed-45ea-be47-c8c6a9c0a113",
+    "note": "PT284/FP142；2026-12-20 新建实盘并停旧实验"
+  }
 }

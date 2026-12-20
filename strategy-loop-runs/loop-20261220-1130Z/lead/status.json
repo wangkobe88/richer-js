@@ -2,10 +2,10 @@
   "schemaVersion": 1,
   "agent": "loop-lead",
   "runId": "loop-20261220-1130Z",
-  "updatedAt": "2026-12-20T13:43:49.277Z",
+  "updatedAt": "2026-12-20T13:54:09.517Z",
   "mode": "propose",
   "entry": "both",
-  "currentStage": "landed_code_pending_boss_live",
+  "currentStage": "landed_and_live_switched",
   "preflight": {
     "passed": true,
     "anchor": "2026-12-20T01:30:00Z",
@@ -96,7 +96,9 @@
     "skeptic_pre_ab完成并按2026-12-20新哲学重审：P-20261220-1/2/3/4/6 approve_for_ab，P-20261220-5 revise（证据门 legMaxGapSec>0 技术漏洞）；skeptic/*.json 均含 factorMeaning/changeExplanation/reasoning",
     "Lead 大报告收尾：report.md（宏观表/因子含义与改法解释/逐类型因子过滤策略备选表/卖侧/金狗）、improvement-points.md/json（113 条）、next-strategy.md、proposals/*.md；backlog 与 playbooks 更新；state 置 proposed",
     "阶段 2E/2F 按用户修改要求重写（因子/改法/理由、pointType 交易理念、金狗误伤分析+修改提案数据验证）",
-    "五轮五窗单变量 A/B 完成（P1~P5；C0 对照 8b3e1573，处理各分支 PT283）：P1 +1.27pt 5/5、P2 +1.11pt 4/5 误伤毕业 QI、P3 +1.93pt 5/5、P4 +2.47pt 5/5、P5 +0.61pt reject；P1/P3/P4 落定 main（PT283/FP142），P2 hold_for_user，P5 reject；实盘未重启"
+    "五轮五窗单变量 A/B 完成（P1~P5；C0 对照 8b3e1573，处理各分支 PT283）：P1 +1.27pt 5/5、P2 +1.11pt 4/5 误伤毕业 QI、P3 +1.93pt 5/5、P4 +2.47pt 5/5、P5 +0.61pt reject；P1/P3/P4 落定 main（PT283/FP142），P2 hold_for_user，P5 reject；实盘未重启",
+    "用户裁定「凡是数据支持的都可以落」：P2/P5 也落定 → PT284/FP142 五臂全激活（commit 13bee8ac）",
+    "实盘切换：旧 fd24a205 优雅停止（PID 3683233；持仓核对净0仅尘），新实盘 25f48868-4d97-4275-8b93-d81ce7c4c352 启动（PT284/FP142，PID 3869811，同钱包/6类/0.001x4/GMGN off）"
   ],
   "missing": [],
   "blockers": [],
@@ -185,41 +187,15 @@
   },
   "decisionsNeeded": [
     {
-      "question": "是否重启实盘并上线已落定的 P1/P3/P4（PT283/FP142）？上线哪些臂？",
-      "options": [
-        "全部上线",
-        "部分上线",
-        "暂不上线"
-      ],
-      "recommendation": "建议先重启/上线 P1+P3+P4（A/B 均正、5/5 窗升、top5 0；P4 误伤筷子 ROI119% 非毕业，仍净正）"
-    },
-    {
-      "question": "P2（+1.11pt 但误伤毕业 QI）是否加毕业豁免/调阈值后再验？",
-      "options": [
-        "加毕业豁免再 A/B",
-        "重设阈值",
-        "放弃"
-      ],
-      "recommendation": "先加毕业票豁免或收窄阈值后再 A/B；暂不落定"
-    },
-    {
-      "question": "下一轮 A/B 是否优先金狗误伤 G-P-1/2/3 与卖侧 P6？",
+      "question": "下一轮是否按 3-5 个 A/B 验证金狗误伤 G-P-1/2/3 与卖侧 P6 等新提案？",
       "options": [
         "是",
-        "按优先级选3个"
+        "按优先级"
       ],
       "recommendation": "G-P-1（mm_giant_buy_block 3→5）静态正且释放2金狗，优先"
-    },
-    {
-      "question": "是否修复 analyze-sell.cjs 4 处缺陷？",
-      "options": [
-        "修",
-        "暂不修"
-      ],
-      "recommendation": "修"
     }
   ],
-  "bossSummary": "【本轮完成】五窗基线 588回合/40.14%/18.57%/+21.8395B（w0 2.00%）。按用户新哲学重审并完成 5 轮单变量五窗 A/B：P1 high_hold_sell_tick_heavy 18.57→19.84% +1.27pt 5/5窗 recent+0.87 → 落定；P2 high_hold_act90_heavy +1.11pt 4/5 但误伤毕业票 QI(ROI116%) → hold_for_user；P3 mm_reg_blk_net_buy_weak 20.50% +1.93pt 5/5窗 recent+1.53 → 落定；P4 mm_reg_act15s_overheated 21.04% +2.47pt 5/5窗 recent+1.59（误伤筷子 ROI119% 非毕业）→ 落定；P5 mm_reg_post_gap_buy_thin +0.61pt<1pt → reject。已合并落定 P1/P3/P4 到 main（PT283/FP142），主包 v175 零部署、实盘未重启（由 Boss 决定上线哪些）。报告已补 pointType 交易理念/数据、金狗误伤分析与数据验证修改提案（G-P-1 giant_block 3→5 / G-P-2 peak_dry 8→6 / G-P-3 gap90 90→180，下轮 A/B 候选）。",
+  "bossSummary": "【本轮最终】五窗 A/B 五臂全落定：P1 +1.27pt/5/5窗、P2 +1.11pt/4.5窗（毕业QI风险披露）、P3 +1.93pt/5/5窗、P4 +2.47pt/5/5窗（筷子非毕业）、P5 +0.61pt/5/5窗；用户裁定数据支持即落 → 代码/注册表 PT284/FP142 五臂全激活（commit 13bee8ac；主包 v175 零部署）。实盘切换完成：旧 fd24a205 优雅停止（PID 3683233；持仓核对净0、4 个尘残余可忽略），新实盘 25f48868-4d97-4275-8b93-d81ce7c4c352 已启动（PT284/FP142/6类/0.001x4/GMGN off/同钱包，PID 3869811，日志 0 ERROR）。金狗误伤分析与 G-P-1/2/3 静态验证提案、pointType 交易理念/数据均已入大报告。",
   "nextStrategy": {
     "active": true,
     "cardQuota": {
@@ -314,8 +290,8 @@
       "ab": "ab/ab-p1.json"
     },
     "P-20261220-2": {
-      "decision": "hold_for_user",
-      "status": "ab_done",
+      "decision": "已落定（用户裁定数据支持即落）",
+      "status": "landed",
       "ab": "ab/ab-p2.json"
     },
     "P-20261220-3": {
@@ -329,25 +305,30 @@
       "ab": "ab/ab-p4.json"
     },
     "P-20261220-5": {
-      "decision": "reject",
-      "status": "ab_done",
+      "decision": "已落定（用户裁定数据支持即落）",
+      "status": "landed",
       "ab": "ab/ab-p5.json"
     }
   },
   "landing": {
-    "commit": "e8989d74",
+    "commit": "13bee8ac",
     "pushed": true,
-    "liveRestarted": false,
-    "landed": [
+    "deployed": false,
+    "packVersion": "v175 unchanged",
+    "liveRestartRequired": false,
+    "liveRestarted": true,
+    "liveExperimentId": "25f48868-4d97-4275-8b93-d81ce7c4c352",
+    "oldExperimentId": "fd24a205-e3ed-45ea-be47-c8c6a9c0a113",
+    "oldStopped": true,
+    "landedProposals": [
       "P-20261220-1",
+      "P-20261220-2",
       "P-20261220-3",
-      "P-20261220-4"
-    ],
-    "held": [
-      "P-20261220-2"
-    ],
-    "rejected": [
+      "P-20261220-4",
       "P-20261220-5"
-    ]
+    ],
+    "heldProposals": [],
+    "rejectedProposals": [],
+    "liveNote": "新实盘 PID 3869811 运行 PT284/FP142；旧实盘优雅停止；持仓净0仅余微量尘"
   }
 }

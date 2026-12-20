@@ -13230,3 +13230,7 @@ AND tradedBlkCount >= 3 AND minMaxBlockSpan >= 3
 - **落定**：main 集成 C0（FP142 五臂实现均未激活）+ 仅激活 P1（HHR）与 P3/P4（regular），PT282→PT283；主包 trading-standard-v1 v175 零部署；实盘进程未重启（当前仍载 PT282/FP141；是否重启及上线哪些由 Boss 决策）。
 - **金狗误伤分析与修改提案（数据验证，非引擎 A/B）**：findings/golden-dog-mis-injury.json/md：当前五窗全信号审计 5,627 BUY signals / B 桶金狗 69 地址；新提案 G-P-20261220-1 mm_giant_buy_block 3→5 BNB（放行 sole 7 信号 hyp300 +0.777B，3 个 max600≥100%，放行金狗 Pampuh/我在北京）、G-P-20261220-2 high_hold_peak_dry 8→6（+1.037B，2 金狗 串子/福咩咩，w4 -0.108）、G-P-20261220-3 high_hold_gap90 90→180s（+0.363B，1 金狗 未央央）→ 下一轮 A/B 优先；历史 GD-P-1/2 等已否决方向不重提。
 - **插件/流程**：按用户 2026-12-20 修正——skeptic 只挡无法解释的数据趋势（薄样本/缩量仅风险披露）；提案=待验证设想、A/B 必经、最终实盘上线由 Boss 决策；每轮 3-5 个 A/B；大报告逐提案解释因子/改法/理由+pointType 交易理念/数据+金狗误伤分析专节（插件 v0.2.11+）。
+
+### T432 续（用户裁定「凡是数据支持的都可以落」+ 实盘切换，2026-12-20）
+- 用户裁定数据支持的都可以落：在 P1/P3/P4 已落基础上追加 P2 `high_hold_act90_heavy`（HHR；A/B 19.68%/+1.11pt/4.5窗/recent+1.14，已披露毕业票 QI 误伤）与 P5 `mm_reg_post_gap_buy_thin`（regular；证据门 legMaxGapSec>0；A/B 19.18%/+0.61pt/5/5窗/recent+0.66，净额−0.0178B）→ main 提交 `13bee8ac`，**PT284/FP142 五臂全激活**（主包 v175 零改动）。
+- 实盘切换：旧 `fd24a205-e3ed-45ea-be47-c8c6a9c0a113`（PT281/FP141,PID 3683233）优雅停止（SIGTERM 2s；DB stopped；锁释放；8 个历史成交 token 净持仓 0，链上仅 4 个微量尘 ~1e-12）；新建并启动 `25f48868-4d97-4275-8b93-d81ce7c4c352`（PID 3869811，running，PT284/FP142，同钱包 `0xc3c9a4f7...2cf20`，6类激活，0.001x4，reserve 0.01/slippage20/GMGN买前 off，启动日志 ERROR=0）。

@@ -193,10 +193,10 @@
     },
     "P-20261220-2": {
       "decision": {
-        "decision": "待用户裁定（A/B 正但误伤毕业票）",
-        "status": "ab_done/hold_for_user",
-        "why": "overall +1.11pt/+0.5173B，recent +1.14pt，4/5 窗（w3 -0.64）；误伤毕业票 QI(w3,ROI 116%, wss_events graduation 2026-12-13T04:50:56Z) → autoDecision hold_for_user(graduationMiss=1)",
-        "next": "Boss 决定是否 override/加毕业豁免或调阈值；暂不落定"
+        "decision": "已落定（用户裁定数据支持即落）",
+        "status": "landed",
+        "why": "用户 2026-12-20 裁定数据支持即落（风险：毕业票 QI 误伤已披露）",
+        "next": "已合并 main PT284/FP142；新实盘 25f48868 已切换"
       },
       "overall": {
         "deltaRoiPt": 1.11,
@@ -726,10 +726,10 @@
     },
     "P-20261220-5": {
       "decision": {
-        "decision": "不落-已否决",
-        "status": "ab_done/reject",
-        "why": "A/B 方向正但幅度不足：overall +0.61pt (<1pt 门槛)/净额 −0.0178B，recent +0.66pt，5/5 窗升；bigWinnerMiss=筷子(非毕业)；autoDecision reject(deltaRoiPt=0.61<1)",
-        "next": "不落定；如需再议需新机制证据/阈值"
+        "decision": "已落定（用户裁定数据支持即落）",
+        "status": "landed",
+        "why": "用户 2026-12-20 裁定数据支持即落（已落定；净额略负/低于1pt门槛风险已披露）",
+        "next": "已合并 main PT284/FP142；新实盘 25f48868 已切换"
       },
       "overall": {
         "deltaRoiPt": 0.61,
@@ -908,9 +908,11 @@
   "integratedLanding": {
     "arms": [
       "P-20261220-1",
+      "P-20261220-2",
       "P-20261220-3",
-      "P-20261220-4"
+      "P-20261220-4",
+      "P-20261220-5"
     ],
-    "note": "P1/P3/P4 合并 main 为 PT283/FP142；P2 hold_for_user（毕业票 QI）；P5 reject（ΔROI 0.61<1）；实盘重启与上线哪些由 Boss 决定"
+    "note": "用户裁定数据支持即落 → PT284/FP142 五臂全激活（main 13bee8ac）；主包 v175 零部署；新实盘 25f48868 已启动，旧 fd24a205 已停止"
   }
 }

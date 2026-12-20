@@ -424,7 +424,14 @@
 - 沿用 PT282/cardQuota 方案：`mm_early_organic_momentum` 1.0、`high_momentum_cool_turnover` 1.0；`mm_early_confirm`/`high_hold_retail`/`market_maker_regular_pit`/`market_maker_late_pit` 0.5；`market_maker_rhythm_pit` 不激活；normal 兜底。线性投影 w0 2.00%→7.89%，recent 8.09%→13.63%，overall 18.57%→19.78%（仅方向，需引擎 A/B 验证）。
 - 本轮 6 提案待用户批准进入 A/B；propose 模式未实现代码 / 未部署 / 未重启实盘。
 
+## 6C. 用户最终裁定与实盘切换（2026-12-20）
+
+- 用户裁定「**凡是数据支持的都可以落**」：追加落定 **P2**（HHR `high_hold_act90_heavy`；A/B +1.11pt/4.5窗/recent+1.14，已披露毕业票 QI 误伤风险）与 **P5**（regular `mm_reg_post_gap_buy_thin`；A/B +0.61pt/5/5窗/recent+0.66，净额 −0.0178B、ΔROI<1pt 门槛风险已披露）→ main **PT284/FP142** 五臂全部激活（commit `13bee8ac`；`high_hold_retail` 追加 `high_hold_sell_tick_heavy`, `high_hold_act90_heavy`；`market_maker_regular_pit` 追加 `mm_reg_blk_net_buy_weak`, `mm_reg_act15s_overheated`, `mm_reg_post_gap_buy_thin`）。
+- **实盘切换**：旧实盘 `fd24a205-e3ed-45ea-be47-c8c6a9c0a113`（PT281/FP141）优雅停止（SIGTERM，2s 退出，PID 3683233，DB status=stopped，锁已释放）；停止前核对 8 个历史成交 token 净持仓均为 0，链上仅 4 个 token 残余微量尘（约 1e-12 token/个，可忽略）。
+- 新建并启动实盘 `25f48868-4d97-4275-8b93-d81ce7c4c352`（`实盘-both-主包v175-PT284-FP142-T432五门-0.001x4-新建`；PID 3869811，状态 running，锁在位）：同钱包 `0xc3c9a4f7fe43115d282d086610e9f21f2ed2cf20`、6 类激活、perCardBNB=0.001×4、reserveNative=0.01、slippage=20、GMGN 买前 off、主包 v175 未部署（模块版本代码生效）；启动日志确认 **PT284/FP142**、策略包 `trading-standard-v1 v175`、`cheat=on(CF1) AF1=on(AF3) FP=on(FP142) BP=on(BPF3)`、collector 已订阅并启动回填；日志 ERROR=0。
+- 说明：P5 净额略负、P2 误伤毕业票 QI 已保留在风险披露；后续如实盘观察到对应问题可按用户此前原则撤臂（改 policy 去掉对应臂）。金狗 G-P-1/2/3 与卖侧 P6 列为下一轮 A/B 候选。
+
 ## 11. 失败与中止 / 待裁事项
 
 - 无阶段失败；P1~P5 五轮单变量五窗 A/B 全部完成且完整性四条全 0；P1/P3/P4 已落定代码/台账（实盘未重启）；P2 hold_for_user（毕业票 QI 误伤）；P5 reject（ΔROI 0.61<1pt）。
-- 待 Boss 裁定：①是否重启实盘并上线已落定三臂（P1/P3/P4）及上线哪些；②P2 是否加毕业豁免/调阈值后再验；③P6 卖侧提案与金狗 G-P-1/2/3 下一轮 A/B 排序；④是否修复 analyze-sell.cjs 4 处缺陷。
+- 已按用户裁定完成：P1~P5 五臂全落定（PT284/FP142）并切换实盘（新 `25f48868...`，旧 `fd24a205...` 已停）。待下轮：金狗 G-P-1/2/3 与卖侧 P6 A/B、analyze-sell.cjs 4 缺陷修复。

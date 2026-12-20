@@ -3,7 +3,7 @@
   "runId": "loop-20261220-1130Z",
   "mode": "propose",
   "createdAt": "2026-12-20T11:31:00.785Z",
-  "updatedAt": "2026-12-20T13:43:49.277Z",
+  "updatedAt": "2026-12-20T13:54:09.517Z",
   "anchor": "2026-12-20T01:30:00Z",
   "windows": [
     {
@@ -140,6 +140,18 @@
       "status": "done",
       "note": "P1/P3/P4 落定 main（PT283/FP142）；P2 hold_for_user；P5 reject；主包v175零部署；实盘未重启",
       "at": "2026-12-20T13:43:49.277Z"
+    },
+    {
+      "name": "user_override_land_p2_p5",
+      "status": "done",
+      "note": "用户裁定「凡是数据支持的都可以落」：P2/P5 也落定 → main PT284/FP142 五臂全激活（13bee8ac）",
+      "at": "2026-12-20T13:54:09.517Z"
+    },
+    {
+      "name": "live_switch",
+      "status": "done",
+      "note": "新建实盘 25f48868-4d97-4275-8b93-d81ce7c4c352（PT284/FP142，同钱包/6类/0.001x4/GMGN off）；旧 fd24a205 优雅停止（PID 3683233，持仓核对净0仅尘）；新实盘运行中 PID 3869811",
+      "at": "2026-12-20T13:54:09.517Z"
     }
   ],
   "baseline": {
@@ -219,27 +231,28 @@
     }
   ],
   "landing": {
+    "commit": "13bee8ac",
     "pushed": true,
     "deployed": false,
     "packVersion": "v175 unchanged",
-    "liveRestartRequired": true,
-    "liveRestarted": false,
+    "liveRestartRequired": false,
+    "liveRestarted": true,
+    "liveExperimentId": "25f48868-4d97-4275-8b93-d81ce7c4c352",
+    "oldExperimentId": "fd24a205-e3ed-45ea-be47-c8c6a9c0a113",
+    "oldStopped": true,
     "landedProposals": [
       "P-20261220-1",
+      "P-20261220-2",
       "P-20261220-3",
-      "P-20261220-4"
-    ],
-    "heldProposals": [
-      "P-20261220-2"
-    ],
-    "rejectedProposals": [
+      "P-20261220-4",
       "P-20261220-5"
     ],
-    "commit": "e8989d74",
-    "note": "P1/P3/P4 code merged main e8989d74; branch commits b0921aa3/beafcc48/1d900974; live not restarted"
+    "heldProposals": [],
+    "rejectedProposals": [],
+    "liveNote": "新实盘 PID 3869811 运行 PT284/FP142；旧实盘优雅停止；持仓净0仅余微量尘"
   },
   "log": [],
-  "status": "landed_code_pending_boss_live",
+  "status": "landed_and_live_switched",
   "ab": {
     "rounds": 5,
     "controlCommit": "8b3e1573",
@@ -250,8 +263,8 @@
         "ab": "ab/ab-p1.json"
       },
       "P-20261220-2": {
-        "decision": "hold_for_user",
-        "status": "ab_done",
+        "decision": "已落定（用户裁定数据支持即落）",
+        "status": "landed",
         "ab": "ab/ab-p2.json"
       },
       "P-20261220-3": {
@@ -265,8 +278,8 @@
         "ab": "ab/ab-p4.json"
       },
       "P-20261220-5": {
-        "decision": "reject",
-        "status": "ab_done",
+        "decision": "已落定（用户裁定数据支持即落）",
+        "status": "landed",
         "ab": "ab/ab-p5.json"
       }
     }
