@@ -140,7 +140,7 @@ node "${CLAUDE_PLUGIN_ROOT}/scripts/run-state.cjs" init --run-id <runId> --mode 
 3. 把全部候选路径派发 `loop-onchain-skeptic`（`stage=pre_ab`）；读回各 `skeptic/<proposalId>.json`，用 `proposal-store.cjs set-skeptic --stage pre_ab` 落状态：
    - `approve_for_ab` → `skeptic_passed`（可进入第 5/6 步）；
    - `revise` / `reject` → `skeptic_rejected`（写报告/backlog；revise 的必须修改项由主会话转告提出方或列为 backlog，不自行绕过）。
-4. 每日最多选 `run.maxCandidatesToTestPerRun`（缺省 1）个候选做实现与 A/B（单变量纪律）。
+4. **每轮选择 3–5 个最合理/潜在收益最大的提案做单变量五窗 A/B**（2026-12-20 用户裁定：`run.abRoundsPerRun` min 3 / max 5；按机制合理性与潜在收益排序，避免流程过长）；未被选中或未到轮次的写入 backlog/下轮，不得删掉；每个 A/B 仍遵守单变量纪律。
 
 ### 4D. 改进点闭环与最终结论台账（必做）
 

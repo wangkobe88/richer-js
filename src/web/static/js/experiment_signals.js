@@ -240,6 +240,11 @@ const FACTOR_GATE_CATEGORY_BY_ID = {
   mm_holder_recent4_weak: 'participation', // T422 做市买点帧门·最近4块持有者上涨步数不足（仅普通做市币激活；holderTrendRecent4RiseCount<3）
   mm_machine_net_buy_heavy: 'organized', // T424 做市买点帧门·买前机器净买过重（仅普通做市币激活；machineNetBuy180>=0.45）
   mm_early_real_holders_thin: 'participation', // T430 做市买点帧门·早买真实持币者过少（仅 mm_early_confirm 激活；holdersExSybil<=9）
+  high_hold_sell_tick_heavy: 'participation', // T432 高点站住臂·卖笔数占比偏高（仅 high_hold_retail 激活；buyCountRatioPct<=56.71）
+  high_hold_act90_heavy: 'entry', // T432 高点站住臂·90秒成交额高位放量后降温（仅 high_hold_retail 激活；actTotalBnb90s>=6.7491）
+  mm_reg_blk_net_buy_weak: 'dumping', // T432 普通做市币·最近9秒净买不占优（仅 market_maker_regular_pit 激活；blkNetBuyRatioPct<=50.59）
+  mm_reg_act15s_overheated: 'entry', // T432 普通做市币·临近买点成交过热（仅 market_maker_regular_pit 激活；actTotalBnb15s>=3.9669）
+  mm_reg_post_gap_buy_thin: 'entry', // T432 普通做市币·上涨腿断档后买盘薄（仅 market_maker_regular_pit 激活；legMaxGapSec>0 ∧ legPostGapBuyBnb<=0.594）
   mm_top2_bundle_hold_low: 'participation', // T423 做市买点帧门·前两大捆绑簇持仓过低（仅 market_maker_late_pit 激活；top2BundleClusterHoldCircPct<=32.3 ∧ famousLifetimeBuyBnb<1.0；famous 高热 >=1.0 BNB 豁免）
   stall_restart: 'pathway',
   // TPA 持仓因子门行（独立门段 FP 之后：钱包画像版「像样的买家和主力」；2026-11-29）
