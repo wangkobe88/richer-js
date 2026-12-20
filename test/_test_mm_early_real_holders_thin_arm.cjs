@@ -1,6 +1,6 @@
 #!/usr/bin/env node
 'use strict';
-// T430：做市买点帧门·早买真实持币者过少臂 mm_early_real_holders_thin（FP141 / PT281）零 DB 零网络单测
+// T430：做市买点帧门·早买真实持币者过少臂 mm_early_real_holders_thin（FP141 / PT282）零 DB 零网络单测
 // 判据 = FA 既有键 holdersExSybil <= 9（净持仓钱包数剔除 sybil 大簇正净持仓钱包后的真实持币人数）→ 拒；
 //   键缺席 / 非有限数 fail-open；显式激活臂，仅 mm_early_confirm 激活。
 const assert = require('assert');
@@ -38,9 +38,9 @@ const triple = (r) => { const g = row(r); return [g.hit, g.activated, g.blocked]
 const viaReg = (policy, tf) => FP.evaluateFactorPreBuy(cleanSnapshot(), { armAllow: policy.factorCheckArmActivate, armExempt: policy.factorCheckArmExempt, trendFactors: tf });
 
 console.log('A. 纯函数真值表 + 版本与注册');
-check('A1 版本 FP141 / PT281；常量 9；显式激活臂集/门码表/类别/确认帧补门不跳过', () => {
+check('A1 版本 FP141 / PT282；常量 9；显式激活臂集/门码表/类别/确认帧补门不跳过', () => {
   assert.strictEqual(FP.FACTOR_PREBUY_VERSION, 'FP141');
-  assert.strictEqual(PTR.POINT_TYPE_VERSION, 'PT281');
+  assert.strictEqual(PTR.POINT_TYPE_VERSION, 'PT282');
   assert.strictEqual(FP.MM_EARLY_REAL_HOLDERS_THIN_MAX, 9);
   assert.strictEqual(typeof FP.armMmEarlyRealHoldersThin, 'function');
   assert.ok(FP.ACTIVATION_ONLY_ARM_CODES.has(ARM));
@@ -128,7 +128,7 @@ check('D1 因子门源码：臂函数 / 评估调用 / onlyHits / buildFactorGat
   assert.ok(fp.includes("'mm_machine_net_buy_heavy', 'mm_early_real_holders_thin']);"));
   assert.ok(fp.includes('MM_EARLY_REAL_HOLDERS_THIN_MAX, armMmEarlyRealHoldersThin,'));
   const rsrc = fs.readFileSync(path.join(ROOT, 'src', 'market-analysis', 'point-type-router.js'), 'utf8');
-  assert.ok(/const POINT_TYPE_VERSION = 'PT281';/.test(rsrc) && /T430/.test(rsrc));
+  assert.ok(/const POINT_TYPE_VERSION = 'PT282';/.test(rsrc) && /T430/.test(rsrc));
   assert.ok(rsrc.includes("'mm_holder_fast_drawdown_rebound', 'mm_early_real_holders_thin'],"));
 });
 
