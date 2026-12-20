@@ -36,7 +36,7 @@ const viaReg = (policy, tf) => FP.evaluateFactorPreBuy(cleanSnapshot(), { ...eng
 
 console.log('A. 判据真值表 + 常量 + 注册');
 check('A1 版本 FP140 / PT280；常量 32.3 / 1.0；注册：显式激活臂集末位、门码 [本臂]、类别=参与结构、导出', () => {
-  assert.strictEqual(FP.FACTOR_PREBUY_VERSION, 'FP141');
+  assert.strictEqual(FP.FACTOR_PREBUY_VERSION, 'FP142');
   assert.strictEqual(PTR.POINT_TYPE_VERSION, 'PT282');
   assert.strictEqual(FP.MM_TOP2_BUNDLE_HOLD_LOW_MAX_PCT, 32.3);
   assert.strictEqual(FP.MM_TOP2_BUNDLE_HOLD_LOW_FAMOUS_MAX_BNB, 1.0);
@@ -130,12 +130,12 @@ check('C2 信号页类别镜像对锁 + 模板版本 ≥495', () => {
 });
 check('C3 接线源码锁：FP 常量/臂函数/门行/类别/门码/onlyHits/buildFactorGates/导出；注册表恰 2 处；PT280 版本', () => {
   const fp = fs.readFileSync(path.join(ROOT, 'src', 'market-analysis', 'factor-pre-buy-check.js'), 'utf8');
-  assert.ok(fp.includes("const FACTOR_PREBUY_VERSION = 'FP141';") && fp.includes('function armMmTop2BundleHoldLow(tf)'));
+  assert.ok(fp.includes("const FACTOR_PREBUY_VERSION = 'FP142';") && fp.includes('function armMmTop2BundleHoldLow(tf)'));
   assert.ok(fp.includes('const MM_TOP2_BUNDLE_HOLD_LOW_MAX_PCT = 32.3;') && fp.includes('const MM_TOP2_BUNDLE_HOLD_LOW_FAMOUS_MAX_BNB = 1.0;'));
   assert.ok(fp.includes("id: 'mm_top2_bundle_hold_low', label: '参与结构·前两大捆绑簇持仓过低',"));
   assert.ok(fp.includes("mm_top2_bundle_hold_low: 'participation'") && fp.includes("mm_top2_bundle_hold_low: ['mm_top2_bundle_hold_low']"));
-  assert.ok(fp.includes('...mmHolderRecent4WeakCode, ...mmTop2BundleHoldLowCode, ...mmMachineNetBuyHeavyCode, ...mmEarlyRealHoldersThinCode];'));
-  assert.ok(fp.includes('mmHolderRecent4Weak, mmTop2BundleHoldLow, mmMachineNetBuyHeavy, mmEarlyRealHoldersThin, holderTrendLoss,'));
+  assert.ok(fp.includes('...mmHolderRecent4WeakCode, ...mmTop2BundleHoldLowCode, ...mmMachineNetBuyHeavyCode, ...mmEarlyRealHoldersThinCode, ...highHoldSellTickHeavyCode, ...highHoldAct90HeavyCode, ...mmRegBlkNetBuyWeakCode, ...mmRegAct15sOverheatedCode, ...mmRegPostGapBuyThinCode];'));
+  assert.ok(fp.includes('mmHolderRecent4Weak, mmTop2BundleHoldLow, mmMachineNetBuyHeavy, mmEarlyRealHoldersThin, highHoldSellTickHeavy, highHoldAct90Heavy, mmRegBlkNetBuyWeak, mmRegAct15sOverheated, mmRegPostGapBuyThin, holderTrendLoss,'));
   assert.ok(fp.includes('MM_TOP2_BUNDLE_HOLD_LOW_MAX_PCT, MM_TOP2_BUNDLE_HOLD_LOW_FAMOUS_MAX_BNB, armMmTop2BundleHoldLow,'));
   assert.ok(fp.includes('f.famousLifetimeBuyBnb') && !fp.includes('f.famousLifetimeBuyN'));
   const rsrc = fs.readFileSync(path.join(ROOT, 'src/market-analysis/point-type-router.js'), 'utf8');

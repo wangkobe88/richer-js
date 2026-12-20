@@ -39,7 +39,7 @@ const viaReg = (policy, tf) => FP.evaluateFactorPreBuy(cleanSnapshot(), { armAll
 
 console.log('A. 纯函数真值表 + 版本与注册');
 check('A1 版本 FP140 / PT280；常量 0.45；显式激活臂集/门码表/类别/确认帧跳过', () => {
-  assert.strictEqual(FP.FACTOR_PREBUY_VERSION, 'FP141');
+  assert.strictEqual(FP.FACTOR_PREBUY_VERSION, 'FP142');
   assert.strictEqual(PTR.POINT_TYPE_VERSION, 'PT282');
   assert.strictEqual(FP.MM_MACHINE_NET_BUY_HEAVY_MIN_BNB, 0.45);
   assert.strictEqual(typeof FP.armMmMachineNetBuyHeavy, 'function');
@@ -118,11 +118,11 @@ check('C2 门行 label / value / line / category；缺席值如实「—」；�
 console.log('D. 接线源码锁');
 check('D1 因子门源码：臂函数 / 评估调用 / onlyHits / buildFactorGates / 门行 / 导出', () => {
   const fp = fs.readFileSync(path.join(ROOT, 'src', 'market-analysis', 'factor-pre-buy-check.js'), 'utf8');
-  assert.ok(fp.includes("const FACTOR_PREBUY_VERSION = 'FP141';") && fp.includes('T424'));
+  assert.ok(fp.includes("const FACTOR_PREBUY_VERSION = 'FP142';") && fp.includes('T424'));
   assert.ok(fp.includes('function armMmMachineNetBuyHeavy(tf)'));
   assert.ok(fp.includes("const mmMachineNetBuyHeavy = evalArm('mm_machine_net_buy_heavy', () => armMmMachineNetBuyHeavy(opts.trendFactors || null));"));
-  assert.ok(fp.includes('...mmMachineNetBuyHeavyCode, ...mmEarlyRealHoldersThinCode];'));
-  assert.ok(fp.includes('mmMachineNetBuyHeavy, mmEarlyRealHoldersThin, holderTrendLoss,'));
+  assert.ok(fp.includes('...mmMachineNetBuyHeavyCode, ...mmEarlyRealHoldersThinCode, ...highHoldSellTickHeavyCode, ...highHoldAct90HeavyCode, ...mmRegBlkNetBuyWeakCode, ...mmRegAct15sOverheatedCode, ...mmRegPostGapBuyThinCode];'));
+  assert.ok(fp.includes('mmMachineNetBuyHeavy, mmEarlyRealHoldersThin, highHoldSellTickHeavy, highHoldAct90Heavy, mmRegBlkNetBuyWeak, mmRegAct15sOverheated, mmRegPostGapBuyThin, holderTrendLoss,'));
   assert.ok(fp.includes("id: 'mm_machine_net_buy_heavy', label: '组织性协同·买前机器净买过重',"));
   assert.ok(fp.includes("mm_machine_net_buy_heavy: ['mm_machine_net_buy_heavy'],"));
   assert.ok(fp.includes("mm_machine_net_buy_heavy: 'organized'"));

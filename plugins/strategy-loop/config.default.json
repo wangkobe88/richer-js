@@ -71,6 +71,11 @@
     "iterationArchive": {
       "dir": "strategy-loop-runs",
       "note": "每一次迭代的中间数据与最终报告落项目目录 strategy-loop-runs/<runId>/（进 git）；logs/ 仅用于远程临时输出"
+    },
+    "abRoundsPerRun": {
+      "min": 3,
+      "max": 5,
+      "note": "每次迭代选择 3-5 个最合理/潜在收益最大的提案做单变量五窗 A/B，避免流程过长；其余留 backlog / 下轮"
     }
   },
   "autoDecision": {
