@@ -1,0 +1,205 @@
+{
+  "version": 1,
+  "runId": "loop-20261220-0709Z",
+  "mode": "propose",
+  "createdAt": "2026-12-20T07:09:16.369Z",
+  "updatedAt": "2026-12-20T10:02:01.589Z",
+  "anchor": "2026-12-20T01:30:00Z",
+  "windows": [
+    {
+      "key": "w0",
+      "start": "2026-12-18T01:30:00Z",
+      "end": "2026-12-20T01:30:00Z"
+    },
+    {
+      "key": "w1",
+      "start": "2026-12-16T01:30:00Z",
+      "end": "2026-12-18T01:30:00Z"
+    },
+    {
+      "key": "w2",
+      "start": "2026-12-14T01:30:00Z",
+      "end": "2026-12-16T01:30:00Z"
+    },
+    {
+      "key": "w3",
+      "start": "2026-12-12T01:30:00Z",
+      "end": "2026-12-14T01:30:00Z"
+    },
+    {
+      "key": "w4",
+      "start": "2026-12-10T01:30:00Z",
+      "end": "2026-12-12T01:30:00Z"
+    }
+  ],
+  "stages": [
+    {
+      "name": "baseline-analysis",
+      "status": "done",
+      "note": "reuse t430-w0..w4; 570 rounds/39.65%/17.41%/+19.84201B; recent w0 92/30.43%/0.28% w1 96/35.42%/9.12%; weak(late_pit,early,HHR,regular)",
+      "at": "2026-12-20T07:10:29.078Z"
+    },
+    {
+      "name": "analysis-agents",
+      "status": "running",
+      "note": "dispatched golden-dog-analyst (w0/w1) + pointtype-analyst (4 weak types) in parallel; plugin agents not loaded in current session -> general-purpose workers following same agent definitions",
+      "at": "2026-12-20T07:10:49.987Z"
+    },
+    {
+      "name": "analysis-agents",
+      "status": "done",
+      "note": "golden-dog findings ok (w0 58:A9/B34/C0/D3 15/D4 0; w1 81:A16/B41/C0/D3 24/D4 0; candidates=[]) + pointtype findings 4 weak types, 6 candidates",
+      "at": "2026-12-20T07:33:18.277Z"
+    },
+    {
+      "name": "skeptic-pre-ab",
+      "status": "running",
+      "note": "2 proposals selected for pre_ab: P-20261220-1 high_hold_sell_tick_heavy, P-20261220-2 mm_reg_act15s_overheated",
+      "at": "2026-12-20T07:33:18.341Z"
+    },
+    {
+      "name": "skeptic-pre-ab",
+      "status": "done",
+      "note": "P-20261220-1 revise -> skeptic_rejected; P-20261220-2 reject -> skeptic_rejected",
+      "at": "2026-12-20T07:37:12.963Z"
+    },
+    {
+      "name": "reporter",
+      "status": "running",
+      "note": "dispatched loop-reporter (general-purpose following role definition)",
+      "at": "2026-12-20T07:37:20.499Z"
+    },
+    {
+      "name": "reporter",
+      "status": "done",
+      "note": "report.md + proposal cards + backlog + playbook lessons written",
+      "at": "2026-12-20T07:40:19.277Z"
+    },
+    {
+      "name": "golden-dog-deep-dive",
+      "status": "done",
+      "note": "golden-block-scan + golden-shape-scan w0/w1; findings/golden-dog.json enriched (blockDetails 114, armAssessments 33 [keep29/exempt2/needs2], shapeProfiles 139, newShapes 6); golden-dog-deep-dive.md 757 lines; report §2.2.1 appended",
+      "at": "2026-12-20T08:11:40.286Z"
+    },
+    {
+      "name": "gd-ab",
+      "status": "done",
+      "note": "GD-P-1/GD-P-2 independent branches implemented (FP142/PT282), five-window A/B + deep review done; integrity all 0; control T430 570/39.65%/17.41%/19.8420B; GD-P-1 overall 604/39.90%/16.29% (ΔROI -1.12pt), recent 199/33.67%/4.62% (Δ -0.17pt); GD-P-2 579/39.55%/17.48% (Δ +0.07pt), recent 190/33.16%/5.43% (Δ +0.64pt, w0 tie)",
+      "at": "2026-12-20T10:02:01.589Z"
+    },
+    {
+      "name": "post-ab-skeptic",
+      "status": "done",
+      "note": "GD-P-1 reject, GD-P-2 reject -> land_rejected; branches unmerged/not deployed",
+      "at": "2026-12-20T10:02:01.589Z"
+    },
+    {
+      "name": "rootcause-golden-low-roi",
+      "status": "done",
+      "note": "user challenge: why released golden dogs ROI low -> review/golden-dog-low-roi-rootcause.md (4 tokens tick-level rootcause)",
+      "at": "2026-12-20T10:02:01.589Z"
+    },
+    {
+      "name": "lead-and-archive",
+      "status": "done",
+      "note": "supervisor upgraded to loop-lead (v0.2.6); iteration archive strategy-loop-runs/loop-20261220-0709Z/",
+      "at": "2026-12-20T10:02:01.589Z"
+    }
+  ],
+  "baseline": {
+    "expIds": {
+      "w0": "8869112d-0319-40f3-b706-725b6d20efc8",
+      "w1": "8c2119e7-83e9-45f2-ba67-17f4c8059fb9",
+      "w2": "a53a4a19-6342-46c2-8963-378b6ca59720",
+      "w3": "54746e4d-de26-417d-ad90-e57344d77dfe",
+      "w4": "e223c95f-72ba-479e-a38d-22e04827d497"
+    },
+    "source": "existing t430-w0..w4",
+    "commit": "d7196cebc3f4f5a34882d573b283c0b8443c8ba8",
+    "engineCommit": "10a0ea60",
+    "worktree": "/home/ubuntu/richer-js-loop",
+    "versions": {
+      "pointType": "PT281",
+      "factorPrebuy": "FP141",
+      "sellPointType": "SPT6"
+    },
+    "pack": {
+      "name": "trading-standard-v1",
+      "version": 175
+    },
+    "templateId": "d1c64cab-3139-465f-9b65-6a97204369ee"
+  },
+  "analysis": {
+    "file": "logs/strategy-loop/loop-20261220-0709Z/analysis.json"
+  },
+  "proposals": [
+    {
+      "id": "P-20261220-1",
+      "status": "skeptic_rejected",
+      "verdict": "revise",
+      "targetType": "high_hold_retail",
+      "armName": "high_hold_sell_tick_heavy"
+    },
+    {
+      "id": "P-20261220-2",
+      "status": "skeptic_rejected",
+      "verdict": "reject",
+      "targetType": "market_maker_regular_pit",
+      "armName": "mm_reg_act15s_overheated"
+    },
+    {
+      "id": "GD-P-1",
+      "status": "land_rejected",
+      "verdict": "reject",
+      "stage": "post_ab",
+      "targetType": "high_hold_retail",
+      "armName": "high_hold_peak_dry"
+    },
+    {
+      "id": "GD-P-2",
+      "status": "land_rejected",
+      "verdict": "reject",
+      "stage": "post_ab",
+      "targetType": "high_hold_retail",
+      "armName": "high_hold_ma60_deep_fall"
+    }
+  ],
+  "landing": null,
+  "log": [
+    {
+      "at": "2026-12-20T07:10:29.121Z",
+      "message": "propose trial started: entry=golden-dog, baseline=t430-w0..w4, runId=loop-20261220-0709Z"
+    },
+    {
+      "at": "2026-12-20T07:40:19.415Z",
+      "message": "propose trial finished: P-1 revise, P-2 reject; both skeptic_rejected; no code/A/B/deploy"
+    },
+    {
+      "at": "2026-12-20T08:01:22.476Z",
+      "message": "golden-dog deep scans done (golden-block-w0/w1, golden-shapes-w0/w1); deep-dive agent dispatched"
+    },
+    {
+      "at": "2026-12-20T08:11:40.331Z",
+      "message": "golden-dog deep-dive addendum delivered per user request (detailed block reasons + removable/exempt assessment + first60s/1m/5m K-line new shapes)"
+    },
+    {
+      "at": "2026-12-20T10:02:01.589Z",
+      "message": "GD-P-1/GD-P-2 A/B done -> post_ab reject both (land_rejected); golden low ROI rootcause concluded; Lead role + iteration archive created"
+    }
+  ],
+  "status": "done",
+  "outcome": {
+    "mode": "propose",
+    "proposals": 4,
+    "skeptic_passed": 2,
+    "skeptic_rejected": 2,
+    "implemented": 2,
+    "abPerformed": 2,
+    "landed": 0,
+    "landRejected": 2,
+    "report": "strategy-loop-runs/loop-20261220-0709Z/report.md",
+    "w0RoiPct": 0.28,
+    "w0TargetPct": 10,
+    "bottleneckReached": false
+  }
+}

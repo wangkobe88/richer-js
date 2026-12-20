@@ -1,0 +1,2409 @@
+{
+  "schemaVersion": 1,
+  "runId": "loop-20261220-0709Z",
+  "generatedAt": "2026-12-20T09:58:30.456Z",
+  "points": [
+    {
+      "id": "GD-IP-5",
+      "source": "golden_dog_deep_dive",
+      "kind": "gate_arm_keep_review_point",
+      "targetType": "high_hold_retail",
+      "arm": "high_hold_60s_band",
+      "label": "点位形态·60秒涨幅不在缓慢抬升带",
+      "condition": "chg60Pct >= 0 AND chg60Pct <= 15（只放行 60 秒涨幅 ∈ [0,15] 的缓慢抬升；<0 仍在下跌 或 >15 已急拉追高都拒——激活=policy factorCheckArmActivate）",
+      "armAssessmentVerdict": "keep",
+      "proposedChange": null,
+      "mechanismBusiness": "HHR 显式激活臂；T317 续八三窗引擎 A/B 显著正向（票 739→433、ROI 5.07%→9.83%）；T403 五窗全信号静态复核 sole 225 条整体 hyp300 +0.31（51/26），其中 chg60Pct<0 167 条 hyp −0.29（拦对）、15–25% 34 条 +1.05（复核点）、25–50% 22 条 −0.37（拦对）、>50% 2 条 −0.08；T411 显示重触发成交 55 个中 54 个前序首触被本臂拒（首触 ROI 44.08% vs 重触发 4.75%，但按 [[repeated-trigger-not-rollback]] 不回退触发配额）。w0/w1 金狗被拦 22/29 票（其中 B 桶 21/28 票）、52/54 信号、primary 金狗 19/24 票、sole 金狗 9/5 票（B 桶 sole 票 9/4）；普通代币被拦 84/100 票（中位最高涨幅 243.38%/222.87%）。金狗 sole 值含 chg60<0（w0 7 票：ANON −14.44% / 燃烧羊2027 −4.27% / 恶魔小猫 −13.91% / 뚜비 −23.39% / One −8.51% / Fsoul −10.71% / NPC −10.98%；w1 3 票：GalaxyCoin −10.04% / Privacymaxxing −29.75% / OI −9.46%，均落拦对区）与 15–25 上沿带（ZGOAT 16.9%、恶魔小猫 23.44%、美善祥 17.3%；Djungelskog 47.59% 落 >25 拦对区）。不能凭金狗正样本去掉/整臂豁免；上沿 15→25 只可作复核候选，须全信号静态+五窗引擎 A/B。",
+      "flags": [
+        "engine_ab_positive",
+        "golden_positive_sample_bias",
+        "threshold_review_point_upper_15_25",
+        "repeated_trigger_chain"
+      ],
+      "windowStats": {
+        "w0": {
+          "goldenBlockedTokens": 22,
+          "goldenBlockedSignals": 52,
+          "goldenSoleTokens": 9,
+          "goldenSoleSignals": 12,
+          "goldenPrimaryTokens": 19,
+          "goldenPrimarySignals": 44,
+          "goldenTokenSharePct": 20.75,
+          "totalBlockedTokens": 106,
+          "totalBlockedSignals": 217,
+          "soleSignals": 41,
+          "nonGoldenBlockedTokens": 84,
+          "nonGoldenProfileCoverage": 84,
+          "nonGoldenMaxChangeMedianPct": 243.38,
+          "nonGoldenMaxChangeMaxPct": 986.57,
+          "nonGoldenCategoryCounts": {
+            "high_mcap": 9,
+            "quality": 48,
+            "wash": 14,
+            "normal": 11,
+            "low_quality": 1,
+            "pump_dump": 1
+          },
+          "bOnly": {
+            "tokens": 21,
+            "signals": 50,
+            "soleTokens": 9,
+            "primaryTokens": 18,
+            "soleSignals": 12,
+            "primarySignals": 42
+          }
+        },
+        "w1": {
+          "goldenBlockedTokens": 29,
+          "goldenBlockedSignals": 54,
+          "goldenSoleTokens": 5,
+          "goldenSoleSignals": 5,
+          "goldenPrimaryTokens": 24,
+          "goldenPrimarySignals": 40,
+          "goldenTokenSharePct": 22.48,
+          "totalBlockedTokens": 129,
+          "totalBlockedSignals": 257,
+          "soleSignals": 39,
+          "nonGoldenBlockedTokens": 100,
+          "nonGoldenProfileCoverage": 100,
+          "nonGoldenMaxChangeMedianPct": 222.87,
+          "nonGoldenMaxChangeMaxPct": 1129.1,
+          "nonGoldenCategoryCounts": {
+            "quality": 54,
+            "high_mcap": 18,
+            "wash": 13,
+            "normal": 13,
+            "high_mcap_wash": 1,
+            "low_quality": 1
+          },
+          "bOnly": {
+            "tokens": 28,
+            "signals": 52,
+            "soleTokens": 4,
+            "primaryTokens": 23,
+            "soleSignals": 4,
+            "primarySignals": 39
+          }
+        }
+      },
+      "review": {
+        "status": "done",
+        "ownerAgent": "loop-pointtype-analyst",
+        "verdict": "keep",
+        "businessShouldLand": false,
+        "rationale": "HHR 的「高点站住」买点假设是买前 60 秒缓慢抬升（chg60Pct ∈ [0,15]）；15%~25% 已属明显加速急拉/追高，25%+更是脉冲尾部，把它放进缓慢抬升带与机制相悖。T317 续八三窗引擎 A/B 已证明 [0,15] 倒 U 带显著正向（保留 127 回合 46% / ROI +15.1% vs 被拒 313 回合 29% / −2.1%；全策略净额 +6.87→+8.18B、ROI 4.0%→7.5%）。T411 还显示 55 个重触发成交中 54 个前序首触被本臂拒、首触 ROI 44.08% vs 重触发 4.75%，提高上沿等于给重触发/追高帧开后门（按 repeated-trigger-not-rollback 不动触发配额，更不应放宽本臂）。",
+        "dataSupported": false,
+        "dataSummary": "T403/T400 sole 225 条总体 hyp300 +0.31，但结构为：chg60<0 167 条 −0.29（拦对；w0 17/−0.35、w1 54/+0.67、w2 35/−0.65、w3 43/−0.25、w4 18/+0.29）；(15,20] 23 条 +1.03（w0 7/+0.25、w1 3/−0.03、w2 6/+0.03、w3 4/+1.01、w4 3/−0.23）；(20,25] 11 条 +0.01（w0 3/−0.23、w1 3/+0.24、w2 2/−0.05、w3 1/−0.01、w4 2/+0.06）；(25,50] 12 条 −0.41；(>50] 2 条 −0.08。合并 (15,25] n34 hyp300 +1.05，但剔除 TOP1 ALM(w3 +0.965) 后 33 条仅 +0.08（w0 10/+0.02、w1 6/+0.21、w2 8/−0.02、w3 4/+0.04、w4 5/−0.17）。T424b 五窗审计更新后：sole 248 条总体 +0.08（w0 45/−0.16、w1 39/−0.43、w2 68/−0.59、w3 41/−0.82、w4 55/+2.07）；(15,20] 28 条 +1.04（w0 7/−0.10、w1 5/−0.23、w2 4/+0.48、w3 4/+0.05、w4 8/+0.84［ALM 在 w4］）；(20,25] 10 条 −0.32（w0 2/+0.02、w1 2/−0.19、w2 2/−0.13、w3 1/+0.02、w4 3/−0.05）；(25,50] 10 条 −0.45；(>50] 3 条 −0.08。合并 (15,25] n38 +0.72，剔除 ALM 后 37 条 −0.25（w0 9/−0.08、w1 7/−0.42、w2 6/+0.35、w3 5/+0.07、w4 10/−0.17）。多臂共拦的 (15,25] 均为负（T403 143 条 −1.42 / T424b 239 条 −0.91）。结论：上沿 15→25 的静态正向完全由单票 ALM(+0.965) 与 T400 少数散票支撑；近期 w0/w1（尤其 T424b）为负，20-25 子带两端均为负，不支持上调。",
+        "riskFlags": [
+          "single_ticket_driven",
+          "recent_window_regression",
+          "repeated_trigger_chain",
+          "golden_positive_sample_bias",
+          "engine_ab_positive_arm"
+        ],
+        "suggestedThreshold": "keep 15（不把上沿从 15 提到 20/25/30）；下沿 0 与带内结构亦不动",
+        "recommendedAction": "维持 keep（不放宽上沿 15→25，不产提案）。T403 的 15–25 +1.05 为 ALM 单票驱动（ex-ALM +0.08），T424b ex-ALM −0.25 且近期 w0/w1 为负；多臂共拦为负；T317 续八引擎 A/B 与 T411 重触发分析均支持现行 [0,15]。",
+        "reviewFile": "strategy-loop-runs/loop-20261220-0709Z/review/gd-improvements-review.json"
+      },
+      "validation": {
+        "static": {
+          "performed": true,
+          "summary": "全信号池静态分带审计完成（见 review.dataSummary）",
+          "supportsChange": false
+        },
+        "engineAB": {
+          "performed": false,
+          "controlExpIds": null,
+          "treatmentExpIds": null,
+          "result": null,
+          "reason": "静态全信号审计（T403/T400 五窗 + T424b 五窗交叉校验）不支持该改进假设（单票驱动/近期窗口为负/无阈值空档），按方法论不投入五窗引擎 A/B；仅在静态转为支持或用户明确要求时再跑 A/B"
+        }
+      },
+      "finalConclusion": {
+        "shouldLandByBusiness": false,
+        "dataSupports": false,
+        "validationResult": "静态全信号：不支持；五窗引擎 A/B：未触发（静态不支持，原因见 validation.engineAB.reason）",
+        "decision": "不落-已否决（补证后维持现行门臂，不豁免/不移除）",
+        "rationale": "业务：HHR 的「高点站住」买点假设是买前 60 秒缓慢抬升（chg60Pct ∈ [0,15]）；15%~25% 已属明显加速急拉/追高，25%+更是脉冲尾部，把它放进缓慢抬升带与机制相悖。T317 续八三窗引擎 A/B 已证明 [0,15] 倒 U 带显著正向（保留 127 回合 46% / ROI +15.1% vs 被拒 313 回合 29% / −2.1%；全策略净额 +6.87→+8.18B、ROI 4.0%→7.5%）。T411 还显示 55 个重触发成交中 54 个前序首触被本臂拒、首触 ROI 44.0…；数据：T403/T400 sole 225 条总体 hyp300 +0.31，但结构为：chg60<0 167 条 −0.29（拦对；w0 17/−0.35、w1 54/+0.67、w2 35/−0.65、w3 43/−0.25、w4 18/+0.29）；(15,20] 23 条 +1.03（w0 7/+0.25、w1 3/−0.03、w2 6/+0.03、w3 4/+1.01、w4 3/−0.23）；(20,25] 11 条 +0.01（w0 3/−0.23、w1 3/+0.24、w2 2/−0.05、w3 1/−0.01、w4 2/+0.06）；(25,50] 12 条 −0.41；(>50] …",
+        "nextAction": "维持 keep（不放宽上沿 15→25，不产提案）。T403 的 15–25 +1.05 为 ALM 单票驱动（ex-ALM +0.08），T424b ex-ALM −0.25 且近期 w0/w1 为负；多臂共拦为负；T317 续八引擎 A/B 与 T411 重触发分析均支持现行 [0,15]。"
+      },
+      "staticData": {
+        "windows": "T403/T400 五窗 + T424b 五窗（HHR 全信号池）",
+        "summary": "T403/T400 sole 225 条总体 hyp300 +0.31，但结构为：chg60<0 167 条 −0.29（拦对；w0 17/−0.35、w1 54/+0.67、w2 35/−0.65、w3 43/−0.25、w4 18/+0.29）；(15,20] 23 条 +1.03（w0 7/+0.25、w1 3/−0.03、w2 6/+0.03、w3 4/+1.01、w4 3/−0.23）；(20,25] 11 条 +0.01（w0 3/−0.23、w1 3/+0.24、w2 2/−0.05、w3 1/−0.01、w4 2/+0.06）；(25,50] 12 条 −0.41；(>50] 2 条 −0.08。合并 (15,25] n34 hyp300 +1.05，但剔除 TOP1 ALM(w3 +0.965) 后 33 条仅 +0.08（w0 10/+0.02、w1 6/+0.21、w2 8/−0.02、w3 4/+0.04、w4 5/−0.17）。T424b 五窗审计更新后：sole 248 条总体 +0.08（w0 45/−0.16、w1 39/−0.43、w2 68/−0.59、w3 41/−0.82、w4 55/+2.07）；(15,20] 28 条 +1.04（w0 7/−0.10、w1 5/−0.23、w2 4/+0.48、w3 4/+0.05、w4 8/+0.84［ALM 在 w4］）；(20,25] 10 条 −0.32（w0 2/+0.02、w1 2/−0.19、w2 2/−0.13、w3 1/+0.02、w4 3/−0.05）；(25,50] 10 条 −0.45；(>50] 3 条 −0.08。合并 (15,25] n38 +0.72，剔除 ALM 后 37 条 −0.25（w0 9/−0.08、w1 7/−0.42、w2 6/+0.35、w3 5/+0.07、w4 10/−0.17）。多臂共拦的 (15,25] 均为负（T403 143 条 −1.42 / T424b 239 条 −0.91）。结论：上沿 15→25 的静态正向完全由单票 ALM(+0.965) 与 T400 少数散票支撑；近期 w0/w1（尤其 T424b）为负，20-25 子带两端均为负，不支持上调。"
+      }
+    },
+    {
+      "id": "GD-IP-1",
+      "source": "golden_dog_deep_dive",
+      "kind": "gate_arm_partial_exemption",
+      "targetType": "high_hold_retail",
+      "arm": "high_hold_peak_dry",
+      "label": "点位形态·冲高后流动性缩水",
+      "condition": "postPeakLiqPct<=8% ∧ athVsLaunchPct>=100% ∧ relTrades60s<=25（冲高后峰后流动性缩水 ∧ 近 60s 成交稀疏——激活=policy factorCheckArmActivate）",
+      "armAssessmentVerdict": "exempt_candidate",
+      "proposedChange": {
+        "condition": "豁免 postPeakLiqPct ∈ (4, 8]（仅当 postPeakLiqPct <= 4 时才拦；其余两子句 athVsLaunchPct >= 100 ∧ relTrades60s <= 25 不变）",
+        "factorKeys": [
+          "postPeakLiqPct",
+          "athVsLaunchPct",
+          "relTrades60s"
+        ],
+        "expectedRelease": "金狗 block-scan 口径两窗 goldens 被本臂拦 13/16 票、sole 4/4 票（B 桶 sole 4/4）；其中 4–8% 区间金狗 B 桶 sole 4 票（CHEPE 4.14、Devbuy 4.34、Fsoul 5.31、串子 7.38；w0 2 票 / w1 2 票），≤4% 的 4 票仍在拦对区",
+        "risks": "T403 的 hyp300 是 fire 后 5 分钟静态 mark-to-market，不是卖腿实现盈亏；4–8 桶正向可能受 athVsLaunchPct/relTrades60s 交互影响；收紧到 ≤4 会改变整臂保护面（4–8 区间票若后续走弱将变成新增亏损）；必须五窗同代码同树引擎 A/B 验证 ROI/胜率/缩量/右尾误伤"
+      },
+      "mechanismBusiness": "HHR 显式激活臂；T317 续七四对象引擎 A/B（PT171→PT172）四对象合计 ROI 19.66%→21.94%（+2.28pt）、HHR 本臂回合 588→426 ROI 14.41%→16.17%；T403 五窗全信号静态 sole 80 条整体 hyp300 +0.25：ppl 0–2 −0.25 / 2–4 −0.11（拦对）vs 4–6 +0.19 / 6–8 +0.43（疑似过宽、8→4~6 复核点，且需留意与 athVsLaunchPct / relTrades60s 子句交互）。w0/w1 金狗被拦 13/16 票（B 桶 13/15 票）、25/29 信号、primary 13/16 票、sole 4/4 票（B 桶 sole 4/4）；普通代币被拦 32/40 票（中位最高涨幅 243.13%/196.04%）。金狗 B 桶 sole 8 票中 4 票在 ≤4% 拦对区（理财羊 3.68 / 旺柴 3.48 / 1比特宇宙 2.3 / Privacymaxxing 2.24），4 票落 4–8 复核带（CHEPE 4.14 / Devbuy 4.34 / Fsoul 5.31 / 串子 7.38）。整臂不能去掉；可只把 >4%（保留 ≤4 拦截）作为候选豁免分支，但必须全信号静态分桶 + 五窗引擎 A/B。",
+      "flags": [
+        "engine_ab_positive",
+        "threshold_review_point_4_8",
+        "thin_subbucket_sample"
+      ],
+      "windowStats": {
+        "w0": {
+          "goldenBlockedTokens": 13,
+          "goldenBlockedSignals": 25,
+          "goldenSoleTokens": 4,
+          "goldenSoleSignals": 4,
+          "goldenPrimaryTokens": 13,
+          "goldenPrimarySignals": 25,
+          "goldenTokenSharePct": 28.89,
+          "totalBlockedTokens": 45,
+          "totalBlockedSignals": 92,
+          "soleSignals": 13,
+          "nonGoldenBlockedTokens": 32,
+          "nonGoldenProfileCoverage": 32,
+          "nonGoldenMaxChangeMedianPct": 243.13,
+          "nonGoldenMaxChangeMaxPct": 986.57,
+          "nonGoldenCategoryCounts": {
+            "quality": 17,
+            "wash": 10,
+            "normal": 4,
+            "high_mcap": 1
+          },
+          "bOnly": {
+            "tokens": 13,
+            "signals": 25,
+            "soleTokens": 4,
+            "primaryTokens": 13,
+            "soleSignals": 4,
+            "primarySignals": 25
+          }
+        },
+        "w1": {
+          "goldenBlockedTokens": 16,
+          "goldenBlockedSignals": 29,
+          "goldenSoleTokens": 4,
+          "goldenSoleSignals": 5,
+          "goldenPrimaryTokens": 16,
+          "goldenPrimarySignals": 29,
+          "goldenTokenSharePct": 28.57,
+          "totalBlockedTokens": 56,
+          "totalBlockedSignals": 108,
+          "soleSignals": 17,
+          "nonGoldenBlockedTokens": 40,
+          "nonGoldenProfileCoverage": 40,
+          "nonGoldenMaxChangeMedianPct": 196.04,
+          "nonGoldenMaxChangeMaxPct": 620.76,
+          "nonGoldenCategoryCounts": {
+            "quality": 23,
+            "normal": 6,
+            "wash": 4,
+            "high_mcap_wash": 1,
+            "high_mcap": 6
+          },
+          "bOnly": {
+            "tokens": 15,
+            "signals": 28,
+            "soleTokens": 4,
+            "primaryTokens": 15,
+            "soleSignals": 5,
+            "primarySignals": 28
+          }
+        }
+      },
+      "review": {
+        "status": "approved_for_experiment_by_user",
+        "ownerAgent": "loop-pointtype-analyst",
+        "verdict": "not_recommended",
+        "businessShouldLand": false,
+        "rationale": "postPeakLiqPct = 峰后每秒成交额中位 ÷ 峰值秒成交额 ×100。4~8% 意味着峰后流动性只剩峰值的 4%~8%（较峰值缩水 92%~96%），仍属极度枯竭，与 0~4% 没有机制上的质变；配合 athVsLaunchPct>=100（高位）与 relTrades60s<=25（成交稀疏），4~8% 恰好是「冲高后流动性缩水、高位无承接」的同一类盘面，没有业务理由把 4% 当作「不枯竭」分界。且阈值 4 落在分布密集区（T400 blocked 在 4±0.25 内有 45 条 / T424b 59 条；[2,8] 区间无 >0.15 的空档），不符合「阈值落天然空档」原则；收紧到 ≤4 会削弱 T317 续七已由四对象引擎 A/B 验证为正的整臂保护面。",
+        "dataSupported": false,
+        "dataSummary": "T403（T400五窗）sole 80 条整体 hyp300 +0.25：(0,2] −0.25 / (2,4] −0.11 拦对，(4,6] +0.19 / (6,8] +0.43 为 T403 复核点；但拆细后 (4,4.5] −0.09、(4.5,5] +0.06、(5,6] +0.22、(6,7] +0.18、(7,8] +0.25，且逐窗 w0 +0.21 / w1 −0.06 / w2 +0.34 / w3 −0.31 / w4 +0.07（w1/w3 为负）。更新的 T424b 五窗 sole 96 条：(4,4.5] −0.42、(4.5,5] −0.01、(5,6] +0.16、(6,7] +0.02、(7,8] +0.93（全部由 w2 单票 夯 +0.920 拉动，剔除后 +0.02）；(4,6] 合计 n40 hyp300 −0.27（w0 −0.07 / w1 −0.09 / w2 +0.05 / w3 −0.14 / w4 −0.01，4/5 窗为负）。T=4 放行 (4,8] sole：T403 n42 +0.62（w0 4/+0.24、w1 7/−0.04、w2 21/+0.48、w3 8/−0.16、w4 2/+0.09）；T424b n49 +0.68（w0 8/−0.07、w1 6/−0.11、w2 17/+0.98、w3 10/+0.03、w4 8/−0.15），剔除 top1 夯(+0.920) 后 48 条 −0.24。多臂共拦（(4,8] 中非 sole）：T403 226 条 −1.25 / T424b 300 条 −0.45（且改变本臂无法放行它们）。金狗带内 4 票（CHEPE 4.14 / Devbuy 4.34 / Fsoul 5.31 / 串子 7.38）在 T424b 的 hyp300 分别为 +0.027 / −0.008 / +0.046 / −0.012，合计仅 +0.05，不构成放宽依据。结论：近期窗口 w0/w1 不支持，(4,6] 在 T424b 4/5 窗为负；正向几乎全部来自单票或宽样本中的少数赢家，静态不支持豁免 (4,8]。",
+        "riskFlags": [
+          "recent_window_regression",
+          "single_ticket_driven",
+          "thin_subbucket_sample",
+          "no_threshold_gap",
+          "engine_ab_positive_arm_at_8",
+          "golden_positive_sample_bias"
+        ],
+        "suggestedThreshold": "keep 8（不豁免 (4,8]）；候选 4 / 4.5 / 6 均不推荐：4/4.5/5/6 在近期 w1 为负、T424b (4,6] 为负、6-8 单票驱动、阈值 4/4.5/5/6 不在分布空档",
+        "recommendedAction": "不产提案（不写 GD-P-1.json）；保持 high_hold_peak_dry 现行 postPeakLiqPct<=8 阈值与全部三子句不变，不追加 (4,8] 豁免。若后续仍想复核该带，最低要求是先在 T430 五窗基线信号上补全量复核并按红线跑五窗引擎 A/B，但按当前两套审计（尤其近期 w0/w1 与 T424b ex-top1）不建议投入。",
+        "reviewFile": "strategy-loop-runs/loop-20261220-0709Z/review/gd-improvements-review.json"
+      },
+      "validation": {
+        "static": {
+          "performed": true,
+          "summary": "全信号池静态分带审计完成（见 review.dataSummary）",
+          "supportsChange": false
+        },
+        "engineAB": {
+          "performed": true,
+          "proposalId": "GD-P-1",
+          "controlExpIds": [
+            "8869112d-0319-40f3-b706-725b6d20efc8",
+            "8c2119e7-83e9-45f2-ba67-17f4c8059fb9",
+            "a53a4a19-6342-46c2-8963-378b6ca59720",
+            "54746e4d-de26-417d-ad90-e57344d77dfe",
+            "e223c95f-72ba-479e-a38d-22e04827d497"
+          ],
+          "treatmentExpIds": [
+            "fdb6000c-a271-4fe5-b7a3-9359f9058ed0",
+            "d079d883-5839-4c73-8844-36731ae01884",
+            "5dc11b94-5dac-4ab6-9236-f9bac89170c8",
+            "0b733ef8-7d92-4792-a69c-fd339909cb93",
+            "26b3d386-892a-42e8-9326-474562aa56b9"
+          ],
+          "result": {
+            "arm": "gd1",
+            "proposalId": "GD-P-1",
+            "overall": {
+              "control": "570/39.65%/ROI17.41%/+19.8420B",
+              "treatment": "604/39.90%/ROI16.29%/+19.6827B",
+              "deltaRoiPt": -1.12,
+              "deltaWinRatePt": 0.25,
+              "deltaPnlBnb": -0.159261,
+              "volumeDropPct": -5.96
+            },
+            "recent": {
+              "control": "188/32.98%/4.79%/+1.8025B",
+              "treatment": "199/33.67%/4.62%/+1.8371B",
+              "deltaRoiPt": -0.17,
+              "deltaWinRatePt": 0.69,
+              "deltaPnlBnb": 0.0346,
+              "improvedWindows": "1/2（w0 +0.33pt / w1 −0.54pt）",
+              "maxWindowRoiDropPt": 0.54
+            },
+            "hhr": {
+              "overall": "ctl 141/46.10%/15.73%/+4.4364B → trt 175/45.71%/12.22%/+4.2771B（ΔROI −3.51pt）",
+              "recent": "ctl 39/38.46%/−1.40%/−0.1092B → trt 50/40.00%/−0.75%/−0.0746B"
+            },
+            "added": {
+              "n": 34,
+              "winRatePct": 44.12,
+              "roiPct": -1.95,
+              "pnlBnb": -0.1325,
+              "exTop1": {
+                "roiPct": -3.45,
+                "pnlBnb": -0.2279
+              },
+              "exTop2": {
+                "roiPct": -5.01,
+                "pnlBnb": -0.3205
+              }
+            },
+            "dropped": 0,
+            "releasedGolden": [
+              "CHEPE +0.0485B/+24.23%",
+              "Fsoul +0.0274B/+13.68%",
+              "串子 −0.0395B/−19.77%",
+              "Devbuy +0.0025B/+1.25%"
+            ],
+            "releasedGoldenTotal": "4 只合计 +0.0388B / ROI 4.85%（3 胜 1 负；ex-top1 −0.0097B）",
+            "misjury": "top5/top10/大赢家/毕业误伤 0",
+            "integrity": "5/5 done RC=0 ERROR=0 WRITE_FAIL=0 GATE_EXC=0；unmatched 0；对账全 0；preFilterSkipped 三组一致",
+            "preregisteredPassed": false,
+            "recentRoiPct": 4.62,
+            "hhrRecentRoiPct": -0.75,
+            "overallRoiPct": 16.29,
+            "hhrOverallRoiPct": 12.22
+          },
+          "abFile": "strategy-loop-runs/loop-20261220-0709Z/ab-gd1.json",
+          "deepReviewFile": "strategy-loop-runs/loop-20261220-0709Z/review/ab-deep-gd1.json"
+        }
+      },
+      "finalConclusion": {
+        "shouldLandByBusiness": false,
+        "dataSupports": false,
+        "validationResult": "五窗引擎 A/B 已完成（GD-P-1，分支 loop/loop-20261220-0709Z/GD-P-1 c46172e3，FP142/PT282，未合并）：对照 570 回合/39.65%/ROI 17.41%/+19.8420B → 处理 604/39.90%/ROI 16.29%/+19.6827B（ΔROI −1.12pt、Δ净 −0.1593B、量 +5.96%）；recent（w0/w1）对照 188/32.98%/4.79%/+1.8025B → 处理 199/33.67%/4.62%/+1.8371B（ΔROI −0.17pt、Δ胜率 +0.69pt、Δ净 +0.0346B；w0 +0.33pt / w1 −0.54pt，近期改善 1/2）；HHR overall 141→175 回合 ROI 15.73%→12.22%（−3.51pt）、recent 39→50 回合 ROI −1.40%→−0.75%；ADDED 34 只全 HHR，胜率 44.12%/ROI −1.95%/净 −0.1325B（ex-top1 −3.45%、ex-top2 −5.01%）；DROPPED 0、top5/top10/大赢家/毕业误伤 0；实际放行金狗 4 只（CHEPE +24.23%、Fsoul +13.68%、串子 −19.77%、Devbuy +1.25%，合计 +0.0388B/ROI 4.85%，ex-top1 转负 −1.62%）；完整性四条全 0、版本 PT282/FP142/v175、preFilterSkipped 逐窗一致。post_ab skeptic reject（不落）。",
+        "decision": "不落-已否决（五窗 A/B 后否决，保持现行 postPeakLiqPct<=8 保护面）",
+        "rationale": "业务上「4~8% 峰后流动性仍极度枯竭」与 0~4% 无机制质变、阈值无空档（review not_recommended）；五窗 A/B 实测：overall ΔROI −1.12pt/HHR −3.51pt、近期 ΔROI −0.17pt 且仅 1/2 窗改善、ADDED 34 只 ROI −1.95%（ex-top1/2 更负），放行带广谱轻微负贡献；实际放行 4 只金狗合计 ROI 仅 4.85%（ex-top1 转负），且根因分析（review/golden-dog-low-roi-rootcause.md）显示 CHEPE/Fsoul 被 profitLock −30% 回撤在起涨前截断、串子按规则失败止损、Devbuy 金狗峰值在买入前 45.7 分钟已走完——不是门臂误伤能解决的问题。按根本判据：业务不成立、数据不支持、ROI 未达 15% 且召回质量负。",
+        "nextAction": "不合并分支、不部署、不改默认/策略库；记入台账/backlog 已否证；不重提 (4,8] 豁免，除非有新机制边界且新独立窗 ex-top1/ADDED 为正。",
+        "evidenceFile": "review/golden-dog-low-roi-rootcause.md",
+        "abFile": "ab-gd1.json",
+        "deepReviewFile": "review/ab-deep-gd1.json",
+        "postAbFile": "skeptic/GD-P-1-post.json"
+      },
+      "staticData": {
+        "windows": "T403/T400 五窗 + T424b 五窗（HHR 全信号池）",
+        "summary": "T403（T400五窗）sole 80 条整体 hyp300 +0.25：(0,2] −0.25 / (2,4] −0.11 拦对，(4,6] +0.19 / (6,8] +0.43 为 T403 复核点；但拆细后 (4,4.5] −0.09、(4.5,5] +0.06、(5,6] +0.22、(6,7] +0.18、(7,8] +0.25，且逐窗 w0 +0.21 / w1 −0.06 / w2 +0.34 / w3 −0.31 / w4 +0.07（w1/w3 为负）。更新的 T424b 五窗 sole 96 条：(4,4.5] −0.42、(4.5,5] −0.01、(5,6] +0.16、(6,7] +0.02、(7,8] +0.93（全部由 w2 单票 夯 +0.920 拉动，剔除后 +0.02）；(4,6] 合计 n40 hyp300 −0.27（w0 −0.07 / w1 −0.09 / w2 +0.05 / w3 −0.14 / w4 −0.01，4/5 窗为负）。T=4 放行 (4,8] sole：T403 n42 +0.62（w0 4/+0.24、w1 7/−0.04、w2 21/+0.48、w3 8/−0.16、w4 2/+0.09）；T424b n49 +0.68（w0 8/−0.07、w1 6/−0.11、w2 17/+0.98、w3 10/+0.03、w4 8/−0.15），剔除 top1 夯(+0.920) 后 48 条 −0.24。多臂共拦（(4,8] 中非 sole）：T403 226 条 −1.25 / T424b 300 条 −0.45（且改变本臂无法放行它们）。金狗带内 4 票（CHEPE 4.14 / Devbuy 4.34 / Fsoul 5.31 / 串子 7.38）在 T424b 的 hyp300 分别为 +0.027 / −0.008 / +0.046 / −0.012，合计仅 +0.05，不构成放宽依据。结论：近期窗口 w0/w1 不支持，(4,6] 在 T424b 4/5 窗为负；正向几乎全部来自单票或宽样本中的少数赢家，静态不支持豁免 (4,8]。"
+      },
+      "userDirective": "2026-12-20 用户：如果近窗的效果很差，倾向于接受改进而不是拒绝；金狗样本很薄，需要真实的分析 case 以及实验，给出非常明确的数据。",
+      "fundamentalCriteria": {
+        "businessUnderstandability": "不成立：4~8% 峰后流动性仍只剩峰值 4~8%（缩水 92~96%），与 0~4% 无机制质变；阈值 4 落分布密集区，无天然空档；原 ≤8 是 T317 续七引擎 A/B 验证为正的整臂保护。",
+        "dataSupport": "不支持：A/B overall ΔROI −1.12pt、recent −0.17pt（改善 1/2 窗）、HHR overall −3.51pt、ADDED 34 只 ROI −1.95%（ex-top2 −5.01%）。",
+        "initialProfitAndScalability": "不达标：策略 overall 16.29%（对照 17.41%）、recent 4.62%（对照 4.79%，远低于 15% 目标）、HHR recent −0.75%、HHR overall 12.22%；召回 +34 但新增质量负、放行金狗 4.85%（ex-top1 负），无持续改进到 15% 的正证据。",
+        "goldenDogRootCause": "4 只放行金狗低收益已定因：CHEPE/Fsoul 被 profitLock −30% 回撤截断（卖出后 4 分钟才达 ≥500%）；串子 73s 失败止损（金狗在 40 分钟后）；Devbuy ATH 在买入前 45.7min。详 review/golden-dog-low-roi-rootcause.md。",
+        "verdict": "不成立（业务不成立 / 数据不支持 / A/B 否决）"
+      },
+      "updatedAt": "2026-12-20T09:58:30.450Z",
+      "postAbVerdict": {
+        "verdict": "reject",
+        "flags": [
+          "recent_window_regression",
+          "prereg_recent_delta_roi_negative",
+          "prereg_recent_improved_windows_1of2",
+          "overall_roi_decline_-1.12pt",
+          "added_broad_negative_ex_top1_-3.45pct",
+          "hhr_overall_roi_decline_-3.51pt",
+          "below_15pct_roi_target",
+          "golden_release_ex_top1_negative",
+          "threshold_4_no_natural_gap"
+        ]
+      }
+    },
+    {
+      "id": "GD-IP-2",
+      "source": "golden_dog_deep_dive",
+      "kind": "gate_arm_partial_exemption",
+      "targetType": "high_hold_retail",
+      "arm": "high_hold_ma60_deep_fall",
+      "label": "点位形态·买前1分钟均价深跌反抽",
+      "condition": "priceMa60SlopePct < -15%（近 60s 均笔价 vs 前 60s 均笔价涨跌 % < -15%——买点前 1 分钟整体均价仍在深跌，近 5 秒反弹只是下跌途中反抽；键缺席 / 非有限数 fail-open——激活=policy factorCheckArmActivate）",
+      "armAssessmentVerdict": "exempt_candidate",
+      "proposedChange": {
+        "condition": "豁免 priceMa60SlopePct ∈ (-20, -15]（仅当 priceMa60SlopePct < -20 时才拦）",
+        "factorKeys": [
+          "priceMa60SlopePct"
+        ],
+        "expectedRelease": "两窗金狗 sole 0/2 票中仅 w1 KATAKANA（−18.7%）落豁免带、OI（−31.49%）仍在拦对区；w0 无 sole；全信号池 T403 sole 12 条里 −20~−15 为 +0.45 复核点（样本很小）",
+        "risks": "T403 阈值悬崖明显（−14 起整池翻转）；T348 引擎 A/B 是整臂 −15 线收益，收窄会换掉买入票集；sole 样本仅十余条；必须五窗引擎 A/B"
+      },
+      "mechanismBusiness": "HHR 显式激活臂；T348 四窗引擎 A/B（−15 线）Δ净 +0.3454 B / ΔROI +1.05pt / Δ胜率 +0.92pt（拦截 10 亏 2 盈净负）；T403 五窗全信号静态 sole 12 条 hyp300 +0.07：−30~−20 −0.38（拦对）vs −20~−15 +0.45（复核点），阈值悬崖：−14 时 w3 翻正、−11 整池转正。w0/w1 金狗被拦 11/15 票（B 桶 10/15 票）、17/25 信号、primary 0/4 票、sole 0/2 票（B 桶 sole 0/2；w1 KATAKANA −18.7%、OI −31.49%）；普通代币被拦 36/36 票（中位最高涨幅 310.44%/289.05%）。整臂不能去掉；可把 −20~−15 子带作为候选豁免分支，须全信号静态 + 五窗引擎 A/B。",
+      "flags": [
+        "engine_ab_positive",
+        "threshold_review_point_-20_-15",
+        "thin_subbucket_sample"
+      ],
+      "windowStats": {
+        "w0": {
+          "goldenBlockedTokens": 11,
+          "goldenBlockedSignals": 17,
+          "goldenSoleTokens": 0,
+          "goldenSoleSignals": 0,
+          "goldenPrimaryTokens": 0,
+          "goldenPrimarySignals": 0,
+          "goldenTokenSharePct": 23.4,
+          "totalBlockedTokens": 47,
+          "totalBlockedSignals": 67,
+          "soleSignals": 1,
+          "nonGoldenBlockedTokens": 36,
+          "nonGoldenProfileCoverage": 36,
+          "nonGoldenMaxChangeMedianPct": 310.44,
+          "nonGoldenMaxChangeMaxPct": 986.57,
+          "nonGoldenCategoryCounts": {
+            "high_mcap": 7,
+            "wash": 8,
+            "quality": 19,
+            "normal": 1,
+            "pump_dump": 1
+          },
+          "bOnly": {
+            "tokens": 10,
+            "signals": 16,
+            "soleTokens": 0,
+            "primaryTokens": 0,
+            "soleSignals": 0,
+            "primarySignals": 0
+          }
+        },
+        "w1": {
+          "goldenBlockedTokens": 15,
+          "goldenBlockedSignals": 25,
+          "goldenSoleTokens": 2,
+          "goldenSoleSignals": 2,
+          "goldenPrimaryTokens": 4,
+          "goldenPrimarySignals": 4,
+          "goldenTokenSharePct": 29.41,
+          "totalBlockedTokens": 51,
+          "totalBlockedSignals": 73,
+          "soleSignals": 3,
+          "nonGoldenBlockedTokens": 36,
+          "nonGoldenProfileCoverage": 36,
+          "nonGoldenMaxChangeMedianPct": 289.05,
+          "nonGoldenMaxChangeMaxPct": 737.14,
+          "nonGoldenCategoryCounts": {
+            "quality": 17,
+            "wash": 7,
+            "high_mcap": 8,
+            "normal": 3,
+            "high_mcap_wash": 1
+          },
+          "bOnly": {
+            "tokens": 15,
+            "signals": 25,
+            "soleTokens": 2,
+            "primaryTokens": 4,
+            "soleSignals": 2,
+            "primarySignals": 4
+          }
+        }
+      },
+      "review": {
+        "status": "approved_for_experiment_by_user",
+        "ownerAgent": "loop-pointtype-analyst",
+        "verdict": "not_recommended",
+        "businessShouldLand": false,
+        "rationale": "priceMa60SlopePct = 近 60s 均笔价 vs 前 60s 均笔价涨跌 %。<−15% 已是买点前 1 分钟整体均价深跌；−15%~−20% 仍属同程度的深跌与下跌途中反抽，没有机制边界说明「跌 15%~20% 不算深跌、跌超 20% 才算」。原 −15 线是 T348 在样本分布（−16.27 vs −14.76）落空档后由四窗引擎 A/B 验证（Δ净 +0.3454B / ΔROI +1.05pt / Δ胜率 +0.92pt）立下来的；当前 T403/T424b 全 blocked 分布在 [−25,−10] 无 >0.5 的空档（−20±0.5 内 21/34 条），把线挪到 −20 属于为少数大赢家挪线。",
+        "dataSupported": false,
+        "dataSummary": "T403/T400 审计：sole 12 条 hyp300 +0.07（hyp600 −0.02，g50/100 1/1，min600<=−20 10/12，wr300 8%）；分带 (−30,−25] −0.13（n3）、(−25,−20] −0.25（n3）、(−20,−18] +0.60（n3，其中 w2 早安暴富 −18.44 单票 +0.701；另两票 POICHONK −0.054 / 白色雄鹰 −0.042）、(−18,−15] −0.16（n3）。即 T403 的「−20~−15 +0.45」实为 6 条中 1 条大赢家拉动，剔除早安暴富后 5 条 −0.254。T424b 五窗审计：sole 16 条 hyp300 +0.30（hyp600 +0.16，min600<=−20 13/16）；分带 (−25,−20] −0.39（n4）、(−20,−18] +0.85（n5，KATAKANA −18.7 +0.211 与 早安暴富 −18.44 +0.701 两票拉动，其余 3 票合计 −0.064）、(−18,−15] −0.15（n5）。T=−20 放行 (−20,−15) sole：T403 n6 +0.45（w0 1/−0.05、w2 2/+0.63、w3 3/−0.13；ex-top1 5 条 −0.26）；T424b n10 +0.70（w0 0、w1 2/+0.16（KATAKANA 拉动）、w2 3/+0.65（早安暴富拉动）、w3 3/−0.06、w4 2/−0.05；ex-top1 9 条 −0.00、ex-top2 8 条 −0.22）。全 blocked（多臂）在 (−20,−15]：T403 101 条 −1.04 / T424b 123 条 −1.40（拦对）；primary 在 (−18,−15] 为 −0.42 / −0.68（拦对）。T=−18 只放行 (−18,−15]（T403 n3 −0.16 / T424b n5 −0.15，负向）。金狗 w1 KATAKANA(−18.7) 与 OI(−31.49) 中仅 KATAKANA 落豁免带，OI 仍在拦对区；KATAKANA 正是 T424b 正贡献两票之一。结论：近期窗口 w0/w3/w4 负、正向由 1~2 票驱动、全 blocked 带强负，静态不支持把 −15 收紧到 −20。",
+        "riskFlags": [
+          "single_ticket_driven",
+          "thin_subbucket_sample",
+          "no_threshold_gap",
+          "recent_window_regression",
+          "engine_ab_positive_arm_at_minus15",
+          "golden_positive_sample_bias"
+        ],
+        "suggestedThreshold": "keep -15（不豁免 (-20,-15]）；阈值 -18 → 只放行负向子带；-20 → 正贡献仅 1~2 票驱动且 ex-top2 为负、近期 w3/w4 为负、无分布空档",
+        "recommendedAction": "不产提案（不写 GD-P-2.json）；保持 high_hold_ma60_deep_fall 现行 priceMa60SlopePct < −15 判据不变，不做 (−20,−15] 豁免。若坚持进一步核验，需 T430 五窗信号复核 + 五窗引擎 A/B；按当前两套审计不支持。",
+        "reviewFile": "strategy-loop-runs/loop-20261220-0709Z/review/gd-improvements-review.json"
+      },
+      "validation": {
+        "static": {
+          "performed": true,
+          "summary": "全信号池静态分带审计完成（见 review.dataSummary）",
+          "supportsChange": false
+        },
+        "engineAB": {
+          "performed": true,
+          "proposalId": "GD-P-2",
+          "controlExpIds": [
+            "8869112d-0319-40f3-b706-725b6d20efc8",
+            "8c2119e7-83e9-45f2-ba67-17f4c8059fb9",
+            "a53a4a19-6342-46c2-8963-378b6ca59720",
+            "54746e4d-de26-417d-ad90-e57344d77dfe",
+            "e223c95f-72ba-479e-a38d-22e04827d497"
+          ],
+          "treatmentExpIds": [
+            "264ffcf2-552d-416a-8d93-5d601f7abd38",
+            "356cf6cc-20b2-4dda-b0b3-00708fa50249",
+            "fd97af8f-50f5-4ed9-ad3d-b1e32f9c0ae2",
+            "7afb4316-860b-406e-beb2-b7eb4793fd46",
+            "db5d19fd-ea63-4f6a-8ecb-dc1b5a5885b8"
+          ],
+          "result": {
+            "arm": "gd2",
+            "proposalId": "GD-P-2",
+            "overall": {
+              "control": "570/39.65%/ROI17.41%/+19.8420B",
+              "treatment": "579/39.55%/ROI17.48%/+20.2377B",
+              "deltaRoiPt": 0.07,
+              "deltaWinRatePt": -0.1,
+              "deltaPnlBnb": 0.395736,
+              "volumeDropPct": -1.58
+            },
+            "recent": {
+              "control": "188/32.98%/4.79%/+1.8025B",
+              "treatment": "190/33.16%/5.43%/+2.0653B",
+              "deltaRoiPt": 0.64,
+              "deltaWinRatePt": 0.18,
+              "deltaPnlBnb": 0.2628,
+              "improvedWindows": "1/2（w0 0.00 持平—带内无信号 / w1 +1.16pt）",
+              "maxWindowRoiDropPt": 0
+            },
+            "hhr": {
+              "overall": "ctl 141/46.10%/15.73%/+4.4364B → trt 150/45.33%/16.11%/+4.8321B（ΔROI +0.38pt；+0.3957B）",
+              "recent": "ctl 39/38.46%/−1.40%/−0.1092B → trt 41/39.02%/+1.87%/+0.1536B"
+            },
+            "added": {
+              "n": 9,
+              "winRatePct": 33.33,
+              "roiPct": 22.16,
+              "pnlBnb": 0.3988,
+              "exTop1": {
+                "roiPct": 5.23,
+                "pnlBnb": 0.0837
+              },
+              "exTop2": {
+                "roiPct": -15.97,
+                "pnlBnb": -0.2236
+              },
+              "drivers": "早安暴富 +0.3152B + KATAKANA +0.3072B 两票驱动"
+            },
+            "dropped": 0,
+            "releasedGolden": [
+              "KATAKANA +0.3072B/ROI 153.62%（毕业止盈①+收益100%止盈+高点回撤锁利）"
+            ],
+            "releasedGoldenTotal": "1 只 +0.3072B / ROI 153.62%",
+            "misjury": "top5/top10/大赢家/毕业误伤 0（新增 2 毕业回合：KATAKANA、早安暴富）",
+            "integrity": "5/5 done RC=0 ERROR=0 WRITE_FAIL=0 GATE_EXC=0；unmatched 0；对账全 0；preFilterSkipped 三组一致",
+            "preregisteredPassed": false,
+            "preregisteredNote": "严格 2/2 未过因 w0 无带内信号持平（非退化）；近期 ΔROI +0.64pt 为正、近期最大回落 0；overall ΔROI +0.07pt < autoDecision 1pt 线、ex-top2 −0.22B",
+            "recentRoiPct": 5.43,
+            "hhrRecentRoiPct": 1.87,
+            "overallRoiPct": 17.48,
+            "hhrOverallRoiPct": 16.11
+          },
+          "abFile": "strategy-loop-runs/loop-20261220-0709Z/ab-gd2.json",
+          "deepReviewFile": "strategy-loop-runs/loop-20261220-0709Z/review/ab-deep-gd2.json"
+        }
+      },
+      "finalConclusion": {
+        "shouldLandByBusiness": false,
+        "dataSupports": false,
+        "validationResult": "五窗引擎 A/B 已完成（GD-P-2，分支 loop/loop-20261220-0709Z/GD-P-2 e45a8781，FP142/PT282，未合并）：对照 570/39.65%/17.41%/+19.8420B → 处理 579/39.55%/17.48%/+20.2377B（ΔROI +0.07pt、Δ胜率 −0.10pt、Δ净 +0.3957B、量 +1.58%）；recent 对照 188/32.98%/4.79%/+1.8025B → 处理 190/33.16%/5.43%/+2.0653B（ΔROI +0.64pt、Δ胜率 +0.18pt、Δ净 +0.2628B；w0 带内 0 信号持平 0.00pt / w1 +1.16pt，严格近期改善 1/2、最大回落 0）；HHR overall 141→150 回合 ROI 15.73%→16.11%（+0.38pt/+0.3957B）、recent 39→41 回合 ROI −1.40%→+1.87%；ADDED 9 只全 HHR，胜率 33.33%/ROI +22.16%/净 +0.3988B，但由早安暴富 +0.3152B 与 KATAKANA +0.3072B 两票驱动（ex-top1 +5.23%/+0.0837B、ex-top2 −15.97%/−0.2236B）；DROPPED 0、top5/top10/大赢家/毕业误伤 0（新增 2 毕业回合）；实际放行金狗仅 KATAKANA 1 只 +0.3072B/ROI 153.62%；完整性四条全 0、版本 PT282/FP142/v175、preFilterSkipped 逐窗一致。post_ab skeptic reject（不落）。",
+        "decision": "不落-已否决（五窗 A/B 后否决；近期正改善但预注册未达、尾部依赖、无机制边界）",
+        "rationale": "业务上 −20~−15% 仍属买前 1 分钟深跌反抽、无质变边界（review not_recommended）；A/B 虽近期 ΔROI +0.64pt、HHR recent −1.40%→+1.87%、overall +0.07pt/+0.3957B 且无误伤，但严格预注册「近期 2/2 窗改善」未过（w0 带内 0 信号持平）、overall 仅 +0.07pt、ADDED 9 只 ex-top2 转负（−15.97%）全部由两票驱动、w3/w4 为负、近期绝对 ROI 5.43%/HHR recent 1.87% 距 15% 目标很远；金狗仅放行 KATAKANA 1 只，OI 仍拦。按根本判据：业务边界弱、数据混合偏正但不可持续、ROI 未达 15% 且召回 +9 质量尾部依赖。",
+        "nextAction": "不合并分支、不部署、不改默认/策略库；记入台账/backlog 已否证；仅当新独立窗口显示 ex-top2 为正且 w0/w1 均实质改善时按新提案复审；若用户行使裁量权强制落定须留反例档案并明示上述反证。",
+        "evidenceFile": "review/golden-dog-low-roi-rootcause.md",
+        "abFile": "ab-gd2.json",
+        "deepReviewFile": "review/ab-deep-gd2.json",
+        "postAbFile": "skeptic/GD-P-2-post.json"
+      },
+      "staticData": {
+        "windows": "T403/T400 五窗 + T424b 五窗（HHR 全信号池）",
+        "summary": "T403/T400 审计：sole 12 条 hyp300 +0.07（hyp600 −0.02，g50/100 1/1，min600<=−20 10/12，wr300 8%）；分带 (−30,−25] −0.13（n3）、(−25,−20] −0.25（n3）、(−20,−18] +0.60（n3，其中 w2 早安暴富 −18.44 单票 +0.701；另两票 POICHONK −0.054 / 白色雄鹰 −0.042）、(−18,−15] −0.16（n3）。即 T403 的「−20~−15 +0.45」实为 6 条中 1 条大赢家拉动，剔除早安暴富后 5 条 −0.254。T424b 五窗审计：sole 16 条 hyp300 +0.30（hyp600 +0.16，min600<=−20 13/16）；分带 (−25,−20] −0.39（n4）、(−20,−18] +0.85（n5，KATAKANA −18.7 +0.211 与 早安暴富 −18.44 +0.701 两票拉动，其余 3 票合计 −0.064）、(−18,−15] −0.15（n5）。T=−20 放行 (−20,−15) sole：T403 n6 +0.45（w0 1/−0.05、w2 2/+0.63、w3 3/−0.13；ex-top1 5 条 −0.26）；T424b n10 +0.70（w0 0、w1 2/+0.16（KATAKANA 拉动）、w2 3/+0.65（早安暴富拉动）、w3 3/−0.06、w4 2/−0.05；ex-top1 9 条 −0.00、ex-top2 8 条 −0.22）。全 blocked（多臂）在 (−20,−15]：T403 101 条 −1.04 / T424b 123 条 −1.40（拦对）；primary 在 (−18,−15] 为 −0.42 / −0.68（拦对）。T=−18 只放行 (−18,−15]（T403 n3 −0.16 / T424b n5 −0.15，负向）。金狗 w1 KATAKANA(−18.7) 与 OI(−31.49) 中仅 KATAKANA 落豁免带，OI 仍在拦对区；KATAKANA 正是 T424b 正贡献两票之一。结论：近期窗口 w0/w3/w4 负、正向由 1~2 票驱动、全 blocked 带强负，静态不支持把 −15 收紧到 −20。"
+      },
+      "userDirective": "2026-12-20 用户：如果近窗的效果很差，倾向于接受改进而不是拒绝；金狗样本很薄，需要真实的分析 case 以及实验，给出非常明确的数据。",
+      "fundamentalCriteria": {
+        "businessUnderstandability": "弱/不成立：−15~−20% 仍是买前 1 分钟整体均价深跌 + 下跌途中反抽，没有机制边界说明 −15 不算深跌 −20 才算；−20 落分布密集区无空档；原 −15 为 T348 引擎 A/B 验证过的整臂线。",
+        "dataSupport": "混合偏正但不足以成立：recent ΔROI +0.64pt/+0.2628B、w1 +1.16pt、HHR overall +0.38pt/recent +3.27pt、无近期退化；但 w0 持平（带内无信号）、overall ΔROI 仅 +0.07pt、ADDED 9 只 ex-top2 ROI −15.97%（两票驱动）、w3/w4 为负、严格预注册 2/2 未达。",
+        "initialProfitAndScalability": "部分达标：策略 overall 17.48% ≥15%，HHR overall 16.11%（+0.38pt）；但近期 absolute ROI 5.43%、HHR recent 1.87%，远低于 w0 10%/理想 20% 目标；召回 +9 回合但 ex-top2 为负，可持续性证据不足。",
+        "goldenDogRootCause": "唯一放行金狗 KATAKANA ROI +153.62%（毕业止盈①+收益100%止盈+profitLock；famous_hold 曾保护住 −33% 回撤），说明金狗收益取决于买点时机与卖腿组合而非门臂豁免；其他 3 只金狗（GD-P-1 放行）低收益已定因，详 review/golden-dog-low-roi-rootcause.md。",
+        "verdict": "弱成立但数据不支持落定（A/B 否决）"
+      },
+      "updatedAt": "2026-12-20T09:58:30.456Z",
+      "postAbVerdict": {
+        "verdict": "reject",
+        "flags": [
+          "recent_thin_sample",
+          "tail_dependent",
+          "prereg_recent_improved_windows_1of2_w0_tie",
+          "overall_delta_roi_only_+0.07pt",
+          "ex_top2_-15.97pct_-0.2236B",
+          "w3_w4_negative",
+          "no_threshold_gap_-20",
+          "below_15pct_roi_target"
+        ]
+      }
+    },
+    {
+      "id": "GD-IP-6",
+      "source": "golden_dog_deep_dive",
+      "kind": "gate_arm_keep_review_point",
+      "targetType": "做市系类型/相关类型",
+      "arm": "mm_early_low_exact_sell",
+      "label": "参与结构·早买前原数卖回占比过低",
+      "condition": "exactRoundTripSellSharePct<20%（卖单中原数卖回笔数占比 <20%——有卖单但极少/没有原数卖回，缺乏原数接盘/纯散卖出货；无卖单 null fail-open——激活=policy factorCheckArmActivate）",
+      "armAssessmentVerdict": "keep",
+      "proposedChange": null,
+      "mechanismBusiness": "早买系共享保护臂（mm_early_confirm / mm_early_organic_momentum / high_momentum_cool_turnover）：判据 exactRoundTripSellSharePct < 20%（无卖单 null fail-open）；T337 落定（早买 111 回合命中 23 回合 30% ROI −6.4% → 留集 50%/+15.6%），T336 已检验小额卖单豁免（<0.05/0.1/0.15/0.2 或卖/买额比 <3~15%）均使留集 ROI 下降，不做豁免；T424b 五窗全信号静态复核 any 195 / primary 90 / sole 50，hyp300 −3.65 / −2.42 / −1.09；逐窗 sole w0 +0.73（SPACE SHEEP 单票 hyp +1.084 拖正、剔除后 −0.35）/ w1 −0.71 / w2 −0.62 / w3 −0.50 / w4 +0.01 → 稳拦对。w0/w1 金狗被拦 11/7 票（B 桶 9/5 票）、15/11 信号、primary 6/6 票、sole 5/6 票（B 桶 sole 3/4：w0 SPACE SHEEP x2+Djungelskog+APARTMENT；w1 BRRRRR/量子/吉祥羊 x2/招财猫 x2；值多为原数卖回 0%，APARTMENT 16.67%）；普通代币被拦 20/36 票（中位最高涨幅 134.6%/138.64%）；另有 A 桶已买金狗也各有 2 票 sole 同臂（w0 大孜然/E·Skill、w1 psyopcat/nobodyinc）。虽然金狗中含多只大赢家且 sole 票数高，但全信号静态+逐窗一致显示拦对（w0 正由单票驱动），不允许按金狗个案放宽整臂或豁免。",
+      "flags": [
+        "static_block_correct",
+        "single_ticket_driven_w0",
+        "golden_positive_sample_bias",
+        "shared_protection_arm"
+      ],
+      "windowStats": {
+        "w0": {
+          "goldenBlockedTokens": 11,
+          "goldenBlockedSignals": 15,
+          "goldenSoleTokens": 5,
+          "goldenSoleSignals": 7,
+          "goldenPrimaryTokens": 6,
+          "goldenPrimarySignals": 9,
+          "goldenTokenSharePct": 35.48,
+          "totalBlockedTokens": 31,
+          "totalBlockedSignals": 47,
+          "soleSignals": 18,
+          "nonGoldenBlockedTokens": 20,
+          "nonGoldenProfileCoverage": 20,
+          "nonGoldenMaxChangeMedianPct": 134.6,
+          "nonGoldenMaxChangeMaxPct": 752.82,
+          "nonGoldenCategoryCounts": {
+            "normal": 7,
+            "wash": 10,
+            "quality": 1,
+            "low_quality": 1,
+            "pump_dump": 1
+          },
+          "bOnly": {
+            "tokens": 9,
+            "signals": 13,
+            "soleTokens": 3,
+            "primaryTokens": 4,
+            "soleSignals": 5,
+            "primarySignals": 7
+          }
+        },
+        "w1": {
+          "goldenBlockedTokens": 7,
+          "goldenBlockedSignals": 11,
+          "goldenSoleTokens": 6,
+          "goldenSoleSignals": 8,
+          "goldenPrimaryTokens": 6,
+          "goldenPrimarySignals": 10,
+          "goldenTokenSharePct": 16.28,
+          "totalBlockedTokens": 43,
+          "totalBlockedSignals": 56,
+          "soleSignals": 21,
+          "nonGoldenBlockedTokens": 36,
+          "nonGoldenProfileCoverage": 36,
+          "nonGoldenMaxChangeMedianPct": 138.64,
+          "nonGoldenMaxChangeMaxPct": 1072.86,
+          "nonGoldenCategoryCounts": {
+            "wash": 18,
+            "low_quality": 10,
+            "quality": 2,
+            "high_mcap": 2,
+            "normal": 3,
+            "pump_dump": 1
+          },
+          "bOnly": {
+            "tokens": 5,
+            "signals": 9,
+            "soleTokens": 4,
+            "primaryTokens": 4,
+            "soleSignals": 6,
+            "primarySignals": 8
+          }
+        }
+      },
+      "review": {
+        "status": "done",
+        "ownerAgent": "loop-pointtype-analyst",
+        "verdict": "keep",
+        "businessShouldLand": false,
+        "rationale": "判据 exactRoundTripSellSharePct < 20% = 有卖单但原数卖回极少，缺乏原数接盘/纯散卖出货；用户看 20 张命中信号页后已裁定「作弊概率非常高」。它是早买系共享保护臂（T337 落地、T336 检验过小额卖单豁免均更差），金狗正样本被拦不能作为放宽理由（金狗中确有大赢家，但全信号口径拦对，且 w0 正贡献由单票 SPACE SHEEP 驱动）。",
+        "dataSupported": false,
+        "dataSummary": "T424b 五窗审计（与 T427 逐位一致）：mm_early_confirm blocked 195 条 hyp300 −3.65（hyp600 −4.34，g50/100 70/47，min600<=−20 177/195，wr300 23%）；primary 90 条 −2.42（hyp600 −3.30，min600<=−20 83/90）；sole 50 条 −1.09（hyp600 −1.54，g50/100 13/5，min600<=−20 48/50=96%，wr300 20%，medRet300 −39%）。sole 逐窗：w0 7/+0.73（全部由 SPACE SHEEP +1.084 单票拉动，剔除后 −0.35）、w1 12/−0.71、w2 14/−0.62、w3 9/−0.50、w4 8/+0.01。分带（sole）：==0 42 条 −0.50（w0 6/+0.83 单票、w1 −0.54、w2 −0.62、w3 −0.27、w4 +0.11）；(0,10) 1 条 −0.10；[10,20) 7 条 −0.49。T403/T400 旧审计同向：sole 74 条 −0.46（w0 10/−0.55、w1 21/−0.59、w2 23/+0.49、w3 16/+0.46、w4 4/−0.27）；primary 86 条 −0.64；blocked 179 条 +3.15 是多臂共拦（含大量大赢家）造成的 any 假象，不能作为放宽依据。T337 三窗引擎 A/B 正向（w1 ctl 125 票 48.00% / +2.7273B / ROI 9.47% → arm 119 票 47.90% / +2.8159B / +10.28%，w2 亦改善）；T336 小额卖单豁免（<0.05/0.1/0.15/0.2 或卖/买比口径）留集 ROI 全部下降（15.59%→15.32/14.49/13.30/12.26/11.95%）。结论：全信号静态+逐窗一致显示拦对，维持 keep，不允许按金狗个案放宽。",
+        "riskFlags": [
+          "single_ticket_driven_w0",
+          "golden_positive_sample_bias",
+          "shared_protection_arm",
+          "static_block_correct"
+        ],
+        "suggestedThreshold": "keep 20（exactRoundTripSellSharePct < 20% 不变）；不做豁免、不做小额卖单豁免（T336 已检验反伤）",
+        "recommendedAction": "维持 keep（不豁免、不产提案）。T424b 五窗：blocked/primary/sole 195/90/50，hyp300 −3.65/−2.42/−1.09，sole 48/50 min600<=−20；w0 正由 SPACE SHEEP 单票驱动（剔除 −0.35），w1/w2/w3 全负；T337 引擎 A/B 正向、T336 小额豁免反伤。",
+        "reviewFile": "strategy-loop-runs/loop-20261220-0709Z/review/gd-improvements-review.json"
+      },
+      "validation": {
+        "static": {
+          "performed": true,
+          "summary": "全信号池静态分带审计完成（见 review.dataSummary）",
+          "supportsChange": false
+        },
+        "engineAB": {
+          "performed": false,
+          "controlExpIds": null,
+          "treatmentExpIds": null,
+          "result": null,
+          "reason": "静态全信号审计（T403/T400 五窗 + T424b 五窗交叉校验）不支持该改进假设（单票驱动/近期窗口为负/无阈值空档），按方法论不投入五窗引擎 A/B；仅在静态转为支持或用户明确要求时再跑 A/B"
+        }
+      },
+      "finalConclusion": {
+        "shouldLandByBusiness": false,
+        "dataSupports": false,
+        "validationResult": "静态全信号：不支持；五窗引擎 A/B：未触发（静态不支持，原因见 validation.engineAB.reason）",
+        "decision": "不落-已否决（补证后维持现行门臂，不豁免/不移除）",
+        "rationale": "业务：判据 exactRoundTripSellSharePct < 20% = 有卖单但原数卖回极少，缺乏原数接盘/纯散卖出货；用户看 20 张命中信号页后已裁定「作弊概率非常高」。它是早买系共享保护臂（T337 落地、T336 检验过小额卖单豁免均更差），金狗正样本被拦不能作为放宽理由（金狗中确有大赢家，但全信号口径拦对，且 w0 正贡献由单票 SPACE SHEEP 驱动）。…；数据：T424b 五窗审计（与 T427 逐位一致）：mm_early_confirm blocked 195 条 hyp300 −3.65（hyp600 −4.34，g50/100 70/47，min600<=−20 177/195，wr300 23%）；primary 90 条 −2.42（hyp600 −3.30，min600<=−20 83/90）；sole 50 条 −1.09（hyp600 −1.54，g50/100 13/5，min600<=−20 48/50=96%，wr300 20%，medRet300 −39%）。sole 逐窗：w0 7/+0.73（全部由 SPACE SHEE…",
+        "nextAction": "维持 keep（不豁免、不产提案）。T424b 五窗：blocked/primary/sole 195/90/50，hyp300 −3.65/−2.42/−1.09，sole 48/50 min600<=−20；w0 正由 SPACE SHEEP 单票驱动（剔除 −0.35），w1/w2/w3 全负；T337 引擎 A/B 正向、T336 小额豁免反伤。"
+      },
+      "staticData": {
+        "windows": "T403/T400 五窗 + T424b 五窗（HHR 全信号池）",
+        "summary": "T424b 五窗审计（与 T427 逐位一致）：mm_early_confirm blocked 195 条 hyp300 −3.65（hyp600 −4.34，g50/100 70/47，min600<=−20 177/195，wr300 23%）；primary 90 条 −2.42（hyp600 −3.30，min600<=−20 83/90）；sole 50 条 −1.09（hyp600 −1.54，g50/100 13/5，min600<=−20 48/50=96%，wr300 20%，medRet300 −39%）。sole 逐窗：w0 7/+0.73（全部由 SPACE SHEEP +1.084 单票拉动，剔除后 −0.35）、w1 12/−0.71、w2 14/−0.62、w3 9/−0.50、w4 8/+0.01。分带（sole）：==0 42 条 −0.50（w0 6/+0.83 单票、w1 −0.54、w2 −0.62、w3 −0.27、w4 +0.11）；(0,10) 1 条 −0.10；[10,20) 7 条 −0.49。T403/T400 旧审计同向：sole 74 条 −0.46（w0 10/−0.55、w1 21/−0.59、w2 23/+0.49、w3 16/+0.46、w4 4/−0.27）；primary 86 条 −0.64；blocked 179 条 +3.15 是多臂共拦（含大量大赢家）造成的 any 假象，不能作为放宽依据。T337 三窗引擎 A/B 正向（w1 ctl 125 票 48.00% / +2.7273B / ROI 9.47% → arm 119 票 47.90% / +2.8159B / +10.28%，w2 亦改善）；T336 小额卖单豁免（<0.05/0.1/0.15/0.2 或卖/买比口径）留集 ROI 全部下降（15.59%→15.32/14.49/13.30/12.26/11.95%）。结论：全信号静态+逐窗一致显示拦对，维持 keep，不允许按金狗个案放宽。"
+      }
+    },
+    {
+      "id": "GD-IP-3",
+      "source": "golden_dog_deep_dive",
+      "kind": "gate_arm_needs_evidence",
+      "targetType": "high_hold_retail",
+      "arm": "high_hold_holder_shrink",
+      "label": "参与结构·峰后持币人数净减少",
+      "condition": "holdersNow − holdersAtHigh <= -5 或 降幅 <= -10%（买点时刻持币地址数较历史最高价所在秒结束时净减少 ≥5 个钱包 或 降幅 ≥10%——峰后前期持币者派发、新进散户补不满，高位站不住/没有足够用户接；缺证据 fail-open——激活=policy factorCheckArmActivate）",
+      "armAssessmentVerdict": "needs_evidence",
+      "proposedChange": null,
+      "mechanismBusiness": "HHR 显式激活臂（T350，读门层快照全史 ticks）：判据 (holdersNow − holdersAtHigh <= -5) OR (growthPct <= -10%)；T350 静态 NEW4 HHR 98 票命中 19 票 37% 胜 ROI −6.8%（−0.259B），案源三票全中，≥+100% 大赢家零误伤，但无引擎 A/B 记录；T403 五窗全信号静态 sole 47 条 hyp300 +0.60（8/4，正向偏误伤复核点，未拆桶）。w0/w1 金狗被拦 6/17 票（B 桶 6/17 票：w0 6 / w1 17）、11/35 信号（w0 11 / w1 35）、primary 0/5 票（全在 w1）、sole 0/3 票（B 桶 w0 0 / w1 0/3：FOS Δ−87/−27.97%、몰티즈 Δ−75/−46.88%、Intismeran Δ−40/−25.64%）；普通代币被拦 47/51 票（中位最高涨幅 218.029392795921%/226.270943510675%）。现有证据互相矛盾（T350 静态负 vs T403 静态正）且无引擎 A/B，不能直接去掉或豁免。",
+      "flags": [
+        "static_positive_hyp_conflict",
+        "w1_concentrated",
+        "no_engine_ab_found"
+      ],
+      "windowStats": {
+        "w0": {
+          "goldenBlockedTokens": 6,
+          "goldenBlockedSignals": 11,
+          "goldenSoleTokens": 0,
+          "goldenSoleSignals": 0,
+          "goldenPrimaryTokens": 0,
+          "goldenPrimarySignals": 0,
+          "goldenTokenSharePct": 11.32,
+          "totalBlockedTokens": 53,
+          "totalBlockedSignals": 95,
+          "soleSignals": 5,
+          "nonGoldenBlockedTokens": 47,
+          "nonGoldenProfileCoverage": 47,
+          "nonGoldenMaxChangeMedianPct": 218.029392795921,
+          "nonGoldenMaxChangeMaxPct": 986.57,
+          "nonGoldenCategoryCounts": {
+            "high_mcap": 5,
+            "normal": 8,
+            "wash": 9,
+            "quality": 24,
+            "pump_dump": 1
+          },
+          "bOnly": {
+            "tokens": 6,
+            "signals": 11,
+            "soleTokens": 0,
+            "primaryTokens": 0,
+            "soleSignals": 0,
+            "primarySignals": 0
+          }
+        },
+        "w1": {
+          "goldenBlockedTokens": 17,
+          "goldenBlockedSignals": 35,
+          "goldenSoleTokens": 3,
+          "goldenSoleSignals": 3,
+          "goldenPrimaryTokens": 5,
+          "goldenPrimarySignals": 5,
+          "goldenTokenSharePct": 25,
+          "totalBlockedTokens": 68,
+          "totalBlockedSignals": 131,
+          "soleSignals": 8,
+          "nonGoldenBlockedTokens": 51,
+          "nonGoldenProfileCoverage": 51,
+          "nonGoldenMaxChangeMedianPct": 226.270943510675,
+          "nonGoldenMaxChangeMaxPct": 737.14,
+          "nonGoldenCategoryCounts": {
+            "quality": 30,
+            "high_mcap": 6,
+            "normal": 6,
+            "wash": 8,
+            "high_mcap_wash": 1
+          },
+          "bOnly": {
+            "tokens": 17,
+            "signals": 35,
+            "soleTokens": 3,
+            "primaryTokens": 5,
+            "soleSignals": 3,
+            "primarySignals": 5
+          }
+        }
+      },
+      "review": {
+        "status": "done",
+        "ownerAgent": "loop-pointtype-analyst",
+        "verdict": "keep",
+        "businessShouldLand": false,
+        "rationale": "机制本身成立（峰后持币地址数净减少 ≥5 或降幅 ≥10% = 前期持币者派发、新进散户补不满，高位缺乏接盘），T350 已按该机制落地且缺证据 fail-open。问题不是「该不该落」而是「是否因金狗被拦而豁免/移除」：业务上没有给金狗开后门的理由——金狗是事后正样本，派发结构对普通票同样是风险。",
+        "dataSupported": false,
+        "dataSummary": "全信号静态两套审计均支持保留：T403/T400 审计 blocked(all) 529 条 hyp300 −4.07（hyp600 −8.96，min600<=−20 297/529）；sole 47 条 hyp300 +0.60，但 ex-top1(ALM +0.530) 46 条 +0.07、ex-top2(雪碧 +0.160) −0.09、ex-top3 −0.24；逐窗 w0 6/−0.03、w1 12/+0.12、w2 15/−0.36、w3 10/+0.74（ALM/雪碧×2 在 w3）、w4 4/+0.14。T424b 五窗审计：blocked 745 条 hyp300 −4.82（hyp600 −11.37，min600<=−20 446/745）；primary 91 条 +0.22；sole 57 条 hyp300 −0.03（hyp600 −0.97，g50/100 9/5，min600<=−20 36/57，wr300 42%），逐窗 w0 5/−0.21、w1 9/−0.03、w2 26/−0.33、w3 8/+0.22、w4 9/+0.32；ex-top1(ALM +0.515) 56 条 −0.55，ex-top2 −0.71，ex-top3 −0.86。T350 静态（NEW4 HHR 98 票，已成交回合口径）：命中 19 票 37% 胜 / ROI −6.8% / −0.259B，≥+100% 大赢家零误伤；三只案源全中。金狗 w0/w1 被拦 6/17 票、sole 0/3 票（w1 集中），属正样本池偏差；T424b sole 近期 w0/w1 均为负。结论：T403 sole +0.60 是 2~3 票驱动且已被更新的 T424b 五窗翻为 −0.03，无证据支持豁免；保留现状。",
+        "riskFlags": [
+          "static_positive_hyp_conflict_resolved_by_newer_window",
+          "single_ticket_driven",
+          "no_engine_ab_for_arm",
+          "golden_positive_sample_bias"
+        ],
+        "suggestedThreshold": "keep current thresholds (delta <= -5 OR growthPct <= -10%)；不豁免、不移除",
+        "recommendedAction": "维持现状，不做豁免/移除；不进入五窗 A/B（豁免假设不成立）。已用 T403 + T424b 全信号静态完成补证：T403 sole +0.60 由 ALM + 雪碧 2~3 票驱动，T424b sole 翻负 −0.03 且近期 w0/w1 为负、blocked 全体 −4.82。",
+        "reviewFile": "strategy-loop-runs/loop-20261220-0709Z/review/gd-improvements-review.json"
+      },
+      "validation": {
+        "static": {
+          "performed": true,
+          "summary": "全信号池静态分带审计完成（见 review.dataSummary）",
+          "supportsChange": false
+        },
+        "engineAB": {
+          "performed": false,
+          "controlExpIds": null,
+          "treatmentExpIds": null,
+          "result": null,
+          "reason": "静态全信号审计（T403/T400 五窗 + T424b 五窗交叉校验）不支持该改进假设（单票驱动/近期窗口为负/无阈值空档），按方法论不投入五窗引擎 A/B；仅在静态转为支持或用户明确要求时再跑 A/B"
+        }
+      },
+      "finalConclusion": {
+        "shouldLandByBusiness": false,
+        "dataSupports": false,
+        "validationResult": "静态全信号：不支持；五窗引擎 A/B：未触发（静态不支持，原因见 validation.engineAB.reason）",
+        "decision": "不落-已否决（补证后维持现行门臂，不豁免/不移除）",
+        "rationale": "业务：机制本身成立（峰后持币地址数净减少 ≥5 或降幅 ≥10% = 前期持币者派发、新进散户补不满，高位缺乏接盘），T350 已按该机制落地且缺证据 fail-open。问题不是「该不该落」而是「是否因金狗被拦而豁免/移除」：业务上没有给金狗开后门的理由——金狗是事后正样本，派发结构对普通票同样是风险。…；数据：全信号静态两套审计均支持保留：T403/T400 审计 blocked(all) 529 条 hyp300 −4.07（hyp600 −8.96，min600<=−20 297/529）；sole 47 条 hyp300 +0.60，但 ex-top1(ALM +0.530) 46 条 +0.07、ex-top2(雪碧 +0.160) −0.09、ex-top3 −0.24；逐窗 w0 6/−0.03、w1 12/+0.12、w2 15/−0.36、w3 10/+0.74（ALM/雪碧×2 在 w3）、w4 4/+0.14。T424b 五窗审计：blocked 745 条 hyp300 −4.…",
+        "nextAction": "维持现状，不做豁免/移除；不进入五窗 A/B（豁免假设不成立）。已用 T403 + T424b 全信号静态完成补证：T403 sole +0.60 由 ALM + 雪碧 2~3 票驱动，T424b sole 翻负 −0.03 且近期 w0/w1 为负、blocked 全体 −4.82。"
+      },
+      "staticData": {
+        "windows": "T403/T400 五窗 + T424b 五窗（HHR 全信号池）",
+        "summary": "全信号静态两套审计均支持保留：T403/T400 审计 blocked(all) 529 条 hyp300 −4.07（hyp600 −8.96，min600<=−20 297/529）；sole 47 条 hyp300 +0.60，但 ex-top1(ALM +0.530) 46 条 +0.07、ex-top2(雪碧 +0.160) −0.09、ex-top3 −0.24；逐窗 w0 6/−0.03、w1 12/+0.12、w2 15/−0.36、w3 10/+0.74（ALM/雪碧×2 在 w3）、w4 4/+0.14。T424b 五窗审计：blocked 745 条 hyp300 −4.82（hyp600 −11.37，min600<=−20 446/745）；primary 91 条 +0.22；sole 57 条 hyp300 −0.03（hyp600 −0.97，g50/100 9/5，min600<=−20 36/57，wr300 42%），逐窗 w0 5/−0.21、w1 9/−0.03、w2 26/−0.33、w3 8/+0.22、w4 9/+0.32；ex-top1(ALM +0.515) 56 条 −0.55，ex-top2 −0.71，ex-top3 −0.86。T350 静态（NEW4 HHR 98 票，已成交回合口径）：命中 19 票 37% 胜 / ROI −6.8% / −0.259B，≥+100% 大赢家零误伤；三只案源全中。金狗 w0/w1 被拦 6/17 票、sole 0/3 票（w1 集中），属正样本池偏差；T424b sole 近期 w0/w1 均为负。结论：T403 sole +0.60 是 2~3 票驱动且已被更新的 T424b 五窗翻为 −0.03，无证据支持豁免；保留现状。"
+      }
+    },
+    {
+      "id": "GD-IP-4",
+      "source": "golden_dog_deep_dive",
+      "kind": "gate_arm_needs_evidence",
+      "targetType": "做市系类型/相关类型",
+      "arm": "mm_dev_partial_sell",
+      "label": "参与结构·dev 自买仓已部分减持（留存 50%~75%）",
+      "condition": "devSelfBuySupplyPct >= 7.5 ∧ devHoldSupplyPct >= 6 ∧ devHoldSupplyPct > devSelfBuySupplyPct × 50% ∧ devHoldSupplyPct <= devSelfBuySupplyPct × 75% + ε（dev 创建交易自买 ≥7.5% 总供应 ∧ 到买点 dev 当前持仓 ≥6% 总供应 ∧ 已卖出 25%~50% 自买仓、仍留存 50%~75%——庄已开始分批出货且仍握大额抛压=弱庄边拉边出；任一键缺席 / 非有限数 fail-open——激活=policy factorCheckArmActivate，做市系四类型）",
+      "armAssessmentVerdict": "needs_evidence",
+      "proposedChange": null,
+      "mechanismBusiness": "做市系显式激活臂（T394）：devSelfBuySupplyPct >= 7.5 ∧ devHoldSupplyPct >= 6 ∧ devHoldSupplyPct > devSelfBuySupplyPct×50% ∧ <= 75%；T427 早买五窗静态 any 51 条 +0.36（sole 1；正向 hyp 但无分桶）且 T424b/T428 未见 w0-w1 稳健误拦结论。w0/w1 金狗被拦 5/2 票（B 桶 5/2 票）、8/5 信号、primary 2/0 票、sole 1/0 票（w0 1 票 Djungelskog：自买 10.14%/留存 7.53%/留存比 74.28%；w1 0）；普通代币被拦 10/19 票。金狗样本仅 1 票 sole，不足以判定；需先补全信号池静态+五窗 A/B。",
+      "flags": [
+        "sole_1_0_w0",
+        "no_engine_ab_found",
+        "static_positive_any_t427"
+      ],
+      "windowStats": {
+        "w0": {
+          "goldenBlockedTokens": 5,
+          "goldenBlockedSignals": 8,
+          "goldenSoleTokens": 1,
+          "goldenSoleSignals": 1,
+          "goldenPrimaryTokens": 2,
+          "goldenPrimarySignals": 4,
+          "goldenTokenSharePct": 33.33,
+          "totalBlockedTokens": 15,
+          "totalBlockedSignals": 27,
+          "soleSignals": 1,
+          "nonGoldenBlockedTokens": 10,
+          "nonGoldenProfileCoverage": 10,
+          "nonGoldenMaxChangeMedianPct": 174.89,
+          "nonGoldenMaxChangeMaxPct": 327.56,
+          "nonGoldenCategoryCounts": {
+            "pump_dump": 3,
+            "quality": 3,
+            "low_quality": 1,
+            "normal": 1,
+            "wash": 2
+          },
+          "bOnly": {
+            "tokens": 5,
+            "signals": 8,
+            "soleTokens": 1,
+            "primaryTokens": 2,
+            "soleSignals": 1,
+            "primarySignals": 4
+          }
+        },
+        "w1": {
+          "goldenBlockedTokens": 2,
+          "goldenBlockedSignals": 5,
+          "goldenSoleTokens": 0,
+          "goldenSoleSignals": 0,
+          "goldenPrimaryTokens": 0,
+          "goldenPrimarySignals": 0,
+          "goldenTokenSharePct": 9.52,
+          "totalBlockedTokens": 21,
+          "totalBlockedSignals": 35,
+          "soleSignals": 1,
+          "nonGoldenBlockedTokens": 19,
+          "nonGoldenProfileCoverage": 19,
+          "nonGoldenMaxChangeMedianPct": 190.207680502966,
+          "nonGoldenMaxChangeMaxPct": 496.1,
+          "nonGoldenCategoryCounts": {
+            "normal": 3,
+            "wash": 6,
+            "quality": 6,
+            "low_quality": 2,
+            "high_mcap": 2
+          },
+          "bOnly": {
+            "tokens": 2,
+            "signals": 5,
+            "soleTokens": 0,
+            "primaryTokens": 0,
+            "soleSignals": 0,
+            "primarySignals": 0
+          }
+        }
+      },
+      "review": {
+        "status": "done",
+        "ownerAgent": "loop-pointtype-analyst",
+        "verdict": "keep",
+        "businessShouldLand": false,
+        "rationale": "机制清晰且业务成立：dev 创建交易自买 ≥7.5% 总供应、买点时已卖出 25%~50% 自买仓但仍留存 50%~75% = 弱庄边拉边出、手里仍有大额抛压；T394 静态在五窗 743 已执行做市系票上 22 票 1 胜 ROI −13.81%、逐窗全负，四套同口径实验一致。金狗 Djungelskog 单票被拦不能推翻该机制，也没有业务理由为该形态豁免。",
+        "dataSupported": false,
+        "dataSummary": "全信号静态两套审计均支持保留：T403/T400 审计 blocked 155 条 hyp300 −2.93（hyp600 −6.01，min600<=−20 134/155）；sole 15 条 hyp300 −0.66（hyp600 −1.10，min600<=−20 15/15，medRet300 −44%，wr300 20%），逐窗 w0 4/−0.01、w1 4/−0.12、w2 2/−0.21、w3 1/−0.10、w4 4/−0.22。T424b 五窗审计 blocked 182 条 hyp300 −3.86（min600<=−20 155/182）；sole 5 条 hyp300 −0.18（5/5 min600<=−20；w0 1/−0.05、w1 1/+0.16（cryptoduo single）、w2 0、w3 1/−0.06、w4 2/−0.22）。T427 金狗/早买视角的「any 51 条 hyp300 +0.36」是早买类型多臂共拦池：其中 sole 仅 1 条（−0.06），50 条同时被其它臂拦（如 嗅嗅 另有 4 臂、K线人生 另有 4 臂），单纯改本臂无法放行它们，不能作为误拦证据。金狗 w0 唯一 sole 票 Djungelskog（自买 10.14% / 留存 7.53% / 留存比 74.3%）在 T424b 审计的 hyp300 为 −0.047（ret300 −23.3%，max600 38.0%）；w1 无 sole。T394 落地时未跑五窗引擎 A/B（静态强负），但就「是否豁免于金狗」而言，现有全信号静态全部指向保留。",
+        "riskFlags": [
+          "sole_sample_thin_t424b",
+          "multi_arm_any_positive_misleading",
+          "no_engine_ab_for_arm",
+          "golden_positive_sample_bias"
+        ],
+        "suggestedThreshold": "keep current thresholds (devSelfBuySupplyPct>=7.5 ∧ devHoldSupplyPct>=6 ∧ retain 50%~75%)；不豁免、不移除",
+        "recommendedAction": "维持现状，不做豁免/移除；不进入五窗 A/B（豁免假设不成立）。全信号静态：T403 sole 15 −0.66（全窗负）、T424b sole 5 −0.18（全 5 条 min600<=−20），blocked 155/182 均 −2.9~−3.9；T394 五窗已执行回合静态 22 票 1 胜 ROI −13.81%。",
+        "reviewFile": "strategy-loop-runs/loop-20261220-0709Z/review/gd-improvements-review.json"
+      },
+      "validation": {
+        "static": {
+          "performed": true,
+          "summary": "全信号池静态分带审计完成（见 review.dataSummary）",
+          "supportsChange": false
+        },
+        "engineAB": {
+          "performed": false,
+          "controlExpIds": null,
+          "treatmentExpIds": null,
+          "result": null,
+          "reason": "静态全信号审计（T403/T400 五窗 + T424b 五窗交叉校验）不支持该改进假设（单票驱动/近期窗口为负/无阈值空档），按方法论不投入五窗引擎 A/B；仅在静态转为支持或用户明确要求时再跑 A/B"
+        }
+      },
+      "finalConclusion": {
+        "shouldLandByBusiness": false,
+        "dataSupports": false,
+        "validationResult": "静态全信号：不支持；五窗引擎 A/B：未触发（静态不支持，原因见 validation.engineAB.reason）",
+        "decision": "不落-已否决（补证后维持现行门臂，不豁免/不移除）",
+        "rationale": "业务：机制清晰且业务成立：dev 创建交易自买 ≥7.5% 总供应、买点时已卖出 25%~50% 自买仓但仍留存 50%~75% = 弱庄边拉边出、手里仍有大额抛压；T394 静态在五窗 743 已执行做市系票上 22 票 1 胜 ROI −13.81%、逐窗全负，四套同口径实验一致。金狗 Djungelskog 单票被拦不能推翻该机制，也没有业务理由为该形态豁免。…；数据：全信号静态两套审计均支持保留：T403/T400 审计 blocked 155 条 hyp300 −2.93（hyp600 −6.01，min600<=−20 134/155）；sole 15 条 hyp300 −0.66（hyp600 −1.10，min600<=−20 15/15，medRet300 −44%，wr300 20%），逐窗 w0 4/−0.01、w1 4/−0.12、w2 2/−0.21、w3 1/−0.10、w4 4/−0.22。T424b 五窗审计 blocked 182 条 hyp300 −3.86（min600<=−20 155/182）；sole 5 条 hyp30…",
+        "nextAction": "维持现状，不做豁免/移除；不进入五窗 A/B（豁免假设不成立）。全信号静态：T403 sole 15 −0.66（全窗负）、T424b sole 5 −0.18（全 5 条 min600<=−20），blocked 155/182 均 −2.9~−3.9；T394 五窗已执行回合静态 22 票 1 胜 ROI −13.81%。"
+      },
+      "staticData": {
+        "windows": "T403/T400 五窗 + T424b 五窗（HHR 全信号池）",
+        "summary": "全信号静态两套审计均支持保留：T403/T400 审计 blocked 155 条 hyp300 −2.93（hyp600 −6.01，min600<=−20 134/155）；sole 15 条 hyp300 −0.66（hyp600 −1.10，min600<=−20 15/15，medRet300 −44%，wr300 20%），逐窗 w0 4/−0.01、w1 4/−0.12、w2 2/−0.21、w3 1/−0.10、w4 4/−0.22。T424b 五窗审计 blocked 182 条 hyp300 −3.86（min600<=−20 155/182）；sole 5 条 hyp300 −0.18（5/5 min600<=−20；w0 1/−0.05、w1 1/+0.16（cryptoduo single）、w2 0、w3 1/−0.06、w4 2/−0.22）。T427 金狗/早买视角的「any 51 条 hyp300 +0.36」是早买类型多臂共拦池：其中 sole 仅 1 条（−0.06），50 条同时被其它臂拦（如 嗅嗅 另有 4 臂、K线人生 另有 4 臂），单纯改本臂无法放行它们，不能作为误拦证据。金狗 w0 唯一 sole 票 Djungelskog（自买 10.14% / 留存 7.53% / 留存比 74.3%）在 T424b 审计的 hyp300 为 −0.047（ret300 −23.3%，max600 38.0%）；w1 无 sole。T394 落地时未跑五窗引擎 A/B（静态强负），但就「是否豁免于金狗」而言，现有全信号静态全部指向保留。"
+      }
+    },
+    {
+      "id": "GD-SHAPE-pullback_relaunch",
+      "source": "golden_dog_shapes",
+      "kind": "new_shape_analysis",
+      "name": "回调后再启动（多段拉升）",
+      "description": "多段拉升（先冲高 → ≥20% 回调 → 再创新高）：首 60s 活跃度中等，1m 级别呈深回撤后再创新高，5m 级别常见多根 K 线长期抬升；近两窗金狗中第一大形态（76/139，占 54.7%）。 开盘活跃（首60s 中位 ~58 笔、买 36/卖 14.5、买额 4.79 BNB、31 钱包、36.5 块、60s 涨 ~51%），第一波冲高后出现 ≥20% 回调（峰前最大回撤中位 ~46%，中位回调 2 次），随后二次/多段拉升再创新高。",
+      "sampleCount": 76,
+      "representativeTokens": [
+        {
+          "address": "0xa1496185ccd9618b35531f48a205488a5683ffff",
+          "symbol": "ANON",
+          "windowKey": "w0",
+          "bucket": "B",
+          "sub": null,
+          "maxChangePct": 1390.57,
+          "tag": "最高涨幅"
+        },
+        {
+          "address": "0xd4ff7c3292af3868c9c12077481fbb9f20acffff",
+          "symbol": "WAJ",
+          "windowKey": "w0",
+          "bucket": "B",
+          "sub": null,
+          "maxChangePct": 1364.52,
+          "tag": "次高涨幅"
+        },
+        {
+          "address": "0x7533293b6f8ab7e38b017742e20c4e03911d7777",
+          "symbol": "羊你一生",
+          "windowKey": "w1",
+          "bucket": "A",
+          "sub": null,
+          "maxChangePct": 872.22,
+          "tag": "中位附近"
+        },
+        {
+          "address": "0x14eb8864d4a84a9bdf41e0fd05fd35a693f3ffff",
+          "symbol": "TWO",
+          "windowKey": "w1",
+          "bucket": "D",
+          "sub": "D3",
+          "maxChangePct": 1349.49,
+          "tag": "D 桶最高"
+        },
+        {
+          "address": "0xa7759cb35cdc7c021b4788da2576b819cea67777",
+          "symbol": "BIBI",
+          "windowKey": "w0",
+          "bucket": "A",
+          "sub": null,
+          "maxChangePct": 1195.86,
+          "tag": "A 桶最高"
+        }
+      ],
+      "preBuyObservableFeatures": [
+        {
+          "key": "mcapFromPeakPct",
+          "status": "existing",
+          "note": "距全史最高回撤（HHR 显式门已用），可观测回调深度"
+        },
+        {
+          "key": "chg5Pct/chg30Pct/chg60Pct",
+          "status": "existing",
+          "note": "短中周期动量（HHR 60s 带与做市触发用）"
+        },
+        {
+          "key": "priceMa60SlopePct / priceVsMean180Pct",
+          "status": "existing",
+          "note": "1 分钟/3 分钟均价斜率与升水（HHR 显式门）"
+        },
+        {
+          "key": "recentBlockDropPct / max10sDropPct",
+          "status": "existing",
+          "note": "近期块回撤与 10s 最大跌幅"
+        },
+        {
+          "key": "relTrades60s / relTrades180s / actTotalBnb30s",
+          "status": "existing",
+          "note": "活跃度与交易笔数"
+        },
+        {
+          "key": "tokenAgeSec / minMcap180s / holdersExDust / famousLifetimeBuyN / smartLifetimeBuyN",
+          "status": "existing",
+          "note": "HHR 触发层对象/持有人/名单参与"
+        },
+        {
+          "key": "fallLegSec / riseLegAmplPct / anchorTickIsBuy",
+          "status": "existing",
+          "note": "HHR 买点不在下跌腿/上涨腿振幅/最新 tick 方向"
+        },
+        {
+          "key": "pullbackCount20 / secondLeg（as-of fire 版本）",
+          "status": "to_build",
+          "note": "离线形态扫描已算；若要做独立多段拉升类型，需新增买点前可算的「回撤次数/回调后再新高」FA 键（本轮无新提案）"
+        }
+      ],
+      "existingTypeRelation": "不是新对象：现有 high_hold_retail（触发层 age≥180/持有人/名单等）为主，另有 market_maker_regular_pit / mm_early_confirm / mm_early_organic_momentum / market_maker_late_pit 与 high_momentum_cool_turnover 的信号；B 桶 46 只拦截主要来自 HHR 显式门臂（60s_band 70 token次、peak_dry 39、gap90 28、holder_shrink 26、ma60 23、mean180 22）与做市保护臂。",
+      "viability": {
+        "verdict": "不立项（非新对象；误伤归因于既有 HHR/做市门臂）",
+        "reason": "买点前已有成熟类型覆盖；B 金狗问题属于门臂误伤/保护取舍（全信号静态+引擎 A/B 显示多数臂保护净值）；D3 19 只零信号属腿条件失配（需 fire 帧因子重放），本轮不新增类型/不提 proposal。"
+      },
+      "review": {
+        "status": "done",
+        "ownerAgent": "loop-golden-dog-analyst",
+        "verdict": "不立项（非新对象；误伤归因于既有 HHR/做市门臂）",
+        "businessShouldLand": false,
+        "rationale": "买点前已有成熟类型覆盖；B 金狗问题属于门臂误伤/保护取舍（全信号静态+引擎 A/B 显示多数臂保护净值）；D3 19 只零信号属腿条件失配（需 fire 帧因子重放），本轮不新增类型/不提 proposal。",
+        "dataSupported": false,
+        "dataSummary": "139 只金狗前60s+1m/5m K线形态分析；本形态样本 n=76；代表票 ANON(0xa1496185…,1390.57%) / WAJ(0xd4ff7c32…,1364.52%) / 羊你一生(0x7533293b…,872.22%) / TWO(0x14eb8864…,1349.49%)",
+        "evidenceSummary": "n=76（54.7%）虽为第一大形态，但它是事后分型而非新对象：A 桶 11 只已由现有 4 类买腿买到，B 桶 46 只 169 条信号全部由现有 6 类触发后被既有 HHR/做市系保护臂拦截，D3 19 只对 7 条有效买腿重放零命中；B 桶末价较峰值回撤中位 −35.6%（20/46 回吐≥80%），无任何正向盈利/引擎 A/B 证据。 证据详表：review/shape-viability-evidence.md / .json；结论维持不立项。",
+        "evidenceFile": "review/shape-viability-evidence.md",
+        "evidenceJson": "review/shape-viability-evidence.json",
+        "criteria": {
+          "C1": "部分满足",
+          "C2": "满足",
+          "C3": "部分满足",
+          "C4": "不满足",
+          "C5": "不满足"
+        }
+      },
+      "validation": {
+        "static": {
+          "performed": true,
+          "summary": "golden-shapes-w0/w1.json 形态分析（前60s ticks + 1m/5m K线）"
+        },
+        "engineAB": {
+          "performed": false,
+          "result": null,
+          "reason": "未形成可 事前计算且跨窗有正证据的新 pointType 提案 → 不触发引擎 A/B"
+        }
+      },
+      "finalConclusion": {
+        "shouldLandByBusiness": false,
+        "dataSupports": false,
+        "validationResult": "形态描述与可行性分析完成（无引擎 A/B）",
+        "decision": "不落-已否决（不立项）",
+        "rationale": "买点前已有成熟类型覆盖；B 金狗问题属于门臂误伤/保护取舍（全信号静态+引擎 A/B 显示多数臂保护净值）；D3 19 只零信号属腿条件失配（需 fire 帧因子重放），本轮不新增类型/不提 proposal。 证据详表：review/shape-viability-evidence.md / .json（现算核实与逐条 §3.1 门槛见文档）。",
+        "nextAction": "买点前已有成熟类型覆盖；B 金狗问题属于门臂误伤/保护取舍（全信号静态+引擎 A/B 显示多数臂保护净值）；D3 19 只零信号属腿条件失配（需 fire 帧因子重放），本轮不新增类型/不提 proposal。；后续若出现更多独立窗口样本且可提炼买点前可算特征，可重新评估。",
+        "evidenceSummary": "n=76（54.7%）虽为第一大形态，但它是事后分型而非新对象：A 桶 11 只已由现有 4 类买腿买到，B 桶 46 只 169 条信号全部由现有 6 类触发后被既有 HHR/做市系保护臂拦截，D3 19 只对 7 条有效买腿重放零命中；B 桶末价较峰值回撤中位 −35.6%（20/46 回吐≥80%），无任何正向盈利/引擎 A/B 证据。 证据详表：review/shape-viability-evidence.md / .json；结论维持不立项。",
+        "evidenceFile": "review/shape-viability-evidence.md"
+      }
+    },
+    {
+      "id": "GD-SHAPE-instant_spike",
+      "source": "golden_dog_shapes",
+      "kind": "new_shape_analysis",
+      "name": "首2分钟急拉见顶（单段垂直脉冲）",
+      "description": "极短命脉冲：首分钟买卖笔数与成交额瞬间放大、价格直线上冲后见顶，几乎没有 5m 级别延续（多数代币 tick 历史仅 1 分钟左右）。 开盘即爆发：首60s 中位 ~141 笔（买 115.5/卖 22.5）、买额 ~22.1 BNB/卖 5.46 BNB、93.5 钱包、45.5 块（每块 3.8 笔）、首块买 2 钱包/1.21 BNB，60s 价格已 +666%（首60s 内最大涨 703%）。",
+      "sampleCount": 24,
+      "representativeTokens": [
+        {
+          "address": "0x8538cdd6fd820cee7d89a39673c34f6fda007777",
+          "symbol": "电子羊",
+          "windowKey": "w0",
+          "bucket": "D",
+          "sub": "D3",
+          "maxChangePct": 1176.62,
+          "tag": "最高涨幅"
+        },
+        {
+          "address": "0x806c8c6027205654392eae85f99aea3843887777",
+          "symbol": "大孜然",
+          "windowKey": "w0",
+          "bucket": "A",
+          "sub": null,
+          "maxChangePct": 1159.07,
+          "tag": "次高涨幅"
+        },
+        {
+          "address": "0x7221bc8bd0230c1c021e372320bc98f62ab57777",
+          "symbol": "嗅嗅",
+          "windowKey": "w0",
+          "bucket": "B",
+          "sub": null,
+          "maxChangePct": 999.11,
+          "tag": "中位附近"
+        },
+        {
+          "address": "0x4f1e81a9d5b9212ebb8542657bff153592f77777",
+          "symbol": "SPACE SHEEP",
+          "windowKey": "w0",
+          "bucket": "B",
+          "sub": null,
+          "maxChangePct": 1159.07,
+          "tag": "B 桶最高"
+        }
+      ],
+      "preBuyObservableFeatures": [
+        {
+          "key": "tokenAgeSec",
+          "status": "existing",
+          "note": "见顶多在 age≤120s，早于 HHR age≥180"
+        },
+        {
+          "key": "chg5Pct/chg30Pct/chg60Pct",
+          "status": "existing",
+          "note": "首分钟涨幅极大"
+        },
+        {
+          "key": "actTotalBnb/actTrades/tradesPerSecSinceLaunch",
+          "status": "existing",
+          "note": "瞬时高活跃"
+        },
+        {
+          "key": "maxBlockBuyBnb / riseConcentrationPct / tradedBlkChg10Pct",
+          "status": "existing",
+          "note": "单块/脉冲集中度（既有做市臂键）"
+        },
+        {
+          "key": "firstBlockRiseFromLaunchPct / firstBlockBuyAmountSharePct / firstBlockBuySupplyPct",
+          "status": "existing",
+          "note": "首块急拉程度与首块买占比（做市臂键）"
+        },
+        {
+          "key": "bundle2WalletBnbSharePct / gmgnRouterBuySharePct / riseSpeed / buyCount",
+          "status": "existing",
+          "note": "做市/早买/高位换手类型判据键"
+        }
+      ],
+      "existingTypeRelation": "主要被做市系（market_maker_regular_pit / mm_early_confirm / mm_early_organic_momentum）与 high_momentum_cool_turnover 覆盖；部分急拉后在高位持稳的票在 age≥180 后触发 high_hold_retail；B 桶 12 只主要被 mm_notorious_holder / mm_early_low_exact_sell / mm_fast_block_pull / mm_heavy_sell_pressure / high_hold_60s_band 拦。",
+      "viability": {
+        "verdict": "不立项",
+        "reason": "峰值在 ≤120s 完成，结构上与 HHR（age≥180）不兼容；做市系已有形状与保护臂（臭名、原数卖回、快拉、卖压等）；追高缺少事前正收益证据（静态/引擎均不支持放宽）；D3 6 只零信号与现有腿判据失配，追高需独立证据。"
+      },
+      "review": {
+        "status": "done",
+        "ownerAgent": "loop-golden-dog-analyst",
+        "verdict": "不立项",
+        "businessShouldLand": false,
+        "rationale": "峰值在 ≤120s 完成，结构上与 HHR（age≥180）不兼容；做市系已有形状与保护臂（臭名、原数卖回、快拉、卖压等）；追高缺少事前正收益证据（静态/引擎均不支持放宽）；D3 6 只零信号与现有腿判据失配，追高需独立证据。",
+        "dataSupported": false,
+        "dataSummary": "139 只金狗前60s+1m/5m K线形态分析；本形态样本 n=24；代表票 电子羊(0x8538cdd6…,1176.62%) / 大孜然(0x806c8c60…,1159.07%) / 嗅嗅(0x7221bc8b…,999.11%) / SPACE SHEEP(0x4f1e81a9…,1159.07%)",
+        "evidenceSummary": "n=24 但峰值中位仅 47s、全部 24/24 在 ≤120s 见顶，与 HHR 的 age≥180 结构性冲突；B 12 只被现有做市/早买/HHR 保护臂拦截（主拒 mm_notorious_holder 7 条、mm_early_low_exact_sell 6 条），D3 6 只 replayHits=[]；19/24 在末 tick 即峰值附近无法证明可持续，已观测的 5/24 均回吐≥80%，无任何追高正向证据/引擎 A/B。 证据详表：review/shape-viability-evidence.md / .json；结论维持不立项。",
+        "evidenceFile": "review/shape-viability-evidence.md",
+        "evidenceJson": "review/shape-viability-evidence.json",
+        "criteria": {
+          "C1": "部分满足",
+          "C2": "部分满足",
+          "C3": "部分满足",
+          "C4": "不满足",
+          "C5": "不满足"
+        }
+      },
+      "validation": {
+        "static": {
+          "performed": true,
+          "summary": "golden-shapes-w0/w1.json 形态分析（前60s ticks + 1m/5m K线）"
+        },
+        "engineAB": {
+          "performed": false,
+          "result": null,
+          "reason": "未形成可 事前计算且跨窗有正证据的新 pointType 提案 → 不触发引擎 A/B"
+        }
+      },
+      "finalConclusion": {
+        "shouldLandByBusiness": false,
+        "dataSupports": false,
+        "validationResult": "形态描述与可行性分析完成（无引擎 A/B）",
+        "decision": "不落-已否决（不立项）",
+        "rationale": "峰值在 ≤120s 完成，结构上与 HHR（age≥180）不兼容；做市系已有形状与保护臂（臭名、原数卖回、快拉、卖压等）；追高缺少事前正收益证据（静态/引擎均不支持放宽）；D3 6 只零信号与现有腿判据失配，追高需独立证据。 证据详表：review/shape-viability-evidence.md / .json（现算核实与逐条 §3.1 门槛见文档）。",
+        "nextAction": "峰值在 ≤120s 完成，结构上与 HHR（age≥180）不兼容；做市系已有形状与保护臂（臭名、原数卖回、快拉、卖压等）；追高缺少事前正收益证据（静态/引擎均不支持放宽）；D3 6 只零信号与现有腿判据失配，追高需独立证据。；后续若出现更多独立窗口样本且可提炼买点前可算特征，可重新评估。",
+        "evidenceSummary": "n=24 但峰值中位仅 47s、全部 24/24 在 ≤120s 见顶，与 HHR 的 age≥180 结构性冲突；B 12 只被现有做市/早买/HHR 保护臂拦截（主拒 mm_notorious_holder 7 条、mm_early_low_exact_sell 6 条），D3 6 只 replayHits=[]；19/24 在末 tick 即峰值附近无法证明可持续，已观测的 5/24 均回吐≥80%，无任何追高正向证据/引擎 A/B。 证据详表：review/shape-viability-evidence.md / .json；结论维持不立项。",
+        "evidenceFile": "review/shape-viability-evidence.md"
+      }
+    },
+    {
+      "id": "GD-SHAPE-fast_ladder",
+      "source": "golden_dog_shapes",
+      "kind": "new_shape_analysis",
+      "name": "快速阶梯拉升（5–10 分钟见顶）",
+      "description": "快速阶梯：几分钟内多级台阶平滑拉升至顶部（峰前回撤很小），多数 B 金狗见顶后回吐八成以上。 首60s 较活跃（中位 ~98.5 笔、买 65.5/卖 36.5、买额 11.2 BNB/卖 5.0 BNB、59 钱包、56 块、每块 2.37 笔、首块 1 钱包/0.41 BNB，60s 已 +187%）；随后呈台阶式上行。",
+      "sampleCount": 20,
+      "representativeTokens": [
+        {
+          "address": "0x8c378067c90994b731929f8dd76dce4abd8f7777",
+          "symbol": "PEPEOW",
+          "windowKey": "w1",
+          "bucket": "B",
+          "sub": null,
+          "maxChangePct": 1191.35,
+          "tag": "最高涨幅"
+        },
+        {
+          "address": "0xce257a2d3af5b854c918781309bb57e1bff47777",
+          "symbol": "你放羊过来",
+          "windowKey": "w1",
+          "bucket": "D",
+          "sub": "D3",
+          "maxChangePct": 1169.11,
+          "tag": "次高涨幅"
+        },
+        {
+          "address": "0x343bf4189679f77a0a507e3a76f7a4b5ecef7777",
+          "symbol": "PI",
+          "windowKey": "w1",
+          "bucket": "D",
+          "sub": "D3",
+          "maxChangePct": 746.27,
+          "tag": "中位附近"
+        },
+        {
+          "address": "0x1e290c1e746ce85098c47f4de49bee78dd327777",
+          "symbol": "QRM",
+          "windowKey": "w1",
+          "bucket": "A",
+          "sub": null,
+          "maxChangePct": 1151.84,
+          "tag": "A 桶最高"
+        }
+      ],
+      "preBuyObservableFeatures": [
+        {
+          "key": "tradedBlkChg10Pct / maxBlockBuyBnb",
+          "status": "existing",
+          "note": "最近 10 个交易块涨幅与单块买额（做市臂键）"
+        },
+        {
+          "key": "riseConcentrationPct / riseSpeed / tradesPerSecSinceLaunch",
+          "status": "existing",
+          "note": "脉冲集中度/早期动能/交易速率"
+        },
+        {
+          "key": "blockGapLe1Pct16 / bundle2WalletBnbSharePct / firstBlockBuySupplyPct",
+          "status": "existing",
+          "note": "每块交易/成对捆绑/首块占比（做市触发层）"
+        },
+        {
+          "key": "currentVsLaunchPct / chg30Pct / relTrades180s / buyCount",
+          "status": "existing",
+          "note": "A/B 类型与 HHR 判据键"
+        },
+        {
+          "key": "maxDrawdownBeforePeakPct / upBarsBeforePeak（as-of）",
+          "status": "to_build",
+          "note": "连续台阶/小回撤结构目前仅离线形态扫描有；若做阶梯专属类型需新 FA 键（本轮不提案）"
+        }
+      ],
+      "existingTypeRelation": "与 market_maker_regular_pit / mm_early_confirm / mm_early_organic_momentum / high_momentum_cool_turnover 及 age≥180 后的 high_hold_retail 重叠；B 桶 10 只 blocked 主要来自 high_hold_60s_band（14 token次）、high_hold_holder_shrink 13、mm_double_giant_block 10、mm_multi_wallet_bundle 10、mm_machine_net_buy_heavy 10、mm_big_block_buy 9。",
+      "viability": {
+        "verdict": "不立项",
+        "reason": "已有类型覆盖；B 票见顶后回吐中位 ~83%（追买风险高），现有保护臂在拦；D3 4 只零信号需 fire 帧因子审计；无独立机制/正收益证据。"
+      },
+      "review": {
+        "status": "done",
+        "ownerAgent": "loop-golden-dog-analyst",
+        "verdict": "不立项",
+        "businessShouldLand": false,
+        "rationale": "已有类型覆盖；B 票见顶后回吐中位 ~83%（追买风险高），现有保护臂在拦；D3 4 只零信号需 fire 帧因子审计；无独立机制/正收益证据。",
+        "dataSupported": false,
+        "dataSummary": "139 只金狗前60s+1m/5m K线形态分析；本形态样本 n=20；代表票 PEPEOW(0x8c378067…,1191.35%) / 你放羊过来(0xce257a2d…,1169.11%) / PI(0x343bf418…,746.27%) / QRM(0x1e290c1e…,1151.84%)",
+        "evidenceSummary": "n=20（w0 6/w1 14 偏 w1），全样本 20/20 在 122–599s 见顶（中位 287s）、峰前回撤中位仅 5.8%；B 桶 10 只见顶后末价较峰值回撤中位 −83.2%（7/10 回吐≥80%），A 6 只与 B 44 条信号都被现有 types 覆盖（主拒 high_hold_60s_band 11 条、peak_dry 8 条），D3 4 只 replayHits=[]；追高亏损风险高且无正收益/引擎 A/B。 证据详表：review/shape-viability-evidence.md / .json；结论维持不立项。",
+        "evidenceFile": "review/shape-viability-evidence.md",
+        "evidenceJson": "review/shape-viability-evidence.json",
+        "criteria": {
+          "C1": "部分满足",
+          "C2": "部分满足",
+          "C3": "部分满足",
+          "C4": "不满足",
+          "C5": "不满足"
+        }
+      },
+      "validation": {
+        "static": {
+          "performed": true,
+          "summary": "golden-shapes-w0/w1.json 形态分析（前60s ticks + 1m/5m K线）"
+        },
+        "engineAB": {
+          "performed": false,
+          "result": null,
+          "reason": "未形成可 事前计算且跨窗有正证据的新 pointType 提案 → 不触发引擎 A/B"
+        }
+      },
+      "finalConclusion": {
+        "shouldLandByBusiness": false,
+        "dataSupports": false,
+        "validationResult": "形态描述与可行性分析完成（无引擎 A/B）",
+        "decision": "不落-已否决（不立项）",
+        "rationale": "已有类型覆盖；B 票见顶后回吐中位 ~83%（追买风险高），现有保护臂在拦；D3 4 只零信号需 fire 帧因子审计；无独立机制/正收益证据。 证据详表：review/shape-viability-evidence.md / .json（现算核实与逐条 §3.1 门槛见文档）。",
+        "nextAction": "已有类型覆盖；B 票见顶后回吐中位 ~83%（追买风险高），现有保护臂在拦；D3 4 只零信号需 fire 帧因子审计；无独立机制/正收益证据。；后续若出现更多独立窗口样本且可提炼买点前可算特征，可重新评估。",
+        "evidenceSummary": "n=20（w0 6/w1 14 偏 w1），全样本 20/20 在 122–599s 见顶（中位 287s）、峰前回撤中位仅 5.8%；B 桶 10 只见顶后末价较峰值回撤中位 −83.2%（7/10 回吐≥80%），A 6 只与 B 44 条信号都被现有 types 覆盖（主拒 high_hold_60s_band 11 条、peak_dry 8 条），D3 4 只 replayHits=[]；追高亏损风险高且无正收益/引擎 A/B。 证据详表：review/shape-viability-evidence.md / .json；结论维持不立项。",
+        "evidenceFile": "review/shape-viability-evidence.md"
+      }
+    },
+    {
+      "id": "GD-SHAPE-steady_climb",
+      "source": "golden_dog_shapes",
+      "kind": "new_shape_analysis",
+      "name": "稳步爬升（低回撤长时上行）",
+      "description": "平稳慢牛：开盘不极端、随后多分钟/多小时低回撤持续爬升；本组末价多回吐。 首60s 活跃度中等（中位 ~60.5 笔、买 41.5/卖 20、买额 5.73 BNB/卖 0.81 BNB、37 钱包、47 块、每块 2.25 笔、首块 1 钱包/0.115 BNB，60s +88.6%）；随后低回撤慢涨。",
+      "sampleCount": 10,
+      "representativeTokens": [
+        {
+          "address": "0x32e51de0ff6c307371ceac7383aec04ee0d87777",
+          "symbol": "币安人不打羊",
+          "windowKey": "w0",
+          "bucket": "D",
+          "sub": "D3",
+          "maxChangePct": 1179.91,
+          "tag": "最高涨幅"
+        },
+        {
+          "address": "0x3ee70b611952c6fcf1dcc8511263395f90897777",
+          "symbol": "FLOOR",
+          "windowKey": "w0",
+          "bucket": "A",
+          "sub": null,
+          "maxChangePct": 1152.36,
+          "tag": "次高涨幅"
+        },
+        {
+          "address": "0xd257a47be9b7c7534573b5191863364e18487777",
+          "symbol": "祥绵绵",
+          "windowKey": "w1",
+          "bucket": "D",
+          "sub": "D3",
+          "maxChangePct": 737.9,
+          "tag": "中位附近"
+        },
+        {
+          "address": "0x937f51b3761b85176f4317157d7b5111a3207777",
+          "symbol": "建",
+          "windowKey": "w1",
+          "bucket": "B",
+          "sub": null,
+          "maxChangePct": 1083.91,
+          "tag": "B 桶最高"
+        }
+      ],
+      "preBuyObservableFeatures": [
+        {
+          "key": "minMcap180s / relTrades180s / holdersExDust",
+          "status": "existing",
+          "note": "HHR 站住判据的对象/活跃度/持有人下限"
+        },
+        {
+          "key": "famousLifetimeBuyN / smartLifetimeBuyN",
+          "status": "existing",
+          "note": "HHR 名单参与（T317 续六）"
+        },
+        {
+          "key": "chg60Pct / priceVsMean180Pct / priceMa60SlopePct",
+          "status": "existing",
+          "note": "HHR 显式门臂动量/均价键"
+        },
+        {
+          "key": "riseLegAmplPct / anchorTickIsBuy / actTotalBnb30s",
+          "status": "existing",
+          "note": "HHR 触发层上涨腿/方向/30s 活跃"
+        },
+        {
+          "key": "长窗低回撤斜率（as-of）",
+          "status": "to_build",
+          "note": "长期爬升斜率/阶段回撤目前无专用 FA 键，需新建才可区分"
+        }
+      ],
+      "existingTypeRelation": "与 high_hold_retail 的「拉升后站住」最接近但启动更早、爬升更平滑；另有做市/早买信号；B 桶 4 只（One / BurnKing / 建 / 人生不打羊）拦截含 high_hold_60s_band 5、mm_double_giant_block 4、high_hold_near_peak_high_cap 4、mm_pulse_leg 3、mm_big_block_buy 3、high_hold_peak_dry 3 等。",
+      "viability": {
+        "verdict": "不立项",
+        "reason": "样本仅 10 只（w0 6/w1 4）；与 HHR 机制重叠；多数末价较峰值回撤 ~75%；D3 4 只零信号因 HHR 子句失配，无独立正收益证据。"
+      },
+      "review": {
+        "status": "done",
+        "ownerAgent": "loop-golden-dog-analyst",
+        "verdict": "不立项",
+        "businessShouldLand": false,
+        "rationale": "样本仅 10 只（w0 6/w1 4）；与 HHR 机制重叠；多数末价较峰值回撤 ~75%；D3 4 只零信号因 HHR 子句失配，无独立正收益证据。",
+        "dataSupported": false,
+        "dataSummary": "139 只金狗前60s+1m/5m K线形态分析；本形态样本 n=10；代表票 币安人不打羊(0x32e51de0…,1179.91%) / FLOOR(0x3ee70b61…,1152.36%) / 祥绵绵(0xd257a47b…,737.9%) / 建(0x937f51b3…,1083.91%)",
+        "evidenceSummary": "n=10（w0 6/w1 4）样本过薄；B 4 只 16 条信号有 9 条来自 high_hold_retail（主拒 mm_double_giant_block/high_hold_60s_band/peak_dry 等），D3 4 只 replayHits=[]；全样本末价较峰值回撤中位 −75.4%（7/10 ≥50%、4/10 ≥80%），与 HHR 机制重叠且无独立正收益/引擎 A/B。 证据详表：review/shape-viability-evidence.md / .json；结论维持不立项。",
+        "evidenceFile": "review/shape-viability-evidence.md",
+        "evidenceJson": "review/shape-viability-evidence.json",
+        "criteria": {
+          "C1": "部分满足",
+          "C2": "不满足",
+          "C3": "部分满足",
+          "C4": "不满足",
+          "C5": "不满足"
+        }
+      },
+      "validation": {
+        "static": {
+          "performed": true,
+          "summary": "golden-shapes-w0/w1.json 形态分析（前60s ticks + 1m/5m K线）"
+        },
+        "engineAB": {
+          "performed": false,
+          "result": null,
+          "reason": "未形成可 事前计算且跨窗有正证据的新 pointType 提案 → 不触发引擎 A/B"
+        }
+      },
+      "finalConclusion": {
+        "shouldLandByBusiness": false,
+        "dataSupports": false,
+        "validationResult": "形态描述与可行性分析完成（无引擎 A/B）",
+        "decision": "不落-已否决（不立项）",
+        "rationale": "样本仅 10 只（w0 6/w1 4）；与 HHR 机制重叠；多数末价较峰值回撤 ~75%；D3 4 只零信号因 HHR 子句失配，无独立正收益证据。 证据详表：review/shape-viability-evidence.md / .json（现算核实与逐条 §3.1 门槛见文档）。",
+        "nextAction": "样本仅 10 只（w0 6/w1 4）；与 HHR 机制重叠；多数末价较峰值回撤 ~75%；D3 4 只零信号因 HHR 子句失配，无独立正收益证据。；后续若出现更多独立窗口样本且可提炼买点前可算特征，可重新评估。",
+        "evidenceSummary": "n=10（w0 6/w1 4）样本过薄；B 4 只 16 条信号有 9 条来自 high_hold_retail（主拒 mm_double_giant_block/high_hold_60s_band/peak_dry 等），D3 4 只 replayHits=[]；全样本末价较峰值回撤中位 −75.4%（7/10 ≥50%、4/10 ≥80%），与 HHR 机制重叠且无独立正收益/引擎 A/B。 证据详表：review/shape-viability-evidence.md / .json；结论维持不立项。",
+        "evidenceFile": "review/shape-viability-evidence.md"
+      }
+    },
+    {
+      "id": "GD-SHAPE-slow_heat",
+      "source": "golden_dog_shapes",
+      "kind": "new_shape_analysis",
+      "name": "慢热低早期活跃（长时爬升）",
+      "description": "极慢热长爬升：开盘 1–5 笔小额成交，之后数十分钟到十几小时缓慢拉升；D3 零信号主类之一（6/39），也是首60s 极低活跃需单独点出的代表形态。 首60s 极低活跃：中位仅 ~2.5 笔（买 2/卖 0）、买额 ~0.94 BNB/卖 0、2.5 钱包、2.5 块（首块多为 1 钱包，单笔 0.0005–1.17 BNB），60s 价格几乎不动（中位 +0.005%，最大涨 1.67%）；8 只中 6 只首60s ≤2 笔（火羊 1 笔 0.0015B、春晚不打羊 1 笔 0.0005B、RSG/善绵绵 2 笔、Djungelskog 3 笔、恩皮西 5 笔）。",
+      "sampleCount": 8,
+      "representativeTokens": [
+        {
+          "address": "0xb4230d77bc9b3c520e7fe7dbf6144832c19a7777",
+          "symbol": "恩皮西",
+          "windowKey": "w1",
+          "bucket": "D",
+          "sub": "D3",
+          "maxChangePct": 1163.44,
+          "tag": "最高涨幅"
+        },
+        {
+          "address": "0xa453df7cb863a9422746f63c2b6fda89967a7777",
+          "symbol": "火羊",
+          "windowKey": "w1",
+          "bucket": "D",
+          "sub": "D3",
+          "maxChangePct": 1109.18,
+          "tag": "次高涨幅"
+        },
+        {
+          "address": "0x79ac9945818c63654fa860f199ff0814de167777",
+          "symbol": "RSG",
+          "windowKey": "w1",
+          "bucket": "D",
+          "sub": "D3",
+          "maxChangePct": 850.03,
+          "tag": "中位附近"
+        },
+        {
+          "address": "0x6f9dbe90d3e02c06aa7db89b4d0dbe7b35184444",
+          "symbol": "羊羊得亿",
+          "windowKey": "w1",
+          "bucket": "B",
+          "sub": null,
+          "maxChangePct": 633.14,
+          "tag": "B 桶最高"
+        }
+      ],
+      "preBuyObservableFeatures": [
+        {
+          "key": "tokenAgeSec / actTotalBnb30s / relTrades180s",
+          "status": "existing",
+          "note": "现有活跃度类键诊断极低早期活跃"
+        },
+        {
+          "key": "tradesPerSecSinceLaunch / blockGapLe1Pct16 / bundle2WalletBnbSharePct",
+          "status": "existing",
+          "note": "做市/早买判据——慢热首帧结构性不满足"
+        },
+        {
+          "key": "minMcap180s / holdersExDust / famousLifetimeBuyN / smartLifetimeBuyN / firstBlockBuySupplyPct",
+          "status": "existing",
+          "note": "HHR 判据——D3 零信号说明至少一条未满足"
+        },
+        {
+          "key": "早期低活跃 + 长时爬升斜率/阶梯（as-of）",
+          "status": "to_build",
+          "note": "需新增买点前可算的慢热长爬升因子；本轮无正向证据（既有 late-entry 候选 S1–S6/H1–H5 在 w0/w1 前向收益为负）"
+        }
+      ],
+      "existingTypeRelation": "与现有做市/早买类型结构性失配（首60s 笔数/钱包/每块交易/捆绑远不达标）；HHR 需要 age≥180 且持续站住+名单参与+持有人下限，D3 6 只未命中；B 桶 2 只（羊羊得亿、NARRATIVE）为 high_hold_retail 晚触发且被 high_hold_60s_band 等拦。",
+      "viability": {
+        "verdict": "不立项",
+        "reason": "样本仅 8 只（w0 1/w1 7，D3 6）且窗口集中；首60s 极低活跃与现有类型失配；羊系/春晚仿盘属叙事主题层不可作链上截面因子；既有 late-entry 候选在 w0/w1 前向收益负 → 无买点前正证据，标不立项/backlog。"
+      },
+      "review": {
+        "status": "done",
+        "ownerAgent": "loop-golden-dog-analyst",
+        "verdict": "不立项",
+        "businessShouldLand": false,
+        "rationale": "样本仅 8 只（w0 1/w1 7，D3 6）且窗口集中；首60s 极低活跃与现有类型失配；羊系/春晚仿盘属叙事主题层不可作链上截面因子；既有 late-entry 候选在 w0/w1 前向收益负 → 无买点前正证据，标不立项/backlog。",
+        "dataSupported": false,
+        "dataSummary": "139 只金狗前60s+1m/5m K线形态分析；本形态样本 n=8；代表票 恩皮西(0xb4230d77…,1163.44%) / 火羊(0xa453df7c…,1109.18%) / RSG(0x79ac9945…,850.03%) / 羊羊得亿(0x6f9dbe90…,633.14%)",
+        "evidenceSummary": "n=8（w0 仅 1、w1 7，D3 6/39），首 60s 中位仅 2.5 笔/2 钱包/0.94 BNB（4/8 ≤2 笔、金额最低 0.0005 BNB），与做市/早买「每块交易/成对捆绑/高 tps」及 HHR 门槛结构性失配（D3 6 只 replayHits=[]）；共同点是羊系/春晚仿盘主题层，不能用链上截面因子编码；既有 11 条 late-entry 候选（S1–S6/H1–H5）在 w0/w1 的 3600s 前向收益中位全部为负（−16.9%~−51.7%），无任何买点前正证据。 证据详表：review/shape-viability-evidence.md / .json；结论维持不立项。",
+        "evidenceFile": "review/shape-viability-evidence.md",
+        "evidenceJson": "review/shape-viability-evidence.json",
+        "criteria": {
+          "C1": "部分满足",
+          "C2": "不满足",
+          "C3": "不满足",
+          "C4": "部分满足",
+          "C5": "不满足"
+        }
+      },
+      "validation": {
+        "static": {
+          "performed": true,
+          "summary": "golden-shapes-w0/w1.json 形态分析（前60s ticks + 1m/5m K线）"
+        },
+        "engineAB": {
+          "performed": false,
+          "result": null,
+          "reason": "未形成可 事前计算且跨窗有正证据的新 pointType 提案 → 不触发引擎 A/B"
+        }
+      },
+      "finalConclusion": {
+        "shouldLandByBusiness": false,
+        "dataSupports": false,
+        "validationResult": "形态描述与可行性分析完成（无引擎 A/B）",
+        "decision": "不落-已否决（不立项）",
+        "rationale": "样本仅 8 只（w0 1/w1 7，D3 6）且窗口集中；首60s 极低活跃与现有类型失配；羊系/春晚仿盘属叙事主题层不可作链上截面因子；既有 late-entry 候选在 w0/w1 前向收益负 → 无买点前正证据，标不立项/backlog。 证据详表：review/shape-viability-evidence.md / .json（现算核实与逐条 §3.1 门槛见文档）。",
+        "nextAction": "样本仅 8 只（w0 1/w1 7，D3 6）且窗口集中；首60s 极低活跃与现有类型失配；羊系/春晚仿盘属叙事主题层不可作链上截面因子；既有 late-entry 候选在 w0/w1 前向收益负 → 无买点前正证据，标不立项/backlog。；后续若出现更多独立窗口样本且可提炼买点前可算特征，可重新评估。",
+        "evidenceSummary": "n=8（w0 仅 1、w1 7，D3 6/39），首 60s 中位仅 2.5 笔/2 钱包/0.94 BNB（4/8 ≤2 笔、金额最低 0.0005 BNB），与做市/早买「每块交易/成对捆绑/高 tps」及 HHR 门槛结构性失配（D3 6 只 replayHits=[]）；共同点是羊系/春晚仿盘主题层，不能用链上截面因子编码；既有 11 条 late-entry 候选（S1–S6/H1–H5）在 w0/w1 的 3600s 前向收益中位全部为负（−16.9%~−51.7%），无任何买点前正证据。 证据详表：review/shape-viability-evidence.md / .json；结论维持不立项。",
+        "evidenceFile": "review/shape-viability-evidence.md"
+      }
+    },
+    {
+      "id": "GD-SHAPE-choppy_wave",
+      "source": "golden_dog_shapes",
+      "kind": "new_shape_analysis",
+      "name": "震荡上行（回撤大/方向反复）",
+      "description": "震荡剧烈上行样本（n=1）：冲高 53% 回撤后再冲高，最后基本回吐。 首60s 中位 ~84 笔（买 55/卖 29、买额 8.33 BNB/卖 4.41 BNB、58 钱包、42 块，60s +139.3%）；样本仅 1 只（ONE，w1 B，+523%）。",
+      "sampleCount": 1,
+      "representativeTokens": [
+        {
+          "address": "0x3160de2203470e41e10e4df84272d75c4e6a7777",
+          "symbol": "ONE",
+          "windowKey": "w1",
+          "bucket": "B",
+          "sub": null,
+          "maxChangePct": 523.18,
+          "tag": "最高涨幅"
+        }
+      ],
+      "preBuyObservableFeatures": [
+        {
+          "key": "mcapFromPeakPct / chg5Pct/chg30Pct/chg60Pct / priceMa60SlopePct",
+          "status": "existing",
+          "note": "回撤与动量类键"
+        },
+        {
+          "key": "峰前最大回撤/方向反复指标（as-of）",
+          "status": "to_build",
+          "note": "需新因子；样本量不足"
+        }
+      ],
+      "existingTypeRelation": "ONE 同时有 high_hold_retail / mm_early_confirm / market_maker_regular_pit 信号，被 mm_double_giant_block / mm_burst_then_dry / high_hold_60s_band / mm_big_block_buy 等共拦。",
+      "viability": {
+        "verdict": "不立项",
+        "reason": "n=1（仅 w1 ONE），无独立机制/样本证据；末价回撤 85%，不构成正收益候选。"
+      },
+      "review": {
+        "status": "done",
+        "ownerAgent": "loop-golden-dog-analyst",
+        "verdict": "不立项",
+        "businessShouldLand": false,
+        "rationale": "n=1（仅 w1 ONE），无独立机制/样本证据；末价回撤 85%，不构成正收益候选。",
+        "dataSupported": false,
+        "dataSummary": "139 只金狗前60s+1m/5m K线形态分析；本形态样本 n=1；代表票 ONE(0x3160de22…,523.18%)",
+        "evidenceSummary": "n=1（仅 w1 ONE，B 桶 +523.18%），7 条信号分属 3 个现有类型、被 15 条既有臂共拦且 0 sole；末价较峰值回撤 −84.8%、finalGain −5.5%，无独立机制/样本/正收益证据，不能立项。 证据详表：review/shape-viability-evidence.md / .json；结论维持不立项。",
+        "evidenceFile": "review/shape-viability-evidence.md",
+        "evidenceJson": "review/shape-viability-evidence.json",
+        "criteria": {
+          "C1": "部分满足",
+          "C2": "不满足",
+          "C3": "不满足",
+          "C4": "不满足",
+          "C5": "不满足"
+        }
+      },
+      "validation": {
+        "static": {
+          "performed": true,
+          "summary": "golden-shapes-w0/w1.json 形态分析（前60s ticks + 1m/5m K线）"
+        },
+        "engineAB": {
+          "performed": false,
+          "result": null,
+          "reason": "未形成可 事前计算且跨窗有正证据的新 pointType 提案 → 不触发引擎 A/B"
+        }
+      },
+      "finalConclusion": {
+        "shouldLandByBusiness": false,
+        "dataSupports": false,
+        "validationResult": "形态描述与可行性分析完成（无引擎 A/B）",
+        "decision": "不落-已否决（不立项）",
+        "rationale": "n=1（仅 w1 ONE），无独立机制/样本证据；末价回撤 85%，不构成正收益候选。 证据详表：review/shape-viability-evidence.md / .json（现算核实与逐条 §3.1 门槛见文档）。",
+        "nextAction": "n=1（仅 w1 ONE），无独立机制/样本证据；末价回撤 85%，不构成正收益候选。；后续若出现更多独立窗口样本且可提炼买点前可算特征，可重新评估。",
+        "evidenceSummary": "n=1（仅 w1 ONE，B 桶 +523.18%），7 条信号分属 3 个现有类型、被 15 条既有臂共拦且 0 sole；末价较峰值回撤 −84.8%、finalGain −5.5%，无独立机制/样本/正收益证据，不能立项。 证据详表：review/shape-viability-evidence.md / .json；结论维持不立项。",
+        "evidenceFile": "review/shape-viability-evidence.md"
+      }
+    },
+    {
+      "id": "PT-3",
+      "source": "pointtype_analysis",
+      "kind": "existing_type_candidate",
+      "targetType": "high_hold_retail",
+      "arm": "high_hold_act90_heavy",
+      "title": "高点站住新增显式激活臂 high_hold_act90_heavy（actTotalBnb90s >= 6.7491 拒）",
+      "mechanism": "高点站住的核心是「冲高后横盘站住、量能温和维持」，不是在高位继续放量对倒。买点前 90 秒成交额已 ≥6.75 BNB（尽管类型判据只约束 actTotalBnb30s <= 4.5）说明过去 60 秒内刚完成一波高位放量换手，热度已被提前透支：谁在买=追高的散户/跟风盘；谁在卖=前期获利盘或做市方借高换手派发。此时买入承接的是派发尾部的筹码，随后下跌止损A/断流止损概率上升。可事前识别：FA 既有键 actTotalBnb90s（_activityFactors 同环同源滑窗，fire 因子表直取；键缺席/非有限数 fail-open）。与既有臂不共线：high_hold_peak_dry 用 relTrades60s<=25 ∧ postPeakLiqPct<=8 ∧ athVsLaunchPct>=100 抓『低笔数+流动性枯竭』，本臂抓相反方向的高 90s 换手过热；high_hold_mean180_premium>12 抓 priceVsMean 溢价，90s 成交额与之不同轴。失效边界：w3 单窗 DROP 报销为正（3 回合 66.7% / +42.87% vs 基线 19.99%），其余 w0/w1/w2/w4 均为负；总体 21 回合、近期 8 回合，样本中等偏薄。",
+      "change": {
+        "files": [
+          "src/market-analysis/factor-pre-buy-check.js",
+          "src/market-analysis/point-type-router.js",
+          "src/web/services/experiment_signals.js（信号页镜像，如落）"
+        ],
+        "armName": "high_hold_act90_heavy",
+        "condition": "actTotalBnb90s >= 6.7491（键缺席 / 非有限数 fail-open 不命中）",
+        "threshold": "6.7491（扫描值；建议 A/B 前复核相邻阈值平台）",
+        "newFAKeys": [],
+        "policyActivation": [
+          "high_hold_retail.policy.factorCheckArmActivate 末位追加"
+        ],
+        "sameTextRequired": false,
+        "mainPackChange": false,
+        "notes": "仅新增显式激活臂并追加到 high_hold_retail policy 末位；不碰主包/类型判据/其它类型；零新 FA 键；键源=fire 因子表透传（opts.trendFactors）。注意 HHR 注册表缺省 active:false，仅在实验级激活 HHR 的实验（含当前基线）生效；A/B 需核对 config.pointTypes.active。单测覆盖真值表/恰线/缺键 fail-open/仅 HHR 激活/门行类别/版本断言/镜像。",
+        "unitTests": [
+          "新增 test/_test_high_hold_act90_heavy_arm.cjs（真值表、6.7491 恰线、缺键 fail-open、仅 high_hold_retail policy 激活、门行三元组、FA 端到端）",
+          "同步 PT/FP 版本断言、GATE_ARM_CODES/ACTIVATION_ONLY_ARM_CODES、门行偏移与 HHR policy 计数相关既有测试"
+        ]
+      },
+      "staticEvidence": {
+        "drop": {
+          "n": 21,
+          "wins": 3,
+          "winRatePct": 14.29,
+          "roiPct": -13.13,
+          "pnlBnb": -0.551658,
+          "costBnb": 4.2
+        },
+        "keep": {
+          "n": 120,
+          "wins": 62,
+          "winRatePct": 51.67,
+          "roiPct": 20.78,
+          "pnlBnb": 4.988036,
+          "costBnb": 24
+        },
+        "recent": {
+          "windowKeys": [
+            "w0",
+            "w1"
+          ],
+          "nRounds": 39,
+          "baseline": {
+            "n": 39,
+            "wins": 15,
+            "winRatePct": 38.46,
+            "roiPct": -1.4,
+            "pnlBnb": -0.109211,
+            "costBnb": 7.8
+          },
+          "drop": {
+            "n": 8,
+            "wins": 1,
+            "winRatePct": 12.5,
+            "roiPct": -19.13,
+            "pnlBnb": -0.306153,
+            "costBnb": 1.6
+          },
+          "keep": {
+            "n": 31,
+            "wins": 14,
+            "winRatePct": 45.16,
+            "roiPct": 3.18,
+            "pnlBnb": 0.196943,
+            "costBnb": 6.2
+          },
+          "deltaRoiPt": 4.58,
+          "dropN": 8,
+          "keepN": 31,
+          "windowsDropNegative": 2
+        },
+        "windowsDropNegative": 4,
+        "top5Drop": 0,
+        "bigWinnerDrop": 1,
+        "permutationP": null
+      },
+      "review": {
+        "status": "analysis_done",
+        "ownerAgent": "loop-pointtype-analyst",
+        "businessShouldLand": false,
+        "rationale": "方向可成立（高位站住买点前 90s 成交额已 >=6.75 BNB=放量换手已被提前透支/派发），但机制仍属数据线索需事前验证。",
+        "dataSupported": false,
+        "dataSummary": "混合偏不支持：DROP 21/14.29%/ROI -13.13% vs KEEP 120/51.67%/+20.78%（ΔROI 5.05pt，4/5窗负）；recent DROP 8/12.5%/-19.13% vs KEEP 31/45.16%/+3.18%（recent Δ 4.58pt）；但 bigWinnerDrop=1、w3 反向、无置换 p、样本 21（近期 8）。"
+      },
+      "validation": {
+        "static": {
+          "performed": true,
+          "summary": "analysis.json 全因子静态扫描；未送 skeptic/A-B（本轮 maxProposalsPerRun=2 已用）"
+        },
+        "engineAB": {
+          "performed": false,
+          "result": null,
+          "reason": "未进入实现/A-B：观察（待补全信号静态+解决大赢家误伤后复核）"
+        }
+      },
+      "finalConclusion": {
+        "shouldLandByBusiness": false,
+        "dataSupports": false,
+        "validationResult": "analysis.json 全因子静态扫描；未送 skeptic/A-B（本轮 maxProposalsPerRun=2 已用）",
+        "decision": "观察（待补全信号静态+解决大赢家误伤后复核）",
+        "rationale": "业务：方向可成立（高位站住买点前 90s 成交额已 >=6.75 BNB=放量换手已被提前透支/派发），但机制仍属数据线索需事前验证。；数据：混合偏不支持：DROP 21/14.29%/ROI -13.13% vs KEEP 120/51.67%/+20.78%（ΔROI 5.05pt，4/5窗负）；recent DROP 8/12.5%/-19.13% vs KEEP 31/45.16%/+3.18%（recent Δ 4.58pt）；但 bigWinnerDrop=1、w3 反向、无置换 p、样本 21（近期 8）。",
+        "nextAction": "先做全信号池静态分带（含 ex-top 赢家）与 T403/T424b 审计；若仍支持再送 skeptic pre_ab 与五窗 A/B。"
+      }
+    },
+    {
+      "id": "PT-1",
+      "source": "pointtype_analysis",
+      "kind": "existing_type_candidate",
+      "targetType": "high_hold_retail",
+      "arm": "high_hold_sell_tick_heavy",
+      "title": "高点站住新增显式激活臂 high_hold_sell_tick_heavy（buyCountRatioPct <= 56.71 拒）",
+      "mechanism": "buyCountRatioPct=全量 tick 买笔数占比。高点站住票在横盘时若买笔占比 ≤56.71%（卖单笔数多于买单笔数），说明高位盘口笔数层面由卖压主导——散户户/前期获利盘在借横盘分批派发，买盘笔数接不住；KEEP（>56.71%）买笔占多数，横盘有真实买盘维持。可事前识别：FA 既有键 buyCountRatioPct（全量 tick 计数比，fire 因子表直取；tradeCount=0 → null fail-open）。与现有臂关系：wash_wallet_cluster 用 buyCountRatioPct>80 且双向成交钱包≥4（高买笔+对倒），本臂取相反低尾、不共线；mm_low_block_liquidity 仅用 buyCountRatioPct>=73.9 作豁免（普通做市币），HHR 不激活。失效边界：w2 DROP 为弱正（10 回合 ROI +3.38% / +0.0676B），其余 4/5 窗 DROP 负；近期仅 7 回合。",
+      "change": {
+        "files": [
+          "src/market-analysis/factor-pre-buy-check.js",
+          "src/market-analysis/point-type-router.js",
+          "src/web/services/experiment_signals.js（信号页镜像，如落）"
+        ],
+        "armName": "high_hold_sell_tick_heavy",
+        "condition": "buyCountRatioPct <= 56.71（键缺席 / null / 非有限数 fail-open 不命中）",
+        "threshold": "56.71（相邻 56.43 同向，阈值平台 56.4~56.7）",
+        "newFAKeys": [],
+        "policyActivation": [
+          "high_hold_retail.policy.factorCheckArmActivate 末位追加"
+        ],
+        "sameTextRequired": false,
+        "mainPackChange": false,
+        "notes": "仅新增显式激活臂；不碰主包/类型判据；零新 FA 键；键源 fire 因子表透传；null fail-open（tradeCount=0 无证据不放行拦截）。仅 HHR policy 激活（当前基线实验激活 HHR）。单测覆盖真值表/56.71 恰线/null fail-open/仅 HHR 激活/门行/版本断言/镜像。",
+        "unitTests": [
+          "新增 test/_test_high_hold_sell_tick_heavy_arm.cjs（真值表、56.71 恰线、null fail-open 与 wash_wallet_cluster 不共线断言、仅 HHR 激活、门行三元组）",
+          "同步 PT/FP 版本断言、GATE_ARM_CODES/ACTIVATION_ONLY_ARM_CODES、门行偏移与 HHR policy 计数测试"
+        ]
+      },
+      "staticEvidence": {
+        "drop": {
+          "n": 28,
+          "wins": 10,
+          "winRatePct": 35.71,
+          "roiPct": -6.8,
+          "pnlBnb": -0.380527,
+          "costBnb": 5.6
+        },
+        "keep": {
+          "n": 113,
+          "wins": 55,
+          "winRatePct": 48.67,
+          "roiPct": 21.31,
+          "pnlBnb": 4.816905,
+          "costBnb": 22.6
+        },
+        "recent": {
+          "windowKeys": [
+            "w0",
+            "w1"
+          ],
+          "nRounds": 39,
+          "baseline": {
+            "n": 39,
+            "wins": 15,
+            "winRatePct": 38.46,
+            "roiPct": -1.4,
+            "pnlBnb": -0.109211,
+            "costBnb": 7.8
+          },
+          "drop": {
+            "n": 7,
+            "wins": 1,
+            "winRatePct": 14.29,
+            "roiPct": -15.81,
+            "pnlBnb": -0.221409,
+            "costBnb": 1.4
+          },
+          "keep": {
+            "n": 32,
+            "wins": 14,
+            "winRatePct": 43.75,
+            "roiPct": 1.75,
+            "pnlBnb": 0.112198,
+            "costBnb": 6.4
+          },
+          "deltaRoiPt": 3.15,
+          "dropN": 7,
+          "keepN": 32,
+          "windowsDropNegative": 2
+        },
+        "windowsDropNegative": 4,
+        "top5Drop": 0,
+        "bigWinnerDrop": 0,
+        "permutationP": 0.0033
+      },
+      "review": {
+        "status": "skeptic_done",
+        "ownerAgent": "loop-pointtype-analyst",
+        "businessShouldLand": false,
+        "rationale": "false：机制卡与因子真实口径不符（buyCountRatioPct 为全生命周期 tick 计数比，<=56.71% 仍是买方笔数占多数，不是卖单占优/近窗比）。",
+        "dataSupported": false,
+        "dataSummary": "不支持：recent 仅 w1 6 个 DROP 回合、w0 KEEP 仍 -3.33%、近期 KEEP +1.75% 低于链上磨损；3 轮全空间扫描候选级置换 p=0.0033 为地板值、阈值平台仅 0.3pt。"
+      },
+      "validation": {
+        "static": {
+          "performed": true,
+          "summary": "pointtype 静态扫描 + skeptic pre_ab 182 复核；未进入实现/A-B"
+        },
+        "engineAB": {
+          "performed": false,
+          "result": null,
+          "reason": "未进入实现/A-B：退回补证据（skeptic revise，5 项必改未改）"
+        }
+      },
+      "finalConclusion": {
+        "shouldLandByBusiness": false,
+        "dataSupports": false,
+        "validationResult": "pointtype 静态扫描 + skeptic pre_ab 182 复核；未进入实现/A-B",
+        "decision": "退回补证据（skeptic revise，5 项必改未改）",
+        "rationale": "业务：false：机制卡与因子真实口径不符（buyCountRatioPct 为全生命周期 tick 计数比，<=56.71% 仍是买方笔数占多数，不是卖单占优/近窗比）。；数据：不支持：recent 仅 w1 6 个 DROP 回合、w0 KEEP 仍 -3.33%、近期 KEEP +1.75% 低于链上磨损；3 轮全空间扫描候选级置换 p=0.0033 为地板值、阈值平台仅 0.3pt。",
+        "nextAction": "按 skeptic requiredChanges 重写机制/补全族 max-stat 校准/补近期与门行归因并修正镜像路径后再送 pre_ab。"
+      }
+    },
+    {
+      "id": "PT-6",
+      "source": "pointtype_analysis",
+      "kind": "existing_type_candidate",
+      "targetType": "market_maker_late_pit",
+      "arm": "mm_late_pit_no_rebound",
+      "title": "后段做市币新增显式激活臂 mm_late_pit_no_rebound（reboundFromLow5sPct <= 14.58 拒）",
+      "mechanism": "后段做市币回踩坑买点若近 5 秒反弹幅度 <=14.58%（买点仍贴着近 5 秒低点、下跌腿未被承接确认），说明做市方仍在回踩中派发/抛压未止，属于接刀而非右侧回踩确认；KEEP（>14.58%）为坑底已有承接、反弹确认后的右侧坑位。可事前识别：FA 既有键 reboundFromLow5sPct 在 fire 因子表内（价格段即可算，不依赖 wallet 段，实时两阶段喂食同帧可得；键缺席/非有限数 fail-open）。跨类型方向与 T414 regular 211 回合同族候选一致（reboundFromLow5sPct <= 23.33：DROP 92 回合 25.0% / ROI −5.2% / −0.966B vs KEEP 119 / 31.9% / +13.29%，ΔROI +8.1pt，under 5/5，LOO 5/5），但阈值与类型不同、不可直接照搬。与 late_pit 现有 6 条 policy 臂（exact_roundtrip/micro_bundle_streak/uniform_buy_amount/dev_partial_sell/recent_block_rise/top2_bundle_hold_low）不共线。失效边界：样本 n=26、近期仅 7 回合（w0 4/w1 3），任何单窗 1 票即可翻转结论；w3 仍有 3 回合 DROP 为正（+19.08% 但低于基线 81.8%）。",
+      "change": {
+        "files": [
+          "src/market-analysis/factor-pre-buy-check.js",
+          "src/market-analysis/point-type-router.js",
+          "src/web/services/experiment_signals.js（信号页镜像，如落）"
+        ],
+        "armName": "mm_late_pit_no_rebound",
+        "condition": "reboundFromLow5sPct <= 14.58（键缺席 / 非有限数 fail-open 不命中）",
+        "threshold": "14.58",
+        "newFAKeys": [],
+        "policyActivation": [
+          "market_maker_late_pit.policy.factorCheckArmActivate 末位追加"
+        ],
+        "sameTextRequired": false,
+        "mainPackChange": false,
+        "notes": "仅新增显式激活臂并追加到 late_pit policy 末位；不碰主包 P31 买腿与类型判据（过滤不写进触发腿）；零新 FA 键；键源为既有 FA 因子表透传（opts.trendFactors）。须配零 DB 零网络单测覆盖真值表/恰线/缺键 fail-open/门行类别/仅 late_pit 激活/版本断言/signal 页镜像。⚠ 薄样本：n=26、recent=7，本候选标记 observe_only，不建议仅据本轮静态数据进入 A/B。",
+        "unitTests": [
+          "新增 test/_test_mm_late_pit_no_rebound_arm.cjs（真值表/14.58 恰线/缺键 fail-open/仅 late_pit policy 激活/门行三元组/FA 透传）",
+          "同步 POINT_TYPE_VERSION(PT)/FACTOR_PREBUY_VERSION(FP)/臂清单/门行偏移/信号页镜像相关既有版本断言测试"
+        ]
+      },
+      "staticEvidence": {
+        "drop": {
+          "n": 12,
+          "wins": 2,
+          "winRatePct": 16.67,
+          "roiPct": -7.35,
+          "pnlBnb": -0.176463,
+          "costBnb": 2.4
+        },
+        "keep": {
+          "n": 14,
+          "wins": 11,
+          "winRatePct": 78.57,
+          "roiPct": 78.2,
+          "pnlBnb": 2.18969,
+          "costBnb": 2.8
+        },
+        "recent": {
+          "windowKeys": [
+            "w0",
+            "w1"
+          ],
+          "nRounds": 7,
+          "baseline": {
+            "n": 7,
+            "wins": 1,
+            "winRatePct": 14.29,
+            "roiPct": -5,
+            "pnlBnb": -0.070069,
+            "costBnb": 1.4
+          },
+          "drop": {
+            "n": 5,
+            "wins": 0,
+            "winRatePct": 0,
+            "roiPct": -23.38,
+            "pnlBnb": -0.233841,
+            "costBnb": 1
+          },
+          "keep": {
+            "n": 2,
+            "wins": 1,
+            "winRatePct": 50,
+            "roiPct": 40.94,
+            "pnlBnb": 0.163772,
+            "costBnb": 0.4
+          },
+          "deltaRoiPt": 45.94,
+          "dropN": 5,
+          "keepN": 2,
+          "windowsDropNegative": 2
+        },
+        "windowsDropNegative": 3,
+        "top5Drop": 0,
+        "bigWinnerDrop": 0,
+        "permutationP": 0.0033
+      },
+      "review": {
+        "status": "analysis_done",
+        "ownerAgent": "loop-pointtype-analyst",
+        "businessShouldLand": false,
+        "rationale": "方向可成立（回踩坑近 5s 反弹 <=14.58%=接刀而非右侧确认），但与 T414 regular 同族阈值不可直接照搬。",
+        "dataSupported": false,
+        "dataSummary": "不支持/薄样本：总 n=26、recent 7（w0 4/w1 3）、KEEP 2；recent Δ ROI 45.94pt 但任何单窗 1 票可翻转。"
+      },
+      "validation": {
+        "static": {
+          "performed": true,
+          "summary": "analysis.json 静态（薄样本）；未送 skeptic/A-B"
+        },
+        "engineAB": {
+          "performed": false,
+          "result": null,
+          "reason": "未进入实现/A-B：观察（薄样本，不投入 A/B）"
+        }
+      },
+      "finalConclusion": {
+        "shouldLandByBusiness": false,
+        "dataSupports": false,
+        "validationResult": "analysis.json 静态（薄样本）；未送 skeptic/A-B",
+        "decision": "观察（薄样本，不投入 A/B）",
+        "rationale": "业务：方向可成立（回踩坑近 5s 反弹 <=14.58%=接刀而非右侧确认），但与 T414 regular 同族阈值不可直接照搬。；数据：不支持/薄样本：总 n=26、recent 7（w0 4/w1 3）、KEEP 2；recent Δ ROI 45.94pt 但任何单窗 1 票可翻转。",
+        "nextAction": "等待更多窗口/样本积累后复核，或先做同族跨类型验证。"
+      }
+    },
+    {
+      "id": "PT-2",
+      "source": "pointtype_analysis",
+      "kind": "existing_type_candidate",
+      "targetType": "market_maker_regular_pit",
+      "arm": "mm_reg_act15s_overheated",
+      "title": "普通做市币新增显式激活臂 mm_reg_act15s_overheated（actTotalBnb15s >= 3.9669 拒）",
+      "mechanism": "普通做市币类型判据只要求 10s 成交额 actTotalBnb >= 2.5；若 15s 成交额已 >=3.97 BNB，说明放量主要发生在买点前 5~15 秒（而不是最近 10 秒刚启动），买点接在一波短时放量急拉后的高位，做市台阶的加速段常见获利盘砸出/后续买盘不继。谁在买=追涨散户/跟风盘；谁在卖=前期获利盘/做市方派发。可事前识别：FA 既有键 actTotalBnb15s（_activityFactors 同环 15s 滑窗，fire 因子表直取；键缺席/非有限数 fail-open）。与现有 regular policy 21 臂无同键重叠（mm_tail_quiet 是 6s 买盘空白、mm_burst_then_dry 需 maxBlockBuyBnb>=1.41 ∧ postPeakLiqPct<15、mm_pulse_leg 是 riseConcentrationPct>=98），与类型判据仅存在同源窗口但阈值方向一致（要求短窗有量、但不要已透支）。失效边界：缩量幅度大——全池 regular 107 回合中 DROP 68（64%），近期 39 中 DROP 29（74%）；w2 DROP 净额 +0.0397B（ROI +1.24%，正但远低于 w2 基线 16.08%）；bigWinnerDrop=1；阈值 3.9669 贴近类整数 4.0（相邻 3.97~4.23 为平台，需复核 4.0 两侧稳定性，可优先试 <4 侧阈值）。⚠ T428 在 t424b 同五窗（108 回合）曾对该键同向候选（actTotalBnb15s>=4.05）记为「T1 DROP ≈0、只在 T2+ −5.7%、砍重触发/尾部裁剪，不作为本轮主推」；本分析统计粒度为唯一 token 回合（ordinal 恒 1）无法复算 T1/T2+，进入 A/B 前必须回 182 审计数据核对 T1 DROP 与重触发占比。",
+      "change": {
+        "files": [
+          "src/market-analysis/factor-pre-buy-check.js",
+          "src/market-analysis/point-type-router.js",
+          "src/web/services/experiment_signals.js（信号页镜像，如落）"
+        ],
+        "armName": "mm_reg_act15s_overheated",
+        "condition": "actTotalBnb15s >= 3.9669（键缺席 / 非有限数 fail-open 不命中）",
+        "threshold": "3.9669（平台 3.97~4.23；注意避开 4.0 类整数线，A/B 前复核相邻强度）",
+        "newFAKeys": [],
+        "policyActivation": [
+          "market_maker_regular_pit.policy.factorCheckArmActivate 末位追加"
+        ],
+        "sameTextRequired": false,
+        "mainPackChange": false,
+        "notes": "仅新增显式激活臂，不碰主包/判据/触发腿；零新 FA 键；键源 fire 因子表透传（opts.trendFactors）。⚠ A/B 前必查：① T1/T2+ 分段（T428 曾判只在 T2+ 有效）；② 缩量 64%（regular 池）/74%（近期）；③ 阈值 4.0 两侧与类整数线纪律；④ bigWinnerDrop=1 复核。单测覆盖真值表/恰线/缺键 fail-open/仅 regular 激活/门行类别/版本断言/镜像。",
+        "unitTests": [
+          "新增 test/_test_mm_reg_act15s_overheated_arm.cjs（真值表、3.9669 恰线、缺键 fail-open、仅 market_maker_regular_pit policy 激活、门行三元组）",
+          "同步 PT/FP 版本断言、GATE_ARM_CODES/ACTIVATION_ONLY_ARM_CODES、门行偏移与 regular policy 计数相关测试"
+        ]
+      },
+      "staticEvidence": {
+        "drop": {
+          "n": 68,
+          "wins": 18,
+          "winRatePct": 26.47,
+          "roiPct": -2.22,
+          "pnlBnb": -0.301552,
+          "costBnb": 13.6
+        },
+        "keep": {
+          "n": 39,
+          "wins": 16,
+          "winRatePct": 41.03,
+          "roiPct": 30.88,
+          "pnlBnb": 2.408384,
+          "costBnb": 7.8
+        },
+        "recent": {
+          "windowKeys": [
+            "w0",
+            "w1"
+          ],
+          "nRounds": 39,
+          "baseline": {
+            "n": 39,
+            "wins": 10,
+            "winRatePct": 25.64,
+            "roiPct": 1.44,
+            "pnlBnb": 0.111944,
+            "costBnb": 7.8
+          },
+          "drop": {
+            "n": 29,
+            "wins": 6,
+            "winRatePct": 20.69,
+            "roiPct": -2.63,
+            "pnlBnb": -0.152546,
+            "costBnb": 5.8
+          },
+          "keep": {
+            "n": 10,
+            "wins": 4,
+            "winRatePct": 40,
+            "roiPct": 13.22,
+            "pnlBnb": 0.264489,
+            "costBnb": 2
+          },
+          "deltaRoiPt": 11.78,
+          "dropN": 29,
+          "keepN": 10,
+          "windowsDropNegative": 2
+        },
+        "windowsDropNegative": 4,
+        "top5Drop": 0,
+        "bigWinnerDrop": 1,
+        "permutationP": 0.0066
+      },
+      "review": {
+        "status": "skeptic_done",
+        "ownerAgent": "loop-pointtype-analyst",
+        "businessShouldLand": false,
+        "rationale": "false：actTotalBnb15s 分辨不了买点前 5~15s 与最近 10s（与 actTotalBnb 相关 0.82），机制口径错配；且只 T2+ 有效无法解释。",
+        "dataSupported": false,
+        "dataSummary": "不支持：T1 DROP 38 回合 ROI +0.35% 基本无效、仅 T2+ -5.46%；近期 KEEP 靠 BOME 单票（剔后 -6.37%）；阈值距 top1 赢家 0.0137B、误伤 bigWinner 筷子、缩量 64%（近期 74%）；T428 同键前轮已降权。"
+      },
+      "validation": {
+        "static": {
+          "performed": true,
+          "summary": "skeptic pre_ab reject（182 只读复核 T1/T2+ 等）；未进入 A/B"
+        },
+        "engineAB": {
+          "performed": false,
+          "result": null,
+          "reason": "未进入实现/A-B：不落-已否决"
+        }
+      },
+      "finalConclusion": {
+        "shouldLandByBusiness": false,
+        "dataSupports": false,
+        "validationResult": "skeptic pre_ab reject（182 只读复核 T1/T2+ 等）；未进入 A/B",
+        "decision": "不落-已否决",
+        "rationale": "业务：false：actTotalBnb15s 分辨不了买点前 5~15s 与最近 10s（与 actTotalBnb 相关 0.82），机制口径错配；且只 T2+ 有效无法解释。；数据：不支持：T1 DROP 38 回合 ROI +0.35% 基本无效、仅 T2+ -5.46%；近期 KEEP 靠 BOME 单票（剔后 -6.37%）；阈值距 top1 赢家 0.0137B、误伤 bigWinner 筷子、缩量 64%（近期 74%）；T428 同键前轮已降权。",
+        "nextAction": "关闭；同键再提需新机制证据（如 actTotalBnb15s−actTotalBnb10s 或比值）并先解决 T1 无效/单票依赖/缩量/右尾误伤。"
+      }
+    },
+    {
+      "id": "PT-4",
+      "source": "pointtype_analysis",
+      "kind": "existing_type_candidate",
+      "targetType": "market_maker_regular_pit",
+      "arm": "mm_reg_blk_net_buy_weak",
+      "title": "普通做市币新增显式激活臂 mm_reg_blk_net_buy_weak（blkNetBuyRatioPct <= 50.59 拒）",
+      "mechanism": "blkNetBuyRatioPct = 最近 netBuyWinBlocks=20 个块号（≈9s）内 (Σ买−Σ卖)/(Σ买+Σ卖)×100。买点前净买额占比 <=50.59% 意味着最近 ~9 秒买方金额没有压过卖方（净卖压或买卖均衡），做市台阶式拉升缺少净买入资金接力；KEEP（>50.59%）净买主导，台阶有真实买盘推升。谁在卖=前期获利盘/埋伏盘在拉高后兑现；谁在买=零星散户无法形成净买流。可事前识别：FA 既有键 blkNetBuyRatioPct（_blkFlow 块号聚合，fire 因子表直取；无成交/无块号 → null fail-open）。共线说明：现有激活臂 mm_heavy_sell_pressure = blkNetBuyRatioPct < 0 ∧ currentVsLaunchPct > 110（仅高价区深度净卖压）；本臂覆盖 0~50.6 均衡/弱净卖区间及低价区 <0，是更宽的前置流门，A/B 后需看 sole/primary 与 mm_heavy_sell_pressure 的叠加与增量。失效边界：DROP 在 w1/w2 净额为正（w1 +0.0108B 极微、w2 +0.2372B）但均低于当窗基线，五窗 DROP 均跑输基线；阈值 50.59 贴近 50% 均衡线（有语义锚点但须留余量复核）；无 bigWinner/top5 误伤，近期 DROP 21 回合覆盖约一半近期回合。T428 同五窗曾将该键同向候选列为「不建议本轮落」（w2 DROP +0.237B 反伤）。",
+      "change": {
+        "files": [
+          "src/market-analysis/factor-pre-buy-check.js",
+          "src/market-analysis/point-type-router.js",
+          "src/web/services/experiment_signals.js（信号页镜像，如落）"
+        ],
+        "armName": "mm_reg_blk_net_buy_weak",
+        "condition": "blkNetBuyRatioPct <= 50.59（键缺席 / null / 非有限数 fail-open 不命中）",
+        "threshold": "50.59（语义锚在 50% 买卖均衡；A/B 前复核 50 两侧稳定性）",
+        "newFAKeys": [],
+        "policyActivation": [
+          "market_maker_regular_pit.policy.factorCheckArmActivate 末位追加"
+        ],
+        "sameTextRequired": false,
+        "mainPackChange": false,
+        "notes": "仅新增显式激活臂；不碰主包/判据/触发腿；零新 FA 键；与既有 mm_heavy_sell_pressure 共用同键但范围更宽，需在 A/B 中核对门行归因（primary/sole）与叠加关系；纯函数单测须含与 mm_heavy_sell_pressure 边界重叠用例。",
+        "unitTests": [
+          "新增 test/_test_mm_reg_blk_net_buy_weak_arm.cjs（真值表、50.59 恰线、null fail-open、与 mm_heavy_sell_pressure 0 线/高价区边界差分、仅 regular 激活、门行）",
+          "同步 PT/FP 版本断言、GATE_ARM_CODES/ACTIVATION_ONLY_ARM_CODES、门行偏移与 regular policy 计数测试"
+        ]
+      },
+      "staticEvidence": {
+        "drop": {
+          "n": 48,
+          "wins": 13,
+          "winRatePct": 27.08,
+          "roiPct": -3.06,
+          "pnlBnb": -0.293538,
+          "costBnb": 9.6
+        },
+        "keep": {
+          "n": 59,
+          "wins": 21,
+          "winRatePct": 35.59,
+          "roiPct": 20.34,
+          "pnlBnb": 2.40037,
+          "costBnb": 11.8
+        },
+        "recent": {
+          "windowKeys": [
+            "w0",
+            "w1"
+          ],
+          "nRounds": 39,
+          "baseline": {
+            "n": 39,
+            "wins": 10,
+            "winRatePct": 25.64,
+            "roiPct": 1.44,
+            "pnlBnb": 0.111944,
+            "costBnb": 7.8
+          },
+          "drop": {
+            "n": 21,
+            "wins": 4,
+            "winRatePct": 19.05,
+            "roiPct": -4.25,
+            "pnlBnb": -0.17868,
+            "costBnb": 4.2
+          },
+          "keep": {
+            "n": 18,
+            "wins": 6,
+            "winRatePct": 33.33,
+            "roiPct": 8.07,
+            "pnlBnb": 0.290624,
+            "costBnb": 3.6
+          },
+          "deltaRoiPt": 6.63,
+          "dropN": 21,
+          "keepN": 18,
+          "windowsDropNegative": 2
+        },
+        "windowsDropNegative": 3,
+        "top5Drop": 0,
+        "bigWinnerDrop": 0,
+        "permutationP": null
+      },
+      "review": {
+        "status": "analysis_done",
+        "ownerAgent": "loop-pointtype-analyst",
+        "businessShouldLand": false,
+        "rationale": "方向可成立（最近 ~9 秒块净买额占比 <=50.59%=台阶拉升缺少净买入资金接力），但与既有 mm_heavy_sell_pressure 同键部分重叠。",
+        "dataSupported": true,
+        "dataSummary": "部分支持：DROP 48/27.08%/ROI -3.06% vs KEEP 59/35.59%/+20.34%（ΔROI 10.49pt），recent Δ 6.63pt，top5/bigWinner 0；但 w1/w2 DROP 净额仍正（低于基线）、无置换 p、T428 前轮已列不建议本轮落、阈值贴近 50%。"
+      },
+      "validation": {
+        "static": {
+          "performed": true,
+          "summary": "analysis.json 全因子静态扫描；未送 skeptic/A-B"
+        },
+        "engineAB": {
+          "performed": false,
+          "result": null,
+          "reason": "未进入实现/A-B：观察（待补全信号审计/共线增量评估）"
+        }
+      },
+      "finalConclusion": {
+        "shouldLandByBusiness": false,
+        "dataSupports": true,
+        "validationResult": "analysis.json 全因子静态扫描；未送 skeptic/A-B",
+        "decision": "观察（待补全信号审计/共线增量评估）",
+        "rationale": "业务：方向可成立（最近 ~9 秒块净买额占比 <=50.59%=台阶拉升缺少净买入资金接力），但与既有 mm_heavy_sell_pressure 同键部分重叠。；数据：部分支持：DROP 48/27.08%/ROI -3.06% vs KEEP 59/35.59%/+20.34%（ΔROI 10.49pt），recent Δ 6.63pt，top5/bigWinner 0；但 w1/w2 DROP 净额仍正（低于基线）、无置换 p、T428 前轮已列不建议本轮落、阈值贴近 50%。",
+        "nextAction": "在 T424b 审计上做 ex-top/逐窗/sole-primary 与 mm_heavy_sell_pressure 重叠审计；通过后再送审与 A/B。"
+      }
+    },
+    {
+      "id": "PT-5",
+      "source": "pointtype_analysis",
+      "kind": "existing_type_candidate",
+      "targetType": "market_maker_regular_pit",
+      "arm": "mm_reg_post_gap_buy_thin",
+      "title": "普通做市币新增显式激活臂 mm_reg_post_gap_buy_thin（legPostGapBuyBnb <= 0.594 且有空档证据 拒）",
+      "mechanism": "legPostGapBuyBnb = 当前上涨腿内最大块间空档（按 _blockBuyAgg 块时刻差）之后的累计买入额 BNB。买点前上涨腿里出现最大断档，而断档之后累计买入 <=0.594 BNB，说明这级台阶断档后没有像样买盘接力（空心拉升/后继乏力），此时买回调坑接在半途而废的结构上；KEEP（>0.594）断档后仍有实质买盘推进、台阶延续。可事前识别：FA 既有键 legPostGapBuyBnb（_legBlockFactors 从全史 _blockBuyAgg 计算，fire 因子表直取）。⚠ 关键实现口径：FA 默认对象中 legPostGapBuyBnb=0 同时表示「无空档/腿内块<2 无证据」（此时 legGapRatioPct=null、legMaxGapSec=null）；候选掩码只看到数值 0，可能把无空档证据的票与「断档后买额极低」混在一起。拟落形式必须要求证据在场（如 `legPostGapBuyBnb <= 0.594 AND legGapRatioPct IS NOT NULL` / 臂内校验 legGapRatioPct 为有限数后才判，否则 fail-open）——实际有效 DROP 数可能小于静态 57，A/B 前须用 182 审计数据重算带证据条件的 DROP/KEEP。与既有 regular 激活臂 mm_tail_quiet（tailBuyBnb6s<=0.99 买点前 6 秒买盘空白）概念邻近但窗口不同（6s vs 腿内全段），需查共线与增量。失效边界：w2 DROP 净额 +0.1881B（ROI +7.84% 低于基线 16.08%）；bigWinnerDrop=1；无置换 p。未出现在 T428 上一轮「不建议本轮落」名单中，是本轮相对新的方向。",
+      "change": {
+        "files": [
+          "src/market-analysis/factor-pre-buy-check.js",
+          "src/market-analysis/point-type-router.js",
+          "src/web/services/experiment_signals.js（信号页镜像，如落）"
+        ],
+        "armName": "mm_reg_post_gap_buy_thin",
+        "condition": "legPostGapBuyBnb <= 0.594 且 legGapRatioPct 为有限数（无空档证据 → fail-open 不命中）",
+        "threshold": "0.594（相邻 0.5638/0.5746/0.594 为同向平台）",
+        "newFAKeys": [],
+        "policyActivation": [
+          "market_maker_regular_pit.policy.factorCheckArmActivate 末位追加"
+        ],
+        "sameTextRequired": false,
+        "mainPackChange": false,
+        "notes": "仅新增显式激活臂；不碰主包/判据/触发腿；零新 FA 键。实现必须显式做缺证据门（legGapRatioPct/legMaxGapSec finite）——否则会把 legPostGapBuyBnb 默认 0 的『无空档证据』票当低买额误拦；须用 182 审计数据重算带证据门的 DROP/KEEP 后再进 A/B，并与 mm_tail_quiet 做重叠/sole 审计。",
+        "unitTests": [
+          "新增 test/_test_mm_reg_post_gap_buy_thin_arm.cjs（真值表、0.594 恰线、legGapRatioPct=null/无空档证据 fail-open 反证、仅 regular 激活、与 mm_tail_quiet 差分、门行）",
+          "同步 PT/FP 版本断言、GATE_ARM_CODES/ACTIVATION_ONLY_ARM_CODES、门行偏移与 regular policy 计数测试"
+        ]
+      },
+      "staticEvidence": {
+        "drop": {
+          "n": 57,
+          "wins": 14,
+          "winRatePct": 24.56,
+          "roiPct": -2.56,
+          "pnlBnb": -0.291422,
+          "costBnb": 11.4
+        },
+        "keep": {
+          "n": 50,
+          "wins": 20,
+          "winRatePct": 40,
+          "roiPct": 23.98,
+          "pnlBnb": 2.398254,
+          "costBnb": 10
+        },
+        "recent": {
+          "windowKeys": [
+            "w0",
+            "w1"
+          ],
+          "nRounds": 39,
+          "baseline": {
+            "n": 39,
+            "wins": 10,
+            "winRatePct": 25.64,
+            "roiPct": 1.44,
+            "pnlBnb": 0.111944,
+            "costBnb": 7.8
+          },
+          "drop": {
+            "n": 20,
+            "wins": 3,
+            "winRatePct": 15,
+            "roiPct": -6.48,
+            "pnlBnb": -0.259277,
+            "costBnb": 4
+          },
+          "keep": {
+            "n": 19,
+            "wins": 7,
+            "winRatePct": 36.84,
+            "roiPct": 9.77,
+            "pnlBnb": 0.37122,
+            "costBnb": 3.8
+          },
+          "deltaRoiPt": 8.33,
+          "dropN": 20,
+          "keepN": 19,
+          "windowsDropNegative": 2
+        },
+        "windowsDropNegative": 4,
+        "top5Drop": 0,
+        "bigWinnerDrop": 1,
+        "permutationP": null
+      },
+      "review": {
+        "status": "analysis_done",
+        "ownerAgent": "loop-pointtype-analyst",
+        "businessShouldLand": false,
+        "rationale": "方向可成立（上涨腿最大空档后累计买入 <=0.594 BNB=空心拉升/后继乏力），但 FA 默认 0 与无空档证据同值。",
+        "dataSupported": false,
+        "dataSummary": "需重算：DROP 57/24.56%/-2.56% vs KEEP 50/40%/+23.98%（ΔROI 14.13pt，recent Δ 8.33pt）看似强，但 bigWinnerDrop=1、无置换 p、可能共线 mm_tail_quiet、台账 caution；无证据票混入使 DROP 失真。"
+      },
+      "validation": {
+        "static": {
+          "performed": true,
+          "summary": "仅静态因子扫描（未带证据门重算）；未送 skeptic/A-B"
+        },
+        "engineAB": {
+          "performed": false,
+          "result": null,
+          "reason": "未进入实现/A-B：退回补证据"
+        }
+      },
+      "finalConclusion": {
+        "shouldLandByBusiness": false,
+        "dataSupports": false,
+        "validationResult": "仅静态因子扫描（未带证据门重算）；未送 skeptic/A-B",
+        "decision": "退回补证据",
+        "rationale": "业务：方向可成立（上涨腿最大空档后累计买入 <=0.594 BNB=空心拉升/后继乏力），但 FA 默认 0 与无空档证据同值。；数据：需重算：DROP 57/24.56%/-2.56% vs KEEP 50/40%/+23.98%（ΔROI 14.13pt，recent Δ 8.33pt）看似强，但 bigWinnerDrop=1、无置换 p、可能共线 mm_tail_quiet、台账 caution；无证据票混入使 DROP 失真。",
+        "nextAction": "带 legGapRatioPct/legMaxGapSec 证据门重算全信号静态 + 与 mm_tail_quiet 共线/增量审计 + 大赢家复核。"
+      }
+    },
+    {
+      "id": "GD-IP-7",
+      "source": "golden_dog_deep_dive",
+      "kind": "diagnosis_conclusion",
+      "targetType": "high_hold_retail",
+      "label": "金狗放行 ROI 偏低根因（GD-P-1 放行 4 只金狗平均 ROI 4.85%）",
+      "condition": "金狗口径 = token_profiles.max_change_percent ≥ 500%（相对首笔 ATH，事后）；GDP-1 放行 CHEPE/Fsoul/串子/Devbuy（均 HHR P27 买腿）",
+      "proposedChange": {
+        "condition": "不改策略代码；作为金狗分析与改进点评价口径要求（放行金狗必须输出买入时相对 ATH 位置/持仓期 MFE/卖出腿/卖出后到峰值时间）",
+        "factorKeys": [],
+        "expectedRelease": "流程口径固化",
+        "risks": "若仅改口径不改机制，不直接产生收益；需后续独立课题另行单变量 A/B"
+      },
+      "mechanismBusiness": "金狗是事后 ATH 正样本，不是买入后可达收益；4 只低 ROI 的机制原因：①Devbuy 金狗 ATH（+833.9%）在买入前 45.7 分钟已走完，买点已从 ATH 回撤 −57.9%，买入后最高 +1.9% → 断流止损 +1.25%；②串子买入 73s 内跌 −20.1% 触发下跌止损A（−19.77%），随后再跌至 −47.8% 才反转，金狗 +1110.3% 在卖出后 39 分钟；③CHEPE/Fsoul 买入后 2.5~2.75 分钟冲 +81.5%/+73.5% 后分别回撤 −32.0%/−34.5%，触发当前市值 15~27 BNB 档 profitLockExit −30% 线，分别卖在 +24.23%/+13.68%，卖出后 225s/257s 才首次 ≥500%、ATH 相对买入 tick +307.6%/+135.5%（卖腿在起涨前截断右尾；Fsoul 前一次 trigger 被 famous_hold 180s 边界拦住，CHEPE 大买距今已 575s 无保护）；对照 KATAKANA（GD-P-2 放行，+153.62%）：更早买入 + famous_hold 保护住 −33% 回撤 + 毕业/100%止盈分卡落袋。",
+      "proposedChangeNote": "另有结构性事实：25 只 bought_both 金狗平均 ROI +57.12%（中位 +41.34%，16/25 胜），说明金狗不天然低收益；4 只放行全为 HHR 后段买点，且 GD-P-1 ADDED 34 只整体 ROI −1.95%（非金狗 30 只 −2.85%）。",
+      "validation": {
+        "static": {
+          "performed": true,
+          "summary": "182 逐笔 tick 路径 + strategy_signals/trades 因子与卖腿快照 + 五窗 A/B 数据交叉；见 review/golden-dog-low-roi-rootcause.md（88 行）与 gd-path-analysis.json/gd-sell-meta.out"
+        },
+        "engineAB": {
+          "performed": false,
+          "reason": "本条为诊断结论/口径要求，不含策略改动；相关 GD-P-1/GD-P-2 已独立 A/B 并否决"
+        }
+      },
+      "finalConclusion": {
+        "shouldLandByBusiness": false,
+        "dataSupports": true,
+        "validationResult": "已定因（182 逐 tick 路径 + 信号 metadata + A/B 交叉验证）",
+        "decision": "已定因-不落（不改策略；作为下一轮金狗分析/改进评价强制口径）",
+        "rationale": "4 只放行金狗低 ROI 不是单因素：Devbuy 金狗峰在买入前（假漏买目标）；串子属失败止损后 40 分钟反转；CHEPE/Fsoul 是买点正确但 profitLock −30% 回撤在起涨前截断右尾（卖后 4 分钟才达 ≥500%）；且 4 只全为 HHR 后段买点、GD-P-1 放行带 34 只整体 −1.95%。卖侧截断属独立课题，不得与买门豁免混在一个变量里。",
+        "nextAction": "下一轮 golden-dog-analyst 对每只放行/漏买金狗必须输出 entryVsAthPct、peakRelEntrySec、mfePct、exitLeg、postExitToPeakSec；改进点评价以已实现 ROI + 放行带整体期望为准；卖侧是否调整遵循独立课题+单变量五窗 A/B；不得再重提 GD-P-1 (4,8] 豁免。",
+        "evidenceFile": "review/golden-dog-low-roi-rootcause.md"
+      },
+      "fundamentalCriteria": {
+        "businessUnderstandability": "已定因（机制清晰）：金狗 ATH 口径与买点/卖腿时点错位；4 只中 1 只峰在买入前、1 只失败止损、2 只被 profitLock −30% 截断。",
+        "dataSupport": "支持（182 逐 tick 路径 + 信号 metadata + A/B）：CHEPE/Fsoul MFE +81.5%/+73.5% → 卖 +24.2%/+13.7% → 卖后 245s/589s ATH +307.6%/+135.5% vs 买入 tick；Devbuy ATH 在买入前 2742s；串子卖后 2325s 首次 ≥500%。",
+        "initialProfitAndScalability": "不直接产生收益；提示后续方向：金狗捕获需独立研究买点时机与卖侧回撤保护，而非放宽被证伪的 HHR 门臂。"
+      },
+      "userDirective": "用户 2026-12-20：金狗收益率为何如此之低，需要探究并拿到结论。",
+      "createdAt": "2026-12-20T09:58:30.456Z"
+    }
+  ],
+  "summary": {
+    "total": 19,
+    "decisions": {
+      "不落-已否决（补证后维持现行门臂，不豁免/不移除）": 4,
+      "不落-已否决（五窗 A/B 后否决，保持现行 postPeakLiqPct<=8 保护面）": 1,
+      "不落-已否决（五窗 A/B 后否决；近期正改善但预注册未达、尾部依赖、无机制边界）": 1,
+      "不落-已否决（不立项）": 6,
+      "观察（待补全信号静态+解决大赢家误伤后复核）": 1,
+      "退回补证据（skeptic revise，5 项必改未改）": 1,
+      "观察（薄样本，不投入 A/B）": 1,
+      "不落-已否决": 1,
+      "观察（待补全信号审计/共线增量评估）": 1,
+      "退回补证据": 1,
+      "已定因-不落（不改策略；作为下一轮金狗分析/改进评价强制口径）": 1
+    },
+    "engineABPerformed": 2,
+    "abProposals": [
+      "GD-P-1",
+      "GD-P-2"
+    ],
+    "abVerdicts": {
+      "GD-P-1": "reject/不落",
+      "GD-P-2": "reject/不落"
+    }
+  }
+}

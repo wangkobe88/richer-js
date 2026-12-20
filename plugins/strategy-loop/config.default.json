@@ -39,7 +39,7 @@
   },
   "run": {
     "entry": "both",
-    "stateDir": "logs/strategy-loop",
+    "stateDir": "strategy-loop-runs",
     "maxCandidatesToTestPerRun": 1,
     "maxProposalsPerRun": 2,
     "analysis": {
@@ -60,10 +60,17 @@
     },
     "goldenDog": {
       "enabled": true,
-      "scanWindows": ["w0", "w1"],
+      "scanWindows": [
+        "w0",
+        "w1"
+      ],
       "minGain": 500,
       "excludeCat": "wash,high_mcap_wash,pump_dump",
       "deep": true
+    },
+    "iterationArchive": {
+      "dir": "strategy-loop-runs",
+      "note": "每一次迭代的中间数据与最终报告落项目目录 strategy-loop-runs/<runId>/（进 git）；logs/ 仅用于远程临时输出"
     }
   },
   "autoDecision": {
@@ -76,11 +83,14 @@
     ],
     "allowNewPointType": false,
     "allowNewFactorCode": false,
-    "minDeltaRoiPt": 1.0,
-    "minTreatmentRoiPct": 15.0,
+    "minDeltaRoiPt": 1,
+    "minTreatmentRoiPct": 15,
     "minWindowsImproved": 4,
-    "maxWindowRoiDropPt": 3.0,
-    "recentWindowKeys": ["w0", "w1"],
+    "maxWindowRoiDropPt": 3,
+    "recentWindowKeys": [
+      "w0",
+      "w1"
+    ],
     "minRecentWindowsImproved": 2,
     "maxRecentWindowRoiDropPt": 1.5,
     "maxTop5Miss": 0,
@@ -94,20 +104,35 @@
   },
   "team": {
     "enabled": true,
-    "recentWindows": ["w0", "w1"],
+    "recentWindows": [
+      "w0",
+      "w1"
+    ],
     "recentWindowPriority": true,
     "coreAgents": [
       "loop-backtest-runner",
       "loop-golden-dog-analyst",
       "loop-pointtype-analyst",
       "loop-onchain-skeptic",
-      "loop-reporter"
+      "loop-lead"
     ],
     "optionalAgents": {
-      "sellAnalyst": { "enabled": true, "trigger": "config_or_user" },
-      "pointTypeDesigner": { "enabled": true, "trigger": "candidate_shape" },
-      "marketRegimeAnalyst": { "enabled": true, "trigger": "anomalous_window" },
-      "liveOps": { "enabled": true, "trigger": "on_demand" }
+      "sellAnalyst": {
+        "enabled": true,
+        "trigger": "config_or_user"
+      },
+      "pointTypeDesigner": {
+        "enabled": true,
+        "trigger": "candidate_shape"
+      },
+      "marketRegimeAnalyst": {
+        "enabled": true,
+        "trigger": "anomalous_window"
+      },
+      "liveOps": {
+        "enabled": true,
+        "trigger": "on_demand"
+      }
     },
     "skeptic": {
       "required": true,
@@ -127,6 +152,31 @@
       "autoExecute": false
     },
     "playbooksDir": "docs/agent-playbooks",
-    "backlogFile": "docs/strategy-loop-backlog.md"
+    "backlogFile": "docs/strategy-loop-backlog.md",
+    "lead": {
+      "enabled": true,
+      "role": "team_lead",
+      "reportsTo": "Boss",
+      "monitorProgress": true,
+      "wakeAgents": true,
+      "goals": {
+        "pointType": "每个 pointType 达到较高胜率/收益率，同时兼顾交易次数",
+        "windowPriority": [
+          "w0",
+          "w1"
+        ],
+        "w0RoiTargetPct": 10,
+        "w0RoiIdealPct": 20,
+        "bottleneckRule": "w0 未达 10% 目标时迭代须继续直到到达瓶颈，并给出明确瓶颈证据（已排除方向/剩余可执行假设/需用户裁定项）",
+        "fundamentalCriteria": {
+          "businessUnderstandable": true,
+          "dataSupported": true,
+          "targetRoiPct": 15,
+          "recall": "较多",
+          "goldenDogLeakSevereLeansNewPointType": true,
+          "mustProfit": true
+        }
+      }
+    }
   }
 }

@@ -1,0 +1,199 @@
+{
+  "performed": true,
+  "control": {
+    "n": 570,
+    "wins": 226,
+    "winRatePct": 39.65,
+    "roiPct": 17.41,
+    "pnlBnb": 19.84201,
+    "costBnb": 114
+  },
+  "treatment": {
+    "n": 579,
+    "wins": 229,
+    "winRatePct": 39.55,
+    "roiPct": 17.48,
+    "pnlBnb": 20.237746,
+    "costBnb": 115.8
+  },
+  "overall": {
+    "deltaRoiPt": 0.07,
+    "deltaWinRatePt": -0.1,
+    "deltaPnlBnb": 0.395736,
+    "controlRoiPct": 17.41,
+    "treatmentRoiPct": 17.48,
+    "controlWinRatePct": 39.65,
+    "treatmentWinRatePct": 39.55,
+    "volumeDropPct": -1.58
+  },
+  "windows": [
+    {
+      "key": "w0",
+      "control": {
+        "n": 92,
+        "winRatePct": 30.43,
+        "roiPct": 0.28,
+        "pnlBnb": 0.051304
+      },
+      "treatment": {
+        "n": 92,
+        "winRatePct": 30.43,
+        "roiPct": 0.28,
+        "pnlBnb": 0.051304
+      },
+      "deltaRoiPt": 0,
+      "deltaWinRatePt": 0
+    },
+    {
+      "key": "w1",
+      "control": {
+        "n": 96,
+        "winRatePct": 35.42,
+        "roiPct": 9.12,
+        "pnlBnb": 1.751187
+      },
+      "treatment": {
+        "n": 98,
+        "winRatePct": 35.71,
+        "roiPct": 10.28,
+        "pnlBnb": 2.013956
+      },
+      "deltaRoiPt": 1.16,
+      "deltaWinRatePt": 0.29
+    },
+    {
+      "key": "w2",
+      "control": {
+        "n": 152,
+        "winRatePct": 46.05,
+        "roiPct": 22.27,
+        "pnlBnb": 6.770927
+      },
+      "treatment": {
+        "n": 155,
+        "winRatePct": 45.81,
+        "roiPct": 22.64,
+        "pnlBnb": 7.017272
+      },
+      "deltaRoiPt": 0.37,
+      "deltaWinRatePt": -0.24
+    },
+    {
+      "key": "w3",
+      "control": {
+        "n": 123,
+        "winRatePct": 40.65,
+        "roiPct": 17.44,
+        "pnlBnb": 4.290149
+      },
+      "treatment": {
+        "n": 125,
+        "winRatePct": 40,
+        "roiPct": 16.83,
+        "pnlBnb": 4.207534
+      },
+      "deltaRoiPt": -0.61,
+      "deltaWinRatePt": -0.65
+    },
+    {
+      "key": "w4",
+      "control": {
+        "n": 107,
+        "winRatePct": 41.12,
+        "roiPct": 32.61,
+        "pnlBnb": 6.978443
+      },
+      "treatment": {
+        "n": 109,
+        "winRatePct": 41.28,
+        "roiPct": 31.87,
+        "pnlBnb": 6.947679
+      },
+      "deltaRoiPt": -0.74,
+      "deltaWinRatePt": 0.16
+    }
+  ],
+  "improvedWindows": 2,
+  "maxWindowRoiDropPt": 0.74,
+  "recent": {
+    "windowKeys": [
+      "w0",
+      "w1"
+    ],
+    "control": {
+      "n": 188,
+      "wins": 62,
+      "winRatePct": 32.98,
+      "roiPct": 4.79,
+      "pnlBnb": 1.802491,
+      "costBnb": 37.6
+    },
+    "treatment": {
+      "n": 190,
+      "wins": 63,
+      "winRatePct": 33.16,
+      "roiPct": 5.43,
+      "pnlBnb": 2.06526,
+      "costBnb": 38
+    },
+    "deltaRoiPt": 0.64,
+    "deltaWinRatePt": 0.18,
+    "improvedWindows": 1,
+    "windowsTotal": 2,
+    "maxWindowRoiDropPt": 0,
+    "windows": [
+      {
+        "key": "w0",
+        "control": {
+          "n": 92,
+          "winRatePct": 30.43,
+          "roiPct": 0.28,
+          "pnlBnb": 0.051304
+        },
+        "treatment": {
+          "n": 92,
+          "winRatePct": 30.43,
+          "roiPct": 0.28,
+          "pnlBnb": 0.051304
+        },
+        "deltaRoiPt": 0,
+        "deltaWinRatePt": 0
+      },
+      {
+        "key": "w1",
+        "control": {
+          "n": 96,
+          "winRatePct": 35.42,
+          "roiPct": 9.12,
+          "pnlBnb": 1.751187
+        },
+        "treatment": {
+          "n": 98,
+          "winRatePct": 35.71,
+          "roiPct": 10.28,
+          "pnlBnb": 2.013956
+        },
+        "deltaRoiPt": 1.16,
+        "deltaWinRatePt": 0.29
+      }
+    ]
+  },
+  "top5Miss": 0,
+  "top5MissList": [],
+  "bigWinnerMiss": 0,
+  "bigWinnerMissList": [],
+  "graduationMiss": 0,
+  "graduationMissProxy": true,
+  "integrity": {
+    "errorCount": 0,
+    "writeFailCount": 0,
+    "gateExceptionCount": 0,
+    "buySignalUnmatched": 0
+  },
+  "notes": [
+    "近期窗口优先：recent 段聚合 w0/w1（可配）——裁定与汇报主看 recent.deltaRoiPt / improvedWindows，整体 overall 作背景；近期窗口退化即使整体为正也应否决或降级。",
+    "top5Miss / bigWinnerMiss 由对照臂 top5 / ROI≥100% 票是否出现在实验臂已交易票集合计算。",
+    "graduationMiss 暂用 bigWinnerMiss 代理；如能从日志/卖腿确认毕业回合误伤，应覆盖为真实值。",
+    "静态候选与 summary 扫描只作方向，A/B 结果以本文件与完整性检查为准。"
+  ]
+}

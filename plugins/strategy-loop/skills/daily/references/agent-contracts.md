@@ -1,7 +1,7 @@
 # Agent Team 交接契约（strategy-loop 2.0）
 
 主会话 = 编排者 + 唯一用户闸门。各 subagent 上下文互相隔离、不能直接对话，全部通过 `RUN_DIR`
-（`logs/strategy-loop/<runId>/`，logs 不进 git）的结构化文件交接。主会话在 brief 里传：
+（`strategy-loop-runs/<runId>/`，项目目录下进 git，保存每次迭代中间数据与最终报告）的结构化文件交接。主会话在 brief 里传：
 `RUN_DIR`（绝对路径）、`runId`、角色任务、输入文件路径；agent 只写自己契约规定的输出文件，
 不得超出写范围（`live-ops` 获批执行例外见下）。**所有 agent 不得执行 git 写操作**
 （add/commit/checkout/branch/merge/push）——实现、分支、合并、推送只由主会话执行。
@@ -21,7 +21,7 @@
   "summary": "<一段中文结论摘要（先机制后数据）>",
   "candidates": [],
   "notes": [],
-  "lessons": ["<0~3 条可复用经验，供汇报员追加到 docs/agent-playbooks/>"]
+  "lessons": ["<0~3 条可复用经验，供 loop-lead 追加到 docs/agent-playbooks/>"]
 }
 ```
 
@@ -40,8 +40,18 @@
 | `loop-pointtype-designer` | `findings/new-pointtype-<name>.json` | `designCard`（方法论 3.2.1 十项）、`candidates[]`、`validationPlan` |
 | `loop-market-regime-analyst` | `findings/market-regime.json` | `windowAttribution[]`、`comparabilityWarnings[]`、`advisorNotes[]`（**不产 candidates**） |
 | `loop-onchain-skeptic` | `skeptic/<proposalId>.json` | 见下「skeptic 裁决」 |
-| `loop-reporter` | `report.md` | 按主 `SKILL.md` 第 8 节；另产出 `proposals/<proposalId>.md` 提案卡与 `docs/strategy-loop-backlog.md` 增量 |
+| `loop-lead`（团队 Lead） | `lead/status.json`、`lead/brief.md`、`report.md`、`improvement-points.md` | 进展监控/唤醒/协调（`currentStage`、`completed`、`missing`、`blockers`、`nextDispatches[{agent,priority,reason,inputs,outputs}]`、`goalMetrics{w0RoiPct,w0TargetPct:10,w0IdealPct:20,recent,byPointType,bottleneck{reached,evidence}}`、`decisionsNeeded`、`bossSummary`）；按主 `SKILL.md` 第 8 节产出报告；另产出 `proposals/<proposalId>.md` 提案卡与 `docs/strategy-loop-backlog.md` 增量 |
 | `loop-live-ops` | `live-ops/<ts>.json` | `snapshotFile`、`health:'ok'\|'warn'\|'critical'`、`findings[]`、`recommendations[]`、`executed:false` |
+
+### loop-lead 团队 Lead 契约（2026-12-20 用户裁定）
+
+- 定位：**团队 Lead**（原监督员/汇报归档员）。向 Boss 汇报只是职责之一；核心是监控整个进展、唤起所需 Agent、协调 Agent 间协作（缺口发现、返工、强制闸门、目标差距）。
+- 迭代目标（写入 `lead/status.json.goalMetrics` 与报告）：
+  1. 每个 pointType 达到较高胜率/收益率，同时兼顾交易次数（逐类型 n/胜率/ROI/recent，弱类型进入优化）；
+  2. 近期窗口优先：w0 第一优先，兼顾 w1 与其它窗；**w0 ROI 目标 >10%，理想 20%**；未达目标时迭代必须到达瓶颈——在 `bottleneck{reached:true,evidence:[...]}` 写清已排除方向、剩余可执行假设与需用户裁定项；未达目标且未到瓶颈时必须在 `nextDispatches[]` 安排下一批 Agent 继续迭代，不得收尾；
+  3. 根本判据：业务可理解 / 数据支持 / 初步 ROI ≥15% 且召回较多；金狗漏放严重倾向新 pointType 但须盈利。
+- 唤起与协调：Lead 若可用 `Agent` 工具可直接派发 `loop-*`（或 general-purpose 按角色定义）；否则必须把待派发项写入 `nextDispatches[]` 交主会话执行。任何候选必须经 skeptic `pre_ab approve_for_ab` 才可实现、`post_ab approve_land` 才可落定；A/B 完整性四条全 0。
+- 写范围：`<RUN_DIR>/lead/*`、`<RUN_DIR>/report.md`、`<RUN_DIR>/improvement-points.md`、`<RUN_DIR>/proposals/<id>.md`、`docs/strategy-loop-backlog.md`、`docs/agent-playbooks/*.md`；不改策略代码/注册表/策略包/台账/库，不执行 git 写操作。
 
 ### skeptic 裁决 JSON（`skeptic/<proposalId>.json`，亦嵌入提案 `skepticVerdict` / `skepticPostAb`）
 
@@ -80,7 +90,7 @@
 
 用户 2026-12-20 要求：金狗/分析 agent 产出改进点后，其它 agent 必须接续工作（审核改进思路、审核/补数据、需要实验的做实验验证），**每个改进点都要有最终结论**：业务理解上是否应该落、数据支持不支持落、验证后的结果如何。
 
-- 文件：`<RUN_DIR>/improvement-points.json`（结构化）与 `<RUN_DIR>/improvement-points.md`（人读表，由 `loop-reporter` 每轮汇总）；每条改进点（金狗 `blockingArmAssessments` 的 `exempt_candidate` / `needs_evidence` / 重点复核点、新形态立项判断、已有类型 factorScan 候选、卖侧候选等）必须入账。
+- 文件：`<RUN_DIR>/improvement-points.json`（结构化）与 `<RUN_DIR>/improvement-points.md`（人读表，由 `loop-lead` 每轮汇总）；每条改进点（金狗 `blockingArmAssessments` 的 `exempt_candidate` / `needs_evidence` / 重点复核点、新形态立项判断、已有类型 factorScan 候选、卖侧候选等）必须入账。
 - 字段（最小集）：
   `{ id, source, kind, targetType, arm|factor, proposedChange, mechanismBusiness, staticData, review:{ownerAgent, verdict, businessShouldLand, rationale}, validation:{static:{...}, engineAB:{performed, controlExpIds, treatmentExpIds, result, integrity, recent}}, finalConclusion:{shouldLandByBusiness, dataSupports, validationResult, decision, rationale, nextAction} }`
 - `finalConclusion.decision` 取值：`建议落定` / `已落定`（仅用户批准后）/ `不落-已否决` / `退回补证据` / `观察` / `待用户裁定`。不得留空或只写「不立项」而无业务/数据理由。
@@ -91,7 +101,7 @@
   3. `loop-onchain-skeptic` `pre_ab` 闸门（revise / reject 的 requiredChanges/flags 直接回填结论）；
   4. 通过且需要实验 → 独立分支代码包（待审批、不 push main）+ `loop-backtest-runner` 五窗 A/B（单变量；`ab.json` 含 `recent` 与完整性）→ `loop-onchain-skeptic` `post_ab`；
   5. 用户裁定 → 落定或否决；不需要/不适合实验的（静态不达标、样本不足、机制不成立、观察项）写明原因并关闭；
-  6. `loop-reporter` 汇总 `improvement-points.md`（列：ID / 改进点 / 业务判断 / 数据支持 / 验证方式与结果 / 最终结论）并同步 `docs/strategy-loop-backlog.md`。
+  6. `loop-lead`（团队 Lead）汇总 `improvement-points.md`（列：ID / 改进点 / 业务判断 / 数据支持 / 验证方式与结果 / 初步收益与可改进空间 / 最终结论）并同步 `docs/strategy-loop-backlog.md`，同时维护 `lead/status.json` 的迭代目标与瓶颈。
 
 ## 提案状态机（`scripts/proposal-store.cjs`）
 

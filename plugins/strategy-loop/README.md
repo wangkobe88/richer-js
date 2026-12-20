@@ -1,4 +1,4 @@
-# strategy-loop（Claude Code 插件 v0.2.5 · Agent Team）
+# strategy-loop（Claude Code 插件 v0.2.6 · Agent Team）
 
 每日链上策略研究闭环：基于最近 **10 天（5 个连续 48h 窗口）** 跑五窗基线 → 按 pointType 做胜率 / ROI 健康检查（不佳类型自动进入因子过滤分析）→ 结合近期金狗漏买扫描 → 产出策略修改方案 → 交互确认或自动决策 → 五窗 A/B → 落定（代码 / 注册表 / 策略包 / 台账 / 基线）。
 
@@ -15,9 +15,11 @@
 | `loop-pointtype-designer` | 新 pointType 设计卡 + 验证计划 | 条件触发 |
 | `loop-market-regime-analyst` | regime 归因与可比性提醒（不产策略条件） | 条件触发 |
 | `loop-onchain-skeptic` | 链上交易者 / 反伪规律审查（**强制闸门** pre_ab + post_ab） | 必经 |
-| `loop-reporter` | 报告 / 提案卡 / backlog / playbook 经验沉淀 | 每轮收尾 |
+| `loop-lead` | **团队 Lead**：全程监控进展 / 唤起与协调 Agent / 报告、提案卡、backlog、playbook 经验沉淀 | 全程监控 + 每阶段扫描 + 收尾 |
 | `loop-live-ops` | 实盘健康只读监控 + 批准后执行 | 按需 |
 
+- **团队 Lead（`loop-lead`，2026-12-20 用户裁定）**：向 Boss 汇报只是职责之一；核心是监控整个迭代进展、发现缺口/阻塞、按依赖唤起所需 Agent、协调协作，并持续对齐迭代目标——① 每个 pointType 达到较高胜率/收益率并兼顾交易次数；② 近期窗口优先（w0 第一优先，兼顾其它窗），**w0 ROI 目标 >10%、理想 20%，未达成时迭代必须到达瓶颈并给出明确瓶颈证据**。Lead 输出 `lead/status.json`（含 `nextDispatches[]` / `goalMetrics` / `bottleneck` / `decisionsNeeded`）。
+- **迭代数据归档**：每一次迭代的中间数据与最终报告统一落在项目目录 `strategy-loop-runs/<runId>/`（进 git；`run.stateDir` 缺省 `strategy-loop-runs`；`logs/` 仅作远程临时输出）。
 - 交接契约与提案状态机：`skills/daily/references/agent-contracts.md`、`scripts/proposal-store.cjs`
 - 共享经验库：`docs/agent-playbooks/`（每角色手册 + 经验记录）；跨轮 backlog：`docs/strategy-loop-backlog.md`
 - 新增脚本：`scripts/proposal-store.cjs`（提案状态机）、`scripts/analyze-sell.cjs`（卖侧诊断，182 只读）、`scripts/live-status.cjs`（实盘只读健康快照，182）
@@ -56,7 +58,7 @@ claude --plugin-dir ./plugins/strategy-loop
 - `--mode auto`：把决策权交给流程；按 `scripts/decide.cjs` 的自动决策规则直接落定或否决，`hold_for_user` 不落定。默认不自动重启实盘进程。
 - `--entry both|backtest|golden-dog`（缺省 `both`）：`both` = 全窗回测 + pointType 健康检查 + 近期金狗漏买；`backtest` = 只从全窗回测出发；`golden-dog` = 基于已有五窗基线（`--baseline-ids` 或配置 `baseline.existingIds`）从全窗尤其近期金狗漏买出发。
 - `--anchor 2026-12-20T12:00:00Z`：自定义窗口结束锚点；缺省用配置 `windows.anchor`（当前固定 `2026-12-20T01:30:00Z`，五窗不漂移，便于跨轮对比）；传 `now` 才滚动到当前整点。
-- `--run-id <id>` / `--resume`：指定或续跑某次 run（状态在 `logs/strategy-loop/<runId>/state.json`）。
+- `--run-id <id>` / `--resume`：指定或续跑某次 run（状态在 `strategy-loop-runs/<runId>/state.json`；每次迭代的全部中间数据与最终报告都在 `strategy-loop-runs/<runId>/`，随项目进 git）。
 - `--template <expId>`：覆盖基线模板实验 id。
 - `--baseline-ids w0,w1,w2,w3,w4`：复用已有五窗基线实验 id（任意 entry；跳过新建/跑批，仍做健康检查/因子扫描与金狗扫描）。
 - `--dry-run`：只生成窗口计划与状态文件，不跑远程。
@@ -85,7 +87,7 @@ claude --plugin-dir ./plugins/strategy-loop
 - `run.weakPointType`：`{minRounds, roiPctBelow, winRateBelow}`，触发不佳类型因子过滤分析的阈值。
 - `run.goldenDog`：`{enabled, scanWindows, minGain, excludeCat, deep}`。
 - `autoDecision`：自动落定门槛与开关（`autoPush` / `autoDeployStrategyPack` / `autoRestartLive`）。
-- **近期窗口优先**（2026-12-20 用户裁定）：`team.recentWindows`（缺省 `["w0","w1"]`）与 `autoDecision.recentWindowKeys` 一致——`analyze-windows.cjs` 候选 `recent` 段加权排序 ×2、近期弱类型优先纳入；`compare-ab.cjs` 输出 `recent` 聚合段；`decide.cjs` 要求近期改善窗数 ≥ `minRecentWindowsImproved`（缺省 2）且近期单窗回落 ≤ `maxRecentWindowRoiDropPt`（缺省 1.5pt）；各 agent 与 reporter 均以近期窗口为主表头。
+- **Lead 目标 / 近期窗口优先**（2026-12-20 用户裁定）：`team.recentWindows`（缺省 `["w0","w1"]`）与 `autoDecision.recentWindowKeys` 一致——`analyze-windows.cjs` 候选 `recent` 段加权排序 ×2、近期弱类型优先纳入；`compare-ab.cjs` 输出 `recent` 聚合段；`decide.cjs` 要求近期改善窗数 ≥ `minRecentWindowsImproved`（缺省 2）且近期单窗回落 ≤ `maxRecentWindowRoiDropPt`（缺省 1.5pt）；各 agent 与 reporter 均以近期窗口为主表头。
 
 ## 脚本
 

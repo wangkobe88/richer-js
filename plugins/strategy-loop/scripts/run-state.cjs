@@ -2,7 +2,7 @@
 'use strict';
 /**
  * 每日策略闭环：run 状态文件管理（可断点续跑 / 审计留痕）。
- * 状态默认写入 <repo>/logs/strategy-loop/<runId>/state.json（logs/ 已被 .gitignore 忽略）。
+ * 状态默认写入 <repo>/strategy-loop-runs/<runId>/state.json（项目目录下迭代归档，随 git 跟踪；每次迭代中间数据与最终报告都放这里）。
  *
  * 用法：
  *   node run-state.cjs init --run-id <id> --mode propose|interactive|auto --plan <plan.json> [--base <dir>]
@@ -31,7 +31,7 @@ function initState({ runId, mode, plan, baseDir }) {
   if (!/^[A-Za-z0-9._-]+$/.test(runId)) throw new Error('run-id 只允许字母数字 . _ -');
   if (!['propose', 'interactive', 'auto'].includes(mode)) throw new Error('mode 须为 propose|interactive|auto');
   if (!plan || !Array.isArray(plan.windows)) throw new Error('plan 缺 windows');
-  const base = path.resolve(baseDir || path.join(process.cwd(), 'logs/strategy-loop'));
+  const base = path.resolve(baseDir || path.join(process.cwd(), 'strategy-loop-runs'));
   const dir = path.join(base, runId);
   const file = path.join(dir, 'state.json');
   if (fs.existsSync(file)) {

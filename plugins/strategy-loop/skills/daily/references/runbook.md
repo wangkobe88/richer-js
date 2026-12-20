@@ -13,7 +13,7 @@
 - `TEMPLATE_ID`（基线模板实验 id，配置 `baseline.templateExperimentId` 或 `--template`）
 - `TICK_CACHE_PATH`（可选共享 tick 缓存目录，配置 `remote.tickCachePath`；软链到 WT/data/tick-cache 避免每轮重复建缓存与占盘）
 - `RUN_ID`（默认 `loop-<UTC YYYYMMDD-HHMMZ>`）
-- `LOCAL_RUN_DIR` = `logs/strategy-loop/<RUN_ID>`（本地）
+- `LOCAL_RUN_DIR` = `strategy-loop-runs/<RUN_ID>`（本地；项目目录下进 git，保存每次迭代的中间数据与最终报告）
 - `COMMIT` = 本地 `origin/main` 的完整 sha（预检确认本地 `HEAD == origin/main`）
 
 所有 ssh 命令写死 `-i "$KEY" -o StrictHostKeyChecking=no -o ConnectTimeout=15 -o ServerAliveInterval=15`。macOS zsh 下不要把 ssh 选项放字符串变量再 `$S` 展开（不会分词）——直接写全或使用数组。
@@ -23,9 +23,9 @@
 ### A1. 本地计划与状态
 
 ```bash
-mkdir -p logs/strategy-loop/<RUN_ID>
-node plugins/strategy-loop/scripts/plan-windows.cjs --windows 5 --hours 48 --out logs/strategy-loop/<RUN_ID>/plan.json
-node plugins/strategy-loop/scripts/run-state.cjs init --run-id <RUN_ID> --mode <mode> --plan logs/strategy-loop/<RUN_ID>/plan.json
+mkdir -p strategy-loop-runs/<RUN_ID>
+node plugins/strategy-loop/scripts/plan-windows.cjs --windows 5 --hours 48 --out strategy-loop-runs/<RUN_ID>/plan.json
+node plugins/strategy-loop/scripts/run-state.cjs init --run-id <RUN_ID> --mode <mode> --plan strategy-loop-runs/<RUN_ID>/plan.json
 ```
 
 `plan.json` 给出 `w0`（最新）…`w4`（最早）的 `start` / `end` ISO 时间（缺省锚=配置 `windows.anchor` 固定五窗，保证跨轮可比；只有要换新窗口时才显式传 `--anchor now` 或指定新 ISO，并在报告注明窗口变更）。若 `--dry-run`，到此打印计划并停止。
@@ -105,14 +105,14 @@ ssh ... "cd <WT> && tail -n 12 logs/run-parallel-<RUN_ID>-summary.txt 2>/dev/nul
 ### A5. 基线分析
 
 ```bash
-ssh ... "cd <WT> && mkdir -p logs/strategy-loop/<RUN_ID> && \
+ssh ... "cd <WT> && mkdir -p strategy-loop-runs/<RUN_ID> && \
   node plugins/strategy-loop/scripts/analyze-windows.cjs all \
     --ids <id0>,<id1>,<id2>,<id3>,<id4> --keys w0,w1,w2,w3,w4 \
     --config plugins/strategy-loop/config.default.json \
-    --out logs/strategy-loop/<RUN_ID>/analysis.json"
-ssh ... "cat <WT>/logs/strategy-loop/<RUN_ID>/analysis.json" > logs/strategy-loop/<RUN_ID>/analysis.json
-node plugins/strategy-loop/scripts/run-state.cjs set --state logs/strategy-loop/<RUN_ID>/state.json \
-  --key analysis --value-json '{"file":"logs/strategy-loop/<RUN_ID>/analysis.json"}'
+    --out strategy-loop-runs/<RUN_ID>/analysis.json"
+ssh ... "cat <WT>/strategy-loop-runs/<RUN_ID>/analysis.json" > strategy-loop-runs/<RUN_ID>/analysis.json
+node plugins/strategy-loop/scripts/run-state.cjs set --state strategy-loop-runs/<RUN_ID>/state.json \
+  --key analysis --value-json '{"file":"strategy-loop-runs/<RUN_ID>/analysis.json"}'
 ```
 
 检查输出：`baseline.overall`、`perWindow`、`byType`、`weakPointTypes`、`funnel`、`factorScan`。确认每个实验 `funnel[].reconcile.mismatchTokens === 0`、`officialErrors === 0`、`unmatchedBuyTrades === 0`、`unmatchedRounds === 0`（任一非 0 要停下来核对口径）。
@@ -128,11 +128,11 @@ ssh ... "cd <WT> && node scripts/golden-dog-miss/run.mjs --exp <baseline.expIds[
   --pack <pack.name> --min-gain <minGain> --exclude-cat <excludeCat> --deep"
 ```
 
-输出目录会打印 `== 输出 == <WT>/scripts/golden-dog-miss/data/<ts>/`；把 `golden-dogs.json` 与 `report.md` 拉回 `logs/strategy-loop/<RUN_ID>/golden-dog-<wkey>/`：
+输出目录会打印 `== 输出 == <WT>/scripts/golden-dog-miss/data/<ts>/`；把 `golden-dogs.json` 与 `report.md` 拉回 `strategy-loop-runs/<RUN_ID>/golden-dog-<wkey>/`：
 
 ```bash
-ssh ... "cat <OUT_DIR>/golden-dogs.json" > logs/strategy-loop/<RUN_ID>/golden-dog-<wkey>/golden-dogs.json
-ssh ... "cat <OUT_DIR>/report.md" > logs/strategy-loop/<RUN_ID>/golden-dog-<wkey>/report.md
+ssh ... "cat <OUT_DIR>/golden-dogs.json" > strategy-loop-runs/<RUN_ID>/golden-dog-<wkey>/golden-dogs.json
+ssh ... "cat <OUT_DIR>/report.md" > strategy-loop-runs/<RUN_ID>/golden-dog-<wkey>/report.md
 ```
 
 分析：统计各窗 B / C / D（尤其 D4）数量与拒因（primary / sole），列出误伤好票名单；结合当前策略判断是“该买没买”还是合理过滤。
@@ -142,9 +142,9 @@ ssh ... "cat <OUT_DIR>/report.md" > logs/strategy-loop/<RUN_ID>/golden-dog-<wkey
 ```bash
 ssh ... "cd <WT> && node plugins/strategy-loop/scripts/golden-block-scan.cjs \
   --golden scripts/golden-dog-miss/data/<ts>/golden-dogs.json --exp <基线expId> --window-key <wkey> \
-  --out logs/strategy-loop/<RUN_ID>/golden-block-<wkey>.json"
+  --out strategy-loop-runs/<RUN_ID>/golden-block-<wkey>.json"
 ssh ... "cd <WT> && node plugins/strategy-loop/scripts/golden-shape-scan.cjs \
-  --golden scripts/golden-dog-miss/data/<ts>/golden-dogs.json --out logs/strategy-loop/<RUN_ID>/golden-shapes-<wkey>.json"
+  --golden scripts/golden-dog-miss/data/<ts>/golden-dogs.json --out strategy-loop-runs/<RUN_ID>/golden-shapes-<wkey>.json"
 ```
 
 - `golden-block-scan.cjs`：逐只金狗逐信号 blockedGates（arm/label/因子实际值/sole/primary）+ 按臂聚合（金狗被拦数 vs 普通代币数/画像）+ 条件表达式需读 `factor-pre-buy-check.js` / `point-type-router.js` 核对；用于逐臂「能不能去掉 / 能不能豁免」评估（不得仅凭个案）。
@@ -201,10 +201,10 @@ git add <改动文件...> && git commit -m "strategy-loop(<RUN_ID>): <一句话�
 ```bash
 ssh ... "cd <WT> && node plugins/strategy-loop/scripts/analyze-windows.cjs summary \
   --ids <ctl0>,<ctl1>,<ctl2>,<ctl3>,<ctl4> --keys w0,w1,w2,w3,w4 \
-  --out logs/strategy-loop/<RUN_ID>/ctl-summary.json"
+  --out strategy-loop-runs/<RUN_ID>/ctl-summary.json"
 ssh ... "cd <WT> && node plugins/strategy-loop/scripts/analyze-windows.cjs summary \
   --ids <trt0>,<trt1>,<trt2>,<trt3>,<trt4> --keys w0,w1,w2,w3,w4 \
-  --out logs/strategy-loop/<RUN_ID>/trt-summary.json"
+  --out strategy-loop-runs/<RUN_ID>/trt-summary.json"
 ```
 
 把两份 JSON 拉回本地；构造 `integrity.json`（两组合并检查）：
@@ -217,10 +217,10 @@ ssh ... "cd <WT> && node plugins/strategy-loop/scripts/analyze-windows.cjs summa
 
 ```bash
 node plugins/strategy-loop/scripts/compare-ab.cjs \
-  --control logs/strategy-loop/<RUN_ID>/ctl-summary.json \
-  --treatment logs/strategy-loop/<RUN_ID>/trt-summary.json \
-  --integrity logs/strategy-loop/<RUN_ID>/integrity.json \
-  --out logs/strategy-loop/<RUN_ID>/ab.json
+  --control strategy-loop-runs/<RUN_ID>/ctl-summary.json \
+  --treatment strategy-loop-runs/<RUN_ID>/trt-summary.json \
+  --integrity strategy-loop-runs/<RUN_ID>/integrity.json \
+  --out strategy-loop-runs/<RUN_ID>/ab.json
 ```
 
 检查 `ab.json`：`recent`（近期窗口聚合——主表头）、`overall`、`windows`、`volumeDropPct`、`top5Miss`、`bigWinnerMiss`、`graduationMiss`（代理，如能从卖腿确认毕业误伤则覆盖）。`recent.deltaRoiPt <= 0` 或 `recent.maxWindowRoiDropPt` 超线（缺省 1.5pt）时标记 `recent_window_regression`，报告须明确提示；`compare-ab.cjs` 可用 `--recent-keys w0,w1` 覆盖。把 `proposal.ab` 写成 `ab.json` 内容并存入 state / 提案文件。
@@ -234,8 +234,8 @@ node plugins/strategy-loop/scripts/compare-ab.cjs \
 
 ```bash
 node plugins/strategy-loop/scripts/decide.cjs \
-  --proposal logs/strategy-loop/<RUN_ID>/proposal.json \
-  --config <merged-config.json> > logs/strategy-loop/<RUN_ID>/decision.json
+  --proposal strategy-loop-runs/<RUN_ID>/proposal.json \
+  --config <merged-config.json> > strategy-loop-runs/<RUN_ID>/decision.json
 # 退出码：0=land，10=reject，11=hold_for_user；保留输出 JSON
 ```
 
@@ -259,9 +259,9 @@ node plugins/strategy-loop/scripts/decide.cjs \
 5. **实验保留**：所有实验行保留；禁止删除有数据实验。需要清理时走清单-归档-删除-回读四步且必须用户裁定。
 6. 更新 state：`landing = {commit, pushed, deployed, packVersion, ledgerFiles, liveRestartRequired, liveRestarted}`。
 
-## 阶段 E：报告与收尾
+## 阶段 E：报告与收尾（`loop-lead` 团队 Lead）
 
-生成 `logs/strategy-loop/<RUN_ID>/report.md`，内容按主 SKILL.md 第 8 节。把核心表格贴回用户回复：
+Lead 先读取 `state.json` 与全部 run 产物，写 `<RUN_DIR>/lead/status.json`（进展/缺失/阻塞/nextDispatches/goalMetrics/bottleneck/decisionsNeeded），再生成 `strategy-loop-runs/<RUN_ID>/report.md` 与 `improvement-points.md`（内容按主 SKILL.md 第 8 节）。迭代目标：每个 pointType 胜率/ROI 兼顾交易次数；w0 优先（目标 >10%，理想 20%）；未达目标须给瓶颈证据或继续迭代计划。把核心表格贴回用户回复：
 
 - 五窗基线（胜率 / ROI 为主）；
 - weakPointTypes 与金狗漏买摘要；
@@ -269,26 +269,35 @@ node plugins/strategy-loop/scripts/decide.cjs \
 - A/B 逐窗与总体、完整性；
 - 决策结果与下一步。
 
-## Agent Team 交接补充（v0.2.0）
+## Agent Team 交接补充（v0.2.0；v0.2.6 起 Lead + 迭代归档）
 
 交接文件形状与提案状态机见 `agent-contracts.md`；本节点只列新增操作命令。
+
+### 团队 Lead 进展扫描（每阶段完成/异常时派发 `loop-lead`）
+
+```text
+brief: RUN_DIR=<abs strategy-loop-runs/<RUN_ID>>; runId=<RUN_ID>; 任务=扫描进展并协调；读 state/findings/review/skeptic/proposals/ab/improvement-points；输出 <RUN_DIR>/lead/status.json（含 nextDispatches[] / goalMetrics / bottleneck / decisionsNeeded）；必要时直接唤起所需 loop-* agent，否则把派发列表交主会话。
+```
+- Lead 的 `nextDispatches[]` 是主会话下一步派发的依据（优先级 high 先执行）。
+- w0 ROI 未达 10%（理想 20%）且无瓶颈证据时，Lead 必须要求继续迭代（新候选/补证/卖侧/宏观/金狗新形态），不得直接收尾。
+- 每次迭代的中间数据与最终报告都归档在 `strategy-loop-runs/<RUN_ID>/`（进 git）；远程 `logs/` 只放临时输出。
 
 ### 提案管理（本地，零 DB 零网络）
 
 ```bash
 # 建立提案（status=proposed）
 node plugins/strategy-loop/scripts/proposal-store.cjs create \
-  --dir logs/strategy-loop/<RUN_ID>/proposals --input <proposal-input.json>
+  --dir strategy-loop-runs/<RUN_ID>/proposals --input <proposal-input.json>
 # pre_ab skeptic 裁决（approve_for_ab → skeptic_passed；reject/revise → skeptic_rejected）
 node plugins/strategy-loop/scripts/proposal-store.cjs set-skeptic \
-  --file logs/strategy-loop/<RUN_ID>/proposals/<id>.json \
-  --verdict-file logs/strategy-loop/<RUN_ID>/skeptic/<id>.json --stage pre_ab
+  --file strategy-loop-runs/<RUN_ID>/proposals/<id>.json \
+  --verdict-file strategy-loop-runs/<RUN_ID>/skeptic/<id>.json --stage pre_ab
 # 用户批准 / 实现完成 / A/B 完成 状态推进（patch 可内联 JSON 或 --patch-file）
 node plugins/strategy-loop/scripts/proposal-store.cjs transition --file <p.json> --to user_approved
 node plugins/strategy-loop/scripts/proposal-store.cjs transition --file <p.json> --to implemented --patch-file <package.json>
 # post_ab 终审（approve_land / revise / reject）
 node plugins/strategy-loop/scripts/proposal-store.cjs set-skeptic --file <p.json> \
-  --verdict-file logs/strategy-loop/<RUN_ID>/skeptic/<id>-post.json --stage post_ab
+  --verdict-file strategy-loop-runs/<RUN_ID>/skeptic/<id>-post.json --stage post_ab
 ```
 
 ### 分支代码包（实现阶段）
@@ -312,16 +321,16 @@ git -C ../richer-js-proposal-<proposalId> rev-parse HEAD   # → package.commit
 ```bash
 ssh ... "cd <WT> && node plugins/strategy-loop/scripts/analyze-sell.cjs \
   --ids <id0>,<id1>,<id2>,<id3>,<id4> --keys w0,w1,w2,w3,w4 \
-  --out logs/strategy-loop/<RUN_ID>/sell-analysis.json"
-ssh ... "cat <WT>/logs/strategy-loop/<RUN_ID>/sell-analysis.json" > logs/strategy-loop/<RUN_ID>/sell-analysis.json
+  --out strategy-loop-runs/<RUN_ID>/sell-analysis.json"
+ssh ... "cat <WT>/strategy-loop-runs/<RUN_ID>/sell-analysis.json" > strategy-loop-runs/<RUN_ID>/sell-analysis.json
 ```
 
 ### 阶段 F：实盘运维（`loop-live-ops`，默认只读）
 
 ```bash
 ssh ... "cd <WT> && node plugins/strategy-loop/scripts/live-status.cjs \
-  --out logs/strategy-loop/<RUN_ID>/live-status.json"
-ssh ... "cat <WT>/logs/strategy-loop/<RUN_ID>/live-status.json" > logs/strategy-loop/<RUN_ID>/live-ops/live-status-<ts>.json
+  --out strategy-loop-runs/<RUN_ID>/live-status.json"
+ssh ... "cat <WT>/strategy-loop-runs/<RUN_ID>/live-status.json" > strategy-loop-runs/<RUN_ID>/live-ops/live-status-<ts>.json
 ```
 
 - 快照只读：进程锁（/tmp `richer-js-exp-*.lock` + pid/cwd）、DB live 行与策略包版本、日志尾部 ERROR/最新日志时刻、在跑回测、alerts（error/warn/info）。
@@ -333,7 +342,7 @@ ssh ... "cat <WT>/logs/strategy-loop/<RUN_ID>/live-status.json" > logs/strategy-
 
 - 主会话把本轮所有改进点写入 `<RUN_DIR>/improvement-points.json`（字段见 `agent-contracts.md`「改进点闭环与最终结论台账」）；每条必须有业务判断、数据支持、验证结果、最终结论，不能停在分析 agent 报告里。
 - 需要实验验证的改进点：先由分析角色审核 + 全信号静态审计，再 `loop-onchain-skeptic` pre_ab；通过的按阶段 B 在独立分支实现（代码 + 零 DB 零网络单测），推候选分支供 182 工作树 checkout（main 不动、不合并、不部署）后按阶段 C 跑五窗 A/B（对照可为本轮五窗基线，需记录代码/版本差异），post_ab 终审；结果回填 `validation.engineAB` 与 `finalConclusion`。
-- 收尾由 `loop-reporter` 生成 `improvement-points.md` 表（业务理解 / 数据支持 / 验证结果 / 最终结论），并同步 `docs/strategy-loop-backlog.md`。
+- 收尾由 `loop-lead` 生成 `improvement-points.md` 表（业务理解 / 数据支持 / 验证结果 / 最终结论），并同步 `docs/strategy-loop-backlog.md`。
 
 ## 不可做清单（违反即停）
 

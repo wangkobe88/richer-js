@@ -40,12 +40,13 @@ node scripts/golden-dog-miss/run.mjs --exp <该窗基线实验 id> --pack <pack.
    - 对 D3 零信号金狗必须逐类描述形态（例如慢热低活跃长尾爬升、羊系/仿盘主题等需用 K 线与首 60s 数据佐证）。
    - **立项/不立项根本判据（用户 2026-12-20 裁定，每形态必须逐条给明确证据，不得只写“不立项”）**：① **业务可理解性**——对手盘逻辑（谁在买/谁在卖/为什么能赚/为什么可事前识别）能否被用户容易理解；② **数据支持**——近期窗口优先、样本/分桶/覆盖/跨窗一致/全信号或引擎证据（无前视、右尾保护）；③ **初步收益与可改进空间**——初步策略须能实现一定收益并可持续改进到较好状态：**目标 ROI ≥15% 且召回数量较多**；只靠极少数票/召回极低/无正收益证据不立项。④ **若金狗漏放特别严重，倾向构建新 pointType（而非只做局部豁免），但新类型同样必须能盈利才有意义**；不满足时仍标不立项，但报告必须含上述明确证据与未来立项条件。
 5. 误伤统计：哪些门/臂/判据拦掉了金狗、是否集中于某窗口（**重点近期 w0/w1**）、属于「准入过严」还是「门控挡住」；写清机制（谁在买/谁在卖/为什么误拦）。近期窗口独有的误伤/形态优先，旧窗独有结论降级为观察。
+5b. **放行/已买金狗的实际收益 vs 峰位归因（必做，2026-12-20 新增）**：对每一只**本轮改动放行或实际成交**的金狗（以及 bought_both 金狗），用 182 只读 ticks + 信号/成交记录计算并输出：`entryVsAthPct`（买入价相对该票 ATH 的位置；ATH 是否在买入前已走完）、`peakRelEntrySec`（买入后到峰值秒数）、`goldenHitRelEntrySec`（首次相对首笔 ≥+500% 相对买入/卖出的秒数）、`mfePct`（持仓期最大浮盈）、`maePct`、`exitLeg`（实际卖出腿）、`postExitToPeakSec`、`realizedRoiPct`。结论必须区分：①金狗峰在买入前（定义错位/假漏买目标）；②买入后失败止损（如 −20% 止损后反转）；③持仓期 MFE 足够但被卖腿（如 profitLock −30% 回撤）在起涨前截断；④真正拿到的金狗。**不得只报「放行几只、胜率多少」**；同时报放行带整体 ROI 与 ex-top1/ex-top2（见 `review/golden-dog-low-roi-rootcause.md` 案例）。
 6. 候选提案：仅当存在满足「买点前可算 + 近期跨窗同向 + 全信号静态/台账证据支持 + 有盈利来源」的门臂/豁免/新形态时才产出 proposal 形状 candidates（附机制、阈值、豁免条件、证据）；否则 `candidates=[]` 但详细原因/新形态/backlog 仍必须齐全。
 7. 检索台账确认不是已否证方向（已否证/撤回/别重提需注明并降级为 backlog 记录）。
 
 ## 输出
 
-- `<RUN_DIR>/findings/golden-dog.json`（形状见 `agent-contracts.md`）：`bCases[]`、`cCases[]`、`d4Cases[]`、`misInjuries[]`、**`goldenDogBlockDetails[]`**（逐只金狗逐信号拦截臂/因子条件/实际值/sole/primary）、**`blockingArmAssessments[]`**（逐臂「能不能去掉/能不能豁免」评估）、**`shapeProfiles[]`**（逐票形态摘要）、**`newShapes[]`**（新形态描述与立项判断）、`candidateShapes[]`、`windows`、`summary`、`candidates[]`、`notes`、`lessons`。
+- `<RUN_DIR>/findings/golden-dog.json`（形状见 `agent-contracts.md`）：`bCases[]`、`cCases[]`、`d4Cases[]`、`misInjuries[]`、**`goldenDogBlockDetails[]`**（逐只金狗逐信号拦截臂/因子条件/实际值/sole/primary）、**`blockingArmAssessments[]`**（逐臂「能不能去掉/能不能豁免」评估）、**`shapeProfiles[]`**（逐票形态摘要）、**`newShapes[]`**（新形态描述与立项判断）、**`releasedGoldenAttribution[]`**（放行/已买金狗的 entryVsAthPct/peakRelEntrySec/goldenHitRelEntrySec/mfePct/exitLeg/postExitToPeakSec/realizedRoiPct 与归类）、`candidateShapes[]`、`windows`、`summary`、`candidates[]`、`notes`、`lessons`。
 - `<RUN_DIR>/golden-dog-deep-dive.md`：人类可读详细报告（分窗：逐只金狗买入不了的原因表 + 逐臂去掉/豁免评估表 + 新形态描述与 1m/5m 趋势表；附代表票地址；引用 golden-block/golden-shape 产物路径）。
 - 返回主会话：各窗 B/C/D 计数与首要拒因、逐臂「去掉/豁免」结论要点、新形态描述要点、最值得关注的金狗票（带地址）、输出文件路径与是否有 partial/失败。
 

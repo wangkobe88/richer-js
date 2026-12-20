@@ -1,0 +1,5655 @@
+{
+  "schemaVersion": 1,
+  "agent": "loop-golden-dog-analyst",
+  "runId": "loop-20261220-0709Z",
+  "generatedAt": "2026-12-20T08:31:29.521Z",
+  "status": "ok",
+  "scope": {
+    "windows": {
+      "w0": {
+        "label": "w0（近窗）",
+        "start": "2026-12-18T01:30:00Z",
+        "end": "2026-12-20T01:30:00Z",
+        "expId": "8869112d-0319-40f3-b706-725b6d20efc8",
+        "totalTokens": 17199,
+        "goldenDogs": 58,
+        "buckets": {
+          "A": 9,
+          "B": 34,
+          "C": 0,
+          "D3": 15,
+          "D4": 0
+        }
+      },
+      "w1": {
+        "label": "w1（次近窗）",
+        "start": "2026-12-16T01:30:00Z",
+        "end": "2026-12-18T01:30:00Z",
+        "expId": "8c2119e7-83e9-45f2-ba67-17f4c8059fb9",
+        "totalTokens": 20674,
+        "goldenDogs": 81,
+        "buckets": {
+          "A": 16,
+          "B": 41,
+          "C": 0,
+          "D3": 24,
+          "D4": 0
+        }
+      }
+    },
+    "baseline": "T430 五窗基线 w0/w1；策略包 trading-standard-v1 v175；PT281/FP141/SPT6；基线有效激活 8 类（normal + 7 个有买腿的类型：high_hold_retail / mm_early_confirm / market_maker_late_pit / market_maker_rhythm_pit / market_maker_regular_pit / mm_early_organic_momentum / high_momentum_cool_turnover）；7/11 条包买腿参与重放（P21/P22/P23/P32 未激活不参与）",
+    "goldenDogUniverse": "w0 58 + w1 81 = 139；A 25 / B 75 / C 0 / D3 39 / D4 0；金狗=token_profiles（bsc-v3）最高涨幅≥500% 且分类 ∉ {wash, high_mcap_wash, pump_dump}",
+    "shapeUniverse": "139 只金狗按 golden-shape-scan.cjs 全历史 1m/5m K 线分型 → 6 形态",
+    "dataSources": [
+      "findings/golden-dog.json（shapeProfiles 139 / newShapes 6 / goldenDogBlockDetails 114 / bCases / d3Cases）",
+      "golden-shapes-w0.json / golden-shapes-w1.json（每只金狗前60s ticks + 1m/5m K线 + 形态）",
+      "golden-dog-w0/golden-dogs.json / golden-dog-w1/golden-dogs.json（A/B/D3 分桶、signal、replayHits）",
+      "golden-block-w0.json / golden-block-w1.json（逐信号 blockedGates/臂聚合）",
+      "logs/gd-miss-20261220-t424b/spec-round1.json + scan-r1-w0/w1.json（late-entry 候选 S1–S6/H1–H5 前向收益）",
+      "review/gd-improvements-review.json、improvement-points.json（GD-IP 逐臂审核与 GD-SHAPE 结论）"
+    ]
+  },
+  "methodology": {
+    "criteria": [
+      {
+        "id": "C1",
+        "name": "买点前可计算且可编码的链上特征（链上真实数据，非事后标签）",
+        "source": "链上量化交易方法论 §3.1 判定标准第 1 条 + 第 4 条"
+      },
+      {
+        "id": "C2",
+        "name": "样本足够（不止一两张）",
+        "source": "§3.1 判定标准第 2 条"
+      },
+      {
+        "id": "C3",
+        "name": "跨窗同向（近期 w0/w1 可复现，且收益方向一致）",
+        "source": "§3.1 第 2 条 + §4.2 时间留出/跨窗一致性"
+      },
+      {
+        "id": "C4",
+        "name": "与现有 pointType 差异清楚（新对象或同一对象的新点位，不冲突/不重复）",
+        "source": "§3.1 第 2 条 + §3.2.1 设计卡第 10 项"
+      },
+      {
+        "id": "C5",
+        "name": "有盈利来源与可设计的退出（非个别事后赢家，不依赖买点后信息）",
+        "source": "§3.1 第 3、4 条 + §4.4/§4.6 右尾与反向检验"
+      }
+    ],
+    "decisionRule": "任一门槛不满足即不立项；本轮 6 形态无任何形态五条全满足，且均未触发五窗引擎 A/B（improvement-points.validation.engineAB.performed=false）。",
+    "note": "跨窗同向同时检查形态分布与可交易收益；B 金狗被拦未成交、D3 零信号均不能直接推导正收益。所有静态涨幅/回撤为 in-sample 事后结果。"
+  },
+  "verificationNotes": [
+    "pullback_relaunch 占比 76/139=54.7%、w0 35/w1 41、A11/B46/D3 19 已从 shapeProfiles 现算核实；峰前最大回撤中位 45.9%（四舍五入为 ~46%），见顶中位 4865s（首末 175–334097s），二段拉升 76/76。",
+    "instant_spike 峰时中位 47s、范围 9–120s、24/24 ≤120s 与 HHR tokenAgeSec≥180 冲突已核实；5m K线中位 1 根（19/24 恰为 1 根）、时长中位 64s。",
+    "fast_ladder 见顶后回吐中位需分桶看：B 桶 10 只末价较峰值回撤中位 −83.2%（7/10 ≤−80%）；全 20 只中位 0% 是因为 A/D3 有 10 只末 tick 即峰值（11/20 drawdown=0），整体仍有 9/20 ≤−80%。",
+    "steady_climb 全样本末价较峰值回撤中位 −75.4%（7/10 ≤−50%、4/10 ≤−80%），B 桶 −70%、D3 −78.8%；样本 n=10（w0 6/w1 4），均与 shapeProfiles 现算一致。",
+    "slow_heat 首 60s 中位经现算为：2.5 笔（范围 1–6）、2 钱包（范围 1–4）、2.5 区块（范围 1–5）、0.94 BNB（范围 0.0005–1.95）；任务简报中的「2.5 钱包」经核实应为 2 钱包（2.5 为笔数/区块数中位）。另「8 只中 6 只首60s ≤2 笔」经现算为 4/8（火羊 1、春晚不打羊 1、RSG 2、善绵绵 2），7/8 ≤5 笔（另 Djungelskog 3、恩皮西 5、羊羊得亿 5、NARRATIVE 6）。",
+    "D3 39 只的 replayHits 全部为 []（39/39），即 7 条有效激活买腿 condition 在窗内零命中；各形态 D3 计数：pullback_relaunch 19 / instant_spike 6 / fast_ladder 4 / steady_climb 4 / slow_heat 6 / choppy_wave 0，合计 39。",
+    "B 桶 75 只全部 primaryGate=fp；本轮 C=0、D4=0；late-entry S1–S6/H1–H5 前向收益来自 182 只读扫描 scan-r1-w0/w1.json（tokensWithTicks 17194/20686），11 条条件在 w0/w1 的 ret3600 中位全部为负。"
+  ],
+  "crossShapeSummary": [
+    {
+      "id": "pullback_relaunch",
+      "name": "回调后再启动（多段拉升）",
+      "n": 76,
+      "sharePct": 54.7,
+      "windowDistribution": {
+        "w0": 35,
+        "w1": 41
+      },
+      "bucketDistribution": {
+        "A": 11,
+        "B": 46,
+        "C": 0,
+        "D3": 19,
+        "note": "C=0（过门未成交）全两窗；D4=0（无重放命中未成交）全两窗"
+      },
+      "d3ShareOfAllD3Pct": 48.7,
+      "first60sMedian": {
+        "ticks": 58,
+        "buyTrades": 36,
+        "sellTrades": 14.5,
+        "buyBnb": 4.785,
+        "wallets": 31,
+        "blocks": 36.5,
+        "changePct": 51.415
+      },
+      "aBoughtPointTypes": {
+        "mm_early_confirm": 2,
+        "mm_early_organic_momentum": 5,
+        "market_maker_late_pit": 1,
+        "high_hold_retail": 3
+      },
+      "bPrimaryArmsTop": {
+        "high_hold_60s_band": 54,
+        "high_hold_peak_dry": 39,
+        "mm_double_giant_block": 10
+      },
+      "relation": "不是新对象：现有 high_hold_retail（B 信号 119 条）、market_maker_regular_pit（32）、mm_early_confirm（9）、mm_early_organic_momentum（6）、market_maker_late_pit（3）均已发信号；A 桶 11 只已由 mm_early_organic_momentum(5)/high_hold_retail(3)/mm_early_confirm(2)/market_maker_late_pit(1) 买入。B 桶主拒臂全部是既有显式激活臂（high_hold_60s_band 54 条、high_hold_peak_dry 39 条、mm_double_giant_block 10 条、mm_early_low_exact_sell 8 条等）。",
+      "fatalReason": "n=76（54.7%）虽为第一大形态，但它是事后分型而非新对象：A 桶 11 只已由现有 4 类买腿买到，B 桶 46 只 169 条信号全部由现有 6 类触发后被既有 HHR/做市系保护臂拦截，D3 19 只对 7 条有效买腿重放零命中；B 桶末价较峰值回撤中位 −35.6%（20/46 回吐≥80%），无任何正向盈利/引擎 A/B 证据。",
+      "futureConditionSummary": "先在 182 对 D3 19 只与 B 桶被拦票做 fire 帧因子重放，逐条定位 7 条有效买腿失配的子句；若失配只属「已覆盖类型门臂取舍」，按 §3.7 走既有臂阈值/豁免审计，不新建类型。",
+      "criteriaStatus": {
+        "C1": "部分满足",
+        "C2": "满足",
+        "C3": "部分满足",
+        "C4": "不满足",
+        "C5": "不满足"
+      },
+      "decision": "不立项"
+    },
+    {
+      "id": "instant_spike",
+      "name": "首2分钟急拉见顶（单段垂直脉冲）",
+      "n": 24,
+      "sharePct": 17.3,
+      "windowDistribution": {
+        "w0": 10,
+        "w1": 14
+      },
+      "bucketDistribution": {
+        "A": 6,
+        "B": 12,
+        "C": 0,
+        "D3": 6,
+        "note": "C=0（过门未成交）全两窗；D4=0（无重放命中未成交）全两窗"
+      },
+      "d3ShareOfAllD3Pct": 15.4,
+      "first60sMedian": {
+        "ticks": 141,
+        "buyTrades": 115.5,
+        "sellTrades": 22.5,
+        "buyBnb": 22.072,
+        "wallets": 93.5,
+        "blocks": 45.5,
+        "changePct": 666.11
+      },
+      "aBoughtPointTypes": {
+        "mm_early_organic_momentum": 4,
+        "market_maker_rhythm_pit": 1,
+        "high_momentum_cool_turnover": 1
+      },
+      "bPrimaryArmsTop": {
+        "mm_notorious_holder": 7,
+        "mm_early_low_exact_sell": 6,
+        "mm_fast_block_pull": 4
+      },
+      "relation": "不是新对象：A 桶 6 只由现有 mm_early_organic_momentum(4)/market_maker_rhythm_pit(1)/high_momentum_cool_turnover(1) 买入；B 桶 12 只 40 条信号分属 market_maker_regular_pit(22)/high_hold_retail(7)/mm_early_organic_momentum(5)/mm_early_confirm(3)/high_momentum_cool_turnover(3)；B 主拒臂为既有 mm_notorious_holder/mm_early_low_exact_sell/mm_fast_block_pull/mm_heavy_sell_pressure/high_hold_60s_band 等。",
+      "fatalReason": "n=24 但峰值中位仅 47s、全部 24/24 在 ≤120s 见顶，与 HHR 的 age≥180 结构性冲突；B 12 只被现有做市/早买/HHR 保护臂拦截（主拒 mm_notorious_holder 7 条、mm_early_low_exact_sell 6 条），D3 6 只 replayHits=[]；19/24 在末 tick 即峰值附近无法证明可持续，已观测的 5/24 均回吐≥80%，无任何追高正向证据/引擎 A/B。",
+      "futureConditionSummary": "先对 D3 6 只与 B 12 只做 fire 帧因子重放，定位 7 条有效买腿失配子句；明确是否有任何 as-of 因子能在峰值前（≤120s 内）发出可交易信号。",
+      "criteriaStatus": {
+        "C1": "部分满足",
+        "C2": "部分满足",
+        "C3": "部分满足",
+        "C4": "不满足",
+        "C5": "不满足"
+      },
+      "decision": "不立项"
+    },
+    {
+      "id": "fast_ladder",
+      "name": "快速阶梯拉升（5–10 分钟见顶）",
+      "n": 20,
+      "sharePct": 14.4,
+      "windowDistribution": {
+        "w0": 6,
+        "w1": 14
+      },
+      "bucketDistribution": {
+        "A": 6,
+        "B": 10,
+        "C": 0,
+        "D3": 4,
+        "note": "C=0（过门未成交）全两窗；D4=0（无重放命中未成交）全两窗"
+      },
+      "d3ShareOfAllD3Pct": 10.3,
+      "first60sMedian": {
+        "ticks": 98.5,
+        "buyTrades": 65.5,
+        "sellTrades": 36.5,
+        "buyBnb": 11.206,
+        "wallets": 59,
+        "blocks": 56,
+        "changePct": 187.425
+      },
+      "aBoughtPointTypes": {
+        "high_momentum_cool_turnover": 2,
+        "market_maker_regular_pit": 2,
+        "mm_early_organic_momentum": 1,
+        "high_hold_retail": 1
+      },
+      "bPrimaryArmsTop": {
+        "high_hold_60s_band": 11,
+        "high_hold_peak_dry": 8,
+        "mm_heavy_sell_pressure": 4
+      },
+      "relation": "不是新对象：A 桶 6 只由 high_momentum_cool_turnover(2)/market_maker_regular_pit(2)/mm_early_organic_momentum(1)/high_hold_retail(1) 买入；B 10 只 44 条信号来自 high_hold_retail(21)/market_maker_regular_pit(17)/mm_early_organic_momentum(3)/mm_early_confirm(2)/high_momentum_cool_turnover(1)；B 主拒 high_hold_60s_band(11)/peak_dry(8)/mm_heavy_sell_pressure(4)/mm_giant_buy_block(4)/mm_double_giant_block(3) 等既有臂。",
+      "fatalReason": "n=20（w0 6/w1 14 偏 w1），全样本 20/20 在 122–599s 见顶（中位 287s）、峰前回撤中位仅 5.8%；B 桶 10 只见顶后末价较峰值回撤中位 −83.2%（7/10 回吐≥80%），A 6 只与 B 44 条信号都被现有 types 覆盖（主拒 high_hold_60s_band 11 条、peak_dry 8 条），D3 4 只 replayHits=[]；追高亏损风险高且无正收益/引擎 A/B。",
+      "futureConditionSummary": "在 182 对 D3 4 只与 B 10 只做 fire 帧因子重放，确认失配子句并检查是否能在第一/第二台阶（峰值前）以 as-of 因子触发。",
+      "criteriaStatus": {
+        "C1": "部分满足",
+        "C2": "部分满足",
+        "C3": "部分满足",
+        "C4": "不满足",
+        "C5": "不满足"
+      },
+      "decision": "不立项"
+    },
+    {
+      "id": "steady_climb",
+      "name": "稳步爬升（低回撤长时上行）",
+      "n": 10,
+      "sharePct": 7.2,
+      "windowDistribution": {
+        "w0": 6,
+        "w1": 4
+      },
+      "bucketDistribution": {
+        "A": 2,
+        "B": 4,
+        "C": 0,
+        "D3": 4,
+        "note": "C=0（过门未成交）全两窗；D4=0（无重放命中未成交）全两窗"
+      },
+      "d3ShareOfAllD3Pct": 10.3,
+      "first60sMedian": {
+        "ticks": 60.5,
+        "buyTrades": 41.5,
+        "sellTrades": 20,
+        "buyBnb": 5.732,
+        "wallets": 37,
+        "blocks": 47,
+        "changePct": 88.55
+      },
+      "aBoughtPointTypes": {
+        "mm_early_organic_momentum": 1,
+        "mm_early_confirm": 1
+      },
+      "bPrimaryArmsTop": {
+        "mm_double_giant_block": 4,
+        "high_hold_60s_band": 4,
+        "high_hold_peak_dry": 3
+      },
+      "relation": "与 high_hold_retail 机制重叠：B 4 只 16 条信号中 high_hold_retail 9、market_maker_regular_pit 6、mm_early_confirm 1；主拒 mm_double_giant_block(4)/high_hold_60s_band(4)/high_hold_peak_dry(3)/mm_notorious_holder(3)；A 2 只由 mm_early_organic_momentum(1)/mm_early_confirm(1) 买入；D3 4 只零腿命中。",
+      "fatalReason": "n=10（w0 6/w1 4）样本过薄；B 4 只 16 条信号有 9 条来自 high_hold_retail（主拒 mm_double_giant_block/high_hold_60s_band/peak_dry 等），D3 4 只 replayHits=[]；全样本末价较峰值回撤中位 −75.4%（7/10 ≥50%、4/10 ≥80%），与 HHR 机制重叠且无独立正收益/引擎 A/B。",
+      "futureConditionSummary": "在 182 对 D3 4 只做 fire 帧因子重放，确认 HHR/做市腿失配子句；若只是 HHR 子句未满足，按 §3.7 走既有类型/臂复核而非新类型。",
+      "criteriaStatus": {
+        "C1": "部分满足",
+        "C2": "不满足",
+        "C3": "部分满足",
+        "C4": "不满足",
+        "C5": "不满足"
+      },
+      "decision": "不立项"
+    },
+    {
+      "id": "slow_heat",
+      "name": "慢热低早期活跃（长时爬升）",
+      "n": 8,
+      "sharePct": 5.8,
+      "windowDistribution": {
+        "w0": 1,
+        "w1": 7
+      },
+      "bucketDistribution": {
+        "A": 0,
+        "B": 2,
+        "C": 0,
+        "D3": 6,
+        "note": "C=0（过门未成交）全两窗；D4=0（无重放命中未成交）全两窗"
+      },
+      "d3ShareOfAllD3Pct": 15.4,
+      "first60sMedian": {
+        "ticks": 2.5,
+        "buyTrades": 2,
+        "sellTrades": 0,
+        "buyBnb": 0.941,
+        "wallets": 2,
+        "blocks": 2.5,
+        "changePct": 0.005
+      },
+      "aBoughtPointTypes": {},
+      "bPrimaryArmsTop": {
+        "high_hold_60s_band": 6
+      },
+      "relation": "不与现有类型重叠但也不构成可编码新对象：A 桶 0；B 2 只（羊羊得亿、NARRATIVE）各有 3 条 high_hold_retail 信号、主拒 high_hold_60s_band 6 条、无 sole；D3 6 只 replayHits=[]（7 条有效买腿零命中）。与做市/早买（age≥3/4 ∧ actTotalBnb≥2.1/2.5 ∧ tradesPerSecSinceLaunch≥1.5 ∧ blockGapLe1Pct16≥80 ∧ bundle2WalletBnbSharePct≥60）及 HHR（age≥180 ∧ minMcap180s≥10 ∧ relTrades180s≥6 ∧ holdersExDust≥15 ∧ famous/smart 参与）均结构性失配；共同特征为叙事/主题命名层。",
+      "fatalReason": "n=8（w0 仅 1、w1 7，D3 6/39），首 60s 中位仅 2.5 笔/2 钱包/0.94 BNB（4/8 ≤2 笔、金额最低 0.0005 BNB），与做市/早买「每块交易/成对捆绑/高 tps」及 HHR 门槛结构性失配（D3 6 只 replayHits=[]）；共同点是羊系/春晚仿盘主题层，不能用链上截面因子编码；既有 11 条 late-entry 候选（S1–S6/H1–H5）在 w0/w1 的 3600s 前向收益中位全部为负（−16.9%~−51.7%），无任何买点前正证据。",
+      "futureConditionSummary": "在 182 对 D3 6 只与 B 2 只做 fire 帧因子重放，逐条定位 7 条有效买腿失配子句；不得把主题/叙事标签当链上因子。",
+      "criteriaStatus": {
+        "C1": "部分满足",
+        "C2": "不满足",
+        "C3": "不满足",
+        "C4": "部分满足",
+        "C5": "不满足"
+      },
+      "decision": "不立项"
+    },
+    {
+      "id": "choppy_wave",
+      "name": "震荡上行（回撤大/方向反复）",
+      "n": 1,
+      "sharePct": 0.7,
+      "windowDistribution": {
+        "w0": 0,
+        "w1": 1
+      },
+      "bucketDistribution": {
+        "A": 0,
+        "B": 1,
+        "C": 0,
+        "D3": 0,
+        "note": "C=0（过门未成交）全两窗；D4=0（无重放命中未成交）全两窗"
+      },
+      "d3ShareOfAllD3Pct": 0,
+      "first60sMedian": {
+        "ticks": 84,
+        "buyTrades": 55,
+        "sellTrades": 29,
+        "buyBnb": 8.326,
+        "wallets": 58,
+        "blocks": 42,
+        "changePct": 139.27
+      },
+      "aBoughtPointTypes": {},
+      "bPrimaryArmsTop": {
+        "mm_double_giant_block": 4,
+        "high_hold_60s_band": 2,
+        "high_hold_peak_dry": 1
+      },
+      "relation": "不是新对象：ONE 同时有 mm_early_confirm(1)/market_maker_regular_pit(3)/high_hold_retail(3) 共 7 条信号，主拒 mm_double_giant_block(4)/high_hold_60s_band(2)/high_hold_peak_dry(1)，全部 7 条均为多臂共拦且无 sole（allBlockedArms 15 条臂）。",
+      "fatalReason": "n=1（仅 w1 ONE，B 桶 +523.18%），7 条信号分属 3 个现有类型、被 15 条既有臂共拦且 0 sole；末价较峰值回撤 −84.8%、finalGain −5.5%，无独立机制/样本/正收益证据，不能立项。",
+      "futureConditionSummary": "需至少跨 w0/w1 合计 ≥10–20 只独立票（且每窗有样本）才可重新评估该形态；当前 n=1 仅留档 backlog。",
+      "criteriaStatus": {
+        "C1": "部分满足",
+        "C2": "不满足",
+        "C3": "不满足",
+        "C4": "不满足",
+        "C5": "不满足"
+      },
+      "decision": "不立项"
+    }
+  ],
+  "lateEntryForwardEvidence": {
+    "source": "logs/gd-miss-20261220-t424b/spec-round1.json + scan-r1-w0.json / scan-r1-w1.json（182 只读扫描；条件 S1–S6/H1–H5=慢热/低活跃后追入候选）",
+    "conditions": {
+      "S1": {
+        "w0": {
+          "hits": 134,
+          "ret60_med": 1.7,
+          "ret300_med": 0.3,
+          "ret900_med": -9.3,
+          "ret1800_med": -18.3,
+          "ret3600_med": -28.6,
+          "ret3600_posPct": 29.1,
+          "max3600_med": 26
+        },
+        "w1": {
+          "hits": 143,
+          "ret60_med": 0.7,
+          "ret300_med": -2.4,
+          "ret900_med": -12.1,
+          "ret1800_med": -21.1,
+          "ret3600_med": -30.8,
+          "ret3600_posPct": 31.5,
+          "max3600_med": 33.4
+        }
+      },
+      "S2": {
+        "w0": {
+          "hits": 226,
+          "ret60_med": 1.2,
+          "ret300_med": -0.6,
+          "ret900_med": -14.2,
+          "ret1800_med": -24.3,
+          "ret3600_med": -31.1,
+          "ret3600_posPct": 24.3,
+          "max3600_med": 28.1
+        },
+        "w1": {
+          "hits": 259,
+          "ret60_med": 1.2,
+          "ret300_med": -1,
+          "ret900_med": -12.2,
+          "ret1800_med": -24.9,
+          "ret3600_med": -29.9,
+          "ret3600_posPct": 23.9,
+          "max3600_med": 25.4
+        }
+      },
+      "S3": {
+        "w0": {
+          "hits": 166,
+          "ret60_med": 0.5,
+          "ret300_med": 0.5,
+          "ret900_med": -7.3,
+          "ret1800_med": -19.1,
+          "ret3600_med": -27.9,
+          "ret3600_posPct": 24.1,
+          "max3600_med": 31
+        },
+        "w1": {
+          "hits": 178,
+          "ret60_med": 1.1,
+          "ret300_med": 0,
+          "ret900_med": -8.4,
+          "ret1800_med": -19.6,
+          "ret3600_med": -24.9,
+          "ret3600_posPct": 29.8,
+          "max3600_med": 28.6
+        }
+      },
+      "S4": {
+        "w0": {
+          "hits": 107,
+          "ret60_med": 1.1,
+          "ret300_med": 1.5,
+          "ret900_med": -8.6,
+          "ret1800_med": -15.7,
+          "ret3600_med": -23.1,
+          "ret3600_posPct": 30.8,
+          "max3600_med": 22.1
+        },
+        "w1": {
+          "hits": 113,
+          "ret60_med": 1.3,
+          "ret300_med": 1.5,
+          "ret900_med": -2.7,
+          "ret1800_med": -11.9,
+          "ret3600_med": -16.9,
+          "ret3600_posPct": 37.2,
+          "max3600_med": 33.1
+        }
+      },
+      "S5": {
+        "w0": {
+          "hits": 144,
+          "ret60_med": 1.1,
+          "ret300_med": 0.9,
+          "ret900_med": -6,
+          "ret1800_med": -18.3,
+          "ret3600_med": -30.9,
+          "ret3600_posPct": 29.9,
+          "max3600_med": 31.2
+        },
+        "w1": {
+          "hits": 150,
+          "ret60_med": 1,
+          "ret300_med": -2.8,
+          "ret900_med": -12.1,
+          "ret1800_med": -21.1,
+          "ret3600_med": -31.6,
+          "ret3600_posPct": 28.7,
+          "max3600_med": 32.1
+        }
+      },
+      "S6": {
+        "w0": {
+          "hits": 160,
+          "ret60_med": 2.3,
+          "ret300_med": 0.6,
+          "ret900_med": -8.6,
+          "ret1800_med": -20,
+          "ret3600_med": -28.6,
+          "ret3600_posPct": 25,
+          "max3600_med": 30.1
+        },
+        "w1": {
+          "hits": 163,
+          "ret60_med": 1,
+          "ret300_med": -0.1,
+          "ret900_med": -6.9,
+          "ret1800_med": -19.4,
+          "ret3600_med": -27.8,
+          "ret3600_posPct": 29.4,
+          "max3600_med": 34.4
+        }
+      },
+      "H1": {
+        "w0": {
+          "hits": 103,
+          "ret60_med": 0.4,
+          "ret300_med": -4.4,
+          "ret900_med": -13.2,
+          "ret1800_med": -37.2,
+          "ret3600_med": -47.4,
+          "ret3600_posPct": 23.3,
+          "max3600_med": 30.3
+        },
+        "w1": {
+          "hits": 103,
+          "ret60_med": 1.3,
+          "ret300_med": -10.5,
+          "ret900_med": -32,
+          "ret1800_med": -40.5,
+          "ret3600_med": -50.7,
+          "ret3600_posPct": 24.3,
+          "max3600_med": 35.5
+        }
+      },
+      "H2": {
+        "w0": {
+          "hits": 186,
+          "ret60_med": 1.5,
+          "ret300_med": -2.4,
+          "ret900_med": -15.5,
+          "ret1800_med": -37.3,
+          "ret3600_med": -40.4,
+          "ret3600_posPct": 24.7,
+          "max3600_med": 32.8
+        },
+        "w1": {
+          "hits": 195,
+          "ret60_med": 1.6,
+          "ret300_med": -5.4,
+          "ret900_med": -23.6,
+          "ret1800_med": -36.7,
+          "ret3600_med": -43.6,
+          "ret3600_posPct": 22.1,
+          "max3600_med": 33.8
+        }
+      },
+      "H3": {
+        "w0": {
+          "hits": 69,
+          "ret60_med": -3.2,
+          "ret300_med": -1.7,
+          "ret900_med": -13.2,
+          "ret1800_med": -38.2,
+          "ret3600_med": -49.4,
+          "ret3600_posPct": 18.8,
+          "max3600_med": 32.8
+        },
+        "w1": {
+          "hits": 76,
+          "ret60_med": 2.5,
+          "ret300_med": -15.6,
+          "ret900_med": -37.6,
+          "ret1800_med": -40.5,
+          "ret3600_med": -51.7,
+          "ret3600_posPct": 23.7,
+          "max3600_med": 35.5
+        }
+      },
+      "H4": {
+        "w0": {
+          "hits": 98,
+          "ret60_med": 0.3,
+          "ret300_med": -3,
+          "ret900_med": -13,
+          "ret1800_med": -35.4,
+          "ret3600_med": -45.4,
+          "ret3600_posPct": 20.4,
+          "max3600_med": 29.9
+        },
+        "w1": {
+          "hits": 113,
+          "ret60_med": -1.8,
+          "ret300_med": -12.7,
+          "ret900_med": -30.3,
+          "ret1800_med": -42.8,
+          "ret3600_med": -51.3,
+          "ret3600_posPct": 23,
+          "max3600_med": 38.3
+        }
+      },
+      "H5": {
+        "w0": {
+          "hits": 50,
+          "ret60_med": 1.6,
+          "ret300_med": 3.2,
+          "ret900_med": 5,
+          "ret1800_med": 0.9,
+          "ret3600_med": -19.4,
+          "ret3600_posPct": 40,
+          "max3600_med": 50
+        },
+        "w1": {
+          "hits": 57,
+          "ret60_med": 1.3,
+          "ret300_med": -8.3,
+          "ret900_med": -32,
+          "ret1800_med": -42.2,
+          "ret3600_med": -51.5,
+          "ret3600_posPct": 29.8,
+          "max3600_med": 40.1
+        }
+      }
+    },
+    "summary": {
+      "w0_ret3600_med_min": -49.4,
+      "w0_ret3600_med_max": -19.4,
+      "w1_ret3600_med_min": -51.7,
+      "w1_ret3600_med_max": -16.9,
+      "positiveRet3600MedConditions": [],
+      "w0_ret3600_posPct_range": [
+        18.8,
+        40
+      ],
+      "w1_ret3600_posPct_range": [
+        22.1,
+        37.2
+      ],
+      "note": "11 条候选条件在 w0 与 w1 的 ret3600 中位全部为负；ret300 多数为负，仅 H5 w0 +3.2% 等个别正值；说明「慢热后追入」在近两窗无前向正收益证据。"
+    }
+  },
+  "shapes": {
+    "pullback_relaunch": {
+      "id": "pullback_relaunch",
+      "name": "回调后再启动（多段拉升）",
+      "description": "多段拉升（先冲高 → ≥20% 回调 → 再创新高）：首 60s 活跃度中等，1m 级别呈深回撤后再创新高，5m 级别常见多根 K 线长期抬升；近两窗金狗中第一大形态（76/139，占 54.7%）。 开盘活跃（首60s 中位 ~58 笔、买 36/卖 14.5、买额 4.79 BNB、31 钱包、36.5 块、60s 涨 ~51%），第一波冲高后出现 ≥20% 回调（峰前最大回撤中位 ~46%，中位回调 2 次），随后二次/多段拉升再创新高。",
+      "decision": "不立项",
+      "decisionCategory": "不落-已否决（不立项）",
+      "oneLineStrongestEvidence": "n=76（54.7%）虽为第一大形态，但它是事后分型而非新对象：A 桶 11 只已由现有 4 类买腿买到，B 桶 46 只 169 条信号全部由现有 6 类触发后被既有 HHR/做市系保护臂拦截，D3 19 只对 7 条有效买腿重放零命中；B 桶末价较峰值回撤中位 −35.6%（20/46 回吐≥80%），无任何正向盈利/引擎 A/B 证据。",
+      "sampleAndDistribution": {
+        "n": 76,
+        "shareOfAllGoldenPct": 54.7,
+        "windowDistribution": {
+          "w0": 35,
+          "w1": 41
+        },
+        "bucketDistribution": {
+          "A": 11,
+          "B": 46,
+          "C": 0,
+          "D3": 19,
+          "note": "C=0（过门未成交）全两窗；D4=0（无重放命中未成交）全两窗"
+        },
+        "d3ShareOfAllD3Pct": 48.7,
+        "bShareOfAllBPct": 61.3,
+        "aShareOfAllAPct": 44,
+        "platformDistribution": {
+          "fourmeme": 10,
+          "flap": 66
+        },
+        "byWindow": {
+          "w0": {
+            "n": 35,
+            "A": 3,
+            "B": 22,
+            "D3": 10,
+            "ApointTypes": {
+              "mm_early_confirm": 1,
+              "mm_early_organic_momentum": 1,
+              "market_maker_late_pit": 1
+            },
+            "BpointTypes": {
+              "high_hold_retail": 57,
+              "market_maker_regular_pit": 22,
+              "mm_early_confirm": 5,
+              "mm_early_organic_momentum": 2,
+              "market_maker_late_pit": 2
+            },
+            "Bprimary": {
+              "high_hold_60s_band": 30,
+              "high_hold_peak_dry": 18,
+              "mm_double_giant_block": 7,
+              "mm_heavy_sell_pressure": 2,
+              "mm_pulse_leg": 5,
+              "mm_tail_quiet": 1,
+              "mm_early_high_ath": 1,
+              "mm_multi_wallet_bundle": 2,
+              "mm_fast_block_pull": 2,
+              "high_hold_thin_roundtrip": 2,
+              "high_hold_gap90": 2,
+              "mm_early_low_exact_sell": 2,
+              "mm_machine_net_buy_heavy": 1,
+              "mm_dev_partial_sell": 2,
+              "high_hold_thin_turnover": 3,
+              "high_hold_long_gap": 2,
+              "mm_micro_bundle_streak": 2,
+              "mm_burst_then_dry": 2,
+              "mm_notorious_holder": 1,
+              "mm_top2_bundle_hold_low": 1
+            },
+            "Bsole": {
+              "high_hold_60s_band": 10,
+              "mm_tail_quiet": 1,
+              "mm_pulse_leg": 2,
+              "high_hold_peak_dry": 4,
+              "high_hold_gap90": 2,
+              "mm_dev_partial_sell": 1,
+              "mm_early_low_exact_sell": 1,
+              "mm_machine_net_buy_heavy": 1,
+              "high_hold_thin_turnover": 2,
+              "mm_top2_bundle_hold_low": 1
+            }
+          },
+          "w1": {
+            "n": 41,
+            "A": 8,
+            "B": 24,
+            "D3": 9,
+            "ApointTypes": {
+              "mm_early_organic_momentum": 4,
+              "high_hold_retail": 3,
+              "mm_early_confirm": 1
+            },
+            "BpointTypes": {
+              "high_hold_retail": 62,
+              "market_maker_regular_pit": 10,
+              "mm_early_confirm": 4,
+              "mm_early_organic_momentum": 4,
+              "market_maker_late_pit": 1
+            },
+            "Bprimary": {
+              "high_hold_near_peak_high_cap": 2,
+              "high_hold_60s_band": 24,
+              "high_hold_thin_turnover": 5,
+              "mm_fast_block_pull": 3,
+              "mm_double_giant_block": 3,
+              "mm_pulse_leg": 1,
+              "mm_holder_stall": 1,
+              "high_hold_peak_dry": 21,
+              "high_hold_long_gap": 4,
+              "mm_early_low_exact_sell": 6,
+              "mm_exact_roundtrip": 1,
+              "high_hold_ma60_deep_fall": 1,
+              "mm_burst_then_dry": 4,
+              "high_hold_holder_shrink": 4,
+              "high_hold_gap90": 1
+            },
+            "Bsole": {
+              "high_hold_peak_dry": 5,
+              "high_hold_60s_band": 3,
+              "high_hold_thin_turnover": 1,
+              "mm_early_low_exact_sell": 4,
+              "high_hold_ma60_deep_fall": 1,
+              "high_hold_near_peak_high_cap": 1,
+              "high_hold_holder_shrink": 2,
+              "high_hold_gap90": 1
+            }
+          }
+        },
+        "bBlocking": {
+          "bTokenCount": 46,
+          "bSignalCount": 169,
+          "signalPointTypes": {
+            "high_hold_retail": 119,
+            "market_maker_regular_pit": 32,
+            "mm_early_confirm": 9,
+            "mm_early_organic_momentum": 6,
+            "market_maker_late_pit": 3
+          },
+          "primaryArmsBySignal": {
+            "high_hold_60s_band": 54,
+            "high_hold_peak_dry": 39,
+            "mm_double_giant_block": 10,
+            "mm_early_low_exact_sell": 8,
+            "high_hold_thin_turnover": 8,
+            "mm_pulse_leg": 6,
+            "high_hold_long_gap": 6,
+            "mm_burst_then_dry": 6,
+            "mm_fast_block_pull": 5,
+            "high_hold_holder_shrink": 4,
+            "high_hold_gap90": 3,
+            "mm_heavy_sell_pressure": 2
+          },
+          "soleArmsBySignal": {
+            "high_hold_60s_band": 13,
+            "high_hold_peak_dry": 9,
+            "mm_early_low_exact_sell": 5,
+            "high_hold_gap90": 3,
+            "high_hold_thin_turnover": 3,
+            "mm_pulse_leg": 2,
+            "high_hold_holder_shrink": 2,
+            "mm_tail_quiet": 1,
+            "mm_dev_partial_sell": 1,
+            "mm_machine_net_buy_heavy": 1,
+            "mm_top2_bundle_hold_low": 1,
+            "high_hold_ma60_deep_fall": 1
+          },
+          "anyArmsBySignal": {
+            "high_hold_60s_band": 70,
+            "high_hold_peak_dry": 39,
+            "high_hold_gap90": 28,
+            "high_hold_holder_shrink": 26,
+            "high_hold_ma60_deep_fall": 23,
+            "high_hold_mean180_premium": 22,
+            "high_hold_thin_turnover": 18,
+            "mm_big_block_buy": 17,
+            "stuffing_gate": 16,
+            "mm_machine_net_buy_heavy": 12,
+            "mm_burst_then_dry": 12,
+            "high_hold_near_peak_high_cap": 11
+          },
+          "anySoleTokenCount": 26,
+          "note": "B 桶全部 primaryGate=fp（统一因子门层显式激活臂）；sole=该信号 blockedGates 仅 1 臂（单臂放宽可放行该条信号，不等于整票放行）"
+        },
+        "d3": {
+          "count": 19,
+          "replayHitsEmptyCount": 19,
+          "tickCountMedian": 1093,
+          "tickCountRange": [
+            418,
+            30337
+          ],
+          "note": "在实验有效激活的 7 条买腿 condition 上重放零命中（replayHits=[]）；主包 11 条买腿中 P21/P22/P23/P32 4 条未激活不参与重放"
+        }
+      },
+      "representativeTokens": [
+        {
+          "windowKey": "w0",
+          "bucket": "B",
+          "sub": null,
+          "symbol": "ANON",
+          "address": "0xa1496185ccd9618b35531f48a205488a5683ffff",
+          "maxChangePct": 1390.57,
+          "tag": "最高涨幅",
+          "first60s": {
+            "ticks": 83,
+            "buyTrades": 54,
+            "sellTrades": 29,
+            "buyBnb": 5.870003,
+            "sellBnb": 1.604309,
+            "wallets": 52,
+            "blocks": 51,
+            "tradesPerBlock": 1.63,
+            "firstBlockBuyWallets": 5,
+            "firstBlockBuyBnb": 1.024496,
+            "changePct": 170.29,
+            "maxRisePct": 176.81
+          },
+          "trend": {
+            "durationSec": 1697,
+            "timeToPeakSec": 1697,
+            "maxGainPct": 1390.57,
+            "finalGainPct": 1390.57,
+            "drawdownFromPeakPct": 0,
+            "bars1mCount": 29,
+            "upBarsBeforePeak": 20,
+            "downBarsBeforePeak": 9,
+            "maxConsecutiveUp": 7,
+            "maxDrawdownBeforePeakPct": 50.39,
+            "pullbackCount20": 2,
+            "secondLeg": true,
+            "bars5mCount": 6,
+            "peakBar5m": 5
+          },
+          "B": {
+            "signalCount": 3,
+            "primaryArms": [
+              "high_hold_60s_band"
+            ],
+            "soleArms": [
+              "high_hold_60s_band"
+            ],
+            "allBlockedArms": [
+              "high_hold_60s_band",
+              "high_hold_mean180_premium",
+              "high_hold_near_peak_high_cap",
+              "high_hold_ma60_deep_fall"
+            ],
+            "singleArmReleaseAll": false
+          },
+          "soleNote": "存在 sole 信号臂：high_hold_60s_band；全部被拦信号同为单臂 sole=false"
+        },
+        {
+          "windowKey": "w0",
+          "bucket": "B",
+          "sub": null,
+          "symbol": "WAJ",
+          "address": "0xd4ff7c3292af3868c9c12077481fbb9f20acffff",
+          "maxChangePct": 1364.52,
+          "tag": "次高涨幅",
+          "first60s": {
+            "ticks": 3,
+            "buyTrades": 3,
+            "sellTrades": 0,
+            "buyBnb": 0.467353,
+            "sellBnb": 0,
+            "wallets": 3,
+            "blocks": 1,
+            "tradesPerBlock": 3,
+            "firstBlockBuyWallets": 3,
+            "firstBlockBuyBnb": 0.467353,
+            "changePct": 10.61,
+            "maxRisePct": 10.61
+          },
+          "trend": {
+            "durationSec": 1392,
+            "timeToPeakSec": 1392,
+            "maxGainPct": 1364.52,
+            "finalGainPct": 1364.52,
+            "drawdownFromPeakPct": 0,
+            "bars1mCount": 23,
+            "upBarsBeforePeak": 18,
+            "downBarsBeforePeak": 5,
+            "maxConsecutiveUp": 7,
+            "maxDrawdownBeforePeakPct": 26.9,
+            "pullbackCount20": 1,
+            "secondLeg": true,
+            "bars5mCount": 5,
+            "peakBar5m": 4
+          },
+          "B": {
+            "signalCount": 3,
+            "primaryArms": [
+              "high_hold_60s_band",
+              "high_hold_peak_dry"
+            ],
+            "soleArms": [],
+            "allBlockedArms": [
+              "high_hold_60s_band",
+              "high_hold_ma60_deep_fall",
+              "high_hold_peak_dry",
+              "high_hold_mean180_premium"
+            ],
+            "singleArmReleaseAll": false
+          },
+          "soleNote": "无 sole 信号（全部为多臂共拦；单臂放宽不放行）"
+        },
+        {
+          "windowKey": "w1",
+          "bucket": "A",
+          "sub": null,
+          "symbol": "羊你一生",
+          "address": "0x7533293b6f8ab7e38b017742e20c4e03911d7777",
+          "maxChangePct": 872.22,
+          "tag": "中位附近",
+          "first60s": {
+            "ticks": 75,
+            "buyTrades": 74,
+            "sellTrades": 1,
+            "buyBnb": 3.057113,
+            "sellBnb": 0.19391,
+            "wallets": 24,
+            "blocks": 65,
+            "tradesPerBlock": 1.15,
+            "firstBlockBuyWallets": 1,
+            "firstBlockBuyBnb": 1,
+            "changePct": 56.17,
+            "maxRisePct": 56.17
+          },
+          "trend": {
+            "durationSec": 103317,
+            "timeToPeakSec": 103317,
+            "maxGainPct": 872.22,
+            "finalGainPct": 872.22,
+            "drawdownFromPeakPct": 0,
+            "bars1mCount": 705,
+            "upBarsBeforePeak": 499,
+            "downBarsBeforePeak": 138,
+            "maxConsecutiveUp": 18,
+            "maxDrawdownBeforePeakPct": 63.18,
+            "pullbackCount20": 5,
+            "secondLeg": true,
+            "bars5mCount": 227,
+            "peakBar5m": 344
+          },
+          "boughtByPointTypes": [
+            {
+              "pointType": "mm_early_organic_momentum",
+              "legId": "buy_5_24"
+            }
+          ]
+        },
+        {
+          "windowKey": "w1",
+          "bucket": "D",
+          "sub": "D3",
+          "symbol": "TWO",
+          "address": "0x14eb8864d4a84a9bdf41e0fd05fd35a693f3ffff",
+          "maxChangePct": 1349.49,
+          "tag": "D 桶最高",
+          "first60s": {
+            "ticks": 38,
+            "buyTrades": 38,
+            "sellTrades": 0,
+            "buyBnb": 9.284141,
+            "sellBnb": 0,
+            "wallets": 35,
+            "blocks": 22,
+            "tradesPerBlock": 1.73,
+            "firstBlockBuyWallets": 4,
+            "firstBlockBuyBnb": 8.482264,
+            "changePct": 469.76,
+            "maxRisePct": 469.76
+          },
+          "trend": {
+            "durationSec": 2924,
+            "timeToPeakSec": 2924,
+            "maxGainPct": 1349.49,
+            "finalGainPct": 1349.49,
+            "drawdownFromPeakPct": 0,
+            "bars1mCount": 49,
+            "upBarsBeforePeak": 28,
+            "downBarsBeforePeak": 21,
+            "maxConsecutiveUp": 11,
+            "maxDrawdownBeforePeakPct": 49.27,
+            "pullbackCount20": 3,
+            "secondLeg": true,
+            "bars5mCount": 10,
+            "peakBar5m": 9
+          },
+          "D3": {
+            "sub": "D3",
+            "replayHits": [],
+            "zeroLegHit": true,
+            "tickCount": 1866,
+            "note": "7 条有效激活买腿 condition 重放零命中（replayHits=[]）"
+          }
+        },
+        {
+          "windowKey": "w0",
+          "bucket": "A",
+          "sub": null,
+          "symbol": "BIBI",
+          "address": "0xa7759cb35cdc7c021b4788da2576b819cea67777",
+          "maxChangePct": 1195.86,
+          "tag": "A 桶最高",
+          "first60s": {
+            "ticks": 93,
+            "buyTrades": 73,
+            "sellTrades": 20,
+            "buyBnb": 8.490885,
+            "sellBnb": 2.698626,
+            "wallets": 55,
+            "blocks": 55,
+            "tradesPerBlock": 1.69,
+            "firstBlockBuyWallets": 1,
+            "firstBlockBuyBnb": 0.01,
+            "changePct": 262.41,
+            "maxRisePct": 262.41
+          },
+          "trend": {
+            "durationSec": 3500,
+            "timeToPeakSec": 3500,
+            "maxGainPct": 1195.86,
+            "finalGainPct": 1195.86,
+            "drawdownFromPeakPct": 0,
+            "bars1mCount": 59,
+            "upBarsBeforePeak": 32,
+            "downBarsBeforePeak": 25,
+            "maxConsecutiveUp": 6,
+            "maxDrawdownBeforePeakPct": 51.69,
+            "pullbackCount20": 2,
+            "secondLeg": true,
+            "bars5mCount": 12,
+            "peakBar5m": 11
+          },
+          "boughtByPointTypes": [
+            {
+              "pointType": "mm_early_confirm",
+              "legId": "buy_3_29"
+            }
+          ]
+        }
+      ],
+      "first60Seconds": {
+        "metrics": {
+          "ticks": {
+            "med": 58,
+            "p25": 18.75,
+            "p75": 100.5,
+            "min": 1,
+            "max": 585
+          },
+          "buyTrades": {
+            "med": 36,
+            "p25": 13,
+            "p75": 75.25,
+            "min": 1,
+            "max": 285
+          },
+          "sellTrades": {
+            "med": 14.5,
+            "p25": 3,
+            "p75": 31.5,
+            "min": 0,
+            "max": 300
+          },
+          "buyBnb": {
+            "med": 4.785,
+            "p25": 1.412,
+            "p75": 10.492,
+            "min": 0.001,
+            "max": 35.903
+          },
+          "sellBnb": {
+            "med": 2.195,
+            "p25": 0.198,
+            "p75": 4.161,
+            "min": 0,
+            "max": 25.614
+          },
+          "wallets": {
+            "med": 31,
+            "p25": 13,
+            "p75": 59.25,
+            "min": 1,
+            "max": 235
+          },
+          "blocks": {
+            "med": 36.5,
+            "p25": 12.5,
+            "p75": 57.5,
+            "min": 1,
+            "max": 123
+          },
+          "tradesPerBlock": {
+            "med": 1.71,
+            "p25": 1.33,
+            "p75": 2.14,
+            "min": 1,
+            "max": 4.76
+          },
+          "firstBlockBuyWallets": {
+            "med": 1,
+            "p25": 1,
+            "p75": 2.25,
+            "min": 1,
+            "max": 8
+          },
+          "firstBlockBuyBnb": {
+            "med": 0.52,
+            "p25": 0.289,
+            "p75": 0.999,
+            "min": 0.001,
+            "max": 8.482
+          },
+          "changePct": {
+            "med": 51.415,
+            "p25": 11.48,
+            "p75": 171.33,
+            "min": -18.34,
+            "max": 469.76
+          },
+          "maxRisePct": {
+            "med": 82.94,
+            "p25": 25.052,
+            "p75": 228.495,
+            "min": 0,
+            "max": 611.32
+          }
+        },
+        "byBucket": {
+          "A": {
+            "n": 11,
+            "ticksMed": 93,
+            "buyTradesMed": 73,
+            "sellTradesMed": 20,
+            "buyBnbMed": 8.49,
+            "sellBnbMed": 3.07,
+            "tradesPerBlockMed": 1.69,
+            "firstBlockBuyWalletsMed": 1,
+            "firstBlockBuyBnbMed": 1,
+            "walletsMed": 55,
+            "blocksMed": 55,
+            "changePctMed": 128.71,
+            "maxRisePctMed": 210.5,
+            "maxGainPctMed": 872.22,
+            "finalGainPctMed": 872.22,
+            "drawdownMed": 0,
+            "drawdownEq0": 8,
+            "ddLe50": 3,
+            "ddLe80": 3,
+            "timeToPeakMed": 3500,
+            "pullbackMed": 51.69,
+            "secondLegCount": 11
+          },
+          "B": {
+            "n": 46,
+            "ticksMed": 69.5,
+            "buyTradesMed": 47.5,
+            "sellTradesMed": 19.5,
+            "buyBnbMed": 5.36,
+            "sellBnbMed": 2.58,
+            "tradesPerBlockMed": 1.84,
+            "firstBlockBuyWalletsMed": 1,
+            "firstBlockBuyBnbMed": 0.5,
+            "walletsMed": 40,
+            "blocksMed": 43,
+            "changePctMed": 50.78,
+            "maxRisePctMed": 82.94,
+            "maxGainPctMed": 827.96,
+            "finalGainPctMed": 453.93,
+            "drawdownMed": -35.63,
+            "drawdownEq0": 22,
+            "ddLe50": 23,
+            "ddLe80": 20,
+            "timeToPeakMed": 3235,
+            "pullbackMed": 46.27,
+            "secondLegCount": 46
+          },
+          "D3": {
+            "n": 19,
+            "ticksMed": 10,
+            "buyTradesMed": 7,
+            "sellTradesMed": 0,
+            "buyBnbMed": 1,
+            "sellBnbMed": 0,
+            "tradesPerBlockMed": 1.33,
+            "firstBlockBuyWalletsMed": 1,
+            "firstBlockBuyBnbMed": 0.49,
+            "walletsMed": 7,
+            "blocksMed": 5,
+            "changePctMed": 8.98,
+            "maxRisePctMed": 11.63,
+            "maxGainPctMed": 1010.6,
+            "finalGainPctMed": 1010.45,
+            "drawdownMed": 0,
+            "drawdownEq0": 13,
+            "ddLe50": 4,
+            "ddLe80": 2,
+            "timeToPeakMed": 20233,
+            "pullbackMed": 44.69,
+            "secondLegCount": 19
+          }
+        }
+      },
+      "kline1m": {
+        "bars1mCount": {
+          "med": 149.5,
+          "p25": 54.75,
+          "p75": 362.5,
+          "min": 9,
+          "max": 1026
+        },
+        "peakBar1m": {
+          "med": 80.5,
+          "p25": 21.75,
+          "p75": 463.25,
+          "min": 2,
+          "max": 5568
+        },
+        "upBarsBeforePeak": {
+          "med": 31.5,
+          "p25": 12,
+          "p75": 93.75,
+          "min": 2,
+          "max": 644
+        },
+        "downBarsBeforePeak": {
+          "med": 22,
+          "p25": 7,
+          "p75": 51,
+          "min": 1,
+          "max": 228
+        },
+        "maxConsecutiveUp": {
+          "med": 6,
+          "p25": 4,
+          "p75": 9,
+          "min": 1,
+          "max": 28
+        },
+        "maxDrawdownBeforePeakPct": {
+          "med": 45.86,
+          "p25": 30.302,
+          "p75": 54.078,
+          "min": 20.47,
+          "max": 81.71
+        },
+        "pullbackCount20": {
+          "med": 2,
+          "p25": 1,
+          "p75": 3,
+          "min": 1,
+          "max": 6
+        },
+        "secondLegCount": 76,
+        "timeToPeakSec": {
+          "med": 4865,
+          "p25": 1323.25,
+          "p75": 27816.5,
+          "min": 175,
+          "max": 334097
+        },
+        "byBucket": {
+          "A": {
+            "n": 11,
+            "ticksMed": 93,
+            "buyTradesMed": 73,
+            "sellTradesMed": 20,
+            "buyBnbMed": 8.49,
+            "sellBnbMed": 3.07,
+            "tradesPerBlockMed": 1.69,
+            "firstBlockBuyWalletsMed": 1,
+            "firstBlockBuyBnbMed": 1,
+            "walletsMed": 55,
+            "blocksMed": 55,
+            "changePctMed": 128.71,
+            "maxRisePctMed": 210.5,
+            "maxGainPctMed": 872.22,
+            "finalGainPctMed": 872.22,
+            "drawdownMed": 0,
+            "drawdownEq0": 8,
+            "ddLe50": 3,
+            "ddLe80": 3,
+            "timeToPeakMed": 3500,
+            "pullbackMed": 51.69,
+            "secondLegCount": 11
+          },
+          "B": {
+            "n": 46,
+            "ticksMed": 69.5,
+            "buyTradesMed": 47.5,
+            "sellTradesMed": 19.5,
+            "buyBnbMed": 5.36,
+            "sellBnbMed": 2.58,
+            "tradesPerBlockMed": 1.84,
+            "firstBlockBuyWalletsMed": 1,
+            "firstBlockBuyBnbMed": 0.5,
+            "walletsMed": 40,
+            "blocksMed": 43,
+            "changePctMed": 50.78,
+            "maxRisePctMed": 82.94,
+            "maxGainPctMed": 827.96,
+            "finalGainPctMed": 453.93,
+            "drawdownMed": -35.63,
+            "drawdownEq0": 22,
+            "ddLe50": 23,
+            "ddLe80": 20,
+            "timeToPeakMed": 3235,
+            "pullbackMed": 46.27,
+            "secondLegCount": 46
+          },
+          "D3": {
+            "n": 19,
+            "ticksMed": 10,
+            "buyTradesMed": 7,
+            "sellTradesMed": 0,
+            "buyBnbMed": 1,
+            "sellBnbMed": 0,
+            "tradesPerBlockMed": 1.33,
+            "firstBlockBuyWalletsMed": 1,
+            "firstBlockBuyBnbMed": 0.49,
+            "walletsMed": 7,
+            "blocksMed": 5,
+            "changePctMed": 8.98,
+            "maxRisePctMed": 11.63,
+            "maxGainPctMed": 1010.6,
+            "finalGainPctMed": 1010.45,
+            "drawdownMed": 0,
+            "drawdownEq0": 13,
+            "ddLe50": 4,
+            "ddLe80": 2,
+            "timeToPeakMed": 20233,
+            "pullbackMed": 44.69,
+            "secondLegCount": 19
+          }
+        }
+      },
+      "kline5mAndLongTerm": {
+        "bars5mCount": {
+          "med": 59.5,
+          "p25": 12.75,
+          "p75": 140.5,
+          "min": 2,
+          "max": 389
+        },
+        "peakBar5m": {
+          "med": 15.5,
+          "p25": 4,
+          "p75": 92,
+          "min": 0,
+          "max": 1113
+        },
+        "durationSec": {
+          "med": 61396.5,
+          "p25": 4449,
+          "p75": 178277.25,
+          "min": 491,
+          "max": 346300
+        },
+        "ticksTotal": {
+          "med": 1446,
+          "p25": 907.5,
+          "p75": 3132,
+          "min": 418,
+          "max": 30337
+        },
+        "maxGainPct": {
+          "med": 890.95,
+          "p25": 712.795,
+          "p75": 1093.387,
+          "min": 532.11,
+          "max": 1390.57
+        },
+        "finalGainPct": {
+          "med": 856.605,
+          "p25": 19.983,
+          "p75": 1093.387,
+          "min": -14.47,
+          "max": 1390.57
+        },
+        "drawdownFromPeakPct": {
+          "med": 0,
+          "p25": -84.738,
+          "p75": 0,
+          "min": -90.95,
+          "max": 0
+        },
+        "post60ToPeakSec": {
+          "med": 4805,
+          "p25": 1263.25,
+          "p75": 27756.5,
+          "min": 115,
+          "max": 334037
+        },
+        "post60PriceGainToPeakPct": {
+          "med": 515.535,
+          "p25": 254.947,
+          "p75": 662.077,
+          "min": 66.05,
+          "max": 1317.25
+        },
+        "byBucket": {
+          "A": {
+            "n": 11,
+            "ticksMed": 93,
+            "buyTradesMed": 73,
+            "sellTradesMed": 20,
+            "buyBnbMed": 8.49,
+            "sellBnbMed": 3.07,
+            "tradesPerBlockMed": 1.69,
+            "firstBlockBuyWalletsMed": 1,
+            "firstBlockBuyBnbMed": 1,
+            "walletsMed": 55,
+            "blocksMed": 55,
+            "changePctMed": 128.71,
+            "maxRisePctMed": 210.5,
+            "maxGainPctMed": 872.22,
+            "finalGainPctMed": 872.22,
+            "drawdownMed": 0,
+            "drawdownEq0": 8,
+            "ddLe50": 3,
+            "ddLe80": 3,
+            "timeToPeakMed": 3500,
+            "pullbackMed": 51.69,
+            "secondLegCount": 11
+          },
+          "B": {
+            "n": 46,
+            "ticksMed": 69.5,
+            "buyTradesMed": 47.5,
+            "sellTradesMed": 19.5,
+            "buyBnbMed": 5.36,
+            "sellBnbMed": 2.58,
+            "tradesPerBlockMed": 1.84,
+            "firstBlockBuyWalletsMed": 1,
+            "firstBlockBuyBnbMed": 0.5,
+            "walletsMed": 40,
+            "blocksMed": 43,
+            "changePctMed": 50.78,
+            "maxRisePctMed": 82.94,
+            "maxGainPctMed": 827.96,
+            "finalGainPctMed": 453.93,
+            "drawdownMed": -35.63,
+            "drawdownEq0": 22,
+            "ddLe50": 23,
+            "ddLe80": 20,
+            "timeToPeakMed": 3235,
+            "pullbackMed": 46.27,
+            "secondLegCount": 46
+          },
+          "D3": {
+            "n": 19,
+            "ticksMed": 10,
+            "buyTradesMed": 7,
+            "sellTradesMed": 0,
+            "buyBnbMed": 1,
+            "sellBnbMed": 0,
+            "tradesPerBlockMed": 1.33,
+            "firstBlockBuyWalletsMed": 1,
+            "firstBlockBuyBnbMed": 0.49,
+            "walletsMed": 7,
+            "blocksMed": 5,
+            "changePctMed": 8.98,
+            "maxRisePctMed": 11.63,
+            "maxGainPctMed": 1010.6,
+            "finalGainPctMed": 1010.45,
+            "drawdownMed": 0,
+            "drawdownEq0": 13,
+            "ddLe50": 4,
+            "ddLe80": 2,
+            "timeToPeakMed": 20233,
+            "pullbackMed": 44.69,
+            "secondLegCount": 19
+          }
+        },
+        "tst": "末端回撤 drawdownFromPeakPct = 末 tick 价 ÷ 峰值价 −1×100；B 多只能看到完整冲高后回吐；D3 中不少票末 tick 即峰值（drawdown=0），不能当作「未回吐」证据"
+      },
+      "existingCoverageAndRelation": {
+        "aBucketBoughtPointTypes": {
+          "mm_early_confirm": 2,
+          "mm_early_organic_momentum": 5,
+          "market_maker_late_pit": 1,
+          "high_hold_retail": 3
+        },
+        "bSignalPointTypes": {
+          "high_hold_retail": 119,
+          "market_maker_regular_pit": 32,
+          "mm_early_confirm": 9,
+          "mm_early_organic_momentum": 6,
+          "market_maker_late_pit": 3
+        },
+        "bPrimaryArmsTop": {
+          "high_hold_60s_band": 54,
+          "high_hold_peak_dry": 39,
+          "mm_double_giant_block": 10,
+          "mm_early_low_exact_sell": 8,
+          "high_hold_thin_turnover": 8,
+          "mm_pulse_leg": 6,
+          "high_hold_long_gap": 6,
+          "mm_burst_then_dry": 6,
+          "mm_fast_block_pull": 5,
+          "high_hold_holder_shrink": 4,
+          "high_hold_gap90": 3,
+          "mm_heavy_sell_pressure": 2
+        },
+        "bSoleArmsTop": {
+          "high_hold_60s_band": 13,
+          "high_hold_peak_dry": 9,
+          "mm_early_low_exact_sell": 5,
+          "high_hold_gap90": 3,
+          "high_hold_thin_turnover": 3,
+          "mm_pulse_leg": 2,
+          "high_hold_holder_shrink": 2,
+          "mm_tail_quiet": 1,
+          "mm_dev_partial_sell": 1,
+          "mm_machine_net_buy_heavy": 1,
+          "mm_top2_bundle_hold_low": 1,
+          "high_hold_ma60_deep_fall": 1
+        },
+        "relationSummary": "不是新对象：现有 high_hold_retail（B 信号 119 条）、market_maker_regular_pit（32）、mm_early_confirm（9）、mm_early_organic_momentum（6）、market_maker_late_pit（3）均已发信号；A 桶 11 只已由 mm_early_organic_momentum(5)/high_hold_retail(3)/mm_early_confirm(2)/market_maker_late_pit(1) 买入。B 桶主拒臂全部是既有显式激活臂（high_hold_60s_band 54 条、high_hold_peak_dry 39 条、mm_double_giant_block 10 条、mm_early_low_exact_sell 8 条等）。"
+      },
+      "criteria": [
+        {
+          "id": "C1",
+          "name": "买点前可计算且可编码的链上特征（链上真实数据，非事后标签）",
+          "status": "部分满足",
+          "evidence": "形态描述可由现有 FA 键（mcapFromPeakPct、chg5/30/60Pct、priceMa60SlopePct、priceVsMean180Pct、relTrades60s/180s、actTotalBnb30s、tokenAgeSec、minMcap180s、holdersExDust、famous/smartLifetimeBuyN、fallLegSec、riseLegAmplPct、anchorTickIsBuy 等）部分表达；但「回调后再启动（多段拉升）」的定义性特征 pullbackCount20 / secondLeg 是离线全历史 1m K 线事后标签（newShapes.preBuyObservableFeatures 明确标 to_build，截至 A/B/D3 分桶时未建成 as-of fire 帧 FA 键），且 B 桶信号已经在现有类型上触发、D3 19 只 replayHits=[]（7 条有效激活买腿零命中），说明形态没有给出新的买点前可编码判据。"
+        },
+        {
+          "id": "C2",
+          "name": "样本足够（不止一两张，分桶后仍能支撑）",
+          "status": "满足",
+          "evidence": "n=76（占 139 只金狗的 54.7%）；w0 35 / w1 41；A 11 / B 46 / D3 19；样本量本身足够，不是一两张票。"
+        },
+        {
+          "id": "C3",
+          "name": "跨窗同向（近期 w0/w1 可复现，且收益方向一致）",
+          "status": "部分满足",
+          "evidence": "形态分布两窗均有（w0 35：A3/B22/D3 10；w1 41：A8/B24/D3 9），但「同向」只体现在形态标签分布；B 46 只被拦未成交、D3 19 只无信号，没有任何可交易前向收益或引擎 A/B 的跨窗同向证据。B 桶回撤中位 −35.6%，23/46 回撤≥50%，20/46 回撤≥80%。"
+        },
+        {
+          "id": "C4",
+          "name": "与现有 pointType 差异清楚（新对象或同一对象的新点位，不冲突/不重复）",
+          "status": "不满足",
+          "evidence": "与现有类型高度重叠且不是新对象：A 桶 11 只由现有 4 类买腿买入（mm_early_organic_momentum 5 / high_hold_retail 3 / mm_early_confirm 2 / market_maker_late_pit 1）；B 桶 169 条信号全部来自现有类型（high_hold_retail 119 条、market_maker_regular_pit 32、mm_early_confirm 9、mm_early_organic_momentum 6、market_maker_late_pit 3）；B 主拒臂 high_hold_60s_band(54)/peak_dry(39)/mm_double_giant_block(10)/mm_early_low_exact_sell(8) 都是既有保护臂。台账/全信号静态显示这些臂多数为保护净值（如 high_hold_60s_band 的 [0,15] 带由 T317 续八三窗引擎 A/B 正向支持；GD-IP-1..6 复核维持 keep 29 条、豁免候选 2 条均需全信号静态+五窗 A/B），B 桶漏买属于既有门臂取舍而非类型缺失。"
+        },
+        {
+          "id": "C5",
+          "name": "有盈利来源与可设计的退出（非个别事后赢家，不依赖买点后信息）",
+          "status": "不满足",
+          "evidence": "盈利来源与退出无证据：B 46 只仅被拦、未成交，无法算出已实现收益；B 桶末价较峰值回撤中位 −35.6%（p25 −87%，20/46 ≥80% 回撤、23/46 ≥50%）；A 桶 11 只已由现有类型买入并由现有卖腿体系管理退出；D3 19 只零信号（replayHits=[]），无追入前向收益证据；全样本金狗最高涨幅 532%–1391% 是买点后的事后峰值（in-sample），不能直接作为买侧收益；本轮未跑五窗引擎 A/B（无合格候选）。"
+        }
+      ],
+      "whyNotProject": [
+        "买点前特征不成立：形态核心「回调后再新高（pullbackCount20/secondLeg）」是离线全历史分型结果，不能作为买点前 as-of 判据；现有 7 条有效买腿（11 条包买腿中未激活的 P21/P22/P23/P32 不参与重放）在该形态 D3 19 只上 replayHits=[] 零命中。",
+        "不是新对象：A 桶已买 11 只、B 桶 169 条信号都由现有 4/6 个类型产生；若动只能是既有 HHR/做市保护臂的豁免或调线，而非新建 pointType。",
+        "无盈利/退出证据：B 桶被拦未成交且末价回撤中位 −35.6%、20/46 ≥80%；D3 无信号；无五窗引擎 A/B。",
+        "既有门臂保护净值证据：金狗正样本不能推翻全信号静态/引擎结论（GD-IP-1..6 与 T403/T424b/T317续八），任何放宽须先全信号静态复核再走五窗 A/B。"
+      ],
+      "profitSourceAndExitAssessment": {
+        "bTokensBlockedNotExecuted": true,
+        "aBucketCount": 11,
+        "d3Count": 19,
+        "bBucketDrawdownMedianPct": -35.63,
+        "bBucketDrawdownLe50": 23,
+        "bBucketDrawdownLe80": 20,
+        "d3DrawdownMedianPct": 0,
+        "engineAB": {
+          "performed": false,
+          "result": null,
+          "reason": "未形成可事前计算且跨窗有正证据的新 pointType 提案 → 不触发引擎 A/B"
+        },
+        "lateEntryForwardEvidence": {
+          "note": "既有 late-entry 候选 S1–S6/H1–H5 在 w0/w1 前向收益；与慢热/低活跃后追入相关，全部 ret3600 中位为负",
+          "summary": {
+            "w0_ret3600_med_min": -49.4,
+            "w0_ret3600_med_max": -19.4,
+            "w1_ret3600_med_min": -51.7,
+            "w1_ret3600_med_max": -16.9,
+            "positiveRet3600MedConditions": [],
+            "w0_ret3600_posPct_range": [
+              18.8,
+              40
+            ],
+            "w1_ret3600_posPct_range": [
+              22.1,
+              37.2
+            ],
+            "note": "11 条候选条件在 w0 与 w1 的 ret3600 中位全部为负；ret300 多数为负，仅 H5 w0 +3.2% 等个别正值；说明「慢热后追入」在近两窗无前向正收益证据。"
+          },
+          "detailsRef": "review/shape-viability-evidence.json#lateEntryForwardEvidence（或 logs/gd-miss-20261220-t424b/scan-r1-w0/w1.json）"
+        }
+      },
+      "futureConditions": [
+        "先在 182 对 D3 19 只与 B 桶被拦票做 fire 帧因子重放，逐条定位 7 条有效买腿失配的子句；若失配只属「已覆盖类型门臂取舍」，按 §3.7 走既有臂阈值/豁免审计，不新建类型。",
+        "若坚持新对象：最小样本需在 w0/w1 各自 ≥10 只（合计 ≥20–30 只）独立票、跨 ≥2 个窗口同向，且须与 high_hold_retail / market_maker_* / mm_early_* 现有命中零重叠（同票不同点位也要说清触发次序与预算竞争）。",
+        "必须有买点前 as-of 可计算的链上因子（如 fire 帧可得的回调深度/回调次数/二次启动确认），不得用事后 pullbackCount20/secondLeg 标签；新增 FA 键须按全流程单测/白名单/热路径验证。",
+        "必须给出可设计的退出（首真触发、硬止损/确认窗）与正向前向/引擎五窗 A/B 证据（要求逐窗不为负、近期 w0/w1 不回归、右尾保护通过），当前为 0 证据。"
+      ],
+      "evidenceSources": [
+        "logs/strategy-loop/loop-20261220-0709Z/findings/golden-dog.json#shapeProfiles",
+        "logs/strategy-loop/loop-20261220-0709Z/findings/golden-dog.json#newShapes",
+        "logs/strategy-loop/loop-20261220-0709Z/findings/golden-dog.json#goldenDogBlockDetails",
+        "logs/strategy-loop/loop-20261220-0709Z/golden-dog-w0/golden-dogs.json",
+        "logs/strategy-loop/loop-20261220-0709Z/golden-dog-w1/golden-dogs.json",
+        "logs/strategy-loop/loop-20261220-0709Z/golden-block-w0.json",
+        "logs/strategy-loop/loop-20261220-0709Z/golden-block-w1.json",
+        "logs/strategy-loop/loop-20261220-0709Z/golden-shapes-w0.json",
+        "logs/strategy-loop/loop-20261220-0709Z/golden-shapes-w1.json",
+        "logs/gd-miss-20261220-t424b/scan-r1-w0.json",
+        "logs/gd-miss-20261220-t424b/scan-r1-w1.json"
+      ]
+    },
+    "instant_spike": {
+      "id": "instant_spike",
+      "name": "首2分钟急拉见顶（单段垂直脉冲）",
+      "description": "极短命脉冲：首分钟买卖笔数与成交额瞬间放大、价格直线上冲后见顶，几乎没有 5m 级别延续（多数代币 tick 历史仅 1 分钟左右）。 开盘即爆发：首60s 中位 ~141 笔（买 115.5/卖 22.5）、买额 ~22.1 BNB/卖 5.46 BNB、93.5 钱包、45.5 块（每块 3.8 笔）、首块买 2 钱包/1.21 BNB，60s 价格已 +666%（首60s 内最大涨 703%）。",
+      "decision": "不立项",
+      "decisionCategory": "不落-已否决（不立项）",
+      "oneLineStrongestEvidence": "n=24 但峰值中位仅 47s、全部 24/24 在 ≤120s 见顶，与 HHR 的 age≥180 结构性冲突；B 12 只被现有做市/早买/HHR 保护臂拦截（主拒 mm_notorious_holder 7 条、mm_early_low_exact_sell 6 条），D3 6 只 replayHits=[]；19/24 在末 tick 即峰值附近无法证明可持续，已观测的 5/24 均回吐≥80%，无任何追高正向证据/引擎 A/B。",
+      "sampleAndDistribution": {
+        "n": 24,
+        "shareOfAllGoldenPct": 17.3,
+        "windowDistribution": {
+          "w0": 10,
+          "w1": 14
+        },
+        "bucketDistribution": {
+          "A": 6,
+          "B": 12,
+          "C": 0,
+          "D3": 6,
+          "note": "C=0（过门未成交）全两窗；D4=0（无重放命中未成交）全两窗"
+        },
+        "d3ShareOfAllD3Pct": 15.4,
+        "bShareOfAllBPct": 16,
+        "aShareOfAllAPct": 24,
+        "platformDistribution": {
+          "flap": 24
+        },
+        "byWindow": {
+          "w0": {
+            "n": 10,
+            "A": 2,
+            "B": 7,
+            "D3": 1,
+            "ApointTypes": {
+              "mm_early_organic_momentum": 2
+            },
+            "BpointTypes": {
+              "mm_early_confirm": 2,
+              "mm_early_organic_momentum": 4,
+              "market_maker_regular_pit": 13,
+              "high_momentum_cool_turnover": 2,
+              "high_hold_retail": 4
+            },
+            "Bprimary": {
+              "mm_early_low_exact_sell": 4,
+              "mm_fast_block_pull": 3,
+              "mm_giant_buy_block": 2,
+              "mm_heavy_sell_pressure": 3,
+              "mm_notorious_holder": 5,
+              "dev_unwound": 1,
+              "mm_double_giant_block": 1,
+              "high_hold_peak_dry": 2,
+              "mm_dev_partial_sell": 2,
+              "high_hold_60s_band": 2
+            },
+            "Bsole": {
+              "mm_early_low_exact_sell": 3
+            }
+          },
+          "w1": {
+            "n": 14,
+            "A": 4,
+            "B": 5,
+            "D3": 5,
+            "ApointTypes": {
+              "market_maker_rhythm_pit": 1,
+              "mm_early_organic_momentum": 2,
+              "high_momentum_cool_turnover": 1
+            },
+            "BpointTypes": {
+              "high_momentum_cool_turnover": 1,
+              "market_maker_regular_pit": 9,
+              "mm_early_organic_momentum": 1,
+              "mm_early_confirm": 1,
+              "high_hold_retail": 3
+            },
+            "Bprimary": {
+              "mm_early_low_exact_sell": 2,
+              "mm_double_giant_block": 2,
+              "mm_notorious_holder": 2,
+              "mm_holder_recent4_weak": 1,
+              "mm_pulse_leg": 3,
+              "mm_heavy_sell_pressure": 1,
+              "mm_fast_block_pull": 1,
+              "high_hold_60s_band": 2,
+              "high_hold_ma60_deep_fall": 1
+            },
+            "Bsole": {
+              "mm_early_low_exact_sell": 2,
+              "high_hold_ma60_deep_fall": 1,
+              "high_hold_60s_band": 1
+            }
+          }
+        },
+        "bBlocking": {
+          "bTokenCount": 12,
+          "bSignalCount": 40,
+          "signalPointTypes": {
+            "market_maker_regular_pit": 22,
+            "high_hold_retail": 7,
+            "mm_early_organic_momentum": 5,
+            "mm_early_confirm": 3,
+            "high_momentum_cool_turnover": 3
+          },
+          "primaryArmsBySignal": {
+            "mm_notorious_holder": 7,
+            "mm_early_low_exact_sell": 6,
+            "mm_fast_block_pull": 4,
+            "mm_heavy_sell_pressure": 4,
+            "high_hold_60s_band": 4,
+            "mm_double_giant_block": 3,
+            "mm_pulse_leg": 3,
+            "mm_giant_buy_block": 2,
+            "high_hold_peak_dry": 2,
+            "mm_dev_partial_sell": 2,
+            "dev_unwound": 1,
+            "mm_holder_recent4_weak": 1
+          },
+          "soleArmsBySignal": {
+            "mm_early_low_exact_sell": 5,
+            "high_hold_ma60_deep_fall": 1,
+            "high_hold_60s_band": 1
+          },
+          "anyArmsBySignal": {
+            "mm_big_block_buy": 14,
+            "mm_double_giant_block": 11,
+            "mm_notorious_holder": 10,
+            "mm_early_low_exact_sell": 9,
+            "mm_machine_net_buy_heavy": 9,
+            "mm_holder_recent4_weak": 8,
+            "mm_giant_buy_block": 7,
+            "mm_fast_block_pull": 6,
+            "mm_pulse_leg": 6,
+            "mm_multi_wallet_bundle": 5,
+            "mm_heavy_sell_pressure": 4,
+            "mm_dev_partial_sell": 4
+          },
+          "anySoleTokenCount": 4,
+          "note": "B 桶全部 primaryGate=fp（统一因子门层显式激活臂）；sole=该信号 blockedGates 仅 1 臂（单臂放宽可放行该条信号，不等于整票放行）"
+        },
+        "d3": {
+          "count": 6,
+          "replayHitsEmptyCount": 6,
+          "tickCountMedian": 89,
+          "tickCountRange": [
+            58,
+            145
+          ],
+          "note": "在实验有效激活的 7 条买腿 condition 上重放零命中（replayHits=[]）；主包 11 条买腿中 P21/P22/P23/P32 4 条未激活不参与重放"
+        }
+      },
+      "representativeTokens": [
+        {
+          "windowKey": "w0",
+          "bucket": "D",
+          "sub": "D3",
+          "symbol": "电子羊",
+          "address": "0x8538cdd6fd820cee7d89a39673c34f6fda007777",
+          "maxChangePct": 1176.62,
+          "tag": "最高涨幅",
+          "first60s": {
+            "ticks": 73,
+            "buyTrades": 62,
+            "sellTrades": 11,
+            "buyBnb": 20.809509,
+            "sellBnb": 3.819882,
+            "wallets": 58,
+            "blocks": 37,
+            "tradesPerBlock": 1.97,
+            "firstBlockBuyWallets": 9,
+            "firstBlockBuyBnb": 4.594135,
+            "changePct": 1176.62,
+            "maxRisePct": 1176.62
+          },
+          "trend": {
+            "durationSec": 22,
+            "timeToPeakSec": 22,
+            "maxGainPct": 1176.62,
+            "finalGainPct": 1176.62,
+            "drawdownFromPeakPct": 0,
+            "bars1mCount": 1,
+            "upBarsBeforePeak": 1,
+            "downBarsBeforePeak": 0,
+            "maxConsecutiveUp": 1,
+            "maxDrawdownBeforePeakPct": 0,
+            "pullbackCount20": 0,
+            "secondLeg": false,
+            "bars5mCount": 1,
+            "peakBar5m": 0
+          },
+          "D3": {
+            "sub": "D3",
+            "replayHits": [],
+            "zeroLegHit": true,
+            "tickCount": 73,
+            "note": "7 条有效激活买腿 condition 重放零命中（replayHits=[]）"
+          }
+        },
+        {
+          "windowKey": "w0",
+          "bucket": "A",
+          "sub": null,
+          "symbol": "大孜然",
+          "address": "0x806c8c6027205654392eae85f99aea3843887777",
+          "maxChangePct": 1159.07,
+          "tag": "次高涨幅",
+          "first60s": {
+            "ticks": 135,
+            "buyTrades": 127,
+            "sellTrades": 8,
+            "buyBnb": 12.6162,
+            "sellBnb": 0.210595,
+            "wallets": 126,
+            "blocks": 46,
+            "tradesPerBlock": 2.93,
+            "firstBlockBuyWallets": 5,
+            "firstBlockBuyBnb": 0.478765,
+            "changePct": 771.2,
+            "maxRisePct": 771.2
+          },
+          "trend": {
+            "durationSec": 63,
+            "timeToPeakSec": 63,
+            "maxGainPct": 1159.07,
+            "finalGainPct": 1159.07,
+            "drawdownFromPeakPct": 0,
+            "bars1mCount": 2,
+            "upBarsBeforePeak": 2,
+            "downBarsBeforePeak": 0,
+            "maxConsecutiveUp": 2,
+            "maxDrawdownBeforePeakPct": 0,
+            "pullbackCount20": 0,
+            "secondLeg": false,
+            "bars5mCount": 1,
+            "peakBar5m": 0
+          },
+          "boughtByPointTypes": [
+            {
+              "pointType": "mm_early_organic_momentum",
+              "legId": "buy_5_24"
+            }
+          ]
+        },
+        {
+          "windowKey": "w0",
+          "bucket": "B",
+          "sub": null,
+          "symbol": "嗅嗅",
+          "address": "0x7221bc8bd0230c1c021e372320bc98f62ab57777",
+          "maxChangePct": 999.11,
+          "tag": "中位附近",
+          "first60s": {
+            "ticks": 562,
+            "buyTrades": 302,
+            "sellTrades": 260,
+            "buyBnb": 38.329345,
+            "sellBnb": 23.564123,
+            "wallets": 213,
+            "blocks": 118,
+            "tradesPerBlock": 4.76,
+            "firstBlockBuyWallets": 1,
+            "firstBlockBuyBnb": 0.798896,
+            "changePct": 464.86,
+            "maxRisePct": 518.2
+          },
+          "trend": {
+            "durationSec": 65,
+            "timeToPeakSec": 65,
+            "maxGainPct": 999.11,
+            "finalGainPct": 999.11,
+            "drawdownFromPeakPct": 0,
+            "bars1mCount": 2,
+            "upBarsBeforePeak": 2,
+            "downBarsBeforePeak": 0,
+            "maxConsecutiveUp": 2,
+            "maxDrawdownBeforePeakPct": 0,
+            "pullbackCount20": 0,
+            "secondLeg": false,
+            "bars5mCount": 1,
+            "peakBar5m": 0
+          },
+          "B": {
+            "signalCount": 4,
+            "primaryArms": [
+              "mm_notorious_holder"
+            ],
+            "soleArms": [],
+            "allBlockedArms": [
+              "mm_notorious_holder",
+              "mm_double_giant_block",
+              "mm_big_block_buy",
+              "mm_pulse_leg",
+              "mm_holder_recent4_weak",
+              "mm_early_high_ath",
+              "mm_early_low_exact_sell",
+              "mm_dev_partial_sell",
+              "mm_first_big_buy_blocks",
+              "mm_fast_block_pull",
+              "mm_multi_wallet_bundle"
+            ],
+            "singleArmReleaseAll": false
+          },
+          "soleNote": "无 sole 信号（全部为多臂共拦；单臂放宽不放行）"
+        },
+        {
+          "windowKey": "w0",
+          "bucket": "B",
+          "sub": null,
+          "symbol": "SPACE SHEEP",
+          "address": "0x4f1e81a9d5b9212ebb8542657bff153592f77777",
+          "maxChangePct": 1159.07,
+          "tag": "B 桶最高",
+          "first60s": {
+            "ticks": 125,
+            "buyTrades": 113,
+            "sellTrades": 12,
+            "buyBnb": 9.568798,
+            "sellBnb": 0.345249,
+            "wallets": 109,
+            "blocks": 45,
+            "tradesPerBlock": 2.78,
+            "firstBlockBuyWallets": 5,
+            "firstBlockBuyBnb": 0.35856,
+            "changePct": 498.31,
+            "maxRisePct": 500.23
+          },
+          "trend": {
+            "durationSec": 120,
+            "timeToPeakSec": 120,
+            "maxGainPct": 1159.07,
+            "finalGainPct": 1159.07,
+            "drawdownFromPeakPct": 0,
+            "bars1mCount": 3,
+            "upBarsBeforePeak": 3,
+            "downBarsBeforePeak": 0,
+            "maxConsecutiveUp": 3,
+            "maxDrawdownBeforePeakPct": 0,
+            "pullbackCount20": 0,
+            "secondLeg": false,
+            "bars5mCount": 1,
+            "peakBar5m": 0
+          },
+          "B": {
+            "signalCount": 5,
+            "primaryArms": [
+              "mm_early_low_exact_sell",
+              "mm_fast_block_pull"
+            ],
+            "soleArms": [
+              "mm_early_low_exact_sell"
+            ],
+            "allBlockedArms": [
+              "mm_early_low_exact_sell",
+              "mm_fast_block_pull",
+              "mm_multi_wallet_bundle"
+            ],
+            "singleArmReleaseAll": false
+          },
+          "soleNote": "存在 sole 信号臂：mm_early_low_exact_sell；全部被拦信号同为单臂 sole=false"
+        }
+      ],
+      "first60Seconds": {
+        "metrics": {
+          "ticks": {
+            "med": 141,
+            "p25": 110.25,
+            "p75": 191.5,
+            "min": 9,
+            "max": 562
+          },
+          "buyTrades": {
+            "med": 115.5,
+            "p25": 96.5,
+            "p75": 135.25,
+            "min": 3,
+            "max": 302
+          },
+          "sellTrades": {
+            "med": 22.5,
+            "p25": 11.75,
+            "p75": 62.75,
+            "min": 0,
+            "max": 260
+          },
+          "buyBnb": {
+            "med": 22.072,
+            "p25": 15.129,
+            "p75": 27.518,
+            "min": 1.303,
+            "max": 38.329
+          },
+          "sellBnb": {
+            "med": 5.461,
+            "p25": 2.87,
+            "p75": 10.421,
+            "min": 0,
+            "max": 23.564
+          },
+          "wallets": {
+            "med": 93.5,
+            "p25": 70.75,
+            "p75": 110.75,
+            "min": 7,
+            "max": 213
+          },
+          "blocks": {
+            "med": 45.5,
+            "p25": 22.75,
+            "p75": 74.25,
+            "min": 3,
+            "max": 118
+          },
+          "tradesPerBlock": {
+            "med": 3.8,
+            "p25": 2.58,
+            "p75": 4.777,
+            "min": 1.91,
+            "max": 6.59
+          },
+          "firstBlockBuyWallets": {
+            "med": 2,
+            "p25": 1,
+            "p75": 5,
+            "min": 1,
+            "max": 59
+          },
+          "firstBlockBuyBnb": {
+            "med": 1.207,
+            "p25": 0.447,
+            "p75": 1.613,
+            "min": 0.05,
+            "max": 9.328
+          },
+          "changePct": {
+            "med": 666.11,
+            "p25": 389.42,
+            "p75": 983.088,
+            "min": -21.35,
+            "max": 1176.62
+          },
+          "maxRisePct": {
+            "med": 702.97,
+            "p25": 482.007,
+            "p75": 983.088,
+            "min": 7.1,
+            "max": 1176.62
+          }
+        },
+        "byBucket": {
+          "A": {
+            "n": 6,
+            "ticksMed": 139,
+            "buyTradesMed": 114,
+            "sellTradesMed": 21.5,
+            "buyBnbMed": 14.81,
+            "sellBnbMed": 4.65,
+            "tradesPerBlockMed": 2.9,
+            "firstBlockBuyWalletsMed": 2.5,
+            "firstBlockBuyBnbMed": 0.48,
+            "walletsMed": 86,
+            "blocksMed": 48,
+            "changePctMed": 582.25,
+            "maxRisePctMed": 599.27,
+            "maxGainPctMed": 1054.06,
+            "finalGainPctMed": 1054.06,
+            "drawdownMed": 0,
+            "drawdownEq0": 4,
+            "ddLe50": 2,
+            "ddLe80": 2,
+            "timeToPeakMed": 74.5,
+            "pullbackMed": 0,
+            "secondLegCount": 0
+          },
+          "B": {
+            "n": 12,
+            "ticksMed": 193,
+            "buyTradesMed": 138.5,
+            "sellTradesMed": 61,
+            "buyBnbMed": 24.8,
+            "sellBnbMed": 10.62,
+            "tradesPerBlockMed": 3.8,
+            "firstBlockBuyWalletsMed": 1,
+            "firstBlockBuyBnbMed": 0.99,
+            "walletsMed": 109.5,
+            "blocksMed": 71,
+            "changePctMed": 532.04,
+            "maxRisePctMed": 560.26,
+            "maxGainPctMed": 951.68,
+            "finalGainPctMed": 951.68,
+            "drawdownMed": 0,
+            "drawdownEq0": 9,
+            "ddLe50": 3,
+            "ddLe80": 3,
+            "timeToPeakMed": 65,
+            "pullbackMed": 0,
+            "secondLegCount": 0
+          },
+          "D3": {
+            "n": 6,
+            "ticksMed": 89,
+            "buyTradesMed": 83.5,
+            "sellTradesMed": 8.5,
+            "buyBnbMed": 18.98,
+            "sellBnbMed": 2.54,
+            "tradesPerBlockMed": 4.7,
+            "firstBlockBuyWalletsMed": 7,
+            "firstBlockBuyBnbMed": 3.91,
+            "walletsMed": 67,
+            "blocksMed": 22.5,
+            "changePctMed": 901.36,
+            "maxRisePctMed": 901.36,
+            "maxGainPctMed": 986.01,
+            "finalGainPctMed": 986.01,
+            "drawdownMed": 0,
+            "drawdownEq0": 6,
+            "ddLe50": 0,
+            "ddLe80": 0,
+            "timeToPeakMed": 18.5,
+            "pullbackMed": 0,
+            "secondLegCount": 0
+          }
+        }
+      },
+      "kline1m": {
+        "bars1mCount": {
+          "med": 2,
+          "p25": 1,
+          "p75": 2.25,
+          "min": 1,
+          "max": 282
+        },
+        "peakBar1m": {
+          "med": 0.5,
+          "p25": 0,
+          "p75": 1,
+          "min": 0,
+          "max": 2
+        },
+        "upBarsBeforePeak": {
+          "med": 1,
+          "p25": 1,
+          "p75": 2,
+          "min": 1,
+          "max": 3
+        },
+        "downBarsBeforePeak": {
+          "med": 0,
+          "p25": 0,
+          "p75": 0,
+          "min": 0,
+          "max": 1
+        },
+        "maxConsecutiveUp": {
+          "med": 1,
+          "p25": 1,
+          "p75": 2,
+          "min": 1,
+          "max": 3
+        },
+        "maxDrawdownBeforePeakPct": {
+          "med": 0,
+          "p25": 0,
+          "p75": 0,
+          "min": 0,
+          "max": 31.27
+        },
+        "pullbackCount20": {
+          "med": 0,
+          "p25": 0,
+          "p75": 0,
+          "min": 0,
+          "max": 1
+        },
+        "secondLegCount": 0,
+        "timeToPeakSec": {
+          "med": 47,
+          "p25": 15,
+          "p75": 87.25,
+          "min": 9,
+          "max": 120
+        },
+        "byBucket": {
+          "A": {
+            "n": 6,
+            "ticksMed": 139,
+            "buyTradesMed": 114,
+            "sellTradesMed": 21.5,
+            "buyBnbMed": 14.81,
+            "sellBnbMed": 4.65,
+            "tradesPerBlockMed": 2.9,
+            "firstBlockBuyWalletsMed": 2.5,
+            "firstBlockBuyBnbMed": 0.48,
+            "walletsMed": 86,
+            "blocksMed": 48,
+            "changePctMed": 582.25,
+            "maxRisePctMed": 599.27,
+            "maxGainPctMed": 1054.06,
+            "finalGainPctMed": 1054.06,
+            "drawdownMed": 0,
+            "drawdownEq0": 4,
+            "ddLe50": 2,
+            "ddLe80": 2,
+            "timeToPeakMed": 74.5,
+            "pullbackMed": 0,
+            "secondLegCount": 0
+          },
+          "B": {
+            "n": 12,
+            "ticksMed": 193,
+            "buyTradesMed": 138.5,
+            "sellTradesMed": 61,
+            "buyBnbMed": 24.8,
+            "sellBnbMed": 10.62,
+            "tradesPerBlockMed": 3.8,
+            "firstBlockBuyWalletsMed": 1,
+            "firstBlockBuyBnbMed": 0.99,
+            "walletsMed": 109.5,
+            "blocksMed": 71,
+            "changePctMed": 532.04,
+            "maxRisePctMed": 560.26,
+            "maxGainPctMed": 951.68,
+            "finalGainPctMed": 951.68,
+            "drawdownMed": 0,
+            "drawdownEq0": 9,
+            "ddLe50": 3,
+            "ddLe80": 3,
+            "timeToPeakMed": 65,
+            "pullbackMed": 0,
+            "secondLegCount": 0
+          },
+          "D3": {
+            "n": 6,
+            "ticksMed": 89,
+            "buyTradesMed": 83.5,
+            "sellTradesMed": 8.5,
+            "buyBnbMed": 18.98,
+            "sellBnbMed": 2.54,
+            "tradesPerBlockMed": 4.7,
+            "firstBlockBuyWalletsMed": 7,
+            "firstBlockBuyBnbMed": 3.91,
+            "walletsMed": 67,
+            "blocksMed": 22.5,
+            "changePctMed": 901.36,
+            "maxRisePctMed": 901.36,
+            "maxGainPctMed": 986.01,
+            "finalGainPctMed": 986.01,
+            "drawdownMed": 0,
+            "drawdownEq0": 6,
+            "ddLe50": 0,
+            "ddLe80": 0,
+            "timeToPeakMed": 18.5,
+            "pullbackMed": 0,
+            "secondLegCount": 0
+          }
+        }
+      },
+      "kline5mAndLongTerm": {
+        "bars5mCount": {
+          "med": 1,
+          "p25": 1,
+          "p75": 1,
+          "min": 1,
+          "max": 121
+        },
+        "peakBar5m": {
+          "med": 0,
+          "p25": 0,
+          "p75": 0,
+          "min": 0,
+          "max": 0
+        },
+        "durationSec": {
+          "med": 64,
+          "p25": 15,
+          "p75": 116.25,
+          "min": 9,
+          "max": 78319
+        },
+        "ticksTotal": {
+          "med": 171.5,
+          "p25": 110.25,
+          "p75": 595.25,
+          "min": 58,
+          "max": 1613
+        },
+        "maxGainPct": {
+          "med": 988.22,
+          "p25": 750.22,
+          "p75": 1121.702,
+          "min": 544.67,
+          "max": 1199.59
+        },
+        "finalGainPct": {
+          "med": 988.22,
+          "p25": 727.98,
+          "p75": 1121.702,
+          "min": -16.84,
+          "max": 1199.59
+        },
+        "drawdownFromPeakPct": {
+          "med": 0,
+          "p25": 0,
+          "p75": 0,
+          "min": -88.08,
+          "max": 0
+        },
+        "post60ToPeakSec": {
+          "med": -13,
+          "p25": -45,
+          "p75": 27.25,
+          "min": -51,
+          "max": 60
+        },
+        "post60PriceGainToPeakPct": {
+          "med": 28.575,
+          "p25": 0,
+          "p75": 97.2,
+          "min": 0,
+          "max": 1199.81
+        },
+        "byBucket": {
+          "A": {
+            "n": 6,
+            "ticksMed": 139,
+            "buyTradesMed": 114,
+            "sellTradesMed": 21.5,
+            "buyBnbMed": 14.81,
+            "sellBnbMed": 4.65,
+            "tradesPerBlockMed": 2.9,
+            "firstBlockBuyWalletsMed": 2.5,
+            "firstBlockBuyBnbMed": 0.48,
+            "walletsMed": 86,
+            "blocksMed": 48,
+            "changePctMed": 582.25,
+            "maxRisePctMed": 599.27,
+            "maxGainPctMed": 1054.06,
+            "finalGainPctMed": 1054.06,
+            "drawdownMed": 0,
+            "drawdownEq0": 4,
+            "ddLe50": 2,
+            "ddLe80": 2,
+            "timeToPeakMed": 74.5,
+            "pullbackMed": 0,
+            "secondLegCount": 0
+          },
+          "B": {
+            "n": 12,
+            "ticksMed": 193,
+            "buyTradesMed": 138.5,
+            "sellTradesMed": 61,
+            "buyBnbMed": 24.8,
+            "sellBnbMed": 10.62,
+            "tradesPerBlockMed": 3.8,
+            "firstBlockBuyWalletsMed": 1,
+            "firstBlockBuyBnbMed": 0.99,
+            "walletsMed": 109.5,
+            "blocksMed": 71,
+            "changePctMed": 532.04,
+            "maxRisePctMed": 560.26,
+            "maxGainPctMed": 951.68,
+            "finalGainPctMed": 951.68,
+            "drawdownMed": 0,
+            "drawdownEq0": 9,
+            "ddLe50": 3,
+            "ddLe80": 3,
+            "timeToPeakMed": 65,
+            "pullbackMed": 0,
+            "secondLegCount": 0
+          },
+          "D3": {
+            "n": 6,
+            "ticksMed": 89,
+            "buyTradesMed": 83.5,
+            "sellTradesMed": 8.5,
+            "buyBnbMed": 18.98,
+            "sellBnbMed": 2.54,
+            "tradesPerBlockMed": 4.7,
+            "firstBlockBuyWalletsMed": 7,
+            "firstBlockBuyBnbMed": 3.91,
+            "walletsMed": 67,
+            "blocksMed": 22.5,
+            "changePctMed": 901.36,
+            "maxRisePctMed": 901.36,
+            "maxGainPctMed": 986.01,
+            "finalGainPctMed": 986.01,
+            "drawdownMed": 0,
+            "drawdownEq0": 6,
+            "ddLe50": 0,
+            "ddLe80": 0,
+            "timeToPeakMed": 18.5,
+            "pullbackMed": 0,
+            "secondLegCount": 0
+          }
+        },
+        "tst": "末端回撤 drawdownFromPeakPct = 末 tick 价 ÷ 峰值价 −1×100；B 多只能看到完整冲高后回吐；D3 中不少票末 tick 即峰值（drawdown=0），不能当作「未回吐」证据"
+      },
+      "existingCoverageAndRelation": {
+        "aBucketBoughtPointTypes": {
+          "mm_early_organic_momentum": 4,
+          "market_maker_rhythm_pit": 1,
+          "high_momentum_cool_turnover": 1
+        },
+        "bSignalPointTypes": {
+          "market_maker_regular_pit": 22,
+          "high_hold_retail": 7,
+          "mm_early_organic_momentum": 5,
+          "mm_early_confirm": 3,
+          "high_momentum_cool_turnover": 3
+        },
+        "bPrimaryArmsTop": {
+          "mm_notorious_holder": 7,
+          "mm_early_low_exact_sell": 6,
+          "mm_fast_block_pull": 4,
+          "mm_heavy_sell_pressure": 4,
+          "high_hold_60s_band": 4,
+          "mm_double_giant_block": 3,
+          "mm_pulse_leg": 3,
+          "mm_giant_buy_block": 2,
+          "high_hold_peak_dry": 2,
+          "mm_dev_partial_sell": 2,
+          "dev_unwound": 1,
+          "mm_holder_recent4_weak": 1
+        },
+        "bSoleArmsTop": {
+          "mm_early_low_exact_sell": 5,
+          "high_hold_ma60_deep_fall": 1,
+          "high_hold_60s_band": 1
+        },
+        "relationSummary": "不是新对象：A 桶 6 只由现有 mm_early_organic_momentum(4)/market_maker_rhythm_pit(1)/high_momentum_cool_turnover(1) 买入；B 桶 12 只 40 条信号分属 market_maker_regular_pit(22)/high_hold_retail(7)/mm_early_organic_momentum(5)/mm_early_confirm(3)/high_momentum_cool_turnover(3)；B 主拒臂为既有 mm_notorious_holder/mm_early_low_exact_sell/mm_fast_block_pull/mm_heavy_sell_pressure/high_hold_60s_band 等。"
+      },
+      "criteria": [
+        {
+          "id": "C1",
+          "name": "买点前可计算且可编码的链上特征（链上真实数据，非事后标签）",
+          "status": "部分满足",
+          "evidence": "可用的买点前链上键存在（tokenAgeSec、chg5/30/60Pct、actTotalBnb、actTrades、tradesPerSecSinceLaunch、maxBlockBuyBnb、riseConcentrationPct、tradedBlkChg10Pct、firstBlockRiseFromLaunchPct、firstBlockBuyAmountSharePct、firstBlockBuySupplyPct、bundle2WalletBnbSharePct、gmgnRouterBuySharePct、riseSpeed、buyCount），但「首 2 分钟垂直脉冲见顶」是事后形状：峰值全部落在 9–120s（中位 47s），买点必须在峰值前识别；D3 6 只 replayHits=[]（7 条有效买腿零命中），没有给出可将此形态与现有类型区分开的 as-of 触发判据。"
+        },
+        {
+          "id": "C2",
+          "name": "样本足够（不止一两张，分桶后仍能支撑）",
+          "status": "部分满足",
+          "evidence": "总 n=24（占 17.3%，w0 10 / w1 14）跨两窗；但分桶后 A 6 / B 12 / D3 6，D3 w0 仅 1 只、w1 5 只；B 12 只 40 条信号又分散在十余条主拒臂（最高 mm_notorious_holder 7 条），单臂样本更薄；B 主拒臂 sole 信号仅 mm_early_low_exact_sell 5 条、high_hold_ma60_deep_fall 1 条、high_hold_60s_band 1 条。"
+        },
+        {
+          "id": "C3",
+          "name": "跨窗同向（近期 w0/w1 可复现，且收益方向一致）",
+          "status": "部分满足",
+          "evidence": "形态两窗均出现（w0 10 / w1 14），B 桶 w0 7 / w1 5，D3 w0 1 / w1 5；但无任何前向收益或引擎 A/B 的「同向为正」证据；D3 样本 w0 仅 1 只，跨窗均向不足。"
+        },
+        {
+          "id": "C4",
+          "name": "与现有 pointType 差异清楚（新对象或同一对象的新点位，不冲突/不重复）",
+          "status": "不满足",
+          "evidence": "与现有类型结构冲突/被覆盖：A 6 只已由现有 3 类买入；B 40 条信号来自现有 5 类；主拒臂全部是既有做市/早买/HHR 保护臂（mm_notorious_holder 7、mm_early_low_exact_sell 6、mm_fast_block_pull 4、mm_heavy_sell_pressure 4、high_hold_60s_band 4、mm_double_giant_block 3、mm_pulse_leg 3 等）。峰值全部 ≤120s 早于 HHR 的 tokenAgeSec≥180，不能作为 HHR 变体；单段垂直脉冲已被做市系/路由/捆绑/原数卖回等保护臂覆盖。"
+        },
+        {
+          "id": "C5",
+          "name": "有盈利来源与可设计的退出（非个别事后赢家，不依赖买点后信息）",
+          "status": "不满足",
+          "evidence": "B 12 只被拦未成交；D3 6 只零信号；19/24 只末 tick 与峰值同点（drawdown 0），5/24 已观测回撤 ≥50% 且全部 ≥80%，峰值后持续性与退出设计无证据；A 6 只由既有卖腿体系管理；未跑五窗引擎 A/B（无合格候选）。追高「≤120s 垂直脉冲」缺少事前正收益证据，且与 HHR age 门槛互斥。"
+        }
+      ],
+      "whyNotProject": [
+        "买点前判据缺失：形态峰值全在 ≤120s（中位 47s），远早于 HHR age≥180 触发窗口；7 条有效买腿在 D3 6 只零命中，无法用现有/待建 as-of 因子在峰值前编码，不能靠事后「峰值≤120s」标签立项。",
+        "与现有类型关系：A 已买 6 只、B 40 条信号全部由既有 5 类产生，既有保护臂（臭名、原数卖回、快拉、卖压、巨块等）是主拒因；无独立新对象边界。",
+        "风险/盈利证据：已观测末价回撤的 5/24 全部 ≥80%，其余 19/24 末 tick 就在峰值附近（数据未展示后续承接），不能证明可持有；无引擎 A/B。",
+        "D3 6 只零信号的原因未落脚到逐子句（仅 replayHits=[]），需先 fire 帧重放，不能凭少量个案立项。"
+      ],
+      "profitSourceAndExitAssessment": {
+        "bTokensBlockedNotExecuted": true,
+        "aBucketCount": 6,
+        "d3Count": 6,
+        "bBucketDrawdownMedianPct": 0,
+        "bBucketDrawdownLe50": 3,
+        "bBucketDrawdownLe80": 3,
+        "d3DrawdownMedianPct": 0,
+        "engineAB": {
+          "performed": false,
+          "result": null,
+          "reason": "未形成可事前计算且跨窗有正证据的新 pointType 提案 → 不触发引擎 A/B"
+        },
+        "lateEntryForwardEvidence": {
+          "note": "既有 late-entry 候选 S1–S6/H1–H5 在 w0/w1 前向收益；与慢热/低活跃后追入相关，全部 ret3600 中位为负",
+          "summary": {
+            "w0_ret3600_med_min": -49.4,
+            "w0_ret3600_med_max": -19.4,
+            "w1_ret3600_med_min": -51.7,
+            "w1_ret3600_med_max": -16.9,
+            "positiveRet3600MedConditions": [],
+            "w0_ret3600_posPct_range": [
+              18.8,
+              40
+            ],
+            "w1_ret3600_posPct_range": [
+              22.1,
+              37.2
+            ],
+            "note": "11 条候选条件在 w0 与 w1 的 ret3600 中位全部为负；ret300 多数为负，仅 H5 w0 +3.2% 等个别正值；说明「慢热后追入」在近两窗无前向正收益证据。"
+          },
+          "detailsRef": "review/shape-viability-evidence.json#lateEntryForwardEvidence（或 logs/gd-miss-20261220-t424b/scan-r1-w0/w1.json）"
+        }
+      },
+      "futureConditions": [
+        "先对 D3 6 只与 B 12 只做 fire 帧因子重放，定位 7 条有效买腿失配子句；明确是否有任何 as-of 因子能在峰值前（≤120s 内）发出可交易信号。",
+        "若做新类型：最小样本需 w0/w1 各 ≥10 只（合计 ≥20–30 只独立票）且跨两窗同向；须与 HHR（age≥180）明确分开，与现有 mm_early_* / regular / cool_turnover 零重叠或说明增量。",
+        "必须给出峰值前可计算的 as-of 链上特征（不是「峰值时长」事后标签），并设计针对快速见顶的硬退出（如 T+秒级硬出口），证明计入滑点/卖出确认窗后正向前向收益。",
+        "需全信号静态审计 + 五窗引擎 A/B（近期 w0/w1 不得回归、右尾保护通过）；当前无任何引擎 A/B 或正收益证据。"
+      ],
+      "evidenceSources": [
+        "logs/strategy-loop/loop-20261220-0709Z/findings/golden-dog.json#shapeProfiles",
+        "logs/strategy-loop/loop-20261220-0709Z/findings/golden-dog.json#newShapes",
+        "logs/strategy-loop/loop-20261220-0709Z/findings/golden-dog.json#goldenDogBlockDetails",
+        "logs/strategy-loop/loop-20261220-0709Z/golden-dog-w0/golden-dogs.json",
+        "logs/strategy-loop/loop-20261220-0709Z/golden-dog-w1/golden-dogs.json",
+        "logs/strategy-loop/loop-20261220-0709Z/golden-block-w0.json",
+        "logs/strategy-loop/loop-20261220-0709Z/golden-block-w1.json",
+        "logs/strategy-loop/loop-20261220-0709Z/golden-shapes-w0.json",
+        "logs/strategy-loop/loop-20261220-0709Z/golden-shapes-w1.json",
+        "logs/gd-miss-20261220-t424b/scan-r1-w0.json",
+        "logs/gd-miss-20261220-t424b/scan-r1-w1.json"
+      ]
+    },
+    "fast_ladder": {
+      "id": "fast_ladder",
+      "name": "快速阶梯拉升（5–10 分钟见顶）",
+      "description": "快速阶梯：几分钟内多级台阶平滑拉升至顶部（峰前回撤很小），多数 B 金狗见顶后回吐八成以上。 首60s 较活跃（中位 ~98.5 笔、买 65.5/卖 36.5、买额 11.2 BNB/卖 5.0 BNB、59 钱包、56 块、每块 2.37 笔、首块 1 钱包/0.41 BNB，60s 已 +187%）；随后呈台阶式上行。",
+      "decision": "不立项",
+      "decisionCategory": "不落-已否决（不立项）",
+      "oneLineStrongestEvidence": "n=20（w0 6/w1 14 偏 w1），全样本 20/20 在 122–599s 见顶（中位 287s）、峰前回撤中位仅 5.8%；B 桶 10 只见顶后末价较峰值回撤中位 −83.2%（7/10 回吐≥80%），A 6 只与 B 44 条信号都被现有 types 覆盖（主拒 high_hold_60s_band 11 条、peak_dry 8 条），D3 4 只 replayHits=[]；追高亏损风险高且无正收益/引擎 A/B。",
+      "sampleAndDistribution": {
+        "n": 20,
+        "shareOfAllGoldenPct": 14.4,
+        "windowDistribution": {
+          "w0": 6,
+          "w1": 14
+        },
+        "bucketDistribution": {
+          "A": 6,
+          "B": 10,
+          "C": 0,
+          "D3": 4,
+          "note": "C=0（过门未成交）全两窗；D4=0（无重放命中未成交）全两窗"
+        },
+        "d3ShareOfAllD3Pct": 10.3,
+        "bShareOfAllBPct": 13.3,
+        "aShareOfAllAPct": 24,
+        "platformDistribution": {
+          "flap": 18,
+          "fourmeme": 2
+        },
+        "byWindow": {
+          "w0": {
+            "n": 6,
+            "A": 2,
+            "B": 3,
+            "D3": 1,
+            "ApointTypes": {
+              "high_momentum_cool_turnover": 1,
+              "market_maker_regular_pit": 1
+            },
+            "BpointTypes": {
+              "mm_early_organic_momentum": 1,
+              "market_maker_regular_pit": 3,
+              "high_hold_retail": 9
+            },
+            "Bprimary": {
+              "mm_early_low_exact_sell": 1,
+              "mm_double_giant_block": 2,
+              "mm_heavy_sell_pressure": 1,
+              "high_hold_60s_band": 7,
+              "high_hold_peak_dry": 2
+            },
+            "Bsole": {
+              "mm_early_low_exact_sell": 1
+            }
+          },
+          "w1": {
+            "n": 14,
+            "A": 4,
+            "B": 7,
+            "D3": 3,
+            "ApointTypes": {
+              "high_momentum_cool_turnover": 1,
+              "market_maker_regular_pit": 1,
+              "mm_early_organic_momentum": 1,
+              "high_hold_retail": 1
+            },
+            "BpointTypes": {
+              "mm_early_confirm": 2,
+              "market_maker_regular_pit": 14,
+              "high_hold_retail": 12,
+              "mm_early_organic_momentum": 2,
+              "high_momentum_cool_turnover": 1
+            },
+            "Bprimary": {
+              "mm_first_big_buy_blocks": 1,
+              "mm_pulse_leg": 2,
+              "mm_fast_block_pull": 2,
+              "mm_low_block_liquidity": 2,
+              "mm_multi_wallet_bundle": 1,
+              "mm_machine_net_buy_heavy": 1,
+              "high_hold_60s_band": 4,
+              "high_hold_ma60_deep_fall": 1,
+              "high_hold_peak_dry": 6,
+              "mm_notorious_holder": 2,
+              "mm_double_giant_block": 1,
+              "mm_heavy_sell_pressure": 3,
+              "high_hold_holder_shrink": 1,
+              "mm_giant_buy_block": 4
+            },
+            "Bsole": {
+              "mm_first_big_buy_blocks": 1,
+              "mm_machine_net_buy_heavy": 1,
+              "mm_multi_wallet_bundle": 1,
+              "high_hold_holder_shrink": 1
+            }
+          }
+        },
+        "bBlocking": {
+          "bTokenCount": 10,
+          "bSignalCount": 44,
+          "signalPointTypes": {
+            "high_hold_retail": 21,
+            "market_maker_regular_pit": 17,
+            "mm_early_organic_momentum": 3,
+            "mm_early_confirm": 2,
+            "high_momentum_cool_turnover": 1
+          },
+          "primaryArmsBySignal": {
+            "high_hold_60s_band": 11,
+            "high_hold_peak_dry": 8,
+            "mm_heavy_sell_pressure": 4,
+            "mm_giant_buy_block": 4,
+            "mm_double_giant_block": 3,
+            "mm_pulse_leg": 2,
+            "mm_fast_block_pull": 2,
+            "mm_low_block_liquidity": 2,
+            "mm_notorious_holder": 2,
+            "mm_early_low_exact_sell": 1,
+            "mm_first_big_buy_blocks": 1,
+            "mm_multi_wallet_bundle": 1
+          },
+          "soleArmsBySignal": {
+            "mm_early_low_exact_sell": 1,
+            "mm_first_big_buy_blocks": 1,
+            "mm_machine_net_buy_heavy": 1,
+            "mm_multi_wallet_bundle": 1,
+            "high_hold_holder_shrink": 1
+          },
+          "anyArmsBySignal": {
+            "high_hold_60s_band": 14,
+            "high_hold_holder_shrink": 13,
+            "mm_double_giant_block": 10,
+            "mm_multi_wallet_bundle": 10,
+            "mm_machine_net_buy_heavy": 10,
+            "mm_big_block_buy": 9,
+            "high_hold_ma60_deep_fall": 8,
+            "high_hold_peak_dry": 8,
+            "mm_holder_recent4_weak": 7,
+            "mm_giant_buy_block": 6,
+            "mm_big_buyer_dumping": 5,
+            "mm_heavy_sell_pressure": 4
+          },
+          "anySoleTokenCount": 4,
+          "note": "B 桶全部 primaryGate=fp（统一因子门层显式激活臂）；sole=该信号 blockedGates 仅 1 臂（单臂放宽可放行该条信号，不等于整票放行）"
+        },
+        "d3": {
+          "count": 4,
+          "replayHitsEmptyCount": 4,
+          "tickCountMedian": 315.5,
+          "tickCountRange": [
+            273,
+            662
+          ],
+          "note": "在实验有效激活的 7 条买腿 condition 上重放零命中（replayHits=[]）；主包 11 条买腿中 P21/P22/P23/P32 4 条未激活不参与重放"
+        }
+      },
+      "representativeTokens": [
+        {
+          "windowKey": "w1",
+          "bucket": "B",
+          "sub": null,
+          "symbol": "PEPEOW",
+          "address": "0x8c378067c90994b731929f8dd76dce4abd8f7777",
+          "maxChangePct": 1191.35,
+          "tag": "最高涨幅",
+          "first60s": {
+            "ticks": 73,
+            "buyTrades": 64,
+            "sellTrades": 9,
+            "buyBnb": 4.774982,
+            "sellBnb": 1.410623,
+            "wallets": 45,
+            "blocks": 29,
+            "tradesPerBlock": 2.52,
+            "firstBlockBuyWallets": 1,
+            "firstBlockBuyBnb": 0.029951,
+            "changePct": 98.75,
+            "maxRisePct": 104.23
+          },
+          "trend": {
+            "durationSec": 599,
+            "timeToPeakSec": 599,
+            "maxGainPct": 1191.35,
+            "finalGainPct": 1191.35,
+            "drawdownFromPeakPct": 0,
+            "bars1mCount": 9,
+            "upBarsBeforePeak": 5,
+            "downBarsBeforePeak": 2,
+            "maxConsecutiveUp": 3,
+            "maxDrawdownBeforePeakPct": 16.81,
+            "pullbackCount20": 0,
+            "secondLeg": false,
+            "bars5mCount": 2,
+            "peakBar5m": 1
+          },
+          "B": {
+            "signalCount": 3,
+            "primaryArms": [
+              "mm_first_big_buy_blocks",
+              "mm_pulse_leg",
+              "mm_fast_block_pull"
+            ],
+            "soleArms": [
+              "mm_first_big_buy_blocks"
+            ],
+            "allBlockedArms": [
+              "mm_first_big_buy_blocks",
+              "mm_pulse_leg",
+              "mm_multi_wallet_bundle",
+              "mm_machine_net_buy_heavy",
+              "mm_fast_block_pull",
+              "mm_tail_quiet"
+            ],
+            "singleArmReleaseAll": false
+          },
+          "soleNote": "存在 sole 信号臂：mm_first_big_buy_blocks；全部被拦信号同为单臂 sole=false"
+        },
+        {
+          "windowKey": "w1",
+          "bucket": "D",
+          "sub": "D3",
+          "symbol": "你放羊过来",
+          "address": "0xce257a2d3af5b854c918781309bb57e1bff47777",
+          "maxChangePct": 1169.11,
+          "tag": "次高涨幅",
+          "first60s": {
+            "ticks": 103,
+            "buyTrades": 67,
+            "sellTrades": 36,
+            "buyBnb": 11.72598,
+            "sellBnb": 3.721836,
+            "wallets": 62,
+            "blocks": 57,
+            "tradesPerBlock": 1.81,
+            "firstBlockBuyWallets": 4,
+            "firstBlockBuyBnb": 0.394219,
+            "changePct": 287.67,
+            "maxRisePct": 287.67
+          },
+          "trend": {
+            "durationSec": 211,
+            "timeToPeakSec": 211,
+            "maxGainPct": 1169.11,
+            "finalGainPct": 1169.11,
+            "drawdownFromPeakPct": 0,
+            "bars1mCount": 4,
+            "upBarsBeforePeak": 4,
+            "downBarsBeforePeak": 0,
+            "maxConsecutiveUp": 4,
+            "maxDrawdownBeforePeakPct": 0,
+            "pullbackCount20": 0,
+            "secondLeg": false,
+            "bars5mCount": 1,
+            "peakBar5m": 0
+          },
+          "D3": {
+            "sub": "D3",
+            "replayHits": [],
+            "zeroLegHit": true,
+            "tickCount": 662,
+            "note": "7 条有效激活买腿 condition 重放零命中（replayHits=[]）"
+          }
+        },
+        {
+          "windowKey": "w1",
+          "bucket": "D",
+          "sub": "D3",
+          "symbol": "PI",
+          "address": "0x343bf4189679f77a0a507e3a76f7a4b5ecef7777",
+          "maxChangePct": 746.27,
+          "tag": "中位附近",
+          "first60s": {
+            "ticks": 75,
+            "buyTrades": 38,
+            "sellTrades": 37,
+            "buyBnb": 10.685467,
+            "sellBnb": 4.340796,
+            "wallets": 40,
+            "blocks": 38,
+            "tradesPerBlock": 1.97,
+            "firstBlockBuyWallets": 1,
+            "firstBlockBuyBnb": 1.5,
+            "changePct": 156.27,
+            "maxRisePct": 159.56
+          },
+          "trend": {
+            "durationSec": 134,
+            "timeToPeakSec": 134,
+            "maxGainPct": 746.27,
+            "finalGainPct": 746.27,
+            "drawdownFromPeakPct": 0,
+            "bars1mCount": 3,
+            "upBarsBeforePeak": 3,
+            "downBarsBeforePeak": 0,
+            "maxConsecutiveUp": 3,
+            "maxDrawdownBeforePeakPct": 0,
+            "pullbackCount20": 0,
+            "secondLeg": false,
+            "bars5mCount": 1,
+            "peakBar5m": 0
+          },
+          "D3": {
+            "sub": "D3",
+            "replayHits": [],
+            "zeroLegHit": true,
+            "tickCount": 285,
+            "note": "7 条有效激活买腿 condition 重放零命中（replayHits=[]）"
+          }
+        },
+        {
+          "windowKey": "w1",
+          "bucket": "A",
+          "sub": null,
+          "symbol": "QRM",
+          "address": "0x1e290c1e746ce85098c47f4de49bee78dd327777",
+          "maxChangePct": 1151.84,
+          "tag": "A 桶最高",
+          "first60s": {
+            "ticks": 44,
+            "buyTrades": 37,
+            "sellTrades": 7,
+            "buyBnb": 5.280187,
+            "sellBnb": 1.095984,
+            "wallets": 36,
+            "blocks": 26,
+            "tradesPerBlock": 1.69,
+            "firstBlockBuyWallets": 4,
+            "firstBlockBuyBnb": 0.5655,
+            "changePct": 163.88,
+            "maxRisePct": 179
+          },
+          "trend": {
+            "durationSec": 315,
+            "timeToPeakSec": 315,
+            "maxGainPct": 1151.84,
+            "finalGainPct": 1151.84,
+            "drawdownFromPeakPct": 0,
+            "bars1mCount": 6,
+            "upBarsBeforePeak": 4,
+            "downBarsBeforePeak": 2,
+            "maxConsecutiveUp": 2,
+            "maxDrawdownBeforePeakPct": 16.39,
+            "pullbackCount20": 0,
+            "secondLeg": false,
+            "bars5mCount": 2,
+            "peakBar5m": 1
+          },
+          "boughtByPointTypes": [
+            {
+              "pointType": "high_momentum_cool_turnover",
+              "legId": "buy_6_25"
+            }
+          ]
+        }
+      ],
+      "first60Seconds": {
+        "metrics": {
+          "ticks": {
+            "med": 98.5,
+            "p25": 67.5,
+            "p75": 220.25,
+            "min": 23,
+            "max": 913
+          },
+          "buyTrades": {
+            "med": 65.5,
+            "p25": 37.75,
+            "p75": 131.25,
+            "min": 19,
+            "max": 428
+          },
+          "sellTrades": {
+            "med": 36.5,
+            "p25": 16.5,
+            "p75": 82,
+            "min": 1,
+            "max": 485
+          },
+          "buyBnb": {
+            "med": 11.206,
+            "p25": 6.446,
+            "p75": 16.932,
+            "min": 2.059,
+            "max": 58.036
+          },
+          "sellBnb": {
+            "med": 5.023,
+            "p25": 1.91,
+            "p75": 9.65,
+            "min": 0.135,
+            "max": 48.111
+          },
+          "wallets": {
+            "med": 59,
+            "p25": 37.5,
+            "p75": 121,
+            "min": 19,
+            "max": 330
+          },
+          "blocks": {
+            "med": 56,
+            "p25": 27.5,
+            "p75": 83.25,
+            "min": 18,
+            "max": 131
+          },
+          "tradesPerBlock": {
+            "med": 2.365,
+            "p25": 1.818,
+            "p75": 2.545,
+            "min": 1.28,
+            "max": 6.97
+          },
+          "firstBlockBuyWallets": {
+            "med": 1,
+            "p25": 1,
+            "p75": 4,
+            "min": 1,
+            "max": 5
+          },
+          "firstBlockBuyBnb": {
+            "med": 0.408,
+            "p25": 0.219,
+            "p75": 1.257,
+            "min": 0.03,
+            "max": 1.831
+          },
+          "changePct": {
+            "med": 187.425,
+            "p25": 116.45,
+            "p75": 280.442,
+            "min": 45.03,
+            "max": 426.31
+          },
+          "maxRisePct": {
+            "med": 232.43,
+            "p25": 147.68,
+            "p75": 308.365,
+            "min": 45.03,
+            "max": 576.46
+          }
+        },
+        "byBucket": {
+          "A": {
+            "n": 6,
+            "ticksMed": 172,
+            "buyTradesMed": 115,
+            "sellTradesMed": 60,
+            "buyBnbMed": 15.19,
+            "sellBnbMed": 7.42,
+            "tradesPerBlockMed": 2.5,
+            "firstBlockBuyWalletsMed": 4,
+            "firstBlockBuyBnbMed": 1,
+            "walletsMed": 109.5,
+            "blocksMed": 72.5,
+            "changePctMed": 256.58,
+            "maxRisePctMed": 312.36,
+            "maxGainPctMed": 1087.6,
+            "finalGainPctMed": 1087.6,
+            "drawdownMed": 0,
+            "drawdownEq0": 4,
+            "ddLe50": 2,
+            "ddLe80": 2,
+            "timeToPeakMed": 242.5,
+            "pullbackMed": 2.06,
+            "secondLegCount": 0
+          },
+          "B": {
+            "n": 10,
+            "ticksMed": 87,
+            "buyTradesMed": 62.5,
+            "sellTradesMed": 31,
+            "buyBnbMed": 8.87,
+            "sellBnbMed": 5.18,
+            "tradesPerBlockMed": 2.19,
+            "firstBlockBuyWalletsMed": 1,
+            "firstBlockBuyBnbMed": 0.23,
+            "walletsMed": 56,
+            "blocksMed": 49,
+            "changePctMed": 140.55,
+            "maxRisePctMed": 185.12,
+            "maxGainPctMed": 618.32,
+            "finalGainPctMed": 13.11,
+            "drawdownMed": -83.21,
+            "drawdownEq0": 3,
+            "ddLe50": 7,
+            "ddLe80": 7,
+            "timeToPeakMed": 317,
+            "pullbackMed": 14.88,
+            "secondLegCount": 0
+          },
+          "D3": {
+            "n": 4,
+            "ticksMed": 89,
+            "buyTradesMed": 58,
+            "sellTradesMed": 36,
+            "buyBnbMed": 11.21,
+            "sellBnbMed": 4.03,
+            "tradesPerBlockMed": 2.03,
+            "firstBlockBuyWalletsMed": 2.5,
+            "firstBlockBuyBnbMed": 0.95,
+            "walletsMed": 51,
+            "blocksMed": 46.5,
+            "changePctMed": 275.3,
+            "maxRisePctMed": 280,
+            "maxGainPctMed": 1139.65,
+            "finalGainPctMed": 1139.65,
+            "drawdownMed": 0,
+            "drawdownEq0": 4,
+            "ddLe50": 0,
+            "ddLe80": 0,
+            "timeToPeakMed": 212,
+            "pullbackMed": 0,
+            "secondLegCount": 0
+          }
+        }
+      },
+      "kline1m": {
+        "bars1mCount": {
+          "med": 7.5,
+          "p25": 4,
+          "p75": 126.5,
+          "min": 3,
+          "max": 375
+        },
+        "peakBar1m": {
+          "med": 4,
+          "p25": 3,
+          "p75": 5.25,
+          "min": 2,
+          "max": 9
+        },
+        "upBarsBeforePeak": {
+          "med": 4,
+          "p25": 3,
+          "p75": 5,
+          "min": 3,
+          "max": 6
+        },
+        "downBarsBeforePeak": {
+          "med": 1,
+          "p25": 0,
+          "p75": 2,
+          "min": 0,
+          "max": 3
+        },
+        "maxConsecutiveUp": {
+          "med": 3,
+          "p25": 2.75,
+          "p75": 4,
+          "min": 1,
+          "max": 5
+        },
+        "maxDrawdownBeforePeakPct": {
+          "med": 5.795,
+          "p25": 0,
+          "p75": 15.61,
+          "min": 0,
+          "max": 19
+        },
+        "pullbackCount20": {
+          "med": 0,
+          "p25": 0,
+          "p75": 0,
+          "min": 0,
+          "max": 0
+        },
+        "secondLegCount": 0,
+        "timeToPeakSec": {
+          "med": 287,
+          "p25": 209.5,
+          "p75": 339.75,
+          "min": 122,
+          "max": 599
+        },
+        "byBucket": {
+          "A": {
+            "n": 6,
+            "ticksMed": 172,
+            "buyTradesMed": 115,
+            "sellTradesMed": 60,
+            "buyBnbMed": 15.19,
+            "sellBnbMed": 7.42,
+            "tradesPerBlockMed": 2.5,
+            "firstBlockBuyWalletsMed": 4,
+            "firstBlockBuyBnbMed": 1,
+            "walletsMed": 109.5,
+            "blocksMed": 72.5,
+            "changePctMed": 256.58,
+            "maxRisePctMed": 312.36,
+            "maxGainPctMed": 1087.6,
+            "finalGainPctMed": 1087.6,
+            "drawdownMed": 0,
+            "drawdownEq0": 4,
+            "ddLe50": 2,
+            "ddLe80": 2,
+            "timeToPeakMed": 242.5,
+            "pullbackMed": 2.06,
+            "secondLegCount": 0
+          },
+          "B": {
+            "n": 10,
+            "ticksMed": 87,
+            "buyTradesMed": 62.5,
+            "sellTradesMed": 31,
+            "buyBnbMed": 8.87,
+            "sellBnbMed": 5.18,
+            "tradesPerBlockMed": 2.19,
+            "firstBlockBuyWalletsMed": 1,
+            "firstBlockBuyBnbMed": 0.23,
+            "walletsMed": 56,
+            "blocksMed": 49,
+            "changePctMed": 140.55,
+            "maxRisePctMed": 185.12,
+            "maxGainPctMed": 618.32,
+            "finalGainPctMed": 13.11,
+            "drawdownMed": -83.21,
+            "drawdownEq0": 3,
+            "ddLe50": 7,
+            "ddLe80": 7,
+            "timeToPeakMed": 317,
+            "pullbackMed": 14.88,
+            "secondLegCount": 0
+          },
+          "D3": {
+            "n": 4,
+            "ticksMed": 89,
+            "buyTradesMed": 58,
+            "sellTradesMed": 36,
+            "buyBnbMed": 11.21,
+            "sellBnbMed": 4.03,
+            "tradesPerBlockMed": 2.03,
+            "firstBlockBuyWalletsMed": 2.5,
+            "firstBlockBuyBnbMed": 0.95,
+            "walletsMed": 51,
+            "blocksMed": 46.5,
+            "changePctMed": 275.3,
+            "maxRisePctMed": 280,
+            "maxGainPctMed": 1139.65,
+            "finalGainPctMed": 1139.65,
+            "drawdownMed": 0,
+            "drawdownEq0": 4,
+            "ddLe50": 0,
+            "ddLe80": 0,
+            "timeToPeakMed": 212,
+            "pullbackMed": 0,
+            "secondLegCount": 0
+          }
+        }
+      },
+      "kline5mAndLongTerm": {
+        "bars5mCount": {
+          "med": 2,
+          "p25": 1,
+          "p75": 60.25,
+          "min": 1,
+          "max": 184
+        },
+        "peakBar5m": {
+          "med": 0,
+          "p25": 0,
+          "p75": 1,
+          "min": 0,
+          "max": 1
+        },
+        "durationSec": {
+          "med": 457,
+          "p25": 212.5,
+          "p75": 133566.5,
+          "min": 122,
+          "max": 324221
+        },
+        "ticksTotal": {
+          "med": 701.5,
+          "p25": 457.25,
+          "p75": 1185.75,
+          "min": 273,
+          "max": 3893
+        },
+        "maxGainPct": {
+          "med": 907.94,
+          "p25": 608.913,
+          "p75": 1140.358,
+          "min": 501.41,
+          "max": 1191.35
+        },
+        "finalGainPct": {
+          "med": 907.94,
+          "p25": 9.98,
+          "p75": 1140.358,
+          "min": -8.45,
+          "max": 1191.35
+        },
+        "drawdownFromPeakPct": {
+          "med": 0,
+          "p25": -84.148,
+          "p75": 0,
+          "min": -86.22,
+          "max": 0
+        },
+        "post60ToPeakSec": {
+          "med": 227,
+          "p25": 149.5,
+          "p75": 279.75,
+          "min": 62,
+          "max": 539
+        },
+        "post60PriceGainToPeakPct": {
+          "med": 233.28,
+          "p25": 176.235,
+          "p75": 300.178,
+          "min": 59.62,
+          "max": 549.73
+        },
+        "byBucket": {
+          "A": {
+            "n": 6,
+            "ticksMed": 172,
+            "buyTradesMed": 115,
+            "sellTradesMed": 60,
+            "buyBnbMed": 15.19,
+            "sellBnbMed": 7.42,
+            "tradesPerBlockMed": 2.5,
+            "firstBlockBuyWalletsMed": 4,
+            "firstBlockBuyBnbMed": 1,
+            "walletsMed": 109.5,
+            "blocksMed": 72.5,
+            "changePctMed": 256.58,
+            "maxRisePctMed": 312.36,
+            "maxGainPctMed": 1087.6,
+            "finalGainPctMed": 1087.6,
+            "drawdownMed": 0,
+            "drawdownEq0": 4,
+            "ddLe50": 2,
+            "ddLe80": 2,
+            "timeToPeakMed": 242.5,
+            "pullbackMed": 2.06,
+            "secondLegCount": 0
+          },
+          "B": {
+            "n": 10,
+            "ticksMed": 87,
+            "buyTradesMed": 62.5,
+            "sellTradesMed": 31,
+            "buyBnbMed": 8.87,
+            "sellBnbMed": 5.18,
+            "tradesPerBlockMed": 2.19,
+            "firstBlockBuyWalletsMed": 1,
+            "firstBlockBuyBnbMed": 0.23,
+            "walletsMed": 56,
+            "blocksMed": 49,
+            "changePctMed": 140.55,
+            "maxRisePctMed": 185.12,
+            "maxGainPctMed": 618.32,
+            "finalGainPctMed": 13.11,
+            "drawdownMed": -83.21,
+            "drawdownEq0": 3,
+            "ddLe50": 7,
+            "ddLe80": 7,
+            "timeToPeakMed": 317,
+            "pullbackMed": 14.88,
+            "secondLegCount": 0
+          },
+          "D3": {
+            "n": 4,
+            "ticksMed": 89,
+            "buyTradesMed": 58,
+            "sellTradesMed": 36,
+            "buyBnbMed": 11.21,
+            "sellBnbMed": 4.03,
+            "tradesPerBlockMed": 2.03,
+            "firstBlockBuyWalletsMed": 2.5,
+            "firstBlockBuyBnbMed": 0.95,
+            "walletsMed": 51,
+            "blocksMed": 46.5,
+            "changePctMed": 275.3,
+            "maxRisePctMed": 280,
+            "maxGainPctMed": 1139.65,
+            "finalGainPctMed": 1139.65,
+            "drawdownMed": 0,
+            "drawdownEq0": 4,
+            "ddLe50": 0,
+            "ddLe80": 0,
+            "timeToPeakMed": 212,
+            "pullbackMed": 0,
+            "secondLegCount": 0
+          }
+        },
+        "tst": "末端回撤 drawdownFromPeakPct = 末 tick 价 ÷ 峰值价 −1×100；B 多只能看到完整冲高后回吐；D3 中不少票末 tick 即峰值（drawdown=0），不能当作「未回吐」证据"
+      },
+      "existingCoverageAndRelation": {
+        "aBucketBoughtPointTypes": {
+          "high_momentum_cool_turnover": 2,
+          "market_maker_regular_pit": 2,
+          "mm_early_organic_momentum": 1,
+          "high_hold_retail": 1
+        },
+        "bSignalPointTypes": {
+          "high_hold_retail": 21,
+          "market_maker_regular_pit": 17,
+          "mm_early_organic_momentum": 3,
+          "mm_early_confirm": 2,
+          "high_momentum_cool_turnover": 1
+        },
+        "bPrimaryArmsTop": {
+          "high_hold_60s_band": 11,
+          "high_hold_peak_dry": 8,
+          "mm_heavy_sell_pressure": 4,
+          "mm_giant_buy_block": 4,
+          "mm_double_giant_block": 3,
+          "mm_pulse_leg": 2,
+          "mm_fast_block_pull": 2,
+          "mm_low_block_liquidity": 2,
+          "mm_notorious_holder": 2,
+          "mm_early_low_exact_sell": 1,
+          "mm_first_big_buy_blocks": 1,
+          "mm_multi_wallet_bundle": 1
+        },
+        "bSoleArmsTop": {
+          "mm_early_low_exact_sell": 1,
+          "mm_first_big_buy_blocks": 1,
+          "mm_machine_net_buy_heavy": 1,
+          "mm_multi_wallet_bundle": 1,
+          "high_hold_holder_shrink": 1
+        },
+        "relationSummary": "不是新对象：A 桶 6 只由 high_momentum_cool_turnover(2)/market_maker_regular_pit(2)/mm_early_organic_momentum(1)/high_hold_retail(1) 买入；B 10 只 44 条信号来自 high_hold_retail(21)/market_maker_regular_pit(17)/mm_early_organic_momentum(3)/mm_early_confirm(2)/high_momentum_cool_turnover(1)；B 主拒 high_hold_60s_band(11)/peak_dry(8)/mm_heavy_sell_pressure(4)/mm_giant_buy_block(4)/mm_double_giant_block(3) 等既有臂。"
+      },
+      "criteria": [
+        {
+          "id": "C1",
+          "name": "买点前可计算且可编码的链上特征（链上真实数据，非事后标签）",
+          "status": "部分满足",
+          "evidence": "现有 FA 键（tradedBlkChg10Pct/maxBlockBuyBnb/riseConcentrationPct/riseSpeed/tradesPerSecSinceLaunch/blockGapLe1Pct16/bundle2WalletBnbSharePct/chg30Pct/chg60Pct 等）可描述阶梯与早期动能，但「5–10 分钟见顶的阶梯拉升」本身依赖事后全史峰值（timeToPeakSec 122–599s、峰前最大回撤中位 5.8%）；D3 4 只 replayHits=[]（7 条有效买腿零命中），没有买点前 as-of 判据证明可在此形态上独立触发。"
+        },
+        {
+          "id": "C2",
+          "name": "样本足够（不止一两张，分桶后仍能支撑）",
+          "status": "部分满足",
+          "evidence": "总 n=20（14.4%），但 w0 仅 6、w1 14（窗口集中 w1）；A 6 / B 10 / D3 4；D3 w0 1 / w1 3；B 10 只 44 条信号分散在多条主拒臂，分桶后单格样本薄。"
+        },
+        {
+          "id": "C3",
+          "name": "跨窗同向（近期 w0/w1 可复现，且收益方向一致）",
+          "status": "部分满足",
+          "evidence": "形态两窗均出现（w0 6 / w1 14），但 w0 仅 6 只、w1 集中 14 只；无前向收益/引擎证据支持跨窗同向为正。"
+        },
+        {
+          "id": "C4",
+          "name": "与现有 pointType 差异清楚（新对象或同一对象的新点位，不冲突/不重复）",
+          "status": "不满足",
+          "evidence": "A 6 只与 B 44 条信号均由现有 4–5 类触发/买入；B 主拒 high_hold_60s_band(11)/high_hold_peak_dry(8) 等既有 HHR 臂与 mm_heavy_sell_pressure(4)/mm_giant_buy_block(4) 等做市保护臂。它与 high_momentum_cool_turnover / regular / 早买系高度重叠，不是新对象；B 漏买属既有门臂保护取舍。"
+        },
+        {
+          "id": "C5",
+          "name": "有盈利来源与可设计的退出（非个别事后赢家，不依赖买点后信息）",
+          "status": "不满足",
+          "evidence": "B 10 只见顶后末价较峰值回撤中位 −83.2%（7/10 回吐≥80%，finalGainPct 中位仅 +13.1% vs maxGainPct 中位 +618.3%）；追买风险极高；A 6 只由现有卖腿管理；D3 4 只无信号；未跑五窗引擎 A/B，无正向前向/退出证据。"
+        }
+      ],
+      "whyNotProject": [
+        "事后标签问题：形态定义「台阶上行至 5–10 分钟见顶」依赖完整 1m/5m K 线；peak 前时间中位 287s（122–599s），峰前回撤仅 5.8%，买点前可算特征未证明能从现有 types 中独立出来（D3 4 只重放零命中）。",
+        "与现有类型重叠：A 6 只、B 44 条信号都已由现有类型覆盖，主拒为既有 HHR/mm 保护臂；新建类型会重复触发/争抢预算。",
+        "盈利/退出无证据：B 10 只见顶后回吐中位 −83.2%、7/10 回吐≥80%，追上台阶末端风险大；无五窗引擎 A/B。",
+        "样本窗口集中：w0 仅 6 只、w1 14 只，D3 4 只，单票可翻转。"
+      ],
+      "profitSourceAndExitAssessment": {
+        "bTokensBlockedNotExecuted": true,
+        "aBucketCount": 6,
+        "d3Count": 4,
+        "bBucketDrawdownMedianPct": -83.21,
+        "bBucketDrawdownLe50": 7,
+        "bBucketDrawdownLe80": 7,
+        "d3DrawdownMedianPct": 0,
+        "engineAB": {
+          "performed": false,
+          "result": null,
+          "reason": "未形成可事前计算且跨窗有正证据的新 pointType 提案 → 不触发引擎 A/B"
+        },
+        "lateEntryForwardEvidence": {
+          "note": "既有 late-entry 候选 S1–S6/H1–H5 在 w0/w1 前向收益；与慢热/低活跃后追入相关，全部 ret3600 中位为负",
+          "summary": {
+            "w0_ret3600_med_min": -49.4,
+            "w0_ret3600_med_max": -19.4,
+            "w1_ret3600_med_min": -51.7,
+            "w1_ret3600_med_max": -16.9,
+            "positiveRet3600MedConditions": [],
+            "w0_ret3600_posPct_range": [
+              18.8,
+              40
+            ],
+            "w1_ret3600_posPct_range": [
+              22.1,
+              37.2
+            ],
+            "note": "11 条候选条件在 w0 与 w1 的 ret3600 中位全部为负；ret300 多数为负，仅 H5 w0 +3.2% 等个别正值；说明「慢热后追入」在近两窗无前向正收益证据。"
+          },
+          "detailsRef": "review/shape-viability-evidence.json#lateEntryForwardEvidence（或 logs/gd-miss-20261220-t424b/scan-r1-w0/w1.json）"
+        }
+      },
+      "futureConditions": [
+        "在 182 对 D3 4 只与 B 10 只做 fire 帧因子重放，确认失配子句并检查是否能在第一/第二台阶（峰值前）以 as-of 因子触发。",
+        "若提案：需 w0/w1 各 ≥10 只（合计 ≥20–30 只）独立票、跨 ≥2 窗同向，且与 high_momentum_cool_turnover / market_maker_regular_pit / mm_early_* 不重叠或明确增量。",
+        "必须提供买点前 as-of 特征与专门退出设计（针对见顶后 -83% 回吐的硬止损/确认窗），并证明正向前向收益；不得用事后峰值时长作判据。",
+        "须全信号静态复核 + 五窗引擎 A/B（红线 15/16），当前为未验证/不能直接立项。"
+      ],
+      "evidenceSources": [
+        "logs/strategy-loop/loop-20261220-0709Z/findings/golden-dog.json#shapeProfiles",
+        "logs/strategy-loop/loop-20261220-0709Z/findings/golden-dog.json#newShapes",
+        "logs/strategy-loop/loop-20261220-0709Z/findings/golden-dog.json#goldenDogBlockDetails",
+        "logs/strategy-loop/loop-20261220-0709Z/golden-dog-w0/golden-dogs.json",
+        "logs/strategy-loop/loop-20261220-0709Z/golden-dog-w1/golden-dogs.json",
+        "logs/strategy-loop/loop-20261220-0709Z/golden-block-w0.json",
+        "logs/strategy-loop/loop-20261220-0709Z/golden-block-w1.json",
+        "logs/strategy-loop/loop-20261220-0709Z/golden-shapes-w0.json",
+        "logs/strategy-loop/loop-20261220-0709Z/golden-shapes-w1.json",
+        "logs/gd-miss-20261220-t424b/scan-r1-w0.json",
+        "logs/gd-miss-20261220-t424b/scan-r1-w1.json"
+      ]
+    },
+    "steady_climb": {
+      "id": "steady_climb",
+      "name": "稳步爬升（低回撤长时上行）",
+      "description": "平稳慢牛：开盘不极端、随后多分钟/多小时低回撤持续爬升；本组末价多回吐。 首60s 活跃度中等（中位 ~60.5 笔、买 41.5/卖 20、买额 5.73 BNB/卖 0.81 BNB、37 钱包、47 块、每块 2.25 笔、首块 1 钱包/0.115 BNB，60s +88.6%）；随后低回撤慢涨。",
+      "decision": "不立项",
+      "decisionCategory": "不落-已否决（不立项）",
+      "oneLineStrongestEvidence": "n=10（w0 6/w1 4）样本过薄；B 4 只 16 条信号有 9 条来自 high_hold_retail（主拒 mm_double_giant_block/high_hold_60s_band/peak_dry 等），D3 4 只 replayHits=[]；全样本末价较峰值回撤中位 −75.4%（7/10 ≥50%、4/10 ≥80%），与 HHR 机制重叠且无独立正收益/引擎 A/B。",
+      "sampleAndDistribution": {
+        "n": 10,
+        "shareOfAllGoldenPct": 7.2,
+        "windowDistribution": {
+          "w0": 6,
+          "w1": 4
+        },
+        "bucketDistribution": {
+          "A": 2,
+          "B": 4,
+          "C": 0,
+          "D3": 4,
+          "note": "C=0（过门未成交）全两窗；D4=0（无重放命中未成交）全两窗"
+        },
+        "d3ShareOfAllD3Pct": 10.3,
+        "bShareOfAllBPct": 5.3,
+        "aShareOfAllAPct": 8,
+        "platformDistribution": {
+          "flap": 10
+        },
+        "byWindow": {
+          "w0": {
+            "n": 6,
+            "A": 2,
+            "B": 2,
+            "D3": 2,
+            "ApointTypes": {
+              "mm_early_organic_momentum": 1,
+              "mm_early_confirm": 1
+            },
+            "BpointTypes": {
+              "mm_early_confirm": 1,
+              "market_maker_regular_pit": 3,
+              "high_hold_retail": 6
+            },
+            "Bprimary": {
+              "mm_double_giant_block": 4,
+              "high_hold_60s_band": 3,
+              "high_hold_peak_dry": 3
+            },
+            "Bsole": {
+              "high_hold_60s_band": 2
+            }
+          },
+          "w1": {
+            "n": 4,
+            "A": 0,
+            "B": 2,
+            "D3": 2,
+            "ApointTypes": {},
+            "BpointTypes": {
+              "market_maker_regular_pit": 3,
+              "high_hold_retail": 3
+            },
+            "Bprimary": {
+              "mm_notorious_holder": 3,
+              "high_hold_ma60_deep_fall": 1,
+              "high_hold_60s_band": 1,
+              "high_hold_thin_roundtrip": 1
+            },
+            "Bsole": {}
+          }
+        },
+        "bBlocking": {
+          "bTokenCount": 4,
+          "bSignalCount": 16,
+          "signalPointTypes": {
+            "high_hold_retail": 9,
+            "market_maker_regular_pit": 6,
+            "mm_early_confirm": 1
+          },
+          "primaryArmsBySignal": {
+            "mm_double_giant_block": 4,
+            "high_hold_60s_band": 4,
+            "high_hold_peak_dry": 3,
+            "mm_notorious_holder": 3,
+            "high_hold_ma60_deep_fall": 1,
+            "high_hold_thin_roundtrip": 1
+          },
+          "soleArmsBySignal": {
+            "high_hold_60s_band": 2
+          },
+          "anyArmsBySignal": {
+            "high_hold_60s_band": 5,
+            "mm_double_giant_block": 4,
+            "high_hold_near_peak_high_cap": 4,
+            "mm_pulse_leg": 3,
+            "mm_big_block_buy": 3,
+            "high_hold_peak_dry": 3,
+            "high_hold_mean180_premium": 3,
+            "high_hold_thin_roundtrip": 3,
+            "mm_notorious_holder": 3,
+            "high_hold_gap90": 3,
+            "mm_big_buyer_dumping": 2,
+            "mm_early_low_exact_sell": 1
+          },
+          "anySoleTokenCount": 1,
+          "note": "B 桶全部 primaryGate=fp（统一因子门层显式激活臂）；sole=该信号 blockedGates 仅 1 臂（单臂放宽可放行该条信号，不等于整票放行）"
+        },
+        "d3": {
+          "count": 4,
+          "replayHitsEmptyCount": 4,
+          "tickCountMedian": 5807,
+          "tickCountRange": [
+            661,
+            9171
+          ],
+          "note": "在实验有效激活的 7 条买腿 condition 上重放零命中（replayHits=[]）；主包 11 条买腿中 P21/P22/P23/P32 4 条未激活不参与重放"
+        }
+      },
+      "representativeTokens": [
+        {
+          "windowKey": "w0",
+          "bucket": "D",
+          "sub": "D3",
+          "symbol": "币安人不打羊",
+          "address": "0x32e51de0ff6c307371ceac7383aec04ee0d87777",
+          "maxChangePct": 1179.91,
+          "tag": "最高涨幅",
+          "first60s": {
+            "ticks": 61,
+            "buyTrades": 48,
+            "sellTrades": 13,
+            "buyBnb": 3.476388,
+            "sellBnb": 0.524826,
+            "wallets": 47,
+            "blocks": 37,
+            "tradesPerBlock": 1.65,
+            "firstBlockBuyWallets": 1,
+            "firstBlockBuyBnb": 0.05,
+            "changePct": 108.29,
+            "maxRisePct": 108.29
+          },
+          "trend": {
+            "durationSec": 4473,
+            "timeToPeakSec": 4473,
+            "maxGainPct": 1179.91,
+            "finalGainPct": 1179.91,
+            "drawdownFromPeakPct": 0,
+            "bars1mCount": 72,
+            "upBarsBeforePeak": 47,
+            "downBarsBeforePeak": 25,
+            "maxConsecutiveUp": 7,
+            "maxDrawdownBeforePeakPct": 19.52,
+            "pullbackCount20": 0,
+            "secondLeg": false,
+            "bars5mCount": 15,
+            "peakBar5m": 14
+          },
+          "D3": {
+            "sub": "D3",
+            "replayHits": [],
+            "zeroLegHit": true,
+            "tickCount": 3481,
+            "note": "7 条有效激活买腿 condition 重放零命中（replayHits=[]）"
+          }
+        },
+        {
+          "windowKey": "w0",
+          "bucket": "A",
+          "sub": null,
+          "symbol": "FLOOR",
+          "address": "0x3ee70b611952c6fcf1dcc8511263395f90897777",
+          "maxChangePct": 1152.36,
+          "tag": "次高涨幅",
+          "first60s": {
+            "ticks": 161,
+            "buyTrades": 120,
+            "sellTrades": 41,
+            "buyBnb": 18.054541,
+            "sellBnb": 6.790714,
+            "wallets": 106,
+            "blocks": 72,
+            "tradesPerBlock": 2.24,
+            "firstBlockBuyWallets": 1,
+            "firstBlockBuyBnb": 0.13,
+            "changePct": 443.09,
+            "maxRisePct": 443.09
+          },
+          "trend": {
+            "durationSec": 828,
+            "timeToPeakSec": 828,
+            "maxGainPct": 1152.36,
+            "finalGainPct": 1152.36,
+            "drawdownFromPeakPct": 0,
+            "bars1mCount": 14,
+            "upBarsBeforePeak": 10,
+            "downBarsBeforePeak": 4,
+            "maxConsecutiveUp": 5,
+            "maxDrawdownBeforePeakPct": 11.51,
+            "pullbackCount20": 0,
+            "secondLeg": false,
+            "bars5mCount": 3,
+            "peakBar5m": 2
+          },
+          "boughtByPointTypes": [
+            {
+              "pointType": "mm_early_organic_momentum",
+              "legId": "buy_5_24"
+            }
+          ]
+        },
+        {
+          "windowKey": "w1",
+          "bucket": "D",
+          "sub": "D3",
+          "symbol": "祥绵绵",
+          "address": "0xd257a47be9b7c7534573b5191863364e18487777",
+          "maxChangePct": 737.9,
+          "tag": "中位附近",
+          "first60s": {
+            "ticks": 19,
+            "buyTrades": 18,
+            "sellTrades": 1,
+            "buyBnb": 0.245824,
+            "sellBnb": 0.003031,
+            "wallets": 16,
+            "blocks": 18,
+            "tradesPerBlock": 1.06,
+            "firstBlockBuyWallets": 1,
+            "firstBlockBuyBnb": 0.05,
+            "changePct": 6.06,
+            "maxRisePct": 6.06
+          },
+          "trend": {
+            "durationSec": 201189,
+            "timeToPeakSec": 11648,
+            "maxGainPct": 738,
+            "finalGainPct": 92.71,
+            "drawdownFromPeakPct": -77,
+            "bars1mCount": 848,
+            "upBarsBeforePeak": 114,
+            "downBarsBeforePeak": 38,
+            "maxConsecutiveUp": 12,
+            "maxDrawdownBeforePeakPct": 18.9,
+            "pullbackCount20": 0,
+            "secondLeg": false,
+            "bars5mCount": 332,
+            "peakBar5m": 38
+          },
+          "D3": {
+            "sub": "D3",
+            "replayHits": [],
+            "zeroLegHit": true,
+            "tickCount": 9171,
+            "note": "7 条有效激活买腿 condition 重放零命中（replayHits=[]）"
+          }
+        },
+        {
+          "windowKey": "w1",
+          "bucket": "B",
+          "sub": null,
+          "symbol": "建",
+          "address": "0x937f51b3761b85176f4317157d7b5111a3207777",
+          "maxChangePct": 1083.91,
+          "tag": "B 桶最高",
+          "first60s": {
+            "ticks": 355,
+            "buyTrades": 198,
+            "sellTrades": 157,
+            "buyBnb": 26.299354,
+            "sellBnb": 16.731821,
+            "wallets": 175,
+            "blocks": 94,
+            "tradesPerBlock": 3.78,
+            "firstBlockBuyWallets": 2,
+            "firstBlockBuyBnb": 0.414863,
+            "changePct": 432,
+            "maxRisePct": 519.73
+          },
+          "trend": {
+            "durationSec": 150,
+            "timeToPeakSec": 150,
+            "maxGainPct": 1083.91,
+            "finalGainPct": 1083.91,
+            "drawdownFromPeakPct": 0,
+            "bars1mCount": 3,
+            "upBarsBeforePeak": 2,
+            "downBarsBeforePeak": 1,
+            "maxConsecutiveUp": 1,
+            "maxDrawdownBeforePeakPct": 14.94,
+            "pullbackCount20": 0,
+            "secondLeg": false,
+            "bars5mCount": 1,
+            "peakBar5m": 0
+          },
+          "B": {
+            "signalCount": 3,
+            "primaryArms": [
+              "mm_notorious_holder"
+            ],
+            "soleArms": [],
+            "allBlockedArms": [
+              "mm_notorious_holder",
+              "mm_pulse_leg",
+              "mm_holder_recent4_weak"
+            ],
+            "singleArmReleaseAll": false
+          },
+          "soleNote": "无 sole 信号（全部为多臂共拦；单臂放宽不放行）"
+        }
+      ],
+      "first60Seconds": {
+        "metrics": {
+          "ticks": {
+            "med": 60.5,
+            "p25": 31.5,
+            "p75": 174.5,
+            "min": 18,
+            "max": 355
+          },
+          "buyTrades": {
+            "med": 41.5,
+            "p25": 27.75,
+            "p75": 113.25,
+            "min": 16,
+            "max": 198
+          },
+          "sellTrades": {
+            "med": 20,
+            "p25": 4.75,
+            "p75": 74.75,
+            "min": 0,
+            "max": 157
+          },
+          "buyBnb": {
+            "med": 5.732,
+            "p25": 1.427,
+            "p75": 16.389,
+            "min": 0.246,
+            "max": 26.299
+          },
+          "sellBnb": {
+            "med": 0.812,
+            "p25": 0.196,
+            "p75": 8.152,
+            "min": 0,
+            "max": 16.732
+          },
+          "wallets": {
+            "med": 37,
+            "p25": 17.75,
+            "p75": 97.25,
+            "min": 15,
+            "max": 175
+          },
+          "blocks": {
+            "med": 47,
+            "p25": 22.75,
+            "p75": 70.5,
+            "min": 7,
+            "max": 94
+          },
+          "tradesPerBlock": {
+            "med": 2.245,
+            "p25": 1.275,
+            "p75": 2.882,
+            "min": 1.06,
+            "max": 3.86
+          },
+          "firstBlockBuyWallets": {
+            "med": 1,
+            "p25": 1,
+            "p75": 1,
+            "min": 1,
+            "max": 4
+          },
+          "firstBlockBuyBnb": {
+            "med": 0.115,
+            "p25": 0.05,
+            "p75": 0.479,
+            "min": 0.016,
+            "max": 0.781
+          },
+          "changePct": {
+            "med": 88.55,
+            "p25": 16.28,
+            "p75": 374.852,
+            "min": 6.06,
+            "max": 443.09
+          },
+          "maxRisePct": {
+            "med": 138.535,
+            "p25": 31.848,
+            "p75": 384.517,
+            "min": 6.06,
+            "max": 519.73
+          }
+        },
+        "byBucket": {
+          "A": {
+            "n": 2,
+            "ticksMed": 170,
+            "buyTradesMed": 106.5,
+            "sellTradesMed": 63.5,
+            "buyBnbMed": 14.72,
+            "sellBnbMed": 7.7,
+            "tradesPerBlockMed": 2.48,
+            "firstBlockBuyWalletsMed": 2.5,
+            "firstBlockBuyBnbMed": 0.46,
+            "walletsMed": 88.5,
+            "blocksMed": 69,
+            "changePctMed": 255.95,
+            "maxRisePctMed": 305.93,
+            "maxGainPctMed": 864.73,
+            "finalGainPctMed": 614.85,
+            "drawdownMed": -36.91,
+            "drawdownEq0": 1,
+            "ddLe50": 1,
+            "ddLe80": 0,
+            "timeToPeakMed": 880,
+            "pullbackMed": 15.7,
+            "secondLegCount": 0
+          },
+          "B": {
+            "n": 4,
+            "ticksMed": 166.5,
+            "buyTradesMed": 95,
+            "sellTradesMed": 71.5,
+            "buyBnbMed": 10.81,
+            "sellBnbMed": 7.22,
+            "tradesPerBlockMed": 2.59,
+            "firstBlockBuyWalletsMed": 1,
+            "firstBlockBuyBnbMed": 0.26,
+            "walletsMed": 80.5,
+            "blocksMed": 74,
+            "changePctMed": 145.62,
+            "maxRisePctMed": 173.11,
+            "maxGainPctMed": 602.97,
+            "finalGainPctMed": 112.4,
+            "drawdownMed": -69.99,
+            "drawdownEq0": 1,
+            "ddLe50": 3,
+            "ddLe80": 2,
+            "timeToPeakMed": 877,
+            "pullbackMed": 14.5,
+            "secondLegCount": 0
+          },
+          "D3": {
+            "n": 4,
+            "ticksMed": 36,
+            "buyTradesMed": 28.5,
+            "sellTradesMed": 7,
+            "buyBnbMed": 2.77,
+            "sellBnbMed": 0.26,
+            "tradesPerBlockMed": 1.4,
+            "firstBlockBuyWalletsMed": 1,
+            "firstBlockBuyBnbMed": 0.05,
+            "walletsMed": 25,
+            "blocksMed": 27.5,
+            "changePctMed": 59.93,
+            "maxRisePctMed": 69.52,
+            "maxGainPctMed": 797.97,
+            "finalGainPctMed": 57.9,
+            "drawdownMed": -78.77,
+            "drawdownEq0": 1,
+            "ddLe50": 3,
+            "ddLe80": 2,
+            "timeToPeakMed": 8060.5,
+            "pullbackMed": 17.28,
+            "secondLegCount": 0
+          }
+        }
+      },
+      "kline1m": {
+        "bars1mCount": {
+          "med": 204.5,
+          "p25": 88,
+          "p75": 307.25,
+          "min": 3,
+          "max": 848
+        },
+        "peakBar1m": {
+          "med": 27.5,
+          "p25": 13.5,
+          "p75": 70.5,
+          "min": 2,
+          "max": 1438
+        },
+        "upBarsBeforePeak": {
+          "med": 18,
+          "p25": 10.5,
+          "p75": 46.5,
+          "min": 2,
+          "max": 114
+        },
+        "downBarsBeforePeak": {
+          "med": 6,
+          "p25": 4.25,
+          "p75": 14.25,
+          "min": 1,
+          "max": 38
+        },
+        "maxConsecutiveUp": {
+          "med": 6,
+          "p25": 4.25,
+          "p75": 8.5,
+          "min": 1,
+          "max": 12
+        },
+        "maxDrawdownBeforePeakPct": {
+          "med": 15.3,
+          "p25": 12.273,
+          "p75": 19.14,
+          "min": 11.51,
+          "max": 19.89
+        },
+        "pullbackCount20": {
+          "med": 0,
+          "p25": 0,
+          "p75": 0,
+          "min": 0,
+          "max": 0
+        },
+        "secondLegCount": 0,
+        "timeToPeakSec": {
+          "med": 1679.5,
+          "p25": 854,
+          "p75": 4258.75,
+          "min": 150,
+          "max": 86286
+        },
+        "byBucket": {
+          "A": {
+            "n": 2,
+            "ticksMed": 170,
+            "buyTradesMed": 106.5,
+            "sellTradesMed": 63.5,
+            "buyBnbMed": 14.72,
+            "sellBnbMed": 7.7,
+            "tradesPerBlockMed": 2.48,
+            "firstBlockBuyWalletsMed": 2.5,
+            "firstBlockBuyBnbMed": 0.46,
+            "walletsMed": 88.5,
+            "blocksMed": 69,
+            "changePctMed": 255.95,
+            "maxRisePctMed": 305.93,
+            "maxGainPctMed": 864.73,
+            "finalGainPctMed": 614.85,
+            "drawdownMed": -36.91,
+            "drawdownEq0": 1,
+            "ddLe50": 1,
+            "ddLe80": 0,
+            "timeToPeakMed": 880,
+            "pullbackMed": 15.7,
+            "secondLegCount": 0
+          },
+          "B": {
+            "n": 4,
+            "ticksMed": 166.5,
+            "buyTradesMed": 95,
+            "sellTradesMed": 71.5,
+            "buyBnbMed": 10.81,
+            "sellBnbMed": 7.22,
+            "tradesPerBlockMed": 2.59,
+            "firstBlockBuyWalletsMed": 1,
+            "firstBlockBuyBnbMed": 0.26,
+            "walletsMed": 80.5,
+            "blocksMed": 74,
+            "changePctMed": 145.62,
+            "maxRisePctMed": 173.11,
+            "maxGainPctMed": 602.97,
+            "finalGainPctMed": 112.4,
+            "drawdownMed": -69.99,
+            "drawdownEq0": 1,
+            "ddLe50": 3,
+            "ddLe80": 2,
+            "timeToPeakMed": 877,
+            "pullbackMed": 14.5,
+            "secondLegCount": 0
+          },
+          "D3": {
+            "n": 4,
+            "ticksMed": 36,
+            "buyTradesMed": 28.5,
+            "sellTradesMed": 7,
+            "buyBnbMed": 2.77,
+            "sellBnbMed": 0.26,
+            "tradesPerBlockMed": 1.4,
+            "firstBlockBuyWalletsMed": 1,
+            "firstBlockBuyBnbMed": 0.05,
+            "walletsMed": 25,
+            "blocksMed": 27.5,
+            "changePctMed": 59.93,
+            "maxRisePctMed": 69.52,
+            "maxGainPctMed": 797.97,
+            "finalGainPctMed": 57.9,
+            "drawdownMed": -78.77,
+            "drawdownEq0": 1,
+            "ddLe50": 3,
+            "ddLe80": 2,
+            "timeToPeakMed": 8060.5,
+            "pullbackMed": 17.28,
+            "secondLegCount": 0
+          }
+        }
+      },
+      "kline5mAndLongTerm": {
+        "bars5mCount": {
+          "med": 82.5,
+          "p25": 26.75,
+          "p75": 183.5,
+          "min": 1,
+          "max": 332
+        },
+        "peakBar5m": {
+          "med": 5,
+          "p25": 2.25,
+          "p75": 13.5,
+          "min": 0,
+          "max": 287
+        },
+        "durationSec": {
+          "med": 84600.5,
+          "p25": 19747.5,
+          "p75": 188309.75,
+          "min": 150,
+          "max": 322487
+        },
+        "ticksTotal": {
+          "med": 1987.5,
+          "p25": 753,
+          "p75": 6970,
+          "min": 661,
+          "max": 17608
+        },
+        "maxGainPct": {
+          "med": 678.66,
+          "p25": 579.477,
+          "p75": 1027.418,
+          "min": 532.42,
+          "max": 1179.91
+        },
+        "finalGainPct": {
+          "med": 85.02,
+          "p25": 10.85,
+          "p75": 867.443,
+          "min": 1.91,
+          "max": 1179.91
+        },
+        "drawdownFromPeakPct": {
+          "med": -75.405,
+          "p25": -83.278,
+          "p75": -13.947,
+          "min": -89.36,
+          "max": 0
+        },
+        "post60ToPeakSec": {
+          "med": 1619.5,
+          "p25": 794,
+          "p75": 4198.75,
+          "min": 90,
+          "max": 86226
+        },
+        "post60PriceGainToPeakPct": {
+          "med": 383.97,
+          "p25": 124.555,
+          "p75": 500.158,
+          "min": 84.38,
+          "max": 690.09
+        },
+        "byBucket": {
+          "A": {
+            "n": 2,
+            "ticksMed": 170,
+            "buyTradesMed": 106.5,
+            "sellTradesMed": 63.5,
+            "buyBnbMed": 14.72,
+            "sellBnbMed": 7.7,
+            "tradesPerBlockMed": 2.48,
+            "firstBlockBuyWalletsMed": 2.5,
+            "firstBlockBuyBnbMed": 0.46,
+            "walletsMed": 88.5,
+            "blocksMed": 69,
+            "changePctMed": 255.95,
+            "maxRisePctMed": 305.93,
+            "maxGainPctMed": 864.73,
+            "finalGainPctMed": 614.85,
+            "drawdownMed": -36.91,
+            "drawdownEq0": 1,
+            "ddLe50": 1,
+            "ddLe80": 0,
+            "timeToPeakMed": 880,
+            "pullbackMed": 15.7,
+            "secondLegCount": 0
+          },
+          "B": {
+            "n": 4,
+            "ticksMed": 166.5,
+            "buyTradesMed": 95,
+            "sellTradesMed": 71.5,
+            "buyBnbMed": 10.81,
+            "sellBnbMed": 7.22,
+            "tradesPerBlockMed": 2.59,
+            "firstBlockBuyWalletsMed": 1,
+            "firstBlockBuyBnbMed": 0.26,
+            "walletsMed": 80.5,
+            "blocksMed": 74,
+            "changePctMed": 145.62,
+            "maxRisePctMed": 173.11,
+            "maxGainPctMed": 602.97,
+            "finalGainPctMed": 112.4,
+            "drawdownMed": -69.99,
+            "drawdownEq0": 1,
+            "ddLe50": 3,
+            "ddLe80": 2,
+            "timeToPeakMed": 877,
+            "pullbackMed": 14.5,
+            "secondLegCount": 0
+          },
+          "D3": {
+            "n": 4,
+            "ticksMed": 36,
+            "buyTradesMed": 28.5,
+            "sellTradesMed": 7,
+            "buyBnbMed": 2.77,
+            "sellBnbMed": 0.26,
+            "tradesPerBlockMed": 1.4,
+            "firstBlockBuyWalletsMed": 1,
+            "firstBlockBuyBnbMed": 0.05,
+            "walletsMed": 25,
+            "blocksMed": 27.5,
+            "changePctMed": 59.93,
+            "maxRisePctMed": 69.52,
+            "maxGainPctMed": 797.97,
+            "finalGainPctMed": 57.9,
+            "drawdownMed": -78.77,
+            "drawdownEq0": 1,
+            "ddLe50": 3,
+            "ddLe80": 2,
+            "timeToPeakMed": 8060.5,
+            "pullbackMed": 17.28,
+            "secondLegCount": 0
+          }
+        },
+        "tst": "末端回撤 drawdownFromPeakPct = 末 tick 价 ÷ 峰值价 −1×100；B 多只能看到完整冲高后回吐；D3 中不少票末 tick 即峰值（drawdown=0），不能当作「未回吐」证据"
+      },
+      "existingCoverageAndRelation": {
+        "aBucketBoughtPointTypes": {
+          "mm_early_organic_momentum": 1,
+          "mm_early_confirm": 1
+        },
+        "bSignalPointTypes": {
+          "high_hold_retail": 9,
+          "market_maker_regular_pit": 6,
+          "mm_early_confirm": 1
+        },
+        "bPrimaryArmsTop": {
+          "mm_double_giant_block": 4,
+          "high_hold_60s_band": 4,
+          "high_hold_peak_dry": 3,
+          "mm_notorious_holder": 3,
+          "high_hold_ma60_deep_fall": 1,
+          "high_hold_thin_roundtrip": 1
+        },
+        "bSoleArmsTop": {
+          "high_hold_60s_band": 2
+        },
+        "relationSummary": "与 high_hold_retail 机制重叠：B 4 只 16 条信号中 high_hold_retail 9、market_maker_regular_pit 6、mm_early_confirm 1；主拒 mm_double_giant_block(4)/high_hold_60s_band(4)/high_hold_peak_dry(3)/mm_notorious_holder(3)；A 2 只由 mm_early_organic_momentum(1)/mm_early_confirm(1) 买入；D3 4 只零腿命中。"
+      },
+      "criteria": [
+        {
+          "id": "C1",
+          "name": "买点前可计算且可编码的链上特征（链上真实数据，非事后标签）",
+          "status": "部分满足",
+          "evidence": "HHR 相关买点前键已存在（tokenAgeSec、minMcap180s、relTrades180s、holdersExDust、famousLifetimeBuyN、smartLifetimeBuyN、chg60Pct、priceVsMean180Pct、priceMa60SlopePct 等），但「低回撤长时平稳爬升」分型依赖事后全历史（maxDrawdownBeforePeakPct 11.5–19.9%、pullbackCount20 全为 0、timeToPeakSec 150–86286），D3 4 只 replayHits=[]（7 条有效买腿零命中），没有独立于现有 HHR 的 as-of 判据。"
+        },
+        {
+          "id": "C2",
+          "name": "样本足够（不止一两张，分桶后仍能支撑）",
+          "status": "不满足",
+          "evidence": "n=10（占 7.2%），w0 6 / w1 4；A 2 / B 4 / D3 4；每桶仅 2–4 只，统计量不足以支撑立项。"
+        },
+        {
+          "id": "C3",
+          "name": "跨窗同向（近期 w0/w1 可复现，且收益方向一致）",
+          "status": "部分满足",
+          "evidence": "两窗均有分布（w0 A2/B2/D3 2；w1 B2/D3 2），但单格仅 2 只且无正向前向/引擎证据；全样本末价回撤中位 −75.4%，7/10 回吐≥50%，4/10 ≥80%。"
+        },
+        {
+          "id": "C4",
+          "name": "与现有 pointType 差异清楚（新对象或同一对象的新点位，不冲突/不重复）",
+          "status": "不满足",
+          "evidence": "与 high_hold_retail 高度重叠：B 信号 9/16 为 high_hold_retail，主拒亦为 high_hold_60s_band(4)/high_hold_peak_dry(3) 等 HHR 臂与 mm_double_giant_block(4)/mm_notorious_holder(3)；A 已由现有 mm_early_* 买入；不是新对象（同一「高点站住/稳步趋势」机制的不同描述）。"
+        },
+        {
+          "id": "C5",
+          "name": "有盈利来源与可设计的退出（非个别事后赢家，不依赖买点后信息）",
+          "status": "不满足",
+          "evidence": "B 4 只被拦未成交，D3 4 只无信号；全样本 finalGainPct 中位 +85% 但 maxGainPct 中位 +679%，末价回撤中位 −75.4%（B 桶 −70%、D3 −78.8%）；无退出设计/引擎 A/B 证据。"
+        }
+      ],
+      "whyNotProject": [
+        "样本不达标：n=10（w0 6/w1 4），分桶后 A2/B4/D3 4，每格 ≤4 只，单票即可翻转结论。",
+        "机制与 HHR 重叠：B 桶 9/16 信号由 high_hold_retail 发出、主拒 HHR 臂；A 桶由 mm_early_* 买入；无新对象边界。",
+        "D3 4 只重放零命中，未定位失配子句；形态定义依赖事后全历史低回撤路径。",
+        "回撤风险大（全样本回撤中位 −75.4%）且无五窗引擎 A/B 或正向前向证据。"
+      ],
+      "profitSourceAndExitAssessment": {
+        "bTokensBlockedNotExecuted": true,
+        "aBucketCount": 2,
+        "d3Count": 4,
+        "bBucketDrawdownMedianPct": -69.99,
+        "bBucketDrawdownLe50": 3,
+        "bBucketDrawdownLe80": 2,
+        "d3DrawdownMedianPct": -78.77,
+        "engineAB": {
+          "performed": false,
+          "result": null,
+          "reason": "未形成可事前计算且跨窗有正证据的新 pointType 提案 → 不触发引擎 A/B"
+        },
+        "lateEntryForwardEvidence": {
+          "note": "既有 late-entry 候选 S1–S6/H1–H5 在 w0/w1 前向收益；与慢热/低活跃后追入相关，全部 ret3600 中位为负",
+          "summary": {
+            "w0_ret3600_med_min": -49.4,
+            "w0_ret3600_med_max": -19.4,
+            "w1_ret3600_med_min": -51.7,
+            "w1_ret3600_med_max": -16.9,
+            "positiveRet3600MedConditions": [],
+            "w0_ret3600_posPct_range": [
+              18.8,
+              40
+            ],
+            "w1_ret3600_posPct_range": [
+              22.1,
+              37.2
+            ],
+            "note": "11 条候选条件在 w0 与 w1 的 ret3600 中位全部为负；ret300 多数为负，仅 H5 w0 +3.2% 等个别正值；说明「慢热后追入」在近两窗无前向正收益证据。"
+          },
+          "detailsRef": "review/shape-viability-evidence.json#lateEntryForwardEvidence（或 logs/gd-miss-20261220-t424b/scan-r1-w0/w1.json）"
+        }
+      },
+      "futureConditions": [
+        "在 182 对 D3 4 只做 fire 帧因子重放，确认 HHR/做市腿失配子句；若只是 HHR 子句未满足，按 §3.7 走既有类型/臂复核而非新类型。",
+        "若立项：最小样本需跨 w0/w1 合计 ≥20–30 只（每窗 ≥10 只）独立票，且与 HHR 的触发票零重叠或明确为替代关系；须给出买点前 as-of 低回撤爬升因子（不得用全史回撤事后标签）。",
+        "须证明正向前向收益并设计退出（含回撤 -75% 的止损/确认窗），全信号静态复核 + 五窗引擎 A/B 通过后才可立项。"
+      ],
+      "evidenceSources": [
+        "logs/strategy-loop/loop-20261220-0709Z/findings/golden-dog.json#shapeProfiles",
+        "logs/strategy-loop/loop-20261220-0709Z/findings/golden-dog.json#newShapes",
+        "logs/strategy-loop/loop-20261220-0709Z/findings/golden-dog.json#goldenDogBlockDetails",
+        "logs/strategy-loop/loop-20261220-0709Z/golden-dog-w0/golden-dogs.json",
+        "logs/strategy-loop/loop-20261220-0709Z/golden-dog-w1/golden-dogs.json",
+        "logs/strategy-loop/loop-20261220-0709Z/golden-block-w0.json",
+        "logs/strategy-loop/loop-20261220-0709Z/golden-block-w1.json",
+        "logs/strategy-loop/loop-20261220-0709Z/golden-shapes-w0.json",
+        "logs/strategy-loop/loop-20261220-0709Z/golden-shapes-w1.json",
+        "logs/gd-miss-20261220-t424b/scan-r1-w0.json",
+        "logs/gd-miss-20261220-t424b/scan-r1-w1.json"
+      ]
+    },
+    "slow_heat": {
+      "id": "slow_heat",
+      "name": "慢热低早期活跃（长时爬升）",
+      "description": "极慢热长爬升：开盘 1–5 笔小额成交，之后数十分钟到十几小时缓慢拉升；D3 零信号主类之一（6/39），也是首60s 极低活跃需单独点出的代表形态。 首60s 极低活跃：中位仅 ~2.5 笔（买 2/卖 0）、买额 ~0.94 BNB/卖 0、2.5 钱包、2.5 块（首块多为 1 钱包，单笔 0.0005–1.17 BNB），60s 价格几乎不动（中位 +0.005%，最大涨 1.67%）；8 只中 6 只首60s ≤2 笔（火羊 1 笔 0.0015B、春晚不打羊 1 笔 0.0005B、RSG/善绵绵 2 笔、Djungelskog 3 笔、恩皮西 5 笔）。",
+      "decision": "不立项",
+      "decisionCategory": "不落-已否决（不立项）",
+      "oneLineStrongestEvidence": "n=8（w0 仅 1、w1 7，D3 6/39），首 60s 中位仅 2.5 笔/2 钱包/0.94 BNB（4/8 ≤2 笔、金额最低 0.0005 BNB），与做市/早买「每块交易/成对捆绑/高 tps」及 HHR 门槛结构性失配（D3 6 只 replayHits=[]）；共同点是羊系/春晚仿盘主题层，不能用链上截面因子编码；既有 11 条 late-entry 候选（S1–S6/H1–H5）在 w0/w1 的 3600s 前向收益中位全部为负（−16.9%~−51.7%），无任何买点前正证据。",
+      "sampleAndDistribution": {
+        "n": 8,
+        "shareOfAllGoldenPct": 5.8,
+        "windowDistribution": {
+          "w0": 1,
+          "w1": 7
+        },
+        "bucketDistribution": {
+          "A": 0,
+          "B": 2,
+          "C": 0,
+          "D3": 6,
+          "note": "C=0（过门未成交）全两窗；D4=0（无重放命中未成交）全两窗"
+        },
+        "d3ShareOfAllD3Pct": 15.4,
+        "bShareOfAllBPct": 2.7,
+        "aShareOfAllAPct": 0,
+        "platformDistribution": {
+          "flap": 7,
+          "fourmeme": 1
+        },
+        "byWindow": {
+          "w0": {
+            "n": 1,
+            "A": 0,
+            "B": 0,
+            "D3": 1,
+            "ApointTypes": {},
+            "BpointTypes": {},
+            "Bprimary": {},
+            "Bsole": {}
+          },
+          "w1": {
+            "n": 7,
+            "A": 0,
+            "B": 2,
+            "D3": 5,
+            "ApointTypes": {},
+            "BpointTypes": {
+              "high_hold_retail": 6
+            },
+            "Bprimary": {
+              "high_hold_60s_band": 6
+            },
+            "Bsole": {}
+          }
+        },
+        "bBlocking": {
+          "bTokenCount": 2,
+          "bSignalCount": 6,
+          "signalPointTypes": {
+            "high_hold_retail": 6
+          },
+          "primaryArmsBySignal": {
+            "high_hold_60s_band": 6
+          },
+          "soleArmsBySignal": {},
+          "anyArmsBySignal": {
+            "high_hold_60s_band": 6,
+            "high_hold_ma60_deep_fall": 3,
+            "high_hold_gap90": 2,
+            "high_hold_mean180_premium": 2,
+            "high_hold_holder_shrink": 2,
+            "high_hold_near_peak_high_cap": 1
+          },
+          "anySoleTokenCount": 0,
+          "note": "B 桶全部 primaryGate=fp（统一因子门层显式激活臂）；sole=该信号 blockedGates 仅 1 臂（单臂放宽可放行该条信号，不等于整票放行）"
+        },
+        "d3": {
+          "count": 6,
+          "replayHitsEmptyCount": 6,
+          "tickCountMedian": 305,
+          "tickCountRange": [
+            121,
+            787
+          ],
+          "note": "在实验有效激活的 7 条买腿 condition 上重放零命中（replayHits=[]）；主包 11 条买腿中 P21/P22/P23/P32 4 条未激活不参与重放"
+        }
+      },
+      "representativeTokens": [
+        {
+          "windowKey": "w1",
+          "bucket": "D",
+          "sub": "D3",
+          "symbol": "恩皮西",
+          "address": "0xb4230d77bc9b3c520e7fe7dbf6144832c19a7777",
+          "maxChangePct": 1163.44,
+          "tag": "最高涨幅",
+          "first60s": {
+            "ticks": 5,
+            "buyTrades": 3,
+            "sellTrades": 2,
+            "buyBnb": 0.151597,
+            "sellBnb": 0.059158,
+            "wallets": 3,
+            "blocks": 5,
+            "tradesPerBlock": 1,
+            "firstBlockBuyWallets": 1,
+            "firstBlockBuyBnb": 0.09,
+            "changePct": 0,
+            "maxRisePct": 1.95
+          },
+          "trend": {
+            "durationSec": 833,
+            "timeToPeakSec": 833,
+            "maxGainPct": 1163.44,
+            "finalGainPct": 1163.44,
+            "drawdownFromPeakPct": 0,
+            "bars1mCount": 9,
+            "upBarsBeforePeak": 6,
+            "downBarsBeforePeak": 1,
+            "maxConsecutiveUp": 3,
+            "maxDrawdownBeforePeakPct": 18.95,
+            "pullbackCount20": 0,
+            "secondLeg": false,
+            "bars5mCount": 3,
+            "peakBar5m": 2
+          },
+          "D3": {
+            "sub": "D3",
+            "replayHits": [],
+            "zeroLegHit": true,
+            "tickCount": 420,
+            "note": "7 条有效激活买腿 condition 重放零命中（replayHits=[]）"
+          }
+        },
+        {
+          "windowKey": "w1",
+          "bucket": "D",
+          "sub": "D3",
+          "symbol": "火羊",
+          "address": "0xa453df7cb863a9422746f63c2b6fda89967a7777",
+          "maxChangePct": 1109.18,
+          "tag": "次高涨幅",
+          "first60s": {
+            "ticks": 1,
+            "buyTrades": 1,
+            "sellTrades": 0,
+            "buyBnb": 0.0015,
+            "sellBnb": 0,
+            "wallets": 1,
+            "blocks": 1,
+            "tradesPerBlock": 1,
+            "firstBlockBuyWallets": 1,
+            "firstBlockBuyBnb": 0.0015,
+            "changePct": 0,
+            "maxRisePct": 0
+          },
+          "trend": {
+            "durationSec": 982,
+            "timeToPeakSec": 982,
+            "maxGainPct": 1199.39,
+            "finalGainPct": 1199.39,
+            "drawdownFromPeakPct": 0,
+            "bars1mCount": 14,
+            "upBarsBeforePeak": 11,
+            "downBarsBeforePeak": 1,
+            "maxConsecutiveUp": 7,
+            "maxDrawdownBeforePeakPct": 3.44,
+            "pullbackCount20": 0,
+            "secondLeg": false,
+            "bars5mCount": 4,
+            "peakBar5m": 3
+          },
+          "D3": {
+            "sub": "D3",
+            "replayHits": [],
+            "zeroLegHit": true,
+            "tickCount": 175,
+            "note": "7 条有效激活买腿 condition 重放零命中（replayHits=[]）"
+          }
+        },
+        {
+          "windowKey": "w1",
+          "bucket": "D",
+          "sub": "D3",
+          "symbol": "RSG",
+          "address": "0x79ac9945818c63654fa860f199ff0814de167777",
+          "maxChangePct": 850.03,
+          "tag": "中位附近",
+          "first60s": {
+            "ticks": 2,
+            "buyTrades": 2,
+            "sellTrades": 0,
+            "buyBnb": 1.200769,
+            "sellBnb": 0,
+            "wallets": 2,
+            "blocks": 2,
+            "tradesPerBlock": 1,
+            "firstBlockBuyWallets": 1,
+            "firstBlockBuyBnb": 1.170769,
+            "changePct": 0.74,
+            "maxRisePct": 0.74
+          },
+          "trend": {
+            "durationSec": 55284,
+            "timeToPeakSec": 55284,
+            "maxGainPct": 850.15,
+            "finalGainPct": 850.15,
+            "drawdownFromPeakPct": 0,
+            "bars1mCount": 96,
+            "upBarsBeforePeak": 28,
+            "downBarsBeforePeak": 8,
+            "maxConsecutiveUp": 5,
+            "maxDrawdownBeforePeakPct": 11.22,
+            "pullbackCount20": 0,
+            "secondLeg": false,
+            "bars5mCount": 60,
+            "peakBar5m": 184
+          },
+          "D3": {
+            "sub": "D3",
+            "replayHits": [],
+            "zeroLegHit": true,
+            "tickCount": 190,
+            "note": "7 条有效激活买腿 condition 重放零命中（replayHits=[]）"
+          }
+        },
+        {
+          "windowKey": "w1",
+          "bucket": "B",
+          "sub": null,
+          "symbol": "羊羊得亿",
+          "address": "0x6f9dbe90d3e02c06aa7db89b4d0dbe7b35184444",
+          "maxChangePct": 633.14,
+          "tag": "B 桶最高",
+          "first60s": {
+            "ticks": 5,
+            "buyTrades": 2,
+            "sellTrades": 3,
+            "buyBnb": 1.950693,
+            "sellBnb": 1.756257,
+            "wallets": 2,
+            "blocks": 5,
+            "tradesPerBlock": 1,
+            "firstBlockBuyWallets": 1,
+            "firstBlockBuyBnb": 0.990099,
+            "changePct": -20.32,
+            "maxRisePct": 27.6
+          },
+          "trend": {
+            "durationSec": 276866,
+            "timeToPeakSec": 2906,
+            "maxGainPct": 633.14,
+            "finalGainPct": -0.1,
+            "drawdownFromPeakPct": -86.37,
+            "bars1mCount": 391,
+            "upBarsBeforePeak": 13,
+            "downBarsBeforePeak": 5,
+            "maxConsecutiveUp": 5,
+            "maxDrawdownBeforePeakPct": 12.59,
+            "pullbackCount20": 0,
+            "secondLeg": false,
+            "bars5mCount": 208,
+            "peakBar5m": 9
+          },
+          "B": {
+            "signalCount": 3,
+            "primaryArms": [
+              "high_hold_60s_band"
+            ],
+            "soleArms": [],
+            "allBlockedArms": [
+              "high_hold_60s_band",
+              "high_hold_ma60_deep_fall",
+              "high_hold_gap90",
+              "high_hold_mean180_premium"
+            ],
+            "singleArmReleaseAll": false
+          },
+          "soleNote": "无 sole 信号（全部为多臂共拦；单臂放宽不放行）"
+        }
+      ],
+      "first60Seconds": {
+        "metrics": {
+          "ticks": {
+            "med": 2.5,
+            "p25": 1.75,
+            "p75": 5,
+            "min": 1,
+            "max": 6
+          },
+          "buyTrades": {
+            "med": 2,
+            "p25": 1.75,
+            "p75": 3,
+            "min": 1,
+            "max": 4
+          },
+          "sellTrades": {
+            "med": 0,
+            "p25": 0,
+            "p75": 2,
+            "min": 0,
+            "max": 3
+          },
+          "buyBnb": {
+            "med": 0.941,
+            "p25": 0.114,
+            "p75": 1.171,
+            "min": 0.001,
+            "max": 1.951
+          },
+          "sellBnb": {
+            "med": 0,
+            "p25": 0,
+            "p75": 0.201,
+            "min": 0,
+            "max": 1.756
+          },
+          "wallets": {
+            "med": 2,
+            "p25": 1.75,
+            "p75": 3,
+            "min": 1,
+            "max": 4
+          },
+          "blocks": {
+            "med": 2.5,
+            "p25": 1.75,
+            "p75": 4.25,
+            "min": 1,
+            "max": 5
+          },
+          "tradesPerBlock": {
+            "med": 1,
+            "p25": 1,
+            "p75": 1,
+            "min": 1,
+            "max": 1.5
+          },
+          "firstBlockBuyWallets": {
+            "med": 1,
+            "p25": 1,
+            "p75": 1,
+            "min": 1,
+            "max": 3
+          },
+          "firstBlockBuyBnb": {
+            "med": 0.533,
+            "p25": 0.068,
+            "p75": 1.033,
+            "min": 0.001,
+            "max": 1.171
+          },
+          "changePct": {
+            "med": 0.005,
+            "p25": 0,
+            "p75": 0.905,
+            "min": -20.32,
+            "max": 15.42
+          },
+          "maxRisePct": {
+            "med": 1.675,
+            "p25": 0.555,
+            "p75": 16.605,
+            "min": 0,
+            "max": 27.6
+          }
+        },
+        "byBucket": {
+          "B": {
+            "n": 2,
+            "ticksMed": 5.5,
+            "buyTradesMed": 3,
+            "sellTradesMed": 2.5,
+            "buyBnbMed": 1.56,
+            "sellBnbMed": 1.19,
+            "tradesPerBlockMed": 1.25,
+            "firstBlockBuyWalletsMed": 2,
+            "firstBlockBuyBnbMed": 1.08,
+            "walletsMed": 3,
+            "blocksMed": 4.5,
+            "changePctMed": -10.15,
+            "maxRisePctMed": 23.88,
+            "maxGainPctMed": 567.56,
+            "finalGainPctMed": -5.55,
+            "drawdownMed": -85.79,
+            "drawdownEq0": 0,
+            "ddLe50": 2,
+            "ddLe80": 2,
+            "timeToPeakMed": 1759,
+            "pullbackMed": 31.07,
+            "secondLegCount": 0
+          },
+          "D3": {
+            "n": 6,
+            "ticksMed": 2,
+            "buyTradesMed": 2,
+            "sellTradesMed": 0,
+            "buyBnbMed": 0.5,
+            "sellBnbMed": 0,
+            "tradesPerBlockMed": 1,
+            "firstBlockBuyWalletsMed": 1,
+            "firstBlockBuyBnbMed": 0.18,
+            "walletsMed": 2,
+            "blocksMed": 2,
+            "changePctMed": 0.37,
+            "maxRisePctMed": 1.07,
+            "maxGainPctMed": 888.58,
+            "finalGainPctMed": 888.58,
+            "drawdownMed": 0,
+            "drawdownEq0": 4,
+            "ddLe50": 2,
+            "ddLe80": 2,
+            "timeToPeakMed": 1064.5,
+            "pullbackMed": 12.64,
+            "secondLegCount": 0
+          }
+        }
+      },
+      "kline1m": {
+        "bars1mCount": {
+          "med": 79.5,
+          "p25": 12.75,
+          "p75": 103.75,
+          "min": 8,
+          "max": 391
+        },
+        "peakBar1m": {
+          "med": 17.5,
+          "p25": 12.75,
+          "p75": 266.25,
+          "min": 10,
+          "max": 1084
+        },
+        "upBarsBeforePeak": {
+          "med": 10,
+          "p25": 6.75,
+          "p75": 11.5,
+          "min": 1,
+          "max": 28
+        },
+        "downBarsBeforePeak": {
+          "med": 1.5,
+          "p25": 1,
+          "p75": 5.5,
+          "min": 1,
+          "max": 8
+        },
+        "maxConsecutiveUp": {
+          "med": 4.5,
+          "p25": 3,
+          "p75": 5.5,
+          "min": 1,
+          "max": 8
+        },
+        "maxDrawdownBeforePeakPct": {
+          "med": 13.325,
+          "p25": 9.275,
+          "p75": 22.6,
+          "min": 2.69,
+          "max": 49.55
+        },
+        "pullbackCount20": {
+          "med": 0,
+          "p25": 0,
+          "p75": 0.25,
+          "min": 0,
+          "max": 1
+        },
+        "secondLegCount": 0,
+        "timeToPeakSec": {
+          "med": 1064.5,
+          "p25": 816.75,
+          "p75": 16000.5,
+          "min": 612,
+          "max": 65046
+        },
+        "byBucket": {
+          "B": {
+            "n": 2,
+            "ticksMed": 5.5,
+            "buyTradesMed": 3,
+            "sellTradesMed": 2.5,
+            "buyBnbMed": 1.56,
+            "sellBnbMed": 1.19,
+            "tradesPerBlockMed": 1.25,
+            "firstBlockBuyWalletsMed": 2,
+            "firstBlockBuyBnbMed": 1.08,
+            "walletsMed": 3,
+            "blocksMed": 4.5,
+            "changePctMed": -10.15,
+            "maxRisePctMed": 23.88,
+            "maxGainPctMed": 567.56,
+            "finalGainPctMed": -5.55,
+            "drawdownMed": -85.79,
+            "drawdownEq0": 0,
+            "ddLe50": 2,
+            "ddLe80": 2,
+            "timeToPeakMed": 1759,
+            "pullbackMed": 31.07,
+            "secondLegCount": 0
+          },
+          "D3": {
+            "n": 6,
+            "ticksMed": 2,
+            "buyTradesMed": 2,
+            "sellTradesMed": 0,
+            "buyBnbMed": 0.5,
+            "sellBnbMed": 0,
+            "tradesPerBlockMed": 1,
+            "firstBlockBuyWalletsMed": 1,
+            "firstBlockBuyBnbMed": 0.18,
+            "walletsMed": 2,
+            "blocksMed": 2,
+            "changePctMed": 0.37,
+            "maxRisePctMed": 1.07,
+            "maxGainPctMed": 888.58,
+            "finalGainPctMed": 888.58,
+            "drawdownMed": 0,
+            "drawdownEq0": 4,
+            "ddLe50": 2,
+            "ddLe80": 2,
+            "timeToPeakMed": 1064.5,
+            "pullbackMed": 12.64,
+            "secondLegCount": 0
+          }
+        }
+      },
+      "kline5mAndLongTerm": {
+        "bars5mCount": {
+          "med": 28.5,
+          "p25": 3.75,
+          "p75": 47.25,
+          "min": 3,
+          "max": 208
+        },
+        "peakBar5m": {
+          "med": 3,
+          "p25": 2,
+          "p75": 52.75,
+          "min": 2,
+          "max": 216
+        },
+        "durationSec": {
+          "med": 111881.5,
+          "p25": 944.75,
+          "p75": 170965.5,
+          "min": 768,
+          "max": 276866
+        },
+        "ticksTotal": {
+          "med": 507,
+          "p25": 186.25,
+          "p75": 788.25,
+          "min": 121,
+          "max": 1891
+        },
+        "maxGainPct": {
+          "med": 741.645,
+          "p25": 549.87,
+          "p75": 986.118,
+          "min": 501.97,
+          "max": 1199.39
+        },
+        "finalGainPct": {
+          "med": 426.875,
+          "p25": -2.032,
+          "p75": 986.118,
+          "min": -11,
+          "max": 1199.39
+        },
+        "drawdownFromPeakPct": {
+          "med": -42.08,
+          "p25": -85.295,
+          "p75": 0,
+          "min": -86.37,
+          "max": 0
+        },
+        "post60ToPeakSec": {
+          "med": 1004.5,
+          "p25": 756.75,
+          "p75": 15940.5,
+          "min": 552,
+          "max": 64986
+        },
+        "post60PriceGainToPeakPct": {
+          "med": 831.615,
+          "p25": 540.868,
+          "p75": 975.452,
+          "min": 452.69,
+          "max": 1199.39
+        },
+        "byBucket": {
+          "B": {
+            "n": 2,
+            "ticksMed": 5.5,
+            "buyTradesMed": 3,
+            "sellTradesMed": 2.5,
+            "buyBnbMed": 1.56,
+            "sellBnbMed": 1.19,
+            "tradesPerBlockMed": 1.25,
+            "firstBlockBuyWalletsMed": 2,
+            "firstBlockBuyBnbMed": 1.08,
+            "walletsMed": 3,
+            "blocksMed": 4.5,
+            "changePctMed": -10.15,
+            "maxRisePctMed": 23.88,
+            "maxGainPctMed": 567.56,
+            "finalGainPctMed": -5.55,
+            "drawdownMed": -85.79,
+            "drawdownEq0": 0,
+            "ddLe50": 2,
+            "ddLe80": 2,
+            "timeToPeakMed": 1759,
+            "pullbackMed": 31.07,
+            "secondLegCount": 0
+          },
+          "D3": {
+            "n": 6,
+            "ticksMed": 2,
+            "buyTradesMed": 2,
+            "sellTradesMed": 0,
+            "buyBnbMed": 0.5,
+            "sellBnbMed": 0,
+            "tradesPerBlockMed": 1,
+            "firstBlockBuyWalletsMed": 1,
+            "firstBlockBuyBnbMed": 0.18,
+            "walletsMed": 2,
+            "blocksMed": 2,
+            "changePctMed": 0.37,
+            "maxRisePctMed": 1.07,
+            "maxGainPctMed": 888.58,
+            "finalGainPctMed": 888.58,
+            "drawdownMed": 0,
+            "drawdownEq0": 4,
+            "ddLe50": 2,
+            "ddLe80": 2,
+            "timeToPeakMed": 1064.5,
+            "pullbackMed": 12.64,
+            "secondLegCount": 0
+          }
+        },
+        "tst": "末端回撤 drawdownFromPeakPct = 末 tick 价 ÷ 峰值价 −1×100；B 多只能看到完整冲高后回吐；D3 中不少票末 tick 即峰值（drawdown=0），不能当作「未回吐」证据"
+      },
+      "existingCoverageAndRelation": {
+        "aBucketBoughtPointTypes": {},
+        "bSignalPointTypes": {
+          "high_hold_retail": 6
+        },
+        "bPrimaryArmsTop": {
+          "high_hold_60s_band": 6
+        },
+        "bSoleArmsTop": {},
+        "relationSummary": "不与现有类型重叠但也不构成可编码新对象：A 桶 0；B 2 只（羊羊得亿、NARRATIVE）各有 3 条 high_hold_retail 信号、主拒 high_hold_60s_band 6 条、无 sole；D3 6 只 replayHits=[]（7 条有效买腿零命中）。与做市/早买（age≥3/4 ∧ actTotalBnb≥2.1/2.5 ∧ tradesPerSecSinceLaunch≥1.5 ∧ blockGapLe1Pct16≥80 ∧ bundle2WalletBnbSharePct≥60）及 HHR（age≥180 ∧ minMcap180s≥10 ∧ relTrades180s≥6 ∧ holdersExDust≥15 ∧ famous/smart 参与）均结构性失配；共同特征为叙事/主题命名层。"
+      },
+      "criteria": [
+        {
+          "id": "C1",
+          "name": "买点前可计算且可编码的链上特征（链上真实数据，非事后标签）",
+          "status": "部分满足",
+          "evidence": "现有 low-activity 诊断键存在（tokenAgeSec/actTotalBnb30s/relTrades180s/tradesPerSecSinceLaunch），且首 60s 指标能观测到极低活跃（中位 2.5 笔、2 钱包、2.5 块、0.94 BNB，6 只 D3 首 60s 笔数 1–5），但「慢热长时爬升」本身需要新建 as-of 斜率/阶梯因子（newShapes 标 to_build）；8 只中 6 只 D3 replayHits=[]（7 条有效买腿零命中），不能由现有腿触发；羊系/春晚仿盘是叙事/主题层，市场截面键属观察红线，不能作为链上截面因子编码，故尚无满足立项的买点前可算判据。"
+        },
+        {
+          "id": "C2",
+          "name": "样本足够（不止一两张，分桶后仍能支撑）",
+          "status": "不满足",
+          "evidence": "n=8（占 5.8%）：w0 1 / w1 7（窗口强烈集中 w1）；A 0 / B 2 / D3 6；D3 占全 39 只零信号金狗的 6/39（15.4%）；首 60s 笔数分布 [1,1,2,2,3,5,5,6]，4/8 ≤2 笔、7/8 ≤5 笔，样本量不足以训练/验证新类型。"
+        },
+        {
+          "id": "C3",
+          "name": "跨窗同向（近期 w0/w1 可复现，且收益方向一致）",
+          "status": "不满足",
+          "evidence": "w0 仅 1 只（Djungelskog，D3）对 w1 7 只（B2/D3 5），无法验证跨窗同向；主题集中在 w1。昨窗/旧窗亦无独立验证（本轮仅 w0/w1）。"
+        },
+        {
+          "id": "C4",
+          "name": "与现有 pointType 差异清楚（新对象或同一对象的新点位，不冲突/不重复）",
+          "status": "部分满足",
+          "evidence": "与现有类型无直接覆盖：6 只 D3 零腿命中，2 只 B 由 high_hold_retail 触发后被 high_hold_60s_band 拦截（6 条、无 sole），A 桶 0 只；但多只为羊系/春晚仿盘主题命名（火羊、春晚不打羊、羊羊得亿、善绵绵），其余为异质慢热票（Djungelskog、恩皮西、RSG、NARRATIVE）；其共同点仅是首 60s 极低活跃，而非可编码的链上结构对象，因而无法说清与现有类型的可交易边界/差异。"
+        },
+        {
+          "id": "C5",
+          "name": "有盈利来源与可设计的退出（非个别事后赢家，不依赖买点后信息）",
+          "status": "不满足",
+          "evidence": "A 桶 0 只，无已实现盈利样本；B 2 只被拦未成交且末价较峰值回撤中位 −85.8%（两只分别 −86.37%/−85.21%）；D3 6 只无信号（4/6 末 tick 即峰值无法证明后续承接，2/6 回撤 −84%/−85%）；既有 late-entry 候选 S1–S6/H1–H5 在 w0/w1 的 ret3600 中位全部为负（w0 −49.4%~−19.4%，w1 −51.7%~−16.9%，正收益占比仅 18.8%–40%），无任何正向前向或引擎 A/B 证据。"
+        }
+      ],
+      "whyNotProject": [
+        "首 60s 极低活跃与现有做市/早买/HHR 门槛结构性失配：中位 2.5 笔（范围 1–6）、2 钱包（范围 1–4；注：任务简报的 2.5 钱包经现算应为 2 钱包，2.5 是笔数/区块数中位）、0.94 BNB（范围 0.0005–1.95），4/8 ≤2 笔；D3 6 只 replayHits=[]（7 条有效买腿零命中）。",
+        "样本薄且窗口集中：n=8，w0 1 / w1 7，A 0 / B 2 / D3 6；单窗单票即可翻转。",
+        "主题层不可编码：羊系/春晚仿盘（火羊、春晚不打羊、羊羊得亿等）属叙事与市场主题层，市场截面键是观察红线，不能进条件；无链上买点前判据。",
+        "前向收益为负：既有 11 条 late-entry 候选 S1–S6/H1–H5 在 w0 与 w1 的 ret3600 中位全部为负（0/11 为正），说明慢热后追入没有正收益证据；B 2 只回撤 −85.8%，D3 部分已回撤 84%–85%。",
+        "无引擎 A/B、无退出设计、无正向前向证据。"
+      ],
+      "profitSourceAndExitAssessment": {
+        "bTokensBlockedNotExecuted": true,
+        "aBucketCount": 0,
+        "d3Count": 6,
+        "bBucketDrawdownMedianPct": -85.79,
+        "bBucketDrawdownLe50": 2,
+        "bBucketDrawdownLe80": 2,
+        "d3DrawdownMedianPct": 0,
+        "engineAB": {
+          "performed": false,
+          "result": null,
+          "reason": "未形成可事前计算且跨窗有正证据的新 pointType 提案 → 不触发引擎 A/B"
+        },
+        "lateEntryForwardEvidence": {
+          "note": "既有 late-entry 候选 S1–S6/H1–H5 在 w0/w1 前向收益；与慢热/低活跃后追入相关，全部 ret3600 中位为负",
+          "summary": {
+            "w0_ret3600_med_min": -49.4,
+            "w0_ret3600_med_max": -19.4,
+            "w1_ret3600_med_min": -51.7,
+            "w1_ret3600_med_max": -16.9,
+            "positiveRet3600MedConditions": [],
+            "w0_ret3600_posPct_range": [
+              18.8,
+              40
+            ],
+            "w1_ret3600_posPct_range": [
+              22.1,
+              37.2
+            ],
+            "note": "11 条候选条件在 w0 与 w1 的 ret3600 中位全部为负；ret300 多数为负，仅 H5 w0 +3.2% 等个别正值；说明「慢热后追入」在近两窗无前向正收益证据。"
+          },
+          "detailsRef": "review/shape-viability-evidence.json#lateEntryForwardEvidence（或 logs/gd-miss-20261220-t424b/scan-r1-w0/w1.json）"
+        }
+      },
+      "futureConditions": [
+        "在 182 对 D3 6 只与 B 2 只做 fire 帧因子重放，逐条定位 7 条有效买腿失配子句；不得把主题/叙事标签当链上因子。",
+        "若修 late-entry：用 w0/w1 已否证的 S1–S6/H1–H5 作为反面基线，必须找到新的买点前 as-of 链上特征，使 w0/w1 3600s 前向收益中位转正、正收益占比显著提升，并在独立窗口/留出样本验证。",
+        "若新类型：最小样本需跨 w0/w1 合计 ≥20–30 只独立票（每窗 ≥10 只，当前 w0=1）、且与现有类型零命中不矛盾；须有可编码的链上慢热因子（如早期活跃度斜率/持币增长/价格阶梯 as-of），禁止主题层键。",
+        "须完成全信号静态审计 + 五窗引擎 A/B（近期 w0/w1 不回归、右尾保护通过）及退出设计；当前状态：未验证/不能立项，留 backlog 观察。"
+      ],
+      "evidenceSources": [
+        "logs/strategy-loop/loop-20261220-0709Z/findings/golden-dog.json#shapeProfiles",
+        "logs/strategy-loop/loop-20261220-0709Z/findings/golden-dog.json#newShapes",
+        "logs/strategy-loop/loop-20261220-0709Z/findings/golden-dog.json#goldenDogBlockDetails",
+        "logs/strategy-loop/loop-20261220-0709Z/golden-dog-w0/golden-dogs.json",
+        "logs/strategy-loop/loop-20261220-0709Z/golden-dog-w1/golden-dogs.json",
+        "logs/strategy-loop/loop-20261220-0709Z/golden-block-w0.json",
+        "logs/strategy-loop/loop-20261220-0709Z/golden-block-w1.json",
+        "logs/strategy-loop/loop-20261220-0709Z/golden-shapes-w0.json",
+        "logs/strategy-loop/loop-20261220-0709Z/golden-shapes-w1.json",
+        "logs/gd-miss-20261220-t424b/scan-r1-w0.json",
+        "logs/gd-miss-20261220-t424b/scan-r1-w1.json"
+      ]
+    },
+    "choppy_wave": {
+      "id": "choppy_wave",
+      "name": "震荡上行（回撤大/方向反复）",
+      "description": "震荡剧烈上行样本（n=1）：冲高 53% 回撤后再冲高，最后基本回吐。 首60s 中位 ~84 笔（买 55/卖 29、买额 8.33 BNB/卖 4.41 BNB、58 钱包、42 块，60s +139.3%）；样本仅 1 只（ONE，w1 B，+523%）。",
+      "decision": "不立项",
+      "decisionCategory": "不落-已否决（不立项）",
+      "oneLineStrongestEvidence": "n=1（仅 w1 ONE，B 桶 +523.18%），7 条信号分属 3 个现有类型、被 15 条既有臂共拦且 0 sole；末价较峰值回撤 −84.8%、finalGain −5.5%，无独立机制/样本/正收益证据，不能立项。",
+      "sampleAndDistribution": {
+        "n": 1,
+        "shareOfAllGoldenPct": 0.7,
+        "windowDistribution": {
+          "w0": 0,
+          "w1": 1
+        },
+        "bucketDistribution": {
+          "A": 0,
+          "B": 1,
+          "C": 0,
+          "D3": 0,
+          "note": "C=0（过门未成交）全两窗；D4=0（无重放命中未成交）全两窗"
+        },
+        "d3ShareOfAllD3Pct": 0,
+        "bShareOfAllBPct": 1.3,
+        "aShareOfAllAPct": 0,
+        "platformDistribution": {
+          "flap": 1
+        },
+        "byWindow": {
+          "w0": {
+            "n": 0,
+            "A": 0,
+            "B": 0,
+            "D3": 0,
+            "ApointTypes": {},
+            "BpointTypes": {},
+            "Bprimary": {},
+            "Bsole": {}
+          },
+          "w1": {
+            "n": 1,
+            "A": 0,
+            "B": 1,
+            "D3": 0,
+            "ApointTypes": {},
+            "BpointTypes": {
+              "mm_early_confirm": 1,
+              "market_maker_regular_pit": 3,
+              "high_hold_retail": 3
+            },
+            "Bprimary": {
+              "mm_double_giant_block": 4,
+              "high_hold_60s_band": 2,
+              "high_hold_peak_dry": 1
+            },
+            "Bsole": {}
+          }
+        },
+        "bBlocking": {
+          "bTokenCount": 1,
+          "bSignalCount": 7,
+          "signalPointTypes": {
+            "market_maker_regular_pit": 3,
+            "high_hold_retail": 3,
+            "mm_early_confirm": 1
+          },
+          "primaryArmsBySignal": {
+            "mm_double_giant_block": 4,
+            "high_hold_60s_band": 2,
+            "high_hold_peak_dry": 1
+          },
+          "soleArmsBySignal": {},
+          "anyArmsBySignal": {
+            "mm_double_giant_block": 4,
+            "mm_burst_then_dry": 4,
+            "high_hold_60s_band": 3,
+            "high_hold_holder_shrink": 3,
+            "mm_exact_roundtrip": 3,
+            "mm_big_block_buy": 3,
+            "mm_low_block_liquidity": 3,
+            "high_hold_ma60_deep_fall": 2,
+            "mm_holder_recent4_weak": 2,
+            "mm_post_peak_dry": 1,
+            "mm_holder_fast_drawdown_rebound": 1,
+            "mm_pulse_leg": 1
+          },
+          "anySoleTokenCount": 0,
+          "note": "B 桶全部 primaryGate=fp（统一因子门层显式激活臂）；sole=该信号 blockedGates 仅 1 臂（单臂放宽可放行该条信号，不等于整票放行）"
+        },
+        "d3": {
+          "count": 0,
+          "replayHitsEmptyCount": 0,
+          "tickCountMedian": null,
+          "tickCountRange": [
+            null,
+            null
+          ],
+          "note": "在实验有效激活的 7 条买腿 condition 上重放零命中（replayHits=[]）；主包 11 条买腿中 P21/P22/P23/P32 4 条未激活不参与重放"
+        }
+      },
+      "representativeTokens": [
+        {
+          "windowKey": "w1",
+          "bucket": "B",
+          "sub": null,
+          "symbol": "ONE",
+          "address": "0x3160de2203470e41e10e4df84272d75c4e6a7777",
+          "maxChangePct": 523.18,
+          "tag": "最高涨幅",
+          "first60s": {
+            "ticks": 84,
+            "buyTrades": 55,
+            "sellTrades": 29,
+            "buyBnb": 8.32607,
+            "sellBnb": 4.408849,
+            "wallets": 58,
+            "blocks": 42,
+            "tradesPerBlock": 2,
+            "firstBlockBuyWallets": 1,
+            "firstBlockBuyBnb": 0.2,
+            "changePct": 139.27,
+            "maxRisePct": 161.57
+          },
+          "trend": {
+            "durationSec": 253485,
+            "timeToPeakSec": 151,
+            "maxGainPct": 523.18,
+            "finalGainPct": -5.51,
+            "drawdownFromPeakPct": -84.84,
+            "bars1mCount": 60,
+            "upBarsBeforePeak": 2,
+            "downBarsBeforePeak": 1,
+            "maxConsecutiveUp": 2,
+            "maxDrawdownBeforePeakPct": 53.56,
+            "pullbackCount20": 1,
+            "secondLeg": false,
+            "bars5mCount": 27,
+            "peakBar5m": 0
+          },
+          "B": {
+            "signalCount": 7,
+            "primaryArms": [
+              "high_hold_60s_band",
+              "mm_double_giant_block",
+              "high_hold_peak_dry"
+            ],
+            "soleArms": [],
+            "allBlockedArms": [
+              "high_hold_60s_band",
+              "high_hold_ma60_deep_fall",
+              "high_hold_holder_shrink",
+              "mm_double_giant_block",
+              "mm_burst_then_dry",
+              "mm_post_peak_dry",
+              "mm_holder_fast_drawdown_rebound",
+              "mm_pulse_leg",
+              "mm_exact_roundtrip",
+              "mm_big_block_buy",
+              "mm_low_block_liquidity",
+              "mm_holder_stall",
+              "mm_holder_recent4_weak",
+              "high_hold_peak_dry",
+              "high_hold_mean180_premium"
+            ],
+            "singleArmReleaseAll": false
+          },
+          "soleNote": "无 sole 信号（全部为多臂共拦；单臂放宽不放行）"
+        }
+      ],
+      "first60Seconds": {
+        "metrics": {
+          "ticks": {
+            "med": 84,
+            "p25": 84,
+            "p75": 84,
+            "min": 84,
+            "max": 84
+          },
+          "buyTrades": {
+            "med": 55,
+            "p25": 55,
+            "p75": 55,
+            "min": 55,
+            "max": 55
+          },
+          "sellTrades": {
+            "med": 29,
+            "p25": 29,
+            "p75": 29,
+            "min": 29,
+            "max": 29
+          },
+          "buyBnb": {
+            "med": 8.326,
+            "p25": 8.326,
+            "p75": 8.326,
+            "min": 8.326,
+            "max": 8.326
+          },
+          "sellBnb": {
+            "med": 4.409,
+            "p25": 4.409,
+            "p75": 4.409,
+            "min": 4.409,
+            "max": 4.409
+          },
+          "wallets": {
+            "med": 58,
+            "p25": 58,
+            "p75": 58,
+            "min": 58,
+            "max": 58
+          },
+          "blocks": {
+            "med": 42,
+            "p25": 42,
+            "p75": 42,
+            "min": 42,
+            "max": 42
+          },
+          "tradesPerBlock": {
+            "med": 2,
+            "p25": 2,
+            "p75": 2,
+            "min": 2,
+            "max": 2
+          },
+          "firstBlockBuyWallets": {
+            "med": 1,
+            "p25": 1,
+            "p75": 1,
+            "min": 1,
+            "max": 1
+          },
+          "firstBlockBuyBnb": {
+            "med": 0.2,
+            "p25": 0.2,
+            "p75": 0.2,
+            "min": 0.2,
+            "max": 0.2
+          },
+          "changePct": {
+            "med": 139.27,
+            "p25": 139.27,
+            "p75": 139.27,
+            "min": 139.27,
+            "max": 139.27
+          },
+          "maxRisePct": {
+            "med": 161.57,
+            "p25": 161.57,
+            "p75": 161.57,
+            "min": 161.57,
+            "max": 161.57
+          }
+        },
+        "byBucket": {
+          "B": {
+            "n": 1,
+            "ticksMed": 84,
+            "buyTradesMed": 55,
+            "sellTradesMed": 29,
+            "buyBnbMed": 8.33,
+            "sellBnbMed": 4.41,
+            "tradesPerBlockMed": 2,
+            "firstBlockBuyWalletsMed": 1,
+            "firstBlockBuyBnbMed": 0.2,
+            "walletsMed": 58,
+            "blocksMed": 42,
+            "changePctMed": 139.27,
+            "maxRisePctMed": 161.57,
+            "maxGainPctMed": 523.18,
+            "finalGainPctMed": -5.51,
+            "drawdownMed": -84.84,
+            "drawdownEq0": 0,
+            "ddLe50": 1,
+            "ddLe80": 1,
+            "timeToPeakMed": 151,
+            "pullbackMed": 53.56,
+            "secondLegCount": 0
+          }
+        }
+      },
+      "kline1m": {
+        "bars1mCount": {
+          "med": 60,
+          "p25": 60,
+          "p75": 60,
+          "min": 60,
+          "max": 60
+        },
+        "peakBar1m": {
+          "med": 2,
+          "p25": 2,
+          "p75": 2,
+          "min": 2,
+          "max": 2
+        },
+        "upBarsBeforePeak": {
+          "med": 2,
+          "p25": 2,
+          "p75": 2,
+          "min": 2,
+          "max": 2
+        },
+        "downBarsBeforePeak": {
+          "med": 1,
+          "p25": 1,
+          "p75": 1,
+          "min": 1,
+          "max": 1
+        },
+        "maxConsecutiveUp": {
+          "med": 2,
+          "p25": 2,
+          "p75": 2,
+          "min": 2,
+          "max": 2
+        },
+        "maxDrawdownBeforePeakPct": {
+          "med": 53.56,
+          "p25": 53.56,
+          "p75": 53.56,
+          "min": 53.56,
+          "max": 53.56
+        },
+        "pullbackCount20": {
+          "med": 1,
+          "p25": 1,
+          "p75": 1,
+          "min": 1,
+          "max": 1
+        },
+        "secondLegCount": 0,
+        "timeToPeakSec": {
+          "med": 151,
+          "p25": 151,
+          "p75": 151,
+          "min": 151,
+          "max": 151
+        },
+        "byBucket": {
+          "B": {
+            "n": 1,
+            "ticksMed": 84,
+            "buyTradesMed": 55,
+            "sellTradesMed": 29,
+            "buyBnbMed": 8.33,
+            "sellBnbMed": 4.41,
+            "tradesPerBlockMed": 2,
+            "firstBlockBuyWalletsMed": 1,
+            "firstBlockBuyBnbMed": 0.2,
+            "walletsMed": 58,
+            "blocksMed": 42,
+            "changePctMed": 139.27,
+            "maxRisePctMed": 161.57,
+            "maxGainPctMed": 523.18,
+            "finalGainPctMed": -5.51,
+            "drawdownMed": -84.84,
+            "drawdownEq0": 0,
+            "ddLe50": 1,
+            "ddLe80": 1,
+            "timeToPeakMed": 151,
+            "pullbackMed": 53.56,
+            "secondLegCount": 0
+          }
+        }
+      },
+      "kline5mAndLongTerm": {
+        "bars5mCount": {
+          "med": 27,
+          "p25": 27,
+          "p75": 27,
+          "min": 27,
+          "max": 27
+        },
+        "peakBar5m": {
+          "med": 0,
+          "p25": 0,
+          "p75": 0,
+          "min": 0,
+          "max": 0
+        },
+        "durationSec": {
+          "med": 253485,
+          "p25": 253485,
+          "p75": 253485,
+          "min": 253485,
+          "max": 253485
+        },
+        "ticksTotal": {
+          "med": 926,
+          "p25": 926,
+          "p75": 926,
+          "min": 926,
+          "max": 926
+        },
+        "maxGainPct": {
+          "med": 523.18,
+          "p25": 523.18,
+          "p75": 523.18,
+          "min": 523.18,
+          "max": 523.18
+        },
+        "finalGainPct": {
+          "med": -5.51,
+          "p25": -5.51,
+          "p75": -5.51,
+          "min": -5.51,
+          "max": -5.51
+        },
+        "drawdownFromPeakPct": {
+          "med": -84.84,
+          "p25": -84.84,
+          "p75": -84.84,
+          "min": -84.84,
+          "max": -84.84
+        },
+        "post60ToPeakSec": {
+          "med": 91,
+          "p25": 91,
+          "p75": 91,
+          "min": 91,
+          "max": 91
+        },
+        "post60PriceGainToPeakPct": {
+          "med": 160.45,
+          "p25": 160.45,
+          "p75": 160.45,
+          "min": 160.45,
+          "max": 160.45
+        },
+        "byBucket": {
+          "B": {
+            "n": 1,
+            "ticksMed": 84,
+            "buyTradesMed": 55,
+            "sellTradesMed": 29,
+            "buyBnbMed": 8.33,
+            "sellBnbMed": 4.41,
+            "tradesPerBlockMed": 2,
+            "firstBlockBuyWalletsMed": 1,
+            "firstBlockBuyBnbMed": 0.2,
+            "walletsMed": 58,
+            "blocksMed": 42,
+            "changePctMed": 139.27,
+            "maxRisePctMed": 161.57,
+            "maxGainPctMed": 523.18,
+            "finalGainPctMed": -5.51,
+            "drawdownMed": -84.84,
+            "drawdownEq0": 0,
+            "ddLe50": 1,
+            "ddLe80": 1,
+            "timeToPeakMed": 151,
+            "pullbackMed": 53.56,
+            "secondLegCount": 0
+          }
+        },
+        "tst": "末端回撤 drawdownFromPeakPct = 末 tick 价 ÷ 峰值价 −1×100；B 多只能看到完整冲高后回吐；D3 中不少票末 tick 即峰值（drawdown=0），不能当作「未回吐」证据"
+      },
+      "existingCoverageAndRelation": {
+        "aBucketBoughtPointTypes": {},
+        "bSignalPointTypes": {
+          "market_maker_regular_pit": 3,
+          "high_hold_retail": 3,
+          "mm_early_confirm": 1
+        },
+        "bPrimaryArmsTop": {
+          "mm_double_giant_block": 4,
+          "high_hold_60s_band": 2,
+          "high_hold_peak_dry": 1
+        },
+        "bSoleArmsTop": {},
+        "relationSummary": "不是新对象：ONE 同时有 mm_early_confirm(1)/market_maker_regular_pit(3)/high_hold_retail(3) 共 7 条信号，主拒 mm_double_giant_block(4)/high_hold_60s_band(2)/high_hold_peak_dry(1)，全部 7 条均为多臂共拦且无 sole（allBlockedArms 15 条臂）。"
+      },
+      "criteria": [
+        {
+          "id": "C1",
+          "name": "买点前可计算且可编码的链上特征（链上真实数据，非事后标签）",
+          "status": "部分满足",
+          "evidence": "现有回撤/动量键（mcapFromPeakPct、chg5/30/60Pct、priceMa60SlopePct 等）部分可用，但「峰前最大回撤 53.6% + 方向反复」需新建 as-of 因子（newShapes 标 to_build）；n=1 无法验证。"
+        },
+        {
+          "id": "C2",
+          "name": "样本足够（不止一两张，分桶后仍能支撑）",
+          "status": "不满足",
+          "evidence": "n=1（仅 w1 ONE，占 0.7%），A 0 / B 1 / D3 0；无统计意义。"
+        },
+        {
+          "id": "C3",
+          "name": "跨窗同向（近期 w0/w1 可复现，且收益方向一致）",
+          "status": "不满足",
+          "evidence": "仅 w1 单票，w0 无样本，无法跨窗同向验证。"
+        },
+        {
+          "id": "C4",
+          "name": "与现有 pointType 差异清楚（新对象或同一对象的新点位，不冲突/不重复）",
+          "status": "不满足",
+          "evidence": "已被现有类型覆盖：ONE 有 mm_early_confirm/market_maker_regular_pit/high_hold_retail 三类共 7 条信号；被既有 15 条保护臂共拦、无 sole；不存在独立对象差异。"
+        },
+        {
+          "id": "C5",
+          "name": "有盈利来源与可设计的退出（非个别事后赢家，不依赖买点后信息）",
+          "status": "不满足",
+          "evidence": "末价较峰值回撤 −84.8%、finalGainPct −5.5%；B 被拦未成交；无引擎 A/B、无正向前向或退出设计证据。"
+        }
+      ],
+      "whyNotProject": [
+        "样本仅 1 只（w1 ONE），无法形成任何统计证据或跨窗同向结论。",
+        "已被现有类型与保护臂覆盖：7 条信号来自 3 个既有类型，15 条臂共拦且无 sole，单臂放宽不放行。",
+        "价格表现：maxGain +523.18% 后末价 −84.8% 回吐、finalGain −5.5%，不是正收益候选；无引擎 A/B。"
+      ],
+      "profitSourceAndExitAssessment": {
+        "bTokensBlockedNotExecuted": true,
+        "aBucketCount": 0,
+        "d3Count": 0,
+        "bBucketDrawdownMedianPct": -84.84,
+        "bBucketDrawdownLe50": 1,
+        "bBucketDrawdownLe80": 1,
+        "d3DrawdownMedianPct": null,
+        "engineAB": {
+          "performed": false,
+          "result": null,
+          "reason": "未形成可事前计算且跨窗有正证据的新 pointType 提案 → 不触发引擎 A/B"
+        },
+        "lateEntryForwardEvidence": null
+      },
+      "futureConditions": [
+        "需至少跨 w0/w1 合计 ≥10–20 只独立票（且每窗有样本）才可重新评估该形态；当前 n=1 仅留档 backlog。",
+        "若升级：需建立买点前 as-of「振荡/回撤/方向切换」因子，并与现有 3 类型/15 臂保护边界区分清楚。",
+        "须给出正向前向收益、退出设计与全信号静态 + 五窗引擎 A/B 证据；当前均无。"
+      ],
+      "evidenceSources": [
+        "logs/strategy-loop/loop-20261220-0709Z/findings/golden-dog.json#shapeProfiles",
+        "logs/strategy-loop/loop-20261220-0709Z/findings/golden-dog.json#newShapes",
+        "logs/strategy-loop/loop-20261220-0709Z/findings/golden-dog.json#goldenDogBlockDetails",
+        "logs/strategy-loop/loop-20261220-0709Z/golden-dog-w0/golden-dogs.json",
+        "logs/strategy-loop/loop-20261220-0709Z/golden-dog-w1/golden-dogs.json",
+        "logs/strategy-loop/loop-20261220-0709Z/golden-block-w0.json",
+        "logs/strategy-loop/loop-20261220-0709Z/golden-block-w1.json",
+        "logs/strategy-loop/loop-20261220-0709Z/golden-shapes-w0.json",
+        "logs/strategy-loop/loop-20261220-0709Z/golden-shapes-w1.json",
+        "logs/gd-miss-20261220-t424b/scan-r1-w0.json",
+        "logs/gd-miss-20261220-t424b/scan-r1-w1.json"
+      ]
+    }
+  },
+  "summary": {
+    "totalShapes": 6,
+    "decisions": {
+      "不立项": 6
+    },
+    "criteriaMetAll": 0,
+    "engineABPerformed": false,
+    "strongestCommonReasons": [
+      "形态均为全历史 1m/5m K 线事后分型：定义性特征（多段拉升次数/峰值时点/低回撤爬升/慢热斜率）不是 fire 帧 as-of FA 键，或依赖事后峰值时长。",
+      "D3 39 只全部 replayHits=[]（7 条有效激活买腿零命中），B 75 只全部由既有类型触发后被既有 fp 显式保护臂拦截（primaryGate 恒 fp），A 25 只已由既有类型买入；6 形态横跨 A/B/D3（choppy_wave 仅 B 1 只），不构成新的可交易对象。",
+      "无任何形态有正向前向收益/退出设计/五窗引擎 A/B：B 桶被拦未成交且多数高回撤，D3 零信号，既有 late-entry S1–S6/H1–H5 在 w0/w1 的 3600s 前向收益中位全部为负。",
+      "既有门臂的保护净值已有全信号静态/引擎证据（GD-IP-1..6 / T403 / T424b / T317 续八等），金狗正样本不能作为放宽或新建类型的充分依据。"
+    ]
+  }
+}

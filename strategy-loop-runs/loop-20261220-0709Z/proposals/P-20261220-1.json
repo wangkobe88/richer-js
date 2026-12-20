@@ -1,0 +1,184 @@
+{
+  "id": "P-20261220-1",
+  "source": "factor_filter",
+  "type": "gate_arm",
+  "targetType": "high_hold_retail",
+  "title": "高点站住新增显式激活臂 high_hold_sell_tick_heavy（buyCountRatioPct <= 56.71 拒）",
+  "mechanism": "buyCountRatioPct=全量 tick 买笔数占比。高点站住票在横盘时若买笔占比 ≤56.71%（卖单笔数多于买单笔数），说明高位盘口笔数层面由卖压主导——散户户/前期获利盘在借横盘分批派发，买盘笔数接不住；KEEP（>56.71%）买笔占多数，横盘有真实买盘维持。可事前识别：FA 既有键 buyCountRatioPct（全量 tick 计数比，fire 因子表直取；tradeCount=0 → null fail-open）。与现有臂关系：wash_wallet_cluster 用 buyCountRatioPct>80 且双向成交钱包≥4（高买笔+对倒），本臂取相反低尾、不共线；mm_low_block_liquidity 仅用 buyCountRatioPct>=73.9 作豁免（普通做市币），HHR 不激活。失效边界：w2 DROP 为弱正（10 回合 ROI +3.38% / +0.0676B），其余 4/5 窗 DROP 负；近期仅 7 回合。",
+  "change": {
+    "files": [
+      "src/market-analysis/factor-pre-buy-check.js",
+      "src/market-analysis/point-type-router.js",
+      "src/web/services/experiment_signals.js（信号页镜像，如落）"
+    ],
+    "armName": "high_hold_sell_tick_heavy",
+    "condition": "buyCountRatioPct <= 56.71（键缺席 / null / 非有限数 fail-open 不命中）",
+    "threshold": "56.71（相邻 56.43 同向，阈值平台 56.4~56.7）",
+    "newFAKeys": [],
+    "policyActivation": [
+      "high_hold_retail.policy.factorCheckArmActivate 末位追加"
+    ],
+    "sameTextRequired": false,
+    "mainPackChange": false,
+    "notes": "仅新增显式激活臂；不碰主包/类型判据；零新 FA 键；键源 fire 因子表透传；null fail-open（tradeCount=0 无证据不放行拦截）。仅 HHR policy 激活（当前基线实验激活 HHR）。单测覆盖真值表/56.71 恰线/null fail-open/仅 HHR 激活/门行/版本断言/镜像。",
+    "unitTests": [
+      "新增 test/_test_high_hold_sell_tick_heavy_arm.cjs（真值表、56.71 恰线、null fail-open 与 wash_wallet_cluster 不共线断言、仅 HHR 激活、门行三元组）",
+      "同步 PT/FP 版本断言、GATE_ARM_CODES/ACTIVATION_ONLY_ARM_CODES、门行偏移与 HHR policy 计数测试"
+    ]
+  },
+  "staticEvidence": {
+    "analysisFile": "logs/strategy-loop/loop-20261220-0709Z/analysis.json",
+    "drop": {
+      "n": 28,
+      "wins": 10,
+      "winRatePct": 35.71,
+      "roiPct": -6.8,
+      "pnlBnb": -0.380527,
+      "costBnb": 5.6
+    },
+    "keep": {
+      "n": 113,
+      "wins": 55,
+      "winRatePct": 48.67,
+      "roiPct": 21.31,
+      "pnlBnb": 4.816905,
+      "costBnb": 22.6
+    },
+    "deltaRoiPt": 5.58,
+    "windowsDropNegative": 4,
+    "windowsWithDrop": 5,
+    "windows": [
+      {
+        "windowKey": "w0",
+        "dropN": 1,
+        "winRatePct": 0,
+        "roiPct": -11.26,
+        "pnlBnb": -0.022521,
+        "baselineRoiPct": -3.79
+      },
+      {
+        "windowKey": "w1",
+        "dropN": 6,
+        "winRatePct": 16.67,
+        "roiPct": -16.57,
+        "pnlBnb": -0.198888,
+        "baselineRoiPct": 0.45
+      },
+      {
+        "windowKey": "w2",
+        "dropN": 10,
+        "winRatePct": 70,
+        "roiPct": 3.38,
+        "pnlBnb": 0.067562,
+        "baselineRoiPct": 7.57
+      },
+      {
+        "windowKey": "w3",
+        "dropN": 6,
+        "winRatePct": 16.67,
+        "roiPct": -9.22,
+        "pnlBnb": -0.110605,
+        "baselineRoiPct": 19.99
+      },
+      {
+        "windowKey": "w4",
+        "dropN": 5,
+        "winRatePct": 20,
+        "roiPct": -11.61,
+        "pnlBnb": -0.116075,
+        "baselineRoiPct": 35.69
+      }
+    ],
+    "recent": {
+      "windowKeys": [
+        "w0",
+        "w1"
+      ],
+      "nRounds": 39,
+      "baseline": {
+        "n": 39,
+        "wins": 15,
+        "winRatePct": 38.46,
+        "roiPct": -1.4,
+        "pnlBnb": -0.109211,
+        "costBnb": 7.8
+      },
+      "drop": {
+        "n": 7,
+        "wins": 1,
+        "winRatePct": 14.29,
+        "roiPct": -15.81,
+        "pnlBnb": -0.221409,
+        "costBnb": 1.4
+      },
+      "keep": {
+        "n": 32,
+        "wins": 14,
+        "winRatePct": 43.75,
+        "roiPct": 1.75,
+        "pnlBnb": 0.112198,
+        "costBnb": 6.4
+      },
+      "deltaRoiPt": 3.15,
+      "dropN": 7,
+      "keepN": 32,
+      "windowsDropNegative": 2
+    },
+    "top5Drop": 0,
+    "bigWinnerDrop": 0,
+    "permutationP": 0.0033,
+    "permutationNote": "候选级置换 300 次（下限地板值）；本型 masksTested=44722 / 270 键，未做全族 max-stat 校准",
+    "ledgerMentions": 8,
+    "ledgerCaution": false,
+    "inSample": true,
+    "note": "静态仅线索；近期窗口 w0/w1 为主判据。近期 DROP 仅 7 回合；top5/bigWinner 零误伤是其相对优势。"
+  },
+  "priority": "secondary_candidate",
+  "reviewFlags": [
+    "recent_drop_n7"
+  ],
+  "createdBy": "loop-pointtype-analyst",
+  "runId": "loop-20261220-0709Z",
+  "findingFile": "logs/strategy-loop/loop-20261220-0709Z/findings/pointtype-high_hold_retail.json",
+  "schemaVersion": 1,
+  "status": "skeptic_rejected",
+  "createdAt": "2026-12-20T07:33:07.243Z",
+  "updatedAt": "2026-12-20T07:37:08.937Z",
+  "skepticVerdict": {
+    "schemaVersion": 1,
+    "agent": "loop-onchain-skeptic",
+    "runId": "loop-20261220-0709Z",
+    "stage": "pre_ab",
+    "proposalId": "P-20261220-1",
+    "verdict": "revise",
+    "flags": [
+      "mechanism_weak",
+      "multiple_testing",
+      "recent_thin_sample",
+      "thin_sample",
+      "other:mechanism_text_mismatch",
+      "other:threshold_plateau_narrow",
+      "other:recent_improvement_only_w1",
+      "other:wrong_mirror_path"
+    ],
+    "summary": "不批准进入 A/B：候选属 in-sample L1 线索且实现形式基本合规（零新 FA 键、仅 HHR policy 显式激活、不碰触发腿、buyCountRatioPct 在 processTick 价格段无条件累计=实盘 fire 帧可得、top5/大赢家零误伤、无前视、未命中已否证清单），但存在三处硬伤：①机制卡与因子口径不符——buyCountRatioPct 是持仓全生命周期 tick 计数比，≤56.71 时买单仍占 56.71% 多数（卖笔约 43.3%），并非提案所称「卖单笔数多于买单笔数」也非「横盘时」近窗比；②统计上属本类型第 3 轮全空间扫描（44,722 掩码/270 键/141 回合），候选级置换 p=0.0033 只是 300 次下限且非全族 max-stat，而 T403/T411 两轮已证同池全空间扫描无显著（T411 null max ΔROI 中位 +19.07pt/p95 +23.10pt，本候选 ΔROI 仅 +5.58pt），远低于随机扫线典型最大值；③近期（w0/w1）DROP 仅 7 回合（w0 仅 1、w1 6），w0 过滤后 KEEP 仍 −3.33% ROI、近期 KEEP +1.75% 仍低于约 7% 链上磨损，不足以支撑近期改善结论（recent_thin_sample）。另阈值平台仅 56.4~56.7（0.3pt）偏窄、信号页镜像文件路径写错。仍允许按 requiredChanges 补齐后复核，A/B 须以 w0/w1 为主判据。",
+    "requiredChanges": [
+      "修正机制卡（mechanism）：buyCountRatioPct 是 FA 全生命周期 tick 计数比 state.buyCount/state.tradeCount×100（processTick 顶部无条件累计，toFixed(2)），≤56.71% 时买单笔数仍多于卖单笔数（约 56.7% vs 43.3%），不能在机制里写成「卖单笔数多于买单笔数」，也不能写成「横盘时」近窗比；须按真实口径重写「谁在买/谁在卖/为什么高点站住票买笔占比偏低会亏」，并补 HHR 141 回合池内该键的分布分位与 56.71 所处位置（是否天然空档/低尾）及命中票样本形态。",
+      "补齐统计校准：在提案中明确本候选为 HHR 同池第 3 轮全空间扫描（T403 37,135 切分、T411 34,556 掩码的置换校准均无显著；T411 null max ΔROI 中位 +19.07pt/p95 +23.10pt，本候选 ΔROI +5.58pt 低于随机最大值中位），permutationP=0.0033 为候选级 300 次置换地板值、非全族 max-stat，不得作为显著性证据；须补全族 max-stat 置换 p 值或明确按 in-sample 线索降级表述，并补阈值敏感性曲线（当前平台仅 56.4~56.7=0.3pt，相邻 56.43 已降至 ΔROI 5.08/recent 2.02），证明不是窄缝过拟合。",
+      "近期窗口表述与 A/B 预注册：staticEvidence.recent 字段齐全但 DROP 仅 7 回合（w0=1/w1=6），且 w0 过滤后 KEEP ROI 仍为 −3.33%、近期 KEEP 仅 +1.75%（低于链上磨损），近期改善实际仅来自 w1 的 6 回合；须标注 recent_thin_sample、不得以该样本宣称近期改善成立，并在提案写明 A/B 以 w0/w1 为主判据（近期改善窗数、单窗 ROI 回落上限，近期不改善即否决），A/B 须核对 HHR 注册表 active:false 而基线实验显式激活的激活表一致性（仅差该臂）。",
+      "修正 change.files：src/web/services/experiment_signals.js 不存在，信号页镜像实际为 src/web/static/js/experiment_signals.js（并同步模板 ?v= bump）。",
+      "补门臂归因与重叠说明：新臂追加在 high_hold_retail.policy.factorCheckArmActivate 末位，须说明门行/metadata 可识别（primary/sole）及与既有 11 条 HHR 臂的 signal 级重叠；已核对既有 11 臂无 buyCountRatioPct 引用、wash_wallet_cluster 为 >80 高尾且 HHR 不激活，不构成方向共线。"
+    ],
+    "evidenceChecked": [
+      "plugins/strategy-loop/agents/loop-onchain-skeptic.md、docs/agent-playbooks/loop-onchain-skeptic.md、plugins/strategy-loop/skills/daily/references/agent-contracts.md、docs/链上量化交易方法论.md（§0.3/§2.3/§4/§6/§9/§10）",
+      "logs/strategy-loop/loop-20261220-0709Z/proposals/P-20261220-1.json、findings/pointtype-high_hold_retail.json、analysis.json（factorScan.perType.high_hold_retail：n=141、keysScanned=270、masksTested=44722、candidate buyCountRatioPct low 56.71 drop 28/35.71%/-6.8% vs keep 113/48.67%/+21.31%、deltaRoiPt 5.58=keep-baseline、recent drop 7/-15.81%、keep 32/43.75%/+1.75%、deltaRoiPt 3.15、顶部 25 候选对比 launchBundleClusterSharePct/relTrades60s/actTotalBnb90s/buyVolumeBnbExSybil 等）",
+      "src/services/FourMemeFactorAggregator.js:2397-2398（tradeCount/buyCount 在 processTick 顶部全量 tick 无条件自增）与 :9946-9947（buyCountRatioPct=state.buyCount/state.tradeCount*100 toFixed(2)，tradeCount=0→null）→ 实盘 fire 帧价格段可得、无前视",
+      "src/market-analysis/point-type-router.js POINT_TYPES high_hold_retail：active:false、policy.factorCheckArms=skip、factorCheckArmActivate 11 条臂（无 buyCountRatioPct）；src/market-analysis/factor-pre-buy-check.js armWashWalletCluster 仅 buyCountRatioPct>80 ∧ washWalletCount>=4；逐臂核对 11 臂均不引用 buyCountRatioPct",
+      "docs/交易策略改进与Case台账.md：T253/FP49 wash_wallet_cluster（buyCountRatioPct>80 高尾）、旧 3 窗 v88 团伙形状研究（买笔占比线降到 75 也无用，非 HHR 直接否证）、T317 系列、T403（HHR 389 特征/37,135 切分/8.6 万区间，置换校准单阈值候选观测 93 vs 随机均值 162±69，块区间 1606 vs 1332，无统计显著）、T411（HHR 466 键/34,556 掩码，置换 p≈0.18，null max ΔROI 中位 +19.07pt/p95 +23.10pt，无单因子通过多重检验）、T424 续二/T430（新五窗基线）",
+      "docs/当前最优买卖策略.md、docs/金狗Case集合台账.md（buyCountRatioPct 检索：无 HHR 已否证/别重提命中；mm_low_block_liquidity 仅以 buyCountRatioPct>=73.9 作普通做市币豁免）",
+      "本地文件核对：src/web/services/experiment_signals.js 不存在；信号页镜像为 src/web/static/js/experiment_signals.js",
+      "近期逐窗复算：w0 17 回合（drop 1，-11.26%；keep 16 回合 ROI −3.33%）、w1 22 回合（drop 6，-16.57%；keep 16 回合 ROI +6.83%）"
+    ],
+    "reviewedAt": "2026-12-20T07:35:00Z"
+  }
+}

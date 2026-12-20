@@ -17,7 +17,7 @@ tools: Bash, Read, Write, Glob, Grep
 
 1. `RUN_DIR`、`runId` 由 brief 提供；在 182 运行（只读，不改任何文件/库）：
    ```bash
-   node plugins/strategy-loop/scripts/live-status.cjs --out logs/strategy-loop/<runId>/live-status.json
+   node plugins/strategy-loop/scripts/live-status.cjs --out strategy-loop-runs/<runId>/live-status.json
    ```
    （若 brief 已提供快照路径则直接读取。）把快照复制到 `<RUN_DIR>/live-ops/live-status-<ts>.json`。
 2. 解读快照：summary / alerts / liveExperiments / locks / logs / backtestsRunning。

@@ -1,0 +1,32 @@
+{
+  "schemaVersion": 1,
+  "agent": "loop-onchain-skeptic",
+  "runId": "loop-20261220-0709Z",
+  "stage": "post_ab",
+  "proposalId": "GD-P-1",
+  "verdict": "reject",
+  "flags": [
+    "recent_window_regression",
+    "other:prereg_recent_delta_roi_negative",
+    "other:prereg_recent_improved_windows_1of2",
+    "other:overall_roi_decline_-1.12pt",
+    "other:added_broad_negative_ex_top1_-3.45pct",
+    "other:hhr_overall_roi_decline_-3.51pt",
+    "other:below_15pct_roi_target",
+    "other:golden_release_ex_top1_negative",
+    "other:threshold_4_no_natural_gap"
+  ],
+  "summary": "reject（不落）。五窗引擎 A/B 明确数据已完成（完整性四项 0、版本横幅 PT282/FP142/v175、8 类激活表逐字一致、preFilterSkipped 三组逐窗全等、独立 FIFO 重建与 summary 零差异、ADDED 34/34 唯一被拦臂=peak_dry 单变量闭合），但数据全面不支持落定：①预注册标准未通过——近期 w0/w1 ΔROI −0.17pt（4.79%→4.62%）、近期改善 1/2（w0 +0.33pt / w1 −0.54pt），「recent ΔROI>0」与「2/2 窗改善」两项失守；②整体退化——overall 604 回合/胜率 39.90%（+0.25pt）/ROI 16.29%（−1.12pt）/净额 +19.6827B（−0.1593B），量增 5.96% 但收益下降，w2/w3/w4 ROI 分别 −1.67/−1.26/−1.54pt，全五窗仅 1/5 改善、最大回落 1.67pt；③HHR overall 15.73%→12.22%（−3.51pt），ADDED 34 只全 HHR 真实 FIFO ROI −1.95%/净额 −0.1325B、ex-top1 −3.45%/−0.2279B、ex-top2 −5.01%/−0.3205B，呈广谱负贡献（非单票驱动），说明放行的 (4,8] 带在真实卖腿下整体亏钱，与 T424b 静态 ex-top1 负一致；④金狗放行仅 4 只（3 胜 1 负）合计 +0.0388B/ROI 4.85%，ex-top1 −0.0097B（扣除 CHEPE 后转负）、ex-top2 −0.0371B，未能证明金狗漏放显著改善；⑤用户 15% ROI/召回根本判据——策略 recent ROI 4.62%、HHR recent −0.75%（均远低于 15%），HHR overall 12.22% 未达 15%，召回虽 +5.96% 但新增票为负贡献，无持续改进迹象。业务上「峰后流动性只剩峰值 4%~8% 仍是极度枯竭、无质变」得到引擎数据印证。结论：reject 不落；分支不合并、不部署。若未来重提，须先给出新的机制边界（而非贴分布密集区的类整数线 4）且在新独立窗口显示 ex-top1 与 ADDED 整体为正。用户若以裁量强制落定，应按方法论留反例档案并写清总体 ROI −1.12pt / HHR −3.51pt / ADDED 广谱负。",
+  "requiredChanges": [],
+  "evidenceChecked": [
+    "ab-gd1.json（overall 570/39.65%/17.41%/+19.8420B → 604/39.90%/16.29%/+19.6827B，ΔROI −1.12pt/Δ净 −0.1593B/量 +5.96%；recent 188/32.98%/4.79%/+1.8025B → 199/33.67%/4.62%/+1.8371B，ΔROI −0.17pt/Δ胜率 +0.69pt/Δ净 +0.0346B；w0 +0.33pt、w1 −0.54pt；improvedWindows=1、maxWindowRoiDropPt=1.67；top5/10/bigWinner/graduationMiss=0；integrity 四项 0）",
+    "integrity-gd1.json 四项全 0；review/ab-deep-review.md §1（15 条 done 全 RC=0/ERROR=0/WRITE_FAIL=0/GATE_EXC=0；版本 PT282/FP142/v175/HEAD c46172e3；对照 PT281/FP141/v175/10a0ea60；激活 8 类逐字一致；preFilterSkipped 对照/GD1/GD2 逐窗 28283/33784/43441/36382/31891 全等；独立 FIFO 重建零差异）",
+    "review/ab-deep-gd1.json 与 review/ab-deep-review.md §2-§5：HHR overall 141/46.10%/15.73%/+4.4364B → 175/45.71%/12.22%/+4.2771B（ΔROI −3.51pt）；HHR recent −1.40% → −0.75%（50 回合/40.00%/−0.0746B）；ADDED 34 只全 HHR 44.12%/−1.95%/−0.1325B（ex-top1 −3.45%/−0.2279B，ex-top2 −5.01%/−0.3205B），逐窗 w0 +7/5.01%、w1 +4/−4.45%、w2 +10/−3.46%、w3 +9/−0.97%、w4 +4/−10.05%；DROPPED 0；SHARED 1 只夯(w2) 入场时点变化 +0.5740→+0.5472B；ADDED 34/34 对照侧唯一被拦 FP 臂=factor_gate_high_hold_peak_dry",
+    "review/ab-deep-review.md §4 金狗对账：golden 139 地址扫描——新增放行买入 4（CHEPE +0.0485B/24.23%、Fsoul +0.0274B/13.68%、串子 −0.0395B/−19.77%、Devbuy +0.0025B/1.25%；合计 +0.0388B/ROI 4.85%，ex-top1 −0.0097B，ex-top2 −0.0371B）；lost 0；两臂均买 25；处理全被拦 71（其中福咩咩后续 bp gate 拦 1、FP 拦 70）；无信号 39；skeptic 备注票 몰티즈 处理仍买入失败（主拒 holder_shrink/60s_band，postPeakLiqPct=11.39 非 (4,8]）",
+    "review/ab-deep-review.md §5 右尾：对照 top5/top10（净额与 ROI）缺失 0；ROI≥100% 大赢家对照 57/处理 57 缺失 0；毕业回合对照 35/处理 35 误伤 0",
+    "review/ab-deep-review.md §6：预注册标准对比表（recentDeltaRoiPositive ❌、recentImprovedWindows2of2 ❌、maxWindowDrop≤1.5 ✅、top5/10/大赢家/毕业误伤 0 ✅、完整性 ✅）；15% 目标表（策略 recent 4.62%、HHR recent −0.75%、策略 overall 16.29%、HHR overall 12.22%）",
+    "proposals/GD-P-1.json（abDesign 预注册：近期 w0/w1 优先、recent ΔROI 与 2/2 窗改善、任一近期窗回落 >1.5pt 即否决；ab 摘要与 treatmentExpIds fdb6000c/d079d883/5dc11b94/0b733ef8/26b3d386）",
+    "用户 2026-12-20 根本判据（业务易理解/数据支持/初期策略有收益且持续改进到 ROI≥15% 且召回较多；近窗差倾向接受改进但须以真实实验数据定夺）"
+  ],
+  "reviewedAt": "2026-12-20T09:53:08Z"
+}

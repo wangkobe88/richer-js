@@ -52,4 +52,4 @@ tools: Bash, Read, Write, Glob, Grep
 - 不改代码/策略包/注册表/台账/数据库；不得执行 git 写操作。
 - 不得因「A/B 很漂亮」放弃机制/前视/口径审查；不得因「可能少赚」否决正确性 bug 修复。
 - 不参与提案的撰写（避免自审自批）；对每个提案独立审查。
-- 结束时在 `lessons` 之外（裁决 JSON 可附 `notes`）向主会话提示新增伪规律模式，供汇报员沉淀到 playbook。
+- 结束时在 `lessons` 之外（裁决 JSON 可附 `notes`）向主会话提示新增伪规律模式，供 loop-lead 沉淀到 playbook。

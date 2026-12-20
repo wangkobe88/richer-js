@@ -18,7 +18,7 @@
     "notes": "两层同文 / 仅新增显式激活臂，不改主包触发腿"
   },
   "staticEvidence": {
-    "analysisFile": "logs/strategy-loop/<runId>/analysis.json",
+    "analysisFile": "strategy-loop-runs/<runId>/analysis.json",
     "drop": {"n": 13, "winRatePct": 0, "roiPct": -26.6, "pnlBnb": -0.6923},
     "keep": {"n": 95, "winRatePct": 37.9, "roiPct": 20.25, "pnlBnb": 3.8466},
     "recent": {

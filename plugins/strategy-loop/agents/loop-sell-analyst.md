@@ -21,7 +21,7 @@ tools: Bash, Read, Write, Glob, Grep
 
 ```bash
 node plugins/strategy-loop/scripts/analyze-sell.cjs --ids <id0>,<id1>,... --keys w0,w1,w2,w3,w4 \
-  --out logs/strategy-loop/<runId>/sell-analysis.json
+  --out strategy-loop-runs/<runId>/sell-analysis.json
 ```
 
 把产物拉到 `<RUN_DIR>/sell-analysis.json`。本地不跑重查询。

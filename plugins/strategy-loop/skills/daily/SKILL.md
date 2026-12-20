@@ -1,12 +1,14 @@
 ---
 name: daily
-description: 每日链上策略研究闭环（Agent Team 2.0）。默认基于最近 10 天（5 个连续 48h 窗口）：由回测执行 / 金狗分析 / 已有 pointType 分析 / 卖侧 / 新类型设计 / 宏观归因 / 链上怀疑者 / 汇报归档等 subagent 协同完成五窗基线 → 健康检查与金狗漏买 → 链上怀疑者审查 → 提案 + 分支代码包（待审批不 push）→ 五窗 A/B → 落定或否决；支持 propose / interactive / auto 模式。当用户要求“每日策略闭环 / daily strategy loop / 每天启动一次策略流程 / strategy-loop daily”时使用。
+description: 每日链上策略研究闭环（Agent Team 2.0）。默认基于最近 10 天（5 个连续 48h 窗口）：由回测执行 / 金狗分析 / 已有 pointType 分析 / 卖侧 / 新类型设计 / 宏观归因 / 链上怀疑者 / 团队 Lead 等 subagent 协同完成五窗基线 → 健康检查与金狗漏买 → 链上怀疑者审查 → 提案 + 分支代码包（待审批不 push）→ 五窗 A/B → 落定或否决；支持 propose / interactive / auto 模式。当用户要求“每日策略闭环 / daily strategy loop / 每天启动一次策略流程 / strategy-loop daily”时使用。
 argument-hint: "[--mode propose|interactive|auto] [--entry both|backtest|golden-dog] [--anchor ISO|now] [--run-id ID] [--resume] [--template <expId>] [--baseline-ids <w0,w1,w2,w3,w4>] [--dry-run] [--with-sell] [--with-regime]"
 ---
 
 # 每日链上策略研究闭环（daily · Agent Team 2.0）
 
-你是本闭环的**编排者 + 唯一用户闸门**。所有阶段闸门与用户交互由你负责；分析与重活派发给插件 subagent（Agent 工具，名称见可用列表 `loop-*`，插件命名空间下可能显示为 `strategy-loop:loop-*`），通过 `<RUN_DIR>` 文件交接。
+你是本闭环的**编排者 + 唯一用户闸门**。所有阶段闸门与用户交互由你负责；分析与重活派发给插件 subagent（Agent 工具，名称见可用列表 `loop-*`，插件命名空间下可能显示为 `strategy-loop:loop-*`），通过 `<RUN_DIR>` 文件交接（`strategy-loop-runs/<runId>/`，项目目录下进 git 保存每次迭代的中间数据与最终报告）。
+
+**`loop-lead` = 团队 Lead（原监督员/汇报归档员升级）**：报给 Boss 只是其职责之一；它监控整轮进展、识别缺口与阻塞、按依赖唤起所需 Agent、协调交接与返工，并对齐迭代目标（见 §0.2）。主会话应在每阶段完成/异常时派发 Lead 扫描（或按 Lead 的 `lead/status.json` `nextDispatches[]` 唤起对应 Agent）。
 
 先读：
 
@@ -41,7 +43,7 @@ argument-hint: "[--mode propose|interactive|auto] [--entry both|backtest|golden-
 | `loop-pointtype-designer` | 条件触发（有可立项形态） | `findings/new-pointtype-<name>.json` |
 | `loop-market-regime-analyst` | 条件触发（异常窗/多窗负/`--with-regime`） | `findings/market-regime.json` |
 | `loop-onchain-skeptic` | **强制闸门**：候选进实现前（pre_ab）、A/B 后落定前（post_ab） | `skeptic/<proposalId>.json` |
-| `loop-reporter` | 每轮收尾 | `report.md`、`proposals/<id>.md`、backlog 与 playbook 经验增量 |
+| `loop-lead` | **团队 Lead**：全程监控进展 / 唤起与协调 Agent / 每阶段扫描 + 收尾汇报归档 | `lead/status.json`、`lead/brief.md`、`report.md`、`improvement-points.md`、`proposals/<id>.md`、backlog 与 playbook 经验增量 |
 | `loop-live-ops` | 按需（实盘监控/经批准处置） | `live-ops/<ts>.json` |
 
 **近期窗口优先（2026-12-20 用户裁定，全程生效）**：近期窗口 `w0/w1`（配置 `team.recentWindows`）是策略改进主判据，`w2~w4` 只作稳健性背景：
@@ -50,10 +52,18 @@ argument-hint: "[--mode propose|interactive|auto] [--entry both|backtest|golden-
 - A/B 与决策：`ab.json` 的 `recent` 段为主表头；`autoDecision` 要求近期改善窗数 ≥ `minRecentWindowsImproved`（缺省 2）且近期单窗回落 ≤ `maxRecentWindowRoiDropPt`（缺省 1.5pt）。
 - 汇报：先列 w0/w1 再列总体与旧窗；近期整体负/异常时先做 market-regime 归因再下策略结论。
 
+### 0.2 Lead 与迭代目标（2026-12-20 用户裁定，Lead 必须深刻理解）
+
+- **`loop-lead` 是团队 Lead**：向 Boss 汇报只是职责之一；核心职责是**监控整个进展、唤起需要的 Agent、协调 Agent 之间的协作**（缺口/阻塞/返工/强制闸门），并把每一轮进展与目标差距持续写入 `<RUN_DIR>/lead/status.json`（含 `nextDispatches[]` 与 `bossSummary`）。
+- **目标 1（pointType 质量）**：系统中的每一个 pointType 达到较高的胜率/收益率，同时兼顾交易次数；不能只靠少数票或极低样本虚高，弱类型必须进入优化/验证闭环。
+- **目标 2（近期窗口优先）**：w0 效果优先级第一，同时兼顾 w1 与其它窗；**w0 的 ROI 需要尽可能达到 10% 以上，理想 20% 以上；如果未达成目标，迭代过程必须到达瓶颈**——Lead 必须在报告/`lead/status.json` 给出明确瓶颈证据（已排除方向、为什么继续无可执行新假设、需要什么新数据/机制/用户裁定），不得停在未达标半成品，也不得用 w2~w4 好数字掩盖 w0。
+- **立项/不成立根本判据**：业务上容易理解（对手盘逻辑）+ 数据支持（近期优先 + 静态 + 五窗引擎 A/B）+ 初步策略有收益且可持续改进到较好状态（**ROI ≥15% 且召回数量较多**）；金狗漏放特别严重时倾向新 pointType 但必须能盈利。新形态不立项必须在报告给逐形态明确证据（`review/shape-viability-evidence.md`）。
+- **金狗口径**：金狗 = 事后 ATH ≥500%；放行/漏买金狗评价必须包含 `entryVsAthPct` / `peakRelEntrySec` / `mfePct` / `exitLeg` / `postExitToPeakSec`，并同时看放行带整体 ROI（不得只报「放行几只/胜率」）。
+
 派发规则：
 - 每次派发在 prompt 里写明：`RUN_DIR` 绝对路径、`runId`、任务、输入文件路径、输出文件路径、`docs/agent-playbooks/<role>.md` 路径。
 - 阶段 A 完成后，`loop-pointtype-analyst` 与 `loop-golden-dog-analyst` 可同一消息并行派发；`loop-sell-analyst` / `loop-market-regime-analyst` / `loop-pointtype-designer` 按条件补充派发。
-- 所有 agent 只写各自契约文件（`loop-reporter` 另可写 backlog/playbook）；**git 提交/分支/合并/推送只由主会话执行**。
+- 所有 agent 只写各自契约文件（`loop-lead` 另可写 backlog/playbook）；**git 提交/分支/合并/推送只由主会话执行**。
 - 任何候选在进入实现前必须得到 `loop-onchain-skeptic` 的 `pre_ab` 裁决 `approve_for_ab`；A/B 完成后必须得到 `post_ab` 裁决 `approve_land` 才能落定（用户显式 override 例外并写反例档案）。
 - 提案状态与字段用 `scripts/proposal-store.cjs` 管理（`<RUN_DIR>/proposals/<proposalId>.json`）。
 
@@ -67,7 +77,7 @@ argument-hint: "[--mode propose|interactive|auto] [--entry both|backtest|golden-
 
 ## 2. 建立运行状态与窗口计划
 
-run 目录：`logs/strategy-loop/<runId>/`（logs/ 不进 git；runId 默认 `loop-<UTC YYYYMMDD-HHMMZ>`）。五窗锚缺省取配置 `windows.anchor`（固定五窗，保证跨轮对比；仅当用户明确要换窗口时才传 `--anchor now`/新 ISO）。
+run 目录：`strategy-loop-runs/<runId>/`（项目目录下，进 git；保存每次迭代的中间数据与最终报告；runId 默认 `loop-<UTC YYYYMMDD-HHMMZ>`）。五窗锚缺省取配置 `windows.anchor`（固定五窗，保证跨轮对比；仅当用户明确要换窗口时才传 `--anchor now`/新 ISO）。
 
 ```bash
 node "${CLAUDE_PLUGIN_ROOT}/scripts/plan-windows.cjs" --anchor <anchor|now> --windows 5 --hours 48 --out <RUN_DIR>/plan.json
@@ -107,11 +117,11 @@ node "${CLAUDE_PLUGIN_ROOT}/scripts/run-state.cjs" init --run-id <runId> --mode 
 
 - 把本轮所有改进点（金狗 `blockingArmAssessments` 的非 keep / 重点复核点、新形态立项判断、已有类型候选、卖侧候选）写入 `<RUN_DIR>/improvement-points.json`，每条必须有：**业务理解（机制上是否应该落）**、**数据支持（静态全信号池/台账/近期窗口）**、**验证方式与结果（静态审计 / 五窗引擎 A/B / 未验证原因）**、**最终结论（建议落定 / 不落-已否决 / 退回补证据 / 观察 / 待用户裁定）**。
 - 路由（不得停在金狗报告）：金狗/分析产出改进点 → `loop-pointtype-analyst`（或对应分析角色）审核改进思路 + 全信号静态审计 → `loop-onchain-skeptic` pre_ab → 通过且需要实验 → 实现独立分支代码包 + `loop-backtest-runner` 五窗 A/B → post_ab → 用户裁定。静态支持、业务成立的改进点应进入实验验证，不得只留在 backlog；被驳回/证据不足的也要写清业务/数据结论与下一步。
-- `loop-reporter` 收尾必须产出 `<RUN_DIR>/improvement-points.md` 汇总表（ID / 改进点 / 业务判断 / 数据支持 / 验证方式与结果 / 最终结论），不得留未说明理由的空项。
+- `loop-lead` 收尾必须产出 `<RUN_DIR>/improvement-points.md` 汇总表（ID / 改进点 / 业务判断 / 数据支持 / 验证方式与结果 / 最终结论），不得留未说明理由的空项。
 
 ## 5. 第三阶段：修改方案呈现与用户决策
 
-- 汇编 `<RUN_DIR>/proposals/*.md`（可先由主会话草拟，最终由 reporter 按第 8 节定稿）并准备提案摘要：
+- 汇编 `<RUN_DIR>/proposals/*.md`（可先由主会话草拟，最终由 loop-lead 按第 8 节定稿）并准备提案摘要：
   - 编号 / 来源 / 目标 pointType / 类型（`gate_arm` / `policy_change` / `criterion_change` / `sell_leg_config` / `new_point_type` / `new_factor_code`）
   - **机制（先写）**
   - 静态证据（DROP/KEEP 胜率与 ROI、逐窗、缩量、T1/T2+、top5/大涨误伤、置换 p；标 in-sample）
@@ -147,9 +157,9 @@ node "${CLAUDE_PLUGIN_ROOT}/scripts/run-state.cjs" init --run-id <runId> --mode 
   - 实盘重启/切换：默认不自动；须用户明确批准后派发 `loop-live-ops` 执行并写 `live-ops/executions.jsonl`；否则报告「重启后生效」。
   - 绝不删除有数据的实验；不改历史 ticks；不改策略定义绕实现困难；不加掩盖问题的兜底。
 
-## 8. 收尾报告（派发 `loop-reporter`）
+## 8. 收尾报告（派发 `loop-lead`）
 
-把 `<RUN_DIR>` 路径、runId、模式、窗口计划、state、已完成阶段与失败信息交给 `loop-reporter`，由它写 `<RUN_DIR>/report.md`、`proposals/*.md`、更新 `docs/strategy-loop-backlog.md` 并汇总各 agent `lessons` 到 `docs/agent-playbooks/*.md`。报告至少包含：
+把 `<RUN_DIR>` 路径、runId、模式、窗口计划、state、已完成阶段与失败信息交给 `loop-lead`，由它写 `<RUN_DIR>/report.md`、`improvement-points.md`、`proposals/*.md`、更新 `docs/strategy-loop-backlog.md` 并汇总各 agent `lessons` 到 `docs/agent-playbooks/*.md`；同时写/更新 `<RUN_DIR>/lead/status.json`。报告至少包含：
 
 1. runId / 模式 / anchor / 五窗起止 / 代码提交 / 工作树 / 版本（PT/FP/SPT/主包）。
 2. 五窗基线：总与逐窗 ROI / 胜率 / 回合 / 净额（括号）/ 成本；分 pointType 表；漏斗；右尾与 top5 集中度。
@@ -157,8 +167,9 @@ node "${CLAUDE_PLUGIN_ROOT}/scripts/run-state.cjs" init --run-id <runId> --mode 
 4. 候选与提案：机制、静态证据、skeptic 裁决（verdict/flags/requiredChanges）、排序、未入选 backlog、已排除候选理由。
 5. A/B：**近期窗口 w0/w1 优先表头**（recent 聚合 + 逐窗），再列总体与旧窗；缩量、top5/大涨误伤、完整性三条、实验 id；post_ab 裁决（近期窗口退化标 `recent_window_regression`）。
 6. 决策与落定：landed / rejected / held_for_user / backlog；分支、文件与提交；部署与生效范围；下一步观察点。
-7. **改进点最终结论表**（`improvement-points.md`）：逐条列出 业务理解是否该落 / 数据支持与否 / 验证方式与结果（静态审计、五窗引擎 A/B 数字或未验证原因）/ 最终结论。
-8. 失败与中止：停止在哪一步、原因、已写入的状态（便于 `--resume`）。
+7. **改进点最终结论表**（`improvement-points.md`）：逐条列出 业务理解是否该落 / 数据支持与否 / 验证方式与结果（静态审计、五窗引擎 A/B 数字或未验证原因）/ 初步收益与可改进空间（ROI ≥15% 且召回较多）/ 最终结论；新形态不立项并入逐形态明确证据；金狗放行须含峰位/卖腿归因（见 `review/golden-dog-low-roi-rootcause.md`）。
+8. **迭代目标达成度与瓶颈**：w0 ROI 单列最前并与 10%/20% 目标对比、各 pointType 健康度；未达目标须列瓶颈证据（或下一步继续迭代计划）；Lead 的 `nextDispatches[]` 与需 Boss 裁定项。
+9. 失败与中止：停止在哪一步、原因、已写入的状态（便于 `--resume`）。
 
 完成后把 state 更新到终态，向用户简洁汇报核心表与决策结果（先 ROI/胜率，BNB 括注）。
 

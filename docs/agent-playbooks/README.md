@@ -5,7 +5,7 @@
 
 ## 经验如何累积
 
-- 每轮结束，各 agent 在自己的 findings JSON 里写 `lessons`（0–3 条）；`loop-reporter` 汇总并按
+- 每轮结束，各 agent 在自己的 findings JSON 里写 `lessons`（0–3 条）；`loop-lead` 汇总并按
   `- [YYYY-MM-DD] [<runId>] <一句话经验>` 格式追加到对应手册的「经验记录」区（去重、只追加）。
 - 经验应是可复用的：形态先验、有效/失效模式、阈值空档经验、工具坑、统计/口径教训。
   单次实验的具体数字不入 playbook（以台账与 run 报告为准）。
@@ -24,7 +24,7 @@
 | 新 pointType 设计 | `agents/loop-pointtype-designer.md` | `loop-pointtype-designer.md` | 条件触发 |
 | 宏观市场归因 | `agents/loop-market-regime-analyst.md` | `loop-market-regime-analyst.md` | 条件触发 |
 | 链上怀疑者 | `agents/loop-onchain-skeptic.md` | `loop-onchain-skeptic.md` | **强制闸门** |
-| 汇报归档 | `agents/loop-reporter.md` | `loop-reporter.md` | 每轮收尾 |
+| 团队 Lead（监督/协调/汇报归档） | `agents/loop-lead.md` | `loop-lead.md` | 全程监控 + 每阶段扫描 + 收尾 |
 | 实盘运维 | `agents/loop-live-ops.md` | `loop-live-ops.md` | 按需（只读/批准后执行） |
 
 ## 近期窗口优先纪律（2026-12-20 用户裁定）
@@ -35,9 +35,17 @@
 - 汇报：先列 w0/w1，再列总体与旧窗；指出近期 regime 差异时先归因再下结论。
 - 注意：近期窗口样本更小，需同时看回合数/缩量/薄样本标注；`recent` 弱不等于是策略缺陷，可能需宏观归因。
 
+## Lead 迭代目标（2026-12-20 用户裁定）
+
+- **点类型质量**：每个 pointType 达到较高胜率/收益率，同时兼顾交易次数。
+- **近期窗口优先**：w0 第一优先，兼顾其他窗；**w0 ROI >10%，理想 20%**；未达成目标时迭代必须到达瓶颈并给出明确瓶颈证据（不得停在未达标半成品，不得用旧窗掩盖 w0）。
+- **根本判据**：业务可理解 / 数据支持 / 初步 ROI ≥15% 且召回较多；金狗漏放特别严重倾向新 pointType 但须盈利。
+- **金狗口径**：事后 ATH≥500% 非买入后可达收益；放行评价须看 `entryVsAthPct` / `mfePct` / `exitLeg` / 卖后到峰时间与放行带整体 ROI。
+
 ## 团队纪律（所有角色）
 
-- 交接只走 `<RUN_DIR>` 文件（`logs/strategy-loop/<runId>/`），主会话是唯一用户闸门。
+- 交接只走 `<RUN_DIR>` 文件（`strategy-loop-runs/<runId>/`，项目目录下进 git 保存每次迭代中间数据与报告），主会话是唯一用户闸门。
+- 向 Boss 汇报只是 `loop-lead` 职责之一；Lead 首先要监控进展、唤起所需 Agent、协调协作。
 - 确定性闸门（完整性三条、版本断言、A/B 对比、`decide.cjs`）不下放给 agent。
 - 任何 agent 都不得执行 git 写操作；实现/分支/合并/推送只由主会话执行。
 - 分析方法论与口径以 `docs/链上量化交易方法论.md` 为准；已知红线不重复。

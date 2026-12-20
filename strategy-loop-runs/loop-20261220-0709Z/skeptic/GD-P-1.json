@@ -1,0 +1,39 @@
+{
+  "schemaVersion": 1,
+  "agent": "loop-onchain-skeptic",
+  "runId": "loop-20261220-0709Z",
+  "stage": "pre_ab",
+  "proposalId": "GD-P-1",
+  "verdict": "approve_for_ab",
+  "flags": [
+    "recent_window_regression",
+    "recent_thin_sample",
+    "thin_sample",
+    "tail_dependent",
+    "other:no_threshold_gap",
+    "other:golden_positive_sample_bias",
+    "other:engine_ab_positive_arm_at_8",
+    "other:must_report_recent_deltaRoi_and_maxWindowDrop",
+    "other:must_report_dropKeep_and_exTop1_2",
+    "other:must_report_top5_top10_graduation_bigwinner_misjury",
+    "other:must_report_actual_released_golden_fifo_outcomes",
+    "other:must_report_integrity3_zero_and_version_banner",
+    "other:post_ab_must_enumerate_all_released_golden_cases"
+  ],
+  "summary": "approve_for_ab。已按前置 requiredChanges 复审 GD-P-1 本地 worktree（/Users/nobody1/Desktop/Codes/richer-js-wt-gd-p1，仅未提交修改）：①单变量核实——仅 HIGH_HOLD_PEAK_DRY_MAX_POST_PEAK_LIQ_PCT 8→4（factor-pre-buy-check.js:2119），其余两子句 athVsLaunchPct>=100 / relTrades60s<=25、HHR policy factorCheckArmActivate、触发腿与主包均零改动；②版本按 T423 续一先例同步 bump FP141→FP142（factor-pre-buy-check.js:79）+ PT281→PT282（point-type-router.js:93 版本注释 + HHR policy 区注释），src/test 中无遗漏的版本锁引用（仅历史注释保留旧版本文字）；③测试与界面同步：_test_high_hold_gate_arms.cjs 67/67 通过（B1=4、B2 恰线 4 命中 / 4.01 与 5.5 不命中、C9 门行 postPeakLiqPct<=4、fixtures 改 3），模板 experiment_signals.html ?v=497→498、镜像注释同步；④提案已修正金狗陈述（sole 可放行仅列 w0 CHEPE 4.14 / Fsoul 5.31、w1 串子 7.38 / Devbuy 4.34；WAJ/Bridge/金符/KATAKANA 明确为多臂共拦或他臂 sole 不放行）并补齐 abDesign（对照 T430 五窗 8869112d/8c2119e7/a53a4a19/54746e4d/e223c95f PT281/FP141/v175；处理 FP142/PT282/v175 只差该阈值常量；近期 w0/w1 主判据、任一近期窗回落 >1.5pt 即否决）。实验风险已知且已留痕：T424b 静态 (4,8] sole n49 +0.68 但 ex-top1 −0.24（(6,8] 由单票 夯 +0.92 驱动）、近期 w0 8/−0.07 与 w1 6/−0.11 为负、阈值 4 落分布密集区、T317 续七原 8 线曾引擎 A/B 正向；按用户 2026-12-20 指示以真实五窗 A/B 定生死，post_ab 必须报告 flags 所列全部数据。",
+  "requiredChanges": [],
+  "notes": [
+    "非阻塞：提案 goldenCases 列 4 只 sole 可放行金狗，但 T424b 审计中 w1  몰티즈（ppl 4.5 / 4.85，actHit=[high_hold_peak_dry]）亦属 (4,8] sole 信号；post_ab 请按引擎实际成交清单逐一枚举被放行金狗（含 몰티즈）并给真实 FIFO 盈亏，不要以提案 4 票清单代替。",
+    "非阻塞：默认对照 T430 五窗为 PT281/FP141；处理臂为 FP142/PT282（修复 T423 续一先例后的版本号），无法与对照同 PT 号属预期，A/B 报告须记录两臂版本横幅差异并断言其余激活表/preFilterSkipped 一致。"
+  ],
+  "evidenceChecked": [
+    "复核本地 worktree /Users/nobody1/Desktop/Codes/richer-js-wt-gd-p1 git diff：仅 4 个非测试文件（src/market-analysis/factor-pre-buy-check.js、src/market-analysis/point-type-router.js、src/web/static/js/experiment_signals.js、src/web/templates/experiment_signals.html）+ 64 个 test/ 版本锁/夹具文件；无策略包/触发腿/policy 改动",
+    "src/market-analysis/factor-pre-buy-check.js:2119 HIGH_HOLD_PEAK_DRY_MAX_POST_PEAK_LIQ_PCT = 4；:79 FACTOR_PREBUY_VERSION = 'FP142'；门行 line 用常量插值自动输出 postPeakLiqPct<=4；注释 2097/3026 同步",
+    "src/market-analysis/point-type-router.js:93 POINT_TYPE_VERSION = 'PT282'（版本行注释写明 GD-P-1）；HHR policy factorCheckArmActivate 清单未变；grep src/test 无残留 FP141/PT281 版本锁（仅 T430 历史注释文字）",
+    "test/_test_high_hold_gate_arms.cjs：B1 常量 4、B2 恰线 4 命中 / 4.01 与 5.5 不命中、C9 正则 postPeakLiqPct<=4、fixtures 改 3；本地实跑 67 passed / 0 failed；模板 experiment_signals.html?v=497→498 且测试断言 v=498",
+    "proposals/GD-P-1.json 复审：change.versionBump=FP141→FP142 + PT281→PT282；staticEvidence.goldenCases 修正为 sole 可放行 4 票并注明 WAJ/Bridge/金符/KATAKANA 不放行；abDesign 预注册对照/处理与近期优先裁定标准；skepticRevisionsApplied 记录四项修订",
+    "本地复算 T424b 审计（logs/mm-audit-20261220-t424b）：(4,8] sole n49 hyp300 +0.678、top1 夯 +0.920、ex-top1 −0.242、逐窗 w0 8/−0.074、w1 6/−0.105、w2 17/+0.984、w3 10/+0.029、w4 8/−0.154；non-sole (4,8] n300 −0.45 仍被其它臂拦",
+    "前一版裁决依据：T424b/T403 审计、git 先例 4981fe66（T423 续一 FP139/PT277）、10a0ea60..HEAD 仅 test 文件差异（T430 对照基线 src 等价）"
+  ],
+  "reviewedAt": "2026-12-20T08:40:00Z"
+}

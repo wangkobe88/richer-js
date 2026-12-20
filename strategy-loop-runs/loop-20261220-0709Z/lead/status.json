@@ -1,0 +1,320 @@
+{
+  "schemaVersion": 1,
+  "agent": "loop-lead",
+  "runId": "loop-20261220-0709Z",
+  "updatedAt": "2026-12-20T10:00:27.951Z",
+  "mode": "propose",
+  "currentStage": "phase-E-complete / next-iteration-required",
+  "completed": [
+    "T430五窗基线复用（control PT281/FP141/v175：570回合/39.65%/ROI17.41%/+19.8420B）",
+    "金狗详细分析：114条拦截明细+33臂评估+139形态+6新形态证据（review/shape-viability-evidence.md）",
+    "改进点台账19条（improvement-points.json/.md）",
+    "GD-P-1/GD-P-2 分支实现+五窗A/B+深度对账+post_ab终审（均reject/不落）",
+    "金狗放行低ROI根因定因（review/golden-dog-low-roi-rootcause.md）",
+    "迭代归档目录 strategy-loop-runs/loop-20261220-0709Z/"
+  ],
+  "missing": [],
+  "blockers": [
+    {
+      "kind": "w0_target_not_met",
+      "detail": "w0 ROI 0.28%（相对10%目标差9.72pt，相对理想20%差19.72pt）；w0 7个类型中5个为负，只有 mm_early_organic_momentum +27.43%(n17) 与 high_momentum_cool_turnover +24.84%(n4) 为正",
+      "owner": "loop-pointtype-analyst / loop-sell-analyst"
+    },
+    {
+      "kind": "weak_types_recent",
+      "detail": "近期弱类型：mm_early_confirm recent ROI -4.96% (n51, w0 -9.34%)、high_hold_retail -1.40% (w0 -3.79%)、market_maker_regular_pit +1.44% (w0 -3.76%)、market_maker_late_pit -5.00% (n7, w0 -23.51%)",
+      "owner": "loop-pointtype-analyst"
+    },
+    {
+      "kind": "sell_side_right_tail",
+      "detail": "GD-P-1放行金狗CHEPE/Fsoul MFE +81.5%/+73.5%，被 profitLockExit -30% 回撤在 +24.2%/+13.7% 卖出，卖出后 ~4min 才首次≥500%；卖侧右尾截断需独立课题诊断",
+      "owner": "loop-sell-analyst"
+    },
+    {
+      "kind": "regime_unknown",
+      "detail": "w0 ROI 0.28% vs w1 ROI 9.12%（同属近期但差 8.84pt）；需区分市场退潮/regime与策略缺陷",
+      "owner": "loop-market-regime-analyst"
+    }
+  ],
+  "nextDispatches": [
+    {
+      "agent": "loop-market-regime-analyst",
+      "priority": "high",
+      "reason": "w0 (0.28%) 与 w1 (9.12%) 差 8.84pt，且 w2~w4 16%~33%，先做 w0 regime 归因与可比性提醒（不产策略条件）",
+      "inputs": [
+        "analysis.json",
+        "ab-gd1.json",
+        "ab-gd2.json"
+      ],
+      "outputs": [
+        "findings/market-regime.json"
+      ]
+    },
+    {
+      "agent": "loop-sell-analyst",
+      "priority": "high",
+      "reason": "针对 w0/recent 弱类型与金狗右尾截断做卖侧诊断：profitLockExit 分档回撤线（当前市值15~27档-30%）是否在起涨前截断、卖飞/卖错/回吐/终末尖刺；独立于买门单变量",
+      "inputs": [
+        "analysis.json",
+        "review/golden-dog-low-roi-rootcause.md",
+        "trades/signals"
+      ],
+      "outputs": [
+        "findings/sell.json"
+      ]
+    },
+    {
+      "agent": "loop-pointtype-analyst",
+      "priority": "high",
+      "reason": "弱类型深挖（mm_early_confirm / high_hold_retail / market_maker_regular_pit / market_maker_late_pit）w0 与 recent 因子扫描+损失解剖+机制审查；优先 w0 ROI 可改进的候选（单变量）",
+      "inputs": [
+        "analysis.json",
+        "findings/pointtype-*.json"
+      ],
+      "outputs": [
+        "findings/pointtype-*.json（更新）"
+      ]
+    },
+    {
+      "agent": "loop-golden-dog-analyst",
+      "priority": "normal",
+      "reason": "下一轮金狗分析必须补 entry-relative 字段（entryVsAthPct/peakRelEntrySec/mfePct/exitLeg/postExitToPeakSec）；重新评估金狗漏买时区分峰在买入前/卖腿截断/失败止损",
+      "inputs": [
+        "review/golden-dog-low-roi-rootcause.md",
+        "findings/golden-dog.json"
+      ],
+      "outputs": [
+        "findings/golden-dog.json（更新）"
+      ]
+    },
+    {
+      "agent": "loop-sell-analyst",
+      "priority": "normal",
+      "reason": "对近期弱类型做卖侧诊断（trades/signals → sell-analysis.json）",
+      "inputs": [
+        "analysis.json"
+      ],
+      "outputs": [
+        "findings/sell.json"
+      ]
+    }
+  ],
+  "goalMetrics": {
+    "w0RoiPct": 0.28,
+    "w0TargetPct": 10,
+    "w0IdealPct": 20,
+    "w0GapToTargetPt": 9.72,
+    "w0GapToIdealPt": 19.72,
+    "w0": {
+      "n": 92,
+      "winRatePct": 30.43,
+      "roiPct": 0.28,
+      "pnlBnb": 0.051304
+    },
+    "w1": {
+      "n": 96,
+      "winRatePct": 35.42,
+      "roiPct": 9.12,
+      "pnlBnb": 1.751187
+    },
+    "recent": {
+      "windowKeys": [
+        "w0",
+        "w1"
+      ],
+      "n": 188,
+      "winRatePct": 32.98,
+      "roiPct": 4.79,
+      "pnlBnb": 1.802491
+    },
+    "overall": {
+      "n": 570,
+      "winRatePct": 39.65,
+      "roiPct": 17.41,
+      "pnlBnb": 19.84201
+    },
+    "byPointType": [
+      {
+        "type": "mm_early_confirm",
+        "n": 157,
+        "winRatePct": 32.48,
+        "roiPct": 16.78,
+        "pnlBnb": 5.270082,
+        "recent": {
+          "n": 51,
+          "winRatePct": 23.53,
+          "roiPct": -4.96,
+          "pnlBnb": -0.505588
+        },
+        "w0": {
+          "n": 29,
+          "winRatePct": 20.69,
+          "roiPct": -9.34,
+          "pnlBnb": -0.541908
+        }
+      },
+      {
+        "type": "high_hold_retail",
+        "n": 141,
+        "winRatePct": 46.1,
+        "roiPct": 15.73,
+        "pnlBnb": 4.436378,
+        "recent": {
+          "n": 39,
+          "winRatePct": 38.46,
+          "roiPct": -1.4,
+          "pnlBnb": -0.109211
+        },
+        "w0": {
+          "n": 17,
+          "winRatePct": 35.29,
+          "roiPct": -3.79,
+          "pnlBnb": -0.128922
+        }
+      },
+      {
+        "type": "mm_early_organic_momentum",
+        "n": 99,
+        "winRatePct": 43.43,
+        "roiPct": 17.8,
+        "pnlBnb": 3.52524,
+        "recent": {
+          "n": 42,
+          "winRatePct": 45.24,
+          "roiPct": 24.47,
+          "pnlBnb": 2.055338
+        },
+        "w0": {
+          "n": 17,
+          "winRatePct": 47.06,
+          "roiPct": 27.43,
+          "pnlBnb": 0.932572
+        }
+      },
+      {
+        "type": "market_maker_regular_pit",
+        "n": 107,
+        "winRatePct": 31.78,
+        "roiPct": 9.85,
+        "pnlBnb": 2.106832,
+        "recent": {
+          "n": 39,
+          "winRatePct": 25.64,
+          "roiPct": 1.44,
+          "pnlBnb": 0.111944
+        },
+        "w0": {
+          "n": 19,
+          "winRatePct": 26.32,
+          "roiPct": -3.76,
+          "pnlBnb": -0.142992
+        }
+      },
+      {
+        "type": "high_momentum_cool_turnover",
+        "n": 33,
+        "winRatePct": 51.52,
+        "roiPct": 30.63,
+        "pnlBnb": 2.021851,
+        "recent": {
+          "n": 7,
+          "winRatePct": 57.14,
+          "roiPct": 21.6,
+          "pnlBnb": 0.30242
+        },
+        "w0": {
+          "n": 4,
+          "winRatePct": 75,
+          "roiPct": 24.84,
+          "pnlBnb": 0.198692
+        }
+      },
+      {
+        "type": "market_maker_late_pit",
+        "n": 26,
+        "winRatePct": 50,
+        "roiPct": 38.72,
+        "pnlBnb": 2.013228,
+        "recent": {
+          "n": 7,
+          "winRatePct": 14.29,
+          "roiPct": -5,
+          "pnlBnb": -0.070069
+        },
+        "w0": {
+          "n": 4,
+          "winRatePct": 0,
+          "roiPct": -23.51,
+          "pnlBnb": -0.188045
+        }
+      },
+      {
+        "type": "market_maker_rhythm_pit",
+        "n": 7,
+        "winRatePct": 42.86,
+        "roiPct": 33.46,
+        "pnlBnb": 0.468398,
+        "recent": {
+          "n": 3,
+          "winRatePct": 33.33,
+          "roiPct": 2.94,
+          "pnlBnb": 0.017657
+        },
+        "w0": {
+          "n": 2,
+          "winRatePct": 0,
+          "roiPct": -19.52,
+          "pnlBnb": -0.078092
+        }
+      }
+    ],
+    "w0WeakTypes": [
+      "mm_early_confirm",
+      "high_hold_retail",
+      "market_maker_regular_pit",
+      "market_maker_late_pit",
+      "market_maker_rhythm_pit"
+    ],
+    "bottleneck": {
+      "reached": false,
+      "gapToTarget": "w0 0.28% < 10% 目标（差 9.72pt）；且 7 类型中 5 个 w0 为负",
+      "evidence": [
+        "本轮 2 条 HHR 门臂豁免提案（GD-P-1/GD-P-2）五窗 A/B 均被 post_ab skeptic reject（近期/overall/尾部依赖/放行带负）",
+        "金狗 6 种新形态均不立项（无可事前计算且跨窗正证据的新 pointType；D3 39 只 replayHits 全空）",
+        "已有类型 6 条静态候选：PT-1/PT-5 退回补证据，PT-2 reject，PT-3/4/6 观察薄样本",
+        "尚未排除方向：卖侧右尾截断（profitLockExit -30% 等）、w0 regime 差异、弱类型买侧因子/门臂优化；需要下一轮独立课题逐一验证",
+        "金狗放行 4 只低 ROI 已定因（峰在买入前 / 卖腿截断 / 失败止损），不是放宽买门可解"
+      ]
+    },
+    "nextIterationGoal": "w0 ROI 优先：先卖出/regime/弱类型诊断形成新候选；未达 10% 且未穷尽上述方向前不得宣称瓶颈"
+  },
+  "decisionsNeeded": [
+    {
+      "question": "GD-P-1 / GD-P-2 是否接受 skeptic reject（不落），还是用户以裁量权强制落定某一臂？",
+      "options": [
+        "接受不落（推荐，遵循 post_ab reject）",
+        "强制落定 GD-P-2（近期 +0.64pt 但预注册未达/尾部依赖，需留反例档案）",
+        "强制落定 GD-P-1（不推荐，近期 -0.17pt/ADDED 广谱负）"
+      ],
+      "recommendation": "接受 skeptic reject 不落，分支留档不合并"
+    },
+    {
+      "question": "下一轮优先级：w0 ROI 0.28% 远低于 10% 目标，是先做卖侧右尾截断/regime归因，还是继续买侧弱类型优化？",
+      "options": [
+        "并行派发 sell-analyst + market-regime-analyst + pointtype-analyst（推荐）",
+        "只做卖侧",
+        "只做买侧"
+      ],
+      "recommendation": "并行三类诊断，Lead 汇总后按机制强度排序单变量进入下一轮 A/B"
+    },
+    {
+      "question": "是否将 strategy-loop-runs/ 迭代归档目录纳入每次提交（当前已建首轮归档）？",
+      "options": [
+        "纳入 git（推荐，便于审计与跨轮对照）",
+        "仅本地保留不进 git"
+      ],
+      "recommendation": "纳入 git（首轮归档含全部中间数据与最终报告，原始超大 tick 已 gzip）"
+    }
+  ],
+  "bossSummary": "本轮 propose 试跑完成：GD-P-1/GD-P-2 五窗 A/B 均被 skeptic post_ab reject（不落，分支未合并）；6 个金狗新形态全部不立项且已给详细证据；4 只放行金狗低 ROI 已定因（Devbuy 金狗峰在买入前 45.7min；串子止损后 40min 反转；CHEPE/Fsoul 被 profitLock -30% 在起涨前截断，卖后 ~4min 才达 ≥500%）。当前 w0 ROI 0.28%（目标 >10%，理想 20%，差 9.72pt/19.72pt），7 个类型中 5 个 w0 为负；Lead 判定瓶颈未到达，已安排下一轮卖侧/regime/弱类型诊断。"
+}

@@ -1,0 +1,373 @@
+{
+  "id": "GD-P-1",
+  "source": "golden_dog_miss",
+  "type": "gate_arm",
+  "targetType": "high_hold_retail",
+  "title": "high_hold_peak_dry 阈值 postPeakLiqPct<=8 → <=4（豁免 (4,8]%）",
+  "mechanism": "高点站住买点要求「冲高后未派发完、有人接」。现行 high_hold_peak_dry 把 postPeakLiqPct<=8% 全拦；用户指出近窗效果差（w0 ROI +0.28%、w1 +9.12%、HHR 近期 39 回合 ROI -1.4%）且金狗样本薄，倾向先做真实实验而非静态拒绝：postPeakLiqPct 4~8% 带内的金狗（CHEPE 4.14% sole / Fsoul 5.31% sole 等）被该臂拦死，若 4~8% 仍有散户承接则现行阈值过宽；本次实验单变量将阈值 8→4，只放行 (4,8]，检验是否提升近期窗口与五窗整体表现。",
+  "change": {
+    "files": [
+      "src/market-analysis/factor-pre-buy-check.js"
+    ],
+    "armName": "high_hold_peak_dry",
+    "currentCondition": "postPeakLiqPct <= 8 AND athVsLaunchPct >= 100 AND relTrades60s <= 25",
+    "newCondition": "postPeakLiqPct <= 4 AND athVsLaunchPct >= 100 AND relTrades60s <= 25",
+    "threshold": "postPeakLiqPct 8→4",
+    "newFAKeys": [],
+    "policyActivation": [
+      "high_hold_retail.policy.factorCheckArmActivate 保持不变（仍激活 high_hold_peak_dry，仅阈值常量调整）"
+    ],
+    "versionBump": "FACTOR_PREBUY_VERSION FP141→FP142 + POINT_TYPE_VERSION PT281→PT282（按 T423 续一先例同步 bump；HHR policy/臂清单/触发腿/主包不变）",
+    "tests": [
+      "test/_test_high_hold_gate_arms.cjs 更新 B1/B2/C9 恰线与夹具（postPeakLiqPct<=4）",
+      "全仓 FP141→FP142、PT281→PT282 版本锁更新（test/）",
+      "模板 experiment_signals.html ?v=497→498 与镜像注释同步",
+      "相关测试 _test_high_hold_gate_arms / _test_factor_prebuy_check / _test_factor_gate_categories / _test_point_type_router / _test_strategy_pack"
+    ]
+  },
+  "staticEvidence": {
+    "analysisFile": "logs/strategy-loop/loop-20261220-0709Z/review/gd-improvements-review.json",
+    "goldenCases": "金狗 B 桶中单改本臂真可放行的 sole 信号（w0 CHEPE 0x89a2b755…7777 +1031.61% ppl 4.14%；w0 Fsoul 0x410c4365…7777 +576.53% 5.31%；w1 串子 0x6a84438a…7777 +1110.3% 7.38%；w1 Devbuy 0x870724bf…7777 +833.89% 4.34%）。WAJ/Bridge/金符/KATAKANA 等仅多臂共拦或他臂 sole，本改线不会放行（已按 skeptic 修正）",
+    "recentWindow": "HHR 近期 w0/w1：39 回合 / 胜率 38.46% / ROI -1.4% / -0.1092B；w0 92 回合 ROI +0.28%，w1 96 回合 ROI +9.12%；策略近窗整体弱，用户裁定倾向接受改进验证",
+    "t403": {
+      "sole": "(4,6] n26 hyp300 +0.19; (6,8] n16 +0.43; T=4 release n42 +0.62"
+    },
+    "t424b": {
+      "sole": "(4,6] n40 hyp300 -0.27 (w0 -0.07/w1 -0.09/w2 +0.05/w3 -0.14/w4 -0.01); (6,8] n9 +0.94 mostly 夯 +0.92; T=4 release n49 +0.68 ex-top1 -0.24"
+    },
+    "risk": "T424b 静态 ex-top1 转负、近期 w0/w1 负；阈值 4 无天然空档；可能削弱已验证保护；必须引擎 A/B 定生死（用户明确要求真实实验数据）",
+    "note": "静态仅 in-sample 线索；用户 2026-12-20 指示：近窗效果差倾向接受改进、金狗样本薄→需要真实分析 case 与实验给出明确数据",
+    "goldenCaseCorrection": "原稿列 WAJ/Bridge/金符/KATAKANA 为可放行不当：WAJ/Bridge/金符为多臂共拦；KATAKANA 为 ma60 sole 且被 60s_band 拦"
+  },
+  "userDirective": "用户 2026-12-20：近窗效果很差时倾向于接受改进而不是拒绝；金狗样本很薄，需要真实的分析 case 以及实验，给出非常明确的数据",
+  "schemaVersion": 1,
+  "status": "land_rejected",
+  "createdAt": "2026-12-20T08:25:13.394Z",
+  "updatedAt": "2026-12-20T09:57:30.860Z",
+  "skepticRevisionsApplied": [
+    "修正金狗陈述：仅列真正 sole 可放行票",
+    "A/B 预注册：对照 T430 五窗；报告近期 w0/w1 主判据、近期退化>1.5pt 否决、DROP/KEEP ex-top1/2、top5/10/毕业/大赢家误伤、实际放行成交金狗/普通票 FIFO 盈亏与后续门拦对账",
+    "版本同步 FP142+PT282、模板 v498、注释/测试/镜像同步",
+    "单变量：仅 HIGH_HOLD_PEAK_DRY_MAX_POST_PEAK_LIQ_PCT 8→4"
+  ],
+  "abDesign": {
+    "control": "T430 五窗基线 8869112d/8c2119e7/a53a4a19/54746e4d/e223c95f（PT281/FP141/v175，引擎等价 10a0ea60）",
+    "treatment": "GD-P-1 分支五窗（FP142/PT282/v175；只差 peak_dry 8→4）",
+    "primaryJudge": "近期窗口 w0/w1 优先：recent ΔROI 与 2/2 窗改善；任一近期窗回落 >1.5pt 即否决（即使五窗合计为正）；同时报五窗 overall/逐窗/缩量/DROP-KEEP/ex-top1-2/top5-10/毕业大赢家误伤/实际成交 FIFO 对账"
+  },
+  "skepticVerdict": {
+    "schemaVersion": 1,
+    "agent": "loop-onchain-skeptic",
+    "runId": "loop-20261220-0709Z",
+    "stage": "pre_ab",
+    "proposalId": "GD-P-1",
+    "verdict": "approve_for_ab",
+    "flags": [
+      "recent_window_regression",
+      "recent_thin_sample",
+      "thin_sample",
+      "tail_dependent",
+      "other:no_threshold_gap",
+      "other:golden_positive_sample_bias",
+      "other:engine_ab_positive_arm_at_8",
+      "other:must_report_recent_deltaRoi_and_maxWindowDrop",
+      "other:must_report_dropKeep_and_exTop1_2",
+      "other:must_report_top5_top10_graduation_bigwinner_misjury",
+      "other:must_report_actual_released_golden_fifo_outcomes",
+      "other:must_report_integrity3_zero_and_version_banner",
+      "other:post_ab_must_enumerate_all_released_golden_cases"
+    ],
+    "summary": "approve_for_ab。已按前置 requiredChanges 复审 GD-P-1 本地 worktree（/Users/nobody1/Desktop/Codes/richer-js-wt-gd-p1，仅未提交修改）：①单变量核实——仅 HIGH_HOLD_PEAK_DRY_MAX_POST_PEAK_LIQ_PCT 8→4（factor-pre-buy-check.js:2119），其余两子句 athVsLaunchPct>=100 / relTrades60s<=25、HHR policy factorCheckArmActivate、触发腿与主包均零改动；②版本按 T423 续一先例同步 bump FP141→FP142（factor-pre-buy-check.js:79）+ PT281→PT282（point-type-router.js:93 版本注释 + HHR policy 区注释），src/test 中无遗漏的版本锁引用（仅历史注释保留旧版本文字）；③测试与界面同步：_test_high_hold_gate_arms.cjs 67/67 通过（B1=4、B2 恰线 4 命中 / 4.01 与 5.5 不命中、C9 门行 postPeakLiqPct<=4、fixtures 改 3），模板 experiment_signals.html ?v=497→498、镜像注释同步；④提案已修正金狗陈述（sole 可放行仅列 w0 CHEPE 4.14 / Fsoul 5.31、w1 串子 7.38 / Devbuy 4.34；WAJ/Bridge/金符/KATAKANA 明确为多臂共拦或他臂 sole 不放行）并补齐 abDesign（对照 T430 五窗 8869112d/8c2119e7/a53a4a19/54746e4d/e223c95f PT281/FP141/v175；处理 FP142/PT282/v175 只差该阈值常量；近期 w0/w1 主判据、任一近期窗回落 >1.5pt 即否决）。实验风险已知且已留痕：T424b 静态 (4,8] sole n49 +0.68 但 ex-top1 −0.24（(6,8] 由单票 夯 +0.92 驱动）、近期 w0 8/−0.07 与 w1 6/−0.11 为负、阈值 4 落分布密集区、T317 续七原 8 线曾引擎 A/B 正向；按用户 2026-12-20 指示以真实五窗 A/B 定生死，post_ab 必须报告 flags 所列全部数据。",
+    "requiredChanges": [],
+    "notes": [
+      "非阻塞：提案 goldenCases 列 4 只 sole 可放行金狗，但 T424b 审计中 w1  몰티즈（ppl 4.5 / 4.85，actHit=[high_hold_peak_dry]）亦属 (4,8] sole 信号；post_ab 请按引擎实际成交清单逐一枚举被放行金狗（含 몰티즈）并给真实 FIFO 盈亏，不要以提案 4 票清单代替。",
+      "非阻塞：默认对照 T430 五窗为 PT281/FP141；处理臂为 FP142/PT282（修复 T423 续一先例后的版本号），无法与对照同 PT 号属预期，A/B 报告须记录两臂版本横幅差异并断言其余激活表/preFilterSkipped 一致。"
+    ],
+    "evidenceChecked": [
+      "复核本地 worktree /Users/nobody1/Desktop/Codes/richer-js-wt-gd-p1 git diff：仅 4 个非测试文件（src/market-analysis/factor-pre-buy-check.js、src/market-analysis/point-type-router.js、src/web/static/js/experiment_signals.js、src/web/templates/experiment_signals.html）+ 64 个 test/ 版本锁/夹具文件；无策略包/触发腿/policy 改动",
+      "src/market-analysis/factor-pre-buy-check.js:2119 HIGH_HOLD_PEAK_DRY_MAX_POST_PEAK_LIQ_PCT = 4；:79 FACTOR_PREBUY_VERSION = 'FP142'；门行 line 用常量插值自动输出 postPeakLiqPct<=4；注释 2097/3026 同步",
+      "src/market-analysis/point-type-router.js:93 POINT_TYPE_VERSION = 'PT282'（版本行注释写明 GD-P-1）；HHR policy factorCheckArmActivate 清单未变；grep src/test 无残留 FP141/PT281 版本锁（仅 T430 历史注释文字）",
+      "test/_test_high_hold_gate_arms.cjs：B1 常量 4、B2 恰线 4 命中 / 4.01 与 5.5 不命中、C9 正则 postPeakLiqPct<=4、fixtures 改 3；本地实跑 67 passed / 0 failed；模板 experiment_signals.html?v=497→498 且测试断言 v=498",
+      "proposals/GD-P-1.json 复审：change.versionBump=FP141→FP142 + PT281→PT282；staticEvidence.goldenCases 修正为 sole 可放行 4 票并注明 WAJ/Bridge/金符/KATAKANA 不放行；abDesign 预注册对照/处理与近期优先裁定标准；skepticRevisionsApplied 记录四项修订",
+      "本地复算 T424b 审计（logs/mm-audit-20261220-t424b）：(4,8] sole n49 hyp300 +0.678、top1 夯 +0.920、ex-top1 −0.242、逐窗 w0 8/−0.074、w1 6/−0.105、w2 17/+0.984、w3 10/+0.029、w4 8/−0.154；non-sole (4,8] n300 −0.45 仍被其它臂拦",
+      "前一版裁决依据：T424b/T403 审计、git 先例 4981fe66（T423 续一 FP139/PT277）、10a0ea60..HEAD 仅 test 文件差异（T430 对照基线 src 等价）"
+    ],
+    "reviewedAt": "2026-12-20T08:40:00Z"
+  },
+  "userApprovalNote": "用户 2026-12-20 指示：近窗效果差倾向接受改进、金狗样本薄需真实 case+实验；批准进入五窗引擎 A/B",
+  "package": {
+    "baseBranch": "main",
+    "branch": "loop/loop-20261220-0709Z/GD-P-1",
+    "commit": "c46172e3046fae7b9b6cc60d4d39c118290ccada",
+    "files": [
+      "src/market-analysis/factor-pre-buy-check.js",
+      "src/market-analysis/point-type-router.js",
+      "src/web/static/js/experiment_signals.js",
+      "src/web/templates/experiment_signals.html",
+      "test/_test_high_hold_gate_arms.cjs"
+    ],
+    "notPushed": true,
+    "branchPushedForExperiment": true,
+    "unitTests": {
+      "cmd": "node test/_test_high_hold_gate_arms.cjs + _test_factor_prebuy_check/_test_factor_gate_categories/_test_point_type_router/_test_strategy_pack",
+      "passed": true,
+      "failed": 0
+    },
+    "summary": "单变量实验分支：仅 HIGH_HOLD_PEAK_DRY_MAX_POST_PEAK_LIQ_PCT 8→4；FP142/PT282；未合并 main/未部署"
+  },
+  "ab": {
+    "performed": true,
+    "control": {
+      "n": 570,
+      "wins": 226,
+      "winRatePct": 39.65,
+      "roiPct": 17.41,
+      "pnlBnb": 19.84201,
+      "costBnb": 114
+    },
+    "treatment": {
+      "n": 604,
+      "wins": 241,
+      "winRatePct": 39.9,
+      "roiPct": 16.29,
+      "pnlBnb": 19.682749,
+      "costBnb": 120.8
+    },
+    "overall": {
+      "deltaRoiPt": -1.12,
+      "deltaWinRatePt": 0.25,
+      "deltaPnlBnb": -0.159261,
+      "controlRoiPct": 17.41,
+      "treatmentRoiPct": 16.29,
+      "controlWinRatePct": 39.65,
+      "treatmentWinRatePct": 39.9,
+      "volumeDropPct": -5.96
+    },
+    "windows": [
+      {
+        "key": "w0",
+        "control": {
+          "n": 92,
+          "winRatePct": 30.43,
+          "roiPct": 0.28,
+          "pnlBnb": 0.051304
+        },
+        "treatment": {
+          "n": 99,
+          "winRatePct": 31.31,
+          "roiPct": 0.61,
+          "pnlBnb": 0.121492
+        },
+        "deltaRoiPt": 0.33,
+        "deltaWinRatePt": 0.88
+      },
+      {
+        "key": "w1",
+        "control": {
+          "n": 96,
+          "winRatePct": 35.42,
+          "roiPct": 9.12,
+          "pnlBnb": 1.751187
+        },
+        "treatment": {
+          "n": 100,
+          "winRatePct": 36,
+          "roiPct": 8.58,
+          "pnlBnb": 1.715567
+        },
+        "deltaRoiPt": -0.54,
+        "deltaWinRatePt": 0.58
+      },
+      {
+        "key": "w2",
+        "control": {
+          "n": 152,
+          "winRatePct": 46.05,
+          "roiPct": 22.27,
+          "pnlBnb": 6.770927
+        },
+        "treatment": {
+          "n": 162,
+          "winRatePct": 46.3,
+          "roiPct": 20.6,
+          "pnlBnb": 6.675002
+        },
+        "deltaRoiPt": -1.67,
+        "deltaWinRatePt": 0.25
+      },
+      {
+        "key": "w3",
+        "control": {
+          "n": 123,
+          "winRatePct": 40.65,
+          "roiPct": 17.44,
+          "pnlBnb": 4.290149
+        },
+        "treatment": {
+          "n": 132,
+          "winRatePct": 40.91,
+          "roiPct": 16.18,
+          "pnlBnb": 4.272663
+        },
+        "deltaRoiPt": -1.26,
+        "deltaWinRatePt": 0.26
+      },
+      {
+        "key": "w4",
+        "control": {
+          "n": 107,
+          "winRatePct": 41.12,
+          "roiPct": 32.61,
+          "pnlBnb": 6.978443
+        },
+        "treatment": {
+          "n": 111,
+          "winRatePct": 40.54,
+          "roiPct": 31.07,
+          "pnlBnb": 6.898027
+        },
+        "deltaRoiPt": -1.54,
+        "deltaWinRatePt": -0.58
+      }
+    ],
+    "improvedWindows": 1,
+    "maxWindowRoiDropPt": 1.67,
+    "recent": {
+      "windowKeys": [
+        "w0",
+        "w1"
+      ],
+      "control": {
+        "n": 188,
+        "wins": 62,
+        "winRatePct": 32.98,
+        "roiPct": 4.79,
+        "pnlBnb": 1.802491,
+        "costBnb": 37.6
+      },
+      "treatment": {
+        "n": 199,
+        "wins": 67,
+        "winRatePct": 33.67,
+        "roiPct": 4.62,
+        "pnlBnb": 1.837059,
+        "costBnb": 39.8
+      },
+      "deltaRoiPt": -0.17,
+      "deltaWinRatePt": 0.69,
+      "improvedWindows": 1,
+      "windowsTotal": 2,
+      "maxWindowRoiDropPt": 0.54,
+      "windows": [
+        {
+          "key": "w0",
+          "control": {
+            "n": 92,
+            "winRatePct": 30.43,
+            "roiPct": 0.28,
+            "pnlBnb": 0.051304
+          },
+          "treatment": {
+            "n": 99,
+            "winRatePct": 31.31,
+            "roiPct": 0.61,
+            "pnlBnb": 0.121492
+          },
+          "deltaRoiPt": 0.33,
+          "deltaWinRatePt": 0.88
+        },
+        {
+          "key": "w1",
+          "control": {
+            "n": 96,
+            "winRatePct": 35.42,
+            "roiPct": 9.12,
+            "pnlBnb": 1.751187
+          },
+          "treatment": {
+            "n": 100,
+            "winRatePct": 36,
+            "roiPct": 8.58,
+            "pnlBnb": 1.715567
+          },
+          "deltaRoiPt": -0.54,
+          "deltaWinRatePt": 0.58
+        }
+      ]
+    },
+    "top5Miss": 0,
+    "top5MissList": [],
+    "bigWinnerMiss": 0,
+    "bigWinnerMissList": [],
+    "graduationMiss": 0,
+    "graduationMissProxy": true,
+    "integrity": {
+      "errorCount": 0,
+      "writeFailCount": 0,
+      "gateExceptionCount": 0,
+      "buySignalUnmatched": 0
+    },
+    "notes": [
+      "近期窗口优先：recent 段聚合 w0/w1（可配）——裁定与汇报主看 recent.deltaRoiPt / improvedWindows，整体 overall 作背景；近期窗口退化即使整体为正也应否决或降级。",
+      "top5Miss / bigWinnerMiss 由对照臂 top5 / ROI≥100% 票是否出现在实验臂已交易票集合计算。",
+      "graduationMiss 暂用 bigWinnerMiss 代理；如能从日志/卖腿确认毕业回合误伤，应覆盖为真实值。",
+      "静态候选与 summary 扫描只作方向，A/B 结果以本文件与完整性检查为准。"
+    ],
+    "deepReviewFile": "logs/strategy-loop/undefined/review/ab-deep-gd1.json",
+    "deepReviewMd": "logs/strategy-loop/undefined/review/ab-deep-review.md",
+    "treatmentExpIds": [
+      "fdb6000c-a271-4fe5-b7a3-9359f9058ed0",
+      "d079d883-5839-4c73-8844-36731ae01884",
+      "5dc11b94-5dac-4ab6-9236-f9bac89170c8",
+      "0b733ef8-7d92-4792-a69c-fd339909cb93",
+      "26b3d386-892a-42e8-9326-474562aa56b9"
+    ],
+    "controlExpIds": [
+      "8869112d-0319-40f3-b706-725b6d20efc8",
+      "8c2119e7-83e9-45f2-ba67-17f4c8059fb9",
+      "a53a4a19-6342-46c2-8963-378b6ca59720",
+      "54746e4d-de26-417d-ad90-e57344d77dfe",
+      "e223c95f-72ba-479e-a38d-22e04827d497"
+    ],
+    "preregisteredStandards": {
+      "recentDeltaRoiPositive": false,
+      "recentWindowsImproved": "1/2",
+      "recentMaxDropPt": 0.54,
+      "top5Top10BigWinnerGraduationMiss": 0,
+      "integrityZeros": true,
+      "allPassed": false
+    }
+  },
+  "skepticPostAb": {
+    "schemaVersion": 1,
+    "agent": "loop-onchain-skeptic",
+    "runId": "loop-20261220-0709Z",
+    "stage": "post_ab",
+    "proposalId": "GD-P-1",
+    "verdict": "reject",
+    "flags": [
+      "recent_window_regression",
+      "other:prereg_recent_delta_roi_negative",
+      "other:prereg_recent_improved_windows_1of2",
+      "other:overall_roi_decline_-1.12pt",
+      "other:added_broad_negative_ex_top1_-3.45pct",
+      "other:hhr_overall_roi_decline_-3.51pt",
+      "other:below_15pct_roi_target",
+      "other:golden_release_ex_top1_negative",
+      "other:threshold_4_no_natural_gap"
+    ],
+    "summary": "reject（不落）。五窗引擎 A/B 明确数据已完成（完整性四项 0、版本横幅 PT282/FP142/v175、8 类激活表逐字一致、preFilterSkipped 三组逐窗全等、独立 FIFO 重建与 summary 零差异、ADDED 34/34 唯一被拦臂=peak_dry 单变量闭合），但数据全面不支持落定：①预注册标准未通过——近期 w0/w1 ΔROI −0.17pt（4.79%→4.62%）、近期改善 1/2（w0 +0.33pt / w1 −0.54pt），「recent ΔROI>0」与「2/2 窗改善」两项失守；②整体退化——overall 604 回合/胜率 39.90%（+0.25pt）/ROI 16.29%（−1.12pt）/净额 +19.6827B（−0.1593B），量增 5.96% 但收益下降，w2/w3/w4 ROI 分别 −1.67/−1.26/−1.54pt，全五窗仅 1/5 改善、最大回落 1.67pt；③HHR overall 15.73%→12.22%（−3.51pt），ADDED 34 只全 HHR 真实 FIFO ROI −1.95%/净额 −0.1325B、ex-top1 −3.45%/−0.2279B、ex-top2 −5.01%/−0.3205B，呈广谱负贡献（非单票驱动），说明放行的 (4,8] 带在真实卖腿下整体亏钱，与 T424b 静态 ex-top1 负一致；④金狗放行仅 4 只（3 胜 1 负）合计 +0.0388B/ROI 4.85%，ex-top1 −0.0097B（扣除 CHEPE 后转负）、ex-top2 −0.0371B，未能证明金狗漏放显著改善；⑤用户 15% ROI/召回根本判据——策略 recent ROI 4.62%、HHR recent −0.75%（均远低于 15%），HHR overall 12.22% 未达 15%，召回虽 +5.96% 但新增票为负贡献，无持续改进迹象。业务上「峰后流动性只剩峰值 4%~8% 仍是极度枯竭、无质变」得到引擎数据印证。结论：reject 不落；分支不合并、不部署。若未来重提，须先给出新的机制边界（而非贴分布密集区的类整数线 4）且在新独立窗口显示 ex-top1 与 ADDED 整体为正。用户若以裁量强制落定，应按方法论留反例档案并写清总体 ROI −1.12pt / HHR −3.51pt / ADDED 广谱负。",
+    "requiredChanges": [],
+    "evidenceChecked": [
+      "ab-gd1.json（overall 570/39.65%/17.41%/+19.8420B → 604/39.90%/16.29%/+19.6827B，ΔROI −1.12pt/Δ净 −0.1593B/量 +5.96%；recent 188/32.98%/4.79%/+1.8025B → 199/33.67%/4.62%/+1.8371B，ΔROI −0.17pt/Δ胜率 +0.69pt/Δ净 +0.0346B；w0 +0.33pt、w1 −0.54pt；improvedWindows=1、maxWindowRoiDropPt=1.67；top5/10/bigWinner/graduationMiss=0；integrity 四项 0）",
+      "integrity-gd1.json 四项全 0；review/ab-deep-review.md §1（15 条 done 全 RC=0/ERROR=0/WRITE_FAIL=0/GATE_EXC=0；版本 PT282/FP142/v175/HEAD c46172e3；对照 PT281/FP141/v175/10a0ea60；激活 8 类逐字一致；preFilterSkipped 对照/GD1/GD2 逐窗 28283/33784/43441/36382/31891 全等；独立 FIFO 重建零差异）",
+      "review/ab-deep-gd1.json 与 review/ab-deep-review.md §2-§5：HHR overall 141/46.10%/15.73%/+4.4364B → 175/45.71%/12.22%/+4.2771B（ΔROI −3.51pt）；HHR recent −1.40% → −0.75%（50 回合/40.00%/−0.0746B）；ADDED 34 只全 HHR 44.12%/−1.95%/−0.1325B（ex-top1 −3.45%/−0.2279B，ex-top2 −5.01%/−0.3205B），逐窗 w0 +7/5.01%、w1 +4/−4.45%、w2 +10/−3.46%、w3 +9/−0.97%、w4 +4/−10.05%；DROPPED 0；SHARED 1 只夯(w2) 入场时点变化 +0.5740→+0.5472B；ADDED 34/34 对照侧唯一被拦 FP 臂=factor_gate_high_hold_peak_dry",
+      "review/ab-deep-review.md §4 金狗对账：golden 139 地址扫描——新增放行买入 4（CHEPE +0.0485B/24.23%、Fsoul +0.0274B/13.68%、串子 −0.0395B/−19.77%、Devbuy +0.0025B/1.25%；合计 +0.0388B/ROI 4.85%，ex-top1 −0.0097B，ex-top2 −0.0371B）；lost 0；两臂均买 25；处理全被拦 71（其中福咩咩后续 bp gate 拦 1、FP 拦 70）；无信号 39；skeptic 备注票 몰티즈 处理仍买入失败（主拒 holder_shrink/60s_band，postPeakLiqPct=11.39 非 (4,8]）",
+      "review/ab-deep-review.md §5 右尾：对照 top5/top10（净额与 ROI）缺失 0；ROI≥100% 大赢家对照 57/处理 57 缺失 0；毕业回合对照 35/处理 35 误伤 0",
+      "review/ab-deep-review.md §6：预注册标准对比表（recentDeltaRoiPositive ❌、recentImprovedWindows2of2 ❌、maxWindowDrop≤1.5 ✅、top5/10/大赢家/毕业误伤 0 ✅、完整性 ✅）；15% 目标表（策略 recent 4.62%、HHR recent −0.75%、策略 overall 16.29%、HHR overall 12.22%）",
+      "proposals/GD-P-1.json（abDesign 预注册：近期 w0/w1 优先、recent ΔROI 与 2/2 窗改善、任一近期窗回落 >1.5pt 即否决；ab 摘要与 treatmentExpIds fdb6000c/d079d883/5dc11b94/0b733ef8/26b3d386）",
+      "用户 2026-12-20 根本判据（业务易理解/数据支持/初期策略有收益且持续改进到 ROI≥15% 且召回较多；近窗差倾向接受改进但须以真实实验数据定夺）"
+    ],
+    "reviewedAt": "2026-12-20T09:53:08Z"
+  }
+}

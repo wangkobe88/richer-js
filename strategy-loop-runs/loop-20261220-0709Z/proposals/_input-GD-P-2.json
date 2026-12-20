@@ -1,0 +1,41 @@
+{
+  "id": "GD-P-2",
+  "source": "golden_dog_miss",
+  "type": "gate_arm",
+  "targetType": "high_hold_retail",
+  "title": "high_hold_ma60_deep_fall 阈值 priceMa60SlopePct < -15 → < -20（豁免 (-20,-15]%）",
+  "mechanism": "high_hold_ma60_deep_fall 拦「买前1分钟均价深跌反抽」（priceMa60SlopePct<-15%）。用户指出近窗效果差且金狗样本薄，倾向接受改进实验：(-20,-15] 带的买点（w1 KATAKANA -18.7% sole +805.92% 等 9 只金狗主拒/sole 票）可能已接近坑底、被该臂误拦；本次单变量把阈值 -15→-20，只放行 (-20,-15]，检验近期窗口与五窗整体表现。",
+  "change": {
+    "files": [
+      "src/market-analysis/factor-pre-buy-check.js"
+    ],
+    "armName": "high_hold_ma60_deep_fall",
+    "currentCondition": "priceMa60SlopePct < -15",
+    "newCondition": "priceMa60SlopePct < -20",
+    "threshold": "priceMa60SlopePct -15→-20",
+    "newFAKeys": [],
+    "policyActivation": [
+      "high_hold_retail.policy.factorCheckArmActivate 保持不变（仅阈值常量调整）"
+    ],
+    "versionBump": "FACTOR_PREBUY_VERSION FP141→FP142；POINT_TYPE_VERSION PT281 不变（policy/臂清单不变）",
+    "tests": [
+      "test/_test_high_hold_gate_arms.cjs H1/H3 恰线与夹具更新（-15/-16/-18/-20/-20.01）",
+      "全仓 FP141→FP142 版本锁更新（test/）",
+      "相关测试 _test_high_hold_gate_arms / _test_factor_prebuy_check 等"
+    ]
+  },
+  "staticEvidence": {
+    "analysisFile": "logs/strategy-loop/loop-20261220-0709Z/review/gd-improvements-review.json",
+    "goldenCases": "w1 KATAKANA 0xcaa0386f…7777 (+805.92%, sole, priceMa60SlopePct -18.7%)；w1 人生不打羊 0xd31e4308…7777 (+619.32%, -16.54%, 主拒 ma60)；w0/w1 带内共 9 只金狗（含 PIGGYBANK -15.43%、APARTMENT -15.18%、NPC -18.97%、福咩咩 -19.77%、笨笨 -17.63%、몰티즈 -17.66%、NARRATIVE -16.61%）",
+    "recentWindow": "HHR 近期 w0/w1：39 回合 / 38.46% / ROI -1.4%；w0 ROI +0.28%、w1 +9.12%；用户裁定倾向接受改进验证",
+    "t403": {
+      "sole": "(-20,-15] n6 +0.45（全部来自 w2 早安暴富 +0.701；ex-top1 n5 -0.26）；(-18,-15] n3 -0.16"
+    },
+    "t424b": {
+      "sole": "(-20,-15] n10 +0.70（早安暴富 +0.701 + KATAKANA +0.211 两票；ex-top1 -0.00 / ex-top2 -0.22；w3 -0.06/w4 -0.05）；all blocked (-20,-15] n123 hyp300 -1.40"
+    },
+    "risk": "静态 ex-top2 为负、近期 w3/w4 负、阈值无空档、可能削弱 T348 已验证保护；必须引擎 A/B 定生死（用户明确要求真实实验数据）",
+    "note": "静态仅 in-sample 线索；用户 2026-12-20 指示：近窗效果差倾向接受改进、金狗样本薄→需要真实分析 case 与实验给出明确数据"
+  },
+  "userDirective": "用户 2026-12-20：近窗效果很差时倾向于接受改进而不是拒绝；金狗样本很薄，需要真实的分析 case 以及实验，给出非常明确的数据"
+}

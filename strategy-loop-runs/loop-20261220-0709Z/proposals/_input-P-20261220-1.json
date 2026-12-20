@@ -1,0 +1,143 @@
+{
+  "id": "P-20261220-1",
+  "source": "factor_filter",
+  "type": "gate_arm",
+  "targetType": "high_hold_retail",
+  "title": "高点站住新增显式激活臂 high_hold_sell_tick_heavy（buyCountRatioPct <= 56.71 拒）",
+  "mechanism": "buyCountRatioPct=全量 tick 买笔数占比。高点站住票在横盘时若买笔占比 ≤56.71%（卖单笔数多于买单笔数），说明高位盘口笔数层面由卖压主导——散户户/前期获利盘在借横盘分批派发，买盘笔数接不住；KEEP（>56.71%）买笔占多数，横盘有真实买盘维持。可事前识别：FA 既有键 buyCountRatioPct（全量 tick 计数比，fire 因子表直取；tradeCount=0 → null fail-open）。与现有臂关系：wash_wallet_cluster 用 buyCountRatioPct>80 且双向成交钱包≥4（高买笔+对倒），本臂取相反低尾、不共线；mm_low_block_liquidity 仅用 buyCountRatioPct>=73.9 作豁免（普通做市币），HHR 不激活。失效边界：w2 DROP 为弱正（10 回合 ROI +3.38% / +0.0676B），其余 4/5 窗 DROP 负；近期仅 7 回合。",
+  "change": {
+    "files": [
+      "src/market-analysis/factor-pre-buy-check.js",
+      "src/market-analysis/point-type-router.js",
+      "src/web/services/experiment_signals.js（信号页镜像，如落）"
+    ],
+    "armName": "high_hold_sell_tick_heavy",
+    "condition": "buyCountRatioPct <= 56.71（键缺席 / null / 非有限数 fail-open 不命中）",
+    "threshold": "56.71（相邻 56.43 同向，阈值平台 56.4~56.7）",
+    "newFAKeys": [],
+    "policyActivation": [
+      "high_hold_retail.policy.factorCheckArmActivate 末位追加"
+    ],
+    "sameTextRequired": false,
+    "mainPackChange": false,
+    "notes": "仅新增显式激活臂；不碰主包/类型判据；零新 FA 键；键源 fire 因子表透传；null fail-open（tradeCount=0 无证据不放行拦截）。仅 HHR policy 激活（当前基线实验激活 HHR）。单测覆盖真值表/56.71 恰线/null fail-open/仅 HHR 激活/门行/版本断言/镜像。",
+    "unitTests": [
+      "新增 test/_test_high_hold_sell_tick_heavy_arm.cjs（真值表、56.71 恰线、null fail-open 与 wash_wallet_cluster 不共线断言、仅 HHR 激活、门行三元组）",
+      "同步 PT/FP 版本断言、GATE_ARM_CODES/ACTIVATION_ONLY_ARM_CODES、门行偏移与 HHR policy 计数测试"
+    ]
+  },
+  "staticEvidence": {
+    "analysisFile": "logs/strategy-loop/loop-20261220-0709Z/analysis.json",
+    "drop": {
+      "n": 28,
+      "wins": 10,
+      "winRatePct": 35.71,
+      "roiPct": -6.8,
+      "pnlBnb": -0.380527,
+      "costBnb": 5.6
+    },
+    "keep": {
+      "n": 113,
+      "wins": 55,
+      "winRatePct": 48.67,
+      "roiPct": 21.31,
+      "pnlBnb": 4.816905,
+      "costBnb": 22.6
+    },
+    "deltaRoiPt": 5.58,
+    "windowsDropNegative": 4,
+    "windowsWithDrop": 5,
+    "windows": [
+      {
+        "windowKey": "w0",
+        "dropN": 1,
+        "winRatePct": 0,
+        "roiPct": -11.26,
+        "pnlBnb": -0.022521,
+        "baselineRoiPct": -3.79
+      },
+      {
+        "windowKey": "w1",
+        "dropN": 6,
+        "winRatePct": 16.67,
+        "roiPct": -16.57,
+        "pnlBnb": -0.198888,
+        "baselineRoiPct": 0.45
+      },
+      {
+        "windowKey": "w2",
+        "dropN": 10,
+        "winRatePct": 70,
+        "roiPct": 3.38,
+        "pnlBnb": 0.067562,
+        "baselineRoiPct": 7.57
+      },
+      {
+        "windowKey": "w3",
+        "dropN": 6,
+        "winRatePct": 16.67,
+        "roiPct": -9.22,
+        "pnlBnb": -0.110605,
+        "baselineRoiPct": 19.99
+      },
+      {
+        "windowKey": "w4",
+        "dropN": 5,
+        "winRatePct": 20,
+        "roiPct": -11.61,
+        "pnlBnb": -0.116075,
+        "baselineRoiPct": 35.69
+      }
+    ],
+    "recent": {
+      "windowKeys": [
+        "w0",
+        "w1"
+      ],
+      "nRounds": 39,
+      "baseline": {
+        "n": 39,
+        "wins": 15,
+        "winRatePct": 38.46,
+        "roiPct": -1.4,
+        "pnlBnb": -0.109211,
+        "costBnb": 7.8
+      },
+      "drop": {
+        "n": 7,
+        "wins": 1,
+        "winRatePct": 14.29,
+        "roiPct": -15.81,
+        "pnlBnb": -0.221409,
+        "costBnb": 1.4
+      },
+      "keep": {
+        "n": 32,
+        "wins": 14,
+        "winRatePct": 43.75,
+        "roiPct": 1.75,
+        "pnlBnb": 0.112198,
+        "costBnb": 6.4
+      },
+      "deltaRoiPt": 3.15,
+      "dropN": 7,
+      "keepN": 32,
+      "windowsDropNegative": 2
+    },
+    "top5Drop": 0,
+    "bigWinnerDrop": 0,
+    "permutationP": 0.0033,
+    "permutationNote": "候选级置换 300 次（下限地板值）；本型 masksTested=44722 / 270 键，未做全族 max-stat 校准",
+    "ledgerMentions": 8,
+    "ledgerCaution": false,
+    "inSample": true,
+    "note": "静态仅线索；近期窗口 w0/w1 为主判据。近期 DROP 仅 7 回合；top5/bigWinner 零误伤是其相对优势。"
+  },
+  "priority": "secondary_candidate",
+  "reviewFlags": [
+    "recent_drop_n7"
+  ],
+  "createdBy": "loop-pointtype-analyst",
+  "runId": "loop-20261220-0709Z",
+  "findingFile": "logs/strategy-loop/loop-20261220-0709Z/findings/pointtype-high_hold_retail.json"
+}

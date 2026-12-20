@@ -1,0 +1,268 @@
+{
+  "schemaVersion": 1,
+  "agent": "loop-pointtype-analyst",
+  "runId": "loop-20261220-0709Z",
+  "generatedAt": "2026-12-20T07:40:00Z",
+  "status": "ok",
+  "inputs": [
+    "logs/strategy-loop/loop-20261220-0709Z/analysis.json",
+    "docs/交易策略改进与Case台账.md (T414/T424/T428/T430/T317)",
+    "docs/五窗1220新基线regular因子过滤分析-20261220.md",
+    "docs/当前最优买卖策略.md",
+    "docs/五窗1220新基线分pointType效果分析-20261220.md",
+    "src/market-analysis/point-type-router.js (PT281)",
+    "src/market-analysis/factor-pre-buy-check.js (FP141)",
+    "src/services/FourMemeFactorAggregator.js"
+  ],
+  "type": "market_maker_regular_pit",
+  "health": {
+    "n": 107,
+    "wins": 34,
+    "winRatePct": 31.78,
+    "roiPct": 9.85,
+    "pnlBnb": 2.106832,
+    "costBnb": 21.4,
+    "medianRoiPct": -11.72,
+    "avgWinRoiPct": 70.19,
+    "avgLossRoiPct": -18.26,
+    "perWindow": {
+      "w0": {"n": 19, "wins": 5, "winRatePct": 26.32, "pnlBnb": -0.142992, "costBnb": 3.8, "roiPct": -3.76},
+      "w1": {"n": 20, "wins": 5, "winRatePct": 25, "pnlBnb": 0.254935, "costBnb": 4, "roiPct": 6.37},
+      "w2": {"n": 30, "wins": 13, "winRatePct": 43.33, "pnlBnb": 0.964844, "costBnb": 6, "roiPct": 16.08},
+      "w3": {"n": 20, "wins": 6, "winRatePct": 30, "pnlBnb": 0.540298, "costBnb": 4, "roiPct": 13.51},
+      "w4": {"n": 18, "wins": 5, "winRatePct": 27.78, "pnlBnb": 0.489747, "costBnb": 3.6, "roiPct": 13.6}
+    },
+    "recent": {
+      "windowKeys": ["w0", "w1"],
+      "n": 39,
+      "wins": 10,
+      "winRatePct": 25.64,
+      "roiPct": 1.44,
+      "pnlBnb": 0.111944,
+      "costBnb": 7.8,
+      "medianRoiPct": -12.8,
+      "avgWinRoiPct": 51.6,
+      "avgLossRoiPct": -15.86
+    },
+    "recentWeak": true,
+    "thinSample": false,
+    "thinSampleReasons": ["总体 n=107、近期 n=39，样本足够；问题在胜率偏低（总体 31.78% / 近期 25.64%）与 ROI 低（9.85% / 近期 1.44%）"],
+    "concentration": {
+      "note": "t424b 108 回合口径（同五窗，T430 为 107 回合、基线净额 +2.1068B 较 t424b +3.1542B 下降，系 T430 改动后池子构成变化）：≥100% 9 回合、50~100% 7、0~50% 20、−20~0% 42、<−20% 30；最大赢 +298.9% / 最大亏 −43.8%；top1 净额 0.5978B、top3 1.6595B、剔除 top3 后 +1.4947B；毕业事件 6 回合 +2.81B"
+    }
+  },
+  "lossAnatomy": {
+    "recent": "w0 19 回合 26.32% / ROI −3.76% / −0.1430B；w1 20 回合 25% / ROI +6.37% / +0.2549B；近期合并 39 回合 25.64% / ROI +1.44% / +0.1119B；逐轮中位 −12.8%、均值赢 51.6% vs 均值亏 −15.86%。",
+    "overall": "全 107 回合 34 胜 31.78% / +2.1068B / ROI 9.85%，中位 ROI −11.72%；低胜率负中位靠右尾（9 个 ≥100% 大赢家）。t424b 108 回合口径结构：T1 77 回合 37.7% / ROI +22.85%；T2 19 / +0.82%；T3 12 / −16.49% → 重触发射中亏损明显；w0-w1 T1 首触仅 +1.85%，w2-w4 T1 +34.85%，说明近期走弱既有环境退潮也有买点本身偏弱。",
+    "exitStructure": "t424b 口径：高点回撤锁利 35 回合/+1.83B；做市币破位 18/−0.58B；做市形态破位 11/−0.31B；首块买入钱包清仓 9/−0.23B；下跌止损B 7/−0.44B；毕业事件 6/+2.81B；下跌止损A 6/+0.32B；下跌止损F 5/−0.13B。持仓中位 36.1s。",
+    "whyLoss": "普通做市币（age≥3s 极早期）回调坑买点若在短时放量透支（15s 成交额高）、块窗净买盘不占优、或拉升腿断档后买盘接力薄弱，买后常被做市币破位/形态破位/下跌止损截断；近期退潮期首触胜率只有 25.6%，且盈利高度集中在少数大赢家。",
+    "winnerProtection": "三候选的 top5Drop 均为 0；bigWinnerDrop：actTotalBnb15s=1、blkNetBuyRatioPct=0、legPostGapBuyBnb=1。blkNetBuyRatioPct 右尾最干净；max5sRisePct 虽 bigWinnerDrop=0 但已被台账 T317 续四否证（见 notes）。"
+  },
+  "candidates": [
+    {
+      "id": "P-20261220-TBD-regular-1",
+      "source": "factor_filter",
+      "type": "gate_arm",
+      "targetType": "market_maker_regular_pit",
+      "title": "普通做市币新增显式激活臂 mm_reg_act15s_overheated（actTotalBnb15s >= 3.9669 拒）",
+      "mechanism": "普通做市币类型判据只要求 10s 成交额 actTotalBnb >= 2.5；若 15s 成交额已 >=3.97 BNB，说明放量主要发生在买点前 5~15 秒（而不是最近 10 秒刚启动），买点接在一波短时放量急拉后的高位，做市台阶的加速段常见获利盘砸出/后续买盘不继。谁在买=追涨散户/跟风盘；谁在卖=前期获利盘/做市方派发。可事前识别：FA 既有键 actTotalBnb15s（_activityFactors 同环 15s 滑窗，fire 因子表直取；键缺席/非有限数 fail-open）。与现有 regular policy 21 臂无同键重叠（mm_tail_quiet 是 6s 买盘空白、mm_burst_then_dry 需 maxBlockBuyBnb>=1.41 ∧ postPeakLiqPct<15、mm_pulse_leg 是 riseConcentrationPct>=98），与类型判据仅存在同源窗口但阈值方向一致（要求短窗有量、但不要已透支）。失效边界：缩量幅度大——全池 regular 107 回合中 DROP 68（64%），近期 39 中 DROP 29（74%）；w2 DROP 净额 +0.0397B（ROI +1.24%，正但远低于 w2 基线 16.08%）；bigWinnerDrop=1；阈值 3.9669 贴近类整数 4.0（相邻 3.97~4.23 为平台，需复核 4.0 两侧稳定性，可优先试 <4 侧阈值）。⚠ T428 在 t424b 同五窗（108 回合）曾对该键同向候选（actTotalBnb15s>=4.05）记为「T1 DROP ≈0、只在 T2+ −5.7%、砍重触发/尾部裁剪，不作为本轮主推」；本分析统计粒度为唯一 token 回合（ordinal 恒 1）无法复算 T1/T2+，进入 A/B 前必须回 182 审计数据核对 T1 DROP 与重触发占比。",
+      "change": {
+        "files": [
+          "src/market-analysis/factor-pre-buy-check.js",
+          "src/market-analysis/point-type-router.js",
+          "src/web/services/experiment_signals.js（信号页镜像，如落）"
+        ],
+        "armName": "mm_reg_act15s_overheated",
+        "condition": "actTotalBnb15s >= 3.9669（键缺席 / 非有限数 fail-open 不命中）",
+        "threshold": "3.9669（平台 3.97~4.23；注意避开 4.0 类整数线，A/B 前复核相邻强度）",
+        "newFAKeys": [],
+        "policyActivation": ["market_maker_regular_pit.policy.factorCheckArmActivate 末位追加"],
+        "sameTextRequired": false,
+        "mainPackChange": false,
+        "notes": "仅新增显式激活臂，不碰主包/判据/触发腿；零新 FA 键；键源 fire 因子表透传（opts.trendFactors）。⚠ A/B 前必查：① T1/T2+ 分段（T428 曾判只在 T2+ 有效）；② 缩量 64%（regular 池）/74%（近期）；③ 阈值 4.0 两侧与类整数线纪律；④ bigWinnerDrop=1 复核。单测覆盖真值表/恰线/缺键 fail-open/仅 regular 激活/门行类别/版本断言/镜像。",
+        "unitTests": [
+          "新增 test/_test_mm_reg_act15s_overheated_arm.cjs（真值表、3.9669 恰线、缺键 fail-open、仅 market_maker_regular_pit policy 激活、门行三元组）",
+          "同步 PT/FP 版本断言、GATE_ARM_CODES/ACTIVATION_ONLY_ARM_CODES、门行偏移与 regular policy 计数相关测试"
+        ]
+      },
+      "staticEvidence": {
+        "analysisFile": "logs/strategy-loop/loop-20261220-0709Z/analysis.json",
+        "drop": {"n": 68, "wins": 18, "winRatePct": 26.47, "roiPct": -2.22, "pnlBnb": -0.301552, "costBnb": 13.6},
+        "keep": {"n": 39, "wins": 16, "winRatePct": 41.03, "roiPct": 30.88, "pnlBnb": 2.408384, "costBnb": 7.8},
+        "deltaRoiPt": 21.03,
+        "windowsDropNegative": 4,
+        "windowsWithDrop": 5,
+        "windows": [
+          {"windowKey": "w0", "dropN": 13, "winRatePct": 15.38, "roiPct": -4.77, "pnlBnb": -0.123991, "baselineRoiPct": -3.76},
+          {"windowKey": "w1", "dropN": 16, "winRatePct": 25, "roiPct": -0.89, "pnlBnb": -0.028554, "baselineRoiPct": 6.37},
+          {"windowKey": "w2", "dropN": 16, "winRatePct": 37.5, "roiPct": 1.24, "pnlBnb": 0.039739, "baselineRoiPct": 16.08},
+          {"windowKey": "w3", "dropN": 9, "winRatePct": 22.22, "roiPct": -8.29, "pnlBnb": -0.149292, "baselineRoiPct": 13.51},
+          {"windowKey": "w4", "dropN": 14, "winRatePct": 28.57, "roiPct": -1.41, "pnlBnb": -0.039453, "baselineRoiPct": 13.6}
+        ],
+        "recent": {
+          "windowKeys": ["w0", "w1"],
+          "nRounds": 39,
+          "baseline": {"n": 39, "wins": 10, "winRatePct": 25.64, "roiPct": 1.44, "pnlBnb": 0.111944, "costBnb": 7.8},
+          "drop": {"n": 29, "wins": 6, "winRatePct": 20.69, "roiPct": -2.63, "pnlBnb": -0.152546, "costBnb": 5.8},
+          "keep": {"n": 10, "wins": 4, "winRatePct": 40, "roiPct": 13.22, "pnlBnb": 0.264489, "costBnb": 2},
+          "deltaRoiPt": 11.78,
+          "dropN": 29,
+          "keepN": 10,
+          "windowsDropNegative": 2
+        },
+        "top5Drop": 0,
+        "bigWinnerDrop": 1,
+        "permutationP": 0.0066,
+        "permutationNote": "候选级置换 300 次（相邻阈值变体有 0.0033/0.01）；本型 masksTested=29970 / 226 键，未做全族 max-stat 校准",
+        "ledgerMentions": 15,
+        "ledgerCaution": false,
+        "inSample": true,
+        "note": "静态仅线索；近期窗口 w0/w1 为主判据（旧窗仅稳健性背景）。需引擎五窗 A/B，并先复核 T1/T2+（T428 前轮 caveat）与缩量 64%。"
+      },
+      "priority": "primary_candidate_recent",
+      "reviewFlags": ["prior_round_deprioritized_T428", "volume_drop_large", "big_winner_mis_hit_1", "threshold_near_integer_4", "t1_t2_unverified"]
+    },
+    {
+      "id": "P-20261220-TBD-regular-2",
+      "source": "factor_filter",
+      "type": "gate_arm",
+      "targetType": "market_maker_regular_pit",
+      "title": "普通做市币新增显式激活臂 mm_reg_blk_net_buy_weak（blkNetBuyRatioPct <= 50.59 拒）",
+      "mechanism": "blkNetBuyRatioPct = 最近 netBuyWinBlocks=20 个块号（≈9s）内 (Σ买−Σ卖)/(Σ买+Σ卖)×100。买点前净买额占比 <=50.59% 意味着最近 ~9 秒买方金额没有压过卖方（净卖压或买卖均衡），做市台阶式拉升缺少净买入资金接力；KEEP（>50.59%）净买主导，台阶有真实买盘推升。谁在卖=前期获利盘/埋伏盘在拉高后兑现；谁在买=零星散户无法形成净买流。可事前识别：FA 既有键 blkNetBuyRatioPct（_blkFlow 块号聚合，fire 因子表直取；无成交/无块号 → null fail-open）。共线说明：现有激活臂 mm_heavy_sell_pressure = blkNetBuyRatioPct < 0 ∧ currentVsLaunchPct > 110（仅高价区深度净卖压）；本臂覆盖 0~50.6 均衡/弱净卖区间及低价区 <0，是更宽的前置流门，A/B 后需看 sole/primary 与 mm_heavy_sell_pressure 的叠加与增量。失效边界：DROP 在 w1/w2 净额为正（w1 +0.0108B 极微、w2 +0.2372B）但均低于当窗基线，五窗 DROP 均跑输基线；阈值 50.59 贴近 50% 均衡线（有语义锚点但须留余量复核）；无 bigWinner/top5 误伤，近期 DROP 21 回合覆盖约一半近期回合。T428 同五窗曾将该键同向候选列为「不建议本轮落」（w2 DROP +0.237B 反伤）。",
+      "change": {
+        "files": [
+          "src/market-analysis/factor-pre-buy-check.js",
+          "src/market-analysis/point-type-router.js",
+          "src/web/services/experiment_signals.js（信号页镜像，如落）"
+        ],
+        "armName": "mm_reg_blk_net_buy_weak",
+        "condition": "blkNetBuyRatioPct <= 50.59（键缺席 / null / 非有限数 fail-open 不命中）",
+        "threshold": "50.59（语义锚在 50% 买卖均衡；A/B 前复核 50 两侧稳定性）",
+        "newFAKeys": [],
+        "policyActivation": ["market_maker_regular_pit.policy.factorCheckArmActivate 末位追加"],
+        "sameTextRequired": false,
+        "mainPackChange": false,
+        "notes": "仅新增显式激活臂；不碰主包/判据/触发腿；零新 FA 键；与既有 mm_heavy_sell_pressure 共用同键但范围更宽，需在 A/B 中核对门行归因（primary/sole）与叠加关系；纯函数单测须含与 mm_heavy_sell_pressure 边界重叠用例。",
+        "unitTests": [
+          "新增 test/_test_mm_reg_blk_net_buy_weak_arm.cjs（真值表、50.59 恰线、null fail-open、与 mm_heavy_sell_pressure 0 线/高价区边界差分、仅 regular 激活、门行）",
+          "同步 PT/FP 版本断言、GATE_ARM_CODES/ACTIVATION_ONLY_ARM_CODES、门行偏移与 regular policy 计数测试"
+        ]
+      },
+      "staticEvidence": {
+        "analysisFile": "logs/strategy-loop/loop-20261220-0709Z/analysis.json",
+        "drop": {"n": 48, "wins": 13, "winRatePct": 27.08, "roiPct": -3.06, "pnlBnb": -0.293538, "costBnb": 9.6},
+        "keep": {"n": 59, "wins": 21, "winRatePct": 35.59, "roiPct": 20.34, "pnlBnb": 2.40037, "costBnb": 11.8},
+        "deltaRoiPt": 10.49,
+        "windowsDropNegative": 3,
+        "windowsWithDrop": 5,
+        "windows": [
+          {"windowKey": "w0", "dropN": 8, "winRatePct": 12.5, "roiPct": -11.85, "pnlBnb": -0.189522, "baselineRoiPct": -3.76},
+          {"windowKey": "w1", "dropN": 13, "winRatePct": 23.08, "roiPct": 0.42, "pnlBnb": 0.010842, "baselineRoiPct": 6.37},
+          {"windowKey": "w2", "dropN": 11, "winRatePct": 45.45, "roiPct": 10.78, "pnlBnb": 0.237202, "baselineRoiPct": 16.08},
+          {"windowKey": "w3", "dropN": 6, "winRatePct": 33.33, "roiPct": -9.64, "pnlBnb": -0.115711, "baselineRoiPct": 13.51},
+          {"windowKey": "w4", "dropN": 10, "winRatePct": 20, "roiPct": -11.82, "pnlBnb": -0.236348, "baselineRoiPct": 13.6}
+        ],
+        "recent": {
+          "windowKeys": ["w0", "w1"],
+          "nRounds": 39,
+          "baseline": {"n": 39, "wins": 10, "winRatePct": 25.64, "roiPct": 1.44, "pnlBnb": 0.111944, "costBnb": 7.8},
+          "drop": {"n": 21, "wins": 4, "winRatePct": 19.05, "roiPct": -4.25, "pnlBnb": -0.17868, "costBnb": 4.2},
+          "keep": {"n": 18, "wins": 6, "winRatePct": 33.33, "roiPct": 8.07, "pnlBnb": 0.290624, "costBnb": 3.6},
+          "deltaRoiPt": 6.63,
+          "dropN": 21,
+          "keepN": 18,
+          "windowsDropNegative": 2
+        },
+        "top5Drop": 0,
+        "bigWinnerDrop": 0,
+        "permutationP": null,
+        "permutationNote": "未进入候选级置换 topN，无置换 p；全族多重检验校准未做",
+        "ledgerMentions": 11,
+        "ledgerCaution": false,
+        "inSample": true,
+        "note": "静态仅线索；近期窗口 w0/w1 为主判据。五窗 DROP ROI 均低于当窗基线（w1/w2 净额为正但反伤）；top5/bigWinner 零误伤。"
+      },
+      "priority": "secondary_candidate",
+      "reviewFlags": ["prior_round_deprioritized_T428", "overlap_with_mm_heavy_sell_pressure", "w1_w2_drop_net_positive"]
+    },
+    {
+      "id": "P-20261220-TBD-regular-3",
+      "source": "factor_filter",
+      "type": "gate_arm",
+      "targetType": "market_maker_regular_pit",
+      "title": "普通做市币新增显式激活臂 mm_reg_post_gap_buy_thin（legPostGapBuyBnb <= 0.594 且有空档证据 拒）",
+      "mechanism": "legPostGapBuyBnb = 当前上涨腿内最大块间空档（按 _blockBuyAgg 块时刻差）之后的累计买入额 BNB。买点前上涨腿里出现最大断档，而断档之后累计买入 <=0.594 BNB，说明这级台阶断档后没有像样买盘接力（空心拉升/后继乏力），此时买回调坑接在半途而废的结构上；KEEP（>0.594）断档后仍有实质买盘推进、台阶延续。可事前识别：FA 既有键 legPostGapBuyBnb（_legBlockFactors 从全史 _blockBuyAgg 计算，fire 因子表直取）。⚠ 关键实现口径：FA 默认对象中 legPostGapBuyBnb=0 同时表示「无空档/腿内块<2 无证据」（此时 legGapRatioPct=null、legMaxGapSec=null）；候选掩码只看到数值 0，可能把无空档证据的票与「断档后买额极低」混在一起。拟落形式必须要求证据在场（如 `legPostGapBuyBnb <= 0.594 AND legGapRatioPct IS NOT NULL` / 臂内校验 legGapRatioPct 为有限数后才判，否则 fail-open）——实际有效 DROP 数可能小于静态 57，A/B 前须用 182 审计数据重算带证据条件的 DROP/KEEP。与既有 regular 激活臂 mm_tail_quiet（tailBuyBnb6s<=0.99 买点前 6 秒买盘空白）概念邻近但窗口不同（6s vs 腿内全段），需查共线与增量。失效边界：w2 DROP 净额 +0.1881B（ROI +7.84% 低于基线 16.08%）；bigWinnerDrop=1；无置换 p。未出现在 T428 上一轮「不建议本轮落」名单中，是本轮相对新的方向。",
+      "change": {
+        "files": [
+          "src/market-analysis/factor-pre-buy-check.js",
+          "src/market-analysis/point-type-router.js",
+          "src/web/services/experiment_signals.js（信号页镜像，如落）"
+        ],
+        "armName": "mm_reg_post_gap_buy_thin",
+        "condition": "legPostGapBuyBnb <= 0.594 且 legGapRatioPct 为有限数（无空档证据 → fail-open 不命中）",
+        "threshold": "0.594（相邻 0.5638/0.5746/0.594 为同向平台）",
+        "newFAKeys": [],
+        "policyActivation": ["market_maker_regular_pit.policy.factorCheckArmActivate 末位追加"],
+        "sameTextRequired": false,
+        "mainPackChange": false,
+        "notes": "仅新增显式激活臂；不碰主包/判据/触发腿；零新 FA 键。实现必须显式做缺证据门（legGapRatioPct/legMaxGapSec finite）——否则会把 legPostGapBuyBnb 默认 0 的『无空档证据』票当低买额误拦；须用 182 审计数据重算带证据门的 DROP/KEEP 后再进 A/B，并与 mm_tail_quiet 做重叠/sole 审计。",
+        "unitTests": [
+          "新增 test/_test_mm_reg_post_gap_buy_thin_arm.cjs（真值表、0.594 恰线、legGapRatioPct=null/无空档证据 fail-open 反证、仅 regular 激活、与 mm_tail_quiet 差分、门行）",
+          "同步 PT/FP 版本断言、GATE_ARM_CODES/ACTIVATION_ONLY_ARM_CODES、门行偏移与 regular policy 计数测试"
+        ]
+      },
+      "staticEvidence": {
+        "analysisFile": "logs/strategy-loop/loop-20261220-0709Z/analysis.json",
+        "drop": {"n": 57, "wins": 14, "winRatePct": 24.56, "roiPct": -2.56, "pnlBnb": -0.291422, "costBnb": 11.4},
+        "keep": {"n": 50, "wins": 20, "winRatePct": 40, "roiPct": 23.98, "pnlBnb": 2.398254, "costBnb": 10},
+        "deltaRoiPt": 14.13,
+        "windowsDropNegative": 4,
+        "windowsWithDrop": 5,
+        "windows": [
+          {"windowKey": "w0", "dropN": 9, "winRatePct": 11.11, "roiPct": -10.59, "pnlBnb": -0.190689, "baselineRoiPct": -3.76},
+          {"windowKey": "w1", "dropN": 11, "winRatePct": 18.18, "roiPct": -3.12, "pnlBnb": -0.068587, "baselineRoiPct": 6.37},
+          {"windowKey": "w2", "dropN": 12, "winRatePct": 41.67, "roiPct": 7.84, "pnlBnb": 0.188136, "baselineRoiPct": 16.08},
+          {"windowKey": "w3", "dropN": 10, "winRatePct": 30, "roiPct": -4.03, "pnlBnb": -0.080559, "baselineRoiPct": 13.51},
+          {"windowKey": "w4", "dropN": 15, "winRatePct": 20, "roiPct": -4.66, "pnlBnb": -0.139722, "baselineRoiPct": 13.6}
+        ],
+        "recent": {
+          "windowKeys": ["w0", "w1"],
+          "nRounds": 39,
+          "baseline": {"n": 39, "wins": 10, "winRatePct": 25.64, "roiPct": 1.44, "pnlBnb": 0.111944, "costBnb": 7.8},
+          "drop": {"n": 20, "wins": 3, "winRatePct": 15, "roiPct": -6.48, "pnlBnb": -0.259277, "costBnb": 4},
+          "keep": {"n": 19, "wins": 7, "winRatePct": 36.84, "roiPct": 9.77, "pnlBnb": 0.37122, "costBnb": 3.8},
+          "deltaRoiPt": 8.33,
+          "dropN": 20,
+          "keepN": 19,
+          "windowsDropNegative": 2
+        },
+        "top5Drop": 0,
+        "bigWinnerDrop": 1,
+        "permutationP": null,
+        "permutationNote": "未进入候选级置换 topN，无置换 p；ledger.caution=true 系台账中该键唯一一次出现在 9238 行开放式思考留档（非否证，但提及『均未落』上下文）",
+        "ledgerMentions": 1,
+        "ledgerCaution": true,
+        "inSample": true,
+        "evidenceGuardCaveat": "FA 对无空档证据票输出 legPostGapBuyBnb=0（legGapRatioPct=null），静态掩码可能将其混入 DROP；带证据门重算后 DROP 规模/ROI 可能变化，需 182 审计数据复核。",
+        "note": "静态仅线索；近期窗口 w0/w1 为主判据。需引擎五窗 A/B，且先做证据门重算与 mm_tail_quiet 共线审计。"
+      },
+      "priority": "tertiary_candidate_needs_evidence_guard",
+      "reviewFlags": ["null_evidence_ambiguity", "big_winner_mis_hit_1", "possible_collinear_mm_tail_quiet", "ledger_caution_context"]
+    }
+  ],
+  "notes": [
+    "【类型状态】T430 基线 regular n=107 / 34 胜 31.78% / ROI 9.85% / +2.1068B；近期 w0/w1 39 回合 25.64% / ROI 1.44% / +0.1119B。总体与近期均弱（ROI <15、胜率 <30）；与 t424b 同窗基线（108 回合 +3.1542B ROI 14.60%）相比净额/ROI 明显下降，是 T430 过滤/分型后池子变化，不是代码版本零效应。",
+    "【未入选 / 降级 1】priceVsMean180Pct <= 23.66：DROP 49/26.53% / ROI −2.08% / −0.2036B vs KEEP 58/36.21% / +19.92% / +2.3104B，ΔROI 10.07pt；recent DROP 18/11.11% / −10.16% / −0.3657B vs KEEP 21/38.1% / +11.37% / +0.4776B，recent ΔROI +9.93pt；windowsDropNegative 3/5，bigWinnerDrop 1，permP 未算，ledgerCaution=true。机制（强动量延续：买点价须高于 180s 均笔价 23.7% 以上）与 T421 late 的 priceVsMean180Pct>=20/30 同向，但：① T428 在 t424b 同五窗明确将 priceVsMean180Pct<=23.66 列入「T1 DROP +1.4%、w2 DROP +0.253B(+9%)、w4 DROP +0.053B，且 23.66↔24.35 紧贴 w2 大赢家 FLAPPY，本质砍重触发/尾部裁剪，不作为本轮主推」；② 本分析无法复算 T1/T2+；③ 阈值紧贴大赢家 FLAPPY 边界；④ 与 HHR 既有臂 high_hold_mean180_premium（>12 拒）方向相反，跨类型解释成本高。故降级不列候选（与 T428 一致）。",
+    "【未入选 2】max5sRisePct >= 66.74：DROP 41/9.76% / ROI −12.62% / −1.0348B vs KEEP 66/45.45% / +23.8% / +3.1417B，ΔROI 13.95pt，windowsDropNegative 5/5；recent DROP 16/12.5% / −8.64% / −0.2764B，recent ΔROI +7.0pt，bigWinnerDrop 0、top5 0、permP 0.0033。虽然统计上很强，但台账 T317 续四明确记录「既有键 max5sRisePct >= 80 拦 178 票净 +6.44 B、maxBlockBuyBnb >= 2 拦 116 票净 +3.44 B——均净伤害。别再提按涨幅占比 / 5 秒涨幅拦」→ 属于已否证方向，严禁再作候选（ledgerCaution=true 正源于此）。",
+    "【未入选 3】maxBlockBuyBnb >= 1.163（T428 列名，T430 候选里未见同向高秩；T430 HHR 的 maxBlockBuyBnb>=2.2 亦已按 T317 续四排除）：同属 T317 续四否证方向，不提案。",
+    "【其余候选】top 25 中的 15 条 max5sRisePct 相邻阈值、7 条 actTotalBnb15s 相邻阈值、3 条 priceVsMean180Pct/legPostGapBuyBnb/blkNetBuyRatioPct 均为同族阈值重复，无新增方向。",
+    "【T428 前轮结论与本轮关系】T428（docs/五窗1220新基线regular因子过滤分析-20261220.md）在同五窗 t424b 108 回合上把 actTotalBnb15s / priceVsMean180Pct / blkNetBuyRatioPct 列为『不建议本轮落』；本轮 T430 基线池子变到 107 回合且引入 recent(w0/w1) 加权 ×2，三键重新排到前列。其中 actTotalBnb15s、blkNetBuyRatioPct 的近期改善真实存在（recent ΔROI +11.78 / +6.63pt，recent DROP 净负），但 T428 的 T1/T2+ 与缩量 caveat 仍未在 analysis.json 的唯 token 回合口径中复核——主会话/skeptic 若采信 T428 应以 priceVsMean/legPostGap 的教训及 T1/T2+ 审计为先，或优先考虑不在 T428 名单内且需证据门重算的 legPostGapBuyBnb（候选 3）。",
+    "【口径提醒】analysis.json 回合为唯一 token 粒度（ordinal 恒 1），T1/T2+ 分段不可用（t1Drop 即全量 DROP、t2Drop=null）；所有置换 p 均为候选级 300 次未做全族 max-stat 校准，仅作排序参考。"
+  ],
+  "summary": "market_maker_regular_pit 总体 107 回合 / 34 胜 31.78% / ROI 9.85% / +2.1068B，近期 w0/w1 39 回合 25.64% / ROI 1.44% / +0.1119B（w0 −3.76%、w1 +6.37%）。本轮全因子扫描（226 键 / 29970 掩码）近期改善最强的既有键候选为：① actTotalBnb15s >= 3.9669（买点前 15 秒成交额已放量，DROP 68/26.47% / ROI −2.22% / −0.3016B vs KEEP 39/41.03% / +30.88% / +2.4084B，recent DROP 29/20.69% / −2.63% / −0.1525B vs KEEP 10/40% / +13.22%，recent ΔROI +11.78pt，wNeg 4/5，top5 0 / bigWinner 1）——但缩量 64%（近期 74%）、阈值近 4.0 线，且 T428 同窗曾判「T1 无效/砍重触发」；② blkNetBuyRatioPct <= 50.59（最近 ~9 秒净买额占比不占优，DROP 48/27.08% / ROI −3.06% / −0.2935B vs KEEP 59/35.59% / +20.34% / +2.4004B，recent DROP 21/19.05% / −4.25% / −0.1787B，recent ΔROI +6.63pt，top5/bigWinner 0，与 mm_heavy_sell_pressure 部分重叠）；③ legPostGapBuyBnb <= 0.594 且有空档证据（上涨腿断档后买盘接力薄弱，DROP 57/24.56% / ROI −2.56% / −0.2914B vs KEEP 50/40% / +23.98% / +2.3983B，recent DROP 20/15% / −6.48% / −0.2593B，recent ΔROI +8.33pt，wNeg 4/5，但 FA 默认 0 与无证据同值，须加 legGapRatioPct 门重算且查与 mm_tail_quiet 共线，bigWinner 1）。priceVsMean180Pct<=23.66（recent Δ +9.93pt）因 T428 前轮 caveat（T1 DROP +1.4%/w2 反伤/紧贴 FLAPPY）+ bigWinner 1 降级不列；max5sRisePct>=66.74 虽 5/5 窗强负，但台账 T317 续四已明确否证『按 5 秒涨幅拦/净伤害、别再提』，严格排除。",
+  "lessons": [
+    "当 analysis 脚本以唯一 token 回合汇总时 T1/T2+ 不可分（ordinal 恒 1）；对上一轮因『只在 T2+ 有效/砍重触发』被降级的候选（actTotalBnb15s/priceVsMean180Pct/blkNetBuyRatioPct），必须回 182 审计数据补 T1/T2+ 与缩量核验，不能用 recent ΔROI 单轴推翻。",
+    "FA 里默认 0 的金额键（legPostGapBuyBnb=0）与『无证据』同值：静态扫描会把它混入低值桶，候选必须要求配套证据键（legGapRatioPct/legMaxGapSec 非 null）做门，A/B 前先重算带证据门的 DROP/KEEP。",
+    "台账里的『已否证』检索必须按关键词+同键核对：max5sRisePct / maxBlockBuyBnb 在 T317 续四已被判净伤害（『别再提』），即便本轮正则扫描 5/5 窗全负、bigWinner 0 也必须排除。"
+  ]
+}

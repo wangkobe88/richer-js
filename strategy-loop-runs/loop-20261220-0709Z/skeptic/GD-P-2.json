@@ -1,0 +1,40 @@
+{
+  "schemaVersion": 1,
+  "agent": "loop-onchain-skeptic",
+  "runId": "loop-20261220-0709Z",
+  "stage": "pre_ab",
+  "proposalId": "GD-P-2",
+  "verdict": "approve_for_ab",
+  "flags": [
+    "recent_thin_sample",
+    "thin_sample",
+    "tail_dependent",
+    "other:no_threshold_gap",
+    "other:golden_positive_sample_bias",
+    "other:engine_ab_positive_arm_at_-15",
+    "other:must_report_recent_deltaRoi_and_maxWindowDrop",
+    "other:must_report_dropKeep_and_exTop1_2",
+    "other:must_report_top5_top10_graduation_bigwinner_misjury",
+    "other:must_report_actual_released_golden_fifo_outcomes",
+    "other:must_report_integrity3_zero_and_version_banner",
+    "other:nonblocking_proposal_boundary_reasoning_typo",
+    "other:nonblocking_source_comment_interval_notation"
+  ],
+  "summary": "approve_for_ab。已按前置 requiredChanges 复审 GD-P-2 本地 worktree（/Users/nobody1/Desktop/Codes/richer-js-wt-gd-p2，仅未提交修改）：①单变量核实——仅 HIGH_HOLD_MA60_DEEP_FALL_PCT -15→-20（factor-pre-buy-check.js:2437），HHR policy/触发腿/主包零改动，priceMa60SlopePct 价格段 as-of 可得；②边界语义正确落地：新判据 < -20，测试 H1/H3 明确 -20.01/-25.66 命中、-20/-19.99/-18.7/-15/-14.76 不命中（-20 恰线由旧命中变为放行、-15 旧就未命中，实际放行 [-20,-15)）；③门行 line（factor-pre-buy-check.js:4059）散文 -15%→-20% 与常量插值一致，H4 断言更新为 /priceMa60SlopePct < -20%/；④版本同步 FP141→FP142 + PT281→PT282（按 T423 续一先例），router/JS 注释同步，模板 ?v=497→498，grep src/test 无残留版本锁；_test_high_hold_gate_arms.cjs 实跑 67/67 通过；⑤提案已修正金狗陈述（仅 w1 KATAKANA -18.7 sole 可放行；OI -31.49 仍在拦区、人生不打羊另被 gap90 拦、其余 7 只为多臂/他臂 sole），按审计更正静态 all-blocked 数字（T403 n154 -1.28 / T424b n181 -1.47），并补 abDesign（对照 T430 五窗；近期 w0/w1 主判据）。实验风险已知且留痕：静态 [-20,-15) sole n10 由 早安暴富 + KATAKANA 两票支撑（ex-top2 −0.22）、近期带内仅 w1 2 条/w0 0 条（recent_thin_sample）、w3/w4 负、阈值 -20 无空档、T348 原 -15 线曾四窗引擎 A/B 正向；按用户 2026-12-20 指示以真实五窗 A/B 定生死。",
+  "requiredChanges": [],
+  "notes": [
+    "非阻塞文案修正（建议在 commit 前顺手改、勿影响运行）：提案 GD-P-2.json 机制/change.newCondition/skepticRevisionsApplied 中「-20 恰线原先也未命中」表述错误——旧判据 < -15 对 v=-20 为真（-20 < -15）即旧版会被拦，-20 恰线正是本次新放行的边界；正确表述应为「实际放行 [-20,-15)（含 -20 恰线；-15 旧版本就未命中）」。代码与单测行为已正确（-20 现在不命中=放行）。",
+    "非阻塞注释：factor-pre-buy-check.js:2437 注释与 :79 FP142 说明仍写「豁免 (-20,-15]」，应为 [-20,-15)；:2425 附近「已跌超 15%」旧叙事文字建议同步为 -20 语境；这些仅注释不影响逻辑与测试。",
+    "非阻塞：post_ab 必须报告实际被放行成交票（KATAKANA 等）的真实 FIFO 盈亏，并与静态预测 sole 集合（KATAKANA、POICHONK、早安暴富、TESLA、羊来、上岸、¥、miehao、白色雄鹰、Ginbato）的差异逐票对账，说明有多少被后续 AF/BP/cheat 门或卖出规则改变结果。"
+  ],
+  "evidenceChecked": [
+    "复核本地 worktree /Users/nobody1/Desktop/Codes/richer-js-wt-gd-p2 git diff：仅 4 个非测试文件（src/market-analysis/factor-pre-buy-check.js、src/market-analysis/point-type-router.js、src/web/static/js/experiment_signals.js、src/web/templates/experiment_signals.html）+ 64 个 test/ 版本锁/夹具文件；无策略包/触发腿/policy 改动",
+    "src/market-analysis/factor-pre-buy-check.js:2437 HIGH_HOLD_MA60_DEEP_FALL_PCT = -20；:79 FACTOR_PREBUY_VERSION = 'FP142'；:4059 门行 line 散文已改为「< -20%」且前段插值常量；测试 H1 恰线（-20.01/-25.66 命中；-20/-19.99/-18.7/-15/-14.76/0/+20 放行）、H3 用 -20.01 判拒且 -20 放行、H4 断言 /priceMa60SlopePct < -20%/",
+    "src/market-analysis/point-type-router.js:93 POINT_TYPE_VERSION = 'PT282'（版本行注释写明 GD-P-2）；HHR policy 激活清单未变；grep src/test 无残留 FP141/PT281 版本锁（仅历史注释文字）",
+    "本地实跑 node test/_test_high_hold_gate_arms.cjs：67 passed / 0 failed；模板 experiment_signals.html?v=497→498 且测试断言 v=498；experiment_signals.js:220 镜像注释同步",
+    "proposals/GD-P-2.json 复审：边界改为 [-20,-15)，金狗改为仅 KATAKANA sole 可放行，静态数字按复算更正（T403 all-blocked n154 hyp300 -1.28 / T424b n181 hyp300 -1.47；原 101/123 为 -18~-15 子带），abDesign 预注册对照/处理与近期优先裁定标准；发现非阻塞文案错误「-20 恰线原先也未命中」（已在 notes 列明）",
+    "本地复算 T424b/T403 审计：T424b ma60 sole 16/+0.30，[-20,-15) n10 +0.697（ex-top1 −0.00/ex-top2 −0.22），逐窗 w0 n0、w1 n2（KATAKANA、POICHONK）+0.157、w2 n3 +0.648、w3 n3 −0.062、w4 n2 −0.047；T403 n6 +0.446 逐窗 w0 1/−0.054、w1 0、w2 2/+0.632、w3 3/−0.132；golden-dog.json sole ma60 仅 KATAKANA",
+    "git 先例 4981fe66（T423 续一 FP139/PT277）；10a0ea60..HEAD 仅 test/_test_strategy_loop_team.cjs 差异（T430 对照基线 src 等价）；FA priceMa60SlopePct 写点 FourMemeFactorAggregator.js:8589/9753 价格段 as-of 无前视"
+  ],
+  "reviewedAt": "2026-12-20T08:40:00Z"
+}

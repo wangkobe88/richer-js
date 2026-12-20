@@ -1,0 +1,41 @@
+{
+  "id": "GD-P-1",
+  "source": "golden_dog_miss",
+  "type": "gate_arm",
+  "targetType": "high_hold_retail",
+  "title": "high_hold_peak_dry 阈值 postPeakLiqPct<=8 → <=4（豁免 (4,8]%）",
+  "mechanism": "高点站住买点要求「冲高后未派发完、有人接」。现行 high_hold_peak_dry 把 postPeakLiqPct<=8% 全拦；用户指出近窗效果差（w0 ROI +0.28%、w1 +9.12%、HHR 近期 39 回合 ROI -1.4%）且金狗样本薄，倾向先做真实实验而非静态拒绝：postPeakLiqPct 4~8% 带内的金狗（CHEPE 4.14% sole / Fsoul 5.31% sole 等）被该臂拦死，若 4~8% 仍有散户承接则现行阈值过宽；本次实验单变量将阈值 8→4，只放行 (4,8]，检验是否提升近期窗口与五窗整体表现。",
+  "change": {
+    "files": [
+      "src/market-analysis/factor-pre-buy-check.js"
+    ],
+    "armName": "high_hold_peak_dry",
+    "currentCondition": "postPeakLiqPct <= 8 AND athVsLaunchPct >= 100 AND relTrades60s <= 25",
+    "newCondition": "postPeakLiqPct <= 4 AND athVsLaunchPct >= 100 AND relTrades60s <= 25",
+    "threshold": "postPeakLiqPct 8→4",
+    "newFAKeys": [],
+    "policyActivation": [
+      "high_hold_retail.policy.factorCheckArmActivate 保持不变（仍激活 high_hold_peak_dry，仅阈值常量调整）"
+    ],
+    "versionBump": "FACTOR_PREBUY_VERSION FP141→FP142；POINT_TYPE_VERSION PT281 不变（policy/臂清单不变）",
+    "tests": [
+      "test/_test_high_hold_gate_arms.cjs 更新 B1/B2/C* 恰线与夹具（postPeakLiqPct<=4）",
+      "全仓 FP141→FP142 版本锁更新（test/）",
+      "相关测试 _test_high_hold_gate_arms / _test_factor_prebuy_check 等"
+    ]
+  },
+  "staticEvidence": {
+    "analysisFile": "logs/strategy-loop/loop-20261220-0709Z/review/gd-improvements-review.json",
+    "goldenCases": "W0 CHEPE 0x89a2b755…7777 (+1031.61%, sole, ppl 4.14%)、Fsoul 0x410c4365…7777 (+576.53%, sole, 5.31%)；w0/w1 共 17 只金狗主拒/sole 带内（含 WAJ 1364.52% 5.95%/6.44%、Bridge 1048.65% 6.6%、金符 1128.4% 6.76%、串子 1110.3% 7.38%、Devbuy 833.89% 4.34%、KATAKANA 805.92% 4.29%）",
+    "recentWindow": "HHR 近期 w0/w1：39 回合 / 胜率 38.46% / ROI -1.4% / -0.1092B；w0 92 回合 ROI +0.28%，w1 96 回合 ROI +9.12%；策略近窗整体弱，用户裁定倾向接受改进验证",
+    "t403": {
+      "sole": "(4,6] n26 hyp300 +0.19; (6,8] n16 +0.43; T=4 release n42 +0.62"
+    },
+    "t424b": {
+      "sole": "(4,6] n40 hyp300 -0.27 (w0 -0.07/w1 -0.09/w2 +0.05/w3 -0.14/w4 -0.01); (6,8] n9 +0.94 mostly 夯 +0.92; T=4 release n49 +0.68 ex-top1 -0.24"
+    },
+    "risk": "T424b 静态 ex-top1 转负、近期 w0/w1 负；阈值 4 无天然空档；可能削弱已验证保护；必须引擎 A/B 定生死（用户明确要求真实实验数据）",
+    "note": "静态仅 in-sample 线索；用户 2026-12-20 指示：近窗效果差倾向接受改进、金狗样本薄→需要真实分析 case 与实验给出明确数据"
+  },
+  "userDirective": "用户 2026-12-20：近窗效果很差时倾向于接受改进而不是拒绝；金狗样本很薄，需要真实的分析 case 以及实验，给出非常明确的数据"
+}

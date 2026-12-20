@@ -30,4 +30,4 @@
 
 ## 经验记录
 
-（首轮运行后由 loop-reporter 追加）
+（首轮运行后由 loop-lead 追加）

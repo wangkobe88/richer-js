@@ -1,0 +1,32 @@
+{
+  "schemaVersion": 1,
+  "agent": "loop-onchain-skeptic",
+  "runId": "loop-20261220-0709Z",
+  "stage": "post_ab",
+  "proposalId": "GD-P-2",
+  "verdict": "reject",
+  "flags": [
+    "recent_thin_sample",
+    "tail_dependent",
+    "other:prereg_recent_improved_windows_1of2_w0_tie",
+    "other:overall_delta_roi_only_+0.07pt",
+    "other:ex_top2_-15.97pct_-0.2236B",
+    "other:w3_w4_negative",
+    "other:no_threshold_gap_-20",
+    "other:below_15pct_roi_target",
+    "other:nonblocking_proposal_wording_stale"
+  ],
+  "summary": "reject（不落）。五窗引擎 A/B 已完成且数据质量合格（完整性四项 0、版本 PT282/FP142/v175、8 类激活表一致、preFilterSkipped 逐窗全等、独立 FIFO 重建零差异、ADDED 9/9 唯一被拦臂=ma60 单变量闭合），结果确实比 GD-P-1 好，但按预注册标准与用户根本判据仍不成立：①预注册「近期 2/2 窗改善」未过——w0 带内 0 信号持平 0.00pt、w1 +1.16pt，严格 improvedWindows=1 < 2（autoDecision minRecentWindowsImproved=2 默认也判未达）；②整体提升在噪声级——overall 570→579 回合（量 +1.58%）、胜率 39.65%→39.55%（−0.10pt）、ROI 17.41%→17.48%（ΔROI 仅 +0.07pt）/净额 +0.3957B；全五窗仅 2/5 改善（w3 −0.61pt/w4 −0.74pt）；HHR overall 15.73%→16.11%（+0.38pt）但胜率 46.10%→45.33%（−0.77pt）；③正收益高度依赖两票——ADDED 9 只合计 +0.3988B/ROI 22.16% 由 早安暴富 +0.3152B 与 KATAKANA +0.3072B 两票驱动，ex-top1 ROI 5.23%/+0.0837B，ex-top2 ROI −15.97%/−0.2236B（其余 7 票净负；剔除两票后改动使净额转负），与静态预判 ex-top2 −0.22 一致，属尾部依赖而非可复制的机制收益；④近期正改善仅 w1 2 条新信号，recent 样本极薄（w0 0 条），[-20,-15) 带业务上与 -15 无质变边界且 -20 无分布空档，w3/w4 为负，不是稳定改进；⑤金狗仅放行 1 只 KATAKANA（+0.3072B/153.62%），OI 仍拦、其余 74 只仍被 FP 拦/39 只无信号，金狗漏放问题基本未解决；⑥用户 15% ROI/召回根本判据——策略 recent ROI 5.43%、HHR recent +1.87%（对照 −1.40%，+3.27pt 但绝对水平远低于 15%），HHR overall 16.11% 仅比基线 +0.38pt，召回 +1.58%，距目标仍远且无广谱持续改进证据。综合：业务边界弱 + 预注册未达 + 尾部两票依赖 + ex-top2 负 + overall ΔROI 近零 → reject 不落；分支不合并、不部署。若未来新独立窗口/样本显示 ex-top2 为正且 w0/w1 均实质改善，可按新提案复审；用户若以裁量强制落定，须留反例档案（ex-top2 ROI −15.97%/净 −0.2236B、ΔROI +0.07pt、w3/w4 负）。",
+  "requiredChanges": [],
+  "evidenceChecked": [
+    "ab-gd2.json（overall 570/39.65%/17.41%/+19.8420B → 579/39.55%/17.48%/+20.2377B，ΔROI +0.07pt/Δ胜率 −0.10pt/Δ净 +0.3957B/量 +1.58%；recent 188/32.98%/4.79%/+1.8025B → 190/33.16%/5.43%/+2.0653B，ΔROI +0.64pt/Δ胜率 +0.18pt/Δ净 +0.2628B；w0 0.00pt 持平、w1 +1.16pt；improvedWindows=1/2、maxWindowRoiDropPt=0；全五窗 improvedWindows=2、maxWindowRoiDropPt=0.74；top5/10/bigWinner/graduationMiss=0；integrity 四项 0）",
+    "integrity-gd2.json 四项全 0；review/ab-deep-review.md §1（15 条 done 全 RC=0/ERROR=0/WRITE_FAIL=0/GATE_EXC=0；处理 HEAD e45a8781、窗 264ffcf2/356cf6cc/fd97af8f/7afb4316/db5d19fd；对照 PT281/FP141/v175/10a0ea60 与处理 PT282/FP142/v175；激活 8 类一致；preFilterSkipped 三组逐窗全等；独立 FIFO 重建零差异；GD2 仅 w0 faPruned 20641→20626（−15）且 w0 成交/收益与对照完全相同）",
+    "review/ab-deep-gd2.json 与 review/ab-deep-review.md §2-§5：HHR overall 141/46.10%/15.73%/+4.4364B → 150/45.33%/16.11%/+4.8321B（ΔROI +0.38pt）；HHR recent −1.40% → +1.87%（41 回合/39.02%/+0.1536B，ΔROI +3.27pt）；ADDED 9 只全 HHR 33.33%/+22.16%/+0.3988B，ex-top1 ROI +5.23%/+0.0837B，ex-top2 ROI −15.97%/−0.2236B，前 5 贡献 早安暴富 +0.3152B/157.59%、KATAKANA +0.3072B/153.62%、Ginbato +0.0112B/5.58%、羊来 −0.0185B、miehao −0.0377B；逐窗 +0/+2(w1 ROI 65.69%)/+3(w2 ROI 41.06%)/+2(w3 ROI −19.88%)/+2(w4 ROI −7.69%)；DROPPED 0；SHARED ¥(w3) −0.0303→−0.0334B；ADDED 9/9 唯一被拦臂=factor_gate_high_hold_ma60_deep_fall",
+    "review/ab-deep-review.md §3.2 band 分布：[-20,-15) n10 胜率 30.00%/ROI 18.27%/+0.3655B（近期 n2/65.69%）；[-15,-10) n12 胜率 25.00%/ROI −2.58%/−0.0620B；<-20 n0",
+    "review/ab-deep-review.md §4 金狗对账：新增放行买入仅 1 只 KATAKANA（w1，+0.3072B/ROI 153.62%，入场 priceMa60SlopePct −18.7%，退出 sell_5_3/sell_7_7/sell_17_0）；lost 0；两臂均买 25；处理全被拦 74（全 FP）、无信号 39；ex-top1 n0；OI(−31.49) 未放行；人生不打羊(−16.54) 仍被 gap90 等多臂拦",
+    "review/ab-deep-review.md §5 右尾：对照 top5/top10（净额与 ROI）缺失 0；ROI≥100% 大赢家对照 57/处理 59 缺失 0；毕业回合对照 35/处理 37 误伤 0（处理新增 2 个：KATAKANA 毕业止盈①、早安暴富事件毕业）",
+    "review/ab-deep-review.md §6：预注册标准对比（recentDeltaRoiPositive ✅、recentImprovedWindows2of2 ❌ w0 持平、maxWindowDrop≤1.5 ✅、top5/10/大赢家/毕业误伤 0 ✅、完整性 ✅）；15% 目标（策略 recent 5.43%、HHR recent +1.87%、策略 overall 17.48%、HHR overall 16.11%）",
+    "proposals/GD-P-2.json（abDesign 预注册与 ab 摘要；机制已修正为放行 [-20,-15)，skepticRevisionsApplied 第 1 条仍残留「-20 恰线旧版也未命中」旧措辞属非阻塞文案）；用户 2026-12-20 根本判据"
+  ],
+  "reviewedAt": "2026-12-20T09:53:08Z"
+}

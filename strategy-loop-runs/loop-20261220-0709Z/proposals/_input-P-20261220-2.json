@@ -1,0 +1,147 @@
+{
+  "id": "P-20261220-2",
+  "source": "factor_filter",
+  "type": "gate_arm",
+  "targetType": "market_maker_regular_pit",
+  "title": "普通做市币新增显式激活臂 mm_reg_act15s_overheated（actTotalBnb15s >= 3.9669 拒）",
+  "mechanism": "普通做市币类型判据只要求 10s 成交额 actTotalBnb >= 2.5；若 15s 成交额已 >=3.97 BNB，说明放量主要发生在买点前 5~15 秒（而不是最近 10 秒刚启动），买点接在一波短时放量急拉后的高位，做市台阶的加速段常见获利盘砸出/后续买盘不继。谁在买=追涨散户/跟风盘；谁在卖=前期获利盘/做市方派发。可事前识别：FA 既有键 actTotalBnb15s（_activityFactors 同环 15s 滑窗，fire 因子表直取；键缺席/非有限数 fail-open）。与现有 regular policy 21 臂无同键重叠（mm_tail_quiet 是 6s 买盘空白、mm_burst_then_dry 需 maxBlockBuyBnb>=1.41 ∧ postPeakLiqPct<15、mm_pulse_leg 是 riseConcentrationPct>=98），与类型判据仅存在同源窗口但阈值方向一致（要求短窗有量、但不要已透支）。失效边界：缩量幅度大——全池 regular 107 回合中 DROP 68（64%），近期 39 中 DROP 29（74%）；w2 DROP 净额 +0.0397B（ROI +1.24%，正但远低于 w2 基线 16.08%）；bigWinnerDrop=1；阈值 3.9669 贴近类整数 4.0（相邻 3.97~4.23 为平台，需复核 4.0 两侧稳定性，可优先试 <4 侧阈值）。⚠ T428 在 t424b 同五窗（108 回合）曾对该键同向候选（actTotalBnb15s>=4.05）记为「T1 DROP ≈0、只在 T2+ −5.7%、砍重触发/尾部裁剪，不作为本轮主推」；本分析统计粒度为唯一 token 回合（ordinal 恒 1）无法复算 T1/T2+，进入 A/B 前必须回 182 审计数据核对 T1 DROP 与重触发占比。",
+  "change": {
+    "files": [
+      "src/market-analysis/factor-pre-buy-check.js",
+      "src/market-analysis/point-type-router.js",
+      "src/web/services/experiment_signals.js（信号页镜像，如落）"
+    ],
+    "armName": "mm_reg_act15s_overheated",
+    "condition": "actTotalBnb15s >= 3.9669（键缺席 / 非有限数 fail-open 不命中）",
+    "threshold": "3.9669（平台 3.97~4.23；注意避开 4.0 类整数线，A/B 前复核相邻强度）",
+    "newFAKeys": [],
+    "policyActivation": [
+      "market_maker_regular_pit.policy.factorCheckArmActivate 末位追加"
+    ],
+    "sameTextRequired": false,
+    "mainPackChange": false,
+    "notes": "仅新增显式激活臂，不碰主包/判据/触发腿；零新 FA 键；键源 fire 因子表透传（opts.trendFactors）。⚠ A/B 前必查：① T1/T2+ 分段（T428 曾判只在 T2+ 有效）；② 缩量 64%（regular 池）/74%（近期）；③ 阈值 4.0 两侧与类整数线纪律；④ bigWinnerDrop=1 复核。单测覆盖真值表/恰线/缺键 fail-open/仅 regular 激活/门行类别/版本断言/镜像。",
+    "unitTests": [
+      "新增 test/_test_mm_reg_act15s_overheated_arm.cjs（真值表、3.9669 恰线、缺键 fail-open、仅 market_maker_regular_pit policy 激活、门行三元组）",
+      "同步 PT/FP 版本断言、GATE_ARM_CODES/ACTIVATION_ONLY_ARM_CODES、门行偏移与 regular policy 计数相关测试"
+    ]
+  },
+  "staticEvidence": {
+    "analysisFile": "logs/strategy-loop/loop-20261220-0709Z/analysis.json",
+    "drop": {
+      "n": 68,
+      "wins": 18,
+      "winRatePct": 26.47,
+      "roiPct": -2.22,
+      "pnlBnb": -0.301552,
+      "costBnb": 13.6
+    },
+    "keep": {
+      "n": 39,
+      "wins": 16,
+      "winRatePct": 41.03,
+      "roiPct": 30.88,
+      "pnlBnb": 2.408384,
+      "costBnb": 7.8
+    },
+    "deltaRoiPt": 21.03,
+    "windowsDropNegative": 4,
+    "windowsWithDrop": 5,
+    "windows": [
+      {
+        "windowKey": "w0",
+        "dropN": 13,
+        "winRatePct": 15.38,
+        "roiPct": -4.77,
+        "pnlBnb": -0.123991,
+        "baselineRoiPct": -3.76
+      },
+      {
+        "windowKey": "w1",
+        "dropN": 16,
+        "winRatePct": 25,
+        "roiPct": -0.89,
+        "pnlBnb": -0.028554,
+        "baselineRoiPct": 6.37
+      },
+      {
+        "windowKey": "w2",
+        "dropN": 16,
+        "winRatePct": 37.5,
+        "roiPct": 1.24,
+        "pnlBnb": 0.039739,
+        "baselineRoiPct": 16.08
+      },
+      {
+        "windowKey": "w3",
+        "dropN": 9,
+        "winRatePct": 22.22,
+        "roiPct": -8.29,
+        "pnlBnb": -0.149292,
+        "baselineRoiPct": 13.51
+      },
+      {
+        "windowKey": "w4",
+        "dropN": 14,
+        "winRatePct": 28.57,
+        "roiPct": -1.41,
+        "pnlBnb": -0.039453,
+        "baselineRoiPct": 13.6
+      }
+    ],
+    "recent": {
+      "windowKeys": [
+        "w0",
+        "w1"
+      ],
+      "nRounds": 39,
+      "baseline": {
+        "n": 39,
+        "wins": 10,
+        "winRatePct": 25.64,
+        "roiPct": 1.44,
+        "pnlBnb": 0.111944,
+        "costBnb": 7.8
+      },
+      "drop": {
+        "n": 29,
+        "wins": 6,
+        "winRatePct": 20.69,
+        "roiPct": -2.63,
+        "pnlBnb": -0.152546,
+        "costBnb": 5.8
+      },
+      "keep": {
+        "n": 10,
+        "wins": 4,
+        "winRatePct": 40,
+        "roiPct": 13.22,
+        "pnlBnb": 0.264489,
+        "costBnb": 2
+      },
+      "deltaRoiPt": 11.78,
+      "dropN": 29,
+      "keepN": 10,
+      "windowsDropNegative": 2
+    },
+    "top5Drop": 0,
+    "bigWinnerDrop": 1,
+    "permutationP": 0.0066,
+    "permutationNote": "候选级置换 300 次（相邻阈值变体有 0.0033/0.01）；本型 masksTested=29970 / 226 键，未做全族 max-stat 校准",
+    "ledgerMentions": 15,
+    "ledgerCaution": false,
+    "inSample": true,
+    "note": "静态仅线索；近期窗口 w0/w1 为主判据（旧窗仅稳健性背景）。需引擎五窗 A/B，并先复核 T1/T2+（T428 前轮 caveat）与缩量 64%。"
+  },
+  "priority": "primary_candidate_recent",
+  "reviewFlags": [
+    "prior_round_deprioritized_T428",
+    "volume_drop_large",
+    "big_winner_mis_hit_1",
+    "threshold_near_integer_4",
+    "t1_t2_unverified"
+  ],
+  "createdBy": "loop-pointtype-analyst",
+  "runId": "loop-20261220-0709Z",
+  "findingFile": "logs/strategy-loop/loop-20261220-0709Z/findings/pointtype-market_maker_regular_pit.json"
+}

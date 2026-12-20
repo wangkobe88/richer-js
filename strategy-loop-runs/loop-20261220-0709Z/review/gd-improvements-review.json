@@ -1,0 +1,1303 @@
+{
+  "schemaVersion": 1,
+  "agent": "loop-pointtype-analyst",
+  "runId": "loop-20261220-0709Z",
+  "generatedAt": "2026-12-20T08:30:00+00:00",
+  "status": "ok",
+  "inputs": [
+    "/Users/nobody1/Desktop/Codes/richer-js/logs/strategy-loop/loop-20261220-0709Z/improvement-points.json",
+    "/Users/nobody1/Desktop/Codes/richer-js/logs/strategy-loop/loop-20261220-0709Z/findings/golden-dog.json",
+    "/Users/nobody1/Desktop/Codes/richer-js/logs/strategy-loop/loop-20261220-0709Z/golden-dog-deep-dive.md",
+    "/Users/nobody1/Desktop/Codes/richer-js/logs/strategy-loop/loop-20261220-0709Z/analysis.json",
+    "/Users/nobody1/Desktop/Codes/richer-js/logs/strategy-loop/loop-20261220-0709Z/findings/pointtype-high_hold_retail.json",
+    "/Users/nobody1/Desktop/Codes/richer-js/logs/mm-audit-20261218-t400-early/audit-w0..4.jsonl.gz",
+    "/Users/nobody1/Desktop/Codes/richer-js/logs/mm-audit-20261220-t424b/audit-w0..4.jsonl.gz",
+    "/Users/nobody1/Desktop/Codes/richer-js/logs/hhr-factor-scan-20261219/arms_static.py",
+    "/Users/nobody1/Desktop/Codes/richer-js/logs/hhr-factor-scan-20261219/arms_static.out",
+    "/Users/nobody1/Desktop/Codes/richer-js/logs/hhr-factor-scan-20261219/lib.py",
+    "/Users/nobody1/Desktop/Codes/richer-js/docs/交易策略改进与Case台账.md",
+    "/Users/nobody1/Desktop/Codes/richer-js/src/market-analysis/factor-pre-buy-check.js",
+    "/Users/nobody1/Desktop/Codes/richer-js/src/market-analysis/point-type-router.js"
+  ],
+  "dataSources": [
+    {
+      "key": "T400_audit",
+      "path": "/Users/nobody1/Desktop/Codes/richer-js/logs/mm-audit-20261218-t400-early/audit-w{0..4}.jsonl.gz",
+      "description": "T403 五窗全信号审计数据（T400 五窗；PT257/FP128/主包 v166；HHR 9 条激活臂）。窗口：w0 12-16~12-17 / w1 12-14~12-16 / w2 12-12~12-14 / w3 12-10~12-12 / w4 12-08~12-10。样本：high_hold_retail 1810 信号 / 147 成交；mm_early_confirm 949；market_maker_regular_pit 1634；market_maker_late_pit 96；market_maker_rhythm_pit 72。",
+      "recomputeNote": "按 T403 arms_static.py 同口径复算，核心数字与 arms_static.out 逐位一致（peak_dry blocked 444/sole 80；ma60 blocked 348/sole 12；holder_shrink blocked 529/sole 47；60s_band blocked 1127/sole 225；dev_partial 分类型 blocked/sole 等）。"
+    },
+    {
+      "key": "T424b_audit",
+      "path": "/Users/nobody1/Desktop/Codes/richer-js/logs/mm-audit-20261220-t424b/audit-w{0..4}.jsonl.gz",
+      "description": "T424b 五窗全信号审计数据（T427/T428 同源；PT278/FP140/主包 v173；HHR 11 条激活臂，含 high_hold_gap90 / high_hold_launch_mcap_dump）。窗口：w0 12-18~12-20 / w1 12-16~12-18 / w2 12-14~12-16 / w3 12-12~12-14 / w4 12-10~12-12（w0/w1 为近期窗口，与 T430 五窗基线窗日期一致）。样本：high_hold_retail 2439 信号 / 147 成交；mm_early_confirm 1021；market_maker_regular_pit 2340；market_maker_late_pit 73；market_maker_rhythm_pit 13。",
+      "recomputeNote": "与 T427/T424b 台账数字交叉校验一致：mm_early_low_exact_sell blocked 195 / primary 90 / sole 50，hyp300 −3.65 / −2.42 / −1.09；mm_dev_partial_sell 早买 any 51 +0.36 / sole 1 −0.06。"
+    },
+    {
+      "key": "T403_analysis",
+      "path": "/Users/nobody1/Desktop/Codes/richer-js/logs/hhr-factor-scan-20261219/arms_static.py + arms_static.out + lib.py",
+      "description": "T403 臂静态复核脚本与输出（口径：non-exec；blocked=arm∈actHit；sole=actHit==[arm]；primary=prim.code=='factor_gate_'+arm；hyp300=0.2×ret300/100；g50/g100=max600≥50/100；min600<=-20）。"
+    },
+    {
+      "key": "T430_baseline",
+      "path": "/Users/nobody1/Desktop/Codes/richer-js/logs/strategy-loop/loop-20261220-0709Z/analysis.json",
+      "description": "当前 T430 五窗基线（w0 8869112d / w1 8c2119e7 / w2 a53a4a19 / w3 54746e4d / w4 e223c95f；PT281/FP141/主包 v175）。整体 570 回合 / 胜 226（39.65%）/ 净 +19.8420B / 成本 114.00 / ROI 17.41%。分类型：HHR 141 回合 46.1% ROI 15.73%（近期 39 / 38.46% / −1.4%）；early 157 回合 32.48% ROI 16.78%（近期 51 / 23.53% / −4.96%）；regular 107 回合 31.78% ROI 9.85%（近期 39 / 25.64% / +1.44%）；late 26 / 50% / 38.72%（近期 7 / 14.29% / −5%）；rhythm 7 / 42.86% / 33.46%。"
+    },
+    {
+      "key": "ledger",
+      "path": "/Users/nobody1/Desktop/Codes/richer-js/docs/交易策略改进与Case台账.md",
+      "description": "T317 续七/续八、T336、T337、T348、T350、T394、T403、T411、T424b、T427、T428、T430 条目（历史 A/B、静态与裁定依据）。"
+    },
+    {
+      "key": "source",
+      "path": "/Users/nobody1/Desktop/Codes/richer-js/src/market-analysis/factor-pre-buy-check.js + point-type-router.js",
+      "description": "现行臂实现与阈值常量、HHR / 做市系 policy 激活清单（FP141 / PT281）。"
+    }
+  ],
+  "methodology": {
+    "windows": {
+      "recent": "近期窗口 = w0/w1（用户 2026-12-20 裁定；T424b 审计 w0=12-18~12-20 / w1=12-16~12-18）。w2~w4 仅作稳健性背景。",
+      "olderAudit": "T400 审计窗口向后平移 2 天（w0=12-16~12-17 / w1=12-14~12-16 / w2=12-12~12-14 / w3=12-10~12-12 / w4=12-08~12-10），与 T424b 部分重叠但代码版本更旧（PT257/FP128，HHR 仅 9 臂）。"
+    },
+    "sample": "只读本地审计文件（零 DB、零网络）；每行=一条 BUY 信号（fire 帧 tf 因子表 + oc 结局 + blocked/hit/actHit/prim + exec 标记）。静态口径仅分析 non-exec（未成交）被拦信号；成交回合由 exec/pnl 字段另述（本审阅以 T403/T424b 台账与 T430 analysis 为准）。",
+    "armCohorts": "blocked(all)=arm ∈ actHit 的 non-exec 信号；sole=actHit 恰为 [arm]（改本臂阈值/豁免时唯一会真正被放行的集合）；primary=prim.code=='factor_gate_'+arm（主拒臂，可能是多臂共拦）；multi=blocked 中 actHit 长度>1。检查过 peak_dry / ma60 的 condition-true 信号数与被 arm blocked 数一致（0 mismatch）。",
+    "outcomeProxy": "hyp300 = 0.2 × oc.ret300 / 100（fire 后 5min 涨跌 × 0.2 BNB 仓位，静态 mark-to-market，只定方向，≠ 卖腿实现盈亏）；hyp600 同式用 ret600；g50/g100=max600≥50%/100% 的信号数；min600<=-20=6 分钟内最低回撤 ≤−20% 的信号数；wr300=ret300>0 占比；medRet300=ret300 中位数。",
+    "thresholdReview": "对每个候选阈值做「T<factor<=current_cut」下 sole 信号的放行模拟（release=真正会被放行；retained-block=仍被拦），并给逐窗、剔除 top1/top2 后的读数；分布空档按 blocked 总体与 sole 子集分别检查。",
+    "caveats": [
+      "静态 hyp300 是 fire 后 5min 站岗口径，不是卖腿 FIFO 实现盈亏；任何改线/豁免必须五窗引擎 A/B（红线 15/16）。",
+      "T424b 审计未带 trig 字段，重触发分层只在 T400 审计可用。",
+      "T424b 审计为 PT278/FP140（HHR 11 臂；early policy 比当前 T430/PT281/FP141 少 mm_early_real_holders_thin）；HHR/regular 臂集合与 T430 相同。",
+      "金狗集合是正样本筛选池（高涨幅基准资产），金狗被拦占比不能作为放宽证据；本轮全部结论基于全信号/全类型静态池，金狗数据只作背景核对。",
+      "T403 审计为 PT257/FP128（HHR 9 臂，无 gap90 / launch_mcap_dump）；两套审计结论方向逐条交叉核对。",
+      "本轮未到 182 跑重查询；如需在 T430 五窗基线信号 metadata 上复核，可后续只读执行。"
+    ]
+  },
+  "improvements": [
+    {
+      "id": "GD-IP-1",
+      "arm": "high_hold_peak_dry",
+      "targetType": "high_hold_retail",
+      "businessView": {
+        "shouldLandByBusiness": false,
+        "reasoning": "postPeakLiqPct = 峰后每秒成交额中位 ÷ 峰值秒成交额 ×100。4~8% 意味着峰后流动性只剩峰值的 4%~8%（较峰值缩水 92%~96%），仍属极度枯竭，与 0~4% 没有机制上的质变；配合 athVsLaunchPct>=100（高位）与 relTrades60s<=25（成交稀疏），4~8% 恰好是「冲高后流动性缩水、高位无承接」的同一类盘面，没有业务理由把 4% 当作「不枯竭」分界。且阈值 4 落在分布密集区（T400 blocked 在 4±0.25 内有 45 条 / T424b 59 条；[2,8] 区间无 >0.15 的空档），不符合「阈值落天然空档」原则；收紧到 ≤4 会削弱 T317 续七已由四对象引擎 A/B 验证为正的整臂保护面。"
+      },
+      "dataSupport": {
+        "supported": false,
+        "evidenceSummary": "T403（T400五窗）sole 80 条整体 hyp300 +0.25：(0,2] −0.25 / (2,4] −0.11 拦对，(4,6] +0.19 / (6,8] +0.43 为 T403 复核点；但拆细后 (4,4.5] −0.09、(4.5,5] +0.06、(5,6] +0.22、(6,7] +0.18、(7,8] +0.25，且逐窗 w0 +0.21 / w1 −0.06 / w2 +0.34 / w3 −0.31 / w4 +0.07（w1/w3 为负）。更新的 T424b 五窗 sole 96 条：(4,4.5] −0.42、(4.5,5] −0.01、(5,6] +0.16、(6,7] +0.02、(7,8] +0.93（全部由 w2 单票 夯 +0.920 拉动，剔除后 +0.02）；(4,6] 合计 n40 hyp300 −0.27（w0 −0.07 / w1 −0.09 / w2 +0.05 / w3 −0.14 / w4 −0.01，4/5 窗为负）。T=4 放行 (4,8] sole：T403 n42 +0.62（w0 4/+0.24、w1 7/−0.04、w2 21/+0.48、w3 8/−0.16、w4 2/+0.09）；T424b n49 +0.68（w0 8/−0.07、w1 6/−0.11、w2 17/+0.98、w3 10/+0.03、w4 8/−0.15），剔除 top1 夯(+0.920) 后 48 条 −0.24。多臂共拦（(4,8] 中非 sole）：T403 226 条 −1.25 / T424b 300 条 −0.45（且改变本臂无法放行它们）。金狗带内 4 票（CHEPE 4.14 / Devbuy 4.34 / Fsoul 5.31 / 串子 7.38）在 T424b 的 hyp300 分别为 +0.027 / −0.008 / +0.046 / −0.012，合计仅 +0.05，不构成放宽依据。结论：近期窗口 w0/w1 不支持，(4,6] 在 T424b 4/5 窗为负；正向几乎全部来自单票或宽样本中的少数赢家，静态不支持豁免 (4,8]。",
+        "metricsByBand": [
+          {
+            "dataset": "T403/T400 audit (sole)",
+            "band": "(0,2]",
+            "n": 14,
+            "hyp300": -0.25,
+            "hyp600": 0.12,
+            "g50": 2,
+            "g100": 0,
+            "min600LeMinus20": 5,
+            "wr300Pct": 36
+          },
+          {
+            "dataset": "T403/T400 audit (sole)",
+            "band": "(2,4]",
+            "n": 24,
+            "hyp300": -0.11,
+            "hyp600": -0.52,
+            "g50": 5,
+            "g100": 1,
+            "min600LeMinus20": 10,
+            "wr300Pct": 38
+          },
+          {
+            "dataset": "T403/T400 audit (sole)",
+            "band": "(4,4.5]",
+            "n": 4,
+            "hyp300": -0.09,
+            "hyp600": -0.01,
+            "g50": 0,
+            "g100": 0,
+            "min600LeMinus20": 2,
+            "wr300Pct": 25
+          },
+          {
+            "dataset": "T403/T400 audit (sole)",
+            "band": "(4.5,5]",
+            "n": 8,
+            "hyp300": 0.06,
+            "hyp600": 0.21,
+            "g50": 3,
+            "g100": 1,
+            "min600LeMinus20": 1,
+            "wr300Pct": 25
+          },
+          {
+            "dataset": "T403/T400 audit (sole)",
+            "band": "(5,6]",
+            "n": 14,
+            "hyp300": 0.22,
+            "hyp600": 0.30,
+            "g50": 5,
+            "g100": 1,
+            "min600LeMinus20": 6,
+            "wr300Pct": 64
+          },
+          {
+            "dataset": "T403/T400 audit (sole)",
+            "band": "(6,7]",
+            "n": 8,
+            "hyp300": 0.18,
+            "hyp600": 0.02,
+            "g50": 3,
+            "g100": 0,
+            "min600LeMinus20": 2,
+            "wr300Pct": 63
+          },
+          {
+            "dataset": "T403/T400 audit (sole)",
+            "band": "(7,8]",
+            "n": 8,
+            "hyp300": 0.25,
+            "hyp600": 0.25,
+            "g50": 4,
+            "g100": 2,
+            "min600LeMinus20": 3,
+            "wr300Pct": 50
+          },
+          {
+            "dataset": "T403/T400 audit (sole)",
+            "band": "(4,6] (T403 coarser)",
+            "n": 26,
+            "hyp300": 0.19,
+            "hyp600": 0.49,
+            "g50": 8,
+            "g100": 2,
+            "min600LeMinus20": 9,
+            "wr300Pct": 46
+          },
+          {
+            "dataset": "T403/T400 audit (sole)",
+            "band": "(6,8] (T403 coarser)",
+            "n": 16,
+            "hyp300": 0.43,
+            "hyp600": 0.28,
+            "g50": 7,
+            "g100": 2,
+            "min600LeMinus20": 5,
+            "wr300Pct": 56
+          },
+          {
+            "dataset": "T403/T400 audit (blocked all actHit)",
+            "band": "(4,6]",
+            "n": 149,
+            "hyp300": -1.79,
+            "hyp600": -0.94,
+            "g50": 32,
+            "g100": 11,
+            "min600LeMinus20": 82,
+            "wr300Pct": 36
+          },
+          {
+            "dataset": "T403/T400 audit (blocked all actHit)",
+            "band": "(6,8]",
+            "n": 119,
+            "hyp300": 1.15,
+            "hyp600": 0.55,
+            "g50": 32,
+            "g100": 9,
+            "min600LeMinus20": 58,
+            "wr300Pct": 49
+          },
+          {
+            "dataset": "T424b audit (sole)",
+            "band": "(0,2]",
+            "n": 15,
+            "hyp300": -0.03,
+            "hyp600": 0.60,
+            "g50": 4,
+            "g100": 1,
+            "min600LeMinus20": 5,
+            "wr300Pct": 47
+          },
+          {
+            "dataset": "T424b audit (sole)",
+            "band": "(2,4]",
+            "n": 32,
+            "hyp300": 0.05,
+            "hyp600": -0.15,
+            "g50": 6,
+            "g100": 2,
+            "min600LeMinus20": 10,
+            "wr300Pct": 44
+          },
+          {
+            "dataset": "T424b audit (sole)",
+            "band": "(4,4.5]",
+            "n": 9,
+            "hyp300": -0.42,
+            "hyp600": 0.30,
+            "g50": 1,
+            "g100": 1,
+            "min600LeMinus20": 5,
+            "wr300Pct": 22
+          },
+          {
+            "dataset": "T424b audit (sole)",
+            "band": "(4.5,5]",
+            "n": 9,
+            "hyp300": -0.01,
+            "hyp600": 0.11,
+            "g50": 1,
+            "g100": 0,
+            "min600LeMinus20": 2,
+            "wr300Pct": 33
+          },
+          {
+            "dataset": "T424b audit (sole)",
+            "band": "(5,6]",
+            "n": 22,
+            "hyp300": 0.16,
+            "hyp600": -0.00,
+            "g50": 6,
+            "g100": 1,
+            "min600LeMinus20": 10,
+            "wr300Pct": 50
+          },
+          {
+            "dataset": "T424b audit (sole)",
+            "band": "(6,7]",
+            "n": 5,
+            "hyp300": 0.02,
+            "hyp600": -0.26,
+            "g50": 2,
+            "g100": 0,
+            "min600LeMinus20": 3,
+            "wr300Pct": 40
+          },
+          {
+            "dataset": "T424b audit (sole)",
+            "band": "(7,8]",
+            "n": 4,
+            "hyp300": 0.93,
+            "hyp600": 0.86,
+            "g50": 1,
+            "g100": 1,
+            "min600LeMinus20": 2,
+            "wr300Pct": 50,
+            "note": "single-ticket driven: 夯 w2 +0.920"
+          },
+          {
+            "dataset": "T424b audit (sole)",
+            "band": "(4,6]",
+            "n": 40,
+            "hyp300": -0.27,
+            "hyp600": 0.41,
+            "g50": 8,
+            "g100": 2,
+            "min600LeMinus20": 17,
+            "wr300Pct": 40
+          },
+          {
+            "dataset": "T424b audit (sole)",
+            "band": "(6,8]",
+            "n": 9,
+            "hyp300": 0.94,
+            "hyp600": 0.60,
+            "g50": 3,
+            "g100": 1,
+            "min600LeMinus20": 5,
+            "wr300Pct": 44,
+            "note": "single-ticket driven: 夯 w2 +0.920"
+          },
+          {
+            "dataset": "T424b audit (blocked all actHit)",
+            "band": "(4,6]",
+            "n": 197,
+            "hyp300": -1.75,
+            "hyp600": -0.12,
+            "g50": 40,
+            "g100": 16,
+            "min600LeMinus20": 94,
+            "wr300Pct": 37
+          },
+          {
+            "dataset": "T424b audit (blocked all actHit)",
+            "band": "(6,8]",
+            "n": 152,
+            "hyp300": 1.98,
+            "hyp600": 0.39,
+            "g50": 44,
+            "g100": 8,
+            "min600LeMinus20": 79,
+            "wr300Pct": 48
+          }
+        ],
+        "thresholdSensitivity": {
+          "T=4_release_4_8_sole": {
+            "T403": {"n": 42, "hyp300": 0.62, "hyp600": 0.77, "g50": 15, "g100": 4, "min600LeMinus20": 14, "wr300Pct": 50},
+            "T424b": {"n": 49, "hyp300": 0.68, "hyp600": 1.01, "g50": 11, "g100": 3, "min600LeMinus20": 22, "wr300Pct": 41, "exTop1": {"n": 48, "hyp300": -0.24}}
+          },
+          "T=4.5_release_4.5_8_sole": {
+            "T403": {"n": 38, "hyp300": 0.71},
+            "T424b": {"n": 40, "hyp300": 1.10, "exTop1": {"n": 39, "hyp300": 0.18}}
+          },
+          "T=5_release_5_8_sole": {
+            "T403": {"n": 30, "hyp300": 0.65},
+            "T424b": {"n": 31, "hyp300": 1.11, "exTop1": {"n": 30, "hyp300": 0.19}}
+          },
+          "T=6_release_6_8_sole": {
+            "T403": {"n": 16, "hyp300": 0.43},
+            "T424b": {"n": 9, "hyp300": 0.94, "exTop1": {"n": 8, "hyp300": 0.02}}
+          },
+          "note": "4/4.5/5/6 四个候选阈值在 T424b 的 w1 均为负（T=4 −0.11 / 4.5 −0.08 / 5 −0.06 / 6 −0.01）；T=4 的 w0 也为负（−0.07）。[0,2] 与 (2,4] 仍是最靠后的负桶（T403 拦对；T424b 近零），阈值单调性不成立。"
+        },
+        "windowsRecentBreakdown": {
+          "T424b_recent_w0_w1": {
+            "sole_all": {"w0": {"n": 15, "hyp300": 0.08}, "w1": {"n": 18, "hyp300": -0.23}},
+            "sole_4_6": {"w0": {"n": 8, "hyp300": -0.07}, "w1": {"n": 5, "hyp300": -0.09}},
+            "T=4_release_4_8": {"w0": {"n": 8, "hyp300": -0.07}, "w1": {"n": 6, "hyp300": -0.11}},
+            "T=4.5_release_4.5_8": {"w0": {"n": 6, "hyp300": 0.01}, "w1": {"n": 4, "hyp300": -0.08}},
+            "T=5_release_5_8": {"w0": {"n": 6, "hyp300": 0.01}, "w1": {"n": 3, "hyp300": -0.06}},
+            "T=6_release_6_8": {"w0": {"n": 0, "hyp300": 0.0}, "w1": {"n": 1, "hyp300": -0.01}}
+          },
+          "T403_older_w0_w1": {
+            "sole_all": {"w0": {"n": 12, "hyp300": 0.21}, "w1": {"n": 18, "hyp300": -0.06}},
+            "T=4_release_4_8": {"w0": {"n": 4, "hyp300": 0.24}, "w1": {"n": 7, "hyp300": -0.04}},
+            "T=6_release_6_8": {"w0": {"n": 1, "hyp300": 0.13}, "w1": {"n": 1, "hyp300": -0.01}}
+          },
+          "interaction_with_other_clauses": {
+            "dataset": "T403 sole (4,8] n42",
+            "by_athVsLaunchPct": {"<=120": {"n": 17, "hyp300": 0.41}, "120-150": {"n": 16, "hyp300": 0.10}, ">150": {"n": 9, "hyp300": 0.10}},
+            "by_relTrades60s": {"<=10": {"n": 26, "hyp300": 0.63}, "10-18": {"n": 12, "hyp300": 0.08}, "18-25": {"n": 4, "hyp300": -0.09}},
+            "by_trig": {"trig1": {"n": 15, "hyp300": 0.53}, "trig>=2": {"n": 27, "hyp300": 0.08}},
+            "T424b_by_athVsLaunchPct": {"<=120": {"n": 16, "hyp300": 0.37}, "120-150": {"n": 13, "hyp300": 0.02}, ">150": {"n": 20, "hyp300": 0.29}},
+            "T424b_by_relTrades60s": {"<=10": {"n": 25, "hyp300": 0.41}, "10-18": {"n": 15, "hyp300": -0.25}, "18-25": {"n": 9, "hyp300": 0.52}},
+            "note": "正向主要集中在 relTrades60s<=10 与 ath<=120 子集；但 T424b 中 relTrades60s 10-18 为负，且整体 4-8 带 ex-top1 为负；三子句交互不能翻案。"
+          }
+        },
+        "caveats": [
+          "静态 hyp300 是 5min 站岗，非卖腿实现盈亏；T317 续七整臂 A/B 是在 8 阈值下验证为正（四对象合计 ROI 19.66%→21.94%，HHR 588→426 回合 ROI 14.41%→16.17%），收紧阈值会改变整臂保护面。",
+          "T424b 的 sole 96 与 T403 的 sole 80 中，(6,8] 正贡献高度依赖单票（T424b 夯 +0.920；T403 力工/羊肉卷等小票分散但 (4,6] T424b 为负）。",
+          "多臂共拦信号（T424b 300 条 / T403 226 条）不受本臂单改影响，且合计为负；真正放行只发生 sole 子集。"
+        ]
+      },
+      "validationPlan": {
+        "staticDone": true,
+        "needsEngineAB": false,
+        "suggestedThreshold": "keep 8（不豁免 (4,8]）；候选 4 / 4.5 / 6 均不推荐：4/4.5/5/6 在近期 w1 为负、T424b (4,6] 为负、6-8 单票驱动、阈值 4/4.5/5/6 不在分布空档",
+        "riskFlags": [
+          "recent_window_regression",
+          "single_ticket_driven",
+          "thin_subbucket_sample",
+          "no_threshold_gap",
+          "engine_ab_positive_arm_at_8",
+          "golden_positive_sample_bias"
+        ]
+      },
+      "verdict": "not_recommended",
+      "recommendedAction": "不产提案（不写 GD-P-1.json）；保持 high_hold_peak_dry 现行 postPeakLiqPct<=8 阈值与全部三子句不变，不追加 (4,8] 豁免。若后续仍想复核该带，最低要求是先在 T430 五窗基线信号上补全量复核并按红线跑五窗引擎 A/B，但按当前两套审计（尤其近期 w0/w1 与 T424b ex-top1）不建议投入。"
+    },
+    {
+      "id": "GD-IP-2",
+      "arm": "high_hold_ma60_deep_fall",
+      "targetType": "high_hold_retail",
+      "businessView": {
+        "shouldLandByBusiness": false,
+        "reasoning": "priceMa60SlopePct = 近 60s 均笔价 vs 前 60s 均笔价涨跌 %。<−15% 已是买点前 1 分钟整体均价深跌；−15%~−20% 仍属同程度的深跌与下跌途中反抽，没有机制边界说明「跌 15%~20% 不算深跌、跌超 20% 才算」。原 −15 线是 T348 在样本分布（−16.27 vs −14.76）落空档后由四窗引擎 A/B 验证（Δ净 +0.3454B / ΔROI +1.05pt / Δ胜率 +0.92pt）立下来的；当前 T403/T424b 全 blocked 分布在 [−25,−10] 无 >0.5 的空档（−20±0.5 内 21/34 条），把线挪到 −20 属于为少数大赢家挪线。"
+      },
+      "dataSupport": {
+        "supported": false,
+        "evidenceSummary": "T403/T400 审计：sole 12 条 hyp300 +0.07（hyp600 −0.02，g50/100 1/1，min600<=−20 10/12，wr300 8%）；分带 (−30,−25] −0.13（n3）、(−25,−20] −0.25（n3）、(−20,−18] +0.60（n3，其中 w2 早安暴富 −18.44 单票 +0.701；另两票 POICHONK −0.054 / 白色雄鹰 −0.042）、(−18,−15] −0.16（n3）。即 T403 的「−20~−15 +0.45」实为 6 条中 1 条大赢家拉动，剔除早安暴富后 5 条 −0.254。T424b 五窗审计：sole 16 条 hyp300 +0.30（hyp600 +0.16，min600<=−20 13/16）；分带 (−25,−20] −0.39（n4）、(−20,−18] +0.85（n5，KATAKANA −18.7 +0.211 与 早安暴富 −18.44 +0.701 两票拉动，其余 3 票合计 −0.064）、(−18,−15] −0.15（n5）。T=−20 放行 (−20,−15) sole：T403 n6 +0.45（w0 1/−0.05、w2 2/+0.63、w3 3/−0.13；ex-top1 5 条 −0.26）；T424b n10 +0.70（w0 0、w1 2/+0.16（KATAKANA 拉动）、w2 3/+0.65（早安暴富拉动）、w3 3/−0.06、w4 2/−0.05；ex-top1 9 条 −0.00、ex-top2 8 条 −0.22）。全 blocked（多臂）在 (−20,−15]：T403 101 条 −1.04 / T424b 123 条 −1.40（拦对）；primary 在 (−18,−15] 为 −0.42 / −0.68（拦对）。T=−18 只放行 (−18,−15]（T403 n3 −0.16 / T424b n5 −0.15，负向）。金狗 w1 KATAKANA(−18.7) 与 OI(−31.49) 中仅 KATAKANA 落豁免带，OI 仍在拦对区；KATAKANA 正是 T424b 正贡献两票之一。结论：近期窗口 w0/w3/w4 负、正向由 1~2 票驱动、全 blocked 带强负，静态不支持把 −15 收紧到 −20。",
+        "metricsByBand": [
+          {
+            "dataset": "T403/T400 audit (sole)",
+            "band": "(-30,-25]",
+            "n": 3,
+            "hyp300": -0.13,
+            "hyp600": -0.15,
+            "g50": 0,
+            "g100": 0,
+            "min600LeMinus20": 2,
+            "wr300Pct": 0
+          },
+          {
+            "dataset": "T403/T400 audit (sole)",
+            "band": "(-25,-20]",
+            "n": 3,
+            "hyp300": -0.25,
+            "hyp600": -0.28,
+            "g50": 0,
+            "g100": 0,
+            "min600LeMinus20": 3,
+            "wr300Pct": 0
+          },
+          {
+            "dataset": "T403/T400 audit (sole)",
+            "band": "(-20,-18]",
+            "n": 3,
+            "hyp300": 0.60,
+            "hyp600": 0.66,
+            "g50": 1,
+            "g100": 1,
+            "min600LeMinus20": 2,
+            "wr300Pct": 33,
+            "note": "w2 早安暴富 −18.44 单票 +0.701"
+          },
+          {
+            "dataset": "T403/T400 audit (sole)",
+            "band": "(-18,-15]",
+            "n": 3,
+            "hyp300": -0.16,
+            "hyp600": -0.24,
+            "g50": 0,
+            "g100": 0,
+            "min600LeMinus20": 3,
+            "wr300Pct": 0
+          },
+          {
+            "dataset": "T403/T400 audit (sole)",
+            "band": "(-20,-15] combined",
+            "n": 6,
+            "hyp300": 0.45,
+            "hyp600": 0.42,
+            "g50": 1,
+            "g100": 1,
+            "min600LeMinus20": 5,
+            "wr300Pct": 17,
+            "exTop1": {"n": 5, "hyp300": -0.26}
+          },
+          {
+            "dataset": "T403/T400 audit (blocked all actHit)",
+            "band": "(-30,-25]",
+            "n": 40,
+            "hyp300": -0.71,
+            "hyp600": -1.01,
+            "g50": 8,
+            "g100": 3,
+            "min600LeMinus20": 29,
+            "wr300Pct": 25
+          },
+          {
+            "dataset": "T403/T400 audit (blocked all actHit)",
+            "band": "(-25,-20]",
+            "n": 89,
+            "hyp300": -2.12,
+            "hyp600": -3.26,
+            "g50": 14,
+            "g100": 3,
+            "min600LeMinus20": 63,
+            "wr300Pct": 29
+          },
+          {
+            "dataset": "T403/T400 audit (blocked all actHit)",
+            "band": "(-20,-18]",
+            "n": 53,
+            "hyp300": -0.24,
+            "hyp600": 0.17,
+            "g50": 12,
+            "g100": 5,
+            "min600LeMinus20": 37,
+            "wr300Pct": 38
+          },
+          {
+            "dataset": "T403/T400 audit (blocked all actHit)",
+            "band": "(-18,-15]",
+            "n": 101,
+            "hyp300": -1.04,
+            "hyp600": -2.46,
+            "g50": 18,
+            "g100": 8,
+            "min600LeMinus20": 65,
+            "wr300Pct": 27
+          },
+          {
+            "dataset": "T424b audit (sole)",
+            "band": "(-999,-30]",
+            "n": 1,
+            "hyp300": 0.05,
+            "hyp600": -0.05,
+            "g50": 1,
+            "g100": 0,
+            "min600LeMinus20": 1,
+            "wr300Pct": 100
+          },
+          {
+            "dataset": "T424b audit (sole)",
+            "band": "(-30,-25]",
+            "n": 1,
+            "hyp300": -0.06,
+            "hyp600": -0.09,
+            "g50": 0,
+            "g100": 0,
+            "min600LeMinus20": 1,
+            "wr300Pct": 0
+          },
+          {
+            "dataset": "T424b audit (sole)",
+            "band": "(-25,-20]",
+            "n": 4,
+            "hyp300": -0.39,
+            "hyp600": -0.42,
+            "g50": 0,
+            "g100": 0,
+            "min600LeMinus20": 4,
+            "wr300Pct": 0
+          },
+          {
+            "dataset": "T424b audit (sole)",
+            "band": "(-20,-18]",
+            "n": 5,
+            "hyp300": 0.85,
+            "hyp600": 0.90,
+            "g50": 2,
+            "g100": 2,
+            "min600LeMinus20": 3,
+            "wr300Pct": 60,
+            "note": "KATAKANA −18.7 +0.211 (w1) + 早安暴富 −18.44 +0.701 (w2)"
+          },
+          {
+            "dataset": "T424b audit (sole)",
+            "band": "(-18,-15]",
+            "n": 5,
+            "hyp300": -0.15,
+            "hyp600": -0.18,
+            "g50": 1,
+            "g100": 0,
+            "min600LeMinus20": 4,
+            "wr300Pct": 0
+          },
+          {
+            "dataset": "T424b audit (sole)",
+            "band": "(-20,-15] combined",
+            "n": 10,
+            "hyp300": 0.70,
+            "hyp600": 0.71,
+            "g50": 3,
+            "g100": 2,
+            "min600LeMinus20": 7,
+            "wr300Pct": 30,
+            "exTop1": {"n": 9, "hyp300": 0.00},
+            "exTop2": {"n": 8, "hyp300": -0.22}
+          },
+          {
+            "dataset": "T424b audit (blocked all actHit)",
+            "band": "(-25,-20]",
+            "n": 134,
+            "hyp300": -1.37,
+            "hyp600": -2.88,
+            "g50": 25,
+            "g100": 11,
+            "min600LeMinus20": 95,
+            "wr300Pct": 32
+          },
+          {
+            "dataset": "T424b audit (blocked all actHit)",
+            "band": "(-20,-18]",
+            "n": 58,
+            "hyp300": -0.07,
+            "hyp600": 0.51,
+            "g50": 19,
+            "g100": 9,
+            "min600LeMinus20": 41,
+            "wr300Pct": 41
+          },
+          {
+            "dataset": "T424b audit (blocked all actHit)",
+            "band": "(-18,-15]",
+            "n": 123,
+            "hyp300": -1.40,
+            "hyp600": -3.58,
+            "g50": 20,
+            "g100": 8,
+            "min600LeMinus20": 89,
+            "wr300Pct": 24
+          }
+        ],
+        "thresholdSensitivity": {
+          "T=-18_release_-18_-15_sole": {
+            "T403": {"n": 3, "hyp300": -0.16},
+            "T424b": {"n": 5, "hyp300": -0.15}
+          },
+          "T=-20_release_-20_-15_sole": {
+            "T403": {"n": 6, "hyp300": 0.45, "windows": {"w0": "1/-0.05", "w1": "0/0", "w2": "2/+0.63", "w3": "3/-0.13", "w4": "0/0"}},
+            "T424b": {"n": 10, "hyp300": 0.70, "windows": {"w0": "0/0", "w1": "2/+0.16", "w2": "3/+0.65", "w3": "3/-0.06", "w4": "2/-0.05"}}
+          },
+          "T=-22_release_-22_-15_sole": {
+            "T403": {"n": 7, "hyp300": 0.37},
+            "T424b": {"n": 13, "hyp300": 0.39}
+          },
+          "T=-25_release_-25_-15_sole": {
+            "T403": {"n": 9, "hyp300": 0.20},
+            "T424b": {"n": 14, "hyp300": 0.31}
+          },
+          "note": "T=−18 只放行负向子带；T=−20 才开始放行正贡献的 (−20,−18]（早安暴富 + KATAKANA），但 ex-top2 转负 −0.22；再放宽到 −22/−25 把负向的 (−25,−20] 也放进来，收益衰减。阈值 −20 不在分布空档（blocked [−25,−10] 无 >0.5 空档，−20±0.5 内 21/34 条）。"
+        },
+        "windowsRecentBreakdown": {
+          "T424b_recent_w0_w1": {
+            "sole_all": {"w0": {"n": 1, "hyp300": -0.13}, "w1": {"n": 3, "hyp300": 0.21}},
+            "T=-20_release_-20_-15": {"w0": {"n": 0, "hyp300": 0.0}, "w1": {"n": 2, "hyp300": 0.16}},
+            "w1_detail": "3 条 sole：KATAKANA(−18.7,+0.211) / POICHONK(−19.3,−0.054) / OI(−31.49,+0.050)；w1 为正全靠 KATAKANA 单票",
+            "w3": {"n": 5, "hyp300": -0.21},
+            "w4": {"n": 3, "hyp300": -0.15}
+          },
+          "T403_older_w0_w1": {
+            "sole_all": {"w0": {"n": 1, "hyp300": -0.05}, "w1": {"n": 0, "hyp300": 0.0}},
+            "T=-20_release_-20_-15": {"w0": {"n": 1, "hyp300": -0.05}, "w1": {"n": 0, "hyp300": 0.0}},
+            "w2": {"n": 6, "hyp300": 0.33},
+            "w3": {"n": 4, "hyp300": -0.19},
+            "w4": {"n": 1, "hyp300": -0.02}
+          },
+          "topContributors": [
+            {"ticket": "早安暴富", "window": "w2 (both audits)", "slopePct": -18.44, "hyp300": 0.701, "max600Pct": 350.564},
+            {"ticket": "KATAKANA", "window": "w1 (T424b)", "slopePct": -18.7, "hyp300": 0.211, "max600Pct": 235.608},
+            {"ticket": "OI", "window": "w1 (T424b)", "slopePct": -31.49, "hyp300": 0.050, "max600Pct": 66.204, "note": "仍在 <-20 拦对区"}
+          ]
+        },
+        "caveats": [
+          "T348 四窗引擎 A/B 是 −15 整臂的收益（拦截 12 票 10 亏 2 盈，历史池 NEW4 98 票），不是 −20 线的证据；收窄会换掉买入票集。",
+          "T424b 的 +0.30 sole 全部来自 2 票（早安暴富 + KATAKANA）；两套审计合并看 ex-top1/2 转负；且 w3/w4 为负。",
+          "静态 hyp300 非卖腿实现盈亏；若要改线必须同代码五窗引擎 A/B（红线 15/16）。",
+          "金狗 w1 两票中 OI 不会因 −20 放行，KATAKANA 是唯一被放行的金狗票；以金狗正样本推阈值=样本选择偏误。"
+        ]
+      },
+      "validationPlan": {
+        "staticDone": true,
+        "needsEngineAB": false,
+        "suggestedThreshold": "keep -15（不豁免 (-20,-15]）；阈值 -18 → 只放行负向子带；-20 → 正贡献仅 1~2 票驱动且 ex-top2 为负、近期 w3/w4 为负、无分布空档",
+        "riskFlags": [
+          "single_ticket_driven",
+          "thin_subbucket_sample",
+          "no_threshold_gap",
+          "recent_window_regression",
+          "engine_ab_positive_arm_at_minus15",
+          "golden_positive_sample_bias"
+        ]
+      },
+      "verdict": "not_recommended",
+      "recommendedAction": "不产提案（不写 GD-P-2.json）；保持 high_hold_ma60_deep_fall 现行 priceMa60SlopePct < −15 判据不变，不做 (−20,−15] 豁免。若坚持进一步核验，需 T430 五窗信号复核 + 五窗引擎 A/B；按当前两套审计不支持。"
+    },
+    {
+      "id": "GD-IP-3",
+      "arm": "high_hold_holder_shrink",
+      "targetType": "high_hold_retail",
+      "businessView": {
+        "shouldLandByBusiness": false,
+        "reasoning": "机制本身成立（峰后持币地址数净减少 ≥5 或降幅 ≥10% = 前期持币者派发、新进散户补不满，高位缺乏接盘），T350 已按该机制落地且缺证据 fail-open。问题不是「该不该落」而是「是否因金狗被拦而豁免/移除」：业务上没有给金狗开后门的理由——金狗是事后正样本，派发结构对普通票同样是风险。"
+      },
+      "dataSupport": {
+        "supported": false,
+        "evidenceSummary": "全信号静态两套审计均支持保留：T403/T400 审计 blocked(all) 529 条 hyp300 −4.07（hyp600 −8.96，min600<=−20 297/529）；sole 47 条 hyp300 +0.60，但 ex-top1(ALM +0.530) 46 条 +0.07、ex-top2(雪碧 +0.160) −0.09、ex-top3 −0.24；逐窗 w0 6/−0.03、w1 12/+0.12、w2 15/−0.36、w3 10/+0.74（ALM/雪碧×2 在 w3）、w4 4/+0.14。T424b 五窗审计：blocked 745 条 hyp300 −4.82（hyp600 −11.37，min600<=−20 446/745）；primary 91 条 +0.22；sole 57 条 hyp300 −0.03（hyp600 −0.97，g50/100 9/5，min600<=−20 36/57，wr300 42%），逐窗 w0 5/−0.21、w1 9/−0.03、w2 26/−0.33、w3 8/+0.22、w4 9/+0.32；ex-top1(ALM +0.515) 56 条 −0.55，ex-top2 −0.71，ex-top3 −0.86。T350 静态（NEW4 HHR 98 票，已成交回合口径）：命中 19 票 37% 胜 / ROI −6.8% / −0.259B，≥+100% 大赢家零误伤；三只案源全中。金狗 w0/w1 被拦 6/17 票、sole 0/3 票（w1 集中），属正样本池偏差；T424b sole 近期 w0/w1 均为负。结论：T403 sole +0.60 是 2~3 票驱动且已被更新的 T424b 五窗翻为 −0.03，无证据支持豁免；保留现状。",
+        "metricsByBand": [
+          {
+            "dataset": "T403/T400 audit",
+            "cohort": "blocked(all) n529",
+            "hyp300": -4.07,
+            "hyp600": -8.96,
+            "g50": 96,
+            "g100": 35,
+            "min600LeMinus20": 297,
+            "wr300Pct": 34,
+            "windows": {"w0": "79/-1.06", "w1": "151/-0.40", "w2": "149/-4.52", "w3": "110/+1.33", "w4": "40/+0.59"}
+          },
+          {
+            "dataset": "T403/T400 audit",
+            "cohort": "sole n47",
+            "hyp300": 0.60,
+            "hyp600": 0.18,
+            "g50": 8,
+            "g100": 4,
+            "min600LeMinus20": 18,
+            "wr300Pct": 51,
+            "windows": {"w0": "6/-0.03", "w1": "12/+0.12", "w2": "15/-0.36", "w3": "10/+0.74", "w4": "4/+0.14"},
+            "exclusions": {"exTop1": {"n": 46, "hyp300": 0.07}, "exTop2": {"n": 45, "hyp300": -0.09}, "exTop3": {"n": 44, "hyp300": -0.24}},
+            "topContributors": "ALM w3 +0.530 / 雪碧 w3 +0.160 / 雪碧 w3 +0.157 / 创生 w1 +0.129"
+          },
+          {
+            "dataset": "T424b audit",
+            "cohort": "blocked(all) n745",
+            "hyp300": -4.82,
+            "hyp600": -11.37,
+            "g50": 133,
+            "g100": 51,
+            "min600LeMinus20": 446,
+            "wr300Pct": 35,
+            "windows": {"w0": "102/-2.82", "w1": "143/+0.90", "w2": "205/-2.95", "w3": "143/-1.21", "w4": "152/+1.26"}
+          },
+          {
+            "dataset": "T424b audit",
+            "cohort": "primary n91",
+            "hyp300": 0.22,
+            "hyp600": -0.75,
+            "g50": 15,
+            "g100": 7,
+            "min600LeMinus20": 45,
+            "wr300Pct": 48
+          },
+          {
+            "dataset": "T424b audit",
+            "cohort": "sole n57",
+            "hyp300": -0.03,
+            "hyp600": -0.97,
+            "g50": 9,
+            "g100": 5,
+            "min600LeMinus20": 36,
+            "wr300Pct": 42,
+            "windows": {"w0": "5/-0.21", "w1": "9/-0.03", "w2": "26/-0.33", "w3": "8/+0.22", "w4": "9/+0.32"},
+            "exclusions": {"exTop1": {"n": 56, "hyp300": -0.55}, "exTop2": {"n": 55, "hyp300": -0.71}, "exTop3": {"n": 54, "hyp300": -0.86}}
+          }
+        ],
+        "windowsRecentBreakdown": {
+          "T424b_recent_w0_w1": {
+            "sole": {"w0": {"n": 5, "hyp300": -0.21}, "w1": {"n": 9, "hyp300": -0.03}},
+            "blocked_all": {"w0": {"n": 102, "hyp300": -2.82}, "w1": {"n": 143, "hyp300": 0.90}},
+            "note": "近期 sole 为负，支持保留。"
+          },
+          "T403_older_w0_w1": {
+            "sole": {"w0": {"n": 6, "hyp300": -0.03}, "w1": {"n": 12, "hyp300": 0.12}}
+          }
+        },
+        "caveats": [
+          "T350 静态为已成交回合口径（19 票 37% ROI −6.8%），T403/T424b 为被拦信号 5min hyp300 口径，二者不是同一人群；两者都指向保留（T403 正只看 sole 且单票驱动）。",
+          "该臂落地时无引擎 A/B 记录（T350）；本轮问题是金狗误伤豁免，结论为不需改线。若将来要验证臂本身对全策略的贡献，可另行安排移除臂引擎 A/B，但与金狗豁免无关。",
+          "w1 金狗集中 17 票但 sole 仅 3 票；金狗为准正样本，不能作为豁免依据。"
+        ]
+      },
+      "validationPlan": {
+        "staticDone": true,
+        "needsEngineAB": false,
+        "suggestedThreshold": "keep current thresholds (delta <= -5 OR growthPct <= -10%)；不豁免、不移除",
+        "riskFlags": [
+          "static_positive_hyp_conflict_resolved_by_newer_window",
+          "single_ticket_driven",
+          "no_engine_ab_for_arm",
+          "golden_positive_sample_bias"
+        ]
+      },
+      "verdict": "keep",
+      "recommendedAction": "维持现状，不做豁免/移除；不进入五窗 A/B（豁免假设不成立）。已用 T403 + T424b 全信号静态完成补证：T403 sole +0.60 由 ALM + 雪碧 2~3 票驱动，T424b sole 翻负 −0.03 且近期 w0/w1 为负、blocked 全体 −4.82。"
+    },
+    {
+      "id": "GD-IP-4",
+      "arm": "mm_dev_partial_sell",
+      "targetType": "做市系类型（mm_early_confirm / market_maker_regular_pit / market_maker_late_pit / market_maker_rhythm_pit）",
+      "businessView": {
+        "shouldLandByBusiness": false,
+        "reasoning": "机制清晰且业务成立：dev 创建交易自买 ≥7.5% 总供应、买点时已卖出 25%~50% 自买仓但仍留存 50%~75% = 弱庄边拉边出、手里仍有大额抛压；T394 静态在五窗 743 已执行做市系票上 22 票 1 胜 ROI −13.81%、逐窗全负，四套同口径实验一致。金狗 Djungelskog 单票被拦不能推翻该机制，也没有业务理由为该形态豁免。"
+      },
+      "dataSupport": {
+        "supported": false,
+        "evidenceSummary": "全信号静态两套审计均支持保留：T403/T400 审计 blocked 155 条 hyp300 −2.93（hyp600 −6.01，min600<=−20 134/155）；sole 15 条 hyp300 −0.66（hyp600 −1.10，min600<=−20 15/15，medRet300 −44%，wr300 20%），逐窗 w0 4/−0.01、w1 4/−0.12、w2 2/−0.21、w3 1/−0.10、w4 4/−0.22。T424b 五窗审计 blocked 182 条 hyp300 −3.86（min600<=−20 155/182）；sole 5 条 hyp300 −0.18（5/5 min600<=−20；w0 1/−0.05、w1 1/+0.16（cryptoduo single）、w2 0、w3 1/−0.06、w4 2/−0.22）。T427 金狗/早买视角的「any 51 条 hyp300 +0.36」是早买类型多臂共拦池：其中 sole 仅 1 条（−0.06），50 条同时被其它臂拦（如 嗅嗅 另有 4 臂、K线人生 另有 4 臂），单纯改本臂无法放行它们，不能作为误拦证据。金狗 w0 唯一 sole 票 Djungelskog（自买 10.14% / 留存 7.53% / 留存比 74.3%）在 T424b 审计的 hyp300 为 −0.047（ret300 −23.3%，max600 38.0%）；w1 无 sole。T394 落地时未跑五窗引擎 A/B（静态强负），但就「是否豁免于金狗」而言，现有全信号静态全部指向保留。",
+        "metricsByBand": [
+          {
+            "dataset": "T403/T400 audit",
+            "cohort": "all types blocked n155",
+            "hyp300": -2.93,
+            "hyp600": -6.01,
+            "g50": 59,
+            "g100": 34,
+            "min600LeMinus20": 134,
+            "wr300Pct": 30,
+            "windows": {"w0": "25/+0.75", "w1": "64/-0.22", "w2": "39/-1.98", "w3": "15/-1.41", "w4": "12/-0.07"},
+            "byType": {
+              "mm_early_confirm": {"blocked": 46, "blockedHyp300": -0.34, "sole": 2, "soleHyp300": -0.17},
+              "market_maker_regular_pit": {"blocked": 104, "blockedHyp300": -2.18, "sole": 8, "soleHyp300": -0.08},
+              "market_maker_late_pit": {"blocked": 5, "blockedHyp300": -0.41, "sole": 5, "soleHyp300": -0.41}
+            }
+          },
+          {
+            "dataset": "T403/T400 audit",
+            "cohort": "sole n15",
+            "hyp300": -0.66,
+            "hyp600": -1.10,
+            "g50": 4,
+            "g100": 3,
+            "min600LeMinus20": 15,
+            "wr300Pct": 20,
+            "windows": {"w0": "4/-0.01", "w1": "4/-0.12", "w2": "2/-0.21", "w3": "1/-0.10", "w4": "4/-0.22"}
+          },
+          {
+            "dataset": "T424b audit",
+            "cohort": "all types blocked n182",
+            "hyp300": -3.86,
+            "hyp600": -6.42,
+            "g50": 61,
+            "g100": 35,
+            "min600LeMinus20": 155,
+            "wr300Pct": 26,
+            "windows": {"w0": "30/+0.22", "w1": "34/-0.32", "w2": "71/-0.33", "w3": "29/-1.76", "w4": "18/-1.67"},
+            "byType": {
+              "mm_early_confirm": {"blocked": 51, "blockedHyp300": 0.36, "blockedHyp600": 0.21, "sole": 1, "soleHyp300": -0.06, "note": "early blocked 51 中 50 条多臂共拦，单一豁免无法放行"},
+              "market_maker_regular_pit": {"blocked": 128, "blockedHyp300": -4.10, "sole": 2, "soleHyp300": 0.06},
+              "market_maker_late_pit": {"blocked": 3, "blockedHyp300": -0.11, "sole": 2, "soleHyp300": -0.17},
+              "market_maker_rhythm_pit": {"blocked": 0, "sole": 0}
+            }
+          },
+          {
+            "dataset": "T424b audit",
+            "cohort": "primary n20",
+            "hyp300": -0.48,
+            "hyp600": -1.30,
+            "g50": 4,
+            "g100": 4,
+            "min600LeMinus20": 18,
+            "wr300Pct": 35,
+            "windows": {"w0": "6/+0.26", "w1": "3/+0.04", "w2": "4/-0.08", "w3": "3/-0.28", "w4": "4/-0.42"}
+          },
+          {
+            "dataset": "T424b audit",
+            "cohort": "sole n5",
+            "hyp300": -0.18,
+            "hyp600": -0.17,
+            "g50": 1,
+            "g100": 1,
+            "min600LeMinus20": 5,
+            "wr300Pct": 20,
+            "windows": {"w0": "1/-0.05", "w1": "1/+0.16", "w2": "0/0", "w3": "1/-0.06", "w4": "2/-0.22"},
+            "soleDetail": "w0 Djungelskog(late, retain 74.3%, hyp −0.047) / w1 cryptoduo(regular, 73.6%, +0.157) / w3 咩咩(early, 67.5%, −0.064) / w4 NETs(regular, 69.6%, −0.099) / w4 信徒(late, 61.6%, −0.125)"
+          },
+          {
+            "dataset": "T394 landed-round static (t384 five windows, 743 executed MM-four-type rounds)",
+            "cohort": "hit rounds n22 (1 win)",
+            "roiPct": -13.81,
+            "pnlBnb": -0.6076,
+            "windowsPnl": {"w0": "-0.075 (3 tickers)", "w1": "-0.093 (6)", "w2": "-0.145 (4)", "w3": "-0.097 (3)", "w4": "-0.198 (6)"}
+          }
+        ],
+        "windowsRecentBreakdown": {
+          "T424b_recent_w0_w1": {
+            "sole": {"w0": {"n": 1, "hyp300": -0.05}, "w1": {"n": 1, "hyp300": 0.16}},
+            "blocked_all": {"w0": {"n": 30, "hyp300": 0.22}, "w1": {"n": 34, "hyp300": -0.32}},
+            "note": "近期全类型 blocked 合计 w0+w1 为负（+0.22 −0.32 = −0.10）；early 类型 blocked 的 w0 +0.98 属多臂共拦池（50/51 非 sole）不可由本臂单独放行。"
+          },
+          "T403_older_w0_w1": {
+            "sole": {"w0": {"n": 4, "hyp300": -0.01}, "w1": {"n": 4, "hyp300": -0.12}}
+          }
+        },
+        "caveats": [
+          "T394 落地时未跑五窗引擎 A/B（ledger 明示「五窗引擎 A/B 未跑（静态仅方向）」）；保留臂本身若要求引擎级确证需另行安排，但不影响本轮「不豁免」结论。",
+          "T427 的「early any 51 +0.36」是 any-blocked 口径，不是 sole；本臂改动只影响 sole，不能据此放宽。",
+          "金狗 Djungelskog 后续大涨属金狗正样本池（深挖表 975.2% 口径），审计 5min 静态为负且样本仅 1 票。"
+        ]
+      },
+      "validationPlan": {
+        "staticDone": true,
+        "needsEngineAB": false,
+        "suggestedThreshold": "keep current thresholds (devSelfBuySupplyPct>=7.5 ∧ devHoldSupplyPct>=6 ∧ retain 50%~75%)；不豁免、不移除",
+        "riskFlags": [
+          "sole_sample_thin_t424b",
+          "multi_arm_any_positive_misleading",
+          "no_engine_ab_for_arm",
+          "golden_positive_sample_bias"
+        ]
+      },
+      "verdict": "keep",
+      "recommendedAction": "维持现状，不做豁免/移除；不进入五窗 A/B（豁免假设不成立）。全信号静态：T403 sole 15 −0.66（全窗负）、T424b sole 5 −0.18（全 5 条 min600<=−20），blocked 155/182 均 −2.9~−3.9；T394 五窗已执行回合静态 22 票 1 胜 ROI −13.81%。"
+    },
+    {
+      "id": "GD-IP-5",
+      "arm": "high_hold_60s_band",
+      "targetType": "high_hold_retail",
+      "businessView": {
+        "shouldLandByBusiness": false,
+        "reasoning": "HHR 的「高点站住」买点假设是买前 60 秒缓慢抬升（chg60Pct ∈ [0,15]）；15%~25% 已属明显加速急拉/追高，25%+更是脉冲尾部，把它放进缓慢抬升带与机制相悖。T317 续八三窗引擎 A/B 已证明 [0,15] 倒 U 带显著正向（保留 127 回合 46% / ROI +15.1% vs 被拒 313 回合 29% / −2.1%；全策略净额 +6.87→+8.18B、ROI 4.0%→7.5%）。T411 还显示 55 个重触发成交中 54 个前序首触被本臂拒、首触 ROI 44.08% vs 重触发 4.75%，提高上沿等于给重触发/追高帧开后门（按 repeated-trigger-not-rollback 不动触发配额，更不应放宽本臂）。"
+      },
+      "dataSupport": {
+        "supported": false,
+        "evidenceSummary": "T403/T400 sole 225 条总体 hyp300 +0.31，但结构为：chg60<0 167 条 −0.29（拦对；w0 17/−0.35、w1 54/+0.67、w2 35/−0.65、w3 43/−0.25、w4 18/+0.29）；(15,20] 23 条 +1.03（w0 7/+0.25、w1 3/−0.03、w2 6/+0.03、w3 4/+1.01、w4 3/−0.23）；(20,25] 11 条 +0.01（w0 3/−0.23、w1 3/+0.24、w2 2/−0.05、w3 1/−0.01、w4 2/+0.06）；(25,50] 12 条 −0.41；(>50] 2 条 −0.08。合并 (15,25] n34 hyp300 +1.05，但剔除 TOP1 ALM(w3 +0.965) 后 33 条仅 +0.08（w0 10/+0.02、w1 6/+0.21、w2 8/−0.02、w3 4/+0.04、w4 5/−0.17）。T424b 五窗审计更新后：sole 248 条总体 +0.08（w0 45/−0.16、w1 39/−0.43、w2 68/−0.59、w3 41/−0.82、w4 55/+2.07）；(15,20] 28 条 +1.04（w0 7/−0.10、w1 5/−0.23、w2 4/+0.48、w3 4/+0.05、w4 8/+0.84［ALM 在 w4］）；(20,25] 10 条 −0.32（w0 2/+0.02、w1 2/−0.19、w2 2/−0.13、w3 1/+0.02、w4 3/−0.05）；(25,50] 10 条 −0.45；(>50] 3 条 −0.08。合并 (15,25] n38 +0.72，剔除 ALM 后 37 条 −0.25（w0 9/−0.08、w1 7/−0.42、w2 6/+0.35、w3 5/+0.07、w4 10/−0.17）。多臂共拦的 (15,25] 均为负（T403 143 条 −1.42 / T424b 239 条 −0.91）。结论：上沿 15→25 的静态正向完全由单票 ALM(+0.965) 与 T400 少数散票支撑；近期 w0/w1（尤其 T424b）为负，20-25 子带两端均为负，不支持上调。",
+        "metricsByBand": [
+          {
+            "dataset": "T403/T400 audit (sole)",
+            "band": "<0",
+            "n": 167,
+            "hyp300": -0.29,
+            "hyp600": 1.66,
+            "g50": 40,
+            "g100": 19,
+            "min600LeMinus20": 108,
+            "wr300Pct": 36
+          },
+          {
+            "dataset": "T403/T400 audit (sole)",
+            "band": "(15,20]",
+            "n": 23,
+            "hyp300": 1.03,
+            "hyp600": 0.65,
+            "g50": 7,
+            "g100": 4,
+            "min600LeMinus20": 12,
+            "wr300Pct": 35
+          },
+          {
+            "dataset": "T403/T400 audit (sole)",
+            "band": "(20,25]",
+            "n": 11,
+            "hyp300": 0.01,
+            "hyp600": 0.78,
+            "g50": 2,
+            "g100": 2,
+            "min600LeMinus20": 6,
+            "wr300Pct": 27
+          },
+          {
+            "dataset": "T403/T400 audit (sole)",
+            "band": "(15,25] combined",
+            "n": 34,
+            "hyp300": 1.05,
+            "hyp600": 1.43,
+            "g50": 9,
+            "g100": 6,
+            "min600LeMinus20": 18,
+            "wr300Pct": 32,
+            "exTop1": {"n": 33, "hyp300": 0.08, "top1": "ALM w3 +0.965"}
+          },
+          {
+            "dataset": "T403/T400 audit (sole)",
+            "band": "(25,50]",
+            "n": 12,
+            "hyp300": -0.41,
+            "hyp600": -0.76,
+            "g50": 0,
+            "g100": 0,
+            "min600LeMinus20": 9,
+            "wr300Pct": 8
+          },
+          {
+            "dataset": "T403/T400 audit (blocked all actHit)",
+            "band": "(15,20]",
+            "n": 104,
+            "hyp300": 0.69,
+            "hyp600": 0.27,
+            "g50": 22,
+            "g100": 11,
+            "min600LeMinus20": 62,
+            "wr300Pct": 38
+          },
+          {
+            "dataset": "T403/T400 audit (blocked all actHit)",
+            "band": "(20,25]",
+            "n": 73,
+            "hyp300": -1.07,
+            "hyp600": 0.22,
+            "g50": 14,
+            "g100": 7,
+            "min600LeMinus20": 52,
+            "wr300Pct": 32
+          },
+          {
+            "dataset": "T403/T400 audit (blocked all actHit)",
+            "band": "(15,25] multi-arm",
+            "n": 143,
+            "hyp300": -1.42,
+            "hyp600": -0.94,
+            "g50": 27,
+            "g100": 12,
+            "min600LeMinus20": 96,
+            "wr300Pct": 36
+          },
+          {
+            "dataset": "T424b audit (sole)",
+            "band": "<0",
+            "n": 192,
+            "hyp300": -0.13,
+            "hyp600": 0.18,
+            "g50": 52,
+            "g100": 20,
+            "min600LeMinus20": 129,
+            "wr300Pct": 41
+          },
+          {
+            "dataset": "T424b audit (sole)",
+            "band": "(15,20]",
+            "n": 28,
+            "hyp300": 1.04,
+            "hyp600": 0.54,
+            "g50": 8,
+            "g100": 3,
+            "min600LeMinus20": 16,
+            "wr300Pct": 39
+          },
+          {
+            "dataset": "T424b audit (sole)",
+            "band": "(20,25]",
+            "n": 10,
+            "hyp300": -0.32,
+            "hyp600": -0.23,
+            "g50": 2,
+            "g100": 1,
+            "min600LeMinus20": 7,
+            "wr300Pct": 30
+          },
+          {
+            "dataset": "T424b audit (sole)",
+            "band": "(15,25] combined",
+            "n": 38,
+            "hyp300": 0.72,
+            "hyp600": 0.31,
+            "g50": 10,
+            "g100": 4,
+            "min600LeMinus20": 23,
+            "wr300Pct": 37,
+            "exTop1": {"n": 37, "hyp300": -0.25, "top1": "ALM w4 +0.965"}
+          },
+          {
+            "dataset": "T424b audit (sole)",
+            "band": "(25,30]",
+            "n": 5,
+            "hyp300": 0.01,
+            "hyp600": 0.05,
+            "g50": 2,
+            "g100": 0,
+            "min600LeMinus20": 3,
+            "wr300Pct": 60
+          },
+          {
+            "dataset": "T424b audit (sole)",
+            "band": "(30,50]",
+            "n": 10,
+            "hyp300": -0.45,
+            "hyp600": -0.61,
+            "g50": 2,
+            "g100": 1,
+            "min600LeMinus20": 7,
+            "wr300Pct": 20
+          },
+          {
+            "dataset": "T424b audit (blocked all actHit)",
+            "band": "(15,20]",
+            "n": 171,
+            "hyp300": 0.83,
+            "hyp600": 0.95,
+            "g50": 47,
+            "g100": 21,
+            "min600LeMinus20": 99,
+            "wr300Pct": 37
+          },
+          {
+            "dataset": "T424b audit (blocked all actHit)",
+            "band": "(20,25]",
+            "n": 106,
+            "hyp300": -1.01,
+            "hyp600": -1.15,
+            "g50": 18,
+            "g100": 7,
+            "min600LeMinus20": 73,
+            "wr300Pct": 32
+          },
+          {
+            "dataset": "T424b audit (blocked all actHit)",
+            "band": "(15,25] multi-arm",
+            "n": 239,
+            "hyp300": -0.91,
+            "hyp600": -0.52,
+            "g50": 55,
+            "g100": 24,
+            "min600LeMinus20": 149,
+            "wr300Pct": 35
+          }
+        ],
+        "thresholdSensitivity": {
+          "U=20_release_15_20_sole": {
+            "T403": {"n": 23, "hyp300": 1.03, "windows": {"w0": "7/+0.25", "w1": "3/-0.03", "w2": "6/+0.03", "w3": "4/+1.01", "w4": "3/-0.23"}},
+            "T424b": {"n": 28, "hyp300": 1.04, "windows": {"w0": "7/-0.10", "w1": "5/-0.23", "w2": "4/+0.48", "w3": "4/+0.05", "w4": "8/+0.84"}}
+          },
+          "U=25_release_15_25_sole": {
+            "T403": {"n": 34, "hyp300": 1.05, "windows": {"w0": "10/+0.02", "w1": "6/+0.21", "w2": "8/-0.02", "w3": "5/+1.00", "w4": "5/-0.17"}},
+            "T424b": {"n": 38, "hyp300": 0.72, "windows": {"w0": "9/-0.08", "w1": "7/-0.42", "w2": "6/+0.35", "w3": "5/+0.07", "w4": "11/+0.80"}}
+          },
+          "U=30_release_15_30_sole": {"T403": {"n": 44, "hyp300": 1.09}, "T424b": {"n": 43, "hyp300": 0.73}},
+          "U=50_release_15_50_sole": {"T403": {"n": 56, "hyp300": 0.68}, "T424b": {"n": 53, "hyp300": 0.29}},
+          "note": "任何上沿放宽在近期窗口 w0/w1 的改善都≈0 或为负（T424b w0/w1：U=20 −0.33 / U=25 −0.50 / U=30 −0.50 / U=50 −0.59）；单票 ALM 剔除后全为负/近零。"
+        },
+        "windowsRecentBreakdown": {
+          "T424b_recent_w0_w1": {
+            "sole_all": {"w0": {"n": 45, "hyp300": -0.16}, "w1": {"n": 39, "hyp300": -0.43}},
+            "sole_15_25": {"w0": {"n": 9, "hyp300": -0.08}, "w1": {"n": 7, "hyp300": -0.42}, "exALM": {"w0": "9/-0.08", "w1": "7/-0.42"}},
+            "note": "T424b 近期 w0/w1 的 (15,25] sole 均为负（w0 无 ALM，w1 无 ALM）。"
+          },
+          "T403_older_w0_w1": {
+            "sole_15_25": {"w0": {"n": 10, "hyp300": 0.02}, "w1": {"n": 6, "hyp300": 0.21}, "exALM": {"w0": "10/+0.02", "w1": "6/+0.21"}},
+            "note": "老窗 T403 近期也仅微正（w0 +0.02 / w1 +0.21），远小于 ALM 驱动的 w3 +1.00。"
+          },
+          "engineAB_context": "T317 续八三窗引擎 A/B 已证明 [0,15] 正向；T403 重触发结构：52/67 重触发成交此前被 60s_band 主拒（T411：55 重触发中 54 例前序首触被 60s_band 拒），首触 ROI 44.08% vs 重触发 4.75%。"
+        },
+        "caveats": [
+          "静态 hyp300 是 5min 站岗口径，15-25 正向在 T403 与 T424b 都主要由单票 ALM 贡献（+0.965）；ALM 恰为 HHR 大赢家之一，不能据此为整带上沿放宽。",
+          "T403 与 T424b 的窗口跨越同一批日历事件，存在重叠；但两套独立审计在剔除 ALM 与近期窗口上结论一致。",
+          "若未来要在「重触发帧」单独设计更严的判据（如 T411 提到的 holderFastDrawdownDropBlocks/top1HolderSupplyPct），属新臂候选而非本臂上沿调整。"
+        ]
+      },
+      "validationPlan": {
+        "staticDone": true,
+        "needsEngineAB": false,
+        "suggestedThreshold": "keep 15（不把上沿从 15 提到 20/25/30）；下沿 0 与带内结构亦不动",
+        "riskFlags": [
+          "single_ticket_driven",
+          "recent_window_regression",
+          "repeated_trigger_chain",
+          "golden_positive_sample_bias",
+          "engine_ab_positive_arm"
+        ]
+      },
+      "verdict": "keep",
+      "recommendedAction": "维持 keep（不放宽上沿 15→25，不产提案）。T403 的 15–25 +1.05 为 ALM 单票驱动（ex-ALM +0.08），T424b ex-ALM −0.25 且近期 w0/w1 为负；多臂共拦为负；T317 续八引擎 A/B 与 T411 重触发分析均支持现行 [0,15]。"
+    },
+    {
+      "id": "GD-IP-6",
+      "arm": "mm_early_low_exact_sell",
+      "targetType": "早买系（mm_early_confirm / mm_early_organic_momentum / high_momentum_cool_turnover）",
+      "businessView": {
+        "shouldLandByBusiness": false,
+        "reasoning": "判据 exactRoundTripSellSharePct < 20% = 有卖单但原数卖回极少，缺乏原数接盘/纯散卖出货；用户看 20 张命中信号页后已裁定「作弊概率非常高」。它是早买系共享保护臂（T337 落地、T336 检验过小额卖单豁免均更差），金狗正样本被拦不能作为放宽理由（金狗中确有大赢家，但全信号口径拦对，且 w0 正贡献由单票 SPACE SHEEP 驱动）。"
+      },
+      "dataSupport": {
+        "supported": false,
+        "evidenceSummary": "T424b 五窗审计（与 T427 逐位一致）：mm_early_confirm blocked 195 条 hyp300 −3.65（hyp600 −4.34，g50/100 70/47，min600<=−20 177/195，wr300 23%）；primary 90 条 −2.42（hyp600 −3.30，min600<=−20 83/90）；sole 50 条 −1.09（hyp600 −1.54，g50/100 13/5，min600<=−20 48/50=96%，wr300 20%，medRet300 −39%）。sole 逐窗：w0 7/+0.73（全部由 SPACE SHEEP +1.084 单票拉动，剔除后 −0.35）、w1 12/−0.71、w2 14/−0.62、w3 9/−0.50、w4 8/+0.01。分带（sole）：==0 42 条 −0.50（w0 6/+0.83 单票、w1 −0.54、w2 −0.62、w3 −0.27、w4 +0.11）；(0,10) 1 条 −0.10；[10,20) 7 条 −0.49。T403/T400 旧审计同向：sole 74 条 −0.46（w0 10/−0.55、w1 21/−0.59、w2 23/+0.49、w3 16/+0.46、w4 4/−0.27）；primary 86 条 −0.64；blocked 179 条 +3.15 是多臂共拦（含大量大赢家）造成的 any 假象，不能作为放宽依据。T337 三窗引擎 A/B 正向（w1 ctl 125 票 48.00% / +2.7273B / ROI 9.47% → arm 119 票 47.90% / +2.8159B / +10.28%，w2 亦改善）；T336 小额卖单豁免（<0.05/0.1/0.15/0.2 或卖/买比口径）留集 ROI 全部下降（15.59%→15.32/14.49/13.30/12.26/11.95%）。结论：全信号静态+逐窗一致显示拦对，维持 keep，不允许按金狗个案放宽。",
+        "metricsByBand": [
+          {
+            "dataset": "T403/T400 audit (mm_early_confirm)",
+            "cohort": "blocked n179",
+            "hyp300": 3.15,
+            "hyp600": 0.15,
+            "g50": 67,
+            "g100": 44,
+            "min600LeMinus20": 155,
+            "wr300Pct": 28,
+            "note": "any-blocked 含多臂共拦的大赢家（汤圆/快速致富/DUI 等），非本臂 sole 口径"
+          },
+          {
+            "dataset": "T403/T400 audit (mm_early_confirm)",
+            "cohort": "primary n86",
+            "hyp300": -0.64,
+            "hyp600": -1.91,
+            "g50": 29,
+            "g100": 15,
+            "min600LeMinus20": 77,
+            "wr300Pct": 23
+          },
+          {
+            "dataset": "T403/T400 audit (mm_early_confirm)",
+            "cohort": "sole n74",
+            "hyp300": -0.46,
+            "hyp600": -1.55,
+            "g50": 25,
+            "g100": 13,
+            "min600LeMinus20": 67,
+            "wr300Pct": 23,
+            "windows": {"w0": "10/-0.55", "w1": "21/-0.59", "w2": "23/+0.49", "w3": "16/+0.46", "w4": "4/-0.27"}
+          },
+          {
+            "dataset": "T424b audit (mm_early_confirm)",
+            "cohort": "blocked n195",
+            "hyp300": -3.65,
+            "hyp600": -4.34,
+            "g50": 70,
+            "g100": 47,
+            "min600LeMinus20": 177,
+            "wr300Pct": 23,
+            "windows": {"w0": "32/+0.47", "w1": "47/-2.37", "w2": "49/-0.89", "w3": "35/-0.68", "w4": "32/-0.19"}
+          },
+          {
+            "dataset": "T424b audit (mm_early_confirm)",
+            "cohort": "primary n90",
+            "hyp300": -2.42,
+            "hyp600": -3.30,
+            "g50": 25,
+            "g100": 13,
+            "min600LeMinus20": 83,
+            "wr300Pct": 20,
+            "windows": {"w0": "11/+0.40", "w1": "19/-1.14", "w2": "25/-0.78", "w3": "18/-0.71", "w4": "17/-0.19"}
+          },
+          {
+            "dataset": "T424b audit (mm_early_confirm)",
+            "cohort": "sole n50",
+            "hyp300": -1.09,
+            "hyp600": -1.54,
+            "g50": 13,
+            "g100": 5,
+            "min600LeMinus20": 48,
+            "wr300Pct": 20,
+            "medRet300Pct": -39,
+            "windows": {"w0": "7/+0.73", "w1": "12/-0.71", "w2": "14/-0.62", "w3": "9/-0.50", "w4": "8/+0.01"},
+            "w0Detail": "SPACE SHEEP +1.084 单票；剔除后 w0 −0.35"
+          },
+          {
+            "dataset": "T424b audit (mm_early_confirm sole by band)",
+            "band": "exactRoundTripSellSharePct == 0",
+            "n": 42,
+            "hyp300": -0.50,
+            "hyp600": -0.90,
+            "g50": 13,
+            "g100": 5,
+            "min600LeMinus20": 40,
+            "wr300Pct": 24,
+            "windows": {"w0": "6/+0.83", "w1": "10/-0.54", "w2": "14/-0.62", "w3": "5/-0.27", "w4": "7/+0.11"}
+          },
+          {
+            "dataset": "T424b audit (mm_early_confirm sole by band)",
+            "band": "(0,10)",
+            "n": 1,
+            "hyp300": -0.10,
+            "min600LeMinus20": 1
+          },
+          {
+            "dataset": "T424b audit (mm_early_confirm sole by band)",
+            "band": "[10,20)",
+            "n": 7,
+            "hyp300": -0.49,
+            "hyp600": -0.54,
+            "g50": 0,
+            "g100": 0,
+            "min600LeMinus20": 7,
+            "wr300Pct": 0
+          }
+        ],
+        "windowsRecentBreakdown": {
+          "T424b_recent_w0_w1": {
+            "sole": {"w0": {"n": 7, "hyp300": 0.73, "exTop1": {"n": 6, "hyp300": -0.35}}, "w1": {"n": 12, "hyp300": -0.71}},
+            "blocked_all": {"w0": {"n": 32, "hyp300": 0.47}, "w1": {"n": 47, "hyp300": -2.37}},
+            "primary": {"w0": {"n": 11, "hyp300": 0.40}, "w1": {"n": 19, "hyp300": -1.14}},
+            "note": "w0 正由 SPACE SHEEP 单票驱动（剔除 −0.35）；w1 各项均负。"
+          },
+          "T403_older_w0_w1": {
+            "sole": {"w0": {"n": 10, "hyp300": -0.55}, "w1": {"n": 21, "hyp300": -0.59}}
+          },
+          "engineAB_context": "T337 三窗引擎 A/B 正向（landed 试跑）；T336 小额卖单豁免全部反伤留集 ROI；T424b 五窗 static 与 T427 台账逐位一致。"
+        },
+        "caveats": [
+          "金狗 w0/w1 大量被拦（11/7 票、sole 5/6 票、含 SPACE SHEEP/量子/吉祥羊等大赢家）是正样本筛选偏误；全信号静态与逐窗显示拦对。",
+          "T424b 审计为 PT278/FP140（T430 又多 mm_early_real_holders_thin，early 回合 190→157）；该新增臂不改变本臂判据与结论方向，若落 A/B 时需在 T430 基线重核。",
+          "该臂为早买系共享保护臂，已被 T337 引擎 A/B 验证；不建议重跑豁免实验。"
+        ]
+      },
+      "validationPlan": {
+        "staticDone": true,
+        "needsEngineAB": false,
+        "suggestedThreshold": "keep 20（exactRoundTripSellSharePct < 20% 不变）；不做豁免、不做小额卖单豁免（T336 已检验反伤）",
+        "riskFlags": [
+          "single_ticket_driven_w0",
+          "golden_positive_sample_bias",
+          "shared_protection_arm",
+          "static_block_correct"
+        ]
+      },
+      "verdict": "keep",
+      "recommendedAction": "维持 keep（不豁免、不产提案）。T424b 五窗：blocked/primary/sole 195/90/50，hyp300 −3.65/−2.42/−1.09，sole 48/50 min600<=−20；w0 正由 SPACE SHEEP 单票驱动（剔除 −0.35），w1/w2/w3 全负；T337 引擎 A/B 正向、T336 小额豁免反伤。"
+    }
+  ],
+  "proposalsProduced": [],
+  "notProduced": [
+    {
+      "id": "GD-P-1",
+      "for": "GD-IP-1",
+      "reason": "not_recommended：静态审核不支持 (4,8] 豁免。T424b (4,6] 4/5 窗为负（−0.27），(6,8] 仅单票夯 (+0.920)；T=4 放行 ex-top1 后 T424b −0.24、近期 w0/w1 均负、T403 w3 负；阈值 4/4.5/5/6 不在分布空档；业务上 4~8% 仍是峰后流动性枯竭，且收紧会削弱 T317 续七已由引擎 A/B 验证为正的整臂保护。"
+    },
+    {
+      "id": "GD-P-2",
+      "for": "GD-IP-2",
+      "reason": "not_recommended：静态审核不支持把 −15 收紧到 −20。T400/T424b 正贡献分别由 早安暴富(+0.701) 与 早安暴富+KATAKANA(+0.211) 1~2 票驱动（ex-top1/2 转负），近期 w3/w4 负、w0 无/负；全 blocked (−20,−15] 为 −1.04/−1.40 拦对；阈值 −20 无分布空档；业务上 −15~−20 仍属深跌反抽；T348 引擎 A/B 是 −15 整臂收益而非 −20 证据。"
+    }
+  ],
+  "summary": "六条金狗 deep-dive 改进点全部完成业务+数据静态审核（T403/T400 五窗与 T424b 五窗两套审计交叉校验；近期窗口优先）：GD-IP-1（peak_dry 8→4/4.5/6）与 GD-IP-2（ma60 −15→−20）均 not_recommended（正向为单票/薄样本/近期窗口不支持、阈值无空档、与机制相悖）→ 不产 GD-P-1/GD-P-2 提案。GD-IP-3（holder_shrink）与 GD-IP-4（mm_dev_partial_sell）虽为 needs_evidence，但补全信号静态后均支持保留（T403 sole 正向为单票驱动 / T424b 翻负，blocked 全体强负；T394 静态强负；T427 any +0.36 是多臂共拦假象）→ 观察/维持，不做豁免、不跑豁免 A/B。GD-IP-5（60s_band 上沿 15–25）与 GD-IP-6（mm_early_low_exact_sell）核对全信号后维持 keep：60s_band 15–25 为 ALM 单票驱动、T424b ex-ALM −0.25、近期 w0/w1 负、多臂共拦负，且 T317 续八引擎 A/B 与 T411 重触发链支持现行 [0,15]；early_low_exact_sell T424b 195/90/50 −3.65/−2.42/−1.09、sole 48/50 深度回撤、w0 正为 SPACE SHEEP 单票（剔除 −0.35），T337 引擎 A/B 正向、T336 小额豁免反伤。本轮无代码/台账/库改动，未执行 git 写操作。",
+  "lessons": [
+    "「sole（actHit==[arm]）才是改本臂阈值真正会放行的集合」：任何 any-blocked 正 hyp 在存在多臂共拦时都可能是假象（GD-IP-4 T427 any 51 +0.36 但 sole 1 −0.06）；静态复核必须先拆 sole/primary/multi 三层。",
+    "小样本正向分带先做 ex-top1/ex-top2 拆分与近期窗口（w0/w1）核对：peak_dry (4,6]、ma60 (−20,−15]、60s_band (15,25] 的正向在 T400/T424b 都是单票或 1~2 票驱动 + 近期窗口负，属于过拟合线索；分布空档检查（±0.25/±0.5 密度）能快速否掉类整数阈值。",
+    "同一臂在不同审计版本（PT257 vs PT278）的 sole 正向可能被新窗口翻负（holder_shrink T403 +0.60→T424b −0.03）；以更新且覆盖近期窗口的审计为主判据，老审计只作背景。"
+  ]
+}

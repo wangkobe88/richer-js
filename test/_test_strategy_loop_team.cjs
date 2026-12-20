@@ -27,7 +27,7 @@ function check(name, fn) {
 const EXPECTED_AGENTS = [
   'loop-backtest-runner', 'loop-live-ops', 'loop-golden-dog-analyst', 'loop-pointtype-analyst',
   'loop-pointtype-designer', 'loop-sell-analyst', 'loop-market-regime-analyst',
-  'loop-onchain-skeptic', 'loop-reporter',
+  'loop-onchain-skeptic', 'loop-lead',
 ];
 
 function parseFrontmatter(text) {
@@ -59,15 +59,16 @@ check('agents: 9 个定义文件存在、frontmatter 合法、playbook 链接存
     assert.ok(fs.existsSync(pb), `${name}: playbook 文件存在`);
     assert.ok(/git 写/.test(text), `${name}: 含 git 写禁令`);
     const tools = fm.tools.split(',').map((s) => s.trim());
-    if (name === 'loop-reporter') {
-      assert.ok(tools.includes('Edit'), 'reporter 可编辑 playbook/backlog');
+    if (name === 'loop-lead') {
+      assert.ok(tools.includes('Edit'), 'loop-lead 可编辑 playbook/backlog');
+      assert.ok(tools.includes('Agent'), 'loop-lead 可唤起子 agent');
     } else {
       assert.ok(!tools.includes('Edit'), `${name}: 分析/执行类不授予 Edit`);
     }
   }
   for (const f of ['README.md', 'loop-backtest-runner.md', 'loop-live-ops.md', 'loop-golden-dog-analyst.md',
     'loop-pointtype-analyst.md', 'loop-pointtype-designer.md', 'loop-sell-analyst.md',
-    'loop-market-regime-analyst.md', 'loop-onchain-skeptic.md', 'loop-reporter.md']) {
+    'loop-market-regime-analyst.md', 'loop-onchain-skeptic.md', 'loop-lead.md']) {
     assert.ok(fs.existsSync(path.join(ROOT, 'docs/agent-playbooks', f)), `playbook ${f}`);
   }
   assert.ok(fs.existsSync(path.join(ROOT, 'docs/strategy-loop-backlog.md')), 'backlog 文件存在');
@@ -86,14 +87,19 @@ check('docs/config: SKILL/契约/配置/plugin.json 接线一致', () => {
   assert.ok(cfg.team && cfg.team.enabled === true);
   assert.deepStrictEqual(cfg.team.coreAgents.slice().sort(), [
     'loop-backtest-runner', 'loop-golden-dog-analyst', 'loop-onchain-skeptic',
-    'loop-pointtype-analyst', 'loop-reporter',
+    'loop-pointtype-analyst', 'loop-lead',
   ].sort());
   assert.strictEqual(cfg.team.skeptic.required, true);
   assert.strictEqual(cfg.team.codePackage.notPushed, true);
   assert.strictEqual(cfg.team.liveOps.autoExecute, false);
   assert.strictEqual(cfg.autoDecision.autoRestartLive, false);
   const pj = JSON.parse(fs.readFileSync(path.join(PLUGIN, '.claude-plugin/plugin.json'), 'utf8'));
-  assert.strictEqual(pj.version, '0.2.5');
+  assert.strictEqual(pj.version, '0.2.6');
+  assert.strictEqual(cfg.run.stateDir, 'strategy-loop-runs');
+  assert.ok(cfg.team.lead && cfg.team.lead.enabled === true && cfg.team.lead.wakeAgents === true);
+  assert.strictEqual(cfg.team.lead.goals.w0RoiTargetPct, 10);
+  assert.strictEqual(cfg.team.lead.goals.w0RoiIdealPct, 20);
+  assert.ok(/瓶颈/.test(cfg.team.lead.goals.bottleneckRule));
 });
 
 // ───────────────────────── proposal-store ─────────────────────────
@@ -473,7 +479,7 @@ check('recent-priority: 配置 / 文档 / agent 均接入近期窗口优先', ()
   const contracts = fs.readFileSync(path.join(PLUGIN, 'skills/daily/references/agent-contracts.md'), 'utf8');
   assert.ok(skill.includes('近期窗口优先'));
   assert.ok(contracts.includes('近期窗口优先') && contracts.includes('recent_window_regression'));
-  for (const name of ['loop-pointtype-analyst', 'loop-onchain-skeptic', 'loop-reporter', 'loop-sell-analyst', 'loop-golden-dog-analyst']) {
+  for (const name of ['loop-pointtype-analyst', 'loop-onchain-skeptic', 'loop-lead', 'loop-sell-analyst', 'loop-golden-dog-analyst']) {
     const t = fs.readFileSync(path.join(PLUGIN, 'agents', `${name}.md`), 'utf8');
     assert.ok(t.includes('近期窗口优先'), `${name} 含近期窗口优先`);
   }
@@ -763,6 +769,37 @@ check('golden-shape-scan: 前 60s 指标 / 1m / 5m K 线 / 形态描述', () => 
   assert.strictEqual(gShape.classifyShape({ trades: 5, wallets: 4 }, { timeToPeakSec: 500, secondLeg: false, peakBar1m: 8, maxDrawdownBeforePeakPct: 10, upBarsBeforePeak: 2, downBarsBeforePeak: 3 }), 'slow_heat');
 });
 
+check('lead-role: 监督员改为团队 Lead（监控/唤起/协调 + Boss 汇报 + 迭代目标）', () => {
+  const lead = fs.readFileSync(path.join(PLUGIN, 'agents/loop-lead.md'), 'utf8');
+  const leadPb = fs.readFileSync(path.join(ROOT, 'docs/agent-playbooks/loop-lead.md'), 'utf8');
+  const skill = fs.readFileSync(path.join(PLUGIN, 'skills/daily/SKILL.md'), 'utf8');
+  const contracts = fs.readFileSync(path.join(PLUGIN, 'skills/daily/references/agent-contracts.md'), 'utf8');
+  const method = fs.readFileSync(path.join(ROOT, 'docs/链上量化交易方法论.md'), 'utf8');
+  for (const kw of ['团队 Lead', '监控', '唤起', '协调', '汇报只是你的职责之一', 'w0', '10%', '20%', '瓶颈证据', 'lead/status.json', 'nextDispatches']) {
+    assert.ok(lead.includes(kw), `lead agent 含 ${kw}`);
+  }
+  for (const kw of ['每一个 pointType', '胜率', '收益率', '交易次数', 'w0', '10%', '20%', '瓶颈', 'nextDispatches']) {
+    assert.ok(skill.includes(kw), `SKILL 含 Lead 目标/协调 ${kw}`);
+  }
+  assert.ok(contracts.includes('loop-lead 团队 Lead 契约') && contracts.includes('bottleneck'));
+  assert.ok(method.includes('团队 Lead') && method.includes('w0 ROI 尽可能达到 10% 以上，理想 20% 以上'));
+  assert.ok(leadPb.includes('瓶颈证据') && leadPb.includes('金狗是事后 ATH 正样本'));
+  assert.ok(!fs.existsSync(path.join(PLUGIN, 'agents/loop-reporter.md')), '旧 reporter agent 已移除');
+});
+
+check('iteration-archive: 每次迭代中间数据与最终报告落项目目录 strategy-loop-runs', () => {
+  const cfg = JSON.parse(fs.readFileSync(path.join(PLUGIN, 'config.default.json'), 'utf8'));
+  assert.strictEqual(cfg.run.stateDir, 'strategy-loop-runs');
+  assert.strictEqual(cfg.run.iterationArchive.dir, 'strategy-loop-runs');
+  const runState = fs.readFileSync(path.join(PLUGIN, 'scripts/run-state.cjs'), 'utf8');
+  assert.ok(runState.includes("'strategy-loop-runs'"));
+  const dir = path.join(ROOT, 'strategy-loop-runs');
+  assert.ok(fs.existsSync(dir), 'strategy-loop-runs 目录存在');
+  assert.ok(fs.existsSync(path.join(dir, 'README.md')), 'strategy-loop-runs/README.md 存在');
+  const skill = fs.readFileSync(path.join(PLUGIN, 'skills/daily/SKILL.md'), 'utf8');
+  assert.ok(skill.includes('strategy-loop-runs/<runId>/') && skill.includes('项目目录下，进 git'));
+});
+
 check('fundamental-criteria: 业务可理解/数据支持/15% ROI 与召回/金狗漏放倾向新类型 写入方法论与 agent', () => {
   const method = fs.readFileSync(path.join(ROOT, 'docs/链上量化交易方法论.md'), 'utf8');
   for (const kw of ['不成立 / 立项的根本判据', '业务上是否容易理解', '数据能不能支持', '15%', '召回数量较多', '倾向于构建新的 pointType']) assert.ok(method.includes(kw), `方法论含 ${kw}`);
@@ -770,7 +807,7 @@ check('fundamental-criteria: 业务可理解/数据支持/15% ROI 与召回/金�
     ['plugins/strategy-loop/agents/loop-golden-dog-analyst.md', ['业务可理解性', '数据支持', '15%', '召回', '根本判据']],
     ['plugins/strategy-loop/agents/loop-pointtype-designer.md', ['业务可理解性', '15%', '召回']],
     ['plugins/strategy-loop/agents/loop-onchain-skeptic.md', ['业务可理解性', '15%', '召回']],
-    ['plugins/strategy-loop/agents/loop-reporter.md', ['业务可理解性', 'shape-viability-evidence.md', '15%']],
+    ['plugins/strategy-loop/agents/loop-lead.md', ['业务可理解性', 'shape-viability-evidence.md', '15%']],
   ]) {
     const t = fs.readFileSync(path.join(ROOT, f), 'utf8');
     for (const kw of kws) assert.ok(t.includes(kw), `${f} 含 ${kw}`);
@@ -781,9 +818,9 @@ check('improvement-loop: 改进点必须续跑审核/实验并产出最终结论
   const contracts = fs.readFileSync(path.join(PLUGIN, 'skills/daily/references/agent-contracts.md'), 'utf8');
   const skill = fs.readFileSync(path.join(PLUGIN, 'skills/daily/SKILL.md'), 'utf8');
   const runbook = fs.readFileSync(path.join(PLUGIN, 'skills/daily/references/runbook.md'), 'utf8');
-  const reporter = fs.readFileSync(path.join(PLUGIN, 'agents/loop-reporter.md'), 'utf8');
+  const reporter = fs.readFileSync(path.join(PLUGIN, 'agents/loop-lead.md'), 'utf8');
   const ptAnalyst = fs.readFileSync(path.join(PLUGIN, 'agents/loop-pointtype-analyst.md'), 'utf8');
-  const reporterPb = fs.readFileSync(path.join(ROOT, 'docs/agent-playbooks/loop-reporter.md'), 'utf8');
+  const reporterPb = fs.readFileSync(path.join(ROOT, 'docs/agent-playbooks/loop-lead.md'), 'utf8');
   for (const [name, text, kws] of [
     ['contracts', contracts, ['improvement-points', 'improvement-points.md', 'shouldLandByBusiness', 'dataSupports', 'validationResult', 'engineAB']],
     ['SKILL', skill, ['改进点闭环', 'improvement-points.json', 'improvement-points.md', '业务理解', '数据支持', '验证方式与结果']],
