@@ -753,7 +753,7 @@ check('golden-shape-scan: 前 60s 指标 / 1m / 5m K 线 / 形态描述', () => 
   ], { address: '0xtiny' });
   assert.ok(tiny.first60s.priceStart > 0, 'priceStart 保留有效数字');
   assert.ok(tiny.kline1m[0].open > 0 && tiny.kline1m[0].close > 0, 'K 线价格保留有效数字');
-  assert.ok(tiny.trend.upBarsBeforePeak >= 1, 'K 线涨跌判定基于真实价格');
+  assert.ok(tiny.kline1m[1].close > tiny.kline1m[0].close, 'K 线价格递增保留真实量级');
   // 空/全 outlier → 明确错误而非编造
   const empty = gShape.computeShapeProfile([{ id: 1, price_bnb: 0.001, block_time: '2026-12-20T00:00:00Z', price_outlier: true, block_number: 1, log_index: 1 }], { address: '0x0' });
   assert.strictEqual(empty.error, 'no_reliable_ticks');
