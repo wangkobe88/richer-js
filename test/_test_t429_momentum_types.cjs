@@ -44,7 +44,7 @@ const TYPE_A = R.POINT_TYPES.find((t) => t.id === ID_A);
 const TYPE_B = R.POINT_TYPES.find((t) => t.id === ID_B);
 const IDS = R.POINT_TYPES.map((t) => t.id);
 const PROTECT_ARMS = ['mm_heavy_sell_pressure', 'mm_giant_buy_block', 'mm_big_buyer_dumping', 'mm_dev_partial_sell', 'mm_exact_roundtrip', 'mm_thin_main_blocks', 'mm_holder_stall', 'mm_holder_recent4_no_growth'];
-// PT284 松绑：mm_early_organic_momentum 移除 mm_early_low_exact_sell（仅 early_confirm 校准的臂被误继承）；B 仍保留
+// PT285 松绑：mm_early_organic_momentum 移除 mm_early_low_exact_sell（仅 early_confirm 校准的臂被误继承）；B 仍保留
 const PROTECT_ARMS_B = [...PROTECT_ARMS, 'mm_early_low_exact_sell'];
 const B_PROTECT_ARMS = [...PROTECT_ARMS_B, 'dev_unwound']; // T429 续一：B 专属追加 dev_unwound
 const BASE_COND = 'tokenAgeSec >= 3 AND actTotalBnb >= 2.1 AND tradesPerSecSinceLaunch >= 1.5 AND blockGapLe1Pct16 >= 80 AND bundle2WalletBnbSharePct >= 60 AND firstBlockBuySupplyPct < 25 AND launchBundleClusterSharePct <= 40 AND currentVsLaunchPct >= 80 AND currentVsLaunchPct <= 300 AND tradedBlkCount >= 5 AND tradedBlkCount <= 70 AND minMaxBlockSpan >= 5';
@@ -62,7 +62,7 @@ const ev = new ConditionEvaluator();
 
 console.log(`A. 注册表（${R.POINT_TYPE_VERSION}）`);
 check('A1 版本 PT280；两类型在场、active:false 缺省不激活；排位 low → A → B → regular；normal 仍末位', () => {
-    assert.strictEqual(R.POINT_TYPE_VERSION, 'PT284');
+    assert.strictEqual(R.POINT_TYPE_VERSION, 'PT285');
     assert.ok(TYPE_A && TYPE_B);
     assert.strictEqual(TYPE_A.active, false);
     assert.strictEqual(TYPE_B.active, false);
@@ -171,7 +171,7 @@ check('C3 同开 A+B：B 帧归 B；同时满足 A/B 的帧 A 先认领（排位
     assert.strictEqual(rB.policy, TYPE_B.policy);
     assert.strictEqual(rBoth.type, ID_A);
     assert.strictEqual(rBoth.policy, TYPE_A.policy);
-    assert.strictEqual(rBoth.version, 'PT284');
+    assert.strictEqual(rBoth.version, 'PT285');
 });
 check('C4 只激活 normal：两帧一律落 normal（不泄漏给新类型）', () => {
     const eff = Object.fromEntries(IDS.map((id) => [id, id === 'normal']));

@@ -59,7 +59,7 @@ const viaReg = (policy, tf) => FP.evaluateFactorPreBuy(cleanSnapshot(), { armAll
 console.log('A. 纯函数真值表 + 版本与注册');
 check('A1 版本 FP140 / PT280；常量 2 / 8 / 0.17；注册：显式激活臂集、门码 [本臂]、类别=组织性', () => {
   assert.strictEqual(FP.FACTOR_PREBUY_VERSION, 'FP143');
-  assert.strictEqual(PTR.POINT_TYPE_VERSION, 'PT284');
+  assert.strictEqual(PTR.POINT_TYPE_VERSION, 'PT285');
   assert.strictEqual(FP.MM_THIN_MAIN_BLOCKS_MIN_WAVES, 2);
   assert.strictEqual(FP.MM_THIN_MAIN_BLOCKS_MIN_WAVE_WALLETS, 8);
   assert.strictEqual(FP.MM_THIN_MAIN_BLOCKS_MAX_WAVE_WALLET_BNB, 0.17);
@@ -115,9 +115,9 @@ check('B1 激活面：强势做市币（T399）+ 低位做市币（T409）+ T429
   assert.strictEqual(MM_POLICY()[MM_POLICY().length - 10], 'mm_tail_quiet');
   assert.strictEqual(MM_POLICY()[MM_POLICY().length - 11], ARM);
   assert.strictEqual(MM_POLICY()[MM_POLICY().length - 12], 'mm_first_block_pump_fade');
-  assert.strictEqual(EARLY_POLICY().length, 22);
-  assert.strictEqual(EARLY_POLICY()[EARLY_POLICY().length - 12], ARM);
-  assert.strictEqual(EARLY_POLICY()[EARLY_POLICY().length - 13], 'mm_early_low_exact_sell');
+  assert.strictEqual(EARLY_POLICY().length, 23);
+  assert.strictEqual(EARLY_POLICY()[EARLY_POLICY().length - 13], ARM);
+  assert.strictEqual(EARLY_POLICY()[EARLY_POLICY().length - 14], 'mm_early_low_exact_sell');
   for (const t of PTR.POINT_TYPES) {
     if (t.id === 'market_maker_rhythm_pit' || t.id === 'market_maker_low_pit' || t.id === 'mm_early_organic_momentum' || t.id === 'high_momentum_cool_turnover' || t.id === MM_ID || t.id === EARLY_ID) continue;
     assert.ok(!((t.policy || {}).factorCheckArmActivate || []).includes(ARM), `${t.id} 不应激活`);
@@ -137,13 +137,14 @@ check('B2 真门层分派（普通做市币）：案源波次形状 → 拒 fact
 check('B3 真门层分派（早买待确认）：案源一/案源二因子 → 拒本臂；下一步档形状（单钱包最大 0.2549）→ 过', () => {
   const caseTf = { launchBuyBundleWaves: 2, launchBundleWaveMinWallets: 10, launchBundleWaveMaxWalletBnb: 0.1269, athVsFloorPct: 135.94, exactRoundTripSellSharePct: 100, famousBuySharePct: 0, bundle2WalletBnbSharePct: 84.37, bundle4WalletBuyerSharePct: 64.52, currentVsLaunchPct: 135.94, tradesNetBuyRatioLongWin: 95.21, blkNetBuyRatioPct: 10 };
   const hit = viaReg(pol(EARLY_ID), caseTf);
-  assert.deepStrictEqual([hit.pass, hit.reason, hit.arms], [false, ARM, [ARM]]);
+  assert.deepStrictEqual([hit.pass, hit.reason, hit.arms], [false, ARM, [ARM, 'mm_early_bad_entry_quality']]);
   assert.deepStrictEqual(triple(hit), [true, true, true]);
   const t391Tf = { launchBuyBundleWaves: 3, launchBundleWaveMinWallets: 8, launchBundleWaveMaxWalletBnb: 0.1171, launchBundleWaveMaxBnb: 0.9877, athVsFloorPct: 89.54, exactRoundTripSellSharePct: 26.92, blkNetBuyRatioPct: 10, currentVsLaunchPct: 89.54, tradesNetBuyRatioLongWin: 48.91 };
   const hit391 = viaReg(pol(EARLY_ID), t391Tf);
   assert.ok(hit391.arms.includes(ARM), 'T391 BUBBLECOIN 案源帧命中本臂');
   assert.deepStrictEqual(triple(hit391), [true, true, true]);
-  const ok = viaReg(pol(EARLY_ID), { ...caseTf, launchBundleWaveMaxWalletBnb: 0.2549 });
+  const isoPol = { ...pol(EARLY_ID), factorCheckArmActivate: pol(EARLY_ID).factorCheckArmActivate.filter((a) => a !== 'mm_early_bad_entry_quality') };
+  const ok = viaReg(isoPol, { ...caseTf, launchBundleWaveMaxWalletBnb: 0.2549 });
   assert.deepStrictEqual([ok.pass, ok.reason], [true, null]);
   assert.deepStrictEqual(triple(ok), [false, true, false]);
 });
@@ -204,10 +205,10 @@ check('C3 接线源码锁：版本行 / 常量 / 臂函数 / 门行 / onlyHits /
   assert.ok(fp.includes('highHoldNearPeakHighCap, highHoldHolderShrink, mmThinMainBlocks, mmTailQuiet, mmLowBlockLiquidity, mmMicroBundleStreak, mmFirstBlockSmallBundle, mmUniformBuyAmount, mmDevPartialSell, mmNoBuyerAfterFirstWave, mmRecentBlockRise, mmPostPeakDry, mmFirstBigBuyBlocks, mmFirstBigBuyStale, mmLaunchBreakBigAge, mmHolderRecent4NoGrowth, mmHolderFastDrawdownRebound, highHoldGap90, highHoldLaunchMcapDump, mmHolderRecent4Weak, mmTop2BundleHoldLow, mmMachineNetBuyHeavy, mmEarlyRealHoldersThin, highHoldSellTickHeavy, highHoldAct90Heavy, mmRegBlkNetBuyWeak, mmRegAct15sOverheated, mmRegPostGapBuyThin, mmEarlyBadEntryQuality, highHoldAnchorWhaleBuy, mmLateWeakReboundPit, holderTrendLoss,'));
   assert.ok(fp.includes('MM_THIN_MAIN_BLOCKS_MIN_WAVES, MM_THIN_MAIN_BLOCKS_MIN_WAVE_WALLETS, MM_THIN_MAIN_BLOCKS_MAX_WAVE_WALLET_BNB, armMmThinMainBlocks,'));
   const rsrc = fs.readFileSync(path.join(ROOT, 'src', 'market-analysis', 'point-type-router.js'), 'utf8');
-  assert.ok(/const POINT_TYPE_VERSION = 'PT284';/.test(rsrc) && /PT235=2026-12-18 T387 修订/.test(rsrc));
+  assert.ok(/const POINT_TYPE_VERSION = 'PT285';/.test(rsrc) && /PT235=2026-12-18 T387 修订/.test(rsrc));
   assert.strictEqual((rsrc.match(/'mm_thin_main_blocks'/g) || []).length, 6, '注册表带引号臂码恰 6 处（强势做市币 + 低位做市币 + T429 新两类型 + 普通做市币 + 早买待确认清单）');
   assert.ok(rsrc.includes("'mm_first_block_pump_fade', 'mm_thin_main_blocks', 'mm_tail_quiet', 'mm_low_block_liquidity', 'mm_micro_bundle_streak', 'mm_uniform_buy_amount', 'mm_dev_partial_sell', 'mm_holder_recent4_weak', 'mm_machine_net_buy_heavy', 'mm_reg_blk_net_buy_weak', 'mm_reg_act15s_overheated', 'mm_reg_post_gap_buy_thin'],"));
-  assert.ok(rsrc.includes("'mm_early_high_ath', 'mm_early_low_exact_sell', 'mm_thin_main_blocks', 'mm_micro_bundle_streak', 'mm_uniform_buy_amount', 'mm_dev_partial_sell', 'mm_no_buyer_after_first_wave', 'mm_post_peak_dry', 'mm_first_big_buy_blocks', 'mm_first_big_buy_stale', 'mm_launch_break_big_age', 'mm_holder_recent4_no_growth', 'mm_holder_fast_drawdown_rebound', 'mm_early_real_holders_thin'],"));
+  assert.ok(rsrc.includes("'mm_early_high_ath', 'mm_early_low_exact_sell', 'mm_thin_main_blocks', 'mm_micro_bundle_streak', 'mm_uniform_buy_amount', 'mm_dev_partial_sell', 'mm_no_buyer_after_first_wave', 'mm_post_peak_dry', 'mm_first_big_buy_blocks', 'mm_first_big_buy_stale', 'mm_launch_break_big_age', 'mm_holder_recent4_no_growth', 'mm_holder_fast_drawdown_rebound', 'mm_early_real_holders_thin', 'mm_early_bad_entry_quality'],"));
   const fa = fs.readFileSync(path.join(ROOT, 'src', 'services', 'FourMemeFactorAggregator.js'), 'utf8');
   assert.ok(fa.includes("'launchBundleWaveMinWallets', 'launchBundleWaveMaxBnb',") && fa.includes("'launchBundleWaveMaxWalletBnb',"));
   assert.ok(fa.includes('launchBundleWaveMinWallets: waveMinWallets,') && fa.includes('launchBundleWaveMaxBnb: waveMaxBnb,') && fa.includes('launchBundleWaveMaxWalletBnb: waveMaxWalletBnb,'));

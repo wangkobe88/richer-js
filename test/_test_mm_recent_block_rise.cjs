@@ -50,7 +50,7 @@ const T0 = 1796500000000;
 console.log('A. 判据真值表 + 常量 + 注册');
 check('A1 版本 FP140 / PT280；常量 30 / 40；注册：显式激活臂集末位、门码 [本臂]、类别=点位形态、导出', () => {
   assert.strictEqual(FP.FACTOR_PREBUY_VERSION, 'FP143');
-  assert.strictEqual(PTR.POINT_TYPE_VERSION, 'PT284');
+  assert.strictEqual(PTR.POINT_TYPE_VERSION, 'PT285');
   assert.strictEqual(FP.MM_RECENT_BLOCK_RISE_WINDOW_SEC, 30);
   assert.strictEqual(FP.MM_RECENT_BLOCK_RISE_MIN_PCT, 40);
   assert.ok(FP.ACTIVATION_ONLY_ARM_CODES.has(ARM));
@@ -144,13 +144,12 @@ console.log('C. 激活面 / 门层分派 / 链序');
 check('C1 激活面=仅后段做市（late_pit_shakeout_reclaim + market_maker_late_pit）；其余类型一律不激活', () => {
   const on = PTR.POINT_TYPES.filter((t) => ((t.policy || {}).factorCheckArmActivate || []).includes(ARM)).map((t) => t.id);
   assert.deepStrictEqual(on, MM_LATE);
-  for (const id of MM_LATE) {
-    assert.strictEqual(pol(id).factorCheckArmActivate.slice(-2)[0], ARM, `${id} 清单倒数第二（T423 新臂在末位）`);
-  }
+  assert.strictEqual(pol('late_pit_shakeout_reclaim').factorCheckArmActivate.slice(-2)[0], ARM, 'late_pit_shakeout_reclaim 清单倒数第二');
+  assert.strictEqual(pol('market_maker_late_pit').factorCheckArmActivate.slice(-3)[0], ARM, 'market_maker_late_pit 清单倒数第三');
   assert.deepStrictEqual(pol('market_maker_late_pit').factorCheckArmActivate,
-    ['mm_exact_roundtrip', 'mm_micro_bundle_streak', 'mm_uniform_buy_amount', 'mm_dev_partial_sell', ARM, 'mm_top2_bundle_hold_low']);
+    ['mm_exact_roundtrip', 'mm_micro_bundle_streak', 'mm_uniform_buy_amount', 'mm_dev_partial_sell', ARM, 'mm_top2_bundle_hold_low', 'mm_late_weak_rebound_pit']);
   assert.strictEqual(pol('market_maker_regular_pit').factorCheckArmActivate.length, 24);
-  assert.strictEqual(pol('mm_early_confirm').factorCheckArmActivate.length, 22);
+  assert.strictEqual(pol('mm_early_confirm').factorCheckArmActivate.length, 23);
   for (const t of PTR.POINT_TYPES) {
     if (MM_LATE.includes(t.id)) continue;
     assert.ok(!((t.policy || {}).factorCheckArmActivate || []).includes(ARM), `${t.id} 不应激活`);
@@ -218,7 +217,7 @@ check('D3 接线源码锁：FP 常量/臂函数/门行/类别/门码/onlyHits/bu
   const rsrc = fs.readFileSync(path.join(ROOT, 'src/market-analysis/point-type-router.js'), 'utf8');
   assert.strictEqual((rsrc.match(/'mm_recent_block_rise'/g) || []).length, 2, '注册表带引号臂码恰 2 处（后段做市 + 洗盘收复候选）');
   assert.ok(rsrc.includes("factorCheckArmActivate: ['mm_exact_roundtrip', 'mm_micro_bundle_streak', 'mm_uniform_buy_amount', 'mm_dev_partial_sell', 'mm_recent_block_rise', 'mm_top2_bundle_hold_low'],"));
-  assert.ok(/const POINT_TYPE_VERSION = 'PT284';/.test(rsrc));
+  assert.ok(/const POINT_TYPE_VERSION = 'PT285';/.test(rsrc));
   const fa = fs.readFileSync(path.join(ROOT, 'src/services/FourMemeFactorAggregator.js'), 'utf8');
   assert.ok(fa.includes('const BLOCK_RISE_RECENT_WINDOW_MS = 30000;'));
   assert.ok(fa.includes('_maxBlockRisePct: null') && fa.includes('_blockRiseRing: []'));

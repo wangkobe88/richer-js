@@ -113,13 +113,13 @@ console.log('B. 注册表：late_pit [120,450) 形态16条 + 候选类型（结�
 const LATE = POINT_TYPES.find((t) => t.id === LATE_ID);
 const CAND = POINT_TYPES.find((t) => t.id === CAND_ID);
 check('B1 PT280 / 18 类型（T429 新两类型）/ late_pit [120,450) 形态16条判据 / policy 不变', () => {
-  assert.strictEqual(POINT_TYPE_VERSION, 'PT284');
+  assert.strictEqual(POINT_TYPE_VERSION, 'PT285');
   assert.strictEqual(POINT_TYPES.length, 18);
   assert.ok(!POINT_TYPES.some((t) => t.id === 'high_cap_dip_bounce'));
   assert.strictEqual(LATE.active, true);
   assert.strictEqual(LATE.condition, LATE_COND);
   assert.deepStrictEqual(LATE.policy, {
-    factorCheckArms: 'skip', factorCheckArmActivate: ['mm_exact_roundtrip', 'mm_micro_bundle_streak', 'mm_uniform_buy_amount', 'mm_dev_partial_sell', 'mm_recent_block_rise', 'mm_top2_bundle_hold_low'],
+    factorCheckArms: 'skip', factorCheckArmActivate: ['mm_exact_roundtrip', 'mm_micro_bundle_streak', 'mm_uniform_buy_amount', 'mm_dev_partial_sell', 'mm_recent_block_rise', 'mm_top2_bundle_hold_low', 'mm_late_weak_rebound_pit'],
     actFront: 'pass', cheatCheck: 'skip', buyPoint: 'stuffingOnly',
   });
   assertPointTypesValid([...mkFA().getFactorKeys()]);
@@ -143,7 +143,7 @@ check('B2 候选类型：active:false 缺省不激活（PT280 停用；实验级
   }
   const ids = POINT_TYPES.map((t) => t.id);
   assert.strictEqual(ids.indexOf(CAND_ID) + 1, ids.indexOf(LATE_ID));
-  assert.deepStrictEqual(CAND.policy, LATE.policy);
+  assert.deepStrictEqual(CAND.policy, { ...LATE.policy, factorCheckArmActivate: LATE.policy.factorCheckArmActivate.filter((a) => a !== 'mm_late_weak_rebound_pit') });
   assert.strictEqual(effectivePointTypeActive(null)[CAND_ID], false);
   assert.strictEqual(effectivePointTypeActive({ [CAND_ID]: true })[CAND_ID], true);
 });
