@@ -1,0 +1,188 @@
+{
+  "runId": "loop-20261220-1035Z",
+  "generatedAt": "2026-12-20T11:05:00Z",
+  "items": [
+    {
+      "id": "P-20261220-3",
+      "title": "mm_early_organic_momentum policy 移除误继承的 mm_early_low_exact_sell 保护臂",
+      "targetType": "mm_early_organic_momentum",
+      "type": "policy_change",
+      "business": {
+        "shouldLand": true,
+        "reason": "mm_early_low_exact_sell（exactRoundTripSellSharePct < 20 拒）是 T337 针对 mm_early_confirm 早买确认帧校准的保护臂；T429 新增 mm_early_organic_momentum 时整组复制早买保护臂导致误继承。organic 是「多渠道强动能早买」新类型，其早期卖单/回本订单占比口径未单独校准；机械复制使本类型在 w0/w1 被系统性过度拦截（含多只金狗与高胜率信号）。移除后不放宽任何其他类型，early_confirm / high_momentum_cool_turnover 仍保留本臂，符合「触发是触发、过滤是过滤」与按类型校准原则。",
+        "scope": "单变量 policy: 仅 organic factorCheckArmActivate 9→8 条；PT281→PT282；FP141/主包 v175 不变；零新 FA 键；仅当信号被归为 organic 且该臂为唯一拦截时行为变化"
+      },
+      "staticData": {
+        "supported": true,
+        "summary": "T430 五窗信号扫描该臂 sole 拦截 on organic：34 信号 / 25 唯一 token；静态 hyp300 +0.20（ex-top1 +0.18 / ex-top2 +0.16）、胜率 65%、中位 +68.6%、4/5 窗正（w0 +0.20、w1 +0.18、w2 +0.32、w4 +0.16；w3 n2 −0.11）；token 级 25 票均值 +82.5%、15/25 胜、ex-top2 +52.6%；同臂在 mm_early_confirm 仍强保护（sole 34 信号 hyp −0.03、胜率 12%、中位 −39.6%），在 high_momentum_cool_turnover 不稳健（ex-top2 −0.03），故只移除 organic。",
+        "caveat": "静态 hyp300 是 5 分钟 mark-to-market，不是实际成交；须以引擎 A/B 实际释放为准（skeptic pre_ab 已标注）。"
+      },
+      "verification": {
+        "ab": true,
+        "design": "fresh same-tree control 5cf44538 (PT281/FP141/v175) vs treatment 5ff977ba (PT282/FP141/v175)；五窗 FROZEN 同快照；对照复现 T430 逐窗一致；完整性 10 条干净实验 ERROR/WRITE_FAIL/GATE_EXC/买信号未匹配全 0；preFilterSkipped 与 faPruned 两臂逐窗完全相同。",
+        "overall": {
+          "control": {
+            "n": 570,
+            "winRatePct": 39.65,
+            "roiPct": 17.41,
+            "pnlBnb": 19.84201
+          },
+          "treatment": {
+            "n": 588,
+            "winRatePct": 40.14,
+            "roiPct": 18.57,
+            "pnlBnb": 21.839482
+          },
+          "deltaRoiPt": 1.16,
+          "deltaWinRatePt": 0.49,
+          "deltaPnlBnb": 1.997472,
+          "deltaN": 18,
+          "improvedWindows": "4/5"
+        },
+        "recentW0W1": {
+          "control": {
+            "n": 188,
+            "winRatePct": 32.98,
+            "roiPct": 4.79,
+            "pnlBnb": 1.802491
+          },
+          "treatment": {
+            "n": 199,
+            "winRatePct": 34.67,
+            "roiPct": 8.09,
+            "pnlBnb": 3.220568
+          },
+          "deltaRoiPt": 3.3,
+          "deltaWinRatePt": 1.69,
+          "deltaPnlBnb": 1.418077
+        },
+        "windows": [
+          {
+            "key": "w0",
+            "ctlRoiPct": 0.28,
+            "trtRoiPct": 2,
+            "deltaRoiPt": 1.72,
+            "ctlN": 92,
+            "trtN": 98,
+            "deltaPnlBnb": 0.340575
+          },
+          {
+            "key": "w1",
+            "ctlRoiPct": 9.12,
+            "trtRoiPct": 14,
+            "deltaRoiPt": 4.88,
+            "ctlN": 96,
+            "trtN": 101,
+            "deltaPnlBnb": 1.077502
+          },
+          {
+            "key": "w2",
+            "ctlRoiPct": 22.27,
+            "trtRoiPct": 23.44,
+            "deltaRoiPt": 1.17,
+            "ctlN": 152,
+            "trtN": 155,
+            "deltaPnlBnb": 0.496575
+          },
+          {
+            "key": "w3",
+            "ctlRoiPct": 17.44,
+            "trtRoiPct": 16.63,
+            "deltaRoiPt": -0.81,
+            "ctlN": 123,
+            "trtN": 125,
+            "deltaPnlBnb": -0.131575
+          },
+          {
+            "key": "w4",
+            "ctlRoiPct": 32.61,
+            "trtRoiPct": 32.99,
+            "deltaRoiPt": 0.38,
+            "ctlN": 107,
+            "trtN": 109,
+            "deltaPnlBnb": 0.214395
+          }
+        ],
+        "actualRelease": {
+          "newTokens": 18,
+          "newWinTokens": 10,
+          "newTokenMeanRoiPct": 52.15,
+          "newTokenMedianRoiPct": 34.06,
+          "newTokenPnlBnb": 1.8773,
+          "exTop2MeanRoiPct": 31.16,
+          "exTop2PnlBnb": 0.997,
+          "changedExistingTokens": 7,
+          "changedExistingDeltaPnlBnb": 0.1203,
+          "lostTokens": 0,
+          "goldenDogsBought": "6/6",
+          "goldenDogsResult": "SPACE SHEEP +226.57%/+0.4531B, Djungelskog +36.36%/+0.0727B, APARTMENT -30.97%/-0.0619B, 招财猫 +213.58%/+0.4272B, 吉祥羊 +35.79%/+0.0716B, 量子 +131.68%/+0.2634B; 5/6 win, net +1.2261B",
+          "otherTypes": "other pointTypes identical per-window per-type; top5Miss=0, bigWinnerMiss=0; no lost tokens"
+        },
+        "conclusion": "A/B 通过、post_ab skeptic approve_land；等待 Boss 批准落定（未合并 main / 未部署 / 未重启实盘）。落定后遵守 6 条 requiredChanges（含披露 w0 集中度、APARTMENT 卖侧另案、w3 残差登记、无效行 id 留档、补扫其余 8 条复制臂）。",
+        "w0ConcentrationDisclosure": {
+          "newTokens": 6,
+          "newWinTokens": 2,
+          "newPnlBnb": 0.2776,
+          "note": "w0 新增 6 票仅 2 胜；剔 SPACE SHEEP 后新增票 −0.1755B、剔新增 top2 后 −0.2482B；w0 净增 +0.3406B 主要来自 SPACE SHEEP(+0.4531B) 与 Djungelskog(+0.0727B) 两只金狗（另 7 只既有票中 w0 三只净 +0.0631B）。不得只用五窗 ex-top2 +31.16% 掩盖 w0 单票依赖。"
+        },
+        "overallExTop": {
+          "exTop2RoiPct": 17.88,
+          "exTop3RoiPct": 17.69,
+          "controlRoiPct": 17.41,
+          "note": "整体剔新增 top2 票后 ROI 17.88% 仍高于对照 17.41%（+0.47pt）；剔 top3 17.69%（+0.28pt）"
+        }
+      },
+      "status": "ab_done_post_ab_approved_awaiting_boss_approval",
+      "postAbSkeptic": {
+        "verdict": "approve_land",
+        "reviewedAt": "2026-12-20T11:00:22Z",
+        "flags": [
+          "thin_sample",
+          "tail_dependent",
+          "multiple_testing",
+          "other:w0_ex_top1_negative_single_ticket_dependent",
+          "other:w3_minor_regression_within_tolerance",
+          "other:golden_apartment_fast_stop_loss_sell_side",
+          "other:control_w2w3_replaced_after_transient_clean_rerun",
+          "other:top10_and_true_graduation_miss_not_reported",
+          "other:total_buy_signals_decreased_32_executed_increased_18",
+          "other:no_auto_live_deploy_user_approval_required"
+        ],
+        "requiredChanges": [
+          "落定范围仅限合并候选分支 5ff977ba（PT282/FP141/v175）与台账/文档更新；不自动部署策略包、不重启或切换实盘，任何实盘部署须用户明确批准。",
+          "在报告与交易台账中如实披露 w0 集中度：w0 新增 6 票仅 2 胜，新增票 ex-top1 −0.1755B、ex-top2 −0.2482B，w0 净增 +0.3406B 来自 SPACE SHEEP(+0.4531B) 与 Djungelskog(+0.0727B)；不得仅引用五窗聚合 ex-top2 +31.16% 掩盖 w0 单票依赖。",
+          "落定后观察项（不阻断本次）：APARTMENT 买入后 8s 以 −30.97% 离场而静态 max600s 为 +172.7%，属卖侧时机损失，不得据此再动买入门；如需优化卖侧须另立提案走独立 A/B。",
+          "登记 w3 退化 −0.81pt/−0.1316B（新票 PQC/FA 各亏约 0.06–0.07B）为已知可接受残差；后续若 w0/w1 连续回落或 organic 新增票 ex-top2 转负，再评估给 organic 单独校准阈值而非直接移除。",
+          "在台账注明首轮对照 w2/w3 无效行（Supabase fetch.transient，ERROR=93/WRITE_FAIL=1，已弃用、按红线留库未删）的实验 id/名称，防止后续分析误复用，并在 182 核对确认其非运行态。",
+          "后续另立提案对 T429 复制到 organic 的其余 8 条保护臂做静态清单核对，排查是否还有同类误继承臂；本次落定不夹带，任何移除须独立五窗 A/B。"
+        ]
+      }
+    }
+  ],
+  "notPursuedCandidates": [
+    {
+      "candidate": "high_hold_thin_roundtrip / high_hold_thin_turnover",
+      "reason": "仅 w0 小正、样本薄、跨窗不稳，不达立项标准"
+    },
+    {
+      "candidate": "high_hold_peak_dry 豁免",
+      "reason": "GD-P-1 五窗 A/B 已否决（静态 4~8 票薄样本驱动）"
+    },
+    {
+      "candidate": "high_hold_60s_band 松绑",
+      "reason": "w0 全体 sole 指标约 0，无松绑依据"
+    },
+    {
+      "candidate": "mm_multi_wallet_bundle on w0",
+      "reason": "T430 w0 sole 为负，不支持放宽"
+    },
+    {
+      "candidate": "mm_early_low_exact_sell on high_momentum_cool_turnover",
+      "reason": "同臂在该类型 ex-top2 −0.03、中位 −23.8%、胜率 33%，不稳健，保留"
+    },
+    {
+      "candidate": "mm_early_low_exact_sell on mm_early_confirm",
+      "reason": "T337 校准目标类型，sole 34 信号 hyp −0.03 / 胜率 12%，仍为强保护，保留"
+    }
+  ]
+}

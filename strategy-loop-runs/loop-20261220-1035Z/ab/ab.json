@@ -1,0 +1,294 @@
+{
+  "performed": true,
+  "control": {
+    "n": 570,
+    "wins": 226,
+    "winRatePct": 39.65,
+    "roiPct": 17.41,
+    "pnlBnb": 19.84201,
+    "costBnb": 114
+  },
+  "treatment": {
+    "n": 588,
+    "wins": 236,
+    "winRatePct": 40.14,
+    "roiPct": 18.57,
+    "pnlBnb": 21.839482,
+    "costBnb": 117.6
+  },
+  "overall": {
+    "deltaRoiPt": 1.16,
+    "deltaWinRatePt": 0.49,
+    "deltaPnlBnb": 1.997472,
+    "controlRoiPct": 17.41,
+    "treatmentRoiPct": 18.57,
+    "controlWinRatePct": 39.65,
+    "treatmentWinRatePct": 40.14,
+    "volumeDropPct": -3.16
+  },
+  "windows": [
+    {
+      "key": "w0",
+      "control": {
+        "n": 92,
+        "winRatePct": 30.43,
+        "roiPct": 0.28,
+        "pnlBnb": 0.051304
+      },
+      "treatment": {
+        "n": 98,
+        "winRatePct": 30.61,
+        "roiPct": 2,
+        "pnlBnb": 0.391879
+      },
+      "deltaRoiPt": 1.72,
+      "deltaWinRatePt": 0.18
+    },
+    {
+      "key": "w1",
+      "control": {
+        "n": 96,
+        "winRatePct": 35.42,
+        "roiPct": 9.12,
+        "pnlBnb": 1.751187
+      },
+      "treatment": {
+        "n": 101,
+        "winRatePct": 38.61,
+        "roiPct": 14,
+        "pnlBnb": 2.828689
+      },
+      "deltaRoiPt": 4.88,
+      "deltaWinRatePt": 3.19
+    },
+    {
+      "key": "w2",
+      "control": {
+        "n": 152,
+        "winRatePct": 46.05,
+        "roiPct": 22.27,
+        "pnlBnb": 6.770927
+      },
+      "treatment": {
+        "n": 155,
+        "winRatePct": 46.45,
+        "roiPct": 23.44,
+        "pnlBnb": 7.267502
+      },
+      "deltaRoiPt": 1.17,
+      "deltaWinRatePt": 0.4
+    },
+    {
+      "key": "w3",
+      "control": {
+        "n": 123,
+        "winRatePct": 40.65,
+        "roiPct": 17.44,
+        "pnlBnb": 4.290149
+      },
+      "treatment": {
+        "n": 125,
+        "winRatePct": 40,
+        "roiPct": 16.63,
+        "pnlBnb": 4.158574
+      },
+      "deltaRoiPt": -0.81,
+      "deltaWinRatePt": -0.65
+    },
+    {
+      "key": "w4",
+      "control": {
+        "n": 107,
+        "winRatePct": 41.12,
+        "roiPct": 32.61,
+        "pnlBnb": 6.978443
+      },
+      "treatment": {
+        "n": 109,
+        "winRatePct": 41.28,
+        "roiPct": 32.99,
+        "pnlBnb": 7.192838
+      },
+      "deltaRoiPt": 0.38,
+      "deltaWinRatePt": 0.16
+    }
+  ],
+  "improvedWindows": 4,
+  "maxWindowRoiDropPt": 0.81,
+  "recent": {
+    "windowKeys": [
+      "w0",
+      "w1"
+    ],
+    "control": {
+      "n": 188,
+      "wins": 62,
+      "winRatePct": 32.98,
+      "roiPct": 4.79,
+      "pnlBnb": 1.802491,
+      "costBnb": 37.6
+    },
+    "treatment": {
+      "n": 199,
+      "wins": 69,
+      "winRatePct": 34.67,
+      "roiPct": 8.09,
+      "pnlBnb": 3.220568,
+      "costBnb": 39.8
+    },
+    "deltaRoiPt": 3.3,
+    "deltaWinRatePt": 1.69,
+    "improvedWindows": 2,
+    "windowsTotal": 2,
+    "maxWindowRoiDropPt": 0,
+    "windows": [
+      {
+        "key": "w0",
+        "control": {
+          "n": 92,
+          "winRatePct": 30.43,
+          "roiPct": 0.28,
+          "pnlBnb": 0.051304
+        },
+        "treatment": {
+          "n": 98,
+          "winRatePct": 30.61,
+          "roiPct": 2,
+          "pnlBnb": 0.391879
+        },
+        "deltaRoiPt": 1.72,
+        "deltaWinRatePt": 0.18
+      },
+      {
+        "key": "w1",
+        "control": {
+          "n": 96,
+          "winRatePct": 35.42,
+          "roiPct": 9.12,
+          "pnlBnb": 1.751187
+        },
+        "treatment": {
+          "n": 101,
+          "winRatePct": 38.61,
+          "roiPct": 14,
+          "pnlBnb": 2.828689
+        },
+        "deltaRoiPt": 4.88,
+        "deltaWinRatePt": 3.19
+      }
+    ]
+  },
+  "top5Miss": 0,
+  "top5MissList": [],
+  "bigWinnerMiss": 0,
+  "bigWinnerMissList": [],
+  "graduationMiss": 0,
+  "graduationMissProxy": true,
+  "integrity": {
+    "errorCount": 0,
+    "writeFailCount": 0,
+    "gateExceptionCount": 0,
+    "buySignalUnmatched": 0,
+    "note": "Fresh same-tree A/B: control 5cf44538 PT281/FP141/v175 (w2b/w3b replaced after 10:43:40-52Z Supabase fetch.transient blip); treatment 5ff977ba PT282/FP141/v175. All 10 clean runs RC=0 ERROR=0 WRITE_FAIL=0 GATE_EXC=0. preFilterSkipped/faPruned identical per window. versions verified in done files.",
+    "control": [
+      {
+        "window": "w0",
+        "exp": "02512262-cec9-4bcc-9850-9500d1761d87",
+        "error": 0,
+        "writeFail": 0,
+        "gateExc": 0,
+        "preFilterSkipped": 28283,
+        "faPruned": 20626
+      },
+      {
+        "window": "w1",
+        "exp": "9d2766b2-0060-43ee-a114-00e6c83bfce9",
+        "error": 0,
+        "writeFail": 0,
+        "gateExc": 0,
+        "preFilterSkipped": 33784,
+        "faPruned": 24066
+      },
+      {
+        "window": "w2",
+        "exp": "2335c78b-d2bb-4920-b1fb-f49166014161",
+        "error": 0,
+        "writeFail": 0,
+        "gateExc": 0,
+        "preFilterSkipped": 43441,
+        "faPruned": 28011
+      },
+      {
+        "window": "w3",
+        "exp": "bd51ccd9-eb5d-4a87-b581-ac1603fdf415",
+        "error": 0,
+        "writeFail": 0,
+        "gateExc": 0,
+        "preFilterSkipped": 36382,
+        "faPruned": 26060
+      },
+      {
+        "window": "w4",
+        "exp": "75a6b3f9-d4fb-4ac4-81fc-247004aaa98a",
+        "error": 0,
+        "writeFail": 0,
+        "gateExc": 0,
+        "preFilterSkipped": 31891,
+        "faPruned": 23217
+      }
+    ],
+    "treatment": [
+      {
+        "window": "w0",
+        "exp": "87be5637-d489-42d4-8597-1ce38926d510",
+        "error": 0,
+        "writeFail": 0,
+        "gateExc": 0,
+        "preFilterSkipped": 28283,
+        "faPruned": 20626
+      },
+      {
+        "window": "w1",
+        "exp": "d7b6cf3b-8449-43f9-a37f-31a482b84101",
+        "error": 0,
+        "writeFail": 0,
+        "gateExc": 0,
+        "preFilterSkipped": 33784,
+        "faPruned": 24066
+      },
+      {
+        "window": "w2",
+        "exp": "60579609-e2e3-458d-b7b9-d2c78eb427c2",
+        "error": 0,
+        "writeFail": 0,
+        "gateExc": 0,
+        "preFilterSkipped": 43441,
+        "faPruned": 28011
+      },
+      {
+        "window": "w3",
+        "exp": "ec4aa1c0-b2c3-4d1f-99a2-03255b73b8f0",
+        "error": 0,
+        "writeFail": 0,
+        "gateExc": 0,
+        "preFilterSkipped": 36382,
+        "faPruned": 26060
+      },
+      {
+        "window": "w4",
+        "exp": "1ec9b839-7d79-4254-ad87-21c3bac7a871",
+        "error": 0,
+        "writeFail": 0,
+        "gateExc": 0,
+        "preFilterSkipped": 31891,
+        "faPruned": 23217
+      }
+    ]
+  },
+  "notes": [
+    "近期窗口优先：recent 段聚合 w0/w1（可配）——裁定与汇报主看 recent.deltaRoiPt / improvedWindows，整体 overall 作背景；近期窗口退化即使整体为正也应否决或降级。",
+    "top5Miss / bigWinnerMiss 由对照臂 top5 / ROI≥100% 票是否出现在实验臂已交易票集合计算。",
+    "graduationMiss 暂用 bigWinnerMiss 代理；如能从日志/卖腿确认毕业回合误伤，应覆盖为真实值。",
+    "静态候选与 summary 扫描只作方向，A/B 结果以本文件与完整性检查为准。"
+  ]
+}

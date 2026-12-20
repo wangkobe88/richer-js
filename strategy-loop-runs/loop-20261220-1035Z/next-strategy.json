@@ -1,0 +1,25 @@
+{
+  "runId": "loop-20261220-1035Z",
+  "basedOn": "PT282/FP141/v175 (P-20261220-3 treatment, pending Boss approval)",
+  "rules": "全窗都差→不激活；前期好/近窗差→cardQuota 0.5；近窗好→1",
+  "activation": {
+    "active": ["normal","mm_early_organic_momentum","high_momentum_cool_turnover","mm_early_confirm","high_hold_retail","market_maker_regular_pit","market_maker_late_pit"],
+    "inactive": ["market_maker_rhythm_pit","downtrend_recovery_reentry","stall_recovery_reentry","famous_holder_cold_pit","strongbacker_solo_dance","suspected_weak_zhuang","smart_money_trend_climb","steady_trend_climb","market_maker_low_pit","late_pit_shakeout_reclaim","unfired_low_activity"]
+  },
+  "cardQuota": {
+    "mm_early_organic_momentum": 1,
+    "high_momentum_cool_turnover": 1,
+    "mm_early_confirm": 0.5,
+    "high_hold_retail": 0.5,
+    "market_maker_regular_pit": 0.5,
+    "market_maker_late_pit": 0.5
+  },
+  "projectionLinearPct": {
+    "w0": {"n": 96, "winRatePct": 31.25, "roiPct": 7.89, "pnlBnb": 0.9709, "costBnb": 12.3},
+    "w1": {"n": 100, "winRatePct": 38.0, "roiPct": 18.94, "pnlBnb": 2.5185, "costBnb": 13.3},
+    "recent": {"n": 196, "winRatePct": 34.69, "roiPct": 13.63, "pnlBnb": 3.4894, "costBnb": 25.6},
+    "overall": {"n": 581, "winRatePct": 40.1, "roiPct": 19.78, "pnlBnb": 14.4578, "costBnb": 73.1}
+  },
+  "status": "proposed_pending_boss_approval",
+  "notDeployed": true
+}

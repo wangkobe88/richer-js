@@ -1,0 +1,382 @@
+{
+  "generatedAt": "2026-12-20T10:36:08.613Z",
+  "caliber": "T430 five-window baseline signals; T430 sig dataset generated on 182 with sig-dataset logic",
+  "arm": "mm_early_low_exact_sell",
+  "byPointType": {
+    "mm_early_organic_momentum": {
+      "pooled": {
+        "n": 34,
+        "n300": 34,
+        "hyp300": 0.199,
+        "exTop1": 0.176,
+        "exTop2": 0.155,
+        "winRatePct": 64.7,
+        "medianRet300": 68.6,
+        "meanRet300": 99.4
+      },
+      "windows": {
+        "w0": {
+          "n": 12,
+          "n300": 12,
+          "hyp300": 0.196,
+          "exTop1": 0.127,
+          "exTop2": 0.056,
+          "winRatePct": 50,
+          "medianRet300": -6.3,
+          "meanRet300": 98
+        },
+        "w1": {
+          "n": 8,
+          "n300": 8,
+          "hyp300": 0.179,
+          "exTop1": 0.137,
+          "exTop2": 0.1,
+          "winRatePct": 87.5,
+          "medianRet300": 109.8,
+          "meanRet300": 89.5
+        },
+        "w2": {
+          "n": 8,
+          "n300": 8,
+          "hyp300": 0.321,
+          "exTop1": 0.278,
+          "exTop2": 0.228,
+          "winRatePct": 75,
+          "medianRet300": 244.6,
+          "meanRet300": 160.7
+        },
+        "w3": {
+          "n": 2,
+          "n300": 2,
+          "hyp300": -0.111,
+          "exTop1": -0.119,
+          "exTop2": null,
+          "winRatePct": 0,
+          "medianRet300": -55.5,
+          "meanRet300": -55.5
+        },
+        "w4": {
+          "n": 4,
+          "n300": 4,
+          "hyp300": 0.157,
+          "exTop1": 0.105,
+          "exTop2": 0.027,
+          "winRatePct": 75,
+          "medianRet300": 98.9,
+          "meanRet300": 78.6
+        }
+      },
+      "uniqueTokens": 25
+    },
+    "mm_early_confirm": {
+      "pooled": {
+        "n": 34,
+        "n300": 34,
+        "hyp300": -0.028,
+        "exTop1": -0.062,
+        "exTop2": -0.068,
+        "winRatePct": 11.8,
+        "medianRet300": -39.6,
+        "meanRet300": -14.2
+      },
+      "windows": {
+        "w0": {
+          "n": 6,
+          "n300": 6,
+          "hyp300": 0.108,
+          "exTop1": -0.088,
+          "exTop2": -0.09,
+          "winRatePct": 16.7,
+          "medianRet300": -42.8,
+          "meanRet300": 53.8
+        },
+        "w1": {
+          "n": 8,
+          "n300": 8,
+          "hyp300": -0.079,
+          "exTop1": -0.086,
+          "exTop2": -0.093,
+          "winRatePct": 0,
+          "medianRet300": -44.8,
+          "meanRet300": -39.4
+        },
+        "w2": {
+          "n": 8,
+          "n300": 8,
+          "hyp300": -0.036,
+          "exTop1": -0.057,
+          "exTop2": -0.076,
+          "winRatePct": 25,
+          "medianRet300": -32.7,
+          "meanRet300": -18.2
+        },
+        "w3": {
+          "n": 6,
+          "n300": 6,
+          "hyp300": -0.056,
+          "exTop1": -0.063,
+          "exTop2": -0.071,
+          "winRatePct": 0,
+          "medianRet300": -30.4,
+          "meanRet300": -28.2
+        },
+        "w4": {
+          "n": 6,
+          "n300": 6,
+          "hyp300": -0.059,
+          "exTop1": -0.091,
+          "exTop2": -0.096,
+          "winRatePct": 16.7,
+          "medianRet300": -42.7,
+          "meanRet300": -29.5
+        }
+      },
+      "uniqueTokens": 32
+    },
+    "high_momentum_cool_turnover": {
+      "pooled": {
+        "n": 12,
+        "n300": 12,
+        "hyp300": 0.078,
+        "exTop1": 0.024,
+        "exTop2": -0.031,
+        "winRatePct": 33.3,
+        "medianRet300": -23.8,
+        "meanRet300": 39
+      },
+      "windows": {
+        "w0": {
+          "n": 0,
+          "n300": 0,
+          "hyp300": null,
+          "exTop1": null,
+          "exTop2": null,
+          "winRatePct": null,
+          "medianRet300": null,
+          "meanRet300": null
+        },
+        "w1": {
+          "n": 5,
+          "n300": 5,
+          "hyp300": 0.084,
+          "exTop1": -0.064,
+          "exTop2": -0.079,
+          "winRatePct": 20,
+          "medianRet300": -27,
+          "meanRet300": 41.9
+        },
+        "w2": {
+          "n": 1,
+          "n300": 1,
+          "hyp300": 0.202,
+          "exTop1": null,
+          "exTop2": null,
+          "winRatePct": 100,
+          "medianRet300": 101.1,
+          "meanRet300": 101.1
+        },
+        "w3": {
+          "n": 2,
+          "n300": 2,
+          "hyp300": 0.004,
+          "exTop1": -0.051,
+          "exTop2": null,
+          "winRatePct": 50,
+          "medianRet300": 1.8,
+          "meanRet300": 1.8
+        },
+        "w4": {
+          "n": 4,
+          "n300": 4,
+          "hyp300": 0.077,
+          "exTop1": -0.088,
+          "exTop2": -0.11,
+          "winRatePct": 25,
+          "medianRet300": -38.1,
+          "meanRet300": 38.5
+        }
+      },
+      "uniqueTokens": 11
+    }
+  },
+  "goldenNewlyRecallable": [
+    {
+      "w": "w0",
+      "addr": "0x4f1e81a9d5b9212ebb8542657bff153592f77777",
+      "symbol": "SPACE SHEEP",
+      "ret300s": [
+        477.4,
+        388.7
+      ],
+      "max600s": [
+        477.4,
+        388.7
+      ],
+      "signals": 2
+    },
+    {
+      "w": "w0",
+      "addr": "0x983f44a976eb43ec1fc5e6ef7f54b0b263cc7777",
+      "symbol": "APARTMENT",
+      "ret300s": [
+        132.3
+      ],
+      "max600s": [
+        172.7
+      ],
+      "signals": 1
+    },
+    {
+      "w": "w0",
+      "addr": "0x709473264a2d819c744c81985f73322a0d867777",
+      "symbol": "Djungelskog",
+      "ret300s": [
+        69.1
+      ],
+      "max600s": [
+        133.9
+      ],
+      "signals": 1
+    },
+    {
+      "w": "w1",
+      "addr": "0xae4040dc0fc1f5e199b2365b08635b8274c67777",
+      "symbol": "招财猫",
+      "ret300s": [
+        115.3,
+        109
+      ],
+      "max600s": [
+        362.5,
+        361.6
+      ],
+      "signals": 2
+    },
+    {
+      "w": "w1",
+      "addr": "0x9f393c9f6906df84c3b3bae85333b32169727777",
+      "symbol": "吉祥羊",
+      "ret300s": [
+        11,
+        13.2
+      ],
+      "max600s": [
+        67.4,
+        70.8
+      ],
+      "signals": 2
+    },
+    {
+      "w": "w1",
+      "addr": "0x4fd661c094cee5fdbf461f814c2344ce17357777",
+      "symbol": "量子",
+      "ret300s": [
+        235.3
+      ],
+      "max600s": [
+        235.3
+      ],
+      "signals": 1
+    }
+  ],
+  "byWindowOrganic": [
+    {
+      "w": "w0",
+      "n": 12,
+      "n300": 12,
+      "hyp300": 0.196,
+      "exTop1": 0.127,
+      "exTop2": 0.056,
+      "winRatePct": 50,
+      "medianRet300": -6.3,
+      "meanRet300": 98,
+      "uniqueTokens": 9,
+      "goldenTokens": [
+        {
+          "symbol": "SPACE SHEEP",
+          "alreadyBought": false
+        },
+        {
+          "symbol": "APARTMENT",
+          "alreadyBought": false
+        },
+        {
+          "symbol": "Djungelskog",
+          "alreadyBought": false
+        }
+      ]
+    },
+    {
+      "w": "w1",
+      "n": 8,
+      "n300": 8,
+      "hyp300": 0.179,
+      "exTop1": 0.137,
+      "exTop2": 0.1,
+      "winRatePct": 87.5,
+      "medianRet300": 109.8,
+      "meanRet300": 89.5,
+      "uniqueTokens": 6,
+      "goldenTokens": [
+        {
+          "symbol": "招财猫",
+          "alreadyBought": false
+        },
+        {
+          "symbol": "吉祥羊",
+          "alreadyBought": false
+        },
+        {
+          "symbol": "量子",
+          "alreadyBought": false
+        }
+      ]
+    },
+    {
+      "w": "w2",
+      "n": 8,
+      "n300": 8,
+      "hyp300": 0.321,
+      "exTop1": 0.278,
+      "exTop2": 0.228,
+      "winRatePct": 75,
+      "medianRet300": 244.6,
+      "meanRet300": 160.7,
+      "uniqueTokens": 5,
+      "goldenTokens": []
+    },
+    {
+      "w": "w3",
+      "n": 2,
+      "n300": 2,
+      "hyp300": -0.111,
+      "exTop1": -0.119,
+      "exTop2": null,
+      "winRatePct": 0,
+      "medianRet300": -55.5,
+      "meanRet300": -55.5,
+      "uniqueTokens": 2,
+      "goldenTokens": []
+    },
+    {
+      "w": "w4",
+      "n": 4,
+      "n300": 4,
+      "hyp300": 0.157,
+      "exTop1": 0.105,
+      "exTop2": 0.027,
+      "winRatePct": 75,
+      "medianRet300": 98.9,
+      "meanRet300": 78.6,
+      "uniqueTokens": 3,
+      "goldenTokens": []
+    }
+  ],
+  "tokenLevelOrganicAll5w": {
+    "uniqueTokens": 25,
+    "meanTokenRet300Pct": 82.5,
+    "winTokens": 15,
+    "exTop1MeanPct": 67.9,
+    "exTop2MeanPct": 52.6
+  }
+}

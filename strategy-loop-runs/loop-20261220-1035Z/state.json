@@ -1,0 +1,118 @@
+{
+  "version": 1,
+  "runId": "loop-20261220-1035Z",
+  "mode": "interactive",
+  "createdAt": "2026-12-20T10:36:01.258Z",
+  "updatedAt": "2026-12-20T11:01:37.207Z",
+  "anchor": "2026-12-20T01:30:00Z",
+  "windows": [
+    {
+      "key": "w0",
+      "start": "2026-12-18T01:30:00Z",
+      "end": "2026-12-20T01:30:00Z"
+    },
+    {
+      "key": "w1",
+      "start": "2026-12-16T01:30:00Z",
+      "end": "2026-12-18T01:30:00Z"
+    },
+    {
+      "key": "w2",
+      "start": "2026-12-14T01:30:00Z",
+      "end": "2026-12-16T01:30:00Z"
+    },
+    {
+      "key": "w3",
+      "start": "2026-12-12T01:30:00Z",
+      "end": "2026-12-14T01:30:00Z"
+    },
+    {
+      "key": "w4",
+      "start": "2026-12-10T01:30:00Z",
+      "end": "2026-12-12T01:30:00Z"
+    }
+  ],
+  "stages": [
+    {
+      "name": "baseline-analysis",
+      "status": "done",
+      "note": "reuse T430 baseline: 570 rounds/39.65%/17.41%/+19.8420B; w0 92/30.43%/0.28%; recent 4.79%; T430 signal dataset exported on 182",
+      "at": "2026-12-20T10:38:07.748Z"
+    },
+    {
+      "name": "static-overblock-scan",
+      "status": "done",
+      "note": "T430 5-window arm scan: mm_early_low_exact_sell on mm_early_organic_momentum sole 34 signals/25 tokens hyp +0.20 ex-top2 +0.16 win65% 4/5 windows positive; 6 newly recallable golden dogs; early_confirm arm still protective (-0.03/12% win)",
+      "at": "2026-12-20T10:38:07.808Z"
+    },
+    {
+      "name": "proposal",
+      "status": "done",
+      "note": "P-20261220-3 policy_change: remove mm_early_low_exact_sell from organic policy; branch loop/loop-20261220-1035Z/P-20261220-3 commit 5ff977ba PT282/FP141; unit tests pass",
+      "at": "2026-12-20T10:38:07.852Z"
+    },
+    {
+      "name": "ab-p3",
+      "status": "done",
+      "note": "P-20261220-3 fresh same-tree 5-window A/B clean: ctl 570/39.65%/17.41% -> trt 588/40.14%/18.57% (+1.16pt,+1.9975B); recent 4.79→8.09%; w0 0.28→2.00; w1 9.12→14.00; w2 22.27→23.44; w3 17.44→16.63; w4 32.61→32.99; 18 new tokens +10 win +1.8773B ex-top2 +31.16%/+0.997B; 7 changed +0.1203B; 6/6 goldens bought (5/6 win +1.2261B); top5Miss=0 bigWinnerMiss=0",
+      "at": "2026-12-20T10:58:46.398Z"
+    },
+    {
+      "name": "post-ab-skeptic",
+      "status": "done",
+      "note": "approve_land with 6 requiredChanges; w0 concentration disclosed (new-ticket ex-top1 -0.1755B/ex-top2 -0.2482B; driven by SPACE SHEEP+Djungelskog goldens); awaiting Boss approval; not merged/deployed",
+      "at": "2026-12-20T11:01:37.072Z"
+    }
+  ],
+  "baseline": {
+    "expIds": {
+      "w0": "8869112d-0319-40f3-b706-725b6d20efc8",
+      "w1": "8c2119e7-83e9-45f2-ba67-17f4c8059fb9",
+      "w2": "a53a4a19-6342-46c2-8963-378b6ca59720",
+      "w3": "54746e4d-de26-417d-ad90-e57344d77dfe",
+      "w4": "e223c95f-72ba-479e-a38d-22e04827d497"
+    },
+    "source": "existing t430-w0..w4 (reuse)",
+    "commit": "d7196cebc3f4f5a34882d573b283c0b8443c8ba8",
+    "engineCommit": "10a0ea60",
+    "worktree": "/home/ubuntu/richer-js-loop",
+    "versions": {
+      "pointType": "PT281",
+      "factorPrebuy": "FP141",
+      "sellPointType": "SPT6"
+    },
+    "pack": {
+      "name": "trading-standard-v1",
+      "version": 175
+    }
+  },
+  "analysis": {
+    "file": "strategy-loop-runs/loop-20261220-1035Z/analysis.json"
+  },
+  "proposals": {
+    "p3": {
+      "id": "P-20261220-3",
+      "status": "ab_done",
+      "abFile": "ab/ab.json",
+      "releaseFile": "ab/ab-release.json"
+    }
+  },
+  "landing": {
+    "status": "awaiting_boss_approval",
+    "recommended": "land P-20261220-3 (PT282) per post_ab approve_land; do not auto deploy or restart live"
+  },
+  "log": [
+    {
+      "at": "2026-12-20T10:38:07.898Z",
+      "message": "P-20261220-3 implemented candidate branch; awaiting skeptic pre_ab"
+    },
+    {
+      "at": "2026-12-20T10:58:46.447Z",
+      "message": "P-20261220-3 ab_done; awaiting post_ab skeptic; not merged/deployed"
+    },
+    {
+      "at": "2026-12-20T11:01:37.121Z",
+      "message": "post_ab skeptic approve_land; proposal ab_done; report/improvement-points/next-strategy finalized; awaiting Boss approval to land (no merge/deploy/live restart)"
+    }
+  ]
+}

@@ -1,0 +1,48 @@
+{
+  "schemaVersion": 1,
+  "agent": "loop-onchain-skeptic",
+  "runId": "loop-20261220-1035Z",
+  "stage": "post_ab",
+  "proposalId": "P-20261220-3",
+  "verdict": "approve_land",
+  "flags": [
+    "thin_sample",
+    "tail_dependent",
+    "multiple_testing",
+    "other:w0_ex_top1_negative_single_ticket_dependent",
+    "other:w3_minor_regression_within_tolerance",
+    "other:golden_apartment_fast_stop_loss_sell_side",
+    "other:control_w2w3_replaced_after_transient_clean_rerun",
+    "other:top10_and_true_graduation_miss_not_reported",
+    "other:total_buy_signals_decreased_32_executed_increased_18",
+    "other:no_auto_live_deploy_user_approval_required"
+  ],
+  "summary": "post_ab 独立核查结论：预审两条件均满足，机制成立且 A/B 增量广泛，建议 approve_land（仅代码落定与文档归档，不自动部署/重启实盘，须用户批准）。①同树新对照：对照 5cf44538 PT281/FP141/v175 为全新实验行（5 窗逐窗与 T430 基线逐位一致：w0 92/+0.0513/0.28%、w1 96/+1.7512/9.12%、w2 152/+6.7709/22.27%、w3 123/+4.2901/17.44%、w4 107/+6.9784/32.61%，总 570/39.65%/17.41%），非复用 T430；处理 5ff977ba PT282/FP141/v175。diff 仅 src/market-analysis/point-type-router.js（PT281→PT282 + organic policy 9→8 删 mm_early_low_exact_sell）+52 个测试版本/臂清单断言同步，无夹带。10 条干净实验完整性 ERROR/WRITE_FAIL/GATE_EXC/买信号未匹配全 0，FIFO 对账 maxOfficialDiff=0，逐窗 preFilterSkipped/faPruned 完全同值；对照 w2/w3 首轮因 10:43:40–52Z Supabase fetch transient（ERROR=93/WRITE_FAIL=1）弃用、改串行干净克隆 w2b/w3b 且逐窗复现 T430，旧行留库未删，说明充分。②实际释放：控制 570→处理 588，18 只全新票 + 7 只既有 organic 票提前入场（全部属 organic，非其它类型误伤），0 lost tokens；其余 6 个 pointType 的 byType 数据（含逐窗）逐位相同。18 新票 10 胜 8 负、均值 +52.15%、中位 +34.06%、净 +1.8773B；ex-top2 16 票 +31.16%/+0.997B/8 胜，ex-top3 15 票 +19.29%/+0.5785B/7 胜；近期（w0+w1）新票 ex-top2 9 票 +0.5128B/5 胜/中位 +32.24%，w1 新票 5/5 全胜且 ex-top2 +0.3995B；7 既有票 delta 4 正 3 负净 +0.1203B。逐窗：w0 +1.72pt/+0.3406B(+6 票)、w1 +4.88pt/+1.0775B(+5 票，增量成本 ROI 107.8%)、w2 +1.17pt、w3 −0.81pt(−0.1316B，2 新票 PQC/FA 皆亏，<1.5pt 容差且非近期窗)、w4 +0.38pt；recent 4.79→8.09%（+3.30pt，2/2 窗改善，maxWindowRoiDropPt=0）；overall 17.41→18.57%（+1.16pt，+1.9975B，4/5 窗改善），整体剔新增 top2 票（SPACE SHEEP/招财猫）后 ROI 17.88% 仍高于对照 17.41%（+0.47pt）、剔 top3 仍 17.69%（+0.28pt）。top5Miss=0、bigWinnerMiss=0、graduationMiss 代理 0。6/6 新可召回金狗全部实际买入，5/6 胜，净 +1.2261B（SPACE SHEEP +226.57%/+0.4531、招财猫 +213.58%/+0.4272、量子 +131.68%/+0.2634、Djungelskog +36.36%/+0.0727、吉祥羊 +35.79%/+0.0716、APARTMENT −30.97%/−0.0619）。③诚实性/风险：w0 新增 6 票仅 2 胜，剔除 SPACE SHEEP 后 w0 新增票增量 −0.1755B、剔除新增 top2 为 −0.2482B，w0 的全部改善实际来自两只金狗 SPACE SHEEP 与 Djungelskog——按用户 2026-12-20「优化 w0 是关键买入金狗」这一结果正是目标，但须在报告/台账坦诚披露单票集中，不得只用五窗聚合 ex-top2 正数掩盖；w3 微退可接受；APARTMENT 买入正确但 8s 硬止损 −30.97%（静态 max600s +172.7%）属卖侧时机问题而非买门误判；T429 将 9 条早买保护臂整体复制进 organic 而 mm_early_low_exact_sell 是 T337 仅按 early_confirm 校准的臂（early_confirm 本次逐位不变，T427 仍证其在该类型稳拦），仅从 organic 移除其余两类型保留逻辑一致、机制可理解；但本臂系从多臂中挑选，其余 8 条复制臂未在本报告做静态扫描，保留 multiple_testing 风险，建议后续另立提案补扫（不阻断本次落定）。总买入信号数较对照少约 32 条而成交 +18 票，与「首信号放行后即入场、重复信号被状态/配额抑制」方向一致，不构成反证。未发现前视、口径漂移、红线违反或需 revise/reject 的伪规律；批准落定并附落定后披露与观察条件。",
+  "requiredChanges": [
+    "落定范围仅限合并候选分支 5ff977ba（PT282/FP141/v175）与台账/文档更新；不自动部署策略包、不重启或切换实盘，任何实盘部署须用户明确批准。",
+    "在报告与交易台账中如实披露 w0 集中度：w0 新增 6 票仅 2 胜，新增票 ex-top1 −0.1755B、ex-top2 −0.2482B，w0 净增 +0.3406B 来自 SPACE SHEEP(+0.4531B) 与 Djungelskog(+0.0727B)；不得仅引用五窗聚合 ex-top2 +31.16% 掩盖 w0 单票依赖。",
+    "落定后观察项（不阻断本次）：APARTMENT 买入后 8s 以 −30.97% 离场而静态 max600s 为 +172.7%，属卖侧时机损失，不得据此再动买入门；如需优化卖侧须另立提案走独立 A/B。",
+    "登记 w3 退化 −0.81pt/−0.1316B（新票 PQC/FA 各亏约 0.06–0.07B）为已知可接受残差；后续若 w0/w1 连续回落或 organic 新增票 ex-top2 转负，再评估给 organic 单独校准阈值而非直接移除。",
+    "在台账注明首轮对照 w2/w3 无效行（Supabase fetch.transient，ERROR=93/WRITE_FAIL=1，已弃用、按红线留库未删）的实验 id/名称，防止后续分析误复用，并在 182 核对确认其非运行态。",
+    "后续另立提案对 T429 复制到 organic 的其余 8 条保护臂做静态清单核对，排查是否还有同类误继承臂；本次落定不夹带，任何移除须独立五窗 A/B。"
+  ],
+  "evidenceChecked": [
+    "plugins/strategy-loop/agents/loop-onchain-skeptic.md",
+    "docs/agent-playbooks/loop-onchain-skeptic.md",
+    "plugins/strategy-loop/skills/daily/references/agent-contracts.md",
+    "docs/链上量化交易方法论.md §4/§9/§10",
+    "strategy-loop-runs/loop-20261220-1035Z/proposals/P-20261220-3.json",
+    "strategy-loop-runs/loop-20261220-1035Z/skeptic/P-20261220-3.json（pre_ab 两条 condition）",
+    "strategy-loop-runs/loop-20261220-1035Z/ab/ab.json",
+    "strategy-loop-runs/loop-20261220-1035Z/ab/ctl-summary.json、trt-summary.json（逐窗对拍、byType 逐位比较、tradedTokens 集合差=18 新/0 lost；其余 6 类型 byType 完全 IDENTICAL）",
+    "strategy-loop-runs/loop-20261220-1035Z/ab/integrity.json（10 跑全 0、preFilterSkipped/faPruned 逐窗同值）",
+    "strategy-loop-runs/loop-20261220-1035Z/ab/ab-release.json（18 新票/7 既有票/6 金狗；本地复算 ex-top1/ex-top2/ex-top3 与逐窗新票及增量 ROI）",
+    "strategy-loop-runs/loop-20261220-1035Z/ab/ab-changed-dump.txt（7 既有票均为处理臂提前数秒入场、同类型 organic）",
+    "strategy-loop-runs/loop-20261220-1035Z/ab/ab-analysis.md",
+    "strategy-loop-runs/loop-20261220-1035Z/review/early_low_exact_sell_overblocking.json、review/overblocking-P-20261220-3.md",
+    "strategy-loop-runs/loop-20261220-1035Z/analysis.json、state.json、plan.json（对照逐窗与 T430 基线逐位一致；首轮 control w2/w3 弃用说明）",
+    "git -C /Users/nobody1/Desktop/Codes/richer-js-wt-ptloose diff 5cf44538..5ff977ba -- src/market-analysis/point-type-router.js（仅 PT281→PT282 与 organic policy 删 mm_early_low_exact_sell）及 --stat/--name-only（仅 1 个源码文件 + 52 个测试断言同步）",
+    "docs/交易策略改进与Case台账.md T337/T427/T429/T430 相关行（mm_early_low_exact_sell 仅按 mm_early_confirm 校准；T427 early_confirm 仍稳拦；T429 九臂复制）"
+  ],
+  "reviewedAt": "2026-12-20T11:00:22Z"
+}

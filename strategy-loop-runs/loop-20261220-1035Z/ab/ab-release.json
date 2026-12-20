@@ -1,0 +1,622 @@
+{
+  "controlTokens": 570,
+  "treatmentTokens": 588,
+  "newTokenCount": 18,
+  "lostTokens": 0,
+  "changedExistingTokens": 7,
+  "lostAddrs": [],
+  "changedAddrs": [
+    "0x806c8c6027205654392eae85f99aea3843887777",
+    "0x238a0b307d1beeb56b94eb9fea9f0d346c2c7777",
+    "0x5f501ad3b83902e44941278ac220f1c9f0567777",
+    "0x3636b425cf1ae63b3460ded96566e5c65d2d7777",
+    "0x5810002199d5fbfb1572e21edb62232e6b127777",
+    "0xfc1687f6284d32ec8d7bb144861ef6319dc27777",
+    "0x8b6d5dbb293f84f2332f1fa5c1a4cc5c63de7777"
+  ],
+  "newSummary": {
+    "sumPnlBnb": 1.8773,
+    "costBnb": 3.6,
+    "wins": 10,
+    "winRatePct": 55.56,
+    "meanRoiPct": 52.15,
+    "medianRoiPct": 34.06,
+    "exTop1": {
+      "tokens": 17,
+      "meanRoiPct": 41.89,
+      "sumPnlBnb": 1.4242,
+      "wins": 9
+    },
+    "exTop2": {
+      "tokens": 16,
+      "meanRoiPct": 31.16,
+      "sumPnlBnb": 0.997,
+      "wins": 8
+    },
+    "exTop3": {
+      "tokens": 15,
+      "meanRoiPct": 19.29,
+      "sumPnlBnb": 0.5785,
+      "wins": 7
+    },
+    "byWindow": {
+      "w0": {
+        "n": 6,
+        "wins": 2,
+        "pnlBnb": 0.2776,
+        "costBnb": 1.2,
+        "meanRoiPct": 23.13
+      },
+      "w1": {
+        "n": 5,
+        "wins": 5,
+        "pnlBnb": 1.1153,
+        "costBnb": 1,
+        "meanRoiPct": 111.54
+      },
+      "w2": {
+        "n": 3,
+        "wins": 2,
+        "pnlBnb": 0.4216,
+        "costBnb": 0.6,
+        "meanRoiPct": 70.26
+      },
+      "w3": {
+        "n": 2,
+        "wins": 0,
+        "pnlBnb": -0.1316,
+        "costBnb": 0.4,
+        "meanRoiPct": -32.89
+      },
+      "w4": {
+        "n": 2,
+        "wins": 1,
+        "pnlBnb": 0.1944,
+        "costBnb": 0.4,
+        "meanRoiPct": 48.6
+      }
+    },
+    "goldenTokens": [
+      {
+        "addr": "0x4f1e81a9d5b9212ebb8542657bff153592f77777",
+        "symbol": "SPACE SHEEP",
+        "window": "w0",
+        "pnl": 0.4531,
+        "roiPct": 226.57,
+        "holdSec": 105,
+        "entryIso": "2026-12-18T12:34:34.950Z"
+      },
+      {
+        "addr": "0x709473264a2d819c744c81985f73322a0d867777",
+        "symbol": "Djungelskog",
+        "window": "w0",
+        "pnl": 0.0727,
+        "roiPct": 36.36,
+        "holdSec": 37,
+        "entryIso": "2026-12-19T16:21:16.950Z"
+      },
+      {
+        "addr": "0x983f44a976eb43ec1fc5e6ef7f54b0b263cc7777",
+        "symbol": "APARTMENT",
+        "window": "w0",
+        "pnl": -0.0619,
+        "roiPct": -30.97,
+        "holdSec": 8,
+        "entryIso": "2026-12-19T04:56:18.000Z"
+      },
+      {
+        "addr": "0xae4040dc0fc1f5e199b2365b08635b8274c67777",
+        "symbol": "招财猫",
+        "window": "w1",
+        "pnl": 0.4272,
+        "roiPct": 213.58,
+        "holdSec": 357,
+        "entryIso": "2026-12-17T01:30:30.300Z"
+      },
+      {
+        "addr": "0x4fd661c094cee5fdbf461f814c2344ce17357777",
+        "symbol": "量子",
+        "window": "w1",
+        "pnl": 0.2634,
+        "roiPct": 131.68,
+        "holdSec": 5,
+        "entryIso": "2026-12-17T12:33:09.550Z"
+      },
+      {
+        "addr": "0x9f393c9f6906df84c3b3bae85333b32169727777",
+        "symbol": "吉祥羊",
+        "window": "w1",
+        "pnl": 0.0716,
+        "roiPct": 35.79,
+        "holdSec": 794,
+        "entryIso": "2026-12-17T05:38:36.550Z"
+      }
+    ]
+  },
+  "changedTokens": [
+    {
+      "addr": "0x806c8c6027205654392eae85f99aea3843887777",
+      "symbol": "大孜然",
+      "window": "w0",
+      "ctlPnl": 0.3082,
+      "trtPnl": 0.4035,
+      "deltaPnl": 0.0954,
+      "ctlCost": 0.2,
+      "trtCost": 0.2,
+      "ctlTrades": 3,
+      "trtTrades": 3,
+      "ctlTypes": [
+        "mm_early_organic_momentum"
+      ],
+      "trtTypes": [
+        "mm_early_organic_momentum"
+      ],
+      "entryIso": "2026-12-18T06:24:09.700Z",
+      "exitIso": "2026-12-18T06:24:56.000Z"
+    },
+    {
+      "addr": "0x238a0b307d1beeb56b94eb9fea9f0d346c2c7777",
+      "symbol": "E/Skill",
+      "window": "w0",
+      "ctlPnl": -0.0311,
+      "trtPnl": -0.0316,
+      "deltaPnl": -0.0005,
+      "ctlCost": 0.2,
+      "trtCost": 0.2,
+      "ctlTrades": 2,
+      "trtTrades": 2,
+      "ctlTypes": [
+        "mm_early_organic_momentum"
+      ],
+      "trtTypes": [
+        "mm_early_organic_momentum"
+      ],
+      "entryIso": "2026-12-19T20:49:29.200Z",
+      "exitIso": "2026-12-19T20:50:22.000Z"
+    },
+    {
+      "addr": "0x5f501ad3b83902e44941278ac220f1c9f0567777",
+      "symbol": "羊年不打烊",
+      "window": "w0",
+      "ctlPnl": -0.0327,
+      "trtPnl": -0.0645,
+      "deltaPnl": -0.0318,
+      "ctlCost": 0.2,
+      "trtCost": 0.2,
+      "ctlTrades": 2,
+      "trtTrades": 2,
+      "ctlTypes": [
+        "mm_early_organic_momentum"
+      ],
+      "trtTypes": [
+        "mm_early_organic_momentum"
+      ],
+      "entryIso": "2026-12-18T03:21:41.350Z",
+      "exitIso": "2026-12-18T03:22:03.000Z"
+    },
+    {
+      "addr": "0x3636b425cf1ae63b3460ded96566e5c65d2d7777",
+      "symbol": "psyopcat",
+      "window": "w1",
+      "ctlPnl": -0.0281,
+      "trtPnl": -0.066,
+      "deltaPnl": -0.0378,
+      "ctlCost": 0.2,
+      "trtCost": 0.2,
+      "ctlTrades": 2,
+      "trtTrades": 2,
+      "ctlTypes": [
+        "mm_early_organic_momentum"
+      ],
+      "trtTypes": [
+        "mm_early_organic_momentum"
+      ],
+      "entryIso": "2026-12-18T00:55:17.550Z",
+      "exitIso": "2026-12-18T00:55:27.000Z"
+    },
+    {
+      "addr": "0x5810002199d5fbfb1572e21edb62232e6b127777",
+      "symbol": "WOOL",
+      "window": "w2",
+      "ctlPnl": -0.0943,
+      "trtPnl": -0.0883,
+      "deltaPnl": 0.006,
+      "ctlCost": 0.2,
+      "trtCost": 0.2,
+      "ctlTrades": 2,
+      "trtTrades": 2,
+      "ctlTypes": [
+        "mm_early_organic_momentum"
+      ],
+      "trtTypes": [
+        "mm_early_organic_momentum"
+      ],
+      "entryIso": "2026-12-14T13:57:00.250Z",
+      "exitIso": "2026-12-14T13:57:47.000Z"
+    },
+    {
+      "addr": "0xfc1687f6284d32ec8d7bb144861ef6319dc27777",
+      "symbol": "BURN",
+      "window": "w2",
+      "ctlPnl": 0.3644,
+      "trtPnl": 0.4334,
+      "deltaPnl": 0.069,
+      "ctlCost": 0.2,
+      "trtCost": 0.2,
+      "ctlTrades": 2,
+      "trtTrades": 2,
+      "ctlTypes": [
+        "mm_early_organic_momentum"
+      ],
+      "trtTypes": [
+        "mm_early_organic_momentum"
+      ],
+      "entryIso": "2026-12-15T05:30:42.200Z",
+      "exitIso": "2026-12-15T05:35:21.000Z"
+    },
+    {
+      "addr": "0x8b6d5dbb293f84f2332f1fa5c1a4cc5c63de7777",
+      "symbol": "病毒",
+      "window": "w4",
+      "ctlPnl": 0.196,
+      "trtPnl": 0.216,
+      "deltaPnl": 0.02,
+      "ctlCost": 0.2,
+      "trtCost": 0.2,
+      "ctlTrades": 2,
+      "trtTrades": 3,
+      "ctlTypes": [
+        "mm_early_organic_momentum"
+      ],
+      "trtTypes": [
+        "mm_early_organic_momentum"
+      ],
+      "entryIso": "2026-12-10T04:16:04.450Z",
+      "exitIso": "2026-12-10T04:23:44.000Z"
+    }
+  ],
+  "newTokens": [
+    {
+      "addr": "0x4f1e81a9d5b9212ebb8542657bff153592f77777",
+      "symbol": "SPACE SHEEP",
+      "window": "w0",
+      "pnl": 0.4531,
+      "cost": 0.2,
+      "roiPct": 226.57,
+      "holdSec": 105,
+      "nTrades": 3,
+      "nBuys": 1,
+      "nSells": 2,
+      "types": [
+        "mm_early_organic_momentum"
+      ],
+      "golden": true,
+      "entryIso": "2026-12-18T12:34:34.950Z",
+      "exitIso": "2026-12-18T12:36:20.000Z",
+      "signalCount": 1
+    },
+    {
+      "addr": "0x709473264a2d819c744c81985f73322a0d867777",
+      "symbol": "Djungelskog",
+      "window": "w0",
+      "pnl": 0.0727,
+      "cost": 0.2,
+      "roiPct": 36.36,
+      "holdSec": 37,
+      "nTrades": 2,
+      "nBuys": 1,
+      "nSells": 1,
+      "types": [
+        "mm_early_organic_momentum"
+      ],
+      "golden": true,
+      "entryIso": "2026-12-19T16:21:16.950Z",
+      "exitIso": "2026-12-19T16:21:54.000Z",
+      "signalCount": 1
+    },
+    {
+      "addr": "0xb13cd8bf6c84d6f73a2c2683cf58dccb7f637777",
+      "symbol": "埃隆皇帝",
+      "window": "w0",
+      "pnl": -0.0307,
+      "cost": 0.2,
+      "roiPct": -15.33,
+      "holdSec": 13,
+      "nTrades": 2,
+      "nBuys": 1,
+      "nSells": 1,
+      "types": [
+        "mm_early_organic_momentum"
+      ],
+      "golden": false,
+      "entryIso": "2026-12-18T23:09:01.600Z",
+      "exitIso": "2026-12-18T23:09:15.000Z",
+      "signalCount": 1
+    },
+    {
+      "addr": "0x983f44a976eb43ec1fc5e6ef7f54b0b263cc7777",
+      "symbol": "APARTMENT",
+      "window": "w0",
+      "pnl": -0.0619,
+      "cost": 0.2,
+      "roiPct": -30.97,
+      "holdSec": 8,
+      "nTrades": 2,
+      "nBuys": 1,
+      "nSells": 1,
+      "types": [
+        "mm_early_organic_momentum"
+      ],
+      "golden": true,
+      "entryIso": "2026-12-19T04:56:18.000Z",
+      "exitIso": "2026-12-19T04:56:26.000Z",
+      "signalCount": 1
+    },
+    {
+      "addr": "0xe7a18eb36cb1be2cf30f19054f60d04e3a2d7777",
+      "symbol": "MIANMIAN",
+      "window": "w0",
+      "pnl": -0.0689,
+      "cost": 0.2,
+      "roiPct": -34.47,
+      "holdSec": 11,
+      "nTrades": 2,
+      "nBuys": 1,
+      "nSells": 1,
+      "types": [
+        "mm_early_organic_momentum"
+      ],
+      "golden": false,
+      "entryIso": "2026-12-18T20:13:21.750Z",
+      "exitIso": "2026-12-18T20:13:33.000Z",
+      "signalCount": 1
+    },
+    {
+      "addr": "0xf037281c2a7fcd76c2c514d19eb3a71d2e367777",
+      "symbol": "以下犯上",
+      "window": "w0",
+      "pnl": -0.0867,
+      "cost": 0.2,
+      "roiPct": -43.37,
+      "holdSec": 10,
+      "nTrades": 2,
+      "nBuys": 1,
+      "nSells": 1,
+      "types": [
+        "mm_early_organic_momentum"
+      ],
+      "golden": false,
+      "entryIso": "2026-12-18T07:12:10.200Z",
+      "exitIso": "2026-12-18T07:12:20.000Z",
+      "signalCount": 1
+    },
+    {
+      "addr": "0xae4040dc0fc1f5e199b2365b08635b8274c67777",
+      "symbol": "招财猫",
+      "window": "w1",
+      "pnl": 0.4272,
+      "cost": 0.2,
+      "roiPct": 213.58,
+      "holdSec": 357,
+      "nTrades": 5,
+      "nBuys": 1,
+      "nSells": 4,
+      "types": [
+        "mm_early_organic_momentum"
+      ],
+      "golden": true,
+      "entryIso": "2026-12-17T01:30:30.300Z",
+      "exitIso": "2026-12-17T01:36:27.000Z",
+      "signalCount": 1
+    },
+    {
+      "addr": "0xfae2268195ed12b231486482f45b55ea96547777",
+      "symbol": "NPC",
+      "window": "w1",
+      "pnl": 0.2888,
+      "cost": 0.2,
+      "roiPct": 144.39,
+      "holdSec": 346,
+      "nTrades": 3,
+      "nBuys": 1,
+      "nSells": 2,
+      "types": [
+        "mm_early_organic_momentum"
+      ],
+      "golden": false,
+      "entryIso": "2026-12-16T08:07:40.350Z",
+      "exitIso": "2026-12-16T08:13:26.000Z",
+      "signalCount": 1
+    },
+    {
+      "addr": "0x4fd661c094cee5fdbf461f814c2344ce17357777",
+      "symbol": "量子",
+      "window": "w1",
+      "pnl": 0.2634,
+      "cost": 0.2,
+      "roiPct": 131.68,
+      "holdSec": 5,
+      "nTrades": 3,
+      "nBuys": 1,
+      "nSells": 2,
+      "types": [
+        "mm_early_organic_momentum"
+      ],
+      "golden": true,
+      "entryIso": "2026-12-17T12:33:09.550Z",
+      "exitIso": "2026-12-17T12:33:15.000Z",
+      "signalCount": 1
+    },
+    {
+      "addr": "0x9f393c9f6906df84c3b3bae85333b32169727777",
+      "symbol": "吉祥羊",
+      "window": "w1",
+      "pnl": 0.0716,
+      "cost": 0.2,
+      "roiPct": 35.79,
+      "holdSec": 794,
+      "nTrades": 2,
+      "nBuys": 1,
+      "nSells": 1,
+      "types": [
+        "mm_early_organic_momentum"
+      ],
+      "golden": true,
+      "entryIso": "2026-12-17T05:38:36.550Z",
+      "exitIso": "2026-12-17T05:51:51.000Z",
+      "signalCount": 1
+    },
+    {
+      "addr": "0x5088c9dcfa1d2eb4b7ee92c98569557889487777",
+      "symbol": "TESLA",
+      "window": "w1",
+      "pnl": 0.0645,
+      "cost": 0.2,
+      "roiPct": 32.24,
+      "holdSec": 26,
+      "nTrades": 3,
+      "nBuys": 1,
+      "nSells": 2,
+      "types": [
+        "mm_early_organic_momentum"
+      ],
+      "golden": false,
+      "entryIso": "2026-12-16T02:25:06.350Z",
+      "exitIso": "2026-12-16T02:25:32.000Z",
+      "signalCount": 1
+    },
+    {
+      "addr": "0x8ae6998b7d760bbb881168414a5c1207a2277777",
+      "symbol": "BURN",
+      "window": "w2",
+      "pnl": 0.4185,
+      "cost": 0.2,
+      "roiPct": 209.23,
+      "holdSec": 209,
+      "nTrades": 2,
+      "nBuys": 1,
+      "nSells": 1,
+      "types": [
+        "mm_early_organic_momentum"
+      ],
+      "golden": false,
+      "entryIso": "2026-12-14T03:20:47.400Z",
+      "exitIso": "2026-12-14T03:24:16.000Z",
+      "signalCount": 1
+    },
+    {
+      "addr": "0x0b3a06b250d0b16b8dadcc9ac3945a3aa70b7777",
+      "symbol": "病毒自拉",
+      "window": "w2",
+      "pnl": 0.0681,
+      "cost": 0.2,
+      "roiPct": 34.06,
+      "holdSec": 1045,
+      "nTrades": 2,
+      "nBuys": 1,
+      "nSells": 1,
+      "types": [
+        "mm_early_organic_momentum"
+      ],
+      "golden": false,
+      "entryIso": "2026-12-15T02:48:57.600Z",
+      "exitIso": "2026-12-15T03:06:23.000Z",
+      "signalCount": 1
+    },
+    {
+      "addr": "0x7cfadd8f7290ff27e69af07ad56884df9fb37777",
+      "symbol": "区块链不打羊",
+      "window": "w2",
+      "pnl": -0.065,
+      "cost": 0.2,
+      "roiPct": -32.5,
+      "holdSec": 138,
+      "nTrades": 2,
+      "nBuys": 1,
+      "nSells": 1,
+      "types": [
+        "mm_early_organic_momentum"
+      ],
+      "golden": false,
+      "entryIso": "2026-12-15T16:21:10.500Z",
+      "exitIso": "2026-12-15T16:23:28.000Z",
+      "signalCount": 1
+    },
+    {
+      "addr": "0x6590068ff476a5318489fa58280d2703ab7b7777",
+      "symbol": "PQC",
+      "window": "w3",
+      "pnl": -0.0622,
+      "cost": 0.2,
+      "roiPct": -31.11,
+      "holdSec": 149,
+      "nTrades": 2,
+      "nBuys": 1,
+      "nSells": 1,
+      "types": [
+        "mm_early_organic_momentum"
+      ],
+      "golden": false,
+      "entryIso": "2026-12-13T05:02:37.800Z",
+      "exitIso": "2026-12-13T05:05:07.000Z",
+      "signalCount": 1
+    },
+    {
+      "addr": "0x9fe3e83622fc0b8f1c6202aec191f95585847777",
+      "symbol": "FA",
+      "window": "w3",
+      "pnl": -0.0693,
+      "cost": 0.2,
+      "roiPct": -34.67,
+      "holdSec": 44,
+      "nTrades": 2,
+      "nBuys": 1,
+      "nSells": 1,
+      "types": [
+        "mm_early_organic_momentum"
+      ],
+      "golden": false,
+      "entryIso": "2026-12-13T00:22:07.450Z",
+      "exitIso": "2026-12-13T00:22:51.000Z",
+      "signalCount": 1
+    },
+    {
+      "addr": "0x144e63b581d43ed38b534791163e9b36773c7777",
+      "symbol": "白左",
+      "window": "w4",
+      "pnl": 0.2632,
+      "cost": 0.2,
+      "roiPct": 131.62,
+      "holdSec": 75,
+      "nTrades": 3,
+      "nBuys": 1,
+      "nSells": 2,
+      "types": [
+        "mm_early_organic_momentum"
+      ],
+      "golden": false,
+      "entryIso": "2026-12-10T02:05:43.850Z",
+      "exitIso": "2026-12-10T02:06:59.000Z",
+      "signalCount": 1
+    },
+    {
+      "addr": "0xb3e4510df4098501a5afdb03defe385200737777",
+      "symbol": "Hangsi",
+      "window": "w4",
+      "pnl": -0.0688,
+      "cost": 0.2,
+      "roiPct": -34.42,
+      "holdSec": 24,
+      "nTrades": 2,
+      "nBuys": 1,
+      "nSells": 1,
+      "types": [
+        "mm_early_organic_momentum"
+      ],
+      "golden": false,
+      "entryIso": "2026-12-11T19:56:05.200Z",
+      "exitIso": "2026-12-11T19:56:29.000Z",
+      "signalCount": 1
+    }
+  ]
+}

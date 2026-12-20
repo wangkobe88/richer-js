@@ -1,0 +1,60 @@
+✅ 数据库客户端已初始化（超时: 72 秒）
+
+### 0x806c8c6027205654392eae85f99aea3843887777
+ctl 3 trades
+  2026-12-18T06:24:13.3+00:00 2026-12-20T10:40:25.991+00:00 buy in=0.2 out=27603.717077877336 leg= meta={"factors":{"trendFactors":{"age":0.3383333333333333,"fdv":16.721854591,"tvl":0,"chg3Pct":20.61,"chg5Pct":42.18,"holders":65,"trendCV":0.2954200745507701,"buyCount":66,"buyPrice":0,"chg10Pct":91.62,"chg30Pct":192,"chg60P
+  2026-12-18T06:24:15+00:00 2026-12-20T10:40:26.001+00:00 sell in=6900.929269469334 out=0.06069168455775953 leg= meta={"buyPrice":0.000007245401024642713,"signalId":"424093a6-bece-4b58-83e3-2804b8ec7a0c","cardTrade":{"after":3,"cards":1,"before":4},"loopCount":576,"timestamp":"2026-12-18T06:24:15.000Z","holdDuration":1.7,"profitPercent"
+  2026-12-18T06:24:56+00:00 2026-12-20T10:40:26.091+00:00 sell in=20702.787808408 out=0.44748664583724607 leg= meta={"buyPrice":0.000007245401024642713,"signalId":"ce06dffd-9c6a-403b-b842-3fec1e38e02e","cardTrade":{"after":0,"cards":3,"before":3},"loopCount":578,"timestamp":"2026-12-18T06:24:56.000Z","holdDuration":42.7,"profitPercent
+trt 3 trades
+  2026-12-18T06:24:09.7+00:00 2026-12-20T10:49:31.807+00:00 buy in=0.19999999999999998 out=33293.62556867552 leg= meta={"factors":{"trendFactors":{"age":0.2783333333333333,"fdv":13.864075638,"tvl":0,"chg3Pct":33.91,"chg5Pct":34.49,"holders":56,"trendCV":0.2864435297058527,"buyCount":56,"buyPrice":0,"chg10Pct":80.29,"chg30Pct":142.1,"chg6
+  2026-12-18T06:24:13+00:00 2026-12-20T10:49:31.819+00:00 sell in=8323.40639216888 out=0.06381375221115192 leg= meta={"buyPrice":0.000006007155922008417,"signalId":"7abf8136-118f-49cf-b88d-0df372788fa0","cardTrade":{"after":3,"cards":1,"before":4},"loopCount":576,"timestamp":"2026-12-18T06:24:13.000Z","holdDuration":3.3,"profitPercent"
+  2026-12-18T06:24:56+00:00 2026-12-20T10:49:31.926+00:00 sell in=24970.21917650664 out=0.5397263271267176 leg= meta={"buyPrice":0.000006007155922008417,"signalId":"7690e654-de35-4151-b627-2f6b13c58319","cardTrade":{"after":0,"cards":3,"before":3},"loopCount":578,"timestamp":"2026-12-18T06:24:56.000Z","holdDuration":46.3,"profitPercent
+
+### 0x238a0b307d1beeb56b94eb9fea9f0d346c2c7777
+ctl 2 trades
+  2026-12-19T20:49:32.8+00:00 2026-12-20T10:41:15.027+00:00 buy in=0.2 out=24575.250715313934 leg= meta={"factors":{"trendFactors":{"age":0.11333333333333333,"fdv":18.030001735,"tvl":0,"chg3Pct":-2.6,"chg5Pct":16.64,"holders":26,"trendCV":0.013152469564166904,"buyCount":28,"buyPrice":0,"chg10Pct":196.38,"chg30Pct":196.38,"
+  2026-12-19T20:50:22+00:00 2026-12-20T10:41:15.075+00:00 sell in=24575.250715313934 out=0.1688952898240377 leg= meta={"buyPrice":0.000008138268956717951,"signalId":"3a32a1f8-5a97-477b-a9da-fc7254822bcd","cardTrade":{"after":0,"cards":4,"before":4},"loopCount":5117,"timestamp":"2026-12-19T20:50:22.000Z","holdDuration":49.2,"profitPercen
+trt 2 trades
+  2026-12-19T20:49:29.2+00:00 2026-12-20T10:50:14.852+00:00 buy in=0.19999999999999998 out=24498.90540064917 leg= meta={"factors":{"trendFactors":{"age":0.05333333333333334,"fdv":18.08618817,"tvl":0,"chg3Pct":45.99,"chg5Pct":197.3,"holders":24,"buyCount":24,"buyPrice":0,"chg10Pct":197.3,"chg30Pct":197.3,"chg60Pct":197.3,"platform":"flap"
+  2026-12-19T20:50:22+00:00 2026-12-20T10:50:14.899+00:00 sell in=24498.90540064917 out=0.1683706008108356 leg= meta={"buyPrice":0.000008163630036903624,"signalId":"4fd585e9-27b8-4f45-9d1b-9956c873b5d0","cardTrade":{"after":0,"cards":4,"before":4},"loopCount":5117,"timestamp":"2026-12-19T20:50:22.000Z","holdDuration":52.8,"profitPercen
+
+### 0x5f501ad3b83902e44941278ac220f1c9f0567777
+ctl 2 trades
+  2026-12-18T03:21:44.5+00:00 2026-12-20T10:40:19.331+00:00 buy in=0.2 out=29175.032564566132 leg= meta={"factors":{"trendFactors":{"age":0.125,"fdv":15.905194326,"tvl":0,"chg3Pct":-3.89,"chg5Pct":7.35,"holders":22,"trendCV":0.035428532878792406,"buyCount":22,"buyPrice":0,"chg10Pct":103.32,"chg30Pct":103.32,"chg60Pct":103.
+  2026-12-18T03:27:28+00:00 2026-12-20T10:40:19.934+00:00 sell in=29175.032564566132 out=0.16732789764391662 leg= meta={"buyPrice":0.000006855176581461829,"signalId":"0958126a-696f-4dd8-9fc2-aa6aef986187","cardTrade":{"after":0,"cards":4,"before":4},"loopCount":223,"timestamp":"2026-12-18T03:27:28.000Z","holdDuration":343.5,"profitPercen
+trt 2 trades
+  2026-12-18T03:21:41.35+00:00 2026-12-20T10:49:26.772+00:00 buy in=0.2 out=28040.99684409207 leg= meta={"factors":{"trendFactors":{"age":0.0725,"fdv":16.548433174,"tvl":0,"chg3Pct":24.44,"chg5Pct":111.54,"holders":18,"trendCV":0.055210009282916646,"buyCount":18,"buyPrice":0,"chg10Pct":111.54,"chg30Pct":111.54,"chg60Pct":1
+  2026-12-18T03:22:03+00:00 2026-12-20T10:49:26.807+00:00 sell in=28040.99684409207 out=0.1355047304613178 leg= meta={"buyPrice":0.0000071324140547499046,"signalId":"2a3869e6-d3dc-4c20-a31a-6c3efe5520e6","cardTrade":{"after":0,"cards":4,"before":4},"loopCount":212,"timestamp":"2026-12-18T03:22:03.000Z","holdDuration":21.65,"profitPerce
+
+### 0x3636b425cf1ae63b3460ded96566e5c65d2d7777
+ctl 2 trades
+  2026-12-18T00:55:20.7+00:00 2026-12-20T10:41:42.913+00:00 buy in=0.19999999999999996 out=34339.33909256757 leg= meta={"factors":{"trendFactors":{"age":0.11166666666666666,"fdv":13.340803171,"tvl":0,"chg3Pct":-22.88,"chg5Pct":54.59,"holders":18,"trendCV":0.027486726839543136,"buyCount":29,"buyPrice":0,"chg10Pct":78.88,"chg30Pct":78.88,"
+  2026-12-18T00:56:21+00:00 2026-12-20T10:41:43.194+00:00 sell in=34339.33909256757 out=0.1718562943747288 leg= meta={"buyPrice":0.000005824223915925281,"signalId":"97b457ef-7eb8-4375-872b-84ce56cc1807","cardTrade":{"after":0,"cards":4,"before":4},"loopCount":5624,"timestamp":"2026-12-18T00:56:21.000Z","holdDuration":60.3,"profitPercen
+trt 2 trades
+  2026-12-18T00:55:17.55+00:00 2026-12-20T10:51:34.033+00:00 buy in=0.2 out=30371.824416251362 leg= meta={"factors":{"trendFactors":{"age":0.059166666666666666,"fdv":15.083531288000001,"tvl":0,"chg3Pct":102.24,"chg5Pct":102.24,"holders":15,"buyCount":20,"buyPrice":0,"chg10Pct":102.24,"chg30Pct":102.24,"chg60Pct":102.24,"pla
+  2026-12-18T00:55:27+00:00 2026-12-20T10:51:34.074+00:00 sell in=30371.824416251362 out=0.1340184875280646 leg= meta={"buyPrice":0.000006585050580398587,"signalId":"44d25930-d575-467d-bddf-e1f22996a1ac","cardTrade":{"after":0,"cards":4,"before":4},"loopCount":5622,"timestamp":"2026-12-18T00:55:27.000Z","holdDuration":9.45,"profitPercen
+
+### 0x5810002199d5fbfb1572e21edb62232e6b127777
+ctl 2 trades
+  2026-12-14T13:57:03.4+00:00 2026-12-20T10:46:30.954+00:00 buy in=0.2 out=30521.289281826223 leg= meta={"factors":{"trendFactors":{"age":0.10666666666666667,"fdv":14.642891327,"tvl":0,"chg3Pct":3.68,"chg5Pct":48.81,"holders":29,"trendCV":0.07201609563193793,"buyCount":30,"buyPrice":0,"chg10Pct":150.13,"chg30Pct":150.13,"c
+  2026-12-14T13:57:47+00:00 2026-12-20T10:46:31.05+00:00 sell in=30521.289281826223 out=0.1057034616991902 leg= meta={"buyPrice":0.000006552803132044923,"signalId":"b9539b6c-9fd5-48a3-b9e6-c9bb5630e6cd","cardTrade":{"after":0,"cards":4,"before":4},"loopCount":1483,"timestamp":"2026-12-14T13:57:47.000Z","holdDuration":43.6,"profitPercen
+trt 2 trades
+  2026-12-14T13:57:00.25+00:00 2026-12-20T10:52:22.442+00:00 buy in=0.19999999999999998 out=32243.25590189119 leg= meta={"factors":{"trendFactors":{"age":0.05416666666666667,"fdv":13.860880659,"tvl":0,"chg3Pct":136.78,"chg5Pct":136.78,"holders":23,"trendCV":0.044669012314103744,"buyCount":23,"buyPrice":0,"chg10Pct":136.78,"chg30Pct":136.7
+  2026-12-14T13:57:47+00:00 2026-12-20T10:52:22.533+00:00 sell in=32243.25590189119 out=0.11166709681927352 leg= meta={"buyPrice":0.000006202847522860408,"signalId":"7efaf69c-a63d-4f3a-8dbb-9018eca887c2","cardTrade":{"after":0,"cards":4,"before":4},"loopCount":1483,"timestamp":"2026-12-14T13:57:47.000Z","holdDuration":46.75,"profitPerce
+
+### 0xfc1687f6284d32ec8d7bb144861ef6319dc27777
+ctl 2 trades
+  2026-12-15T05:30:55.7+00:00 2026-12-20T10:46:46.984+00:00 buy in=0.19999999999999998 out=22521.784361555856 leg= meta={"factors":{"trendFactors":{"age":0.2783333333333333,"fdv":20.771291816999998,"tvl":0,"chg3Pct":5.08,"chg5Pct":16.39,"holders":55,"trendCV":0.2802883811648158,"buyCount":61,"buyPrice":0,"chg10Pct":8.95,"chg30Pct":257.37,
+  2026-12-15T05:35:21+00:00 2026-12-20T10:46:47.95+00:00 sell in=22521.784361555856 out=0.5643930917006619 leg= meta={"buyPrice":0.000008880291045739483,"signalId":"37c6438a-e473-4c43-9d20-fa88b8d046cd","cardTrade":{"after":0,"cards":4,"before":4},"loopCount":3334,"timestamp":"2026-12-15T05:35:21.000Z","holdDuration":265.3,"profitPerce
+trt 2 trades
+  2026-12-15T05:30:42.2+00:00 2026-12-20T10:52:42.644+00:00 buy in=0.2 out=25276.38401780263 leg= meta={"factors":{"trendFactors":{"age":0.05333333333333334,"fdv":18.507653424,"tvl":0,"chg3Pct":85.15,"chg5Pct":218.42,"holders":45,"trendCV":0.2986060262656033,"buyCount":45,"buyPrice":0,"chg10Pct":218.42,"chg30Pct":218.42,"
+  2026-12-15T05:35:21+00:00 2026-12-20T10:52:43.556+00:00 sell in=25276.38401780263 out=0.6334230136388407 leg= meta={"buyPrice":0.000007912524190926054,"signalId":"b75161c7-407a-4893-aff0-1da30f561907","cardTrade":{"after":0,"cards":4,"before":4},"loopCount":3334,"timestamp":"2026-12-15T05:35:21.000Z","holdDuration":278.8,"profitPerce
+
+### 0x8b6d5dbb293f84f2332f1fa5c1a4cc5c63de7777
+ctl 2 trades
+  2026-12-10T04:16:10.75+00:00 2026-12-20T10:44:30.687+00:00 buy in=0.2 out=30945.56359318578 leg= meta={"factors":{"trendFactors":{"age":0.17916666666666667,"fdv":14.35196194,"tvl":0,"chg3Pct":-13.19,"chg5Pct":6.31,"holders":38,"trendCV":0.08249842954233673,"buyCount":43,"buyPrice":0,"chg10Pct":146.92,"chg30Pct":146.92,"c
+  2026-12-10T04:23:44+00:00 2026-12-20T10:44:31.444+00:00 sell in=30945.56359318578 out=0.39596177963649243 leg= meta={"buyPrice":0.000006462961949222345,"signalId":"6693656e-dafa-4882-9216-c673edd308e6","cardTrade":{"after":0,"cards":4,"before":4},"loopCount":330,"timestamp":"2026-12-10T04:23:44.000Z","holdDuration":453.25,"profitPerce
+trt 3 trades
+  2026-12-10T04:16:04.45+00:00 2026-12-20T10:55:13.418+00:00 buy in=0.2 out=36304.09763617133 leg= meta={"factors":{"trendFactors":{"age":0.07416666666666667,"fdv":12.233592895000001,"tvl":0,"chg3Pct":25.63,"chg5Pct":110.48,"holders":24,"buyCount":24,"buyPrice":0,"chg10Pct":110.48,"chg30Pct":110.48,"chg60Pct":110.48,"platf
+  2026-12-10T04:16:08+00:00 2026-12-20T10:55:13.433+00:00 sell in=9076.024409042833 out=0.06756968278614603 leg= meta={"buyPrice":0.000005509020001112255,"signalId":"f66e1e04-c8de-41ef-8358-d8a9f90af662","cardTrade":{"after":3,"cards":1,"before":4},"loopCount":315,"timestamp":"2026-12-10T04:16:08.000Z","holdDuration":3.55,"profitPercent
+  2026-12-10T04:23:44+00:00 2026-12-20T10:55:14.312+00:00 sell in=27228.073227128498 out=0.3483948934593188 leg= meta={"buyPrice":0.000005509020001112255,"signalId":"05e23e94-b56c-43bc-bb3f-ee564eeb4ab8","cardTrade":{"after":0,"cards":3,"before":3},"loopCount":330,"timestamp":"2026-12-10T04:23:44.000Z","holdDuration":459.55,"profitPerce

@@ -1,0 +1,21 @@
+{
+  "errorCount": 0,
+  "writeFailCount": 0,
+  "gateExceptionCount": 0,
+  "buySignalUnmatched": 0,
+  "note": "Fresh same-tree A/B: control 5cf44538 PT281/FP141/v175 (w2b/w3b replaced after 10:43:40-52Z Supabase fetch.transient blip); treatment 5ff977ba PT282/FP141/v175. All 10 clean runs RC=0 ERROR=0 WRITE_FAIL=0 GATE_EXC=0. preFilterSkipped/faPruned identical per window. versions verified in done files.",
+  "control": [
+    {"window":"w0","exp":"02512262-cec9-4bcc-9850-9500d1761d87","error":0,"writeFail":0,"gateExc":0,"preFilterSkipped":28283,"faPruned":20626},
+    {"window":"w1","exp":"9d2766b2-0060-43ee-a114-00e6c83bfce9","error":0,"writeFail":0,"gateExc":0,"preFilterSkipped":33784,"faPruned":24066},
+    {"window":"w2","exp":"2335c78b-d2bb-4920-b1fb-f49166014161","error":0,"writeFail":0,"gateExc":0,"preFilterSkipped":43441,"faPruned":28011},
+    {"window":"w3","exp":"bd51ccd9-eb5d-4a87-b581-ac1603fdf415","error":0,"writeFail":0,"gateExc":0,"preFilterSkipped":36382,"faPruned":26060},
+    {"window":"w4","exp":"75a6b3f9-d4fb-4ac4-81fc-247004aaa98a","error":0,"writeFail":0,"gateExc":0,"preFilterSkipped":31891,"faPruned":23217}
+  ],
+  "treatment": [
+    {"window":"w0","exp":"87be5637-d489-42d4-8597-1ce38926d510","error":0,"writeFail":0,"gateExc":0,"preFilterSkipped":28283,"faPruned":20626},
+    {"window":"w1","exp":"d7b6cf3b-8449-43f9-a37f-31a482b84101","error":0,"writeFail":0,"gateExc":0,"preFilterSkipped":33784,"faPruned":24066},
+    {"window":"w2","exp":"60579609-e2e3-458d-b7b9-d2c78eb427c2","error":0,"writeFail":0,"gateExc":0,"preFilterSkipped":43441,"faPruned":28011},
+    {"window":"w3","exp":"ec4aa1c0-b2c3-4d1f-99a2-03255b73b8f0","error":0,"writeFail":0,"gateExc":0,"preFilterSkipped":36382,"faPruned":26060},
+    {"window":"w4","exp":"1ec9b839-7d79-4254-ad87-21c3bac7a871","error":0,"writeFail":0,"gateExc":0,"preFilterSkipped":31891,"faPruned":23217}
+  ]
+}

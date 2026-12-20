@@ -1,0 +1,35 @@
+{
+  "schemaVersion": 1,
+  "agent": "loop-onchain-skeptic",
+  "runId": "loop-20261220-1035Z",
+  "stage": "pre_ab",
+  "proposalId": "P-20261220-3",
+  "verdict": "approve_for_ab",
+  "flags": [
+    "thin_sample",
+    "recent_thin_sample",
+    "tail_dependent",
+    "multiple_testing",
+    "mechanism_weak",
+    "other:prior_keep_GD-IP-6_scope_early_confirm_only",
+    "other:w0_tail_and_signal_to_trade_conversion",
+    "other:golden_claim_minor_mismatch",
+    "condition:ab_same_tree_fresh_control_no_t430_reuse",
+    "condition:post_ab_ex_top2_actual_release_and_w1_nonregression"
+  ],
+  "summary": "机制可理解且属校准迁移错误：mm_early_low_exact_sell（exactRoundTripSellSharePct<20 拒，FA fire 帧既有键）是 T337 只在 mm_early_confirm 早买帧上校准并落地的保护臂（T337 三窗引擎 A/B ΔROI +1.09pt），T429 新增 mm_early_organic_momentum 时把九条早买保护臂整组复制进其 policy，未按有机强动能新类型校准；T430 五窗基线（PT281/FP141/v175，organic 已实跑 99 回合 43.4%/ROI 17.8%）逐类型复核显示同臂在 organic 上 sole 拦 34 信号/25 唯一 token：hyp300 +0.199、exTop1 +0.176、exTop2 +0.155、胜率 64.7%、中位 +68.6%、4/5 窗正（w0 +0.20 / w1 +0.18 / w2 +0.32 / w4 +0.16；w3 n2 −0.11），token 级 25 票均值 +82.5%、15/25 胜、exTop2 +52.6%；同臂在 early_confirm 仍强负（sole 34 信号 hyp −0.03、胜率 11.8%、中位 −39.6%）、在 cool_turnover 不稳健（exTop2 −0.031、中位 −23.8%、胜率 33.3%），故只从 organic policy 移除而保留其余两类型是单变量、有数据支持且尊重 0709Z GD-IP-6/OBS-20261220-5 对 early_confirm 的 keep 结论（不是重复已否证方向）。实现仅删 policy 显式激活臂一项（9→8 条，PT281→PT282，其余源码零改动、触发腿/FA 键/age preFilter 零改动），无前视、无新观察键、非阈值扫线，可进入五窗引擎 A/B。但必须注意：①近期样本薄（w0+w1 仅 20 信号/15 token，w3 n2），w0 正均值明显依赖 SPACE SHEEP 两个信号（+477/+389）与 APARTMENT/Djungelskog 两只金狗，w0 中位 −6.3%、胜率 50%（剔 top2 后均值仍正但胜率/中位弱）；②静态 hyp300 是 5 分钟 mark-to-market，34 信号—25 唯一 token 且受 T110 per-token 冷却/发射帽与 BP stuffingOnly 塞单门削减，不能把 +0.2×34=+6.8B 当预期收益，A/B 须以实际新增成交票数、实际回合 ROI/胜率与 ex-top1/ex-top2（再去 3 只金狗）为准；③A/B 必须用同代码树的全新对照（在候选基线 5cf44538 上仅 organic 臂清单 9 vs 8 一行差异；10a0ea60..5cf44538 间已落 cardQuota 等源码改动，不能复用 t430 基线作对照），两臂同窗同激活表/同包/串行 FROZEN，横幅 PT282/FP141/v175 且 organic 臂数 8 vs 9、preFilterSkipped 同值；④“organic 早期卖单原数卖回占比天然低”缺因子分布/作弊对照佐证，静态为 L1 未做置换校准，机制核心仍靠 T337 校准面与逐类型反号，post_ab 若 w0/w1 退化、新增票靠单票或多为弱票应否决（后续可考虑给 organic 单独校阈值而非直接移除）；⑤提案 cost 文案金狗计数不一致（w0 称 5 只却列 6 名，review 仅证 w0 3 只新可召回+w1 3 只），以证据文件与 A/B 实际释放为准；⑥预注册标准中「新增单量合理」应具体化为 w0 实际新增成交票数下限/预期并显式纳入 top5/top10/毕业/大赢家误伤 0 与 w1 不回落。",
+  "requiredChanges": [],
+  "evidenceChecked": [
+    "strategy-loop-runs/loop-20261220-1035Z/proposals/P-20261220-3.json",
+    "strategy-loop-runs/loop-20261220-1035Z/review/early_low_exact_sell_overblocking.json",
+    "git -C /Users/nobody1/Desktop/Codes/richer-js-wt-ptloose diff 5cf44538..5ff977ba -- src/market-analysis/point-type-router.js（仅 policy 删 mm_early_low_exact_sell + PT282 注释/常量；其余经 diff --stat 仅测试版本断言同步）",
+    "git -C /Users/nobody1/Desktop/Codes/richer-js-wt-ptloose diff --stat 5cf44538..5ff977ba（src 仅 point-type-router.js 6 行；53 测试文件均为 PT282/臂清单断言同步）",
+    "git -C /Users/nobody1/Desktop/Codes/richer-js diff --stat 10a0ea60..5cf44538 -- src/ scripts/deploy-trading-strategy.cjs config/（cardQuota 等源码已在候选基上线→对照须同树新建）",
+    "docs/交易策略改进与Case台账.md T337（9488-9535，仅 mm_early_confirm 校准/激活面）、T427（13055-13120，early_confirm 臂静态 any195/primary90/sole50 hyp −3.65/−2.42/−1.09）、T429/续一/ T430（13145-13230，A/B 类型与保护臂清单、t430 五窗结果）",
+    "docs/当前最优买卖策略.md（1199-1203，T337 仅早买确认 policy 激活）",
+    "strategy-loop-runs/loop-20261220-0709Z/improvement-points.json GD-IP-6 与 docs/strategy-loop-backlog.md OBS-20261220-5（keep/不豁免结论针对 T424b early_confirm 全信号池）",
+    "strategy-loop-runs/loop-20261220-1035Z/analysis.json（t430 570 回合 39.65%/+19.8420B/ROI 17.41%；organic 99 回合 17.8%、cool_turnover 33 回合 30.63% 均已在基线激活）",
+    "docs/链上量化交易方法论.md §9.2-§9.4/§10 与 docs/agent-playbooks/loop-onchain-skeptic.md、plugins/strategy-loop/agents/loop-onchain-skeptic.md、plugins/strategy-loop/skills/daily/references/agent-contracts.md"
+  ],
+  "reviewedAt": "2026-12-20T10:38:18Z"
+}
