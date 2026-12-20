@@ -118,7 +118,7 @@ for (const p of [22, 23]) {
 
 console.log('C. 新卖腿 mmInnerTradesExit');
 const EXIT = PACK.sellLegs.find((l) => l.id === 'mmInnerTradesExit');
-ok(!!EXIT && PACK.sellLegs[PACK.sellLegs.length - 1] === EXIT, 'C1 mmInnerTradesExit 追加卖腿数组末位');
+ok(!!EXIT && PACK.sellLegs[PACK.sellLegs.length - 2] === EXIT && PACK.sellLegs[PACK.sellLegs.length - 1].id === 'hhrHardStop12', 'C1 mmInnerTradesExit 追加卖腿数组（P-11 后倒数第二；末位 hhrHardStop12）');
 ok(EXIT.condition === "boughtByPointType == 'market_maker_rhythm_pit' AND sinceLaunchTrades >= 120", 'C2 条件文本');
 ok(EXIT.action === 'sell' && EXIT.cards === 'all' && EXIT.bypassDebounce === true && EXIT.priority === 1
     && EXIT.cooldownSec === 10 && EXIT.maxExecutions === null, 'C3 全清/立即卖/P1/冷却 10s/不限次');
