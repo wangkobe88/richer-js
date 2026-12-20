@@ -25,7 +25,7 @@ function check(name, fn) {
 }
 
 const EXPECTED_AGENTS = [
-  'loop-backtest-runner', 'loop-live-ops', 'loop-golden-dog-analyst', 'loop-pointtype-analyst',
+  'loop-backtest-runner', 'loop-ab-executor', 'loop-live-ops', 'loop-golden-dog-analyst', 'loop-pointtype-analyst',
   'loop-pointtype-designer', 'loop-sell-analyst', 'loop-market-regime-analyst',
   'loop-onchain-skeptic', 'loop-lead',
 ];
@@ -62,11 +62,17 @@ check('agents: 9 个定义文件存在、frontmatter 合法、playbook 链接存
     if (name === 'loop-lead') {
       assert.ok(tools.includes('Edit'), 'loop-lead 可编辑 playbook/backlog');
       assert.ok(tools.includes('Agent'), 'loop-lead 可唤起子 agent');
+      assert.ok(tools.includes('SendMessage') && tools.includes('ListAgents'), 'loop-lead 支持原生消息交互');
+    } else if (name === 'loop-ab-executor') {
+      assert.ok(tools.includes('Edit'), 'loop-ab-executor 可隔离实现提案代码');
+      assert.ok(tools.includes('Bash'), 'loop-ab-executor 运行单测/分支/派发');
+      assert.ok(tools.includes('SendMessage') && tools.includes('ListAgents'), 'loop-ab-executor 支持原生消息交互');
     } else {
       assert.ok(!tools.includes('Edit'), `${name}: 分析/执行类不授予 Edit`);
+      assert.ok(tools.includes('SendMessage') && tools.includes('ListAgents'), `${name}: v0.2.13 支持消息交互`);
     }
   }
-  for (const f of ['README.md', 'loop-backtest-runner.md', 'loop-live-ops.md', 'loop-golden-dog-analyst.md',
+  for (const f of ['README.md', 'loop-backtest-runner.md', 'loop-ab-executor.md', 'loop-live-ops.md', 'loop-golden-dog-analyst.md',
     'loop-pointtype-analyst.md', 'loop-pointtype-designer.md', 'loop-sell-analyst.md',
     'loop-market-regime-analyst.md', 'loop-onchain-skeptic.md', 'loop-lead.md']) {
     assert.ok(fs.existsSync(path.join(ROOT, 'docs/agent-playbooks', f)), `playbook ${f}`);
@@ -86,7 +92,7 @@ check('docs/config: SKILL/契约/配置/plugin.json 接线一致', () => {
   const cfg = JSON.parse(fs.readFileSync(path.join(PLUGIN, 'config.default.json'), 'utf8'));
   assert.ok(cfg.team && cfg.team.enabled === true);
   assert.deepStrictEqual(cfg.team.coreAgents.slice().sort(), [
-    'loop-backtest-runner', 'loop-golden-dog-analyst', 'loop-onchain-skeptic',
+    'loop-backtest-runner', 'loop-ab-executor', 'loop-golden-dog-analyst', 'loop-onchain-skeptic',
     'loop-pointtype-analyst', 'loop-lead',
   ].sort());
   assert.strictEqual(cfg.team.skeptic.required, true);
@@ -94,7 +100,7 @@ check('docs/config: SKILL/契约/配置/plugin.json 接线一致', () => {
   assert.strictEqual(cfg.team.liveOps.autoExecute, false);
   assert.strictEqual(cfg.autoDecision.autoRestartLive, false);
   const pj = JSON.parse(fs.readFileSync(path.join(PLUGIN, '.claude-plugin/plugin.json'), 'utf8'));
-  assert.strictEqual(pj.version, '0.2.12');
+  assert.strictEqual(pj.version, '0.2.13');
   assert.ok(cfg.run.abRoundsPerRun && cfg.run.abRoundsPerRun.min === 3 && cfg.run.abRoundsPerRun.max === 5, '每轮 3-5 个 A/B');
   assert.strictEqual(cfg.run.stateDir, 'strategy-loop-runs');
   assert.ok(cfg.team.lead && cfg.team.lead.enabled === true && cfg.team.lead.wakeAgents === true);

@@ -31,3 +31,9 @@
 ## 经验记录
 
 - 2026-12-20 回测并发化 A：`MAX_CONCURRENT=1` 是旧写缓冲的无奈（`t432ctl` 并发 2 时 3/5 任务因 `_batchSignalUpdates` 无并发帽一次性打 200~480 条 PATCH 触发 `fetch failed`，ERROR=17/21/74 判失败）。`BacktestWriteBuffer` 已改为信号更新有界并发 8 + 瞬断退避重试；并发 2（配置缺省）恢复启用，**所有臂合并进一次 runner 调用**，上限 3。
+
+## 团队协作与消息总线（v0.2.13）
+
+- 接受 Lead / 消息总线的 `task_assign` / `review_request` / `ab_request` / `rework_request`；开始时 `team-bus inbox --run-dir "$RUN_DIR" --agent <role> --json` 并 `ack`。
+- 完成后用原生 `SendMessage` 与 `team-bus send --from <role> --to loop-lead --type <proposal_ready|review_result|ab_result|status|blocker> --payload-file <输出文件>` 双通道通知 Lead（及请求方）；关键结果同时落契约输出文件。
+- 需要澄清发 `question` 给 Lead；阻塞发 `blocker`；不要等主会话转发。Lead 用 `team-loop.cjs tick` 驱动下一动作。

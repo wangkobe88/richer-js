@@ -42,3 +42,9 @@
 - [2026-12-20] [loop-20261220-0709Z] 放行带（ADDED）整体期望必须与「金狗子集」一起报：GD-P-1 的 4 只金狗 +4.85% 看似正，但 30 只非金狗 −2.85%、整带 34 只 −1.95%；金狗是放行带里的小子集，不能作为放宽依据。
 
 - [2026-12-20] [loop-20261220-1130Z] 报告呈现与 skeptic 哲学：每条 improvementIdeas 尽量带 factorMeaning/changeExplanation；不要因样本薄/未做置换把可解释门控直接 rejected，列 candidate/backlog 交 A/B 验证。本轮 4 类型全覆盖（320/295/317/296 键，improvementIdeas 157/286/305/282），P1~P5 进入 skeptic。
+
+## 团队协作与消息总线（v0.2.13）
+
+- 接受 Lead / 消息总线的 `task_assign` / `review_request` / `ab_request` / `rework_request`；开始时 `team-bus inbox --run-dir "$RUN_DIR" --agent <role> --json` 并 `ack`。
+- 完成后用原生 `SendMessage` 与 `team-bus send --from <role> --to loop-lead --type <proposal_ready|review_result|ab_result|status|blocker> --payload-file <输出文件>` 双通道通知 Lead（及请求方）；关键结果同时落契约输出文件。
+- 需要澄清发 `question` 给 Lead；阻塞发 `blocker`；不要等主会话转发。Lead 用 `team-loop.cjs tick` 驱动下一动作。

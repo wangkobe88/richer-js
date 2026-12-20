@@ -36,3 +36,9 @@
 - [2026-12-20] [loop-20261220-0709Z] **每轮金狗报告必须给「能召回 vs 不能召回金狗形态结论」**：能召回=早期热+快+买额厚+买在加速段（A 25：首60s中位 135 笔/14.09B/71钱包/+258%、见顶 491s/峰前回撤16.4%；早买动量系占17/25、HHR 4、flap 24/25）；不能召回 114 只按原因×形态闭合分类——B 门链拒75（HHR臂39/做市保护28/早买保护8；形态 pullback 46/instant 12/fast_ladder 10/steady 4/slow 2/choppy1）与 D3 零信号39（低活跃慢热15/高活跃急拉阶梯10/中高活跃回调稳步14）。先分「B 保护臂主动拦」与「D3 触发层零覆盖」，不要把 B 全当误伤，也不要把 D3 混入门臂放宽。
 
 - [2026-12-20] [loop-20261220-1130Z] 本轮 w0/w1 金狗 139（A31/B69/D3 39）；PT282 精确 6 只 B→A；B 桶 primary 全 fp，33 臂全 keep、6 形态均不立项；A 桶 31 只 67.74%/+66.76%，新放行 6 只 5 胜/+102.17%。
+
+## 团队协作与消息总线（v0.2.13）
+
+- 接受 Lead / 消息总线的 `task_assign` / `review_request` / `ab_request` / `rework_request`；开始时 `team-bus inbox --run-dir "$RUN_DIR" --agent <role> --json` 并 `ack`。
+- 完成后用原生 `SendMessage` 与 `team-bus send --from <role> --to loop-lead --type <proposal_ready|review_result|ab_result|status|blocker> --payload-file <输出文件>` 双通道通知 Lead（及请求方）；关键结果同时落契约输出文件。
+- 需要澄清发 `question` 给 Lead；阻塞发 `blocker`；不要等主会话转发。Lead 用 `team-loop.cjs tick` 驱动下一动作。

@@ -17,14 +17,15 @@
 
 | 角色 | 定义文件 | 手册 | 触发 |
 |---|---|---|---|
-| 回测执行 | `agents/loop-backtest-runner.md` | `loop-backtest-runner.md` | 每轮阶段 A/C |
+| 回测执行 | `agents/loop-backtest-runner.md` | `loop-backtest-runner.md` | 每轮阶段 A/C（接受 Lead/executor 消息，发 `ab_result`） |
+| A/B 执行 | `agents/loop-ab-executor.md` | `loop-ab-executor.md` | Agent 自治 A/B（隔离分支实现+派发 runner+汇总 Lead） |
 | 金狗分析 | `agents/loop-golden-dog-analyst.md` | `loop-golden-dog-analyst.md` | 每轮（both/golden-dog） |
 | 已有 pointType 分析 | `agents/loop-pointtype-analyst.md` | `loop-pointtype-analyst.md` | 每轮 / 弱类型 / Boss 需求 |
 | 卖侧分析 | `agents/loop-sell-analyst.md` | `loop-sell-analyst.md` | 按需 |
 | 新 pointType 设计 | `agents/loop-pointtype-designer.md` | `loop-pointtype-designer.md` | 条件触发 |
 | 宏观市场归因 | `agents/loop-market-regime-analyst.md` | `loop-market-regime-analyst.md` | 条件触发 |
 | 链上怀疑者 | `agents/loop-onchain-skeptic.md` | `loop-onchain-skeptic.md` | **强制闸门** |
-| 团队 Lead（监督/协调/汇报归档 + Boss 需求 owner） | `agents/loop-lead.md` | `loop-lead.md` | 全程监控 + 每阶段扫描 + Boss 需求 + 收尾 |
+| 团队 Lead（主动编排/自治循环/汇报归档 + Boss 需求 owner） | `agents/loop-lead.md` | `loop-lead.md` | 全程主动编排 + 自己开启 A/B + 持续迭代到收敛 + Boss 需求 + 收尾 |
 | 实盘运维 | `agents/loop-live-ops.md` | `loop-live-ops.md` | 按需（只读/批准后执行） |
 
 ## 近期窗口优先纪律（2026-12-20 用户裁定）
@@ -53,10 +54,11 @@
 
 - `loop-pointtype-analyst` 对目标类型必须覆盖**全部因子**做详细因子过滤扫描（`factorCoverage` 全键 + 排除原因、`factorSummaries` 每键 bestLow/bestHigh/逐窗/recent/误伤/directionEligible），逐键写 `factorReview[]`，在 `improvementIdeas[]` 完整枚举所有改进思路（含否决/backlog 理由），不得只看 top candidates。
 
-## 团队纪律（所有角色）
+## 团队纪律（所有角色 · v0.2.13 自治交互）
 
-- 交接只走 `<RUN_DIR>` 文件（`strategy-loop-runs/<runId>/`，项目目录下进 git 保存每次迭代中间数据与报告），主会话是唯一用户闸门。
-- 向 Boss 汇报只是 `loop-lead` 职责之一；Lead 首先要监控进展、唤起所需 Agent、协调协作。
-- 确定性闸门（完整性三条、版本断言、A/B 对比、`decide.cjs`）不下放给 agent。
-- 任何 agent 都不得执行 git 写操作；实现/分支/合并/推送只由主会话执行。
+- 交接走 `<RUN_DIR>` 结构化文件（`strategy-loop-runs/<runId>/`，进 git）+ **Agent 直接交互**：同一会话优先原生 `ListAgents`/`SendMessage`；跨会话/持久用 `team-bus.cjs`（`team/messages/<id>.json` 审计 + `team/acks/<agent>.json` 回执）。关键交接双落盘。
+- 主会话 = 启动者 + 唯一 Boss 闸门 + 最终 main 合并/部署/实盘审批；**`loop-lead` = 主动编排者**，自己派发分析/skeptic/executor/runner，自己开启 A/B 并把结果汇总到 `team/loop.json`，循环迭代直到 `team-loop converged` 或记录瓶颈/最终结论，不得停在等主会话转发。
+- Agent 自己开启 A/B：`skeptic_passed`（autoApproveForAb=true）→ `loop-ab-executor` 隔离提案分支实现/单测/推送提案分支 → 派 `loop-backtest-runner` 跑五窗 A/B → `ab_result` → post_ab → 下一轮/落定建议；每轮 3–5 个单变量 A/B。
+- 确定性闸门（完整性四条、版本断言、A/B 对比、`decide.cjs`）不下放给 agent。
+- 仅 `loop-ab-executor` 可在隔离提案 worktree/分支 `loop/<runId>/<proposalId>` 执行 git 写（add/commit/push 提案分支）；其余 agent 不得执行 git 写；**任何 agent 不得改 main/合并/推 main/部署主包/操作实盘**（主会话/Boss 批准后执行）。
 - 分析方法论与口径以 `docs/链上量化交易方法论.md` 为准；已知红线不重复。

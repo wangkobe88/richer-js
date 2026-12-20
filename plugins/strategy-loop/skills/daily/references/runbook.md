@@ -274,9 +274,38 @@ Lead 先读取 `state.json` 与全部 run 产物，写 `<RUN_DIR>/lead/status.js
 - A/B 逐窗与总体、完整性；
 - 决策结果与下一步。
 
-## Agent Team 交接补充（v0.2.0；v0.2.6 起 Lead + 迭代归档）
+## Agent Team 交接补充（v0.2.0；v0.2.6 起 Lead + 迭代归档；v0.2.13 起自治交互）
 
 交接文件形状与提案状态机见 `agent-contracts.md`；本节点只列新增操作命令。
+
+### Agent 间交互与自治 A/B 循环（v0.2.13，2026-12-20 用户要求）
+
+```bash
+# 1) Lead 初始化
+mkdir -p "$RUN_DIR/team"
+node plugins/strategy-loop/scripts/team-bus.cjs init --run-dir "$RUN_DIR"
+node plugins/strategy-loop/scripts/team-loop.cjs init --run-dir "$RUN_DIR" --run-id "$RUN_ID" --mode interactive
+# 2) Lead 消息交互（同会话也可用原生 ListAgents/SendMessage，双通道留痕）
+node plugins/strategy-loop/scripts/team-bus.cjs send --run-dir "$RUN_DIR" --from loop-lead --to loop-pointtype-analyst \
+  --type task_assign --subject "分析 <type>" --payload-file <task.json>
+node plugins/strategy-loop/scripts/team-bus.cjs inbox --run-dir "$RUN_DIR" --agent loop-lead --json
+node plugins/strategy-loop/scripts/team-bus.cjs wait --run-dir "$RUN_DIR" --agent loop-lead --timeout-sec 300 --json
+# 3) Lead 每次醒来按 nextActions 派发，持续迭代到收敛
+node plugins/strategy-loop/scripts/team-loop.cjs tick --run-dir "$RUN_DIR"
+node plugins/strategy-loop/scripts/team-loop.cjs new-round --run-dir "$RUN_DIR" --note "下一轮：..."
+node plugins/strategy-loop/scripts/team-loop.cjs set-bottleneck --run-dir "$RUN_DIR" --evidence "..."
+node plugins/strategy-loop/scripts/team-loop.cjs set-final --run-dir "$RUN_DIR" --conclusion "最终结论..."
+node plugins/strategy-loop/scripts/team-loop.cjs converged --run-dir "$RUN_DIR"   # exit 0=已收敛
+# 4) Lead -> loop-ab-executor（实现+单测+推提案分支+派发 runner 跑五窗 A/B）
+node plugins/strategy-loop/scripts/team-bus.cjs send --run-dir "$RUN_DIR" --from loop-lead --to loop-ab-executor \
+  --type implement_request --subject "A/B <proposalId>" --payload-file <implement-request.json>
+# 5) executor -> loop-backtest-runner -> ab_result -> Lead/skeptic -> post_ab -> 下一轮/落定
+```
+
+- **A/B 主路径（Agent 自主）**：`skeptic_passed` 且 `autoApproveForAb=true` → Lead 自动 `proposal-store transition --to user_approved` → `implement_request` 给 `loop-ab-executor` → executor 隔离 worktree/分支 `loop/<RUN_ID>/<proposalId>` 实现/单测/commit/推提案分支（`branchPushedForExperiment:true`）→ `ab_request` 给 `loop-backtest-runner` → 五窗 A/B → `ab/<proposalId>.json` + `ab_result` → `ab_done` → `review_request` 给 `loop-onchain-skeptic`（post_ab）→ `approve_land`/`revise`/`reject` → 下一轮或最终结论。
+- **权限边界**：仅 `loop-ab-executor` 可在隔离提案分支执行 git 写（add/commit/push 提案分支）；**任何 agent 不得改 main/合并/推 main/部署主包/操作实盘**；主会话按 Boss 批准执行最终合并/部署/实盘变更。
+- **消息类型**：`task_assign/status/proposal_ready/proposal_update/review_request/review_result/ab_request/ab_result/implement_request/implement_result/rework_request/question/answer/blocker/escalation/decision/final_conclusion/converge/note`；详见 `agent-contracts.md`。
+- **收敛**：`team-loop.json` 的 `convergence.converged=true`（全提案终态 / 记录瓶颈 / 达 maxIterations / set-final）后 Lead 写最终报告并通知 main/Boss。
 
 ### 团队 Lead 进展扫描（每阶段完成/异常时派发 `loop-lead`）
 
@@ -359,6 +388,6 @@ ssh ... "cat <WT>/strategy-loop-runs/<RUN_ID>/live-status.json" > strategy-loop-
 - 删除有数据的实验行；改历史 ticks；跳过 DDL 先于代码。
 - 未授权操作实盘 / 自动重启实盘；在测试阶段开真实交易；未经用户在 main 会话明确批准即让 `loop-live-ops` 执行部署/重启/停止/切换。
 - auto 模式绕开 `decide.cjs` 结果自行落定。
-- 任何 agent 执行 git 写操作；skeptic 未 `approve_for_ab` 就实现、未 `approve_land` 就落定（用户显式 override 且写 `overrideReason` 除外）；审批前 push 提案分支。
+- 除 `loop-ab-executor` 在其隔离提案 worktree/分支外，任何 agent 执行 git 写操作；任何 agent 改 main/合并/推 main/部署主包/操作实盘；skeptic 未 `approve_for_ab` 就实现、未 `approve_land` 就落定（用户显式 override 且写 `overrideReason` 除外）；用户/Boss 批准前合并 main 或部署。
 - 把市场截面观察键、买后/卖后信息写成策略条件；让 `loop-market-regime-analyst` 产策略候选。
 - 忽略近期窗口优先：用旧窗收益掩盖 w0/w1 退化，或在 A/B 主表头/候选排序中不列近期窗口证据。

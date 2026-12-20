@@ -26,3 +26,9 @@
 （首轮运行后由 loop-lead 追加）
 
 - [2026-12-20] [loop-20261220-1130Z] 本轮宏观归因表需含五窗 newborn/cohort/流买流卖/青年币收益中位与 p90/死亡率 + w0 分类型盈亏拆解；w0 浅盘低右尾但同窗 organic +27.68%，弱类型败在赢单压缩而非纯退潮；snapshot 有源切换与流量离群污染，只宜作方向性对比，观察键禁入策略。
+
+## 团队协作与消息总线（v0.2.13）
+
+- 接受 Lead / 消息总线的 `task_assign` / `review_request` / `ab_request` / `rework_request`；开始时 `team-bus inbox --run-dir "$RUN_DIR" --agent <role> --json` 并 `ack`。
+- 完成后用原生 `SendMessage` 与 `team-bus send --from <role> --to loop-lead --type <proposal_ready|review_result|ab_result|status|blocker> --payload-file <输出文件>` 双通道通知 Lead（及请求方）；关键结果同时落契约输出文件。
+- 需要澄清发 `question` 给 Lead；阻塞发 `blocker`；不要等主会话转发。Lead 用 `team-loop.cjs tick` 驱动下一动作。

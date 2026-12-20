@@ -1,10 +1,43 @@
-# Agent Team 交接契约（strategy-loop 2.0）
+# Agent Team 交接契约（strategy-loop 2.0 · v0.2.13 自治交互版）
 
-主会话 = 编排者 + 唯一用户闸门。各 subagent 上下文互相隔离、不能直接对话，全部通过 `RUN_DIR`
-（`strategy-loop-runs/<runId>/`，项目目录下进 git，保存每次迭代中间数据与最终报告）的结构化文件交接。主会话在 brief 里传：
-`RUN_DIR`（绝对路径）、`runId`、角色任务、输入文件路径；agent 只写自己契约规定的输出文件，
-不得超出写范围（`live-ops` 获批执行例外见下）。**所有 agent 不得执行 git 写操作**
-（add/commit/checkout/branch/merge/push）——实现、分支、合并、推送只由主会话执行。
+主会话 = 启动者 + 用户/Boss 闸门 + 最终 main 合并/部署/实盘审批执行者；**`loop-lead` = 团队主动编排者**。各 subagent 通过 `RUN_DIR`（`strategy-loop-runs/<runId>/`，项目目录下进 git，保存每次迭代中间数据与最终报告）的结构化文件交接，并可**直接交互**（v0.2.13 新增，2026-12-20 用户要求）：
+- **原生 Agent Team 消息**：同会话中优先用 `ListAgents` 发现队友、`SendMessage({to, message, summary})` 互发（可发给 `main`、队友名或 agentId）；消息直接进入对方上下文。
+- **文件消息总线（持久/审计/跨会话）**：`node plugins/strategy-loop/scripts/team-bus.cjs ...`，消息原子落 `team/messages/<msgId>.json`，已读回执 `team/acks/<agent>.json`；详见下方「Agent 间交互协议」。关键交接**同时**写消息总线和输出文件，保证可追溯。
+- 主会话/Lead 在 brief 里传：`RUN_DIR`（绝对路径）、`runId`、角色任务、输入文件路径；agent 只写自己契约规定的输出文件/消息，不得超出写范围（`live-ops` 获批执行例外见下）。
+- **git 写权限（v0.2.13 调整）**：除 `loop-ab-executor` 外，所有 agent 不得执行 git 写操作（add/commit/checkout/branch/merge/push）。**`loop-ab-executor` 仅被允许在其隔离提案 worktree/分支 `loop/<runId>/<proposalId>` 执行 add/commit/push 提案分支（`branchPushedForExperiment:true`），严禁改 main、合并 main、推 main、部署主包、操作实盘**；最终合并/部署/实盘仍由主会话在 Boss 批准后执行。
+
+## Agent 间交互协议（v0.2.13，2026-12-20 用户要求）
+
+**消息类型**：`task_assign | status | proposal_ready | proposal_update | review_request | review_result | ab_request | ab_result | implement_request | implement_result | rework_request | question | answer | blocker | escalation | decision | final_conclusion | converge | note`。
+**消息信封**：`{schemaVersion:1, id, runId, createdAt, from, to, type, priority, subject, body, payload, threadId, replyTo}`；`to` 可为 agent 名或 `all`。
+**目录**：`<RUN_DIR>/team/messages/<msgId>.json`（一条一文件原子写）、`<RUN_DIR>/team/acks/<agent>.json`（已读回执）、`<RUN_DIR>/team/loop.json`（Lead 迭代状态）、`<RUN_DIR>/team/ab-request-<proposalId>.json`。
+
+```bash
+BUS="node plugins/strategy-loop/scripts/team-bus.cjs"
+$BUS init --run-dir "$RUN_DIR"
+$BUS send --run-dir "$RUN_DIR" --from loop-lead --to loop-pointtype-analyst --type task_assign \
+  --subject "分析 mm_early_confirm" --body "..." --payload-file /path/task.json
+$BUS inbox --run-dir "$RUN_DIR" --agent loop-pointtype-analyst --json
+$BUS ack --run-dir "$RUN_DIR" --agent loop-pointtype-analyst --msg-id <id>
+$BUS wait --run-dir "$RUN_DIR" --agent loop-lead --timeout-sec 300 --json   # 0=有消息, 2=超时
+$BUS thread --run-dir "$RUN_DIR" --thread <threadId>
+$BUS status --run-dir "$RUN_DIR"
+```
+
+**交互约定**：
+1. 每个 agent 开始时 `inbox` 取未读任务并 `ack`；完成时向 `loop-lead`（或请求方）发结果消息（分析→`proposal_ready`/`review_result`/`status`；skeptic→`review_result`；runner→`ab_result`；executor→`implement_result`/`ab_result`/`rework_result`；阻塞→`blocker`/`escalation`；Lead→`task_assign`/`review_request`/`implement_request`/`ab_request`/`rework_request`/`decision`/`final_conclusion`）。**同名关键交接必须同时落契约输出文件**（`findings/*.json` / `skeptic/*.json` / `ab/*.json` / `proposals/*.json` / `ab-run.json`）。
+2. 需要回复时带 `--reply-to <msgId>`（自动继承 `threadId`）或 `--type answer/status`；等待方用原生 `SendMessage` 或 `wait` 阻塞，不要忙轮询。
+3. `loop-lead` 每轮醒来执行 `node plugins/strategy-loop/scripts/team-loop.cjs tick --run-dir "$RUN_DIR"`，按 `nextActions[]` 发消息/派发；当 `converged=true` 或收到 Boss 决策后 `set-final` 并写最终报告；`new-round` 进入下一轮；`set-bottleneck` 记录瓶颈证据。
+4. 同一个 182 上 A/B 跑批必须串行/合并（见 runbook 阶段 C）；Lead 负责排队，避免多个 executor 同时起跑冲突。
+
+## 自治 A/B 循环契约（`team.autonomousLoop`，v0.2.13）
+
+- **起点**：Lead 收到/生成 `proposals/<id>.json`（`proposed`）→ 发 `review_request` 给 `loop-onchain-skeptic` → 收 `review_result` 后用 `proposal-store.cjs set-skeptic --stage pre_ab` 落状态。
+- **pre_ab `approve_for_ab`**（`skeptic_passed`）：配置 `autoApproveForAb=true`（用户裁定：A/B 是验证必经之路；最终上线由 Boss 决定）→ Lead 自动 `transition --to user_approved`，发 `implement_request` 给 `loop-ab-executor`。
+- **实现与 A/B**：`loop-ab-executor` 建隔离 worktree/分支 `loop/<runId>/<proposalId>`，实现+单测+commit+推提案分支，`transition --to implemented`（带 package），发 `ab_request` 给 `loop-backtest-runner`（或 `Agent` 派发）；runner 按 runbook 阶段 C 跑五窗，写 `ab-run.json` / `ab/<proposalId>.json`，发 `ab_result` 给 Lead/executor。
+- **汇总与终审**：executor/Lead `transition --to ab_done`（patch `{ab}`），发 `review_request` 给 skeptic（post_ab）→ `skeptic/<id>-post.json` → Lead `set-skeptic --stage post_ab`；`approve_land` → Lead 按模式落定或发 `escalation` 给 main/Boss（最终上线实盘由 Boss 决策）；`revise` → 发 `rework_request` 给 executor/分析角色，按 `requiredChanges` 修正后重跑 A/B（post_ab revise 时 Lead/executor 先用 `proposal-store transition --to user_approved --patch '{"package":<新package>,"ab":null,"skepticPostAb":null}'` 重开 A/B，再走 implement→ab_done→post_ab；`ab_done→user_approved` 为 v0.2.13 新增返工转移）；`reject` → 记录否决关闭。
+- **连续迭代**：Lead 每完成一轮用 `team-loop.cjs new-round --note` + 根据 `analysis`/backlog/weak 类型开启下一轮分析→提案→A/B；每轮选 3–5 个最合理提案（`run.abRoundsPerRun`）；直到 `team-loop.cjs converged`（全提案终态 / `set-bottleneck` 记录瓶颈证据 / 达 `maxIterationsPerRun` / `set-final` 最终结论）或发 `escalation` 等 Boss 决策。Lead 必须把最终结论发 `final_conclusion` 给 main/Boss 并写 `<RUN_DIR>/report.md`。
+- **状态与通知**：`team/loop.json` 为机器可读账本；`lead/status.json` / `lead/brief.md` 持续更新并向 main 汇报（每阶段）；`loop-lead` 不得以「等主会话」为由停在半截。
 
 ## 通用 finding 外壳
 
@@ -33,7 +66,8 @@
 
 | agent | 输出文件 | 顶层关键字段 |
 |---|---|---|
-| `loop-backtest-runner` | `baseline-run.json`（阶段 A）/ `ab-run.json`（阶段 C） | `mode:'baseline'\|'ab'`、`commit`、`versions:{pointType,factorPrebuy,sellPointType,packName,packVersion}`、`experiments:{w0..w4}`、`control`/`treatment`（ab）、`integrity:[{windowKey,expId,errorCount,writeFailCount,gateExceptionCount,buySignalUnmatched,bannerOk,statsWritten}]`、`status`、`failure` |
+| `loop-backtest-runner` | `baseline-run.json`（阶段 A）/ `ab-run.json`（阶段 C）/ `ab/<proposalId>.json` | `mode:'baseline'\|'ab'`、`proposalId`、`commit`、`versions:{pointType,factorPrebuy,sellPointType,packName,packVersion}`、`experiments:{w0..w4}`、`control`/`treatment`（ab）、`integrity:[{windowKey,expId,errorCount,writeFailCount,gateExceptionCount,buySignalUnmatched,bannerOk,statsWritten}]`、`status`、`failure`；完成后发 `ab_result` 消息 |
+| `loop-ab-executor` | 提案分支 package + `ab/<proposalId>.json` + `team/messages` 消息 | `proposalId`、`package`（branch/commit/files/unitTests/notPushed:true + `branchPushedForExperiment:true`）、`ab`（overall/recent/windows/integrity）、`implement_result` / `ab_result` / `rework_result` / `blocker` 消息 |
 | `loop-golden-dog-analyst` | `findings/golden-dog.json` + `golden-dog-deep-dive.md` + `golden-block-<wkey>.json` / `golden-shapes-<wkey>.json` | `bCases[]`、`cCases[]`、`d4Cases[]`、`misInjuries[]`、**`goldenDogBlockDetails[]`**（逐只金狗逐信号：primaryGate/primaryArm/blockedGates{arm,label,value,sole}/因子条件与阈值）、**`blockingArmAssessments[]`**（逐臂 verdict keep\|exempt_candidate\|remove_candidate\|needs_evidence + 依据 + 豁免条件 + 是否需 A/B）、**`shapeProfiles[]`**（前 60s + 1m/5m K 线 + 形态）、**`newShapes[]`**（形态描述/代表票/买点前特征/立项判断）、`candidateShapes[]`、`windows` |
 | `loop-pointtype-analyst` | `findings/pointtype-<type>.json` | `type`、`health`、`lossAnatomy`、**`factorScanCoverage`、`factorReview[]`（全扫描键逐键审计）、`excludedFactors[]`、`improvementIdeas[]`（完整改进思路）**、`candidates[]` |
 | `loop-sell-analyst` | `findings/sell.json` | `overall`、`byType[]`、`byLeg[]`、`topSellFly[]`、`topSellMistake[]`、`candidates[]` |
@@ -62,7 +96,7 @@
   1. 每个 pointType 达到较高胜率/收益率，同时兼顾交易次数（逐类型 n/胜率/ROI/recent，弱类型进入优化）；
   2. 近期窗口优先：w0 第一优先，兼顾 w1 与其它窗；**w0 ROI 目标 >10%，理想 20%**；未达目标时迭代必须到达瓶颈——在 `bottleneck{reached:true,evidence:[...]}` 写清已排除方向、剩余可执行假设与需用户裁定项；未达目标且未到瓶颈时必须在 `nextDispatches[]` 安排下一批 Agent 继续迭代，不得收尾；
   3. 根本判据：业务可理解 / 数据支持 / 初步 ROI ≥15% 且召回较多；金狗漏放严重倾向新 pointType 但须盈利。
-- 唤起与协调：Lead 若可用 `Agent` 工具可直接派发 `loop-*`（或 general-purpose 按角色定义）；否则必须把待派发项写入 `nextDispatches[]` 交主会话执行。任何候选必须经 skeptic `pre_ab approve_for_ab` 才可实现、`post_ab approve_land` 才可落定；A/B 完整性四条全 0。
+- 唤起与协调（v0.2.13 升级）：Lead 是**主动编排者**，必须直接用 `Agent` 工具派发 `general-purpose`/各 loop 角色、用原生 `SendMessage`/`ListAgents` + `team-bus.cjs` 与各 agent 交互；通过 `team-loop.cjs tick` 驱动 `nextActions` 并持续推进/返工/迭代到 `converged`（`team/loop.json`），不得仅写 `nextDispatches` 等主会话执行；主会话只处理 `escalation`/Boss 决策与最终 main 合并/部署/实盘。任何候选必须经 skeptic `pre_ab approve_for_ab` 才可实现、`post_ab approve_land` 才可落定；A/B 完整性四条全 0。A/B 由 Lead 派 `loop-ab-executor` 自主开启并汇总结果给 Lead（每轮 3–5 个，`run.abRoundsPerRun`）。
 - 下一阶段策略（必交）：`<RUN_DIR>/next-strategy.md` 与 `lead/status.json.nextStrategy`：按 `config.pointTypes.cardQuota`（1=全额、0.5=半额；不激活用 `active:false`）给每个 pointType 归类——全窗糟糕→不激活；只有前期好近窗差→半额；近窗好→全额；附各窗 n/胜率/ROI 依据、预期组合效果与 clone 参数。
 - 写范围：`<RUN_DIR>/lead/*`、`<RUN_DIR>/report.md`、`<RUN_DIR>/improvement-points.md`、`<RUN_DIR>/next-strategy.md`、`<RUN_DIR>/proposals/<id>.md`、`docs/strategy-loop-backlog.md`、`docs/agent-playbooks/*.md`；不改策略代码/注册表/策略包/台账/库，不执行 git 写操作。
 
@@ -162,9 +196,9 @@ node plugins/strategy-loop/scripts/proposal-store.cjs validate --file <p.json>
 
 ## 分支代码包规则
 
-- 每提案从 `main` 拉独立分支 `loop/<runId>/<proposalId>`（在独立 worktree 实现，主工作区保持干净）。
-- 提交代码 + 零 DB 零网络单测，**不 push、不部署**；`package.commit` 记录提交 sha。
-- 用户审批（`interactive` / 用户指令）后才由主会话合并回 `main`、push、按 runbook 阶段 D 部署。
+- 每提案从 `main`（或 Lead 指定的基准提交）拉独立分支 `loop/<runId>/<proposalId>`（在独立 worktree 实现，主工作区保持干净）。
+- 提交代码 + 零 DB 零网络单测；**`loop-ab-executor` 可推送提案分支供 182 跑 A/B（`branchPushedForExperiment:true`），但不得合并 main/推 main/部署主包/操作实盘**；`package.commit` 记录提交 sha。
+- 最终落定：Boss/主会话批准后由主会话合并回 `main`、push、按 runbook 阶段 D 部署；`loop-ab-executor` 不执行这一步。
 - 多提案并存时分支互不干扰；被否决的提案分支保留或由用户决定是否删除（不由 agent 删除）。
 
 ## live-ops 审批边界

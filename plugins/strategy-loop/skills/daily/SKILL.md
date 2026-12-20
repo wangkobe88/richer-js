@@ -6,9 +6,9 @@ argument-hint: "[--mode propose|interactive|auto] [--entry both|backtest|golden-
 
 # 每日链上策略研究闭环（daily · Agent Team 2.0）
 
-你是本闭环的**编排者 + 唯一用户闸门**。所有阶段闸门与用户交互由你负责；分析与重活派发给插件 subagent（Agent 工具，名称见可用列表 `loop-*`，插件命名空间下可能显示为 `strategy-loop:loop-*`），通过 `<RUN_DIR>` 文件交接（`strategy-loop-runs/<runId>/`，项目目录下进 git 保存每次迭代的中间数据与最终报告）。
+你是本闭环的**启动者 + 唯一用户/Boss 闸门 + 最终合并/部署/实盘审批执行者（v0.2.13）**。分析与重活派发给插件 subagent（Agent 工具，名称见可用列表 `loop-*`，插件命名空间下可能显示为 `strategy-loop:loop-*`），通过 `<RUN_DIR>` 结构化文件 + **Agent 直接交互（原生 `SendMessage`/`ListAgents` + 文件消息总线 `team-bus.cjs`）**交接（`strategy-loop-runs/<runId>/`，项目目录下进 git 保存每次迭代的中间数据与最终报告）。
 
-**`loop-lead` = 团队 Lead（原监督员/汇报归档员升级）**：报给 Boss 只是其职责之一；它监控整轮进展、识别缺口与阻塞、按依赖唤起所需 Agent、协调交接与返工，并对齐迭代目标（见 §0.2）。主会话应在每阶段完成/异常时派发 Lead 扫描（或按 Lead 的 `lead/status.json` `nextDispatches[]` 唤起对应 Agent）。
+**`loop-lead` = 团队 Lead / 主动编排者（v0.2.13 升级）**：报给 Boss 只是其职责之一；它监控整轮进展、识别缺口与阻塞、**直接与各 Agent 交互**、用 `team-loop.cjs` 驱动自治循环，**自己开启 A/B（派 `loop-ab-executor` → `loop-backtest-runner`）并把结果汇总、持续迭代到最终结论**，只在需要 Boss 裁定/最终 main 合并部署时向你发 `escalation`（见 §0.1b / §0.2）。主会话启动 Lead 后即可进入等待/响应模式，不必逐条转发。
 
 先读：
 
@@ -37,6 +37,7 @@ argument-hint: "[--mode propose|interactive|auto] [--entry both|backtest|golden-
 | 角色 | 触发 | 产物（`<RUN_DIR>/` 下） |
 |---|---|---|
 | `loop-backtest-runner` | 每轮阶段 A / 阶段 C | `baseline-run.json` / `ab-run.json`（+ `analysis.json`、`ctl/trt-summary.json`、`ab.json`） |
+| `loop-ab-executor` | **Agent 自治 A/B**：接收 Lead/消息总线 `implement_request` / `ab_request` / `rework_request` → 隔离分支实现 + 单测 + 推送提案分支 + 派发 runner 跑五窗 A/B + 汇总 `ab_result` 给 Lead/skeptic | `proposals/<id>.json.package`、`ab/<proposalId>.json`、`team/messages` 的 `implement_result` / `ab_result` / `rework_result` |
 | `loop-golden-dog-analyst` | 每轮（both/golden-dog） | `findings/golden-dog.json` |
 | `loop-pointtype-analyst` | 每轮 / 弱类型 / 扫描候选 / Boss 需求 | `findings/pointtype-<type>.json`（全因子审计 `factorCoverage`/`factorReview`/`improvementIdeas`） |
 | `loop-sell-analyst` | 按需（`--with-sell` / 配置 / 用户点名） | `findings/sell.json` |
@@ -52,9 +53,24 @@ argument-hint: "[--mode propose|interactive|auto] [--entry both|backtest|golden-
 - A/B 与决策：`ab.json` 的 `recent` 段为主表头；`autoDecision` 要求近期改善窗数 ≥ `minRecentWindowsImproved`（缺省 2）且近期单窗回落 ≤ `maxRecentWindowRoiDropPt`（缺省 1.5pt）。
 - 汇报：先列 w0/w1 再列总体与旧窗；近期整体负/异常时先做 market-regime 归因再下策略结论。
 
+### 0.1b Agent 间交互与自治 A/B 循环（v0.2.13，2026-12-20 用户要求：Agent 自己开启 A/B → 汇总给 Lead → 持续迭代到最终结论）
+
+**架构升级**：从「主会话逐条转发/手动跑 A/B」升级为「Lead 持续驱动 + Agent 直接交互」：
+- **通信双通道**（`team.communication`）：
+  1. **原生 Agent Team 消息**：同一 Claude Code 会话内优先 `ListAgents` 发现、`SendMessage` 互发（发给 `main` / 队友名 / teammate agentId）；消息自动进入对方上下文；
+  2. **文件消息总线**（跨会话/持久/可审计）：`node plugins/strategy-loop/scripts/team-bus.cjs <init|send|inbox|ack|ack-all|wait|thread|status> --run-dir <RUN_DIR> ...`；消息原子落 `team/messages/<msgId>.json`，已读回执落 `team/acks/<agent>.json`；关键交接**同时落消息总线**留痕。
+  - 消息类型：`task_assign | status | proposal_ready | proposal_update | review_request | review_result | ab_request | ab_result | implement_request | implement_result | rework_request | question | answer | blocker | escalation | decision | final_conclusion | converge | note`；字段 `{id, from, to, type, subject, body, payload, threadId, replyTo, priority}`。
+  - **必须交互的交接点**：分析 agent 完成 → `proposal_ready`/`review_result`/`findings_ready` 发给 `loop-lead`；Lead → 分析/skeptic/executor 发 `task_assign`/`review_request`/`implement_request`/`ab_request`/`rework_request`；executor → Lead `implement_result`/`ab_result`、→ skeptic `review_request`；skeptic → Lead/executor `review_result`；Lead 最终 → `main`/Boss `final_conclusion`。
+- **Lead 自治循环**（`team.autonomousLoop` + `scripts/team-loop.cjs`）：
+  - Lead 不再只写 `nextDispatches` 等主会话执行：**Lead 是主动编排者**，可直接用 `Agent` 工具派发 `general-purpose`/对应 playbook 子 agent，用 `SendMessage`/`team-bus` 与其交互并等待结果；主会话只负责启动 Lead、处理 `escalation`/Boss 裁定、最终 main 合并/部署/实盘审批。
+  - 循环状态账本 `team/loop.json`（`team-loop.cjs init/tick/new-round/set-bottleneck/set-final/converged`）：每次醒来 `team-loop tick` 计算 `nextActions[]`（skeptic_pre_ab / approve_for_ab / implement_and_ab / run_ab / skeptic_post_ab / apply_post_ab / decide_landing / rework_and_resubmit / rework_and_reab / record_ab_done），Lead 按 nextActions 发消息/派发并等待，再 tick，直到 `converged=true`（全部提案终态 / 记录瓶颈 / 达 maxIterations / `set-final` 最终结论）。
+  - **Agent 自己开启 A/B**：`skeptic_passed` 且配置 `autoApproveForAb=true`（依据用户裁定：提案=待验证设想、A/B 为验证必经之路、可改代码）→ Lead 自动推进 `user_approved` 并派 `loop-ab-executor`；executor 在隔离分支 `loop/<runId>/<proposalId>` 实现+单测+推候选分支，派发 `loop-backtest-runner` 跑五窗 A/B，写 `ab/<proposalId>.json`，通知 Lead/skeptic；Lead 收集结果 → post_ab → 下一步/下一轮。**最终上线实盘与否仍由 Boss 决策；合并 main/部署主包/重启实盘不由 agent 执行。**
+  - 每轮 A/B 选择 3–5 个最合理提案（`run.abRoundsPerRun`）；Lead 根据 A/B/post_ab 结果自动进入下一轮（`team-loop new-round` + 派分析/backlog 候选）直到目标达成/瓶颈/最终结论。
+  - 启动方式：主会话先初始化 `team-loop.cjs init` 与 `team-bus.cjs init`，派发 `loop-lead`（prompt 写明 `RUN_DIR`、runId、`--mode`、`--anchor` 等）后进入等待；Lead 用 `team-bus wait --agent loop-lead --timeout-sec 300` 阻塞等待消息，用 `SendMessage` 向 main 汇报阶段；需要用户决策时发 `escalation` 给 main 并置 `loop.json` 相应状态。
+
 ### 0.2 Lead 与迭代目标（2026-12-20 用户裁定，Lead 必须深刻理解）
 
-- **`loop-lead` 是团队 Lead**：总目标是**优化交易策略直到达成目标，或者至少达到瓶颈，并制订下一个阶段的交易策略**。向 Boss 汇报只是职责之一；核心职责是**监控整个进展、唤起需要的 Agent、协调 Agent 之间的协作**（缺口/阻塞/返工/强制闸门），并把每一轮进展与目标差距持续写入 `<RUN_DIR>/lead/status.json`（含 `nextDispatches[]` 与 `bossSummary`）。
+- **`loop-lead` 是团队 Lead（主动编排者，v0.2.13）**：总目标是**优化交易策略直到达成目标，或者至少达到瓶颈，并制订下一个阶段的交易策略**。向 Boss 汇报只是职责之一；核心职责是**监控整个进展、唤起需要的 Agent、协调 Agent 之间的协作、自己开启并持续迭代 A/B 直到最终结论**（缺口/阻塞/返工/强制闸门）：通过 `SendMessage`/`team-bus` 与 `loop-pointtype-analyst` / `loop-golden-dog-analyst` / `loop-sell-analyst` / `loop-market-regime-analyst` / `loop-onchain-skeptic` / `loop-ab-executor` / `loop-backtest-runner` 直接交互；用 `team-loop.cjs tick` 驱动 `nextActions[]`；把每一轮进展与目标差距持续写入 `<RUN_DIR>/lead/status.json`、`<RUN_DIR>/team/loop.json` 与 `lead/brief.md`，并通过 `SendMessage`/`team-bus` 向 main/Boss 汇报。**不得停在只写 nextDispatches 等主会话执行**；只有最终合并 main/部署/实盘操作需主会话或 Boss。
 - **目标 1（pointType 质量）**：系统中的每一个 pointType 达到较高的胜率/收益率，同时兼顾交易次数；不能只靠少数票或极低样本虚高，弱类型必须进入优化/验证闭环。
 - **目标 2（近期窗口优先）**：w0 效果优先级第一，同时兼顾 w1 与其它窗；**w0 的 ROI 需要尽可能达到 10% 以上，理想 20% 以上；如果未达成目标，迭代过程必须到达瓶颈**——Lead 必须在报告/`lead/status.json` 给出明确瓶颈证据（已排除方向、为什么继续无可执行新假设、需要什么新数据/机制/用户裁定），不得停在未达标半成品，也不得用 w2~w4 好数字掩盖 w0。
 - **立项/不成立根本判据**：业务上容易理解（对手盘逻辑）+ 数据支持（近期优先 + 静态 + 五窗引擎 A/B）+ 初步策略有收益且可持续改进到较好状态（**ROI ≥15% 且召回数量较多**）；金狗漏放特别严重时倾向新 pointType 但必须能盈利。新形态不立项必须在报告给逐形态明确证据（`review/shape-viability-evidence.md`）。
@@ -64,7 +80,7 @@ argument-hint: "[--mode propose|interactive|auto] [--entry both|backtest|golden-
 派发规则：
 - 每次派发在 prompt 里写明：`RUN_DIR` 绝对路径、`runId`、任务、输入文件路径、输出文件路径、`docs/agent-playbooks/<role>.md` 路径。
 - 阶段 A 完成后，`loop-pointtype-analyst` 与 `loop-golden-dog-analyst` 可同一消息并行派发；`loop-sell-analyst` / `loop-market-regime-analyst` / `loop-pointtype-designer` 按条件补充派发。
-- 所有 agent 只写各自契约文件（`loop-lead` 另可写 backlog/playbook）；**git 提交/分支/合并/推送只由主会话执行**。
+- 所有 agent 只写各自契约文件（`loop-lead` 另可写 backlog/playbook）；**仅 `loop-ab-executor` 可在其隔离提案 worktree/分支 `loop/<runId>/<proposalId>` 执行 git 写（add/commit/push 提案分支），不得改 main/合并/推 main/部署主包/操作实盘**；其余 agent 不执行 git 写；最终 main 合并/部署/实盘由主会话或 Boss 执行。
 - 任何候选在进入实现前必须得到 `loop-onchain-skeptic` 的 `pre_ab` 裁决 `approve_for_ab`；A/B 完成后必须得到 `post_ab` 裁决 `approve_land` 才能落定（用户显式 override 例外并写反例档案）。
 - **「提案」与 A/B 的语义（2026-12-20 用户修正）**：提案 = 待验证的改进设想，**不是最终拒绝/不上线的结论**；**五窗引擎 A/B 是验证任何改进思路是否可接受的必经之路**。skeptic `revise` 只表示应按 `requiredChanges` 修正（可以改代码/修改口径）后继续送 A/B，不是终止；只要不是 `reject`（机制完全不可解释/前视/观察键/不可得/明确数据反向），都应按提案实现并跑 A/B。**最终上线实盘与否、上线哪些由 Boss（用户）决策**；实现代码/A/B/数据验证可由闭环自行推进，不得以「propose 模式/待裁定」跳过可解释提案的 A/B。
 - **skeptic 审查哲学（2026-12-20 用户裁定）**：skeptic 只挡「完全无法解释的数据趋势」、前视/观察键、口径/实现错误与已否证无新证据方向；**不得因数据稀疏/样本薄/没做置换/缩量大而单独否决一个机制讲得通的策略**。链上数据稀疏，完全看数据会过拟合；可解释的弱腿门控默认 `approve_for_ab` 交五窗 A/B 验证，发现误伤再去掉。`thin_sample`/`multiple_testing`/`volume_drop` 等只作风险 flags 与 A/B 观察项。
@@ -91,7 +107,7 @@ argument-hint: "[--mode propose|interactive|auto] [--entry both|backtest|golden-
    - 宏观/regime 归因 → `loop-market-regime-analyst`
    - 反伪规律/可行性审查 → `loop-onchain-skeptic`
    - 实盘只读检查/获批处置 → `loop-live-ops`
-   - 无专属角色的任务（代码实现、数据提取、文档、工具开发等）：Lead 写明由主会话或 `general-purpose` 子 agent 承接，给出精确输入/输出/验收标准；**代码修改/合并/推送/部署/实盘操作仍由主会话执行或用户明确批准**（agent 不执行 git 写操作）。
+   - 无专属角色的任务（数据提取、文档、工具开发等）：Lead 写明由主会话或 `general-purpose` 子 agent 承接，给出精确输入/输出/验收标准；**代码修改/分支实现由 Lead 派 `loop-ab-executor` 在隔离提案分支完成（v0.2.13）；合并 main/推送 main/部署主包/实盘操作仍由主会话在用户批准后执行**。
    - 写出 `plan.coordination`：顺序/可并行组/强制闸门/检查点/风险。
 3. **协调与跟踪（Lead 持续动作）**：Lead 可用 `Agent` 工具时直接派发（brief 必含 `RUN_DIR`、runId、需求 ID、任务 ID、输入/输出路径、playbook、验收标准）；不可用时写 `lead/status.json.nextDispatches[]` 交主会话执行。任务状态更新为 `pending/in_progress/blocked/done/rejected`；检查产物是否满足 `acceptanceCriteria` 与契约，不满足就返工；阻塞/需用户裁定写入 `blockers[]` / `decisionsNeeded[]`。**不得丢任务、不得在未验收时标 completed。**
 4. **验收与交付**：Lead 写 `<RUN_DIR>/lead/boss-acceptance.md`（逐条需求→任务→产物证据→pass/fail/待用户裁定→剩余项），更新 `boss-request.json.acceptance` 与 `lead/status.json.bossRequests[]`；把验收结果并入 `report.md` 并在向 Boss 的摘要中先给结论、交付物路径、未决项。若需求只需诊断/人工裁定，也要给出明确业务/数据结论与下一步。
@@ -164,11 +180,11 @@ node "${CLAUDE_PLUGIN_ROOT}/scripts/run-state.cjs" init --run-id <runId> --mode 
 
 ## 6. 第四阶段：实现（分支代码包）与五窗 A/B
 
-1. **分支代码包**：主会话在独立 worktree 从 `main` 拉分支 `loop/<runId>/<proposalId>`，按候选规格实现最小改动（单变量）；写/改零 DB 零网络单测并运行；判据改动确保两层同文、bump 版本；门臂优先现有 FA 键 + policy 显式激活；卖腿按位置 / 确认窗 / 硬出口规则。
-2. 在提案分支提交代码 + 单测（**不 push、不部署**）；用 `proposal-store.cjs transition --to implemented --patch <{package:{...}}>` 写入 `package`（branch/commit/files/diffStat/unitTests/notPushed:true）。
-3. 记录 `CANDIDATE_COMMIT`；在 182 新隔离工作树 checkout 该提交（HEAD 断言 + 版本打印/断言）。
-4. 派发 `loop-backtest-runner`（`mode=ab`，brief 含 RUN_DIR、`CANDIDATE_COMMIT`、对照/实验设计、`--point-types` 等），按 runbook 阶段 C 克隆对照臂与实验臂各 5 条并跑批；主会话核对 `ab-run.json` 完整性 `status=ok` 后落状态 `ab_done`（patch `{ab: <ab.json 内容>}`）。
-5. 派发 `loop-onchain-skeptic`（`stage=post_ab`，输入提案 JSON、`package`、`ab.json`、diff）：用 `proposal-store.cjs set-skeptic --stage post_ab` 写入 `skepticPostAb`。只有 `approve_land` 才能进入落定（或用户明确 override 并写 `overrideReason`）。
+1. **Agent 自治 A/B 主路径（v0.2.13）**：Lead `team-loop tick` 发现 `skeptic_passed`（`autoApproveForAb=true`）→ 自动 `proposal-store transition --to user_approved` → 用 `SendMessage`/`team-bus` 发 `implement_request` 给 `loop-ab-executor`（每轮 3–5 个提案按优先级排队/并行；同一 182 跑批由 runner 合并单批跑）。
+2. **`loop-ab-executor`** 在独立 worktree/分支 `loop/<runId>/<proposalId>` 按候选规格实现最小改动（单变量）；写/改零 DB 零网络单测并运行；判据改动确保两层同文、bump 版本；门臂优先现有 FA 键 + policy 显式激活；卖腿按位置 / 确认窗 / 硬出口规则；在提案分支提交代码 + 单测并推送提案分支（**不合并 main、不部署**），用 `proposal-store.cjs transition --to implemented --patch <{package:{...}}>` 写入 `package`（branch/commit/files/diffStat/unitTests/notPushed:true + `branchPushedForExperiment:true`）；发 `implement_result` 给 Lead。
+3. `loop-ab-executor` 通过 `SendMessage` 或 `team-bus`（`ab_request`）派发 `loop-backtest-runner`（`mode=ab`，brief 含 RUN_DIR、`proposalId`、`treatmentCommit`/`controlCommit`、对照/实验设计、`--point-types` 等）；runner 按 runbook 阶段 C 克隆对照臂与实验臂各 5 条并跑批，核对 `ab-run.json` 完整性 `status=ok` 后写 `ab/<proposalId>.json` 并发 `ab_result` 给 Lead/executor。
+4. `loop-ab-executor`/Lead 将 `ab` 写入提案并 `transition --to ab_done`；发 `review_request` 给 `loop-onchain-skeptic`（`stage=post_ab`，输入提案 JSON、`package`、`ab.json`、diff）；skeptic 写 `skeptic/<proposalId>-post.json` 并发 `review_result` 给 Lead/executor；Lead 用 `proposal-store.cjs set-skeptic --stage post_ab` 写入 `skepticPostAb`。只有 `approve_land` 才能进入落定（或用户明确 override 并写 `overrideReason`）；`revise` → Lead 发 `rework_request` 给 executor/分析角色重新迭代，`reject` → 记录否决关闭。
+5. 兼容路径：主会话/Lead 仍可按同样闸门手动实现与派发；但不得因等待主会话而跳过可解释提案的 A/B 验证。所有中间状态落 `team/loop.json`/`state.json`，每阶段用 `team-loop tick` 收敛。
 
 ## 7. 第五阶段：决策与落定
 
@@ -214,4 +230,4 @@ node "${CLAUDE_PLUGIN_ROOT}/scripts/run-state.cjs" init --run-id <runId> --mode 
 - 不得删除有数据的实验行；不得删除 / 修改 wss_price_ticks 历史。
 - 不得在测试阶段或未授权配置下操作实盘 / 重启实盘；`loop-live-ops` 只能只读监控，处置动作须用户明确批准。
 - 不得在 auto 模式下绕开 `decide.cjs` 的 `reject` / `hold_for_user` 自己拍板落定。
-- 不得让任何 agent 执行 git 写操作；不得在 skeptic 未 `approve_for_ab` 时进入实现、未 `approve_land` 时落定（用户显式 override 除外并留痕）；审批前不得 push 提案分支。
+- 仅 `loop-ab-executor` 可在隔离提案 worktree/分支 `loop/<runId>/<proposalId>` 执行 git 写（add/commit/push 提案分支）；不得让任何 agent 改 main/合并/推 main/部署主包/操作实盘；不得在 skeptic 未 `approve_for_ab` 时进入实现、未 `approve_land` 时落定（用户显式 override 除外并留痕）；用户/Boss 批准前不得合并 main 或部署。

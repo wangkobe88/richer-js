@@ -1,24 +1,30 @@
-# strategy-loop（Claude Code 插件 v0.2.9 · Agent Team）
+# strategy-loop（Claude Code 插件 v0.2.13 · Agent Team 自治交互版）
 
-每日链上策略研究闭环：基于最近 **10 天（5 个连续 48h 窗口）** 跑五窗基线 → 按 pointType 做胜率 / ROI 健康检查（不佳类型自动进入因子过滤分析）→ 结合近期金狗漏买扫描 → 产出策略修改方案 → 交互确认或自动决策 → 五窗 A/B → 落定（代码 / 注册表 / 策略包 / 台账 / 基线）。
+每日链上策略研究闭环：基于最近 **10 天（5 个连续 48h 窗口）** 跑五窗基线 → 按 pointType 做胜率 / ROI 健康检查（不佳类型自动进入因子过滤分析）→ 结合近期金狗漏买扫描 → 产出策略修改方案 → **Agent 自己开启 A/B、互相交互并把结果汇总给 Lead，持续迭代到最终结论** → 落定（代码 / 注册表 / 策略包 / 台账 / 基线）。
 
 ## Agent Team
 
-插件 `agents/` 目录分发 9 个 subagent，由主会话编排、`<RUN_DIR>` 文件交接：
+插件 `agents/` 目录分发 10 个 subagent，由 **Team Lead 主动编排**，支持 **原生 `SendMessage`/`ListAgents` 与文件消息总线 `team-bus.cjs`** 双通道交互、`team-loop.cjs` 自治迭代收敛；`<RUN_DIR>` 结构化文件同样落盘：
 
 | agent | 角色 | 触发 |
 |---|---|---|
-| `loop-backtest-runner` | 182 隔离工作树跑五窗基线 / A/B + 完整性闸门 | 每轮 |
+| `loop-backtest-runner` | 182 隔离工作树跑五窗基线 / A/B + 完整性闸门；接受 Lead/executor 的 `ab_request`，完成后发 `ab_result` | 每轮 |
+| `loop-ab-executor` | **Agent 自主 A/B 执行**：隔离分支实现单变量+单测+推提案分支 → 派发 runner 跑五窗 A/B → 写 `ab/<id>.json` → 发 `ab_result` 给 Lead/skeptic；可响应 `rework_request` 迭代 | skeptic pre_ab 通过后自动派发 |
 | `loop-golden-dog-analyst` | 金狗漏买分桶（B/C/D4）、误伤、候选形态 | 每轮（both/golden-dog） |
 | `loop-pointtype-analyst` | 已有 pointType 全因子过滤扫描（factorCoverage/factorSummaries 逐键覆盖）+ 完整改进思路枚举（improvementIdeas）+ 机制卡候选 | 每轮 / 弱类型 / Boss 需求 |
 | `loop-sell-analyst` | 卖飞 / 卖错 / 回吐 / 终末尖刺 / 回补诊断与卖侧候选 | 按需 |
 | `loop-pointtype-designer` | 新 pointType 设计卡 + 验证计划 | 条件触发 |
 | `loop-market-regime-analyst` | regime 归因与可比性提醒（不产策略条件） | 条件触发 |
 | `loop-onchain-skeptic` | 链上交易者 / 反伪规律审查（**强制闸门** pre_ab + post_ab；只挡无法解释的伪规律/前视/口径错误，薄样本只披露不自动否决） | 必经 |
-| `loop-lead` | **团队 Lead**：全程监控进展 / 唤起与协调 Agent / **承接 Boss 需求（理解→拆解→分工→协调→验收）** / 报告、提案卡、backlog、playbook 经验沉淀 | 全程监控 + 每阶段扫描 + Boss 需求 + 收尾 |
+| `loop-lead` | **团队 Lead（主动编排者）**：全程监控进展 / 与 Agent 直接交互 / **自己派发 A/B 并把结果汇总、循环迭代到最终结论** / **承接 Boss 需求（理解→拆解→分工→协调→验收）** / 报告、提案卡、backlog、playbook 经验沉淀 | 全程监控 + 自治循环 + Boss 需求 + 收尾 |
 | `loop-live-ops` | 实盘健康只读监控 + 批准后执行 | 按需 |
 
-- **团队 Lead（`loop-lead`，2026-12-20 用户裁定）**：**总目标：优化交易策略直到达成目标，或者至少达到瓶颈，并制订下一个阶段的交易策略。** 向 Boss 汇报只是职责之一；核心是监控整个迭代进展、发现缺口/阻塞、按依赖唤起所需 Agent、协调协作，并持续对齐迭代目标——① 每个 pointType 达到较高胜率/收益率并兼顾交易次数；② 近期窗口优先（w0 第一优先，兼顾其它窗），**w0 ROI 目标 >10%、理想 20%，未达成时迭代必须到达瓶颈并给出明确瓶颈证据**。Lead 输出 `lead/status.json`（含 `nextDispatches[]` / `goalMetrics` / `bottleneck` / `nextStrategy` / `decisionsNeeded`）与 `next-strategy.md`。
+- **团队 Lead（`loop-lead`，2026-12-20 用户裁定；v0.2.13 升为主动编排者）**：**总目标：优化交易策略直到达成目标，或者至少达到瓶颈，并制订下一个阶段的交易策略。** 向 Boss 汇报只是职责之一；核心是监控整个迭代进展、发现缺口/阻塞、按依赖唤起所需 Agent、通过消息总线/原生消息与 Agent 直接交互，**自己开启 A/B（派 `loop-ab-executor`）并汇总结果、持续迭代直到 `team-loop.cjs converged` 或记录瓶颈/最终结论**。Lead 输出 `lead/status.json`、`team/loop.json`（含 `nextActions[]` / `goalMetrics` / `bottleneck` / `nextStrategy` / `decisionsNeeded`）、`lead/brief.md` 与 `next-strategy.md`。
+- **Agent 间交互（v0.2.13，2026-12-20 用户要求）**：
+  - 原生通道：同会话内 `ListAgents` + `SendMessage` 直接互发（Lead ↔ analyst ↔ skeptic ↔ executor ↔ runner ↔ main）；
+  - 文件总线：`node plugins/strategy-loop/scripts/team-bus.cjs <init|send|inbox|ack|ack-all|wait|thread|status> --run-dir <RUN_DIR>`（零 DB 零网络；消息原子落 `team/messages/<id>.json`，已读回执 `team/acks/<agent>.json`；`wait` 阻塞等待消息）；
+  - 自治循环：`node plugins/strategy-loop/scripts/team-loop.cjs <init|tick|new-round|set-bottleneck|set-final|converged|status> --run-dir <RUN_DIR>` 读提案/裁决/A-B 产物，产出 `nextActions[]` 与 `convergence`；Lead 每阶段 `tick`、按 `nextActions` 发消息/派发，一轮结束 `new-round`，直到 `converged`；
+  - **Agent 自己开启 A/B**：`skeptic_passed`（`autoApproveForAb=true`，依据用户裁定 A/B 是验证必经之路）→ Lead 发 `implement_request` 给 `loop-ab-executor` → executor 隔离分支实现/单测/推提案分支 → 发 `ab_request` 给 `loop-backtest-runner` → 五窗 A/B → 写 `ab/<id>.json` + `ab_result` 给 Lead/skeptic → post_ab → `approve_land` 决策/ `escalation` 给 Boss / `revise` 发 `rework_request` 继续迭代。每轮 3–5 个单变量 A/B。仅 `loop-ab-executor` 可写提案分支；改 main/合并/部署主包/实盘仍由主会话在 Boss 批准后执行。
 - **pointType 卡牌额度（引擎级，2026-12-20）**：实验配置 `config.pointTypes.cardQuota = {类型 id: 比例(0,1]}`（1=全额、0.5=半额；不激活用 `active:false`）——实盘/虚拟/回测买入金额=perCardBNB×cards×ratio（旧模式 tradeAmount×ratio）；卡账本仍按腿 cards 记，卖腿 cards 比例语义不变；trade metadata 落 `pointTypeCardQuota` 审计；`clone-experiment.cjs --point-type-quota '<json>'` 可写。下一阶段策略按「全窗糟糕→不激活 / 前期好近窗差→半额 / 近窗好→全额」产出 `next-strategy.md`。
 - **Boss 需求承接（2026-12-20 用户要求）**：Agent Team 除常规改进外可接手 Boss 任意需求；`loop-lead` 为唯一需求 owner——先复述/抽取目标、边界、约束、假设与可检验验收标准（`lead/boss-request.json/md`）→ 拆分 `plan.tasks[]`（owner agent、依赖、输入输出、验收标准）→ 用 `Agent` 或 `nextDispatches` 分工协调、跟踪返工 → 写 `lead/boss-acceptance.md` 逐条验收交付；代码/部署/实盘动作仍由主会话或用户明确批准后执行。
 - **pointType 全因子审计（2026-12-20 用户要求）**：`loop-pointtype-analyst` 必须对目标类型覆盖**全部因子**做详细过滤扫描（`analyze-windows.cjs` 输出 `factorCoverage` 全量 scannedKeys + excludedFactors 原因、`factorSummaries` 每键 bestLow/bestHigh 双向最优阈值/逐窗/recent/误伤/directionEligible），逐键写 `factorReview[]`，并在 `improvementIdeas[]` 完整枚举所有改进思路（candidate/backlog/rejected/needs_evidence 全留痕）；不得只看 top candidates。
@@ -103,6 +109,8 @@ claude --plugin-dir ./plugins/strategy-loop
 - `scripts/compare-ab.cjs`：对照 / 实验五窗对比（产出 proposal.ab）。
 - `scripts/decide.cjs`：auto 模式自动决策策略（纯函数）。
 - `scripts/proposal-store.cjs`：提案状态机与形状校验（本地纯函数 + CLI）。
+- `scripts/team-bus.cjs`：Agent 间文件消息总线（发送/收件/已读/等待/线程/状态；零 DB 零网络）。
+- `scripts/team-loop.cjs`：自治迭代循环状态机（tick/nextActions/convergence/bottleneck/finalConclusion）。
 - `scripts/analyze-sell.cjs`：卖侧诊断（182 只读；卖飞/卖错/回吐/终末尖刺/回补）。
 - `scripts/live-status.cjs`：实盘只读健康快照（182；进程锁 / DB live 行 / 日志尾部 / alerts）。
 

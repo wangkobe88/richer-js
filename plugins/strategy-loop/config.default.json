@@ -116,6 +116,7 @@
     "recentWindowPriority": true,
     "coreAgents": [
       "loop-backtest-runner",
+      "loop-ab-executor",
       "loop-golden-dog-analyst",
       "loop-pointtype-analyst",
       "loop-onchain-skeptic",
@@ -191,7 +192,13 @@
             "recentGood": "cardQuota:1（全额）"
           }
         }
-      }
+      },
+      "activeOrchestrator": true,
+      "canSpawnAgents": true,
+      "messageBus": true,
+      "selfDriveAbLoop": true,
+      "statusFile": "lead/status.json",
+      "loopStateFile": "team/loop.json"
     },
     "bossRequests": {
       "enabled": true,
@@ -204,6 +211,83 @@
       ],
       "requiresAcceptanceCriteria": true,
       "note": "Boss 提出的所有需求由 loop-lead 负责理解/拆解/分工/协调/验收（见 SKILL.md §0.3 与 agent-contracts.md）"
+    },
+    "communication": {
+      "enabled": true,
+      "transports": [
+        "native_send_message",
+        "file_bus"
+      ],
+      "busScript": "plugins/strategy-loop/scripts/team-bus.cjs",
+      "dir": "team",
+      "messagesDir": "team/messages",
+      "acksDir": "team/acks",
+      "pollIntervalMs": 500,
+      "waitTimeoutSecDefault": 300,
+      "requireAuditTrail": true,
+      "messageTypes": [
+        "task_assign",
+        "status",
+        "proposal_ready",
+        "proposal_update",
+        "review_request",
+        "review_result",
+        "ab_request",
+        "ab_result",
+        "implement_request",
+        "implement_result",
+        "rework_request",
+        "question",
+        "answer",
+        "blocker",
+        "escalation",
+        "decision",
+        "final_conclusion",
+        "converge",
+        "note"
+      ],
+      "note": "Agent 间交互双通道：同一 Claude Code 会话优先用 ListAgents/SendMessage；跨会话/持久化用 team-bus.cjs 文件总线（所有关键交接同时落 team/messages 可审计）"
+    },
+    "autonomousLoop": {
+      "enabled": true,
+      "loopScript": "plugins/strategy-loop/scripts/team-loop.cjs",
+      "stateFile": "team/loop.json",
+      "leadDrivesAb": true,
+      "allowAgentAbExecution": true,
+      "autoApproveForAb": true,
+      "autoApproveForAbBasis": "user-2026-12-20：提案=待验证设想，A/B 是必经之路，可实现代码并验证；最终上线实盘与否由 Boss 决策",
+      "continueUntilConverged": true,
+      "maxIterationsPerRun": 10,
+      "abRoundsPerRound": {
+        "min": 3,
+        "max": 5
+      },
+      "stopConditions": [
+        "all_proposals_terminal",
+        "bottleneck_recorded",
+        "max_iterations_reached",
+        "final_conclusion_recorded"
+      ],
+      "leadWaitTimeoutSec": 300,
+      "requireFinalConclusion": true,
+      "retainPendingReplies": true
+    },
+    "abExecution": {
+      "ownerAgent": "loop-ab-executor",
+      "runnerAgent": "loop-backtest-runner",
+      "implementInIsolatedWorktree": true,
+      "branchPattern": "loop/<runId>/<proposalId>",
+      "candidateBranchPushForExperiment": true,
+      "mergeToMainBy": "main_session_or_boss",
+      "forbidMainPush": true,
+      "forbidDeployMainPack": true,
+      "forbidLiveOps": true,
+      "resultDir": "ab",
+      "resultMessageTypes": [
+        "implement_result",
+        "ab_result"
+      ],
+      "note": "仅 loop-ab-executor 可创建提案分支、在隔离 worktree 实现并推送提案分支供 182 跑 A/B；不得改 main/合并/部署主包/操作实盘；落定合并与实盘上线仍需 Boss 决策/主会话执行"
     }
   }
 }

@@ -40,7 +40,8 @@ const TRANSITIONS = Object.freeze({
   user_approved: ['implemented', 'abandoned'],
   user_rejected: [],
   implemented: ['ab_done', 'abandoned'],
-  ab_done: ['landed', 'land_rejected'],
+  // v0.2.13：post_ab revise 返工可重新进入 A/B（Lead/executor 清空旧 ab/skepticPostAb 后重跑）
+  ab_done: ['landed', 'land_rejected', 'user_approved', 'abandoned'],
   landed: [],
   land_rejected: [],
   abandoned: [],

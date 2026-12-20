@@ -49,3 +49,9 @@
 - [2026-12-20] [loop-20261220-0709Z] 近期 KEEP 薄样本须做单票剔除与绝对 ROI 检验（剔除 BOME 后近期 KEEP ROI −6.37%/低于链上磨损即不可采信）；阈值紧贴 top 赢家（距 0.0137B）、误伤 bigWinner、贴类整数线、缩量 ≥64%（近期 74%）任一出现即降级或否决。
 - [2026-12-20] [loop-20261220-0709Z] post_ab 终审按预注册标准与反证独立裁定：GD-P-1 预注册近期 ΔROI 负、改善 1/2、overall/HHR 退化、ADDED 广谱负（ex-top1 −3.45%）→ reject；GD-P-2 虽近期 +0.64pt 且无误伤，但 w0 带内 0 信号持平（严格 2/2 未达）、overall +0.07pt、ADDED 9 只 ex-top2 −15.97%（两票依赖）、w3/w4 负 → reject。不因「近窗差倾向接受改进」或「金狗薄样本」忽略 A/B 反证。
 - [2026-12-20] [loop-20261220-0709Z] 金狗放行 A/B 必看「实际放行金狗 ROI + ex-top1/2 + 峰位归因」：放行 4 只金狗若 MFE 足够但被卖腿在起涨前截断（profitLock −30% 回撤），问题在卖侧而非门臂，不得以买门豁免追金狗右尾。
+
+## 团队协作与消息总线（v0.2.13）
+
+- 接受 Lead / 消息总线的 `task_assign` / `review_request` / `ab_request` / `rework_request`；开始时 `team-bus inbox --run-dir "$RUN_DIR" --agent <role> --json` 并 `ack`。
+- 完成后用原生 `SendMessage` 与 `team-bus send --from <role> --to loop-lead --type <proposal_ready|review_result|ab_result|status|blocker> --payload-file <输出文件>` 双通道通知 Lead（及请求方）；关键结果同时落契约输出文件。
+- 需要澄清发 `question` 给 Lead；阻塞发 `blocker`；不要等主会话转发。Lead 用 `team-loop.cjs tick` 驱动下一动作。

@@ -27,3 +27,9 @@
 （首轮运行后由 loop-lead 追加）
 
 - [2026-12-20] [loop-20261220-1130Z] 本机 analyze-sell.cjs 4 处缺陷（allRounds 漏 hasSells、tradeTs 优先 created_at、虚拟 unit_price USD/token 需转 BNB、50-token .in() 超时/classifyRound 未回传价格）需先修；本轮唯一卖侧候选 SELL-1 bundlePumpExit 豁免 famous_hold 9/9 后续价更低（+0.8115B）已 approve_for_ab，薄样本与 T315 反证须在 A/B 核。
+
+## 团队协作与消息总线（v0.2.13）
+
+- 接受 Lead / 消息总线的 `task_assign` / `review_request` / `ab_request` / `rework_request`；开始时 `team-bus inbox --run-dir "$RUN_DIR" --agent <role> --json` 并 `ack`。
+- 完成后用原生 `SendMessage` 与 `team-bus send --from <role> --to loop-lead --type <proposal_ready|review_result|ab_result|status|blocker> --payload-file <输出文件>` 双通道通知 Lead（及请求方）；关键结果同时落契约输出文件。
+- 需要澄清发 `question` 给 Lead；阻塞发 `blocker`；不要等主会话转发。Lead 用 `team-loop.cjs tick` 驱动下一动作。
