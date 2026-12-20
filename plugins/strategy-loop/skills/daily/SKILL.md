@@ -103,6 +103,12 @@ node "${CLAUDE_PLUGIN_ROOT}/scripts/run-state.cjs" init --run-id <runId> --mode 
    - `revise` / `reject` → `skeptic_rejected`（写报告/backlog；revise 的必须修改项由主会话转告提出方或列为 backlog，不自行绕过）。
 4. 每日最多选 `run.maxCandidatesToTestPerRun`（缺省 1）个候选做实现与 A/B（单变量纪律）。
 
+### 4D. 改进点闭环与最终结论台账（必做）
+
+- 把本轮所有改进点（金狗 `blockingArmAssessments` 的非 keep / 重点复核点、新形态立项判断、已有类型候选、卖侧候选）写入 `<RUN_DIR>/improvement-points.json`，每条必须有：**业务理解（机制上是否应该落）**、**数据支持（静态全信号池/台账/近期窗口）**、**验证方式与结果（静态审计 / 五窗引擎 A/B / 未验证原因）**、**最终结论（建议落定 / 不落-已否决 / 退回补证据 / 观察 / 待用户裁定）**。
+- 路由（不得停在金狗报告）：金狗/分析产出改进点 → `loop-pointtype-analyst`（或对应分析角色）审核改进思路 + 全信号静态审计 → `loop-onchain-skeptic` pre_ab → 通过且需要实验 → 实现独立分支代码包 + `loop-backtest-runner` 五窗 A/B → post_ab → 用户裁定。静态支持、业务成立的改进点应进入实验验证，不得只留在 backlog；被驳回/证据不足的也要写清业务/数据结论与下一步。
+- `loop-reporter` 收尾必须产出 `<RUN_DIR>/improvement-points.md` 汇总表（ID / 改进点 / 业务判断 / 数据支持 / 验证方式与结果 / 最终结论），不得留未说明理由的空项。
+
 ## 5. 第三阶段：修改方案呈现与用户决策
 
 - 汇编 `<RUN_DIR>/proposals/*.md`（可先由主会话草拟，最终由 reporter 按第 8 节定稿）并准备提案摘要：
@@ -151,7 +157,8 @@ node "${CLAUDE_PLUGIN_ROOT}/scripts/run-state.cjs" init --run-id <runId> --mode 
 4. 候选与提案：机制、静态证据、skeptic 裁决（verdict/flags/requiredChanges）、排序、未入选 backlog、已排除候选理由。
 5. A/B：**近期窗口 w0/w1 优先表头**（recent 聚合 + 逐窗），再列总体与旧窗；缩量、top5/大涨误伤、完整性三条、实验 id；post_ab 裁决（近期窗口退化标 `recent_window_regression`）。
 6. 决策与落定：landed / rejected / held_for_user / backlog；分支、文件与提交；部署与生效范围；下一步观察点。
-7. 失败与中止：停止在哪一步、原因、已写入的状态（便于 `--resume`）。
+7. **改进点最终结论表**（`improvement-points.md`）：逐条列出 业务理解是否该落 / 数据支持与否 / 验证方式与结果（静态审计、五窗引擎 A/B 数字或未验证原因）/ 最终结论。
+8. 失败与中止：停止在哪一步、原因、已写入的状态（便于 `--resume`）。
 
 完成后把 state 更新到终态，向用户简洁汇报核心表与决策结果（先 ROI/胜率，BNB 括注）。
 

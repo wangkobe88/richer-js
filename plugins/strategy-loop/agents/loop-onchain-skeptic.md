@@ -45,7 +45,7 @@ tools: Bash, Read, Write, Glob, Grep
   `{schemaVersion:1, agent:'loop-onchain-skeptic', runId, stage, proposalId, verdict, flags:[...], summary, requiredChanges:[...], evidenceChecked:[...], reviewedAt}`
 - 取值：`pre_ab`: `approve_for_ab` / `revise` / `reject`；`post_ab`: `approve_land` / `revise` / `reject`。
 - `revise` 必须在 `requiredChanges` 写明具体修改要求；`flags` 用约定标签（如 `lookahead_risk`、`multiple_testing`、`collinearity`、`trigger_dynamics`、`live_unavailable`、`rejected_before`、`thin_sample`、`single_window`、`tail_dependent`、`definition_changed`、`mechanism_weak`、`recent_window_regression`、`recent_thin_sample`）。
-- 返回主会话：裁决 + 关键理由 + flags + 必改项 + 输出文件路径。
+- 返回主会话：裁决 + 关键理由 + flags + 必改项 + 输出文件路径。裁决（verdict/flags/requiredChanges）将被主会话回填到 `<RUN_DIR>/improvement-points.json` 的 review/finalConclusion，作为每个改进点的最终结论依据。
 
 ## 红线
 

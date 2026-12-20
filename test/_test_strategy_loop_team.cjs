@@ -93,7 +93,7 @@ check('docs/config: SKILL/契约/配置/plugin.json 接线一致', () => {
   assert.strictEqual(cfg.team.liveOps.autoExecute, false);
   assert.strictEqual(cfg.autoDecision.autoRestartLive, false);
   const pj = JSON.parse(fs.readFileSync(path.join(PLUGIN, '.claude-plugin/plugin.json'), 'utf8'));
-  assert.strictEqual(pj.version, '0.2.3');
+  assert.strictEqual(pj.version, '0.2.4');
 });
 
 // ───────────────────────── proposal-store ─────────────────────────
@@ -761,6 +761,25 @@ check('golden-shape-scan: 前 60s 指标 / 1m / 5m K 线 / 形态描述', () => 
   assert.strictEqual(gShape.classifyShape({ trades: 10, wallets: 8 }, { timeToPeakSec: 100, secondLeg: false, peakBar1m: 1, maxDrawdownBeforePeakPct: 5, upBarsBeforePeak: 1, downBarsBeforePeak: 0 }), 'instant_spike');
   // 慢热：首 60s 少笔数 + 峰值 >300s
   assert.strictEqual(gShape.classifyShape({ trades: 5, wallets: 4 }, { timeToPeakSec: 500, secondLeg: false, peakBar1m: 8, maxDrawdownBeforePeakPct: 10, upBarsBeforePeak: 2, downBarsBeforePeak: 3 }), 'slow_heat');
+});
+
+check('improvement-loop: 改进点必须续跑审核/实验并产出最终结论表', () => {
+  const contracts = fs.readFileSync(path.join(PLUGIN, 'skills/daily/references/agent-contracts.md'), 'utf8');
+  const skill = fs.readFileSync(path.join(PLUGIN, 'skills/daily/SKILL.md'), 'utf8');
+  const runbook = fs.readFileSync(path.join(PLUGIN, 'skills/daily/references/runbook.md'), 'utf8');
+  const reporter = fs.readFileSync(path.join(PLUGIN, 'agents/loop-reporter.md'), 'utf8');
+  const ptAnalyst = fs.readFileSync(path.join(PLUGIN, 'agents/loop-pointtype-analyst.md'), 'utf8');
+  const reporterPb = fs.readFileSync(path.join(ROOT, 'docs/agent-playbooks/loop-reporter.md'), 'utf8');
+  for (const [name, text, kws] of [
+    ['contracts', contracts, ['improvement-points', 'improvement-points.md', 'shouldLandByBusiness', 'dataSupports', 'validationResult', 'engineAB']],
+    ['SKILL', skill, ['改进点闭环', 'improvement-points.json', 'improvement-points.md', '业务理解', '数据支持', '验证方式与结果']],
+    ['runbook', runbook, ['improvement-points.json', 'improvement-points.md', '业务判断', '数据支持', '验证结果']],
+    ['reporter', reporter, ['improvement-points.md', '改进点最终结论表']],
+    ['pointtype-analyst', ptAnalyst, ['上游改进点审核', 'improvement-points']],
+    ['reporter-playbook', reporterPb, ['improvement-points.md']],
+  ]) {
+    for (const kw of kws) assert.ok(text.includes(kw), `${name} 含 ${kw}`);
+  }
 });
 
 if (failed > 0) {

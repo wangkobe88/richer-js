@@ -329,6 +329,12 @@ ssh ... "cat <WT>/logs/strategy-loop/<RUN_ID>/live-status.json" > logs/strategy-
 - 只有用户在 main 会话明确批准具体动作（部署版本 / 重启 <id> / 停止旧实盘并启动 <newId>）后，主会话才把批准范围写入 brief 让 `loop-live-ops` 执行，并逐动作记 `live-ops/executions.jsonl`；执行后立即重跑快照复查。
 - 实盘只能 `node main.js start-experiment -e <id>` 启动；同一时间仅一个实盘实验；旧实盘停进程 + 置 stopped 留行；不删除任何实验行；不自动 kill 未确认进程。
 
+### 改进点最终结论台账（`improvement-points.json` / `.md`）
+
+- 主会话把本轮所有改进点写入 `<RUN_DIR>/improvement-points.json`（字段见 `agent-contracts.md`「改进点闭环与最终结论台账」）；每条必须有业务判断、数据支持、验证结果、最终结论，不能停在分析 agent 报告里。
+- 需要实验验证的改进点：先由分析角色审核 + 全信号静态审计，再 `loop-onchain-skeptic` pre_ab；通过的按阶段 B 在独立分支实现（代码 + 零 DB 零网络单测），推候选分支供 182 工作树 checkout（main 不动、不合并、不部署）后按阶段 C 跑五窗 A/B（对照可为本轮五窗基线，需记录代码/版本差异），post_ab 终审；结果回填 `validation.engineAB` 与 `finalConclusion`。
+- 收尾由 `loop-reporter` 生成 `improvement-points.md` 表（业务理解 / 数据支持 / 验证结果 / 最终结论），并同步 `docs/strategy-loop-backlog.md`。
+
 ## 不可做清单（违反即停）
 
 - 本地跑重查询 / 回测 / 全表聚合；182 以外跑部署或写库。

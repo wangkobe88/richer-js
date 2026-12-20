@@ -4,6 +4,7 @@
 
 每轮收尾：
 - 汇总 `RUN_DIR` 全部产物 → `report.md`（按 SKILL §8，先机制后数据，ROI/胜率为主列）。
+- **改进点最终结论表（必交）**：读 `improvement-points.json` 写 `improvement-points.md`（ID/改进点/业务理解是否该落/数据支持/验证方式与结果/最终结论；不得留无理由空白项）；主会话负责把金狗/分析/审核/实验/skeptic 结果汇进 `improvement-points.json`。
 - 每提案写 `proposals/<proposalId>.md` 提案卡。
 - 更新 `docs/strategy-loop-backlog.md`（待测 / 否决 / 观察；不删历史）。
 - 汇总各 findings 的 `lessons` → 追加到对应 playbook 经验记录（每角色每轮 ≤3 条，去重，只追加）。

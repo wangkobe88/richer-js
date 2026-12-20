@@ -76,6 +76,22 @@
 - `autoDecision` 新增：`recentWindowKeys`（缺省 w0/w1）、`minRecentWindowsImproved`（缺省 2）、`maxRecentWindowRoiDropPt`（缺省 1.5）；近期改善不达标或近期单窗回落超线 → 自动 `reject`。
 - skeptic 额外 flag：`recent_window_regression`（近期窗口退化）、`recent_thin_sample`（近期样本不足以下结论）。
 
+## 改进点闭环与最终结论台账（improvement-points）
+
+用户 2026-12-20 要求：金狗/分析 agent 产出改进点后，其它 agent 必须接续工作（审核改进思路、审核/补数据、需要实验的做实验验证），**每个改进点都要有最终结论**：业务理解上是否应该落、数据支持不支持落、验证后的结果如何。
+
+- 文件：`<RUN_DIR>/improvement-points.json`（结构化）与 `<RUN_DIR>/improvement-points.md`（人读表，由 `loop-reporter` 每轮汇总）；每条改进点（金狗 `blockingArmAssessments` 的 `exempt_candidate` / `needs_evidence` / 重点复核点、新形态立项判断、已有类型 factorScan 候选、卖侧候选等）必须入账。
+- 字段（最小集）：
+  `{ id, source, kind, targetType, arm|factor, proposedChange, mechanismBusiness, staticData, review:{ownerAgent, verdict, businessShouldLand, rationale}, validation:{static:{...}, engineAB:{performed, controlExpIds, treatmentExpIds, result, integrity, recent}}, finalConclusion:{shouldLandByBusiness, dataSupports, validationResult, decision, rationale, nextAction} }`
+- `finalConclusion.decision` 取值：`建议落定` / `已落定`（仅用户批准后）/ `不落-已否决` / `退回补证据` / `观察` / `待用户裁定`。不得留空或只写「不立项」而无业务/数据理由。
+- 路由与责任：
+  1. `loop-golden-dog-analyst` / 分析角色产出改进点（机制 + 金狗/静态证据 + 初判）；
+  2. `loop-pointtype-analyst`（或对应分析角色）审核改进思路并补全**全信号池静态审计**（业务理解是否成立、数据支持/不支持、需要什么证据/阈值）；
+  3. `loop-onchain-skeptic` `pre_ab` 闸门（revise / reject 的 requiredChanges/flags 直接回填结论）；
+  4. 通过且需要实验 → 独立分支代码包（待审批、不 push main）+ `loop-backtest-runner` 五窗 A/B（单变量；`ab.json` 含 `recent` 与完整性）→ `loop-onchain-skeptic` `post_ab`；
+  5. 用户裁定 → 落定或否决；不需要/不适合实验的（静态不达标、样本不足、机制不成立、观察项）写明原因并关闭；
+  6. `loop-reporter` 汇总 `improvement-points.md`（列：ID / 改进点 / 业务判断 / 数据支持 / 验证方式与结果 / 最终结论）并同步 `docs/strategy-loop-backlog.md`。
+
 ## 提案状态机（`scripts/proposal-store.cjs`）
 
 ```
