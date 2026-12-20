@@ -50,7 +50,7 @@ const viaPolicy = (policy, tf) => FP.evaluateFactorPreBuy(cleanSnapshot(), {
 console.log('A. 判据真值表 + 常量 + 注册');
 check('A1 版本 FP140 / PT280；常量 7.5 / 50 / 75；注册：显式激活臂集含本臂、门码 [本臂]、类别=参与结构、确认帧补门跳过', () => {
   assert.strictEqual(FP.FACTOR_PREBUY_VERSION, 'FP143');
-  assert.strictEqual(PTR.POINT_TYPE_VERSION, 'PT284');
+  assert.strictEqual(PTR.POINT_TYPE_VERSION, 'PT285');
   assert.strictEqual(FP.MM_DEV_PARTIAL_SELL_MIN_SELFBUY_PCT, 7.5);
   assert.strictEqual(FP.MM_DEV_PARTIAL_SELL_MIN_HOLD_PCT, 6);
   assert.strictEqual(FP.MM_DEV_PARTIAL_SELL_MIN_RETAIN_PCT, 50);
@@ -107,9 +107,11 @@ check('B1 激活面=做市系六类型 + T429 新两类型（rhythm / low / 新 
   assert.deepStrictEqual(on, ON);
   for (const id of MM_TYPES) {
     if (id === 'mm_early_confirm') {
-      assert.deepStrictEqual(pol(id).factorCheckArmActivate.slice(-9), [ARM, 'mm_no_buyer_after_first_wave', 'mm_post_peak_dry', 'mm_first_big_buy_blocks', 'mm_first_big_buy_stale', 'mm_launch_break_big_age', 'mm_holder_recent4_no_growth', 'mm_holder_fast_drawdown_rebound', 'mm_early_real_holders_thin'], `${id} 清单倒数两次 + 续三/续四门`);
-    } else if (id === 'market_maker_late_pit' || id === 'late_pit_shakeout_reclaim') {
+      assert.deepStrictEqual(pol(id).factorCheckArmActivate.slice(-10), [ARM, 'mm_no_buyer_after_first_wave', 'mm_post_peak_dry', 'mm_first_big_buy_blocks', 'mm_first_big_buy_stale', 'mm_launch_break_big_age', 'mm_holder_recent4_no_growth', 'mm_holder_fast_drawdown_rebound', 'mm_early_real_holders_thin', 'mm_early_bad_entry_quality'], `${id} 清单倒数两次 + 续三/续四门`);
+    } else if (id === 'late_pit_shakeout_reclaim') {
       assert.deepStrictEqual(pol(id).factorCheckArmActivate.slice(-3), [ARM, 'mm_recent_block_rise', 'mm_top2_bundle_hold_low'], `${id} 清单倒数第三`);
+    } else if (id === 'market_maker_late_pit') {
+      assert.deepStrictEqual(pol(id).factorCheckArmActivate.slice(-4), [ARM, 'mm_recent_block_rise', 'mm_top2_bundle_hold_low', 'mm_late_weak_rebound_pit'], `${id} 清单倒数第四`);
     } else if (id === 'market_maker_rhythm_pit' || id === 'market_maker_low_pit') {
       // T399：强势做市币末位追加 mm_thin_main_blocks（T409 低位做市币同组臂）
       assert.deepStrictEqual(pol(id).factorCheckArmActivate.slice(-2), [ARM, 'mm_thin_main_blocks'], `${id} 清单倒数第二`);
@@ -121,8 +123,8 @@ check('B1 激活面=做市系六类型 + T429 新两类型（rhythm / low / 新 
   }
   for (const id of T429_ON) assert.ok(pol(id).factorCheckArmActivate.includes(ARM), `${id} 共用九条保护臂含本臂`);
   assert.strictEqual(pol('market_maker_regular_pit').factorCheckArmActivate.length, 24);
-  assert.strictEqual(pol('mm_early_confirm').factorCheckArmActivate.length, 22);
-  assert.deepStrictEqual(pol('market_maker_late_pit').factorCheckArmActivate, ['mm_exact_roundtrip', 'mm_micro_bundle_streak', 'mm_uniform_buy_amount', ARM, 'mm_recent_block_rise', 'mm_top2_bundle_hold_low']);
+  assert.strictEqual(pol('mm_early_confirm').factorCheckArmActivate.length, 23);
+  assert.deepStrictEqual(pol('market_maker_late_pit').factorCheckArmActivate, ['mm_exact_roundtrip', 'mm_micro_bundle_streak', 'mm_uniform_buy_amount', ARM, 'mm_recent_block_rise', 'mm_top2_bundle_hold_low', 'mm_late_weak_rebound_pit']);
   assert.deepStrictEqual(pol('market_maker_rhythm_pit').factorCheckArmActivate, ['mm_micro_bundle_streak', 'mm_first_block_small_bundle', 'mm_uniform_buy_amount', ARM, 'mm_thin_main_blocks']);
   for (const t of PTR.POINT_TYPES) {
     if (ON.includes(t.id)) continue;
