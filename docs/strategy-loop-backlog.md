@@ -162,3 +162,10 @@
 | 2026-12-21 | loop-20261221-0237Z | A2-HHR-0237-1 | criterion_change | high_hold_retail | 放宽 `high_hold_thin_roundtrip` crossWalletExactSellCount 2→7 | 观察/backlog（A2 candidate；释放 11 条 5/5 窗正、recent 5 条 +0.0743B，但 3 条释放信号在已有成交 token、抗作弊臂放宽须谨慎） | `findings/pointtype-injury-high_hold_retail.json` |
 | 2026-12-21 | loop-20261221-0237Z | A2-HHR-0237-2 | criterion_change | high_hold_retail | 放宽 `high_hold_thin_roundtrip` avgTradeRatio 0.30→0.20（与上条互斥） | 观察/backlog（A2 candidate；释放 4 全胜 hyp+0.2236B 但仅 3 token、近期 1 条、空档窄） | `findings/pointtype-injury-high_hold_retail.json` |
 | 2026-12-21 | loop-20261221-0237Z | LIVE-SWITCH | 实盘 | G1+G3 落定（PT289/FP148；主包 v175 零部署） | 旧 4017ffae 持仓 0 优雅停止；新 76853db3 启动（同钱包/同executor 98ed90fd/8类/0.001x4/GMGN off） | **已完成**（PID 628671 running；PT289/FP148/SPT6/v175；live 持仓恢复 0；ERROR=0） | logs/live-start-76853db3.out / DB |
+
+## 2026-12-21 · loop-20261221-0513Z（Track B 金狗召回优化；w0+w1；金狗定义收紧 + profile 补齐）
+
+- **金狗定义更新（main `d1a685a4`）**：金狗 = 涨幅 ≥500% ∧ category 在场且 ∉ `{wash,high_mcap_wash,pump_dump}` ∧ 非快出内盘（`token_create` 块→`graduation` 块跨度 ≤100 块）；分类缺失不算金狗。w0 16,546 / w1 19,491 代币已补跑 `token_profiles`。
+- **w0+w1 结果**：122 只金狗（A 19 / B 66 / D3 37；剔除快出内盘 12 只）；56 臂评估 keep 53 / needs_evidence 3 / exempt 0 / remove 0；6 形态全部不立项；**recallProposals=[] / candidates=[]，不进入 A/B**。
+- **低 ROI 根因**：普通成交 72 笔 ROI 3.32%；A 金狗 19 只 ROI 74.02% 占利润 67.3%，13/19 被卖腿截断 + 5/19 止损后反转；快出内盘 3 只占利润 21.2%。下一步建议回买点质量（Track A）与卖侧持有专项。
+- **留观察**：`high_hold_gap90` / `high_hold_thin_turnover` / `mm_recent_block_rise`（deferredNeedsEvidence，不进 A/B）；已否决方向与 17 条 near-miss 反证见 `strategy-loop-runs/loop-20261221-0513Z/findings/golden-dog-recall-proposals.json`。

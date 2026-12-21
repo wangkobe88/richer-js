@@ -1,0 +1,31 @@
+{
+  "runId": "loop-20261221-0513Z",
+  "runDir": "/Users/nobody1/Desktop/Codes/richer-js/strategy-loop-runs/loop-20261221-0513Z",
+  "role": "loop-golden-dog-analyst",
+  "track": "golden_dog_recall",
+  "task": "金狗召回优化（Track B）",
+  "inputs": [
+    "strategy-loop-runs/loop-20261221-0513Z/analysis.json（五窗当前策略基线 summary：335 回合 / 50.75% / ROI 31.16% / +20.8740B；w0 37 回合 / 45.9% / ROI 14.11%）",
+    "strategy-loop-runs/loop-20261221-0513Z/golden-dog-w0/golden-dogs.json（54 只金狗：A=6 / B=26 / D3=22；已剔除 wash/high_mcap_wash/pump_dump + 快出内盘 2 只）",
+    "strategy-loop-runs/loop-20261221-0513Z/golden-dog-w0/report.md",
+    "strategy-loop-runs/loop-20261221-0513Z/golden-dog-w0/excluded-fast-graduation.json",
+    "strategy-loop-runs/loop-20261221-0513Z/golden-block-w0.json（54 金狗 × 拦截臂聚合/门行明细）",
+    "strategy-loop-runs/loop-20261221-0513Z/golden-shapes-w0.json（前 60s + 1m/5m 形态分型）",
+    "strategy-loop-runs/loop-20261221-0513Z/audit/audit-0513-w0.jsonl.gz（w0 全信号 686 BUY，已回填 blockedGates/armHits/w/sigGate）",
+    "strategy-loop-runs/loop-20261221-0513Z/build-profiles-w0.log（w0 16,546 token profiles bsc-v3/最高涨幅已补全）"
+  ],
+  "outputs": [
+    "strategy-loop-runs/loop-20261221-0513Z/findings/golden-dog.json",
+    "strategy-loop-runs/loop-20261221-0513Z/findings/golden-dog-recall-proposals.json",
+    "strategy-loop-runs/loop-20261221-0513Z/review/golden-dog-recall-shapes.md",
+    "strategy-loop-runs/loop-20261221-0513Z/review/shape-viability-evidence.md",
+    "strategy-loop-runs/loop-20261221-0513Z/review/golden-dog-deep-dive.md"
+  ],
+  "constraints": [
+    "只读分析，不改代码/注册表/策略包/台账/DB，不 git 写；重查询走 182 /home/ubuntu/richer-js-loop-0513 只读",
+    "本轮按用户要求只扫近窗 w0（profile 也只补 w0）；w1 未补 profile/未扫描，不得把未扫描当漏买",
+    "金狗定义=涨幅≥500 ∧ category 在场 ∉ wash/high_mcap_wash/pump_dump ∧ 非快出内盘(≤100块)",
+    "近窗核心优先；门控简单原则：原子单因子单阈值/最多同机制 2 条件/禁多条件 OR",
+    "所有候选必须做全局全信号池静态证据（不只金狗）并进入全局五窗 A/B；不得停在金狗报告"
+  ]
+}

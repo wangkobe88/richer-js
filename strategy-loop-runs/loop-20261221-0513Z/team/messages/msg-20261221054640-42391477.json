@@ -1,0 +1,4636 @@
+{
+  "schemaVersion": 1,
+  "id": "msg-20261221054640-42391477",
+  "runId": null,
+  "createdAt": "2026-12-21T05:46:40.514Z",
+  "from": "loop-golden-dog-analyst",
+  "to": "loop-lead",
+  "type": "proposal_ready",
+  "priority": "normal",
+  "subject": "金狗召回 w0 分析完成",
+  "body": "见 findings/golden-dog*.json 与 review/*.md",
+  "payload": {
+    "schemaVersion": 1,
+    "agent": "loop-golden-dog-analyst",
+    "runId": "loop-20261221-0513Z",
+    "track": "golden_dog_recall",
+    "generatedAt": "2026-12-21T05:46:18.278Z",
+    "status": "ok",
+    "summary": "本轮 w0 金狗召回（54 只，A6/B26/D3 22）逐只归因 + 45 条拦截臂全池静态审核后：无满足「原子简单门控 + 全池静态 ex-top1/ex-top2 正 + 跨窗稳健 + 非已 A/B 否决方向 + 可事前计算」的新 pointType 或现有门拆/放宽/豁免候选，recallProposals=[]、candidates=[]；45 条拦截臂 verdict=keep 42 / needs_evidence 3（high_hold_gap90、high_hold_thin_turnover、mm_recent_block_rise，留观察不进入 A/B）/ exempt_candidate 0 / remove_candidate 0。全部 6 金狗形态不立项（前轮 GD-SHAPE-1..6 已否证，本轮 w0 仍无新机制证据）；D3 零信号 22 只逐活跃度类描述（low_activity_longtail 9 / high_activity_spike_ladder 5 / mid_high_pullback 4 / mid_high_steady 2 / low_activity_slow_heat 2）。",
+    "recallProposals": [],
+    "candidates": [],
+    "deferredNeedsEvidence": [
+      {
+        "arm": "high_hold_gap90",
+        "type": "existing_gate_remove_or_relax",
+        "direction": "relax",
+        "priority": "observe_only",
+        "targetPointType": "high_hold_retail",
+        "mechanism": "交易途中 90 秒空窗（前期20笔后最长空窗>90s ∧ famous累计买入<1B）→ 拒；放宽评估方向 90→180s（前轮 G-P-20261220-3 留观察）",
+        "w0Evidence": {
+          "goldenBCoverage": "5 票/13 信号（sole 0/primary 0）",
+          "fullPoolSole": {
+            "n": 8,
+            "roiPct": -1.3,
+            "exTop2Pct": -5.58
+          },
+          "band90to180Sole": {
+            "note": "w0 90~120 sole 3 ROI −8.16%；120~180 sole 1 −0.001%"
+          },
+          "crossWindow0237Z": {
+            "soleN": 21,
+            "roiPct": 8.54,
+            "exTop2Pct": 2.81,
+            "band90to180Sole": {
+              "n": 9,
+              "roiPct": 0.89,
+              "exTop2Pct": -10.3
+            }
+          }
+        },
+        "reasonNotProposed": "跨窗方向不一致（0237Z 全 sole 正但 90~180 带 sole ex-top2 −10.30%，本轮 w0 sole 负），无稳健误拦证据；不构成候选。",
+        "whatWouldBeNeeded": "独立新窗（w1+）90~180 带 sole ex-top2 连续为正 + 机制（空窗恢复）可解释 + 引擎五窗 A/B。"
+      },
+      {
+        "arm": "high_hold_thin_turnover",
+        "type": "existing_gate_remove_or_relax",
+        "direction": "relax",
+        "priority": "observe_only",
+        "targetPointType": "high_hold_retail",
+        "mechanism": "高市值低换手空心（marketCap>=12 ∧ 60s成交额/市值<3%）→ 拒；前轮 G-P-20261220-5 留观察（市值 12→20）",
+        "w0Evidence": {
+          "goldenBCoverage": "3 票/4 信号（sole 0/primary 1）",
+          "fullPoolSole": {
+            "n": 2,
+            "roiPct": 68.56,
+            "note": "两条均为 有羊运动，AF1 path=reject_low，拆臂也不会放行"
+          },
+          "afPassSoleN": 0,
+          "crossWindow0237Z": {
+            "soleN": 13,
+            "roiPct": 10.12,
+            "exTop2Pct": -0.51,
+            "w2RoiPct": -11.66,
+            "w3RoiPct": -19.74
+          }
+        },
+        "reasonNotProposed": "sole 样本仅 1 票 2 信号且被 AF1 reject_low 拦；any 与 0237Z sole ex-top2 仅为微正(−0.51%)、w2/w3 负；无稳健误拦证据。",
+        "whatWouldBeNeeded": "非 AF-reject 的 sole 正样本 + 跨窗 ex-top2 稳定为正。"
+      },
+      {
+        "arm": "mm_recent_block_rise",
+        "type": "existing_gate_remove_or_relax",
+        "direction": "relax",
+        "priority": "observe_only",
+        "targetPointType": "market_maker_late_pit",
+        "mechanism": "近期单块急拉（recentMaxBlockRisePct>=40%，T395 新臂，仅后段做市激活）→ 拒；放宽/移门方向需新窗证据",
+        "w0Evidence": {
+          "goldenBCoverage": "2 票/2 信号（sole 1：MOONCAT ret300 +144.13/max600 321.30；树懒同票另被 stuffing_gate 拦非 sole）",
+          "fullPoolSole": {
+            "n": 1,
+            "roiPct": 144.13,
+            "note": "仅 MOONCAT 单信号"
+          },
+          "crossWindow0237Z": {
+            "soleN": 4,
+            "roiPct": 31.8,
+            "exTop2Pct": -22.68,
+            "byWindow": {
+              "w0": 144.13,
+              "w1": -5.22,
+              "w3": -6.48
+            }
+          }
+        },
+        "reasonNotProposed": "总命中仅 2 条（w0）且 sole 释放仅 1 只票；0237Z 五窗 sole 4 条 ex-top2 −22.68%、w1/w3 负，单票依赖明显；不得仅凭金狗个案放宽。",
+        "whatWouldBeNeeded": "多窗独立样本 sole ex-top2 为正且非单票驱动。"
+      }
+    ],
+    "screenedRejectedNearMisses": [
+      {
+        "arm": "high_hold_net_buy_negative",
+        "verdict": "keep",
+        "goldenB": {
+          "blockedTokens": 17,
+          "blockedSignals": 32,
+          "soleTokens": 1,
+          "soleSignals": 2,
+          "primaryTokens": 1,
+          "primarySignals": 2,
+          "tokenSharePct": 65.38,
+          "examples": [
+            {
+              "symbol": "ZC",
+              "address": "0xe3e2ade9d4419c53a06c0cc726e11698e1b27777",
+              "shape": "pullback_relaunch",
+              "pointType": "high_hold_retail",
+              "legId": "buy_2_27",
+              "at": "2026-12-20T15:47:25.4+00:00",
+              "primaryArm": false,
+              "sole": false,
+              "valueString": "主趋势净买比 -22.52%",
+              "ret300": 8.391,
+              "max600": 205.007,
+              "afPath": "high_skip"
+            },
+            {
+              "symbol": "One",
+              "address": "0x225a5091e05b48e4772bc04a223330af04697777",
+              "shape": "steady_climb",
+              "pointType": "high_hold_retail",
+              "legId": "buy_2_27",
+              "at": "2026-12-19T10:18:14.2+00:00",
+              "primaryArm": false,
+              "sole": false,
+              "valueString": "主趋势净买比 -0.82%",
+              "ret300": 80.354,
+              "max600": 82.044,
+              "afPath": "high_skip"
+            },
+            {
+              "symbol": "BIBI",
+              "address": "0xc8cd5243dc5eccf89cd5f3cab69d7a342912ffff",
+              "shape": "steady_climb",
+              "pointType": "high_hold_retail",
+              "legId": "buy_2_27",
+              "at": "2026-12-20T23:19:34.9+00:00",
+              "primaryArm": false,
+              "sole": false,
+              "valueString": "主趋势净买比 -56.09%",
+              "ret300": -0.83,
+              "max600": 0,
+              "afPath": "reject_low"
+            },
+            {
+              "symbol": "屁菇",
+              "address": "0x37cdfe89ead78838c51f453d44257f70cf777777",
+              "shape": "pullback_relaunch",
+              "pointType": "high_hold_retail",
+              "legId": "buy_2_27",
+              "at": "2026-12-20T04:25:23.75+00:00",
+              "primaryArm": false,
+              "sole": false,
+              "valueString": "主趋势净买比 -62.17%",
+              "ret300": -5.91,
+              "max600": 18.467,
+              "afPath": "mid_full"
+            },
+            {
+              "symbol": "LMEOW",
+              "address": "0xc7238553384e4240ee034e9e09be1f3f2cc37777",
+              "shape": "choppy_wave",
+              "pointType": "high_hold_retail",
+              "legId": "buy_2_27",
+              "at": "2026-12-20T14:36:29.8+00:00",
+              "primaryArm": false,
+              "sole": false,
+              "valueString": "主趋势净买比 -73.9%",
+              "ret300": 1.556,
+              "max600": 72.743,
+              "afPath": "high_skip"
+            },
+            {
+              "symbol": "One",
+              "address": "0x225a5091e05b48e4772bc04a223330af04697777",
+              "shape": "steady_climb",
+              "pointType": "high_hold_retail",
+              "legId": "buy_2_27",
+              "at": "2026-12-19T10:16:00.1+00:00",
+              "primaryArm": false,
+              "sole": false,
+              "valueString": "主趋势净买比 -24.47%",
+              "ret300": 43.863,
+              "max600": 70.126,
+              "afPath": "high_skip"
+            },
+            {
+              "symbol": "ZC",
+              "address": "0xe3e2ade9d4419c53a06c0cc726e11698e1b27777",
+              "shape": "pullback_relaunch",
+              "pointType": "high_hold_retail",
+              "legId": "buy_2_27",
+              "at": "2026-12-20T15:48:34.7+00:00",
+              "primaryArm": false,
+              "sole": false,
+              "valueString": "主趋势净买比 -0.02%",
+              "ret300": 40.302,
+              "max600": 217.525,
+              "afPath": "high_skip"
+            },
+            {
+              "symbol": "月亮猫",
+              "address": "0x350ea5268f25777070bf73b854a4a09dbc377777",
+              "shape": "pullback_relaunch",
+              "pointType": "high_hold_retail",
+              "legId": "buy_2_27",
+              "at": "2026-12-21T01:10:21.2+00:00",
+              "primaryArm": false,
+              "sole": false,
+              "valueString": "主趋势净买比 -105.21%",
+              "ret300": -53.991,
+              "max600": 6.423,
+              "afPath": "mid_full"
+            },
+            {
+              "symbol": "LOCKIN",
+              "address": "0xb4790f64afac17510a9617a2d86b31c399f97777",
+              "shape": "fast_ladder",
+              "pointType": "high_hold_retail",
+              "legId": "buy_2_27",
+              "at": "2026-12-20T00:07:49.5+00:00",
+              "primaryArm": false,
+              "sole": false,
+              "valueString": "主趋势净买比 -117.36%",
+              "ret300": 4.398,
+              "max600": 34.569,
+              "afPath": "high_skip"
+            },
+            {
+              "symbol": "LOCKIN",
+              "address": "0xb4790f64afac17510a9617a2d86b31c399f97777",
+              "shape": "fast_ladder",
+              "pointType": "high_hold_retail",
+              "legId": "buy_2_27",
+              "at": "2026-12-20T00:08:20.55+00:00",
+              "primaryArm": false,
+              "sole": false,
+              "valueString": "主趋势净买比 -127.29%",
+              "ret300": 15.037,
+              "max600": 42.812,
+              "afPath": "mid_full"
+            },
+            {
+              "symbol": "Bridge",
+              "address": "0x18796ebfd6598b1f04938a8c33706ca88cf07777",
+              "shape": "pullback_relaunch",
+              "pointType": "high_hold_retail",
+              "legId": "buy_2_27",
+              "at": "2026-12-19T07:45:49.5+00:00",
+              "primaryArm": false,
+              "sole": false,
+              "valueString": "主趋势净买比 -27.69%",
+              "ret300": 37.132,
+              "max600": 115.413,
+              "afPath": "high_skip"
+            },
+            {
+              "symbol": "月亮猫",
+              "address": "0x350ea5268f25777070bf73b854a4a09dbc377777",
+              "shape": "pullback_relaunch",
+              "pointType": "high_hold_retail",
+              "legId": "buy_2_27",
+              "at": "2026-12-21T01:11:06.2+00:00",
+              "primaryArm": false,
+              "sole": false,
+              "valueString": "主趋势净买比 -93.81%",
+              "ret300": -56.896,
+              "max600": 10.33,
+              "afPath": "reject_low"
+            },
+            {
+              "symbol": "如意羊",
+              "address": "0x9f7bebee37d4b4bf2e303b6e948157821f827777",
+              "shape": "pullback_relaunch",
+              "pointType": "high_hold_retail",
+              "legId": "buy_2_27",
+              "at": "2026-12-20T12:58:05.85+00:00",
+              "primaryArm": false,
+              "sole": false,
+              "valueString": "主趋势净买比 -168.58%",
+              "ret300": 13.825,
+              "max600": 22.097,
+              "afPath": "high_skip"
+            },
+            {
+              "symbol": "树懒",
+              "address": "0x004646adf281376c3eede8558fc68cea16747777",
+              "shape": "steady_climb",
+              "pointType": "high_hold_retail",
+              "legId": "buy_2_27",
+              "at": "2026-12-19T10:12:48.4+00:00",
+              "primaryArm": false,
+              "sole": false,
+              "valueString": "主趋势净买比 -41.25%",
+              "ret300": -13.417,
+              "max600": 10.451,
+              "afPath": "high_skip"
+            },
+            {
+              "symbol": "红太狼",
+              "address": "0x7b2f5e88aec3a829e3cfe1676fa2406ea5807777",
+              "shape": "pullback_relaunch",
+              "pointType": "high_hold_retail",
+              "legId": "buy_2_27",
+              "at": "2026-12-20T10:52:13.4+00:00",
+              "primaryArm": true,
+              "sole": true,
+              "valueString": "主趋势净买比 -6.79%",
+              "ret300": 33.88,
+              "max600": 47.378,
+              "afPath": "high_skip"
+            },
+            {
+              "symbol": "LOCKIN",
+              "address": "0xb4790f64afac17510a9617a2d86b31c399f97777",
+              "shape": "fast_ladder",
+              "pointType": "high_hold_retail",
+              "legId": "buy_2_27",
+              "at": "2026-12-20T00:09:52.35+00:00",
+              "primaryArm": false,
+              "sole": false,
+              "valueString": "主趋势净买比 -35.42%",
+              "ret300": 26.79,
+              "max600": 41.426,
+              "afPath": "high_skip"
+            },
+            {
+              "symbol": "ElonGoat",
+              "address": "0x9c654e07f0f657d202a57564c325976506007777",
+              "shape": "instant_spike",
+              "pointType": "high_hold_retail",
+              "legId": "buy_2_27",
+              "at": "2026-12-20T00:39:38.95+00:00",
+              "primaryArm": false,
+              "sole": false,
+              "valueString": "主趋势净买比 -100.31%",
+              "ret300": -5.819,
+              "max600": 4.96,
+              "afPath": "mid_full"
+            },
+            {
+              "symbol": "BIBI",
+              "address": "0xc8cd5243dc5eccf89cd5f3cab69d7a342912ffff",
+              "shape": "steady_climb",
+              "pointType": "high_hold_retail",
+              "legId": "buy_2_27",
+              "at": "2026-12-20T23:17:33.85+00:00",
+              "primaryArm": false,
+              "sole": false,
+              "valueString": "主趋势净买比 -60.41%",
+              "ret300": 10.104,
+              "max600": 10.875,
+              "afPath": "reject_low"
+            },
+            {
+              "symbol": "LMEOW",
+              "address": "0xc7238553384e4240ee034e9e09be1f3f2cc37777",
+              "shape": "choppy_wave",
+              "pointType": "high_hold_retail",
+              "legId": "buy_2_27",
+              "at": "2026-12-20T14:41:35.55+00:00",
+              "primaryArm": false,
+              "sole": false,
+              "valueString": "主趋势净买比 -9.92%",
+              "ret300": -7.592,
+              "max600": 58.879,
+              "afPath": "high_skip"
+            },
+            {
+              "symbol": "屁菇",
+              "address": "0x37cdfe89ead78838c51f453d44257f70cf777777",
+              "shape": "pullback_relaunch",
+              "pointType": "high_hold_retail",
+              "legId": "buy_2_27",
+              "at": "2026-12-20T04:24:47.3+00:00",
+              "primaryArm": false,
+              "sole": false,
+              "valueString": "主趋势净买比 -59.3%",
+              "ret300": 10.704,
+              "max600": 24.789,
+              "afPath": "high_skip"
+            },
+            {
+              "symbol": "恶俗大叔",
+              "address": "0xaf262cf943d513582534a2353289ab1316657777",
+              "shape": "instant_spike",
+              "pointType": "high_hold_retail",
+              "legId": "buy_2_27",
+              "at": "2026-12-20T15:08:04.75+00:00",
+              "primaryArm": false,
+              "sole": false,
+              "valueString": "主趋势净买比 -5.28%",
+              "ret300": -2.63,
+              "max600": 21.538,
+              "afPath": "high_skip"
+            },
+            {
+              "symbol": "OG",
+              "address": "0x8853c669311ed655ab1a16ecaaa75a32d4a57777",
+              "shape": "pullback_relaunch",
+              "pointType": "high_hold_retail",
+              "legId": "buy_2_27",
+              "at": "2026-12-20T08:58:34.3+00:00",
+              "primaryArm": false,
+              "sole": false,
+              "valueString": "主趋势净买比 -1.36%",
+              "ret300": 20.103,
+              "max600": 87.96,
+              "afPath": "reject_low"
+            },
+            {
+              "symbol": "Bifold",
+              "address": "0x8af22e11a79b9590362374b3ccb61e9c3d8c7777",
+              "shape": "pullback_relaunch",
+              "pointType": "high_hold_retail",
+              "legId": "buy_2_27",
+              "at": "2026-12-20T11:48:06.3+00:00",
+              "primaryArm": false,
+              "sole": false,
+              "valueString": "主趋势净买比 -3.15%",
+              "ret300": -22.17,
+              "max600": 2.011,
+              "afPath": "high_skip"
+            },
+            {
+              "symbol": "大头",
+              "address": "0x044843d5524586d2a848a6b7d68ee591fccc7777",
+              "shape": "pullback_relaunch",
+              "pointType": "high_hold_retail",
+              "legId": "buy_2_27",
+              "at": "2026-12-20T14:00:40.8+00:00",
+              "primaryArm": false,
+              "sole": false,
+              "valueString": "主趋势净买比 -13.33%",
+              "ret300": 75.551,
+              "max600": 158.08,
+              "afPath": "high_skip"
+            },
+            {
+              "symbol": "LMEOW",
+              "address": "0xc7238553384e4240ee034e9e09be1f3f2cc37777",
+              "shape": "choppy_wave",
+              "pointType": "high_hold_retail",
+              "legId": "buy_2_27",
+              "at": "2026-12-20T14:45:37.35+00:00",
+              "primaryArm": false,
+              "sole": false,
+              "valueString": "主趋势净买比 -51.73%",
+              "ret300": -0.462,
+              "max600": 18.798,
+              "afPath": "high_skip"
+            },
+            {
+              "symbol": "树懒",
+              "address": "0x004646adf281376c3eede8558fc68cea16747777",
+              "shape": "steady_climb",
+              "pointType": "high_hold_retail",
+              "legId": "buy_2_27",
+              "at": "2026-12-19T09:58:46.85+00:00",
+              "primaryArm": false,
+              "sole": false,
+              "valueString": "主趋势净买比 -27.06%",
+              "ret300": 52.365,
+              "max600": 117.437,
+              "afPath": "high_skip"
+            },
+            {
+              "symbol": "ElonGoat",
+              "address": "0x9c654e07f0f657d202a57564c325976506007777",
+              "shape": "instant_spike",
+              "pointType": "high_hold_retail",
+              "legId": "buy_2_27",
+              "at": "2026-12-20T00:09:42.9+00:00",
+              "primaryArm": false,
+              "sole": false,
+              "valueString": "主趋势净买比 -43.09%",
+              "ret300": -7.02,
+              "max600": 0,
+              "afPath": "reject_low"
+            },
+            {
+              "symbol": "뚜비",
+              "address": "0x8af0b04f4d6339cc7272a4db7f3395f7307a7777",
+              "shape": "pullback_relaunch",
+              "pointType": "high_hold_retail",
+              "legId": "buy_2_27",
+              "at": "2026-12-19T13:12:26.45+00:00",
+              "primaryArm": false,
+              "sole": false,
+              "valueString": "主趋势净买比 -41.87%",
+              "ret300": -12.789,
+              "max600": 93.388,
+              "afPath": "high_skip"
+            },
+            {
+              "symbol": "BIBI",
+              "address": "0xc8cd5243dc5eccf89cd5f3cab69d7a342912ffff",
+              "shape": "steady_climb",
+              "pointType": "high_hold_retail",
+              "legId": "buy_2_27",
+              "at": "2026-12-20T23:16:52+00:00",
+              "primaryArm": false,
+              "sole": false,
+              "valueString": "主趋势净买比 -64.08%",
+              "ret300": 14.408,
+              "max600": 15.209,
+              "afPath": "mid_full"
+            },
+            {
+              "symbol": "One",
+              "address": "0x225a5091e05b48e4772bc04a223330af04697777",
+              "shape": "steady_climb",
+              "pointType": "high_hold_retail",
+              "legId": "buy_2_27",
+              "at": "2026-12-19T10:17:06.25+00:00",
+              "primaryArm": false,
+              "sole": false,
+              "valueString": "主趋势净买比 -31.27%",
+              "ret300": 40.221,
+              "max600": 72.807,
+              "afPath": "high_skip"
+            },
+            {
+              "symbol": "红太狼",
+              "address": "0x7b2f5e88aec3a829e3cfe1676fa2406ea5807777",
+              "shape": "pullback_relaunch",
+              "pointType": "high_hold_retail",
+              "legId": "buy_2_27",
+              "at": "2026-12-20T10:52:43.55+00:00",
+              "primaryArm": true,
+              "sole": true,
+              "valueString": "主趋势净买比 -3.06%",
+              "ret300": 28.706,
+              "max600": 33.36,
+              "afPath": "mid_full"
+            },
+            {
+              "symbol": "如意羊",
+              "address": "0x9f7bebee37d4b4bf2e303b6e948157821f827777",
+              "shape": "pullback_relaunch",
+              "pointType": "high_hold_retail",
+              "legId": "buy_2_27",
+              "at": "2026-12-20T13:00:10.95+00:00",
+              "primaryArm": false,
+              "sole": false,
+              "valueString": "主趋势净买比 -26.49%",
+              "ret300": -14.231,
+              "max600": 11.056,
+              "afPath": "high_skip"
+            }
+          ]
+        },
+        "fullPoolW0": {
+          "totalBlockedSignals": 103,
+          "soleSignals": 3,
+          "primarySignals": 3,
+          "releasedSole": {
+            "n": 3,
+            "wins": 2,
+            "winRatePct": 66.67,
+            "totalHypBnb": 0.0268,
+            "avgHypBnb": 0.0089,
+            "roiPct": 4.47,
+            "medianRetPct": 28.71,
+            "meanRetPct": 4.47,
+            "exTop1": {
+              "n": 2,
+              "wins": 1,
+              "winRatePct": 50,
+              "totalHypBnb": -0.0409,
+              "avgHypBnb": -0.0205,
+              "roiPct": -10.23,
+              "medianRetPct": -10.23,
+              "meanRetPct": -10.23
+            },
+            "exTop2": {
+              "n": 1,
+              "wins": 0,
+              "winRatePct": 0,
+              "totalHypBnb": -0.0983,
+              "avgHypBnb": -0.0983,
+              "roiPct": -49.17,
+              "medianRetPct": -49.17,
+              "meanRetPct": -49.17
+            },
+            "uniqueTokens": 2,
+            "goldenTokens": 1,
+            "goldenTokenSymbols": [
+              "红太狼"
+            ],
+            "goldenSignals": 2,
+            "max600Gte100": 0,
+            "byWindow": {
+              "w0": {
+                "n": 3,
+                "hyp": 0.0268,
+                "win": 2,
+                "golden": 1
+              }
+            },
+            "tokenLevel": {
+              "nTokens": 2,
+              "meanRet300Pct": -7.65,
+              "winTokens": 1,
+              "exTop1MeanPct": 33.88,
+              "exTop2MeanPct": null
+            },
+            "afPaths": {
+              "high_skip": 1,
+              "reject_low": 1,
+              "mid_full": 1
+            },
+            "afPassN": 2,
+            "afPass": {
+              "n": 2,
+              "wins": 2,
+              "winRatePct": 100,
+              "totalHypBnb": 0.1252,
+              "roiPct": 31.29,
+              "medianRetPct": 31.29,
+              "meanRetPct": 31.29,
+              "exTop1": {
+                "n": 1,
+                "wins": 1,
+                "winRatePct": 100,
+                "totalHypBnb": 0.0574,
+                "roiPct": 28.71,
+                "medianRetPct": 28.71,
+                "meanRetPct": 28.71
+              },
+              "exTop2": {
+                "n": 0
+              },
+              "uniqueTokens": 1,
+              "goldenTokens": 1,
+              "max600Gte100": 0,
+              "afPaths": {}
+            },
+            "topReleased": [
+              {
+                "symbol": "红太狼",
+                "address": "0x7b2f5e88aec3a829e3cfe1676fa2406ea5807777",
+                "golden": true,
+                "ret300": 33.88,
+                "max600": 47.378,
+                "afPath": "high_skip",
+                "at": "2026-12-20T10:52:13.4+00:00"
+              },
+              {
+                "symbol": "红太狼",
+                "address": "0x7b2f5e88aec3a829e3cfe1676fa2406ea5807777",
+                "golden": true,
+                "ret300": 28.706,
+                "max600": 33.36,
+                "afPath": "mid_full",
+                "at": "2026-12-20T10:52:43.55+00:00"
+              },
+              {
+                "symbol": "屎壳郎银行",
+                "address": "0x1c7913ab9431719f60d03230b8c0816dd7ab7777",
+                "golden": false,
+                "ret300": -49.171,
+                "max600": 6.493,
+                "afPath": "reject_low",
+                "at": "2026-12-20T12:04:04.35+00:00"
+              }
+            ],
+            "worstReleased": [
+              {
+                "symbol": "屎壳郎银行",
+                "ret300": -49.171,
+                "max600": 6.493,
+                "at": "2026-12-20T12:04:04.35+00:00"
+              },
+              {
+                "symbol": "红太狼",
+                "ret300": 28.706,
+                "max600": 33.36,
+                "at": "2026-12-20T10:52:43.55+00:00"
+              },
+              {
+                "symbol": "红太狼",
+                "ret300": 33.88,
+                "max600": 47.378,
+                "at": "2026-12-20T10:52:13.4+00:00"
+              }
+            ]
+          },
+          "afPassSoleN": 2
+        },
+        "crossWindow0237Z": {
+          "source": "loop-20261221-0237Z（PT288/FP146/v175，五窗锚 2026-12-21T02:00Z，与 w0 窗口重叠 45h、w1~w4 为独立对照；仅作跨窗稳健性参考，非本轮基线五窗 A/B）",
+          "hitSignals": 913,
+          "soleSignals": 14,
+          "any": {
+            "n": 913,
+            "wins": 321,
+            "winRatePct": 35.2,
+            "roiPct": -4.82,
+            "medianRetPct": -11.76,
+            "exTop1Pct": -5.19,
+            "exTop2Pct": -5.5,
+            "byWindow": {
+              "w0": {
+                "n": 104,
+                "roiPct": 4.3,
+                "wins": 52
+              },
+              "w1": {
+                "n": 167,
+                "roiPct": -5.09,
+                "wins": 57
+              },
+              "w2": {
+                "n": 205,
+                "roiPct": -7.07,
+                "wins": 70
+              },
+              "w3": {
+                "n": 248,
+                "roiPct": -8.18,
+                "wins": 78
+              },
+              "w4": {
+                "n": 189,
+                "roiPct": -2.76,
+                "wins": 64
+              }
+            }
+          },
+          "sole": {
+            "n": 14,
+            "wins": 4,
+            "winRatePct": 28.6,
+            "roiPct": -13.03,
+            "medianRetPct": -8.25,
+            "exTop1Pct": -16.64,
+            "exTop2Pct": -20.41,
+            "byWindow": {
+              "w0": {
+                "n": 3,
+                "roiPct": 4.47,
+                "wins": 2
+              },
+              "w1": {
+                "n": 1,
+                "roiPct": -44.19,
+                "wins": 0
+              },
+              "w2": {
+                "n": 1,
+                "roiPct": -43.05,
+                "wins": 0
+              },
+              "w3": {
+                "n": 7,
+                "roiPct": -12.96,
+                "wins": 2
+              },
+              "w4": {
+                "n": 2,
+                "roiPct": -8.93,
+                "wins": 0
+              }
+            }
+          }
+        },
+        "proposalCandidate": "relax threshold 0→-10",
+        "rejectReason": "新落地臂（0018Z G1 P-20261221-hhr-1，刚经五窗 A/B 验证阈值 0）；w0 (-10,0] ALL 23 信号 ROI +12.51%/ex-top2 +4.53% 与 SOLE 2（红太狼×2，+31.29%）表面正，但 0237Z 五窗 (-10,0] ALL 183 信号 ROI −1.10%/ex-top2 −4.11%、SOLE 5 ex-top2 −8.21%，单票驱动；不构成候选。"
+      },
+      {
+        "arm": "high_hold_peak_dry",
+        "verdict": "keep",
+        "goldenB": {
+          "blockedTokens": 13,
+          "blockedSignals": 25,
+          "soleTokens": 3,
+          "soleSignals": 4,
+          "primaryTokens": 13,
+          "primarySignals": 25,
+          "tokenSharePct": 50,
+          "examples": [
+            {
+              "symbol": "OG",
+              "address": "0x8853c669311ed655ab1a16ecaaa75a32d4a57777",
+              "shape": "pullback_relaunch",
+              "pointType": "high_hold_retail",
+              "legId": "buy_2_27",
+              "at": "2026-12-20T08:57:56.05+00:00",
+              "primaryArm": true,
+              "sole": false,
+              "valueString": "峰后流动性比 5.69%｜历史最高较首价 189.73%｜近60s笔数 20",
+              "ret300": 19.912,
+              "max600": 105.695,
+              "afPath": "high_skip"
+            },
+            {
+              "symbol": "燃烧王",
+              "address": "0xab7a8c1beece57c289cbfa96975a6482ebe47777",
+              "shape": "pullback_relaunch",
+              "pointType": "high_hold_retail",
+              "legId": "buy_2_27",
+              "at": "2026-12-20T06:40:23.05+00:00",
+              "primaryArm": true,
+              "sole": false,
+              "valueString": "峰后流动性比 4.62%｜历史最高较首价 148.61%｜近60s笔数 18",
+              "ret300": -2.793,
+              "max600": 28.317,
+              "afPath": "high_skip"
+            },
+            {
+              "symbol": "SOMA",
+              "address": "0xbea372d5baa3b5b35813e0a8a3dab7db51267777",
+              "shape": "steady_climb",
+              "pointType": "high_hold_retail",
+              "legId": "buy_2_27",
+              "at": "2026-12-20T08:21:51.65+00:00",
+              "primaryArm": true,
+              "sole": true,
+              "valueString": "峰后流动性比 2.57%｜历史最高较首价 226.36%｜近60s笔数 14",
+              "ret300": 126.392,
+              "max600": 196.91,
+              "afPath": "reject_low"
+            },
+            {
+              "symbol": "BIBI",
+              "address": "0xc8cd5243dc5eccf89cd5f3cab69d7a342912ffff",
+              "shape": "steady_climb",
+              "pointType": "high_hold_retail",
+              "legId": "buy_2_27",
+              "at": "2026-12-20T23:19:34.9+00:00",
+              "primaryArm": true,
+              "sole": false,
+              "valueString": "峰后流动性比 3.97%｜历史最高较首价 734.92%｜近60s笔数 4",
+              "ret300": -0.83,
+              "max600": 0,
+              "afPath": "reject_low"
+            },
+            {
+              "symbol": "Ultimate",
+              "address": "0x191fcc522ad3a8339e5803b8eecadd593c977777",
+              "shape": "pullback_relaunch",
+              "pointType": "high_hold_retail",
+              "legId": "buy_2_27",
+              "at": "2026-12-20T02:28:10.8+00:00",
+              "primaryArm": true,
+              "sole": false,
+              "valueString": "峰后流动性比 4.72%｜历史最高较首价 121.69%｜近60s笔数 3",
+              "ret300": 45.832,
+              "max600": 215.567,
+              "afPath": "mid_full"
+            },
+            {
+              "symbol": "美羊羊",
+              "address": "0x085e2ba99b3af1838c5ba7207f3d2f6b5a477777",
+              "shape": "pullback_relaunch",
+              "pointType": "high_hold_retail",
+              "legId": "buy_2_27",
+              "at": "2026-12-19T08:58:04.65+00:00",
+              "primaryArm": true,
+              "sole": false,
+              "valueString": "峰后流动性比 4%｜历史最高较首价 103.12%｜近60s笔数 14",
+              "ret300": 26.189,
+              "max600": 38.014,
+              "afPath": "reject_low"
+            },
+            {
+              "symbol": "SOMA",
+              "address": "0xbea372d5baa3b5b35813e0a8a3dab7db51267777",
+              "shape": "steady_climb",
+              "pointType": "high_hold_retail",
+              "legId": "buy_2_27",
+              "at": "2026-12-20T08:23:21.2+00:00",
+              "primaryArm": true,
+              "sole": true,
+              "valueString": "峰后流动性比 2.16%｜历史最高较首价 241.84%｜近60s笔数 22",
+              "ret300": 116.46,
+              "max600": 150.191,
+              "afPath": "high_skip"
+            },
+            {
+              "symbol": "燃烧王",
+              "address": "0xab7a8c1beece57c289cbfa96975a6482ebe47777",
+              "shape": "pullback_relaunch",
+              "pointType": "high_hold_retail",
+              "legId": "buy_2_27",
+              "at": "2026-12-20T06:39:35.35+00:00",
+              "primaryArm": true,
+              "sole": false,
+              "valueString": "峰后流动性比 4.62%｜历史最高较首价 131.59%｜近60s笔数 6",
+              "ret300": 7.465,
+              "max600": 49.952,
+              "afPath": "mid_full"
+            },
+            {
+              "symbol": "理财羊",
+              "address": "0x53b3929e93ff8a75a181a690f57ae132bd0f7777",
+              "shape": "pullback_relaunch",
+              "pointType": "high_hold_retail",
+              "legId": "buy_2_27",
+              "at": "2026-12-19T09:08:58.3+00:00",
+              "primaryArm": true,
+              "sole": false,
+              "valueString": "峰后流动性比 3.51%｜历史最高较首价 118.49%｜近60s笔数 13",
+              "ret300": 11.288,
+              "max600": 30.879,
+              "afPath": "reject_low"
+            },
+            {
+              "symbol": "CZ",
+              "address": "0xd6efae653dc3b30cee61e330766126d6f2bd7777",
+              "shape": "steady_climb",
+              "pointType": "high_hold_retail",
+              "legId": "buy_2_27",
+              "at": "2026-12-21T03:11:15.05+00:00",
+              "primaryArm": true,
+              "sole": false,
+              "valueString": "峰后流动性比 6.22%｜历史最高较首价 257.09%｜近60s笔数 13",
+              "ret300": -10.6,
+              "max600": 2.525,
+              "afPath": "high_skip"
+            },
+            {
+              "symbol": "理财羊",
+              "address": "0x53b3929e93ff8a75a181a690f57ae132bd0f7777",
+              "shape": "pullback_relaunch",
+              "pointType": "high_hold_retail",
+              "legId": "buy_2_27",
+              "at": "2026-12-19T09:10:40.9+00:00",
+              "primaryArm": true,
+              "sole": false,
+              "valueString": "峰后流动性比 2.97%｜历史最高较首价 118.49%｜近60s笔数 8",
+              "ret300": 15.18,
+              "max600": 42.804,
+              "afPath": "reject_low"
+            },
+            {
+              "symbol": "Ultimate",
+              "address": "0x191fcc522ad3a8339e5803b8eecadd593c977777",
+              "shape": "pullback_relaunch",
+              "pointType": "high_hold_retail",
+              "legId": "buy_2_27",
+              "at": "2026-12-20T02:31:51.3+00:00",
+              "primaryArm": true,
+              "sole": false,
+              "valueString": "峰后流动性比 4.72%｜历史最高较首价 140.25%｜近60s笔数 14",
+              "ret300": 103.492,
+              "max600": 295.214,
+              "afPath": "reject_low"
+            },
+            {
+              "symbol": "Bridge",
+              "address": "0x18796ebfd6598b1f04938a8c33706ca88cf07777",
+              "shape": "pullback_relaunch",
+              "pointType": "high_hold_retail",
+              "legId": "buy_2_27",
+              "at": "2026-12-19T07:45:49.5+00:00",
+              "primaryArm": true,
+              "sole": false,
+              "valueString": "峰后流动性比 6.6%｜历史最高较首价 401.03%｜近60s笔数 22",
+              "ret300": 37.132,
+              "max600": 115.413,
+              "afPath": "high_skip"
+            },
+            {
+              "symbol": "月亮猫",
+              "address": "0x350ea5268f25777070bf73b854a4a09dbc377777",
+              "shape": "pullback_relaunch",
+              "pointType": "high_hold_retail",
+              "legId": "buy_2_27",
+              "at": "2026-12-21T01:11:06.2+00:00",
+              "primaryArm": true,
+              "sole": false,
+              "valueString": "峰后流动性比 5.49%｜历史最高较首价 649.8%｜近60s笔数 17",
+              "ret300": -56.896,
+              "max600": 10.33,
+              "afPath": "reject_low"
+            },
+            {
+              "symbol": "理财羊",
+              "address": "0x53b3929e93ff8a75a181a690f57ae132bd0f7777",
+              "shape": "pullback_relaunch",
+              "pointType": "high_hold_retail",
+              "legId": "buy_2_27",
+              "at": "2026-12-19T09:08:22.3+00:00",
+              "primaryArm": true,
+              "sole": true,
+              "valueString": "峰后流动性比 3.68%｜历史最高较首价 118.49%｜近60s笔数 22",
+              "ret300": 11.817,
+              "max600": 33.008,
+              "afPath": "high_skip"
+            },
+            {
+              "symbol": "LOCKIN",
+              "address": "0xb4790f64afac17510a9617a2d86b31c399f97777",
+              "shape": "fast_ladder",
+              "pointType": "high_hold_retail",
+              "legId": "buy_2_27",
+              "at": "2026-12-20T00:09:52.35+00:00",
+              "primaryArm": true,
+              "sole": false,
+              "valueString": "峰后流动性比 1.93%｜历史最高较首价 524.48%｜近60s笔数 20",
+              "ret300": 26.79,
+              "max600": 41.426,
+              "afPath": "high_skip"
+            },
+            {
+              "symbol": "ElonGoat",
+              "address": "0x9c654e07f0f657d202a57564c325976506007777",
+              "shape": "instant_spike",
+              "pointType": "high_hold_retail",
+              "legId": "buy_2_27",
+              "at": "2026-12-20T00:39:38.95+00:00",
+              "primaryArm": true,
+              "sole": false,
+              "valueString": "峰后流动性比 2.37%｜历史最高较首价 741.91%｜近60s笔数 7",
+              "ret300": -5.819,
+              "max600": 4.96,
+              "afPath": "mid_full"
+            },
+            {
+              "symbol": "Ultimate",
+              "address": "0x191fcc522ad3a8339e5803b8eecadd593c977777",
+              "shape": "pullback_relaunch",
+              "pointType": "high_hold_retail",
+              "legId": "buy_2_27",
+              "at": "2026-12-20T02:28:55.8+00:00",
+              "primaryArm": true,
+              "sole": false,
+              "valueString": "峰后流动性比 4.72%｜历史最高较首价 140.25%｜近60s笔数 25",
+              "ret300": 35.878,
+              "max600": 266.443,
+              "afPath": "reject_low"
+            },
+            {
+              "symbol": "BIBI",
+              "address": "0xc8cd5243dc5eccf89cd5f3cab69d7a342912ffff",
+              "shape": "steady_climb",
+              "pointType": "high_hold_retail",
+              "legId": "buy_2_27",
+              "at": "2026-12-20T23:17:33.85+00:00",
+              "primaryArm": true,
+              "sole": false,
+              "valueString": "峰后流动性比 3.97%｜历史最高较首价 734.92%｜近60s笔数 10",
+              "ret300": 10.104,
+              "max600": 10.875,
+              "afPath": "reject_low"
+            },
+            {
+              "symbol": "OG",
+              "address": "0x8853c669311ed655ab1a16ecaaa75a32d4a57777",
+              "shape": "pullback_relaunch",
+              "pointType": "high_hold_retail",
+              "legId": "buy_2_27",
+              "at": "2026-12-20T08:58:34.3+00:00",
+              "primaryArm": true,
+              "sole": false,
+              "valueString": "峰后流动性比 4.45%｜历史最高较首价 189.73%｜近60s笔数 14",
+              "ret300": 20.103,
+              "max600": 87.96,
+              "afPath": "reject_low"
+            },
+            {
+              "symbol": "OG",
+              "address": "0x8853c669311ed655ab1a16ecaaa75a32d4a57777",
+              "shape": "pullback_relaunch",
+              "pointType": "high_hold_retail",
+              "legId": "buy_2_27",
+              "at": "2026-12-20T08:59:58.45+00:00",
+              "primaryArm": true,
+              "sole": false,
+              "valueString": "峰后流动性比 4.37%｜历史最高较首价 205.73%｜近60s笔数 12",
+              "ret300": 25.386,
+              "max600": 88.247,
+              "afPath": "reject_low"
+            },
+            {
+              "symbol": "美羊羊",
+              "address": "0x085e2ba99b3af1838c5ba7207f3d2f6b5a477777",
+              "shape": "pullback_relaunch",
+              "pointType": "high_hold_retail",
+              "legId": "buy_2_27",
+              "at": "2026-12-19T08:58:43.8+00:00",
+              "primaryArm": true,
+              "sole": false,
+              "valueString": "峰后流动性比 4%｜历史最高较首价 107.13%｜近60s笔数 15",
+              "ret300": 18.256,
+              "max600": 47.182,
+              "afPath": "reject_low"
+            },
+            {
+              "symbol": "Fsoul",
+              "address": "0x410c436566de602735fce487de9cb5840ee07777",
+              "shape": "pullback_relaunch",
+              "pointType": "high_hold_retail",
+              "legId": "buy_2_27",
+              "at": "2026-12-19T14:56:41.95+00:00",
+              "primaryArm": true,
+              "sole": true,
+              "valueString": "峰后流动性比 5.31%｜历史最高较首价 253.65%｜近60s笔数 17",
+              "ret300": 23.046,
+              "max600": 127.159,
+              "afPath": "high_skip"
+            },
+            {
+              "symbol": "ElonGoat",
+              "address": "0x9c654e07f0f657d202a57564c325976506007777",
+              "shape": "instant_spike",
+              "pointType": "high_hold_retail",
+              "legId": "buy_2_27",
+              "at": "2026-12-20T00:09:42.9+00:00",
+              "primaryArm": true,
+              "sole": false,
+              "valueString": "峰后流动性比 2.37%｜历史最高较首价 741.91%｜近60s笔数 2",
+              "ret300": -7.02,
+              "max600": 0,
+              "afPath": "reject_low"
+            },
+            {
+              "symbol": "BIBI",
+              "address": "0xc8cd5243dc5eccf89cd5f3cab69d7a342912ffff",
+              "shape": "steady_climb",
+              "pointType": "high_hold_retail",
+              "legId": "buy_2_27",
+              "at": "2026-12-20T23:16:52+00:00",
+              "primaryArm": true,
+              "sole": false,
+              "valueString": "峰后流动性比 3.97%｜历史最高较首价 734.92%｜近60s笔数 7",
+              "ret300": 14.408,
+              "max600": 15.209,
+              "afPath": "mid_full"
+            }
+          ]
+        },
+        "fullPoolW0": {
+          "totalBlockedSignals": 98,
+          "soleSignals": 6,
+          "primarySignals": 98,
+          "releasedSole": {
+            "n": 6,
+            "wins": 6,
+            "winRatePct": 100,
+            "totalHypBnb": 0.6054,
+            "avgHypBnb": 0.1009,
+            "roiPct": 50.45,
+            "medianRetPct": 22.59,
+            "meanRetPct": 50.45,
+            "exTop1": {
+              "n": 5,
+              "wins": 5,
+              "winRatePct": 100,
+              "totalHypBnb": 0.3526,
+              "avgHypBnb": 0.0705,
+              "roiPct": 35.26,
+              "medianRetPct": 22.14,
+              "meanRetPct": 35.26
+            },
+            "exTop2": {
+              "n": 4,
+              "wins": 4,
+              "winRatePct": 100,
+              "totalHypBnb": 0.1197,
+              "avgHypBnb": 0.0299,
+              "roiPct": 14.96,
+              "medianRetPct": 16.98,
+              "meanRetPct": 14.96
+            },
+            "uniqueTokens": 5,
+            "goldenTokens": 3,
+            "goldenTokenSymbols": [
+              "SOMA",
+              "理财羊",
+              "Fsoul"
+            ],
+            "goldenSignals": 4,
+            "max600Gte100": 3,
+            "byWindow": {
+              "w0": {
+                "n": 6,
+                "hyp": 0.6054,
+                "win": 6,
+                "golden": 3
+              }
+            },
+            "tokenLevel": {
+              "nTokens": 5,
+              "meanRet300Pct": 37.25,
+              "winTokens": 5,
+              "exTop1MeanPct": 45.85,
+              "exTop2MeanPct": 57.19
+            },
+            "afPaths": {
+              "reject_low": 2,
+              "high_skip": 3,
+              "mid_full": 1
+            },
+            "afPassN": 4,
+            "afPass": {
+              "n": 4,
+              "wins": 4,
+              "winRatePct": 100,
+              "totalHypBnb": 0.3469,
+              "roiPct": 43.36,
+              "medianRetPct": 22.59,
+              "meanRetPct": 43.36,
+              "exTop1": {
+                "n": 3,
+                "wins": 3,
+                "winRatePct": 100,
+                "totalHypBnb": 0.114,
+                "roiPct": 19,
+                "medianRetPct": 22.14,
+                "meanRetPct": 19
+              },
+              "exTop2": {
+                "n": 2,
+                "wins": 2,
+                "winRatePct": 100,
+                "totalHypBnb": 0.0679,
+                "roiPct": 16.98,
+                "medianRetPct": 16.98,
+                "meanRetPct": 16.98
+              },
+              "uniqueTokens": 4,
+              "goldenTokens": 3,
+              "max600Gte100": 2,
+              "afPaths": {}
+            },
+            "topReleased": [
+              {
+                "symbol": "SOMA",
+                "address": "0xbea372d5baa3b5b35813e0a8a3dab7db51267777",
+                "golden": true,
+                "ret300": 126.392,
+                "max600": 196.91,
+                "afPath": "reject_low",
+                "at": "2026-12-20T08:21:51.65+00:00"
+              },
+              {
+                "symbol": "SOMA",
+                "address": "0xbea372d5baa3b5b35813e0a8a3dab7db51267777",
+                "golden": true,
+                "ret300": 116.46,
+                "max600": 150.191,
+                "afPath": "high_skip",
+                "at": "2026-12-20T08:23:21.2+00:00"
+              },
+              {
+                "symbol": "Fsoul",
+                "address": "0x410c436566de602735fce487de9cb5840ee07777",
+                "golden": true,
+                "ret300": 23.046,
+                "max600": 127.159,
+                "afPath": "high_skip",
+                "at": "2026-12-19T14:56:41.95+00:00"
+              },
+              {
+                "symbol": "羊眉吐气",
+                "address": "0x0c2737687b6d1db0bd4e7612d0ba356b01867777",
+                "golden": false,
+                "ret300": 22.137,
+                "max600": 28.139,
+                "afPath": "mid_full",
+                "at": "2026-12-20T07:03:56.25+00:00"
+              },
+              {
+                "symbol": "理财羊",
+                "address": "0x53b3929e93ff8a75a181a690f57ae132bd0f7777",
+                "golden": true,
+                "ret300": 11.817,
+                "max600": 33.008,
+                "afPath": "high_skip",
+                "at": "2026-12-19T09:08:22.3+00:00"
+              }
+            ],
+            "worstReleased": [
+              {
+                "symbol": "火球",
+                "ret300": 2.843,
+                "max600": 12.082,
+                "at": "2026-12-19T07:33:45.45+00:00"
+              },
+              {
+                "symbol": "理财羊",
+                "ret300": 11.817,
+                "max600": 33.008,
+                "at": "2026-12-19T09:08:22.3+00:00"
+              },
+              {
+                "symbol": "羊眉吐气",
+                "ret300": 22.137,
+                "max600": 28.139,
+                "at": "2026-12-20T07:03:56.25+00:00"
+              }
+            ]
+          },
+          "afPassSoleN": 4
+        },
+        "crossWindow0237Z": {
+          "source": "loop-20261221-0237Z（PT288/FP146/v175，五窗锚 2026-12-21T02:00Z，与 w0 窗口重叠 45h、w1~w4 为独立对照；仅作跨窗稳健性参考，非本轮基线五窗 A/B）",
+          "hitSignals": 582,
+          "soleSignals": 42,
+          "any": {
+            "n": 582,
+            "wins": 264,
+            "winRatePct": 45.4,
+            "roiPct": 0.22,
+            "medianRetPct": -2.34,
+            "exTop1Pct": -0.57,
+            "exTop2Pct": -0.8,
+            "byWindow": {
+              "w0": {
+                "n": 99,
+                "roiPct": 8.69,
+                "wins": 58
+              },
+              "w1": {
+                "n": 105,
+                "roiPct": -0.97,
+                "wins": 43
+              },
+              "w2": {
+                "n": 115,
+                "roiPct": 1.35,
+                "wins": 56
+              },
+              "w3": {
+                "n": 161,
+                "roiPct": -5.21,
+                "wins": 56
+              },
+              "w4": {
+                "n": 102,
+                "roiPct": 0.51,
+                "wins": 51
+              }
+            }
+          },
+          "sole": {
+            "n": 42,
+            "wins": 24,
+            "winRatePct": 57.1,
+            "roiPct": 21.38,
+            "medianRetPct": 8.42,
+            "exTop1Pct": 10.68,
+            "exTop2Pct": 7.79,
+            "byWindow": {
+              "w0": {
+                "n": 7,
+                "roiPct": 36.48,
+                "wins": 6
+              },
+              "w1": {
+                "n": 6,
+                "roiPct": 0.88,
+                "wins": 3
+              },
+              "w2": {
+                "n": 7,
+                "roiPct": 3.07,
+                "wins": 3
+              },
+              "w3": {
+                "n": 12,
+                "roiPct": 53.55,
+                "wins": 8
+              },
+              "w4": {
+                "n": 10,
+                "roiPct": -2.67,
+                "wins": 4
+              }
+            }
+          }
+        },
+        "proposalCandidate": "relax 8→5 / 8→4 / ATH 100→300",
+        "rejectReason": "同臂已三次五窗 A/B 否决（GD-P-1 8→4、G-P-20261220-4 8→5、P-20261221-hhr-relax-1 ATH 100→300）并 closed；本轮 w0 sole 4 信号正（SOMA×2+理财羊+Fsoul）仍为同一已否决方向，SOMA 单票驱动。"
+      },
+      {
+        "arm": "high_hold_60s_band",
+        "verdict": "keep",
+        "goldenB": {
+          "blockedTokens": 22,
+          "blockedSignals": 49,
+          "soleTokens": 1,
+          "soleSignals": 1,
+          "primaryTokens": 18,
+          "primarySignals": 39,
+          "tokenSharePct": 84.62,
+          "examples": [
+            {
+              "symbol": "ZC",
+              "address": "0xe3e2ade9d4419c53a06c0cc726e11698e1b27777",
+              "shape": "pullback_relaunch",
+              "pointType": "high_hold_retail",
+              "legId": "buy_2_27",
+              "at": "2026-12-20T15:47:25.4+00:00",
+              "primaryArm": true,
+              "sole": false,
+              "valueString": "60秒涨幅 -10.76%",
+              "ret300": 8.391,
+              "max600": 205.007,
+              "afPath": "high_skip"
+            },
+            {
+              "symbol": "One",
+              "address": "0x225a5091e05b48e4772bc04a223330af04697777",
+              "shape": "steady_climb",
+              "pointType": "high_hold_retail",
+              "legId": "buy_2_27",
+              "at": "2026-12-19T10:18:14.2+00:00",
+              "primaryArm": true,
+              "sole": false,
+              "valueString": "60秒涨幅 -5.97%",
+              "ret300": 80.354,
+              "max600": 82.044,
+              "afPath": "high_skip"
+            },
+            {
+              "symbol": "Fsoul",
+              "address": "0x410c436566de602735fce487de9cb5840ee07777",
+              "shape": "pullback_relaunch",
+              "pointType": "high_hold_retail",
+              "legId": "buy_2_27",
+              "at": "2026-12-19T14:54:45.85+00:00",
+              "primaryArm": true,
+              "sole": false,
+              "valueString": "60秒涨幅 46.41%",
+              "ret300": 54.45,
+              "max600": 110.956,
+              "afPath": "high_skip"
+            },
+            {
+              "symbol": "OG",
+              "address": "0x8853c669311ed655ab1a16ecaaa75a32d4a57777",
+              "shape": "pullback_relaunch",
+              "pointType": "high_hold_retail",
+              "legId": "buy_2_27",
+              "at": "2026-12-20T08:57:56.05+00:00",
+              "primaryArm": false,
+              "sole": false,
+              "valueString": "60秒涨幅 -2.57%",
+              "ret300": 19.912,
+              "max600": 105.695,
+              "afPath": "high_skip"
+            },
+            {
+              "symbol": "大头",
+              "address": "0x044843d5524586d2a848a6b7d68ee591fccc7777",
+              "shape": "pullback_relaunch",
+              "pointType": "high_hold_retail",
+              "legId": "buy_2_27",
+              "at": "2026-12-20T13:54:36.1+00:00",
+              "primaryArm": true,
+              "sole": false,
+              "valueString": "60秒涨幅 30.35%",
+              "ret300": 12.658,
+              "max600": 78.524,
+              "afPath": "high_skip"
+            },
+            {
+              "symbol": "红太狼",
+              "address": "0x7b2f5e88aec3a829e3cfe1676fa2406ea5807777",
+              "shape": "pullback_relaunch",
+              "pointType": "high_hold_retail",
+              "legId": "buy_2_27",
+              "at": "2026-12-20T10:51:36.5+00:00",
+              "primaryArm": true,
+              "sole": false,
+              "valueString": "60秒涨幅 -12.37%",
+              "ret300": 12.562,
+              "max600": 41.422,
+              "afPath": "high_skip"
+            },
+            {
+              "symbol": "燃烧王",
+              "address": "0xab7a8c1beece57c289cbfa96975a6482ebe47777",
+              "shape": "pullback_relaunch",
+              "pointType": "high_hold_retail",
+              "legId": "buy_2_27",
+              "at": "2026-12-20T06:40:23.05+00:00",
+              "primaryArm": false,
+              "sole": false,
+              "valueString": "60秒涨幅 23.32%",
+              "ret300": -2.793,
+              "max600": 28.317,
+              "afPath": "high_skip"
+            },
+            {
+              "symbol": "BIBI",
+              "address": "0xc8cd5243dc5eccf89cd5f3cab69d7a342912ffff",
+              "shape": "steady_climb",
+              "pointType": "high_hold_retail",
+              "legId": "buy_2_27",
+              "at": "2026-12-20T23:19:34.9+00:00",
+              "primaryArm": false,
+              "sole": false,
+              "valueString": "60秒涨幅 -0.7%",
+              "ret300": -0.83,
+              "max600": 0,
+              "afPath": "reject_low"
+            },
+            {
+              "symbol": "Ultimate",
+              "address": "0x191fcc522ad3a8339e5803b8eecadd593c977777",
+              "shape": "pullback_relaunch",
+              "pointType": "high_hold_retail",
+              "legId": "buy_2_27",
+              "at": "2026-12-20T02:28:10.8+00:00",
+              "primaryArm": false,
+              "sole": false,
+              "valueString": "60秒涨幅 22.78%",
+              "ret300": 45.832,
+              "max600": 215.567,
+              "afPath": "mid_full"
+            },
+            {
+              "symbol": "屁菇",
+              "address": "0x37cdfe89ead78838c51f453d44257f70cf777777",
+              "shape": "pullback_relaunch",
+              "pointType": "high_hold_retail",
+              "legId": "buy_2_27",
+              "at": "2026-12-20T04:25:23.75+00:00",
+              "primaryArm": true,
+              "sole": false,
+              "valueString": "60秒涨幅 -4.75%",
+              "ret300": -5.91,
+              "max600": 18.467,
+              "afPath": "mid_full"
+            },
+            {
+              "symbol": "LMEOW",
+              "address": "0xc7238553384e4240ee034e9e09be1f3f2cc37777",
+              "shape": "choppy_wave",
+              "pointType": "high_hold_retail",
+              "legId": "buy_2_27",
+              "at": "2026-12-20T14:36:29.8+00:00",
+              "primaryArm": true,
+              "sole": false,
+              "valueString": "60秒涨幅 -32.21%",
+              "ret300": 1.556,
+              "max600": 72.743,
+              "afPath": "high_skip"
+            },
+            {
+              "symbol": "燃烧王",
+              "address": "0xab7a8c1beece57c289cbfa96975a6482ebe47777",
+              "shape": "pullback_relaunch",
+              "pointType": "high_hold_retail",
+              "legId": "buy_2_27",
+              "at": "2026-12-20T06:39:35.35+00:00",
+              "primaryArm": false,
+              "sole": false,
+              "valueString": "60秒涨幅 -3.22%",
+              "ret300": 7.465,
+              "max600": 49.952,
+              "afPath": "mid_full"
+            },
+            {
+              "symbol": "One",
+              "address": "0x225a5091e05b48e4772bc04a223330af04697777",
+              "shape": "steady_climb",
+              "pointType": "high_hold_retail",
+              "legId": "buy_2_27",
+              "at": "2026-12-19T10:16:00.1+00:00",
+              "primaryArm": true,
+              "sole": false,
+              "valueString": "60秒涨幅 -5.88%",
+              "ret300": 43.863,
+              "max600": 70.126,
+              "afPath": "high_skip"
+            },
+            {
+              "symbol": "ZC",
+              "address": "0xe3e2ade9d4419c53a06c0cc726e11698e1b27777",
+              "shape": "pullback_relaunch",
+              "pointType": "high_hold_retail",
+              "legId": "buy_2_27",
+              "at": "2026-12-20T15:48:34.7+00:00",
+              "primaryArm": true,
+              "sole": false,
+              "valueString": "60秒涨幅 -10.26%",
+              "ret300": 40.302,
+              "max600": 217.525,
+              "afPath": "high_skip"
+            },
+            {
+              "symbol": "Bridge",
+              "address": "0x18796ebfd6598b1f04938a8c33706ca88cf07777",
+              "shape": "pullback_relaunch",
+              "pointType": "high_hold_retail",
+              "legId": "buy_2_27",
+              "at": "2026-12-19T07:46:19.65+00:00",
+              "primaryArm": true,
+              "sole": false,
+              "valueString": "60秒涨幅 48.72%",
+              "ret300": 16.045,
+              "max600": 71.75,
+              "afPath": "high_skip"
+            },
+            {
+              "symbol": "뚜비",
+              "address": "0x8af0b04f4d6339cc7272a4db7f3395f7307a7777",
+              "shape": "pullback_relaunch",
+              "pointType": "high_hold_retail",
+              "legId": "buy_2_27",
+              "at": "2026-12-19T13:11:13.1+00:00",
+              "primaryArm": true,
+              "sole": false,
+              "valueString": "60秒涨幅 -6.92%",
+              "ret300": -24.45,
+              "max600": 42.049,
+              "afPath": "mid_full"
+            },
+            {
+              "symbol": "理财羊",
+              "address": "0x53b3929e93ff8a75a181a690f57ae132bd0f7777",
+              "shape": "pullback_relaunch",
+              "pointType": "high_hold_retail",
+              "legId": "buy_2_27",
+              "at": "2026-12-19T09:08:58.3+00:00",
+              "primaryArm": false,
+              "sole": false,
+              "valueString": "60秒涨幅 -0.93%",
+              "ret300": 11.288,
+              "max600": 30.879,
+              "afPath": "reject_low"
+            },
+            {
+              "symbol": "月亮猫",
+              "address": "0x350ea5268f25777070bf73b854a4a09dbc377777",
+              "shape": "pullback_relaunch",
+              "pointType": "high_hold_retail",
+              "legId": "buy_2_27",
+              "at": "2026-12-21T01:10:21.2+00:00",
+              "primaryArm": true,
+              "sole": false,
+              "valueString": "60秒涨幅 -55.81%",
+              "ret300": -53.991,
+              "max600": 6.423,
+              "afPath": "mid_full"
+            },
+            {
+              "symbol": "LOCKIN",
+              "address": "0xb4790f64afac17510a9617a2d86b31c399f97777",
+              "shape": "fast_ladder",
+              "pointType": "high_hold_retail",
+              "legId": "buy_2_27",
+              "at": "2026-12-20T00:07:49.5+00:00",
+              "primaryArm": true,
+              "sole": false,
+              "valueString": "60秒涨幅 -41.66%",
+              "ret300": 4.398,
+              "max600": 34.569,
+              "afPath": "high_skip"
+            },
+            {
+              "symbol": "LOCKIN",
+              "address": "0xb4790f64afac17510a9617a2d86b31c399f97777",
+              "shape": "fast_ladder",
+              "pointType": "high_hold_retail",
+              "legId": "buy_2_27",
+              "at": "2026-12-20T00:08:20.55+00:00",
+              "primaryArm": true,
+              "sole": false,
+              "valueString": "60秒涨幅 -0.73%",
+              "ret300": 15.037,
+              "max600": 42.812,
+              "afPath": "mid_full"
+            },
+            {
+              "symbol": "Bridge",
+              "address": "0x18796ebfd6598b1f04938a8c33706ca88cf07777",
+              "shape": "pullback_relaunch",
+              "pointType": "high_hold_retail",
+              "legId": "buy_2_27",
+              "at": "2026-12-19T07:45:49.5+00:00",
+              "primaryArm": false,
+              "sole": false,
+              "valueString": "60秒涨幅 -3.04%",
+              "ret300": 37.132,
+              "max600": 115.413,
+              "afPath": "high_skip"
+            },
+            {
+              "symbol": "恶俗大叔",
+              "address": "0xaf262cf943d513582534a2353289ab1316657777",
+              "shape": "instant_spike",
+              "pointType": "high_hold_retail",
+              "legId": "buy_2_27",
+              "at": "2026-12-20T15:09:14.35+00:00",
+              "primaryArm": true,
+              "sole": false,
+              "valueString": "60秒涨幅 -0.39%",
+              "ret300": -14.447,
+              "max600": 16.373,
+              "afPath": "high_skip"
+            },
+            {
+              "symbol": "Bifold",
+              "address": "0x8af22e11a79b9590362374b3ccb61e9c3d8c7777",
+              "shape": "pullback_relaunch",
+              "pointType": "high_hold_retail",
+              "legId": "buy_2_27",
+              "at": "2026-12-20T11:46:29.1+00:00",
+              "primaryArm": true,
+              "sole": false,
+              "valueString": "60秒涨幅 15.82%",
+              "ret300": -43.471,
+              "max600": 12.797,
+              "afPath": "high_skip"
+            },
+            {
+              "symbol": "如意羊",
+              "address": "0x9f7bebee37d4b4bf2e303b6e948157821f827777",
+              "shape": "pullback_relaunch",
+              "pointType": "high_hold_retail",
+              "legId": "buy_2_27",
+              "at": "2026-12-20T12:58:05.85+00:00",
+              "primaryArm": true,
+              "sole": false,
+              "valueString": "60秒涨幅 -20.53%",
+              "ret300": 13.825,
+              "max600": 22.097,
+              "afPath": "high_skip"
+            },
+            {
+              "symbol": "屁菇",
+              "address": "0x37cdfe89ead78838c51f453d44257f70cf777777",
+              "shape": "pullback_relaunch",
+              "pointType": "high_hold_retail",
+              "legId": "buy_2_27",
+              "at": "2026-12-20T04:20:13.65+00:00",
+              "primaryArm": true,
+              "sole": false,
+              "valueString": "60秒涨幅 26.58%",
+              "ret300": -11.1,
+              "max600": 19.703,
+              "afPath": "high_skip"
+            },
+            {
+              "symbol": "树懒",
+              "address": "0x004646adf281376c3eede8558fc68cea16747777",
+              "shape": "steady_climb",
+              "pointType": "high_hold_retail",
+              "legId": "buy_2_27",
+              "at": "2026-12-19T10:12:48.4+00:00",
+              "primaryArm": true,
+              "sole": false,
+              "valueString": "60秒涨幅 -24.93%",
+              "ret300": -13.417,
+              "max600": 10.451,
+              "afPath": "high_skip"
+            },
+            {
+              "symbol": "CZ",
+              "address": "0xd6efae653dc3b30cee61e330766126d6f2bd7777",
+              "shape": "steady_climb",
+              "pointType": "high_hold_retail",
+              "legId": "buy_2_27",
+              "at": "2026-12-21T03:08:29.9+00:00",
+              "primaryArm": true,
+              "sole": false,
+              "valueString": "60秒涨幅 22.39%",
+              "ret300": -9.221,
+              "max600": 6.731,
+              "afPath": "high_skip"
+            },
+            {
+              "symbol": "Ultimate",
+              "address": "0x191fcc522ad3a8339e5803b8eecadd593c977777",
+              "shape": "pullback_relaunch",
+              "pointType": "high_hold_retail",
+              "legId": "buy_2_27",
+              "at": "2026-12-20T02:28:55.8+00:00",
+              "primaryArm": false,
+              "sole": false,
+              "valueString": "60秒涨幅 31.19%",
+              "ret300": 35.878,
+              "max600": 266.443,
+              "afPath": "reject_low"
+            },
+            {
+              "symbol": "CZ",
+              "address": "0xd6efae653dc3b30cee61e330766126d6f2bd7777",
+              "shape": "steady_climb",
+              "pointType": "high_hold_retail",
+              "legId": "buy_2_27",
+              "at": "2026-12-21T03:09:05+00:00",
+              "primaryArm": true,
+              "sole": false,
+              "valueString": "60秒涨幅 -7.51%",
+              "ret300": -8.965,
+              "max600": 12.082,
+              "afPath": "high_skip"
+            },
+            {
+              "symbol": "大头",
+              "address": "0x044843d5524586d2a848a6b7d68ee591fccc7777",
+              "shape": "pullback_relaunch",
+              "pointType": "high_hold_retail",
+              "legId": "buy_2_27",
+              "at": "2026-12-20T13:53:39.85+00:00",
+              "primaryArm": true,
+              "sole": false,
+              "valueString": "60秒涨幅 -9.87%",
+              "ret300": 23.934,
+              "max600": 117.756,
+              "afPath": "high_skip"
+            },
+            {
+              "symbol": "BIBI",
+              "address": "0xc8cd5243dc5eccf89cd5f3cab69d7a342912ffff",
+              "shape": "steady_climb",
+              "pointType": "high_hold_retail",
+              "legId": "buy_2_27",
+              "at": "2026-12-20T23:17:33.85+00:00",
+              "primaryArm": false,
+              "sole": false,
+              "valueString": "60秒涨幅 55.47%",
+              "ret300": 10.104,
+              "max600": 10.875,
+              "afPath": "reject_low"
+            },
+            {
+              "symbol": "恶俗大叔",
+              "address": "0xaf262cf943d513582534a2353289ab1316657777",
+              "shape": "instant_spike",
+              "pointType": "high_hold_retail",
+              "legId": "buy_2_27",
+              "at": "2026-12-20T15:09:44.95+00:00",
+              "primaryArm": true,
+              "sole": false,
+              "valueString": "60秒涨幅 21.51%",
+              "ret300": -20.496,
+              "max600": 1.395,
+              "afPath": "reject_ultra"
+            },
+            {
+              "symbol": "뚜비",
+              "address": "0x8af0b04f4d6339cc7272a4db7f3395f7307a7777",
+              "shape": "pullback_relaunch",
+              "pointType": "high_hold_retail",
+              "legId": "buy_2_27",
+              "at": "2026-12-19T13:12:57.5+00:00",
+              "primaryArm": true,
+              "sole": true,
+              "valueString": "60秒涨幅 -3.06%",
+              "ret300": -13.176,
+              "max600": 70.564,
+              "afPath": "high_skip"
+            },
+            {
+              "symbol": "燃烧王",
+              "address": "0xab7a8c1beece57c289cbfa96975a6482ebe47777",
+              "shape": "pullback_relaunch",
+              "pointType": "high_hold_retail",
+              "legId": "buy_2_27",
+              "at": "2026-12-20T06:41:01.3+00:00",
+              "primaryArm": true,
+              "sole": false,
+              "valueString": "60秒涨幅 27.6%",
+              "ret300": -16.732,
+              "max600": 0.247,
+              "afPath": "high_skip"
+            },
+            {
+              "symbol": "月亮猫",
+              "address": "0x350ea5268f25777070bf73b854a4a09dbc377777",
+              "shape": "pullback_relaunch",
+              "pointType": "high_hold_retail",
+              "legId": "buy_2_27",
+              "at": "2026-12-21T01:06:20.25+00:00",
+              "primaryArm": true,
+              "sole": false,
+              "valueString": "60秒涨幅 -31.3%",
+              "ret300": -19.828,
+              "max600": 124.09,
+              "afPath": "high_skip"
+            },
+            {
+              "symbol": "Fsoul",
+              "address": "0x410c436566de602735fce487de9cb5840ee07777",
+              "shape": "pullback_relaunch",
+              "pointType": "high_hold_retail",
+              "legId": "buy_2_27",
+              "at": "2026-12-19T14:55:32.65+00:00",
+              "primaryArm": true,
+              "sole": false,
+              "valueString": "60秒涨幅 -10.71%",
+              "ret300": 31.155,
+              "max600": 136.213,
+              "afPath": "high_skip"
+            },
+            {
+              "symbol": "LMEOW",
+              "address": "0xc7238553384e4240ee034e9e09be1f3f2cc37777",
+              "shape": "choppy_wave",
+              "pointType": "high_hold_retail",
+              "legId": "buy_2_27",
+              "at": "2026-12-20T14:41:35.55+00:00",
+              "primaryArm": true,
+              "sole": false,
+              "valueString": "60秒涨幅 -24.18%",
+              "ret300": -7.592,
+              "max600": 58.879,
+              "afPath": "high_skip"
+            },
+            {
+              "symbol": "屁菇",
+              "address": "0x37cdfe89ead78838c51f453d44257f70cf777777",
+              "shape": "pullback_relaunch",
+              "pointType": "high_hold_retail",
+              "legId": "buy_2_27",
+              "at": "2026-12-20T04:24:47.3+00:00",
+              "primaryArm": true,
+              "sole": false,
+              "valueString": "60秒涨幅 -6.4%",
+              "ret300": 10.704,
+              "max600": 24.789,
+              "afPath": "high_skip"
+            },
+            {
+              "symbol": "恶俗大叔",
+              "address": "0xaf262cf943d513582534a2353289ab1316657777",
+              "shape": "instant_spike",
+              "pointType": "high_hold_retail",
+              "legId": "buy_2_27",
+              "at": "2026-12-20T15:08:04.75+00:00",
+              "primaryArm": true,
+              "sole": false,
+              "valueString": "60秒涨幅 -12.73%",
+              "ret300": -2.63,
+              "max600": 21.538,
+              "afPath": "high_skip"
+            },
+            {
+              "symbol": "Bifold",
+              "address": "0x8af22e11a79b9590362374b3ccb61e9c3d8c7777",
+              "shape": "pullback_relaunch",
+              "pointType": "high_hold_retail",
+              "legId": "buy_2_27",
+              "at": "2026-12-20T11:48:06.3+00:00",
+              "primaryArm": true,
+              "sole": false,
+              "valueString": "60秒涨幅 -0.65%",
+              "ret300": -22.17,
+              "max600": 2.011,
+              "afPath": "high_skip"
+            },
+            {
+              "symbol": "ZC",
+              "address": "0xe3e2ade9d4419c53a06c0cc726e11698e1b27777",
+              "shape": "pullback_relaunch",
+              "pointType": "high_hold_retail",
+              "legId": "buy_2_27",
+              "at": "2026-12-20T15:46:04.4+00:00",
+              "primaryArm": true,
+              "sole": false,
+              "valueString": "60秒涨幅 -9.5%",
+              "ret300": -0.796,
+              "max600": 101.146,
+              "afPath": "high_skip"
+            },
+            {
+              "symbol": "SOMA",
+              "address": "0xbea372d5baa3b5b35813e0a8a3dab7db51267777",
+              "shape": "steady_climb",
+              "pointType": "high_hold_retail",
+              "legId": "buy_2_27",
+              "at": "2026-12-20T08:22:22.25+00:00",
+              "primaryArm": true,
+              "sole": false,
+              "valueString": "60秒涨幅 26.78%",
+              "ret300": 97.884,
+              "max600": 150.132,
+              "afPath": "mid_full"
+            },
+            {
+              "symbol": "大头",
+              "address": "0x044843d5524586d2a848a6b7d68ee591fccc7777",
+              "shape": "pullback_relaunch",
+              "pointType": "high_hold_retail",
+              "legId": "buy_2_27",
+              "at": "2026-12-20T14:00:40.8+00:00",
+              "primaryArm": true,
+              "sole": false,
+              "valueString": "60秒涨幅 -28.02%",
+              "ret300": 75.551,
+              "max600": 158.08,
+              "afPath": "high_skip"
+            },
+            {
+              "symbol": "LMEOW",
+              "address": "0xc7238553384e4240ee034e9e09be1f3f2cc37777",
+              "shape": "choppy_wave",
+              "pointType": "high_hold_retail",
+              "legId": "buy_2_27",
+              "at": "2026-12-20T14:45:37.35+00:00",
+              "primaryArm": true,
+              "sole": false,
+              "valueString": "60秒涨幅 -36.12%",
+              "ret300": -0.462,
+              "max600": 18.798,
+              "afPath": "high_skip"
+            },
+            {
+              "symbol": "뚜비",
+              "address": "0x8af0b04f4d6339cc7272a4db7f3395f7307a7777",
+              "shape": "pullback_relaunch",
+              "pointType": "high_hold_retail",
+              "legId": "buy_2_27",
+              "at": "2026-12-19T13:12:26.45+00:00",
+              "primaryArm": true,
+              "sole": false,
+              "valueString": "60秒涨幅 -23.39%",
+              "ret300": -12.789,
+              "max600": 93.388,
+              "afPath": "high_skip"
+            },
+            {
+              "symbol": "BIBI",
+              "address": "0xc8cd5243dc5eccf89cd5f3cab69d7a342912ffff",
+              "shape": "steady_climb",
+              "pointType": "high_hold_retail",
+              "legId": "buy_2_27",
+              "at": "2026-12-20T23:16:52+00:00",
+              "primaryArm": false,
+              "sole": false,
+              "valueString": "60秒涨幅 49.62%",
+              "ret300": 14.408,
+              "max600": 15.209,
+              "afPath": "mid_full"
+            },
+            {
+              "symbol": "One",
+              "address": "0x225a5091e05b48e4772bc04a223330af04697777",
+              "shape": "steady_climb",
+              "pointType": "high_hold_retail",
+              "legId": "buy_2_27",
+              "at": "2026-12-19T10:17:06.25+00:00",
+              "primaryArm": true,
+              "sole": false,
+              "valueString": "60秒涨幅 -8.51%",
+              "ret300": 40.221,
+              "max600": 72.807,
+              "afPath": "high_skip"
+            },
+            {
+              "symbol": "Bridge",
+              "address": "0x18796ebfd6598b1f04938a8c33706ca88cf07777",
+              "shape": "pullback_relaunch",
+              "pointType": "high_hold_retail",
+              "legId": "buy_2_27",
+              "at": "2026-12-19T07:47:19.05+00:00",
+              "primaryArm": true,
+              "sole": false,
+              "valueString": "60秒涨幅 23.13%",
+              "ret300": -16.947,
+              "max600": 47.973,
+              "afPath": "high_skip"
+            },
+            {
+              "symbol": "如意羊",
+              "address": "0x9f7bebee37d4b4bf2e303b6e948157821f827777",
+              "shape": "pullback_relaunch",
+              "pointType": "high_hold_retail",
+              "legId": "buy_2_27",
+              "at": "2026-12-20T13:00:10.95+00:00",
+              "primaryArm": true,
+              "sole": false,
+              "valueString": "60秒涨幅 -0.87%",
+              "ret300": -14.231,
+              "max600": 11.056,
+              "afPath": "high_skip"
+            }
+          ]
+        },
+        "fullPoolW0": {
+          "totalBlockedSignals": 187,
+          "soleSignals": 5,
+          "primarySignals": 134,
+          "releasedSole": {
+            "n": 5,
+            "wins": 4,
+            "winRatePct": 80,
+            "totalHypBnb": 0.1918,
+            "avgHypBnb": 0.0384,
+            "roiPct": 19.18,
+            "medianRetPct": 29.15,
+            "meanRetPct": 19.18,
+            "exTop1": {
+              "n": 4,
+              "wins": 3,
+              "winRatePct": 75,
+              "totalHypBnb": 0.1051,
+              "avgHypBnb": 0.0263,
+              "roiPct": 13.14,
+              "medianRetPct": 17.81,
+              "meanRetPct": 13.14
+            },
+            "exTop2": {
+              "n": 3,
+              "wins": 2,
+              "winRatePct": 66.67,
+              "totalHypBnb": 0.0449,
+              "avgHypBnb": 0.015,
+              "roiPct": 7.48,
+              "medianRetPct": 6.47,
+              "meanRetPct": 7.48
+            },
+            "uniqueTokens": 5,
+            "goldenTokens": 1,
+            "goldenTokenSymbols": [
+              "뚜비"
+            ],
+            "goldenSignals": 1,
+            "max600Gte100": 1,
+            "byWindow": {
+              "w0": {
+                "n": 5,
+                "hyp": 0.1918,
+                "win": 4,
+                "golden": 1
+              }
+            },
+            "tokenLevel": {
+              "nTokens": 5,
+              "meanRet300Pct": 19.18,
+              "winTokens": 4,
+              "exTop1MeanPct": 27.27,
+              "exTop2MeanPct": 34.21
+            },
+            "afPaths": {
+              "high_skip": 3,
+              "reject_low": 2
+            },
+            "afPassN": 3,
+            "afPass": {
+              "n": 3,
+              "wins": 2,
+              "winRatePct": 66.67,
+              "totalHypBnb": 0.0733,
+              "roiPct": 12.22,
+              "medianRetPct": 6.47,
+              "meanRetPct": 12.22,
+              "exTop1": {
+                "n": 2,
+                "wins": 1,
+                "winRatePct": 50,
+                "totalHypBnb": -0.0134,
+                "roiPct": -3.35,
+                "medianRetPct": -3.35,
+                "meanRetPct": -3.35
+              },
+              "exTop2": {
+                "n": 1,
+                "wins": 0,
+                "winRatePct": 0,
+                "totalHypBnb": -0.0264,
+                "roiPct": -13.18,
+                "medianRetPct": -13.18,
+                "meanRetPct": -13.18
+              },
+              "uniqueTokens": 3,
+              "goldenTokens": 1,
+              "max600Gte100": 1,
+              "afPaths": {}
+            },
+            "topReleased": [
+              {
+                "symbol": "QLYPHS",
+                "address": "0xbabb15e3ef3943c917e09922edf7efee15e57777",
+                "golden": false,
+                "ret300": 43.363,
+                "max600": 105.183,
+                "afPath": "high_skip",
+                "at": "2026-12-20T10:13:44.95+00:00"
+              },
+              {
+                "symbol": "羊",
+                "address": "0x3067548210f04c9a80b06ab68857da63ff8e7777",
+                "golden": false,
+                "ret300": 30.117,
+                "max600": 44.184,
+                "afPath": "reject_low",
+                "at": "2026-12-20T03:30:09.5+00:00"
+              },
+              {
+                "symbol": "Declaude",
+                "address": "0x4775f99a638dc58bc797ace1e07e15bcbe257777",
+                "golden": false,
+                "ret300": 29.148,
+                "max600": 46.448,
+                "afPath": "reject_low",
+                "at": "2026-12-20T09:57:15.85+00:00"
+              },
+              {
+                "symbol": "Doom",
+                "address": "0x398b47cc9adf501a20509a57135b09616ed67777",
+                "golden": false,
+                "ret300": 6.47,
+                "max600": 13.484,
+                "afPath": "high_skip",
+                "at": "2026-12-20T06:29:07.15+00:00"
+              },
+              {
+                "symbol": "뚜비",
+                "address": "0x8af0b04f4d6339cc7272a4db7f3395f7307a7777",
+                "golden": true,
+                "ret300": -13.176,
+                "max600": 70.564,
+                "afPath": "high_skip",
+                "at": "2026-12-19T13:12:57.5+00:00"
+              }
+            ],
+            "worstReleased": [
+              {
+                "symbol": "뚜비",
+                "ret300": -13.176,
+                "max600": 70.564,
+                "at": "2026-12-19T13:12:57.5+00:00"
+              },
+              {
+                "symbol": "Doom",
+                "ret300": 6.47,
+                "max600": 13.484,
+                "at": "2026-12-20T06:29:07.15+00:00"
+              },
+              {
+                "symbol": "Declaude",
+                "ret300": 29.148,
+                "max600": 46.448,
+                "at": "2026-12-20T09:57:15.85+00:00"
+              }
+            ]
+          },
+          "afPassSoleN": 3
+        },
+        "crossWindow0237Z": {
+          "source": "loop-20261221-0237Z（PT288/FP146/v175，五窗锚 2026-12-21T02:00Z，与 w0 窗口重叠 45h、w1~w4 为独立对照；仅作跨窗稳健性参考，非本轮基线五窗 A/B）",
+          "hitSignals": 1482,
+          "soleSignals": 52,
+          "any": {
+            "n": 1482,
+            "wins": 516,
+            "winRatePct": 34.8,
+            "roiPct": -4.09,
+            "medianRetPct": -12.08,
+            "exTop1Pct": -4.32,
+            "exTop2Pct": -4.54,
+            "byWindow": {
+              "w0": {
+                "n": 191,
+                "roiPct": 3.35,
+                "wins": 92
+              },
+              "w1": {
+                "n": 302,
+                "roiPct": -5.74,
+                "wins": 101
+              },
+              "w2": {
+                "n": 281,
+                "roiPct": -6.17,
+                "wins": 90
+              },
+              "w3": {
+                "n": 435,
+                "roiPct": -5.24,
+                "wins": 138
+              },
+              "w4": {
+                "n": 273,
+                "roiPct": -3.49,
+                "wins": 95
+              }
+            }
+          },
+          "sole": {
+            "n": 52,
+            "wins": 23,
+            "winRatePct": 44.2,
+            "roiPct": 1.2,
+            "medianRetPct": -5.86,
+            "exTop1Pct": -3.11,
+            "exTop2Pct": -5.1,
+            "byWindow": {
+              "w0": {
+                "n": 6,
+                "roiPct": 19,
+                "wins": 5
+              },
+              "w1": {
+                "n": 17,
+                "roiPct": -2.74,
+                "wins": 6
+              },
+              "w2": {
+                "n": 7,
+                "roiPct": -3.72,
+                "wins": 2
+              },
+              "w3": {
+                "n": 13,
+                "roiPct": 0.72,
+                "wins": 5
+              },
+              "w4": {
+                "n": 9,
+                "roiPct": 1.27,
+                "wins": 5
+              }
+            }
+          }
+        },
+        "proposalCandidate": "relax upper 15→25/20 或 allow chg60<0",
+        "rejectReason": "GD-IP-5 已关闭上沿放宽（T424b 15~25 带 ex-ALM 负、近期负；T317 续八 [0,15] A/B 正）；本轮 w0 下沿 −5~0 带 ALL ex-top2 −2.89%、sole ex-top2 −3.35%、金狗 sole 뚜비 ret300 −13.18%；0237Z 五窗 sole ex-top2 −5.10%。"
+      },
+      {
+        "arm": "high_hold_ma60_deep_fall",
+        "verdict": "keep",
+        "goldenB": {
+          "blockedTokens": 7,
+          "blockedSignals": 10,
+          "soleTokens": 0,
+          "soleSignals": 0,
+          "primaryTokens": 0,
+          "primarySignals": 0,
+          "tokenSharePct": 26.92,
+          "examples": [
+            {
+              "symbol": "LMEOW",
+              "address": "0xc7238553384e4240ee034e9e09be1f3f2cc37777",
+              "shape": "choppy_wave",
+              "pointType": "high_hold_retail",
+              "legId": "buy_2_27",
+              "at": "2026-12-20T14:36:29.8+00:00",
+              "primaryArm": false,
+              "sole": false,
+              "valueString": "近60s均笔价较前60s -21.83%",
+              "ret300": 1.556,
+              "max600": 72.743,
+              "afPath": "high_skip"
+            },
+            {
+              "symbol": "月亮猫",
+              "address": "0x350ea5268f25777070bf73b854a4a09dbc377777",
+              "shape": "pullback_relaunch",
+              "pointType": "high_hold_retail",
+              "legId": "buy_2_27",
+              "at": "2026-12-21T01:10:21.2+00:00",
+              "primaryArm": false,
+              "sole": false,
+              "valueString": "近60s均笔价较前60s -39.27%",
+              "ret300": -53.991,
+              "max600": 6.423,
+              "afPath": "mid_full"
+            },
+            {
+              "symbol": "LOCKIN",
+              "address": "0xb4790f64afac17510a9617a2d86b31c399f97777",
+              "shape": "fast_ladder",
+              "pointType": "high_hold_retail",
+              "legId": "buy_2_27",
+              "at": "2026-12-20T00:07:49.5+00:00",
+              "primaryArm": false,
+              "sole": false,
+              "valueString": "近60s均笔价较前60s -35.9%",
+              "ret300": 4.398,
+              "max600": 34.569,
+              "afPath": "high_skip"
+            },
+            {
+              "symbol": "LOCKIN",
+              "address": "0xb4790f64afac17510a9617a2d86b31c399f97777",
+              "shape": "fast_ladder",
+              "pointType": "high_hold_retail",
+              "legId": "buy_2_27",
+              "at": "2026-12-20T00:08:20.55+00:00",
+              "primaryArm": false,
+              "sole": false,
+              "valueString": "近60s均笔价较前60s -31.22%",
+              "ret300": 15.037,
+              "max600": 42.812,
+              "afPath": "mid_full"
+            },
+            {
+              "symbol": "月亮猫",
+              "address": "0x350ea5268f25777070bf73b854a4a09dbc377777",
+              "shape": "pullback_relaunch",
+              "pointType": "high_hold_retail",
+              "legId": "buy_2_27",
+              "at": "2026-12-21T01:11:06.2+00:00",
+              "primaryArm": false,
+              "sole": false,
+              "valueString": "近60s均笔价较前60s -26.95%",
+              "ret300": -56.896,
+              "max600": 10.33,
+              "afPath": "reject_low"
+            },
+            {
+              "symbol": "如意羊",
+              "address": "0x9f7bebee37d4b4bf2e303b6e948157821f827777",
+              "shape": "pullback_relaunch",
+              "pointType": "high_hold_retail",
+              "legId": "buy_2_27",
+              "at": "2026-12-20T12:58:05.85+00:00",
+              "primaryArm": false,
+              "sole": false,
+              "valueString": "近60s均笔价较前60s -19.88%",
+              "ret300": 13.825,
+              "max600": 22.097,
+              "afPath": "high_skip"
+            },
+            {
+              "symbol": "树懒",
+              "address": "0x004646adf281376c3eede8558fc68cea16747777",
+              "shape": "steady_climb",
+              "pointType": "high_hold_retail",
+              "legId": "buy_2_27",
+              "at": "2026-12-19T10:12:48.4+00:00",
+              "primaryArm": false,
+              "sole": false,
+              "valueString": "近60s均笔价较前60s -17.29%",
+              "ret300": -13.417,
+              "max600": 10.451,
+              "afPath": "high_skip"
+            },
+            {
+              "symbol": "恶俗大叔",
+              "address": "0xaf262cf943d513582534a2353289ab1316657777",
+              "shape": "instant_spike",
+              "pointType": "high_hold_retail",
+              "legId": "buy_2_27",
+              "at": "2026-12-20T15:08:04.75+00:00",
+              "primaryArm": false,
+              "sole": false,
+              "valueString": "近60s均笔价较前60s -19.25%",
+              "ret300": -2.63,
+              "max600": 21.538,
+              "afPath": "high_skip"
+            },
+            {
+              "symbol": "大头",
+              "address": "0x044843d5524586d2a848a6b7d68ee591fccc7777",
+              "shape": "pullback_relaunch",
+              "pointType": "high_hold_retail",
+              "legId": "buy_2_27",
+              "at": "2026-12-20T14:00:40.8+00:00",
+              "primaryArm": false,
+              "sole": false,
+              "valueString": "近60s均笔价较前60s -25.83%",
+              "ret300": 75.551,
+              "max600": 158.08,
+              "afPath": "high_skip"
+            },
+            {
+              "symbol": "LMEOW",
+              "address": "0xc7238553384e4240ee034e9e09be1f3f2cc37777",
+              "shape": "choppy_wave",
+              "pointType": "high_hold_retail",
+              "legId": "buy_2_27",
+              "at": "2026-12-20T14:45:37.35+00:00",
+              "primaryArm": false,
+              "sole": false,
+              "valueString": "近60s均笔价较前60s -29.3%",
+              "ret300": -0.462,
+              "max600": 18.798,
+              "afPath": "high_skip"
+            }
+          ]
+        },
+        "fullPoolW0": {
+          "totalBlockedSignals": 42,
+          "soleSignals": 0,
+          "primarySignals": 2,
+          "releasedSole": {
+            "n": 0
+          },
+          "afPassSoleN": 0
+        },
+        "crossWindow0237Z": {
+          "source": "loop-20261221-0237Z（PT288/FP146/v175，五窗锚 2026-12-21T02:00Z，与 w0 窗口重叠 45h、w1~w4 为独立对照；仅作跨窗稳健性参考，非本轮基线五窗 A/B）",
+          "hitSignals": 480,
+          "soleSignals": 0,
+          "any": {
+            "n": 480,
+            "wins": 145,
+            "winRatePct": 30.2,
+            "roiPct": -5.61,
+            "medianRetPct": -16.2,
+            "exTop1Pct": -6.36,
+            "exTop2Pct": -7.07,
+            "byWindow": {
+              "w0": {
+                "n": 47,
+                "roiPct": 1.02,
+                "wins": 20
+              },
+              "w1": {
+                "n": 88,
+                "roiPct": -2.68,
+                "wins": 34
+              },
+              "w2": {
+                "n": 111,
+                "roiPct": -12.32,
+                "wins": 27
+              },
+              "w3": {
+                "n": 138,
+                "roiPct": -5.43,
+                "wins": 33
+              },
+              "w4": {
+                "n": 96,
+                "roiPct": -4.05,
+                "wins": 31
+              }
+            }
+          },
+          "sole": {
+            "n": 0
+          }
+        },
+        "proposalCandidate": "exempt (-20,-15]",
+        "rejectReason": "GD-P-2 已五窗 A/B reject（ADDED 9 只 ex-top2 −15.97%、w3/w4 负）；本轮 w0 sole 0、无新证据。"
+      },
+      {
+        "arm": "mm_early_low_exact_sell",
+        "verdict": "keep",
+        "goldenB": {
+          "blockedTokens": 3,
+          "blockedSignals": 3,
+          "soleTokens": 1,
+          "soleSignals": 1,
+          "primaryTokens": 1,
+          "primarySignals": 1,
+          "tokenSharePct": 11.54,
+          "examples": [
+            {
+              "symbol": "One",
+              "address": "0x225a5091e05b48e4772bc04a223330af04697777",
+              "shape": "steady_climb",
+              "pointType": "mm_early_confirm",
+              "legId": "buy_3_29",
+              "at": "2026-12-19T10:12:32.2+00:00",
+              "primaryArm": false,
+              "sole": false,
+              "valueString": "卖单原数卖回占比 0%",
+              "ret300": 64.43,
+              "max600": 163.326,
+              "afPath": "high_skip"
+            },
+            {
+              "symbol": "Bifold",
+              "address": "0x8af22e11a79b9590362374b3ccb61e9c3d8c7777",
+              "shape": "pullback_relaunch",
+              "pointType": "high_momentum_cool_turnover",
+              "legId": "buy_6_25",
+              "at": "2026-12-20T11:43:02.65+00:00",
+              "primaryArm": true,
+              "sole": true,
+              "valueString": "卖单原数卖回占比 0%",
+              "ret300": 10.304,
+              "max600": 59.134,
+              "afPath": "high_skip"
+            },
+            {
+              "symbol": "恶俗大叔",
+              "address": "0xaf262cf943d513582534a2353289ab1316657777",
+              "shape": "instant_spike",
+              "pointType": "mm_early_confirm",
+              "legId": "buy_3_29",
+              "at": "2026-12-20T15:01:29.2+00:00",
+              "primaryArm": false,
+              "sole": false,
+              "valueString": "卖单原数卖回占比 0%",
+              "ret300": 111.603,
+              "max600": 290.387,
+              "afPath": "high_skip"
+            }
+          ]
+        },
+        "fullPoolW0": {
+          "totalBlockedSignals": 18,
+          "soleSignals": 3,
+          "primarySignals": 7,
+          "releasedSole": {
+            "n": 3,
+            "wins": 1,
+            "winRatePct": 33.33,
+            "totalHypBnb": -0.1541,
+            "avgHypBnb": -0.0514,
+            "roiPct": -25.69,
+            "medianRetPct": -38.48,
+            "meanRetPct": -25.69,
+            "exTop1": {
+              "n": 2,
+              "wins": 0,
+              "winRatePct": 0,
+              "totalHypBnb": -0.1747,
+              "avgHypBnb": -0.0874,
+              "roiPct": -43.68,
+              "medianRetPct": -43.68,
+              "meanRetPct": -43.68
+            },
+            "exTop2": {
+              "n": 1,
+              "wins": 0,
+              "winRatePct": 0,
+              "totalHypBnb": -0.0978,
+              "avgHypBnb": -0.0978,
+              "roiPct": -48.89,
+              "medianRetPct": -48.89,
+              "meanRetPct": -48.89
+            },
+            "uniqueTokens": 3,
+            "goldenTokens": 1,
+            "goldenTokenSymbols": [
+              "Bifold"
+            ],
+            "goldenSignals": 1,
+            "max600Gte100": 0,
+            "byWindow": {
+              "w0": {
+                "n": 3,
+                "hyp": -0.1541,
+                "win": 1,
+                "golden": 1
+              }
+            },
+            "tokenLevel": {
+              "nTokens": 3,
+              "meanRet300Pct": -25.69,
+              "winTokens": 1,
+              "exTop1MeanPct": -14.09,
+              "exTop2MeanPct": 10.3
+            },
+            "afPaths": {
+              "high_skip": 3
+            },
+            "afPassN": 3,
+            "afPass": null,
+            "topReleased": [
+              {
+                "symbol": "Bifold",
+                "address": "0x8af22e11a79b9590362374b3ccb61e9c3d8c7777",
+                "golden": true,
+                "ret300": 10.304,
+                "max600": 59.134,
+                "afPath": "high_skip",
+                "at": "2026-12-20T11:43:02.65+00:00"
+              },
+              {
+                "symbol": "NPC",
+                "address": "0xe043cd576646feaa6f1f1405b0b72ffa9f4dffff",
+                "golden": false,
+                "ret300": -38.476,
+                "max600": 0,
+                "afPath": "high_skip",
+                "at": "2026-12-19T06:32:38.65+00:00"
+              },
+              {
+                "symbol": "羊来",
+                "address": "0xb78a55171a088ada68b5221eaabe71479cb77777",
+                "golden": false,
+                "ret300": -48.887,
+                "max600": 60.391,
+                "afPath": "high_skip",
+                "at": "2026-12-20T05:33:11.35+00:00"
+              }
+            ],
+            "worstReleased": [
+              {
+                "symbol": "羊来",
+                "ret300": -48.887,
+                "max600": 60.391,
+                "at": "2026-12-20T05:33:11.35+00:00"
+              },
+              {
+                "symbol": "NPC",
+                "ret300": -38.476,
+                "max600": 0,
+                "at": "2026-12-19T06:32:38.65+00:00"
+              },
+              {
+                "symbol": "Bifold",
+                "ret300": 10.304,
+                "max600": 59.134,
+                "at": "2026-12-20T11:43:02.65+00:00"
+              }
+            ]
+          },
+          "afPassSoleN": 3
+        },
+        "crossWindow0237Z": {
+          "source": "loop-20261221-0237Z（PT288/FP146/v175，五窗锚 2026-12-21T02:00Z，与 w0 窗口重叠 45h、w1~w4 为独立对照；仅作跨窗稳健性参考，非本轮基线五窗 A/B）",
+          "hitSignals": 184,
+          "soleSignals": 32,
+          "any": {
+            "n": 184,
+            "wins": 45,
+            "winRatePct": 24.5,
+            "roiPct": -1.28,
+            "medianRetPct": -35.94,
+            "exTop1Pct": -4.33,
+            "exTop2Pct": -7.33,
+            "byWindow": {
+              "w0": {
+                "n": 18,
+                "roiPct": -12.52,
+                "wins": 6
+              },
+              "w1": {
+                "n": 47,
+                "roiPct": 0.63,
+                "wins": 9
+              },
+              "w2": {
+                "n": 47,
+                "roiPct": -14.82,
+                "wins": 9
+              },
+              "w3": {
+                "n": 37,
+                "roiPct": -6.44,
+                "wins": 9
+              },
+              "w4": {
+                "n": 35,
+                "roiPct": 25.55,
+                "wins": 12
+              }
+            }
+          },
+          "sole": {
+            "n": 32,
+            "wins": 7,
+            "winRatePct": 21.9,
+            "roiPct": -1.77,
+            "medianRetPct": -32.37,
+            "exTop1Pct": -12.69,
+            "exTop2Pct": -22.66,
+            "byWindow": {
+              "w0": {
+                "n": 3,
+                "roiPct": -25.69,
+                "wins": 1
+              },
+              "w1": {
+                "n": 4,
+                "roiPct": 49.84,
+                "wins": 1
+              },
+              "w2": {
+                "n": 9,
+                "roiPct": -34.34,
+                "wins": 0
+              },
+              "w3": {
+                "n": 9,
+                "roiPct": -8.65,
+                "wins": 2
+              },
+              "w4": {
+                "n": 7,
+                "roiPct": 29.71,
+                "wins": 3
+              }
+            }
+          }
+        },
+        "proposalCandidate": "exempt/remove",
+        "rejectReason": "GD-IP-6 已 closed；本轮 w0 sole 3 ROI −25.69%（金狗 Bifold +10.30 唯一非负）、0237Z 五窗 sole 32 ex-top2 −22.66%。"
+      },
+      {
+        "arm": "mm_reg_post_gap_buy_thin",
+        "verdict": "keep",
+        "goldenB": {
+          "blockedTokens": 2,
+          "blockedSignals": 2,
+          "soleTokens": 1,
+          "soleSignals": 1,
+          "primaryTokens": 1,
+          "primarySignals": 1,
+          "tokenSharePct": 7.69,
+          "examples": [
+            {
+              "symbol": "量子羊",
+              "address": "0x15f178819349de92b49f2a8f6f51a17d2d657777",
+              "shape": "pullback_relaunch",
+              "pointType": "market_maker_regular_pit",
+              "legId": "buy_1_26",
+              "at": "2026-12-20T13:37:26.9+00:00",
+              "primaryArm": false,
+              "sole": false,
+              "valueString": "空档后买入 0.495B（空档 2s）",
+              "ret300": 78.432,
+              "max600": 164.75,
+              "afPath": "high_skip"
+            },
+            {
+              "symbol": "OG",
+              "address": "0x8853c669311ed655ab1a16ecaaa75a32d4a57777",
+              "shape": "pullback_relaunch",
+              "pointType": "market_maker_regular_pit",
+              "legId": "buy_1_26",
+              "at": "2026-12-20T08:54:52.9+00:00",
+              "primaryArm": true,
+              "sole": true,
+              "valueString": "空档后买入 0.2594B（空档 2s）",
+              "ret300": 47.849,
+              "max600": 95.546,
+              "afPath": "high_skip"
+            }
+          ]
+        },
+        "fullPoolW0": {
+          "totalBlockedSignals": 34,
+          "soleSignals": 1,
+          "primarySignals": 1,
+          "releasedSole": {
+            "n": 1,
+            "wins": 1,
+            "winRatePct": 100,
+            "totalHypBnb": 0.0957,
+            "avgHypBnb": 0.0957,
+            "roiPct": 47.85,
+            "medianRetPct": 47.85,
+            "meanRetPct": 47.85,
+            "exTop1": {
+              "n": 0
+            },
+            "exTop2": {
+              "n": 0
+            },
+            "uniqueTokens": 1,
+            "goldenTokens": 1,
+            "goldenTokenSymbols": [
+              "OG"
+            ],
+            "goldenSignals": 1,
+            "max600Gte100": 0,
+            "byWindow": {
+              "w0": {
+                "n": 1,
+                "hyp": 0.0957,
+                "win": 1,
+                "golden": 1
+              }
+            },
+            "tokenLevel": {
+              "nTokens": 1,
+              "meanRet300Pct": 47.85,
+              "winTokens": 1,
+              "exTop1MeanPct": null,
+              "exTop2MeanPct": null
+            },
+            "afPaths": {
+              "high_skip": 1
+            },
+            "afPassN": 1,
+            "afPass": null,
+            "topReleased": [
+              {
+                "symbol": "OG",
+                "address": "0x8853c669311ed655ab1a16ecaaa75a32d4a57777",
+                "golden": true,
+                "ret300": 47.849,
+                "max600": 95.546,
+                "afPath": "high_skip",
+                "at": "2026-12-20T08:54:52.9+00:00"
+              }
+            ],
+            "worstReleased": [
+              {
+                "symbol": "OG",
+                "ret300": 47.849,
+                "max600": 95.546,
+                "at": "2026-12-20T08:54:52.9+00:00"
+              }
+            ]
+          },
+          "afPassSoleN": 1
+        },
+        "crossWindow0237Z": {
+          "source": "loop-20261221-0237Z（PT288/FP146/v175，五窗锚 2026-12-21T02:00Z，与 w0 窗口重叠 45h、w1~w4 为独立对照；仅作跨窗稳健性参考，非本轮基线五窗 A/B）",
+          "hitSignals": 375,
+          "soleSignals": 3,
+          "any": {
+            "n": 375,
+            "wins": 94,
+            "winRatePct": 25.1,
+            "roiPct": -2.43,
+            "medianRetPct": -40.03,
+            "exTop1Pct": -4.08,
+            "exTop2Pct": -5.48,
+            "byWindow": {
+              "w0": {
+                "n": 33,
+                "roiPct": -31.14,
+                "wins": 4
+              },
+              "w1": {
+                "n": 67,
+                "roiPct": -10.74,
+                "wins": 12
+              },
+              "w2": {
+                "n": 83,
+                "roiPct": -4.2,
+                "wins": 20
+              },
+              "w3": {
+                "n": 128,
+                "roiPct": 9.17,
+                "wins": 41
+              },
+              "w4": {
+                "n": 64,
+                "roiPct": 0.17,
+                "wins": 17
+              }
+            }
+          },
+          "sole": {
+            "n": 3,
+            "wins": 1,
+            "winRatePct": 33.3,
+            "roiPct": -1.56,
+            "medianRetPct": -25.83,
+            "exTop1Pct": -26.26,
+            "exTop2Pct": -26.69,
+            "byWindow": {
+              "w0": {
+                "n": 1,
+                "roiPct": 47.85,
+                "wins": 1
+              },
+              "w3": {
+                "n": 1,
+                "roiPct": -26.69,
+                "wins": 0
+              },
+              "w4": {
+                "n": 1,
+                "roiPct": -25.83,
+                "wins": 0
+              }
+            }
+          }
+        },
+        "proposalCandidate": "relax/remove",
+        "rejectReason": "P-20261220-5 已 A/B 否决（autoDecision reject，Δ+0.61pt <1pt）；本轮 w0 sole 1（OG +47.85）单条、0237Z 五窗 sole 3 ex-top2 −26.69%。"
+      },
+      {
+        "arm": "mm_early_wave_crowd",
+        "verdict": "keep",
+        "goldenB": {
+          "blockedTokens": 2,
+          "blockedSignals": 4,
+          "soleTokens": 1,
+          "soleSignals": 1,
+          "primaryTokens": 1,
+          "primarySignals": 1,
+          "tokenSharePct": 7.69,
+          "examples": [
+            {
+              "symbol": "Bifold",
+              "address": "0x8af22e11a79b9590362374b3ccb61e9c3d8c7777",
+              "shape": "pullback_relaunch",
+              "pointType": "mm_early_confirm",
+              "legId": "buy_3_29",
+              "at": "2026-12-20T11:43:06.25+00:00",
+              "primaryArm": false,
+              "sole": false,
+              "valueString": "首波钱包数 15",
+              "ret300": 44.519,
+              "max600": 77.786,
+              "afPath": "high_skip"
+            },
+            {
+              "symbol": "OG",
+              "address": "0x8853c669311ed655ab1a16ecaaa75a32d4a57777",
+              "shape": "pullback_relaunch",
+              "pointType": "mm_early_confirm",
+              "legId": "buy_3_29",
+              "at": "2026-12-20T08:54:52.45+00:00",
+              "primaryArm": true,
+              "sole": true,
+              "valueString": "首波钱包数 14",
+              "ret300": 49.88,
+              "max600": 98.232,
+              "afPath": "high_skip"
+            },
+            {
+              "symbol": "Bifold",
+              "address": "0x8af22e11a79b9590362374b3ccb61e9c3d8c7777",
+              "shape": "pullback_relaunch",
+              "pointType": "mm_early_confirm",
+              "legId": "buy_3_29",
+              "at": "2026-12-20T11:43:34.6+00:00",
+              "primaryArm": false,
+              "sole": false,
+              "valueString": "首波钱包数 15",
+              "ret300": 24.657,
+              "max600": 95.765,
+              "afPath": "high_skip"
+            },
+            {
+              "symbol": "Bifold",
+              "address": "0x8af22e11a79b9590362374b3ccb61e9c3d8c7777",
+              "shape": "pullback_relaunch",
+              "pointType": "mm_early_confirm",
+              "legId": "buy_3_29",
+              "at": "2026-12-20T11:43:30.1+00:00",
+              "primaryArm": false,
+              "sole": false,
+              "valueString": "首波钱包数 15",
+              "ret300": 33.73,
+              "max600": 73.275,
+              "afPath": "high_skip"
+            }
+          ]
+        },
+        "fullPoolW0": {
+          "totalBlockedSignals": 27,
+          "soleSignals": 3,
+          "primarySignals": 4,
+          "releasedSole": {
+            "n": 3,
+            "wins": 1,
+            "winRatePct": 33.33,
+            "totalHypBnb": -0.0434,
+            "avgHypBnb": -0.0145,
+            "roiPct": -7.23,
+            "medianRetPct": -24.22,
+            "meanRetPct": -7.23,
+            "exTop1": {
+              "n": 2,
+              "wins": 0,
+              "winRatePct": 0,
+              "totalHypBnb": -0.1431,
+              "avgHypBnb": -0.0716,
+              "roiPct": -35.79,
+              "medianRetPct": -35.79,
+              "meanRetPct": -35.79
+            },
+            "exTop2": {
+              "n": 1,
+              "wins": 0,
+              "winRatePct": 0,
+              "totalHypBnb": -0.0947,
+              "avgHypBnb": -0.0947,
+              "roiPct": -47.35,
+              "medianRetPct": -47.35,
+              "meanRetPct": -47.35
+            },
+            "uniqueTokens": 3,
+            "goldenTokens": 1,
+            "goldenTokenSymbols": [
+              "OG"
+            ],
+            "goldenSignals": 1,
+            "max600Gte100": 0,
+            "byWindow": {
+              "w0": {
+                "n": 3,
+                "hyp": -0.0434,
+                "win": 1,
+                "golden": 1
+              }
+            },
+            "tokenLevel": {
+              "nTokens": 3,
+              "meanRet300Pct": -7.23,
+              "winTokens": 1,
+              "exTop1MeanPct": 12.83,
+              "exTop2MeanPct": 49.88
+            },
+            "afPaths": {
+              "high_skip": 3
+            },
+            "afPassN": 3,
+            "afPass": null,
+            "topReleased": [
+              {
+                "symbol": "OG",
+                "address": "0x8853c669311ed655ab1a16ecaaa75a32d4a57777",
+                "golden": true,
+                "ret300": 49.88,
+                "max600": 98.232,
+                "afPath": "high_skip",
+                "at": "2026-12-20T08:54:52.45+00:00"
+              },
+              {
+                "symbol": "2dialog",
+                "address": "0xff0d607cf7662486680e5e20ccc9e8cb9ecb7777",
+                "golden": false,
+                "ret300": -24.224,
+                "max600": 44.973,
+                "afPath": "high_skip",
+                "at": "2026-12-19T13:32:44.95+00:00"
+              },
+              {
+                "symbol": "ViceCity",
+                "address": "0x2cfd3504f02dde018ff732cc6e871cbd49a27777",
+                "golden": false,
+                "ret300": -47.351,
+                "max600": 38.828,
+                "afPath": "high_skip",
+                "at": "2026-12-19T11:05:57.9+00:00"
+              }
+            ],
+            "worstReleased": [
+              {
+                "symbol": "ViceCity",
+                "ret300": -47.351,
+                "max600": 38.828,
+                "at": "2026-12-19T11:05:57.9+00:00"
+              },
+              {
+                "symbol": "2dialog",
+                "ret300": -24.224,
+                "max600": 44.973,
+                "at": "2026-12-19T13:32:44.95+00:00"
+              },
+              {
+                "symbol": "OG",
+                "ret300": 49.88,
+                "max600": 98.232,
+                "at": "2026-12-20T08:54:52.45+00:00"
+              }
+            ]
+          },
+          "afPassSoleN": 3
+        },
+        "crossWindow0237Z": {
+          "source": "loop-20261221-0237Z（PT288/FP146/v175，五窗锚 2026-12-21T02:00Z，与 w0 窗口重叠 45h、w1~w4 为独立对照；仅作跨窗稳健性参考，非本轮基线五窗 A/B）",
+          "hitSignals": 172,
+          "soleSignals": 12,
+          "any": {
+            "n": 172,
+            "wins": 54,
+            "winRatePct": 31.4,
+            "roiPct": 9.71,
+            "medianRetPct": -29.47,
+            "exTop1Pct": 6.19,
+            "exTop2Pct": 2.97,
+            "byWindow": {
+              "w0": {
+                "n": 27,
+                "roiPct": 7.46,
+                "wins": 13
+              },
+              "w1": {
+                "n": 33,
+                "roiPct": -22.38,
+                "wins": 7
+              },
+              "w2": {
+                "n": 40,
+                "roiPct": 24.09,
+                "wins": 9
+              },
+              "w3": {
+                "n": 40,
+                "roiPct": 34.61,
+                "wins": 18
+              },
+              "w4": {
+                "n": 32,
+                "roiPct": -4.41,
+                "wins": 7
+              }
+            }
+          },
+          "sole": {
+            "n": 12,
+            "wins": 3,
+            "winRatePct": 25,
+            "roiPct": -17.06,
+            "medianRetPct": -27.95,
+            "exTop1Pct": -23.31,
+            "exTop2Pct": -30.62,
+            "byWindow": {
+              "w0": {
+                "n": 3,
+                "roiPct": -7.23,
+                "wins": 1
+              },
+              "w1": {
+                "n": 3,
+                "roiPct": -2.7,
+                "wins": 1
+              },
+              "w2": {
+                "n": 3,
+                "roiPct": -30.63,
+                "wins": 0
+              },
+              "w3": {
+                "n": 1,
+                "roiPct": 10.68,
+                "wins": 1
+              },
+              "w4": {
+                "n": 2,
+                "roiPct": -46.84,
+                "wins": 0
+              }
+            }
+          }
+        },
+        "proposalCandidate": "relax threshold 14→20",
+        "rejectReason": "w0 sole 3 ROI −7.23%/ex-top1 −35.79%；14~19 带 17 信号 ROI −8.43%；0237Z 五窗 sole 12 ROI −17.06%/ex-top2 −30.62%；金狗 OG 单条不抵消整体负。"
+      },
+      {
+        "arm": "mm_early_block_liq_uniform",
+        "verdict": "keep",
+        "goldenB": {
+          "blockedTokens": 1,
+          "blockedSignals": 1,
+          "soleTokens": 1,
+          "soleSignals": 1,
+          "primaryTokens": 1,
+          "primarySignals": 1,
+          "tokenSharePct": 3.85,
+          "examples": [
+            {
+              "symbol": "树懒",
+              "address": "0x004646adf281376c3eede8558fc68cea16747777",
+              "shape": "steady_climb",
+              "pointType": "mm_early_confirm",
+              "legId": "buy_3_29",
+              "at": "2026-12-19T09:53:14.75+00:00",
+              "primaryArm": true,
+              "sole": true,
+              "valueString": "块成交额变异系数 0.321",
+              "ret300": 73.874,
+              "max600": 246.119,
+              "afPath": "high_skip"
+            }
+          ]
+        },
+        "fullPoolW0": {
+          "totalBlockedSignals": 10,
+          "soleSignals": 3,
+          "primarySignals": 3,
+          "releasedSole": {
+            "n": 3,
+            "wins": 1,
+            "winRatePct": 33.33,
+            "totalHypBnb": 0.0207,
+            "avgHypBnb": 0.0069,
+            "roiPct": 3.45,
+            "medianRetPct": -29.61,
+            "meanRetPct": 3.45,
+            "exTop1": {
+              "n": 2,
+              "wins": 0,
+              "winRatePct": 0,
+              "totalHypBnb": -0.1271,
+              "avgHypBnb": -0.0635,
+              "roiPct": -31.77,
+              "medianRetPct": -31.77,
+              "meanRetPct": -31.77
+            },
+            "exTop2": {
+              "n": 1,
+              "wins": 0,
+              "winRatePct": 0,
+              "totalHypBnb": -0.0679,
+              "avgHypBnb": -0.0679,
+              "roiPct": -33.93,
+              "medianRetPct": -33.93,
+              "meanRetPct": -33.93
+            },
+            "uniqueTokens": 3,
+            "goldenTokens": 1,
+            "goldenTokenSymbols": [
+              "树懒"
+            ],
+            "goldenSignals": 1,
+            "max600Gte100": 1,
+            "byWindow": {
+              "w0": {
+                "n": 3,
+                "hyp": 0.0207,
+                "win": 1,
+                "golden": 1
+              }
+            },
+            "tokenLevel": {
+              "nTokens": 3,
+              "meanRet300Pct": 3.45,
+              "winTokens": 1,
+              "exTop1MeanPct": 22.13,
+              "exTop2MeanPct": 73.87
+            },
+            "afPaths": {
+              "high_skip": 3
+            },
+            "afPassN": 3,
+            "afPass": null,
+            "topReleased": [
+              {
+                "symbol": "树懒",
+                "address": "0x004646adf281376c3eede8558fc68cea16747777",
+                "golden": true,
+                "ret300": 73.874,
+                "max600": 246.119,
+                "afPath": "high_skip",
+                "at": "2026-12-19T09:53:14.75+00:00"
+              },
+              {
+                "symbol": "丸子",
+                "address": "0x38f5233e66a9dbc1abae189631faaee46efa7777",
+                "golden": false,
+                "ret300": -29.612,
+                "max600": 2.222,
+                "afPath": "high_skip",
+                "at": "2026-12-20T11:10:31.95+00:00"
+              },
+              {
+                "symbol": "羊年style",
+                "address": "0x640fc60da53702fd927753db7147d125a9027777",
+                "golden": false,
+                "ret300": -33.927,
+                "max600": 10.93,
+                "afPath": "high_skip",
+                "at": "2026-12-19T13:23:05.35+00:00"
+              }
+            ],
+            "worstReleased": [
+              {
+                "symbol": "羊年style",
+                "ret300": -33.927,
+                "max600": 10.93,
+                "at": "2026-12-19T13:23:05.35+00:00"
+              },
+              {
+                "symbol": "丸子",
+                "ret300": -29.612,
+                "max600": 2.222,
+                "at": "2026-12-20T11:10:31.95+00:00"
+              },
+              {
+                "symbol": "树懒",
+                "ret300": 73.874,
+                "max600": 246.119,
+                "at": "2026-12-19T09:53:14.75+00:00"
+              }
+            ]
+          },
+          "afPassSoleN": 3
+        },
+        "crossWindow0237Z": null,
+        "proposalCandidate": "relax 0.423→lower (release 0.25~0.423)",
+        "rejectReason": "0237Z G1 刚落定（A/B 5/5 窗正）；w0 sole 3 ROI +3.45%/ex-top2 −33.93%（树懒单票 +73.87、丸子 −29.61、羊年 style −33.93）；0.35~0.423 带 6 信号 0 胜 ROI −37.58%。"
+      },
+      {
+        "arm": "high_hold_thin_roundtrip",
+        "verdict": "keep",
+        "goldenB": {
+          "blockedTokens": 2,
+          "blockedSignals": 2,
+          "soleTokens": 0,
+          "soleSignals": 0,
+          "primaryTokens": 1,
+          "primarySignals": 1,
+          "tokenSharePct": 7.69,
+          "examples": [
+            {
+              "symbol": "如意羊",
+              "address": "0x9f7bebee37d4b4bf2e303b6e948157821f827777",
+              "shape": "pullback_relaunch",
+              "pointType": "high_hold_retail",
+              "legId": "buy_2_27",
+              "at": "2026-12-20T13:00:41.55+00:00",
+              "primaryArm": true,
+              "sole": false,
+              "valueString": "原数卖回占比 90.03%｜跨地址同额配对 377 笔｜笔均/全市场笔均 4.1%",
+              "ret300": -13.776,
+              "max600": 10.652,
+              "afPath": "reject_low"
+            },
+            {
+              "symbol": "美羊羊",
+              "address": "0x085e2ba99b3af1838c5ba7207f3d2f6b5a477777",
+              "shape": "pullback_relaunch",
+              "pointType": "high_hold_retail",
+              "legId": "buy_2_27",
+              "at": "2026-12-19T08:58:43.8+00:00",
+              "primaryArm": false,
+              "sole": false,
+              "valueString": "原数卖回占比 95.83%｜跨地址同额配对 12 笔｜笔均/全市场笔均 16.4%",
+              "ret300": 18.256,
+              "max600": 47.182,
+              "afPath": "reject_low"
+            }
+          ]
+        },
+        "fullPoolW0": {
+          "totalBlockedSignals": 24,
+          "soleSignals": 1,
+          "primarySignals": 8,
+          "releasedSole": {
+            "n": 1,
+            "wins": 1,
+            "winRatePct": 100,
+            "totalHypBnb": 0.0448,
+            "avgHypBnb": 0.0448,
+            "roiPct": 22.4,
+            "medianRetPct": 22.4,
+            "meanRetPct": 22.4,
+            "exTop1": {
+              "n": 0
+            },
+            "exTop2": {
+              "n": 0
+            },
+            "uniqueTokens": 1,
+            "goldenTokens": 0,
+            "goldenTokenSymbols": [],
+            "goldenSignals": 0,
+            "max600Gte100": 0,
+            "byWindow": {
+              "w0": {
+                "n": 1,
+                "hyp": 0.0448,
+                "win": 1,
+                "golden": 0
+              }
+            },
+            "tokenLevel": {
+              "nTokens": 1,
+              "meanRet300Pct": 22.4,
+              "winTokens": 1,
+              "exTop1MeanPct": null,
+              "exTop2MeanPct": null
+            },
+            "afPaths": {
+              "reject_low": 1
+            },
+            "afPassN": 0,
+            "afPass": null,
+            "topReleased": [
+              {
+                "symbol": "富贵羊",
+                "address": "0x79f1128270012f4803edfe9fe3225d77a8867777",
+                "golden": false,
+                "ret300": 22.403,
+                "max600": 24.549,
+                "afPath": "reject_low",
+                "at": "2026-12-19T07:49:54.75+00:00"
+              }
+            ],
+            "worstReleased": [
+              {
+                "symbol": "富贵羊",
+                "ret300": 22.403,
+                "max600": 24.549,
+                "at": "2026-12-19T07:49:54.75+00:00"
+              }
+            ]
+          },
+          "afPassSoleN": 0
+        },
+        "crossWindow0237Z": {
+          "source": "loop-20261221-0237Z（PT288/FP146/v175，五窗锚 2026-12-21T02:00Z，与 w0 窗口重叠 45h、w1~w4 为独立对照；仅作跨窗稳健性参考，非本轮基线五窗 A/B）",
+          "hitSignals": 132,
+          "soleSignals": 14,
+          "any": {
+            "n": 132,
+            "wins": 57,
+            "winRatePct": 43.2,
+            "roiPct": 0.5,
+            "medianRetPct": -2.21,
+            "exTop1Pct": -0.06,
+            "exTop2Pct": -0.55,
+            "byWindow": {
+              "w0": {
+                "n": 26,
+                "roiPct": -5.14,
+                "wins": 8
+              },
+              "w1": {
+                "n": 30,
+                "roiPct": 5.38,
+                "wins": 14
+              },
+              "w2": {
+                "n": 33,
+                "roiPct": -5.58,
+                "wins": 11
+              },
+              "w3": {
+                "n": 22,
+                "roiPct": 7.13,
+                "wins": 11
+              },
+              "w4": {
+                "n": 21,
+                "roiPct": 3.12,
+                "wins": 13
+              }
+            }
+          },
+          "sole": {
+            "n": 14,
+            "wins": 9,
+            "winRatePct": 64.3,
+            "roiPct": 8.26,
+            "medianRetPct": 13.98,
+            "exTop1Pct": 5.55,
+            "exTop2Pct": 2.93,
+            "byWindow": {
+              "w0": {
+                "n": 2,
+                "roiPct": 17.51,
+                "wins": 2
+              },
+              "w1": {
+                "n": 5,
+                "roiPct": -4.41,
+                "wins": 2
+              },
+              "w2": {
+                "n": 3,
+                "roiPct": 16.73,
+                "wins": 2
+              },
+              "w3": {
+                "n": 2,
+                "roiPct": 2.11,
+                "wins": 1
+              },
+              "w4": {
+                "n": 2,
+                "roiPct": 24.16,
+                "wins": 2
+              }
+            }
+          }
+        },
+        "proposalCandidate": "exempt/remove",
+        "rejectReason": "反作弊臂；w0 sole 1（富贵羊 +22.40）AF1 reject_low 不放行；any ROI −4.71%；0237Z 五窗 any n=132 ex-top2 −0.55%、w1 负。"
+      },
+      {
+        "arm": "high_hold_near_peak_high_cap",
+        "verdict": "keep",
+        "goldenB": {
+          "blockedTokens": 8,
+          "blockedSignals": 13,
+          "soleTokens": 1,
+          "soleSignals": 1,
+          "primaryTokens": 1,
+          "primarySignals": 1,
+          "tokenSharePct": 30.77,
+          "examples": [
+            {
+              "symbol": "大头",
+              "address": "0x044843d5524586d2a848a6b7d68ee591fccc7777",
+              "shape": "pullback_relaunch",
+              "pointType": "high_hold_retail",
+              "legId": "buy_2_27",
+              "at": "2026-12-20T13:54:36.1+00:00",
+              "primaryArm": false,
+              "sole": false,
+              "valueString": "市值 24.21766297541681B｜距峰回撤 10.74%",
+              "ret300": 12.658,
+              "max600": 78.524,
+              "afPath": "high_skip"
+            },
+            {
+              "symbol": "Ultimate",
+              "address": "0x191fcc522ad3a8339e5803b8eecadd593c977777",
+              "shape": "pullback_relaunch",
+              "pointType": "high_hold_retail",
+              "legId": "buy_2_27",
+              "at": "2026-12-20T02:28:10.8+00:00",
+              "primaryArm": false,
+              "sole": false,
+              "valueString": "市值 20.475459477049743B｜距峰回撤 0%",
+              "ret300": 45.832,
+              "max600": 215.567,
+              "afPath": "mid_full"
+            },
+            {
+              "symbol": "One",
+              "address": "0x225a5091e05b48e4772bc04a223330af04697777",
+              "shape": "steady_climb",
+              "pointType": "high_hold_retail",
+              "legId": "buy_2_27",
+              "at": "2026-12-19T10:16:00.1+00:00",
+              "primaryArm": false,
+              "sole": false,
+              "valueString": "市值 22.742948301000002B｜距峰回撤 19.16%",
+              "ret300": 43.863,
+              "max600": 70.126,
+              "afPath": "high_skip"
+            },
+            {
+              "symbol": "뚜비",
+              "address": "0x8af0b04f4d6339cc7272a4db7f3395f7307a7777",
+              "shape": "pullback_relaunch",
+              "pointType": "high_hold_retail",
+              "legId": "buy_2_27",
+              "at": "2026-12-19T13:11:13.1+00:00",
+              "primaryArm": false,
+              "sole": false,
+              "valueString": "市值 21.304602509134437B｜距峰回撤 8.14%",
+              "ret300": -24.45,
+              "max600": 42.049,
+              "afPath": "mid_full"
+            },
+            {
+              "symbol": "CZ",
+              "address": "0xd6efae653dc3b30cee61e330766126d6f2bd7777",
+              "shape": "steady_climb",
+              "pointType": "high_hold_retail",
+              "legId": "buy_2_27",
+              "at": "2026-12-21T03:11:15.05+00:00",
+              "primaryArm": false,
+              "sole": false,
+              "valueString": "市值 23.436638596999998B｜距峰回撤 9.53%",
+              "ret300": -10.6,
+              "max600": 2.525,
+              "afPath": "high_skip"
+            },
+            {
+              "symbol": "Ultimate",
+              "address": "0x191fcc522ad3a8339e5803b8eecadd593c977777",
+              "shape": "pullback_relaunch",
+              "pointType": "high_hold_retail",
+              "legId": "buy_2_27",
+              "at": "2026-12-20T02:31:51.3+00:00",
+              "primaryArm": false,
+              "sole": false,
+              "valueString": "市值 20.407024804077068B｜距峰回撤 8.04%",
+              "ret300": 103.492,
+              "max600": 295.214,
+              "afPath": "reject_low"
+            },
+            {
+              "symbol": "Bifold",
+              "address": "0x8af22e11a79b9590362374b3ccb61e9c3d8c7777",
+              "shape": "pullback_relaunch",
+              "pointType": "high_hold_retail",
+              "legId": "buy_2_27",
+              "at": "2026-12-20T11:46:29.1+00:00",
+              "primaryArm": false,
+              "sole": false,
+              "valueString": "市值 21.719418952B｜距峰回撤 5.93%",
+              "ret300": -43.471,
+              "max600": 12.797,
+              "afPath": "high_skip"
+            },
+            {
+              "symbol": "屁菇",
+              "address": "0x37cdfe89ead78838c51f453d44257f70cf777777",
+              "shape": "pullback_relaunch",
+              "pointType": "high_hold_retail",
+              "legId": "buy_2_27",
+              "at": "2026-12-20T04:20:13.65+00:00",
+              "primaryArm": false,
+              "sole": false,
+              "valueString": "市值 22.221939906494143B｜距峰回撤 0%",
+              "ret300": -11.1,
+              "max600": 19.703,
+              "afPath": "high_skip"
+            },
+            {
+              "symbol": "CZ",
+              "address": "0xd6efae653dc3b30cee61e330766126d6f2bd7777",
+              "shape": "steady_climb",
+              "pointType": "high_hold_retail",
+              "legId": "buy_2_27",
+              "at": "2026-12-21T03:08:29.9+00:00",
+              "primaryArm": false,
+              "sole": false,
+              "valueString": "市值 23.266392847B｜距峰回撤 10.18%",
+              "ret300": -9.221,
+              "max600": 6.731,
+              "afPath": "high_skip"
+            },
+            {
+              "symbol": "Ultimate",
+              "address": "0x191fcc522ad3a8339e5803b8eecadd593c977777",
+              "shape": "pullback_relaunch",
+              "pointType": "high_hold_retail",
+              "legId": "buy_2_27",
+              "at": "2026-12-20T02:28:55.8+00:00",
+              "primaryArm": false,
+              "sole": false,
+              "valueString": "市值 21.708812065186105B｜距峰回撤 2.17%",
+              "ret300": 35.878,
+              "max600": 266.443,
+              "afPath": "reject_low"
+            },
+            {
+              "symbol": "CZ",
+              "address": "0xd6efae653dc3b30cee61e330766126d6f2bd7777",
+              "shape": "steady_climb",
+              "pointType": "high_hold_retail",
+              "legId": "buy_2_27",
+              "at": "2026-12-21T03:09:05+00:00",
+              "primaryArm": false,
+              "sole": false,
+              "valueString": "市值 22.155648388B｜距峰回撤 14.47%",
+              "ret300": -8.965,
+              "max600": 12.082,
+              "afPath": "high_skip"
+            },
+            {
+              "symbol": "燃烧王",
+              "address": "0xab7a8c1beece57c289cbfa96975a6482ebe47777",
+              "shape": "pullback_relaunch",
+              "pointType": "high_hold_retail",
+              "legId": "buy_2_27",
+              "at": "2026-12-20T06:41:01.3+00:00",
+              "primaryArm": false,
+              "sole": false,
+              "valueString": "市值 22.963702526B｜距峰回撤 7.51%",
+              "ret300": -16.732,
+              "max600": 0.247,
+              "afPath": "high_skip"
+            },
+            {
+              "symbol": "Bifold",
+              "address": "0x8af22e11a79b9590362374b3ccb61e9c3d8c7777",
+              "shape": "pullback_relaunch",
+              "pointType": "high_hold_retail",
+              "legId": "buy_2_27",
+              "at": "2026-12-20T11:47:25.35+00:00",
+              "primaryArm": true,
+              "sole": true,
+              "valueString": "市值 21.309362677B｜距峰回撤 7.7%",
+              "ret300": -31.146,
+              "max600": 14.968,
+              "afPath": "high_skip"
+            }
+          ]
+        },
+        "fullPoolW0": {
+          "totalBlockedSignals": 48,
+          "soleSignals": 1,
+          "primarySignals": 3,
+          "releasedSole": {
+            "n": 1,
+            "wins": 0,
+            "winRatePct": 0,
+            "totalHypBnb": -0.0623,
+            "avgHypBnb": -0.0623,
+            "roiPct": -31.15,
+            "medianRetPct": -31.15,
+            "meanRetPct": -31.15,
+            "exTop1": {
+              "n": 0
+            },
+            "exTop2": {
+              "n": 0
+            },
+            "uniqueTokens": 1,
+            "goldenTokens": 1,
+            "goldenTokenSymbols": [
+              "Bifold"
+            ],
+            "goldenSignals": 1,
+            "max600Gte100": 0,
+            "byWindow": {
+              "w0": {
+                "n": 1,
+                "hyp": -0.0623,
+                "win": 0,
+                "golden": 1
+              }
+            },
+            "tokenLevel": {
+              "nTokens": 1,
+              "meanRet300Pct": -31.15,
+              "winTokens": 0,
+              "exTop1MeanPct": null,
+              "exTop2MeanPct": null
+            },
+            "afPaths": {
+              "high_skip": 1
+            },
+            "afPassN": 1,
+            "afPass": null,
+            "topReleased": [
+              {
+                "symbol": "Bifold",
+                "address": "0x8af22e11a79b9590362374b3ccb61e9c3d8c7777",
+                "golden": true,
+                "ret300": -31.146,
+                "max600": 14.968,
+                "afPath": "high_skip",
+                "at": "2026-12-20T11:47:25.35+00:00"
+              }
+            ],
+            "worstReleased": [
+              {
+                "symbol": "Bifold",
+                "ret300": -31.146,
+                "max600": 14.968,
+                "at": "2026-12-20T11:47:25.35+00:00"
+              }
+            ]
+          },
+          "afPassSoleN": 1
+        },
+        "crossWindow0237Z": {
+          "source": "loop-20261221-0237Z（PT288/FP146/v175，五窗锚 2026-12-21T02:00Z，与 w0 窗口重叠 45h、w1~w4 为独立对照；仅作跨窗稳健性参考，非本轮基线五窗 A/B）",
+          "hitSignals": 273,
+          "soleSignals": 6,
+          "any": {
+            "n": 273,
+            "wins": 102,
+            "winRatePct": 37.4,
+            "roiPct": -3.18,
+            "medianRetPct": -8.44,
+            "exTop1Pct": -4.35,
+            "exTop2Pct": -5.07,
+            "byWindow": {
+              "w0": {
+                "n": 40,
+                "roiPct": -0.94,
+                "wins": 16
+              },
+              "w1": {
+                "n": 50,
+                "roiPct": -10.64,
+                "wins": 16
+              },
+              "w2": {
+                "n": 47,
+                "roiPct": -2.86,
+                "wins": 16
+              },
+              "w3": {
+                "n": 78,
+                "roiPct": 1.48,
+                "wins": 30
+              },
+              "w4": {
+                "n": 58,
+                "roiPct": -4.8,
+                "wins": 24
+              }
+            }
+          },
+          "sole": {
+            "n": 6,
+            "wins": 1,
+            "winRatePct": 16.7,
+            "roiPct": -18.86,
+            "medianRetPct": -29.15,
+            "exTop1Pct": -28.56,
+            "exTop2Pct": -31.06,
+            "byWindow": {
+              "w0": {
+                "n": 1,
+                "roiPct": -31.15,
+                "wins": 0
+              },
+              "w1": {
+                "n": 1,
+                "roiPct": -34.23,
+                "wins": 0
+              },
+              "w2": {
+                "n": 1,
+                "roiPct": -18.56,
+                "wins": 0
+              },
+              "w3": {
+                "n": 2,
+                "roiPct": -29.42,
+                "wins": 0
+              },
+              "w4": {
+                "n": 1,
+                "roiPct": 29.61,
+                "wins": 1
+              }
+            }
+          }
+        },
+        "proposalCandidate": "exempt/relax",
+        "rejectReason": "w0 sole 1（Bifold −31.15%）；0237Z 五窗 sole 6 ROI −18.86%/ex-top2 −31.06%。"
+      },
+      {
+        "arm": "mm_notorious_holder",
+        "verdict": "keep",
+        "goldenB": {
+          "blockedTokens": 3,
+          "blockedSignals": 5,
+          "soleTokens": 0,
+          "soleSignals": 0,
+          "primaryTokens": 3,
+          "primarySignals": 5,
+          "tokenSharePct": 11.54,
+          "examples": [
+            {
+              "symbol": "ZC",
+              "address": "0xe3e2ade9d4419c53a06c0cc726e11698e1b27777",
+              "shape": "pullback_relaunch",
+              "pointType": "market_maker_regular_pit",
+              "legId": "buy_1_26",
+              "at": "2026-12-20T15:42:33.8+00:00",
+              "primaryArm": true,
+              "sole": false,
+              "valueString": "臭名钱包合计持仓占流通10.094445620975929% 占供应量5.248528034679585%",
+              "ret300": 39.953,
+              "max600": 70.386,
+              "afPath": "high_skip"
+            },
+            {
+              "symbol": "树懒",
+              "address": "0x004646adf281376c3eede8558fc68cea16747777",
+              "shape": "steady_climb",
+              "pointType": "market_maker_regular_pit",
+              "legId": "buy_1_26",
+              "at": "2026-12-19T09:53:15.65+00:00",
+              "primaryArm": true,
+              "sole": false,
+              "valueString": "臭名钱包合计持仓占流通17.46997774487553% 占供应量6.042138822188811%",
+              "ret300": 57.893,
+              "max600": 214.307,
+              "afPath": "high_skip"
+            },
+            {
+              "symbol": "树懒",
+              "address": "0x004646adf281376c3eede8558fc68cea16747777",
+              "shape": "steady_climb",
+              "pointType": "market_maker_regular_pit",
+              "legId": "buy_1_26",
+              "at": "2026-12-19T09:53:18.8+00:00",
+              "primaryArm": true,
+              "sole": false,
+              "valueString": "臭名钱包合计持仓占流通13.475725082002723% 占供应量6.042138822188811%",
+              "ret300": 33.157,
+              "max600": 160.623,
+              "afPath": "high_skip"
+            },
+            {
+              "symbol": "树懒",
+              "address": "0x004646adf281376c3eede8558fc68cea16747777",
+              "shape": "steady_climb",
+              "pointType": "market_maker_regular_pit",
+              "legId": "buy_1_26",
+              "at": "2026-12-19T09:53:22.4+00:00",
+              "primaryArm": true,
+              "sole": false,
+              "valueString": "臭名钱包合计持仓占流通14.215619668232685% 占供应量6.042138822188811%",
+              "ret300": 36.703,
+              "max600": 181.232,
+              "afPath": "high_skip"
+            },
+            {
+              "symbol": "Fsoul",
+              "address": "0x410c436566de602735fce487de9cb5840ee07777",
+              "shape": "pullback_relaunch",
+              "pointType": "market_maker_regular_pit",
+              "legId": "buy_1_26",
+              "at": "2026-12-19T14:48:23.8+00:00",
+              "primaryArm": true,
+              "sole": false,
+              "valueString": "臭名钱包合计持仓占流通13.922111469681377% 占供应量5.348911167027431%",
+              "ret300": -14.721,
+              "max600": 78.682,
+              "afPath": "high_skip"
+            }
+          ]
+        },
+        "fullPoolW0": {
+          "totalBlockedSignals": 39,
+          "soleSignals": 1,
+          "primarySignals": 36,
+          "releasedSole": {
+            "n": 1,
+            "wins": 1,
+            "winRatePct": 100,
+            "totalHypBnb": 0.2563,
+            "avgHypBnb": 0.2563,
+            "roiPct": 128.15,
+            "medianRetPct": 128.15,
+            "meanRetPct": 128.15,
+            "exTop1": {
+              "n": 0
+            },
+            "exTop2": {
+              "n": 0
+            },
+            "uniqueTokens": 1,
+            "goldenTokens": 0,
+            "goldenTokenSymbols": [],
+            "goldenSignals": 0,
+            "max600Gte100": 1,
+            "byWindow": {
+              "w0": {
+                "n": 1,
+                "hyp": 0.2563,
+                "win": 1,
+                "golden": 0
+              }
+            },
+            "tokenLevel": {
+              "nTokens": 1,
+              "meanRet300Pct": 128.15,
+              "winTokens": 1,
+              "exTop1MeanPct": null,
+              "exTop2MeanPct": null
+            },
+            "afPaths": {
+              "high_skip": 1
+            },
+            "afPassN": 1,
+            "afPass": null,
+            "topReleased": [
+              {
+                "symbol": "Mask",
+                "address": "0x849ca613b42a63169cc964fe89556f8bd3b97777",
+                "golden": false,
+                "ret300": 128.147,
+                "max600": 322.242,
+                "afPath": "high_skip",
+                "at": "2026-12-20T16:02:22.7+00:00"
+              }
+            ],
+            "worstReleased": [
+              {
+                "symbol": "Mask",
+                "ret300": 128.147,
+                "max600": 322.242,
+                "at": "2026-12-20T16:02:22.7+00:00"
+              }
+            ]
+          },
+          "afPassSoleN": 1
+        },
+        "crossWindow0237Z": {
+          "source": "loop-20261221-0237Z（PT288/FP146/v175，五窗锚 2026-12-21T02:00Z，与 w0 窗口重叠 45h、w1~w4 为独立对照；仅作跨窗稳健性参考，非本轮基线五窗 A/B）",
+          "hitSignals": 321,
+          "soleSignals": 4,
+          "any": {
+            "n": 321,
+            "wins": 84,
+            "winRatePct": 26.2,
+            "roiPct": 8.24,
+            "medianRetPct": -42.33,
+            "exTop1Pct": 6.52,
+            "exTop2Pct": 4.9,
+            "byWindow": {
+              "w0": {
+                "n": 37,
+                "roiPct": -5.58,
+                "wins": 17
+              },
+              "w1": {
+                "n": 56,
+                "roiPct": 56.73,
+                "wins": 20
+              },
+              "w2": {
+                "n": 55,
+                "roiPct": -11.26,
+                "wins": 7
+              },
+              "w3": {
+                "n": 103,
+                "roiPct": 4.81,
+                "wins": 26
+              },
+              "w4": {
+                "n": 70,
+                "roiPct": -2.91,
+                "wins": 14
+              }
+            }
+          },
+          "sole": {
+            "n": 4,
+            "wins": 1,
+            "winRatePct": 25,
+            "roiPct": -3.78,
+            "medianRetPct": -45.93,
+            "exTop1Pct": -47.75,
+            "exTop2Pct": -49.55,
+            "byWindow": {
+              "w0": {
+                "n": 1,
+                "roiPct": 128.15,
+                "wins": 1
+              },
+              "w3": {
+                "n": 1,
+                "roiPct": -44.15,
+                "wins": 0
+              },
+              "w4": {
+                "n": 2,
+                "roiPct": -49.55,
+                "wins": 0
+              }
+            }
+          }
+        },
+        "proposalCandidate": "exempt/relax",
+        "rejectReason": "w0 sole 1（Mask +128.15，非金狗）；0237Z 五窗 sole 4 ex-top2 −49.55%；金狗 3 票全共拦。"
+      },
+      {
+        "arm": "high_hold_holder_shrink",
+        "verdict": "keep",
+        "goldenB": {
+          "blockedTokens": 6,
+          "blockedSignals": 10,
+          "soleTokens": 0,
+          "soleSignals": 0,
+          "primaryTokens": 0,
+          "primarySignals": 0,
+          "tokenSharePct": 23.08,
+          "examples": [
+            {
+              "symbol": "BIBI",
+              "address": "0xc8cd5243dc5eccf89cd5f3cab69d7a342912ffff",
+              "shape": "steady_climb",
+              "pointType": "high_hold_retail",
+              "legId": "buy_2_27",
+              "at": "2026-12-20T23:19:34.9+00:00",
+              "primaryArm": false,
+              "sole": false,
+              "valueString": "峰值秒持币 91 → 现 82（Δ-9 / -9.89%）",
+              "ret300": -0.83,
+              "max600": 0,
+              "afPath": "reject_low"
+            },
+            {
+              "symbol": "LMEOW",
+              "address": "0xc7238553384e4240ee034e9e09be1f3f2cc37777",
+              "shape": "choppy_wave",
+              "pointType": "high_hold_retail",
+              "legId": "buy_2_27",
+              "at": "2026-12-20T14:36:29.8+00:00",
+              "primaryArm": false,
+              "sole": false,
+              "valueString": "峰值秒持币 173 → 现 149（Δ-24 / -13.87%）",
+              "ret300": 1.556,
+              "max600": 72.743,
+              "afPath": "high_skip"
+            },
+            {
+              "symbol": "树懒",
+              "address": "0x004646adf281376c3eede8558fc68cea16747777",
+              "shape": "steady_climb",
+              "pointType": "high_hold_retail",
+              "legId": "buy_2_27",
+              "at": "2026-12-19T10:12:48.4+00:00",
+              "primaryArm": false,
+              "sole": false,
+              "valueString": "峰值秒持币 215 → 现 196（Δ-19 / -8.84%）",
+              "ret300": -13.417,
+              "max600": 10.451,
+              "afPath": "high_skip"
+            },
+            {
+              "symbol": "LOCKIN",
+              "address": "0xb4790f64afac17510a9617a2d86b31c399f97777",
+              "shape": "fast_ladder",
+              "pointType": "high_hold_retail",
+              "legId": "buy_2_27",
+              "at": "2026-12-20T00:09:52.35+00:00",
+              "primaryArm": false,
+              "sole": false,
+              "valueString": "峰值秒持币 79 → 现 74（Δ-5 / -6.33%）",
+              "ret300": 26.79,
+              "max600": 41.426,
+              "afPath": "high_skip"
+            },
+            {
+              "symbol": "BIBI",
+              "address": "0xc8cd5243dc5eccf89cd5f3cab69d7a342912ffff",
+              "shape": "steady_climb",
+              "pointType": "high_hold_retail",
+              "legId": "buy_2_27",
+              "at": "2026-12-20T23:17:33.85+00:00",
+              "primaryArm": false,
+              "sole": false,
+              "valueString": "峰值秒持币 91 → 现 82（Δ-9 / -9.89%）",
+              "ret300": 10.104,
+              "max600": 10.875,
+              "afPath": "reject_low"
+            },
+            {
+              "symbol": "燃烧王",
+              "address": "0xab7a8c1beece57c289cbfa96975a6482ebe47777",
+              "shape": "pullback_relaunch",
+              "pointType": "high_hold_retail",
+              "legId": "buy_2_27",
+              "at": "2026-12-20T06:41:01.3+00:00",
+              "primaryArm": false,
+              "sole": false,
+              "valueString": "峰值秒持币 102 → 现 95（Δ-7 / -6.86%）",
+              "ret300": -16.732,
+              "max600": 0.247,
+              "afPath": "high_skip"
+            },
+            {
+              "symbol": "月亮猫",
+              "address": "0x350ea5268f25777070bf73b854a4a09dbc377777",
+              "shape": "pullback_relaunch",
+              "pointType": "high_hold_retail",
+              "legId": "buy_2_27",
+              "at": "2026-12-21T01:06:20.25+00:00",
+              "primaryArm": false,
+              "sole": false,
+              "valueString": "峰值秒持币 75 → 现 60（Δ-15 / -20%）",
+              "ret300": -19.828,
+              "max600": 124.09,
+              "afPath": "high_skip"
+            },
+            {
+              "symbol": "LMEOW",
+              "address": "0xc7238553384e4240ee034e9e09be1f3f2cc37777",
+              "shape": "choppy_wave",
+              "pointType": "high_hold_retail",
+              "legId": "buy_2_27",
+              "at": "2026-12-20T14:41:35.55+00:00",
+              "primaryArm": false,
+              "sole": false,
+              "valueString": "峰值秒持币 173 → 现 153（Δ-20 / -11.56%）",
+              "ret300": -7.592,
+              "max600": 58.879,
+              "afPath": "high_skip"
+            },
+            {
+              "symbol": "LMEOW",
+              "address": "0xc7238553384e4240ee034e9e09be1f3f2cc37777",
+              "shape": "choppy_wave",
+              "pointType": "high_hold_retail",
+              "legId": "buy_2_27",
+              "at": "2026-12-20T14:45:37.35+00:00",
+              "primaryArm": false,
+              "sole": false,
+              "valueString": "峰值秒持币 181 → 现 175（Δ-6 / -3.31%）",
+              "ret300": -0.462,
+              "max600": 18.798,
+              "afPath": "high_skip"
+            },
+            {
+              "symbol": "BIBI",
+              "address": "0xc8cd5243dc5eccf89cd5f3cab69d7a342912ffff",
+              "shape": "steady_climb",
+              "pointType": "high_hold_retail",
+              "legId": "buy_2_27",
+              "at": "2026-12-20T23:16:52+00:00",
+              "primaryArm": false,
+              "sole": false,
+              "valueString": "峰值秒持币 91 → 现 83（Δ-8 / -8.79%）",
+              "ret300": 14.408,
+              "max600": 15.209,
+              "afPath": "mid_full"
+            }
+          ]
+        },
+        "fullPoolW0": {
+          "totalBlockedSignals": 62,
+          "soleSignals": 0,
+          "primarySignals": 2,
+          "releasedSole": {
+            "n": 0
+          },
+          "afPassSoleN": 0
+        },
+        "crossWindow0237Z": {
+          "source": "loop-20261221-0237Z（PT288/FP146/v175，五窗锚 2026-12-21T02:00Z，与 w0 窗口重叠 45h、w1~w4 为独立对照；仅作跨窗稳健性参考，非本轮基线五窗 A/B）",
+          "hitSignals": 722,
+          "soleSignals": 9,
+          "any": {
+            "n": 722,
+            "wins": 244,
+            "winRatePct": 33.8,
+            "roiPct": -5.35,
+            "medianRetPct": -11.46,
+            "exTop1Pct": -5.83,
+            "exTop2Pct": -6.26,
+            "byWindow": {
+              "w0": {
+                "n": 65,
+                "roiPct": 1.98,
+                "wins": 28
+              },
+              "w1": {
+                "n": 142,
+                "roiPct": -8.28,
+                "wins": 46
+              },
+              "w2": {
+                "n": 173,
+                "roiPct": -6.11,
+                "wins": 59
+              },
+              "w3": {
+                "n": 199,
+                "roiPct": -5.55,
+                "wins": 63
+              },
+              "w4": {
+                "n": 143,
+                "roiPct": -4.6,
+                "wins": 48
+              }
+            }
+          },
+          "sole": {
+            "n": 9,
+            "wins": 5,
+            "winRatePct": 55.6,
+            "roiPct": -6.1,
+            "medianRetPct": 3.55,
+            "exTop1Pct": -8.63,
+            "exTop2Pct": -11.45,
+            "byWindow": {
+              "w2": {
+                "n": 6,
+                "roiPct": -3.47,
+                "wins": 3
+              },
+              "w3": {
+                "n": 3,
+                "roiPct": -11.36,
+                "wins": 2
+              }
+            }
+          }
+        },
+        "proposalCandidate": "exempt/remove",
+        "rejectReason": "GD-IP-3 已 closed；w0 sole 0。"
+      },
+      {
+        "arm": "mm_dev_partial_sell",
+        "verdict": "keep",
+        "goldenB": {
+          "blockedTokens": 2,
+          "blockedSignals": 4,
+          "soleTokens": 0,
+          "soleSignals": 0,
+          "primaryTokens": 0,
+          "primarySignals": 0,
+          "tokenSharePct": 7.69,
+          "examples": [
+            {
+              "symbol": "ZC",
+              "address": "0xe3e2ade9d4419c53a06c0cc726e11698e1b27777",
+              "shape": "pullback_relaunch",
+              "pointType": "market_maker_regular_pit",
+              "legId": "buy_1_26",
+              "at": "2026-12-20T15:42:30.65+00:00",
+              "primaryArm": false,
+              "sole": false,
+              "valueString": "dev 自买 12.65%｜当前留存 9.49%｜留存比 75%",
+              "ret300": 67.51,
+              "max600": 104.558,
+              "afPath": "high_skip"
+            },
+            {
+              "symbol": "ZC",
+              "address": "0xe3e2ade9d4419c53a06c0cc726e11698e1b27777",
+              "shape": "pullback_relaunch",
+              "pointType": "market_maker_regular_pit",
+              "legId": "buy_1_26",
+              "at": "2026-12-20T15:42:33.8+00:00",
+              "primaryArm": false,
+              "sole": false,
+              "valueString": "dev 自买 12.65%｜当前留存 9.49%｜留存比 75%",
+              "ret300": 39.953,
+              "max600": 70.386,
+              "afPath": "high_skip"
+            },
+            {
+              "symbol": "ZC",
+              "address": "0xe3e2ade9d4419c53a06c0cc726e11698e1b27777",
+              "shape": "pullback_relaunch",
+              "pointType": "market_maker_regular_pit",
+              "legId": "buy_1_26",
+              "at": "2026-12-20T15:42:36.95+00:00",
+              "primaryArm": false,
+              "sole": false,
+              "valueString": "dev 自买 12.65%｜当前留存 7.11%｜留存比 56.25%",
+              "ret300": 17.965,
+              "max600": 39.418,
+              "afPath": "high_skip"
+            },
+            {
+              "symbol": "燃烧王",
+              "address": "0xab7a8c1beece57c289cbfa96975a6482ebe47777",
+              "shape": "pullback_relaunch",
+              "pointType": "market_maker_regular_pit",
+              "legId": "buy_1_26",
+              "at": "2026-12-20T06:35:52.15+00:00",
+              "primaryArm": false,
+              "sole": false,
+              "valueString": "dev 自买 18.70%｜当前留存 10.60%｜留存比 56.68%",
+              "ret300": 32.308,
+              "max600": 43.91,
+              "afPath": "high_skip"
+            }
+          ]
+        },
+        "fullPoolW0": {
+          "totalBlockedSignals": 18,
+          "soleSignals": 0,
+          "primarySignals": 3,
+          "releasedSole": {
+            "n": 0
+          },
+          "afPassSoleN": 0
+        },
+        "crossWindow0237Z": {
+          "source": "loop-20261221-0237Z（PT288/FP146/v175，五窗锚 2026-12-21T02:00Z，与 w0 窗口重叠 45h、w1~w4 为独立对照；仅作跨窗稳健性参考，非本轮基线五窗 A/B）",
+          "hitSignals": 158,
+          "soleSignals": 4,
+          "any": {
+            "n": 158,
+            "wins": 42,
+            "winRatePct": 26.6,
+            "roiPct": -8.69,
+            "medianRetPct": -43.56,
+            "exTop1Pct": -12.28,
+            "exTop2Pct": -15.61,
+            "byWindow": {
+              "w0": {
+                "n": 16,
+                "roiPct": -23.43,
+                "wins": 5
+              },
+              "w1": {
+                "n": 34,
+                "roiPct": -7.82,
+                "wins": 7
+              },
+              "w2": {
+                "n": 48,
+                "roiPct": 5.64,
+                "wins": 18
+              },
+              "w3": {
+                "n": 44,
+                "roiPct": -11.9,
+                "wins": 11
+              },
+              "w4": {
+                "n": 16,
+                "roiPct": -29.96,
+                "wins": 1
+              }
+            }
+          },
+          "sole": {
+            "n": 4,
+            "wins": 1,
+            "winRatePct": 25,
+            "roiPct": 30.47,
+            "medianRetPct": -35.39,
+            "exTop1Pct": -43.14,
+            "exTop2Pct": -53.09,
+            "byWindow": {
+              "w1": {
+                "n": 4,
+                "roiPct": 30.47,
+                "wins": 1
+              }
+            }
+          }
+        },
+        "proposalCandidate": "exempt/remove",
+        "rejectReason": "GD-IP-4 已 closed；w0 sole 0、any 负。"
+      }
+    ],
+    "newPointTypeAssessment": {
+      "shapesAssessed": 6,
+      "verdict": "全部不立项",
+      "shapeVerdicts": [
+        {
+          "shape": "pullback_relaunch",
+          "n": 34,
+          "A": 5,
+          "B": 16,
+          "D3": 13,
+          "overallVerdict": "不立项",
+          "designCardSeed": null,
+          "priorRoundStatus": "前轮 0709Z/1130Z/1355Z（GD-SHAPE-1）不立项：非新对象，B 桶主由既有 HHR/做市/早买保护臂拦，D3 需触发层重放；本轮同结论。"
+        },
+        {
+          "shape": "steady_climb",
+          "n": 10,
+          "A": 0,
+          "B": 5,
+          "D3": 5,
+          "overallVerdict": "不立项",
+          "designCardSeed": null,
+          "priorRoundStatus": "前轮 0709Z（GD-SHAPE-4）不立项：与 HHR/做市类型机制重叠且样本薄；本轮 w0 仍 A=0、样本 10。"
+        },
+        {
+          "shape": "fast_ladder",
+          "n": 3,
+          "A": 1,
+          "B": 2,
+          "D3": 0,
+          "overallVerdict": "不立项",
+          "designCardSeed": null,
+          "priorRoundStatus": "前轮 0709Z（GD-SHAPE-3）不立项：已有类型覆盖、B 见顶后回吐大；本轮 n=3（A1/B2/D3 0）样本极薄。"
+        },
+        {
+          "shape": "instant_spike",
+          "n": 3,
+          "A": 0,
+          "B": 2,
+          "D3": 1,
+          "overallVerdict": "不立项",
+          "designCardSeed": null,
+          "priorRoundStatus": "前轮 0709Z（GD-SHAPE-2）不立项：峰在 ≤120s，与 HHR age≥180 不兼容，追高缺事前正收益证据；本轮 n=3（B2/D3 1）。"
+        },
+        {
+          "shape": "slow_heat",
+          "n": 2,
+          "A": 0,
+          "B": 0,
+          "D3": 2,
+          "overallVerdict": "不立项",
+          "designCardSeed": null,
+          "priorRoundStatus": "前轮 0709Z（GD-SHAPE-5）不立项：首60s 极低活跃与现有类型失配，样本薄、主题层；本轮 n=2 全 D3。"
+        },
+        {
+          "shape": "choppy_wave",
+          "n": 2,
+          "A": 0,
+          "B": 1,
+          "D3": 1,
+          "overallVerdict": "不立项",
+          "designCardSeed": null,
+          "priorRoundStatus": "前轮 0709Z（GD-SHAPE-6）不立项：n=1 无统计意义；本轮 n=2（B1/D3 1）。"
+        }
+      ],
+      "d3ZeroSignalClasses": [
+        {
+          "cls": "low_activity_longtail",
+          "n": 9,
+          "shapes": {
+            "pullback_relaunch": 5,
+            "steady_climb": 3,
+            "choppy_wave": 1
+          },
+          "reason": "低早期活跃长尾，现有类型活跃度下界失配"
+        },
+        {
+          "cls": "high_activity_spike_ladder",
+          "n": 5,
+          "shapes": {
+            "pullback_relaunch": 4,
+            "instant_spike": 1
+          },
+          "reason": "高活跃急拉/阶梯，现有做市/早买腿条件未命中"
+        },
+        {
+          "cls": "mid_high_pullback",
+          "n": 4,
+          "shapes": {
+            "pullback_relaunch": 4
+          },
+          "reason": "中高活跃回调/稳步，现有腿条件子句失配"
+        },
+        {
+          "cls": "mid_high_steady",
+          "n": 2,
+          "shapes": {
+            "steady_climb": 2
+          },
+          "reason": "中高活跃回调/稳步，现有腿条件子句失配"
+        },
+        {
+          "cls": "low_activity_slow_heat",
+          "n": 2,
+          "shapes": {
+            "slow_heat": 2
+          },
+          "reason": "首60s 极低活跃，慢热长爬升"
+        }
+      ]
+    },
+    "assessmentSummary": {
+      "armsAssessed": 45,
+      "verdictCounts": {
+        "keep": 42,
+        "needs_evidence": 3
+      }
+    },
+    "evidenceRefs": [
+      "strategy-loop-runs/loop-20261221-0513Z/findings/golden-dog.json",
+      "strategy-loop-runs/loop-20261221-0513Z/review/golden-dog-recall-shapes.md",
+      "strategy-loop-runs/loop-20261221-0513Z/review/shape-viability-evidence.md",
+      "strategy-loop-runs/loop-20261221-0513Z/review/golden-dog-deep-dive.md",
+      "docs/strategy-loop-backlog.md（GD-P-1/2、G-P-20261220-3/4/5、P-20261220-1/2/5、P-20261221-hhr-1/reg-4/0237-early-1）"
+    ],
+    "notes": [
+      "本轮无 recallProposals / candidates 进入 Lead 统一建提案；如按用户要求必须给出 0 候选，则以本文件为据。",
+      "needs_evidence 3 条仅为观察项，不进入 skeptic / 五窗 A/B；若 Lead 要求推进需先补独立新窗证据。",
+      "所有金狗静态只作发现入口，不代表全池/引擎收益。"
+    ]
+  },
+  "threadId": "th-20261221054640-42391477",
+  "replyTo": null
+}

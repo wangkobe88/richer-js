@@ -1,0 +1,111 @@
+{
+  "version": 1,
+  "runId": "loop-20261221-0513Z",
+  "mode": "interactive",
+  "createdAt": "2026-12-21T05:13:32.159Z",
+  "updatedAt": "2026-12-21T06:03:08.269Z",
+  "anchor": "2026-12-21T05:00:00Z",
+  "windows": [
+    {
+      "key": "w0",
+      "start": "2026-12-19T05:00:00Z",
+      "end": "2026-12-21T05:00:00Z"
+    },
+    {
+      "key": "w1",
+      "start": "2026-12-17T05:00:00Z",
+      "end": "2026-12-19T05:00:00Z"
+    },
+    {
+      "key": "w2",
+      "start": "2026-12-15T05:00:00Z",
+      "end": "2026-12-17T05:00:00Z"
+    },
+    {
+      "key": "w3",
+      "start": "2026-12-13T05:00:00Z",
+      "end": "2026-12-15T05:00:00Z"
+    },
+    {
+      "key": "w4",
+      "start": "2026-12-11T05:00:00Z",
+      "end": "2026-12-13T05:00:00Z"
+    }
+  ],
+  "stages": [
+    {
+      "name": "golden_dog_prepared",
+      "status": "done",
+      "note": "w0 profiles 16546 补齐；w0 金狗 54 只(A6/B26/D3 22)+快出内盘剔除2；block/shape/audit 产物就绪",
+      "at": "2026-12-21T05:34:26.436Z"
+    },
+    {
+      "name": "golden_dog_analysis_dispatched",
+      "status": "done",
+      "note": "已派发 loop-golden-dog-analyst 分析 w0 54 只金狗（A6/B26/D3 22）",
+      "at": "2026-12-21T05:34:43.855Z"
+    },
+    {
+      "name": "golden_dog_w1_prepared",
+      "status": "done",
+      "note": "w1 profiles 19491 补齐；w1 金狗 68 只(A13/B40/D3 15)+快出内盘剔除10；block/shape/audit 就绪，已交 analyst 合并两窗",
+      "at": "2026-12-21T05:53:13.648Z"
+    },
+    {
+      "name": "golden_dog_analysis_done",
+      "status": "done",
+      "note": "w0+w1 金狗 122 只分析完成：0 召回候选（56 臂 keep53/needs3；6 形态全不立项）；报告/结论归档",
+      "at": "2026-12-21T06:03:03.389Z"
+    },
+    {
+      "name": "final",
+      "status": "done",
+      "note": "金狗召回轮归档完成：report/improvement-points/next-strategy/lead status 已落；无提案无 A/B无落定",
+      "at": "2026-12-21T06:03:08.269Z"
+    }
+  ],
+  "baseline": {
+    "commit": "2f7890f5f51fc58f8471575e14a284b9158f253a",
+    "versions": {
+      "pointType": "PT289",
+      "factorPrebuy": "FP148",
+      "sellPointType": "SPT6",
+      "pack": "trading-standard-v1 v175"
+    },
+    "template": "863b0af9-95b0-40fb-9376-0d7a24073257",
+    "expIds": {
+      "w0": "f75bb97d-7898-49ad-b466-198a3a898112",
+      "w1": "79dcecaa-0895-4102-b3c5-bd8ec795db39",
+      "w2": "434f7ad7-754b-44e0-83e3-a65ac42a8633",
+      "w3": "314ab7d1-ac31-45c1-bcb9-215f5fb33e86",
+      "w4": "16b17a96-3fb4-4b8a-898c-ecb082476cc3"
+    },
+    "note": "w2/w3 WRITE_FAIL=1 为已知 DB 瞬断（因子卖出过滤拦截行落库失败已吞，用户已确认不影响结果可接受）"
+  },
+  "analysis": {
+    "file": "strategy-loop-runs/loop-20261221-0513Z/analysis.json",
+    "baseline": {
+      "n": 335,
+      "winRatePct": 50.75,
+      "roiPct": 31.16,
+      "pnlBnb": 20.874009
+    },
+    "w0": {
+      "n": 37,
+      "winRatePct": 45.9,
+      "roiPct": 14.11
+    },
+    "goldenDogW0": {
+      "count": 54,
+      "buckets": {
+        "A": 6,
+        "B": 26,
+        "D3": 22
+      },
+      "excludedFastGraduation": 2
+    }
+  },
+  "proposals": [],
+  "landing": null,
+  "log": []
+}
