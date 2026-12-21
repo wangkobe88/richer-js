@@ -71,6 +71,7 @@ process.exitCode = 1;
     assert.strictEqual(isTransientError(''), true);
     assert.strictEqual(isTransientError({ message: '' }), true);
     assert.strictEqual(isTransientError('{"message":""}'), true);
+    assert.strictEqual(isTransientError('experiment_tokens readback #0: {"message":""}'), true);
 }
 
 // E. createLimiter：在途数不超过上限，且全部完成

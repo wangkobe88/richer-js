@@ -73,7 +73,7 @@ function selectCandidates(allRows, opts) {
     return { candidates, keep, matchedButKept: kept };
 }
 
-const TRANSIENT_RE = /fetch failed|请求超时|timed out|timeout|aborted|ECONN|ETIMEDOUT|EAI_AGAIN|ENOTFOUND|socket|network|502|503|504|PGRST002|schema cache|statement timeout|deadlock detected|40P01|could not serialize|40001|lock timeout|other side closed|terminated/i;
+const TRANSIENT_RE = /fetch failed|请求超时|timed out|timeout|aborted|ECONN|ETIMEDOUT|EAI_AGAIN|ENOTFOUND|socket|network|502|503|504|PGRST002|schema cache|statement timeout|deadlock detected|40P01|could not serialize|40001|lock timeout|other side closed|terminated|\{\"message\":\s*\"\"\}/i;
 function isTransientError(err) {
     const raw = err && typeof err === 'object' && 'message' in err ? err.message : err;
     const m = String(raw == null ? '' : raw).trim();
@@ -457,7 +457,8 @@ async function exportDerived(R, opts, cand, archiveDir, log, withRetry) {
 }
 
 async function readback(db, dbCall, wantIds, keep, match, archiveDir, log) {
-    const CH = chunkArray(wantIds, 50);
+    // experiment_tokens 表膨胀后 `.in(50 ids)` 计数会走 seq scan 超 8s statement_timeout（实测 in10 正常）→ 小块查
+    const CH = chunkArray(wantIds, 10);
     const rows = [];
     let totalCount = null;
     for (let off = 0; ; off += 1000) {
