@@ -265,10 +265,10 @@ console.log('E. 门层真值表（smartHold.unwoundReleasePct；2026-12-15 起�
         const r = smartRow(CFG_DEF, stateArm({ smartBigPosRemainPct: 0, sinceLastFamousBigBuySec: 20, sinceLastFamousAnyBuySec: 20, famousCopyWalletCircPct: 3 }));
         assert.strictEqual(r.pass, false); assert.strictEqual(r.rule, 'famous_hold'); assert.strictEqual(r.rows.find((x) => x.id === 'smart_hold').blocked, false);
     });
-    check('E7 ★只改 smart_hold 一行：同一帧（smart 剩余比 0）缺省（开）vs 显式关，其余 7 行（hit/activated/blocked/exempt/value/line）逐位相同；不变式 pass === !rows.some(blocked)', () => {
+    check('E7 ★只改 smart_hold 一行：同一帧（smart 剩余比 0）缺省（开）vs 显式关，其余 6 行（hit/activated/blocked/exempt/value/line）逐位相同；不变式 pass === !rows.some(blocked)', () => {
         const f = stateArm({ smartBigPosRemainPct: 0 });
         const a = smartRow(CFG_OFF, f), b = smartRow(CFG_DEF, f);
-        assert.strictEqual(a.rows.length, 8);
+        assert.strictEqual(a.rows.length, 7);
         for (const ra of a.rows) { const rb = b.rows.find((x) => x.id === ra.id); if (ra.id === 'smart_hold') continue; for (const k of ['hit', 'activated', 'blocked', 'exempt', 'value', 'line']) assert.ok(Object.is(ra[k], rb[k]), `${ra.id}.${k}`); }
         for (const r of [a, b]) assert.strictEqual(r.pass, !r.rows.some((x) => x.blocked));
         assert.strictEqual(b.rows.filter((x) => x.blocked).length, 0);

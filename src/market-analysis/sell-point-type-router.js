@@ -17,8 +17,9 @@
  *
  *   SPT6（2026-12-15 用户看实盘 b2f2c713 票 0x0e13…7777 后的建议「这个票……如果市值过了 40 BNB，
  *   我的建议是不因为 famous 等阻挡卖出，因为价格已经足够高了」）：最前加「极高市值 >= 40 BNB」一档
- *   （market_maker_loss 之后、ultra_cap 之前）——famous / 聪明钱 / 机器三个在场门不激活（skip），
- *   强下跌趋势线沿用超高档 30s·30%（只放开在场门，其余门照旧）。
+ *   （market_maker_loss 之后、ultra_cap 之前）——famous / 聪明钱 / 机器三个在场门不激活（skip）。
+ *   **SPT7（2026-12-21 用户裁定）**：删除「强下跌趋势」门强加在类型 policy 上的 policy.strongDowntrend 维度
+ *   （门已删，强度线改为直接写进下跌止损卖腿 condition）；本注册表只剩在场门 / 断流过滤 / 活跃度门维度。
  *   **SPT6 续二（2026-12-16 用户「300s 直观上感觉还是有点长……我其实希望放行的，是代币刚发布不久，大型 fomo
  *   后形成的尖刺。你再分析下看看，是不是短一点好」→ 用户选定「首达 40 时票龄 ≤ 180 秒」）**：
  *   mega_cap 判据子句 = `tokenAgeAtMcap40Sec <= 180`（FA 键=首次达到 40 BNB 市值〔最高价×totalSupply〕时的
@@ -32,12 +33,15 @@
  *   其它买入类型（高点站住 high_hold_retail / 持续上涨 等）无论市值票龄如何都落 ultra_cap 原规则（在场门照拦）。
  *
  *   档位     判据（FA marketCap，BNB）   ≈美元（745 USD/BNB，只作备注）   门控
- *   极高     >= 40                       >= $29.8K   价格已经足够高        不被在场门拦（三在场门 skip）+ 强下跌趋势（30s·30%）
- *   超高     >= 27                       $20.1K~$29.8K 基本确认金狗       famous+聪明钱+机器在场门拦 + 强下跌趋势（30s·30%）
- *   高       >= 13.4                     $10K~$20K   已经大涨             同上 + 强下跌趋势（30s·20%）
- *   中等     >= 8.1                      $6K~$10K    小涨幅               只被 famous 在场拦 + 强下跌趋势（15s·15%，短线涨/主动买占优时过滤）
- *   低       >= 6                        $4.5K~$6K   尚未脱离地面         不被在场门拦；下跌止损不过滤（含短腿快跌 F）
+ *   极高     >= 40                       >= $29.8K   价格已经足够高        不被在场门拦（三在场门 skip）
+ *   超高     >= 27                       $20.1K~$29.8K 基本确认金狗       famous+聪明钱+机器在场门拦
+ *   高       >= 13.4                     $10K~$20K   已经大涨             同上
+ *   中等     >= 8.1                      $6K~$10K    小涨幅               只被 famous 在场拦
+ *   低       >= 6                        $4.5K~$6K   尚未脱离地面         不被在场门拦
  *   地板     兜底（< 6 或市值不可得）      < $4.5K    接近发行价           同上
+ *   （SPT7 起「强下跌趋势」强度线已从类型 policy 移入卖腿 condition：主包 v176 A/B/F 三腿按市值档 OR 分支
+ *    自含强度线——超高 ≥30s·30% / 高 ≥30s·20% / 中等 ≥15s·15% + 短线未涨且主动买≤卖 / 低·地板不设线；
+ *    做市币止损档豁免不变）
  *   （全部类型）低活跃度断流过滤门**缺省关闭**（续二引擎 A/B 两模式皆负；显式写参数才启用——买入点位前 30s 成交额
  *    <0.49 BNB ∧ 断流时价格未跌 → 过滤断流信号，参数见 STALL_QUIET_HOLD_DEFAULTS）；实验级可逐类型覆盖
  *    config.sellPointTypes.policy（resolveSellPointTypePolicyOverride）
@@ -45,7 +49,8 @@
  *    近 30s 成交额 ≥0.49 BNB ∧ 浮盈在 0~−10% → 过滤，参数见 ACTIVITY_HOLD_DEFAULTS）
  *
  * T265 续二（2026-11-30 用户看基线实验逐票复盘后的反馈修正）：卖腿「菜单」= 下跌止损 A（15s·15%）/ B（深跌 ≥25%
- * 不看腿龄）/ F（短腿 5s·15%——只缩腿龄不降深度，续二定稿；主包 v80 追加）；各市值档接纳哪些腿由本类型强度线决定——
+ * 不看腿龄）/ F（短腿 5s·15%——只缩腿龄不降深度，续二定稿；主包 v80 追加）；各市值档的下跌强度要求自
+ * SPT7（2026-12-21）起直接写在卖腿 condition 里（不再经本注册表 policy.strongDowntrend）；历史强度线——
  *   低 / 地板：**不设强度线**（门不激活）= 三条下跌止损腿都放行（要的是快：「对于低市值代币，下跌腿
  *   可能 15 秒有点长」「卖出信号发出偏晚，已经没垫背的才卖」；B 的「深跌不看腿龄」原意保留）；
  *   中等：15s·15% + blockIfUptrend（F 被过滤；A/B 须短线不在涨、主动买不占优）；
@@ -56,9 +61,7 @@
  *      policy.spikeExempt='active'——引擎 A/B 集合窗 ROI 15.16% → 15.47%（+0.31pt / +0.2046 B，变好 8 / 变差 5，
  *      变差 5 张全是毕业级大赢家被提前卖 1~3 卡）。**缺省关闭**（五档注册表皆未列；曾短暂设为三档缺省启用，用户看完
  *      数据后裁定「都不开」——2026-11-30）；启用=类型 policy 或实验级覆盖显式写 'active'。
- *   ② 直线砸盘腿不过强下跌趋势门（「这种作弊倾向的直线砸盘，不要被强下跌趋势门过滤」；牛牛 0x115f…7777）：强度线可选键
- *      dumpDropPct——**缺省关闭**（引擎 A/B −0.48pt / −0.3144 B，变好 3 / 变差 4：同样的形状在强势票上是洗盘，
- *      TEMIR +49% → +188%、阿丑 +219% → 毕业 +546%、宝宝咪 +160% → +221% 都被提前卖出）。
+ *   ② 直线砸盘腿不过强下跌趋势门——随 2026-12-21 删除强下跌趋势门一并移除。
  *
  * T265 续三（2026-11-30 用户裁定「『中等市值卖早了』，如果活跃度失去了，我认为卖了也对，但是活跃度尚在则不应该接受
  * 小亏离场」）：第八门「活跃度尚在不小亏离场」——policy.activityHold = {minActBnb30s, maxLossPct}（对象维度，
@@ -70,13 +73,9 @@
  * 低位回涨门五档全激活（用户裁定）——它不是「大户在场」类门：低位回涨=
  * 「这是买点不卖」，且只可能在地板/低市值档命中。
  *
- * 第六门「强下跌趋势」（T265 续，2026-11-30 用户裁定「给高市值增加一个『强下跌趋势』的因子门，
- * 如果这个门检测到下跌趋势不够，那么就把这个信号过滤掉。还是维持 信号触发是触发，过滤是
- * 过滤的原则」）：policy.strongDowntrend = {minLegSec, minDepthPct}（本类型的下跌强度线）——
- * 下跌止损腿（condition 引用 fallLegSec）的卖信号须 `fallLegSec >= minLegSec ∧ fallLegDepthPct >=
- * minDepthPct` 才放行，不够强就过滤（判据在 core/sell-gate-layer.js）。现行初值：高市值 30s·20%、
- * 超高市值 30s·30%（用户原话里的三条强度线 30s·20%/25%/30%）；中等市值 15s·15% + blockIfUptrend
- * （T265 续二）；低/地板未设=不激活。线值是待调初值，由用户看回测数据后逐档调整。
+ * 第六门「强下跌趋势」已删除（SPT7，2026-12-21 用户裁定）：原本以 policy.strongDowntrend 挂在各市值档上，
+ * 触发下跌腿后再过门检查强度、不够强挡住；现把强度线直接写进卖腿 condition（动作层自含要求），
+ * 门层不再有该维度。
  *
  * 线的依据（集合 090d2d6d：382 张成交票 / 725 条卖信号，全档交易台账 T261）：
  *   - 入场市值 p5~p95 = 6.0~9.1（中位 7.5）→ 入场基本落在「低市值」档；6.0 以下 = 跌回发行价
@@ -99,7 +98,7 @@
 const { ConditionEvaluator } = require('../strategies/ConditionEvaluator');
 const { marketMakerBuyTypeCondition } = require('./market-maker-types');
 
-const SELL_POINT_TYPE_VERSION = 'SPT6'; // SPT6=新增「极高市值（价格已经足够高）」最前市值档（marketCap >= 40：famous/聪明钱/机器三个在场门不激活，强下跌线沿用超高档 30s·30%；2026-12-15 用户裁定「如果市值过了 40 BNB，不因为 famous 等阻挡卖出，因为价格已经足够高了」）；SPT5=「做市币止损」档认三个做市买入类型（T319 续二 2026-12-15 落地：+ 做市币-早买待确认 mm_early_confirm——确认后就是做市币仓位；清单单一真相源 market-maker-types.js；对存量输入逐位等价于 SPT4）；SPT4=「做市币止损」档认两个做市买入类型（T313 2026-12-10 做市识别两版并存：boughtByPointType ∈ {强势做市币 market_maker_rhythm_pit, 普通做市币 market_maker_regular_pit}——清单单一真相源 market-maker-types.js；对存量输入〔买入类型不是新类型〕逐位等价于 SPT3）；SPT3=加「做市币止损」首档（boughtByPointType==market_maker_rhythm_pit ∧ profitPercent<=-25 → 大户在场门不拦，2026-12-04 用户「给做市币单独卖出 point Type」+「只把输家划分进来」+「亏损比例 ≤-25 + 确认窗」）；浅亏/洗盘 <25% 走市值档照常护盘；SPT2=市值五档（2026-11-29 用户裁定）；SPT1=浮盈/发行价四类（T260 初版）
+const SELL_POINT_TYPE_VERSION = 'SPT7'; // SPT7=删 policy.strongDowntrend（强下跌趋势门 2026-12-21 删除，强度线并入下跌止损卖腿 condition）；SPT6=新增「极高市值（价格已经足够高）」最前市值档（marketCap >= 40：famous/聪明钱/机器三个在场门不激活，强下跌线沿用超高档 30s·30%；2026-12-15 用户裁定「如果市值过了 40 BNB，不因为 famous 等阻挡卖出，因为价格已经足够高了」）；SPT5=「做市币止损」档认三个做市买入类型（T319 续二 2026-12-15 落地：+ 做市币-早买待确认 mm_early_confirm——确认后就是做市币仓位；清单单一真相源 market-maker-types.js；对存量输入逐位等价于 SPT4）；SPT4=「做市币止损」档认两个做市买入类型（T313 2026-12-10 做市识别两版并存：boughtByPointType ∈ {强势做市币 market_maker_rhythm_pit, 普通做市币 market_maker_regular_pit}——清单单一真相源 market-maker-types.js；对存量输入〔买入类型不是新类型〕逐位等价于 SPT3）；SPT3=加「做市币止损」首档（boughtByPointType==market_maker_rhythm_pit ∧ profitPercent<=-25 → 大户在场门不拦，2026-12-04 用户「给做市币单独卖出 point Type」+「只把输家划分进来」+「亏损比例 ≤-25 + 确认窗」）；浅亏/洗盘 <25% 走市值档照常护盘；SPT2=市值五档（2026-11-29 用户裁定）；SPT1=浮盈/发行价四类（T260 初版）
 
 /** SPT6 续二（2026-12-16 用户「300s 还是有点长……希望放行的是代币刚发布不久，大型 fomo 后形成的尖刺」→
  *  选定「首达 40 时票龄 ≤ 180 秒」）：mega_cap 只覆盖「首次达到 40 BNB 市值发生在代币创建后 ≤ 本秒数」的
@@ -128,16 +127,9 @@ function sellCapUsdNote(bnb) {
  *  - 开关维度（famousHold/smartHold/machineHold/recoveryHold/stallQuietHold）：值 'skip'=本类型
  *    不激活该门；未列出 = 激活（实验级覆盖另可写 'active' 显式取消注册表的 skip）。改值域此处+头注同步。
  *  - 对象维度（在场=激活、缺席=不激活；形状由 validatePolicyDims 单独校验，不进开关值域）：
- *      strongDowntrend {minLegSec>0, minDepthPct>0[, blockIfUptrend:布尔][, blockIfBuyTick:布尔][, dumpDropPct>0且<100]}
- *                      第六门「强下跌趋势」本类型判据——三部分任写其一即激活：强度线两键（同在同缺）/ blockIfUptrend
- *                      （T265 续二：短线在涨 chg5Pct>0 或 10s 主动买>卖 → 过滤）/ blockIfBuyTick（T270：最近一笔 tick 是买入
- *                      → 过滤）；dumpDropPct=T269 直线砸盘豁免（腿内任意 3 秒跌幅 ≥ 此值 → 整门不过滤；未写=不豁免，缺省关闭）。
- *                      **T270（2026-11-30 用户「下跌止损……至少不要卖在『买入』点位/价格超短期上涨上」）：强度线两键可同缺**——
- *                      未设强度线的类型（低 / 地板市值）可只写过滤臂 `{blockIfUptrend:true, blockIfBuyTick:true}`；注册表五档
- *                      皆未写 blockIfBuyTick、低 / 地板仍未列 strongDowntrend = **缺省关闭**（启用与否以引擎 A/B 裁定）
- *      stallQuietHold  {lowActBnb30s?, maxDrawdownPct?, mode?, extendIdleSec?}   第七门「低活跃度断流过滤」
- *                      本类型参数（缺键取 STALL_QUIET_HOLD_DEFAULTS）——**对象维度缺席 = 不激活**（与
- *                      strongDowntrend 同款：该门 A/B 否证，缺省关闭；启用须显式写参数）
+ *      stallQuietHold  {lowActBnb30s?, maxDrawdownPct?, mode?, extendIdleSec?}   低活跃度断流过滤门
+ *                      本类型参数（缺键取 STALL_QUIET_HOLD_DEFAULTS）——**对象维度缺席 = 不激活**（该门 A/B 否证，
+ *                      缺省关闭；启用须显式写参数）
  *      spikeExempt     'active' | 'skip'   T269 冲高落袋腿豁免在场门（'active'=famous/聪明钱/机器三在场门不拦尖刺上涨 1 卡腿；
  *                      'skip' / 未列=不豁免，照常受拦；注册表五档皆未列=缺省关闭）——开关维度，不是门
  *                      （不出现在类型卡门 chips 里）
@@ -153,24 +145,6 @@ const SELL_POLICY_VALUE_DOMAIN = {
     // （注册表五档皆未列=缺省关闭——引擎 A/B +0.31pt 但用户裁定不开；低 / 地板市值在场门本就不激活）
     spikeExempt: ['skip'],
 };
-
-/** 第六门「强下跌趋势」各类型强度线（T265 续起；T265 续二 2026-11-30 用户反馈后中等市值补线——待用户按回测数据逐档调整）：
- *  下跌止损腿的卖信号须 腿龄 ≥ minLegSec ∧ 腿内跌幅 ≥ minDepthPct 才放行。
- *    极高 / 超高 / 高：比腿更严（30s·30% / 30s·30% / 30s·20%——赢家正常回撤不当趋势结束；极高市值档 SPT6 只放开在场门，强下跌线沿用超高档）
- *    中等：=A 腿线 15s·15% + blockIfUptrend（「卖出的时候不能是买入/或者短线上涨趋势」——短线涨 / 主动买占优时过滤）
- *    低 / 地板：**不设**（类型 policy 不带 strongDowntrend=门不激活——三条下跌止损腿都放行，要的是快）
- *  T270（2026-11-30 用户看实验 4fba02a1 票 0xb96de1cf…7777：「下跌止损……在 debounce 的时候，价格已经开始回升了。
- *  给下跌止损带上一些限制吧，至少不要卖在『买入』点位/价格超短期上涨上」）：第六门加过滤臂 blockIfBuyTick（最近一笔 tick
- *  是买入 → 过滤），且强度线两键可同缺——低 / 地板市值可经实验级覆盖只开过滤臂：`--sell-policy '{"*":{"strongDowntrend":
- *  {"blockIfUptrend":true,"blockIfBuyTick":true}}, "mid_cap":{"strongDowntrend":{"minLegSec":15,"minDepthPct":15,"blockIfUptrend":true,
- *  "blockIfBuyTick":true}}, …}`（对象维度整体覆盖，设了强度线的三档须整条重写）。**注册表缺省不变**（未列=关）。
- *  同案的另一半在触发层：零证据到上限的强制 fire 按陈旧快照卖——由策略包确认窗上限（maxWaitMs）承担，不在本注册表。 */
-const STRONG_DOWNTREND_LINES = Object.freeze({
-    mega_cap: Object.freeze({ minLegSec: 30, minDepthPct: 30 }),
-    ultra_cap: Object.freeze({ minLegSec: 30, minDepthPct: 30 }),
-    high_cap: Object.freeze({ minLegSec: 30, minDepthPct: 20 }),
-    mid_cap: Object.freeze({ minLegSec: 15, minDepthPct: 15, blockIfUptrend: true }),
-});
 
 /** 第七门「低活跃度断流过滤」模式（T265 续二 2026-11-30 用户裁定「增加一个低活跃度代币断流信号过滤门，如果代币在
  *  买入点位之前，活跃度就很低，那么它的断流在价格基本不降的前提下，就要宽松些。价格不降低直接过滤断流信号
@@ -221,9 +195,8 @@ const SELL_POINT_TYPES = [
         condition: () => `(${marketMakerBuyTypeCondition()}) AND marketCap >= ${SELL_CAP_LINES.megaCapBnb} AND tokenAgeAtMcap40Sec <= ${MEGA_CAP_FIRST_REACH_MAX_AGE_SEC}`,
         note: `≥ ${SELL_CAP_LINES.megaCapBnb} BNB ≈ ${sellCapUsdNote(SELL_CAP_LINES.megaCapBnb)}`,
         // SPT6（2026-12-15 用户裁定「如果市值过了 40 BNB，不因为 famous 等阻挡卖出，因为价格已经足够高了」）：
-        // 市值足够高 = 浮盈已经够厚，不再等大户先走——famous / 聪明钱 / 机器三个在场门不激活（skip）；
-        // 强下跌趋势线沿用超高档 30s·30%（其余门照旧：未列 = 激活）
-        policy: { ...NO_PRESENCE_HOLD(), strongDowntrend: STRONG_DOWNTREND_LINES.mega_cap },
+        // 市值足够高 = 浮盈已经够厚，不再等大户先走——famous / 聪明钱 / 机器三个在场门不激活（skip）
+        policy: { ...NO_PRESENCE_HOLD() },
     },
     {
         id: 'ultra_cap',
@@ -231,8 +204,8 @@ const SELL_POINT_TYPES = [
         label: '超高市值（基本确认金狗）',
         condition: () => `marketCap >= ${SELL_CAP_LINES.ultraCapBnb}`,
         note: `${SELL_CAP_LINES.ultraCapBnb} ~ ${SELL_CAP_LINES.megaCapBnb} BNB ≈ ${sellCapUsdNote(SELL_CAP_LINES.ultraCapBnb)} ~ ${sellCapUsdNote(SELL_CAP_LINES.megaCapBnb)}`,
-        // 全门激活（未列出的维度 = 该门激活）+ 强下跌趋势门（下跌止损信号须 ≥30s ∧ ≥30%）
-        policy: { strongDowntrend: STRONG_DOWNTREND_LINES.ultra_cap },
+        // 全门激活（未列出的维度 = 该门激活）
+        policy: {},
     },
     {
         id: 'high_cap',
@@ -240,8 +213,8 @@ const SELL_POINT_TYPES = [
         label: '高市值（已经大涨）',
         condition: () => `marketCap >= ${SELL_CAP_LINES.highCapBnb}`,
         note: `${SELL_CAP_LINES.highCapBnb} ~ ${SELL_CAP_LINES.ultraCapBnb} BNB ≈ ${sellCapUsdNote(SELL_CAP_LINES.highCapBnb)} ~ ${sellCapUsdNote(SELL_CAP_LINES.ultraCapBnb)}`,
-        // 全门激活 + 强下跌趋势门（下跌止损信号须 ≥30s ∧ ≥20%）
-        policy: { strongDowntrend: STRONG_DOWNTREND_LINES.high_cap },
+        // 全门激活
+        policy: {},
     },
     {
         id: 'mid_cap',
@@ -249,11 +222,10 @@ const SELL_POINT_TYPES = [
         label: '中等市值（小涨幅）',
         condition: () => `marketCap >= ${SELL_CAP_LINES.midCapBnb}`,
         note: `${SELL_CAP_LINES.midCapBnb} ~ ${SELL_CAP_LINES.highCapBnb} BNB ≈ ${sellCapUsdNote(SELL_CAP_LINES.midCapBnb)} ~ ${sellCapUsdNote(SELL_CAP_LINES.highCapBnb)}`,
-        // 只被 famous 在场拦（用户裁定「中等市值只被 famous 临近买入 block」）+ 强下跌趋势门
-        // （=腿线 15s·15%；短线涨 / 主动买占优时过滤）
+        // 只被 famous 在场拦（用户裁定「中等市值只被 famous 临近买入 block」）
         // T265 续三：第八门「活跃度尚在不小亏离场」**缺省关闭**（续三引擎 A/B 否证：只开中等市值 −0.14pt、变好 0 / 变差 4——
         // CCTV −0.2% 被拦后 −24.7%、SXSI −7.9% → −25.1%、八嘎狗 −0.6% → −9.0%）；启用须显式写 activityHold 参数
-        policy: { smartHold: 'skip', machineHold: 'skip', strongDowntrend: STRONG_DOWNTREND_LINES.mid_cap },
+        policy: { smartHold: 'skip', machineHold: 'skip' },
     },
     {
         id: 'low_cap',
@@ -261,7 +233,7 @@ const SELL_POINT_TYPES = [
         label: '低市值（尚未脱离地面）',
         condition: () => `marketCap >= ${SELL_CAP_LINES.lowCapBnb}`,
         note: `${SELL_CAP_LINES.lowCapBnb} ~ ${SELL_CAP_LINES.midCapBnb} BNB ≈ ${sellCapUsdNote(SELL_CAP_LINES.lowCapBnb)} ~ ${sellCapUsdNote(SELL_CAP_LINES.midCapBnb)}`,
-        // 不被在场门拦；不设强下跌线=下跌止损（A/B/F）不过滤（T265 续二：低市值要的是快）
+        // 不被在场门拦
         policy: { ...NO_PRESENCE_HOLD() },
     },
     {
@@ -272,7 +244,7 @@ const SELL_POINT_TYPES = [
         // 兜底：低于低市值线，或 marketCap 不可得（totalSupply 缺失 → 0 / null）——
         // 条件表达式对 0 / null 比较恒假，自然落本档，不受在场门拦（fail-open 方向与原 pp 尺一致）
         note: `< ${SELL_CAP_LINES.lowCapBnb} BNB ≈ ${sellCapUsdNote(SELL_CAP_LINES.lowCapBnb)} 以下（或市值不可得）`,
-        // 不被在场门拦；不设强下跌线=下跌止损（A/B/F）不过滤（T265 续二）
+        // 不被在场门拦
         policy: { ...NO_PRESENCE_HOLD() },
     },
 ];
@@ -329,39 +301,6 @@ function validatePolicyDims(dims, where) {
     const out = {};
     for (const dim of Object.keys(dims)) {
         const v = dims[dim];
-        if (dim === 'strongDowntrend') {
-            if (v === 'skip') { out[dim] = 'skip'; continue; }
-            // 对象维度（第六门）：非法线静默生效=门形同虚设或恒拦，拒启。
-            // T270（2026-11-30 用户「下跌止损……至少不要卖在『买入』点位/价格超短期上涨上」）：强度线两键**可同缺**——
-            // 未设强度线的类型（低 / 地板市值）也能只启用过滤臂；两键须同在同缺（只写一个=静默半条线，拒启）；
-            // 强度线与两条过滤臂至少写一条（全无=「激活但永不命中」的空门，拒启）；两臂显式 false 不算写
-            const num = (x) => typeof x === 'number' && Number.isFinite(x);
-            const hasLeg = !!v && typeof v === 'object' && !Array.isArray(v) && v.minLegSec !== undefined;
-            const hasDepth = !!v && typeof v === 'object' && !Array.isArray(v) && v.minDepthPct !== undefined;
-            const hasLine = hasLeg && hasDepth && num(v.minLegSec) && v.minLegSec > 0 && num(v.minDepthPct) && v.minDepthPct > 0;
-            // 强度线两键同缺（都 undefined）或同在且合法——只写一个 / 写了非法值（null / 0 / 字符串）都拒启
-            const lineShapeOk = (hasLeg === hasDepth) && (!hasLeg || hasLine);
-            const hasArm = !!v && typeof v === 'object' && !Array.isArray(v)
-                && (v.blockIfUptrend === true || v.blockIfBuyTick === true);
-            if (!v || typeof v !== 'object' || Array.isArray(v)
-                || !lineShapeOk
-                || Object.keys(v).some((k) => !['minLegSec', 'minDepthPct', 'blockIfUptrend', 'blockIfBuyTick', 'dumpDropPct'].includes(k))
-                || (v.blockIfUptrend !== undefined && typeof v.blockIfUptrend !== 'boolean')
-                || (v.blockIfBuyTick !== undefined && typeof v.blockIfBuyTick !== 'boolean')
-                // T269 直线砸盘豁免线：真数 >0 且 <100（0/负数=静默关闭、≥100=恒不豁免——都拒启）
-                || (v.dumpDropPct !== undefined && !(num(v.dumpDropPct) && v.dumpDropPct > 0 && v.dumpDropPct < 100))
-                || !(hasLine || hasArm)) {
-                throw new Error(`[sellPointType] ${where}.strongDowntrend 非法：须为 {minLegSec>0, minDepthPct>0[, blockIfUptrend:布尔][, blockIfBuyTick:布尔][, dumpDropPct>0且<100]}（强度线两键同在同缺）`
-                    + ` 或未设强度线时 {blockIfUptrend:true [, blockIfBuyTick:true][, dumpDropPct>0且<100]} / {blockIfBuyTick:true [, …]}（至少写一条过滤臂）或 'skip'，实际 ${JSON.stringify(v)}`);
-            }
-            out[dim] = {
-                ...(hasLine ? { minLegSec: v.minLegSec, minDepthPct: v.minDepthPct } : {}),
-                ...(v.blockIfUptrend !== undefined ? { blockIfUptrend: v.blockIfUptrend } : {}),
-                ...(v.blockIfBuyTick !== undefined ? { blockIfBuyTick: v.blockIfBuyTick } : {}),
-                ...(v.dumpDropPct !== undefined ? { dumpDropPct: v.dumpDropPct } : {}),
-            };
-            continue;
-        }
         if (dim === 'activityHold') {
             if (v === 'skip') { out[dim] = 'skip'; continue; }
             const num = (x) => typeof x === 'number' && Number.isFinite(x);
@@ -527,7 +466,7 @@ function effectiveSellPointTypePolicy(type, policyById) {
 }
 
 /** 有效参数（对象维度）：缺省 ← 类型 policy ← 实验级覆盖。实验级/注册表的对象维度**整体覆盖不逐键
- *  合并**（写了就须自洽——如覆盖 strongDowntrend 须连 blockIfUptrend 一起写），覆盖对象里**缺的键**
+ *  合并**，覆盖对象里**缺的键**
  *  取 defaults（STALL_QUIET_HOLD_DEFAULTS）；'skip' 原样返回由调用方处理 */
 function effectivePolicyObject(policy, dim, defaults) {
     const v = policy ? policy[dim] : undefined;
@@ -601,7 +540,6 @@ module.exports = {
     SELL_CAP_LINES,
     SELL_CAP_USD_PER_BNB,
     SELL_POLICY_VALUE_DOMAIN,
-    STRONG_DOWNTREND_LINES,
     STALL_QUIET_HOLD_MODES,
     STALL_QUIET_HOLD_DEFAULTS,
     ACTIVITY_HOLD_DEFAULTS,

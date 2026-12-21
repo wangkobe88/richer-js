@@ -447,9 +447,9 @@ check('D2 ★包内三条做市卖腿条件的字面量 ≡ 清单辅助函数�
     assert.strictEqual(g('mmStopLoss'), undefined, 'T373：做市币止损腿 mmStopLoss 已从主包删除（下跌止损臂接管）');
     assert.strictEqual(g('hardStopLoss').condition, `profitPercent <= -30 AND ((${MM.notMarketMakerBuyTypeCondition()}) OR boughtByPointType IS NULL)`);
 });
-check('D3 卖出点位类型「做市币止损」档（SPT5 起）判据 ≡ 清单生成文本；版本 SPT6', () => {
+check('D3 卖出点位类型「做市币止损」档（SPT5 起）判据 ≡ 清单生成文本；版本 SPT7', () => {
     const tier = SPTR.SELL_POINT_TYPES.find((t) => t.id === 'market_maker_loss');
-    assert.strictEqual(SPTR.SELL_POINT_TYPE_VERSION, 'SPT6');
+    assert.strictEqual(SPTR.SELL_POINT_TYPE_VERSION, 'SPT7');
     assert.strictEqual(SPTR.sellPointTypeConditionText(tier), `(${MM.marketMakerBuyTypeCondition()}) AND profitPercent <= -25`);
     assert.ok(tier.active && SPTR.SELL_POINT_TYPES[0] === tier, '仍是首档');
 });

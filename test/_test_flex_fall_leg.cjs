@@ -6,7 +6,7 @@
 //   2) 轻度跨块回弹（<8%）不断腿 vs 实质回弹（≥8%）正常重置
 //   3) AfterEntry 语义（新腿全腿算 / 旧腿延续只算买入后新增 / 无持仓锚 null / 上涨中 0·null）
 //   4) factorParams.flexFallSwingPct 可覆盖
-//   5) sell-gate-layer：柔性腿签名命中 downtrendLeg（famous/smart 豁免）且第六门读柔性两键；存量腿仍读原两键
+//   5) sell-gate-layer：柔性腿签名命中 downtrendLeg（famous/smart 豁免 + T257b 确认豁免读柔性两键）；存量腿仍读原两键
 //   6) classifyExitKind 认出柔性腿为 'downtrend'；getFactorKeys 探针与 FactorBuilder 透传
 const assert = require('assert');
 const FA = require('../src/services/FourMemeFactorAggregator.js');
@@ -126,21 +126,25 @@ check('C1 买入前已跌 20%、买入后再跌 10% → 旧腿延续只算买入
   assert.strictEqual(fPost.fallLegDepthPctFlexAfterEntry, 10);
 });
 
-console.log('D. 卖出过滤门第六门适配 & 签名兼容 & 探针/透传');
-check('D1 sell-gate-layer：柔性腿命中 downtrendLeg 且第六门读柔性两键；存量腿仍读原两键', () => {
+console.log('D. 卖出过滤门柔性腿适配 & 签名兼容 & 探针/透传');
+check('D1 sell-gate-layer：柔性腿命中 downtrendLeg，T257b 确认豁免读柔性两键；存量腿仍读原两键', () => {
   const flexLeg = { id: 'downtrendStopA', condition: 'marketCap >= 6 AND fallLegSecFlexAfterEntry >= 15 AND fallLegDepthPctFlexAfterEntry >= 15' };
   const oldLeg = { id: 'downtrendStopA', condition: 'marketCap >= 6 AND fallLegSecAfterEntry >= 15 AND fallLegDepthPctAfterEntry >= 15' };
   const factors = {
     marketCap: 15, profitPercent: -10,
-    fallLegSecAfterEntry: 2, fallLegDepthPctAfterEntry: 8,         // 原腿刚被夹子重置 → 不够高市值 30s/20%
-    fallLegSecFlexAfterEntry: 35, fallLegDepthPctFlexAfterEntry: 40, // 柔性腿不断 → 达高市值 30s/20%
+    sinceLastFamousBigBuySec: 5, recentFamousSellBnb: 0,          // famous 在场证据命中
+    fallLegSecAfterEntry: 2, fallLegDepthPctAfterEntry: 8,         // 原腿刚被夹子重置 → 未达 T257b 确认线 15s·15%
+    fallLegSecFlexAfterEntry: 35, fallLegDepthPctFlexAfterEntry: 40, // 柔性腿不断 → 达 T257b 确认线 15s·15%
   };
-  const cfg = { famousHold: { enabled: true }, smartHold: { enabled: true }, machineHold: { enabled: true }, recoveryHold: { enabled: true } };
+  const cfg = require('../src/trading-engine/core/factor-sell-filter').normalizeFactorSellFilterConfig({ enabled: true }).normalized;
   const rFlex = SGL.judgeSellGateLayer(cfg, factors, flexLeg);
-  assert.strictEqual(rFlex.blocked, false, '柔性腿应读柔性两键 35s/40% 通过高市值强下跌门');
+  assert.strictEqual(rFlex.blocked, false, '柔性腿读柔性两键 35s/40% → T257b 下跌趋势确认且亏损豁免 famous_hold');
+  assert.strictEqual(rFlex.gateLayer.rows.find((r) => r.id === 'famous_hold').exempt, 'downtrend_confirmed');
+  assert.strictEqual(rFlex.gateLayer.rows.find((r) => r.id === 'famous_hold').triggerRule, 'T257 下跌趋势确认腿：不受本门管');
   const rOld = SGL.judgeSellGateLayer(cfg, factors, oldLeg);
-  assert.strictEqual(rOld.blocked, true, '存量腿仍读原两键 2s/8% 被高市值强下跌门拦截');
-  assert.strictEqual(rOld.gateLayer.primary.code, 'strong_downtrend_hold');
+  assert.strictEqual(rOld.blocked, false, '下跌腿签名本身豁免 famous_hold（T257 triggerRule）');
+  assert.strictEqual(rOld.gateLayer.rows.find((r) => r.id === 'famous_hold').exempt, null, '存量腿仍读原两键 2s/8% → 未达 T257b 确认线（无确认豁免留痕）');
+  assert.strictEqual(rOld.gateLayer.rows.find((r) => r.id === 'famous_hold').triggerRule, 'T257 下跌趋势确认腿：不受本门管');
 });
 check('D2 classifyExitKind / getFactorKeys / FactorBuilder / ConditionEvaluator 全兼容', () => {
   const cond = 'marketCap >= 6 AND fallLegSecFlexAfterEntry >= 15 AND fallLegDepthPctFlexAfterEntry >= 15';

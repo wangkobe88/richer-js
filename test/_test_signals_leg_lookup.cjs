@@ -66,7 +66,7 @@ eval(src); // 尾部 window.experimentSignals = new ExperimentSignals()
 const inst = global.experimentSignals;
 if (!inst) { console.error('❌ 页面实例未创建'); process.exit(1); }
 
-const { PACK_DEFINITION: PACK } = require('../scripts/deploy-trading-strategy.cjs');
+const { PACK_DEFINITION: PACK, DOWNTREND_STRONG_GATE } = require('../scripts/deploy-trading-strategy.cjs');
 const Legacy = require('../src/trading-engine/core/factor-sell-filter.js');
 const SGL = require('../src/trading-engine/core/sell-gate-layer.js');
 const StallLeg = require('../src/trading-engine/core/stall-sell-leg.js'); // T265：D4b 用真实 stallTriggerContext(单腿) 产 metadata.stallClose
@@ -85,7 +85,7 @@ const namedIdx = (libId) => PACK.sellLegs.findIndex((l) => l.id === libId);
 const STALL_FIRST = PACK.sellLegs[0].condition; // 断流止损腿=首腿=原回退 beneficiary（T271 起稀疏盘豁免两段式）
 const STALL_COND = StallLeg.buildStallLegConditionSparseHold(); // 断流腿条件单一真相源（T271）
 // T277/T278 起下跌止损A 条件（买入后有效腿两键 + 非地板市值域）；本锁 T268/T271/T277/T278/T280g 期间漏同步，T286 补
-const TL_COND = 'marketCap >= 6 AND fallLegSecAfterEntry >= 15 AND fallLegDepthPctAfterEntry >= 15';
+const TL_COND = 'marketCap >= 6 AND fallLegSecAfterEntry >= 15 AND fallLegDepthPctAfterEntry >= 15 AND ' + DOWNTREND_STRONG_GATE;
 const SELL_N = PACK.sellLegs.length; // 21 = T265 续二十腿 + T268 弱庄四腿 + T278 地板两腿 + T280g 捆绑拉盘离场腿 + T342 做市币破位即卖 + T360 高点回撤锁利 + T367 早买前提失效因子卖腿（T373 删做市币止损 mmStopLoss）
 
 (async () => {
@@ -127,7 +127,7 @@ const SELL_N = PACK.sellLegs.length; // 21 = T265 续二十腿 + T268 弱庄四�
   const TL_ID = posId('sell', PACK.sellLegs[tl], tl);
   const tlCond = inst._getBuyCondition('sell', TL_ID);
   ok(TL_ID === 'sell_2_1' && tlCond === TL_COND && !tlCond.includes('idleSecSinceLastSubstantialTick'),
-    `C1 ${TL_ID}（下跌止损A）条件=${TL_COND}（T277/T278）、不含断流因子`);
+    `C1 ${TL_ID}（下跌止损A）条件=基础线+T438 强下跌趋势强度线、不含断流因子`);
   const sb = namedIdx('stallStop');
   const sbCond = inst._getBuyCondition('sell', posId('sell', PACK.sellLegs[sb], sb));
   ok(posId('sell', PACK.sellLegs[sb], sb) === 'sell_0_0' && sbCond === STALL_FIRST && sbCond === STALL_COND,

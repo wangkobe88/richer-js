@@ -54,7 +54,7 @@ const CORE = require('../src/trading-engine/core/sell-debounce');
 const { validateLegs, validatePack } = require('../src/web/services/StrategyLibraryService');
 const SD = require('../src/web/static/js/sell_debounce.js');
 // 主包（模块级：分节 F 与页面夹具 loadSignalsPage 共用）
-const { PACK_DEFINITION: PACK } = require('../scripts/deploy-trading-strategy.cjs');
+const { PACK_DEFINITION: PACK, DOWNTREND_STRONG_GATE } = require('../scripts/deploy-trading-strategy.cjs');
 
 const W = { debounceMs: 3500, minTicks: 5, maxWaitMs: 120000 };
 // T265 续二：按卖出点位类型的确认窗覆盖（主包 A/B 腿）——快窗（低/地板市值）与长窗（中等市值）；
@@ -416,18 +416,18 @@ const BT = { low_cap: WF, mid_cap: WM }; // T278 起 A/B byType 去 normal 档�
       && stall.condition.includes('tradesPerSecSinceLaunch IS NULL') && stall.condition.includes('holdersExSybil IS NULL'),
       'F8 ★ 断流腿条件：稀疏盘豁免 120s 档（四键补集各带 IS NULL 臂——漏一个=该键 null 时断流腿永不触发）；不含市值域/90s 子句', stall && stall.condition);
     const stopA = byId('downtrendStopA');
-    ok(stopA && stopA.condition === 'marketCap >= 6 AND fallLegSecAfterEntry >= 15 AND fallLegDepthPctAfterEntry >= 15' && stopA.priority === 1 && stopA.cards === 'all'
+    ok(stopA && stopA.condition === 'marketCap >= 6 AND fallLegSecAfterEntry >= 15 AND fallLegDepthPctAfterEntry >= 15 AND ' + DOWNTREND_STRONG_GATE && stopA.priority === 1 && stopA.cards === 'all'
       && stopA.maxExecutions == null && stopA.cooldownSec === 3 && same(eff(stopA), W25) && same(stopA.sellDebounce.byType, BT),
       'F9 ★ 下跌止损A：marketCap >= 6 AND fallLegSecAfterEntry>=15 AND fallLegDepthPctAfterEntry>=15（T277 买入后有效腿键 + T278 非地板市值域）· 全清 · 不限次 · 冷却 3s（T313 续五由 10s 缩短）· 基础窗 2500ms/证据 3tick/上限 60s + 按类型覆盖（低市值 1000ms·1tick·60s〔T270 起等待上限 60s〕；中等市值 8000ms·5tick·60s；normal 档已删=地板票归地板臂）', stopA && { c: stopA.condition, sd: stopA.sellDebounce, cd: stopA.cooldownSec });
     const stopB = byId('downtrendStopB');
-    ok(stopB && stopB.condition === 'marketCap >= 6 AND fallLegSecAfterEntry >= 0 AND fallLegDepthPctAfterEntry >= 25' && stopB.priority === 1 && stopB.cards === 'all'
+    ok(stopB && stopB.condition === 'marketCap >= 6 AND fallLegSecAfterEntry >= 0 AND fallLegDepthPctAfterEntry >= 25 AND ' + DOWNTREND_STRONG_GATE && stopB.priority === 1 && stopB.cards === 'all'
       && stopB.maxExecutions == null && stopB.cooldownSec === 3 && same(eff(stopB), W25) && same(stopB.sellDebounce.byType, BT),
       'F10 ★ 下跌止损B：短腿深跌 fallLegDepthPctAfterEntry>=25 不看（买入后）时长（fallLegSecAfterEntry>=0 为签名子句——与 A 同享 T257 豁免；T277 换买入后有效腿键）· 全清 · 冷却 3s · 基础窗 2500ms/证据 3tick/上限 60s + 按类型覆盖（与 A 同表）', stopB && { c: stopB.condition, sd: stopB.sellDebounce, cd: stopB.cooldownSec });
     // T265 续二（2026-11-30 用户看基线 0e30e845 逐票复盘：「我觉得对于低市值代币，下跌腿可能 15 秒有点长」
     // 「卖出信号发出偏晚，已经没垫背的才卖」）
     const stopF = byId('downtrendStopF');
     // T265 续二定稿：F 与 A 同深度、只缩腿龄（首版 5s·10% 引擎 A/B 否证——浅回调里卖赢家；F′ 5s·15% 相对无 F +0.36pt）
-    ok(stopF && stopF.condition === 'marketCap >= 6 AND fallLegSecAfterEntry >= 5 AND fallLegDepthPctAfterEntry >= 15 AND anchorTickIsBuy == 0' && stopF.name === '下跌止损F-短腿快确认全清' && stopF.priority === 1 && stopF.cards === 'all'
+    ok(stopF && stopF.condition === 'marketCap >= 6 AND fallLegSecAfterEntry >= 5 AND fallLegDepthPctAfterEntry >= 15 AND anchorTickIsBuy == 0 AND ' + DOWNTREND_STRONG_GATE && stopF.name === '下跌止损F-短腿快确认全清' && stopF.priority === 1 && stopF.cards === 'all'
       && stopF.maxExecutions == null && stopF.cooldownSec === 3 && same(eff(stopF), WF) && stopF.sellDebounce.byType === undefined,
       'F10b ★ 下跌止损F·短腿快确认：fallLegSecAfterEntry>=5 AND fallLegDepthPctAfterEntry>=15 AND anchorTickIsBuy==0（与 A 同深度、只缩腿龄——用户「15 秒有点长」；T277 换买入后有效腿键；T309 不卖在买入 tick 上=确认窗中途来买单条件翻假当场清掉重算，与做市币止损腿同款先例）· 全清 · 不限次 · 冷却 3s · 冻结 1000ms/证据 1tick/上限 60s（快窗；T270 起等待上限由 3s 放宽到 60s——零证据不盲卖；不带 byType）', stopF && { c: stopF.condition, sd: stopF.sellDebounce, cd: stopF.cooldownSec });
     ok(legs[8] === stopF && legs.slice(0, 8).every((l, i) => `sell_${i}_${l.priority}` !== 'sell_8_1'),
@@ -436,8 +436,9 @@ const BT = { low_cap: WF, mid_cap: WM }; // T278 起 A/B byType 去 normal 档�
     // 确认窗永远凑不满（A 的条件 ⊂ F 的条件，A 成立时 F 必成立必先被选）。锁住「F 在 A/B 之后」
     ok(legs.indexOf(stopF) > legs.indexOf(stopA) && legs.indexOf(stopF) > legs.indexOf(stopB) && stopF.priority === stopA.priority,
       'F10d ★★ 事故现场反证：F 必须排在 A/B 之后——F 的条件弱于 A（A 成立 ⇒ F 成立），排在前=中等及以上市值下 A 永远选不到、确认窗被反复清零');
-    ok(stopF && stopF.condition.includes('fallLegSec') && !stopF.condition.includes('profitPercent') && !stopF.condition.includes('currentVsLaunchPct'),
-      'F10e F 条件含 fallLegSec 签名（T257 famous/聪明钱不拦，与 A/B 一致）、不限浮盈/价格域');
+    ok(stopF && stopF.condition.includes('fallLegSec') && !stopF.condition.includes('currentVsLaunchPct')
+      && stopF.condition.endsWith(DOWNTREND_STRONG_GATE),
+      'F10e F 条件含 fallLegSec 签名（T257 famous/聪明钱不拦，与 A/B 一致）、不限浮盈/价格域（profitPercent 仅出现在 T438 做市币止损档豁免分支）；尾部=强下跌趋势强度线（T438）');
     // 事故现场反证（F 首版 5s·10%）：深度降到 10% 会在 10~15% 的浅回调里把后来的赢家提前卖——集合窗对「无 F」−0.31pt / −0.245 B
     // （变差 26 票 −1.55 B：TEMIR +0.376 → +0.093、不对劲 +0.202 → −0.028）；同深度只缩腿龄 +0.36pt / +0.284 B（变好 30 / 变差 5 / 不变 355）
     {
@@ -448,9 +449,9 @@ const BT = { low_cap: WF, mid_cap: WM }; // T278 起 A/B byType 去 normal 档�
       ok(depth === aDepth && age < aAge,
         'F10f ★★ 事故现场反证：F 与 A 同深度、腿龄更短（首版把深度降到 10% = 浅回调里卖赢家，引擎 A/B 否证）', { f: [age, depth], a: [aAge, aDepth] });
     }
-    ok([stopA, stopB].every((l) => l && l.condition.includes('fallLegSec') && !l.condition.includes('boughtByPointType')
-      && !l.condition.includes('profitPercent') && !l.condition.includes('currentVsLaunchPct')),
-      'F11 下跌止损适用全部持仓：不限 steady 类型、不要求浮亏/低价（旧 trendLostSell 三项限定全部解除）；条件含 fallLegSec 签名（卖出过滤门 famous/聪明钱不拦）');
+    ok([stopA, stopB].every((l) => l && l.condition.includes('fallLegSec') && !l.condition.includes('currentVsLaunchPct')
+      && l.condition.endsWith(DOWNTREND_STRONG_GATE)),
+      'F11 下跌止损适用全部持仓：不限 steady 类型、不要求浮亏/低价（无 currentVsLaunchPct 限定）；条件含 fallLegSec 签名（卖出过滤门 famous/聪明钱不拦）；尾部=强下跌趋势强度线（T438，做市币止损档豁免分支内含 boughtByPointType）');
     // ── T278 地板市值慢窗臂（2026-12-01 用户看 v84 臂 KASUMI 信号页后裁定「地板市值的止损卖出
     // 不需要着急了……把触发层的下跌卖出臂，通过市值拆分成两个下跌卖出臂，地板市值 debounce 多一些」）──
     const stopAFloor = byId('downtrendStopAFloor');
@@ -565,8 +566,8 @@ const BT = { low_cap: WF, mid_cap: WM }; // T278 起 A/B byType 去 normal 档�
     ok(stall && stall.condition === SL.buildStallLegConditionSparseHold() && SL.STALL_BASE_SEC === 55 && SL.SPARSE_HOLD_TIER_SEC === 120,
       'F25 ★ 断流腿 condition === buildStallLegConditionSparseHold()（T271 稀疏盘豁免，常量单一真相源）', stall && stall.condition);
     ok(FSF.DOWNTREND_CONFIRM_SEC === 15 && FSF.DOWNTREND_CONFIRM_DEPTH_PCT === 15
-      && stopA && stopA.condition === `marketCap >= 6 AND fallLegSecAfterEntry >= ${FSF.DOWNTREND_CONFIRM_SEC} AND fallLegDepthPctAfterEntry >= ${FSF.DOWNTREND_CONFIRM_DEPTH_PCT}`,
-      'F26 ★ T257b 下跌趋势确认线（亏损票 famous/聪明钱豁免）与下跌止损A 同线 15/15——常量落后于腿 = 亏损票在 12~15% 先被豁免、豁免比腿先触发');
+      && stopA && stopA.condition === `marketCap >= 6 AND fallLegSecAfterEntry >= ${FSF.DOWNTREND_CONFIRM_SEC} AND fallLegDepthPctAfterEntry >= ${FSF.DOWNTREND_CONFIRM_DEPTH_PCT} AND ` + DOWNTREND_STRONG_GATE,
+      'F26 ★ T257b 下跌趋势确认线（亏损票 famous/聪明钱豁免）与下跌止损A 同线 15/15——常量落后于腿 = 亏损票在 12~15% 先被豁免、豁免比腿先触发；A 腿尾部追加 T438 强下跌趋势强度线');
     const desc = [stall, stopA, stopB, hard, g1, spike, tp].map((l) => l.description || '').join('\n');
     ok(desc.includes('冷却 10 秒') || desc.includes('冷却 10s'), 'F27a 腿 description 带用户原话留痕（断流「冷却 10 秒」）');
     ok([stall, stopA, stopB, spike, tp].every((l) => (l.description || '').includes('T265')), 'F27b 五条新/改腿 description 带 T265 标记',
@@ -797,36 +798,27 @@ const BT = { low_cap: WF, mid_cap: WM }; // T278 起 A/B byType 去 normal 档�
     // 源码锁：模板挂模块脚本（先于页面脚本）+ 页面接线点
     const tpl = read('src/web/templates/experiment_signals.html');
     ok(/<script src="\/static\/js\/sell_debounce\.js\?v=\d+"><\/script>\s*<script src="\/static\/js\/experiment_signals\.js\?v=\d+"><\/script>/.test(tpl), 'H18 模板：先挂 sell_debounce.js 再挂页面脚本');
-    // T265 续二：类型卡门 chips——信号留痕 activation 没有某门的键=该信号产生时门层尚无此门（如实标「—」，
-    // 不按「未列=激活」冒充）；强度线标签优先取信号留痕的有效 policy（含实验级覆盖与 blockIfUptrend）
-    inst._sellPointTypeRegistry = { version: 'SPT2', byId: new Map([['mid_cap', { policy: { strongDowntrend: { minLegSec: 15, minDepthPct: 15, blockIfUptrend: true } } }]]),
+    // 类型卡门 chips——信号留痕 activation 没有某门的键=该信号产生时门层尚无此门（如实标「—」，
+    // 不按「未列=激活」冒充）；SPT7/SG8（2026-12-21）起强下跌趋势门已删，类型卡不再有下跌强度线标签
+    inst._sellPointTypeRegistry = { version: 'SPT7', byId: new Map([['mid_cap', { policy: { smartHold: 'skip', machineHold: 'skip' } }]]),
       labels: { exempt: {}, offBy: {} }, gates: [
         { id: 'stall_quiet_hold', label: '低活跃度断流过滤（价格未跌先不卖）', policyKey: 'stallQuietHold' },
-        { id: 'strong_downtrend_hold', label: '强下跌趋势（下跌止损信号须够强）', policyKey: 'strongDowntrend' },
         { id: 'famous_hold', label: 'famous 在场不卖', policyKey: 'famousHold' },
       ] };
-    const glSg2 = { v: 'SG2', pass: true, primary: null, activation: { famousHold: 'skip', smartHold: 'skip', machineHold: 'skip', recoveryHold: 'active', strongDowntrend: 'active' },
+    const glSg2 = { v: 'SG7', pass: true, primary: null, activation: { famousHold: 'skip', smartHold: 'skip', machineHold: 'skip', recoveryHold: 'active' },
       summary: { total: 6, activated: 3, hit: 0, exempt: 0, blocked: 0 }, rows: [] };
     const hT1 = render({ strategyId: TL, strategyName: '下跌止损A-趋势确认全清', execution_status: 'executed', trendFactors: tf, sellGateLayer: glSg2,
-      sellPointType: { type: 'mid_cap', label: '中等市值（小涨幅）', version: 'SPT2', snapshot: {}, policy: { smartHold: 'skip', machineHold: 'skip', strongDowntrend: { minLegSec: 15, minDepthPct: 15 } } } });
-    ok(hT1.includes('低活跃度断流过滤（价格未跌先不卖） —') && hT1.includes('famous 在场不卖 ✗') && hT1.includes('强下跌趋势（下跌止损信号须够强） ✓')
-      && hT1.includes('下跌强度线：腿龄 ≥15s ∧ 跌幅 ≥15%</span>') && !hT1.includes('短线在涨/主动买占优同样过滤'),
-      'H17b ★ 类型卡门 chips：SG2 信号（留痕无第七门键）→「低活跃度断流过滤 —」如实标出；强度线取信号留痕 policy（当时无 blockIfUptrend）', hT1.match(/下跌强度线[^<]*/) && hT1.match(/下跌强度线[^<]*/)[0]);
-    const glSg3 = { v: 'SG3', pass: false, primary: { gate: 'stall_quiet_hold', code: 'stall_quiet_hold' },
-      activation: { famousHold: 'skip', smartHold: 'skip', machineHold: 'skip', recoveryHold: 'active', stallQuietHold: 'active', strongDowntrend: 'skip' },
+      sellPointType: { type: 'mid_cap', label: '中等市值（小涨幅）', version: 'SPT7', snapshot: {}, policy: { smartHold: 'skip', machineHold: 'skip' } } });
+    ok(hT1.includes('低活跃度断流过滤（价格未跌先不卖） —') && hT1.includes('famous 在场不卖 ✗')
+      && !hT1.includes('强下跌趋势') && !hT1.includes('下跌强度线'),
+      'H17b ★ 类型卡门 chips：旧信号（留痕无 stallQuietHold 键）→「低活跃度断流过滤 —」如实标出；SPT7 无强下跌趋势门 chip / 无下跌强度线标签', hT1.match(/低活跃度[^<]*/) && hT1.match(/低活跃度[^<]*/)[0]);
+    const glSg3 = { v: 'SG8', pass: false, primary: { gate: 'stall_quiet_hold', code: 'stall_quiet_hold' },
+      activation: { famousHold: 'skip', smartHold: 'skip', machineHold: 'skip', recoveryHold: 'active', stallQuietHold: 'active', activityHold: 'skip' },
       summary: { total: 7, activated: 3, hit: 1, exempt: 0, blocked: 1 }, rows: [] };
     const hT2 = render({ strategyId: SB, strategyName: '断流止损-无成交超时55s全清', execution_status: 'failed', trendFactors: tf, sellGateLayer: glSg3,
-      sellPointType: { type: 'normal', label: '地板市值（接近发行价）', version: 'SPT2', snapshot: {}, policy: { famousHold: 'skip', smartHold: 'skip', machineHold: 'skip' } } });
-    ok(hT2.includes('低活跃度断流过滤（价格未跌先不卖） ✓') && hT2.includes('强下跌趋势（下跌止损信号须够强） ✗') && !hT2.includes('尚无此门'),
-      'H17c 类型卡门 chips：SG3 信号（地板市值）→ 第七门激活 ✓ / 强下跌趋势门未激活 ✗；无「尚无此门」标注');
-    const hT3 = render({ strategyId: TL, strategyName: '下跌止损A-趋势确认全清', execution_status: 'executed', trendFactors: tf, sellGateLayer: glSg3,
-      sellPointType: { type: 'mid_cap', label: '中等市值（小涨幅）', version: 'SPT2', snapshot: {}, policy: { smartHold: 'skip', machineHold: 'skip', strongDowntrend: { minLegSec: 20, minDepthPct: 18, blockIfUptrend: true } } } });
-    ok(hT3.includes('下跌强度线：腿龄 ≥20s ∧ 跌幅 ≥18%；短线在涨/主动买占优同样过滤</span>'),
-      'H17d 强度线标签：取信号留痕的有效 policy（实验级覆盖后的线）并带「短线在涨/主动买占优同样过滤」', hT3.match(/下跌强度线[^<]*/) && hT3.match(/下跌强度线[^<]*/)[0]);
-    const hT4 = render({ strategyId: TL, strategyName: '下跌止损A-趋势确认全清', execution_status: 'executed', trendFactors: tf, sellGateLayer: glSg3,
-      sellPointType: { type: 'mid_cap', label: '中等市值（小涨幅）', version: 'SPT2', snapshot: {}, policy: { smartHold: 'skip', machineHold: 'skip' } } });
-    ok(hT4.includes('下跌强度线：腿龄 ≥15s ∧ 跌幅 ≥15%；短线在涨/主动买占优同样过滤（当前注册表）'),
-      'H17e 强度线标签：留痕无该键（T265 续二前的信号）→ 退回当前注册表并标注「（当前注册表）」', hT4.match(/下跌强度线[^<]*/) && hT4.match(/下跌强度线[^<]*/)[0]);
+      sellPointType: { type: 'normal', label: '地板市值（接近发行价）', version: 'SPT7', snapshot: {}, policy: { famousHold: 'skip', smartHold: 'skip', machineHold: 'skip' } } });
+    ok(hT2.includes('低活跃度断流过滤（价格未跌先不卖） ✓') && !hT2.includes('尚无此门') && !hT2.includes('强下跌趋势'),
+      'H17c 类型卡门 chips：SG8 信号（地板市值）→ 第七门激活 ✓；无「尚无此门」标注；无强下跌趋势门');
     ok(/const SellDebounceInfo = typeof SellDebounce !== 'undefined' \? SellDebounce : null;/.test(read('src/web/static/js/experiment_signals.js')), 'H19 页面：模块引用（未加载=null）');
     ok(/\$\{sellChainHtml\}\s*\$\{sellDebounceHtml\}\s*\$\{sellTypeCardHtml\}/.test(read('src/web/static/js/experiment_signals.js')), 'H20 页面接线：去抖行紧跟卖信号链路行之后');
   }
@@ -904,9 +896,9 @@ const BT = { low_cap: WF, mid_cap: WM }; // T278 起 A/B byType 去 normal 档�
     const esc = (s) => String(s == null ? '' : s).replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
     const L = new Function('SellDebounce', 'escapeHtml', block + '\nreturn { SD, sellDebounceText, packSellDebounceLineHtml, readSellDebounceInputs, refreshSellDebounceStatus, legLine };')(SD, esc);
     const legs = PACK.sellLegs;
-    ok(L.legLine(legs[2], 'sell').includes('⏱ 冻结 2500ms · ≥3 tick · 上限 60s ＋按类型 ×2') && L.legLine(legs[2], 'sell').includes('P1 ') && L.legLine(legs[2], 'sell').endsWith('fallLegSecAfterEntry >= 15 AND fallLegDepthPctAfterEntry >= 15'),
+    ok(L.legLine(legs[2], 'sell').includes('⏱ 冻结 2500ms · ≥3 tick · 上限 60s ＋按类型 ×2') && L.legLine(legs[2], 'sell').includes('P1 ') && L.legLine(legs[2], 'sell').includes('fallLegSecAfterEntry >= 15 AND fallLegDepthPctAfterEntry >= 15 AND ') && L.legLine(legs[2], 'sell').endsWith(DOWNTREND_STRONG_GATE),
       'J1 ★ 列表行（卖）：🃏all ⏱ 冻结 2500ms · ≥3 tick · 上限 60s ＋按类型 ×2 P1 <条件>（T265 续二：带覆盖时追加短标记；T278 起 ×2=低市值+中等市值）——旧版只有「卖确认≥Ntick」且无腿级配置的腿零信息');
-    ok(L.legLine(legs[8], 'sell').includes('⏱ 冻结 1000ms · ≥1 tick · 上限 60s P1 ') && L.legLine(legs[8], 'sell').endsWith('fallLegSecAfterEntry >= 5 AND fallLegDepthPctAfterEntry >= 15 AND anchorTickIsBuy == 0')
+    ok(L.legLine(legs[8], 'sell').includes('⏱ 冻结 1000ms · ≥1 tick · 上限 60s P1 ') && L.legLine(legs[8], 'sell').endsWith('fallLegSecAfterEntry >= 5 AND fallLegDepthPctAfterEntry >= 15 AND anchorTickIsBuy == 0 AND ' + DOWNTREND_STRONG_GATE)
       && !L.legLine(legs[8], 'sell').includes('按类型') && !L.legLine(legs[0], 'sell').includes('按类型'),
       'J1b 列表行：下跌止损F（无覆盖）=快窗短文案、不带「按类型」标记；旁路腿同');
     ok(L.legLine(legs[0], 'sell').includes('⏱ 立即卖（不冻结）') && !L.legLine(PACK.buyLegs[0], 'buy').includes('⏱'), 'J2 列表行：旁路腿=立即卖；买腿不出去抖');

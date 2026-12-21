@@ -39,7 +39,7 @@
 //                                     [--sell-point-types <default|类型id,…>]（SPT1 卖出点位类型激活：只激活列出的卖出类型，
 //                                       须含 normal；缺省继承基底 config.sellPointTypes——按卖出类型做 A/B 的杠杆）
 //                                     [--sell-policy '<json>']（T265 续二 卖出点位类型 policy 实验级覆盖：{类型id或*: {维度: 值}}
-//                                       ——强下跌线 strongDowntrend / 低活跃度断流过滤门 stallQuietHold / 各门启停；与激活覆盖互不影响）
+//                                       ——低活跃度断流过滤门 stallQuietHold / 活跃度门 activityHold / 各门启停；与激活覆盖互不影响）
 //                                     [--reserve-native 0.01] [--slippage 20] [--max-gas 10] [--max-position-tokens 0]
 //                                     [--per-card-bnb <N>]（覆盖 positionManagement.perCardBNB，正数）
 //                                     [--gmgn-prebuy <on|off>]（T316 买前 GMGN Token API 观测采集；仅 virtual/live，回测传 on 拒建）
@@ -330,8 +330,8 @@ function applySellPointTypes(cfg, spec, changes) {
 }
 
 /** SPT 实验级类型 policy 覆盖（T265 续二 2026-11-30；纯函数，单测覆盖）：--sell-policy '<json>' =
- *  {类型 id 或 '*': {维度: 值}}——卖出过滤门的类型策略在实验层逐类型覆盖（强下跌趋势强度线 /
- *  低活跃度断流过滤门参数 / 各门启停），引擎 _resolveStrategyPack 解析后门层各判据读分类产物里的
+ *  {类型 id 或 '*': {维度: 值}}——卖出过滤门的类型策略在实验层逐类型覆盖（低活跃度断流过滤门参数 /
+ *  活跃度门参数 / 各门启停），引擎 _resolveStrategyPack 解析后门层各判据读分类产物里的
  *  有效 policy；'*' 对全部类型生效，类型专属条目后覆盖。对拍 = 两个实验只差这一段。
  *  与 --sell-point-types（激活覆盖）互不影响：各自只写 config.sellPointTypes 的 policy / active 键。
  *  fail-fast：JSON 非法 / 未知类型 / 维度或值非法 → throw（resolveSellPointTypePolicyOverride 引擎同口径）。
@@ -422,7 +422,7 @@ async function main() {
       '                       [--point-types <default|类型id,…>]（T242 点位类型激活：只激活列出的类型，须含 normal）\n' +
       '                       [--point-type-quota <default|\'{"类型id":比例}\'>]（2026-12-20 卡牌额度覆盖：比例(0,1]，1=全额/0.5=半额；不激活用 --point-types）\n' +
       '                       [--sell-point-types <default|类型id,…>]（SPT1 卖出点位类型激活：只激活列出的卖出类型，须含 normal）\n' +
-      "                       [--sell-policy '<json>']（T265 续二 卖出点位类型 policy 实验级覆盖：{类型id或*: {维度: 值}}——强下跌线/断流过滤门/各门启停）\n" +
+      "                       [--sell-policy '<json>']（T265 续二 卖出点位类型 policy 实验级覆盖：{类型id或*: {维度: 值}}——断流过滤门/活跃度门/各门启停；SPT7 起无强下跌线维度）\n" +
       '                       [--reserve-native N] [--slippage N] [--max-gas N] [--max-position-tokens N]\n' +
       '                       [--per-card-bnb N] [--gmgn-prebuy on|off]');
     process.exit(1);
@@ -614,7 +614,7 @@ async function main() {
       + ' | 未激活 ' + (off.join('/') || '无')
       + (off.length ? '（未激活类型的卖出信号回落后续类型——门控随之改变）' : ''));
   }
-  // T265 续二 可观测性：卖出点位类型 policy 实验级覆盖（强下跌线 / 断流过滤门 / 各门启停）
+  // T265 续二 可观测性：卖出点位类型 policy 实验级覆盖（断流过滤门 / 活跃度门 / 各门启停）
   if (cfg.sellPointTypes && cfg.sellPointTypes.policy) {
     console.log('卖出点位类型 policy 覆盖（实验级' + (sellPolicyOverride ? '' : '：继承基底') + '）: '
       + JSON.stringify(cfg.sellPointTypes.policy)

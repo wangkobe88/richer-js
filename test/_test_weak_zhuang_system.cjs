@@ -13,7 +13,7 @@
  *      检测腿 binding（sellKind='detection' + passGate='weak_zhuang'）；blocked=activated∧!hit；
  *      未检出/变热→拦截留痕；act30 缺失 fail-open 归未热；entryWeakZhuangShape null fail-closed；
  *      主动信号 offBy=not_detection_signal / 绑定其它通过门 offBy=bound_to_other_pass_gate
- *   D. 版本 / 源码口径（版本号≥PT93、SG7、两引擎 markEntryWeakZhuang 调用点、卖腿四条检测腿在部署包）
+ *   D. 版本 / 源码口径（版本号≥PT93、SG8、两引擎 markEntryWeakZhuang 调用点、卖腿四条检测腿在部署包）
  */
 'use strict';
 
@@ -186,9 +186,9 @@ console.log('C. 通过门 weak_zhuang 真值表');
             assert.ok(row.value.startsWith('触发腿=非检测信号 · '));
             assert.ok(row.value.includes('弱庄标记=是') && row.value.includes('近30s成交=1B') && row.value.includes('热度=变热（持有）'));
         });
-    check('C10 版本：SELL_GATE_LAYER_VERSION=SG7、链首=weak_zhuang（通过门）',
+    check('C10 版本：SELL_GATE_LAYER_VERSION=SG8、链首=weak_zhuang（通过门）',
         () => assert.deepStrictEqual([SGL.SELL_GATE_LAYER_VERSION, SGL.SELL_GATE_CHAIN[0]],
-            ['SG7', 'weak_zhuang']));
+            ['SG8', 'weak_zhuang']));
 }
 
 console.log('D. 源码口径');

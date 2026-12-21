@@ -2857,15 +2857,6 @@ class AbstractTradingEngine extends ITradingEngine {
     const _spPolicyNote = (p) => {
       // T269：spikeExempt 是豁免开关不是门——'skip'（=不豁免）不进「不拦」清单，'active' 单独打一句
       const skip = Object.keys(p).filter((k) => p[k] === 'skip' && k !== 'spikeExempt');
-      const sd = p.strongDowntrend && p.strongDowntrend !== 'skip' ? p.strongDowntrend : null;
-      // T270：强度线两键可同缺（只开过滤臂）——未设线时打「下跌止损过滤(未设强度线)」；两条过滤臂各打一段
-      // （短线涨不卖=T265 续二 blockIfUptrend；买入tick不卖=T270 blockIfBuyTick）
-      const strong = !sd ? '' : [
-        sd.minLegSec !== undefined ? `强下跌线 ${sd.minLegSec}s·${sd.minDepthPct}%` : '下跌止损过滤(未设强度线)',
-        sd.blockIfUptrend === true ? '+短线涨不卖' : null,
-        sd.blockIfBuyTick === true ? '+买入tick不卖' : null,
-        sd.dumpDropPct !== undefined ? `+直线砸盘（腿内3秒跌≥${sd.dumpDropPct}%）不过滤` : null,
-      ].filter(Boolean).join('');
       // T269：冲高落袋腿（尖刺上涨 1 卡）不受在场门拦——缺省关闭，显式 'active' 才打
       const spikeEx = p.spikeExempt === 'active' ? '冲高落袋腿不受在场门拦' : '';
       const quiet = p.stallQuietHold && p.stallQuietHold !== 'skip' ? `断流过滤 ${JSON.stringify(p.stallQuietHold)}` : '断流过滤关'; // 缺省关闭：缺席或 'skip'
@@ -2873,7 +2864,7 @@ class AbstractTradingEngine extends ITradingEngine {
       // 实验级覆盖可只给部分键（如 {"*":{"activityHold":{}}}）——缺键取缺省后再打（首版直接读 p.activityHold.minActBnb30s 会打出 undefined）
       const actHoldOn = p.activityHold && p.activityHold !== 'skip' ? { ...ACTIVITY_HOLD_DEFAULTS, ...p.activityHold } : null;
       const actHold = actHoldOn ? `活跃度尚在不小亏离场（30s 成交≥${actHoldOn.minActBnb30s}B ∧ 浮盈 −${actHoldOn.maxLossPct}%~0 时拦）` : '';
-      return [skip.length ? `不拦 ${skip.join('/')}` : '在场门全拦', strong, quiet, actHold, spikeEx].filter(Boolean).join('；');
+      return [skip.length ? `不拦 ${skip.join('/')}` : '在场门全拦', quiet, actHold, spikeEx].filter(Boolean).join('；');
     };
     // T265 续二：逐类型打**有效** policy（注册表 ∪ 实验级覆盖）——部署核对锚一眼看准本实验实际生效的门控
     const sellPtLine = SELL_POINT_TYPES

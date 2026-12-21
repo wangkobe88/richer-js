@@ -358,18 +358,20 @@ console.log('J. applyPackReference（策略包引用转换）');
   const { resolveSellPointTypeOverride, resolveSellPointTypePolicyOverride, classifySellPointType } = require('../src/market-analysis/sell-point-type-router');
   {
     const cfg = {}; const changes = [];
-    const p = applySellPointTypePolicy(cfg, '{"*":{"stallQuietHold":"skip"},"mid_cap":{"strongDowntrend":{"minLegSec":20,"minDepthPct":18,"blockIfUptrend":true}}}', changes);
+    const p = applySellPointTypePolicy(cfg, '{"*":{"stallQuietHold":"skip"},"mid_cap":{"activityHold":{"minActBnb30s":0.6,"maxLossPct":15}}}', changes);
     ok('N1 落 config.sellPointTypes.policy（只写 policy 键，无 active）+ 留痕',
-      p['*'].stallQuietHold === 'skip' && p.mid_cap.strongDowntrend.minLegSec === 20 && p.mid_cap.strongDowntrend.blockIfUptrend === true
+      p['*'].stallQuietHold === 'skip' && p.mid_cap.activityHold.minActBnb30s === 0.6 && p.mid_cap.activityHold.maxLossPct === 15
       && cfg.sellPointTypes.policy === p && !('active' in cfg.sellPointTypes) && changes.length === 1 && changes[0].startsWith('config.sellPointTypes.policy='));
     ok('N2 产物过引擎同口径校验：激活表无覆盖（resolveSellPointTypeOverride=null）、policy 归一',
       resolveSellPointTypeOverride(cfg.sellPointTypes) === null
-      && resolveSellPointTypePolicyOverride(cfg.sellPointTypes.policy).mid_cap.strongDowntrend.minLegSec === 20);
+      && resolveSellPointTypePolicyOverride(cfg.sellPointTypes.policy).mid_cap.activityHold.minActBnb30s === 0.6);
     const cls = classifySellPointType({ marketCap: 10 }, { policyById: resolveSellPointTypePolicyOverride(cfg.sellPointTypes.policy) });
     const clsLow = classifySellPointType({ marketCap: 7 }, { policyById: resolveSellPointTypePolicyOverride(cfg.sellPointTypes.policy) });
     ok('N3 分类产物带有效 policy（门层各判据读它）：类型专属覆盖 + * 通配',
-      cls.type === 'mid_cap' && cls.policy.strongDowntrend.blockIfUptrend === true && cls.policy.smartHold === 'skip'
+      cls.type === 'mid_cap' && cls.policy.activityHold.maxLossPct === 15 && cls.policy.smartHold === 'skip'
       && clsLow.type === 'low_cap' && clsLow.policy.stallQuietHold === 'skip');
+    throwsWith('N3b SPT7 已删 strongDowntrend 维度 → 旧覆盖写法 throw（不留静默失效旧 key）',
+      () => applySellPointTypePolicy({}, '{"mid_cap":{"strongDowntrend":{"minLegSec":20,"minDepthPct":18}}}', []), '未知维度 strongDowntrend');
   }
   throwsWith('N4 JSON 非法 throw（点名）', () => applySellPointTypePolicy({}, '{bad', []), 'JSON');
   throwsWith('N5 空对象 throw', () => applySellPointTypePolicy({}, '{}', []), '为空');
@@ -404,7 +406,7 @@ console.log('J. applyPackReference（策略包引用转换）');
     ok('N16 ★ default 剥激活后段内只剩 policy（不为空、不删段）', !('active' in cfg4.sellPointTypes) && Object.keys(cfg4.sellPointTypes).join(',') === 'policy');
     const cfg5 = { strategyId: 'x', pointTypes: { active: {} }, backtest: { startTime: 'a', endTime: 'b' } };
     const before5 = JSON.stringify(cfg5);
-    applySellPointTypePolicy(cfg5, '{"high_cap":{"strongDowntrend":"skip"}}', []);
+    applySellPointTypePolicy(cfg5, '{"high_cap":{"activityHold":{"maxLossPct":20}}}', []);
     ok('N17 只动 sellPointTypes.policy（买入 pointTypes 段与其余 config 原样）', JSON.stringify({ ...cfg5, sellPointTypes: undefined }) === before5);
   }
   {

@@ -6503,7 +6503,7 @@ class ExperimentSignals {
   }
 
   /**
-   * SPT/SG1 卖信号⓪判断层卡：卖出点位类型徽章 + 美元备注 + 本类型激活的门 chips + 下跌强度线标签（SG2）+ 注册表判据
+   * SPT/SG1 卖信号⓪判断层卡：卖出点位类型徽章 + 美元备注 + 本类型激活的门 chips + 注册表判据
    * 全文与逐子句因子 chips（值取 metadata.sellPointType.snapshot——卖出评估时刻分类因子快照；
    * 与 📋 卖出条件配置同一渲染器 _renderConditionFactorChips）。
    * SPT2（T261）起类型按市值五档，判据=FA marketCap（BNB）；每档带美元备注（用户裁定「因子
@@ -6537,22 +6537,6 @@ class ExperimentSignals {
         return `<span class="px-1.5 py-0.5 rounded border text-xs ${on ? 'border-indigo-400 bg-indigo-900 text-indigo-100' : 'border-gray-500 bg-gray-800 text-gray-400'}" title="${on ? '本类型激活的门' : '本类型未激活这道门——算了只展示不拦'}">${esc(g.label)} ${on ? '✓' : '✗'}</span>`;
       }).join(' ')
       : '';
-    // SG2（T265 续）：本类型的下跌强度线（强下跌趋势门）。T265 续二：优先取**信号留痕里的有效 policy**
-    // （st.policy=分类时刻 注册表∪实验级覆盖，含 blockIfUptrend）——线是信号时刻的事实；留痕无该键
-    // （T265 续二前的信号）才退回当前注册表（带注记；本信号实际判据仍以门卡该行「线」列为准）
-    const stLine = st && st.policy && st.policy.strongDowntrend && st.policy.strongDowntrend !== 'skip' ? st.policy.strongDowntrend : null;
-    const regLine = entry && entry.policy && entry.policy.strongDowntrend && entry.policy.strongDowntrend !== 'skip' ? entry.policy.strongDowntrend : null;
-    const sdLine = stLine || regLine;
-    const sdFromReg = !stLine && !!regLine;
-    // T270：强度线两键可同缺——未设强度线的类型只开过滤臂时，标签改打「下跌止损过滤（未设强度线）」+ 臂说明；
-    // 两条臂（短线在涨/主动买占优=T265 续二、最近一笔是买入=T270）设了强度线时仍接在强度线后面（既有文案不变）
-    const sdArms = `${sdLine && sdLine.blockIfUptrend === true ? '；短线在涨/主动买占优同样过滤' : ''}${sdLine && sdLine.blockIfBuyTick === true ? '；最近一笔是买入同样过滤' : ''}${sdLine && sdLine.dumpDropPct !== undefined ? `；直线砸盘（腿内任意 3 秒跌幅 ≥${esc(sdLine.dumpDropPct)}%）不过滤` : ''}`;
-    const sdTitle = '强下跌趋势门：下跌止损腿的卖信号须达到本类型强度线才放行，不够强=过滤掉';
-    const sdHtml = sdLine && sdLine.minLegSec > 0 && sdLine.minDepthPct > 0
-      ? `<span class="px-1.5 py-0.5 rounded border border-amber-400 bg-amber-900 text-amber-100" title="${sdTitle}（${sdFromReg ? '信号留痕未带该线，本标签取当前注册表' : '本信号时刻的有效类型线'}；本信号实际判据见门卡「强下跌趋势」行）">下跌强度线：腿龄 ≥${esc(sdLine.minLegSec)}s ∧ 跌幅 ≥${esc(sdLine.minDepthPct)}%${sdArms}${sdFromReg ? '（当前注册表）' : ''}</span>`
-      : (sdLine && sdArms
-        ? `<span class="px-1.5 py-0.5 rounded border border-amber-400 bg-amber-900 text-amber-100" title="强下跌趋势门：本类型未设强度线（不按强度过滤），下跌止损腿的卖信号只在过滤臂命中时才拦（${sdFromReg ? '信号留痕未带该线，本标签取当前注册表' : '本信号时刻的有效类型 policy'}；本信号实际判据见门卡「强下跌趋势」行）">下跌止损过滤（未设强度线）${sdArms}${sdFromReg ? '（当前注册表）' : ''}</span>`
-        : '');
     const drift = (st.version && reg && st.version !== reg.version)
       ? `<span class="ml-2 text-yellow-600">（注册表 ${esc(reg.version)} ≠ 信号分类版 ${esc(st.version)}，表达式为当前注册表版判据）</span>` : '';
     const line = (inner) => `<div class="text-xs mt-1"><span class="font-semibold text-indigo-300">🧭 卖出类型判据:</span>${inner}</div>`;
@@ -6586,7 +6570,6 @@ class ExperimentSignals {
               ${noteHtml}
               <span class="text-gray-500">${esc(st.version || '')}</span>
               ${chips}
-              ${sdHtml}
             </div>
             ${condHtml}
           </div>`;
