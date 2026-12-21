@@ -74,7 +74,7 @@ check('A4 键缺席 / null / NaN / 非有限数 / 非正价格 → fail-open 不
 console.log('B. 真 policy / 门层');
 check('B1 HHR policy 末尾激活 high_hold_launch_mcap_dump；其余类型不激活', () => {
   const acts = POLICY.factorCheckArmActivate;
-  assert.deepStrictEqual(acts.slice(-6), ['high_hold_gap90', ARM, 'high_hold_sell_tick_heavy', 'high_hold_act90_heavy', 'high_hold_anchor_whale_buy', 'high_hold_net_buy_negative']);
+  assert.deepStrictEqual(acts.slice(-7), ['high_hold_gap90', ARM, 'high_hold_sell_tick_heavy', 'high_hold_act90_heavy', 'high_hold_anchor_whale_buy', 'high_hold_net_buy_negative', 'high_hold_sybil_cluster_overhang']);
   for (const tid of ['market_maker_regular_pit', 'mm_early_confirm', 'steady_trend_climb', 'normal', 'market_maker_rhythm_pit']) {
     const p = PTR.POINT_TYPES.find((t) => t.id === tid);
     assert.ok(!(p.policy.factorCheckArmActivate || []).includes(ARM), tid);
@@ -111,7 +111,7 @@ check('B4 门行 label / line / value / 类别 entry；未命中展示 —', () 
 console.log('C. 版本 / 注册 / 前端镜像 / 触发层零改动');
 check('C1 版本 FP140 / PT280；常量 25 / 0；导出与注册末位', () => {
   assert.strictEqual(FP.FACTOR_PREBUY_VERSION, 'FP147');
-  assert.strictEqual(PTR.POINT_TYPE_VERSION, 'PT288');
+  assert.strictEqual(PTR.POINT_TYPE_VERSION, 'PT289');
   assert.deepStrictEqual([FP.HIGH_HOLD_HIGH_LAUNCH_MIN_MCAP_BNB, FP.HIGH_HOLD_HIGH_LAUNCH_MAX_EARLY_RETURN_PCT], [25, 0]);
   assert.strictEqual(typeof FP.armHighHoldLaunchMcapDump, 'function');
   assert.strictEqual([...FP.ACTIVATION_ONLY_ARM_CODES].slice(-(26))[0], ARM);
@@ -132,8 +132,8 @@ check('C2 前端镜像 + 模板 ?v=497 + 源码锁（行展示/求值/导出/onl
   assert.ok(fp.includes("high_hold_launch_mcap_dump: ['high_hold_launch_mcap_dump'],"));
   assert.ok(fp.includes("high_hold_launch_mcap_dump: 'entry',"));
   const rsrc = fs.readFileSync(path.join(ROOT, 'src/market-analysis/point-type-router.js'), 'utf8');
-  assert.ok(/const POINT_TYPE_VERSION = 'PT288';/.test(rsrc));
-  assert.ok(rsrc.includes("'high_hold_gap90', 'high_hold_launch_mcap_dump', 'high_hold_sell_tick_heavy', 'high_hold_act90_heavy', 'high_hold_anchor_whale_buy', 'high_hold_net_buy_negative'],"));
+  assert.ok(/const POINT_TYPE_VERSION = 'PT289';/.test(rsrc));
+  assert.ok(rsrc.includes("'high_hold_gap90', 'high_hold_launch_mcap_dump', 'high_hold_sell_tick_heavy', 'high_hold_act90_heavy', 'high_hold_anchor_whale_buy', 'high_hold_net_buy_negative', 'high_hold_sybil_cluster_overhang'],"));
   assert.ok(!ENTRY.condition.includes('firstPrice') && !ENTRY.condition.includes('earlyReturn'));
 });
 

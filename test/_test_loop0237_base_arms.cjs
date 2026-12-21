@@ -1,6 +1,6 @@
 #!/usr/bin/env node
 'use strict';
-// loop-20261221-0237Z base-arms 公共对照臂单测（FP147 / PT288）：
+// loop-20261221-0237Z base-arms 公共对照臂单测（FP147 / PT289）：
 //   4 条未激活显式激活臂：
 //     mm_early_block_liq_uniform（blockLiquidityCv <= 0.423）
 //     mm_early_first_block_share_high（firstBlockBuyAmountSharePct >= 37.62）
@@ -65,9 +65,9 @@ const KEYS = {
 const BI = [undefined, null, NaN, Infinity, -Infinity, '0', '1', 'x', {}];
 const bad = (tf, k, v) => { const o = { ...tf }; if (v === undefined) delete o[k]; else o[k] = v; return o; };
 
-check('A1 版本 FP147 / PT288；4 臂登记（显式激活/门码/类别/常量/导出）', () => {
+check('A1 版本 FP147 / PT289；4 臂登记（显式激活/门码/类别/常量/导出）', () => {
   assert.strictEqual(FP.FACTOR_PREBUY_VERSION, 'FP147');
-  assert.strictEqual(PTR.POINT_TYPE_VERSION, 'PT288');
+  assert.strictEqual(PTR.POINT_TYPE_VERSION, 'PT289');
   for (const a of ARMS) {
     assert.ok(FP.ACTIVATION_ONLY_ARM_CODES.has(a), a + ' 显式激活');
     assert.deepStrictEqual(FP.GATE_ARM_CODES[a], [a]);
@@ -84,11 +84,19 @@ check('A1 版本 FP147 / PT288；4 臂登记（显式激活/门码/类别/常量
   assert.deepStrictEqual([...FP.ACTIVATION_ONLY_ARM_CODES].slice(-4), ARMS);
 });
 
-check('A2 base-arms：4 臂均未进任何 pointType policy（行为等价，仅恒算展示）', () => {
-  for (const t of PTR.POINT_TYPES) {
-    const act = (t.policy && t.policy.factorCheckArmActivate) || [];
-    for (const a of ARMS) {
-      assert.ok(!act.includes(a), `${t.id} 不应激活 base-arms 新臂 ${a}`);
+check('A2 G1 激活面：mm_early_block_liq_uniform 仅 mm_early_confirm、high_hold_sybil_cluster_overhang 仅 high_hold_retail；另两臂未激活', () => {
+  const want = {
+    mm_early_block_liq_uniform: 'mm_early_confirm',
+    high_hold_sybil_cluster_overhang: 'high_hold_retail',
+  };
+  for (const [a, tid] of Object.entries(want)) {
+    const on = PTR.POINT_TYPES.filter((t) => ((t.policy && t.policy.factorCheckArmActivate) || []).includes(a)).map((t) => t.id);
+    assert.deepStrictEqual(on, [tid], a + ' 仅由 ' + tid + ' 激活');
+  }
+  for (const a of ['mm_early_first_block_share_high', 'high_hold_block_liquidity_heavy']) {
+    for (const t of PTR.POINT_TYPES) {
+      const act = (t.policy && t.policy.factorCheckArmActivate) || [];
+      assert.ok(!act.includes(a), `${t.id} 不应激活未纳入 G1 的 ${a}`);
     }
   }
 });
@@ -225,15 +233,31 @@ check('C2 门行 label / value / line / hit / category（键缺席值如实 —�
   for (const id of ARMS) assert.ok(row(miss, id).value.includes('—'), id + ' 缺键显示 —');
 });
 
-check('C3 base-arms 真 policy 不激活/不拦：mm_early_confirm / high_hold_retail 对 4 臂命中帧照常放行', () => {
+check('C3 G1 两臂经目标类型真 policy 各自拒、拆掉单臂即放行（独立可拆）；非目标臂不拦', () => {
   const tf = { blockLiquidityCv: 0.3, firstBlockBuyAmountSharePct: 50, sybilClusterHolderCircPct: 25, blockLiquidityMedBnb: 0.5 };
-  for (const tid of ['mm_early_confirm', 'high_hold_retail', 'market_maker_regular_pit']) {
+  const cases = [
+    ['mm_early_confirm', 'mm_early_block_liq_uniform'],
+    ['high_hold_retail', 'high_hold_sybil_cluster_overhang'],
+  ];
+  for (const [tid, arm] of cases) {
     const t = PTR.POINT_TYPES.find((x) => x.id === tid);
     const allow = t.policy.factorCheckArmActivate;
+    assert.strictEqual(allow[allow.length - 1], arm, tid + ' policy 末位=' + arm);
     const r = FP.evaluateFactorPreBuy(clean(), { armAllow: allow, trendFactors: tf });
-    assert.deepStrictEqual([r.pass, r.reason], [true, null], tid + ' 不应被 base-arms 新臂拦');
-    for (const a of ARMS) assert.deepStrictEqual(triple(r, a), [true, false, false], tid + '/' + a + ' 门行命中但未激活');
+    assert.strictEqual(r.pass, false, tid + '/' + arm + ' 应拒');
+    assert.strictEqual(r.reason, arm, tid + '/' + arm + ' 拒因');
+    assert.deepStrictEqual(triple(r, arm), [true, true, true], tid + '/' + arm + ' 门行三元组');
+    const r2 = FP.evaluateFactorPreBuy(clean(), { armAllow: allow.filter((a) => a !== arm), trendFactors: tf });
+    assert.deepStrictEqual([r2.pass, r2.reason], [true, null], tid + '/' + arm + ' 拆掉后放行');
+    assert.deepStrictEqual(triple(r2, arm), [true, false, false], tid + '/' + arm + ' 门行命中但未激活');
+    for (const other of ARMS.filter((a) => a !== arm)) {
+      assert.deepStrictEqual(triple(r, other), [true, false, false], tid + '/' + other + ' 不应激活');
+    }
   }
+  const reg = PTR.POINT_TYPES.find((x) => x.id === 'market_maker_regular_pit');
+  const rr = FP.evaluateFactorPreBuy(clean(), { armAllow: reg.policy.factorCheckArmActivate, trendFactors: tf });
+  assert.deepStrictEqual([rr.pass, rr.reason], [true, null], '普通做市币不应被 G1 两臂拦');
+  for (const a of ARMS) assert.deepStrictEqual(triple(rr, a), [true, false, false], 'regular/' + a + ' 门行命中但未激活');
 });
 
 check('D1 信号页镜像 / 模板版本 / 源码接线锁', () => {
@@ -255,7 +279,7 @@ check('D1 信号页镜像 / 模板版本 / 源码接线锁', () => {
   assert.ok(fp.includes('HIGH_HOLD_SYBIL_CLUSTER_OVERHANG_MIN_PCT, armHighHoldSybilClusterOverhang,'));
   assert.ok(fp.includes('HIGH_HOLD_BLOCK_LIQUIDITY_HEAVY_MIN_BNB, armHighHoldBlockLiquidityHeavy,'));
   const rsrc = fs.readFileSync(path.join(ROOT, 'src/market-analysis/point-type-router.js'), 'utf8');
-  assert.ok(/const POINT_TYPE_VERSION = 'PT288';/.test(rsrc));
+  assert.ok(/const POINT_TYPE_VERSION = 'PT289';/.test(rsrc));
 });
 
 console.log(`\n_test_loop0237_base_arms: ${pass} passed, ${fail} failed`);
