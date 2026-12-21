@@ -34,7 +34,7 @@ const row = (res, id) => res.gates.find((r) => r.id === id);
 
 const TINY = { buyCount60s: 13, tinyBuySharePct60s: 84.62 }; // tiny_buy_crowd 命中帧（steady/弱庄激活）
 const RISE = { riseLegSec: 4.2, riseLegStartVsFirstPct: 46.82 }; // rise_leg_too_short + start_high
-const GIANT = { maxBlockBuyBnb: 3 }; // mm_giant_buy_block 命中帧（普通做市币/早买确认激活）
+const GIANT = { maxBlockBuyBnb: 3.2 }; // mm_giant_buy_block 命中帧（普通做市币/早买确认激活；G3 放宽后线 3.2）
 const FIXTURES = [TINY, RISE, GIANT, { ...TINY, ...RISE, ...GIANT }, {}];
 
 console.log('A. 决策逐位不变（prune true vs false 全点位类型 × 多帧 × 多模式）');
@@ -144,7 +144,7 @@ console.log('E. 接线源码锁：引擎统一门层默认传 pruneInactiveArms�
     assert.ok(svc.includes("...(opts.pruneInactiveArms === true ? { pruneInactiveArms: true } : {}),"));
   });
   check('E2 显式激活臂集未缩水（47 臂，仅按运行期 allow/add 裁剪计算，不删码）', () => {
-    assert.strictEqual(FP.ACTIVATION_ONLY_ARM_CODES.size, 86);
+    assert.strictEqual(FP.ACTIVATION_ONLY_ARM_CODES.size, 87);
   });
 }
 

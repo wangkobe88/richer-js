@@ -1,6 +1,6 @@
 #!/usr/bin/env node
 'use strict';
-// loop-20261221-0237Z base-arms 公共对照臂单测（FP149 / PT291）：
+// loop-20261221-0237Z base-arms 公共对照臂单测（FP150 / PT291）：
 //   4 条未激活显式激活臂：
 //     mm_early_block_liq_uniform（blockLiquidityCv <= 0.423）
 //     mm_early_first_block_share_high（firstBlockBuyAmountSharePct >= 37.62）
@@ -65,8 +65,8 @@ const KEYS = {
 const BI = [undefined, null, NaN, Infinity, -Infinity, '0', '1', 'x', {}];
 const bad = (tf, k, v) => { const o = { ...tf }; if (v === undefined) delete o[k]; else o[k] = v; return o; };
 
-check('A1 版本 FP149 / PT291；4 臂登记（显式激活/门码/类别/常量/导出）', () => {
-  assert.strictEqual(FP.FACTOR_PREBUY_VERSION, 'FP149');
+check('A1 版本 FP150 / PT291；4 臂登记（显式激活/门码/类别/常量/导出）', () => {
+  assert.strictEqual(FP.FACTOR_PREBUY_VERSION, 'FP150');
   assert.strictEqual(PTR.POINT_TYPE_VERSION, 'PT291');
   for (const a of ARMS) {
     assert.ok(FP.ACTIVATION_ONLY_ARM_CODES.has(a), a + ' 显式激活');
@@ -78,10 +78,10 @@ check('A1 版本 FP149 / PT291；4 臂登记（显式激活/门码/类别/常量
   assert.strictEqual(FP.MM_EARLY_FIRST_BLOCK_SHARE_HIGH_MIN_PCT, 37.62);
   assert.strictEqual(FP.HIGH_HOLD_SYBIL_CLUSTER_OVERHANG_MIN_PCT, 18.8);
   assert.strictEqual(FP.HIGH_HOLD_BLOCK_LIQUIDITY_HEAVY_MIN_BNB, 0.1988);
-  assert.strictEqual(Object.keys(FP.GATE_ARM_CODES).length, 88);
-  assert.strictEqual(FP.ACTIVATION_ONLY_ARM_CODES.size, 86);
-  assert.deepStrictEqual(Object.keys(FP.GATE_ARM_CODES).slice(-6, -2), ARMS);
-  assert.deepStrictEqual([...FP.ACTIVATION_ONLY_ARM_CODES].slice(-6, -2), ARMS);
+  assert.strictEqual(Object.keys(FP.GATE_ARM_CODES).length, 89);
+  assert.strictEqual(FP.ACTIVATION_ONLY_ARM_CODES.size, 87);
+  assert.deepStrictEqual(Object.keys(FP.GATE_ARM_CODES).slice(-7, -3), ARMS);
+  assert.deepStrictEqual([...FP.ACTIVATION_ONLY_ARM_CODES].slice(-7, -3), ARMS);
 });
 
 check('A2 G1 激活面：mm_early_block_liq_uniform 仅 mm_early_confirm、high_hold_sybil_cluster_overhang 仅 high_hold_retail；另两臂未激活', () => {
@@ -266,14 +266,14 @@ check('D1 信号页镜像 / 模板版本 / 源码接线锁', () => {
   const cats = ['participation', 'organized', 'anti_cheat', 'dumping', 'liquidity', 'entry', 'famous', 'pathway', 'trend'];
   for (const a of ARMS) assert.ok(cats.includes(CATS[a]), a + ' 类别在既有九类内（无新类别）');
   const html = fs.readFileSync(path.join(ROOT, 'src/web/templates/experiment_signals.html'), 'utf8');
-  assert.ok(html.includes('/static/js/experiment_signals.js?v=504'));
+  assert.ok(html.includes('/static/js/experiment_signals.js?v=505'));
   const fp = fs.readFileSync(path.join(ROOT, 'src/market-analysis/factor-pre-buy-check.js'), 'utf8');
-  assert.ok(fp.includes("const FACTOR_PREBUY_VERSION = 'FP149';"));
+  assert.ok(fp.includes("const FACTOR_PREBUY_VERSION = 'FP150';"));
   for (const fnName of ['armMmEarlyBlockLiqUniform', 'armMmEarlyFirstBlockShareHigh', 'armHighHoldSybilClusterOverhang', 'armHighHoldBlockLiquidityHeavy']) {
     assert.ok(fp.includes(`function ${fnName}(tf)`), '存在函数 ' + fnName);
   }
-  assert.ok(fp.includes('...mmRegEffectiveBuyersThinCode, ...mmEarlyBlockLiqUniformCode, ...mmEarlyFirstBlockShareHighCode, ...highHoldSybilClusterOverhangCode, ...highHoldBlockLiquidityHeavyCode, ...highHoldBurstWaveSellHeavyCode, ...mmEarlyAgeSinceFirstBigBuyRecentCode];'));
-  assert.ok(fp.includes('mmRegEffectiveBuyersThin, mmEarlyBlockLiqUniform, mmEarlyFirstBlockShareHigh, highHoldSybilClusterOverhang, highHoldBlockLiquidityHeavy, highHoldBurstWaveSellHeavy, mmEarlyAgeSinceFirstBigBuyRecent, holderTrendLoss,'));
+  assert.ok(fp.includes('...mmRegEffectiveBuyersThinCode, ...mmEarlyBlockLiqUniformCode, ...mmEarlyFirstBlockShareHighCode, ...highHoldSybilClusterOverhangCode, ...highHoldBlockLiquidityHeavyCode, ...highHoldBurstWaveSellHeavyCode, ...mmEarlyAgeSinceFirstBigBuyRecentCode, ...mmEarlySameWalletRoundtripCode];'));
+  assert.ok(fp.includes('mmRegEffectiveBuyersThin, mmEarlyBlockLiqUniform, mmEarlyFirstBlockShareHigh, highHoldSybilClusterOverhang, highHoldBlockLiquidityHeavy, highHoldBurstWaveSellHeavy, mmEarlyAgeSinceFirstBigBuyRecent, mmEarlySameWalletRoundtrip, holderTrendLoss,'));
   assert.ok(fp.includes('MM_EARLY_BLOCK_LIQ_UNIFORM_MAX_CV, armMmEarlyBlockLiqUniform,'));
   assert.ok(fp.includes('MM_EARLY_FIRST_BLOCK_SHARE_HIGH_MIN_PCT, armMmEarlyFirstBlockShareHigh,'));
   assert.ok(fp.includes('HIGH_HOLD_SYBIL_CLUSTER_OVERHANG_MIN_PCT, armHighHoldSybilClusterOverhang,'));

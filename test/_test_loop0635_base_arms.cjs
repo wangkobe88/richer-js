@@ -1,6 +1,6 @@
 #!/usr/bin/env node
 'use strict';
-// loop-20261221-0635Z base-arms 公共对照臂单测（FP149 / PT291）：
+// loop-20261221-0635Z base-arms 公共对照臂单测（FP150 / PT291）：
 //   2 条未激活显式激活臂：
 //     high_hold_burst_wave_sell_heavy（burstWaveSellBnb >= 3.02；断流重启 burst 波内累计卖出金额高（派发/筹码松动））
 //     mm_early_age_since_first_big_buy_recent（tokenAgeSecSinceFirstBigBuy05 <= 3.8；首个 ≥0.5 BNB 大买入块刚出现即追高）
@@ -50,8 +50,8 @@ const KEYS = { [ARM_HHR]: 'burstWaveSellBnb', [ARM_EARLY]: 'tokenAgeSecSinceFirs
 const BI = [undefined, null, NaN, Infinity, -Infinity, '0', '3', 'x', {}];
 const bad = (tf, k, v) => { const o = { ...tf }; if (v === undefined) delete o[k]; else o[k] = v; return o; };
 
-check('A1 版本 FP149 / PT291；2 臂登记（显式激活/门码/类别/常量/导出/末位）', () => {
-  assert.strictEqual(FP.FACTOR_PREBUY_VERSION, 'FP149');
+check('A1 版本 FP150 / PT291；2 臂登记（显式激活/门码/类别/常量/导出/末位）', () => {
+  assert.strictEqual(FP.FACTOR_PREBUY_VERSION, 'FP150');
   assert.strictEqual(PTR.POINT_TYPE_VERSION, 'PT291');
   for (const a of ARMS) {
     assert.ok(FP.ACTIVATION_ONLY_ARM_CODES.has(a), a + ' 显式激活');
@@ -61,10 +61,10 @@ check('A1 版本 FP149 / PT291；2 臂登记（显式激活/门码/类别/常量
   }
   assert.strictEqual(FP.HIGH_HOLD_BURST_WAVE_SELL_HEAVY_MIN_BNB, 3.02);
   assert.strictEqual(FP.MM_EARLY_AGE_SINCE_FIRST_BIG_BUY_RECENT_MAX_SEC, 3.8);
-  assert.strictEqual(Object.keys(FP.GATE_ARM_CODES).length, 88);
-  assert.strictEqual(FP.ACTIVATION_ONLY_ARM_CODES.size, 86);
-  assert.deepStrictEqual(Object.keys(FP.GATE_ARM_CODES).slice(-2), ARMS);
-  assert.deepStrictEqual([...FP.ACTIVATION_ONLY_ARM_CODES].slice(-2), ARMS);
+  assert.strictEqual(Object.keys(FP.GATE_ARM_CODES).length, 89);
+  assert.strictEqual(FP.ACTIVATION_ONLY_ARM_CODES.size, 87);
+  assert.deepStrictEqual(Object.keys(FP.GATE_ARM_CODES).slice(-3, -1), ARMS);
+  assert.deepStrictEqual([...FP.ACTIVATION_ONLY_ARM_CODES].slice(-3, -1), ARMS);
 });
 
 check('A2 G1 激活面：high_hold_burst_wave_sell_heavy 仅 high_hold_retail、mm_early_age_since_first_big_buy_recent 仅 mm_early_confirm；真 policy 各自拒、拆掉单臂即放行', () => {
@@ -186,14 +186,14 @@ check('D1 信号页镜像 / 模板版本 / 源码接线锁 / 触发层与主包�
   const js = fs.readFileSync(path.join(ROOT, 'src/web/static/js/experiment_signals.js'), 'utf8');
   for (const a of ARMS) assert.ok(new RegExp(`${a}:\\s*'${CATS[a]}'`).test(js), 'js 镜像 ' + a);
   const html = fs.readFileSync(path.join(ROOT, 'src/web/templates/experiment_signals.html'), 'utf8');
-  assert.ok(html.includes('/static/js/experiment_signals.js?v=504'));
+  assert.ok(html.includes('/static/js/experiment_signals.js?v=505'));
   const fp = fs.readFileSync(path.join(ROOT, 'src/market-analysis/factor-pre-buy-check.js'), 'utf8');
-  assert.ok(fp.includes("const FACTOR_PREBUY_VERSION = 'FP149';"));
+  assert.ok(fp.includes("const FACTOR_PREBUY_VERSION = 'FP150';"));
   for (const fnName of ['armHighHoldBurstWaveSellHeavy', 'armMmEarlyAgeSinceFirstBigBuyRecent']) {
     assert.ok(fp.includes(`function ${fnName}(tf)`), '存在函数 ' + fnName);
   }
-  assert.ok(fp.includes('...highHoldBlockLiquidityHeavyCode, ...highHoldBurstWaveSellHeavyCode, ...mmEarlyAgeSinceFirstBigBuyRecentCode];'));
-  assert.ok(fp.includes('highHoldBlockLiquidityHeavy, highHoldBurstWaveSellHeavy, mmEarlyAgeSinceFirstBigBuyRecent, holderTrendLoss,'));
+  assert.ok(fp.includes('...highHoldBlockLiquidityHeavyCode, ...highHoldBurstWaveSellHeavyCode, ...mmEarlyAgeSinceFirstBigBuyRecentCode, ...mmEarlySameWalletRoundtripCode];'));
+  assert.ok(fp.includes('highHoldBlockLiquidityHeavy, highHoldBurstWaveSellHeavy, mmEarlyAgeSinceFirstBigBuyRecent, mmEarlySameWalletRoundtrip, holderTrendLoss,'));
   assert.ok(fp.includes('HIGH_HOLD_BURST_WAVE_SELL_HEAVY_MIN_BNB, armHighHoldBurstWaveSellHeavy,'));
   assert.ok(fp.includes('MM_EARLY_AGE_SINCE_FIRST_BIG_BUY_RECENT_MAX_SEC, armMmEarlyAgeSinceFirstBigBuyRecent,'));
   assert.ok(fp.includes("high_hold_burst_wave_sell_heavy: 'dumping',"));

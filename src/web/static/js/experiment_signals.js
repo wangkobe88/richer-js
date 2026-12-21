@@ -214,6 +214,7 @@ const FACTOR_GATE_CATEGORY_BY_ID = {
   high_hold_machine_net_buy: 'organized', // T317 续十二 高点站住臂·买前机器钱包净买入过高（T345 起休眠未激活）
   mm_early_high_ath: 'entry', // T336 做市买点帧门·早买点历史最高涨幅过高（仅 mm_early_confirm 激活）
   mm_early_low_exact_sell: 'participation', // T337 做市买点帧门·早买前原数卖回占比过低（仅 mm_early_confirm 激活）
+  mm_early_same_wallet_roundtrip: 'participation', // 2026-12-21 Case 立门·早买前同钱包原数卖回离场（FP150 未激活）
   market_newborn_hot: 'liquidity', // T339 持续上涨臂·市场过热新币过多（持续上涨 / 聪明钱持续上涨 / 疑似弱庄激活）
   high_hold_thin_roundtrip: 'anti_cheat', // T344 高点站住臂·原数往返微单撑线（仅 high_hold_retail 激活）
   high_hold_thin_turnover: 'liquidity', // T344 高点站住臂·高市值低换手空心（仅 high_hold_retail 激活）
