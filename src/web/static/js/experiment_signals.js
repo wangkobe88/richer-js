@@ -218,6 +218,7 @@ const FACTOR_GATE_CATEGORY_BY_ID = {
   mm_early_huge_block_buy: 'entry', // 2026-12-21 Case 立门·早买巨块买单（maxBlockBuyBnb>=2.42；FP151，激活方=mm_early_organic_momentum）
   mm_small_bundle_share_high: 'participation', // T446 做市买点帧门·小额多钱包买入块占比过高（smallBundle5WalletBuyerSharePct>60 ∧ 非豁免（豁免=maxSingleBuyTickBnb>=0.5 ∧ top1HolderCircPct<=20）；FP152，激活方=做市系六类型）
   mm_post_peak_small_buy_dominant: 'entry', // T448 做市买点帧门·峰后流动性枯竭且峰后买单小额主导（postPeakLiqPct<27 ∧ postPeakSmallBuyShareBnbPct>=20 ∧ postPeakSmallBuyShareCntPct>=70；FP153，激活方=做市系六类型）
+  epr_gmgn_crowd_high: 'participation', // P-20261221-1450 C1 early_pullback_hold_refined 因子优化·GMGN 聚合路由用户持筹占比过高（gmgnUserPct>=75；参与结构；显式激活，仅 early_pullback_hold_refined）
   market_newborn_hot: 'liquidity', // T339 持续上涨臂·市场过热新币过多（持续上涨 / 聪明钱持续上涨 / 疑似弱庄激活）
   high_hold_thin_roundtrip: 'anti_cheat', // T344 高点站住臂·原数往返微单撑线（仅 high_hold_retail 激活）
   high_hold_thin_turnover: 'liquidity', // T344 高点站住臂·高市值低换手空心（仅 high_hold_retail 激活）
