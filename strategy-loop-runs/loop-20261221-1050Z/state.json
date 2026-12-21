@@ -1,0 +1,141 @@
+{
+  "version": 1,
+  "runId": "loop-20261221-1050Z",
+  "mode": "interactive",
+  "createdAt": "2026-12-21T10:50:12.336Z",
+  "updatedAt": "2026-12-21T11:08:18.398Z",
+  "anchor": "2026-12-21T10:00:00Z",
+  "windows": [
+    {
+      "key": "w0",
+      "start": "2026-12-19T10:00:00Z",
+      "end": "2026-12-21T10:00:00Z"
+    },
+    {
+      "key": "w1",
+      "start": "2026-12-17T10:00:00Z",
+      "end": "2026-12-19T10:00:00Z"
+    },
+    {
+      "key": "w2",
+      "start": "2026-12-15T10:00:00Z",
+      "end": "2026-12-17T10:00:00Z"
+    },
+    {
+      "key": "w3",
+      "start": "2026-12-13T10:00:00Z",
+      "end": "2026-12-15T10:00:00Z"
+    },
+    {
+      "key": "w4",
+      "start": "2026-12-11T10:00:00Z",
+      "end": "2026-12-13T10:00:00Z"
+    }
+  ],
+  "stages": [
+    {
+      "name": "plan_created",
+      "status": "done",
+      "note": "anchor=2026-12-21T10:00:00Z 5x48h; code=9f180e38 (PT292/FP150/SPT8, pack v177); user requested five-window backtest incl. sell-side refactor",
+      "at": "2026-12-21T10:50:12.387Z"
+    },
+    {
+      "name": "baseline_cloned",
+      "status": "done",
+      "note": "5 clones from T441 ctl config on 9f180e38; windows rewritten; PT292/FP150/SPT8/v177; 8 active types",
+      "at": "2026-12-21T10:50:31.259Z"
+    },
+    {
+      "name": "baseline_running",
+      "status": "running",
+      "note": "182 worktree /home/ubuntu/richer-js-loop-20261221-1050; runner PID 1009249; EXPECT_FP=FP150 MAX_CONCURRENT=2 FROZEN_MODE=auto; 5 exps w0-w4; HEAD 9f180e38 PT292/FP150/SPT8 pack v177",
+      "at": "2026-12-21T10:50:50.968Z"
+    },
+    {
+      "name": "w0_ext_and_w2_rerun",
+      "status": "running",
+      "note": "w0-ext ea58ab10 window 12-19T10:00Z~12-21T11:00Z; w2 5b6ebc06 rerun (first attempt failed on statement timeout); runner tag loop-20261221-1050Z-fix MAX_CONCURRENT=1 PID 1022348",
+      "at": "2026-12-21T11:00:30.375Z"
+    },
+    {
+      "name": "baseline_done",
+      "status": "done",
+      "note": "w0-ext ea58ab10 + w1 e911e2fd + w2 5b6ebc06 + w3 570d4173 + w4 c8f575af 全部 RC=0/ERROR=0/WRITE_FAIL=0/GATE_EXC=0；funnel 全部未匹配 0/对账 0；总 319 回合 50.47% ROI 33.71% +21.5079B",
+      "at": "2026-12-21T11:07:48.813Z"
+    }
+  ],
+  "baseline": {
+    "codeCommit": "9f180e3883d86da3a71b8cfdef56d32990ebe148",
+    "worktree": "/home/ubuntu/richer-js-loop-20261221-1050",
+    "template": {
+      "id": "4e309862-8cfb-4caf-8903-39905d9a11f5",
+      "name": "loop-20261221-case-early-ctl-w4",
+      "note": "原模板 1a11755b 已不在库；复用 T441 对照 w4 的回测配置（PT292/FP150/SPT8/v177/8类/0.05x4）并重写五窗"
+    },
+    "versions": {
+      "pointType": "PT292",
+      "factorPrebuy": "FP150",
+      "sellPointType": "SPT8"
+    },
+    "pack": {
+      "id": "479f3109-41ac-4424-bb2b-5309c47ee88a",
+      "name": "trading-standard-v1",
+      "version": 177
+    },
+    "expIds": {
+      "w0": "695ed6ee-eb04-4a35-b82b-721fd1cbd501",
+      "w1": "e911e2fd-767d-4788-83a0-d08d013a901b",
+      "w2": "5b6ebc06-8776-4caa-82df-84b2aef24cae",
+      "w3": "570d4173-72c9-45ed-81c7-16c56f1f8882",
+      "w4": "c8f575af-e58c-406d-b06d-4b7d2ae39875",
+      "w0Ext": "ea58ab10-a463-415a-8a96-36417e6d49ce"
+    },
+    "w0ExtWindow": {
+      "start": "2026-12-19T10:00:00Z",
+      "end": "2026-12-21T11:00:00Z",
+      "note": "Boss 2026-12-21 要求把 w0 终点延到当前时刻重跑；旧 w0 695ed6ee 保留（已有数据，不删）"
+    }
+  },
+  "analysis": {
+    "file": "strategy-loop-runs/loop-20261221-1050Z/analysis.json",
+    "expIds": {
+      "w0": "ea58ab10-a463-415a-8a96-36417e6d49ce",
+      "w1": "e911e2fd-767d-4788-83a0-d08d013a901b",
+      "w2": "5b6ebc06-8776-4caa-82df-84b2aef24cae",
+      "w3": "570d4173-72c9-45ed-81c7-16c56f1f8882",
+      "w4": "c8f575af-e58c-406d-b06d-4b7d2ae39875"
+    },
+    "overall": {
+      "n": 319,
+      "wins": 161,
+      "winRatePct": 50.47,
+      "pnlBnb": 21.5079,
+      "costBnb": 63.8,
+      "roiPct": 33.71
+    }
+  },
+  "proposals": [],
+  "landing": null,
+  "log": [
+    {
+      "at": "2026-12-21T10:50:12.435Z",
+      "message": "用户要求：从当前时间往前回溯五窗回测，携带 mm_early_same_wallet_roundtrip 门与卖侧重构（PT292/FP150/SPT8/v177）"
+    },
+    {
+      "at": "2026-12-21T10:50:51.048Z",
+      "message": "五窗回测已启动：w0 695ed6ee / w1 e911e2fd / w2 5b6ebc06 / w3 570d4173 / w4 c8f575af；等待 PARALLEL_DONE"
+    },
+    {
+      "at": "2026-12-21T11:00:30.426Z",
+      "message": "Boss 要求 w0 终点延到当前时刻重新回测：新建 w0-ext=ea58ab10（49h 窗口），旧 w0=695ed6ee 保留；同时按 MAX_CONCURRENT=1 串行重跑首轮因 DB statement timeout 失败的 w2=5b6ebc06"
+    },
+    {
+      "at": "2026-12-21T11:07:48.860Z",
+      "message": "五窗回测完成（w0 采用延长版 w0-ext 12-19T10:00Z~12-21T11:00Z；w2 串行重跑成功）；PQC 实盘 2 笔在 w0-ext 复现（买 10:24:46.75 / 卖 10:27:29.00，pt high_momentum_cool_turnover）"
+    },
+    {
+      "at": "2026-12-21T11:08:18.394Z",
+      "message": "归档完成：report.md + analysis.json（w0-ext 替换 w0 参与五窗汇总）；总体 319 回合/50.47%/ROI 33.71%/+21.5079B；PQC 实盘 2 笔在 w0-ext 复现"
+    }
+  ]
+}
