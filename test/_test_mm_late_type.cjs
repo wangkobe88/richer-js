@@ -312,7 +312,7 @@ check('A6 子集快速路径（buildTriggerFactorMap）六新键逐键等于全�
 console.log('B. 注册表条目与判据真值表');
 check('B1 注册表条目：PT217 / active:true 缺省激活 / label / condition ≡ 草案 / policy 全豁+塞单门（两臂）/ 排位紧跟 mm_early_confirm', () => {
     assert.ok(LATE, 'market_maker_late_pit 缺失');
-    assert.strictEqual(R.POINT_TYPE_VERSION, 'PT290');
+    assert.strictEqual(R.POINT_TYPE_VERSION, 'PT291');
     assert.strictEqual(LATE.active, true, 'T363 续五落定：缺省激活');
     assert.strictEqual(LATE.label, '做市币-后段做市-每块有交易-同块钱包成对买入-台阶式拉盘-中途回调次低价坑');
     assert.strictEqual(LATE.condition, LATE_COND);
@@ -494,7 +494,7 @@ check('C1 ★P31：追加末位 / 绑定 market_maker_late_pit / condition ≡ �
     assert.strictEqual(validatePack(PACK).valid, true);
     const bind = R.assertLegPointTypeBindings(PACK.buyLegs, true);
     assert.ok(bind.some((b) => b.priority === 31 && b.pointType === LATE_ID), '腿↔类型绑定清单含 P31');
-    assert.deepStrictEqual(bind.filter((b) => MM.isMarketMakerBuyType(b.pointType)).map((b) => b.priority), [20, 26, 29, 31, 32, 21]);
+    assert.deepStrictEqual(bind.filter((b) => MM.isMarketMakerBuyType(b.pointType)).map((b) => b.priority), [20, 26, 29, 31, 24, 25], 'T440 做市类型清单按当前在役买入臂重列（移出 P32/P21，纳入 P24/P25）');
 });
 check('C2 ★红线 14：P31 age 子句区间 = {minAgeMinutes: 2, maxAgeMinutes: 7.5}（120s–450s），不压低/不抬首回合并集下界（首回合并集恒 0.05）', () => {
     assert.deepStrictEqual(ConditionEvaluator.extractBuyRangeFromCondition(L31.condition), { minAgeMinutes: 2, maxAgeMinutes: 7.5 });
@@ -509,9 +509,9 @@ check('C2 ★红线 14：P31 age 子句区间 = {minAgeMinutes: 2, maxAgeMinutes
 
 // ═══════════════════════════════════════════════════════════════════════════
 console.log('D. 做市类型清单四类与卖侧/回补条件同步');
-check('D1 清单恰四类（含后段做市）；marketMakerBuyTypeCondition / not 文本含新类型', () => {
+check('D1 清单（T440 按当前在役做市系 6 类重列，含后段做市）；marketMakerBuyTypeCondition / not 文本含后段做市', () => {
     assert.deepStrictEqual([...MM.MARKET_MAKER_BUY_TYPES],
-        ['market_maker_rhythm_pit', 'market_maker_low_pit', 'market_maker_regular_pit', 'mm_early_confirm', 'market_maker_late_pit', 'late_pit_shakeout_reclaim']);
+        ['market_maker_rhythm_pit', 'mm_early_organic_momentum', 'high_momentum_cool_turnover', 'market_maker_regular_pit', 'mm_early_confirm', 'market_maker_late_pit']);
     assert.ok(MM.isMarketMakerBuyType(LATE_ID));
     const pos = MM.marketMakerBuyTypeCondition();
     const neg = MM.notMarketMakerBuyTypeCondition();
@@ -531,7 +531,7 @@ check('D3 新类型卖侧真值表：形态破位 / 硬止损排除与其它做�
     const ev = new ConditionEvaluator();
     const g = (id) => PACK.sellLegs.find((l) => l.id === id).condition;
     const mk = (bpt, pp, gap, anchor, mcap = 20, dd = null) => ({ boughtByPointType: bpt, profitPercent: pp, blockGapLe1Pct64: gap, anchorTickIsBuy: anchor, marketCap: mcap, drawdownFromHighestSinceLastBuy: dd });
-    for (const bpt of ['market_maker_rhythm_pit', 'market_maker_regular_pit', 'mm_early_confirm', LATE_ID]) {
+    for (const bpt of ['market_maker_rhythm_pit', 'market_maker_regular_pit', 'mm_early_confirm', LATE_ID, 'mm_early_organic_momentum', 'high_momentum_cool_turnover']) {
         assert.strictEqual(ev.evaluate(g('mmShapeBreak'), mk(bpt, -25, 70, 0)), true, `${bpt} 形态破位`);
         assert.strictEqual(ev.evaluate(g('mmShapeBreak'), mk(bpt, 5, 70, 0)), false, `${bpt} 盈利不破位卖`);
         assert.strictEqual(ev.evaluate(g('mmShapeBreak'), mk(bpt, -25, 90, 0)), false, `${bpt} 节奏未破`);

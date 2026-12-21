@@ -1,8 +1,8 @@
 #!/usr/bin/env node
 'use strict';
-// loop-20261221-0237Z G3 单臂阈值放宽单测（FP149 / PT290）：
+// loop-20261221-0237Z G3 单臂阈值放宽单测（FP149 / PT291）：
 //   共享显式激活臂 mm_giant_buy_block 阈值 MM_GIANT_BUY_BLOCK_MIN_BNB 3 → 3.2
-//   （maxBlockBuyBnb >= 3.2：仅放行 3.0~3.2 B 边界巨块；不激活任何新臂；PT290/主包/触发腿/其余臂零改动）
+//   （maxBlockBuyBnb >= 3.2：仅放行 3.0~3.2 B 边界巨块；不激活任何新臂；PT291/主包/触发腿/其余臂零改动）
 const assert = require('assert');
 const fs = require('fs');
 const path = require('path');
@@ -33,9 +33,9 @@ const ARM = 'mm_giant_buy_block';
 const row = (r, id = ARM) => r.gates.find((g) => g.id === id);
 const triple = (r, id = ARM) => { const g = row(r, id); return [g.hit, g.activated, g.blocked]; };
 
-check('A1 版本 FP149 / PT290；常量 3.2；显式激活臂/门码/类别不变；落定仅激活 G1 两臂（其余 base-arms 新臂不激活）', () => {
+check('A1 版本 FP149 / PT291；常量 3.2；显式激活臂/门码/类别不变；落定仅激活 G1 两臂（其余 base-arms 新臂不激活）', () => {
   assert.strictEqual(FP.FACTOR_PREBUY_VERSION, 'FP149');
-  assert.strictEqual(PTR.POINT_TYPE_VERSION, 'PT290');
+  assert.strictEqual(PTR.POINT_TYPE_VERSION, 'PT291');
   assert.strictEqual(FP.MM_GIANT_BUY_BLOCK_MIN_BNB, 3.2);
   assert.ok(FP.ACTIVATION_ONLY_ARM_CODES.has(ARM));
   assert.deepStrictEqual(FP.GATE_ARM_CODES[ARM], [ARM]);
@@ -106,13 +106,13 @@ check('B2 真 policy 接线：mm_early_confirm / market_maker_regular_pit 本臂
   }
 });
 
-check('C1 源码锁：FP149 版本行 + 常量 3.2 + 注释留痕；PT290 不变', () => {
+check('C1 源码锁：FP149 版本行 + 常量 3.2 + 注释留痕；PT291 不变', () => {
   const src = fs.readFileSync(path.join(ROOT, 'src/market-analysis/factor-pre-buy-check.js'), 'utf8');
   assert.ok(src.includes("const FACTOR_PREBUY_VERSION = 'FP149';"));
   assert.ok(src.includes('const MM_GIANT_BUY_BLOCK_MIN_BNB = 3.2;'));
   assert.ok(src.includes('loop-20261221-0237Z G3 shared-arm relax'));
   const rsrc = fs.readFileSync(path.join(ROOT, 'src/market-analysis/point-type-router.js'), 'utf8');
-  assert.ok(/const POINT_TYPE_VERSION = 'PT290';/.test(rsrc));
+  assert.ok(/const POINT_TYPE_VERSION = 'PT291';/.test(rsrc));
 });
 
 console.log(`\n_test_loop0237_giant_relax: ${pass} passed, ${fail} failed`);

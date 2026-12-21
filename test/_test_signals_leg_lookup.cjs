@@ -66,7 +66,8 @@ eval(src); // 尾部 window.experimentSignals = new ExperimentSignals()
 const inst = global.experimentSignals;
 if (!inst) { console.error('❌ 页面实例未创建'); process.exit(1); }
 
-const { PACK_DEFINITION: PACK, DOWNTREND_STRONG_GATE } = require('../scripts/deploy-trading-strategy.cjs');
+const { PACK_DEFINITION: PACK } = require('../scripts/deploy-trading-strategy.cjs');
+const MM_TYPES = require('../src/market-analysis/market-maker-types');
 const Legacy = require('../src/trading-engine/core/factor-sell-filter.js');
 const SGL = require('../src/trading-engine/core/sell-gate-layer.js');
 const StallLeg = require('../src/trading-engine/core/stall-sell-leg.js'); // T265：D4b 用真实 stallTriggerContext(单腿) 产 metadata.stallClose
@@ -85,16 +86,20 @@ const namedIdx = (libId) => PACK.sellLegs.findIndex((l) => l.id === libId);
 const STALL_FIRST = PACK.sellLegs[0].condition; // 断流止损腿=首腿=原回退 beneficiary（T271 起稀疏盘豁免两段式）
 const STALL_COND = StallLeg.buildStallLegConditionSparseHold(); // 断流腿条件单一真相源（T271）
 // T277/T278 起下跌止损A 条件（买入后有效腿两键 + 非地板市值域）；本锁 T268/T271/T277/T278/T280g 期间漏同步，T286 补
-const TL_COND = 'marketCap >= 6 AND fallLegSecAfterEntry >= 15 AND fallLegDepthPctAfterEntry >= 15 AND ' + DOWNTREND_STRONG_GATE;
+// T440：下跌止损 A 拆 5 腿后位置 id sell_2_1 = downtrendStopAMm（做市币止损豁免分支）
+const TL_COND = `marketCap >= 6 AND fallLegSecAfterEntry >= 15 AND fallLegDepthPctAfterEntry >= 15 AND (${MM_TYPES.marketMakerBuyTypeCondition()}) AND profitPercent <= -25`;
 const SELL_N = PACK.sellLegs.length; // 21 = T265 续二十腿 + T268 弱庄四腿 + T278 地板两腿 + T280g 捆绑拉盘离场腿 + T342 做市币破位即卖 + T360 高点回撤锁利 + T367 早买前提失效因子卖腿（T373 删做市币止损 mmStopLoss）
 
 (async () => {
   // ── 夹具自检：主包里确有自带 id 的卖腿（否则本单测的「事故面」为空、形同虚设）──
   const named = PACK.sellLegs.map((l, i) => (l.id ? [i, l.id] : null)).filter(Boolean);
   out('\n[A] 夹具：主包自带 id 的卖腿 = ' + named.map(([i, id]) => `${id}@${posId('sell', PACK.sellLegs[i], i)}`).join(' / '));
-  ok(named.length === 22 && SELL_N === 22 && ['stallStop', 'mmShapeBreak', 'downtrendStopA', 'downtrendStopB', 'downtrendStopF',
-    'weakZhuangTime60', 'weakZhuangTime180', 'weakZhuangTime300', 'weakZhuangProfit50', 'downtrendStopAFloor', 'downtrendStopBFloor', 'bundlePumpExit', 'mmBreakdownExit', 'profitLockExit', 'premiseFailExit', 'dipBounceExit', 'mmStrongShapeLostExit', 'mmInnerTradesExit'].every((id) => namedIdx(id) >= 0) && namedIdx('mmStopLoss') < 0,
-    'A1 主包 22 条卖腿全部自带库内 id（T409 追加 mmInnerTradesExit 末位：22 条）');
+  ok(named.length === 38 && SELL_N === 38 && ['stallStop', 'mmShapeBreak', 'downtrendStopAMm', 'downtrendStopAUltra', 'downtrendStopAHigh', 'downtrendStopAMid', 'downtrendStopALow',
+    'downtrendStopBMm', 'downtrendStopBUltra', 'downtrendStopBHigh', 'downtrendStopBMid', 'downtrendStopBLow', 'downtrendStopFMm', 'downtrendStopFUltra', 'downtrendStopFHigh', 'downtrendStopFMid', 'downtrendStopFLow',
+    'weakZhuangTime60', 'weakZhuangTime180', 'weakZhuangTime300', 'weakZhuangProfit50', 'downtrendStopAFloor', 'downtrendStopBFloor', 'bundlePumpExit', 'mmBreakdownExit',
+    'profitLockExitMega', 'profitLockExitUltra', 'profitLockExitHigh', 'profitLockExitMid', 'profitLockExitLow', 'premiseFailExit', 'dipBounceExit', 'mmStrongShapeLostExit', 'mmInnerTradesExit'].every((id) => namedIdx(id) >= 0)
+    && ['mmStopLoss', 'downtrendStopA', 'downtrendStopB', 'downtrendStopF', 'profitLockExit'].every((id) => namedIdx(id) < 0),
+    'A1 主包 38 条卖腿全部自带库内 id（T440 拆分：下跌止损 A/B/F 各 5 腿 + 高点回撤锁利五档 5 腿；旧单腿 id 已移除）');
   ok(named.every(([i]) => i < SELL_N) && STALL_FIRST === STALL_COND,
     'A2 首腿=断流止损腿，条件===buildStallLegConditionSparseHold()（T271 稀疏盘豁免两段式——历史上被错挂到别的腿上的那条「首腿条件」');
 
@@ -113,21 +118,21 @@ const SELL_N = PACK.sellLegs.length; // 21 = T265 续二十腿 + T268 弱庄四�
   ok(sc.sellStrategies.length === PACK.sellLegs.length && sc.buyStrategies.length === PACK.buyLegs.length, 'B2 腿数与包一致（买 ' + PACK.buyLegs.length + ' / 卖 ' + PACK.sellLegs.length + '）');
   ok(sc.sellStrategies.every((l, i) => l.id === posId('sell', PACK.sellLegs[i], i)) && sc.buyStrategies.every((l, i) => l.id === posId('buy', PACK.buyLegs[i], i)),
     'B3 每条腿 id === 引擎位置 id（买/卖全量）');
-  ok(sc.sellStrategies.every((l, i) => l.packLegId === (PACK.sellLegs[i].id || null)) && !sc.sellStrategies.some((l) => l.id === 'downtrendStopA'),
+  ok(sc.sellStrategies.every((l, i) => l.packLegId === (PACK.sellLegs[i].id || null)) && !sc.sellStrategies.some((l) => l.id === 'downtrendStopA') && sc.sellStrategies[2].packLegId === 'downtrendStopAMm',
     'B4 包内原名留 packLegId、不再占用 id 位');
   ok(inst._packVersionNote === '', 'B5 库版本==启动解析版本：无漂移注记');
 
   // ── C. 事故现场反证：查询 ──
-  for (const libId of ['stallStop', 'mmShapeBreak', 'downtrendStopA', 'downtrendStopB']) {
+  for (const libId of ['stallStop', 'mmShapeBreak', 'downtrendStopAMm', 'downtrendStopBMm']) {
     const i = namedIdx(libId);
     const cond = inst._getBuyCondition('sell', posId('sell', PACK.sellLegs[i], i));
     ok(cond === PACK.sellLegs[i].condition && inst._legLookupMiss === null, `C ${libId} → ${posId('sell', PACK.sellLegs[i], i)} 查到自己的条件`);
   }
-  const tl = namedIdx('downtrendStopA');
+  const tl = namedIdx('downtrendStopAMm');
   const TL_ID = posId('sell', PACK.sellLegs[tl], tl);
   const tlCond = inst._getBuyCondition('sell', TL_ID);
   ok(TL_ID === 'sell_2_1' && tlCond === TL_COND && !tlCond.includes('idleSecSinceLastSubstantialTick'),
-    `C1 ${TL_ID}（下跌止损A）条件=基础线+T438 强下跌趋势强度线、不含断流因子`);
+    `C1 ${TL_ID}（下跌止损A·做市币止损豁免腿）条件=基础线+T440 拆分后的做市币止损分支、不含断流因子`);
   const sb = namedIdx('stallStop');
   const sbCond = inst._getBuyCondition('sell', posId('sell', PACK.sellLegs[sb], sb));
   ok(posId('sell', PACK.sellLegs[sb], sb) === 'sell_0_0' && sbCond === STALL_FIRST && sbCond === STALL_COND,

@@ -41,29 +41,29 @@ console.log('A. 注册表形状');
 {
     const types = R.SELL_POINT_TYPES;
     const byId = T();
-    ok(R.SELL_POINT_TYPE_VERSION === 'SPT7', 'A1 版本常量 SPT7（SPT7=删 policy.strongDowntrend 维度——强下跌趋势门 2026-12-21 删除，强度线并入卖腿 condition；SPT6=极高市值档 marketCap>=40 三在场门 skip）');
+    ok(R.SELL_POINT_TYPE_VERSION === 'SPT8', 'A1 版本常量 SPT8（SPT8=删 policy.strongDowntrend 维度——强下跌趋势门 2026-12-21 删除，强度线并入卖腿 condition；SPT6=极高市值档 marketCap>=40 三在场门 skip）');
     ok(types.map((t) => t.id).join(',') === 'market_maker_loss,mega_cap,ultra_cap,high_cap,mid_cap,low_cap,normal', 'A2 阶梯顺序（首匹配：做市币→极高≥40→超高≥27→高→中等→低→地板兜底；SPT3 做市币档前置；SPT6 极高档排超高档前）');
     ok(types[types.length - 1].id === 'normal' && types[types.length - 1].condition === null, 'A3 normal 兜底末位且无判据');
     ok(types.every((t) => t.active === true), 'A4 全类型 active 布尔且初版全激活');
-    // SPT7（2026-12-21）：strongDowntrend 维度随强下跌趋势门一起删除——超高 / 高市值 policy 为空对象（在场门全激活）
+    // SPT8（2026-12-21）：strongDowntrend 维度随强下跌趋势门一起删除——超高 / 高市值 policy 为空对象（在场门全激活）
     ok(Object.keys(byId.ultra_cap.policy).length === 0 && Object.keys(byId.high_cap.policy).length === 0
         && R.STRONG_DOWNTREND_LINES === undefined,
-        'A5 超高 / 高市值 = 在场门全激活（famous+聪明钱+机器在场门都拦，无 skip）；SPT7 起无 strongDowntrend 维度');
+        'A5 超高 / 高市值 = 在场门全激活（famous+聪明钱+机器在场门都拦，无 skip）；SPT8 起无 strongDowntrend 维度');
     // SPT6（2026-12-15 用户裁定「如果市值过了 40 BNB，不因为 famous 等阻挡卖出，因为价格已经足够高了」）
-    ok(byId.mega_cap.condition() === "(boughtByPointType == 'market_maker_rhythm_pit' OR boughtByPointType == 'market_maker_low_pit' OR boughtByPointType == 'market_maker_regular_pit' OR boughtByPointType == 'mm_early_confirm' OR boughtByPointType == 'market_maker_late_pit' OR boughtByPointType == 'late_pit_shakeout_reclaim') AND marketCap >= 40 AND tokenAgeAtMcap40Sec <= 180"
+    ok(byId.mega_cap.condition() === "(boughtByPointType == 'market_maker_rhythm_pit' OR boughtByPointType == 'mm_early_organic_momentum' OR boughtByPointType == 'high_momentum_cool_turnover' OR boughtByPointType == 'market_maker_regular_pit' OR boughtByPointType == 'mm_early_confirm' OR boughtByPointType == 'market_maker_late_pit') AND marketCap >= 40 AND tokenAgeAtMcap40Sec <= 180"
         && R.MEGA_CAP_FIRST_REACH_MAX_AGE_SEC === 180
         && byId.mega_cap.label === '极高市值（价格已经足够高）'
         && PRESENCE.every((k) => byId.mega_cap.policy[k] === 'skip')
         && !('recoveryHold' in byId.mega_cap.policy) && !('strongDowntrend' in byId.mega_cap.policy),
-        'A5c ★SPT6 极高市值（≥40 BNB ∧ 首达 40 时票龄 ≤180 秒〔SPT6 续二〕）：三个在场门不激活（skip）；低位回涨门照旧（未列=激活）；SPT7 无强下跌线维度');
+        'A5c ★SPT6 极高市值（≥40 BNB ∧ 首达 40 时票龄 ≤180 秒〔SPT6 续二〕）：三个在场门不激活（skip）；低位回涨门照旧（未列=激活）；SPT8 无强下跌线维度');
     ok(types.every((t) => !('strongDowntrend' in t.policy)) && !('STRONG_DOWNTREND_LINES' in R),
-        'A5b SPT7：全类型 policy 均无 strongDowntrend 维度（该维度随强下跌趋势门删除）；强度线已并入下跌止损卖腿 condition');
+        'A5b SPT8：全类型 policy 均无 strongDowntrend 维度（该维度随强下跌趋势门删除）；强度线已并入下跌止损卖腿 condition');
     const skip = (p, keys) => Object.keys(p).sort().join(',') === keys.slice().sort().join(',')
         && Object.values(p).every((v) => v === 'skip');
     ok(Object.keys(byId.mid_cap.policy).sort().join(',') === 'machineHold,smartHold'
         && byId.mid_cap.policy.smartHold === 'skip' && byId.mid_cap.policy.machineHold === 'skip'
         && !('activityHold' in byId.mid_cap.policy) && !('strongDowntrend' in byId.mid_cap.policy),
-        'A6 中等市值 = 不激活 聪明钱 / 机器（famous 在场照拦——用户裁定「中等市值只被 famous 临近买入 block」）；SPT7 无强下跌线维度（第八门缺省关闭、未列）');
+        'A6 中等市值 = 不激活 聪明钱 / 机器（famous 在场照拦——用户裁定「中等市值只被 famous 临近买入 block」）；SPT8 无强下跌线维度（第八门缺省关闭、未列）');
     ok(skip(byId.low_cap.policy, PRESENCE) && skip(byId.normal.policy, PRESENCE),
         'A7 低市值 / 地板市值 = 不激活 famous / 聪明钱 / 机器三门');
     ok(skip(byId.market_maker_loss.policy, PRESENCE),
@@ -82,13 +82,13 @@ console.log('A. 注册表形状');
     ok(R.sellCapUsdNote(40) === '$29.8K' && R.sellCapUsdNote(27) === '$20.1K' && R.sellCapUsdNote(13.4) === '$10K'
         && R.sellCapUsdNote(8.1) === '$6K' && R.sellCapUsdNote(6) === '$4.5K',
         'A13 美元备注：40→$29.8K · 27→$20.1K · 13.4→$10K · 8.1→$6K · 6→$4.5K');
-    ok(R.sellPointTypeConditionText(byId.mega_cap) === "(boughtByPointType == 'market_maker_rhythm_pit' OR boughtByPointType == 'market_maker_low_pit' OR boughtByPointType == 'market_maker_regular_pit' OR boughtByPointType == 'mm_early_confirm' OR boughtByPointType == 'market_maker_late_pit' OR boughtByPointType == 'late_pit_shakeout_reclaim') AND marketCap >= 40 AND tokenAgeAtMcap40Sec <= 180"
+    ok(R.sellPointTypeConditionText(byId.mega_cap) === "(boughtByPointType == 'market_maker_rhythm_pit' OR boughtByPointType == 'mm_early_organic_momentum' OR boughtByPointType == 'high_momentum_cool_turnover' OR boughtByPointType == 'market_maker_regular_pit' OR boughtByPointType == 'mm_early_confirm' OR boughtByPointType == 'market_maker_late_pit') AND marketCap >= 40 AND tokenAgeAtMcap40Sec <= 180"
         && R.sellPointTypeConditionText(byId.ultra_cap) === 'marketCap >= 27'
         && R.sellPointTypeConditionText(byId.high_cap) === 'marketCap >= 13.4'
         && R.sellPointTypeConditionText(byId.mid_cap) === 'marketCap >= 8.1'
         && R.sellPointTypeConditionText(byId.low_cap) === 'marketCap >= 6'
         && R.sellPointTypeConditionText(byId.normal) === null
-        && R.sellPointTypeConditionText(byId.market_maker_loss) === "(boughtByPointType == 'market_maker_rhythm_pit' OR boughtByPointType == 'market_maker_low_pit' OR boughtByPointType == 'market_maker_regular_pit' OR boughtByPointType == 'mm_early_confirm' OR boughtByPointType == 'market_maker_late_pit' OR boughtByPointType == 'late_pit_shakeout_reclaim') AND profitPercent <= -25",
+        && R.sellPointTypeConditionText(byId.market_maker_loss) === "(boughtByPointType == 'market_maker_rhythm_pit' OR boughtByPointType == 'mm_early_organic_momentum' OR boughtByPointType == 'high_momentum_cool_turnover' OR boughtByPointType == 'market_maker_regular_pit' OR boughtByPointType == 'mm_early_confirm' OR boughtByPointType == 'market_maker_late_pit') AND profitPercent <= -25",
         'A14 判据文本=FA marketCap（BNB 市值）——用户裁定「因子表达式使用 BNB 市值」；做市币止损档=买入点位类型 ∈ 四个做市类型（SPT5，T319 续二 落地 + T363 后段做市）∧ 亏损≥25%');
     ok(types.every((t) => typeof t.note === 'string')
         && ['mega_cap', 'ultra_cap', 'high_cap', 'mid_cap', 'low_cap', 'normal'].every((id) => byId[id].note.includes('BNB') && byId[id].note.includes('≈ $')),
@@ -113,7 +113,7 @@ console.log('A. 注册表形状');
         'A20 五档的低位回涨门恒激活');
     // ── T265 续二：中等市值强度线 / 低·地板不设线 / 第七门缺省激活 ──
     ok(['ultra_cap', 'high_cap', 'mid_cap', 'low_cap', 'normal'].every((id) => !('strongDowntrend' in act(id))),
-        'A21 ★ SPT7 起门激活集无 strongDowntrend 键（强下跌趋势门已删；强度要求已写进卖腿 condition）');
+        'A21 ★ SPT8 起门激活集无 strongDowntrend 键（强下跌趋势门已删；强度要求已写进卖腿 condition）');
     ok(types.every((t) => !on(act(t.id), 'stallQuietHold')) && types.every((t) => !('stallQuietHold' in t.policy)),
         'A22 ★ 第七门「低活跃度断流过滤」缺省全类型关闭（对象维度缺席=不激活，与 activityHold 同款——A/B 否证：集合窗 filter −1.24pt / extend −0.78pt；显式写参数才启用）');
     ok(R.STALL_QUIET_HOLD_MODES.join(',') === 'filter,extend'
@@ -140,7 +140,7 @@ console.log('B. 分类真值表');
 {
     // SPT6 续二：mega_cap 还要求 tokenAgeAtMcap40Sec <= 180（FA 键：首达 40 BNB 市值时 token 年龄秒数）
     // SPT6 续三：mega_cap 只认做市系买入票（marketMakerBuyTypeCondition）——其它买入类型落 ultra_cap 原规则
-    const MM_BPTS = ['market_maker_rhythm_pit', 'market_maker_low_pit', 'market_maker_regular_pit', 'mm_early_confirm'];
+    const MM_BPTS = ['market_maker_rhythm_pit', 'mm_early_organic_momentum', 'high_momentum_cool_turnover', 'market_maker_regular_pit', 'mm_early_confirm', 'market_maker_late_pit'];
     const expectedOf = (cap, age, bpt) => (isNum(cap) && cap >= 40 && MM_BPTS.includes(bpt) && isNum(age) && age <= 180) ? 'mega_cap'
         : (isNum(cap) && cap >= 27) ? 'ultra_cap'
         : (isNum(cap) && cap >= 13.4) ? 'high_cap'
@@ -154,10 +154,10 @@ console.log('B. 分类真值表');
         const f = {}; if (cap !== undefined) f.marketCap = cap; if (sec !== undefined) f.tokenAgeAtMcap40Sec = sec; if (bpt !== undefined) f.boughtByPointType = bpt;
         frames++;
         const c = R.classifySellPointType(f);
-        if (c.type !== expectedOf(cap, sec, bpt) || c.version !== 'SPT7' || c.label !== T()[c.type].label
+        if (c.type !== expectedOf(cap, sec, bpt) || c.version !== 'SPT8' || c.label !== T()[c.type].label
             || c.policy !== T()[c.type].policy || c.note !== T()[c.type].note) { allOk = false; bad = cap + '/' + sec + '/' + bpt; break; }
     }
-    ok(allOk, `B1 分类真值表 ${frames} 帧（市值 25 档 × 首达 9 值 × 买入类型 6 种：含 null / NaN / 0 / 负数与各线两侧；mega_cap 只认做市系买入票）${bad !== null ? '：cap/sec/bpt=' + bad : ''}`);
+    ok(allOk, `B1 分类真值表 ${frames} 帧（市值 25 档 × 首达 9 值 × 买入类型 8 种：含 null / NaN / 0 / 负数与各线两侧；mega_cap 只认做市系买入票〔T440 当前 6 类〕）${bad !== null ? '：cap/sec/bpt=' + bad : ''}`);
     const at = (cap) => R.classifySellPointType({ marketCap: cap }).type;
     const atS = (cap, age, bpt = 'market_maker_regular_pit') => R.classifySellPointType({ marketCap: cap, tokenAgeAtMcap40Sec: age, boughtByPointType: bpt }).type;
     ok(at(5.99) === 'normal' && at(6) === 'low_cap' && at(8.099) === 'low_cap' && at(8.1) === 'mid_cap'
@@ -200,7 +200,7 @@ console.log('B. 分类真值表');
     {
         const NEW = 'market_maker_regular_pit';
         const frames = [];
-        for (const bpt of ['market_maker_rhythm_pit', 'market_maker_low_pit', NEW, 'mm_early_confirm']) for (const pp of [-40, -25, -24.99, -10, 0, 12, null, NaN]) for (const cap of [null, undefined, 3, 5.99, 6, 8, 13, 27, 100, NaN]) frames.push([bpt, pp, cap]);
+        for (const bpt of ['market_maker_rhythm_pit', 'mm_early_organic_momentum', 'high_momentum_cool_turnover', NEW, 'mm_early_confirm', 'market_maker_late_pit']) for (const pp of [-40, -25, -24.99, -10, 0, 12, null, NaN]) for (const cap of [null, undefined, 3, 5.99, 6, 8, 13, 27, 100, NaN]) frames.push([bpt, pp, cap]);
         let bad = null;
         for (const [bpt, pp, cap] of frames) {
             const a = R.classifySellPointType({ boughtByPointType: bpt, profitPercent: pp, marketCap: cap });
@@ -211,7 +211,7 @@ console.log('B. 分类真值表');
             if (wantMM ? a.type !== 'market_maker_loss' : a.type === 'market_maker_loss') { bad = '落档 ' + bpt + ' ' + pp + ' ' + cap + ' → ' + a.type; break; }
             if (a.type === 'market_maker_loss' && a.snapshot.boughtByPointType !== bpt) { bad = '做市币止损档快照 boughtByPointType 未如实回传 ' + bpt; break; } // 回落市值档的产物快照只带 marketCap
         }
-        ok(bad === null, `B14 ★SPT5 三个做市买入类型逐帧等价：${frames.length} 帧（三版 × 盈亏 8 档 × 市值 10 档）——亏损≥25% 归做市币止损、否则回落市值档；两版的分类产物（除快照里的买入类型 id）逐位相同${bad ? '｜bad=' + bad : ''}`);
+        ok(bad === null, `B14 ★SPT8 六个做市买入类型逐帧等价（T440 清单）：${frames.length} 帧（六版 × 盈亏 8 档 × 市值 10 档）——亏损≥25% 归做市币止损、否则回落市值档；分类产物（除快照里的买入类型 id）逐位相同${bad ? '｜bad=' + bad : ''}`);
         const nm = R.classifySellPointType({ boughtByPointType: NEW, profitPercent: -30, marketCap: 10 });
         ok(nm.type === 'market_maker_loss' && JSON.stringify(nm.policy) === JSON.stringify(mm.policy),
             'B15 ★SPT4 普通做市币深亏：归做市币止损档、policy（在场门全不激活）与强势做市币相同');
@@ -263,8 +263,8 @@ console.log('C. 实验级激活覆盖');
     throws(() => R.resolveSellPointTypePolicyOverride({ '*': { stallQuietHold: { lowActBnb30s: -1 } } }), /非法值/, 'C22 第七门参数负数 → throw');
     throws(() => R.resolveSellPointTypePolicyOverride({ '*': { stallQuietHold: { extendIdleSec: 0 } } }), /extendIdleSec 非法值/, 'C23 extendIdleSec 须 >0（≤ 断流腿线 55s 的延长没有「更长」含义）');
     throws(() => R.resolveSellPointTypePolicyOverride({ '*': { stallQuietHold: { foo: 1 } } }), /未知键 "foo"/, 'C24 第七门未知键 → throw');
-    // SPT7（2026-12-21）：strongDowntrend 维度已删——旧覆盖写法一律未知维度 throw（不留静默失效的旧 key）
-    throws(() => R.resolveSellPointTypePolicyOverride({ high_cap: { strongDowntrend: { minLegSec: 30, minDepthPct: 20 } } }), /未知维度 strongDowntrend/, 'C25 SPT7 删除 strongDowntrend 维度：旧覆盖 → 未知维度 throw');
+    // SPT8（2026-12-21）：strongDowntrend 维度已删——旧覆盖写法一律未知维度 throw（不留静默失效的旧 key）
+    throws(() => R.resolveSellPointTypePolicyOverride({ high_cap: { strongDowntrend: { minLegSec: 30, minDepthPct: 20 } } }), /未知维度 strongDowntrend/, 'C25 SPT8 删除 strongDowntrend 维度：旧覆盖 → 未知维度 throw');
     throws(() => R.resolveSellPointTypePolicyOverride({ mid_cap: { strongDowntrend: 'skip' } }), /未知维度 strongDowntrend/, 'C25b 同上（skip 写法也拒）');
     const pol = R.resolveSellPointTypePolicyOverride({ '*': { stallQuietHold: 'skip' }, mid_cap: { activityHold: { minActBnb30s: 0.6 } } });
     ok(!!pol && pol['*'].stallQuietHold === 'skip' && pol.mid_cap.activityHold.minActBnb30s === 0.6,
@@ -308,7 +308,7 @@ console.log('C. 实验级激活覆盖');
         && SGL.resolveSellGateActivation(T().mid_cap.policy).activityHold === 'skip',
         'C35 ★ 第八门实验级覆盖（注册表缺省关闭）：{activityHold:{}}=全类型启用（缺键取门层缺省）；类型专属 skip 只关该档；分类产物带有效 policy（注册表对象不被改动）');
 
-    // ── T269：冲高落袋腿豁免开关 spikeExempt（直线砸盘豁免随强下跌趋势门已删，SPT7 起 dumpDropPct 等键 → 未知维度）──
+    // ── T269：冲高落袋腿豁免开关 spikeExempt（直线砸盘豁免随强下跌趋势门已删，SPT8 起 dumpDropPct 等键 → 未知维度）──
     const pSpike = R.resolveSellPointTypePolicyOverride({ '*': { spikeExempt: 'active' } });
     ok(!!pSpike && pSpike['*'].spikeExempt === 'active'
         && R.effectiveSellPointTypePolicy(T().mid_cap, pSpike).spikeExempt === 'active'
@@ -359,7 +359,7 @@ console.log('D. 启动防线 assertSellPointTypesValid');
     let okAfter = true;
     try { R.assertSellPointTypesValid(faKeys); } catch (e) { okAfter = false; }
     ok(okAfter, 'D7 还原后重新通过（篡改反证不留痕）');
-    // D8 SPT7：strongDowntrend 维度已删——类型 policy 若残留该键（旧包/手构）→ 未知维度 throw
+    // D8 SPT8：strongDowntrend 维度已删——类型 policy 若残留该键（旧包/手构）→ 未知维度 throw
     {
         const hp = R.SELL_POINT_TYPES.find((t) => t.id === 'high_cap').policy;
         let threw8 = null;
@@ -368,7 +368,7 @@ console.log('D. 启动防线 assertSellPointTypesValid');
             try { R.assertSellPointTypesValid(faKeys); } catch (e) { threw8 = e; }
         } finally { delete hp.strongDowntrend; }
         ok(threw8 !== null && /未知维度 strongDowntrend/.test(threw8.message),
-            'D8 ★ SPT7 起类型 policy 残留 strongDowntrend 维度 → 未知维度 throw 拒启（不留静默旧键）', threw8 && threw8.message);
+            'D8 ★ SPT8 起类型 policy 残留 strongDowntrend 维度 → 未知维度 throw 拒启（不留静默旧键）', threw8 && threw8.message);
     }
     ok(faKeys.has('entryActTotalBnb30s') && faKeys.has('drawdownFromHighestSinceLastBuy') && faKeys.has('idleSecSinceLastSubstantialTick')
         && faKeys.has('fallLegSec') && faKeys.has('chg5Pct') && faKeys.has('actBuyBnb') && faKeys.has('actSellBnb')

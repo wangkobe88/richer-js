@@ -399,9 +399,9 @@ console.log('C. SPT2 策略真值表（经引擎入口 judgeSellGateLayer，缺�
     const rHigh = SGL.judgeSellGateLayer(cfgLines, { marketCap: 20, ...FAME }, null);
     ok(!rLow.blocked && rHigh.blocked && rLow.pointType.type === 'low_cap' && rHigh.pointType.type === 'high_cap',
         'C11 famousHold.minProfitPct / almostLaunchPct 不再影响卖出门控（只看市值）');
-    ok(SGL.SELL_GATE_LAYER_VERSION === 'SG8' && SPTR.SELL_POINT_TYPE_VERSION === 'SPT7'
-        && at(20, {}, null).gateLayer.sellPointType.version === 'SPT7',
-        'C12 版本：门层留痕形状 SG8（通过门 weak_zhuang + 六过滤门 = 7 门），分类版本 SPT7（strongDowntrend 维度已删）随 sellGateLayer.sellPointType 落档');
+    ok(SGL.SELL_GATE_LAYER_VERSION === 'SG8' && SPTR.SELL_POINT_TYPE_VERSION === 'SPT8'
+        && at(20, {}, null).gateLayer.sellPointType.version === 'SPT8',
+        'C12 版本：门层留痕形状 SG8（通过门 weak_zhuang + 六过滤门 = 7 门），分类版本 SPT8（strongDowntrend 维度已删）随 sellGateLayer.sellPointType 落档');
 }
 
 // ── D. 不变式 ────────────────────────────────────────────────────────────────
@@ -522,7 +522,7 @@ console.log('E. 现场反证');
     const gleafNew = { ...gleaf, boughtByPointType: 'market_maker_regular_pit' };
     const rgNew = at(20, gleafNew, { id: 'p11', condition: 'peakProfitPct >= 80' });
     const rowKey = (r) => [r.id, r.hit, r.activated, r.blocked, r.exempt || null];
-    ok(!rgNew.blocked && rgNew.pointType.type === 'market_maker_loss' && rgNew.pointType.version === 'SPT7'
+    ok(!rgNew.blocked && rgNew.pointType.type === 'market_maker_loss' && rgNew.pointType.version === 'SPT8'
         && rowOf(rgNew, 'famous_hold').activated === false && rowOf(rgNew, 'smart_hold').activated === false
         && rowOf(rgNew, 'machine_hold').activated === false
         && JSON.stringify(rgNew.gateLayer.rows.map(rowKey)) === JSON.stringify(rg.gateLayer.rows.map(rowKey)),
@@ -545,7 +545,7 @@ console.log('E. 现场反证');
                 : (rb.blocked && rowOf(rb, 'famous_hold').hit === true && rowOf(rb, 'famous_hold').exempt === null)),
             `E3b T265 T257b 深度线：fallLegDepthPct ${depth} → ${exempt ? '豁免' : '照拦 famous_hold'}`);
     }
-    // E4 T257 腿签名：下跌趋势确认腿本身不被 famous/聪明钱门拦（SPT7 起强下跌趋势门已删，弱腿同样只剩剩余门）
+    // E4 T257 腿签名：下跌趋势确认腿本身不被 famous/聪明钱门拦（SPT8 起强下跌趋势门已删，弱腿同样只剩剩余门）
     const rf = at(30, { profitPercent: 105, ...FAME, fallLegSecAfterEntry: 40, fallLegDepthPctAfterEntry: 35 }, { id: 'tls', condition: FALL_TXT });
     ok(!rf.blocked && rf.pointType.type === 'ultra_cap' && rowOf(rf, 'famous_hold').hit === false
         && /T257/.test(rowOf(rf, 'famous_hold').triggerRule),
@@ -553,7 +553,7 @@ console.log('E. 现场反证');
     const rfWeak = at(30, { profitPercent: 105, ...FAME, fallLegSecAfterEntry: 15, fallLegDepthPctAfterEntry: 12 }, { id: 'tls', condition: FALL_TXT });
     ok(rfWeak.blocked === false && rfWeak.rule === null && rowOf(rfWeak, 'famous_hold').hit === false
         && !rfWeak.gateLayer.rows.some((r) => r.id === 'strong_downtrend_hold'),
-        'E4b SPT7 起门链无 strong_downtrend_hold：同帧弱下跌（15s·12%）不再有门可拦，famous 门按 T257 腿签名照旧不拦');
+        'E4b SPT8 起门链无 strong_downtrend_hold：同帧弱下跌（15s·12%）不再有门可拦，famous 门按 T257 腿签名照旧不拦');
     // E5 T219 低价建仓止盈（高市值档 famous 门激活，仍豁免）
     const ce = { profitPercent: 30, sinceEntryFamousNearLaunchBuyBnb: 0.25, recentFamousSellBnb: 0.1, sinceLastFamousBigBuySec: 5 };
     const rc = at(20, ce, null);
@@ -570,12 +570,12 @@ console.log('E. 现场反证');
     const rn = at(7, FAME, null);
     const g = rn.gateLayer;
     ok(g.v === 'SG8' && g.pass === true && g.primary === null && Array.isArray(g.rows) && g.rows.length === 7
-        && g.sellPointType.type === 'low_cap' && g.sellPointType.version === 'SPT7'
+        && g.sellPointType.type === 'low_cap' && g.sellPointType.version === 'SPT8'
         && rn.pointType.note.includes('BNB') && rn.pointType.snapshot.marketCap === 7
         && rn.pointType.policy === SPTR.SELL_POINT_TYPES.find((t) => t.id === 'low_cap').policy
         && g.activation && g.summary.total === 7 && g.rows.every((r) => typeof r.value === 'string' && typeof r.line === 'string'
             && typeof r.label === 'string' && Array.isArray(r.offBy)),
-        'E8 metadata.sellGateLayer 形状（v=SG8/pass/primary/sellPointType(SPT7，带有效 policy)/activation/summary/rows 七行带 label·value·line·offBy；分类产物带美元备注与 marketCap 快照）');
+        'E8 metadata.sellGateLayer 形状（v=SG8/pass/primary/sellPointType(SPT8，带有效 policy)/activation/summary/rows 七行带 label·value·line·offBy；分类产物带美元备注与 marketCap 快照）');
     // E9 配置关/缺段：恒放行无留痕
     const r0 = SGL.judgeSellGateLayer(null, { marketCap: 7, ...FAME }, null);
     const r0b = SGL.judgeSellGateLayer({}, { marketCap: 7, ...FAME }, null);
@@ -903,7 +903,7 @@ console.log('H. 行为级端到端接线');
             if (origTS) require.cache[tsPath] = origTS; else delete require.cache[tsPath];
         }
     }
-    // ── I. 强下跌趋势门已删除（SG8 / SPT7，2026-12-21 用户裁定：条件并入下跌止损卖腿 condition）──────
+    // ── I. 强下跌趋势门已删除（SG8 / SPT8，2026-12-21 用户裁定：条件并入下跌止损卖腿 condition）──────
     console.log('I. 强下跌趋势门已删除（SG8）：门链 / 注册表 / policy 维度均无该门；弱下跌腿不再被门过滤');
     {
         const A = { id: 'sell_2_1', name: '下跌止损A-趋势确认全清', cooldownSec: 3, bypassDebounce: false,
@@ -913,7 +913,7 @@ console.log('H. 行为级端到端接线');
             'I1 SG8：强下跌趋势门已从门注册表与门链删除（链序 7 门）');
         ok(!('STRONG_DOWNTREND_LINES' in SPTR)
             && SPTR.SELL_POINT_TYPES.every((t) => !('strongDowntrend' in t.policy)),
-            'I2 卖出点位类型注册表 SPT7：STRONG_DOWNTREND_LINES 导出与各档 policy.strongDowntrend 均已删除');
+            'I2 卖出点位类型注册表 SPT8：STRONG_DOWNTREND_LINES 导出与各档 policy.strongDowntrend 均已删除');
         // 高市值弱下跌腿（旧 high_cap 线 30s·20%：15s·15% 不够）——门已删，无其它命中门 → 放行
         const rWeak = SGL.judgeSellGateLayer(CFG, { ...base, marketCap: 16, fallLegSecAfterEntry: 15, fallLegDepthPctAfterEntry: 15 }, A);
         ok(rWeak.blocked === false && rWeak.rule === null && rWeak.pointType.type === 'high_cap'

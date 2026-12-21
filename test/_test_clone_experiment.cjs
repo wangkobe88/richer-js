@@ -370,7 +370,7 @@ console.log('J. applyPackReference（策略包引用转换）');
     ok('N3 分类产物带有效 policy（门层各判据读它）：类型专属覆盖 + * 通配',
       cls.type === 'mid_cap' && cls.policy.activityHold.maxLossPct === 15 && cls.policy.smartHold === 'skip'
       && clsLow.type === 'low_cap' && clsLow.policy.stallQuietHold === 'skip');
-    throwsWith('N3b SPT7 已删 strongDowntrend 维度 → 旧覆盖写法 throw（不留静默失效旧 key）',
+    throwsWith('N3b SPT8 已删 strongDowntrend 维度 → 旧覆盖写法 throw（不留静默失效旧 key）',
       () => applySellPointTypePolicy({}, '{"mid_cap":{"strongDowntrend":{"minLegSec":20,"minDepthPct":18}}}', []), '未知维度 strongDowntrend');
   }
   throwsWith('N4 JSON 非法 throw（点名）', () => applySellPointTypePolicy({}, '{bad', []), 'JSON');

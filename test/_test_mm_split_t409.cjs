@@ -43,7 +43,7 @@ const REGULAR = R.POINT_TYPES.find((t) => t.id === 'market_maker_regular_pit');
 const IDS = R.POINT_TYPES.map((t) => t.id);
 
 console.log(`A. 注册表（${R.POINT_TYPE_VERSION}）`);
-ok(R.POINT_TYPE_VERSION === 'PT290', 'A1 版本 PT280');
+ok(R.POINT_TYPE_VERSION === 'PT291', 'A1 版本 PT280');
 ok(!!RHYTHM && !!LOW && LOW.active === false && RHYTHM.active === true, 'A2 rhythm 缺省 active:true；T410 起 low active:false 留档不激活');
 ok(IDS.indexOf(LOW.id) === IDS.indexOf(RHYTHM.id) + 1
     && IDS.indexOf('mm_early_organic_momentum') === IDS.indexOf(LOW.id) + 1
@@ -104,16 +104,18 @@ ok(PACK.buyLegs.indexOf(P21) === 8 && PACK.buyLegs.length === 11
 ok(P21.buyPhase === 'first' && P21.maxExecutions === null && P21.cards === 4
     && P21.signalGate.maxTriggers === 3 && P21.signalGate.triggerCooldownSec === 3 && P21.signalGate.fpRetry === 0,
     'B4 P21 腿形状同 P20（首买/不限次/4 卡/signalGate 同款）');
-ok(MM.MARKET_MAKER_BUY_TYPES.includes('market_maker_low_pit'), 'B5 做市类型清单含低位做市币');
+ok(!!R.POINT_TYPES.find((t) => t.id === 'market_maker_low_pit' && t.active === false) && PACK.buyLegs.some((l) => l.priority === 21 && l.pointType === 'market_maker_low_pit'), 'B5 T440：低位做市币注册表留档（T410 停用）+ P21 专属腿仍在主包');
+ok(!MM.MARKET_MAKER_BUY_TYPES.includes('market_maker_low_pit'), 'B6 T440 做市类型清单按当前在役买入臂重列：已停用的低位做市币移出清单');
 const mmCond = MM.marketMakerBuyTypeCondition();
 const notMmCond = MM.notMarketMakerBuyTypeCondition();
-ok(mmCond.includes("boughtByPointType == 'market_maker_low_pit'") && notMmCond.includes("boughtByPointType != 'market_maker_low_pit'"),
-    'B6 做市类型条件生成物含低位做市币');
+ok(!mmCond.includes('market_maker_low_pit') && !notMmCond.includes('market_maker_low_pit')
+    && mmCond.includes('mm_early_organic_momentum') && mmCond.includes('high_momentum_cool_turnover'),
+    'B6b 做市类型条件生成物按 T440 清单（不含 low_pit；含 T429 两新类型）');
 for (const id of ['mmShapeBreak', 'mmBreakdownExit', 'hardStopLoss']) {
-    ok(PACK.sellLegs.find((l) => l.id === id).condition.includes('market_maker_low_pit'), `B7 ${id} 条件覆盖低位做市币`);
+    ok(!PACK.sellLegs.find((l) => l.id === id).condition.includes('market_maker_low_pit'), `B7 ${id} 条件不再含已移出清单的低位做市币`);
 }
 for (const p of [22, 23]) {
-    ok(PACK.buyLegs.find((l) => l.priority === p).condition.includes('market_maker_low_pit'), `B8 P${p} 回补条件覆盖低位做市币`);
+    ok(!PACK.buyLegs.find((l) => l.priority === p).condition.includes('market_maker_low_pit'), `B8 P${p} 回补条件不再含低位做市币`);
 }
 
 console.log('C. 新卖腿 mmInnerTradesExit');

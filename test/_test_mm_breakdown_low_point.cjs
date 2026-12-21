@@ -46,14 +46,14 @@ check('A1 主包 mmBreakdownExit 存在且条件串 = 做市类型前缀 + curre
     assert.strictEqual(cond,
         `${MM_TYPE_PREFIX} AND currentVsLaunchPct < 70 AND profitPercent <= -10 AND (actTotalBnb < 1.4 OR (tradesPerSecSinceLaunch < 1.5 AND blockGapLe1Pct16 < 80))`);
 });
-check('A2 卖腿形状不变（P1 / 全清 / 立即卖 / 冷却 10s / 位置 id sell_16_1）', () => {
+check('A2 卖腿形状不变（P1 / 全清 / 立即卖 / 冷却 10s / 位置 id sell_28_1〔T440 拆分卖腿后原位索引〕）', () => {
     assert.strictEqual(leg.priority, 1);
     assert.strictEqual(leg.cards, 'all');
     assert.strictEqual(leg.bypassDebounce, true);
     assert.strictEqual(leg.cooldownSec, 10);
     assert.strictEqual(leg.maxExecutions, null);
     const idx = PACK_DEFINITION.sellLegs.findIndex((l) => l.id === 'mmBreakdownExit');
-    assert.strictEqual(`sell_${idx}_${leg.priority}`, 'sell_16_1');
+    assert.strictEqual(`sell_${idx}_${leg.priority}`, 'sell_28_1', 'T440 卖腿拆分后 mmBreakdownExit 位于 index 28 → sell_28_1');
 });
 check('A3 腿签名 isMmDownsideExitLeg 仍命中（T390 famous 豁免链不破）', () => {
     assert.strictEqual(SMM.isMmDownsideExitLeg(leg), true);

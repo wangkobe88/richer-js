@@ -147,13 +147,13 @@ const SELL_PASS_GATE_IDS = Object.freeze(['weak_zhuang']);
 /** T269 冲高落袋腿签名（condition 引用 `chg5Pct >=`——短窗上涨；主包=尖刺上涨「冲高落袋 1 卡」。
  *  `chg5Pct < 0` 一类「下跌才卖」的旧腿不匹配（正则要求 >= 比较）） */
 const SPIKE_LEG_SIGNATURE_RE = /\bchg5Pct\s*>=/;
-/** T360 高点回撤锁利腿签名（新包：当前市值 `marketCap` + 自峰回撤 `drawdownFromHighestSinceLastBuy`；
- *  旧包：持仓期峰市值 `mcapPeakBnb` + 自峰回撤；共用 isProfitLockExitCondition）：触发腿身份事实。
+/** T360 高点回撤锁利腿签名（T440 起新包：买入后最高市值 `mcapPeakBnb` + 自峰回撤 `drawdownFromHighestSinceLastBuy`；
+ *  旧包（v176 及之前 T360 落定续六~T439）：当前市值 `marketCap` + 自峰回撤；共用 isProfitLockExitCondition）：触发腿身份事实。
  *  **分档豁免（T360 落定续二 2026-12-17 用户裁定；T360 落定续六 2026-12-19 分档基准同步为当前市值）**：
  *   - 低两档（分档市值 < 15：10~15 −40% / <10 −45%）→ 任何过滤门都不拦（famous/smart/machine/recovery 等）；
  *   - 高三档（分档市值 >= 15：≥40 −20% / 27~40 −25% / 15~27 −30%）→ 仅币龄 `tokenAgeSec` ≤90s 时
  *     豁免 famous / 聪明钱 / 机器三在场门；币龄 >90s 后照常被 famous 等门过滤（缺证据 fail-closed 不豁免）。
- *  分档市值 = 该腿条件实际引用的分档因子：旧包 mcapPeakBnb / 新包 marketCap（profitLockTierBasis）。
+ *  分档市值 = 该腿条件实际引用的分档因子：T440 新包 mcapPeakBnb / 旧包 marketCap（profitLockTierBasis）。
  *  与 T257 下跌止损腿同款：写在门里、不进策略包 */
 /** T363 续五（2026-12-17 用户裁定）：下列买入点类型的 profitLockExit 恢复 famous/smart 两在场门拦截（不再走 profit_lock 签名豁免；machine 仍按原豁免；T360 落定续二低两档 any-gate 豁免优先于本表） */
 const PROFIT_LOCK_FAMOUS_SMART_ENFORCED_BUY_TYPES = Object.freeze(['market_maker_late_pit']);
@@ -304,7 +304,7 @@ function evaluateSellGateArms(cfg, factors, leg, policy = null) {
     //   - 低两档（分档市值 < 15：10~15 −40% / <10 −45%）→ 任何过滤门都不拦（profitLockLowTierExempt）；
     //   - 高三档（分档市值 >= 15）→ 仅币龄 tokenAgeSec ≤90s 豁免 famous/smart/machine 三门，
     //     币龄 >90s 后照常被 famous 等门过滤；tokenAgeSec 缺证据 fail-closed 不豁免。
-    // 分档市值 = 该腿条件实际引用的分档因子（旧包 mcapPeakBnb / 新包 marketCap）；缺值/非有限数 → 两档都不成立（不豁免 fail-closed）。
+    // 分档市值 = 该腿条件实际引用的分档因子（T440 新包 mcapPeakBnb / 旧包 marketCap）；缺值/非有限数 → 两档都不成立（不豁免 fail-closed）。
     const profitLockLeg = !!(condText && isProfitLockExitCondition(condText));
     const profitLockTierMcap = profitLockLeg
         ? (profitLockTierBasis(condText) === 'mcapPeakBnb' ? f.mcapPeakBnb : f.marketCap)

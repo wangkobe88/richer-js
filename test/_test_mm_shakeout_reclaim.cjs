@@ -113,7 +113,7 @@ console.log('B. 注册表：late_pit [120,450) 形态16条 + 候选类型（结�
 const LATE = POINT_TYPES.find((t) => t.id === LATE_ID);
 const CAND = POINT_TYPES.find((t) => t.id === CAND_ID);
 check('B1 PT280 / 18 类型（T429 新两类型）/ late_pit [120,450) 形态16条判据 / policy 不变', () => {
-  assert.strictEqual(POINT_TYPE_VERSION, 'PT290');
+  assert.strictEqual(POINT_TYPE_VERSION, 'PT291');
   assert.strictEqual(POINT_TYPES.length, 18);
   assert.ok(!POINT_TYPES.some((t) => t.id === 'high_cap_dip_bounce'));
   assert.strictEqual(LATE.active, true);
@@ -195,10 +195,10 @@ check('C1 P31=旧 late_pit 判据/gate 3次30s；P32=候选判据/gate 6次60s�
   assert.strictEqual(P32.cards, 4);
   assert.strictEqual(validatePack(PACK_DEFINITION).valid, true);
 });
-check('C2 专属卖腿 dipBounceExit：22 卖腿倒数第三绑定候选类型（回撤10%/1800s）、立即全清（T409 mmInnerTradesExit 末位）；sell-gate-layer 豁免四在场门', () => {
+check('C2 专属卖腿 dipBounceExit：38 卖腿倒数第三绑定候选类型（回撤10%/1800s）、立即全清（T440 拆分后 T409 mmInnerTradesExit 仍末位）；sell-gate-layer 豁免四在场门', () => {
   const DIP = require(path.join(ROOT, 'src/market-analysis/dip-bounce-exit.js'));
   assert.strictEqual(DIP.DIP_BOUNCE_EXIT_BUY_TYPE, CAND_ID);
-  assert.strictEqual(PACK_DEFINITION.sellLegs.length, 22);
+  assert.strictEqual(PACK_DEFINITION.sellLegs.length, 38, 'T440 拆分：下跌止损 A/B/F 3→15（+12）+ profitLockExit 1→5（+4）→ 22+16=38');
   assert.strictEqual(PACK_DEFINITION.sellLegs[PACK_DEFINITION.sellLegs.length - 1].id, 'mmInnerTradesExit');
   assert.strictEqual(PACK_DEFINITION.sellLegs[PACK_DEFINITION.sellLegs.length - 2].id, 'mmStrongShapeLostExit');
   const leg = PACK_DEFINITION.sellLegs[PACK_DEFINITION.sellLegs.length - 3];
