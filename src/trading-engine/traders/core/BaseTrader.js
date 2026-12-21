@@ -62,6 +62,18 @@ class BaseTrader extends ITrader {
         this.gasLimitStrategy = (this.config.trading && this.config.trading.gasLimitStrategy)
             || this.config.gasLimitStrategy || 'fixed';
 
+        // 执行层 gas 竞价抬升（2026-12-21 Case 9dab9702：我方 0.05 gwei 恒排 0.154321 gwei
+        // 前置买单之后，同块 idx=N−1→N 被夹击）。动态策略下：chainPrice×multiplier 与
+        // minGwei 取大，再钳 maxGasPrice；买卖/approve 共走 _resolveGasPrice。默认 4×/0.2 gwei；
+        // multiplier 与 minGwei 同时 ≤1/0 即为关闭（回旧行为）。pinned 仍恒用 max。
+        const gasBidCfg = this.config.trading || {};
+        const rawBidMultiplier = gasBidCfg.gasBidMultiplier ?? this.config.gasBidMultiplier ?? 4;
+        const rawBidMinGwei = gasBidCfg.gasBidMinGwei ?? this.config.gasBidMinGwei ?? 0.2;
+        const bidMultiplier = Number(rawBidMultiplier);
+        const bidMinGwei = Number(rawBidMinGwei);
+        this.gasBidMultiplier = Number.isFinite(bidMultiplier) && bidMultiplier > 0 ? bidMultiplier : 0;
+        this.gasBidMinGwei = Number.isFinite(bidMinGwei) && bidMinGwei > 0 ? bidMinGwei : 0;
+
         // per-token decimals 缓存（B5：_assertDecimals18 首笔交易查一次）
         this._tokenDecimalsCache = new Map();
 
@@ -309,7 +321,32 @@ class BaseTrader extends ITrader {
             // 查询失败/链上价异常低（<0.01 gwei，防脏数据/零价）：回落 max
             return maxWei;
         }
-        return chainPrice > maxWei ? maxWei : chainPrice;
+        if (chainPrice > maxWei) {
+            return maxWei;
+        }
+        return this._applyGasBid(chainPrice, maxWei);
+    }
+
+    /** gas 竞价抬升（live 执行层）：max(chainPrice × multiplier, minGwei) 钳 maxWei。
+     *  未配置（stub/旧调用）或 multiplier≤1 ∧ minGwei≤0 → 原样返回 chainPrice。 */
+    _applyGasBid(chainPrice, maxWei) {
+        const rawMult = this.gasBidMultiplier;
+        const rawMin = this.gasBidMinGwei;
+        const mult = rawMult === undefined || rawMult === null ? NaN : Number(rawMult);
+        const minG = rawMin === undefined || rawMin === null ? NaN : Number(rawMin);
+        const multEnabled = Number.isFinite(mult) && mult > 1;
+        const minEnabled = Number.isFinite(minG) && minG > 0;
+        if (!multEnabled && !minEnabled) return chainPrice;
+        let bid = chainPrice;
+        if (multEnabled) {
+            const multMilli = BigInt(Math.round(mult * 1000));
+            bid = (chainPrice * multMilli) / 1000n;
+        }
+        if (minEnabled) {
+            const minWei = ethers.parseUnits(String(minG), 'gwei');
+            if (bid < minWei) bid = minWei;
+        }
+        return bid > maxWei ? maxWei : bid;
     }
 
     /**

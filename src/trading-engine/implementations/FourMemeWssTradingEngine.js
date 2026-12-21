@@ -263,6 +263,13 @@ class FourMemeWssTradingEngine extends AbstractTradingEngine {
     this._reserveNative = new Decimal(liveConfig.reserveNative ?? 0.01); // gas 保留 BNB（≈3 笔 300k×10gwei）
     this._liveSlippagePct = liveConfig.slippageTolerance ?? 5;           // 滑点百分比（trader 契约：5 = 5%）
     this._liveMaxGasPriceGwei = liveConfig.maxGasPrice ?? 10;            // gwei
+    // 执行层 gas 竞价抬升（Case 9dab9702：0.05 gwei 被同块 0.154321 gwei 前置买单夹击）；
+    // 默认 max(chainPrice×4, 0.2 gwei) 钳 maxGasPrice；两者 0 关闭。
+    this._liveGasBidMultiplier = liveConfig.gasBidMultiplier ?? 4;
+    this._liveGasBidMinGwei = liveConfig.gasBidMinGwei ?? 0.2;
+    // Flap 高税拒买阈值（bps；Portal getTokenV8Safe buyTaxRate/sellTaxRate，单边超过即拒买）
+    // 默认 300 bps（3%；Boss 2026-12-21 裁定「不超过 3%」）
+    this._liveMaxTaxBps = liveConfig.maxTaxBps ?? 300;
     this._liveHoldingsSyncMs = liveConfig.holdingsSyncMs ?? 5 * 60 * 1000;
     this._sellFailureCooldownMs = liveConfig.sellFailureCooldownMs ?? 60 * 1000;
     // live 加固（迁自 rich-js 防御层）：
@@ -1496,6 +1503,12 @@ class FourMemeWssTradingEngine extends AbstractTradingEngine {
     // B4 gas 策略透传（'pinned'=恒上限价旧行为回滚开关）
     const liveGasStrategy = (this._wsConfig.live || {}).gasStrategy;
     if (liveGasStrategy) traderConfig.gasStrategy = liveGasStrategy;
+    // 执行层 gas 竞价抬升 + Flap 高税拒买阈值透传（BaseTrader / FlapPortalTrader 读取）
+    traderConfig.gasBidMultiplier = this._liveGasBidMultiplier;
+    traderConfig.gasBidMinGwei = this._liveGasBidMinGwei;
+    traderConfig.maxTaxBps = this._liveMaxTaxBps;
+    this.logger.info(this._experimentId, 'FourMemeWssTradingEngine',
+        `⛽ live 执行层 | gas 竞价=${this._liveGasBidMultiplier}×/最低 ${this._liveGasBidMinGwei} gwei/上限 ${this._liveMaxGasPriceGwei} gwei | 高税拒买阈值=${this._liveMaxTaxBps} bps`);
     // per-platform trader 构造（2026-10-14 双平台 live）：每平台一枚（fourmeme/flap
     // 各自合约交互协议不同），同一私钥；首个 trader 建钱包，其余 setWallet 各自跑通
     // 校验路径后 shareSignerFrom 共享 wallet+NonceManager——同地址进程内单一 nonce

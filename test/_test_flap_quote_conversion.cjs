@@ -97,7 +97,7 @@ function mkTrader(cfg = {}) {
     const startPreApproveCalls = [];
     const erc20Creates = [];
 
-    const trader = new FlapPortalTrader({ network: { rpcUrl: 'http://localhost:1' } });
+    const trader = new FlapPortalTrader({ network: { rpcUrl: 'http://localhost:1' }, gasBidMultiplier: 0, gasBidMinGwei: 0 });
     trader.log = (m) => events.push({ type: 'log', m });
     trader.wallet = { address: WALLET };
     trader.signer = { reset() {} };
@@ -157,7 +157,7 @@ function mkTrader(cfg = {}) {
         getTokenV8Safe: async (token) => {
             stateCalls.push(token);
             if (cfg.tokenStateError) throw cfg.tokenStateError;
-            return cfg.tokenState || { quoteTokenAddress: QUOTE_LTC, nativeToQuoteSwapEnabled: false };
+            return { buyTaxRate: 0, sellTaxRate: 100, ...(cfg.tokenState || { quoteTokenAddress: QUOTE_LTC, nativeToQuoteSwapEnabled: false }) };
         },
         quoteExactInput: {
             staticCall: async (params) => {
@@ -391,7 +391,8 @@ async function main() {
             expectedTokenOut: 900, minOutRatio: 0.5, slippageTolerance: 10, maxGasPrice: 10,
         });
         ok(res.success === true, `C1 直连成功（${res.error || ''}）`);
-        ok(h.stateCalls.length === 0, 'C2 不查 getTokenV8Safe（零额外 RPC）');
+        ok(h.stateCalls.length === 1 && h.stateCalls[0] === TOKEN,
+            'C2 直连路径仅高税预检查 getTokenV8Safe 1 次（复用不重查）');
         ok(h.routerBuyCalls.length === 0 && h.amountsOutCalls.length === 0, 'C3 不碰 PCS router');
         ok(h.portalSwapCalls.length === 1 && h.portalSwapCalls[0].params.inputToken === ZERO
             && h.portalSwapCalls[0].params.outputToken === TOKEN && h.portalSwapCalls[0].opts.value === Q('0.004'),
@@ -407,8 +408,8 @@ async function main() {
         const h = mkTrader({ directBuy: err, erc20States });
         const res = await h.trader.buyToken(TOKEN, Q('0.004'), { expectedTokenOut: 480, minOutRatio: 0.5 });
         ok(res.success === false && /TokenNotTradable/.test(res.error || ''), 'D1 错误原样返回');
-        ok(h.stateCalls.length === 0 && h.portalSwapCalls.length === 0 && h.routerBuyCalls.length === 0 && h.approveCalls.length === 0,
-            'D2 零状态查询/零发单');
+        ok(h.stateCalls.length === 1 && h.portalSwapCalls.length === 0 && h.routerBuyCalls.length === 0 && h.approveCalls.length === 0,
+            'D2 仅税率预检 1 次 / 零发单');
     }
 
     // ============ E 买换算无 PCS 路由 / 状态矛盾 / L1 拒 ============

@@ -71,7 +71,7 @@ const SEL_ALLOWANCE = '0xdd62ed3e';
 const coder = ethers.AbiCoder.defaultAbiCoder();
 
 function makeBaseTrader(provider) {
-    const trader = new FlapPortalTrader({ network: { rpcUrl: 'http://localhost:1' } });
+    const trader = new FlapPortalTrader({ network: { rpcUrl: 'http://localhost:1' }, gasBidMultiplier: 0, gasBidMinGwei: 0 });
     trader.log = () => {};
     trader.provider = provider;
     trader.wallet = { address: '0x' + '22'.repeat(20) };
@@ -104,6 +104,7 @@ async function main() {
         let captured = null;
         trader.portalContract = {
             interface: { encodeFunctionData: () => '0xswapdata' },
+            getTokenV8Safe: async () => ({ buyTaxRate: 0, sellTaxRate: 100 }),
             quoteExactInput: { staticCall: async () => { await barrier.arrive('quote'); return Q('1000'); } },
             swapExactInput: async (params, opts) => { captured = { params, opts }; return { hash: '0xbtx' }; },
         };

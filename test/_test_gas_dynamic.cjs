@@ -86,6 +86,27 @@ async function main() {
         // 1f. gasPrice 为 null（某些 RPC 不返回）→ 回落 max
         t = mkTrader({ feeDataGasPrice: null });
         ok((await t._resolveGasPrice(10)) === gwei(10), 'feeData.gasPrice=null → 回落 max');
+
+        // 1g. gas 竞价抬升（Case 9dab9702）：max(chainPrice×4, 0.2 gwei) 钳 maxGasPrice
+        t = mkTrader({ feeDataGasPrice: gwei(0.05) });
+        t.gasBidMultiplier = 4; t.gasBidMinGwei = 0.2;
+        ok((await t._resolveGasPrice(10)) === gwei(0.2), '链价 0.05gwei ×4/min0.2 → 0.2gwei（盖过 0.154321 夹击 gas）');
+        t = mkTrader({ feeDataGasPrice: gwei(0.1) });
+        t.gasBidMultiplier = 4; t.gasBidMinGwei = 0.2;
+        ok((await t._resolveGasPrice(10)) === gwei(0.4), '链价 0.1gwei ×4=0.4gwei（min 不生效）');
+        t = mkTrader({ feeDataGasPrice: gwei(3) });
+        t.gasBidMultiplier = 4; t.gasBidMinGwei = 0.2;
+        ok((await t._resolveGasPrice(10)) === gwei(10), '竞价 12gwei 超 max → 钳 10gwei');
+        t = mkTrader({ feeDataGasPrice: gwei(0.05) });
+        t.gasBidMultiplier = 0; t.gasBidMinGwei = 0;
+        ok((await t._resolveGasPrice(10)) === gwei(0.05), '竞价 0/0 关闭 → 原样链价 0.05gwei');
+        t = mkTrader({ feeDataGasPrice: gwei(0.05), gasStrategy: 'pinned' });
+        t.gasBidMultiplier = 4; t.gasBidMinGwei = 0.2;
+        ok((await t._resolveGasPrice(10)) === gwei(10), 'pinned 回滚仍恒用 max（不叠加竞价）');
+        const srcBase = require('fs').readFileSync(path.join(ROOT, 'src/trading-engine/traders/core/BaseTrader.js'), 'utf8');
+        ok(srcBase.includes('gasBidMultiplier ?? this.config.gasBidMultiplier ?? 4')
+            && srcBase.includes('gasBidMinGwei ?? this.config.gasBidMinGwei ?? 0.2'),
+            'BaseTrader 构造函数默认竞价 4× / 最低 0.2gwei');
     }
 
     // ═══════════════ 2. pinned 回滚开关（旧行为）═══════════════

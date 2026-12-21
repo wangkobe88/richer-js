@@ -183,6 +183,7 @@ async function main() {
     let swapSent = false;
     trader.portalContract = {
       interface: { encodeFunctionData: () => '0xswapdata' },
+      getTokenV8Safe: async () => ({ buyTaxRate: 0, sellTaxRate: 100 }),
       quoteExactInput: { staticCall: async () => Q('1000') },
       swapExactInput: async () => { swapSent = true; throw new Error('MUST NOT SEND TX'); },
     };

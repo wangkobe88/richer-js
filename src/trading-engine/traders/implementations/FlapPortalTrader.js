@@ -68,6 +68,19 @@ class FlapPortalTrader extends BaseTrader {
             gasPrice: ethers.parseUnits('10', 'gwei'),
         };
 
+        // 高税代币拒买阈值（bps）：Portal getTokenV8Safe 的 buyTaxRate/sellTaxRate（100=1%，
+        // 1000=10%）。2026-12-21 实验 9dab9702 LoopFloor（10%/10%，往返摩擦 ~19%）用户裁定
+        // 「这种票肯定就不要参与了」→ 买入前与 quote/decimals 并行查税率，单边超过阈值即
+        // preflightReject（拒单发生在签名前；不计买入连败熔断）。默认 300 bps（3%；Boss 2026-12-21 裁定「不超过 3%」）。
+        const rawMaxTaxBps = this.config.maxTaxBps != null
+            ? this.config.maxTaxBps
+            : (this.config.trading && this.config.trading.maxTaxBps);
+        const maxTaxBps = rawMaxTaxBps == null ? 300 : Number(rawMaxTaxBps);
+        if (!Number.isFinite(maxTaxBps) || maxTaxBps < 0) {
+            throw new Error(`maxTaxBps 非法: ${rawMaxTaxBps}（须为 ≥0 的 bps 数字）`);
+        }
+        this.maxTaxBps = maxTaxBps;
+
         // 官方文档接口（元组单参数形态；与 implementation 0x27a0...4e20 选择器比对一致：
         // swapExactInput 0xef7ec2e7 / quoteExactInput 0xfc847c2b）
         this.portalAbi = [
@@ -211,9 +224,10 @@ class FlapPortalTrader extends BaseTrader {
         return BigInt(10000 - Math.round(slip * 100));
     }
 
-    /** Portal 代币状态 → quoteTokenAddress / nativeToQuoteSwapEnabled（quote 域换算前置复核） */
-    async _getTokenQuoteState(tokenAddress) {
-        const st = await this.portalContract.getTokenV8Safe(tokenAddress);
+    /** Portal 代币状态 → quoteTokenAddress / nativeToQuoteSwapEnabled（quote 域换算前置复核）。
+     *  prefetchedState=买入 prelude 已取回的 getTokenV8Safe 结果——复用避免重复 RPC。 */
+    async _getTokenQuoteState(tokenAddress, prefetchedState = null) {
+        const st = prefetchedState || await this.portalContract.getTokenV8Safe(tokenAddress);
         const quoteTokenAddress = st && st.quoteTokenAddress;
         if (!quoteTokenAddress || quoteTokenAddress === ethers.ZeroAddress) {
             throw new Error(`Portal getTokenV8Safe 无 quoteTokenAddress: ${tokenAddress}`);
@@ -222,6 +236,30 @@ class FlapPortalTrader extends BaseTrader {
             quoteToken: ethers.getAddress(quoteTokenAddress),
             nativeToQuoteSwapEnabled: st.nativeToQuoteSwapEnabled,
         };
+    }
+
+    /** 高税代币买入前拒单判定：读 Portal getTokenV8Safe 的 buyTaxRate/sellTaxRate（bps）。
+     *  字段缺失/非有限数 fail-closed（不拿未知税率票冒险）；单边 > maxTaxBps 拒买。 */
+    _evaluateBuyTax(tokenAddress, tokenState) {
+        const rawBuy = tokenState && (tokenState.buyTaxRate ?? tokenState[12]);
+        const rawSell = tokenState && (tokenState.sellTaxRate ?? tokenState[13]);
+        const buyTaxRate = Number(rawBuy);
+        const sellTaxRate = Number(rawSell);
+        if (!Number.isFinite(buyTaxRate) || !Number.isFinite(sellTaxRate)) {
+            return {
+                allowed: false,
+                error: `税率字段缺失/非法（buyTax=${String(rawBuy)} sellTax=${String(rawSell)}），拒绝买入: ${tokenAddress}`,
+            };
+        }
+        if (buyTaxRate > this.maxTaxBps || sellTaxRate > this.maxTaxBps) {
+            return {
+                allowed: false,
+                buyTaxRate,
+                sellTaxRate,
+                error: `高税代币拒绝买入（buyTax=${buyTaxRate}bps sellTax=${sellTaxRate}bps > 上限 ${this.maxTaxBps}bps）: ${tokenAddress}`,
+            };
+        }
+        return { allowed: true, buyTaxRate, sellTaxRate };
     }
 
     /** 异步 approve(MaxUint256) 一次性授权（quote 域换算用；allowance 已 Max 跳过——
@@ -354,17 +392,32 @@ class FlapPortalTrader extends BaseTrader {
             const tokenContract = this._erc20Contract(tokenAddress, this.erc20Abi, this.provider);
             const quotePromise = this.quote(tokenAddress, amountInWei, 'buy')
                 .then((value) => ({ ok: true, value }), (error) => ({ ok: false, error }));
-            const [, quoteRes, gasPrice, balanceBefore] = await Promise.all([
+            const tokenStatePromise = this.portalContract.getTokenV8Safe(tokenAddress)
+                .then((value) => ({ ok: true, value }), (error) => ({ ok: false, error }));
+            const [, quoteRes, gasPrice, balanceBefore, tokenStateRes] = await Promise.all([
                 this._assertDecimals18(tokenAddress),               // B5 decimals 断言（fail-closed）
                 quotePromise,                                       // 报价（staticCall；毕业盘/非 BNB 盘 revert = fail-closed）
-                this._resolveGasPrice(options.maxGasPrice),         // B4 动态 gasPrice
+                this._resolveGasPrice(options.maxGasPrice),         // B4 动态 gasPrice + 竞价抬升
                 tokenContract.balanceOf(this.wallet.address),       // 余额差法基准：买入前 token 余额
+                tokenStatePromise,                                  // Portal 代币状态：高税拒买（同时供非 BNB quote 路径复用）
             ]);
             latencyTrace.markActive(tokenAddress, 'preludeDoneAt', Date.now());
+            if (!tokenStateRes.ok) {
+                const reason = tokenStateRes.error && tokenStateRes.error.message
+                    ? tokenStateRes.error.message : String(tokenStateRes.error);
+                const msg = `税率查询失败（getTokenV8Safe），拒绝买入: ${tokenAddress} ${reason}`;
+                this.log(`❌ ${msg}`, 'error');
+                return { success: false, preflightReject: true, error: msg, protocol: 'Flap Portal' };
+            }
+            const taxCheck = this._evaluateBuyTax(tokenAddress, tokenStateRes.value);
+            if (!taxCheck.allowed) {
+                this.log(`❌ ${taxCheck.error}`, 'error');
+                return { success: false, preflightReject: true, error: taxCheck.error, protocol: 'Flap Portal' };
+            }
             if (!quoteRes.ok) {
                 if (this._isNativeToQuoteSwapNotSupported(quoteRes.error)) {
                     return await this._buyViaNonNativeQuote(tokenAddress, amountInWei, options, {
-                        gasPrice, balanceBefore, tokenContract,
+                        gasPrice, balanceBefore, tokenContract, tokenState: tokenStateRes.value,
                     });
                 }
                 throw quoteRes.error;
@@ -461,9 +514,9 @@ class FlapPortalTrader extends BaseTrader {
      * 发任何 tx 之前先过 L1 预成交校验（用 route 预测 quote 量向 Portal 询价）。
      */
     async _buyViaNonNativeQuote(tokenAddress, amountInWei, options, ctx) {
-        const { gasPrice, balanceBefore, tokenContract } = ctx;
+        const { gasPrice, balanceBefore, tokenContract, tokenState } = ctx;
         if (!this.routerContract) throw new Error('PCS V2 Router 未初始化（prepare 未执行）');
-        const state = await this._getTokenQuoteState(tokenAddress);
+        const state = await this._getTokenQuoteState(tokenAddress, tokenState);
         if (state.quoteToken === BNB_ADDRESS || state.nativeToQuoteSwapEnabled !== false) {
             throw new Error(`NativeToQuoteSwapNotSupported 与 Portal 状态矛盾: quote=${state.quoteToken} nativeToQuoteSwapEnabled=${state.nativeToQuoteSwapEnabled}`);
         }

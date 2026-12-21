@@ -71,6 +71,7 @@ function makeFlapTrader(provider, { quoteOutUi, swapCapture, logger } = {}) {
   if (logger) trader.setLogger(logger, 'exp-9499');
   trader.portalContract = {
     interface: { encodeFunctionData: () => '0xswapdata' },
+    getTokenV8Safe: async () => ({ buyTaxRate: 0, sellTaxRate: 100 }),
     quoteExactInput: { staticCall: async () => ethers.parseUnits(String(quoteOutUi), 18) },
     swapExactInput: async (params) => {
       swapCapture.params = params;

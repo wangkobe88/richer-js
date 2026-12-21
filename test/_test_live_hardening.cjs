@@ -165,6 +165,7 @@ async function main() {
     // estimateGas 入参，桩 provider 不校验内容）
     const portalStub = (overrides) => Object.assign({
       interface: { encodeFunctionData: () => '0xswapdata' },
+      getTokenV8Safe: async () => ({ buyTaxRate: 0, sellTaxRate: 100 }),
     }, overrides);
     let quoteCalls = [];
     trader.portalContract = portalStub({
