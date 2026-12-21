@@ -219,12 +219,12 @@ console.log('C. 注册表 / policy / 显式激活臂登记');
 const ENTRY = PTR.POINT_TYPES.find((t) => t.id === ID);
 check('C1 版本 FP111 / PT195', () => {
   assert.strictEqual(FP.FACTOR_PREBUY_VERSION, 'FP148');
-  assert.strictEqual(PTR.POINT_TYPE_VERSION, 'PT289');
+  assert.strictEqual(PTR.POINT_TYPE_VERSION, 'PT290');
 });
 check('C2 high_hold_retail policy：skip + factorCheckArmActivate 十条（T345 移除 ARM_E 休眠；原五条 + T344 两条 - machineNetBuy + T348 ARM_H + T349 ARM_I + T350 ARM_J + T405 ARM_K）', () => {
   assert.deepStrictEqual(ENTRY.policy, {
     factorCheckArms: 'skip',
-    factorCheckArmActivate: [ARM_A, ARM_B, ARM_C, ARM_D, ARM_F, ARM_G, ARM_H, ARM_I, ARM_J, ARM_K, ARM_L, 'high_hold_sell_tick_heavy', 'high_hold_act90_heavy', 'high_hold_anchor_whale_buy', 'high_hold_net_buy_negative', 'high_hold_sybil_cluster_overhang'],
+    factorCheckArmActivate: [ARM_A, ARM_B, ARM_D, ARM_F, ARM_G, ARM_H, ARM_I, ARM_J, ARM_K, ARM_L, 'high_hold_sell_tick_heavy', 'high_hold_act90_heavy', 'high_hold_anchor_whale_buy', 'high_hold_net_buy_negative', 'high_hold_sybil_cluster_overhang'],
     actFront: 'pass', cheatCheck: 'skip', buyPoint: 'stuffingOnly',
   });
   assert.ok(!ENTRY.policy.factorCheckArmActivate.includes(ARM_E));
@@ -267,7 +267,7 @@ check('C4 激活面恰 high_hold_retail 一类（其余类型 policy 逐个不�
 check('C5 真 policy → resolveGateActivation armed：fp=skip / fpActiveArms 九条（T345 起不含 ARM_E）', () => {
   const a = GL.resolveGateActivation(ENTRY.policy);
   assert.strictEqual(a.fp, 'skip');
-  assert.deepStrictEqual(a.fpActiveArms, [ARM_A, ARM_B, ARM_C, ARM_D, ARM_F, ARM_G, ARM_H, ARM_I, ARM_J, ARM_K, ARM_L, 'high_hold_sell_tick_heavy', 'high_hold_act90_heavy', 'high_hold_anchor_whale_buy', 'high_hold_net_buy_negative', 'high_hold_sybil_cluster_overhang']);
+  assert.deepStrictEqual(a.fpActiveArms, [ARM_A, ARM_B, ARM_D, ARM_F, ARM_G, ARM_H, ARM_I, ARM_J, ARM_K, ARM_L, 'high_hold_sell_tick_heavy', 'high_hold_act90_heavy', 'high_hold_anchor_whale_buy', 'high_hold_net_buy_negative', 'high_hold_sybil_cluster_overhang']);
 });
 check('C6 ★经真门层分派：A 帧拒 reason=high_hold_peak_dry；B 帧拒 reason=high_hold_long_gap；两臂同命中链序 A 先', () => {
   const rA = viaReg(ENTRY.policy, { postPeakLiqPct: 5, athVsLaunchPct: 150, relTrades60s: 10 });
@@ -333,10 +333,10 @@ check('C10 前端镜像 experiment_signals.js 含全部臂键且类别与服务�
   assert.ok(new RegExp(`${ARM_G}:\\s*'liquidity'`).test(js));
   assert.ok(new RegExp(`${ARM_H}:\\s*'entry'`).test(js));
 });
-check('C11 高点站住臂触发层 condition 零改动（四臂是门层过滤不是触发层条件）', () => {
+check('C11 band 已迁入触发层 condition（与 P27 两层同文）；其余门层键仍只在门层不在 condition', () => {
+  assert.ok(ENTRY.condition.includes('AND chg60Pct >= 0 AND chg60Pct <= 15'));
   assert.ok(!ENTRY.condition.includes('postPeakLiqPct') && !ENTRY.condition.includes('maxTickGapSec') && !ENTRY.condition.includes('relTrades60s'));
   assert.ok(!ENTRY.condition.includes('athVsLaunchPct'));
-  assert.ok(!ENTRY.condition.includes('chg60Pct'));
   assert.ok(!ENTRY.condition.includes('priceVsMean180Pct'));
   assert.ok(!ENTRY.condition.includes('machineNetBuy180'));
   assert.ok(!ENTRY.condition.includes('exactRoundTripSellSharePct') && !ENTRY.condition.includes('actAvgTradeBnb'));
@@ -359,21 +359,21 @@ check('D2 键缺席 / null / 非有限数 / 字符串 → fail-open 不命中', 
     assert.strictEqual(FP.armHighHoldChg60Band(tf).hit, false, JSON.stringify(tf));
   }
 });
-check('D3 真 policy 经门层：下轨/上轨拒 reason=high_hold_60s_band；带内放行；同命中链序 A→B→band', () => {
-  const rLow = viaReg(ENTRY.policy, { chg60Pct: -1 });
-  assert.deepStrictEqual([rLow.pass, rLow.reason], [false, ARM_C]);
-  assert.deepStrictEqual(triple(rLow, ARM_C), [true, true, true]);
-  const rHigh = viaReg(ENTRY.policy, { chg60Pct: 15.01 });
-  assert.deepStrictEqual([rHigh.pass, rHigh.reason], [false, ARM_C]);
-  for (const v of [0, 7.5, 15]) {
+check('D3 真 policy 经门层：high_hold_60s_band 已从 policy 移除 → 出带帧不经门臂拦（带过滤已迁入触发层/判据）；门行留档 hit 但不激活不拦', () => {
+  assert.ok(!ENTRY.policy.factorCheckArmActivate.includes(ARM_C), 'band 不在 policy.factorCheckArmActivate');
+  for (const v of [-1, 0, 7.5, 15, 30]) {
     const r = viaReg(ENTRY.policy, { chg60Pct: v });
-    assert.deepStrictEqual([r.pass, r.reason], [true, null], `chg60Pct=${v}`);
-    assert.deepStrictEqual(triple(r, ARM_C), [false, true, false], `chg60Pct=${v}`);
+    assert.deepStrictEqual([r.pass, r.reason], [true, null], `chg60Pct=${v} 门层不再拦（带过滤由触发层/判据负责）`);
+    const g = row(r, ARM_C);
+    assert.strictEqual(g.category, 'entry');
+    assert.strictEqual(g.activated, false, `chg60Pct=${v} band 未激活`);
+    assert.strictEqual(g.blocked, false, `chg60Pct=${v} band 不拦`);
+    assert.strictEqual(g.hit, v < 0 || v > 15, `chg60Pct=${v} 门行 hit 留档`);
   }
   const rAll = viaReg(ENTRY.policy, { postPeakLiqPct: 5, athVsLaunchPct: 150, relTrades60s: 10, maxTickGapSec: 400, secSinceLastLongTickGap: 0, chg60Pct: 30 });
-  assert.deepStrictEqual([rAll.pass, rAll.reason, rAll.arms], [false, ARM_A, [ARM_A, ARM_B, ARM_C]]);
-  const rABand = viaReg(ENTRY.policy, { maxTickGapSec: 400, secSinceLastLongTickGap: 0, chg60Pct: 30 });
-  assert.deepStrictEqual([rABand.pass, rABand.reason], [false, ARM_B]);
+  assert.deepStrictEqual([rAll.pass, rAll.reason, rAll.arms], [false, ARM_A, [ARM_A, ARM_B]]);
+  const rB = viaReg(ENTRY.policy, { maxTickGapSec: 400, secSinceLastLongTickGap: 0, chg60Pct: 30 });
+  assert.deepStrictEqual([rB.pass, rB.reason], [false, ARM_B]);
 });
 check('D4 门行 label / line / value / 类别', () => {
   const r = viaReg(ENTRY.policy, { chg60Pct: 30 });
@@ -489,9 +489,9 @@ check('E7 真 policy 经门层：>12 拒 reason=high_hold_mean180_premium；≤1
     assert.deepStrictEqual(triple(r, ARM_D), [false, true, false], `priceVsMean180Pct=${v}`);
   }
   const rAll = viaReg(ENTRY.policy, { postPeakLiqPct: 5, athVsLaunchPct: 150, relTrades60s: 10, maxTickGapSec: 400, secSinceLastLongTickGap: 0, chg60Pct: 30, priceVsMean180Pct: 20 });
-  assert.deepStrictEqual([rAll.pass, rAll.reason, rAll.arms], [false, ARM_A, [ARM_A, ARM_B, ARM_C, ARM_D]]);
+  assert.deepStrictEqual([rAll.pass, rAll.reason, rAll.arms], [false, ARM_A, [ARM_A, ARM_B, ARM_D]]);
   const rBC = viaReg(ENTRY.policy, { chg60Pct: 30, priceVsMean180Pct: 20 });
-  assert.deepStrictEqual([rBC.pass, rBC.reason], [false, ARM_C]);
+  assert.deepStrictEqual([rBC.pass, rBC.reason], [false, ARM_D], 'band 已不激活 → 仅 premium 命中领拒');
 });
 check('E8 门行 label / line / value / 类别', () => {
   const r = viaReg(ENTRY.policy, { priceVsMean180Pct: 20 });
@@ -655,7 +655,7 @@ check('G5 真门层：两臂各自可单独领拒；同命中链序 A（thin_rou
   assert.deepStrictEqual([rB.pass, rB.reason], [false, ARM_G]);
   assert.deepStrictEqual(triple(rB, ARM_F), [false, true, false]);
   const rAll = viaReg(ENTRY.policy, { postPeakLiqPct: 5, athVsLaunchPct: 150, relTrades60s: 10, maxTickGapSec: 400, secSinceLastLongTickGap: 0, chg60Pct: 30, priceVsMean180Pct: 20, machineNetBuy180: 0.5, exactRoundTripSellSharePct: 70, crossWalletExactSellCount: 3, actAvgTradeBnb: 0.01, marketAvgTradeBnb10m: 0.1, marketCap: 15, actTotalBnb60s: 0.2, priceMa60SlopePct: -20 });
-  assert.deepStrictEqual([rAll.pass, rAll.reason, rAll.arms], [false, ARM_A, [ARM_A, ARM_B, ARM_C, ARM_D, ARM_F, ARM_G, ARM_H]]);
+  assert.deepStrictEqual([rAll.pass, rAll.reason, rAll.arms], [false, ARM_A, [ARM_A, ARM_B, ARM_D, ARM_F, ARM_G, ARM_H]]);
 });
 check('G6 门行 label / line / value / 类别：thin_roundtrip anti_cheat；thin_turnover liquidity；值如实展示', () => {
   const r = viaReg(ENTRY.policy, { exactRoundTripSellSharePct: 90.05, crossWalletExactSellCount: 103, actAvgTradeBnb: 0.0062, marketAvgTradeBnb10m: 0.0613, marketCap: 22.9, actTotalBnb60s: 0.669 });
@@ -686,7 +686,7 @@ check('G7 前端镜像 + 模板版本 ≥473 + 源码锁（导出 / 激活集 / 
   assert.ok(fp.includes('...highHoldThinRoundtripCode, ...highHoldThinTurnoverCode, ...highHoldMa60DeepFallCode, ...highHoldNearPeakHighCapCode, ...highHoldHolderShrinkCode, ...mmThinMainBlocksCode, ...mmTailQuietCode, ...mmLowBlockLiquidityCode, ...mmMicroBundleStreakCode, ...mmFirstBlockSmallBundleCode, ...mmUniformBuyAmountCode, ...mmDevPartialSellCode, ...mmNoBuyerAfterFirstWaveCode, ...mmRecentBlockRiseCode, ...mmPostPeakDryCode, ...mmFirstBigBuyBlocksCode, ...mmFirstBigBuyStaleCode, ...mmLaunchBreakBigAgeCode, ...mmHolderRecent4NoGrowthCode, ...mmHolderFastDrawdownReboundCode, ...highHoldGap90Code, ...highHoldLaunchMcapDumpCode, ...mmHolderRecent4WeakCode, ...mmTop2BundleHoldLowCode, ...mmMachineNetBuyHeavyCode, ...mmEarlyRealHoldersThinCode, ...highHoldSellTickHeavyCode, ...highHoldAct90HeavyCode, ...mmRegBlkNetBuyWeakCode, ...mmRegAct15sOverheatedCode, ...mmRegPostGapBuyThinCode, ...mmEarlyWaveCrowdCode, ...mmEarlyFirstBlockPumpCode, ...mmEarlyWeakMomentumCode, ...mmEarlyNeverDippedFloorCode, ...mmEarlyLowBlockNetBuyCode, ...mmEarlyHoldersCrowdedCode, ...highHoldAnchorWhaleBuyCode, ...mmLateWeakReboundPitCode, ...highHoldNetBuyNegativeCode, ...mmEarlyPostPeakLiqHighCode, ...mmEarlyMicroBundleSingleCode, ...mmRegEffectiveBuyersThinCode, ...mmEarlyBlockLiqUniformCode, ...mmEarlyFirstBlockShareHighCode, ...highHoldSybilClusterOverhangCode, ...highHoldBlockLiquidityHeavyCode];'));
   assert.ok(fp.includes('highHoldThinRoundtrip, highHoldThinTurnover, highHoldMa60DeepFall, highHoldNearPeakHighCap, highHoldHolderShrink, mmThinMainBlocks, mmTailQuiet, mmLowBlockLiquidity, mmMicroBundleStreak, mmFirstBlockSmallBundle, mmUniformBuyAmount, mmDevPartialSell, mmNoBuyerAfterFirstWave, mmRecentBlockRise, mmPostPeakDry, mmFirstBigBuyBlocks, mmFirstBigBuyStale, mmLaunchBreakBigAge, mmHolderRecent4NoGrowth, mmHolderFastDrawdownRebound, highHoldGap90, highHoldLaunchMcapDump, mmHolderRecent4Weak, mmTop2BundleHoldLow, mmMachineNetBuyHeavy, mmEarlyRealHoldersThin, highHoldSellTickHeavy, highHoldAct90Heavy, mmRegBlkNetBuyWeak, mmRegAct15sOverheated, mmRegPostGapBuyThin, mmEarlyWaveCrowd, mmEarlyFirstBlockPump, mmEarlyWeakMomentum, mmEarlyNeverDippedFloor, mmEarlyLowBlockNetBuy, mmEarlyHoldersCrowded, highHoldAnchorWhaleBuy, mmLateWeakReboundPit, highHoldNetBuyNegative, mmEarlyPostPeakLiqHigh, mmEarlyMicroBundleSingle, mmRegEffectiveBuyersThin, mmEarlyBlockLiqUniform, mmEarlyFirstBlockShareHigh, highHoldSybilClusterOverhang, highHoldBlockLiquidityHeavy, holderTrendLoss,'));
   const rsrc = fs.readFileSync(path.join(ROOT, 'src/market-analysis/point-type-router.js'), 'utf8');
-  assert.ok(/const POINT_TYPE_VERSION = 'PT289';/.test(rsrc) && /PT190=2026-12-16 T348/.test(rsrc) && /PT189=2026-12-16 T341 续二/.test(rsrc) && /PT188=2026-12-16 T345/.test(rsrc) && /PT187=2026-12-16 T344/.test(rsrc) && /PT186=2026-12-16 T339/.test(rsrc));
+  assert.ok(/const POINT_TYPE_VERSION = 'PT290';/.test(rsrc) && /PT190=2026-12-16 T348/.test(rsrc) && /PT189=2026-12-16 T341 续二/.test(rsrc) && /PT188=2026-12-16 T345/.test(rsrc) && /PT187=2026-12-16 T344/.test(rsrc) && /PT186=2026-12-16 T339/.test(rsrc));
 });
 check('G8 触发层零改动：高点站住臂 condition 全文不变，T344/T348/T349 四臂只在门层（policy.factorCheckArmActivate 末位）', () => {
   assert.ok(!ENTRY.condition.includes('exactRoundTripSellSharePct') && !ENTRY.condition.includes('crossWalletExactSellCount'));
@@ -725,7 +725,7 @@ check('H3 真 policy 经门层：<-15 拒 reason=high_hold_ma60_deep_fall；>=-1
     assert.deepStrictEqual(triple(r, ARM_H), [false, true, false], `priceMa60SlopePct=${v}`);
   }
   const rAll = viaReg(ENTRY.policy, { postPeakLiqPct: 5, athVsLaunchPct: 150, relTrades60s: 10, maxTickGapSec: 400, secSinceLastLongTickGap: 0, chg60Pct: 30, priceVsMean180Pct: 20, exactRoundTripSellSharePct: 70, crossWalletExactSellCount: 3, actAvgTradeBnb: 0.01, marketAvgTradeBnb10m: 0.1, marketCap: 15, actTotalBnb60s: 0.2, priceMa60SlopePct: -20 });
-  assert.deepStrictEqual([rAll.pass, rAll.reason, rAll.arms], [false, ARM_A, [ARM_A, ARM_B, ARM_C, ARM_D, ARM_F, ARM_G, ARM_H]]);
+  assert.deepStrictEqual([rAll.pass, rAll.reason, rAll.arms], [false, ARM_A, [ARM_A, ARM_B, ARM_D, ARM_F, ARM_G, ARM_H]]);
   const rOnlyH = viaReg(ENTRY.policy, { priceMa60SlopePct: -10, chg60Pct: 5 });
   assert.deepStrictEqual([rOnlyH.pass, rOnlyH.reason], [true, null]);
 });
@@ -751,7 +751,7 @@ check('H5 前端镜像 + 模板 ?v=476 + 源码锁（导出 / 激活清单末位
   assert.ok(fp.includes('...highHoldMa60DeepFallCode, ...highHoldNearPeakHighCapCode, ...highHoldHolderShrinkCode, ...mmThinMainBlocksCode, ...mmTailQuietCode, ...mmLowBlockLiquidityCode, ...mmMicroBundleStreakCode, ...mmFirstBlockSmallBundleCode, ...mmUniformBuyAmountCode, ...mmDevPartialSellCode, ...mmNoBuyerAfterFirstWaveCode, ...mmRecentBlockRiseCode, ...mmPostPeakDryCode, ...mmFirstBigBuyBlocksCode, ...mmFirstBigBuyStaleCode, ...mmLaunchBreakBigAgeCode, ...mmHolderRecent4NoGrowthCode, ...mmHolderFastDrawdownReboundCode, ...highHoldGap90Code, ...highHoldLaunchMcapDumpCode, ...mmHolderRecent4WeakCode, ...mmTop2BundleHoldLowCode, ...mmMachineNetBuyHeavyCode, ...mmEarlyRealHoldersThinCode, ...highHoldSellTickHeavyCode, ...highHoldAct90HeavyCode, ...mmRegBlkNetBuyWeakCode, ...mmRegAct15sOverheatedCode, ...mmRegPostGapBuyThinCode, ...mmEarlyWaveCrowdCode, ...mmEarlyFirstBlockPumpCode, ...mmEarlyWeakMomentumCode, ...mmEarlyNeverDippedFloorCode, ...mmEarlyLowBlockNetBuyCode, ...mmEarlyHoldersCrowdedCode, ...highHoldAnchorWhaleBuyCode, ...mmLateWeakReboundPitCode, ...highHoldNetBuyNegativeCode, ...mmEarlyPostPeakLiqHighCode, ...mmEarlyMicroBundleSingleCode, ...mmRegEffectiveBuyersThinCode, ...mmEarlyBlockLiqUniformCode, ...mmEarlyFirstBlockShareHighCode, ...highHoldSybilClusterOverhangCode, ...highHoldBlockLiquidityHeavyCode];') && fp.includes('highHoldMa60DeepFall, highHoldNearPeakHighCap, highHoldHolderShrink, mmThinMainBlocks, mmTailQuiet, mmLowBlockLiquidity, mmMicroBundleStreak, mmFirstBlockSmallBundle, mmUniformBuyAmount, mmDevPartialSell, mmNoBuyerAfterFirstWave, mmRecentBlockRise, mmPostPeakDry, mmFirstBigBuyBlocks, mmFirstBigBuyStale, mmLaunchBreakBigAge, mmHolderRecent4NoGrowth, mmHolderFastDrawdownRebound, highHoldGap90, highHoldLaunchMcapDump, mmHolderRecent4Weak, mmTop2BundleHoldLow, mmMachineNetBuyHeavy, mmEarlyRealHoldersThin, highHoldSellTickHeavy, highHoldAct90Heavy, mmRegBlkNetBuyWeak, mmRegAct15sOverheated, mmRegPostGapBuyThin, mmEarlyWaveCrowd, mmEarlyFirstBlockPump, mmEarlyWeakMomentum, mmEarlyNeverDippedFloor, mmEarlyLowBlockNetBuy, mmEarlyHoldersCrowded, highHoldAnchorWhaleBuy, mmLateWeakReboundPit, highHoldNetBuyNegative, mmEarlyPostPeakLiqHigh, mmEarlyMicroBundleSingle, mmRegEffectiveBuyersThin, mmEarlyBlockLiqUniform, mmEarlyFirstBlockShareHigh, highHoldSybilClusterOverhang, highHoldBlockLiquidityHeavy, holderTrendLoss,'));
   assert.ok(fp.includes("high_hold_ma60_deep_fall: 'entry',"));
   const rsrc = fs.readFileSync(path.join(ROOT, 'src/market-analysis/point-type-router.js'), 'utf8');
-  assert.ok(/const POINT_TYPE_VERSION = 'PT289';/.test(rsrc) && /PT190=2026-12-16 T348/.test(rsrc));
+  assert.ok(/const POINT_TYPE_VERSION = 'PT290';/.test(rsrc) && /PT190=2026-12-16 T348/.test(rsrc));
   assert.ok(rsrc.includes("'high_hold_thin_turnover', 'high_hold_ma60_deep_fall', 'high_hold_near_peak_high_cap', 'high_hold_holder_shrink', 'high_hold_gap90', 'high_hold_launch_mcap_dump', 'high_hold_sell_tick_heavy', 'high_hold_act90_heavy', 'high_hold_anchor_whale_buy', 'high_hold_net_buy_negative', 'high_hold_sybil_cluster_overhang'],"));
   assert.ok(!ENTRY.condition.includes('priceMa60SlopePct'));
   assert.deepStrictEqual(ENTRY.policy.factorCheckArmActivate[ENTRY.policy.factorCheckArmActivate.length - 7], ARM_J);
@@ -800,7 +800,7 @@ check('I4 真 policy 经门层：命中拒 reason=high_hold_near_peak_high_cap�
   }
   // 其它臂全命中时 A 先拒；仅本臂命中时本臂领拒
   const rAll = viaReg(ENTRY.policy, { postPeakLiqPct: 5, athVsLaunchPct: 150, relTrades60s: 10, maxTickGapSec: 400, secSinceLastLongTickGap: 0, chg60Pct: 30, priceVsMean180Pct: 20, exactRoundTripSellSharePct: 70, crossWalletExactSellCount: 3, actAvgTradeBnb: 0.01, marketAvgTradeBnb10m: 0.1, marketCap: 24.35, actTotalBnb60s: 0.2, priceMa60SlopePct: -20, mcapFromPeakPct: 15.5 });
-  assert.deepStrictEqual([rAll.pass, rAll.reason, rAll.arms], [false, ARM_A, [ARM_A, ARM_B, ARM_C, ARM_D, ARM_F, ARM_G, ARM_H, ARM_I]]);
+  assert.deepStrictEqual([rAll.pass, rAll.reason, rAll.arms], [false, ARM_A, [ARM_A, ARM_B, ARM_D, ARM_F, ARM_G, ARM_H, ARM_I]]);
   const rBoth = viaReg(ENTRY.policy, { marketCap: 24.35, mcapFromPeakPct: 15.5, priceMa60SlopePct: -20 });
   assert.deepStrictEqual([rBoth.pass, rBoth.reason, rBoth.arms], [false, ARM_H, [ARM_H, ARM_I]]);
 });
@@ -836,7 +836,7 @@ check('I7 前端镜像 + 模板 ?v=476 + 源码锁（导出 / 激活清单末位
   assert.ok(fp.includes('...highHoldNearPeakHighCapCode, ...highHoldHolderShrinkCode, ...mmThinMainBlocksCode, ...mmTailQuietCode, ...mmLowBlockLiquidityCode, ...mmMicroBundleStreakCode, ...mmFirstBlockSmallBundleCode, ...mmUniformBuyAmountCode, ...mmDevPartialSellCode, ...mmNoBuyerAfterFirstWaveCode, ...mmRecentBlockRiseCode, ...mmPostPeakDryCode, ...mmFirstBigBuyBlocksCode, ...mmFirstBigBuyStaleCode, ...mmLaunchBreakBigAgeCode, ...mmHolderRecent4NoGrowthCode, ...mmHolderFastDrawdownReboundCode, ...highHoldGap90Code, ...highHoldLaunchMcapDumpCode, ...mmHolderRecent4WeakCode, ...mmTop2BundleHoldLowCode, ...mmMachineNetBuyHeavyCode, ...mmEarlyRealHoldersThinCode, ...highHoldSellTickHeavyCode, ...highHoldAct90HeavyCode, ...mmRegBlkNetBuyWeakCode, ...mmRegAct15sOverheatedCode, ...mmRegPostGapBuyThinCode, ...mmEarlyWaveCrowdCode, ...mmEarlyFirstBlockPumpCode, ...mmEarlyWeakMomentumCode, ...mmEarlyNeverDippedFloorCode, ...mmEarlyLowBlockNetBuyCode, ...mmEarlyHoldersCrowdedCode, ...highHoldAnchorWhaleBuyCode, ...mmLateWeakReboundPitCode, ...highHoldNetBuyNegativeCode, ...mmEarlyPostPeakLiqHighCode, ...mmEarlyMicroBundleSingleCode, ...mmRegEffectiveBuyersThinCode, ...mmEarlyBlockLiqUniformCode, ...mmEarlyFirstBlockShareHighCode, ...highHoldSybilClusterOverhangCode, ...highHoldBlockLiquidityHeavyCode];') && fp.includes('highHoldNearPeakHighCap, highHoldHolderShrink, mmThinMainBlocks, mmTailQuiet, mmLowBlockLiquidity, mmMicroBundleStreak, mmFirstBlockSmallBundle, mmUniformBuyAmount, mmDevPartialSell, mmNoBuyerAfterFirstWave, mmRecentBlockRise, mmPostPeakDry, mmFirstBigBuyBlocks, mmFirstBigBuyStale, mmLaunchBreakBigAge, mmHolderRecent4NoGrowth, mmHolderFastDrawdownRebound, highHoldGap90, highHoldLaunchMcapDump, mmHolderRecent4Weak, mmTop2BundleHoldLow, mmMachineNetBuyHeavy, mmEarlyRealHoldersThin, highHoldSellTickHeavy, highHoldAct90Heavy, mmRegBlkNetBuyWeak, mmRegAct15sOverheated, mmRegPostGapBuyThin, mmEarlyWaveCrowd, mmEarlyFirstBlockPump, mmEarlyWeakMomentum, mmEarlyNeverDippedFloor, mmEarlyLowBlockNetBuy, mmEarlyHoldersCrowded, highHoldAnchorWhaleBuy, mmLateWeakReboundPit, highHoldNetBuyNegative, mmEarlyPostPeakLiqHigh, mmEarlyMicroBundleSingle, mmRegEffectiveBuyersThin, mmEarlyBlockLiqUniform, mmEarlyFirstBlockShareHigh, highHoldSybilClusterOverhang, highHoldBlockLiquidityHeavy, holderTrendLoss,'));
   assert.ok(fp.includes("high_hold_near_peak_high_cap: 'entry',"));
   const rsrc = fs.readFileSync(path.join(ROOT, 'src/market-analysis/point-type-router.js'), 'utf8');
-  assert.ok(/const POINT_TYPE_VERSION = 'PT289';/.test(rsrc) && /PT191=2026-12-16 T349/.test(rsrc));
+  assert.ok(/const POINT_TYPE_VERSION = 'PT290';/.test(rsrc) && /PT191=2026-12-16 T349/.test(rsrc));
   assert.ok(rsrc.includes("'high_hold_ma60_deep_fall', 'high_hold_near_peak_high_cap', 'high_hold_holder_shrink', 'high_hold_gap90', 'high_hold_launch_mcap_dump', 'high_hold_sell_tick_heavy', 'high_hold_act90_heavy', 'high_hold_anchor_whale_buy', 'high_hold_net_buy_negative', 'high_hold_sybil_cluster_overhang'],"));
   assert.ok(!ENTRY.condition.includes('mcapFromPeakPct'));
   assert.deepStrictEqual(ENTRY.policy.factorCheckArmActivate[ENTRY.policy.factorCheckArmActivate.length - 7], ARM_J);
@@ -937,7 +937,7 @@ check('J4 真 policy 经门层：命中拒 reason=high_hold_holder_shrink、三�
   // 其它 9 条全命中（trendFactors 注入）+ 本臂快照命中 → 仍由链序最前 ARM_A 领拒，arms 全列
   const snapAll = holderSnap({ peakHolders: 100, sells: 20 });
   const rAll = FP.evaluateFactorPreBuy(snapAll, { ...engineOpts(ENTRY.policy), trendFactors: { postPeakLiqPct: 5, athVsLaunchPct: 150, relTrades60s: 10, maxTickGapSec: 400, secSinceLastLongTickGap: 0, chg60Pct: 30, priceVsMean180Pct: 20, exactRoundTripSellSharePct: 70, crossWalletExactSellCount: 3, actAvgTradeBnb: 0.01, marketAvgTradeBnb10m: 0.1, marketCap: 24.35, actTotalBnb60s: 0.2, priceMa60SlopePct: -20, mcapFromPeakPct: 15.5 } });
-  assert.deepStrictEqual([rAll.pass, rAll.reason, rAll.arms], [false, ARM_A, [ARM_A, ARM_B, ARM_C, ARM_D, ARM_F, ARM_G, ARM_H, ARM_I, ARM_J]]);
+  assert.deepStrictEqual([rAll.pass, rAll.reason, rAll.arms], [false, ARM_A, [ARM_A, ARM_B, ARM_D, ARM_F, ARM_G, ARM_H, ARM_I, ARM_J]]);
   const rOnlyJ = evalHolder(hitSnap);
   assert.deepStrictEqual(rOnlyJ.arms, [ARM_J]);
 });
@@ -979,7 +979,7 @@ check('J7 ★hold 臂源锁（零 FA 新键）：快照 ticks 读取（非 trend
   assert.ok(fp.includes("id: 'high_hold_holder_shrink', label: '参与结构·峰后持币人数净减少',"));
   assert.ok(!/trendFactors[^;\n]*holderShrinkStats/.test(fp));
   const rsrc = fs.readFileSync(path.join(ROOT, 'src/market-analysis/point-type-router.js'), 'utf8');
-  assert.ok(/const POINT_TYPE_VERSION = 'PT289';/.test(rsrc) && /PT192=2026-12-16 T350/.test(rsrc));
+  assert.ok(/const POINT_TYPE_VERSION = 'PT290';/.test(rsrc) && /PT192=2026-12-16 T350/.test(rsrc));
   assert.ok(rsrc.includes("'high_hold_ma60_deep_fall', 'high_hold_near_peak_high_cap', 'high_hold_holder_shrink', 'high_hold_gap90', 'high_hold_launch_mcap_dump', 'high_hold_sell_tick_heavy', 'high_hold_act90_heavy', 'high_hold_anchor_whale_buy', 'high_hold_net_buy_negative', 'high_hold_sybil_cluster_overhang'],"));
   assert.ok(!ENTRY.condition.includes('holdersNow') && !ENTRY.condition.includes('holdersAtHigh'));
   assert.deepStrictEqual(ENTRY.policy.factorCheckArmActivate[ENTRY.policy.factorCheckArmActivate.length - 7], ARM_J);

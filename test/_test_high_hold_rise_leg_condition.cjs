@@ -23,21 +23,23 @@ const GOOD = {
   tokenAgeSec: 180, minMcap180s: 10, relTrades180s: 6, marketCap: 25,
   holdersExDust: 15, famousLifetimeBuyN: 2, smartLifetimeBuyN: 0, firstBlockBuySupplyPct: 28.99,
   maxBlockBuyWallets: 0, maxBlockBuyCircPct: 0, postSweepMedBlockBuyBnb: null,
-  actTotalBnb30s: 4.5, anchorTickIsBuy: 1, chg5Pct: 0, fallLegSec: 14.9, riseLegAmplPct: 7,
+  actTotalBnb30s: 4.5, anchorTickIsBuy: 1, chg5Pct: 0, fallLegSec: 14.9, riseLegAmplPct: 7, chg60Pct: 7.5,
 };
 const eff = PTR.effectivePointTypeActive({ [ID]: true });
 
 console.log('A. 判据 / 版本 / 两层同文');
 check('A1 版本 PT280 / FP140；HHR 判据末尾恰为 AND riseLegAmplPct >= 7；无 IS NULL 豁免', () => {
-  assert.strictEqual(PTR.POINT_TYPE_VERSION, 'PT289');
+  assert.strictEqual(PTR.POINT_TYPE_VERSION, 'PT290');
   assert.strictEqual(FP.FACTOR_PREBUY_VERSION, 'FP148');
-  assert.ok(ENTRY.condition.endsWith(' AND riseLegAmplPct >= 7'), ENTRY.condition);
+  assert.ok(ENTRY.condition.endsWith(' AND riseLegAmplPct >= 7 AND chg60Pct >= 0 AND chg60Pct <= 15'), ENTRY.condition);
   assert.ok(!ENTRY.condition.includes('riseLegAmplPct IS NULL'));
+  assert.ok(!ENTRY.condition.includes('chg60Pct IS NULL'));
 });
 check('A2 主包 P27 condition 与注册表逐字同文；触发层已含本子句', () => {
   assert.ok(L27);
   assert.strictEqual(L27.condition, ENTRY.condition);
   assert.ok(L27.condition.includes('riseLegAmplPct >= 7'));
+  assert.ok(L27.condition.includes('AND chg60Pct >= 0 AND chg60Pct <= 15'));
 });
 check('A3 FA 因子键含 riseLegAmplPct（既有键，无新 FA 键）', () => {
   const fa = new FA({ fourmemeWs: { maxTrackedTokens: 1000 }, maintainClassifierTracks: false }, null);
@@ -60,9 +62,17 @@ check('B2 classifyPointType（显式激活）：riseLegAmplPct=7 归 HHR；6.99 
   const noKey = { ...GOOD }; delete noKey.riseLegAmplPct;
   assert.strictEqual(PTR.classifyPointType(noKey, eff).type, 'normal');
   assert.strictEqual(PTR.classifyPointType(GOOD).type, 'normal');
+  assert.strictEqual(PTR.classifyPointType({ ...GOOD, chg60Pct: 0 }, eff).type, ID, 'chg60Pct=0 恰下轨归 HHR');
+  assert.strictEqual(PTR.classifyPointType({ ...GOOD, chg60Pct: 15 }, eff).type, ID, 'chg60Pct=15 恰上轨归 HHR');
+  assert.strictEqual(PTR.classifyPointType({ ...GOOD, chg60Pct: -0.01 }, eff).type, 'normal', '<0 不归 HHR');
+  assert.strictEqual(PTR.classifyPointType({ ...GOOD, chg60Pct: 15.01 }, eff).type, 'normal', '>15 不归 HHR');
+  assert.strictEqual(PTR.classifyPointType({ ...GOOD, chg60Pct: null }, eff).type, 'normal', 'null fail-closed');
+  const noChg60 = { ...GOOD }; delete noChg60.chg60Pct;
+  assert.strictEqual(PTR.classifyPointType(noChg60, eff).type, 'normal', '缺失 fail-closed');
 });
 check('B3 触发层/分类同一判据：HHR policy 仍只含既有 11 条显式激活臂（本改动不是新增 FP 门臂）', () => {
-  assert.strictEqual(ENTRY.policy.factorCheckArmActivate.length, 16);
+  assert.strictEqual(ENTRY.policy.factorCheckArmActivate.length, 15);
+  assert.ok(!ENTRY.policy.factorCheckArmActivate.includes('high_hold_60s_band'), 'band 已从 policy 移除（迁入判据/触发层）');
   assert.strictEqual(ENTRY.policy.factorCheckArmActivate[ENTRY.policy.factorCheckArmActivate.length - 1], 'high_hold_sybil_cluster_overhang');
   assert.strictEqual(ENTRY.policy.factorCheckArmActivate[ENTRY.policy.factorCheckArmActivate.length - 2], 'high_hold_net_buy_negative');
   assert.strictEqual(ENTRY.policy.factorCheckArmActivate[ENTRY.policy.factorCheckArmActivate.length - 3], 'high_hold_anchor_whale_buy');

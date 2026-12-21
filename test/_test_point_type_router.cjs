@@ -495,7 +495,7 @@ console.log('G. T242 实验级点位类型激活（2026-11-26 用户指令「将
     const SUB = { tokenAgeSec: 180, minMcap180s: 10, relTrades180s: 6, marketCap: 25, holdersExDust: 15,
       famousLifetimeBuyN: 2, smartLifetimeBuyN: 0, firstBlockBuySupplyPct: 28.99,
       maxBlockBuyWallets: 0, maxBlockBuyCircPct: 0, postSweepMedBlockBuyBnb: null,
-      actTotalBnb30s: 4.5, anchorTickIsBuy: 1, chg5Pct: 0, fallLegSec: 14.9, riseLegAmplPct: 7 };
+      actTotalBnb30s: 4.5, anchorTickIsBuy: 1, chg5Pct: 0, fallLegSec: 14.9, riseLegAmplPct: 7, chg60Pct: 7.5 };
     assert.strictEqual(classifyPointType(SUB).type, 'normal', '注册表缺省未激活');
     assert.strictEqual(classifyPointType(SUB, effectivePointTypeActive({ high_hold_retail: true })).type, 'high_hold_retail');
   });

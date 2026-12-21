@@ -38,7 +38,7 @@ const COND = 'tokenAgeSec >= 180 AND minMcap180s >= 10 AND relTrades180s >= 6 '
   + 'AND (maxBlockBuyWallets < 15 OR maxBlockBuyCircPct < 50 '
   + 'OR postSweepMedBlockBuyBnb > 0.027 OR postSweepMedBlockBuyBnb IS NULL) '
   + 'AND actTotalBnb30s <= 4.5 AND anchorTickIsBuy == 1 AND chg5Pct >= 0 '
-  + 'AND (fallLegSec < 15 OR fallLegSec IS NULL) AND riseLegAmplPct >= 7';
+  + 'AND (fallLegSec < 15 OR fallLegSec IS NULL) AND riseLegAmplPct >= 7 AND chg60Pct >= 0 AND chg60Pct <= 15';
 const NEW_FA_KEYS = ['minMcap180s', 'minCurVs180sPct', 'relTrades180s', 'minMcap300s', 'minCurVs300sPct'];
 const SWEEP_KEYS = ['maxBlockBuyWallets', 'postSweepMedBlockBuyBnb']; // T317 续四（PT168）
 const T0 = 1700000000000;
@@ -233,12 +233,12 @@ check('B1 条目存在 / active:false / label / 判据全文 / policy 全豁免+
   assert.strictEqual(ENTRY.condition, COND);
   assert.deepStrictEqual(ENTRY.policy, {
     factorCheckArms: 'skip',
-    factorCheckArmActivate: ['high_hold_peak_dry', 'high_hold_long_gap', 'high_hold_60s_band', 'high_hold_mean180_premium', 'high_hold_thin_roundtrip', 'high_hold_thin_turnover', 'high_hold_ma60_deep_fall', 'high_hold_near_peak_high_cap', 'high_hold_holder_shrink', 'high_hold_gap90', 'high_hold_launch_mcap_dump', 'high_hold_sell_tick_heavy', 'high_hold_act90_heavy', 'high_hold_anchor_whale_buy', 'high_hold_net_buy_negative', 'high_hold_sybil_cluster_overhang'],
+    factorCheckArmActivate: ['high_hold_peak_dry', 'high_hold_long_gap', 'high_hold_mean180_premium', 'high_hold_thin_roundtrip', 'high_hold_thin_turnover', 'high_hold_ma60_deep_fall', 'high_hold_near_peak_high_cap', 'high_hold_holder_shrink', 'high_hold_gap90', 'high_hold_launch_mcap_dump', 'high_hold_sell_tick_heavy', 'high_hold_act90_heavy', 'high_hold_anchor_whale_buy', 'high_hold_net_buy_negative', 'high_hold_sybil_cluster_overhang'],
     actFront: 'pass', cheatCheck: 'skip', buyPoint: 'stuffingOnly',
   });
 });
 check('B2 版本 PT175（PT169=本臂名单参与子句；PT171=T319 续二 mm_early_confirm；PT175=删 T315/T321 休眠类型）+ assertPointTypesValid 过 FA 真键集', () => {
-  assert.strictEqual(POINT_TYPE_VERSION, 'PT289');
+  assert.strictEqual(POINT_TYPE_VERSION, 'PT290');
   assertPointTypesValid([...mkFA().getFactorKeys()]);
 });
 
@@ -267,7 +267,7 @@ const GOOD = {
   holdersExDust: 15, famousLifetimeBuyN: 2, smartLifetimeBuyN: 0, firstBlockBuySupplyPct: 28.99,
   maxBlockBuyWallets: 0, maxBlockBuyCircPct: 0, postSweepMedBlockBuyBnb: null,
   actTotalBnb30s: 4.5,
-  anchorTickIsBuy: 1, chg5Pct: 0, fallLegSec: 14.9, riseLegAmplPct: 7,
+  anchorTickIsBuy: 1, chg5Pct: 0, fallLegSec: 14.9, riseLegAmplPct: 7, chg60Pct: 7.5,
 };
 check('D1 全线恰过（含 fallLegSec=0 / null、chg5Pct=0 持平、firstBlockBuySupplyPct=0 / 28.99）→ true', () => {
   assert.strictEqual(ev.evaluate(ast, GOOD), true);
@@ -278,6 +278,10 @@ check('D1 全线恰过（含 fallLegSec=0 / null、chg5Pct=0 持平、firstBlock
   assert.strictEqual(ev.evaluate(ast, { ...GOOD, chg5Pct: 12.5, marketCap: 15.9 }), true, '慢涨/急涨都放行（不封上涨动量）');
   assert.strictEqual(ev.evaluate(ast, { ...GOOD, riseLegAmplPct: 6.99 }), false, '上涨腿振幅 <7% 不归本类型');
   assert.strictEqual(ev.evaluate(ast, { ...GOOD, riseLegAmplPct: null }), false, '上涨腿振幅缺失/null 不归本类型');
+  // P-20261221-0635-band-migrate：band 迁入触发/判据（两层同文）——恰线 0 / 15 放行（闭区间）
+  assert.strictEqual(ev.evaluate(ast, { ...GOOD, chg60Pct: 0 }), true, 'chg60Pct=0 恰下轨放行');
+  assert.strictEqual(ev.evaluate(ast, { ...GOOD, chg60Pct: 15 }), true, 'chg60Pct=15 恰上轨放行');
+  assert.strictEqual(ev.evaluate(ast, { ...GOOD, chg60Pct: 14.89 }), true, '带内 14.89 放行');
   // T317 续二（PT166）：上限 16 → 25——16~25 B 的高位横住票重新可买（「市值这一刀等优化到最后再砍」）
   for (const mc of [16.01, 18, 20, 24.99, 25]) assert.strictEqual(ev.evaluate(ast, { ...GOOD, marketCap: mc }), true, `市值 ${mc} B 应放行`);
 });
@@ -301,6 +305,8 @@ check('D2 10 子句逐条破线 → 全部 false（含超上限 / 死尸零成�
     ['持续下跌腿 >=15s', { fallLegSec: 15 }],
     ['当前上涨腿振幅不足 7%', { riseLegAmplPct: 6.99 }],
     ['★捆绑块刷盘三条件同时成立（T317 续四：20 钱包块 ∧ 块钱包持仓 88% ∧ 块后每块买中位 0.01B）', { maxBlockBuyWallets: 20, maxBlockBuyCircPct: 88, postSweepMedBlockBuyBnb: 0.01 }],
+    ['★band 迁移：chg60Pct < 0（未站稳）', { chg60Pct: -0.01 }],
+    ['★band 迁移：chg60Pct > 15（急拉追高）', { chg60Pct: 15.01 }],
   ];
   for (const [desc, patch] of badCases) {
     assert.strictEqual(ev.evaluate(ast, { ...GOOD, ...patch }), false, desc);
@@ -308,6 +314,12 @@ check('D2 10 子句逐条破线 → 全部 false（含超上限 / 死尸零成�
 });
 check('D2b ★「急跌后已回稳」放行：30 秒前急跌 −12%，但近 5 秒已不跌 → 规则只看此刻（四窗该类 81 票 +14.1%，全场最好）', () => {
   assert.strictEqual(ev.evaluate(ast, { ...GOOD, chg30Pct: -12, chg10Pct: 0.8, chg5Pct: 0.3 }), true);
+});
+check('D2a ★band 迁移缺失语义：chg60Pct 缺失/undefined/null/NaN/字符串 → 条件恒 false（fail-closed，区别于旧门臂 fail-open）', () => {
+  for (const v of [undefined, null, NaN, Infinity, '5']) {
+    const f = { ...GOOD }; if (v === undefined) delete f.chg60Pct; else f.chg60Pct = v;
+    assert.strictEqual(ev.evaluate(ast, f), false, `chg60Pct=${String(v)} 必须 fail-closed`);
+  }
 });
 check('D2c ★T317 续三案源帧回归：引擎落库真实 fire 帧逐键转写——4 张首块暴拉票全拒 / 26% 档 3 张大赢家全留', () => {
   const mustReject = [
@@ -323,16 +335,16 @@ check('D2c ★T317 续三案源帧回归：引擎落库真实 fire 帧逐键转�
   ];
   for (const [name, f] of mustReject) {
     // （续六起显式给 famousLifetimeBuyN=1：本条只测首块子句；名单参与子句见 D5）
-    assert.strictEqual(ev.evaluate(ast, { ...f, famousLifetimeBuyN: 1, riseLegAmplPct: 10 }), false, `${name} 应被 firstBlockBuySupplyPct < 29 挡掉`);
+    assert.strictEqual(ev.evaluate(ast, { ...f, famousLifetimeBuyN: 1, riseLegAmplPct: 10, chg60Pct: 7.5 }), false, `${name} 应被 firstBlockBuySupplyPct < 29 挡掉`);
     // 事故现场反证：只把 firstBlockBuySupplyPct 改回 28.9 → 其余 9 子句全过（说明确实是本子句挡住）
-    assert.strictEqual(ev.evaluate(ast, { ...f, famousLifetimeBuyN: 1, riseLegAmplPct: 10, firstBlockBuySupplyPct: 28.9 }), true, `${name} 其余子句应全过`);
+    assert.strictEqual(ev.evaluate(ast, { ...f, famousLifetimeBuyN: 1, riseLegAmplPct: 10, chg60Pct: 7.5, firstBlockBuySupplyPct: 28.9 }), true, `${name} 其余子句应全过`);
   }
   for (const [name, f] of mustKeep) {
-    assert.strictEqual(ev.evaluate(ast, { ...f, famousLifetimeBuyN: 1, riseLegAmplPct: 10 }), true, `${name}（26% 档大赢家）必须保留`);
+    assert.strictEqual(ev.evaluate(ast, { ...f, famousLifetimeBuyN: 1, riseLegAmplPct: 10, chg60Pct: 7.5 }), true, `${name}（26% 档大赢家）必须保留`);
   }
 });
 check('D3 除 fallLegSec 外任意关键因子 null → fail-closed false', () => {
-  for (const k of ['tokenAgeSec', 'minMcap180s', 'relTrades180s', 'marketCap', 'holdersExDust', 'famousLifetimeBuyN', 'firstBlockBuySupplyPct', 'actTotalBnb30s', 'anchorTickIsBuy', 'chg5Pct', 'riseLegAmplPct']) {
+  for (const k of ['tokenAgeSec', 'minMcap180s', 'relTrades180s', 'marketCap', 'holdersExDust', 'famousLifetimeBuyN', 'firstBlockBuySupplyPct', 'actTotalBnb30s', 'anchorTickIsBuy', 'chg5Pct', 'riseLegAmplPct', 'chg60Pct']) {
     assert.strictEqual(ev.evaluate(ast, { ...GOOD, [k]: null }), false, `${k}=null 必须为 false`);
   }
 });
@@ -422,9 +434,9 @@ check('D5d ★案源读数回归（182 引擎 fire 帧）：danking / PQSH（0/0
     ['暴力雪球 +136%（1 / 3）', { famousLifetimeBuyN: 1, smartLifetimeBuyN: 3 }],
   ];
   for (const [name, f] of rej) {
-    assert.strictEqual(ev.evaluate(ast, { riseLegAmplPct: 10, ...f }), false, `${name} 应被名单参与子句拒`);
+    assert.strictEqual(ev.evaluate(ast, { riseLegAmplPct: 10, chg60Pct: 7.5, ...f }), false, `${name} 应被名单参与子句拒`);
     // 事故现场反证：只补上名单参与 → 其余子句全过（说明确实是本子句挡住）
-    assert.strictEqual(ev.evaluate(ast, { riseLegAmplPct: 10, ...f, famousLifetimeBuyN: 1 }), true, `${name} 其余子句应全过`);
+    assert.strictEqual(ev.evaluate(ast, { riseLegAmplPct: 10, chg60Pct: 7.5, ...f, famousLifetimeBuyN: 1 }), true, `${name} 其余子句应全过`);
   }
   for (const [name, f] of keep) assert.strictEqual(ev.evaluate(partAst, { ...GOOD, ...f }), true, `${name} 子句放行`);
   // 如实留档：最差 25 名里零参与只有 3 张——本子句不解决那 22 张有参与的亏票

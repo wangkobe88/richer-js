@@ -1305,7 +1305,7 @@ const _SUBSET_FAST_KEY_LIST = [
     'anchor15sMaxBuyBnb', 'anchorTickIsBuy', 'athVsFloorPct', 'athVsLaunchPct', 'bigBuyersCount',
     'bigBuyersHeldDust', 'blockGapLe1Pct16', 'blockGapLe1Pct64', 'boughtByPointType',
     'bundle2WalletBnbSharePct', 'bundle2WalletBnbShareWinPct', 'bundle2WalletBnbShareWin32Pct', 'bundleBlockDensityPct', 'buyCount', 'buyVolumeBnb', 'buyWallets',
-    'cheatCrewBuyBnb', 'chg10Pct', 'chg30Pct', 'chg5Pct', 'currentPrice', 'currentPriceBnb',
+    'cheatCrewBuyBnb', 'chg10Pct', 'chg30Pct', 'chg5Pct', 'chg60Pct', 'currentPrice', 'currentPriceBnb',
     'currentVsFloorPct', 'currentVsLaunchPct', 'devHoldSupplyPct', 'devSelfBuySupplyPct',
     'drawdownFromHighest', 'earlyReturn', 'entryActTotalBnb30s', 'entryBundleBuyClusters',
     'entryBundlePairGapSec', 'entryWeakZhuangShape', 'fallLegSec', 'famousBuySharePct',
@@ -8586,6 +8586,7 @@ class FourMemeFactorAggregator extends EventEmitter {
         if (need('chg5Pct')) factors.chg5Pct = _chgOfWindow(state._relPriceTrend, 5);
         if (need('chg10Pct')) factors.chg10Pct = _chgOfWindow(state._relPriceTrend, 10);
         if (need('chg30Pct')) factors.chg30Pct = _chgOfWindow(state._relPriceTrend, 30);
+        if (need('chg60Pct')) factors.chg60Pct = _chgOfWindow(state._relPriceTrend, 60);
         if (need('priceMa60SlopePct')) factors.priceMa60SlopePct = _priceMaSlopeOf(state._relPriceTrend);
         if (need('minMaxBlockSpan')) factors.minMaxBlockSpan = this._blockRiseLegFactors(state).minMaxBlockSpan;
         if (needAny(_TREND_COG_FACTOR_KEYS)) {
