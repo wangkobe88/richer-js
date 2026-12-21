@@ -1,6 +1,6 @@
 #!/usr/bin/env node
 'use strict';
-// T446 做市买点帧门·小额多钱包买入块占比过高臂 mm_small_bundle_share_high（FP156 / PT298）零 DB 零网络单测
+// T446 做市买点帧门·小额多钱包买入块占比过高臂 mm_small_bundle_share_high（FP157 / PT299）零 DB 零网络单测
 //
 // 用户原话（2026-12-21，看完 T443-ctl 五窗 ≥5 钱包口径 (80,100] 12 张信号页后）：
 //   「把占比超过 6 成的全部干掉，可以豁免有大额参与的票」；豁免口径选「单笔≥0.5 且 top1≤20%」。
@@ -97,16 +97,16 @@ const viaReg = (policy, tf) => FP.evaluateFactorPreBuy(cleanSnapshot(), { ...eng
 
 console.log('A. 纯函数真值表 + 版本与注册');
 const arm = FP.armMmSmallBundleShareHigh;
-check('A1 版本 FP156 / PT298；常量 60 / 0.5 / 20；注册：显式激活臂集倒数第三（T448/C1 之后）、门码 [本臂]、门码总数 93、类别=参与结构', () => {  assert.strictEqual(FP.FACTOR_PREBUY_VERSION, 'FP156');
-  assert.strictEqual(R.POINT_TYPE_VERSION, 'PT298');
+check('A1 版本 FP157 / PT299；常量 60 / 0.5 / 20；注册：显式激活臂集倒数第三（T448/C1 之后）、门码 [本臂]、门码总数 93、类别=参与结构', () => {  assert.strictEqual(FP.FACTOR_PREBUY_VERSION, 'FP157');
+  assert.strictEqual(R.POINT_TYPE_VERSION, 'PT299');
   assert.strictEqual(FP.MM_SMALL_BUNDLE_SHARE_HIGH_MIN_SHARE_PCT, 60);
   assert.strictEqual(FP.MM_SMALL_BUNDLE_SHARE_HIGH_EXEMPT_MIN_SINGLE_BNB, 0.5);
   assert.strictEqual(FP.MM_SMALL_BUNDLE_SHARE_HIGH_EXEMPT_MAX_TOP1_PCT, 20);
   assert.ok(FP.ACTIVATION_ONLY_ARM_CODES.has(ARM));
-  assert.strictEqual([...FP.ACTIVATION_ONLY_ARM_CODES].slice(-3)[0], ARM);
+  assert.strictEqual([...FP.ACTIVATION_ONLY_ARM_CODES].slice(-(5))[0], ARM);
   assert.deepStrictEqual(FP.GATE_ARM_CODES[ARM], [ARM]);
-  assert.strictEqual(Object.keys(FP.GATE_ARM_CODES).length, 93);
-  assert.strictEqual(Object.keys(FP.GATE_ARM_CODES).slice(-3)[0], ARM);
+  assert.strictEqual(Object.keys(FP.GATE_ARM_CODES).length, 95);
+  assert.strictEqual(Object.keys(FP.GATE_ARM_CODES).slice(-(5))[0], ARM);
   assert.strictEqual(FP.factorGateCategory(ARM), 'participation');
   assert.strictEqual(FP.FACTOR_GATE_CATEGORY_BY_ID[ARM], 'participation');
 });
@@ -299,10 +299,10 @@ console.log('D. 门行 / 文案 / 镜像 / 接线源码锁');
 check('D1 门行倒数第三=本臂（mm_early_huge_block_buy 之后、T448/C1 之前）；label / value / line 写明键与阈值；豁免留痕；类别=参与结构', () => {
   const r = viaReg(pol('mm_early_organic_momentum'), { [KEY]: 70.59, [SINGLE]: 0.3553, [TOP1]: 12.7 });
   const ids = r.gates.map((g) => g.id);
-  assert.strictEqual(ids[ids.length - 3], ARM);
-  assert.strictEqual(ids[ids.length - 4], 'mm_early_huge_block_buy');
-  assert.strictEqual(ids[ids.length - 2], 'mm_post_peak_small_buy_dominant');
-  assert.strictEqual(ids[ids.length - 1], 'epr_gmgn_crowd_high');
+  assert.strictEqual(ids[ids.length - (5)], ARM);
+  assert.strictEqual(ids[ids.length - (6)], 'mm_early_huge_block_buy');
+  assert.strictEqual(ids[ids.length - (4)], 'mm_post_peak_small_buy_dominant');
+  assert.strictEqual(ids[ids.length - (3)], 'epr_gmgn_crowd_high');
   const g = row(r);
   assert.strictEqual(g.label, '参与结构·小额多钱包买入块占比过高');
   assert.ok(g.value.includes('70.59%') && g.value.includes('0.3553B') && g.value.includes('12.7%'), g.value);
@@ -335,18 +335,18 @@ check('D3 接线源码锁：FA 常量/状态/写点/读点/普通键；FP 常量
   assert.ok(fa.includes('smallBundle5WalletBuyerSharePct: _smallBundle5WalletBuyerSharePct,'));
   assert.ok(fa.includes('maxSingleBuyTickBnb: _maxSingleBuyTickBnb,'));
   const fp = fs.readFileSync(path.join(__dirname, '..', 'src', 'market-analysis', 'factor-pre-buy-check.js'), 'utf8');
-  assert.ok(fp.includes("const FACTOR_PREBUY_VERSION = 'FP156';"));
+  assert.ok(fp.includes("const FACTOR_PREBUY_VERSION = 'FP157';"));
   assert.ok(fp.includes('const MM_SMALL_BUNDLE_SHARE_HIGH_MIN_SHARE_PCT = 60;'));
   assert.ok(fp.includes('const MM_SMALL_BUNDLE_SHARE_HIGH_EXEMPT_MIN_SINGLE_BNB = 0.5;'));
   assert.ok(fp.includes('const MM_SMALL_BUNDLE_SHARE_HIGH_EXEMPT_MAX_TOP1_PCT = 20;'));
   assert.ok(fp.includes('function armMmSmallBundleShareHigh(tf)'));
   assert.ok(fp.includes("id: 'mm_small_bundle_share_high', label: '参与结构·小额多钱包买入块占比过高',"));
   assert.ok(fp.includes("mm_small_bundle_share_high: 'participation'") && fp.includes("mm_small_bundle_share_high: ['mm_small_bundle_share_high']"));
-  assert.ok(fp.includes('...mmEarlySameWalletRoundtripCode, ...mmEarlyHugeBlockBuyCode, ...mmSmallBundleShareHighCode, ...mmPostPeakSmallBuyDominantCode, ...eprGmgnCrowdHighCode];'), 'onlyHits 接线');
-  assert.ok(fp.includes('mmEarlySameWalletRoundtrip, mmEarlyHugeBlockBuy, mmSmallBundleShareHigh, mmPostPeakSmallBuyDominant, eprGmgnCrowdHigh, holderTrendLoss,'), 'buildFactorGates 接线');
+  assert.ok(fp.includes('...mmEarlySameWalletRoundtripCode, ...mmEarlyHugeBlockBuyCode, ...mmSmallBundleShareHighCode, ...mmPostPeakSmallBuyDominantCode, ...eprGmgnCrowdHighCode, ...eprLaunchBelow200Code, ...eprLaunchAbove450Code];'), 'onlyHits 接线');
+  assert.ok(fp.includes('mmEarlySameWalletRoundtrip, mmEarlyHugeBlockBuy, mmSmallBundleShareHigh, mmPostPeakSmallBuyDominant, eprGmgnCrowdHigh, eprLaunchBelow200, eprLaunchAbove450, holderTrendLoss,'), 'buildFactorGates 接线');
   assert.ok(fp.includes('MM_SMALL_BUNDLE_SHARE_HIGH_MIN_SHARE_PCT, MM_SMALL_BUNDLE_SHARE_HIGH_EXEMPT_MIN_SINGLE_BNB, MM_SMALL_BUNDLE_SHARE_HIGH_EXEMPT_MAX_TOP1_PCT, armMmSmallBundleShareHigh,'), '导出');
   const rsrc = fs.readFileSync(path.join(__dirname, '..', 'src', 'market-analysis', 'point-type-router.js'), 'utf8');
-  assert.ok(/const POINT_TYPE_VERSION = 'PT298';/.test(rsrc));
+  assert.ok(/const POINT_TYPE_VERSION = 'PT299';/.test(rsrc));
   assert.strictEqual((rsrc.match(/'mm_small_bundle_share_high'/g) || []).length, 7, '注册表做市系七类型各 1 处（含停用 low_pit 与 rhythm 同组）');
 });
 
