@@ -1,6 +1,6 @@
 #!/usr/bin/env node
 'use strict';
-// T430：做市买点帧门·早买真实持币者过少臂 mm_early_real_holders_thin（FP147 / PT287）零 DB 零网络单测
+// T430：做市买点帧门·早买真实持币者过少臂 mm_early_real_holders_thin（FP148 / PT287）零 DB 零网络单测
 // 判据 = FA 既有键 holdersExSybil <= 9（净持仓钱包数剔除 sybil 大簇正净持仓钱包后的真实持币人数）→ 拒；
 //   键缺席 / 非有限数 fail-open；显式激活臂，仅 mm_early_confirm 激活。
 const assert = require('assert');
@@ -38,8 +38,8 @@ const triple = (r) => { const g = row(r); return [g.hit, g.activated, g.blocked]
 const viaReg = (policy, tf) => FP.evaluateFactorPreBuy(cleanSnapshot(), { armAllow: policy.factorCheckArmActivate, armExempt: policy.factorCheckArmExempt, trendFactors: tf });
 
 console.log('A. 纯函数真值表 + 版本与注册');
-check('A1 版本 FP147 / PT287；常量 9；显式激活臂集/门码表/类别/确认帧补门不跳过', () => {
-  assert.strictEqual(FP.FACTOR_PREBUY_VERSION, 'FP147');
+check('A1 版本 FP148 / PT287；常量 9；显式激活臂集/门码表/类别/确认帧补门不跳过', () => {
+  assert.strictEqual(FP.FACTOR_PREBUY_VERSION, 'FP148');
   assert.strictEqual(PTR.POINT_TYPE_VERSION, 'PT288');
   assert.strictEqual(FP.MM_EARLY_REAL_HOLDERS_THIN_MAX, 9);
   assert.strictEqual(typeof FP.armMmEarlyRealHoldersThin, 'function');
@@ -117,7 +117,7 @@ check('C2 门行 label / value / line / category；缺席值如实「—」；�
 console.log('D. 接线源码锁');
 check('D1 因子门源码：臂函数 / 评估调用 / onlyHits / buildFactorGates / 门行 / 导出', () => {
   const fp = fs.readFileSync(path.join(ROOT, 'src', 'market-analysis', 'factor-pre-buy-check.js'), 'utf8');
-  assert.ok(fp.includes("const FACTOR_PREBUY_VERSION = 'FP147';") && fp.includes('T430'));
+  assert.ok(fp.includes("const FACTOR_PREBUY_VERSION = 'FP148';") && fp.includes('T430'));
   assert.ok(fp.includes('function armMmEarlyRealHoldersThin(tf)'));
   assert.ok(fp.includes("const mmEarlyRealHoldersThin = evalArm('mm_early_real_holders_thin', () => armMmEarlyRealHoldersThin(opts.trendFactors || null));"));
   assert.ok(fp.includes('...mmEarlyRealHoldersThinCode, ...highHoldSellTickHeavyCode, ...highHoldAct90HeavyCode, ...mmRegBlkNetBuyWeakCode, ...mmRegAct15sOverheatedCode, ...mmRegPostGapBuyThinCode, ...mmEarlyWaveCrowdCode, ...mmEarlyFirstBlockPumpCode, ...mmEarlyWeakMomentumCode, ...mmEarlyNeverDippedFloorCode, ...mmEarlyLowBlockNetBuyCode, ...mmEarlyHoldersCrowdedCode, ...highHoldAnchorWhaleBuyCode, ...mmLateWeakReboundPitCode, ...highHoldNetBuyNegativeCode, ...mmEarlyPostPeakLiqHighCode, ...mmEarlyMicroBundleSingleCode, ...mmRegEffectiveBuyersThinCode, ...mmEarlyBlockLiqUniformCode, ...mmEarlyFirstBlockShareHighCode, ...highHoldSybilClusterOverhangCode, ...highHoldBlockLiquidityHeavyCode];'));

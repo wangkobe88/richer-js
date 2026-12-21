@@ -1,6 +1,6 @@
 #!/usr/bin/env node
 'use strict';
-// loop-20261220-1355Z 臂单测（FP147 / PT287）：
+// loop-20261220-1355Z 臂单测（FP148 / PT287）：
 //   P-7 行为等价拆分后的 6 条独立原子臂（mm_early_wave_crowd / mm_early_first_block_pump /
 //   mm_early_weak_momentum / mm_early_never_dipped_floor / mm_early_low_block_net_buy / mm_early_holders_crowded）
 //   + high_hold_anchor_whale_buy（anchor15sMaxBuyBnb >= 0.2943118412427969）
@@ -42,8 +42,8 @@ function legacyBadEntryQuality(tf) {
     || (mv !== null && mv >= 59.83) || (nb !== null && nb <= 15.56) || (hd !== null && hd >= 24);
 }
 
-check('A1 版本 FP147 / PT287；6+2 臂登记（显式激活/门码/类别/导出）', () => {
-  assert.strictEqual(FP.FACTOR_PREBUY_VERSION, 'FP147');
+check('A1 版本 FP148 / PT287；6+2 臂登记（显式激活/门码/类别/导出）', () => {
+  assert.strictEqual(FP.FACTOR_PREBUY_VERSION, 'FP148');
   assert.strictEqual(PTR.POINT_TYPE_VERSION, 'PT288');
   for (const a of ARMS) {
     assert.ok(FP.ACTIVATION_ONLY_ARM_CODES.has(a), a + ' 显式激活');
@@ -190,7 +190,7 @@ check('D1 信号页镜像 / 模板版本 / 源码接线', () => {
   const html = fs.readFileSync(path.join(ROOT, 'src/web/templates/experiment_signals.html'), 'utf8');
   assert.ok(html.includes('/static/js/experiment_signals.js?v=502'));
   const fp = fs.readFileSync(path.join(ROOT, 'src/market-analysis/factor-pre-buy-check.js'), 'utf8');
-  assert.ok(fp.includes("const FACTOR_PREBUY_VERSION = 'FP147';"));
+  assert.ok(fp.includes("const FACTOR_PREBUY_VERSION = 'FP148';"));
   for (const fnName of ['armMmEarlyWaveCrowd', 'armMmEarlyFirstBlockPump', 'armMmEarlyWeakMomentum', 'armMmEarlyNeverDippedFloor', 'armMmEarlyLowBlockNetBuy', 'armMmEarlyHoldersCrowded']) assert.ok(fp.includes(`function ${fnName}(tf)`), '存在函数 ' + fnName);
   assert.ok(fp.includes('...mmEarlyWaveCrowdCode, ...mmEarlyFirstBlockPumpCode, ...mmEarlyWeakMomentumCode, ...mmEarlyNeverDippedFloorCode, ...mmEarlyLowBlockNetBuyCode, ...mmEarlyHoldersCrowdedCode, ...highHoldAnchorWhaleBuyCode, ...mmLateWeakReboundPitCode, ...highHoldNetBuyNegativeCode, ...mmEarlyPostPeakLiqHighCode, ...mmEarlyMicroBundleSingleCode, ...mmRegEffectiveBuyersThinCode, ...mmEarlyBlockLiqUniformCode, ...mmEarlyFirstBlockShareHighCode, ...highHoldSybilClusterOverhangCode, ...highHoldBlockLiquidityHeavyCode];'));
   assert.ok(fp.includes('mmEarlyWaveCrowd, mmEarlyFirstBlockPump, mmEarlyWeakMomentum, mmEarlyNeverDippedFloor, mmEarlyLowBlockNetBuy, mmEarlyHoldersCrowded, highHoldAnchorWhaleBuy, mmLateWeakReboundPit, highHoldNetBuyNegative, mmEarlyPostPeakLiqHigh, mmEarlyMicroBundleSingle, mmRegEffectiveBuyersThin, mmEarlyBlockLiqUniform, mmEarlyFirstBlockShareHigh, highHoldSybilClusterOverhang, highHoldBlockLiquidityHeavy, holderTrendLoss,'));
