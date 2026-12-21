@@ -261,9 +261,12 @@ function newRound(runDir, note) {
   state.iteration.current += 1;
   const now = new Date().toISOString();
   state.rounds = state.rounds || [];
-  state.rounds.push({ round: state.iteration.current, startedAt: now, note: note || '' });
+  const prevFinal = state.finalConclusion ? { text: state.finalConclusion.text, status: state.finalConclusion.status, recordedAt: state.finalConclusion.recordedAt } : null;
+  state.rounds.push({ round: state.iteration.current, startedAt: now, note: note || '', previousFinalConclusion: prevFinal });
   state.updatedAt = now;
   state.status = 'running';
+  // 新一轮开始必须清空上一轮 finalConclusion，否则 tick 会因旧结论继续保持 converged
+  state.finalConclusion = null;
   state.convergence = { converged: false, reason: null };
   atomicWriteJson(loopFile(runDir), state);
   return state;

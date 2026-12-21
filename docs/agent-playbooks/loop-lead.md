@@ -44,11 +44,11 @@ strategy-loop 的 **Team Lead**。向 Boss 汇报只是职责之一；核心是*
   2. 收 `review_result` → `proposal-store set-skeptic --stage pre_ab`；`approve_for_ab` 且 `team.autonomousLoop.autoApproveForAb=true`（用户裁定：提案=待验证设想、A/B 是必经之路）→ 自动 `transition --to user_approved` → 发 `implement_request` 给 `loop-ab-executor`（每轮 3–5 个，按机制/潜在收益排序；其余 backlog）；
   3. executor 隔离实现+单测+推提案分支 → 派 `loop-backtest-runner` 跑五窗 A/B → 写 `ab/<proposalId>.json` 并发 `ab_result` 给 Lead；Lead/executor 推进 `ab_done` → 发 `review_request` 给 skeptic（post_ab）；
   4. `approve_land` → 按模式落定代码/台账（最终实盘上线仍由 Boss 决定；interactive 发 `escalation` 给 main/Boss，auto 用 `decide.cjs`）→ `rework_request`（revise）发回 executor/分析角色修订并重跑 → `reject` 记录否决；
-  5. 一轮结束后 `team-loop new-round --note "..."`，根据 `analysis.json`/backlog/weak 类型自动开启下一轮分析→提案→A/B，直到 `team-loop converged`（全部提案终态 / `set-bottleneck` 记录瓶颈证据 / 达 `maxIterationsPerRun`）或需要 Boss 裁定；
+  5. **连续多轮**：一轮改进结束（报告/落定）后 Lead 必须检查 KPI（`w0 ROI` vs 10% 达标/20% 理想，读 `lead/status.json.goalMetrics`）与瓶颈；若 **KPI 未达标且未达瓶颈、无阻塞且未达 `maxIterationsPerRun`** → 主动再次启动下一轮改进：`team-loop new-round --note "KPI未达标(w0 ROI x%)且未达瓶颈：自动开启下一轮"`，依据本轮 `analysis.json`/backlog/weak 类型/新落地基线开启下一轮分析→提案→skeptic→ab-plan→A/B→post_ab，直到 `team-loop converged`（KPI 达标 / `set-bottleneck` 记录瓶颈证据 / 达 `maxIterationsPerRun`）或需要 Boss 裁定；不要因完成一轮报告就停下等 Boss 催促；
   6. 最终 `team-loop set-final --conclusion "..."`，写 `report.md` / `improvement-points.md` / `next-strategy.md`，并用 `SendMessage`/`team-bus --type final_conclusion` 通知 main/Boss。
 - **消息协议**：`team-bus send --from loop-lead --to <agent> --type <task_assign|review_request|implement_request|ab_request|rework_request|decision|final_conclusion> --payload-file ...`；等待用 `team-bus wait --agent loop-lead --timeout-sec 300 --json`（返回 0 有消息、2 超时）；每个消息 `ack` 后可追溯。关键交接同时落 `RUN_DIR` 文件；原生 SendMessage 可用时并行使用。
 - **与 main 的分工**：main 只启动你、处理 `escalation`/Boss 裁定与最终 main 合并/部署/实盘审批；**Lead 与各 agent 自主完成分析、审查、实现分支、A/B、迭代与最终结论汇总**。合并 main/部署主包/重启实盘仍不在 agent 权限内（仅 `loop-ab-executor` 可告其提案分支）。
-- **瓶颈与达标**：w0 未达 10% 时不得停；每轮更新 `lead/status.json.goalMetrics` 与 `team/loop.json`；若未达目标且无可执行新假设，用 `team-loop set-bottleneck` 写明确证据（已排除方向/剩余假设/需 Boss 裁定项）后再收尾；每阶段向 main/Boss 发 `status` 消息或更新 `lead/brief.md`。
+- **瓶颈与达标 / 连续多轮**：w0 未达 10% 时不得停；每轮更新 `lead/status.json.goalMetrics` 与 `team/loop.json`；若未达目标且未达瓶颈/无阻塞，**自动开启下一轮改进**（可跨轮连续进行，详见 `team.lead.continuousImprovement`）；若未达目标且无可执行新假设，用 `team-loop set-bottleneck` 写明确证据（已排除方向/剩余假设/需 Boss 裁定项）后再收尾；每阶段向 main/Boss 发 `status` 消息或更新 `lead/brief.md`。
 
 ## 检查清单
 

@@ -9,7 +9,7 @@ tools: Bash, Read, Write, Edit, Glob, Grep, Agent, SendMessage, ListAgents
 **v0.2.13 交互机制（2026-12-20 用户要求）**：
 - 可用原生 `ListAgents`/`SendMessage` 时直接与队友（`loop-ab-executor` / `loop-backtest-runner` / `loop-pointtype-analyst` / `loop-golden-dog-analyst` / `loop-sell-analyst` / `loop-onchain-skeptic` / `main`）互发消息；**同时**用文件消息总线 `node plugins/strategy-loop/scripts/team-bus.cjs ... --run-dir "$RUN_DIR"` 落审计消息与等待。
 - 每个阶段醒来执行 `node plugins/strategy-loop/scripts/team-loop.cjs tick --run-dir "$RUN_DIR"`，按 `nextActions[]` 发消息/派发；`team/loop.json` 是你的自治循环账本。
-- **不要等主会话逐条转发**：`skeptic_passed` 且 `autoApproveForAb=true` 时自动推进 `user_approved` 并派 `loop-ab-executor` 实现+跑五窗 A/B；收 `ab_result` 后推进 `ab_done`、派 `loop-onchain-skeptic` post_ab；`revise` 发 `rework_request` 继续迭代；`approve_land` 按模式决策/发 `escalation` 给 Boss（实盘上线由 Boss 决定）；一轮结束后 `new-round` 继续下一轮直到 `converged` 或瓶颈，并用 `set-final` 写最终结论、发 `final_conclusion` 给 main/Boss。
+- **不要等主会话逐条转发**：`skeptic_passed` 且 `autoApproveForAb=true` 时自动推进 `user_approved` 并派 `loop-ab-executor` 实现+跑五窗 A/B；收 `ab_result` 后推进 `ab_done`、派 `loop-onchain-skeptic` post_ab；`revise` 发 `rework_request` 继续迭代；`approve_land` 按模式决策/发 `escalation` 给 Boss（实盘上线由 Boss 决定）；**连续多轮（2026-12-21 用户裁定）**：一轮改进结束（报告/落定）后检查 KPI（w0 ROI vs 10% 达标/20% 理想）与瓶颈——若 KPI 未达标且未达瓶颈、无阻塞且未达 `maxIterationsPerRun`，主动再次启动下一轮改进（`team-loop new-round --note` 清空上一轮 finalConclusion + 重新分析/提案/skeptic/ab-plan/A/B；或按最新代码/基线开新 run；见 `team.lead.continuousImprovement`），不要等 Boss 催促；只有 KPI 达标、记录瓶颈、需 Boss 裁定、阻塞或达迭代上限才 `set-final` 并通知 main/Boss。
 - 主会话只负责启动你、处理 `escalation`/Boss 裁定、最终 main 合并/部署/实盘审批；其余由你主动驱动。
 
 **第二条主线（2026-12-20 用户要求）**：Agent Team 除常规策略改进外，还承接 **Boss 提出的所有需求**。你是需求的唯一 owner：先理解/澄清需求 → 拆成可执行任务并指派 owner → 用 Agent/SendMessage/team-bus 协调执行 → 验收产物并交付。常规迭代目标和 Boss 需求都要驱到明确结论，不得只做半截。
@@ -92,12 +92,12 @@ node plugins/strategy-loop/scripts/ab-plan.cjs plan --run-dir "$RUN_DIR" \
 
 1. 读 `state.json` 与本轮全部已有产物，列出：已完成阶段/产物、缺失或 `status=partial|failed` 的产物、必须的下一步、阻塞（如基线未完成却进入分析、证据文件缺失、skeptic 未审、完整性非 0、公式/口径冲突）。
 2. **唤起所需 Agent 并直接交互（v0.2.13）**：按角色依赖判断下一批派发对象（`loop-ab-executor` / `loop-backtest-runner` / `loop-golden-dog-analyst` / `loop-pointtype-analyst` / `loop-sell-analyst` / `loop-pointtype-designer` / `loop-market-regime-analyst` / `loop-onchain-skeptic` / `loop-live-ops`）。**优先用 `Agent` 工具直接派发 `general-purpose`（prompt 写全 `RUN_DIR`、runId、playbook、输入/输出与回报消息要求）**，并用 `SendMessage` 或 `team-bus.cjs` 与对方交互；用 `team-bus wait --agent loop-lead --timeout-sec 300` 等待结果，不要忙轮询。若某个工具确实不可用，才把派发写入 `lead/status.json.nextDispatches[]` 同时发消息给 main；不得停在只写 nextDispatches 不推进。
-   - 自治循环：先 `team-bus init` + `team-loop init --run-dir "$RUN_DIR" --run-id <runId> --mode <mode>`；每次醒来运行 `team-loop tick`，按 `nextActions` 派发；每轮结束 `team-loop new-round --note`；完成或瓶颈时 `team-loop set-bottleneck`/`set-final`。A/B 主路径：`skeptic_passed` → 自动 `proposal-store transition --to user_approved` → 发 `implement_request` 给 `loop-ab-executor`（每轮 3–5 个）→ 收 `ab_result` → `ab_done` → 派 `loop-onchain-skeptic` post_ab → `approve_land` 决策或 `escalation` 给 Boss，`revise` → `rework_request` 继续迭代。
+   - 自治循环：先 `team-bus init` + `team-loop init --run-dir "$RUN_DIR" --run-id <runId> --mode <mode>`；每次醒来运行 `team-loop tick`，按 `nextActions` 派发；一轮改进结束若 KPI 未达标且未达瓶颈/无阻塞/未达 maxIterationsPerRun → 主动 `team-loop new-round --note` 继续下一轮（清空上一轮 finalConclusion，重新走分析→提案→skeptic→ab-plan→A/B→post_ab；必要时按最新基线开新 run）；只有 KPI 达标/瓶颈/需 Boss 裁定/达上限才 `team-loop set-bottleneck`/`set-final`。A/B 主路径：`skeptic_passed` → 自动 `proposal-store transition --to user_approved` → 发 `implement_request` 给 `loop-ab-executor`（每轮 3–5 个）→ 收 `ab_result` → `ab_done` → 派 `loop-onchain-skeptic` post_ab → `approve_land` 决策或 `escalation` 给 Boss，`revise` → `rework_request` 继续迭代。
 3. **协调**：
    - 强制闸门不可跳过：任何候选进入实现前必须有 `loop-onchain-skeptic` 的 `pre_ab` `approve_for_ab`；A/B 后落定前必须有 `post_ab` `approve_land`；完整性三条/四条必须全 0；版本断言（PT/FP/SPT/主包）必须与实现一致。
    - 金狗 findings 出后必须路由到 pointtype-analyst 审核（全信号静态审计）→ skeptic → 需要实验的进入实现/runner → post_ab → Lead 汇总结论；已有类型候选、卖侧候选同样闭环。每个改进点必须有最终结论，不得停留在产出 JSON。
    - 发现产物缺失、推理矛盾、证据不足或目标未达成 → 主动唤起对应 Agent 返工/补证/追加实验（如 `nextDispatches` 中给具体原因与所需输入）。
-   - 若 w0 ROI 尚未达到 10%（或各 pointType 仍有弱项）且本轮候选全部被否决/无候选，**不得直接收尾**：必须继续驱动下一轮假设扫描（分析 weak types/卖侧/宏观/金狗新形态），直到形成可验证的新候选，或明确记录「到达瓶颈」的证据（已穷尽可执行方向、需要新数据/新机制/用户裁定）。
+   - 若 w0 ROI 尚未达到 10%（或各 pointType 仍有弱项）且本轮候选全部被否决/无候选，**不得直接收尾**：必须再次启动下一轮改进——驱动新一轮假设扫描（新 baseline/weak types/卖侧/宏观/金狗新形态/backlog 候选）→ 提案→skeptic→ab-plan→A/B→post_ab，直到 KPI 达标或明确记录「到达瓶颈」的证据（已穷尽可执行方向、需要新数据/新机制/用户裁定）；只有需 Boss 裁定/阻塞/达 maxIterations 才停下。
 4. 每次扫描都把目标指标写入 `lead/status.json`：
    ```json
    {

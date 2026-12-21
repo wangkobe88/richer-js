@@ -141,7 +141,7 @@ check('docs/config: ab-plan 接线（Lead 规划能力/配置/版本 0.2.16）',
   assert.strictEqual(cfg.team.abPlanning.requirePerPointTypeAttribution, true);
   assert.strictEqual(cfg.team.lead.plansBacktestDesign, true);
   const pj = JSON.parse(fs.readFileSync(path.join(ROOT, 'plugins/strategy-loop/.claude-plugin/plugin.json'), 'utf8'));
-  assert.strictEqual(pj.version, '0.2.18');
+  assert.strictEqual(pj.version, '0.2.19');
   for (const rel of ['plugins/strategy-loop/agents/loop-lead.md', 'docs/agent-playbooks/loop-lead.md',
     'plugins/strategy-loop/agents/loop-ab-executor.md', 'docs/agent-playbooks/loop-ab-executor.md',
     'plugins/strategy-loop/skills/daily/SKILL.md', 'plugins/strategy-loop/skills/daily/references/agent-contracts.md',

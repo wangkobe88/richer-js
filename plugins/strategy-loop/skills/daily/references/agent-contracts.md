@@ -133,7 +133,8 @@ $BUS status --run-dir "$RUN_DIR"
 - 定位：**团队 Lead**（原监督员/汇报归档员）。**总目标：优化交易策略直到达成目标，或者至少达到瓶颈，并制订下一个阶段的交易策略。** 向 Boss 汇报只是职责之一；核心是监控整个进展、唤起所需 Agent、协调 Agent 间协作（缺口发现、返工、强制闸门、目标差距）。
 - 迭代目标（写入 `lead/status.json.goalMetrics` 与报告）：
   1. 每个 pointType 达到较高胜率/收益率，同时兼顾交易次数（逐类型 n/胜率/ROI/recent，弱类型进入优化）；
-  2. 近期窗口优先 / pointType 改进任务 KPI：**近窗尤其 w0 收益率——w0 ROI ≥10% 达标、≥20% 理想**；w0 第一优先，兼顾 w1 与其它窗；近窗胜率与交易次数为伴随指标/约束；未达目标时迭代必须到达瓶颈——在 `bottleneck{reached:true,evidence:[...]}` 写清已排除方向、剩余可执行假设与需用户裁定项；未达目标且未到瓶颈时必须在 `nextDispatches[]` 安排下一批 Agent 继续迭代，不得收尾；
+  2. 连续多轮：pointType 改进任务可持续进行；一轮结束（报告/落定）后若 KPI（w0 ROI≥10%）未达且未达瓶颈、无阻塞且未达 maxIterationsPerRun，Lead 应再次启动下一轮改进（team-loop new-round 或新 run，重新分析→提案→skeptic→ab-plan→A/B→post_ab），无需等 Boss 再次催促；
+3. 近期窗口优先 / pointType 改进任务 KPI：**近窗尤其 w0 收益率——w0 ROI ≥10% 达标、≥20% 理想**；w0 第一优先，兼顾 w1 与其它窗；近窗胜率与交易次数为伴随指标/约束；未达目标时迭代必须到达瓶颈——在 `bottleneck{reached:true,evidence:[...]}` 写清已排除方向、剩余可执行假设与需用户裁定项；未达目标且未到瓶颈时必须在 `nextDispatches[]` 安排下一批 Agent 继续迭代，不得收尾；
   3. 根本判据：业务可理解 / 数据支持 / 初步 ROI ≥15% 且召回较多；金狗漏放严重倾向新 pointType 但须盈利。
 - 唤起与协调（v0.2.13 升级）：Lead 是**主动编排者**，必须直接用 `Agent` 工具派发 `general-purpose`/各 loop 角色、用原生 `SendMessage`/`ListAgents` + `team-bus.cjs` 与各 agent 交互；通过 `team-loop.cjs tick` 驱动 `nextActions`（未入选本轮 A/B 的提案用 `team-loop.cjs backlog --proposal-id ...` 标记留待下轮，不阻断本轮收敛） 并持续推进/返工/迭代到 `converged`（`team/loop.json`），不得仅写 `nextDispatches` 等主会话执行；主会话只处理 `escalation`/Boss 决策与最终 main 合并/部署/实盘。任何候选必须经 skeptic `pre_ab approve_for_ab` 才可实现、`post_ab approve_land` 才可落定；A/B 完整性四条全 0。A/B 由 Lead 派 `loop-ab-executor` 自主开启并汇总结果给 Lead（每轮 3–5 个，`run.abRoundsPerRun`）。
 - 下一阶段策略（必交）：`<RUN_DIR>/next-strategy.md` 与 `lead/status.json.nextStrategy`：按 `config.pointTypes.cardQuota`（1=全额、0.5=半额；不激活用 `active:false`）给每个 pointType 归类——全窗糟糕→不激活；只有前期好近窗差→半额；近窗好→全额；附各窗 n/胜率/ROI 依据、预期组合效果与 clone 参数。

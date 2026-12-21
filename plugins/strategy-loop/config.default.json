@@ -211,7 +211,21 @@
       "selfDriveAbLoop": true,
       "statusFile": "lead/status.json",
       "loopStateFile": "team/loop.json",
-      "plansBacktestDesign": true
+      "plansBacktestDesign": true,
+      "continuousImprovement": {
+        "enabled": true,
+        "autoStartNextRound": true,
+        "trigger": "kpi_unmet_and_not_bottleneck",
+        "kpiMetric": "w0RoiPct < w0RoiTargetPct (10%)",
+        "stopWhen": [
+          "w0RoiPct >= w0RoiTargetPct",
+          "bottleneck.reached",
+          "needs_boss_or_blocker",
+          "maxIterationsReached"
+        ],
+        "mechanism": "team-loop.cjs new-round（清空上一轮 finalConclusion 并重置收敛；保留 rounds 历史）或按最新代码/策略基线开新 run",
+        "note": "pointType 改进任务可连续多轮：一轮改进结束（报告/落定）后 Lead 检查 KPI 与瓶颈；若 w0 ROI 未达 10% 且未达瓶颈/无阻塞且未达 maxIterationsPerRun，则 Lead 再次启动下一轮改进（重新分析/提案/skeptic/ab-plan/A-B/post_ab），无需等待 Boss 再次催促；仅 KPI 达标、记录瓶颈、需 Boss 裁定、阻塞或达到 maxIterations 时停下并 set-final。"
+      }
     },
     "bossRequests": {
       "enabled": true,

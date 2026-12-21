@@ -101,13 +101,14 @@ check('docs/config: SKILL/契约/配置/plugin.json 接线一致', () => {
   assert.strictEqual(cfg.team.liveOps.autoExecute, false);
   assert.strictEqual(cfg.autoDecision.autoRestartLive, false);
   const pj = JSON.parse(fs.readFileSync(path.join(PLUGIN, '.claude-plugin/plugin.json'), 'utf8'));
-  assert.strictEqual(pj.version, '0.2.18');
+  assert.strictEqual(pj.version, '0.2.19');
   assert.ok(cfg.run.abRoundsPerRun && cfg.run.abRoundsPerRun.min === 3 && cfg.run.abRoundsPerRun.max === 5, '每轮 3-5 个 A/B');
   assert.strictEqual(cfg.run.stateDir, 'strategy-loop-runs');
   assert.ok(cfg.team.lead && cfg.team.lead.enabled === true && cfg.team.lead.wakeAgents === true);
   assert.strictEqual(cfg.team.lead.goals.w0RoiTargetPct, 10);
   assert.strictEqual(cfg.team.lead.goals.w0RoiIdealPct, 20);
   assert.ok(cfg.team.lead.goals.kpi && cfg.team.lead.goals.kpi.passPct === 10 && cfg.team.lead.goals.kpi.idealPct === 20 && /w0 ROI/.test(cfg.team.lead.goals.kpi.target));
+  assert.ok(cfg.team.lead.continuousImprovement && cfg.team.lead.continuousImprovement.enabled === true && cfg.team.lead.continuousImprovement.autoStartNextRound === true);
   assert.ok(/瓶颈/.test(cfg.team.lead.goals.bottleneckRule));
   assert.ok(/优化交易策略直到达成目标/.test(cfg.team.lead.goals.mission));
   assert.ok(cfg.team.lead.goals.nextStageStrategy && /cardQuota/.test(cfg.team.lead.goals.nextStageStrategy.mechanism));
@@ -848,6 +849,7 @@ check('lead-role: 监督员改为团队 Lead（监控/唤起/协调 + Boss 汇�
   assert.ok(contracts.includes('loop-lead 团队 Lead 契约') && contracts.includes('bottleneck'));
   assert.ok(method.includes('团队 Lead') && method.includes('w0 ROI 尽可能达到 10% 以上，理想 20% 以上'));
   assert.ok(method.includes('pointType 改进任务 KPI') && method.includes('w0 ROI` 达到 10% 以上为达标，20% 以上为理想'));
+  assert.ok(method.includes('连续多轮') && method.includes('可再次启动下一轮改进'));
   assert.ok(leadPb.includes('瓶颈证据') && leadPb.includes('金狗是事后 ATH 正样本') && leadPb.includes('next-strategy.md'));
   assert.ok(!fs.existsSync(path.join(PLUGIN, 'agents/loop-reporter.md')), '旧 reporter agent 已移除');
 });

@@ -53,7 +53,7 @@ check('assessGateSimplicity: 原子单条件 / 证据门 2 条件 / 多 OR 复�
   assert.strictEqual(r.ok, true); assert.strictEqual(r.severity, 'not_applicable');
 });
 
-check('配置/文档：gateSimplicity + skeptic/Lead/分析 playbook 接线 + 版本 0.2.18', () => {
+check('配置/文档：gateSimplicity + skeptic/Lead/分析 playbook 接线 + 版本 0.2.19', () => {
   const gs = cfg.team.gateSimplicity;
   assert.ok(gs && gs.enabled === true);
   assert.strictEqual(gs.maxConditionsPerArm, 2);
@@ -61,7 +61,7 @@ check('配置/文档：gateSimplicity + skeptic/Lead/分析 playbook 接线 + �
   assert.strictEqual(gs.allowOrComposite, false);
   assert.ok(Array.isArray(gs.legacyCompositeArms) && gs.legacyCompositeArms.length === 0, 'P-7 已拆分，legacyCompositeArms 清空');
   const pj = JSON.parse(fs.readFileSync(path.join(ROOT, 'plugins/strategy-loop/.claude-plugin/plugin.json'), 'utf8'));
-  assert.strictEqual(pj.version, '0.2.18');
+  assert.strictEqual(pj.version, '0.2.19');
   const files = [
     'plugins/strategy-loop/agents/loop-onchain-skeptic.md',
     'docs/agent-playbooks/loop-onchain-skeptic.md',

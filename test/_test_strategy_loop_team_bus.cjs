@@ -165,6 +165,11 @@ check('team-loop: tick nextActions 覆盖 pre_ab → 实现 → A/B → post_ab 
   const st4 = loop.setFinal(runDir, { conclusion: '最终结论：保持现状，等待新数据', status: 'converged' });
   assert.strictEqual(st4.finalConclusion.text.includes('最终结论'), true);
   assert.strictEqual(loop.isConverged(runDir).converged, true);
+  // 连续多轮：new-round 必须清空上一轮 finalConclusion，避免 tick 因旧结论立即重新 converged
+  const st5 = loop.newRound(runDir, 'KPI 未达标且未达瓶颈：自动开启下一轮');
+  assert.strictEqual(st5.iteration.current, 3);
+  assert.strictEqual(st5.finalConclusion, null);
+  assert.strictEqual(st5.convergence.converged, false);
   fs.rmSync(runDir, { recursive: true, force: true });
 });
 
@@ -238,7 +243,7 @@ check('docs/config: v0.2.16 自治交互与自启动 A/B 接线', () => {
   assert.strictEqual(cfg.team.abExecution.forbidLiveOps, true);
   assert.ok(cfg.team.lead.activeOrchestrator === true && cfg.team.lead.canSpawnAgents === true);
   const pj = JSON.parse(fs.readFileSync(path.join(ROOT, 'plugins/strategy-loop/.claude-plugin/plugin.json'), 'utf8'));
-  assert.strictEqual(pj.version, '0.2.18');
+  assert.strictEqual(pj.version, '0.2.19');
   const files = {
     skill: 'plugins/strategy-loop/skills/daily/SKILL.md',
     contracts: 'plugins/strategy-loop/skills/daily/references/agent-contracts.md',
