@@ -99,7 +99,7 @@ claude --plugin-dir ./plugins/strategy-loop
 - `run.goldenDog`：`{enabled, scanWindows, minGain, excludeCat, deep}`。
 - `autoDecision`：自动落定门槛与开关（`autoPush` / `autoDeployStrategyPack` / `autoRestartLive`）。
 - `team.bossRequests`：Boss 需求承接开关 / owner / 交付物（缺省 `enabled:true, intakeOwner:"loop-lead"`；需求建模文件 `lead/boss-request.json`、`lead/boss-request.md`、`lead/boss-acceptance.md`）。
-- **Lead 目标 / 近期窗口优先**（2026-12-20 用户裁定）：`team.recentWindows`（缺省 `["w0","w1"]`）与 `autoDecision.recentWindowKeys` 一致——`analyze-windows.cjs` 候选 `recent` 段加权排序 ×2、近期弱类型优先纳入；`compare-ab.cjs` 输出 `recent` 聚合段；`decide.cjs` 要求近期改善窗数 ≥ `minRecentWindowsImproved`（缺省 2）且近期单窗回落 ≤ `maxRecentWindowRoiDropPt`（缺省 1.5pt）；各 agent 与 reporter 均以近期窗口为主表头。
+- **Lead 目标 / 近窗核心优先**（2026-12-20/21 用户裁定：近窗胜率/ROI/交易次数是迭代核心，可一定程度折损远窗；不得用远窗/全窗掩盖近窗退化）：`team.recentWindows`（缺省 `["w0","w1"]`）与 `autoDecision.recentWindowKeys` 一致——`analyze-windows.cjs` 候选 `recent` 段加权排序 ×2、近期弱类型优先纳入；`compare-ab.cjs` 输出 `recent` 聚合段；`decide.cjs` 要求近期改善窗数 ≥ `minRecentWindowsImproved`（缺省 2）且近期单窗回落 ≤ `maxRecentWindowRoiDropPt`（缺省 1.5pt）；各 agent 与 reporter 均以近期窗口为主表头。
 
 ## 常规分析双轨（v0.2.15，2026-12-21 用户裁定）
 

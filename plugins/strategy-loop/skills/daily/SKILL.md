@@ -47,7 +47,7 @@ argument-hint: "[--mode propose|interactive|auto] [--entry both|backtest|golden-
 | `loop-lead` | **团队 Lead**：全程监控进展 / 唤起与协调 Agent / 每阶段扫描 + 收尾汇报归档 | `lead/status.json`、`lead/brief.md`、`report.md`、`improvement-points.md`、`proposals/<id>.md`、backlog 与 playbook 经验增量 |
 | `loop-live-ops` | 按需（实盘监控/经批准处置） | `live-ops/<ts>.json` |
 
-**近期窗口优先（2026-12-20 用户裁定，全程生效）**：近期窗口 `w0/w1`（配置 `team.recentWindows`）是策略改进主判据，`w2~w4` 只作稳健性背景：
+**近窗核心优先（2026-12-21 用户强调，全程生效）**：近期窗口 `w0/w1`（w0 最高优先，配置 `team.recentWindows`）的胜率、收益率（ROI）与交易次数是迭代任务的核心主目标；全窗合计与 `w2~w4` 远窗只作稳健性背景。**允许为了近窗效果提升而一定程度折损远窗**（远窗回落作风险披露，不单独一票否决），但不得用远窗/全窗收益掩盖近窗退化或交易次数萎缩：
 - 分析：`weakPointTypes` 近期样本 ≥ `weakPointType.minRecentRounds` 不佳即纳入；候选排序以 `recent.deltaRoiPt` 加权（×2）；所有候选 `staticEvidence` 必须列 `recent` 段（w0/w1 的 DROP/KEEP/baseline/ΔROI）。
 - 审查：skeptic 发现 w0/w1 退化标 `recent_window_regression` → 不得 `approve_for_ab` / `approve_land`（除非用户裁定并留痕）。
 - A/B 与决策：`ab.json` 的 `recent` 段为主表头；`autoDecision` 要求近期改善窗数 ≥ `minRecentWindowsImproved`（缺省 2）且近期单窗回落 ≤ `maxRecentWindowRoiDropPt`（缺省 1.5pt）。
@@ -106,7 +106,7 @@ argument-hint: "[--mode propose|interactive|auto] [--entry both|backtest|golden-
 
 - **`loop-lead` 是团队 Lead（主动编排者，v0.2.13）**：总目标是**优化交易策略直到达成目标，或者至少达到瓶颈，并制订下一个阶段的交易策略**。向 Boss 汇报只是职责之一；核心职责是**监控整个进展、唤起需要的 Agent、协调 Agent 之间的协作、自己开启并持续迭代 A/B 直到最终结论**（缺口/阻塞/返工/强制闸门）：通过 `SendMessage`/`team-bus` 与 `loop-pointtype-analyst` / `loop-golden-dog-analyst` / `loop-sell-analyst` / `loop-market-regime-analyst` / `loop-onchain-skeptic` / `loop-ab-executor` / `loop-backtest-runner` 直接交互；用 `team-loop.cjs tick` 驱动 `nextActions[]`；把每一轮进展与目标差距持续写入 `<RUN_DIR>/lead/status.json`、`<RUN_DIR>/team/loop.json` 与 `lead/brief.md`，并通过 `SendMessage`/`team-bus` 向 main/Boss 汇报。**不得停在只写 nextDispatches 等主会话执行**；只有最终合并 main/部署/实盘操作需主会话或 Boss。
 - **目标 1（pointType 质量）**：系统中的每一个 pointType 达到较高的胜率/收益率，同时兼顾交易次数；不能只靠少数票或极低样本虚高，弱类型必须进入优化/验证闭环。
-- **目标 2（近期窗口优先）**：w0 效果优先级第一，同时兼顾 w1 与其它窗；**w0 的 ROI 需要尽可能达到 10% 以上，理想 20% 以上；如果未达成目标，迭代过程必须到达瓶颈**——Lead 必须在报告/`lead/status.json` 给出明确瓶颈证据（已排除方向、为什么继续无可执行新假设、需要什么新数据/机制/用户裁定），不得停在未达标半成品，也不得用 w2~w4 好数字掩盖 w0。
+- **目标 2（近窗核心优先）**：w0 效果优先级第一（w1 次之）；**近窗胜率、ROI 与交易次数是迭代任务核心**；**w0 的 ROI 需要尽可能达到 10% 以上，理想 20% 以上；如果未达成目标，迭代过程必须到达瓶颈**——Lead 必须在报告/`lead/status.json` 给出明确瓶颈证据（已排除方向、为什么继续无可执行新假设、需要什么新数据/机制/用户裁定），不得停在未达标半成品，也不得用 w2~w4 或全窗好数字掩盖 w0/w1 退化或交易次数萎缩；**可为了近窗效果一定程度折损远窗**。
 - **立项/不成立根本判据**：业务上容易理解（对手盘逻辑）+ 数据支持（近期优先 + 静态 + 五窗引擎 A/B）+ 初步策略有收益且可持续改进到较好状态（**ROI ≥15% 且召回数量较多**）；金狗漏放特别严重时倾向新 pointType 但必须能盈利。新形态不立项必须在报告给逐形态明确证据（`review/shape-viability-evidence.md`）。
 - **金狗口径**：金狗 = 事后 ATH ≥500%；放行/漏买金狗评价必须包含 `entryVsAthPct` / `peakRelEntrySec` / `mfePct` / `exitLeg` / `postExitToPeakSec`，并同时看放行带整体 ROI（不得只报「放行几只/胜率」）。
 - **下一阶段交易策略（必交）**：Lead 产出 `<RUN_DIR>/next-strategy.md` + `lead/status.json.nextStrategy`——按 pointType 设置卡牌额度（引擎配置 `config.pointTypes.active` + `config.pointTypes.cardQuota`，1=全额 / 0.5=半额）：某 pointType 全窗（4~5 窗）都很糟糕 → `active:false` 不激活；只有前期好、近窗（w0/w1）差 → `cardQuota: 0.5` 只跑一半交易额；近窗好 → `cardQuota: 1` 全额。逐类型列各窗 n/胜率/ROI 依据与预期组合效果，附 `clone-experiment.cjs --point-types`/`--point-type-quota` 参数。

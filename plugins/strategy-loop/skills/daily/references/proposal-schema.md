@@ -143,7 +143,7 @@
 - `ab.overall.deltaWinRatePt >= 0`。
 - `ab.windows` 中 ROI 改善窗数 ≥ `minWindowsImproved`（默认 4）。
 - 单窗最大 ROI 回落 ≤ `maxWindowRoiDropPt`（默认 3.0pt）。
-- **近期窗口优先**：`ab.windows` 中 `recentWindowKeys`（默认 w0/w1）改善窗数 ≥ `minRecentWindowsImproved`（默认 2），且近期窗单窗最大 ROI 回落 ≤ `maxRecentWindowRoiDropPt`（默认 1.5pt）；任一不达标 → `reject`。
+- **近窗核心优先（2026-12-21 用户强调）**：`ab.recent` 的**交易次数/n、胜率、ROI** 是主表头与主判据（w0 最高优先/w1）；`ab.windows` 中 `recentWindowKeys`（默认 w0/w1）改善窗数 ≥ `minRecentWindowsImproved`（默认 2），且近期窗单窗最大 ROI 回落 ≤ `maxRecentWindowRoiDropPt`（默认 1.5pt）；任一不达标 → `reject`。**允许为了近窗效果一定程度上折损远窗（w2~w4）**：远窗回落须披露为风险，不单独一票否决，但不得用远窗/全窗合计掩盖近窗退化。
 - `top5Miss <= maxTop5Miss`（默认 0）；`graduationMiss <= maxGraduationMiss`（默认 0）。
 - `volumeDropPct <= maxVolumeDropPct`（默认 50）。
 - 结果：

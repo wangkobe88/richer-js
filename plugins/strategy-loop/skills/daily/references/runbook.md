@@ -120,7 +120,7 @@ node plugins/strategy-loop/scripts/run-state.cjs set --state strategy-loop-runs/
 
 检查输出：`baseline.overall`、`perWindow`、`byType`、`weakPointTypes`、`funnel`、`factorScan`。确认每个实验 `funnel[].reconcile.mismatchTokens === 0`、`officialErrors === 0`、`unmatchedBuyTrades === 0`、`unmatchedRounds === 0`（任一非 0 要停下来核对口径）。
 
-**近期窗口优先**：`weakPointTypes[*].recent` / `recentWeak` 标出近期（缺省 w0/w1）弱的类型；`factorScan.perType[*].candidates[*].recent` 是近期 DROP/KEEP/baseline/ΔROI，候选 `score` 已对 `recent.deltaRoiPt` 加权 ×2。筛选候选时近期窗口是主判据，旧窗仅作稳健性背景；可用 `--recent-keys w0,w1` 显式指定。
+**近窗核心优先（2026-12-21 用户强调）**：改善近窗（w0 最高优先/w1）的胜率、ROI 与交易次数是迭代核心，远窗（w2~w4）只作稳健性背景且允许一定程度折损；`weakPointTypes[*].recent` / `recentWeak` 标出近期（缺省 w0/w1）弱的类型；`factorScan.perType[*].candidates[*].recent` 是近期 DROP/KEEP/baseline/ΔROI，候选 `score` 已对 `recent.deltaRoiPt` 加权 ×2。筛选候选时近期窗口是主判据，旧窗仅作稳健性背景；可用 `--recent-keys w0,w1` 显式指定。
 
 ### A6. 金狗漏买扫描（双入口之一）
 
@@ -246,7 +246,7 @@ node plugins/strategy-loop/scripts/decide.cjs \
 
 `hold_for_user` 只写报告，不落定；`reject` 记录理由并确保候选改动不生效（若改了代码，提交回退或保持臂未激活/未部署，并在报告注明）。
 
-**近期窗口优先闸门**（`decide.cjs` 内置）：`recentWindowKeys` 内窗口 ROI 改善数 ≥ `minRecentWindowsImproved`（缺省 2）且近期单窗回落 ≤ `maxRecentWindowRoiDropPt`（缺省 1.5pt），否则 `reject`；报告须列 `recent` 聚合与近期逐窗，先于 overall。
+**近窗核心优先闸门**（`decide.cjs` 内置）：`recentWindowKeys` 内窗口 ROI 改善数 ≥ `minRecentWindowsImproved`（缺省 2）且近期单窗回落 ≤ `maxRecentWindowRoiDropPt`（缺省 1.5pt），否则 `reject`；报告须列 `recent` 聚合（n/交易次数、胜率、ROI）与近期逐窗，先于 overall；远窗回落作为风险披露，不单独一票否决。
 
 ### D2. 落定清单（仅 decision=land 或用户批准）
 

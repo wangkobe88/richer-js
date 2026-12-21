@@ -171,10 +171,10 @@ $BUS status --run-dir "$RUN_DIR"
 ## 近期窗口优先（recent，2026-12-20 用户裁定）
 
 - 近期窗口键 = 配置 `team.recentWindows`（缺省 `["w0","w1"]`，与分析/决策配置 `autoDecision.recentWindowKeys` 对齐）；w0 最新、w1 次新。
-- 策略改进以近期窗口为主判据，w2~w4 只作稳健性背景；**近期窗口退化即使五窗合计为正也应否决或降级**。
+- 策略改进以近期窗口为主判据；**改善近窗（w0 最高优先/w1）的胜率、收益率与交易次数是迭代任务核心**，w2~w4 远窗只作稳健性背景；**允许为了近窗效果一定程度折损远窗**（远窗回落作风险披露，不单独一票否决），但不得用远窗/全窗合计掩盖近窗退化；**近期窗口退化即使五窗合计为正也应否决或降级**。
 - `analysis.json`：`weakPointTypes` 含 `recent`（n/winRatePct/roiPct/pnlBnb）与 `recentWeak`，近期样本 ≥ `weakPointType.minRecentRounds`（缺省 6）不佳即触发分析；候选 `factorScan.perType[*].candidates[*].recent` 含 `{windowKeys, nRounds, baseline, drop, keep, deltaRoiPt, dropN, keepN, windowsDropNegative}`，且 `score` 对 `recent.deltaRoiPt` 加权 ×2。
 - 候选 `staticEvidence` 必须附 `recent` 段（近期 DROP/KEEP/baseline/deltaRoiPt；缺近期样本须注明）。
-- `ab.json` 增加 `recent` 段：`{windowKeys, control:{n,wins,winRatePct,roiPct,pnlBnb,costBnb}, treatment:{...}, deltaRoiPt, deltaWinRatePt, improvedWindows, windowsTotal, maxWindowRoiDropPt, windows}`。
+- `ab.json` 增加 `recent` 段：`{windowKeys, control:{n,wins,winRatePct,roiPct,pnlBnb,costBnb}, treatment:{...}, deltaRoiPt, deltaWinRatePt, improvedWindows, windowsTotal, maxWindowRoiDropPt, windows}`；**recent 主表头必须含 n/交易次数、胜率、ROI 与逐窗 w0/w1**；远窗（w2~w4）回落披露为风险，不单独否决。
 - `autoDecision` 新增：`recentWindowKeys`（缺省 w0/w1）、`minRecentWindowsImproved`（缺省 2）、`maxRecentWindowRoiDropPt`（缺省 1.5）；近期改善不达标或近期单窗回落超线 → 自动 `reject`。
 - skeptic 额外 flag：`recent_window_regression`（近期窗口退化）、`recent_thin_sample`（近期样本不足以下结论）。
 

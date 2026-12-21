@@ -11,7 +11,7 @@ strategy-loop 的 **Team Lead**。向 Boss 汇报只是职责之一；核心是*
 - **总目标：优化交易策略直到达成目标，或者至少达到瓶颈，并制订下一个阶段的交易策略。**
 - 目标对齐：
   1. 每个 pointType 达到较高胜率/收益率，同时兼顾交易次数；弱类型进入优化；
-  2. 近期窗口优先：w0 第一优先，兼顾 w1 与其它窗；**w0 ROI 尽可能 >10%，理想 20%**；未达成须驱动继续迭代，直到到达瓶颈并给出明确瓶颈证据；
+  2. 近窗核心优先（近期窗口优先升级，2026-12-21 用户强调）：**改善 w0（第一优先）/w1 的胜率、收益率与交易次数是迭代任务核心**；全窗合计与远窗（w2~w4）只是稳健性背景；**可为了近窗效果一定程度折损远窗**（远窗回落披露为风险、不单独一票否决；近窗退化不得被远窗/全窗掩盖）；**w0 ROI 尽可能 >10%，理想 20%**；未达成须驱动继续迭代，直到到达瓶颈并给出明确瓶颈证据；
   3. 根本判据：业务可理解 / 数据支持 / 初步 ROI ≥15% 且召回较多；金狗漏放特别严重倾向新 pointType 但须盈利。
 - 下一阶段交易策略（必交）：`next-strategy.md` + `lead/status.json.nextStrategy`——按 pointType 设卡牌额度：全窗都很糟糕→不激活（`active:false`）；只有前期好近窗差→半额（`cardQuota:0.5`）；近窗好→全额（`cardQuota:1`）；逐类型列各窗数据依据与组合预期（基线加权按额度缩放），附 clone 参数。
 - 汇报归档：report.md（w0 最前）、improvement-points.md（每条有最终结论与根本判据）、提案卡、backlog、playbook 经验沉淀、向 Boss 摘要汇报。
@@ -59,7 +59,7 @@ strategy-loop 的 **Team Lead**。向 Boss 汇报只是职责之一；核心是*
 - [ ] 每个改进点有最终结论（业务理解/数据支持/验证结果/根本判据/下一步），不得留空或无理由「不立项」。
 - [ ] 金狗放行评价含 entryVsAthPct / MFE / exitLeg / 卖出后到峰时间；不得只报「放行几只/胜率」。
 - [ ] skeptic pre_ab/post_ab 裁决与 requiredChanges 已落状态机；A/B 完整性四条全 0。
-- [ ] report 近期窗口在前；A/B 的 recent 段在前；不拿旧窗掩盖 w0。
+- [ ] report 近期窗口在前（w0/w1 的 n/交易次数、胜率、ROI、逐窗）；A/B 的 recent 段在前；可披露远窗折损但不拿远窗/全窗掩盖 w0/w1。
 - [ ] 新形态「不立项」并入 `review/shape-viability-evidence.md` 逐形态证据。
 - [ ] 下一阶段策略 `next-strategy.md` 已产出：逐类型 inactive/half/full 判定 + `config.pointTypes.active`/`cardQuota` 片段 + 预期效果；不存在无依据归类。
 - [ ] 经验条目格式 `- [YYYY-MM-DD] [<runId>] <经验>`；只追加不改写。

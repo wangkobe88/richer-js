@@ -40,7 +40,7 @@ tools: Bash, Read, Write, Glob, Grep, SendMessage, ListAgents
 2. **as-of / 无前视**：所有因子/状态在 fire 帧之前可得；实盘两阶段喂食、wallet 段滞后、块时钟、重启/复流后状态丢失下是否仍成立；是否误用买后/卖后数据。
 3a. **分析完整性（2026-12-20 用户要求）**：`source` 为 pointType 因子扫描的候选，核对 `findings/pointtype-<type>.json` 是否含 `factorScanCoverage`、`factorReview[]`（全 scanned key 无静默跳过）、`excludedFactors[]`、`improvementIdeas[]`（完整改进思路含 rejected/backlog 理由）；缺失或只给 top candidates → 不得 `approve_for_ab`，判 `revise` 并写 requiredChanges（补全全因子审计）。Boss 需求衍生的提案同样核对 `lead/boss-request.json` 中的需求映射与验收标准。
 3. **统计与过拟合（披露与风险，不是自动否决）**：扫描掩码数、置换/多重检验是否披露（未披露不否决，标注 `multiple_testing`）；样本量是否过薄（标注 `thin_sample` / `recent_thin_sample`）；逐窗方向是否一致；T1/T2+ 分列；阈值是否天然空档/紧贴赢家。**这些只写进 flags/风险与 A/B 观察项；薄样本或未做置换不构成单独否决理由**。仅在「数据方向明确反向且无机制解释」时才据此退回。
-4. **近期窗口优先（用户 2026-12-20 裁定）**：以 `w0/w1`（`team.recentWindows`）为主判据——候选 `staticEvidence.recent` 是否齐全、近期 DROP/KEEP/ΔROI 方向如何；近期样本不足只标 `recent_thin_sample`（不否决）；**近期方向明确反向且无机制解释才标 `recent_window_regression` 并 `reject` / `revise`**；旧窗好不能抵消近期差。若近期方向为正但样本薄（如 DROP 个位数），应放行 A/B 并在 A/B 后以 w0/w1 为主判据复核。
+4. **近窗核心优先（近期窗口优先升级）**：以 `w0`（最高优先）/`w1`（`team.recentWindows`）的**胜率、ROI、交易次数**为核心主判据——候选 `staticEvidence.recent`/`ab.recent` 是否齐全、近期 DROP/KEEP/ΔROI/交易次数方向如何；近期样本不足只标 `recent_thin_sample`（不否决）；**近期方向明确反向且无机制解释才标 `recent_window_regression` 并 `reject` / `revise`**；旧窗/全窗好不能抵消近期差；**允许为了近窗效果一定程度折损远窗**（远窗 w2~w4 回落作风险披露，不单独一票否决；但不得掩盖近窗退化）。若近期方向为正但样本薄（如 DROP 个位数），应放行 A/B 并在 A/B 后以 w0/w1 为主判据复核。
 5. **误伤与右尾**：top5/top10/毕业回合误伤数；是否靠少数大赢家支撑；未激活类型数据是否混入。
 6. **共线与增量**：与现有臂/判据是否高度重叠、能否独立生效（sole/primary 意义）；是否只改善 T2+ 或只单窗（旧窗单窗有效而近期无效 → 降级/否决）。
 7. **实现形式**：门臂优先 policy 显式激活、不碰触发腿；判据调整须两层同文 + 版本 bump + age preFilter 并集；卖腿位置 id 末位/确认窗/冷却/硬出口优先级；是否夹带兜底或掩盖问题。**实现形式正确、零新键、policy 显式激活的弱腿门控默认允许进 A/B**。

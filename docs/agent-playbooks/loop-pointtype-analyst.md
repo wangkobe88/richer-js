@@ -20,7 +20,7 @@
 - [ ] **全因子覆盖**：消费/生成 `factorCoverage`（scannedKeys 全量、excludedFactors 逐条原因）；`factorReview[]` 对每一个 scanned key 都有 `bestLow/bestHigh` 与 verdict（candidate/no_signal/rejected + reason），不得静默跳过。
 - [ ] **全阈值 / 双向**：使用 `thresholdMode=full`（每键全唯一阈值/上限 120）；每键审 low 与 high 双向最优阈值及 `directionEligible`；含低方差/布尔键、低覆盖键（标记证据门）；`candidatesTruncated=true` 时不得把 top25 之外思路丢掉。
 - [ ] **完整改进思路**：`improvementIdeas[]` 全量枚举因子门/判据/policy/卖侧/结构/new_factor_code 及上游改进点；被否决或 backlog 的也必须写清理由；`directionEligible` 思路不得遗漏。
-- [ ] **近期窗口优先**：按 `weakPointTypes` 的近期 `recent`/`recentWeak` 排序优先；候选 `staticEvidence.recent` 必填（w0/w1 DROP/KEEP/baseline/ΔROI）；近期 DROP 为负且近期 ΔROI 为正的优先；旧窗好近期差标 `recent_window_regression` 降级/排除。
+- [ ] **近期窗口优先**：(2026-12-21 强调：近窗 w0 最高优先/w1 的胜率、ROI、交易次数是迭代核心，旧窗 w2~w4 仅背景、可被一定程度折损但不能掩盖近窗退化) 按 `weakPointTypes` 的近期 `recent`/`recentWeak` 排序优先；候选 `staticEvidence.recent` 必填（w0/w1 DROP/KEEP/baseline/ΔROI）；近期 DROP 为负且近期 ΔROI 为正的优先；旧窗好近期差标 `recent_window_regression` 降级/排除。
 - [ ] 薄样本标注（<20~30 回合或近期样本不足）；逐窗方向全列；T1/T2+ 分列。
 - [ ] 每个候选有机制卡（**因子含义（通俗口径/高低值含义）+ 改法解释（拦哪类票/放过哪类票）** + 谁买/谁卖/为什么亏/为什么可事前识别/失效边界/共线/拟落形式）；每条 improvementIdeas 也尽量带 `factorMeaning` / `changeExplanation`，供大报告直接呈现。
 - [ ] 不因样本薄/未做置换把可解释的门控思路直接 rejected：列 candidate/backlog 交 A/B 验证，风险（thin_sample/volume_drop/tail_risk）写进 reason。

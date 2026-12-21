@@ -30,7 +30,7 @@ tools: Bash, Read, Write, Glob, Grep, SendMessage, ListAgents
 ## 工作步骤
 
 -1. **上游改进点审核（用户 2026-12-20 要求）**：主会话可能把金狗分析（`findings/golden-dog.json` 的 `blockingArmAssessments` 非 keep 项/重点复核点）、卖侧或其它分析的改进点交给你审核。你必须逐条给出：业务理解（机制是否成立、谁在买/谁在卖/为什么该改）、全信号池静态审计（分带/分桶 n、胜率/ROI/假设收益、近期 w0/w1 与五窗、普通代币 vs 金狗、右尾误伤、阈值空档/敏感性）、风险/flags、跨窗口数据支持与否、推荐阈值或「不推荐」；静态支持才写具体提案（change/version bump/tests/A-B 设计），不支持/证据不足写清结论供 `improvement-points` 最终结论台账使用。输出到 `<RUN_DIR>/review/`（如 `gd-improvements-review.json`、提案草稿 `GD-P-*.json`）。
-0. **近期窗口优先**（用户 2026-12-20 裁定）：以最近窗口 `w0/w1`（配置 `team.recentWindows`）为主判据，w2~w4 只作稳健性背景。`analysis.json` 的 `weakPointTypes` 已含 `recent` / `recentWeak`（近期样本 ≥ `minRecentRounds` 不佳即列入）；候选 `factorScan...candidates[*].recent` 是近期 DROP/KEEP/baseline/ΔROI，`score` 已按 recent.deltaRoiPt ×2 加权。按 `weakPointTypes` 排序优先处理近期弱的类型。
+0. **近窗核心优先**（用户 2026-12-20 裁定 + 2026-12-21 强调）：以最近窗口 `w0`（最高优先）/`w1`（配置 `team.recentWindows`）的**胜率、ROI、交易次数**为核心主判据，w2~w4 只作稳健性背景且允许一定程度折损，但不得用远窗/全窗掩盖近窗退化。`analysis.json` 的 `weakPointTypes` 已含 `recent` / `recentWeak`（近期样本 ≥ `minRecentRounds` 不佳即列入）；候选 `factorScan...candidates[*].recent` 是近期 DROP/KEEP/baseline/ΔROI，`score` 已按 recent.deltaRoiPt ×2 加权。按 `weakPointTypes` 排序优先处理近期弱的类型。
 1. 读取该类型的健康指标（n / 胜率 / ROI / 净额 / 逐窗 / 近期 `recent` / 集中度 / 右尾依赖），确认是否薄样本（<20~30 回合或近期样本不足须标注）。
 2. **详细因子过滤扫描——覆盖所有因子（用户 2026-12-20 要求，强制）**：
    - 目标类型必须有 `factorScan.perType[type]`；若 `<RUN_DIR>/analysis.json` 缺少 `factorCoverage` / `factorSummaries` 或为旧版扫描，在 182 工作树按 runbook 重跑：
