@@ -98,8 +98,8 @@ const viaReg = (policy, tf) => FP.evaluateFactorPreBuy(cleanSnapshot(), { ...eng
 console.log('A. 纯函数真值表 + 版本与注册');
 const arm = FP.armMmSmallBundleShareHigh;
 check('A1 版本 FP152 / PT294；常量 60 / 0.5 / 20；注册：显式激活臂集末位、门码 [本臂]、门码总数 91、类别=参与结构', () => {
-  assert.strictEqual(FP.FACTOR_PREBUY_VERSION, 'FP152');
-  assert.strictEqual(R.POINT_TYPE_VERSION, 'PT294');
+  assert.strictEqual(FP.FACTOR_PREBUY_VERSION, 'FP153');
+  assert.strictEqual(R.POINT_TYPE_VERSION, 'PT295');
   assert.strictEqual(FP.MM_SMALL_BUNDLE_SHARE_HIGH_MIN_SHARE_PCT, 60);
   assert.strictEqual(FP.MM_SMALL_BUNDLE_SHARE_HIGH_EXEMPT_MIN_SINGLE_BNB, 0.5);
   assert.strictEqual(FP.MM_SMALL_BUNDLE_SHARE_HIGH_EXEMPT_MAX_TOP1_PCT, 20);
@@ -334,7 +334,7 @@ check('D3 接线源码锁：FA 常量/状态/写点/读点/普通键；FP 常量
   assert.ok(fa.includes('smallBundle5WalletBuyerSharePct: _smallBundle5WalletBuyerSharePct,'));
   assert.ok(fa.includes('maxSingleBuyTickBnb: _maxSingleBuyTickBnb,'));
   const fp = fs.readFileSync(path.join(__dirname, '..', 'src', 'market-analysis', 'factor-pre-buy-check.js'), 'utf8');
-  assert.ok(fp.includes("const FACTOR_PREBUY_VERSION = 'FP152';"));
+  assert.ok(fp.includes("const FACTOR_PREBUY_VERSION = 'FP153';"));
   assert.ok(fp.includes('const MM_SMALL_BUNDLE_SHARE_HIGH_MIN_SHARE_PCT = 60;'));
   assert.ok(fp.includes('const MM_SMALL_BUNDLE_SHARE_HIGH_EXEMPT_MIN_SINGLE_BNB = 0.5;'));
   assert.ok(fp.includes('const MM_SMALL_BUNDLE_SHARE_HIGH_EXEMPT_MAX_TOP1_PCT = 20;'));
@@ -345,7 +345,7 @@ check('D3 接线源码锁：FA 常量/状态/写点/读点/普通键；FP 常量
   assert.ok(fp.includes('mmEarlySameWalletRoundtrip, mmEarlyHugeBlockBuy, mmSmallBundleShareHigh, holderTrendLoss,'), 'buildFactorGates 接线');
   assert.ok(fp.includes('MM_SMALL_BUNDLE_SHARE_HIGH_MIN_SHARE_PCT, MM_SMALL_BUNDLE_SHARE_HIGH_EXEMPT_MIN_SINGLE_BNB, MM_SMALL_BUNDLE_SHARE_HIGH_EXEMPT_MAX_TOP1_PCT, armMmSmallBundleShareHigh,'), '导出');
   const rsrc = fs.readFileSync(path.join(__dirname, '..', 'src', 'market-analysis', 'point-type-router.js'), 'utf8');
-  assert.ok(/const POINT_TYPE_VERSION = 'PT294';/.test(rsrc));
+  assert.ok(/const POINT_TYPE_VERSION = 'PT295';/.test(rsrc));
   assert.strictEqual((rsrc.match(/'mm_small_bundle_share_high'/g) || []).length, 7, '注册表做市系七类型各 1 处（含停用 low_pit 与 rhythm 同组）');
 });
 
