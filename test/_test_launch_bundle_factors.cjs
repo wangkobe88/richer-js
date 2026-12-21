@@ -798,45 +798,21 @@ console.log('W. T151 launchBigBuyBnb（前期买入太多载体）+ 推迟门（
   // 推迟门求值：heavy(<60s 挡/60s 后放) vs mid(0.79 档 45s) vs light
   // v34/T201 迁移：门串自 ladder 条件串整段撤出，判定语义迁 FP32 armBigBuyDefer
   // （返回 true=推迟拦；旧门串 evaluate true=放行——方向翻转，案例矩阵逐条对拍）
-  const { armBigBuyDefer } = require(path.join(ROOT, 'src', 'market-analysis', 'factor-pre-buy-check.js'));
-  const mkLd = (bigBuyBnb, sinceFirstTradeSec, minVsFloorPct = null) =>
-    ({ launchDefer: { bigBuyBnb, sinceFirstTradeSec, minVsFloorPct } });
-  check('W2 heavy@+30s → 挡（1.4≥1 ∧ 30≤60）', () =>
-    assert.strictEqual(armBigBuyDefer(mkLd(1.4, 30)), true));
-  check('W3 heavy@+61s → 放（抛压释放窗）', () =>
-    assert.strictEqual(armBigBuyDefer(mkLd(1.4, 61)), false));
-  check('W4 mid@+20s → 挡（v29/T173 0.79 档：0.9∈[0.79,1) ∧ 20≤45——旧门串 0.9<1 放行）', () =>
-    assert.strictEqual(armBigBuyDefer(mkLd(0.9, 20)), true));
-  check('W4b mid@+46s → 放（45s 档释放）', () =>
-    assert.strictEqual(armBigBuyDefer(mkLd(0.9, 46)), false));
-  check('W4c light@+20s → 放（0.78<0.79 线下无推迟）', () =>
-    assert.strictEqual(armBigBuyDefer(mkLd(0.78, 20)), false));
-  check('W4d 驴党案反证（0xf37fe6de…7777：bigBuy=0.7934 贴线视同 0.8 级 T169 惯例 ∧ 36s fire → 拦）', () =>
-    assert.strictEqual(armBigBuyDefer(mkLd(0.7934, 36)), true));
-  check('W4e Ardot 案反证（T172 合并后 bigBuy=1.1177 ≥1 ∧ 21s ∧ 浅破发 -0.96 不豁免 → 拦；旧门串豁免臂 <0 放行）', () =>
-    assert.strictEqual(armBigBuyDefer(mkLd(1.1177, 21, -0.96)), true));
-  check('W4f 油宝案反证（−6.3 落 −5~−10 带 v29 不豁免——T172 合并 bigBuy 1.1644≥1 ∧ 20s → 拦；首裁 −5 线曾豁免放行引出深化 −10）', () =>
-    assert.strictEqual(armBigBuyDefer(mkLd(1.1644, 20, -6.3)), true));
-  check('W4f2 深破发豁免同享两档（−11 < −10 → mid 档照豁免放行；ASTER 类形状）', () =>
-    assert.strictEqual(armBigBuyDefer(mkLd(0.9, 20, -11)), false));
-  check('W4g 豁免边界 -10（-9.9 不豁免拦 / -10.1 豁免放）', () => {
-    assert.strictEqual(armBigBuyDefer(mkLd(1.4, 30, -9.9)), true);
-    assert.strictEqual(armBigBuyDefer(mkLd(1.4, 30, -10.1)), false);
-  });
-  check('W4h 键缺席不评=放行（launchDefer null/键 null——截窗未覆盖出生段=老票 sFT>60 域语义等价，T180 同约定）', () => {
-    assert.strictEqual(armBigBuyDefer({ launchDefer: null }), false);
-    assert.strictEqual(armBigBuyDefer({}), false);
-    assert.strictEqual(armBigBuyDefer(null), false);
-    assert.strictEqual(armBigBuyDefer({ launchDefer: { bigBuyBnb: 1.4, sinceFirstTradeSec: null } }), false);
-    assert.strictEqual(armBigBuyDefer({ launchDefer: { bigBuyBnb: 1.4, sinceFirstTradeSec: 30, minVsFloorPct: null } }), true, 'floor null=豁免证据缺席照拦（FA null 语义同向）');
-  });
-  check('W5 v34/T201 迁出锁：deploy 无 DELAY_GATE 残留；FP32 臂在位；条件串不再引用 launchBigBuyBnb', () => {
-    const deploySrc = fs.readFileSync(path.join(ROOT, 'scripts', 'deploy-trading-strategy.cjs'), 'utf8');
-    assert.ok(!deploySrc.includes('DELAY_GATE'), 'DELAY_GATE 残留——迁移未完成（T180/WAVE_DOM_VETO_GATE 同款删净）');
-    assert.ok(!/"condition":[^"]*launchBigBuyBnb/.test(deploySrc), '条件串仍引用 launchBigBuyBnb');
+  const FPM = require(path.join(ROOT, 'src', 'market-analysis', 'factor-pre-buy-check.js'));
+  check('W2 老门 big_buy_defer 已删（2026-12-21 老门清理）：armBigBuyDefer 导出不存在 / GATE_ARM_CODES 无此门 / 源码无挂点', () => {
+    assert.strictEqual(FPM.armBigBuyDefer, undefined);
+    assert.strictEqual(FPM.GATE_ARM_CODES.big_buy_defer, undefined);
+    assert.strictEqual(FPM.GATE_ARM_CODES.big_buy_defer === undefined, true);
     const fpSrc = fs.readFileSync(path.join(ROOT, 'src', 'market-analysis', 'factor-pre-buy-check.js'), 'utf8');
-    assert.ok(fpSrc.includes("arms.push('big_buy_defer')"), 'FP32 big_buy_defer 臂不在位');
-    assert.ok(fpSrc.includes('armBigBuyDefer'), '臂函数缺失');
+    assert.ok(!fpSrc.includes("arms.push('big_buy_defer')"));
+    assert.ok(!fpSrc.includes('armBigBuyDefer'));
+  });
+  check('W3 对应 FA 键 launchBigBuyBnb 保留为观察/快照因素（不因门删而删键）', () => {
+    const fa = newFA();
+    feed(fa, [
+      { timestamp: T0 + 1000, block_number: 100, log_index: 1, sender_address: 'wB1', trader_address: '0xeB1', bnb_amount: 1 },
+    ]);
+    assert.strictEqual(F(fa, T0 + 5000).launchBigBuyBnb, 1);
   });
 }
 
@@ -1409,12 +1385,14 @@ console.log('AA. T180 首两波大部队×高占比（0x17b0…7777 案 FA 键�
   });
 
   // AA2 迁出锁：ladder deploy 无 G6 门串，判定在 FP17（T180 二修同日迁移）
-  check('AA2 迁出锁：deploy 脚本不含 WAVE_DOM_VETO_GATE（ladder 尾门回 G1~G5）；FP17 臂在位', () => {
+  check('AA2 迁出锁 + 老门清理：deploy 无 WAVE_DOM_VETO_GATE；launch_squad 门与 armLaunchSquad 已删（FA 键保留）', () => {
+    const FPM = require(path.join(ROOT, 'src', 'market-analysis', 'factor-pre-buy-check.js'));
     const deploySrc = fs.readFileSync(path.join(ROOT, 'scripts', 'deploy-trading-strategy.cjs'), 'utf8');
     assert.ok(!deploySrc.includes('WAVE_DOM_VETO_GATE'), 'ladder 仍带 G6 门串——迁移未完成');
     assert.ok(!deploySrc.includes('l.condition += WAVE_DOM_VETO_GATE'), 'G6 仍在拼腿');
     const fpSrc = fs.readFileSync(path.join(ROOT, 'src', 'market-analysis', 'factor-pre-buy-check.js'), 'utf8');
-    assert.ok(fpSrc.includes("arms.push('launch_squad_dominance')"), 'FP17 臂不在位');
+    assert.ok(!fpSrc.includes("arms.push('launch_squad_dominance')") && !fpSrc.includes('armLaunchSquad'));
+    assert.strictEqual(FPM.GATE_ARM_CODES.launch_squad, undefined);
   });
 
   // AA3 两键仍为现行 FA 键（探针收键；launchBuyBundleDominancePct 保留=FP snapshot

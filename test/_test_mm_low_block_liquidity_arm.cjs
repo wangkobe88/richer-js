@@ -56,7 +56,7 @@ const viaReg = (policy, tf) => FP.evaluateFactorPreBuy(cleanSnapshot(), { armAll
 
 console.log('A. 纯函数真值表 + 版本与注册');
 check('A1 版本 FP114 / PT224；常量 0.22 / 73.9 / 8；注册：显式激活臂集末位、门码表末位、门码 [本臂]、类别=活跃度流动性、确认帧补门跳过', () => {
-  assert.strictEqual(FP.FACTOR_PREBUY_VERSION, 'FP144');
+  assert.strictEqual(FP.FACTOR_PREBUY_VERSION, 'FP145');
   assert.strictEqual(PTR.POINT_TYPE_VERSION, 'PT286');
   assert.strictEqual(FP.MM_LOW_BLOCK_LIQUIDITY_MAX_MED_BNB, 0.22);
   assert.strictEqual(FP.MM_LOW_BLOCK_LIQUIDITY_EXEMPT_MIN_BUY_COUNT_RATIO_PCT, 73.9);
@@ -69,7 +69,7 @@ check('A1 版本 FP114 / PT224；常量 0.22 / 73.9 / 8；注册：显式激活�
   assert.strictEqual(Object.keys(FP.GATE_ARM_CODES).slice(-(32))[0], ARM, '门码表倒数第四（T383/T382/T389 新臂）');
   assert.strictEqual(Object.keys(FP.GATE_ARM_CODES).slice(-(29))[0], 'mm_uniform_buy_amount');
   assert.strictEqual(Object.keys(FP.GATE_ARM_CODES).slice(-(33))[0], 'mm_tail_quiet');
-  assert.strictEqual(Object.keys(FP.GATE_ARM_CODES).length, 106);
+  assert.strictEqual(Object.keys(FP.GATE_ARM_CODES).length, 78);
   assert.strictEqual(FP.factorGateCategory(ARM), 'liquidity');
   assert.strictEqual(FP.FACTOR_GATE_CATEGORY_BY_ID[ARM], 'liquidity');
   assert.ok(FP.CONFIRM_GATE_SKIP_ARM_CODES.has(ARM), '确认帧补门跳过（仅普通做市币激活，早买确认帧不误拦）');
@@ -214,7 +214,7 @@ check('C2 信号页类别镜像对锁 + 模板脚本版本 ≥479 + 触发层条
 });
 check('C3 接线源码锁：版本行 / 常量 / 臂函数 / 门行 / onlyHits / buildFactorGates / 导出 / 注册表 policy / 类别映射', () => {
   const fp = fs.readFileSync(path.join(ROOT, 'src', 'market-analysis', 'factor-pre-buy-check.js'), 'utf8');
-  assert.ok(fp.includes("const FACTOR_PREBUY_VERSION = 'FP144';") && fp.includes('T375 做市买点帧门·低单块成交额弱庄臂 mm_low_block_liquidity'));
+  assert.ok(fp.includes("const FACTOR_PREBUY_VERSION = 'FP145';") && fp.includes('T375 做市买点帧门·低单块成交额弱庄臂 mm_low_block_liquidity'));
   assert.ok(fp.includes('const MM_LOW_BLOCK_LIQUIDITY_MAX_MED_BNB = 0.22;')
     && fp.includes('const MM_LOW_BLOCK_LIQUIDITY_EXEMPT_MIN_BUY_COUNT_RATIO_PCT = 73.9;')
     && fp.includes('const MM_LOW_BLOCK_LIQUIDITY_EXEMPT_MIN_BIG_BUYERS = 8;'));

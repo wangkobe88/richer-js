@@ -80,12 +80,12 @@ console.log('\nB. 后端分类完备');
   });
   const r = FP.evaluateFactorPreBuy(snap({ chg30Pct: 0 }, {}));
   check('B1 每条门行都带 category（无一 null）', r.gates.filter((g) => !g.category).map((g) => g.id), []);
-  ok('B2 门行数（37 存量 + FP47a/b 两条 + FP48 crash 形态一条 + T253b 对倒钱包簇一条 + T256 参与结构两臂〔top2_extreme FP57 退役〕 + T259b 拆单撑盘带 + T259b 空窗分界形状 + T267 老票临买复热 + T280e 买前涌入钱包过多 + T283 买点正在下跌腿 + T289 买点最后一跳 + T292 上涨腿不足 30 秒 + T292 上涨腿起点过高 + T293 最后一分钟涌入的买单大多是超小额 + T294 最后一分钟买入靠尘埃单凑够 + T295 开盘捆绑块占比过高→断头台 + T304 dev 自买未清仓 + T313 续四/续五 做市双门 + T315 续十三 买点前短窗买入额过猛 + T313 续七 巨大购买块 + T313 续十 大单钱包已开始出货 + T313 续十三 前期买家已跑光 + T313 续十七 同块成对买入占比过高 + T313 续十八 做市两条点位形态臂 + T313 续二十一 续 持续上涨家族大单买入臂 + T313 续二十五 持续上涨参与密度低臂 + T313 续二十七 做市短时突拉后流动性消减臂 + T313 续三十五 双大捆绑块臂 + T325 多钱包捆绑买盘占比臂 + T326 原数买回原数卖回臂）', r.gates.length === 106, r.gates.length);
+  ok('B2 门行数 = 78（2026-12-21 老门清理删 28 门后：106→78）', r.gates.length === 78, r.gates.length);
   const gateIds = new Set(r.gates.map((g) => g.id));
   const mapKeys = Object.keys(FP.FACTOR_GATE_CATEGORY_BY_ID);
-  check('B3 映射键 = 因子门门行 ∪ BP 塞单门 ∪ 门层追加行（活跃度门/作弊门，T253；TPA 持仓门行，TPA 重构 2026-11-29；crash_form 自 FP48 起是因子门门行）',
-    mapKeys.filter((k) => !gateIds.has(k) && !['stuffing_gate', 'af_act_level', 'cheat_factor', 'top2_extreme', 'tpa_position'].includes(k)), []);
-  check('B3b crash_form 已是因子门门行（不再靠 BP 合成）', gateIds.has('crash_form'), true);
+  check('B3 映射键 = 因子门门行 ∪ BP 塞单门 ∪ 门层追加行 ∪ 退役保留键（历史信号行归类）',
+    mapKeys.filter((k) => !gateIds.has(k) && !['stuffing_gate', 'af_act_level', 'cheat_factor', 'top2_extreme', 'tpa_position', 'pvp', 'launch_squad', 'big_buy_defer', 'holder_scatter', 'even_split_crew', 'tail_dip_knife', 'stall_restart', 'act_idle', 'act_dust', 'act_near_dead', 'cd400', 'dump_pair', 'cd405', 'burst_weak', 'lifecycle_burst', 'lifecycle_sell', 'tail_no_buyer', 'launch_fail_dead', 'oversell_residual', 'arb_bot_holdings', 'fam_harvest', 'tail_activity', 'fam_dom_fall', 'fam_low_exit', 'fam_early_flip', 'malicious_dump', 'crash_numeric', 'crash_form'].includes(k)), []);
+  check('B3b 老门 crash_form 已删出门行（历史信号仍按类别映射保留键）', [gateIds.has('crash_form'), FP.factorGateCategory('crash_form')], [false, 'entry']);
   check('B4 每条门行都在映射里', r.gates.filter((g) => !mapKeys.includes(g.id)).map((g) => g.id), []);
   const catIds = new Set(FP.FACTOR_GATE_CATEGORIES.map((c) => c.id));
   check('B5 映射值都是类别表里的 id', mapKeys.filter((k) => !catIds.has(FP.FACTOR_GATE_CATEGORY_BY_ID[k])), []);
@@ -95,19 +95,16 @@ console.log('\nB. 后端分类完备');
   check('B8 塞单门归类 / crash 形态归类', [FP.factorGateCategory('stuffing_gate'), FP.factorGateCategory('crash_form')], ['organized', 'entry']);
   // 代表性臂：命中 → 对应门行 hit=true 且落在预期类别
   const hitCats = (res) => [...new Set(res.gates.filter((g) => g.hit).map((g) => g.category))];
-  const pvp = FP.evaluateFactorPreBuy({ ticks: [{ dt: 400 }], wallets: [], buyDerived: { activity: { nearTail10BuyN: 3 } }, cheatDerived: {} });
-  check('B9 像样买方缺席（pvp）→ 参与结构', [pvp.reason, hitCats(pvp)], ['pvp_no_big_participation', ['participation']]);
-  const WIN = (buyBnb, sellBnb) => ({ buyBnb, sellBnb, buyN: 2, sellN: 2, netBnb: 0, buySharePct: 50, ticksPerMin: 10, buyers: 2, sellers: 2, newBuyers: 0 });
-  const tail = FP.evaluateFactorPreBuy(snap({ athVsLaunchPct: 233.7, totalVolumeBnb: 47.29,
-    win: { 30: WIN(0.2475, 0.4879), 120: WIN(0.2475, 0.5861) } }, {}));
-  check('B10 尾声延伸活跃 → 活跃度流动性', [tail.reason, hitCats(tail)], ['act_tail_flat', ['liquidity']]);
+  const famHit = FP.evaluateFactorPreBuy(snap({ famousTraces: { wallets: ['0xf1'], groupBuyBnb: 1, groupSellBnb: 0.5 } }, { totalBuyBnb: 1 }));
+  check('B9 fam_holding 命中 → famous 类别', [famHit.reason, hitCats(famHit)], ['fam_holding_thin', ['famous']]);
+  const tlHit = FP.evaluateFactorPreBuy(snap(), { trendFactors: { holderTrendSlope: -0.06, holderTrendGrowthRatio: -30 } });
+  check('B10 holder_trend_loss 命中 → 参与结构', [tlHit.reason, hitCats(tlHit)], ['holder_trend_loss', ['participation']]);
   // 门行形状：category + 存量四键齐全
   ok('B11 门行形状（category/id/label/value/line/hit）',
     r.gates.every((g) => typeof g.category === 'string' && g.id && g.label && typeof g.value === 'string' && typeof g.line === 'string' && g.hit === false));
   // FP47a/b 两条臂的门行在位（未命中值 '-'，不冒充判据数值）
-  check('B12 FP47a/b + FP48 三条门行在位（FP47a/b 未命中值 -；FP48 关键锚缺席如实标不判）',
-    r.gates.filter((g) => ['malicious_dump', 'crash_numeric', 'crash_form'].includes(g.id)).map((g) => [g.id, g.value, g.hit, g.category]),
-    [['malicious_dump', '-', false, 'entry'], ['crash_numeric', '-', false, 'entry'], ['crash_form', '锚缺席不判', false, 'entry']]);
+  check('B12 老门三条门行已删（malicious_dump / crash_numeric / crash_form 不在新信号 gates）',
+    r.gates.filter((g) => ['malicious_dump', 'crash_numeric', 'crash_form'].includes(g.id)).map((g) => g.id), []);
 }
 
 // ── C. 信号页渲染（stub 最小 DOM 加载真实 experiment_signals.js）──
@@ -234,14 +231,15 @@ console.log('\nC. 信号页渲染');
     h.indexOf('🧩 活跃度流动性 · ') < h.indexOf('🌡️ 活跃度') && h.indexOf('🌡️ 活跃度') < h.indexOf('门-act_idle'));
   ok('C1 强调行只此一处（其它分块不插）', h.split('🌡️ 活跃度').length - 1, 1);
   // 分类分块（FP48 全门行）
-  const blockTitles = ['参与结构', '组织性协同', '反作弊识别', '砸盘出货', '活跃度流动性', '点位形态', 'famous / 聪明钱行为', '通路'];
+  const blockTitles = ['参与结构', '组织性协同', '反作弊识别', '砸盘出货', '活跃度流动性', '点位形态', 'famous / 聪明钱行为'];
   const h2 = render({ signalGate: sgBase, factorCheck: fc(allGates), actFrontGate: AF_F, cheatCheck: CH_F, buyPoint: bpFactor(false) }, exec);
-  ok('C1 八个类别分块齐全（按类别表顺序）', blockTitles.every((t) => h2.includes(`🧩 ${t} · `)), blockTitles.filter((t) => !h2.includes(`🧩 ${t} · `)));
+  ok('C1 七个非空类别分块齐全（按类别表顺序；通路类别已无门行）', blockTitles.every((t) => h2.includes(`🧩 ${t} · `)), blockTitles.filter((t) => !h2.includes(`🧩 ${t} · `)));
   const order = blockTitles.map((t) => h2.indexOf(`🧩 ${t} · `));
   ok('C1 分块顺序 = 类别表顺序', order.every((v, i) => v > 0 && (i === 0 || order[i - 1] < v)), order);
-  ok('C1 44 条后端门行 + BP 合成的塞单门行都进了分块视图；后端 crash_form 门行在位、不再合成 BPF2 行',
-    allGates.every((g) => h2.includes(g.label)) && h2.includes('BP77·同块等额塞单') && h2.includes('FP48·crash形态（无回调无换手）') && !h2.includes('BPF2·crash 形态复核'));
-  ok('C1 分块头带门数与问题（如 参与结构 · 有没有像样的买家和主力（6 门）——top2_extreme FP57 退役）', h2.includes('🧩 参与结构 · 有没有像样的买家和主力（26 门）') /* 简化清理删 steady_big_order / steady_low_density 后 14→12 */ /* T280e crowd_buy_in 入块 6→7；T293 tiny_buy_crowd 入块 7→8；T294 dust_padded_crowd 入块 8→9；T304 dev_unwound 入块 9→10；T313 续十三 prior_buyers_gone 入块 10→11；T325 mm_multi_wallet_bundle 入块 11→12 */);
+  ok('C1 78 条后端门行 + BP 合成的塞单门行都进了分块视图；crash_form 门行已删（新信号不合成 BPF2 行）',
+    allGates.every((g) => h2.includes(g.label)) && h2.includes('BP77·同块等额塞单') && !h2.includes('FP48·crash形态（无回调无换手）') && !h2.includes('BPF2·crash 形态复核'));
+  ok('C1 分块头带门数与问题（老门清理后 参与结构 23 门）', h2.includes('🧩 参与结构 · 有没有像样的买家和主力（23 门）'));
+
   ok('C1 放行卡不显示命中类别行', !h2.includes('命中类别：'));
   const actBranchHit = render({ signalGate: sgBase, factorCheck: fc(withCat(GATES_LEGACY), { pass: false, reason: 'act_low', arms: ['act_low'], trace: { act: 'act_low_idle' } }) }, { executed: false, execution_status: 'failed', execution_reason: 'factor_gate_act_low' });
   ok('C1 活跃度臂命中时强调行标红写分支（因子门拒行：下游段照旧显示「未到达」——段缺席展示对两代不变）', actBranchHit.includes('因子门活跃度臂：命中 act_low_idle') && actBranchHit.includes('③ 作弊 — 未到达') && actBranchHit.includes('④ BP 买点 — 未到达') && !actBranchHit.includes('③ 活跃度'));
@@ -258,7 +256,7 @@ console.log('\nC. 信号页渲染');
   ok('C2 流水线：② 放行 → ③④ 段静默 → ⑤ 拒带形态复核说明', hcrash.includes('② 因子检查 ✅ 放行') && !hcrash.includes('③ 活跃度') && !hcrash.includes('④ 作弊') && hcrash.includes('crash 形态复核命中——无回调 + 无换手的单边下跌'));
   ok('C2 命中类别行=点位形态', hcrash.includes('命中类别：') && hcrash.includes('点位形态（1）'));
   // 点位形态块 = ①因子门四条（尾部接刀 / 恶意砸盘 / crash 数值判序 / 空窗分界）+ ⑤合成的历史 crash 形态复核一条
-  ok('C2 点位形态分块头显示 12 门 · 命中 1（T313 续二十七 起多一条做市·短时突拉后流动性消减臂）', hcrash.includes('🧩 点位形态 · 这个买点是不是在接刀（32 门 · 🚫 命中 1）'));
+  ok('C2 点位形态分块头显示 29 门 · 命中 1（78 门清理后 28 + 历史合成 crash_form 1）', hcrash.includes('🧩 点位形态 · 这个买点是不是在接刀（29 门 · 🚫 命中 1）'));
   ok('C2 历史行仍按 buyPoint.factorTrace 合成 crash_form 门行（后端门行缺席时）', hcrash.includes('BPF2·crash 形态复核') && hcrash.includes('命中：无回调 + 无换手的单边下跌'));
   const hbpf2pass = render({ signalGate: sgBase, factorCheck: fc(gates47, { version: 'FP47' }), actFrontGate: AF_F, cheatCheck: CH_F, buyPoint: bpBpf2(false) }, exec);
   ok('C2b 历史 BPF2 放行（有换手）：BP 卡不静默（真做过复核）+ 合成行标放行分支', hbpf2pass.includes('BP 买点门（第 4 层 · 因子代 BPF2') && hbpf2pass.includes('有换手放行：尾 10s 有买单') && hbpf2pass.includes('未命中（尾 10s 有买单') && !hbpf2pass.includes('活跃度门（第 2 层'));
@@ -274,13 +272,14 @@ console.log('\nC. 信号页渲染');
 
   // C4 FP48：crash 形态臂在①因子门命中（T243——拦截点从 BP 门迁到因子门）
   const cfTrace = { chg5Pct: -9.76, chg30Pct: -18.56, currentVsAthPct: -26.51, nearMaxDn5Pct: -4.0, curVsMinGapPct: 0, recentDip5Pct: -4.0, nearTail10BuyN: 0, nearTail10SellBnb: 0.06 };
-  const gatesCf = withCat(allGates.map((g) => (g.id === 'crash_form'
-    ? { ...g, hit: true, value: '无回调+无换手 chg5-9.76% vsAth-26.51% chg30-18.56% 近5s跌-4% 贴底0pt 尾10s买0笔 卖0.06B' } : g)));
+  // crash_form 门已删（老门清理）；此处构造历史信号行形状验证旧信号仍可渲染
+  const gatesCf = withCat([...allGates, { id: 'crash_form', label: 'FP48·crash形态（无回调无换手）', hit: true, activated: true, blocked: true, code: 'crash_form',
+    value: '无回调+无换手 chg5-9.76% vsAth-26.51% chg30-18.56% 近5s跌-4% 贴底0pt 尾10s买0笔 卖0.06B', line: 'l' }]);
   const hcf = render({ signalGate: sgBase, factorCheck: fc(gatesCf, { pass: false, reason: 'crash_form', arms: ['crash_form'], trace: { crashForm: { branch: 'crash_form', ...cfTrace } } }) },
     { executed: false, execution_status: 'failed', execution_reason: 'factor_gate_crash_form' });
   ok('C4 渲染无异常', !hcf.includes('__RENDER_ERROR__'), hcf.slice(0, 300));
   ok('C4 流水线：② 因子检查 🚫 拒 crash_form；下游两段照旧「未到达」（段缺席展示对两代不变）；三卡全无', hcf.includes('② 因子检查 🚫 拒 crash_form') && hcf.includes('③ 作弊 — 未到达') && hcf.includes('④ BP 买点 — 未到达') && cardsIn(hcf).length === 0);
-  ok('C4 门行命中：点位形态分块 🚫 命中 1，行带判据数值', hcf.includes('🧩 点位形态 · 这个买点是不是在接刀（32 门 · 🚫 命中 1）')
+  ok('C4 门行命中：点位形态分块 🚫 命中 1，行带判据数值', hcf.includes('🧩 点位形态 · 这个买点是不是在接刀（29 门 · 🚫 命中 1）')
     && hcf.includes('FP48·crash形态（无回调无换手） 🚫') && hcf.includes('尾10s买0笔 卖0.06B'));
   ok('C4 拒因块带「因子门分类: 点位形态」', hcf.includes('因子门分类: 点位形态'));
   ok('C4 活跃度强调行在拒行同样在场（因子门拒行也强调活跃度）', hcf.includes('🌡️ 活跃度'));
@@ -416,7 +415,7 @@ console.log('\nC. 信号页渲染');
   ok('C8a 本类型激活的门 chips（⓪判断层卡与门卡头各一份）：因子臂 37/40 · 活跃度门 1/1 · 作弊门 1/1 · 塞单门 1/1 · 上涨趋势值门 0/11',
     [has(ok_, '因子臂 37/40'), has(ok_, '活跃度门 1/1'), has(ok_, '作弊门 1/1'), has(ok_, '塞单门 1/1'), has(ok_, '上涨趋势值门 0/11'), has(ok_, '🧭 判断层 · 点位类型')], [true, true, true, true, true, true]);
   const blocksOf = (html) => (html.match(/🧩 [^·]+·/g) || []).map((x) => x.replace('🧩 ', '').replace(/·$/, '').trim());
-  check('C8a 八类分块齐全（上涨趋势值门块在前——继承触发层因子；其余七类按注册表序）', blocksOf(ok_), ['上涨趋势'].concat(FACTOR_GATE_CATEGORIES_JS.filter((c) => c.id !== 'trend').map((c) => c.label)));
+  check('C8a 八类分块齐全（上涨趋势值门块在前；其余非空七类按注册表序；通路类别无门行不出块）', blocksOf(ok_), ['上涨趋势'].concat(FACTOR_GATE_CATEGORIES_JS.filter((c) => c.id !== 'trend' && c.id !== 'pathway').map((c) => c.label)));
   ok('C8a 上涨趋势值门块：紧凑「键 值」chip + 标「值门 · 全类型不激活」',
     [has(ok_, '🧩 上涨趋势 · 这个上涨趋势是健康持续还是出货集中（11 键 · 值门 · 全类型不激活）'), /riseLegSec<\/span><span class="font-mono font-semibold">4\.2s<\/span>/.test(ok_), has(ok_, 'surgeStartSec</span><span class="font-mono font-semibold">—</span>')], [true, true, true]);
   ok('C8a 门行五态列（算 / 拦）：未命中=✓ 通过；活跃度门行带 arm/path + 判序锚可展开；作弊门行如实标 CF1 无判据；塞单门行有锚值',

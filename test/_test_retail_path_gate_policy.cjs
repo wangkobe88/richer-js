@@ -18,36 +18,34 @@ const { validatePack } = require(path.join(ROOT, 'src/web/services/StrategyLibra
 let passed = 0;
 function check(name, fn) { try { fn(); passed++; console.log(`  ✓ ${name}`); } catch (e) { console.error(`  ✗ ${name}\n    ${e.message}`); process.exit(1); } }
 
-console.log('A. filterArmsByClass 决策核');
+console.log('A. filterArmsByClass 决策核（老门清理后：只剩 famous/holder_trend_loss 常规臂与显式激活臂）');
 {
-  check('A1 null=现行优先级语义（act_low 优先）', () => {
-    const r = filterArmsByClass({ arms: ['cd400_dump_no_absorption'], pvpReason: null, actLevel: 'low', tailReason: null, famousReason: null }, null);
-    assert.deepStrictEqual(r, { arms: ['cd400_dump_no_absorption'], reason: 'act_low' });
+  check('A1 null 语义：famousReason 优先于 arms[0]', () => {
+    const r = filterArmsByClass({ arms: ['holder_trend_loss'], famousReason: 'fam_holding_thin' }, null);
+    assert.deepStrictEqual(r, { arms: ['holder_trend_loss'], reason: 'fam_holding_thin' });
   });
-  check('A2 null=arms[0] 兜底', () => {
-    const r = filterArmsByClass({ arms: ['holder_scatter'], pvpReason: null, actLevel: null, tailReason: null, famousReason: null }, null);
-    assert.strictEqual(r.reason, 'holder_scatter');
+  check('A2 null=arms[0] 兜底（无 famousReason）', () => {
+    const r = filterArmsByClass({ arms: ['holder_trend_loss'], famousReason: null }, null);
+    assert.strictEqual(r.reason, 'holder_trend_loss');
   });
-  check('A3 cheat=效果类臂被滤（tail_no_buyer/act_low/pvp/famous 全撤 → pass）', () => {
-    const r = filterArmsByClass({ arms: ['tail_no_buyer_pressure', 'holder_scatter'], pvpReason: 'pvp_no_big_participation', actLevel: 'low', tailReason: null, famousReason: 'fam_harvested_dump' }, 'cheat');
+  check('A3 cheat=常规臂全部滤掉（fam_holding_thin 等非作弊类 → 放行）', () => {
+    const r = filterArmsByClass({ arms: ['holder_trend_loss', 'fam_holding_thin'], famousReason: 'fam_holding_thin' }, 'cheat');
     assert.deepStrictEqual(r.arms, []);
     assert.strictEqual(r.reason, null);
   });
-  check('A4 cheat=作弊臂保留（cd400 拒因）', () => {
-    const r = filterArmsByClass({ arms: ['tail_no_buyer_pressure', 'cd400_dump_no_absorption'], pvpReason: null, actLevel: 'low', tailReason: null, famousReason: null }, 'cheat');
-    assert.deepStrictEqual(r.arms, ['cd400_dump_no_absorption']);
-    assert.strictEqual(r.reason, 'cd400_dump_no_absorption');
+  check('A4 cheat=叠加 add 内的显式激活臂仍保留（add 外滤）', () => {
+    const r = filterArmsByClass({ arms: ['holder_trend_loss', 'wash_wallet_cluster'], famousReason: null }, 'cheat', [], null, ['wash_wallet_cluster']);
+    assert.deepStrictEqual(r.arms, ['wash_wallet_cluster']);
+    assert.strictEqual(r.reason, 'wash_wallet_cluster');
   });
-  check('A5 act_ultra 死分支已删（CHEAT_CLASS 不含 act_ultra；cheat 类只留真实作弊臂）', () => {
-    assert.strictEqual(CHEAT_CLASS_ARM_CODES.has('act_ultra'), false);
-    const r = filterArmsByClass({ arms: ['launch_squad_dominance'], pvpReason: null, actLevel: 'ultra', tailReason: null, famousReason: null }, 'cheat');
-    assert.strictEqual(r.reason, 'launch_squad_dominance');
+  check('A5 allow 替换式：只留 allow 内臂码；差集可撤', () => {
+    const r = filterArmsByClass({ arms: ['holder_trend_loss', 'wash_wallet_cluster'], famousReason: 'fam_holding_thin' }, null, null, ['wash_wallet_cluster']);
+    assert.deepStrictEqual(r, { arms: ['wash_wallet_cluster'], reason: 'wash_wallet_cluster' });
+    const r2 = filterArmsByClass({ arms: ['holder_trend_loss', 'wash_wallet_cluster'] }, null, ['wash_wallet_cluster'], ['wash_wallet_cluster']);
+    assert.deepStrictEqual(r2, { arms: [], reason: null });
   });
-  check('A6 作弊类全集 7 码（防误改；FP86 精简后删 cd403/cd412/cd414/slow_pump_unload；PT175 起删 act_ultra 死分支）', () => {
-    assert.strictEqual(CHEAT_CLASS_ARM_CODES.size, 7);
-    for (const c of ['launch_squad_dominance', 'even_split_crew', 'oversell_residual', 'arb_bot_holdings',
-      'cd400_dump_no_absorption', 'dump_pair_low_absorption',
-      'cd405_burst_bundled_wave']) assert.ok(CHEAT_CLASS_ARM_CODES.has(c), c);
+  check('A6 作弊类全集 0 码（老作弊类臂随 2026-12-21 老门清理全删）', () => {
+    assert.strictEqual(CHEAT_CLASS_ARM_CODES.size, 0);
   });
 }
 
@@ -55,12 +53,12 @@ console.log('B. evaluateFactorPreBuy armClass 端到端（最小快照）');
 {
   const snap = { cheatDerived: {}, buyDerived: {} };
   const base = evaluateFactorPreBuy(snap, {});
-  check('B1 无策略=现行行为（空快照 act_low 拒；无 armClass 字段）', () => {
-    assert.strictEqual(base.pass, false);
+  check('B1 无策略=现行行为（空快照无旧臂命中 → 放行；无 armClass 字段）', () => {
+    assert.strictEqual(base.pass, true);
     assert.strictEqual(base.armClass, undefined);
   });
   const cheat = evaluateFactorPreBuy(snap, { armClass: 'cheat' });
-  check('B2 armClass=cheat 同快照放行（act_low 属效果类被滤）+ 透传字段在场', () => {
+  check('B2 armClass=cheat 同快照放行 + 透传字段在场', () => {
     assert.strictEqual(cheat.armClass, 'cheat');
     assert.strictEqual(cheat.pass, true);
   });
@@ -68,20 +66,20 @@ console.log('B. evaluateFactorPreBuy armClass 端到端（最小快照）');
 
 console.log('A2b. filterArmsByClass exempt 臂差集（T217）');
 {
-  const parts = { arms: ['cd400_dump_no_absorption', 'dump_pair_low_absorption', 'act_low'], pvpReason: null, actLevel: 'low', tailReason: null, famousReason: null };
-  check('A2b1 cheat+exempt dump_pair：双块臂被差集剔除其余照拦', () => {
-    const r = filterArmsByClass(parts, 'cheat', ['dump_pair_low_absorption']);
-    assert.deepStrictEqual(r.arms, ['cd400_dump_no_absorption']);
-    assert.strictEqual(r.reason, 'cd400_dump_no_absorption');
+  const parts = { arms: ['holder_trend_loss', 'fam_holding_thin'], famousReason: 'fam_holding_thin' };
+  check('A2b1 exempt famous：famous 通道被撤、剩余常规臂照拦', () => {
+    const r = filterArmsByClass(parts, null, ['fam_holding_thin']);
+    assert.deepStrictEqual(r.arms, ['holder_trend_loss']);
+    assert.strictEqual(r.reason, 'holder_trend_loss');
   });
-  check('A2b2 exempt 空=与无参逐字等价', () => {
+  check('A2b2 exempt 空=与无参等价', () => {
     const a = filterArmsByClass(parts, 'cheat');
     const b = filterArmsByClass(parts, 'cheat', []);
     assert.deepStrictEqual(a, b);
   });
   check('A2b3 全臂语义同享差集（normal 也可携）', () => {
-    const r = filterArmsByClass(parts, null, ['dump_pair_low_absorption']);
-    assert.deepStrictEqual(r.arms, ['cd400_dump_no_absorption', 'act_low']);
+    const r = filterArmsByClass(parts, null, ['holder_trend_loss']);
+    assert.deepStrictEqual(r.arms, ['fam_holding_thin']);
   });
 }
 

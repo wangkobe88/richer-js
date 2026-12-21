@@ -142,34 +142,18 @@ async function main() {
       'state 不渲染通路原料（Jev 输入零变化；sbw 事实行「出口行孤笔」照旧）');
   }
 
-  // ═══════════════ C. 因子门端到端 ═══════════════
-  console.log('C. 因子门（buildBuyPointSnapshot → evaluateFactorPreBuy）');
+  // ═══════════════ C. 因子门端到端（老门清理后：stall_restart 通路行/旧臂已删） ═══════════════
+  console.log('C. 因子门（buildBuyPointSnapshot → evaluateFactorPreBuy）：T210 通路机制保留在 AF/cheat；旧 FP 门已删');
   {
     const rT = fpJudge(bpOf('tieshang'));
-    ok(rT.reason !== 'act_low' && !rT.arms.includes('act_low') && rT.activity.level !== 'low', '铁匠：命中 → 低活跃臂让位（原拒因 act_low 消失；现拒因=' + rT.reason + '）');
-    ok(rT.stallRestart && rT.stallRestart.hit === true && rT.stallRestart.code === 'stall_restart_path' && rT.stallRestart.stallSec === 166 && rT.trace.stallRestart === 'hit',
-      '铁匠：返回带 stallRestart 留痕（code/legs）+trace.stallRestart');
-    const gT = rT.gates.find((g) => g.id === 'stall_restart');
-    ok(gT && gT.exempt === true && gT.hit === false && gT.label === '通路·前期停滞再启动', '铁匠：门行 stall_restart exempt=true（hit=false——通路命中不是拦截）');
+    ok(rT.reason !== 'act_low' && !rT.arms.includes('act_low') && !('activity' in rT) && !('pvp' in rT) && !('stallRestart' in rT),
+      '铁匠：旧 FP 门（act_low/pvp/stall_restart）已删 → 无旧字段/无旧拒因');
+    ok(!rT.gates.some((g) => ['stall_restart', 'act_idle', 'act_dust', 'act_near_dead', 'pvp'].includes(g.id)),
+      '新信号门行无 stall_restart / act 族 / pvp（28 老门已删）');
+    ok(rT.pass === true && rT.reason === null, '铁匠：旧 FP 门不拦 → 放行（T210 机制在 AF3/cheat 层照旧）');
     const rM = fpJudge(bpOf('mieba'));
-    ok(rM.reason === 'act_low' && rM.arms.includes('act_low') && rM.stallRestart === undefined && rM.trace.stallRestart === undefined,
-      '灭霸：形状不命中 → 照旧 act_low，返回对象无 stallRestart 键（未命中票形状不变）');
-    ok(fpJudge(bpOf('mieba')).gates.find((g) => g.id === 'stall_restart').exempt === false, '门行恒在场：未命中 exempt=false');
-    // 弱波臂让位
-    const b1 = bpOf('tieshang');
-    b1.buyDerived.burstWaveQuality = { whaleWallets: 0, preWaveBuyBnb: 0.5 };
-    const r1 = fpJudge(b1);
-    ok(r1.stallRestart.hit === true && !r1.arms.includes('burst_weak_wave'), '弱波条件成立（无大户+压箱<1B）∧ 形状命中 → 弱波臂让位');
-    b1.cheatDerived.stallRestartEarlyWallets = null;
-    const r2 = fpJudge(b1);
-    ok(r2.stallRestart === undefined && r2.arms.includes('burst_weak_wave'), '同盘面形状不命中 → 弱波臂照拦（让位严格限形状域内）');
-    // 散户 PVP 照常
-    const b2 = bpOf('tieshang');
-    for (const w of b2.wallets) w.maxBuyBnb = 0.1;
-    b2.buyDerived.bundledBlock = { buyBnb: 0 };
-    const r3 = fpJudge(b2);
-    ok(r3.stallRestart.hit === true && r3.pvp.reason === 'pvp_no_big_participation' && r3.reason === 'pvp_no_big_participation' && r3.pass === false,
-      '形状命中但像样买方缺席 → 仍拒 pvp_no_big_participation（四窗 19 张零右尾须保持拦）');
+    ok(rM.pass === true && rM.reason === null && !('stallRestart' in rM), '灭霸：形状不命中 → 同样放行且无旧 stallRestart 键');
+    ok(typeof SR.evaluateStallRestart(bpOf('tieshang').cheatDerived || {}).hit === 'boolean', 'T210 纯函数判定仍在（cheat 快照/AF1 共用，不受 FP 老门清理影响）');
   }
 
   // ═══════════════ D. 活跃度前置门 ═══════════════
@@ -212,11 +196,10 @@ async function main() {
   // ═══════════════ E. 版本钉+源码锁 ═══════════════
   console.log('E. 版本钉+源码锁');
   {
-    ok(FACTOR_PREBUY_VERSION === 'FP144', 'FP 版本=FP51（T255 修正 fam 3B→2B；断言随版本演进同步——历史：FP46 沉寂豁免、FP47 Jev 死板计算题因子化、FP48 crash 形态迁因子门、FP49 对倒钱包簇臂、FP50 参与结构三臂）');
+    ok(FACTOR_PREBUY_VERSION === 'FP145', 'FP 版本=FP51（T255 修正 fam 3B→2B；断言随版本演进同步——历史：FP46 沉寂豁免、FP47 Jev 死板计算题因子化、FP48 crash 形态迁因子门、FP49 对倒钱包簇臂、FP50 参与结构三臂）');
     const fp = fs.readFileSync(path.join(__dirname, '../src/market-analysis/factor-pre-buy-check.js'), 'utf8');
-    ok(fp.includes('!stallRestart.hit && armBurstWeakWave('), '源码锁：弱波臂调用点受形状守卫');
-    ok(/if \(!burstCtx && !tailActive && !stageCold && !stallRestartHit\) \{/.test(fp), '源码锁：low 五臂入口含 stallRestartHit 让位条件');
-    ok(fp.includes('stallRestartHit: stallRestart.hit }'), '源码锁：judgeActivityLevel 调用点透传 hit');
+    ok(!fp.includes('armBurstWeakWave') && !fp.includes('judgeActivityLevel') && !fp.includes('evaluateStallRestart'),
+      '源码锁：FP 老门清理后不再引用 burstWeak/activity/old stallRestart');
     const cs = fs.readFileSync(path.join(__dirname, '../src/market-analysis/CheatCheckService.js'), 'utf8');
     ok(cs.includes("if (act === 'low' && stallRestart) return 'restart_exempt';"), '源码锁：actFrontRoute 含 restart_exempt 分支');
     const en = fs.readFileSync(path.join(__dirname, '../src/trading-engine/core/AbstractTradingEngine.js'), 'utf8');

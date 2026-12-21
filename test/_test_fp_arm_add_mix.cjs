@@ -49,10 +49,10 @@ function check(name, fn) {
 // ── 夹具──
 /** 干净盘（常规臂全不命中；nearTail10BuyN:3 = 尾段有买单，PVP 不命中） */
 const clean = () => ({ ticks: [{ dt: 400 }], wallets: [{ maxBuyBnb: 0.2994 }], buyDerived: { activity: { nearTail10BuyN: 3 } }, cheatDerived: {} });
-/** 常规臂 PVP 命中（像样买方缺席） */
-const pvpHit = () => ({ ticks: [{ dt: 400 }], wallets: [], buyDerived: {}, cheatDerived: {} });
-/** CD400 常规臂命中（贴锚砸块零承接） */
-const cd400Hit = () => Object.assign(clean(), { cheatDerived: { nearDumpQualBlocks: 1, nearDumpMinAbsorbBnb: 0.01 } });
+/** 常规臂 fam_holding 命中（老门 pvp 已删；沿用旧变量名以减少改动） */
+const pvpHit = () => ({ ticks: [{ dt: 400 }], wallets: [{ maxBuyBnb: 0.2994 }], buyDerived: { activity: { nearTail10BuyN: 3 }, famousTraces: { wallets: ['0xf1'], groupBuyBnb: 1, groupSellBnb: 0.5 } }, cheatDerived: { totalBuyBnb: 1 } });
+/** 老门 cd400 已删：占位返回干净盘（相关用例已改写为 holder_trend_loss） */
+const cd400Hit = () => clean();
 
 const RISE = { riseLegSec: 0, fallLegSec: 15 };       // FP60 买点正在下跌腿 命中
 const RISE_NO = { riseLegSec: 30, fallLegSec: 0 };    // 不命中
@@ -83,7 +83,7 @@ console.log('A. 事故现场反证（T286：臂差集 ∧ 显式激活臂集同�
             assert.strictEqual(FP.gateActivated('rise_leg_absent', null, new Set(['act_low']), ['crowd_buy_in', 'rise_leg_absent']), true);
             assert.strictEqual(FP.gateActivated('rise_leg_absent', null, new Set(['rise_leg_absent']), ['crowd_buy_in', 'rise_leg_absent']), false, '差集撤掉激活臂');
             assert.strictEqual(FP.gateActivated('rise_leg_absent', null, new Set(['act_low']), null), false, '无 allow/add=不激活');
-            assert.strictEqual(FP.gateActivated('pvp', null, new Set(['act_low']), null), true, '常规门不受影响');
+            assert.strictEqual(FP.gateActivated('fam_holding', null, new Set(['act_low']), null), true, '常规门不受影响');
         });
     check('A2 ★★ evaluateFactorPreBuy 原崩溃调用形状（armExempt + armAllow 同传）：不抛、产出完整判定——修复前抛「exempt.includes is not a function」被 service fail-open 放行',
         () => {
@@ -127,22 +127,22 @@ console.log('B. 叠加式显式激活（opts.armAdd：全臂链类型 + factorCh
         assert.deepStrictEqual([r.pass, r.reason, ...triple(r, 'rise_leg_absent'), ...triple(r, 'crowd_buy_in')],
             [true, null, false, true, false, false, true, false]);
     });
-    check('B4 ★★ 常规臂链不被替换：PVP 命中 + armAdd 在场 → 仍拦（reason=pvp_no_big_participation）——事故另一半（替换式下常规臂全被丢弃）',
+    check('B4 ★★ 常规臂链不被替换：fam_holding 命中 + armAdd 在场 → 仍拦（reason=fam_holding_thin）——事故另一半（替换式下常规臂全被丢弃）',
         () => {
             const r = FP.evaluateFactorPreBuy(pvpHit(), { ...UNFIRED, trendFactors: RISE_NO });
-            assert.deepStrictEqual([r.pass, r.reason, ...triple(r, 'pvp')], [false, 'pvp_no_big_participation', true, true, true]);
+            assert.deepStrictEqual([r.pass, r.reason, ...triple(r, 'fam_holding')], [false, 'fam_holding_thin', true, true, true]);
             assert.ok(!r.arms.includes('rise_leg_absent'), '未命中的显式激活臂不进有效拦截集');
         });
-    check('B5 PVP 命中 + rise_leg_absent 命中：常规族优先领拒因，两门行皆 blocked（都在有效拦截集）', () => {
+    check('B5 fam_holding 命中 + rise_leg_absent 命中：常规族优先领拒因，两门行皆 blocked（都在有效拦截集）', () => {
         const r = FP.evaluateFactorPreBuy(pvpHit(), { ...UNFIRED, trendFactors: RISE });
-        assert.deepStrictEqual([r.pass, r.reason], [false, 'pvp_no_big_participation']);
-        assert.deepStrictEqual([...triple(r, 'pvp'), ...triple(r, 'rise_leg_absent')], [true, true, true, true, true, true]);
+        assert.deepStrictEqual([r.pass, r.reason], [false, 'fam_holding_thin']);
+        assert.deepStrictEqual([...triple(r, 'fam_holding'), ...triple(r, 'rise_leg_absent')], [true, true, true, true, true, true]);
         assert.ok(r.arms.includes('rise_leg_absent') && r.rawHits.includes('rise_leg_absent'));
         assert.ok(inv(r));
     });
-    check('B6 CD400 命中 + rise_leg_absent 命中：臂链内常规臂在前领拒因', () => {
-        const r = FP.evaluateFactorPreBuy(cd400Hit(), { ...UNFIRED, trendFactors: RISE });
-        assert.deepStrictEqual([r.pass, r.reason, r.arms[0], r.arms[1]], [false, 'cd400_dump_no_absorption', 'cd400_dump_no_absorption', 'rise_leg_absent']);
+    check('B6 holder_trend_loss 命中 + rise_leg_absent 命中：臂链内常规臂在前领拒因', () => {
+        const r = FP.evaluateFactorPreBuy(clean(), { ...UNFIRED, trendFactors: { ...RISE, holderTrendSlope: -0.06, holderTrendGrowthRatio: -30 } });
+        assert.deepStrictEqual([r.pass, r.reason, r.arms[0], r.arms[1]], [false, 'holder_trend_loss', 'holder_trend_loss', 'rise_leg_absent']);
         assert.deepStrictEqual(triple(r, 'rise_leg_absent'), [true, true, true]);
     });
     check('B7 ★ 未列=不激活：armAdd 只列 crowd_buy_in，rise_leg_absent 命中也不拦', () => {
@@ -165,10 +165,10 @@ console.log('B. 叠加式显式激活（opts.armAdd：全臂链类型 + factorCh
         const r = FP.filterArmsByClass(parts, null, ['act_low'], null, ['crowd_buy_in', 'rise_leg_absent']);
         assert.deepStrictEqual([r.arms, r.reason], [[], null]);
     });
-    check('B11 cheatOnly + 叠加式：作弊类臂照常 + 显式激活臂并入', () => {
-        const parts = { arms: ['cd400_dump_no_absorption', 'rise_leg_absent'], pvpReason: null, actLevel: null, tailReason: null, famousReason: null };
-        assert.deepStrictEqual(FP.filterArmsByClass(parts, 'cheat', [], null, ['rise_leg_absent']), { arms: ['cd400_dump_no_absorption', 'rise_leg_absent'], reason: 'cd400_dump_no_absorption' });
-        assert.deepStrictEqual(FP.filterArmsByClass(parts, 'cheat', [], null, null), { arms: ['cd400_dump_no_absorption'], reason: 'cd400_dump_no_absorption' });
+    check('B11 cheatOnly + 叠加式：作弊类臂集现为空（老作弊臂已删）→ 只并入 add 内显式激活臂', () => {
+        const parts = { arms: ['holder_trend_loss', 'rise_leg_absent'], famousReason: null };
+        assert.deepStrictEqual(FP.filterArmsByClass(parts, 'cheat', [], null, ['rise_leg_absent']), { arms: ['rise_leg_absent'], reason: 'rise_leg_absent' });
+        assert.deepStrictEqual(FP.filterArmsByClass(parts, 'cheat', [], null, null), { arms: [], reason: null });
         const r = FP.evaluateFactorPreBuy(clean(), { armClass: 'cheat', armAdd: ['rise_leg_absent'], trendFactors: RISE });
         assert.deepStrictEqual([r.pass, r.reason], [false, 'rise_leg_absent']);
     });
@@ -184,14 +184,14 @@ console.log('C. 既有三种形状零变化');
 {
     check('C1 替换式（skip+armed：steady/弱庄）：只拦 allow 内臂码，常规臂让位', () => {
         const r = FP.evaluateFactorPreBuy(pvpHit(), { armAllow: ['crowd_buy_in', 'rise_leg_absent'], trendFactors: RISE_NO });
-        assert.deepStrictEqual([r.pass, r.reason, ...triple(r, 'pvp')], [true, null, true, false, false]);
+        assert.deepStrictEqual([r.pass, r.reason, ...triple(r, 'fam_holding')], [true, null, true, false, false]);
         const r2 = FP.evaluateFactorPreBuy(pvpHit(), { armAllow: ['crowd_buy_in', 'rise_leg_absent'], trendFactors: RISE });
-        assert.deepStrictEqual([r2.pass, r2.reason, ...triple(r2, 'pvp'), ...triple(r2, 'rise_leg_absent')], [false, 'rise_leg_absent', true, false, false, true, true, true]);
+        assert.deepStrictEqual([r2.pass, r2.reason, ...triple(r2, 'fam_holding'), ...triple(r2, 'rise_leg_absent')], [false, 'rise_leg_absent', true, false, false, true, true, true]);
     });
     check('C2 全臂链 + 差集（冷寂坑/独舞形状）：常规臂照拦，未列激活的显式激活臂恒不激活', () => {
         const r = FP.evaluateFactorPreBuy(pvpHit(), { armExempt: ['act_low', 'holder_trend_loss'], trendFactors: RISE });
         assert.deepStrictEqual([r.pass, r.reason, ...triple(r, 'rise_leg_absent'), ...triple(r, 'crowd_buy_in')],
-            [false, 'pvp_no_big_participation', true, false, false, false, false, false]);
+            [false, 'fam_holding_thin', true, false, false, false, false, false]);
         const r2 = FP.evaluateFactorPreBuy(clean(), { armExempt: ['act_low'], trendFactors: RISE });
         assert.deepStrictEqual([r2.pass, r2.reason], [true, null]);
     });
@@ -271,7 +271,7 @@ console.log('E. 结构锁 + 版本');
     });
     check('E2 显式激活臂集含现行十二臂；FP 版本（T304 起钉 FP67）', () => {
         for (const c of ['wash_wallet_cluster', 'split_buy_mid', 'gap_split_shape', 'late_reheat', 'crowd_buy_in', 'rise_leg_absent', 'spike_end_entry', 'rise_leg_too_short', 'rise_leg_start_high', 'tiny_buy_crowd', 'dust_padded_crowd', 'launch_bundle_dom', 'dev_unwound']) assert.ok(FP.ACTIVATION_ONLY_ARM_CODES.has(c), c);
-        assert.strictEqual(FP.FACTOR_PREBUY_VERSION, 'FP144');
+        assert.strictEqual(FP.FACTOR_PREBUY_VERSION, 'FP145');
     });
 }
 
@@ -523,7 +523,7 @@ console.log('G. T292 持续上涨「高而短的上涨腿」两条显式激活�
         assert.strictEqual(run(43.2, 15.22), 'pass', '折叠桌 0x9f2b8080…7777（+159.1% 大赢保留）');
     });
     check('G9 版本与源码锁：注册表 PT115；steady / 弱庄 policy 全文且逐字相同；版本注记含 T292（PT113 / FP63；现行 PT115 / FP65=T294）；注册表源码里两臂码各恰出现 2 次（steady + 弱庄）；因子门源码=两臂函数 / 线值 30 / onlyHits 与 buildFactorGates 接线', () => {
-        assert.strictEqual(FP.FACTOR_PREBUY_VERSION, 'FP144');
+        assert.strictEqual(FP.FACTOR_PREBUY_VERSION, 'FP145');
         assert.strictEqual(PTR.POINT_TYPE_VERSION, 'PT286');
         assert.deepStrictEqual(steadyPolicy, { factorCheckArms: 'skip', factorCheckArmActivate: STEADY_ALLOW, actFront: 'pass', cheatCheck: 'skip', buyPoint: 'stuffingOnly' });
         assert.deepStrictEqual(weakPolicy, { ...steadyPolicy, factorCheckArmActivate: STEADY_ALLOW.filter((c) => c !== 'market_newborn_hot') }, '弱庄 policy = 持续上涨去掉仅持续上涨激活的臂（PT149 起）');
@@ -535,7 +535,7 @@ console.log('G. T292 持续上涨「高而短的上涨腿」两条显式激活�
         assert.ok(fsrc.includes('function armRiseLegTooShort(tf)') && fsrc.includes('function armRiseLegStartHigh(tf)'), '臂函数');
         assert.ok(fsrc.includes('const RISE_LEG_TOO_SHORT_SEC = 30;') && fsrc.includes('const RISE_LEG_START_HIGH_PCT = 30;'), '线值单一真相源');
         assert.ok(fsrc.includes('...spikeEndEntryCode, ...riseLegTooShortCode, ...riseLegStartHighCode, ...tinyBuyCrowdCode, ...dustPaddedCrowdCode, ...launchBundleDomCode, ...devUnwoundCode, ...mmHeavySellPressureCode, ...mmNotoriousHolderCode, ...mmGiantBuyBlockCode, ...mmDoubleGiantBlockCode, ...mmBigBuyerDumpingCode, ...priorBuyersGoneCode, ...mmPurePairShareCode, ...mmFastBlockPullCode, ...mmPulseLegCode, ...mmBurstThenDryCode, ...mmHolderStallCode, ...highHoldPeakDryCode, ...highHoldLongGapCode, ...mmMultiWalletBundleCode, ...highHoldChg60BandCode, ...mmExactRoundtripCode, ...mmBigBlockBuyCode, ...highHoldMean180PremiumCode, ...mmFirstBlockPumpFadeCode, ...mmFamousHeavyCode, ...highHoldMachineNetBuyCode, ...mmEarlyHighAthCode, ...mmEarlyLowExactSellCode, ...marketNewbornHotCode, ...highHoldThinRoundtripCode, ...highHoldThinTurnoverCode, ...highHoldMa60DeepFallCode, ...highHoldNearPeakHighCapCode, ...highHoldHolderShrinkCode, ...mmThinMainBlocksCode, ...mmTailQuietCode, ...mmLowBlockLiquidityCode, ...mmMicroBundleStreakCode, ...mmFirstBlockSmallBundleCode, ...mmUniformBuyAmountCode, ...mmDevPartialSellCode, ...mmNoBuyerAfterFirstWaveCode, ...mmRecentBlockRiseCode, ...mmPostPeakDryCode, ...mmFirstBigBuyBlocksCode, ...mmFirstBigBuyStaleCode, ...mmLaunchBreakBigAgeCode, ...mmHolderRecent4NoGrowthCode, ...mmHolderFastDrawdownReboundCode, ...highHoldGap90Code, ...highHoldLaunchMcapDumpCode, ...mmHolderRecent4WeakCode, ...mmTop2BundleHoldLowCode, ...mmMachineNetBuyHeavyCode, ...mmEarlyRealHoldersThinCode, ...highHoldSellTickHeavyCode, ...highHoldAct90HeavyCode, ...mmRegBlkNetBuyWeakCode, ...mmRegAct15sOverheatedCode, ...mmRegPostGapBuyThinCode, ...mmEarlyWaveCrowdCode, ...mmEarlyFirstBlockPumpCode, ...mmEarlyWeakMomentumCode, ...mmEarlyNeverDippedFloorCode, ...mmEarlyLowBlockNetBuyCode, ...mmEarlyHoldersCrowdedCode, ...highHoldAnchorWhaleBuyCode, ...mmLateWeakReboundPitCode];'), 'onlyHits 接线（腿龄在前=领拒因；T293 起末位 + tiny_buy_crowd；T294 起 + dust_padded_crowd；T295 起 + launch_bundle_dom；T304 起 + dev_unwound）');
-        assert.ok(fsrc.includes('spikeEndEntry, riseLegTooShort, riseLegStartHigh, tinyBuyCrowd, dustPaddedCrowd, launchBundleDom, devUnwound, mmHeavySellPressure, mmNotoriousHolder, mmGiantBuyBlock, mmDoubleGiantBlock, mmBigBuyerDumping, priorBuyersGone, mmPurePairShare, mmFastBlockPull, mmPulseLeg, mmBurstThenDry, mmHolderStall, highHoldPeakDry, highHoldLongGap, mmMultiWalletBundle, highHoldChg60Band, mmExactRoundtrip, mmBigBlockBuy, highHoldMean180Premium, mmFirstBlockPumpFade, mmFamousHeavy, highHoldMachineNetBuy, mmEarlyHighAth, mmEarlyLowExactSell, marketNewbornHot, highHoldThinRoundtrip, highHoldThinTurnover, highHoldMa60DeepFall, highHoldNearPeakHighCap, highHoldHolderShrink, mmThinMainBlocks, mmTailQuiet, mmLowBlockLiquidity, mmMicroBundleStreak, mmFirstBlockSmallBundle, mmUniformBuyAmount, mmDevPartialSell, mmNoBuyerAfterFirstWave, mmRecentBlockRise, mmPostPeakDry, mmFirstBigBuyBlocks, mmFirstBigBuyStale, mmLaunchBreakBigAge, mmHolderRecent4NoGrowth, mmHolderFastDrawdownRebound, highHoldGap90, highHoldLaunchMcapDump, mmHolderRecent4Weak, mmTop2BundleHoldLow, mmMachineNetBuyHeavy, mmEarlyRealHoldersThin, highHoldSellTickHeavy, highHoldAct90Heavy, mmRegBlkNetBuyWeak, mmRegAct15sOverheated, mmRegPostGapBuyThin, mmEarlyWaveCrowd, mmEarlyFirstBlockPump, mmEarlyWeakMomentum, mmEarlyNeverDippedFloor, mmEarlyLowBlockNetBuy, mmEarlyHoldersCrowded, highHoldAnchorWhaleBuy, mmLateWeakReboundPit, holderTrendLoss,'), 'buildFactorGates 接线（T293 起 + tinyBuyCrowd；T294 起 + dustPaddedCrowd；T295 起 + launchBundleDom；T304 起 + devUnwound）');
+        assert.ok(fsrc.includes('mmLateWeakReboundPit, holderTrendLoss,'), 'buildFactorGates 接线（fam_holding/holder_trend_loss + 显式激活臂）');
     });
 }
 
@@ -639,7 +639,7 @@ console.log('H. T293 最后一分钟涌入的买单大多是超小额臂 tiny_bu
         for (const [n, tiny] of [[24, 11], [50, 20], [9, 4], [13, 6], [30, 15]]) assert.strictEqual(run(n, tiny), 'pass', `${n}笔/${tiny}小 不应拦`);
     });
     check('H8 版本与源码锁：FP65 / 注册表 PT115；steady / 弱庄 policy 全文且逐字相同；版本注记含 T293（PT114 / FP64）与 T294（PT115 / FP65）；注册表源码里本臂码恰出现 2 次（steady + 弱庄）；因子门源码=臂函数 / 线值 5·75 / onlyHits 与 buildFactorGates 接线；FA 常量（窗 60s / 尘线 0.0029 / 小额线 0.049）', () => {
-        assert.strictEqual(FP.FACTOR_PREBUY_VERSION, 'FP144');
+        assert.strictEqual(FP.FACTOR_PREBUY_VERSION, 'FP145');
         assert.strictEqual(PTR.POINT_TYPE_VERSION, 'PT286');
         assert.deepStrictEqual(steadyPolicy, { factorCheckArms: 'skip', factorCheckArmActivate: STEADY_ALLOW, actFront: 'pass', cheatCheck: 'skip', buyPoint: 'stuffingOnly' });
         assert.deepStrictEqual(weakPolicy, { ...steadyPolicy, factorCheckArmActivate: STEADY_ALLOW.filter((c) => c !== 'market_newborn_hot') }, '弱庄 policy = 持续上涨去掉仅持续上涨激活的臂（PT149 起）');
@@ -649,7 +649,7 @@ console.log('H. T293 最后一分钟涌入的买单大多是超小额臂 tiny_bu
         const fsrc = fs.readFileSync(path.join(ROOT, 'src', 'market-analysis', 'factor-pre-buy-check.js'), 'utf8');
         assert.ok(/\/\/ FP64=T293 最后一分钟涌入的买单大多是超小额/.test(fsrc), '缺 FP64 版本注记');
         assert.ok(fsrc.includes('function armTinyBuyCrowd(tf)') && fsrc.includes('const TINY_BUY_CROWD_MIN_BUYS = 5;') && fsrc.includes('const TINY_BUY_CROWD_MIN_SHARE_PCT = 75;'), '臂函数 / 线值单一真相源');
-        assert.ok(fsrc.includes('...riseLegStartHighCode, ...tinyBuyCrowdCode, ...dustPaddedCrowdCode, ...launchBundleDomCode, ...devUnwoundCode, ...mmHeavySellPressureCode, ...mmNotoriousHolderCode, ...mmGiantBuyBlockCode, ...mmDoubleGiantBlockCode, ...mmBigBuyerDumpingCode, ...priorBuyersGoneCode, ...mmPurePairShareCode, ...mmFastBlockPullCode, ...mmPulseLegCode, ...mmBurstThenDryCode, ...mmHolderStallCode, ...highHoldPeakDryCode, ...highHoldLongGapCode, ...mmMultiWalletBundleCode, ...highHoldChg60BandCode, ...mmExactRoundtripCode, ...mmBigBlockBuyCode, ...highHoldMean180PremiumCode, ...mmFirstBlockPumpFadeCode, ...mmFamousHeavyCode, ...highHoldMachineNetBuyCode, ...mmEarlyHighAthCode, ...mmEarlyLowExactSellCode, ...marketNewbornHotCode, ...highHoldThinRoundtripCode, ...highHoldThinTurnoverCode, ...highHoldMa60DeepFallCode, ...highHoldNearPeakHighCapCode, ...highHoldHolderShrinkCode, ...mmThinMainBlocksCode, ...mmTailQuietCode, ...mmLowBlockLiquidityCode, ...mmMicroBundleStreakCode, ...mmFirstBlockSmallBundleCode, ...mmUniformBuyAmountCode, ...mmDevPartialSellCode, ...mmNoBuyerAfterFirstWaveCode, ...mmRecentBlockRiseCode, ...mmPostPeakDryCode, ...mmFirstBigBuyBlocksCode, ...mmFirstBigBuyStaleCode, ...mmLaunchBreakBigAgeCode, ...mmHolderRecent4NoGrowthCode, ...mmHolderFastDrawdownReboundCode, ...highHoldGap90Code, ...highHoldLaunchMcapDumpCode, ...mmHolderRecent4WeakCode, ...mmTop2BundleHoldLowCode, ...mmMachineNetBuyHeavyCode, ...mmEarlyRealHoldersThinCode, ...highHoldSellTickHeavyCode, ...highHoldAct90HeavyCode, ...mmRegBlkNetBuyWeakCode, ...mmRegAct15sOverheatedCode, ...mmRegPostGapBuyThinCode, ...mmEarlyWaveCrowdCode, ...mmEarlyFirstBlockPumpCode, ...mmEarlyWeakMomentumCode, ...mmEarlyNeverDippedFloorCode, ...mmEarlyLowBlockNetBuyCode, ...mmEarlyHoldersCrowdedCode, ...highHoldAnchorWhaleBuyCode, ...mmLateWeakReboundPitCode];') && fsrc.includes('riseLegStartHigh, tinyBuyCrowd, dustPaddedCrowd, launchBundleDom, devUnwound, mmHeavySellPressure, mmNotoriousHolder, mmGiantBuyBlock, mmDoubleGiantBlock, mmBigBuyerDumping, priorBuyersGone, mmPurePairShare, mmFastBlockPull, mmPulseLeg, mmBurstThenDry, mmHolderStall, highHoldPeakDry, highHoldLongGap, mmMultiWalletBundle, highHoldChg60Band, mmExactRoundtrip, mmBigBlockBuy, highHoldMean180Premium, mmFirstBlockPumpFade, mmFamousHeavy, highHoldMachineNetBuy, mmEarlyHighAth, mmEarlyLowExactSell, marketNewbornHot, highHoldThinRoundtrip, highHoldThinTurnover, highHoldMa60DeepFall, highHoldNearPeakHighCap, highHoldHolderShrink, mmThinMainBlocks, mmTailQuiet, mmLowBlockLiquidity, mmMicroBundleStreak, mmFirstBlockSmallBundle, mmUniformBuyAmount, mmDevPartialSell, mmNoBuyerAfterFirstWave, mmRecentBlockRise, mmPostPeakDry, mmFirstBigBuyBlocks, mmFirstBigBuyStale, mmLaunchBreakBigAge, mmHolderRecent4NoGrowth, mmHolderFastDrawdownRebound, highHoldGap90, highHoldLaunchMcapDump, mmHolderRecent4Weak, mmTop2BundleHoldLow, mmMachineNetBuyHeavy, mmEarlyRealHoldersThin, highHoldSellTickHeavy, highHoldAct90Heavy, mmRegBlkNetBuyWeak, mmRegAct15sOverheated, mmRegPostGapBuyThin, mmEarlyWaveCrowd, mmEarlyFirstBlockPump, mmEarlyWeakMomentum, mmEarlyNeverDippedFloor, mmEarlyLowBlockNetBuy, mmEarlyHoldersCrowded, highHoldAnchorWhaleBuy, mmLateWeakReboundPit, holderTrendLoss,'), 'onlyHits 与 buildFactorGates 接线（T294 起末位 + dust_padded_crowd；T295 起 + launch_bundle_dom；T304 起 + dev_unwound）');
+        assert.ok(fsrc.includes('...riseLegStartHighCode, ...tinyBuyCrowdCode, ...dustPaddedCrowdCode, ...launchBundleDomCode, ...devUnwoundCode') && fsrc.includes('mmLateWeakReboundPit, holderTrendLoss,'), 'onlyHits 与 buildFactorGates 接线（显式激活臂 + 常规两臂）');
         assert.ok(/\/\/ PT115=T294 最后一分钟买入多为超小额·靠尘埃单凑够/.test(rsrc) && /\/\/ FP65=T294 最后一分钟买入多为超小额·靠尘埃单凑够/.test(fsrc), '缺 PT115 / FP65 版本注记（T294 含尘口径互补臂——本臂的姊妹臂，详见 _test_dust_padded_crowd_arm）');
         const FA = require(path.join(ROOT, 'src', 'services', 'FourMemeFactorAggregator.js'));
         assert.deepStrictEqual({ ...FA.TINY_BUY_CROWD_LINES }, { windowMs: 60000, dustBnb: 0.0029, tinyBnb: 0.049 });

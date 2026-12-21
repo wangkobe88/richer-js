@@ -385,17 +385,18 @@ check('C4 十一条臂都不命中 → 过；十一条臂的门行都是「激�
     assert.deepStrictEqual([ok.dec.pass, ok.dec.primary], [true, null]);
     for (const arm of REGULAR_ARMS) assert.deepStrictEqual(triple(ok.dec.sections.factorCheck, arm), [false, true, false], arm);
 });
-check('C5 ★替换式 armed：常规臂命中也只展示不拦（两条激活臂不命中时照买）——同一张快照在常规臂链下会被拦', () => {
-    // 常规臂「散户 PVP·像样买方缺席」命中的快照（两条激活臂都不命中）
+check('C5 ★替换式 armed：常规臂命中也只展示不拦（激活臂不命中时照买）——同一张快照在常规臂链下会被拦', () => {
+    // 常规臂 fam_holding_thin 命中的快照（老门 pvp 已删；激活臂都不命中）
     const snap = cleanSnapshot();
-    snap.derived.pvp = { reason: 'pvp_no_big_participation', bigBuyers: 0, retailOnly: true };
+    snap.buyDerived = { famousTraces: { wallets: ['0xf1'], groupBuyBnb: 1, groupSellBnb: 0.5 } };
+    snap.cheatDerived = { totalBuyBnb: 1 };
     const tf = { tradesNetBuyRatioLongWin: 90, currentVsLaunchPct: 150, notoriousWalletCircPct: 0 };
     const armed = decideReal(NEW_ID, tf, snap);
     assert.deepStrictEqual([armed.dec.pass, armed.dec.primary], [true, null], 'armed 模式只拦激活臂');
-    assert.deepStrictEqual(triple(armed.dec.sections.factorCheck, 'pvp'), [true, false, false], '常规臂「散户 PVP」（门行 id=pvp）：命中·未激活·不拦');
+    assert.deepStrictEqual(triple(armed.dec.sections.factorCheck, 'fam_holding'), [true, false, false], '常规臂 fam_holding：命中·未激活·不拦');
     const regular = FP.evaluateFactorPreBuy(snap, { trendFactors: tf });
-    assert.deepStrictEqual([regular.pass, regular.reason], [false, 'pvp_no_big_participation'], '对照：常规臂链下同一张快照被拦');
-    assert.deepStrictEqual(triple(regular, 'pvp'), [true, true, true], '常规臂链下同一门行：命中·激活·拦');
+    assert.deepStrictEqual([regular.pass, regular.reason], [false, 'fam_holding_thin'], '对照：常规臂链下同一张快照被拦');
+    assert.deepStrictEqual(triple(regular, 'fam_holding'), [true, true, true], '常规臂链下同一门行：命中·激活·拦');
 });
 check('C6 强势做市币 policy（T372 撤回后）：armed 激活 mm_micro_bundle_streak / mm_first_block_small_bundle 两条；常规做市门臂全部命中也不拦', () => {
     const act = GL.resolveGateActivation(OLD.policy);

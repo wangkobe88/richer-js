@@ -1,9 +1,5 @@
 'use strict';
 
-// T205 活跃度阶段前提共享线（零依赖叶子互引安全——act-stage 本身零项目依赖）
-const { isColdStage } = require('./act-stage');
-// T210 停滞再启动通路（纯函数判定；线值与头注=stall-restart.js）
-const { evaluateStallRestart } = require('./stall-restart');
 
 /**
  * T143 因子购买前检查门（FACTOR_PREBUY_VERSION='FP1'）——纯代码零 Jev 的最前门
@@ -32,32 +28,6 @@ const { evaluateStallRestart } = require('./stall-restart');
 
 // ═══════════════ 常量（单源导出） ═══════════════
 
-// ── T144 活跃度门（BP act 题整题迁入：low+ultra 五桶全代码化，2026-11-15 用户
-//    裁定「活跃度低可以全部通过因子表达」——省 cheat 16 题+BP 4 题 Jev/信号；
-//    题面七要素+四臂+burst 档的机械翻译，线值=题面明线/代码常量先例） ──
-/** L1 大比例无交易期（题面①参考 ≥50；T144 预扫描校准收紧=**极端档联立**：
- * idle ≥60 ∧ 吞吐 <0.5 BNB/min 同时成立才拦——单臂 50 时 Go Brrrrr 39s 蓄势窗
- * 等高 idle 票大量误伤（Newly-blocked +0.45 主源），用户裁定「只过滤极端的
- * 拿得准的情况，不要误伤」） */
-const ACT_LOW_IDLE_PCT = 60;
-const ACT_LOW_IDLE_THROUGHPUT = 0.5;
-/** L2 尘埃线（题面③：买盘中位常见交易档参照 0.05） */
-const ACT_DUST_MEDIAN_BNB = 0.05;
-/** L2/L4 吞吐死寂线（题面⑤：<1 BNB/分钟=金额死寂） */
-const ACT_DEAD_THROUGHPUT_BNB_MIN = 1;
-/** L3 单向死水：笔比 ≥5:1 ∧ 额比 ≥3:1 ∧ 回撤 <5% */
-const ACT_ONESIDED_BUY_SELL_N = 5;
-const ACT_ONESIDED_BUY_SELL_BNB = 3;
-const ACT_ONESIDED_MAX_DD_PCT = 5;
-/** L3 极早窗反锚：窗 <60s ∧ <30 笔 两腿同时（价格发现期常态） */
-const ACT_EARLYWIN_SEC = 60;
-const ACT_EARLYWIN_TICKS = 30;
-/** B2 尾段激活豁免（题面⑥三段形状明线：尾 5s 买 ≥3 笔 ∧ ≥0.3 BNB） */
-const ACT_TAIL5_ACTIVATE_N = 3;
-const ACT_TAIL5_ACTIVATE_BNB = 0.3;
-/** （T205b 三反锚常量已随 FP38 撤回整链移除——撤回档见 judgeActivityLevel 段注释） */
-/** B1 burst 语境豁免：出口簇买 ≥0.3（CD402 波质量线；背景冷同 T143） */
-const ACT_BURST_WAVE_BUY_BNB = 0.3;
 
 // FP67=T304 dev 自买未清仓臂 dev_unwound（2026-12-05 用户裁定「两处都落」）：dev 在创建交易里自买 ≥ 总量的 7.5% ∧ 到买点
 //   仍未清仓（FA devSelfBuySupplyPct / devHoldSupplyPct 两新键——T302 回撤 T259d「creator 预留并入」后的正确口径对应物：
@@ -76,7 +46,7 @@ const ACT_BURST_WAVE_BUY_BNB = 0.3;
 //   （低价 ≤+110% 豁免，保住美猴王/🦋/ZEPE 三张金狗；断流豁免在当前样本 0 盈 6 亏为负不加）。两键均为 FA 既有键（fire 因子表透传零取数）；
 //   任一 null/非有限数 → fail-open 不命中。显式激活臂（ACTIVATION_ONLY）——不进常规臂链，仅 policy factorCheckArmActivate 显式激活才拦
 //   （触发帧拒并消耗预算，绝不把非单调条件写进触发层导致买点推迟）。
-const FACTOR_PREBUY_VERSION = 'FP144'; // FP144=2026-12-21 用户裁定行为等价拆分 P-7 mm_early_bad_entry_quality（6 子句 OR）为 6 条独立原子臂（mm_early_wave_crowd / mm_early_first_block_pump / mm_early_weak_momentum / mm_early_never_dipped_floor / mm_early_low_block_net_buy / mm_early_holders_crowded；每臂可单独开关/拆除；任一子句命中即拒行为等价；PT285→PT286 / FP143→FP144）。FP143=2026-12-20 loop-20261220-1355Z 公共对照臂实现（未激活；FP142/PT284 行为一致）：新增三条显式激活臂 mm_early_bad_entry_quality（6 子句 OR：launchFirstWaveWallets>=14 OR firstBlockRiseFromLaunchPct>=71.84 OR earlyReturn<=32.45 OR launchMinVsFloorPct>=59.83 OR blkNetBuyRatioPct<=15.56 OR holdersExDust>=24；逐子键缺失/null/非有限数该子句 fail-open）／high_hold_anchor_whale_buy（anchor15sMaxBuyBnb>=0.2943118412427969）／mm_late_weak_rebound_pit（reboundFromLow5sPct<=14.58）；均未进任何 policy，仅恒算展示。FP141=2026-12-20 T430（用户「这个门可以加」）：mm_early_confirm 新增显式激活臂 mm_early_real_holders_thin——holdersExSybil <= 9（净持仓钱包数剔除 sybil 大簇正净持仓钱包后的真实持币人数 ≤9=筹码未扩散/真实散户参与不足；键缺席/非有限数 fail-open）→ 拒；T429 续一 t429bo 五窗 early 190 回合：DROP 34 回合 23.53% / 净 −0.3867B / ROI −5.69% vs KEEP 156 / 32.69% / +5.3446B / ROI 17.13%（ΔROI +4.08pt，逐窗 drop 净额负 4/5，top5 0，大赢家 0，候选级置换 p=0.0465）；仅早买待确认 policy 激活，主包零改动。FP140=2026-12-19 T424（用户「那就落 0.45 吧」）：普通做市币新增显式激活臂 mm_machine_net_buy_heavy——machineNetBuy180 >= 0.45（买前 180s 机器名单钱包净买入 BNB，买 + 卖 −；键缺席/非有限数 fail-open）→ 拒；T422 续一画像补全/机器名单 v3 后 T410 五窗 regular 211 复核：DROP 73 回合 19.2% / ROI −10.5% / 净 −1.540B vs KEEP 138 / 34.1% / +13.54%（ΔROI +8.3pt，5/5 窗低于基线、top5 零误伤）；r4>=3 127 回合：DROP 50 / 22.0% / −0.929B / −9.3% vs KEEP 77 / 42.9% / +28.77%（Δ+15.0pt）；阈值扫描 0.45 仍为一致阈值最优平台；FP139=2026-12-19 T423 续一（用户「换成『famous 高热 ≥1.0 BNB』」）：mm_top2_bundle_hold_low 豁免线 famousLifetimeBuyN >= 1 → famousLifetimeBuyBnb < 1.0（famous 高热 ≥1.0 BNB 豁免，同 high_hold_gap90 口径）——新池 24 回合静态：DROP 11 回合 9.1% / ROI −12.9% / 净 −0.284 B，KEEP 13 回合 69.2% / +72.5% / +1.884 B（top5 零误伤、毕业 3/3 全留；豁免 4 回合 BI +53.6% / K线人生 +33.1% / 1元 −7.0% / Tertip −0.3%）；FP138=2026-12-19 T423（用户「top2BundleClusterHoldCircPct 也落一个门试试，不过当前的准入判定条件改了，它的阈值是不是也要动？这个因子控的是整体涨幅就是几个大捆绑拉上来的那种，散户活跃度不太够，你也可以通过 famous 参与豁免一下」）：market_maker_late_pit 新增显式激活臂 mm_top2_bundle_hold_low——top2BundleClusterHoldCircPct <= 32.3 ∧ famousLifetimeBuyN < 1（前两大捆绑簇持仓占流通 ≤32.3% 且无 famous 钱包参与 → 拒；famous 参与即豁免；键缺席/非有限数 fail-open）；T421 四线收紧后 late_pit 池 24 回合静态：命中 2 回合（羊高 −36.0% / e-CNY −28.3%，均 famousLifetimeBuyN=0）净 −0.129 B 全负，保留 22 回合 45.5% / +39.3%（新池基线 24 回合 41.7% / +33.3%，Δ净 +0.129B / ΔROI +6.0pt）；未豁免宽口径命中 15 回合 20.0% / −4.2%（KEEP 9 回合 77.8% / +95.8%，top5 零误伤、毕业 3/3 全留）。FP137=2026-12-19 T422（用户「先把 r4 >= 3 加上吧」）：普通做市币新增显式激活臂 mm_holder_recent4_weak——FA 新键 holderTrendRecent4RiseCount < 3（最近 4 次块间变更中严格上涨步数 ≤2；不足 5 个块点/键缺席 fail-open）→ 拒；T410 五窗 regular 211 回合静态：r4>=3 127 回合 34.6% 胜 +3.502B ROI +13.8%，r4<=2 84 回合 20.2% 胜 −7.8%（top5 零误伤）；仅普通做市币 policy factorCheckArmActivate 激活。FP136=2026-12-19 T415（用户看 LABUBU 0x5a450496…7777 token-ticks「从特别高的市值下来就不要买了」）：high_hold_retail 新增显式激活臂 high_hold_launch_mcap_dump——marketCap×firstPrice/currentPrice（首笔成交价折算市值，BNB）>25（HHR 市值上限）∧ earlyReturn<0（当前价低于首笔成交价）→ 拒；首笔高市值开盘后一路回落到 HHR 区间的票不是拉升后站住；任一键缺席/非有限数 fail-open；T410 五窗 HHR 116 回合静态：命中仅 LABUBU 1 回合 ROI −38.61%，保留 115 回合 53.9% / ROI 25.99%（基线 116 / 53.4% / 25.43%）。FP135=2026-12-19 T407（用户看 t400-w2 SHEEP 0x668feba1…7777 早期做市币信号被臭名昭著钱包门拦：「我建议调成持有供应量的比例，我觉得这个买入量还好」→「两个指标结合吧，流通量大于 10%，供应量也要大于 5%」）：mm_notorious_holder 判据=notoriousWalletCircPct>=10 ∧ notoriousWalletSupplyPct>=5（FA 新键 notoriousWalletSupplyPct=集合合计正净持仓÷totalSupply×100）；两键任一缺席/非有限数 fail-open；同提交五窗静态扫描：放行 supply<5 组 88 信号/57 票 hyp300 +3.72B、继续拦 supply>=5 组 325 信号 hyp300 +2.31B；FP134=2026-12-19 T405（用户「落 期=空窗前累计交易≤20 笔，高热=famous≥1.0 的 90 秒空窗门」）：high_hold_retail 新增显式激活臂 high_hold_gap90——FA 新键 maxTickGapAfter20TradesSec（只记空窗开始前累计交易 >20 笔后的最长 tick 静默；前 20 笔内空窗＝前期薄盘豁免）> 90s ∧ famousLifetimeBuyBnb < 1.0（高热 famous≥1.0 豁免；键缺席/非有限数 fail-open）；T400 五窗 147 回合静态：命中 37 回合胜率 45.9% / ROI −0.55%，保留 110 回合胜率 55.5% / ROI +28.03%（基线 147/53.1%/20.84%）；示例 🧲 0x402d…（空窗前仅 3 笔→前期豁免）与 ALM 0xe3ca…（famous 2.44/6 笔→高热豁免）均保留。FP133=2026-12-19 T404（用户「绝对回撤≥3 ∧ 最大单块回升≥5 ∧ 回撤≤3块 ∧ 拉回≤4块（≤2s），再结合最近 4 块净不增长，立两个门」）：mm_early_confirm 专属两个显式激活臂——① mm_holder_recent4_no_growth（FA 新键 holderRecent4BlockNetChange <= 0：最近 4 个有成交块持有者数净变化 ≤0；<5 个块点/键缺席 fail-open）；② mm_holder_fast_drawdown_rebound（FA 新键 holderFastDrawdownHit == 1：running-peak 持有者回撤绝对 ≥3 ∧ 回撤 ≤3 真实区块 ∧ 谷底→首次收回前高(>=peak) ≤4 真实区块且 ≤2000ms ∧ 谷底→收回窗口内最大单块回升 ≥5；键缺席/非有限数 fail-open）；T400 五窗 127 回合静态：A 命中 4 回合 0 胜 ROI −19.49%（SNOWGUY/FA/柴犬/Hangsi），B 命中 2 回合（肌肉羊/神采飞羊）0 胜 ROI −16.26%，两门无重叠并集 6 回合 0 胜净 −0.2209B/ROI −18.41%，保留 121 回合 54 胜 44.6%/ROI 23.97%（基线 127/42.5%/21.96%）；Parity 的 +10 单块回升发生在收回前高之后、按谷底→收回窗口内口径不计 → 排除。FP132=2026-12-19 T402 续六（用户「这两个也可以说都破发，但是意义还是非常不一样，一个是经过长期交易破发，一个是早期筹码对倒。我觉得可以以 破发 + bigAgeSec 大于某阈值 为门的条件」）：mm_early_confirm 专属显式激活臂 mm_launch_break_big_age（历史最低可靠价跌破首笔成交价 minVsFirstPricePct < 0 ∧ B0=0.8 首个大买入块距今 tokenAgeSecSinceFirstBigBuy08 > 11；键缺席/非有限数 fail-open）；T400 五窗 189 回合静态：命中 1 回合 HEYI（破发 −4.69% ∧ bigAge15，胜 0/ROI −18.34%）；叠加续四/续五门后保留 144 回合胜 38.9%/ROI 18.30%（续五叠加 145/38.6%/18.04%；基线 189/36.0%/14.44%）。FP131=2026-12-19 T402 续五（用户「这个怕误伤……我的建议是加 bigAgeSec <= 18 控住 全世界都是中国的等 极端情况就好」→ mid-turn 修订「bigAgeSec <= 20 吧，怕误伤」）：mm_early_confirm 专属显式激活臂 mm_first_big_buy_stale（tokenAgeSecSinceFirstBigBuy08 > 20；键缺席/非有限数 fail-open）；T400 五窗 age>=4∧actTotalBnb>=2.1 189 回合静态：命中 1 回合（全世界都是中国的 38s，胜 0/0%、ROI −3.40%）；叠加续四块数门后保留 145 回合胜 38.6%/ROI 18.04%（续四单独 146/38.4%/17.90%；基线 189/36.0%/14.44%）。FP130=2026-12-19 T402 续四（用户「按照 0.5/0.8 各增加一套因子，使用 tradedBlkCountSinceFirstBig（0.5/0.8）Buy >= 5 增加一个门」）：mm_early_confirm 专属显式激活臂 mm_first_big_buy_blocks（tradedBlkCountSinceFirstBigBuy05<5 OR tradedBlkCountSinceFirstBigBuy08<5；键缺席/非有限数 fail-open）；T400 五窗 age>=4∧actTotalBnb>=2.1 189 回合静态（两阈值任一 <5 的 43 回合胜 27.9%/ROI +2.7%，保留 146 回合胜 38.4%/ROI 17.9% vs 基线 36.0%/14.4%；0.5 单独移除 25 回合 ROI+1.4%→保留 16.4%；0.8 单独移除 34 回合 ROI+3.0%→保留 16.9%）。FP129=2026-12-19 T402 续三（用户「postPeakLiqPct < 16 这个门落」）：mm_early_confirm 专属显式激活臂 mm_post_peak_dry（postPeakLiqPct < 16；键缺席 / 非有限数 fail-open）；T400 五窗 age>=4∧actTotalBnb>=2.1 已成交 189 回合静态：命中 24 回合（胜 3）净 −0.417B / 5 窗全负，均 maxBlockBuyBnb<1.41（现有 mm_burst_then_dry 未覆盖）；空值 33 回合 +0.776B 被 fail-open 保留；仅早买待确认 policy 激活。FP128=2026-12-18 T395 做市买点帧门·近期单块急拉臂 mm_recent_block_rise（用户看 t384-w0 e10cc5f9 票 叠甲狗 0x0a3f50ca…7777 信号页「一个超大 block 拉盘上来，我记得也是要控的呀」→ 读 ticks：块 139854458（10:07:22）单块买入 2.5437B/3 钱包、较上一块收盘 +74.03%（前块 10:06:41 后断档 41s），买点 10:07:50 距该块 28.3s 追高，19.7s 后做市破位 −13.8% 卖出；FA 新键 maxBlockRisePct（全史最大相邻已结算可靠价块收盘涨幅 %）与 recentMaxBlockRisePct（近 30s 窗内已结算块最大单块涨幅 %）；臂判据 recentMaxBlockRisePct>=40；仅 market_maker_late_pit（及未激活 sibling late_pit_shakeout_reclaim）policy 激活；t384 五窗 late_pit 203 票中命中 22 票 2 胜 20 负 净 −0.392 / ROI −8.9%，有命中 4 窗全负；全史版/其它类型均为正不激活）；FP127=2026-12-18 T393 做市买点帧门·首时点大买入后无像样买家臂 mm_no_buyer_after_first_wave（用户看 t384-w0 e10cc5f9 票 Catfooding 0xc42514cb…7777 信号页「买入前的形态太差了，首块买入过大，然后另一个买入方只有一个超多块捆绑」→ 澄清「在首 block 外，没有任何像样的买家。小额捆绑基本上跟作弊者差不多」「单纯首 block 大，似乎并不是坏事」「首block大 + 无后续正常买家」→ FA 新键 launchFirstSecondBuyBnb（首块所在 block_time 秒内同秒块买入额合计）与 launchPostFirstSecondMaxWalletBuyBnb（首时点外最大单钱包买入额）；arm 判据 launchFirstSecondBuyBnb>=1.47 ∧ launchPostFirstSecondMaxWalletBuyBnb<0.21；五窗静态 t384 五窗 8 票 2 胜净 −0.176B / t387 五窗 9 票 −0.198B，最大赢家 +0.011B；激活方=仅 mm_early_confirm，其它类型/主包/触发条件零改动）；; FP126=2026-12-18 T394 续 dev 自买仓已部分减持臂加 devHoldSupplyPct>=6（FP125→FP126 / PT240→PT241）；FP124=2026-12-18 T392 高点站住臂 high_hold_long_gap 恢复期豁免（用户看 t384-w0 e10cc5f9 票 羊羊得亿 0x6f9dbe90…4444 两帧 P27 被 long_gap 拒：maxTickGapSec=1047 来自建币后早期 t+11.5~29min 断档、买点前已连续恢复交易 14 分钟〔834s〕；用户裁定「很早期的出现交易间隔没必要影响策略」「买入前一段时间，交易活跃度已然恢复了」→ FA 新键 secSinceLastLongTickGap=最近一次 ≥300s tick 断档结束〔恢复首笔 tick〕距 now 秒数（无长断档 null）；arm 判据 maxTickGapSec>=300 AND secSinceLastLongTickGap<600〔恢复 ≥600s 不再拦，W=600 用户选定；键缺席/null fail-open〕；五窗单独被该臂拦的 35 条信号〔25 票〕初算豁免 16 条〔13 票〕；maxTickGapSec 语义/冷寂坑条件/其它臂/主包零改动）；FP123=2026-12-18 T391 (T389 已占 FP122) 做市买点帧门·前期主买波次超小额多钱包捆绑臂 mm_thin_main_blocks 判据改每钱包最大额口径（用户看 t384-w0 e10cc5f9 票 BUBBLECOIN 0x2b71615b…7777「同样也是 3个 小额超大量钱包捆绑入场，盘面形态极度难看，一眼作弊盘，得控住」→ 读 ticks 核实：30s/40s/50s 三波捆绑买入（14/8/8 钱包、每钱包 0.03~0.12 BNB、三波均同一聚合路由 0x1de460 后 58s/66s/70s 原批钱包同块集中全砸、成交 −19.1%）；原判据 maxBnb<=0.79 被 14 钱包×0.067=0.988 块总额越过（总额口径钱包越多越容易漏，恰与「超大量钱包」方向相反）→ FA 新键 launchBundleWaveMaxWalletBnb = 最早两波次块内单钱包买入额最大值的较大者（4 位小数；最大值口径同 T382 firstBlockBuyMaxWalletBnb，一个大额混着若干超小额豁免）；mm_thin_main_blocks 判据改 launchBuyBundleWaves>=2 ∧ launchBundleWaveMinWallets>=8 ∧ launchBundleWaveMaxWalletBnb<=0.17（T382 同线；旧键 launchBundleWaveMaxBnb 保留观察不删）；旧案回本猴（每钱包最大 0.1269）与旧命中全保留；五窗静态（t388/t384/t387ctl/t387 各五窗 839/879/854/987 已执行买信号）激活面（普通做市币+早买待确认）命中仅 BUBBLECOIN −0.0382 / PORSCHE −0.0704 两票全负，0 正收益误伤；激活面/主包/触发条件零改动）。FP121=2026-12-18 T388 做市买点帧门·买前卖压偏重臂 mm_heavy_sell_pressure 换指标（用户看 t384-w0 e10cc5f9 票 ONE 0x3160de22…7777 信号页「在买入信号的时候，没见强买压，算是正常状态」→ 读 ticks 核实：旧判据 tradesNetBuyRatioLongWin<=50 ∧ currentVsLaunchPct>110 在最近 100 笔卖额仅买额一半（仍净买入，三帧净 +4.38/+3.19/+2.41B）、近 10s 净买且价较发行 +177~231% 时命中，大卖单多为首块买家原数往返〔exactRoundTripSellSharePct 66~72%〕→ 换 FA 新键 blkNetBuyRatioPct〔最近 netBuyWinBlocks=20 个块号 ≈9s，(Σ买−Σ卖)/(Σ买+Σ卖)×100 <0=净卖压；窗内无成交 null fail-open〕：mm_heavy_sell_pressure 判据 = blkNetBuyRatioPct<0 ∧ currentVsLaunchPct>110（旧键 tradesNetBuyRatioLongWin 语义不动、其它条件串/其它类型/主包/触发条件零改动）；ONE 三帧 blkNetBuyRatioPct +15.7/+34.4/+23.0 → 全豁免）。FP120=2026-12-18 T382 修订（用户「其实不是中位，应该是就是最早的买入就是一批捆绑超小钱包，它们的买入总额度足够大，而且又是捆绑超小额，就不行。中位数我怕一个大额混着两个超小额，这样的情况其实问题不大」）：判据改为 launchFirstBlockWallets>=4 ∧ firstBlockBuyMaxWalletBnb<=0.17（首块全部买入钱包均超小额，最大值口径——一个大额混两个超小额豁免，OSKAK 0.5B 不再误伤）∧ firstBlockBuyTotalBnb>=0.49（这批小额捆绑总额够大；Baa Tax 0.04 不命中）；FA 新键 firstBlockBuyTotalBnb / firstBlockBuyMaxWalletBnb 取代原中位键；仅强势做市币激活、不改分类/主包；命中 QRT/FLAPKI（t380/t370 五窗 0 赢家误伤）；FP119=2026-12-18 T372 撤回（用户裁定「好，撤回吧」）：整臂撤回 mm_empty_blk_rate（T372 修订 FP113 加入；五窗 A/B Δ净 −0.1366B 且 羊羔子 fire 帧锚定后空块率 63.64% 来自价格拉高前 3+4 小空窗误伤）；门行/门码/显式激活臂集/onlyHits/导出/FA 键 emptyBlkRateSinceMcap11Pct 一并删除；强势做市币 policy 去掉本臂激活、保留其余门臂。FP118=2026-12-18 T382 强势做市币·首块多钱包小额捆绑臂 mm_first_block_small_bundle（用户看 t380 五窗 w0 票 QRT 0x2414ced6…7777 信号页「归类为强势做市币有点扯淡，小额捆绑参与太多，庄一看就没钱，这个代币的第一批购买还是小额」→ 裁定「感觉给强势币加个因子门」）：判据=FA 新键 firstBlockBuyPerWalletMedianBnb（首块内各买入钱包块内累计买入额中位 BNB）<0.145 ∧ launchFirstBlockWallets>=4（首块 ≥4 钱包 ∧ 每钱包买入中位 <0.145 BNB＝第一批购买就是多钱包小额捆绑=穷庄小资金捆绑；任一键缺席/非有限数 fail-open）；显式激活臂末位，仅市场强势做市币 market_maker_rhythm_pit policy 激活（不改分类、其它类型零变化）；主包/触发条件零改动。t380 五窗命中 QRT/FLAPKI/OSKAK 3 票全≤0、零赢家，阈值 0.13~0.16 命中集相同；与 T383/T384 合并落地（FP117=T383）；FP117=2026-12-18 T383 做市买点帧门·连续小额多钱包捆绑块臂 mm_micro_bundle_streak（用户看 t380 五窗 w0 票 能源币 0xdbee62e4…7777「买入前形态极差，属于超小额捆绑买入占比极高」→ 读 ticks 后「捆绑数量多/额度小到不正常…重新设计门」+「同一区块内买入钱包数 >= 4 跟当前形态还是有点差异，把 4 改大一些」）：判据=FA 新键 microBundleBlockStreak>=3（连续 ≥3 个相邻块每块同块买入钱包数 ≥6 ∧ 该块每钱包买入额中位 ≤0.08 BNB）；显式激活臂末位，激活方=做市系四类型、确认帧补门跳过；主包/触发条件零改动。FP115=2026-12-18 T381 做市买点帧门两臂阈值放宽（用户看 t380 五窗 w0 票 豹发 0xf8a022f5…7777 早期 3 次 P26 被拒后裁定「maxBlockBuyBnb >= 1.3 阈值放宽一点；mm_famous_heavy 也试试能否放宽」→ 选档 mm_big_block_buy 1.3→1.35、mm_famous_heavy 10→12；激活面/判据键/主包/触发条件零改动）；FP116=T382（并行会话在途·mm_first_block_small_bundle）; FP114=2026-12-18 T375 做市买点帧门·低单块成交额弱庄臂 mm_low_block_liquidity（用户看 T370 五窗 w0 票 GOAT 0xd4d84cc3…7777 信号页「块数偏多，单块交易额平均有点小…感觉是弱庄，不倾向买」→ 六张低块额赢家页后用户裁定豁免「买笔占比高且大户在场」）：判据=FA 既有键 blockLiquidityMedBnb<=0.22（有交易块成交额中位 ≤0.22 BNB）∧ 豁免 buyCountRatioPct>=73.9 ∧ bigBuyersCount>=8（活跃买盘+0.19B级大户≥8 在场；任一豁免键缺席/非有限数=豁免不成立照常拦）；键 null/缺席 fail-open；显式激活臂末位，仅市场普通做市币 market_maker_regular_pit policy 激活、确认帧补门跳过；主包/触发条件零改动。FP113=2026-12-18 T372 修订（用户裁定「这个门只能针对 强势做市币」）：无空块过滤从强势做市币点位类型判据 / 主包 P20 条件子句撤出，改显式激活因子门臂 mm_empty_blk_rate（emptyBlkRateSinceMcap11Pct > 60，键 null/缺席 fail-open；显式激活臂末位，仅市场强势做市币 market_maker_rhythm_pit policy factorCheckArmActivate 激活——不改分类、不波及任何其它类型）；FP112=2026-12-17 T335 续 mm_famous_heavy 臂阈值 famousBuySharePct 8→10（用户裁定；五窗 base1217b P31 被该臂拦 19 条中 8.01~9.21 八条放开，案源 爱丽丝 0x8ad43c0a…7777 8.01%）；FP111=2026-12-17 T366 mm_multi_wallet_bundle 判据收窄为小额捆绑（+FA 新键 bundle4WalletPerWalletMedianBnb）：bundle4WalletBuyerSharePct>=60 ∧ bundle4WalletPerWalletMedianBnb<0.14（多钱包块内每钱包买额中位）才拦；大额捆绑豁免；FP110=2026-12-17 T358 修订二（用户「prevTickGapBlocks >= 2 改成 >= 5 是不是更加安全」→ 常量改 5：空窗门槛块差 ≥5 = 中间至少空 4 块 ≈1.8s，11 张被拦票命中集不变（空窗票 gap 10/6/9、其余 8 张 0/1），对只空 1~3 块的边缘票更保守）；FP109=2026-12-17 T358 修订（用户看花花 0xc5669ac8…7777「买入前无空窗啊」：单条件 tailBuyBnb6s<=0.99 误杀无空窗票——花花买点前 09:51:30~37 连续有成交、prevTickGapBlocks=0，仅 6 秒买单 0.5422 略低；判据改为合取 tailBuyBnb6s<=0.99 ∧ prevTickGapBlocks>=2（买盘空白 ∧ 紧邻买点有≥1 个空块＝块差 ≥2）；五窗 A/B 修订命中 3 票（幸运小羊/フォクすけ/Hater）原全为负；FP108=2026-12-17 T358 做市买点帧门·买点前尾窗买盘空白臂 mm_tail_quiet（FA 新键 tailBuyBnb6s<=0.99，另新增展示键 tailBuyBnb4s/prevTickGapBlocks/prevTickGapSec；普通做市币 policy 16→17 条末位、早买确认不激活且确认帧补门跳过；FP107=2026-12-17 T357 修订二（用户二次澄清：案源后期有 0.31/0.37/0.20 的大额单买把全史 maxBlockBuyBnb/top2BlockBuyBnb 拉高，不能用全史口径——「这个币是最前期小额捆绑，后期才有大额买入。形态非常不健康，要是从购买前全部历史来看，是有一些大额买入的」）；判据改为 FA 新增两键 launchBundleWaveMinWallets>=8 ∧ launchBundleWaveMaxBnb<=0.79 ∧ launchBuyBundleWaves>=2——取出生窗最早两个「≥5 尘线钱包同块买入」波次块的最小钱包数 / 最大块买入额；案源回本猴两波次 10/10 钱包、0.7224/0.6386 BNB → 命中；FP106=2026-12-17 T357 修订（FP105 初版 top2BlockBuyBnb<=1.51 过宽——四窗引擎 A/B 以 w48-1217c 为对照拦 94 票、含 FLAPPY +0.56 / 暖橘猫 +0.73 / 喜羊羊 +0.71 / 肥强 +0.54 等典型做市与回补链大赢家、Σ 被拦 +3.03 B，胜率 50.37%↑ ROI 32.89%↑ 但净额 −3.0767 B；改为『≥2 个前期捆绑波次（launchBuyBundleWaves>=2）∧ 同块首买簇 ≥8 钱包 ∧ 全史单块最大买额 ≤0.79 BNB』= 两个前期主买区块都是超多钱包捆绑 × 超小额块（用户 12-17 补充：『不仅仅是金额过小的问题，是2个最前期主买区块，都是超小额超多钱包捆绑』；四窗 ctl 与 1216/1217 历史池均 0 命中〔最接近的 waves>=2∧clu>=8 票 maxBlockBuyBnb 0.9804〕、含案源回本猴〔waves 2 / cluster 10 / maxBlockBuy 0.7224〕）；FP105=2026-12-17 T357 做市买点帧门·前期两主买区块金额过小臂 mm_thin_main_blocks（top2BlockBuyBnb<=1.51：两最大单块买入额之和〔全史两个最大块的买入额之和，fire 因子表既有键透传零取数〕<=1.51 BNB——买点前两个主买区块合计买入额过小=资金体量小的穷庄、拉盘持续性差、倾向同块集中砸盘〔案源实盘 1d63ad47 回本猴 0xd3ef1879…7777：票龄 20.49s fire，前两块主买 10 钱包各 0.7224/0.6386 BNB、两最大块买额和 1.4043，fire 后 3.3s 同块 21 钱包砸 1.8813 BNB〕；四窗静态 w48-1217 225 做市回合：命中 96 回合 胜率 41.7% / ROI 2.5%（早买 75 回合 45.3%/2.0%、普通做市 21 回合 28.6%/4.7%）→ 留集 129 回合 49.6% / 30.5%，1216 基线同向 67 回合 40.3%/0.9% vs 留集 48.9%/40.4%；显式激活臂末位，普通做市币 + 早买待确认两个 policy 激活）；FP104=2026-12-17 T352 做市买点帧门·mm_pure_pair_share 豁免追加第二分支（单卖方块）：singleSellerBlockSellBnb>=0.8 ∧ tradesNetBuyRatioLongWin>=62 ∧ riseSpeed<=1000 ∧ riseLegSec>=2 → 豁免不拦（同块仅 1 个卖出钱包的块累计卖出 >=0.8 BNB——有散户参与、只是行为跟捆绑放进一个区块；再加买方不过强（净买比>=62 / riseSpeed<=1000 / riseLegSec>=2）——问号猫/善「卖方太强」与 FLIPWHEEL「前期买方过强」三类被排除；新增 FA 键 singleSellerBlockSellBnb；四窗 107 只 sole 误伤候选：本分支命中 6 只 5 正（83%）中位 ret300 +321% 静态 hyp +2.614 B，与 T351 典型做市豁免 9 只零重叠、并集 15 只 11 正（73%）中位 +15% 静态 hyp +4.065 B）；FP103=2026-12-17 T351 做市买点帧门·mm_pure_pair_share 豁免（典型做市票）：bundle2WalletBnbSharePct>=92 命中时，若 blockGapLe1Pct16>=90 ∧ 0.55<=maxBlockBuyBnb<=0.8 ∧ blockLiquidityCv<=0.65 ∧ blockLiquidityMedBnb>=0.4 ∧ bigBuyersCount>=4 → 豁免不拦（每块有交易+块流动性均匀且不大+有大户参与，FLAPPY 0xa1289f93…7777 案）；新增 FA 键 blockLiquidityMedBnb / blockLiquidityCv；FP102=2026-12-16 T350 高点站住臂 high_hold_retail policy.factorCheckArmActivate 追加显式激活因子门臂 high_hold_holder_shrink（门层快照全史 ticks：历史最高价所在秒结束时持币钱包数 → 买点持币钱包数，Δ<=-5 或降幅<=-10% → 拒：峰后持币人数净减少＝前期持币者派发、新进散户补不满、高位站不住；零 FA 新键、零 DB 取数；仅 high_hold_retail 激活；NEW4 HHR 98 票命中 19 票 37% Σ−0.259 B / ROI −6.8%，三只案源全中、≥+100% 赢家零误伤）； // FP101=2026-12-16 T349 高点站住臂 high_hold_retail policy.factorCheckArmActivate 追加显式激活因子门臂 high_hold_near_peak_high_cap（marketCap >= 20 ∧ mcapFromPeakPct <= 20：市值 ≥20 BNB 且买点价距全史最高价回撤 ≤20%——高市值贴近历史峰顶＝高点接盘、不符合「高点站住」的性价比理念；FA 既有键零新增取数；仅 high_hold_retail 激活；NEW4 t345-verify-w48-1/2/3/4 HHR 98 票命中 3 票 0 胜 −0.134 B（QBIT/尖叫羊/CALYPSO），OLD4/T344ARM/MACHCTL 同批票全负）；FP100=2026-12-16 T348 高点站住臂 high_hold_retail policy.factorCheckArmActivate 追加显式激活因子门臂 high_hold_ma60_deep_fall（priceMa60SlopePct < -15：近 60s 均笔价较前 60s 均笔价跌超 15%——买点前 1 分钟整体均价仍在深跌，近 5 秒反弹只是下跌途中反抽；FA 既有键零新增取数；仅 high_hold_retail 激活；静态 T346 新池 t345-verify-w48-1/2/3/4 HHR 98 票：命中 12 票 17% Σ−0.345 B / ROI −14.4%，w1-w3 11 票 9% −17.1% −0.376 B，旧四窗 5 票 −14.0% −0.140 B）；FP99=2026-12-16 T345 机器钱包名单 v2（config/rosters/machine-wallets.json 更新为 gmgn_wallet_profiles tags={arbitrager,sandwich_bot} 1558 址，旧 v1 609 址快照退役）+ 高点站住臂 high_hold_machine_net_buy 从 high_hold_retail policy.factorCheckArmActivate 移除（代码留档休眠：新名单下 machineNetBuy180 在 w48-1216 四窗 HHR 全池 121 票上全阈值域命中集净额恒为正〔0.149 命中 31 票 +2.025B / +32.7%，最优 t=0.42 仍 +0.118B〕；四窗 ctl A/B 退役代价 −0.1999B vs 旧名单 0.149 臂）；FP98=2026-12-16 T344 高点站住臂·空心的线两条显式激活因子门臂：high_hold_thin_roundtrip（exactRoundTripSellSharePct>=60 ∧ crossWalletExactSellCount>=2 ∧ actAvgTradeBnb/marketAvgTradeBnb10m<=0.3：原数往返微单撑线）与 high_hold_thin_turnover（marketCap>=12 ∧ actTotalBnb60s/marketCap<0.03：高市值低换手空心）；FA 既有键零新增取数；仅 high_hold_retail policy factorCheckArmActivate 激活；FP97 被并行分支 origin/route1-ab 占用（路线一候选臂 mm_anchor_buy_weak / mm_recent_sell_heavy / mm_fast5s_spike，未合入 main）不复用；FP96=2026-12-16 T339 持续上涨臂·市场过热新币过多臂 market_newborn_hot（marketNewbornCount1h>=98：过去 60 分钟全市场新出生代币数 >=98——市场过热/新币过多，低价区间的持续上涨票容易被分流；FA 既有键、零新增取数；显式激活臂末位、激活方=持续上涨 / 聪明钱持续上涨 / 疑似弱庄〔同一条 P19 腿 / 同一份 policy〕；w48 三窗现行池 steady 49 回合命中 25 回合 4 胜 Σ−0.4866 B / ROI −9.7% vs 留集 24 回合 13 胜 / +0.9697 B / ROI +20.2%；≥132 档 15 回合 0 胜；家族 44 回合 −0.2196 B）；FP95=FP95=2026-12-16 T337 做市买点帧门·早买前原数卖回占比过低臂 mm_early_low_exact_sell（exactRoundTripSellSharePct<20：有卖单但原数卖回笔数占比 <20%——极少/没有原数卖回，缺乏原数接盘/纯散卖出货；FA 既有键、零新增取数；显式激活臂末位、激活方仅 mm_early_confirm）；FP94=2026-12-16 T336 做市买点帧门·早买点历史最高涨幅过高臂 mm_early_high_ath（athVsFloorPct>=150：早买帧历史最高可靠价较发行地板涨幅 >=150%——早买点位已在历史高位〔含曾冲高回落〕；FA 既有键、零新增取数；显式激活臂末位、激活方仅 mm_early_confirm）；FP93=2026-12-16 T317 续十二 高点站住臂·买前机器钱包净买入过高臂 high_hold_machine_net_buy（machineNetBuy180>=0.149：买前 180 秒机器钱包（609 址名单）净买入额——机器护盘/吸筹的票；FA 既有键、零新增取数；显式激活臂末位、激活方仅 high_hold_retail；0.15 线下留 GAS 余量）；FP92=2026-12-16 T335 做市买点帧门·famous 买前参与过重臂 mm_famous_heavy（famousBuySharePct>=8：famous 名单钱包全史累计买入额 ÷ 全史总买入额 ×100 ≥8——买点前 famous 参与过重、流动性已被 famous 带来的跟单盘吃掉一大块〔三窗 35 回合 26% 胜 Σ−0.4828 B / ROI −6.9%，留集 ROI 13.7%→18.0%〕；FA 既有键、零新增取数；显式激活臂末位、激活方=普通做市币 + 早买确认〔早买帧 24 回合 29% 胜 Σ−0.221 B〕、确认帧补门跳过〔确认帧 14 回合 8 胜 6 负净 +0.087 方向相反〕；不设低市值豁免）；FP91=2026-12-16 T334 做市买点帧门·首块急拉后买盘衰减臂 mm_first_block_pump_fade（FA 新键 firstBlockRiseFromLaunchPct>=50 ∧ firstBlockBuyAmountSharePct>=25：第一个 block 末可靠价较发布价锚涨 ≥50% 且首块买入额占截至买点总买入额 ≥25%——首块就把价格拉完、之后买盘衰减；显式激活臂末位、激活方仅 market_maker_regular_pit 一个类型、确认帧补门跳过、mm_early_confirm 不激活）；FP90=2026-12-16 T317 续九 高点站住臂·近 180s 均价升水过高臂 high_hold_mean180_premium（priceVsMean180Pct>12：买点价较近 180 秒可靠成交均笔价的升水 >12% → 拒；FA 新键 priceVsMean180Pct；显式激活臂末位、激活方仅 high_hold_retail）；FP89=2026-12-16 T329 做市买点帧门·单块大买单拉盘臂 mm_big_block_buy（maxBlockBuyBnb>=1.3：单个区块内买入总额全史最大 ≥1.3 BNB——一个块的大买单把价格顶上去、买点接在拉盘块顶部；显式激活臂末位、激活方仅 market_maker_regular_pit 一个类型、确认帧补门跳过、mm_early_confirm 不激活）；FP88=2026-12-15 T326 做市买点帧门·原数买回原数卖回臂 mm_exact_roundtrip（FA 新键 exactRoundTripSellSharePct>=60 ∧ crossWalletExactSellCount>=2：卖单中「原数卖回」占比——卖出 token 量与此前某笔买入 tick 精确相等〔同钱包原数往返 / 跨地址同额配对〕——>=60% ∧ 跨地址同额配对卖单 >=2 笔；显式激活臂末位、激活方仅 market_maker_regular_pit 一个类型，确认帧补门跳过；外带观察键 exactRoundTripWalletSharePct）；FP87=2026-12-15 T317 续八 高点站住臂·60 秒涨幅倒 U 带臂 high_hold_60s_band（chg60Pct < 0 OR chg60Pct > 15 → 拒：只放行 60 秒涨幅 ∈ [0,15] 的缓慢抬升；用户「我非常同意你的 60 秒涨幅倒 U 的策略……落 chg60Pct ∈ [0, 15]」；显式激活臂末位、激活方仅 high_hold_retail；均值回归曲线 MA60 斜率 / 趋势斜率在 440 回合上无增量优势，未新立键）；FP86=2026-12-15 T325 做市买点帧门·多钱包捆绑买盘钱包占比臂 mm_multi_wallet_bundle（FA 新键 bundle4WalletBuyerSharePct>=60：买入钱包中在「同块 >=4 个买入钱包」的块里买过的钱包占比——买盘参与者几乎都是多钱包捆绑块里的钱包、缺少独立散户参与；显式激活臂末位、激活方仅 market_maker_regular_pit 一个类型（mm_early_confirm 不激活，且 premise 确认帧补门跳过本臂——确认帧上的同一形状是早买赢家）；FP85=2026-12-15 因子门精简：删 12 条零决策作用的门臂/分支（act_sparse / act_ultra_density / act_ultra_sell / holder_quiet_unload / fam_burst_wave / cd412 / cd414 / cd403 / fam_harvest_final / cd401 / bundle_extreme / slow_pump；T311 流通量门槛随 holder_quiet_unload+bundle_extreme 一并删除）；FP84=T317 续七 高点站住臂两条显式激活因子门臂（2026-12-15 用户「我的建议是 postPeakLiqPct <= 8 ∧ ath >= 100 ∧ 近60s 笔数 <= 25；断档可以先砍一刀 ≥300s」→「按显式激活因子门臂把 A 和 B（≥300s）落盘」）：high_hold_peak_dry（postPeakLiqPct<=8 ∧ athVsLaunchPct>=100 ∧ relTrades60s<=25，点位形态·冲高后流动性缩水；FA 新键 relTrades60s）+ high_hold_long_gap（maxTickGapSec>=300，流动性·买前长断档）；两臂显式激活臂末位两位、激活方=high_hold_retail（policy 加 factorCheckArmActivate 两条）；静态 526 票去重池基线 胜率 40.7% / ROI +8.4% → A 留集 41.5% / +10.3%、B 留集 41.6% / +8.0%、A∪B 42.1% / +9.4%；详档交易台账 T317 续七）；FP83=T313 续三十六 做市买点帧门·两个最大单块买入额之和门 mm_double_giant_block（top2BlockBuyBnb>=2.6B——买点前两个最大单块买入额之和；YES 0xe6bcb…7777 案「两个大捆绑块分两次拉高、买入已是高点」，单块 maxBlockBuyBnb 不够醒目、两最大块之和才暴露「分两次拉」形状；阈值细扫 2.6 最优〔16 回合 Σ−0.418B，7 死单 + 7 小涨 + 2「大涨但 pnl 负」ALM/BPQW，误伤 4 张中涨 41~77% 无毕业级大赢家〕）；FP82=2026-12-13 简化清理：删除 3 条无激活源休眠显式激活臂 recent_buy_surge/steady_big_order/steady_low_density；FP81=T313 续三十三 做市买点帧门·持有人增长停滞臂 mm_holder_stall（holderTrendMedianUp==0——最近 8 块≈4s 内持有人数中位数没有上升，庄家停手、持有人开始退出；三窗 125 做市回合 MedianUp==0 的 9 回合 8 亏 Σ−0.35B〔6 死单 + 2 小涨 + 1 大涨「大A」仅 +0.0018 误伤可忽略〕；显式激活臂末位、激活方=普通做市币；2026-12-13 用户「如果持有者不涨，这个票大概率是不行的」「好，落吧」）；FP80=T313 续二十七 做市买点帧门·短时突拉后流动性消减臂 mm_burst_then_dry（FA 键 maxBlockBuyBnb>=1.41 ∧ postPeakLiqPct<15：一个区块的买入总额 >=1.41 B 把价格短时顶上去、峰值那一秒之后每一秒的成交额只剩峰值的不到 15%——突拉之后买盘没跟上；显式激活臂末位、激活方=普通做市币；2026-12-11 用户「A/B 同时满足我认为就是一个短时间上涨后流动性消减，把 A/B 同时满足 落成一个门吧」）；FP79=T313 续二十五 持续上涨·参与密度低臂 steady_low_density（FA 键 actTradersPerBnb<=6.74：买点前 10 秒每 1 B 成交额的独立钱包数——成交由少数钱包贡献、没有散户参与，与大单买入同族：买入额度大而整体活跃度不好，参与者往往是弱庄；显式激活臂末位、★仅持续上涨一个类型激活（聪明钱子集类型 / 疑似弱庄不带）；2026-12-11 用户「“actTradersPerBnb <= 6.74” 可以先落一个门」，此前问「类型是不是要局限在 持续上涨 这一类上更合适？」）；FP78=T313 续二十一 续 持续上涨家族·大单买入臂 steady_big_order（FA 键 bundledAvgTradeBnb300>=0.168：买点前 5 分钟买入额 ÷ 捆绑有效实体数——买入额度大而整体活跃度不好，买盘由少数大单买家构成、参与者往往是弱庄；显式激活臂末位、激活方=持续上涨 / 聪明钱持续上涨 / 疑似弱庄；2026-12-11 用户「每一个策略，我认为不仅仅需要看数据，还是要想清楚背后的逻辑，因为数据量不大，怕出现过拟合数据的情况。这一批大单的票我看了，感觉门可以落，背后的原因是，买入额度比较大但是整体活跃度又不好，那就意味着参与者往往是“弱庄”。落这一个门吧」）；FP77=T313 续十八 做市买点帧门·两条点位形态臂：mm_fast_block_pull（区块角度拉盘过快 tradedBlkChg10Pct>=50）+ mm_pulse_leg（上涨腿一跳成形 riseConcentrationPct>=98）；显式激活臂末位两位、激活方=普通做市币（2026-12-11 用户「从区块角度（不是时间角度），拉盘速度过快的一批币，很容易高点接盘」+「进行继续优化吧，从新数据看，瓶颈在哪里？如果基于因子过滤，可以怎么做呢」）；FP76=T313 续十七 做市买点帧门·同块成对买入占比过高臂 mm_pure_pair_share（FA 键 bundle2WalletBnbSharePct>=92；显式激活臂末位、激活方=新做市类型；2026-12-10 用户问「同块 ≥2 钱包一起买的占累计买额 ≥92% 这个策略，回测了吗？」）；FP75=T313 续十三 前期买家已跑光臂 prior_buyers_gone（买点前累计买入>=0.03B 的钱包>=5 个、其中仍持有的占比<25% → 拒；阿喵特拉斯 0x5b4c79aa…7777 案「一看就非做市、流动性枯竭」；读门层快照全史 ticks 零 FA 键；显式激活臂末位、仅 famous 冷寂坑 / 信念坑激活；2026-12-10 用户「好，改吧」）；FP74=T313 续十 大单钱包已开始出货臂 mm_big_buyer_dumping（单笔买入>=1.5B 的钱包在那笔之后又卖出>=2笔 且 最近一笔卖出距今<=10s；AI / SAFUPILL 案「单个钱包买太多了，而且在持续卖出」；显式激活臂末位）；FP73=T313 续七 巨大购买块臂 mm_giant_buy_block（单区块买入额 maxBlockBuyBnb>=3B；SAFUPILL 案「一下子拉盘」）；FP72=T315 续十三 recent_buy_surge（见上方注）；FP71=T313 续五 mm_notorious_holder; FP70=T313 续四 mm_heavy_sell_pressure; FP69=FP68(dev_unwound U型)...; FP68=dev_unwound 留存比改 U 型（2026-12-07 用户裁定「尘0% 的也建议干掉，就是买的特别多全卖了，这个抛压估计能把盘面搞死」：留存比 devHold/devSelfBuy ≥50%〔还没走，未来抛压〕∨ ≤尘埃 1%〔全卖光，抛压已现〕两头拦、只豁免中间区间；见 armDevUnwound）。FP67=T311 集中度/静默卸货族流通量门槛（2026-12-07 用户裁定「流通量小但是持仓集中，这并非是坏事」——薄票天然高集中/大比例出货=跟进的散户离场非庄家抽血；bundle_extreme 与 holder_quiet_unload 加 lifetimeBuyVolumeBnb≥10 门槛，见 concentrationMeaningful；线值 10=初始值待校准）。FP66=T295 …；FP64=T294 最后一分钟买入靠尘埃单凑够笔数臂 dust_padded_crowd（见上方 FP65 注）；FP63=T292 持续上涨「高而短的上涨腿」两条显式激活臂（见下方 FP63 注）；FP62=T289 上涨腿「涨幅不平衡」臂 spike_end_entry（见下方 FP62 两行注）；FP61=T286 因子门「臂差集 ∧ 显式激活臂集」同类型崩溃修复 + 叠加式显式激活（2026-12-01 事故：unfired 自 T282 起 policy 同带 factorCheckArmExempt+factorCheckArmActivate → gateActivated allow 分支对 Set 调 includes 抛 TypeError → service fail-open 放行——T282/T283/T285 三次 unfired 集合回测因子门异常 105/105/72 条、unfired 信号全臂链失效且 rise_leg_absent/crowd_buy_in 零生效；另：全臂链类型传激活清单=常规臂链被整条替换的语义缺口。修=exempt 归一化数组 + 新 opts.armAdd 叠加式〔常规臂链照常 + 显式激活臂命中码并入有效拦截集，差集仍可撤〕，引擎按 fp 模式分派：skip→armAllow 替换式、其余→armAdd 叠加式；替换式/全臂链+exempt/纯全臂链三种既有形状 bit 不变）；FP60= // FP60=T283 买点正在下跌腿臂（2026-12-01 用户裁定「建议都接受，干吧」——steady 幸存面（PT104 砍 tc>35 后 51 票）riseLegSec 单调结构：riseLeg=0∧fallLeg>0 的 10 票胜率 20%/大亏 50%/三窗全负（−4%/−6%/−14%）/0 大赢家 vs riseLeg≥30 桶 35 票 ROI 30.5%/胜率 71%——判据 riseLegSec==0 ∧ fallLegSec>0（无上涨腿且处于下跌腿=「反弹确认」未成立的接刀形状）；键缺席 fail-open；显式激活臂（ACTIVATION_ONLY）仅 steady policy factorCheckArmActivate）；FP59= // FP59=T280e 买前涌入钱包过多臂（2026-12-01 用户裁定「作为 BP 过滤因子，就说 买前涌入钱包过多」——steady 三窗买前 30s 捆绑合一参与者 ≥12 的 16 票：仅 1 赢家 +0.109、三窗全负、大亏率 80%、中位 −17%；线值 12=分布 p90 外〔p75=7〕。FA 新键 crowdWallets30s：买前 30s 买入参与钱包数、同块+同额的多地址合一〔有组织扫筹不冒充散户蜂拥——act30 金额会被大单抬高，本键量真实人气〕；键缺席 fail-open 不冒充涌入；显式激活臂（ACTIVATION_ONLY）仅 steady policy factorCheckArmActivate）；FP58= // FP58=T267 老票临买复热臂（2026-11-30 用户裁定「把 ≥300s ∧ 近30s热（a30≥0.3）这一批滤掉吧」——ODDCAT 0x84ff…7777 案，见 T267 台账：基线 0e30e845 老热桶 71 票全 steady，ROI 2.76%/胜率 40.8% vs steady 其余 288 票 14.73%/53.8%；用户理念「票老且冷（叙事认同范围不大），但是靠临买入一波热度上来的，所以一上来大概率就挂掉」+「只针对持续上涨趋势这一臂」=显式激活臂（ACTIVATION_ONLY），仅 steady policy factorCheckArmActivate；判据 tokenAgeSec≥300 ∧ actTotalBnb30s≥0.3（fire 因子表透传零取数；贴线带 [0.28,0.32] 10 票 +5.29% 整体不差、线外 0.301/0.303 两赢家 +0.145 留 A/B 对照线 0.35）；FP57=T256 top2_extreme 臂退役（2026-11-29 用户裁定「撤吧」——T259d 预留修正后 top2 双窗全档净正：集合窗 [70,80) 18 票 67% 胜率 +0.587 / w1003 [70,80) 34 票 +0.789、≥80 21 票 +1.262——70 线坐正桶、任何线无负桶；高浓度区极端双峰〔1a08 +0.525 top2=99 vs d896 −0.112 top2=88〕fire 时刻不可分；当年 38 票 36 损校准=未修正口径+单窗，证据不再成立）：臂函数/常量/门行/链挂点/导出整链删除（历史行归类留 FACTOR_GATE_CATEGORY_BY_ID 条目；top2HolderCircPct FA 键保留=观察键）。FP56=T259b 空窗分界形状线收紧到 ab53 形状（2026-11-29 用户裁定「收紧到 ab53 形状」——引擎 A/B 反证 45/75/1.5×：拦 7 票省 0.093 vs 误伤赢家 0.469 净 −0.37B，三轴全交错不可分；权威 fire 快照 ab53=gapSec 96/ratio 94.86/rr 465.38，逐票试线唯一净正=只拦 ab53）：45/75/150 → 95/90/400。FP55=T259b 空窗分界形状臂落因子门（2026-11-29 用户裁定「45s/75%/1.5× 这个我希望落为因子过滤门，不是落到因子表达式里头」——从 v73 包腿尾子句撤出改门层臂；显式激活臂〔ACTIVATION_ONLY〕，steady 唯一激活方）。FP54=T259b 拆单臂改绝对值带（2026-11-29 用户裁定「我觉得看买入BNB绝对值吧」+ d64e 小额占比虚高案）：判据从占比 [15,30) 改为拆单买额 [0.3,1)——双窗绝对值轴一致净负 28 票 21 损 −0.609B（V69 ≥0.3 12票 10损 −0.288 / w1003 [0.3,1) 17票 12损 −0.326）；<0.3 小额拆单=噪音不拦（d64e 0.188B 放行）、≥1 大拆单=主力吸筹带（w1003 +0.888，a2dc +0.962 在内）放行；占比键 splitBuySharePct90 保留展示不进判据。FP53=T259b 拆单撑盘带臂 split_buy_mid（2026-11-29 用户裁定链：GMGN 捆绑研究第七线唯一跨窗存活信号「连续买入判捆绑」→w90×占比[15,30) 双窗一致净负 26 票 20 损 −0.399B；<15 噪音/≥30 强庄吸筹正形状）——激活通道=factorCheckArmActivate（wash 同款）。FP52=T259b wash 臂对倒钱包线 4→6（2026-11-29 用户裁定「好」）：t253b-wash 30 票误伤面复析（基线 bt-v350 × wash 拦截）——11 误伤 +0.405 里 wc=4 档真阳密度过高（0x1361 −0.094/0x59ba −0.049/0xc4f9 −0.038 都在 4 钱包档），网格唯一净正候选=wc≥6（释放 10 真阳 −0.338 换回 9 误伤 +0.399，净 +0.061；wc≥5 净 −0.15、ratio>85 全系净负）。FP51=T255 修正 fam_holding_thin 总买线 3→2（2026-11-28 用户裁定「修吧」+「修了后也先不用再回测了」）：案源 0xb2ada41a——famous 在场 2.2875B 自卖比 0（重仓背书）被 3B 线判薄盘、wash 版 +0.2555 被洗；命中面 [2,2.5) 桶豁免净 +0.099（救 1 赢 +0.256、放 3 损失 −0.156），[1.5,2) 8 票全损失保持拦。FP50=T256 参与结构三臂（2026-11-28 用户裁定「slope ≤ −0.05 跟 ratio ≤ −25 结合用如何？然后再加 bundle ≥ 70 以及 top2 ≥ 70 吧」——持有者趋势流失（斜率∧增长率联立）+ 捆绑簇/前二持仓极端集中）：fire 因子表透传零取数（wash 同款）；键源=holderTrendSlope/holderTrendGrowthRatio/bundleClusterHoldCircPct/top2HolderCircPct。线扫描（440 票 fire 快照）：AND 联立 44 票/42 损失(−2.071)/2 赢(+0.013)；bundle≥70 19 票/18 损失/1 赢(0)；top2≥70 38 票/36 损失/2 赢(+0.077)——三线并集 47 票/44 损失；两族互补（趋势族 60 票 ∪ 集中度族 43 票，集中度独有 12）。臂在常规臂链（'all' 类型照拦，链序末位=宽形状臂让位具体臂）+ steady armed 激活（factorCheckArmActivate 追加）。FP49=T253b 反作弊识别·对倒钱包簇臂（2026-11-28 用户裁定「落因子过滤门……反作弊识别类别……激活这个门控」）：买笔占比>80 ∧ ≥0.02B 双向成交钱包≥4 → 拒 wash_wallet_cluster——高买占比外表下同批钱包自买自卖（机器对倒盘）；臂恒算展示（anti_cheat 类别门行）、不进常规臂链（'all'/'cheatOnly' 拦截集零变化），仅 policy factorCheckArmActivate 显式激活才拦截（steady_trend_climb 现行唯一激活方；案源作弊票 0x1361 买笔81.6/wash4、0xe377 87.1/wash8 双双命中，19 票栅格 −14.82%/省 0.563B/误伤 3 碎肉）；键源=FA buyCountRatioPct/washWalletCount（fire 因子表透传，零取数）。FP48=crash 形态复核迁因子门（T243，2026-11-26 用户裁定「crash 形态复核（纯代码：无回调 + 无换手的单边下跌）没有必要做复核了吧，直接就是作为一个因子门不就好了」）：judgeCrashForm 从 BP 因子应答器（BPF2）整体迁入本模块成普通因子臂 crash_form——数值提示臂四选一 ∧ chg5≤-1.5（无回调）∧ 尾 10s 买=0（无换手）∧ 尾 10s 有卖 → 拒；挂在臂链末位（前面各臂都没命中才轮到=原 BP 位置可达的同一批形状），不进 CHEAT_CLASS_ARM_CODES（cheatOnly 类型让位，与 crash_numeric 同约定）；BP 因子代回到只评塞单门（BPF3）。FP47=entry_shape 两因子化（2026-11-24 用户裁定「把一部分 Jev 门改为因子门……有一些地方 Jev 执行的也是死板的计算，使用因子反而更加稳定」+「A 档这几个全都搞吧」——判据已全部数值直供、Jev 只做比较的题改纯代码因子；FP47a judgeMaliciousDump=BP69 malicious_dump 桶四腿/单鲸版/相邻两块臂/贴锚臂（BP82）/总成交额豁免（BP78）代码化；FP47b judgeCrashNumeric=crash 数值判序（急跌进行时 chg5≈chg10 同深/趋势打断三口/臂 A/臂 B 判序四步制）代码化，「无回调+无换手」形态复核（价格拱归纳）留 Jev 兜底——**BP 题面不动、BUY_POINT_QUESTIONS_VERSION 不 bump**（FP 灰关/漏判时 Jev 照判全判据，BP68「E 通道保留兜底」同哲学）；拦截在门链最前=省 AF1+cheat+BP 整次 Jev 调用。FP46=oversell_residual 沉寂豁免（T235，2026-11-24 用户裁定「这个庄的洗筹码的手段，洗完了后沉寂要比较久，可以通过买入前的沉寂时间豁免」——案源 神龙犬 0x3beb…7777：账本零买入钱包 09:24:14 低于发行价卖 1.4481B（curve 外筹码 transfer 分仓指纹）→ 58s 沉寂 → 09:25:12 苏醒买波触发 P1 → FP29 拦 → 前向 +960% 毕业）：oversellSecToAnchor（超卖户最后一笔卖距锚秒数）≥ 55 → 不拦——洗筹离场与买点间隔足够久=洗筹阶段已结束、新一轮启动非接刀；null=证据缺席不豁免保持拦〔FP33/36/39/42/43/45 惯例〕。198 命中面扫描（182 全 factorCheck 实验去重）：≥55s 豁免面 47 行=21 票含 3 mega 赢（3beb +960/7c3ad817 +688/f82b045c +298）+2 中赢（+59/+35）、深跌 5 行多为赢家回撤（唯一坏例 4d31428c flat→-25）；<30s 保持拦面大赢率 4.7%（贴锚出货=接刀盘核心猎区不动）；55s 线与 stall 断流卖腿同族（非类整数线）；60s 最干净但案源 58.2s 恰好被挡。台账 T235+T197 补档。FP45=FP27 换手豁免（T230，2026-11-24 用户裁定「这个门应该是拦截 top 持有者砸盘，但这个 case 其实就是换个手」——GWC 0xb712…7777 波钱包 8s 止盈 23~32% 留仓 68~77% 被误拦、锚后 +900% 案）：top5 每个 60s 窗卖出大户都是窗内净买入者（bigHolderSellerMinBuyRatio60 ≥ 1）→ holder_quiet_unload 不拦——先买后卖留仓=换手/止盈非离场砸盘；null=证据缺席不豁免保持拦；170 命中面扫描：豁免面 fwd30m 中位 14.9% vs 保持拦 7.3%（单调梯度 7.3→14.9→19.1→22.2）。FP44=停滞再启动通路（T210，2026-11-22 金狗 中文房间 0x76b0dc29…7777/铁匠 0x39ed13cc…7777/胖橘貓 0x2335bc48…7777 低活跃误拦案，用户裁定「这个策略从来也不是为了召回所有的好票，只是给一个好票模式一个通路」+「这个通路跟 burst 一样，豁免前面的 cheat/unhealthy（可能会有一些 bad case 但是再看）」）：形状=最后 ≥30s 静默段的出口行是非尘买单且孤笔且信号锚在其上 ∧ 沉寂 ≥60s ∧ 沉寂前独立钱包 ≥12 ∧ 仍持仓者 ≥6 且占前期像样买家 ≥55% ∧ 锚前 ATH<80% ∧ 出口行前总成交 <5B（stall-restart.js 单点，原料=cheat 快照 stallRestart* 九键）；命中时**低活跃五臂整体让位+burst 弱波臂让位**（「低活跃」是沉寂本身；弱波与低活跃同一逻辑=小流量推不翻低活跃），散户 PVP（像样买方缺席——四窗 19 张零右尾）与其它臂照常；活跃度前置门侧同形状走 restart_exempt 跳过作弊门直进 BP（CheatCheckService）。四窗 6.5 天面：83 张松口径形状票→严口径命中 14、补丁后能通过 9（翻倍 4）；无灰度键（FP39/42/43 先例，用户直接裁定）；Jev 题面/state 零改动。台账 T210+金狗 JG-37。FP43=launch_fail_dead 换手豁免腿（2026-11-22 登天猫 0xf38f48cf…7777 案，用户裁定「launch_fail_dead 门，做跟大户买入门同样的豁免」+「确保这个票，在所有门能开的前提下买入」）：FP28 臂加 FP42 同款三键豁免（首波 as-of 全清仓 ∧ 后波 ≥2 家持有 ∧ famous 所在块买入占比 <15%）→ 不拦——早窗点火相位（ath 未爬过 40 线即 fire）与「启动失败死盘」同形，但换手结构自证传播力（首波 sniper 走光+后波有机接盘）。案源：登天猫首评 @19.2s ath 33.5<40 被 FP28 拦（FP42 豁免 big_buy_defer 后首拒点漂移到 FP28=本腿），豁免三键全真（首波清仓✓/后波持3/fam 0%）；FP 全关对照臂（bt-v180）同锚买进 +256%。首评过后 fpRetry 不再发生=T198 arb_bot（26s 机器瞬时库存窗）路径自然绕开。null 任一=豁免证据缺席不豁免保持拦〔FP33/36/39/42 惯例〕；无灰度键（同 FP39/40/42 先例）；豁免线与 FP42 共线（BIG_BUY_DEFER_EXEMPT_* 同源改须两处同改）。台账 T209；FP42=big_buy_defer 换手豁免腿（2026-11-22 JG-32f 立法，用户裁定「go」；用户框架原话「前期 sniper 走光，有人接盘（初步证明了传播力），但接盘的力量不能是 famous + 跟单买入，否则就成了 famous 收割票」——只用于本门豁免场景）：豁免条件=首波（开盘 10s 内买 ≥0.1B）as-of 全清仓（净持≤10% 买）∧ 后波 ≥2 家持有（净持≥50%）∧ famous 所在块（≥2 买钱包）买入占比 <15% → 不推迟直接放行。域内 2×2 验证（182 tmp-jg32f-domain.cjs，FP32 域 374 拒点四窗）：B∧fam<15 n=16 stall +1.62B（唯一正组）fwd 中位 54.6% 肥尾 2（登天猫 918/Greg 222）；B∧fam≥15 n=8 stall −0.20B 零肥尾（B' 臂端到端 5 负 1 微正=丁真/女大/人生指南/MEME 全拦在豁免外）；非 B 组 350 张 stall −4.5B=豁免严格限 B 不外溢。全域独立门已否证勿重提（famBlkBun 无条件分层无判别力+杀金狗尾部，金狗重合 5/30=干净换手型子族）。新键源=buy-point-snapshot launchDefer 三锚扩 firstWaveCleared/laterHolders/famBlockPct（roster 缺失 famBlockPct=null）；null 任一=豁免证据缺席不豁免保持拦〔FP33/36/39 惯例〕。无灰度键（同 FP39/FP40 先例）。台账 T208+金狗 JG-32f；FP41=even_split_crew 实体口径豁免（2026-11-22 JG-31 立法，用户裁定「捆绑购买看成是一个钱包」+「直接立法快速推进先粗糙」：臂加豁免腿 holderHHIEntities ≥0.10 → 不拦——同首买块捆绑钱包合并成实体再算 Σ份额²（用户理念原话「这个门主要是控制在交易中筹码完全分散无主力的票，但如果聚合购买说明多个钱包实质是一个，这与基本理念违背」：本门的对象是『实质主体』而非钱包数，聚合购买的多钱包=一个主体，钱包口径 HHI 把『一个主体分 N 路进场』误量成『N 独立持有者均分』=度量与理念错位，实体口径是忠实度量而非放水豁免）（GMGN 捆绑行为单位口径复现：ZKind 0xa79e 锚同块 6 钱包 0.1B 档全走 GMGN 路由 to=0x1de460f3 gas 全 1M，散户 HHI 0.0746→合并 0.3475=新实体接管 51% 主力盘；等额/等量指纹〔T74/T172〕对滑价序列判不出；FP14 whaleWallets 同块并实体先例同构）；null=豁免证据缺席不豁免保持拦〔FP33/FP36/FP39 惯例〕。全域验证（182 tmp-jg24-fp22-ent.cjs，w1003+w1019 even 命中 161 行）：豁免面 43 行 fwdPeak 中位 +10.8 vs 照拦 +1.7、≥50% 密度 3 倍、零深亏峰、跨窗稳定；单臂真实放行 4 行=ZKind +256%（本尊）+国际脸/0x2bb16aef/만세 三险票知情；伤害面=币安锁型拉高中段簇在场秒砸时点（16 采样 6 豁免 1 个 120s 内遭大卖）知情留档；反证=正票系（不对劲/猫厨师）40/41、6/6 仍拦。新键源=cheat-snapshot holderHHIEntities（firstBuyBlockOf 同首买块合并）→ buy-point-snapshot chip 切片透传；不进题面/state/FA 投影。台账 T207+金狗 JG-31；FP40=tail_no_buyer_pressure 深破豁免（2026-11-22 一姐案 JG-18 续，用户裁定「tail_no_buyer_pressure 同样豁免破发」：FP26 臂加同款豁免腿 launchMinVsFloorPct < TAIL_KNIFE_BREAK_EXEMPT_VS_PCT（与 FP39 同一把线 -10）→ 不拦——深破=跌穿发行价 10pt 跌无可跌，「跌完仍无人接」的下方风险模型同样不再适用；null=豁免证据缺席不豁免保持拦。三窗验证（tmp-fc23-tnb-fwd.cjs 182，单臂拒行 304 首拒行票锚后 30min，w1012 冷窗无单臂拒行）：深破层 51 票损耗最轻（中位 fwd −4.3/深跌仅 1 票〔0xe8cb 吕吕 −39.7 锚后价维度，实际买入走 stallClose 止损 −0.07 级=FP26 原档案案源票知情放回〕）vs 浅破层 117 票较重（−10.2/深跌 2）=与 tail_dip 面（FP39）同构分层方向；右尾薄（0x6d7b minVs−21.4 peak +100%）但期权语义同源。案源链：一姐 FP39 单票实证（cf51c210）t1 被 FP26 接棒拒（15:42:05 尾5s买1∧30s卖5）、t2 即使触发 FP26 同命中（15:42:31 win30卖6∧尾5s买0）——同域围堵臂族二连豁免；一姐 t1 时刻 minVsFloor −5.45 浅破仍拦=线内知情。gates tail_no_buyer 门行 value 加破发%；无灰度键（同 FP39 先例）。台账 T206b+金狗 JG-18；FP39=tail_dip_knife 深破豁免（2026-11-22 一姐 0xfc23…7777 案 JG-18，用户裁定「基于破发的情况豁免 tail_dip_knife——基本到了很底部，没啥可以跌的了」：臂加豁免腿 launchMinVsFloorPct < −10（锚窗滚动最低 vs 地板锚深破 10pt，FP16/FP25/FP32 深破豁免 G1 五连收线同线；CD412 破发豁免 ≤0 是拦方向另一族先例）→ 不拦——破发=这轮下杀已跌穿发行价、下方空间结构性有限，「从高点崩塌进行时别接刀」的风险模型不再适用；null=豁免证据缺席不豁免保持拦（FP33/FP36 fail-closed 惯例）。三窗跨验（bt-v164/w1003 热+bt-v159/w1019 中+bt-v155/w1012 冷，单臂拒行〔arms 恰只含 tail_dip=豁免后真正放回形状〕per-token 首拒行锚后 30min 前向收益）：深破层（<-10）183 票损耗最轻（中位 fwd −3.9/深跌 ≤−30% 仅 2 票〔−34.8/−45.2〕）而浅破层 [-10,0] 306 票最重（中位 −14.0/深跌 10 票）=「刚破一点还在跌的路上，深破才是跌无可跌」分层方向与用户语义精确吻合；右尾 5 票 ≥+100%（一姐 +585% fwd/+607% peak 领衔、0xe7b1 +587%/0xbb7b +124% fwd/+424% peak）=FP33 同款期权结构；敏感性：线放 ≤0（CD412 同线）面翻倍至 489 票且浅破层损耗最重不取；0x6dc1（−9.66，peak +107%）卡线外留拦=知情代价。案源：一姐 15:42:32 P1 第二次触发被 tail_dip_knife 拒（minVsFloor −11.21/chg30 −32.8），预算 2/2 耗尽后 15:43:02 主升 burst 0.76B 单秒穿 28.5% 域（debounce 末笔重读吞窗=必然机制非问题，用户裁定），价格 +350% 毕业零成交。无灰度键（三窗验证毕+用户直接裁定，FP36 同款先例）；gates 门行 value 加破发%展示。台账交易 T206+金狗 JG-18；FP38=T205b 三反锚撤回（2026-11-22 v174 对拍否证——A 纯卖触发/B 复活已展开/C mbc≤2 三腿标定 41.9%→50% 但重放反降 39.9%/+1.17 vs v173 41.9%/+1.41：C 腿代理失真切正脸 28 票 +0.35、三键保真漂移漏切 55 张坏面；「留痕 metadata 标定→运行时快照实现」链路结构性不可靠+Jev 重掷面不稳；撤回=放行条件回到纯 isColdStage(ath<80)；FP37 仅存在于研究臂 v174 未投产；勿重提同族提案除非键保真先解）；FP37=T205b 阶段放行三反锚（2026-11-21 用户裁定「落 ABC，胜率保持的高一点」——T205 对拍增量面 215 票（both−ctrl）胜率 41.9% 净 +1.408，三个坏面刀口组合后 110 票胜率 50.0% 净 +1.838 双升；**只作用于 stageCold 放行路径**（actStageColdExempt 开且未火过时才评，火过票/非放行票行为不变），三腿全 fail-closed（证据缺席不释放）：A=触发窗买方在场 nearTail10BuyN≥1（=0 纯卖漂移触发的信号不释——20 票 20% 胜率 Σ−0.243 零尾；⚠GWC 原案 0xb712 即此形状=知情代价，重放中它本就死 FP27 top5 卖 0.164B 轻出货臂，救赎在 FP27 攒批另案）；B=窗口真静 idlePct≥40（<40=放行时复活已全面展开、追进行中的泵不释——56 票 34% 胜率 Σ−0.471 零尾）；C=同块买入波在场 cd.maxBlockBuyCount>2（D3.35 数值锚代理 cheat levels sameBlockBuyWave=0 死区——Jev 答案 FP 时序拿不到；代理标定：mbc≤2 面 60 票 33% 胜率 Σ−0.02 与 sbwLv=0 面交集 46/49，mbc[3,4] 段 112 票 43% Σ+0.99 是肉必须放线不可上移）。否证留档：D=ath[40,80) 段收回净额亏（切面 +0.209 在切盈利质量）不落；A∪B∪C∪E(curVs<10) 胜率 59.3% 但净额跌破基线不落。灰度键 rides actStageColdExempt（无新键， attribution=v173 vs v174 对拍）；台账金狗 JG-15+交易 T205b）；FP36=T198b arbBot 持筹垄断臂流通腿豁免（2026-11-21 案源 0x2ee9…7777 误伤票——两镜像 sandwich_bot〔0xedcbcc31/0x073c01e7，等额同块差 ~30 log 位全天往返、30d 画像 3k 笔/1.5k 票/胜率 23-28%〕锚点瞬时库存 31→35% 被「机器坐筹」误读，5 分钟后两波砸给拉升、锚后 ~6.9×；信号页已加 ⚙️机器钱包图标记同窗落地）：流通小时「在场流通占比」被小分母放大、机器占总供应比例小（0x2ee9 流通 13.7%×35%≈总供应 4.8%）垄断名不副实砸不深——**arb_bot_holdings 加流通腿：chip.circSupplyPct <16.5（FP22 同线）豁免放行**；四窗验证（v164 热窗 419 命中行 metadata 真值+182 replay 老三窗 v159/v155/v145 现存真身 14 命中）：深跌分离稳健——放回面（流通<16.5）288 行前向 **0 票 ≤−30%**（最差 −26.9%）vs 保留面 130 行 15 票深跌；右尾集中热窗（放回面 ≥+100% 9 行全在 v164）；期权结构知情：冷窗放回面 9 行 ret30 全负 0 右尾=损耗面、期望靠 0x2ee9 单票撑（纯成交面 31 行约打平）；敏感性线 10/12 丢右尾（0x2ee9@14.5/Username123@16.1）；null=流通证据缺席不豁免保持拦（FP33 豁免 fail-closed 惯例）；无灰度键（四窗验证已毕用户直接裁定立法，FP22 流通腿同款先例）；台账 T198b）；FP35=T205 活跃度阶段前提+尾部接刀量腿（2026-11-21 金狗 GWC 0xb71209cb…7777 复活拉回误杀案——死盘 56min→0.84B 真金复活→4 笔尘埃卖 0.164B 在空簿打出 -6% 被 tail_dip_knife+act_low 双拦，锚后 +932% 毕业；用户两原则：①活跃度拦截的价值在「火过一段时间后 low=流动性失去」，前期（未火过）不该管——**act low 家族加阶段前提 isColdStage(athVsLaunchPct)=锚前 ATH<80（FP27 同线，共享线 act-stage.js）时 low 五臂让位**（ultra 刻意不受影响=协同出货是当下事实非静默语义；ath null=照拦 fail-closed；灰度键 buyPointCheck.factorCheck.actStageColdExempt 缺省 false）；②量极少的跌不是从高点下来的——**tail_dip_knife 加必要腿锚前 30s 卖额≥0.3B**（TAIL_KNIFE_MIN_DIP_SELL_BNB，CD401 像样卖压同线；灰度键 buyPointCheck.factorCheck.tailDipVolumeLeg 缺省 false；win30 缺席=臂不触发）。同原则贯通 AF1 reject_low 与 cheat 分级门 E 通道（cheatCheck.gate.actStageColdExempt，CheatCheckService/cheat-grade 侧）——低活跃票的最终守门员是 cheat E 通道，不贯通则 FP/AF1 放行的 low 票死在下游（新 snapshot 键 cheat derived.athVsLaunchPct 地板锚）。三窗面（bt-v164/159/155）：act 语义拒绝 2054 票 ATH<80 带右尾 8.7%/死 63% vs ≥80 带 6.5%/71%（未火过带全面更肥；金狗 30 票 9 票 ≥100% 右尾死于此面）；量轴：td+act 双拦∧卖<0.3∧ATH<80=149 票右尾 9.4%/死 44% 全场最肥（纯 td∧卖<0.3 131 票 4.6%=量腿单独放行价值一般、与阶段前提交集才是肥面=空簿漂移让 act 与 tail_dip 同时误命中的同源误读）；台账金狗 JG-15+交易 T205）；FP34=JG-6c 豁免族扩两臂（2026-11-21 用户裁定「只豁免 tail_dip_knife + tail_no_buyer_pressure」：983 票全集首拦行伴随臂实证两臂互为同域围堵主力[130 张重叠/tail_no_buyer 伴随 16 张在 JG6 面]，lifecycle 两臂拦截极准[42 张仅 2 右尾]不进豁免族、act 族不进[首拦行零伴随命中只挡加仓路径]；灰度键/九腿形状/null 语义同 FP33 不变；留痕新增 verdict.tailNoBuyerExempt+trace.tailNoBuyerExempt）；FP33=JG6 tail_dip 有机盘豁免（2026-11-21 金狗 쿠우타 0xc0e896dd…7777 案——金狗集合 30 票 25 拦引出「因子门合理性」专项：T182 尾部接刀臂 w1003 被拦 375 票里右尾 9%（32 票 ≥+100%、金狗 6 张全头部）真实存在但流量筹码轴（trendFactors AUC 扫描）与做市商痕迹轴（cheatDerived AUC 扫描）双双分离不足（最佳单键 AUC 0.73、组合后右尾覆盖 60-78% 必然带 26-46% 主体误伤、命中主体一半死透）→ 用户五轮肉眼精化迭代出「有机盘豁免」形状：**tail_dip_knife 命中时九腿全真豁免放行**（washPairCount=0 无对敲〔null=零对敲与 0 同判〕∧ noBuySellPct<10 无 insider 抛货 ∧ holderHHI<0.2 筹码分散 ∧ totalBuyBnb∈[3,8] 量级带〔**上界 8=零损失强腿**——右尾 10 票全 ≤7.6B、巨量主体 22 张被滤=「量特别多注意力释放完毕」用户判据〕∧ routerEntryBuyPct≥60 散户通道 ∧ top1BuyPct<15 无大户主导 ∧ sameBlockHoldCircPct≤60 无捆绑持仓〔cd 口径替代 FA bundleClusterHoldCircPct——Eagle 反例 83.2%/쿠우타 53.1%/SI 20.5%〕∧ famousTraces.groupBuyBnb≥0.1 famous 参与〔**杠杆最大腿**——损耗面 w1019 10→2/w1012 10→6/w1003 主体无一 ≥30% 峰全死透止损干净；放弃的 3 张全在 +103~208% 低段、保住的 5 张全 ≥+494% 头部〕∧ famousCohortMaxWallets≤3 famous 无重跟单〔kroea 反例=4 vs 쿠우타=3〕）；**三窗跨验（w1003 bt-v164/w1019 bt-v159/w1012 bt-v155——w1103 实验早于 T182 上线无拒行）**：右尾 5（+494~+1030%）/损耗 21（其中中国奶娃/地鼠有 cheat 拉黑白名单+清仓联动快刀、4 张 40-77% 中间带）=期权结构（平时小额损耗换行情日爆发，粗估 0.2B/票 30% 兑现三窗净 +1.5B）；AF1 门链验证：28 张命中 27 张 act=mid/high 全过（T182 触发域=急跌中有成交天然不 low，AF1 与本形状正交）；门链时序验证：右尾 5/5 首个纯 tail_dip 行在场豁免即成交（洛天依首行 big_buy_defer 双臂、45s 推迟窗后 11:33 纯行）；「其他臂兜底损耗」否证（libido/持枪仓鼠 fam_low_exit 命中晚于首买 1 分钟=时序错开先买后被砸）；「距 famous 末卖」不可成腿（损耗组 1~57s 与正例组 55~59s 同分布——libido 的 famous 是砸盘主角/쿠우타 是 8% 小配角，盘面锚不可分）；灰度键 buyPointCheck.factorCheck.tailDipOrganicExempt **缺省 false=关**（enableTailDipExempt opts 透传）；null 语义=豁免证据缺席不豁免保持拦（宁拦不冒充，各腿 typeof 校验）；**新 snapshot 键 famousCohortMaxWallets**（famous 任一买块内非 famous 独立买钱包数 max——人头口径与 famousFollowBnb 金额口径刻意分开）；台账 JG-6（金狗）+交易台账 FP33）；FP32=T201 大户推迟臂 big_buy_defer（2026-11-20 행복의 날개 0x7b0c9b1b…7777 案引出——用户裁定「放到因子过滤模块后，才能支持比较复杂的策略（后续的改进）」选 A 形态迁移：ladder v34 G2 大户推迟门自条件串整段迁入本模块，T180/FP17 同款迁移先例；判定线与条件串时代逐字一致（≥0.79 档→首笔交易+45s、≥1 档→60s、深破<−10 豁免），键源 buyDerived.launchDefer 三锚=FA launchBigBuyBnb（0.19 线+T172/T173 同块等额合并镜像）/sinceFirstTradeSec（T149 首笔可靠买价锚镜像）/launchMinVsFloorPct（T145 锚窗版直传）；键缺席不评=放行（launchSquad 同约定）；⚠消耗语义变化（用户知情）：FP 拒=fire 已消耗 maxTriggers+T110 桶，推迟窗近触发现在落行留痕可定位（此前 condition 层零留痕——本案排查需逐 tick 手工重放条件串才能定位即此痛点）；台账 T201）；FP31=fam_holding_thin 中等跟单豁免（2026-11-20 bt-v163 对拍 5 张方差票引出 famous 跟单研究——YC 案 roster 漂移误拦暴露 thin 分支、用户假设「不怕 famous 砸盘怕跟单卖压」四窗 98 票 famous 在场票真重放验证：宽定义〔首买后全窗非 fam 买〕fam<0.2∧跟单≥1.5 唯一负组表面支持，但用户裁定**slot 级窄定义**〔同 slot+2 内非 fam 买，block 差∈[0,2]≈2.25s〕归因更干净——宽定义把远端独立买入错归因〔蚊脑 0x..宽 3.39B 窄仅 0.002B〕；窄定义下 fam<0.2 域呈 **U 型非单调**：零响应 <0.05B 5 票 win20%〔对倒无人问津〕/中等响应 [0.05,0.2) 7 票 **win71% 最好带**〔有机热度〕/重跟单 ≥0.2 13 票 win31%〔泡沫〕；fam≥0.3 大买域跟单再重也正〔29 票 Σ+2.07 memes/PIKACAT 在此〕=「不怕 famous 砸除非买很大」半句成立；famous 老仓〔首买距锚>180s〕17 票 win82% 最稳；用户裁定「中等跟单 0.05~0.2 可以先豁免」——thin 分支〔soldRatio<0.7∧totalBuy<3∧wallets>0〕命中且 famousFollowBnb∈[0.05,0.2) → 豁免放行 branch=fam_holding_thin_exempt_follow；**新 snapshot 键 famousFollowBnb**〔famousTraces 同源：群体首买 block 起 3 slot 内非 fam BUY 合计；首买 block 缺失→null 豁免证据缺席不豁免保持拦宁拦不冒充〕；thin 四窗成交面仅 3 票存在感极低=本豁免主要价值在前瞻保护+YC 类 roster 漂移误拦的减害；豁免带两端外〔<0.05 零响应/≥0.2 泡沫〕照拦；台账 T200；FP30=机器持筹垄断臂（2026-11-20 用户裁定「arbBot 持仓占比直接落因子门」：arbBot 组净持筹占在场流通 ≥30%〔D3.35 Σ正净分母；snapshot 注入钱包集（GMGN 画像 arbitrager/sandwich_bot/wash_trader 并集）service 进程启动预加载静态快照——**信号路径零查库**〕→ 拒 arb_bot_holdings——「机器坐着筹码」存量口径死盘：套利/三明治/洗盘机器组合计坐掉三成在场流通=无有机持有人纯机器互吃；**流量轴结构性失明的补集**——机器买完停止买入后流量降回 11~18% 但筹码坐着（0x788fd8a9 流 11%/持 45%、0x64ed2dab 流 9%/持 61% 类形状只有本口径可见）；案源链=0x4fe71b 庄 55s 脉冲案引出用户洞察「不能光看参与者，得看买入点位的持仓比例」——持仓口径把流量同形的赢/输分开（28ad top1 29%/正持人 8 筹码摊开 vs 死盘 top1 36~76%/正持人 3~7 坐着等接盘）；四窗跨验〔w1003 热 v162/w1019 中 v158/w1012 中 v150/w1103 冷 v145〕23 票 6 胜净 −0.23 **四窗全负**（−0.15/−0.04/−0.01/−0.03）零大赢误伤（28ad arb 持 24%/ba5e 0% 天然门外=与流量版 r60/arbBot 流量轴的本质差异）；线值 30=四窗校准（10~30% 带 +1.93 正不带中间带）；净额可负（组清仓离场恒放行）/null 容缺不拦〔钱包集未注入/wallets 空〕/空集 fail-open 臂钝化；同轮发现存档（memory router-entry-gate-not-viable）：流量版 arbBot≥20% 18 票 −0.29 四窗全负（攒批并入本臂域）、arbBot 流量 (0,5%)=全场最优带（正向倾斜候选勿拦）、画像占比/gmgnUser 占比=有梯度无负袋（28ad 永在大头格=人群质量轴负端不可拦的结构性天花板）；台账 T198；FP29=分仓出货残局盘臂（2026-11-20 CI 0xf818ac2c/MOLLY 0xd657ad14 工厂流水线死盘取证立法——用户点「味道很像」深查出同一生态：CI creator 0x6ce58d1f 三天发 92 票的 flap 工厂、MOLLY 出货户 0x04d7cae5 买 0.246 卖 1.321（筹码全来自 creator 链上 transfer 分仓）+ 三胞胎等额同块对倒 0.247×3 + 真实外部买方=0，引擎买入后 90s 断流 stallClose 离场 −26%/−33%；用户裁定立法「这个需要立一个门……放到活跃度检测这个环节，或者在因子过滤环节拦住也行」→ 研究三轮收敛（等额簇/self-wash 无分离力否证、「同步卖出」腿买点不可见结构性不可用）→ **落 FP 因子门（纯代码数值臂，挂点=门链最前省 Jev+零判读模糊，CD400 先例路线）**：**oversellBnb≥0.5B（超卖钱包合计——单钱包卖 ≥0.3B ∧ 卖>买×1.5=curve 外筹码来源账户，transfer 分仓在买卖账本上的唯一可见指纹）∧ anchorWalletN≤12（锚窗独立钱包数=微型盘无真实参与者群体）→ 拒 oversell_residual**——「活跃度是自产的」：分仓账户在出货+盘面参与者极少，对倒制造的假活跃骗过 act 门。四窗跨窗验证〔w1003 热 v162/w1019 中 v158/w1012 中 v150/w1103 冷 v145〕**9 票全负零正票 Σ−0.147**（MOLLY −0.0654/ZEC −0.0627/OOC 超卖最重 1.44B/BI 1.20B/nissan/岳不群 OOC ZEC calico FROGE FLOW 平），与 FP26/27/28 命中面零重叠净增量 8~9 票（MOLLY 或被 FP28 先拦）；**两腿缺一不可=组合分离**：超卖单腿 92 票 Σ+0.71 正（creator 预留筹码兑现遍地——Tiltpad +0.246/ASTER +0.15/PIKACAT +0.28 正票都有「买 0.00 卖 0.3」钱包）、钱包≤10 单腿 114 票 Σ+1.21 正（小盘本身非空头信号）、合取才全负；敏感性：钱包 12→14 翻正（Σ+0.047，13/14 钱包票有真实参与者群——**钱包 ≤12 是硬腿**）、量线 0.4 引 2 正票 Σ0.023/0.6 丢 4 票=0.5 最优带；同轮否证勿重跑：**等额同块买入簇**（56 票 26 正 Σ+1.35——GMGN 跟单生态常态，memes +1.43 即 7 钱包等额 0.11 跟单）/ **self-wash 同钱包先卖后买**（11 票 3 正 Σ+0.29）均无分离力不可立法；**「同步卖出」维度买点不可见**（三胞胎 07:32:01 才同块卖、买点 07:31:54 看不到——只能做卖出侧信号 T161/T167 同族，买点门结构性用不了）；**CI 型（纯对倒无 transfer 超卖）不在域内=知情缺口**（CI oversell=0：creator 0.625/0.497=1.26 倍、对倒手 0.889/1.004=0.88 倍均真实买卖闭环）待 creator 维度（连环发币工厂指纹）另案研究；新 snapshot 键 oversellBnb/oversellerN/anchorWalletN（aggregateWallets per-wallet 买/卖账本剔路由，两处常量 BP_OVERSELL_WALLET_MIN_BNB=0.3/BP_OVERSELL_BUY_RATIO=1.5 提取口径线在 snapshot 侧、门线 0.5/12 在臂侧）；null 容缺不触发〔宁漏不冒充〕；台账 T197；FP28=早窗启动失败死盘臂（2026-11-20 bt-v162〔d29420e7 10-03~05 48h sender 完备热窗首测〕因子分析立法，用户看 43 票信号页后裁定「改成 7 秒吧，然后落吧」：**athVsLaunchPct<40（开盘以来从没拉起来过——FP18 域〔ath≥40「涨过又崩」〕的镜像盲区）∧ tokenAgeSec<90（早窗开盘段）∧ nearTail7BuyN≤2（锚前最后 7s 买入笔数——买点此刻尾段没人买）→ 拒 launch_fail_dead**——「启动失败死盘」：开盘一分半内 ATH 没超过 40%、买点时刻尾 7 秒至多 2 笔买入、卖单寥寥（selN 大多 1~4=FP26 的 selN≥5 卖压带够不着）——买入后直接断流出场。四窗跨窗验证〔w1003 热 v162/w1019 中 v158/w1012 中 v150/w1103 冷 v145，全部 sender 完备窗〕**43 票胜 8 净 −0.631 四窗全负**（−0.312/−0.087/−0.069/−0.164），误伤面 8 张正票全部 ≤+0.043 零大赢（最大 Bramble +0.043/Missy +0.0405/车水马龙 +0.039）；**t5N 腿是分离关键**：去掉该腿（仅 ath<40∧age<90）四窗合计 +0.70 正——同样低 ATH 早龄但尾段买力 ≥3 的票是「正在启动」的好票，三腿合取=「启动失败」的精确定义；**7s 窗取代 5s 窗=用户裁定**（Missy 0x89aa…7777 实证：尾 5s 0 笔但 t-6s 三笔真实买力恰在格外=5s 窗边界效应，6/7s 窗=3 笔即救出 +0.0405；唐三角 0x5be3…7777 对照 [2,2,2] 三窗同值=真死盘救不回；凑凑 0xb921…7777 同款边界票 t-6s 有 0.49B 买力）；**新 snapshot 键 nearTail7BuyN**（锚前 7s 买入笔数，行数口径与 nearTail5 族同构并存——5s 族仍是 BP 题面判读原料题集不 bump，7s 单键仅本臂消费）；案源亏票：Maggie −0.068/MOLLY −0.065/小团子 −0.046〔热窗〕、Ardot −0.045〔冷窗〕、小克劳德 −0.040/AU −0.039〔中温〕全带 exit=stall:almost；与 FP18 正交=域互补（涨过又崩 vs 从没涨起）、与 FP26 正交=卖压带外（selN 无要求）、act 门外（AF 常判 high/mid 有流量）；挂 FP26 后同「尾段买力」族相邻（FP26 更具体的卖压证据先认领）；null 容缺不触发〔宁漏不冒充〕；同轮否证勿重跑：W3 未收复深跌热窗版〔三窗大翻正 w1103 +1.58〕、W4 单庄轻出货〔三窗翻正〕、W2 FP27 域外 bhs 带〔混合〕、W5 t5N≤2∧轻卖压带〔w1012 +0.089 翻正攒批〕）；FP27=大户静默卸货臂（2026-11-19 bt-v158 因子分析续挖立法，用户裁定「先落吧」：bigHolderSellBnb60∈[0.1,0.3)〔top5 正净持仓者 60s 轻量出货带——锚窗全量 ticks 算 per-wallet 净 token 持仓〔买加卖减、剔 9 址聚合路由伪钱包〕取正净 top5，**清仓离场者净 ≤0 自动出局**=本键天然只量在场持有者〕∧ athVsLaunchPct<80〔票还没走完一轮大周期〕→ 拒 holder_quiet_unload——「上升/中途庄提前离场」：还持有大量筹码的人在偷偷卖而生命周期尚未走完，此时出货=阴跌抽血前兆非兑现；三窗重放〔w1019/w1012/w1103〕**21 票胜 5 净 −0.374 三窗全负**（w1019 −0.250〔9 票含 Tự do −0.074/大小姐 −0.070〕/w1012 −0.100/w1103 −0.024），误伤面仅 5 张全部 ≤+0.03〔最大天狗 +0.029/水军 +0.026/Doki +0.0096〕零大赢票；与 FP16/FP25〔ath≥100 走完一轮残局门〕互补=**生命周期两方向闭环**（ATH<80 途中离场 vs ≥100 走完残局）；**⚠上界 0.3 必须=非单调实证**：bhs≥0.3 重出货三窗反而 +0.30 正——重砸=换手完成有人接走〔ASTER 类深砸重启形状〕，轻出货 0.1~0.3 才是抽血；ath<80 单独三窗 +5.13 正=分离来自组合非 ath 腿；**famous/聪明钱不合并**〔2026-11-19 三口径对拍否证：top5∪famous(37址)∪smartmoney(158址) 独有增量三窗净 +1.44 伤——memes famous 卖 0.35 仍 +142% 一票否决、CMC sm 卖 0.31 仍 +17%；名单钱包「在场重仓持有」已在 top5 隐式覆盖、已边卖边走〔top5=0〕的裸卖出额无分离力——现有 famous 门族全带形状腿〔FP10 全清+低价域/FP9 波内占比/FP11 快闪〕正因如此，维持纯结构口径〕；与 FP26 命中面重叠〔大小姐/라이언断流族〕→ 挂 FP26 后=断流预测器先认领、本臂接住非 FP26 的出货票；键源 buyDerived.bigHolderSellBnb60+athVsLaunchPct 现成键零新增；null 容缺不触发〔宁漏不冒充〕）；FP26=尾段买力枯竭+卖压在场臂（2026-11-19 bt-v158〔7ae8e398 win1019 48h 全门链〕交易数据因子分析立法——用户确认形状「30 秒内的活跃度相当部分被卖出掌控，买入又偏弱」+裁定落 FP26：win30 卖单 ≥5 笔〔流量被卖方掌控〕∧ 尾 5s 买入 ≤1 笔〔买点此刻接盘的人已经走了〕→ 拒 tail_no_buyer_pressure——「卖压驱动的假活跃」死盘：卖单滚动维持吞吐 4~5B/min〔act 族 L1~L5「吞吐死寂 <1B/min」线结构性失明——方向性信息无消费者〕、买方缺席，买入后唯一流动性来源=新买家进场而尾段明示不在场；三窗重放〔w1019 bt-v158/w1012 bt-v150/w1103 bt-v145，273 成交票〕**20 票 0 胜 17 负 2 平净 −0.44**，w1019 命中 8 票含该窗前两大亏〔大小姐 0x1ec898…7777 −0.0699/吕吕 0xe8cb59…7777 −0.0693〕且 8/8 全部断流出场〔stallClose〕；阈值敏感性 selN=5 最优〔4 引入 3 张赢票/8 丢命中面〕；sbw 腿可省〔sbw=burst 子集仅 1 票 −0.018 也负——纯数值版无前视问题可直接挂最前门〕；与 CD414（重砸盘 15 钱包/2B/净−1.5）正交=互斥序在 cd414 后重砸盘码先认领、本臂管线外轻量阴跌；与 FP18（进行时崩塌 chg5/chg30 双负）正交=不限动量管「跌完仍无人接」〔命中面 FP18 形状仅 5/20〕；BP74「买入力在场豁免」〔尾10s 买≥3∧0.1B 放行〕的纯代码反向镜像——题面判读 Jev 未稳定执行〔BP61 铁律又一支〕；边缘命中票阿峰理论 0x0524…57777〔开盘收割余波型：净流 +0.44 但尾 5s 仅 1 笔买、unrec −9.71 恰浅于已否证 A1 臂 −10 线从缝里漏过被本臂接住〕；否证面勿重跑：D1 尾10s卖钱包≥2∧win30卖≥7 三窗全伤〔w1103 +1.62〕、A2/A3 未收复深跌族 win1012/1103 翻坏、sbw 数值代理 burst5Bnb<0.3 分布重叠不可行；键源 buyDerived.activity.nearTail5BuyN+win[30].sellN〔纯现成键零新增 snapshot 键〕；null 容缺不触发〔宁漏不冒充〕）；FP25=T192 大周期卖压残局臂（2026-11-19 bt-v156 0x54e33173…7777 案，用户裁定「这个不是 burst，但从我的角度也应该被拦」+「这种小反弹在代币尾声状态应该都起不来」：走完一轮 ath124.4%/总额15.67B 的票 32s 静默后卖单砸簇〔簇卖占 58.7%/0.49B，+10s 4 钱包同秒卖 0.338B〕+17s 双买反弹，ladder 腿恰在反弹瞬间 fire〔chg5 +7.91 废 FP18「进行时」两腿刀〕→ 买入 90s 断流 almost 延长档平手出局 −0.0034。FP16 六腿里总额/ath/静默/波买全过、卡在 D3.67 波锚 null——按笔数最密 5s 窗被卖簇劫持窗内零 BUY → sinceWaveEnd 无法计算 → 波近锚腿证据缺席 fail-open〔FP16 与 CD401 的簇键/D3.67 波键两族口径混用结构性缝〕。臂=FP16 同主干〔ath≥100∧总额≥11∧静默≥30s∧深破豁免<−10 全复用〕+CD407 最大流量簇两腿〔卖占比≥50∧卖额≥0.3=CD401 同线〕+簇贴近锚〔**新 snapshot 键 burstSecSinceSegEnd**=簇末行距窗末秒，D3.67 波锚卖簇劫持形状结构性 null 本键以簇自身末行定位〕→ 拒 lifecycle_sell_residual；买入涌入归 FP16、卖出砸出归本臂两臂对称分工不修波定位器；今晨双门 FP21〔posH=22<25 户数腿失〕/FP22〔HHI=0.126≥0.10 集中度腿失〕均差一点且均系筹码维度非生命周期维度天然不管此形）；FP24=T191 FP16 总额线降线 15→11（chibi 0x854d4f2f…7777 案：总额 11.5295<15 漏面，用户裁定「接受这个误伤」案源锚定取整；T∈[10,11.5] 两窗拦面全同=带内数据等价；深破豁免腿不动两张真重启票正确放行）；FP23=T190 相邻双块捆绑砸盘尾承接臂（2026-11-19 bt-v156 0x2b63c82e…7777 ASCEND「大量捆绑砸盘尾声票」案立法，用户选线 CD403 卖方 ≥8 只拦极端+追裁定「偏前期」案特性（后期代币下跌段连续两 slot 砸盘 8 个=正常市场化抛售不拦，注意误伤）：**前期域 票龄≤600s** ∧ dump2Block 卖方≥8 ∧ 合并卖额≥0.5B ∧ 跌幅≤-10% ∧ 距锚≤60s ∧ 承接比<0.3 → 拒 dump_pair_low_absorption〔CD403 单块 ≥0.5B 达标口径对跨两块分摊捆绑砸盘结构性失明的补集；BP78 总额≥20B 豁免照抄；三窗重放拦本案 1 票全负零误伤、AZ 案票 0x397a 五卖方用户知情漏〕；键源 buyDerived.dump2Block+tokenAgeSec——sellers 剔路由/dropPct 含 outlier 事实口径/followBuyBnb 已剔 BP85 闪进闪出）；FP22=T188 持仓均等作弊仓臂（筹码结构维度二连——2026-11-19 用户裁定「HHI 这么低是作弊票的概率比较高」「这一窗算是持仓均等异常的作弊仓，没有明显误伤，可以落」+同日二修流通腿「只控流动筹码比例高一些的——『不对劲』这种我还想救一救」线值三裁取 16.5：HHI<0.10 ∧ 流通≥16.5 → 拒 even_split_crew 团伙分仓已派发指纹〔四窗验证：拦 11 票 −0.252 大亏全拦〔0x531d/CEPE/DND/低电量/치이카와/Burn〕/救 16 票 +0.473 大肉全保〔不对劲 +131/猫厨师 +55/프론티어 +38/大美 +24〕；键源 cheat-snapshot holderHHI+circSupplyPct→buyDerived.chip；HHI=Σ份额² 对尾部尘埃免疫与基尼互补〕；FP21=T187 持有者打散臂（筹码结构维度立法——2026-11-19 用户裁定「代币已经交易了一段时间，参与者比较多，筹码已经完全打乱形不成主力了」+「通过 top1-2 的集中度把薄肌俱乐部救回来」+「落到因子过滤模块即可」：正净持有者 ≥25 ∧ top1-2 集中度不足 → 拒 holder_scatter，豁免=top1HoldCircPct≥45 ∨ top1Top2HoldCircPct≥60（有主力承接在场——两窗 bt-v155/156 全成交面 16 票 −0.30 止血/误伤 3 正票 +0.109 用户知情接受〔雅迪X5 0x0c959153 realPct+24 但闪跌闪拉真实交易吃不到点位〕；键源 buyDerived.chip〔CD 锚窗口径 posHolderCount/holdingsProfile circPct，D3.35 在场流通分母〕；两窗豁免臂零触发=纯前瞻保护，薄肌 0x51a17dda h=19 天然不进门）；FP20=T167d FP10 豁免换轨：末卖后在外流通谷值≤9%（T167c 10s 冷却线随退役——距锚随时间过线=多信号自愈 bt-v154 实证仅推迟 4s；谷值只随真实卖回下降，出清更深=语义自洽），0x6075 苏琳案二修；FP19=T167c FP10 豁免最短冷却（破发豁免须距 famous 末卖 ≥10s——末卖数秒内深破=砸落进行时非清场完成，0x6075 苏琳案四张真空接刀 −0.149 止血、28ad dist=16s 精确保留豁免，10s 取线留 6s 余量防同型票 dist 浮动误杀 +1.4 级尾部）；FP18=T182 尾部接刀臂（域内崩塌进行时不接刀：拉高过+回低位 ∧ chg5<-5 ∧ chg30<-5 → 拒 tail_dip_knife，bt-v147 0x51d9e360…7777 案研究立法——域腿不可去掉，对照组接刀是肥尾机会）；FP17=T180 首两波大部队×高占比（wave≥8 ∧ dom≥30 不买，0x17b09420…7777 案；首落 ladder v32 后同日用户裁定迁移本模块「放到因子过滤模块吧，不要放到信号触发模块了」——键源 buyDerived.launchSquad 两锚）；FP16=大周期 burst 残局（走过一轮+burst 不买，bt-v147 瓦尔哈案）；FP15=T174b burst 弱波大户合并口径（同块∨同额并为一个钱包，M4GA 案）；T175 N 升格臂同日证伪撤回（见 enableCheatArms 段注释） | FP122=2026-12-18 T389 做市买点帧门·买单额度同区间（单庄分仓）臂 mm_uniform_buy_amount（用户看 t384-w0 e10cc5f9 票 666 0x8e4862f8…7777 信号页「所有的买入额度，基本上都在一个区间，这种单庄币的味道非常浓」→ 读 ticks 核实：全生命周期 50 笔买额 5.10B 中 0.0988×6/0.1317×3/0.0424~0.0436×4/0.0494~0.0497×3 等额分仓、同 router 3.29/5.10B=65%、39/49 钱包跨块复现、27 钱包原数往返；买点帧（age 3.7s，14 笔买 0 卖）去尘 ≥0.01 的 13 笔中位 0.1632，核心带（≥中位 0.5 倍）10 笔落在 0.1248~0.219 即 max/min=1.755 → 新 FA 两键 buyAmountCoreCount/buyAmountCoreRatio〔核心带笔数 / 核心带 max÷min〕，判据 buyAmountCoreRatio<=2.2 ∧ buyAmountCoreCount>=10；五窗静态（t387ctl 703 票 / t384 743 票已执行做市系四类型，案源 666 命中）命中 12 票 3 胜净 −0.2522B、2.0~2.4 邻域同向负、≥2.6 或 coreN≥8 窗口翻正误伤→取 2.2/10；显式激活臂，激活方=做市系四类型（rhythm/regular/early/late）+ 确认帧补门跳过；主包/触发条件零改动）。FP121=2026-12-18 T388 做市买点帧门·买前卖压偏重臂 mm_heavy_sell_pressure 换指标（用户看 t384-w0 e10cc5f9 票 ONE 0x3160de22…7777 信号页「在买入信号的时候，没见强买压，算是正常状态」→ 读 ticks 核实：旧判据 tradesNetBuyRatioLongWin<=50 ∧ currentVsLaunchPct>110 在最近 100 笔卖额仅买额一半（仍净买入，三帧净 +4.38/+3.19/+2.41B）、近 10s 净买且价较发行 +177~231% 时命中，大卖单多为首块买家原数往返〔exactRoundTripSellSharePct 66~72%〕→ 换 FA 新键 blkNetBuyRatioPct〔最近 netBuyWinBlocks=20 个块号 ≈9s，(Σ买−Σ卖)/(Σ买+Σ卖)×100 <0=净卖压；窗内无成交 null fail-open〕：mm_heavy_sell_pressure 判据 = blkNetBuyRatioPct<0 ∧ currentVsLaunchPct>110（旧键 tradesNetBuyRatioLongWin 语义不动、其它条件串/其它类型/主包/触发条件零改动）；ONE 三帧 blkNetBuyRatioPct +15.7/+34.4/+23.0 → 全豁免）。FP120=2026-12-18 T382 修订（用户「其实不是中位，应该是就是最早的买入就是一批捆绑超小钱包，它们的买入总额度足够大，而且又是捆绑超小额，就不行。中位数我怕一个大额混着两个超小额，这样的情况其实问题不大」）：判据改为 launchFirstBlockWallets>=4 ∧ firstBlockBuyMaxWalletBnb<=0.17（首块全部买入钱包均超小额，最大值口径——一个大额混两个超小额豁免，OSKAK 0.5B 不再误伤）∧ firstBlockBuyTotalBnb>=0.49（这批小额捆绑总额够大；Baa Tax 0.04 不命中）；FA 新键 firstBlockBuyTotalBnb / firstBlockBuyMaxWalletBnb 取代原中位键；仅强势做市币激活、不改分类/主包；命中 QRT/FLAPKI（t380/t370 五窗 0 赢家误伤）；FP119=2026-12-18 T372 撤回（用户裁定「好，撤回吧」）：整臂撤回 mm_empty_blk_rate（T372 修订 FP113 加入；五窗 A/B Δ净 −0.1366B 且 羊羔子 fire 帧锚定后空块率 63.64% 来自价格拉高前 3+4 小空窗误伤）；门行/门码/显式激活臂集/onlyHits/导出/FA 键 emptyBlkRateSinceMcap11Pct 一并删除；强势做市币 policy 去掉本臂激活、保留其余门臂。FP118=2026-12-18 T382 强势做市币·首块多钱包小额捆绑臂 mm_first_block_small_bundle（用户看 t380 五窗 w0 票 QRT 0x2414ced6…7777 信号页「归类为强势做市币有点扯淡，小额捆绑参与太多，庄一看就没钱，这个代币的第一批购买还是小额」→ 裁定「感觉给强势币加个因子门」）：判据=FA 新键 firstBlockBuyPerWalletMedianBnb（首块内各买入钱包块内累计买入额中位 BNB）<0.145 ∧ launchFirstBlockWallets>=4（首块 ≥4 钱包 ∧ 每钱包买入中位 <0.145 BNB＝第一批购买就是多钱包小额捆绑=穷庄小资金捆绑；任一键缺席/非有限数 fail-open）；显式激活臂末位，仅市场强势做市币 market_maker_rhythm_pit policy 激活（不改分类、其它类型零变化）；主包/触发条件零改动。t380 五窗命中 QRT/FLAPKI/OSKAK 3 票全≤0、零赢家，阈值 0.13~0.16 命中集相同；与 T383/T384 合并落地（FP117=T383）；FP117=2026-12-18 T383 做市买点帧门·连续小额多钱包捆绑块臂 mm_micro_bundle_streak（用户看 t380 五窗 w0 票 能源币 0xdbee62e4…7777「买入前形态极差，属于超小额捆绑买入占比极高」→ 读 ticks 后「捆绑数量多/额度小到不正常…重新设计门」+「同一区块内买入钱包数 >= 4 跟当前形态还是有点差异，把 4 改大一些」）：判据=FA 新键 microBundleBlockStreak>=3（连续 ≥3 个相邻块每块同块买入钱包数 ≥6 ∧ 该块每钱包买入额中位 ≤0.08 BNB）；显式激活臂末位，激活方=做市系四类型、确认帧补门跳过；主包/触发条件零改动。FP115=2026-12-18 T381 做市买点帧门两臂阈值放宽（用户看 t380 五窗 w0 票 豹发 0xf8a022f5…7777 早期 3 次 P26 被拒后裁定「maxBlockBuyBnb >= 1.3 阈值放宽一点；mm_famous_heavy 也试试能否放宽」→ 选档 mm_big_block_buy 1.3→1.35、mm_famous_heavy 10→12；激活面/判据键/主包/触发条件零改动）；FP116=T382（并行会话在途·mm_first_block_small_bundle）; FP114=2026-12-18 T375 做市买点帧门·低单块成交额弱庄臂 mm_low_block_liquidity（用户看 T370 五窗 w0 票 GOAT 0xd4d84cc3…7777 信号页「块数偏多，单块交易额平均有点小…感觉是弱庄，不倾向买」→ 六张低块额赢家页后用户裁定豁免「买笔占比高且大户在场」）：判据=FA 既有键 blockLiquidityMedBnb<=0.22（有交易块成交额中位 ≤0.22 BNB）∧ 豁免 buyCountRatioPct>=73.9 ∧ bigBuyersCount>=8（活跃买盘+0.19B级大户≥8 在场；任一豁免键缺席/非有限数=豁免不成立照常拦）；键 null/缺席 fail-open；显式激活臂末位，仅市场普通做市币 market_maker_regular_pit policy 激活、确认帧补门跳过；主包/触发条件零改动。FP113=2026-12-18 T372 修订（用户裁定「这个门只能针对 强势做市币」）：无空块过滤从强势做市币点位类型判据 / 主包 P20 条件子句撤出，改显式激活因子门臂 mm_empty_blk_rate（emptyBlkRateSinceMcap11Pct > 60，键 null/缺席 fail-open；显式激活臂末位，仅市场强势做市币 market_maker_rhythm_pit policy factorCheckArmActivate 激活——不改分类、不波及任何其它类型）；FP112=2026-12-17 T335 续 mm_famous_heavy 臂阈值 famousBuySharePct 8→10（用户裁定；五窗 base1217b P31 被该臂拦 19 条中 8.01~9.21 八条放开，案源 爱丽丝 0x8ad43c0a…7777 8.01%）；FP111=2026-12-17 T366 mm_multi_wallet_bundle 判据收窄为小额捆绑（+FA 新键 bundle4WalletPerWalletMedianBnb）：bundle4WalletBuyerSharePct>=60 ∧ bundle4WalletPerWalletMedianBnb<0.14（多钱包块内每钱包买额中位）才拦；大额捆绑豁免；FP110=2026-12-17 T358 修订二（用户「prevTickGapBlocks >= 2 改成 >= 5 是不是更加安全」→ 常量改 5：空窗门槛块差 ≥5 = 中间至少空 4 块 ≈1.8s，11 张被拦票命中集不变（空窗票 gap 10/6/9、其余 8 张 0/1），对只空 1~3 块的边缘票更保守）；FP109=2026-12-17 T358 修订（用户看花花 0xc5669ac8…7777「买入前无空窗啊」：单条件 tailBuyBnb6s<=0.99 误杀无空窗票——花花买点前 09:51:30~37 连续有成交、prevTickGapBlocks=0，仅 6 秒买单 0.5422 略低；判据改为合取 tailBuyBnb6s<=0.99 ∧ prevTickGapBlocks>=2（买盘空白 ∧ 紧邻买点有≥1 个空块＝块差 ≥2）；五窗 A/B 修订命中 3 票（幸运小羊/フォクすけ/Hater）原全为负；FP108=2026-12-17 T358 做市买点帧门·买点前尾窗买盘空白臂 mm_tail_quiet（FA 新键 tailBuyBnb6s<=0.99，另新增展示键 tailBuyBnb4s/prevTickGapBlocks/prevTickGapSec；普通做市币 policy 16→17 条末位、早买确认不激活且确认帧补门跳过；FP107=2026-12-17 T357 修订二（用户二次澄清：案源后期有 0.31/0.37/0.20 的大额单买把全史 maxBlockBuyBnb/top2BlockBuyBnb 拉高，不能用全史口径——「这个币是最前期小额捆绑，后期才有大额买入。形态非常不健康，要是从购买前全部历史来看，是有一些大额买入的」）；判据改为 FA 新增两键 launchBundleWaveMinWallets>=8 ∧ launchBundleWaveMaxBnb<=0.79 ∧ launchBuyBundleWaves>=2——取出生窗最早两个「≥5 尘线钱包同块买入」波次块的最小钱包数 / 最大块买入额；案源回本猴两波次 10/10 钱包、0.7224/0.6386 BNB → 命中；FP106=2026-12-17 T357 修订（FP105 初版 top2BlockBuyBnb<=1.51 过宽——四窗引擎 A/B 以 w48-1217c 为对照拦 94 票、含 FLAPPY +0.56 / 暖橘猫 +0.73 / 喜羊羊 +0.71 / 肥强 +0.54 等典型做市与回补链大赢家、Σ 被拦 +3.03 B，胜率 50.37%↑ ROI 32.89%↑ 但净额 −3.0767 B；改为『≥2 个前期捆绑波次（launchBuyBundleWaves>=2）∧ 同块首买簇 ≥8 钱包 ∧ 全史单块最大买额 ≤0.79 BNB』= 两个前期主买区块都是超多钱包捆绑 × 超小额块（用户 12-17 补充：『不仅仅是金额过小的问题，是2个最前期主买区块，都是超小额超多钱包捆绑』；四窗 ctl 与 1216/1217 历史池均 0 命中〔最接近的 waves>=2∧clu>=8 票 maxBlockBuyBnb 0.9804〕、含案源回本猴〔waves 2 / cluster 10 / maxBlockBuy 0.7224〕）；FP105=2026-12-17 T357 做市买点帧门·前期两主买区块金额过小臂 mm_thin_main_blocks（top2BlockBuyBnb<=1.51：两最大单块买入额之和〔全史两个最大块的买入额之和，fire 因子表既有键透传零取数〕<=1.51 BNB——买点前两个主买区块合计买入额过小=资金体量小的穷庄、拉盘持续性差、倾向同块集中砸盘〔案源实盘 1d63ad47 回本猴 0xd3ef1879…7777：票龄 20.49s fire，前两块主买 10 钱包各 0.7224/0.6386 BNB、两最大块买额和 1.4043，fire 后 3.3s 同块 21 钱包砸 1.8813 BNB〕；四窗静态 w48-1217 225 做市回合：命中 96 回合 胜率 41.7% / ROI 2.5%（早买 75 回合 45.3%/2.0%、普通做市 21 回合 28.6%/4.7%）→ 留集 129 回合 49.6% / 30.5%，1216 基线同向 67 回合 40.3%/0.9% vs 留集 48.9%/40.4%；显式激活臂末位，普通做市币 + 早买待确认两个 policy 激活）；FP104=2026-12-17 T352 做市买点帧门·mm_pure_pair_share 豁免追加第二分支（单卖方块）：singleSellerBlockSellBnb>=0.8 ∧ tradesNetBuyRatioLongWin>=62 ∧ riseSpeed<=1000 ∧ riseLegSec>=2 → 豁免不拦（同块仅 1 个卖出钱包的块累计卖出 >=0.8 BNB——有散户参与、只是行为跟捆绑放进一个区块；再加买方不过强（净买比>=62 / riseSpeed<=1000 / riseLegSec>=2）——问号猫/善「卖方太强」与 FLIPWHEEL「前期买方过强」三类被排除；新增 FA 键 singleSellerBlockSellBnb；四窗 107 只 sole 误伤候选：本分支命中 6 只 5 正（83%）中位 ret300 +321% 静态 hyp +2.614 B，与 T351 典型做市豁免 9 只零重叠、并集 15 只 11 正（73%）中位 +15% 静态 hyp +4.065 B）；FP103=2026-12-17 T351 做市买点帧门·mm_pure_pair_share 豁免（典型做市票）：bundle2WalletBnbSharePct>=92 命中时，若 blockGapLe1Pct16>=90 ∧ 0.55<=maxBlockBuyBnb<=0.8 ∧ blockLiquidityCv<=0.65 ∧ blockLiquidityMedBnb>=0.4 ∧ bigBuyersCount>=4 → 豁免不拦（每块有交易+块流动性均匀且不大+有大户参与，FLAPPY 0xa1289f93…7777 案）；新增 FA 键 blockLiquidityMedBnb / blockLiquidityCv；FP102=2026-12-16 T350 高点站住臂 high_hold_retail policy.factorCheckArmActivate 追加显式激活因子门臂 high_hold_holder_shrink（门层快照全史 ticks：历史最高价所在秒结束时持币钱包数 → 买点持币钱包数，Δ<=-5 或降幅<=-10% → 拒：峰后持币人数净减少＝前期持币者派发、新进散户补不满、高位站不住；零 FA 新键、零 DB 取数；仅 high_hold_retail 激活；NEW4 HHR 98 票命中 19 票 37% Σ−0.259 B / ROI −6.8%，三只案源全中、≥+100% 赢家零误伤）； // FP101=2026-12-16 T349 高点站住臂 high_hold_retail policy.factorCheckArmActivate 追加显式激活因子门臂 high_hold_near_peak_high_cap（marketCap >= 20 ∧ mcapFromPeakPct <= 20：市值 ≥20 BNB 且买点价距全史最高价回撤 ≤20%——高市值贴近历史峰顶＝高点接盘、不符合「高点站住」的性价比理念；FA 既有键零新增取数；仅 high_hold_retail 激活；NEW4 t345-verify-w48-1/2/3/4 HHR 98 票命中 3 票 0 胜 −0.134 B（QBIT/尖叫羊/CALYPSO），OLD4/T344ARM/MACHCTL 同批票全负）；FP100=2026-12-16 T348 高点站住臂 high_hold_retail policy.factorCheckArmActivate 追加显式激活因子门臂 high_hold_ma60_deep_fall（priceMa60SlopePct < -15：近 60s 均笔价较前 60s 均笔价跌超 15%——买点前 1 分钟整体均价仍在深跌，近 5 秒反弹只是下跌途中反抽；FA 既有键零新增取数；仅 high_hold_retail 激活；静态 T346 新池 t345-verify-w48-1/2/3/4 HHR 98 票：命中 12 票 17% Σ−0.345 B / ROI −14.4%，w1-w3 11 票 9% −17.1% −0.376 B，旧四窗 5 票 −14.0% −0.140 B）；FP99=2026-12-16 T345 机器钱包名单 v2（config/rosters/machine-wallets.json 更新为 gmgn_wallet_profiles tags={arbitrager,sandwich_bot} 1558 址，旧 v1 609 址快照退役）+ 高点站住臂 high_hold_machine_net_buy 从 high_hold_retail policy.factorCheckArmActivate 移除（代码留档休眠：新名单下 machineNetBuy180 在 w48-1216 四窗 HHR 全池 121 票上全阈值域命中集净额恒为正〔0.149 命中 31 票 +2.025B / +32.7%，最优 t=0.42 仍 +0.118B〕；四窗 ctl A/B 退役代价 −0.1999B vs 旧名单 0.149 臂）；FP98=2026-12-16 T344 高点站住臂·空心的线两条显式激活因子门臂：high_hold_thin_roundtrip（exactRoundTripSellSharePct>=60 ∧ crossWalletExactSellCount>=2 ∧ actAvgTradeBnb/marketAvgTradeBnb10m<=0.3：原数往返微单撑线）与 high_hold_thin_turnover（marketCap>=12 ∧ actTotalBnb60s/marketCap<0.03：高市值低换手空心）；FA 既有键零新增取数；仅 high_hold_retail policy factorCheckArmActivate 激活；FP97 被并行分支 origin/route1-ab 占用（路线一候选臂 mm_anchor_buy_weak / mm_recent_sell_heavy / mm_fast5s_spike，未合入 main）不复用；FP96=2026-12-16 T339 持续上涨臂·市场过热新币过多臂 market_newborn_hot（marketNewbornCount1h>=98：过去 60 分钟全市场新出生代币数 >=98——市场过热/新币过多，低价区间的持续上涨票容易被分流；FA 既有键、零新增取数；显式激活臂末位、激活方=持续上涨 / 聪明钱持续上涨 / 疑似弱庄〔同一条 P19 腿 / 同一份 policy〕；w48 三窗现行池 steady 49 回合命中 25 回合 4 胜 Σ−0.4866 B / ROI −9.7% vs 留集 24 回合 13 胜 / +0.9697 B / ROI +20.2%；≥132 档 15 回合 0 胜；家族 44 回合 −0.2196 B）；FP95=FP95=2026-12-16 T337 做市买点帧门·早买前原数卖回占比过低臂 mm_early_low_exact_sell（exactRoundTripSellSharePct<20：有卖单但原数卖回笔数占比 <20%——极少/没有原数卖回，缺乏原数接盘/纯散卖出货；FA 既有键、零新增取数；显式激活臂末位、激活方仅 mm_early_confirm）；FP94=2026-12-16 T336 做市买点帧门·早买点历史最高涨幅过高臂 mm_early_high_ath（athVsFloorPct>=150：早买帧历史最高可靠价较发行地板涨幅 >=150%——早买点位已在历史高位〔含曾冲高回落〕；FA 既有键、零新增取数；显式激活臂末位、激活方仅 mm_early_confirm）；FP93=2026-12-16 T317 续十二 高点站住臂·买前机器钱包净买入过高臂 high_hold_machine_net_buy（machineNetBuy180>=0.149：买前 180 秒机器钱包（609 址名单）净买入额——机器护盘/吸筹的票；FA 既有键、零新增取数；显式激活臂末位、激活方仅 high_hold_retail；0.15 线下留 GAS 余量）；FP92=2026-12-16 T335 做市买点帧门·famous 买前参与过重臂 mm_famous_heavy（famousBuySharePct>=8：famous 名单钱包全史累计买入额 ÷ 全史总买入额 ×100 ≥8——买点前 famous 参与过重、流动性已被 famous 带来的跟单盘吃掉一大块〔三窗 35 回合 26% 胜 Σ−0.4828 B / ROI −6.9%，留集 ROI 13.7%→18.0%〕；FA 既有键、零新增取数；显式激活臂末位、激活方=普通做市币 + 早买确认〔早买帧 24 回合 29% 胜 Σ−0.221 B〕、确认帧补门跳过〔确认帧 14 回合 8 胜 6 负净 +0.087 方向相反〕；不设低市值豁免）；FP91=2026-12-16 T334 做市买点帧门·首块急拉后买盘衰减臂 mm_first_block_pump_fade（FA 新键 firstBlockRiseFromLaunchPct>=50 ∧ firstBlockBuyAmountSharePct>=25：第一个 block 末可靠价较发布价锚涨 ≥50% 且首块买入额占截至买点总买入额 ≥25%——首块就把价格拉完、之后买盘衰减；显式激活臂末位、激活方仅 market_maker_regular_pit 一个类型、确认帧补门跳过、mm_early_confirm 不激活）；FP90=2026-12-16 T317 续九 高点站住臂·近 180s 均价升水过高臂 high_hold_mean180_premium（priceVsMean180Pct>12：买点价较近 180 秒可靠成交均笔价的升水 >12% → 拒；FA 新键 priceVsMean180Pct；显式激活臂末位、激活方仅 high_hold_retail）；FP89=2026-12-16 T329 做市买点帧门·单块大买单拉盘臂 mm_big_block_buy（maxBlockBuyBnb>=1.3：单个区块内买入总额全史最大 ≥1.3 BNB——一个块的大买单把价格顶上去、买点接在拉盘块顶部；显式激活臂末位、激活方仅 market_maker_regular_pit 一个类型、确认帧补门跳过、mm_early_confirm 不激活）；FP88=2026-12-15 T326 做市买点帧门·原数买回原数卖回臂 mm_exact_roundtrip（FA 新键 exactRoundTripSellSharePct>=60 ∧ crossWalletExactSellCount>=2：卖单中「原数卖回」占比——卖出 token 量与此前某笔买入 tick 精确相等〔同钱包原数往返 / 跨地址同额配对〕——>=60% ∧ 跨地址同额配对卖单 >=2 笔；显式激活臂末位、激活方仅 market_maker_regular_pit 一个类型，确认帧补门跳过；外带观察键 exactRoundTripWalletSharePct）；FP87=2026-12-15 T317 续八 高点站住臂·60 秒涨幅倒 U 带臂 high_hold_60s_band（chg60Pct < 0 OR chg60Pct > 15 → 拒：只放行 60 秒涨幅 ∈ [0,15] 的缓慢抬升；用户「我非常同意你的 60 秒涨幅倒 U 的策略……落 chg60Pct ∈ [0, 15]」；显式激活臂末位、激活方仅 high_hold_retail；均值回归曲线 MA60 斜率 / 趋势斜率在 440 回合上无增量优势，未新立键）；FP86=2026-12-15 T325 做市买点帧门·多钱包捆绑买盘钱包占比臂 mm_multi_wallet_bundle（FA 新键 bundle4WalletBuyerSharePct>=60：买入钱包中在「同块 >=4 个买入钱包」的块里买过的钱包占比——买盘参与者几乎都是多钱包捆绑块里的钱包、缺少独立散户参与；显式激活臂末位、激活方仅 market_maker_regular_pit 一个类型（mm_early_confirm 不激活，且 premise 确认帧补门跳过本臂——确认帧上的同一形状是早买赢家）；FP85=2026-12-15 因子门精简：删 12 条零决策作用的门臂/分支（act_sparse / act_ultra_density / act_ultra_sell / holder_quiet_unload / fam_burst_wave / cd412 / cd414 / cd403 / fam_harvest_final / cd401 / bundle_extreme / slow_pump；T311 流通量门槛随 holder_quiet_unload+bundle_extreme 一并删除）；FP84=T317 续七 高点站住臂两条显式激活因子门臂（2026-12-15 用户「我的建议是 postPeakLiqPct <= 8 ∧ ath >= 100 ∧ 近60s 笔数 <= 25；断档可以先砍一刀 ≥300s」→「按显式激活因子门臂把 A 和 B（≥300s）落盘」）：high_hold_peak_dry（postPeakLiqPct<=8 ∧ athVsLaunchPct>=100 ∧ relTrades60s<=25，点位形态·冲高后流动性缩水；FA 新键 relTrades60s）+ high_hold_long_gap（maxTickGapSec>=300，流动性·买前长断档）；两臂显式激活臂末位两位、激活方=high_hold_retail（policy 加 factorCheckArmActivate 两条）；静态 526 票去重池基线 胜率 40.7% / ROI +8.4% → A 留集 41.5% / +10.3%、B 留集 41.6% / +8.0%、A∪B 42.1% / +9.4%；详档交易台账 T317 续七）；FP83=T313 续三十六 做市买点帧门·两个最大单块买入额之和门 mm_double_giant_block（top2BlockBuyBnb>=2.6B——买点前两个最大单块买入额之和；YES 0xe6bcb…7777 案「两个大捆绑块分两次拉高、买入已是高点」，单块 maxBlockBuyBnb 不够醒目、两最大块之和才暴露「分两次拉」形状；阈值细扫 2.6 最优〔16 回合 Σ−0.418B，7 死单 + 7 小涨 + 2「大涨但 pnl 负」ALM/BPQW，误伤 4 张中涨 41~77% 无毕业级大赢家〕）；FP82=2026-12-13 简化清理：删除 3 条无激活源休眠显式激活臂 recent_buy_surge/steady_big_order/steady_low_density；FP81=T313 续三十三 做市买点帧门·持有人增长停滞臂 mm_holder_stall（holderTrendMedianUp==0——最近 8 块≈4s 内持有人数中位数没有上升，庄家停手、持有人开始退出；三窗 125 做市回合 MedianUp==0 的 9 回合 8 亏 Σ−0.35B〔6 死单 + 2 小涨 + 1 大涨「大A」仅 +0.0018 误伤可忽略〕；显式激活臂末位、激活方=普通做市币；2026-12-13 用户「如果持有者不涨，这个票大概率是不行的」「好，落吧」）；FP80=T313 续二十七 做市买点帧门·短时突拉后流动性消减臂 mm_burst_then_dry（FA 键 maxBlockBuyBnb>=1.41 ∧ postPeakLiqPct<15：一个区块的买入总额 >=1.41 B 把价格短时顶上去、峰值那一秒之后每一秒的成交额只剩峰值的不到 15%——突拉之后买盘没跟上；显式激活臂末位、激活方=普通做市币；2026-12-11 用户「A/B 同时满足我认为就是一个短时间上涨后流动性消减，把 A/B 同时满足 落成一个门吧」）；FP79=T313 续二十五 持续上涨·参与密度低臂 steady_low_density（FA 键 actTradersPerBnb<=6.74：买点前 10 秒每 1 B 成交额的独立钱包数——成交由少数钱包贡献、没有散户参与，与大单买入同族：买入额度大而整体活跃度不好，参与者往往是弱庄；显式激活臂末位、★仅持续上涨一个类型激活（聪明钱子集类型 / 疑似弱庄不带）；2026-12-11 用户「“actTradersPerBnb <= 6.74” 可以先落一个门」，此前问「类型是不是要局限在 持续上涨 这一类上更合适？」）；FP78=T313 续二十一 续 持续上涨家族·大单买入臂 steady_big_order（FA 键 bundledAvgTradeBnb300>=0.168：买点前 5 分钟买入额 ÷ 捆绑有效实体数——买入额度大而整体活跃度不好，买盘由少数大单买家构成、参与者往往是弱庄；显式激活臂末位、激活方=持续上涨 / 聪明钱持续上涨 / 疑似弱庄；2026-12-11 用户「每一个策略，我认为不仅仅需要看数据，还是要想清楚背后的逻辑，因为数据量不大，怕出现过拟合数据的情况。这一批大单的票我看了，感觉门可以落，背后的原因是，买入额度比较大但是整体活跃度又不好，那就意味着参与者往往是“弱庄”。落这一个门吧」）；FP77=T313 续十八 做市买点帧门·两条点位形态臂：mm_fast_block_pull（区块角度拉盘过快 tradedBlkChg10Pct>=50）+ mm_pulse_leg（上涨腿一跳成形 riseConcentrationPct>=98）；显式激活臂末位两位、激活方=普通做市币（2026-12-11 用户「从区块角度（不是时间角度），拉盘速度过快的一批币，很容易高点接盘」+「进行继续优化吧，从新数据看，瓶颈在哪里？如果基于因子过滤，可以怎么做呢」）；FP76=T313 续十七 做市买点帧门·同块成对买入占比过高臂 mm_pure_pair_share（FA 键 bundle2WalletBnbSharePct>=92；显式激活臂末位、激活方=新做市类型；2026-12-10 用户问「同块 ≥2 钱包一起买的占累计买额 ≥92% 这个策略，回测了吗？」）；FP75=T313 续十三 前期买家已跑光臂 prior_buyers_gone（买点前累计买入>=0.03B 的钱包>=5 个、其中仍持有的占比<25% → 拒；阿喵特拉斯 0x5b4c79aa…7777 案「一看就非做市、流动性枯竭」；读门层快照全史 ticks 零 FA 键；显式激活臂末位、仅 famous 冷寂坑 / 信念坑激活；2026-12-10 用户「好，改吧」）；FP74=T313 续十 大单钱包已开始出货臂 mm_big_buyer_dumping（单笔买入>=1.5B 的钱包在那笔之后又卖出>=2笔 且 最近一笔卖出距今<=10s；AI / SAFUPILL 案「单个钱包买太多了，而且在持续卖出」；显式激活臂末位）；FP73=T313 续七 巨大购买块臂 mm_giant_buy_block（单区块买入额 maxBlockBuyBnb>=3B；SAFUPILL 案「一下子拉盘」）；FP72=T315 续十三 recent_buy_surge（见上方注）；FP71=T313 续五 mm_notorious_holder; FP70=T313 续四 mm_heavy_sell_pressure; FP69=FP68(dev_unwound U型)...; FP68=dev_unwound 留存比改 U 型（2026-12-07 用户裁定「尘0% 的也建议干掉，就是买的特别多全卖了，这个抛压估计能把盘面搞死」：留存比 devHold/devSelfBuy ≥50%〔还没走，未来抛压〕∨ ≤尘埃 1%〔全卖光，抛压已现〕两头拦、只豁免中间区间；见 armDevUnwound）。FP67=T311 集中度/静默卸货族流通量门槛（2026-12-07 用户裁定「流通量小但是持仓集中，这并非是坏事」——薄票天然高集中/大比例出货=跟进的散户离场非庄家抽血；bundle_extreme 与 holder_quiet_unload 加 lifetimeBuyVolumeBnb≥10 门槛，见 concentrationMeaningful；线值 10=初始值待校准）。FP66=T295 …；FP64=T294 最后一分钟买入靠尘埃单凑够笔数臂 dust_padded_crowd（见上方 FP65 注）；FP63=T292 持续上涨「高而短的上涨腿」两条显式激活臂（见下方 FP63 注）；FP62=T289 上涨腿「涨幅不平衡」臂 spike_end_entry（见下方 FP62 两行注）；FP61=T286 因子门「臂差集 ∧ 显式激活臂集」同类型崩溃修复 + 叠加式显式激活（2026-12-01 事故：unfired 自 T282 起 policy 同带 factorCheckArmExempt+factorCheckArmActivate → gateActivated allow 分支对 Set 调 includes 抛 TypeError → service fail-open 放行——T282/T283/T285 三次 unfired 集合回测因子门异常 105/105/72 条、unfired 信号全臂链失效且 rise_leg_absent/crowd_buy_in 零生效；另：全臂链类型传激活清单=常规臂链被整条替换的语义缺口。修=exempt 归一化数组 + 新 opts.armAdd 叠加式〔常规臂链照常 + 显式激活臂命中码并入有效拦截集，差集仍可撤〕，引擎按 fp 模式分派：skip→armAllow 替换式、其余→armAdd 叠加式；替换式/全臂链+exempt/纯全臂链三种既有形状 bit 不变）；FP60= // FP60=T283 买点正在下跌腿臂（2026-12-01 用户裁定「建议都接受，干吧」——steady 幸存面（PT104 砍 tc>35 后 51 票）riseLegSec 单调结构：riseLeg=0∧fallLeg>0 的 10 票胜率 20%/大亏 50%/三窗全负（−4%/−6%/−14%）/0 大赢家 vs riseLeg≥30 桶 35 票 ROI 30.5%/胜率 71%——判据 riseLegSec==0 ∧ fallLegSec>0（无上涨腿且处于下跌腿=「反弹确认」未成立的接刀形状）；键缺席 fail-open；显式激活臂（ACTIVATION_ONLY）仅 steady policy factorCheckArmActivate）；FP59= // FP59=T280e 买前涌入钱包过多臂（2026-12-01 用户裁定「作为 BP 过滤因子，就说 买前涌入钱包过多」——steady 三窗买前 30s 捆绑合一参与者 ≥12 的 16 票：仅 1 赢家 +0.109、三窗全负、大亏率 80%、中位 −17%；线值 12=分布 p90 外〔p75=7〕。FA 新键 crowdWallets30s：买前 30s 买入参与钱包数、同块+同额的多地址合一〔有组织扫筹不冒充散户蜂拥——act30 金额会被大单抬高，本键量真实人气〕；键缺席 fail-open 不冒充涌入；显式激活臂（ACTIVATION_ONLY）仅 steady policy factorCheckArmActivate）；FP58= // FP58=T267 老票临买复热臂（2026-11-30 用户裁定「把 ≥300s ∧ 近30s热（a30≥0.3）这一批滤掉吧」——ODDCAT 0x84ff…7777 案，见 T267 台账：基线 0e30e845 老热桶 71 票全 steady，ROI 2.76%/胜率 40.8% vs steady 其余 288 票 14.73%/53.8%；用户理念「票老且冷（叙事认同范围不大），但是靠临买入一波热度上来的，所以一上来大概率就挂掉」+「只针对持续上涨趋势这一臂」=显式激活臂（ACTIVATION_ONLY），仅 steady policy factorCheckArmActivate；判据 tokenAgeSec≥300 ∧ actTotalBnb30s≥0.3（fire 因子表透传零取数；贴线带 [0.28,0.32] 10 票 +5.29% 整体不差、线外 0.301/0.303 两赢家 +0.145 留 A/B 对照线 0.35）；FP57=T256 top2_extreme 臂退役（2026-11-29 用户裁定「撤吧」——T259d 预留修正后 top2 双窗全档净正：集合窗 [70,80) 18 票 67% 胜率 +0.587 / w1003 [70,80) 34 票 +0.789、≥80 21 票 +1.262——70 线坐正桶、任何线无负桶；高浓度区极端双峰〔1a08 +0.525 top2=99 vs d896 −0.112 top2=88〕fire 时刻不可分；当年 38 票 36 损校准=未修正口径+单窗，证据不再成立）：臂函数/常量/门行/链挂点/导出整链删除（历史行归类留 FACTOR_GATE_CATEGORY_BY_ID 条目；top2HolderCircPct FA 键保留=观察键）。FP56=T259b 空窗分界形状线收紧到 ab53 形状（2026-11-29 用户裁定「收紧到 ab53 形状」——引擎 A/B 反证 45/75/1.5×：拦 7 票省 0.093 vs 误伤赢家 0.469 净 −0.37B，三轴全交错不可分；权威 fire 快照 ab53=gapSec 96/ratio 94.86/rr 465.38，逐票试线唯一净正=只拦 ab53）：45/75/150 → 95/90/400。FP55=T259b 空窗分界形状臂落因子门（2026-11-29 用户裁定「45s/75%/1.5× 这个我希望落为因子过滤门，不是落到因子表达式里头」——从 v73 包腿尾子句撤出改门层臂；显式激活臂〔ACTIVATION_ONLY〕，steady 唯一激活方）。FP54=T259b 拆单臂改绝对值带（2026-11-29 用户裁定「我觉得看买入BNB绝对值吧」+ d64e 小额占比虚高案）：判据从占比 [15,30) 改为拆单买额 [0.3,1)——双窗绝对值轴一致净负 28 票 21 损 −0.609B（V69 ≥0.3 12票 10损 −0.288 / w1003 [0.3,1) 17票 12损 −0.326）；<0.3 小额拆单=噪音不拦（d64e 0.188B 放行）、≥1 大拆单=主力吸筹带（w1003 +0.888，a2dc +0.962 在内）放行；占比键 splitBuySharePct90 保留展示不进判据。FP53=T259b 拆单撑盘带臂 split_buy_mid（2026-11-29 用户裁定链：GMGN 捆绑研究第七线唯一跨窗存活信号「连续买入判捆绑」→w90×占比[15,30) 双窗一致净负 26 票 20 损 −0.399B；<15 噪音/≥30 强庄吸筹正形状）——激活通道=factorCheckArmActivate（wash 同款）。FP52=T259b wash 臂对倒钱包线 4→6（2026-11-29 用户裁定「好」）：t253b-wash 30 票误伤面复析（基线 bt-v350 × wash 拦截）——11 误伤 +0.405 里 wc=4 档真阳密度过高（0x1361 −0.094/0x59ba −0.049/0xc4f9 −0.038 都在 4 钱包档），网格唯一净正候选=wc≥6（释放 10 真阳 −0.338 换回 9 误伤 +0.399，净 +0.061；wc≥5 净 −0.15、ratio>85 全系净负）。FP51=T255 修正 fam_holding_thin 总买线 3→2（2026-11-28 用户裁定「修吧」+「修了后也先不用再回测了」）：案源 0xb2ada41a——famous 在场 2.2875B 自卖比 0（重仓背书）被 3B 线判薄盘、wash 版 +0.2555 被洗；命中面 [2,2.5) 桶豁免净 +0.099（救 1 赢 +0.256、放 3 损失 −0.156），[1.5,2) 8 票全损失保持拦。FP50=T256 参与结构三臂（2026-11-28 用户裁定「slope ≤ −0.05 跟 ratio ≤ −25 结合用如何？然后再加 bundle ≥ 70 以及 top2 ≥ 70 吧」——持有者趋势流失（斜率∧增长率联立）+ 捆绑簇/前二持仓极端集中）：fire 因子表透传零取数（wash 同款）；键源=holderTrendSlope/holderTrendGrowthRatio/bundleClusterHoldCircPct/top2HolderCircPct。线扫描（440 票 fire 快照）：AND 联立 44 票/42 损失(−2.071)/2 赢(+0.013)；bundle≥70 19 票/18 损失/1 赢(0)；top2≥70 38 票/36 损失/2 赢(+0.077)——三线并集 47 票/44 损失；两族互补（趋势族 60 票 ∪ 集中度族 43 票，集中度独有 12）。臂在常规臂链（'all' 类型照拦，链序末位=宽形状臂让位具体臂）+ steady armed 激活（factorCheckArmActivate 追加）。FP49=T253b 反作弊识别·对倒钱包簇臂（2026-11-28 用户裁定「落因子过滤门……反作弊识别类别……激活这个门控」）：买笔占比>80 ∧ ≥0.02B 双向成交钱包≥4 → 拒 wash_wallet_cluster——高买占比外表下同批钱包自买自卖（机器对倒盘）；臂恒算展示（anti_cheat 类别门行）、不进常规臂链（'all'/'cheatOnly' 拦截集零变化），仅 policy factorCheckArmActivate 显式激活才拦截（steady_trend_climb 现行唯一激活方；案源作弊票 0x1361 买笔81.6/wash4、0xe377 87.1/wash8 双双命中，19 票栅格 −14.82%/省 0.563B/误伤 3 碎肉）；键源=FA buyCountRatioPct/washWalletCount（fire 因子表透传，零取数）。FP48=crash 形态复核迁因子门（T243，2026-11-26 用户裁定「crash 形态复核（纯代码：无回调 + 无换手的单边下跌）没有必要做复核了吧，直接就是作为一个因子门不就好了」）：judgeCrashForm 从 BP 因子应答器（BPF2）整体迁入本模块成普通因子臂 crash_form——数值提示臂四选一 ∧ chg5≤-1.5（无回调）∧ 尾 10s 买=0（无换手）∧ 尾 10s 有卖 → 拒；挂在臂链末位（前面各臂都没命中才轮到=原 BP 位置可达的同一批形状），不进 CHEAT_CLASS_ARM_CODES（cheatOnly 类型让位，与 crash_numeric 同约定）；BP 因子代回到只评塞单门（BPF3）。FP47=entry_shape 两因子化（2026-11-24 用户裁定「把一部分 Jev 门改为因子门……有一些地方 Jev 执行的也是死板的计算，使用因子反而更加稳定」+「A 档这几个全都搞吧」——判据已全部数值直供、Jev 只做比较的题改纯代码因子；FP47a judgeMaliciousDump=BP69 malicious_dump 桶四腿/单鲸版/相邻两块臂/贴锚臂（BP82）/总成交额豁免（BP78）代码化；FP47b judgeCrashNumeric=crash 数值判序（急跌进行时 chg5≈chg10 同深/趋势打断三口/臂 A/臂 B 判序四步制）代码化，「无回调+无换手」形态复核（价格拱归纳）留 Jev 兜底——**BP 题面不动、BUY_POINT_QUESTIONS_VERSION 不 bump**（FP 灰关/漏判时 Jev 照判全判据，BP68「E 通道保留兜底」同哲学）；拦截在门链最前=省 AF1+cheat+BP 整次 Jev 调用。FP46=oversell_residual 沉寂豁免（T235，2026-11-24 用户裁定「这个庄的洗筹码的手段，洗完了后沉寂要比较久，可以通过买入前的沉寂时间豁免」——案源 神龙犬 0x3beb…7777：账本零买入钱包 09:24:14 低于发行价卖 1.4481B（curve 外筹码 transfer 分仓指纹）→ 58s 沉寂 → 09:25:12 苏醒买波触发 P1 → FP29 拦 → 前向 +960% 毕业）：oversellSecToAnchor（超卖户最后一笔卖距锚秒数）≥ 55 → 不拦——洗筹离场与买点间隔足够久=洗筹阶段已结束、新一轮启动非接刀；null=证据缺席不豁免保持拦〔FP33/36/39/42/43/45 惯例〕。198 命中面扫描（182 全 factorCheck 实验去重）：≥55s 豁免面 47 行=21 票含 3 mega 赢（3beb +960/7c3ad817 +688/f82b045c +298）+2 中赢（+59/+35）、深跌 5 行多为赢家回撤（唯一坏例 4d31428c flat→-25）；<30s 保持拦面大赢率 4.7%（贴锚出货=接刀盘核心猎区不动）；55s 线与 stall 断流卖腿同族（非类整数线）；60s 最干净但案源 58.2s 恰好被挡。台账 T235+T197 补档。FP45=FP27 换手豁免（T230，2026-11-24 用户裁定「这个门应该是拦截 top 持有者砸盘，但这个 case 其实就是换个手」——GWC 0xb712…7777 波钱包 8s 止盈 23~32% 留仓 68~77% 被误拦、锚后 +900% 案）：top5 每个 60s 窗卖出大户都是窗内净买入者（bigHolderSellerMinBuyRatio60 ≥ 1）→ holder_quiet_unload 不拦——先买后卖留仓=换手/止盈非离场砸盘；null=证据缺席不豁免保持拦；170 命中面扫描：豁免面 fwd30m 中位 14.9% vs 保持拦 7.3%（单调梯度 7.3→14.9→19.1→22.2）。FP44=停滞再启动通路（T210，2026-11-22 金狗 中文房间 0x76b0dc29…7777/铁匠 0x39ed13cc…7777/胖橘貓 0x2335bc48…7777 低活跃误拦案，用户裁定「这个策略从来也不是为了召回所有的好票，只是给一个好票模式一个通路」+「这个通路跟 burst 一样，豁免前面的 cheat/unhealthy（可能会有一些 bad case 但是再看）」）：形状=最后 ≥30s 静默段的出口行是非尘买单且孤笔且信号锚在其上 ∧ 沉寂 ≥60s ∧ 沉寂前独立钱包 ≥12 ∧ 仍持仓者 ≥6 且占前期像样买家 ≥55% ∧ 锚前 ATH<80% ∧ 出口行前总成交 <5B（stall-restart.js 单点，原料=cheat 快照 stallRestart* 九键）；命中时**低活跃五臂整体让位+burst 弱波臂让位**（「低活跃」是沉寂本身；弱波与低活跃同一逻辑=小流量推不翻低活跃），散户 PVP（像样买方缺席——四窗 19 张零右尾）与其它臂照常；活跃度前置门侧同形状走 restart_exempt 跳过作弊门直进 BP（CheatCheckService）。四窗 6.5 天面：83 张松口径形状票→严口径命中 14、补丁后能通过 9（翻倍 4）；无灰度键（FP39/42/43 先例，用户直接裁定）；Jev 题面/state 零改动。台账 T210+金狗 JG-37。FP43=launch_fail_dead 换手豁免腿（2026-11-22 登天猫 0xf38f48cf…7777 案，用户裁定「launch_fail_dead 门，做跟大户买入门同样的豁免」+「确保这个票，在所有门能开的前提下买入」）：FP28 臂加 FP42 同款三键豁免（首波 as-of 全清仓 ∧ 后波 ≥2 家持有 ∧ famous 所在块买入占比 <15%）→ 不拦——早窗点火相位（ath 未爬过 40 线即 fire）与「启动失败死盘」同形，但换手结构自证传播力（首波 sniper 走光+后波有机接盘）。案源：登天猫首评 @19.2s ath 33.5<40 被 FP28 拦（FP42 豁免 big_buy_defer 后首拒点漂移到 FP28=本腿），豁免三键全真（首波清仓✓/后波持3/fam 0%）；FP 全关对照臂（bt-v180）同锚买进 +256%。首评过后 fpRetry 不再发生=T198 arb_bot（26s 机器瞬时库存窗）路径自然绕开。null 任一=豁免证据缺席不豁免保持拦〔FP33/36/39/42 惯例〕；无灰度键（同 FP39/40/42 先例）；豁免线与 FP42 共线（BIG_BUY_DEFER_EXEMPT_* 同源改须两处同改）。台账 T209；FP42=big_buy_defer 换手豁免腿（2026-11-22 JG-32f 立法，用户裁定「go」；用户框架原话「前期 sniper 走光，有人接盘（初步证明了传播力），但接盘的力量不能是 famous + 跟单买入，否则就成了 famous 收割票」——只用于本门豁免场景）：豁免条件=首波（开盘 10s 内买 ≥0.1B）as-of 全清仓（净持≤10% 买）∧ 后波 ≥2 家持有（净持≥50%）∧ famous 所在块（≥2 买钱包）买入占比 <15% → 不推迟直接放行。域内 2×2 验证（182 tmp-jg32f-domain.cjs，FP32 域 374 拒点四窗）：B∧fam<15 n=16 stall +1.62B（唯一正组）fwd 中位 54.6% 肥尾 2（登天猫 918/Greg 222）；B∧fam≥15 n=8 stall −0.20B 零肥尾（B' 臂端到端 5 负 1 微正=丁真/女大/人生指南/MEME 全拦在豁免外）；非 B 组 350 张 stall −4.5B=豁免严格限 B 不外溢。全域独立门已否证勿重提（famBlkBun 无条件分层无判别力+杀金狗尾部，金狗重合 5/30=干净换手型子族）。新键源=buy-point-snapshot launchDefer 三锚扩 firstWaveCleared/laterHolders/famBlockPct（roster 缺失 famBlockPct=null）；null 任一=豁免证据缺席不豁免保持拦〔FP33/36/39 惯例〕。无灰度键（同 FP39/FP40 先例）。台账 T208+金狗 JG-32f；FP41=even_split_crew 实体口径豁免（2026-11-22 JG-31 立法，用户裁定「捆绑购买看成是一个钱包」+「直接立法快速推进先粗糙」：臂加豁免腿 holderHHIEntities ≥0.10 → 不拦——同首买块捆绑钱包合并成实体再算 Σ份额²（用户理念原话「这个门主要是控制在交易中筹码完全分散无主力的票，但如果聚合购买说明多个钱包实质是一个，这与基本理念违背」：本门的对象是『实质主体』而非钱包数，聚合购买的多钱包=一个主体，钱包口径 HHI 把『一个主体分 N 路进场』误量成『N 独立持有者均分』=度量与理念错位，实体口径是忠实度量而非放水豁免）（GMGN 捆绑行为单位口径复现：ZKind 0xa79e 锚同块 6 钱包 0.1B 档全走 GMGN 路由 to=0x1de460f3 gas 全 1M，散户 HHI 0.0746→合并 0.3475=新实体接管 51% 主力盘；等额/等量指纹〔T74/T172〕对滑价序列判不出；FP14 whaleWallets 同块并实体先例同构）；null=豁免证据缺席不豁免保持拦〔FP33/FP36/FP39 惯例〕。全域验证（182 tmp-jg24-fp22-ent.cjs，w1003+w1019 even 命中 161 行）：豁免面 43 行 fwdPeak 中位 +10.8 vs 照拦 +1.7、≥50% 密度 3 倍、零深亏峰、跨窗稳定；单臂真实放行 4 行=ZKind +256%（本尊）+国际脸/0x2bb16aef/만세 三险票知情；伤害面=币安锁型拉高中段簇在场秒砸时点（16 采样 6 豁免 1 个 120s 内遭大卖）知情留档；反证=正票系（不对劲/猫厨师）40/41、6/6 仍拦。新键源=cheat-snapshot holderHHIEntities（firstBuyBlockOf 同首买块合并）→ buy-point-snapshot chip 切片透传；不进题面/state/FA 投影。台账 T207+金狗 JG-31；FP40=tail_no_buyer_pressure 深破豁免（2026-11-22 一姐案 JG-18 续，用户裁定「tail_no_buyer_pressure 同样豁免破发」：FP26 臂加同款豁免腿 launchMinVsFloorPct < TAIL_KNIFE_BREAK_EXEMPT_VS_PCT（与 FP39 同一把线 -10）→ 不拦——深破=跌穿发行价 10pt 跌无可跌，「跌完仍无人接」的下方风险模型同样不再适用；null=豁免证据缺席不豁免保持拦。三窗验证（tmp-fc23-tnb-fwd.cjs 182，单臂拒行 304 首拒行票锚后 30min，w1012 冷窗无单臂拒行）：深破层 51 票损耗最轻（中位 fwd −4.3/深跌仅 1 票〔0xe8cb 吕吕 −39.7 锚后价维度，实际买入走 stallClose 止损 −0.07 级=FP26 原档案案源票知情放回〕）vs 浅破层 117 票较重（−10.2/深跌 2）=与 tail_dip 面（FP39）同构分层方向；右尾薄（0x6d7b minVs−21.4 peak +100%）但期权语义同源。案源链：一姐 FP39 单票实证（cf51c210）t1 被 FP26 接棒拒（15:42:05 尾5s买1∧30s卖5）、t2 即使触发 FP26 同命中（15:42:31 win30卖6∧尾5s买0）——同域围堵臂族二连豁免；一姐 t1 时刻 minVsFloor −5.45 浅破仍拦=线内知情。gates tail_no_buyer 门行 value 加破发%；无灰度键（同 FP39 先例）。台账 T206b+金狗 JG-18；FP39=tail_dip_knife 深破豁免（2026-11-22 一姐 0xfc23…7777 案 JG-18，用户裁定「基于破发的情况豁免 tail_dip_knife——基本到了很底部，没啥可以跌的了」：臂加豁免腿 launchMinVsFloorPct < −10（锚窗滚动最低 vs 地板锚深破 10pt，FP16/FP25/FP32 深破豁免 G1 五连收线同线；CD412 破发豁免 ≤0 是拦方向另一族先例）→ 不拦——破发=这轮下杀已跌穿发行价、下方空间结构性有限，「从高点崩塌进行时别接刀」的风险模型不再适用；null=豁免证据缺席不豁免保持拦（FP33/FP36 fail-closed 惯例）。三窗跨验（bt-v164/w1003 热+bt-v159/w1019 中+bt-v155/w1012 冷，单臂拒行〔arms 恰只含 tail_dip=豁免后真正放回形状〕per-token 首拒行锚后 30min 前向收益）：深破层（<-10）183 票损耗最轻（中位 fwd −3.9/深跌 ≤−30% 仅 2 票〔−34.8/−45.2〕）而浅破层 [-10,0] 306 票最重（中位 −14.0/深跌 10 票）=「刚破一点还在跌的路上，深破才是跌无可跌」分层方向与用户语义精确吻合；右尾 5 票 ≥+100%（一姐 +585% fwd/+607% peak 领衔、0xe7b1 +587%/0xbb7b +124% fwd/+424% peak）=FP33 同款期权结构；敏感性：线放 ≤0（CD412 同线）面翻倍至 489 票且浅破层损耗最重不取；0x6dc1（−9.66，peak +107%）卡线外留拦=知情代价。案源：一姐 15:42:32 P1 第二次触发被 tail_dip_knife 拒（minVsFloor −11.21/chg30 −32.8），预算 2/2 耗尽后 15:43:02 主升 burst 0.76B 单秒穿 28.5% 域（debounce 末笔重读吞窗=必然机制非问题，用户裁定），价格 +350% 毕业零成交。无灰度键（三窗验证毕+用户直接裁定，FP36 同款先例）；gates 门行 value 加破发%展示。台账交易 T206+金狗 JG-18；FP38=T205b 三反锚撤回（2026-11-22 v174 对拍否证——A 纯卖触发/B 复活已展开/C mbc≤2 三腿标定 41.9%→50% 但重放反降 39.9%/+1.17 vs v173 41.9%/+1.41：C 腿代理失真切正脸 28 票 +0.35、三键保真漂移漏切 55 张坏面；「留痕 metadata 标定→运行时快照实现」链路结构性不可靠+Jev 重掷面不稳；撤回=放行条件回到纯 isColdStage(ath<80)；FP37 仅存在于研究臂 v174 未投产；勿重提同族提案除非键保真先解）；FP37=T205b 阶段放行三反锚（2026-11-21 用户裁定「落 ABC，胜率保持的高一点」——T205 对拍增量面 215 票（both−ctrl）胜率 41.9% 净 +1.408，三个坏面刀口组合后 110 票胜率 50.0% 净 +1.838 双升；**只作用于 stageCold 放行路径**（actStageColdExempt 开且未火过时才评，火过票/非放行票行为不变），三腿全 fail-closed（证据缺席不释放）：A=触发窗买方在场 nearTail10BuyN≥1（=0 纯卖漂移触发的信号不释——20 票 20% 胜率 Σ−0.243 零尾；⚠GWC 原案 0xb712 即此形状=知情代价，重放中它本就死 FP27 top5 卖 0.164B 轻出货臂，救赎在 FP27 攒批另案）；B=窗口真静 idlePct≥40（<40=放行时复活已全面展开、追进行中的泵不释——56 票 34% 胜率 Σ−0.471 零尾）；C=同块买入波在场 cd.maxBlockBuyCount>2（D3.35 数值锚代理 cheat levels sameBlockBuyWave=0 死区——Jev 答案 FP 时序拿不到；代理标定：mbc≤2 面 60 票 33% 胜率 Σ−0.02 与 sbwLv=0 面交集 46/49，mbc[3,4] 段 112 票 43% Σ+0.99 是肉必须放线不可上移）。否证留档：D=ath[40,80) 段收回净额亏（切面 +0.209 在切盈利质量）不落；A∪B∪C∪E(curVs<10) 胜率 59.3% 但净额跌破基线不落。灰度键 rides actStageColdExempt（无新键， attribution=v173 vs v174 对拍）；台账金狗 JG-15+交易 T205b）；FP36=T198b arbBot 持筹垄断臂流通腿豁免（2026-11-21 案源 0x2ee9…7777 误伤票——两镜像 sandwich_bot〔0xedcbcc31/0x073c01e7，等额同块差 ~30 log 位全天往返、30d 画像 3k 笔/1.5k 票/胜率 23-28%〕锚点瞬时库存 31→35% 被「机器坐筹」误读，5 分钟后两波砸给拉升、锚后 ~6.9×；信号页已加 ⚙️机器钱包图标记同窗落地）：流通小时「在场流通占比」被小分母放大、机器占总供应比例小（0x2ee9 流通 13.7%×35%≈总供应 4.8%）垄断名不副实砸不深——**arb_bot_holdings 加流通腿：chip.circSupplyPct <16.5（FP22 同线）豁免放行**；四窗验证（v164 热窗 419 命中行 metadata 真值+182 replay 老三窗 v159/v155/v145 现存真身 14 命中）：深跌分离稳健——放回面（流通<16.5）288 行前向 **0 票 ≤−30%**（最差 −26.9%）vs 保留面 130 行 15 票深跌；右尾集中热窗（放回面 ≥+100% 9 行全在 v164）；期权结构知情：冷窗放回面 9 行 ret30 全负 0 右尾=损耗面、期望靠 0x2ee9 单票撑（纯成交面 31 行约打平）；敏感性线 10/12 丢右尾（0x2ee9@14.5/Username123@16.1）；null=流通证据缺席不豁免保持拦（FP33 豁免 fail-closed 惯例）；无灰度键（四窗验证已毕用户直接裁定立法，FP22 流通腿同款先例）；台账 T198b）；FP35=T205 活跃度阶段前提+尾部接刀量腿（2026-11-21 金狗 GWC 0xb71209cb…7777 复活拉回误杀案——死盘 56min→0.84B 真金复活→4 笔尘埃卖 0.164B 在空簿打出 -6% 被 tail_dip_knife+act_low 双拦，锚后 +932% 毕业；用户两原则：①活跃度拦截的价值在「火过一段时间后 low=流动性失去」，前期（未火过）不该管——**act low 家族加阶段前提 isColdStage(athVsLaunchPct)=锚前 ATH<80（FP27 同线，共享线 act-stage.js）时 low 五臂让位**（ultra 刻意不受影响=协同出货是当下事实非静默语义；ath null=照拦 fail-closed；灰度键 buyPointCheck.factorCheck.actStageColdExempt 缺省 false）；②量极少的跌不是从高点下来的——**tail_dip_knife 加必要腿锚前 30s 卖额≥0.3B**（TAIL_KNIFE_MIN_DIP_SELL_BNB，CD401 像样卖压同线；灰度键 buyPointCheck.factorCheck.tailDipVolumeLeg 缺省 false；win30 缺席=臂不触发）。同原则贯通 AF1 reject_low 与 cheat 分级门 E 通道（cheatCheck.gate.actStageColdExempt，CheatCheckService/cheat-grade 侧）——低活跃票的最终守门员是 cheat E 通道，不贯通则 FP/AF1 放行的 low 票死在下游（新 snapshot 键 cheat derived.athVsLaunchPct 地板锚）。三窗面（bt-v164/159/155）：act 语义拒绝 2054 票 ATH<80 带右尾 8.7%/死 63% vs ≥80 带 6.5%/71%（未火过带全面更肥；金狗 30 票 9 票 ≥100% 右尾死于此面）；量轴：td+act 双拦∧卖<0.3∧ATH<80=149 票右尾 9.4%/死 44% 全场最肥（纯 td∧卖<0.3 131 票 4.6%=量腿单独放行价值一般、与阶段前提交集才是肥面=空簿漂移让 act 与 tail_dip 同时误命中的同源误读）；台账金狗 JG-15+交易 T205）；FP34=JG-6c 豁免族扩两臂（2026-11-21 用户裁定「只豁免 tail_dip_knife + tail_no_buyer_pressure」：983 票全集首拦行伴随臂实证两臂互为同域围堵主力[130 张重叠/tail_no_buyer 伴随 16 张在 JG6 面]，lifecycle 两臂拦截极准[42 张仅 2 右尾]不进豁免族、act 族不进[首拦行零伴随命中只挡加仓路径]；灰度键/九腿形状/null 语义同 FP33 不变；留痕新增 verdict.tailNoBuyerExempt+trace.tailNoBuyerExempt）；FP33=JG6 tail_dip 有机盘豁免（2026-11-21 金狗 쿠우타 0xc0e896dd…7777 案——金狗集合 30 票 25 拦引出「因子门合理性」专项：T182 尾部接刀臂 w1003 被拦 375 票里右尾 9%（32 票 ≥+100%、金狗 6 张全头部）真实存在但流量筹码轴（trendFactors AUC 扫描）与做市商痕迹轴（cheatDerived AUC 扫描）双双分离不足（最佳单键 AUC 0.73、组合后右尾覆盖 60-78% 必然带 26-46% 主体误伤、命中主体一半死透）→ 用户五轮肉眼精化迭代出「有机盘豁免」形状：**tail_dip_knife 命中时九腿全真豁免放行**（washPairCount=0 无对敲〔null=零对敲与 0 同判〕∧ noBuySellPct<10 无 insider 抛货 ∧ holderHHI<0.2 筹码分散 ∧ totalBuyBnb∈[3,8] 量级带〔**上界 8=零损失强腿**——右尾 10 票全 ≤7.6B、巨量主体 22 张被滤=「量特别多注意力释放完毕」用户判据〕∧ routerEntryBuyPct≥60 散户通道 ∧ top1BuyPct<15 无大户主导 ∧ sameBlockHoldCircPct≤60 无捆绑持仓〔cd 口径替代 FA bundleClusterHoldCircPct——Eagle 反例 83.2%/쿠우타 53.1%/SI 20.5%〕∧ famousTraces.groupBuyBnb≥0.1 famous 参与〔**杠杆最大腿**——损耗面 w1019 10→2/w1012 10→6/w1003 主体无一 ≥30% 峰全死透止损干净；放弃的 3 张全在 +103~208% 低段、保住的 5 张全 ≥+494% 头部〕∧ famousCohortMaxWallets≤3 famous 无重跟单〔kroea 反例=4 vs 쿠우타=3〕）；**三窗跨验（w1003 bt-v164/w1019 bt-v159/w1012 bt-v155——w1103 实验早于 T182 上线无拒行）**：右尾 5（+494~+1030%）/损耗 21（其中中国奶娃/地鼠有 cheat 拉黑白名单+清仓联动快刀、4 张 40-77% 中间带）=期权结构（平时小额损耗换行情日爆发，粗估 0.2B/票 30% 兑现三窗净 +1.5B）；AF1 门链验证：28 张命中 27 张 act=mid/high 全过（T182 触发域=急跌中有成交天然不 low，AF1 与本形状正交）；门链时序验证：右尾 5/5 首个纯 tail_dip 行在场豁免即成交（洛天依首行 big_buy_defer 双臂、45s 推迟窗后 11:33 纯行）；「其他臂兜底损耗」否证（libido/持枪仓鼠 fam_low_exit 命中晚于首买 1 分钟=时序错开先买后被砸）；「距 famous 末卖」不可成腿（损耗组 1~57s 与正例组 55~59s 同分布——libido 的 famous 是砸盘主角/쿠우타 是 8% 小配角，盘面锚不可分）；灰度键 buyPointCheck.factorCheck.tailDipOrganicExempt **缺省 false=关**（enableTailDipExempt opts 透传）；null 语义=豁免证据缺席不豁免保持拦（宁拦不冒充，各腿 typeof 校验）；**新 snapshot 键 famousCohortMaxWallets**（famous 任一买块内非 famous 独立买钱包数 max——人头口径与 famousFollowBnb 金额口径刻意分开）；台账 JG-6（金狗）+交易台账 FP33）；FP32=T201 大户推迟臂 big_buy_defer（2026-11-20 행복의 날개 0x7b0c9b1b…7777 案引出——用户裁定「放到因子过滤模块后，才能支持比较复杂的策略（后续的改进）」选 A 形态迁移：ladder v34 G2 大户推迟门自条件串整段迁入本模块，T180/FP17 同款迁移先例；判定线与条件串时代逐字一致（≥0.79 档→首笔交易+45s、≥1 档→60s、深破<−10 豁免），键源 buyDerived.launchDefer 三锚=FA launchBigBuyBnb（0.19 线+T172/T173 同块等额合并镜像）/sinceFirstTradeSec（T149 首笔可靠买价锚镜像）/launchMinVsFloorPct（T145 锚窗版直传）；键缺席不评=放行（launchSquad 同约定）；⚠消耗语义变化（用户知情）：FP 拒=fire 已消耗 maxTriggers+T110 桶，推迟窗近触发现在落行留痕可定位（此前 condition 层零留痕——本案排查需逐 tick 手工重放条件串才能定位即此痛点）；台账 T201）；FP31=fam_holding_thin 中等跟单豁免（2026-11-20 bt-v163 对拍 5 张方差票引出 famous 跟单研究——YC 案 roster 漂移误拦暴露 thin 分支、用户假设「不怕 famous 砸盘怕跟单卖压」四窗 98 票 famous 在场票真重放验证：宽定义〔首买后全窗非 fam 买〕fam<0.2∧跟单≥1.5 唯一负组表面支持，但用户裁定**slot 级窄定义**〔同 slot+2 内非 fam 买，block 差∈[0,2]≈2.25s〕归因更干净——宽定义把远端独立买入错归因〔蚊脑 0x..宽 3.39B 窄仅 0.002B〕；窄定义下 fam<0.2 域呈 **U 型非单调**：零响应 <0.05B 5 票 win20%〔对倒无人问津〕/中等响应 [0.05,0.2) 7 票 **win71% 最好带**〔有机热度〕/重跟单 ≥0.2 13 票 win31%〔泡沫〕；fam≥0.3 大买域跟单再重也正〔29 票 Σ+2.07 memes/PIKACAT 在此〕=「不怕 famous 砸除非买很大」半句成立；famous 老仓〔首买距锚>180s〕17 票 win82% 最稳；用户裁定「中等跟单 0.05~0.2 可以先豁免」——thin 分支〔soldRatio<0.7∧totalBuy<3∧wallets>0〕命中且 famousFollowBnb∈[0.05,0.2) → 豁免放行 branch=fam_holding_thin_exempt_follow；**新 snapshot 键 famousFollowBnb**〔famousTraces 同源：群体首买 block 起 3 slot 内非 fam BUY 合计；首买 block 缺失→null 豁免证据缺席不豁免保持拦宁拦不冒充〕；thin 四窗成交面仅 3 票存在感极低=本豁免主要价值在前瞻保护+YC 类 roster 漂移误拦的减害；豁免带两端外〔<0.05 零响应/≥0.2 泡沫〕照拦；台账 T200；FP30=机器持筹垄断臂（2026-11-20 用户裁定「arbBot 持仓占比直接落因子门」：arbBot 组净持筹占在场流通 ≥30%〔D3.35 Σ正净分母；snapshot 注入钱包集（GMGN 画像 arbitrager/sandwich_bot/wash_trader 并集）service 进程启动预加载静态快照——**信号路径零查库**〕→ 拒 arb_bot_holdings——「机器坐着筹码」存量口径死盘：套利/三明治/洗盘机器组合计坐掉三成在场流通=无有机持有人纯机器互吃；**流量轴结构性失明的补集**——机器买完停止买入后流量降回 11~18% 但筹码坐着（0x788fd8a9 流 11%/持 45%、0x64ed2dab 流 9%/持 61% 类形状只有本口径可见）；案源链=0x4fe71b 庄 55s 脉冲案引出用户洞察「不能光看参与者，得看买入点位的持仓比例」——持仓口径把流量同形的赢/输分开（28ad top1 29%/正持人 8 筹码摊开 vs 死盘 top1 36~76%/正持人 3~7 坐着等接盘）；四窗跨验〔w1003 热 v162/w1019 中 v158/w1012 中 v150/w1103 冷 v145〕23 票 6 胜净 −0.23 **四窗全负**（−0.15/−0.04/−0.01/−0.03）零大赢误伤（28ad arb 持 24%/ba5e 0% 天然门外=与流量版 r60/arbBot 流量轴的本质差异）；线值 30=四窗校准（10~30% 带 +1.93 正不带中间带）；净额可负（组清仓离场恒放行）/null 容缺不拦〔钱包集未注入/wallets 空〕/空集 fail-open 臂钝化；同轮发现存档（memory router-entry-gate-not-viable）：流量版 arbBot≥20% 18 票 −0.29 四窗全负（攒批并入本臂域）、arbBot 流量 (0,5%)=全场最优带（正向倾斜候选勿拦）、画像占比/gmgnUser 占比=有梯度无负袋（28ad 永在大头格=人群质量轴负端不可拦的结构性天花板）；台账 T198；FP29=分仓出货残局盘臂（2026-11-20 CI 0xf818ac2c/MOLLY 0xd657ad14 工厂流水线死盘取证立法——用户点「味道很像」深查出同一生态：CI creator 0x6ce58d1f 三天发 92 票的 flap 工厂、MOLLY 出货户 0x04d7cae5 买 0.246 卖 1.321（筹码全来自 creator 链上 transfer 分仓）+ 三胞胎等额同块对倒 0.247×3 + 真实外部买方=0，引擎买入后 90s 断流 stallClose 离场 −26%/−33%；用户裁定立法「这个需要立一个门……放到活跃度检测这个环节，或者在因子过滤环节拦住也行」→ 研究三轮收敛（等额簇/self-wash 无分离力否证、「同步卖出」腿买点不可见结构性不可用）→ **落 FP 因子门（纯代码数值臂，挂点=门链最前省 Jev+零判读模糊，CD400 先例路线）**：**oversellBnb≥0.5B（超卖钱包合计——单钱包卖 ≥0.3B ∧ 卖>买×1.5=curve 外筹码来源账户，transfer 分仓在买卖账本上的唯一可见指纹）∧ anchorWalletN≤12（锚窗独立钱包数=微型盘无真实参与者群体）→ 拒 oversell_residual**——「活跃度是自产的」：分仓账户在出货+盘面参与者极少，对倒制造的假活跃骗过 act 门。四窗跨窗验证〔w1003 热 v162/w1019 中 v158/w1012 中 v150/w1103 冷 v145〕**9 票全负零正票 Σ−0.147**（MOLLY −0.0654/ZEC −0.0627/OOC 超卖最重 1.44B/BI 1.20B/nissan/岳不群 OOC ZEC calico FROGE FLOW 平），与 FP26/27/28 命中面零重叠净增量 8~9 票（MOLLY 或被 FP28 先拦）；**两腿缺一不可=组合分离**：超卖单腿 92 票 Σ+0.71 正（creator 预留筹码兑现遍地——Tiltpad +0.246/ASTER +0.15/PIKACAT +0.28 正票都有「买 0.00 卖 0.3」钱包）、钱包≤10 单腿 114 票 Σ+1.21 正（小盘本身非空头信号）、合取才全负；敏感性：钱包 12→14 翻正（Σ+0.047，13/14 钱包票有真实参与者群——**钱包 ≤12 是硬腿**）、量线 0.4 引 2 正票 Σ0.023/0.6 丢 4 票=0.5 最优带；同轮否证勿重跑：**等额同块买入簇**（56 票 26 正 Σ+1.35——GMGN 跟单生态常态，memes +1.43 即 7 钱包等额 0.11 跟单）/ **self-wash 同钱包先卖后买**（11 票 3 正 Σ+0.29）均无分离力不可立法；**「同步卖出」维度买点不可见**（三胞胎 07:32:01 才同块卖、买点 07:31:54 看不到——只能做卖出侧信号 T161/T167 同族，买点门结构性用不了）；**CI 型（纯对倒无 transfer 超卖）不在域内=知情缺口**（CI oversell=0：creator 0.625/0.497=1.26 倍、对倒手 0.889/1.004=0.88 倍均真实买卖闭环）待 creator 维度（连环发币工厂指纹）另案研究；新 snapshot 键 oversellBnb/oversellerN/anchorWalletN（aggregateWallets per-wallet 买/卖账本剔路由，两处常量 BP_OVERSELL_WALLET_MIN_BNB=0.3/BP_OVERSELL_BUY_RATIO=1.5 提取口径线在 snapshot 侧、门线 0.5/12 在臂侧）；null 容缺不触发〔宁漏不冒充〕；台账 T197；FP28=早窗启动失败死盘臂（2026-11-20 bt-v162〔d29420e7 10-03~05 48h sender 完备热窗首测〕因子分析立法，用户看 43 票信号页后裁定「改成 7 秒吧，然后落吧」：**athVsLaunchPct<40（开盘以来从没拉起来过——FP18 域〔ath≥40「涨过又崩」〕的镜像盲区）∧ tokenAgeSec<90（早窗开盘段）∧ nearTail7BuyN≤2（锚前最后 7s 买入笔数——买点此刻尾段没人买）→ 拒 launch_fail_dead**——「启动失败死盘」：开盘一分半内 ATH 没超过 40%、买点时刻尾 7 秒至多 2 笔买入、卖单寥寥（selN 大多 1~4=FP26 的 selN≥5 卖压带够不着）——买入后直接断流出场。四窗跨窗验证〔w1003 热 v162/w1019 中 v158/w1012 中 v150/w1103 冷 v145，全部 sender 完备窗〕**43 票胜 8 净 −0.631 四窗全负**（−0.312/−0.087/−0.069/−0.164），误伤面 8 张正票全部 ≤+0.043 零大赢（最大 Bramble +0.043/Missy +0.0405/车水马龙 +0.039）；**t5N 腿是分离关键**：去掉该腿（仅 ath<40∧age<90）四窗合计 +0.70 正——同样低 ATH 早龄但尾段买力 ≥3 的票是「正在启动」的好票，三腿合取=「启动失败」的精确定义；**7s 窗取代 5s 窗=用户裁定**（Missy 0x89aa…7777 实证：尾 5s 0 笔但 t-6s 三笔真实买力恰在格外=5s 窗边界效应，6/7s 窗=3 笔即救出 +0.0405；唐三角 0x5be3…7777 对照 [2,2,2] 三窗同值=真死盘救不回；凑凑 0xb921…7777 同款边界票 t-6s 有 0.49B 买力）；**新 snapshot 键 nearTail7BuyN**（锚前 7s 买入笔数，行数口径与 nearTail5 族同构并存——5s 族仍是 BP 题面判读原料题集不 bump，7s 单键仅本臂消费）；案源亏票：Maggie −0.068/MOLLY −0.065/小团子 −0.046〔热窗〕、Ardot −0.045〔冷窗〕、小克劳德 −0.040/AU −0.039〔中温〕全带 exit=stall:almost；与 FP18 正交=域互补（涨过又崩 vs 从没涨起）、与 FP26 正交=卖压带外（selN 无要求）、act 门外（AF 常判 high/mid 有流量）；挂 FP26 后同「尾段买力」族相邻（FP26 更具体的卖压证据先认领）；null 容缺不触发〔宁漏不冒充〕；同轮否证勿重跑：W3 未收复深跌热窗版〔三窗大翻正 w1103 +1.58〕、W4 单庄轻出货〔三窗翻正〕、W2 FP27 域外 bhs 带〔混合〕、W5 t5N≤2∧轻卖压带〔w1012 +0.089 翻正攒批〕）；FP27=大户静默卸货臂（2026-11-19 bt-v158 因子分析续挖立法，用户裁定「先落吧」：bigHolderSellBnb60∈[0.1,0.3)〔top5 正净持仓者 60s 轻量出货带——锚窗全量 ticks 算 per-wallet 净 token 持仓〔买加卖减、剔 9 址聚合路由伪钱包〕取正净 top5，**清仓离场者净 ≤0 自动出局**=本键天然只量在场持有者〕∧ athVsLaunchPct<80〔票还没走完一轮大周期〕→ 拒 holder_quiet_unload——「上升/中途庄提前离场」：还持有大量筹码的人在偷偷卖而生命周期尚未走完，此时出货=阴跌抽血前兆非兑现；三窗重放〔w1019/w1012/w1103〕**21 票胜 5 净 −0.374 三窗全负**（w1019 −0.250〔9 票含 Tự do −0.074/大小姐 −0.070〕/w1012 −0.100/w1103 −0.024），误伤面仅 5 张全部 ≤+0.03〔最大天狗 +0.029/水军 +0.026/Doki +0.0096〕零大赢票；与 FP16/FP25〔ath≥100 走完一轮残局门〕互补=**生命周期两方向闭环**（ATH<80 途中离场 vs ≥100 走完残局）；**⚠上界 0.3 必须=非单调实证**：bhs≥0.3 重出货三窗反而 +0.30 正——重砸=换手完成有人接走〔ASTER 类深砸重启形状〕，轻出货 0.1~0.3 才是抽血；ath<80 单独三窗 +5.13 正=分离来自组合非 ath 腿；**famous/聪明钱不合并**〔2026-11-19 三口径对拍否证：top5∪famous(37址)∪smartmoney(158址) 独有增量三窗净 +1.44 伤——memes famous 卖 0.35 仍 +142% 一票否决、CMC sm 卖 0.31 仍 +17%；名单钱包「在场重仓持有」已在 top5 隐式覆盖、已边卖边走〔top5=0〕的裸卖出额无分离力——现有 famous 门族全带形状腿〔FP10 全清+低价域/FP9 波内占比/FP11 快闪〕正因如此，维持纯结构口径〕；与 FP26 命中面重叠〔大小姐/라이언断流族〕→ 挂 FP26 后=断流预测器先认领、本臂接住非 FP26 的出货票；键源 buyDerived.bigHolderSellBnb60+athVsLaunchPct 现成键零新增；null 容缺不触发〔宁漏不冒充〕）；FP26=尾段买力枯竭+卖压在场臂（2026-11-19 bt-v158〔7ae8e398 win1019 48h 全门链〕交易数据因子分析立法——用户确认形状「30 秒内的活跃度相当部分被卖出掌控，买入又偏弱」+裁定落 FP26：win30 卖单 ≥5 笔〔流量被卖方掌控〕∧ 尾 5s 买入 ≤1 笔〔买点此刻接盘的人已经走了〕→ 拒 tail_no_buyer_pressure——「卖压驱动的假活跃」死盘：卖单滚动维持吞吐 4~5B/min〔act 族 L1~L5「吞吐死寂 <1B/min」线结构性失明——方向性信息无消费者〕、买方缺席，买入后唯一流动性来源=新买家进场而尾段明示不在场；三窗重放〔w1019 bt-v158/w1012 bt-v150/w1103 bt-v145，273 成交票〕**20 票 0 胜 17 负 2 平净 −0.44**，w1019 命中 8 票含该窗前两大亏〔大小姐 0x1ec898…7777 −0.0699/吕吕 0xe8cb59…7777 −0.0693〕且 8/8 全部断流出场〔stallClose〕；阈值敏感性 selN=5 最优〔4 引入 3 张赢票/8 丢命中面〕；sbw 腿可省〔sbw=burst 子集仅 1 票 −0.018 也负——纯数值版无前视问题可直接挂最前门〕；与 CD414（重砸盘 15 钱包/2B/净−1.5）正交=互斥序在 cd414 后重砸盘码先认领、本臂管线外轻量阴跌；与 FP18（进行时崩塌 chg5/chg30 双负）正交=不限动量管「跌完仍无人接」〔命中面 FP18 形状仅 5/20〕；BP74「买入力在场豁免」〔尾10s 买≥3∧0.1B 放行〕的纯代码反向镜像——题面判读 Jev 未稳定执行〔BP61 铁律又一支〕；边缘命中票阿峰理论 0x0524…57777〔开盘收割余波型：净流 +0.44 但尾 5s 仅 1 笔买、unrec −9.71 恰浅于已否证 A1 臂 −10 线从缝里漏过被本臂接住〕；否证面勿重跑：D1 尾10s卖钱包≥2∧win30卖≥7 三窗全伤〔w1103 +1.62〕、A2/A3 未收复深跌族 win1012/1103 翻坏、sbw 数值代理 burst5Bnb<0.3 分布重叠不可行；键源 buyDerived.activity.nearTail5BuyN+win[30].sellN〔纯现成键零新增 snapshot 键〕；null 容缺不触发〔宁漏不冒充〕）；FP25=T192 大周期卖压残局臂（2026-11-19 bt-v156 0x54e33173…7777 案，用户裁定「这个不是 burst，但从我的角度也应该被拦」+「这种小反弹在代币尾声状态应该都起不来」：走完一轮 ath124.4%/总额15.67B 的票 32s 静默后卖单砸簇〔簇卖占 58.7%/0.49B，+10s 4 钱包同秒卖 0.338B〕+17s 双买反弹，ladder 腿恰在反弹瞬间 fire〔chg5 +7.91 废 FP18「进行时」两腿刀〕→ 买入 90s 断流 almost 延长档平手出局 −0.0034。FP16 六腿里总额/ath/静默/波买全过、卡在 D3.67 波锚 null——按笔数最密 5s 窗被卖簇劫持窗内零 BUY → sinceWaveEnd 无法计算 → 波近锚腿证据缺席 fail-open〔FP16 与 CD401 的簇键/D3.67 波键两族口径混用结构性缝〕。臂=FP16 同主干〔ath≥100∧总额≥11∧静默≥30s∧深破豁免<−10 全复用〕+CD407 最大流量簇两腿〔卖占比≥50∧卖额≥0.3=CD401 同线〕+簇贴近锚〔**新 snapshot 键 burstSecSinceSegEnd**=簇末行距窗末秒，D3.67 波锚卖簇劫持形状结构性 null 本键以簇自身末行定位〕→ 拒 lifecycle_sell_residual；买入涌入归 FP16、卖出砸出归本臂两臂对称分工不修波定位器；今晨双门 FP21〔posH=22<25 户数腿失〕/FP22〔HHI=0.126≥0.10 集中度腿失〕均差一点且均系筹码维度非生命周期维度天然不管此形）；FP24=T191 FP16 总额线降线 15→11（chibi 0x854d4f2f…7777 案：总额 11.5295<15 漏面，用户裁定「接受这个误伤」案源锚定取整；T∈[10,11.5] 两窗拦面全同=带内数据等价；深破豁免腿不动两张真重启票正确放行）；FP23=T190 相邻双块捆绑砸盘尾承接臂（2026-11-19 bt-v156 0x2b63c82e…7777 ASCEND「大量捆绑砸盘尾声票」案立法，用户选线 CD403 卖方 ≥8 只拦极端+追裁定「偏前期」案特性（后期代币下跌段连续两 slot 砸盘 8 个=正常市场化抛售不拦，注意误伤）：**前期域 票龄≤600s** ∧ dump2Block 卖方≥8 ∧ 合并卖额≥0.5B ∧ 跌幅≤-10% ∧ 距锚≤60s ∧ 承接比<0.3 → 拒 dump_pair_low_absorption〔CD403 单块 ≥0.5B 达标口径对跨两块分摊捆绑砸盘结构性失明的补集；BP78 总额≥20B 豁免照抄；三窗重放拦本案 1 票全负零误伤、AZ 案票 0x397a 五卖方用户知情漏〕；键源 buyDerived.dump2Block+tokenAgeSec——sellers 剔路由/dropPct 含 outlier 事实口径/followBuyBnb 已剔 BP85 闪进闪出）；FP22=T188 持仓均等作弊仓臂（筹码结构维度二连——2026-11-19 用户裁定「HHI 这么低是作弊票的概率比较高」「这一窗算是持仓均等异常的作弊仓，没有明显误伤，可以落」+同日二修流通腿「只控流动筹码比例高一些的——『不对劲』这种我还想救一救」线值三裁取 16.5：HHI<0.10 ∧ 流通≥16.5 → 拒 even_split_crew 团伙分仓已派发指纹〔四窗验证：拦 11 票 −0.252 大亏全拦〔0x531d/CEPE/DND/低电量/치이카와/Burn〕/救 16 票 +0.473 大肉全保〔不对劲 +131/猫厨师 +55/프론티어 +38/大美 +24〕；键源 cheat-snapshot holderHHI+circSupplyPct→buyDerived.chip；HHI=Σ份额² 对尾部尘埃免疫与基尼互补〕；FP21=T187 持有者打散臂（筹码结构维度立法——2026-11-19 用户裁定「代币已经交易了一段时间，参与者比较多，筹码已经完全打乱形不成主力了」+「通过 top1-2 的集中度把薄肌俱乐部救回来」+「落到因子过滤模块即可」：正净持有者 ≥25 ∧ top1-2 集中度不足 → 拒 holder_scatter，豁免=top1HoldCircPct≥45 ∨ top1Top2HoldCircPct≥60（有主力承接在场——两窗 bt-v155/156 全成交面 16 票 −0.30 止血/误伤 3 正票 +0.109 用户知情接受〔雅迪X5 0x0c959153 realPct+24 但闪跌闪拉真实交易吃不到点位〕；键源 buyDerived.chip〔CD 锚窗口径 posHolderCount/holdingsProfile circPct，D3.35 在场流通分母〕；两窗豁免臂零触发=纯前瞻保护，薄肌 0x51a17dda h=19 天然不进门）；FP20=T167d FP10 豁免换轨：末卖后在外流通谷值≤9%（T167c 10s 冷却线随退役——距锚随时间过线=多信号自愈 bt-v154 实证仅推迟 4s；谷值只随真实卖回下降，出清更深=语义自洽），0x6075 苏琳案二修；FP19=T167c FP10 豁免最短冷却（破发豁免须距 famous 末卖 ≥10s——末卖数秒内深破=砸落进行时非清场完成，0x6075 苏琳案四张真空接刀 −0.149 止血、28ad dist=16s 精确保留豁免，10s 取线留 6s 余量防同型票 dist 浮动误杀 +1.4 级尾部）；FP18=T182 尾部接刀臂（域内崩塌进行时不接刀：拉高过+回低位 ∧ chg5<-5 ∧ chg30<-5 → 拒 tail_dip_knife，bt-v147 0x51d9e360…7777 案研究立法——域腿不可去掉，对照组接刀是肥尾机会）；FP17=T180 首两波大部队×高占比（wave≥8 ∧ dom≥30 不买，0x17b09420…7777 案；首落 ladder v32 后同日用户裁定迁移本模块「放到因子过滤模块吧，不要放到信号触发模块了」——键源 buyDerived.launchSquad 两锚）；FP16=大周期 burst 残局（走过一轮+burst 不买，bt-v147 瓦尔哈案）；FP15=T174b burst 弱波大户合并口径（同块∨同额并为一个钱包，M4GA 案）；T175 N 升格臂同日证伪撤回（见 enableCheatArms 段注释）
+const FACTOR_PREBUY_VERSION = 'FP145'; // FP145=2026-12-21 老门清理（用户裁定「先删除 11-17~11-26 老门（28 个），新门先留着」）：删除 pvp/launch_squad/big_buy_defer/holder_scatter/even_split_crew/tail_dip_knife/stall_restart/act_idle/act_dust/act_near_dead/cd400/dump_pair/cd405/burst_weak/lifecycle_burst/lifecycle_sell/tail_no_buyer/launch_fail_dead/oversell_residual/arb_bot_holdings/fam_harvest/tail_activity/fam_dom_fall/fam_low_exit/fam_early_flip/malicious_dump/crash_numeric/crash_form 的门行/GATE_ARM_CODES/臂链挂点/判定函数与导出（28 门均不被任何现行 pointType policy 引用；常规臂链只剩 fam_holding + holder_trend_loss，其余全部显式激活臂）；category 映射保留历史键供旧信号归类；PT286 不变。FP144=2026-12-21 用户裁定行为等价拆分 P-7 mm_early_bad_entry_quality（6 子句 OR）为 6 条独立原子臂（mm_early_wave_crowd / mm_early_first_block_pump / mm_early_weak_momentum / mm_early_never_dipped_floor / mm_early_low_block_net_buy / mm_early_holders_crowded；每臂可单独开关/拆除；任一子句命中即拒行为等价；PT285→PT286 / FP143→FP144）。FP143=2026-12-20 loop-20261220-1355Z 公共对照臂实现（未激活；FP142/PT284 行为一致）：新增三条显式激活臂 mm_early_bad_entry_quality（6 子句 OR：launchFirstWaveWallets>=14 OR firstBlockRiseFromLaunchPct>=71.84 OR earlyReturn<=32.45 OR launchMinVsFloorPct>=59.83 OR blkNetBuyRatioPct<=15.56 OR holdersExDust>=24；逐子键缺失/null/非有限数该子句 fail-open）／high_hold_anchor_whale_buy（anchor15sMaxBuyBnb>=0.2943118412427969）／mm_late_weak_rebound_pit（reboundFromLow5sPct<=14.58）；均未进任何 policy，仅恒算展示。FP141=2026-12-20 T430（用户「这个门可以加」）：mm_early_confirm 新增显式激活臂 mm_early_real_holders_thin——holdersExSybil <= 9（净持仓钱包数剔除 sybil 大簇正净持仓钱包后的真实持币人数 ≤9=筹码未扩散/真实散户参与不足；键缺席/非有限数 fail-open）→ 拒；T429 续一 t429bo 五窗 early 190 回合：DROP 34 回合 23.53% / 净 −0.3867B / ROI −5.69% vs KEEP 156 / 32.69% / +5.3446B / ROI 17.13%（ΔROI +4.08pt，逐窗 drop 净额负 4/5，top5 0，大赢家 0，候选级置换 p=0.0465）；仅早买待确认 policy 激活，主包零改动。FP140=2026-12-19 T424（用户「那就落 0.45 吧」）：普通做市币新增显式激活臂 mm_machine_net_buy_heavy——machineNetBuy180 >= 0.45（买前 180s 机器名单钱包净买入 BNB，买 + 卖 −；键缺席/非有限数 fail-open）→ 拒；T422 续一画像补全/机器名单 v3 后 T410 五窗 regular 211 复核：DROP 73 回合 19.2% / ROI −10.5% / 净 −1.540B vs KEEP 138 / 34.1% / +13.54%（ΔROI +8.3pt，5/5 窗低于基线、top5 零误伤）；r4>=3 127 回合：DROP 50 / 22.0% / −0.929B / −9.3% vs KEEP 77 / 42.9% / +28.77%（Δ+15.0pt）；阈值扫描 0.45 仍为一致阈值最优平台；FP139=2026-12-19 T423 续一（用户「换成『famous 高热 ≥1.0 BNB』」）：mm_top2_bundle_hold_low 豁免线 famousLifetimeBuyN >= 1 → famousLifetimeBuyBnb < 1.0（famous 高热 ≥1.0 BNB 豁免，同 high_hold_gap90 口径）——新池 24 回合静态：DROP 11 回合 9.1% / ROI −12.9% / 净 −0.284 B，KEEP 13 回合 69.2% / +72.5% / +1.884 B（top5 零误伤、毕业 3/3 全留；豁免 4 回合 BI +53.6% / K线人生 +33.1% / 1元 −7.0% / Tertip −0.3%）；FP138=2026-12-19 T423（用户「top2BundleClusterHoldCircPct 也落一个门试试，不过当前的准入判定条件改了，它的阈值是不是也要动？这个因子控的是整体涨幅就是几个大捆绑拉上来的那种，散户活跃度不太够，你也可以通过 famous 参与豁免一下」）：market_maker_late_pit 新增显式激活臂 mm_top2_bundle_hold_low——top2BundleClusterHoldCircPct <= 32.3 ∧ famousLifetimeBuyN < 1（前两大捆绑簇持仓占流通 ≤32.3% 且无 famous 钱包参与 → 拒；famous 参与即豁免；键缺席/非有限数 fail-open）；T421 四线收紧后 late_pit 池 24 回合静态：命中 2 回合（羊高 −36.0% / e-CNY −28.3%，均 famousLifetimeBuyN=0）净 −0.129 B 全负，保留 22 回合 45.5% / +39.3%（新池基线 24 回合 41.7% / +33.3%，Δ净 +0.129B / ΔROI +6.0pt）；未豁免宽口径命中 15 回合 20.0% / −4.2%（KEEP 9 回合 77.8% / +95.8%，top5 零误伤、毕业 3/3 全留）。FP137=2026-12-19 T422（用户「先把 r4 >= 3 加上吧」）：普通做市币新增显式激活臂 mm_holder_recent4_weak——FA 新键 holderTrendRecent4RiseCount < 3（最近 4 次块间变更中严格上涨步数 ≤2；不足 5 个块点/键缺席 fail-open）→ 拒；T410 五窗 regular 211 回合静态：r4>=3 127 回合 34.6% 胜 +3.502B ROI +13.8%，r4<=2 84 回合 20.2% 胜 −7.8%（top5 零误伤）；仅普通做市币 policy factorCheckArmActivate 激活。FP136=2026-12-19 T415（用户看 LABUBU 0x5a450496…7777 token-ticks「从特别高的市值下来就不要买了」）：high_hold_retail 新增显式激活臂 high_hold_launch_mcap_dump——marketCap×firstPrice/currentPrice（首笔成交价折算市值，BNB）>25（HHR 市值上限）∧ earlyReturn<0（当前价低于首笔成交价）→ 拒；首笔高市值开盘后一路回落到 HHR 区间的票不是拉升后站住；任一键缺席/非有限数 fail-open；T410 五窗 HHR 116 回合静态：命中仅 LABUBU 1 回合 ROI −38.61%，保留 115 回合 53.9% / ROI 25.99%（基线 116 / 53.4% / 25.43%）。FP135=2026-12-19 T407（用户看 t400-w2 SHEEP 0x668feba1…7777 早期做市币信号被臭名昭著钱包门拦：「我建议调成持有供应量的比例，我觉得这个买入量还好」→「两个指标结合吧，流通量大于 10%，供应量也要大于 5%」）：mm_notorious_holder 判据=notoriousWalletCircPct>=10 ∧ notoriousWalletSupplyPct>=5（FA 新键 notoriousWalletSupplyPct=集合合计正净持仓÷totalSupply×100）；两键任一缺席/非有限数 fail-open；同提交五窗静态扫描：放行 supply<5 组 88 信号/57 票 hyp300 +3.72B、继续拦 supply>=5 组 325 信号 hyp300 +2.31B；FP134=2026-12-19 T405（用户「落 期=空窗前累计交易≤20 笔，高热=famous≥1.0 的 90 秒空窗门」）：high_hold_retail 新增显式激活臂 high_hold_gap90——FA 新键 maxTickGapAfter20TradesSec（只记空窗开始前累计交易 >20 笔后的最长 tick 静默；前 20 笔内空窗＝前期薄盘豁免）> 90s ∧ famousLifetimeBuyBnb < 1.0（高热 famous≥1.0 豁免；键缺席/非有限数 fail-open）；T400 五窗 147 回合静态：命中 37 回合胜率 45.9% / ROI −0.55%，保留 110 回合胜率 55.5% / ROI +28.03%（基线 147/53.1%/20.84%）；示例 🧲 0x402d…（空窗前仅 3 笔→前期豁免）与 ALM 0xe3ca…（famous 2.44/6 笔→高热豁免）均保留。FP133=2026-12-19 T404（用户「绝对回撤≥3 ∧ 最大单块回升≥5 ∧ 回撤≤3块 ∧ 拉回≤4块（≤2s），再结合最近 4 块净不增长，立两个门」）：mm_early_confirm 专属两个显式激活臂——① mm_holder_recent4_no_growth（FA 新键 holderRecent4BlockNetChange <= 0：最近 4 个有成交块持有者数净变化 ≤0；<5 个块点/键缺席 fail-open）；② mm_holder_fast_drawdown_rebound（FA 新键 holderFastDrawdownHit == 1：running-peak 持有者回撤绝对 ≥3 ∧ 回撤 ≤3 真实区块 ∧ 谷底→首次收回前高(>=peak) ≤4 真实区块且 ≤2000ms ∧ 谷底→收回窗口内最大单块回升 ≥5；键缺席/非有限数 fail-open）；T400 五窗 127 回合静态：A 命中 4 回合 0 胜 ROI −19.49%（SNOWGUY/FA/柴犬/Hangsi），B 命中 2 回合（肌肉羊/神采飞羊）0 胜 ROI −16.26%，两门无重叠并集 6 回合 0 胜净 −0.2209B/ROI −18.41%，保留 121 回合 54 胜 44.6%/ROI 23.97%（基线 127/42.5%/21.96%）；Parity 的 +10 单块回升发生在收回前高之后、按谷底→收回窗口内口径不计 → 排除。FP132=2026-12-19 T402 续六（用户「这两个也可以说都破发，但是意义还是非常不一样，一个是经过长期交易破发，一个是早期筹码对倒。我觉得可以以 破发 + bigAgeSec 大于某阈值 为门的条件」）：mm_early_confirm 专属显式激活臂 mm_launch_break_big_age（历史最低可靠价跌破首笔成交价 minVsFirstPricePct < 0 ∧ B0=0.8 首个大买入块距今 tokenAgeSecSinceFirstBigBuy08 > 11；键缺席/非有限数 fail-open）；T400 五窗 189 回合静态：命中 1 回合 HEYI（破发 −4.69% ∧ bigAge15，胜 0/ROI −18.34%）；叠加续四/续五门后保留 144 回合胜 38.9%/ROI 18.30%（续五叠加 145/38.6%/18.04%；基线 189/36.0%/14.44%）。FP131=2026-12-19 T402 续五（用户「这个怕误伤……我的建议是加 bigAgeSec <= 18 控住 全世界都是中国的等 极端情况就好」→ mid-turn 修订「bigAgeSec <= 20 吧，怕误伤」）：mm_early_confirm 专属显式激活臂 mm_first_big_buy_stale（tokenAgeSecSinceFirstBigBuy08 > 20；键缺席/非有限数 fail-open）；T400 五窗 age>=4∧actTotalBnb>=2.1 189 回合静态：命中 1 回合（全世界都是中国的 38s，胜 0/0%、ROI −3.40%）；叠加续四块数门后保留 145 回合胜 38.6%/ROI 18.04%（续四单独 146/38.4%/17.90%；基线 189/36.0%/14.44%）。FP130=2026-12-19 T402 续四（用户「按照 0.5/0.8 各增加一套因子，使用 tradedBlkCountSinceFirstBig（0.5/0.8）Buy >= 5 增加一个门」）：mm_early_confirm 专属显式激活臂 mm_first_big_buy_blocks（tradedBlkCountSinceFirstBigBuy05<5 OR tradedBlkCountSinceFirstBigBuy08<5；键缺席/非有限数 fail-open）；T400 五窗 age>=4∧actTotalBnb>=2.1 189 回合静态（两阈值任一 <5 的 43 回合胜 27.9%/ROI +2.7%，保留 146 回合胜 38.4%/ROI 17.9% vs 基线 36.0%/14.4%；0.5 单独移除 25 回合 ROI+1.4%→保留 16.4%；0.8 单独移除 34 回合 ROI+3.0%→保留 16.9%）。FP129=2026-12-19 T402 续三（用户「postPeakLiqPct < 16 这个门落」）：mm_early_confirm 专属显式激活臂 mm_post_peak_dry（postPeakLiqPct < 16；键缺席 / 非有限数 fail-open）；T400 五窗 age>=4∧actTotalBnb>=2.1 已成交 189 回合静态：命中 24 回合（胜 3）净 −0.417B / 5 窗全负，均 maxBlockBuyBnb<1.41（现有 mm_burst_then_dry 未覆盖）；空值 33 回合 +0.776B 被 fail-open 保留；仅早买待确认 policy 激活。FP128=2026-12-18 T395 做市买点帧门·近期单块急拉臂 mm_recent_block_rise（用户看 t384-w0 e10cc5f9 票 叠甲狗 0x0a3f50ca…7777 信号页「一个超大 block 拉盘上来，我记得也是要控的呀」→ 读 ticks：块 139854458（10:07:22）单块买入 2.5437B/3 钱包、较上一块收盘 +74.03%（前块 10:06:41 后断档 41s），买点 10:07:50 距该块 28.3s 追高，19.7s 后做市破位 −13.8% 卖出；FA 新键 maxBlockRisePct（全史最大相邻已结算可靠价块收盘涨幅 %）与 recentMaxBlockRisePct（近 30s 窗内已结算块最大单块涨幅 %）；臂判据 recentMaxBlockRisePct>=40；仅 market_maker_late_pit（及未激活 sibling late_pit_shakeout_reclaim）policy 激活；t384 五窗 late_pit 203 票中命中 22 票 2 胜 20 负 净 −0.392 / ROI −8.9%，有命中 4 窗全负；全史版/其它类型均为正不激活）；FP127=2026-12-18 T393 做市买点帧门·首时点大买入后无像样买家臂 mm_no_buyer_after_first_wave（用户看 t384-w0 e10cc5f9 票 Catfooding 0xc42514cb…7777 信号页「买入前的形态太差了，首块买入过大，然后另一个买入方只有一个超多块捆绑」→ 澄清「在首 block 外，没有任何像样的买家。小额捆绑基本上跟作弊者差不多」「单纯首 block 大，似乎并不是坏事」「首block大 + 无后续正常买家」→ FA 新键 launchFirstSecondBuyBnb（首块所在 block_time 秒内同秒块买入额合计）与 launchPostFirstSecondMaxWalletBuyBnb（首时点外最大单钱包买入额）；arm 判据 launchFirstSecondBuyBnb>=1.47 ∧ launchPostFirstSecondMaxWalletBuyBnb<0.21；五窗静态 t384 五窗 8 票 2 胜净 −0.176B / t387 五窗 9 票 −0.198B，最大赢家 +0.011B；激活方=仅 mm_early_confirm，其它类型/主包/触发条件零改动）；; FP126=2026-12-18 T394 续 dev 自买仓已部分减持臂加 devHoldSupplyPct>=6（FP125→FP126 / PT240→PT241）；FP124=2026-12-18 T392 高点站住臂 high_hold_long_gap 恢复期豁免（用户看 t384-w0 e10cc5f9 票 羊羊得亿 0x6f9dbe90…4444 两帧 P27 被 long_gap 拒：maxTickGapSec=1047 来自建币后早期 t+11.5~29min 断档、买点前已连续恢复交易 14 分钟〔834s〕；用户裁定「很早期的出现交易间隔没必要影响策略」「买入前一段时间，交易活跃度已然恢复了」→ FA 新键 secSinceLastLongTickGap=最近一次 ≥300s tick 断档结束〔恢复首笔 tick〕距 now 秒数（无长断档 null）；arm 判据 maxTickGapSec>=300 AND secSinceLastLongTickGap<600〔恢复 ≥600s 不再拦，W=600 用户选定；键缺席/null fail-open〕；五窗单独被该臂拦的 35 条信号〔25 票〕初算豁免 16 条〔13 票〕；maxTickGapSec 语义/冷寂坑条件/其它臂/主包零改动）；FP123=2026-12-18 T391 (T389 已占 FP122) 做市买点帧门·前期主买波次超小额多钱包捆绑臂 mm_thin_main_blocks 判据改每钱包最大额口径（用户看 t384-w0 e10cc5f9 票 BUBBLECOIN 0x2b71615b…7777「同样也是 3个 小额超大量钱包捆绑入场，盘面形态极度难看，一眼作弊盘，得控住」→ 读 ticks 核实：30s/40s/50s 三波捆绑买入（14/8/8 钱包、每钱包 0.03~0.12 BNB、三波均同一聚合路由 0x1de460 后 58s/66s/70s 原批钱包同块集中全砸、成交 −19.1%）；原判据 maxBnb<=0.79 被 14 钱包×0.067=0.988 块总额越过（总额口径钱包越多越容易漏，恰与「超大量钱包」方向相反）→ FA 新键 launchBundleWaveMaxWalletBnb = 最早两波次块内单钱包买入额最大值的较大者（4 位小数；最大值口径同 T382 firstBlockBuyMaxWalletBnb，一个大额混着若干超小额豁免）；mm_thin_main_blocks 判据改 launchBuyBundleWaves>=2 ∧ launchBundleWaveMinWallets>=8 ∧ launchBundleWaveMaxWalletBnb<=0.17（T382 同线；旧键 launchBundleWaveMaxBnb 保留观察不删）；旧案回本猴（每钱包最大 0.1269）与旧命中全保留；五窗静态（t388/t384/t387ctl/t387 各五窗 839/879/854/987 已执行买信号）激活面（普通做市币+早买待确认）命中仅 BUBBLECOIN −0.0382 / PORSCHE −0.0704 两票全负，0 正收益误伤；激活面/主包/触发条件零改动）。FP121=2026-12-18 T388 做市买点帧门·买前卖压偏重臂 mm_heavy_sell_pressure 换指标（用户看 t384-w0 e10cc5f9 票 ONE 0x3160de22…7777 信号页「在买入信号的时候，没见强买压，算是正常状态」→ 读 ticks 核实：旧判据 tradesNetBuyRatioLongWin<=50 ∧ currentVsLaunchPct>110 在最近 100 笔卖额仅买额一半（仍净买入，三帧净 +4.38/+3.19/+2.41B）、近 10s 净买且价较发行 +177~231% 时命中，大卖单多为首块买家原数往返〔exactRoundTripSellSharePct 66~72%〕→ 换 FA 新键 blkNetBuyRatioPct〔最近 netBuyWinBlocks=20 个块号 ≈9s，(Σ买−Σ卖)/(Σ买+Σ卖)×100 <0=净卖压；窗内无成交 null fail-open〕：mm_heavy_sell_pressure 判据 = blkNetBuyRatioPct<0 ∧ currentVsLaunchPct>110（旧键 tradesNetBuyRatioLongWin 语义不动、其它条件串/其它类型/主包/触发条件零改动）；ONE 三帧 blkNetBuyRatioPct +15.7/+34.4/+23.0 → 全豁免）。FP120=2026-12-18 T382 修订（用户「其实不是中位，应该是就是最早的买入就是一批捆绑超小钱包，它们的买入总额度足够大，而且又是捆绑超小额，就不行。中位数我怕一个大额混着两个超小额，这样的情况其实问题不大」）：判据改为 launchFirstBlockWallets>=4 ∧ firstBlockBuyMaxWalletBnb<=0.17（首块全部买入钱包均超小额，最大值口径——一个大额混两个超小额豁免，OSKAK 0.5B 不再误伤）∧ firstBlockBuyTotalBnb>=0.49（这批小额捆绑总额够大；Baa Tax 0.04 不命中）；FA 新键 firstBlockBuyTotalBnb / firstBlockBuyMaxWalletBnb 取代原中位键；仅强势做市币激活、不改分类/主包；命中 QRT/FLAPKI（t380/t370 五窗 0 赢家误伤）；FP119=2026-12-18 T372 撤回（用户裁定「好，撤回吧」）：整臂撤回 mm_empty_blk_rate（T372 修订 FP113 加入；五窗 A/B Δ净 −0.1366B 且 羊羔子 fire 帧锚定后空块率 63.64% 来自价格拉高前 3+4 小空窗误伤）；门行/门码/显式激活臂集/onlyHits/导出/FA 键 emptyBlkRateSinceMcap11Pct 一并删除；强势做市币 policy 去掉本臂激活、保留其余门臂。FP118=2026-12-18 T382 强势做市币·首块多钱包小额捆绑臂 mm_first_block_small_bundle（用户看 t380 五窗 w0 票 QRT 0x2414ced6…7777 信号页「归类为强势做市币有点扯淡，小额捆绑参与太多，庄一看就没钱，这个代币的第一批购买还是小额」→ 裁定「感觉给强势币加个因子门」）：判据=FA 新键 firstBlockBuyPerWalletMedianBnb（首块内各买入钱包块内累计买入额中位 BNB）<0.145 ∧ launchFirstBlockWallets>=4（首块 ≥4 钱包 ∧ 每钱包买入中位 <0.145 BNB＝第一批购买就是多钱包小额捆绑=穷庄小资金捆绑；任一键缺席/非有限数 fail-open）；显式激活臂末位，仅市场强势做市币 market_maker_rhythm_pit policy 激活（不改分类、其它类型零变化）；主包/触发条件零改动。t380 五窗命中 QRT/FLAPKI/OSKAK 3 票全≤0、零赢家，阈值 0.13~0.16 命中集相同；与 T383/T384 合并落地（FP117=T383）；FP117=2026-12-18 T383 做市买点帧门·连续小额多钱包捆绑块臂 mm_micro_bundle_streak（用户看 t380 五窗 w0 票 能源币 0xdbee62e4…7777「买入前形态极差，属于超小额捆绑买入占比极高」→ 读 ticks 后「捆绑数量多/额度小到不正常…重新设计门」+「同一区块内买入钱包数 >= 4 跟当前形态还是有点差异，把 4 改大一些」）：判据=FA 新键 microBundleBlockStreak>=3（连续 ≥3 个相邻块每块同块买入钱包数 ≥6 ∧ 该块每钱包买入额中位 ≤0.08 BNB）；显式激活臂末位，激活方=做市系四类型、确认帧补门跳过；主包/触发条件零改动。FP115=2026-12-18 T381 做市买点帧门两臂阈值放宽（用户看 t380 五窗 w0 票 豹发 0xf8a022f5…7777 早期 3 次 P26 被拒后裁定「maxBlockBuyBnb >= 1.3 阈值放宽一点；mm_famous_heavy 也试试能否放宽」→ 选档 mm_big_block_buy 1.3→1.35、mm_famous_heavy 10→12；激活面/判据键/主包/触发条件零改动）；FP116=T382（并行会话在途·mm_first_block_small_bundle）; FP114=2026-12-18 T375 做市买点帧门·低单块成交额弱庄臂 mm_low_block_liquidity（用户看 T370 五窗 w0 票 GOAT 0xd4d84cc3…7777 信号页「块数偏多，单块交易额平均有点小…感觉是弱庄，不倾向买」→ 六张低块额赢家页后用户裁定豁免「买笔占比高且大户在场」）：判据=FA 既有键 blockLiquidityMedBnb<=0.22（有交易块成交额中位 ≤0.22 BNB）∧ 豁免 buyCountRatioPct>=73.9 ∧ bigBuyersCount>=8（活跃买盘+0.19B级大户≥8 在场；任一豁免键缺席/非有限数=豁免不成立照常拦）；键 null/缺席 fail-open；显式激活臂末位，仅市场普通做市币 market_maker_regular_pit policy 激活、确认帧补门跳过；主包/触发条件零改动。FP113=2026-12-18 T372 修订（用户裁定「这个门只能针对 强势做市币」）：无空块过滤从强势做市币点位类型判据 / 主包 P20 条件子句撤出，改显式激活因子门臂 mm_empty_blk_rate（emptyBlkRateSinceMcap11Pct > 60，键 null/缺席 fail-open；显式激活臂末位，仅市场强势做市币 market_maker_rhythm_pit policy factorCheckArmActivate 激活——不改分类、不波及任何其它类型）；FP112=2026-12-17 T335 续 mm_famous_heavy 臂阈值 famousBuySharePct 8→10（用户裁定；五窗 base1217b P31 被该臂拦 19 条中 8.01~9.21 八条放开，案源 爱丽丝 0x8ad43c0a…7777 8.01%）；FP111=2026-12-17 T366 mm_multi_wallet_bundle 判据收窄为小额捆绑（+FA 新键 bundle4WalletPerWalletMedianBnb）：bundle4WalletBuyerSharePct>=60 ∧ bundle4WalletPerWalletMedianBnb<0.14（多钱包块内每钱包买额中位）才拦；大额捆绑豁免；FP110=2026-12-17 T358 修订二（用户「prevTickGapBlocks >= 2 改成 >= 5 是不是更加安全」→ 常量改 5：空窗门槛块差 ≥5 = 中间至少空 4 块 ≈1.8s，11 张被拦票命中集不变（空窗票 gap 10/6/9、其余 8 张 0/1），对只空 1~3 块的边缘票更保守）；FP109=2026-12-17 T358 修订（用户看花花 0xc5669ac8…7777「买入前无空窗啊」：单条件 tailBuyBnb6s<=0.99 误杀无空窗票——花花买点前 09:51:30~37 连续有成交、prevTickGapBlocks=0，仅 6 秒买单 0.5422 略低；判据改为合取 tailBuyBnb6s<=0.99 ∧ prevTickGapBlocks>=2（买盘空白 ∧ 紧邻买点有≥1 个空块＝块差 ≥2）；五窗 A/B 修订命中 3 票（幸运小羊/フォクすけ/Hater）原全为负；FP108=2026-12-17 T358 做市买点帧门·买点前尾窗买盘空白臂 mm_tail_quiet（FA 新键 tailBuyBnb6s<=0.99，另新增展示键 tailBuyBnb4s/prevTickGapBlocks/prevTickGapSec；普通做市币 policy 16→17 条末位、早买确认不激活且确认帧补门跳过；FP107=2026-12-17 T357 修订二（用户二次澄清：案源后期有 0.31/0.37/0.20 的大额单买把全史 maxBlockBuyBnb/top2BlockBuyBnb 拉高，不能用全史口径——「这个币是最前期小额捆绑，后期才有大额买入。形态非常不健康，要是从购买前全部历史来看，是有一些大额买入的」）；判据改为 FA 新增两键 launchBundleWaveMinWallets>=8 ∧ launchBundleWaveMaxBnb<=0.79 ∧ launchBuyBundleWaves>=2——取出生窗最早两个「≥5 尘线钱包同块买入」波次块的最小钱包数 / 最大块买入额；案源回本猴两波次 10/10 钱包、0.7224/0.6386 BNB → 命中；FP106=2026-12-17 T357 修订（FP105 初版 top2BlockBuyBnb<=1.51 过宽——四窗引擎 A/B 以 w48-1217c 为对照拦 94 票、含 FLAPPY +0.56 / 暖橘猫 +0.73 / 喜羊羊 +0.71 / 肥强 +0.54 等典型做市与回补链大赢家、Σ 被拦 +3.03 B，胜率 50.37%↑ ROI 32.89%↑ 但净额 −3.0767 B；改为『≥2 个前期捆绑波次（launchBuyBundleWaves>=2）∧ 同块首买簇 ≥8 钱包 ∧ 全史单块最大买额 ≤0.79 BNB』= 两个前期主买区块都是超多钱包捆绑 × 超小额块（用户 12-17 补充：『不仅仅是金额过小的问题，是2个最前期主买区块，都是超小额超多钱包捆绑』；四窗 ctl 与 1216/1217 历史池均 0 命中〔最接近的 waves>=2∧clu>=8 票 maxBlockBuyBnb 0.9804〕、含案源回本猴〔waves 2 / cluster 10 / maxBlockBuy 0.7224〕）；FP105=2026-12-17 T357 做市买点帧门·前期两主买区块金额过小臂 mm_thin_main_blocks（top2BlockBuyBnb<=1.51：两最大单块买入额之和〔全史两个最大块的买入额之和，fire 因子表既有键透传零取数〕<=1.51 BNB——买点前两个主买区块合计买入额过小=资金体量小的穷庄、拉盘持续性差、倾向同块集中砸盘〔案源实盘 1d63ad47 回本猴 0xd3ef1879…7777：票龄 20.49s fire，前两块主买 10 钱包各 0.7224/0.6386 BNB、两最大块买额和 1.4043，fire 后 3.3s 同块 21 钱包砸 1.8813 BNB〕；四窗静态 w48-1217 225 做市回合：命中 96 回合 胜率 41.7% / ROI 2.5%（早买 75 回合 45.3%/2.0%、普通做市 21 回合 28.6%/4.7%）→ 留集 129 回合 49.6% / 30.5%，1216 基线同向 67 回合 40.3%/0.9% vs 留集 48.9%/40.4%；显式激活臂末位，普通做市币 + 早买待确认两个 policy 激活）；FP104=2026-12-17 T352 做市买点帧门·mm_pure_pair_share 豁免追加第二分支（单卖方块）：singleSellerBlockSellBnb>=0.8 ∧ tradesNetBuyRatioLongWin>=62 ∧ riseSpeed<=1000 ∧ riseLegSec>=2 → 豁免不拦（同块仅 1 个卖出钱包的块累计卖出 >=0.8 BNB——有散户参与、只是行为跟捆绑放进一个区块；再加买方不过强（净买比>=62 / riseSpeed<=1000 / riseLegSec>=2）——问号猫/善「卖方太强」与 FLIPWHEEL「前期买方过强」三类被排除；新增 FA 键 singleSellerBlockSellBnb；四窗 107 只 sole 误伤候选：本分支命中 6 只 5 正（83%）中位 ret300 +321% 静态 hyp +2.614 B，与 T351 典型做市豁免 9 只零重叠、并集 15 只 11 正（73%）中位 +15% 静态 hyp +4.065 B）；FP103=2026-12-17 T351 做市买点帧门·mm_pure_pair_share 豁免（典型做市票）：bundle2WalletBnbSharePct>=92 命中时，若 blockGapLe1Pct16>=90 ∧ 0.55<=maxBlockBuyBnb<=0.8 ∧ blockLiquidityCv<=0.65 ∧ blockLiquidityMedBnb>=0.4 ∧ bigBuyersCount>=4 → 豁免不拦（每块有交易+块流动性均匀且不大+有大户参与，FLAPPY 0xa1289f93…7777 案）；新增 FA 键 blockLiquidityMedBnb / blockLiquidityCv；FP102=2026-12-16 T350 高点站住臂 high_hold_retail policy.factorCheckArmActivate 追加显式激活因子门臂 high_hold_holder_shrink（门层快照全史 ticks：历史最高价所在秒结束时持币钱包数 → 买点持币钱包数，Δ<=-5 或降幅<=-10% → 拒：峰后持币人数净减少＝前期持币者派发、新进散户补不满、高位站不住；零 FA 新键、零 DB 取数；仅 high_hold_retail 激活；NEW4 HHR 98 票命中 19 票 37% Σ−0.259 B / ROI −6.8%，三只案源全中、≥+100% 赢家零误伤）； // FP101=2026-12-16 T349 高点站住臂 high_hold_retail policy.factorCheckArmActivate 追加显式激活因子门臂 high_hold_near_peak_high_cap（marketCap >= 20 ∧ mcapFromPeakPct <= 20：市值 ≥20 BNB 且买点价距全史最高价回撤 ≤20%——高市值贴近历史峰顶＝高点接盘、不符合「高点站住」的性价比理念；FA 既有键零新增取数；仅 high_hold_retail 激活；NEW4 t345-verify-w48-1/2/3/4 HHR 98 票命中 3 票 0 胜 −0.134 B（QBIT/尖叫羊/CALYPSO），OLD4/T344ARM/MACHCTL 同批票全负）；FP100=2026-12-16 T348 高点站住臂 high_hold_retail policy.factorCheckArmActivate 追加显式激活因子门臂 high_hold_ma60_deep_fall（priceMa60SlopePct < -15：近 60s 均笔价较前 60s 均笔价跌超 15%——买点前 1 分钟整体均价仍在深跌，近 5 秒反弹只是下跌途中反抽；FA 既有键零新增取数；仅 high_hold_retail 激活；静态 T346 新池 t345-verify-w48-1/2/3/4 HHR 98 票：命中 12 票 17% Σ−0.345 B / ROI −14.4%，w1-w3 11 票 9% −17.1% −0.376 B，旧四窗 5 票 −14.0% −0.140 B）；FP99=2026-12-16 T345 机器钱包名单 v2（config/rosters/machine-wallets.json 更新为 gmgn_wallet_profiles tags={arbitrager,sandwich_bot} 1558 址，旧 v1 609 址快照退役）+ 高点站住臂 high_hold_machine_net_buy 从 high_hold_retail policy.factorCheckArmActivate 移除（代码留档休眠：新名单下 machineNetBuy180 在 w48-1216 四窗 HHR 全池 121 票上全阈值域命中集净额恒为正〔0.149 命中 31 票 +2.025B / +32.7%，最优 t=0.42 仍 +0.118B〕；四窗 ctl A/B 退役代价 −0.1999B vs 旧名单 0.149 臂）；FP98=2026-12-16 T344 高点站住臂·空心的线两条显式激活因子门臂：high_hold_thin_roundtrip（exactRoundTripSellSharePct>=60 ∧ crossWalletExactSellCount>=2 ∧ actAvgTradeBnb/marketAvgTradeBnb10m<=0.3：原数往返微单撑线）与 high_hold_thin_turnover（marketCap>=12 ∧ actTotalBnb60s/marketCap<0.03：高市值低换手空心）；FA 既有键零新增取数；仅 high_hold_retail policy factorCheckArmActivate 激活；FP97 被并行分支 origin/route1-ab 占用（路线一候选臂 mm_anchor_buy_weak / mm_recent_sell_heavy / mm_fast5s_spike，未合入 main）不复用；FP96=2026-12-16 T339 持续上涨臂·市场过热新币过多臂 market_newborn_hot（marketNewbornCount1h>=98：过去 60 分钟全市场新出生代币数 >=98——市场过热/新币过多，低价区间的持续上涨票容易被分流；FA 既有键、零新增取数；显式激活臂末位、激活方=持续上涨 / 聪明钱持续上涨 / 疑似弱庄〔同一条 P19 腿 / 同一份 policy〕；w48 三窗现行池 steady 49 回合命中 25 回合 4 胜 Σ−0.4866 B / ROI −9.7% vs 留集 24 回合 13 胜 / +0.9697 B / ROI +20.2%；≥132 档 15 回合 0 胜；家族 44 回合 −0.2196 B）；FP95=FP95=2026-12-16 T337 做市买点帧门·早买前原数卖回占比过低臂 mm_early_low_exact_sell（exactRoundTripSellSharePct<20：有卖单但原数卖回笔数占比 <20%——极少/没有原数卖回，缺乏原数接盘/纯散卖出货；FA 既有键、零新增取数；显式激活臂末位、激活方仅 mm_early_confirm）；FP94=2026-12-16 T336 做市买点帧门·早买点历史最高涨幅过高臂 mm_early_high_ath（athVsFloorPct>=150：早买帧历史最高可靠价较发行地板涨幅 >=150%——早买点位已在历史高位〔含曾冲高回落〕；FA 既有键、零新增取数；显式激活臂末位、激活方仅 mm_early_confirm）；FP93=2026-12-16 T317 续十二 高点站住臂·买前机器钱包净买入过高臂 high_hold_machine_net_buy（machineNetBuy180>=0.149：买前 180 秒机器钱包（609 址名单）净买入额——机器护盘/吸筹的票；FA 既有键、零新增取数；显式激活臂末位、激活方仅 high_hold_retail；0.15 线下留 GAS 余量）；FP92=2026-12-16 T335 做市买点帧门·famous 买前参与过重臂 mm_famous_heavy（famousBuySharePct>=8：famous 名单钱包全史累计买入额 ÷ 全史总买入额 ×100 ≥8——买点前 famous 参与过重、流动性已被 famous 带来的跟单盘吃掉一大块〔三窗 35 回合 26% 胜 Σ−0.4828 B / ROI −6.9%，留集 ROI 13.7%→18.0%〕；FA 既有键、零新增取数；显式激活臂末位、激活方=普通做市币 + 早买确认〔早买帧 24 回合 29% 胜 Σ−0.221 B〕、确认帧补门跳过〔确认帧 14 回合 8 胜 6 负净 +0.087 方向相反〕；不设低市值豁免）；FP91=2026-12-16 T334 做市买点帧门·首块急拉后买盘衰减臂 mm_first_block_pump_fade（FA 新键 firstBlockRiseFromLaunchPct>=50 ∧ firstBlockBuyAmountSharePct>=25：第一个 block 末可靠价较发布价锚涨 ≥50% 且首块买入额占截至买点总买入额 ≥25%——首块就把价格拉完、之后买盘衰减；显式激活臂末位、激活方仅 market_maker_regular_pit 一个类型、确认帧补门跳过、mm_early_confirm 不激活）；FP90=2026-12-16 T317 续九 高点站住臂·近 180s 均价升水过高臂 high_hold_mean180_premium（priceVsMean180Pct>12：买点价较近 180 秒可靠成交均笔价的升水 >12% → 拒；FA 新键 priceVsMean180Pct；显式激活臂末位、激活方仅 high_hold_retail）；FP89=2026-12-16 T329 做市买点帧门·单块大买单拉盘臂 mm_big_block_buy（maxBlockBuyBnb>=1.3：单个区块内买入总额全史最大 ≥1.3 BNB——一个块的大买单把价格顶上去、买点接在拉盘块顶部；显式激活臂末位、激活方仅 market_maker_regular_pit 一个类型、确认帧补门跳过、mm_early_confirm 不激活）；FP88=2026-12-15 T326 做市买点帧门·原数买回原数卖回臂 mm_exact_roundtrip（FA 新键 exactRoundTripSellSharePct>=60 ∧ crossWalletExactSellCount>=2：卖单中「原数卖回」占比——卖出 token 量与此前某笔买入 tick 精确相等〔同钱包原数往返 / 跨地址同额配对〕——>=60% ∧ 跨地址同额配对卖单 >=2 笔；显式激活臂末位、激活方仅 market_maker_regular_pit 一个类型，确认帧补门跳过；外带观察键 exactRoundTripWalletSharePct）；FP87=2026-12-15 T317 续八 高点站住臂·60 秒涨幅倒 U 带臂 high_hold_60s_band（chg60Pct < 0 OR chg60Pct > 15 → 拒：只放行 60 秒涨幅 ∈ [0,15] 的缓慢抬升；用户「我非常同意你的 60 秒涨幅倒 U 的策略……落 chg60Pct ∈ [0, 15]」；显式激活臂末位、激活方仅 high_hold_retail；均值回归曲线 MA60 斜率 / 趋势斜率在 440 回合上无增量优势，未新立键）；FP86=2026-12-15 T325 做市买点帧门·多钱包捆绑买盘钱包占比臂 mm_multi_wallet_bundle（FA 新键 bundle4WalletBuyerSharePct>=60：买入钱包中在「同块 >=4 个买入钱包」的块里买过的钱包占比——买盘参与者几乎都是多钱包捆绑块里的钱包、缺少独立散户参与；显式激活臂末位、激活方仅 market_maker_regular_pit 一个类型（mm_early_confirm 不激活，且 premise 确认帧补门跳过本臂——确认帧上的同一形状是早买赢家）；FP85=2026-12-15 因子门精简：删 12 条零决策作用的门臂/分支（act_sparse / act_ultra_density / act_ultra_sell / holder_quiet_unload / fam_burst_wave / cd412 / cd414 / cd403 / fam_harvest_final / cd401 / bundle_extreme / slow_pump；T311 流通量门槛随 holder_quiet_unload+bundle_extreme 一并删除）；FP84=T317 续七 高点站住臂两条显式激活因子门臂（2026-12-15 用户「我的建议是 postPeakLiqPct <= 8 ∧ ath >= 100 ∧ 近60s 笔数 <= 25；断档可以先砍一刀 ≥300s」→「按显式激活因子门臂把 A 和 B（≥300s）落盘」）：high_hold_peak_dry（postPeakLiqPct<=8 ∧ athVsLaunchPct>=100 ∧ relTrades60s<=25，点位形态·冲高后流动性缩水；FA 新键 relTrades60s）+ high_hold_long_gap（maxTickGapSec>=300，流动性·买前长断档）；两臂显式激活臂末位两位、激活方=high_hold_retail（policy 加 factorCheckArmActivate 两条）；静态 526 票去重池基线 胜率 40.7% / ROI +8.4% → A 留集 41.5% / +10.3%、B 留集 41.6% / +8.0%、A∪B 42.1% / +9.4%；详档交易台账 T317 续七）；FP83=T313 续三十六 做市买点帧门·两个最大单块买入额之和门 mm_double_giant_block（top2BlockBuyBnb>=2.6B——买点前两个最大单块买入额之和；YES 0xe6bcb…7777 案「两个大捆绑块分两次拉高、买入已是高点」，单块 maxBlockBuyBnb 不够醒目、两最大块之和才暴露「分两次拉」形状；阈值细扫 2.6 最优〔16 回合 Σ−0.418B，7 死单 + 7 小涨 + 2「大涨但 pnl 负」ALM/BPQW，误伤 4 张中涨 41~77% 无毕业级大赢家〕）；FP82=2026-12-13 简化清理：删除 3 条无激活源休眠显式激活臂 recent_buy_surge/steady_big_order/steady_low_density；FP81=T313 续三十三 做市买点帧门·持有人增长停滞臂 mm_holder_stall（holderTrendMedianUp==0——最近 8 块≈4s 内持有人数中位数没有上升，庄家停手、持有人开始退出；三窗 125 做市回合 MedianUp==0 的 9 回合 8 亏 Σ−0.35B〔6 死单 + 2 小涨 + 1 大涨「大A」仅 +0.0018 误伤可忽略〕；显式激活臂末位、激活方=普通做市币；2026-12-13 用户「如果持有者不涨，这个票大概率是不行的」「好，落吧」）；FP80=T313 续二十七 做市买点帧门·短时突拉后流动性消减臂 mm_burst_then_dry（FA 键 maxBlockBuyBnb>=1.41 ∧ postPeakLiqPct<15：一个区块的买入总额 >=1.41 B 把价格短时顶上去、峰值那一秒之后每一秒的成交额只剩峰值的不到 15%——突拉之后买盘没跟上；显式激活臂末位、激活方=普通做市币；2026-12-11 用户「A/B 同时满足我认为就是一个短时间上涨后流动性消减，把 A/B 同时满足 落成一个门吧」）；FP79=T313 续二十五 持续上涨·参与密度低臂 steady_low_density（FA 键 actTradersPerBnb<=6.74：买点前 10 秒每 1 B 成交额的独立钱包数——成交由少数钱包贡献、没有散户参与，与大单买入同族：买入额度大而整体活跃度不好，参与者往往是弱庄；显式激活臂末位、★仅持续上涨一个类型激活（聪明钱子集类型 / 疑似弱庄不带）；2026-12-11 用户「“actTradersPerBnb <= 6.74” 可以先落一个门」，此前问「类型是不是要局限在 持续上涨 这一类上更合适？」）；FP78=T313 续二十一 续 持续上涨家族·大单买入臂 steady_big_order（FA 键 bundledAvgTradeBnb300>=0.168：买点前 5 分钟买入额 ÷ 捆绑有效实体数——买入额度大而整体活跃度不好，买盘由少数大单买家构成、参与者往往是弱庄；显式激活臂末位、激活方=持续上涨 / 聪明钱持续上涨 / 疑似弱庄；2026-12-11 用户「每一个策略，我认为不仅仅需要看数据，还是要想清楚背后的逻辑，因为数据量不大，怕出现过拟合数据的情况。这一批大单的票我看了，感觉门可以落，背后的原因是，买入额度比较大但是整体活跃度又不好，那就意味着参与者往往是“弱庄”。落这一个门吧」）；FP77=T313 续十八 做市买点帧门·两条点位形态臂：mm_fast_block_pull（区块角度拉盘过快 tradedBlkChg10Pct>=50）+ mm_pulse_leg（上涨腿一跳成形 riseConcentrationPct>=98）；显式激活臂末位两位、激活方=普通做市币（2026-12-11 用户「从区块角度（不是时间角度），拉盘速度过快的一批币，很容易高点接盘」+「进行继续优化吧，从新数据看，瓶颈在哪里？如果基于因子过滤，可以怎么做呢」）；FP76=T313 续十七 做市买点帧门·同块成对买入占比过高臂 mm_pure_pair_share（FA 键 bundle2WalletBnbSharePct>=92；显式激活臂末位、激活方=新做市类型；2026-12-10 用户问「同块 ≥2 钱包一起买的占累计买额 ≥92% 这个策略，回测了吗？」）；FP75=T313 续十三 前期买家已跑光臂 prior_buyers_gone（买点前累计买入>=0.03B 的钱包>=5 个、其中仍持有的占比<25% → 拒；阿喵特拉斯 0x5b4c79aa…7777 案「一看就非做市、流动性枯竭」；读门层快照全史 ticks 零 FA 键；显式激活臂末位、仅 famous 冷寂坑 / 信念坑激活；2026-12-10 用户「好，改吧」）；FP74=T313 续十 大单钱包已开始出货臂 mm_big_buyer_dumping（单笔买入>=1.5B 的钱包在那笔之后又卖出>=2笔 且 最近一笔卖出距今<=10s；AI / SAFUPILL 案「单个钱包买太多了，而且在持续卖出」；显式激活臂末位）；FP73=T313 续七 巨大购买块臂 mm_giant_buy_block（单区块买入额 maxBlockBuyBnb>=3B；SAFUPILL 案「一下子拉盘」）；FP72=T315 续十三 recent_buy_surge（见上方注）；FP71=T313 续五 mm_notorious_holder; FP70=T313 续四 mm_heavy_sell_pressure; FP69=FP68(dev_unwound U型)...; FP68=dev_unwound 留存比改 U 型（2026-12-07 用户裁定「尘0% 的也建议干掉，就是买的特别多全卖了，这个抛压估计能把盘面搞死」：留存比 devHold/devSelfBuy ≥50%〔还没走，未来抛压〕∨ ≤尘埃 1%〔全卖光，抛压已现〕两头拦、只豁免中间区间；见 armDevUnwound）。FP67=T311 集中度/静默卸货族流通量门槛（2026-12-07 用户裁定「流通量小但是持仓集中，这并非是坏事」——薄票天然高集中/大比例出货=跟进的散户离场非庄家抽血；bundle_extreme 与 holder_quiet_unload 加 lifetimeBuyVolumeBnb≥10 门槛，见 concentrationMeaningful；线值 10=初始值待校准）。FP66=T295 …；FP64=T294 最后一分钟买入靠尘埃单凑够笔数臂 dust_padded_crowd（见上方 FP65 注）；FP63=T292 持续上涨「高而短的上涨腿」两条显式激活臂（见下方 FP63 注）；FP62=T289 上涨腿「涨幅不平衡」臂 spike_end_entry（见下方 FP62 两行注）；FP61=T286 因子门「臂差集 ∧ 显式激活臂集」同类型崩溃修复 + 叠加式显式激活（2026-12-01 事故：unfired 自 T282 起 policy 同带 factorCheckArmExempt+factorCheckArmActivate → gateActivated allow 分支对 Set 调 includes 抛 TypeError → service fail-open 放行——T282/T283/T285 三次 unfired 集合回测因子门异常 105/105/72 条、unfired 信号全臂链失效且 rise_leg_absent/crowd_buy_in 零生效；另：全臂链类型传激活清单=常规臂链被整条替换的语义缺口。修=exempt 归一化数组 + 新 opts.armAdd 叠加式〔常规臂链照常 + 显式激活臂命中码并入有效拦截集，差集仍可撤〕，引擎按 fp 模式分派：skip→armAllow 替换式、其余→armAdd 叠加式；替换式/全臂链+exempt/纯全臂链三种既有形状 bit 不变）；FP60= // FP60=T283 买点正在下跌腿臂（2026-12-01 用户裁定「建议都接受，干吧」——steady 幸存面（PT104 砍 tc>35 后 51 票）riseLegSec 单调结构：riseLeg=0∧fallLeg>0 的 10 票胜率 20%/大亏 50%/三窗全负（−4%/−6%/−14%）/0 大赢家 vs riseLeg≥30 桶 35 票 ROI 30.5%/胜率 71%——判据 riseLegSec==0 ∧ fallLegSec>0（无上涨腿且处于下跌腿=「反弹确认」未成立的接刀形状）；键缺席 fail-open；显式激活臂（ACTIVATION_ONLY）仅 steady policy factorCheckArmActivate）；FP59= // FP59=T280e 买前涌入钱包过多臂（2026-12-01 用户裁定「作为 BP 过滤因子，就说 买前涌入钱包过多」——steady 三窗买前 30s 捆绑合一参与者 ≥12 的 16 票：仅 1 赢家 +0.109、三窗全负、大亏率 80%、中位 −17%；线值 12=分布 p90 外〔p75=7〕。FA 新键 crowdWallets30s：买前 30s 买入参与钱包数、同块+同额的多地址合一〔有组织扫筹不冒充散户蜂拥——act30 金额会被大单抬高，本键量真实人气〕；键缺席 fail-open 不冒充涌入；显式激活臂（ACTIVATION_ONLY）仅 steady policy factorCheckArmActivate）；FP58= // FP58=T267 老票临买复热臂（2026-11-30 用户裁定「把 ≥300s ∧ 近30s热（a30≥0.3）这一批滤掉吧」——ODDCAT 0x84ff…7777 案，见 T267 台账：基线 0e30e845 老热桶 71 票全 steady，ROI 2.76%/胜率 40.8% vs steady 其余 288 票 14.73%/53.8%；用户理念「票老且冷（叙事认同范围不大），但是靠临买入一波热度上来的，所以一上来大概率就挂掉」+「只针对持续上涨趋势这一臂」=显式激活臂（ACTIVATION_ONLY），仅 steady policy factorCheckArmActivate；判据 tokenAgeSec≥300 ∧ actTotalBnb30s≥0.3（fire 因子表透传零取数；贴线带 [0.28,0.32] 10 票 +5.29% 整体不差、线外 0.301/0.303 两赢家 +0.145 留 A/B 对照线 0.35）；FP57=T256 top2_extreme 臂退役（2026-11-29 用户裁定「撤吧」——T259d 预留修正后 top2 双窗全档净正：集合窗 [70,80) 18 票 67% 胜率 +0.587 / w1003 [70,80) 34 票 +0.789、≥80 21 票 +1.262——70 线坐正桶、任何线无负桶；高浓度区极端双峰〔1a08 +0.525 top2=99 vs d896 −0.112 top2=88〕fire 时刻不可分；当年 38 票 36 损校准=未修正口径+单窗，证据不再成立）：臂函数/常量/门行/链挂点/导出整链删除（历史行归类留 FACTOR_GATE_CATEGORY_BY_ID 条目；top2HolderCircPct FA 键保留=观察键）。FP56=T259b 空窗分界形状线收紧到 ab53 形状（2026-11-29 用户裁定「收紧到 ab53 形状」——引擎 A/B 反证 45/75/1.5×：拦 7 票省 0.093 vs 误伤赢家 0.469 净 −0.37B，三轴全交错不可分；权威 fire 快照 ab53=gapSec 96/ratio 94.86/rr 465.38，逐票试线唯一净正=只拦 ab53）：45/75/150 → 95/90/400。FP55=T259b 空窗分界形状臂落因子门（2026-11-29 用户裁定「45s/75%/1.5× 这个我希望落为因子过滤门，不是落到因子表达式里头」——从 v73 包腿尾子句撤出改门层臂；显式激活臂〔ACTIVATION_ONLY〕，steady 唯一激活方）。FP54=T259b 拆单臂改绝对值带（2026-11-29 用户裁定「我觉得看买入BNB绝对值吧」+ d64e 小额占比虚高案）：判据从占比 [15,30) 改为拆单买额 [0.3,1)——双窗绝对值轴一致净负 28 票 21 损 −0.609B（V69 ≥0.3 12票 10损 −0.288 / w1003 [0.3,1) 17票 12损 −0.326）；<0.3 小额拆单=噪音不拦（d64e 0.188B 放行）、≥1 大拆单=主力吸筹带（w1003 +0.888，a2dc +0.962 在内）放行；占比键 splitBuySharePct90 保留展示不进判据。FP53=T259b 拆单撑盘带臂 split_buy_mid（2026-11-29 用户裁定链：GMGN 捆绑研究第七线唯一跨窗存活信号「连续买入判捆绑」→w90×占比[15,30) 双窗一致净负 26 票 20 损 −0.399B；<15 噪音/≥30 强庄吸筹正形状）——激活通道=factorCheckArmActivate（wash 同款）。FP52=T259b wash 臂对倒钱包线 4→6（2026-11-29 用户裁定「好」）：t253b-wash 30 票误伤面复析（基线 bt-v350 × wash 拦截）——11 误伤 +0.405 里 wc=4 档真阳密度过高（0x1361 −0.094/0x59ba −0.049/0xc4f9 −0.038 都在 4 钱包档），网格唯一净正候选=wc≥6（释放 10 真阳 −0.338 换回 9 误伤 +0.399，净 +0.061；wc≥5 净 −0.15、ratio>85 全系净负）。FP51=T255 修正 fam_holding_thin 总买线 3→2（2026-11-28 用户裁定「修吧」+「修了后也先不用再回测了」）：案源 0xb2ada41a——famous 在场 2.2875B 自卖比 0（重仓背书）被 3B 线判薄盘、wash 版 +0.2555 被洗；命中面 [2,2.5) 桶豁免净 +0.099（救 1 赢 +0.256、放 3 损失 −0.156），[1.5,2) 8 票全损失保持拦。FP50=T256 参与结构三臂（2026-11-28 用户裁定「slope ≤ −0.05 跟 ratio ≤ −25 结合用如何？然后再加 bundle ≥ 70 以及 top2 ≥ 70 吧」——持有者趋势流失（斜率∧增长率联立）+ 捆绑簇/前二持仓极端集中）：fire 因子表透传零取数（wash 同款）；键源=holderTrendSlope/holderTrendGrowthRatio/bundleClusterHoldCircPct/top2HolderCircPct。线扫描（440 票 fire 快照）：AND 联立 44 票/42 损失(−2.071)/2 赢(+0.013)；bundle≥70 19 票/18 损失/1 赢(0)；top2≥70 38 票/36 损失/2 赢(+0.077)——三线并集 47 票/44 损失；两族互补（趋势族 60 票 ∪ 集中度族 43 票，集中度独有 12）。臂在常规臂链（'all' 类型照拦，链序末位=宽形状臂让位具体臂）+ steady armed 激活（factorCheckArmActivate 追加）。FP49=T253b 反作弊识别·对倒钱包簇臂（2026-11-28 用户裁定「落因子过滤门……反作弊识别类别……激活这个门控」）：买笔占比>80 ∧ ≥0.02B 双向成交钱包≥4 → 拒 wash_wallet_cluster——高买占比外表下同批钱包自买自卖（机器对倒盘）；臂恒算展示（anti_cheat 类别门行）、不进常规臂链（'all'/'cheatOnly' 拦截集零变化），仅 policy factorCheckArmActivate 显式激活才拦截（steady_trend_climb 现行唯一激活方；案源作弊票 0x1361 买笔81.6/wash4、0xe377 87.1/wash8 双双命中，19 票栅格 −14.82%/省 0.563B/误伤 3 碎肉）；键源=FA buyCountRatioPct/washWalletCount（fire 因子表透传，零取数）。FP48=crash 形态复核迁因子门（T243，2026-11-26 用户裁定「crash 形态复核（纯代码：无回调 + 无换手的单边下跌）没有必要做复核了吧，直接就是作为一个因子门不就好了」）：judgeCrashForm 从 BP 因子应答器（BPF2）整体迁入本模块成普通因子臂 crash_form——数值提示臂四选一 ∧ chg5≤-1.5（无回调）∧ 尾 10s 买=0（无换手）∧ 尾 10s 有卖 → 拒；挂在臂链末位（前面各臂都没命中才轮到=原 BP 位置可达的同一批形状），不进 CHEAT_CLASS_ARM_CODES（cheatOnly 类型让位，与 crash_numeric 同约定）；BP 因子代回到只评塞单门（BPF3）。FP47=entry_shape 两因子化（2026-11-24 用户裁定「把一部分 Jev 门改为因子门……有一些地方 Jev 执行的也是死板的计算，使用因子反而更加稳定」+「A 档这几个全都搞吧」——判据已全部数值直供、Jev 只做比较的题改纯代码因子；FP47a judgeMaliciousDump=BP69 malicious_dump 桶四腿/单鲸版/相邻两块臂/贴锚臂（BP82）/总成交额豁免（BP78）代码化；FP47b judgeCrashNumeric=crash 数值判序（急跌进行时 chg5≈chg10 同深/趋势打断三口/臂 A/臂 B 判序四步制）代码化，「无回调+无换手」形态复核（价格拱归纳）留 Jev 兜底——**BP 题面不动、BUY_POINT_QUESTIONS_VERSION 不 bump**（FP 灰关/漏判时 Jev 照判全判据，BP68「E 通道保留兜底」同哲学）；拦截在门链最前=省 AF1+cheat+BP 整次 Jev 调用。FP46=oversell_residual 沉寂豁免（T235，2026-11-24 用户裁定「这个庄的洗筹码的手段，洗完了后沉寂要比较久，可以通过买入前的沉寂时间豁免」——案源 神龙犬 0x3beb…7777：账本零买入钱包 09:24:14 低于发行价卖 1.4481B（curve 外筹码 transfer 分仓指纹）→ 58s 沉寂 → 09:25:12 苏醒买波触发 P1 → FP29 拦 → 前向 +960% 毕业）：oversellSecToAnchor（超卖户最后一笔卖距锚秒数）≥ 55 → 不拦——洗筹离场与买点间隔足够久=洗筹阶段已结束、新一轮启动非接刀；null=证据缺席不豁免保持拦〔FP33/36/39/42/43/45 惯例〕。198 命中面扫描（182 全 factorCheck 实验去重）：≥55s 豁免面 47 行=21 票含 3 mega 赢（3beb +960/7c3ad817 +688/f82b045c +298）+2 中赢（+59/+35）、深跌 5 行多为赢家回撤（唯一坏例 4d31428c flat→-25）；<30s 保持拦面大赢率 4.7%（贴锚出货=接刀盘核心猎区不动）；55s 线与 stall 断流卖腿同族（非类整数线）；60s 最干净但案源 58.2s 恰好被挡。台账 T235+T197 补档。FP45=FP27 换手豁免（T230，2026-11-24 用户裁定「这个门应该是拦截 top 持有者砸盘，但这个 case 其实就是换个手」——GWC 0xb712…7777 波钱包 8s 止盈 23~32% 留仓 68~77% 被误拦、锚后 +900% 案）：top5 每个 60s 窗卖出大户都是窗内净买入者（bigHolderSellerMinBuyRatio60 ≥ 1）→ holder_quiet_unload 不拦——先买后卖留仓=换手/止盈非离场砸盘；null=证据缺席不豁免保持拦；170 命中面扫描：豁免面 fwd30m 中位 14.9% vs 保持拦 7.3%（单调梯度 7.3→14.9→19.1→22.2）。FP44=停滞再启动通路（T210，2026-11-22 金狗 中文房间 0x76b0dc29…7777/铁匠 0x39ed13cc…7777/胖橘貓 0x2335bc48…7777 低活跃误拦案，用户裁定「这个策略从来也不是为了召回所有的好票，只是给一个好票模式一个通路」+「这个通路跟 burst 一样，豁免前面的 cheat/unhealthy（可能会有一些 bad case 但是再看）」）：形状=最后 ≥30s 静默段的出口行是非尘买单且孤笔且信号锚在其上 ∧ 沉寂 ≥60s ∧ 沉寂前独立钱包 ≥12 ∧ 仍持仓者 ≥6 且占前期像样买家 ≥55% ∧ 锚前 ATH<80% ∧ 出口行前总成交 <5B（stall-restart.js 单点，原料=cheat 快照 stallRestart* 九键）；命中时**低活跃五臂整体让位+burst 弱波臂让位**（「低活跃」是沉寂本身；弱波与低活跃同一逻辑=小流量推不翻低活跃），散户 PVP（像样买方缺席——四窗 19 张零右尾）与其它臂照常；活跃度前置门侧同形状走 restart_exempt 跳过作弊门直进 BP（CheatCheckService）。四窗 6.5 天面：83 张松口径形状票→严口径命中 14、补丁后能通过 9（翻倍 4）；无灰度键（FP39/42/43 先例，用户直接裁定）；Jev 题面/state 零改动。台账 T210+金狗 JG-37。FP43=launch_fail_dead 换手豁免腿（2026-11-22 登天猫 0xf38f48cf…7777 案，用户裁定「launch_fail_dead 门，做跟大户买入门同样的豁免」+「确保这个票，在所有门能开的前提下买入」）：FP28 臂加 FP42 同款三键豁免（首波 as-of 全清仓 ∧ 后波 ≥2 家持有 ∧ famous 所在块买入占比 <15%）→ 不拦——早窗点火相位（ath 未爬过 40 线即 fire）与「启动失败死盘」同形，但换手结构自证传播力（首波 sniper 走光+后波有机接盘）。案源：登天猫首评 @19.2s ath 33.5<40 被 FP28 拦（FP42 豁免 big_buy_defer 后首拒点漂移到 FP28=本腿），豁免三键全真（首波清仓✓/后波持3/fam 0%）；FP 全关对照臂（bt-v180）同锚买进 +256%。首评过后 fpRetry 不再发生=T198 arb_bot（26s 机器瞬时库存窗）路径自然绕开。null 任一=豁免证据缺席不豁免保持拦〔FP33/36/39/42 惯例〕；无灰度键（同 FP39/40/42 先例）；豁免线与 FP42 共线（BIG_BUY_DEFER_EXEMPT_* 同源改须两处同改）。台账 T209；FP42=big_buy_defer 换手豁免腿（2026-11-22 JG-32f 立法，用户裁定「go」；用户框架原话「前期 sniper 走光，有人接盘（初步证明了传播力），但接盘的力量不能是 famous + 跟单买入，否则就成了 famous 收割票」——只用于本门豁免场景）：豁免条件=首波（开盘 10s 内买 ≥0.1B）as-of 全清仓（净持≤10% 买）∧ 后波 ≥2 家持有（净持≥50%）∧ famous 所在块（≥2 买钱包）买入占比 <15% → 不推迟直接放行。域内 2×2 验证（182 tmp-jg32f-domain.cjs，FP32 域 374 拒点四窗）：B∧fam<15 n=16 stall +1.62B（唯一正组）fwd 中位 54.6% 肥尾 2（登天猫 918/Greg 222）；B∧fam≥15 n=8 stall −0.20B 零肥尾（B' 臂端到端 5 负 1 微正=丁真/女大/人生指南/MEME 全拦在豁免外）；非 B 组 350 张 stall −4.5B=豁免严格限 B 不外溢。全域独立门已否证勿重提（famBlkBun 无条件分层无判别力+杀金狗尾部，金狗重合 5/30=干净换手型子族）。新键源=buy-point-snapshot launchDefer 三锚扩 firstWaveCleared/laterHolders/famBlockPct（roster 缺失 famBlockPct=null）；null 任一=豁免证据缺席不豁免保持拦〔FP33/36/39 惯例〕。无灰度键（同 FP39/FP40 先例）。台账 T208+金狗 JG-32f；FP41=even_split_crew 实体口径豁免（2026-11-22 JG-31 立法，用户裁定「捆绑购买看成是一个钱包」+「直接立法快速推进先粗糙」：臂加豁免腿 holderHHIEntities ≥0.10 → 不拦——同首买块捆绑钱包合并成实体再算 Σ份额²（用户理念原话「这个门主要是控制在交易中筹码完全分散无主力的票，但如果聚合购买说明多个钱包实质是一个，这与基本理念违背」：本门的对象是『实质主体』而非钱包数，聚合购买的多钱包=一个主体，钱包口径 HHI 把『一个主体分 N 路进场』误量成『N 独立持有者均分』=度量与理念错位，实体口径是忠实度量而非放水豁免）（GMGN 捆绑行为单位口径复现：ZKind 0xa79e 锚同块 6 钱包 0.1B 档全走 GMGN 路由 to=0x1de460f3 gas 全 1M，散户 HHI 0.0746→合并 0.3475=新实体接管 51% 主力盘；等额/等量指纹〔T74/T172〕对滑价序列判不出；FP14 whaleWallets 同块并实体先例同构）；null=豁免证据缺席不豁免保持拦〔FP33/FP36/FP39 惯例〕。全域验证（182 tmp-jg24-fp22-ent.cjs，w1003+w1019 even 命中 161 行）：豁免面 43 行 fwdPeak 中位 +10.8 vs 照拦 +1.7、≥50% 密度 3 倍、零深亏峰、跨窗稳定；单臂真实放行 4 行=ZKind +256%（本尊）+国际脸/0x2bb16aef/만세 三险票知情；伤害面=币安锁型拉高中段簇在场秒砸时点（16 采样 6 豁免 1 个 120s 内遭大卖）知情留档；反证=正票系（不对劲/猫厨师）40/41、6/6 仍拦。新键源=cheat-snapshot holderHHIEntities（firstBuyBlockOf 同首买块合并）→ buy-point-snapshot chip 切片透传；不进题面/state/FA 投影。台账 T207+金狗 JG-31；FP40=tail_no_buyer_pressure 深破豁免（2026-11-22 一姐案 JG-18 续，用户裁定「tail_no_buyer_pressure 同样豁免破发」：FP26 臂加同款豁免腿 launchMinVsFloorPct < TAIL_KNIFE_BREAK_EXEMPT_VS_PCT（与 FP39 同一把线 -10）→ 不拦——深破=跌穿发行价 10pt 跌无可跌，「跌完仍无人接」的下方风险模型同样不再适用；null=豁免证据缺席不豁免保持拦。三窗验证（tmp-fc23-tnb-fwd.cjs 182，单臂拒行 304 首拒行票锚后 30min，w1012 冷窗无单臂拒行）：深破层 51 票损耗最轻（中位 fwd −4.3/深跌仅 1 票〔0xe8cb 吕吕 −39.7 锚后价维度，实际买入走 stallClose 止损 −0.07 级=FP26 原档案案源票知情放回〕）vs 浅破层 117 票较重（−10.2/深跌 2）=与 tail_dip 面（FP39）同构分层方向；右尾薄（0x6d7b minVs−21.4 peak +100%）但期权语义同源。案源链：一姐 FP39 单票实证（cf51c210）t1 被 FP26 接棒拒（15:42:05 尾5s买1∧30s卖5）、t2 即使触发 FP26 同命中（15:42:31 win30卖6∧尾5s买0）——同域围堵臂族二连豁免；一姐 t1 时刻 minVsFloor −5.45 浅破仍拦=线内知情。gates tail_no_buyer 门行 value 加破发%；无灰度键（同 FP39 先例）。台账 T206b+金狗 JG-18；FP39=tail_dip_knife 深破豁免（2026-11-22 一姐 0xfc23…7777 案 JG-18，用户裁定「基于破发的情况豁免 tail_dip_knife——基本到了很底部，没啥可以跌的了」：臂加豁免腿 launchMinVsFloorPct < −10（锚窗滚动最低 vs 地板锚深破 10pt，FP16/FP25/FP32 深破豁免 G1 五连收线同线；CD412 破发豁免 ≤0 是拦方向另一族先例）→ 不拦——破发=这轮下杀已跌穿发行价、下方空间结构性有限，「从高点崩塌进行时别接刀」的风险模型不再适用；null=豁免证据缺席不豁免保持拦（FP33/FP36 fail-closed 惯例）。三窗跨验（bt-v164/w1003 热+bt-v159/w1019 中+bt-v155/w1012 冷，单臂拒行〔arms 恰只含 tail_dip=豁免后真正放回形状〕per-token 首拒行锚后 30min 前向收益）：深破层（<-10）183 票损耗最轻（中位 fwd −3.9/深跌 ≤−30% 仅 2 票〔−34.8/−45.2〕）而浅破层 [-10,0] 306 票最重（中位 −14.0/深跌 10 票）=「刚破一点还在跌的路上，深破才是跌无可跌」分层方向与用户语义精确吻合；右尾 5 票 ≥+100%（一姐 +585% fwd/+607% peak 领衔、0xe7b1 +587%/0xbb7b +124% fwd/+424% peak）=FP33 同款期权结构；敏感性：线放 ≤0（CD412 同线）面翻倍至 489 票且浅破层损耗最重不取；0x6dc1（−9.66，peak +107%）卡线外留拦=知情代价。案源：一姐 15:42:32 P1 第二次触发被 tail_dip_knife 拒（minVsFloor −11.21/chg30 −32.8），预算 2/2 耗尽后 15:43:02 主升 burst 0.76B 单秒穿 28.5% 域（debounce 末笔重读吞窗=必然机制非问题，用户裁定），价格 +350% 毕业零成交。无灰度键（三窗验证毕+用户直接裁定，FP36 同款先例）；gates 门行 value 加破发%展示。台账交易 T206+金狗 JG-18；FP38=T205b 三反锚撤回（2026-11-22 v174 对拍否证——A 纯卖触发/B 复活已展开/C mbc≤2 三腿标定 41.9%→50% 但重放反降 39.9%/+1.17 vs v173 41.9%/+1.41：C 腿代理失真切正脸 28 票 +0.35、三键保真漂移漏切 55 张坏面；「留痕 metadata 标定→运行时快照实现」链路结构性不可靠+Jev 重掷面不稳；撤回=放行条件回到纯 isColdStage(ath<80)；FP37 仅存在于研究臂 v174 未投产；勿重提同族提案除非键保真先解）；FP37=T205b 阶段放行三反锚（2026-11-21 用户裁定「落 ABC，胜率保持的高一点」——T205 对拍增量面 215 票（both−ctrl）胜率 41.9% 净 +1.408，三个坏面刀口组合后 110 票胜率 50.0% 净 +1.838 双升；**只作用于 stageCold 放行路径**（actStageColdExempt 开且未火过时才评，火过票/非放行票行为不变），三腿全 fail-closed（证据缺席不释放）：A=触发窗买方在场 nearTail10BuyN≥1（=0 纯卖漂移触发的信号不释——20 票 20% 胜率 Σ−0.243 零尾；⚠GWC 原案 0xb712 即此形状=知情代价，重放中它本就死 FP27 top5 卖 0.164B 轻出货臂，救赎在 FP27 攒批另案）；B=窗口真静 idlePct≥40（<40=放行时复活已全面展开、追进行中的泵不释——56 票 34% 胜率 Σ−0.471 零尾）；C=同块买入波在场 cd.maxBlockBuyCount>2（D3.35 数值锚代理 cheat levels sameBlockBuyWave=0 死区——Jev 答案 FP 时序拿不到；代理标定：mbc≤2 面 60 票 33% 胜率 Σ−0.02 与 sbwLv=0 面交集 46/49，mbc[3,4] 段 112 票 43% Σ+0.99 是肉必须放线不可上移）。否证留档：D=ath[40,80) 段收回净额亏（切面 +0.209 在切盈利质量）不落；A∪B∪C∪E(curVs<10) 胜率 59.3% 但净额跌破基线不落。灰度键 rides actStageColdExempt（无新键， attribution=v173 vs v174 对拍）；台账金狗 JG-15+交易 T205b）；FP36=T198b arbBot 持筹垄断臂流通腿豁免（2026-11-21 案源 0x2ee9…7777 误伤票——两镜像 sandwich_bot〔0xedcbcc31/0x073c01e7，等额同块差 ~30 log 位全天往返、30d 画像 3k 笔/1.5k 票/胜率 23-28%〕锚点瞬时库存 31→35% 被「机器坐筹」误读，5 分钟后两波砸给拉升、锚后 ~6.9×；信号页已加 ⚙️机器钱包图标记同窗落地）：流通小时「在场流通占比」被小分母放大、机器占总供应比例小（0x2ee9 流通 13.7%×35%≈总供应 4.8%）垄断名不副实砸不深——**arb_bot_holdings 加流通腿：chip.circSupplyPct <16.5（FP22 同线）豁免放行**；四窗验证（v164 热窗 419 命中行 metadata 真值+182 replay 老三窗 v159/v155/v145 现存真身 14 命中）：深跌分离稳健——放回面（流通<16.5）288 行前向 **0 票 ≤−30%**（最差 −26.9%）vs 保留面 130 行 15 票深跌；右尾集中热窗（放回面 ≥+100% 9 行全在 v164）；期权结构知情：冷窗放回面 9 行 ret30 全负 0 右尾=损耗面、期望靠 0x2ee9 单票撑（纯成交面 31 行约打平）；敏感性线 10/12 丢右尾（0x2ee9@14.5/Username123@16.1）；null=流通证据缺席不豁免保持拦（FP33 豁免 fail-closed 惯例）；无灰度键（四窗验证已毕用户直接裁定立法，FP22 流通腿同款先例）；台账 T198b）；FP35=T205 活跃度阶段前提+尾部接刀量腿（2026-11-21 金狗 GWC 0xb71209cb…7777 复活拉回误杀案——死盘 56min→0.84B 真金复活→4 笔尘埃卖 0.164B 在空簿打出 -6% 被 tail_dip_knife+act_low 双拦，锚后 +932% 毕业；用户两原则：①活跃度拦截的价值在「火过一段时间后 low=流动性失去」，前期（未火过）不该管——**act low 家族加阶段前提 isColdStage(athVsLaunchPct)=锚前 ATH<80（FP27 同线，共享线 act-stage.js）时 low 五臂让位**（ultra 刻意不受影响=协同出货是当下事实非静默语义；ath null=照拦 fail-closed；灰度键 buyPointCheck.factorCheck.actStageColdExempt 缺省 false）；②量极少的跌不是从高点下来的——**tail_dip_knife 加必要腿锚前 30s 卖额≥0.3B**（TAIL_KNIFE_MIN_DIP_SELL_BNB，CD401 像样卖压同线；灰度键 buyPointCheck.factorCheck.tailDipVolumeLeg 缺省 false；win30 缺席=臂不触发）。同原则贯通 AF1 reject_low 与 cheat 分级门 E 通道（cheatCheck.gate.actStageColdExempt，CheatCheckService/cheat-grade 侧）——低活跃票的最终守门员是 cheat E 通道，不贯通则 FP/AF1 放行的 low 票死在下游（新 snapshot 键 cheat derived.athVsLaunchPct 地板锚）。三窗面（bt-v164/159/155）：act 语义拒绝 2054 票 ATH<80 带右尾 8.7%/死 63% vs ≥80 带 6.5%/71%（未火过带全面更肥；金狗 30 票 9 票 ≥100% 右尾死于此面）；量轴：td+act 双拦∧卖<0.3∧ATH<80=149 票右尾 9.4%/死 44% 全场最肥（纯 td∧卖<0.3 131 票 4.6%=量腿单独放行价值一般、与阶段前提交集才是肥面=空簿漂移让 act 与 tail_dip 同时误命中的同源误读）；台账金狗 JG-15+交易 T205）；FP34=JG-6c 豁免族扩两臂（2026-11-21 用户裁定「只豁免 tail_dip_knife + tail_no_buyer_pressure」：983 票全集首拦行伴随臂实证两臂互为同域围堵主力[130 张重叠/tail_no_buyer 伴随 16 张在 JG6 面]，lifecycle 两臂拦截极准[42 张仅 2 右尾]不进豁免族、act 族不进[首拦行零伴随命中只挡加仓路径]；灰度键/九腿形状/null 语义同 FP33 不变；留痕新增 verdict.tailNoBuyerExempt+trace.tailNoBuyerExempt）；FP33=JG6 tail_dip 有机盘豁免（2026-11-21 金狗 쿠우타 0xc0e896dd…7777 案——金狗集合 30 票 25 拦引出「因子门合理性」专项：T182 尾部接刀臂 w1003 被拦 375 票里右尾 9%（32 票 ≥+100%、金狗 6 张全头部）真实存在但流量筹码轴（trendFactors AUC 扫描）与做市商痕迹轴（cheatDerived AUC 扫描）双双分离不足（最佳单键 AUC 0.73、组合后右尾覆盖 60-78% 必然带 26-46% 主体误伤、命中主体一半死透）→ 用户五轮肉眼精化迭代出「有机盘豁免」形状：**tail_dip_knife 命中时九腿全真豁免放行**（washPairCount=0 无对敲〔null=零对敲与 0 同判〕∧ noBuySellPct<10 无 insider 抛货 ∧ holderHHI<0.2 筹码分散 ∧ totalBuyBnb∈[3,8] 量级带〔**上界 8=零损失强腿**——右尾 10 票全 ≤7.6B、巨量主体 22 张被滤=「量特别多注意力释放完毕」用户判据〕∧ routerEntryBuyPct≥60 散户通道 ∧ top1BuyPct<15 无大户主导 ∧ sameBlockHoldCircPct≤60 无捆绑持仓〔cd 口径替代 FA bundleClusterHoldCircPct——Eagle 反例 83.2%/쿠우타 53.1%/SI 20.5%〕∧ famousTraces.groupBuyBnb≥0.1 famous 参与〔**杠杆最大腿**——损耗面 w1019 10→2/w1012 10→6/w1003 主体无一 ≥30% 峰全死透止损干净；放弃的 3 张全在 +103~208% 低段、保住的 5 张全 ≥+494% 头部〕∧ famousCohortMaxWallets≤3 famous 无重跟单〔kroea 反例=4 vs 쿠우타=3〕）；**三窗跨验（w1003 bt-v164/w1019 bt-v159/w1012 bt-v155——w1103 实验早于 T182 上线无拒行）**：右尾 5（+494~+1030%）/损耗 21（其中中国奶娃/地鼠有 cheat 拉黑白名单+清仓联动快刀、4 张 40-77% 中间带）=期权结构（平时小额损耗换行情日爆发，粗估 0.2B/票 30% 兑现三窗净 +1.5B）；AF1 门链验证：28 张命中 27 张 act=mid/high 全过（T182 触发域=急跌中有成交天然不 low，AF1 与本形状正交）；门链时序验证：右尾 5/5 首个纯 tail_dip 行在场豁免即成交（洛天依首行 big_buy_defer 双臂、45s 推迟窗后 11:33 纯行）；「其他臂兜底损耗」否证（libido/持枪仓鼠 fam_low_exit 命中晚于首买 1 分钟=时序错开先买后被砸）；「距 famous 末卖」不可成腿（损耗组 1~57s 与正例组 55~59s 同分布——libido 的 famous 是砸盘主角/쿠우타 是 8% 小配角，盘面锚不可分）；灰度键 buyPointCheck.factorCheck.tailDipOrganicExempt **缺省 false=关**（enableTailDipExempt opts 透传）；null 语义=豁免证据缺席不豁免保持拦（宁拦不冒充，各腿 typeof 校验）；**新 snapshot 键 famousCohortMaxWallets**（famous 任一买块内非 famous 独立买钱包数 max——人头口径与 famousFollowBnb 金额口径刻意分开）；台账 JG-6（金狗）+交易台账 FP33）；FP32=T201 大户推迟臂 big_buy_defer（2026-11-20 행복의 날개 0x7b0c9b1b…7777 案引出——用户裁定「放到因子过滤模块后，才能支持比较复杂的策略（后续的改进）」选 A 形态迁移：ladder v34 G2 大户推迟门自条件串整段迁入本模块，T180/FP17 同款迁移先例；判定线与条件串时代逐字一致（≥0.79 档→首笔交易+45s、≥1 档→60s、深破<−10 豁免），键源 buyDerived.launchDefer 三锚=FA launchBigBuyBnb（0.19 线+T172/T173 同块等额合并镜像）/sinceFirstTradeSec（T149 首笔可靠买价锚镜像）/launchMinVsFloorPct（T145 锚窗版直传）；键缺席不评=放行（launchSquad 同约定）；⚠消耗语义变化（用户知情）：FP 拒=fire 已消耗 maxTriggers+T110 桶，推迟窗近触发现在落行留痕可定位（此前 condition 层零留痕——本案排查需逐 tick 手工重放条件串才能定位即此痛点）；台账 T201）；FP31=fam_holding_thin 中等跟单豁免（2026-11-20 bt-v163 对拍 5 张方差票引出 famous 跟单研究——YC 案 roster 漂移误拦暴露 thin 分支、用户假设「不怕 famous 砸盘怕跟单卖压」四窗 98 票 famous 在场票真重放验证：宽定义〔首买后全窗非 fam 买〕fam<0.2∧跟单≥1.5 唯一负组表面支持，但用户裁定**slot 级窄定义**〔同 slot+2 内非 fam 买，block 差∈[0,2]≈2.25s〕归因更干净——宽定义把远端独立买入错归因〔蚊脑 0x..宽 3.39B 窄仅 0.002B〕；窄定义下 fam<0.2 域呈 **U 型非单调**：零响应 <0.05B 5 票 win20%〔对倒无人问津〕/中等响应 [0.05,0.2) 7 票 **win71% 最好带**〔有机热度〕/重跟单 ≥0.2 13 票 win31%〔泡沫〕；fam≥0.3 大买域跟单再重也正〔29 票 Σ+2.07 memes/PIKACAT 在此〕=「不怕 famous 砸除非买很大」半句成立；famous 老仓〔首买距锚>180s〕17 票 win82% 最稳；用户裁定「中等跟单 0.05~0.2 可以先豁免」——thin 分支〔soldRatio<0.7∧totalBuy<3∧wallets>0〕命中且 famousFollowBnb∈[0.05,0.2) → 豁免放行 branch=fam_holding_thin_exempt_follow；**新 snapshot 键 famousFollowBnb**〔famousTraces 同源：群体首买 block 起 3 slot 内非 fam BUY 合计；首买 block 缺失→null 豁免证据缺席不豁免保持拦宁拦不冒充〕；thin 四窗成交面仅 3 票存在感极低=本豁免主要价值在前瞻保护+YC 类 roster 漂移误拦的减害；豁免带两端外〔<0.05 零响应/≥0.2 泡沫〕照拦；台账 T200；FP30=机器持筹垄断臂（2026-11-20 用户裁定「arbBot 持仓占比直接落因子门」：arbBot 组净持筹占在场流通 ≥30%〔D3.35 Σ正净分母；snapshot 注入钱包集（GMGN 画像 arbitrager/sandwich_bot/wash_trader 并集）service 进程启动预加载静态快照——**信号路径零查库**〕→ 拒 arb_bot_holdings——「机器坐着筹码」存量口径死盘：套利/三明治/洗盘机器组合计坐掉三成在场流通=无有机持有人纯机器互吃；**流量轴结构性失明的补集**——机器买完停止买入后流量降回 11~18% 但筹码坐着（0x788fd8a9 流 11%/持 45%、0x64ed2dab 流 9%/持 61% 类形状只有本口径可见）；案源链=0x4fe71b 庄 55s 脉冲案引出用户洞察「不能光看参与者，得看买入点位的持仓比例」——持仓口径把流量同形的赢/输分开（28ad top1 29%/正持人 8 筹码摊开 vs 死盘 top1 36~76%/正持人 3~7 坐着等接盘）；四窗跨验〔w1003 热 v162/w1019 中 v158/w1012 中 v150/w1103 冷 v145〕23 票 6 胜净 −0.23 **四窗全负**（−0.15/−0.04/−0.01/−0.03）零大赢误伤（28ad arb 持 24%/ba5e 0% 天然门外=与流量版 r60/arbBot 流量轴的本质差异）；线值 30=四窗校准（10~30% 带 +1.93 正不带中间带）；净额可负（组清仓离场恒放行）/null 容缺不拦〔钱包集未注入/wallets 空〕/空集 fail-open 臂钝化；同轮发现存档（memory router-entry-gate-not-viable）：流量版 arbBot≥20% 18 票 −0.29 四窗全负（攒批并入本臂域）、arbBot 流量 (0,5%)=全场最优带（正向倾斜候选勿拦）、画像占比/gmgnUser 占比=有梯度无负袋（28ad 永在大头格=人群质量轴负端不可拦的结构性天花板）；台账 T198；FP29=分仓出货残局盘臂（2026-11-20 CI 0xf818ac2c/MOLLY 0xd657ad14 工厂流水线死盘取证立法——用户点「味道很像」深查出同一生态：CI creator 0x6ce58d1f 三天发 92 票的 flap 工厂、MOLLY 出货户 0x04d7cae5 买 0.246 卖 1.321（筹码全来自 creator 链上 transfer 分仓）+ 三胞胎等额同块对倒 0.247×3 + 真实外部买方=0，引擎买入后 90s 断流 stallClose 离场 −26%/−33%；用户裁定立法「这个需要立一个门……放到活跃度检测这个环节，或者在因子过滤环节拦住也行」→ 研究三轮收敛（等额簇/self-wash 无分离力否证、「同步卖出」腿买点不可见结构性不可用）→ **落 FP 因子门（纯代码数值臂，挂点=门链最前省 Jev+零判读模糊，CD400 先例路线）**：**oversellBnb≥0.5B（超卖钱包合计——单钱包卖 ≥0.3B ∧ 卖>买×1.5=curve 外筹码来源账户，transfer 分仓在买卖账本上的唯一可见指纹）∧ anchorWalletN≤12（锚窗独立钱包数=微型盘无真实参与者群体）→ 拒 oversell_residual**——「活跃度是自产的」：分仓账户在出货+盘面参与者极少，对倒制造的假活跃骗过 act 门。四窗跨窗验证〔w1003 热 v162/w1019 中 v158/w1012 中 v150/w1103 冷 v145〕**9 票全负零正票 Σ−0.147**（MOLLY −0.0654/ZEC −0.0627/OOC 超卖最重 1.44B/BI 1.20B/nissan/岳不群 OOC ZEC calico FROGE FLOW 平），与 FP26/27/28 命中面零重叠净增量 8~9 票（MOLLY 或被 FP28 先拦）；**两腿缺一不可=组合分离**：超卖单腿 92 票 Σ+0.71 正（creator 预留筹码兑现遍地——Tiltpad +0.246/ASTER +0.15/PIKACAT +0.28 正票都有「买 0.00 卖 0.3」钱包）、钱包≤10 单腿 114 票 Σ+1.21 正（小盘本身非空头信号）、合取才全负；敏感性：钱包 12→14 翻正（Σ+0.047，13/14 钱包票有真实参与者群——**钱包 ≤12 是硬腿**）、量线 0.4 引 2 正票 Σ0.023/0.6 丢 4 票=0.5 最优带；同轮否证勿重跑：**等额同块买入簇**（56 票 26 正 Σ+1.35——GMGN 跟单生态常态，memes +1.43 即 7 钱包等额 0.11 跟单）/ **self-wash 同钱包先卖后买**（11 票 3 正 Σ+0.29）均无分离力不可立法；**「同步卖出」维度买点不可见**（三胞胎 07:32:01 才同块卖、买点 07:31:54 看不到——只能做卖出侧信号 T161/T167 同族，买点门结构性用不了）；**CI 型（纯对倒无 transfer 超卖）不在域内=知情缺口**（CI oversell=0：creator 0.625/0.497=1.26 倍、对倒手 0.889/1.004=0.88 倍均真实买卖闭环）待 creator 维度（连环发币工厂指纹）另案研究；新 snapshot 键 oversellBnb/oversellerN/anchorWalletN（aggregateWallets per-wallet 买/卖账本剔路由，两处常量 BP_OVERSELL_WALLET_MIN_BNB=0.3/BP_OVERSELL_BUY_RATIO=1.5 提取口径线在 snapshot 侧、门线 0.5/12 在臂侧）；null 容缺不触发〔宁漏不冒充〕；台账 T197；FP28=早窗启动失败死盘臂（2026-11-20 bt-v162〔d29420e7 10-03~05 48h sender 完备热窗首测〕因子分析立法，用户看 43 票信号页后裁定「改成 7 秒吧，然后落吧」：**athVsLaunchPct<40（开盘以来从没拉起来过——FP18 域〔ath≥40「涨过又崩」〕的镜像盲区）∧ tokenAgeSec<90（早窗开盘段）∧ nearTail7BuyN≤2（锚前最后 7s 买入笔数——买点此刻尾段没人买）→ 拒 launch_fail_dead**——「启动失败死盘」：开盘一分半内 ATH 没超过 40%、买点时刻尾 7 秒至多 2 笔买入、卖单寥寥（selN 大多 1~4=FP26 的 selN≥5 卖压带够不着）——买入后直接断流出场。四窗跨窗验证〔w1003 热 v162/w1019 中 v158/w1012 中 v150/w1103 冷 v145，全部 sender 完备窗〕**43 票胜 8 净 −0.631 四窗全负**（−0.312/−0.087/−0.069/−0.164），误伤面 8 张正票全部 ≤+0.043 零大赢（最大 Bramble +0.043/Missy +0.0405/车水马龙 +0.039）；**t5N 腿是分离关键**：去掉该腿（仅 ath<40∧age<90）四窗合计 +0.70 正——同样低 ATH 早龄但尾段买力 ≥3 的票是「正在启动」的好票，三腿合取=「启动失败」的精确定义；**7s 窗取代 5s 窗=用户裁定**（Missy 0x89aa…7777 实证：尾 5s 0 笔但 t-6s 三笔真实买力恰在格外=5s 窗边界效应，6/7s 窗=3 笔即救出 +0.0405；唐三角 0x5be3…7777 对照 [2,2,2] 三窗同值=真死盘救不回；凑凑 0xb921…7777 同款边界票 t-6s 有 0.49B 买力）；**新 snapshot 键 nearTail7BuyN**（锚前 7s 买入笔数，行数口径与 nearTail5 族同构并存——5s 族仍是 BP 题面判读原料题集不 bump，7s 单键仅本臂消费）；案源亏票：Maggie −0.068/MOLLY −0.065/小团子 −0.046〔热窗〕、Ardot −0.045〔冷窗〕、小克劳德 −0.040/AU −0.039〔中温〕全带 exit=stall:almost；与 FP18 正交=域互补（涨过又崩 vs 从没涨起）、与 FP26 正交=卖压带外（selN 无要求）、act 门外（AF 常判 high/mid 有流量）；挂 FP26 后同「尾段买力」族相邻（FP26 更具体的卖压证据先认领）；null 容缺不触发〔宁漏不冒充〕；同轮否证勿重跑：W3 未收复深跌热窗版〔三窗大翻正 w1103 +1.58〕、W4 单庄轻出货〔三窗翻正〕、W2 FP27 域外 bhs 带〔混合〕、W5 t5N≤2∧轻卖压带〔w1012 +0.089 翻正攒批〕）；FP27=大户静默卸货臂（2026-11-19 bt-v158 因子分析续挖立法，用户裁定「先落吧」：bigHolderSellBnb60∈[0.1,0.3)〔top5 正净持仓者 60s 轻量出货带——锚窗全量 ticks 算 per-wallet 净 token 持仓〔买加卖减、剔 9 址聚合路由伪钱包〕取正净 top5，**清仓离场者净 ≤0 自动出局**=本键天然只量在场持有者〕∧ athVsLaunchPct<80〔票还没走完一轮大周期〕→ 拒 holder_quiet_unload——「上升/中途庄提前离场」：还持有大量筹码的人在偷偷卖而生命周期尚未走完，此时出货=阴跌抽血前兆非兑现；三窗重放〔w1019/w1012/w1103〕**21 票胜 5 净 −0.374 三窗全负**（w1019 −0.250〔9 票含 Tự do −0.074/大小姐 −0.070〕/w1012 −0.100/w1103 −0.024），误伤面仅 5 张全部 ≤+0.03〔最大天狗 +0.029/水军 +0.026/Doki +0.0096〕零大赢票；与 FP16/FP25〔ath≥100 走完一轮残局门〕互补=**生命周期两方向闭环**（ATH<80 途中离场 vs ≥100 走完残局）；**⚠上界 0.3 必须=非单调实证**：bhs≥0.3 重出货三窗反而 +0.30 正——重砸=换手完成有人接走〔ASTER 类深砸重启形状〕，轻出货 0.1~0.3 才是抽血；ath<80 单独三窗 +5.13 正=分离来自组合非 ath 腿；**famous/聪明钱不合并**〔2026-11-19 三口径对拍否证：top5∪famous(37址)∪smartmoney(158址) 独有增量三窗净 +1.44 伤——memes famous 卖 0.35 仍 +142% 一票否决、CMC sm 卖 0.31 仍 +17%；名单钱包「在场重仓持有」已在 top5 隐式覆盖、已边卖边走〔top5=0〕的裸卖出额无分离力——现有 famous 门族全带形状腿〔FP10 全清+低价域/FP9 波内占比/FP11 快闪〕正因如此，维持纯结构口径〕；与 FP26 命中面重叠〔大小姐/라이언断流族〕→ 挂 FP26 后=断流预测器先认领、本臂接住非 FP26 的出货票；键源 buyDerived.bigHolderSellBnb60+athVsLaunchPct 现成键零新增；null 容缺不触发〔宁漏不冒充〕）；FP26=尾段买力枯竭+卖压在场臂（2026-11-19 bt-v158〔7ae8e398 win1019 48h 全门链〕交易数据因子分析立法——用户确认形状「30 秒内的活跃度相当部分被卖出掌控，买入又偏弱」+裁定落 FP26：win30 卖单 ≥5 笔〔流量被卖方掌控〕∧ 尾 5s 买入 ≤1 笔〔买点此刻接盘的人已经走了〕→ 拒 tail_no_buyer_pressure——「卖压驱动的假活跃」死盘：卖单滚动维持吞吐 4~5B/min〔act 族 L1~L5「吞吐死寂 <1B/min」线结构性失明——方向性信息无消费者〕、买方缺席，买入后唯一流动性来源=新买家进场而尾段明示不在场；三窗重放〔w1019 bt-v158/w1012 bt-v150/w1103 bt-v145，273 成交票〕**20 票 0 胜 17 负 2 平净 −0.44**，w1019 命中 8 票含该窗前两大亏〔大小姐 0x1ec898…7777 −0.0699/吕吕 0xe8cb59…7777 −0.0693〕且 8/8 全部断流出场〔stallClose〕；阈值敏感性 selN=5 最优〔4 引入 3 张赢票/8 丢命中面〕；sbw 腿可省〔sbw=burst 子集仅 1 票 −0.018 也负——纯数值版无前视问题可直接挂最前门〕；与 CD414（重砸盘 15 钱包/2B/净−1.5）正交=互斥序在 cd414 后重砸盘码先认领、本臂管线外轻量阴跌；与 FP18（进行时崩塌 chg5/chg30 双负）正交=不限动量管「跌完仍无人接」〔命中面 FP18 形状仅 5/20〕；BP74「买入力在场豁免」〔尾10s 买≥3∧0.1B 放行〕的纯代码反向镜像——题面判读 Jev 未稳定执行〔BP61 铁律又一支〕；边缘命中票阿峰理论 0x0524…57777〔开盘收割余波型：净流 +0.44 但尾 5s 仅 1 笔买、unrec −9.71 恰浅于已否证 A1 臂 −10 线从缝里漏过被本臂接住〕；否证面勿重跑：D1 尾10s卖钱包≥2∧win30卖≥7 三窗全伤〔w1103 +1.62〕、A2/A3 未收复深跌族 win1012/1103 翻坏、sbw 数值代理 burst5Bnb<0.3 分布重叠不可行；键源 buyDerived.activity.nearTail5BuyN+win[30].sellN〔纯现成键零新增 snapshot 键〕；null 容缺不触发〔宁漏不冒充〕）；FP25=T192 大周期卖压残局臂（2026-11-19 bt-v156 0x54e33173…7777 案，用户裁定「这个不是 burst，但从我的角度也应该被拦」+「这种小反弹在代币尾声状态应该都起不来」：走完一轮 ath124.4%/总额15.67B 的票 32s 静默后卖单砸簇〔簇卖占 58.7%/0.49B，+10s 4 钱包同秒卖 0.338B〕+17s 双买反弹，ladder 腿恰在反弹瞬间 fire〔chg5 +7.91 废 FP18「进行时」两腿刀〕→ 买入 90s 断流 almost 延长档平手出局 −0.0034。FP16 六腿里总额/ath/静默/波买全过、卡在 D3.67 波锚 null——按笔数最密 5s 窗被卖簇劫持窗内零 BUY → sinceWaveEnd 无法计算 → 波近锚腿证据缺席 fail-open〔FP16 与 CD401 的簇键/D3.67 波键两族口径混用结构性缝〕。臂=FP16 同主干〔ath≥100∧总额≥11∧静默≥30s∧深破豁免<−10 全复用〕+CD407 最大流量簇两腿〔卖占比≥50∧卖额≥0.3=CD401 同线〕+簇贴近锚〔**新 snapshot 键 burstSecSinceSegEnd**=簇末行距窗末秒，D3.67 波锚卖簇劫持形状结构性 null 本键以簇自身末行定位〕→ 拒 lifecycle_sell_residual；买入涌入归 FP16、卖出砸出归本臂两臂对称分工不修波定位器；今晨双门 FP21〔posH=22<25 户数腿失〕/FP22〔HHI=0.126≥0.10 集中度腿失〕均差一点且均系筹码维度非生命周期维度天然不管此形）；FP24=T191 FP16 总额线降线 15→11（chibi 0x854d4f2f…7777 案：总额 11.5295<15 漏面，用户裁定「接受这个误伤」案源锚定取整；T∈[10,11.5] 两窗拦面全同=带内数据等价；深破豁免腿不动两张真重启票正确放行）；FP23=T190 相邻双块捆绑砸盘尾承接臂（2026-11-19 bt-v156 0x2b63c82e…7777 ASCEND「大量捆绑砸盘尾声票」案立法，用户选线 CD403 卖方 ≥8 只拦极端+追裁定「偏前期」案特性（后期代币下跌段连续两 slot 砸盘 8 个=正常市场化抛售不拦，注意误伤）：**前期域 票龄≤600s** ∧ dump2Block 卖方≥8 ∧ 合并卖额≥0.5B ∧ 跌幅≤-10% ∧ 距锚≤60s ∧ 承接比<0.3 → 拒 dump_pair_low_absorption〔CD403 单块 ≥0.5B 达标口径对跨两块分摊捆绑砸盘结构性失明的补集；BP78 总额≥20B 豁免照抄；三窗重放拦本案 1 票全负零误伤、AZ 案票 0x397a 五卖方用户知情漏〕；键源 buyDerived.dump2Block+tokenAgeSec——sellers 剔路由/dropPct 含 outlier 事实口径/followBuyBnb 已剔 BP85 闪进闪出）；FP22=T188 持仓均等作弊仓臂（筹码结构维度二连——2026-11-19 用户裁定「HHI 这么低是作弊票的概率比较高」「这一窗算是持仓均等异常的作弊仓，没有明显误伤，可以落」+同日二修流通腿「只控流动筹码比例高一些的——『不对劲』这种我还想救一救」线值三裁取 16.5：HHI<0.10 ∧ 流通≥16.5 → 拒 even_split_crew 团伙分仓已派发指纹〔四窗验证：拦 11 票 −0.252 大亏全拦〔0x531d/CEPE/DND/低电量/치이카와/Burn〕/救 16 票 +0.473 大肉全保〔不对劲 +131/猫厨师 +55/프론티어 +38/大美 +24〕；键源 cheat-snapshot holderHHI+circSupplyPct→buyDerived.chip；HHI=Σ份额² 对尾部尘埃免疫与基尼互补〕；FP21=T187 持有者打散臂（筹码结构维度立法——2026-11-19 用户裁定「代币已经交易了一段时间，参与者比较多，筹码已经完全打乱形不成主力了」+「通过 top1-2 的集中度把薄肌俱乐部救回来」+「落到因子过滤模块即可」：正净持有者 ≥25 ∧ top1-2 集中度不足 → 拒 holder_scatter，豁免=top1HoldCircPct≥45 ∨ top1Top2HoldCircPct≥60（有主力承接在场——两窗 bt-v155/156 全成交面 16 票 −0.30 止血/误伤 3 正票 +0.109 用户知情接受〔雅迪X5 0x0c959153 realPct+24 但闪跌闪拉真实交易吃不到点位〕；键源 buyDerived.chip〔CD 锚窗口径 posHolderCount/holdingsProfile circPct，D3.35 在场流通分母〕；两窗豁免臂零触发=纯前瞻保护，薄肌 0x51a17dda h=19 天然不进门）；FP20=T167d FP10 豁免换轨：末卖后在外流通谷值≤9%（T167c 10s 冷却线随退役——距锚随时间过线=多信号自愈 bt-v154 实证仅推迟 4s；谷值只随真实卖回下降，出清更深=语义自洽），0x6075 苏琳案二修；FP19=T167c FP10 豁免最短冷却（破发豁免须距 famous 末卖 ≥10s——末卖数秒内深破=砸落进行时非清场完成，0x6075 苏琳案四张真空接刀 −0.149 止血、28ad dist=16s 精确保留豁免，10s 取线留 6s 余量防同型票 dist 浮动误杀 +1.4 级尾部）；FP18=T182 尾部接刀臂（域内崩塌进行时不接刀：拉高过+回低位 ∧ chg5<-5 ∧ chg30<-5 → 拒 tail_dip_knife，bt-v147 0x51d9e360…7777 案研究立法——域腿不可去掉，对照组接刀是肥尾机会）；FP17=T180 首两波大部队×高占比（wave≥8 ∧ dom≥30 不买，0x17b09420…7777 案；首落 ladder v32 后同日用户裁定迁移本模块「放到因子过滤模块吧，不要放到信号触发模块了」——键源 buyDerived.launchSquad 两锚）；FP16=大周期 burst 残局（走过一轮+burst 不买，bt-v147 瓦尔哈案）；FP15=T174b burst 弱波大户合并口径（同块∨同额并为一个钱包，M4GA 案）；T175 N 升格臂同日证伪撤回（见 enableCheatArms 段注释） | FP122=2026-12-18 T389 做市买点帧门·买单额度同区间（单庄分仓）臂 mm_uniform_buy_amount（用户看 t384-w0 e10cc5f9 票 666 0x8e4862f8…7777 信号页「所有的买入额度，基本上都在一个区间，这种单庄币的味道非常浓」→ 读 ticks 核实：全生命周期 50 笔买额 5.10B 中 0.0988×6/0.1317×3/0.0424~0.0436×4/0.0494~0.0497×3 等额分仓、同 router 3.29/5.10B=65%、39/49 钱包跨块复现、27 钱包原数往返；买点帧（age 3.7s，14 笔买 0 卖）去尘 ≥0.01 的 13 笔中位 0.1632，核心带（≥中位 0.5 倍）10 笔落在 0.1248~0.219 即 max/min=1.755 → 新 FA 两键 buyAmountCoreCount/buyAmountCoreRatio〔核心带笔数 / 核心带 max÷min〕，判据 buyAmountCoreRatio<=2.2 ∧ buyAmountCoreCount>=10；五窗静态（t387ctl 703 票 / t384 743 票已执行做市系四类型，案源 666 命中）命中 12 票 3 胜净 −0.2522B、2.0~2.4 邻域同向负、≥2.6 或 coreN≥8 窗口翻正误伤→取 2.2/10；显式激活臂，激活方=做市系四类型（rhythm/regular/early/late）+ 确认帧补门跳过；主包/触发条件零改动）。FP121=2026-12-18 T388 做市买点帧门·买前卖压偏重臂 mm_heavy_sell_pressure 换指标（用户看 t384-w0 e10cc5f9 票 ONE 0x3160de22…7777 信号页「在买入信号的时候，没见强买压，算是正常状态」→ 读 ticks 核实：旧判据 tradesNetBuyRatioLongWin<=50 ∧ currentVsLaunchPct>110 在最近 100 笔卖额仅买额一半（仍净买入，三帧净 +4.38/+3.19/+2.41B）、近 10s 净买且价较发行 +177~231% 时命中，大卖单多为首块买家原数往返〔exactRoundTripSellSharePct 66~72%〕→ 换 FA 新键 blkNetBuyRatioPct〔最近 netBuyWinBlocks=20 个块号 ≈9s，(Σ买−Σ卖)/(Σ买+Σ卖)×100 <0=净卖压；窗内无成交 null fail-open〕：mm_heavy_sell_pressure 判据 = blkNetBuyRatioPct<0 ∧ currentVsLaunchPct>110（旧键 tradesNetBuyRatioLongWin 语义不动、其它条件串/其它类型/主包/触发条件零改动）；ONE 三帧 blkNetBuyRatioPct +15.7/+34.4/+23.0 → 全豁免）。FP120=2026-12-18 T382 修订（用户「其实不是中位，应该是就是最早的买入就是一批捆绑超小钱包，它们的买入总额度足够大，而且又是捆绑超小额，就不行。中位数我怕一个大额混着两个超小额，这样的情况其实问题不大」）：判据改为 launchFirstBlockWallets>=4 ∧ firstBlockBuyMaxWalletBnb<=0.17（首块全部买入钱包均超小额，最大值口径——一个大额混两个超小额豁免，OSKAK 0.5B 不再误伤）∧ firstBlockBuyTotalBnb>=0.49（这批小额捆绑总额够大；Baa Tax 0.04 不命中）；FA 新键 firstBlockBuyTotalBnb / firstBlockBuyMaxWalletBnb 取代原中位键；仅强势做市币激活、不改分类/主包；命中 QRT/FLAPKI（t380/t370 五窗 0 赢家误伤）；FP119=2026-12-18 T372 撤回（用户裁定「好，撤回吧」）：整臂撤回 mm_empty_blk_rate（T372 修订 FP113 加入；五窗 A/B Δ净 −0.1366B 且 羊羔子 fire 帧锚定后空块率 63.64% 来自价格拉高前 3+4 小空窗误伤）；门行/门码/显式激活臂集/onlyHits/导出/FA 键 emptyBlkRateSinceMcap11Pct 一并删除；强势做市币 policy 去掉本臂激活、保留其余门臂。FP118=2026-12-18 T382 强势做市币·首块多钱包小额捆绑臂 mm_first_block_small_bundle（用户看 t380 五窗 w0 票 QRT 0x2414ced6…7777 信号页「归类为强势做市币有点扯淡，小额捆绑参与太多，庄一看就没钱，这个代币的第一批购买还是小额」→ 裁定「感觉给强势币加个因子门」）：判据=FA 新键 firstBlockBuyPerWalletMedianBnb（首块内各买入钱包块内累计买入额中位 BNB）<0.145 ∧ launchFirstBlockWallets>=4（首块 ≥4 钱包 ∧ 每钱包买入中位 <0.145 BNB＝第一批购买就是多钱包小额捆绑=穷庄小资金捆绑；任一键缺席/非有限数 fail-open）；显式激活臂末位，仅市场强势做市币 market_maker_rhythm_pit policy 激活（不改分类、其它类型零变化）；主包/触发条件零改动。t380 五窗命中 QRT/FLAPKI/OSKAK 3 票全≤0、零赢家，阈值 0.13~0.16 命中集相同；与 T383/T384 合并落地（FP117=T383）；FP117=2026-12-18 T383 做市买点帧门·连续小额多钱包捆绑块臂 mm_micro_bundle_streak（用户看 t380 五窗 w0 票 能源币 0xdbee62e4…7777「买入前形态极差，属于超小额捆绑买入占比极高」→ 读 ticks 后「捆绑数量多/额度小到不正常…重新设计门」+「同一区块内买入钱包数 >= 4 跟当前形态还是有点差异，把 4 改大一些」）：判据=FA 新键 microBundleBlockStreak>=3（连续 ≥3 个相邻块每块同块买入钱包数 ≥6 ∧ 该块每钱包买入额中位 ≤0.08 BNB）；显式激活臂末位，激活方=做市系四类型、确认帧补门跳过；主包/触发条件零改动。FP115=2026-12-18 T381 做市买点帧门两臂阈值放宽（用户看 t380 五窗 w0 票 豹发 0xf8a022f5…7777 早期 3 次 P26 被拒后裁定「maxBlockBuyBnb >= 1.3 阈值放宽一点；mm_famous_heavy 也试试能否放宽」→ 选档 mm_big_block_buy 1.3→1.35、mm_famous_heavy 10→12；激活面/判据键/主包/触发条件零改动）；FP116=T382（并行会话在途·mm_first_block_small_bundle）; FP114=2026-12-18 T375 做市买点帧门·低单块成交额弱庄臂 mm_low_block_liquidity（用户看 T370 五窗 w0 票 GOAT 0xd4d84cc3…7777 信号页「块数偏多，单块交易额平均有点小…感觉是弱庄，不倾向买」→ 六张低块额赢家页后用户裁定豁免「买笔占比高且大户在场」）：判据=FA 既有键 blockLiquidityMedBnb<=0.22（有交易块成交额中位 ≤0.22 BNB）∧ 豁免 buyCountRatioPct>=73.9 ∧ bigBuyersCount>=8（活跃买盘+0.19B级大户≥8 在场；任一豁免键缺席/非有限数=豁免不成立照常拦）；键 null/缺席 fail-open；显式激活臂末位，仅市场普通做市币 market_maker_regular_pit policy 激活、确认帧补门跳过；主包/触发条件零改动。FP113=2026-12-18 T372 修订（用户裁定「这个门只能针对 强势做市币」）：无空块过滤从强势做市币点位类型判据 / 主包 P20 条件子句撤出，改显式激活因子门臂 mm_empty_blk_rate（emptyBlkRateSinceMcap11Pct > 60，键 null/缺席 fail-open；显式激活臂末位，仅市场强势做市币 market_maker_rhythm_pit policy factorCheckArmActivate 激活——不改分类、不波及任何其它类型）；FP112=2026-12-17 T335 续 mm_famous_heavy 臂阈值 famousBuySharePct 8→10（用户裁定；五窗 base1217b P31 被该臂拦 19 条中 8.01~9.21 八条放开，案源 爱丽丝 0x8ad43c0a…7777 8.01%）；FP111=2026-12-17 T366 mm_multi_wallet_bundle 判据收窄为小额捆绑（+FA 新键 bundle4WalletPerWalletMedianBnb）：bundle4WalletBuyerSharePct>=60 ∧ bundle4WalletPerWalletMedianBnb<0.14（多钱包块内每钱包买额中位）才拦；大额捆绑豁免；FP110=2026-12-17 T358 修订二（用户「prevTickGapBlocks >= 2 改成 >= 5 是不是更加安全」→ 常量改 5：空窗门槛块差 ≥5 = 中间至少空 4 块 ≈1.8s，11 张被拦票命中集不变（空窗票 gap 10/6/9、其余 8 张 0/1），对只空 1~3 块的边缘票更保守）；FP109=2026-12-17 T358 修订（用户看花花 0xc5669ac8…7777「买入前无空窗啊」：单条件 tailBuyBnb6s<=0.99 误杀无空窗票——花花买点前 09:51:30~37 连续有成交、prevTickGapBlocks=0，仅 6 秒买单 0.5422 略低；判据改为合取 tailBuyBnb6s<=0.99 ∧ prevTickGapBlocks>=2（买盘空白 ∧ 紧邻买点有≥1 个空块＝块差 ≥2）；五窗 A/B 修订命中 3 票（幸运小羊/フォクすけ/Hater）原全为负；FP108=2026-12-17 T358 做市买点帧门·买点前尾窗买盘空白臂 mm_tail_quiet（FA 新键 tailBuyBnb6s<=0.99，另新增展示键 tailBuyBnb4s/prevTickGapBlocks/prevTickGapSec；普通做市币 policy 16→17 条末位、早买确认不激活且确认帧补门跳过；FP107=2026-12-17 T357 修订二（用户二次澄清：案源后期有 0.31/0.37/0.20 的大额单买把全史 maxBlockBuyBnb/top2BlockBuyBnb 拉高，不能用全史口径——「这个币是最前期小额捆绑，后期才有大额买入。形态非常不健康，要是从购买前全部历史来看，是有一些大额买入的」）；判据改为 FA 新增两键 launchBundleWaveMinWallets>=8 ∧ launchBundleWaveMaxBnb<=0.79 ∧ launchBuyBundleWaves>=2——取出生窗最早两个「≥5 尘线钱包同块买入」波次块的最小钱包数 / 最大块买入额；案源回本猴两波次 10/10 钱包、0.7224/0.6386 BNB → 命中；FP106=2026-12-17 T357 修订（FP105 初版 top2BlockBuyBnb<=1.51 过宽——四窗引擎 A/B 以 w48-1217c 为对照拦 94 票、含 FLAPPY +0.56 / 暖橘猫 +0.73 / 喜羊羊 +0.71 / 肥强 +0.54 等典型做市与回补链大赢家、Σ 被拦 +3.03 B，胜率 50.37%↑ ROI 32.89%↑ 但净额 −3.0767 B；改为『≥2 个前期捆绑波次（launchBuyBundleWaves>=2）∧ 同块首买簇 ≥8 钱包 ∧ 全史单块最大买额 ≤0.79 BNB』= 两个前期主买区块都是超多钱包捆绑 × 超小额块（用户 12-17 补充：『不仅仅是金额过小的问题，是2个最前期主买区块，都是超小额超多钱包捆绑』；四窗 ctl 与 1216/1217 历史池均 0 命中〔最接近的 waves>=2∧clu>=8 票 maxBlockBuyBnb 0.9804〕、含案源回本猴〔waves 2 / cluster 10 / maxBlockBuy 0.7224〕）；FP105=2026-12-17 T357 做市买点帧门·前期两主买区块金额过小臂 mm_thin_main_blocks（top2BlockBuyBnb<=1.51：两最大单块买入额之和〔全史两个最大块的买入额之和，fire 因子表既有键透传零取数〕<=1.51 BNB——买点前两个主买区块合计买入额过小=资金体量小的穷庄、拉盘持续性差、倾向同块集中砸盘〔案源实盘 1d63ad47 回本猴 0xd3ef1879…7777：票龄 20.49s fire，前两块主买 10 钱包各 0.7224/0.6386 BNB、两最大块买额和 1.4043，fire 后 3.3s 同块 21 钱包砸 1.8813 BNB〕；四窗静态 w48-1217 225 做市回合：命中 96 回合 胜率 41.7% / ROI 2.5%（早买 75 回合 45.3%/2.0%、普通做市 21 回合 28.6%/4.7%）→ 留集 129 回合 49.6% / 30.5%，1216 基线同向 67 回合 40.3%/0.9% vs 留集 48.9%/40.4%；显式激活臂末位，普通做市币 + 早买待确认两个 policy 激活）；FP104=2026-12-17 T352 做市买点帧门·mm_pure_pair_share 豁免追加第二分支（单卖方块）：singleSellerBlockSellBnb>=0.8 ∧ tradesNetBuyRatioLongWin>=62 ∧ riseSpeed<=1000 ∧ riseLegSec>=2 → 豁免不拦（同块仅 1 个卖出钱包的块累计卖出 >=0.8 BNB——有散户参与、只是行为跟捆绑放进一个区块；再加买方不过强（净买比>=62 / riseSpeed<=1000 / riseLegSec>=2）——问号猫/善「卖方太强」与 FLIPWHEEL「前期买方过强」三类被排除；新增 FA 键 singleSellerBlockSellBnb；四窗 107 只 sole 误伤候选：本分支命中 6 只 5 正（83%）中位 ret300 +321% 静态 hyp +2.614 B，与 T351 典型做市豁免 9 只零重叠、并集 15 只 11 正（73%）中位 +15% 静态 hyp +4.065 B）；FP103=2026-12-17 T351 做市买点帧门·mm_pure_pair_share 豁免（典型做市票）：bundle2WalletBnbSharePct>=92 命中时，若 blockGapLe1Pct16>=90 ∧ 0.55<=maxBlockBuyBnb<=0.8 ∧ blockLiquidityCv<=0.65 ∧ blockLiquidityMedBnb>=0.4 ∧ bigBuyersCount>=4 → 豁免不拦（每块有交易+块流动性均匀且不大+有大户参与，FLAPPY 0xa1289f93…7777 案）；新增 FA 键 blockLiquidityMedBnb / blockLiquidityCv；FP102=2026-12-16 T350 高点站住臂 high_hold_retail policy.factorCheckArmActivate 追加显式激活因子门臂 high_hold_holder_shrink（门层快照全史 ticks：历史最高价所在秒结束时持币钱包数 → 买点持币钱包数，Δ<=-5 或降幅<=-10% → 拒：峰后持币人数净减少＝前期持币者派发、新进散户补不满、高位站不住；零 FA 新键、零 DB 取数；仅 high_hold_retail 激活；NEW4 HHR 98 票命中 19 票 37% Σ−0.259 B / ROI −6.8%，三只案源全中、≥+100% 赢家零误伤）； // FP101=2026-12-16 T349 高点站住臂 high_hold_retail policy.factorCheckArmActivate 追加显式激活因子门臂 high_hold_near_peak_high_cap（marketCap >= 20 ∧ mcapFromPeakPct <= 20：市值 ≥20 BNB 且买点价距全史最高价回撤 ≤20%——高市值贴近历史峰顶＝高点接盘、不符合「高点站住」的性价比理念；FA 既有键零新增取数；仅 high_hold_retail 激活；NEW4 t345-verify-w48-1/2/3/4 HHR 98 票命中 3 票 0 胜 −0.134 B（QBIT/尖叫羊/CALYPSO），OLD4/T344ARM/MACHCTL 同批票全负）；FP100=2026-12-16 T348 高点站住臂 high_hold_retail policy.factorCheckArmActivate 追加显式激活因子门臂 high_hold_ma60_deep_fall（priceMa60SlopePct < -15：近 60s 均笔价较前 60s 均笔价跌超 15%——买点前 1 分钟整体均价仍在深跌，近 5 秒反弹只是下跌途中反抽；FA 既有键零新增取数；仅 high_hold_retail 激活；静态 T346 新池 t345-verify-w48-1/2/3/4 HHR 98 票：命中 12 票 17% Σ−0.345 B / ROI −14.4%，w1-w3 11 票 9% −17.1% −0.376 B，旧四窗 5 票 −14.0% −0.140 B）；FP99=2026-12-16 T345 机器钱包名单 v2（config/rosters/machine-wallets.json 更新为 gmgn_wallet_profiles tags={arbitrager,sandwich_bot} 1558 址，旧 v1 609 址快照退役）+ 高点站住臂 high_hold_machine_net_buy 从 high_hold_retail policy.factorCheckArmActivate 移除（代码留档休眠：新名单下 machineNetBuy180 在 w48-1216 四窗 HHR 全池 121 票上全阈值域命中集净额恒为正〔0.149 命中 31 票 +2.025B / +32.7%，最优 t=0.42 仍 +0.118B〕；四窗 ctl A/B 退役代价 −0.1999B vs 旧名单 0.149 臂）；FP98=2026-12-16 T344 高点站住臂·空心的线两条显式激活因子门臂：high_hold_thin_roundtrip（exactRoundTripSellSharePct>=60 ∧ crossWalletExactSellCount>=2 ∧ actAvgTradeBnb/marketAvgTradeBnb10m<=0.3：原数往返微单撑线）与 high_hold_thin_turnover（marketCap>=12 ∧ actTotalBnb60s/marketCap<0.03：高市值低换手空心）；FA 既有键零新增取数；仅 high_hold_retail policy factorCheckArmActivate 激活；FP97 被并行分支 origin/route1-ab 占用（路线一候选臂 mm_anchor_buy_weak / mm_recent_sell_heavy / mm_fast5s_spike，未合入 main）不复用；FP96=2026-12-16 T339 持续上涨臂·市场过热新币过多臂 market_newborn_hot（marketNewbornCount1h>=98：过去 60 分钟全市场新出生代币数 >=98——市场过热/新币过多，低价区间的持续上涨票容易被分流；FA 既有键、零新增取数；显式激活臂末位、激活方=持续上涨 / 聪明钱持续上涨 / 疑似弱庄〔同一条 P19 腿 / 同一份 policy〕；w48 三窗现行池 steady 49 回合命中 25 回合 4 胜 Σ−0.4866 B / ROI −9.7% vs 留集 24 回合 13 胜 / +0.9697 B / ROI +20.2%；≥132 档 15 回合 0 胜；家族 44 回合 −0.2196 B）；FP95=FP95=2026-12-16 T337 做市买点帧门·早买前原数卖回占比过低臂 mm_early_low_exact_sell（exactRoundTripSellSharePct<20：有卖单但原数卖回笔数占比 <20%——极少/没有原数卖回，缺乏原数接盘/纯散卖出货；FA 既有键、零新增取数；显式激活臂末位、激活方仅 mm_early_confirm）；FP94=2026-12-16 T336 做市买点帧门·早买点历史最高涨幅过高臂 mm_early_high_ath（athVsFloorPct>=150：早买帧历史最高可靠价较发行地板涨幅 >=150%——早买点位已在历史高位〔含曾冲高回落〕；FA 既有键、零新增取数；显式激活臂末位、激活方仅 mm_early_confirm）；FP93=2026-12-16 T317 续十二 高点站住臂·买前机器钱包净买入过高臂 high_hold_machine_net_buy（machineNetBuy180>=0.149：买前 180 秒机器钱包（609 址名单）净买入额——机器护盘/吸筹的票；FA 既有键、零新增取数；显式激活臂末位、激活方仅 high_hold_retail；0.15 线下留 GAS 余量）；FP92=2026-12-16 T335 做市买点帧门·famous 买前参与过重臂 mm_famous_heavy（famousBuySharePct>=8：famous 名单钱包全史累计买入额 ÷ 全史总买入额 ×100 ≥8——买点前 famous 参与过重、流动性已被 famous 带来的跟单盘吃掉一大块〔三窗 35 回合 26% 胜 Σ−0.4828 B / ROI −6.9%，留集 ROI 13.7%→18.0%〕；FA 既有键、零新增取数；显式激活臂末位、激活方=普通做市币 + 早买确认〔早买帧 24 回合 29% 胜 Σ−0.221 B〕、确认帧补门跳过〔确认帧 14 回合 8 胜 6 负净 +0.087 方向相反〕；不设低市值豁免）；FP91=2026-12-16 T334 做市买点帧门·首块急拉后买盘衰减臂 mm_first_block_pump_fade（FA 新键 firstBlockRiseFromLaunchPct>=50 ∧ firstBlockBuyAmountSharePct>=25：第一个 block 末可靠价较发布价锚涨 ≥50% 且首块买入额占截至买点总买入额 ≥25%——首块就把价格拉完、之后买盘衰减；显式激活臂末位、激活方仅 market_maker_regular_pit 一个类型、确认帧补门跳过、mm_early_confirm 不激活）；FP90=2026-12-16 T317 续九 高点站住臂·近 180s 均价升水过高臂 high_hold_mean180_premium（priceVsMean180Pct>12：买点价较近 180 秒可靠成交均笔价的升水 >12% → 拒；FA 新键 priceVsMean180Pct；显式激活臂末位、激活方仅 high_hold_retail）；FP89=2026-12-16 T329 做市买点帧门·单块大买单拉盘臂 mm_big_block_buy（maxBlockBuyBnb>=1.3：单个区块内买入总额全史最大 ≥1.3 BNB——一个块的大买单把价格顶上去、买点接在拉盘块顶部；显式激活臂末位、激活方仅 market_maker_regular_pit 一个类型、确认帧补门跳过、mm_early_confirm 不激活）；FP88=2026-12-15 T326 做市买点帧门·原数买回原数卖回臂 mm_exact_roundtrip（FA 新键 exactRoundTripSellSharePct>=60 ∧ crossWalletExactSellCount>=2：卖单中「原数卖回」占比——卖出 token 量与此前某笔买入 tick 精确相等〔同钱包原数往返 / 跨地址同额配对〕——>=60% ∧ 跨地址同额配对卖单 >=2 笔；显式激活臂末位、激活方仅 market_maker_regular_pit 一个类型，确认帧补门跳过；外带观察键 exactRoundTripWalletSharePct）；FP87=2026-12-15 T317 续八 高点站住臂·60 秒涨幅倒 U 带臂 high_hold_60s_band（chg60Pct < 0 OR chg60Pct > 15 → 拒：只放行 60 秒涨幅 ∈ [0,15] 的缓慢抬升；用户「我非常同意你的 60 秒涨幅倒 U 的策略……落 chg60Pct ∈ [0, 15]」；显式激活臂末位、激活方仅 high_hold_retail；均值回归曲线 MA60 斜率 / 趋势斜率在 440 回合上无增量优势，未新立键）；FP86=2026-12-15 T325 做市买点帧门·多钱包捆绑买盘钱包占比臂 mm_multi_wallet_bundle（FA 新键 bundle4WalletBuyerSharePct>=60：买入钱包中在「同块 >=4 个买入钱包」的块里买过的钱包占比——买盘参与者几乎都是多钱包捆绑块里的钱包、缺少独立散户参与；显式激活臂末位、激活方仅 market_maker_regular_pit 一个类型（mm_early_confirm 不激活，且 premise 确认帧补门跳过本臂——确认帧上的同一形状是早买赢家）；FP85=2026-12-15 因子门精简：删 12 条零决策作用的门臂/分支（act_sparse / act_ultra_density / act_ultra_sell / holder_quiet_unload / fam_burst_wave / cd412 / cd414 / cd403 / fam_harvest_final / cd401 / bundle_extreme / slow_pump；T311 流通量门槛随 holder_quiet_unload+bundle_extreme 一并删除）；FP84=T317 续七 高点站住臂两条显式激活因子门臂（2026-12-15 用户「我的建议是 postPeakLiqPct <= 8 ∧ ath >= 100 ∧ 近60s 笔数 <= 25；断档可以先砍一刀 ≥300s」→「按显式激活因子门臂把 A 和 B（≥300s）落盘」）：high_hold_peak_dry（postPeakLiqPct<=8 ∧ athVsLaunchPct>=100 ∧ relTrades60s<=25，点位形态·冲高后流动性缩水；FA 新键 relTrades60s）+ high_hold_long_gap（maxTickGapSec>=300，流动性·买前长断档）；两臂显式激活臂末位两位、激活方=high_hold_retail（policy 加 factorCheckArmActivate 两条）；静态 526 票去重池基线 胜率 40.7% / ROI +8.4% → A 留集 41.5% / +10.3%、B 留集 41.6% / +8.0%、A∪B 42.1% / +9.4%；详档交易台账 T317 续七）；FP83=T313 续三十六 做市买点帧门·两个最大单块买入额之和门 mm_double_giant_block（top2BlockBuyBnb>=2.6B——买点前两个最大单块买入额之和；YES 0xe6bcb…7777 案「两个大捆绑块分两次拉高、买入已是高点」，单块 maxBlockBuyBnb 不够醒目、两最大块之和才暴露「分两次拉」形状；阈值细扫 2.6 最优〔16 回合 Σ−0.418B，7 死单 + 7 小涨 + 2「大涨但 pnl 负」ALM/BPQW，误伤 4 张中涨 41~77% 无毕业级大赢家〕）；FP82=2026-12-13 简化清理：删除 3 条无激活源休眠显式激活臂 recent_buy_surge/steady_big_order/steady_low_density；FP81=T313 续三十三 做市买点帧门·持有人增长停滞臂 mm_holder_stall（holderTrendMedianUp==0——最近 8 块≈4s 内持有人数中位数没有上升，庄家停手、持有人开始退出；三窗 125 做市回合 MedianUp==0 的 9 回合 8 亏 Σ−0.35B〔6 死单 + 2 小涨 + 1 大涨「大A」仅 +0.0018 误伤可忽略〕；显式激活臂末位、激活方=普通做市币；2026-12-13 用户「如果持有者不涨，这个票大概率是不行的」「好，落吧」）；FP80=T313 续二十七 做市买点帧门·短时突拉后流动性消减臂 mm_burst_then_dry（FA 键 maxBlockBuyBnb>=1.41 ∧ postPeakLiqPct<15：一个区块的买入总额 >=1.41 B 把价格短时顶上去、峰值那一秒之后每一秒的成交额只剩峰值的不到 15%——突拉之后买盘没跟上；显式激活臂末位、激活方=普通做市币；2026-12-11 用户「A/B 同时满足我认为就是一个短时间上涨后流动性消减，把 A/B 同时满足 落成一个门吧」）；FP79=T313 续二十五 持续上涨·参与密度低臂 steady_low_density（FA 键 actTradersPerBnb<=6.74：买点前 10 秒每 1 B 成交额的独立钱包数——成交由少数钱包贡献、没有散户参与，与大单买入同族：买入额度大而整体活跃度不好，参与者往往是弱庄；显式激活臂末位、★仅持续上涨一个类型激活（聪明钱子集类型 / 疑似弱庄不带）；2026-12-11 用户「“actTradersPerBnb <= 6.74” 可以先落一个门」，此前问「类型是不是要局限在 持续上涨 这一类上更合适？」）；FP78=T313 续二十一 续 持续上涨家族·大单买入臂 steady_big_order（FA 键 bundledAvgTradeBnb300>=0.168：买点前 5 分钟买入额 ÷ 捆绑有效实体数——买入额度大而整体活跃度不好，买盘由少数大单买家构成、参与者往往是弱庄；显式激活臂末位、激活方=持续上涨 / 聪明钱持续上涨 / 疑似弱庄；2026-12-11 用户「每一个策略，我认为不仅仅需要看数据，还是要想清楚背后的逻辑，因为数据量不大，怕出现过拟合数据的情况。这一批大单的票我看了，感觉门可以落，背后的原因是，买入额度比较大但是整体活跃度又不好，那就意味着参与者往往是“弱庄”。落这一个门吧」）；FP77=T313 续十八 做市买点帧门·两条点位形态臂：mm_fast_block_pull（区块角度拉盘过快 tradedBlkChg10Pct>=50）+ mm_pulse_leg（上涨腿一跳成形 riseConcentrationPct>=98）；显式激活臂末位两位、激活方=普通做市币（2026-12-11 用户「从区块角度（不是时间角度），拉盘速度过快的一批币，很容易高点接盘」+「进行继续优化吧，从新数据看，瓶颈在哪里？如果基于因子过滤，可以怎么做呢」）；FP76=T313 续十七 做市买点帧门·同块成对买入占比过高臂 mm_pure_pair_share（FA 键 bundle2WalletBnbSharePct>=92；显式激活臂末位、激活方=新做市类型；2026-12-10 用户问「同块 ≥2 钱包一起买的占累计买额 ≥92% 这个策略，回测了吗？」）；FP75=T313 续十三 前期买家已跑光臂 prior_buyers_gone（买点前累计买入>=0.03B 的钱包>=5 个、其中仍持有的占比<25% → 拒；阿喵特拉斯 0x5b4c79aa…7777 案「一看就非做市、流动性枯竭」；读门层快照全史 ticks 零 FA 键；显式激活臂末位、仅 famous 冷寂坑 / 信念坑激活；2026-12-10 用户「好，改吧」）；FP74=T313 续十 大单钱包已开始出货臂 mm_big_buyer_dumping（单笔买入>=1.5B 的钱包在那笔之后又卖出>=2笔 且 最近一笔卖出距今<=10s；AI / SAFUPILL 案「单个钱包买太多了，而且在持续卖出」；显式激活臂末位）；FP73=T313 续七 巨大购买块臂 mm_giant_buy_block（单区块买入额 maxBlockBuyBnb>=3B；SAFUPILL 案「一下子拉盘」）；FP72=T315 续十三 recent_buy_surge（见上方注）；FP71=T313 续五 mm_notorious_holder; FP70=T313 续四 mm_heavy_sell_pressure; FP69=FP68(dev_unwound U型)...; FP68=dev_unwound 留存比改 U 型（2026-12-07 用户裁定「尘0% 的也建议干掉，就是买的特别多全卖了，这个抛压估计能把盘面搞死」：留存比 devHold/devSelfBuy ≥50%〔还没走，未来抛压〕∨ ≤尘埃 1%〔全卖光，抛压已现〕两头拦、只豁免中间区间；见 armDevUnwound）。FP67=T311 集中度/静默卸货族流通量门槛（2026-12-07 用户裁定「流通量小但是持仓集中，这并非是坏事」——薄票天然高集中/大比例出货=跟进的散户离场非庄家抽血；bundle_extreme 与 holder_quiet_unload 加 lifetimeBuyVolumeBnb≥10 门槛，见 concentrationMeaningful；线值 10=初始值待校准）。FP66=T295 …；FP64=T294 最后一分钟买入靠尘埃单凑够笔数臂 dust_padded_crowd（见上方 FP65 注）；FP63=T292 持续上涨「高而短的上涨腿」两条显式激活臂（见下方 FP63 注）；FP62=T289 上涨腿「涨幅不平衡」臂 spike_end_entry（见下方 FP62 两行注）；FP61=T286 因子门「臂差集 ∧ 显式激活臂集」同类型崩溃修复 + 叠加式显式激活（2026-12-01 事故：unfired 自 T282 起 policy 同带 factorCheckArmExempt+factorCheckArmActivate → gateActivated allow 分支对 Set 调 includes 抛 TypeError → service fail-open 放行——T282/T283/T285 三次 unfired 集合回测因子门异常 105/105/72 条、unfired 信号全臂链失效且 rise_leg_absent/crowd_buy_in 零生效；另：全臂链类型传激活清单=常规臂链被整条替换的语义缺口。修=exempt 归一化数组 + 新 opts.armAdd 叠加式〔常规臂链照常 + 显式激活臂命中码并入有效拦截集，差集仍可撤〕，引擎按 fp 模式分派：skip→armAllow 替换式、其余→armAdd 叠加式；替换式/全臂链+exempt/纯全臂链三种既有形状 bit 不变）；FP60= // FP60=T283 买点正在下跌腿臂（2026-12-01 用户裁定「建议都接受，干吧」——steady 幸存面（PT104 砍 tc>35 后 51 票）riseLegSec 单调结构：riseLeg=0∧fallLeg>0 的 10 票胜率 20%/大亏 50%/三窗全负（−4%/−6%/−14%）/0 大赢家 vs riseLeg≥30 桶 35 票 ROI 30.5%/胜率 71%——判据 riseLegSec==0 ∧ fallLegSec>0（无上涨腿且处于下跌腿=「反弹确认」未成立的接刀形状）；键缺席 fail-open；显式激活臂（ACTIVATION_ONLY）仅 steady policy factorCheckArmActivate）；FP59= // FP59=T280e 买前涌入钱包过多臂（2026-12-01 用户裁定「作为 BP 过滤因子，就说 买前涌入钱包过多」——steady 三窗买前 30s 捆绑合一参与者 ≥12 的 16 票：仅 1 赢家 +0.109、三窗全负、大亏率 80%、中位 −17%；线值 12=分布 p90 外〔p75=7〕。FA 新键 crowdWallets30s：买前 30s 买入参与钱包数、同块+同额的多地址合一〔有组织扫筹不冒充散户蜂拥——act30 金额会被大单抬高，本键量真实人气〕；键缺席 fail-open 不冒充涌入；显式激活臂（ACTIVATION_ONLY）仅 steady policy factorCheckArmActivate）；FP58= // FP58=T267 老票临买复热臂（2026-11-30 用户裁定「把 ≥300s ∧ 近30s热（a30≥0.3）这一批滤掉吧」——ODDCAT 0x84ff…7777 案，见 T267 台账：基线 0e30e845 老热桶 71 票全 steady，ROI 2.76%/胜率 40.8% vs steady 其余 288 票 14.73%/53.8%；用户理念「票老且冷（叙事认同范围不大），但是靠临买入一波热度上来的，所以一上来大概率就挂掉」+「只针对持续上涨趋势这一臂」=显式激活臂（ACTIVATION_ONLY），仅 steady policy factorCheckArmActivate；判据 tokenAgeSec≥300 ∧ actTotalBnb30s≥0.3（fire 因子表透传零取数；贴线带 [0.28,0.32] 10 票 +5.29% 整体不差、线外 0.301/0.303 两赢家 +0.145 留 A/B 对照线 0.35）；FP57=T256 top2_extreme 臂退役（2026-11-29 用户裁定「撤吧」——T259d 预留修正后 top2 双窗全档净正：集合窗 [70,80) 18 票 67% 胜率 +0.587 / w1003 [70,80) 34 票 +0.789、≥80 21 票 +1.262——70 线坐正桶、任何线无负桶；高浓度区极端双峰〔1a08 +0.525 top2=99 vs d896 −0.112 top2=88〕fire 时刻不可分；当年 38 票 36 损校准=未修正口径+单窗，证据不再成立）：臂函数/常量/门行/链挂点/导出整链删除（历史行归类留 FACTOR_GATE_CATEGORY_BY_ID 条目；top2HolderCircPct FA 键保留=观察键）。FP56=T259b 空窗分界形状线收紧到 ab53 形状（2026-11-29 用户裁定「收紧到 ab53 形状」——引擎 A/B 反证 45/75/1.5×：拦 7 票省 0.093 vs 误伤赢家 0.469 净 −0.37B，三轴全交错不可分；权威 fire 快照 ab53=gapSec 96/ratio 94.86/rr 465.38，逐票试线唯一净正=只拦 ab53）：45/75/150 → 95/90/400。FP55=T259b 空窗分界形状臂落因子门（2026-11-29 用户裁定「45s/75%/1.5× 这个我希望落为因子过滤门，不是落到因子表达式里头」——从 v73 包腿尾子句撤出改门层臂；显式激活臂〔ACTIVATION_ONLY〕，steady 唯一激活方）。FP54=T259b 拆单臂改绝对值带（2026-11-29 用户裁定「我觉得看买入BNB绝对值吧」+ d64e 小额占比虚高案）：判据从占比 [15,30) 改为拆单买额 [0.3,1)——双窗绝对值轴一致净负 28 票 21 损 −0.609B（V69 ≥0.3 12票 10损 −0.288 / w1003 [0.3,1) 17票 12损 −0.326）；<0.3 小额拆单=噪音不拦（d64e 0.188B 放行）、≥1 大拆单=主力吸筹带（w1003 +0.888，a2dc +0.962 在内）放行；占比键 splitBuySharePct90 保留展示不进判据。FP53=T259b 拆单撑盘带臂 split_buy_mid（2026-11-29 用户裁定链：GMGN 捆绑研究第七线唯一跨窗存活信号「连续买入判捆绑」→w90×占比[15,30) 双窗一致净负 26 票 20 损 −0.399B；<15 噪音/≥30 强庄吸筹正形状）——激活通道=factorCheckArmActivate（wash 同款）。FP52=T259b wash 臂对倒钱包线 4→6（2026-11-29 用户裁定「好」）：t253b-wash 30 票误伤面复析（基线 bt-v350 × wash 拦截）——11 误伤 +0.405 里 wc=4 档真阳密度过高（0x1361 −0.094/0x59ba −0.049/0xc4f9 −0.038 都在 4 钱包档），网格唯一净正候选=wc≥6（释放 10 真阳 −0.338 换回 9 误伤 +0.399，净 +0.061；wc≥5 净 −0.15、ratio>85 全系净负）。FP51=T255 修正 fam_holding_thin 总买线 3→2（2026-11-28 用户裁定「修吧」+「修了后也先不用再回测了」）：案源 0xb2ada41a——famous 在场 2.2875B 自卖比 0（重仓背书）被 3B 线判薄盘、wash 版 +0.2555 被洗；命中面 [2,2.5) 桶豁免净 +0.099（救 1 赢 +0.256、放 3 损失 −0.156），[1.5,2) 8 票全损失保持拦。FP50=T256 参与结构三臂（2026-11-28 用户裁定「slope ≤ −0.05 跟 ratio ≤ −25 结合用如何？然后再加 bundle ≥ 70 以及 top2 ≥ 70 吧」——持有者趋势流失（斜率∧增长率联立）+ 捆绑簇/前二持仓极端集中）：fire 因子表透传零取数（wash 同款）；键源=holderTrendSlope/holderTrendGrowthRatio/bundleClusterHoldCircPct/top2HolderCircPct。线扫描（440 票 fire 快照）：AND 联立 44 票/42 损失(−2.071)/2 赢(+0.013)；bundle≥70 19 票/18 损失/1 赢(0)；top2≥70 38 票/36 损失/2 赢(+0.077)——三线并集 47 票/44 损失；两族互补（趋势族 60 票 ∪ 集中度族 43 票，集中度独有 12）。臂在常规臂链（'all' 类型照拦，链序末位=宽形状臂让位具体臂）+ steady armed 激活（factorCheckArmActivate 追加）。FP49=T253b 反作弊识别·对倒钱包簇臂（2026-11-28 用户裁定「落因子过滤门……反作弊识别类别……激活这个门控」）：买笔占比>80 ∧ ≥0.02B 双向成交钱包≥4 → 拒 wash_wallet_cluster——高买占比外表下同批钱包自买自卖（机器对倒盘）；臂恒算展示（anti_cheat 类别门行）、不进常规臂链（'all'/'cheatOnly' 拦截集零变化），仅 policy factorCheckArmActivate 显式激活才拦截（steady_trend_climb 现行唯一激活方；案源作弊票 0x1361 买笔81.6/wash4、0xe377 87.1/wash8 双双命中，19 票栅格 −14.82%/省 0.563B/误伤 3 碎肉）；键源=FA buyCountRatioPct/washWalletCount（fire 因子表透传，零取数）。FP48=crash 形态复核迁因子门（T243，2026-11-26 用户裁定「crash 形态复核（纯代码：无回调 + 无换手的单边下跌）没有必要做复核了吧，直接就是作为一个因子门不就好了」）：judgeCrashForm 从 BP 因子应答器（BPF2）整体迁入本模块成普通因子臂 crash_form——数值提示臂四选一 ∧ chg5≤-1.5（无回调）∧ 尾 10s 买=0（无换手）∧ 尾 10s 有卖 → 拒；挂在臂链末位（前面各臂都没命中才轮到=原 BP 位置可达的同一批形状），不进 CHEAT_CLASS_ARM_CODES（cheatOnly 类型让位，与 crash_numeric 同约定）；BP 因子代回到只评塞单门（BPF3）。FP47=entry_shape 两因子化（2026-11-24 用户裁定「把一部分 Jev 门改为因子门……有一些地方 Jev 执行的也是死板的计算，使用因子反而更加稳定」+「A 档这几个全都搞吧」——判据已全部数值直供、Jev 只做比较的题改纯代码因子；FP47a judgeMaliciousDump=BP69 malicious_dump 桶四腿/单鲸版/相邻两块臂/贴锚臂（BP82）/总成交额豁免（BP78）代码化；FP47b judgeCrashNumeric=crash 数值判序（急跌进行时 chg5≈chg10 同深/趋势打断三口/臂 A/臂 B 判序四步制）代码化，「无回调+无换手」形态复核（价格拱归纳）留 Jev 兜底——**BP 题面不动、BUY_POINT_QUESTIONS_VERSION 不 bump**（FP 灰关/漏判时 Jev 照判全判据，BP68「E 通道保留兜底」同哲学）；拦截在门链最前=省 AF1+cheat+BP 整次 Jev 调用。FP46=oversell_residual 沉寂豁免（T235，2026-11-24 用户裁定「这个庄的洗筹码的手段，洗完了后沉寂要比较久，可以通过买入前的沉寂时间豁免」——案源 神龙犬 0x3beb…7777：账本零买入钱包 09:24:14 低于发行价卖 1.4481B（curve 外筹码 transfer 分仓指纹）→ 58s 沉寂 → 09:25:12 苏醒买波触发 P1 → FP29 拦 → 前向 +960% 毕业）：oversellSecToAnchor（超卖户最后一笔卖距锚秒数）≥ 55 → 不拦——洗筹离场与买点间隔足够久=洗筹阶段已结束、新一轮启动非接刀；null=证据缺席不豁免保持拦〔FP33/36/39/42/43/45 惯例〕。198 命中面扫描（182 全 factorCheck 实验去重）：≥55s 豁免面 47 行=21 票含 3 mega 赢（3beb +960/7c3ad817 +688/f82b045c +298）+2 中赢（+59/+35）、深跌 5 行多为赢家回撤（唯一坏例 4d31428c flat→-25）；<30s 保持拦面大赢率 4.7%（贴锚出货=接刀盘核心猎区不动）；55s 线与 stall 断流卖腿同族（非类整数线）；60s 最干净但案源 58.2s 恰好被挡。台账 T235+T197 补档。FP45=FP27 换手豁免（T230，2026-11-24 用户裁定「这个门应该是拦截 top 持有者砸盘，但这个 case 其实就是换个手」——GWC 0xb712…7777 波钱包 8s 止盈 23~32% 留仓 68~77% 被误拦、锚后 +900% 案）：top5 每个 60s 窗卖出大户都是窗内净买入者（bigHolderSellerMinBuyRatio60 ≥ 1）→ holder_quiet_unload 不拦——先买后卖留仓=换手/止盈非离场砸盘；null=证据缺席不豁免保持拦；170 命中面扫描：豁免面 fwd30m 中位 14.9% vs 保持拦 7.3%（单调梯度 7.3→14.9→19.1→22.2）。FP44=停滞再启动通路（T210，2026-11-22 金狗 中文房间 0x76b0dc29…7777/铁匠 0x39ed13cc…7777/胖橘貓 0x2335bc48…7777 低活跃误拦案，用户裁定「这个策略从来也不是为了召回所有的好票，只是给一个好票模式一个通路」+「这个通路跟 burst 一样，豁免前面的 cheat/unhealthy（可能会有一些 bad case 但是再看）」）：形状=最后 ≥30s 静默段的出口行是非尘买单且孤笔且信号锚在其上 ∧ 沉寂 ≥60s ∧ 沉寂前独立钱包 ≥12 ∧ 仍持仓者 ≥6 且占前期像样买家 ≥55% ∧ 锚前 ATH<80% ∧ 出口行前总成交 <5B（stall-restart.js 单点，原料=cheat 快照 stallRestart* 九键）；命中时**低活跃五臂整体让位+burst 弱波臂让位**（「低活跃」是沉寂本身；弱波与低活跃同一逻辑=小流量推不翻低活跃），散户 PVP（像样买方缺席——四窗 19 张零右尾）与其它臂照常；活跃度前置门侧同形状走 restart_exempt 跳过作弊门直进 BP（CheatCheckService）。四窗 6.5 天面：83 张松口径形状票→严口径命中 14、补丁后能通过 9（翻倍 4）；无灰度键（FP39/42/43 先例，用户直接裁定）；Jev 题面/state 零改动。台账 T210+金狗 JG-37。FP43=launch_fail_dead 换手豁免腿（2026-11-22 登天猫 0xf38f48cf…7777 案，用户裁定「launch_fail_dead 门，做跟大户买入门同样的豁免」+「确保这个票，在所有门能开的前提下买入」）：FP28 臂加 FP42 同款三键豁免（首波 as-of 全清仓 ∧ 后波 ≥2 家持有 ∧ famous 所在块买入占比 <15%）→ 不拦——早窗点火相位（ath 未爬过 40 线即 fire）与「启动失败死盘」同形，但换手结构自证传播力（首波 sniper 走光+后波有机接盘）。案源：登天猫首评 @19.2s ath 33.5<40 被 FP28 拦（FP42 豁免 big_buy_defer 后首拒点漂移到 FP28=本腿），豁免三键全真（首波清仓✓/后波持3/fam 0%）；FP 全关对照臂（bt-v180）同锚买进 +256%。首评过后 fpRetry 不再发生=T198 arb_bot（26s 机器瞬时库存窗）路径自然绕开。null 任一=豁免证据缺席不豁免保持拦〔FP33/36/39/42 惯例〕；无灰度键（同 FP39/40/42 先例）；豁免线与 FP42 共线（BIG_BUY_DEFER_EXEMPT_* 同源改须两处同改）。台账 T209；FP42=big_buy_defer 换手豁免腿（2026-11-22 JG-32f 立法，用户裁定「go」；用户框架原话「前期 sniper 走光，有人接盘（初步证明了传播力），但接盘的力量不能是 famous + 跟单买入，否则就成了 famous 收割票」——只用于本门豁免场景）：豁免条件=首波（开盘 10s 内买 ≥0.1B）as-of 全清仓（净持≤10% 买）∧ 后波 ≥2 家持有（净持≥50%）∧ famous 所在块（≥2 买钱包）买入占比 <15% → 不推迟直接放行。域内 2×2 验证（182 tmp-jg32f-domain.cjs，FP32 域 374 拒点四窗）：B∧fam<15 n=16 stall +1.62B（唯一正组）fwd 中位 54.6% 肥尾 2（登天猫 918/Greg 222）；B∧fam≥15 n=8 stall −0.20B 零肥尾（B' 臂端到端 5 负 1 微正=丁真/女大/人生指南/MEME 全拦在豁免外）；非 B 组 350 张 stall −4.5B=豁免严格限 B 不外溢。全域独立门已否证勿重提（famBlkBun 无条件分层无判别力+杀金狗尾部，金狗重合 5/30=干净换手型子族）。新键源=buy-point-snapshot launchDefer 三锚扩 firstWaveCleared/laterHolders/famBlockPct（roster 缺失 famBlockPct=null）；null 任一=豁免证据缺席不豁免保持拦〔FP33/36/39 惯例〕。无灰度键（同 FP39/FP40 先例）。台账 T208+金狗 JG-32f；FP41=even_split_crew 实体口径豁免（2026-11-22 JG-31 立法，用户裁定「捆绑购买看成是一个钱包」+「直接立法快速推进先粗糙」：臂加豁免腿 holderHHIEntities ≥0.10 → 不拦——同首买块捆绑钱包合并成实体再算 Σ份额²（用户理念原话「这个门主要是控制在交易中筹码完全分散无主力的票，但如果聚合购买说明多个钱包实质是一个，这与基本理念违背」：本门的对象是『实质主体』而非钱包数，聚合购买的多钱包=一个主体，钱包口径 HHI 把『一个主体分 N 路进场』误量成『N 独立持有者均分』=度量与理念错位，实体口径是忠实度量而非放水豁免）（GMGN 捆绑行为单位口径复现：ZKind 0xa79e 锚同块 6 钱包 0.1B 档全走 GMGN 路由 to=0x1de460f3 gas 全 1M，散户 HHI 0.0746→合并 0.3475=新实体接管 51% 主力盘；等额/等量指纹〔T74/T172〕对滑价序列判不出；FP14 whaleWallets 同块并实体先例同构）；null=豁免证据缺席不豁免保持拦〔FP33/FP36/FP39 惯例〕。全域验证（182 tmp-jg24-fp22-ent.cjs，w1003+w1019 even 命中 161 行）：豁免面 43 行 fwdPeak 中位 +10.8 vs 照拦 +1.7、≥50% 密度 3 倍、零深亏峰、跨窗稳定；单臂真实放行 4 行=ZKind +256%（本尊）+国际脸/0x2bb16aef/만세 三险票知情；伤害面=币安锁型拉高中段簇在场秒砸时点（16 采样 6 豁免 1 个 120s 内遭大卖）知情留档；反证=正票系（不对劲/猫厨师）40/41、6/6 仍拦。新键源=cheat-snapshot holderHHIEntities（firstBuyBlockOf 同首买块合并）→ buy-point-snapshot chip 切片透传；不进题面/state/FA 投影。台账 T207+金狗 JG-31；FP40=tail_no_buyer_pressure 深破豁免（2026-11-22 一姐案 JG-18 续，用户裁定「tail_no_buyer_pressure 同样豁免破发」：FP26 臂加同款豁免腿 launchMinVsFloorPct < TAIL_KNIFE_BREAK_EXEMPT_VS_PCT（与 FP39 同一把线 -10）→ 不拦——深破=跌穿发行价 10pt 跌无可跌，「跌完仍无人接」的下方风险模型同样不再适用；null=豁免证据缺席不豁免保持拦。三窗验证（tmp-fc23-tnb-fwd.cjs 182，单臂拒行 304 首拒行票锚后 30min，w1012 冷窗无单臂拒行）：深破层 51 票损耗最轻（中位 fwd −4.3/深跌仅 1 票〔0xe8cb 吕吕 −39.7 锚后价维度，实际买入走 stallClose 止损 −0.07 级=FP26 原档案案源票知情放回〕）vs 浅破层 117 票较重（−10.2/深跌 2）=与 tail_dip 面（FP39）同构分层方向；右尾薄（0x6d7b minVs−21.4 peak +100%）但期权语义同源。案源链：一姐 FP39 单票实证（cf51c210）t1 被 FP26 接棒拒（15:42:05 尾5s买1∧30s卖5）、t2 即使触发 FP26 同命中（15:42:31 win30卖6∧尾5s买0）——同域围堵臂族二连豁免；一姐 t1 时刻 minVsFloor −5.45 浅破仍拦=线内知情。gates tail_no_buyer 门行 value 加破发%；无灰度键（同 FP39 先例）。台账 T206b+金狗 JG-18；FP39=tail_dip_knife 深破豁免（2026-11-22 一姐 0xfc23…7777 案 JG-18，用户裁定「基于破发的情况豁免 tail_dip_knife——基本到了很底部，没啥可以跌的了」：臂加豁免腿 launchMinVsFloorPct < −10（锚窗滚动最低 vs 地板锚深破 10pt，FP16/FP25/FP32 深破豁免 G1 五连收线同线；CD412 破发豁免 ≤0 是拦方向另一族先例）→ 不拦——破发=这轮下杀已跌穿发行价、下方空间结构性有限，「从高点崩塌进行时别接刀」的风险模型不再适用；null=豁免证据缺席不豁免保持拦（FP33/FP36 fail-closed 惯例）。三窗跨验（bt-v164/w1003 热+bt-v159/w1019 中+bt-v155/w1012 冷，单臂拒行〔arms 恰只含 tail_dip=豁免后真正放回形状〕per-token 首拒行锚后 30min 前向收益）：深破层（<-10）183 票损耗最轻（中位 fwd −3.9/深跌 ≤−30% 仅 2 票〔−34.8/−45.2〕）而浅破层 [-10,0] 306 票最重（中位 −14.0/深跌 10 票）=「刚破一点还在跌的路上，深破才是跌无可跌」分层方向与用户语义精确吻合；右尾 5 票 ≥+100%（一姐 +585% fwd/+607% peak 领衔、0xe7b1 +587%/0xbb7b +124% fwd/+424% peak）=FP33 同款期权结构；敏感性：线放 ≤0（CD412 同线）面翻倍至 489 票且浅破层损耗最重不取；0x6dc1（−9.66，peak +107%）卡线外留拦=知情代价。案源：一姐 15:42:32 P1 第二次触发被 tail_dip_knife 拒（minVsFloor −11.21/chg30 −32.8），预算 2/2 耗尽后 15:43:02 主升 burst 0.76B 单秒穿 28.5% 域（debounce 末笔重读吞窗=必然机制非问题，用户裁定），价格 +350% 毕业零成交。无灰度键（三窗验证毕+用户直接裁定，FP36 同款先例）；gates 门行 value 加破发%展示。台账交易 T206+金狗 JG-18；FP38=T205b 三反锚撤回（2026-11-22 v174 对拍否证——A 纯卖触发/B 复活已展开/C mbc≤2 三腿标定 41.9%→50% 但重放反降 39.9%/+1.17 vs v173 41.9%/+1.41：C 腿代理失真切正脸 28 票 +0.35、三键保真漂移漏切 55 张坏面；「留痕 metadata 标定→运行时快照实现」链路结构性不可靠+Jev 重掷面不稳；撤回=放行条件回到纯 isColdStage(ath<80)；FP37 仅存在于研究臂 v174 未投产；勿重提同族提案除非键保真先解）；FP37=T205b 阶段放行三反锚（2026-11-21 用户裁定「落 ABC，胜率保持的高一点」——T205 对拍增量面 215 票（both−ctrl）胜率 41.9% 净 +1.408，三个坏面刀口组合后 110 票胜率 50.0% 净 +1.838 双升；**只作用于 stageCold 放行路径**（actStageColdExempt 开且未火过时才评，火过票/非放行票行为不变），三腿全 fail-closed（证据缺席不释放）：A=触发窗买方在场 nearTail10BuyN≥1（=0 纯卖漂移触发的信号不释——20 票 20% 胜率 Σ−0.243 零尾；⚠GWC 原案 0xb712 即此形状=知情代价，重放中它本就死 FP27 top5 卖 0.164B 轻出货臂，救赎在 FP27 攒批另案）；B=窗口真静 idlePct≥40（<40=放行时复活已全面展开、追进行中的泵不释——56 票 34% 胜率 Σ−0.471 零尾）；C=同块买入波在场 cd.maxBlockBuyCount>2（D3.35 数值锚代理 cheat levels sameBlockBuyWave=0 死区——Jev 答案 FP 时序拿不到；代理标定：mbc≤2 面 60 票 33% 胜率 Σ−0.02 与 sbwLv=0 面交集 46/49，mbc[3,4] 段 112 票 43% Σ+0.99 是肉必须放线不可上移）。否证留档：D=ath[40,80) 段收回净额亏（切面 +0.209 在切盈利质量）不落；A∪B∪C∪E(curVs<10) 胜率 59.3% 但净额跌破基线不落。灰度键 rides actStageColdExempt（无新键， attribution=v173 vs v174 对拍）；台账金狗 JG-15+交易 T205b）；FP36=T198b arbBot 持筹垄断臂流通腿豁免（2026-11-21 案源 0x2ee9…7777 误伤票——两镜像 sandwich_bot〔0xedcbcc31/0x073c01e7，等额同块差 ~30 log 位全天往返、30d 画像 3k 笔/1.5k 票/胜率 23-28%〕锚点瞬时库存 31→35% 被「机器坐筹」误读，5 分钟后两波砸给拉升、锚后 ~6.9×；信号页已加 ⚙️机器钱包图标记同窗落地）：流通小时「在场流通占比」被小分母放大、机器占总供应比例小（0x2ee9 流通 13.7%×35%≈总供应 4.8%）垄断名不副实砸不深——**arb_bot_holdings 加流通腿：chip.circSupplyPct <16.5（FP22 同线）豁免放行**；四窗验证（v164 热窗 419 命中行 metadata 真值+182 replay 老三窗 v159/v155/v145 现存真身 14 命中）：深跌分离稳健——放回面（流通<16.5）288 行前向 **0 票 ≤−30%**（最差 −26.9%）vs 保留面 130 行 15 票深跌；右尾集中热窗（放回面 ≥+100% 9 行全在 v164）；期权结构知情：冷窗放回面 9 行 ret30 全负 0 右尾=损耗面、期望靠 0x2ee9 单票撑（纯成交面 31 行约打平）；敏感性线 10/12 丢右尾（0x2ee9@14.5/Username123@16.1）；null=流通证据缺席不豁免保持拦（FP33 豁免 fail-closed 惯例）；无灰度键（四窗验证已毕用户直接裁定立法，FP22 流通腿同款先例）；台账 T198b）；FP35=T205 活跃度阶段前提+尾部接刀量腿（2026-11-21 金狗 GWC 0xb71209cb…7777 复活拉回误杀案——死盘 56min→0.84B 真金复活→4 笔尘埃卖 0.164B 在空簿打出 -6% 被 tail_dip_knife+act_low 双拦，锚后 +932% 毕业；用户两原则：①活跃度拦截的价值在「火过一段时间后 low=流动性失去」，前期（未火过）不该管——**act low 家族加阶段前提 isColdStage(athVsLaunchPct)=锚前 ATH<80（FP27 同线，共享线 act-stage.js）时 low 五臂让位**（ultra 刻意不受影响=协同出货是当下事实非静默语义；ath null=照拦 fail-closed；灰度键 buyPointCheck.factorCheck.actStageColdExempt 缺省 false）；②量极少的跌不是从高点下来的——**tail_dip_knife 加必要腿锚前 30s 卖额≥0.3B**（TAIL_KNIFE_MIN_DIP_SELL_BNB，CD401 像样卖压同线；灰度键 buyPointCheck.factorCheck.tailDipVolumeLeg 缺省 false；win30 缺席=臂不触发）。同原则贯通 AF1 reject_low 与 cheat 分级门 E 通道（cheatCheck.gate.actStageColdExempt，CheatCheckService/cheat-grade 侧）——低活跃票的最终守门员是 cheat E 通道，不贯通则 FP/AF1 放行的 low 票死在下游（新 snapshot 键 cheat derived.athVsLaunchPct 地板锚）。三窗面（bt-v164/159/155）：act 语义拒绝 2054 票 ATH<80 带右尾 8.7%/死 63% vs ≥80 带 6.5%/71%（未火过带全面更肥；金狗 30 票 9 票 ≥100% 右尾死于此面）；量轴：td+act 双拦∧卖<0.3∧ATH<80=149 票右尾 9.4%/死 44% 全场最肥（纯 td∧卖<0.3 131 票 4.6%=量腿单独放行价值一般、与阶段前提交集才是肥面=空簿漂移让 act 与 tail_dip 同时误命中的同源误读）；台账金狗 JG-15+交易 T205）；FP34=JG-6c 豁免族扩两臂（2026-11-21 用户裁定「只豁免 tail_dip_knife + tail_no_buyer_pressure」：983 票全集首拦行伴随臂实证两臂互为同域围堵主力[130 张重叠/tail_no_buyer 伴随 16 张在 JG6 面]，lifecycle 两臂拦截极准[42 张仅 2 右尾]不进豁免族、act 族不进[首拦行零伴随命中只挡加仓路径]；灰度键/九腿形状/null 语义同 FP33 不变；留痕新增 verdict.tailNoBuyerExempt+trace.tailNoBuyerExempt）；FP33=JG6 tail_dip 有机盘豁免（2026-11-21 金狗 쿠우타 0xc0e896dd…7777 案——金狗集合 30 票 25 拦引出「因子门合理性」专项：T182 尾部接刀臂 w1003 被拦 375 票里右尾 9%（32 票 ≥+100%、金狗 6 张全头部）真实存在但流量筹码轴（trendFactors AUC 扫描）与做市商痕迹轴（cheatDerived AUC 扫描）双双分离不足（最佳单键 AUC 0.73、组合后右尾覆盖 60-78% 必然带 26-46% 主体误伤、命中主体一半死透）→ 用户五轮肉眼精化迭代出「有机盘豁免」形状：**tail_dip_knife 命中时九腿全真豁免放行**（washPairCount=0 无对敲〔null=零对敲与 0 同判〕∧ noBuySellPct<10 无 insider 抛货 ∧ holderHHI<0.2 筹码分散 ∧ totalBuyBnb∈[3,8] 量级带〔**上界 8=零损失强腿**——右尾 10 票全 ≤7.6B、巨量主体 22 张被滤=「量特别多注意力释放完毕」用户判据〕∧ routerEntryBuyPct≥60 散户通道 ∧ top1BuyPct<15 无大户主导 ∧ sameBlockHoldCircPct≤60 无捆绑持仓〔cd 口径替代 FA bundleClusterHoldCircPct——Eagle 反例 83.2%/쿠우타 53.1%/SI 20.5%〕∧ famousTraces.groupBuyBnb≥0.1 famous 参与〔**杠杆最大腿**——损耗面 w1019 10→2/w1012 10→6/w1003 主体无一 ≥30% 峰全死透止损干净；放弃的 3 张全在 +103~208% 低段、保住的 5 张全 ≥+494% 头部〕∧ famousCohortMaxWallets≤3 famous 无重跟单〔kroea 反例=4 vs 쿠우타=3〕）；**三窗跨验（w1003 bt-v164/w1019 bt-v159/w1012 bt-v155——w1103 实验早于 T182 上线无拒行）**：右尾 5（+494~+1030%）/损耗 21（其中中国奶娃/地鼠有 cheat 拉黑白名单+清仓联动快刀、4 张 40-77% 中间带）=期权结构（平时小额损耗换行情日爆发，粗估 0.2B/票 30% 兑现三窗净 +1.5B）；AF1 门链验证：28 张命中 27 张 act=mid/high 全过（T182 触发域=急跌中有成交天然不 low，AF1 与本形状正交）；门链时序验证：右尾 5/5 首个纯 tail_dip 行在场豁免即成交（洛天依首行 big_buy_defer 双臂、45s 推迟窗后 11:33 纯行）；「其他臂兜底损耗」否证（libido/持枪仓鼠 fam_low_exit 命中晚于首买 1 分钟=时序错开先买后被砸）；「距 famous 末卖」不可成腿（损耗组 1~57s 与正例组 55~59s 同分布——libido 的 famous 是砸盘主角/쿠우타 是 8% 小配角，盘面锚不可分）；灰度键 buyPointCheck.factorCheck.tailDipOrganicExempt **缺省 false=关**（enableTailDipExempt opts 透传）；null 语义=豁免证据缺席不豁免保持拦（宁拦不冒充，各腿 typeof 校验）；**新 snapshot 键 famousCohortMaxWallets**（famous 任一买块内非 famous 独立买钱包数 max——人头口径与 famousFollowBnb 金额口径刻意分开）；台账 JG-6（金狗）+交易台账 FP33）；FP32=T201 大户推迟臂 big_buy_defer（2026-11-20 행복의 날개 0x7b0c9b1b…7777 案引出——用户裁定「放到因子过滤模块后，才能支持比较复杂的策略（后续的改进）」选 A 形态迁移：ladder v34 G2 大户推迟门自条件串整段迁入本模块，T180/FP17 同款迁移先例；判定线与条件串时代逐字一致（≥0.79 档→首笔交易+45s、≥1 档→60s、深破<−10 豁免），键源 buyDerived.launchDefer 三锚=FA launchBigBuyBnb（0.19 线+T172/T173 同块等额合并镜像）/sinceFirstTradeSec（T149 首笔可靠买价锚镜像）/launchMinVsFloorPct（T145 锚窗版直传）；键缺席不评=放行（launchSquad 同约定）；⚠消耗语义变化（用户知情）：FP 拒=fire 已消耗 maxTriggers+T110 桶，推迟窗近触发现在落行留痕可定位（此前 condition 层零留痕——本案排查需逐 tick 手工重放条件串才能定位即此痛点）；台账 T201）；FP31=fam_holding_thin 中等跟单豁免（2026-11-20 bt-v163 对拍 5 张方差票引出 famous 跟单研究——YC 案 roster 漂移误拦暴露 thin 分支、用户假设「不怕 famous 砸盘怕跟单卖压」四窗 98 票 famous 在场票真重放验证：宽定义〔首买后全窗非 fam 买〕fam<0.2∧跟单≥1.5 唯一负组表面支持，但用户裁定**slot 级窄定义**〔同 slot+2 内非 fam 买，block 差∈[0,2]≈2.25s〕归因更干净——宽定义把远端独立买入错归因〔蚊脑 0x..宽 3.39B 窄仅 0.002B〕；窄定义下 fam<0.2 域呈 **U 型非单调**：零响应 <0.05B 5 票 win20%〔对倒无人问津〕/中等响应 [0.05,0.2) 7 票 **win71% 最好带**〔有机热度〕/重跟单 ≥0.2 13 票 win31%〔泡沫〕；fam≥0.3 大买域跟单再重也正〔29 票 Σ+2.07 memes/PIKACAT 在此〕=「不怕 famous 砸除非买很大」半句成立；famous 老仓〔首买距锚>180s〕17 票 win82% 最稳；用户裁定「中等跟单 0.05~0.2 可以先豁免」——thin 分支〔soldRatio<0.7∧totalBuy<3∧wallets>0〕命中且 famousFollowBnb∈[0.05,0.2) → 豁免放行 branch=fam_holding_thin_exempt_follow；**新 snapshot 键 famousFollowBnb**〔famousTraces 同源：群体首买 block 起 3 slot 内非 fam BUY 合计；首买 block 缺失→null 豁免证据缺席不豁免保持拦宁拦不冒充〕；thin 四窗成交面仅 3 票存在感极低=本豁免主要价值在前瞻保护+YC 类 roster 漂移误拦的减害；豁免带两端外〔<0.05 零响应/≥0.2 泡沫〕照拦；台账 T200；FP30=机器持筹垄断臂（2026-11-20 用户裁定「arbBot 持仓占比直接落因子门」：arbBot 组净持筹占在场流通 ≥30%〔D3.35 Σ正净分母；snapshot 注入钱包集（GMGN 画像 arbitrager/sandwich_bot/wash_trader 并集）service 进程启动预加载静态快照——**信号路径零查库**〕→ 拒 arb_bot_holdings——「机器坐着筹码」存量口径死盘：套利/三明治/洗盘机器组合计坐掉三成在场流通=无有机持有人纯机器互吃；**流量轴结构性失明的补集**——机器买完停止买入后流量降回 11~18% 但筹码坐着（0x788fd8a9 流 11%/持 45%、0x64ed2dab 流 9%/持 61% 类形状只有本口径可见）；案源链=0x4fe71b 庄 55s 脉冲案引出用户洞察「不能光看参与者，得看买入点位的持仓比例」——持仓口径把流量同形的赢/输分开（28ad top1 29%/正持人 8 筹码摊开 vs 死盘 top1 36~76%/正持人 3~7 坐着等接盘）；四窗跨验〔w1003 热 v162/w1019 中 v158/w1012 中 v150/w1103 冷 v145〕23 票 6 胜净 −0.23 **四窗全负**（−0.15/−0.04/−0.01/−0.03）零大赢误伤（28ad arb 持 24%/ba5e 0% 天然门外=与流量版 r60/arbBot 流量轴的本质差异）；线值 30=四窗校准（10~30% 带 +1.93 正不带中间带）；净额可负（组清仓离场恒放行）/null 容缺不拦〔钱包集未注入/wallets 空〕/空集 fail-open 臂钝化；同轮发现存档（memory router-entry-gate-not-viable）：流量版 arbBot≥20% 18 票 −0.29 四窗全负（攒批并入本臂域）、arbBot 流量 (0,5%)=全场最优带（正向倾斜候选勿拦）、画像占比/gmgnUser 占比=有梯度无负袋（28ad 永在大头格=人群质量轴负端不可拦的结构性天花板）；台账 T198；FP29=分仓出货残局盘臂（2026-11-20 CI 0xf818ac2c/MOLLY 0xd657ad14 工厂流水线死盘取证立法——用户点「味道很像」深查出同一生态：CI creator 0x6ce58d1f 三天发 92 票的 flap 工厂、MOLLY 出货户 0x04d7cae5 买 0.246 卖 1.321（筹码全来自 creator 链上 transfer 分仓）+ 三胞胎等额同块对倒 0.247×3 + 真实外部买方=0，引擎买入后 90s 断流 stallClose 离场 −26%/−33%；用户裁定立法「这个需要立一个门……放到活跃度检测这个环节，或者在因子过滤环节拦住也行」→ 研究三轮收敛（等额簇/self-wash 无分离力否证、「同步卖出」腿买点不可见结构性不可用）→ **落 FP 因子门（纯代码数值臂，挂点=门链最前省 Jev+零判读模糊，CD400 先例路线）**：**oversellBnb≥0.5B（超卖钱包合计——单钱包卖 ≥0.3B ∧ 卖>买×1.5=curve 外筹码来源账户，transfer 分仓在买卖账本上的唯一可见指纹）∧ anchorWalletN≤12（锚窗独立钱包数=微型盘无真实参与者群体）→ 拒 oversell_residual**——「活跃度是自产的」：分仓账户在出货+盘面参与者极少，对倒制造的假活跃骗过 act 门。四窗跨窗验证〔w1003 热 v162/w1019 中 v158/w1012 中 v150/w1103 冷 v145〕**9 票全负零正票 Σ−0.147**（MOLLY −0.0654/ZEC −0.0627/OOC 超卖最重 1.44B/BI 1.20B/nissan/岳不群 OOC ZEC calico FROGE FLOW 平），与 FP26/27/28 命中面零重叠净增量 8~9 票（MOLLY 或被 FP28 先拦）；**两腿缺一不可=组合分离**：超卖单腿 92 票 Σ+0.71 正（creator 预留筹码兑现遍地——Tiltpad +0.246/ASTER +0.15/PIKACAT +0.28 正票都有「买 0.00 卖 0.3」钱包）、钱包≤10 单腿 114 票 Σ+1.21 正（小盘本身非空头信号）、合取才全负；敏感性：钱包 12→14 翻正（Σ+0.047，13/14 钱包票有真实参与者群——**钱包 ≤12 是硬腿**）、量线 0.4 引 2 正票 Σ0.023/0.6 丢 4 票=0.5 最优带；同轮否证勿重跑：**等额同块买入簇**（56 票 26 正 Σ+1.35——GMGN 跟单生态常态，memes +1.43 即 7 钱包等额 0.11 跟单）/ **self-wash 同钱包先卖后买**（11 票 3 正 Σ+0.29）均无分离力不可立法；**「同步卖出」维度买点不可见**（三胞胎 07:32:01 才同块卖、买点 07:31:54 看不到——只能做卖出侧信号 T161/T167 同族，买点门结构性用不了）；**CI 型（纯对倒无 transfer 超卖）不在域内=知情缺口**（CI oversell=0：creator 0.625/0.497=1.26 倍、对倒手 0.889/1.004=0.88 倍均真实买卖闭环）待 creator 维度（连环发币工厂指纹）另案研究；新 snapshot 键 oversellBnb/oversellerN/anchorWalletN（aggregateWallets per-wallet 买/卖账本剔路由，两处常量 BP_OVERSELL_WALLET_MIN_BNB=0.3/BP_OVERSELL_BUY_RATIO=1.5 提取口径线在 snapshot 侧、门线 0.5/12 在臂侧）；null 容缺不触发〔宁漏不冒充〕；台账 T197；FP28=早窗启动失败死盘臂（2026-11-20 bt-v162〔d29420e7 10-03~05 48h sender 完备热窗首测〕因子分析立法，用户看 43 票信号页后裁定「改成 7 秒吧，然后落吧」：**athVsLaunchPct<40（开盘以来从没拉起来过——FP18 域〔ath≥40「涨过又崩」〕的镜像盲区）∧ tokenAgeSec<90（早窗开盘段）∧ nearTail7BuyN≤2（锚前最后 7s 买入笔数——买点此刻尾段没人买）→ 拒 launch_fail_dead**——「启动失败死盘」：开盘一分半内 ATH 没超过 40%、买点时刻尾 7 秒至多 2 笔买入、卖单寥寥（selN 大多 1~4=FP26 的 selN≥5 卖压带够不着）——买入后直接断流出场。四窗跨窗验证〔w1003 热 v162/w1019 中 v158/w1012 中 v150/w1103 冷 v145，全部 sender 完备窗〕**43 票胜 8 净 −0.631 四窗全负**（−0.312/−0.087/−0.069/−0.164），误伤面 8 张正票全部 ≤+0.043 零大赢（最大 Bramble +0.043/Missy +0.0405/车水马龙 +0.039）；**t5N 腿是分离关键**：去掉该腿（仅 ath<40∧age<90）四窗合计 +0.70 正——同样低 ATH 早龄但尾段买力 ≥3 的票是「正在启动」的好票，三腿合取=「启动失败」的精确定义；**7s 窗取代 5s 窗=用户裁定**（Missy 0x89aa…7777 实证：尾 5s 0 笔但 t-6s 三笔真实买力恰在格外=5s 窗边界效应，6/7s 窗=3 笔即救出 +0.0405；唐三角 0x5be3…7777 对照 [2,2,2] 三窗同值=真死盘救不回；凑凑 0xb921…7777 同款边界票 t-6s 有 0.49B 买力）；**新 snapshot 键 nearTail7BuyN**（锚前 7s 买入笔数，行数口径与 nearTail5 族同构并存——5s 族仍是 BP 题面判读原料题集不 bump，7s 单键仅本臂消费）；案源亏票：Maggie −0.068/MOLLY −0.065/小团子 −0.046〔热窗〕、Ardot −0.045〔冷窗〕、小克劳德 −0.040/AU −0.039〔中温〕全带 exit=stall:almost；与 FP18 正交=域互补（涨过又崩 vs 从没涨起）、与 FP26 正交=卖压带外（selN 无要求）、act 门外（AF 常判 high/mid 有流量）；挂 FP26 后同「尾段买力」族相邻（FP26 更具体的卖压证据先认领）；null 容缺不触发〔宁漏不冒充〕；同轮否证勿重跑：W3 未收复深跌热窗版〔三窗大翻正 w1103 +1.58〕、W4 单庄轻出货〔三窗翻正〕、W2 FP27 域外 bhs 带〔混合〕、W5 t5N≤2∧轻卖压带〔w1012 +0.089 翻正攒批〕）；FP27=大户静默卸货臂（2026-11-19 bt-v158 因子分析续挖立法，用户裁定「先落吧」：bigHolderSellBnb60∈[0.1,0.3)〔top5 正净持仓者 60s 轻量出货带——锚窗全量 ticks 算 per-wallet 净 token 持仓〔买加卖减、剔 9 址聚合路由伪钱包〕取正净 top5，**清仓离场者净 ≤0 自动出局**=本键天然只量在场持有者〕∧ athVsLaunchPct<80〔票还没走完一轮大周期〕→ 拒 holder_quiet_unload——「上升/中途庄提前离场」：还持有大量筹码的人在偷偷卖而生命周期尚未走完，此时出货=阴跌抽血前兆非兑现；三窗重放〔w1019/w1012/w1103〕**21 票胜 5 净 −0.374 三窗全负**（w1019 −0.250〔9 票含 Tự do −0.074/大小姐 −0.070〕/w1012 −0.100/w1103 −0.024），误伤面仅 5 张全部 ≤+0.03〔最大天狗 +0.029/水军 +0.026/Doki +0.0096〕零大赢票；与 FP16/FP25〔ath≥100 走完一轮残局门〕互补=**生命周期两方向闭环**（ATH<80 途中离场 vs ≥100 走完残局）；**⚠上界 0.3 必须=非单调实证**：bhs≥0.3 重出货三窗反而 +0.30 正——重砸=换手完成有人接走〔ASTER 类深砸重启形状〕，轻出货 0.1~0.3 才是抽血；ath<80 单独三窗 +5.13 正=分离来自组合非 ath 腿；**famous/聪明钱不合并**〔2026-11-19 三口径对拍否证：top5∪famous(37址)∪smartmoney(158址) 独有增量三窗净 +1.44 伤——memes famous 卖 0.35 仍 +142% 一票否决、CMC sm 卖 0.31 仍 +17%；名单钱包「在场重仓持有」已在 top5 隐式覆盖、已边卖边走〔top5=0〕的裸卖出额无分离力——现有 famous 门族全带形状腿〔FP10 全清+低价域/FP9 波内占比/FP11 快闪〕正因如此，维持纯结构口径〕；与 FP26 命中面重叠〔大小姐/라이언断流族〕→ 挂 FP26 后=断流预测器先认领、本臂接住非 FP26 的出货票；键源 buyDerived.bigHolderSellBnb60+athVsLaunchPct 现成键零新增；null 容缺不触发〔宁漏不冒充〕）；FP26=尾段买力枯竭+卖压在场臂（2026-11-19 bt-v158〔7ae8e398 win1019 48h 全门链〕交易数据因子分析立法——用户确认形状「30 秒内的活跃度相当部分被卖出掌控，买入又偏弱」+裁定落 FP26：win30 卖单 ≥5 笔〔流量被卖方掌控〕∧ 尾 5s 买入 ≤1 笔〔买点此刻接盘的人已经走了〕→ 拒 tail_no_buyer_pressure——「卖压驱动的假活跃」死盘：卖单滚动维持吞吐 4~5B/min〔act 族 L1~L5「吞吐死寂 <1B/min」线结构性失明——方向性信息无消费者〕、买方缺席，买入后唯一流动性来源=新买家进场而尾段明示不在场；三窗重放〔w1019 bt-v158/w1012 bt-v150/w1103 bt-v145，273 成交票〕**20 票 0 胜 17 负 2 平净 −0.44**，w1019 命中 8 票含该窗前两大亏〔大小姐 0x1ec898…7777 −0.0699/吕吕 0xe8cb59…7777 −0.0693〕且 8/8 全部断流出场〔stallClose〕；阈值敏感性 selN=5 最优〔4 引入 3 张赢票/8 丢命中面〕；sbw 腿可省〔sbw=burst 子集仅 1 票 −0.018 也负——纯数值版无前视问题可直接挂最前门〕；与 CD414（重砸盘 15 钱包/2B/净−1.5）正交=互斥序在 cd414 后重砸盘码先认领、本臂管线外轻量阴跌；与 FP18（进行时崩塌 chg5/chg30 双负）正交=不限动量管「跌完仍无人接」〔命中面 FP18 形状仅 5/20〕；BP74「买入力在场豁免」〔尾10s 买≥3∧0.1B 放行〕的纯代码反向镜像——题面判读 Jev 未稳定执行〔BP61 铁律又一支〕；边缘命中票阿峰理论 0x0524…57777〔开盘收割余波型：净流 +0.44 但尾 5s 仅 1 笔买、unrec −9.71 恰浅于已否证 A1 臂 −10 线从缝里漏过被本臂接住〕；否证面勿重跑：D1 尾10s卖钱包≥2∧win30卖≥7 三窗全伤〔w1103 +1.62〕、A2/A3 未收复深跌族 win1012/1103 翻坏、sbw 数值代理 burst5Bnb<0.3 分布重叠不可行；键源 buyDerived.activity.nearTail5BuyN+win[30].sellN〔纯现成键零新增 snapshot 键〕；null 容缺不触发〔宁漏不冒充〕）；FP25=T192 大周期卖压残局臂（2026-11-19 bt-v156 0x54e33173…7777 案，用户裁定「这个不是 burst，但从我的角度也应该被拦」+「这种小反弹在代币尾声状态应该都起不来」：走完一轮 ath124.4%/总额15.67B 的票 32s 静默后卖单砸簇〔簇卖占 58.7%/0.49B，+10s 4 钱包同秒卖 0.338B〕+17s 双买反弹，ladder 腿恰在反弹瞬间 fire〔chg5 +7.91 废 FP18「进行时」两腿刀〕→ 买入 90s 断流 almost 延长档平手出局 −0.0034。FP16 六腿里总额/ath/静默/波买全过、卡在 D3.67 波锚 null——按笔数最密 5s 窗被卖簇劫持窗内零 BUY → sinceWaveEnd 无法计算 → 波近锚腿证据缺席 fail-open〔FP16 与 CD401 的簇键/D3.67 波键两族口径混用结构性缝〕。臂=FP16 同主干〔ath≥100∧总额≥11∧静默≥30s∧深破豁免<−10 全复用〕+CD407 最大流量簇两腿〔卖占比≥50∧卖额≥0.3=CD401 同线〕+簇贴近锚〔**新 snapshot 键 burstSecSinceSegEnd**=簇末行距窗末秒，D3.67 波锚卖簇劫持形状结构性 null 本键以簇自身末行定位〕→ 拒 lifecycle_sell_residual；买入涌入归 FP16、卖出砸出归本臂两臂对称分工不修波定位器；今晨双门 FP21〔posH=22<25 户数腿失〕/FP22〔HHI=0.126≥0.10 集中度腿失〕均差一点且均系筹码维度非生命周期维度天然不管此形）；FP24=T191 FP16 总额线降线 15→11（chibi 0x854d4f2f…7777 案：总额 11.5295<15 漏面，用户裁定「接受这个误伤」案源锚定取整；T∈[10,11.5] 两窗拦面全同=带内数据等价；深破豁免腿不动两张真重启票正确放行）；FP23=T190 相邻双块捆绑砸盘尾承接臂（2026-11-19 bt-v156 0x2b63c82e…7777 ASCEND「大量捆绑砸盘尾声票」案立法，用户选线 CD403 卖方 ≥8 只拦极端+追裁定「偏前期」案特性（后期代币下跌段连续两 slot 砸盘 8 个=正常市场化抛售不拦，注意误伤）：**前期域 票龄≤600s** ∧ dump2Block 卖方≥8 ∧ 合并卖额≥0.5B ∧ 跌幅≤-10% ∧ 距锚≤60s ∧ 承接比<0.3 → 拒 dump_pair_low_absorption〔CD403 单块 ≥0.5B 达标口径对跨两块分摊捆绑砸盘结构性失明的补集；BP78 总额≥20B 豁免照抄；三窗重放拦本案 1 票全负零误伤、AZ 案票 0x397a 五卖方用户知情漏〕；键源 buyDerived.dump2Block+tokenAgeSec——sellers 剔路由/dropPct 含 outlier 事实口径/followBuyBnb 已剔 BP85 闪进闪出）；FP22=T188 持仓均等作弊仓臂（筹码结构维度二连——2026-11-19 用户裁定「HHI 这么低是作弊票的概率比较高」「这一窗算是持仓均等异常的作弊仓，没有明显误伤，可以落」+同日二修流通腿「只控流动筹码比例高一些的——『不对劲』这种我还想救一救」线值三裁取 16.5：HHI<0.10 ∧ 流通≥16.5 → 拒 even_split_crew 团伙分仓已派发指纹〔四窗验证：拦 11 票 −0.252 大亏全拦〔0x531d/CEPE/DND/低电量/치이카와/Burn〕/救 16 票 +0.473 大肉全保〔不对劲 +131/猫厨师 +55/프론티어 +38/大美 +24〕；键源 cheat-snapshot holderHHI+circSupplyPct→buyDerived.chip；HHI=Σ份额² 对尾部尘埃免疫与基尼互补〕；FP21=T187 持有者打散臂（筹码结构维度立法——2026-11-19 用户裁定「代币已经交易了一段时间，参与者比较多，筹码已经完全打乱形不成主力了」+「通过 top1-2 的集中度把薄肌俱乐部救回来」+「落到因子过滤模块即可」：正净持有者 ≥25 ∧ top1-2 集中度不足 → 拒 holder_scatter，豁免=top1HoldCircPct≥45 ∨ top1Top2HoldCircPct≥60（有主力承接在场——两窗 bt-v155/156 全成交面 16 票 −0.30 止血/误伤 3 正票 +0.109 用户知情接受〔雅迪X5 0x0c959153 realPct+24 但闪跌闪拉真实交易吃不到点位〕；键源 buyDerived.chip〔CD 锚窗口径 posHolderCount/holdingsProfile circPct，D3.35 在场流通分母〕；两窗豁免臂零触发=纯前瞻保护，薄肌 0x51a17dda h=19 天然不进门）；FP20=T167d FP10 豁免换轨：末卖后在外流通谷值≤9%（T167c 10s 冷却线随退役——距锚随时间过线=多信号自愈 bt-v154 实证仅推迟 4s；谷值只随真实卖回下降，出清更深=语义自洽），0x6075 苏琳案二修；FP19=T167c FP10 豁免最短冷却（破发豁免须距 famous 末卖 ≥10s——末卖数秒内深破=砸落进行时非清场完成，0x6075 苏琳案四张真空接刀 −0.149 止血、28ad dist=16s 精确保留豁免，10s 取线留 6s 余量防同型票 dist 浮动误杀 +1.4 级尾部）；FP18=T182 尾部接刀臂（域内崩塌进行时不接刀：拉高过+回低位 ∧ chg5<-5 ∧ chg30<-5 → 拒 tail_dip_knife，bt-v147 0x51d9e360…7777 案研究立法——域腿不可去掉，对照组接刀是肥尾机会）；FP17=T180 首两波大部队×高占比（wave≥8 ∧ dom≥30 不买，0x17b09420…7777 案；首落 ladder v32 后同日用户裁定迁移本模块「放到因子过滤模块吧，不要放到信号触发模块了」——键源 buyDerived.launchSquad 两锚）；FP16=大周期 burst 残局（走过一轮+burst 不买，bt-v147 瓦尔哈案）；FP15=T174b burst 弱波大户合并口径（同块∨同额并为一个钱包，M4GA 案）；T175 N 升格臂同日证伪撤回（见 enableCheatArms 段注释）
 // FP62=T289 上涨腿「涨幅不平衡」臂 spike_end_entry（买点是腿的最后一跳：买入前最后 3 秒完成的涨幅占当前上涨腿涨幅
 //   ≥50%）——显式激活臂（ACTIVATION_ONLY）；激活方=unfired（2026-12-02 用户裁定「激活」「持续上涨臂 不在这里改」）
 // FP65=T294 最后一分钟买入多为超小额·靠尘埃单凑够（2026-12-02 用户看完 T293 小集合对拍后裁定「「只靠尘买单凑笔数」那这个情况
@@ -110,167 +80,7 @@ const FACTOR_PREBUY_VERSION = 'FP144'; // FP144=2026-12-21 用户裁定行为等
 //   ——第二条叠在第一条上为负（按用户裁定两条都已落；是否撤第二条待用户看完数据裁定）。
 
 
-// ── FP10 famous 低价全清冷却臂（2026-11-17 btv140 复审 BP-T055 Muuchan
-//    `0x20574150…7777`/BP-T056 MUCHAN `0x6ac55462…7777` 两信号页案，用户裁定原话
-//    「famous 低价全清之后，立马接盘，不是个好策略。famous 低点位卖出，后续一般来讲
-//    就跟着砸盘。至少冷却一段时间再说」）——案形取证（182 famousTraces 重放）：
-//    T055=famous 0xfb4e…3953 t+93s 买 0.2878B（+39% 入场）→ t+115s 砸 0.2642B
-//    （卖在 +21.2%，hold 22s，残仓 0.024）→ 17s 后我们接盘 → 15min −22.3%；T056=
-//    famous 0xb4e1e5 t+236s 买 0.2815B（+16%）→ t+266s 全清 0.2802B（卖在 +21%，
-//    hold 30s）→ 8s 后接盘 → 5min −16.8%。既有 famous 臂全失明：FP3 二法占卖 ≥20
-//    不达（8%/14.3%）+一法要自卖比 <0.7（已清完）、FP8b 要 ath≥100+chg30≤−20
-//    （ath 62/39、chg30 −10 双出线）、FP9 要 burst 波语境（非静默后波）。判据五腿
-//    （键源 famousTraces 群体退出四键——T167 新直供）：像样参与（群体买 ≥0.2B 绝对额
-//    **刻意不用占比门**——T055 占买仅 6.7% 出线，0.2 级=大户参与族同线）∧ 全清
-//    （自卖比 ≥0.9 FP8b 同线 ∧ 在场残仓 ≤0.05B BP70 尘埃残仓线）∧ 卖在低价域
-//    （末笔卖价较地板发行价 ≤+40%=near_launch 上界，T161 域/位置门 40 同线）∧
-//    冷却未满（末笔 famous 卖距锚 ≤120s=「立马接盘」；窗外=冷却完成照常放行）→
-//    拒 fam_low_exit_cooldown。127 票边际扫描（对照现行 FP 门放行面 27 famous 票）：
-//    拦 4 票净 −0.047——T055 −0.042/T107 漏洞獵人 −0.020 止血 + T029 +0.009/T056
-//    +0.006 两张小正票误伤（T056 fwd15m −16.8%=用户「跟着砸盘」点名票本身）；
-//    gap 分布全 ≤25s、60/120/300 窗等效取 120；Xilo/小微/食蟹猴（自卖比 0.81~0.83
-//    未全清）刻意不拦 ──
-/** FP10 像样参与绝对额下限（BNB）：≥0.2（PVP 0.2 级/FP 大户参与族同线；占比门弃用） */
-const FAM_LOW_EXIT_MIN_BUY_BNB = 0.2;
-/** FP10 全清线①：自卖比 ≥0.9（FP8b FAM_HARVEST_MIN_SOLD_RATIO 同线） */
-const FAM_LOW_EXIT_MIN_SOLD_RATIO = 0.9;
-/** FP10 全清线②：在场残仓 ≤0.05 BNB（BP70 尘埃残仓线——T055 残 0.0236/T056 0.0012） */
-const FAM_LOW_EXIT_MAX_PRESENCE_BNB = 0.05;
-/** FP10 低价域线：末笔卖价较地板发行价 ≤+40%（near_launch 上界，T161 域同线） */
-const FAM_LOW_EXIT_MAX_VS_PCT = 40;
-/** FP10 冷却窗：末笔 famous 卖距锚 ≤120s 内不接盘（「至少冷却一段时间」） */
-const FAM_LOW_EXIT_COOLDOWN_SEC = 120;
-/** FP10 破发豁免线（T167b，2026-11-17 bt-v143 28ad 案用户裁定「famous 买入后破发豁免
- *  ——破发意味着这个 famous 带来的流量已经基本清场了，之后这一波起来基本不受影响」；
- *  破发锚=盘面跌破 famous 买入价）：群体首买后盘面最低较 famous 加权成本深破 ≥20% →
- *  豁免不拦。定标：28ad 破深 28.8 vs 现行 FP10 四命中票全 ≤14.3（T029 14.3/T055 13.1/
- *  T056 12.4/T107 4.4）分离带 14.5pp 取中偏保守 20；「末卖价低于成本」口径刻意不用
- *  （T055 sellBreach 13.1 ≈ 28ad 11.5 分不开，182 对拍实证）；null 不豁免宁拦不冒充 */
-const FAM_LOW_EXIT_BREACH_EXEMPT_PCT = 20;
-/** FP10 豁免在外流通谷值线（T167d，2026-11-19 0x6075 苏琳案二修，用户裁定原话
- *  「famous卖出后，最低的在外流通量还剩多少。如果没有多少了，代表抛压彻底清除，
- *  之后的流量算是新一波，所以就可以豁免」）：豁免须末卖后在外流通谷值 ≤9%当时流通
- *  （Σ(BUY−SELL) token 的末卖后最小值÷谷值时刻曲线累计流出）。替代同日 T167c 的
- *  10s 冷却线（距锚随时间单调过线=多信号自愈，bt-v154 端到端实证 0x6075 仅推迟 4s
- *  未阻止成交；谷值只随真实卖回下降，出清更深=语义自洽方向）。定标：豁免面 11 票
- *  谷值分布 8baf 0.0/28ad 2.9/c2af 5.3/d23b 8.5 全正 Σ+1.469 vs 0x6075 10.0/e15f
- *  11.7/f63f 11.7/f73e 11.9/ee83 18.5/0c90 19.0/a035 40.3（6 负 Σ−0.171+1 正
- *  误伤 +0.007）——线取 d23b 8.5 与 0x6075 10.0 gap 中点 9；净止血 +0.164、
- *  28ad 余量 3 倍（2.9 对 9）。null（无 famous 卖行/末卖后零 tick）不豁免宁拦。 */
-const FAM_LOW_EXIT_TROUGH_EXEMPT_MAX_PCT = 9;
 
-// ── FP11 famous 早窗快闪双支臂（2026-11-17 bt-v141 复审用户点名两票立法：
-//    거침없이 0x288b3aad…7777（−0.0553 全窗最差）/ SI 0x13ccc4b9…7777（−0.0508
-//    最差 3），裁定原话「famous 非常早期就上车了，感觉基本无救」「直接立法直接拦吧，
-//    当然也看看有没有误伤」）——案形取证（182 famousTraces 重放）：거침없이=famous
-//    0xe1e3…9407 t+4s 买 0.23B（+8.7%）→ t+23s 卖清 0.248B（19 秒快闪）+0xef39…55s
-//    进 130s 清光，峰值 +33% 落在 +12s（峰=famous 自己打的），53h 尾态 −18%；SI=
-//    0xa83b…73 t+7s 买 0.749B（+25.9%）→ 36s 内卖 75%（0.564B）残仓 0.185 挂着，
-//    峰 +50%@+48s 买完即峰，尾态 −18%（cheat 原判 cheat 被 activity_high 豁免放行）。
-//    既有 famous 臂全失明：FP10 全清双线（卖比 0.9/残仓 0.05B）SI 双出线+거침없이
-//    距末卖 193032s 冷却窗外；FP8b 要 ath≥100（两案 69/48）；FP3 一法占卖 ≥20 不达。
-//    双支判据（前提三腿：极早入场（二修用户裁定收紧「这次先控极早入场——就是前
-//    几个顺位，或者前几秒入场」：首买 groupFirstBuyDt ≤10s ∨ 全盘 BUY 顺位
-//    groupFirstBuyRank ≤5；SI 0xe18f 同名票 67s/位 54 出前提放行）∧ 群买 ≥0.2B
-//    FP10 同线 ∧ 证据在场）：
-//    A 支（砸到一半+大额残仓挂剑）fam_early_flip_partial：自卖比 ≥0.7 ∧ 残仓比
-//      （presenceNet/groupBuy）≥0.15——famous 卖了大头但剩 ≥15% 残仓挂着，任何反弹
-//      都是它的出货机会（SI 0.247/Xilo 0.188/食蟹猴 0.186）；
-//    B 支（清仓走人连底仓不留）fam_early_flip_exit：在场净 ≤0.01B ∧ 自卖比 ≥1.0
-//      ——卖光还多卖了利润=纯粹过路收割，票对它已无价值（거침없이 1.111/富个鸟
-//      1.344/SI 同名票 1.623 全残仓 0）。
-//    btv141 54 成交票全量对拍（famous 早窗参与票 11 张）：双支拦 6 张全负 Σ−0.181
-//    零正票误伤；放行 5 张 famous 正票全自然出线（悲伤蛙残仓比 0.072/GIGA 0.041/
-//    情书 0.030/不对劲 0.076 全 <0.15 且残仓 >0.01；我画地为牢在场持有 1.07 卖比
-//    0.557=famous 仍在场非快闪）——残仓有无=「票还活着」的信号（famous 留底仓=
-//      还有参与利益），分离带：残仓比 0.072~0.186（线 0.15）/卖比 0.964~1.111
-//      （线 1.0）。知情代价（用户「看看有没有误伤」披露）：ladder 面不对劲早窗 13
-//    点（fwd5max +298%）中 B 支——事前视角与 거침없이 同形状不可分，且该批点在
-//    现行门链无成交（实际成交锚 famous 买 1.94B 残仓 0.148 不中臂）；富个鸟 2 点
-//    （fwd5max +21%）同。臂序挂 FP10 后（低价域+距锚 ≤120s 子集形状 FP10 码更具体
-//    先认领） ──
-/** FP11 极早入场·秒轴：famous 群体首买距票出生 ≤10s（两案 4s/7s、止血面 4~9s；用户裁定「这次先控极早入场——就是前几个顺位，或者前几秒入场」） */
-const FAM_EARLY_FLIP_EARLY_SEC = 10;
-/** FP11 极早入场·顺位轴：famous 群体首买=全盘第 ≤5 笔 BUY（SI 0x13cc 位 2/거침없이 位 2；慢速开盘票前 10s 无几笔交易的补充轴，两轴 ∨） */
-const FAM_EARLY_FLIP_EARLY_RANK = 5;
-/** FP11 像样参与绝对额下限（BNB）：≥0.2（FP10 FAM_LOW_EXIT_MIN_BUY_BNB 同线） */
-const FAM_EARLY_FLIP_MIN_BUY_BNB = 0.2;
-/** FP11 A 支自卖比线：≥0.7（大头已走；FP3 一法「自卖比 <0.7 还没卖」互补分界） */
-const FAM_EARLY_FLIP_A_MIN_SOLD_RATIO = 0.7;
-/** FP11 A 支残仓比线：presenceNet/groupBuy ≥0.15（拦面 0.186~0.247 vs 放行面 0.030~0.076） */
-const FAM_EARLY_FLIP_A_MIN_PRESENCE_RATIO = 0.15;
-/** FP11 B 支残仓绝对额线：在场净 ≤0.01B（清仓走人连底仓不留；BP63 netBnb≤0.005 同族取宽） */
-const FAM_EARLY_FLIP_B_MAX_PRESENCE_BNB = 0.01;
-/** FP11 B 支自卖比线：≥1.0（卖得比买得多=连利润全带走；放行面最高 0.964） */
-const FAM_EARLY_FLIP_B_MIN_SOLD_RATIO = 1.0;
-
-// ── FP18 尾部接刀臂（T182，2026-11-18 bt-v147 0x51d9e360…7777「选择」案触发的
-//    研究立法。用户直觉「活跃很久+深跌+性价比位买入应配不同卖出策略（见好就收/
-//    不涨快卖）」→ 卖出侧六模拟全否证（现状多卡+stallClose 已近最优：TP/timeout/
-//    极速止损在尾部组全输现状，负票 p50 137s 已快出局——亏损根源在买入侧）→ 起涨/
-//    死盘事前分离研究（5 实验 428 买点）落地本臂。规律=「尾部域接刀死、早期域
-//    接刀活」：买时 5s 动量 3/3 跨窗分离（死盘 p50=0.0% vs 起涨 +2.9%）；域内
-//    （拉高过 athVs≥40 ∧ 已回到触发线内 curVs≤28.5）∧ chg5<-5 ∧ chg30<-5（崩塌
-//    进行时非插针——dae106 chg30=-1.7 企稳插针 → mx+204/ep+88 被双腿正确放行）
-//    → 全量重放命中 43 票 epΣ=-276pp 全负（尾部 8 票 Σ-136/E 组 35 票 Σ-140；
-//    正票仅 7 张 +159.8pp 知情代价，最大 935d1464 +57.6）；跨窗 v141/v142/v147
-//    3/3 方向一致 + v149 同窗复验三重复现。**域腿是臂的灵魂**：对照组（早期/薄
-//    量票）无域接刀全量 epΣ=+295.7 肥尾在场（dae106 +88/40efb3 +86 深针=入场
-//    机会）——去掉域腿做全票通用门=砍早期肥尾（act-heat/volume-threshold 胜率
-//    否证族镜像）。null 容缺不拦（T143 哲学：拒方向证据缺席） ──
-/** FP18 域腿①：锚窗曾拉高 athVsLaunchPct ≥+40%（「活跃过一轮」——对照组早期票 p50=26 出线） */
-const TAIL_KNIFE_MIN_ATH_VS_PCT = 40;
-/** FP18 域腿②：现价已回到触发线内 currentVsLaunchPct ≤+28.5%（ladder v17+ 价格门/T133 统一门同线） */
-const TAIL_KNIFE_MAX_CUR_VS_PCT = 28.5;
-/** FP18 刀腿①：买点 5 秒急跌 chg5Pct <-5%（BP59 急跌进行时轴同语义） */
-const TAIL_KNIFE_MAX_CHG5_PCT = -5;
-/** FP18 刀腿②：30 秒同向 chg30Pct <-5%（崩塌进行时非插针——排除横盘中瞬间深针的 V 型反弹票） */
-const TAIL_KNIFE_MAX_CHG30_PCT = -5;
-/**
- * T205 量腿（fix②，2026-11-21 金狗 GWC 0xb71209cb…7777 案）：尾部接刀的「崩塌
- * 进行时」必须是**有量的跌**——锚前 30s 卖额 < 此线=空簿尘埃漂移非「从高点
- * 下来」（用户判据），不拦。CD401/CD403/T192「像样卖压」同线 0.3B。案源
- * GWC：56 分钟死盘上 4 笔尘埃卖共 0.164B 打出 -6%（chg5=chg10=chg30 全等
- * =30s 窗内唯一一组变价）触发本臂误拦，锚后 +932% 毕业；三窗面：卖<0.3B
- * 子面右尾 6.5-8.6%/死透 43-60%（≥0.5B 有量崩塌带 7.4%/67%），td+act 双拦
- * ∧卖<0.3∧ATH<80 的 GWC 类面 149 票右尾 9.4%/死透 44%=全场最肥。灰度键
- * buyPointCheck.factorCheck.tailDipVolumeLeg 缺省 false=关（enableTailDipVolumeLeg
- * opts 透传）；win30 卖额缺席=臂不触发（本臂 null 容缺同哲学）。
- */
-const TAIL_KNIFE_MIN_DIP_SELL_BNB = 0.3;
-
-/** FP39/FP40 深破豁免线（tail_dip_knife + tail_no_buyer_pressure 两臂共用）：
- *  launchMinVsFloorPct < 此值（锚窗滚动最低 vs 地板锚）→ 豁免不拦（一姐 0xfc23
- *  案用户裁定；FP16/FP25/FP32 深破豁免 G1 五连收线同线；
- *  null=豁免证据缺席不豁免保持拦） */
-const TAIL_KNIFE_BREAK_EXEMPT_VS_PCT = -10;
-
-// ── FP33/JG6 tail_dip 有机盘豁免线（2026-11-21 金狗 쿠우타 案三窗跨验线；
-//    全部 cd/famousTraces 自足键——不依赖 FA 因子，回测/实时同源）──
-const TAIL_DIP_EXEMPT_MIN_TOTAL_BUY_BNB = 3;      // 量级下界：火过（足量真实买入）
-const TAIL_DIP_EXEMPT_MAX_TOTAL_BUY_BNB = 8;      // 量级上界：巨量=注意力释放完毕（右尾 10 票全 ≤7.6B）
-const TAIL_DIP_EXEMPT_MAX_NO_BUY_SELL_PCT = 10;   // 只卖不买钱包占比（insider 抛货指纹）
-const TAIL_DIP_EXEMPT_MAX_HOLDER_HHI = 0.2;       // 正净持仓 HHI（筹码分散度）
-const TAIL_DIP_EXEMPT_MIN_ROUTER_ENTRY_PCT = 60;  // 聚合路由入口买入占比（散户通道）
-const TAIL_DIP_EXEMPT_MAX_TOP1_BUY_PCT = 15;      // 第一大买家买入占比（无大户主导）
-const TAIL_DIP_EXEMPT_MAX_SAME_BLOCK_HOLD_CIRC_PCT = 60; // 同块簇持仓占在场流通（捆绑持仓；Eagle 反例 83.2）
-const TAIL_DIP_EXEMPT_MIN_FAMOUS_GROUP_BUY_BNB = 0.1;    // famous 群体买入额（参与=自然流量背书）
-const TAIL_DIP_EXEMPT_MAX_FAMOUS_COHORT_WALLETS = 3;     // famous 同块跟单最大钱包数（kroea 反例=4）
-
-// ── FP6 famous 高控+砸落观察臂（2026-11-17 btv140 复审 BP-T007 小树 0x92598590…7777
-//    案用户裁定：「这样吧，这个场景（持有不多还没砸）先不阻挡购买，不过可以在因子
-//    过滤这个环节中，把这种情况标记一下（不阻挡过滤），留待之后再寻找方案」——
-//    famousDominancePct（famous∪跟单者在场筹码控制度，cheatDerived 筹码口径——与
-//    famousTraces 流量口径互补：小树 dom=100% 但本人占买仅 9.6%）≥90 ∧ chg30≤−20
-//    （已砸落）→ observe 标记不拦截。btv140 19 票 D 码豁免口袋扫描：该形状 5 票
-//    （memes/小树/XXX/CEPE/鯨）止血 4 Σ−0.15 与误伤 1（鯨 +0.052）同形状不可分
-//    ——净 −0.099/窗，故先观察攒分布后找分化轴。同批：FP 输出整理为门/值对
-//    （gates——用户裁定「跟 Jev 购买前检查模块由各个锚组成门控一样…在信号页面
-//    中也要展示各个门的值」） ──
-/** 观察臂线：famous∪跟单筹码控制度 ≥90% */
-const FAM_DOM_FALL_DOM_PCT = 90;
-/** 观察臂线：chg30 ≤−20%（盘面已砸落） */
-const FAM_DOM_FALL_CHG30_PCT = -20;
 
 // ── FP3 famous 两法（btv134 复审轮立法，2026-11-16 用户两分法裁定：「第一种，
 //    盘面尚未起来，famous 抢跑，如果持有过多，就很危险，它一般会选择砸盘；
@@ -293,33 +103,7 @@ const FAM_THIN_FOLLOW_EXEMPT_MIN_BNB = 0.05;
 const FAM_THIN_FOLLOW_EXEMPT_MAX_BNB = 0.2;
 /** 一法线：正在砸=chg30 < −15%（持有未卖+深跌=砸盘进行时——6/6 全亏零误伤带） */
 const FAM_DUMPING_CHG30_PCT = -15;
-/** 二法线：自卖比 ≥70%（收割完成=跌的倒计时，无论当下跌没跌——Kiki/天仔/币安
- *  联盟 chg30 正五票全亏实证） */
-const FAM_HARVEST_SOLD_RATIO = 0.70;
-/** 二法线：占买 ≥10%（参与度门槛——排除路过型） */
-const FAM_HARVEST_BUY_PCT = 10;
-/** 二法线：占卖 ≥20%（主杀伤轴：famous 卖出占全盘卖出 1/5+=这轮下跌就是它
- *  砸的；屁屁/鯨/悲伤蛙占卖 14~16% 不达线=盘面自己换手→正确放行） */
-const FAM_HARVEST_SELL_PCT = 20;
 
-// ── PVP（BP84 迁入；BP19/BP26/BP55/BP71/BP73/BP79 判据谱系） ──
-/** 0.3 视同线（≥0.29；duanju 0.2994 案——±0.01 与 0.19↔0.2 对齐） */
-const PVP_TREAT03_BNB = 0.29;
-/** 0.2 级线（≥0.19 视同，BP19 既有线不动） */
-const PVP_LEVEL02_BNB = 0.19;
-/** 同块捆绑合计线（严格 >；BP73——合计无 gas 贴线） */
-const PVP_BUNDLE_BNB = 0.3;
-
-
-// ── CD 四臂升格（CD408；线值=cheat 侧单源，CheatCheckService import 本文件） ──
-/** CD400 贴锚砸块零承接：块后承接 < 此 */
-const DUMP_NO_ABSORB_BNB = 0.05;
-/** 砸盘承接臂卖方下限：≥ 此（与 BP77 塞单门同线；dump_pair 等共用） */
-const DUMP_RATIO_MIN_SELLERS = 8;
-/** 砸盘承接比 < 此（与 BP82「达三成=承接形成」同线；dump_pair 等共用） */
-const DUMP_LOW_ABSORPTION_RATIO = 0.3;
-/** CD405 burst 捆绑收割：去尘捆绑钱包 ≥ 此（单块或相邻两 slot 任一） */
-const BURST_BUNDLE_MIN_WALLETS = 7;
 
 // ── FP47a malicious_dump 桶因子化（2026-11-24 用户裁定「A 档四题全搞」：
 //   BP69 entry_shape 恶意砸盘桶判据 100% 数值直供——四腿/单鲸版/相邻两块臂/
@@ -398,60 +182,6 @@ const CRASHFORM_CHG5_MAX = -1.5;
  *  ≤1 笔负率 100%→76%） */
 const CRASHFORM_TAIL_BUY_N_MAX = 0;
 
-// ── FP5 尾声延伸活跃度门（2026-11-17 btv140 复审 BP-T013 1105 `0x3fe6ec12…7777`
-//    案立法，用户裁定原话：「如果买入点位，是属于『代币曾经充分上涨了』（可以
-//    使用代币的上涨幅度/交易总额来标记），那么活跃度要求进行一下延伸，不仅仅
-//    是最近的30秒活跃度要求高，买入点位前2分钟，都要求高活跃度。主要是因为，
-//    代币到了尾声有些小波动，但是已经完全支撑不起上涨了，除非活跃度持续保持」。
-//    案形状：ath +233.7%→距峰 −63.5% 尾声、总成交 47.3 BNB；尾 10s 流量
-//    2.35 BNB/min（30s 活跃度判过）但 win120 买入 0.2475 全部集中在最后 30s
-//    ——前 90 秒零买入、win120 吞吐 0.42 BNB/min（低于 1 BNB/min 死寂线）。
-//    btv140 127 票扫描：命中 3 票（T013/T019/T096，tpm≤0.6）与充分上涨但持续
-//    活跃放行面（tpm≥6.1、延伸段买入 ≥4.9 BNB）分离带极宽，线 1↔2/0.1↔0.2
-//    不翻动命中面；实现位置=用户裁定「在因子过滤（层）搞」） ──
-/** 充分上涨标记线①：锚窗最高较发行价 ≥+100%（曾到 2 倍） */
-const TAIL_ATH_VS_LAUNCH_PCT = 100;
-/** 充分上涨标记线②：锚窗总成交额 ≥20 BNB（与 BP78 dump 豁免「交易了比较久」同线） */
-const TAIL_TOTAL_VOLUME_BNB = 20;
-/** 延伸活跃腿1线：win120 整体吞吐 <1 BNB/min（CD 死寂线同源） */
-const TAIL_WIN120_TPM_BNB = 1;
-/** 延伸活跃腿2线：前 90s 延伸段买入（win120BuyBnb−win30BuyBnb）<0.1（尘埃级
- *  ——买入只发生在最后 30s=小波动，30s 前无人在买） */
-const TAIL_EXT_BUY_BNB = 0.1;
-/** 延伸活跃腿3线（FP7，2026-11-17 btv140 复审 BP-T009 猴子币 0xd827bc26…7777 案
- *  用户裁定：「不要接『已经交易了很久，盘子整体已经到了末尾』的情况，未起来/小波
- *  一次的票都可以，但是这种已经经历了大涨/丰富交易的票，不可抄底（我们抄底的
- *  点位，基本上是走向灭亡的点位）」——minVsLaunchPct（锚窗涨起后最低价较发行
- *  价 %）≤3=大涨+丰富交易后**砸穿过/贴近发行价**（灭亡确认），活跃持续不救
- *  （猴子币 win120 131 笔/min/85 买家=砸盘流量自身制造的高活跃）。127 票扫描：
- *  ath≥100∧vol≥20∧minVs≤3 面 4 票全负 Σ−0.045 零误伤（猴子币/币安兄弟/币安共建/
- *  Echo——后两张 FP5 腿1 已拦）；vsAth 深回撤轴（≤−50/−60）误伤 GCB +0.032
- *  （回落深但未砸穿发行价=还有救）——「砸穿发行价」才是走向灭亡的精确操作化；
- *  分离带：命中面 max 0.3 vs 正票最近 5.9（GIGA +0.031），取 3 中偏保守） */
-const TAIL_BROKE_FLOOR_PCT = 3;
-
-/** FP26 尾段买力枯竭+卖压在场两线（2026-11-19 bt-v158 因子分析立法）：
- *  win30 卖单 ≥5（流量被卖方掌控）∧ 尾 5s 买入 ≤1（接盘者已走）——
- *  阈值敏感性三窗实测：卖 5 最优（4 引入 3 张赢票、8 丢命中面） */
-const TAIL_NO_BUYER_MIN_SELL_N = 5;
-const TAIL_NO_BUYER_MAX_BUY_N = 1;
-
-/** FP28 早窗启动失败死盘三线（2026-11-20 bt-v162 热窗首测立法）：
- *  ath<40（FP18 域界同值镜像）∧ age<90（早窗）∧ 尾 7s 买入 ≤2 */
-const LAUNCH_FAIL_MAX_ATH_PCT = 40;
-const LAUNCH_FAIL_MAX_AGE_SEC = 90;
-const LAUNCH_FAIL_MAX_TAIL_BUY_N = 2;
-
-/** FP29 分仓出货残局盘两线（2026-11-20 CI/MOLLY 工厂盘取证立法，台账 T197）：
- *  超卖钱包合计 ≥0.5B ∧ 锚窗独立钱包 ≤12。钱包界 12=硬腿（12→14 引入
- *  Σ+0.263 正票——13/14 钱包的票有真实参与者群）；量线 0.4 引 2 正票/
- *  0.6 丢命中面=0.5 最优带 */
-const OVERSELL_MIN_BNB = 0.5;
-const OVERSELL_MAX_WALLETS = 12;
-// FP46/T235 沉寂豁免线（秒）：超卖户最后一笔卖距锚 ≥ 此值 → 洗筹阶段已结束不拦。
-// 55s 与 stall 断流卖腿线同族；案源 3beb 58.2s 过线；60s 会挡掉案源（见版本头 FP46）。
-const OVERSELL_QUIET_EXEMPT_SEC = 55;
-
 /** T253b 反作弊识别·对倒钱包簇两线（2026-11-28 用户裁定「买笔占比如果特别大，
  *  则说明买方很强……但是又出现很多对倒，则说明形态不很正常」+网格拍板）：
  *  买笔占比 >80 ∧ ≥0.02B 双向成交钱包 ≥6 → 拒。80 线=双命中硬约束；0.02B 尘门=
@@ -518,339 +248,11 @@ const LATE_REHEAT_MIN_ACT30_BNB = 0.3;
 const HOLDER_TREND_SLOPE_MAX = -0.05;
 const HOLDER_TREND_GR_MIN = -25;
 
-/** FP30/T198 arbBot 持筹垄断一线（2026-11-20 用户裁定「arbBot 持仓占比直接落
- *  因子门」）：arbBot 组净持筹占在场流通 ≥30%（D3.35 Σ正净同域分母）。
- *  四窗校准〔w1003 热 v162/w1019 中 v158/w1012 中 v150/w1103 冷 v145〕23 票
- *  6 胜 净 −0.23 **四窗全负**（−0.15/−0.04/−0.01/−0.03）；28ad(24%)/ba5e(0%)
- *  天然门外=不挡大赢票（与流量版 r60/arbBot 流量轴的本质差异——重启团伙
- *  票流量上同形、存量上筹码摊开）；10~30% 带 +1.93 正=30 线不带中间带。
- *  键源 buyDerived.arbBotHoldCircPct（snapshot 注入钱包集，service 预加载）；
- *  null（未注入/证据缺席）容缺不拦；负值（组清仓离场）恒放行 */
-const ARB_BOT_HOLD_MIN_CIRC_PCT = 30;
 
-// ── FP23 相邻双块捆绑砸盘尾承接臂（T190，2026-11-19 bt-v156 0x2b63c82e…7777
-//    ASCEND 案立法，用户裁定原话「大量捆绑砸盘尾声票，看看怎么拦截」+选线
-//    「这个 case 极端多了，捆绑卖方远大于 4，并且跌幅也足够大（砸盘的流动性
-//    占比高），这是核心特征。按照我们的原则，只拦极端情况，不造成隐含误伤」
-//    =CD403 线卖方 ≥8）——案形：t0 首发 0.7013B 大买+t+8s 同块 3 钱包等额捆绑
-//    3×0.2296 拉 ATH +49% → t+17s 起连续出货（0.474/0.455 单笔大卖）→ t+29s
-//    **相邻双块 12 卖方砸 0.761B（块内 -21%）** → 买点 t+39s 落砸盘末笔后
-//    「缓跌尾声」（chg5=-3.39 恰好躲过 FP18「进行时」-5 线）→ 买后无 V 反
-//    90s 断流止损 -16.4%。全链缺口：CD400/CD403 的 nearDump 达标块=**单块
-//    ≥0.5B**，本案最恶性单块 9 卖方仅 0.418——跨两块分摊的捆绑砸盘在 CD 单块
-//    口径下结构性失明；AF1 act=high（吞吐 7.36B/min——砸盘流量本身制造高
-//    活跃）skip 掉整个 cheat 门；BP 锚全在场（dump2Block 十键）但 Jev 判
-//    normal_dip 0.43（BP82 贴锚臂判读拼装失败，BP61 铁律又一支）。判据五腿
-//    （键源 buyDerived.dump2Block——BP77 相邻 block 对合并同款：sellers 剔
-//    router/dropPct 含 outlier 价格影响事实口径/followBuyBnb 已剔 BP85 同块
-//    闪进闪出/secToAnchor=砸块末距锚秒数）：卖方 ≥8（CD403/BP77 塞单门同线）
-//    ∧ 合并卖额 ≥0.5B ∧ 跌幅 ≤-10%（BP77 判读线；snapshot 预筛 -8 一档宽）
-//    ∧ 距锚 ≤60s（「尾声」窗——历史砸盘遗迹已充分换手不拦）∧ 承接比 <0.3
-//    （贴锚 secToAnchor<10s followBuyRatio 恒 null 时回落 followBuyBnb÷卖额
-//    ——BP82 贴锚臂同款）。BP78 总额豁免照抄：锚窗总额 ≥20 BNB（市场化
-//    恐慌抛售≠庄出逃）不拦。三窗重放（10-19/10-12/11-04，268 成交）：CD403
-//    双块线命中 1 票=本案 −0.0328 全负零误伤；AZ 案票 0x397a（5 卖方/0.698B/
-//    -13.5%/承接 14.2%）用户知情选择 ≥8 线漏（选项披露）；未命中最差面承接
-//    ≥58%/跌幅 ≤8.5%/单鲸——分离带宽。null 容缺不拦（FP 哲学：拒方向证据
-//    缺席不拒） ──
-/** FP23 合并卖额线（BNB）：≥0.5（BP77 恶意砸盘判读线同线；snapshot 预筛 0.3 一档宽防截断） */
-const DUMP_PAIR_MIN_BNB = 0.5;
-/** FP23 合并跌幅线：≤-10%（BP77 判读线；单块内首末行价含 outlier 事实口径） */
-const DUMP_PAIR_MAX_DROP_PCT = -10;
-/** FP23 尾声窗：砸块末距锚 ≤60s（历史遗迹已充分换手不拦——砸完不久我们接刀才是本案形状） */
-const DUMP_PAIR_NEAR_SEC = 60;
-/** FP23 BP78 总额豁免线：锚窗总成交 ≥20 BNB=市场化恐慌抛售不拦（「交易了比较久」立法线照抄） */
-const DUMP_PAIR_TOTAL_VOLUME_EXEMPT_BNB = 20;
-/** FP23 前期域线：买点票龄 ≤600s 才评（用户裁定「这个 case 还有一个特性，就是它偏前期，
- *  后期代币的下跌段，出现连续两个 slot 砸盘 8 个，我认为也算正常。反正，注意误伤」——
- *  前期=开盘操纵/分仓团伙建仓即出货域；后期下跌段的双块 8+ 卖方=市场化恐慌抛售放行）。
- *  600s=十分钟宽线（本案 38s；90s 出生窗/600s 慢热帽族先例量级）；null 容缺不拦宁漏。 */
-const DUMP_PAIR_EARLY_MAX_AGE_SEC = 600;
 
-/** 波贴近锚：出口波末笔距今 ≤ 此秒（「当下事件」非历史遗迹；CD405 / 生命周期门共用） */
-const SBW_PROXY_WAVE_NEAR_SEC = 60;
 
-// ── FP13 burst 弱波拦截线（T174，2026-11-18 burst 复审立法，用户裁定「落线A」；
-//    **FP15/T174b 二修（2026-11-18 bt-v144 M4GA 0xba5ed45b…e444 案）**：波内大户
-//    计数改**合并口径**——「同块捆绑 ∨ 同额」的钱包视为一个钱包（T172 同族，
-//    用户裁定原话「burst 中钱包购买是捆绑或者同额，视为一个钱包。这样这个可以
-//    豁免无大户」）；M4GA=CD420 豁免票（锚后 +730%）被首版逐户计数误拦（frenzy
-//    波 0.02~0.04 级杂单堆起、逐户无一大户、合并后单实体 0.3B+）。口径在
-//    snapshot 侧 burstWaveQuality（whaleWallets/whaleMergedGroups，并查集聚合）。
-//    burst 三维度分析：大户轴单调（0/1/≥2 → 均 +0.013/+0.012/+0.037）、压箱轴单调
-//    （<1B/1~3B/≥3B → 均 +0.015/+0.021/+0.023）、波涨幅/出口位置中性。线=两轴
-//    **联立**：波内无 ≥0.15 大户 ∧ 出口前压箱 <1B=「既无大户认可又无交易沉淀」
-//    的空波 → 拒 burst_weak_wave。用户追问「或」口径否证：单轴命中组均 +0.030~
-//    +0.034（Cashless 3 户+184%/给币安的一封情书 压箱 4.9B+43%）——或口径拦 40
-//    票误伤全部利润主力，两轴互补证据非独立风险。经济口径（用户裁定净收益 ≤5%
-//    计损——手续费滑点高昂）：联立面 16 票账面 +0.012/净胜仅 3/13 计损，扣磨损
-//    真实价值 ≈−0.15 该拦；误伤 3 张小正票（프론티어+38%/duanju+14.7%/野猪ins
-//    +6.8%）知情接受。键源 buyDerived.burstWaveQuality（T174 直供三键）；无 ≥30s
-//    静默段整体 null=非 burst 语境不拦（宁不拦——拒方向证据缺席） ──
-/** FP13 压箱额线（BNB）：出口前锚窗累计买入 <此=薄盘空波（复审 <1B/≥1B 分档线） */
-const BURST_WEAK_PRE_WAVE_BNB = 1;
-/** FP13 波内大户判定线（BNB）：单钱包波窗买合计 ≥此=大户在场（snapshot 侧
- * BP_BURST_WHALE_BNB=0.15 计算口径；此处仅文档线，whaleWallets 计数在 snapshot） */
 
-// ── FP16 大周期 burst 残局（2026-11-18 用户裁定「已经走过一轮比较大生命周期的
-//    代币，不买 burst」，bt-v147 瓦尔哈 0x5fb747c6…7777 案）：票 18.6min 走完主
-//    周期（ATH +138% 地板口径/总量 17.63B/57 买入钱包）→ 静默 343s → 14s burst
-//    波（12 笔买 0.70B/5 笔卖 0.55B，仅 5 钱包）→ RL15 臂触发（T139 滚动地板
-//    溶解价格门：一路阴跌票滚动最低≡现价 → launch 地板随现价下移 → curVs 恒 0）
-//    → AF1 act=high∧sbw=burst high_skip 跳 cheat → BP 全过（act 题第五档 burst
-//    不拦 BP54）→ 买入后 95s 断流 stallClose 逃生。现行体系无任何一层以「生命
-//    周期已完成」为输入——FP5 尾声门四证据中三全中唯总额 17.63<20B 差 2.37B
-//    漏网、CD401 卖压 44.6% 过线但 sbw 代理中位尘埃腿（波内 0.1 级）不成立。
-//    三腿联立：ATH 相对发行价 ≥+100%（用户原话「上涨超过一倍」）∧ 锚窗总额
-//    ≥15B（「交易量也够」，本案 17.63 锚定；FP5 线 20 拦不住本案）∧ burst 结构
-//    在场（最后静默段 ≥30s ∧ 波贴近锚 ≤60s ∧ 波买 ≥0.3B——CD401 结构前提去
-//    中位尘埃腿：大周期票的 burst 波可以有非尘埃钱包，正是本案被 CD401 放过的
-//    原因）；深破豁免 launchMinVsFloorPct < -10（G1 五连收线同线，保 ASTER
-//    −38%/28ad 类真重启票——本案浅破 -5.6 照拦）──
-/** 生命周期门：ATH 相对发行价 ≥+100%「涨超一倍」 */
-const LIFECYCLE_MIN_ATH_PCT = 100;
-/** 生命周期门：锚窗总成交额（BNB）——T181 立法 17.63→15；T191 降 15→11（chibi 案 11.53
- *  漏面引出，用户裁定接受同构误伤 0x8fbb5ae7 +0.0321；案源向下取整同构，带内两窗
- *  T∈[10,11.5] 拦面全同=数据等价取整） */
-const LIFECYCLE_MIN_TOTAL_VOLUME_BNB = 11;
-/** burst 结构前提：最后静默段时长（CD406 BURST_STALL_GAP_SEC 同线） */
-const LIFECYCLE_BURST_STALL_GAP_SEC = 30;
-/** 深破豁免线：launchMinVsFloorPct < 此值放行（G1 五连收线同线；豁免证据缺席不豁免） */
-const LIFECYCLE_BURST_EXEMPT_FLOOR_PCT = -10;
-// ── T192/FP25 大周期卖压残局（2026-11-19 0x54e33173…7777 案：走完一轮 ath124.4%
-//    总额 15.67B 的票 32s 静默后卖单砸簇（簇卖占 58.7%/0.49B）+17s 双买反弹，
-//    ladder 腿恰在反弹瞬间 fire（chg5 +7.91 废 FP18「进行时」）→ 买入 90s 断流
-//    平手出局。FP16 六腿里总额/ath/静默/波买全过，卡在 D3.67 波锚 null——按笔数
-//    最密 5s 窗被 +10s 4 钱包同秒卖簇劫持、窗内零 BUY → sinceWaveEnd 无法计算 →
-//    波近锚腿证据缺席放行。用户裁定「这个不是 burst，但从我的角度也应该被拦」+
-//    「这种小反弹在代币尾声状态应该都起不来」：卖出方向的残局流量与买入方向的
-//    burst（FP16）对称，同不接。臂=FP16 同主干（ath/总额/静默/深破豁免线全复用）
-//    + CD407 最大流量簇两腿（卖主导 segSellPct≥50 ∧ 卖额 segSellBnb≥0.3=CD401
-//    同线）+ 簇贴近锚（新 snapshot 键 burstSecSinceSegEnd≤60s——簇末行距窗末，
-//    D3.67 波锚在卖簇劫持形状下结构性 null，本键以簇自身末行定位「流量事件
-//    结束距锚」）──
-/** T192 卖主导线：簇卖占簇总成交 ≥ 此值（本案 58.7；<50=买主导归 FP16 域） */
-const LIFECYCLE_SELL_MIN_SELL_PCT = 50;
-/** T192 簇卖额线：≥ 此值才构成像样卖压（CD401 0.3 同线；本案 0.4937） */
-const LIFECYCLE_SELL_MIN_SELL_BNB = 0.3;
 
-// ═══════════════ retail_pvp 判定（BP84 二修：纯买入侧极简口径） ═══════════════
-
-/**
- * retail_pvp 纯代码判定（BP84 从 Jev market_pattern ②桶迁入）。
- * **二修（2026-11-15 用户裁定「pvp 盘的检测，不是只看买入侧，不看持有吗。
- * 为何搞这么复杂」）**：判定=买入侧有无像样买方，**买入过就算**——不看持有/
- * 在场/卖压/承接（首版承接轴 bigHolderSellBnb60 与 absorb 族与在场三分全删——
- * Go Brrrrr 案 39 秒蓄势静默被「持有+承接归零=死盘」误伤；承接/卖压语义本
- * 就属盘面其它门不管 PVP）。像样买方三口径任一在场即不落 PVP：
- * （单笔 ≥0.19（0.2 级视同）钱包 ≥2 个）∨（单笔 ≥0.29（0.3 视同，duanju
- * 0.2994 案）≥1 笔）∨（同 block 捆绑买入合计 >0.3——BP73 组织性买入）。
- * @returns {{hit:number, branch:string|null, reason:string|null, trace:object}}
- */
-function judgeRetailPvp(snapshot) {
-  const wallets = snapshot.wallets || [];
-  const bd = snapshot.buyDerived || {};
-  const bigSingles = wallets.filter((w) => (w.maxBuyBnb || 0) >= PVP_LEVEL02_BNB);
-  const act30 = bigSingles.filter((w) => (w.maxBuyBnb || 0) >= PVP_TREAT03_BNB).length;
-  const volBundledBnb = bd.bundledBlock ? bd.bundledBlock.buyBnb : null;
-  const trace = { act20: bigSingles.length, act30, volBundledBnb };
-  const pass = bigSingles.length >= 2 || act30 >= 1
-    || (volBundledBnb !== null && volBundledBnb > PVP_BUNDLE_BNB);
-  if (pass) return { hit: 0, branch: 'big_buyers_present', reason: null, trace };
-  return { hit: 1, branch: 'pvp_no_big_participation', reason: 'pvp_no_big_participation', trace };
-}
-
-// ═══════════════ 活跃度门（T144：BP act 题整题迁入——low 全代码化） ═══════════════
-
-/**
- * 活跃度判定（BP act 题五桶的机械翻译：low 拦，null=正常域不拦）。
- * 键源：buyDerived.activity 嵌套键（含 BP 自算 nearTail10BuyN/BuyBnb）+
- * cheatDerived 扁平（totalBuyBnb/totalSellBnb/buyN/sellN/burstWaveSegBuyBnb）。
- * 判序：先 B1/B2 豁免（burst 语境/尾段激活）再评 low（L1/L2/L3/L4）。
- * null 容缺：关键锚缺失该臂不触发（宁不拦——拒方向证据缺席，T143 同哲学）。
- * T205 阶段前提（fix①，灰度 enableActStageCold，act-stage.js 单点）：**未火过**
- * （锚前 ATH<80，isColdStage）的票 low 臂整体让位——「活跃度拦截的价值在
- * 火过一段时间后（low=流动性失去）；前期活跃度检测不重要」（金狗 GWC 复活
- * 拉回误杀案）。athVsLaunchPct null=照拦（放行方向证据缺席不释放）。
- */
-function judgeActivityLevel(snapshot, opts = {}) {
-  const act = (snapshot.buyDerived && snapshot.buyDerived.activity) || {};
-  const cd = snapshot.cheatDerived || {};
-  const trace = {
-    idlePct: act.idlePct ?? null, ticksPerMin: act.ticksPerMin ?? null,
-    buyMedianBnb: act.buyMedianBnb ?? null, throughputBnbPerMin: act.throughputBnbPerMin ?? null,
-    maxDrawdownPct: act.maxDrawdownPct ?? null, spanSec: act.spanSec ?? null, tickCount: act.tickCount ?? null,
-    nearSegBuyMedianBnb: act.nearSegBuyMedianBnb ?? null, nearSegBnbPerMin: act.nearSegBnbPerMin ?? null,
-    nearTail5BuyN: act.nearTail5BuyN ?? null, nearTail5BuyBnb: act.nearTail5BuyBnb ?? null,
-    nearTail10SellWallets: act.nearTail10SellWallets ?? null,
-    nearTail10BuyN: act.nearTail10BuyN ?? null, nearTail10BuyBnb: act.nearTail10BuyBnb ?? null,
-  };
-
-  // ── B1 burst 语境豁免（替代原 cheat sbw 输入桶：沉积前提+出口簇真实买入，T143 同源） ──
-  const burstCtx = typeof cd.burstWaveSegBuyBnb === 'number' && cd.burstWaveSegBuyBnb >= ACT_BURST_WAVE_BUY_BNB
-    && burstContextBackgroundCold(cd);
-  // ── B2 尾段激活豁免（题面⑥三段形状：锚前尾段买 ≥3 笔 ∧ ≥0.3 BNB=正被流量激活） ──
-  const tailActive = trace.nearTail5BuyN !== null && trace.nearTail5BuyBnb !== null
-    && trace.nearTail5BuyN >= ACT_TAIL5_ACTIVATE_N && trace.nearTail5BuyBnb >= ACT_TAIL5_ACTIVATE_BNB;
-  // ── T205 阶段前提（fix①）：未火过（ATH<80）low 家族让位 ──
-  const stageAth = (snapshot.buyDerived && typeof snapshot.buyDerived.athVsLaunchPct === 'number')
-    ? snapshot.buyDerived.athVsLaunchPct : null;
-  // （T205b 放行三反锚 ABC 已撤回 FP38——2026-11-22 v174 对拍否证：A 纯卖触发/
-  // B 复活已展开/C mbc≤2 三腿在 6fd0372f 集合增量面上标定 41.9%→50%，但重放
-  // 验证反降（168 票 39.9%/净 +1.17 vs v173 215 票 41.9%/+1.41）——切走 63 票
-  // 净Σ+0.14（C 腿独切 28 票 +0.35 正脸）+ 漏切 55 张标定坏面（Σ−0.43）。根因=
-  // 「在留痕 metadata 上标定分离轴、再到运行时快照上实现」的键保真链路结构性
-  // 不可靠（A: FA actBuyBnb vs BP nearTail10BuyN；B: BP 锚 actIdlePct vs cheat
-  // 窗 idlePct；C: cheat 门时刻锚 vs FP 时快照——不同 cap/settle）且重放 Jev
-  // 重掷使面不稳定。增量面 41.9% 胜率=期权结构本体（125 张亏损全 ≤0.06 断流
-  // 止损干净、90 张赢家肥尾），胜率化妆的实证代价=净额回撤。勿重提同族提案
-  // 除非键保真问题先解——留档 v173/v174 对拍与逐票归账。FP37 仅存在于研究臂
-  // v174 从未投产（三键缺省关），撤回随 FP38 生效）
-  const stageCold = opts.enableActStageCold === true && isColdStage(stageAth);
-  trace.stageAth = stageAth; trace.stageCold = stageCold;
-  // ── T210 停滞再启动通路（stall-restart.js；调用点传 hit）：形状命中=「低活跃」
-  // 就是沉寂本身（较长的沉寂期证明持仓意愿，随后重启买单进场）——low 臂整体
-  // 让位。留痕只在命中时加键（未命中票 trace 形状 bit 不变） ──
-  const stallRestartHit = opts.stallRestartHit === true;
-  if (stallRestartHit) trace.stallRestart = 1;
-
-  // ── low 臂（豁免后任一成立；T205 冷阶段/T210 停滞再启动整体让位） ──
-  if (!burstCtx && !tailActive && !stageCold && !stallRestartHit) {
-    // L1 大比例无交易期（极端联立：静默 ≥60% ∧ 吞吐近死寂——预扫描校准）
-    if (typeof trace.idlePct === 'number' && trace.idlePct >= ACT_LOW_IDLE_PCT
-      && typeof trace.throughputBnbPerMin === 'number' && trace.throughputBnbPerMin < ACT_LOW_IDLE_THROUGHPUT) {
-      return { level: 'low', branch: 'act_low_idle', trace: { ...trace, burstCtx, tailActive } };
-    }
-    // L2 尘埃假活跃（中位尘埃 ∧ 吞吐死寂两腿）
-    if (typeof trace.buyMedianBnb === 'number' && trace.buyMedianBnb < ACT_DUST_MEDIAN_BNB
-      && typeof trace.throughputBnbPerMin === 'number' && trace.throughputBnbPerMin < ACT_DEAD_THROUGHPUT_BNB_MIN) {
-      return { level: 'low', branch: 'act_low_dust_dead', trace: { ...trace, burstCtx, tailActive } };
-    }
-    // L3 单向死水推进（笔比+额比+浅回撤三腿；极早窗反锚两腿同时则不适用）
-    const earlyWin = (trace.spanSec !== null && trace.tickCount !== null
-      && trace.spanSec < ACT_EARLYWIN_SEC && trace.tickCount < ACT_EARLYWIN_TICKS);
-    if (!earlyWin && typeof cd.buyN === 'number' && typeof cd.sellN === 'number' && cd.sellN > 0
-      && cd.buyN / cd.sellN >= ACT_ONESIDED_BUY_SELL_N
-      && typeof cd.totalBuyBnb === 'number' && typeof cd.totalSellBnb === 'number' && cd.totalSellBnb > 0
-      && cd.totalBuyBnb / cd.totalSellBnb >= ACT_ONESIDED_BUY_SELL_BNB
-      && typeof trace.maxDrawdownPct === 'number' && trace.maxDrawdownPct < ACT_ONESIDED_MAX_DD_PCT) {
-      return { level: 'low', branch: 'act_low_onesided', trace: { ...trace, burstCtx, tailActive, earlyWin } };
-    }
-    // L4 临近死寂臂（⑦主锚；预扫描校准=**两腿联立**：中位尘埃 ∧ 吞吐死寂同时
-    // 成立才拦——单腿时近窗偶发空档即拦，321 行主误伤源）
-    const nearDead = (typeof trace.nearSegBuyMedianBnb === 'number' && trace.nearSegBuyMedianBnb < ACT_DUST_MEDIAN_BNB)
-      && (typeof trace.nearSegBnbPerMin === 'number' && trace.nearSegBnbPerMin < ACT_DEAD_THROUGHPUT_BNB_MIN);
-    if (nearDead) {
-      return { level: 'low', branch: 'act_low_near_dead', trace: { ...trace, burstCtx, tailActive } };
-    }
-  }
-
-  return { level: null, branch: burstCtx ? 'burst_ctx' : (tailActive ? 'tail_active' : (stageCold ? 'act_stage_cold' : (stallRestartHit ? 'stall_restart_exempt' : 'normal'))), reason: null, trace: { ...trace, burstCtx, tailActive } };
-}
-
-// ═══════════════ 尾声延伸活跃度门（FP5：充分上涨过的票，活跃度要求延伸到前 2 分钟） ═══════════════
-
-/**
- * 尾声延伸活跃度判定（FP5，纯机械）。前提=「曾充分上涨」（涨幅 ≥+100% ∧
- * 总成交 ≥20 BNB 双标记同时成立——明确的大轮次）；此前提下若前 2 分钟活跃度
- * 不足（任一腿）：腿1 win120 整体吞吐 <1 BNB/min（2 分钟合计死寂）；腿2 前
- * 90s 延伸段买入 <0.1 BNB（买入只集中在最后 30s=尾声小波动）→ 拒 act_tail_flat。
- * 未充分上涨的票不适用（普通票活跃度语义归 judgeActivityLevel）；锚缺失
- * （ath/vol/win 族 null）不拦（拒方向证据缺席，T143 哲学）。
- * 正在拉升的票天然豁免：win120 持续活跃两腿均不命中（btv140 放行面 tpm≥6.1）。
- */
-function judgeTailPhaseActivity(snapshot) {
-  const bd = snapshot.buyDerived || {};
-  const w30 = bd.win && bd.win[30] ? bd.win[30] : null;
-  const w120 = bd.win && bd.win[120] ? bd.win[120] : null;
-  const trace = {
-    athVsLaunchPct: typeof bd.athVsLaunchPct === 'number' ? bd.athVsLaunchPct : null,
-    totalVolumeBnb: typeof bd.totalVolumeBnb === 'number' ? bd.totalVolumeBnb : null,
-    tpm120: w120 && typeof w120.buyBnb === 'number' && typeof w120.sellBnb === 'number'
-      ? +(((w120.buyBnb + w120.sellBnb) / 120) * 60).toFixed(2) : null,
-    extBuyBnb: w120 && w30 && typeof w120.buyBnb === 'number' && typeof w30.buyBnb === 'number'
-      ? +(w120.buyBnb - w30.buyBnb).toFixed(4) : null,
-    minVsLaunchPct: typeof bd.minVsLaunchPct === 'number' ? bd.minVsLaunchPct : null, // FP7 腿3
-  };
-  if (trace.athVsLaunchPct === null || trace.totalVolumeBnb === null) {
-    return { hit: 0, branch: 'anchors_missing', reason: null, trace };
-  }
-  if (trace.athVsLaunchPct < TAIL_ATH_VS_LAUNCH_PCT || trace.totalVolumeBnb < TAIL_TOTAL_VOLUME_BNB) {
-    return { hit: 0, branch: 'not_fully_risen', reason: null, trace };
-  }
-  // 腿3（FP7）：砸穿过/贴近发行价=灭亡确认，活跃持续不救（用户裁定「不可抄底」）
-  if (trace.minVsLaunchPct !== null && trace.minVsLaunchPct <= TAIL_BROKE_FLOOR_PCT) {
-    return { hit: 1, branch: 'tail_broke_floor', reason: 'act_tail_flat', trace };
-  }
-  if (trace.tpm120 === null && trace.extBuyBnb === null) {
-    return { hit: 0, branch: 'win_missing', reason: null, trace };
-  }
-  const tpmLow = trace.tpm120 !== null && trace.tpm120 < TAIL_WIN120_TPM_BNB;
-  const extLow = trace.extBuyBnb !== null && trace.extBuyBnb < TAIL_EXT_BUY_BNB;
-  if (tpmLow || extLow) {
-    return { hit: 1, branch: tpmLow ? 'tail_tpm_dead' : 'tail_ext_buy_gap', reason: 'act_tail_flat', trace };
-  }
-  return { hit: 0, branch: 'sustained', reason: null, trace };
-}
-
-/** FP28 早窗启动失败死盘：ath<40（从没拉起来过=FP18 域镜像）∧ age<90（早窗）
- *  ∧ nearTail7BuyN≤2（锚前 7s 买入笔数——买点此刻尾段没人买）→ 拒
- *  launch_fail_dead。三腿合取=「启动失败」精确定义：t5N 腿是分离关键
- *  （去掉后四窗 +0.70 正=同域但尾段买力 ≥3 的是「正在启动」好票）；
- *  7s 窗=用户裁定（Missy 实证 5s 窗边界效应：t-6s 三笔买力恰在格外）；
- *  与 FP26 正交=卖压带外（selN 无要求，命中票 selN 大多 1~4）；
- *  四窗全负 43 票胜 8 净 −0.631、误伤 8 张全 ≤+0.043 零大赢。
- *  null 容缺不触发（宁漏不冒充）。 */
-function armLaunchFailDead(bd) {
-  if (!bd) return false;
-  if (typeof bd.athVsLaunchPct !== 'number' || bd.athVsLaunchPct >= LAUNCH_FAIL_MAX_ATH_PCT) return false;
-  if (typeof bd.tokenAgeSec !== 'number' || bd.tokenAgeSec >= LAUNCH_FAIL_MAX_AGE_SEC) return false;
-  const act = bd.activity || {};
-  if (typeof act.nearTail7BuyN !== 'number' || act.nearTail7BuyN > LAUNCH_FAIL_MAX_TAIL_BUY_N) return false;
-  // FP43/T209 换手豁免腿（用户裁定「launch_fail_dead 门，做跟大户买入门同样的
-  // 豁免」——FP42 三键原样镜像，线共源）：首波 sniper 走光 ∧ 后波有机接盘 ≥2 家
-  // ∧ famous 同块 <15% → 换手结构自证传播力，「没拉起来过」的启动失败定性不
-  // 成立不拦。null 任一=豁免证据缺席不豁免保持拦〔FP33/36/39/42 惯例〕；
-  // launchDefer null（截窗未覆盖出生段/零买）同=证据缺席照拦。案源=登天猫
-  // 0xf38f48cf…7777 首评 @19.2s（ath 33.5<40 ∧ 三键全真；FP 全关对照臂同锚
-  // 买进 +256%）。台账 T209。
-  const ld = bd.launchDefer;
-  if (ld && ld.firstWaveCleared === true
-    && typeof ld.laterHolders === 'number' && ld.laterHolders >= BIG_BUY_DEFER_EXEMPT_LATER_HOLDERS
-    && typeof ld.famBlockPct === 'number' && ld.famBlockPct < BIG_BUY_DEFER_EXEMPT_FAM_BLOCK_PCT) return false;
-  return true;
-}
-
-/** FP29/T197 分仓出货残局盘：oversellBnb≥0.5（超卖钱包合计——单钱包卖 ≥0.3B
- *  ∧ 卖>买×1.5=curve 外筹码来源账户，链上 transfer 分仓在买卖账本上的唯一
- *  可见指纹）∧ anchorWalletN≤12（锚窗独立钱包数=微型盘，无真实参与者群体）
- *  → 拒 oversell_residual——「活跃度是自产的」：分仓账户在出货+盘面参与者
- *  极少，对倒/出货制造的假活跃骗过 act 门（MOLLY 主案 0xd657ad14…7777：
- *  出货户 0x04d7 买 0.246 卖 1.321 全部来自 creator transfer，三胞胎等额
- *  对倒伪装散户抢筹，真实外部买方=0，引擎买入后 90s 断流离场 −32.7%）。
- *  四窗跨窗验证〔w1003 热 v162/w1019 中 v158/w1012 中 v150/w1103 冷 v145〕
- *  **9 票全负零正票 Σ−0.147**（MOLLY −0.065/ZEC −0.063/BI/OOC/nissan…），
- *  与 FP26/27/28 命中面零重叠（净增量）。**两腿缺一不可**（组合分离）：
- *  超卖单腿 92 票 Σ+0.71 正——creator 预留筹码兑现遍地（Tiltpad/ASTER/
- *  PIKACAT 正票都有「买 0.00 卖 0.3」钱包）；钱包少单腿 114 票 Σ+1.21 正
- *  ——小盘本身非空头信号。同轮否证勿重跑：等额同块买入簇（56 票 26 正
- *  Σ+1.35——GMGN 跟单生态常态，memes +1.43 即 7 钱包等额 0.11 跟单）/
- *  self-wash 同钱包先卖后买（11 票 3 正）均无分离力；「同步卖出」腿买点
- *  不可见（快闪簇卖出在买点后）结构性不可用=只能做卖出侧信号。**CI 型
- *  （纯对倒无 transfer 超卖）不在域内=知情缺口**，待 creator 维度另案。
- *  null 容缺不触发〔宁漏不冒充〕；键源 buyDerived.oversellBnb/anchorWalletN
- *  （snapshot 新键，aggregateWallets per-wallet 买/卖账本剔路由同口径）。台账 T197。
- *  FP46/T235 沉寂豁免：buyDerived.oversellSecToAnchor ≥ 55 → 不拦（判据与
- *  扫描数据见版本头 FP46；键源 snapshot oversell 族第四键）。 */
-function armOversellResidual(bd) {
-  if (!bd) return false;
-  if (typeof bd.oversellBnb !== 'number' || bd.oversellBnb < OVERSELL_MIN_BNB) return false;
-  if (typeof bd.anchorWalletN !== 'number' || bd.anchorWalletN > OVERSELL_MAX_WALLETS) return false;
-  // FP46/T235 沉寂豁免：超卖户最后一笔卖距锚 ≥55s → 洗筹离场与买点间隔足够久
-  // =洗筹阶段已结束、新一轮启动非接刀。null=证据缺席不豁免保持拦〔惯例〕。
-  if (typeof bd.oversellSecToAnchor === 'number' && bd.oversellSecToAnchor >= OVERSELL_QUIET_EXEMPT_SEC) return false;
-  return true;
-}
 
 /** T253b 反作弊识别·对倒钱包簇（2026-11-28 用户裁定）：买笔占比 >80 ∧ ≥0.02B
  *  双向成交钱包 ≥4 → hit。键源=FA fire 因子表透传（opts.trendFactors 实际是全量
@@ -2887,148 +2289,11 @@ function armHolderTrendLoss(factors) {
   return { hit, slope: typeof slope === 'number' ? slope : null, growthRatio: typeof gr === 'number' ? gr : null };
 }
 
-/** FP30/T198 arbBot 持筹垄断：arbBotHoldCircPct ≥30 → 拒 arb_bot_holdings——
- *  「机器坐着筹码」的存量口径死盘：套利/三明治/洗盘机器组合计坐掉在场流通
- *  三成以上=没有有机持有人，纯机器互吃（流量轴结构性失明：机器买完停止
- *  买入后流量降回 11~18% 但筹码坐着——0x788fd8a9 流 11%/持 45%、0x64ed2dab
- *  流 9%/持 61% 类形状只有本口径可见）。案源链：0x4fe71b 庄 55s 脉冲案引出
- *  「光看参与者不够，得看买入点位的持仓比例」——持仓口径把流量分不开的
- *  赢/输分开（28ad top1 29%/正持人 8 筹码摊开 vs 死盘 top1 36~76%/正持人
- *  3~7 筹码坐着等人接盘）。四窗 23 票 6 胜净 −0.23 全负、28ad/ba5e 门外
- *  （28ad arb 持筹 24%——重启票第三次从人群质量轴逃生，本口径天然不伤它）。
- *  净额可负（组清仓离场=卖光的不坐庄恒放行）；null（未注入钱包集/证据
- *  缺席/wallets 空）容缺不拦〔宁漏不冒充〕；空集=表空 fail-open 臂钝化。
- *  键源 buyDerived.arbBotHoldCircPct（snapshot T198 族注入制）。台账 T198。
- *
- *  T198b/FP36 流通腿豁免（2026-11-21 用户裁定，案源 0x2ee9…7777 误伤票——
- *  两镜像 sandwich_bot 锚点瞬时库存 31→35% 被「坐筹」误读，5 分钟后两波砸
- *  给拉升、锚后 ~6.9×）：流通小时机器「在场流通占比」被小分母放大、占总
- *  供应比例小（0x2ee9 流通 13.7%×机器 35%≈总供应 4.8%），垄断名不副实、
- *  砸不深——**流通 ≥16.5%（FP22 同线「筹码已充分派发」）才构成真垄断**。
- *  四窗验证（v164 热窗 419 命中行 metadata 真值+182 replay 老三窗 v159/v155/
- *  v145 14 命中）：深跌分离稳健——豁免放回面（流通<16.5）288 行前向 **0 票
- *  ≤−30%**（最差 −26.9%）vs 维持拦截面 130 行 15 票深跌；右尾集中在热窗
- *  （放回面 ≥+100% 9 行全在 v164，0x2ee9 两行领衔）；期权结构知情：中温冷窗
- *  放回面 9 行 ret30 全负 0 右尾=纯损耗面，期望靠 0x2ee9 单票撑（纯成交面
- *  31 行热窗粗算 +0.13B/老三窗 −0.15B 约打平）。敏感性：线 10/12 丢右尾
- *  （0x2ee9@14.5/Username123@16.1）。circSupplyPct null（totalSupply 缺席）
- *  =无法确认低流通，**不豁免保持拦**（FP33 豁免证据缺席惯例——豁免方向
- *  fail-closed）。台账 T198b */
-const ARB_BOT_HOLD_EXEMPT_MAX_CIRC_PCT = 16.5; // FP22 HOLDER_EVEN_CREW_MIN_CIRC_PCT 同线（「筹码已充分派发」阈值共享语义，改须两处同改）
-function armArbBotHoldings(bd) {
-  if (!bd) return false;
-  if (typeof bd.arbBotHoldCircPct !== 'number') return false;
-  if (bd.arbBotHoldCircPct < ARB_BOT_HOLD_MIN_CIRC_PCT) return false;
-  // T198b/FP36 流通腿豁免：低流通（筹码尚未充分派发）时机器占比被小分母
-  // 放大、占总供应比例小——<16.5 豁免放行；null=证据缺席不豁免保持拦。
-  const circ = bd.chip && typeof bd.chip.circSupplyPct === 'number' ? bd.chip.circSupplyPct : null;
-  if (circ !== null && circ < ARB_BOT_HOLD_EXEMPT_MAX_CIRC_PCT) return false;
-  return true;
-}
 
-/** FP26 尾段买力枯竭+卖压在场：win30 卖单 ≥5 笔 ∧ 尾 5s 买入 ≤1 笔 → 拒
- *  tail_no_buyer_pressure——「卖压驱动的假活跃」：30s 窗流量被卖方掌控（方向）
- *  ∧ 买点此刻接盘者已走（尾 5s 即时买力——30s 整体买入可以不小/净流可正，
- *  「曾经来过」不算数）。act 族 L1~L5 盯吞吐死寂，卖单撑起的 4~5B/min 假活跃
- *  结构性失明；本臂管线外轻量阴跌；与
- *  FP18（chg5/chg30 双负进行时）正交=不限动量管「跌完仍无人接」。BP74「买入
- *  力在场豁免」判读的纯代码反向镜像（Jev 未稳定执行——BP61 铁律）。
- *  三窗重放 20 票 0 胜 17 负 2 平净 −0.44（w1019 8 票含大小姐/吕吕两大亏、
- *  8/8 全部断流出场）。null 容缺不触发（宁漏不冒充）。
- *  FP40 深破豁免（一姐 0xfc23 案 JG-18 续，用户裁定「同样豁免破发」）：
- *  launchMinVsFloorPct < -10（TAIL_KNIFE_BREAK_EXEMPT_VS_PCT 与 FP39 同一把线）
- *  → 不拦——深破=跌穿发行价 10pt 跌无可跌，「跌完仍无人接」的下方风险模型
- *  同样不再适用；三窗（w1012 冷窗无单臂拒行）：深破层 51 票损耗最轻（中位
- *  −4.3/深跌 1）vs 浅破层 117 票较重（−10.2/深跌 2）=与 tail_dip 面同构分层；
- *  null=豁免证据缺席不豁免保持拦（FP33/FP36/FP39 惯例）。 */
-function armTailNoBuyerSellPressure(bd) {
-  if (!bd) return false;
-  const act = bd.activity || {};
-  const w30 = bd.win && bd.win[30];
-  if (typeof act.nearTail5BuyN !== 'number' || act.nearTail5BuyN > TAIL_NO_BUYER_MAX_BUY_N) return false;
-  if (!w30 || typeof w30.sellN !== 'number' || w30.sellN < TAIL_NO_BUYER_MIN_SELL_N) return false;
-  if (typeof bd.launchMinVsFloorPct === 'number' && bd.launchMinVsFloorPct < TAIL_KNIFE_BREAK_EXEMPT_VS_PCT) return false; // FP40 深破豁免
-  return true;
-}
 
-/** FP10 famous 低价全清冷却：famous 群体像样参与（≥0.2B）∧ 全清（自卖比 ≥0.9
- *  ∧ 残仓 ≤0.05B）∧ 末笔卖在低价域（较地板发行价 ≤+40%）∧ 冷却未满（末笔卖
- *  距锚 ≤120s）→ 拒 fam_low_exit_cooldown——famous 低点位清仓是后续砸盘的前导
- *  信号，冷却窗内不接盘（窗外=冷却完成照常评估）。键源 famousTraces 群体退出
- *  四键（T167 直供）；roster 缺失 famousTraces=null / 无可靠价卖行全族 null
- *  → 不触发（宁漏不冒充）。 */
-function armFamousLowExit(snapshot) {
-  const ft = snapshot.buyDerived && snapshot.buyDerived.famousTraces;
-  if (!ft || !Array.isArray(ft.wallets) || ft.wallets.length === 0) return false;
-  if (typeof ft.groupBuyBnb !== 'number' || ft.groupBuyBnb < FAM_LOW_EXIT_MIN_BUY_BNB) return false;
-  const groupSell = typeof ft.groupSellBnb === 'number' ? ft.groupSellBnb : 0;
-  if (ft.groupBuyBnb <= 0 || groupSell / ft.groupBuyBnb < FAM_LOW_EXIT_MIN_SOLD_RATIO) return false;
-  if (typeof ft.presenceNetBnb !== 'number' || ft.presenceNetBnb > FAM_LOW_EXIT_MAX_PRESENCE_BNB) return false;
-  if (typeof ft.lastSellVsLaunchPct !== 'number' || ft.lastSellVsLaunchPct > FAM_LOW_EXIT_MAX_VS_PCT) return false;
-  return typeof ft.lastSellToAnchorSec === 'number' && ft.lastSellToAnchorSec <= FAM_LOW_EXIT_COOLDOWN_SEC;
-}
 
-/** FP10 破发豁免（T167b/28ad 案）：盘面（famous 群体首买后、锚窗内）最低价较 famous
- *  加权入场成本深破 ≥FAM_LOW_EXIT_BREACH_EXEMPT_PCT → famous 带来的流量已清场
- *  （famous 清仓=上一轮遗迹，重启波不受残留影响）→ FP10 不拦。键源 T167b 直供
- *  groupEntryAvgBnb/postEntryMinBnb；任一 null/非正 → 不豁免（保持拦截）。
- *  注意「末卖价低于成本」不是豁免判据（T055 立法案同形状，182 对拍 13.1≈11.5
- *  分不开）——深破必须是盘面事实而非 famous 自己的卖价。 */
-function famousBreachExemptPct(ft) {
-  if (!ft || typeof ft.groupEntryAvgBnb !== 'number' || !(ft.groupEntryAvgBnb > 0)) return null;
-  if (typeof ft.postEntryMinBnb !== 'number' || !(ft.postEntryMinBnb > 0)) return null;
-  return (1 - ft.postEntryMinBnb / ft.groupEntryAvgBnb) * 100;
-}
 
-/** FP11 famous 早窗快闪双支：极早入场（首买 ≤10s ∨ 全盘 BUY 顺位 ≤5——用户裁定
- *  「这次先控极早入场，就是前几个顺位或者前几秒入场」）∧ 群买 ≥0.2B 前提下
- *  A 支（自卖比 ≥0.7 ∧ 残仓比 ≥0.15 → 'fam_early_flip_partial'：砸到一半+大额
- *  残仓挂剑，反弹即它的出货位）/ B 支（在场净 ≤0.01B ∧ 自卖比 ≥1.0 →
- *  'fam_early_flip_exit'：清仓走人连底仓不留=纯粹过路收割）→ 拒。键源 famousTraces
- *  群体键+T171 直供 groupFirstBuyDt/groupFirstBuyRank；roster 缺失 famousTraces=null /
- *  首买 dt 与顺位全缺 → 前提不成立不触发（宁漏不冒充，与 famous 族容缺同向；
- *  单轴在场即评——慢速开盘票 dt 缺失但顺位在场照判）。 */
-function armFamousEarlyFlip(snapshot) {
-  const ft = snapshot.buyDerived && snapshot.buyDerived.famousTraces;
-  if (!ft || !Array.isArray(ft.wallets) || ft.wallets.length === 0) return null;
-  const earlySec = typeof ft.groupFirstBuyDt === 'number' ? ft.groupFirstBuyDt <= FAM_EARLY_FLIP_EARLY_SEC : false;
-  const earlyRank = typeof ft.groupFirstBuyRank === 'number' ? ft.groupFirstBuyRank <= FAM_EARLY_FLIP_EARLY_RANK : false;
-  if (!earlySec && !earlyRank) return null;
-  if (typeof ft.groupBuyBnb !== 'number' || ft.groupBuyBnb < FAM_EARLY_FLIP_MIN_BUY_BNB) return null;
-  const groupSell = typeof ft.groupSellBnb === 'number' ? ft.groupSellBnb : 0;
-  if (ft.groupBuyBnb <= 0) return null;
-  const soldRatio = groupSell / ft.groupBuyBnb;
-  if (typeof ft.presenceNetBnb === 'number' && ft.presenceNetBnb <= FAM_EARLY_FLIP_B_MAX_PRESENCE_BNB
-    && soldRatio >= FAM_EARLY_FLIP_B_MIN_SOLD_RATIO) return 'fam_early_flip_exit';
-  if (soldRatio >= FAM_EARLY_FLIP_A_MIN_SOLD_RATIO
-    && typeof ft.presenceNetBnb === 'number' && ft.presenceNetBnb / ft.groupBuyBnb >= FAM_EARLY_FLIP_A_MIN_PRESENCE_RATIO) {
-    return 'fam_early_flip_partial';
-  }
-  return null;
-}
 
-// ═══════════════ famous 高控+砸落观察臂（FP6：标记不拦截，留待找方案） ═══════════════
-
-/**
- * famous 高控+砸落观察判定（FP6，纯观察零拦截）：famousDominancePct（cheatDerived
- * 筹码口径=famous∪60s 跟单者合计控制在场筹码 %）≥90 ∧ chg30Pct ≤−20 → observe
- * 标记（fam_dominance_fall）。原料值（自卖比/占卖/在场净）随 trace 落盘供后续
- * 找分化轴；锚缺失不标记（同 T143 容缺哲学——观察方向证据缺席不标）。
- */
-function judgeFamousDominanceFall(snapshot) {
-  const bd = snapshot.buyDerived || {};
-  const cd = snapshot.cheatDerived || {};
-  const dom = typeof cd.famousDominancePct === 'number' ? cd.famousDominancePct : null;
-  const chg30 = typeof bd.chg30Pct === 'number' ? bd.chg30Pct : null;
-  const trace = { domPct: dom, chg30Pct: chg30 };
-  if (dom === null || chg30 === null) {
-    return { observe: false, branch: 'anchors_missing', trace };
-  }
-  if (dom >= FAM_DOM_FALL_DOM_PCT && chg30 <= FAM_DOM_FALL_CHG30_PCT) {
-    return { observe: true, branch: 'fam_dominance_fall', trace };
-  }
-  return { observe: false, branch: 'clear', trace };
-}
 
 // ═══════════════ 门/值对组装（FP6：FP 输出整理为门控形态，信号页展示各门值） ═══════════════
 
@@ -3221,30 +2486,8 @@ function buildTrendValueGates(trend) {
  * 通路行与值门无臂码（恒不激活）。
  */
 const GATE_ARM_CODES = Object.freeze({
-  pvp: ['pvp_no_big_participation'],
   crowd_buy_in: ['crowd_buy_in'], // T280e 买前涌入钱包过多（FP59）
-  launch_squad: ['launch_squad_dominance'],
-  big_buy_defer: ['big_buy_defer'],
-  holder_scatter: ['holder_scatter'],
-  even_split_crew: ['even_split_crew'],
-  tail_dip_knife: ['tail_dip_knife'],
-  stall_restart: [],
-  act_idle: ['act_low'], act_dust: ['act_low'], act_near_dead: ['act_low'],
-  cd400: ['cd400_dump_no_absorption'],
-  dump_pair: ['dump_pair_low_absorption'],
-  cd405: ['cd405_burst_bundled_wave'],
-  burst_weak: ['burst_weak_wave'],
-  lifecycle_burst: ['lifecycle_burst_residual'], lifecycle_sell: ['lifecycle_sell_residual'],
-  tail_no_buyer: ['tail_no_buyer_pressure'],
-  launch_fail_dead: ['launch_fail_dead'],
-  oversell_residual: ['oversell_residual'], arb_bot_holdings: ['arb_bot_holdings'],
   fam_holding: ['fam_holding_thin', 'fam_holding_dumping'],
-  fam_harvest: ['fam_harvested_dump'],
-  tail_activity: ['act_tail_flat'],
-  fam_dom_fall: [],
-  fam_low_exit: ['fam_low_exit_cooldown'],
-  fam_early_flip: ['fam_early_flip_partial', 'fam_early_flip_exit'],
-  malicious_dump: ['malicious_dump'], crash_numeric: ['crash_numeric'], crash_form: ['crash_form'],
   // T253b 反作弊识别·对倒钱包簇（仅 factorCheckArmActivate 显式激活才拦——见
   // ACTIVATION_ONLY_ARM_CODES；'all'/'cheatOnly' 拦截集零变化）
   wash_wallet: ['wash_wallet_cluster'],
@@ -3413,7 +2656,7 @@ function stripConfirmGateSkipArms(policy) {
 }
 
 /** famous 族 reason 码（filterArmsByClass 的 famousReason 通道） */
-const FAMOUS_REASON_CODES = new Set(['fam_holding_thin', 'fam_holding_dumping', 'fam_harvested_dump']);
+const FAMOUS_REASON_CODES = new Set(['fam_holding_thin', 'fam_holding_dumping']);
 
 /**
  * 门在本信号 pointType policy 下是否**激活**（静态，与命中与否无关——T253「不同的
@@ -3480,158 +2723,7 @@ function buildFactorGates(parts) {
   const g = [];
   // T245 上涨趋势十一键值门（类别分块首位——继承触发层因子，恒不激活）
   if (parts.trend) g.push(...buildTrendValueGates(parts.trend));
-  // PVP
-  {
-    const t = parts.pvp.trace || {};
-    g.push({
-      id: 'pvp', label: 'PVP·像样买方在场',
-      value: `0.2级×${d(t.act20)} 0.3级×${d(t.act30)} 同块捆绑${d(t.volBundledBnb, 'B')}`,
-      line: '钱包≥2 ∨ 0.3级≥1 ∨ 捆绑>0.3B', hit: !!parts.pvp.reason,
-    });
-  }
-  // T180 首两波大部队×高占比（FP17——ladder v32 迁入）
-  {
-    const ls = (parts.bd && parts.bd.launchSquad) || null;
-    g.push({
-      id: 'launch_squad', label: 'T180·首两波大部队×高占比',
-      value: ls ? `wave${d(ls.waveWallets)} dom${d(ls.domPct, '%')}` : '-',
-      line: 'wave≥8 ∧ dom≥30（首2s尘线钱包挤入 ∧ 捆绑块占窗买）', hit: parts.armHits.includes('launch_squad_dominance'),
-    });
-  }
-  // T201 大户买入推迟（ladder v34 G2 迁入；FP42 加 JG-32f 换手豁免腿）
-  {
-    const ld = (parts.bd && parts.bd.launchDefer) || null;
-    g.push({
-      id: 'big_buy_defer', label: 'T201·大户买入推迟',
-      value: ld ? `大户合计${d(ld.bigBuyBnb, 'B')} 距首笔交易${d(ld.sinceFirstTradeSec, 's')} 破发${d(ld.minVsFloorPct, '%')} 首波清仓${ld.firstWaveCleared === true ? '✓' : ld.firstWaveCleared === false ? '✗' : '-'} 后波持${ld.laterHolders ?? '-'} famous同块${d(ld.famBlockPct, '%')}` : '-',
-      line: '≥0.79档→45s ∧ ≥1档→60s（深破<−10豁免；FP42 换手豁免=首波清仓∧后波≥2家持∧famous同块<15%）', hit: parts.armHits.includes('big_buy_defer'),
-    });
-  }
-  // T187 持有者打散无主力（FP21）
-  {
-    const chip = (parts.bd && parts.bd.chip) || null;
-    g.push({
-      id: 'holder_scatter', label: 'T187·持有者打散无主力',
-      value: chip ? `posH${d(chip.posHolderCount)} top1${d(chip.top1HoldCircPct, '%')} 前2${d(chip.top1Top2HoldCircPct, '%')}` : '-',
-      line: '持有者≥25 ∧ top1<45 ∧ 前2<60（豁免=主力承接在场）', hit: parts.armHits.includes('holder_scatter'),
-    });
-  }
-  // T188 持仓均等作弊仓（FP22）
-  {
-    const chip = (parts.bd && parts.bd.chip) || null;
-    g.push({
-      id: 'even_split_crew', label: 'T188·持仓均等作弊仓',
-      value: chip ? `HHI${chip.holderHHI != null ? chip.holderHHI.toFixed(3) : '-'} 实体${chip.holderHHIEntities != null ? chip.holderHHIEntities.toFixed(3) : '-'} 流通${chip.circSupplyPct != null ? chip.circSupplyPct.toFixed(1) + '%' : '-'}` : '-',
-      line: 'HHI<0.10 ∧ 流通≥16.5%（团伙分仓已派发——残局接刀；低流通=拉升中段救回；FP41 实体HHI≥0.10=捆绑并钱包后有主力豁免）', hit: parts.armHits.includes('even_split_crew'),
-    });
-  }
-  // FP18 尾部接刀（T182；T205 量腿显示）
-  {
-    const bdk = parts.bd || {};
-    const w30s = bdk.win && bdk.win[30] && typeof bdk.win[30].sellBnb === 'number' ? bdk.win[30].sellBnb : null;
-    g.push({
-      id: 'tail_dip_knife', label: 'T182·尾部接刀',
-      value: `ath${d(bdk.athVsLaunchPct, '%')} curVs${d(bdk.currentVsLaunchPct, '%')} chg5${d(bdk.chg5Pct, '%')} chg30${d(bdk.chg30Pct, '%')} 卖30s${d(w30s, 'B')} 破发${d(bdk.launchMinVsFloorPct, '%')}`,
-      line: '域(ath≥40∧curVs≤28.5) ∧ chg5<-5 ∧ chg30<-5（崩塌进行时非插针；T205 量腿=卖30s≥0.3B 有量才拦，灰度；FP39 深破<−10 豁免）', hit: !!parts.C.tailDip,
-    });
-  }
-  // T210 停滞再启动通路（命中=低活跃臂与弱波臂让位+活跃度前置门 restart_exempt；
-  // exempt=true 渲染为通路徽标——通路不是门：hit 恒 false、activated 恒 false）
-  {
-    const sr = parts.stallRestart || null;
-    const L = sr ? sr.legs : {};
-    g.push({
-      id: 'stall_restart', label: '通路·前期停滞再启动',
-      value: sr ? `沉默${d(L.stallSec, 's')} 出口${L.exitSide === 'BUY' ? '买' : '-'}${d(L.exitBnb, 'B')}→锚${d(L.exitToAnchorSec, 's')}s 波窗${d(L.waveRows, '行')} 前期钱包${d(L.earlyWallets)} 额${d(L.volPreBnb, 'B')} 持${d(L.holders)}/${d(L.buyers)} 留${L.retention == null ? '-' : (L.retention * 100).toFixed(0) + '%'} ath${d(L.athVsLaunchPct, '%')}` : '-',
-      line: '沉寂≥60s ∧ 出口=非尘买单孤笔∧锚在其上 ∧ 前期钱包≥12 ∧ 持仓者≥6∧留存≥55% ∧ ath<80% ∧ 额<5B',
-      hit: false, exempt: !!(sr && sr.hit),
-    });
-  }
-  // act 族（trace 同源 judgeActivityLevel）
-  {
-    const t = parts.activity.trace || {};
-    const branch = parts.activity.branch;
-    g.push({
-      id: 'act_idle', label: '活跃·静默死寂',
-      value: `静默${d(t.idlePct, '%')} 吞吐${d(t.throughputBnbPerMin, 'B/min')}`,
-      line: '≥60% ∧ <0.5B/min', hit: branch === 'act_low_idle',
-    });
-    g.push({
-      id: 'act_dust', label: '活跃·尘埃假活跃',
-      value: `买中位${d(t.buyMedianBnb, 'B')} 吞吐${d(t.throughputBnbPerMin, 'B/min')}`,
-      line: '<0.05B ∧ <1B/min', hit: branch === 'act_low_dust_dead',
-    });
-    g.push({
-      id: 'act_near_dead', label: '活跃·临近死寂',
-      value: `临近中位${d(t.nearSegBuyMedianBnb, 'B')} 临近吞吐${d(t.nearSegBnbPerMin, 'B/min')}`,
-      line: '<0.05B ∧ <1B/min', hit: branch === 'act_low_near_dead',
-    });
-  }
-  // CD 四臂（cd 输入重取）
-  {
-    const cd = parts.cd || {};
-    g.push({
-      id: 'cd400', label: 'CD400·贴锚砸出零承接',
-      value: `达标块${d(cd.nearDumpQualBlocks)} 最恶承接${d(cd.nearDumpMinAbsorbBnb, 'B')}`,
-      line: '≥1块 ∧ 承接<0.05B', hit: !!parts.C.cd400,
-    });
-    // FP23 相邻双块捆绑砸盘尾承接（T190）
-    {
-      const d2 = (parts.bd && parts.bd.dump2Block) || null;
-      const d2Ratio = d2 && typeof d2.sellBnb === 'number' && d2.sellBnb > 0
-        ? (typeof d2.followBuyRatio === 'number' ? d2.followBuyRatio : (typeof d2.followBuyBnb === 'number' ? d2.followBuyBnb / d2.sellBnb : null))
-        : null;
-      g.push({
-        id: 'dump_pair', label: 'FP23·双块捆绑砸盘尾承接',
-        value: d2 ? `卖方${d(d2.sellers)} 卖${d(d2.sellBnb, 'B')} 跌${d(d2.dropPct, '%')} 距锚${d(d2.secToAnchor, 's')} 承接${d2Ratio !== null ? (d2Ratio * 100).toFixed(1) + '%' : '-'} 龄${d(parts.bd && parts.bd.tokenAgeSec, 's')}` : '-',
-        line: '前期龄≤600s ∧ 卖方≥8 ∧ 卖≥0.5B ∧ 跌≤10% ∧ 距锚≤60s ∧ 承接<30%（总额≥20B豁免；后期下跌段不评）', hit: !!parts.C.dumpPair,
-      });
-    }
-    g.push({
-      id: 'cd405', label: 'CD405·burst捆绑收割',
-      value: `单块${d(cd.burstWaveBundleMaxWallets, '户')} 相邻slot${d(cd.burstWaveBundleAdjPairSum, '户')}`,
-      line: '去尘捆绑≥7户', hit: !!parts.C.cd405,
-    });
-    g.push({
-      id: 'burst_weak', label: 'FP15·burst弱波（无大户+无压箱）',
-      value: `波内大户${d(parts.bd && parts.bd.burstWaveQuality && parts.bd.burstWaveQuality.whaleWallets, '实体')}(合并${d(parts.bd && parts.bd.burstWaveQuality && parts.bd.burstWaveQuality.whaleMergedGroups, '组')}) 压箱${d(parts.bd && parts.bd.burstWaveQuality && parts.bd.burstWaveQuality.preWaveBuyBnb, 'B')}`,
-      line: '联立：大户=0 ∧ 压箱<1B（同块∨同额并为一个钱包；无段不拦）', hit: !!parts.C.burstWeak,
-    });
-    g.push({
-      id: 'lifecycle_burst', label: 'FP16·大周期burst残局',
-      value: `ath${d(parts.bd && parts.bd.athVsLaunchPct, '%')} 总额${d(parts.bd && parts.bd.totalVolumeBnb, 'B')} 静默${d(cd.burstLastGapSec, 's')} 波买${d(cd.burstWaveSegBuyBnb, 'B')}`,
-      line: 'ath≥100% ∧ 总额≥11B ∧ burst结构（静默≥30s∧波近锚∧波买≥0.3B）；深破<−10豁免', hit: !!parts.C.lifecycleBurst,
-    });
-    g.push({
-      id: 'lifecycle_sell', label: 'T192·大周期卖压残局',
-      value: `ath${d(parts.bd && parts.bd.athVsLaunchPct, '%')} 总额${d(parts.bd && parts.bd.totalVolumeBnb, 'B')} 静默${d(cd.burstLastGapSec, 's')} 簇距${d(cd.burstSecSinceSegEnd, 's')} 簇卖占${d(cd.burstWaveSegSellPct, '%')} 卖${d(cd.burstWaveSegSellBnb, 'B')}`,
-      line: 'ath≥100% ∧ 总额≥11B ∧ 静默≥30s ∧ 簇距≤60s ∧ 簇卖占≥50% ∧ 卖≥0.3B；深破<−10豁免', hit: !!parts.C.lifecycleSell,
-    });
-    const w30g = (parts.bd && parts.bd.win && parts.bd.win[30]) || null;
-    const actTailG = (parts.bd && parts.bd.activity) || null;
-    g.push({
-      id: 'tail_no_buyer', label: 'FP26·尾段买力枯竭+卖压在场',
-      value: `尾5s买${d(actTailG && actTailG.nearTail5BuyN)}笔 30s卖${d(w30g && w30g.sellN)}笔 破发${d(parts.bd && parts.bd.launchMinVsFloorPct, '%')}`,
-      line: '尾5s买≤1 ∧ 30s卖单≥5（卖压假活跃——货在砸、接盘者已走；FP40 深破<−10 豁免）', hit: !!parts.C.tailNoBuyer,
-    });
-    const ldLfd = (parts.bd && parts.bd.launchDefer) || null;
-    g.push({
-      id: 'launch_fail_dead', label: 'FP28·早窗启动失败死盘',
-      value: `ath${d(parts.bd && parts.bd.athVsLaunchPct, '%')} 龄${d(parts.bd && parts.bd.tokenAgeSec, 's')} 尾7s买${d(actTailG && actTailG.nearTail7BuyN)}笔${ldLfd ? ` 首波清仓${ldLfd.firstWaveCleared === true ? '✓' : ldLfd.firstWaveCleared === false ? '✗' : '-'} 后波持${ldLfd.laterHolders ?? '-'} famous同块${d(ldLfd.famBlockPct, '%')}` : ''}`,
-      line: 'ath<40 ∧ 龄<90s ∧ 尾7s买≤2（没拉起来过+尾段没人买=启动失败；FP43 换手豁免=首波清仓∧后波≥2家持∧famous同块<15%）', hit: !!parts.C.launchFailDead,
-    });
-    g.push({
-      id: 'oversell_residual', label: 'T197·分仓出货残局盘',
-      value: `超卖${d(parts.bd && parts.bd.oversellBnb, 'B')}(${d(parts.bd && parts.bd.oversellerN)}户) 钱包${d(parts.bd && parts.bd.anchorWalletN)} 距锚${d(parts.bd && parts.bd.oversellSecToAnchor, 's')}`,
-      line: '超卖≥0.5B(单户≥0.3∧卖>买×1.5=curve外筹码) ∧ 钱包≤12（活跃度自产+无真实参与者）；FP46 洗筹距锚≥55s 豁免', hit: parts.armHits.includes('oversell_residual'),
-    });
-    g.push({
-      id: 'arb_bot_holdings', label: 'T198·机器持筹垄断',
-      value: `持筹${d(parts.bd && parts.bd.arbBotHoldCircPct, '%')}(${d(parts.bd && parts.bd.arbBotHolderN)}户) 流通${d(parts.bd && parts.bd.chip && parts.bd.chip.circSupplyPct, '%')}`,
-      line: '≥30%在场流通 ∧ 流通≥16.5%（机器坐筹码无有机持有人；低流通=占比被小分母放大、占总供应小 → T198b 豁免；流通缺席照拦）', hit: parts.armHits.includes('arb_bot_holdings'),
-    });
-  }
-  // FP3 famous 两法
+  // FP3 famous 一法（fam_holding 门保留；fam_harvest 等老门已删）
   {
     const t = parts.famous.trace || {};
     g.push({
@@ -3639,100 +2731,6 @@ function buildFactorGates(parts) {
       value: `自卖比${d(t.soldRatio)} 总买${d(t.totalBuyBnb, 'B')} chg30${d(t.chg30Pct, '%')}`,
       line: '自卖比<0.7 ∧（总买<3B ∨ chg30<-15%）', hit: parts.famous.reason === 'fam_holding_thin' || parts.famous.reason === 'fam_holding_dumping',
       hitCode: parts.famous.reason || null,
-    });
-    g.push({
-      id: 'fam_harvest', label: 'FP3·famous收割砸盘',
-      value: `自卖比${d(t.soldRatio)} 占买${d(t.groupBuyPct, '%')} 占卖${d(t.groupSellPct, '%')}`,
-      line: '≥0.7 ∧ 占买≥10% ∧ 占卖≥20%', hit: parts.famous.reason === 'fam_harvested_dump',
-    });
-  }
-  // FP5 尾声延伸
-  {
-    const t = parts.tail.trace || {};
-    g.push({
-      id: 'tail_activity', label: 'FP5/FP7·尾声延伸活跃',
-      value: `ath${d(t.athVsLaunchPct, '%')} 总额${d(t.totalVolumeBnb, 'B')} win120吞吐${d(t.tpm120, 'B/min')} 前90s买${d(t.extBuyBnb, 'B')} minVs${d(t.minVsLaunchPct, '%')}`,
-      line: 'ath≥100% ∧ 总额≥20B ∧（吞吐<1B/min ∨ 延伸买<0.1B ∨ 砸穿发行价 minVs≤3%）', hit: !!parts.tail.reason,
-    });
-  }
-  // FP6 famous 高控+砸落（T253：observe 标记退役——普通门行，hit=原始判定；零臂码=
-  // 任何 pointType 都不激活〔仅展示/观察徽标〕）
-  {
-    const t = parts.domFall.trace || {};
-    g.push({
-      id: 'fam_dom_fall', label: 'FP6·famous高控+砸落',
-      value: `dom${d(t.domPct, '%')} chg30${d(t.chg30Pct, '%')}`,
-      line: 'dom≥90% ∧ chg30≤−20%（值门：恒不激活，仅观察展示）', hit: parts.domFall.observe === true,
-    });
-  }
-  // FP10 famous 低价全清冷却
-  {
-    const ft2 = parts.bd && parts.bd.famousTraces;
-    const breach = famousBreachExemptPct(ft2);
-    // T167d 豁免标注与判定同构：深破≥20 ∧ 末卖后在外流通谷值≤9%（渲染层谷值容缺判 false=不标）
-    const exempted = breach !== null && breach >= FAM_LOW_EXIT_BREACH_EXEMPT_PCT
-      && ft2 && typeof ft2.postSellTroughPct === 'number' && ft2.postSellTroughPct <= FAM_LOW_EXIT_TROUGH_EXEMPT_MAX_PCT;
-    g.push({
-      id: 'fam_low_exit', label: 'FP10·famous低价全清冷却',
-      value: `末卖@+${d(ft2 && ft2.lastSellVsLaunchPct, '%')} 距锚${d(ft2 && ft2.lastSellToAnchorSec, 's')} 买${d(ft2 && ft2.groupBuyBnb, 'B')} 残仓${d(ft2 && ft2.presenceNetBnb, 'B')} 破深${d(breach !== null ? +breach.toFixed(1) : null, '%')} 谷值${d(ft2 && ft2.postSellTroughPct, '%')}${exempted ? '→破发豁免' : ''}`,
-      line: '买≥0.2B ∧ 自卖比≥0.9 ∧ 残仓≤0.05B ∧ 卖价≤+40% ∧ 距锚≤120s ∧ 破深<20%（深破≥20%∧末卖后流通谷值≤9%=抛压已出清豁免）', hit: !!parts.C.famLowExit,
-    });
-  }
-  // FP11 famous 早窗快闪双支
-  {
-    const ft3 = parts.bd && parts.bd.famousTraces;
-    const sr = ft3 && typeof ft3.groupBuyBnb === 'number' && ft3.groupBuyBnb > 0 && typeof ft3.groupSellBnb === 'number'
-      ? (ft3.groupSellBnb / ft3.groupBuyBnb).toFixed(2) : '-';
-    const pr = ft3 && typeof ft3.groupBuyBnb === 'number' && ft3.groupBuyBnb > 0 && typeof ft3.presenceNetBnb === 'number'
-      ? (ft3.presenceNetBnb / ft3.groupBuyBnb).toFixed(2) : '-';
-    g.push({
-      id: 'fam_early_flip', label: 'FP11·famous早窗快闪',
-      value: `首@+${d(ft3 && ft3.groupFirstBuyDt, 's')} 位${d(ft3 && ft3.groupFirstBuyRank)} 买${d(ft3 && ft3.groupBuyBnb, 'B')} 卖比${sr} 残仓${d(ft3 && ft3.presenceNetBnb, 'B')}(比${pr})`,
-      line: '首@≤10s∨顺位≤5 ∧ 买≥0.2B ∧ (A:卖比≥0.7∧残仓比≥0.15 ∨ B:残仓≤0.01B∧卖比≥1.0)',
-      hit: !!parts.C.earlyFlip, hitCode: parts.C.earlyFlipCode || null,
-    });
-  }
-  // FP47a/b 两条数值臂的门行（T241b 分类补齐：每条因子臂都有门行；两者只在命中时
-  // 才产 trace——未命中的值 '-'，不冒充判据数值）
-  {
-    const md = parts.md || null;
-    const mdt = md && md.trace ? md.trace : {};
-    g.push({
-      id: 'malicious_dump', label: 'FP47a·恶意砸盘',
-      value: md && md.hit
-        ? `块${mdt.row === 'pair' ? '双' : '单'} 卖${d(mdt.sellBnb, 'B')} 跌${d(mdt.dropPct, '%')} 卖方${d(mdt.sellers)} 承接比${d(mdt.followBuyRatio)} 距锚${d(mdt.secToAnchor, 's')}`
-        : (md && md.exempt ? `总额${d(mdt.totalVolumeBnb, 'B')}→豁免` : '-'),
-      line: '卖≥0.5B ∧ 块内跌≥10% ∧ 卖方≥4（剔路由）∧ 承接比<0.5（单鲸版 / 相邻两块 / 贴锚臂；总额≥20B 豁免）',
-      hit: !!parts.C.md,
-    });
-  }
-  {
-    const cr = parts.crash || null;
-    const crt = cr && cr.trace ? cr.trace : {};
-    g.push({
-      id: 'crash_numeric', label: 'FP47b·crash数值判序',
-      value: cr && cr.hit
-        ? `分支${cr.branch} chg5${d(crt.chg5Pct, '%')} chg10${d(crt.chg10Pct, '%')}${crt.recentDip5UnrecoveredPct != null ? ` 未收复${d(crt.recentDip5UnrecoveredPct, '%')}` : ''}`
-        : '-',
-      line: '急跌进行时（chg5≤-10 ∧ chg5≈chg10）∨ 趋势打断三口 ∨ 臂B（深段未收复 ∧ 买力不在场）∨ 臂A（尾段买归零 ∧ 卖≥0.4B）',
-      hit: !!parts.C.crash,
-    });
-  }
-  // FP48 crash 形态门行（T243：自 BP 因子应答器 BPF2 迁入——此前是信号页按 metadata.buyPoint
-  // 合成的门行，现在后端门行自带）：进了复核（提示臂命中）才显示分支与判据数值，未进
-  // 复核 '-'（不冒充判据）；锚缺席如实标「不判」
-  {
-    const cf = parts.crashForm || null;
-    const cft = cf && cf.trace ? cf.trace : {};
-    const FORM_BRANCH = { crash_form: '无回调+无换手', rebounding: '有回调', turnover_present: '有换手', no_sell: '卖单已停' };
-    const reviewed = !!(cf && FORM_BRANCH[cf.branch]);
-    g.push({
-      id: 'crash_form', label: 'FP48·crash形态（无回调无换手）',
-      value: reviewed
-        ? `${FORM_BRANCH[cf.branch]} chg5${d(cft.chg5Pct, '%')} vsAth${d(cft.currentVsAthPct, '%')} chg30${d(cft.chg30Pct, '%')} 近5s跌${d(cft.nearMaxDn5Pct, '%')} 贴底${d(cft.curVsMinGapPct, 'pt')} 尾10s买${d(cft.nearTail10BuyN, '笔')} 卖${d(cft.nearTail10SellBnb, 'B')}`
-        : (cf && cf.branch === 'anchors_missing' ? '锚缺席不判' : '-'),
-      line: '提示臂（vsAth≤-25 ∨ chg30≤-25 ∨ 近段5s跌≤-15 ∨ 贴锚窗最低≤2pt）∧ chg5≤-1.5（无回调）∧ 尾10s买=0（无换手）∧ 尾10s卖>0',
-      hit: !!parts.C.crashForm,
     });
   }
   // T256 参与结构三臂门行（2026-11-28 用户裁定；fire 因子表透传）
@@ -4610,34 +3608,7 @@ function buildFactorGates(parts) {
   return finalizeGateRows(g.map((row) => ({ category: factorGateCategory(row.id), ...row })), parts.gatePolicy);
 }
 
-// ═══════════════ CD 四臂升格（CD408；判据=cheat 侧 _exemptDeniedReason 数值照抄） ═══════════════
 
-/** CD400 贴锚砸块零承接：qualBlocks ≥1 ∧ 最恶性块承接 <0.05 */
-function armDumpNoAbsorption(cd) {
-  if (typeof cd.nearDumpQualBlocks !== 'number' || cd.nearDumpQualBlocks < 1) return false;
-  return typeof cd.nearDumpMinAbsorbBnb === 'number' && cd.nearDumpMinAbsorbBnb < DUMP_NO_ABSORB_BNB;
-}
-
-/** FP23 相邻双块捆绑砸盘尾承接（T190/0x2b63 案）：**前期域**（票龄 ≤600s——
- *  用户裁定「偏前期」是案特性，后期下跌段双块 8+ 卖方=市场化抛售放行）∧
- *  dump2Block 卖方 ≥8 ∧ 合并卖额 ≥0.5 ∧ 跌幅 ≤-10% ∧ 距锚 ≤60s ∧ 承接比
- *  <0.3 → 拒 dump_pair_low_absorption——CD403 单块 ≥0.5B 达标口径对「跨两块
- *  分摊的捆绑砸盘」失明的补集臂；承接比非贴锚用 followBuyRatio（60s 完整窗）、
- *  贴锚（<10s ratio 恒 null 观察窗未启）回落 followBuyBnb÷卖额（BP82 贴锚臂
- *  同款）；BP78 总额 ≥20B 豁免（市场化抛售）；锚缺失全族 null 容缺不拦
- *  （宁漏不冒充）。 */
-function armDumpPairLowAbsorption(bd) {
-  if (!bd || typeof bd.tokenAgeSec !== 'number' || bd.tokenAgeSec > DUMP_PAIR_EARLY_MAX_AGE_SEC) return false; // 前期域（后期下跌段不评）
-  const d2 = bd.dump2Block;
-  if (!d2 || typeof d2.sellers !== 'number' || d2.sellers < DUMP_RATIO_MIN_SELLERS) return false;
-  if (typeof d2.sellBnb !== 'number' || d2.sellBnb < DUMP_PAIR_MIN_BNB) return false;
-  if (typeof d2.dropPct !== 'number' || d2.dropPct > DUMP_PAIR_MAX_DROP_PCT) return false;
-  if (typeof d2.secToAnchor !== 'number' || d2.secToAnchor > DUMP_PAIR_NEAR_SEC) return false;
-  if (typeof bd.totalVolumeBnb === 'number' && bd.totalVolumeBnb >= DUMP_PAIR_TOTAL_VOLUME_EXEMPT_BNB) return false;
-  const ratio = typeof d2.followBuyRatio === 'number' ? d2.followBuyRatio
-    : (typeof d2.followBuyBnb === 'number' && d2.sellBnb > 0 ? d2.followBuyBnb / d2.sellBnb : null);
-  return ratio !== null && ratio < DUMP_LOW_ABSORPTION_RATIO;
-}
 
 /**
  * FP47a 恶意砸盘桶因子化（BP69 entry_shape malicious_dump 四腿代码化）：
@@ -4867,255 +3838,6 @@ function burstContextBackgroundCold(cd) {
   return cd.burstPreSegBnbPerMin < BURST_CONTEXT_PRESEG_MIN_BNB && cd.burstPreSegTicksPerMin < BURST_CONTEXT_PRESEG_MIN_TICKS;
 }
 
-/** T180 首两波大部队×高占比（2026-11-18 0x17b09420…7777 案，用户裁定「这个阻挡
- * 没问题，放到因子过滤模块吧，不要放到信号触发模块了」——自 ladder v32 条件串
- * 迁入）：出生窗（首 90s）首块+首块后 ≤2s 内 **8+ 尘线钱包挤入** ∧ 捆绑块（≥5 户
- * 同块）占出生窗买入 **≥30%** → 拒。两轴联立才是「组织性大部队拿走流动性」——
- * wave≥8 单轴三窗全负收益切赢家（有机热门盘 8~21 钱包 2s 挤入常见：bt-v147 17 命中
- * 净 +0.416 含 da405bd0 wave13 +0.2538/bt-v141 +0.051/bt-v134 +0.065），占比轴才分离
- * （三窗 436 票命中=案源 −0.0218 救回+0x384fef57 wave21 dom37.8 +0.0034 近零知情
- * +G3/G4 已拦冗余票+bt-v141 零命中）。键源 buyDerived.launchSquad（buy-point-snapshot
- * FA launch 键镜像：waveWallets=T150 launchFirstWaveWallets 口径/domPct=T178
- * launchBuyBundleDominancePct 口径，尘线 0.015/router 归一/raw 含复购波）；锚缺失
- * （截窗不覆盖出生段/零买）null=不评宁不拦（FP 模块「拒方向证据缺席不拒」惯例）。 */
-const LAUNCH_SQUAD_MIN_WALLETS = 8;
-const LAUNCH_SQUAD_MIN_DOM_PCT = 30;
-function armLaunchSquad(bd) {
-  const ls = bd && bd.launchSquad;
-  if (!ls || typeof ls.waveWallets !== 'number' || typeof ls.domPct !== 'number') return false;
-  return ls.waveWallets >= LAUNCH_SQUAD_MIN_WALLETS && ls.domPct >= LAUNCH_SQUAD_MIN_DOM_PCT;
-}
-
-/** T201 大户推迟臂（ladder v34 G2 自条件串迁入 FP——T180 同款迁移，用户裁定
- *  「放到因子过滤模块后，才能支持比较复杂的策略（后续的改进）」）：判定线与
- *  条件串时代逐字一致——大户合计买入 ≥0.79 档推迟到首笔交易+45s、≥1 档 60s
- *  （T151/T169/T173 线不动）、深破 <−10 豁免（T173）；键源 buyDerived.launchDefer
- *  三锚（FA launchBigBuyBnb/sinceFirstTradeSec/launchMinVsFloorPct 镜像）。
- *  键缺席（launchDefer null=截窗未覆盖出生段/零买；sFT null=窗内无可靠买价）
- *  → 不评=放行（老票 sFT>60 域放行语义等价，T180 launchSquad 同约定）。
- *  ⚠消耗语义变化（用户知情裁定 A 形态）：FP 普通臂拒=fire 已消耗 maxTriggers+
- *  T110 信号桶——推迟窗内的近触发现在落行留痕可定位（此前 condition 层零留痕），
- *  代价是推迟期触发烧桶、60s 后的入场改由剩余腿/触发数接棒。 */
-const BIG_BUY_DEFER_TIER079_BNB = 0.79;
-const BIG_BUY_DEFER_TIER1_BNB = 1;
-const BIG_BUY_DEFER_SEC_TIER079 = 45;
-const BIG_BUY_DEFER_SEC_TIER1 = 60;
-const BIG_BUY_DEFER_EXEMPT_FLOOR_PCT = -10;
-// FP42/JG-32f 豁免腿线：famous 同块捆绑占比线 15%+后波持有 ≥2 家
-const BIG_BUY_DEFER_EXEMPT_FAM_BLOCK_PCT = 15;
-const BIG_BUY_DEFER_EXEMPT_LATER_HOLDERS = 2;
-function armBigBuyDefer(bd) {
-  const ld = bd && bd.launchDefer;
-  if (!ld || typeof ld.bigBuyBnb !== 'number' || typeof ld.sinceFirstTradeSec !== 'number') return false;
-  if (typeof ld.minVsFloorPct === 'number' && ld.minVsFloorPct < BIG_BUY_DEFER_EXEMPT_FLOOR_PCT) return false;
-  // FP42/JG-32f 豁免腿（用户框架「前期 sniper 走光，有人接盘（初步证明传播力），但接盘
-  // 力量不能是 famous+跟单买入，否则成 famous 收割票」——只用于本门豁免场景）：
-  // 首波（开盘 10s 内买 ≥0.1B）as-of 全清仓（净持≤10%买）∧ 后波 ≥2 家持有（净持≥50%）
-  // ∧ famous 所在块（≥2 买钱包）买入占比 <15% → 不推迟直接放行。
-  // 域内 2×2 验证（182 tmp-jg32f-domain.cjs，FP32 域 374 拒点四窗）：B∧fam<15 n=16
-  // stall +1.62B（唯一正组）fwd 中位 54.6% 肥尾 2（登天猫 918/Greg 222）；B∧fam≥15
-  // n=8 stall −0.20B 零肥尾（B' 臂端到端 5 负 1 微正=丁真/女大/人生指南/MEME 全拦）；
-  // 非 B 组 350 张 stall −4.5B=豁免严格限 B 不外溢。null 三键任一=豁免证据缺席
-  // 不豁免保持拦（FP33/FP36/FP39 惯例）。台账 T208+金狗 JG-32f。
-  if (ld.firstWaveCleared === true
-    && typeof ld.laterHolders === 'number' && ld.laterHolders >= BIG_BUY_DEFER_EXEMPT_LATER_HOLDERS
-    && typeof ld.famBlockPct === 'number' && ld.famBlockPct < BIG_BUY_DEFER_EXEMPT_FAM_BLOCK_PCT) return false;
-  if (ld.bigBuyBnb < BIG_BUY_DEFER_TIER079_BNB) return false;
-  if (ld.bigBuyBnb < BIG_BUY_DEFER_TIER1_BNB && ld.sinceFirstTradeSec > BIG_BUY_DEFER_SEC_TIER079) return false;
-  return ld.sinceFirstTradeSec <= BIG_BUY_DEFER_SEC_TIER1;
-}
-
-/** T187/FP21 持有者打散臂（2026-11-19 筹码结构维度立法，bt-v155/156 两窗成交面
- *  归因）：「代币已经交易了一段时间，参与者比较多，筹码已经完全打乱形不成主力
- *  了」——正净持有者 ≥25 ∧ top1-2 集中度不足 → 拒 holder_scatter。
- *  · 键源 buyDerived.chip（CD 锚窗口径：posHolderCount 正净持有者/holdingsProfile
- *    circPct 在场流通分母 D3.35——与 FA holders 族同构、分母略异，线值已按 CD 口径
- *    预留余量：进场票实测 t2c（T91a 口径）最高 45%，CD 口径放大约 1.1-1.2× 后
- *    仍 <60 豁免线）
- *  · 豁免臂（用户裁定「通过 top1-2 的集中度把薄肌俱乐部救回来」）：
- *    top1HoldCircPct ≥45 ∨ top1Top2HoldCircPct ≥60 = 有主力承接在场，筹码虽散
- *    但有人主导 → 放行。两窗零触发=纯前瞻保护（薄肌 0x51a17dda h=19 不进门）。
- *  · 锚缺席（posHolderCount null）不评宁不拦（FP 惯例）；top1/top1-2 缺席
- *    （holdingsProfile 空）只走另一豁免键，双缺=无豁免证据照拒（fail-closed
- *    方向=分散盘宁拦）。 */
-const HOLDER_SCATTER_MIN_HOLDERS = 25;
-const HOLDER_SCATTER_EXEMPT_TOP1_PCT = 45;
-const HOLDER_SCATTER_EXEMPT_TOP12_PCT = 60;
-function armHolderScatter(bd) {
-  const chip = bd && bd.chip;
-  if (!chip || typeof chip.posHolderCount !== 'number') return false;
-  if (chip.posHolderCount < HOLDER_SCATTER_MIN_HOLDERS) return false;
-  if (typeof chip.top1Top2HoldCircPct === 'number'
-    && chip.top1Top2HoldCircPct >= HOLDER_SCATTER_EXEMPT_TOP12_PCT) return false;
-  if (typeof chip.top1HoldCircPct === 'number'
-    && chip.top1HoldCircPct >= HOLDER_SCATTER_EXEMPT_TOP1_PCT) return false;
-  return true;
-}
-
-/** T188/FP22 持仓均等作弊仓臂（2026-11-19 筹码结构维度二连，四窗归因；同日
- *  二修加流通腿——用户裁定「只控流动筹码比例高一些的——『不对劲』这种我还想
- *  救一救」）：HHI < 0.10 ∧ 流通占比 ≥15% → 拒 even_split_crew。
- *  HHI=Σ(份额²)——平方加权头部敏感、对尾部尘埃人数免疫（与基尼互补：基尼
- *  被散户人数推高、HHI 不受「同样 top1=89% 尾部从 2 户变 60 户」影响）。团伙
- *  分仓（多钱包近似均分防集中度检测——拉盘/出货协同）天然压低 HHI：
- *  · 币安锁 0x426c0aca（bt-v155）：开盘 6 钱包分批买 → +35% 后两秒三块
- *    7 笔协同齐砸 0.8B（卖方名单与开盘买方一一对应）33s 直线砸 −44pp
- *  · 大美 0x61a1f7cf：0.033B×3/0.123B×4 同块等额捆绑拉盘进行时
- *  · 猫厨师 0xdc212d5b：拉到 +116% 后成对钱包两块 6 笔协同卖 0.87B
- *  · 「不对劲」0xb84e7e0e/프론티어 0x0b46c992（bt-v140 正票）：同块等额
- *    双买反复双卖/每块 5 钱包成组进场——正票均为团伙拉盘中段浮盈（砸前
- *    侥幸），与负票同生态两个时点。
- *  流通腿（二修，线值三裁 15→18→16.5 折中）：流通占比=Σ正净÷总量——低流通
- *  =团伙筹码尚未派发（拉升中段，四窗大肉全在此侧：不对劲 +131%@13.7%/猫
- *  厨师 +55%@12.4%/프론티어 +38%@12.1%/大美 +24%@15.3 → <16.5% 放行救回
- *  16 票 +0.473）；高流通=已充分派发（残局接刀）→ 拒 11 票 −0.252（0x531d
- *  −31%@17.9/CEPE@18.0/DND@19.3/低电量@20.6/치이카와@21.6/Burn@22.4
- *  大亏全拦，BNCBSI +19%@16.9/0x5793 +15%@17.2 误伤知情）；15-16.5 混合
- *  带（大美/币安共建/币安一直都在/누룽쥐 五正二负）划给放行侧。
- *  锚缺席容缺（FP 惯例）：holderHHI null（<2 正净持有人）或 circSupplyPct
- *  null（totalSupply 缺失）→ 不拦（流通腿=救回条件，null 走放行 fail-open）。
- *  FP41 实体口径豁免腿（2026-11-22 JG-31 立法，用户裁定「捆绑购买看成是
- *  一个钱包」直接立法先粗糙；理念=本门拦「筹码实质分散无主力」，聚合购买的
- *  多钱包实质是一个主体——钱包口径把一个主体误量成 N 个独立持有者与基本
- *  理念相违背，实体口径为忠实度量）：holderHHIEntities（同首买块捆绑钱包合并成
- *  实体的 Σ份额²，GMGN 捆绑行为单位口径——实证 ZKind 0xa79e 锚同块 6 钱包
- *  0.1B 档全走 GMGN 路由 to=0x1de460f3、gas 全 1M，六路独立滑点但同块同通道
- *  同档；散户 HHI 0.0746 → 合并 0.3475=新实体接管 51% 筹码的主力盘，非
- *  「均分无主力」残局；等额/等量指纹〔T74/T172〕对滑价序列判不出）≥0.10
- *  → 不拦——伪分散（捆绑/跟单矩阵在场=有主）与真分散（独立散户残局=无主）
- *  分开，双腿全低才拦。全域验证（w1003+w1019 even 命中 161 行 182 重放，
- *  tmp-jg24-fp22-ent.cjs）：豁免面 43 行 fwdPeak 中位 +10.8% vs 照拦 118 行
- *  +1.7%、≥50% 密度 3 倍、零深亏峰、跨窗稳定；单臂真实放行 4 行=ZKind
- *  +256%/国际脸/0x2bb16aef/만세 三险票（有峰可逃）知情。伤害面=币安锁型
- *  「拉高中段簇在场→豁免→秒砸」时点（全史扫描 16 采样 6 豁免含 1 个 120s
- *  内遭大卖）知情留档。null=豁免证据缺席不豁免保持拦（FP33/FP36/FP39
- *  惯例）。台账 T207+金狗 JG-31。 */
-const HOLDER_EVEN_CREW_MAX_HHI = 0.10;
-const HOLDER_EVEN_CREW_MIN_CIRC_PCT = 16.5;
-const HOLDER_EVEN_CREW_EXEMPT_ENT_HHI = 0.10;
-function armEvenSplitCrew(bd) {
-  const chip = bd && bd.chip;
-  if (!chip || typeof chip.holderHHI !== 'number') return false;
-  if (chip.holderHHI >= HOLDER_EVEN_CREW_MAX_HHI) return false;
-  // FP41 实体口径豁免：合并捆绑钱包后仍无主力（实体 HHI 也 <0.10）才是真均分残局；
-  // 合并后 ≥0.10=有主力结构（新实体接管/团伙矩阵在场）→ 不拦；null=证据缺席保持拦
-  if (typeof chip.holderHHIEntities === 'number'
-    && chip.holderHHIEntities >= HOLDER_EVEN_CREW_EXEMPT_ENT_HHI) return false;
-  if (typeof chip.circSupplyPct !== 'number') return false; // 流通腿缺席=无法确认高流通，救回方向 fail-open
-  return chip.circSupplyPct >= HOLDER_EVEN_CREW_MIN_CIRC_PCT;
-}
-
-/** FP18 尾部接刀：域（拉高过 ∧ 回到触发线内低位）∧ 5s 急跌 ∧ 30s 同向 → 拒
- *  tail_dip_knife（T182）。双腿刀缺一不拦：chg30 企稳（≥-5）的瞬间深针=V 型
- *  反弹入场点（dae106 chg30=-1.7/chg5=-13.1 → ep+88 正票）刻意保护。
- *  T205 量腿（fix②，灰度 enableTailDipVolumeLeg）：崩塌必须有量——锚前 30s
- *  卖额 ≥0.3B 才构成「从高点下来」（空簿尘埃漂移不拦，GWC 案 0.164B 误杀反证）；
- *  卖额缺席（旧档/无 win30）=臂不触发（本臂 null 容缺同哲学）。
- *  FP39 深破豁免（一姐 0xfc23 案，用户裁定）：launchMinVsFloorPct < -10（锚窗
- *  滚动最低深破发行价 10pt，FP16/FP25/FP32 深破豁免 G1 同线）→ 不拦——破发=
- *  这轮下杀已跌穿地板、「别接崩塌进行时」的风险模型不再适用（三窗：深破层
- *  损耗最轻中位 −3.9/深跌 2 票 vs 浅破层 −14.0/10 票=分层同向）；null=豁免
- *  证据缺席不豁免保持拦（FP33/FP36 惯例）。 */
-function armTailDipKnife(bd, opts = {}) {
-  if (!bd) return false;
-  if (typeof bd.athVsLaunchPct !== 'number' || bd.athVsLaunchPct < TAIL_KNIFE_MIN_ATH_VS_PCT) return false;
-  if (typeof bd.currentVsLaunchPct !== 'number' || bd.currentVsLaunchPct > TAIL_KNIFE_MAX_CUR_VS_PCT) return false;
-  if (typeof bd.chg5Pct !== 'number' || bd.chg5Pct >= TAIL_KNIFE_MAX_CHG5_PCT) return false;
-  if (typeof bd.chg30Pct !== 'number' || bd.chg30Pct >= TAIL_KNIFE_MAX_CHG30_PCT) return false;
-  if (typeof bd.launchMinVsFloorPct === 'number' && bd.launchMinVsFloorPct < TAIL_KNIFE_BREAK_EXEMPT_VS_PCT) return false; // FP39 深破豁免
-  if (opts.enableTailDipVolumeLeg === true) {
-    const w30 = bd.win && bd.win[30];
-    if (!w30 || typeof w30.sellBnb !== 'number' || w30.sellBnb < TAIL_KNIFE_MIN_DIP_SELL_BNB) return false;
-  }
-  return true;
-}
-
-/** FP33/JG6 tail_dip 有机盘豁免（金狗 쿠우타 0xc0e896dd…7777 案，2026-11-21）：
- *  T182 命中时九腿全真 → 豁免放行——「famous 快闪砸出黄金坑+散户自然传播」形状：
- *  做市商痕迹弱（无对敲/无 insider 抛货/筹码分散/无捆绑持仓）∧ 散户通道主导
- *  ∧ 量级带 [3,8]（火过但注意力没释放完）∧ famous 参与（自然流量背书）∧
- *  famous 无重跟单（粉丝团冲量非自然）。**null=豁免证据缺席不豁免保持拦**
- *  （宁拦不冒充——与 FP 臂族拒方向容缺同哲学但方向相反：豁免方向要求证据齐全）。
- *  cd=cheatDerived（washPairCount null=零对敲与 0 同判）；ft=buyDerived.famousTraces。 */
-function tailDipOrganicExempt(cd, ft) {
-  if (!cd) return { ok: false, failLeg: 'noCheatDerived' };
-  if (typeof cd.washPairCount === 'number' && cd.washPairCount > 0) return { ok: false, failLeg: 'washPairCount' }; // null=零对敲放行
-  if (typeof cd.noBuySellPct !== 'number' || cd.noBuySellPct >= TAIL_DIP_EXEMPT_MAX_NO_BUY_SELL_PCT) return { ok: false, failLeg: 'noBuySellPct' };
-  if (typeof cd.holderHHI !== 'number' || cd.holderHHI >= TAIL_DIP_EXEMPT_MAX_HOLDER_HHI) return { ok: false, failLeg: 'holderHHI' };
-  if (typeof cd.totalBuyBnb !== 'number' || cd.totalBuyBnb < TAIL_DIP_EXEMPT_MIN_TOTAL_BUY_BNB || cd.totalBuyBnb > TAIL_DIP_EXEMPT_MAX_TOTAL_BUY_BNB) return { ok: false, failLeg: 'totalBuyBnb' };
-  if (typeof cd.routerEntryBuyPct !== 'number' || cd.routerEntryBuyPct < TAIL_DIP_EXEMPT_MIN_ROUTER_ENTRY_PCT) return { ok: false, failLeg: 'routerEntryBuyPct' };
-  if (typeof cd.top1BuyPct !== 'number' || cd.top1BuyPct >= TAIL_DIP_EXEMPT_MAX_TOP1_BUY_PCT) return { ok: false, failLeg: 'top1BuyPct' };
-  if (typeof cd.sameBlockHoldCircPct !== 'number' || cd.sameBlockHoldCircPct > TAIL_DIP_EXEMPT_MAX_SAME_BLOCK_HOLD_CIRC_PCT) return { ok: false, failLeg: 'sameBlockHoldCircPct' };
-  if (!ft || typeof ft.groupBuyBnb !== 'number' || ft.groupBuyBnb < TAIL_DIP_EXEMPT_MIN_FAMOUS_GROUP_BUY_BNB) return { ok: false, failLeg: 'famGroupBuyBnb' };
-  if (typeof ft.famousCohortMaxWallets !== 'number' || ft.famousCohortMaxWallets > TAIL_DIP_EXEMPT_MAX_FAMOUS_COHORT_WALLETS) return { ok: false, failLeg: 'famCohortMaxWallets' };
-  return { ok: true, failLeg: null };
-}
-
-/** CD405 burst 捆绑收割：单块或相邻两 slot 去尘捆绑钱包 ≥7 */
-function armBurstBundledWave(cd) {
-  // 背景腿（用户裁定两臂同加）：高活跃背景不构成 burst 语境——捆绑收割臂
-  // 同为 ≥30s 段波窗绑定，高活跃盘喘息误触发同病（bt-v131 拒 24 行零实伤预防性收紧）
-  if (!burstContextBackgroundCold(cd)) return false;
-  if (typeof cd.burstWaveBundleMaxWallets === 'number' && cd.burstWaveBundleMaxWallets >= BURST_BUNDLE_MIN_WALLETS) return true;
-  if (typeof cd.burstWaveBundleAdjPairSum === 'number' && cd.burstWaveBundleAdjPairSum >= BURST_BUNDLE_MIN_WALLETS) return true;
-  return false;
-}
-
-/** FP13/FP15 burst 弱波拦截线（T174/T174b）：burst 语境（≥30s 静默段出口波
- *  在场）∧ 波内无 ≥0.15 大户（**FP14 合并口径**：同块捆绑 ∨ 同额的钱包并为
- *  一个实体再过线——M4GA 案；whaleWallets===0 有证据零值）∧ 出口前压箱 <1B → 拒
- *  burst_weak_wave——两轴联立才是「既无大户认可又无交易沉淀」的空波（单轴
- *  命中=有厚底子或有大户带队，均为健康票刻意放行）。键源
- *  buyDerived.burstWaveQuality；无段 null/键缺失 → 不拦（宁不拦不冒充）。 */
-function armBurstWeakWave(bd) {
-  const w = bd && bd.burstWaveQuality;
-  if (!w || typeof w.whaleWallets !== 'number' || typeof w.preWaveBuyBnb !== 'number') return false;
-  if (w.whaleWallets > 0) return false;
-  return w.preWaveBuyBnb < BURST_WEAK_PRE_WAVE_BNB;
-}
-
-/**
- * FP16 大周期 burst 残局：走过一轮大生命周期（ATH ≥+100% ∧ 总额 ≥11B——T191
- * 自 15 降线，chibi 0x854d4f2f…7777 案）的票，burst 结构在场（静默 ≥30s →
- * 出口波贴近锚 ≤60s ∧ 波买 ≥0.3B）→ 拒——「不买 burst」。深破豁免
- * launchMinVsFloorPct < -10（真重启票放行，G1 五连收线同线）。
- * null 语义：拒方向证据缺席不拒（ath/总额/静默段/波锚任一 null → 不拦）；
- * 豁免证据缺席不豁免（launchMinVsFloorPct null → 照拦）。
- */
-function armLifecycleBurstResidual(bd, cd) {
-  if (!bd || !cd) return false;
-  if (typeof bd.athVsLaunchPct !== 'number' || bd.athVsLaunchPct < LIFECYCLE_MIN_ATH_PCT) return false;
-  if (typeof bd.totalVolumeBnb !== 'number' || bd.totalVolumeBnb < LIFECYCLE_MIN_TOTAL_VOLUME_BNB) return false;
-  if (typeof cd.burstLastGapSec !== 'number' || cd.burstLastGapSec < LIFECYCLE_BURST_STALL_GAP_SEC) return false;
-  if (typeof cd.burstSecSinceWaveEnd !== 'number' || cd.burstSecSinceWaveEnd > SBW_PROXY_WAVE_NEAR_SEC) return false;
-  if (typeof cd.burstWaveSegBuyBnb !== 'number' || cd.burstWaveSegBuyBnb < ACT_BURST_WAVE_BUY_BNB) return false;
-  if (typeof bd.launchMinVsFloorPct === 'number' && bd.launchMinVsFloorPct < LIFECYCLE_BURST_EXEMPT_FLOOR_PCT) return false;
-  return true;
-}
-
-/**
- * T192/FP25 大周期卖压残局：走过一轮大生命周期（FP16 同主干 ath≥100 ∧ 总额≥11）
- * 的票，最后静默段（≥30s）出口的 CD407 最大流量簇**卖主导**（卖占比 ≥50 ∧ 卖额
- * ≥0.3B）且贴近锚（簇末距窗末 ≤60s=当下事件非历史遗迹）→ 拒——「尾声的卖出
- * 流量与买入 burst 对称，都不接」。深破豁免与 FP16 同线（<−10 真重启放行）。
- * 与 FP16 的分工：FP16 管**买入涌入**（D3.67 波锚+波买 ≥0.3）；本臂管**卖出
- * 砸出**——D3.67 波锚（按笔数最密 5s 窗）在卖簇劫持形状下结构性 null（窗内
- * 零 BUY），本臂以 CD407 簇键+簇末距锚独立成腿，不修波定位器。
- * null 语义同 FP16：拒方向证据缺席不拒（ath/总额/静默/簇锚任一 null → 不拦）；
- * 豁免证据缺席不豁免（launchMinVsFloorPct null → 照拦）。
- */
-function armLifecycleSellResidual(bd, cd) {
-  if (!bd || !cd) return false;
-  if (typeof bd.athVsLaunchPct !== 'number' || bd.athVsLaunchPct < LIFECYCLE_MIN_ATH_PCT) return false;
-  if (typeof bd.totalVolumeBnb !== 'number' || bd.totalVolumeBnb < LIFECYCLE_MIN_TOTAL_VOLUME_BNB) return false;
-  if (typeof cd.burstLastGapSec !== 'number' || cd.burstLastGapSec < LIFECYCLE_BURST_STALL_GAP_SEC) return false;
-  if (typeof cd.burstSecSinceSegEnd !== 'number' || cd.burstSecSinceSegEnd > SBW_PROXY_WAVE_NEAR_SEC) return false;
-  if (typeof cd.burstWaveSegSellPct !== 'number' || cd.burstWaveSegSellPct < LIFECYCLE_SELL_MIN_SELL_PCT) return false;
-  if (typeof cd.burstWaveSegSellBnb !== 'number' || cd.burstWaveSegSellBnb < LIFECYCLE_SELL_MIN_SELL_BNB) return false;
-  if (typeof bd.launchMinVsFloorPct === 'number' && bd.launchMinVsFloorPct < LIFECYCLE_BURST_EXEMPT_FLOOR_PCT) return false;
-  return true;
-}
-
 // ═══════════════ famous 两法门（FP3：btv134 复审轮用户两分法立法） ═══════════════
 
 /**
@@ -5142,7 +3864,6 @@ function judgeFamousDanger(snapshot) {
   const soldRatio = groupBuy > 0 ? groupSell / groupBuy : null;
   const trace = {
     groupBuyPct: typeof ft.groupBuyPct === 'number' ? ft.groupBuyPct : null,
-    groupSellPct: typeof ft.groupSellPct === 'number' ? ft.groupSellPct : null,
     soldRatio: soldRatio !== null ? +(soldRatio.toFixed(3)) : null,
     totalBuyBnb: typeof cd.totalBuyBnb === 'number' ? cd.totalBuyBnb : null,
     chg30Pct: typeof bd.chg30Pct === 'number' ? bd.chg30Pct : null,
@@ -5168,12 +3889,6 @@ function judgeFamousDanger(snapshot) {
       return { hit: 1, branch: 'fam_holding_dumping', reason: 'fam_holding_dumping', trace };
     }
   }
-  // 二法：收割完成 ∧ 参与多 ∧ 占卖主导
-  if (soldRatio !== null && soldRatio >= FAM_HARVEST_SOLD_RATIO
-    && trace.groupBuyPct !== null && trace.groupBuyPct >= FAM_HARVEST_BUY_PCT
-    && trace.groupSellPct !== null && trace.groupSellPct >= FAM_HARVEST_SELL_PCT) {
-    return { hit: 1, branch: 'fam_harvested_dump', reason: 'fam_harvested_dump', trace };
-  }
   return { hit: 0, branch: 'fam_clear', reason: null, trace };
 }
 
@@ -5189,11 +3904,9 @@ function judgeFamousDanger(snapshot) {
 // 作弊类臂全集（armClass='cheat' 时唯一参与拦截的码集）：捆绑/团伙分仓/砸盘承接族/
 // 机器持筹。效果提升类（pvp/act_low/尾声/famous 族/大户推迟/接刀/残局族/launch_fail）
 // 全撤——CD 16 题作弊门在门链后段兜底流量真实性。
-const CHEAT_CLASS_ARM_CODES = new Set([
-  'launch_squad_dominance', 'even_split_crew', 'oversell_residual', 'arb_bot_holdings',
-  'cd400_dump_no_absorption', 'dump_pair_low_absorption',
-  'cd405_burst_bundled_wave',
-]);
+// 老作弊类臂（launch_squad/even_split/oversell/arb_bot/cd400/dump_pair/cd405）已随
+// 2026-12-21 老门清理整体删除；cheatOnly 类型现在只留经 add 叠加的显式激活臂。
+const CHEAT_CLASS_ARM_CODES = new Set([]);
 
 /**
  * 臂类别过滤（纯函数，armClass 策略的决策核——单测锁定）：
@@ -5225,14 +3938,7 @@ function filterArmsByClass(parts, armClass, exempt = [], allow = null, add = nul
   }
   if (armClass !== 'cheat') {
     const eff = (ex || addSet) ? parts.arms.filter((c) => !(ex && ex.has(c)) && (!_isOnly(c) || _added(c))) : parts.arms;
-    // T254（2026-11-28 用户裁定「burst 豁免 act_low 门的」）：act 族 reason 同过差集——
-    // act_low 被差集撤除后不再直产拒因，链序让位给 pvp/tail/famous/臂链首命中
-    // （此前 actLevel 直出 reason 不经 _fx，差集对 act 族无效——T225 修只覆盖三族）
-    let reason = null;
-    if (parts.actLevel === 'low' && !(ex && ex.has('act_low'))) reason = 'act_low';
-    if (!reason) {
-      reason = _fx(parts.pvpReason) || _fx(parts.tailReason) || _fx(parts.famousReason) || (eff.length ? eff[0] : null);
-    }
+    const reason = _fx(parts.famousReason) || (eff.length ? eff[0] : null);
     return { arms: eff, reason };
   }
   const arms = (ex || addSet ? parts.arms.filter((c) => !(ex && ex.has(c))) : parts.arms)
@@ -5242,20 +3948,8 @@ function filterArmsByClass(parts, armClass, exempt = [], allow = null, add = nul
 }
 
 function evaluateFactorPreBuy(snapshot, opts = {}) {
-  const enableCheatArms = opts.enableCheatArms !== false;
-  const enablePvp = opts.enablePvp !== false;
-  const enableActivity = opts.enableActivity !== false;
   const enableFamous = opts.enableFamous !== false;
-  const enableTail = opts.enableTail !== false;
-  // FP33/JG6 tail_dip 有机盘豁免灰度（缺省 false=关=FP32 行为 bit 不变）
-  const enableTailDipExempt = opts.enableTailDipExempt === true;
-  // T205 两灰度（缺省 false=FP34 行为 bit 不变）：fix① act low 家族阶段前提 /
-  // fix② tail_dip 量腿（BuyPointCheckService 从 factorCheck.actStageColdExempt /
-  // factorCheck.tailDipVolumeLeg 透传）
-  const enableActStageCold = opts.enableActStageCold === true;
-  const enableTailDipVolumeLeg = opts.enableTailDipVolumeLeg === true;
   // T376 因子门按需裁剪（pruneInactiveArms）：只计算当前 pointType policy 真会激活/拦截的臂与常规臂链——
-  // 关闭点位类型（steady/smart/弱庄/冷寂坑/未火低活等）专属的显式激活臂不再恒算展示；
   // armed 模式（skip+显式激活臂集）只算 allow 内显式臂并跳过常规臂链（无允许码来自常规链时决策逐位不变）。
   const allowArms = Array.isArray(opts.armAllow) && opts.armAllow.length ? opts.armAllow : null;
   const addArms = !allowArms && Array.isArray(opts.armAdd) && opts.armAdd.length ? opts.armAdd : null;
@@ -5268,139 +3962,15 @@ function evaluateFactorPreBuy(snapshot, opts = {}) {
   // 未计算臂占位：任意字段读回 null（buildFactorGates 的 `x && x.foo !== null` 守卫不误判）
   const SKIP_ARM = new Proxy(Object.freeze({ hit: false, skipped: true }), { get: (t, k) => (k in t ? t[k] : null) });
   const evalArm = (code, fn) => (needExplicit(code) ? fn() : SKIP_ARM);
-  // T253 全臂恒算的链条件表（惰性求值器 _c：谓词闭包在下方预计算量定义完成后才被调用）
-  const C = {};
-  let chainClaimed = false;
-  const _c = (k, pred) => {
-    if (chainClaimed) { try { C[k] = !!pred(); } catch { C[k] = false; } return; }
-    C[k] = !!pred();
-    if (C[k]) chainClaimed = true;
-  };
-  const pvp = regularNeeded && enablePvp
-    ? judgeRetailPvp(snapshot)
-    : { hit: 0, branch: 'disabled', reason: null, trace: {} };
   const arms = [];
-  const cd = snapshot.cheatDerived || {};
-  // T210 停滞再启动通路（纯函数判定，原料=cheat 快照 stallRestart* 九键）：命中时
-  // 低活跃五臂让位（judgeActivityLevel）+burst 弱波臂让位（armBurstWeakWave 调用点）
-  // ——散户 PVP 的 pvp.reason 与其它臂照常（「像样买方缺席」四窗 19 张零右尾须保持拦）
-  const stallRestart = regularNeeded ? evaluateStallRestart(cd) : { hit: false, legs: {} };
-  // FP33/JG6 tail_dip 有机盘豁免（单点计算留痕：豁免命中=tail_dip 域内且九腿全真）
-  const _tdArmHit = regularNeeded ? armTailDipKnife(snapshot.buyDerived, { enableTailDipVolumeLeg }) : false;
-  const _tdExemptTry = _tdArmHit && enableTailDipExempt
-    ? tailDipOrganicExempt(cd, snapshot.buyDerived && snapshot.buyDerived.famousTraces) : null;
-  const tailDipExempted = _tdExemptTry ? _tdExemptTry.ok : false;
-  // FP34/JG-6c 豁免族扩两臂：tail_no_buyer_pressure 同款豁免（用户裁定 2026-11-21
-  // 「只豁免 tail_dip_knife + tail_no_buyer_pressure」——983 票全集首拦行伴随臂
-  // 实证两臂互为同域围堵主力[130 张重叠]，lifecycle 两臂拦截极准[42 张仅 2 右尾]
-  // 不进豁免族；act 族不进[首拦行零伴随命中，只挡加仓路径不挡首买]）
-  const _tnbArmHit = regularNeeded ? armTailNoBuyerSellPressure(snapshot.buyDerived) : false;
-  // JG-6d 可观测性：豁免 fail 留痕挂腿名（SI 案排查靠手工重放九腿才发现 HHI 时变
-  // 0.11→0.28 破线——腿时变是崩塌窗本性，fail 腿必须可查）
-  const _tnbExemptTry = _tnbArmHit && enableTailDipExempt
-    ? tailDipOrganicExempt(cd, snapshot.buyDerived && snapshot.buyDerived.famousTraces) : null;
-  const tailNoBuyerExempted = _tnbExemptTry ? _tnbExemptTry.ok : false;
-  // FP6 observe（famous 高控+砸落）前置判定——观察值门（仅展示，不拦截）
-  const domFall = regularNeeded ? judgeFamousDominanceFall(snapshot) : { observe: false, branch: 'disabled', trace: {} };
-  // FP47 entry_shape 两因子化（2026-11-24 用户裁定「A 档四题全搞」）：在 cheat 臂链
-  // dump 族尾拦截（与 cd400/dump_pair 同域相邻）；命中才注 trace 留痕
-  // （未命中票返回形状 bit 不变）；不进 CHEAT_CLASS_ARM_CODES——armClass='cheat'
-  // 的 pointType 场景让位（该场景买点形状由 pointType policy 决定，存量对拍零扰动）
-  const _md = regularNeeded ? judgeMaliciousDump(snapshot.buyDerived) : { hit: false, branch: null, exempt: null, trace: {} };
-  const _crash = regularNeeded ? judgeCrashNumeric(snapshot.buyDerived) : { hit: false, branch: null, trace: {} };
-  // FP48 crash 形态臂（T243：自 BP 因子应答器 BPF2 迁入）——与 _crash 同款：命中才注
-  // trace 留痕；不进 CHEAT_CLASS_ARM_CODES（cheatOnly 类型让位）
-  const _crashForm = regularNeeded ? judgeCrashForm(snapshot.buyDerived) : { hit: false, branch: null, trace: {} };
-  const _mdHit = _md.hit && !_md.exempt;
-  const _crashHit = _crash.hit;
-  const _crashFormHit = _crashForm.hit;
-  if (enableCheatArms && regularNeeded) {
-    // （T175 N 通道升格臂 n_no_retail_entry 2026-11-18 同日对拍证伪撤回：全量
-    // 升格会拦 3 张 A_strong∧high 豁免放行票——萨摩耶 N=6.3 −0.014/我画地为牢
-    // N=0.0 +0.0875/PAYAI N=9.5 +0.0762，净 −0.15 大于 FFFF 单 token 损失
-    // （0x6af6cd7f 0 成交、5 行信号 4 行 act=low/mid 提案下仍拒）——N 免疫
-    // 拦截面在豁免链有 A 主判优先语义，无条件臂超范围；AF1 跳过路径接受的
-    // 丢失面=「act 恒 high∧纯 N」票，三窗 0 成交实证。版本不 bump：N 臂从未
-    // 在任何窗口生效过（commit 与撤回同日，FP15 并行改动叠上））
-    if (armLaunchSquad(snapshot.buyDerived)) arms.push('launch_squad_dominance'); // T180 首两波大部队×高占比（ladder v32 迁入 FP17——用户裁定归因子过滤模块；结构指纹臂置链首）
-    if (armBigBuyDefer(snapshot.buyDerived)) arms.push('big_buy_defer'); // T201 大户买入推迟（ladder v34 G2 迁入——0.79/45s+1/60s 两档+深破<−10 豁免，线值与条件串时代逐字一致；挂 launch_squad 后=绝对 veto 优先认领）
-    if (armHolderScatter(snapshot.buyDerived)) arms.push('holder_scatter'); // T187/FP21 持有者打散无主力（筹码结构维度：posH≥25 ∧ top1-2 集中度不足）
-    if (armEvenSplitCrew(snapshot.buyDerived)) arms.push('even_split_crew'); // T188/FP22 持仓均等作弊仓（HHI<0.10 团伙分仓指纹）
-    if (armOversellResidual(snapshot.buyDerived)) arms.push('oversell_residual'); // T197/FP29 分仓出货残局盘（独立 if 不进互斥链——结构证据臂与 launchSquad 同族；四窗 9 票与 FP26/27/28 命中面零重叠）
-    if (armArbBotHoldings(snapshot.buyDerived)) arms.push('arb_bot_holdings'); // T198/FP30 机器持筹垄断（独立 if——存量口径与流量臂正交；null=钱包集未注入容缺不拦）
-    // ── T253 因子过滤门层「全门恒算」：臂链各判定**全部求值**（纯函数，同链序）──
-    // 门行 hit 取**原始判定**（信号页展示「命中·未激活」），决策仍=链序首命中（下方
-    // else-if 链改读 C，逐位不变：同函数同参同序，仅不再短路）。
-    // 短路等价守卫：链序更早的臂已命中时，原 else-if 链不会求值后续判定——此时后续
-    // 判定若抛错一律吞掉按未命中（只有「原链可达」的判定抛错才上抛=原链行为），全臂
-    // 恒算对决策与留痕零扰动。
-    _c('cd400', () => armDumpNoAbsorption(cd));
-    _c('dumpPair', () => armDumpPairLowAbsorption(snapshot.buyDerived));
-    _c('cd405', () => armBurstBundledWave(cd));
-    _c('md', () => _mdHit);
-    _c('crash', () => _crashHit);
-    _c('burstWeak', () => !stallRestart.hit && armBurstWeakWave(snapshot.buyDerived));
-    _c('lifecycleBurst', () => armLifecycleBurstResidual(snapshot.buyDerived, cd));
-    _c('lifecycleSell', () => armLifecycleSellResidual(snapshot.buyDerived, cd));
-    _c('tailDip', () => _tdArmHit && !tailDipExempted);
-    _c('tailNoBuyer', () => _tnbArmHit && !tailNoBuyerExempted);
-    _c('launchFailDead', () => armLaunchFailDead(snapshot.buyDerived));
-    _c('famLowExit', () => {
-      if (!armFamousLowExit(snapshot)) return false;
-      // T167d 豁免换轨：出清谷值足够小才算「famous 流量已清场」（null 不豁免保持拦）
-      const ftLow = snapshot.buyDerived && snapshot.buyDerived.famousTraces;
-      const breach = famousBreachExemptPct(ftLow);
-      const troughOk = typeof ftLow.postSellTroughPct === 'number' && ftLow.postSellTroughPct <= FAM_LOW_EXIT_TROUGH_EXEMPT_MAX_PCT;
-      return breach === null || breach < FAM_LOW_EXIT_BREACH_EXEMPT_PCT || !troughOk;
-    });
-    _c('crashForm', () => _crashFormHit);
-    C.earlyFlipCode = null;
-    _c('earlyFlip', () => { C.earlyFlipCode = armFamousEarlyFlip(snapshot); return !!C.earlyFlipCode; });
-    if (C.cd400) arms.push('cd400_dump_no_absorption');
-    else if (C.dumpPair) arms.push('dump_pair_low_absorption'); // FP23 相邻双块捆绑砸盘尾承接（T190/0x2b63 案）
-    else if (C.cd405) arms.push('cd405_burst_bundled_wave');
-    else if (C.md) arms.push('malicious_dump'); // FP47a BP69 恶意砸盘桶因子化（四腿/单鲸/贴锚臂/BP78 豁免；Jev 题面不动兜底）
-    else if (C.crash) arms.push('crash_numeric'); // FP47b BP69 crash 数值判序因子化（急跌进行时/打断三口/臂A/臂B；形态复核留 Jev 兜底）
-    else if (C.burstWeak) arms.push('burst_weak_wave'); // FP13 burst 弱波（无大户认可+无压箱，T174 联立线）；T210：停滞再启动命中时让位（弱波与低活跃同一逻辑=小流量推不翻低活跃）
-    else if (C.lifecycleBurst) arms.push('lifecycle_burst_residual'); // FP16 大周期 burst 残局（走过一轮+burst 不买，2026-11-18）
-    else if (C.lifecycleSell) arms.push('lifecycle_sell_residual'); // T192 大周期卖压残局（走过一轮+静默后卖簇主导不接——FP16 卖出方向对称臂，2026-11-19）
-    else if (C.tailDip) arms.push('tail_dip_knife'); // FP18 尾部接刀（T182：域内崩塌进行时不接刀——域腿不可去掉，对照组接刀是肥尾机会；FP33 有机盘豁免见 tailDipExempted）
-    else if (C.tailNoBuyer) arms.push('tail_no_buyer_pressure'); // FP26 尾段买力枯竭+卖压在场（卖压假活跃——act 族死寂线的方向性补集；FP34 有机盘豁免同款=与 tail_dip 同域围堵臂）
-    else if (C.launchFailDead) arms.push('launch_fail_dead'); // FP28 早窗启动失败死盘（从没拉起来过+早龄+尾7s没人买——FP18「涨过又崩」的镜像盲区；FP26 卖压带外）
-    else if (C.famLowExit) arms.push('fam_low_exit_cooldown'); // FP10 famous 低价全清冷却（立马接盘 → 拒；豁免=破深≥20 ∧ 末卖后在外流通谷值≤9%，T167b/T167d/28ad 案——豁免腿在 C.famLowExit 判定内）
-    // FP48 crash 形态臂挂臂链末位（T243）：前面各臂都没命中才轮到——原 BP 门位置
-    //（因子门全过后才评）可达的就是这批形状；与更具体的臂同时命中时仍报前臂的码
-    else if (_crashFormHit) arms.push('crash_form');
-    else { // FP11 famous 早窗快闪双支（T171 거침없이/SI 案；FP10 子集形状已被上面更具体码认领）
-      const earlyFlip = C.earlyFlipCode;
-      if (earlyFlip) arms.push(earlyFlip);
-    }
-  }
-  // T256 参与结构臂（2026-11-28 用户裁定；fire 因子表透传零取数）：臂链末位=宽形状臂
-  // 让位具体臂（只有前面全不命中才可能由它领拒因）；'all' 类型照拦、steady 经 armed
-  // 激活、cheatOnly 类型天然让位（不进 CHEAT_CLASS_ARM_CODES）
+  // T256 参与结构臂（常规臂链）：'all' 类型照拦、steady 经 armed 激活、cheatOnly 天然让位
   const holderTrendLoss = regularNeeded ? armHolderTrendLoss(opts.trendFactors || null) : SKIP_ARM;
   if (holderTrendLoss.hit) arms.push('holder_trend_loss');
-  // T144 活跃度门（BP act 题整题迁入）：PVP 后、CD 臂前；T205 阶段前提 opts 透传
-  const activity = regularNeeded && enableActivity
-    ? judgeActivityLevel(snapshot, { enableActStageCold, stallRestartHit: stallRestart.hit })
-    : { level: null, branch: 'disabled', trace: {} };
-  if (activity.level === 'low') arms.push('act_low');
-  // FP5 尾声延伸活跃度门：act 族（充分上涨过的票活跃度延伸到前 2 分钟）
-  const tail = regularNeeded && enableTail
-    ? judgeTailPhaseActivity(snapshot)
-    : { hit: 0, branch: 'disabled', reason: null, trace: {} };
-  if (tail.hit === 1) arms.push(tail.reason);
-  // FP3 famous 两法门（一法持重危险/二法收割砸盘）：act 后评（act 拒因优先）
+  // FP3 famous 一法（fam_holding 门保留；fam_harvest 等老门已删）
   const famous = regularNeeded && enableFamous
     ? judgeFamousDanger(snapshot)
     : { hit: 0, branch: 'disabled', reason: null, trace: {} };
   if (famous.hit === 1) arms.push(famous.reason);
-  // FP6 famous 高控+砸落值门（T253：不拦截——零臂码恒不激活；仅观察展示）
-  // T213b armClass 策略：'cheat' → 效果提升类臂全撤（armClass 已在顶部解析）
-  // T253b 反作弊识别臂（2026-11-28 用户裁定「激活这个门控」）：恒算（fire 因子表
-  // 零取数）、不进常规臂链拦截；仅 policy factorCheckArmActivate（opts.armAllow）
-  // 在场时把命中码并入候选集经 allow 过滤拦截
   const wash = evalArm('wash_wallet_cluster', () => armWashWalletCluster(opts.trendFactors || null));
   const washCode = wash.hit ? ['wash_wallet_cluster'] : [];
   // T259b 拆单撑盘带（FP53：wash 同款显式激活臂——恒算、不进常规臂链；仅
@@ -5679,79 +4249,29 @@ function evaluateFactorPreBuy(snapshot, opts = {}) {
     : [];
   const { arms: effArms, reason } = filterArmsByClass({
     arms: allowArms ? arms.concat(onlyHits) : (addHits.length ? arms.concat(addHits) : arms),
-    pvpReason: pvp.reason, actLevel: activity.level,
-    tailReason: tail.reason, famousReason: famous.reason,
+    famousReason: famous.reason,
   }, armClass, opts.armExempt, allowArms, addArms);
-  // T253 门行三元组：hit=原始判定（armHits 传**过滤前**的全量命中码；链臂读 C）、
-  // activated/blocked 由 gatePolicy（armClass+臂差集+有效拦截集+显式激活臂集）在 buildFactorGates 内收口
-  const gates = buildFactorGates({ pvp, activity, famous, tail, domFall, cd, bd: snapshot.buyDerived || {}, armHits: arms, C,
+  // T253 门行三元组：hit=原始判定（armHits 传过滤前命中码）；activated/blocked 由 gatePolicy 收口
+  const gates = buildFactorGates({ famous,
     wash, splitBuy, gapSplit, lateReheat, crowdBuyIn, riseLegAbsent, spikeEndEntry, riseLegTooShort, riseLegStartHigh, tinyBuyCrowd, dustPaddedCrowd, launchBundleDom, devUnwound, mmHeavySellPressure, mmNotoriousHolder, mmGiantBuyBlock, mmDoubleGiantBlock, mmBigBuyerDumping, priorBuyersGone, mmPurePairShare, mmFastBlockPull, mmPulseLeg, mmBurstThenDry, mmHolderStall, highHoldPeakDry, highHoldLongGap, mmMultiWalletBundle, highHoldChg60Band, mmExactRoundtrip, mmBigBlockBuy, highHoldMean180Premium, mmFirstBlockPumpFade, mmFamousHeavy, highHoldMachineNetBuy, mmEarlyHighAth, mmEarlyLowExactSell, marketNewbornHot, highHoldThinRoundtrip, highHoldThinTurnover, highHoldMa60DeepFall, highHoldNearPeakHighCap, highHoldHolderShrink, mmThinMainBlocks, mmTailQuiet, mmLowBlockLiquidity, mmMicroBundleStreak, mmFirstBlockSmallBundle, mmUniformBuyAmount, mmDevPartialSell, mmNoBuyerAfterFirstWave, mmRecentBlockRise, mmPostPeakDry, mmFirstBigBuyBlocks, mmFirstBigBuyStale, mmLaunchBreakBigAge, mmHolderRecent4NoGrowth, mmHolderFastDrawdownRebound, highHoldGap90, highHoldLaunchMcapDump, mmHolderRecent4Weak, mmTop2BundleHoldLow, mmMachineNetBuyHeavy, mmEarlyRealHoldersThin, highHoldSellTickHeavy, highHoldAct90Heavy, mmRegBlkNetBuyWeak, mmRegAct15sOverheated, mmRegPostGapBuyThin, mmEarlyWaveCrowd, mmEarlyFirstBlockPump, mmEarlyWeakMomentum, mmEarlyNeverDippedFloor, mmEarlyLowBlockNetBuy, mmEarlyHoldersCrowded, highHoldAnchorWhaleBuy, mmLateWeakReboundPit, holderTrendLoss,
     gatePolicy: { armClass, exempt: Array.isArray(opts.armExempt) && opts.armExempt.length ? new Set(opts.armExempt) : null, blocking: effArms, reason, allow: allowArms, addOnly: addArms },
-    stallRestart, md: _md, crash: _crash, crashForm: _crashForm,
     // T245 上涨趋势十一键值门（fire 因子表透传=继承触发层因子；缺省 undefined=零行 bit 不变）
     ...(opts.trendFactors ? { trend: opts.trendFactors } : {}) });
-  // rawHits：全臂恒算下的全部原始命中码（含被链序前臂遮蔽/被 policy 去活的臂）——展示与研究用，不进决策
+  // rawHits：全部原始命中码（含被链序前臂遮蔽/被 policy 去活的臂）——展示与研究用，不进决策
   const rawHits = [...new Set(gates.filter((r) => r.hit === true && r.code).map((r) => r.code))];
-  return { pass: reason === null, reason, version: FACTOR_PREBUY_VERSION, pvp, activity, tail, famous, arms: effArms,
+  return { pass: reason === null, reason, version: FACTOR_PREBUY_VERSION, famous, arms: effArms,
     ...(armClass ? { armClass } : {}),
     gates, rawHits,
-    observe: domFall.observe ? { code: 'fam_dominance_fall', ...domFall.trace } : null,
-    // T210 停滞再启动通路留痕（命中才注=未命中票返回形状不变；FP33 豁免留痕同款）
-    ...(stallRestart.hit ? { stallRestart: { code: 'stall_restart_path', version: FACTOR_PREBUY_VERSION, hit: true, ...stallRestart.legs } } : {}),
-    // FP33/JG6 豁免留痕（灰度关/域外/腿不全=false 不注=形状不变；FP34 两臂各注）
-    ...(tailDipExempted ? { tailDipExempt: { code: 'tail_dip_organic_exempt', version: FACTOR_PREBUY_VERSION } } : {}),
-    ...(tailNoBuyerExempted ? { tailNoBuyerExempt: { code: 'tail_no_buyer_organic_exempt', version: FACTOR_PREBUY_VERSION } } : {}),
-    trace: { ...pvp.trace, act: activity.branch, tail: tail.branch, fam: famous.branch, domFall: domFall.branch,
-      ...(stallRestart.hit ? { stallRestart: 'hit' } : {}),
-      ...(tailDipExempted ? { tailDipExempt: 'organic' } : {}),
-      ...(tailNoBuyerExempted ? { tailNoBuyerExempt: 'organic' } : {}),
-      // FP47 命中才注（未命中票形状 bit 不变；BP78 豁免票 hit=false 但 exempt 在场=留痕豁免不拦）
-      ...((_md.hit || _md.exempt) ? { maliciousDump: { branch: _md.branch, ...(_md.exempt ? { exempt: _md.exempt } : {}), ..._md.trace } } : {}),
-      ...(_crash.hit ? { crashNumeric: { branch: _crash.branch, ..._crash.trace } } : {}),
-      // FP48 crash 形态命中才注（形状不变约定同上）
-      ...(_crashForm.hit ? { crashForm: { branch: _crashForm.branch, ..._crashForm.trace } } : {}),
-      // JG-6d fail 腿留痕（灰度开且域内但腿挂=排查线索；'noCheatDerived' 等腿名）
-      ...(!_tdExemptTry || _tdExemptTry.ok ? {} : { tailDipExemptFail: _tdExemptTry.failLeg }),
-      ...(!_tnbExemptTry || _tnbExemptTry.ok ? {} : { tailNoBuyerExemptFail: _tnbExemptTry.failLeg }) } };
+    trace: { fam: famous.branch } };
 }
 
 module.exports = {
   FACTOR_PREBUY_VERSION,
   CHEAT_CLASS_ARM_CODES, filterArmsByClass,
-  TAIL_DIP_EXEMPT_MIN_TOTAL_BUY_BNB, TAIL_DIP_EXEMPT_MAX_TOTAL_BUY_BNB,
-  TAIL_DIP_EXEMPT_MAX_NO_BUY_SELL_PCT, TAIL_DIP_EXEMPT_MAX_HOLDER_HHI,
-  TAIL_DIP_EXEMPT_MIN_ROUTER_ENTRY_PCT, TAIL_DIP_EXEMPT_MAX_TOP1_BUY_PCT,
-  TAIL_DIP_EXEMPT_MAX_SAME_BLOCK_HOLD_CIRC_PCT, TAIL_DIP_EXEMPT_MIN_FAMOUS_GROUP_BUY_BNB,
-  TAIL_DIP_EXEMPT_MAX_FAMOUS_COHORT_WALLETS, tailDipOrganicExempt,
-  PVP_TREAT03_BNB, PVP_LEVEL02_BNB, PVP_BUNDLE_BNB,
-  ACT_LOW_IDLE_PCT, ACT_DUST_MEDIAN_BNB, ACT_DEAD_THROUGHPUT_BNB_MIN,
-  ACT_ONESIDED_BUY_SELL_N, ACT_ONESIDED_BUY_SELL_BNB, ACT_ONESIDED_MAX_DD_PCT,
-  ACT_EARLYWIN_SEC, ACT_EARLYWIN_TICKS,
-  ACT_TAIL5_ACTIVATE_N, ACT_TAIL5_ACTIVATE_BNB, ACT_BURST_WAVE_BUY_BNB,
-  TAIL_ATH_VS_LAUNCH_PCT, TAIL_TOTAL_VOLUME_BNB, TAIL_WIN120_TPM_BNB, TAIL_EXT_BUY_BNB,
-  FAM_DOM_FALL_DOM_PCT, FAM_DOM_FALL_CHG30_PCT,
-  TAIL_BROKE_FLOOR_PCT,
-  LIFECYCLE_MIN_ATH_PCT, LIFECYCLE_MIN_TOTAL_VOLUME_BNB, LIFECYCLE_BURST_STALL_GAP_SEC,
-  LIFECYCLE_BURST_EXEMPT_FLOOR_PCT, armLifecycleBurstResidual,
-  LIFECYCLE_SELL_MIN_SELL_PCT, LIFECYCLE_SELL_MIN_SELL_BNB, armLifecycleSellResidual,
-  HOLDER_SCATTER_MIN_HOLDERS, HOLDER_SCATTER_EXEMPT_TOP1_PCT, HOLDER_SCATTER_EXEMPT_TOP12_PCT,
-  armHolderScatter,
-  HOLDER_EVEN_CREW_MAX_HHI, HOLDER_EVEN_CREW_MIN_CIRC_PCT, armEvenSplitCrew,
-  HOLDER_EVEN_CREW_MAX_HHI, armEvenSplitCrew,
-  FAM_LOW_EXIT_MIN_BUY_BNB, FAM_LOW_EXIT_MIN_SOLD_RATIO, FAM_LOW_EXIT_MAX_PRESENCE_BNB,
-  FAM_LOW_EXIT_MAX_VS_PCT, FAM_LOW_EXIT_COOLDOWN_SEC,
-  DUMP_NO_ABSORB_BNB, DUMP_RATIO_MIN_SELLERS, DUMP_LOW_ABSORPTION_RATIO, BURST_BUNDLE_MIN_WALLETS,
-  DUMP_PAIR_MIN_BNB, DUMP_PAIR_MAX_DROP_PCT, DUMP_PAIR_NEAR_SEC, DUMP_PAIR_TOTAL_VOLUME_EXEMPT_BNB,
-  DUMP_PAIR_EARLY_MAX_AGE_SEC,
-  SBW_PROXY_WAVE_NEAR_SEC,
-  BURST_WEAK_PRE_WAVE_BNB,
   BURST_CONTEXT_PRESEG_MIN_BNB, BURST_CONTEXT_PRESEG_MIN_TICKS, burstContextBackgroundCold,
   FAM_HOLDING_SOLD_RATIO, FAM_THIN_TOTAL_BUY_BNB, FAM_DUMPING_CHG30_PCT,
   FAM_THIN_FOLLOW_EXEMPT_MIN_BNB, FAM_THIN_FOLLOW_EXEMPT_MAX_BNB,
-  FAM_HARVEST_SOLD_RATIO, FAM_HARVEST_BUY_PCT, FAM_HARVEST_SELL_PCT,
-  judgeRetailPvp, judgeActivityLevel, judgeFamousDanger, judgeTailPhaseActivity,
-  judgeFamousDominanceFall, buildFactorGates, buildTrendValueGates, GATE_ARM_CODES, gateActivated,
-  armDumpNoAbsorption, armBurstBundledWave,
+  judgeFamousDanger, buildFactorGates, buildTrendValueGates, GATE_ARM_CODES, gateActivated,
   judgeMaliciousDump, judgeCrashNumeric, judgeCrashForm,
   CRASHFORM_VS_ATH_MAX, CRASHFORM_CHG30_MAX, CRASHFORM_NEAR_DN5_MAX, CRASHFORM_MIN_GAP_MAX,
   CRASHFORM_CHG5_MAX, CRASHFORM_TAIL_BUY_N_MAX,
@@ -5763,16 +4283,6 @@ module.exports = {
   SWING_RISE_MIN_SEC, SWING_RISE_MIN_PCT, DIP_WAVE_PCT, DIP_UNRECOVERED_PCT,
   DIP_MAX_SEC_AGO, DIP5_MIN_PCT, ARM_A_TAIL_SELL_BNB, ARM_A_DUST_BUY_BNB,
   ARM_A_MIN_BUY_N, ARM_A_BIG_SINGLE, ARM_A_NEAR_BUY_BNB,
-  BIG_BUY_DEFER_TIER079_BNB, BIG_BUY_DEFER_TIER1_BNB, BIG_BUY_DEFER_SEC_TIER079,
-  BIG_BUY_DEFER_SEC_TIER1, BIG_BUY_DEFER_EXEMPT_FLOOR_PCT, BIG_BUY_DEFER_EXEMPT_FAM_BLOCK_PCT, BIG_BUY_DEFER_EXEMPT_LATER_HOLDERS, armBigBuyDefer,
-  armDumpPairLowAbsorption,
-  armBurstWeakWave,
-  TAIL_NO_BUYER_MIN_SELL_N, TAIL_NO_BUYER_MAX_BUY_N, armTailNoBuyerSellPressure,
-  TAIL_KNIFE_MIN_DIP_SELL_BNB, armTailDipKnife,
-  LAUNCH_FAIL_MAX_ATH_PCT, LAUNCH_FAIL_MAX_AGE_SEC, LAUNCH_FAIL_MAX_TAIL_BUY_N, armLaunchFailDead,
-  OVERSELL_MIN_BNB, OVERSELL_MAX_WALLETS, OVERSELL_QUIET_EXEMPT_SEC, armOversellResidual,
-  armFamousLowExit, famousBreachExemptPct, FAM_LOW_EXIT_BREACH_EXEMPT_PCT,
-  armFamousEarlyFlip,
   WASH_CLUSTER_MIN_BUY_RATIO_PCT, WASH_CLUSTER_MIN_WALLETS, armWashWalletCluster,
   SPLIT_BUY_MIN_N, SPLIT_BUY_MIN_BNB, SPLIT_BUY_MAX_BNB, SPLIT_BUY_SHARE_MIN_PCT, SPLIT_BUY_SHARE_MAX_PCT, armSplitBuyMid,
   GAP_SPLIT_MIN_SEC, GAP_SPLIT_MIN_RATIO_PCT, GAP_SPLIT_MAX_PRE_POST_RATIO_PCT, armGapSplitShape,

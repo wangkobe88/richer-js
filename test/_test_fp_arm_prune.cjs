@@ -50,9 +50,6 @@ console.log('A. 决策逐位不变（prune true vs false 全点位类型 × 多�
           { pass: pruned.pass, reason: pruned.reason, arms: pruned.arms },
           { pass: full.pass, reason: full.reason, arms: full.arms },
         );
-        assert.strictEqual(typeof pruned.pvp, 'object');
-        assert.strictEqual(typeof pruned.activity, 'object');
-        assert.strictEqual(typeof pruned.tail, 'object');
         assert.strictEqual(typeof pruned.famous, 'object');
         assert.ok(Array.isArray(pruned.gates) && pruned.gates.length === full.gates.length,
           `门行数保持（${pruned.gates.length} vs ${full.gates.length}）`);
@@ -112,25 +109,28 @@ console.log('C. 激活臂照算照拦（普通做市币 mm_giant_buy_block；ste
 
 console.log('D. 常规臂链裁剪（armed allow 仅显式臂码 → 常规臂不算；allow 含常规臂码 → 常规臂照算）');
 {
-  const snapHitCd = () => ({ ticks: [], buyDerived: {}, cheatDerived: { nearDumpQualBlocks: 1, nearDumpMinAbsorbBnb: 0 }, meta: {} });
   const reg = policyOf('market_maker_regular_pit');
   const o = engineOpts(reg);
-  const full = FP.evaluateFactorPreBuy(snapHitCd(), { ...o, trendFactors: GIANT });
-  const pruned = FP.evaluateFactorPreBuy(snapHitCd(), { ...o, pruneInactiveArms: true, trendFactors: GIANT });
-  check('D1 普通做市币 pruned：常规臂 cd400 不算（rawHits 无），决策同为 mm_giant_buy_block 拒', () => {
-    assert.ok(!pruned.rawHits.includes('cd400_dump_no_absorption'));
-    assert.strictEqual(row(pruned, 'cd400').hit, false);
+  const tlTf = { ...GIANT, holderTrendSlope: -0.06, holderTrendGrowthRatio: -30 };
+  const full = FP.evaluateFactorPreBuy(clean(), { ...o, trendFactors: tlTf });
+  const pruned = FP.evaluateFactorPreBuy(clean(), { ...o, pruneInactiveArms: true, trendFactors: tlTf });
+  check('D1 普通做市币 pruned：常规臂 holder_trend_loss 不算（rawHits 无），决策同为 mm_giant_buy_block 拒', () => {
+    assert.ok(full.rawHits.includes('holder_trend_loss'));
+    assert.ok(!pruned.rawHits.includes('holder_trend_loss'));
+    assert.strictEqual(row(pruned, 'holder_trend_loss').hit, false);
     assert.strictEqual(pruned.pass, false);
     assert.strictEqual(pruned.reason, 'mm_giant_buy_block');
     assert.deepStrictEqual({ pass: full.pass, reason: full.reason }, { pass: pruned.pass, reason: pruned.reason });
   });
   // allow 含常规臂码 fam_holding_thin 的假想 policy：常规臂链必须照算（不因裁剪丢截能力）
   const allowRegular = { factorCheckArms: 'skip', factorCheckArmActivate: ['fam_holding_thin'] };
-  const prunedReg = FP.evaluateFactorPreBuy(snapHitCd(), { armAllow: allowRegular.factorCheckArmActivate, pruneInactiveArms: true, trendFactors: {} });
-  const unprunedReg = FP.evaluateFactorPreBuy(snapHitCd(), { armAllow: allowRegular.factorCheckArmActivate, trendFactors: {} });
-  check('D2 allow 含常规臂码：常规臂链照算（pvp 等 judge 运行、rawHits 与未裁剪同集）', () => {
+  const snapFamThin = () => ({ ticks: [], buyDerived: { famousTraces: { wallets: ['0xf1'], groupBuyBnb: 1, groupSellBnb: 0.5 } }, cheatDerived: { totalBuyBnb: 1 }, meta: {} });
+  const prunedReg = FP.evaluateFactorPreBuy(snapFamThin(), { armAllow: allowRegular.factorCheckArmActivate, pruneInactiveArms: true, trendFactors: {} });
+  const unprunedReg = FP.evaluateFactorPreBuy(snapFamThin(), { armAllow: allowRegular.factorCheckArmActivate, trendFactors: {} });
+  check('D2 allow 含常规臂码：常规臂链照算（fam_holding 命中并拦；rawHits 与未裁剪同集）', () => {
     assert.deepStrictEqual(prunedReg.rawHits, unprunedReg.rawHits);
-    assert.strictEqual(prunedReg.pass, unprunedReg.pass);
+    assert.strictEqual(prunedReg.pass, false);
+    assert.strictEqual(prunedReg.reason, 'fam_holding_thin');
     assert.strictEqual(prunedReg.reason, unprunedReg.reason);
   });
 }

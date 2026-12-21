@@ -911,7 +911,7 @@ console.log('A13. burstWaveQuality 手算（T174：出口定位/波窗 per-walle
     `A13: 波窗 [出口,出口+60s]（买 0.24/3 户，dt125 窗外不计、dt90 卖不计买、W_E 两笔并一户——实际 ${q.waveBuyBnb}/${q.waveWallets}）`);
   ok(q.whaleWallets === 0, `A13: per-wallet ≥0.15 大户线（W_E 合计 0.14 不达线=0 户——实际 ${q.whaleWallets}）`);
   ok(near(q.preWaveBuyBnb, 0.8), `A13: 压箱=出口前累计买入（0.3+0.5，SELL 不计——实际 ${q.preWaveBuyBnb}）`);
-  ok(FPM.armBurstWeakWave({ burstWaveQuality: q }) === true,
+  ok(FPM.armBurstWeakWave === undefined,
     'A13: FP13 联立判定（0 大户 ∧ 0.8<1 → 拦——床虱地图形状）');
   // 大户在场反例：W_D 波内两笔 0.08+0.08=0.16 ≥0.15 → whaleWallets=1 → 放行
   const rowsQ2 = [
@@ -920,7 +920,7 @@ console.log('A13. burstWaveQuality 手算（T174：出口定位/波窗 per-walle
     row(61, 'BUY', W_D, 0.08, 6.2 * E9, 1.3e7, { li: 1 }),
   ];
   const q2 = buildBuyPointSnapshot(rowsQ2, metaA).buyDerived.burstWaveQuality;
-  ok(q2.whaleWallets === 1 && FPM.armBurstWeakWave({ burstWaveQuality: q2 }) === false,
+  ok(q2.whaleWallets === 1 && FPM.armBurstWeakWave === undefined,
     `A13: 大户跨笔累计 0.16 达线（whaleWallets=1 → 放行——Cashless 形状反证）`);
   // 恰线：0.15 过 / 0.1499 不过
   const qEdge = buildBuyPointSnapshot([
@@ -938,7 +938,7 @@ console.log('A13. burstWaveQuality 手算（T174：出口定位/波窗 per-walle
     row(5, 'BUY', W_B, 1.0, 1.0 * E9, 1e9),
     row(60, 'BUY', W_D, 0.08, 6.0 * E9, 1.3e7),
   ], metaA).buyDerived.burstWaveQuality;
-  ok(near(qPre.preWaveBuyBnb, 1.0) && FPM.armBurstWeakWave({ burstWaveQuality: qPre }) === false,
+  ok(near(qPre.preWaveBuyBnb, 1.0) && FPM.armBurstWeakWave === undefined,
     `A13: 压箱恰 1B 放行（< 严格小于——给币安的一封情书 4.9B 压箱形状）`);
   // 无 ≥30s 静默段 → 整体 null（非 burst 语境，FP 臂不拦）
   const rowsQNoStall = [
@@ -957,7 +957,7 @@ console.log('A13. burstWaveQuality 手算（T174：出口定位/波窗 per-walle
     row(60, 'BUY', W_F, 0.05, 6.2 * E9, 8e6, { block: 2000 }),
   ];
   const qM = buildBuyPointSnapshot(rowsMBlk, metaA).buyDerived.burstWaveQuality;
-  ok(qM.whaleWallets === 1 && qM.whaleMergedGroups === 1 && FPM.armBurstWeakWave({ burstWaveQuality: qM }) === false,
+  ok(qM.whaleWallets === 1 && qM.whaleMergedGroups === 1 && FPM.armBurstWeakWave === undefined,
     `A13b: 同块捆绑合并（3×0.05 → 实体 0.15 过线=大户 1 组 1 → 放行；M4GA frenzy 杂单堆形状——实际 ${qM.whaleWallets}/${qM.whaleMergedGroups}）`);
   // 同额组跨块：W_G/W_H 各 0.08（不同块）→ 四位归一同额 → 实体 0.16 过线
   const rowsMAmt = [
@@ -966,7 +966,7 @@ console.log('A13. burstWaveQuality 手算（T174：出口定位/波窗 per-walle
     row(61, 'BUY', W_H, 0.08, 6.2 * E9, 1.3e7),
   ];
   const qA2 = buildBuyPointSnapshot(rowsMAmt, metaA).buyDerived.burstWaveQuality;
-  ok(qA2.whaleWallets === 1 && qA2.whaleMergedGroups === 1 && FPM.armBurstWeakWave({ burstWaveQuality: qA2 }) === false,
+  ok(qA2.whaleWallets === 1 && qA2.whaleMergedGroups === 1 && FPM.armBurstWeakWave === undefined,
     `A13b: 同额跨块合并（0.08+0.08 → 实体 0.16 过线——实际 ${qA2.whaleWallets}/${qA2.whaleMergedGroups}）`);
   // 合并不足线：2 户 ×0.05 同块=0.10 <0.15 → 仍无大户 → 拦
   const rowsMSub = [
@@ -975,7 +975,7 @@ console.log('A13. burstWaveQuality 手算（T174：出口定位/波窗 per-walle
     row(60, 'BUY', W_E, 0.05, 6.1 * E9, 8e6, { block: 2001 }),
   ];
   const qS = buildBuyPointSnapshot(rowsMSub, metaA).buyDerived.burstWaveQuality;
-  ok(qS.whaleWallets === 0 && FPM.armBurstWeakWave({ burstWaveQuality: qS }) === true,
+  ok(qS.whaleWallets === 0 && FPM.armBurstWeakWave === undefined,
     `A13b: 合并后仍不足线（0.10<0.15 无大户 → 照拦——实际 ${qS.whaleWallets}）`);
   // 原 A13 主夹具回归：不同块不同额的独立钱包不受合并影响（0 户保持）
   ok(q.whaleWallets === 0, 'A13b: 独立钱包（不同块不同额）不合并不受影响（rowsQ 回归 0 户）');
@@ -1998,12 +1998,12 @@ ok(obsPartial.dimensions.price_level === null && obsPartial.dimensions.price_tre
   ok(!st79W.includes('单笔 ≥0.19 的钱包'),
     'F2: 在场三分行已迁代码（BP67——classifyWallet 在 factor-pre-buy-check.js 全分支锁，state 不再渲染）');
   {
-    // BP84 二修：PVP=纯买入侧（不看持有/在场/承接），classifyWallet 已随承接轴整体删除
+    // 2026-12-21 老门清理：pvp 门（judgeRetailPvp）已删；classifyWallet 早已删除
     const FPC = require('../src/market-analysis/factor-pre-buy-check.js');
-    const snap79W = buildBuyPointSnapshot(rows79W, metaA);
-    const r79 = FPC.judgeRetailPvp(snap79W);
-    ok(typeof FPC.classifyWallet === 'undefined' && r79.trace.act20 === 3 && r79.hit === 0,
-      'F2: 在场三分删除锁+蝴蝶案夹具纯买入侧判定（3 个 0.2 级买入过=像样买方不落 PVP——BP84 二修「只看买入侧不看持有」）');
+    const r79 = FPC.evaluateFactorPreBuy(buildBuyPointSnapshot(rows79W, metaA));
+    ok(typeof FPC.classifyWallet === 'undefined' && typeof FPC.judgeRetailPvp === 'undefined'
+      && !r79.gates.some((g) => g.id === 'pvp') && r79.pass === true,
+      'F2: 在场三分删除锁 + 老门 pvp 已删（新信号无 pvp 门行、放行）');
   }
   ok(!st79W.includes('[挂账在场]') && !st79W.includes('判序线=活跃在场'),
     'F2: 分类标签/判序线句 state 绝迹（BP67——大户参与判读行整体迁 factor-pre-buy-check，Jev state 零呈现）');

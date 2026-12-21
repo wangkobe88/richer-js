@@ -101,7 +101,7 @@ const viaReg = (policy, tf) => FP.evaluateFactorPreBuy(cleanSnapshot(), { ...eng
 console.log('A. 纯函数真值表 + 版本与注册');
 const arm = FP.armMmMultiWalletBundle;
 check('A1 版本 FP111 / PT216；常量 60 / 0.14；注册：显式激活臂集末位、门码 [本臂]、门码总数 74、类别=参与结构', () => {
-  assert.strictEqual(FP.FACTOR_PREBUY_VERSION, 'FP144');
+  assert.strictEqual(FP.FACTOR_PREBUY_VERSION, 'FP145');
   assert.strictEqual(R.POINT_TYPE_VERSION, 'PT286');
   assert.strictEqual(FP.MM_MULTI_WALLET_BUNDLE_MIN_SHARE_PCT, 60);
   assert.strictEqual(FP.MM_MULTI_WALLET_BUNDLE_SMALL_PER_WALLET_MEDIAN_BNB, 0.14);
@@ -112,7 +112,7 @@ check('A1 版本 FP111 / PT216；常量 60 / 0.14；注册：显式激活臂集�
   assert.strictEqual([...FP.ACTIVATION_ONLY_ARM_CODES].slice(-(32))[0], 'mm_low_block_liquidity', '显式激活臂集倒数第二（T357；末位 T383 起=mm_micro_bundle_streak）');
   assert.strictEqual([...FP.ACTIVATION_ONLY_ARM_CODES].slice(-(29))[0], 'mm_uniform_buy_amount', '显式激活臂集末位（T389）');
   assert.deepStrictEqual(FP.GATE_ARM_CODES[ARM], [ARM]);
-  assert.strictEqual(Object.keys(FP.GATE_ARM_CODES).length, 106);
+  assert.strictEqual(Object.keys(FP.GATE_ARM_CODES).length, 78);
   assert.strictEqual(Object.keys(FP.GATE_ARM_CODES).slice(-(48))[0], 'mm_exact_roundtrip', '门码表倒数第七');
   assert.strictEqual(Object.keys(FP.GATE_ARM_CODES).slice(-(47))[0], 'mm_big_block_buy', '门码表倒数第六（T329）');
   assert.strictEqual(Object.keys(FP.GATE_ARM_CODES).slice(-(46))[0], 'high_hold_mean180_premium', '门码表倒数第五（T317 续九）');
@@ -354,7 +354,7 @@ check('D1 门行末位=本臂（high_hold_long_gap 之后）；label / value / l
   assert.strictEqual(ids[ids.length - (49)], 'high_hold_60s_band');
   assert.strictEqual(ids[ids.length - (50)], ARM);
   assert.strictEqual(ids[ids.length - (51)], 'high_hold_long_gap');
-  assert.strictEqual(ids.length, 117);
+  assert.strictEqual(ids.length, 89);
   const g = row(r);
   assert.strictEqual(g.label, '参与结构·小额多钱包捆绑买盘占比过高');
   assert.ok(g.value.includes('63.64%') && g.value.includes('0.114B'), g.value);

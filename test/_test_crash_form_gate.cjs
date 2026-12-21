@@ -138,33 +138,13 @@ check('A11 线值常量（改线必同步本断言）', [
 check('A12 判据数值随 trace 透出（信号页展示用）', FP.judgeCrashForm(base()).trace,
   { chg5Pct: -4.6, chg30Pct: 9.7, currentVsAthPct: -24.4, nearMaxDn5Pct: -25.5, curVsMinGapPct: 10.9, recentDip5Pct: -10.6, nearTail10BuyN: 0, nearTail10SellBnb: 0.11 });
 
-console.log('\nB. 因子门接线（FP48 臂 crash_form）');
+console.log('\nB. 老门清理后：crash_form 因子门已删（纯判据保留供历史/工具，不再进因子门）');
 {
   const r = FP.evaluateFactorPreBuy(snap(base()));
-  check('B1 形态命中 → arms 含 crash_form、拒因 crash_form、pass=false', [r.pass, r.reason, r.arms, r.version], [false, 'crash_form', ['crash_form'], 'FP144']);
-  check('B2 trace.crashForm 留痕（分支 + 判据八键）', [r.trace.crashForm.branch, r.trace.crashForm.nearTail10BuyN, r.trace.crashForm.nearTail10SellBnb], ['crash_form', 0, 0.11]);
-  const g = r.gates.find((x) => x.id === 'crash_form');
-  check('B3 门行 crash_form：点位形态类、hit=true、值带分支与判据', [g.category, g.hit, g.label, g.value.startsWith('无回调+无换手 chg5-4.6% vsAth-24.4%'), g.value.includes('尾10s买0笔 卖0.11B')], ['entry', true, 'FP48·crash形态（无回调无换手）', true, true]);
-  // 放行形状：未进复核 → 门行 '-'（不冒充判据）
-  const q = FP.evaluateFactorPreBuy(snap({ ...act({ nearTail10BuyN: 3 }), currentVsAthPct: -7.6, chg30Pct: -7.6, nearMaxDn5Pct: -12, curVsMinGapPct: 5 }));
-  const gq = q.gates.find((x) => x.id === 'crash_form');
-  check('B4 提示臂全不中 → 放行、门行值 -（未进复核不冒充判据）', [q.pass, q.reason, gq.hit, gq.value], [true, null, false, '-']);
-  // 进了复核但有换手 → 门行显示分支与判据
-  const t = FP.evaluateFactorPreBuy(snap(act({ nearTail10BuyN: 2 })));
-  const gt = t.gates.find((x) => x.id === 'crash_form');
-  check('B5 进复核后放行（有换手）→ 门行显示「有换手」与判据数值', [t.pass, gt.hit, gt.value.includes('有换手'), gt.value.includes('尾10s买2笔')], [true, false, true, true]);
-  check('B6 进复核后放行不留 trace.crashForm（命中才注——形状不变约定）', 'crashForm' in t.trace, false);
-  check('B7 锚缺席 → 门行如实「锚缺席不判」', FP.evaluateFactorPreBuy(snap({ ...base(), recentDip5Pct: null })).gates.find((x) => x.id === 'crash_form').value, '锚缺席不判');
-  // 臂链末位：更具体的臂同时命中时仍报前臂的码（= 原 BP 位置可达的就是前臂全放行的形状）
-  const both = FP.evaluateFactorPreBuy(snap({ ...base(), chg5Pct: -12, chg10Pct: -12.5 }));
-  check('B8 臂链末位：crash 数值判序（FP47b）同时命中 → 报前臂码 crash_numeric、arms 不含 crash_form', [both.reason, both.arms], ['crash_numeric', ['crash_numeric']]);
-  // cheatOnly 类型（famous_holder_cold_pit）：效果提升类臂让位——与 crash_numeric 同约定
-  const cheatOnly = FP.evaluateFactorPreBuy(snap(base()), { armClass: 'cheat' });
-  check('B9 cheatOnly 类型让位（armClass=cheat：非作弊类臂不拦）', [cheatOnly.pass, cheatOnly.reason, cheatOnly.arms], [true, null, []]);
-  ok('B10 不在作弊类臂清单（CHEAT_CLASS_ARM_CODES）', !FP.CHEAT_CLASS_ARM_CODES.has('crash_form'));
-  // 存量臂不受影响：全臂放行形状的门行数 = 39 存量 + 1（crash_form）
-  const plain = FP.evaluateFactorPreBuy(snap({ chg30Pct: 0 }));
-  check('B11 门行数 58（FP48 crash_form + T253b wash + T256 参与结构三臂 + TPA 持仓门行 + T267 老票临买复热 + T280e 买前涌入 + T283 买点下跌腿 + T289 买点最后一跳 + T292 上涨腿不足 30 秒 + T292 上涨腿起点过高 + T293 最后一分钟涌入的买单大多是超小额 + T294 最后一分钟买入靠尘埃单凑够 + T295 开盘捆绑块 + T304 dev 自买未清仓 + T315 续十三 买点前短窗买入额过猛 + T313 续七 巨大购买块 + T313 续十 大单钱包已开始出货 + T313 续十三 前期买家已跑光 + T313 续十七 同块成对买入占比过高 + T313 续十八 做市两条点位形态臂 + T313 续二十一 续 持续上涨家族大单买入臂 + T313 续二十五 持续上涨参与密度低臂 + T313 续二十七 做市短时突拉后流动性消减臂 + T313 续三十五 双大捆绑块臂）且每行带类别', [plain.gates.length, plain.gates.filter((x) => !x.category).length, plain.version], [106, 0, 'FP144']);
+  check('B1 形态命中不再被因子门拒：pass=true / reason=null / arms=[]，不产 trace.crashForm', [r.pass, r.reason, r.arms, 'crashForm' in r.trace], [true, null, [], false]);
+  check('B2 crash_form 不在 GATE_ARM_CODES / 新信号门行 / CHEAT_CLASS_ARM_CODES', [FP.GATE_ARM_CODES.crash_form, r.gates.some((g) => g.id === 'crash_form'), FP.CHEAT_CLASS_ARM_CODES.has('crash_form')], [undefined, false, false]);
+  check('B3 门行数 78 且每行带类别（老门清理后）', [r.gates.length, r.gates.filter((x) => !x.category).length], [78, 0]);
+  check('B4 历史类别映射保留 crash_form→entry（旧信号行归类）', FP.factorGateCategory('crash_form'), 'entry');
 }
 
 console.log('\nC. BP 因子代 BPF3：不再答维度题');
@@ -183,8 +163,8 @@ console.log('\nD. 单一真相源与版本锁');
   const frSrc = fs.readFileSync(path.join(ROOT, 'src/market-analysis/factor-responders.js'), 'utf8');
   const fpSrc = fs.readFileSync(path.join(ROOT, 'src/market-analysis/factor-pre-buy-check.js'), 'utf8');
   ok('D2 factor-responders 体内无判据实现（防两处判据漂移）', !/function judgeCrashForm\(/.test(frSrc) && !/CRASHFORM_VS_ATH_MAX = /.test(frSrc));
-  check('D3 版本常量', [FP.FACTOR_PREBUY_VERSION, FR.BUY_POINT_FACTOR_VERSION, FR.CHEAT_FACTOR_VERSION, FR.ACT_FRONT_FACTOR_VERSION], ['FP144', 'BPF3', 'CF1', 'AF3']);
-  ok('D4 臂挂点在臂链末位（famous 早窗快闪分支之前、紧邻 else）', /else if \(_crashFormHit\) arms\.push\('crash_form'\);\s*\n\s*else \{ \/\/ FP11 famous 早窗快闪双支/.test(fpSrc));
+  check('D3 版本常量', [FP.FACTOR_PREBUY_VERSION, FR.BUY_POINT_FACTOR_VERSION, FR.CHEAT_FACTOR_VERSION, FR.ACT_FRONT_FACTOR_VERSION], ['FP145', 'BPF3', 'CF1', 'AF3']);
+  ok('D4 crash_form 臂链挂点已删（源码不再有 _crashFormHit / arms.push(\'crash_form\')）', !fpSrc.includes('_crashFormHit') && !fpSrc.includes("arms.push('crash_form')") && !fpSrc.includes('id: \'crash_form\''));
   const bpSvc = fs.readFileSync(path.join(ROOT, 'src/market-analysis/BuyPointCheckService.js'), 'utf8');
   const eng = fs.readFileSync(path.join(ROOT, 'src/trading-engine/core/AbstractTradingEngine.js'), 'utf8');
   ok('D5 factorTrace 链路已拆（service / 引擎不再透出该键）', !bpSvc.includes('factorTrace') && !/factorTrace: res\.factorTrace/.test(eng));
@@ -206,30 +186,16 @@ console.log('\nE. 引擎级：真快照 → service 因子门命中（零 DB：d
   const META = { symbol: 'TST', name: 'Test', platform: 'flap', createdAtMs: T0, totalSupply: 1e9, creatorAddress: w(9) };
   const { svc, calls } = mk(pureFormTicks);
   const fg = await svc.evaluateFactorPreBuy('0xtok', META, {}, {});
-  check('E1 纯形态：因子门拒，拒因 crash_form（引擎 execution_reason=factor_gate_crash_form）', [fg.status, fg.pass, fg.reason, fg.version, fg.arms], ['assessed', false, 'crash_form', 'FP144', ['crash_form']]);
-  const g = fg.gates.find((x) => x.id === 'crash_form');
-  check('E2 门行 crash_form hit、值带判据（无回调+无换手 / 尾10s买0笔）', [g.hit, g.value.includes('无回调+无换手'), g.value.includes('尾10s买0笔 卖0.06B'), g.category], [true, true, true, 'entry']);
-  check('E2b trace.crashForm 判据（真快照数值）', [fg.trace.crashForm.branch, fg.trace.crashForm.nearTail10BuyN, fg.trace.crashForm.currentVsAthPct.toFixed(2), fg.trace.crashForm.nearTail10SellBnb], ['crash_form', 0, '-26.51', 0.06]);
-  // 事故现场反证（BPF2 时代该形状的拦截点在 BP 门 bp_gate_assessment）：如今直接调 BP 门=放行
+  check('E1 纯形态：crash_form 门已删 → 因子门放行（pass=true / reason=null / arms=[]）', [fg.status, fg.pass, fg.reason, fg.version, fg.arms], ['assessed', true, null, 'FP145', []]);
+  check('E2 新信号门行无 crash_form、无 trace.crashForm', [fg.gates.some((x) => x.id === 'crash_form'), 'crashForm' in fg.trace], [false, false]);
+  // BPF3：直接调 BP 门=放行
   const bp = await svc.gateBuyPoint('0xtok', META, { signalId: 'sig-e' }, {});
-  check('E3 同形状直接经 BP 门（BPF3）= neutral 放行、无 factorTrace——「复核」已不存在', [bp.status, bp.assessment, 'factorTrace' in bp, bp.model],
+  check('E3 同形状直接经 BP 门（BPF3）= neutral 放行、无 factorTrace', [bp.status, bp.assessment, 'factorTrace' in bp, bp.model],
     ['assessed', { bucket: 'neutral', prob: null, rule: 'gates_passed' }, false, 'factor@BPF3']);
-  // 形态与 FP26 的重叠面：尾 10s 买=0 ⟹ 尾 5s 买=0，30s 内卖单 ≥5 时 FP26（臂链更前）先认领
-  //（卖单须留一对 ≤5s 的尾笔——否则 recentDip5 缺席，形态判据「锚缺席不判」）
   const dense = mkForm([16, 26, 36, 46, 51, 56, 59], 5, [[56, 6], [59, 4]]);
   const { svc: svcD } = mk(dense);
   const fgD = await svcD.evaluateFactorPreBuy('0xtok', META, {}, {});
-  check('E4 卖单加密到 30s ≥5 笔 → FP26 尾段买力枯竭先认领（拒因 tail_no_buyer_pressure；crash_form 仍命中留痕）',
-    [fgD.pass, fgD.reason, fgD.arms, fgD.trace.crashForm && fgD.trace.crashForm.branch],
-    [false, 'tail_no_buyer_pressure', ['tail_no_buyer_pressure'], 'crash_form']);
-  // T253 全臂恒算：前臂 FP26 认领后 crash_form 仍被求值——门行 hit=原始判定 true（信号页
-  // 如实展示「命中」），blocked=false（链序首命中是 FP26，它不是有效拒因）、决策不变
-  check('E4a 门行三元组：crash_form hit=true（原始判定）/ blocked=false（前臂已认领）/ 全门不变式 pass === !gates.some(blocked)',
-    [fgD.gates.find((x) => x.id === 'crash_form').hit, fgD.gates.find((x) => x.id === 'crash_form').blocked,
-     fgD.gates.find((x) => x.id === 'tail_no_buyer').blocked, fgD.pass === !fgD.gates.some((x) => x.blocked), fgD.rawHits.includes('crash_form')],
-    [true, false, true, true, true]);
-  ok('E4b 门行如实：进了复核（值显示分支与判据）但未进 arms（前臂 FP26 已认领）',
-    fgD.gates.find((x) => x.id === 'crash_form').value.includes('无回调+无换手'), fgD.gates.find((x) => x.id === 'crash_form').value);
+  check('E4 卖单加密形状：老门 FP26(tail_no_buyer_pressure) 已删 → 放行且无旧门行', [fgD.pass, fgD.reason, fgD.gates.some((x) => x.id === 'tail_no_buyer' || x.id === 'crash_form')], [true, null, false]);
   const { svc: svcN, calls: callsN } = mk(normalTicks);
   const fg2 = await svcN.evaluateFactorPreBuy('0xtok', META, {}, {});
   check('E5 正常形状：因子门放行、crash_form 臂不在 arms、无 trace.crashForm', [fg2.pass, fg2.reason, fg2.arms.includes('crash_form'), 'crashForm' in fg2.trace], [true, null, false, false]);

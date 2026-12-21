@@ -144,13 +144,13 @@ console.log('C. 激活范围（T253b 显式激活臂：allow 才拦）');
     check('C3 allow 激活：拒 wash_wallet_cluster、wash 门行三元组全真',
         () => assert.deepStrictEqual([r3.pass, r3.reason, r3.arms, w3.hit, w3.activated, w3.blocked],
             [false, 'wash_wallet_cluster', ['wash_wallet_cluster'], true, true, true]));
-    // C4 armed 下常规臂照常让位：cd400 命中 + allow 在场 → 放行（只激活对倒臂）
-    const cd400Fix = Object.assign(base(), { cheatDerived: { nearDumpQualBlocks: 1, nearDumpMinAbsorbBnb: 0.01 } });
-    const r4 = FP.evaluateFactorPreBuy(cd400Fix, { armAllow: ['wash_wallet_cluster'], trendFactors: WASH_FIX });
-    const cd4 = r4.gates.find((g) => g.id === 'cd400');
+    // C4 armed 下常规臂照常让位：常规臂 fam_holding 命中 + allow 在场 → 只拦对倒臂（fam 展示不拦）
+    const famFix = Object.assign(base(), { buyDerived: { activity: { nearTail10BuyN: 3 }, famousTraces: { wallets: ['0xf1'], groupBuyBnb: 1, groupSellBnb: 0.5 } }, cheatDerived: { totalBuyBnb: 1 } });
+    const r4 = FP.evaluateFactorPreBuy(famFix, { armAllow: ['wash_wallet_cluster'], trendFactors: WASH_FIX });
+    const fam4 = r4.gates.find((g) => g.id === 'fam_holding');
     const w4 = r4.gates.find((g) => g.id === 'wash_wallet');
-    check('C4 armed 下常规臂让位：cd400 原始命中 hit 真、未激活不拦；wash 命中照拦',
-        () => assert.deepStrictEqual([r4.pass, r4.reason, cd4.hit, cd4.activated, cd4.blocked, w4.blocked],
+    check('C4 armed 下常规臂让位：fam_holding 原始命中 hit 真、未激活不拦；wash 命中照拦',
+        () => assert.deepStrictEqual([r4.pass, r4.reason, fam4.hit, fam4.activated, fam4.blocked, w4.blocked],
             [false, 'wash_wallet_cluster', true, false, false, true]));
     // C5 resolveGateActivation 映射：factorCheckArmActivate → fpActiveArms；fp 保持 skip（armed）
     const act = GL.resolveGateActivation({ factorCheckArms: 'skip', factorCheckArmActivate: ['wash_wallet_cluster'], actFront: 'pass', cheatCheck: 'skip', buyPoint: 'stuffingOnly' });
@@ -199,7 +199,7 @@ console.log('C+. T256 参与结构三臂真值表（slope∧ratio 联立 / bundl
 
 console.log('D. 版本 / 探针 / 快照透传 / 源码口径');
 {
-    check('D1 FP 版本=FP62（FP52 wash 线 → FP58 T267 老票临买复热 → FP59 T280e 买前涌入 → FP60 T283 买点下跌腿 → FP61 T286 差集×激活同类型修复 → FP62 T289 买点是上涨腿的最后一跳 → FP63 T292 上涨腿不足 30 秒 + 上涨腿起点过高 → FP64 T293 最后一分钟涌入的买单大多是超小额）', () => assert.strictEqual(FP.FACTOR_PREBUY_VERSION, 'FP144'));
+    check('D1 FP 版本=FP62（FP52 wash 线 → FP58 T267 老票临买复热 → FP59 T280e 买前涌入 → FP60 T283 买点下跌腿 → FP61 T286 差集×激活同类型修复 → FP62 T289 买点是上涨腿的最后一跳 → FP63 T292 上涨腿不足 30 秒 + 上涨腿起点过高 → FP64 T293 最后一分钟涌入的买单大多是超小额）', () => assert.strictEqual(FP.FACTOR_PREBUY_VERSION, 'FP145'));
     check('D2 getFactorKeys 探针含两键（条件三防线自动认得）', () => {
         const fa = newFA();
         const keys = fa.getFactorKeys();

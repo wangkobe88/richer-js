@@ -553,7 +553,7 @@ function mkSvc(config, db, llm, extraDeps = {}) {
             const s = mkSvc({ enabled: true, factorCheck: { enabled: true }, settleDelayMs: 0, minTicks: 8 }, db, llm);
             const r = await s.evaluateFactorPreBuy('0xtok3', {});
             assert.strictEqual(r.status, 'assessed');
-            assert.ok(r.version === 'FP144' && typeof r.pass === 'boolean' && r.pvp && r.activity && Array.isArray(r.arms) && Array.isArray(r.gates) && r.observe === null);
+            assert.ok(r.version === 'FP145' && typeof r.pass === 'boolean' && Array.isArray(r.arms) && Array.isArray(r.gates) && !('pvp' in r) && !('activity' in r) && !('observe' in r));
             assert.strictEqual(llmTouched, 0); // 零 Jev
             assert.strictEqual(db.inserted.length, 0); // 零表写
         });
@@ -577,17 +577,18 @@ function mkSvc(config, db, llm, extraDeps = {}) {
             await s.evaluateFactorPreBuy('0xtok5b', {});
             assert.strictEqual(db.profileQueries.length, 1, `profiles 表恰查一次·两次评估零重复查库（实际 ${db.profileQueries.length}）`);
         });
-        await check('FP6/T198 直注钱包集（deps 零 DB 路径）：组净持筹 ≥30% → arb_bot_holdings 拒；空集=臂钝化', async () => {
+        await check('FP6 老门清理：arb_bot_holdings 已删（直注钱包集不再拒、无门行）；空集同放行', async () => {
             const rows = mkTicks(12, true); // 12 址各净持 1e8 全买 → Σ正净 12e8
             const s = mkSvc({ enabled: true, factorCheck: { enabled: true }, settleDelayMs: 0, minTicks: 8 }, mkDb({ ticksAsc: rows }), mkLlm({}),
-                { arbBotWallets: new Set(['0xw0', '0xw1', '0xw2', '0xw3']) }); // 4e8/12e8=33.33%
+                { arbBotWallets: new Set(['0xw0', '0xw1', '0xw2', '0xw3']) });
             const r = await s.evaluateFactorPreBuy('0xtok6', {});
             assert.strictEqual(r.status, 'assessed');
-            assert.ok(r.arms.includes('arb_bot_holdings'), JSON.stringify(r.arms));
+            assert.ok(!r.arms.includes('arb_bot_holdings') && !r.gates.some((g) => g.id === 'arb_bot_holdings'), JSON.stringify(r.arms));
             const sEmpty = mkSvc({ enabled: true, factorCheck: { enabled: true }, settleDelayMs: 0, minTicks: 8 }, mkDb({ ticksAsc: rows }), mkLlm({}),
                 { arbBotWallets: new Set() });
             const rEmpty = await sEmpty.evaluateFactorPreBuy('0xtok6b', {});
-            assert.ok(!rEmpty.arms.includes('arb_bot_holdings'), `空集钝化（实际 ${JSON.stringify(rEmpty.arms)}）`);
+            assert.strictEqual(rEmpty.status, 'assessed');
+            assert.ok(!rEmpty.arms.includes('arb_bot_holdings'));
         });
     }
 

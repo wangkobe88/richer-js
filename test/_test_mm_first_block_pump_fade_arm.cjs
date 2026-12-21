@@ -174,14 +174,14 @@ check('A6 真 FA 端到端：SHAmy 形状（首块 4 笔买 +80.3%、占买额 3
 
 console.log('B. 臂纯函数 / 版本与注册 / 激活面 / 门层分派');
 check('B1 版本 FP91 / PT180；常量 50/25；注册：显式激活臂集末位、门码末位 [本臂]、门码总数 62、类别=点位形态', () => {
-    assert.strictEqual(FP.FACTOR_PREBUY_VERSION, 'FP144');
+    assert.strictEqual(FP.FACTOR_PREBUY_VERSION, 'FP145');
     assert.strictEqual(R.POINT_TYPE_VERSION, 'PT286');
     assert.strictEqual(FP.MM_FIRST_BLOCK_RISE_LAUNCH_MIN_PCT, 50);
     assert.strictEqual(FP.MM_FIRST_BLOCK_BUY_AMOUNT_SHARE_MIN_PCT, 25);
     assert.ok(FP.ACTIVATION_ONLY_ARM_CODES.has(ARM));
     assert.strictEqual([...FP.ACTIVATION_ONLY_ARM_CODES].slice(-(32))[0], 'mm_low_block_liquidity');
     assert.deepStrictEqual(FP.GATE_ARM_CODES[ARM], [ARM]);
-    assert.strictEqual(Object.keys(FP.GATE_ARM_CODES).length, 106);
+    assert.strictEqual(Object.keys(FP.GATE_ARM_CODES).length, 78);
     assert.strictEqual(Object.keys(FP.GATE_ARM_CODES).slice(-(32))[0], 'mm_low_block_liquidity');
     assert.strictEqual(FP.factorGateCategory(ARM), 'entry');
     assert.strictEqual(FP.FACTOR_GATE_CATEGORY_BY_ID[ARM], 'entry');
@@ -280,7 +280,7 @@ check('C2 信号页类别镜像对锁 + 模板脚本版本 ≥466 + 主包触发
 });
 check('C3 接线源码锁：版本行 / 常量 / 臂函数 / 门行 / onlyHits / buildFactorGates / 导出 / 注册表 policy 末位 / FA 两键', () => {
     const fp = fs.readFileSync(path.join(ROOT, 'src', 'market-analysis', 'factor-pre-buy-check.js'), 'utf8');
-    assert.ok(fp.includes("const FACTOR_PREBUY_VERSION = 'FP144';") && fp.includes('T334 做市买点帧门·首块急拉后买盘衰减臂 mm_first_block_pump_fade'));
+    assert.ok(fp.includes("const FACTOR_PREBUY_VERSION = 'FP145';") && fp.includes('T334 做市买点帧门·首块急拉后买盘衰减臂 mm_first_block_pump_fade'));
     assert.ok(fp.includes('const MM_FIRST_BLOCK_RISE_LAUNCH_MIN_PCT = 50;') && fp.includes('const MM_FIRST_BLOCK_BUY_AMOUNT_SHARE_MIN_PCT = 25;'));
     assert.ok(fp.includes('function armMmFirstBlockPumpFade(tf)'));
     assert.ok(fp.includes("id: 'mm_first_block_pump_fade', label: '点位形态·首块急拉后买盘衰减',"));

@@ -236,7 +236,7 @@ console.log('\n[D] 引擎胶水源码锁');
   ok(/if \(!opts\.resume\) \{\s*\n\s*const _throttleAdmit = this\._buySignalThrottle\.admit/.test(live),
     '实时：T110 admit 包在 if(!opts.resume)（重试不走发射冷却）');
   // D2 实时：save 块跳过 + signalId 直传
-  ok(/let signalId = null;\s*\n\s*if \(!opts\.resume\) \{\s*\n\s*try \{/.test(live), '实时：信号落库块包在 if(!opts.resume)');
+  ok(/let signalId = null;\s*\n\s*if \(!opts\.resume\) \{[\s\S]{0,400}?\n\s*try \{/.test(live), '实时：信号落库块包在 if(!opts.resume)');
   ok(/if \(opts\.resume && opts\.resume\.signalId\) signalId = opts\.resume\.signalId;/.test(live), '实时：resume 直传 signalId');
   // D3 实时：FP 拒登记 + 触发记账跳过
   ok(live.includes('await this._fpRetryOnReject(tokenAddress, strategy, signalId'), '实时：FP 拒分支调 _fpRetryOnReject');
