@@ -1315,7 +1315,7 @@ const _SUBSET_FAST_KEY_LIST = [
     'actTotalBnb60Ex15Buy', 'actTotalBnb60s', 'actTotalBnb90Ex60Buy', 'actTotalBnb90s', 'age',
     'actTradesPerSec', 'actTradesPerSec30s', 'tradedBlkWin30s', 'tradedBlkWin60s',
     'anchor15sMaxBuyBnb', 'anchorTickIsBuy', 'athVsFloorPct', 'athVsLaunchPct', 'bigBuyersCount',
-    'bigBuyersHeldDust', 'blockGapLe1Pct16', 'blockGapLe1Pct64', 'boughtByPointType',
+    'bigBuyersHeldDust', 'blockGapLe1Pct16', 'blockGapLe1Pct64', 'blockLiquidityCv', 'blockLiquidityMedBnb', 'boughtByPointType',
     'bundle2WalletBnbSharePct', 'bundle2WalletBnbShareWinPct', 'bundle2WalletBnbShareWin32Pct', 'bundleBlockDensityPct', 'buyCount', 'buyVolumeBnb', 'buyWallets',
     'cheatCrewBuyBnb', 'chg10Pct', 'chg30Pct', 'chg5Pct', 'currentPrice', 'currentPriceBnb',
     'currentVsFloorPct', 'currentVsLaunchPct', 'devHoldSupplyPct', 'devSelfBuySupplyPct',
@@ -8502,6 +8502,28 @@ class FourMemeFactorAggregator extends EventEmitter {
                 factors.shakeoutReclaim = (_sh && _sh.reclaimedAt !== null && _nowOk
                     && now >= _sh.reclaimedAt && now <= _sh.holdUntil && _sh.lastPrice >= _sh.preHighPrice) ? 1 : 0;
             }
+        }
+
+        // T445 续二：强势做市币 P20 condition 引用 blockLiquidityMedBnb/Cv（famous 形态豁免）→ 子集快速路径补算两键
+        // （与完整路径 _buildFactorMap 同式：中位=升序 floor(n/2)；CV=总体标准差÷均值；无块 null / 单块 CV null）
+        if (needAny(['blockLiquidityMedBnb', 'blockLiquidityCv'])) {
+            let _liqMed = null;
+            let _liqCv = null;
+            if (state._blockLiqMap && state._blockLiqMap.size > 0) {
+                const _liqVals = [...state._blockLiqMap.values()];
+                const _liqSorted = _liqVals.slice().sort((a, b) => a - b);
+                _liqMed = parseFloat(_liqSorted[Math.floor(_liqSorted.length / 2)].toFixed(4));
+                if (_liqVals.length >= 2) {
+                    const _liqMean = _liqVals.reduce((s, v) => s + v, 0) / _liqVals.length;
+                    if (_liqMean > 0) {
+                        let _sq = 0;
+                        for (const v of _liqVals) _sq += (v - _liqMean) * (v - _liqMean);
+                        _liqCv = parseFloat((Math.sqrt(_sq / _liqVals.length) / _liqMean).toFixed(3));
+                    }
+                }
+            }
+            if (need('blockLiquidityMedBnb')) factors.blockLiquidityMedBnb = _liqMed;
+            if (need('blockLiquidityCv')) factors.blockLiquidityCv = _liqCv;
         }
 
         // ── 市值 / 发行价锚族 ──
