@@ -304,6 +304,56 @@
         ],
         "mustPayCostRule": "必须支付的成本（单票随机噪声/黑天鹅、正常止损、合理滑点/税、大盘同步下跌、正确拦截/止盈止损的正常样本等）不改，须写 noChangeReasons[] 与理由；只有普遍/显著（同类问题在近窗 w0/w1 优先及全池重复出现，给样本量/占比/影响面）+ 机制可解释 + 火帧可得 + 修补不误伤才立项",
         "requiresSystemicPrevalence": true,
+        "factorCapabilityAssessment": {
+          "enabled": true,
+          "required": true,
+          "note": "分析 Case 时必须先判断当前因子体系是否有能力描述现象；能则复用现有 FA 键/臂（或现有键原子组合），语义不能表达才发起新因子创建",
+          "decisionEnum": [
+            "reuse_existing",
+            "atomic_gate_with_existing",
+            "new_factor_code"
+          ],
+          "probeCommand": "node -e \"const FA=require('./src/services/FourMemeFactorAggregator');const k=[...new FA({}).getFactorKeys()].sort();console.log(k.length);console.log(k.join('\\n'))\"",
+          "assessmentFields": [
+            "phenomenonKey",
+            "phenomenonDescription",
+            "observableQuantity",
+            "existingCoverage",
+            "decision",
+            "missingSemantics",
+            "rationale",
+            "fireFrameAvailable"
+          ],
+          "newFactorProposalType": "new_factor_code",
+          "newFactorDirection": "new_factor",
+          "newFactorSpecRequiredFields": [
+            "key",
+            "type",
+            "meaning",
+            "formula",
+            "writePoint",
+            "dataSource",
+            "stateRequirements",
+            "liveTwoStageFeeding",
+            "fireFrameAvailable",
+            "backtestParity",
+            "nullSemantics",
+            "existingFactorCoverage",
+            "performance",
+            "tests",
+            "whitelist",
+            "versionBumps",
+            "implementationFiles"
+          ],
+          "landingPolicy": "autoDecision.allowNewFactorCode=false 默认不自动落定：新因子经 skeptic pre_ab + executor 隔离分支实现/零 DB 单测/白名单 + 五窗 A/B + post_ab 后，是否激活/上线仍由 Boss 裁定",
+          "rules": [
+            "先穷尽现有 FA 键集（getFactorKeys）/火帧因子值/现有臂与判据；逐键列出查过但不匹配的键与差异",
+            "能复用或现有键原子组合解决不造新因子；禁止硬凑语义不匹配的旧键",
+            "新买腿因子一律先进 FA；遵守 CLAUDE.md 因子红线（无 Date.now / _buildFactorMap 普通键禁对象展开 / getFactorKeys 自动收键 / FactorBuilder 快照透传与 null 语义 / _test_fourmeme_fa_factors 白名单 / 零 DB 零网络单测）",
+            "新因子必须可事前计算、实盘两阶段喂食 fire 帧可得、回测同源；写清 null/fail 语义与性能",
+            "case-analyst 只发起（规格+候选+消息），代码实现由 loop-ab-executor 在隔离提案分支完成"
+          ]
+        },
         "requiresSkepticPreAbPostAb": true,
         "requiresEngineAb": true,
         "inspectDefaults": {

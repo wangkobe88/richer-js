@@ -116,7 +116,7 @@ check('双轨配置/文档：Track A（收紧+误伤放宽）/ Track B（金狗�
   assert.ok(B.proposalCategories.includes('existing_gate_remove_or_relax'));
   assert.ok(cfg.team.coreAgents.includes('loop-pointtype-injury-analyst'));
   const pj = JSON.parse(fs.readFileSync(path.join(ROOT, 'plugins/strategy-loop/.claude-plugin/plugin.json'), 'utf8'));
-  assert.strictEqual(pj.version, '0.2.20');
+  assert.strictEqual(pj.version, '0.2.21');
   for (const rel of [
     'plugins/strategy-loop/agents/loop-pointtype-injury-analyst.md',
     'docs/agent-playbooks/loop-pointtype-injury-analyst.md',

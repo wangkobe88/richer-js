@@ -392,6 +392,13 @@ ssh ... "cat <WT>/strategy-loop-runs/<RUN_ID>/cases/case-<token>.inspect.json" >
 - 无信号/「为什么没买」：对照 `strategyPack.buyLegs.condition`、实验 `config.pointTypes.active`、`logs/experiment-<id>.log` 触发/冷却/配额日志；必要时 182 `node scripts/backtest-token-case.cjs --src <基底> --token <addr> --commit` 等单票回放（隔离树）。
 - 产出：`cases/case-<token>.inspect.json`、`findings/case-<token>.json`、`findings/case-analysis.json`、`findings/case-analysis.md`；向 `loop-lead` 发 `proposal_ready`/`status`；候选经 Lead 走 skeptic pre_ab → ab-plan → 五窗 A/B → post_ab → 落定。
 - 必须支付的成本（单票噪声/正常止损/滑点税/大盘同跌/正确拦截等）写 `noChangeReasons[]` **不改**；只有系统性（近窗 w0/w1 优先 + 全池重复出现）+ 机制可解释 + 火帧可得 + 误伤反证才立项；禁止个案加门/改判据。
+- **因子体系能力评估与新因子创建（v0.2.21）**：分析前先查现有因子全集（零 DB，本地/182 均可）：
+  ```bash
+  node -e "const FA=require('./src/services/FourMemeFactorAggregator');const k=[...new FA({}).getFactorKeys()].sort();console.log(k.length);console.log(k.join('\n'))"
+  # 逐语义查源码/门臂/注册表
+  grep -n "<关键词>" src/services/FourMemeFactorAggregator.js src/market-analysis/factor-pre-buy-check.js src/market-analysis/point-type-router.js
+  ```
+  能复用现有键/现有键原子组合→优先复用；不能→候选 `type:'new_factor_code'` + `direction:'new_factor'` + 完整 `newFactorSpec`（字段见 `agent-contracts.md`「新因子创建发起契约」）并在 `newFactorRequests[]` 登记，向 Lead 发 `proposal_ready`。实现由 `loop-ab-executor` 在隔离提案分支完成：FA 键（`_buildFactorMap` 普通键禁对象展开 / `getFactorKeys()` 自动收键 / `FactorBuilder` 快照透传与 null 语义 / 无 `Date.now`）+ 门臂/policy（门控简单原则）+ `test/_test_fourmeme_fa_factors.cjs` `ADDED_KEYS` 白名单 + 零 DB 单测 + `_test_fa_factor_map_hot_path` + FP/PT 版本 bump；`autoDecision.allowNewFactorCode=false` → 新因子不自动落定，需 Boss 裁定。
 
 ### 阶段 F：实盘运维（`loop-live-ops`，默认只读）
 

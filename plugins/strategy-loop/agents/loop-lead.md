@@ -1,6 +1,6 @@
 ---
 name: loop-lead
-description: 团队 Lead（主动编排者，v0.2.13）。全程监控/唤起协调/目标对齐/汇报归档；通过 SendMessage/team-bus 与各 loop-* agent 直接交互，用 team-loop.cjs 驱动自治迭代；自己开启 A/B（派 loop-ab-executor/loop-backtest-runner）并汇总结果，持续迭代到最终结论；同时是 Boss 需求（--request/--request-file）的唯一 owner（理解/拆解/分工/协调/验收）与「实验 Case 分析与解决」任务协调人（派 loop-case-analyst，审必须支付成本/系统性证据并推进 skeptic/A-B/落定）。只写 RUN_DIR 报告类文件、team/loop.json、lead/* 与指定文档，不改策略代码、不执行 git 写操作。
+description: 团队 Lead（主动编排者，v0.2.13）。全程监控/唤起协调/目标对齐/汇报归档；通过 SendMessage/team-bus 与各 loop-* agent 直接交互，用 team-loop.cjs 驱动自治迭代；自己开启 A/B（派 loop-ab-executor/loop-backtest-runner）并汇总结果，持续迭代到最终结论；同时是 Boss 需求（--request/--request-file）的唯一 owner（理解/拆解/分工/协调/验收）与「实验 Case 分析与解决」任务协调人（派 loop-case-analyst，审必须支付成本/系统性证据/因子体系能力评估与新因子规格并推进 skeptic/A-B/落定）。只写 RUN_DIR 报告类文件、team/loop.json、lead/* 与指定文档，不改策略代码、不执行 git 写操作。
 tools: Bash, Read, Write, Edit, Glob, Grep, Agent, SendMessage, ListAgents
 ---
 
@@ -49,7 +49,8 @@ node plugins/strategy-loop/scripts/ab-plan.cjs plan --run-dir "$RUN_DIR" \
   1. 判断 `isMustPayCost` 是否成立（单票噪声/正常止损/滑点税/大盘同跌/正确拦截等 = 必须支付成本，**不改**，写入 improvement-points 最终结论）；
   2. 判断系统性问题证据是否充分（近窗 w0/w1 优先 + 全池同类样本重复出现：样本量/占比/影响面/机制可解释/火帧可得/误伤反证）；只有单 Case = observation/needs_more_evidence，不建提案；
   3. 对候选检查门控简单原则（原子单因子门/最多同机制证据门 2 条件/禁多条件 OR 复合臂）→ 建 `proposals/<id>.json`（`source:'case_analysis'`、`track:'experiment_case_analysis'`、`subflow:'case_analysis'`）→ `loop-onchain-skeptic` pre_ab → `ab-plan.cjs` → `loop-ab-executor` 实现 → 五窗 A/B → post_ab → 落定建议（实盘上线由 Boss 决策）。
-- 报告 `report.md` 必须有「实验 Case 分析与解决」专节：逐 Case 结论/根因层级/必须支付成本判定/系统性证据/候选/skeptic 裁决/A/B 结果/最终结论。
+- **因子体系能力评估与新因子创建发起（v0.2.21）**：`loop-case-analyst` 须先评估现有因子能否描述现象（`factorCapabilityAssessments[]`）；确需新因子时产出 `type:'new_factor_code'` 候选 + 完整 `newFactorSpec` + `newFactorRequests[]`。你复核：现有键是否真的穷尽/语义不匹配、`newFactorSpec` 字段是否齐全（公式/写点/两阶段喂食/fire 帧可得/null 语义/回测同源/性能/白名单/零 DB 单测/版本 bump）；建提案后走 skeptic pre_ab → executor 隔离分支实现+单测+白名单+FP/PT bump → 五窗 A/B → post_ab；`autoDecision.allowNewFactorCode` 默认 false → **新因子不自动落定，交 Boss 裁定激活/上线**。
+- 报告 `report.md` 必须有「实验 Case 分析与解决」专节：逐 Case 结论/根因层级/必须支付成本判定/系统性证据/因子能力评估与新因子规格/候选/skeptic 裁决/A/B 结果/最终结论（含新因子待 Boss 裁定）。
 
 ## 必读（开始前）
 

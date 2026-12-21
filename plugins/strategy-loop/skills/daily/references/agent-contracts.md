@@ -74,8 +74,8 @@ $BUS status --run-dir "$RUN_DIR"
 ## 提案新增字段（`proposal-schema.md`）
 - `track`: `existing_pointtype_improvement | existing_pointtype_injury_relax | golden_dog_recall | experiment_case_analysis | sell_side | defect | other`（或与 source 组合）
 - `subflow`: `tighten | injury_relax | new_point_type | gate_remove_or_relax | case_analysis | null`
-- `direction`: `tighten | add_gate_arm | criterion_tighten | relax | remove_gate | exempt | new_point_type`
-- 实验 Case 候选额外字段：`source:'case_analysis'`、`track:'experiment_case_analysis'`、`subflow:'case_analysis'`、`problemClass`、`caseRefs[]`（expId+token+sourceUrl）、`prevalenceEvidence`（同类样本/占比/近窗窗口）、`mustPayCostAssessment`。
+- `direction`: `tighten | add_gate_arm | criterion_tighten | relax | remove_gate | exempt | new_point_type | new_factor`
+- 实验 Case 候选额外字段：`source:'case_analysis'`、`track:'experiment_case_analysis'`、`subflow:'case_analysis'`、`problemClass`、`caseRefs[]`（expId+token+sourceUrl）、`prevalenceEvidence`（同类样本/占比/近窗窗口）、`mustPayCostAssessment`、`factorCapabilityAssessments[]`；`type:'new_factor_code'` 时必填 `direction:'new_factor'` 与 `newFactorSpec`（全部必填字段见上「新因子创建发起契约」）。
 - `proposalId` 等其余形状不变；Lead 合并时一并带入 `improvement-points`。
 
 ## 通用 finding 外壳
@@ -115,7 +115,7 @@ $BUS status --run-dir "$RUN_DIR"
 | `loop-market-regime-analyst` | `findings/market-regime.json` | `windowAttribution[]`、`comparabilityWarnings[]`、`advisorNotes[]`（**不产 candidates**） |
 | `loop-onchain-skeptic` | `skeptic/<proposalId>.json` | 见下「skeptic 裁决」 |
 | `loop-lead`（团队 Lead） | `lead/status.json`、`lead/brief.md`、**`lead/boss-request.json`、`lead/boss-request.md`、`lead/boss-acceptance.md`**、`report.md`、`improvement-points.md`、`next-strategy.md` | 进展监控/唤醒/协调（`currentStage`、`completed`、`missing`、`blockers`、`nextDispatches[{agent,priority,reason,inputs,outputs}]`、`goalMetrics{w0RoiPct,w0TargetPct:10,w0IdealPct:20,recent,byPointType,bottleneck{reached,evidence}}`、`nextStrategy{active,cardQuota,perType,projected}`、`decisionsNeeded`、`bossSummary`）；按主 `SKILL.md` 第 8 节产出报告与下一阶段策略；另产出 `proposals/<proposalId>.md` 提案卡与 `docs/strategy-loop-backlog.md` 增量 |
-| `loop-case-analyst` | `cases/case-<token>.inspect.json`、`findings/case-<token>.json`、`findings/case-analysis.json`、`findings/case-analysis.md` | `taskType:'experiment_case_analysis'`、`cases[]`（`caseRef`、`timeline`、`signalsAnalysis[]`、`tradesAnalysis`、`ticksAnalysis`、`diagnosis{problemClass,rootCauseLayer,isMustPayCost,why,severity,prevalence}`、`improvementIdeas[]`、`noChangeReasons[]`、`candidates[]`）、`commonProblems[]`、`systemicFindings[]`、`mustPayCosts[]`、`candidates[]`、`lessons[]` |
+| `loop-case-analyst` | `cases/case-<token>.inspect.json`、`findings/case-<token>.json`、`findings/case-analysis.json`、`findings/case-analysis.md` | `taskType:'experiment_case_analysis'`、`cases[]`（`caseRef`、`timeline`、`signalsAnalysis[]`、`tradesAnalysis`、`ticksAnalysis`、`diagnosis{problemClass,rootCauseLayer,isMustPayCost,why,severity,prevalence}`、`factorCapabilityAssessments[]`、`improvementIdeas[]`、`noChangeReasons[]`、`candidates[]`）、`commonProblems[]`、`systemicFindings[]`、`mustPayCosts[]`、`factorCapabilityAssessments[]`、`newFactorRequests[]`、`candidates[]`、`lessons[]` |
 | `loop-live-ops` | `live-ops/<ts>.json` | `snapshotFile`、`health:'ok'\|'warn'\|'critical'`、`findings[]`、`recommendations[]`、`executed:false` |
 
 ### loop-pointtype-analyst 全因子扫描与完整改进思路契约（2026-12-20 用户要求）
@@ -221,11 +221,22 @@ $BUS status --run-dir "$RUN_DIR"
 - `<RUN_DIR>/cases/case-<token>.inspect.json`（数据包）与可选 `ticks-<token>.jsonl`。
 - `<RUN_DIR>/findings/case-<token>.json`（单 Case，`agent:'loop-case-analyst'`）：
   `{ schemaVersion, agent, runId, generatedAt, status, inputs, caseRef:{expId,token,symbol,sourceUrl,question}, timeline, signalsAnalysis[], tradesAnalysis, ticksAnalysis, diagnosis:{ problemClass:'liquidity_drain'|'front_heavy_liquidity_small_bundle'|'missed_reentry_point'|'gate_miss'|'trigger_gap'|'sell_leg_issue'|'execution_issue'|'config_policy_issue'|'must_pay_cost'|'other', rootCauseLayer, isMustPayCost:boolean, why, severity:'low'|'medium'|'high', prevalence:{ evidence, relatedTokens, relatedSignals, windows, systemic:boolean } }, improvementIdeas:[{ id, source, kind, problemClass, title, mechanismBusiness, staticSummary, verdict:'candidate'|'backlog'|'rejected'|'needs_evidence'|'must_pay_cost', reason, nextAction }], candidates[], noChangeReasons:[{ whyMustPayCost, evidence }], summary, notes, lessons }`。
+  - `factorCapabilityAssessments[]`（特殊能力，v0.2.21）：每个候选现象一条 `{ phenomenonKey, phenomenonDescription, observableQuantity, existingCoverage:{ covered:'yes'|'partial'|'no', matchedKeys:[{key,whatItMeasures,whyCoveredOrNot}], combinationsTried:[{keys,condition,whyNotSufficient}] }, decision:'reuse_existing'|'atomic_gate_with_existing'|'new_factor_code', missingSemantics[], rationale, fireFrameAvailable }`；能复用/组合现有键不造新因子。
   - `isMustPayCost=true` 时（单票噪声/正常止损/滑点税/大盘同跌/正确拦截等）必须写 `noChangeReasons[]`，**不提候选**。
   - 只有系统性成立（同类问题在近窗 w0/w1 优先与全池重复出现 + 机制可解释 + 火帧可得 + 误伤反证）才进 `candidates[]`；单个 Case → `needs_more_evidence`/observation。
-- `<RUN_DIR>/findings/case-analysis.json`：`{ schemaVersion, agent:'loop-case-analyst', runId, generatedAt, taskType:'experiment_case_analysis', status, inputs, cases:[{expId,token,symbol,caseFile,problemClass,isMustPayCost,rootCauseLayer,systemic,summary}], commonProblems[], systemicFindings[], mustPayCosts[], candidates[], summary, lessons }`；`candidates[]` 对齐 `proposal-schema.md`（`source:'case_analysis'`、`track:'experiment_case_analysis'`、`subflow:'case_analysis'`、`direction`、`problemClass`、`caseRefs[]`、`prevalenceEvidence`、`mustPayCostAssessment`、`mechanism`/`factorMeaning`/`changeExplanation`、`staticEvidence`（含 `recent`/逐窗/全池同类样本/误伤反证/top5/bigWinner）、`change`（含 `conditionShape`/`conditionCount`））。
+- `<RUN_DIR>/findings/case-analysis.json`：`{ schemaVersion, agent:'loop-case-analyst', runId, generatedAt, taskType:'experiment_case_analysis', status, inputs, cases:[{expId,token,symbol,caseFile,problemClass,isMustPayCost,rootCauseLayer,systemic,summary}], commonProblems[], systemicFindings[], mustPayCosts[], factorCapabilityAssessments[], newFactorRequests[], candidates[], summary, lessons }`；`candidates[]` 对齐 `proposal-schema.md`（`source:'case_analysis'`、`track:'experiment_case_analysis'`、`subflow:'case_analysis'`、`direction`、`problemClass`、`caseRefs[]`、`prevalenceEvidence`、`mustPayCostAssessment`、`mechanism`/`factorMeaning`/`changeExplanation`、`staticEvidence`（含 `recent`/逐窗/全池同类样本/误伤反证/top5/bigWinner）、`change`（含 `conditionShape`/`conditionCount`））。
 - `<RUN_DIR>/findings/case-analysis.md`：人读深度分析报告（逐 Case 结论 + 跨 Case 共性 + 该不该改的论证 + 候选与 A/B 计划）。
 - 消息：完成后向 `loop-lead` 发 `proposal_ready`（有候选/发起迭代）或 `status`（仅诊断/必须支付成本/无候选），关键交接同时落文件；阻塞 `blocker`、需澄清 `question`。
+
+
+### 新因子创建发起契约（v0.2.21 特殊能力）
+
+- **定位**：`loop-case-analyst` 在 Case 分析中必须判断当前因子体系是否有能力描述现象；**能→复用现有 FA 键/现有键原子组合**；**不能→发起新因子创建**（`type:'new_factor_code'`、`direction:'new_factor'`）。
+- **能力评估必填**：`factorCapabilityAssessments[]` 必须逐条列出查过的现有键（`FourMemeFactorAggregator.getFactorKeys()` 全量 + 源码语义）、火帧实值（`signals[].trendFactors` / `relevantGates`）、现有臂/判据与尝试过的组合，给出 `covered` 与 `decision`；证明「缺的是语义而不是没翻到」。缺失评估 → Lead/skeptic 退回补全。
+- **新因子规格 `newFactorSpec` 必填字段**：`key / type / meaning / formula / writePoint / dataSource / stateRequirements / liveTwoStageFeeding / fireFrameAvailable / backtestParity / nullSemantics / existingFactorCoverage / performance / tests / whitelist / versionBumps / implementationFiles`；并登记 `findings/case-analysis.json` 的 `newFactorRequests[]`，随 `proposal_ready` 发给 Lead 发起创建。
+- **硬规则（CLAUDE.md 因子红线）**：新买腿因子一律先进 FA；`_buildFactorMap` 字面量禁对象展开（先算 const 再写普通键，回归锁 `_test_fa_factor_map_hot_path`）；`getFactorKeys()` 探针自动收键；`FactorBuilder` 快照透传/null 语义（不落库即丢）；`test/_test_fourmeme_fa_factors.cjs` 的 `ADDED_KEYS` 白名单登记；零 DB 零网络单测（精确公式值+口径反证）；禁 `Date.now`（用 `asOf`）；实时两阶段喂食（price 段先到 / wallet 段滞后）fire 帧首评可得性写清；回测与虚拟/实盘同源；不得用 `hasattr`、不得加掩盖兜底。
+- **路由**：`loop-case-analyst` **只发起不写代码** → Lead 建提案（`source:'case_analysis'`、`type:'new_factor_code'`、`newFactorSpec`）→ `loop-onchain-skeptic` pre_ab（审现有键覆盖证据、因子规格/公式/前视/实盘可得/性能/null 语义）→ `loop-ab-executor` 在隔离提案分支实现 FA 键 + 门臂/policy（遵守门控简单原则）+ 单测 + 白名单 + 版本 bump（FP/PT）→ 五窗 A/B → post_ab → **`autoDecision.allowNewFactorCode` 默认 false：新因子不自动落定/不上线，需 Boss 裁定**。
+- **报告**：必须列出新因子规格（含义/公式/写点/两阶段喂食/null 语义/单测/白名单）、现有因子覆盖证据、skeptic 裁决、A/B 结果与 Boss 裁定状态。
 
 ### Lead 路由与闭环（强制）
 - Lead 收到 `proposal_ready` → 复核是否系统性/是否误判必须支付成本 → 建 `proposals/<id>.json`（`source:'case_analysis'`）→ `loop-onchain-skeptic` `pre_ab`（重点审：个案过拟合、系统性证据、必须支付成本误判、机制/前视、门控简单性 `assessGateSimplicity`）→ `ab-plan.cjs` → `loop-ab-executor` 隔离实现+单测 → `loop-backtest-runner` 全局五窗 A/B（完整性三条全 0、近窗 w0/w1 主表头）→ `skeptic post_ab` → 落定（实盘上线由 Boss 决策）。

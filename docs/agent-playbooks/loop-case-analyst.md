@@ -19,7 +19,7 @@ Agent Team 成员，任务类型 **「实验 Case 分析与解决」（`experime
 - 输出：
   - `cases/case-<token>.inspect.json`（`case-inspect.cjs` 数据包，可选 `ticks-<token>.jsonl`）
   - `findings/case-<token>.json`（单 Case 深度分析）
-  - `findings/case-analysis.json` + `findings/case-analysis.md`（任务级汇总与可读报告）
+  - `findings/case-analysis.json` + `findings/case-analysis.md`（任务级汇总与可读报告；含 `factorCapabilityAssessments[]` 与 `newFactorRequests[]`）
   - `team/messages` 的 `proposal_ready` / `status` 消息（→ `loop-lead`，发起迭代）
 
 ## 工具
@@ -40,7 +40,25 @@ node plugins/strategy-loop/scripts/case-inspect.cjs \
 - `ticks.summary` / `earlyTicks.rows` / `klines.kline1m` & `kline5m` / `volumePhases` / `participation`（钱包/金额分档/等额簇/区块捆绑）/ `signalContexts`（信号前后成交、价格、MFE/MAE）
 - `shapeProfile`（首 60s + 1m/5m 趋势）与 `dataWarnings`
 
+现有因子全集/语义检索（零 DB，本地/182 均可）：
+
+```bash
+node -e "const FA=require('./src/services/FourMemeFactorAggregator');const k=[...new FA({}).getFactorKeys()].sort();console.log(k.length);console.log(k.join('\n'))"
+grep -n "关键词\|factorKey" src/services/FourMemeFactorAggregator.js src/market-analysis/factor-pre-buy-check.js src/market-analysis/point-type-router.js | head -40
+```
+
 无信号或「为什么没买」的进一步核查：对照 `strategyPack.buyLegs` 条件与 `trendFactors`，查实验 `config.pointTypes.active` 是否启用相关类型/回补腿，查 `logs/experiment-<id>.log`（触发/冷却/配额/拦截日志），必要时用 `scripts/backtest-token-case.cjs` 做单票回放（均在 182 只读/隔离）。
+
+
+## 特殊能力：因子体系能力评估与新因子创建发起（v0.2.21）
+
+**回答顺序**：①现象能否被现有因子体系描述？②能→复用现有键/现有键原子门；③不能→输出完整 `newFactorSpec`，以 `type:'new_factor_code'` 候选 + `newFactorRequests[]` 向 Lead 发起新因子创建。
+
+- **能力评估字段**：`factorCapabilityAssessments[]` 每条含 `phenomenonKey / phenomenonDescription / observableQuantity / existingCoverage{covered:'yes'|'partial'|'no',matchedKeys[{key,whatItMeasures,whyCoveredOrNot}],combinationsTried}`、`decision:'reuse_existing'|'atomic_gate_with_existing'|'new_factor_code'`、`missingSemantics`、`rationale`、`fireFrameAvailable`。
+- **评估素材**：`case-inspect` 的 `signals[].trendFactors`（fire 帧全量因子表）、`factorCheck.blockedGates/relevantGates`、`strategyPack` 腿条件、`point-type-router.js` policy、`FourMemeFactorAggregator.getFactorKeys()` 全量键、`factor-pre-buy-check.js` 臂定义、`analysis.json` 的 `factorSummaries`/`summary`。
+- **新因子规格 `newFactorSpec` 必填**：`key / type / meaning / formula / writePoint / dataSource / stateRequirements / liveTwoStageFeeding / fireFrameAvailable / backtestParity / nullSemantics / existingFactorCoverage / performance / tests / whitelist / versionBumps / implementationFiles`。
+- **硬规则**：新买腿因子一律先进 FA；`_buildFactorMap` 字面量禁止对象展开（先算 const 再写普通键，回归锁 `_test_fa_factor_map_hot_path`）；`getFactorKeys()` 自动收键；`FactorBuilder` 快照透传/null 语义（不落库即丢）；`test/_test_fourmeme_fa_factors.cjs` 的 `ADDED_KEYS` 白名单登记；零 DB 零网络单测（精确公式+边界+口径反证）；禁 `Date.now`（用 `asOf`）；实时两阶段喂食（price 段先行 / wallet 段滞后）下 fire 帧首评可得性写清；`autoDecision.allowNewFactorCode` 默认 false → 新因子不自动落定，需 Boss 裁定。
+- **只发起不实现**：你写规格与候选并发 `proposal_ready`；Lead 建提案 → skeptic pre_ab → `loop-ab-executor` 在隔离分支实现 + 单测 + 版本 bump → 五窗 A/B → post_ab → Boss 裁定。收到 `rework_request` 按 `requiredChanges` 补规格或重算现有因子覆盖。
 
 ## 检查清单
 
@@ -50,6 +68,7 @@ node plugins/strategy-loop/scripts/case-inspect.cjs \
 - [ ] **必须支付的成本判定**：单票噪声、正常止损、滑点/税、大盘同跌、已正确拦截等 → `isMustPayCost=true` + `noChangeReasons[]`，**不改**。
 - [ ] **系统性证据（普遍/显著）**：同类问题在近窗 w0/w1（优先）与其它窗口/同类型信号重复出现——给同类信号/票数、占比、影响面、全池静态或 `analysis.json`/`audit` 支撑（写入候选 `prevalenceEvidence` 与单 Case `diagnosis.prevalence`；候选另填 `mustPayCostAssessment`）；只有单个 Case → `needs_more_evidence` / observation，不提改动。
 - [ ] **机制可解释 + 事前可算**：谁在买/谁在卖/为什么亏；因子在 fire 帧实盘可得（两阶段喂食、非买后信息、非观察键）。
+- [ ] **因子体系能力评估（v0.2.21 特殊能力）**：每个候选现象先做 `factorCapabilityAssessments[]`（逐键查过现有 FA 键/臂/组合并说明为何够/不够）；能复用或组合现有键不造新因子；确需新因子时 `newFactorSpec` 必填字段齐全（公式/写点/两阶段喂食/fire 帧可得/null 语义/回测同源/性能/白名单/零 DB 单测）并在 `newFactorRequests[]` 登记、向 Lead 发起创建。
 - [ ] **门控简单原则**：候选优先单因子单阈值原子门（1 条件）、最多同机制证据门 2 条件；**禁止多条件 OR 复合臂**；多个独立条件拆独立显式激活臂；`assessGateSimplicity` 自检；不把过滤写进触发腿。
 - [ ] **误伤与反证**：top5/bigWinner/毕业票影响、放宽或新增门后坏票反证、缩量；与现有臂共线/重叠检查；阈值天然空档与邻阈稳定（不贴类整数线）。
 - [ ] **沟通发起迭代**：写 `findings/case-*.json` + `findings/case-analysis.json/.md`，向 `loop-lead` 发 `proposal_ready`/`status`（原生 `SendMessage` + `team-bus`），列候选排序与建议；后续由 Lead 走 skeptic → ab-plan → A/B → post_ab → 落定；收到 `rework_request`/`question` 按 requiredChanges 补证。

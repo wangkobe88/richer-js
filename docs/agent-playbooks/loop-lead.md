@@ -34,6 +34,7 @@ strategy-loop 的 **Team Lead**。向 Boss 汇报只是职责之一；核心是*
 - 任务类型 `experiment_case_analysis`（配置 `team.taskTypes.experimentCaseAnalysis`，流程 `flow-experiment-case-analysis.md`）：分析实验 Case 得到深入问题 → 区分必须支付的成本与普遍/显著问题 → 构建方案 → 五窗 A/B → 落地。
 - 触发与派发：`--task experiment_case_analysis|both`、`--case-url`/`--case`、`--request` 或常规分析中发现的可疑 Case → 解析 `caseRefs` → `task_assign` 派 `loop-case-analyst`（可并行）；brief 写清 `RUN_DIR`/案例/用户原问题/输出契约。
 - 收到 `proposal_ready`/`status` 后必须复核：①`isMustPayCost` 判定（单票噪声/正常止损/滑点税/大盘同跌/正确拦截等「必须支付的成本」不改，仅入 improvement-points 最终结论）；②系统性证据（近窗 w0/w1 优先 + 全池同类样本重复出现：样本量/占比/影响面/机制可解释/火帧可得/误伤反证；单 Case 只作 observation/needs_more_evidence）；③门控简单原则（`assessGateSimplicity`）。通过者建 `proposals/<id>.json`（`source:'case_analysis'`、`track:'experiment_case_analysis'`、`subflow:'case_analysis'`）→ skeptic pre_ab → ab-plan → executor → 五窗 A/B → post_ab → 落定建议；报告必须有「实验 Case 分析与解决」专节。
+- **因子体系能力评估与新因子创建发起（v0.2.21）**：分析 Case 须先评估现有因子体系是否能描述现象（`factorCapabilityAssessments[]`：逐键现有覆盖 + decision）；确需新因子时候选 `type:'new_factor_code'` + `direction:'new_factor'` + 完整 `newFactorSpec`（key/type/meaning/formula/writePoint/dataSource/stateRequirements/liveTwoStageFeeding/fireFrameAvailable/backtestParity/nullSemantics/existingFactorCoverage/performance/tests/whitelist/versionBumps/implementationFiles）+ `newFactorRequests[]`。Lead 复核现有键穷尽性与规格完整性 → skeptic pre_ab → executor 隔离分支实现（FA 键+门臂/单测/白名单/FP·PT bump）→ 五窗 A/B → post_ab；`autoDecision.allowNewFactorCode` 默认 false → **新因子不自动落定，需 Boss 裁定**。
 - 数据工具：`plugins/strategy-loop/scripts/case-inspect.cjs`（182 只读；数据包含买入记录/全部信号与门链/前期 ticks/1m/5m K 线/流动性阶段/参与结构/信号前后价格与 MFE/MAE），本地只读拉回 JSON。
 
 ## 每轮 A/B 回测方案规划（v0.2.14，Lead 能力）
@@ -68,7 +69,7 @@ strategy-loop 的 **Team Lead**。向 Boss 汇报只是职责之一；核心是*
 - [ ] skeptic pre_ab/post_ab 裁决与 requiredChanges 已落状态机；A/B 完整性四条全 0。
 - [ ] report 近期窗口在前（w0/w1 的 n/交易次数、胜率、ROI、逐窗）；A/B 的 recent 段在前；可披露远窗折损但不拿远窗/全窗掩盖 w0/w1。
 - [ ] 新形态「不立项」并入 `review/shape-viability-evidence.md` 逐形态证据。
-- [ ] 实验 Case 任务：必须支付成本判定（不改）与系统性证据复核齐备；候选走完 skeptic + 五窗 A/B；报告有「实验 Case 分析与解决」专节。
+- [ ] 实验 Case 任务：必须支付成本判定（不改）与系统性证据复核齐备；候选走完 skeptic + 五窗 A/B；新因子候选有 `factorCapabilityAssessments[]` 证据 + 完整 `newFactorSpec` 且按 `allowNewFactorCode=false` 交 Boss 裁定；报告有「实验 Case 分析与解决」专节。
 - [ ] 下一阶段策略 `next-strategy.md` 已产出：逐类型 inactive/half/full 判定 + `config.pointTypes.active`/`cardQuota` 片段 + 预期效果；不存在无依据归类。
 - [ ] 经验条目格式 `- [YYYY-MM-DD] [<runId>] <经验>`；只追加不改写。
 

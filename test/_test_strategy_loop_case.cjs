@@ -1,6 +1,6 @@
 #!/usr/bin/env node
 'use strict';
-// 零 DB 零网络单测：实验 Case 分析与解决任务（v0.2.20）——case-inspect.cjs 纯函数 + 配置/文档/契约接线
+// 零 DB 零网络单测：实验 Case 分析与解决任务（v0.2.21）——case-inspect.cjs 纯函数 + 配置/文档/契约接线
 const assert = require('assert');
 const fs = require('fs');
 const path = require('path');
@@ -378,6 +378,95 @@ check('proposal-store/team-loop: case_analysis source 可用 + 团队参与者/o
   assert.ok(tl.includes("p.source === 'case_analysis'") && tl.includes("'loop-case-analyst'"));
 });
 
+check('factor-capability: 因子体系能力评估 + 新因子创建发起（v0.2.21）契约/配置/提案/决策', () => {
+  const cfg = JSON.parse(fs.readFileSync(path.join(PLUGIN, 'config.default.json'), 'utf8'));
+  const tt = cfg.team.taskTypes.experimentCaseAnalysis;
+  const fca = tt.factorCapabilityAssessment;
+  assert.ok(fca && fca.enabled === true && fca.required === true);
+  assert.deepStrictEqual(fca.decisionEnum, ['reuse_existing', 'atomic_gate_with_existing', 'new_factor_code']);
+  assert.strictEqual(fca.newFactorProposalType, 'new_factor_code');
+  assert.strictEqual(fca.newFactorDirection, 'new_factor');
+  for (const k of ['key', 'type', 'meaning', 'formula', 'writePoint', 'dataSource', 'stateRequirements', 'liveTwoStageFeeding', 'fireFrameAvailable', 'backtestParity', 'nullSemantics', 'existingFactorCoverage', 'performance', 'tests', 'whitelist', 'versionBumps', 'implementationFiles']) {
+    assert.ok(fca.newFactorSpecRequiredFields.includes(k), `newFactorSpecRequiredFields 含 ${k}`);
+  }
+  assert.ok(/allowNewFactorCode=false/.test(fca.landingPolicy));
+  assert.ok(fca.rules.some((r) => r.includes('getFactorKeys')));
+
+  // proposal-store 接受 new_factor_code 提案与新因子字段；decide 默认不自动落定
+  const p = store.createProposal({
+    id: 'P-20261221-2',
+    source: 'case_analysis',
+    type: 'new_factor_code',
+    track: 'experiment_case_analysis',
+    subflow: 'case_analysis',
+    direction: 'new_factor',
+    problemClass: 'front_heavy_liquidity_small_bundle',
+    caseRefs: [{ expId: 'e1', token: '0xabc' }],
+    prevalenceEvidence: { relatedTokens: 4, windows: ['w0', 'w1'] },
+    mustPayCostAssessment: '非必须支付成本',
+    factorCapabilityAssessments: [{ phenomenonKey: 'frontHeavyLiquidity', decision: 'new_factor_code', missingSemantics: ['分阶段流动性衰减率'] }],
+    newFactorSpec: {
+      key: 'liquidityDecayRatio60s', type: 'number', meaning: '后段小额捆绑买盘占比与流动性衰减的联合强度',
+      formula: '(buyBnb[30,60s]/max(buyBnb[0,30s],eps)) * (smallWalletBuySharePct)', writePoint: 'buildFactorMap_tail',
+      dataSource: 'tick 活动环 / FA 累计器', stateRequirements: 'asOf 注入，无 Date.now',
+      liveTwoStageFeeding: '仅 price 段/钱包段说明', fireFrameAvailable: true, backtestParity: '同因子表',
+      nullSemantics: '缺证据 null，条件串带 IS NULL 臂', existingFactorCoverage: '已查 mm_thin_main_blocks 等语义不同',
+      performance: 'O(window) 增量维护', tests: ['test/_test_liquidity_decay_ratio.cjs'], whitelist: ['ADDED_KEYS'],
+      versionBumps: 'FP/PT', implementationFiles: ['src/services/FourMemeFactorAggregator.js'],
+    },
+    title: '新因子 liquidityDecayRatio60s 原子门',
+    targetType: 'market_maker_regular_pit',
+    mechanism: '前期流动性充裕后段小额捆绑买盘占比高，庄无钱承接，追高易亏。',
+    change: { files: ['src/services/FourMemeFactorAggregator.js'], armName: 'mm_liquidity_decay', condition: 'liquidityDecayRatio60s >= 1.23', conditionShape: 'atomic', conditionCount: 1 },
+  });
+  assert.strictEqual(p.status, 'proposed');
+  assert.strictEqual(p.type, 'new_factor_code');
+  assert.strictEqual(p.newFactorSpec.key, 'liquidityDecayRatio60s');
+  const decide = require(path.join(P, 'decide.cjs'));
+  const verdict = decide.evaluateProposal({
+    type: p.type, mechanism: p.mechanism,
+    ab: {
+      performed: true, overall: { deltaRoiPt: 2, deltaWinRatePt: 1, treatmentRoiPct: 18, volumeDropPct: 5 },
+      windows: [
+        { key: 'w0', control: { roiPct: 0 }, treatment: { roiPct: 3 } },
+        { key: 'w1', control: { roiPct: 0 }, treatment: { roiPct: 2 } },
+      ],
+      top5Miss: 0, graduationMiss: 0,
+      integrity: { errorCount: 0, writeFailCount: 0, gateExceptionCount: 0, buySignalUnmatched: 0 },
+    },
+  }, { allowedTypes: ['gate_arm'], requireMechanism: true });
+  assert.strictEqual(verdict.decision, 'hold_for_user', 'new_factor_code 默认不自动落定（allowNewFactorCode=false）');
+
+  const agent = fs.readFileSync(path.join(PLUGIN, 'agents/loop-case-analyst.md'), 'utf8');
+  for (const kw of ['因子体系能力评估', '新因子创建发起', 'factorCapabilityAssessments', 'newFactorSpec', 'new_factor_code', 'newFactorRequests', 'getFactorKeys', '对象展开', '_buildFactorMap', '_test_fourmeme_fa_factors', '两阶段喂食', 'allowNewFactorCode']) {
+    assert.ok(agent.includes(kw), `case agent 含 ${kw}`);
+  }
+  const pb = fs.readFileSync(path.join(ROOT, 'docs/agent-playbooks/loop-case-analyst.md'), 'utf8');
+  for (const kw of ['因子体系能力评估', '新因子创建', 'factorCapabilityAssessments', 'newFactorSpec', 'new_factor_code', 'newFactorRequests', 'getFactorKeys', '对象展开', '两阶段喂食']) assert.ok(pb.includes(kw), `case playbook 含 ${kw}`);
+  const flow = fs.readFileSync(path.join(ROOT, 'docs/agent-playbooks/flow-experiment-case-analysis.md'), 'utf8');
+  for (const kw of ['因子体系能力评估', '新因子创建发起', 'factorCapabilityAssessments', 'newFactorSpec', 'new_factor_code', 'newFactorRequests', 'allowNewFactorCode']) assert.ok(flow.includes(kw), `case flow 含 ${kw}`);
+  const skill = fs.readFileSync(path.join(PLUGIN, 'skills/daily/SKILL.md'), 'utf8');
+  for (const kw of ['因子体系能力评估', '新因子创建发起', 'factorCapabilityAssessments', 'newFactorSpec', 'new_factor_code', 'newFactorRequests', 'allowNewFactorCode']) assert.ok(skill.includes(kw), `SKILL 含 ${kw}`);
+  const contracts = fs.readFileSync(path.join(PLUGIN, 'skills/daily/references/agent-contracts.md'), 'utf8');
+  for (const kw of ['新因子创建发起契约', 'factorCapabilityAssessments', 'newFactorSpec', 'new_factor_code', 'newFactorRequests', 'allowNewFactorCode']) assert.ok(contracts.includes(kw), `contracts 含 ${kw}`);
+  const schema = fs.readFileSync(path.join(PLUGIN, 'skills/daily/references/proposal-schema.md'), 'utf8');
+  for (const kw of ['new_factor', 'newFactorSpec', 'new_factor_code', 'factorCapabilityAssessments', 'allowNewFactorCode']) assert.ok(schema.includes(kw), `schema 含 ${kw}`);
+  const runbook = fs.readFileSync(path.join(PLUGIN, 'skills/daily/references/runbook.md'), 'utf8');
+  for (const kw of ['因子体系能力评估', 'getFactorKeys', 'newFactorSpec', 'new_factor_code', 'allowNewFactorCode']) assert.ok(runbook.includes(kw), `runbook 含 ${kw}`);
+  const lead = fs.readFileSync(path.join(PLUGIN, 'agents/loop-lead.md'), 'utf8');
+  for (const kw of ['因子体系能力评估', 'newFactorSpec', 'new_factor_code', 'allowNewFactorCode']) assert.ok(lead.includes(kw), `lead 含 ${kw}`);
+  const leadPb = fs.readFileSync(path.join(ROOT, 'docs/agent-playbooks/loop-lead.md'), 'utf8');
+  for (const kw of ['因子体系能力评估', 'newFactorSpec', 'new_factor_code', 'allowNewFactorCode']) assert.ok(leadPb.includes(kw), `lead playbook 含 ${kw}`);
+  const skeptic = fs.readFileSync(path.join(PLUGIN, 'agents/loop-onchain-skeptic.md'), 'utf8');
+  for (const kw of ['new_factor_code', 'newFactorSpec', 'factorCapabilityAssessments']) assert.ok(skeptic.includes(kw), `skeptic 含 ${kw}`);
+  const exec = fs.readFileSync(path.join(PLUGIN, 'agents/loop-ab-executor.md'), 'utf8');
+  for (const kw of ['new_factor_code', 'newFactorSpec', '_buildFactorMap', 'ADDED_KEYS']) assert.ok(exec.includes(kw), `executor 含 ${kw}`);
+  const readme = fs.readFileSync(path.join(PLUGIN, 'README.md'), 'utf8');
+  for (const kw of ['因子体系能力评估', '新因子创建', 'newFactorSpec', 'new_factor_code', 'v0.2.21']) assert.ok(readme.includes(kw), `README 含 ${kw}`);
+  const method = fs.readFileSync(path.join(ROOT, 'docs/链上量化交易方法论.md'), 'utf8');
+  for (const kw of ['因子体系能力评估', 'new_factor_code', 'newFactorSpec', 'getFactorKeys']) assert.ok(method.includes(kw), `methodology 含 ${kw}`);
+});
+
 check('docs/config: 实验 Case 分析与解决任务 + 新 agent/playbook/flow/case-inspect 接线完整', () => {
   const cfg = JSON.parse(fs.readFileSync(path.join(PLUGIN, 'config.default.json'), 'utf8'));
   const tt = cfg.team.taskTypes && cfg.team.taskTypes.experimentCaseAnalysis;
@@ -438,13 +527,13 @@ check('docs/config: 实验 Case 分析与解决任务 + 新 agent/playbook/flow/
   const skeptic = fs.readFileSync(path.join(PLUGIN, 'agents/loop-onchain-skeptic.md'), 'utf8');
   for (const kw of ['case_analysis', 'prevalenceEvidence', 'mustPayCostAssessment', '必须支付成本']) assert.ok(skeptic.includes(kw), `skeptic 含 ${kw}`);
   const readme = fs.readFileSync(path.join(PLUGIN, 'README.md'), 'utf8');
-  for (const kw of ['v0.2.20', 'loop-case-analyst', '实验 Case 分析与解决', 'case-inspect.cjs', '--case-url', '必须支付的成本']) assert.ok(readme.includes(kw), `README 含 ${kw}`);
+  for (const kw of ['v0.2.21', 'loop-case-analyst', '实验 Case 分析与解决', 'case-inspect.cjs', '--case-url', '必须支付的成本']) assert.ok(readme.includes(kw), `README 含 ${kw}`);
   const pbIndex = fs.readFileSync(path.join(ROOT, 'docs/agent-playbooks/README.md'), 'utf8');
   for (const kw of ['loop-case-analyst', '实验 Case 分析与解决', 'flow-experiment-case-analysis.md', 'case-inspect.cjs']) assert.ok(pbIndex.includes(kw), `playbooks README 含 ${kw}`);
   const method = fs.readFileSync(path.join(ROOT, 'docs/链上量化交易方法论.md'), 'utf8');
   for (const kw of ['loop-case-analyst', '实验 Case 分析与解决', 'case-inspect.cjs', '必须支付的成本']) assert.ok(method.includes(kw), `methodology 含 ${kw}`);
   const pj = JSON.parse(fs.readFileSync(path.join(PLUGIN, '.claude-plugin/plugin.json'), 'utf8'));
-  assert.strictEqual(pj.version, '0.2.20');
+  assert.strictEqual(pj.version, '0.2.21');
   assert.ok(pj.description.includes('实验 Case 分析与解决'));
   // CLI --help 不触 DB
   const out = execFileSync(process.execPath, [path.join(P, 'case-inspect.cjs'), '--help'], { encoding: 'utf8' });

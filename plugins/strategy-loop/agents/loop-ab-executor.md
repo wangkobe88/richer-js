@@ -38,7 +38,8 @@ tools: Bash, Read, Edit, Write, Glob, Grep, Agent, SendMessage, ListAgents
    核对提案状态、pre_ab 裁决、skeptic flags/requiredChanges 和拟改文件。
 2. **隔离实现**：
    - 从 `origin/main`（或 Lead 指定的基准提交）创建独立 worktree 与分支 `loop/<runId>/<proposalId>`（仓库外工作树，主工作区保持干净）。
-   - 按 `proposal.change` 只做**单变量最小改动**（gate_arm / criterion_change / sell_leg_config / policy_change）；遵守零 DB 零网络单测、版本 bump、门行/信号页镜像/两层同文等红线。
+   - 按 `proposal.change` 只做**单变量最小改动**（gate_arm / criterion_change / sell_leg_config / policy_change / **new_factor_code**）；遵守零 DB 零网络单测、版本 bump、门行/信号页镜像/两层同文等红线。
+   - **`new_factor_code`（v0.2.21 实验 Case 新因子创建）**：按 `proposal.newFactorSpec` 在 `src/services/FourMemeFactorAggregator.js` 实现 FA 键（写点/公式/状态严格照规格；禁 `Date.now` 用 `asOf`；`_buildFactorMap` 字面量普通键、禁对象展开；`getFactorKeys()` 自动收键；`FactorBuilder` 快照透传/null 语义；不落库即丢的键须登记快照）+ 零 DB 零网络单测（精确公式值+边界+口径反证，登记 `test/_test_fourmeme_fa_factors.cjs` `ADDED_KEYS` 白名单并跑 `_test_fa_factor_map_hot_path`）+ 按规格接门臂/policy（门控简单原则、两层同文、bump FP/PT）+ 跑相关单测；规格与代码冲突或不可实现 → 写 `blocker`，不得偷偷改因子定义或加兜底。
    - 跑相关 `node test/_test_*.cjs`（串行；只用本地轻量单测，不跑重查询）。
    - 仅在提案分支 `git add/commit`；需要 182 跑 A/B 时推送提案分支（`git push origin loop/<runId>/<proposalId>`；禁止推 main、禁止合并、禁止部署主包/操作实盘）。
    - 更新 `proposal-store`：`transition --to implemented --patch-file <package.json>`（`package` 含 branch/commit/files/diffStat/unitTests/notPushed:true + `branchPushedForExperiment:true`）；把实现摘要/单测结果 `team-bus send --type implement_result --to loop-lead`。

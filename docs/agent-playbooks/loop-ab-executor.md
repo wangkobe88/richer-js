@@ -46,10 +46,16 @@ $BUS send --run-dir "$RUN_DIR" --from loop-ab-executor --to loop-onchain-skeptic
 - 卖腿/策略包类提案：只允许在 182 创建**独立 A/B 包/版本**（不覆盖主包/不在 main 部署），A/B 结束保留包与实验行；
 - 任一闸门失败（HEAD/版本断言、完整性非 0、reconcile、缺 SET_WINDOW_OK）→ 写 `status=failed`，发 `blocker` 给 Lead，不得带病继续。
 
+## 新因子实现（`type:'new_factor_code'`，v0.2.21）
+
+- 严格按 `proposal.newFactorSpec` 实现：FA 键公式/窗口/分母/边界、写点（price/wallet 段或 buildFactorMap 尾）、状态与 `asOf`（禁 `Date.now`）、两阶段喂食可得性、null/零/ fail 方向、回测同源。
+- 红线清单：`_buildFactorMap` 字面量先算 const 再写普通键（**禁对象展开**，跑 `_test_fa_factor_map_hot_path`）；`getFactorKeys()` 探针自动收键；`FactorBuilder.buildFactorValuesForTimeSeries` 快照透传/null 语义（不落库即丢的键要显式登记）；`test/_test_fourmeme_fa_factors.cjs` 的 `ADDED_KEYS` 白名单登记；零 DB 零网络单测（公式精确值+口径反证）；按规格新增门臂/policy 时遵守门控简单原则（原子门优先/≤2 同机制条件）+ 两层同文 + bump FP/PT 版本并同步版本钉测试。
+- `new_factor_code` 不走自动落定（`autoDecision.allowNewFactorCode=false`）：A/B 通过也只推进 `ab_done` + post_ab，最终激活/上线由 Lead 交 Boss 裁定；不得自行部署/合并/上线。
+
 ## 检查清单
 
 - [ ] 提案 pre_ab 已 `approve_for_ab`（否则拒动，发 blocker）。
-- [ ] 单变量：`git diff` 仅含提案声明改动 + 必要单测/版本/镜像。
+- [ ] 单变量：`git diff` 仅含提案声明改动 + 必要单测/版本/镜像；`new_factor_code` 已按 `newFactorSpec` 落完 FA 键+白名单+单测+门臂/版本 bump，无对象展开/无 `Date.now`。
 - [ ] 相关零 DB 零网络单测通过（串行）。
 - [ ] 提案状态 `implemented` 携带 package（branch/commit/files/unitTests/notPushed:true）。
 - [ ] A/B 两臂同窗、同模板激活表、仅唯一变量；基线/对照版本与提交记录清楚。

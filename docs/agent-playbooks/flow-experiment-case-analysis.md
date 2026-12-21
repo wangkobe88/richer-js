@@ -36,19 +36,25 @@ Agent Team 的任务类型之一：**通过分析实验中的具体 Case 得到�
   - 系统性问题：**同类形态/问题在本实验或近期窗口重复出现（给样本量/占比/影响面；近窗 w0/w1 优先）** + 机制可解释 + 火帧可得 + 修补不误伤（top5/bigWinner/毕业票/坏票反证）。只有单个 Case 不足以立项（`needs_more_evidence`）。
 - 候选设计：遵守**门控简单原则**（单因子单阈值原子门优先；最多同机制证据门 2 条件；禁止多条件 OR 复合臂；拆成独立显式激活臂，可单独开关/拆除）；优先复用现有 FA 键 + policy 显式激活臂；不把过滤写进触发腿；查台账排除已否证方向。
 
+### 3b. 因子体系能力评估与新因子创建发起（`loop-case-analyst`，v0.2.21）
+- **先判现有因子能否描述现象**：对每个系统性候选，把现象量化为可计算量（窗口/分子分母/方向），穷尽现有 FA 因子全集（`FourMemeFactorAggregator.getFactorKeys()` + 源码语义）、fire 帧实值（`signals[].trendFactors` / `relevantGates`）、现有臂/判据与全池因子摘要，输出 `factorCapabilityAssessments[]`：`covered='yes'` → 复用现有键；`covered='partial'` → 现有键原子组合仍按门控简单原则；`decision='new_factor_code'` → 进入新因子创建。
+- **新因子创建发起**：产出 `type:'new_factor_code'`、`direction:'new_factor'` 候选 + 完整 `newFactorSpec`（key/type/meaning/formula/writePoint/dataSource/stateRequirements/liveTwoStageFeeding/fireFrameAvailable/backtestParity/nullSemantics/existingFactorCoverage/performance/tests/whitelist/versionBumps/implementationFiles），在 `findings/case-analysis.json` 的 `newFactorRequests[]` 登记，随 `proposal_ready` 发给 Lead 发起创建。
+- **硬规则**：新买腿因子先进 FA；`_buildFactorMap` 字面量禁对象展开；`getFactorKeys()` 自动收键；`FactorBuilder` 快照透传/null 语义；`_test_fourmeme_fa_factors.cjs` 白名单登记；零 DB 零网络单测；禁 `Date.now`（用 asOf）；实时两阶段喂食可得性写清；`new_factor_code` 默认不自动落定（`autoDecision.allowNewFactorCode=false`），需 Boss 裁定。
+- **实现路由**：`loop-case-analyst` 只发起不写代码 → Lead 建提案（`source:'case_analysis'`、`type:'new_factor_code'`）→ skeptic pre_ab 审因子规格/前视/实盘可得/现有键覆盖证据 → `loop-ab-executor` 隔离分支实现 FA 键 + 门臂/policy + 单测 + 白名单 + 版本 bump → 五窗 A/B → post_ab → Boss 裁定激活/上线。
+
 ### 4. 交付 findings 与发起迭代（`loop-case-analyst` → `loop-lead`）
-- 产出 `findings/case-<token>.json`、`findings/case-analysis.json`、`findings/case-analysis.md`（字段契约见 `agent-contracts.md`「实验 Case 分析与解决契约」）。
+- 产出 `findings/case-<token>.json`、`findings/case-analysis.json`（含 `factorCapabilityAssessments[]` + `newFactorRequests[]`）、`findings/case-analysis.md`（字段契约见 `agent-contracts.md`「实验 Case 分析与解决契约」）。
 - 向 `loop-lead` 发 `proposal_ready` / `status`（关键交接同时落文件）；列明 Case 结论、问题层级、必须支付成本判定、系统性证据、`candidates[]` 排序与建议。
 - `candidates[]` 形状对齐 `proposal-schema.md`：`source:'case_analysis'`、`track:'experiment_case_analysis'`、`subflow:'case_analysis'`、`direction`、`problemClass`、`caseRefs[]`、`mechanism`/`factorMeaning`/`changeExplanation`、`staticEvidence`（含 `recent` 与逐窗、全池/同类样本、误伤反证、top5/bigWinner）、`prevalenceEvidence`、`mustPayCostAssessment`、`change`（含 `conditionShape`/`conditionCount`）。
 
 ### 5. 统一改进闭环（Lead 驱动，与其他 track 相同）
-1. Lead 合并候选 → 建 `proposals/<id>.json`（`source:'case_analysis'`，`track/subflow` 如上）→ `loop-onchain-skeptic` `pre_ab`（重点审：是否只是个案过拟合、系统性证据是否成立、是否把必须支付成本误当缺陷、机制/前视/门控简单性）。
+1. Lead 合并候选 → 建 `proposals/<id>.json`（`source:'case_analysis'`，`track/subflow` 如上）→ `loop-onchain-skeptic` `pre_ab`（重点审：是否只是个案过拟合、系统性证据是否成立、是否把必须支付成本误当缺陷、机制/前视/门控简单性；`new_factor_code` 另审 `factorCapabilityAssessments[]` 是否穷尽现有键、`newFactorSpec` 是否齐全/可实盘/无前视/无性能雷）。
 2. `ab-plan.cjs` 规划（与其它提案共享对照/可跨互斥 pointType 按规则合并 combo）→ `loop-ab-executor` 隔离分支实现 + 零 DB 零网络单测 + 推提案分支 → `loop-backtest-runner` 全局五窗 A/B（完整性三条全 0、近窗 w0/w1 主表头）。
 3. `loop-onchain-skeptic` `post_ab` → 数据支持则推进落定（Boss 决策上线实盘；主会话执行合并/部署/实盘）。
-4. 每个 Case 的必须支付成本判定、无候选结论、候选 A/B 结果都写入 `improvement-points.json/.md`，不得停在一份分析报告。
+4. 每个 Case 的必须支付成本判定、无候选结论、因子能力评估与 `newFactorRequests`、候选 A/B 结果都写入 `improvement-points.json/.md`，不得停在一份分析报告；`new_factor_code` 即使 A/B 通过也按 `autoDecision.allowNewFactorCode=false` 交 Boss 裁定激活/上线，不自动落定。
 
 ### 6. 报告专节（Lead）
-`report.md` 必须新增「实验 Case 分析与解决」专节：逐 Case 的地址/实验/问题类、时间线与根因层级、是否必须支付成本、系统性证据（同类样本数/占比/窗口）、候选（机制/因子含义/改法/门控形状）、skeptic 裁决、A/B 逐窗与近期结果、最终结论（落定/否决/观察/必须支付成本不改）。
+`report.md` 必须新增「实验 Case 分析与解决」专节：逐 Case 的地址/实验/问题类、时间线与根因层级、是否必须支付成本、系统性证据（同类样本数/占比/窗口）、**因子体系能力评估（现有键是否覆盖/缺什么语义）与新因子规格/发起记录**、候选（机制/因子含义/改法/门控形状）、skeptic 裁决、A/B 逐窗与近期结果、最终结论（落定/否决/观察/必须支付成本不改/新因子待 Boss 裁定）。
 
 ## 红线
 
