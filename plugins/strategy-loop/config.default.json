@@ -170,7 +170,7 @@
       "monitorProgress": true,
       "wakeAgents": true,
       "goals": {
-        "pointType": "每个 pointType 达到较高胜率/收益率，同时兼顾交易次数",
+        "pointType": "每个 pointType 达到较高胜率/收益率，同时兼顾交易次数；pointType 改进任务 KPI 近窗尤其 w0 ROI ≥10% 达标、≥20% 理想",
         "windowPriority": [
           "w0",
           "w1"
@@ -195,6 +195,14 @@
             "earlyGoodRecentWeak": "cardQuota:0.5（只跑一半交易额）",
             "recentGood": "cardQuota:1（全额）"
           }
+        },
+        "kpi": {
+          "target": "pointType 改进任务 KPI = 近窗尤其 w0 收益率：w0 ROI ≥10% 达标、≥20% 理想",
+          "window": "w0",
+          "metric": "roiPct",
+          "passPct": 10,
+          "idealPct": 20,
+          "note": "w0/w1 近窗胜率与交易次数为伴随指标/约束；全窗与远窗（w2~w4）只作背景且允许为近窗效果一定程度折损（远窗“不要太差”护栏 maxFarWindowRoiDropPt=6 / minFarWindowAvgDeltaRoiPt=-4）；w0 ROI 未达 10% 不得宣称本轮优化达标，须继续迭代或给瓶颈证据"
         }
       },
       "activeOrchestrator": true,

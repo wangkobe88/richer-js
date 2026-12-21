@@ -7,6 +7,7 @@
 - **基线版本**：commit `151f4740`，PT286 / FP144 / SPT6 / 主包 trading-standard-v1 v175。
 - **本轮后续期间并行落定 T435**（与 A/B 无交互）：T429 两类型默认激活 PT286→PT287（FP145 不变）+ 实盘切换 8 类 `3600998a`（见台账 T435）。
 - **基线**：385 回合 / 胜率 47.53% / ROI 24.84% / 净 +19.1232B / 成本 77B。
+- **KPI（2026-12-21 用户裁定）**：pointType 改进任务 KPI = 近窗尤其 **w0 ROI ≥10% 达标、≥20% 理想**；基线 w0 ROI 2.46%，G1 combo w0 ROI 5.31%（+2.85pt），**仍未达 10% 目标（差 4.69pt）**，下一轮继续聚焦 w0。
 - **A/B 结论**：
   - **G1 combo（early-1 + hhr-1 + reg-4 @1ba5eb4f）**：348 回合 / 49.43% / ROI **28.86%**（ΔROI **+4.02pt**，+0.9642B，缩量 9.61%，**5/5 窗改善**，recent +3.61pt 2/2，top5/big/毕业 0）；三个目标类型全正。**post_ab 三提案全部 approve_land（待 Boss 落定）**。
   - **G2 single（early-2 @6674cb49）**：374 回合 / 47.86% / ROI 25.83%（**ΔROI +0.99pt < 1pt 自动门槛**，+0.195B，3/5 窗，recent +0.61pt 1/2）；目标 early +3.95pt；post_ab approve_land 但标记 **requires_user_tradeoff_decision / 不可自动落定**。

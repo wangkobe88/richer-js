@@ -107,6 +107,7 @@ check('docs/config: SKILL/契约/配置/plugin.json 接线一致', () => {
   assert.ok(cfg.team.lead && cfg.team.lead.enabled === true && cfg.team.lead.wakeAgents === true);
   assert.strictEqual(cfg.team.lead.goals.w0RoiTargetPct, 10);
   assert.strictEqual(cfg.team.lead.goals.w0RoiIdealPct, 20);
+  assert.ok(cfg.team.lead.goals.kpi && cfg.team.lead.goals.kpi.passPct === 10 && cfg.team.lead.goals.kpi.idealPct === 20 && /w0 ROI/.test(cfg.team.lead.goals.kpi.target));
   assert.ok(/瓶颈/.test(cfg.team.lead.goals.bottleneckRule));
   assert.ok(/优化交易策略直到达成目标/.test(cfg.team.lead.goals.mission));
   assert.ok(cfg.team.lead.goals.nextStageStrategy && /cardQuota/.test(cfg.team.lead.goals.nextStageStrategy.mechanism));
@@ -846,6 +847,7 @@ check('lead-role: 监督员改为团队 Lead（监控/唤起/协调 + Boss 汇�
   }
   assert.ok(contracts.includes('loop-lead 团队 Lead 契约') && contracts.includes('bottleneck'));
   assert.ok(method.includes('团队 Lead') && method.includes('w0 ROI 尽可能达到 10% 以上，理想 20% 以上'));
+  assert.ok(method.includes('pointType 改进任务 KPI') && method.includes('w0 ROI` 达到 10% 以上为达标，20% 以上为理想'));
   assert.ok(leadPb.includes('瓶颈证据') && leadPb.includes('金狗是事后 ATH 正样本') && leadPb.includes('next-strategy.md'));
   assert.ok(!fs.existsSync(path.join(PLUGIN, 'agents/loop-reporter.md')), '旧 reporter agent 已移除');
 });

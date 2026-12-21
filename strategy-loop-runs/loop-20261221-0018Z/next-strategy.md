@@ -1,5 +1,7 @@
 # 下一阶段交易策略 · loop-20261221-0018Z
 
+> **KPI（2026-12-21 用户裁定）**：pointType 改进任务 KPI = 近窗尤其 **w0 ROI ≥10% 达标、≥20% 理想**。本轮 G1 combo w0 ROI 2.46%→5.31%（+2.85pt），**未达 10% 目标（差 4.69pt）**；下一轮继续以 w0 为主目标迭代，远窗（w2~w4）只作背景可一定程度折损但不掩盖近窗退化。
+
 依据：新五窗 anchor `2026-12-21T00:00:00Z`（PT286/FP144 基线；后续 T435 已使现行默认 PT287/FP145 并激活 8 类）+ 本轮 Track A A/B（20 条，完整性全 0）。
 当前实盘 `3600998a-1675-44cb-a5e1-91df39d80698`（PT287/FP145/SPT6/v175）：8 类激活——`normal` / `high_hold_retail` / `mm_early_confirm` / `market_maker_late_pit` / `market_maker_rhythm_pit` / `market_maker_regular_pit` / `mm_early_organic_momentum` / `high_momentum_cool_turnover`；无 cardQuota（全部 1），0.001×4，GMGN 买前 off。
 

@@ -99,7 +99,7 @@ claude --plugin-dir ./plugins/strategy-loop
 - `run.goldenDog`：`{enabled, scanWindows, minGain, excludeCat, deep}`。
 - `autoDecision`：自动落定门槛与开关（`autoPush` / `autoDeployStrategyPack` / `autoRestartLive`）。
 - `team.bossRequests`：Boss 需求承接开关 / owner / 交付物（缺省 `enabled:true, intakeOwner:"loop-lead"`；需求建模文件 `lead/boss-request.json`、`lead/boss-request.md`、`lead/boss-acceptance.md`）。
-- **Lead 目标 / 近窗核心优先**（2026-12-20/21 用户裁定：近窗胜率/ROI/交易次数是迭代核心，可一定程度折损远窗；不得用远窗/全窗掩盖近窗退化）：`team.recentWindows`（缺省 `["w0","w1"]`）与 `autoDecision.recentWindowKeys` 一致——`analyze-windows.cjs` 候选 `recent` 段加权排序 ×2、近期弱类型优先纳入；`compare-ab.cjs` 输出 `recent` 聚合段；`decide.cjs` 近窗主护栏：`recent.deltaRoiPt ≥ minRecentDeltaRoiPt`（缺省 1pt）、近期改善窗数 ≥ `minRecentWindowsImproved`（缺省 2）、近期单窗回落 ≤ `maxRecentWindowRoiDropPt`（缺省 1.5pt）；允许近窗强、远窗弱但受远窗护栏约束（单远窗回落 ≤ `maxFarWindowRoiDropPt` 缺省 6pt、远窗平均 ΔROI ≥ `minFarWindowAvgDeltaRoiPt` 缺省 −4pt）；各 agent 与 reporter 均以近期窗口为主表头。
+- **Lead 目标 / 近窗核心优先**（2026-12-20/21 用户裁定：pointType 改进任务 KPI=近窗尤其 w0 ROI（≥10% 达标、≥20% 理想；近窗胜率/交易次数为伴随指标/约束），可一定程度折损远窗；不得用远窗/全窗掩盖近窗退化）：`team.recentWindows`（缺省 `["w0","w1"]`）与 `autoDecision.recentWindowKeys` 一致——`analyze-windows.cjs` 候选 `recent` 段加权排序 ×2、近期弱类型优先纳入；`compare-ab.cjs` 输出 `recent` 聚合段；`decide.cjs` 近窗主护栏：`recent.deltaRoiPt ≥ minRecentDeltaRoiPt`（缺省 1pt）、近期改善窗数 ≥ `minRecentWindowsImproved`（缺省 2）、近期单窗回落 ≤ `maxRecentWindowRoiDropPt`（缺省 1.5pt）；允许近窗强、远窗弱但受远窗护栏约束（单远窗回落 ≤ `maxFarWindowRoiDropPt` 缺省 6pt、远窗平均 ΔROI ≥ `minFarWindowAvgDeltaRoiPt` 缺省 −4pt）；各 agent 与 reporter 均以近期窗口为主表头。
 
 ## 常规分析双轨（v0.2.15，2026-12-21 用户裁定）
 
