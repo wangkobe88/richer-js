@@ -85,14 +85,14 @@ console.log('A. 注册表形状');
         assert.ok(neo, '注册表缺 smart_money_trend_climb');
         assert.strictEqual(neo.active, false);
         assert.strictEqual(neo.label, '聪明钱已买入-趋势成形-中低速持续拉盘-低位域入场-持续上涨币');
-        assert.strictEqual(R.POINT_TYPE_VERSION, 'PT294');
+        assert.strictEqual(R.POINT_TYPE_VERSION, 'PT295');
         assert.strictEqual(ids[ids.length - (1)], 'normal', 'normal 仍末位');
     });
     check('A2 ★排位：疑似弱庄币之后、steady 之前（恰好夹在两者中间）', () => {
         const i = ids.indexOf(NEW);
         assert.strictEqual(i, ids.indexOf(WEAK) + 1, '须紧随 suspected_weak_zhuang');
         assert.strictEqual(i, ids.indexOf(STEADY) - 1, '须紧邻 steady_trend_climb 之前');
-        assert.strictEqual(ids.length, 18); // T387 方案A +late_pit_shakeout_reclaim；T409 +market_maker_low_pit；T429 +mm_early_organic_momentum/high_momentum_cool_turnover
+        assert.strictEqual(ids.length, 19); // T387 方案A +late_pit_shakeout_reclaim；T409 +market_maker_low_pit；T429 +mm_early_organic_momentum/high_momentum_cool_turnover
     });
     check('A3 ★判据 ≡ 常量 + 一条子句（单一真相源：STEADY_TREND_CLIMB_CONDITION）；steady 判据 = 常量', () => {
         assert.strictEqual(neo.condition, R.STEADY_TREND_CLIMB_CONDITION + ' AND smartLifetimeBuyN >= 1');

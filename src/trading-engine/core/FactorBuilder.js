@@ -81,6 +81,15 @@ function buildFactorValuesForTimeSeries(factorResults) {
     // T122 接近发行价臂（2026-11-07）：现价较首可靠价涨幅 %（BP near_launch 同口径
     // ≤+50% 含破发）——新腿条件串主键，信号复盘需落库；旧 FA/无可靠价 → null 不掩盖
     currentVsLaunchPct: factorResults.currentVsLaunchPct ?? null,
+    // T447 early_pullback_hold_refined 六新键（P-20261221-1208-early-pullback-hold-refined）：
+    // 可靠价峰后低点年龄/反弹/最大回撤/主升净买/首波买方留存/锚 tick 买单额——FA 状态机现算，
+    // 不落库即丢；旧 FA/无证据 → null 不掩盖
+    postPeakLowAgeSec: factorResults.postPeakLowAgeSec ?? null,
+    reboundFromPostPeakLowPct: factorResults.reboundFromPostPeakLowPct ?? null,
+    maxDrawdownFromPeakPct: factorResults.maxDrawdownFromPeakPct ?? null,
+    upLegNetBnb: factorResults.upLegNetBnb ?? null,
+    waveBuyerStillLongPct: factorResults.waveBuyerStillLongPct ?? null,
+    buyTickBnb: factorResults.buyTickBnb ?? null,
     // T185 价格动量短窗三键（2026-11-18 recoveryHold「正在回涨」判据载体）：可靠价
     // 链 5/10/30s 窗动量（序列不可重建）；卖出拦截/触发复盘需 fire 时刻值；
     // chg5Pct=recoveryHold 主判据、chg10/30 观察；旧 FA/无可靠价 → null 不掩盖
