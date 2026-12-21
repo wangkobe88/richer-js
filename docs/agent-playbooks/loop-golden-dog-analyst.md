@@ -15,7 +15,7 @@
 > **门控简单原则（v0.2.16 用户裁定）**：金狗召回提出的拆门/放宽/新门必须原子化（一次一个臂/阈值/豁免分支，优先单因子单阈值；禁止多条件 OR 复合臂），便于单独拆除。
 
 
-- **金狗定义（2026-12-21 用户裁定）**：金狗不能只靠最高收益率判定——`wash` 流水盘 / `high_mcap_wash` 高市值流水盘 / `pump_dump` 拉高出货盘一律不算金狗；分类缺失（profile 未补全）不算；**很少几个区块以内一下子拉盘出内盘**的票也不算（`token_create` 块→`graduation` 块跨度 ≤100 块，`excluded-fast-graduation.json`）。近窗 token 的 `max_change_percent`/category 缺失时先跑 `scripts/build-token-profiles.cjs --experiment <近窗实验id>` 补 profile（w0 足够）。
+- **金狗定义（2026-12-21 用户裁定）**：金狗不能只靠最高收益率判定——`wash` 流水盘 / `high_mcap_wash` 高市值流水盘 / `pump_dump` 拉高出货盘一律不算金狗；分类缺失（profile 未补全）不算；**很少几个区块以内一下子拉盘出内盘**的票也不算（`token_create` 块→`graduation` 块跨度 <4 块（4~100 块算金狗），`excluded-fast-graduation.json`）。近窗 token 的 `max_change_percent`/category 缺失时先跑 `scripts/build-token-profiles.cjs --experiment <近窗实验id>` 补 profile（w0 足够）。
 
 ## 检查清单
 

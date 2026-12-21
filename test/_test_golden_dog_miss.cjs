@@ -24,7 +24,7 @@ async function main() {
     selectGoldenDogs, computeLegsAgeUnion, classifyMissBySignals, normalizeSignal,
     classifyZeroSignalSubBucket, legsForReplay, pickEarliestShouldBuy, toCsv,
     DEFAULT_MIN_GAIN, DEFAULT_EXCLUDE_CATEGORIES,
-    FAST_GRADUATION_MAX_BLOCKS, isFastGraduation,
+    FAST_GRADUATION_BELOW_BLOCKS, isFastGraduation,
   } = await import(libPath);
 
   // ── 圈金狗过滤 ──
@@ -54,12 +54,14 @@ async function main() {
   const selMc = selectGoldenDogs(missingCat);
   check('圈金狗：分类缺失（profile 未补全）不列入金狗', selMc.length === 1 && selMc[0].address === '0xq', JSON.stringify(selMc.map((x) => x.address)));
 
-  // 快出内盘：token_create 块 → graduation 块跨度 ≤ 阈值（w0 数据空档 51→227）
-  check('快出内盘阈值：100 块落在数据自然空档', FAST_GRADUATION_MAX_BLOCKS === 100);
-  check('快出内盘：49/51 块 → 排除', isFastGraduation({ createBlock: 1000, graduationBlock: 1049 }) === true
-    && isFastGraduation({ createBlock: 1000, graduationBlock: 1051 }) === true);
-  check('快出内盘：恰线 100 块 → 排除；101 块 → 不排除', isFastGraduation({ createBlock: 1000, graduationBlock: 1100 }) === true
-    && isFastGraduation({ createBlock: 1000, graduationBlock: 1101 }) === false);
+  // 快出内盘：token_create 块 → graduation 块跨度 <4 块才排除；4~100 块算金狗（用户修正）
+  check('快出内盘阈值：<4 块', FAST_GRADUATION_BELOW_BLOCKS === 4);
+  check('快出内盘：0/3 块 → 排除', isFastGraduation({ createBlock: 1000, graduationBlock: 1000 }) === true
+    && isFastGraduation({ createBlock: 1000, graduationBlock: 1003 }) === true);
+  check('快出内盘：4/49/51/100 块 → 不排除（算金狗）', isFastGraduation({ createBlock: 1000, graduationBlock: 1004 }) === false
+    && isFastGraduation({ createBlock: 1000, graduationBlock: 1049 }) === false
+    && isFastGraduation({ createBlock: 1000, graduationBlock: 1051 }) === false
+    && isFastGraduation({ createBlock: 1000, graduationBlock: 1100 }) === false);
   check('快出内盘：无毕业事件/缺块号/负跨度 → 不排除（fail-open）', isFastGraduation({ createBlock: 1000, graduationBlock: null }) === false
     && isFastGraduation({ createBlock: null, graduationBlock: 1050 }) === false
     && isFastGraduation({}) === false && isFastGraduation({ createBlock: 1050, graduationBlock: 1000 }) === false);

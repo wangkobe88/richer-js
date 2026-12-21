@@ -34,7 +34,7 @@ const __dirname = path.dirname(fileURLToPath(import.meta.url));
 import {
   DEFAULT_MIN_GAIN,
   DEFAULT_EXCLUDE_CATEGORIES,
-  FAST_GRADUATION_MAX_BLOCKS,
+  FAST_GRADUATION_BELOW_BLOCKS,
   isFastGraduation,
   selectGoldenDogs,
   computeLegsAgeUnion,
