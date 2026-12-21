@@ -61,7 +61,7 @@ process.exitCode = 1;
 
 // D. isTransientError：瞬时网络/DB 抖动重试；逻辑错误不重试
 {
-    for (const m of ['fetch failed', '请求超时（超过 72 秒）', '503 Service Unavailable', 'PGRST002 Could not query the database for the schema cache', 'canceling statement due to statement timeout', 'ECONNRESET', 'socket hang up']) {
+    for (const m of ['fetch failed', '请求超时（超过 72 秒）', '503 Service Unavailable', 'PGRST002 Could not query the database for the schema cache', 'canceling statement due to statement timeout', 'deadlock detected', 'ERROR: 40P01: deadlock detected', 'ECONNRESET', 'socket hang up']) {
         assert.strictEqual(isTransientError(m), true, '应判瞬时: ' + m);
     }
     for (const m of ['Bad Request', 'invalid input syntax for type uuid', 'duplicate key value violates unique constraint', 'permission denied']) {

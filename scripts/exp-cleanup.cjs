@@ -73,7 +73,7 @@ function selectCandidates(allRows, opts) {
     return { candidates, keep, matchedButKept: kept };
 }
 
-const TRANSIENT_RE = /fetch failed|请求超时|timed out|timeout|aborted|ECONN|ETIMEDOUT|EAI_AGAIN|ENOTFOUND|socket|network|502|503|504|PGRST002|schema cache|statement timeout|other side closed|terminated/i;
+const TRANSIENT_RE = /fetch failed|请求超时|timed out|timeout|aborted|ECONN|ETIMEDOUT|EAI_AGAIN|ENOTFOUND|socket|network|502|503|504|PGRST002|schema cache|statement timeout|deadlock detected|40P01|could not serialize|40001|lock timeout|other side closed|terminated/i;
 function isTransientError(err) {
     const m = String((err && (err.message || err)) || '');
     return TRANSIENT_RE.test(m);
@@ -398,7 +398,7 @@ async function main() {
     }, null, 1));
 
     // ── 7. 独立回读 ───────────────────────────────────────────────────────────
-    const rb = await readback(dbCall, wantIds, listed.keep || [], listed.match || '', archiveDir, log);
+    const rb = await readback(db, dbCall, wantIds, listed.keep || [], listed.match || '', archiveDir, log);
     if (remainAfter !== 0 || failed.length !== 0 || rb.bad) process.exitCode = rb.bad ? 3 : 4;
 }
 
@@ -453,7 +453,7 @@ async function exportDerived(R, opts, cand, archiveDir, log, withRetry) {
     }
 }
 
-async function readback(dbCall, wantIds, keep, match, archiveDir, log) {
+async function readback(db, dbCall, wantIds, keep, match, archiveDir, log) {
     const CH = chunkArray(wantIds, 50);
     const rows = [];
     let totalCount = null;
