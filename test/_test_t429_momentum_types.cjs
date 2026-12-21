@@ -61,11 +61,11 @@ const BASE_FRAME = {
 const ev = new ConditionEvaluator();
 
 console.log(`A. 注册表（${R.POINT_TYPE_VERSION}）`);
-check('A1 版本 PT280；两类型在场、active:false 缺省不激活；排位 low → A → B → regular；normal 仍末位', () => {
-    assert.strictEqual(R.POINT_TYPE_VERSION, 'PT286');
+check('A1 版本 PT287；两类型在场、PT287 起 active:true 缺省激活；排位 low → A → B → regular；normal 仍末位', () => {
+    assert.strictEqual(R.POINT_TYPE_VERSION, 'PT287');
     assert.ok(TYPE_A && TYPE_B);
-    assert.strictEqual(TYPE_A.active, false);
-    assert.strictEqual(TYPE_B.active, false);
+    assert.strictEqual(TYPE_A.active, true);
+    assert.strictEqual(TYPE_B.active, true);
     assert.strictEqual(IDS.indexOf(ID_A), IDS.indexOf('market_maker_low_pit') + 1);
     assert.strictEqual(IDS.indexOf(ID_B), IDS.indexOf(ID_A) + 1);
     assert.strictEqual(IDS.indexOf('market_maker_regular_pit'), IDS.indexOf(ID_B) + 1);
@@ -97,9 +97,9 @@ check('A4 FA 真键集校验通过；九条保护臂均为真实显式激活臂�
         assert.ok(FP.ACTIVATION_ONLY_ARM_CODES.has(arm), `${arm} 须为显式激活臂`);
     }
 });
-check('A5 缺省有效激活表两类型皆 false；实验级覆盖可分别打开', () => {
-    assert.strictEqual(R.effectivePointTypeActive(null)[ID_A], false);
-    assert.strictEqual(R.effectivePointTypeActive(null)[ID_B], false);
+check('A5 缺省有效激活表两类型皆 true（PT287）；实验级覆盖可分别打开', () => {
+    assert.strictEqual(R.effectivePointTypeActive(null)[ID_A], true);
+    assert.strictEqual(R.effectivePointTypeActive(null)[ID_B], true);
     const eff = R.effectivePointTypeActive({ [ID_A]: true, [ID_B]: true });
     assert.strictEqual(eff[ID_A], true);
     assert.strictEqual(eff[ID_B], true);
@@ -148,14 +148,15 @@ check('B4 共享底形状门槛：tokenAgeSec 2.99 拒、3 过；actTotalBnb 2.0
 });
 
 console.log('C. 分类优先级（classifyPointType）');
-check('C1 缺省（两类型未激活）：A/B 帧均回落 regular（既有基线行为零变化）', () => {
+check('C1 两类型均关（显式覆盖 false）：A/B 帧均回落 regular', () => {
+    const eff = { ...R.effectivePointTypeActive(null), [ID_A]: false, [ID_B]: false };
     const frameA = { ...BASE_FRAME, chg30Pct: 0, relTrades180s: 999 };
     const frameB = { ...BASE_FRAME, gmgnRouterBuySharePct: 100, riseSpeed: 0 };
-    assert.strictEqual(R.classifyPointType(frameA).type, 'market_maker_regular_pit');
-    assert.strictEqual(R.classifyPointType(frameB).type, 'market_maker_regular_pit');
+    assert.strictEqual(R.classifyPointType(frameA, eff).type, 'market_maker_regular_pit');
+    assert.strictEqual(R.classifyPointType(frameB, eff).type, 'market_maker_regular_pit');
 });
-check('C2 只开 A：A 帧归 A；B 帧（A 不成立）仍归 regular', () => {
-    const eff = { ...R.effectivePointTypeActive(null), [ID_A]: true };
+check('C2 只开 A（显式关 B）：A 帧归 A；B 帧（A 不成立）仍归 regular', () => {
+    const eff = { ...R.effectivePointTypeActive(null), [ID_A]: true, [ID_B]: false };
     const frameA = { ...BASE_FRAME, chg30Pct: 0, relTrades180s: 999 };
     const frameB = { ...BASE_FRAME, gmgnRouterBuySharePct: 100, riseSpeed: 0 };
     assert.strictEqual(R.classifyPointType(frameA, eff).type, ID_A);
@@ -171,7 +172,7 @@ check('C3 同开 A+B：B 帧归 B；同时满足 A/B 的帧 A 先认领（排位
     assert.strictEqual(rB.policy, TYPE_B.policy);
     assert.strictEqual(rBoth.type, ID_A);
     assert.strictEqual(rBoth.policy, TYPE_A.policy);
-    assert.strictEqual(rBoth.version, 'PT286');
+    assert.strictEqual(rBoth.version, 'PT287');
 });
 check('C4 只激活 normal：两帧一律落 normal（不泄漏给新类型）', () => {
     const eff = Object.fromEntries(IDS.map((id) => [id, id === 'normal']));
