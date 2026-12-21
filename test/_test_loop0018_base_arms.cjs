@@ -1,6 +1,6 @@
 #!/usr/bin/env node
 'use strict';
-// loop-20261221-0018Z base-arms 公共对照臂单测（FP146 / PT286）：
+// loop-20261221-0018Z base-arms 公共对照臂单测（FP147 / PT286）：
 //   4 条未激活显式激活臂：
 //     high_hold_net_buy_negative（tradesNetBuyRatioLongWin <= 0）
 //     mm_early_post_peak_liq_high（postPeakLiqPct >= 56.8）
@@ -47,8 +47,8 @@ const ARM_KEY = {
 
 const bad = (tf, k, v) => { const o = { ...tf }; if (v === undefined) delete o[k]; else o[k] = v; return o; };
 
-check('A1 版本 FP146 / PT286；4 臂登记（显式激活/门码/类别/常量/导出）', () => {
-  assert.strictEqual(FP.FACTOR_PREBUY_VERSION, 'FP146');
+check('A1 版本 FP147 / PT286；4 臂登记（显式激活/门码/类别/常量/导出）', () => {
+  assert.strictEqual(FP.FACTOR_PREBUY_VERSION, 'FP147');
   assert.strictEqual(PTR.POINT_TYPE_VERSION, 'PT286');
   for (const a of ARMS) {
     assert.ok(FP.ACTIVATION_ONLY_ARM_CODES.has(a), a + ' 显式激活');
@@ -65,7 +65,7 @@ check('A1 版本 FP146 / PT286；4 臂登记（显式激活/门码/类别/常量
   assert.strictEqual(FP.ACTIVATION_ONLY_ARM_CODES.size, 80);
 });
 
-check('A2 未激活：4 臂未进任何 pointType policy（PT286 策略行为与 FP146 一致）', () => {
+check('A2 未激活：4 臂未进任何 pointType policy（PT286 策略行为与 FP147 一致）', () => {
   for (const t of PTR.POINT_TYPES) {
     const act = (t.policy && t.policy.factorCheckArmActivate) || [];
     for (const a of ARMS) assert.ok(!act.includes(a), `${t.id} 不应激活 ${a}`);
@@ -207,7 +207,7 @@ check('D1 信号页镜像 / 模板版本 / 源码接线锁', () => {
   const html = fs.readFileSync(path.join(ROOT, 'src/web/templates/experiment_signals.html'), 'utf8');
   assert.ok(html.includes('/static/js/experiment_signals.js?v=501'));
   const fp = fs.readFileSync(path.join(ROOT, 'src/market-analysis/factor-pre-buy-check.js'), 'utf8');
-  assert.ok(fp.includes("const FACTOR_PREBUY_VERSION = 'FP146';"));
+  assert.ok(fp.includes("const FACTOR_PREBUY_VERSION = 'FP147';"));
   for (const fnName of ['armHighHoldNetBuyNegative', 'armMmEarlyPostPeakLiqHigh', 'armMmEarlyMicroBundleSingle', 'armMmRegEffectiveBuyersThin']) {
     assert.ok(fp.includes(`function ${fnName}(tf)`), '存在函数 ' + fnName);
   }

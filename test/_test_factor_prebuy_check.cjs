@@ -172,7 +172,7 @@ console.log('\nC. 显式激活臂 armed 语义 + pruneInactiveArms');
   check('C3 pruneInactiveArms：allow 外显式臂跳过不计算（hit=false），门行仍在场', () => {
     const r = M.evaluateFactorPreBuy(baseSnap(), {
       armAllow: ['high_hold_peak_dry'], pruneInactiveArms: true,
-      trendFactors: { postPeakLiqPct: 1, athVsLaunchPct: 200, relTrades60s: 5 },
+      trendFactors: { postPeakLiqPct: 1, athVsLaunchPct: 350, relTrades60s: 5 },
     });
     assert.strictEqual(r.gates.length, 93);
     assert.strictEqual(rowOf(r, 'wash_wallet').hit, false);
@@ -211,7 +211,7 @@ console.log('\nD. 趋势值门 / 版本 / filterArmsByClass');
     assert.strictEqual(M.evaluateFactorPreBuy(baseSnap()).gates.filter((g) => g.category === 'trend').length, 0);
   });
   check('D2 版本常量 = 当前 FP 版本', () => {
-    assert.strictEqual(M.FACTOR_PREBUY_VERSION, 'FP146');
+    assert.strictEqual(M.FACTOR_PREBUY_VERSION, 'FP147');
   });
   check('D3 filterArmsByClass：allow 替换式只留 allow；exempt 可撤；cheatOnly 只留作弊类（现为空集）', () => {
     assert.deepStrictEqual(M.filterArmsByClass({ arms: ['a', 'b'] }, null, null, ['b']), { arms: ['b'], reason: 'b' });

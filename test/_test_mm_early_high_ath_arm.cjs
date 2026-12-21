@@ -105,7 +105,7 @@ check('A3 探针含既有键 athVsFloorPct（零新增 FA 键）', () => {
 
 console.log('B. 版本与注册 / 激活面 / 确认帧补门 / 门层分派');
 check('B1 版本 FP94 / PT183；常量 150；注册：显式激活臂集末位、门码末位 [本臂]、门码总数 65、类别=点位形态', () => {
-    assert.strictEqual(FP.FACTOR_PREBUY_VERSION, 'FP146');
+    assert.strictEqual(FP.FACTOR_PREBUY_VERSION, 'FP147');
     assert.strictEqual(R.POINT_TYPE_VERSION, 'PT286');
     assert.strictEqual(FP.MM_EARLY_HIGH_ATH_MIN_PCT, 150);
     assert.ok(FP.ACTIVATION_ONLY_ARM_CODES.has(ARM));
@@ -203,7 +203,7 @@ check('C2 信号页类别镜像对锁 + 模板脚本版本 ≥469 + 主包触发
 });
 check('C3 接线源码锁：版本行 / 常量 / 臂函数 / 门行 / onlyHits / buildFactorGates / 导出 / 注册表 policy 恰 1 处', () => {
     const fp = fs.readFileSync(path.join(ROOT, 'src', 'market-analysis', 'factor-pre-buy-check.js'), 'utf8');
-    assert.ok(fp.includes("const FACTOR_PREBUY_VERSION = 'FP146';") && fp.includes('T336 做市买点帧门·早买点历史最高涨幅过高臂 mm_early_high_ath'));
+    assert.ok(fp.includes("const FACTOR_PREBUY_VERSION = 'FP147';") && fp.includes('T336 做市买点帧门·早买点历史最高涨幅过高臂 mm_early_high_ath'));
     assert.ok(fp.includes('const MM_EARLY_HIGH_ATH_MIN_PCT = 150;'));
     assert.ok(fp.includes('function armMmEarlyHighAth(tf)'));
     assert.ok(fp.includes("id: 'mm_early_high_ath', label: '点位形态·早买点历史最高已涨过高',"));
