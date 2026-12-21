@@ -1,0 +1,42 @@
+{
+  "schemaVersion": 1,
+  "agent": "loop-onchain-skeptic",
+  "runId": "loop-20261221-0237Z",
+  "stage": "post_ab",
+  "proposalId": "P-20261221-0237-hhr-1",
+  "verdict": "approve_land",
+  "flags": [
+    "thin_sample",
+    "recent_thin_sample",
+    "multiple_testing",
+    "threshold_cliff",
+    "near_big_winner",
+    "volume_drop",
+    "other:target_overall_pnl_gain_only_+0.0197B_ratio_boost_from_volume_shrink",
+    "other:w4_3_positive_winners_removed_+0.1526B_but_roi_improved_61.45_to_68.66",
+    "other:same_token_reentry_心心家族_w3_pnl_improved_+0.0116B_not_blocked_to_zero",
+    "other:recent_trade_contraction_w0_44_to_39_recent_105_to_97_target_hhr_24_to_20_not_collapse",
+    "other:target_recent_roi_14.30_below_15_target",
+    "other:sybil_roster_static_snapshot_misses_new_clusters",
+    "other:wallet_segment_live_lag_residual",
+    "other:permutation_p_0.027_uncalibrated",
+    "other:g1_w0_w3_transient_write_fail_replaced_same_commit_identical_verified",
+    "other:graduation_miss_proxy_only"
+  ],
+  "summary": "G1 combo 五窗 A/B 全门槛通过（332 回合 / 50.30% / ROI 30.46% / +20.2249B，ΔROI +1.66pt、5/5 窗改善；recent +3.09pt、2/2；w0 6.66→10.70%、w1 23.76→25.73%；top5/big/毕业 0；完整性全 0）。P-hhr-1 目标 high_hold_retail 归因：72→62 回、胜率 59.72→62.90%（+3.18pt）、ROI 30.29→35.33%（+5.04pt）、目标 5/5 窗 ROI 改善；近期 24→20 回、胜率 54.17→65.00%（+10.83pt）、ROI 8.21→14.30%（+6.09pt）、净额 +0.1780B。实现仅 base-arms 定义 1 条原子臂并在 high_hold_retail policy 末位激活 + PT289，无前视/无夹带；G1 零 spillover。★目标整体净额仅 +0.0197B（增加主要来自缩量/降成本抬 ROI：去掉 10 票净 −0.0081B + 心心家族同类型重入改善 +0.0116B；w4 误删 3 只正收益大羊线/🧲/Barking 合计 +0.1526B 但 w4 ROI 61.45→68.66%），属缩量提 ROI 特征，已列风险；但目标 5/5 窗 ROI 正、近期胜率/ROI/净额均改善、combo 整体净额 +0.1214B 与 w0 10.70% 达标，approve_land。",
+  "factorMeaning": "sybilClusterHolderCircPct 为 FA 既有键：sybil 大簇钱包（config/rosters/sybil-clusters.json 名单并集，按强协同买入/同步卖出/等额买卖连通成簇）在本票的「合计正净持仓 ÷ 流通量 × 100」（钱包段 FA 净持仓聚合，fire 帧 as-of 可得；名单缺失/无命中=0，0 语义放行；名单为静态快照，新簇/未入册同伙漏检）；非市场观察键、零新 FA 键。高值=近两成流通筹码集中在协同簇手里；低值=筹码分散。",
+  "changeExplanation": "base-arms d81836af 定义 ACTIVATION_ONLY 显式激活臂 high_hold_sybil_cluster_overhang（sybilClusterHolderCircPct 为有限数且 >=18.8 时 hit；缺键/null/NaN/Infinity fail-open）；G1 提交 be268a45 仅在 point-type-router.js 的 high_hold_retail.policy.factorCheckArmActivate 末位追加该码并 bump PT288→PT289（同提交另含 early-1 的 mm_early_confirm 激活）；experiment_signals.js 类别镜像（participation，base-arms 已落）、FP147 不变、主包 v175/触发腿/卖侧/其它类型零改动；单测断言真策略拒/拆臂放行/非目标不激活。拦掉高位筹码被协同簇把持（>=18.8% 流通）、靠短时翻红派发的买点；放过筹码分散/簇未重仓的站住票。",
+  "reasoning": "1) 实现与单变量核对：G1 diff（d81836af→be268a45）仅研究脚本 1 行镜像 + point-type-router.js 的 PT 注释行 + mm_early_confirm / high_hold_retail 两条 policy 末位各追加 1 臂；base-arms 4 条新臂在 ctl 未激活且 ctl 与基线逐位一致；无 FA 键/主包/卖腿/其它类型改动；测试更新为激活面/真策略拒/拆臂放行/非目标不激活断言，无削弱。\n2) 完整性独立复核：remote 182 日志 ctl/g1 10 实验 ERROR=0/WF=0/GE=0、版本 PT288/FP147（ctl）vs PT289/FP147（g1）匹配；funnel 四条全 0；top5Miss=0/bigWinnerMiss=0/graduationMiss=0（代理）。G1 替换行 g1b w0/w3 与原行同窗同提交交易逐票逐额零差异（用户接受瞬断）；详见 early-1-post。\n3) 目标归因（逐票查库复核）high_hold_retail：72→62 回（−10）、胜 43→39、胜率 59.72→62.90%（+3.18pt）、ROI 30.29→35.33%（+5.04pt）、净额 4.361183→4.380910（+0.019727B）、cost 14.4→12.4；逐窗 ROI w0 4.70→9.57（+4.87pt，n14→12，pnl +0.0978B）、w1 13.11→21.39（+8.28pt，n10→8，pnl +0.0801B）、w2 8.89→9.63（+0.74pt，n14→13，pnl +0.0017B）、w3 47.07→53.53（+6.46pt，n16→14，pnl −0.0074B）、w4 61.45→68.66（+7.21pt，n18→15，pnl −0.1525B）——目标 5/5 窗 ROI 改善。近期 24→20 回、胜 13→13、胜率 54.17→65.00%（+10.83pt）、ROI 8.21→14.30%（+6.09pt）、净额 0.39392→0.571896（+0.177976B）、cost 4.8→4.0。逐票：被拦 10 票 = 竹海飞人 −0.0474 / 奶里奥 −0.0504 / QFLAP −0.0261 / 孤独小人 −0.0541 / GALAXYCOIN −0.0017 / 小强 −0.0049 / 喜羊羊 +0.0239 / Barking +0.0002 / 大羊线 +0.0663 / 🧲 +0.0861（净 −0.0081B）；第 11 个静态 DROP 心心家族（w3）第一个信号被拦后同类型后续信号重入，pnl −0.0503→−0.0387（改善 +0.0116B），合计 +0.0197B 与引擎逐位吻合。\n4) 组合对账与 spillover：G1 非目标类型 5 个全部逐位一致（零 spillover）；combo 整体 Δ净额 +0.121382 = early-1 +0.101708 + hhr-1 +0.019674。combo w0 6.66→10.70%（达标）、w1 23.76→25.73%、recent +3.09pt/2/2、5/5 窗改善；top5/big 0。\n5) 近窗核心、缩量/交易次数与反证：近期交易次数 combo w0 44→39、w1 61→58、recent 105→97（−7.6%），目标 HHR recent 24→20（−16.7%）、w0 14→12；收缩来自定向拦截 11 个坏票信号（10 票消失 + 1 票改时点），w0 仍 39 笔、combo 近期净额 +0.334B，**不属于 recent_trade_count_collapse**，标 volume_drop 风险。★需披露的「缩量提 ROI」特征：目标整体净额仅 +0.0197B，ROI +5.04pt 主要来自去掉低 ROI 正收益（w4 大羊线/🧲/Barking 合计 +0.1526B）与减少成本；但目标 5/5 窗 ROI 改善、近期净额 +0.178B/胜率 +10.83pt、combo 整体净额正，且 w4 被删 3 票按 ROI 纪律属拖累平均值的正收益（非 top5/big，单票最大 +43.03%）；机制「高位集群持仓=派发悬顶」与数据方向一致。其它风险：DROP n=11/近期 4 薄；阈值 18.8 距大赢家 CHAINWORKS 17.7 仅 5.85% 且为观测值悬崖；名单静态快照 + 钱包段实时滞后；置换 p=0.027 未全族校准；目标近期 ROI 14.30 仍 <15。均按审查哲学列风险，不构成拒绝；approve_land。",
+  "requiredChanges": [],
+  "evidenceChecked": [
+    "strategy-loop-runs/loop-20261221-0237Z/proposals/P-20261221-0237-hhr-1.json（mechanism/factorMeaning/change/staticEvidence/risks/ab）",
+    "strategy-loop-runs/loop-20261221-0237Z/ab/P-20261221-0237-hhr-1.json、g1-ab-full.json、g1-summary.json、ctl-summary.json、exp-mapping.json、integrity-all.json、plan.md",
+    "strategy-loop-runs/loop-20261221-0237Z/skeptic/P-20261221-0237-hhr-1.json（pre_ab 裁决与 flags）",
+    "git diff d81836af be268a45 -- src/ scripts/ 与 test/_test_loop0237_base_arms.cjs、_test_high_hold_gate_arms.cjs 等（仅 PT289 + high_hold_retail policy 末位追加 high_hold_sybil_cluster_overhang + 研究脚本镜像 + 测试断言）",
+    "git diff ea729bad d81836af -- src/market-analysis/factor-pre-buy-check.js（base-arms 4 臂定义/门行/类别；policy 未激活）与 ctl baseline 逐位一致",
+    "remote 182 /home/ubuntu/richer-js-loop-0237/logs experiment-*.log grep：ctl/g1 全部 ERROR=0/WF=0/GE=0、版本横幅、收益统计；g1b 替换行与原行 done STATS/REPLAY 逐位一致",
+    "remote 182 只读查库 trades/strategy_signals：HHR 被拦 10 票逐票 pnl 与静态 DROP 对账（净 −0.0081B）+ 心心家族同类型重入 pnl −0.0503→−0.0387（+0.0116B）= +0.0197B；w4 3 正收益合计 +0.1526B；G1 非目标类型零差异",
+    "plugins/strategy-loop/config.default.json autoDecision 与 decide.cjs（复跑 decide=land，recent 分支门槛）"
+  ],
+  "reviewedAt": "2026-12-21T04:52:46Z"
+}

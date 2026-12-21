@@ -1,0 +1,40 @@
+{
+  "schemaVersion": 1,
+  "id": "msg-20261221025328-6f4fb9ba",
+  "runId": null,
+  "createdAt": "2026-12-21T02:53:28.829Z",
+  "from": "loop-lead",
+  "to": "loop-pointtype-analyst",
+  "type": "task_assign",
+  "priority": "normal",
+  "subject": "A1 收紧分析：high_hold_retail",
+  "body": "请按 task-tighten-high_hold_retail.json 执行全因子覆盖分析并输出 findings/pointtype-high_hold_retail.json/.md",
+  "payload": {
+    "runId": "loop-20261221-0237Z",
+    "runDir": "/Users/nobody1/Desktop/Codes/richer-js/strategy-loop-runs/loop-20261221-0237Z",
+    "targetType": "high_hold_retail",
+    "role": "loop-pointtype-analyst",
+    "track": "existing_pointtype_improvement",
+    "subflow": "tighten",
+    "inputs": [
+      "strategy-loop-runs/loop-20261221-0237Z/analysis.json",
+      "strategy-loop-runs/loop-20261221-0237Z/findings/gate-injury.json",
+      "strategy-loop-runs/loop-20261221-0237Z/findings/gate-injury-high_hold_retail.json",
+      "strategy-loop-runs/loop-20261221-0237Z/audit/audit-0237-w0..w4.jsonl.gz",
+      "src/market-analysis/point-type-router.js",
+      "src/market-analysis/factor-pre-buy-check.js"
+    ],
+    "outputs": [
+      "strategy-loop-runs/loop-20261221-0237Z/findings/pointtype-high_hold_retail.json",
+      "strategy-loop-runs/loop-20261221-0237Z/findings/pointtype-high_hold_retail.md"
+    ],
+    "constraints": [
+      "门控简单原则：原子单因子单阈值/最多同机制证据门2条件/禁多条件OR复合臂",
+      "只读不改代码不git写",
+      "重查询走182 /home/ubuntu/richer-js-loop-0237 或远程node；本地只读小文件",
+      "五窗 anchor 2026-12-21T02:00:00Z；近窗 w0/w1 优先；weak 依据 analysis.json"
+    ]
+  },
+  "threadId": "th-20261221025328-6f4fb9ba",
+  "replyTo": null
+}

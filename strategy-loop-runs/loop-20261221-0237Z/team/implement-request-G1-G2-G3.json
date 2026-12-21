@@ -1,0 +1,40 @@
+{
+  "runId": "loop-20261221-0237Z",
+  "runDir": "/Users/nobody1/Desktop/Codes/richer-js/strategy-loop-runs/loop-20261221-0237Z",
+  "role": "loop-ab-executor",
+  "baseCommit": "ea729bad49b025b5994734d4b95e05b2578aceb0",
+  "plan": "strategy-loop-runs/loop-20261221-0237Z/ab/plan.json",
+  "proposals": [
+    "strategy-loop-runs/loop-20261221-0237Z/proposals/P-20261221-0237-early-1.json",
+    "strategy-loop-runs/loop-20261221-0237Z/proposals/P-20261221-0237-early-4.json",
+    "strategy-loop-runs/loop-20261221-0237Z/proposals/P-20261221-0237-hhr-1.json",
+    "strategy-loop-runs/loop-20261221-0237Z/proposals/P-20261221-0237-hhr-2.json",
+    "strategy-loop-runs/loop-20261221-0237Z/proposals/P-20261221-0237-giant-relax.json"
+  ],
+  "branches": {
+    "base-arms": {
+      "from": "ea729bad49b025b5994734d4b95e05b2578aceb0",
+      "branch": "loop/loop-20261221-0237Z/base-arms",
+      "contents": "新增4条未激活原子显式激活臂定义+门行/类别/UI镜像/单测（mm_early_block_liq_uniform: blockLiquidityCv<=0.423；mm_early_first_block_share_high: firstBlockBuyAmountSharePct>=37.62；high_hold_sybil_cluster_overhang: sybilClusterHolderCircPct>=18.8；high_hold_block_liquidity_heavy: blockLiquidityMedBnb>=0.1988）；FP146→FP147；PT288不变；policy不激活任何新臂"
+    },
+    "G1": {
+      "from": "base-arms",
+      "branch": "loop/loop-20261221-0237Z/G1",
+      "proposals": ["P-20261221-0237-hhr-1","P-20261221-0237-early-1"],
+      "contents": "activate high_hold_sybil_cluster_overhang in high_hold_retail.policy.factorCheckArmActivate；activate mm_early_block_liq_uniform in mm_early_confirm.policy.factorCheckArmActivate；PT288→PT289；FP147"
+    },
+    "G2": {
+      "from": "base-arms",
+      "branch": "loop/loop-20261221-0237Z/G2",
+      "proposals": ["P-20261221-0237-hhr-2","P-20261221-0237-early-4"],
+      "contents": "activate high_hold_block_liquidity_heavy in high_hold_retail.policy.factorCheckArmActivate；activate mm_early_first_block_share_high in mm_early_confirm.policy.factorCheckArmActivate；PT288→PT289；FP147"
+    },
+    "G3": {
+      "from": "base-arms",
+      "branch": "loop/loop-20261221-0237Z/G3",
+      "proposals": ["P-20261221-0237-giant-relax"],
+      "contents": "MM_GIANT_BUY_BLOCK_MIN_BNB 3→3.2（共享臂阈值放宽）；FP147→FP148；PT288不变；不激活新臂"
+    }
+  },
+  "deliverable": "push branches to origin; report commit sha + unit tests; proposal package updates"
+}

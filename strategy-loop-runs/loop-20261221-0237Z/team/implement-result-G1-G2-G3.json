@@ -1,0 +1,510 @@
+{
+  "schemaVersion": 1,
+  "runId": "loop-20261221-0237Z",
+  "agent": "loop-ab-executor",
+  "generatedAt": "2026-12-21T03:59:58.676Z",
+  "baseCommit": "ea729bad49b025b5994734d4b95e05b2578aceb0",
+  "base": {
+    "branch": "loop/loop-20261221-0237Z/base-arms",
+    "commit": "d81836af6bb6741be26d52cbbe2de0509d259e29",
+    "parent": "ea729bad49b025b5994734d4b95e05b2578aceb0",
+    "worktree": "/Users/nobody1/Desktop/Codes/richer-js-ab-0237-base",
+    "pushedToOrigin": true,
+    "versions": {
+      "factorPrebuy": "FP147",
+      "pointType": "PT288"
+    },
+    "contents": "新增4条未激活原子显式激活臂定义 + 门行/类别/UI 镜像/模板 ?v=502/单测同步；FP146→FP147；PT288不变；policy 不激活任何新臂",
+    "arms": [
+      {
+        "name": "mm_early_block_liq_uniform",
+        "condition": "blockLiquidityCv <= 0.423",
+        "category": "liquidity",
+        "label": "流动性·早买各块成交额过于均匀"
+      },
+      {
+        "name": "mm_early_first_block_share_high",
+        "condition": "firstBlockBuyAmountSharePct >= 37.62",
+        "category": "entry",
+        "label": "点位形态·早买首块买盘前置占比过高"
+      },
+      {
+        "name": "high_hold_sybil_cluster_overhang",
+        "condition": "sybilClusterHolderCircPct >= 18.8",
+        "category": "participation",
+        "label": "参与结构·Sybil 大簇持仓过重"
+      },
+      {
+        "name": "high_hold_block_liquidity_heavy",
+        "condition": "blockLiquidityMedBnb >= 0.1988",
+        "category": "liquidity",
+        "label": "流动性·每块成交额中位过高（高位频繁换手/派发）"
+      }
+    ],
+    "files": [
+      "src/market-analysis/factor-pre-buy-check.js",
+      "src/web/static/js/experiment_signals.js",
+      "src/web/templates/experiment_signals.html",
+      "test/_test_act_front_gate.cjs",
+      "test/_test_buy_point_check_service.cjs",
+      "test/_test_crash_form_gate.cjs",
+      "test/_test_dev_unwound_arm.cjs",
+      "test/_test_dust_padded_crowd_arm.cjs",
+      "test/_test_factor_gate_categories.cjs",
+      "test/_test_factor_prebuy_check.cjs",
+      "test/_test_famous_behavior_tooltip.cjs",
+      "test/_test_fp_arm_add_mix.cjs",
+      "test/_test_fp_arm_prune.cjs",
+      "test/_test_gate_layer.cjs",
+      "test/_test_gmgn_prebuy.cjs",
+      "test/_test_high_hold_gap90_arm.cjs",
+      "test/_test_high_hold_gate_arms.cjs",
+      "test/_test_high_hold_launch_mcap_dump.cjs",
+      "test/_test_high_hold_rise_leg_condition.cjs",
+      "test/_test_late_reheat_arm.cjs",
+      "test/_test_launch_bundle_dom.cjs",
+      "test/_test_leg_gap_split_shape.cjs",
+      "test/_test_loop0018_base_arms.cjs",
+      "test/_test_loop0237_base_arms.cjs",
+      "test/_test_loop1355_base_arms.cjs",
+      "test/_test_market_newborn_hot_arm.cjs",
+      "test/_test_mm_big_block_buy_arm.cjs",
+      "test/_test_mm_big_buyer_dumping_arm.cjs",
+      "test/_test_mm_burst_then_dry_arm.cjs",
+      "test/_test_mm_dev_partial_sell.cjs",
+      "test/_test_mm_double_giant_block.cjs",
+      "test/_test_mm_early_high_ath_arm.cjs",
+      "test/_test_mm_early_low_exact_sell_arm.cjs",
+      "test/_test_mm_early_real_holders_thin_arm.cjs",
+      "test/_test_mm_exact_roundtrip_arm.cjs",
+      "test/_test_mm_famous_heavy_arm.cjs",
+      "test/_test_mm_first_big_buy_blocks_arm.cjs",
+      "test/_test_mm_first_big_buy_stale_arm.cjs",
+      "test/_test_mm_first_block_pump_fade_arm.cjs",
+      "test/_test_mm_first_block_small_bundle_arm.cjs",
+      "test/_test_mm_giant_buy_block_arm.cjs",
+      "test/_test_mm_heavy_sell_pressure_arm.cjs",
+      "test/_test_mm_holder_history_gates.cjs",
+      "test/_test_mm_holder_recent4_weak_arm.cjs",
+      "test/_test_mm_holder_stall_arm.cjs",
+      "test/_test_mm_launch_break_big_age_arm.cjs",
+      "test/_test_mm_low_block_liquidity_arm.cjs",
+      "test/_test_mm_machine_net_buy_heavy_arm.cjs",
+      "test/_test_mm_micro_bundle_streak.cjs",
+      "test/_test_mm_multi_wallet_bundle_arm.cjs",
+      "test/_test_mm_no_buyer_after_first_wave.cjs",
+      "test/_test_mm_notorious_holder_arm.cjs",
+      "test/_test_mm_post_peak_dry_arm.cjs",
+      "test/_test_mm_pull_speed_arms.cjs",
+      "test/_test_mm_pure_pair_arm.cjs",
+      "test/_test_mm_recent_block_rise.cjs",
+      "test/_test_mm_tail_quiet_arm.cjs",
+      "test/_test_mm_thin_main_blocks_arm.cjs",
+      "test/_test_mm_top2_bundle_hold_low.cjs",
+      "test/_test_mm_uniform_buy_amount.cjs",
+      "test/_test_prior_buyers_gone_arm.cjs",
+      "test/_test_split_buy_arm.cjs",
+      "test/_test_stall_restart.cjs",
+      "test/_test_t432_pointtype_gates.cjs",
+      "test/_test_tiny_buy_crowd_arm.cjs",
+      "test/_test_wash_wallet_arm.cjs"
+    ],
+    "unitTests": {
+      "newTest": {
+        "command": "node test/_test_loop0237_base_arms.cjs",
+        "passed": 10,
+        "failed": 0
+      },
+      "fullSuite": {
+        "total": 435,
+        "passed": 387,
+        "failed": 48,
+        "failedIdenticalToMainBaseline": true,
+        "note": "全量串行（watchdog 8s）失败集与 main 基线 48 项逐文件一致，零新增失败"
+      }
+    }
+  },
+  "G1": {
+    "branch": "loop/loop-20261221-0237Z/G1",
+    "commit": "be268a45f9b26c068c1ff8a1ab50e4727fe0f7d0",
+    "parent": "d81836af6bb6741be26d52cbbe2de0509d259e29",
+    "worktree": "/Users/nobody1/Desktop/Codes/richer-js-ab-0237-G1",
+    "pushedToOrigin": true,
+    "versions": {
+      "factorPrebuy": "FP147",
+      "pointType": "PT289"
+    },
+    "contents": "P-20261221-0237-early-1 + P-20261221-0237-hhr-1 跨类型 combo 激活：mm_early_confirm.policy 末位 + mm_early_block_liq_uniform；high_hold_retail.policy 末位 + high_hold_sybil_cluster_overhang；PT288→PT289；FP147；其余类型/主包/触发腿零改动",
+    "proposals": [
+      "P-20261221-0237-early-1",
+      "P-20261221-0237-hhr-1"
+    ],
+    "files": [
+      "scripts/mm-early-study/ab-definition-confirm.cjs",
+      "src/market-analysis/point-type-router.js",
+      "test/_test_backtest_skip_normal_signal.cjs",
+      "test/_test_corrective_reentry.cjs",
+      "test/_test_dev_unwound_arm.cjs",
+      "test/_test_dust_padded_crowd_arm.cjs",
+      "test/_test_fp_arm_add_mix.cjs",
+      "test/_test_high_hold_gap90_arm.cjs",
+      "test/_test_high_hold_gate_arms.cjs",
+      "test/_test_high_hold_launch_mcap_dump.cjs",
+      "test/_test_high_hold_retail.cjs",
+      "test/_test_high_hold_rise_leg_condition.cjs",
+      "test/_test_launch_bundle_dom.cjs",
+      "test/_test_loop0018_base_arms.cjs",
+      "test/_test_loop0237_base_arms.cjs",
+      "test/_test_loop1355_base_arms.cjs",
+      "test/_test_market_newborn_hot_arm.cjs",
+      "test/_test_mm_big_block_buy_arm.cjs",
+      "test/_test_mm_burst_then_dry_arm.cjs",
+      "test/_test_mm_dev_partial_sell.cjs",
+      "test/_test_mm_double_giant_block.cjs",
+      "test/_test_mm_early_high_ath_arm.cjs",
+      "test/_test_mm_early_low_exact_sell_arm.cjs",
+      "test/_test_mm_early_real_holders_thin_arm.cjs",
+      "test/_test_mm_exact_roundtrip_arm.cjs",
+      "test/_test_mm_famous_heavy_arm.cjs",
+      "test/_test_mm_first_big_buy_blocks_arm.cjs",
+      "test/_test_mm_first_big_buy_stale_arm.cjs",
+      "test/_test_mm_first_block_pump_fade_arm.cjs",
+      "test/_test_mm_first_block_small_bundle_arm.cjs",
+      "test/_test_mm_heavy_sell_pressure_arm.cjs",
+      "test/_test_mm_holder_history_gates.cjs",
+      "test/_test_mm_holder_recent4_weak_arm.cjs",
+      "test/_test_mm_holder_stall_arm.cjs",
+      "test/_test_mm_late_type.cjs",
+      "test/_test_mm_launch_break_big_age_arm.cjs",
+      "test/_test_mm_low_block_liquidity_arm.cjs",
+      "test/_test_mm_machine_net_buy_heavy_arm.cjs",
+      "test/_test_mm_micro_bundle_streak.cjs",
+      "test/_test_mm_multi_wallet_bundle_arm.cjs",
+      "test/_test_mm_no_buyer_after_first_wave.cjs",
+      "test/_test_mm_post_peak_dry_arm.cjs",
+      "test/_test_mm_pull_speed_arms.cjs",
+      "test/_test_mm_pure_pair_arm.cjs",
+      "test/_test_mm_recent_block_rise.cjs",
+      "test/_test_mm_regular_type.cjs",
+      "test/_test_mm_shakeout_reclaim.cjs",
+      "test/_test_mm_split_t409.cjs",
+      "test/_test_mm_tail_quiet_arm.cjs",
+      "test/_test_mm_thin_main_blocks_arm.cjs",
+      "test/_test_mm_top2_bundle_hold_low.cjs",
+      "test/_test_mm_uniform_buy_amount.cjs",
+      "test/_test_prior_buyers_gone_arm.cjs",
+      "test/_test_smart_money_trend_climb.cjs",
+      "test/_test_t429_momentum_types.cjs",
+      "test/_test_tiny_buy_crowd_arm.cjs",
+      "test/_test_weak_zhuang_system.cjs"
+    ],
+    "unitTests": {
+      "newTest": {
+        "command": "node test/_test_loop0237_base_arms.cjs",
+        "passed": 10,
+        "failed": 0,
+        "note": "更新 A2/C3/D1 覆盖 G1 两臂真 policy 激活/独立可拆/非目标类型不激活"
+      },
+      "affectedSubset": {
+        "total": 90,
+        "baselineFailures": 19,
+        "newFailures": 0,
+        "note": "90 项涉及 policy/版本/臂序/源码锁的受影响测试串行跑通（19 项为 main 基线既有失败文件）"
+      },
+      "fullSuite": {
+        "total": 435,
+        "passed": 387,
+        "failed": 48,
+        "failedIdenticalToMainBaseline": true
+      },
+      "relatedTests": [
+        "_test_high_hold_gate_arms 63 pass / 4 baseline fail（与 main 一致）",
+        "_test_mm_post_peak_dry_arm 11/0",
+        "_test_mm_regular_type 34 pass / 1 baseline fail",
+        "_test_entry_premise 全绿"
+      ]
+    }
+  },
+  "G2": {
+    "branch": "loop/loop-20261221-0237Z/G2",
+    "commit": "ed508abac69e32ccc8bbe990810f306ff23bf28a",
+    "parent": "d81836af6bb6741be26d52cbbe2de0509d259e29",
+    "worktree": "/Users/nobody1/Desktop/Codes/richer-js-ab-0237-G2",
+    "pushedToOrigin": true,
+    "versions": {
+      "factorPrebuy": "FP147",
+      "pointType": "PT289"
+    },
+    "contents": "P-20261221-0237-early-4 + P-20261221-0237-hhr-2 跨类型 combo 激活：mm_early_confirm.policy 末位 + mm_early_first_block_share_high；high_hold_retail.policy 末位 + high_hold_block_liquidity_heavy；PT288→PT289；FP147；其余类型/主包/触发腿零改动",
+    "proposals": [
+      "P-20261221-0237-early-4",
+      "P-20261221-0237-hhr-2"
+    ],
+    "files": [
+      "scripts/mm-early-study/ab-definition-confirm.cjs",
+      "src/market-analysis/point-type-router.js",
+      "test/_test_backtest_skip_normal_signal.cjs",
+      "test/_test_corrective_reentry.cjs",
+      "test/_test_dev_unwound_arm.cjs",
+      "test/_test_dust_padded_crowd_arm.cjs",
+      "test/_test_fp_arm_add_mix.cjs",
+      "test/_test_high_hold_gap90_arm.cjs",
+      "test/_test_high_hold_gate_arms.cjs",
+      "test/_test_high_hold_launch_mcap_dump.cjs",
+      "test/_test_high_hold_retail.cjs",
+      "test/_test_high_hold_rise_leg_condition.cjs",
+      "test/_test_launch_bundle_dom.cjs",
+      "test/_test_loop0018_base_arms.cjs",
+      "test/_test_loop0237_base_arms.cjs",
+      "test/_test_loop1355_base_arms.cjs",
+      "test/_test_market_newborn_hot_arm.cjs",
+      "test/_test_mm_big_block_buy_arm.cjs",
+      "test/_test_mm_burst_then_dry_arm.cjs",
+      "test/_test_mm_dev_partial_sell.cjs",
+      "test/_test_mm_double_giant_block.cjs",
+      "test/_test_mm_early_high_ath_arm.cjs",
+      "test/_test_mm_early_low_exact_sell_arm.cjs",
+      "test/_test_mm_early_real_holders_thin_arm.cjs",
+      "test/_test_mm_exact_roundtrip_arm.cjs",
+      "test/_test_mm_famous_heavy_arm.cjs",
+      "test/_test_mm_first_big_buy_blocks_arm.cjs",
+      "test/_test_mm_first_big_buy_stale_arm.cjs",
+      "test/_test_mm_first_block_pump_fade_arm.cjs",
+      "test/_test_mm_first_block_small_bundle_arm.cjs",
+      "test/_test_mm_heavy_sell_pressure_arm.cjs",
+      "test/_test_mm_holder_history_gates.cjs",
+      "test/_test_mm_holder_recent4_weak_arm.cjs",
+      "test/_test_mm_holder_stall_arm.cjs",
+      "test/_test_mm_late_type.cjs",
+      "test/_test_mm_launch_break_big_age_arm.cjs",
+      "test/_test_mm_low_block_liquidity_arm.cjs",
+      "test/_test_mm_machine_net_buy_heavy_arm.cjs",
+      "test/_test_mm_micro_bundle_streak.cjs",
+      "test/_test_mm_multi_wallet_bundle_arm.cjs",
+      "test/_test_mm_no_buyer_after_first_wave.cjs",
+      "test/_test_mm_post_peak_dry_arm.cjs",
+      "test/_test_mm_pull_speed_arms.cjs",
+      "test/_test_mm_pure_pair_arm.cjs",
+      "test/_test_mm_recent_block_rise.cjs",
+      "test/_test_mm_regular_type.cjs",
+      "test/_test_mm_shakeout_reclaim.cjs",
+      "test/_test_mm_split_t409.cjs",
+      "test/_test_mm_tail_quiet_arm.cjs",
+      "test/_test_mm_thin_main_blocks_arm.cjs",
+      "test/_test_mm_top2_bundle_hold_low.cjs",
+      "test/_test_mm_uniform_buy_amount.cjs",
+      "test/_test_prior_buyers_gone_arm.cjs",
+      "test/_test_smart_money_trend_climb.cjs",
+      "test/_test_t429_momentum_types.cjs",
+      "test/_test_tiny_buy_crowd_arm.cjs",
+      "test/_test_weak_zhuang_system.cjs"
+    ],
+    "unitTests": {
+      "newTest": {
+        "command": "node test/_test_loop0237_base_arms.cjs",
+        "passed": 10,
+        "failed": 0,
+        "note": "更新 A2/C3/D1 覆盖 G2 两臂真 policy 激活/独立可拆/非目标类型不激活"
+      },
+      "affectedSubset": {
+        "total": 90,
+        "baselineFailures": 19,
+        "newFailures": 0,
+        "note": "受影响测试串行 0 新增失败（post_peak_dry 隔离策略清单补新臂后 11/0）"
+      },
+      "fullSuite": {
+        "total": 435,
+        "passed": 387,
+        "failed": 48,
+        "failedIdenticalToMainBaseline": true
+      },
+      "relatedTests": [
+        "_test_mm_post_peak_dry_arm 11/0",
+        "_test_high_hold_gate_arms 63 pass / 4 baseline fail（与 main 一致）",
+        "_test_mm_famous_heavy_arm 13 pass / 1 baseline fail",
+        "_test_entry_premise 全绿"
+      ]
+    }
+  },
+  "G3": {
+    "branch": "loop/loop-20261221-0237Z/G3",
+    "commit": "7af730f4e3aba6fe680fed0556a85416e2a8b0aa",
+    "parent": "d81836af6bb6741be26d52cbbe2de0509d259e29",
+    "worktree": "/Users/nobody1/Desktop/Codes/richer-js-ab-0237-G3",
+    "pushedToOrigin": true,
+    "versions": {
+      "factorPrebuy": "FP148",
+      "pointType": "PT288"
+    },
+    "contents": "P-20261221-0237-giant-relax：共享显式激活臂 mm_giant_buy_block 阈值 MM_GIANT_BUY_BLOCK_MIN_BNB 3→3.2（maxBlockBuyBnb>=3.2）；FP147→FP148；PT288不变；不激活任何新臂；主包/触发腿/其余臂零改动",
+    "proposals": [
+      "P-20261221-0237-giant-relax"
+    ],
+    "files": [
+      "src/market-analysis/factor-pre-buy-check.js",
+      "test/_test_act_front_gate.cjs",
+      "test/_test_buy_point_check_service.cjs",
+      "test/_test_crash_form_gate.cjs",
+      "test/_test_dev_unwound_arm.cjs",
+      "test/_test_dust_padded_crowd_arm.cjs",
+      "test/_test_factor_prebuy_check.cjs",
+      "test/_test_fp_arm_add_mix.cjs",
+      "test/_test_fp_arm_prune.cjs",
+      "test/_test_high_hold_gap90_arm.cjs",
+      "test/_test_high_hold_gate_arms.cjs",
+      "test/_test_high_hold_launch_mcap_dump.cjs",
+      "test/_test_high_hold_rise_leg_condition.cjs",
+      "test/_test_late_reheat_arm.cjs",
+      "test/_test_launch_bundle_dom.cjs",
+      "test/_test_loop0018_base_arms.cjs",
+      "test/_test_loop0237_base_arms.cjs",
+      "test/_test_loop0237_giant_relax.cjs",
+      "test/_test_loop1355_base_arms.cjs",
+      "test/_test_market_newborn_hot_arm.cjs",
+      "test/_test_mm_big_block_buy_arm.cjs",
+      "test/_test_mm_big_buyer_dumping_arm.cjs",
+      "test/_test_mm_burst_then_dry_arm.cjs",
+      "test/_test_mm_dev_partial_sell.cjs",
+      "test/_test_mm_double_giant_block.cjs",
+      "test/_test_mm_early_high_ath_arm.cjs",
+      "test/_test_mm_early_low_exact_sell_arm.cjs",
+      "test/_test_mm_early_real_holders_thin_arm.cjs",
+      "test/_test_mm_exact_roundtrip_arm.cjs",
+      "test/_test_mm_famous_heavy_arm.cjs",
+      "test/_test_mm_first_big_buy_blocks_arm.cjs",
+      "test/_test_mm_first_big_buy_stale_arm.cjs",
+      "test/_test_mm_first_block_pump_fade_arm.cjs",
+      "test/_test_mm_first_block_small_bundle_arm.cjs",
+      "test/_test_mm_giant_buy_block_arm.cjs",
+      "test/_test_mm_heavy_sell_pressure_arm.cjs",
+      "test/_test_mm_holder_history_gates.cjs",
+      "test/_test_mm_holder_recent4_weak_arm.cjs",
+      "test/_test_mm_holder_stall_arm.cjs",
+      "test/_test_mm_launch_break_big_age_arm.cjs",
+      "test/_test_mm_low_block_liquidity_arm.cjs",
+      "test/_test_mm_machine_net_buy_heavy_arm.cjs",
+      "test/_test_mm_micro_bundle_streak.cjs",
+      "test/_test_mm_multi_wallet_bundle_arm.cjs",
+      "test/_test_mm_no_buyer_after_first_wave.cjs",
+      "test/_test_mm_notorious_holder_arm.cjs",
+      "test/_test_mm_post_peak_dry_arm.cjs",
+      "test/_test_mm_pull_speed_arms.cjs",
+      "test/_test_mm_pure_pair_arm.cjs",
+      "test/_test_mm_recent_block_rise.cjs",
+      "test/_test_mm_tail_quiet_arm.cjs",
+      "test/_test_mm_thin_main_blocks_arm.cjs",
+      "test/_test_mm_top2_bundle_hold_low.cjs",
+      "test/_test_mm_uniform_buy_amount.cjs",
+      "test/_test_prior_buyers_gone_arm.cjs",
+      "test/_test_split_buy_arm.cjs",
+      "test/_test_stall_restart.cjs",
+      "test/_test_t432_pointtype_gates.cjs",
+      "test/_test_tiny_buy_crowd_arm.cjs",
+      "test/_test_wash_wallet_arm.cjs"
+    ],
+    "unitTests": {
+      "newTests": [
+        {
+          "command": "node test/_test_loop0237_base_arms.cjs",
+          "passed": 10,
+          "failed": 0
+        },
+        {
+          "command": "node test/_test_loop0237_giant_relax.cjs",
+          "passed": 6,
+          "failed": 0,
+          "note": "3.2 hit / 3.19 miss / 3.0 miss / null+非有限 fail-open / 门行 >=3.2B / 真 policy 接线 / PT288 不变"
+        },
+        {
+          "command": "node test/_test_mm_giant_buy_block_arm.cjs",
+          "passed": 17,
+          "failed": 0
+        }
+      ],
+      "affectedSubset": {
+        "total": 97,
+        "baselineFailures": 19,
+        "newFailures": 0
+      },
+      "fullSuite": {
+        "total": 436,
+        "passed": 387,
+        "failed": 49,
+        "baselineFailures": 48,
+        "failedIdenticalToMainBaseline": true,
+        "flaky": "test/_test_sell_debounce_mechanisms.cjs 在全量循环中本次失败，单独串行重跑 3/3 全绿（109/0，与 main 一致）；除该偶发外失败集与 main 基线 48 项逐文件一致"
+      }
+    }
+  },
+  "packages": [
+    {
+      "proposalId": "P-20261221-0237-hhr-1",
+      "groupId": "G1",
+      "branch": "loop/loop-20261221-0237Z/G1",
+      "commit": "be268a45f9b26c068c1ff8a1ab50e4727fe0f7d0",
+      "versions": {
+        "factorPrebuy": "FP147",
+        "pointType": "PT289"
+      },
+      "targetType": "high_hold_retail",
+      "armName": "high_hold_sybil_cluster_overhang"
+    },
+    {
+      "proposalId": "P-20261221-0237-early-1",
+      "groupId": "G1",
+      "branch": "loop/loop-20261221-0237Z/G1",
+      "commit": "be268a45f9b26c068c1ff8a1ab50e4727fe0f7d0",
+      "versions": {
+        "factorPrebuy": "FP147",
+        "pointType": "PT289"
+      },
+      "targetType": "mm_early_confirm",
+      "armName": "mm_early_block_liq_uniform"
+    },
+    {
+      "proposalId": "P-20261221-0237-hhr-2",
+      "groupId": "G2",
+      "branch": "loop/loop-20261221-0237Z/G2",
+      "commit": "ed508abac69e32ccc8bbe990810f306ff23bf28a",
+      "versions": {
+        "factorPrebuy": "FP147",
+        "pointType": "PT289"
+      },
+      "targetType": "high_hold_retail",
+      "armName": "high_hold_block_liquidity_heavy"
+    },
+    {
+      "proposalId": "P-20261221-0237-early-4",
+      "groupId": "G2",
+      "branch": "loop/loop-20261221-0237Z/G2",
+      "commit": "ed508abac69e32ccc8bbe990810f306ff23bf28a",
+      "versions": {
+        "factorPrebuy": "FP147",
+        "pointType": "PT289"
+      },
+      "targetType": "mm_early_confirm",
+      "armName": "mm_early_first_block_share_high"
+    },
+    {
+      "proposalId": "P-20261221-0237-giant-relax",
+      "groupId": "G3",
+      "branch": "loop/loop-20261221-0237Z/G3",
+      "commit": "7af730f4e3aba6fe680fed0556a85416e2a8b0aa",
+      "versions": {
+        "factorPrebuy": "FP148",
+        "pointType": "PT288"
+      },
+      "targetType": null,
+      "armName": "mm_giant_buy_block",
+      "change": "threshold 3 -> 3.2"
+    }
+  ],
+  "baselineReference": {
+    "mainCommit": "ea729bad49b025b5994734d4b95e05b2578aceb0",
+    "fullSuite": {
+      "total": 434,
+      "failed": 48,
+      "note": "main 基线既有失败 48 项（本环境实测；各分支失败集逐文件一致，无新增失败）"
+    }
+  }
+}

@@ -1,0 +1,228 @@
+{
+  "schemaVersion": 1,
+  "agent": "loop-onchain-skeptic",
+  "runId": "loop-20261221-0237Z",
+  "stage": "post_ab",
+  "reviewedAt": "2026-12-21T04:52:46Z",
+  "baseline": {
+    "control": "ctl @ d81836af (base-arms, PT288/FP147, 4 条新臂未激活；与基线 PT288/FP146 行为逐位一致)",
+    "overall": "349 回合 / 胜率 49.57% / ROI 28.80% / 净 +20.103469B / cost 69.8",
+    "recent": "w0+w1 105 回合 / 胜率 43.81% / ROI 16.60% / 净 +3.485128B / cost 21",
+    "windows": {
+      "w0": "44 / 43.18% / ROI 6.66% / +0.586163B",
+      "w1": "61 / 44.26% / ROI 23.76% / +2.898965B",
+      "w2": "80 / 47.50% / ROI 19.45% / +3.112760B",
+      "w3": "95 / 58.95% / ROI 51.16% / +9.720883B",
+      "w4": "69 / 47.83% / ROI 27.43% / +3.784698B"
+    },
+    "parity": "ctl 5 窗与 brief/state 基线（891b7a51 PT288/FP146，349/49.57%/28.80%/+20.103469B）逐位一致；独立查库+日志确认 ctl 10 实验 ERROR=0/WF=0/GE=0、版本 PT288/FP147",
+    "integrity": "ctl/g1/g2/g3 全部实验 RC=0、ERROR=0、WRITE_FAIL=0、GATE_EXC=0；funnel 全窗 unmatchedBuyTrades=0/unmatchedRounds=0/officialErrors=0/mismatchTokens=0；top5Miss/bigWinnerMiss/graduationMiss(代理)=0"
+  },
+  "combos": {
+    "G1": {
+      "commit": "be268a45f9b26c068c1ff8a1ab50e4727fe0f7d0",
+      "versions": "PT289/FP147",
+      "proposals": ["P-20261221-0237-hhr-1", "P-20261221-0237-early-1"],
+      "overall": "332 / 50.30% / ROI 30.46% (+1.66pt) / +20.224851B (+0.121382B) / volDrop 4.87% / 5-5 窗改善",
+      "recent": "+3.09pt 2/2（105→97 回，胜率 43.81→47.42%，ROI 16.60→19.69%）",
+      "windows": "w0 44→39 +4.04pt (ROI 6.66→10.70%)；w1 61→58 +1.97pt (23.76→25.73%)；w2 80→78 +0.16pt；w3 95→92 +1.51pt；w4 69→65 +0.68pt",
+      "integrityNote": "g1 原 w0 7f973bc4 / w3 f4115212 各 1 条瞬断落库失败（因子卖出过滤拦截行，已吞）→ 同窗同提交替换行 g1b c81864f7 / 03671355 逐票逐额零差异（查库+done STATS/REPLAY 复核）；原行保留"
+    },
+    "G2": {
+      "commit": "ed508abac69e32ccc8bbe990810f306ff23bf28a",
+      "versions": "PT289/FP147",
+      "proposals": ["P-20261221-0237-hhr-2", "P-20261221-0237-early-4"],
+      "overall": "333 / 50.15% / ROI 30.14% (+1.34pt) / +20.073265B (-0.030204B) / volDrop 4.58% / 5-5 窗改善",
+      "recent": "+2.68pt 2/2（105→96 回，胜率 43.81→46.88%，ROI 16.60→19.28%，净 +0.216823B）",
+      "windows": "w0 44→39 +2.31pt (ROI 6.66→8.97%)；w1 61→57 +2.58pt (23.76→26.34%)；w2 80→78 +0.29pt；w3 95→91 +1.20pt；w4 69→68 +0.23pt"
+    },
+    "G3": {
+      "commit": "7af730f4e3aba6fe680fed0556a85416e2a8b0aa",
+      "versions": "PT288/FP148",
+      "proposals": ["P-20261221-0237-giant-relax"],
+      "overall": "352 / 49.72% / ROI 29.39% (+0.59pt) / +20.688507B (+0.585038B) / volDrop -0.86%",
+      "recent": "+2.24pt 2/2（105→108 回，胜率 43.81→44.44%，ROI 16.60→18.84%，净 +0.585038B）",
+      "windows": "w0 44→45 +3.53pt (ROI 6.66→10.19% 达 ≥10% KPI)；w1 61→63 +1.27pt (23.76→25.03%)；w2/w3/w4 逐位一致 Δ0"
+    }
+  },
+  "verdicts": [
+    {
+      "proposalId": "P-20261221-0237-early-1",
+      "groupId": "G1",
+      "targetType": "mm_early_confirm",
+      "verdict": "approve_land",
+      "flags": [
+        "thin_sample",
+        "recent_thin_sample",
+        "multiple_testing",
+        "threshold_cliff",
+        "near_big_winner",
+        "volume_drop",
+        "other:recent_trade_contraction_w0_44_to_39_recent_105_to_97_target_early_23_to_19_not_collapse",
+        "other:target_w2_roi_-1.76pt_removed_small_winner_PQB_+0.055B",
+        "other:tension_with_even_liquidity_release_thesis",
+        "other:prior_T427_oldpool_low_CV_positive_direction_flip",
+        "other:surge_miss_tree_sloth_PQB_kept_PQS_0.439",
+        "other:permutation_p_0.0625_uncalibrated",
+        "other:g1_w0_w3_transient_write_fail_replaced_same_commit_identical_verified",
+        "other:target_recent_roi_8.39_below_15_target",
+        "other:graduation_miss_proxy_only"
+      ],
+      "summary": "G1 combo 五窗 A/B 全门槛通过（+1.66pt 整体/5-5 窗，recent +3.09pt 2/2，w0 6.66→10.70% 达 ≥10% KPI，w1 23.76→25.73%，top5/big/毕业 0，完整性全 0）。目标 mm_early_confirm 89→82 回、胜率 46.07→47.56%、ROI 31.33→34.63%（+3.30pt）、净 +0.1017B；近期 23→19 回、胜率 26.09→31.58%、ROI 3.54→8.39%（+4.85pt）、净 +0.1561B；被拦 7 票逐票与静态 DROP 一致、G1 零 spillover。实现单变量干净（base-arms 1 原子臂 + mm_early_confirm policy 末位 + PT289），无前视/无夹带，approve_land；近期交易收缩（w0 39 笔/recent 97 笔/目标 19 笔）未达 recent_trade_count_collapse，披露 volume_drop 与小单窗 w2 −1.76pt 风险。"
+    },
+    {
+      "proposalId": "P-20261221-0237-hhr-1",
+      "groupId": "G1",
+      "targetType": "high_hold_retail",
+      "verdict": "approve_land",
+      "flags": [
+        "thin_sample",
+        "recent_thin_sample",
+        "multiple_testing",
+        "threshold_cliff",
+        "near_big_winner",
+        "volume_drop",
+        "other:target_overall_pnl_gain_only_+0.0197B_ratio_boost_from_volume_shrink",
+        "other:w4_3_positive_winners_removed_+0.1526B_but_roi_improved_61.45_to_68.66",
+        "other:same_token_reentry_心心家族_w3_pnl_improved_+0.0116B_not_blocked_to_zero",
+        "other:recent_trade_contraction_w0_44_to_39_recent_105_to_97_target_hhr_24_to_20_not_collapse",
+        "other:target_recent_roi_14.30_below_15_target",
+        "other:sybil_roster_static_snapshot_misses_new_clusters",
+        "other:wallet_segment_live_lag_residual",
+        "other:permutation_p_0.027_uncalibrated",
+        "other:g1_w0_w3_transient_write_fail_replaced_same_commit_identical_verified",
+        "other:graduation_miss_proxy_only"
+      ],
+      "summary": "G1 combo 全门槛通过；目标 HHR 72→62 回、胜率 59.72→62.90%、ROI 30.29→35.33%（+5.04pt）、目标 5/5 窗 ROI 改善；近期 24→20 回、胜率 54.17→65.00%、ROI 8.21→14.30%（+6.09pt）、净 +0.1780B；被拦 10 票净 −0.0081B + 心心家族同类型重入改善 +0.0116B = 整体净 +0.0197B。实现单变量干净（base-arms 1 原子臂 + HHR policy 末位 + PT289），零 spillover，approve_land。★保留「缩量提 ROI」披露：整体目标净额薄 (+0.0197B)、w4 删 3 只正收益大羊线/🧲/Barking +0.1526B 但 w4 ROI 61.45→68.66%；目标 recent 24→20 与 combo w0 44→39 收缩但未达 recent_trade_count_collapse。"
+    },
+    {
+      "proposalId": "P-20261221-0237-early-4",
+      "groupId": "G2",
+      "targetType": "mm_early_confirm",
+      "verdict": "approve_land",
+      "flags": [
+        "thin_sample",
+        "recent_thin_sample",
+        "multiple_testing",
+        "threshold_cliff",
+        "near_big_winner",
+        "collinearity",
+        "volume_drop",
+        "other:spillover_fully_attributable_to_early4_-0.0819B_NPC_w0_BLOCK_w2",
+        "other:target_overall_pnl_-0.0378B_removed_11_trades_incl_5_winners_¥+0.1717B_牛回_奇思_BLOCK_Chainwheel",
+        "other:early4_combined_absolute_pnl_impact_-0.1197B",
+        "other:combo_overall_pnl_-0.0302B_despite_hhr2_+0.0895B",
+        "other:requires_user_tradeoff_decision",
+        "other:combo_w0_roi_8.97pct_below_10_kpi",
+        "other:recent_trade_contraction_w0_44_to_39_recent_105_to_96_target_early_23_to_19_not_collapse",
+        "other:far_w3_w4_absolute_pnl_sacrifice_but_all5_target_roi_improve",
+        "other:prior_T393_coarse_firstBlockBuyAmountSharePct>=35_standalone_positive",
+        "other:permutation_p_0.0805_uncalibrated",
+        "other:target_recent_roi_8.40_below_15_target",
+        "other:graduation_miss_proxy_only"
+      ],
+      "summary": "G2 combo 过 autoDecision 全门槛（整体 ROI +1.34pt/5-5 窗、recent +2.68pt 2/2、w0 6.66→8.97%、w1 23.76→26.34%）。目标 early 89→78 回、ROI 31.33→35.51%（+4.18pt，五窗 ROI 全改善）、近期 ROI 3.54→8.40%（+4.86pt）、近期净 +0.1564B；但目标整体净额 −0.0378B（删 11 票含 5 个正收益，¥ w3 +0.1717B 等），且 G2 全部非目标 spillover −0.0819B 经逐票查库定位完全归因本臂（NPC w0 被拦→market_maker_regular_pit −0.0144B；BLOCK w2 被拦→high_momentum −0.0675B），early-4 合计绝对净额 −0.1197B → combo 整体净额 −0.0302B。近窗方向正向、远窗 ROI 未退化、通过 autoDecision，但属近窗牺牲远窗净额 + spillover 的显式取舍，判 approve_land + requires_user_tradeoff_decision（不可自动落定，须 Boss 取舍；G2 combo w0 ROI 8.97% 未达 10% KPI、整体净额为负，若只能落一个 combo 则 G1 严格更优）。"
+    },
+    {
+      "proposalId": "P-20261221-0237-hhr-2",
+      "groupId": "G2",
+      "targetType": "high_hold_retail",
+      "verdict": "approve_land",
+      "flags": [
+        "thin_sample",
+        "recent_thin_sample",
+        "multiple_testing",
+        "threshold_cliff",
+        "near_big_winner",
+        "collinearity",
+        "volume_drop",
+        "other:w3_w4_zero_hits_no_out_of_window_validation",
+        "other:threshold_0.1988_in_dense_cluster_0.1980_0.1991_and_0.0006_above_keep_モエ",
+        "other:recent_trade_contraction_w0_44_to_39_recent_105_to_96_target_hhr_24_to_18_not_collapse",
+        "other:combo_overall_pnl_-0.0302B_driven_by_early4_target_and_spillover_not_hhr2",
+        "other:combo_w0_roi_8.97pct_below_10_kpi",
+        "other:target_recent_roi_13.02_below_15_target",
+        "other:permutation_p_0.037_uncalibrated",
+        "other:graduation_miss_proxy_only"
+      ],
+      "summary": "G2 combo 全门槛通过；目标 HHR 72→65 回、胜率 59.72→64.62%（+4.90pt）、ROI 30.29→34.24%（+3.95pt）、净额 +0.089539B；近期 24→18 回、胜率 54.17→66.67%（+12.50pt）、ROI 8.21→13.02%（+4.81pt）、净 +0.074775B；受影响 w0/w1/w2 ROI 全正、w3/w4 零命中逐位一致；被拦 7 票与静态 DROP 一致，无 spillover（G2 spillover 全属 early-4）。实现单变量干净，approve_land；保留阈值密集簇/距モエ 0.0006/w3w4 无样本外/目标 recent 24→18 收缩（不属 collapse）/G2 combo 整体净额受 early-4 拖累 −0.0302B 等风险披露。"
+    },
+    {
+      "proposalId": "P-20261221-0237-giant-relax",
+      "groupId": "G3",
+      "targetType": "all",
+      "verdict": "approve_land",
+      "flags": [
+        "thin_sample",
+        "recent_thin_sample",
+        "multiple_testing",
+        "threshold_cliff",
+        "near_big_winner",
+        "other:threshold_3.2_only_0.0118_0.37pct_above_released_max_美祥善_3.1882_and_global_hit_distribution_dense_3.004_3.873",
+        "other:shared_arm_global_relax_released_only_high_momentum_2_mm_early_organic_1",
+        "other:weak_target_mm_early_confirm_direct_release_0",
+        "other:n3_two_winners_+0.6556B_one_loser_-0.0706B_tail_dependent",
+        "other:overall_deltaRoi_0.59_below_minDeltaRoiPt_1_recent_branch_applies",
+        "other:far_windows_w2_w3_w4_identical_zero_degradation",
+        "other:prior_G-P-20261220-1_3to5_rejected_old5w_narrower_3to3.2_new_evidence",
+        "other:combined_with_G1_FP148_PT289_not_jointly_AB_tested",
+        "other:graduation_miss_proxy_only"
+      ],
+      "summary": "G3 单臂五窗 A/B 全门槛通过：整体 352 回合 / 49.72% / ROI 29.39%（+0.59pt）/ +20.6885B（+0.5850B）/ 放量 +0.86%；w0 6.66→10.19%（+3.53pt，达 ≥10% KPI）、w1 23.76→25.03%（+1.27pt）、recent +2.24pt 2/2；远窗 w2/w3/w4 逐位一致零退化；top5/big/毕业 0、完整性全 0。实现仅常量 3→3.2 + FP148 + 测试同步，PT288/主包/policy/其它臂零改动；无前视/无夹带。查库逐票确认仅释出 3 票：活出个羊（HMC w0 +0.3306B）、美祥善（HMC w1 +0.3251B）、Pampuh（organic w1 −0.0706B），净 +0.5851B 与整体 Δ 吻合；目标弱类型 early_confirm 直接释出 0。整体 ΔROI 0.59<1 但近窗分支适用（recent +2.24≥1、2/2、far 无退化、无单窗反证），按近窗核心原则 approve_land；风险：n=3 薄且依赖 2 赢家、阈值距释出最大美祥善仅 0.0118（0.37%）、阻塞分布密集、受益仅在 HMC/organic 非目标弱类型、与 G1 合并未联合 A/B。"
+    }
+  ],
+  "perPointType": {
+    "g1": {
+      "mm_early_confirm": {"n":"89→82", "winRatePct":"46.07→47.56", "roiPct":"31.33→34.63", "pnlBnb":"+0.101708", "recent":"23→19 回 / 26.09→31.58% / 3.54→8.39% / +0.156111B", "windows":["w0 +7.48pt","w1 +1.30pt","w2 -1.76pt","w3 +1.55pt","w4 +1.95pt"]},
+      "high_hold_retail": {"n":"72→62", "winRatePct":"59.72→62.90", "roiPct":"30.29→35.33", "pnlBnb":"+0.019727", "recent":"24→20 回 / 54.17→65.00% / 8.21→14.30% / +0.177976B", "windows":["w0 +4.87pt","w1 +8.28pt","w2 +0.74pt","w3 +6.46pt","w4 +7.21pt"]},
+      "otherTypes": "mm_early_organic_momentum / market_maker_late_pit / market_maker_regular_pit / high_momentum_cool_turnover / market_maker_rhythm_pit 全部逐位一致（零 spillover）",
+      "reconciliation": "+0.101708(early) + 0.019727(hhr) = +0.121435 ≈ overall +0.121382（四舍五入差）"
+    },
+    "g2": {
+      "high_hold_retail": {"n":"72→65", "winRatePct":"59.72→64.62", "roiPct":"30.29→34.24", "pnlBnb":"+0.089539", "recent":"24→18 回 / 54.17→66.67% / 8.21→13.02% / +0.074775B", "windows":["w0 +2.71pt","w1 +8.73pt","w2 +1.25pt","w3 0 (identical)","w4 0 (identical)"]},
+      "mm_early_confirm": {"n":"89→78", "winRatePct":"46.07→46.15", "roiPct":"31.33→35.51", "pnlBnb":"-0.037804", "recent":"23→19 回 / 26.09→31.58% / 3.54→8.40% / +0.156442B", "windows":["w0 +4.48pt","w1 +4.02pt","w2 +1.60pt","w3 +5.19pt (pnl -0.1911B)","w4 +0.43pt (pnl -0.0231B)"]},
+      "spillover_nonTarget": {
+        "market_maker_regular_pit": {"n":"18→19", "window":"w0 only", "roiPct":"52.83→49.67 (-3.16pt)", "pnlBnb":"-0.014394", "token":"NPC (early-4 blocked mm_early_confirm signal → later traded as mm_regular pnl -0.0144B; ctl early pnl -0.0108B)"},
+        "high_momentum_cool_turnover": {"n":"31→32", "window":"w2 only", "roiPct":"19.74→18.07 (-1.67pt)", "pnlBnb":"-0.067544", "token":"BLOCK (early-4 blocked mm_early_confirm signal → later traded as high_momentum pnl -0.0675B; ctl early pnl +0.0233B)"},
+        "total": "-0.0819B, 100% attributable to P-early-4 (not hhr-2)",
+        "otherTypes": "mm_early_organic_momentum / market_maker_late_pit / market_maker_rhythm_pit 逐位一致"
+      },
+      "reconciliation": "hhr-2 +0.089539 + early-4 target -0.037804 + spillover -0.0819 = -0.030165 ≈ overall -0.030204（四舍五入）；early-4 combined (target+spillover) = -0.1197B"
+    },
+    "g3": {
+      "high_momentum_cool_turnover": {"n":"31→33", "winRatePct":"51.61→54.55", "roiPct":"19.74→28.48 (+8.74pt)", "pnlBnb":"+0.655616", "added":"活出个羊 w0 +0.3306B / 美祥善 w1 +0.3251B"},
+      "mm_early_organic_momentum": {"n":"120→121", "winRatePct":"44.17→43.80", "roiPct":"18.62→18.17 (-0.45pt)", "pnlBnb":"-0.070578", "added":"Pampuh w1 -0.0706B"},
+      "mm_early_confirm_and_others": "mm_early_confirm / market_maker_regular_pit / high_hold_retail / market_maker_late_pit / market_maker_rhythm_pit 逐位一致（仅 3 票新增、零删除）；shared arm 全局但实际释出只在 HMC(2)+organic(1)",
+      "reconciliation": "+0.655616 -0.070578 = +0.585038 = overall Δ strictly"
+    }
+  },
+  "nearWindowAndTradeCount": {
+    "kpiW0Roi": {"baseline":"6.66%", "G1":"10.70% (达标 ≥10%)", "G2":"8.97% (改善但 <10%)", "G3":"10.19% (达标 ≥10%)"},
+    "w1Roi": {"baseline":"23.76%", "G1":"25.73%", "G2":"26.34%", "G3":"25.03%"},
+    "recentDeltaRoiPt": {"G1":"+3.09 (2/2)", "G2":"+2.68 (2/2)", "G3":"+2.24 (2/2)"},
+    "tradeCounts": {
+      "baseline": "w0 44 / w1 61 / recent 105 / overall 349",
+      "G1": "w0 39 (-11.4%) / w1 58 (-4.9%) / recent 97 (-7.6%) / overall 332 (-4.87%)；目标 early recent 23→19(-17.4%)、HHR 24→20(-16.7%)",
+      "G2": "w0 39 (-11.4%) / w1 57 (-6.6%) / recent 96 (-8.6%) / overall 333 (-4.58%)；目标 early recent 23→19(-17.4%)、HHR 24→18(-25.0%)",
+      "G3": "w0 45 (+2.3%) / w1 63 (+3.3%) / recent 108 (+2.9%) / overall 352 (+0.86%)"
+    },
+    "collapseAssessment": "G1/G2 的收缩来自定向拦截少数坏票（G1 17 笔全部来自目标拦截：early 7 + HHR 10 消失/重入；G2 16 笔 = early 11 消失 + HHR 7 消失 − 2 early-spillover 重入），绝对量仍为 w0 39 笔 / recent 96-97 笔且近期净额均上升（G1 +0.334B / G2 +0.217B），不属『过窄门把近窗交易次数压得过低换 ROI』的 recent_trade_count_collapse；仅作为 volume_drop + recent contraction 风险披露，不阻断 approve_land。G3 放量 +3 笔，无收缩。"
+  },
+  "spilloverSummary": {
+    "G1": "零 spillover（5 个非目标类型逐位一致）",
+    "G2": "-0.0819B，逐票查明全部归因 early-4：NPC(w0, market_maker_regular_pit -0.0144B) + BLOCK(w2, high_momentum_cool_turnover -0.0675B)；hhr-2 零 spillover。计入 early-4 机会成本后：hhr-2 +0.0895B，early-4 target -0.0378B + spillover -0.0819B = -0.1197B，combo overall -0.0302B",
+    "G3": "shared arm 放宽实际仅新增 HMC 2 赢 +0.6556B 与 organic 1 亏 -0.0706B（净 +0.5850B），无被删/被误伤票；目标弱类型 early_confirm 释出 0"
+  },
+  "recommendations": [
+    "可落定（approve_land）：G1 combo 的 P-20261221-0237-early-1 与 P-20261221-0237-hhr-1（commit be268a45，PT289/FP147）；G1 整体净额 +0.1214B、w0 ROI 6.66→10.70% 达 KPI、recent +3.09pt 2/2、零 spillover、目标双类型均净额/ROI/近期改善，是本轮最优组合。",
+    "可落定（approve_land）：P-20261221-0237-giant-relax（commit 7af730f4，FP148/PT288）；近窗 w0 6.66→10.19% 达 KPI、recent +2.24pt 2/2、远窗零退化、放量 +3 笔、仅释出 3 票净 +0.585B；若与 G1 同时落定需合并为 PT289/FP148 并做一次联合对拍（联合增量未单独 A/B）。",
+    "可落定但须 Boss 取舍（approve_land + requires_user_tradeoff_decision，不可 auto-land）：G2 combo 的 P-20261221-0237-early-4 与 P-20261221-0237-hhr-2（commit ed508aba，PT289/FP147）。其中 hhr-2 本身目标 +0.0895B/近期 +0.0748B/零 spillover 为干净正向臂；early-4 目标整体净额 -0.0378B 且承担全部 spillover -0.0819B（合计 -0.1197B，去掉 ¥ w3 +0.1717B 右尾等 5 个正收益），使 G2 combo 整体净额 -0.0302B、w0 ROI 8.97% 未达 10% KPI；近期方向正向且过 autoDecision。若只能落一个 combo 或需拆分，优先 G1；如要取 G2 的 hhr-2 须单独去除 early-4 激活后复验（当前分支为两臂同提交）。",
+    "flags 提醒：G1/G2 近期交易次数收缩（w0 -11.4%、recent -7.6%/-8.6%、目标类型 recent -17~-25%）不构成 recent_trade_count_collapse 但属 volume_drop；G1/G2 HHR 目标整体净额幅度小（hhr-1 仅 +0.0197B，hhr-2 +0.0895B），ROI 提升部分来自缩量降成本；G3 n=3 依赖 2 赢家、阈值距美祥善仅 0.37%。",
+    "G1 原 w0/w3 两条瞬断落库失败行已用 g1b 同窗同提交替换并经 skeptic 独立查库/done 文件逐票逐额复核一致；原行保留不删，台账应记录该替换与用户接受裁定。"
+  ],
+  "notesForPlaybook": [
+    "跨类型 combo 的 spillover 可用 trade 表+已执行 buy signal metadata.pointType 逐票定位到『被拦同票后改以另一 pointType 再成交』：本轮 G2 的 NPC/BLOCK 两笔 spillover 因此可 100% 归因到 early-4 而非 hhr-2，避免错扣 hhr-2 或平摊；比上一轮『未定位归属』更精确，建议后续 post_ab 固定做该逐票连接。",
+    "近窗核心下仍需核对『目标类型整体绝对净额』与『缩量提 ROI』：G1 hhr-1 目标整体净额仅 +0.0197B（w4 删 3 只正收益 +0.1526B 但 ROI 上升），G2 early-4 目标整体净额 -0.0378B + spillover -0.0819B；ROI/胜率正向不自动等于绝对盈利正，须同时披露净额与机会成本。",
+    "recent_trade_count_collapse 判定建议只看是否极端收窄/绝对笔数过低：本轮 w0 44→39（-11%）、recent 105→96/97（-8%）且近期净额上升，应标 volume_drop/contraction 而非 collapse；目标类型层面 recent -17~-25% 需写明。"
+  ]
+}

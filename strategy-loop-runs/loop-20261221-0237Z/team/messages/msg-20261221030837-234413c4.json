@@ -1,0 +1,24 @@
+{
+  "schemaVersion": 1,
+  "id": "msg-20261221030837-234413c4",
+  "runId": null,
+  "createdAt": "2026-12-21T03:08:37.607Z",
+  "from": "loop-lead",
+  "to": "loop-onchain-skeptic",
+  "type": "review_request",
+  "priority": "normal",
+  "subject": "pre_ab 审查 5 提案",
+  "body": "请按 loop-onchain-skeptic playbook 审查 proposals/P-20261221-0237-*.json 五条提案，输出 skeptic/<id>.json 与 pre-ab-summary.json/.md",
+  "payload": {
+    "stage": "pre_ab",
+    "proposalIds": [
+      "P-20261221-0237-early-1",
+      "P-20261221-0237-early-4",
+      "P-20261221-0237-hhr-1",
+      "P-20261221-0237-hhr-2",
+      "P-20261221-0237-giant-relax"
+    ]
+  },
+  "threadId": "th-20261221030837-234413c4",
+  "replyTo": null
+}

@@ -1,0 +1,76 @@
+{
+  "schemaVersion": 1,
+  "runId": "loop-20261221-0237Z",
+  "updatedAt": "2026-12-21T05:05:00Z",
+  "phase": "final",
+  "status": "completed",
+  "mode": "interactive",
+  "anchor": "2026-12-21T02:00:00Z",
+  "baseline": {
+    "n": 349,
+    "winRatePct": 49.57,
+    "roiPct": 28.8,
+    "pnlBnb": 20.103469,
+    "w0RoiPct": 6.66,
+    "w1RoiPct": 23.76
+  },
+  "weakPointTypes": [
+    "mm_early_confirm",
+    "high_hold_retail"
+  ],
+  "kpi": {
+    "metric": "w0RoiPct",
+    "targetPct": 10,
+    "idealPct": 20,
+    "beforePct": 6.66,
+    "afterBest": {
+      "G1": 10.7,
+      "G3": 10.19,
+      "G2": 8.97
+    },
+    "achievedTarget": true,
+    "achievedIdeal": false,
+    "note": "G1 与 G3 单独 A/B 均使 w0 ROI 达到 10% 目标；G1+G3 联合增量未单独 A/B，落定后以新基线复核"
+  },
+  "ab": {
+    "ctl": { "n": 349, "winRatePct": 49.57, "roiPct": 28.8, "pnlBnb": 20.103469 },
+    "g1": { "n": 332, "winRatePct": 50.3, "roiPct": 30.46, "pnlBnb": 20.224851, "recentDeltaRoiPt": 3.09, "w0RoiPct": 10.7, "w1RoiPct": 25.73 },
+    "g2": { "n": 333, "winRatePct": 50.15, "roiPct": 30.14, "pnlBnb": 20.073265, "recentDeltaRoiPt": 2.68, "w0RoiPct": 8.97, "w1RoiPct": 26.34 },
+    "g3": { "n": 352, "winRatePct": 49.72, "roiPct": 29.39, "pnlBnb": 20.688507, "recentDeltaRoiPt": 2.24, "w0RoiPct": 10.19, "w1RoiPct": 25.03 }
+  },
+  "landing": {
+    "decision": "boss_approved_land_G1_G3_and_switch_live",
+    "mainCommit": "393c9bff",
+    "versions": { "pointType": "PT289", "factorPrebuy": "FP148", "sellPointType": "SPT6", "pack": "trading-standard-v1 v175" },
+    "landedProposals": [
+      "P-20261221-0237-early-1",
+      "P-20261221-0237-hhr-1",
+      "P-20261221-0237-giant-relax"
+    ],
+    "deferredProposals": [
+      { "id": "P-20261221-0237-hhr-2", "status": "ab_done", "reason": "本臂干净但同组 early-4 拖累，下轮拆出单臂复验" },
+      { "id": "P-20261221-0237-early-4", "status": "ab_done", "reason": "requires_user_tradeoff_decision；目标净 −0.0378B + spillover −0.0819B" }
+    ],
+    "liveSwitch": {
+      "oldExperimentId": "4017ffae-edcc-47e3-9135-03d36b4865ed",
+      "oldStatus": "stopped",
+      "newExperimentId": "76853db3-6310-4a4c-bc8f-f33297fa1519",
+      "newPid": 628671,
+      "status": "running",
+      "positionsRecovered": 0,
+      "errors": 0
+    }
+  },
+  "methodologyUpdate": {
+    "pluginVersion": "0.2.22",
+    "commit": "41682bb8",
+    "summary": "误伤/放宽分析同样侧重近窗与交易次数/交易量；接受近窗交易量更大、远窗略折损；禁止压近窗交易数换 ROI"
+  },
+  "nextDispatches": [
+    { "kind": "baseline", "note": "以 main 393c9bff 重跑五窗基线验证 G1+G3 联合增量" },
+    { "kind": "ab_single_arm", "proposal": "P-20261221-0237-hhr-2", "note": "拆出 early-4 后独立单臂复验" },
+    { "kind": "boss_decision", "proposal": "P-20261221-0237-early-4", "note": "净额 vs 近窗 ROI 取舍" }
+  ],
+  "reportFile": "strategy-loop-runs/loop-20261221-0237Z/report.md",
+  "nextStrategyFile": "strategy-loop-runs/loop-20261221-0237Z/next-strategy.md"
+}

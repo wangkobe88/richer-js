@@ -1,0 +1,42 @@
+{
+  "schemaVersion": 1,
+  "agent": "loop-onchain-skeptic",
+  "runId": "loop-20261221-0237Z",
+  "stage": "pre_ab",
+  "proposalId": "P-20261221-0237-hhr-1",
+  "verdict": "approve_for_ab",
+  "flags": [
+    "thin_sample",
+    "recent_thin_sample",
+    "multiple_testing",
+    "threshold_cliff",
+    "near_big_winner",
+    "other:permutation_p_0.027_uncalibrated",
+    "other:w4_drop_positive_+25.42pct_3wins_大羊线_🧲_Barking",
+    "other:threshold_at_observed_18.8_and_5.85pct_above_CHAINWORKS_big_winner_17.7",
+    "other:sybil_roster_static_snapshot_misses_new_clusters",
+    "other:wallet_segment_live_lag_residual",
+    "other:prior_sybil_key_retired_T93_T106_and_T405_rhythm_sybil>=17.6_dropped_nonmonotonic"
+  ],
+  "summary": "机制可解释：高点站住（high_hold_retail）要的是拉升后高位由分散散户/名单钱包承接；sybil 大簇合计正净持仓占流通 >= 18.8% 表示近 1/5 流通筹码握在协同钱包簇手里，高位横盘是派发前静止而非自然沉淀，簇内拉红吸引散户后分批出货、薄盘无承接。sybilClusterHolderCircPct 为 FA 既有键（wallet 净持仓聚合，fire 帧 as-of 可得、非市场观察键）、零新 FA 键、单条件原子门控。audit 独立复核逐位一致：high_hold_retail 72 回合基线 59.72%/30.29%，DROP 11 回合 4 胜 36.36%/-2.66%/-0.0584B，KEEP 61 回合 63.93%/+36.23%（ΔROI +5.94pt）；逐窗 DROP w0 -24.46%(2) / w1 -20.03%(2) / w2 -0.84%(1) / w3 -5.22%(3) / w4 +25.42%(3，大羊线 +33.15%、🧲 +43.03%、Barking +0.09%)（4/5 窗负）；recent(w0+w1) DROP 4 回合 0 胜 -22.25%/-0.178B，KEEP recent 20 回合 65%/+14.30% vs 基线 54.17%/8.21%（Δ+6.09pt）；top5Drop=0、bigWinnerDrop=0、null=0；阈值 18.8 下方大赢家 CHAINWORKS 17.7(+276.12%) 有 5.85% 缓冲，18.8~19.6 平台仍有效但 19.2 起明显走弱。允许五窗 A/B；薄样本、w4 正收益、阈值贴观测值/CHAINWORKS、静态名单与钱包段实盘残差作观察项。",
+  "factorMeaning": "sybilClusterHolderCircPct（FA 既有键，T72/T89 口径）：sybil 大簇名单（config/rosters/sybil-clusters.json ∪ sybil-clusters-manual.json，按强协同买入/同步卖出/等额买卖连通成簇）内钱包在本票的「合计正净持仓 ÷ 流通量 × 100」（_walletNetTokens 钱包段净持仓聚合，负净持仓不计；流通分母 _circDen=max(circTokens, Σ正净持仓) 与全部 ÷circ 键统一口径），保留 1 位小数；名单未启用/无命中 → 0（0 语义放行，裸比较 <18.8 不命中）。高值 = 近两成流通筹码集中在协同簇手中。fire 帧 as-of 可得、无前视、非市场观察键；键缺失/null/NaN/Infinity fail-open 不命中。",
+  "changeExplanation": "在 factor-pre-buy-check.js 新增 ACTIVATION_ONLY 显式激活臂 high_hold_sybil_cluster_overhang（sybilClusterHolderCircPct 为有限数且 >= 18.8 → hit 拒；缺键/null/非有限数 fail-open），仅在 point-type-router.js 的 high_hold_retail.policy.factorCheckArmActivate 末位追加；experiment_signals.js 镜像类别 participation 与门行；bump FP/PT 并补单测。触发判据 P27/类型判据/主包/卖侧/其它类型零改动、零新 FA 键。拦「高位筹码被协同簇把持、靠短时翻红派发」的买点（本轮 11 回合，近期 4/4 全亏），放过筹码分散/簇未重仓的站住票。",
+  "reasoning": "1) 机制与口径核对：sybilClusterHolderCircPct 读点 FourMemeFactorAggregator.js 9310-9340（_walletNetTokens 钱包段正净持仓求和 ÷ _circDen×100，Math.round 到 0.1）；写点钱包段（两阶段喂食下 defer 合约行需 sender 解析回推，实时存在既有钱包段滞后残差，与既有 HHR 钱包类臂同源，EOA 快路无滞后）；名单为静态快照（11-27 生成，缺新簇/未入册同伙=漏检，名单缺失→0 放行 fail-open）。audit 72 回合 sybilClusterHolderCircPct 覆盖 100%、非空、与 301 个其它键无 |r|>=0.55（提案自述 top1/top2 -0.22/-0.25 复核方向无强共线），与既有 HHR 15 条激活臂不共用该键（high_hold_net_buy_negative 用 tradesNetBuyRatioLongWin、high_hold_sell_tick_heavy 用 buyCountRatioPct/生命周期口径等）。门控简单性 assessGateSimplicity=ok（单条件）。2) 数据独立复核（audit + 182 只读官方回合 pnl）：基线 high_hold_retail 72 回合 43 胜 59.72%/+4.3612B ROI 30.29%；>=18.8 DROP 11 回合（奶里奥 w0 -25.21%、竹海飞人 w0 -23.71%、QFLAP w1 -13.03%、孤独小人 w1 -27.03%、GALAXYCOIN w2 -0.84%、心心家族 w3 -25.15%、小强 w3 -2.47%、喜羊羊 w3 +11.96%、Barking w4 +0.09%、大羊线 w4 +33.15%、🧲 w4 +43.03%）4 胜 36.36% 净 -0.058448B 成本 2.2 ROI -2.66%；KEEP 61 回合 39 胜 63.93% 净 4.41963B ROI 36.23%（ΔROI +5.94pt）。逐窗 DROP ROI w0 -24.46%(2) / w1 -20.03%(2) / w2 -0.84%(1) / w3 -5.22%(3) / w4 +25.42%(3)（4/5 窗负；w4 3/3 正）；recent DROP 4 回合 0 胜 -0.177975B ROI -22.25%，KEEP recent 20 回合 13 胜 65% ROI 14.30%（基线 54.17%/8.21%，Δ+6.09pt）；top5/bigWinner=0、null=0。邻域复核：>=17.7 纳入 CHAINWORKS(+276.12%) DROP 12 净额 +0.494B ROI +20.57% 转正；>=18.8 DROP 11 -0.058B ROI -2.66%；>=19.2 丢孤独小人(-27.03%) DROP 10 -0.004B ROI -0.22%（近期 3 回合 -0.124B）；>=19.6 DROP 9 -0.028B ROI -1.57%——18.8 为最优且不得降到 17.7。3) 风险与历史：①DROP n=11/近期 4 偏薄，w4 三只正收益（+0.153B）被误伤，说明高簇持仓在强势行情也可能走强（提案已披露 w4 属误伤）；②阈值 18.8 恰为观测值（孤独小人 18.8，1 位小数精度下边界恰线）且距 big/top5 大赢家 CHAINWORKS 17.7 仅 5.85%，阈值敏感；③候选置换 p=0.027（1000 次候选级未做全族 max-stat 校准）；④名单静态快照+钱包段实时滞后残差；⑤该键旧史：T72/T89 曾作 <35/<60 集中度门、T93/T106 退出为纯观察键（集中度门整族退役）；T405 在强势做市币曾考虑 sybil>=17.6（34 回合 -0.369、5/5 窗负）因 15.5~17.4 桶 +1.157 非单调且排除大赢家而弃；T428 在普通做市币将 sybil>=29.8 列为候选未落地。本轮用于 HHR 类型属新机制（高位站住 vs 簇待派发），不是已否证方向重提；但旧池非单调警告仍作风险。4) 为何 approve_for_ab 而非 reject/revise：机制清楚可事前识别（簇合计净持仓过重=派发悬顶），fire 帧既有键无前视/非市场观察键/实盘可得，单条件原子门控、不改触发腿/主包/零新键；数据 4/5 窗 DROP 负、近期 4/4 全亏且 keep 近期 ROI 14.30% 显著高于基线 8.21%、top5/big 0、大赢家 CHAINWORKS 安全侧有 5.85% 缓冲；薄弱点（样本薄、w4 正收益、阈值贴 18.8/CHAINWORKS、静态名单、钱包段残差、置换未全族校准）均按审查哲学作 flags 而非自动否决 → approve_for_ab。5) A/B 观察项：五窗全量引擎对拍核 w4 正收益被拦的净额/ROI、扩到 19.2/19.6 的稳健性、与 hhr-2（blockLiquidityMedBnb）DROP 交叠 2/11（奶里奥、QFLAP）的联合效果须拆开验证（不得同臂合并）；实现须覆盖真值表/恰线 18.8/缺键 fail-open/门行三元组单测。",
+  "requiredChanges": [],
+  "evidenceChecked": [
+    "proposals/P-20261221-0237-<id>.json",
+    "strategy-loop-runs/loop-20261221-0237Z/lead/brief.md",
+    "strategy-loop-runs/loop-20261221-0237Z/analysis.json（五窗基线 349 回合/49.57%/ROI 28.80%；perWindow/perType/weakPointTypes/factorScan）",
+    "strategy-loop-runs/loop-20261221-0237Z/audit/audit-0237-w0..w4.jsonl.gz（node+zlib 本地逐条复核：5718 信号/5369 blocked/349 executed；与 182 只读查询 trades+attributeRounds 的官方 349 回合 pnl/cost 逐 signalId 连接，missingPnl=0）",
+    "plugins/strategy-loop/scripts/proposal-store.cjs assessGateSimplicity(proposal, config.default.json)（五提案均 ok/conditionCount=1）",
+    "src/market-analysis/point-type-router.js（PT288：mm_early_confirm/high_hold_retail/high_momentum_cool_turnover/mm_early_organic_momentum/market_maker_regular_pit policy.factorCheckArmActivate）",
+    "src/market-analysis/factor-pre-buy-check.js（FP146：mm_giant_buy_block 常量 MM_GIANT_BUY_BLOCK_MIN_BNB=3、armMmGiantBuyBlock、ACTIVATION_ONLY_ARM_CODES/category/门行）",
+    "src/services/FourMemeFactorAggregator.js（候选四键写点/读点：_blockLiqMap 价格段、_firstBlockBuyBnbAmount 价格段、_walletNetTokens 钱包段、maxBlockBuyBnb _blockBuyAgg）",
+    "docs/交易策略改进与Case台账.md（T93/T106/T313 续七/T334/T351/T375/T393/T405/T427/T428/T432/T433 等历史口径与已否证/降级记录）",
+    "strategy-loop-runs/loop-20261221-0018Z/（上一轮基线/提案/裁决对照；非本轮基线数字）",
+    "audit 独立复核 hhr-1：high_hold_retail 72 回合；sybilClusterHolderCircPct>=18.8 DROP 11/4W/-0.058448B/ROI -2.66%；KEEP 61/39W/+36.23%；逐窗 w0 -24.46%/w1 -20.03%/w2 -0.84%/w3 -5.22%/w4 +25.42%；recent DROP 4/0W/-0.177975B/-22.25% vs KEEP 65%/+14.30%；top5/big=0；null=0；阈值 17.7/18.8/19.2/19.6 邻域复核（17.7 CHAINWORKS +276.12% 安全侧）；全因子相关性 |r|<0.55",
+    "findings/pointtype-high_hold_retail.json 候选 P-20261221-0237-hhr-1；台账 T72/T89/T93/T106（sybil 键旧口径与退役为纯观察键）、T405（rhythm sybil>=17.6 非单调弃）、T428（regular sybil>=29.8 候选未落）",
+    "src/services/FourMemeFactorAggregator.js:9310-9340（sybilClusterHolderCircPct 读点/0 语义）、2140-2160（sybil roster 静态加载）；point-type-router.js high_hold_retail.policy.factorCheckArmActivate 15 臂清单"
+  ],
+  "reviewedAt": "2026-12-21T03:14:41.397Z"
+}

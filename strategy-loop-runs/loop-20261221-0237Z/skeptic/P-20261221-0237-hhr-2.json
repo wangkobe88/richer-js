@@ -1,0 +1,41 @@
+{
+  "schemaVersion": 1,
+  "agent": "loop-onchain-skeptic",
+  "runId": "loop-20261221-0237Z",
+  "stage": "pre_ab",
+  "proposalId": "P-20261221-0237-hhr-2",
+  "verdict": "approve_for_ab",
+  "flags": [
+    "thin_sample",
+    "recent_thin_sample",
+    "multiple_testing",
+    "threshold_cliff",
+    "collinearity",
+    "other:threshold_0.0006_above_keep_モエ_0.1982_+17.10pct",
+    "other:threshold_exact_observed_CLAUDE_0.1988_in_dense_cluster_0.1980-0.1991",
+    "other:w3_w4_zero_drop_no_oos_validation",
+    "other:permutation_p_0.037_uncalibrated",
+    "other:mechanism_tension_HHR_stable_standing_vs_high_block_median_and_T375_regular_low_side"
+  ],
+  "summary": "机制可解释：HHR 理想形态是拉升后高位横住、散户慢热承接（低换手平稳站住）；市值 10–25 BNB 小盘上全史每块成交额中位数 >= 0.1988 BNB 表示高位每块都有可观大单进出（高频倒手/派发/做市对敲），并非安静沉淀，5 秒翻红触发的买单正接在派发末段。blockLiquidityMedBnb 为 FA 既有键、价格段写点（不依赖 sender/无钱包段滞后）、fire 帧 as-of 可得、非市场观察键、零新 FA 键，单条件原子门控。audit 独立复核逐位一致：high_hold_retail 72 回合基线 59.72%/30.29%，DROP 7 回合 1 胜 14.29%/-6.40%/-0.0895B，KEEP 65 回合 64.62%/+34.24%（ΔROI +3.95pt）；逐窗 DROP w0 -5.21%(3) / w1 -7.25%(3) / w2 -7.38%(1) / w3/w4 零命中（3/3 有命中窗全负）；recent(w0+w1) DROP 6 回合 1 胜 -6.23%/-0.0748B，KEEP recent 18 回合 66.67%/+13.02% vs 基线 54.17%/8.21%（Δ+4.81pt）；top5Drop=0、bigWinnerDrop=0、null=0。允许五窗 A/B；薄样本、阈值 0.1988 距 keep モエ 0.1982(+17.10%) 仅 0.03%、观测值恰线、w3/w4 无命中、与活动/流动性因子共线、机制边界等作风险观察项。",
+  "factorMeaning": "blockLiquidityMedBnb（FA 既有键，T351 引入）：全史每个「有交易块」（块号 → 买+卖 BNB 合计，价格段写点 _blockLiqMap，不依赖 sender、两阶段喂食每 tick 恰计一次）成交额的中位数（升序第 floor(n/2) 个，保留 4 位小数）；无交易块 → null。高值 = 中位块也有约 0.2 BNB 以上换手（每块被大额买卖推动、高频换手/派发）；低值 = 静默慢横/单块成交稀薄。fire 帧 as-of 可得、无前视、非市场观察键；键缺席/null/NaN/Infinity fail-open 不命中。",
+  "changeExplanation": "在 factor-pre-buy-check.js 新增 ACTIVATION_ONLY 显式激活臂 high_hold_block_liquidity_heavy（blockLiquidityMedBnb 为有限数且 >= 0.1988 → hit 拒；缺键/null/非有限数 fail-open），仅追加进 point-type-router.js 的 high_hold_retail.policy.factorCheckArmActivate 末位；experiment_signals.js 镜像类别 liquidity 与门行；bump FP/PT 并补单测。触发判据 P27/类型判据/主包/卖侧/其它类型零改动、零新 FA 键。拦「高位每块大额频繁换手」的票（本轮 7 回合 6 亏，近期 6 回合 5 亏），放过安静慢横/低块额站住的票。",
+  "reasoning": "1) 机制与口径核对：blockLiquidityMedBnb 读点 FourMemeFactorAggregator.js 9405-9413（_blockLiqMap 价格段写点 2494-2500，median=floor(n/2)，toFixed(4)）；价格段不依赖 sender，无两阶段钱包滞后，实盘 fire 帧可得；非市场观察键（analyze-windows OBSERVATION_ONLY_KEYS 之外）。门控 assessGateSimplicity=ok（单条件）。与既有 HHR 臂：high_hold_thin_turnover 是 marketCap>=12 ∧ actTotalBnb60s/marketCap<0.03 的高市值低换手空心臂（低换手侧，不同键），本臂为每块成交额中位高侧，属同主题互补而非同键；与 T375 普通做市币 mm_low_block_liquidity（med<=0.22 低侧、含豁免）类型不同、方向相反，非重复；无已否证方向重提（T428 普通做市币只提到 blockLiquidity 族未列本键为已否证）。2) 数据独立复核（audit + 182 只读官方回合 pnl）：基线 high_hold_retail 72 回合 43 胜 59.72%/+4.3612B ROI 30.29%；>=0.1988 DROP 7 回合（TSLA1000 w0 0.2921 -3.15%、Declaude w0 0.2446 +12.73%、奶里奥 w0 0.2428 -25.21%、QFLAP w1 0.2286 -13.03%、Hooke w1 0.224 -4.74%、CLAUDE w1 0.1988 -3.99%、狗哥 w2 0.1991 -7.38%）1 胜 14.29% 净 -0.089539B 成本 1.4 ROI -6.40%；KEEP 65 回合 42 胜 64.62% 净 4.450721B ROI 34.24%（ΔROI +3.95pt）。逐窗 DROP ROI w0 -5.21%(3) / w1 -7.25%(3) / w2 -7.38%(1) / w3 0(0) / w4 0(0)，3/3 有命中窗全负；recent DROP 6 回合 1 胜 16.67% -0.074775B ROI -6.23%，KEEP recent 18 回合 66.67% ROI 13.02%（基线 54.17%/8.21%，Δ+4.81pt）；top5/bigWinner=0、null=0。邻域复核：>=0.1858 纳入 CHAINWORKS(+276.12%) DROP 13 净额 +0.503B ROI +19.36%；>=0.1933 DROP 12 -0.049B ROI -2.04%；>=0.196 DROP 11 -0.016B ROI -0.74%；>=0.1982 纳入モエ(+17.10%) DROP 8 -0.055B ROI -3.46%；>=0.1988 DROP 7 -0.090B ROI -6.40%；>=0.1991 丢 CLAUDE(-3.99%) DROP 6 -0.082B ROI -6.80%——阈值处在 0.198~0.1991 密集窄簇内，0.1988 恰为 CLAUDE 观测值且距 keep モエ 0.1982 仅 0.0006（约 0.30%）。3) 共线与历史风险：72 回合相关性扫描 blockLiquidityMedBnb 与 blockLiquidityCv r=-0.78、bundledAvgTradeBnb300 r=0.75、bundleBlockDensityPct r=0.71、tinyBuySharePct60s r=-0.65、blockGapLe1Pct64 r=0.59、tradedBlkWin60s r=-0.58、bundle2WalletBnbShareWinPct r=0.57——与活动/捆绑/块密度因子中度共线，须防与既有 HHR 流动性/活跃度臂功能重叠（本轮执行票未命中现有臂故静态无重叠验证，A/B 看增量）；w3/w4 完全无 DROP（零样本外检验），DROP n=7 偏薄且 6 回合来自近期 w0/w1；1 只正收益 Declaude +12.73% 被误伤；置换 p=0.037 未全族校准。机制边界：HHR 票本身由 relTrades180s>=6、holdersExDust>=15、famous/smart 在场等条件选出「站住+散户承接」，if 中位块成交额高也可能只是高活跃健康换手（如 T375 在普通做市币低侧是坏、而高活跃有时反而是好票），这属于机制解释边界而非口径错误。4) 为何 approve_for_ab 而非 reject/revise：机制方向清楚（高位大额换手=派发悬顶 vs 安静承接），因子为价格段既有键、fire 帧可得、无前视、非市场观察键、单条件原子、不改触发腿/主包/零新键；数据 3/3 有命中窗全负、近期 6 回合 5 亏、keep 近期 13.02% vs 基线 8.21%、无 top5/大赢家误伤；风险（阈值 0.1988 距モエ仅 0.0006 呈悬崖、恰为观测值且处密集簇、n=7/近期 6 且 w3/w4 零命中、与活动/流动性因子共线、机制边界）按审查哲学作 flags 而非自动否决 → approve_for_ab。5) A/B 观察项：阈值 robustness 建议在 A/B/后续观察 0.1992/0.2 等更自然切点（>=0.1991 仍 DROP 6 ROI -6.8%、无 モエ 悬崖），但本轮按提案 0.1988 预注册测试；post_ab 核五窗是否仅在 w0-w2 生效、w3/w4 零命中是否导致样本外无验证、与 hhr-1 交叠 2/7（奶里奥、QFLAP）须独立 A/B 不合并；实现须覆盖恰线 0.1988/0.1987、null/缺键 fail-open、门行三元组单测。",
+  "requiredChanges": [],
+  "evidenceChecked": [
+    "proposals/P-20261221-0237-<id>.json",
+    "strategy-loop-runs/loop-20261221-0237Z/lead/brief.md",
+    "strategy-loop-runs/loop-20261221-0237Z/analysis.json（五窗基线 349 回合/49.57%/ROI 28.80%；perWindow/perType/weakPointTypes/factorScan）",
+    "strategy-loop-runs/loop-20261221-0237Z/audit/audit-0237-w0..w4.jsonl.gz（node+zlib 本地逐条复核：5718 信号/5369 blocked/349 executed；与 182 只读查询 trades+attributeRounds 的官方 349 回合 pnl/cost 逐 signalId 连接，missingPnl=0）",
+    "plugins/strategy-loop/scripts/proposal-store.cjs assessGateSimplicity(proposal, config.default.json)（五提案均 ok/conditionCount=1）",
+    "src/market-analysis/point-type-router.js（PT288：mm_early_confirm/high_hold_retail/high_momentum_cool_turnover/mm_early_organic_momentum/market_maker_regular_pit policy.factorCheckArmActivate）",
+    "src/market-analysis/factor-pre-buy-check.js（FP146：mm_giant_buy_block 常量 MM_GIANT_BUY_BLOCK_MIN_BNB=3、armMmGiantBuyBlock、ACTIVATION_ONLY_ARM_CODES/category/门行）",
+    "src/services/FourMemeFactorAggregator.js（候选四键写点/读点：_blockLiqMap 价格段、_firstBlockBuyBnbAmount 价格段、_walletNetTokens 钱包段、maxBlockBuyBnb _blockBuyAgg）",
+    "docs/交易策略改进与Case台账.md（T93/T106/T313 续七/T334/T351/T375/T393/T405/T427/T428/T432/T433 等历史口径与已否证/降级记录）",
+    "strategy-loop-runs/loop-20261221-0018Z/（上一轮基线/提案/裁决对照；非本轮基线数字）",
+    "audit 独立复核 hhr-2：blockLiquidityMedBnb>=0.1988 DROP 7/1W/-0.089539B/ROI -6.40%；KEEP 65/42W/+34.24%；逐窗 w0 -5.21%/w1 -7.25%/w2 -7.38%/w3 0(0)/w4 0(0)；recent DROP 6/1W/-0.074775B/-6.23% vs KEEP 66.67%/+13.02%；top5/big=0；null=0；阈值 0.1858/0.1933/0.196/0.1982/0.1988/0.1991 邻域复核；相关系数扫描 blockLiquidityCv -0.78/bundledAvgTradeBnb300 0.75/bundleBlockDensityPct 0.71",
+    "findings/pointtype-high_hold_retail.json 候选 P-20261221-0237-hhr-2；台账 T351（blockLiquidityMedBnb/Cv 语义与 _blockLiqMap 价格段写点）、T375（普通做市币 med<=0.22 低侧臂，不同类型/方向）",
+    "src/services/FourMemeFactorAggregator.js:2494-2500（_blockLiqMap 价格段写点）、9405-9413（blockLiquidityMedBnb 读点定义）"
+  ],
+  "reviewedAt": "2026-12-21T03:14:41.397Z"
+}

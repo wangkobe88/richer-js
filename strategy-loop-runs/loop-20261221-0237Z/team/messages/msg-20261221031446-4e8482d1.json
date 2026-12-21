@@ -1,0 +1,179 @@
+{
+  "schemaVersion": 1,
+  "id": "msg-20261221031446-4e8482d1",
+  "runId": null,
+  "createdAt": "2026-12-21T03:14:46.908Z",
+  "from": "loop-onchain-skeptic",
+  "to": "loop-lead",
+  "type": "review_result",
+  "priority": "normal",
+  "subject": "pre_ab 审查完成 5 提案",
+  "body": "见 skeptic/pre-ab-summary.md",
+  "payload": {
+    "schemaVersion": 1,
+    "agent": "loop-onchain-skeptic",
+    "runId": "loop-20261221-0237Z",
+    "stage": "pre_ab",
+    "reviewedAt": "2026-12-21T03:14:41.397Z",
+    "baseline": {
+      "version": "commit 891b7a51 / PT288 / FP146 / SPT6 / 主包 trading-standard-v1 v175（已含 T435 两类型默认激活 + T436 G1 三臂）",
+      "overall": "349 回合 / 胜率 49.57% / 净 +20.1035B / 成本 69.8B / ROI 28.80%",
+      "perWindow": "w0 44/43.18%/+6.66% ROI；w1 61/44.26%/23.76%；w2 80/47.50%/19.45%；w3 95/58.95%/51.16%；w4 69/47.83%/27.43%",
+      "weakTypes": {
+        "mm_early_confirm": {
+          "n": 89,
+          "winRatePct": 46.07,
+          "roiPct": 31.33,
+          "recent": {
+            "n": 23,
+            "winRatePct": 26.09,
+            "roiPct": 3.54,
+            "note": "w0 12/16.67%/-2.65%；w1 11/36.36%/10.30%"
+          }
+        },
+        "high_hold_retail": {
+          "n": 72,
+          "winRatePct": 59.72,
+          "roiPct": 30.29,
+          "recent": {
+            "n": 24,
+            "winRatePct": 54.17,
+            "roiPct": 8.21,
+            "note": "w0 14/57.14%/4.71%；w1 10/50%/13.11%"
+          }
+        }
+      },
+      "note": "本轮基线已含 G1 三臂 + T435 两类型；未使用上一轮旧基线数字。audit 5 窗 5718 BUY 信号/5369 blocked/349 executed；以 182 只读查询 trades+attributeRounds 得到官方 349 回合 pnl 与 audit signalId 逐条连接（missingPnl=0）。"
+    },
+    "reviewPhilosophy": "2026-12-20/21 用户裁定：skeptic 只挡无法解释的数据趋势/前视/市场观察键/已否证方向/明确机制·口径·实现错误/门控过复杂；薄样本、近期薄、未置换、缩量、共线、阈值悬崖、右尾依赖等只作 flags 与风险披露；机制可解释、事前可得、方向不反的可解释门控/放宽先进入五窗引擎 A/B；近窗核心优先，允许为近窗一定程度折损远窗（须披露机制/边界）。",
+    "gateSimplicityCheck": {
+      "command": "require('plugins/strategy-loop/scripts/proposal-store.cjs').assessGateSimplicity(proposal, config.default.json)",
+      "results": {
+        "P-20261221-0237-early-1": "ok (conditionCount=1, orCount=1, atomic)",
+        "P-20261221-0237-early-4": "ok (conditionCount=1, orCount=1, atomic)",
+        "P-20261221-0237-hhr-1": "ok (conditionCount=1, orCount=1, atomic)",
+        "P-20261221-0237-hhr-2": "ok (conditionCount=1, orCount=1, atomic)",
+        "P-20261221-0237-giant-relax": "ok (conditionCount=1, orCount=1, 共享常量单阈值改动)"
+      },
+      "violations": []
+    },
+    "verdicts": [
+      {
+        "proposalId": "P-20261221-0237-early-1",
+        "verdict": "approve_for_ab",
+        "flags": [
+          "thin_sample",
+          "recent_thin_sample",
+          "multiple_testing",
+          "threshold_cliff",
+          "near_big_winner",
+          "other:permutation_p_0.0625_uncalibrated",
+          "other:surge_miss_2_tokens_tree_sloth_max600_246pct_PQB_152pct",
+          "other:prior_T427_oldpool_low_CV_aggregate_positive_direction_flip",
+          "other:tension_with_even_liquidity_release_thesis",
+          "other:theme_overlap_with_mm_uniform_buy_amount_active_arm_no_strong_key_collinearity"
+        ],
+        "summary": "机制可解释：早买帧（约 4~12s）前各「有交易块」成交额几乎等值、无突出大买块，被拦票为无集中主买推动的均匀铺量形状；blockLiquidityCv 为 FA 既有键、价格段写点（不依赖 sender/无两阶段钱包滞后）、fire 帧 as-of 可得、非市场观察键、零新 FA 键，单条件原子门控。audit 独立复核与提案逐位一致：mm_early_confirm 89 回合基线 46.07%/ROI 31.33%，DROP 7 回合 28.57%/-7.26%/-0.1017B，KEEP 82 回合 47.56%/+34.63%；逐窗 DROP w0 -25.10%(3) / w1 -2.77%(1) / w2 +27.51%(1) / w3 +10.94%(1) / w4 -11.22%(1)（3/5 窗负）；recent(w0+w1) DROP 4 回合 0 胜 -19.51%/-0.1561B，KEEP recent ROI 8.39% vs 基线 3.54%（Δ+4.85pt）；top5Drop=0、bigWinnerDrop=0、null=0；阈值 0.423 位于平台 0.423~0.437 下沿，下一观测 0.438（羊羔 -12.23%）/大赢家 PQS 0.439（+155.79%）距阈 0.016。允许进入五窗引擎 A/B；薄样本、阈值贴 PQS、T427 旧池低 CV 侧曾为正、与均匀流动性释放理念张力、2 只 surge 票（树懒 max600 246% 但实现 -35.42%、PQB +151% 但实现 +27.51%）等作风险观察项。",
+        "requiredChanges": []
+      },
+      {
+        "proposalId": "P-20261221-0237-early-4",
+        "verdict": "approve_for_ab",
+        "flags": [
+          "thin_sample",
+          "recent_thin_sample",
+          "multiple_testing",
+          "threshold_cliff",
+          "near_big_winner",
+          "collinearity",
+          "other:full_window_drop_pnl_positive_+0.0378B_but_roi_improves_all_5_windows",
+          "other:prior_T393_coarse_firstBlockBuyAmountSharePct>=35_standalone_positive_needed_no_buyer_combo",
+          "other:missed_w3_surge_¥_+85.87pct_max600_586.7pct",
+          "other:permutation_p_0.0805_uncalibrated",
+          "other:overlap_with_mm_early_first_block_pump_and_mm_no_buyer_after_first_wave_theme"
+        ],
+        "summary": "机制可解释：截至早买点累计买入额中首块占比过高（>=37.62%）= 买盘高度前置在首块、后续块接力/摊薄不足，首块完成后边际买盘枯竭；firstBlockBuyAmountSharePct 为 FA 既有键、价格段写点（_firstBlockBuyBnbAmount/totalBuyBnb 均不依赖 sender）、fire 帧 as-of 可得、非市场观察键、零新 FA 键，单条件原子门控。audit 独立复核逐位一致：mm_early_confirm 89 回合基线 46.07%/31.33%，DROP 11 回合 5 胜 45.45%/ROI +1.72%/+0.0378B（全窗净额为正，但每窗 DROP ROI 均低于该窗基线），KEEP 78 回合 46.15%/+35.51%（ΔROI +4.18pt）；逐窗 DROP ROI w0 -16.09%(3) / w1 -29.94%(1) / w2 -4.98%(2) / w3 +23.88%(4) / w4 +11.54%(1)；recent DROP 4 回合 0 胜 -19.56%/-0.1564B，KEEP recent ROI 8.40% vs 基线 3.54%（Δ+4.86pt）；top5Drop=0、bigWinnerDrop=0、null=0。按用户 2026-12-21「近窗核心优先、远窗可一定程度折损并披露机制/边界」：近窗明确负（4/4 全亏）、全窗 ΔROI 正向且五窗 ROI 均改善、仅放弃 +0.038B 低 ROI 绝对净额（含 w3 ¥ +85.87% 右尾）；允许五窗引擎 A/B，阈值 37.62 距大赢家 GEORGE(37.58,+116.76%) 仅 0.04、与触发/既有首块臂共线、T393 粗口径正等列风险观察项。",
+        "requiredChanges": []
+      },
+      {
+        "proposalId": "P-20261221-0237-hhr-1",
+        "verdict": "approve_for_ab",
+        "flags": [
+          "thin_sample",
+          "recent_thin_sample",
+          "multiple_testing",
+          "threshold_cliff",
+          "near_big_winner",
+          "other:permutation_p_0.027_uncalibrated",
+          "other:w4_drop_positive_+25.42pct_3wins_大羊线_🧲_Barking",
+          "other:threshold_at_observed_18.8_and_5.85pct_above_CHAINWORKS_big_winner_17.7",
+          "other:sybil_roster_static_snapshot_misses_new_clusters",
+          "other:wallet_segment_live_lag_residual",
+          "other:prior_sybil_key_retired_T93_T106_and_T405_rhythm_sybil>=17.6_dropped_nonmonotonic"
+        ],
+        "summary": "机制可解释：高点站住（high_hold_retail）要的是拉升后高位由分散散户/名单钱包承接；sybil 大簇合计正净持仓占流通 >= 18.8% 表示近 1/5 流通筹码握在协同钱包簇手里，高位横盘是派发前静止而非自然沉淀，簇内拉红吸引散户后分批出货、薄盘无承接。sybilClusterHolderCircPct 为 FA 既有键（wallet 净持仓聚合，fire 帧 as-of 可得、非市场观察键）、零新 FA 键、单条件原子门控。audit 独立复核逐位一致：high_hold_retail 72 回合基线 59.72%/30.29%，DROP 11 回合 4 胜 36.36%/-2.66%/-0.0584B，KEEP 61 回合 63.93%/+36.23%（ΔROI +5.94pt）；逐窗 DROP w0 -24.46%(2) / w1 -20.03%(2) / w2 -0.84%(1) / w3 -5.22%(3) / w4 +25.42%(3，大羊线 +33.15%、🧲 +43.03%、Barking +0.09%)（4/5 窗负）；recent(w0+w1) DROP 4 回合 0 胜 -22.25%/-0.178B，KEEP recent 20 回合 65%/+14.30% vs 基线 54.17%/8.21%（Δ+6.09pt）；top5Drop=0、bigWinnerDrop=0、null=0；阈值 18.8 下方大赢家 CHAINWORKS 17.7(+276.12%) 有 5.85% 缓冲，18.8~19.6 平台仍有效但 19.2 起明显走弱。允许五窗 A/B；薄样本、w4 正收益、阈值贴观测值/CHAINWORKS、静态名单与钱包段实盘残差作观察项。",
+        "requiredChanges": []
+      },
+      {
+        "proposalId": "P-20261221-0237-hhr-2",
+        "verdict": "approve_for_ab",
+        "flags": [
+          "thin_sample",
+          "recent_thin_sample",
+          "multiple_testing",
+          "threshold_cliff",
+          "collinearity",
+          "other:threshold_0.0006_above_keep_モエ_0.1982_+17.10pct",
+          "other:threshold_exact_observed_CLAUDE_0.1988_in_dense_cluster_0.1980-0.1991",
+          "other:w3_w4_zero_drop_no_oos_validation",
+          "other:permutation_p_0.037_uncalibrated",
+          "other:mechanism_tension_HHR_stable_standing_vs_high_block_median_and_T375_regular_low_side"
+        ],
+        "summary": "机制可解释：HHR 理想形态是拉升后高位横住、散户慢热承接（低换手平稳站住）；市值 10–25 BNB 小盘上全史每块成交额中位数 >= 0.1988 BNB 表示高位每块都有可观大单进出（高频倒手/派发/做市对敲），并非安静沉淀，5 秒翻红触发的买单正接在派发末段。blockLiquidityMedBnb 为 FA 既有键、价格段写点（不依赖 sender/无钱包段滞后）、fire 帧 as-of 可得、非市场观察键、零新 FA 键，单条件原子门控。audit 独立复核逐位一致：high_hold_retail 72 回合基线 59.72%/30.29%，DROP 7 回合 1 胜 14.29%/-6.40%/-0.0895B，KEEP 65 回合 64.62%/+34.24%（ΔROI +3.95pt）；逐窗 DROP w0 -5.21%(3) / w1 -7.25%(3) / w2 -7.38%(1) / w3/w4 零命中（3/3 有命中窗全负）；recent(w0+w1) DROP 6 回合 1 胜 -6.23%/-0.0748B，KEEP recent 18 回合 66.67%/+13.02% vs 基线 54.17%/8.21%（Δ+4.81pt）；top5Drop=0、bigWinnerDrop=0、null=0。允许五窗 A/B；薄样本、阈值 0.1988 距 keep モエ 0.1982(+17.10%) 仅 0.03%、观测值恰线、w3/w4 无命中、与活动/流动性因子共线、机制边界等作风险观察项。",
+        "requiredChanges": []
+      },
+      {
+        "proposalId": "P-20261221-0237-giant-relax",
+        "verdict": "approve_for_ab",
+        "flags": [
+          "thin_sample",
+          "recent_thin_sample",
+          "multiple_testing",
+          "threshold_cliff",
+          "near_big_winner",
+          "other:shared_arm_cross_type_spillover_affects_4_active_types",
+          "other:target_type_direct_release_zero",
+          "other:hyp_ret300_not_engine_sell_leg_outcome",
+          "other:downstream_AF_BP_gates_not_evaluated_for_released_signals_stuffingOnly",
+          "other:threshold_0.0118B_0.37pct_above_released_美祥善_3.1882_and_all_blocked_distribution_dense_3.004-3.873",
+          "other:prior_G-P-20261220-1_3to5_rejected_old5w_ex-top2_-40.79pct",
+          "other:prior_round_A2-20261221-1_same_3to3.2_backlogged_no_AB",
+          "other:new_narrow_evidence_ex-top2_+290.33pct",
+          "other:update_test_mm_giant_buy_block_arm_boundary_asserts"
+        ],
+        "summary": "机制可解释：共享臂 mm_giant_buy_block 原拦「单块买入额 >=3 BNB」的巨鲸墙，但 3.0~3.2 B 刚过线边界块与 4~5 B 级巨块（4.97B EMPEROR / 4.98B BNBMAS 均 -65%）在力度/组织性上不同；本轮 PT288/FP146 新五窗复核全局 sole 放行 3 条（活出个羊 w0 3.174、美祥善 w1 3.1882 均 high_momentum_cool_turnover；Pampuh w1 3.093 mm_early_organic_momentum）全在近窗 w0/w1、ret300 +290%~+325%、ex-top1 +305.74%/ex-top2 +290.33%、min600 最差 -35.38%（Pampuh），无亏损票；3.0~3.2 区间 19 条 giant-hit 信号翻转中 16 条仍被其它臂共拦，真正释出仅 3 条 sole。audit 独立复核与提案逐位一致；受影响激活类型 4 个（mm_early_confirm/high_momentum_cool_turnover/mm_early_organic_momentum/market_maker_regular_pit），其中目标类型 mm_early_confirm sole 释出 0（27 条全被共臂拦），实际收益来自 HMC(2) 与 organic(1)。单变量改共享常量 3→3.2、零新 FA 键、不改 policy/触发腿/其它臂。允许进入五窗 A/B（须按类型拆解+跨类型单调对拍）；n=3 薄样本、阈值 3.2 贴美祥善 3.1882 仅 0.37%、全体 giant-hit 分布密集 3.004~3.873 无全局空档、hyp 非卖腿实现收益、下游 gate 未评估、历史 3→5 被否等作风险观察项。",
+        "requiredChanges": []
+      }
+    ],
+    "recommendations": {
+      "allApprovedForAB": true,
+      "suggestedPriority": [
+        "P-20261221-0237-early-4（mm_early_confirm 收紧 firstBlockBuyAmountSharePct>=37.62：近窗 4/4 全亏、五窗 keep ROI 全部改善、近期 ΔROI +4.86pt；须披露全窗绝对净额 +0.0378B 正与阈值距 GEORGE 0.04）",
+        "P-20261221-0237-hhr-1（high_hold_retail 收紧 sybilClusterHolderCircPct>=18.8：4/5 窗 DROP 负、近期 4/4 全亏、keep 近期 14.30% vs 8.21%、top5/big 0；阈值距 CHAINWORKS 5.85%）",
+        "P-20261221-0237-early-1（mm_early_confirm 收紧 blockLiquidityCv<=0.423：近期 4/4 全亏、DROP 7 ROI -7.26%、top5/big 0；阈值距 PQS 0.016、T427 旧池低 CV 侧曾为正）",
+        "P-20261221-0237-giant-relax（共享臂 mm_giant_buy_block 3→3.2：释出 n=3 全在 w0/w1、ex-top2 +290.33%、真巨块仍拦；跨类型影响 4 类型/目标类型释出 0/n=3 极薄/阈值贴美祥善 3.1882）",
+        "P-20261221-0237-hhr-2（high_hold_retail 收紧 blockLiquidityMedBnb>=0.1988：3/3 有命中窗负、近期 6 回合 5 亏；阈值距 keep モエ 0.0006 悬崖、w3/w4 零命中、与 blockLiquidityCv/bundledAvgTradeBnb300 高共线）"
+      ],
+      "abNotes": [
+        "early-1 与 early-4 同为 mm_early_confirm 收紧、DROP 交叠 1/11（奇思妙想喜羊羊），可分别独立 A/B 或按 run 槽位取舍；不得合并成 OR 复合臂",
+        "hhr-1 与 hhr-2 同为 high_hold_retail 收紧、DROP 交叠 2/11（奶里奥、QFLAP），须独立 A/B，不得合并同臂",
+        "giant-relax 为共享臂 criterion_change，A/B 须按 4 个激活类型逐个拆解报告（mm_early_confirm/market_maker_regular_pit 应逐位一致；实际释出仅在 high_momentum_cool_turnover 2 条 + mm_early_organic_momentum 1 条），且核 3 条释出信号在后段 AF/BP(塞单门)与卖腿后的实际收益",
+        "giant-relax 实现时须同步更新 test/_test_mm_giant_buy_block_arm.cjs 中常量=3/恰线 3 命中/门行 >=3B 断言（提案 change.files 未列该文件）",
+        "所有 tighten 提案实现须按既有原子显式激活臂模式补齐 ACTIVATION_ONLY_ARM_CODES/GATE_ARM_CODES/类别/门行、point-type-router policy 末位追加、experiment_signals.js 镜像、FP/PT bump 与零 DB 零网络单测（恰线/邻近/缺键 null NaN Inf fail-open/拆臂可撤）",
+        "五窗 A/B 完整性三条（ERROR/落库失败/因子门异常）全 0，top5/big/毕业误伤 0，per-pointType 拆解与非目标类型对拍"
+      ]
+    }
+  },
+  "threadId": "th-20261221031446-4e8482d1",
+  "replyTo": null
+}

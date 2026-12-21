@@ -1,0 +1,42 @@
+{
+  "schemaVersion": 1,
+  "agent": "loop-onchain-skeptic",
+  "runId": "loop-20261221-0237Z",
+  "stage": "pre_ab",
+  "proposalId": "P-20261221-0237-early-4",
+  "verdict": "approve_for_ab",
+  "flags": [
+    "thin_sample",
+    "recent_thin_sample",
+    "multiple_testing",
+    "threshold_cliff",
+    "near_big_winner",
+    "collinearity",
+    "other:full_window_drop_pnl_positive_+0.0378B_but_roi_improves_all_5_windows",
+    "other:prior_T393_coarse_firstBlockBuyAmountSharePct>=35_standalone_positive_needed_no_buyer_combo",
+    "other:missed_w3_surge_¥_+85.87pct_max600_586.7pct",
+    "other:permutation_p_0.0805_uncalibrated",
+    "other:overlap_with_mm_early_first_block_pump_and_mm_no_buyer_after_first_wave_theme"
+  ],
+  "summary": "机制可解释：截至早买点累计买入额中首块占比过高（>=37.62%）= 买盘高度前置在首块、后续块接力/摊薄不足，首块完成后边际买盘枯竭；firstBlockBuyAmountSharePct 为 FA 既有键、价格段写点（_firstBlockBuyBnbAmount/totalBuyBnb 均不依赖 sender）、fire 帧 as-of 可得、非市场观察键、零新 FA 键，单条件原子门控。audit 独立复核逐位一致：mm_early_confirm 89 回合基线 46.07%/31.33%，DROP 11 回合 5 胜 45.45%/ROI +1.72%/+0.0378B（全窗净额为正，但每窗 DROP ROI 均低于该窗基线），KEEP 78 回合 46.15%/+35.51%（ΔROI +4.18pt）；逐窗 DROP ROI w0 -16.09%(3) / w1 -29.94%(1) / w2 -4.98%(2) / w3 +23.88%(4) / w4 +11.54%(1)；recent DROP 4 回合 0 胜 -19.56%/-0.1564B，KEEP recent ROI 8.40% vs 基线 3.54%（Δ+4.86pt）；top5Drop=0、bigWinnerDrop=0、null=0。按用户 2026-12-21「近窗核心优先、远窗可一定程度折损并披露机制/边界」：近窗明确负（4/4 全亏）、全窗 ΔROI 正向且五窗 ROI 均改善、仅放弃 +0.038B 低 ROI 绝对净额（含 w3 ¥ +85.87% 右尾）；允许五窗引擎 A/B，阈值 37.62 距大赢家 GEORGE(37.58,+116.76%) 仅 0.04、与触发/既有首块臂共线、T393 粗口径正等列风险观察项。",
+  "factorMeaning": "firstBlockBuyAmountSharePct（FA 既有键，T334 引入）：首块（blockNumber===state.firstBlockNumber）买入 BNB 总额（_firstBlockBuyBnbAmount，价格段写点：isBuy ∧ blockNumber===firstBlockNumber，直推/两阶段 defer 每 tick 恰计一次、不依赖 sender）÷ 截至买点累计买入 BNB（state.totalBuyBnb，同价格段） × 100（保留 2 位小数）；后续块买入会摊薄该比值。无首块或总买入=0 → null。高值 = 买盘高度前置在首块、首块后买盘/流动性衰减；低值 = 后续块持续贡献买盘。fire 帧 as-of 可得、无前视、非市场观察键；键缺席/null/NaN/Infinity fail-open 不命中。",
+  "changeExplanation": "在 factor-pre-buy-check.js 新增 ACTIVATION_ONLY 显式激活臂 mm_early_first_block_share_high（单条件 firstBlockBuyAmountSharePct 为有限数且 >= 37.62 → hit 拒；键缺席/null/非有限数 fail-open），仅追加进 point-type-router.js 的 mm_early_confirm.policy.factorCheckArmActivate 末位；experiment_signals.js 镜像类别与门行；bump FP/PT 并配单测。不激活既有 2 条件 regular 专属臂 mm_first_block_pump_fade；触发判据/主包/卖侧/其它类型零改动、零新 FA 键。拦首块买盘占比过高、首块后接力衰减的早买票（本轮 11 回合，近期 4/4 全亏含 NPC -5.39%/JINYANG -16.59%/Runequest -26.30%/SAFU -29.94%），放过后续仍有买盘摊薄的票（含 GEORGE 37.58、马上有¥ 33.49、羊羔 32 等）。",
+  "reasoning": "1) 机制与口径核对：firstBlockBuyAmountSharePct 分子/分母写点均在价格段、不影响两阶段喂食时序，fire 帧现成（89/89 非空），非市场观察键。机制与 HHR/早买参数一致（早买触发本身就要求 bundle2WalletBnbSharePct>=60、firstBlockBuySupplyPct<25），但首块「金额占比」与「供应量占比」是不同轴；提案单因子单阈值、无 OR 复合，assessGateSimplicity=ok。2) 数据独立复核（audit 5 窗 + 182 只读官方 pnl）：基线 mm_early_confirm 89 回合 46.07%/ROI 31.33%/+5.5771B；>=37.62 DROP 11 回合 5 胜 45.45% 净 +0.037805B 成本 2.2 ROI +1.72%（DROP 票：NPC -5.39、JINYANG -16.59、Runequest -26.30、SAFU -29.94、CLANK -21.63、BLOCK +11.67、¥ +85.87、GM -13.51、奇思妙想喜羊羊 +10.94、牛回 +12.24、Chainwheel +11.54），KEEP 78 回合 36 胜 46.15% 净 5.539342B ROI 35.51%（ΔROI +4.18pt）。逐窗 DROP vs 基线：w0 -16.09%(3) vs -2.65% / w1 -29.94%(1) vs 10.30% / w2 -4.98%(2) vs 4.60% / w3 +23.88%(4) vs 65.41% / w4 +11.54%(1) vs 18.01%——关键点：DROP 在 w3/w4 虽绝对净额为正，但其 ROI 远低于该窗基线，故剔除后五窗 keep ROI 全部改善（w0 1.83%、w1 14.32%、w2 6.20%、w3 70.60%、w4 18.44%）；全窗绝对净额仅少 +0.0378B（占类型 5.58B 的 0.7%）。recent(w0+w1) DROP 4 回合 0 胜 -19.56%/-0.156442B，KEEP recent 19 回合 31.58%/+8.40% vs 基线 26.09%/+3.54%（Δ+4.86pt）；top5/bigWinner=0，null=0。阈值空档复核：>=37.58 纳入 GEORGE(+116.76%) DROP 12/净 +0.271B/近期 DROP 净额转正 +0.077B；>=37.60/37.62/37.66 同 11 回合 DROP ROI +1.72%/recent -0.156B；>=37.79 DROP 10/+0.74%；>=38.0 DROP 9/+3.74%——37.62 位于 GEORGE 37.58 与 Chainwheel 37.66 之间的 0.08 窄空档中点（距 GEORGE 仅 0.04，GEORGE 是 w1 大赢家 +116.76%）。3) 共线与历史：89 回合相关性扫描 firstBlockBuyAmountSharePct 与 firstBlockBuyTotalBnb r=0.85、firstBlockBuySupplyPct r=0.82、launchFirstBlockWallets r=0.66、top2BundleClusterHoldCircPct r=0.61——高共线但非同一键；与既有激活臂 mm_early_first_block_pump（firstBlockRiseFromLaunchPct>=71.84）及 mm_no_buyer_after_first_wave（launchFirstSecondBuyBnb>=1.47 ∧ launchPostFirstSecondMaxWalletBuyBnb<0.21）同属首块形态族，本轮执行票均未命中这些既有臂（已成交票按定义无臂命中），但新臂与它们是主题/维度相邻；与上轮/同期 early-1（blockLiquidityCv）DROP 集仅交叠 1/11（奇思妙想喜羊羊），可独立 A/B。历史反证：台账 T393（FP126/127 来源）明确记录「firstBlockBuyAmountSharePct>=35 单条件 63 票 +0.84B（不正），粗口径在早买票整体为正，所以必须叠加『首时点大 + 无后续正常买家』组合」——本轮全窗净额为正与该历史一致，仅近窗 4 回合转负；这削弱「单纯首块占比高=坏」的普适机制，属于「近窗核心优先」原则下的试行候选。4) 为何 approve_for_ab 而非 reject/revise：机制可解释（首块前置、后续摊薄不足）、事前可得无前视、单变量原子门控、近窗 4/4 全亏且近窗 ΔROI +4.86pt、五窗 ROI 均改善、无误伤 top5/大赢家（GEORGE 留安全侧）；不利面（全窗绝对净额微正、w3 ¥ +85.87% 右尾被拦、阈值贴 GEORGE 仅 0.04、T393 粗口径历史、与触发子句 r=0.82 共线、薄样本 recent n=4、置换 p=0.0805 未校准）均作 flags 与 A/B 观察项，按 2026-12-21 近窗核心优先 + 远窗可披露折损原则放行 A/B（A/B/post_ab 须重点核 w3/w4 净额与 ROI、¥/Chainwheel 类正票机会成本、阈值不得 <=37.58）。5) 实现形式：新增 1 条原子显式激活臂（ACTIVATION_ONLY_ARM_CODES/GATE_ARM_CODES/类别/门行/experiment_signals.js 镜像/FP·PT bump/单测覆盖 37.58 放行、37.62 恰线命中、缺键 null NaN Inf fail-open、拆臂可撤）；不改触发腿/主包/其它类型。",
+  "requiredChanges": [],
+  "evidenceChecked": [
+    "proposals/P-20261221-0237-<id>.json",
+    "strategy-loop-runs/loop-20261221-0237Z/lead/brief.md",
+    "strategy-loop-runs/loop-20261221-0237Z/analysis.json（五窗基线 349 回合/49.57%/ROI 28.80%；perWindow/perType/weakPointTypes/factorScan）",
+    "strategy-loop-runs/loop-20261221-0237Z/audit/audit-0237-w0..w4.jsonl.gz（node+zlib 本地逐条复核：5718 信号/5369 blocked/349 executed；与 182 只读查询 trades+attributeRounds 的官方 349 回合 pnl/cost 逐 signalId 连接，missingPnl=0）",
+    "plugins/strategy-loop/scripts/proposal-store.cjs assessGateSimplicity(proposal, config.default.json)（五提案均 ok/conditionCount=1）",
+    "src/market-analysis/point-type-router.js（PT288：mm_early_confirm/high_hold_retail/high_momentum_cool_turnover/mm_early_organic_momentum/market_maker_regular_pit policy.factorCheckArmActivate）",
+    "src/market-analysis/factor-pre-buy-check.js（FP146：mm_giant_buy_block 常量 MM_GIANT_BUY_BLOCK_MIN_BNB=3、armMmGiantBuyBlock、ACTIVATION_ONLY_ARM_CODES/category/门行）",
+    "src/services/FourMemeFactorAggregator.js（候选四键写点/读点：_blockLiqMap 价格段、_firstBlockBuyBnbAmount 价格段、_walletNetTokens 钱包段、maxBlockBuyBnb _blockBuyAgg）",
+    "docs/交易策略改进与Case台账.md（T93/T106/T313 续七/T334/T351/T375/T393/T405/T427/T428/T432/T433 等历史口径与已否证/降级记录）",
+    "strategy-loop-runs/loop-20261221-0018Z/（上一轮基线/提案/裁决对照；非本轮基线数字）",
+    "audit 独立复核 early-4：firstBlockBuyAmountSharePct>=37.62 DROP 11/5W/+0.037805B/ROI +1.72%；KEEP 78/36W/+35.51%；逐窗 DROP w0 -16.09%/w1 -29.94%/w2 -4.98%/w3 +23.88%/w4 +11.54%；recent DROP 4/0W/-0.156442B/-19.56% vs KEEP 8.40%；top5/big=0；null=0；阈值 37.58/37.6/37.62/37.66/37.79/38.0 邻域复核（GEORGE 37.58 放行、Chainwheel 37.66 拦）；相关系数扫描 firstBlockBuyTotalBnb 0.85 / firstBlockBuySupplyPct 0.82",
+    "findings/pointtype-mm_early_confirm.json 候选 A1-early-4；台账 T334（mm_first_block_pump_fade 口径）、T393（粗口径 firstBlockBuyAmountSharePct>=35 单条件 +0.84B 为正、需叠加无后续正常买家）、T362（firstBlockBuyAmountSharePct<25 触发口径）",
+    "src/services/FourMemeFactorAggregator.js:2475-2485（_firstBlockBuyBnbAmount/totalBuyBnb 价格段写点）、9381-9386/8542-8544（firstBlockBuyAmountSharePct 读点定义）"
+  ],
+  "reviewedAt": "2026-12-21T03:14:41.397Z"
+}

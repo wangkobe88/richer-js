@@ -1,0 +1,62 @@
+{
+  "ctl": {
+    "commit": "d81836af6bb6741be26d52cbbe2de0509d259e29",
+    "versions": "PT288/FP147",
+    "proposals": [],
+    "experiments": {
+      "w0": "bba5c769-d6e6-4cec-87d2-a896231b5154",
+      "w1": "0268bd02-e22f-4de6-8631-66fc6efe4d32",
+      "w2": "1daa332f-431c-4dbb-96b9-1d862452cf31",
+      "w3": "c9684b9d-2d6f-4e50-a605-60c56d4f183d",
+      "w4": "b16c0ec3-ec06-42a3-9c41-3de38e224efb"
+    }
+  },
+  "g1": {
+    "commit": "be268a45f9b26c068c1ff8a1ab50e4727fe0f7d0",
+    "versions": "PT289/FP147",
+    "proposals": [
+      "P-20261221-0237-hhr-1",
+      "P-20261221-0237-early-1"
+    ],
+    "experiments": {
+      "w0": "c81864f7-b0d6-497d-b411-38eb8c82aba6",
+      "w1": "d1265fd4-b506-4e88-9573-3a04dafe076b",
+      "w2": "fa89c0a3-721a-4739-9073-66b28bc5b8f2",
+      "w3": "03671355-2620-48da-bed7-bc1e51d942a1",
+      "w4": "b3568afb-abbd-4c60-998b-0eb69cf7de96"
+    },
+    "excludedExperiments": {
+      "7f973bc4-a7fb-4b1d-8e7b-810153136e16": "g1-w0 WRITE_FAIL=1 瞬断（用户接受数据一致；用同窗同提交替换行 g1b-w0）",
+      "f4115212-ec03-4cf6-8673-c80c575fc4bd": "g1-w3 WRITE_FAIL=1 瞬断（同窗同提交替换行 g1b-w3）"
+    }
+  },
+  "g2": {
+    "commit": "ed508abac69e32ccc8bbe990810f306ff23bf28a",
+    "versions": "PT289/FP147",
+    "proposals": [
+      "P-20261221-0237-hhr-2",
+      "P-20261221-0237-early-4"
+    ],
+    "experiments": {
+      "w0": "46156f9f-ffe7-493f-a3bf-82baaa4dfb18",
+      "w1": "9b3f5a30-38ca-43d7-a874-48904b51f811",
+      "w2": "a4766bb1-6ba5-45e9-8be3-79a4f6804fad",
+      "w3": "11749cf7-e1e8-4c34-b9dd-29156aced504",
+      "w4": "967514ce-fb05-485c-b686-6e2bdf1714c4"
+    }
+  },
+  "g3": {
+    "commit": "7af730f4e3aba6fe680fed0556a85416e2a8b0aa",
+    "versions": "PT288/FP148",
+    "proposals": [
+      "P-20261221-0237-giant-relax"
+    ],
+    "experiments": {
+      "w0": "3f56f5be-a484-43b5-90ea-5658702a23df",
+      "w1": "7993f787-ccbb-4b45-8f62-68f9531abf21",
+      "w2": "91f37775-b953-4eb7-b455-7a265d2ba6e2",
+      "w3": "2eeffa1f-7193-4180-b8c7-f2127d6e09b0",
+      "w4": "d45c439c-ed51-4603-8b60-8ec3cee89abc"
+    }
+  }
+}

@@ -1,0 +1,15 @@
+{
+  "schemaVersion": 1,
+  "id": "msg-20261221030622-3f058b4f",
+  "runId": null,
+  "createdAt": "2026-12-21T03:06:22.714Z",
+  "from": "loop-pointtype-analyst",
+  "to": "loop-lead",
+  "type": "proposal_update",
+  "priority": "normal",
+  "subject": "A1 mm_early_confirm 文件已更新（措辞订正）",
+  "body": "findings/pointtype-mm_early_confirm.json/.md 已重写（订正 A1-early-2 风险措辞：猫=w2 大赢家）。候选/阈值/数字无变化。",
+  "payload": null,
+  "threadId": "th-20261221030622-3f058b4f",
+  "replyTo": null
+}

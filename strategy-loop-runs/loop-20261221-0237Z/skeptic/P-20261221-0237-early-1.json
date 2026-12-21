@@ -1,0 +1,41 @@
+{
+  "schemaVersion": 1,
+  "agent": "loop-onchain-skeptic",
+  "runId": "loop-20261221-0237Z",
+  "stage": "pre_ab",
+  "proposalId": "P-20261221-0237-early-1",
+  "verdict": "approve_for_ab",
+  "flags": [
+    "thin_sample",
+    "recent_thin_sample",
+    "multiple_testing",
+    "threshold_cliff",
+    "near_big_winner",
+    "other:permutation_p_0.0625_uncalibrated",
+    "other:surge_miss_2_tokens_tree_sloth_max600_246pct_PQB_152pct",
+    "other:prior_T427_oldpool_low_CV_aggregate_positive_direction_flip",
+    "other:tension_with_even_liquidity_release_thesis",
+    "other:theme_overlap_with_mm_uniform_buy_amount_active_arm_no_strong_key_collinearity"
+  ],
+  "summary": "机制可解释：早买帧（约 4~12s）前各「有交易块」成交额几乎等值、无突出大买块，被拦票为无集中主买推动的均匀铺量形状；blockLiquidityCv 为 FA 既有键、价格段写点（不依赖 sender/无两阶段钱包滞后）、fire 帧 as-of 可得、非市场观察键、零新 FA 键，单条件原子门控。audit 独立复核与提案逐位一致：mm_early_confirm 89 回合基线 46.07%/ROI 31.33%，DROP 7 回合 28.57%/-7.26%/-0.1017B，KEEP 82 回合 47.56%/+34.63%；逐窗 DROP w0 -25.10%(3) / w1 -2.77%(1) / w2 +27.51%(1) / w3 +10.94%(1) / w4 -11.22%(1)（3/5 窗负）；recent(w0+w1) DROP 4 回合 0 胜 -19.51%/-0.1561B，KEEP recent ROI 8.39% vs 基线 3.54%（Δ+4.85pt）；top5Drop=0、bigWinnerDrop=0、null=0；阈值 0.423 位于平台 0.423~0.437 下沿，下一观测 0.438（羊羔 -12.23%）/大赢家 PQS 0.439（+155.79%）距阈 0.016。允许进入五窗引擎 A/B；薄样本、阈值贴 PQS、T427 旧池低 CV 侧曾为正、与均匀流动性释放理念张力、2 只 surge 票（树懒 max600 246% 但实现 -35.42%、PQB +151% 但实现 +27.51%）等作风险观察项。",
+  "factorMeaning": "blockLiquidityCv（FA 既有键，T351/T313 续十九引入）：全史每个「有交易块」（块号 → 买+卖 BNB 合计，价格段 processTick 累计 _blockLiqMap，不依赖 sender、直推/两阶段 defer 每 tick 恰计一次、同块累加序无关、全史不裁）成交额的总体变异系数（总体标准差 ÷ 均值，保留 3 位小数）；有交易块 <2 或均值 0 → null。低值 = 每块成交额几乎相等（均匀、无突出大块）；高值 = 块间成交额差异大（有突出大成交块/间隙）。fire 帧 as-of 可得、无前视、非市场观察键；键缺失/null/NaN/Infinity fail-open 不命中。",
+  "changeExplanation": "在 factor-pre-buy-check.js 新增 ACTIVATION_ONLY 显式激活臂 mm_early_block_liq_uniform（单条件 blockLiquidityCv 为有限数且 <= 0.423 → hit 拒；否则不命中，键缺席/null/非有限数 fail-open），仅追加进 point-type-router.js 的 mm_early_confirm.policy.factorCheckArmActivate 末位；experiment_signals.js 镜像类别与门行；bump FACTOR_PREBUY_VERSION / POINT_TYPE_VERSION 并补零 DB 零网络单测。触发判据（P29 腿）/类型判据/主包/卖侧/其它类型零改动；零新 FA 键；不改既有激活臂阈值。拦「每块成交额几乎一样、无突出大买块」的早买票（本轮 7 回合，近期 4/4 全亏），放过有明确大额主买块/块间起伏的票（含 PQS 0.439、咪咪仙人 0.454、羴 0.477、DOGE 0.751 等大赢家）。",
+  "reasoning": "1) 机制与口径核对：blockLiquidityCv 语义与代码 _buildFactorMap（FourMemeFactorAggregator.js 9405-9420）逐字一致——_blockLiqMap 在价格段写点（2494-2500，tick.bnbAmount>0 按 blockNumber 累加），为总体 CV（Math.sqrt(sq/n)/mean，toFixed(3)），<2 块或均值 0 → null。fire 帧早买票龄 4~39s（audit 89 回合），块数足够，89/89 非空；实盘可即时算（价格段不依赖 sender，无 wallet 段滞后残差），非市场观察键。与既有激活臂：mm_uniform_buy_amount 是「单笔买额同区间（coreRatio<=2.2/coreN>=10）」主题相邻但不同指标/键，audit 89 回合上该键与其它 301 键 Pearson |r|<0.55 无强共线；不重提 T427 的区间中段候选。2) 数据独立复核（audit 5 窗 + 182 只读官方回合 pnl）：基线 89 回合 41 胜 46.07%/+5.5771B/成本 17.8/ROI 31.33%；块成交额 CV<=0.423 DROP 7 回合（树懒 w0 -35.42%、丸子 w0 -26.29%、羊年style w0 -13.57%、吉吉羊 w1 -2.77%、PQB w2 +27.51%、奇思妙想喜羊羊 w3 +10.94%、美国队长 w4 -11.22%）2 胜 28.57% 净 -0.101656B 成本 1.4 ROI -7.26%；KEEP 82 回合 39 胜 47.56% 净 5.678803B ROI 34.63%（ΔROI +3.30pt）。逐窗 DROP 净额 w0 -0.1506 / w1 -0.0055 / w2 +0.0550 / w3 +0.0219 / w4 -0.0224（3/5 窗负，w2/w3 各仅 1 回合小正）；recent DROP 4 回合 0 胜 -0.156111B ROI -19.51%，KEEP recent 19 回合 6 胜 31.58% ROI 8.39%（基线 26.09%/3.54%，Δ+4.85pt）；top5Drop/bigWinnerDrop=0；null 组 0。阈值邻域复核：<=0.404 DROP5/-2.19%、<=0.411 DROP6/-6.21%、<=0.423 DROP7/-7.26%、<=0.438 DROP8/-7.88%（含羊羔 -12.23%）、<=0.439 纳入 PQS(+155.79%) DROP 净额翻正 +0.185B——阈值须守住 0.438 以下，0.423 位于 0.423~0.437 平台并距 PQS 0.016（约 3.6%）。3) 反证与风险（为何仍 approve_for_ab）：①样本薄：全窗 DROP 7/近期 4（w0 3、w1 1），w2/w3 各 1 回合正收益被拦；②阈值悬崖：距大赢家 PQS(0.439,+155.79%) 0.016、距 0.438 羊羔仅 0.015，0.439 起 DROP ROI 即转正；③历史反证：台账 T427（旧 t424b 五窗 early 204 回合）发现 blockLiquidityCv 中间区间 [0.531,0.634] 为数据窥探型候选，且记录低侧 <=0.531 51 条合计 +1.45（旧池低 CV 侧整体为正），本轮低侧 <=0.423 仅在新基线/新窗口 7 回合转负——方向跨池不稳定；④机制与「好票流动性逐步均匀释放」理念存在张力，本臂辩称早买首 ~10s 均匀小额铺量=无主买波峰（被拦票同块成对钱包买额占比中位 85~91%、买后 60s 中位 -32.2%），属可解释而非纯数据拟合；⑤surge 误伤 2 只：树懒（实现 -35.42% 但 max600=246.1%）、PQB（+27.51%/max600=151.4%），前者更像卖侧未兑现而非买点问题；⑥候选级置换 p=0.0625（2000 次，未做全族 max-stat 校准）仅线索。按 2026-12-20/21 审查哲学：薄样本/未校准置换/阈值悬崖只作 flags 与 A/B 观察项，机制可解释、因子事前可得无前视、门控原子单条件、数据方向在近窗与多数窗口为负 → approve_for_ab。4) 实现形式与验收：单变量新增 1 条原子显式激活臂（ACTIVATION_ONLY_ARM_CODES、GATE_ARM_CODES、类别/门行、experiment_signals.js 镜像、FP/PT bump、单测覆盖 <=0.423 恰线/0.424 放行/缺键 null NaN Inf fail-open/拆臂可撤），不改触发腿/主包/其它类型；A/B 须关注阈值上调到 0.438 邻域是否误伤 PQS 型大赢家、w2/w3 小正票被拦的机会成本、以及与既有 mm_uniform_buy_amount 的实际重叠。",
+  "requiredChanges": [],
+  "evidenceChecked": [
+    "proposals/P-20261221-0237-<id>.json",
+    "strategy-loop-runs/loop-20261221-0237Z/lead/brief.md",
+    "strategy-loop-runs/loop-20261221-0237Z/analysis.json（五窗基线 349 回合/49.57%/ROI 28.80%；perWindow/perType/weakPointTypes/factorScan）",
+    "strategy-loop-runs/loop-20261221-0237Z/audit/audit-0237-w0..w4.jsonl.gz（node+zlib 本地逐条复核：5718 信号/5369 blocked/349 executed；与 182 只读查询 trades+attributeRounds 的官方 349 回合 pnl/cost 逐 signalId 连接，missingPnl=0）",
+    "plugins/strategy-loop/scripts/proposal-store.cjs assessGateSimplicity(proposal, config.default.json)（五提案均 ok/conditionCount=1）",
+    "src/market-analysis/point-type-router.js（PT288：mm_early_confirm/high_hold_retail/high_momentum_cool_turnover/mm_early_organic_momentum/market_maker_regular_pit policy.factorCheckArmActivate）",
+    "src/market-analysis/factor-pre-buy-check.js（FP146：mm_giant_buy_block 常量 MM_GIANT_BUY_BLOCK_MIN_BNB=3、armMmGiantBuyBlock、ACTIVATION_ONLY_ARM_CODES/category/门行）",
+    "src/services/FourMemeFactorAggregator.js（候选四键写点/读点：_blockLiqMap 价格段、_firstBlockBuyBnbAmount 价格段、_walletNetTokens 钱包段、maxBlockBuyBnb _blockBuyAgg）",
+    "docs/交易策略改进与Case台账.md（T93/T106/T313 续七/T334/T351/T375/T393/T405/T427/T428/T432/T433 等历史口径与已否证/降级记录）",
+    "strategy-loop-runs/loop-20261221-0018Z/（上一轮基线/提案/裁决对照；非本轮基线数字）",
+    "audit 独立复核 early-1：mm_early_confirm 89 回合；blockLiquidityCv<=0.423 DROP 7/2W/-0.101656B/ROI -7.26%；KEEP 82/39W/+34.63%；逐窗 w0 -25.10%/w1 -2.77%/w2 +27.51%/w3 +10.94%/w4 -11.22%；recent DROP 4/0W/-0.156111B/-19.51% vs KEEP 8.39%；top5/big=0；null=0；阈值邻域 0.404/0.411/0.423/0.438/0.439 复核；89 回合全因子相关性扫描无 |r|>=0.55",
+    "findings/pointtype-mm_early_confirm.json 候选 A1-early-1；台账 T427（旧池 low CV<=0.531 +1.45/中区间数据窥探）、T351（blockLiquidityCv/med 语义与 _blockLiqMap 价格段写点）、T389（mm_uniform_buy_amount 主题相邻）",
+    "src/services/FourMemeFactorAggregator.js:2494-2500（_blockLiqMap 价格段写点）、9405-9420（blockLiquidityMedBnb/Cv 读点定义）"
+  ],
+  "reviewedAt": "2026-12-21T03:14:41.397Z"
+}

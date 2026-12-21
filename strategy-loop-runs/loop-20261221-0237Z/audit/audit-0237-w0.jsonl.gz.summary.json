@@ -1,0 +1,31 @@
+{
+ "exp": "863b0af9-95b0-40fb-9376-0d7a24073257",
+ "cacheDir": "/home/ubuntu/richer-js-loop-0237/data/tick-cache/backtest/win-20261219t020000000z_20261221t020000000z",
+ "cacheRows": 490830,
+ "signals": 683,
+ "executed": 44,
+ "execTokens": 44,
+ "rounds": 44,
+ "sumPnl": 0.586163,
+ "unmatchedBuy": 0,
+ "unmatchedRounds": 0,
+ "sigIdMismatch": 0,
+ "noTick": 0,
+ "stale": 0,
+ "execNoPnl": 0,
+ "asis": {
+  "verified": 661,
+  "mismatch": 11,
+  "prune_suspect": 11
+ },
+ "firePriceRatio": {
+  "n": 42,
+  "p5": "1.0000",
+  "p25": "1.0000",
+  "p50": "1.0000",
+  "p75": "1.0000",
+  "p95": "1.0000",
+  "nearMedianPct": 100
+ },
+ "at": "2026-12-21T02:50:27.249Z"
+}

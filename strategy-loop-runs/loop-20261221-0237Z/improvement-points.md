@@ -1,0 +1,21 @@
+# 改进点最终结论表 · loop-20261221-0237Z
+
+| 提案/候选 | 来源 | 类型 | 目标 | 改法/条件 | 业务理解 | 数据支持 | 验证结果 | 最终结论 |
+|---|---|---|---|---|---|---|---|---|
+| P-20261221-0237-early-1 | A1/A2 A1-early-1 | gate_arm | mm_early_confirm | mm_early_block_liq_uniform: blockLiquidityCv <= 0.423 | 早买确认前各块成交额几乎等量/无主导启动峰=机械匀速铺量 | 五窗 A/B G1: early ROI 31.33→34.63%(+3.30pt), recent 3.54→8.39%, n 89→82; 零spillover | G1 combo A/B + post_ab approve_land | **landed** |
+| P-20261221-0237-hhr-1 | A1/A2 P-20261221-0237-hhr-1 | gate_arm | high_hold_retail | high_hold_sybil_cluster_overhang: sybilClusterHolderCircPct >= 18.8 | 高位站住但流通盘近1/5由Sybil协同簇持有=高位派发悬顶 | 五窗 A/B G1: HHR ROI 30.29→35.33%(+5.04pt), recent 8.21→14.30%, n 72→62; 零spillover | G1 combo A/B + post_ab approve_land | **landed** |
+| P-20261221-0237-giant-relax | A1/A2 A2-0237-2 | criterion_change | all | mm_giant_buy_block: maxBlockBuyBnb >= 3.2（原 3） | 3.0~3.2B边界巨块并非4~5B级巨鲸墙，误放行近窗赢家 | G3: overall ΔROI +0.59pt / +0.5850B, w0 6.66→10.19%, w1 23.76→25.03%, recent +2.24pt 2/2, w2~w4一致; 释出 HMC+2/+0.6556B, organic+1/−0.0706B | G3 single A/B + post_ab approve_land | **landed** |
+| P-20261221-0237-hhr-2 | A1/A2 P-20261221-0237-hhr-2 | gate_arm | high_hold_retail | high_hold_block_liquidity_heavy: blockLiquidityMedBnb >= 0.1988 | 小盘高位每块成交额中位≥0.2B=高频倒手/派发而非安静承接 | G2: HHR ROI 30.29→34.24%(+3.95pt), recent 8.21→13.02%, 净+0.0895B, 本臂零spillover; 但同组 early-4 拖累 combo 整体净额 -0.0302B / w0 8.97%<10% | G2 combo A/B + post_ab approve_land（未落定，下轮拆出单臂复验） | **ab_done** |
+| P-20261221-0237-early-4 | A1/A2 A1-early-4 | gate_arm | mm_early_confirm | mm_early_first_block_share_high: firstBlockBuyAmountSharePct >= 37.62 | 首块买盘前置占比过高=后续买盘摊薄不足/衰减 | G2: early ROI 31.33→35.51%(+4.18pt), recent 3.54→8.40%, 但目标净额 -0.0378B；spillover -0.0819B 全部归因本臂，合计绝对 -0.1197B；w0 8.97%<10% | G2 combo A/B + post_ab approve_land + requires_user_tradeoff_decision（未落定，交 Boss 取舍） | **ab_done** |
+| A1-early-2 | tighten | gate_arm | mm_early_confirm | mm_early_buy_volume_ex_sybil_thin: buyVolumeBnbExSybil <= 1.9806 | 剔除Sybil簇后的真实外部买盘过薄 | 全窗 DROP 8/0% ROI -15.46%, recent 2/0% -16.47%; 阈值平台仅0.0085、距猫0.0081悬崖 | 未 A/B（A1 candidate，backlog） | **backlog** |
+| A1-early-3 | tighten | gate_arm | mm_early_confirm | mm_early_slow_after_first_big_buy: tradesPerSecSinceFirstBigBuy05 <= 1.705 | 首个较大买入块后成交节奏已变慢 | 全窗 DROP 6/ROI -5.87%, recent 3/0% -12.56%, 含1小赢, null4回合fail-open | 未 A/B（backlog） | **backlog** |
+| A1-early-5 | tighten | gate_arm | mm_early_confirm | mm_early_flat_block_rise: maxBlockRisePct <= 10.41 | 全史从未出现像样单块拉升=无启动动能 | 全窗 DROP 8/ROI -8.23%, recent DROP 含小牛+17.82、w1正 | 未 A/B（backlog） | **backlog** |
+| A2-0237-1 | injury_relax | criterion_change | mm_early_confirm | mm_early_holders_crowded: holdersExDust >= 31（原 24） | 24~30钱包段是健康分散扩散 | 释放5条 hyp+0.716B 80%胜, 但近窗仅2条 -1.33%、w1无释放、收益集中w2/w3 | 未 A/B（上轮 early-relax-2 重复，backlog） | **backlog** |
+| A2-0237-3 | injury_relax | criterion_change | mm_early_confirm | mm_early_high_ath: athVsFloorPct>=150 AND (tokenAgeSec IS NULL OR tokenAgeSec<6) | tokenAgeSec>=6已跨早期尖峰 | 释放4全胜 hyp+1.608B 但 SHEEP单票占80%、n=4极薄、多重检验风险高 | 未 A/B（backlog） | **backlog** |
+| P-20261221-0237-hhr-3 | tighten | gate_arm | high_hold_retail | high_hold_20blk_bleed: tradedBlkChg20Pct <= -8.0 | 最近20个有交易块已跌≥8%=高位站住结构已破 | 全窗 DROP 6/0% -16.70%, recent 仅2回合(w0) | 未 A/B（backlog） | **backlog** |
+| P-20261221-0237-hhr-4 | tighten | gate_arm | high_hold_retail | high_hold_never_shaken_out: max10sDropPct <= 9.15 | 全史从未出现≥9%10秒急跌=未经抛压测试的脆弱高位 | 全窗 DROP 8/ROI -2.19%, 含3小赢, 近期3回合全w0 | 未 A/B（backlog） | **backlog** |
+| P-20261221-0237-hhr-5 | tighten | gate_arm | high_hold_retail | high_hold_bundle4_large_per_wallet: bundle4WalletPerWalletMedianBnb >= 0.1238 | ≥4钱包同块捆绑块每钱包买额中位≥0.1238=组织化大额资金维持高位 | 全窗 DROP 17/ROI -2.60%, 近期8条混合/w1DROP桶正/阈值带极窄/null16.7% | 未 A/B（backlog） | **backlog** |
+| A2-HHR-0237-1 | injury_relax | criterion_change | high_hold_retail | high_hold_thin_roundtrip: crossWalletExactSellCount >= 7（原 2） | 放宽极重跨地址同额配对卖单门槛 | 释放11条 hyp+0.3192B/5窗正/recent 5条+0.0743B，但3条在已成交token、抗作弊臂放宽须谨慎 | 未 A/B（backlog） | **backlog** |
+| A2-HHR-0237-2 | injury_relax | criterion_change | high_hold_retail | high_hold_thin_roundtrip: actAvgTradeBnb/marketAvgTradeBnb10m <= 0.2（原 0.3） | 放宽极微单笔均门槛 | 释放4全胜 hyp+0.2236B 但仅3 token、近期1条、空档窄；与上条互斥 | 未 A/B（backlog） | **backlog** |
+
+详见 `report.md`、`proposals/`、`ab/`、`skeptic/`、`findings/`。

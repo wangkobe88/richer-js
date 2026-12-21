@@ -1,0 +1,24 @@
+{
+  "schemaVersion": 1,
+  "id": "msg-20261221044738-d087fc61",
+  "runId": null,
+  "createdAt": "2026-12-21T04:47:38.548Z",
+  "from": "loop-lead",
+  "to": "loop-onchain-skeptic",
+  "type": "review_request",
+  "priority": "normal",
+  "subject": "post_ab 终审 5 提案",
+  "body": "请按 loop-onchain-skeptic playbook 做 post_ab 审查（检查分支 diff 单变量、ab/<id>.json、完整性、perPointType、spillover、近窗）；输出 skeptic/<id>-post.json 与 post-ab-summary.json/.md",
+  "payload": {
+    "stage": "post_ab",
+    "proposalIds": [
+      "P-20261221-0237-early-1",
+      "P-20261221-0237-early-4",
+      "P-20261221-0237-hhr-1",
+      "P-20261221-0237-hhr-2",
+      "P-20261221-0237-giant-relax"
+    ]
+  },
+  "threadId": "th-20261221044738-d087fc61",
+  "replyTo": null
+}

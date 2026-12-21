@@ -1,0 +1,40 @@
+{
+  "schemaVersion": 1,
+  "agent": "loop-onchain-skeptic",
+  "runId": "loop-20261221-0237Z",
+  "stage": "post_ab",
+  "proposalId": "P-20261221-0237-giant-relax",
+  "verdict": "approve_land",
+  "flags": [
+    "thin_sample",
+    "recent_thin_sample",
+    "multiple_testing",
+    "threshold_cliff",
+    "near_big_winner",
+    "other:threshold_3.2_only_0.0118_0.37pct_above_released_max_美祥善_3.1882_and_global_hit_distribution_dense_3.004_3.873",
+    "other:shared_arm_global_relax_released_only_high_momentum_2_mm_early_organic_1",
+    "other:weak_target_mm_early_confirm_direct_release_0",
+    "other:n3_two_winners_+0.6556B_one_loser_-0.0706B_tail_dependent",
+    "other:overall_deltaRoi_0.59_below_minDeltaRoiPt_1_recent_branch_applies",
+    "other:far_windows_w2_w3_w4_identical_zero_degradation",
+    "other:prior_G-P-20261220-1_3to5_rejected_old5w_narrower_3to3.2_new_evidence",
+    "other:combined_with_G1_FP148_PT289_not_jointly_AB_tested",
+    "other:graduation_miss_proxy_only"
+  ],
+  "summary": "G3 单臂五窗 A/B 全门槛通过（352 回合 / 49.72% / ROI 29.39% / +20.6885B，ΔROI +0.59pt、Δ胜率 +0.15pt、净额 +0.5850B、放量 +0.86%）。近窗核心：w0 6.66→10.19%（+3.53pt，达 ≥10% KPI）、w1 23.76→25.03%（+1.27pt）、recent +2.24pt 2/2、recent 净额 +0.5850B；远窗 w2/w3/w4 与 ctl 逐位一致（零退化）；top5/big/毕业 0；完整性全 0。实现仅 MM_GIANT_BUY_BLOCK_MIN_BNB 3→3.2 + FP147→FP148 + 测试同步，PT288/主包/触发腿/policy/其它臂零改动、零新 FA 键；无前视/无夹带。实际释出仅 3 票（查库逐票确认：活出个羊 w0 high_momentum_cool_turnover +0.3306B、美祥善 w1 同类型 +0.3251B、Pampuh w1 mm_early_organic_momentum −0.0706B，净 +0.5851B 与整体 Δ 逐位吻合）；目标弱类型 mm_early_confirm 直接释出 0。整体 ΔROI 0.59pt < minDeltaRoiPt 1，但 config/decide.cjs 在 recent 窗口存在时走近期分支（recent ≥1 且 2/2 改善、maxDrop 0、远窗 Δ0），故 autoDecision 全过；无单窗反证，按近窗核心原则 approve_land（风险：n=3 薄、2 赢 1 亏、阈值贴释出最大 3.1882 0.37%、非目标类型受益、与 G1 联合未测）。",
+  "factorMeaning": "maxBlockBuyBnb 为 FA 既有键：全史单个区块买入总额最大值（BNB），fire 帧 as-of 可得、非市场观察键、零新 FA 键。3.0~3.2 B 属「刚过线」边界块，4~5 B 级才是典型巨鲸单块。mm_giant_buy_block 为共享显式激活臂（原阈 >=3：单块买入额 >=3 BNB 判为组织性巨块拉盘），由 mm_early_confirm / high_momentum_cool_turnover / mm_early_organic_momentum / market_maker_regular_pit 四个类型 policy 激活；阈值变更全局生效。",
+  "changeExplanation": "src/market-analysis/factor-pre-buy-check.js 仅改 MM_GIANT_BUY_BLOCK_MIN_BNB 3→3.2（armMmGiantBuyBlock 判据 maxBlockBuyBnb >= 3.2；null/非有限 fail-open 不变）+ FP147→FP148 + 注释留痕；不激活任何新臂、不改 policy/主包 v175/触发腿/卖侧/其它臂。仅放行 3.0~3.2 B 边界巨块，保留 >=3.2 B 巨块拦截（如 4.97B EMPEROR / 4.98B BNBMAS 仍拦）。测试同步 _test_mm_giant_buy_block_arm.cjs 恰线/门行断言（3.2 hit / 3.19 miss / 3.0 miss / 满额 fail-open），新增 _test_loop0237_giant_relax.cjs（6 项：版本/恰线/门行/真 policy 接线/源码锁）。",
+  "reasoning": "1) 实现与单变量核对：git diff d81836af→7af730f4 生产源仅 factor-pre-buy-check.js 3 行（FP148 注释/版本行 + 常量 3→3.2 + arm 注释），PT288 不变、无其它 src/脚本改动；其余 59 个改动文件均为测试（版本/常量/门行断言更新 + 新增 _test_loop0237_giant_relax.cjs 与 _test_mm_giant_buy_block_arm.cjs 边界更新），无夹带、无削弱、无 FA/主包/策略定义改动。base-arms 4 条新臂在 G3 均未激活（新单测 A1 断言）。\n2) 完整性独立复核：remote 182 日志 ctl/g3 10 实验 ERROR=0/WF=0/GE=0、版本 PT288/FP147（ctl）vs PT288/FP148（g3）匹配、收益统计已写入；funnel unmatchedBuyTrades=0/unmatchedRounds=0/officialErrors=0/mismatchTokens=0；top5Miss=0、bigWinnerMiss=0、graduationMiss=0（代理）。\n3) A/B 结果与近窗核心：ctl 349/49.57%/ROI 28.80%/+20.103469B → G3 352/49.72%/29.39%/+20.688507B；ΔROI +0.59pt、Δ胜率 +0.15pt、Δ净额 +0.585038B、volumeDropPct −0.86%（放量 n +3）。逐窗：w0 44→45 回、胜率 43.18→44.44%、ROI 6.66→10.19%（+3.53pt，达 ≥10% KPI）、pnl 0.586163→0.916718（+0.330555B）；w1 61→63 回、44.26→44.44%、ROI 23.76→25.03%（+1.27pt）、pnl 2.898965→3.153448（+0.254483B）；w2 80→80、w3 95→95、w4 69→69 全部逐位一致（Δ0）。recent 105→108 回、胜 46→48、胜率 43.81→44.44%（+0.63pt）、ROI 16.60→18.84%（+2.24pt）、净额 3.485128→4.070166（+0.585038B），2/2 改善、maxWindowRoiDropPt=0；far windows Δ0（过 maxFarWindowRoiDropPt=6 / farAvg>=−4）。\n4) 逐类型与逐票复核（remote 查库）：实际交易变化仅 3 票（无被删票、无其它变化）：活出个羊（w0，high_momentum_cool_turnover，+0.3306B，ROI 325% 级）、美祥善（w1，high_momentum_cool_turnover，+0.3251B）、Pampuh（w1，mm_early_organic_momentum，−0.0706B）；high_momentum_cool_turnover 31→33 回、胜率 51.61→54.55%、ROI 19.74→28.48%（+8.74pt）、净 +0.655616B；mm_early_organic_momentum 120→121 回、胜率 44.17→43.80%、ROI 18.62→18.17%（−0.45pt）、净 −0.070578B；mm_early_confirm / market_maker_regular_pit / high_hold_retail / late / rhythm 逐位一致。3 票净 +0.5851B 与整体 Δ +0.585038B 逐位吻合；与静态 releaseByType{HMC:2, organic:1}、releaseByWindow{w0:1,w1:2} 完全一致。\n5) 规则适用（overall ΔROI 0.59pt < minDeltaRoiPt 1 如何裁定）：plugins/strategy-loop/scripts/decide.cjs 在存在 recent 窗口（w0/w1）时启用近期分支，只检查 recent_delta_roi_positive(>=1)、recent_windows_improved(>=2)、recent_no_collapse(<=1.5)、recent_delta_winrate_non_negative、far_no_collapse(<=6)、far_avg_not_too_bad(>=-4)；overall 的 minDeltaRoiPt=1 仅在无近期窗口的兼容旧口径分支。G3 recent +2.24pt≥1、2/2、maxDrop 0、recent 胜率 +0.63pt、far maxDrop 0、far avg 0，全部通过；且无单窗反证（w2/w3/w4 为 0 未退化，w0/w1 均正向），不触发上一轮经验记录的「ΔROI<1 且单窗反证 → requires_user_tradeoff_decision」条件。按 2026-12-21 近窗核心优先 + 放宽题接受近窗交易量更大的原则：G3 是放宽型动作，近窗释放 3 条/放量 +3 笔、近窗 ROI/胜率/净额均正向且不恶化、远窗零退化，故判 approve_land；按背景披露 overall ΔROI 低于 1pt 与 n=3 依赖。\n6) 风险与反证：n=3 极薄且结果依赖 2 个大赢家（+0.6556B vs 1 亏 −0.0706B；去掉任一赢家即转负）；阈值 3.2 仅高于释出最大 美祥善 3.1882 约 0.0118（0.37%），全体 blocked giant-hit 分布 3.004~3.873 密集无全局空档（sole 子集 3.1882→3.834 有空档，3.2/3.5 同释出 3 条）；shared arm 全局放宽但实际受益仅 high_momentum（+0.6556B）/organic（−0.0706B），本轮目标弱类型 mm_early_confirm 直接释出 0（其 27 条命中全被其它臂共拦）；静态 hyp 5 分钟收益非卖腿实现（但引擎 A/B 实现净 +0.585B 已实证，排除假想收益风险）；历史 G-P-20261220-1 3→5 旧五窗 ex-top2 −40.79% 被否，本行动 3→3.2 为窄档且有新五窗近窗证据（pre_ab 已核）；与 G1（PT289/FP147）若同时落定需合并为 FP148+PT289，联合增量未经单独 A/B（G1 不改 maxBlockBuyBnb 且 G3 释出 early_confirm 0，交互面小但须单列风险）；置换未做。以上均按审查哲学作 flags 与风险披露，不构成 reject/revise；approve_land。",
+  "requiredChanges": [],
+  "evidenceChecked": [
+    "strategy-loop-runs/loop-20261221-0237Z/proposals/P-20261221-0237-giant-relax.json（released/blocked/globalPool counterfactual、ledgerCheck、risks、ab）",
+    "strategy-loop-runs/loop-20261221-0237Z/ab/P-20261221-0237-giant-relax.json、g3-ab-full.json、g3-summary.json、ctl-summary.json、exp-mapping.json、integrity-all.json、plan.md",
+    "strategy-loop-runs/loop-20261221-0237Z/skeptic/P-20261221-0237-giant-relax.json（pre_ab 裁决与 flags）",
+    "git diff d81836af 7af730f4 -- src/ scripts/（仅 factor-pre-buy-check.js 常量 3→3.2 + FP148，3 行）与 test/_test_mm_giant_buy_block_arm.cjs、新增 test/_test_loop0237_giant_relax.cjs（3.2 恰线/3.19 miss/3.0 miss/fail-open/门行/真 policy/PT288 不变）",
+    "remote 182 /home/ubuntu/richer-js-loop-0237/logs experiment-*.log grep：ctl/g3 全部 ERROR=0/WF=0/GE=0、版本 PT288/FP147（ctl）vs PT288/FP148（g3）、收益统计",
+    "remote 182 只读查库 trades/strategy_signals：G3 仅新增 3 票（活出个羊 w0 HMC +0.3306B、美祥善 w1 HMC +0.3251B、Pampuh w1 organic −0.0706B），无删票/无其它类型变化；类型与窗口落点与静态 releaseByType/releaseByWindow 一致；净 +0.5851B 对账整体 Δ +0.585038B",
+    "plugins/strategy-loop/config.default.json autoDecision 与 plugins/strategy-loop/scripts/decide.cjs（复跑 decide=land；recent 分支不对 overall deltaRoi 设硬门槛）",
+    "strategy-loop-runs/loop-20261221-0018Z/skeptic/post-ab-summary.md（上一轮 reject 先例 hhr-relax-1 与 requires_user_tradeoff_decision 口径参考）"
+  ],
+  "reviewedAt": "2026-12-21T04:52:46Z"
+}

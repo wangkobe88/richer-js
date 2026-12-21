@@ -1,0 +1,42 @@
+{
+  "schemaVersion": 1,
+  "agent": "loop-onchain-skeptic",
+  "runId": "loop-20261221-0237Z",
+  "stage": "post_ab",
+  "proposalId": "P-20261221-0237-early-1",
+  "verdict": "approve_land",
+  "flags": [
+    "thin_sample",
+    "recent_thin_sample",
+    "multiple_testing",
+    "threshold_cliff",
+    "near_big_winner",
+    "volume_drop",
+    "other:recent_trade_contraction_w0_44_to_39_recent_105_to_97_target_early_23_to_19_not_collapse",
+    "other:target_w2_roi_-1.76pt_removed_small_winner_PQB_+0.055B",
+    "other:tension_with_even_liquidity_release_thesis",
+    "other:prior_T427_oldpool_low_CV_positive_direction_flip",
+    "other:surge_miss_tree_sloth_PQB_kept_PQS_0.439",
+    "other:permutation_p_0.0625_uncalibrated",
+    "other:g1_w0_w3_transient_write_fail_replaced_same_commit_identical_verified",
+    "other:target_recent_roi_8.39_below_15_target",
+    "other:graduation_miss_proxy_only"
+  ],
+  "summary": "G1 combo 五窗 A/B 全门槛通过（332 回合 / 50.30% / ROI 30.46% / +20.2249B，ΔROI +1.66pt、5/5 窗改善；recent +3.09pt、2/2；w0 ROI 6.66→10.70% 达 ≥10% 目标、w1 23.76→25.73%；top5/big/毕业 0；完整性 ERROR/WRITE_FAIL/GATE_EXC 全 0）。P-early-1 目标 mm_early_confirm 归因干净：89→82 回、胜率 46.07→47.56%、ROI 31.33→34.63%（+3.30pt）、净额 +0.1017B；近期 23→19 回、胜率 26.09→31.58%、ROI 3.54→8.39%（+4.85pt）、净额 +0.1561B。实现仅 base-arms 定义 1 条原子臂并在 mm_early_confirm policy 末位激活 + PT288→PT289，单测覆盖激活/拆臂/非目标不激活，无前视/无夹带；G1 零 spillover（非目标类型逐位一致）。回放级核验 G1 原 w0/w3 瞬断行与 g1b 替换行交易逐票逐额逐位一致。近期交易次数收缩（w0 44→39 −11.4%、recent 105→97 −7.6%、目标 early recent 23→19 −17.4%）为定向门拦坏票，未达 recent_trade_count_collapse，仅披露 volume_drop 风险；approve_land。",
+  "factorMeaning": "blockLiquidityCv 为 FA 既有键（T351/T313 续十九）：全史每个「有交易块」（块号 → 买+卖 BNB 合计，价格段 processTick 累计 _blockLiqMap，不依赖 sender、两阶段喂食下每 tick 恰计一次、同块累加序无关、全史不裁）成交额的总体变异系数（总体标准差÷均值，保留 3 位小数）；有交易块 <2 或均值 0 → null。低值=每块成交额几乎等值（均匀、无突出大买块），高值=块间差异大。写点在价格段、fire 帧 as-of 可得、非市场观察键、零新 FA 键；键缺失/null/NaN/Infinity fail-open 不命中。",
+  "changeExplanation": "在 factor-pre-buy-check.js（base-arms d81836af）新增 1 条原子显式激活臂 mm_early_block_liq_uniform（blockLiquidityCv 为有限数且 <=0.423 时 hit，否则 fail-open），G1 提交 be268a45 仅在 point-type-router.js 的 mm_early_confirm.policy.factorCheckArmActivate 末位追加该码并 bump PT288→PT289；FP147、主包 v175、触发腿、卖侧、其余类型零改动；同步单测 A1/A2/C3/D1 断言目标类型激活、拆臂放行、非目标不激活；scripts/mm-early-study/ab-definition-confirm.cjs 仅研究脚本 EARLY_ONLY_ARMS 清单镜像加名。拦掉早买帧前各块成交额几乎均匀、无集中主买块推动的票（本轮 A/B 实拦 7 票：丸子/树懒/羊年style/吉吉羊/美国队长 5 亏 + PQB/奇思妙想喜羊羊 2 小赢，净 −0.1017B 被去掉）；放过有主买块/块间起伏的票（含 PQS 0.439、咪咪仙人 0.454 等大赢家）。",
+  "reasoning": "1) 实现与单变量核对：git diff d81836af→be268a45 仅 scripts/mm-early-study/ab-definition-confirm.cjs 1 行镜像 + src/market-analysis/point-type-router.js 3 行（PT289 注释行 + mm_early_confirm policy 末位追加 mm_early_block_liq_uniform + high_hold_retail policy 末位追加 high_hold_sybil_cluster_overhang，后者属 combo 内 hhr-1）+ 测试版本/激活断言；base-arms d81836af 已定义 4 条臂且 policy 均未激活（PT288/FP147，ctl 与基线 349/49.57%/28.80%/+20.103469B 逐位一致）；G1 仅激活 2 条（各只属一个目标类型），无夹带、无 FA/主包/卖腿改动。\n2) 完整性独立复核：remote 182 日志 grep ctl/g1 全部 10 个实验 ERROR=0 / 落库失败=0 / 因子门异常=0、版本横幅 PT288/FP147（ctl）与 PT289/FP147（g1）匹配、收益统计已写入；funnel unmatchedBuyTrades=0/unmatchedRounds=0/officialErrors=0/mismatchTokens=0；top5Miss=0、bigWinnerMiss=0、graduationMiss=0（代理）。G1 原 w0 7f973bc4 / w3 f4115212 各有 1 条「因子卖出过滤拦截行落库失败（已吞）| fetch failed」瞬断（用户已接受数据一致）；替换行 g1b w0 c81864f7 / w3 03671355 同窗同提交，独立查库比对交易：w0 82 笔/spent 7.8/recv 8.634577 逐票 nBuy/nSell/inB/outS 零差异，w3 204 笔/spent 18.4/recv 28.091599 零差异，done 文件 STATS（w0 39 票 48.7% +0.8346 +10.70%；w3 92 票 58.7% +9.6916 +52.67%）逐位一致。\n3) 逐提案归因与组合对拍：G1 combo 整体 349→332 回（−17）、胜率 49.57→50.30%、ROI 28.80→30.46%（+1.66pt）、净额 20.103469→20.224851（+0.121382B）、cost 69.8→66.4；逐窗 ROI w0 +4.04 / w1 +1.97 / w2 +0.16 / w3 +1.51 / w4 +0.68（5/5 正，maxDrop 0）；recent 105→97 回、胜率 43.81→47.42%（+3.61pt）、ROI 16.60→19.69%（+3.09pt）、净额 +0.334085B，2/2 窗改善。目标 mm_early_confirm：89→82 回、胜 41→39、胜率 46.07→47.56%、ROI 31.33→34.63%（+3.30pt）、净额 5.57715→5.678804（+0.101708B）、cost 17.8→16.4；逐窗 ROI w0 −2.65→4.83（+7.48pt，n 12→9）、w1 10.30→11.60（+1.30pt，n 11→10）、w2 4.60→2.84（−1.76pt，n 14→13，去掉了 PQB 小赢 +0.055B）、w3 65.41→66.96（+1.55pt）、w4 18.01→19.96（+1.95pt）；近期 23→19 回、胜 6→6、胜率 26.09→31.58%（+5.49pt）、ROI 3.54→8.39%（+4.85pt）、净额 0.162833→0.318944（+0.156111B）。逐票核对被拦 7 票与静态 DROP 完全一致：w0 丸子 −0.0526 / 树懒 −0.0708 / 羊年style −0.0271、w1 吉吉羊 −0.0055、w2 PQB +0.0550、w3 奇思妙想喜羊羊 +0.0219、w4 美国队长 −0.0224，净 −0.1015B ≈ 目标 Δ 净额 +0.1017B。G1 非目标类型全部逐位一致（零 spillover，无同票跨类型重入，无同类型重入），整体净额 +0.121382 = early +0.101708 + hhr +0.019674 逐位对账吻合。\n4) 近窗核心与交易次数：w0 ROI 6.66→10.70% 达到 ≥10% KPI、w1 +1.97pt、recent 2/2；近期交易次数 combo w0 44→39（−11.4%）、w1 61→58（−4.9%）、recent 105→97（−7.6%），目标 early recent 23→19（−17.4%，w0 12→9）。收缩全部来自门有意拦截的 7 个负净额票（其中 5 亏 + 2 小赢），不是过窄门/极端收紧，w0 仍 39 笔且净额 0.586→0.835B（+42%）、近期净额 +0.334B，判断**不属于 recent_trade_count_collapse**，仅披露 volume_drop 与收缩风险；不影响 approve_land。\n5) 反证/风险：DROP n=7、近期 n=4 薄样本；阈值 0.423 距 PQS 0.439 仅 0.016（平台 0.423~0.437 下沿，0.439 起纳入 PQS 转正）；与既有 mm_uniform_buy_amount 主题相邻但不同键；T427 旧池低 CV 主动聚合曾正、与「均匀流动性释放」理念有张力；surge 误伤（树懒 max600 246% 但实现 −35.42%、PQB max600 +151% 实现 +27.51% 小赢被拦）；目标 w2 ROI −1.76pt（小单窗）；目标近期 ROI 8.39% 仍 <15% 目标；置换 p=0.0625 未全族校准。按 2026-12-20/21 审查哲学与近窗核心原则，这些均属风险披露而非否决项；A/B 整体/目标/近期/逐票归因全部清晰正向、无误伤 top5/big、无前视/无夹带 → approve_land。",
+  "requiredChanges": [],
+  "evidenceChecked": [
+    "strategy-loop-runs/loop-20261221-0237Z/proposals/P-20261221-0237-early-1.json（mechanism/factorMeaning/change/staticEvidence/risks/ab）",
+    "strategy-loop-runs/loop-20261221-0237Z/ab/P-20261221-0237-early-1.json、g1-ab-full.json、g1-summary.json、ctl-summary.json、exp-mapping.json、integrity-all.json、plan.md",
+    "strategy-loop-runs/loop-20261221-0237Z/skeptic/P-20261221-0237-early-1.json（pre_ab 裁决与风险 flags）",
+    "git diff d81836af be268a45 -- src/ scripts/ 与 test/_test_loop0237_base_arms.cjs、_test_high_hold_gate_arms.cjs 等（仅 PT289 + policy 末位追加 + 研究脚本镜像 + 测试断言更新）",
+    "git diff ea729bad d81836af -- src/market-analysis/factor-pre-buy-check.js（base-arms 4 臂定义/门行/类别；policy 未激活）与 ctl baseline 逐位一致",
+    "remote 182 /home/ubuntu/richer-js-loop-0237/logs experiment-*.log grep：ctl/g1 全部 ERROR=0/WF=0/GE=0、版本 PT/FP 横幅、收益统计；g1orig 7f973bc4/f4115212 各 WF=1 瞬断行与 g1b c81864f7/03671355 同窗同提交替换逐位一致（done STATS + 遥测 REPLAY 一致）",
+    "remote 182 只读查库 trades/strategy_signals（每实验全量成交+已执行买信号）：G1 交易逐票复核——early 被拦 7 票与静态 DROP 逐位一致、HHR 被拦 10 票 + 心心家族同类型重入 +0.0116B、非目标类型零差异、G1 原/替换行逐票逐额零差异、G2/G3 同批数据用于交叉核对",
+    "plugins/strategy-loop/config.default.json autoDecision 与 plugins/strategy-loop/scripts/decide.cjs（本地复跑 decide=land，recent 分支门槛）",
+    "strategy-loop-runs/loop-20261221-0018Z/skeptic/post-ab-summary.md 与 P-20261221-hhr-1-post.json（上一轮 post_ab 裁定/flag 口径参考）"
+  ],
+  "reviewedAt": "2026-12-21T04:52:46Z"
+}

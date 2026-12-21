@@ -1,0 +1,43 @@
+{
+  "schemaVersion": 1,
+  "agent": "loop-backtest-runner",
+  "runId": "loop-20261221-0237Z",
+  "commit": "891b7a51f7ee4c601a7034202ac8ad22b0eeeca9",
+  "remoteWorktree": "/home/ubuntu/richer-js-loop-0237",
+  "templateId": "6cc24f7b-801c-44cb-a998-426651128a1d",
+  "anchor": "2026-12-21T02:00:00Z",
+  "versions": {
+    "pointType": "PT288",
+    "factorPrebuy": "FP146",
+    "sellPointType": "SPT6",
+    "packName": "trading-standard-v1",
+    "packVersion": 175
+  },
+  "experiments": {
+    "w0": {
+      "id": "863b0af9-95b0-40fb-9376-0d7a24073257"
+    },
+    "w1": {
+      "id": "358659c3-3356-431b-930a-60d2fb9cb5c6"
+    },
+    "w2": {
+      "id": "4b523dab-3a29-4d5b-80a6-7bbeb2ed952b"
+    },
+    "w3": {
+      "id": "2d93d800-d307-4cbe-b055-35064f82acb7"
+    },
+    "w4": {
+      "id": "12feda7d-5295-4a9a-bfa4-77c1e06b3a9a"
+    }
+  },
+  "integrity": {
+    "allRc0": true,
+    "error": 0,
+    "writeFail": 0,
+    "gateExc": 0,
+    "buySignalUnmatched": 0,
+    "unmatchedRounds": 0,
+    "officialErrors": 0,
+    "mismatchTokens": 0
+  }
+}

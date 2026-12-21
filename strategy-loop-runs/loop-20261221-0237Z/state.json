@@ -1,0 +1,243 @@
+{
+  "version": 1,
+  "runId": "loop-20261221-0237Z",
+  "mode": "interactive",
+  "createdAt": "2026-12-21T02:37:35.848Z",
+  "updatedAt": "2026-12-21T05:03:10.520Z",
+  "anchor": "2026-12-21T02:00:00Z",
+  "windows": [
+    {
+      "key": "w0",
+      "start": "2026-12-19T02:00:00Z",
+      "end": "2026-12-21T02:00:00Z"
+    },
+    {
+      "key": "w1",
+      "start": "2026-12-17T02:00:00Z",
+      "end": "2026-12-19T02:00:00Z"
+    },
+    {
+      "key": "w2",
+      "start": "2026-12-15T02:00:00Z",
+      "end": "2026-12-17T02:00:00Z"
+    },
+    {
+      "key": "w3",
+      "start": "2026-12-13T02:00:00Z",
+      "end": "2026-12-15T02:00:00Z"
+    },
+    {
+      "key": "w4",
+      "start": "2026-12-11T02:00:00Z",
+      "end": "2026-12-13T02:00:00Z"
+    }
+  ],
+  "stages": [
+    {
+      "name": "baseline_cloned",
+      "status": "done",
+      "note": "5 条基线已克隆并设窗",
+      "at": "2026-12-21T02:40:52.629Z"
+    },
+    {
+      "name": "baseline_analysis",
+      "status": "done",
+      "note": "五窗基线 349 回合/49.57%/ROI28.8%；weak=mm_early_confirm, high_hold_retail",
+      "at": "2026-12-21T02:51:32.395Z"
+    },
+    {
+      "name": "analysis_dispatched",
+      "status": "done",
+      "note": "A1/A2 四个分析任务已派发（mm_early_confirm, high_hold_retail）",
+      "at": "2026-12-21T02:53:50.181Z"
+    },
+    {
+      "name": "proposals_created",
+      "status": "done",
+      "note": "Lead 合并 A1/A2 候选并选 5 提案送 skeptic pre_ab",
+      "at": "2026-12-21T03:08:48.339Z"
+    },
+    {
+      "name": "ab_done",
+      "status": "done",
+      "note": "G1/G2/G3 五窗 A/B 完成；ctl 与基线逐位一致；decide.cjs 五提案均 land；送 post_ab skeptic 终审",
+      "at": "2026-12-21T04:47:52.386Z"
+    },
+    {
+      "name": "post_ab_landed",
+      "status": "done",
+      "note": "post_ab 五提案 approve_land；Boss 选落定 G1+G3 并切实盘；main 393c9bff PT289/FP148；实盘 76853db3 running (PID 628671)",
+      "at": "2026-12-21T05:03:10.417Z"
+    },
+    {
+      "name": "final",
+      "status": "done",
+      "note": "归档完成：report/improvement-points/next-strategy/lead status 已落",
+      "at": "2026-12-21T05:03:10.520Z"
+    }
+  ],
+  "baseline": {
+    "template": "6cc24f7b-801c-44cb-a998-426651128a1d",
+    "versions": {
+      "pointType": "PT288",
+      "factorPrebuy": "FP146",
+      "sellPointType": "SPT6"
+    },
+    "pack": {
+      "name": "trading-standard-v1",
+      "version": 175
+    },
+    "expIds": {
+      "w0": "863b0af9-95b0-40fb-9376-0d7a24073257",
+      "w1": "358659c3-3356-431b-930a-60d2fb9cb5c6",
+      "w2": "4b523dab-3a29-4d5b-80a6-7bbeb2ed952b",
+      "w3": "2d93d800-d307-4cbe-b055-35064f82acb7",
+      "w4": "12feda7d-5295-4a9a-bfa4-77c1e06b3a9a"
+    }
+  },
+  "analysis": {
+    "file": "strategy-loop-runs/loop-20261221-0237Z/analysis.json",
+    "baseline": {
+      "n": 349,
+      "winRatePct": 49.57,
+      "roiPct": 28.8,
+      "pnlBnb": 20.103469
+    },
+    "perWindow": {
+      "w0": {
+        "n": 44,
+        "winRatePct": 43.18,
+        "roiPct": 6.66
+      },
+      "w1": {
+        "n": 61,
+        "winRatePct": 44.26,
+        "roiPct": 23.76
+      },
+      "w2": {
+        "n": 80,
+        "winRatePct": 47.5,
+        "roiPct": 19.45
+      },
+      "w3": {
+        "n": 95,
+        "winRatePct": 58.95,
+        "roiPct": 51.16
+      },
+      "w4": {
+        "n": 69,
+        "winRatePct": 47.83,
+        "roiPct": 27.43
+      }
+    },
+    "weakPointTypes": [
+      "mm_early_confirm",
+      "high_hold_retail"
+    ]
+  },
+  "proposals": [
+    {
+      "id": "P-20261221-0237-early-1",
+      "file": "strategy-loop-runs/loop-20261221-0237Z/proposals/P-20261221-0237-early-1.json",
+      "targetType": "mm_early_confirm"
+    },
+    {
+      "id": "P-20261221-0237-early-4",
+      "file": "strategy-loop-runs/loop-20261221-0237Z/proposals/P-20261221-0237-early-4.json",
+      "targetType": "mm_early_confirm"
+    },
+    {
+      "id": "P-20261221-0237-hhr-1",
+      "file": "strategy-loop-runs/loop-20261221-0237Z/proposals/P-20261221-0237-hhr-1.json",
+      "targetType": "high_hold_retail"
+    },
+    {
+      "id": "P-20261221-0237-hhr-2",
+      "file": "strategy-loop-runs/loop-20261221-0237Z/proposals/P-20261221-0237-hhr-2.json",
+      "targetType": "high_hold_retail"
+    },
+    {
+      "id": "P-20261221-0237-giant-relax",
+      "file": "strategy-loop-runs/loop-20261221-0237Z/proposals/P-20261221-0237-giant-relax.json",
+      "targetType": "all"
+    }
+  ],
+  "landing": {
+    "mainCommit": "393c9bff",
+    "versions": {
+      "pointType": "PT289",
+      "factorPrebuy": "FP148",
+      "sellPointType": "SPT6",
+      "pack": "trading-standard-v1 v175"
+    },
+    "landedProposals": [
+      "P-20261221-0237-early-1",
+      "P-20261221-0237-hhr-1",
+      "P-20261221-0237-giant-relax"
+    ],
+    "deferredProposals": [
+      "P-20261221-0237-hhr-2",
+      "P-20261221-0237-early-4"
+    ],
+    "live": {
+      "oldExperimentId": "4017ffae-edcc-47e3-9135-03d36b4865ed",
+      "oldStatus": "stopped",
+      "newExperimentId": "76853db3-6310-4a4c-bc8f-f33297fa1519",
+      "newPid": 628671,
+      "status": "running"
+    }
+  },
+  "log": [],
+  "baselineRun": {
+    "file": "strategy-loop-runs/loop-20261221-0237Z/baseline-run.json"
+  },
+  "ab": {
+    "ctl": {
+      "n": 349,
+      "winRatePct": 49.57,
+      "roiPct": 28.8,
+      "pnlBnb": 20.103469
+    },
+    "g1": {
+      "n": 332,
+      "winRatePct": 50.3,
+      "roiPct": 30.46,
+      "pnlBnb": 20.224851,
+      "recentDeltaRoiPt": 3.09,
+      "w0RoiPct": 10.7,
+      "w1RoiPct": 25.73,
+      "proposals": [
+        "P-20261221-0237-hhr-1",
+        "P-20261221-0237-early-1"
+      ],
+      "commit": "be268a45f9b26c068c1ff8a1ab50e4727fe0f7d0"
+    },
+    "g2": {
+      "n": 333,
+      "winRatePct": 50.15,
+      "roiPct": 30.14,
+      "pnlBnb": 20.073265,
+      "recentDeltaRoiPt": 2.68,
+      "w0RoiPct": 8.97,
+      "w1RoiPct": 26.34,
+      "proposals": [
+        "P-20261221-0237-hhr-2",
+        "P-20261221-0237-early-4"
+      ],
+      "commit": "ed508abac69e32ccc8bbe990810f306ff23bf28a"
+    },
+    "g3": {
+      "n": 352,
+      "winRatePct": 49.72,
+      "roiPct": 29.39,
+      "pnlBnb": 20.688507,
+      "recentDeltaRoiPt": 2.24,
+      "w0RoiPct": 10.19,
+      "w1RoiPct": 25.03,
+      "proposals": [
+        "P-20261221-0237-giant-relax"
+      ],
+      "commit": "7af730f4e3aba6fe680fed0556a85416e2a8b0aa"
+    }
+  }
+}

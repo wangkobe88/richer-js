@@ -1,0 +1,36 @@
+tick 缓存装载：490830 行 / 16290 个 token / /home/ubuntu/richer-js-loop-0237/data/tick-cache/backtest/win-20261219t020000000z_20261221t020000000z（3.0s）
+✅ 数据库客户端已初始化（超时: 72 秒）
+信号装载：683 条 BUY 信号（5 页，12.5s）｜成交行 92
+买点定位佐证：成交价÷fire tick 价（美元价）：42 回合｜p5 1.0000｜p25 1.0000｜中位 1.0000｜p75 1.0000｜p95 1.0000｜落在 1 ±1% 内 100.0%
+买点定位：verified 661｜mismatch 11｜prune_suspect 11
+回合：44 个（Σ 0.5862 B｜时刻配对不上信号的买入成交 0 笔｜signalId 与时刻配对不一致 0 笔｜没配上信号的回合 0）｜信号无 tick 可定入场价 0 条｜信号后无 tick 0 条｜已成交但没配上回合 0 条
+AUDIT_OK strategy-loop-runs/loop-20261221-0237Z/audit/audit-0237-w0.jsonl.gz｜exp 863b0af9-95b0-40fb-9376-0d7a24073257｜信号 683 条｜成交 44 条 / 44 票｜回合 44｜Σpnl 0.5862｜无 tick 0｜无后续 tick 0｜成交未配回合 0｜买点定位 verified 661｜mismatch 11｜prune_suspect 11
+tick 缓存装载：694313 行 / 19878 个 token / /home/ubuntu/richer-js-loop-0237/data/tick-cache/backtest/win-20261217t020000000z_20261219t020000000z（5.3s）
+✅ 数据库客户端已初始化（超时: 72 秒）
+信号装载：1127 条 BUY 信号（8 页，15.1s）｜成交行 135
+买点定位佐证：成交价÷fire tick 价（美元价）：61 回合｜p5 1.0000｜p25 1.0000｜中位 1.0000｜p75 1.0000｜p95 1.0000｜落在 1 ±1% 内 100.0%
+买点定位：verified 1100｜prune_suspect 15｜mismatch 12
+回合：61 个（Σ 2.8990 B｜时刻配对不上信号的买入成交 0 笔｜signalId 与时刻配对不一致 0 笔｜没配上信号的回合 0）｜信号无 tick 可定入场价 0 条｜信号后无 tick 0 条｜已成交但没配上回合 0 条
+AUDIT_OK strategy-loop-runs/loop-20261221-0237Z/audit/audit-0237-w1.jsonl.gz｜exp 358659c3-3356-431b-930a-60d2fb9cb5c6｜信号 1127 条｜成交 61 条 / 61 票｜回合 61｜Σpnl 2.8990｜无 tick 0｜无后续 tick 0｜成交未配回合 0｜买点定位 verified 1100｜prune_suspect 15｜mismatch 12
+tick 缓存装载：961540 行 / 20476 个 token / /home/ubuntu/richer-js-loop-0237/data/tick-cache/backtest/win-20261215t020000000z_20261217t020000000z（5.3s）
+✅ 数据库客户端已初始化（超时: 72 秒）
+信号装载：1214 条 BUY 信号（9 页，16.6s）｜成交行 182
+买点定位佐证：成交价÷fire tick 价（美元价）：79 回合｜p5 1.0000｜p25 1.0000｜中位 1.0000｜p75 1.0000｜p95 1.0000｜落在 1 ±1% 内 100.0%
+买点定位：verified 1173｜prune_suspect 21｜mismatch 20
+回合：80 个（Σ 3.1128 B｜时刻配对不上信号的买入成交 0 笔｜signalId 与时刻配对不一致 0 笔｜没配上信号的回合 0）｜信号无 tick 可定入场价 0 条｜信号后无 tick 0 条｜已成交但没配上回合 0 条
+AUDIT_OK strategy-loop-runs/loop-20261221-0237Z/audit/audit-0237-w2.jsonl.gz｜exp 4b523dab-3a29-4d5b-80a6-7bbeb2ed952b｜信号 1214 条｜成交 80 条 / 80 票｜回合 80｜Σpnl 3.1128｜无 tick 0｜无后续 tick 0｜成交未配回合 0｜买点定位 verified 1173｜prune_suspect 21｜mismatch 20
+tick 缓存装载：691387 行 / 26610 个 token / /home/ubuntu/richer-js-loop-0237/data/tick-cache/backtest/win-20261213t020000000z_20261215t020000000z（4.1s）
+✅ 数据库客户端已初始化（超时: 72 秒）
+信号装载：1654 条 BUY 信号（12 页，17.5s）｜成交行 210
+买点定位佐证：成交价÷fire tick 价（美元价）：95 回合｜p5 1.0000｜p25 1.0000｜中位 1.0000｜p75 1.0000｜p95 1.0000｜落在 1 ±1% 内 100.0%
+买点定位：verified 1613｜prune_suspect 24｜mismatch 17
+回合：95 个（Σ 9.7209 B｜时刻配对不上信号的买入成交 0 笔｜signalId 与时刻配对不一致 0 笔｜没配上信号的回合 0）｜信号无 tick 可定入场价 0 条｜信号后无 tick 0 条｜已成交但没配上回合 0 条
+AUDIT_OK strategy-loop-runs/loop-20261221-0237Z/audit/audit-0237-w3.jsonl.gz｜exp 2d93d800-d307-4cbe-b055-35064f82acb7｜信号 1654 条｜成交 95 条 / 95 票｜回合 95｜Σpnl 9.7209｜无 tick 0｜无后续 tick 0｜成交未配回合 0｜买点定位 verified 1613｜prune_suspect 24｜mismatch 17
+tick 缓存装载：630017 行 / 20018 个 token / /home/ubuntu/richer-js-loop-0237/data/tick-cache/backtest/win-20261211t020000000z_20261213t020000000z（4.3s）
+✅ 数据库客户端已初始化（超时: 72 秒）
+信号装载：1040 条 BUY 信号（7 页，9.5s）｜成交行 150
+买点定位佐证：成交价÷fire tick 价（美元价）：68 回合｜p5 1.0000｜p25 1.0000｜中位 1.0000｜p75 1.0000｜p95 1.0000｜落在 1 ±1% 内 100.0%
+买点定位：verified 1014｜mismatch 14｜prune_suspect 12
+回合：69 个（Σ 3.7847 B｜时刻配对不上信号的买入成交 0 笔｜signalId 与时刻配对不一致 0 笔｜没配上信号的回合 0）｜信号无 tick 可定入场价 0 条｜信号后无 tick 0 条｜已成交但没配上回合 0 条
+AUDIT_OK strategy-loop-runs/loop-20261221-0237Z/audit/audit-0237-w4.jsonl.gz｜exp 12feda7d-5295-4a9a-bfa4-77c1e06b3a9a｜信号 1040 条｜成交 69 条 / 69 票｜回合 69｜Σpnl 3.7847｜无 tick 0｜无后续 tick 0｜成交未配回合 0｜买点定位 verified 1014｜mismatch 14｜prune_suspect 12
+AUDIT_DONE
