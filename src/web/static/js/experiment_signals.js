@@ -258,6 +258,10 @@ const FACTOR_GATE_CATEGORY_BY_ID = {
   mm_early_post_peak_liq_high: 'entry', // loop-20261221-0018Z base-arms·早买无主导启动峰（FP146 未激活）
   mm_early_micro_bundle_single: 'organized', // loop-20261221-0018Z base-arms·早买单块小额捆绑（FP146 未激活）
   mm_reg_effective_buyers_thin: 'participation', // loop-20261221-0018Z base-arms·有效独立买家过少（FP146 未激活）
+  mm_early_block_liq_uniform: 'liquidity', // loop-20261221-0237Z base-arms·早买各块成交额过于均匀（FP147 未激活）
+  mm_early_first_block_share_high: 'entry', // loop-20261221-0237Z base-arms·早买首块买盘前置占比过高（FP147 未激活）
+  high_hold_sybil_cluster_overhang: 'participation', // loop-20261221-0237Z base-arms·Sybil 大簇持仓过重（FP147 未激活）
+  high_hold_block_liquidity_heavy: 'liquidity', // loop-20261221-0237Z base-arms·每块成交额中位过高（FP147 未激活）
   stall_restart: 'pathway',
   // TPA 持仓因子门行（独立门段 FP 之后：钱包画像版「像样的买家和主力」；2026-11-29）
   tpa_position: 'participation',
