@@ -42,7 +42,7 @@ const viaReg = (policy, tf) => FP.evaluateFactorPreBuy(cleanSnapshot(), { armAll
 console.log('A. 纯函数真值表 + 版本与注册');
 check('A1 版本 FP140 / PT280；常量 3；显式激活臂集/门码表/类别/确认帧跳过', () => {
   assert.strictEqual(FP.FACTOR_PREBUY_VERSION, 'FP152');
-  assert.strictEqual(PTR.POINT_TYPE_VERSION, 'PT294');
+  assert.strictEqual(PTR.POINT_TYPE_VERSION, 'PT295');
   assert.strictEqual(FP.MM_HOLDER_RECENT4_WEAK_MIN_RISES, 3);
   assert.strictEqual(typeof FP.armMmHolderRecent4Weak, 'function');
   assert.ok(FP.ACTIVATION_ONLY_ARM_CODES.has(ARM));
@@ -187,7 +187,7 @@ check('E1 因子门源码：臂函数 / 评估调用 / onlyHits / buildFactorGat
   assert.ok(fa.includes('factors.holderTrendRecent4RiseCount = recent4Rise;'));
   assert.ok(fa.includes('factors.holderTrendRecent4RiseCount = null;'));
   const rsrc = fs.readFileSync(path.join(ROOT, 'src', 'market-analysis', 'point-type-router.js'), 'utf8');
-  assert.ok(/const POINT_TYPE_VERSION = 'PT294';/.test(rsrc) && /T422/.test(rsrc));
+  assert.ok(/const POINT_TYPE_VERSION = 'PT295';/.test(rsrc) && /T422/.test(rsrc));
   assert.ok(rsrc.includes("'mm_uniform_buy_amount', 'mm_dev_partial_sell', 'mm_holder_recent4_weak', 'mm_machine_net_buy_heavy', 'mm_reg_blk_net_buy_weak', 'mm_reg_act15s_overheated', 'mm_reg_post_gap_buy_thin', 'mm_reg_effective_buyers_thin'],"));
 });
 
