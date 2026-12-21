@@ -34,6 +34,8 @@ const __dirname = path.dirname(fileURLToPath(import.meta.url));
 import {
   DEFAULT_MIN_GAIN,
   DEFAULT_EXCLUDE_CATEGORIES,
+  FAST_GRADUATION_MAX_BLOCKS,
+  isFastGraduation,
   selectGoldenDogs,
   computeLegsAgeUnion,
   classifyMissBySignals,
@@ -186,6 +188,24 @@ async function fetchTokenCreates(db, addresses) {
   return map;
 }
 
+// ── 毕业事件（金狗定义排除「快出内盘」用；token_create 块 → graduation 块跨度）──
+async function fetchGraduations(db, addresses) {
+  const map = new Map();
+  const BATCH = 200;
+  for (let i = 0; i < addresses.length; i += BATCH) {
+    const batch = addresses.slice(i, i + BATCH);
+    const { data, error } = await db.from('wss_events')
+      .select('token_address, block_time, payload')
+      .eq('kind', 'graduation').in('token_address', batch)
+      .order('block_time', { ascending: true });
+    if (error) throw new Error(error.message);
+    for (const r of data || []) {
+      if (!map.has(r.token_address)) map.set(r.token_address, r); // 最早毕业行
+    }
+  }
+  return map;
+}
+
 // ── 深挖：单 token 重放 ──
 const TICK_COLS = 'token_address, trade_type, trader_address, sender_address, price_bnb, bnb_amount, token_amount, block_number, block_time, tx_hash, log_index, price_outlier, platform';
 async function deepReplayToken(db, addr, createRow, legs) {
@@ -258,14 +278,43 @@ async function main() {
     };
   });
 
-  // 3) 圈金狗
-  const goldenDogs = selectGoldenDogs(profiles, { minGain: MIN_GAIN, excludeCategories: EXCLUDE });
-  console.log(`== 金狗 == 涨幅 ≥ ${MIN_GAIN}% 且 分类 ∉ {${EXCLUDE.join(',')}}：${goldenDogs.length} 只`);
+  // 3) 圈金狗（涨幅≥阈值 + 分类必在场且非 wash/high_mcap_wash/pump_dump + 非快出内盘）
+  const candidateGolden = selectGoldenDogs(profiles, { minGain: MIN_GAIN, excludeCategories: EXCLUDE });
+  const createMap = await fetchTokenCreates(db, candidateGolden.map((g) => g.address));
+  const gradMap = await fetchGraduations(db, candidateGolden.map((g) => g.address));
+  const goldenDogs = [];
+  const fastGraduationExcluded = [];
+  for (const g of candidateGolden) {
+    const create = createMap.get(g.address);
+    const grad = gradMap.get(g.address);
+    const createBlock = create && create.payload ? create.payload.blockNumber : null;
+    const graduationBlock = grad && grad.payload ? grad.payload.blockNumber : null;
+    const span = (Number.isFinite(Number(createBlock)) && Number.isFinite(Number(graduationBlock)))
+      ? Number(graduationBlock) - Number(createBlock) : null;
+    if (isFastGraduation({ createBlock, graduationBlock, maxBlocks: FAST_GRADUATION_MAX_BLOCKS })) {
+      fastGraduationExcluded.push({ ...g, graduationBlock, createBlock, blocksToGraduation: span, excludeReason: 'fast_graduation' });
+      continue;
+    }
+    goldenDogs.push(g);
+  }
+  console.log(`== 金狗 == 涨幅 ≥ ${MIN_GAIN}% 且 分类在场 ∉ {${EXCLUDE.join(',')}} 且 非快出内盘(≤${FAST_GRADUATION_MAX_BLOCKS}块)：${goldenDogs.length} 只（快出内盘剔除 ${fastGraduationExcluded.length} 只）`);
   for (const g of goldenDogs) {
     console.log(`   ${g.address}  ${String(g.symbol).padEnd(10)} ${g.max_change_percent}%  ${g.category ?? '-'}${g.status ? ' [' + g.status + ']' : ''}`);
   }
+  for (const g of fastGraduationExcluded) {
+    console.log(`   [剔除·快出内盘 ${g.blocksToGraduation}块] ${g.address}  ${String(g.symbol).padEnd(10)} ${g.max_change_percent}%  ${g.category}`);
+  }
 
-  if (LIST) { console.log('\n[--list] 仅圈金狗，不做归因'); return; }
+  if (LIST) {
+    if (!DRY) {
+      const ts0 = new Date().toISOString().replace(/[:.]/g, '-');
+      const out0 = path.join(__dirname, 'data', ts0);
+      fs.mkdirSync(out0, { recursive: true });
+      fs.writeFileSync(path.join(out0, 'excluded-fast-graduation.json'), JSON.stringify(fastGraduationExcluded, null, 2));
+      console.log(`\n== 快出内盘排除清单 == ${out0}/excluded-fast-graduation.json`);
+    }
+    console.log('\n[--list] 仅圈金狗，不做归因'); return;
+  }
   if (mode === 'window' && !DEEP) { console.log('\n[window 模式无实验信号可归因] 仅圈金狗；加 --deep 用 --pack 重放「该买哪条腿」'); return; }
 
   // 4) 买腿 age 并集
@@ -293,8 +342,7 @@ async function main() {
     horizonMs = (lastSignalAt ? Date.parse(lastSignalAt) : null) || stopMs || Date.now();
   }
 
-  // 6) token_create 出生锚
-  const createMap = await fetchTokenCreates(db, goldenDogs.map((g) => g.address));
+  // 6) token_create 出生锚（已在第 3 步加载：含快出内盘判定）
 
   // 7) 逐只归因
   const report = [];
@@ -379,9 +427,10 @@ async function main() {
     return partialFail ? 2 : 0;
   }
   fs.mkdirSync(outDir, { recursive: true });
+  fs.writeFileSync(path.join(outDir, 'excluded-fast-graduation.json'), JSON.stringify(fastGraduationExcluded, null, 2));
   fs.writeFileSync(path.join(outDir, 'golden-dogs.json'), JSON.stringify(report, null, 2));
   fs.writeFileSync(path.join(outDir, 'golden-dogs.csv'), toCsv(report, CSV_COLUMNS));
-  fs.writeFileSync(path.join(outDir, 'report.md'), buildReportMarkdown(report, { mode, EXP, WIN_START, WIN_END, pack, MIN_GAIN, EXCLUDE }));
+  fs.writeFileSync(path.join(outDir, 'report.md'), buildReportMarkdown(report, { mode, EXP, WIN_START, WIN_END, pack, MIN_GAIN, EXCLUDE, FAST_GRADUATION_MAX_BLOCKS, fastGraduationExcluded }));
   console.log(`\n== 输出 == ${outDir}/`);
   console.log('   golden-dogs.json / golden-dogs.csv / report.md');
   printSummary(report);
@@ -416,7 +465,8 @@ function buildReportMarkdown(report, ctx) {
   L.push('');
   L.push(`- 模式：${ctx.mode}${ctx.EXP ? ` 实验 \`${ctx.EXP}\`` : ` 窗口 \`${ctx.WIN_START}\` → \`${ctx.WIN_END}\``}`);
   L.push(`- 策略包：${ctx.pack.name} v${ctx.pack.version}`);
-  L.push(`- 圈金狗：最高涨幅 ≥ ${ctx.MIN_GAIN}% 且 分类 ∉ {${ctx.EXCLUDE.join(', ')}}`);
+  L.push(`- 圈金狗：最高涨幅 ≥ ${ctx.MIN_GAIN}% 且 分类在场 ∉ {${ctx.EXCLUDE.join(', ')}} 且 非快出内盘（token_create块→graduation块跨度 ≤ ${ctx.FAST_GRADUATION_MAX_BLOCKS ?? FAST_GRADUATION_MAX_BLOCKS}）`);
+  if (ctx.fastGraduationExcluded && ctx.fastGraduationExcluded.length) L.push(`- 快出内盘剔除：${ctx.fastGraduationExcluded.map((g) => `${g.address}(${g.blocksToGraduation}块, ${g.max_change_percent}%)`).join('、')}`);
   L.push(`- 生成：${new Date().toISOString()}`);
   L.push('');
   for (const r of report) {

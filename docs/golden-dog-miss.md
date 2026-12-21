@@ -39,7 +39,8 @@ node scripts/golden-dog-miss/run.mjs --exp <expId> --deep --dry
 ## 口径（与代币页同源同值）
 
 - **最高涨幅** = `token_profiles.max_change_percent`（峰值价 / 首个可用价 tick − 1，`scripts/shared/token-classifier.js` bsc-v3 产出），与 `/experiment/:id/tokens` 页「最高涨幅」列完全同源同值。
-- **分类** = `token_profiles.category`（bsc-v3 八桶）。`wash`=流水盘、`high_mcap_wash`=高市值流水盘、`pump_dump`=拉高出货（「暴涨后暴跌作弊票」），三者缺省剔除。
+- **分类** = `token_profiles.category`（bsc-v3 八桶）。`wash`=流水盘、`high_mcap_wash`=高市值流水盘、`pump_dump`=拉高出货（「暴涨后暴跌作弊票」），三者缺省剔除；**分类缺失（profile 未补全）也不列入金狗**——近窗 token 若 `max_change_percent`/category 缺失，先跑 `node scripts/build-token-profiles.cjs --experiment <近窗实验id>` 补 profile。
+- **快出内盘剔除（2026-12-21 用户裁定）**：金狗不能只靠最高收益率判定——「很少几个区块以内一下子拉盘出内盘」的票不算金狗。判据 = `wss_events(kind=graduation).payload.blockNumber − wss_events(kind=token_create).payload.blockNumber <= 100`（w0 数据自然空档：非排除分类毕业票跨度 49/51 块（表弟/活出个羊）→ 下一档 227 块；阈值 100 落在空档）。仅当存在 graduation 事件且 create/graduation 块号齐全时判定，缺证据不排除；被剔除票写入 `excluded-fast-graduation.json`。
 - **宇宙**：`--exp`=experiment_tokens（回测实验自动重定向到 `config.backtest.sourceExperimentId`，同代币页口径）；`--window`=wss_events `token_create` 时间窗。
 
 ## 分桶 DSL（Phase 2 逐只归因）

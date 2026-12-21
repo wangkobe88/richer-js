@@ -24,6 +24,7 @@ async function main() {
     selectGoldenDogs, computeLegsAgeUnion, classifyMissBySignals, normalizeSignal,
     classifyZeroSignalSubBucket, legsForReplay, pickEarliestShouldBuy, toCsv,
     DEFAULT_MIN_GAIN, DEFAULT_EXCLUDE_CATEGORIES,
+    FAST_GRADUATION_MAX_BLOCKS, isFastGraduation,
   } = await import(libPath);
 
   // ── 圈金狗过滤 ──
@@ -44,6 +45,24 @@ async function main() {
   const selAll = selectGoldenDogs(profs, { minGain: 400, excludeCategories: [] });
   check('圈金狗：minGain=400 且不剔任何分类 → 6 只有涨幅票', selAll.length === 6, `got ${selAll.length}`);
   check('圈金狗：null 涨幅恒被滤', !selAll.some((s) => s.address === '0x0'), 'null 涨幅不应入选');
+
+  // 分类缺失不能判定不是流水盘/高市值流水盘/拉高出货 → 不列入金狗（须先补 profile）
+  const missingCat = [
+    { address: '0xm', category: null, max_change_percent: 900, peak_mcap_usd: 20000 },
+    { address: '0xq', category: 'quality', max_change_percent: 600, peak_mcap_usd: 9000 },
+  ];
+  const selMc = selectGoldenDogs(missingCat);
+  check('圈金狗：分类缺失（profile 未补全）不列入金狗', selMc.length === 1 && selMc[0].address === '0xq', JSON.stringify(selMc.map((x) => x.address)));
+
+  // 快出内盘：token_create 块 → graduation 块跨度 ≤ 阈值（w0 数据空档 51→227）
+  check('快出内盘阈值：100 块落在数据自然空档', FAST_GRADUATION_MAX_BLOCKS === 100);
+  check('快出内盘：49/51 块 → 排除', isFastGraduation({ createBlock: 1000, graduationBlock: 1049 }) === true
+    && isFastGraduation({ createBlock: 1000, graduationBlock: 1051 }) === true);
+  check('快出内盘：恰线 100 块 → 排除；101 块 → 不排除', isFastGraduation({ createBlock: 1000, graduationBlock: 1100 }) === true
+    && isFastGraduation({ createBlock: 1000, graduationBlock: 1101 }) === false);
+  check('快出内盘：无毕业事件/缺块号/负跨度 → 不排除（fail-open）', isFastGraduation({ createBlock: 1000, graduationBlock: null }) === false
+    && isFastGraduation({ createBlock: null, graduationBlock: 1050 }) === false
+    && isFastGraduation({}) === false && isFastGraduation({ createBlock: 1050, graduationBlock: 1000 }) === false);
 
   // ── age 区间并集 ──
   const u1 = computeLegsAgeUnion([{ condition: 'age >= 0.25 AND age <= 20' }]);

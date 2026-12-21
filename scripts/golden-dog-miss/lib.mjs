@@ -20,6 +20,20 @@ export const DEFAULT_MIN_GAIN = 500;
 /** 缺省剔除分类（bsc-v3 桶：流水盘/高市值流水盘/拉高出货=「有问题」的盘） */
 export const DEFAULT_EXCLUDE_CATEGORIES = ['wash', 'high_mcap_wash', 'pump_dump'];
 
+/** 快出内盘（极少量区块内拉盘并 graduation 出内盘）排除阈值：首笔/token_create 块 → graduation 块的块号跨度上限。
+ *  2026-12-21 用户裁定：金狗不能只靠最高收益率判定——快出内盘票（内盘可见拉升后极速 graduation，外盘下跌不可见）
+ *  不算金狗。w0 数据自然空档：非排除分类毕业票跨度 49/51 块（表弟/活出个羊）→ 下一档 227 块（约 100 秒），
+ *  取 100 块（≈45s）落在空档内。 */
+export const FAST_GRADUATION_MAX_BLOCKS = 100;
+
+/** 首块→毕业块跨度是否落在「快出内盘」区间（缺毕业事件/缺块号 → false 不排除，fail-open 由 build profile 保证块号齐全） */
+export function isFastGraduation({ createBlock, graduationBlock, maxBlocks = FAST_GRADUATION_MAX_BLOCKS } = {}) {
+  const c = toNum(createBlock), g = toNum(graduationBlock);
+  if (c === null || g === null) return false;
+  const span = g - c;
+  return span >= 0 && span <= maxBlocks;
+}
+
 /** 点位类型 id → 中文 label（供深挖「理念上该接住的类型」展示） */
 export const POINT_TYPE_LABELS = Object.fromEntries(
   (POINT_TYPES || []).map((t) => [t.id, t.label || t.id]),
@@ -56,7 +70,8 @@ export function selectGoldenDogs(profiles, opts = {}) {
   for (const p of profiles || []) {
     const gain = toNum(p.max_change_percent);
     if (gain === null || gain < minGain) continue;
-    if (p.category !== null && p.category !== undefined && exclude.has(p.category)) continue;
+    if (p.category === null || p.category === undefined || p.category === '') continue; // 分类缺失不能判定不是流水/拉高出货 → 不列入金狗（须先补 profile）
+    if (exclude.has(p.category)) continue;
     out.push({ ...p, categoryLabel: CATEGORY_LABELS[p.category] ?? (p.category || '') });
   }
   out.sort((a, b) => (toNum(b.max_change_percent) ?? -1e18) - (toNum(a.max_change_percent) ?? -1e18));

@@ -88,3 +88,5 @@ node scripts/golden-dog-miss/run.mjs --exp <该窗基线实验 id> --pack <pack.
   ```
 - 完成后必须向 `loop-lead`（以及请求方）发送结果消息：分析类 → `proposal_ready` 或 `status`（payload 指向 `findings/*.json`）；skeptic → `review_result`（payload 指向 `skeptic/*.json`）；live-ops → `status`（payload 指向 `live-ops/*.json`）；阻塞/需裁定 → `blocker` / `escalation`。关键结果同时落本角色契约输出文件。
 - 收到 `rework_request` / `question` 时按 `requiredChanges`/问题回复（`--reply-to <msgId>`）；不要绕过 skeptic 闸门或主会话/Boss 的最终落定/实盘审批。
+
+- **金狗定义（2026-12-21 用户裁定）**：金狗不能只靠最高收益率判定——`wash` 流水盘 / `high_mcap_wash` 高市值流水盘 / `pump_dump` 拉高出货盘一律不算金狗；分类缺失（profile 未补全）不算；**很少几个区块以内一下子拉盘出内盘**的票也不算（`token_create` 块→`graduation` 块跨度 ≤100 块，`excluded-fast-graduation.json`）。近窗 token 的 `max_change_percent`/category 缺失时先跑 `scripts/build-token-profiles.cjs --experiment <近窗实验id>` 补 profile（w0 足够）。

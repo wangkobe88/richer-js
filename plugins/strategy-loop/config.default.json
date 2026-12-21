@@ -66,7 +66,11 @@
       ],
       "minGain": 500,
       "excludeCat": "wash,high_mcap_wash,pump_dump",
-      "deep": true
+      "requireCategory": true,
+      "excludeFastGraduation": true,
+      "fastGraduationMaxBlocks": 100,
+      "deep": true,
+      "definitionNote": "金狗 = 最高涨幅≥minGain ∧ category 在场且 ∉ wash/high_mcap_wash/pump_dump ∧ 非快出内盘（token_create 块→graduation 块跨度≤100）；缺 profile 先跑 build-token-profiles --experiment <近窗实验id> 补 max_change_percent/category"
     },
     "iterationArchive": {
       "dir": "strategy-loop-runs",
