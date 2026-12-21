@@ -78,7 +78,7 @@ console.log('A. 形状（SG8 / SPT8 / 主包 v177 拆分腿）');
     const keys = new FourMemeFactorAggregator({}).getFactorKeys();
     const bad = [...A, ...B, ...F, AF, BF].map((l) => [l.id, ev.validateCondition(ev.parseCondition(l.condition), keys).errors]).filter(([, e]) => e.length);
     ok(bad.length === 0, `A7 A/B/F 15 腿 + floor 条件均可解析且引用键全在 FA 因子集${bad.length ? '：' + JSON.stringify(bad) : ''}`);
-    ok(PACK_DEFINITION.sellLegs.length === 38, 'A8 主包卖腿 38 条（T440：原 22 + 下跌止损 A/B/F 3→15 + profitLock 1→5）');
+    ok(PACK_DEFINITION.sellLegs.length === 39, 'A8 主包卖腿 39 条（T440 38 条 + T443 末位 entrySmallSellBundleExit）');
 }
 
 console.log('B. 等价性：T438 旧大条件 ≡ 拆后每族 5 腿 union（基础腿成立时逐帧对拍）');

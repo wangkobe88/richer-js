@@ -358,24 +358,23 @@ check('E1 FA getFactorKeys 收键；无仓默认 null/0；FactorBuilder 快照�
   const ids = FB.getAvailableFactorIds();
   assert.ok(ids.has('secSinceEntrySmallSellBundle') && ids.has('entrySmallSellBundleWallets'));
 });
-check('E2 策略包校验：主包 v177 定义 + 末位追加本腿 → validatePack 通过且仅多此腿', () => {
+check('E2 策略包校验：主包已落定本腿（末位）→ validatePack 通过且与模块字面量一致', () => {
   const { PACK_DEFINITION } = require(path.join(ROOT, 'scripts/deploy-trading-strategy.cjs'));
   const { validatePack } = require(path.join(ROOT, 'src/web/services/StrategyLibraryService.js'));
-  const def = JSON.parse(JSON.stringify(PACK_DEFINITION));
-  const before = def.sellLegs.length;
-  def.sellLegs.push(JSON.parse(JSON.stringify(LEG)));
-  const r = validatePack(def);
+  const r = validatePack(PACK_DEFINITION);
   assert.strictEqual(r.valid, true, (r.errors || []).join('; '));
-  assert.strictEqual(def.sellLegs.length, before + 1);
-  assert.strictEqual(def.sellLegs[def.sellLegs.length - 1].id, 'entrySmallSellBundleExit');
+  assert.strictEqual(PACK_DEFINITION.sellLegs.length, 39);
+  assert.deepStrictEqual(PACK_DEFINITION.sellLegs[PACK_DEFINITION.sellLegs.length - 1], JSON.parse(JSON.stringify(LEG)));
 });
 
-check('E3 A/B 双包派生纯函数：对照=源包逐字，处理=源包+末位新腿，diff 断言通过', () => {
+check('E3 A/B 双包派生纯函数：源包无本腿时 对照=源包逐字，处理=源包+末位新腿，diff 断言通过', () => {
   const { PACK_DEFINITION } = require(path.join(ROOT, 'scripts/deploy-trading-strategy.cjs'));
   const { derivePacks, assertArmDiff } = require(path.join(ROOT, 'scripts/deploy-entry-small-sell-bundle-pack.cjs'));
-  const { controlDef, armDef } = derivePacks(PACK_DEFINITION, { srcName: 's', srcVersion: 177, controlName: 'c', armName: 'a' });
-  assert.deepStrictEqual(controlDef, PACK_DEFINITION);
-  assert.strictEqual(armDef.sellLegs.length, PACK_DEFINITION.sellLegs.length + 1);
+  const srcNoLeg = JSON.parse(JSON.stringify(PACK_DEFINITION));
+  assert.strictEqual(srcNoLeg.sellLegs.pop().id, 'entrySmallSellBundleExit');
+  const { controlDef, armDef } = derivePacks(srcNoLeg, { srcName: 's', srcVersion: 177, controlName: 'c', armName: 'a' });
+  assert.deepStrictEqual(controlDef, srcNoLeg);
+  assert.strictEqual(armDef.sellLegs.length, srcNoLeg.sellLegs.length + 1);
   assert.strictEqual(armDef.sellLegs[armDef.sellLegs.length - 1].id, 'entrySmallSellBundleExit');
   assertArmDiff(controlDef, armDef);
 });

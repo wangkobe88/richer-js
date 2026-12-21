@@ -379,11 +379,11 @@ const BT = { low_cap: WF, mid_cap: WM }; // T278 起 A/B byType 去 normal 档�
   }
 
   // ═══════════════════════════════ F ═══════════════════════════════
-  out('\n[F] 主包内容锁（deploy-trading-strategy.cjs PACK_DEFINITION）——T440 卖出条件拆分（下跌止损 A/B/F 各 5 腿 + 高点回撤锁利五档 5 腿）：卖 38 腿');
+  out('\n[F] 主包内容锁（deploy-trading-strategy.cjs PACK_DEFINITION）——T440 卖出条件拆分 38 腿 + T443 买入后小额捆绑砸盘确认离场卖腿：卖 39 腿');
   {
     const legs = PACK.sellLegs;
-    ok(legs.length === 38 && PACK.buyLegs.length === 11, `F1 卖 ${legs.length} 腿（T440：原 22 + 下跌止损 A/B/F 3→15 (+12) + profitLockExit 1→5 (+4) = 38）/ 买 ${PACK.buyLegs.length} 腿（P21/P24/P25 等专属腿不变）`, [legs.length, PACK.buyLegs.length]);
-    ok(legs.every((l, i) => normalizeSellLegDebounce(l).error === null), 'F2 38 条卖腿全部显式配置去抖（新口径合规；byType 归一零 error）',
+    ok(legs.length === 39 && PACK.buyLegs.length === 11, `F1 卖 ${legs.length} 腿（T443：T440 38 + 末位 entrySmallSellBundleExit = 39）/ 买 ${PACK.buyLegs.length} 腿（P21/P24/P25 等专属腿不变）`, [legs.length, PACK.buyLegs.length]);
+    ok(legs.every((l, i) => normalizeSellLegDebounce(l).error === null), 'F2 39 条卖腿全部显式配置去抖（新口径合规；byType 归一零 error）',
       legs.map((l, i) => normalizeSellLegDebounce(l).error && `腿[${i}] ${normalizeSellLegDebounce(l).error}`).filter(Boolean));
     ok(PACK.buyLegs.every((l) => l.sellDebounce == null && l.bypassDebounce !== true), 'F3 买腿不带卖腿去抖字段（买评估去抖是引擎级 signalDebounceMs，不在本案）');
     const byId = (id) => legs.find((l) => l.id === id);
@@ -403,16 +403,16 @@ const BT = { low_cap: WF, mid_cap: WM }; // T278 起 A/B byType 去 normal 档�
       'weakZhuangTime60', 'weakZhuangTime180', 'weakZhuangTime300', 'weakZhuangProfit50',
       'downtrendStopAFloor', 'downtrendStopBFloor', 'bundlePumpExit', 'mmBreakdownExit',
       'profitLockExitMega', 'profitLockExitUltra', 'profitLockExitHigh', 'profitLockExitMid', 'profitLockExitLow',
-      'premiseFailExit', 'dipBounceExit', 'mmStrongShapeLostExit', 'mmInnerTradesExit'];
+      'premiseFailExit', 'dipBounceExit', 'mmStrongShapeLostExit', 'mmInnerTradesExit', 'entrySmallSellBundleExit'];
     ok(same(legs.map((l) => l.id), EXP_IDS),
-      'F4 ★ 38 腿集合与顺序（T440 拆分：下跌止损 A/B/F 原位展开 5 腿 ×3〔保持同优先级评估序=做市破位→A→B→F→地板→mmBreakdownExit→mmStrong→mmInner〕；profitLock 五档腿位于 mmBreakdownExit 之后 / premiseFailExit 之前）', legs.map((l) => l.id));
+      'F4 ★ 39 腿集合与顺序（T440 拆分：下跌止损 A/B/F 原位展开 5 腿 ×3〔保持同优先级评估序=做市破位→A→B→F→地板→mmBreakdownExit→mmStrong→mmInner〕；profitLock 五档腿位于 mmBreakdownExit 之后 / premiseFailExit 之前；T443 末位 entrySmallSellBundleExit）', legs.map((l) => l.id));
     ok(same(legs.map((l, i) => `sell_${i}_${l.priority}`),
       ['sell_0_0', 'sell_1_1', 'sell_2_1', 'sell_3_1', 'sell_4_1', 'sell_5_1', 'sell_6_1', 'sell_7_1', 'sell_8_1', 'sell_9_1', 'sell_10_1', 'sell_11_1',
         'sell_12_2', 'sell_13_3', 'sell_14_5', 'sell_15_7', 'sell_16_1', 'sell_17_1', 'sell_18_1', 'sell_19_1', 'sell_20_1', 'sell_21_2', 'sell_22_2', 'sell_23_2', 'sell_24_2',
-        'sell_25_1', 'sell_26_1', 'sell_27_2', 'sell_28_1', 'sell_29_0', 'sell_30_0', 'sell_31_0', 'sell_32_0', 'sell_33_0', 'sell_34_0', 'sell_35_0', 'sell_36_1', 'sell_37_1']),
-      'F5 信号位置 id（T440 拆分后 38 腿）', legs.map((l, i) => `sell_${i}_${l.priority}`));
-    ok(same(legs.map((l) => l.priority), [0, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 2, 3, 5, 7, 1, 1, 1, 1, 1, 2, 2, 2, 2, 1, 1, 2, 1, 0, 0, 0, 0, 0, 0, 0, 1, 1]),
-      'F6 优先级数组：同优先级内数组序=评估序（P0 断流→profitLock×5→premiseFail→dipBounce；P1 mmShapeBreak→A×5→B×5→F×5→地板×2→mmBreakdown→mmStrong→mmInner）', legs.map((l) => l.priority));
+        'sell_25_1', 'sell_26_1', 'sell_27_2', 'sell_28_1', 'sell_29_0', 'sell_30_0', 'sell_31_0', 'sell_32_0', 'sell_33_0', 'sell_34_0', 'sell_35_0', 'sell_36_1', 'sell_37_1', 'sell_38_0']),
+      'F5 信号位置 id（T443 后 39 腿）', legs.map((l, i) => `sell_${i}_${l.priority}`));
+    ok(same(legs.map((l) => l.priority), [0, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 2, 3, 5, 7, 1, 1, 1, 1, 1, 2, 2, 2, 2, 1, 1, 2, 1, 0, 0, 0, 0, 0, 0, 0, 1, 1, 0]),
+      'F6 优先级数组：同优先级内数组序=评估序（P0 断流→profitLock×5→premiseFail→dipBounce→T443 entrySmallSellBundleExit；P1 mmShapeBreak→A×5→B×5→F×5→地板×2→mmBreakdown→mmStrong→mmInner）', legs.map((l) => l.priority));
 
     // 止损类
     const stall = byId('stallStop');
@@ -497,9 +497,9 @@ const BT = { low_cap: WF, mid_cap: WM }; // T278 起 A/B byType 去 normal 档�
       'F11d ★★ T278 互斥完备：A/B/F 15 腿最低市值下界均 ≥6（地板票不进快窗）；地板臂 (marketCap < 6 OR marketCap IS NULL) 接管');
     ok(legs[25] === stopAFloor && legs[26] === stopBFloor && legs[27].id === 'bundlePumpExit' && legs[28].id === 'mmBreakdownExit'
       && legs[29].id === 'profitLockExitMega' && legs[33].id === 'profitLockExitLow' && legs[34].id === 'premiseFailExit'
-      && legs[35].id === 'dipBounceExit' && legs[36].id === 'mmStrongShapeLostExit' && legs[37].id === 'mmInnerTradesExit'
-      && legs.length === 38 && !legs.some((l) => ['mmStopLoss', 'downtrendStopA', 'downtrendStopB', 'downtrendStopF', 'profitLockExit'].includes(l.id)),
-      'F11e ★ T440 拆分后数组位置：地板臂 idx25/26、bundlePumpExit 27、mmBreakdownExit 28、profitLock 五档腿 29~33、premiseFailExit 34、dipBounceExit 35、mmStrong 36、mmInner 37；旧单腿 id 已移除', legs.map((l) => l.id));
+      && legs[35].id === 'dipBounceExit' && legs[36].id === 'mmStrongShapeLostExit' && legs[37].id === 'mmInnerTradesExit' && legs[38].id === 'entrySmallSellBundleExit'
+      && legs.length === 39 && !legs.some((l) => ['mmStopLoss', 'downtrendStopA', 'downtrendStopB', 'downtrendStopF', 'profitLockExit'].includes(l.id)),
+      'F11e ★ 数组位置：地板臂 idx25/26、bundlePumpExit 27、mmBreakdownExit 28、profitLock 五档腿 29~33、premiseFailExit 34、dipBounceExit 35、mmStrong 36、mmInner 37、entrySmallSellBundleExit 38；旧单腿 id 已移除', legs.map((l) => l.id));
 
     const hard = byId('hardStopLoss');
     ok(hard && hard.condition === `profitPercent <= -30 AND ((${NOT_MM}) OR boughtByPointType IS NULL)`
@@ -541,7 +541,7 @@ const BT = { low_cap: WF, mid_cap: WM }; // T278 起 A/B byType 去 normal 档�
       'F17b ★ T440 高点回撤锁利拆 5 条独立卖腿（profitLockExitMega / Ultra / High / Mid / Low）：分档基准改回买入后最高市值 mcapPeakBnb；回撤线 −20/−25/−30/−40/−45；P0 全清 + 确认窗 1500ms·3tick·60s', plLegs.map((l) => l.condition));
 
     // 分布
-    ok(same(legs.filter((l) => eff(l) === 'bypass').map((l) => l.id), ['stallStop', 'mmShapeBreak', 'bundlePumpExit', 'mmBreakdownExit', 'premiseFailExit', 'dipBounceExit', 'mmStrongShapeLostExit', 'mmInnerTradesExit']), 'F18 立即卖恰 8 条（T440 拆分不增删立即卖腿）');
+    ok(same(legs.filter((l) => eff(l) === 'bypass').map((l) => l.id), ['stallStop', 'mmShapeBreak', 'bundlePumpExit', 'mmBreakdownExit', 'premiseFailExit', 'dipBounceExit', 'mmStrongShapeLostExit', 'mmInnerTradesExit', 'entrySmallSellBundleExit']), 'F18 立即卖恰 9 条（T440 8 条 + T443 entrySmallSellBundleExit）');
     const mmBreak = byId('mmBreakdownExit');
     ok(mmBreak && mmBreak.condition === `(${MM}) AND currentVsLaunchPct < 70 AND profitPercent <= -10 AND (actTotalBnb < 1.4 OR (tradesPerSecSinceLaunch < 1.5 AND blockGapLe1Pct16 < 80))`
       && mmBreak.priority === 1 && mmBreak.cards === 'all' && mmBreak.maxExecutions == null && mmBreak.cooldownSec === 10 && eff(mmBreak) === 'bypass',
@@ -552,7 +552,7 @@ const BT = { low_cap: WF, mid_cap: WM }; // T278 起 A/B byType 去 normal 档�
       && same(legs.filter((l) => same(eff(l), W8)).map((l) => l.id), ['hardStopLoss'])
       && same(legs.filter((l) => same(eff(l), WF)).map((l) => l.id), ['downtrendStopFMm', 'downtrendStopFUltra', 'downtrendStopFHigh', 'downtrendStopFMid', 'downtrendStopFLow'])
       && same(legs.filter((l) => same(eff(l), WFLOOR)).map((l) => l.id), ['downtrendStopAFloor', 'downtrendStopBFloor']),
-      'F19 确认窗分布（38 腿）：立即卖 8 ｜ 1000ms·1tick·60s ×5（F 五腿）｜ 1500ms·3tick·60s ×11（尖刺/止盈/弱庄四腿/profitLock 五腿）｜ 2500ms·3tick·60s ×10（A/B 十腿）｜ 3500ms·5tick·120s ×1（毕业①）｜ 3500ms·8tick·120s ×1（硬止损）｜ 8000ms·5tick·60s ×2（地板臂）');
+      'F19 确认窗分布（39 腿）：立即卖 9 ｜ 1000ms·1tick·60s ×5（F 五腿）｜ 1500ms·3tick·60s ×11（尖刺/止盈/弱庄四腿/profitLock 五腿）｜ 2500ms·3tick·60s ×10（A/B 十腿）｜ 3500ms·5tick·120s ×1（毕业①）｜ 3500ms·8tick·120s ×1（硬止损）｜ 8000ms·5tick·60s ×2（地板臂）');
     ok(same(legs.filter((l) => l.sellDebounce && l.sellDebounce.byType).map((l) => l.id),
       ['downtrendStopAMm', 'downtrendStopAUltra', 'downtrendStopAHigh', 'downtrendStopAMid', 'downtrendStopALow', 'downtrendStopBMm', 'downtrendStopBUltra', 'downtrendStopBHigh', 'downtrendStopBMid', 'downtrendStopBLow']),
       'F19b 按类型覆盖恰挂在下跌止损 A/B 十腿（逐腿继承原腿 byType）');
@@ -565,7 +565,7 @@ const BT = { low_cap: WF, mid_cap: WM }; // T278 起 A/B byType 去 normal 档�
       'F20 ★ 退役腿零残留');
     // 装载后形状（与 StrategyEngine 装载对象同构）
     const loaded = legs.map((l) => { const n = normalizeSellLegDebounce(l); return { id: l.id || `sell_P${l.priority}`, action: 'sell', bypassDebounce: n.bypass, sellDebounce: n.params, sellDebounceByType: n.byType || null }; });
-    ok(CORE.summarizeSellLegDebounce(loaded) === '立即卖×8 ｜ 冻结1000ms·证据1tick·上限60s×5 ｜ 冻结1500ms·证据3tick·上限60s×11 ｜ 冻结2500ms·证据3tick·上限60s×10 ｜ 冻结3500ms·证据5tick·上限120s×1 ｜ 冻结3500ms·证据8tick·上限120s×1 ｜ 冻结8000ms·证据5tick·上限60s×2'
+    ok(CORE.summarizeSellLegDebounce(loaded) === '立即卖×9 ｜ 冻结1000ms·证据1tick·上限60s×5 ｜ 冻结1500ms·证据3tick·上限60s×11 ｜ 冻结2500ms·证据3tick·上限60s×10 ｜ 冻结3500ms·证据5tick·上限120s×1 ｜ 冻结3500ms·证据8tick·上限120s×1 ｜ 冻结8000ms·证据5tick·上限60s×2'
       + ' ｜ 按类型覆盖 low_cap:冻结1000ms·证据1tick·上限60s×10 + mid_cap:冻结8000ms·证据5tick·上限60s×10',
       'F21 启动摘要（引擎启动日志核对锚；T440 拆分后计数同步）', CORE.summarizeSellLegDebounce(loaded));
     ok(CORE.maxSellDebounceMs(loaded) === 8000, 'F22 最长确认窗 8000ms（=中等市值覆盖窗/地板臂）');
@@ -577,15 +577,15 @@ const BT = { low_cap: WF, mid_cap: WM }; // T278 起 A/B byType 去 normal 档�
     try { se = new StrategyEngine({ strategies: legs.map((l, i) => ({ ...l, action: 'sell', id: `sell_${i}_${l.priority || 0}`, name: l.name || `卖出策略 P${l.priority}` })) }); }
     finally { console.log = _log; }
     ok(se.getAllStrategies().filter((s) => s.action === 'sell').every((s) => same(CORE.resolveSellLegDebounce(s), s.bypassDebounce ? { immediate: true, params: null, typeKey: null } : { immediate: false, params: s.sellDebounce, typeKey: null }))
-      && se.getAllStrategies().filter((s) => s.action === 'sell').length === 38,
-      'F24 主包卖腿经 StrategyEngine 装载后 38 腿逐腿可分流（零 throw；返回形状带 typeKey）');
+      && se.getAllStrategies().filter((s) => s.action === 'sell').length === 39,
+      'F24 主包卖腿经 StrategyEngine 装载后 39 腿逐腿可分流（零 throw；返回形状带 typeKey）');
     const loadedStrategies = se.getAllStrategies().filter((s) => s.action === 'sell');
-    ok(same(loadedStrategies.map((s) => s.cooldownSec), [10, null, null, null, null, null, null, null, null, 3, 3, 3, 3, 3, 3, 3, 3, 3, 3, 3, 3, 3, 3, 3, 3, 3, 10, 10, 10, null, 3600, 3600, 3600, 3600, 10, null, 60, 60])
-      && same(loadedStrategies.map((s) => s.id), ['sell_0_0', 'sell_29_0', 'sell_30_0', 'sell_31_0', 'sell_32_0', 'sell_33_0', 'sell_34_0', 'sell_35_0',
+    ok(same(loadedStrategies.map((s) => s.cooldownSec), [10, null, null, null, null, null, null, null, 10, null, 3, 3, 3, 3, 3, 3, 3, 3, 3, 3, 3, 3, 3, 3, 3, 3, 3, 10, 10, 10, null, 3600, 3600, 3600, 3600, 10, null, 60, 60])
+      && same(loadedStrategies.map((s) => s.id), ['sell_0_0', 'sell_29_0', 'sell_30_0', 'sell_31_0', 'sell_32_0', 'sell_33_0', 'sell_34_0', 'sell_35_0', 'sell_38_0',
         'sell_1_1', 'sell_2_1', 'sell_3_1', 'sell_4_1', 'sell_5_1', 'sell_6_1', 'sell_7_1', 'sell_8_1', 'sell_9_1', 'sell_10_1', 'sell_11_1',
         'sell_16_1', 'sell_17_1', 'sell_18_1', 'sell_19_1', 'sell_20_1', 'sell_25_1', 'sell_26_1', 'sell_28_1', 'sell_36_1', 'sell_37_1',
         'sell_12_2', 'sell_21_2', 'sell_22_2', 'sell_23_2', 'sell_24_2', 'sell_27_2', 'sell_13_3', 'sell_14_5', 'sell_15_7']),
-      'F24b 装载后 cooldownSec 与评估序（P0 断流→profitLock 五档→前提失效→dipBounce；P1 mmShapeBreak→A×5→B×5→F×5→地板×2→mmBreakdown→mmStrong→mmInner；P2 硬止损→弱庄×4→捆绑拉盘；P3/P5/P7 止盈）', loadedStrategies.map((s) => s.id));
+      'F24b 装载后 cooldownSec 与评估序（P0 断流→profitLock 五档→前提失效→dipBounce→T443 entrySmallSellBundleExit；P1 mmShapeBreak→A×5→B×5→F×5→地板×2→mmBreakdown→mmStrong→mmInner；P2 硬止损→弱庄×4→捆绑拉盘；P3/P5/P7 止盈）', loadedStrategies.map((s) => s.id));
     const lsA = loadedStrategies.find((s) => s.id === 'sell_2_1');
     ok(lsA && same(lsA.sellDebounceByType, BT) && same(CORE.resolveSellLegDebounce(lsA, 'mid_cap'), { immediate: false, params: WM, typeKey: 'mid_cap' })
       && same(CORE.resolveSellLegDebounce(lsA, 'normal'), { immediate: false, params: W25, typeKey: null }) && same(CORE.resolveSellLegDebounce(lsA, 'ultra_cap'), { immediate: false, params: W25, typeKey: null }),
@@ -680,13 +680,13 @@ const BT = { low_cap: WF, mid_cap: WM }; // T278 起 A/B byType 去 normal 档�
     const d4 = SD.describe({});
     ok(d4.state === 'invalid' && d4.text === '⏱ 去抖未合规' && d4.error.includes('未配置去抖'), 'G7 文案：未合规（带错误原因）', d4);
     const sm = SD.summarize(PACK.sellLegs);
-    ok(sm.total === 38 && sm.bypass === 8 && sm.window === 30 && sm.invalid === 0 && sm.groups.length === 6
+    ok(sm.total === 39 && sm.bypass === 9 && sm.window === 30 && sm.invalid === 0 && sm.groups.length === 6
       && same(sm.groups, [
         { label: '冻结 2500ms · ≥3 tick', n: 10 }, { label: '冻结 3500ms · ≥8 tick', n: 1 },
         { label: '冻结 3500ms · ≥5 tick', n: 1 }, { label: '冻结 1500ms · ≥3 tick', n: 11 },
         { label: '冻结 1000ms · ≥1 tick', n: 5 }, { label: '冻结 8000ms · ≥5 tick', n: 2 },
       ]),
-      'G8 汇总（T440 拆分后）：38 腿=立即卖 8 + 确认窗 30（六种基础窗组合：2500×10 A/B 十腿 / 1500×11 / 1000×5 F 五腿 / 3500×5×1 / 3500×8×1 / 8000×2）', sm);
+      'G8 汇总（T443 后）：39 腿=立即卖 9 + 确认窗 30（六种基础窗组合：2500×10 A/B 十腿 / 1500×11 / 1000×5 F 五腿 / 3500×5×1 / 3500×8×1 / 8000×2）', sm);
     ok(same(sm.byType, [
       { label: '冻结 8000ms · ≥5 tick · 上限 60s', n: 10, types: ['mid_cap'] },
       { label: '冻结 1000ms · ≥1 tick · 上限 60s', n: 10, types: ['low_cap'] },
@@ -864,13 +864,13 @@ const BT = { low_cap: WF, mid_cap: WM }; // T278 起 A/B byType 去 normal 档�
     const mkDetail = (mod) => new Function('SellDebounce', 'return ({' + m1.trim().replace(/,$/, '') + ',' + m2.trim().replace(/,$/, '') + ', _escapeHtml(t) { return String(t == null ? "" : t).replace(/[&<>"]/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", "\\"": "&quot;" }[c])); } });')(mod);
     const d = mkDetail(SD);
     const html = d._packSellLegsHtml(PACK.sellLegs);
-    ok(html.includes('卖出腿一览（38 腿）') && html.includes('⏱ 去抖') && html.includes('>次数</th>') && html.includes('>冷却</th>'), 'I1 卖腿一览表：标题（38 腿，T440 拆分）+ 「⏱ 去抖」列 + T265「次数」「冷却」列');
-    ok(html.includes('立即卖 ×8') && html.includes('确认窗 ×30') && html.includes('冻结 2500ms · ≥3 tick ×10') && html.includes('冻结 3500ms · ≥8 tick ×1')
+    ok(html.includes('卖出腿一览（39 腿）') && html.includes('⏱ 去抖') && html.includes('>次数</th>') && html.includes('>冷却</th>'), 'I1 卖腿一览表：标题（39 腿，T443）+ 「⏱ 去抖」列 + T265「次数」「冷却」列');
+    ok(html.includes('立即卖 ×9') && html.includes('确认窗 ×30') && html.includes('冻结 2500ms · ≥3 tick ×10') && html.includes('冻结 3500ms · ≥8 tick ×1')
       && html.includes('冻结 3500ms · ≥5 tick ×1') && html.includes('冻结 1500ms · ≥3 tick ×11') && html.includes('冻结 1000ms · ≥1 tick ×5') && html.includes('冻结 8000ms · ≥5 tick ×2')
       && html.includes('｜ 按类型覆盖 冻结 8000ms · ≥5 tick · 上限 60s（中等市值）×10 ｜ 冻结 1000ms · ≥1 tick · 上限 60s（低市值）×10')
       && !html.includes('未按新口径'),
-      'I2 汇总行（T440 拆分后）：立即卖 ×8 ｜ 确认窗 ×30（六种基础窗 10/1/1/11/5/2）｜ 按类型覆盖（快窗 低市值 ×10 / 长窗 中等市值 ×10）；合规包无警示', html.slice(0, 900));
-    ok((html.match(/<tr>/g) || []).length === 38, 'I3 每条卖腿一行（38 行）');
+      'I2 汇总行（T443 后）：立即卖 ×9 ｜ 确认窗 ×30（六种基础窗 10/1/1/11/5/2）｜ 按类型覆盖（快窗 低市值 ×10 / 长窗 中等市值 ×10）；合规包无警示', html.slice(0, 900));
+    ok((html.match(/<tr>/g) || []).length === 39, 'I3 每条卖腿一行（39 行）');
     const rowOf = (id) => { const i = html.indexOf(id + '</code>'); return i < 0 ? '' : html.slice(i, html.indexOf('</tr>', i)); };
     const aRow = rowOf('downtrendStopAMm');
     ok(aRow.includes('<code>sell_2_1</code>') && aRow.includes('>不限</td>') && aRow.includes('>3s</td>')
@@ -901,7 +901,7 @@ const BT = { low_cap: WF, mid_cap: WM }; // T278 起 A/B byType 去 normal 档�
     ok(old.includes('卖出腿一览（2 腿）') && (old.match(/⏱ 去抖未合规/g) || []).length === 2 && old.includes('1 条卖腿未按新口径显式配置去抖') === false && old.includes('2 条卖腿未按新口径显式配置去抖——引用本包当前版本的<b>新启动</b>实验会被引擎拒启'),
       'I7 旧包：两条腿各标「⏱ 去抖未合规」+ 警示行点名 2 条与新启动拒启（运行中/已完成不受影响）', old.slice(0, 900));
     const noMod = mkDetail(undefined)._packSellLegsHtml(PACK.sellLegs);
-    ok((noMod.match(/口径模块未加载/g) || []).length === 38 && !noMod.includes('立即卖 ×'), 'I8 口径模块未加载：38 行每行去抖列显式提示、不出汇总（不静默）');
+    ok((noMod.match(/口径模块未加载/g) || []).length === 39 && !noMod.includes('立即卖 ×'), 'I8 口径模块未加载：39 行每行去抖列显式提示、不出汇总（不静默）');
     const b1 = d._legDebounceBadgeHtml({ bypassDebounce: true });
     ok(b1.includes('⏱ 去抖：立即卖（旁路）'), 'I9 旧内嵌腿卡徽章：旁路');
     const b2 = d._legDebounceBadgeHtml({ sellDebounce: { debounceMs: 2000, minTicks: 2, maxWaitMs: 120000 } });
@@ -934,10 +934,10 @@ const BT = { low_cap: WF, mid_cap: WM }; // T278 起 A/B byType 去 normal 档�
     ok(L.legLine(legs[0], 'sell').includes('⏱ 立即卖（不冻结）') && !L.legLine(PACK.buyLegs[0], 'buy').includes('⏱'), 'J2 列表行：旁路腿=立即卖；买腿不出去抖');
     ok(L.legLine({}, 'sell').includes('⏱ 去抖未合规'), 'J3 列表行：未合规腿显式标出');
     const line = L.packSellDebounceLineHtml(legs);
-    ok(line.includes('⏱ 卖腿去抖（卖出策略的一部分）：<b>立即卖 ×8</b> ｜ 确认窗 ×30（冻结 2500ms · ≥3 tick ×10 ｜ 冻结 3500ms · ≥8 tick ×1 ｜ 冻结 3500ms · ≥5 tick ×1 ｜ 冻结 1500ms · ≥3 tick ×11 ｜ 冻结 1000ms · ≥1 tick ×5 ｜ 冻结 8000ms · ≥5 tick ×2）')
+    ok(line.includes('⏱ 卖腿去抖（卖出策略的一部分）：<b>立即卖 ×9</b> ｜ 确认窗 ×30（冻结 2500ms · ≥3 tick ×10 ｜ 冻结 3500ms · ≥8 tick ×1 ｜ 冻结 3500ms · ≥5 tick ×1 ｜ 冻结 1500ms · ≥3 tick ×11 ｜ 冻结 1000ms · ≥1 tick ×5 ｜ 冻结 8000ms · ≥5 tick ×2）')
       && line.includes('｜ 按类型覆盖 冻结 8000ms · ≥5 tick · 上限 60s（中等市值）×10 ｜ 冻结 1000ms · ≥1 tick · 上限 60s（低市值）×10')
       && line.includes('按类型覆盖（T265 续二）：卖信号属于哪个卖出点位类型') && !line.includes('未按新口径'),
-      'J4 卡片汇总行（主包；T440 拆分 → 立即卖 ×8 / 确认窗 ×30 / 共 38 腿）', line);
+      'J4 卡片汇总行（主包；T443 后 → 立即卖 ×9 / 确认窗 ×30 / 共 39 腿）', line);
     ok(!L.packSellDebounceLineHtml([{ cards: 'all', bypassDebounce: true }, { cards: 'all', sellDebounce: { ...W } }]).includes('按类型覆盖'),
       'J4b 卡片汇总行：无覆盖的包不出「按类型覆盖」段');
     const lineOld = L.packSellDebounceLineHtml([{ cards: 'all' }, { cards: 'all' }]);
@@ -1021,16 +1021,16 @@ const BT = { low_cap: WF, mid_cap: WM }; // T278 起 A/B byType 去 normal 档�
     ok(c0 > 0 && c1 > c0, 'J22 创建页：sellDebounceInfoHtml 可定位');
     const fn = new Function('SellDebounce', cr.slice(c0, c1) + '\nreturn sellDebounceInfoHtml;')(SD);
     const ch = fn({ sellLegs: legs });
-    ok(ch.includes('⏱ 卖腿去抖（卖出策略的一部分）：') && ch.includes('立即卖 ×8 ｜ 确认窗 ×30（冻结 2500ms · ≥3 tick ×10 ｜') && ch.includes('卖腿去抖逐腿一览（38 腿）')
+    ok(ch.includes('⏱ 卖腿去抖（卖出策略的一部分）：') && ch.includes('立即卖 ×9 ｜ 确认窗 ×30（冻结 2500ms · ≥3 tick ×10 ｜') && ch.includes('卖腿去抖逐腿一览（39 腿）')
       && ch.includes('｜ 按类型覆盖 冻结 8000ms · ≥5 tick · 上限 60s（中等市值）×10 ｜ 冻结 1000ms · ≥1 tick · 上限 60s（低市值）×10')
       && (ch.match(/⏱ 冻结 3500ms · ≥5 tick · 上限 120s/g) || []).length === 1 && (ch.match(/⏱ 冻结 3500ms · ≥8 tick · 上限 120s/g) || []).length === 1
       && (ch.match(/⏱ 冻结 2500ms · ≥3 tick · 上限 60s/g) || []).length === 10 && (ch.match(/⏱ 冻结 1500ms · ≥3 tick · 上限 60s/g) || []).length === 11
       && (ch.match(/⏱ 冻结 1000ms · ≥1 tick · 上限 60s/g) || []).length === 5 && (ch.match(/⏱ 冻结 8000ms · ≥5 tick · 上限 60s/g) || []).length === 2
       && (ch.match(/↳ 中等市值：冻结 8000ms · ≥5 tick · 上限 60s/g) || []).length === 10 && (ch.match(/↳ 低市值：冻结 1000ms · ≥1 tick · 上限 60s/g) || []).length === 10
-      && (ch.match(/⏱ 立即卖（不冻结）/g) || []).length === 8
+      && (ch.match(/⏱ 立即卖（不冻结）/g) || []).length === 9
       && ['断流止损-无成交超时55s全清', '下跌止损A-趋势确认全清', '下跌止损B-短腿深跌全清', '尖刺上涨-冲高落袋1卡', '收益100%止盈-回踩落袋1卡', '下跌止损F-短腿快确认全清', '下跌止损A地板-趋势确认全清', '下跌止损B地板-短腿深跌全清', '捆绑拉盘-作弊离场全清', '高点回撤锁利-极高市值≥40-即刻全清', '高点回撤锁利-低市值10以下-即刻全清'].every((n) => ch.includes(n))
       && !ch.includes('未按新口径'),
-      'J23 ★ 创建页包信息卡：汇总行（含按类型覆盖）+ 逐腿一览（38 腿：立即卖 8 / 2500ms·3tick 窗 10 / 1500ms·3tick 窗 11 / 3500ms·5tick 窗 1 / 3500ms·8tick 窗 1 / 1000ms·1tick 窗 5 / 8000ms·5tick 地板慢窗 2）',
+      'J23 ★ 创建页包信息卡：汇总行（含按类型覆盖）+ 逐腿一览（39 腿：立即卖 9 / 2500ms·3tick 窗 10 / 1500ms·3tick 窗 11 / 3500ms·5tick 窗 1 / 3500ms·8tick 窗 1 / 1000ms·1tick 窗 5 / 8000ms·5tick 地板慢窗 2）',
       { w5: (ch.match(/⏱ 冻结 3500ms · ≥5 tick · 上限 120s/g) || []).length, w25: (ch.match(/⏱ 冻结 2500ms · ≥3 tick · 上限 60s/g) || []).length });
     const chOld = fn({ sellLegs: [{ condition: 'a > 1' }, { condition: 'b > 1', bypassDebounce: true }] });
     ok(chOld.includes('⚠ 1 条卖腿未按新口径显式配置去抖——引用本包创建实验会被拒绝') && (chOld.match(/⏱ 去抖未合规/g) || []).length === 1, 'J24 创建页：未迁移包红字警示（创建会被拒绝）');
@@ -1075,7 +1075,7 @@ const BT = { low_cap: WF, mid_cap: WM }; // T278 起 A/B byType 去 normal 档�
     ok(same(pack.counts, { ok: 1, fill: 2, bypass0: 1, conflict: 1, invalid: 0 }) && pack.changed === true && pack.remainingBad === 1 && pack.sellLegs[0].bypassDebounce === true,
       'K12 整包：计数 + 仍有不合规腿（remainingBad=1 → 脚本不写库）', pack.counts);
     const clean = M.migratePackSellLegs(PACK.sellLegs, W);
-    ok(clean.changed === false && same(clean.counts, { ok: 38, fill: 0, bypass0: 0, conflict: 0, invalid: 0 }) && clean.remainingBad === 0, 'K13 主包（38 腿，T440 拆分后）→ 全合规无需迁移（changed=false）', clean.counts);
+    ok(clean.changed === false && same(clean.counts, { ok: 39, fill: 0, bypass0: 0, conflict: 0, invalid: 0 }) && clean.remainingBad === 0, 'K13 主包（39 腿，T443 后）→ 全合规无需迁移（changed=false）', clean.counts);
     const v76Like = [{ cards: 'all', bypassDebounce: true }, { cards: 'all', sellDebounce: { minTicks: 8 } }, { cards: 'all', sellDebounce: { minTicks: 0, debounceMs: 2000 } }, { cards: 'all' }];
     const m = M.migratePackSellLegs(v76Like, W);
     const vp = validatePack({ buyLegs: [{ priority: 1, cards: 4, condition: 'tradeCount >= 6' }], sellLegs: m.sellLegs.map((l, i) => ({ ...l, condition: 'profitPercent <= -' + (i + 1) })) });

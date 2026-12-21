@@ -374,9 +374,10 @@ console.log('C. 投影与包');
     assert.strictEqual(PACK.sellLegs[28].id, 'mmBreakdownExit', 'T342 做市币破位即卖后续追加（T440 拆分后索引 28）');
     assert.deepStrictEqual(PACK.sellLegs.slice(29, 34).map((l) => l.id), ['profitLockExitMega', 'profitLockExitUltra', 'profitLockExitHigh', 'profitLockExitMid', 'profitLockExitLow'], 'T360 高点回撤锁利 → T440 拆五档五腿');
     assert.strictEqual(PACK.sellLegs[34].id, 'premiseFailExit', 'T367 早买前提失效因子卖腿追加');
-    assert.strictEqual(PACK.sellLegs[PACK.sellLegs.length - 3].id, 'dipBounceExit', 'T387 方案A 续三 波段坑位反弹专属卖腿追加');
-    assert.strictEqual(PACK.sellLegs[PACK.sellLegs.length - 2].id, 'mmStrongShapeLostExit', 'T399 强势做市币形态失位卖腿追加');
-    assert.strictEqual(PACK.sellLegs[PACK.sellLegs.length - 1].id, 'mmInnerTradesExit', 'T409 强势做市币内盘交易次数过多卖腿追加');
+    assert.strictEqual(PACK.sellLegs[PACK.sellLegs.length - 4].id, 'dipBounceExit', 'T387 方案A 续三 波段坑位反弹专属卖腿追加');
+    assert.strictEqual(PACK.sellLegs[PACK.sellLegs.length - 3].id, 'mmStrongShapeLostExit', 'T399 强势做市币形态失位卖腿追加');
+    assert.strictEqual(PACK.sellLegs[PACK.sellLegs.length - 2].id, 'mmInnerTradesExit', 'T409 强势做市币内盘交易次数过多卖腿追加');
+    assert.strictEqual(PACK.sellLegs[PACK.sellLegs.length - 1].id, 'entrySmallSellBundleExit', 'T443 买入后小额捆绑砸盘确认离场卖腿追加');
   });
   check('C3 getFactorKeys 探针含两键 + 腿条件过三防线校验（未知因子被拦的反证一并）', () => {
     const fa = new FA({ fourmemeWs: {} }, { info() {}, warn() {}, error() {} });
