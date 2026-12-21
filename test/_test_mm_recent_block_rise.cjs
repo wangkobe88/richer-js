@@ -49,7 +49,7 @@ const T0 = 1796500000000;
 
 console.log('A. 判据真值表 + 常量 + 注册');
 check('A1 版本 FP140 / PT280；常量 30 / 40；注册：显式激活臂集末位、门码 [本臂]、类别=点位形态、导出', () => {
-  assert.strictEqual(FP.FACTOR_PREBUY_VERSION, 'FP151');
+  assert.strictEqual(FP.FACTOR_PREBUY_VERSION, 'FP152');
   assert.strictEqual(PTR.POINT_TYPE_VERSION, 'PT293');
   assert.strictEqual(FP.MM_RECENT_BLOCK_RISE_WINDOW_SEC, 30);
   assert.strictEqual(FP.MM_RECENT_BLOCK_RISE_MIN_PCT, 40);
@@ -207,7 +207,7 @@ check('D2 信号页类别镜像对锁 + 模板版本 ≥486', () => {
 });
 check('D3 接线源码锁：FP 常量/臂函数/门行/类别/门码/onlyHits/buildFactorGates/导出；FA 常量/状态/写点/读点；注册表恰 2 处', () => {
   const fp = fs.readFileSync(path.join(ROOT, 'src', 'market-analysis', 'factor-pre-buy-check.js'), 'utf8');
-  assert.ok(fp.includes("const FACTOR_PREBUY_VERSION = 'FP151';") && fp.includes('function armMmRecentBlockRise(tf)'));
+  assert.ok(fp.includes("const FACTOR_PREBUY_VERSION = 'FP152';") && fp.includes('function armMmRecentBlockRise(tf)'));
   assert.ok(fp.includes('const MM_RECENT_BLOCK_RISE_WINDOW_SEC = 30;') && fp.includes('const MM_RECENT_BLOCK_RISE_MIN_PCT = 40;'));
   assert.ok(fp.includes("id: 'mm_recent_block_rise', label: '点位形态·近期单块急拉',"));
   assert.ok(fp.includes("mm_recent_block_rise: 'entry'") && fp.includes("mm_recent_block_rise: ['mm_recent_block_rise']"));

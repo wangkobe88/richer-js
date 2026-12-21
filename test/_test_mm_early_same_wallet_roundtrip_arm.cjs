@@ -101,8 +101,8 @@ check('A3 探针含既有键 exactRoundTripSellSharePct / crossWalletExactSellCo
 });
 
 console.log('B. 版本/注册/base-arms 未激活');
-check('B1 版本 FP151 / PT293；常量 60 / 0；显式激活臂倒数第二、门码倒数第二、类别=participation；门码 90 / 显式 88', () => {
-    assert.strictEqual(FP.FACTOR_PREBUY_VERSION, 'FP151');
+check('B1 版本 FP152 / PT293；常量 60 / 0；显式激活臂倒数第二、门码倒数第二、类别=participation；门码 90 / 显式 88', () => {
+    assert.strictEqual(FP.FACTOR_PREBUY_VERSION, 'FP152');
     assert.strictEqual(R.POINT_TYPE_VERSION, 'PT293');
     assert.strictEqual(FP.MM_EARLY_SAME_WALLET_ROUNDTRIP_MIN_SELL_SHARE_PCT, 60);
     assert.strictEqual(FP.MM_EARLY_SAME_WALLET_ROUNDTRIP_MAX_CROSS_SELLS, 0);
@@ -162,7 +162,7 @@ check('C2 信号页类别镜像 + 模板 ?v=507 + 源码接线锁 + 触发层/�
     const html = fs.readFileSync(path.join(ROOT, 'src/web/templates/experiment_signals.html'), 'utf8');
     assert.ok(html.includes('experiment_signals.js?v=507'), '模板版本 507');
     const fp = fs.readFileSync(path.join(ROOT, 'src/market-analysis/factor-pre-buy-check.js'), 'utf8');
-    assert.ok(fp.includes("const FACTOR_PREBUY_VERSION = 'FP151';"));
+    assert.ok(fp.includes("const FACTOR_PREBUY_VERSION = 'FP152';"));
     assert.ok(fp.includes('function armMmEarlySameWalletRoundtrip(tf)'));
     assert.ok(fp.includes('...mmEarlyAgeSinceFirstBigBuyRecentCode, ...mmEarlySameWalletRoundtripCode, ...mmEarlyHugeBlockBuyCode];'));
     assert.ok(fp.includes('mmEarlyAgeSinceFirstBigBuyRecent, mmEarlySameWalletRoundtrip, mmEarlyHugeBlockBuy, holderTrendLoss,'));

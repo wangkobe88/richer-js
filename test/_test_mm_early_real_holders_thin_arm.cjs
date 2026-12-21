@@ -39,7 +39,7 @@ const viaReg = (policy, tf) => FP.evaluateFactorPreBuy(cleanSnapshot(), { armAll
 
 console.log('A. 纯函数真值表 + 版本与注册');
 check('A1 版本 FP150 / PT287；常量 9；显式激活臂集/门码表/类别/确认帧补门不跳过', () => {
-  assert.strictEqual(FP.FACTOR_PREBUY_VERSION, 'FP151');
+  assert.strictEqual(FP.FACTOR_PREBUY_VERSION, 'FP152');
   assert.strictEqual(PTR.POINT_TYPE_VERSION, 'PT293');
   assert.strictEqual(FP.MM_EARLY_REAL_HOLDERS_THIN_MAX, 9);
   assert.strictEqual(typeof FP.armMmEarlyRealHoldersThin, 'function');
@@ -117,7 +117,7 @@ check('C2 门行 label / value / line / category；缺席值如实「—」；�
 console.log('D. 接线源码锁');
 check('D1 因子门源码：臂函数 / 评估调用 / onlyHits / buildFactorGates / 门行 / 导出', () => {
   const fp = fs.readFileSync(path.join(ROOT, 'src', 'market-analysis', 'factor-pre-buy-check.js'), 'utf8');
-  assert.ok(fp.includes("const FACTOR_PREBUY_VERSION = 'FP151';") && fp.includes('T430'));
+  assert.ok(fp.includes("const FACTOR_PREBUY_VERSION = 'FP152';") && fp.includes('T430'));
   assert.ok(fp.includes('function armMmEarlyRealHoldersThin(tf)'));
   assert.ok(fp.includes("const mmEarlyRealHoldersThin = evalArm('mm_early_real_holders_thin', () => armMmEarlyRealHoldersThin(opts.trendFactors || null));"));
   assert.ok(fp.includes('...mmEarlyRealHoldersThinCode, ...highHoldSellTickHeavyCode, ...highHoldAct90HeavyCode, ...mmRegBlkNetBuyWeakCode, ...mmRegAct15sOverheatedCode, ...mmRegPostGapBuyThinCode, ...mmEarlyWaveCrowdCode, ...mmEarlyFirstBlockPumpCode, ...mmEarlyWeakMomentumCode, ...mmEarlyNeverDippedFloorCode, ...mmEarlyLowBlockNetBuyCode, ...mmEarlyHoldersCrowdedCode, ...highHoldAnchorWhaleBuyCode, ...mmLateWeakReboundPitCode, ...highHoldNetBuyNegativeCode, ...mmEarlyPostPeakLiqHighCode, ...mmEarlyMicroBundleSingleCode, ...mmRegEffectiveBuyersThinCode, ...mmEarlyBlockLiqUniformCode, ...mmEarlyFirstBlockShareHighCode, ...highHoldSybilClusterOverhangCode, ...highHoldBlockLiquidityHeavyCode, ...highHoldBurstWaveSellHeavyCode, ...mmEarlyAgeSinceFirstBigBuyRecentCode, ...mmEarlySameWalletRoundtripCode, ...mmEarlyHugeBlockBuyCode];'));

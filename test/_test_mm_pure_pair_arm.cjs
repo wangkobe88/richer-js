@@ -85,7 +85,7 @@ const W = (n) => '0x' + String(n).padStart(40, '0');
 
 console.log('A. 纯函数真值表 armMmPurePairShare + 注册');
 check('A1 版本=FP76 / 常量 92 + 注册三件（显式激活臂集末位、门码、类别=组织性）', () => {
-  assert.strictEqual(FP.FACTOR_PREBUY_VERSION, 'FP151');
+  assert.strictEqual(FP.FACTOR_PREBUY_VERSION, 'FP152');
   assert.strictEqual(FP.MM_PURE_PAIR_MIN_SHARE_PCT, 92);
   assert.ok(FP.ACTIVATION_ONLY_ARM_CODES.has(ARM));
   assert.deepStrictEqual(FP.GATE_ARM_CODES[ARM], [ARM]);

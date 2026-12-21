@@ -1,6 +1,6 @@
 #!/usr/bin/env node
 'use strict';
-// 2026-12-21 实验 Case 立门·早买巨块买单臂 mm_early_huge_block_buy（FP151 / PT293）
+// 2026-12-21 实验 Case 立门·早买巨块买单臂 mm_early_huge_block_buy（FP152 / PT293）
 // 案源：实盘实验 9dab9702 票 ViceCity 0x3c209418…7777（flap，PT290/FP149，09:23:50.55Z P24 organic 买 0.2B）——
 //   买点前 1.6s block 140616317 买入 2.6247 B（4 钱包，单笔 1.98B）把价顶到 +241% launch 高位；fire 后 2s 见顶回落，
 //   profitLockExit fire 口径 −28.08%（实盘 −34.72%）。用户「不是 1 个 BNB 出头，是 2.6 个，立一个 2 为阈值的门，或者更高」。
@@ -51,21 +51,51 @@ const arm = FP.armMmEarlyHugeBlockBuy;
 
 console.log('A. 臂纯函数 / 真 FA 口径');
 check('A1 真值表：恰线 2.42 命中；2.4199 不命中；案源 2.6247 命中；空档边界 2.3862 不命中；null/缺键/NaN/字符串/±Infinity fail-open', () => {
-    assert.deepStrictEqual(arm({ [KEY]: 2.42 }), { hit: true, maxBlockBuyBnb: 2.42 });
+    const r = arm({ [KEY]: 2.42 });
+    assert.deepStrictEqual([r.hit, r.maxBlockBuyBnb, r.exempt, r.exemptBy], [true, 2.42, false, null]);
     assert.strictEqual(arm({ [KEY]: 2.4199 }).hit, false);
     assert.strictEqual(arm({ [KEY]: 2.3862 }).hit, false, '空档下沿不命中');
-    assert.strictEqual(arm({ [KEY]: 2.6247 }).hit, true, '案源 ViceCity 帧 2.6247 命中');
+    assert.strictEqual(arm({ [KEY]: 2.6247 }).hit, true, '案源 ViceCity 帧 2.6247（无 cv/med 豁免键）命中');
     assert.strictEqual(arm({ [KEY]: 3.2 }).hit, true);
     assert.strictEqual(arm({ [KEY]: 0 }).hit, false, '0 有证据零值不命中');
     for (const bad of [null, undefined, NaN, '2.6247', Infinity, -Infinity, true, {}]) {
-        const r = arm({ [KEY]: bad });
-        assert.strictEqual(r.hit, false, `bad=${String(bad)}`);
-        assert.strictEqual(r.maxBlockBuyBnb, null);
+        const b = arm({ [KEY]: bad });
+        assert.strictEqual(b.hit, false, `bad=${String(bad)}`);
+        assert.strictEqual(b.maxBlockBuyBnb, null);
     }
     for (const tf of [null, undefined, {}]) {
         assert.strictEqual(arm(tf).hit, false);
         assert.strictEqual(arm(tf).maxBlockBuyBnb, null);
     }
+});
+check('A1b 形态豁免（T445 续）：整体大额块（blockLiquidityMedBnb>=0.83 ∧ blockLiquidityCv<=0.72）→ 不拦；缺 cv/med → 照拦（fail-closed）', () => {
+    // 埃隆皇帝案源帧（+146.5%）：2.9264 / med 1.213 / cv 0.612 → 豁免
+    const e = arm({ [KEY]: 2.9264, blockLiquidityMedBnb: 1.213, blockLiquidityCv: 0.612 });
+    assert.deepStrictEqual([e.hit, e.exempt, e.exemptBy], [false, true, 'uniform_large_blocks']);
+    // APARTMENT 帧（med 1.482 / cv 0.673）→ 同样整体大额豁免
+    const a = arm({ [KEY]: 2.7008, blockLiquidityMedBnb: 1.482, blockLiquidityCv: 0.673 });
+    assert.deepStrictEqual([a.hit, a.exempt], [false, true]);
+    // Pampuh（med 0.678 <0.83 ∧ cv 1.007 >0.72）/ ViceCity（med 0.297 ∧ cv 1.287）→ 照拦
+    assert.deepStrictEqual([arm({ [KEY]: 3.093, blockLiquidityMedBnb: 0.678, blockLiquidityCv: 1.007 }).hit, arm({ [KEY]: 3.093, blockLiquidityMedBnb: 0.678, blockLiquidityCv: 1.007 }).exempt], [true, false]);
+    assert.deepStrictEqual([arm({ [KEY]: 2.6247, blockLiquidityMedBnb: 0.297, blockLiquidityCv: 1.287 }).hit, arm({ [KEY]: 2.6247, blockLiquidityMedBnb: 0.297, blockLiquidityCv: 1.287 }).exempt], [true, false]);
+    // 恰线：med 0.83 ∧ cv 0.72 → 豁免；med 0.8299 或 cv 0.7201 → 照拦
+    assert.strictEqual(arm({ [KEY]: 2.5, blockLiquidityMedBnb: 0.83, blockLiquidityCv: 0.72 }).exempt, true);
+    assert.strictEqual(arm({ [KEY]: 2.5, blockLiquidityMedBnb: 0.8299, blockLiquidityCv: 0.72 }).hit, true);
+    assert.strictEqual(arm({ [KEY]: 2.5, blockLiquidityMedBnb: 0.83, blockLiquidityCv: 0.7201 }).hit, true);
+    // 缺 cv / med / 非有限数 → 豁免不成立照常拦（fail-closed）
+    for (const tf of [
+        { [KEY]: 2.5, blockLiquidityMedBnb: 1.2 },
+        { [KEY]: 2.5, blockLiquidityCv: 0.5 },
+        { [KEY]: 2.5, blockLiquidityMedBnb: null, blockLiquidityCv: 0.5 },
+        { [KEY]: 2.5, blockLiquidityMedBnb: 1.2, blockLiquidityCv: NaN },
+    ]) {
+        const r = arm(tf);
+        assert.strictEqual(r.hit, true, JSON.stringify(tf));
+        assert.strictEqual(r.exempt, false, JSON.stringify(tf));
+    }
+    // 未达巨块线时即便 cv/med 合格也不算豁免命中
+    const low = arm({ [KEY]: 1.5, blockLiquidityMedBnb: 1.213, blockLiquidityCv: 0.612 });
+    assert.deepStrictEqual([low.hit, low.exempt], [false, false]);
 });
 check('A2 真 FA 端到端：同块 1.98+0.3+0.3+0.0447 = 2.6247 → maxBlockBuyBnb 命中；同块 2.38+0.0 = 2.38 → 不命中', () => {
     const a = '0xb006000000000000000000000000000000007777';
@@ -75,10 +105,12 @@ check('A2 真 FA 端到端：同块 1.98+0.3+0.3+0.0447 = 2.6247 → maxBlockBuy
     fa.processTick(tick(a, { blk: 100, li: 2, ts: T0 + 100, bnb: 0.3, w: W(2) }), { emitFactors: false });
     fa.processTick(tick(a, { blk: 100, li: 3, ts: T0 + 100, bnb: 0.3, w: W(3) }), { emitFactors: false });
     fa.processTick(tick(a, { blk: 100, li: 4, ts: T0 + 100, bnb: 0.0447, w: W(4) }), { emitFactors: false });
-    fa.processTick(tick(a, { blk: 101, li: 1, ts: T0 + 200, bnb: 0.5, w: W(5) }), { emitFactors: false });
-    const f = fa.buildFactorMap(a, T0 + 300);
+    fa.processTick(tick(a, { blk: 101, li: 1, ts: T0 + 200, bnb: 0.05, w: W(5) }), { emitFactors: false });
+    fa.processTick(tick(a, { blk: 102, li: 1, ts: T0 + 300, bnb: 0.05, w: W(6) }), { emitFactors: false });
+    fa.processTick(tick(a, { blk: 103, li: 1, ts: T0 + 400, bnb: 0.05, w: W(7) }), { emitFactors: false });
+    const f = fa.buildFactorMap(a, T0 + 500);
     assert.ok(Math.abs(f[KEY] - 2.6247) < 1e-9, 'maxBlockBuyBnb=' + f[KEY]);
-    assert.strictEqual(arm(f).hit, true);
+    assert.strictEqual(arm(f).hit, true, `单块巨峰 + 小碎块（med=${f.blockLiquidityMedBnb} cv=${f.blockLiquidityCv}）照拦`);
 
     // 空档内的 2.38 B 块 → 不命中
     const b = '0xb006000000000000000000000000000000008888';
@@ -88,16 +120,28 @@ check('A2 真 FA 端到端：同块 1.98+0.3+0.3+0.0447 = 2.6247 → maxBlockBuy
     assert.ok(Math.abs(f2[KEY] - 2.38) < 1e-9, 'maxBlockBuyBnb=' + f2[KEY]);
     assert.strictEqual(arm(f2).hit, false);
 });
+check('A2b 真 FA 端到端·整体大额块豁免：7 块 0.75~2.9 均匀大额 → maxBlockBuyBnb 命中但形态豁免放行', () => {
+    const c = '0xb006000000000000000000000000000000009999';
+    const fc = freshFA(c);
+    const buys = [1.2, 2.9, 0.8, 0.9, 1.3, 1.0, 2.4];
+    buys.forEach((b, i) => fc.processTick(tick(c, { blk: 100 + i, li: 1, ts: T0 + (i + 1) * 100, bnb: b, w: W(10 + i) }), { emitFactors: false }));
+    const f = fc.buildFactorMap(c, T0 + 1000);
+    assert.ok(f[KEY] >= 2.9, 'maxBlockBuyBnb=' + f[KEY]);
+    assert.ok(f.blockLiquidityMedBnb >= 1.0 && f.blockLiquidityCv <= 0.72, `med=${f.blockLiquidityMedBnb} cv=${f.blockLiquidityCv}`);
+    const r = arm(f);
+    assert.deepStrictEqual([r.hit, r.exempt, r.exemptBy], [false, true, 'uniform_large_blocks']);
+});
 check('A3 探针含既有键 maxBlockBuyBnb（零新增 FA 键）', () => {
     const fa = new FA({ fourmemeWs: { maxTrackedTokens: 1000 }, maintainClassifierTracks: false }, noopLogger);
     assert.ok(fa.getFactorKeys().has(KEY));
 });
 
 console.log('B. 版本/注册/激活面（A/B 处理臂=organic 末位）');
-check('B1 版本 FP151 / PT293；常量 2.42；显式激活臂末位、门码末位、类别=entry；门码 90 / 显式 88', () => {
-    assert.strictEqual(FP.FACTOR_PREBUY_VERSION, 'FP151');
+check('B1 版本 FP152 / PT293；常量 2.42；显式激活臂末位、门码末位、类别=entry；门码 90 / 显式 88', () => {
+    assert.strictEqual(FP.FACTOR_PREBUY_VERSION, 'FP152');
     assert.strictEqual(R.POINT_TYPE_VERSION, 'PT293');
     assert.strictEqual(FP.MM_EARLY_HUGE_BLOCK_BUY_MIN_BNB, 2.42);
+    assert.deepStrictEqual(FP.MM_EARLY_HUGE_BLOCK_BUY_EXEMPT, { minBlockLiquidityMedBnb: 0.83, maxBlockLiquidityCv: 0.72 });
     assert.deepStrictEqual(FP.GATE_ARM_CODES[ARM], [ARM]);
     assert.ok(FP.ACTIVATION_ONLY_ARM_CODES.has(ARM));
     assert.strictEqual(Object.keys(FP.GATE_ARM_CODES).length, 90);
@@ -157,13 +201,14 @@ check('C2 信号页类别镜像 + 模板 ?v=507 + 源码接线锁 + 触发层/�
     const html = fs.readFileSync(path.join(ROOT, 'src/web/templates/experiment_signals.html'), 'utf8');
     assert.ok(html.includes('experiment_signals.js?v=507'), '模板版本 507');
     const fp = fs.readFileSync(path.join(ROOT, 'src/market-analysis/factor-pre-buy-check.js'), 'utf8');
-    assert.ok(fp.includes("const FACTOR_PREBUY_VERSION = 'FP151';"));
+    assert.ok(fp.includes("const FACTOR_PREBUY_VERSION = 'FP152';"));
     assert.ok(fp.includes('function armMmEarlyHugeBlockBuy(tf)'));
     assert.ok(fp.includes('const MM_EARLY_HUGE_BLOCK_BUY_MIN_BNB = 2.42;'));
     assert.ok(fp.includes("const mmEarlyHugeBlockBuy = evalArm('mm_early_huge_block_buy', () => armMmEarlyHugeBlockBuy(opts.trendFactors || null));"));
     assert.ok(fp.includes("...mmEarlySameWalletRoundtripCode, ...mmEarlyHugeBlockBuyCode];"));
     assert.ok(fp.includes('mmEarlyAgeSinceFirstBigBuyRecent, mmEarlySameWalletRoundtrip, mmEarlyHugeBlockBuy, holderTrendLoss,'));
-    assert.ok(fp.includes('MM_EARLY_HUGE_BLOCK_BUY_MIN_BNB, armMmEarlyHugeBlockBuy,'));
+    assert.ok(fp.includes('MM_EARLY_HUGE_BLOCK_BUY_MIN_BNB, MM_EARLY_HUGE_BLOCK_BUY_EXEMPT, armMmEarlyHugeBlockBuy,'));
+    assert.ok(fp.includes('const MM_EARLY_HUGE_BLOCK_BUY_EXEMPT = Object.freeze({'));
     assert.ok(fp.includes("mm_early_huge_block_buy: 'entry',"));
     assert.ok(fp.includes("mm_early_huge_block_buy: ['mm_early_huge_block_buy'],"));
     assert.ok(fp.includes("id: 'mm_early_huge_block_buy', label: '点位形态·早买巨块买单拉盘',"));
