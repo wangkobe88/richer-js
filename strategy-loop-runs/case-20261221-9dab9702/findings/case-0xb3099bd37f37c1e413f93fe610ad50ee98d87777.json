@@ -1,0 +1,515 @@
+{
+  "schemaVersion": 1,
+  "agent": "loop-case-analyst",
+  "runId": "case-20261221-9dab9702",
+  "generatedAt": "2026-12-21T11:45:00Z",
+  "status": "ok",
+  "inputs": [
+    "strategy-loop-runs/case-20261221-9dab9702/cases/case-0xb3099bd37f37c1e413f93fe610ad50ee98d87777.inspect.json",
+    "logs/experiment-9dab9702-4708-46ed-aeaa-7278d4a89369-2026-12-21.log (182 只读)",
+    "w0-ext backtest ea58ab10-a463-415a-8a96-36417e6d49ce + 五窗 319 回合税率扫描（182 只读）",
+    "on-chain Flap Portal getTokenV8Safe（LoopFloor buyTaxRate=1000/sellTaxRate=1000）",
+    "2026-12-21 全部 5 个 live 实验 16 笔买入对照（182 只读）"
+  ],
+  "caseRef": {
+    "expId": "9dab9702-4708-46ed-aeaa-7278d4a89369",
+    "token": "0xb3099bd37f37c1e413f93fe610ad50ee98d87777",
+    "symbol": "LoopFloor",
+    "sourceUrl": null,
+    "question": "分析实验 9dab9702 的 5 个已成交回合 Case：为何 5 笔全部亏损（实盘合计 −0.2744 BNB / ROI −27.44%）；区分必须支付的成本与普遍且显著的问题；给出根因层、系统性证据、因子能力评估与候选（或不改理由）。",
+    "name": "LoopFloorLaunch",
+    "platform": "flap",
+    "quoteToken": "BNB(0x0)",
+    "buyTaxBps": 1000,
+    "sellTaxBps": 1000
+  },
+  "timeline": [
+    {
+      "t": "2026-12-21T08:22:07Z",
+      "stage": "token_create",
+      "detail": "flap 创建 block 140608097；首块 1 钱包 0.1 BNB；taxToken=true（7777 后缀），链上 getTokenV8Safe: buyTaxRate=1000, sellTaxRate=1000（10%/10%）；首 60s 44 笔（买 39/卖 5）买 5.248/卖 0.532 BNB、39 钱包；steady_climb，24 分钟才见顶 2.7448e-8（+380.84%）。"
+    },
+    {
+      "t": "2026-12-21T08:26:23.108Z",
+      "stage": "buy_fire",
+      "detail": "BUY P27·首买（buy_2_27，high_hold_retail，triggerNo=1）：price 8.7811e-6 USD = 1.982877e-8 BNB；age 256.1s，currentVsLaunch 257.48%，chg5 4.56%，chg30 -5.13%，mcap 19.83 BNB，actTotalBnb 0.391，tradesNetBuyRatioLongWin 21.85。门层全过：GL2 103/激活 18/命中 0；BP stuffingOnly eqWallets=6 放行；AF high_skip；cheat skip。"
+    },
+    {
+      "t": "2026-12-21T08:26:23.194Z",
+      "stage": "buy_prepare",
+      "detail": "预成交报价 8,841,297.49 token（有效 2.2621e-8，较 fire +14.08%；ratio=0.876560），minOut 7,073,038（-20%）；23.234 广播 tx 0xb44f4d70…；LatencyTrace: emit→fire 208ms, exec→tx 99ms, tx→rcpt 1005ms, total 1347ms。"
+    },
+    {
+      "t": "2026-12-21T08:26:24.255Z",
+      "stage": "buy_fill",
+      "detail": "block 140608665 idx=46 gas 0.05 gwei 成交 0.2 BNB→8,841,297.49 token @1.0018e-5 USD（与报价完全一致 gotVsQuote=0.00%；有效 2.262111e-8，较 fire +14.08% = 10% 买入税（≈+11.1% 加价）+ 约 +2.7% 曲线自身冲击/价格移动）。无同块前置大单（前一笔是 08:26:22 的 0.287B 买）。"
+    },
+    {
+      "t": "2026-12-21T08:27:30.889Z",
+      "stage": "sell_blocked",
+      "detail": "SELL P2（sell_9_2，弱庄检测腿）被 weak_zhuang 拦（弱庄标记=否，近30s成交 0.2329B 变热）+ smart_hold hit（大买距今 129s、持仓占比 3.2532%、大持仓剩余 80.5%）→ 按设计留痕持有。"
+    },
+    {
+      "t": "2026-12-21T08:29:32.814Z",
+      "stage": "sell_blocked",
+      "detail": "SELL P2（sell_10_2）被 weak_zhuang 拦（弱庄标记=否，近30s成交 0.0083B 未热→仍非弱庄不卖）。"
+    },
+    {
+      "t": "2026-12-21T08:31:26.490Z",
+      "stage": "sell_blocked",
+      "detail": "SELL P2（sell_11_2）被 weak_zhuang 拦（弱庄标记=否，近30s成交 0B）；约 10s 后断流止损触发。"
+    },
+    {
+      "t": "2026-12-21T08:31:36.494Z",
+      "stage": "sell_fire",
+      "detail": "SELL P0（sell_0_0 断流止损，stallStop；sellDebounce bypass；sellPointType=high_cap mcap 18.95；sellGateLayer 放行，recovery_hold triggerRule=T233 断流腿）；fire 价 8.3810e-6 USD = 1.89525e-8 BNB；fire 口径 pp=-4.42%，drawdown=-9.96%，hold 313s。"
+    },
+    {
+      "t": "2026-12-21T08:31:37.376Z",
+      "stage": "sell_fill",
+      "detail": "block 140609361 idx=45 gas 0.05 gwei；预成交报价 0.146963 BNB（minOut 0.117571）；实收 0.143524 BNB（有效 1.623337e-8，较卖 fire -14.35% ≈ 10% 卖出税 + ~4.8% 延迟中价格下跌/排序：前块 140609360 有 0x72b9314f 0.1198B 卖 @0.15 gwei）；出现 BNB 余额读零 RPC 滞后警告并 150ms 重试恢复；sell LatencyTrace total 1059ms（exec→tx 145ms, tx→rcpt 384ms）；round -0.056476 BNB / ROI -28.24% / hold 313.4s。"
+    }
+  ],
+  "signalsAnalysis": [
+    {
+      "signalId": "4182a528-e311-4c61-a9a3-c763fe40f3b4",
+      "signalType": "BUY",
+      "createdAt": "2026-12-21T08:26:23.108+00:00",
+      "executed": true,
+      "priceUsd": 0.000008781123052372638,
+      "priceBnbFire": 1.9828771247e-8,
+      "legId": "buy_2_27",
+      "strategyName": "买入策略 P27·首买",
+      "pointType": "high_hold_retail",
+      "gateLayer": {
+        "pass": true,
+        "primary": null,
+        "summary": {
+          "hit": 0,
+          "total": 103,
+          "blocked": 0,
+          "activated": 18,
+          "valueGates": 11
+        }
+      },
+      "factorCheck": {
+        "pass": true,
+        "status": "assessed",
+        "version": "FP149",
+        "blockedGates": []
+      },
+      "actFrontGate": {
+        "status": "policy_pass",
+        "act": "high",
+        "path": "high_skip"
+      },
+      "cheatCheck": {
+        "status": "policy_pass",
+        "grade": "healthy"
+      },
+      "buyPoint": {
+        "passed": true,
+        "policy": "stuffingOnly",
+        "stuffingEqWallets": 6
+      },
+      "tradeResult": {
+        "success": true,
+        "tradeId": "35e639ab-75e8-4ef4-a2f1-033e367e570e"
+      },
+      "interpretation": "正常触发过全部门层；执行无同块夹击（报价=实得），但 10%/10% 税率未在 FA/回测中体现导致成交价比 fire 高 14.08%。"
+    },
+    {
+      "signalId": "f9f596fd-8b6a-4082-8647-b820baa25f91",
+      "signalType": "SELL",
+      "createdAt": "2026-12-21T08:27:30.889+00:00",
+      "executed": false,
+      "priceUsd": 0.00000898568079628733,
+      "legId": "sell_9_2",
+      "reason": "🛡 因子卖出过滤拦截（weak_zhuang）",
+      "sellPointType": {
+        "type": "high_cap",
+        "marketCap": 20.286437898
+      },
+      "sellGateLayer": {
+        "pass": false,
+        "blocked": [
+          {
+            "arm": "weak_zhuang",
+            "kind": "pass",
+            "blocked": true,
+            "hit": false,
+            "value": "弱庄标记=否 · 近30s成交=0.2329B · 热度=变热（持有）"
+          },
+          {
+            "arm": "smart_hold",
+            "kind": "filter",
+            "blocked": true,
+            "hit": true,
+            "value": "大买距今=129s · 持仓占比=3.2532% · 大持仓剩余=80.5%"
+          }
+        ]
+      },
+      "interpretation": "弱庄检测腿通过门（非弱庄→持有）+ smart_hold 在场门，按设计不卖。"
+    },
+    {
+      "signalId": "f60662e6-e89f-4a80-b6ac-476735a1e101",
+      "signalType": "SELL",
+      "createdAt": "2026-12-21T08:29:32.814+00:00",
+      "executed": false,
+      "priceUsd": 0.00000880885125034065,
+      "legId": "sell_10_2",
+      "reason": "🛡 因子卖出过滤拦截（weak_zhuang）",
+      "sellPointType": {
+        "type": "high_cap",
+        "marketCap": 19.918339872
+      },
+      "sellGateLayer": {
+        "pass": false,
+        "blocked": [
+          {
+            "arm": "weak_zhuang",
+            "kind": "pass",
+            "blocked": true,
+            "hit": false,
+            "value": "弱庄标记=否 · 近30s成交=0.0083B · 热度=未热（卖出）"
+          }
+        ]
+      },
+      "interpretation": "弱庄标记=否 → 检测腿不放行（设计）；按腿冷却后继续持有。"
+    },
+    {
+      "signalId": "a7f0f85c-f952-4c17-bf99-d47c7d8d8e5a",
+      "signalType": "SELL",
+      "createdAt": "2026-12-21T08:31:26.49+00:00",
+      "executed": false,
+      "priceUsd": 0.000008381002824271233,
+      "legId": "sell_11_2",
+      "reason": "🛡 因子卖出过滤拦截（weak_zhuang）",
+      "sellPointType": {
+        "type": "high_cap",
+        "marketCap": 18.95253929
+      },
+      "sellGateLayer": {
+        "pass": false,
+        "blocked": [
+          {
+            "arm": "weak_zhuang",
+            "kind": "pass",
+            "blocked": true,
+            "hit": false,
+            "value": "弱庄标记=否 · 近30s成交=0B · 热度=未热（卖出）"
+          }
+        ]
+      },
+      "interpretation": "同上（非弱庄仍持有）；10s 后断流止损触发全清。"
+    },
+    {
+      "signalId": "eabb29e3-b0ee-43c0-92b7-eb99bd0bd05c",
+      "signalType": "SELL",
+      "createdAt": "2026-12-21T08:31:36.494+00:00",
+      "executed": true,
+      "priceUsd": 0.000008381002824271233,
+      "priceBnbFire": 1.89525e-8,
+      "legId": "sell_0_0",
+      "reason": "卖出策略 P0",
+      "sellPointType": {
+        "type": "high_cap",
+        "marketCap": 18.95253929
+      },
+      "sellGateLayer": {
+        "pass": true,
+        "blocked": [],
+        "exemptions": []
+      },
+      "sellDebounce": {
+        "mode": "bypass"
+      },
+      "tradeResult": {
+        "success": true,
+        "tradeId": "4b1a0e88-7df8-4c05-b720-7726d1b1c186"
+      },
+      "interpretation": "断流止损（stallStop）按设计全清；fire 口径 -4.42%，成交 -14.35% vs fire（卖税 10% + 延迟价格下跌）。"
+    }
+  ],
+  "tradesAnalysis": {
+    "buy": {
+      "createdAt": "2026-12-21T08:26:23.107+00:00",
+      "executedAt": "2026-12-21T08:26:24.259+00:00",
+      "inputBnb": 0.2,
+      "outputTokens": 8841297.485489639,
+      "unitPriceUsd": 0.000010017705323382,
+      "effectiveBnbPrice": 2.2621114189206598e-8,
+      "block": 140608665,
+      "logIndex": 325,
+      "txHash": "0xb44f4d7055ebd832b78e28181bfae7010877d27713fe4e528229ca75197cd724",
+      "gasPriceGwei": 0.05,
+      "blockIndex": 46,
+      "cards": 4
+    },
+    "sell": {
+      "createdAt": "2026-12-21T08:31:36.494+00:00",
+      "executedAt": "2026-12-21T08:31:37.376+00:00",
+      "inputTokens": 8841297.485489639,
+      "outputBnb": 0.14352401167362056,
+      "unitPriceUsd": 0.000007178556826483,
+      "effectiveBnbPrice": 1.6233365284809446e-8,
+      "block": 140609361,
+      "logIndex": 274,
+      "txHash": "0xb2ca05d552e5f2fc3ba2b6006e4113cea2b6f3ba9bdf2f6e63492422db0dc046",
+      "gasPriceGwei": 0.05,
+      "blockIndex": 45
+    },
+    "round": {
+      "pnlBnb": -0.056476,
+      "roiPct": -28.24,
+      "holdSec": 313.39,
+      "exitLeg": "sell_0_0 stallStop（断流止损）",
+      "sellPointType": "high_cap"
+    },
+    "backtestComparison": {
+      "expId": "ea58ab10-a463-415a-8a96-36417e6d49ce",
+      "buyAt": "2026-12-21T08:26:22.9+00:00",
+      "sellAt": "2026-12-21T08:31:36+00:00",
+      "sellLeg": "断流止损（同腿同价）",
+      "roiPct": -4.56,
+      "pnlBnb": -0.00911,
+      "note": "回测按 tick/fire 价成交不含税、不含自身冲击 → −4.56%；实际 −28.24%（差 −23.68pt：税 ≈ −16.8pt + 冲击/延迟 ≈ −6.9pt）。"
+    },
+    "decomposition": {
+      "firePriceRoiPct": -4.42,
+      "actualRoiPct": -28.24,
+      "executionDragPt": -23.82,
+      "executionDragBnb": -0.04764,
+      "buyExecVsFirePct": 14.08,
+      "sellExecVsFirePct": -14.35,
+      "quoteVsFirePct": 14.08,
+      "quoteToFillTokenPct": 0,
+      "buyTaxBps": 1000,
+      "sellTaxBps": 1000,
+      "taxEffectPt": -16.8,
+      "taxEffectBnb": -0.0337,
+      "nonTaxImpactLatencyPt": -7,
+      "nonTaxImpactLatencyBnb": -0.014,
+      "taxesModeledInBacktest": false
+    },
+    "executionEvidence": {
+      "ourGasPriceGwei": 0.05,
+      "buyNoSameBlockPrecedingBigBuy": true,
+      "quoteEqualsFill": "quote 8,841,297.48548964 = received 8,841,297.48548964（gotVsQuote 0.00%）；有效 2.2621e-8 = 曲线 gross 均价 ~2.036e-8 × (1/0.9)（10% buy tax）；gross 2.036e-8 较前 tick 1.9829e-8 +2.67%（自身冲击+价格移动）",
+      "sellPrecedingBlockSell": {
+        "block": 140609360,
+        "logIndex": 218,
+        "wallet": "0x72b9314f…",
+        "bnb": 0.119758,
+        "gasPriceGwei": 0.15
+      },
+      "sellTax": "getTokenV8Safe sellTaxRate=1000（10%）；gross 0.143524/0.9=0.15947 BNB（1.8037e-8/token，与 tick 后价 1.7977e-8 一致）→ 净 1.6233e-8（−14.35% vs 卖 fire）"
+    }
+  },
+  "ticksAnalysis": {
+    "shape": "steady_climb（稳步爬升）",
+    "first60s": {
+      "ticks": 44,
+      "buyTrades": 39,
+      "sellTrades": 5,
+      "buyBnb": 5.247595,
+      "sellBnb": 0.531637,
+      "wallets": 39,
+      "blocks": 23,
+      "firstBlockBuyWallets": 1,
+      "firstBlockBuyBnb": 0.1,
+      "priceStart": 5.70829e-9,
+      "priceEnd": 1.53454e-8,
+      "high": 1.58768e-8,
+      "maxRisePct": 178.14
+    },
+    "peak": {
+      "at": "2026-12-21T08:45:45Z",
+      "priceBnb": 2.7448e-8,
+      "timeToPeakSec": 1418,
+      "maxGainPct": 380.84,
+      "drawdownFromPeakPct": -60.02,
+      "finalGainPct": 92.23
+    },
+    "volumePhases": "前60s 4.99B（买4.623/卖0.368，33钱包）→ 1-3min 11.26B（买6.764/卖4.499）→ 3-10min 8.76B（买4.825/卖3.938）→ 之后 10min+ 继续活跃至 10:58Z（总 499 ticks/9399s，195 钱包）",
+    "participation": "first60s 39 钱包；全周期 195 钱包；全周期分档 <0.05B 占55%（161笔/2.856B）、0.14-0.5B 19%、>=0.5B 2 笔 1.31B；同额簇多（0.0099B×16 钱包、0.198B×14 钱包）；高频小额（64% 笔数<0.05B）。",
+    "keyPricePath": "5.708e-9(生) → 1.9829e-8(08:26:22 fire) → 我方成交有效 2.2621e-8（含10%买税） → 08:31:26 卖fire 1.895e-8 → 我方成交有效 1.6233e-8（含10%卖税） → 之后 08:45:45 才涨到峰值 2.7448e-8（对实际入场价仅 +21%，扣 10% 卖税后 ~+9%）"
+  },
+  "diagnosis": {
+    "problemClass": "execution_issue",
+    "rootCauseLayer": "execution（链上 10% 买税 + 10% 卖税 = 往返 ~19% 摩擦，策略/FA/回测盲区；卖侧延迟/排序 −4.8%）+ fire 价路径正常（−4.42%，stallStop 按设计）",
+    "rootCauseDetail": "LoopFloor getTokenV8Safe: buyTaxRate=1000, sellTaxRate=1000（10%/10%）。fire 价 1.9829e-8；报价=实得 8,841,297 tokens → 有效买入价 2.2621e-8（+14.08% = 10% 税 + 2.67% 冲击/移动）；卖 fire 1.8953e-8 → 实收有效 1.6233e-8（−14.35% = 10% 卖税 + 4.8% 延迟价格下跌/排序）。回测按 tick 价成交不含税，所以回测 −4.56% 而实际 −28.24%。",
+    "isMustPayCost": false,
+    "mustPayCostSplit": {
+      "firePriceStrategyPath": "fire 价口径 −4.42%：high_hold_retail 正常波动 + 断流止损按设计（must_pay/noise）；weak_zhuang 检测腿因非弱庄而持有属设计",
+      "taxAndImpact": "税 −16.8pt（−0.0337 BNB）属该标的固有但链上事前可识别（当前因子/回测盲区）；自身冲击+延迟 −7.0pt（−0.0140 BNB；其中卖税外延迟/排序为主要部分）"
+    },
+    "why": "策略 fire 价亏损很小（−4.42%），实际 −28.24% 中 ~84% 来自执行层（税 + 自身冲击 + 卖延迟）。税率可事前从链上 getTokenV8Safe 读取；但全池高税票仅 6/319 且含 2 大赢家，本轮不提过滤候选，只登记因子规格供未来；执行层 gas 竞价候选通用。",
+    "severity": "high",
+    "prevalence": {
+      "evidence": "税率分布：最近 300 个 flap token_create（12-20~12-21，均在 curve）中 175 个 10%/10%、36 个 9%/9%、合计 211/300（70.3%）buyTax≥9%；但五窗基线 319 成交回合中仅 6 个（1.9%）buyTax≥5%（LoopFloor/FLOOR/SAFELIFE/CHAINWORKS/flapbeat/HODL），其中 2 个大赢家（FLOOR +187.05%、SAFELIFE +78.47% fire 价），全部剔除使 overall ROI 33.71%→33.42%、recent(w0+w1) 20.95%→19.15%；w0-ext 38 回合仅 LoopFloor 1 例。执行层 16 笔 live 15/16 execVsFire>0、6/16 夹击指纹。",
+      "relatedTokens": [
+        "0xb3099bd37f37c1e413f93fe610ad50ee98d87777",
+        "0x3ee70b611952c6fcf1dcc8511263395f90897777",
+        "0x71fcad6d…(SAFELIFE)",
+        "0x60cb7b8b…(HODL)"
+      ],
+      "relatedSignals": [
+        "4182a528-e311-4c61-a9a3-c763fe40f3b4",
+        "eabb29e3-b0ee-43c0-92b7-eb99bd0bd05c"
+      ],
+      "windows": [
+        "live-2026-12-21",
+        "五窗基线 319 回合（w0 38 / w1 56 / w2 71 / w3 81 / w4 73）+ 300 个 recent flap token_create 链上税率抽样"
+      ],
+      "systemic": true
+    }
+  },
+  "improvementIdeas": [
+    {
+      "id": "LOOP-TAX-FACTOR",
+      "source": "case_analysis",
+      "kind": "new_factor_code",
+      "problemClass": "execution_issue",
+      "title": "flap 税率因子 tokenRoundTripTaxPct（采集层+FA；未来用）",
+      "mechanismBusiness": "10%/10% 税币往返固定成本 ~19%，而策略/FA/回测零感知（taxToken 布尔按地址后缀全员 true，无法区分 1% 与 10%）。",
+      "staticSummary": "LoopFloor 单笔税负 −16.8pt；但五窗 319 回合仅 6 回合 buyTax≥5% 且含 2 个大赢家；剔除全部会降 ROI 0.29pt、recent −1.8pt。",
+      "verdict": "backlog",
+      "reason": "语义缺失需新因子（规格见 factorCapabilityAssessments[0].newFactorSpecForFuture），但当前成交量占比极低、一刀切伤大赢家、且回测成交不含税导致 A/B 会误判；先由工程决定是否给回测加税模型。",
+      "nextAction": "记录 spec/backlog；若高税票成交占比上升或回测税模型落地后再评估新因子候选。"
+    },
+    {
+      "id": "LOOP-BACKTEST-TAX-MODEL",
+      "source": "case_analysis",
+      "kind": "backtest_modeling",
+      "problemClass": "other",
+      "title": "回测成交模型不含 1% 卖税/10% 买税/自身冲击/夹击",
+      "mechanismBusiness": "本实验实盘 −27.44% vs 回测 −14.35%；LoopFloor 回测 −4.56% vs 实盘 −28.24%。",
+      "staticSummary": "回测按 tick 价成交；实盘 5 笔合计执行拖累 −0.1481 BNB（54% 亏损）；16 笔 live 执行拖累均值 −11.32pt/回合。",
+      "verdict": "backlog",
+      "reason": "属回测引擎建模缺口，不是策略门/因子候选；修改会影响所有基线可比性，须 Boss 决策。",
+      "nextAction": "提请 Lead/Boss 评估是否在回测成交价模型加入税/报价滑点模型（否则策略 A/B 会系统性低估执行摩擦、低估「减少早期追高/夹击票」类过滤的价值）。"
+    },
+    {
+      "id": "LOOP-SELL-WEAKZHUANG",
+      "source": "case_analysis",
+      "kind": "sell_policy",
+      "problemClass": "sell_leg_issue",
+      "title": "弱庄检测腿 3 次拦截 + 断流止损 P0 离场",
+      "mechanismBusiness": "3 次检测腿触发（08:27/08:29/08:31）因弱庄标记=否被 weak_zhuang 通过门拦；随后 08:31:36 断流止损全清（fire −4.42%）。",
+      "staticSummary": "按设计持有非弱庄；stallStop 按设计全清；后续 08:45 才见顶 2.7448e-8（对实际入场价仅 +21%，扣税后有限）。",
+      "verdict": "must_pay_cost",
+      "reason": "弱庄通过门与断流止损均为既定设计，无门/腿缺陷；fire 价亏损小。",
+      "nextAction": "不改。"
+    },
+    {
+      "id": "LOOP-EXEC-GAS-BID",
+      "source": "case_analysis",
+      "kind": "execution_layer",
+      "problemClass": "execution_issue",
+      "title": "实盘 gas 竞价抬升（卖侧也有 0.15 gwei 抢跑）",
+      "mechanismBusiness": "买入无同块夹击（gotVsQuote=0），但卖侧前块有 0.15 gwei 卖单先砸；gas 抬升对买卖均有益。",
+      "staticSummary": "12-21 16 笔 live 夹击 6/16；执行拖累均值 −11.32pt。",
+      "verdict": "candidate",
+      "reason": "同全实验执行层候选；本票主要拖累仍是税，gas 竞价只针对延迟/排序部分（~4.8% 卖侧）。",
+      "nextAction": "同 CASE-20261221-exec-gas-bid。"
+    }
+  ],
+  "candidates": [],
+  "noChangeReasons": [
+    {
+      "whyMustPayCost": "fire 价口径 −4.42% 属 high_hold_retail 正常波动；断流止损 P0 按设计离场；弱庄检测腿因非弱庄而持有属设计。",
+      "evidence": "high_hold_retail 全五窗 58 回合 63.79%/ROI 36.93%；本票 fire 价亏损仅 −0.0088 BNB。",
+      "scope": "buy gate / sell leg"
+    },
+    {
+      "whyMustPayCost": "10%/10% 是标的链上固有税率（getTokenV8Safe 明文），不能算门误判；高税票过滤本轮不建议（6/319 回合、含 2 大赢家、回测无税模型）。",
+      "evidence": "税率扫描：五窗 319 回合 buyTax≥5% 6 回合（FLOOR +187%、SAFELIFE +78% 等）；recent 剔除后 ROI −1.8pt。",
+      "scope": "new factor / buy gate（记 backlog）"
+    }
+  ],
+  "factorCapabilityAssessments": [
+    {
+      "phenomenonKey": "high_tax_token",
+      "phenomenonDescription": "flap 内盘代币按链上税率可分为 0/1%（常见）到 10%/10%（高税档）；LoopFloor buyTaxRate=1000/sellTaxRate=1000（bps，即买 10%/卖 10%），单笔往返税负约 19%，但现行策略/因子/回测完全无税率信息（collector 仅以地址后缀 7777 标 taxToken=true，无法区分 1% 与 10%）。",
+      "observableQuantity": {
+        "name": "tokenRoundTripTaxPct",
+        "formulaDraft": "100 × (1 − (1 − buyTaxRate/10000) × (1 − sellTaxRate/10000))；buyTaxRate/sellTaxRate = Flap Portal getTokenV8Safe(token) 的 bps 字段（100=1%，1000=10%）",
+        "window": "token 创建时静态（链上 getTokenV8Safe）",
+        "unit": "% of notional",
+        "direction": "越高越差"
+      },
+      "existingCoverage": {
+        "covered": "no",
+        "matchedKeys": [],
+        "combinationsTried": [
+          {
+            "keys": [
+              "taxToken（地址后缀 7777）"
+            ],
+            "condition": "tokenAddress.endsWith(7777)",
+            "whyNotSufficient": "全部 flap 7777 后缀票（含 0/100 的 Universal/2027/萤火虫/ViceCity 与 1000/1000 的 LoopFloor）taxToken 均为 true；布尔无法区分 1% 与 10% 税率"
+          },
+          {
+            "keys": [
+              "FA 465 键 tax/fee 关键词扫描"
+            ],
+            "condition": "none",
+            "whyNotSufficient": "getFactorKeys 465 键中无任何 tax/fee 键；FA/_buildFactorMap 无税率输入；回测按 tick 价成交不含税"
+          }
+        ]
+      },
+      "decision": "new_factor_code",
+      "missingSemantics": [
+        "collector 未采集 buyTaxRate/sellTaxRate（token_create payload 无税率字段）",
+        "FA 无税相关键",
+        "BacktestEngine 成交价按 tick 价不含买/卖税（对 10%/10% 票高估 ~19pt ROI）"
+      ],
+      "rationale": "语义确实缺失，只能靠新因子（链上 getTokenV8Safe 采集）表达；但本轮不建议作为候选立刻创建：① 五窗 319 成交回合中 buyTax≥5% 仅 6 回合（1.9%），w0-ext 38 回合仅 1 回合（LoopFloor）；② 这 6 回合含 2 个大赢家（FLOOR fire+187.05%、SAFELIFE fire+78.47%，扣 19% 税后仍正），一刀切过滤会误伤并在当前不含税回测里让 ROI 变差（overall 33.71%→33.42%、recent 20.95%→19.15%）；③ 需新增 collector RPC + 历史 token_create 回填 + FA 键 + 回归锁，成本高；④ 更根本的是回测成交模型未含税/滑点，应先由工程侧决定是否给回测加税模型。因此登记完整 future spec，本轮 verdict=backlog/needs_evidence，不产正式候选。",
+      "fireFrameAvailable": false,
+      "fireFrameAvailableWithSpec": true,
+      "newFactorSpecForFuture": {
+        "key": "tokenRoundTripTaxPct",
+        "type": "number",
+        "meaning": "flap 内盘代币链上买卖税往返成本（%），用于识别 10%/10% 等高摩擦税币；LoopFloor=19.0，普通 0/1% 票=1.0。",
+        "formula": "100 × (1 − (1 − buyTaxRate/10000) × (1 − sellTaxRate/10000))；读 Flap Portal 0xe2cE6ab80874Fa9Fa2aAE65D277Dd6B8e65C9De0.getTokenV8Safe(token) 的 buyTaxRate/sellTaxRate（bps）。仅 platform=flap；four.meme/未知/查询失败 → null。",
+        "writePoint": "token_create 时采集：collector `_parseTokenCreatedInfo`/新 hook 异步 eth_call getTokenV8Safe，把 buyTaxRate/sellTaxRate 写入 info 并随 token_create 事件 payload 落 wss_events；FA registerToken meta 接收并保存 state._tokenTax = {buyTaxBps, sellTaxBps}；_buildFactorMap 尾部读常量键。",
+        "dataSource": "Flap Portal getTokenV8Safe（链上只读 eth_call）。实时：token_create 到达后发一次 RPC（可与 meta 抓取并行；RPC 失败则 null，不阻断发现）。回测：从 wss_events token_create payload 或回测 token meta 读取；历史 payload 无税率需回填脚本 scripts/backfill-flap-token-tax-rates.cjs（按 token 地址批量 eth_call，写回 payload/meta 或独立映射表；需先小样本验证历史 token 的 getTokenV8Safe 税率仍可读、迁出票处理）。",
+        "stateRequirements": "每 token 两个整数（bps）；FA state 内 O(tokens) 静态字段；不依赖 Date.now（常量）；重启从 wss_events payload 恢复。",
+        "liveTwoStageFeeding": "与两阶段喂食无关（币级静态量）；但需要 token_create 后 < 首次 fire（最早 age ~7s）内 RPC 返回，否则 fire 帧为 null；建议 collector 在 create 事件即并发发起调用并与 meta 抓取共享并发池。",
+        "fireFrameAvailable": true,
+        "backtestParity": "BacktestEngine 从 token_create 元数据注入 FA，fire 帧同值；若历史回填未覆盖该 token → null（需统一 fail-open 语义）。注意仅加因子不改回测成交价，若门臂要真正反映税负成本，仍需另行决定是否给回测成交价加税（超出本因子规格）。",
+        "nullSemantics": "非 flap/未取到税 → null；裸比较 `tokenRoundTripTaxPct >= X` 为 false（fail-open 不拦）；条件串应带 IS NOT NULL（如需 fail-closed 则写 `IS NULL OR` 反向）；建议 policy 显式激活臂单因子单阈值（如 >=15 仅精准命中 10%+10% 档）。",
+        "existingFactorCoverage": "见 factorCapabilityAssessments[0]：FA 465 键无 tax/fee；collector taxToken 为地址后缀布尔不可用；回测不含税。",
+        "performance": "每 token 一次 RPC（create 时一次性），FA _buildFactorMap 增加一个常量 Number 读，无循环无热路径开销；单测零 DB 零网络。",
+        "tests": [
+          "test/_test_fourmeme_fa_factors.cjs：ADDED_KEYS 登记 tokenRoundTripTaxPct；getFactorKeys 自动收键断言",
+          "test/_test_flap_tax_factor.cjs：LoopFloor 1000/1000→19.0；Universal 0/100→1.0；0/0→0；four.meme/未知→null；非有限/缺字段→null；条件 `tokenRoundTripTaxPct >= 15` 命中 19.0 不命中 1.0，null fail-open；collector getTokenV8Safe 解码/失败→null 单测；FactorBuilder 快照透传"
+        ],
+        "whitelist": [
+          "test/_test_fourmeme_fa_factors.cjs 的 ADDED_KEYS 登记 tokenRoundTripTaxPct（getFactorKeys 自动收键）"
+        ],
+        "versionBumps": "若同时新增 FP 显式激活臂/共享臂：FP 版本 +1（两层同文；非 pointType 判据，不动主包触发腿；如需 policy 激活则注册表 policy 加臂名，PT 视是否改判据而定）；策略包若仅 FP 臂/policy 则升版部署由脚本处理。",
+        "implementationFiles": [
+          "src/collectors/flap-ankr-ws-collector.js",
+          "src/collectors/utils/token-create-meta.js",
+          "src/services/FourMemeFactorAggregator.js",
+          "src/market-analysis/factor-pre-buy-check.js",
+          "src/market-analysis/point-type-router.js",
+          "test/_test_fourmeme_fa_factors.cjs",
+          "test/_test_flap_tax_factor.cjs",
+          "scripts/backfill-flap-token-tax-rates.cjs"
+        ]
+      }
+    }
+  ],
+  "summary": "LoopFloor fire 价口径 −4.42%（high_hold_retail 正常波动，断流止损 stallStop 按设计离场；weak_zhuang 检测腿按设计持有非弱庄），实际 −28.24% 的额外 −23.82pt 几乎全在执行层：链上 getTokenV8Safe 显示 buyTaxRate=1000/sellTaxRate=1000（10%/10% 税），买入税 +10% 板价使成交价高于 fire +14.08%（报价=实得，自身冲击仅 ~2.7%），卖出税 + 延迟使成交低于卖 fire −14.35%；回测按 tick 价成交不含税 → 回测 −4.56%。FA 无税率因子（taxToken 布尔不可用）→ 登记完整 newFactorSpec 但本轮不建议创建（319 回合仅 6 例高税、含 2 大赢家）。执行层 gas 竞价候选通用（本票表现弱，主因是税）。",
+  "notes": [
+    "getTokenV8Safe(LoopFloor): buyTaxRate=1000, sellTaxRate=1000；实际成交折算与 10%/10% 税一致（买入 gross 9.8237M tokens vs 净 8.8413M；卖出 gross 0.15947 BNB vs 净 0.14352 BNB）。",
+    "taxToken=true 仅来自地址后缀 7777 启发式（collector 注释），不能区分 1%/10% 税率。",
+    "本票后续 08:45:45 涨到 2.7448e-8（+380.84% from first tick），但相对实际买价 2.2621e-8 仅 +21.3%，扣 10% 卖税后 ~+9%，且当时已断流 5 分钟被 stallStop 卖出。"
+  ],
+  "lessons": [
+    "flap 7777 后缀≠10% 税：真实税率只在 Portal getTokenV8Safe（bps）；LoopFloor 1000/1000 vs 其余 4 例 0/100 同后缀；对 10% 买税票，回测 tick 价成交会高估 ~19pt 回合 ROI，做 live-vs-backtest 归因前必须先读链上税率。"
+  ]
+}

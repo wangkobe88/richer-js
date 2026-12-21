@@ -1,0 +1,772 @@
+{
+  "schemaVersion": 1,
+  "agent": "loop-case-analyst",
+  "runId": "case-20261221-9dab9702",
+  "generatedAt": "2026-12-21T11:45:00Z",
+  "status": "ok",
+  "inputs": [
+    "strategy-loop-runs/case-20261221-9dab9702/cases/case-0x3c209418c55f457d2ad4543915b3653f8ba17777.inspect.json",
+    "logs/experiment-9dab9702-4708-46ed-aeaa-7278d4a89369-2026-12-21.log (182 只读)",
+    "w0-ext backtest ea58ab10-a463-415a-8a96-36417e6d49ce",
+    "on-chain Flap Portal getTokenV8Safe + tx receipt/block ordering (182 只读)",
+    "交易台账 T269 / line 7383 (spikeExempt 已否证)"
+  ],
+  "caseRef": {
+    "expId": "9dab9702-4708-46ed-aeaa-7278d4a89369",
+    "token": "0x3c209418c55f457d2ad4543915b3653f8ba17777",
+    "symbol": "ViceCity",
+    "sourceUrl": null,
+    "question": "分析实验 9dab9702 的 5 个已成交回合 Case：为何 5 笔全部亏损（实盘合计 −0.2744 BNB / ROI −27.44%）；区分必须支付的成本与普遍且显著的问题；给出根因层、系统性证据、因子能力评估与候选（或不改理由）。",
+    "name": "Vice City",
+    "platform": "flap",
+    "quoteToken": "BNB(0x0)",
+    "buyTaxBps": 0,
+    "sellTaxBps": 100
+  },
+  "timeline": [
+    {
+      "t": "2026-12-21T09:23:32Z",
+      "stage": "token_create",
+      "detail": "flap 创建 block 140616279；首块 3 钱包 1.412754 BNB（含 0x403582 1.0B）；首 60s 206 笔（买 85/卖 121）买 15.297/卖 13.255 BNB、82 钱包；instant_spike，21s 见顶 2.5909e-8（+246.42%），后续 −78.58%。"
+    },
+    {
+      "t": "2026-12-21T09:23:42.252Z",
+      "stage": "buy_blocked",
+      "detail": "BUY P26（buy_1_26，market_maker_regular_pit）被 GL2 拦（primary=factor_gate_mm_pulse_leg；命中 7 臂：mm_pulse_leg riseConcentrationPct=100%、mm_big_block_buy maxBlockBuyBnb=1.41B>=1.35、mm_first_block_pump_fade 首块涨幅50.75%/首块买额占38.23%、mm_low_block_liquidity 块成交额中位0.1774B、mm_holder_recent4_weak 1/4、mm_reg_blk_net_buy_weak 43.62%、mm_reg_act15s_overheated 4.592B）；price 1.1625e-8。"
+    },
+    {
+      "t": "2026-12-21T09:23:45.841Z",
+      "stage": "buy_blocked",
+      "detail": "BUY P26 再次触发被 GL2 拦（primary=factor_gate_mm_big_block_buy；命中 6 臂）；price 1.2468e-8（5.5064e-6 USD）；09:23:43.7/44.5 早买前提腿因确认腿 buy_1_26 已发过信号（被门拒也算）让位。"
+    },
+    {
+      "t": "2026-12-21T09:23:50.795Z",
+      "stage": "buy_fire",
+      "detail": "BUY P24·首买（buy_5_24，mm_early_organic_momentum，triggerNo=1）：price 8.3728e-6 USD = 1.891667e-8 BNB；age 18.79s，currentVsLaunch 241.07%，chg5 51.78%，chg30 152.93%，mcap 18.92 BNB，actTotalBnb 6.754，tradesNetBuyRatioLongWin 67.94。门层全过：GL2 103/激活 9/命中 0；BP stuffingOnly eqWallets=2 放行；AF high_skip；cheat skip。"
+    },
+    {
+      "t": "2026-12-21T09:23:50.851Z",
+      "stage": "buy_prepare",
+      "detail": "预成交报价 10,287,330.58 token（有效 1.9441e-8，较 fire +2.77%），minOut 8,229,864.5；50.875 广播 tx 0x8722b2bf…；LatencyTrace: emit→fire 204ms, exec→tx 76ms, tx→rcpt 727ms, total 1308ms。"
+    },
+    {
+      "t": "2026-12-21T09:23:51.62Z",
+      "stage": "buy_fill",
+      "detail": "block 140616321 idx=16 成交 0.2 BNB→8,974,053.13 token @9.8644e-6 USD（有效 2.228647e-8，较 fire +17.81%，较报价 -12.77%）。同块 idx=15 0x0006187a… 0.528059 BNB 买（gas 0.154321 gwei，li=316，p=2.1710e-8）；前块 140616320 idx1 0x79c9554a… 0.283483 BNB 买（0.67 gwei）；下一块 140616322 idx1 0x188eaf2c94… 卖 0.54353 BNB（0.154321 gwei）。"
+    },
+    {
+      "t": "2026-12-21T09:23:52.852Z",
+      "stage": "sell_blocked",
+      "detail": "SELL P5（sell_6_5 尖刺上涨-冲高落袋1卡；condition chg5Pct>=30 AND profitPercent>=20）被 famous_hold 拦：pp=+20.39%、sinceLastFamousBigBuySec=17s、famous 持仓 3.84%、60s 卖出 0.0869B；sellPointType=high_cap（mcap 22.77，policy={} 无 spikeExempt）。"
+    },
+    {
+      "t": "2026-12-21T09:23:53Z",
+      "stage": "peak",
+      "detail": "峰值 2.5909e-8 BNB（fire 价 +36.9%；实际成交价 +16.2%），随后 09:23:54-55 多笔 0.3~0.75B 卖单砸盘。"
+    },
+    {
+      "t": "2026-12-21T09:24:04.967Z",
+      "stage": "sell_fire",
+      "detail": "SELL P0（sell_17_0 profitLockExit；sellPointType=high_cap mcap 13.60；sellGateLayer 放行，famous_hold/smart_hold 均 exempt=profit_lock（mcapPeakBnb 25.91>=15 且 tokenAgeSec 32.97<=90 高门豁免）；sellDebounce window ticks16 waitMs1701 minTicks3 maxWaitMs60000 debounceMs1500）；fire 价 6.0216e-6 USD = 1.360461e-8 BNB；fire 口径 pp=-28.08%，drawdown=-47.5%。"
+    },
+    {
+      "t": "2026-12-21T09:24:06.128Z",
+      "stage": "sell_fill",
+      "detail": "block 140616352 idx=84 gas 0.05 gwei（先出现\"卖出数量超过余额，钳制为余额\"微小精度钳制，符合已知 Decimal 1e-9 钳制）；预成交报价 0.118147 BNB（minOut 0.094517）；实收 0.130550 BNB（有效 1.454751e-8，较卖 fire +6.93%）；sell LatencyTrace total 1300ms（exec→tx 121ms, tx→rcpt 1022ms）；round -0.06945 BNB / ROI -34.72% / hold 14.17s。"
+    }
+  ],
+  "signalsAnalysis": [
+    {
+      "signalId": "56353dbe-6a38-4a3c-be9d-4d39e03a67af",
+      "signalType": "BUY",
+      "createdAt": "2026-12-21T09:23:42.252+00:00",
+      "executed": false,
+      "priceUsd": 0.000005130417011268378,
+      "legId": "buy_1_26",
+      "strategyName": "买入策略 P26·首买",
+      "pointType": "market_maker_regular_pit",
+      "gateLayer": {
+        "pass": false,
+        "primary": {
+          "code": "factor_gate_mm_pulse_leg",
+          "gate": "fp"
+        },
+        "summary": {
+          "hit": 7,
+          "total": 103,
+          "blocked": 7,
+          "activated": 26,
+          "valueGates": 11
+        }
+      },
+      "factorCheck": {
+        "pass": false,
+        "status": "assessed",
+        "version": "FP149",
+        "blockedGates": [
+          "mm_pulse_leg",
+          "mm_big_block_buy",
+          "mm_first_block_pump_fade",
+          "mm_low_block_liquidity",
+          "mm_holder_recent4_weak",
+          "mm_reg_blk_net_buy_weak",
+          "mm_reg_act15s_overheated"
+        ]
+      },
+      "interpretation": "保护臂正确拦截：首块 1.41B 大买拉盘（mm_big_block_buy）+ 首块急拉衰减 + 上涨腿一跳成形 + 成交过热。"
+    },
+    {
+      "signalId": "e7390f2e-94cf-457d-ae9b-b7e42a5b2e2f",
+      "signalType": "BUY",
+      "createdAt": "2026-12-21T09:23:45.841+00:00",
+      "executed": false,
+      "priceUsd": 0.000005506371725200938,
+      "legId": "buy_1_26",
+      "strategyName": "买入策略 P26·首买",
+      "pointType": "market_maker_regular_pit",
+      "gateLayer": {
+        "pass": false,
+        "primary": {
+          "code": "factor_gate_mm_big_block_buy",
+          "gate": "fp"
+        },
+        "summary": {
+          "hit": 6,
+          "total": 103,
+          "blocked": 6,
+          "activated": 26,
+          "valueGates": 11
+        }
+      },
+      "factorCheck": {
+        "pass": false,
+        "status": "assessed",
+        "version": "FP149",
+        "blockedGates": [
+          "mm_big_block_buy",
+          "mm_first_block_pump_fade",
+          "mm_low_block_liquidity",
+          "mm_holder_recent4_weak",
+          "mm_reg_blk_net_buy_weak",
+          "mm_reg_act15s_overheated"
+        ]
+      },
+      "interpretation": "同样被保护臂正确拦截（单块大买/首块泵/净买弱/过热）。"
+    },
+    {
+      "signalId": "781a184f-4d49-4b69-9314-0f1cddcfc79f",
+      "signalType": "BUY",
+      "createdAt": "2026-12-21T09:23:50.795+00:00",
+      "executed": true,
+      "priceUsd": 0.000008372831719013348,
+      "priceBnbFire": 1.891666512e-8,
+      "legId": "buy_5_24",
+      "strategyName": "买入策略 P24·首买",
+      "pointType": "mm_early_organic_momentum",
+      "gateLayer": {
+        "pass": true,
+        "primary": null,
+        "summary": {
+          "hit": 0,
+          "total": 103,
+          "blocked": 0,
+          "activated": 9,
+          "valueGates": 11
+        }
+      },
+      "factorCheck": {
+        "pass": true,
+        "status": "assessed",
+        "version": "FP149",
+        "blockedGates": []
+      },
+      "actFrontGate": {
+        "status": "policy_pass",
+        "act": "high",
+        "path": "high_skip"
+      },
+      "cheatCheck": {
+        "status": "policy_pass",
+        "grade": "healthy"
+      },
+      "buyPoint": {
+        "passed": true,
+        "policy": "stuffingOnly",
+        "stuffingEqWallets": 2
+      },
+      "tradeResult": {
+        "success": true,
+        "tradeId": "91b9944b-33e0-4a5c-b6c6-0e9c136f4852"
+      },
+      "interpretation": "organic 腿在 6~8s 后（价格已从 1.16e-8 拉到 1.89e-8，+241% vs launch）放行买入；organic policy 仅 9 臂激活（不含 mm_pulse_leg/mm_big_block_buy）。其后 1.5s 见顶。"
+    },
+    {
+      "signalId": "eef61a32-b589-47b7-b895-0cb1ee39f74f",
+      "signalType": "SELL",
+      "createdAt": "2026-12-21T09:23:52.852+00:00",
+      "executed": false,
+      "priceUsd": 0.00001007968266102166,
+      "legId": "sell_6_5",
+      "reason": "🛡 因子卖出过滤拦截（famous_hold）",
+      "sellPointType": {
+        "type": "high_cap",
+        "marketCap": 22.772938453,
+        "policy": {}
+      },
+      "sellGateLayer": {
+        "pass": false,
+        "blocked": [
+          {
+            "arm": "famous_hold",
+            "kind": "filter",
+            "blocked": true,
+            "hit": true,
+            "value": "浮盈=20.3856% · 现价较发行价=310.59% · 大买距今=17s · 60s卖出=0.0869B · 持仓占比=3.8371% · 任意买距今=17s"
+          }
+        ]
+      },
+      "interpretation": "尖刺上涨落袋 1 卡腿被 famous_hold 拦；属 T269 spikeExempt 已否证方向（台账 line 7383：放行多窗净负且伤毕业级赢家），不重提。"
+    },
+    {
+      "signalId": "dded5d08-3cf3-47b0-b587-a16adb2e69f3",
+      "signalType": "SELL",
+      "createdAt": "2026-12-21T09:24:04.967+00:00",
+      "executed": true,
+      "priceUsd": 0.000006021628962397675,
+      "priceBnbFire": 1.360461e-8,
+      "legId": "sell_17_0",
+      "reason": "卖出策略 P0",
+      "sellPointType": {
+        "type": "high_cap",
+        "marketCap": 13.604613395,
+        "policy": {}
+      },
+      "sellGateLayer": {
+        "pass": true,
+        "exemptions": [
+          {
+            "arm": "famous_hold",
+            "exempt": "profit_lock",
+            "value": "浮盈=-28.0813% · 大买距今=30s · 持仓占比=1.8551%"
+          },
+          {
+            "arm": "smart_hold",
+            "exempt": "profit_lock",
+            "value": "大买距今=12s · 持仓占比=1.7164% · 大持仓剩余=100%"
+          }
+        ]
+      },
+      "sellDebounce": {
+        "mode": "window",
+        "type": "high_cap",
+        "ticks": 16,
+        "waitMs": 1701,
+        "minTicks": 3,
+        "maxWaitMs": 60000,
+        "debounceMs": 1500
+      },
+      "tradeResult": {
+        "success": true,
+        "tradeId": "df214cc1-0965-4514-a56c-ab8568c23dda"
+      },
+      "interpretation": "profitLockExit 在回撤 -47.5% 触发并被 profit_lock 豁免放行；成交较卖 fire +6.93%（延迟中价格小反弹），但买点高+夹击已锁定 -34.72%。"
+    }
+  ],
+  "tradesAnalysis": {
+    "buy": {
+      "createdAt": "2026-12-21T09:23:50.795+00:00",
+      "executedAt": "2026-12-21T09:23:51.62+00:00",
+      "inputBnb": 0.2,
+      "outputTokens": 8974053.128216414,
+      "unitPriceUsd": 0.000009864365289909,
+      "effectiveBnbPrice": 2.2286473808713935e-8,
+      "block": 140616321,
+      "logIndex": 326,
+      "txHash": "0x8722b2bf506fb958ff4d895710ceecb108b3a0d5430bc494406c3739c4a2a20a",
+      "gasPriceGwei": 0.05,
+      "blockIndex": 16,
+      "cards": 4
+    },
+    "sell": {
+      "createdAt": "2026-12-21T09:24:04.967+00:00",
+      "executedAt": "2026-12-21T09:24:06.128+00:00",
+      "inputTokens": 8974053.128216414,
+      "outputBnb": 0.13055009796347017,
+      "unitPriceUsd": 0.000006438969274725,
+      "effectiveBnbPrice": 1.4547506694939402e-8,
+      "block": 140616352,
+      "logIndex": 84,
+      "txHash": "0x351e82f42e26fe2d668c96a0fb70ac3456e6c1e486cc7fa9fe27fccecfc722b4",
+      "gasPriceGwei": 0.05,
+      "blockIndex": 84
+    },
+    "round": {
+      "pnlBnb": -0.06945,
+      "roiPct": -34.72,
+      "holdSec": 14.17,
+      "exitLeg": "profitLockExit（P0，v176）",
+      "sellPointType": "high_cap"
+    },
+    "backtestComparison": {
+      "expId": "ea58ab10-a463-415a-8a96-36417e6d49ce",
+      "buyAt": "2026-12-21T09:23:50.55+00:00",
+      "sellAt": "2026-12-21T09:24:05+00:00",
+      "sellLeg": "高点回撤锁利-高市值15~27-即刻全清（同价 6.0216e-6）",
+      "roiPct": -28.08,
+      "pnlBnb": -0.05616,
+      "note": "回测同买/卖价（−28.08%）；实盘多亏 6.64pt 来自执行层（买 +17.81%、卖 +6.93% 好于 fire）。"
+    },
+    "decomposition": {
+      "firePriceRoiPct": -28.08,
+      "actualRoiPct": -34.72,
+      "executionDragPt": -6.64,
+      "executionDragBnb": -0.01328,
+      "buyExecVsFirePct": 17.81,
+      "sellExecVsFirePct": 6.93,
+      "quoteVsFirePct": 2.77,
+      "quoteToFillTokenPct": -12.77,
+      "buyTaxBps": 0,
+      "sellTaxBps": 100,
+      "taxesModeledInBacktest": false
+    },
+    "executionEvidence": {
+      "ourGasPriceGwei": 0.05,
+      "sameBlockPrecedingBuy": {
+        "block": 140616321,
+        "blockIndex": 15,
+        "tx": "0x0f60e0cbf0459e951c902903f52064cae2a10ccfa4e935817a40be9cf2c2aa00",
+        "wallet": "0x0006187a5dca17ad29d82ad43f731aa2b81e476f",
+        "bnb": 0.528059,
+        "gasPriceGwei": 0.154321,
+        "tickLogIndex": 316,
+        "tickPriceBnb": 2.171e-8
+      },
+      "earlierBlockBuy": {
+        "block": 140616320,
+        "blockIndex": 1,
+        "tx": "0xfe571c40801f20cd87dfa29c09b1d0a68ae452dcf1ef2475908a1347488a7620",
+        "wallet": "0x79c9554a…",
+        "bnb": 0.283483,
+        "gasPriceGwei": 0.67,
+        "tickLogIndex": 7,
+        "tickPriceBnb": 1.9865e-8
+      },
+      "nextBlockBackrunSell": {
+        "block": 140616322,
+        "blockIndex": 1,
+        "tx": "0xd799238c0d78ba2a7e295440639540941405b155979e15a7fbc8988f4714fed1",
+        "wallet": "0x188eaf2c94234b501d8f08c55de03b21cd3842bc",
+        "bnb": 0.54353,
+        "gasPriceGwei": 0.154321,
+        "logIndex": 15,
+        "priceBnb": 2.1065e-8
+      }
+    }
+  },
+  "ticksAnalysis": {
+    "shape": "instant_spike（首2分钟急拉见顶）",
+    "first60s": {
+      "ticks": 206,
+      "buyTrades": 85,
+      "sellTrades": 121,
+      "buyBnb": 15.297106,
+      "sellBnb": 13.255489,
+      "wallets": 82,
+      "blocks": 73,
+      "firstBlockBuyWallets": 3,
+      "firstBlockBuyBnb": 1.412754,
+      "priceStart": 7.47909e-9,
+      "priceEnd": 8.85489e-9,
+      "high": 2.59088e-8,
+      "maxRisePct": 246.42
+    },
+    "peak": {
+      "at": "2026-12-21T09:23:53Z",
+      "priceBnb": 2.59088e-8,
+      "timeToPeakSec": 21,
+      "maxGainPct": 246.42,
+      "drawdownFromPeakPct": -78.58,
+      "finalGainPct": -25.79
+    },
+    "volumePhases": "前60s 28.55B（买15.30/卖13.26，82钱包）→ 1-3min 4.39B → 3-10min 0.83B → 10min 后零星",
+    "participation": "82 钱包；分档 <0.05B 占30.6%、0.14-0.5B 占40%（34笔/9.225B）、>=0.5B 3 笔 3.508B（0x0f1763 1.98B+0.287B 等）；同额簇多（0.099B×5 钱包、0.198B×5 钱包）；首块 3 钱包 1.4128B。",
+    "keyPricePath": "7.479e-9(生) → 1.1625e-8(09:23:42 P26 被拦) → 1.2468e-8(09:23:45 P26 被拦) → 1.8917e-8(09:23:50 organic fire) → 2.2286e-8(我方成交) → 峰值 2.5909e-8(09:23:53) → 卖fire 1.3605e-8(09:24:04) → 成交 1.4548e-8"
+  },
+  "diagnosis": {
+    "problemClass": "execution_issue",
+    "rootCauseLayer": "execution（同块 gas 排序夹击：0.528B idx15 @0.154321 gwei + 前块 0.283B @0.67 gwei；我方 idx16 @0.05 gwei）+ 买点在 instant_spike 高位延伸段（fire age 18.8s、+241% vs launch；前两次 P26 更低点位信号被保护臂正确拦下）",
+    "rootCauseDetail": "fire 价 1.8917e-8 已在 21s 峰值 2.5909e-8 的 73% 位置；同块 0.528B 前置买单推价到 2.1710e-8，我方 0.2B 成交 2.2286e-8（+17.81% vs fire，−12.77% vs 报价）；下一块 0.5435B 砸盘。卖侧 spikeUpTrim 被 famous_hold 拦（T269 已否证方向），12s 后 profitLockExit 在 -28.08%（fire）全清。",
+    "isMustPayCost": false,
+    "mustPayCostSplit": {
+      "firePriceStrategyPath": "fire 价口径 −28.08%：早买类型在 instant_spike 高位延伸段（+241% vs launch）的左尾 + 12-21 上午退潮 regime；spikeUpTrim famous_hold 拦截属已否证方向（T269/台账 line 7383），不改",
+      "executionDrag": "−6.64pt（−0.0133 BNB）：同块夹击（买 +17.81%，卖侧 +6.93% 好于 fire）"
+    },
+    "why": "fire 价口径亏损占 81%：高位早买 + 落袋腿被 famous_hold 拦是既定策略（T269 已否证放开 spikeExempt，会伤毕业级赢家）；全池扫描不支持按 launch% 收 early/organic；实际多亏 6.64pt 来自同块夹击，属系统执行层问题。",
+    "severity": "high",
+    "prevalence": {
+      "evidence": "本实验 4/4 非税快买同指纹；12-21 16 笔 live 买入 15/16 execVsFire>0、8/16 gotVsQuote<-10%；6/16 同指纹三明治。",
+      "relatedTokens": [
+        "0x3c209418c55f457d2ad4543915b3653f8ba17777",
+        "0x202787dd04169cec22c4ee7e961f62130e5d7777",
+        "0xb8b177d9f281dfb9a99a42a3ede0787136267777",
+        "0x3bf73456007cff3223554c53303332f68fc37777"
+      ],
+      "relatedSignals": [
+        "781a184f-4d49-4b69-9314-0f1cddcfc79f",
+        "56353dbe-6a38-4a3c-be9d-4d39e03a67af",
+        "e7390f2e-94cf-457d-ae9b-b7e42a5b2e2f",
+        "eef61a32-b589-47b7-b895-0cb1ee39f74f",
+        "dded5d08-3cf3-47b0-b587-a16adb2e69f3"
+      ],
+      "windows": [
+        "live-2026-12-21",
+        "w0-ext"
+      ],
+      "systemic": true
+    }
+  },
+  "improvementIdeas": [
+    {
+      "id": "VC-EXEC-GAS-BID",
+      "source": "case_analysis",
+      "kind": "execution_layer",
+      "problemClass": "execution_issue",
+      "title": "实盘 gas 竞价抬升（买/卖）避免同块末位夹击",
+      "mechanismBusiness": "0.528B 前置买单 @0.154321 gwei 插队 + 下一块 0.5435B 同钱包砸盘；我方 0.05 gwei idx16 成交在 -12.77% tokens 报价滑点。",
+      "staticSummary": "本实验 4 例快买按报价成交可挽回 ~0.087 BNB；12-21 16 笔 live 合计 0.149 BNB。",
+      "verdict": "candidate",
+      "reason": "机制清晰、跨实验重复；执行层改动不改策略定义。",
+      "nextAction": "Lead 转 LAT/Boss 批准→live 小样本验证。"
+    },
+    {
+      "id": "VC-SPIKE-EXEMPT",
+      "source": "case_analysis",
+      "kind": "sell_policy",
+      "problemClass": "sell_leg_issue",
+      "title": "spikeUpTrim 被 famous_hold 拦（是否开 spikeExempt）",
+      "mechanismBusiness": "09:23:52 尖刺上涨落袋 1 卡腿（pp +20.39%）被 famous_hold 拦，12s 后暴跌至 profitLockExit -28.08%（fire）。",
+      "staticSummary": "T269 曾 A/B +0.31pt 但用户裁定不开；后续台账 line 7383 在狗/窗口一/窗口二验证：放行落袋腿净 −1.0115 B / +0.3058 B / −1.2458 B，伤毕业级赢家（币安先生/龙井等）。",
+      "verdict": "rejected",
+      "reason": "已否证方向（T269「都不开」+ line 7383 全窗复核）；单例不能推翻。",
+      "nextAction": "不重提；台账已留档。"
+    },
+    {
+      "id": "VC-BUY-HIGH-LAUNCH-ORGANIC",
+      "source": "case_analysis",
+      "kind": "factor_gate",
+      "problemClass": "gate_miss",
+      "title": "organic 早买高位延伸过滤",
+      "mechanismBusiness": "organic 在 +241% vs launch、18.8s age 放行买入，而更早 1.16e-8/1.25e-8 的 regular_pit 信号被保护臂拦下。",
+      "staticSummary": "organic currentVsLaunchPct>=226.1 DROP n=14 ROI 8.24% vs KEEP 19.56%、recent +5.98pt，但 bigWinnerDrop=2、windowsDropNegative=2；tokenAgeSec>=18.55 DROP n=5 win20% ROI −13.21% 但 n=5/3窗负。",
+      "verdict": "needs_evidence",
+      "reason": "全池静态不支持无大赢家误伤/跨窗一致阈值；5 例同处退潮 regime；且前排 P26 被门拦属保护臂按设计保护，不构成「错失买点」缺陷。",
+      "nextAction": "不立项；常规轮次继续扫描。"
+    },
+    {
+      "id": "VC-PROFITLOCK",
+      "source": "case_analysis",
+      "kind": "sell_policy",
+      "problemClass": "sell_leg_issue",
+      "title": "profitLockExit 触发/豁免行为",
+      "mechanismBusiness": "09:24:04 profitLockExit（-28.08% fire，回撤 -47.5%）以 profit_lock 豁免 famous/smart 放行成交。",
+      "staticSummary": "mcapPeakBnb 25.91>=15 且 tokenAgeSec 32.97<=90 → 高门豁免；成交较卖 fire +6.93%。",
+      "verdict": "must_pay_cost",
+      "reason": "按 T360 分档豁免设计；延迟期间价格反弹反而减少亏损。",
+      "nextAction": "不改。"
+    }
+  ],
+  "candidates": [
+    {
+      "proposalId": "CASE-20261221-exec-gas-bid",
+      "id": "CASE-20261221-exec-gas-bid",
+      "schemaVersion": 1,
+      "source": "case_analysis",
+      "type": "other",
+      "track": "experiment_case_analysis",
+      "subflow": "case_analysis",
+      "direction": null,
+      "status": "proposed",
+      "title": "实盘执行层 gas 竞价抬升：避免 0.05 gwei 末位打包被同块前置大买单夹击",
+      "targetType": "all",
+      "problemClass": "execution_issue",
+      "mechanism": "BSC 块内按 gasPrice 排序。当前实盘所有买/卖 tx 用 legacy gasPrice=0.05 gwei（链面最低价：BaseTrader._resolveGasPrice 取 min(getFeeData().gasPrice, maxGasPrice)，无任何竞价抬升）；同期对手前置买单恒用 0.154321 gwei（3.09×）并在同块 idx=N−1 紧邻我方 idx=N 落地，把价格先推高 9~25%，随后下一块同一钱包 0x188eaf2c94… 卖出几乎等额 BNB 砸回（三明治/back-run 指纹）。我方成交价因此系统性高于信号 fire 价（本实验 5/5 笔：+12.5%~+29.2%；12-21 全部 16 笔 live 买入 15/16 为正、中位 +14.7%），预成交报价→实得 token 平均少 6.9%（8/16 笔少 >10%），把策略正期望吃成实盘亏损。",
+      "factorMeaning": "不涉及 FA 因子/门/卖腿条件；这是交易执行层（gas 竞价、块内排序、MEV/三明治防护）问题。任何 FA 事前因子都无法在 fire 帧预知同块后续成交，因为前置买单的 tick 在 fire 之后才到达；改阀值/加门不可解。",
+      "changeExplanation": "在 BaseTrader._resolveGasPrice 增加可选竞价抬升策略（仅 live，默认 0 = 现行行为）：gasPrice = min(max(chainGasPrice × 4, 0.2 gwei), maxGasPrice=10 gwei)；同时作用于买入与卖出。实测我方 gasUsed 248,126~697,213 → 抬到 0.2 gwei 单笔额外 gas 成本仅 0.00004~0.00014 BNB（<0.1% 仓位），而对 4 例同块前置夹击买单按报价成交可各挽回 0.016~0.035 BNB（8~17.5pt ROI；4 例合计 +0.087 BNB）。不改变策略定义、触发条件、卖腿/风控阀值。",
+      "caseRefs": [
+        {
+          "expId": "9dab9702-4708-46ed-aeaa-7278d4a89369",
+          "token": "0x3c209418c55f457d2ad4543915b3653f8ba17777",
+          "symbol": "ViceCity",
+          "sourceUrl": null,
+          "question": "分析实验 9dab9702 的 5 个已成交回合 Case：为何 5 笔全部亏损（实盘合计 −0.2744 BNB / ROI −27.44%）；区分必须支付的成本与普遍且显著的问题；给出根因层、系统性证据、因子能力评估与候选（或不改理由）。"
+        }
+      ],
+      "prevalenceEvidence": {
+        "evidence": "本实验 5/5 买入成交价高于 fire 价 +12.47%~+29.21%（中位 +16.67%）；4/4 非税快买（2027/萤火虫/Universal/ViceCity）同块内均有更大前置买单（idx 紧邻）/高价 gas 抢跑，其中 4/4 下一块同一钱包 0x188eaf2c94… 卖出等额 BNB。同日 5 个 live 实验 16 笔买入：15/16 成交价高于 fire 价（均值 +12.25%/中位 +14.66%），11/16 实得少于报价、8/16 少于报价 >10%，6/16 完全复现「0.154321 gwei 前置买单 idx=N−1 + 下一块 0x188eaf2c94 等额卖出」三明治链上指纹；16 笔 round 仅 1 胜（均值 ROI −24.01%），执行拖累（returnRate − fire profitPercent）均值 −11.32pt（中位 −8.03pt，最差 −29.10pt）。",
+        "relatedTokens": [
+          "0x202787dd04169cec22c4ee7e961f62130e5d7777",
+          "0x3bf73456007cff3223554c53303332f68fc37777",
+          "0xb8b177d9f281dfb9a99a42a3ede0787136267777",
+          "0x3c209418c55f457d2ad4543915b3653f8ba17777",
+          "0x7743f834d4e4150349707881ce097e09c6537777",
+          "0xc5b62b8f162a40f508f0958af3b30851c6ca7777"
+        ],
+        "relatedSignals": [
+          "9dab9702 buy 2027 6ccfb0fd-41f9-43d3-b4ee-b36bc39ba7a9",
+          "9dab9702 buy 萤火虫 9a948b16-d099-4ba4-a350-9bfa4b47d469",
+          "9dab9702 buy Universal e3ae34d8-0816-479a-ae4e-d768ee7d73a1",
+          "9dab9702 buy ViceCity 781a184f-4d49-4b69-9314-0f1cddcfc79f"
+        ],
+        "windows": [
+          "live-2026-12-21 (5 live experiments, 16 buys)",
+          "w0-ext 38-round baseline comparison (ea58ab10)"
+        ],
+        "systemic": true,
+        "live16Stats": {
+          "window": "2026-12-21T00:32Z~10:27Z（5 个 live 实验：9dab9702 / f40f5608 / 76853db3 / 4017ffae / b549193f）",
+          "buys": 16,
+          "tradeSizeMix": "14 笔 0.2 BNB + 2 笔 0.004 BNB（4017ffae/b549193f）",
+          "executions": "16/16 买入使用 legacy gasPrice=0.05 gwei（BaseTrader._resolveGasPrice = min(getFeeData().gasPrice, maxGasPrice=10 gwei)，链面价 0.05 gwei 无任何竞价抬升）",
+          "execVsFirePct": {
+            "mean": 12.25,
+            "median": 14.66,
+            "positive": 15,
+            "total": 16,
+            "min": -9.47,
+            "max": 29.21
+          },
+          "gotVsQuotePct": {
+            "mean": -6.94,
+            "median": -9.16,
+            "negative": 11,
+            "worseThanMinus10Pct": 8,
+            "total": 16
+          },
+          "quoteToFillUpliftBnb": {
+            "total": 0.1491,
+            "avgPctOfSellProceeds": 6.9,
+            "note": "按每笔实际卖出所得×(1/(1+gotVsQuote)−1) 累加；9dab9702 五笔内 4 笔快买合计 0.0871 BNB"
+          },
+          "sandwichPattern": {
+            "cases": 6,
+            "detail": "同块内紧邻前一笔（idx=N−1）为 0.197~1.357 BNB 买入、gasPrice 恒 0.154321 gwei（3.09× 我方 0.05）；下一块同一钱包 0x188eaf2c94234b501d8f08c55de03b21cd3842bc 卖出几乎等额 BNB（0.402/0.544/0.665/1.007/1.313/1.355 BNB）",
+            "affectedTokens": [
+              "0x202787dd04169cec22c4ee7e961f62130e5d7777 (2027)",
+              "0x3bf73456007cff3223554c53303332f68fc37777 (萤火虫)",
+              "0xb8b177d9f281dfb9a99a42a3ede0787136267777 (Universal)",
+              "0x3c209418c55f457d2ad4543915b3653f8ba17777 (ViceCity)",
+              "0x7743f834d4e4150349707881ce097e09c6537777 (BINANCIAN, 76853db3)",
+              "0xc5b62b8f162a40f508f0958af3b30851c6ca7777 (VOYAGE, 76853db3)"
+            ]
+          },
+          "roundOutcomes": {
+            "total": 16,
+            "wins": 1,
+            "avgReturnRatePct": -24.01,
+            "note": "9dab9702 5/5 负；f40f5608 PQC −27.66%；76853db3 1 胜 7 负（唯一胜 +40.86%）；4017ffae 表弟 −34.84%；b549193f 竹海飞人 −27.13%"
+          },
+          "executionDragPt": {
+            "mean": -11.32,
+            "median": -8.03,
+            "min": -29.1,
+            "max": -1.01,
+            "definition": "round returnRate − 卖出触发时 profitPercent（引擎按 fire 价计的回合收益率）"
+          }
+        }
+      },
+      "mustPayCostAssessment": {
+        "isMustPayCost": false,
+        "reasoning": "执行层拖累中：同块 gas 排序/三明治（4/5 案例的主导项）可避免——抬 gas 竞价或私有/MEV-protected 发送即可；1~3% 的 fire→quote 延迟+自身冲击属部分必须成本（0.2 BNB 在薄 curve 上的自然冲击+1 块延迟）；LoopFloor 的 10%/10% 税属标的固有但链上可事前识别（见另一条 factorCapabilityAssessment）。本候选只动执行层，不改策略/阀值，不误伤任何策略条件。",
+        "split": {
+          "avoidableGasOrderingBnb": -0.1005,
+          "intrinsicLatencyAndOwnImpactBnb": -0.0137,
+          "taxBnb": -0.0337,
+          "note": "本实验 5 笔执行拖累合计 −0.1481 BNB：4 例快买 −0.1005、LoopFloor 税费 −0.0337、LoopFloor 冲击/延迟 −0.0137"
+        }
+      },
+      "factorCapabilityAssessments": [],
+      "staticEvidence": {
+        "analysisFile": "strategy-loop-runs/loop-20261221-1050Z/analysis.json",
+        "liveSample": {
+          "window": "2026-12-21T00:32Z~10:27Z（5 个 live 实验：9dab9702 / f40f5608 / 76853db3 / 4017ffae / b549193f）",
+          "buys": 16,
+          "tradeSizeMix": "14 笔 0.2 BNB + 2 笔 0.004 BNB（4017ffae/b549193f）",
+          "executions": "16/16 买入使用 legacy gasPrice=0.05 gwei（BaseTrader._resolveGasPrice = min(getFeeData().gasPrice, maxGasPrice=10 gwei)，链面价 0.05 gwei 无任何竞价抬升）",
+          "execVsFirePct": {
+            "mean": 12.25,
+            "median": 14.66,
+            "positive": 15,
+            "total": 16,
+            "min": -9.47,
+            "max": 29.21
+          },
+          "gotVsQuotePct": {
+            "mean": -6.94,
+            "median": -9.16,
+            "negative": 11,
+            "worseThanMinus10Pct": 8,
+            "total": 16
+          },
+          "quoteToFillUpliftBnb": {
+            "total": 0.1491,
+            "avgPctOfSellProceeds": 6.9,
+            "note": "按每笔实际卖出所得×(1/(1+gotVsQuote)−1) 累加；9dab9702 五笔内 4 笔快买合计 0.0871 BNB"
+          },
+          "sandwichPattern": {
+            "cases": 6,
+            "detail": "同块内紧邻前一笔（idx=N−1）为 0.197~1.357 BNB 买入、gasPrice 恒 0.154321 gwei（3.09× 我方 0.05）；下一块同一钱包 0x188eaf2c94234b501d8f08c55de03b21cd3842bc 卖出几乎等额 BNB（0.402/0.544/0.665/1.007/1.313/1.355 BNB）",
+            "affectedTokens": [
+              "0x202787dd04169cec22c4ee7e961f62130e5d7777 (2027)",
+              "0x3bf73456007cff3223554c53303332f68fc37777 (萤火虫)",
+              "0xb8b177d9f281dfb9a99a42a3ede0787136267777 (Universal)",
+              "0x3c209418c55f457d2ad4543915b3653f8ba17777 (ViceCity)",
+              "0x7743f834d4e4150349707881ce097e09c6537777 (BINANCIAN, 76853db3)",
+              "0xc5b62b8f162a40f508f0958af3b30851c6ca7777 (VOYAGE, 76853db3)"
+            ]
+          },
+          "roundOutcomes": {
+            "total": 16,
+            "wins": 1,
+            "avgReturnRatePct": -24.01,
+            "note": "9dab9702 5/5 负；f40f5608 PQC −27.66%；76853db3 1 胜 7 负（唯一胜 +40.86%）；4017ffae 表弟 −34.84%；b549193f 竹海飞人 −27.13%"
+          },
+          "executionDragPt": {
+            "mean": -11.32,
+            "median": -8.03,
+            "min": -29.1,
+            "max": -1.01,
+            "definition": "round returnRate − 卖出触发时 profitPercent（引擎按 fire 价计的回合收益率）"
+          }
+        },
+        "recent": {
+          "windowKeys": [
+            "live-2026-12-21",
+            "w0-ext-2026-12-19T10:00Z~2026-12-21T11:00Z"
+          ],
+          "note": "BacktestEngine 按 tick/fire 价成交、无块内排序/gas 竞价模型 → 五窗回测 A/B 无法评估本候选；证据为 12-21 live 实测 16 笔 + 链上 tx receipt（gasPrice、块内 idx、同块前置 tick、下一块卖出钱包）。"
+        },
+        "perCaseImpact": {
+          "quoteVsFirePct": 2.77,
+          "quoteToFillPct": -12.77,
+          "execVsFirePct": 17.81,
+          "quoteFillUpliftBnbIfFilledAtQuote": 0.0191,
+          "quoteFillRoiImprovementPt": 9.55,
+          "sandwich": "block 140616321 idx15 0x0006187a… 0.528059 BNB buy @0.154321 gwei (li=316, p=2.1710e-8) → 我方 idx16 gas 0.05 (li=326, tick p=2.2423e-8)；前块 140616320 idx1 0x79c9554a… 0.283483 BNB buy @0.67 gwei；block 140616322 idx1 0x188eaf2c94… sell 0.54353 BNB @0.154321 gwei"
+        },
+        "top5Drop": 0,
+        "bigWinnerDrop": 0,
+        "note": "执行层候选，与策略 gate 无关；不涉及 top5/bigWinner 误伤（仅减少滑点/成交价，不改变任何触发/卖出决策）。"
+      },
+      "change": {
+        "files": [
+          "src/trading-engine/traders/core/BaseTrader.js",
+          "config/default.json"
+        ],
+        "armName": "live_gas_bid_boost",
+        "condition": null,
+        "threshold": "gasPrice = min(max(chainGasPrice * 4, 0.2 gwei), maxGasPrice=10 gwei)；可选 config fourmemeWs/flapWs.live.gasBidMultiplier / gasBidMinGwei（0=off 现行行为）",
+        "conditionShape": "atomic",
+        "conditionCount": 0,
+        "independentClauseCount": 0,
+        "notes": "执行层改动（非策略门/因子）；不改策略定义/触发/卖腿阈值；BacktestEngine 无块内排序与 gas 竞价模型→不可走五窗回测 A/B；须 Lead 转 LAT / Boss 批准后 live 小样本验证（建议同配置对照组 10~20 笔，比较 gotVsQuote、execVsFire、round ROI、gas 成本、同块 idx−1 夹击发生率）。"
+      },
+      "nonBacktestable": true,
+      "validationPlan": "live A/B（同配置、仅 gas 竞价不同；例如两组实验或切换前后 10~20 笔）→ 指标：buy execVsFirePct、gotVsQuotePct、每回合 returnRate、三明治发生率（同块 idx=N−1 且有下一块同钱包大卖）、gas 成本占比；通过门槛：夹击情形 gotVsQuote 由 −10~−20% 收敛到 −5% 内且额外 gas <0.001 BNB/笔。",
+      "notes": [
+        "这是执行层候选：不是策略 gate/factor，不能也不应进入五窗回测 A/B（BacktestEngine 不复现区块内 gas 排序/夹击）；若 Lead/skeptic 认为不属于策略 A/B 轨道，请转 LAT 台账/Boss 裁定。",
+        "另可叠加 slippageTolerance 20%→10% 作为反向兜底（实测 16 笔中 8 笔 gotVsQuote<−10% 会 revert；但其中含唯一赢家中国量化交易员 +40.86%（gotVsQuote −11.23%，4 卡 10%~12% 可用）→ 单列 needs_evidence，不建议与本候选同时变更）。"
+      ]
+    }
+  ],
+  "noChangeReasons": [
+    {
+      "whyMustPayCost": "fire 价口径 −28.08% 属早买类型高位追涨左尾 + 12-21 上午退潮；全池无稳健高位过滤阈值（bigWinnerDrop≥1/3 或跨窗反向）。",
+      "evidence": "organic 全池 n=120 ROI 18.24%、recent 44 回合 26.9%；high currentVsLaunch 扫描 bigWinnerDrop=2。",
+      "scope": "buy gate / pointType 判据"
+    },
+    {
+      "whyMustPayCost": "spikeUpTrim 被 famous_hold 拦是 T269 已否证豁免方向；profitLockExit 按 T360 分档豁免工作正常。",
+      "evidence": "台账 T269（用户裁定都不开）+ line 7383 复验（放行净 −1.01B，伤毕业赢家）；本票 sellGateLayer 豁免码 profit_lock。",
+      "scope": "sell gate / sell leg"
+    },
+    {
+      "whyMustPayCost": "P26 regular_pit 两次信号被 mm_pulse_leg/mm_big_block_buy 等保护臂拦下属正确拦截（首块 1.41B 大买+首块急拉），不是漏买。",
+      "evidence": "factorCheck blockedGates 7/6 臂命中；mm_big_block_buy 实测 maxBlockBuyBnb=1.41B。",
+      "scope": "buy gate"
+    }
+  ],
+  "factorCapabilityAssessments": [
+    {
+      "phenomenonKey": "early_vertical_spike_entry",
+      "phenomenonDescription": "instant_spike 票在 21s 见顶前（fire age 18.8s，currentVsLaunch +241%，chg5 +51.8%）被 organic 买入；前两次更低价 regular_pit 信号被保护臂拦。",
+      "observableQuantity": {
+        "name": "fire 帧急拉/延伸程度",
+        "formulaDraft": "currentVsLaunchPct / chg5Pct / chg30Pct / tokenAgeSec",
+        "window": "fire 帧及之前",
+        "unit": "% / 秒",
+        "direction": "越高越追高"
+      },
+      "existingCoverage": {
+        "covered": "yes",
+        "matchedKeys": [
+          {
+            "key": "currentVsLaunchPct",
+            "whatItMeasures": "现价较发行价涨幅",
+            "whyCoveredOrNot": "fire=241.07%"
+          },
+          {
+            "key": "chg5Pct",
+            "whatItMeasures": "5 秒涨幅",
+            "whyCoveredOrNot": "fire=51.78%"
+          },
+          {
+            "key": "chg30Pct",
+            "whatItMeasures": "30 秒涨幅",
+            "whyCoveredOrNot": "fire=152.93%"
+          },
+          {
+            "key": "tokenAgeSec",
+            "whatItMeasures": "票龄秒",
+            "whyCoveredOrNot": "fire=18.79s"
+          }
+        ],
+        "combinationsTried": [
+          {
+            "keys": [
+              "mm_early_organic_momentum currentVsLaunchPct>=226.1"
+            ],
+            "condition": "currentVsLaunchPct >= 226.1",
+            "whyNotSufficient": "DROP n=14 ROI 8.24% vs KEEP 19.56%、recent +5.98pt；bigWinnerDrop=2、windowsDropNegative=2"
+          },
+          {
+            "keys": [
+              "mm_early_organic_momentum tokenAgeSec>=18.55"
+            ],
+            "condition": "tokenAgeSec >= 18.55",
+            "whyNotSufficient": "DROP n=5 win20% ROI −13.21% vs KEEP 19.61%，但 n=5 薄、windowsDropNegative=3"
+          },
+          {
+            "keys": [
+              "mm_early_organic_momentum marketCap>=25.42"
+            ],
+            "condition": "marketCap >= 25.42",
+            "whyNotSufficient": "DROP n=6 ROI 4.47%，bigWinnerDrop=1、windowsDropNegative=2"
+          }
+        ]
+      },
+      "decision": "reuse_existing",
+      "missingSemantics": [],
+      "rationale": "现有 FA 键覆盖该现象；全池扫描无稳健原子阈值（bigWinnerDrop≥1/2 或跨窗反向/薄样本）；不产出买门候选。",
+      "fireFrameAvailable": true
+    }
+  ],
+  "summary": "ViceCity 实际 −34.72% = fire 价口径 −28.08%（instant_spike 21s 见顶前 18.8s、+241% vs launch 高位早买左尾 + 12-21 退潮 + spikeUpTrim 被 famous_hold 拦——T269 已否证不放行） + 执行层 −6.64pt（同块 0.528B 前置买单 @0.154321 gwei，我方 0.05 gwei idx16 成交价 +17.81%，实得比报价 −12.77%，下一块 0x188eaf2c94 砸 0.5435B）。前两次更低价 regular_pit 信号被保护臂正确拦下；卖侧 profitLockExit 按 T360 分档豁免正常。策略侧无候选；执行层 gas 竞价候选同前。",
+  "notes": [
+    "getTokenV8Safe(ViceCity): buyTaxRate=0, sellTaxRate=100。",
+    "sellDebounce 执行腿为 window ticks16 waitMs1701（标称 1500ms），maxWaitMs 60s；profitLock 高门豁免条件 mcapPeakBnb>=15 ∧ tokenAgeSec<=90 满足（25.91/32.97）。",
+    "本票因 LP/价格在早期跌至 5.55e-9 后流动性/池状态异常（getTokenV8Safe 当前 reserve≈0.002 BNB），已非活跃。"
+  ],
+  "lessons": [
+    "「更早点位被门拦、随后更贵类型买入」不必然说明门误拦：本票 P26 被 mm_pulse_leg/mm_big_block_buy/mm_first_block_pump_fade 等 6~7 臂拦下，是保护臂按设计拦住首块 1.41B 拉盘；后续 organic 买在 +241% 属其自身高位风险。需结合全池静态判断，不可只看价格差。"
+  ]
+}

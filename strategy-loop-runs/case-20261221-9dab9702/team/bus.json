@@ -1,0 +1,26 @@
+{
+  "schemaVersion": 1,
+  "runDir": "/Users/nobody1/Desktop/Codes/richer-js/strategy-loop-runs/case-20261221-9dab9702",
+  "kinds": [
+    "task_assign",
+    "status",
+    "proposal_ready",
+    "proposal_update",
+    "review_request",
+    "review_result",
+    "ab_request",
+    "ab_result",
+    "implement_request",
+    "implement_result",
+    "rework_request",
+    "question",
+    "answer",
+    "blocker",
+    "escalation",
+    "decision",
+    "final_conclusion",
+    "converge",
+    "note"
+  ],
+  "createdAt": "2026-12-21T11:19:16.528Z"
+}

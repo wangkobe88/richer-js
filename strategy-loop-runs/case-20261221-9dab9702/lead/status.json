@@ -1,0 +1,35 @@
+{
+  "schemaVersion": 1,
+  "agent": "loop-lead",
+  "runId": "case-20261221-9dab9702",
+  "taskType": "experiment_case_analysis",
+  "status": "analysis_complete",
+  "updatedAt": "2026-12-21T11:43:32.774Z",
+  "caseTasks": [
+    {
+      "expId": "9dab9702-4708-46ed-aeaa-7278d4a89369",
+      "tokens": [
+        "0x202787dd04169cec22c4ee7e961f62130e5d7777",
+        "0x3bf73456007cff3223554c53303332f68fc37777",
+        "0xb8b177d9f281dfb9a99a42a3ede0787136267777",
+        "0x3c209418c55f457d2ad4543915b3653f8ba17777",
+        "0xb3099bd37f37c1e413f93fe610ad50ee98d87777"
+      ],
+      "symbols": [
+        "2027",
+        "萤火虫",
+        "Universal",
+        "ViceCity",
+        "LoopFloor"
+      ],
+      "status": "analyzed",
+      "findingsFile": "findings/case-analysis.json",
+      "reportFile": "findings/case-analysis.md"
+    }
+  ],
+  "conclusion": "实验 9dab9702 的 5 个已成交回合实盘合计 −0.2744 BNB / ROI −27.44%，拆解为：① fire 价口径策略路径 −0.1263 BNB（−12.63%，5 笔全负但幅度 −0.75%~−28.08%）——发生在 12-21 06:00–10:50Z 退潮段（w0-ext 同时段 12 回合仅 2 胜 avg −15.4%），属正常类型左尾 + regime（必须支付/不改门、无稳健因子阈值）；② 执行层拖累 −0.1481 BNB（54% 亏损）：其中 4/5 快买为同块 gas 排序夹击（我方恒 0.05 gwei，前置买单 0.154321 gwei 在 idx=N−1 推价 9~25%，下一块同一钱包 0x188eaf2c94 等额砸盘；按报价成交可挽回 ~0.087 BNB），LoopFloor 为链上 10%/10% 税率（−16.8pt；FA/回测无税因子，回测 tick 价成交高估 19pt）。跨实验 prevalence：12-21 全部 16 笔 live 买入 15/16 成交价高于 fire（中位 +14.66%）、11/16 实得低于报价、8/16 低于报价>10%、6/16 完整三明治指纹、16 回合仅 1 胜（均值 ROI −24.01%）、执行拖累均值 −11.32pt/回合。出售侧无新缺陷（weak_zhuang/famous_hold 按设计；spikeExempt 已否证；T360 profitLock 豁免正常）。结论：不产出买/卖策略门或判据候选；唯一正式候选是执行层 gas 竞价抬升（CASE-20261221-exec-gas-bid，非策略门，不能走五窗回测 A/B，须转 LAT/Boss 批准后 live 小样本验证）；另登记 high_tax 新因子完整规格（backlog，不建议现在创建：成交池仅 1.9% 高税且含 2 大赢家）与回测税/滑点建模缺口。",
+  "decisionsNeeded": [
+    "是否批准执行层候选 CASE-20261221-exec-gas-bid（live gas 竞价抬升，默认 off；非策略门、不可五窗回测 A/B；须走 LAT/Boss 批准 + live 小样本验证）",
+    "是否将回测税/滑点/夹击建模缺口与高税 newFactorSpec（backlog）排期；当前不建议创建高税过滤或改买卖门"
+  ]
+}
