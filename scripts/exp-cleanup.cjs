@@ -75,7 +75,10 @@ function selectCandidates(allRows, opts) {
 
 const TRANSIENT_RE = /fetch failed|请求超时|timed out|timeout|aborted|ECONN|ETIMEDOUT|EAI_AGAIN|ENOTFOUND|socket|network|502|503|504|PGRST002|schema cache|statement timeout|deadlock detected|40P01|could not serialize|40001|lock timeout|other side closed|terminated/i;
 function isTransientError(err) {
-    const m = String((err && (err.message || err)) || '');
+    const raw = err && typeof err === 'object' && 'message' in err ? err.message : err;
+    const m = String(raw == null ? '' : raw).trim();
+    if (!m) return true; // 空 error message（网关 5xx/瞬时断连常见）按瞬时重试
+    if (/^\{"message":\s*""\}$/.test(m)) return true; // PostgREST 空 message 错误体
     return TRANSIENT_RE.test(m);
 }
 

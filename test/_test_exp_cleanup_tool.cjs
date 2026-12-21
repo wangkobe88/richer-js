@@ -68,6 +68,9 @@ process.exitCode = 1;
         assert.strictEqual(isTransientError(m), false, '不应判瞬时: ' + m);
     }
     assert.strictEqual(isTransientError(new Error('fetch failed')), true);
+    assert.strictEqual(isTransientError(''), true);
+    assert.strictEqual(isTransientError({ message: '' }), true);
+    assert.strictEqual(isTransientError('{"message":""}'), true);
 }
 
 // E. createLimiter：在途数不超过上限，且全部完成
