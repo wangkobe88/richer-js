@@ -1,8 +1,8 @@
 {
-  "generatedAt": "2026-12-21T05:33:08.025Z",
+  "generatedAt": "2026-12-21T06:13:18.950Z",
   "windowKey": "w0",
   "expId": "f75bb97d-7898-49ad-b466-198a3a898112",
-  "goldenCount": 54,
+  "goldenCount": 56,
   "signalCounts": {
     "totalBuySignals": 686,
     "executedSignals": 37,
@@ -9816,6 +9816,16 @@
       "blockedSignals": []
     },
     {
+      "address": "0x2544def4a1b0c22367bb6aea0ad35ae7a02a7777",
+      "symbol": "活出个羊",
+      "bucket": "A",
+      "sub": null,
+      "maxChangePct": 1083.90806988124,
+      "category": "high_mcap",
+      "primaryCode": null,
+      "blockedSignals": []
+    },
+    {
       "address": "0x0b00494577c64b852a3530bd2069ea88e1b67777",
       "symbol": "ZGOAT",
       "bucket": "D",
@@ -10117,6 +10127,16 @@
       "bucket": "D",
       "sub": "D3",
       "maxChangePct": 1024.56109356968,
+      "category": "high_mcap",
+      "primaryCode": null,
+      "blockedSignals": []
+    },
+    {
+      "address": "0x7e2319a09206b63e22333e9d3d8053b9c2d47777",
+      "symbol": "表弟",
+      "bucket": "D",
+      "sub": "D3",
+      "maxChangePct": 1013.26419026001,
       "category": "high_mcap",
       "primaryCode": null,
       "blockedSignals": []

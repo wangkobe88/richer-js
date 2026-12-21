@@ -1,6 +1,6 @@
 {
-  "generatedAt": "2026-12-21T05:33:21.697Z",
-  "source": "scripts/golden-dog-miss/data/2026-12-21T05-32-39-654Z/golden-dogs.json",
+  "generatedAt": "2026-12-21T06:13:32.124Z",
+  "source": "scripts/golden-dog-miss/data/2026-12-21T06-10-34-725Z/golden-dogs.json",
   "shapeLabels": {
     "instant_spike": "首2分钟急拉见顶",
     "pullback_relaunch": "回调后再启动（多段拉升）",
@@ -10,27 +10,28 @@
     "choppy_wave": "震荡上行（回撤大/方向反复）"
   },
   "summary": {
-    "total": 54,
+    "total": 56,
     "byShape": {
       "steady_climb": 10,
       "pullback_relaunch": 34,
+      "instant_spike": 5,
       "fast_ladder": 3,
       "choppy_wave": 2,
-      "slow_heat": 2,
-      "instant_spike": 3
+      "slow_heat": 2
     },
     "byBucketShape": {
       "D:steady_climb": 5,
       "B:pullback_relaunch": 16,
       "A:pullback_relaunch": 5,
       "D:pullback_relaunch": 13,
+      "A:instant_spike": 1,
+      "D:instant_spike": 2,
       "B:fast_ladder": 2,
       "D:choppy_wave": 1,
       "D:slow_heat": 2,
       "B:steady_climb": 5,
       "A:fast_ladder": 1,
       "B:instant_spike": 2,
-      "D:instant_spike": 1,
       "B:choppy_wave": 1
     },
     "failed": 0
@@ -7408,6 +7409,105 @@
       "description": "【回调后再启动（多段拉升）】首60s：5 笔（买 5/卖 0）、成交买 0.800363 BNB / 卖 0 BNB、5 个钱包、3 个区块，分布于 3 个区块（首块买 1 钱包 / 0.405414 BNB），价格 8.748e-9→9.478e-9（+8.34%）。 1m K 线：峰前 754 根 1m K 线中 518 涨/173 跌，最大回撤 47.82%，出现 ≥20% 回调后再创新高（多段拉升，回调 3 次）；见顶在第 1158 分钟（约 69473s，峰值较首笔 +1088.08%），5m K 线共 189 根、见顶在第 232 根；首 60s 末到峰值再涨 996.62%（历时 69413s），末价较峰值 0%、较首笔 +1088.08%。"
     },
     {
+      "address": "0x2544def4a1b0c22367bb6aea0ad35ae7a02a7777",
+      "symbol": "活出个羊",
+      "bucket": "A",
+      "sub": null,
+      "maxChangePct": 1083.90806988124,
+      "category": "high_mcap",
+      "shape": "instant_spike",
+      "shapeLabel": "首2分钟急拉见顶",
+      "first60s": {
+        "ticks": 354,
+        "trades": 354,
+        "buyTrades": 188,
+        "sellTrades": 166,
+        "buyBnb": 31.52673,
+        "sellBnb": 14.600148,
+        "netBnb": 16.926582,
+        "wallets": 177,
+        "blocks": 50,
+        "tradesPerBlock": 7.08,
+        "oneBlockPct": 0.56,
+        "firstBlockBuyWallets": 2,
+        "firstBlockBuyBnb": 0.615,
+        "priceStart": 6.0902e-9,
+        "priceEnd": 7.21024e-8,
+        "high": 7.21024e-8,
+        "low": 6.0902e-9,
+        "maxRisePct": 1083.91,
+        "maxDropPct": 0,
+        "changePct": 1083.91,
+        "buyTradesSharePct": 53.11
+      },
+      "trend": {
+        "durationSec": 23,
+        "ticksTotal": 354,
+        "peakAt": "2026-12-20T05:32:24.000Z",
+        "timeToPeakSec": 23,
+        "peakPrice": 7.21024e-8,
+        "maxGainPct": 1083.91,
+        "finalGainPct": 1083.91,
+        "drawdownFromPeakPct": 0,
+        "bars1mCount": 1,
+        "peakBar1m": 0,
+        "upBarsBeforePeak": 1,
+        "downBarsBeforePeak": 0,
+        "flatBarsBeforePeak": 0,
+        "maxConsecutiveUp": 1,
+        "maxDrawdownBeforePeakPct": 0,
+        "pullbackCount20": 0,
+        "secondLeg": false,
+        "bars5mCount": 1,
+        "peakBar5m": 0,
+        "post60ToPeakSec": -37,
+        "post60PriceGainToPeakPct": 0
+      },
+      "kline1m": [
+        {
+          "idx": 0,
+          "start": "2026-12-20T05:32:01.000Z",
+          "open": 6.0902e-9,
+          "high": 7.21024e-8,
+          "low": 6.0902e-9,
+          "close": 7.21024e-8,
+          "buyBnb": 31.52673,
+          "sellBnb": 14.600148,
+          "volBnb": 46.126878,
+          "trades": 354,
+          "buyTrades": 188,
+          "sellTrades": 166,
+          "wallets": 177,
+          "blocks": 50,
+          "rangePct": 1083.91,
+          "changePct": 1083.91
+        }
+      ],
+      "kline1mTruncated": false,
+      "kline5m": [
+        {
+          "idx": 0,
+          "start": "2026-12-20T05:32:01.000Z",
+          "open": 6.0902e-9,
+          "high": 7.21024e-8,
+          "low": 6.0902e-9,
+          "close": 7.21024e-8,
+          "buyBnb": 31.52673,
+          "sellBnb": 14.600148,
+          "volBnb": 46.126878,
+          "trades": 354,
+          "buyTrades": 188,
+          "sellTrades": 166,
+          "wallets": 177,
+          "blocks": 50,
+          "rangePct": 1083.91,
+          "changePct": 1083.91
+        }
+      ],
+      "kline5mTruncated": false,
+      "description": "【首2分钟急拉见顶】首60s：354 笔（买 188/卖 166）、成交买 31.52673 BNB / 卖 14.600148 BNB、177 个钱包、50 个区块，分布于 50 个区块（首块买 2 钱包 / 0.615 BNB），价格 6.090e-9→7.210e-8（+1083.91%）。 1m K 线：峰前 1 根 1m K 线中 1 涨/0 跌（最大连涨 1 根），峰前最大回撤 0%；见顶在第 1 分钟（约 23s，峰值较首笔 +1083.91%），5m K 线共 1 根、见顶在第 1 根；首 60s 末到峰值再涨 0%（历时 -37s），末价较峰值 0%、较首笔 +1083.91%。"
+    },
+    {
       "address": "0x0b00494577c64b852a3530bd2069ea88e1b67777",
       "symbol": "ZGOAT",
       "bucket": "D",
@@ -10545,27 +10645,27 @@
         "buyTradesSharePct": 100
       },
       "trend": {
-        "durationSec": 58058,
-        "ticksTotal": 1626,
-        "peakAt": "2026-12-21T05:33:11.000Z",
-        "timeToPeakSec": 58058,
-        "peakPrice": 6.51895e-8,
-        "maxGainPct": 1025.39,
-        "finalGainPct": 1025.39,
-        "drawdownFromPeakPct": 0,
-        "bars1mCount": 754,
-        "peakBar1m": 967,
-        "upBarsBeforePeak": 243,
-        "downBarsBeforePeak": 136,
-        "flatBarsBeforePeak": 375,
+        "durationSec": 60354,
+        "ticksTotal": 1770,
+        "peakAt": "2026-12-21T06:05:32.000Z",
+        "timeToPeakSec": 59999,
+        "peakPrice": 6.71637e-8,
+        "maxGainPct": 1059.48,
+        "finalGainPct": 0.89,
+        "drawdownFromPeakPct": -91.3,
+        "bars1mCount": 782,
+        "peakBar1m": 999,
+        "upBarsBeforePeak": 251,
+        "downBarsBeforePeak": 139,
+        "flatBarsBeforePeak": 388,
         "maxConsecutiveUp": 5,
         "maxDrawdownBeforePeakPct": 3.41,
         "pullbackCount20": 0,
         "secondLeg": false,
-        "bars5mCount": 194,
-        "peakBar5m": 193,
-        "post60ToPeakSec": 57998,
-        "post60PriceGainToPeakPct": 229.47
+        "bars5mCount": 202,
+        "peakBar5m": 199,
+        "post60ToPeakSec": 59939,
+        "post60PriceGainToPeakPct": 239.45
       },
       "kline1m": [
         {
@@ -12085,7 +12185,106 @@
         }
       ],
       "kline5mTruncated": true,
-      "description": "【稳步爬升】首60s：127 笔（买 127/卖 0）、成交买 5.299202 BNB / 卖 0 BNB、81 个钱包、41 个区块，分布于 41 个区块（首块买 30 钱包 / 5.289667 BNB），价格 5.793e-9→1.979e-8（+241.57%）。 1m K 线：峰前 754 根 1m K 线中 243 涨/136 跌（最大连涨 5 根），峰前最大回撤 3.41%；见顶在第 968 分钟（约 58058s，峰值较首笔 +1025.39%），5m K 线共 194 根、见顶在第 194 根；首 60s 末到峰值再涨 229.47%（历时 57998s），末价较峰值 0%、较首笔 +1025.39%。"
+      "description": "【稳步爬升】首60s：127 笔（买 127/卖 0）、成交买 5.299202 BNB / 卖 0 BNB、81 个钱包、41 个区块，分布于 41 个区块（首块买 30 钱包 / 5.289667 BNB），价格 5.793e-9→1.979e-8（+241.57%）。 1m K 线：峰前 782 根 1m K 线中 251 涨/139 跌（最大连涨 5 根），峰前最大回撤 3.41%；见顶在第 1000 分钟（约 59999s，峰值较首笔 +1059.48%），5m K 线共 202 根、见顶在第 200 根；首 60s 末到峰值再涨 239.45%（历时 59939s），末价较峰值 -91.3%、较首笔 +0.89%。"
+    },
+    {
+      "address": "0x7e2319a09206b63e22333e9d3d8053b9c2d47777",
+      "symbol": "表弟",
+      "bucket": "D",
+      "sub": "D3",
+      "maxChangePct": 1013.26419026001,
+      "category": "high_mcap",
+      "shape": "instant_spike",
+      "shapeLabel": "首2分钟急拉见顶",
+      "first60s": {
+        "ticks": 320,
+        "trades": 320,
+        "buyTrades": 227,
+        "sellTrades": 93,
+        "buyBnb": 30.43774,
+        "sellBnb": 13.852572,
+        "netBnb": 16.585168,
+        "wallets": 149,
+        "blocks": 47,
+        "tradesPerBlock": 6.81,
+        "oneBlockPct": 1.25,
+        "firstBlockBuyWallets": 4,
+        "firstBlockBuyBnb": 1.646491,
+        "priceStart": 6.47667e-9,
+        "priceEnd": 7.21024e-8,
+        "high": 7.21024e-8,
+        "low": 6.47667e-9,
+        "maxRisePct": 1013.26,
+        "maxDropPct": 0,
+        "changePct": 1013.26,
+        "buyTradesSharePct": 70.94
+      },
+      "trend": {
+        "durationSec": 22,
+        "ticksTotal": 320,
+        "peakAt": "2026-12-21T04:29:48.000Z",
+        "timeToPeakSec": 22,
+        "peakPrice": 7.21024e-8,
+        "maxGainPct": 1013.26,
+        "finalGainPct": 1013.26,
+        "drawdownFromPeakPct": 0,
+        "bars1mCount": 1,
+        "peakBar1m": 0,
+        "upBarsBeforePeak": 1,
+        "downBarsBeforePeak": 0,
+        "flatBarsBeforePeak": 0,
+        "maxConsecutiveUp": 1,
+        "maxDrawdownBeforePeakPct": 0,
+        "pullbackCount20": 0,
+        "secondLeg": false,
+        "bars5mCount": 1,
+        "peakBar5m": 0,
+        "post60ToPeakSec": -38,
+        "post60PriceGainToPeakPct": 0
+      },
+      "kline1m": [
+        {
+          "idx": 0,
+          "start": "2026-12-21T04:29:26.000Z",
+          "open": 6.47667e-9,
+          "high": 7.21024e-8,
+          "low": 6.47667e-9,
+          "close": 7.21024e-8,
+          "buyBnb": 30.43774,
+          "sellBnb": 13.852572,
+          "volBnb": 44.290312,
+          "trades": 320,
+          "buyTrades": 227,
+          "sellTrades": 93,
+          "wallets": 149,
+          "blocks": 47,
+          "rangePct": 1013.26,
+          "changePct": 1013.26
+        }
+      ],
+      "kline1mTruncated": false,
+      "kline5m": [
+        {
+          "idx": 0,
+          "start": "2026-12-21T04:29:26.000Z",
+          "open": 6.47667e-9,
+          "high": 7.21024e-8,
+          "low": 6.47667e-9,
+          "close": 7.21024e-8,
+          "buyBnb": 30.43774,
+          "sellBnb": 13.852572,
+          "volBnb": 44.290312,
+          "trades": 320,
+          "buyTrades": 227,
+          "sellTrades": 93,
+          "wallets": 149,
+          "blocks": 47,
+          "rangePct": 1013.26,
+          "changePct": 1013.26
+        }
+      ],
+      "kline5mTruncated": false,
+      "description": "【首2分钟急拉见顶】首60s：320 笔（买 227/卖 93）、成交买 30.43774 BNB / 卖 13.852572 BNB、149 个钱包、47 个区块，分布于 47 个区块（首块买 4 钱包 / 1.646491 BNB），价格 6.477e-9→7.210e-8（+1013.26%）。 1m K 线：峰前 1 根 1m K 线中 1 涨/0 跌（最大连涨 1 根），峰前最大回撤 0%；见顶在第 1 分钟（约 22s，峰值较首笔 +1013.26%），5m K 线共 1 根、见顶在第 1 根；首 60s 末到峰值再涨 0%（历时 -38s），末价较峰值 0%、较首笔 +1013.26%。"
     },
     {
       "address": "0xe03ef8e90b02f048b7091a706b65cb8f35717777",
@@ -24792,15 +24991,15 @@
         "buyTradesSharePct": 71.68
       },
       "trend": {
-        "durationSec": 57378,
-        "ticksTotal": 2188,
+        "durationSec": 61224,
+        "ticksTotal": 2189,
         "peakAt": "2026-12-20T13:17:08.000Z",
         "timeToPeakSec": 574,
         "peakPrice": 5.47953e-8,
         "maxGainPct": 831.21,
-        "finalGainPct": 98.95,
+        "finalGainPct": 98.91,
         "drawdownFromPeakPct": -78.64,
-        "bars1mCount": 305,
+        "bars1mCount": 306,
         "peakBar1m": 9,
         "upBarsBeforePeak": 7,
         "downBarsBeforePeak": 3,
@@ -24809,7 +25008,7 @@
         "maxDrawdownBeforePeakPct": 19.44,
         "pullbackCount20": 0,
         "secondLeg": false,
-        "bars5mCount": 125,
+        "bars5mCount": 126,
         "peakBar5m": 1,
         "post60ToPeakSec": 514,
         "post60PriceGainToPeakPct": 297.02
@@ -26332,7 +26531,7 @@
         }
       ],
       "kline5mTruncated": true,
-      "description": "【快速阶梯拉升】首60s：113 笔（买 81/卖 32）、成交买 8.36942 BNB / 卖 4.389693 BNB、74 个钱包、67 个区块，分布于 67 个区块（首块买 1 钱包 / 0.19 BNB），价格 5.884e-9→1.380e-8（+134.55%）。 1m K 线：峰前 305 根 1m K 线中 7 涨/3 跌（最大连涨 5 根），峰前最大回撤 19.44%；见顶在第 10 分钟（约 574s，峰值较首笔 +831.21%），5m K 线共 125 根、见顶在第 2 根；首 60s 末到峰值再涨 297.02%（历时 514s），末价较峰值 -78.64%、较首笔 +98.95%。"
+      "description": "【快速阶梯拉升】首60s：113 笔（买 81/卖 32）、成交买 8.36942 BNB / 卖 4.389693 BNB、74 个钱包、67 个区块，分布于 67 个区块（首块买 1 钱包 / 0.19 BNB），价格 5.884e-9→1.380e-8（+134.55%）。 1m K 线：峰前 306 根 1m K 线中 7 涨/3 跌（最大连涨 5 根），峰前最大回撤 19.44%；见顶在第 10 分钟（约 574s，峰值较首笔 +831.21%），5m K 线共 126 根、见顶在第 2 根；首 60s 末到峰值再涨 297.02%（历时 514s），末价较峰值 -78.64%、较首笔 +98.91%。"
     },
     {
       "address": "0x53b3929e93ff8a75a181a690f57ae132bd0f7777",
@@ -29436,15 +29635,15 @@
         "buyTradesSharePct": 61.86
       },
       "trend": {
-        "durationSec": 99355,
-        "ticksTotal": 904,
+        "durationSec": 118991,
+        "ticksTotal": 905,
         "peakAt": "2026-12-19T23:44:36.000Z",
         "timeToPeakSec": 10510,
         "peakPrice": 5.48502e-8,
         "maxGainPct": 801.63,
-        "finalGainPct": 16.65,
-        "drawdownFromPeakPct": -87.06,
-        "bars1mCount": 236,
+        "finalGainPct": 15,
+        "drawdownFromPeakPct": -87.25,
+        "bars1mCount": 237,
         "peakBar1m": 175,
         "upBarsBeforePeak": 51,
         "downBarsBeforePeak": 29,
@@ -29453,7 +29652,7 @@
         "maxDrawdownBeforePeakPct": 46.05,
         "pullbackCount20": 1,
         "secondLeg": true,
-        "bars5mCount": 91,
+        "bars5mCount": 92,
         "peakBar5m": 35,
         "post60ToPeakSec": 10450,
         "post60PriceGainToPeakPct": 228.53
@@ -30976,7 +31175,7 @@
         }
       ],
       "kline5mTruncated": true,
-      "description": "【回调后再启动（多段拉升）】首60s：97 笔（买 60/卖 37）、成交买 11.518242 BNB / 卖 6.549383 BNB、57 个钱包、48 个区块，分布于 48 个区块（首块买 5 钱包 / 1.655472 BNB），价格 6.083e-9→1.670e-8（+174.45%）。 1m K 线：峰前 236 根 1m K 线中 51 涨/29 跌，最大回撤 46.05%，出现 ≥20% 回调后再创新高（多段拉升，回调 1 次）；见顶在第 176 分钟（约 10510s，峰值较首笔 +801.63%），5m K 线共 91 根、见顶在第 36 根；首 60s 末到峰值再涨 228.53%（历时 10450s），末价较峰值 -87.06%、较首笔 +16.65%。"
+      "description": "【回调后再启动（多段拉升）】首60s：97 笔（买 60/卖 37）、成交买 11.518242 BNB / 卖 6.549383 BNB、57 个钱包、48 个区块，分布于 48 个区块（首块买 5 钱包 / 1.655472 BNB），价格 6.083e-9→1.670e-8（+174.45%）。 1m K 线：峰前 237 根 1m K 线中 51 涨/29 跌，最大回撤 46.05%，出现 ≥20% 回调后再创新高（多段拉升，回调 1 次）；见顶在第 176 分钟（约 10510s，峰值较首笔 +801.63%），5m K 线共 92 根、见顶在第 36 根；首 60s 末到峰值再涨 228.53%（历时 10450s），末价较峰值 -87.25%、较首笔 +15%。"
     },
     {
       "address": "0xc503d214d41d6d3a788dbd789cc58a9794a87777",
@@ -37023,15 +37222,15 @@
         "buyTradesSharePct": 66.67
       },
       "trend": {
-        "durationSec": 32276,
-        "ticksTotal": 809,
+        "durationSec": 33762,
+        "ticksTotal": 813,
         "peakAt": "2026-12-20T20:35:55.000Z",
         "timeToPeakSec": 851,
         "peakPrice": 4.82851e-8,
         "maxGainPct": 734.92,
-        "finalGainPct": 26.61,
-        "drawdownFromPeakPct": -84.84,
-        "bars1mCount": 153,
+        "finalGainPct": 20.99,
+        "drawdownFromPeakPct": -85.51,
+        "bars1mCount": 155,
         "peakBar1m": 14,
         "upBarsBeforePeak": 10,
         "downBarsBeforePeak": 4,
@@ -37040,7 +37239,7 @@
         "maxDrawdownBeforePeakPct": 17.62,
         "pullbackCount20": 0,
         "secondLeg": false,
-        "bars5mCount": 67,
+        "bars5mCount": 69,
         "peakBar5m": 2,
         "post60ToPeakSec": 791,
         "post60PriceGainToPeakPct": 594.61
@@ -38563,7 +38762,7 @@
         }
       ],
       "kline5mTruncated": true,
-      "description": "【稳步爬升】首60s：15 笔（买 10/卖 5）、成交买 1.462423 BNB / 卖 0.784314 BNB、10 个钱包、13 个区块，分布于 13 个区块（首块买 3 钱包 / 0.36 BNB），价格 5.783e-9→6.951e-9（+20.2%）。 1m K 线：峰前 153 根 1m K 线中 10 涨/4 跌（最大连涨 4 根），峰前最大回撤 17.62%；见顶在第 15 分钟（约 851s，峰值较首笔 +734.92%），5m K 线共 67 根、见顶在第 3 根；首 60s 末到峰值再涨 594.61%（历时 791s），末价较峰值 -84.84%、较首笔 +26.61%。"
+      "description": "【稳步爬升】首60s：15 笔（买 10/卖 5）、成交买 1.462423 BNB / 卖 0.784314 BNB、10 个钱包、13 个区块，分布于 13 个区块（首块买 3 钱包 / 0.36 BNB），价格 5.783e-9→6.951e-9（+20.2%）。 1m K 线：峰前 155 根 1m K 线中 10 涨/4 跌（最大连涨 4 根），峰前最大回撤 17.62%；见顶在第 15 分钟（约 851s，峰值较首笔 +734.92%），5m K 线共 69 根、见顶在第 3 根；首 60s 末到峰值再涨 594.61%（历时 791s），末价较峰值 -85.51%、较首笔 +20.99%。"
     },
     {
       "address": "0x9f7bebee37d4b4bf2e303b6e948157821f827777",
@@ -38598,15 +38797,15 @@
         "buyTradesSharePct": 83.78
       },
       "trend": {
-        "durationSec": 68803,
-        "ticksTotal": 5149,
+        "durationSec": 72258,
+        "ticksTotal": 5166,
         "peakAt": "2026-12-20T11:18:40.000Z",
         "timeToPeakSec": 4251,
         "peakPrice": 5.13933e-8,
         "maxGainPct": 697.11,
-        "finalGainPct": 74.88,
-        "drawdownFromPeakPct": -78.06,
-        "bars1mCount": 224,
+        "finalGainPct": 67.65,
+        "drawdownFromPeakPct": -78.97,
+        "bars1mCount": 228,
         "peakBar1m": 70,
         "upBarsBeforePeak": 20,
         "downBarsBeforePeak": 11,
@@ -38615,7 +38814,7 @@
         "maxDrawdownBeforePeakPct": 35.97,
         "pullbackCount20": 2,
         "secondLeg": true,
-        "bars5mCount": 76,
+        "bars5mCount": 79,
         "peakBar5m": 14,
         "post60ToPeakSec": 4191,
         "post60PriceGainToPeakPct": 449.54
@@ -40138,7 +40337,7 @@
         }
       ],
       "kline5mTruncated": true,
-      "description": "【回调后再启动（多段拉升）】首60s：37 笔（买 31/卖 6）、成交买 3.654248 BNB / 卖 1.608115 BNB、31 个钱包、19 个区块，分布于 19 个区块（首块买 7 钱包 / 1.772062 BNB），价格 6.447e-9→9.352e-9（+45.05%）。 1m K 线：峰前 224 根 1m K 线中 20 涨/11 跌，最大回撤 35.97%，出现 ≥20% 回调后再创新高（多段拉升，回调 2 次）；见顶在第 71 分钟（约 4251s，峰值较首笔 +697.11%），5m K 线共 76 根、见顶在第 15 根；首 60s 末到峰值再涨 449.54%（历时 4191s），末价较峰值 -78.06%、较首笔 +74.88%。"
+      "description": "【回调后再启动（多段拉升）】首60s：37 笔（买 31/卖 6）、成交买 3.654248 BNB / 卖 1.608115 BNB、31 个钱包、19 个区块，分布于 19 个区块（首块买 7 钱包 / 1.772062 BNB），价格 6.447e-9→9.352e-9（+45.05%）。 1m K 线：峰前 228 根 1m K 线中 20 涨/11 跌，最大回撤 35.97%，出现 ≥20% 回调后再创新高（多段拉升，回调 2 次）；见顶在第 71 分钟（约 4251s，峰值较首笔 +697.11%），5m K 线共 79 根、见顶在第 15 根；首 60s 末到峰值再涨 449.54%（历时 4191s），末价较峰值 -78.97%、较首笔 +67.65%。"
     },
     {
       "address": "0x583ad04e43d15423b7cd5b9c4816c68677807777",
@@ -42792,15 +42991,15 @@
         "buyTradesSharePct": 62.79
       },
       "trend": {
-        "durationSec": 11953,
-        "ticksTotal": 554,
+        "durationSec": 18242,
+        "ticksTotal": 555,
         "peakAt": "2026-12-21T01:06:40.000Z",
         "timeToPeakSec": 393,
         "peakPrice": 4.57067e-8,
         "maxGainPct": 649.8,
         "finalGainPct": 1.26,
-        "drawdownFromPeakPct": -86.49,
-        "bars1mCount": 35,
+        "drawdownFromPeakPct": -86.5,
+        "bars1mCount": 36,
         "peakBar1m": 6,
         "upBarsBeforePeak": 5,
         "downBarsBeforePeak": 2,
@@ -42809,7 +43008,7 @@
         "maxDrawdownBeforePeakPct": 22.82,
         "pullbackCount20": 1,
         "secondLeg": true,
-        "bars5mCount": 17,
+        "bars5mCount": 18,
         "peakBar5m": 1,
         "post60ToPeakSec": 333,
         "post60PriceGainToPeakPct": 298.61
@@ -43444,6 +43643,24 @@
           "blocks": 1,
           "rangePct": 0,
           "changePct": 0
+        },
+        {
+          "idx": 304,
+          "start": "2026-12-21T06:04:07.000Z",
+          "open": 6.17262e-9,
+          "high": 6.17262e-9,
+          "low": 6.17262e-9,
+          "close": 6.17262e-9,
+          "buyBnb": 0,
+          "sellBnb": 0.000087,
+          "volBnb": 0.000087,
+          "trades": 1,
+          "buyTrades": 0,
+          "sellTrades": 1,
+          "wallets": 1,
+          "blocks": 1,
+          "rangePct": 0,
+          "changePct": 0
         }
       ],
       "kline1mTruncated": false,
@@ -43753,10 +43970,28 @@
           "blocks": 1,
           "rangePct": 0,
           "changePct": 0
+        },
+        {
+          "idx": 60,
+          "start": "2026-12-21T06:00:07.000Z",
+          "open": 6.17262e-9,
+          "high": 6.17262e-9,
+          "low": 6.17262e-9,
+          "close": 6.17262e-9,
+          "buyBnb": 0,
+          "sellBnb": 0.000087,
+          "volBnb": 0.000087,
+          "trades": 1,
+          "buyTrades": 0,
+          "sellTrades": 1,
+          "wallets": 1,
+          "blocks": 1,
+          "rangePct": 0,
+          "changePct": 0
         }
       ],
       "kline5mTruncated": false,
-      "description": "【回调后再启动（多段拉升）】首60s：43 笔（买 27/卖 16）、成交买 4.935597 BNB / 卖 2.153874 BNB、28 个钱包、24 个区块，分布于 24 个区块（首块买 2 钱包 / 0.607 BNB），价格 6.096e-9→1.147e-8（+88.1%）。 1m K 线：峰前 35 根 1m K 线中 5 涨/2 跌，最大回撤 22.82%，出现 ≥20% 回调后再创新高（多段拉升，回调 1 次）；见顶在第 7 分钟（约 393s，峰值较首笔 +649.8%），5m K 线共 17 根、见顶在第 2 根；首 60s 末到峰值再涨 298.61%（历时 333s），末价较峰值 -86.49%、较首笔 +1.26%。"
+      "description": "【回调后再启动（多段拉升）】首60s：43 笔（买 27/卖 16）、成交买 4.935597 BNB / 卖 2.153874 BNB、28 个钱包、24 个区块，分布于 24 个区块（首块买 2 钱包 / 0.607 BNB），价格 6.096e-9→1.147e-8（+88.1%）。 1m K 线：峰前 36 根 1m K 线中 5 涨/2 跌，最大回撤 22.82%，出现 ≥20% 回调后再创新高（多段拉升，回调 1 次）；见顶在第 7 分钟（约 393s，峰值较首笔 +649.8%），5m K 线共 18 根、见顶在第 2 根；首 60s 末到峰值再涨 298.61%（历时 333s），末价较峰值 -86.5%、较首笔 +1.26%。"
     },
     {
       "address": "0x8af0b04f4d6339cc7272a4db7f3395f7307a7777",
@@ -45366,15 +45601,15 @@
         "buyTradesSharePct": 78.22
       },
       "trend": {
-        "durationSec": 33494,
-        "ticksTotal": 12278,
+        "durationSec": 36231,
+        "ticksTotal": 12418,
         "peakAt": "2026-12-20T23:21:28.000Z",
         "timeToPeakSec": 11839,
         "peakPrice": 4.08109e-8,
         "maxGainPct": 623.28,
-        "finalGainPct": 74.4,
-        "drawdownFromPeakPct": -75.89,
-        "bars1mCount": 379,
+        "finalGainPct": 65.9,
+        "drawdownFromPeakPct": -77.06,
+        "bars1mCount": 385,
         "peakBar1m": 197,
         "upBarsBeforePeak": 82,
         "downBarsBeforePeak": 70,
@@ -45383,7 +45618,7 @@
         "maxDrawdownBeforePeakPct": 53.38,
         "pullbackCount20": 1,
         "secondLeg": true,
-        "bars5mCount": 101,
+        "bars5mCount": 103,
         "peakBar5m": 39,
         "post60ToPeakSec": 11779,
         "post60PriceGainToPeakPct": 110.79
@@ -46906,7 +47141,7 @@
         }
       ],
       "kline5mTruncated": true,
-      "description": "【回调后再启动（多段拉升）】首60s：101 笔（买 79/卖 22）、成交买 7.073539 BNB / 卖 1.400542 BNB、71 个钱包、50 个区块，分布于 50 个区块（首块买 1 钱包 / 0.055197 BNB），价格 5.642e-9→1.936e-8（+243.13%）。 1m K 线：峰前 379 根 1m K 线中 82 涨/70 跌，最大回撤 53.38%，出现 ≥20% 回调后再创新高（多段拉升，回调 1 次）；见顶在第 198 分钟（约 11839s，峰值较首笔 +623.28%），5m K 线共 101 根、见顶在第 40 根；首 60s 末到峰值再涨 110.79%（历时 11779s），末价较峰值 -75.89%、较首笔 +74.4%。"
+      "description": "【回调后再启动（多段拉升）】首60s：101 笔（买 79/卖 22）、成交买 7.073539 BNB / 卖 1.400542 BNB、71 个钱包、50 个区块，分布于 50 个区块（首块买 1 钱包 / 0.055197 BNB），价格 5.642e-9→1.936e-8（+243.13%）。 1m K 线：峰前 385 根 1m K 线中 82 涨/70 跌，最大回撤 53.38%，出现 ≥20% 回调后再创新高（多段拉升，回调 1 次）；见顶在第 198 分钟（约 11839s，峰值较首笔 +623.28%），5m K 线共 103 根、见顶在第 40 根；首 60s 末到峰值再涨 110.79%（历时 11779s），末价较峰值 -77.06%、较首笔 +65.9%。"
     },
     {
       "address": "0xbb5efca18c3c101a27f54acc6208d79921687777",
@@ -50091,15 +50326,15 @@
         "buyTradesSharePct": 46.15
       },
       "trend": {
-        "durationSec": 49324,
-        "ticksTotal": 1992,
+        "durationSec": 54621,
+        "ticksTotal": 1994,
         "peakAt": "2026-12-20T15:02:03.000Z",
         "timeToPeakSec": 52,
         "peakPrice": 5.46811e-8,
         "maxGainPct": 584.46,
-        "finalGainPct": -1.22,
-        "drawdownFromPeakPct": -85.57,
-        "bars1mCount": 57,
+        "finalGainPct": -2.19,
+        "drawdownFromPeakPct": -85.71,
+        "bars1mCount": 59,
         "peakBar1m": 0,
         "upBarsBeforePeak": 1,
         "downBarsBeforePeak": 0,
@@ -50108,7 +50343,7 @@
         "maxDrawdownBeforePeakPct": 0,
         "pullbackCount20": 0,
         "secondLeg": false,
-        "bars5mCount": 27,
+        "bars5mCount": 29,
         "peakBar5m": 0,
         "post60ToPeakSec": -8,
         "post60PriceGainToPeakPct": 7.31
@@ -51139,6 +51374,42 @@
           "blocks": 1,
           "rangePct": 0,
           "changePct": 0
+        },
+        {
+          "idx": 877,
+          "start": "2026-12-21T05:38:11.000Z",
+          "open": 7.82588e-9,
+          "high": 7.82588e-9,
+          "low": 7.82588e-9,
+          "close": 7.82588e-9,
+          "buyBnb": 0,
+          "sellBnb": 0.04966,
+          "volBnb": 0.04966,
+          "trades": 1,
+          "buyTrades": 0,
+          "sellTrades": 1,
+          "wallets": 1,
+          "blocks": 1,
+          "rangePct": 0,
+          "changePct": 0
+        },
+        {
+          "idx": 910,
+          "start": "2026-12-21T06:11:11.000Z",
+          "open": 7.8137e-9,
+          "high": 7.8137e-9,
+          "low": 7.8137e-9,
+          "close": 7.8137e-9,
+          "buyBnb": 0,
+          "sellBnb": 0.000386,
+          "volBnb": 0.000386,
+          "trades": 1,
+          "buyTrades": 0,
+          "sellTrades": 1,
+          "wallets": 1,
+          "blocks": 1,
+          "rangePct": 0,
+          "changePct": 0
         }
       ],
       "kline1mTruncated": false,
@@ -51577,7 +51848,7 @@
         }
       ],
       "kline5mTruncated": true,
-      "description": "【首2分钟急拉见顶】首60s：455 笔（买 210/卖 245）、成交买 34.210864 BNB / 卖 20.002681 BNB、183 个钱包、108 个区块，分布于 108 个区块（首块买 3 钱包 / 1.977311 BNB），价格 7.989e-9→5.096e-8（+537.83%）。 1m K 线：峰前 57 根 1m K 线中 1 涨/0 跌（最大连涨 1 根），峰前最大回撤 0%；见顶在第 1 分钟（约 52s，峰值较首笔 +584.46%），5m K 线共 27 根、见顶在第 1 根；首 60s 末到峰值再涨 7.31%（历时 -8s），末价较峰值 -85.57%、较首笔 -1.22%。"
+      "description": "【首2分钟急拉见顶】首60s：455 笔（买 210/卖 245）、成交买 34.210864 BNB / 卖 20.002681 BNB、183 个钱包、108 个区块，分布于 108 个区块（首块买 3 钱包 / 1.977311 BNB），价格 7.989e-9→5.096e-8（+537.83%）。 1m K 线：峰前 59 根 1m K 线中 1 涨/0 跌（最大连涨 1 根），峰前最大回撤 0%；见顶在第 1 分钟（约 52s，峰值较首笔 +584.46%），5m K 线共 29 根、见顶在第 1 根；首 60s 末到峰值再涨 7.31%（历时 -8s），末价较峰值 -85.71%、较首笔 -2.19%。"
     },
     {
       "address": "0x004646adf281376c3eede8558fc68cea16747777",
@@ -51612,15 +51883,15 @@
         "buyTradesSharePct": 51.96
       },
       "trend": {
-        "durationSec": 154637,
-        "ticksTotal": 2576,
+        "durationSec": 158254,
+        "ticksTotal": 2579,
         "peakAt": "2026-12-19T10:08:42.000Z",
         "timeToPeakSec": 932,
         "peakPrice": 4.73264e-8,
         "maxGainPct": 577.1,
-        "finalGainPct": 67.73,
-        "drawdownFromPeakPct": -75.23,
-        "bars1mCount": 315,
+        "finalGainPct": 61.59,
+        "drawdownFromPeakPct": -76.14,
+        "bars1mCount": 317,
         "peakBar1m": 15,
         "upBarsBeforePeak": 12,
         "downBarsBeforePeak": 4,
@@ -51629,7 +51900,7 @@
         "maxDrawdownBeforePeakPct": 19.89,
         "pullbackCount20": 0,
         "secondLeg": false,
-        "bars5mCount": 163,
+        "bars5mCount": 165,
         "peakBar5m": 3,
         "post60ToPeakSec": 872,
         "post60PriceGainToPeakPct": 301.11
@@ -53152,7 +53423,7 @@
         }
       ],
       "kline5mTruncated": true,
-      "description": "【稳步爬升】首60s：179 笔（买 93/卖 86）、成交买 11.393274 BNB / 卖 8.605956 BNB、71 个钱包、66 个区块，分布于 66 个区块（首块买 4 钱包 / 0.781232 BNB），价格 6.990e-9→1.180e-8（+68.81%）。 1m K 线：峰前 315 根 1m K 线中 12 涨/4 跌（最大连涨 4 根），峰前最大回撤 19.89%；见顶在第 16 分钟（约 932s，峰值较首笔 +577.1%），5m K 线共 163 根、见顶在第 4 根；首 60s 末到峰值再涨 301.11%（历时 872s），末价较峰值 -75.23%、较首笔 +67.73%。"
+      "description": "【稳步爬升】首60s：179 笔（买 93/卖 86）、成交买 11.393274 BNB / 卖 8.605956 BNB、71 个钱包、66 个区块，分布于 66 个区块（首块买 4 钱包 / 0.781232 BNB），价格 6.990e-9→1.180e-8（+68.81%）。 1m K 线：峰前 317 根 1m K 线中 12 涨/4 跌（最大连涨 4 根），峰前最大回撤 19.89%；见顶在第 16 分钟（约 932s，峰值较首笔 +577.1%），5m K 线共 165 根、见顶在第 4 根；首 60s 末到峰值再涨 301.11%（历时 872s），末价较峰值 -76.14%、较首笔 +61.59%。"
     },
     {
       "address": "0x410c436566de602735fce487de9cb5840ee07777",
@@ -54762,15 +55033,15 @@
         "buyTradesSharePct": 100
       },
       "trend": {
-        "durationSec": 138371,
-        "ticksTotal": 1124,
+        "durationSec": 140976,
+        "ticksTotal": 1131,
         "peakAt": "2026-12-19T16:39:31.000Z",
         "timeToPeakSec": 5986,
         "peakPrice": 5.73517e-8,
         "maxGainPct": 552.38,
-        "finalGainPct": 240.12,
-        "drawdownFromPeakPct": -47.87,
-        "bars1mCount": 525,
+        "finalGainPct": 207.56,
+        "drawdownFromPeakPct": -52.86,
+        "bars1mCount": 532,
         "peakBar1m": 99,
         "upBarsBeforePeak": 48,
         "downBarsBeforePeak": 22,
@@ -54779,7 +55050,7 @@
         "maxDrawdownBeforePeakPct": 21.49,
         "pullbackCount20": 1,
         "secondLeg": true,
-        "bars5mCount": 261,
+        "bars5mCount": 265,
         "peakBar5m": 19,
         "post60ToPeakSec": 5926,
         "post60PriceGainToPeakPct": 552.38
@@ -56302,7 +56573,7 @@
         }
       ],
       "kline5mTruncated": true,
-      "description": "【回调后再启动（多段拉升）】首60s：1 笔（买 1/卖 0）、成交买 0.722958 BNB / 卖 0 BNB、1 个钱包、1 个区块，主要集中在首块（首块买 1 钱包 / 0.722958 BNB），价格 8.791e-9→8.791e-9（+0%）。 1m K 线：峰前 525 根 1m K 线中 48 涨/22 跌，最大回撤 21.49%，出现 ≥20% 回调后再创新高（多段拉升，回调 1 次）；见顶在第 100 分钟（约 5986s，峰值较首笔 +552.38%），5m K 线共 261 根、见顶在第 20 根；首 60s 末到峰值再涨 552.38%（历时 5926s），末价较峰值 -47.87%、较首笔 +240.12%。"
+      "description": "【回调后再启动（多段拉升）】首60s：1 笔（买 1/卖 0）、成交买 0.722958 BNB / 卖 0 BNB、1 个钱包、1 个区块，主要集中在首块（首块买 1 钱包 / 0.722958 BNB），价格 8.791e-9→8.791e-9（+0%）。 1m K 线：峰前 532 根 1m K 线中 48 涨/22 跌，最大回撤 21.49%，出现 ≥20% 回调后再创新高（多段拉升，回调 1 次）；见顶在第 100 分钟（约 5986s，峰值较首笔 +552.38%），5m K 线共 265 根、见顶在第 20 根；首 60s 末到峰值再涨 552.38%（历时 5926s），末价较峰值 -52.86%、较首笔 +207.56%。"
     },
     {
       "address": "0xb4790f64afac17510a9617a2d86b31c399f97777",
@@ -58029,15 +58300,15 @@
         "buyTradesSharePct": 74.58
       },
       "trend": {
-        "durationSec": 67475,
-        "ticksTotal": 1807,
+        "durationSec": 69845,
+        "ticksTotal": 1836,
         "peakAt": "2026-12-21T02:46:13.000Z",
         "timeToPeakSec": 57553,
         "peakPrice": 4.37752e-8,
         "maxGainPct": 514.81,
-        "finalGainPct": 165.2,
-        "drawdownFromPeakPct": -56.86,
-        "bars1mCount": 457,
+        "finalGainPct": 94.81,
+        "drawdownFromPeakPct": -68.31,
+        "bars1mCount": 471,
         "peakBar1m": 959,
         "upBarsBeforePeak": 122,
         "downBarsBeforePeak": 67,
@@ -58046,7 +58317,7 @@
         "maxDrawdownBeforePeakPct": 51.83,
         "pullbackCount20": 3,
         "secondLeg": true,
-        "bars5mCount": 172,
+        "bars5mCount": 179,
         "peakBar5m": 191,
         "post60ToPeakSec": 57493,
         "post60PriceGainToPeakPct": 262.72
@@ -59569,7 +59840,7 @@
         }
       ],
       "kline5mTruncated": true,
-      "description": "【回调后再启动（多段拉升）】首60s：59 笔（买 44/卖 15）、成交买 4.155224 BNB / 卖 1.555036 BNB、41 个钱包、34 个区块，分布于 34 个区块（首块买 1 钱包 / 0.155637 BNB），价格 7.120e-9→1.207e-8（+69.5%）。 1m K 线：峰前 457 根 1m K 线中 122 涨/67 跌，最大回撤 51.83%，出现 ≥20% 回调后再创新高（多段拉升，回调 3 次）；见顶在第 960 分钟（约 57553s，峰值较首笔 +514.81%），5m K 线共 172 根、见顶在第 192 根；首 60s 末到峰值再涨 262.72%（历时 57493s），末价较峰值 -56.86%、较首笔 +165.2%。"
+      "description": "【回调后再启动（多段拉升）】首60s：59 笔（买 44/卖 15）、成交买 4.155224 BNB / 卖 1.555036 BNB、41 个钱包、34 个区块，分布于 34 个区块（首块买 1 钱包 / 0.155637 BNB），价格 7.120e-9→1.207e-8（+69.5%）。 1m K 线：峰前 471 根 1m K 线中 122 涨/67 跌，最大回撤 51.83%，出现 ≥20% 回调后再创新高（多段拉升，回调 3 次）；见顶在第 960 分钟（约 57553s，峰值较首笔 +514.81%），5m K 线共 179 根、见顶在第 192 根；首 60s 末到峰值再涨 262.72%（历时 57493s），末价较峰值 -68.31%、较首笔 +94.81%。"
     },
     {
       "address": "0x5d7fe7151a6a32813445876ff36058fbc6357777",
@@ -61179,15 +61450,15 @@
         "buyTradesSharePct": 88.54
       },
       "trend": {
-        "durationSec": 82492,
-        "ticksTotal": 1599,
+        "durationSec": 84962,
+        "ticksTotal": 1625,
         "peakAt": "2026-12-20T07:41:18.000Z",
         "timeToPeakSec": 3974,
         "peakPrice": 4.91184e-8,
         "maxGainPct": 511.68,
-        "finalGainPct": 112.48,
-        "drawdownFromPeakPct": -65.26,
-        "bars1mCount": 504,
+        "finalGainPct": 107.46,
+        "drawdownFromPeakPct": -66.08,
+        "bars1mCount": 521,
         "peakBar1m": 66,
         "upBarsBeforePeak": 34,
         "downBarsBeforePeak": 26,
@@ -61196,7 +61467,7 @@
         "maxDrawdownBeforePeakPct": 33.81,
         "pullbackCount20": 1,
         "secondLeg": true,
-        "bars5mCount": 194,
+        "bars5mCount": 202,
         "peakBar5m": 13,
         "post60ToPeakSec": 3914,
         "post60PriceGainToPeakPct": 247.47
@@ -62719,7 +62990,7 @@
         }
       ],
       "kline5mTruncated": true,
-      "description": "【回调后再启动（多段拉升）】首60s：96 笔（买 85/卖 11）、成交买 7.720157 BNB / 卖 3.599115 BNB、77 个钱包、44 个区块，分布于 44 个区块（首块买 1 钱包 / 1.3 BNB），价格 8.030e-9→1.414e-8（+76.04%）。 1m K 线：峰前 504 根 1m K 线中 34 涨/26 跌，最大回撤 33.81%，出现 ≥20% 回调后再创新高（多段拉升，回调 1 次）；见顶在第 67 分钟（约 3974s，峰值较首笔 +511.68%），5m K 线共 194 根、见顶在第 14 根；首 60s 末到峰值再涨 247.47%（历时 3914s），末价较峰值 -65.26%、较首笔 +112.48%。"
+      "description": "【回调后再启动（多段拉升）】首60s：96 笔（买 85/卖 11）、成交买 7.720157 BNB / 卖 3.599115 BNB、77 个钱包、44 个区块，分布于 44 个区块（首块买 1 钱包 / 1.3 BNB），价格 8.030e-9→1.414e-8（+76.04%）。 1m K 线：峰前 521 根 1m K 线中 34 涨/26 跌，最大回撤 33.81%，出现 ≥20% 回调后再创新高（多段拉升，回调 1 次）；见顶在第 67 分钟（约 3974s，峰值较首笔 +511.68%），5m K 线共 202 根、见顶在第 14 根；首 60s 末到峰值再涨 247.47%（历时 3914s），末价较峰值 -66.08%、较首笔 +107.46%。"
     },
     {
       "address": "0xc7238553384e4240ee034e9e09be1f3f2cc37777",

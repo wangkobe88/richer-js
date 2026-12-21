@@ -3,11 +3,11 @@
   "agent": "loop-golden-dog-analyst",
   "runId": "loop-20261221-0513Z",
   "track": "golden_dog_recall",
-  "generatedAt": "2026-12-21T05:59:24.065Z",
-  "scope": "w0+w1（近窗两窗，各 48h；w0 12-19~12-21 exp f75bb97d，w1 12-17~12-19 exp 79dcecaa）；w2~w4 未补 profile/未扫描不计漏买",
-  "versionNote": "w0 golden-dog-miss 解析策略包 trading-standard-v1 v175；w1 golden-dog-miss 解析为 v176（并行部署 T438）。T438（commit 4fba7ee0）仅改动卖侧：删除强下跌趋势门 strong_downtrend_hold、强度线并入下跌止损 A/B/F 卖腿 condition、SPT6→SPT7；factor-pre-buy-check.js 零改动，FourMemeFactorAggregator 仅注释改动，主包买腿 7/11 与 age 并集 [0.05m, Infinitym] 及 8 个激活类型与 w0 完全一致。因此 w0/w1 买信号审计与拦截臂口径可比；金狗扫描只用买腿 condition 重放，v176 不改变扫描口径。基线 w1 实验（79dcecaa）成交/audit 仍属同一 PT289/FP148 基线（本报告不臆测卖侧版本对历史成交的影响，按实际 DB trades/audit 归因）。",
+  "generatedAt": "2026-12-21T06:21:51.146Z",
+  "scope": "w0+w1（近窗两窗，各 48h；w0 12-19~12-21 exp f75bb97d，w1 12-17~12-19 exp 79dcecaa）；修正口径仅 <4 块不算金狗、4~100 块均算；w2~w4 未补 profile/未扫描不计漏买",
+  "versionNote": "w0/w1 本轮深挖（golden-dog-miss / golden-block / golden-shapes）解析的策略包均为 trading-standard-v1 v176（T438 commit 4fba7ee0 已并行部署；仅改卖侧：删除 strong_downtrend_hold、强度线并入下跌止损 A/B/F 卖腿、SPT6→SPT7；factor-pre-buy-check.js 零改动、FourMemeFactorAggregator 仅注释改动，主包买腿 7/11、age 并集 [0.05m, Infinitym]、8 个激活类型一致），故 w0/w1 买侧口径一致可比。快出内盘口径已由 commit 0c865b46 修正：FAST_GRADUATION_BELOW_BLOCKS=4（仅 create→graduation 跨度 <4 块不算金狗；4~100 块均算金狗），w0/w1 按修正口径重扫。基线 w0/w1 实验成交与 audit 仍为同一批信号（686/1084 BUY，PT289/FP148）。",
   "status": "ok",
-  "summary": "w0+w1 合并金狗 122 只（w0 54：A6/B26/D3 22；w1 68：A13/B40/D3 15；快出内盘剔 w0 2 + w1 10；两窗地址零重叠）逐只归因 + 合并 56 条拦金狗臂（55 条拦金狗B + 1 条仅拦金狗A共拦信号 mm_early_holders_crowded）全池静态审核后：keep 53 / needs_evidence 3（high_hold_gap90、high_hold_thin_turnover、mm_recent_block_rise）/ exempt_candidate 0 / remove_candidate 0；**w0+w1 合并仍无 recallProposals（0 候选）、candidates=[]、new_point_type 0 条**。无任何臂在两窗同时具备 sole 正收益且 AF1 可通过、非已 A/B 否决方向：high_hold_thin_turnover 合并 sole 6/6 胜 ROI+35.39%/ex-top2+18.80% 但 6 条 AF1 全部 reject_low（拆臂也不放行）+3 票集中；high_hold_peak_dry 合并 sole +20.05% 仅靠 w0（w1 −6.01% ex-top2 −13.73%）且同臂 8→5/8→4/ATH100→300 已三度 A/B reject；high_hold_60s_band 合并 sole −1.30%/ex-top2 −5.10%（w0 +19.18% vs w1 −7.32%）；high_hold_net_buy_negative 合并 ex-top2 −46.68%；mm_early_low_exact_sell 合并 ex-top2 −44.95%；mm_recent_block_rise 合并 sole ex-top2 −38.88%。六形态（pullback_relaunch 74 / steady_climb 15 / fast_ladder 14 / instant_spike 12 / slow_heat 5 / choppy_wave 2）全部不立项；D3 37 只（w0 22/w1 15）逐只 replayHits=[] 逐活跃度类描述。A 桶 19 只（w0 6 ROI 41.73%；w1 13 ROI 88.93%；合并 74.02%、14/19 胜），但卖侧仍普遍提前截断/亏损离场；w0/w1 低 ROI 根因一致：合并利润约 91% 集中于 A 桶金狗+被剔快出内盘票，普通交易池 72 笔 ROI 仅 3.32%。所有静态仅 in-sample 线索；未做引擎五窗 A/B 不得称有效。",
+  "summary": "修正口径后 w0+w1 合并金狗 134 只（w0 56：A7/B26/D3 23；w1 78：A15/B43/D3 20；仅 <4 块不算金狗、4~100 块均算，w0/w1 无 <4 块剔除票，较上版 ≤100 块口径回归 12 只：A3 活出个羊/量子/埃隆皇帝、B3 埃隆·/美绵绵祥绵绵善绵绵 0xbd3…/Capybara、D3 6；两窗地址零重叠；w0/w1 深挖包均 v176、买侧 7 腿/age 并集/8 激活类型一致）逐只归因 + 合并 57 条拦金狗臂（56 条拦金狗B + 1 条仅拦金狗A共拦信号 mm_early_holders_crowded）全池静态审核后：keep 54 / needs_evidence 3（high_hold_gap90、high_hold_thin_turnover、mm_recent_block_rise）/ exempt_candidate 0 / remove_candidate 0；**w0+w1 合并仍无 recallProposals（0 候选）、candidates=[]、new_point_type 0 条**。无任何臂在两窗同时具备 sole 正收益且 AF1 可通过、非已 A/B 否决方向：high_hold_thin_turnover 合并 sole n=6 ROI 35.39%/ex-top2 18.80% 但 AF1 放行 0/6（拆臂不放行）+仅 3 票集中；high_hold_peak_dry 合并 sole n=13 ROI 20.05%/ex-top2 1.61% 仅靠 w0（w1 sole -6.01%/ex-top2 -13.73%）且同臂 8→5/8→4/ATH100→300 已三度 A/B reject；high_hold_60s_band 合并 sole n=22 ROI -1.30%/ex-top2 -5.10%（w0 19.18% vs w1 -7.32%）；high_hold_net_buy_negative 合并 sole n=4 ROI -7.69%/ex-top2 -46.68%；mm_early_low_exact_sell 合并 sole n=7 ROI 17.47%/ex-top2 -44.95%；mm_recent_block_rise 合并 sole n=3 ROI 44.56%/ex-top2 -38.88%。修正新增 B 3 只均 instant_spike：新增 arm dev_unwound（金狗B 1 票/1 信号 primary Capybara，合并 sole n=2 ROI -63.87%/ex-top2 —%）与 mm_dev_partial_sell（金狗B 6票/9信号、新增埃隆· sole；合并 sole n=4 ROI 30.47%/ex-top2 -53.09%）均 keep；mm_notorious_holder 金狗B 8票/16信号、mm_giant_buy_block 3票/9信号，均无释放证据。六形态（pullback_relaunch 74 / steady_climb 15 / fast_ladder 14 / instant_spike 24 / slow_heat 5 / choppy_wave 2）全部不立项；D3 43 只（w0 23/w1 20）逐只 replayHits=[] 逐活跃度类描述。A 桶 22 只（w0 7 ROI 59.38%；w1 15 ROI 95.61%；合并 84.08%、17/22 胜）均实际成交，但卖侧仍普遍提前截断/亏损离场；w0/w1 低 ROI 根因一致：合并利润 88.6% 集中于 A 桶金狗，普通交易池 72 笔 ROI 仅 3.32%。所有静态仅 in-sample 线索；未做引擎五窗 A/B 不得称有效。",
   "recallProposals": [],
   "candidates": [],
   "deferredNeedsEvidence": [
@@ -93,9 +93,9 @@
           "anyN": 479,
           "anyRoiPct": 3.2
         },
-        "history": "G-P-20261220-3（90→180s）1355Z 留观察/补证（sole 17 信号 ex-top2 −2.64%、w0/w3 负，从未 A/B）。本轮 w0 sole 8 ROI −1.30%/ex-top2 −5.58%，90~180 带 sole 4 负；0237Z 五窗 sole 21 ROI +8.54%/ex-top2 +2.81% 但 90~180 sole 9 ex-top2 −10.30%。跨窗方向不一致+无稳健证据 → needs_evidence，不提 A/B。"
+        "history": "w0 sole 为负、w1 无 sole；0237Z 90~180 sole ex-top2 负 → needs_evidence。 w0+w1 审核：w0: 金狗B 5票/13信号（sole 0票/0信号,primary 0票）；池拦截 63信号（sole 8），sole 静态 n=8 ROI -1.3%/ex-top2 -5.58%，AF放行 2；w1: 金狗B 7票/21信号（sole 0票/0信号,primary 2票）；池拦截 87信号（sole 0），sole 静态 n=0，AF放行 0。合并：金狗B 12票/34信号（sole 0票/0信号/primary 2票），全池拦截 150信号（sole 8），sole 静态 n=8 胜率 50% ROI -1.3%（ex-top1 -3.86%/ex-top2 -5.58%）max600≥100 0，AF放行 2/8；any 静态 n=150 ROI 3.36%（ex-top2 1.55%）。0237Z 五窗交叉：any n=479 ROI 3.2%，sole n=21 ROI 8.54%/ex-top2 2.81%。结论：needs_evidence。"
       },
-      "reasonNotProposed": "w0 sole n=8 ROI −1.30%/ex-top2 −5.58%，w1 sole 0；合并 sole −1.30%/ex-top2 −5.58%（全来自 w0）；90~120 带 ALL 正但 sole 负（w0 −8.16%，w1 无 sole）；0237Z 五窗 90~180 sole ex-top2 −10.30%。跨窗不一致+无稳健误拦证据 → 不构成候选。",
+      "reasonNotProposed": "w0 sole n=8 ROI -1.30%/ex-top2 -5.58%（w0 n=8），w1 sole 0；合并 sole n=8 ROI -1.30%/ex-top2 -5.58%（全来自 w0）；90~120 带 ALL 正但 sole 负（w0 −8.16%，w1 无 sole）；0237Z 五窗 90~180 sole ex-top2 −10.30%。跨窗不一致+无稳健误拦证据 → 不构成候选。",
       "whatWouldBeNeeded": "独立新窗（w2+）90~180 带 sole ex-top2 连续为正 + 机制可解释 + 引擎五窗 A/B。"
     },
     {
@@ -192,9 +192,9 @@
           "anyN": 184,
           "anyRoiPct": 5.38
         },
-        "history": "G-P-20261220-5 1355Z 留观察/补证（never A/B；any ex-top2 +2.76% 但 sole ex-top2 −3.53%）。本轮 w0 sole 2 均为 有羊运动（+57.5/+79.6）但两条 AF1 path 均 reject_low（即使拆臂也不会放行），any ex-top2 +5.57% 与 0237Z 5w sole 13 ex-top2 −0.51% 不一致 → needs_evidence。"
+        "history": "合并 sole 6/6 胜但 6/6 AF1 path=reject_low（拆臂也不放行）+仅 3 票集中；0237Z 五窗 sole ex-top2 为负、w2/w3 负 → needs_evidence。 w0+w1 审核：w0: 金狗B 3票/4信号（sole 0票/0信号,primary 1票）；池拦截 26信号（sole 2），sole 静态 n=2 ROI 68.56%/ex-top2 —%，AF放行 0；w1: 金狗B 6票/9信号（sole 1票/2信号,primary 3票）；池拦截 43信号（sole 4），sole 静态 n=4 ROI 18.8%/ex-top2 8.13%，AF放行 0。合并：金狗B 9票/13信号（sole 1票/2信号/primary 4票），全池拦截 69信号（sole 6），sole 静态 n=6 胜率 100% ROI 35.39%（ex-top1 26.54%/ex-top2 18.8%）max600≥100 0，AF放行 0/6；any 静态 n=69 ROI 9.58%（ex-top2 6.37%）。0237Z 五窗交叉：any n=184 ROI 5.38%，sole n=13 ROI 10.12%/ex-top2 -0.51%。结论：needs_evidence。"
       },
-      "reasonNotProposed": "合并 sole n=6 6/6 胜 ROI +35.39%/ex-top2 +18.80%（w0 有羊运动×2、w1 币安电影×2+燃烧羊2027×2[金狗B]）表面为最强正分，但 6 条 sole 的 AF1 path 全部 reject_low（afPassSole=0/6），拆该臂也不会放行（需同时改 AF1 = 多变量）；且仅 3 个代币高度集中；0237Z 五窗 sole n=13 ex-top2 −0.51%、w2/w3 负 → needs_evidence，不提 A/B。",
+      "reasonNotProposed": "合并 sole n=6 ROI 35.39%/ex-top2 18.80%（n=6 全胜）表面为最强正分，但 0/6 条 sole 的 AF1 path 全部 reject_low（afPassSole=0/6），拆该臂也不会放行（需同时改 AF1 = 多变量）；且仅 3 个代币高度集中；0237Z 五窗 sole n=13 ex-top2 −0.51%、w2/w3 负 → needs_evidence，不提 A/B。",
       "whatWouldBeNeeded": "存在 AF1 可通过的 sole 样本、跨窗 ex-top2 稳定为正且非少数代币集中（且单变量可验证）。"
     },
     {
@@ -291,9 +291,9 @@
           "anyN": 7,
           "anyRoiPct": -3.05
         },
-        "history": "T395 新增（仅 market_maker_late_pit 激活，2026-12-18 用户请求）。本轮 w0 仅 2 条命中：MOONCAT 金狗 sole（58.88%, ret300 +144.13/max600 321.30）与 树懒（44.74%, 同时被 stuffing_gate 拦，非 sole）；0237Z 五窗 sole 4（w0 +144.13、w1 −5.22×2、w3 −6.48，ex-top2 −22.68%）单票依赖明显 → needs_evidence，不提 A/B。"
+        "history": "w0+w1 审核：w0: 金狗B 2票/2信号（sole 1票/1信号,primary 2票）；池拦截 2信号（sole 1），sole 静态 n=1 ROI 144.13%/ex-top2 —%，AF放行 1；w1: 金狗B 0票/0信号（sole 0票/0信号,primary 0票）；池拦截 2信号（sole 2），sole 静态 n=2 ROI -5.22%/ex-top2 —%，AF放行 2。合并：金狗B 2票/2信号（sole 1票/1信号/primary 2票），全池拦截 4信号（sole 3），sole 静态 n=3 胜率 66.67% ROI 44.56%（ex-top1 -5.22%/ex-top2 -38.88%）max600≥100 2，AF放行 3/3；any 静态 n=4 ROI 46.7%（ex-top2 -5.22%）。0237Z 五窗交叉：any n=7 ROI -3.05%，sole n=4 ROI 31.8%/ex-top2 -22.68%。结论：needs_evidence。"
       },
-      "reasonNotProposed": "w0 sole 1（MOONCAT +144.13）→ w1 sole 2（CZ +28.43、叠甲狗 −38.88，ROI −5.22）；合并 sole n=3 ROI +44.56%/ex-top2 −38.88%；0237Z 五窗 sole n=4 ex-top2 −22.68%、w1/w3 负；总命中极少（合并 4 条）且单票依赖明显 → needs_evidence，不得凭金狗个案放宽。",
+      "reasonNotProposed": "w0 sole n=1（MOONCAT +144.13）→ w1 sole n=2（CZ +28.43、叠甲狗 −38.88，ROI −5.22）；合并 sole n=3 ROI 44.56%/ex-top2 -38.88%；0237Z 五窗 sole n=4 ex-top2 −22.68%、w1/w3 负；总命中极少（合并 4 条）且单票依赖明显 → needs_evidence，不得凭金狗个案放宽。",
       "whatWouldBeNeeded": "多窗独立样本 sole ex-top2 为正且非单票驱动。"
     }
   ],
@@ -385,9 +385,9 @@
         "anyN": 184,
         "anyRoiPct": 5.38
       },
-      "history": "G-P-20261220-5 1355Z 留观察/补证（never A/B；any ex-top2 +2.76% 但 sole ex-top2 −3.53%）。本轮 w0 sole 2 均为 有羊运动（+57.5/+79.6）但两条 AF1 path 均 reject_low（即使拆臂也不会放行），any ex-top2 +5.57% 与 0237Z 5w sole 13 ex-top2 −0.51% 不一致 → needs_evidence。",
+      "history": "合并 sole 6/6 胜但 6/6 AF1 path=reject_low（拆臂也不放行）+仅 3 票集中；0237Z 五窗 sole ex-top2 为负、w2/w3 负 → needs_evidence。 w0+w1 审核：w0: 金狗B 3票/4信号（sole 0票/0信号,primary 1票）；池拦截 26信号（sole 2），sole 静态 n=2 ROI 68.56%/ex-top2 —%，AF放行 0；w1: 金狗B 6票/9信号（sole 1票/2信号,primary 3票）；池拦截 43信号（sole 4），sole 静态 n=4 ROI 18.8%/ex-top2 8.13%，AF放行 0。合并：金狗B 9票/13信号（sole 1票/2信号/primary 4票），全池拦截 69信号（sole 6），sole 静态 n=6 胜率 100% ROI 35.39%（ex-top1 26.54%/ex-top2 18.8%）max600≥100 0，AF放行 0/6；any 静态 n=69 ROI 9.58%（ex-top2 6.37%）。0237Z 五窗交叉：any n=184 ROI 5.38%，sole n=13 ROI 10.12%/ex-top2 -0.51%。结论：needs_evidence。",
       "proposalCandidate": "relax/remove (marketCap/turnover threshold)",
-      "rejectReason": "合并 sole 6/6 胜 ROI+35.39%/ex-top2+18.80% 但 6/6 AF1 path reject_low（拆臂不放行）+仅 3 票集中；0237Z 5w sole ex-top2 −0.51%、w2/w3 负；列为 needs_evidence 不提案。"
+      "rejectReason": "合并 sole n=6 ROI 35.39%/ex-top2 18.80%（6/6 胜）但 0/6 AF1 path reject_low（拆臂不放行）+仅 3 票集中；0237Z 5w sole ex-top2 −0.51%、w2/w3 负；列为 needs_evidence 不提案。"
     },
     {
       "arm": "high_hold_peak_dry",
@@ -476,9 +476,9 @@
         "anyN": 582,
         "anyRoiPct": 0.22
       },
-      "history": "GD-P-1（8→4）与 G-P-20261220-4（8→5）五窗 A/B 均 post_ab reject（后者 recent −0.46pt / HHR ROI −4.06pt / 新增 20 笔净额 −0.0013B）、P-20261221-hhr-relax-1（ATH 100→300）reject；同臂已 closed 不再重提。本轮 w0 sole 4 信号虽静态正（SOMA×2 + 理财羊 + Fsoul），但属同一已否决方向且 SOMA 单票驱动。",
+      "history": "GD-P-1 / G-P-20261220-4 / P-20261221-hhr-relax-1 三度五窗 A/B reject 并 closed；w0 正、w1 方向反转，不重提。 w0+w1 审核：w0: 金狗B 13票/25信号（sole 3票/4信号,primary 13票）；池拦截 98信号（sole 6），sole 静态 n=6 ROI 50.45%/ex-top2 14.96%，AF放行 4；w1: 金狗B 11票/22信号（sole 1票/1信号,primary 11票）；池拦截 104信号（sole 7），sole 静态 n=7 ROI -6.01%/ex-top2 -13.73%，AF放行 1。合并：金狗B 24票/47信号（sole 4票/5信号/primary 24票），全池拦截 202信号（sole 13），sole 静态 n=13 胜率 69.23% ROI 20.05%（ex-top1 11.18%/ex-top2 1.61%）max600≥100 4，AF放行 5/13；any 静态 n=202 ROI 4.5%（ex-top2 3.26%）。0237Z 五窗交叉：any n=582 ROI 0.22%，sole n=42 ROI 21.38%/ex-top2 7.79%。结论：keep。",
       "proposalCandidate": "relax 8→5 / 8→4 / ATH 100→300",
-      "rejectReason": "同臂已三次五窗 A/B reject（GD-P-1、G-P-20261220-4、P-20261221-hhr-relax-1）并 closed；w0 sole +50.45% 但 w1 sole −6.01%/ex-top2 −13.73%，合并 ex-top2 仅 +1.61%，不重提。"
+      "rejectReason": "同臂已三次五窗 A/B reject（GD-P-1、G-P-20261220-4、P-20261221-hhr-relax-1）并 closed；w0 sole 50.45% 但 w1 sole -6.01%/ex-top2 -13.73%，合并 ex-top2 1.61%，不重提。"
     },
     {
       "arm": "high_hold_60s_band",
@@ -567,9 +567,9 @@
         "anyN": 1482,
         "anyRoiPct": -4.09
       },
-      "history": "GD-IP-5 上沿 15→25/20 放宽已否证关闭（T424b：15~25 带 ex-ALM 负、近期 w0 −0.08/w1 −0.42；T317 续八 [0,15] 五窗引擎 A/B 正向）；OBS-20261220-6。本轮 w0 下沿 <0 带（−5~0 ALL ex-top2 −2.89、sole ex-top2 −3.35）亦不成立；金狗 sole 뚜비 ret300 −13.18%。",
+      "history": "GD-IP-5 已关闭上沿；下沿 (−5,0) 窄带跨窗与 0237Z 五窗均不稳，不构成候选。 w0+w1 审核：w0: 金狗B 22票/49信号（sole 1票/1信号,primary 18票）；池拦截 187信号（sole 5），sole 静态 n=5 ROI 19.18%/ex-top2 7.48%，AF放行 3；w1: 金狗B 30票/65信号（sole 1票/1信号,primary 25票）；池拦截 294信号（sole 17），sole 静态 n=17 ROI -7.32%/ex-top2 -11.57%，AF放行 14。合并：金狗B 52票/114信号（sole 2票/2信号/primary 43票），全池拦截 481信号（sole 22），sole 静态 n=22 胜率 45.45% ROI -1.3%（ex-top1 -3.43%/ex-top2 -5.1%）max600≥100 1，AF放行 17/22；any 静态 n=481 ROI -1.69%（ex-top2 -2.72%）。0237Z 五窗交叉：any n=1482 ROI -4.09%，sole n=52 ROI 1.2%/ex-top2 -5.1%。结论：keep。",
       "proposalCandidate": "relax upper 15→25/20 或 allow chg60<0 lower band",
-      "rejectReason": "GD-IP-5 已关闭上沿；下沿 (−5,0) 合并 ALL n=103 ROI −0.91%/ex-top2 −4.34%（w0 +2.38 vs w1 −3.08），sole n=10 +9.41%/ex-top2 +2.57% 但 w0/w1 不一致且 0237Z 5w sole −1.87%/ex-top2 −6.41%、w2~w4 负；合并 whole sole n=22 −1.30%/ex-top2 −5.10%。"
+      "rejectReason": "GD-IP-5 已关闭上沿；下沿 (−5,0) 合并 ALL n=103 ROI −0.91%/ex-top2 −4.34%（w0 +2.38 vs w1 −3.08），sole n=10 +9.41%/ex-top2 +2.57% 但 w0/w1 不一致且 0237Z 5w sole −1.87%/ex-top2 −6.41%、w2~w4 负；合并 whole sole n=22 ROI -1.30%/ex-top2 -5.10%（w0 19.18% vs w1 -7.32%）。"
     },
     {
       "arm": "high_hold_net_buy_negative",
@@ -658,16 +658,16 @@
         "anyN": 913,
         "anyRoiPct": -4.82
       },
-      "history": "2026-12-21 0018Z P-20261221-hhr-1（G1 combo）刚经五窗 A/B 落定（HHR 82→70 回合、ROI 24.81→31.16%、5/5 窗正）。本轮 w0 池 sole 3：红太狼×2（−6.79%/+33.88、−3.06%/+28.71）与 屎壳郎银行（−26.44%，ret300 −49.17）；0237Z 五窗 (-10,0] 带 ALL 183 信号 ROI −1.10%/ex-top2 −4.11%、sole ex-top2 −8.21%——放宽至 −10 无跨窗支撑且刚被 A/B 验证阈值 0 有效。",
+      "history": "0018Z G1 刚经 A/B 落定阈值 0；合并 sole 为负且 ex-top2 极负，不重提。 w0+w1 审核：w0: 金狗B 17票/32信号（sole 1票/2信号,primary 1票）；池拦截 103信号（sole 3），sole 静态 n=3 ROI 4.47%/ex-top2 -49.17%，AF放行 2；w1: 金狗B 23票/49信号（sole 0票/0信号,primary 0票）；池拦截 160信号（sole 1），sole 静态 n=1 ROI -44.19%/ex-top2 —%，AF放行 1。合并：金狗B 40票/81信号（sole 1票/2信号/primary 1票），全池拦截 263信号（sole 4），sole 静态 n=4 胜率 50% ROI -7.69%（ex-top1 -21.55%/ex-top2 -46.68%）max600≥100 0，AF放行 3/4；any 静态 n=263 ROI -0.5%（ex-top2 -2.37%）。0237Z 五窗交叉：any n=913 ROI -4.82%，sole n=14 ROI -13.03%/ex-top2 -20.41%。结论：keep。",
       "proposalCandidate": "relax threshold 0→-10 / -5",
-      "rejectReason": "0018Z G1 刚经 A/B 落定阈值 0；w0+w1 合并 sole n=4 −7.69%/ex-top2 −46.68%；(-10,0] ALL n=54 +6.97%/ex-top2 +0.60%（w0 +12.51/w1 +2.85）表面正但 SOLE 仅 w0 红太狼×2（w1 无 sole），(-5,0] 亦无 w1 sole；0237Z 5w (−10,0] ALL −1.10%/ex-top2 −4.11%；不构成候选。"
+      "rejectReason": "0018Z G1 刚经 A/B 落定阈值 0；w0+w1 合并 sole n=4 ROI -7.69%/ex-top2 -46.68%；( -10,0] ALL n=54 +6.97%/ex-top2 +0.60%（w0 +12.51/w1 +2.85）表面正但 SOLE 仅 w0 红太狼×2（w1 无 sole），(-5,0] 亦无 w1 sole；0237Z 5w (−10,0] ALL −1.10%/ex-top2 −4.11%；不构成候选。"
     },
     {
       "arm": "mm_early_low_exact_sell",
       "verdict": "keep",
       "goldenB": {
-        "blockedTokens": 6,
-        "blockedSignals": 7,
+        "blockedTokens": 7,
+        "blockedSignals": 8,
         "soleTokens": 2,
         "soleSignals": 2,
         "primaryTokens": 2,
@@ -730,8 +730,8 @@
         "medianRetPct": -42.08,
         "totalHypBnb": -0.3911,
         "uniqueTokens": 49,
-        "goldenBTokenSet": 6,
-        "goldenBSignals": 7,
+        "goldenBTokenSet": 7,
+        "goldenBSignals": 8,
         "max600Gte100": 14,
         "afPassN": 49
       },
@@ -749,9 +749,9 @@
         "anyN": 184,
         "anyRoiPct": -1.28
       },
-      "history": "GD-IP-6 已关闭（用户裁定原数卖回极少=作弊概率高；T337/T336）；本轮 w0 sole 3 ROI −25.69%（Bifold 金狗 +10.30 为唯一非负），0237Z 五窗 sole 32 ROI −1.77%/ex-top2 −22.66%。",
+      "history": "GD-IP-6 已 closed；合并 ex-top2 极负、BRRRRR 单票驱动。 w0+w1 审核：w0: 金狗B 3票/3信号（sole 1票/1信号,primary 1票）；池拦截 18信号（sole 3），sole 静态 n=3 ROI -25.69%/ex-top2 -48.89%，AF放行 3；w1: 金狗B 4票/5信号（sole 1票/1信号,primary 1票）；池拦截 47信号（sole 4），sole 静态 n=4 ROI 49.84%/ex-top2 -47.11%，AF放行 2。合并：金狗B 7票/8信号（sole 2票/2信号/primary 2票），全池拦截 65信号（sole 7），sole 静态 n=7 胜率 28.57% ROI 17.47%（ex-top1 -35.74%/ex-top2 -44.95%）max600≥100 1，AF放行 5/7；any 静态 n=65 ROI -3.01%（ex-top2 -20.53%）。0237Z 五窗交叉：any n=184 ROI -1.28%，sole n=32 ROI -1.77%/ex-top2 -22.66%。结论：keep。",
       "proposalCandidate": "exempt/remove",
-      "rejectReason": "GD-IP-6 已 closed；w0 sole n=3 −25.69%/ex-top2 −48.89%；w1 sole n=4 +49.84% 仅 BRRRRR 金狗单票 +336.7 支撑、ex-top2 −47.11%；合并 n=7 +17.47%/ex-top2 −44.95%。"
+      "rejectReason": "GD-IP-6 已 closed；w0 sole n=3 -25.69%/ex-top2 -48.89%；w1 sole n=4 49.84% 仅 BRRRRR 金狗单票 +336.7 支撑、ex-top2 -47.11%；合并 n=7 ROI 17.47%/ex-top2 -44.95%。"
     },
     {
       "arm": "mm_reg_post_gap_buy_thin",
@@ -828,7 +828,7 @@
         "anyN": 375,
         "anyRoiPct": -2.43
       },
-      "history": "P-20261220-5 五窗 A/B autoDecision reject（Δ+0.61pt <1pt 门槛、净 −0.0178B）；本轮 w0 sole 仅 1 条 OG（ret300 +47.85），0237Z 五窗 sole 3 ex-top2 −26.69%。",
+      "history": "P-20261220-5 已 A/B 否决；仅 w0 sole1、w1 无 sole。 w0+w1 审核：w0: 金狗B 2票/2信号（sole 1票/1信号,primary 1票）；池拦截 34信号（sole 1），sole 静态 n=1 ROI 47.85%/ex-top2 —%，AF放行 1；w1: 金狗B 7票/8信号（sole 0票/0信号,primary 0票）；池拦截 64信号（sole 0），sole 静态 n=0，AF放行 0。合并：金狗B 9票/10信号（sole 1票/1信号/primary 1票），全池拦截 98信号（sole 1），sole 静态 n=1 胜率 100% ROI 47.85%（ex-top1 —%/ex-top2 —%）max600≥100 0，AF放行 1/1；any 静态 n=98 ROI -17.32%（ex-top2 -25.45%）。0237Z 五窗交叉：any n=375 ROI -2.43%，sole n=3 ROI -1.56%/ex-top2 -26.69%。结论：keep。",
       "proposalCandidate": "relax/remove",
       "rejectReason": "P-20261220-5 已 A/B 否决；w0 sole 1 OG +47.85；w1 0 sole；合并 sole n=1，0237Z 5w sole ex-top2 −26.69%。"
     },
@@ -919,9 +919,9 @@
         "anyN": 172,
         "anyRoiPct": 9.71
       },
-      "history": "T433 续二等价拆分六臂之一（launchFirstWaveWallets>=14，早买待确认保护臂）。本轮 w0 sole 3 ROI −7.23%/ex-top1 −35.79%；金狗 OG 一条 +49.88 但同票另有 6 条信号被 HHR/做市臂拦，单臂不解决；0237Z 五窗 sole 12 ROI −17.06%/ex-top2 −30.62%。",
+      "history": "合并 sole 与 ex-top2 均负；14 带与 15~19 带均负。 w0+w1 审核：w0: 金狗B 2票/4信号（sole 1票/1信号,primary 1票）；池拦截 27信号（sole 3），sole 静态 n=3 ROI -7.23%/ex-top2 -47.35%，AF放行 3；w1: 金狗B 0票/0信号（sole 0票/0信号,primary 0票）；池拦截 25信号（sole 2），sole 静态 n=2 ROI -1.42%/ex-top2 —%，AF放行 2。合并：金狗B 2票/4信号（sole 1票/1信号/primary 1票），全池拦截 52信号（sole 5），sole 静态 n=5 胜率 40% ROI -4.91%（ex-top1 -19.06%/ex-top2 -42.04%）max600≥100 0，AF放行 5/5；any 静态 n=52 ROI -6.11%（ex-top2 -13.56%）。0237Z 五窗交叉：any n=172 ROI 9.71%，sole n=12 ROI -17.06%/ex-top2 -30.62%。结论：keep。",
       "proposalCandidate": "relax threshold 14→20",
-      "rejectReason": "合并 sole n=5 −4.91%/ex-top2 −42.04%（w0 −7.23、w1 −1.42）；14 带与 15~19 带均负；金狗 OG 单条不抵消整体负。"
+      "rejectReason": "合并 sole n=5 ROI -4.91%/ex-top2 -42.04%（w0 −7.23、w1 −1.42）；14 带与 15~19 带均负；金狗 OG 单条不抵消整体负。"
     },
     {
       "arm": "mm_early_block_liq_uniform",
@@ -998,16 +998,16 @@
       },
       "afPassSoleMerged": 4,
       "crossWindow0237Z": null,
-      "history": "2026-12-21 0237Z P-20261221-0237-early-1（G1 combo）刚落定（early ROI 31.33→34.63%、5/5 窗）。本轮 w0 sole 3：丸子 −29.61、树懒（金狗）+73.87、羊年 style −33.93；ex-top2 −33.93% → 单票驱动；维持 keep。",
+      "history": "0237Z G1 刚落定（五窗 A/B 正）；0.35~0.423 带全负。 w0+w1 审核：w0: 金狗B 1票/1信号（sole 1票/1信号,primary 1票）；池拦截 10信号（sole 3），sole 静态 n=3 ROI 3.45%/ex-top2 -33.93%，AF放行 3；w1: 金狗B 0票/0信号（sole 0票/0信号,primary 0票）；池拦截 6信号（sole 1），sole 静态 n=1 ROI -34.55%/ex-top2 —%，AF放行 1。合并：金狗B 1票/1信号（sole 1票/1信号/primary 1票），全池拦截 16信号（sole 4），sole 静态 n=4 胜率 25% ROI -6.05%（ex-top1 -32.7%/ex-top2 -34.24%）max600≥100 1，AF放行 4/4；any 静态 n=16 ROI -21.91%（ex-top2 -31.52%）。结论：keep。",
       "proposalCandidate": "relax 0.423→lower (release 0.25~0.423)",
-      "rejectReason": "0237Z G1 刚落定（A/B 5/5 窗正）；w0 sole n=3 +3.45%/ex-top2 −33.93%；w1 sole n=1 −34.55%；合并 n=4 −6.05%/ex-top2 −34.24%；0.35~0.423 带合并 11 信号 0 胜 ROI −31.48%。"
+      "rejectReason": "0237Z G1 刚落定（A/B 5/5 窗正）；w0 sole n=3 +3.45%/ex-top2 −33.93%；w1 sole n=1 −34.55%；合并 n=4 ROI -6.05%/ex-top2 -34.24%；0.35~0.423 带合并 11 信号 0 胜 ROI −31.48%。"
     },
     {
       "arm": "mm_giant_buy_block",
       "verdict": "keep",
       "goldenB": {
-        "blockedTokens": 2,
-        "blockedSignals": 7,
+        "blockedTokens": 3,
+        "blockedSignals": 9,
         "soleTokens": 1,
         "soleSignals": 1,
         "primaryTokens": 1,
@@ -1058,8 +1058,8 @@
         "medianRetPct": -33.2,
         "totalHypBnb": 0.3844,
         "uniqueTokens": 16,
-        "goldenBTokenSet": 2,
-        "goldenBSignals": 7,
+        "goldenBTokenSet": 3,
+        "goldenBSignals": 9,
         "max600Gte100": 7,
         "afPassN": 42
       },
@@ -1077,9 +1077,9 @@
         "anyN": 115,
         "anyRoiPct": 25.38
       },
-      "history": "0237Z G3 已落定 3→3.2B（main 393c9bff PT289/FP148）；w1 金狗 2 票/7 信号（我在北京 sole 1 条 +22.64%、其余共拦），合并全池 sole n=2 ROI −21.19%/ex-top1 −65.03%，无非单臂释放证据。",
+      "history": "0237Z G3 已落定 3→3.2B；新口径 w1 金狗B 3 票/9 信号、sole 仍仅我在北京 +22.64%；合并 sole n=2 −21.19%/ex-top1 −65.03%。 w0+w1 审核：w0: 金狗B 0票/0信号（sole 0票/0信号,primary 0票）；池拦截 20信号（sole 0），sole 静态 n=0，AF放行 0；w1: 金狗B 3票/9信号（sole 1票/1信号,primary 1票）；池拦截 25信号（sole 2），sole 静态 n=2 ROI -21.19%/ex-top2 —%，AF放行 2。合并：金狗B 3票/9信号（sole 1票/1信号/primary 1票），全池拦截 45信号（sole 2），sole 静态 n=2 胜率 50% ROI -21.19%（ex-top1 -65.03%/ex-top2 —%）max600≥100 1，AF放行 2/2；any 静态 n=45 ROI 4.27%（ex-top2 -12.21%）。0237Z 五窗交叉：any n=115 ROI 25.38%，sole n=7 ROI 108.43%/ex-top2 22.5%。结论：keep。",
       "proposalCandidate": "relax further 3.2→higher",
-      "rejectReason": "0237Z G3 已落定 3→3.2；w1 goldenB 2 票/7 信号（我在北京 sole +22.64%）；合并 sole n=2 −21.19%/ex-top1 −65.03%；keep。"
+      "rejectReason": "0237Z G3 已落定 3→3.2；修正口径 w1 金狗B 3 票/9 信号（新增美绵绵祥绵绵善绵绵 2 信号共拦；我在北京 sole +22.64%）；合并 sole n=2 ROI -21.19%/ex-top2 —%；keep。"
     },
     {
       "arm": "mm_late_weak_rebound_pit",
@@ -1168,9 +1168,9 @@
         "anyN": 27,
         "anyRoiPct": -8.1
       },
-      "history": "后段做市弱反弹坑臂；w1 金狗 2 票（橘宝 sole +98.69%、NPC 共拦），合并全池 sole n=4 ROI +2.37%/ex-top2 −49.14%，单票驱动且 ex-top2 负，维持 keep。",
+      "history": "仅橘宝 sole +98.69%；合并 sole ex-top2 −49.14%，单票驱动。 w0+w1 审核：w0: 金狗B 0票/0信号（sole 0票/0信号,primary 0票）；池拦截 3信号（sole 1），sole 静态 n=1 ROI 9.07%/ex-top2 —%，AF放行 1；w1: 金狗B 2票/2信号（sole 1票/1信号,primary 1票）；池拦截 5信号（sole 3），sole 静态 n=3 ROI 0.14%/ex-top2 -58.6%，AF放行 3。合并：金狗B 2票/2信号（sole 1票/1信号/primary 1票），全池拦截 8信号（sole 4），sole 静态 n=4 胜率 50% ROI 2.37%（ex-top1 -29.74%/ex-top2 -49.14%）max600≥100 1，AF放行 4/4；any 静态 n=8 ROI -12.6%（ex-top2 -43.53%）。0237Z 五窗交叉：any n=27 ROI -8.1%，sole n=12 ROI 2.51%/ex-top2 -18.96%。结论：keep。",
       "proposalCandidate": "exempt/relax (w1 golden 橘宝 sole +98.69)",
-      "rejectReason": "w1 sole n=3 ROI +0.14%/ex-top2 −58.60%；合并 sole n=4 +2.37%/ex-top2 −49.14%；单票驱动，不可仅凭金狗个案放宽。"
+      "rejectReason": "w1 sole n=3 ROI 0.14%/ex-top2 -58.60%；合并 sole n=4 ROI 2.37%/ex-top2 -49.14%；单票驱动，不可仅凭金狗个案放宽。"
     },
     {
       "arm": "high_hold_thin_roundtrip",
@@ -1259,9 +1259,9 @@
         "anyN": 132,
         "anyRoiPct": 0.5
       },
-      "history": "T344 显式激活臂（反作弊原数往返微单撑线）；本轮 w0 sole 1（富贵羊 +22.40，AF path 不放行）；any ROI −4.71%/ex-top2 −6.98%；0237Z 五窗 any n=132 ex-top2 −0.55%、w1 负；维持 keep。",
+      "history": "反作弊臂；合并 sole ex-top2 负、AF 放行 0/6。 w0+w1 审核：w0: 金狗B 2票/2信号（sole 0票/0信号,primary 1票）；池拦截 24信号（sole 1），sole 静态 n=1 ROI 22.4%/ex-top2 —%，AF放行 0；w1: 金狗B 4票/8信号（sole 0票/0信号,primary 3票）；池拦截 28信号（sole 5），sole 静态 n=5 ROI -1.98%/ex-top2 -12.62%，AF放行 0。合并：金狗B 6票/10信号（sole 0票/0信号/primary 4票），全池拦截 52信号（sole 6），sole 静态 n=6 胜率 50% ROI 2.08%（ex-top1 -1.98%/ex-top2 -6.31%）max600≥100 0，AF放行 0/6；any 静态 n=52 ROI 1.34%（ex-top2 -1.35%）。0237Z 五窗交叉：any n=132 ROI 0.5%，sole n=14 ROI 8.26%/ex-top2 2.93%。结论：keep。",
       "proposalCandidate": "exempt/remove",
-      "rejectReason": "反作弊臂；w0 sole n=1 +22.40 AF1 reject_low；w1 sole n=5 −1.98%/ex-top2 −12.62%；合并 n=6 +2.08%/ex-top2 −6.31%，afPass 0/6；keep。"
+      "rejectReason": "反作弊臂；w0 sole n=1 +22.40 AF1 reject_low；w1 sole n=5 −1.98%/ex-top2 −12.62%；合并 sole n=6 +2.08%/ex-top2 −6.31%，afPass 0/6；keep。"
     },
     {
       "arm": "high_hold_near_peak_high_cap",
@@ -1350,7 +1350,7 @@
         "anyN": 273,
         "anyRoiPct": -3.18
       },
-      "history": "本轮 w0 sole 1（Bifold, ret300 −31.15）；0237Z 五窗 sole 6 ROI −18.86%/ex-top2 −31.06%；维持 keep。",
+      "history": "合并 sole 全负（0 胜）。 w0+w1 审核：w0: 金狗B 8票/13信号（sole 1票/1信号,primary 1票）；池拦截 48信号（sole 1），sole 静态 n=1 ROI -31.15%/ex-top2 —%，AF放行 1；w1: 金狗B 9票/14信号（sole 1票/1信号,primary 2票）；池拦截 47信号（sole 1），sole 静态 n=1 ROI -34.23%/ex-top2 —%，AF放行 1。合并：金狗B 17票/27信号（sole 2票/2信号/primary 3票），全池拦截 95信号（sole 2），sole 静态 n=2 胜率 0% ROI -32.69%（ex-top1 -34.23%/ex-top2 —%）max600≥100 0，AF放行 2/2；any 静态 n=95 ROI -6.76%（ex-top2 -8.86%）。0237Z 五窗交叉：any n=273 ROI -3.18%，sole n=6 ROI -18.86%/ex-top2 -31.06%。结论：keep。",
       "proposalCandidate": "exempt/relax",
       "rejectReason": "w0 sole −31.15%；w1 sole −34.23%；合并 sole n=2 −32.69%（0 胜），keep。"
     },
@@ -1441,20 +1441,20 @@
         "anyN": 758,
         "anyRoiPct": -1.51
       },
-      "history": "本轮 w0 sole 1 +11.32%；0237Z 五窗 sole 14 ROI −9.01%/ex-top2 −16.83%，any −1.51%；金狗 18 票全为共拦（primary 0/sole 0）；维持 keep。",
+      "history": "合并 sole 负、ex-top2 −44%；金狗全共拦。 w0+w1 审核：w0: 金狗B 18票/24信号（sole 0票/0信号,primary 0票）；池拦截 86信号（sole 1），sole 静态 n=1 ROI 11.32%/ex-top2 —%，AF放行 1；w1: 金狗B 22票/31信号（sole 0票/0信号,primary 0票）；池拦截 131信号（sole 3），sole 静态 n=3 ROI -20.22%/ex-top2 -49.85%，AF放行 3。合并：金狗B 40票/55信号（sole 0票/0信号/primary 0票），全池拦截 217信号（sole 4），sole 静态 n=4 胜率 50% ROI -12.33%（ex-top1 -25.82%/ex-top2 -44.39%）max600≥100 0，AF放行 4/4；any 静态 n=217 ROI -0.4%（ex-top2 -2.23%）。0237Z 五窗交叉：any n=758 ROI -1.51%，sole n=14 ROI -9.01%/ex-top2 -16.83%。结论：keep。",
       "proposalCandidate": "relax/remove",
-      "rejectReason": "w0 sole n=1 +11.32%；w1 sole n=3 −20.22%/ex-top2 −49.85%；合并 n=4 −12.33%/ex-top2 −44.39%；goldenB 40 票全共拦 sole 0。"
+      "rejectReason": "w0 sole n=1 +11.32%；w1 sole n=3 −20.22%/ex-top2 −49.85%；合并 n=4 −12.33%/ex-top2 −44.39%；金狗全共拦 sole 0。"
     },
     {
       "arm": "mm_notorious_holder",
       "verdict": "keep",
       "goldenB": {
-        "blockedTokens": 7,
-        "blockedSignals": 14,
+        "blockedTokens": 8,
+        "blockedSignals": 16,
         "soleTokens": 0,
         "soleSignals": 0,
-        "primaryTokens": 7,
-        "primarySignals": 14
+        "primaryTokens": 8,
+        "primarySignals": 16
       },
       "perWindow": {
         "w0": {
@@ -1501,8 +1501,8 @@
         "medianRetPct": -42.06,
         "totalHypBnb": 3.9836,
         "uniqueTokens": 40,
-        "goldenBTokenSet": 7,
-        "goldenBSignals": 14,
+        "goldenBTokenSet": 8,
+        "goldenBSignals": 16,
         "max600Gte100": 29,
         "afPassN": 93
       },
@@ -1520,20 +1520,20 @@
         "anyN": 321,
         "anyRoiPct": 8.24
       },
-      "history": "本轮 w0 sole 1（Mask +128.15，非金狗）；0237Z 五窗 sole 4 ROI −3.78%/ex-top2 −49.55%，golden 3 票全为共拦；维持 keep。",
+      "history": "合并 sole 仅 1 条（Mask 非金狗）；金狗全共拦。 w0+w1 审核：w0: 金狗B 3票/5信号（sole 0票/0信号,primary 3票）；池拦截 39信号（sole 1），sole 静态 n=1 ROI 128.15%/ex-top2 —%，AF放行 1；w1: 金狗B 5票/11信号（sole 0票/0信号,primary 5票）；池拦截 54信号（sole 0），sole 静态 n=0，AF放行 0。合并：金狗B 8票/16信号（sole 0票/0信号/primary 8票），全池拦截 93信号（sole 1），sole 静态 n=1 胜率 100% ROI 128.15%（ex-top1 —%/ex-top2 —%）max600≥100 1，AF放行 1/1；any 静态 n=93 ROI 21.42%（ex-top2 10.86%）。0237Z 五窗交叉：any n=321 ROI 8.24%，sole n=4 ROI -3.78%/ex-top2 -49.55%。结论：keep。",
       "proposalCandidate": "exempt/relax",
-      "rejectReason": "w0 sole n=1 Mask +128.15 非金狗；w1 sole 0；合并 sole n=1；0237Z 5w sole 4 ex-top2 −49.55%；金狗全共拦。"
+      "rejectReason": "修正口径金狗B 8票/16信号（新增 美绵绵祥绵绵善绵绵 0xbd3… 2 信号共拦、无 sole）；w0 sole n=1 Mask +128.15 非金狗；w1 sole 0；合并 sole n=1；0237Z 5w sole 4 ex-top2 −49.55%；金狗全共拦。"
     },
     {
       "arm": "mm_dev_partial_sell",
       "verdict": "keep",
       "goldenB": {
-        "blockedTokens": 5,
-        "blockedSignals": 8,
-        "soleTokens": 0,
-        "soleSignals": 0,
-        "primaryTokens": 1,
-        "primarySignals": 2
+        "blockedTokens": 6,
+        "blockedSignals": 9,
+        "soleTokens": 1,
+        "soleSignals": 1,
+        "primaryTokens": 2,
+        "primarySignals": 3
       },
       "perWindow": {
         "w0": {
@@ -1549,8 +1549,8 @@
           "medianRetPct": -35.39,
           "totalHypBnb": 0.2438,
           "uniqueTokens": 4,
-          "goldenBTokenSet": 0,
-          "goldenBSignals": 0,
+          "goldenBTokenSet": 1,
+          "goldenBSignals": 1,
           "max600Gte100": 2,
           "afPassN": 4
         }
@@ -1565,8 +1565,8 @@
         "medianRetPct": -35.39,
         "totalHypBnb": 0.2438,
         "uniqueTokens": 4,
-        "goldenBTokenSet": 0,
-        "goldenBSignals": 0,
+        "goldenBTokenSet": 1,
+        "goldenBSignals": 1,
         "max600Gte100": 2,
         "afPassN": 4
       },
@@ -1580,8 +1580,8 @@
         "medianRetPct": -50.25,
         "totalHypBnb": -1.5057,
         "uniqueTokens": 33,
-        "goldenBTokenSet": 5,
-        "goldenBSignals": 8,
+        "goldenBTokenSet": 6,
+        "goldenBSignals": 9,
         "max600Gte100": 8,
         "afPassN": 51
       },
@@ -1599,9 +1599,100 @@
         "anyN": 158,
         "anyRoiPct": -8.69
       },
-      "history": "GD-IP-4 补证后已关闭（T394/T403/T424b 全负）；本轮 w0 sole 0、全信号 any 静态负。",
+      "history": "GD-IP-4 已 closed；新口径新增金狗B 埃隆·（sole）；合并 sole ex-top2 −53.09%。 w0+w1 审核：w0: 金狗B 2票/4信号（sole 0票/0信号,primary 0票）；池拦截 18信号（sole 0），sole 静态 n=0，AF放行 0；w1: 金狗B 4票/5信号（sole 1票/1信号,primary 2票）；池拦截 34信号（sole 4），sole 静态 n=4 ROI 30.47%/ex-top2 -53.09%，AF放行 4。合并：金狗B 6票/9信号（sole 1票/1信号/primary 2票），全池拦截 52信号（sole 4），sole 静态 n=4 胜率 25% ROI 30.47%（ex-top1 -43.14%/ex-top2 -53.09%）max600≥100 2，AF放行 4/4；any 静态 n=52 ROI -14.48%（ex-top2 -31.2%）。0237Z 五窗交叉：any n=158 ROI -8.69%，sole n=4 ROI 30.47%/ex-top2 -53.09%。结论：keep。",
       "proposalCandidate": "exempt/remove",
-      "rejectReason": "GD-IP-4 已 closed；w0 sole 0；w1 sole n=4 +30.47%/ex-top2 −53.09%；合并 ex-top2 −53.09%。"
+      "rejectReason": "GD-IP-4 已 closed；修正口径新增金狗B 埃隆·（sole 1 条 ret300 +251.3%、af high_skip；其余 5 票共拦）→ 金狗B 6票/9信号；合并 sole n=4 ROI 30.47%/ex-top2 -53.09%（w1 n=4 +30.47%/ex-top2 −53.09%，含嗅嗅/SpaceCapy/NPC 等旧样本，单票/集中驱动），keep。"
+    },
+    {
+      "arm": "dev_unwound",
+      "verdict": "keep",
+      "goldenB": {
+        "blockedTokens": 1,
+        "blockedSignals": 1,
+        "soleTokens": 0,
+        "soleSignals": 0,
+        "primaryTokens": 1,
+        "primarySignals": 1
+      },
+      "perWindow": {
+        "w0": {
+          "n": 1,
+          "wins": 0,
+          "winRatePct": 0,
+          "roiPct": -62.65,
+          "exTop1RoiPct": null,
+          "exTop2RoiPct": null,
+          "medianRetPct": -62.65,
+          "totalHypBnb": -0.1253,
+          "uniqueTokens": 1,
+          "goldenBTokenSet": 0,
+          "goldenBSignals": 0,
+          "max600Gte100": 0,
+          "afPassN": 1
+        },
+        "w1": {
+          "n": 1,
+          "wins": 0,
+          "winRatePct": 0,
+          "roiPct": -65.09,
+          "exTop1RoiPct": null,
+          "exTop2RoiPct": null,
+          "medianRetPct": -65.09,
+          "totalHypBnb": -0.1302,
+          "uniqueTokens": 1,
+          "goldenBTokenSet": 0,
+          "goldenBSignals": 0,
+          "max600Gte100": 0,
+          "afPassN": 1
+        }
+      },
+      "mergedSole": {
+        "n": 2,
+        "wins": 0,
+        "winRatePct": 0,
+        "roiPct": -63.87,
+        "exTop1RoiPct": -65.09,
+        "exTop2RoiPct": null,
+        "medianRetPct": -63.87,
+        "totalHypBnb": -0.2555,
+        "uniqueTokens": 2,
+        "goldenBTokenSet": 0,
+        "goldenBSignals": 0,
+        "max600Gte100": 0,
+        "afPassN": 2
+      },
+      "mergedAny": {
+        "n": 3,
+        "wins": 1,
+        "winRatePct": 33.33,
+        "roiPct": 35.73,
+        "exTop1RoiPct": -63.87,
+        "exTop2RoiPct": -65.09,
+        "medianRetPct": -62.65,
+        "totalHypBnb": 0.2144,
+        "uniqueTokens": 3,
+        "goldenBTokenSet": 1,
+        "goldenBSignals": 1,
+        "max600Gte100": 1,
+        "afPassN": 3
+      },
+      "afPassSoleMerged": 2,
+      "crossWindow0237Z": {
+        "sole": {
+          "n": 6,
+          "wins": 0,
+          "winRatePct": 0,
+          "roiPct": -59.5,
+          "exTop1RoiPct": null,
+          "exTop2RoiPct": null,
+          "medianRetPct": -60.94
+        },
+        "anyN": 16,
+        "anyRoiPct": 19.57
+      },
+      "history": "dev 减持臂；新口径 w1 Capybara 信号被其 primary 拦截（与 mm_early_low_exact_sell 共拦）；合并全池 sole n=2 全负。 w0+w1 审核：w0: 金狗B 0票/0信号（sole 0票/0信号,primary 0票）；池拦截 1信号（sole 1），sole 静态 n=1 ROI -62.65%/ex-top2 —%，AF放行 1；w1: 金狗B 1票/1信号（sole 0票/0信号,primary 1票）；池拦截 2信号（sole 1），sole 静态 n=1 ROI -65.09%/ex-top2 —%，AF放行 1。合并：金狗B 1票/1信号（sole 0票/0信号/primary 1票），全池拦截 3信号（sole 2），sole 静态 n=2 胜率 0% ROI -63.87%（ex-top1 -65.09%/ex-top2 —%）max600≥100 0，AF放行 2/2；any 静态 n=3 ROI 35.73%（ex-top2 -65.09%）。0237Z 五窗交叉：any n=16 ROI 19.57%，sole n=6 ROI -59.5%/ex-top2 -64.36%。结论：keep。",
+      "proposalCandidate": "exempt/remove",
+      "rejectReason": "修正口径新纳入臂：w1 Capybara 的 high_momentum_cool_turnover 信号被其 primary 拦截（与 mm_early_low_exact_sell 共拦），金狗B 1票/1信号；合并全池 sole n=2 ROI -63.87%/ex-top2 —%（w0 n=1 −62.65%、w1 n=1 −65.09%，全负），keep。"
     },
     {
       "arm": "high_hold_holder_shrink",
@@ -1654,9 +1745,9 @@
         "anyN": 722,
         "anyRoiPct": -5.35
       },
-      "history": "GD-IP-3 补证后已关闭（维持现行门臂）；本轮 w0 sole 0、与多项 HHR 臂共拦。",
+      "history": "w0+w1 审核：w0: 金狗B 6票/10信号（sole 0票/0信号,primary 0票）；池拦截 62信号（sole 0），sole 静态 n=0，AF放行 0；w1: 金狗B 12票/22信号（sole 0票/0信号,primary 2票）；池拦截 137信号（sole 0），sole 静态 n=0，AF放行 0。合并：金狗B 18票/32信号（sole 0票/0信号/primary 2票），全池拦截 199信号（sole 0），sole 静态 n=0；any 静态 n=199 ROI -4.74%（ex-top2 -6.21%）。0237Z 五窗交叉：any n=722 ROI -5.35%，sole n=9 ROI -6.1%/ex-top2 -11.45%。结论：keep。",
       "proposalCandidate": "exempt/remove",
-      "rejectReason": "GD-IP-3 已 closed；w0/w1 sole 0。"
+      "rejectReason": "GD-IP-3 已 closed；修正口径金狗B 18票/32信号全共拦，w0/w1 sole 0。"
     },
     {
       "arm": "high_hold_ma60_deep_fall",
@@ -1703,9 +1794,9 @@
         "anyN": 480,
         "anyRoiPct": -5.61
       },
-      "history": "GD-P-2（豁免 (-20,-15]）五窗 A/B post_ab reject（w0 带内 0 信号持平、ADDED 9 只 ex-top2 −15.97%、w3/w4 负）；本轮 w0 sole 0、无新证据。",
+      "history": "w0+w1 审核：w0: 金狗B 7票/10信号（sole 0票/0信号,primary 0票）；池拦截 42信号（sole 0），sole 静态 n=0，AF放行 0；w1: 金狗B 18票/27信号（sole 0票/0信号,primary 2票）；池拦截 85信号（sole 0），sole 静态 n=0，AF放行 0。合并：金狗B 25票/37信号（sole 0票/0信号/primary 2票），全池拦截 127信号（sole 0），sole 静态 n=0；any 静态 n=127 ROI -0.44%（ex-top2 -3.35%）。0237Z 五窗交叉：any n=480 ROI -5.61%，sole n=0。结论：keep。",
       "proposalCandidate": "exempt (-20,-15]",
-      "rejectReason": "GD-P-2 已 A/B reject；w0/w1 sole 0。"
+      "rejectReason": "GD-P-2 已 A/B reject；修正口径金狗B 25票/37信号全共拦，w0/w1 sole 0。"
     }
   ],
   "newPointTypeAssessment": {
@@ -1756,7 +1847,7 @@
         "recallRatePct": 6.7,
         "overallVerdict": "不立项",
         "designCardSeed": null,
-        "priorRoundStatus": "前轮 0709Z（GD-SHAPE-4）不立项：与 HHR/做市类型机制重叠且样本薄；本轮合并 15 只仍 A=1。"
+        "priorRoundStatus": "前轮 0709Z（GD-SHAPE-4）不立项：与 HHR/做市类型机制重叠且样本薄；本轮 w0+w1 仍同结论。"
       },
       {
         "shape": "fast_ladder",
@@ -1779,30 +1870,30 @@
         "recallRatePct": 28.6,
         "overallVerdict": "不立项",
         "designCardSeed": null,
-        "priorRoundStatus": "前轮 0709Z（GD-SHAPE-3）不立项：已有类型覆盖、B 见顶后回吐大；本轮合并 14 只（A4/B8/D2）仍无独立判据。"
+        "priorRoundStatus": "前轮 0709Z（GD-SHAPE-3）不立项：已有类型覆盖、B 见顶后回吐大；本轮 w0+w1 仍无独立判据。"
       },
       {
         "shape": "instant_spike",
-        "n": 12,
+        "n": 24,
         "windowDistribution": {
-          "w0": 3,
-          "w1": 9,
+          "w0": 5,
+          "w1": 19,
           "w2": null,
           "w3": null,
           "w4": null,
           "note": "w2~w4 未补 profile/未扫描"
         },
         "bucketDistribution": {
-          "A": 4,
-          "B": 6,
+          "A": 7,
+          "B": 9,
           "C": 0,
-          "D3": 2,
+          "D3": 8,
           "D4": 0
         },
-        "recallRatePct": 33.3,
+        "recallRatePct": 29.2,
         "overallVerdict": "不立项",
         "designCardSeed": null,
-        "priorRoundStatus": "前轮 0709Z（GD-SHAPE-2）不立项：峰在 ≤120s，与 HHR age≥180 不兼容，追高缺事前正收益证据；本轮合并 12 只（A4/B6/D2）仍同结论。"
+        "priorRoundStatus": "前轮 0709Z（GD-SHAPE-2）不立项：峰在 ≤120s，与 HHR age≥180 不兼容，追高缺事前正收益证据；本轮 w0+w1 仍同结论。"
       },
       {
         "shape": "slow_heat",
@@ -1825,7 +1916,7 @@
         "recallRatePct": 0,
         "overallVerdict": "不立项",
         "designCardSeed": null,
-        "priorRoundStatus": "前轮 0709Z（GD-SHAPE-5）不立项：首60s 极低活跃与现有类型失配，样本薄、主题层；本轮合并 5 只全 D3/1 B。"
+        "priorRoundStatus": "前轮 0709Z（GD-SHAPE-5）不立项：首60s 极低活跃与现有类型失配，样本薄、主题层。"
       },
       {
         "shape": "choppy_wave",
@@ -1867,14 +1958,14 @@
       },
       {
         "cls": "high_activity_spike_ladder",
-        "n": 9,
+        "n": 15,
         "windows": {
-          "w0": 5,
-          "w1": 4
+          "w1": 9,
+          "w0": 6
         },
         "shapes": {
+          "instant_spike": 8,
           "pullback_relaunch": 5,
-          "instant_spike": 2,
           "fast_ladder": 2
         }
       },
@@ -1912,16 +2003,16 @@
         }
       }
     ],
-    "d3Total": 37
+    "d3Total": 43
   },
   "assessmentSummary": {
-    "armsAssessed": 56,
-    "bBlockingArms": 55,
+    "armsAssessed": 57,
+    "bBlockingArms": 56,
     "aOnlyCoBlockedArms": [
       "mm_early_holders_crowded"
     ],
     "verdictCounts": {
-      "keep": 53,
+      "keep": 54,
       "needs_evidence": 3,
       "exempt_candidate": 0,
       "remove_candidate": 0
@@ -2355,8 +2446,8 @@
       },
       "mergedAfPassSole": 5,
       "goldenB": {
-        "blockedTokens": 6,
-        "blockedSignals": 7,
+        "blockedTokens": 7,
+        "blockedSignals": 8,
         "soleTokens": 2,
         "soleSignals": 2
       },
@@ -2530,8 +2621,8 @@
       },
       "mergedAfPassSole": 2,
       "goldenB": {
-        "blockedTokens": 2,
-        "blockedSignals": 7,
+        "blockedTokens": 3,
+        "blockedSignals": 9,
         "soleTokens": 1,
         "soleSignals": 1
       },
@@ -2675,24 +2766,200 @@
         "medianRetPct": 13.98
       },
       "verdict": "keep"
+    },
+    {
+      "arm": "mm_dev_partial_sell",
+      "w0Sole": {
+        "n": 0
+      },
+      "w1Sole": {
+        "n": 4,
+        "wins": 1,
+        "winRatePct": 25,
+        "roiPct": 30.47,
+        "exTop1RoiPct": -43.14,
+        "exTop2RoiPct": -53.09,
+        "medianRetPct": -35.39,
+        "totalHypBnb": 0.2438,
+        "uniqueTokens": 4,
+        "goldenBTokenSet": 1,
+        "goldenBSignals": 1,
+        "max600Gte100": 2,
+        "afPassN": 4
+      },
+      "mergedSole": {
+        "n": 4,
+        "wins": 1,
+        "winRatePct": 25,
+        "roiPct": 30.47,
+        "exTop1RoiPct": -43.14,
+        "exTop2RoiPct": -53.09,
+        "medianRetPct": -35.39,
+        "totalHypBnb": 0.2438,
+        "uniqueTokens": 4,
+        "goldenBTokenSet": 1,
+        "goldenBSignals": 1,
+        "max600Gte100": 2,
+        "afPassN": 4
+      },
+      "mergedAfPassSole": 4,
+      "goldenB": {
+        "blockedTokens": 6,
+        "blockedSignals": 9,
+        "soleTokens": 1,
+        "soleSignals": 1
+      },
+      "cross237Sole": {
+        "n": 4,
+        "wins": 1,
+        "winRatePct": 25,
+        "roiPct": 30.47,
+        "exTop1RoiPct": null,
+        "exTop2RoiPct": null,
+        "medianRetPct": -35.39
+      },
+      "verdict": "keep"
+    },
+    {
+      "arm": "mm_notorious_holder",
+      "w0Sole": {
+        "n": 1,
+        "wins": 1,
+        "winRatePct": 100,
+        "roiPct": 128.15,
+        "exTop1RoiPct": null,
+        "exTop2RoiPct": null,
+        "medianRetPct": 128.15,
+        "totalHypBnb": 0.2563,
+        "uniqueTokens": 1,
+        "goldenBTokenSet": 0,
+        "goldenBSignals": 0,
+        "max600Gte100": 1,
+        "afPassN": 1
+      },
+      "w1Sole": {
+        "n": 0
+      },
+      "mergedSole": {
+        "n": 1,
+        "wins": 1,
+        "winRatePct": 100,
+        "roiPct": 128.15,
+        "exTop1RoiPct": null,
+        "exTop2RoiPct": null,
+        "medianRetPct": 128.15,
+        "totalHypBnb": 0.2563,
+        "uniqueTokens": 1,
+        "goldenBTokenSet": 0,
+        "goldenBSignals": 0,
+        "max600Gte100": 1,
+        "afPassN": 1
+      },
+      "mergedAfPassSole": 1,
+      "goldenB": {
+        "blockedTokens": 8,
+        "blockedSignals": 16,
+        "soleTokens": 0,
+        "soleSignals": 0
+      },
+      "cross237Sole": {
+        "n": 4,
+        "wins": 1,
+        "winRatePct": 25,
+        "roiPct": -3.78,
+        "exTop1RoiPct": null,
+        "exTop2RoiPct": null,
+        "medianRetPct": -45.93
+      },
+      "verdict": "keep"
+    },
+    {
+      "arm": "dev_unwound",
+      "w0Sole": {
+        "n": 1,
+        "wins": 0,
+        "winRatePct": 0,
+        "roiPct": -62.65,
+        "exTop1RoiPct": null,
+        "exTop2RoiPct": null,
+        "medianRetPct": -62.65,
+        "totalHypBnb": -0.1253,
+        "uniqueTokens": 1,
+        "goldenBTokenSet": 0,
+        "goldenBSignals": 0,
+        "max600Gte100": 0,
+        "afPassN": 1
+      },
+      "w1Sole": {
+        "n": 1,
+        "wins": 0,
+        "winRatePct": 0,
+        "roiPct": -65.09,
+        "exTop1RoiPct": null,
+        "exTop2RoiPct": null,
+        "medianRetPct": -65.09,
+        "totalHypBnb": -0.1302,
+        "uniqueTokens": 1,
+        "goldenBTokenSet": 0,
+        "goldenBSignals": 0,
+        "max600Gte100": 0,
+        "afPassN": 1
+      },
+      "mergedSole": {
+        "n": 2,
+        "wins": 0,
+        "winRatePct": 0,
+        "roiPct": -63.87,
+        "exTop1RoiPct": -65.09,
+        "exTop2RoiPct": null,
+        "medianRetPct": -63.87,
+        "totalHypBnb": -0.2555,
+        "uniqueTokens": 2,
+        "goldenBTokenSet": 0,
+        "goldenBSignals": 0,
+        "max600Gte100": 0,
+        "afPassN": 2
+      },
+      "mergedAfPassSole": 2,
+      "goldenB": {
+        "blockedTokens": 1,
+        "blockedSignals": 1,
+        "soleTokens": 0,
+        "soleSignals": 0
+      },
+      "cross237Sole": {
+        "n": 6,
+        "wins": 0,
+        "winRatePct": 0,
+        "roiPct": -59.5,
+        "exTop1RoiPct": null,
+        "exTop2RoiPct": null,
+        "medianRetPct": -60.94
+      },
+      "verdict": "keep"
     }
   ],
-  "versionNoteDetail": "w0 golden-dog-miss 解析策略包 trading-standard-v1 v175；w1 golden-dog-miss 解析为 v176（并行部署 T438）。T438（commit 4fba7ee0）仅改动卖侧：删除强下跌趋势门 strong_downtrend_hold、强度线并入下跌止损 A/B/F 卖腿 condition、SPT6→SPT7；factor-pre-buy-check.js 零改动，FourMemeFactorAggregator 仅注释改动，主包买腿 7/11 与 age 并集 [0.05m, Infinitym] 及 8 个激活类型与 w0 完全一致。因此 w0/w1 买信号审计与拦截臂口径可比；金狗扫描只用买腿 condition 重放，v176 不改变扫描口径。基线 w1 实验（79dcecaa）成交/audit 仍属同一 PT289/FP148 基线（本报告不臆测卖侧版本对历史成交的影响，按实际 DB trades/audit 归因）。",
+  "versionNoteDetail": "w0/w1 本轮深挖（golden-dog-miss / golden-block / golden-shapes）解析的策略包均为 trading-standard-v1 v176（T438 commit 4fba7ee0 已并行部署；仅改卖侧：删除 strong_downtrend_hold、强度线并入下跌止损 A/B/F 卖腿、SPT6→SPT7；factor-pre-buy-check.js 零改动、FourMemeFactorAggregator 仅注释改动，主包买腿 7/11、age 并集 [0.05m, Infinitym]、8 个激活类型一致），故 w0/w1 买侧口径一致可比。快出内盘口径已由 commit 0c865b46 修正：FAST_GRADUATION_BELOW_BLOCKS=4（仅 create→graduation 跨度 <4 块不算金狗；4~100 块均算金狗），w0/w1 按修正口径重扫。基线 w0/w1 实验成交与 audit 仍为同一批信号（686/1084 BUY，PT289/FP148）。",
   "evidenceRefs": [
     "strategy-loop-runs/loop-20261221-0513Z/findings/golden-dog.json",
     "strategy-loop-runs/loop-20261221-0513Z/review/golden-dog-recall-shapes.md",
     "strategy-loop-runs/loop-20261221-0513Z/review/shape-viability-evidence.md",
     "strategy-loop-runs/loop-20261221-0513Z/review/golden-dog-deep-dive.md",
+    "strategy-loop-runs/loop-20261221-0513Z/golden-dog-w0/report.md",
     "strategy-loop-runs/loop-20261221-0513Z/golden-dog-w1/report.md",
+    "strategy-loop-runs/loop-20261221-0513Z/golden-block-w0.json",
     "strategy-loop-runs/loop-20261221-0513Z/golden-block-w1.json",
+    "strategy-loop-runs/loop-20261221-0513Z/golden-shapes-w0.json",
     "strategy-loop-runs/loop-20261221-0513Z/golden-shapes-w1.json",
+    "strategy-loop-runs/loop-20261221-0513Z/audit/audit-0513-w0.jsonl.gz",
     "strategy-loop-runs/loop-20261221-0513Z/audit/audit-0513-w1.jsonl.gz",
     "docs/strategy-loop-backlog.md"
   ],
   "notes": [
     "本轮 w0+w1 合并仍无 recallProposals / candidates 进入 Lead 统一建提案（0 候选）；deferredNeedsEvidence 3 条仅观察，不进入 skeptic / 五窗 A/B。",
-    "新增 w1 与 w0 地址零重叠、两窗同属 PT289/FP148；w1 扫描工具读到 v176 但 T438 仅卖侧改动、买侧 7 条买腿/age 并集/8 激活类型不变（详见 versionNote）。",
-    "所有金狗静态只作发现入口，不代表全池/引擎收益；A 桶 19 只已实现 ROI w0 41.73%/w1 88.93%/合并 74.02%，仍低于事后 ATH（entryVsAth 中位约 −79%）。",
+    "用户修正快出内盘口径（仅 <4 块不算；4~100 块均算金狗；commit 0c865b46 FAST_GRADUATION_BELOW_BLOCKS=4）后，w0 56 只（A7/B26/D3 23）、w1 78 只（A15/B43/D3 20）、合并 134 只（A22/B69/D3 43）；回归 12 只（A3/B3/D3 6）已全部纳入并重算 goldenB/sole。",
+    "w0/w1 深挖包均解析 trading-standard-v1 v176（T438 仅卖侧改动、买侧 7 条买腿/age 并集/8 激活类型一致，详见 versionNote）。",
+    "所有金狗静态只作发现入口，不代表全池/引擎收益；修正后 A 桶 22 只已实现 ROI w0 59.38%/w1 95.61%/合并 84.08%，仍低于事后 ATH（entryVsAth 中位约 −79%）。",
     "w2~w4 未补 profile/未扫描，不计漏买；跨窗核验另用 0237Z 五窗旧审计作反证（PT288/FP146，锚 02:00Z）。"
   ]
 }

@@ -1,27 +1,90 @@
 {
   "schemaVersion": 1,
   "runId": "loop-20261221-0513Z",
-  "updatedAt": "2026-12-21T06:05:00Z",
+  "updatedAt": "2026-12-21T06:25:00Z",
   "phase": "final",
   "status": "completed",
   "mode": "interactive",
   "task": "golden_dog_recall",
   "anchor": "2026-12-21T05:00:00Z",
-  "baseline": { "commit": "2f7890f5f51fc58f8471575e14a284b9158f253a", "versions": "PT289/FP148/SPT6/v175", "n": 335, "winRatePct": 50.75, "roiPct": 31.16, "pnlBnb": 20.874009, "w0RoiPct": 14.11, "w1RoiPct": 27.48 },
-  "definitionUpdate": { "commit": "d1a685a4", "summary": "金狗=涨幅≥500 ∧ category 在场且∉wash/high_mcap_wash/pump_dump ∧ 非快出内盘(create→graduation ≤100块)；分类缺失不算" },
-  "profiles": { "w0": 16546, "w1": 19491, "classifier": "bsc-v3" },
+  "baseline": {
+    "commit": "2f7890f5f51fc58f8471575e14a284b9158f253a",
+    "versions": "PT289/FP148/SPT6/v175",
+    "n": 335,
+    "winRatePct": 50.75,
+    "roiPct": 31.16,
+    "pnlBnb": 20.874009,
+    "w0RoiPct": 14.11,
+    "w1RoiPct": 27.48
+  },
+  "definitionUpdate": {
+    "commit": "c76a1271/0c865b46",
+    "summary": "金狗=涨幅≥500 ∧ category 在场且∉wash/high_mcap_wash/pump_dump ∧ 非<4块极速出内盘（4~100块算金狗）；分类缺失不算"
+  },
+  "profiles": {
+    "w0": 16546,
+    "w1": 19491,
+    "classifier": "bsc-v3"
+  },
   "goldenDogs": {
-    "w0": { "total": 54, "excludedFastGraduation": 2, "buckets": { "A": 6, "B": 26, "C": 0, "D3": 22, "D4": 0 } },
-    "w1": { "total": 68, "excludedFastGraduation": 10, "buckets": { "A": 13, "B": 40, "C": 0, "D3": 15, "D4": 0 } },
-    "merged": { "total": 122, "A": 19, "B": 66, "C": 0, "D3": 37, "D4": 0, "excludedFastGraduation": 12 }
+    "w0": {
+      "total": 56,
+      "buckets": {
+        "A": 7,
+        "B": 26,
+        "C": 0,
+        "D3": 23,
+        "D4": 0
+      },
+      "excludedBelow4Blocks": 0
+    },
+    "w1": {
+      "total": 78,
+      "buckets": {
+        "A": 15,
+        "B": 43,
+        "C": 0,
+        "D3": 20,
+        "D4": 0
+      },
+      "excludedBelow4Blocks": 0
+    },
+    "merged": {
+      "total": 134,
+      "A": 22,
+      "B": 69,
+      "C": 0,
+      "D3": 43,
+      "D4": 0,
+      "excludedBelow4Blocks": 0
+    }
   },
   "recallProposals": [],
-  "armsAssessed": { "total": 56, "keep": 53, "needs_evidence": 3, "exempt_candidate": 0, "remove_candidate": 0 },
-  "shapes": { "total": 6, "no_viable": 6, "new_point_type_candidates": 0 },
+  "armsAssessed": {
+    "total": 57,
+    "keep": 54,
+    "needs_evidence": 3,
+    "exempt_candidate": 0,
+    "remove_candidate": 0
+  },
+  "shapes": {
+    "total": 6,
+    "no_viable": 6,
+    "new_point_type_candidates": 0
+  },
   "nextDispatches": [
-    { "kind": "track_a", "note": "回到买点质量优化（mm_early_confirm / high_hold_retail），金狗召回无可做门放宽/新形态" },
-    { "kind": "sell_side", "note": "A 金狗 13/19 truncated + 5/19 failed_stop_loss_reversal，建议开卖侧持有/落袋专项" },
-    { "kind": "observation", "note": "D3 形态待补 w2~w4 profile 后跨窗复核；3 deferred arms 留观察" }
+    {
+      "kind": "track_a",
+      "note": "回到买点质量优化（mm_early_confirm / high_hold_retail）"
+    },
+    {
+      "kind": "sell_side",
+      "note": "A 金狗 16/22 truncated + 5/22 failed_stop_loss_reversal，建议开卖侧持有/落袋专项"
+    },
+    {
+      "kind": "observation",
+      "note": "D3 43 只形态待补 w2~w4 profile 后跨窗复核；3 deferred arms 留观察"
+    }
   ],
   "liveExperimentId": "76853db3-6310-4a4c-bc8f-f33297fa1519",
   "reportFile": "strategy-loop-runs/loop-20261221-0513Z/report.md",

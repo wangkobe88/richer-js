@@ -3,7 +3,7 @@
   "runId": "loop-20261221-0513Z",
   "mode": "interactive",
   "createdAt": "2026-12-21T05:13:32.159Z",
-  "updatedAt": "2026-12-21T06:03:08.269Z",
+  "updatedAt": "2026-12-21T06:22:57.018Z",
   "anchor": "2026-12-21T05:00:00Z",
   "windows": [
     {
@@ -62,6 +62,12 @@
       "status": "done",
       "note": "金狗召回轮归档完成：report/improvement-points/next-strategy/lead status 已落；无提案无 A/B无落定",
       "at": "2026-12-21T06:03:08.269Z"
+    },
+    {
+      "name": "golden_dog_corrected_done",
+      "status": "done",
+      "note": "按 <4 块修正口径重跑 w0+w1：134 只金狗(A22/B69/D3 43)，0 候选；归档口径已同步",
+      "at": "2026-12-21T06:22:57.017Z"
     }
   ],
   "baseline": {

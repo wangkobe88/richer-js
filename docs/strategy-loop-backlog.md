@@ -165,7 +165,7 @@
 
 ## 2026-12-21 · loop-20261221-0513Z（Track B 金狗召回优化；w0+w1；金狗定义收紧 + profile 补齐）
 
-- **金狗定义更新（main `d1a685a4`）**：金狗 = 涨幅 ≥500% ∧ category 在场且 ∉ `{wash,high_mcap_wash,pump_dump}` ∧ 非快出内盘（`token_create` 块→`graduation` 块跨度 ≤100 块）；分类缺失不算金狗。w0 16,546 / w1 19,491 代币已补跑 `token_profiles`。
-- **w0+w1 结果**：122 只金狗（A 19 / B 66 / D3 37；剔除快出内盘 12 只）；56 臂评估 keep 53 / needs_evidence 3 / exempt 0 / remove 0；6 形态全部不立项；**recallProposals=[] / candidates=[]，不进入 A/B**。
-- **低 ROI 根因**：普通成交 72 笔 ROI 3.32%；A 金狗 19 只 ROI 74.02% 占利润 67.3%，13/19 被卖腿截断 + 5/19 止损后反转；快出内盘 3 只占利润 21.2%。下一步建议回买点质量（Track A）与卖侧持有专项。
-- **留观察**：`high_hold_gap90` / `high_hold_thin_turnover` / `mm_recent_block_rise`（deferredNeedsEvidence，不进 A/B）；已否决方向与 17 条 near-miss 反证见 `strategy-loop-runs/loop-20261221-0513Z/findings/golden-dog-recall-proposals.json`。
+- **金狗定义更新（main `c76a1271`/`0c865b46`）**：金狗 = 涨幅 ≥500% ∧ category 在场且 ∉ `{wash,high_mcap_wash,pump_dump}` ∧ 非 `<4 块`极速出内盘（`token_create` 块→`graduation` 块跨度 <4 块；**4~100 块算金狗**）；分类缺失不算金狗。w0 16,546 / w1 19,491 代币已补跑 `token_profiles`。
+- **w0+w1 结果（修正口径）**：134 只金狗（A 22 / B 69 / D3 43；`<4 块`剔除 0 只；表弟49/活出个羊51/电子羊50 等 12 只 4~100 块毕业票计入）；57 臂评估 keep 54 / needs_evidence 3 / exempt 0 / remove 0；6 形态全部不立项；**recallProposals=[] / candidates=[]，不进入 A/B**。
+- **低 ROI 根因**：合并 94 回合 ROI 22.22%；A 金狗 22 只 ROI 84.08% 占利润 88.6%（truncated 16 + failed 5 + real_capture 1）；普通池 72 笔 ROI 3.32%。下一步建议回买点质量（Track A）与卖侧持有专项。
+- **留观察**：`high_hold_gap90` / `high_hold_thin_turnover` / `mm_recent_block_rise`（deferredNeedsEvidence，不进 A/B）；18 条 near-miss 反证见 `strategy-loop-runs/loop-20261221-0513Z/findings/golden-dog-recall-proposals.json`。

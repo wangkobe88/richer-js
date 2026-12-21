@@ -1,15 +1,15 @@
 {
-  "generatedAt": "2026-12-21T05:52:10.629Z",
+  "generatedAt": "2026-12-21T06:13:24.171Z",
   "windowKey": "w1",
   "expId": "79dcecaa-0895-4102-b3c5-bd8ec795db39",
-  "goldenCount": 68,
+  "goldenCount": 78,
   "signalCounts": {
     "totalBuySignals": 1084,
     "executedSignals": 57,
     "blockedSignals": 1027,
     "blockedTokens": 358,
-    "goldenBlockedTokens": 42,
-    "nonGoldenBlockedTokens": 316
+    "goldenBlockedTokens": 45,
+    "nonGoldenBlockedTokens": 313
   },
   "arms": [
     {
@@ -1217,6 +1217,360 @@
       ]
     },
     {
+      "arm": "mm_reg_act15s_overheated",
+      "label": "点位形态·临近买点成交过热",
+      "category": "entry",
+      "line": "actTotalBnb15s >= 3.9669B（买点前15s买+卖总成交额含最近10s；过高=临近买点成交过热/追高段；键缺席/非有限数 fail-open——激活=policy factorCheckArmActivate 显式列出才拦）",
+      "totalBlockedSignals": 311,
+      "soleSignals": 3,
+      "blockedTokens": 144,
+      "goldenBlockedSignals": 38,
+      "goldenBlockedTokens": 18,
+      "goldenSoleTokens": 0,
+      "goldenPrimaryTokens": 0,
+      "goldenTokenSharePct": 12.5,
+      "nonGoldenBlockedTokens": 126,
+      "nonGoldenProfileCoverage": 126,
+      "nonGoldenMaxChangeMedianPct": 168.81,
+      "nonGoldenMaxChangeMaxPct": 863.12,
+      "nonGoldenCategoryCounts": {
+        "wash": 43,
+        "quality": 31,
+        "normal": 33,
+        "low_quality": 10,
+        "high_mcap": 7,
+        "pump_dump": 2
+      },
+      "goldenExamples": [
+        {
+          "address": "0x92135af55eab002ea6c1542c6b9215659c637777",
+          "symbol": "橘宝",
+          "bucket": "B",
+          "sub": null,
+          "maxChangePct": 588.15689695013,
+          "pointType": "market_maker_regular_pit",
+          "legId": "buy_1_26",
+          "triggerNo": 1,
+          "value": "15s总成交额 4.854318701546977B",
+          "sole": false,
+          "primary": false
+        },
+        {
+          "address": "0x7221bc8bd0230c1c021e372320bc98f62ab57777",
+          "symbol": "嗅嗅",
+          "bucket": "B",
+          "sub": null,
+          "maxChangePct": 999.109489305888,
+          "pointType": "market_maker_regular_pit",
+          "legId": "buy_1_26",
+          "triggerNo": 3,
+          "value": "15s总成交额 12.049449349690008B",
+          "sole": false,
+          "primary": false
+        },
+        {
+          "address": "0xfa7fdffb86a2d22c135d69b568f0195154bc7777",
+          "symbol": "OI",
+          "bucket": "B",
+          "sub": null,
+          "maxChangePct": 546.068236713071,
+          "pointType": "market_maker_regular_pit",
+          "legId": "buy_1_26",
+          "triggerNo": 3,
+          "value": "15s总成交额 4.65796490170207B",
+          "sole": false,
+          "primary": false
+        },
+        {
+          "address": "0x43235d66062a28f8ead3c9d04b81f7b9f9f94444",
+          "symbol": "ZGOAT",
+          "bucket": "B",
+          "sub": null,
+          "maxChangePct": 1017.14919588863,
+          "pointType": "market_maker_regular_pit",
+          "legId": "buy_1_26",
+          "triggerNo": 2,
+          "value": "15s总成交额 5.568177743780311B",
+          "sole": false,
+          "primary": false
+        },
+        {
+          "address": "0xaf6c607cc11588837f56a43a39ffc7bdec9b7777",
+          "symbol": "ZERODAY",
+          "bucket": "B",
+          "sub": null,
+          "maxChangePct": 1081.30176347205,
+          "pointType": "market_maker_regular_pit",
+          "legId": "buy_1_26",
+          "triggerNo": 1,
+          "value": "15s总成交额 4.923528671200828B",
+          "sole": false,
+          "primary": false
+        },
+        {
+          "address": "0x4a49f968ab650c87adda2001f3cbe4df236b7777",
+          "symbol": "QUTA",
+          "bucket": "B",
+          "sub": null,
+          "maxChangePct": 659.036776811577,
+          "pointType": "market_maker_regular_pit",
+          "legId": "buy_1_26",
+          "triggerNo": 1,
+          "value": "15s总成交额 4.201252196197369B",
+          "sole": false,
+          "primary": false
+        },
+        {
+          "address": "0x77e59957efa4509639726bc7c4865994fbc57777",
+          "symbol": "Capybara",
+          "bucket": "B",
+          "sub": null,
+          "maxChangePct": 869.430010522403,
+          "pointType": "market_maker_regular_pit",
+          "legId": "buy_1_26",
+          "triggerNo": 1,
+          "value": "15s总成交额 6.100019206367328B",
+          "sole": false,
+          "primary": false
+        },
+        {
+          "address": "0x2cb3259147c06e9a10d408e009875ad0cf5c7777",
+          "symbol": "回首羊",
+          "bucket": "B",
+          "sub": null,
+          "maxChangePct": 1109.81585663097,
+          "pointType": "market_maker_regular_pit",
+          "legId": "buy_1_26",
+          "triggerNo": 1,
+          "value": "15s总成交额 4.091987096297186B",
+          "sole": false,
+          "primary": false
+        },
+        {
+          "address": "0x06357161db7707285b7d6f3202730ee3e0747777",
+          "symbol": "SpaceCapy",
+          "bucket": "B",
+          "sub": null,
+          "maxChangePct": 597.86238214465,
+          "pointType": "market_maker_regular_pit",
+          "legId": "buy_1_26",
+          "triggerNo": 1,
+          "value": "15s总成交额 6.080553960913106B",
+          "sole": false,
+          "primary": false
+        },
+        {
+          "address": "0x94d4cc4597c5074d7bee37a3ecdb034167587777",
+          "symbol": "WAJ",
+          "bucket": "B",
+          "sub": null,
+          "maxChangePct": 612.747835381924,
+          "pointType": "market_maker_regular_pit",
+          "legId": "buy_1_26",
+          "triggerNo": 3,
+          "value": "15s总成交额 6.7857347433009325B",
+          "sole": false,
+          "primary": false
+        },
+        {
+          "address": "0x94d4cc4597c5074d7bee37a3ecdb034167587777",
+          "symbol": "WAJ",
+          "bucket": "B",
+          "sub": null,
+          "maxChangePct": 612.747835381924,
+          "pointType": "market_maker_regular_pit",
+          "legId": "buy_1_26",
+          "triggerNo": 1,
+          "value": "15s总成交额 5.277875133819206B",
+          "sole": false,
+          "primary": false
+        },
+        {
+          "address": "0x06357161db7707285b7d6f3202730ee3e0747777",
+          "symbol": "SpaceCapy",
+          "bucket": "B",
+          "sub": null,
+          "maxChangePct": 597.86238214465,
+          "pointType": "market_maker_regular_pit",
+          "legId": "buy_1_26",
+          "triggerNo": 2,
+          "value": "15s总成交额 8.721837921561251B",
+          "sole": false,
+          "primary": false
+        }
+      ],
+      "topValues": [
+        {
+          "value": "15s总成交额 6.338883389317461B",
+          "n": 1
+        },
+        {
+          "value": "15s总成交额 4.960439111963741B",
+          "n": 1
+        },
+        {
+          "value": "15s总成交额 4.854318701546977B",
+          "n": 1
+        },
+        {
+          "value": "15s总成交额 8.358483936412966B",
+          "n": 1
+        },
+        {
+          "value": "15s总成交额 12.049449349690008B",
+          "n": 1
+        },
+        {
+          "value": "15s总成交额 6.296662844760711B",
+          "n": 1
+        },
+        {
+          "value": "15s总成交额 5.253518912915828B",
+          "n": 1
+        },
+        {
+          "value": "15s总成交额 5.165580294165118B",
+          "n": 1
+        },
+        {
+          "value": "15s总成交额 12.905195468518594B",
+          "n": 1
+        },
+        {
+          "value": "15s总成交额 4.65796490170207B",
+          "n": 1
+        }
+      ],
+      "goldenTokens": [
+        {
+          "address": "0x92135af55eab002ea6c1542c6b9215659c637777",
+          "symbol": "橘宝",
+          "bucket": "B",
+          "sub": null,
+          "maxChangePct": 588.15689695013
+        },
+        {
+          "address": "0x7221bc8bd0230c1c021e372320bc98f62ab57777",
+          "symbol": "嗅嗅",
+          "bucket": "B",
+          "sub": null,
+          "maxChangePct": 999.109489305888
+        },
+        {
+          "address": "0xfa7fdffb86a2d22c135d69b568f0195154bc7777",
+          "symbol": "OI",
+          "bucket": "B",
+          "sub": null,
+          "maxChangePct": 546.068236713071
+        },
+        {
+          "address": "0x43235d66062a28f8ead3c9d04b81f7b9f9f94444",
+          "symbol": "ZGOAT",
+          "bucket": "B",
+          "sub": null,
+          "maxChangePct": 1017.14919588863
+        },
+        {
+          "address": "0xaf6c607cc11588837f56a43a39ffc7bdec9b7777",
+          "symbol": "ZERODAY",
+          "bucket": "B",
+          "sub": null,
+          "maxChangePct": 1081.30176347205
+        },
+        {
+          "address": "0x4a49f968ab650c87adda2001f3cbe4df236b7777",
+          "symbol": "QUTA",
+          "bucket": "B",
+          "sub": null,
+          "maxChangePct": 659.036776811577
+        },
+        {
+          "address": "0x77e59957efa4509639726bc7c4865994fbc57777",
+          "symbol": "Capybara",
+          "bucket": "B",
+          "sub": null,
+          "maxChangePct": 869.430010522403
+        },
+        {
+          "address": "0x2cb3259147c06e9a10d408e009875ad0cf5c7777",
+          "symbol": "回首羊",
+          "bucket": "B",
+          "sub": null,
+          "maxChangePct": 1109.81585663097
+        },
+        {
+          "address": "0x06357161db7707285b7d6f3202730ee3e0747777",
+          "symbol": "SpaceCapy",
+          "bucket": "B",
+          "sub": null,
+          "maxChangePct": 597.86238214465
+        },
+        {
+          "address": "0x94d4cc4597c5074d7bee37a3ecdb034167587777",
+          "symbol": "WAJ",
+          "bucket": "B",
+          "sub": null,
+          "maxChangePct": 612.747835381924
+        },
+        {
+          "address": "0xa7fb28baeaf44d0dbd343a0668076add4a5c7777",
+          "symbol": "豆豆",
+          "bucket": "B",
+          "sub": null,
+          "maxChangePct": 1181.61361678196
+        },
+        {
+          "address": "0x91acc7cf552ca9b435c166bda41d81a3a2e37777",
+          "symbol": "goat",
+          "bucket": "B",
+          "sub": null,
+          "maxChangePct": 1155.1888849923
+        },
+        {
+          "address": "0x242f83567a1deca5b43205b89163062f24357777",
+          "symbol": "我羊你啊",
+          "bucket": "B",
+          "sub": null,
+          "maxChangePct": 856.387734916372
+        },
+        {
+          "address": "0xbd3ae345835ed2e668373bcddac595c9511b7777",
+          "symbol": "美绵绵祥绵绵善绵绵",
+          "bucket": "B",
+          "sub": null,
+          "maxChangePct": 926.038902449679
+        },
+        {
+          "address": "0xf15e27d17351a1817fef895e6675b6bab1b07777",
+          "symbol": "BRRRRR",
+          "bucket": "B",
+          "sub": null,
+          "maxChangePct": 1128.02184280818
+        },
+        {
+          "address": "0x3679d962fee8f06deeab175a0f760e522b3e7777",
+          "symbol": "我在北京",
+          "bucket": "B",
+          "sub": null,
+          "maxChangePct": 512.727055378896
+        },
+        {
+          "address": "0x47cc2f989849987855c8eacbb9c134ba51977777",
+          "symbol": "PIGGYBANK",
+          "bucket": "B",
+          "sub": null,
+          "maxChangePct": 730.295474367554
+        },
+        {
+          "address": "0x937f51b3761b85176f4317157d7b5111a3207777",
+          "symbol": "建",
+          "bucket": "B",
+          "sub": null,
+          "maxChangePct": 1083.90806988124
+        }
+      ]
+    },
+    {
       "arm": "high_hold_ma60_deep_fall",
       "label": "点位形态·买前1分钟均价深跌反抽",
       "category": "entry",
@@ -1569,346 +1923,6 @@
       ]
     },
     {
-      "arm": "mm_reg_act15s_overheated",
-      "label": "点位形态·临近买点成交过热",
-      "category": "entry",
-      "line": "actTotalBnb15s >= 3.9669B（买点前15s买+卖总成交额含最近10s；过高=临近买点成交过热/追高段；键缺席/非有限数 fail-open——激活=policy factorCheckArmActivate 显式列出才拦）",
-      "totalBlockedSignals": 311,
-      "soleSignals": 3,
-      "blockedTokens": 144,
-      "goldenBlockedSignals": 35,
-      "goldenBlockedTokens": 16,
-      "goldenSoleTokens": 0,
-      "goldenPrimaryTokens": 0,
-      "goldenTokenSharePct": 11.11,
-      "nonGoldenBlockedTokens": 128,
-      "nonGoldenProfileCoverage": 128,
-      "nonGoldenMaxChangeMedianPct": 169.42,
-      "nonGoldenMaxChangeMaxPct": 926.04,
-      "nonGoldenCategoryCounts": {
-        "wash": 43,
-        "quality": 31,
-        "normal": 33,
-        "low_quality": 10,
-        "high_mcap": 9,
-        "pump_dump": 2
-      },
-      "goldenExamples": [
-        {
-          "address": "0x92135af55eab002ea6c1542c6b9215659c637777",
-          "symbol": "橘宝",
-          "bucket": "B",
-          "sub": null,
-          "maxChangePct": 588.15689695013,
-          "pointType": "market_maker_regular_pit",
-          "legId": "buy_1_26",
-          "triggerNo": 1,
-          "value": "15s总成交额 4.854318701546977B",
-          "sole": false,
-          "primary": false
-        },
-        {
-          "address": "0x7221bc8bd0230c1c021e372320bc98f62ab57777",
-          "symbol": "嗅嗅",
-          "bucket": "B",
-          "sub": null,
-          "maxChangePct": 999.109489305888,
-          "pointType": "market_maker_regular_pit",
-          "legId": "buy_1_26",
-          "triggerNo": 3,
-          "value": "15s总成交额 12.049449349690008B",
-          "sole": false,
-          "primary": false
-        },
-        {
-          "address": "0xfa7fdffb86a2d22c135d69b568f0195154bc7777",
-          "symbol": "OI",
-          "bucket": "B",
-          "sub": null,
-          "maxChangePct": 546.068236713071,
-          "pointType": "market_maker_regular_pit",
-          "legId": "buy_1_26",
-          "triggerNo": 3,
-          "value": "15s总成交额 4.65796490170207B",
-          "sole": false,
-          "primary": false
-        },
-        {
-          "address": "0x43235d66062a28f8ead3c9d04b81f7b9f9f94444",
-          "symbol": "ZGOAT",
-          "bucket": "B",
-          "sub": null,
-          "maxChangePct": 1017.14919588863,
-          "pointType": "market_maker_regular_pit",
-          "legId": "buy_1_26",
-          "triggerNo": 2,
-          "value": "15s总成交额 5.568177743780311B",
-          "sole": false,
-          "primary": false
-        },
-        {
-          "address": "0xaf6c607cc11588837f56a43a39ffc7bdec9b7777",
-          "symbol": "ZERODAY",
-          "bucket": "B",
-          "sub": null,
-          "maxChangePct": 1081.30176347205,
-          "pointType": "market_maker_regular_pit",
-          "legId": "buy_1_26",
-          "triggerNo": 1,
-          "value": "15s总成交额 4.923528671200828B",
-          "sole": false,
-          "primary": false
-        },
-        {
-          "address": "0x4a49f968ab650c87adda2001f3cbe4df236b7777",
-          "symbol": "QUTA",
-          "bucket": "B",
-          "sub": null,
-          "maxChangePct": 659.036776811577,
-          "pointType": "market_maker_regular_pit",
-          "legId": "buy_1_26",
-          "triggerNo": 1,
-          "value": "15s总成交额 4.201252196197369B",
-          "sole": false,
-          "primary": false
-        },
-        {
-          "address": "0x2cb3259147c06e9a10d408e009875ad0cf5c7777",
-          "symbol": "回首羊",
-          "bucket": "B",
-          "sub": null,
-          "maxChangePct": 1109.81585663097,
-          "pointType": "market_maker_regular_pit",
-          "legId": "buy_1_26",
-          "triggerNo": 1,
-          "value": "15s总成交额 4.091987096297186B",
-          "sole": false,
-          "primary": false
-        },
-        {
-          "address": "0x06357161db7707285b7d6f3202730ee3e0747777",
-          "symbol": "SpaceCapy",
-          "bucket": "B",
-          "sub": null,
-          "maxChangePct": 597.86238214465,
-          "pointType": "market_maker_regular_pit",
-          "legId": "buy_1_26",
-          "triggerNo": 1,
-          "value": "15s总成交额 6.080553960913106B",
-          "sole": false,
-          "primary": false
-        },
-        {
-          "address": "0x94d4cc4597c5074d7bee37a3ecdb034167587777",
-          "symbol": "WAJ",
-          "bucket": "B",
-          "sub": null,
-          "maxChangePct": 612.747835381924,
-          "pointType": "market_maker_regular_pit",
-          "legId": "buy_1_26",
-          "triggerNo": 3,
-          "value": "15s总成交额 6.7857347433009325B",
-          "sole": false,
-          "primary": false
-        },
-        {
-          "address": "0x94d4cc4597c5074d7bee37a3ecdb034167587777",
-          "symbol": "WAJ",
-          "bucket": "B",
-          "sub": null,
-          "maxChangePct": 612.747835381924,
-          "pointType": "market_maker_regular_pit",
-          "legId": "buy_1_26",
-          "triggerNo": 1,
-          "value": "15s总成交额 5.277875133819206B",
-          "sole": false,
-          "primary": false
-        },
-        {
-          "address": "0x06357161db7707285b7d6f3202730ee3e0747777",
-          "symbol": "SpaceCapy",
-          "bucket": "B",
-          "sub": null,
-          "maxChangePct": 597.86238214465,
-          "pointType": "market_maker_regular_pit",
-          "legId": "buy_1_26",
-          "triggerNo": 2,
-          "value": "15s总成交额 8.721837921561251B",
-          "sole": false,
-          "primary": false
-        },
-        {
-          "address": "0xa7fb28baeaf44d0dbd343a0668076add4a5c7777",
-          "symbol": "豆豆",
-          "bucket": "B",
-          "sub": null,
-          "maxChangePct": 1181.61361678196,
-          "pointType": "market_maker_regular_pit",
-          "legId": "buy_1_26",
-          "triggerNo": 3,
-          "value": "15s总成交额 13.072571359230045B",
-          "sole": false,
-          "primary": false
-        }
-      ],
-      "topValues": [
-        {
-          "value": "15s总成交额 6.338883389317461B",
-          "n": 1
-        },
-        {
-          "value": "15s总成交额 4.960439111963741B",
-          "n": 1
-        },
-        {
-          "value": "15s总成交额 4.854318701546977B",
-          "n": 1
-        },
-        {
-          "value": "15s总成交额 8.358483936412966B",
-          "n": 1
-        },
-        {
-          "value": "15s总成交额 12.049449349690008B",
-          "n": 1
-        },
-        {
-          "value": "15s总成交额 6.296662844760711B",
-          "n": 1
-        },
-        {
-          "value": "15s总成交额 5.253518912915828B",
-          "n": 1
-        },
-        {
-          "value": "15s总成交额 5.165580294165118B",
-          "n": 1
-        },
-        {
-          "value": "15s总成交额 12.905195468518594B",
-          "n": 1
-        },
-        {
-          "value": "15s总成交额 4.65796490170207B",
-          "n": 1
-        }
-      ],
-      "goldenTokens": [
-        {
-          "address": "0x92135af55eab002ea6c1542c6b9215659c637777",
-          "symbol": "橘宝",
-          "bucket": "B",
-          "sub": null,
-          "maxChangePct": 588.15689695013
-        },
-        {
-          "address": "0x7221bc8bd0230c1c021e372320bc98f62ab57777",
-          "symbol": "嗅嗅",
-          "bucket": "B",
-          "sub": null,
-          "maxChangePct": 999.109489305888
-        },
-        {
-          "address": "0xfa7fdffb86a2d22c135d69b568f0195154bc7777",
-          "symbol": "OI",
-          "bucket": "B",
-          "sub": null,
-          "maxChangePct": 546.068236713071
-        },
-        {
-          "address": "0x43235d66062a28f8ead3c9d04b81f7b9f9f94444",
-          "symbol": "ZGOAT",
-          "bucket": "B",
-          "sub": null,
-          "maxChangePct": 1017.14919588863
-        },
-        {
-          "address": "0xaf6c607cc11588837f56a43a39ffc7bdec9b7777",
-          "symbol": "ZERODAY",
-          "bucket": "B",
-          "sub": null,
-          "maxChangePct": 1081.30176347205
-        },
-        {
-          "address": "0x4a49f968ab650c87adda2001f3cbe4df236b7777",
-          "symbol": "QUTA",
-          "bucket": "B",
-          "sub": null,
-          "maxChangePct": 659.036776811577
-        },
-        {
-          "address": "0x2cb3259147c06e9a10d408e009875ad0cf5c7777",
-          "symbol": "回首羊",
-          "bucket": "B",
-          "sub": null,
-          "maxChangePct": 1109.81585663097
-        },
-        {
-          "address": "0x06357161db7707285b7d6f3202730ee3e0747777",
-          "symbol": "SpaceCapy",
-          "bucket": "B",
-          "sub": null,
-          "maxChangePct": 597.86238214465
-        },
-        {
-          "address": "0x94d4cc4597c5074d7bee37a3ecdb034167587777",
-          "symbol": "WAJ",
-          "bucket": "B",
-          "sub": null,
-          "maxChangePct": 612.747835381924
-        },
-        {
-          "address": "0xa7fb28baeaf44d0dbd343a0668076add4a5c7777",
-          "symbol": "豆豆",
-          "bucket": "B",
-          "sub": null,
-          "maxChangePct": 1181.61361678196
-        },
-        {
-          "address": "0x91acc7cf552ca9b435c166bda41d81a3a2e37777",
-          "symbol": "goat",
-          "bucket": "B",
-          "sub": null,
-          "maxChangePct": 1155.1888849923
-        },
-        {
-          "address": "0x242f83567a1deca5b43205b89163062f24357777",
-          "symbol": "我羊你啊",
-          "bucket": "B",
-          "sub": null,
-          "maxChangePct": 856.387734916372
-        },
-        {
-          "address": "0xf15e27d17351a1817fef895e6675b6bab1b07777",
-          "symbol": "BRRRRR",
-          "bucket": "B",
-          "sub": null,
-          "maxChangePct": 1128.02184280818
-        },
-        {
-          "address": "0x3679d962fee8f06deeab175a0f760e522b3e7777",
-          "symbol": "我在北京",
-          "bucket": "B",
-          "sub": null,
-          "maxChangePct": 512.727055378896
-        },
-        {
-          "address": "0x47cc2f989849987855c8eacbb9c134ba51977777",
-          "symbol": "PIGGYBANK",
-          "bucket": "B",
-          "sub": null,
-          "maxChangePct": 730.295474367554
-        },
-        {
-          "address": "0x937f51b3761b85176f4317157d7b5111a3207777",
-          "symbol": "建",
-          "bucket": "B",
-          "sub": null,
-          "maxChangePct": 1083.90806988124
-        }
-      ]
-    },
-    {
       "arm": "high_hold_act90_heavy",
       "label": "点位形态·90秒成交额高位放量后降温",
       "category": "entry",
@@ -2242,6 +2256,339 @@
           "bucket": "B",
           "sub": null,
           "maxChangePct": 1364.51997248103
+        }
+      ]
+    },
+    {
+      "arm": "mm_reg_blk_net_buy_weak",
+      "label": "卖压出货·最近9秒净买不占优",
+      "category": "dumping",
+      "line": "blkNetBuyRatioPct <= 50.59%（最近20块≈9s (Σ买−Σ卖)/(Σ买+Σ卖)×100；净买未明显压过卖盘=做市台阶缺净买接力；键缺席/非有限数 fail-open——激活=policy factorCheckArmActivate 显式列出才拦）",
+      "totalBlockedSignals": 226,
+      "soleSignals": 2,
+      "blockedTokens": 130,
+      "goldenBlockedSignals": 23,
+      "goldenBlockedTokens": 15,
+      "goldenSoleTokens": 0,
+      "goldenPrimaryTokens": 1,
+      "goldenTokenSharePct": 11.54,
+      "nonGoldenBlockedTokens": 115,
+      "nonGoldenProfileCoverage": 115,
+      "nonGoldenMaxChangeMedianPct": 168.598765583938,
+      "nonGoldenMaxChangeMaxPct": 863.12,
+      "nonGoldenCategoryCounts": {
+        "quality": 28,
+        "normal": 31,
+        "wash": 40,
+        "low_quality": 9,
+        "pump_dump": 2,
+        "high_mcap": 5
+      },
+      "goldenExamples": [
+        {
+          "address": "0x92135af55eab002ea6c1542c6b9215659c637777",
+          "symbol": "橘宝",
+          "bucket": "B",
+          "sub": null,
+          "maxChangePct": 588.15689695013,
+          "pointType": "market_maker_regular_pit",
+          "legId": "buy_1_26",
+          "triggerNo": 1,
+          "value": "块窗净买占比 33.23%",
+          "sole": false,
+          "primary": false
+        },
+        {
+          "address": "0x7221bc8bd0230c1c021e372320bc98f62ab57777",
+          "symbol": "嗅嗅",
+          "bucket": "B",
+          "sub": null,
+          "maxChangePct": 999.109489305888,
+          "pointType": "market_maker_regular_pit",
+          "legId": "buy_1_26",
+          "triggerNo": 3,
+          "value": "块窗净买占比 40.72%",
+          "sole": false,
+          "primary": false
+        },
+        {
+          "address": "0x242f83567a1deca5b43205b89163062f24357777",
+          "symbol": "我羊你啊",
+          "bucket": "B",
+          "sub": null,
+          "maxChangePct": 856.387734916372,
+          "pointType": "market_maker_regular_pit",
+          "legId": "buy_1_26",
+          "triggerNo": 3,
+          "value": "块窗净买占比 40.59%",
+          "sole": false,
+          "primary": false
+        },
+        {
+          "address": "0x4a49f968ab650c87adda2001f3cbe4df236b7777",
+          "symbol": "QUTA",
+          "bucket": "B",
+          "sub": null,
+          "maxChangePct": 659.036776811577,
+          "pointType": "market_maker_regular_pit",
+          "legId": "buy_1_26",
+          "triggerNo": 1,
+          "value": "块窗净买占比 40.34%",
+          "sole": false,
+          "primary": false
+        },
+        {
+          "address": "0x94d4cc4597c5074d7bee37a3ecdb034167587777",
+          "symbol": "WAJ",
+          "bucket": "B",
+          "sub": null,
+          "maxChangePct": 612.747835381924,
+          "pointType": "market_maker_regular_pit",
+          "legId": "buy_1_26",
+          "triggerNo": 3,
+          "value": "块窗净买占比 39.86%",
+          "sole": false,
+          "primary": true
+        },
+        {
+          "address": "0xa7fb28baeaf44d0dbd343a0668076add4a5c7777",
+          "symbol": "豆豆",
+          "bucket": "B",
+          "sub": null,
+          "maxChangePct": 1181.61361678196,
+          "pointType": "market_maker_regular_pit",
+          "legId": "buy_1_26",
+          "triggerNo": 3,
+          "value": "块窗净买占比 37.04%",
+          "sole": false,
+          "primary": false
+        },
+        {
+          "address": "0x91acc7cf552ca9b435c166bda41d81a3a2e37777",
+          "symbol": "goat",
+          "bucket": "B",
+          "sub": null,
+          "maxChangePct": 1155.1888849923,
+          "pointType": "market_maker_regular_pit",
+          "legId": "buy_1_26",
+          "triggerNo": 1,
+          "value": "块窗净买占比 -25.41%",
+          "sole": false,
+          "primary": false
+        },
+        {
+          "address": "0x4a49f968ab650c87adda2001f3cbe4df236b7777",
+          "symbol": "QUTA",
+          "bucket": "B",
+          "sub": null,
+          "maxChangePct": 659.036776811577,
+          "pointType": "market_maker_regular_pit",
+          "legId": "buy_1_26",
+          "triggerNo": 2,
+          "value": "块窗净买占比 25.45%",
+          "sole": false,
+          "primary": false
+        },
+        {
+          "address": "0x242f83567a1deca5b43205b89163062f24357777",
+          "symbol": "我羊你啊",
+          "bucket": "B",
+          "sub": null,
+          "maxChangePct": 856.387734916372,
+          "pointType": "market_maker_regular_pit",
+          "legId": "buy_1_26",
+          "triggerNo": 1,
+          "value": "块窗净买占比 39.87%",
+          "sole": false,
+          "primary": false
+        },
+        {
+          "address": "0xbd3ae345835ed2e668373bcddac595c9511b7777",
+          "symbol": "美绵绵祥绵绵善绵绵",
+          "bucket": "B",
+          "sub": null,
+          "maxChangePct": 926.038902449679,
+          "pointType": "market_maker_regular_pit",
+          "legId": "buy_1_26",
+          "triggerNo": 1,
+          "value": "块窗净买占比 48.7%",
+          "sole": false,
+          "primary": false
+        },
+        {
+          "address": "0x242f83567a1deca5b43205b89163062f24357777",
+          "symbol": "我羊你啊",
+          "bucket": "B",
+          "sub": null,
+          "maxChangePct": 856.387734916372,
+          "pointType": "market_maker_regular_pit",
+          "legId": "buy_1_26",
+          "triggerNo": 2,
+          "value": "块窗净买占比 33.27%",
+          "sole": false,
+          "primary": false
+        },
+        {
+          "address": "0x7221bc8bd0230c1c021e372320bc98f62ab57777",
+          "symbol": "嗅嗅",
+          "bucket": "B",
+          "sub": null,
+          "maxChangePct": 999.109489305888,
+          "pointType": "market_maker_regular_pit",
+          "legId": "buy_1_26",
+          "triggerNo": 2,
+          "value": "块窗净买占比 50.39%",
+          "sole": false,
+          "primary": false
+        }
+      ],
+      "topValues": [
+        {
+          "value": "块窗净买占比 40.89%",
+          "n": 2
+        },
+        {
+          "value": "块窗净买占比 39.87%",
+          "n": 2
+        },
+        {
+          "value": "块窗净买占比 41.84%",
+          "n": 1
+        },
+        {
+          "value": "块窗净买占比 33.23%",
+          "n": 1
+        },
+        {
+          "value": "块窗净买占比 12.9%",
+          "n": 1
+        },
+        {
+          "value": "块窗净买占比 40.72%",
+          "n": 1
+        },
+        {
+          "value": "块窗净买占比 -29.66%",
+          "n": 1
+        },
+        {
+          "value": "块窗净买占比 40.59%",
+          "n": 1
+        },
+        {
+          "value": "块窗净买占比 48.6%",
+          "n": 1
+        },
+        {
+          "value": "块窗净买占比 33.82%",
+          "n": 1
+        }
+      ],
+      "goldenTokens": [
+        {
+          "address": "0x92135af55eab002ea6c1542c6b9215659c637777",
+          "symbol": "橘宝",
+          "bucket": "B",
+          "sub": null,
+          "maxChangePct": 588.15689695013
+        },
+        {
+          "address": "0x7221bc8bd0230c1c021e372320bc98f62ab57777",
+          "symbol": "嗅嗅",
+          "bucket": "B",
+          "sub": null,
+          "maxChangePct": 999.109489305888
+        },
+        {
+          "address": "0x242f83567a1deca5b43205b89163062f24357777",
+          "symbol": "我羊你啊",
+          "bucket": "B",
+          "sub": null,
+          "maxChangePct": 856.387734916372
+        },
+        {
+          "address": "0x4a49f968ab650c87adda2001f3cbe4df236b7777",
+          "symbol": "QUTA",
+          "bucket": "B",
+          "sub": null,
+          "maxChangePct": 659.036776811577
+        },
+        {
+          "address": "0x94d4cc4597c5074d7bee37a3ecdb034167587777",
+          "symbol": "WAJ",
+          "bucket": "B",
+          "sub": null,
+          "maxChangePct": 612.747835381924
+        },
+        {
+          "address": "0xa7fb28baeaf44d0dbd343a0668076add4a5c7777",
+          "symbol": "豆豆",
+          "bucket": "B",
+          "sub": null,
+          "maxChangePct": 1181.61361678196
+        },
+        {
+          "address": "0x91acc7cf552ca9b435c166bda41d81a3a2e37777",
+          "symbol": "goat",
+          "bucket": "B",
+          "sub": null,
+          "maxChangePct": 1155.1888849923
+        },
+        {
+          "address": "0xbd3ae345835ed2e668373bcddac595c9511b7777",
+          "symbol": "美绵绵祥绵绵善绵绵",
+          "bucket": "B",
+          "sub": null,
+          "maxChangePct": 926.038902449679
+        },
+        {
+          "address": "0x3679d962fee8f06deeab175a0f760e522b3e7777",
+          "symbol": "我在北京",
+          "bucket": "B",
+          "sub": null,
+          "maxChangePct": 512.727055378896
+        },
+        {
+          "address": "0x06357161db7707285b7d6f3202730ee3e0747777",
+          "symbol": "SpaceCapy",
+          "bucket": "B",
+          "sub": null,
+          "maxChangePct": 597.86238214465
+        },
+        {
+          "address": "0xf15e27d17351a1817fef895e6675b6bab1b07777",
+          "symbol": "BRRRRR",
+          "bucket": "B",
+          "sub": null,
+          "maxChangePct": 1128.02184280818
+        },
+        {
+          "address": "0x43235d66062a28f8ead3c9d04b81f7b9f9f94444",
+          "symbol": "ZGOAT",
+          "bucket": "B",
+          "sub": null,
+          "maxChangePct": 1017.14919588863
+        },
+        {
+          "address": "0x47cc2f989849987855c8eacbb9c134ba51977777",
+          "symbol": "PIGGYBANK",
+          "bucket": "B",
+          "sub": null,
+          "maxChangePct": 730.295474367554
+        },
+        {
+          "address": "0x937f51b3761b85176f4317157d7b5111a3207777",
+          "symbol": "建",
+          "bucket": "B",
+          "sub": null,
+          "maxChangePct": 1083.90806988124
+        },
+        {
+          "address": "0x77e59957efa4509639726bc7c4865994fbc57777",
+          "symbol": "Capybara",
+          "bucket": "B",
+          "sub": null,
+          "maxChangePct": 869.430010522403
         }
       ]
     },
@@ -2901,57 +3248,31 @@
       ]
     },
     {
-      "arm": "mm_reg_blk_net_buy_weak",
-      "label": "卖压出货·最近9秒净买不占优",
-      "category": "dumping",
-      "line": "blkNetBuyRatioPct <= 50.59%（最近20块≈9s (Σ买−Σ卖)/(Σ买+Σ卖)×100；净买未明显压过卖盘=做市台阶缺净买接力；键缺席/非有限数 fail-open——激活=policy factorCheckArmActivate 显式列出才拦）",
-      "totalBlockedSignals": 226,
+      "arm": "mm_holder_recent4_weak",
+      "label": "参与结构·最近4块持有者上涨步数不足",
+      "category": "participation",
+      "line": "holderTrendRecent4RiseCount < 3（最近 4 次块间变更中持币数严格上涨步数 ≤2=最近 4 块上涨不足 3 步；不足 5 个块点 / 键缺席 / 非有限数 fail-open——激活=policy factorCheckArmActivate，仅普通做市币）",
+      "totalBlockedSignals": 152,
       "soleSignals": 2,
-      "blockedTokens": 130,
-      "goldenBlockedSignals": 21,
+      "blockedTokens": 110,
+      "goldenBlockedSignals": 15,
       "goldenBlockedTokens": 13,
       "goldenSoleTokens": 0,
-      "goldenPrimaryTokens": 1,
-      "goldenTokenSharePct": 10,
-      "nonGoldenBlockedTokens": 117,
-      "nonGoldenProfileCoverage": 117,
-      "nonGoldenMaxChangeMedianPct": 169.02084536567,
-      "nonGoldenMaxChangeMaxPct": 926.04,
+      "goldenPrimaryTokens": 0,
+      "goldenTokenSharePct": 11.82,
+      "nonGoldenBlockedTokens": 97,
+      "nonGoldenProfileCoverage": 97,
+      "nonGoldenMaxChangeMedianPct": 161.295446241908,
+      "nonGoldenMaxChangeMaxPct": 863.12,
       "nonGoldenCategoryCounts": {
-        "quality": 28,
-        "normal": 31,
-        "wash": 40,
-        "low_quality": 9,
+        "normal": 33,
+        "quality": 25,
+        "wash": 29,
+        "low_quality": 5,
         "pump_dump": 2,
-        "high_mcap": 7
+        "high_mcap": 3
       },
       "goldenExamples": [
-        {
-          "address": "0x92135af55eab002ea6c1542c6b9215659c637777",
-          "symbol": "橘宝",
-          "bucket": "B",
-          "sub": null,
-          "maxChangePct": 588.15689695013,
-          "pointType": "market_maker_regular_pit",
-          "legId": "buy_1_26",
-          "triggerNo": 1,
-          "value": "块窗净买占比 33.23%",
-          "sole": false,
-          "primary": false
-        },
-        {
-          "address": "0x7221bc8bd0230c1c021e372320bc98f62ab57777",
-          "symbol": "嗅嗅",
-          "bucket": "B",
-          "sub": null,
-          "maxChangePct": 999.109489305888,
-          "pointType": "market_maker_regular_pit",
-          "legId": "buy_1_26",
-          "triggerNo": 3,
-          "value": "块窗净买占比 40.72%",
-          "sole": false,
-          "primary": false
-        },
         {
           "address": "0x242f83567a1deca5b43205b89163062f24357777",
           "symbol": "我羊你啊",
@@ -2961,20 +3282,7 @@
           "pointType": "market_maker_regular_pit",
           "legId": "buy_1_26",
           "triggerNo": 3,
-          "value": "块窗净买占比 40.59%",
-          "sole": false,
-          "primary": false
-        },
-        {
-          "address": "0x4a49f968ab650c87adda2001f3cbe4df236b7777",
-          "symbol": "QUTA",
-          "bucket": "B",
-          "sub": null,
-          "maxChangePct": 659.036776811577,
-          "pointType": "market_maker_regular_pit",
-          "legId": "buy_1_26",
-          "triggerNo": 1,
-          "value": "块窗净买占比 40.34%",
+          "value": "最近4块上涨步数 2/4",
           "sole": false,
           "primary": false
         },
@@ -2986,10 +3294,10 @@
           "maxChangePct": 612.747835381924,
           "pointType": "market_maker_regular_pit",
           "legId": "buy_1_26",
-          "triggerNo": 3,
-          "value": "块窗净买占比 39.86%",
+          "triggerNo": 1,
+          "value": "最近4块上涨步数 2/4",
           "sole": false,
-          "primary": true
+          "primary": false
         },
         {
           "address": "0xa7fb28baeaf44d0dbd343a0668076add4a5c7777",
@@ -3000,7 +3308,7 @@
           "pointType": "market_maker_regular_pit",
           "legId": "buy_1_26",
           "triggerNo": 3,
-          "value": "块窗净买占比 37.04%",
+          "value": "最近4块上涨步数 2/4",
           "sole": false,
           "primary": false
         },
@@ -3013,7 +3321,7 @@
           "pointType": "market_maker_regular_pit",
           "legId": "buy_1_26",
           "triggerNo": 1,
-          "value": "块窗净买占比 -25.41%",
+          "value": "最近4块上涨步数 1/4",
           "sole": false,
           "primary": false
         },
@@ -3026,46 +3334,20 @@
           "pointType": "market_maker_regular_pit",
           "legId": "buy_1_26",
           "triggerNo": 2,
-          "value": "块窗净买占比 25.45%",
+          "value": "最近4块上涨步数 0/4",
           "sole": false,
           "primary": false
         },
         {
-          "address": "0x242f83567a1deca5b43205b89163062f24357777",
-          "symbol": "我羊你啊",
+          "address": "0xbd3ae345835ed2e668373bcddac595c9511b7777",
+          "symbol": "美绵绵祥绵绵善绵绵",
           "bucket": "B",
           "sub": null,
-          "maxChangePct": 856.387734916372,
+          "maxChangePct": 926.038902449679,
           "pointType": "market_maker_regular_pit",
           "legId": "buy_1_26",
           "triggerNo": 1,
-          "value": "块窗净买占比 39.87%",
-          "sole": false,
-          "primary": false
-        },
-        {
-          "address": "0x242f83567a1deca5b43205b89163062f24357777",
-          "symbol": "我羊你啊",
-          "bucket": "B",
-          "sub": null,
-          "maxChangePct": 856.387734916372,
-          "pointType": "market_maker_regular_pit",
-          "legId": "buy_1_26",
-          "triggerNo": 2,
-          "value": "块窗净买占比 33.27%",
-          "sole": false,
-          "primary": false
-        },
-        {
-          "address": "0x7221bc8bd0230c1c021e372320bc98f62ab57777",
-          "symbol": "嗅嗅",
-          "bucket": "B",
-          "sub": null,
-          "maxChangePct": 999.109489305888,
-          "pointType": "market_maker_regular_pit",
-          "legId": "buy_1_26",
-          "triggerNo": 2,
-          "value": "块窗净买占比 50.39%",
+          "value": "最近4块上涨步数 2/4",
           "sole": false,
           "primary": false
         },
@@ -3078,81 +3360,97 @@
           "pointType": "market_maker_regular_pit",
           "legId": "buy_1_26",
           "triggerNo": 2,
-          "value": "块窗净买占比 -53.11%",
+          "value": "最近4块上涨步数 0/4",
+          "sole": false,
+          "primary": false
+        },
+        {
+          "address": "0x47cc2f989849987855c8eacbb9c134ba51977777",
+          "symbol": "PIGGYBANK",
+          "bucket": "B",
+          "sub": null,
+          "maxChangePct": 730.295474367554,
+          "pointType": "market_maker_regular_pit",
+          "legId": "buy_1_26",
+          "triggerNo": 2,
+          "value": "最近4块上涨步数 1/4",
+          "sole": false,
+          "primary": false
+        },
+        {
+          "address": "0xf15e27d17351a1817fef895e6675b6bab1b07777",
+          "symbol": "BRRRRR",
+          "bucket": "B",
+          "sub": null,
+          "maxChangePct": 1128.02184280818,
+          "pointType": "market_maker_regular_pit",
+          "legId": "buy_1_26",
+          "triggerNo": 2,
+          "value": "最近4块上涨步数 1/4",
+          "sole": false,
+          "primary": false
+        },
+        {
+          "address": "0x43235d66062a28f8ead3c9d04b81f7b9f9f94444",
+          "symbol": "ZGOAT",
+          "bucket": "B",
+          "sub": null,
+          "maxChangePct": 1017.14919588863,
+          "pointType": "market_maker_regular_pit",
+          "legId": "buy_1_26",
+          "triggerNo": 3,
+          "value": "最近4块上涨步数 1/4",
+          "sole": false,
+          "primary": false
+        },
+        {
+          "address": "0x3679d962fee8f06deeab175a0f760e522b3e7777",
+          "symbol": "我在北京",
+          "bucket": "B",
+          "sub": null,
+          "maxChangePct": 512.727055378896,
+          "pointType": "market_maker_regular_pit",
+          "legId": "buy_1_26",
+          "triggerNo": 1,
+          "value": "最近4块上涨步数 1/4",
+          "sole": false,
+          "primary": false
+        },
+        {
+          "address": "0x3679d962fee8f06deeab175a0f760e522b3e7777",
+          "symbol": "我在北京",
+          "bucket": "B",
+          "sub": null,
+          "maxChangePct": 512.727055378896,
+          "pointType": "market_maker_regular_pit",
+          "legId": "buy_1_26",
+          "triggerNo": 3,
+          "value": "最近4块上涨步数 2/4",
           "sole": false,
           "primary": false
         }
       ],
       "topValues": [
         {
-          "value": "块窗净买占比 40.89%",
-          "n": 2
+          "value": "最近4块上涨步数 2/4",
+          "n": 83
         },
         {
-          "value": "块窗净买占比 39.87%",
-          "n": 2
+          "value": "最近4块上涨步数 1/4",
+          "n": 54
         },
         {
-          "value": "块窗净买占比 41.84%",
-          "n": 1
-        },
-        {
-          "value": "块窗净买占比 33.23%",
-          "n": 1
-        },
-        {
-          "value": "块窗净买占比 12.9%",
-          "n": 1
-        },
-        {
-          "value": "块窗净买占比 40.72%",
-          "n": 1
-        },
-        {
-          "value": "块窗净买占比 -29.66%",
-          "n": 1
-        },
-        {
-          "value": "块窗净买占比 40.59%",
-          "n": 1
-        },
-        {
-          "value": "块窗净买占比 48.6%",
-          "n": 1
-        },
-        {
-          "value": "块窗净买占比 33.82%",
-          "n": 1
+          "value": "最近4块上涨步数 0/4",
+          "n": 15
         }
       ],
       "goldenTokens": [
-        {
-          "address": "0x92135af55eab002ea6c1542c6b9215659c637777",
-          "symbol": "橘宝",
-          "bucket": "B",
-          "sub": null,
-          "maxChangePct": 588.15689695013
-        },
-        {
-          "address": "0x7221bc8bd0230c1c021e372320bc98f62ab57777",
-          "symbol": "嗅嗅",
-          "bucket": "B",
-          "sub": null,
-          "maxChangePct": 999.109489305888
-        },
         {
           "address": "0x242f83567a1deca5b43205b89163062f24357777",
           "symbol": "我羊你啊",
           "bucket": "B",
           "sub": null,
           "maxChangePct": 856.387734916372
-        },
-        {
-          "address": "0x4a49f968ab650c87adda2001f3cbe4df236b7777",
-          "symbol": "QUTA",
-          "bucket": "B",
-          "sub": null,
-          "maxChangePct": 659.036776811577
         },
         {
           "address": "0x94d4cc4597c5074d7bee37a3ecdb034167587777",
@@ -3176,6 +3474,20 @@
           "maxChangePct": 1155.1888849923
         },
         {
+          "address": "0x4a49f968ab650c87adda2001f3cbe4df236b7777",
+          "symbol": "QUTA",
+          "bucket": "B",
+          "sub": null,
+          "maxChangePct": 659.036776811577
+        },
+        {
+          "address": "0xbd3ae345835ed2e668373bcddac595c9511b7777",
+          "symbol": "美绵绵祥绵绵善绵绵",
+          "bucket": "B",
+          "sub": null,
+          "maxChangePct": 926.038902449679
+        },
+        {
           "address": "0x3679d962fee8f06deeab175a0f760e522b3e7777",
           "symbol": "我在北京",
           "bucket": "B",
@@ -3183,11 +3495,11 @@
           "maxChangePct": 512.727055378896
         },
         {
-          "address": "0x06357161db7707285b7d6f3202730ee3e0747777",
-          "symbol": "SpaceCapy",
+          "address": "0x47cc2f989849987855c8eacbb9c134ba51977777",
+          "symbol": "PIGGYBANK",
           "bucket": "B",
           "sub": null,
-          "maxChangePct": 597.86238214465
+          "maxChangePct": 730.295474367554
         },
         {
           "address": "0xf15e27d17351a1817fef895e6675b6bab1b07777",
@@ -3204,11 +3516,18 @@
           "maxChangePct": 1017.14919588863
         },
         {
-          "address": "0x47cc2f989849987855c8eacbb9c134ba51977777",
-          "symbol": "PIGGYBANK",
+          "address": "0x77e59957efa4509639726bc7c4865994fbc57777",
+          "symbol": "Capybara",
           "bucket": "B",
           "sub": null,
-          "maxChangePct": 730.295474367554
+          "maxChangePct": 869.430010522403
+        },
+        {
+          "address": "0x7221bc8bd0230c1c021e372320bc98f62ab57777",
+          "symbol": "嗅嗅",
+          "bucket": "B",
+          "sub": null,
+          "maxChangePct": 999.109489305888
         },
         {
           "address": "0x937f51b3761b85176f4317157d7b5111a3207777",
@@ -3833,283 +4152,6 @@
       ]
     },
     {
-      "arm": "mm_holder_recent4_weak",
-      "label": "参与结构·最近4块持有者上涨步数不足",
-      "category": "participation",
-      "line": "holderTrendRecent4RiseCount < 3（最近 4 次块间变更中持币数严格上涨步数 ≤2=最近 4 块上涨不足 3 步；不足 5 个块点 / 键缺席 / 非有限数 fail-open——激活=policy factorCheckArmActivate，仅普通做市币）",
-      "totalBlockedSignals": 152,
-      "soleSignals": 2,
-      "blockedTokens": 110,
-      "goldenBlockedSignals": 13,
-      "goldenBlockedTokens": 11,
-      "goldenSoleTokens": 0,
-      "goldenPrimaryTokens": 0,
-      "goldenTokenSharePct": 10,
-      "nonGoldenBlockedTokens": 99,
-      "nonGoldenProfileCoverage": 99,
-      "nonGoldenMaxChangeMedianPct": 167.444938908912,
-      "nonGoldenMaxChangeMaxPct": 926.04,
-      "nonGoldenCategoryCounts": {
-        "normal": 33,
-        "quality": 25,
-        "wash": 29,
-        "low_quality": 5,
-        "pump_dump": 2,
-        "high_mcap": 5
-      },
-      "goldenExamples": [
-        {
-          "address": "0x242f83567a1deca5b43205b89163062f24357777",
-          "symbol": "我羊你啊",
-          "bucket": "B",
-          "sub": null,
-          "maxChangePct": 856.387734916372,
-          "pointType": "market_maker_regular_pit",
-          "legId": "buy_1_26",
-          "triggerNo": 3,
-          "value": "最近4块上涨步数 2/4",
-          "sole": false,
-          "primary": false
-        },
-        {
-          "address": "0x94d4cc4597c5074d7bee37a3ecdb034167587777",
-          "symbol": "WAJ",
-          "bucket": "B",
-          "sub": null,
-          "maxChangePct": 612.747835381924,
-          "pointType": "market_maker_regular_pit",
-          "legId": "buy_1_26",
-          "triggerNo": 1,
-          "value": "最近4块上涨步数 2/4",
-          "sole": false,
-          "primary": false
-        },
-        {
-          "address": "0xa7fb28baeaf44d0dbd343a0668076add4a5c7777",
-          "symbol": "豆豆",
-          "bucket": "B",
-          "sub": null,
-          "maxChangePct": 1181.61361678196,
-          "pointType": "market_maker_regular_pit",
-          "legId": "buy_1_26",
-          "triggerNo": 3,
-          "value": "最近4块上涨步数 2/4",
-          "sole": false,
-          "primary": false
-        },
-        {
-          "address": "0x91acc7cf552ca9b435c166bda41d81a3a2e37777",
-          "symbol": "goat",
-          "bucket": "B",
-          "sub": null,
-          "maxChangePct": 1155.1888849923,
-          "pointType": "market_maker_regular_pit",
-          "legId": "buy_1_26",
-          "triggerNo": 1,
-          "value": "最近4块上涨步数 1/4",
-          "sole": false,
-          "primary": false
-        },
-        {
-          "address": "0x4a49f968ab650c87adda2001f3cbe4df236b7777",
-          "symbol": "QUTA",
-          "bucket": "B",
-          "sub": null,
-          "maxChangePct": 659.036776811577,
-          "pointType": "market_maker_regular_pit",
-          "legId": "buy_1_26",
-          "triggerNo": 2,
-          "value": "最近4块上涨步数 0/4",
-          "sole": false,
-          "primary": false
-        },
-        {
-          "address": "0x3679d962fee8f06deeab175a0f760e522b3e7777",
-          "symbol": "我在北京",
-          "bucket": "B",
-          "sub": null,
-          "maxChangePct": 512.727055378896,
-          "pointType": "market_maker_regular_pit",
-          "legId": "buy_1_26",
-          "triggerNo": 2,
-          "value": "最近4块上涨步数 0/4",
-          "sole": false,
-          "primary": false
-        },
-        {
-          "address": "0x47cc2f989849987855c8eacbb9c134ba51977777",
-          "symbol": "PIGGYBANK",
-          "bucket": "B",
-          "sub": null,
-          "maxChangePct": 730.295474367554,
-          "pointType": "market_maker_regular_pit",
-          "legId": "buy_1_26",
-          "triggerNo": 2,
-          "value": "最近4块上涨步数 1/4",
-          "sole": false,
-          "primary": false
-        },
-        {
-          "address": "0xf15e27d17351a1817fef895e6675b6bab1b07777",
-          "symbol": "BRRRRR",
-          "bucket": "B",
-          "sub": null,
-          "maxChangePct": 1128.02184280818,
-          "pointType": "market_maker_regular_pit",
-          "legId": "buy_1_26",
-          "triggerNo": 2,
-          "value": "最近4块上涨步数 1/4",
-          "sole": false,
-          "primary": false
-        },
-        {
-          "address": "0x43235d66062a28f8ead3c9d04b81f7b9f9f94444",
-          "symbol": "ZGOAT",
-          "bucket": "B",
-          "sub": null,
-          "maxChangePct": 1017.14919588863,
-          "pointType": "market_maker_regular_pit",
-          "legId": "buy_1_26",
-          "triggerNo": 3,
-          "value": "最近4块上涨步数 1/4",
-          "sole": false,
-          "primary": false
-        },
-        {
-          "address": "0x3679d962fee8f06deeab175a0f760e522b3e7777",
-          "symbol": "我在北京",
-          "bucket": "B",
-          "sub": null,
-          "maxChangePct": 512.727055378896,
-          "pointType": "market_maker_regular_pit",
-          "legId": "buy_1_26",
-          "triggerNo": 1,
-          "value": "最近4块上涨步数 1/4",
-          "sole": false,
-          "primary": false
-        },
-        {
-          "address": "0x3679d962fee8f06deeab175a0f760e522b3e7777",
-          "symbol": "我在北京",
-          "bucket": "B",
-          "sub": null,
-          "maxChangePct": 512.727055378896,
-          "pointType": "market_maker_regular_pit",
-          "legId": "buy_1_26",
-          "triggerNo": 3,
-          "value": "最近4块上涨步数 2/4",
-          "sole": false,
-          "primary": false
-        },
-        {
-          "address": "0x7221bc8bd0230c1c021e372320bc98f62ab57777",
-          "symbol": "嗅嗅",
-          "bucket": "B",
-          "sub": null,
-          "maxChangePct": 999.109489305888,
-          "pointType": "market_maker_regular_pit",
-          "legId": "buy_1_26",
-          "triggerNo": 1,
-          "value": "最近4块上涨步数 2/4",
-          "sole": false,
-          "primary": false
-        }
-      ],
-      "topValues": [
-        {
-          "value": "最近4块上涨步数 2/4",
-          "n": 83
-        },
-        {
-          "value": "最近4块上涨步数 1/4",
-          "n": 54
-        },
-        {
-          "value": "最近4块上涨步数 0/4",
-          "n": 15
-        }
-      ],
-      "goldenTokens": [
-        {
-          "address": "0x242f83567a1deca5b43205b89163062f24357777",
-          "symbol": "我羊你啊",
-          "bucket": "B",
-          "sub": null,
-          "maxChangePct": 856.387734916372
-        },
-        {
-          "address": "0x94d4cc4597c5074d7bee37a3ecdb034167587777",
-          "symbol": "WAJ",
-          "bucket": "B",
-          "sub": null,
-          "maxChangePct": 612.747835381924
-        },
-        {
-          "address": "0xa7fb28baeaf44d0dbd343a0668076add4a5c7777",
-          "symbol": "豆豆",
-          "bucket": "B",
-          "sub": null,
-          "maxChangePct": 1181.61361678196
-        },
-        {
-          "address": "0x91acc7cf552ca9b435c166bda41d81a3a2e37777",
-          "symbol": "goat",
-          "bucket": "B",
-          "sub": null,
-          "maxChangePct": 1155.1888849923
-        },
-        {
-          "address": "0x4a49f968ab650c87adda2001f3cbe4df236b7777",
-          "symbol": "QUTA",
-          "bucket": "B",
-          "sub": null,
-          "maxChangePct": 659.036776811577
-        },
-        {
-          "address": "0x3679d962fee8f06deeab175a0f760e522b3e7777",
-          "symbol": "我在北京",
-          "bucket": "B",
-          "sub": null,
-          "maxChangePct": 512.727055378896
-        },
-        {
-          "address": "0x47cc2f989849987855c8eacbb9c134ba51977777",
-          "symbol": "PIGGYBANK",
-          "bucket": "B",
-          "sub": null,
-          "maxChangePct": 730.295474367554
-        },
-        {
-          "address": "0xf15e27d17351a1817fef895e6675b6bab1b07777",
-          "symbol": "BRRRRR",
-          "bucket": "B",
-          "sub": null,
-          "maxChangePct": 1128.02184280818
-        },
-        {
-          "address": "0x43235d66062a28f8ead3c9d04b81f7b9f9f94444",
-          "symbol": "ZGOAT",
-          "bucket": "B",
-          "sub": null,
-          "maxChangePct": 1017.14919588863
-        },
-        {
-          "address": "0x7221bc8bd0230c1c021e372320bc98f62ab57777",
-          "symbol": "嗅嗅",
-          "bucket": "B",
-          "sub": null,
-          "maxChangePct": 999.109489305888
-        },
-        {
-          "address": "0x937f51b3761b85176f4317157d7b5111a3207777",
-          "symbol": "建",
-          "bucket": "B",
-          "sub": null,
-          "maxChangePct": 1083.90806988124
-        }
-      ]
-    },
-    {
       "arm": "mm_fast_block_pull",
       "label": "点位形态·区块角度拉盘过快",
       "category": "entry",
@@ -4117,20 +4159,20 @@
       "totalBlockedSignals": 89,
       "soleSignals": 3,
       "blockedTokens": 72,
-      "goldenBlockedSignals": 11,
-      "goldenBlockedTokens": 10,
+      "goldenBlockedSignals": 12,
+      "goldenBlockedTokens": 11,
       "goldenSoleTokens": 0,
-      "goldenPrimaryTokens": 6,
-      "goldenTokenSharePct": 13.89,
-      "nonGoldenBlockedTokens": 62,
-      "nonGoldenProfileCoverage": 62,
-      "nonGoldenMaxChangeMedianPct": 231.53,
-      "nonGoldenMaxChangeMaxPct": 869.43,
+      "goldenPrimaryTokens": 7,
+      "goldenTokenSharePct": 15.28,
+      "nonGoldenBlockedTokens": 61,
+      "nonGoldenProfileCoverage": 61,
+      "nonGoldenMaxChangeMedianPct": 222.879158189731,
+      "nonGoldenMaxChangeMaxPct": 816.14,
       "nonGoldenCategoryCounts": {
         "wash": 31,
         "quality": 9,
         "normal": 14,
-        "high_mcap": 5,
+        "high_mcap": 4,
         "low_quality": 3
       },
       "goldenExamples": [
@@ -4144,6 +4186,19 @@
           "legId": "buy_1_26",
           "triggerNo": 2,
           "value": "近 10 个有交易块涨幅 122.61%",
+          "sole": false,
+          "primary": true
+        },
+        {
+          "address": "0x77e59957efa4509639726bc7c4865994fbc57777",
+          "symbol": "Capybara",
+          "bucket": "B",
+          "sub": null,
+          "maxChangePct": 869.430010522403,
+          "pointType": "market_maker_regular_pit",
+          "legId": "buy_1_26",
+          "triggerNo": 1,
+          "value": "近 10 个有交易块涨幅 91.66%",
           "sole": false,
           "primary": true
         },
@@ -4327,6 +4382,13 @@
           "bucket": "B",
           "sub": null,
           "maxChangePct": 1017.14919588863
+        },
+        {
+          "address": "0x77e59957efa4509639726bc7c4865994fbc57777",
+          "symbol": "Capybara",
+          "bucket": "B",
+          "sub": null,
+          "maxChangePct": 869.430010522403
         },
         {
           "address": "0xa7fb28baeaf44d0dbd343a0668076add4a5c7777",
@@ -4682,6 +4744,297 @@
       ]
     },
     {
+      "arm": "mm_big_block_buy",
+      "label": "点位形态·单块大买单拉盘",
+      "category": "entry",
+      "line": "maxBlockBuyBnb>=1.35B（单个区块内的买入总额，全史最大——一个块里的大买单把价格顶上去、买点接在拉盘块顶部）——激活=policy factorCheckArmActivate",
+      "totalBlockedSignals": 152,
+      "soleSignals": 0,
+      "blockedTokens": 63,
+      "goldenBlockedSignals": 20,
+      "goldenBlockedTokens": 9,
+      "goldenSoleTokens": 0,
+      "goldenPrimaryTokens": 0,
+      "goldenTokenSharePct": 14.29,
+      "nonGoldenBlockedTokens": 54,
+      "nonGoldenProfileCoverage": 54,
+      "nonGoldenMaxChangeMedianPct": 209.88,
+      "nonGoldenMaxChangeMaxPct": 863.12,
+      "nonGoldenCategoryCounts": {
+        "wash": 22,
+        "normal": 12,
+        "quality": 13,
+        "low_quality": 1,
+        "pump_dump": 2,
+        "high_mcap": 4
+      },
+      "goldenExamples": [
+        {
+          "address": "0x7221bc8bd0230c1c021e372320bc98f62ab57777",
+          "symbol": "嗅嗅",
+          "bucket": "B",
+          "sub": null,
+          "maxChangePct": 999.109489305888,
+          "pointType": "market_maker_regular_pit",
+          "legId": "buy_1_26",
+          "triggerNo": 3,
+          "value": "最大单块买额 2.74B",
+          "sole": false,
+          "primary": false
+        },
+        {
+          "address": "0xfa7fdffb86a2d22c135d69b568f0195154bc7777",
+          "symbol": "OI",
+          "bucket": "B",
+          "sub": null,
+          "maxChangePct": 546.068236713071,
+          "pointType": "market_maker_regular_pit",
+          "legId": "buy_1_26",
+          "triggerNo": 3,
+          "value": "最大单块买额 1.36B",
+          "sole": false,
+          "primary": false
+        },
+        {
+          "address": "0x4a49f968ab650c87adda2001f3cbe4df236b7777",
+          "symbol": "QUTA",
+          "bucket": "B",
+          "sub": null,
+          "maxChangePct": 659.036776811577,
+          "pointType": "market_maker_regular_pit",
+          "legId": "buy_1_26",
+          "triggerNo": 1,
+          "value": "最大单块买额 1.61B",
+          "sole": false,
+          "primary": false
+        },
+        {
+          "address": "0x77e59957efa4509639726bc7c4865994fbc57777",
+          "symbol": "Capybara",
+          "bucket": "B",
+          "sub": null,
+          "maxChangePct": 869.430010522403,
+          "pointType": "market_maker_regular_pit",
+          "legId": "buy_1_26",
+          "triggerNo": 1,
+          "value": "最大单块买额 1.48B",
+          "sole": false,
+          "primary": false
+        },
+        {
+          "address": "0xa7fb28baeaf44d0dbd343a0668076add4a5c7777",
+          "symbol": "豆豆",
+          "bucket": "B",
+          "sub": null,
+          "maxChangePct": 1181.61361678196,
+          "pointType": "market_maker_regular_pit",
+          "legId": "buy_1_26",
+          "triggerNo": 3,
+          "value": "最大单块买额 2.83B",
+          "sole": false,
+          "primary": false
+        },
+        {
+          "address": "0x91acc7cf552ca9b435c166bda41d81a3a2e37777",
+          "symbol": "goat",
+          "bucket": "B",
+          "sub": null,
+          "maxChangePct": 1155.1888849923,
+          "pointType": "market_maker_regular_pit",
+          "legId": "buy_1_26",
+          "triggerNo": 1,
+          "value": "最大单块买额 7.03B",
+          "sole": false,
+          "primary": false
+        },
+        {
+          "address": "0xa7fb28baeaf44d0dbd343a0668076add4a5c7777",
+          "symbol": "豆豆",
+          "bucket": "B",
+          "sub": null,
+          "maxChangePct": 1181.61361678196,
+          "pointType": "market_maker_regular_pit",
+          "legId": "buy_1_26",
+          "triggerNo": 2,
+          "value": "最大单块买额 2.83B",
+          "sole": false,
+          "primary": false
+        },
+        {
+          "address": "0x4a49f968ab650c87adda2001f3cbe4df236b7777",
+          "symbol": "QUTA",
+          "bucket": "B",
+          "sub": null,
+          "maxChangePct": 659.036776811577,
+          "pointType": "market_maker_regular_pit",
+          "legId": "buy_1_26",
+          "triggerNo": 2,
+          "value": "最大单块买额 1.61B",
+          "sole": false,
+          "primary": false
+        },
+        {
+          "address": "0xbd3ae345835ed2e668373bcddac595c9511b7777",
+          "symbol": "美绵绵祥绵绵善绵绵",
+          "bucket": "B",
+          "sub": null,
+          "maxChangePct": 926.038902449679,
+          "pointType": "market_maker_regular_pit",
+          "legId": "buy_1_26",
+          "triggerNo": 1,
+          "value": "最大单块买额 4.17B",
+          "sole": false,
+          "primary": false
+        },
+        {
+          "address": "0xf15e27d17351a1817fef895e6675b6bab1b07777",
+          "symbol": "BRRRRR",
+          "bucket": "B",
+          "sub": null,
+          "maxChangePct": 1128.02184280818,
+          "pointType": "market_maker_regular_pit",
+          "legId": "buy_1_26",
+          "triggerNo": 1,
+          "value": "最大单块买额 1.8B",
+          "sole": false,
+          "primary": false
+        },
+        {
+          "address": "0x7221bc8bd0230c1c021e372320bc98f62ab57777",
+          "symbol": "嗅嗅",
+          "bucket": "B",
+          "sub": null,
+          "maxChangePct": 999.109489305888,
+          "pointType": "market_maker_regular_pit",
+          "legId": "buy_1_26",
+          "triggerNo": 2,
+          "value": "最大单块买额 2.74B",
+          "sole": false,
+          "primary": false
+        },
+        {
+          "address": "0x3679d962fee8f06deeab175a0f760e522b3e7777",
+          "symbol": "我在北京",
+          "bucket": "B",
+          "sub": null,
+          "maxChangePct": 512.727055378896,
+          "pointType": "market_maker_regular_pit",
+          "legId": "buy_1_26",
+          "triggerNo": 2,
+          "value": "最大单块买额 4.99B",
+          "sole": false,
+          "primary": false
+        }
+      ],
+      "topValues": [
+        {
+          "value": "最大单块买额 1.36B",
+          "n": 7
+        },
+        {
+          "value": "最大单块买额 1.78B",
+          "n": 6
+        },
+        {
+          "value": "最大单块买额 1.45B",
+          "n": 6
+        },
+        {
+          "value": "最大单块买额 1.54B",
+          "n": 6
+        },
+        {
+          "value": "最大单块买额 1.74B",
+          "n": 4
+        },
+        {
+          "value": "最大单块买额 1.48B",
+          "n": 4
+        },
+        {
+          "value": "最大单块买额 1.44B",
+          "n": 4
+        },
+        {
+          "value": "最大单块买额 1.89B",
+          "n": 3
+        },
+        {
+          "value": "最大单块买额 2.74B",
+          "n": 3
+        },
+        {
+          "value": "最大单块买额 1.82B",
+          "n": 3
+        }
+      ],
+      "goldenTokens": [
+        {
+          "address": "0x7221bc8bd0230c1c021e372320bc98f62ab57777",
+          "symbol": "嗅嗅",
+          "bucket": "B",
+          "sub": null,
+          "maxChangePct": 999.109489305888
+        },
+        {
+          "address": "0xfa7fdffb86a2d22c135d69b568f0195154bc7777",
+          "symbol": "OI",
+          "bucket": "B",
+          "sub": null,
+          "maxChangePct": 546.068236713071
+        },
+        {
+          "address": "0x4a49f968ab650c87adda2001f3cbe4df236b7777",
+          "symbol": "QUTA",
+          "bucket": "B",
+          "sub": null,
+          "maxChangePct": 659.036776811577
+        },
+        {
+          "address": "0x77e59957efa4509639726bc7c4865994fbc57777",
+          "symbol": "Capybara",
+          "bucket": "B",
+          "sub": null,
+          "maxChangePct": 869.430010522403
+        },
+        {
+          "address": "0xa7fb28baeaf44d0dbd343a0668076add4a5c7777",
+          "symbol": "豆豆",
+          "bucket": "B",
+          "sub": null,
+          "maxChangePct": 1181.61361678196
+        },
+        {
+          "address": "0x91acc7cf552ca9b435c166bda41d81a3a2e37777",
+          "symbol": "goat",
+          "bucket": "B",
+          "sub": null,
+          "maxChangePct": 1155.1888849923
+        },
+        {
+          "address": "0xbd3ae345835ed2e668373bcddac595c9511b7777",
+          "symbol": "美绵绵祥绵绵善绵绵",
+          "bucket": "B",
+          "sub": null,
+          "maxChangePct": 926.038902449679
+        },
+        {
+          "address": "0xf15e27d17351a1817fef895e6675b6bab1b07777",
+          "symbol": "BRRRRR",
+          "bucket": "B",
+          "sub": null,
+          "maxChangePct": 1128.02184280818
+        },
+        {
+          "address": "0x3679d962fee8f06deeab175a0f760e522b3e7777",
+          "symbol": "我在北京",
+          "bucket": "B",
+          "sub": null,
+          "maxChangePct": 512.727055378896
+        }
+      ]
+    },
+    {
       "arm": "mm_pulse_leg",
       "label": "点位形态·上涨腿一跳成形",
       "category": "entry",
@@ -4689,20 +5042,20 @@
       "totalBlockedSignals": 94,
       "soleSignals": 1,
       "blockedTokens": 71,
-      "goldenBlockedSignals": 13,
-      "goldenBlockedTokens": 8,
+      "goldenBlockedSignals": 14,
+      "goldenBlockedTokens": 9,
       "goldenSoleTokens": 0,
       "goldenPrimaryTokens": 3,
-      "goldenTokenSharePct": 11.27,
-      "nonGoldenBlockedTokens": 63,
-      "nonGoldenProfileCoverage": 63,
-      "nonGoldenMaxChangeMedianPct": 144.117935960536,
-      "nonGoldenMaxChangeMaxPct": 869.43,
+      "goldenTokenSharePct": 12.68,
+      "nonGoldenBlockedTokens": 62,
+      "nonGoldenProfileCoverage": 62,
+      "nonGoldenMaxChangeMedianPct": 140.62,
+      "nonGoldenMaxChangeMaxPct": 620.74,
       "nonGoldenCategoryCounts": {
         "wash": 14,
         "normal": 21,
         "low_quality": 7,
-        "high_mcap": 6,
+        "high_mcap": 5,
         "quality": 14,
         "pump_dump": 1
       },
@@ -4755,6 +5108,19 @@
           "pointType": "market_maker_regular_pit",
           "legId": "buy_1_26",
           "triggerNo": 2,
+          "value": "腿内最大 10 秒桶涨幅占全腿 100%",
+          "sole": false,
+          "primary": false
+        },
+        {
+          "address": "0x77e59957efa4509639726bc7c4865994fbc57777",
+          "symbol": "Capybara",
+          "bucket": "B",
+          "sub": null,
+          "maxChangePct": 869.430010522403,
+          "pointType": "market_maker_regular_pit",
+          "legId": "buy_1_26",
+          "triggerNo": 1,
           "value": "腿内最大 10 秒桶涨幅占全腿 100%",
           "sole": false,
           "primary": false
@@ -4849,19 +5215,6 @@
           "value": "腿内最大 10 秒桶涨幅占全腿 100%",
           "sole": false,
           "primary": false
-        },
-        {
-          "address": "0xfa7fdffb86a2d22c135d69b568f0195154bc7777",
-          "symbol": "OI",
-          "bucket": "B",
-          "sub": null,
-          "maxChangePct": 546.068236713071,
-          "pointType": "market_maker_regular_pit",
-          "legId": "buy_1_26",
-          "triggerNo": 1,
-          "value": "腿内最大 10 秒桶涨幅占全腿 100%",
-          "sole": false,
-          "primary": true
         }
       ],
       "topValues": [
@@ -4932,6 +5285,13 @@
           "maxChangePct": 1017.14919588863
         },
         {
+          "address": "0x77e59957efa4509639726bc7c4865994fbc57777",
+          "symbol": "Capybara",
+          "bucket": "B",
+          "sub": null,
+          "maxChangePct": 869.430010522403
+        },
+        {
           "address": "0x2cb3259147c06e9a10d408e009875ad0cf5c7777",
           "symbol": "回首羊",
           "bucket": "B",
@@ -4951,6 +5311,572 @@
           "bucket": "B",
           "sub": null,
           "maxChangePct": 1083.90806988124
+        },
+        {
+          "address": "0x7221bc8bd0230c1c021e372320bc98f62ab57777",
+          "symbol": "嗅嗅",
+          "bucket": "B",
+          "sub": null,
+          "maxChangePct": 999.109489305888
+        }
+      ]
+    },
+    {
+      "arm": "mm_double_giant_block",
+      "label": "组织性·双大捆绑块",
+      "category": "organized",
+      "line": "top2BlockBuyBnb>=2.6B（两个最大单块买入额之和，全史）——激活=policy factorCheckArmActivate",
+      "totalBlockedSignals": 151,
+      "soleSignals": 1,
+      "blockedTokens": 59,
+      "goldenBlockedSignals": 18,
+      "goldenBlockedTokens": 8,
+      "goldenSoleTokens": 0,
+      "goldenPrimaryTokens": 4,
+      "goldenTokenSharePct": 13.56,
+      "nonGoldenBlockedTokens": 51,
+      "nonGoldenProfileCoverage": 51,
+      "nonGoldenMaxChangeMedianPct": 184.856901454663,
+      "nonGoldenMaxChangeMaxPct": 1072.86,
+      "nonGoldenCategoryCounts": {
+        "wash": 22,
+        "normal": 14,
+        "quality": 10,
+        "pump_dump": 3,
+        "high_mcap": 2
+      },
+      "goldenExamples": [
+        {
+          "address": "0x7221bc8bd0230c1c021e372320bc98f62ab57777",
+          "symbol": "嗅嗅",
+          "bucket": "B",
+          "sub": null,
+          "maxChangePct": 999.109489305888,
+          "pointType": "market_maker_regular_pit",
+          "legId": "buy_1_26",
+          "triggerNo": 3,
+          "value": "两最大块买额和4.27B",
+          "sole": false,
+          "primary": false
+        },
+        {
+          "address": "0xa7fb28baeaf44d0dbd343a0668076add4a5c7777",
+          "symbol": "豆豆",
+          "bucket": "B",
+          "sub": null,
+          "maxChangePct": 1181.61361678196,
+          "pointType": "market_maker_regular_pit",
+          "legId": "buy_1_26",
+          "triggerNo": 3,
+          "value": "两最大块买额和3.82B",
+          "sole": false,
+          "primary": true
+        },
+        {
+          "address": "0x91acc7cf552ca9b435c166bda41d81a3a2e37777",
+          "symbol": "goat",
+          "bucket": "B",
+          "sub": null,
+          "maxChangePct": 1155.1888849923,
+          "pointType": "market_maker_regular_pit",
+          "legId": "buy_1_26",
+          "triggerNo": 1,
+          "value": "两最大块买额和9.08B",
+          "sole": false,
+          "primary": false
+        },
+        {
+          "address": "0xa7fb28baeaf44d0dbd343a0668076add4a5c7777",
+          "symbol": "豆豆",
+          "bucket": "B",
+          "sub": null,
+          "maxChangePct": 1181.61361678196,
+          "pointType": "market_maker_regular_pit",
+          "legId": "buy_1_26",
+          "triggerNo": 2,
+          "value": "两最大块买额和3.76B",
+          "sole": false,
+          "primary": true
+        },
+        {
+          "address": "0x246d1eca396273d691ad9827d582f7c8c3387777",
+          "symbol": "NPC",
+          "bucket": "B",
+          "sub": null,
+          "maxChangePct": 566.922513959981,
+          "pointType": "mm_early_confirm",
+          "legId": "buy_3_29",
+          "triggerNo": 3,
+          "value": "两最大块买额和2.83B",
+          "sole": false,
+          "primary": true
+        },
+        {
+          "address": "0xbd3ae345835ed2e668373bcddac595c9511b7777",
+          "symbol": "美绵绵祥绵绵善绵绵",
+          "bucket": "B",
+          "sub": null,
+          "maxChangePct": 926.038902449679,
+          "pointType": "market_maker_regular_pit",
+          "legId": "buy_1_26",
+          "triggerNo": 1,
+          "value": "两最大块买额和6B",
+          "sole": false,
+          "primary": false
+        },
+        {
+          "address": "0xf15e27d17351a1817fef895e6675b6bab1b07777",
+          "symbol": "BRRRRR",
+          "bucket": "B",
+          "sub": null,
+          "maxChangePct": 1128.02184280818,
+          "pointType": "market_maker_regular_pit",
+          "legId": "buy_1_26",
+          "triggerNo": 1,
+          "value": "两最大块买额和3.04B",
+          "sole": false,
+          "primary": true
+        },
+        {
+          "address": "0x7221bc8bd0230c1c021e372320bc98f62ab57777",
+          "symbol": "嗅嗅",
+          "bucket": "B",
+          "sub": null,
+          "maxChangePct": 999.109489305888,
+          "pointType": "market_maker_regular_pit",
+          "legId": "buy_1_26",
+          "triggerNo": 2,
+          "value": "两最大块买额和4.27B",
+          "sole": false,
+          "primary": false
+        },
+        {
+          "address": "0x3679d962fee8f06deeab175a0f760e522b3e7777",
+          "symbol": "我在北京",
+          "bucket": "B",
+          "sub": null,
+          "maxChangePct": 512.727055378896,
+          "pointType": "market_maker_regular_pit",
+          "legId": "buy_1_26",
+          "triggerNo": 2,
+          "value": "两最大块买额和6.72B",
+          "sole": false,
+          "primary": false
+        },
+        {
+          "address": "0xf15e27d17351a1817fef895e6675b6bab1b07777",
+          "symbol": "BRRRRR",
+          "bucket": "B",
+          "sub": null,
+          "maxChangePct": 1128.02184280818,
+          "pointType": "market_maker_regular_pit",
+          "legId": "buy_1_26",
+          "triggerNo": 2,
+          "value": "两最大块买额和3.04B",
+          "sole": false,
+          "primary": true
+        },
+        {
+          "address": "0x3679d962fee8f06deeab175a0f760e522b3e7777",
+          "symbol": "我在北京",
+          "bucket": "B",
+          "sub": null,
+          "maxChangePct": 512.727055378896,
+          "pointType": "market_maker_regular_pit",
+          "legId": "buy_1_26",
+          "triggerNo": 1,
+          "value": "两最大块买额和6.27B",
+          "sole": false,
+          "primary": false
+        },
+        {
+          "address": "0x3679d962fee8f06deeab175a0f760e522b3e7777",
+          "symbol": "我在北京",
+          "bucket": "B",
+          "sub": null,
+          "maxChangePct": 512.727055378896,
+          "pointType": "market_maker_regular_pit",
+          "legId": "buy_1_26",
+          "triggerNo": 3,
+          "value": "两最大块买额和6.72B",
+          "sole": false,
+          "primary": false
+        }
+      ],
+      "topValues": [
+        {
+          "value": "两最大块买额和3.24B",
+          "n": 6
+        },
+        {
+          "value": "两最大块买额和2.83B",
+          "n": 6
+        },
+        {
+          "value": "两最大块买额和2.61B",
+          "n": 6
+        },
+        {
+          "value": "两最大块买额和4.76B",
+          "n": 5
+        },
+        {
+          "value": "两最大块买额和3.86B",
+          "n": 5
+        },
+        {
+          "value": "两最大块买额和2.75B",
+          "n": 4
+        },
+        {
+          "value": "两最大块买额和4.83B",
+          "n": 4
+        },
+        {
+          "value": "两最大块买额和2.67B",
+          "n": 4
+        },
+        {
+          "value": "两最大块买额和3.08B",
+          "n": 3
+        },
+        {
+          "value": "两最大块买额和4.27B",
+          "n": 3
+        }
+      ],
+      "goldenTokens": [
+        {
+          "address": "0x7221bc8bd0230c1c021e372320bc98f62ab57777",
+          "symbol": "嗅嗅",
+          "bucket": "B",
+          "sub": null,
+          "maxChangePct": 999.109489305888
+        },
+        {
+          "address": "0xa7fb28baeaf44d0dbd343a0668076add4a5c7777",
+          "symbol": "豆豆",
+          "bucket": "B",
+          "sub": null,
+          "maxChangePct": 1181.61361678196
+        },
+        {
+          "address": "0x91acc7cf552ca9b435c166bda41d81a3a2e37777",
+          "symbol": "goat",
+          "bucket": "B",
+          "sub": null,
+          "maxChangePct": 1155.1888849923
+        },
+        {
+          "address": "0x246d1eca396273d691ad9827d582f7c8c3387777",
+          "symbol": "NPC",
+          "bucket": "B",
+          "sub": null,
+          "maxChangePct": 566.922513959981
+        },
+        {
+          "address": "0xbd3ae345835ed2e668373bcddac595c9511b7777",
+          "symbol": "美绵绵祥绵绵善绵绵",
+          "bucket": "B",
+          "sub": null,
+          "maxChangePct": 926.038902449679
+        },
+        {
+          "address": "0xf15e27d17351a1817fef895e6675b6bab1b07777",
+          "symbol": "BRRRRR",
+          "bucket": "B",
+          "sub": null,
+          "maxChangePct": 1128.02184280818
+        },
+        {
+          "address": "0x3679d962fee8f06deeab175a0f760e522b3e7777",
+          "symbol": "我在北京",
+          "bucket": "B",
+          "sub": null,
+          "maxChangePct": 512.727055378896
+        },
+        {
+          "address": "0x77e59957efa4509639726bc7c4865994fbc57777",
+          "symbol": "Capybara",
+          "bucket": "B",
+          "sub": null,
+          "maxChangePct": 869.430010522403
+        }
+      ]
+    },
+    {
+      "arm": "mm_multi_wallet_bundle",
+      "label": "参与结构·小额多钱包捆绑买盘占比过高",
+      "category": "participation",
+      "line": "bundle4WalletBuyerSharePct>=60% ∧ bundle4WalletPerWalletMedianBnb<0.14（买入钱包中在「同块 >=4 个买入钱包」的块里买过的钱包占比 >=60% ∧ 这些块内每钱包买入额中位 <0.14 BNB——小额多钱包捆绑为主（庄无钱）、缺少独立散户参与；大额捆绑（每钱包买额中位 >=0.14 BNB）豁免；含 fire 所在当前块——激活=policy factorCheckArmActivate）",
+      "totalBlockedSignals": 94,
+      "soleSignals": 4,
+      "blockedTokens": 52,
+      "goldenBlockedSignals": 14,
+      "goldenBlockedTokens": 8,
+      "goldenSoleTokens": 0,
+      "goldenPrimaryTokens": 3,
+      "goldenTokenSharePct": 15.38,
+      "nonGoldenBlockedTokens": 44,
+      "nonGoldenProfileCoverage": 44,
+      "nonGoldenMaxChangeMedianPct": 299.75,
+      "nonGoldenMaxChangeMaxPct": 816.14,
+      "nonGoldenCategoryCounts": {
+        "wash": 28,
+        "low_quality": 2,
+        "normal": 7,
+        "quality": 5,
+        "high_mcap": 2
+      },
+      "goldenExamples": [
+        {
+          "address": "0x47cc2f989849987855c8eacbb9c134ba51977777",
+          "symbol": "PIGGYBANK",
+          "bucket": "B",
+          "sub": null,
+          "maxChangePct": 730.295474367554,
+          "pointType": "market_maker_regular_pit",
+          "legId": "buy_1_26",
+          "triggerNo": 1,
+          "value": "多钱包捆绑块参与钱包占比 69.23%｜每钱包买额中位 0.0639B",
+          "sole": false,
+          "primary": false
+        },
+        {
+          "address": "0x43235d66062a28f8ead3c9d04b81f7b9f9f94444",
+          "symbol": "ZGOAT",
+          "bucket": "B",
+          "sub": null,
+          "maxChangePct": 1017.14919588863,
+          "pointType": "market_maker_regular_pit",
+          "legId": "buy_1_26",
+          "triggerNo": 2,
+          "value": "多钱包捆绑块参与钱包占比 65.71%｜每钱包买额中位 0.1146B",
+          "sole": false,
+          "primary": false
+        },
+        {
+          "address": "0xaf6c607cc11588837f56a43a39ffc7bdec9b7777",
+          "symbol": "ZERODAY",
+          "bucket": "B",
+          "sub": null,
+          "maxChangePct": 1081.30176347205,
+          "pointType": "market_maker_regular_pit",
+          "legId": "buy_1_26",
+          "triggerNo": 1,
+          "value": "多钱包捆绑块参与钱包占比 83.87%｜每钱包买额中位 0.1349B",
+          "sole": false,
+          "primary": true
+        },
+        {
+          "address": "0xa7fb28baeaf44d0dbd343a0668076add4a5c7777",
+          "symbol": "豆豆",
+          "bucket": "B",
+          "sub": null,
+          "maxChangePct": 1181.61361678196,
+          "pointType": "market_maker_regular_pit",
+          "legId": "buy_1_26",
+          "triggerNo": 3,
+          "value": "多钱包捆绑块参与钱包占比 87.1%｜每钱包买额中位 0.0685B",
+          "sole": false,
+          "primary": false
+        },
+        {
+          "address": "0x91acc7cf552ca9b435c166bda41d81a3a2e37777",
+          "symbol": "goat",
+          "bucket": "B",
+          "sub": null,
+          "maxChangePct": 1155.1888849923,
+          "pointType": "market_maker_regular_pit",
+          "legId": "buy_1_26",
+          "triggerNo": 1,
+          "value": "多钱包捆绑块参与钱包占比 70.94%｜每钱包买额中位 0.1287B",
+          "sole": false,
+          "primary": false
+        },
+        {
+          "address": "0xa7fb28baeaf44d0dbd343a0668076add4a5c7777",
+          "symbol": "豆豆",
+          "bucket": "B",
+          "sub": null,
+          "maxChangePct": 1181.61361678196,
+          "pointType": "market_maker_regular_pit",
+          "legId": "buy_1_26",
+          "triggerNo": 2,
+          "value": "多钱包捆绑块参与钱包占比 85.45%｜每钱包买额中位 0.0694B",
+          "sole": false,
+          "primary": false
+        },
+        {
+          "address": "0x242f83567a1deca5b43205b89163062f24357777",
+          "symbol": "我羊你啊",
+          "bucket": "B",
+          "sub": null,
+          "maxChangePct": 856.387734916372,
+          "pointType": "market_maker_regular_pit",
+          "legId": "buy_1_26",
+          "triggerNo": 1,
+          "value": "多钱包捆绑块参与钱包占比 68.18%｜每钱包买额中位 0.1139B",
+          "sole": false,
+          "primary": true
+        },
+        {
+          "address": "0xbd3ae345835ed2e668373bcddac595c9511b7777",
+          "symbol": "美绵绵祥绵绵善绵绵",
+          "bucket": "B",
+          "sub": null,
+          "maxChangePct": 926.038902449679,
+          "pointType": "market_maker_regular_pit",
+          "legId": "buy_1_26",
+          "triggerNo": 1,
+          "value": "多钱包捆绑块参与钱包占比 91.89%｜每钱包买额中位 0.0688B",
+          "sole": false,
+          "primary": false
+        },
+        {
+          "address": "0x242f83567a1deca5b43205b89163062f24357777",
+          "symbol": "我羊你啊",
+          "bucket": "B",
+          "sub": null,
+          "maxChangePct": 856.387734916372,
+          "pointType": "market_maker_regular_pit",
+          "legId": "buy_1_26",
+          "triggerNo": 2,
+          "value": "多钱包捆绑块参与钱包占比 60%｜每钱包买额中位 0.1139B",
+          "sole": false,
+          "primary": true
+        },
+        {
+          "address": "0x7221bc8bd0230c1c021e372320bc98f62ab57777",
+          "symbol": "嗅嗅",
+          "bucket": "B",
+          "sub": null,
+          "maxChangePct": 999.109489305888,
+          "pointType": "market_maker_regular_pit",
+          "legId": "buy_1_26",
+          "triggerNo": 2,
+          "value": "多钱包捆绑块参与钱包占比 65.12%｜每钱包买额中位 0.1237B",
+          "sole": false,
+          "primary": false
+        },
+        {
+          "address": "0x47cc2f989849987855c8eacbb9c134ba51977777",
+          "symbol": "PIGGYBANK",
+          "bucket": "B",
+          "sub": null,
+          "maxChangePct": 730.295474367554,
+          "pointType": "market_maker_regular_pit",
+          "legId": "buy_1_26",
+          "triggerNo": 2,
+          "value": "多钱包捆绑块参与钱包占比 66.67%｜每钱包买额中位 0.0639B",
+          "sole": false,
+          "primary": false
+        },
+        {
+          "address": "0x43235d66062a28f8ead3c9d04b81f7b9f9f94444",
+          "symbol": "ZGOAT",
+          "bucket": "B",
+          "sub": null,
+          "maxChangePct": 1017.14919588863,
+          "pointType": "market_maker_regular_pit",
+          "legId": "buy_1_26",
+          "triggerNo": 1,
+          "value": "多钱包捆绑块参与钱包占比 79.31%｜每钱包买额中位 0.1146B",
+          "sole": false,
+          "primary": true
+        }
+      ],
+      "topValues": [
+        {
+          "value": "多钱包捆绑块参与钱包占比 78.79%｜每钱包买额中位 0.0665B",
+          "n": 2
+        },
+        {
+          "value": "多钱包捆绑块参与钱包占比 66.67%｜每钱包买额中位 0.0737B",
+          "n": 2
+        },
+        {
+          "value": "多钱包捆绑块参与钱包占比 75%｜每钱包买额中位 0.0413B",
+          "n": 2
+        },
+        {
+          "value": "多钱包捆绑块参与钱包占比 73.53%｜每钱包买额中位 0.1105B",
+          "n": 1
+        },
+        {
+          "value": "多钱包捆绑块参与钱包占比 89.8%｜每钱包买额中位 0.0735B",
+          "n": 1
+        },
+        {
+          "value": "多钱包捆绑块参与钱包占比 69.23%｜每钱包买额中位 0.0639B",
+          "n": 1
+        },
+        {
+          "value": "多钱包捆绑块参与钱包占比 65.71%｜每钱包买额中位 0.1146B",
+          "n": 1
+        },
+        {
+          "value": "多钱包捆绑块参与钱包占比 64.91%｜每钱包买额中位 0.1117B",
+          "n": 1
+        },
+        {
+          "value": "多钱包捆绑块参与钱包占比 65.85%｜每钱包买额中位 0.1087B",
+          "n": 1
+        },
+        {
+          "value": "多钱包捆绑块参与钱包占比 94.87%｜每钱包买额中位 0.0836B",
+          "n": 1
+        }
+      ],
+      "goldenTokens": [
+        {
+          "address": "0x47cc2f989849987855c8eacbb9c134ba51977777",
+          "symbol": "PIGGYBANK",
+          "bucket": "B",
+          "sub": null,
+          "maxChangePct": 730.295474367554
+        },
+        {
+          "address": "0x43235d66062a28f8ead3c9d04b81f7b9f9f94444",
+          "symbol": "ZGOAT",
+          "bucket": "B",
+          "sub": null,
+          "maxChangePct": 1017.14919588863
+        },
+        {
+          "address": "0xaf6c607cc11588837f56a43a39ffc7bdec9b7777",
+          "symbol": "ZERODAY",
+          "bucket": "B",
+          "sub": null,
+          "maxChangePct": 1081.30176347205
+        },
+        {
+          "address": "0xa7fb28baeaf44d0dbd343a0668076add4a5c7777",
+          "symbol": "豆豆",
+          "bucket": "B",
+          "sub": null,
+          "maxChangePct": 1181.61361678196
+        },
+        {
+          "address": "0x91acc7cf552ca9b435c166bda41d81a3a2e37777",
+          "symbol": "goat",
+          "bucket": "B",
+          "sub": null,
+          "maxChangePct": 1155.1888849923
+        },
+        {
+          "address": "0x242f83567a1deca5b43205b89163062f24357777",
+          "symbol": "我羊你啊",
+          "bucket": "B",
+          "sub": null,
+          "maxChangePct": 856.387734916372
+        },
+        {
+          "address": "0xbd3ae345835ed2e668373bcddac595c9511b7777",
+          "symbol": "美绵绵祥绵绵善绵绵",
+          "bucket": "B",
+          "sub": null,
+          "maxChangePct": 926.038902449679
         },
         {
           "address": "0x7221bc8bd0230c1c021e372320bc98f62ab57777",
@@ -5234,559 +6160,6 @@
           "bucket": "B",
           "sub": null,
           "maxChangePct": 671.636054943514
-        }
-      ]
-    },
-    {
-      "arm": "mm_big_block_buy",
-      "label": "点位形态·单块大买单拉盘",
-      "category": "entry",
-      "line": "maxBlockBuyBnb>=1.35B（单个区块内的买入总额，全史最大——一个块里的大买单把价格顶上去、买点接在拉盘块顶部）——激活=policy factorCheckArmActivate",
-      "totalBlockedSignals": 152,
-      "soleSignals": 0,
-      "blockedTokens": 63,
-      "goldenBlockedSignals": 17,
-      "goldenBlockedTokens": 7,
-      "goldenSoleTokens": 0,
-      "goldenPrimaryTokens": 0,
-      "goldenTokenSharePct": 11.11,
-      "nonGoldenBlockedTokens": 56,
-      "nonGoldenProfileCoverage": 56,
-      "nonGoldenMaxChangeMedianPct": 219.81,
-      "nonGoldenMaxChangeMaxPct": 926.04,
-      "nonGoldenCategoryCounts": {
-        "wash": 22,
-        "normal": 12,
-        "quality": 13,
-        "high_mcap": 6,
-        "low_quality": 1,
-        "pump_dump": 2
-      },
-      "goldenExamples": [
-        {
-          "address": "0x7221bc8bd0230c1c021e372320bc98f62ab57777",
-          "symbol": "嗅嗅",
-          "bucket": "B",
-          "sub": null,
-          "maxChangePct": 999.109489305888,
-          "pointType": "market_maker_regular_pit",
-          "legId": "buy_1_26",
-          "triggerNo": 3,
-          "value": "最大单块买额 2.74B",
-          "sole": false,
-          "primary": false
-        },
-        {
-          "address": "0xfa7fdffb86a2d22c135d69b568f0195154bc7777",
-          "symbol": "OI",
-          "bucket": "B",
-          "sub": null,
-          "maxChangePct": 546.068236713071,
-          "pointType": "market_maker_regular_pit",
-          "legId": "buy_1_26",
-          "triggerNo": 3,
-          "value": "最大单块买额 1.36B",
-          "sole": false,
-          "primary": false
-        },
-        {
-          "address": "0x4a49f968ab650c87adda2001f3cbe4df236b7777",
-          "symbol": "QUTA",
-          "bucket": "B",
-          "sub": null,
-          "maxChangePct": 659.036776811577,
-          "pointType": "market_maker_regular_pit",
-          "legId": "buy_1_26",
-          "triggerNo": 1,
-          "value": "最大单块买额 1.61B",
-          "sole": false,
-          "primary": false
-        },
-        {
-          "address": "0xa7fb28baeaf44d0dbd343a0668076add4a5c7777",
-          "symbol": "豆豆",
-          "bucket": "B",
-          "sub": null,
-          "maxChangePct": 1181.61361678196,
-          "pointType": "market_maker_regular_pit",
-          "legId": "buy_1_26",
-          "triggerNo": 3,
-          "value": "最大单块买额 2.83B",
-          "sole": false,
-          "primary": false
-        },
-        {
-          "address": "0x91acc7cf552ca9b435c166bda41d81a3a2e37777",
-          "symbol": "goat",
-          "bucket": "B",
-          "sub": null,
-          "maxChangePct": 1155.1888849923,
-          "pointType": "market_maker_regular_pit",
-          "legId": "buy_1_26",
-          "triggerNo": 1,
-          "value": "最大单块买额 7.03B",
-          "sole": false,
-          "primary": false
-        },
-        {
-          "address": "0xa7fb28baeaf44d0dbd343a0668076add4a5c7777",
-          "symbol": "豆豆",
-          "bucket": "B",
-          "sub": null,
-          "maxChangePct": 1181.61361678196,
-          "pointType": "market_maker_regular_pit",
-          "legId": "buy_1_26",
-          "triggerNo": 2,
-          "value": "最大单块买额 2.83B",
-          "sole": false,
-          "primary": false
-        },
-        {
-          "address": "0x4a49f968ab650c87adda2001f3cbe4df236b7777",
-          "symbol": "QUTA",
-          "bucket": "B",
-          "sub": null,
-          "maxChangePct": 659.036776811577,
-          "pointType": "market_maker_regular_pit",
-          "legId": "buy_1_26",
-          "triggerNo": 2,
-          "value": "最大单块买额 1.61B",
-          "sole": false,
-          "primary": false
-        },
-        {
-          "address": "0xf15e27d17351a1817fef895e6675b6bab1b07777",
-          "symbol": "BRRRRR",
-          "bucket": "B",
-          "sub": null,
-          "maxChangePct": 1128.02184280818,
-          "pointType": "market_maker_regular_pit",
-          "legId": "buy_1_26",
-          "triggerNo": 1,
-          "value": "最大单块买额 1.8B",
-          "sole": false,
-          "primary": false
-        },
-        {
-          "address": "0x7221bc8bd0230c1c021e372320bc98f62ab57777",
-          "symbol": "嗅嗅",
-          "bucket": "B",
-          "sub": null,
-          "maxChangePct": 999.109489305888,
-          "pointType": "market_maker_regular_pit",
-          "legId": "buy_1_26",
-          "triggerNo": 2,
-          "value": "最大单块买额 2.74B",
-          "sole": false,
-          "primary": false
-        },
-        {
-          "address": "0x3679d962fee8f06deeab175a0f760e522b3e7777",
-          "symbol": "我在北京",
-          "bucket": "B",
-          "sub": null,
-          "maxChangePct": 512.727055378896,
-          "pointType": "market_maker_regular_pit",
-          "legId": "buy_1_26",
-          "triggerNo": 2,
-          "value": "最大单块买额 4.99B",
-          "sole": false,
-          "primary": false
-        },
-        {
-          "address": "0xf15e27d17351a1817fef895e6675b6bab1b07777",
-          "symbol": "BRRRRR",
-          "bucket": "B",
-          "sub": null,
-          "maxChangePct": 1128.02184280818,
-          "pointType": "market_maker_regular_pit",
-          "legId": "buy_1_26",
-          "triggerNo": 2,
-          "value": "最大单块买额 1.8B",
-          "sole": false,
-          "primary": false
-        },
-        {
-          "address": "0x3679d962fee8f06deeab175a0f760e522b3e7777",
-          "symbol": "我在北京",
-          "bucket": "B",
-          "sub": null,
-          "maxChangePct": 512.727055378896,
-          "pointType": "market_maker_regular_pit",
-          "legId": "buy_1_26",
-          "triggerNo": 1,
-          "value": "最大单块买额 4.99B",
-          "sole": false,
-          "primary": false
-        }
-      ],
-      "topValues": [
-        {
-          "value": "最大单块买额 1.36B",
-          "n": 7
-        },
-        {
-          "value": "最大单块买额 1.78B",
-          "n": 6
-        },
-        {
-          "value": "最大单块买额 1.45B",
-          "n": 6
-        },
-        {
-          "value": "最大单块买额 1.54B",
-          "n": 6
-        },
-        {
-          "value": "最大单块买额 1.74B",
-          "n": 4
-        },
-        {
-          "value": "最大单块买额 1.48B",
-          "n": 4
-        },
-        {
-          "value": "最大单块买额 1.44B",
-          "n": 4
-        },
-        {
-          "value": "最大单块买额 1.89B",
-          "n": 3
-        },
-        {
-          "value": "最大单块买额 2.74B",
-          "n": 3
-        },
-        {
-          "value": "最大单块买额 1.82B",
-          "n": 3
-        }
-      ],
-      "goldenTokens": [
-        {
-          "address": "0x7221bc8bd0230c1c021e372320bc98f62ab57777",
-          "symbol": "嗅嗅",
-          "bucket": "B",
-          "sub": null,
-          "maxChangePct": 999.109489305888
-        },
-        {
-          "address": "0xfa7fdffb86a2d22c135d69b568f0195154bc7777",
-          "symbol": "OI",
-          "bucket": "B",
-          "sub": null,
-          "maxChangePct": 546.068236713071
-        },
-        {
-          "address": "0x4a49f968ab650c87adda2001f3cbe4df236b7777",
-          "symbol": "QUTA",
-          "bucket": "B",
-          "sub": null,
-          "maxChangePct": 659.036776811577
-        },
-        {
-          "address": "0xa7fb28baeaf44d0dbd343a0668076add4a5c7777",
-          "symbol": "豆豆",
-          "bucket": "B",
-          "sub": null,
-          "maxChangePct": 1181.61361678196
-        },
-        {
-          "address": "0x91acc7cf552ca9b435c166bda41d81a3a2e37777",
-          "symbol": "goat",
-          "bucket": "B",
-          "sub": null,
-          "maxChangePct": 1155.1888849923
-        },
-        {
-          "address": "0xf15e27d17351a1817fef895e6675b6bab1b07777",
-          "symbol": "BRRRRR",
-          "bucket": "B",
-          "sub": null,
-          "maxChangePct": 1128.02184280818
-        },
-        {
-          "address": "0x3679d962fee8f06deeab175a0f760e522b3e7777",
-          "symbol": "我在北京",
-          "bucket": "B",
-          "sub": null,
-          "maxChangePct": 512.727055378896
-        }
-      ]
-    },
-    {
-      "arm": "mm_multi_wallet_bundle",
-      "label": "参与结构·小额多钱包捆绑买盘占比过高",
-      "category": "participation",
-      "line": "bundle4WalletBuyerSharePct>=60% ∧ bundle4WalletPerWalletMedianBnb<0.14（买入钱包中在「同块 >=4 个买入钱包」的块里买过的钱包占比 >=60% ∧ 这些块内每钱包买入额中位 <0.14 BNB——小额多钱包捆绑为主（庄无钱）、缺少独立散户参与；大额捆绑（每钱包买额中位 >=0.14 BNB）豁免；含 fire 所在当前块——激活=policy factorCheckArmActivate）",
-      "totalBlockedSignals": 94,
-      "soleSignals": 4,
-      "blockedTokens": 52,
-      "goldenBlockedSignals": 13,
-      "goldenBlockedTokens": 7,
-      "goldenSoleTokens": 0,
-      "goldenPrimaryTokens": 3,
-      "goldenTokenSharePct": 13.46,
-      "nonGoldenBlockedTokens": 45,
-      "nonGoldenProfileCoverage": 45,
-      "nonGoldenMaxChangeMedianPct": 300.334109077982,
-      "nonGoldenMaxChangeMaxPct": 926.04,
-      "nonGoldenCategoryCounts": {
-        "wash": 28,
-        "low_quality": 2,
-        "normal": 7,
-        "quality": 5,
-        "high_mcap": 3
-      },
-      "goldenExamples": [
-        {
-          "address": "0x47cc2f989849987855c8eacbb9c134ba51977777",
-          "symbol": "PIGGYBANK",
-          "bucket": "B",
-          "sub": null,
-          "maxChangePct": 730.295474367554,
-          "pointType": "market_maker_regular_pit",
-          "legId": "buy_1_26",
-          "triggerNo": 1,
-          "value": "多钱包捆绑块参与钱包占比 69.23%｜每钱包买额中位 0.0639B",
-          "sole": false,
-          "primary": false
-        },
-        {
-          "address": "0x43235d66062a28f8ead3c9d04b81f7b9f9f94444",
-          "symbol": "ZGOAT",
-          "bucket": "B",
-          "sub": null,
-          "maxChangePct": 1017.14919588863,
-          "pointType": "market_maker_regular_pit",
-          "legId": "buy_1_26",
-          "triggerNo": 2,
-          "value": "多钱包捆绑块参与钱包占比 65.71%｜每钱包买额中位 0.1146B",
-          "sole": false,
-          "primary": false
-        },
-        {
-          "address": "0xaf6c607cc11588837f56a43a39ffc7bdec9b7777",
-          "symbol": "ZERODAY",
-          "bucket": "B",
-          "sub": null,
-          "maxChangePct": 1081.30176347205,
-          "pointType": "market_maker_regular_pit",
-          "legId": "buy_1_26",
-          "triggerNo": 1,
-          "value": "多钱包捆绑块参与钱包占比 83.87%｜每钱包买额中位 0.1349B",
-          "sole": false,
-          "primary": true
-        },
-        {
-          "address": "0xa7fb28baeaf44d0dbd343a0668076add4a5c7777",
-          "symbol": "豆豆",
-          "bucket": "B",
-          "sub": null,
-          "maxChangePct": 1181.61361678196,
-          "pointType": "market_maker_regular_pit",
-          "legId": "buy_1_26",
-          "triggerNo": 3,
-          "value": "多钱包捆绑块参与钱包占比 87.1%｜每钱包买额中位 0.0685B",
-          "sole": false,
-          "primary": false
-        },
-        {
-          "address": "0x91acc7cf552ca9b435c166bda41d81a3a2e37777",
-          "symbol": "goat",
-          "bucket": "B",
-          "sub": null,
-          "maxChangePct": 1155.1888849923,
-          "pointType": "market_maker_regular_pit",
-          "legId": "buy_1_26",
-          "triggerNo": 1,
-          "value": "多钱包捆绑块参与钱包占比 70.94%｜每钱包买额中位 0.1287B",
-          "sole": false,
-          "primary": false
-        },
-        {
-          "address": "0xa7fb28baeaf44d0dbd343a0668076add4a5c7777",
-          "symbol": "豆豆",
-          "bucket": "B",
-          "sub": null,
-          "maxChangePct": 1181.61361678196,
-          "pointType": "market_maker_regular_pit",
-          "legId": "buy_1_26",
-          "triggerNo": 2,
-          "value": "多钱包捆绑块参与钱包占比 85.45%｜每钱包买额中位 0.0694B",
-          "sole": false,
-          "primary": false
-        },
-        {
-          "address": "0x242f83567a1deca5b43205b89163062f24357777",
-          "symbol": "我羊你啊",
-          "bucket": "B",
-          "sub": null,
-          "maxChangePct": 856.387734916372,
-          "pointType": "market_maker_regular_pit",
-          "legId": "buy_1_26",
-          "triggerNo": 1,
-          "value": "多钱包捆绑块参与钱包占比 68.18%｜每钱包买额中位 0.1139B",
-          "sole": false,
-          "primary": true
-        },
-        {
-          "address": "0x242f83567a1deca5b43205b89163062f24357777",
-          "symbol": "我羊你啊",
-          "bucket": "B",
-          "sub": null,
-          "maxChangePct": 856.387734916372,
-          "pointType": "market_maker_regular_pit",
-          "legId": "buy_1_26",
-          "triggerNo": 2,
-          "value": "多钱包捆绑块参与钱包占比 60%｜每钱包买额中位 0.1139B",
-          "sole": false,
-          "primary": true
-        },
-        {
-          "address": "0x7221bc8bd0230c1c021e372320bc98f62ab57777",
-          "symbol": "嗅嗅",
-          "bucket": "B",
-          "sub": null,
-          "maxChangePct": 999.109489305888,
-          "pointType": "market_maker_regular_pit",
-          "legId": "buy_1_26",
-          "triggerNo": 2,
-          "value": "多钱包捆绑块参与钱包占比 65.12%｜每钱包买额中位 0.1237B",
-          "sole": false,
-          "primary": false
-        },
-        {
-          "address": "0x47cc2f989849987855c8eacbb9c134ba51977777",
-          "symbol": "PIGGYBANK",
-          "bucket": "B",
-          "sub": null,
-          "maxChangePct": 730.295474367554,
-          "pointType": "market_maker_regular_pit",
-          "legId": "buy_1_26",
-          "triggerNo": 2,
-          "value": "多钱包捆绑块参与钱包占比 66.67%｜每钱包买额中位 0.0639B",
-          "sole": false,
-          "primary": false
-        },
-        {
-          "address": "0x43235d66062a28f8ead3c9d04b81f7b9f9f94444",
-          "symbol": "ZGOAT",
-          "bucket": "B",
-          "sub": null,
-          "maxChangePct": 1017.14919588863,
-          "pointType": "market_maker_regular_pit",
-          "legId": "buy_1_26",
-          "triggerNo": 1,
-          "value": "多钱包捆绑块参与钱包占比 79.31%｜每钱包买额中位 0.1146B",
-          "sole": false,
-          "primary": true
-        },
-        {
-          "address": "0xa7fb28baeaf44d0dbd343a0668076add4a5c7777",
-          "symbol": "豆豆",
-          "bucket": "B",
-          "sub": null,
-          "maxChangePct": 1181.61361678196,
-          "pointType": "market_maker_regular_pit",
-          "legId": "buy_1_26",
-          "triggerNo": 1,
-          "value": "多钱包捆绑块参与钱包占比 91.67%｜每钱包买额中位 0.0713B",
-          "sole": false,
-          "primary": false
-        }
-      ],
-      "topValues": [
-        {
-          "value": "多钱包捆绑块参与钱包占比 78.79%｜每钱包买额中位 0.0665B",
-          "n": 2
-        },
-        {
-          "value": "多钱包捆绑块参与钱包占比 66.67%｜每钱包买额中位 0.0737B",
-          "n": 2
-        },
-        {
-          "value": "多钱包捆绑块参与钱包占比 75%｜每钱包买额中位 0.0413B",
-          "n": 2
-        },
-        {
-          "value": "多钱包捆绑块参与钱包占比 73.53%｜每钱包买额中位 0.1105B",
-          "n": 1
-        },
-        {
-          "value": "多钱包捆绑块参与钱包占比 89.8%｜每钱包买额中位 0.0735B",
-          "n": 1
-        },
-        {
-          "value": "多钱包捆绑块参与钱包占比 69.23%｜每钱包买额中位 0.0639B",
-          "n": 1
-        },
-        {
-          "value": "多钱包捆绑块参与钱包占比 65.71%｜每钱包买额中位 0.1146B",
-          "n": 1
-        },
-        {
-          "value": "多钱包捆绑块参与钱包占比 64.91%｜每钱包买额中位 0.1117B",
-          "n": 1
-        },
-        {
-          "value": "多钱包捆绑块参与钱包占比 65.85%｜每钱包买额中位 0.1087B",
-          "n": 1
-        },
-        {
-          "value": "多钱包捆绑块参与钱包占比 94.87%｜每钱包买额中位 0.0836B",
-          "n": 1
-        }
-      ],
-      "goldenTokens": [
-        {
-          "address": "0x47cc2f989849987855c8eacbb9c134ba51977777",
-          "symbol": "PIGGYBANK",
-          "bucket": "B",
-          "sub": null,
-          "maxChangePct": 730.295474367554
-        },
-        {
-          "address": "0x43235d66062a28f8ead3c9d04b81f7b9f9f94444",
-          "symbol": "ZGOAT",
-          "bucket": "B",
-          "sub": null,
-          "maxChangePct": 1017.14919588863
-        },
-        {
-          "address": "0xaf6c607cc11588837f56a43a39ffc7bdec9b7777",
-          "symbol": "ZERODAY",
-          "bucket": "B",
-          "sub": null,
-          "maxChangePct": 1081.30176347205
-        },
-        {
-          "address": "0xa7fb28baeaf44d0dbd343a0668076add4a5c7777",
-          "symbol": "豆豆",
-          "bucket": "B",
-          "sub": null,
-          "maxChangePct": 1181.61361678196
-        },
-        {
-          "address": "0x91acc7cf552ca9b435c166bda41d81a3a2e37777",
-          "symbol": "goat",
-          "bucket": "B",
-          "sub": null,
-          "maxChangePct": 1155.1888849923
-        },
-        {
-          "address": "0x242f83567a1deca5b43205b89163062f24357777",
-          "symbol": "我羊你啊",
-          "bucket": "B",
-          "sub": null,
-          "maxChangePct": 856.387734916372
-        },
-        {
-          "address": "0x7221bc8bd0230c1c021e372320bc98f62ab57777",
-          "symbol": "嗅嗅",
-          "bucket": "B",
-          "sub": null,
-          "maxChangePct": 999.109489305888
         }
       ]
     },
@@ -6245,79 +6618,80 @@
       ]
     },
     {
-      "arm": "mm_double_giant_block",
-      "label": "组织性·双大捆绑块",
-      "category": "organized",
-      "line": "top2BlockBuyBnb>=2.6B（两个最大单块买入额之和，全史）——激活=policy factorCheckArmActivate",
-      "totalBlockedSignals": 151,
-      "soleSignals": 1,
-      "blockedTokens": 59,
-      "goldenBlockedSignals": 15,
-      "goldenBlockedTokens": 6,
-      "goldenSoleTokens": 0,
-      "goldenPrimaryTokens": 3,
-      "goldenTokenSharePct": 10.17,
-      "nonGoldenBlockedTokens": 53,
-      "nonGoldenProfileCoverage": 53,
-      "nonGoldenMaxChangeMedianPct": 196.415335096548,
+      "arm": "mm_early_low_exact_sell",
+      "label": "参与结构·早买前原数卖回占比过低",
+      "category": "participation",
+      "line": "exactRoundTripSellSharePct<20%（卖单中原数卖回笔数占比 <20%——有卖单但极少/没有原数卖回，缺乏原数接盘/纯散卖出货；无卖单 null fail-open——激活=policy factorCheckArmActivate）",
+      "totalBlockedSignals": 47,
+      "soleSignals": 4,
+      "blockedTokens": 35,
+      "goldenBlockedSignals": 6,
+      "goldenBlockedTokens": 5,
+      "goldenSoleTokens": 1,
+      "goldenPrimaryTokens": 2,
+      "goldenTokenSharePct": 14.29,
+      "nonGoldenBlockedTokens": 30,
+      "nonGoldenProfileCoverage": 30,
+      "nonGoldenMaxChangeMedianPct": 151.75,
       "nonGoldenMaxChangeMaxPct": 1072.86,
       "nonGoldenCategoryCounts": {
-        "wash": 22,
-        "normal": 14,
-        "quality": 10,
-        "pump_dump": 3,
-        "high_mcap": 4
+        "normal": 7,
+        "high_mcap": 1,
+        "pump_dump": 1,
+        "quality": 3,
+        "wash": 16,
+        "low_quality": 2
       },
       "goldenExamples": [
         {
+          "address": "0xf15e27d17351a1817fef895e6675b6bab1b07777",
+          "symbol": "BRRRRR",
+          "bucket": "B",
+          "sub": null,
+          "maxChangePct": 1128.02184280818,
+          "pointType": "high_momentum_cool_turnover",
+          "legId": "buy_6_25",
+          "triggerNo": 1,
+          "value": "卖单原数卖回占比 0%",
+          "sole": true,
+          "primary": true
+        },
+        {
           "address": "0x7221bc8bd0230c1c021e372320bc98f62ab57777",
           "symbol": "嗅嗅",
           "bucket": "B",
           "sub": null,
           "maxChangePct": 999.109489305888,
-          "pointType": "market_maker_regular_pit",
-          "legId": "buy_1_26",
-          "triggerNo": 3,
-          "value": "两最大块买额和4.27B",
-          "sole": false,
-          "primary": false
-        },
-        {
-          "address": "0xa7fb28baeaf44d0dbd343a0668076add4a5c7777",
-          "symbol": "豆豆",
-          "bucket": "B",
-          "sub": null,
-          "maxChangePct": 1181.61361678196,
-          "pointType": "market_maker_regular_pit",
-          "legId": "buy_1_26",
-          "triggerNo": 3,
-          "value": "两最大块买额和3.82B",
-          "sole": false,
-          "primary": true
-        },
-        {
-          "address": "0x91acc7cf552ca9b435c166bda41d81a3a2e37777",
-          "symbol": "goat",
-          "bucket": "B",
-          "sub": null,
-          "maxChangePct": 1155.1888849923,
-          "pointType": "market_maker_regular_pit",
-          "legId": "buy_1_26",
+          "pointType": "mm_early_confirm",
+          "legId": "buy_3_29",
           "triggerNo": 1,
-          "value": "两最大块买额和9.08B",
+          "value": "卖单原数卖回占比 0%",
           "sole": false,
           "primary": false
         },
         {
-          "address": "0xa7fb28baeaf44d0dbd343a0668076add4a5c7777",
-          "symbol": "豆豆",
+          "address": "0x77e59957efa4509639726bc7c4865994fbc57777",
+          "symbol": "Capybara",
           "bucket": "B",
           "sub": null,
-          "maxChangePct": 1181.61361678196,
-          "pointType": "market_maker_regular_pit",
-          "legId": "buy_1_26",
-          "triggerNo": 2,
-          "value": "两最大块买额和3.76B",
+          "maxChangePct": 869.430010522403,
+          "pointType": "high_momentum_cool_turnover",
+          "legId": "buy_6_25",
+          "triggerNo": 1,
+          "value": "卖单原数卖回占比 17.65%",
+          "sole": false,
+          "primary": false
+        },
+        {
+          "address": "0x4f1e81a9d5b9212ebb8542657bff153592f77777",
+          "symbol": "SPACE SHEEP",
+          "bucket": "A",
+          "sub": null,
+          "maxChangePct": 1159.07071506882,
+          "pointType": "mm_early_confirm",
+          "legId": "buy_3_29",
+          "triggerNo": 1,
+          "value": "卖单原数卖回占比 0%",
           "sole": false,
           "primary": true
         },
@@ -6329,86 +6703,8 @@
           "maxChangePct": 566.922513959981,
           "pointType": "mm_early_confirm",
           "legId": "buy_3_29",
-          "triggerNo": 3,
-          "value": "两最大块买额和2.83B",
-          "sole": false,
-          "primary": true
-        },
-        {
-          "address": "0xf15e27d17351a1817fef895e6675b6bab1b07777",
-          "symbol": "BRRRRR",
-          "bucket": "B",
-          "sub": null,
-          "maxChangePct": 1128.02184280818,
-          "pointType": "market_maker_regular_pit",
-          "legId": "buy_1_26",
-          "triggerNo": 1,
-          "value": "两最大块买额和3.04B",
-          "sole": false,
-          "primary": true
-        },
-        {
-          "address": "0x7221bc8bd0230c1c021e372320bc98f62ab57777",
-          "symbol": "嗅嗅",
-          "bucket": "B",
-          "sub": null,
-          "maxChangePct": 999.109489305888,
-          "pointType": "market_maker_regular_pit",
-          "legId": "buy_1_26",
           "triggerNo": 2,
-          "value": "两最大块买额和4.27B",
-          "sole": false,
-          "primary": false
-        },
-        {
-          "address": "0x3679d962fee8f06deeab175a0f760e522b3e7777",
-          "symbol": "我在北京",
-          "bucket": "B",
-          "sub": null,
-          "maxChangePct": 512.727055378896,
-          "pointType": "market_maker_regular_pit",
-          "legId": "buy_1_26",
-          "triggerNo": 2,
-          "value": "两最大块买额和6.72B",
-          "sole": false,
-          "primary": false
-        },
-        {
-          "address": "0xf15e27d17351a1817fef895e6675b6bab1b07777",
-          "symbol": "BRRRRR",
-          "bucket": "B",
-          "sub": null,
-          "maxChangePct": 1128.02184280818,
-          "pointType": "market_maker_regular_pit",
-          "legId": "buy_1_26",
-          "triggerNo": 2,
-          "value": "两最大块买额和3.04B",
-          "sole": false,
-          "primary": true
-        },
-        {
-          "address": "0x3679d962fee8f06deeab175a0f760e522b3e7777",
-          "symbol": "我在北京",
-          "bucket": "B",
-          "sub": null,
-          "maxChangePct": 512.727055378896,
-          "pointType": "market_maker_regular_pit",
-          "legId": "buy_1_26",
-          "triggerNo": 1,
-          "value": "两最大块买额和6.27B",
-          "sole": false,
-          "primary": false
-        },
-        {
-          "address": "0x3679d962fee8f06deeab175a0f760e522b3e7777",
-          "symbol": "我在北京",
-          "bucket": "B",
-          "sub": null,
-          "maxChangePct": 512.727055378896,
-          "pointType": "market_maker_regular_pit",
-          "legId": "buy_1_26",
-          "triggerNo": 3,
-          "value": "两最大块买额和6.72B",
+          "value": "卖单原数卖回占比 0%",
           "sole": false,
           "primary": false
         },
@@ -6420,83 +6716,47 @@
           "maxChangePct": 566.922513959981,
           "pointType": "mm_early_confirm",
           "legId": "buy_3_29",
-          "triggerNo": 2,
-          "value": "两最大块买额和2.83B",
+          "triggerNo": 1,
+          "value": "卖单原数卖回占比 0%",
           "sole": false,
-          "primary": true
+          "primary": false
         }
       ],
       "topValues": [
         {
-          "value": "两最大块买额和3.24B",
-          "n": 6
+          "value": "卖单原数卖回占比 0%",
+          "n": 37
         },
         {
-          "value": "两最大块买额和2.83B",
-          "n": 6
-        },
-        {
-          "value": "两最大块买额和2.61B",
-          "n": 6
-        },
-        {
-          "value": "两最大块买额和4.76B",
-          "n": 5
-        },
-        {
-          "value": "两最大块买额和3.86B",
-          "n": 5
-        },
-        {
-          "value": "两最大块买额和2.75B",
+          "value": "卖单原数卖回占比 10%",
           "n": 4
         },
         {
-          "value": "两最大块买额和4.83B",
-          "n": 4
+          "value": "卖单原数卖回占比 10.53%",
+          "n": 1
         },
         {
-          "value": "两最大块买额和2.67B",
-          "n": 4
+          "value": "卖单原数卖回占比 8.7%",
+          "n": 1
         },
         {
-          "value": "两最大块买额和3.08B",
-          "n": 3
+          "value": "卖单原数卖回占比 17.65%",
+          "n": 1
         },
         {
-          "value": "两最大块买额和4.27B",
-          "n": 3
+          "value": "卖单原数卖回占比 9.09%",
+          "n": 1
+        },
+        {
+          "value": "卖单原数卖回占比 9.52%",
+          "n": 1
+        },
+        {
+          "value": "卖单原数卖回占比 16.67%",
+          "n": 1
         }
       ],
       "goldenTokens": [
-        {
-          "address": "0x7221bc8bd0230c1c021e372320bc98f62ab57777",
-          "symbol": "嗅嗅",
-          "bucket": "B",
-          "sub": null,
-          "maxChangePct": 999.109489305888
-        },
-        {
-          "address": "0xa7fb28baeaf44d0dbd343a0668076add4a5c7777",
-          "symbol": "豆豆",
-          "bucket": "B",
-          "sub": null,
-          "maxChangePct": 1181.61361678196
-        },
-        {
-          "address": "0x91acc7cf552ca9b435c166bda41d81a3a2e37777",
-          "symbol": "goat",
-          "bucket": "B",
-          "sub": null,
-          "maxChangePct": 1155.1888849923
-        },
-        {
-          "address": "0x246d1eca396273d691ad9827d582f7c8c3387777",
-          "symbol": "NPC",
-          "bucket": "B",
-          "sub": null,
-          "maxChangePct": 566.922513959981
-        },
         {
           "address": "0xf15e27d17351a1817fef895e6675b6bab1b07777",
           "symbol": "BRRRRR",
@@ -6505,11 +6765,280 @@
           "maxChangePct": 1128.02184280818
         },
         {
-          "address": "0x3679d962fee8f06deeab175a0f760e522b3e7777",
-          "symbol": "我在北京",
+          "address": "0x7221bc8bd0230c1c021e372320bc98f62ab57777",
+          "symbol": "嗅嗅",
           "bucket": "B",
           "sub": null,
-          "maxChangePct": 512.727055378896
+          "maxChangePct": 999.109489305888
+        },
+        {
+          "address": "0x77e59957efa4509639726bc7c4865994fbc57777",
+          "symbol": "Capybara",
+          "bucket": "B",
+          "sub": null,
+          "maxChangePct": 869.430010522403
+        },
+        {
+          "address": "0x4f1e81a9d5b9212ebb8542657bff153592f77777",
+          "symbol": "SPACE SHEEP",
+          "bucket": "A",
+          "sub": null,
+          "maxChangePct": 1159.07071506882
+        },
+        {
+          "address": "0x246d1eca396273d691ad9827d582f7c8c3387777",
+          "symbol": "NPC",
+          "bucket": "B",
+          "sub": null,
+          "maxChangePct": 566.922513959981
+        }
+      ]
+    },
+    {
+      "arm": "mm_notorious_holder",
+      "label": "famous 行为·臭名昭著钱包重仓",
+      "category": "famous",
+      "line": "notoriousWalletCircPct>=10% ∧ notoriousWalletSupplyPct>=5%（流通与总供应量口径同时过线）——激活=policy factorCheckArmActivate",
+      "totalBlockedSignals": 54,
+      "soleSignals": 0,
+      "blockedTokens": 24,
+      "goldenBlockedSignals": 11,
+      "goldenBlockedTokens": 5,
+      "goldenSoleTokens": 0,
+      "goldenPrimaryTokens": 5,
+      "goldenTokenSharePct": 20.83,
+      "nonGoldenBlockedTokens": 19,
+      "nonGoldenProfileCoverage": 19,
+      "nonGoldenMaxChangeMedianPct": 213.609225275835,
+      "nonGoldenMaxChangeMaxPct": 1072.86,
+      "nonGoldenCategoryCounts": {
+        "wash": 7,
+        "quality": 5,
+        "normal": 5,
+        "high_mcap": 2
+      },
+      "goldenExamples": [
+        {
+          "address": "0x92135af55eab002ea6c1542c6b9215659c637777",
+          "symbol": "橘宝",
+          "bucket": "B",
+          "sub": null,
+          "maxChangePct": 588.15689695013,
+          "pointType": "market_maker_regular_pit",
+          "legId": "buy_1_26",
+          "triggerNo": 1,
+          "value": "臭名钱包合计持仓占流通22.819222663056106% 占供应量5.999871622036713%",
+          "sole": false,
+          "primary": true
+        },
+        {
+          "address": "0x7221bc8bd0230c1c021e372320bc98f62ab57777",
+          "symbol": "嗅嗅",
+          "bucket": "B",
+          "sub": null,
+          "maxChangePct": 999.109489305888,
+          "pointType": "market_maker_regular_pit",
+          "legId": "buy_1_26",
+          "triggerNo": 3,
+          "value": "臭名钱包合计持仓占流通20.517262857859777% 占供应量9.798213468498279%",
+          "sole": false,
+          "primary": true
+        },
+        {
+          "address": "0x7221bc8bd0230c1c021e372320bc98f62ab57777",
+          "symbol": "嗅嗅",
+          "bucket": "B",
+          "sub": null,
+          "maxChangePct": 999.109489305888,
+          "pointType": "mm_early_confirm",
+          "legId": "buy_3_29",
+          "triggerNo": 1,
+          "value": "臭名钱包合计持仓占流通20.585156663868943% 占供应量6.638053992704491%",
+          "sole": false,
+          "primary": true
+        },
+        {
+          "address": "0x06357161db7707285b7d6f3202730ee3e0747777",
+          "symbol": "SpaceCapy",
+          "bucket": "B",
+          "sub": null,
+          "maxChangePct": 597.86238214465,
+          "pointType": "market_maker_regular_pit",
+          "legId": "buy_1_26",
+          "triggerNo": 1,
+          "value": "臭名钱包合计持仓占流通18.363608820763% 占供应量7.394702233914756%",
+          "sole": false,
+          "primary": true
+        },
+        {
+          "address": "0xbd3ae345835ed2e668373bcddac595c9511b7777",
+          "symbol": "美绵绵祥绵绵善绵绵",
+          "bucket": "B",
+          "sub": null,
+          "maxChangePct": 926.038902449679,
+          "pointType": "market_maker_regular_pit",
+          "legId": "buy_1_26",
+          "triggerNo": 1,
+          "value": "臭名钱包合计持仓占流通31.550010663611605% 占供应量19.245784377398103%",
+          "sole": false,
+          "primary": true
+        },
+        {
+          "address": "0x7221bc8bd0230c1c021e372320bc98f62ab57777",
+          "symbol": "嗅嗅",
+          "bucket": "B",
+          "sub": null,
+          "maxChangePct": 999.109489305888,
+          "pointType": "market_maker_regular_pit",
+          "legId": "buy_1_26",
+          "triggerNo": 2,
+          "value": "臭名钱包合计持仓占流通20.159036436833222% 占供应量9.798213468498279%",
+          "sole": false,
+          "primary": true
+        },
+        {
+          "address": "0x937f51b3761b85176f4317157d7b5111a3207777",
+          "symbol": "建",
+          "bucket": "B",
+          "sub": null,
+          "maxChangePct": 1083.90806988124,
+          "pointType": "market_maker_regular_pit",
+          "legId": "buy_1_26",
+          "triggerNo": 2,
+          "value": "臭名钱包合计持仓占流通19.97576435959273% 占供应量8.768482926746191%",
+          "sole": false,
+          "primary": true
+        },
+        {
+          "address": "0x7221bc8bd0230c1c021e372320bc98f62ab57777",
+          "symbol": "嗅嗅",
+          "bucket": "B",
+          "sub": null,
+          "maxChangePct": 999.109489305888,
+          "pointType": "market_maker_regular_pit",
+          "legId": "buy_1_26",
+          "triggerNo": 1,
+          "value": "臭名钱包合计持仓占流通23.263767348300725% 占供应量9.798213468498279%",
+          "sole": false,
+          "primary": true
+        },
+        {
+          "address": "0xbd3ae345835ed2e668373bcddac595c9511b7777",
+          "symbol": "美绵绵祥绵绵善绵绵",
+          "bucket": "B",
+          "sub": null,
+          "maxChangePct": 926.038902449679,
+          "pointType": "mm_early_confirm",
+          "legId": "buy_3_29",
+          "triggerNo": 1,
+          "value": "臭名钱包合计持仓占流通34.50322938538377% 占供应量15.898962141433145%",
+          "sole": false,
+          "primary": true
+        },
+        {
+          "address": "0x937f51b3761b85176f4317157d7b5111a3207777",
+          "symbol": "建",
+          "bucket": "B",
+          "sub": null,
+          "maxChangePct": 1083.90806988124,
+          "pointType": "market_maker_regular_pit",
+          "legId": "buy_1_26",
+          "triggerNo": 3,
+          "value": "臭名钱包合计持仓占流通22.564801858878518% 占供应量8.768482926746191%",
+          "sole": false,
+          "primary": true
+        },
+        {
+          "address": "0x937f51b3761b85176f4317157d7b5111a3207777",
+          "symbol": "建",
+          "bucket": "B",
+          "sub": null,
+          "maxChangePct": 1083.90806988124,
+          "pointType": "market_maker_regular_pit",
+          "legId": "buy_1_26",
+          "triggerNo": 1,
+          "value": "臭名钱包合计持仓占流通20.565738918265616% 占供应量8.768482926746191%",
+          "sole": false,
+          "primary": true
+        }
+      ],
+      "topValues": [
+        {
+          "value": "臭名钱包合计持仓占流通22.819222663056106% 占供应量5.999871622036713%",
+          "n": 1
+        },
+        {
+          "value": "臭名钱包合计持仓占流通20.517262857859777% 占供应量9.798213468498279%",
+          "n": 1
+        },
+        {
+          "value": "臭名钱包合计持仓占流通17.73280007088848% 占供应量9.44824418583906%",
+          "n": 1
+        },
+        {
+          "value": "臭名钱包合计持仓占流通14.743476521650692% 占供应量5.994255815012705%",
+          "n": 1
+        },
+        {
+          "value": "臭名钱包合计持仓占流通20.585156663868943% 占供应量6.638053992704491%",
+          "n": 1
+        },
+        {
+          "value": "臭名钱包合计持仓占流通18.363608820763% 占供应量7.394702233914756%",
+          "n": 1
+        },
+        {
+          "value": "臭名钱包合计持仓占流通12.843451208176216% 占供应量6.387909062158961%",
+          "n": 1
+        },
+        {
+          "value": "臭名钱包合计持仓占流通23.004957761282704% 占供应量14.425209574856005%",
+          "n": 1
+        },
+        {
+          "value": "臭名钱包合计持仓占流通11.85963728398423% 占供应量6.628196357770929%",
+          "n": 1
+        },
+        {
+          "value": "臭名钱包合计持仓占流通26.30463792612104% 占供应量11.665072554894037%",
+          "n": 1
+        }
+      ],
+      "goldenTokens": [
+        {
+          "address": "0x92135af55eab002ea6c1542c6b9215659c637777",
+          "symbol": "橘宝",
+          "bucket": "B",
+          "sub": null,
+          "maxChangePct": 588.15689695013
+        },
+        {
+          "address": "0x7221bc8bd0230c1c021e372320bc98f62ab57777",
+          "symbol": "嗅嗅",
+          "bucket": "B",
+          "sub": null,
+          "maxChangePct": 999.109489305888
+        },
+        {
+          "address": "0x06357161db7707285b7d6f3202730ee3e0747777",
+          "symbol": "SpaceCapy",
+          "bucket": "B",
+          "sub": null,
+          "maxChangePct": 597.86238214465
+        },
+        {
+          "address": "0xbd3ae345835ed2e668373bcddac595c9511b7777",
+          "symbol": "美绵绵祥绵绵善绵绵",
+          "bucket": "B",
+          "sub": null,
+          "maxChangePct": 926.038902449679
+        },
+        {
+          "address": "0x937f51b3761b85176f4317157d7b5111a3207777",
+          "symbol": "建",
+          "bucket": "B",
+          "sub": null,
+          "maxChangePct": 1083.90806988124
         }
       ]
     },
@@ -6751,41 +7280,238 @@
       ]
     },
     {
-      "arm": "mm_early_low_exact_sell",
-      "label": "参与结构·早买前原数卖回占比过低",
+      "arm": "mm_early_high_ath",
+      "label": "点位形态·早买点历史最高已涨过高",
+      "category": "entry",
+      "line": "athVsFloorPct>=150%（历史最高可靠价较发行地板涨幅 >=150%——早买点位已在历史高位/曾冲高回落——激活=policy factorCheckArmActivate）",
+      "totalBlockedSignals": 74,
+      "soleSignals": 3,
+      "blockedTokens": 51,
+      "goldenBlockedSignals": 7,
+      "goldenBlockedTokens": 5,
+      "goldenSoleTokens": 0,
+      "goldenPrimaryTokens": 1,
+      "goldenTokenSharePct": 9.8,
+      "nonGoldenBlockedTokens": 46,
+      "nonGoldenProfileCoverage": 46,
+      "nonGoldenMaxChangeMedianPct": 190.64,
+      "nonGoldenMaxChangeMaxPct": 1129.1,
+      "nonGoldenCategoryCounts": {
+        "normal": 13,
+        "wash": 20,
+        "high_mcap": 2,
+        "quality": 9,
+        "pump_dump": 2
+      },
+      "goldenExamples": [
+        {
+          "address": "0x7221bc8bd0230c1c021e372320bc98f62ab57777",
+          "symbol": "嗅嗅",
+          "bucket": "B",
+          "sub": null,
+          "maxChangePct": 999.109489305888,
+          "pointType": "mm_early_confirm",
+          "legId": "buy_3_29",
+          "triggerNo": 1,
+          "value": "历史最高较发行地板 183.87%",
+          "sole": false,
+          "primary": false
+        },
+        {
+          "address": "0x246d1eca396273d691ad9827d582f7c8c3387777",
+          "symbol": "NPC",
+          "bucket": "B",
+          "sub": null,
+          "maxChangePct": 566.922513959981,
+          "pointType": "mm_early_confirm",
+          "legId": "buy_3_29",
+          "triggerNo": 3,
+          "value": "历史最高较发行地板 189.25%",
+          "sole": false,
+          "primary": false
+        },
+        {
+          "address": "0x396f7fbe81815b88f9e469d011dfe5bfd7b47777",
+          "symbol": "BOME",
+          "bucket": "A",
+          "sub": null,
+          "maxChangePct": 1105.59381578508,
+          "pointType": "mm_early_confirm",
+          "legId": "buy_3_29",
+          "triggerNo": 1,
+          "value": "历史最高较发行地板 166%",
+          "sole": false,
+          "primary": false
+        },
+        {
+          "address": "0x246d1eca396273d691ad9827d582f7c8c3387777",
+          "symbol": "NPC",
+          "bucket": "B",
+          "sub": null,
+          "maxChangePct": 566.922513959981,
+          "pointType": "mm_early_confirm",
+          "legId": "buy_3_29",
+          "triggerNo": 2,
+          "value": "历史最高较发行地板 189.25%",
+          "sole": false,
+          "primary": false
+        },
+        {
+          "address": "0x246d1eca396273d691ad9827d582f7c8c3387777",
+          "symbol": "NPC",
+          "bucket": "B",
+          "sub": null,
+          "maxChangePct": 566.922513959981,
+          "pointType": "mm_early_confirm",
+          "legId": "buy_3_29",
+          "triggerNo": 1,
+          "value": "历史最高较发行地板 189.25%",
+          "sole": false,
+          "primary": false
+        },
+        {
+          "address": "0x43235d66062a28f8ead3c9d04b81f7b9f9f94444",
+          "symbol": "ZGOAT",
+          "bucket": "B",
+          "sub": null,
+          "maxChangePct": 1017.14919588863,
+          "pointType": "mm_early_confirm",
+          "legId": "buy_3_29",
+          "triggerNo": 1,
+          "value": "历史最高较发行地板 202.77%",
+          "sole": false,
+          "primary": true
+        },
+        {
+          "address": "0xbd3ae345835ed2e668373bcddac595c9511b7777",
+          "symbol": "美绵绵祥绵绵善绵绵",
+          "bucket": "B",
+          "sub": null,
+          "maxChangePct": 926.038902449679,
+          "pointType": "mm_early_confirm",
+          "legId": "buy_3_29",
+          "triggerNo": 1,
+          "value": "历史最高较发行地板 361.17%",
+          "sole": false,
+          "primary": false
+        }
+      ],
+      "topValues": [
+        {
+          "value": "历史最高较发行地板 175.32%",
+          "n": 3
+        },
+        {
+          "value": "历史最高较发行地板 155%",
+          "n": 3
+        },
+        {
+          "value": "历史最高较发行地板 319.32%",
+          "n": 3
+        },
+        {
+          "value": "历史最高较发行地板 1692.31%",
+          "n": 3
+        },
+        {
+          "value": "历史最高较发行地板 306.02%",
+          "n": 3
+        },
+        {
+          "value": "历史最高较发行地板 189.25%",
+          "n": 3
+        },
+        {
+          "value": "历史最高较发行地板 189.34%",
+          "n": 2
+        },
+        {
+          "value": "历史最高较发行地板 267.21%",
+          "n": 2
+        },
+        {
+          "value": "历史最高较发行地板 290.03%",
+          "n": 2
+        },
+        {
+          "value": "历史最高较发行地板 214.04%",
+          "n": 2
+        }
+      ],
+      "goldenTokens": [
+        {
+          "address": "0x7221bc8bd0230c1c021e372320bc98f62ab57777",
+          "symbol": "嗅嗅",
+          "bucket": "B",
+          "sub": null,
+          "maxChangePct": 999.109489305888
+        },
+        {
+          "address": "0x246d1eca396273d691ad9827d582f7c8c3387777",
+          "symbol": "NPC",
+          "bucket": "B",
+          "sub": null,
+          "maxChangePct": 566.922513959981
+        },
+        {
+          "address": "0x396f7fbe81815b88f9e469d011dfe5bfd7b47777",
+          "symbol": "BOME",
+          "bucket": "A",
+          "sub": null,
+          "maxChangePct": 1105.59381578508
+        },
+        {
+          "address": "0x43235d66062a28f8ead3c9d04b81f7b9f9f94444",
+          "symbol": "ZGOAT",
+          "bucket": "B",
+          "sub": null,
+          "maxChangePct": 1017.14919588863
+        },
+        {
+          "address": "0xbd3ae345835ed2e668373bcddac595c9511b7777",
+          "symbol": "美绵绵祥绵绵善绵绵",
+          "bucket": "B",
+          "sub": null,
+          "maxChangePct": 926.038902449679
+        }
+      ]
+    },
+    {
+      "arm": "mm_dev_partial_sell",
+      "label": "参与结构·dev 自买仓已部分减持（留存 50%~75%）",
       "category": "participation",
-      "line": "exactRoundTripSellSharePct<20%（卖单中原数卖回笔数占比 <20%——有卖单但极少/没有原数卖回，缺乏原数接盘/纯散卖出货；无卖单 null fail-open——激活=policy factorCheckArmActivate）",
-      "totalBlockedSignals": 47,
+      "line": "devSelfBuySupplyPct >= 7.5 ∧ devHoldSupplyPct >= 6 ∧ devHoldSupplyPct > devSelfBuySupplyPct × 50% ∧ devHoldSupplyPct <= devSelfBuySupplyPct × 75% + ε（dev 创建交易自买 ≥7.5% 总供应 ∧ 到买点 dev 当前持仓 ≥6% 总供应 ∧ 已卖出 25%~50% 自买仓、仍留存 50%~75%——庄已开始分批出货且仍握大额抛压=弱庄边拉边出；任一键缺席 / 非有限数 fail-open——激活=policy factorCheckArmActivate，做市系四类型）",
+      "totalBlockedSignals": 34,
       "soleSignals": 4,
-      "blockedTokens": 35,
+      "blockedTokens": 23,
       "goldenBlockedSignals": 5,
       "goldenBlockedTokens": 4,
       "goldenSoleTokens": 1,
       "goldenPrimaryTokens": 2,
-      "goldenTokenSharePct": 11.43,
-      "nonGoldenBlockedTokens": 31,
-      "nonGoldenProfileCoverage": 31,
-      "nonGoldenMaxChangeMedianPct": 155.179516538924,
-      "nonGoldenMaxChangeMaxPct": 1072.86,
+      "goldenTokenSharePct": 17.39,
+      "nonGoldenBlockedTokens": 19,
+      "nonGoldenProfileCoverage": 19,
+      "nonGoldenMaxChangeMedianPct": 184.856901454663,
+      "nonGoldenMaxChangeMaxPct": 496.1,
       "nonGoldenCategoryCounts": {
-        "normal": 7,
+        "quality": 4,
+        "pump_dump": 3,
+        "low_quality": 3,
+        "wash": 6,
         "high_mcap": 2,
-        "pump_dump": 1,
-        "quality": 3,
-        "wash": 16,
-        "low_quality": 2
+        "normal": 1
       },
       "goldenExamples": [
         {
-          "address": "0xf15e27d17351a1817fef895e6675b6bab1b07777",
-          "symbol": "BRRRRR",
+          "address": "0xf30d2a828bbd8e9bf46fbaf8a814c23dc6907777",
+          "symbol": "埃隆·",
           "bucket": "B",
           "sub": null,
-          "maxChangePct": 1128.02184280818,
-          "pointType": "high_momentum_cool_turnover",
-          "legId": "buy_6_25",
+          "maxChangePct": 977.325904194211,
+          "pointType": "mm_early_organic_momentum",
+          "legId": "buy_5_24",
           "triggerNo": 1,
-          "value": "卖单原数卖回占比 0%",
+          "value": "dev 自买 9.93%｜当前留存 6.95%｜留存比 70%",
           "sole": true,
           "primary": true
         },
@@ -6798,175 +7524,20 @@
           "pointType": "mm_early_confirm",
           "legId": "buy_3_29",
           "triggerNo": 1,
-          "value": "卖单原数卖回占比 0%",
+          "value": "dev 自买 9.18%｜当前留存 6.89%｜留存比 75%",
           "sole": false,
           "primary": false
         },
         {
-          "address": "0x4f1e81a9d5b9212ebb8542657bff153592f77777",
-          "symbol": "SPACE SHEEP",
-          "bucket": "A",
-          "sub": null,
-          "maxChangePct": 1159.07071506882,
-          "pointType": "mm_early_confirm",
-          "legId": "buy_3_29",
-          "triggerNo": 1,
-          "value": "卖单原数卖回占比 0%",
-          "sole": false,
-          "primary": true
-        },
-        {
-          "address": "0x246d1eca396273d691ad9827d582f7c8c3387777",
-          "symbol": "NPC",
+          "address": "0x06357161db7707285b7d6f3202730ee3e0747777",
+          "symbol": "SpaceCapy",
           "bucket": "B",
           "sub": null,
-          "maxChangePct": 566.922513959981,
-          "pointType": "mm_early_confirm",
-          "legId": "buy_3_29",
+          "maxChangePct": 597.86238214465,
+          "pointType": "market_maker_regular_pit",
+          "legId": "buy_1_26",
           "triggerNo": 2,
-          "value": "卖单原数卖回占比 0%",
-          "sole": false,
-          "primary": false
-        },
-        {
-          "address": "0x246d1eca396273d691ad9827d582f7c8c3387777",
-          "symbol": "NPC",
-          "bucket": "B",
-          "sub": null,
-          "maxChangePct": 566.922513959981,
-          "pointType": "mm_early_confirm",
-          "legId": "buy_3_29",
-          "triggerNo": 1,
-          "value": "卖单原数卖回占比 0%",
-          "sole": false,
-          "primary": false
-        }
-      ],
-      "topValues": [
-        {
-          "value": "卖单原数卖回占比 0%",
-          "n": 37
-        },
-        {
-          "value": "卖单原数卖回占比 10%",
-          "n": 4
-        },
-        {
-          "value": "卖单原数卖回占比 10.53%",
-          "n": 1
-        },
-        {
-          "value": "卖单原数卖回占比 8.7%",
-          "n": 1
-        },
-        {
-          "value": "卖单原数卖回占比 17.65%",
-          "n": 1
-        },
-        {
-          "value": "卖单原数卖回占比 9.09%",
-          "n": 1
-        },
-        {
-          "value": "卖单原数卖回占比 9.52%",
-          "n": 1
-        },
-        {
-          "value": "卖单原数卖回占比 16.67%",
-          "n": 1
-        }
-      ],
-      "goldenTokens": [
-        {
-          "address": "0xf15e27d17351a1817fef895e6675b6bab1b07777",
-          "symbol": "BRRRRR",
-          "bucket": "B",
-          "sub": null,
-          "maxChangePct": 1128.02184280818
-        },
-        {
-          "address": "0x7221bc8bd0230c1c021e372320bc98f62ab57777",
-          "symbol": "嗅嗅",
-          "bucket": "B",
-          "sub": null,
-          "maxChangePct": 999.109489305888
-        },
-        {
-          "address": "0x4f1e81a9d5b9212ebb8542657bff153592f77777",
-          "symbol": "SPACE SHEEP",
-          "bucket": "A",
-          "sub": null,
-          "maxChangePct": 1159.07071506882
-        },
-        {
-          "address": "0x246d1eca396273d691ad9827d582f7c8c3387777",
-          "symbol": "NPC",
-          "bucket": "B",
-          "sub": null,
-          "maxChangePct": 566.922513959981
-        }
-      ]
-    },
-    {
-      "arm": "mm_notorious_holder",
-      "label": "famous 行为·臭名昭著钱包重仓",
-      "category": "famous",
-      "line": "notoriousWalletCircPct>=10% ∧ notoriousWalletSupplyPct>=5%（流通与总供应量口径同时过线）——激活=policy factorCheckArmActivate",
-      "totalBlockedSignals": 54,
-      "soleSignals": 0,
-      "blockedTokens": 24,
-      "goldenBlockedSignals": 9,
-      "goldenBlockedTokens": 4,
-      "goldenSoleTokens": 0,
-      "goldenPrimaryTokens": 4,
-      "goldenTokenSharePct": 16.67,
-      "nonGoldenBlockedTokens": 20,
-      "nonGoldenProfileCoverage": 20,
-      "nonGoldenMaxChangeMedianPct": 228.68,
-      "nonGoldenMaxChangeMaxPct": 1072.86,
-      "nonGoldenCategoryCounts": {
-        "wash": 7,
-        "quality": 5,
-        "normal": 5,
-        "high_mcap": 3
-      },
-      "goldenExamples": [
-        {
-          "address": "0x92135af55eab002ea6c1542c6b9215659c637777",
-          "symbol": "橘宝",
-          "bucket": "B",
-          "sub": null,
-          "maxChangePct": 588.15689695013,
-          "pointType": "market_maker_regular_pit",
-          "legId": "buy_1_26",
-          "triggerNo": 1,
-          "value": "臭名钱包合计持仓占流通22.819222663056106% 占供应量5.999871622036713%",
-          "sole": false,
-          "primary": true
-        },
-        {
-          "address": "0x7221bc8bd0230c1c021e372320bc98f62ab57777",
-          "symbol": "嗅嗅",
-          "bucket": "B",
-          "sub": null,
-          "maxChangePct": 999.109489305888,
-          "pointType": "market_maker_regular_pit",
-          "legId": "buy_1_26",
-          "triggerNo": 3,
-          "value": "臭名钱包合计持仓占流通20.517262857859777% 占供应量9.798213468498279%",
-          "sole": false,
-          "primary": true
-        },
-        {
-          "address": "0x7221bc8bd0230c1c021e372320bc98f62ab57777",
-          "symbol": "嗅嗅",
-          "bucket": "B",
-          "sub": null,
-          "maxChangePct": 999.109489305888,
-          "pointType": "mm_early_confirm",
-          "legId": "buy_3_29",
-          "triggerNo": 1,
-          "value": "臭名钱包合计持仓占流通20.585156663868943% 占供应量6.638053992704491%",
+          "value": "dev 自买 10.16%｜当前留存 7.41%｜留存比 72.9%",
           "sole": false,
           "primary": true
         },
@@ -6978,126 +7549,74 @@
           "maxChangePct": 597.86238214465,
           "pointType": "market_maker_regular_pit",
           "legId": "buy_1_26",
-          "triggerNo": 1,
-          "value": "臭名钱包合计持仓占流通18.363608820763% 占供应量7.394702233914756%",
-          "sole": false,
-          "primary": true
-        },
-        {
-          "address": "0x7221bc8bd0230c1c021e372320bc98f62ab57777",
-          "symbol": "嗅嗅",
-          "bucket": "B",
-          "sub": null,
-          "maxChangePct": 999.109489305888,
-          "pointType": "market_maker_regular_pit",
-          "legId": "buy_1_26",
-          "triggerNo": 2,
-          "value": "臭名钱包合计持仓占流通20.159036436833222% 占供应量9.798213468498279%",
-          "sole": false,
-          "primary": true
-        },
-        {
-          "address": "0x937f51b3761b85176f4317157d7b5111a3207777",
-          "symbol": "建",
-          "bucket": "B",
-          "sub": null,
-          "maxChangePct": 1083.90806988124,
-          "pointType": "market_maker_regular_pit",
-          "legId": "buy_1_26",
-          "triggerNo": 2,
-          "value": "臭名钱包合计持仓占流通19.97576435959273% 占供应量8.768482926746191%",
-          "sole": false,
-          "primary": true
-        },
-        {
-          "address": "0x7221bc8bd0230c1c021e372320bc98f62ab57777",
-          "symbol": "嗅嗅",
-          "bucket": "B",
-          "sub": null,
-          "maxChangePct": 999.109489305888,
-          "pointType": "market_maker_regular_pit",
-          "legId": "buy_1_26",
-          "triggerNo": 1,
-          "value": "臭名钱包合计持仓占流通23.263767348300725% 占供应量9.798213468498279%",
-          "sole": false,
-          "primary": true
-        },
-        {
-          "address": "0x937f51b3761b85176f4317157d7b5111a3207777",
-          "symbol": "建",
-          "bucket": "B",
-          "sub": null,
-          "maxChangePct": 1083.90806988124,
-          "pointType": "market_maker_regular_pit",
-          "legId": "buy_1_26",
           "triggerNo": 3,
-          "value": "臭名钱包合计持仓占流通22.564801858878518% 占供应量8.768482926746191%",
+          "value": "dev 自买 10.16%｜当前留存 7.41%｜留存比 72.9%",
           "sole": false,
           "primary": true
         },
         {
-          "address": "0x937f51b3761b85176f4317157d7b5111a3207777",
-          "symbol": "建",
+          "address": "0x246d1eca396273d691ad9827d582f7c8c3387777",
+          "symbol": "NPC",
           "bucket": "B",
           "sub": null,
-          "maxChangePct": 1083.90806988124,
-          "pointType": "market_maker_regular_pit",
-          "legId": "buy_1_26",
-          "triggerNo": 1,
-          "value": "臭名钱包合计持仓占流通20.565738918265616% 占供应量8.768482926746191%",
+          "maxChangePct": 566.922513959981,
+          "pointType": "mm_early_confirm",
+          "legId": "buy_3_29",
+          "triggerNo": 2,
+          "value": "dev 自买 11.23%｜当前留存 6.38%｜留存比 56.86%",
           "sole": false,
-          "primary": true
+          "primary": false
         }
       ],
       "topValues": [
         {
-          "value": "臭名钱包合计持仓占流通22.819222663056106% 占供应量5.999871622036713%",
+          "value": "dev 自买 10.75%｜当前留存 7.90%｜留存比 73.53%",
+          "n": 3
+        },
+        {
+          "value": "dev 自买 17.70%｜当前留存 11.33%｜留存比 64%",
+          "n": 3
+        },
+        {
+          "value": "dev 自买 15.37%｜当前留存 11.23%｜留存比 73.03%",
+          "n": 3
+        },
+        {
+          "value": "dev 自买 10.16%｜当前留存 7.41%｜留存比 72.9%",
+          "n": 2
+        },
+        {
+          "value": "dev 自买 15.37%｜当前留存 11.07%｜留存比 72%",
+          "n": 2
+        },
+        {
+          "value": "dev 自买 19.88%｜当前留存 11.44%｜留存比 57.55%",
+          "n": 2
+        },
+        {
+          "value": "dev 自买 14.10%｜当前留存 7.22%｜留存比 51.2%",
+          "n": 2
+        },
+        {
+          "value": "dev 自买 9.93%｜当前留存 6.95%｜留存比 70%",
           "n": 1
         },
         {
-          "value": "臭名钱包合计持仓占流通20.517262857859777% 占供应量9.798213468498279%",
+          "value": "dev 自买 9.18%｜当前留存 6.89%｜留存比 75%",
           "n": 1
         },
         {
-          "value": "臭名钱包合计持仓占流通17.73280007088848% 占供应量9.44824418583906%",
-          "n": 1
-        },
-        {
-          "value": "臭名钱包合计持仓占流通14.743476521650692% 占供应量5.994255815012705%",
-          "n": 1
-        },
-        {
-          "value": "臭名钱包合计持仓占流通20.585156663868943% 占供应量6.638053992704491%",
-          "n": 1
-        },
-        {
-          "value": "臭名钱包合计持仓占流通18.363608820763% 占供应量7.394702233914756%",
-          "n": 1
-        },
-        {
-          "value": "臭名钱包合计持仓占流通12.843451208176216% 占供应量6.387909062158961%",
-          "n": 1
-        },
-        {
-          "value": "臭名钱包合计持仓占流通23.004957761282704% 占供应量14.425209574856005%",
-          "n": 1
-        },
-        {
-          "value": "臭名钱包合计持仓占流通11.85963728398423% 占供应量6.628196357770929%",
-          "n": 1
-        },
-        {
-          "value": "臭名钱包合计持仓占流通26.30463792612104% 占供应量11.665072554894037%",
+          "value": "dev 自买 18.18%｜当前留存 10.60%｜留存比 58.32%",
           "n": 1
         }
       ],
       "goldenTokens": [
         {
-          "address": "0x92135af55eab002ea6c1542c6b9215659c637777",
-          "symbol": "橘宝",
+          "address": "0xf30d2a828bbd8e9bf46fbaf8a814c23dc6907777",
+          "symbol": "埃隆·",
           "bucket": "B",
           "sub": null,
-          "maxChangePct": 588.15689695013
+          "maxChangePct": 977.325904194211
         },
         {
           "address": "0x7221bc8bd0230c1c021e372320bc98f62ab57777",
@@ -7114,11 +7633,11 @@
           "maxChangePct": 597.86238214465
         },
         {
-          "address": "0x937f51b3761b85176f4317157d7b5111a3207777",
-          "symbol": "建",
+          "address": "0x246d1eca396273d691ad9827d582f7c8c3387777",
+          "symbol": "NPC",
           "bucket": "B",
           "sub": null,
-          "maxChangePct": 1083.90806988124
+          "maxChangePct": 566.922513959981
         }
       ]
     },
@@ -7515,183 +8034,6 @@
       ]
     },
     {
-      "arm": "mm_early_high_ath",
-      "label": "点位形态·早买点历史最高已涨过高",
-      "category": "entry",
-      "line": "athVsFloorPct>=150%（历史最高可靠价较发行地板涨幅 >=150%——早买点位已在历史高位/曾冲高回落——激活=policy factorCheckArmActivate）",
-      "totalBlockedSignals": 74,
-      "soleSignals": 3,
-      "blockedTokens": 51,
-      "goldenBlockedSignals": 6,
-      "goldenBlockedTokens": 4,
-      "goldenSoleTokens": 0,
-      "goldenPrimaryTokens": 1,
-      "goldenTokenSharePct": 7.84,
-      "nonGoldenBlockedTokens": 47,
-      "nonGoldenProfileCoverage": 47,
-      "nonGoldenMaxChangeMedianPct": 196.415335096548,
-      "nonGoldenMaxChangeMaxPct": 1129.1,
-      "nonGoldenCategoryCounts": {
-        "normal": 13,
-        "wash": 20,
-        "high_mcap": 3,
-        "quality": 9,
-        "pump_dump": 2
-      },
-      "goldenExamples": [
-        {
-          "address": "0x7221bc8bd0230c1c021e372320bc98f62ab57777",
-          "symbol": "嗅嗅",
-          "bucket": "B",
-          "sub": null,
-          "maxChangePct": 999.109489305888,
-          "pointType": "mm_early_confirm",
-          "legId": "buy_3_29",
-          "triggerNo": 1,
-          "value": "历史最高较发行地板 183.87%",
-          "sole": false,
-          "primary": false
-        },
-        {
-          "address": "0x246d1eca396273d691ad9827d582f7c8c3387777",
-          "symbol": "NPC",
-          "bucket": "B",
-          "sub": null,
-          "maxChangePct": 566.922513959981,
-          "pointType": "mm_early_confirm",
-          "legId": "buy_3_29",
-          "triggerNo": 3,
-          "value": "历史最高较发行地板 189.25%",
-          "sole": false,
-          "primary": false
-        },
-        {
-          "address": "0x396f7fbe81815b88f9e469d011dfe5bfd7b47777",
-          "symbol": "BOME",
-          "bucket": "A",
-          "sub": null,
-          "maxChangePct": 1105.59381578508,
-          "pointType": "mm_early_confirm",
-          "legId": "buy_3_29",
-          "triggerNo": 1,
-          "value": "历史最高较发行地板 166%",
-          "sole": false,
-          "primary": false
-        },
-        {
-          "address": "0x246d1eca396273d691ad9827d582f7c8c3387777",
-          "symbol": "NPC",
-          "bucket": "B",
-          "sub": null,
-          "maxChangePct": 566.922513959981,
-          "pointType": "mm_early_confirm",
-          "legId": "buy_3_29",
-          "triggerNo": 2,
-          "value": "历史最高较发行地板 189.25%",
-          "sole": false,
-          "primary": false
-        },
-        {
-          "address": "0x246d1eca396273d691ad9827d582f7c8c3387777",
-          "symbol": "NPC",
-          "bucket": "B",
-          "sub": null,
-          "maxChangePct": 566.922513959981,
-          "pointType": "mm_early_confirm",
-          "legId": "buy_3_29",
-          "triggerNo": 1,
-          "value": "历史最高较发行地板 189.25%",
-          "sole": false,
-          "primary": false
-        },
-        {
-          "address": "0x43235d66062a28f8ead3c9d04b81f7b9f9f94444",
-          "symbol": "ZGOAT",
-          "bucket": "B",
-          "sub": null,
-          "maxChangePct": 1017.14919588863,
-          "pointType": "mm_early_confirm",
-          "legId": "buy_3_29",
-          "triggerNo": 1,
-          "value": "历史最高较发行地板 202.77%",
-          "sole": false,
-          "primary": true
-        }
-      ],
-      "topValues": [
-        {
-          "value": "历史最高较发行地板 175.32%",
-          "n": 3
-        },
-        {
-          "value": "历史最高较发行地板 155%",
-          "n": 3
-        },
-        {
-          "value": "历史最高较发行地板 319.32%",
-          "n": 3
-        },
-        {
-          "value": "历史最高较发行地板 1692.31%",
-          "n": 3
-        },
-        {
-          "value": "历史最高较发行地板 306.02%",
-          "n": 3
-        },
-        {
-          "value": "历史最高较发行地板 189.25%",
-          "n": 3
-        },
-        {
-          "value": "历史最高较发行地板 189.34%",
-          "n": 2
-        },
-        {
-          "value": "历史最高较发行地板 267.21%",
-          "n": 2
-        },
-        {
-          "value": "历史最高较发行地板 290.03%",
-          "n": 2
-        },
-        {
-          "value": "历史最高较发行地板 214.04%",
-          "n": 2
-        }
-      ],
-      "goldenTokens": [
-        {
-          "address": "0x7221bc8bd0230c1c021e372320bc98f62ab57777",
-          "symbol": "嗅嗅",
-          "bucket": "B",
-          "sub": null,
-          "maxChangePct": 999.109489305888
-        },
-        {
-          "address": "0x246d1eca396273d691ad9827d582f7c8c3387777",
-          "symbol": "NPC",
-          "bucket": "B",
-          "sub": null,
-          "maxChangePct": 566.922513959981
-        },
-        {
-          "address": "0x396f7fbe81815b88f9e469d011dfe5bfd7b47777",
-          "symbol": "BOME",
-          "bucket": "A",
-          "sub": null,
-          "maxChangePct": 1105.59381578508
-        },
-        {
-          "address": "0x43235d66062a28f8ead3c9d04b81f7b9f9f94444",
-          "symbol": "ZGOAT",
-          "bucket": "B",
-          "sub": null,
-          "maxChangePct": 1017.14919588863
-        }
-      ]
-    },
-    {
       "arm": "mm_first_big_buy_blocks",
       "label": "活跃度·首个大买入块后有交易块数不足",
       "category": "liquidity",
@@ -7838,6 +8180,201 @@
           "bucket": "B",
           "sub": null,
           "maxChangePct": 1017.14919588863
+        }
+      ]
+    },
+    {
+      "arm": "mm_giant_buy_block",
+      "label": "组织性·巨大购买块",
+      "category": "organized",
+      "line": "maxBlockBuyBnb>=3.2B（单个区块内的买入总额，全史最大）——激活=policy factorCheckArmActivate",
+      "totalBlockedSignals": 25,
+      "soleSignals": 2,
+      "blockedTokens": 8,
+      "goldenBlockedSignals": 9,
+      "goldenBlockedTokens": 3,
+      "goldenSoleTokens": 1,
+      "goldenPrimaryTokens": 1,
+      "goldenTokenSharePct": 37.5,
+      "nonGoldenBlockedTokens": 5,
+      "nonGoldenProfileCoverage": 5,
+      "nonGoldenMaxChangeMedianPct": 395.181016723714,
+      "nonGoldenMaxChangeMaxPct": 1072.86,
+      "nonGoldenCategoryCounts": {
+        "pump_dump": 1,
+        "wash": 3,
+        "quality": 1
+      },
+      "goldenExamples": [
+        {
+          "address": "0x91acc7cf552ca9b435c166bda41d81a3a2e37777",
+          "symbol": "goat",
+          "bucket": "B",
+          "sub": null,
+          "maxChangePct": 1155.1888849923,
+          "pointType": "market_maker_regular_pit",
+          "legId": "buy_1_26",
+          "triggerNo": 1,
+          "value": "最大单块买额7.03B",
+          "sole": false,
+          "primary": false
+        },
+        {
+          "address": "0x3679d962fee8f06deeab175a0f760e522b3e7777",
+          "symbol": "我在北京",
+          "bucket": "B",
+          "sub": null,
+          "maxChangePct": 512.727055378896,
+          "pointType": "mm_early_organic_momentum",
+          "legId": "buy_5_24",
+          "triggerNo": 1,
+          "value": "最大单块买额4.99B",
+          "sole": true,
+          "primary": true
+        },
+        {
+          "address": "0xbd3ae345835ed2e668373bcddac595c9511b7777",
+          "symbol": "美绵绵祥绵绵善绵绵",
+          "bucket": "B",
+          "sub": null,
+          "maxChangePct": 926.038902449679,
+          "pointType": "market_maker_regular_pit",
+          "legId": "buy_1_26",
+          "triggerNo": 1,
+          "value": "最大单块买额4.17B",
+          "sole": false,
+          "primary": false
+        },
+        {
+          "address": "0x3679d962fee8f06deeab175a0f760e522b3e7777",
+          "symbol": "我在北京",
+          "bucket": "B",
+          "sub": null,
+          "maxChangePct": 512.727055378896,
+          "pointType": "mm_early_organic_momentum",
+          "legId": "buy_5_24",
+          "triggerNo": 2,
+          "value": "最大单块买额4.99B",
+          "sole": false,
+          "primary": true
+        },
+        {
+          "address": "0x3679d962fee8f06deeab175a0f760e522b3e7777",
+          "symbol": "我在北京",
+          "bucket": "B",
+          "sub": null,
+          "maxChangePct": 512.727055378896,
+          "pointType": "market_maker_regular_pit",
+          "legId": "buy_1_26",
+          "triggerNo": 2,
+          "value": "最大单块买额4.99B",
+          "sole": false,
+          "primary": false
+        },
+        {
+          "address": "0x3679d962fee8f06deeab175a0f760e522b3e7777",
+          "symbol": "我在北京",
+          "bucket": "B",
+          "sub": null,
+          "maxChangePct": 512.727055378896,
+          "pointType": "market_maker_regular_pit",
+          "legId": "buy_1_26",
+          "triggerNo": 1,
+          "value": "最大单块买额4.99B",
+          "sole": false,
+          "primary": true
+        },
+        {
+          "address": "0x3679d962fee8f06deeab175a0f760e522b3e7777",
+          "symbol": "我在北京",
+          "bucket": "B",
+          "sub": null,
+          "maxChangePct": 512.727055378896,
+          "pointType": "market_maker_regular_pit",
+          "legId": "buy_1_26",
+          "triggerNo": 3,
+          "value": "最大单块买额4.99B",
+          "sole": false,
+          "primary": false
+        },
+        {
+          "address": "0x3679d962fee8f06deeab175a0f760e522b3e7777",
+          "symbol": "我在北京",
+          "bucket": "B",
+          "sub": null,
+          "maxChangePct": 512.727055378896,
+          "pointType": "high_momentum_cool_turnover",
+          "legId": "buy_6_25",
+          "triggerNo": 1,
+          "value": "最大单块买额4.99B",
+          "sole": false,
+          "primary": true
+        },
+        {
+          "address": "0xbd3ae345835ed2e668373bcddac595c9511b7777",
+          "symbol": "美绵绵祥绵绵善绵绵",
+          "bucket": "B",
+          "sub": null,
+          "maxChangePct": 926.038902449679,
+          "pointType": "mm_early_confirm",
+          "legId": "buy_3_29",
+          "triggerNo": 1,
+          "value": "最大单块买额4.17B",
+          "sole": false,
+          "primary": false
+        }
+      ],
+      "topValues": [
+        {
+          "value": "最大单块买额3.22B",
+          "n": 6
+        },
+        {
+          "value": "最大单块买额4.97B",
+          "n": 6
+        },
+        {
+          "value": "最大单块买额4.99B",
+          "n": 6
+        },
+        {
+          "value": "最大单块买额7.56B",
+          "n": 3
+        },
+        {
+          "value": "最大单块买额4.17B",
+          "n": 2
+        },
+        {
+          "value": "最大单块买额7.03B",
+          "n": 1
+        },
+        {
+          "value": "最大单块买额5.67B",
+          "n": 1
+        }
+      ],
+      "goldenTokens": [
+        {
+          "address": "0x91acc7cf552ca9b435c166bda41d81a3a2e37777",
+          "symbol": "goat",
+          "bucket": "B",
+          "sub": null,
+          "maxChangePct": 1155.1888849923
+        },
+        {
+          "address": "0x3679d962fee8f06deeab175a0f760e522b3e7777",
+          "symbol": "我在北京",
+          "bucket": "B",
+          "sub": null,
+          "maxChangePct": 512.727055378896
+        },
+        {
+          "address": "0xbd3ae345835ed2e668373bcddac595c9511b7777",
+          "symbol": "美绵绵祥绵绵善绵绵",
+          "bucket": "B",
+          "sub": null,
+          "maxChangePct": 926.038902449679
         }
       ]
     },
@@ -8525,151 +9062,6 @@
       ]
     },
     {
-      "arm": "mm_dev_partial_sell",
-      "label": "参与结构·dev 自买仓已部分减持（留存 50%~75%）",
-      "category": "participation",
-      "line": "devSelfBuySupplyPct >= 7.5 ∧ devHoldSupplyPct >= 6 ∧ devHoldSupplyPct > devSelfBuySupplyPct × 50% ∧ devHoldSupplyPct <= devSelfBuySupplyPct × 75% + ε（dev 创建交易自买 ≥7.5% 总供应 ∧ 到买点 dev 当前持仓 ≥6% 总供应 ∧ 已卖出 25%~50% 自买仓、仍留存 50%~75%——庄已开始分批出货且仍握大额抛压=弱庄边拉边出；任一键缺席 / 非有限数 fail-open——激活=policy factorCheckArmActivate，做市系四类型）",
-      "totalBlockedSignals": 34,
-      "soleSignals": 4,
-      "blockedTokens": 23,
-      "goldenBlockedSignals": 4,
-      "goldenBlockedTokens": 3,
-      "goldenSoleTokens": 0,
-      "goldenPrimaryTokens": 1,
-      "goldenTokenSharePct": 13.04,
-      "nonGoldenBlockedTokens": 20,
-      "nonGoldenProfileCoverage": 20,
-      "nonGoldenMaxChangeMedianPct": 186.67,
-      "nonGoldenMaxChangeMaxPct": 977.33,
-      "nonGoldenCategoryCounts": {
-        "high_mcap": 3,
-        "quality": 4,
-        "pump_dump": 3,
-        "low_quality": 3,
-        "wash": 6,
-        "normal": 1
-      },
-      "goldenExamples": [
-        {
-          "address": "0x7221bc8bd0230c1c021e372320bc98f62ab57777",
-          "symbol": "嗅嗅",
-          "bucket": "B",
-          "sub": null,
-          "maxChangePct": 999.109489305888,
-          "pointType": "mm_early_confirm",
-          "legId": "buy_3_29",
-          "triggerNo": 1,
-          "value": "dev 自买 9.18%｜当前留存 6.89%｜留存比 75%",
-          "sole": false,
-          "primary": false
-        },
-        {
-          "address": "0x06357161db7707285b7d6f3202730ee3e0747777",
-          "symbol": "SpaceCapy",
-          "bucket": "B",
-          "sub": null,
-          "maxChangePct": 597.86238214465,
-          "pointType": "market_maker_regular_pit",
-          "legId": "buy_1_26",
-          "triggerNo": 2,
-          "value": "dev 自买 10.16%｜当前留存 7.41%｜留存比 72.9%",
-          "sole": false,
-          "primary": true
-        },
-        {
-          "address": "0x06357161db7707285b7d6f3202730ee3e0747777",
-          "symbol": "SpaceCapy",
-          "bucket": "B",
-          "sub": null,
-          "maxChangePct": 597.86238214465,
-          "pointType": "market_maker_regular_pit",
-          "legId": "buy_1_26",
-          "triggerNo": 3,
-          "value": "dev 自买 10.16%｜当前留存 7.41%｜留存比 72.9%",
-          "sole": false,
-          "primary": true
-        },
-        {
-          "address": "0x246d1eca396273d691ad9827d582f7c8c3387777",
-          "symbol": "NPC",
-          "bucket": "B",
-          "sub": null,
-          "maxChangePct": 566.922513959981,
-          "pointType": "mm_early_confirm",
-          "legId": "buy_3_29",
-          "triggerNo": 2,
-          "value": "dev 自买 11.23%｜当前留存 6.38%｜留存比 56.86%",
-          "sole": false,
-          "primary": false
-        }
-      ],
-      "topValues": [
-        {
-          "value": "dev 自买 10.75%｜当前留存 7.90%｜留存比 73.53%",
-          "n": 3
-        },
-        {
-          "value": "dev 自买 17.70%｜当前留存 11.33%｜留存比 64%",
-          "n": 3
-        },
-        {
-          "value": "dev 自买 15.37%｜当前留存 11.23%｜留存比 73.03%",
-          "n": 3
-        },
-        {
-          "value": "dev 自买 10.16%｜当前留存 7.41%｜留存比 72.9%",
-          "n": 2
-        },
-        {
-          "value": "dev 自买 15.37%｜当前留存 11.07%｜留存比 72%",
-          "n": 2
-        },
-        {
-          "value": "dev 自买 19.88%｜当前留存 11.44%｜留存比 57.55%",
-          "n": 2
-        },
-        {
-          "value": "dev 自买 14.10%｜当前留存 7.22%｜留存比 51.2%",
-          "n": 2
-        },
-        {
-          "value": "dev 自买 9.93%｜当前留存 6.95%｜留存比 70%",
-          "n": 1
-        },
-        {
-          "value": "dev 自买 9.18%｜当前留存 6.89%｜留存比 75%",
-          "n": 1
-        },
-        {
-          "value": "dev 自买 18.18%｜当前留存 10.60%｜留存比 58.32%",
-          "n": 1
-        }
-      ],
-      "goldenTokens": [
-        {
-          "address": "0x7221bc8bd0230c1c021e372320bc98f62ab57777",
-          "symbol": "嗅嗅",
-          "bucket": "B",
-          "sub": null,
-          "maxChangePct": 999.109489305888
-        },
-        {
-          "address": "0x06357161db7707285b7d6f3202730ee3e0747777",
-          "symbol": "SpaceCapy",
-          "bucket": "B",
-          "sub": null,
-          "maxChangePct": 597.86238214465
-        },
-        {
-          "address": "0x246d1eca396273d691ad9827d582f7c8c3387777",
-          "symbol": "NPC",
-          "bucket": "B",
-          "sub": null,
-          "maxChangePct": 566.922513959981
-        }
-      ]
-    },
-    {
       "arm": "mm_holder_stall",
       "label": "参与结构·持有人增长停滞",
       "category": "participation",
@@ -8766,165 +9158,133 @@
       ]
     },
     {
-      "arm": "mm_giant_buy_block",
-      "label": "组织性·巨大购买块",
-      "category": "organized",
-      "line": "maxBlockBuyBnb>=3.2B（单个区块内的买入总额，全史最大）——激活=policy factorCheckArmActivate",
-      "totalBlockedSignals": 25,
-      "soleSignals": 2,
-      "blockedTokens": 8,
-      "goldenBlockedSignals": 7,
-      "goldenBlockedTokens": 2,
-      "goldenSoleTokens": 1,
-      "goldenPrimaryTokens": 1,
-      "goldenTokenSharePct": 25,
-      "nonGoldenBlockedTokens": 6,
-      "nonGoldenProfileCoverage": 6,
-      "nonGoldenMaxChangeMedianPct": 466.64,
-      "nonGoldenMaxChangeMaxPct": 1072.86,
+      "arm": "mm_first_block_pump_fade",
+      "label": "点位形态·首块急拉后买盘衰减",
+      "category": "entry",
+      "line": "firstBlockRiseFromLaunchPct>=50% ∧ firstBlockBuyAmountSharePct>=25%（首块相对发布价锚已涨 >=50% 且首块买入额占截至买点总买入额 >=25%——首块把价格拉完、之后买盘/流动性衰减——激活=policy factorCheckArmActivate）",
+      "totalBlockedSignals": 21,
+      "soleSignals": 1,
+      "blockedTokens": 18,
+      "goldenBlockedSignals": 3,
+      "goldenBlockedTokens": 3,
+      "goldenSoleTokens": 0,
+      "goldenPrimaryTokens": 0,
+      "goldenTokenSharePct": 16.67,
+      "nonGoldenBlockedTokens": 15,
+      "nonGoldenProfileCoverage": 15,
+      "nonGoldenMaxChangeMedianPct": 107.294076926524,
+      "nonGoldenMaxChangeMaxPct": 644.35,
       "nonGoldenCategoryCounts": {
-        "pump_dump": 1,
-        "wash": 3,
-        "quality": 1,
-        "high_mcap": 1
+        "wash": 4,
+        "low_quality": 2,
+        "quality": 2,
+        "normal": 6,
+        "pump_dump": 1
       },
       "goldenExamples": [
         {
-          "address": "0x91acc7cf552ca9b435c166bda41d81a3a2e37777",
-          "symbol": "goat",
+          "address": "0x92135af55eab002ea6c1542c6b9215659c637777",
+          "symbol": "橘宝",
           "bucket": "B",
           "sub": null,
-          "maxChangePct": 1155.1888849923,
+          "maxChangePct": 588.15689695013,
           "pointType": "market_maker_regular_pit",
           "legId": "buy_1_26",
           "triggerNo": 1,
-          "value": "最大单块买额7.03B",
+          "value": "首块较发行价涨幅 68.86%｜首块买额占全部买入 32.26%",
           "sole": false,
           "primary": false
         },
         {
-          "address": "0x3679d962fee8f06deeab175a0f760e522b3e7777",
-          "symbol": "我在北京",
+          "address": "0x77e59957efa4509639726bc7c4865994fbc57777",
+          "symbol": "Capybara",
           "bucket": "B",
           "sub": null,
-          "maxChangePct": 512.727055378896,
-          "pointType": "mm_early_organic_momentum",
-          "legId": "buy_5_24",
-          "triggerNo": 1,
-          "value": "最大单块买额4.99B",
-          "sole": true,
-          "primary": true
-        },
-        {
-          "address": "0x3679d962fee8f06deeab175a0f760e522b3e7777",
-          "symbol": "我在北京",
-          "bucket": "B",
-          "sub": null,
-          "maxChangePct": 512.727055378896,
-          "pointType": "mm_early_organic_momentum",
-          "legId": "buy_5_24",
-          "triggerNo": 2,
-          "value": "最大单块买额4.99B",
-          "sole": false,
-          "primary": true
-        },
-        {
-          "address": "0x3679d962fee8f06deeab175a0f760e522b3e7777",
-          "symbol": "我在北京",
-          "bucket": "B",
-          "sub": null,
-          "maxChangePct": 512.727055378896,
+          "maxChangePct": 869.430010522403,
           "pointType": "market_maker_regular_pit",
           "legId": "buy_1_26",
-          "triggerNo": 2,
-          "value": "最大单块买额4.99B",
+          "triggerNo": 1,
+          "value": "首块较发行价涨幅 53.42%｜首块买额占全部买入 29.26%",
           "sole": false,
           "primary": false
         },
         {
-          "address": "0x3679d962fee8f06deeab175a0f760e522b3e7777",
-          "symbol": "我在北京",
+          "address": "0xf15e27d17351a1817fef895e6675b6bab1b07777",
+          "symbol": "BRRRRR",
           "bucket": "B",
           "sub": null,
-          "maxChangePct": 512.727055378896,
+          "maxChangePct": 1128.02184280818,
           "pointType": "market_maker_regular_pit",
           "legId": "buy_1_26",
           "triggerNo": 1,
-          "value": "最大单块买额4.99B",
-          "sole": false,
-          "primary": true
-        },
-        {
-          "address": "0x3679d962fee8f06deeab175a0f760e522b3e7777",
-          "symbol": "我在北京",
-          "bucket": "B",
-          "sub": null,
-          "maxChangePct": 512.727055378896,
-          "pointType": "market_maker_regular_pit",
-          "legId": "buy_1_26",
-          "triggerNo": 3,
-          "value": "最大单块买额4.99B",
+          "value": "首块较发行价涨幅 65.72%｜首块买额占全部买入 25.76%",
           "sole": false,
           "primary": false
-        },
-        {
-          "address": "0x3679d962fee8f06deeab175a0f760e522b3e7777",
-          "symbol": "我在北京",
-          "bucket": "B",
-          "sub": null,
-          "maxChangePct": 512.727055378896,
-          "pointType": "high_momentum_cool_turnover",
-          "legId": "buy_6_25",
-          "triggerNo": 1,
-          "value": "最大单块买额4.99B",
-          "sole": false,
-          "primary": true
         }
       ],
       "topValues": [
         {
-          "value": "最大单块买额3.22B",
-          "n": 6
-        },
-        {
-          "value": "最大单块买额4.97B",
-          "n": 6
-        },
-        {
-          "value": "最大单块买额4.99B",
-          "n": 6
-        },
-        {
-          "value": "最大单块买额7.56B",
-          "n": 3
-        },
-        {
-          "value": "最大单块买额4.17B",
+          "value": "首块较发行价涨幅 65.19%｜首块买额占全部买入 27.42%",
           "n": 2
         },
         {
-          "value": "最大单块买额7.03B",
+          "value": "首块较发行价涨幅 68.86%｜首块买额占全部买入 32.26%",
           "n": 1
         },
         {
-          "value": "最大单块买额5.67B",
+          "value": "首块较发行价涨幅 63.86%｜首块买额占全部买入 34.27%",
+          "n": 1
+        },
+        {
+          "value": "首块较发行价涨幅 53.42%｜首块买额占全部买入 29.26%",
+          "n": 1
+        },
+        {
+          "value": "首块较发行价涨幅 85.24%｜首块买额占全部买入 35.86%",
+          "n": 1
+        },
+        {
+          "value": "首块较发行价涨幅 63.86%｜首块买额占全部买入 38.3%",
+          "n": 1
+        },
+        {
+          "value": "首块较发行价涨幅 63.15%｜首块买额占全部买入 37.65%",
+          "n": 1
+        },
+        {
+          "value": "首块较发行价涨幅 50.09%｜首块买额占全部买入 37.39%",
+          "n": 1
+        },
+        {
+          "value": "首块较发行价涨幅 65.72%｜首块买额占全部买入 25.76%",
+          "n": 1
+        },
+        {
+          "value": "首块较发行价涨幅 149.35%｜首块买额占全部买入 31.6%",
           "n": 1
         }
       ],
       "goldenTokens": [
         {
-          "address": "0x91acc7cf552ca9b435c166bda41d81a3a2e37777",
-          "symbol": "goat",
+          "address": "0x92135af55eab002ea6c1542c6b9215659c637777",
+          "symbol": "橘宝",
           "bucket": "B",
           "sub": null,
-          "maxChangePct": 1155.1888849923
+          "maxChangePct": 588.15689695013
         },
         {
-          "address": "0x3679d962fee8f06deeab175a0f760e522b3e7777",
-          "symbol": "我在北京",
+          "address": "0x77e59957efa4509639726bc7c4865994fbc57777",
+          "symbol": "Capybara",
           "bucket": "B",
           "sub": null,
-          "maxChangePct": 512.727055378896
+          "maxChangePct": 869.430010522403
+        },
+        {
+          "address": "0xf15e27d17351a1817fef895e6675b6bab1b07777",
+          "symbol": "BRRRRR",
+          "bucket": "B",
+          "sub": null,
+          "maxChangePct": 1128.02184280818
         }
       ]
     },
@@ -9263,114 +9623,114 @@
       ]
     },
     {
-      "arm": "mm_first_block_pump_fade",
-      "label": "点位形态·首块急拉后买盘衰减",
+      "arm": "mm_early_never_dipped_floor",
+      "label": "点位形态·早买全程高溢价未回踩",
       "category": "entry",
-      "line": "firstBlockRiseFromLaunchPct>=50% ∧ firstBlockBuyAmountSharePct>=25%（首块相对发布价锚已涨 >=50% 且首块买入额占截至买点总买入额 >=25%——首块把价格拉完、之后买盘/流动性衰减——激活=policy factorCheckArmActivate）",
-      "totalBlockedSignals": 21,
+      "line": "launchMinVsFloorPct >= 59.83%（历史最低较发行地板涨幅过高=全程高溢价未换手回踩；键缺席/非有限数 fail-open——激活=policy factorCheckArmActivate 显式列出才拦）",
+      "totalBlockedSignals": 32,
       "soleSignals": 1,
-      "blockedTokens": 18,
+      "blockedTokens": 26,
       "goldenBlockedSignals": 2,
       "goldenBlockedTokens": 2,
       "goldenSoleTokens": 0,
       "goldenPrimaryTokens": 0,
-      "goldenTokenSharePct": 11.11,
-      "nonGoldenBlockedTokens": 16,
-      "nonGoldenProfileCoverage": 16,
-      "nonGoldenMaxChangeMedianPct": 113.69,
-      "nonGoldenMaxChangeMaxPct": 869.43,
+      "goldenTokenSharePct": 7.69,
+      "nonGoldenBlockedTokens": 24,
+      "nonGoldenProfileCoverage": 24,
+      "nonGoldenMaxChangeMedianPct": 71.46,
+      "nonGoldenMaxChangeMaxPct": 538.09,
       "nonGoldenCategoryCounts": {
-        "wash": 4,
-        "high_mcap": 1,
-        "low_quality": 2,
-        "quality": 2,
-        "normal": 6,
-        "pump_dump": 1
+        "normal": 10,
+        "low_quality": 5,
+        "high_mcap": 2,
+        "quality": 1,
+        "pump_dump": 1,
+        "wash": 5
       },
       "goldenExamples": [
         {
-          "address": "0x92135af55eab002ea6c1542c6b9215659c637777",
-          "symbol": "橘宝",
+          "address": "0x7221bc8bd0230c1c021e372320bc98f62ab57777",
+          "symbol": "嗅嗅",
           "bucket": "B",
           "sub": null,
-          "maxChangePct": 588.15689695013,
-          "pointType": "market_maker_regular_pit",
-          "legId": "buy_1_26",
+          "maxChangePct": 999.109489305888,
+          "pointType": "mm_early_confirm",
+          "legId": "buy_3_29",
           "triggerNo": 1,
-          "value": "首块较发行价涨幅 68.86%｜首块买额占全部买入 32.26%",
+          "value": "历史最低较地板 69.33%",
           "sole": false,
           "primary": false
         },
         {
-          "address": "0xf15e27d17351a1817fef895e6675b6bab1b07777",
-          "symbol": "BRRRRR",
+          "address": "0xbd3ae345835ed2e668373bcddac595c9511b7777",
+          "symbol": "美绵绵祥绵绵善绵绵",
           "bucket": "B",
           "sub": null,
-          "maxChangePct": 1128.02184280818,
-          "pointType": "market_maker_regular_pit",
-          "legId": "buy_1_26",
+          "maxChangePct": 926.038902449679,
+          "pointType": "mm_early_confirm",
+          "legId": "buy_3_29",
           "triggerNo": 1,
-          "value": "首块较发行价涨幅 65.72%｜首块买额占全部买入 25.76%",
+          "value": "历史最低较地板 62.59%",
           "sole": false,
           "primary": false
         }
       ],
       "topValues": [
         {
-          "value": "首块较发行价涨幅 65.19%｜首块买额占全部买入 27.42%",
+          "value": "历史最低较地板 130.92%",
+          "n": 3
+        },
+        {
+          "value": "历史最低较地板 81.41%",
           "n": 2
         },
         {
-          "value": "首块较发行价涨幅 68.86%｜首块买额占全部买入 32.26%",
+          "value": "历史最低较地板 73.69%",
+          "n": 2
+        },
+        {
+          "value": "历史最低较地板 78.08%",
+          "n": 2
+        },
+        {
+          "value": "历史最低较地板 102.1%",
           "n": 1
         },
         {
-          "value": "首块较发行价涨幅 63.86%｜首块买额占全部买入 34.27%",
+          "value": "历史最低较地板 65.3%",
           "n": 1
         },
         {
-          "value": "首块较发行价涨幅 53.42%｜首块买额占全部买入 29.26%",
+          "value": "历史最低较地板 69.21%",
           "n": 1
         },
         {
-          "value": "首块较发行价涨幅 85.24%｜首块买额占全部买入 35.86%",
+          "value": "历史最低较地板 96.44%",
           "n": 1
         },
         {
-          "value": "首块较发行价涨幅 63.86%｜首块买额占全部买入 38.3%",
+          "value": "历史最低较地板 69.33%",
           "n": 1
         },
         {
-          "value": "首块较发行价涨幅 63.15%｜首块买额占全部买入 37.65%",
-          "n": 1
-        },
-        {
-          "value": "首块较发行价涨幅 50.09%｜首块买额占全部买入 37.39%",
-          "n": 1
-        },
-        {
-          "value": "首块较发行价涨幅 65.72%｜首块买额占全部买入 25.76%",
-          "n": 1
-        },
-        {
-          "value": "首块较发行价涨幅 149.35%｜首块买额占全部买入 31.6%",
+          "value": "历史最低较地板 62.11%",
           "n": 1
         }
       ],
       "goldenTokens": [
         {
-          "address": "0x92135af55eab002ea6c1542c6b9215659c637777",
-          "symbol": "橘宝",
+          "address": "0x7221bc8bd0230c1c021e372320bc98f62ab57777",
+          "symbol": "嗅嗅",
           "bucket": "B",
           "sub": null,
-          "maxChangePct": 588.15689695013
+          "maxChangePct": 999.109489305888
         },
         {
-          "address": "0xf15e27d17351a1817fef895e6675b6bab1b07777",
-          "symbol": "BRRRRR",
+          "address": "0xbd3ae345835ed2e668373bcddac595c9511b7777",
+          "symbol": "美绵绵祥绵绵善绵绵",
           "bucket": "B",
           "sub": null,
-          "maxChangePct": 1128.02184280818
+          "maxChangePct": 926.038902449679
         }
       ]
     },
@@ -9926,98 +10286,6 @@
       ]
     },
     {
-      "arm": "mm_early_never_dipped_floor",
-      "label": "点位形态·早买全程高溢价未回踩",
-      "category": "entry",
-      "line": "launchMinVsFloorPct >= 59.83%（历史最低较发行地板涨幅过高=全程高溢价未换手回踩；键缺席/非有限数 fail-open——激活=policy factorCheckArmActivate 显式列出才拦）",
-      "totalBlockedSignals": 32,
-      "soleSignals": 1,
-      "blockedTokens": 26,
-      "goldenBlockedSignals": 1,
-      "goldenBlockedTokens": 1,
-      "goldenSoleTokens": 0,
-      "goldenPrimaryTokens": 0,
-      "goldenTokenSharePct": 3.85,
-      "nonGoldenBlockedTokens": 25,
-      "nonGoldenProfileCoverage": 25,
-      "nonGoldenMaxChangeMedianPct": 72.5332381306226,
-      "nonGoldenMaxChangeMaxPct": 926.04,
-      "nonGoldenCategoryCounts": {
-        "normal": 10,
-        "low_quality": 5,
-        "high_mcap": 3,
-        "quality": 1,
-        "pump_dump": 1,
-        "wash": 5
-      },
-      "goldenExamples": [
-        {
-          "address": "0x7221bc8bd0230c1c021e372320bc98f62ab57777",
-          "symbol": "嗅嗅",
-          "bucket": "B",
-          "sub": null,
-          "maxChangePct": 999.109489305888,
-          "pointType": "mm_early_confirm",
-          "legId": "buy_3_29",
-          "triggerNo": 1,
-          "value": "历史最低较地板 69.33%",
-          "sole": false,
-          "primary": false
-        }
-      ],
-      "topValues": [
-        {
-          "value": "历史最低较地板 130.92%",
-          "n": 3
-        },
-        {
-          "value": "历史最低较地板 81.41%",
-          "n": 2
-        },
-        {
-          "value": "历史最低较地板 73.69%",
-          "n": 2
-        },
-        {
-          "value": "历史最低较地板 78.08%",
-          "n": 2
-        },
-        {
-          "value": "历史最低较地板 102.1%",
-          "n": 1
-        },
-        {
-          "value": "历史最低较地板 65.3%",
-          "n": 1
-        },
-        {
-          "value": "历史最低较地板 69.21%",
-          "n": 1
-        },
-        {
-          "value": "历史最低较地板 96.44%",
-          "n": 1
-        },
-        {
-          "value": "历史最低较地板 69.33%",
-          "n": 1
-        },
-        {
-          "value": "历史最低较地板 62.11%",
-          "n": 1
-        }
-      ],
-      "goldenTokens": [
-        {
-          "address": "0x7221bc8bd0230c1c021e372320bc98f62ab57777",
-          "symbol": "嗅嗅",
-          "bucket": "B",
-          "sub": null,
-          "maxChangePct": 999.109489305888
-        }
-      ]
-    },
-    {
       "arm": "mm_post_peak_dry",
       "label": "点位形态·峰后流动性枯竭",
       "category": "entry",
@@ -10440,6 +10708,61 @@
           "bucket": "B",
           "sub": null,
           "maxChangePct": 566.922513959981
+        }
+      ]
+    },
+    {
+      "arm": "dev_unwound",
+      "label": "参与结构·dev 自买未清仓",
+      "category": "participation",
+      "line": "devSelfBuySupplyPct>=7.5% ∧（留存比 devHoldSupplyPct/自买 >=50%〔还没走，未来抛压〕∨ devHoldSupplyPct<=1%〔已全卖光，抛压已现〕）——只豁免「卖一部分仍留一部分」的中间区间（0<留存<50%）——激活=policy factorCheckArmActivate",
+      "totalBlockedSignals": 2,
+      "soleSignals": 1,
+      "blockedTokens": 2,
+      "goldenBlockedSignals": 1,
+      "goldenBlockedTokens": 1,
+      "goldenSoleTokens": 0,
+      "goldenPrimaryTokens": 1,
+      "goldenTokenSharePct": 50,
+      "nonGoldenBlockedTokens": 1,
+      "nonGoldenProfileCoverage": 1,
+      "nonGoldenMaxChangeMedianPct": 180.032194469711,
+      "nonGoldenMaxChangeMaxPct": 180.03,
+      "nonGoldenCategoryCounts": {
+        "normal": 1
+      },
+      "goldenExamples": [
+        {
+          "address": "0x77e59957efa4509639726bc7c4865994fbc57777",
+          "symbol": "Capybara",
+          "bucket": "B",
+          "sub": null,
+          "maxChangePct": 869.430010522403,
+          "pointType": "high_momentum_cool_turnover",
+          "legId": "buy_6_25",
+          "triggerNo": 1,
+          "value": "创建时自买15.105722156766339% 当前持仓13.595149941089705% 留存90%",
+          "sole": false,
+          "primary": true
+        }
+      ],
+      "topValues": [
+        {
+          "value": "创建时自买15.105722156766339% 当前持仓13.595149941089705% 留存90%",
+          "n": 1
+        },
+        {
+          "value": "创建时自买8.258978029238884% 当前持仓0% 留存0%",
+          "n": 1
+        }
+      ],
+      "goldenTokens": [
+        {
+          "address": "0x77e59957efa4509639726bc7c4865994fbc57777",
+          "symbol": "Capybara",
+          "bucket": "B",
+          "sub": null,
+          "maxChangePct": 869.430010522403
         }
       ]
     },
@@ -11103,40 +11426,6 @@
         }
       ],
       "goldenTokens": []
-    },
-    {
-      "arm": "dev_unwound",
-      "label": "参与结构·dev 自买未清仓",
-      "category": "participation",
-      "line": "devSelfBuySupplyPct>=7.5% ∧（留存比 devHoldSupplyPct/自买 >=50%〔还没走，未来抛压〕∨ devHoldSupplyPct<=1%〔已全卖光，抛压已现〕）——只豁免「卖一部分仍留一部分」的中间区间（0<留存<50%）——激活=policy factorCheckArmActivate",
-      "totalBlockedSignals": 2,
-      "soleSignals": 1,
-      "blockedTokens": 2,
-      "goldenBlockedSignals": 0,
-      "goldenBlockedTokens": 0,
-      "goldenSoleTokens": 0,
-      "goldenPrimaryTokens": 0,
-      "goldenTokenSharePct": 0,
-      "nonGoldenBlockedTokens": 2,
-      "nonGoldenProfileCoverage": 2,
-      "nonGoldenMaxChangeMedianPct": 524.73,
-      "nonGoldenMaxChangeMaxPct": 869.43,
-      "nonGoldenCategoryCounts": {
-        "high_mcap": 1,
-        "normal": 1
-      },
-      "goldenExamples": [],
-      "topValues": [
-        {
-          "value": "创建时自买15.105722156766339% 当前持仓13.595149941089705% 留存90%",
-          "n": 1
-        },
-        {
-          "value": "创建时自买8.258978029238884% 当前持仓0% 留存0%",
-          "n": 1
-        }
-      ],
-      "goldenTokens": []
     }
   ],
   "goldenTokens": [
@@ -11750,6 +12039,16 @@
       ]
     },
     {
+      "address": "0x8538cdd6fd820cee7d89a39673c34f6fda007777",
+      "symbol": "电子羊",
+      "bucket": "D",
+      "sub": "D3",
+      "maxChangePct": 1176.61995304961,
+      "category": "high_mcap",
+      "primaryCode": null,
+      "blockedSignals": []
+    },
+    {
       "address": "0xce257a2d3af5b854c918781309bb57e1bff47777",
       "symbol": "你放羊过来",
       "bucket": "D",
@@ -12276,6 +12575,26 @@
       ]
     },
     {
+      "address": "0xf6e92c8e808979bbc470f3d0dd54f29b2e7a7777",
+      "symbol": "美祥善",
+      "bucket": "D",
+      "sub": "D3",
+      "maxChangePct": 1122.03820409667,
+      "category": "high_mcap",
+      "primaryCode": null,
+      "blockedSignals": []
+    },
+    {
+      "address": "0x4fd661c094cee5fdbf461f814c2344ce17357777",
+      "symbol": "量子",
+      "bucket": "A",
+      "sub": null,
+      "maxChangePct": 1121.58580065562,
+      "category": "high_mcap",
+      "primaryCode": null,
+      "blockedSignals": []
+    },
+    {
       "address": "0x6c06a8122ee5c637914028b349d60bea0dd87777",
       "symbol": "Pampuh",
       "bucket": "A",
@@ -12785,6 +13104,16 @@
       "bucket": "D",
       "sub": "D3",
       "maxChangePct": 1050.40018014401,
+      "category": "high_mcap",
+      "primaryCode": null,
+      "blockedSignals": []
+    },
+    {
+      "address": "0x8b03369ced70662b26b06cbf5f771e00b2e67777",
+      "symbol": "YZ",
+      "bucket": "D",
+      "sub": "D3",
+      "maxChangePct": 1049.71893861117,
       "category": "high_mcap",
       "primaryCode": null,
       "blockedSignals": []
@@ -13382,6 +13711,16 @@
       "blockedSignals": []
     },
     {
+      "address": "0xa31cc8b2a910696f11ca2ebdeb059befeccf7777",
+      "symbol": "埃隆皇帝",
+      "bucket": "A",
+      "sub": null,
+      "maxChangePct": 1000.35901110227,
+      "category": "high_mcap",
+      "primaryCode": null,
+      "blockedSignals": []
+    },
+    {
       "address": "0x7221bc8bd0230c1c021e372320bc98f62ab57777",
       "symbol": "嗅嗅",
       "bucket": "B",
@@ -13814,6 +14153,210 @@
               "line": "buyCountRatioPct <= 56.71%（全生命周期买笔数÷总成交笔数×100；卖单笔数占比 >=43.29%=卖单偏多/承接弱；键缺席/非有限数 fail-open——激活=policy factorCheckArmActivate 显式列出才拦）",
               "value": "买笔占比 54.03%",
               "category": "participation",
+              "source": "gate",
+              "valueLine": null
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "address": "0xf30d2a828bbd8e9bf46fbaf8a814c23dc6907777",
+      "symbol": "埃隆·",
+      "bucket": "B",
+      "sub": null,
+      "maxChangePct": 977.325904194211,
+      "category": "high_mcap",
+      "primaryCode": "factor_gate_mm_dev_partial_sell",
+      "blockedSignals": [
+        {
+          "signalId": "0264ed1c-f24d-470e-90f8-285e01cb5c91",
+          "createdAt": "2026-12-18T23:07:59.5+00:00",
+          "pointType": "mm_early_organic_momentum",
+          "legId": "buy_5_24",
+          "triggerNo": 1,
+          "primaryGate": "fp",
+          "primaryArm": "mm_dev_partial_sell",
+          "primaryCode": "factor_gate_mm_dev_partial_sell",
+          "blockedCount": 1,
+          "sole": true,
+          "blockedGates": [
+            {
+              "arm": "mm_dev_partial_sell",
+              "code": "mm_dev_partial_sell",
+              "label": "参与结构·dev 自买仓已部分减持（留存 50%~75%）",
+              "line": "devSelfBuySupplyPct >= 7.5 ∧ devHoldSupplyPct >= 6 ∧ devHoldSupplyPct > devSelfBuySupplyPct × 50% ∧ devHoldSupplyPct <= devSelfBuySupplyPct × 75% + ε（dev 创建交易自买 ≥7.5% 总供应 ∧ 到买点 dev 当前持仓 ≥6% 总供应 ∧ 已卖出 25%~50% 自买仓、仍留存 50%~75%——庄已开始分批出货且仍握大额抛压=弱庄边拉边出；任一键缺席 / 非有限数 fail-open——激活=policy factorCheckArmActivate，做市系四类型）",
+              "value": "dev 自买 9.93%｜当前留存 6.95%｜留存比 70%",
+              "category": "participation",
+              "source": "gate",
+              "valueLine": null
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "address": "0xbd3ae345835ed2e668373bcddac595c9511b7777",
+      "symbol": "美绵绵祥绵绵善绵绵",
+      "bucket": "B",
+      "sub": null,
+      "maxChangePct": 926.038902449679,
+      "category": "high_mcap",
+      "primaryCode": "factor_gate_mm_notorious_holder",
+      "blockedSignals": [
+        {
+          "signalId": "7742d0f0-a3cc-4773-bad3-2ebabc2c7379",
+          "createdAt": "2026-12-17T10:18:38.95+00:00",
+          "pointType": "market_maker_regular_pit",
+          "legId": "buy_1_26",
+          "triggerNo": 1,
+          "primaryGate": "fp",
+          "primaryArm": "mm_notorious_holder",
+          "primaryCode": "factor_gate_mm_notorious_holder",
+          "blockedCount": 8,
+          "sole": false,
+          "blockedGates": [
+            {
+              "arm": "mm_notorious_holder",
+              "code": "mm_notorious_holder",
+              "label": "famous 行为·臭名昭著钱包重仓",
+              "line": "notoriousWalletCircPct>=10% ∧ notoriousWalletSupplyPct>=5%（流通与总供应量口径同时过线）——激活=policy factorCheckArmActivate",
+              "value": "臭名钱包合计持仓占流通31.550010663611605% 占供应量19.245784377398103%",
+              "category": "famous",
+              "source": "gate",
+              "valueLine": null
+            },
+            {
+              "arm": "mm_giant_buy_block",
+              "code": "mm_giant_buy_block",
+              "label": "组织性·巨大购买块",
+              "line": "maxBlockBuyBnb>=3.2B（单个区块内的买入总额，全史最大）——激活=policy factorCheckArmActivate",
+              "value": "最大单块买额4.17B",
+              "category": "organized",
+              "source": "gate",
+              "valueLine": null
+            },
+            {
+              "arm": "mm_double_giant_block",
+              "code": "mm_double_giant_block",
+              "label": "组织性·双大捆绑块",
+              "line": "top2BlockBuyBnb>=2.6B（两个最大单块买入额之和，全史）——激活=policy factorCheckArmActivate",
+              "value": "两最大块买额和6B",
+              "category": "organized",
+              "source": "gate",
+              "valueLine": null
+            },
+            {
+              "arm": "mm_multi_wallet_bundle",
+              "code": "mm_multi_wallet_bundle",
+              "label": "参与结构·小额多钱包捆绑买盘占比过高",
+              "line": "bundle4WalletBuyerSharePct>=60% ∧ bundle4WalletPerWalletMedianBnb<0.14（买入钱包中在「同块 >=4 个买入钱包」的块里买过的钱包占比 >=60% ∧ 这些块内每钱包买入额中位 <0.14 BNB——小额多钱包捆绑为主（庄无钱）、缺少独立散户参与；大额捆绑（每钱包买额中位 >=0.14 BNB）豁免；含 fire 所在当前块——激活=policy factorCheckArmActivate）",
+              "value": "多钱包捆绑块参与钱包占比 91.89%｜每钱包买额中位 0.0688B",
+              "category": "participation",
+              "source": "gate",
+              "valueLine": null
+            },
+            {
+              "arm": "mm_big_block_buy",
+              "code": "mm_big_block_buy",
+              "label": "点位形态·单块大买单拉盘",
+              "line": "maxBlockBuyBnb>=1.35B（单个区块内的买入总额，全史最大——一个块里的大买单把价格顶上去、买点接在拉盘块顶部）——激活=policy factorCheckArmActivate",
+              "value": "最大单块买额 4.17B",
+              "category": "entry",
+              "source": "gate",
+              "valueLine": null
+            },
+            {
+              "arm": "mm_holder_recent4_weak",
+              "code": "mm_holder_recent4_weak",
+              "label": "参与结构·最近4块持有者上涨步数不足",
+              "line": "holderTrendRecent4RiseCount < 3（最近 4 次块间变更中持币数严格上涨步数 ≤2=最近 4 块上涨不足 3 步；不足 5 个块点 / 键缺席 / 非有限数 fail-open——激活=policy factorCheckArmActivate，仅普通做市币）",
+              "value": "最近4块上涨步数 2/4",
+              "category": "participation",
+              "source": "gate",
+              "valueLine": null
+            },
+            {
+              "arm": "mm_reg_blk_net_buy_weak",
+              "code": "mm_reg_blk_net_buy_weak",
+              "label": "卖压出货·最近9秒净买不占优",
+              "line": "blkNetBuyRatioPct <= 50.59%（最近20块≈9s (Σ买−Σ卖)/(Σ买+Σ卖)×100；净买未明显压过卖盘=做市台阶缺净买接力；键缺席/非有限数 fail-open——激活=policy factorCheckArmActivate 显式列出才拦）",
+              "value": "块窗净买占比 48.7%",
+              "category": "dumping",
+              "source": "gate",
+              "valueLine": null
+            },
+            {
+              "arm": "mm_reg_act15s_overheated",
+              "code": "mm_reg_act15s_overheated",
+              "label": "点位形态·临近买点成交过热",
+              "line": "actTotalBnb15s >= 3.9669B（买点前15s买+卖总成交额含最近10s；过高=临近买点成交过热/追高段；键缺席/非有限数 fail-open——激活=policy factorCheckArmActivate 显式列出才拦）",
+              "value": "15s总成交额 15.275268721895776B",
+              "category": "entry",
+              "source": "gate",
+              "valueLine": null
+            }
+          ]
+        },
+        {
+          "signalId": "f7aa1065-33e4-49e7-9cb5-b4af6d3386c5",
+          "createdAt": "2026-12-17T10:18:37.15+00:00",
+          "pointType": "mm_early_confirm",
+          "legId": "buy_3_29",
+          "triggerNo": 1,
+          "primaryGate": "fp",
+          "primaryArm": "mm_notorious_holder",
+          "primaryCode": "factor_gate_mm_notorious_holder",
+          "blockedCount": 5,
+          "sole": false,
+          "blockedGates": [
+            {
+              "arm": "mm_notorious_holder",
+              "code": "mm_notorious_holder",
+              "label": "famous 行为·臭名昭著钱包重仓",
+              "line": "notoriousWalletCircPct>=10% ∧ notoriousWalletSupplyPct>=5%（流通与总供应量口径同时过线）——激活=policy factorCheckArmActivate",
+              "value": "臭名钱包合计持仓占流通34.50322938538377% 占供应量15.898962141433145%",
+              "category": "famous",
+              "source": "gate",
+              "valueLine": null
+            },
+            {
+              "arm": "mm_giant_buy_block",
+              "code": "mm_giant_buy_block",
+              "label": "组织性·巨大购买块",
+              "line": "maxBlockBuyBnb>=3.2B（单个区块内的买入总额，全史最大）——激活=policy factorCheckArmActivate",
+              "value": "最大单块买额4.17B",
+              "category": "organized",
+              "source": "gate",
+              "valueLine": null
+            },
+            {
+              "arm": "mm_double_giant_block",
+              "code": "mm_double_giant_block",
+              "label": "组织性·双大捆绑块",
+              "line": "top2BlockBuyBnb>=2.6B（两个最大单块买入额之和，全史）——激活=policy factorCheckArmActivate",
+              "value": "两最大块买额和5.17B",
+              "category": "organized",
+              "source": "gate",
+              "valueLine": null
+            },
+            {
+              "arm": "mm_early_high_ath",
+              "code": "mm_early_high_ath",
+              "label": "点位形态·早买点历史最高已涨过高",
+              "line": "athVsFloorPct>=150%（历史最高可靠价较发行地板涨幅 >=150%——早买点位已在历史高位/曾冲高回落——激活=policy factorCheckArmActivate）",
+              "value": "历史最高较发行地板 361.17%",
+              "category": "entry",
+              "source": "gate",
+              "valueLine": null
+            },
+            {
+              "arm": "mm_early_never_dipped_floor",
+              "code": "mm_early_never_dipped_floor",
+              "label": "点位形态·早买全程高溢价未回踩",
+              "line": "launchMinVsFloorPct >= 59.83%（历史最低较发行地板涨幅过高=全程高溢价未换手回踩；键缺席/非有限数 fail-open——激活=policy factorCheckArmActivate 显式列出才拦）",
+              "value": "历史最低较地板 62.59%",
+              "category": "entry",
               "source": "gate",
               "valueLine": null
             }
@@ -14343,6 +14886,179 @@
               "line": "maxTickGapAfter20TradesSec>90s ∧ famousLifetimeBuyBnb<1（空窗开始前累计交易>20 笔后出现 >90s 无成交空窗 ∧ famous 累计买入不足 1.0＝既非前期薄盘、也非高热 famous 票；前期 20 笔内空窗不计 / 键缺席 fail-open——激活=policy factorCheckArmActivate，仅 high_hold_retail）",
               "value": "前期20笔后最长空窗 300s｜famous累计买入 0",
               "category": "liquidity",
+              "source": "gate",
+              "valueLine": null
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "address": "0x77e59957efa4509639726bc7c4865994fbc57777",
+      "symbol": "Capybara",
+      "bucket": "B",
+      "sub": null,
+      "maxChangePct": 869.430010522403,
+      "category": "high_mcap",
+      "primaryCode": "factor_gate_mm_fast_block_pull",
+      "blockedSignals": [
+        {
+          "signalId": "1f8e3f00-efa6-4d03-b43d-13bc9aae84be",
+          "createdAt": "2026-12-18T15:01:22.1+00:00",
+          "pointType": "market_maker_regular_pit",
+          "legId": "buy_1_26",
+          "triggerNo": 1,
+          "primaryGate": "fp",
+          "primaryArm": "mm_fast_block_pull",
+          "primaryCode": "factor_gate_mm_fast_block_pull",
+          "blockedCount": 5,
+          "sole": false,
+          "blockedGates": [
+            {
+              "arm": "mm_fast_block_pull",
+              "code": "mm_fast_block_pull",
+              "label": "点位形态·区块角度拉盘过快",
+              "line": "tradedBlkChg10Pct>=50%（最近 10 个有交易的块的区间涨幅——台阶没走几级、价格已经上去一大截，买点在急拉的顶上）——激活=policy factorCheckArmActivate",
+              "value": "近 10 个有交易块涨幅 91.66%",
+              "category": "entry",
+              "source": "gate",
+              "valueLine": null
+            },
+            {
+              "arm": "mm_pulse_leg",
+              "code": "mm_pulse_leg",
+              "label": "点位形态·上涨腿一跳成形",
+              "line": "riseConcentrationPct>=98%——腿的涨幅全部落在一个 10 秒桶里；做市币的上涨腿几乎都短于 10 秒，实际判的是「腿起点那一笔是该秒最后一笔：同一秒没人接盘、下一秒才反弹」或一跳型腿——激活=policy factorCheckArmActivate",
+              "value": "腿内最大 10 秒桶涨幅占全腿 100%",
+              "category": "entry",
+              "source": "gate",
+              "valueLine": null
+            },
+            {
+              "arm": "mm_big_block_buy",
+              "code": "mm_big_block_buy",
+              "label": "点位形态·单块大买单拉盘",
+              "line": "maxBlockBuyBnb>=1.35B（单个区块内的买入总额，全史最大——一个块里的大买单把价格顶上去、买点接在拉盘块顶部）——激活=policy factorCheckArmActivate",
+              "value": "最大单块买额 1.48B",
+              "category": "entry",
+              "source": "gate",
+              "valueLine": null
+            },
+            {
+              "arm": "mm_first_block_pump_fade",
+              "code": "mm_first_block_pump_fade",
+              "label": "点位形态·首块急拉后买盘衰减",
+              "line": "firstBlockRiseFromLaunchPct>=50% ∧ firstBlockBuyAmountSharePct>=25%（首块相对发布价锚已涨 >=50% 且首块买入额占截至买点总买入额 >=25%——首块把价格拉完、之后买盘/流动性衰减——激活=policy factorCheckArmActivate）",
+              "value": "首块较发行价涨幅 53.42%｜首块买额占全部买入 29.26%",
+              "category": "entry",
+              "source": "gate",
+              "valueLine": null
+            },
+            {
+              "arm": "mm_reg_act15s_overheated",
+              "code": "mm_reg_act15s_overheated",
+              "label": "点位形态·临近买点成交过热",
+              "line": "actTotalBnb15s >= 3.9669B（买点前15s买+卖总成交额含最近10s；过高=临近买点成交过热/追高段；键缺席/非有限数 fail-open——激活=policy factorCheckArmActivate 显式列出才拦）",
+              "value": "15s总成交额 6.100019206367328B",
+              "category": "entry",
+              "source": "gate",
+              "valueLine": null
+            }
+          ]
+        },
+        {
+          "signalId": "6365d14d-7973-4ca1-b195-9d206b2ef142",
+          "createdAt": "2026-12-18T15:01:25.7+00:00",
+          "pointType": "high_momentum_cool_turnover",
+          "legId": "buy_6_25",
+          "triggerNo": 1,
+          "primaryGate": "fp",
+          "primaryArm": "dev_unwound",
+          "primaryCode": "factor_gate_dev_unwound",
+          "blockedCount": 2,
+          "sole": false,
+          "blockedGates": [
+            {
+              "arm": "dev_unwound",
+              "code": "dev_unwound",
+              "label": "参与结构·dev 自买未清仓",
+              "line": "devSelfBuySupplyPct>=7.5% ∧（留存比 devHoldSupplyPct/自买 >=50%〔还没走，未来抛压〕∨ devHoldSupplyPct<=1%〔已全卖光，抛压已现〕）——只豁免「卖一部分仍留一部分」的中间区间（0<留存<50%）——激活=policy factorCheckArmActivate",
+              "value": "创建时自买15.105722156766339% 当前持仓13.595149941089705% 留存90%",
+              "category": "participation",
+              "source": "gate",
+              "valueLine": null
+            },
+            {
+              "arm": "mm_early_low_exact_sell",
+              "code": "mm_early_low_exact_sell",
+              "label": "参与结构·早买前原数卖回占比过低",
+              "line": "exactRoundTripSellSharePct<20%（卖单中原数卖回笔数占比 <20%——有卖单但极少/没有原数卖回，缺乏原数接盘/纯散卖出货；无卖单 null fail-open——激活=policy factorCheckArmActivate）",
+              "value": "卖单原数卖回占比 17.65%",
+              "category": "participation",
+              "source": "gate",
+              "valueLine": null
+            }
+          ]
+        },
+        {
+          "signalId": "f1b1fddb-cce5-4e48-bb25-4c7fbf19514a",
+          "createdAt": "2026-12-18T15:01:31.6+00:00",
+          "pointType": "market_maker_regular_pit",
+          "legId": "buy_1_26",
+          "triggerNo": 2,
+          "primaryGate": "fp",
+          "primaryArm": "mm_double_giant_block",
+          "primaryCode": "factor_gate_mm_double_giant_block",
+          "blockedCount": 5,
+          "sole": false,
+          "blockedGates": [
+            {
+              "arm": "mm_double_giant_block",
+              "code": "mm_double_giant_block",
+              "label": "组织性·双大捆绑块",
+              "line": "top2BlockBuyBnb>=2.6B（两个最大单块买入额之和，全史）——激活=policy factorCheckArmActivate",
+              "value": "两最大块买额和4.42B",
+              "category": "organized",
+              "source": "gate",
+              "valueLine": null
+            },
+            {
+              "arm": "mm_big_block_buy",
+              "code": "mm_big_block_buy",
+              "label": "点位形态·单块大买单拉盘",
+              "line": "maxBlockBuyBnb>=1.35B（单个区块内的买入总额，全史最大——一个块里的大买单把价格顶上去、买点接在拉盘块顶部）——激活=policy factorCheckArmActivate",
+              "value": "最大单块买额 2.94B",
+              "category": "entry",
+              "source": "gate",
+              "valueLine": null
+            },
+            {
+              "arm": "mm_holder_recent4_weak",
+              "code": "mm_holder_recent4_weak",
+              "label": "参与结构·最近4块持有者上涨步数不足",
+              "line": "holderTrendRecent4RiseCount < 3（最近 4 次块间变更中持币数严格上涨步数 ≤2=最近 4 块上涨不足 3 步；不足 5 个块点 / 键缺席 / 非有限数 fail-open——激活=policy factorCheckArmActivate，仅普通做市币）",
+              "value": "最近4块上涨步数 1/4",
+              "category": "participation",
+              "source": "gate",
+              "valueLine": null
+            },
+            {
+              "arm": "mm_reg_blk_net_buy_weak",
+              "code": "mm_reg_blk_net_buy_weak",
+              "label": "卖压出货·最近9秒净买不占优",
+              "line": "blkNetBuyRatioPct <= 50.59%（最近20块≈9s (Σ买−Σ卖)/(Σ买+Σ卖)×100；净买未明显压过卖盘=做市台阶缺净买接力；键缺席/非有限数 fail-open——激活=policy factorCheckArmActivate 显式列出才拦）",
+              "value": "块窗净买占比 21.63%",
+              "category": "dumping",
+              "source": "gate",
+              "valueLine": null
+            },
+            {
+              "arm": "mm_reg_act15s_overheated",
+              "code": "mm_reg_act15s_overheated",
+              "label": "点位形态·临近买点成交过热",
+              "line": "actTotalBnb15s >= 3.9669B（买点前15s买+卖总成交额含最近10s；过高=临近买点成交过热/追高段；键缺席/非有限数 fail-open——激活=policy factorCheckArmActivate 显式列出才拦）",
+              "value": "15s总成交额 12.71370455420437B",
+              "category": "entry",
               "source": "gate",
               "valueLine": null
             }
@@ -15123,6 +15839,16 @@
           ]
         }
       ]
+    },
+    {
+      "address": "0xf36eaafe8d5150d2f3d3bdeb6a92ceebc1637777",
+      "symbol": "K线上羊",
+      "bucket": "D",
+      "sub": "D3",
+      "maxChangePct": 752.985567053985,
+      "category": "high_mcap",
+      "primaryCode": null,
+      "blockedSignals": []
     },
     {
       "address": "0x3f8285aac987c74295f6d97e799f8e6d556c7777",
@@ -16738,6 +17464,16 @@
           ]
         }
       ]
+    },
+    {
+      "address": "0x045556c6b2444e16387ea75065f4de24e0cc7777",
+      "symbol": "美祥善",
+      "bucket": "D",
+      "sub": "D3",
+      "maxChangePct": 652.948952673525,
+      "category": "high_mcap",
+      "primaryCode": null,
+      "blockedSignals": []
     },
     {
       "address": "0x983f44a976eb43ec1fc5e6ef7f54b0b263cc7777",
