@@ -66,8 +66,8 @@ const BI = [undefined, null, NaN, Infinity, -Infinity, '0', '1', 'x', {}];
 const bad = (tf, k, v) => { const o = { ...tf }; if (v === undefined) delete o[k]; else o[k] = v; return o; };
 
 check('A1 版本 FP150 / PT292；4 臂登记（显式激活/门码/类别/常量/导出）', () => {
-  assert.strictEqual(FP.FACTOR_PREBUY_VERSION, 'FP154');
-  assert.strictEqual(PTR.POINT_TYPE_VERSION, 'PT296');
+  assert.strictEqual(FP.FACTOR_PREBUY_VERSION, 'FP155');
+  assert.strictEqual(PTR.POINT_TYPE_VERSION, 'PT297');
   for (const a of ARMS) {
     assert.ok(FP.ACTIVATION_ONLY_ARM_CODES.has(a), a + ' 显式激活');
     assert.deepStrictEqual(FP.GATE_ARM_CODES[a], [a]);
@@ -268,7 +268,7 @@ check('D1 信号页镜像 / 模板版本 / 源码接线锁', () => {
   const html = fs.readFileSync(path.join(ROOT, 'src/web/templates/experiment_signals.html'), 'utf8');
   assert.ok(html.includes('/static/js/experiment_signals.js?v=505'));
   const fp = fs.readFileSync(path.join(ROOT, 'src/market-analysis/factor-pre-buy-check.js'), 'utf8');
-  assert.ok(fp.includes("const FACTOR_PREBUY_VERSION = 'FP154';"));
+  assert.ok(fp.includes("const FACTOR_PREBUY_VERSION = 'FP155';"));
   for (const fnName of ['armMmEarlyBlockLiqUniform', 'armMmEarlyFirstBlockShareHigh', 'armHighHoldSybilClusterOverhang', 'armHighHoldBlockLiquidityHeavy']) {
     assert.ok(fp.includes(`function ${fnName}(tf)`), '存在函数 ' + fnName);
   }
@@ -279,7 +279,7 @@ check('D1 信号页镜像 / 模板版本 / 源码接线锁', () => {
   assert.ok(fp.includes('HIGH_HOLD_SYBIL_CLUSTER_OVERHANG_MIN_PCT, armHighHoldSybilClusterOverhang,'));
   assert.ok(fp.includes('HIGH_HOLD_BLOCK_LIQUIDITY_HEAVY_MIN_BNB, armHighHoldBlockLiquidityHeavy,'));
   const rsrc = fs.readFileSync(path.join(ROOT, 'src/market-analysis/point-type-router.js'), 'utf8');
-  assert.ok(/const POINT_TYPE_VERSION = 'PT296';/.test(rsrc));
+  assert.ok(/const POINT_TYPE_VERSION = 'PT297';/.test(rsrc));
 });
 
 console.log(`\n_test_loop0237_base_arms: ${pass} passed, ${fail} failed`);

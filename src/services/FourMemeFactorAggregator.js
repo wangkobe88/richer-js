@@ -1256,7 +1256,7 @@ const _ACTIVITY_FACTOR_KEYS = [
     'actTotalBnb30s', 'actTotalBnb60s', 'actTotalBnb60Ex15', 'actTotalBnb90s',
     'actTotalBnb90Ex60', 'actTotalBnb60Ex15Buy', 'actTotalBnb90Ex60Buy',
     'splitBuyBnb90', 'splitBuyWallets90', 'splitBuySharePct90', 'actTotalBnb300s',
-    'anchorTickIsBuy', 'anchor15sMaxBuyBnb', 'actTrades', 'actTraders',
+    'anchorTickIsBuy', 'anchor15sMaxBuyBnb', 'buyTickBnb', 'actTrades', 'actTraders',
     'actBuyers', 'actSellers', 'actNewTraders', 'actTradersPerBnb',
     'actNewTradersRatio', 'actAvgTradeBnb', 'actTradesPerSec', 'actTradesPerSec30s',
     // T358 做市买点帧门 mm_tail_quiet 载体：最近 4/6 秒买单额（活动环纯读；窗 [now-W, ∞) 无上界同 act 族）
@@ -1267,10 +1267,25 @@ const _ACTIVITY_FACTOR_EMPTY = Object.freeze({
     actTotalBnb30s: 0, actTotalBnb60s: 0, actTotalBnb60Ex15: 0, actTotalBnb90s: 0,
     actTotalBnb90Ex60: 0, actTotalBnb60Ex15Buy: 0, actTotalBnb90Ex60Buy: 0,
     splitBuyBnb90: 0, splitBuyWallets90: 0, splitBuySharePct90: null, actTotalBnb300s: 0,
-    anchorTickIsBuy: 0, anchor15sMaxBuyBnb: 0, actTrades: 0, actTraders: 0,
+    anchorTickIsBuy: 0, anchor15sMaxBuyBnb: 0, buyTickBnb: null, actTrades: 0, actTraders: 0,
     actBuyers: 0, actSellers: 0, actNewTraders: 0, actTradersPerBnb: null,
     actNewTradersRatio: null, actAvgTradeBnb: null, actTradesPerSec: 0, actTradesPerSec30s: 0,
     tailBuyBnb4s: 0, tailBuyBnb6s: 0,
+});
+// T447（P-20261221-1208-early-pullback-hold-refined）early_pullback_hold_refined 新 pointType 五新键：
+// 价格段（postPeakLowAgeSec / reboundFromPostPeakLowPct / maxDrawdownFromPeakPct / upLegNetBnb）+ wallet 段
+// （waveBuyerStillLongPct）；第六键 buyTickBnb 归活动环族（_ACTIVITY_FACTOR_KEYS）。
+// 可靠价定义统一=acceptPrice(±1000×最近中位) ∧ bnb>=minPriceUpdateBnb(0.002) ∧ !chainLate ∧ !price_outlier；
+// 数据面（upLegNetBnb/waveBuyerStillLongPct）=非尘 bnb>=0.001 ∧ price>0 ∧ !price_outlier 行（含非可靠价行）。
+const EPR_DUST_BNB = 0.001;
+const EPR_WAVE_WINDOW_MS = 180000;
+const _EARLY_PULLBACK_HOLD_FACTOR_KEYS = [
+    'postPeakLowAgeSec', 'reboundFromPostPeakLowPct', 'maxDrawdownFromPeakPct',
+    'upLegNetBnb', 'waveBuyerStillLongPct',
+];
+const _EARLY_PULLBACK_HOLD_EMPTY = Object.freeze({
+    postPeakLowAgeSec: null, reboundFromPostPeakLowPct: null, maxDrawdownFromPeakPct: null,
+    upLegNetBnb: null, waveBuyerStillLongPct: null,
 });
 const _CIRC_DEN_FACTOR_KEYS = [
     'top1HolderCircPct', 'top2HolderCircPct',
@@ -1309,6 +1324,9 @@ const _TRIGGER_CHEAP_KEY_LIST = [
     'minMaxBlockSpan',
     // T387 高市值坑位反弹四键（标量状态直读——便宜预筛可判确定 false）
     'dipActive', 'dipTriggerDropPct', 'dipPreHighMcap', 'dipReboundPct', 'shakeoutReclaim',
+    // T447 early_pullback_hold_refined 六新键（标量直读；buyTickBnb 活动环同趟）
+    'postPeakLowAgeSec', 'reboundFromPostPeakLowPct', 'maxDrawdownFromPeakPct',
+    'upLegNetBnb', 'waveBuyerStillLongPct', 'buyTickBnb',
 ];
 const _TRIGGER_CHEAP_KEY_SET = new Set(_TRIGGER_CHEAP_KEY_LIST);
 
@@ -1360,6 +1378,9 @@ const _SUBSET_FAST_KEY_LIST = [
     'marketBuyBnb10m', 'marketSellBnb10m', 'marketTotalBnb10m', 'marketTradeCount10m',
     'marketActiveWallets10m', 'marketActiveBuyers10m', 'marketActiveSellers10m',
     'marketAvgTradeBnb10m', 'marketBnbPerWallet10m',
+    // T447 early_pullback_hold_refined 六新键（子集快路径同式输出）
+    'postPeakLowAgeSec', 'reboundFromPostPeakLowPct', 'maxDrawdownFromPeakPct',
+    'upLegNetBnb', 'waveBuyerStillLongPct', 'buyTickBnb',
 ];
 const _SUBSET_FAST_KEY_SET = new Set(_SUBSET_FAST_KEY_LIST);
 
@@ -2527,17 +2548,12 @@ class FourMemeFactorAggregator extends EventEmitter {
             state._blockTickCountAll.set(blockNumber, (state._blockTickCountAll.get(blockNumber) || 0) + 1);
         }
 
-        // ── wallet 聚合段（2026-10-14 鸡蛋案两阶段喂食抽出 → _applyWalletAggregation）：holders/
-        //    K 组/TPA 基准/GMGN routedBuy/holderTrend 桶——全部依赖 sender 真值。defer 时整段
-        //    推迟到 applyWalletTick 补喂（collector sender 回查完成后），价格段零 wallet 依赖 ──
-        if (!deferWallet) {
-            this._applyWalletAggregation(state, tick, { isBuy, bnbAmount, tokenAmount, blockNumber });
-        }
-
         // ── 链上序迟到判据（2026-10-14 鸡蛋案）：resolver 回查乱序让 FA 先吃晚块再吃早块，
         //    迟到旧价覆盖 currentPrice=fire 价 61% 低锚的根因。blockNumber+logIndex 复合水位
         //    （同块内 block_time 相同判不出倒挂——li=547 先喂 li=393 后到的 20ms 倒挂实测）；
         //    迟到 tick 计流量/滑窗照旧，跳过 outlier 判定与价格接受链；链证据缺失 fail-open ──
+        //    T447：本块/priceOutlier 计算前移至 wallet 聚合段之前——新键数据面（非尘 ∧ !price_outlier）
+        //    在唯一钱包段汇合点需要先拿到 outlier 判定；两段均不读 _recentPrices/_lastChainBlock，既有键逐位不变。
         const logIdx = tick.log_index != null ? Number(tick.log_index) : null;
         let chainLate = false;
         if (blockNumber !== null && logIdx !== null) {
@@ -2567,12 +2583,44 @@ class FourMemeFactorAggregator extends EventEmitter {
             this._noteSmartInflow(state, walletAddr, priceBnb, bnbAmount, tokenAmount, ts, blockNumber, isBuy);
         }
 
-        // ── 价格追踪（离群剔除；chainLate 时跳过——_acceptPrice 有副作用（recentPrices 窗
-        //    push/shift），迟到旧价喂窗会污染离群基线）──
+        // ── 价格离群判定（_acceptPrice 副作用窗：recentPrices 推窗；chainLate 跳过）──
+        const priceOutlier = !chainLate && priceBnb > 0 && !this._acceptPrice(state, priceBnb);
+        const priceReliable = !chainLate && priceBnb > 0 && !priceOutlier && bnbAmount >= this._fp.minPriceUpdateBnb;
+
+        // ── T447 early_pullback_hold_refined 数据面/可靠价判定 + 五新键价格段写点 ──
+        // rowOutlier：行情行自带 price_outlier 布尔（回测/落库行）为权威；缺字段（实时 collector 行）
+        // 用本引擎刚算出的 priceOutlier（与即将落库的 flag 同源）。显式 false + 本引擎 acceptPrice 拒绝行
+        // 仍计入数据面（与静态扫描 prefBuy/prefSell 口径一致），但不进新键可靠价链（priceReliable 已拦）。
+        const _eprRowOutlier = tick.price_outlier === true
+            ? true
+            : (priceOutlier === true && tick.price_outlier !== false);
+        const _eprDataPlane = !_eprRowOutlier && priceBnb > 0 && bnbAmount >= EPR_DUST_BNB;
+        const _eprReliable = priceReliable && !_eprRowOutlier;
+        let _eprRowSeq = -1;
+        if (_eprDataPlane) {
+            _eprRowSeq = this._eprOnPriceRow(state, tick, { isBuy, bnbAmount, ts, priceBnb, newReliable: _eprReliable });
+        }
+
+        // ── wallet 聚合段（2026-10-14 鸡蛋案两阶段喂食抽出 → _applyWalletAggregation）：holders/
+        //    K 组/TPA 基准/GMGN routedBuy/holderTrend 桶——全部依赖 sender 真值。defer 时整段
+        //    推迟到 applyWalletTick 补喂（collector sender 回查完成后），价格段零 wallet 依赖 ──
+        if (!deferWallet) {
+            this._applyWalletAggregation(state, tick, {
+                isBuy, bnbAmount, tokenAmount, blockNumber,
+                eprDataPlane: _eprDataPlane, eprRowSeq: _eprRowSeq,
+            });
+        } else if (_eprDataPlane) {
+            const _eprKey = this._eprTickKey(tick);
+            if (!state._eprPendingWallet.has(_eprKey)) {
+                state._eprPendingWallet.set(_eprKey, _eprRowSeq);
+                state._eprPendingCount++;
+            }
+        }
+
+        // ── 价格追踪（离群剔除；chainLate 时跳过——priceOutlier/_acceptPrice 已在 wallet 段前定值）──
         // pending fire 峰（2026-10-15 双口径）：与持仓峰同门同价流——任意接受价轨在此块、
         // 可靠价轨在下方 priceReliable 块；outlier/chainLate 天然不推进
         const _pend = state._pendingBuyFire;
-        const priceOutlier = !chainLate && priceBnb > 0 && !this._acceptPrice(state, priceBnb);
         let priceAccepted = false;
         if (!chainLate && priceBnb > 0 && !priceOutlier) {
             priceAccepted = true;
@@ -2617,7 +2665,6 @@ class FourMemeFactorAggregator extends EventEmitter {
 
         // ── 可靠价链（回迁批 1：priceReliable 驱动秒桶/宽bar/峰值链/dd/ddConfirm/块链；
         //    chainLate 迟到 tick 不进链——秒桶/宽bar/峰值/块链全部只吃链上序递进的新价）──
-        const priceReliable = !chainLate && priceBnb > 0 && !priceOutlier && bnbAmount >= this._fp.minPriceUpdateBnb;
         // T379 早期砸盘硬出口原料：直推路径（回测 / 非 defer 虚拟）在此记一笔全量 tick（含真 sender）；
         //   defer 路径价格段 sender 未定值，由 applyWalletTick 回推时补记（两条路径每 tick 恰记一次）
         if (!deferWallet) {
@@ -3450,6 +3497,12 @@ class FourMemeFactorAggregator extends EventEmitter {
         const walletAddr = tick.sender_address || tick.trader_address || null;
         const { isBuy, bnbAmount, tokenAmount, blockNumber } = vars;
 
+        // T447 early_pullback_hold_refined waveBuyerStillLongPct：wallet 段唯一汇合点（真 sender）——
+        // 直推路径 processTick 传 eprDataPlane/eprRowSeq；defer 路径 applyWalletTick 由 pending map 还原。
+        if (vars.eprDataPlane === true) {
+            this._eprOnWalletRow(state, tick, vars);
+        }
+
         // T446 全史单笔最大买入 BNB（wallet 段唯一汇合点，每 tick 恰一次；直推 / defer 同源）
         if (isBuy && bnbAmount > state._maxSingleBuyTickBnb) state._maxSingleBuyTickBnb = bnbAmount;
 
@@ -4161,8 +4214,22 @@ class FourMemeFactorAggregator extends EventEmitter {
         // T340 市场总体活跃度：两阶段喂食的真 sender 钱包参与度补计（恰计一次；流量/笔数在价格段）
         this._marketOnWalletTick(tick.timestamp, isBuy, tick.sender_address || tick.trader_address || null);
 
+        // T447 early_pullback_hold_refined：价格段把数据面行登记在 _eprPendingWallet（tickKey→rowSeq）；
+        // 本段按 tickKey 取回并出队——命中=该 tick 属数据面、eprRowSeq 与价格段一致（乱序回推也按链序键
+        // (block_number,log_index)≤P1 边界合并）；未命中=非数据面（outlier/尘/price<=0）跳过新键钱包写点。
+        let _eprDataPlane = false;
+        let _eprRowSeq = -1;
+        if (state._eprPendingWallet.has(this._eprTickKey(tick))) {
+            const _eprKey = this._eprTickKey(tick);
+            _eprRowSeq = state._eprPendingWallet.get(_eprKey);
+            state._eprPendingWallet.delete(_eprKey);
+            if (state._eprPendingCount > 0) state._eprPendingCount--;
+            _eprDataPlane = true;
+        }
+
         this._applyWalletAggregation(state, tick,
-            { isBuy, bnbAmount, tokenAmount, blockNumber, smartBotEligible, deferred: true });
+            { isBuy, bnbAmount, tokenAmount, blockNumber, smartBotEligible, deferred: true,
+              eprDataPlane: _eprDataPlane, eprRowSeq: _eprRowSeq });
 
         // T379 早期砸盘硬出口原料：defer 路径在钱包段回推时记一笔（真 sender 已定值；priceAccepted 经 collector 透传）
         this._noteSlamEvent(state, tick.timestamp, blockNumber, tick.log_index, isBuy, bnbAmount,
@@ -5097,6 +5164,28 @@ class FourMemeFactorAggregator extends EventEmitter {
             _entrySmallSellBundlePruneAt: 0,
             // T443 卖方「此前是否买过本票」原料：钱包（小写）→ 首次买入块号（min 序无关；全史不裁同 _walletFirstBuyTs）
             _walletFirstBuyBlock: null,
+
+            // ── T447 early_pullback_hold_refined 五新键原料（price 段 O(1) 标量/有限 deque + wallet 段真 sender 汇合）──
+            _eprHasPeak: false,        // 是否已见首个可靠价（无可靠价 → 三价键 null fail-closed）
+            _eprPeakPrice: 0,          // 可靠价全时峰 P1（严格 > 才刷新；相等不刷新）
+            _eprPeakAt: 0,             // P1 时刻 ms
+            _eprPeakSeq: -1,           // P1 的数据面行序号（审计/测试）
+            _eprPeakKey: null,         // P1 链序键 {bn, li, ts, seq}——waveBuyerSet 边界（首波集合 = 0..P1Idx）
+            _eprPostPeakLow: 0,        // 峰后最低可靠价（strict < 才刷新；相等低点不重置）
+            _eprPostPeakLowAt: 0,      // 峰后最低可靠价时刻 ms（postPeakLowAgeSec 起点）
+            _eprRowSeq: 0,             // 数据面行序号（非尘非 outlier price>0 行；prefix/区间边界）
+            _eprCumBuy: 0,             // 数据面行全史累计买入 BNB（upLegNet 区间和原料）
+            _eprCumSell: 0,            // 数据面行全史累计卖出 BNB
+            _eprRelDeque: [],          // 180s 可靠价单调递增 deque {ts,price,seq,cumBuyBefore,cumSellBefore}（并列取最晚）
+            _eprUpLegNetBnb: null,     // 新可靠峰时重算锁存的主升段净买 BNB（round4；无峰 null）
+            _eprPendingWallet: new Map(), // defer 两阶段：价格段已计入数据面但 wallet 段尚未 Apply 的 tickKey→rowSeq
+            _eprPendingCount: 0,       // 上述待补 wallet 段计数（>0 → waveBuyerStillLongPct null fail-closed）
+            _eprWalletNet: new Map(),  // 数据面 walletNet（小写 wallet → 净 token 持仓；排除 outlier 行；随钱包段累计）
+            _eprWalletFirstBuyKey: new Map(), // 小写 wallet → 最早数据面买入行链序键（waveBuyerSet 判定）
+            _eprWaveMembers: new Set(),// 当前 P1 边界内的首波买入钱包集合（小写）
+            _eprWaveBuyerCount: 0,     // |waveBuyerSet|（分母）
+            _eprWaveStillLongCount: 0, // 集合内 walletNet>0 数量（分子）
+            _eprPendingHeap: [],       // 未入集合钱包的 firstBuyKey 最小堆（惰性条目 {w,key}；新峰/边界前进时晋升）
 
             _recentTicks: [],    // 滑窗速率原料 {ts, isBuy, bnb, priceBnb, priceReliable, blockNumber}
             _activityEvents: [], // act* 8 键原料 {ts, w, buy, bnb, bn, li, ...}（到达序 push，读点按 ts 过滤容忍
@@ -6656,6 +6745,211 @@ class FourMemeFactorAggregator extends EventEmitter {
         };
     }
 
+    // ═══════════════ T447 early_pullback_hold_refined 新键（price/wallet 段）═══════════════
+
+    /** T447 链序键：block_number/log_index 可用时用 (bn,li,ts,seq)；否则回落 (ts,seq) */
+    _eprChainKey(tick, ts, seq) {
+        const bnRaw = tick && tick.block_number != null && tick.block_number !== '' ? Number(tick.block_number) : NaN;
+        const liRaw = tick && tick.log_index != null && tick.log_index !== '' ? Number(tick.log_index) : NaN;
+        const hasChain = Number.isFinite(bnRaw) && Number.isFinite(liRaw);
+        return { bn: hasChain ? bnRaw : null, li: hasChain ? liRaw : null, ts, seq };
+    }
+
+    /** T447 链序键比较（≤0 表示 a 不晚于 b；链坐标双全用 bn→li→ts→seq，否则 ts→seq） */
+    _eprKeyCmp(a, b) {
+        if (!a || !b) return a === b ? 0 : (a ? 1 : -1);
+        const ac = a.bn !== null && a.li !== null;
+        const bc = b.bn !== null && b.li !== null;
+        if (ac && bc) {
+            if (a.bn !== b.bn) return a.bn - b.bn;
+            if (a.li !== b.li) return a.li - b.li;
+            if (a.ts !== b.ts) return a.ts - b.ts;
+            return a.seq - b.seq;
+        }
+        if (a.ts !== b.ts) return a.ts - b.ts;
+        return a.seq - b.seq;
+    }
+
+    _eprHeapPush(state, entry) {
+        const h = state._eprPendingHeap;
+        h.push(entry);
+        let i = h.length - 1;
+        while (i > 0) {
+            const parent = (i - 1) >> 1;
+            if (this._eprKeyCmp(h[parent].key, h[i].key) <= 0) break;
+            const tmp = h[parent]; h[parent] = h[i]; h[i] = tmp;
+            i = parent;
+        }
+    }
+
+    _eprHeapPop(state) {
+        const h = state._eprPendingHeap;
+        const top = h[0];
+        const last = h.pop();
+        if (h.length > 0) {
+            h[0] = last;
+            let i = 0;
+            for (;;) {
+                const l = i * 2 + 1;
+                const r = l + 1;
+                let m = i;
+                if (l < h.length && this._eprKeyCmp(h[l].key, h[m].key) < 0) m = l;
+                if (r < h.length && this._eprKeyCmp(h[r].key, h[m].key) < 0) m = r;
+                if (m === i) break;
+                const tmp = h[i]; h[i] = h[m]; h[m] = tmp;
+                i = m;
+            }
+        }
+        return top;
+    }
+
+    /** P1 边界前进：把 firstBuyKey ≤ 当前 P1 链序键的待晋升钱包并入 waveBuyerSet（序无关） */
+    _eprSyncWaveMembers(state) {
+        const pk = state._eprPeakKey;
+        if (!pk) return;
+        const heap = state._eprPendingHeap;
+        while (heap.length > 0 && this._eprKeyCmp(heap[0].key, pk) <= 0) {
+            const top = this._eprHeapPop(state);
+            const cur = state._eprWalletFirstBuyKey.get(top.w);
+            if (!cur || cur !== top.key) continue; // 惰性失效条目（firstBuyKey 已更新）
+            if (state._eprWaveMembers.has(top.w)) continue;
+            state._eprWaveMembers.add(top.w);
+            state._eprWaveBuyerCount++;
+            if ((state._eprWalletNet.get(top.w) || 0) > 0) state._eprWaveStillLongCount++;
+        }
+    }
+
+    /** T447 defer 两阶段 pending 键（tx_hash+log_index 优先；同 tick 价格段/wallet 段一致） */
+    _eprTickKey(tick) {
+        const tx = tick.tx_hash != null ? String(tick.tx_hash) : '';
+        const li = tick.log_index != null ? String(tick.log_index) : '';
+        const bn = tick.block_number != null ? String(tick.block_number) : '';
+        if (tx) return 't|' + tx + '|' + li;
+        if (bn !== '' && li !== '') return 'b|' + bn + '|' + li;
+        return 'f|' + bn + '|' + li + '|' + tick.timestamp + '|' + (tick.trade_type || '')
+            + '|' + (tick.bnb_amount || 0) + '|' + (tick.token_amount || 0);
+    }
+
+    /**
+     * T447 价格段写点（数据面行：非尘 bnb>=0.001 ∧ price>0 ∧ !price_outlier）：
+     *  - 全史累计 buy/sell BNB（upLegNetBnb 区间和原料）
+     *  - 可靠价（newReliable）单调 deque 180s（并列取最晚=pop >=）+ 首次/新峰锁存 upLegNetBnb
+     *  - postPeakLow 严格更低才刷新（相等低点不重置）；相等高点不刷新峰、不重置 low/age
+     * 禁 Date.now：now 仅在读点以 buildFactorMap 入参 asOf 参与 postPeakLowAgeSec 计算。
+     */
+    _eprOnPriceRow(state, tick, { isBuy, bnbAmount, ts, priceBnb, newReliable }) {
+        const seq = state._eprRowSeq++;
+        const cumBuyBefore = state._eprCumBuy;
+        const cumSellBefore = state._eprCumSell;
+        if (isBuy) state._eprCumBuy += bnbAmount; else state._eprCumSell += bnbAmount;
+        const cumBuyAfter = state._eprCumBuy;
+        const cumSellAfter = state._eprCumSell;
+        if (!newReliable) return seq;
+        const key = this._eprChainKey(tick, ts, seq);
+        const dq = state._eprRelDeque;
+        // 单调递增 deque：价格并列 pop 旧点（保留最晚）→ 并列最低取最晚（静态 pop>= 同款）
+        while (dq.length > 0 && dq[dq.length - 1].price >= priceBnb) dq.pop();
+        dq.push({ ts, price: priceBnb, seq, cumBuyBefore, cumSellBefore, key });
+        while (dq.length > 0 && dq[0].ts < ts - EPR_WAVE_WINDOW_MS) dq.shift();
+        if (!state._eprHasPeak) {
+            state._eprHasPeak = true;
+            state._eprPeakPrice = priceBnb;
+            state._eprPeakAt = ts;
+            state._eprPeakSeq = seq;
+            state._eprPeakKey = key;
+            state._eprPostPeakLow = priceBnb;
+            state._eprPostPeakLowAt = ts;
+            const wb = dq[0];
+            state._eprUpLegNetBnb = parseFloat(((cumBuyAfter - wb.cumBuyBefore) - (cumSellAfter - wb.cumSellBefore)).toFixed(4));
+            this._eprSyncWaveMembers(state);
+        } else if (priceBnb > state._eprPeakPrice) {
+            state._eprPeakPrice = priceBnb;
+            state._eprPeakAt = ts;
+            state._eprPeakSeq = seq;
+            state._eprPeakKey = key;
+            state._eprPostPeakLow = priceBnb;
+            state._eprPostPeakLowAt = ts;
+            const wb = dq[0];
+            state._eprUpLegNetBnb = parseFloat(((cumBuyAfter - wb.cumBuyBefore) - (cumSellAfter - wb.cumSellBefore)).toFixed(4));
+            this._eprSyncWaveMembers(state);
+        } else if (priceBnb < state._eprPostPeakLow) {
+            state._eprPostPeakLow = priceBnb;
+            state._eprPostPeakLowAt = ts;
+        }
+        return seq;
+    }
+
+    /**
+     * T447 wallet 段写点（仅 _applyWalletAggregation 真 sender 汇合点调用；禁 price 段回退 trader/router）：
+     *  - walletNet(w)：数据面行累计 buy−sell token_amount（wallet 非空 && token_amount>0；排除 outlier）
+     *  - waveBuyerSet：数据面买行（wallet 非空）里最早链序键 ≤ P1 链序键的钱包集合（0..P1Idx 双闭）
+     *  - 乱序回推按链序键 {bn,li,ts,seq} min + 最小堆惰性晋升 → 任意到达序重放收敛
+     */
+    _eprOnWalletRow(state, tick, vars) {
+        const walletRaw = tick.sender_address || tick.trader_address || null;
+        if (!walletRaw) return;
+        const w = String(walletRaw).toLowerCase();
+        const key = this._eprChainKey(tick, tick.timestamp, vars.eprRowSeq);
+        const net = state._eprWalletNet;
+        const first = state._eprWalletFirstBuyKey;
+        const members = state._eprWaveMembers;
+        const netBefore = net.get(w) || 0;
+        const wasMember = members.has(w);
+        const wasLong = wasMember && netBefore > 0;
+        if (vars.isBuy === true) {
+            const fk = first.get(w);
+            if (!fk || this._eprKeyCmp(key, fk) < 0) {
+                first.set(w, key);
+                const pk = state._eprPeakKey;
+                if (!wasMember && pk && this._eprKeyCmp(key, pk) <= 0) {
+                    members.add(w);
+                    state._eprWaveBuyerCount++;
+                } else if (!wasMember) {
+                    this._eprHeapPush(state, { w, key });
+                }
+            }
+        }
+        if (vars.tokenAmount > 0) {
+            const delta = vars.isBuy === true ? vars.tokenAmount : -vars.tokenAmount;
+            net.set(w, netBefore + delta);
+        }
+        const nowNet = net.get(w) || 0;
+        const nowMember = members.has(w);
+        const nowLong = nowMember && nowNet > 0;
+        if (nowLong !== wasLong) state._eprWaveStillLongCount += nowLong ? 1 : -1;
+    }
+
+    /**
+     * T447 五新键读点（O(1)：仅标量 + 计数；now=buildFactorMap 入参 asOf；禁 Date.now）。
+     * null 语义：无可靠价/无峰 → 三价键 + upLegNetBnb null fail-closed；有证据零值=0。
+     * waveBuyerStillLongPct：defer 两阶段 pendingCount>0（锚点及之前 wallet 段未 Apply 完）或集合空 → null；
+     * 有证据零值=0（集合非空且净持仓>0 钱包数 0）。
+     */
+    _earlyPullbackHoldFactors(state, now) {
+        const out = {
+            postPeakLowAgeSec: null,
+            reboundFromPostPeakLowPct: null,
+            maxDrawdownFromPeakPct: null,
+            upLegNetBnb: null,
+            waveBuyerStillLongPct: null,
+        };
+        if (state._eprHasPeak) {
+            const peak = state._eprPeakPrice;
+            const low = state._eprPostPeakLow;
+            out.postPeakLowAgeSec = parseFloat(Math.max(0, (now - state._eprPostPeakLowAt) / 1000).toFixed(2));
+            out.reboundFromPostPeakLowPct = (low > 0 && state._relPriceBnb > 0)
+                ? parseFloat(((state._relPriceBnb / low - 1) * 100).toFixed(2)) : null;
+            out.maxDrawdownFromPeakPct = peak > 0
+                ? parseFloat(((peak - low) / peak * 100).toFixed(2)) : null;
+            out.upLegNetBnb = state._eprUpLegNetBnb;
+        }
+        if (state._eprPendingCount === 0 && state._eprWaveBuyerCount > 0) {
+            out.waveBuyerStillLongPct = parseFloat(
+                (100 * state._eprWaveStillLongCount / state._eprWaveBuyerCount).toFixed(1));
+        }
+        return out;
+    }
+
     /**
      * act* 9 键派生（2026-10-15 交易活跃度滑窗，取代同日删除的 cycle 分桶路由）：
      * activityWinMs（默认 10s，factorParams 可覆盖）窗内单趟全扫。
@@ -6718,11 +7012,15 @@ class FourMemeFactorAggregator extends EventEmitter {
         // =后入环者胜（回放喂序即链序）；无坐标行（单测裸 tick）不抢带坐标行。defer 乱序回推下
         // bn/li 在场即序无关。单测 _test_anchor_tick_chain_order
         let t15MaxBuy = 0, maxTsBuy = 0, maxTsSeen = -Infinity, anchorBlk = -Infinity, anchorLog = -Infinity;
+        let maxTsBuyBnb = null;
         for (const e of state._activityEvents) {
             const eb = Number.isFinite(e.bn) ? e.bn : -Infinity, el = Number.isFinite(e.li) ? e.li : -Infinity;
             if (e.ts > maxTsSeen
                 || (e.ts === maxTsSeen && (eb > anchorBlk || (eb === anchorBlk && el >= anchorLog)))) {
                 maxTsSeen = e.ts; anchorBlk = eb; anchorLog = el; maxTsBuy = e.buy ? 1 : 0;
+                // T447 buyTickBnb：同一锚 tick（ts→bn→li 定序完全同 anchorTickIsBuy）的 bnb_amount 原值；
+                // 非买单/缺失/0 → null fail-closed（与 anchor15sMaxBuyBnb 15s 最大买单语义不同，不可互换）
+                maxTsBuyBnb = (e.buy && Number.isFinite(e.bnb) && e.bnb > 0) ? e.bnb : null;
             }
             if (e.buy && e.ts >= W15 && e.bnb > t15MaxBuy) t15MaxBuy = e.bnb;
             if (e.buy) {
@@ -6811,6 +7109,7 @@ class FourMemeFactorAggregator extends EventEmitter {
             // T223 锚点买盘存在两键（见循环内注释；条件载体= `anchorTickIsBuy == 1
             // OR anchor15sMaxBuyBnb >= 0.03`）
             anchorTickIsBuy: maxTsBuy,
+            buyTickBnb: maxTsBuy === 1 ? maxTsBuyBnb : null,
             anchor15sMaxBuyBnb: t15MaxBuy,
             actTrades: _needSet ? trades : 0,
             actTraders: _needSet ? traders.size : 0,
@@ -8834,6 +9133,12 @@ class FourMemeFactorAggregator extends EventEmitter {
             if (need('tradedBlkCount')) factors.tradedBlkCount = blkChg.tradedBlkCount;
         }
 
+        // ── T447 early_pullback_hold_refined 五新键（与完整路径同式）──
+        if (needAny(_EARLY_PULLBACK_HOLD_FACTOR_KEYS)) {
+            const _epr = this._earlyPullbackHoldFactors(state, now);
+            for (const k of _EARLY_PULLBACK_HOLD_FACTOR_KEYS) if (need(k)) factors[k] = _epr[k];
+        }
+
         // ── 活跃度滑窗 ──
         if (needAny(_ACTIVITY_FACTOR_KEYS)) {
             const activity = this._activityFactors(state, now, neededKeys);
@@ -9810,6 +10115,9 @@ class FourMemeFactorAggregator extends EventEmitter {
                 _shakeoutReclaim = 1;
             }
         }
+        // T447 early_pullback_hold_refined 五新键（先算 const 再写普通键；字面量禁对象展开）
+        const _epr = _needAny(_EARLY_PULLBACK_HOLD_FACTOR_KEYS)
+            ? this._earlyPullbackHoldFactors(state, now) : _EARLY_PULLBACK_HOLD_EMPTY;
         const factors = {
             age,
             tokenAgeSec,
@@ -9908,6 +10216,12 @@ class FourMemeFactorAggregator extends EventEmitter {
             // =0 的口径刻意不同：本键是「回撤深度」证据键，无峰无据不评不冒充）
             mcapFromPeakPct: (state.totalSupply > 0 && currentPriceBnb > 0 && state.highestPriceBnb > 0)
                 ? parseFloat((100 * (1 - currentPriceBnb / state.highestPriceBnb)).toFixed(2)) : null,
+            // T447 early_pullback_hold_refined 五新键（可靠价链峰/峰后低点/主升净买/首波买方留存）
+            postPeakLowAgeSec: _epr.postPeakLowAgeSec,
+            reboundFromPostPeakLowPct: _epr.reboundFromPostPeakLowPct,
+            maxDrawdownFromPeakPct: _epr.maxDrawdownFromPeakPct,
+            upLegNetBnb: _epr.upLegNetBnb,
+            waveBuyerStillLongPct: _epr.waveBuyerStillLongPct,
             // T213 黄金坑三键（2026-11-23 JG-41 用户形状）：athVsLaunchPct=可靠价全时峰
             // 较首可靠价涨幅 %（与 cheat 快照 athVsLaunchPct 键同名同情，但本键为 FA 实时
             // 层、回测可重放；null=未见可靠价 fail-closed）。bigBuyers 两键=0.19B 级买家
@@ -10347,6 +10661,7 @@ class FourMemeFactorAggregator extends EventEmitter {
             splitBuySharePct90: activity.splitBuySharePct90,
             actTotalBnb300s: activity.actTotalBnb300s,
             anchorTickIsBuy: activity.anchorTickIsBuy,
+            buyTickBnb: activity.buyTickBnb,
             anchor15sMaxBuyBnb: activity.anchor15sMaxBuyBnb,
             actTrades: activity.actTrades,
             actTradesPerSec: activity.actTradesPerSec,
