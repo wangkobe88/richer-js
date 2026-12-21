@@ -160,7 +160,7 @@ console.log('A. FP 纯函数层：保留臂恒算 + 门行三元组');
 
   // ── A5 门 id ↔ 臂码表一致（88 门）──
   const ids = FP.evaluateFactorPreBuy(base()).gates.map((g) => g.id);
-  check('A5a GATE_ARM_CODES 键集 === 因子门门行 id 集（91 门）', [ids.length, JSON.stringify([...ids].sort()) === JSON.stringify(Object.keys(FP.GATE_ARM_CODES).sort())], [91, true]);
+  check('A5a GATE_ARM_CODES 键集 === 因子门门行 id 集（92 门）', [ids.length, JSON.stringify([...ids].sort()) === JSON.stringify(Object.keys(FP.GATE_ARM_CODES).sort())], [92, true]);
   check('A5b 已删门 gateActivated 恒 false', [FP.gateActivated('stall_restart', null, null), FP.gateActivated('fam_dom_fall', null, null), FP.gateActivated('pvp', null, null)], [false, false, false]);
   check('A5c T253b 显式激活臂：非 allow 恒不激活；allow 在场才激活', [FP.gateActivated('wash_wallet', null, null), FP.gateActivated('wash_wallet', 'cheat', null), FP.gateActivated('wash_wallet', null, null, ['wash_wallet_cluster'])], [false, false, true]);
 

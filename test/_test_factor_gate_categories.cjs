@@ -80,7 +80,7 @@ console.log('\nB. 后端分类完备');
   });
   const r = FP.evaluateFactorPreBuy(snap({ chg30Pct: 0 }, {}));
   check('B1 每条门行都带 category（无一 null）', r.gates.filter((g) => !g.category).map((g) => g.id), []);
-  ok('B2 门行数 = 90（2026-12-21 老门清理删 28 门后 106→78；loop-20261221-0018Z base-arms 新 4 臂 →82；loop-20261221-0237Z base-arms 新 4 臂 →86；loop-20261221-0635Z base-arms 新 2 臂 →88；Case 立门新 1 臂 →89；T445 立门 1 臂 →90；T446 立门 1 臂 →91）', r.gates.length === 91, r.gates.length);
+  ok('B2 门行数 = 90（2026-12-21 老门清理删 28 门后 106→78；loop-20261221-0018Z base-arms 新 4 臂 →82；loop-20261221-0237Z base-arms 新 4 臂 →86；loop-20261221-0635Z base-arms 新 2 臂 →88；Case 立门新 1 臂 →89；T445 立门 1 臂 →90；T446 立门 1 臂 →91；T448 立门 1 臂 →92）', r.gates.length === 92, r.gates.length);
   const gateIds = new Set(r.gates.map((g) => g.id));
   const mapKeys = Object.keys(FP.FACTOR_GATE_CATEGORY_BY_ID);
   check('B3 映射键 = 因子门门行 ∪ BP 塞单门 ∪ 门层追加行 ∪ 退役保留键（历史信号行归类）',
@@ -256,7 +256,7 @@ console.log('\nC. 信号页渲染');
   ok('C2 流水线：② 放行 → ③④ 段静默 → ⑤ 拒带形态复核说明', hcrash.includes('② 因子检查 ✅ 放行') && !hcrash.includes('③ 活跃度') && !hcrash.includes('④ 作弊') && hcrash.includes('crash 形态复核命中——无回调 + 无换手的单边下跌'));
   ok('C2 命中类别行=点位形态', hcrash.includes('命中类别：') && hcrash.includes('点位形态（1）'));
   // 点位形态块 = ①因子门四条（尾部接刀 / 恶意砸盘 / crash 数值判序 / 空窗分界）+ ⑤合成的历史 crash 形态复核一条
-  ok('C2 点位形态分块头显示 33 门 · 命中 1（22+历史合成 crash_form 1；88 门清理后 31 + 历史合成 crash_form 1）', hcrash.includes('🧩 点位形态 · 这个买点是不是在接刀（33 门 · 🚫 命中 1）'));
+  ok('C2 点位形态分块头显示 33 门 · 命中 1（22+历史合成 crash_form 1；88 门清理后 31 + 历史合成 crash_form 1）', hcrash.includes('🧩 点位形态 · 这个买点是不是在接刀（34 门 · 🚫 命中 1）'));
   ok('C2 历史行仍按 buyPoint.factorTrace 合成 crash_form 门行（后端门行缺席时）', hcrash.includes('BPF2·crash 形态复核') && hcrash.includes('命中：无回调 + 无换手的单边下跌'));
   const hbpf2pass = render({ signalGate: sgBase, factorCheck: fc(gates47, { version: 'FP47' }), actFrontGate: AF_F, cheatCheck: CH_F, buyPoint: bpBpf2(false) }, exec);
   ok('C2b 历史 BPF2 放行（有换手）：BP 卡不静默（真做过复核）+ 合成行标放行分支', hbpf2pass.includes('BP 买点门（第 4 层 · 因子代 BPF2') && hbpf2pass.includes('有换手放行：尾 10s 有买单') && hbpf2pass.includes('未命中（尾 10s 有买单') && !hbpf2pass.includes('活跃度门（第 2 层'));
@@ -279,7 +279,7 @@ console.log('\nC. 信号页渲染');
     { executed: false, execution_status: 'failed', execution_reason: 'factor_gate_crash_form' });
   ok('C4 渲染无异常', !hcf.includes('__RENDER_ERROR__'), hcf.slice(0, 300));
   ok('C4 流水线：② 因子检查 🚫 拒 crash_form；下游两段照旧「未到达」（段缺席展示对两代不变）；三卡全无', hcf.includes('② 因子检查 🚫 拒 crash_form') && hcf.includes('③ 作弊 — 未到达') && hcf.includes('④ BP 买点 — 未到达') && cardsIn(hcf).length === 0);
-  ok('C4 门行命中：点位形态分块 🚫 命中 1，行带判据数值', hcf.includes('🧩 点位形态 · 这个买点是不是在接刀（33 门 · 🚫 命中 1）')
+  ok('C4 门行命中：点位形态分块 🚫 命中 1，行带判据数值', hcf.includes('🧩 点位形态 · 这个买点是不是在接刀（34 门 · 🚫 命中 1）')
     && hcf.includes('FP48·crash形态（无回调无换手） 🚫') && hcf.includes('尾10s买0笔 卖0.06B'));
   ok('C4 拒因块带「因子门分类: 点位形态」', hcf.includes('因子门分类: 点位形态'));
   ok('C4 活跃度强调行在拒行同样在场（因子门拒行也强调活跃度）', hcf.includes('🌡️ 活跃度'));
@@ -412,8 +412,8 @@ console.log('\nC. 信号页渲染');
     const gateLayer = GL.buildGateLayerSection({ activation, prep, rows: dec.sections.factorCheck.gates, primary: dec.primary, pass: dec.pass, pointTypeInfo: evalPt || pt });
     return Object.assign({ signalGate: sgBase, pointType: pt, strategyId: 'pack-1' }, dec.sections, { gateLayer });
   };
-  const ptOf = (t) => ({ type: t.id, label: t.label, policy: t.policy, version: 'PT294', snapshot: {} });
-  const ptNormal = { type: 'normal', label: '普通点位（低活跃 / 未进活跃度类型）', policy: {}, version: 'PT294', snapshot: {} };
+  const ptOf = (t) => ({ type: t.id, label: t.label, policy: t.policy, version: 'PT296', snapshot: {} });
+  const ptNormal = { type: 'normal', label: '普通点位（低活跃 / 未进活跃度类型）', policy: {}, version: 'PT296', snapshot: {} };
   const has = (html, needle) => html.includes(needle);
   const not = (html, needle) => !html.includes(needle);
   const blocksOf = (html) => (html.match(/🧩 [^·]+·/g) || []).map((x) => x.replace('🧩 ', '').replace(/·$/, '').trim());
@@ -442,18 +442,18 @@ console.log('\nC. 信号页渲染');
   // C8b 激活类型（普通做市币）因子门拒：只落激活的 26 因子臂 + 塞单门；af/cheat 直通门不计算不展示
   const rej = render(unifiedMd({ policy: REGULAR.policy, pt: ptOf(REGULAR), tf: { notoriousWalletCircPct: 15, notoriousWalletSupplyPct: 10 } }),
     { executed: false, execution_status: 'failed', execution_reason: 'factor_gate_mm_notorious_holder' });
-  ok('C8b 激活类型拒：③ 拒 factor_gate_mm_notorious_holder · 🚫 拒徽章 · 🚫 拦 · 汇总 27 门全激活/命中 1/拦 1 · 塞单门仍在表 · ④ 未买入',
+  ok('C8b 激活类型拒：③ 拒 factor_gate_mm_notorious_holder · 🚫 拒徽章 · 🚫 拦 · 汇总 28 门全激活/命中 1/拦 1 · 塞单门仍在表 · ④ 未买入',
     has(rej, '③ 因子过滤门 · 拒 factor_gate_mm_notorious_holder') && has(rej, '🚫 拒 factor_gate_mm_notorious_holder')
-    && has(rej, '🚫 拦') && has(rej, '共 27 门（只为本类型激活的门计算/展示） · 激活 27 · 命中 1 · 拦 1')
+    && has(rej, '🚫 拦') && has(rej, '共 28 门（只为本类型激活的门计算/展示） · 激活 28 · 命中 1 · 拦 1')
     && has(rej, 'BP77·同块等额塞单') && has(rej, '④ 执行 · 未买入') && not(rej, '__RENDER_ERROR__'));
-  ok('C8b 激活类型不展示未用门：无 AF3/作弊门/上涨趋势值门行；chips 只有因子臂 26/26 + 塞单门 1/1',
+  ok('C8b 激活类型不展示未用门：无 AF3/作弊门/上涨趋势值门行；chips 只有因子臂 27/27 + 塞单门 1/1',
     not(rej, 'AF3·活跃度判档') && not(rej, '作弊门 CF1（因子代）') && not(rej, '上涨趋势值门')
-    && has(rej, '因子臂 26/26') && has(rej, '塞单门 1/1') && not(rej, '活跃度门 1/1') && not(rej, '作弊门 1/1'));
+    && has(rej, '因子臂 27/27') && has(rej, '塞单门 1/1') && not(rej, '活跃度门 1/1') && not(rej, '作弊门 1/1'));
 
   // C8c 激活类型全过：只展示激活门，无「命中·未激活」历史态
   const regPass = render(unifiedMd({ policy: REGULAR.policy, pt: ptOf(REGULAR) }), OK_EXEC);
-  ok('C8c 激活类型放行：③ 放行（激活 27/27 门）· 无未激活命中态 · 无 AF/作弊/趋势行',
-    has(regPass, '③ 因子过滤门 · 放行（激活 27/27 门）') && has(regPass, '✅ 放行')
+  ok('C8c 激活类型放行：③ 放行（激活 28/28 门）· 无未激活命中态 · 无 AF/作弊/趋势行',
+    has(regPass, '③ 因子过滤门 · 放行（激活 28/28 门）') && has(regPass, '✅ 放行')
     && not(regPass, '命中·未激活') && not(regPass, 'AF3·活跃度判档') && not(regPass, '作弊门 CF1（因子代）')
     && not(regPass, '上涨趋势值门') && has(regPass, 'BP77·同块等额塞单'));
 

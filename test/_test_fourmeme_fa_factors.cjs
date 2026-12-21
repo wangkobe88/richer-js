@@ -972,6 +972,7 @@ function scenarioFactorKeys(FA, baselineKeys) {
         // T446 小额多钱包买入块占比两键（同块 >=5 买入钱包 ∧ 块内每钱包平均买入 < 0.2 BNB 的合格块买入钱包占比 % /
         // 全史单笔最大买入 BNB；做市买点帧门 mm_small_bundle_share_high 判据源）——详见 _test_mm_small_bundle_share_high_arm.cjs
         'smallBundle5WalletBuyerSharePct', 'maxSingleBuyTickBnb',
+        'postPeakBuyBnb', 'postPeakSmallBuyShareBnbPct', 'postPeakSmallBuyShareCntPct',
     ];
     const added = [...keys].filter(k => !baselineKeys.has(k));
     // T71（2026-10-26）防复活反证：earlyTrades* 出生锚 90s 冻结窗十键整族已删

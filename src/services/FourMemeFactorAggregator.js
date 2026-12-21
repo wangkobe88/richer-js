@@ -712,6 +712,15 @@ const BUNDLE_PUMP_MIN_TOTAL_BNB = 0.2;
 //    null = 峰值秒之后没有任何有成交的秒（流动性正集中在此刻）→ 裸比较恒 false = fail-closed 不买；
 //    之后各秒继续有成交才出值（非单调：后续再出现更大的峰值会重算）。
 const POST_PEAK_LIQ_MAX_SEC = 600;   // 只累计首 10 分钟（买点因子；之后冻结不再累计）
+// ── T448 峰后买入流动性质量（postPeakBuyBnb / postPeakSmallBuyShareBnbPct / postPeakSmallBuyShareCntPct）
+//   2026-12-21 用户（实盘 59090132 票 躺 0xca58…7777「上涨到最高点后买入衰竭」）：postPeakLiqPct 只看峰后成交额，
+//   再辨峰后买盘质量——峰后买单若全由小额单凑成，流动性实质等于没有。
+//   口径：峰=可靠价链首次达到全时最高可靠价（_relHighestPriceBnb/_relHighestAt 更新点）→ 新峰清零重计（峰 tick 本身不计）；
+//   峰后=链序在峰 tick 之后、非 chainLate、喂入 FA 的 buy tick（价格段唯一写点，defer 两阶段恰计一次），只累计首 600s
+//   （与 postPeakLiqPct 同窗）；小单线：金额口径单笔 < 0.08 BNB、笔数口径单笔 < 0.1 BNB。
+//   无峰后买单 / 无峰 → 两份额键 null（fail-open）。做市买点帧门 mm_post_peak_small_buy_dominant 判据源。
+const POST_PEAK_SMALL_BUY_BNB_LINE = 0.08;
+const POST_PEAK_SMALL_BUY_CNT_LINE = 0.1;
 /** 峰后流动性比纯函数：secVol = 以「距首笔 tick 的整秒」为下标的逐秒成交额稀疏数组（缺项 = 该秒无成交） */
 function postPeakLiqPctOf(secVol) {
     if (!Array.isArray(secVol)) return null;
@@ -2614,6 +2623,7 @@ class FourMemeFactorAggregator extends EventEmitter {
         if (!deferWallet) {
             this._noteSlamEvent(state, ts, blockNumber, logIdx, isBuy, bnbAmount, walletAddr, priceAccepted ? priceBnb : null);
         }
+        let _postPeakReset = false; // T448 本 tick 若是新的可靠价全时峰 → 峰后买入累计器清零（峰 tick 本身不计）
         if (priceReliable) {
             state._relPriceBnb = priceBnb;
             // T334 首块最后一个可靠价（firstBlockNumber 块内末笔可靠价；firstBlockRiseFromLaunchPct 分子）
@@ -2846,6 +2856,12 @@ class FourMemeFactorAggregator extends EventEmitter {
             if (priceBnb > state._relHighestPriceBnb) {
                 state._relHighestPriceBnb = priceBnb;
                 state._relHighestAt = ts;
+                // T448 新峰 → 峰后买入流动性累计器清零重计（峰 tick 本身不计入峰后）
+                state._postPeakBuyBnb = 0;
+                state._postPeakBuyCnt = 0;
+                state._postPeakSmallBuyBnb08 = 0;
+                state._postPeakSmallBuyCnt10 = 0;
+                _postPeakReset = true;
             }
             // fire→成交窗冲高（可靠价轨 → peakProfitPct 回填原料；0 哨兵起算只吃窗内可靠价）
             if (_pend && priceBnb > _pend.peakRelBnb) {
@@ -2911,6 +2927,16 @@ class FourMemeFactorAggregator extends EventEmitter {
                     }
                 }
             }
+        }
+
+        // ── T448 峰后买入流动性质量原料（价格段唯一写点、不依赖 sender 真值 → 直推 / defer 每 tick 恰计一次）：
+        //   峰 tick（新可靠价最高点）不计；之后非 chainLate 的买单累计至首 600s（与 postPeakLiqPct 同窗）。
+        if (!chainLate && !_postPeakReset && state._relHighestPriceBnb > 0 && isBuy && bnbAmount > 0
+            && state.firstTickAt !== null && ts - state.firstTickAt <= POST_PEAK_LIQ_MAX_SEC * 1000) {
+            state._postPeakBuyBnb += bnbAmount;
+            state._postPeakBuyCnt += 1;
+            if (bnbAmount < POST_PEAK_SMALL_BUY_BNB_LINE) state._postPeakSmallBuyBnb08 += bnbAmount;
+            if (bnbAmount < POST_PEAK_SMALL_BUY_CNT_LINE) state._postPeakSmallBuyCnt10 += 1;
         }
 
         // ── 滑窗速率原料（附价可靠性/块号，供 trend/crash 窗扫描；既有 5min 摊销窗不变）──
@@ -4945,6 +4971,11 @@ class FourMemeFactorAggregator extends EventEmitter {
             _firstBlockBuyBnbAmount: 0, // T334 首块买入 BNB 累计（firstBlockBuyAmountSharePct 分子）
             _firstBlockLastRelPriceBnb: 0, // T334 首块最后一个可靠价（firstBlockRiseFromLaunchPct 分子）
             _secVol: [], // T315 续七 自首笔 tick 起逐秒成交额稀疏数组（下标=距首笔的整秒；postPeakLiqPct 原料；只累计首 10 分钟）
+            // T448 峰后买入流动性质量原料（价格段增量；新可靠价峰清零重计；只累计首 600s）
+            _postPeakBuyBnb: 0,      // 峰后买单 BNB 合计
+            _postPeakBuyCnt: 0,      // 峰后买单笔数
+            _postPeakSmallBuyBnb08: 0, // 峰后买单中单笔 < 0.08 BNB 的 BNB 合计（金额占比分子）
+            _postPeakSmallBuyCnt10: 0, // 峰后买单中单笔 < 0.1 BNB 的笔数（笔数占比分子）
             lastTickAt: null,
             _maxTickGapSec: null, // T280c 全史最长 tick 静默秒（单调锁存；首笔前 null）
             _maxTickGapAfter20TradesSec: null, // T405 交易途中(空窗前累计交易>20笔)最长 tick 静默秒（单调锁存；首笔前/前20笔内 null）
@@ -9643,6 +9674,15 @@ class FourMemeFactorAggregator extends EventEmitter {
             : null;
         // T446 全史单笔最大买入 BNB（4 位小数；无买单=0 有证据零值）
         const _maxSingleBuyTickBnb = parseFloat((Number(state._maxSingleBuyTickBnb) || 0).toFixed(4));
+        // T448 峰后买入流动性质量三键（先算成标量再写普通键；无峰后买单 → 两份额 null fail-open）
+        const _postPeakBuyBnb = parseFloat((Number(state._postPeakBuyBnb) || 0).toFixed(4));
+        const _postPeakBuyCnt = Number(state._postPeakBuyCnt) || 0;
+        const _postPeakSmallBuyShareBnbPct = _postPeakBuyCnt > 0 && state._postPeakBuyBnb > 0
+            ? parseFloat((state._postPeakSmallBuyBnb08 / state._postPeakBuyBnb * 100).toFixed(2))
+            : null;
+        const _postPeakSmallBuyShareCntPct = _postPeakBuyCnt > 0
+            ? parseFloat((state._postPeakSmallBuyCnt10 / _postPeakBuyCnt * 100).toFixed(2))
+            : null;
         // T382 修订 首块多钱包超小额捆绑两键（BNB）：
         //   firstBlockBuyTotalBnb = 首块（firstBlockNumber）买单 BNB 合计（_firstBlockBuyBnbAmount，价格段
         //     累计、每 tick 恰计一次；无首块=null；4 位小数）——「这批小额捆绑的总额度足够大」的总额键；
@@ -10440,6 +10480,14 @@ class FourMemeFactorAggregator extends EventEmitter {
             // T315 续七 峰后流动性比（%）：峰值秒之后有成交各秒成交额中位数 ÷ 峰值秒成交额 ×100
             //   （流动性不是集中在购买前的一瞬间）；峰值秒之后没有有成交的秒 → null（fail-closed）
             postPeakLiqPct: _need('postPeakLiqPct') ? postPeakLiqPctOf(state._secVol) : null,
+            // T448 峰后买入流动性质量三键（与 postPeakLiqPct 同窗的可靠价峰后口径）：
+            //   postPeakBuyBnb = 峰后买单 BNB 合计（4 位小数；无峰后买单=0）；
+            //   postPeakSmallBuyShareBnbPct = 峰后买单中单笔 < 0.08 BNB 的金额占比 %（无峰后买单=null fail-open）；
+            //   postPeakSmallBuyShareCntPct = 峰后买单中单笔 < 0.1 BNB 的笔数占比 %（无峰后买单=null fail-open）。
+            //   做市买点帧门 mm_post_peak_small_buy_dominant 判据源。
+            postPeakBuyBnb: _postPeakBuyBnb,
+            postPeakSmallBuyShareBnbPct: _postPeakSmallBuyShareBnbPct,
+            postPeakSmallBuyShareCntPct: _postPeakSmallBuyShareCntPct,
             launchFirstBlockWallets: launch.launchFirstBlockWallets,
             launchFirstWaveWallets: launch.launchFirstWaveWallets,
             // T177（2026-11-18 0x6510…7777 案用户立法）出生窗最大同块卖出簇钱包数——
@@ -11423,6 +11471,11 @@ FourMemeFactorAggregator.TINY_BUY_CROWD_LINES = Object.freeze({
 
 FourMemeFactorAggregator.postPeakLiqPctOf = postPeakLiqPctOf;   // T315 续七 纯函数（单测直调）
 FourMemeFactorAggregator.POST_PEAK_LIQ_MAX_SEC = POST_PEAK_LIQ_MAX_SEC;
+// T448 峰后买入流动性质量小单两线（单一真相源——因子门臂文案 / 单测对锁读这里）
+FourMemeFactorAggregator.POST_PEAK_SMALL_BUY_LINES = Object.freeze({
+    bnbLine: POST_PEAK_SMALL_BUY_BNB_LINE,
+    cntLine: POST_PEAK_SMALL_BUY_CNT_LINE,
+});
 FourMemeFactorAggregator.windowFloorStats = windowFloorStats;   // T317 滚动窗口地板纯函数（单测直调）
 FourMemeFactorAggregator._dualWindowFloorStats = _dualWindowFloorStats;
 FourMemeFactorAggregator.sweepBlockStats = _sweepBlockStats;   // T317 续四 捆绑块扫筹→小单托价纯函数（单测直调）

@@ -51,15 +51,15 @@ const viaPolicy = (policy, tf) => FP.evaluateFactorPreBuy(cleanSnapshot(), {
 
 console.log('A. 判据真值表 + 常量 + 注册');
 check('A1 版本 FP122 / PT235；常量 2.2 / 10；注册：显式激活臂集末位、门码表末位、类别=组织性协同、确认帧补门跳过', () => {
-  assert.strictEqual(FP.FACTOR_PREBUY_VERSION, 'FP153');
-  assert.strictEqual(PTR.POINT_TYPE_VERSION, 'PT295');
+  assert.strictEqual(FP.FACTOR_PREBUY_VERSION, 'FP154');
+  assert.strictEqual(PTR.POINT_TYPE_VERSION, 'PT296');
   assert.strictEqual(FP.MM_UNIFORM_BUY_AMOUNT_MAX_CORE_RATIO, 2.2);
   assert.strictEqual(FP.MM_UNIFORM_BUY_AMOUNT_MIN_CORE_COUNT, 10);
   assert.deepStrictEqual(FA.BUY_AMOUNT_CORE_LINES, { dustBnb: 0.01, halfMedianFactor: 0.5 });
   assert.ok(FP.ACTIVATION_ONLY_ARM_CODES.has(ARM));
-  assert.strictEqual([...FP.ACTIVATION_ONLY_ARM_CODES].slice(-(42))[0], ARM, '显式激活臂集倒数第四');
+  assert.strictEqual([...FP.ACTIVATION_ONLY_ARM_CODES].slice(-(43))[0], ARM, '显式激活臂集倒数第四');
   assert.deepStrictEqual(FP.GATE_ARM_CODES[ARM], [ARM]);
-  assert.strictEqual(Object.keys(FP.GATE_ARM_CODES).slice(-(42))[0], ARM, '门码表倒数第四');
+  assert.strictEqual(Object.keys(FP.GATE_ARM_CODES).slice(-(43))[0], ARM, '门码表倒数第四');
   assert.strictEqual(FP.factorGateCategory(ARM), 'organized');
   assert.strictEqual(FP.FACTOR_GATE_CATEGORY_BY_ID[ARM], 'organized');
   assert.ok(FP.CONFIRM_GATE_SKIP_ARM_CODES.has(ARM), '确认帧补门跳过');
@@ -101,23 +101,23 @@ check('B1 激活面=做市系四类型（rhythm / regular / early / late）；�
   for (const id of MM_TYPES) {
     if (id === 'market_maker_rhythm_pit' || id === 'market_maker_low_pit') {
       // T399：强势做市币末位追加 mm_thin_main_blocks（T409 低位做市币同组臂）
-      assert.strictEqual(pol(id).factorCheckArmActivate.slice(-4)[0], ARM, `${id} 清单倒数第四`);
+      assert.strictEqual(pol(id).factorCheckArmActivate.slice(-5)[0], ARM, `${id} 清单倒数第四`);
     } else if (id === 'market_maker_regular_pit') {
-      assert.strictEqual(pol(id).factorCheckArmActivate.slice(-9)[0], ARM, `${id} 清单倒数第八`);
+      assert.strictEqual(pol(id).factorCheckArmActivate.slice(-10)[0], ARM, `${id} 清单倒数第八`);
     } else if (id === 'mm_early_confirm') {
-      assert.strictEqual(pol(id).factorCheckArmActivate.slice(-21)[0], ARM, `${id} 清单倒数第十七`);
+      assert.strictEqual(pol(id).factorCheckArmActivate.slice(-22)[0], ARM, `${id} 清单倒数第十七`);
     } else if (id === 'late_pit_shakeout_reclaim') {
       assert.strictEqual(pol(id).factorCheckArmActivate.slice(-4)[0], ARM, `${id} 清单倒数第四`);
     } else if (id === 'market_maker_late_pit') {
-      assert.strictEqual(pol(id).factorCheckArmActivate.slice(-6)[0], ARM, `${id} 清单倒数第六`);
+      assert.strictEqual(pol(id).factorCheckArmActivate.slice(-7)[0], ARM, `${id} 清单倒数第六`);
     } else {
-      assert.strictEqual(pol(id).factorCheckArmActivate.slice(-4)[0], ARM, `${id} 清单倒数第四`);
+      assert.strictEqual(pol(id).factorCheckArmActivate.slice(-5)[0], ARM, `${id} 清单倒数第四`);
     }
   }
-  assert.strictEqual(pol('market_maker_regular_pit').factorCheckArmActivate.length, 26);
-  assert.strictEqual(pol('mm_early_confirm').factorCheckArmActivate.length, 33);
-  assert.deepStrictEqual(pol('market_maker_late_pit').factorCheckArmActivate, ['mm_exact_roundtrip', 'mm_micro_bundle_streak', ARM, 'mm_dev_partial_sell', 'mm_recent_block_rise', 'mm_top2_bundle_hold_low', 'mm_late_weak_rebound_pit', 'mm_small_bundle_share_high']);
-  assert.deepStrictEqual(pol('market_maker_rhythm_pit').factorCheckArmActivate, ['mm_micro_bundle_streak', 'mm_first_block_small_bundle', ARM, 'mm_dev_partial_sell', 'mm_thin_main_blocks', 'mm_small_bundle_share_high']);
+  assert.strictEqual(pol('market_maker_regular_pit').factorCheckArmActivate.length, 27);
+  assert.strictEqual(pol('mm_early_confirm').factorCheckArmActivate.length, 34);
+  assert.deepStrictEqual(pol('market_maker_late_pit').factorCheckArmActivate, ['mm_exact_roundtrip', 'mm_micro_bundle_streak', ARM, 'mm_dev_partial_sell', 'mm_recent_block_rise', 'mm_top2_bundle_hold_low', 'mm_late_weak_rebound_pit', 'mm_small_bundle_share_high', 'mm_post_peak_small_buy_dominant']);
+  assert.deepStrictEqual(pol('market_maker_rhythm_pit').factorCheckArmActivate, ['mm_micro_bundle_streak', 'mm_first_block_small_bundle', ARM, 'mm_dev_partial_sell', 'mm_thin_main_blocks', 'mm_small_bundle_share_high', 'mm_post_peak_small_buy_dominant']);
   for (const t of PTR.POINT_TYPES) {
     if (MM_TYPES.includes(t.id)) continue;
     assert.ok(!((t.policy || {}).factorCheckArmActivate || []).includes(ARM), `${t.id} 不应激活`);
@@ -149,7 +149,7 @@ console.log('C. 门行展示 / 镜像 / 接线源码锁');
 check('C1 门行末位=本臂：label / value / line / 类别 / 命中；键缺席值如实「—」', () => {
   const r = FP.evaluateFactorPreBuy(cleanSnapshot(), { armAllow: [ARM], trendFactors: { [KEY_R]: 1.76, [KEY_C]: 10 } });
   const ids = r.gates.map((g) => g.id);
-  assert.strictEqual(ids[ids.length - (42)], ARM);
+  assert.strictEqual(ids[ids.length - (43)], ARM);
   const g = row(r);
   assert.strictEqual(g.label, '组织性协同·买单额度同区间（单庄分仓）');
   assert.ok(g.value.includes('1.76×') && g.value.includes(' 10'), g.value);
@@ -179,11 +179,11 @@ check('C3 接线源码锁：FA 常量/读点/键/导出；FP 臂函数/onlyHits/
   assert.ok(fa.includes('buyAmountCoreCount: _buyAmountCoreCount,') && fa.includes('buyAmountCoreRatio: _buyAmountCoreRatio,'));
   assert.ok(fa.includes('FourMemeFactorAggregator.BUY_AMOUNT_CORE_LINES = Object.freeze({'));
   const fp = fs.readFileSync(path.join(ROOT, 'src', 'market-analysis', 'factor-pre-buy-check.js'), 'utf8');
-  assert.ok(fp.includes("const FACTOR_PREBUY_VERSION = 'FP153';") && fp.includes('function armMmUniformBuyAmount(tf)'));
+  assert.ok(fp.includes("const FACTOR_PREBUY_VERSION = 'FP154';") && fp.includes('function armMmUniformBuyAmount(tf)'));
   assert.ok(fp.includes("id: 'mm_uniform_buy_amount', label: '组织性协同·买单额度同区间（单庄分仓）',"));
   assert.ok(fp.includes("mm_uniform_buy_amount: 'organized'") && fp.includes("mm_uniform_buy_amount: ['mm_uniform_buy_amount']"));
-  assert.ok(fp.includes('...mmMicroBundleStreakCode, ...mmFirstBlockSmallBundleCode, ...mmUniformBuyAmountCode, ...mmDevPartialSellCode, ...mmNoBuyerAfterFirstWaveCode, ...mmRecentBlockRiseCode, ...mmPostPeakDryCode, ...mmFirstBigBuyBlocksCode, ...mmFirstBigBuyStaleCode, ...mmLaunchBreakBigAgeCode, ...mmHolderRecent4NoGrowthCode, ...mmHolderFastDrawdownReboundCode, ...highHoldGap90Code, ...highHoldLaunchMcapDumpCode, ...mmHolderRecent4WeakCode, ...mmTop2BundleHoldLowCode, ...mmMachineNetBuyHeavyCode, ...mmEarlyRealHoldersThinCode, ...highHoldSellTickHeavyCode, ...highHoldAct90HeavyCode, ...mmRegBlkNetBuyWeakCode, ...mmRegAct15sOverheatedCode, ...mmRegPostGapBuyThinCode, ...mmEarlyWaveCrowdCode, ...mmEarlyFirstBlockPumpCode, ...mmEarlyWeakMomentumCode, ...mmEarlyNeverDippedFloorCode, ...mmEarlyLowBlockNetBuyCode, ...mmEarlyHoldersCrowdedCode, ...highHoldAnchorWhaleBuyCode, ...mmLateWeakReboundPitCode, ...highHoldNetBuyNegativeCode, ...mmEarlyPostPeakLiqHighCode, ...mmEarlyMicroBundleSingleCode, ...mmRegEffectiveBuyersThinCode, ...mmEarlyBlockLiqUniformCode, ...mmEarlyFirstBlockShareHighCode, ...highHoldSybilClusterOverhangCode, ...highHoldBlockLiquidityHeavyCode, ...highHoldBurstWaveSellHeavyCode, ...mmEarlyAgeSinceFirstBigBuyRecentCode, ...mmEarlySameWalletRoundtripCode, ...mmEarlyHugeBlockBuyCode, ...mmSmallBundleShareHighCode];'));
-  assert.ok(fp.includes('mmMicroBundleStreak, mmFirstBlockSmallBundle, mmUniformBuyAmount, mmDevPartialSell, mmNoBuyerAfterFirstWave, mmRecentBlockRise, mmPostPeakDry, mmFirstBigBuyBlocks, mmFirstBigBuyStale, mmLaunchBreakBigAge, mmHolderRecent4NoGrowth, mmHolderFastDrawdownRebound, highHoldGap90, highHoldLaunchMcapDump, mmHolderRecent4Weak, mmTop2BundleHoldLow, mmMachineNetBuyHeavy, mmEarlyRealHoldersThin, highHoldSellTickHeavy, highHoldAct90Heavy, mmRegBlkNetBuyWeak, mmRegAct15sOverheated, mmRegPostGapBuyThin, mmEarlyWaveCrowd, mmEarlyFirstBlockPump, mmEarlyWeakMomentum, mmEarlyNeverDippedFloor, mmEarlyLowBlockNetBuy, mmEarlyHoldersCrowded, highHoldAnchorWhaleBuy, mmLateWeakReboundPit, highHoldNetBuyNegative, mmEarlyPostPeakLiqHigh, mmEarlyMicroBundleSingle, mmRegEffectiveBuyersThin, mmEarlyBlockLiqUniform, mmEarlyFirstBlockShareHigh, highHoldSybilClusterOverhang, highHoldBlockLiquidityHeavy, highHoldBurstWaveSellHeavy, mmEarlyAgeSinceFirstBigBuyRecent, mmEarlySameWalletRoundtrip, mmEarlyHugeBlockBuy, mmSmallBundleShareHigh, holderTrendLoss,'));
+  assert.ok(fp.includes('...mmMicroBundleStreakCode, ...mmFirstBlockSmallBundleCode, ...mmUniformBuyAmountCode, ...mmDevPartialSellCode, ...mmNoBuyerAfterFirstWaveCode, ...mmRecentBlockRiseCode, ...mmPostPeakDryCode, ...mmFirstBigBuyBlocksCode, ...mmFirstBigBuyStaleCode, ...mmLaunchBreakBigAgeCode, ...mmHolderRecent4NoGrowthCode, ...mmHolderFastDrawdownReboundCode, ...highHoldGap90Code, ...highHoldLaunchMcapDumpCode, ...mmHolderRecent4WeakCode, ...mmTop2BundleHoldLowCode, ...mmMachineNetBuyHeavyCode, ...mmEarlyRealHoldersThinCode, ...highHoldSellTickHeavyCode, ...highHoldAct90HeavyCode, ...mmRegBlkNetBuyWeakCode, ...mmRegAct15sOverheatedCode, ...mmRegPostGapBuyThinCode, ...mmEarlyWaveCrowdCode, ...mmEarlyFirstBlockPumpCode, ...mmEarlyWeakMomentumCode, ...mmEarlyNeverDippedFloorCode, ...mmEarlyLowBlockNetBuyCode, ...mmEarlyHoldersCrowdedCode, ...highHoldAnchorWhaleBuyCode, ...mmLateWeakReboundPitCode, ...highHoldNetBuyNegativeCode, ...mmEarlyPostPeakLiqHighCode, ...mmEarlyMicroBundleSingleCode, ...mmRegEffectiveBuyersThinCode, ...mmEarlyBlockLiqUniformCode, ...mmEarlyFirstBlockShareHighCode, ...highHoldSybilClusterOverhangCode, ...highHoldBlockLiquidityHeavyCode, ...highHoldBurstWaveSellHeavyCode, ...mmEarlyAgeSinceFirstBigBuyRecentCode, ...mmEarlySameWalletRoundtripCode, ...mmEarlyHugeBlockBuyCode, ...mmSmallBundleShareHighCode, ...mmPostPeakSmallBuyDominantCode];'));
+  assert.ok(fp.includes('mmMicroBundleStreak, mmFirstBlockSmallBundle, mmUniformBuyAmount, mmDevPartialSell, mmNoBuyerAfterFirstWave, mmRecentBlockRise, mmPostPeakDry, mmFirstBigBuyBlocks, mmFirstBigBuyStale, mmLaunchBreakBigAge, mmHolderRecent4NoGrowth, mmHolderFastDrawdownRebound, highHoldGap90, highHoldLaunchMcapDump, mmHolderRecent4Weak, mmTop2BundleHoldLow, mmMachineNetBuyHeavy, mmEarlyRealHoldersThin, highHoldSellTickHeavy, highHoldAct90Heavy, mmRegBlkNetBuyWeak, mmRegAct15sOverheated, mmRegPostGapBuyThin, mmEarlyWaveCrowd, mmEarlyFirstBlockPump, mmEarlyWeakMomentum, mmEarlyNeverDippedFloor, mmEarlyLowBlockNetBuy, mmEarlyHoldersCrowded, highHoldAnchorWhaleBuy, mmLateWeakReboundPit, highHoldNetBuyNegative, mmEarlyPostPeakLiqHigh, mmEarlyMicroBundleSingle, mmRegEffectiveBuyersThin, mmEarlyBlockLiqUniform, mmEarlyFirstBlockShareHigh, highHoldSybilClusterOverhang, highHoldBlockLiquidityHeavy, highHoldBurstWaveSellHeavy, mmEarlyAgeSinceFirstBigBuyRecent, mmEarlySameWalletRoundtrip, mmEarlyHugeBlockBuy, mmSmallBundleShareHigh, mmPostPeakSmallBuyDominant, holderTrendLoss,'));
   assert.ok(fp.includes('MM_UNIFORM_BUY_AMOUNT_MAX_CORE_RATIO, MM_UNIFORM_BUY_AMOUNT_MIN_CORE_COUNT, armMmUniformBuyAmount,'));
   const rsrc = fs.readFileSync(path.join(ROOT, 'src', 'market-analysis', 'point-type-router.js'), 'utf8');
   assert.strictEqual((rsrc.match(/'mm_uniform_buy_amount'/g) || []).length, 6, '注册表带引号臂码恰 6 处（T409 起做市系六类型）');
