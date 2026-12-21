@@ -382,7 +382,7 @@ const BT = { low_cap: WF, mid_cap: WM }; // T278 起 A/B byType 去 normal 档�
   out('\n[F] 主包内容锁（deploy-trading-strategy.cjs PACK_DEFINITION）——T440 卖出条件拆分（下跌止损 A/B/F 各 5 腿 + 高点回撤锁利五档 5 腿）：卖 38 腿');
   {
     const legs = PACK.sellLegs;
-    ok(legs.length === 38 && PACK.buyLegs.length === 11, `F1 卖 ${legs.length} 腿（T440：原 22 + 下跌止损 A/B/F 3→15 (+12) + profitLockExit 1→5 (+4) = 38）/ 买 ${PACK.buyLegs.length} 腿（P21/P24/P25 等专属腿不变）`, [legs.length, PACK.buyLegs.length]);
+    ok(legs.length === 38 && PACK.buyLegs.length === 12, `F1 卖 ${legs.length} 腿（T440：原 22 + 下跌止损 A/B/F 3→15 (+12) + profitLockExit 1→5 (+4) = 38）/ 买 ${PACK.buyLegs.length} 腿（P21/P24/P25 等专属腿不变 + T441 新增 P33）`, [legs.length, PACK.buyLegs.length]);
     ok(legs.every((l, i) => normalizeSellLegDebounce(l).error === null), 'F2 38 条卖腿全部显式配置去抖（新口径合规；byType 归一零 error）',
       legs.map((l, i) => normalizeSellLegDebounce(l).error && `腿[${i}] ${normalizeSellLegDebounce(l).error}`).filter(Boolean));
     ok(PACK.buyLegs.every((l) => l.sellDebounce == null && l.bypassDebounce !== true), 'F3 买腿不带卖腿去抖字段（买评估去抖是引擎级 signalDebounceMs，不在本案）');

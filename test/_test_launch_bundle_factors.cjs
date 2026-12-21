@@ -651,7 +651,7 @@ console.log('U. v24 门串求值（T149 二修：年龄放行臂=(tokenAgeSec>60
     assert.ok(!deploySrc.includes('((launchBundleClusterSize < 3 AND launchFirstBlockWallets < 2 AND launchFirstWaveWallets < 3) OR (tokenAgeSec > 60 AND sinceFirstTradeSec > 45) OR launchMinVsFloorPct < -10)'),
       'T370 买腿精简后 CLUSTER_GATE 不应再出现在主包');
     const { PACK_DEFINITION } = require(path.join(ROOT, 'scripts', 'deploy-trading-strategy.cjs'));
-    assert.strictEqual(PACK_DEFINITION.buyLegs.length, 11); // T429 新增 P24/P25 两腿
+    assert.strictEqual(PACK_DEFINITION.buyLegs.length, 12); // T429 新增 P24/P25 两腿；T441 新增 P33 pullback_relaunch
   });
 }
 

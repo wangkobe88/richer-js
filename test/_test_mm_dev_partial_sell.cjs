@@ -50,7 +50,7 @@ const viaPolicy = (policy, tf) => FP.evaluateFactorPreBuy(cleanSnapshot(), {
 console.log('A. 判据真值表 + 常量 + 注册');
 check('A1 版本 FP140 / PT280；常量 7.5 / 50 / 75；注册：显式激活臂集含本臂、门码 [本臂]、类别=参与结构、确认帧补门跳过', () => {
   assert.strictEqual(FP.FACTOR_PREBUY_VERSION, 'FP149');
-  assert.strictEqual(PTR.POINT_TYPE_VERSION, 'PT291');
+  assert.strictEqual(PTR.POINT_TYPE_VERSION, 'PT292');
   assert.strictEqual(FP.MM_DEV_PARTIAL_SELL_MIN_SELFBUY_PCT, 7.5);
   assert.strictEqual(FP.MM_DEV_PARTIAL_SELL_MIN_HOLD_PCT, 6);
   assert.strictEqual(FP.MM_DEV_PARTIAL_SELL_MIN_RETAIN_PCT, 50);

@@ -525,8 +525,8 @@ console.log('G. T242 实验级点位类型激活（2026-11-26 用户指令「将
     throwsWith(() => assertLegPointTypeBindings([{ priority: 16, pointType: 'nope' }], true), '绑定非法 "nope"');
     throwsWith(() => assertLegPointTypeBindings([{ priority: 19, pointType: 'steady_trend_climb' }], false), '未启用 modules.pointType');
   });
-  check('G12 注册表自洽：注册表缺省下未激活=downtrend_recovery_reentry / stall_recovery_reentry（PT280 用户裁定停用）+ famous_holder_cold_pit / smart_money_trend_climb / steady_trend_climb（PT216 T216 用户裁定「之后默认不开启，聚焦做市币/高热币」）+ 疑似弱庄 suspected_weak_zhuang（PT225 用户裁定「停 suspected_weak_zhuang」）+ 独舞 strongbacker_solo_dance（T356）/ 未火低活 unfired_low_activity（T356）/ 高点站住 high_hold_retail（T317）/ 波段坑位 late_pit_shakeout_reclaim（PT257）；旧做市 T362 与 T363 后段做市 T363续五落定 缺省激活；normal 末位', () => {
-    assert.deepStrictEqual(IDS.filter((id) => !registryDefault[id]), ['downtrend_recovery_reentry', 'stall_recovery_reentry', 'famous_holder_cold_pit', 'strongbacker_solo_dance', 'suspected_weak_zhuang', 'smart_money_trend_climb', 'steady_trend_climb', 'market_maker_low_pit', 'late_pit_shakeout_reclaim', 'unfired_low_activity', 'high_hold_retail']);
+  check('G12 注册表自洽：注册表缺省下未激活=downtrend_recovery_reentry / stall_recovery_reentry（PT280 用户裁定停用）+ famous_holder_cold_pit / smart_money_trend_climb / steady_trend_climb（PT216 T216 用户裁定「之后默认不开启，聚焦做市币/高热币」）+ 疑似弱庄 suspected_weak_zhuang（PT225 用户裁定「停 suspected_weak_zhuang」）+ 独舞 strongbacker_solo_dance（T356）/ 未火低活 unfired_low_activity（T356）/ 高点站住 high_hold_retail（T317）/ 回调后再启动 pullback_relaunch（T441 active:false 试验期）/ 波段坑位 late_pit_shakeout_reclaim（PT257）；旧做市 T362 与 T363 后段做市 T363续五落定 缺省激活；normal 末位', () => {
+    assert.deepStrictEqual(IDS.filter((id) => !registryDefault[id]), ['downtrend_recovery_reentry', 'stall_recovery_reentry', 'famous_holder_cold_pit', 'strongbacker_solo_dance', 'suspected_weak_zhuang', 'smart_money_trend_climb', 'steady_trend_climb', 'market_maker_low_pit', 'late_pit_shakeout_reclaim', 'unfired_low_activity', 'high_hold_retail', 'pullback_relaunch']);
     assert.strictEqual(registryDefault.market_maker_late_pit, true);
     assert.strictEqual(IDS[IDS.length - 1], 'normal');
   });
@@ -554,8 +554,8 @@ console.log('I. T272 低活跃度类型 activity_low（2026-12-01 用户指令�
   const byId = (id) => R.POINT_TYPES.find((t) => t.id === id);
   const BURST = { actTotalBnb30s: 0.3, actTraders: 3, burstStallMs: 45000, burstWaveSec: 4, burstWaveBuyBnb: 0.35, burstWaveBuyN: 3, burstWaveSellBnb: 0 };
   const BURST_KEYS = ['burstStallMs', 'burstWaveSec', 'burstWaveBuyBnb', 'burstWaveBuyN', 'burstWaveSellBnb'];
-  check('I1 排位与激活：market_maker_regular_pit → mm_early_confirm（T319 续二）→ unfired_low_activity → high_hold_retail → normal（T315/T321 三类型已删）；T429 新增两类型排位在低位做市币之后、普通做市币之前；normal 仍末位兜底（condition=null）；id 唯一', () => {
-    assert.deepStrictEqual(IDS.slice(-12), ['steady_trend_climb', 'market_maker_rhythm_pit', 'market_maker_low_pit', 'mm_early_organic_momentum', 'high_momentum_cool_turnover', 'market_maker_regular_pit', 'mm_early_confirm', 'late_pit_shakeout_reclaim', 'market_maker_late_pit', 'unfired_low_activity', 'high_hold_retail', 'normal']);
+  check('I1 排位与激活：market_maker_regular_pit → mm_early_confirm（T319 续二）→ unfired_low_activity → high_hold_retail → pullback_relaunch（T441）→ normal（T315/T321 三类型已删）；T429 新增两类型排位在低位做市币之后、普通做市币之前；normal 仍末位兜底（condition=null）；id 唯一', () => {
+    assert.deepStrictEqual(IDS.slice(-13), ['steady_trend_climb', 'market_maker_rhythm_pit', 'market_maker_low_pit', 'mm_early_organic_momentum', 'high_momentum_cool_turnover', 'market_maker_regular_pit', 'mm_early_confirm', 'late_pit_shakeout_reclaim', 'market_maker_late_pit', 'unfired_low_activity', 'high_hold_retail', 'pullback_relaunch', 'normal']);
     assert.strictEqual(IDS[IDS.indexOf('market_maker_rhythm_pit') - 1], 'steady_trend_climb');
     assert.strictEqual(IDS[IDS.indexOf('market_maker_low_pit') - 1], 'market_maker_rhythm_pit', 'T409 低位做市币紧随强势做市币');
     assert.strictEqual(IDS[IDS.indexOf('unfired_low_activity') - 1], 'market_maker_late_pit');
@@ -566,7 +566,8 @@ console.log('I. T272 低活跃度类型 activity_low（2026-12-01 用户指令�
     assert.strictEqual(IDS[IDS.indexOf('high_momentum_cool_turnover') - 1], 'mm_early_organic_momentum', 'T429 新类型 A→B 相邻');
     assert.strictEqual(IDS[IDS.indexOf('mm_early_organic_momentum') - 1], 'market_maker_low_pit', 'T429 新类型 A 紧随低位做市币');
     assert.strictEqual(IDS[IDS.indexOf('unfired_low_activity') + 1], 'high_hold_retail', 'T317 高点站住紧随 unfired');
-    assert.strictEqual(IDS[IDS.indexOf('high_hold_retail') + 1], 'normal');
+    assert.strictEqual(IDS[IDS.indexOf('high_hold_retail') + 1], 'pullback_relaunch', 'T441 回调后再启动紧随高点站住');
+    assert.strictEqual(IDS[IDS.indexOf('pullback_relaunch') + 1], 'normal');
     assert.strictEqual(byId('unfired_low_activity').active, false, 'T356 缺省不激活');
     assert.strictEqual(byId('strongbacker_solo_dance').active, false, 'T356 缺省不激活');
     assert.strictEqual(byId('normal').condition, null);

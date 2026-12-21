@@ -68,6 +68,8 @@ const POINT_TYPE_SHORT = {
   unfired_low_activity:     '未火低活',
   // T317 高点站住的散户票（2026-12-14；active:false 试验期）
   high_hold_retail:         '高点站住',
+  // T441 回调后再启动（2026-12-21 loop-20261221-0820Z；active:false 试验期；短名 ≤4 全角宽）
+  pullback_relaunch:        '回调再启',
   // T429 五窗金狗漏放复盘新增两类型（2026-12-20；active:false 试验期；短名 ≤4 全角宽）
   mm_early_organic_momentum: '强动早买',
   high_momentum_cool_turnover: '强势换手',

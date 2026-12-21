@@ -49,8 +49,8 @@ const BOUND = P.boundLegsByType(PACK_DEFINITION);
 
 function testA() {
   console.log('A. 纯函数核');
-  check('A1 专属腿绑定：主包 11 腿全绑定（T429 新增 P24/P25；P1–P14 ladder、P16/P17/P19 与 P30 mm_recovery 已删）', BOUND,
-    { market_maker_rhythm_pit: ['P20'], downtrend_recovery_reentry: ['P22'], stall_recovery_reentry: ['P23'], market_maker_regular_pit: ['P26'], high_hold_retail: ['P27'], mm_early_confirm: ['P29'], market_maker_late_pit: ['P31'], late_pit_shakeout_reclaim: ['P32'], market_maker_low_pit: ['P21'], mm_early_organic_momentum: ['P24'], high_momentum_cool_turnover: ['P25'] });
+  check('A1 专属腿绑定：主包 12 腿全绑定（T429 新增 P24/P25、T441 新增 P33；P1–P14 ladder、P16/P17/P19 与 P30 mm_recovery 已删）', BOUND,
+    { market_maker_rhythm_pit: ['P20'], downtrend_recovery_reentry: ['P22'], stall_recovery_reentry: ['P23'], market_maker_regular_pit: ['P26'], high_hold_retail: ['P27'], mm_early_confirm: ['P29'], market_maker_late_pit: ['P31'], late_pit_shakeout_reclaim: ['P32'], market_maker_low_pit: ['P21'], mm_early_organic_momentum: ['P24'], high_momentum_cool_turnover: ['P25'], pullback_relaunch: ['P33'] });
   check('A1 无绑定 / 空定义 / 非数组 → {}', [P.boundLegsByType({ buyLegs: [{ priority: 1 }] }), P.boundLegsByType({}), P.boundLegsByType(null), P.boundLegsByType({ buyLegs: 'x' })], [{}, {}, {}, {}]);
   check('A2 初值=注册表缺省（normal 恒 true）', P.initialChecks(TYPES, null), defaults);
   const ov = { ...defaults, steady_trend_climb: false, high_hold_retail: true };
@@ -68,10 +68,10 @@ function testA() {
   const rows = P.rows(TYPES, BOUND, { ...defaults, market_maker_regular_pit: false });
   check('A8 行模型：注册表顺序 / normal 标记 / 专属腿挂到对应类型 / 未勾如实 / 未激活缺省如实（T371 删 mm_recovery_reentry/P30）',
     [rows.map((r) => r.id), rows.filter((r) => r.isNormal).map((r) => r.id), rows.filter((r) => r.legs.length).map((r) => [r.id, r.legs]), rows.find((r) => r.id === 'market_maker_regular_pit').checked, rows.filter((r) => !r.registryActive).map((r) => r.id)],
-    [IDS, ['normal'], [['downtrend_recovery_reentry', ['P22']], ['stall_recovery_reentry', ['P23']], ['market_maker_rhythm_pit', ['P20']], ['market_maker_low_pit', ['P21']], ['mm_early_organic_momentum', ['P24']], ['high_momentum_cool_turnover', ['P25']], ['market_maker_regular_pit', ['P26']], ['mm_early_confirm', ['P29']], ['late_pit_shakeout_reclaim', ['P32']], ['market_maker_late_pit', ['P31']], ['high_hold_retail', ['P27']]], false, ['downtrend_recovery_reentry', 'stall_recovery_reentry', 'famous_holder_cold_pit', 'strongbacker_solo_dance', 'suspected_weak_zhuang', 'smart_money_trend_climb', 'steady_trend_climb', 'market_maker_low_pit', 'mm_early_organic_momentum', 'high_momentum_cool_turnover', 'late_pit_shakeout_reclaim', 'unfired_low_activity', 'high_hold_retail']]);
-  check('A9 摘要：缺省态（PT280 起 downtrend/stall 两回补停用 + famous/smart/steady 三类缺省不开启 + 弱庄缺省不开启 + 独舞/未火低活 + 高点站住/波段坑位 + T429 新两类型未激活；T370 删 P1–P14/P16/P17/P19、T371 删 mm_recovery/P30，余 10 专属腿中缺省 P21/P22/P23/P24/P25/P27/P32 停用）', P.summary(TYPES, BOUND, defaults), { activeN: 5, inactiveN: IDS.length - 5, disabledLegs: ['P21', 'P22', 'P23', 'P24', 'P25', 'P27', 'P32'] });
-  check('A10 摘要：只激活 normal → 全部 10 条专属腿全停', P.summary(TYPES, BOUND, onlyOn()), { activeN: 1, inactiveN: IDS.length - 1, disabledLegs: ['P20', 'P21', 'P22', 'P23', 'P24', 'P25', 'P26', 'P27', 'P29', 'P31', 'P32'] });
-  check('A11 摘要：无专属腿的类型停用不进停用腿清单（PT280 后缺省态停用腿=P21/P22/P23/P24/P25/P27/P32；smart/weak_zhuang/unfired 无专属腿不计）', P.summary(TYPES, BOUND, defaults).disabledLegs, ['P21', 'P22', 'P23', 'P24', 'P25', 'P27', 'P32']);
+    [IDS, ['normal'], [['downtrend_recovery_reentry', ['P22']], ['stall_recovery_reentry', ['P23']], ['market_maker_rhythm_pit', ['P20']], ['market_maker_low_pit', ['P21']], ['mm_early_organic_momentum', ['P24']], ['high_momentum_cool_turnover', ['P25']], ['market_maker_regular_pit', ['P26']], ['mm_early_confirm', ['P29']], ['late_pit_shakeout_reclaim', ['P32']], ['market_maker_late_pit', ['P31']], ['high_hold_retail', ['P27']], ['pullback_relaunch', ['P33']]], false, ['downtrend_recovery_reentry', 'stall_recovery_reentry', 'famous_holder_cold_pit', 'strongbacker_solo_dance', 'suspected_weak_zhuang', 'smart_money_trend_climb', 'steady_trend_climb', 'market_maker_low_pit', 'late_pit_shakeout_reclaim', 'unfired_low_activity', 'high_hold_retail', 'pullback_relaunch']]);
+  check('A9 摘要：缺省态（downtrend/stall 两回补停用 + famous/smart/steady 三类缺省不开启 + 弱庄缺省不开启 + 独舞/未火低活 + 高点站住/波段坑位 + T441 回调后再启动未激活 + T429 两类型 PT287 起缺省激活；T370 删 P1–P14/P16/P17/P19、T371 删 mm_recovery/P30，余 11 专属腿中缺省 P21/P22/P23/P27/P32/P33 停用）', P.summary(TYPES, BOUND, defaults), { activeN: 7, inactiveN: IDS.length - 7, disabledLegs: ['P21', 'P22', 'P23', 'P27', 'P32', 'P33'] });
+  check('A10 摘要：只激活 normal → 全部 12 条专属腿全停', P.summary(TYPES, BOUND, onlyOn()), { activeN: 1, inactiveN: IDS.length - 1, disabledLegs: ['P20', 'P21', 'P22', 'P23', 'P24', 'P25', 'P26', 'P27', 'P29', 'P31', 'P32', 'P33'] });
+  check('A11 摘要：无专属腿的类型停用不进停用腿清单（缺省态停用腿=P21/P22/P23/P27/P32/P33；smart/weak_zhuang/unfired 无专属腿不计）', P.summary(TYPES, BOUND, defaults).disabledLegs, ['P21', 'P22', 'P23', 'P27', 'P32', 'P33']);
 }
 
 function testB() {
