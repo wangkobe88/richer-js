@@ -53,7 +53,7 @@ const PROPOSAL_TYPES = Object.freeze([
 ]);
 
 const SOURCES = Object.freeze([
-  'factor_filter', 'golden_dog_miss', 'sell_side', 'defect', 'market_regime',
+  'factor_filter', 'golden_dog_miss', 'sell_side', 'defect', 'market_regime', 'case_analysis',
 ]);
 
 const SKEPTIC_VERDICTS = Object.freeze(['approve_for_ab', 'approve_land', 'revise', 'reject']);

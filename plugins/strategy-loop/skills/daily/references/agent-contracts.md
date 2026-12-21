@@ -72,9 +72,10 @@ $BUS status --run-dir "$RUN_DIR"
 - skeptic pre_ab 必检并 flag `gate_too_complex` / `multi_or_composite`；违规 `revise` 要求拆原子臂（不因样本薄/未置换否决）。Lead 不得把违规复合臂送入 `ab-plan`/A/B；pointType 两子流程与金狗召回候选均受此约束。
 
 ## 提案新增字段（`proposal-schema.md`）
-- `track`: `existing_pointtype_improvement | existing_pointtype_injury_relax | golden_dog_recall | sell_side | defect | other`（或与 source 组合）
-- `subflow`: `tighten | injury_relax | new_point_type | gate_remove_or_relax | null`
+- `track`: `existing_pointtype_improvement | existing_pointtype_injury_relax | golden_dog_recall | experiment_case_analysis | sell_side | defect | other`（或与 source 组合）
+- `subflow`: `tighten | injury_relax | new_point_type | gate_remove_or_relax | case_analysis | null`
 - `direction`: `tighten | add_gate_arm | criterion_tighten | relax | remove_gate | exempt | new_point_type`
+- 实验 Case 候选额外字段：`source:'case_analysis'`、`track:'experiment_case_analysis'`、`subflow:'case_analysis'`、`problemClass`、`caseRefs[]`（expId+token+sourceUrl）、`prevalenceEvidence`（同类样本/占比/近窗窗口）、`mustPayCostAssessment`。
 - `proposalId` 等其余形状不变；Lead 合并时一并带入 `improvement-points`。
 
 ## 通用 finding 外壳
@@ -114,6 +115,7 @@ $BUS status --run-dir "$RUN_DIR"
 | `loop-market-regime-analyst` | `findings/market-regime.json` | `windowAttribution[]`、`comparabilityWarnings[]`、`advisorNotes[]`（**不产 candidates**） |
 | `loop-onchain-skeptic` | `skeptic/<proposalId>.json` | 见下「skeptic 裁决」 |
 | `loop-lead`（团队 Lead） | `lead/status.json`、`lead/brief.md`、**`lead/boss-request.json`、`lead/boss-request.md`、`lead/boss-acceptance.md`**、`report.md`、`improvement-points.md`、`next-strategy.md` | 进展监控/唤醒/协调（`currentStage`、`completed`、`missing`、`blockers`、`nextDispatches[{agent,priority,reason,inputs,outputs}]`、`goalMetrics{w0RoiPct,w0TargetPct:10,w0IdealPct:20,recent,byPointType,bottleneck{reached,evidence}}`、`nextStrategy{active,cardQuota,perType,projected}`、`decisionsNeeded`、`bossSummary`）；按主 `SKILL.md` 第 8 节产出报告与下一阶段策略；另产出 `proposals/<proposalId>.md` 提案卡与 `docs/strategy-loop-backlog.md` 增量 |
+| `loop-case-analyst` | `cases/case-<token>.inspect.json`、`findings/case-<token>.json`、`findings/case-analysis.json`、`findings/case-analysis.md` | `taskType:'experiment_case_analysis'`、`cases[]`（`caseRef`、`timeline`、`signalsAnalysis[]`、`tradesAnalysis`、`ticksAnalysis`、`diagnosis{problemClass,rootCauseLayer,isMustPayCost,why,severity,prevalence}`、`improvementIdeas[]`、`noChangeReasons[]`、`candidates[]`）、`commonProblems[]`、`systemicFindings[]`、`mustPayCosts[]`、`candidates[]`、`lessons[]` |
 | `loop-live-ops` | `live-ops/<ts>.json` | `snapshotFile`、`health:'ok'\|'warn'\|'critical'`、`findings[]`、`recommendations[]`、`executed:false` |
 
 ### loop-pointtype-analyst 全因子扫描与完整改进思路契约（2026-12-20 用户要求）
@@ -206,6 +208,29 @@ $BUS status --run-dir "$RUN_DIR"
   - `<RUN_DIR>/lead/status.json` 同步 `bossRequests[]`（requestId/status/progress/blockers/next）与 `nextDispatches[]`；`lead/brief.md` 可给 Boss 阶段简报。
 - 任务路由：可派发给现有 `loop-*` agents；无专属 agent 的子任务由 Lead 指派最接近角色或写 `nextDispatches`（agent:`general-purpose` / 主会话）并明确输入输出与验收标准。代码修改/合并/部署/实盘操作仍由主会话或获用户明确批准的 `loop-live-ops` 执行；Lead 不改策略代码、不执行 git 写操作。策略改进类任务仍必须走 skeptic pre_ab/post_ab + 完整性闸门。
 - 状态纪律：每个 task 必须有状态、产物/证据；阻塞写入 `blockers`/`decisionsNeeded`；需求完成前不得把 status 置 completed；全部验收通过后 Lead 向 Boss 交付验收报告。
+
+## 实验 Case 分析与解决契约（`experiment_case_analysis`，v0.2.20，2026-12-21 用户要求）
+
+任务类型之一，owner=`loop-case-analyst`，协调=`loop-lead`（见 SKILL.md §0.1f 与 `docs/agent-playbooks/flow-experiment-case-analysis.md`）。目标：对实验中的具体 Case 深度分析 → 找到深入的、普遍且显著的问题 → 构建解决方案并经 skeptic + 全局五窗 A/B 验证后落地。
+
+### 输入
+- `--case-url`（signals 页 URL）/ `--case <expId>:<token>` / 用户问题文本 / Lead 指派的可疑 Case；`RUN_DIR`、`runId`、`analysis.json`（如需要系统性问题静态计数）、台账与 backlog。
+- 数据包由 182 只读 `plugins/strategy-loop/scripts/case-inspect.cjs` 生成（`--url` / `--case` / `--exp --token`，可 `--ticks-out` 导出逐 tick）；包含实验配置、策略包腿条件、全部 signals（含被拒信号的门链/因子值）、trades、前期 ticks、1m/5m K 线、流动性阶段、参与结构（钱包/金额分档/等额簇/区块捆绑）、信号前后价格与 MFE/MAE。
+
+### 输出
+- `<RUN_DIR>/cases/case-<token>.inspect.json`（数据包）与可选 `ticks-<token>.jsonl`。
+- `<RUN_DIR>/findings/case-<token>.json`（单 Case，`agent:'loop-case-analyst'`）：
+  `{ schemaVersion, agent, runId, generatedAt, status, inputs, caseRef:{expId,token,symbol,sourceUrl,question}, timeline, signalsAnalysis[], tradesAnalysis, ticksAnalysis, diagnosis:{ problemClass:'liquidity_drain'|'front_heavy_liquidity_small_bundle'|'missed_reentry_point'|'gate_miss'|'trigger_gap'|'sell_leg_issue'|'execution_issue'|'config_policy_issue'|'must_pay_cost'|'other', rootCauseLayer, isMustPayCost:boolean, why, severity:'low'|'medium'|'high', prevalence:{ evidence, relatedTokens, relatedSignals, windows, systemic:boolean } }, improvementIdeas:[{ id, source, kind, problemClass, title, mechanismBusiness, staticSummary, verdict:'candidate'|'backlog'|'rejected'|'needs_evidence'|'must_pay_cost', reason, nextAction }], candidates[], noChangeReasons:[{ whyMustPayCost, evidence }], summary, notes, lessons }`。
+  - `isMustPayCost=true` 时（单票噪声/正常止损/滑点税/大盘同跌/正确拦截等）必须写 `noChangeReasons[]`，**不提候选**。
+  - 只有系统性成立（同类问题在近窗 w0/w1 优先与全池重复出现 + 机制可解释 + 火帧可得 + 误伤反证）才进 `candidates[]`；单个 Case → `needs_more_evidence`/observation。
+- `<RUN_DIR>/findings/case-analysis.json`：`{ schemaVersion, agent:'loop-case-analyst', runId, generatedAt, taskType:'experiment_case_analysis', status, inputs, cases:[{expId,token,symbol,caseFile,problemClass,isMustPayCost,rootCauseLayer,systemic,summary}], commonProblems[], systemicFindings[], mustPayCosts[], candidates[], summary, lessons }`；`candidates[]` 对齐 `proposal-schema.md`（`source:'case_analysis'`、`track:'experiment_case_analysis'`、`subflow:'case_analysis'`、`direction`、`problemClass`、`caseRefs[]`、`prevalenceEvidence`、`mustPayCostAssessment`、`mechanism`/`factorMeaning`/`changeExplanation`、`staticEvidence`（含 `recent`/逐窗/全池同类样本/误伤反证/top5/bigWinner）、`change`（含 `conditionShape`/`conditionCount`））。
+- `<RUN_DIR>/findings/case-analysis.md`：人读深度分析报告（逐 Case 结论 + 跨 Case 共性 + 该不该改的论证 + 候选与 A/B 计划）。
+- 消息：完成后向 `loop-lead` 发 `proposal_ready`（有候选/发起迭代）或 `status`（仅诊断/必须支付成本/无候选），关键交接同时落文件；阻塞 `blocker`、需澄清 `question`。
+
+### Lead 路由与闭环（强制）
+- Lead 收到 `proposal_ready` → 复核是否系统性/是否误判必须支付成本 → 建 `proposals/<id>.json`（`source:'case_analysis'`）→ `loop-onchain-skeptic` `pre_ab`（重点审：个案过拟合、系统性证据、必须支付成本误判、机制/前视、门控简单性 `assessGateSimplicity`）→ `ab-plan.cjs` → `loop-ab-executor` 隔离实现+单测 → `loop-backtest-runner` 全局五窗 A/B（完整性三条全 0、近窗 w0/w1 主表头）→ `skeptic post_ab` → 落定（实盘上线由 Boss 决策）。
+- 必须支付成本 / 无候选 / 不成立的判定同样写入 `improvement-points.json/.md` 给最终结论，不得停在分析报告。
+- 报告 `report.md` 必须有「实验 Case 分析与解决」专节（逐 Case 结论、必须支付成本判定、系统性证据、候选、skeptic 与 A/B 结果、最终结论）。
 
 ## 提案状态机（`scripts/proposal-store.cjs`）
 

@@ -68,8 +68,8 @@ function initLoop(runDir, opts = {}) {
     rounds: [{ round: 1, startedAt: now, note: opts.note || 'initial' }],
     participants: Array.isArray(auto.participants) ? auto.participants : [
       'loop-lead', 'loop-ab-executor', 'loop-backtest-runner', 'loop-onchain-skeptic',
-      'loop-pointtype-analyst', 'loop-golden-dog-analyst', 'loop-sell-analyst',
-      'loop-market-regime-analyst', 'Boss',
+      'loop-pointtype-analyst', 'loop-pointtype-injury-analyst', 'loop-golden-dog-analyst',
+      'loop-sell-analyst', 'loop-market-regime-analyst', 'loop-case-analyst', 'Boss',
     ],
     autoApproveForAb: auto.autoApproveForAb !== false,
     proposals: [],
@@ -118,6 +118,7 @@ function ownerOfProposal(p) {
   if (p.source === 'sell_side') return 'loop-sell-analyst';
   if (p.source === 'golden_dog_miss') return 'loop-golden-dog-analyst';
   if (p.source === 'factor_filter') return 'loop-pointtype-analyst';
+  if (p.source === 'case_analysis') return 'loop-case-analyst';
   return 'loop-lead';
 }
 

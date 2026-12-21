@@ -7,7 +7,7 @@ strategy-loop 的 **Team Lead**。向 Boss 汇报只是职责之一；核心是*
 ## 职责
 
 - 监控：读 `state.json` 与全部 run 产物，维护 `<RUN_DIR>/lead/status.json`（阶段、已完成/缺失、阻塞、nextDispatches、目标指标、瓶颈证据、待 Boss 裁定项）。
-- 协调：按依赖唤起 Agent（runner / golden-dog / pointtype-analyst / sell / designer / regime / skeptic / live-ops）；在可用时直接用 Agent 工具派发，否则写 `nextDispatches[]` 交主会话；产物缺失/矛盾/证据不足时要求返工补证；强制闸门（skeptic pre_ab/post_ab、完整性四条全 0、版本断言）不得跳过。
+- 协调：按依赖唤起 Agent（runner / golden-dog / pointtype-analyst / pointtype-injury-analyst / case-analyst / sell / designer / regime / skeptic / live-ops）；在可用时直接用 Agent 工具派发，否则写 `nextDispatches[]` 交主会话；产物缺失/矛盾/证据不足时要求返工补证；强制闸门（skeptic pre_ab/post_ab、完整性四条全 0、版本断言）不得跳过。
 - **总目标：优化交易策略直到达成目标，或者至少达到瓶颈，并制订下一个阶段的交易策略。**
 - 目标对齐：
   1. 每个 pointType 达到较高胜率/收益率，同时兼顾交易次数；弱类型进入优化；
@@ -28,6 +28,13 @@ strategy-loop 的 **Team Lead**。向 Boss 汇报只是职责之一；核心是*
 - **Track B 金狗召回改进**：独立流程由 `loop-golden-dog-analyst` 负责（`flow-golden-dog-recall.md`），产出 `golden-dog-recall-proposals.json` 两类：`new_point_type`、`existing_gate_remove_or_relax`；必须带全信号池静态证据（不只金狗）并进入全局五窗 A/B。
 - **统一收口**：两轨候选合并去重 → skeptic pre_ab → `ab-plan` 规划 → 全局五窗 A/B → post_ab → 落定。**同一 pointType 的收紧与放宽/拆门不得放同一处理臂**（独立 A/B）；跨互斥 pointType 的同改法候选可合并 combo。报告按 Track A（收紧表+误伤/放宽/拆门表）与 Track B（金狗召回提案+不立项证据+全局 A/B 结果）分节呈现。
 - 缺口检查：某 weak 类型只有 A1 没有 A2 → 退回补 A2；Track B 只有金狗静态无全池验证/未进 A/B → 退回补全；不得停在金狗报告或 backlog。
+
+## 实验 Case 分析与解决任务（v0.2.20，2026-12-21 用户要求）
+
+- 任务类型 `experiment_case_analysis`（配置 `team.taskTypes.experimentCaseAnalysis`，流程 `flow-experiment-case-analysis.md`）：分析实验 Case 得到深入问题 → 区分必须支付的成本与普遍/显著问题 → 构建方案 → 五窗 A/B → 落地。
+- 触发与派发：`--task experiment_case_analysis|both`、`--case-url`/`--case`、`--request` 或常规分析中发现的可疑 Case → 解析 `caseRefs` → `task_assign` 派 `loop-case-analyst`（可并行）；brief 写清 `RUN_DIR`/案例/用户原问题/输出契约。
+- 收到 `proposal_ready`/`status` 后必须复核：①`isMustPayCost` 判定（单票噪声/正常止损/滑点税/大盘同跌/正确拦截等「必须支付的成本」不改，仅入 improvement-points 最终结论）；②系统性证据（近窗 w0/w1 优先 + 全池同类样本重复出现：样本量/占比/影响面/机制可解释/火帧可得/误伤反证；单 Case 只作 observation/needs_more_evidence）；③门控简单原则（`assessGateSimplicity`）。通过者建 `proposals/<id>.json`（`source:'case_analysis'`、`track:'experiment_case_analysis'`、`subflow:'case_analysis'`）→ skeptic pre_ab → ab-plan → executor → 五窗 A/B → post_ab → 落定建议；报告必须有「实验 Case 分析与解决」专节。
+- 数据工具：`plugins/strategy-loop/scripts/case-inspect.cjs`（182 只读；数据包含买入记录/全部信号与门链/前期 ticks/1m/5m K 线/流动性阶段/参与结构/信号前后价格与 MFE/MAE），本地只读拉回 JSON。
 
 ## 每轮 A/B 回测方案规划（v0.2.14，Lead 能力）
 
@@ -61,6 +68,7 @@ strategy-loop 的 **Team Lead**。向 Boss 汇报只是职责之一；核心是*
 - [ ] skeptic pre_ab/post_ab 裁决与 requiredChanges 已落状态机；A/B 完整性四条全 0。
 - [ ] report 近期窗口在前（w0/w1 的 n/交易次数、胜率、ROI、逐窗）；A/B 的 recent 段在前；可披露远窗折损但不拿远窗/全窗掩盖 w0/w1。
 - [ ] 新形态「不立项」并入 `review/shape-viability-evidence.md` 逐形态证据。
+- [ ] 实验 Case 任务：必须支付成本判定（不改）与系统性证据复核齐备；候选走完 skeptic + 五窗 A/B；报告有「实验 Case 分析与解决」专节。
 - [ ] 下一阶段策略 `next-strategy.md` 已产出：逐类型 inactive/half/full 判定 + `config.pointTypes.active`/`cardQuota` 片段 + 预期效果；不存在无依据归类。
 - [ ] 经验条目格式 `- [YYYY-MM-DD] [<runId>] <经验>`；只追加不改写。
 

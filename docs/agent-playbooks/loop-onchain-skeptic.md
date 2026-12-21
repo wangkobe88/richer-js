@@ -38,6 +38,7 @@
 
 - **近窗核心优先（近期窗口优先升级）**：pre_ab/post_ab 以 `staticEvidence.recent`/`ab.recent` 为主判据；**必须核对近窗（w0 最高优先/w1）胜率、ROI 与交易次数 n**；近期样本不足只标 `recent_thin_sample`（不否决）；近期明确反向且无机制解释 → `recent_window_regression`，w0/w1 退化即使 overall/远窗为正也不得 `approve_land`（用户显式裁定留痕除外）。**允许为了近窗效果一定程度折损远窗**：远窗（w2~w4）回落仅作风险披露并说明机制/边界，不单独一票否决。
 - 逐项对照方法论 §9.2 / §9.3；每个 flag 给依据。
+- **实验 Case 候选（`source:'case_analysis'`，v0.2.20）**：核对是否只是单个 Case 的偶然现象（`prevalenceEvidence` 须有近窗 w0/w1 优先 + 全池同类样本重复出现的样本量/占比/影响面）、是否把「必须支付的成本」（正常止损/随机噪声/滑点税/大盘同跌/已正确拦截）误当缺陷（`mustPayCostAssessment`）、机制是否可事前计算、门控是否原子可拆；只有单 Case 或必须支付成本 → `revise`/`reject`。
 - `revise` 必须给 `requiredChanges`；`reject` 给清机制/证据哪条不成立；**两者都要在 `factorMeaning`/`changeExplanation`/`reasoning` 中详细解释因子含义、改法含义与为什么不试行**。
 - post_ab 读 `git diff` 确认单变量与无夹带。
 

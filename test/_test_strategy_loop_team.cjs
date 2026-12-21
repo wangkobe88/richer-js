@@ -26,7 +26,7 @@ function check(name, fn) {
 
 const EXPECTED_AGENTS = [
   'loop-backtest-runner', 'loop-ab-executor', 'loop-live-ops', 'loop-golden-dog-analyst', 'loop-pointtype-analyst',
-  'loop-pointtype-injury-analyst',
+  'loop-pointtype-injury-analyst', 'loop-case-analyst',
   'loop-pointtype-designer', 'loop-sell-analyst', 'loop-market-regime-analyst',
   'loop-onchain-skeptic', 'loop-lead',
 ];
@@ -43,7 +43,7 @@ function parseFrontmatter(text) {
   return out;
 }
 
-check('agents: 9 个定义文件存在、frontmatter 合法、playbook 链接存在', () => {
+check('agents: 定义文件存在、frontmatter 合法、playbook 链接存在', () => {
   const dir = path.join(PLUGIN, 'agents');
   assert.ok(fs.existsSync(dir), 'agents 目录存在');
   const files = fs.readdirSync(dir).filter((f) => f.endsWith('.md')).sort();
@@ -73,7 +73,7 @@ check('agents: 9 个定义文件存在、frontmatter 合法、playbook 链接存
       assert.ok(tools.includes('SendMessage') && tools.includes('ListAgents'), `${name}: v0.2.14 支持消息交互`);
     }
   }
-  for (const f of ['README.md', 'loop-backtest-runner.md', 'loop-ab-executor.md', 'loop-live-ops.md', 'loop-golden-dog-analyst.md', 'loop-pointtype-injury-analyst.md', 'flow-pointtype-improvement.md', 'flow-golden-dog-recall.md',
+  for (const f of ['README.md', 'loop-backtest-runner.md', 'loop-ab-executor.md', 'loop-live-ops.md', 'loop-golden-dog-analyst.md', 'loop-pointtype-injury-analyst.md', 'loop-case-analyst.md', 'flow-pointtype-improvement.md', 'flow-golden-dog-recall.md', 'flow-experiment-case-analysis.md',
     'loop-pointtype-analyst.md', 'loop-pointtype-designer.md', 'loop-sell-analyst.md',
     'loop-market-regime-analyst.md', 'loop-onchain-skeptic.md', 'loop-lead.md']) {
     assert.ok(fs.existsSync(path.join(ROOT, 'docs/agent-playbooks', f)), `playbook ${f}`);
@@ -101,7 +101,7 @@ check('docs/config: SKILL/契约/配置/plugin.json 接线一致', () => {
   assert.strictEqual(cfg.team.liveOps.autoExecute, false);
   assert.strictEqual(cfg.autoDecision.autoRestartLive, false);
   const pj = JSON.parse(fs.readFileSync(path.join(PLUGIN, '.claude-plugin/plugin.json'), 'utf8'));
-  assert.strictEqual(pj.version, '0.2.19');
+  assert.strictEqual(pj.version, '0.2.20');
   assert.ok(cfg.run.abRoundsPerRun && cfg.run.abRoundsPerRun.min === 3 && cfg.run.abRoundsPerRun.max === 5, '每轮 3-5 个 A/B');
   assert.strictEqual(cfg.run.stateDir, 'strategy-loop-runs');
   assert.ok(cfg.team.lead && cfg.team.lead.enabled === true && cfg.team.lead.wakeAgents === true);

@@ -1,10 +1,10 @@
-# strategy-loop（Claude Code 插件 v0.2.19 · Agent Team 自治交互版）
+# strategy-loop（Claude Code 插件 v0.2.20 · Agent Team 自治交互版）
 
 每日链上策略研究闭环：基于最近 **10 天（5 个连续 48h 窗口）** 跑五窗基线 → 按 pointType 做胜率 / ROI 健康检查（不佳类型自动进入因子过滤分析）→ 结合近期金狗漏买扫描 → 产出策略修改方案 → **Agent 自己开启 A/B、互相交互并把结果汇总给 Lead，持续迭代到最终结论** → 落定（代码 / 注册表 / 策略包 / 台账 / 基线）。
 
 ## Agent Team
 
-插件 `agents/` 目录分发 10 个 subagent，由 **Team Lead 主动编排**，支持 **原生 `SendMessage`/`ListAgents` 与文件消息总线 `team-bus.cjs`** 双通道交互、`team-loop.cjs` 自治迭代收敛；`<RUN_DIR>` 结构化文件同样落盘：
+插件 `agents/` 目录分发 12 个 subagent，由 **Team Lead 主动编排**，支持 **原生 `SendMessage`/`ListAgents` 与文件消息总线 `team-bus.cjs`** 双通道交互、`team-loop.cjs` 自治迭代收敛；`<RUN_DIR>` 结构化文件同样落盘：
 
 | agent | 角色 | 触发 |
 |---|---|---|
@@ -18,6 +18,7 @@
 | `loop-market-regime-analyst` | regime 归因与可比性提醒（不产策略条件） | 条件触发 |
 | `loop-onchain-skeptic` | 链上交易者 / 反伪规律审查（**强制闸门** pre_ab + post_ab；只挡无法解释的伪规律/前视/口径错误，薄样本只披露不自动否决） | 必经 |
 | `loop-lead` | **团队 Lead（主动编排者）**：全程监控进展 / 与 Agent 直接交互 / **自己派发 A/B 并把结果汇总、循环迭代到最终结论** / **承接 Boss 需求（理解→拆解→分工→协调→验收）** / 报告、提案卡、backlog、playbook 经验沉淀 | 全程监控 + 自治循环 + Boss 需求 + 收尾 |
+| `loop-case-analyst` | **实验 Case 分析者（任务类型「实验 Case 分析与解决」）**：对实验 Case（signals 页 URL / 实验+token）深挖——买入记录/信号门链、前期 ticks、长票 1m/5m K 线、流动性阶段与参与结构（小额捆绑/等额簇/区块）；区分必须支付的成本与普遍/显著问题，产出 `findings/case-*.json`+`case-analysis.json/.md` 并向 Lead 发起迭代；工具 `case-inspect.cjs`（182 只读） | 按需：`--case-url`/`--case`/`--task experiment_case_analysis`/Lead 指派 |
 | `loop-live-ops` | 实盘健康只读监控 + 批准后执行 | 按需 |
 
 - **团队 Lead（`loop-lead`，2026-12-20 用户裁定；v0.2.13 升为主动编排者）**：**总目标：优化交易策略直到达成目标，或者至少达到瓶颈，并制订下一个阶段的交易策略。** 向 Boss 汇报只是职责之一；核心是监控整个迭代进展、发现缺口/阻塞、按依赖唤起所需 Agent、通过消息总线/原生消息与 Agent 直接交互，**自己开启 A/B（派 `loop-ab-executor`）并汇总结果、持续迭代直到 `team-loop.cjs converged` 或记录瓶颈/最终结论**。Lead 输出 `lead/status.json`、`team/loop.json`（含 `nextActions[]` / `goalMetrics` / `bottleneck` / `nextStrategy` / `decisionsNeeded`）、`lead/brief.md` 与 `next-strategy.md`。
@@ -73,6 +74,8 @@ claude --plugin-dir ./plugins/strategy-loop
 - `--baseline-ids w0,w1,w2,w3,w4`：复用已有五窗基线实验 id（任意 entry；跳过新建/跑批，仍做健康检查/因子扫描与金狗扫描）。
 - `--dry-run`：只生成窗口计划与状态文件，不跑远程。
 - `--request "<Boss 需求文本>"` / `--request-file <path>`：把 Boss 提出的任意需求交给 Agent Team；`loop-lead` 先做需求理解/拆解/分工/协调/验收，可与常规五窗闭环叠加或单独执行（需求不需要全量五窗时不强跑）。
+- `--task regular|experiment_case_analysis|both`：任务类型；缺省 `regular`。
+- `--case-url <URL>` / `--case <expId>:<token>`（可重复）：触发任务类型 **「实验 Case 分析与解决」**——`loop-case-analyst` 分析实验 Case 的深入问题（区分必须支付的成本与普遍/显著问题），构建方案并经 skeptic + 五窗 A/B 落地；examples 见 `flow-experiment-case-analysis.md`。
 
 ## 每日流程
 
@@ -112,6 +115,13 @@ claude --plugin-dir ./plugins/strategy-loop
 - 两轨候选统一由 Lead 合并 → skeptic pre_ab → `ab-plan.cjs` → `loop-ab-executor`/`loop-backtest-runner` 全局五窗 A/B → post_ab → 落定；报告分 Track A / Track B 两节。
 - 配置：`team.tracks`；新增脚本 `scripts/gate-injury-scan.cjs`。
 
+## 实验 Case 分析与解决任务（v0.2.20，2026-12-21 用户要求）
+
+- **任务类型**：`experiment_case_analysis`（配置 `team.taskTypes.experimentCaseAnalysis`，owner `loop-case-analyst`，流程 `docs/agent-playbooks/flow-experiment-case-analysis.md`）。通过分析实验中的具体 Case 得到深入问题 → 区分**必须支付的成本**（单票噪声/正常止损/滑点税/大盘同跌/正确拦截等，不改并写 `noChangeReasons[]`）与**普遍/显著问题**（近窗 w0/w1 优先 + 全池同类样本重复出现 + 机制可解释 + 火帧可得 + 误伤反证）→ 候选（原子门控）→ Lead 走 skeptic pre_ab → ab-plan → 五窗 A/B → post_ab → 落定。
+- **触发**：`--task experiment_case_analysis|both`、`--case-url <signals页URL>`（`/experiment/<expId>/signals#token=<addr>`）、`--case <expId>:<token>`，或 Lead 在常规分析中指派的 Case。
+- **数据工具**：`scripts/case-inspect.cjs`（182 只读，service key）——给定 `--url`/`--case`/`--exp --token` 输出数据包：实验配置与策略包腿条件、全部 signals（含被拒信号的门链/因子实际值）、trades（买入记录+近似回合）、前期 ticks（`earlyTicks`）、1m/5m K 线、流动性阶段、参与结构（钱包/金额分档/等额簇/区块捆绑）、信号前后价格与 MFE/MAE；`--ticks-out` 可导出逐 tick JSONL。
+- **产出**：`cases/case-<token>.inspect.json`、`findings/case-<token>.json`、`findings/case-analysis.json/.md`；候选 `source:'case_analysis'`、`track:'experiment_case_analysis'`、`subflow:'case_analysis'`（必填 `problemClass`/`caseRefs[]`/`prevalenceEvidence`/`mustPayCostAssessment`）。
+
 ## 门控简单原则（v0.2.16，2026-12-21 用户裁定）
 
 - 市场剧烈变化，门容易建但拆门麻烦：新门/放宽/判据必须保持简单——优先**单因子单阈值原子门（1 条件）**；必要复合最多「主条件 + 同一机制证据门」2 条件；**禁止多条件 OR 组合臂 / 一条臂多个独立理由**。多个独立有效条件拆成多条独立显式激活臂（可单独开关/拆除）。
@@ -140,6 +150,7 @@ claude --plugin-dir ./plugins/strategy-loop
 - `scripts/gate-injury-scan.cjs`：Track A2 逐门/逐因子误伤审计（读 audit jsonl(.gz)，输出被拦信号/sole-multi/逐窗/反事实收益/误伤嫌疑分；纯文件零 DB）。
 - `scripts/analyze-sell.cjs`：卖侧诊断（182 只读；卖飞/卖错/回吐/终末尖刺/回补）。
 - `scripts/live-status.cjs`：实盘只读健康快照（182；进程锁 / DB live 行 / 日志尾部 / alerts）。
+- `scripts/case-inspect.cjs`：实验 Case 数据包检查器（182 只读；买入记录/全部信号与门链/前期 ticks/1m/5m K 线/流动性阶段/参与结构/信号前后价格与 MFE/MAE）。
 
 ## 纪律
 

@@ -139,6 +139,13 @@
         "enabled": true,
         "trigger": "anomalous_window"
       },
+      "caseAnalyst": {
+        "enabled": true,
+        "trigger": "case_url_or_case_analysis_task",
+        "agent": "loop-case-analyst",
+        "script": "plugins/strategy-loop/scripts/case-inspect.cjs",
+        "flowDoc": "docs/agent-playbooks/flow-experiment-case-analysis.md"
+      },
       "liveOps": {
         "enabled": true,
         "trigger": "on_demand"
@@ -238,6 +245,77 @@
       ],
       "requiresAcceptanceCriteria": true,
       "note": "Boss 提出的所有需求由 loop-lead 负责理解/拆解/分工/协调/验收（见 SKILL.md §0.3 与 agent-contracts.md）"
+    },
+    "taskTypes": {
+      "regularStrategyImprovement": {
+        "enabled": true,
+        "id": "regular_strategy_improvement",
+        "name": "常规策略改进闭环",
+        "ownerAgent": "loop-lead",
+        "tracks": [
+          "existing_pointtype_improvement",
+          "golden_dog_recall"
+        ],
+        "note": "Track A/B 常规分析（SKILL §0.1d）"
+      },
+      "bossRequest": {
+        "enabled": true,
+        "id": "boss_request",
+        "name": "Boss 需求承接",
+        "ownerAgent": "loop-lead",
+        "configRef": "team.bossRequests",
+        "note": "见 SKILL §0.3"
+      },
+      "experimentCaseAnalysis": {
+        "enabled": true,
+        "id": "experiment_case_analysis",
+        "name": "实验 Case 分析与解决",
+        "description": "分析实验中的具体 Case（实验+token / signals 页 URL）得到深入问题，区分必须支付的成本与普遍/显著问题，构建解决方案并经 skeptic + 全局五窗 A/B 验证后落地",
+        "ownerAgent": "loop-case-analyst",
+        "coordinatorAgent": "loop-lead",
+        "trigger": [
+          "user_case_url",
+          "user_case_token",
+          "lead_identified_case",
+          "experiment_review"
+        ],
+        "script": "plugins/strategy-loop/scripts/case-inspect.cjs",
+        "flowDoc": "docs/agent-playbooks/flow-experiment-case-analysis.md",
+        "outputs": [
+          "cases/case-<token>.inspect.json",
+          "findings/case-<token>.json",
+          "findings/case-analysis.json",
+          "findings/case-analysis.md"
+        ],
+        "proposalSource": "case_analysis",
+        "track": "experiment_case_analysis",
+        "subflow": "case_analysis",
+        "problemClasses": [
+          "liquidity_drain",
+          "front_heavy_liquidity_small_bundle",
+          "missed_reentry_point",
+          "gate_miss",
+          "trigger_gap",
+          "sell_leg_issue",
+          "execution_issue",
+          "config_policy_issue",
+          "must_pay_cost",
+          "other"
+        ],
+        "mustPayCostRule": "必须支付的成本（单票随机噪声/黑天鹅、正常止损、合理滑点/税、大盘同步下跌、正确拦截/止盈止损的正常样本等）不改，须写 noChangeReasons[] 与理由；只有普遍/显著（同类问题在近窗 w0/w1 优先及全池重复出现，给样本量/占比/影响面）+ 机制可解释 + 火帧可得 + 修补不误伤才立项",
+        "requiresSystemicPrevalence": true,
+        "requiresSkepticPreAbPostAb": true,
+        "requiresEngineAb": true,
+        "inspectDefaults": {
+          "earlyTicks": 120,
+          "klineMaxBars1m": 360,
+          "klineMaxBars5m": 288,
+          "focusSec": 60,
+          "maxTicks": 200000,
+          "topWallets": 10
+        },
+        "note": "用户 2026-12-21 要求新增任务类型：实验 Case 分析与解决（见 SKILL §0.1f 与 flow-experiment-case-analysis.md）"
+      }
     },
     "communication": {
       "enabled": true,

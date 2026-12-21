@@ -91,6 +91,9 @@ check('decide: top5 误伤 -> hold_for_user；ΔROI 负 -> reject', () => {
   assert.strictEqual(evaluateProposal(p, { allowedTypes: ['gate_arm'], minDeltaRoiPt: 1, minTreatmentRoiPct: 15, minWindowsImproved: 4, maxWindowRoiDropPt: 3, maxTop5Miss: 0, maxGraduationMiss: 0, requireIntegrityZeros: true, maxVolumeDropPct: 50, requireMechanism: true }).decision, 'hold_for_user');
   const q = goodProposal();
   q.ab.overall.deltaRoiPt = -0.5;
+  // 近窗核心优先（decide.cjs 现行口径）：w0/w1 近期窗口 ΔROI 为负 → reject
+  q.ab.windows[0] = { key: 'w0', control: { roiPct: -7 }, treatment: { roiPct: -9 } };
+  q.ab.windows[1] = { key: 'w1', control: { roiPct: 6 }, treatment: { roiPct: 4 } };
   assert.strictEqual(evaluateProposal(q, { allowedTypes: ['gate_arm'], minDeltaRoiPt: 1, minTreatmentRoiPct: 15, minWindowsImproved: 4, maxWindowRoiDropPt: 3, maxTop5Miss: 0, maxGraduationMiss: 0, requireIntegrityZeros: true, maxVolumeDropPct: 50, requireMechanism: true }).decision, 'reject');
 });
 

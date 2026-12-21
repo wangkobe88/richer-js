@@ -375,6 +375,24 @@ ssh ... "cd <WT> && node plugins/strategy-loop/scripts/analyze-sell.cjs \
 ssh ... "cat <WT>/strategy-loop-runs/<RUN_ID>/sell-analysis.json" > strategy-loop-runs/<RUN_ID>/sell-analysis.json
 ```
 
+### 实验 Case 分析与解决（`loop-case-analyst`，182 只读；v0.2.20）
+
+任务类型 `experiment_case_analysis`（用户 `--case-url` / `--case`，或 Lead 指派）。对每个 Case 在 182 工作树只读运行 `case-inspect.cjs`，把数据包拉回本地供分析：
+
+```bash
+# 单 Case（signals 页 URL；也支持 --case <expId>:<token> 或 --exp <expId> --token <addr[,addr2]>）
+ssh ... "cd <WT> && node plugins/strategy-loop/scripts/case-inspect.cjs \
+  --url 'http://localhost:3010/experiment/<expId>/signals#token=<addr>' \
+  --out strategy-loop-runs/<RUN_ID>/cases/case-<token>.inspect.json"
+ssh ... "cat <WT>/strategy-loop-runs/<RUN_ID>/cases/case-<token>.inspect.json" > strategy-loop-runs/<RUN_ID>/cases/case-<token>.inspect.json
+# 批量（多 Case）：--out-dir strategy-loop-runs/<RUN_ID>/cases/；需要逐 tick 深挖时加 --ticks-out <file|dir>
+```
+
+- 数据包含：实验配置/策略包腿条件、全部 signals（含被拒信号的门链/因子实际值）、trades（买入/卖出记录+近似回合）、前期 ticks（`earlyTicks`，默认 120）、1m/5m K 线（长生命周期票必看）、流动性阶段、参与结构（钱包/金额分档/等额簇/区块捆绑）、信号前后价格与 MFE/MAE。
+- 无信号/「为什么没买」：对照 `strategyPack.buyLegs.condition`、实验 `config.pointTypes.active`、`logs/experiment-<id>.log` 触发/冷却/配额日志；必要时 182 `node scripts/backtest-token-case.cjs --src <基底> --token <addr> --commit` 等单票回放（隔离树）。
+- 产出：`cases/case-<token>.inspect.json`、`findings/case-<token>.json`、`findings/case-analysis.json`、`findings/case-analysis.md`；向 `loop-lead` 发 `proposal_ready`/`status`；候选经 Lead 走 skeptic pre_ab → ab-plan → 五窗 A/B → post_ab → 落定。
+- 必须支付的成本（单票噪声/正常止损/滑点税/大盘同跌/正确拦截等）写 `noChangeReasons[]` **不改**；只有系统性（近窗 w0/w1 优先 + 全池重复出现）+ 机制可解释 + 火帧可得 + 误伤反证才立项；禁止个案加门/改判据。
+
 ### 阶段 F：实盘运维（`loop-live-ops`，默认只读）
 
 ```bash

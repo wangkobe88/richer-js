@@ -25,6 +25,7 @@
 | 卖侧分析 | `agents/loop-sell-analyst.md` | `loop-sell-analyst.md` | 按需 |
 | 新 pointType 设计 | `agents/loop-pointtype-designer.md` | `loop-pointtype-designer.md` | 条件触发 |
 | 宏观市场归因 | `agents/loop-market-regime-analyst.md` | `loop-market-regime-analyst.md` | 条件触发 |
+| 实验 Case 分析（实验 Case 分析与解决任务 owner） | `agents/loop-case-analyst.md` | `loop-case-analyst.md` | 按需：`--case-url`/`--case` / Lead 指派可疑 Case / `--task experiment_case_analysis` |
 | 链上怀疑者 | `agents/loop-onchain-skeptic.md` | `loop-onchain-skeptic.md` | **强制闸门** |
 | 团队 Lead（主动编排/自治循环/汇报归档 + Boss 需求 owner） | `agents/loop-lead.md` | `loop-lead.md` | 全程主动编排 + 自己开启 A/B + 持续迭代到收敛 + Boss 需求 + 收尾 |
 | 实盘运维 | `agents/loop-live-ops.md` | `loop-live-ops.md` | 按需（只读/批准后执行） |
@@ -79,6 +80,10 @@
 - 确定性闸门（完整性四条、版本断言、A/B 对比、`decide.cjs`）不下放给 agent。
 - 仅 `loop-ab-executor` 可在隔离提案 worktree/分支 `loop/<runId>/<proposalId>` 执行 git 写（add/commit/push 提案分支）；其余 agent 不得执行 git 写；**任何 agent 不得改 main/合并/推 main/部署主包/操作实盘**（主会话/Boss 批准后执行）。
 - 分析方法论与口径以 `docs/链上量化交易方法论.md` 为准；已知红线不重复。
+
+## 实验 Case 分析与解决任务（v0.2.20，2026-12-21 用户要求）
+
+- 任务类型 `experiment_case_analysis`（`flow-experiment-case-analysis.md`）：`loop-case-analyst` 对实验 Case（signals 页 URL / 实验+token）深挖——购买记录/信号门链明细、前期 ticks、长票 1m/5m K 线、参与结构（小额捆绑/等额簇/区块）；区分**必须支付的成本**（单票噪声/正常止损/滑点税/大盘同跌/正确拦截等，不改）与**普遍/显著问题**（近窗 w0/w1 优先 + 全池同类样本重复出现 + 机制可解释 + 火帧可得 + 误伤反证）；产出 `findings/case-*.json` + `case-analysis.json/.md` 并向 Lead 发起迭代（提案→skeptic→ab-plan→五窗 A/B→post_ab→落定）。工具：`plugins/strategy-loop/scripts/case-inspect.cjs`（182 只读）。
 
 ## 门控简单原则（v0.2.16，2026-12-21 用户裁定）
 
