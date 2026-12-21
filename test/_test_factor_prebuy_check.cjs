@@ -2,7 +2,7 @@
 /**
  * 因子购买前检查门（FP）核心单测——零 DB 零网络。
  *
- * 2026-12-21 老门清理（FP145→FP145）：删除 11-17~11-26 的 28 个不再被任何
+ * 2026-12-21 老门清理（FP144→FP145）：删除 11-17~11-26 的 28 个不再被任何
  * pointType policy 引用的老门（pvp / launch_squad / big_buy_defer / holder_scatter /
  * even_split_crew / tail_dip_knife / stall_restart / act_idle / act_dust /
  * act_near_dead / cd400 / dump_pair / cd405 / burst_weak / lifecycle_burst /
@@ -51,14 +51,14 @@ console.log('\nA. 老门清理回归（28 门不在 GATE_ARM_CODES / 新信号�
     'armDumpNoAbsorption', 'armDumpPairLowAbsorption', 'armBurstBundledWave', 'armBurstWeakWave',
     'armLifecycleBurstResidual', 'armLifecycleSellResidual', 'armLaunchSquad', 'armBigBuyDefer',
     'armHolderScatter', 'armEvenSplitCrew', 'armTailDipKnife', 'tailDipOrganicExempt'];
-  check('A1 28 个已删门不在 GATE_ARM_CODES，键数 = 106 - 28 = 78', () => {
+  check('A1 28 个已删门不在 GATE_ARM_CODES，键数 = 78 + 4 = 82', () => {
     for (const id of RETIRED_GATES) assert.strictEqual(M.GATE_ARM_CODES[id], undefined, id);
-    assert.strictEqual(Object.keys(M.GATE_ARM_CODES).length, 78);
+    assert.strictEqual(Object.keys(M.GATE_ARM_CODES).length, 82);
   });
-  check('A2 新信号 gates 输出不含已删 28 门，总数 78 且与 GATE_ARM_CODES 键集一致', () => {
+  check('A2 新信号 gates 输出不含已删 28 门，总数 82 且与 GATE_ARM_CODES 键集一致', () => {
     const r = M.evaluateFactorPreBuy(baseSnap());
     const ids = r.gates.map((g) => g.id);
-    assert.strictEqual(ids.length, 78);
+    assert.strictEqual(ids.length, 82);
     for (const id of RETIRED_GATES) assert.ok(!ids.includes(id), `gate 仍输出 ${id}`);
     assert.deepStrictEqual([...ids].sort(), Object.keys(M.GATE_ARM_CODES).sort());
     assert.ok(r.gates.every((g) => g.category && typeof g.source === 'string' && g.group));
@@ -174,7 +174,7 @@ console.log('\nC. 显式激活臂 armed 语义 + pruneInactiveArms');
       armAllow: ['high_hold_peak_dry'], pruneInactiveArms: true,
       trendFactors: { postPeakLiqPct: 1, athVsLaunchPct: 200, relTrades60s: 5 },
     });
-    assert.strictEqual(r.gates.length, 89);
+    assert.strictEqual(r.gates.length, 93);
     assert.strictEqual(rowOf(r, 'wash_wallet').hit, false);
     assert.strictEqual(rowOf(r, 'high_hold_peak_dry').activated, true);
     assert.strictEqual(rowOf(r, 'high_hold_peak_dry').hit, true);
@@ -211,7 +211,7 @@ console.log('\nD. 趋势值门 / 版本 / filterArmsByClass');
     assert.strictEqual(M.evaluateFactorPreBuy(baseSnap()).gates.filter((g) => g.category === 'trend').length, 0);
   });
   check('D2 版本常量 = 当前 FP 版本', () => {
-    assert.strictEqual(M.FACTOR_PREBUY_VERSION, 'FP145');
+    assert.strictEqual(M.FACTOR_PREBUY_VERSION, 'FP146');
   });
   check('D3 filterArmsByClass：allow 替换式只留 allow；exempt 可撤；cheatOnly 只留作弊类（现为空集）', () => {
     assert.deepStrictEqual(M.filterArmsByClass({ arms: ['a', 'b'] }, null, null, ['b']), { arms: ['b'], reason: 'b' });
