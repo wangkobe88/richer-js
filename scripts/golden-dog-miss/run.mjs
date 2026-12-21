@@ -291,13 +291,13 @@ async function main() {
     const graduationBlock = grad && grad.payload ? grad.payload.blockNumber : null;
     const span = (Number.isFinite(Number(createBlock)) && Number.isFinite(Number(graduationBlock)))
       ? Number(graduationBlock) - Number(createBlock) : null;
-    if (isFastGraduation({ createBlock, graduationBlock, maxBlocks: FAST_GRADUATION_MAX_BLOCKS })) {
+    if (isFastGraduation({ createBlock, graduationBlock, belowBlocks: FAST_GRADUATION_BELOW_BLOCKS })) {
       fastGraduationExcluded.push({ ...g, graduationBlock, createBlock, blocksToGraduation: span, excludeReason: 'fast_graduation' });
       continue;
     }
     goldenDogs.push(g);
   }
-  console.log(`== 金狗 == 涨幅 ≥ ${MIN_GAIN}% 且 分类在场 ∉ {${EXCLUDE.join(',')}} 且 非快出内盘(≤${FAST_GRADUATION_MAX_BLOCKS}块)：${goldenDogs.length} 只（快出内盘剔除 ${fastGraduationExcluded.length} 只）`);
+  console.log(`== 金狗 == 涨幅 ≥ ${MIN_GAIN}% 且 分类在场 ∉ {${EXCLUDE.join(',')}} 且 非快出内盘(<${FAST_GRADUATION_BELOW_BLOCKS}块)：${goldenDogs.length} 只（快出内盘剔除 ${fastGraduationExcluded.length} 只）`);
   for (const g of goldenDogs) {
     console.log(`   ${g.address}  ${String(g.symbol).padEnd(10)} ${g.max_change_percent}%  ${g.category ?? '-'}${g.status ? ' [' + g.status + ']' : ''}`);
   }
@@ -430,7 +430,7 @@ async function main() {
   fs.writeFileSync(path.join(outDir, 'excluded-fast-graduation.json'), JSON.stringify(fastGraduationExcluded, null, 2));
   fs.writeFileSync(path.join(outDir, 'golden-dogs.json'), JSON.stringify(report, null, 2));
   fs.writeFileSync(path.join(outDir, 'golden-dogs.csv'), toCsv(report, CSV_COLUMNS));
-  fs.writeFileSync(path.join(outDir, 'report.md'), buildReportMarkdown(report, { mode, EXP, WIN_START, WIN_END, pack, MIN_GAIN, EXCLUDE, FAST_GRADUATION_MAX_BLOCKS, fastGraduationExcluded }));
+  fs.writeFileSync(path.join(outDir, 'report.md'), buildReportMarkdown(report, { mode, EXP, WIN_START, WIN_END, pack, MIN_GAIN, EXCLUDE, FAST_GRADUATION_BELOW_BLOCKS, fastGraduationExcluded }));
   console.log(`\n== 输出 == ${outDir}/`);
   console.log('   golden-dogs.json / golden-dogs.csv / report.md');
   printSummary(report);
@@ -465,7 +465,7 @@ function buildReportMarkdown(report, ctx) {
   L.push('');
   L.push(`- 模式：${ctx.mode}${ctx.EXP ? ` 实验 \`${ctx.EXP}\`` : ` 窗口 \`${ctx.WIN_START}\` → \`${ctx.WIN_END}\``}`);
   L.push(`- 策略包：${ctx.pack.name} v${ctx.pack.version}`);
-  L.push(`- 圈金狗：最高涨幅 ≥ ${ctx.MIN_GAIN}% 且 分类在场 ∉ {${ctx.EXCLUDE.join(', ')}} 且 非快出内盘（token_create块→graduation块跨度 ≤ ${ctx.FAST_GRADUATION_MAX_BLOCKS ?? FAST_GRADUATION_MAX_BLOCKS}）`);
+  L.push(`- 圈金狗：最高涨幅 ≥ ${ctx.MIN_GAIN}% 且 分类在场 ∉ {${ctx.EXCLUDE.join(', ')}} 且 非快出内盘（token_create块→graduation块跨度 < ${ctx.FAST_GRADUATION_BELOW_BLOCKS ?? FAST_GRADUATION_BELOW_BLOCKS} 块）`);
   if (ctx.fastGraduationExcluded && ctx.fastGraduationExcluded.length) L.push(`- 快出内盘剔除：${ctx.fastGraduationExcluded.map((g) => `${g.address}(${g.blocksToGraduation}块, ${g.max_change_percent}%)`).join('、')}`);
   L.push(`- 生成：${new Date().toISOString()}`);
   L.push('');
