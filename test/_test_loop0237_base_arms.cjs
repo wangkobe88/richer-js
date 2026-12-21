@@ -1,6 +1,6 @@
 #!/usr/bin/env node
 'use strict';
-// loop-20261221-0237Z base-arms 公共对照臂单测（FP147 / PT289）：
+// loop-20261221-0237Z base-arms 公共对照臂单测（FP148 / PT289）：
 //   4 条未激活显式激活臂：
 //     mm_early_block_liq_uniform（blockLiquidityCv <= 0.423）
 //     mm_early_first_block_share_high（firstBlockBuyAmountSharePct >= 37.62）
@@ -65,8 +65,8 @@ const KEYS = {
 const BI = [undefined, null, NaN, Infinity, -Infinity, '0', '1', 'x', {}];
 const bad = (tf, k, v) => { const o = { ...tf }; if (v === undefined) delete o[k]; else o[k] = v; return o; };
 
-check('A1 版本 FP147 / PT289；4 臂登记（显式激活/门码/类别/常量/导出）', () => {
-  assert.strictEqual(FP.FACTOR_PREBUY_VERSION, 'FP147');
+check('A1 版本 FP148 / PT289；4 臂登记（显式激活/门码/类别/常量/导出）', () => {
+  assert.strictEqual(FP.FACTOR_PREBUY_VERSION, 'FP148');
   assert.strictEqual(PTR.POINT_TYPE_VERSION, 'PT289');
   for (const a of ARMS) {
     assert.ok(FP.ACTIVATION_ONLY_ARM_CODES.has(a), a + ' 显式激活');
@@ -268,7 +268,7 @@ check('D1 信号页镜像 / 模板版本 / 源码接线锁', () => {
   const html = fs.readFileSync(path.join(ROOT, 'src/web/templates/experiment_signals.html'), 'utf8');
   assert.ok(html.includes('/static/js/experiment_signals.js?v=502'));
   const fp = fs.readFileSync(path.join(ROOT, 'src/market-analysis/factor-pre-buy-check.js'), 'utf8');
-  assert.ok(fp.includes("const FACTOR_PREBUY_VERSION = 'FP147';"));
+  assert.ok(fp.includes("const FACTOR_PREBUY_VERSION = 'FP148';"));
   for (const fnName of ['armMmEarlyBlockLiqUniform', 'armMmEarlyFirstBlockShareHigh', 'armHighHoldSybilClusterOverhang', 'armHighHoldBlockLiquidityHeavy']) {
     assert.ok(fp.includes(`function ${fnName}(tf)`), '存在函数 ' + fnName);
   }

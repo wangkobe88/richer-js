@@ -46,7 +46,7 @@ const viaReg = (policy, tf) => FP.evaluateFactorPreBuy(cleanSnapshot(), { armAll
 
 console.log('A. 纯函数真值表 + 版本与注册');
 check('A1 版本 FP89 / PT178；常量 1.3；注册：显式激活臂集末位、门码 [本臂]、门码总数 60、类别=点位形态', () => {
-  assert.strictEqual(FP.FACTOR_PREBUY_VERSION, 'FP147');
+  assert.strictEqual(FP.FACTOR_PREBUY_VERSION, 'FP148');
   assert.strictEqual(PTR.POINT_TYPE_VERSION, 'PT289');
   assert.strictEqual(FP.MM_BIG_BLOCK_BUY_MIN_BNB, 1.35);
   assert.ok(FP.ACTIVATION_ONLY_ARM_CODES.has(ARM));
@@ -160,7 +160,7 @@ check('C2 信号页类别镜像对锁 + 模板脚本版本 ≥464 + 主包不变
 });
 check('C3 接线源码锁：版本行 / 常量 / 臂函数 / 门行 / onlyHits / buildFactorGates / 导出 / 注册表 policy 末位', () => {
   const fp = fs.readFileSync(path.join(ROOT, 'src', 'market-analysis', 'factor-pre-buy-check.js'), 'utf8');
-  assert.ok(fp.includes("const FACTOR_PREBUY_VERSION = 'FP147';") && fp.includes('T329 做市买点帧门·单块大买单拉盘臂 mm_big_block_buy'));
+  assert.ok(fp.includes("const FACTOR_PREBUY_VERSION = 'FP148';") && fp.includes('T329 做市买点帧门·单块大买单拉盘臂 mm_big_block_buy'));
   assert.ok(fp.includes('const MM_BIG_BLOCK_BUY_MIN_BNB = 1.35;'));
   assert.ok(fp.includes('function armMmBigBlockBuy(tf)'));
   assert.ok(fp.includes("id: 'mm_big_block_buy', label: '点位形态·单块大买单拉盘',"));

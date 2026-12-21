@@ -56,7 +56,7 @@ const viaReg = (policy, tf) => FP.evaluateFactorPreBuy(cleanSnapshot(), { armAll
 
 console.log('A. 纯函数真值表 + 版本与注册');
 check('A1 版本 FP140 / PT280；常量 1.47 / 0.21；注册：显式激活臂集、门码 [本臂]、类别=参与结构', () => {
-  assert.strictEqual(FP.FACTOR_PREBUY_VERSION, 'FP147');
+  assert.strictEqual(FP.FACTOR_PREBUY_VERSION, 'FP148');
   assert.strictEqual(PTR.POINT_TYPE_VERSION, 'PT289');
   assert.strictEqual(FP.MM_NO_BUYER_AFTER_FIRST_WAVE_MIN_FIRST_SECOND_BNB, 1.47);
   assert.strictEqual(FP.MM_NO_BUYER_AFTER_FIRST_WAVE_MAX_FOLLOWUP_WALLET_BNB, 0.21);
@@ -143,7 +143,7 @@ check('C3 接线源码锁：版本行 / 常量 / 臂函数 / 门行 / onlyHits /
   const fa = fs.readFileSync(path.join(ROOT, 'src/services/FourMemeFactorAggregator.js'), 'utf8');
   const fb = fs.readFileSync(path.join(ROOT, 'src/trading-engine/core/FactorBuilder.js'), 'utf8');
   const rsrc = fs.readFileSync(path.join(ROOT, 'src/market-analysis/point-type-router.js'), 'utf8');
-  assert.ok(fp.includes("const FACTOR_PREBUY_VERSION = 'FP147';"));
+  assert.ok(fp.includes("const FACTOR_PREBUY_VERSION = 'FP148';"));
   assert.ok(fp.includes('const MM_NO_BUYER_AFTER_FIRST_WAVE_MIN_FIRST_SECOND_BNB = 1.47;'));
   assert.ok(fp.includes('const MM_NO_BUYER_AFTER_FIRST_WAVE_MAX_FOLLOWUP_WALLET_BNB = 0.21;'));
   assert.ok(fp.includes('function armMmNoBuyerAfterFirstWave(tf)'));

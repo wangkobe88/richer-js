@@ -38,7 +38,7 @@ const viaArm = (tf) => FP.evaluateFactorPreBuy(cleanSnapshot(), { armAllow: [ARM
 
 console.log('A. 纯函数真值表 + 版本与注册');
 check('A1 版本 FP140 / PT280；常量 20；注册：显式激活臂集末位、门码 [本臂]、类别=点位形态', () => {
-  assert.strictEqual(FP.FACTOR_PREBUY_VERSION, 'FP147');
+  assert.strictEqual(FP.FACTOR_PREBUY_VERSION, 'FP148');
   assert.strictEqual(PTR.POINT_TYPE_VERSION, 'PT289');
   assert.strictEqual(FP.MM_FIRST_BIG_BUY_STALE_MAX_AGE_SEC, LINE);
   assert.ok(FP.ACTIVATION_ONLY_ARM_CODES.has(ARM));
@@ -117,7 +117,7 @@ check('C2 信号页镜像 + 模板版本 ≥489 + 源码锁（版本/常量/臂�
   const rsrc = fs.readFileSync(path.join(ROOT, 'src/market-analysis/point-type-router.js'), 'utf8');
   const js = fs.readFileSync(path.join(ROOT, 'src/web/static/js/experiment_signals.js'), 'utf8');
   const html = fs.readFileSync(path.join(ROOT, 'src/web/templates/experiment_signals.html'), 'utf8');
-  assert.ok(fp.includes("const FACTOR_PREBUY_VERSION = 'FP147';"));
+  assert.ok(fp.includes("const FACTOR_PREBUY_VERSION = 'FP148';"));
   assert.ok(fp.includes('const MM_FIRST_BIG_BUY_STALE_MAX_AGE_SEC = 20;'));
   assert.ok(fp.includes('function armMmFirstBigBuyStale(tf)'));
   assert.ok(fp.includes("id: 'mm_first_big_buy_stale'"));
