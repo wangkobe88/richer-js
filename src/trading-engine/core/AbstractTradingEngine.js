@@ -661,6 +661,11 @@ class AbstractTradingEngine extends ITradingEngine {
       version: data.version,
       resolvedAt: new Date().toISOString(),
       modules: modulesResolved,
+      // 2026-12-21：启动时腿定义快照（buyLegs/sellLegs 原样）——策略库条目原地改版后
+      // （增删腿 / 换位 / 改 condition），旧实验信号页仍能按**启动时**腿序与条件展示
+      // strategyId 对应的腿（位置 id = 启动时数组序）。库不存历史版；无快照的旧实验
+      // 信号页仍走当前库版 + 漂移注记/未命中提示。
+      legs: { buyLegs: def.buyLegs, sellLegs: def.sellLegs },
       // T242：包启用 pointType 才带（有效激活表审计——回测复现/对拍核对的依据）
       ...(pointTypeAudit ? { pointTypes: pointTypeAudit } : {}),
       // SPT：卖出点位类型有效激活表审计（注册表缺省 ∪ 实验 config.sellPointTypes.active 覆盖——

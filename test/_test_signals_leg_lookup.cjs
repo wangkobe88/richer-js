@@ -252,6 +252,72 @@ const SELL_N = PACK.sellLegs.length; // 21 = T265 续二十腿 + T268 弱庄四�
     ok(false, 'G 主包无 pointType 绑定买腿——夹具与预期不符');
   }
 
+  // ── J. 启动腿快照（strategyResolved.legs，2026-12-21）：库条目改版后旧实验仍按启动时腿展示 ──
+  // 事故现场：实盘 76853db3 启动于主包 v175（22 条卖腿，index 17 = profitLockExit P0 → sell_17_0），
+  // 库改版 v177（38 条卖腿，index 17 = downtrendStopFUltra P1 → sell_17_1）后 sell_17_0 查无此腿。
+  // 引擎启动时把腿定义快照进 strategyResolved.legs → 页面优先用快照物化（零库拉取、无漂移注记）。
+  {
+    const OLD_COND_17_0 = 'mcapPeakBnb >= 1 AND drawdownFromHighestSinceLastBuy <= -20';
+    const OLD_SELL = Array.from({ length: 22 }, (_, i) => ({
+      priority: i === 17 ? 0 : 1, cards: 'all',
+      ...(i === 17 ? { sellDebounce: { debounceMs: 1500, minTicks: 3, maxWaitMs: 60000 } } : { bypassDebounce: true }),
+      condition: i === 17 ? OLD_COND_17_0 : `profitPercent <= -${40 + i}`,
+    }));
+    const snapInst = new inst.constructor();
+    snapInst.experimentConfig = {
+      strategyId: 'pack-1', strategiesConfig: {},
+      strategyResolved: {
+        name: 'trading-standard-v1', version: 175,
+        legs: { buyLegs: PACK.buyLegs.slice(0, 5), sellLegs: OLD_SELL },
+        pointTypes: { disabledLegs: [] },
+      },
+    };
+    fetchCalls = [];
+    await snapInst._loadStrategyPackLegs();
+    const ssc = snapInst.experimentConfig.strategiesConfig;
+    ok(!fetchCalls.some((u) => u.startsWith('/api/strategy-library/pack-1')) && snapInst._packLegsMaterialized === true,
+      'J1 启动快照在场：零库拉取、直接物化');
+    ok(ssc.sellStrategies.length === 22 && ssc.sellStrategies[17].id === 'sell_17_0'
+      && ssc.sellStrategies[17].condition === OLD_COND_17_0 && ssc.buyStrategies.length === 5,
+      'J2 快照卖腿按启动时数组序套位置 id（index 17 / P0 → sell_17_0）');
+    ok(snapInst._packVersionNote === '', 'J3 快照=启动时腿定义本身，无漂移注记');
+    ok(snapInst._getBuyCondition('sell', 'sell_17_0') === OLD_COND_17_0 && snapInst._legLookupMiss === null,
+      'J4 sell_17_0 查到启动时腿的条件（不落 not_found 留痕）');
+    ok(snapInst._findSellLeg('sell_17_0') && snapInst._findSellLeg('sell_17_0').sellDebounce.debounceMs === 1500,
+      'J4b 去抖行腿查询同源命中（_findSellLeg 走同一份物化腿）');
+    const hSnap = (() => { try { return snapInst.createSignalCard({
+      id: 'sig-snap', action: 'sell', signal_type: 'SELL', signal_timestamp: '2026-12-21T08:06:49Z', token_symbol: 'VOYAGE', token_address: '0xc5b62b8f162a40f508f0958af3b30851c6ca7777',
+      executed: true, execution_status: 'executed', strategy_name: '卖出策略 P0', price: 1e-8,
+      metadata: { strategyId: 'sell_17_0', strategyName: '卖出策略 P0', price: 1e-8, profitPercent: 10,
+        execution_status: 'executed', trendFactors: { mcapPeakBnb: 22, drawdownFromHighestSinceLastBuy: -25, profitPercent: 10 },
+        sellDebounce: { mode: 'window', ticks: 6, waitMs: 2244, minTicks: 3, maxWaitMs: 60000, debounceMs: 1500 },
+        tradeResult: { trade: { success: true } } },
+    }).innerHTML || ''; } catch (e) { return `__RENDER_ERROR__ ${e.stack}`; } })();
+    ok(!hSnap.startsWith('__RENDER_ERROR__') && hSnap.includes(OLD_COND_17_0) && hSnap.includes('📋 卖出条件配置')
+      && !hSnap.includes('不展示条件') && !hSnap.includes('策略包在实验启动后改过版'),
+      'J5 sell_17_0 信号卡展示启动时腿条件、无「不展示条件」/改版提示');
+    // 快照买腿同样按审计 disabledLegs 过滤（与库拉取路径同口径）
+    const boundJ = PACK.buyLegs.map((l, i) => (l.pointType ? i : -1)).filter((i) => i >= 0);
+    if (boundJ.length >= 1) {
+      const snapInst2 = new inst.constructor();
+      snapInst2.experimentConfig = {
+        strategyId: 'pack-1', strategiesConfig: {},
+        strategyResolved: { name: 'trading-standard-v1', version: 175,
+          legs: { buyLegs: PACK.buyLegs, sellLegs: PACK.sellLegs },
+          pointTypes: { disabledLegs: [PACK.buyLegs[boundJ[0]].priority] } },
+      };
+      await snapInst2._loadStrategyPackLegs();
+      ok(snapInst2.experimentConfig.strategiesConfig.buyStrategies.length === PACK.buyLegs.length - 1,
+        'J6 快照买腿同样按 strategyResolved.pointTypes.disabledLegs 剔除停用专属腿');
+    }
+    // 快照形状非法 → 显式拒绝（不静默回落首腿/当前库）
+    const badInst = new inst.constructor();
+    badInst.experimentConfig = { strategyId: 'pack-1', strategiesConfig: {}, strategyResolved: { version: 175, legs: { buyLegs: [], sellLegs: [] } } };
+    await badInst._loadStrategyPackLegs();
+    ok(badInst._packLegsMaterialized === false && badInst.experimentConfig.strategiesConfig.buyStrategies === undefined,
+      'J7 快照形状非法（空数组）：不物化、不冒充');
+  }
+
   // ── H. 旧内嵌腿形状（T202 前实验）：零变化——不拉包、保留原回退 ──
   const legacy = new inst.constructor();
   legacy.experimentConfig = { strategyId: 'pack-embedded-must-not-fetch', strategiesConfig: { buyStrategies: [{ priority: 1, condition: 'a >= 1' }], sellStrategies: [{ id: 's1', priority: 1, condition: 'a >= 1' }, { priority: 2, condition: 'b >= 2' }] } };

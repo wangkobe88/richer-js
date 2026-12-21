@@ -6588,7 +6588,9 @@ class ExperimentSignals {
    * 命中不变。旧形状（内嵌腿在场）原样跳过零改动；拉取失败仅 console.warn 降级
    * （页面其余功能不受影响，条件区不渲染——与无腿配置的展示行为一致）。
    * 版本漂移：包在实验启动后被改版 → strategyResolved.version（启动解析版）≠ 库
-   * 当前 version，条件展示为当前库版并注记（库不存历史版，无法回放启动版腿）。
+   * 当前 version。引擎启动时把腿定义快照写进 strategyResolved.legs（2026-12-21 起）——
+   * 优先用快照物化（启动时腿序与条件=信号 strategyId 的真实来源，零库拉取、无漂移注记）；
+   * 快照缺席的旧实验才拉当前库版并注记（库不存历史版，无法回放启动版腿）。
    * T242 专属腿停用对齐（2026-11-27 修存量显示缺口）：引擎 _buildStrategyConfig 不组装
    * 「绑定类型未激活」的买腿，腿 id（buy_${idx}_${priority}）按**过滤后**的数组编号——
    * 这里若物化全量腿，停用专属腿之后的腿整体错位一位（信号 strategyId 未命中回退首腿，
@@ -6605,12 +6607,32 @@ class ExperimentSignals {
     }
     if (!cfg.strategyId) return;
     try {
-      const resp = await fetch(`/api/strategy-library/${cfg.strategyId}`);
-      if (!resp.ok) throw new Error(`HTTP ${resp.status}`);
-      const json = await resp.json();
-      const def = json && json.data && json.data.definition;
-      if (!def || !Array.isArray(def.buyLegs) || !Array.isArray(def.sellLegs)) {
-        throw new Error('definition 形状非法（buyLegs/sellLegs 缺失）');
+      const resolved = cfg.strategyResolved || {};
+      const snap = resolved.legs;
+      let def;
+      let libName;
+      let libV;
+      let resolvedV;
+      if (snap != null) {
+        if (!Array.isArray(snap.buyLegs) || !Array.isArray(snap.sellLegs)
+            || snap.buyLegs.length === 0 || snap.sellLegs.length === 0) {
+          throw new Error('strategyResolved.legs 形状非法（buyLegs/sellLegs 须为非空数组）');
+        }
+        def = { buyLegs: snap.buyLegs, sellLegs: snap.sellLegs };
+        libName = resolved.name || '';
+        libV = resolved.version;
+        resolvedV = resolved.version;
+      } else {
+        const resp = await fetch(`/api/strategy-library/${cfg.strategyId}`);
+        if (!resp.ok) throw new Error(`HTTP ${resp.status}`);
+        const json = await resp.json();
+        def = json && json.data && json.data.definition;
+        if (!def || !Array.isArray(def.buyLegs) || !Array.isArray(def.sellLegs)) {
+          throw new Error('definition 形状非法（buyLegs/sellLegs 缺失）');
+        }
+        libName = json.data.name;
+        libV = json.data.version;
+        resolvedV = resolved.version;
       }
       const audit = cfg.strategyResolved && cfg.strategyResolved.pointTypes;
       const disabledLegPriorities = new Set(audit && Array.isArray(audit.disabledLegs) ? audit.disabledLegs : []);
@@ -6637,13 +6659,12 @@ class ExperimentSignals {
           && typeof this._experimentData.config === 'object') {
         this._experimentData.config.strategiesConfig = this.experimentConfig.strategiesConfig;
       }
-      const resolvedV = cfg.strategyResolved && cfg.strategyResolved.version;
-      const libV = json.data.version;
-      this._packVersionNote = (Number.isInteger(resolvedV) && libV !== resolvedV)
+      // 快照物化=启动时腿定义本身，无漂移；库拉取路径才可能库版本≠启动解析版本
+      this._packVersionNote = (snap == null && Number.isInteger(resolvedV) && libV !== resolvedV)
         ? `⚠ 策略包已改版（库 v${libV} ≠ 实验启动时 v${resolvedV}）——条件取自当前库版，未必是这条信号触发时的腿`
         : '';
       const dropped = def.buyLegs.length - buyLegs.length;
-      console.log(`[ExperimentSignals] 策略包腿已物化: ${json.data.name} v${libV} | 买${buyLegs.length}${dropped ? `（包 ${def.buyLegs.length} 腿，专属腿停用 ${[...disabledLegPriorities].map((p) => 'P' + p).join('/')} 不物化=引擎同款）` : ''}/卖${def.sellLegs.length} 腿${this._packVersionNote}`);
+      console.log(`[ExperimentSignals] 策略包腿已物化${snap != null ? '（启动快照）' : ''}: ${libName} v${libV} | 买${buyLegs.length}${dropped ? `（包 ${def.buyLegs.length} 腿，专属腿停用 ${[...disabledLegPriorities].map((p) => 'P' + p).join('/')} 不物化=引擎同款）` : ''}/卖${def.sellLegs.length} 腿${this._packVersionNote}`);
     } catch (e) {
       console.warn('[ExperimentSignals] 策略包腿拉取失败（条件表达式/因子 chips 将不展示）:', e);
     }

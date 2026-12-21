@@ -310,6 +310,13 @@ async function testC() {
                 && captured[0].cfg.strategyResolved === self._strategyResolved
                 && captured[0].cfg.tradeAmount === 0.2);
             check('C6e 内存 config 同步 strategyResolved', self._experiment.config.strategyResolved === self._strategyResolved);
+            check('C6f 启动腿定义快照写进 strategyResolved.legs（买/卖腿原样、含 condition）',
+                self._strategyResolved.legs != null
+                && self._strategyResolved.legs.buyLegs.length === def.buyLegs.length
+                && self._strategyResolved.legs.sellLegs.length === def.sellLegs.length
+                && self._strategyResolved.legs.sellLegs[0].condition === def.sellLegs[0].condition
+                && self._strategyResolved.legs.buyLegs[0].condition === def.buyLegs[0].condition
+                && captured[0].cfg.strategyResolved.legs === self._strategyResolved.legs);
         } finally {
             factoryMod.ExperimentFactory.getInstance = origGI;
         }
