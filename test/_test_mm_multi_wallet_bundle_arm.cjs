@@ -102,7 +102,7 @@ console.log('A. 纯函数真值表 + 版本与注册');
 const arm = FP.armMmMultiWalletBundle;
 check('A1 版本 FP111 / PT216；常量 60 / 0.14；注册：显式激活臂集末位、门码 [本臂]、门码总数 74、类别=参与结构', () => {
   assert.strictEqual(FP.FACTOR_PREBUY_VERSION, 'FP149');
-  assert.strictEqual(R.POINT_TYPE_VERSION, 'PT289');
+  assert.strictEqual(R.POINT_TYPE_VERSION, 'PT290');
   assert.strictEqual(FP.MM_MULTI_WALLET_BUNDLE_MIN_SHARE_PCT, 60);
   assert.strictEqual(FP.MM_MULTI_WALLET_BUNDLE_SMALL_PER_WALLET_MEDIAN_BNB, 0.14);
   assert.ok(FP.ACTIVATION_ONLY_ARM_CODES.has(ARM));
@@ -267,7 +267,7 @@ check('C1 ★激活面：仅 market_maker_regular_pit 一个类型（mm_early_co
   assert.strictEqual(MM_POLICY().length, 25);
   const early = pol('mm_early_confirm');
   assert.ok(!(early.factorCheckArmActivate || []).includes(ARM), '早买待确认不激活');
-  assert.strictEqual(early.factorCheckArmActivate.length, 30);
+  assert.strictEqual(early.factorCheckArmActivate.length, 31);
   assert.ok(!(pol('market_maker_rhythm_pit').factorCheckArmActivate || []).includes(ARM));
   for (const t of R.POINT_TYPES) {
     if (t.id === MM_ID) continue;
@@ -304,7 +304,7 @@ check('C3 早买待确认真 policy + 确认帧补门跳过：早买帧不激活
   assert.ok(!stripped.factorCheckArmActivate.includes(ARM));
   assert.ok(pol(MM_ID).factorCheckArmActivate.includes(ARM), '原 policy 不被原地修改');
   const earlyStripped = FP.stripConfirmGateSkipArms(pol('mm_early_confirm'));
-  assert.strictEqual(earlyStripped.factorCheckArmActivate.length, 27);
+  assert.strictEqual(earlyStripped.factorCheckArmActivate.length, 28);
   assert.ok(!earlyStripped.factorCheckArmActivate.includes('mm_famous_heavy'));
   assert.strictEqual(FP.stripConfirmGateSkipArms(null), null);
   const conf = viaReg(stripped, { [KEY]: 80, [MED]: 0.1 });

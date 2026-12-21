@@ -118,13 +118,14 @@ check('B3 两个示例票豁免形态：🧲 早期空窗键 null / ALM famous=2
 console.log('C. 真 policy / 门层');
 check('C1 HHR policy 末尾激活 high_hold_gap90；其余类型不激活', () => {
   const acts = POLICY.factorCheckArmActivate;
-  assert.strictEqual(acts[acts.length - 7], ARM);
-  assert.strictEqual(acts[acts.length - 6], 'high_hold_launch_mcap_dump');
-  assert.strictEqual(acts[acts.length - 5], 'high_hold_sell_tick_heavy');
-  assert.strictEqual(acts[acts.length - 4], 'high_hold_act90_heavy');
-  assert.strictEqual(acts[acts.length - 3], 'high_hold_anchor_whale_buy');
-  assert.strictEqual(acts[acts.length - 2], 'high_hold_net_buy_negative');
-  assert.strictEqual(acts[acts.length - 1], 'high_hold_sybil_cluster_overhang');
+  assert.strictEqual(acts[acts.length - 8], ARM);
+  assert.strictEqual(acts[acts.length - 7], 'high_hold_launch_mcap_dump');
+  assert.strictEqual(acts[acts.length - 6], 'high_hold_sell_tick_heavy');
+  assert.strictEqual(acts[acts.length - 5], 'high_hold_act90_heavy');
+  assert.strictEqual(acts[acts.length - 4], 'high_hold_anchor_whale_buy');
+  assert.strictEqual(acts[acts.length - 3], 'high_hold_net_buy_negative');
+  assert.strictEqual(acts[acts.length - 2], 'high_hold_sybil_cluster_overhang');
+  assert.strictEqual(acts[acts.length - 1], 'high_hold_burst_wave_sell_heavy');
   for (const tid of ['market_maker_regular_pit', 'mm_early_confirm', 'steady_trend_climb', 'normal']) {
     const p = PTR.POINT_TYPES.find((t) => t.id === tid);
     assert.ok(!(p.policy.factorCheckArmActivate || []).includes(ARM), tid);
@@ -165,7 +166,7 @@ check('C4 门行 label / line / value / 类别 liquidity；未命中展示 —',
 console.log('D. 版本 / 注册 / 前端镜像 / 触发层零改动');
 check('D1 版本 FP140 / PT280；常量 90 / 20 / 1.0；导出与注册末位', () => {
   assert.strictEqual(FP.FACTOR_PREBUY_VERSION, 'FP149');
-  assert.strictEqual(PTR.POINT_TYPE_VERSION, 'PT289');
+  assert.strictEqual(PTR.POINT_TYPE_VERSION, 'PT290');
   assert.deepStrictEqual([FP.HIGH_HOLD_GAP90_MIN_SEC, FP.HIGH_HOLD_GAP90_EARLY_TRADES, FP.HIGH_HOLD_GAP90_FAMOUS_MIN], [90, 20, 1.0]);
   assert.strictEqual(typeof FP.armHighHoldGap90, 'function');
   assert.strictEqual([...FP.ACTIVATION_ONLY_ARM_CODES].slice(-(29))[0], ARM);
@@ -186,7 +187,7 @@ check('D2 前端镜像 + 模板 ?v=497 + 源码锁（行展示/求值/导出/onl
   assert.ok(fp.includes("high_hold_gap90: ['high_hold_gap90'],"));
   assert.ok(fp.includes("high_hold_gap90: 'liquidity',"));
   const rsrc = fs.readFileSync(path.join(ROOT, 'src/market-analysis/point-type-router.js'), 'utf8');
-  assert.ok(/const POINT_TYPE_VERSION = 'PT289';/.test(rsrc));
+  assert.ok(/const POINT_TYPE_VERSION = 'PT290';/.test(rsrc));
   const entry = PTR.POINT_TYPES.find((t) => t.id === ID);
   assert.ok(!entry.condition.includes('maxTickGapAfter20TradesSec') && !entry.condition.includes('famousLifetimeBuyBnb'));
   assert.ok(fp.includes('maxTickGapAfter20TradesSec>') && fp.includes('famousLifetimeBuyBnb<'));

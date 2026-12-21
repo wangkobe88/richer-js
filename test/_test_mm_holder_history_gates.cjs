@@ -214,7 +214,7 @@ check('C2 defer 乱序回推：块末快照与 direct 逐点一致，7 因子逐
 console.log('D. FP 门臂 / 注册表 / 门行 / 镜像');
 check('D1 版本 FP140/PT280；两臂为 EXPLICIT ACTIVATION ONLY 末位；ARM_B 仅 mm_early_confirm 激活且末尾两位，ARM_A 另被 T429 新两类型保护臂清单激活', () => {
   assert.strictEqual(FP.FACTOR_PREBUY_VERSION, 'FP149');
-  assert.strictEqual(PTR.POINT_TYPE_VERSION, 'PT289');
+  assert.strictEqual(PTR.POINT_TYPE_VERSION, 'PT290');
   const act = [...FP.ACTIVATION_ONLY_ARM_CODES];
   assert.deepStrictEqual(act.slice(-31, -29), [ARM_A, ARM_B]);
   assert.deepStrictEqual(FP.GATE_ARM_CODES[ARM_A], [ARM_A]);
@@ -226,8 +226,8 @@ check('D1 版本 FP140/PT280；两臂为 EXPLICIT ACTIVATION ONLY 末位；ARM_B
   assert.deepStrictEqual(onA, ['mm_early_organic_momentum', 'high_momentum_cool_turnover', EARLY_ID]);
   assert.deepStrictEqual(onB, [EARLY_ID]);
   const ep = pol(EARLY_ID).factorCheckArmActivate;
-  assert.strictEqual(ep.length, 30);
-  assert.deepStrictEqual(ep.slice(-8), ['mm_early_wave_crowd', 'mm_early_first_block_pump', 'mm_early_weak_momentum', 'mm_early_never_dipped_floor', 'mm_early_low_block_net_buy', 'mm_early_holders_crowded', 'mm_early_post_peak_liq_high', 'mm_early_block_liq_uniform']);
+  assert.strictEqual(ep.length, 31);
+  assert.deepStrictEqual(ep.slice(-9), ['mm_early_wave_crowd', 'mm_early_first_block_pump', 'mm_early_weak_momentum', 'mm_early_never_dipped_floor', 'mm_early_low_block_net_buy', 'mm_early_holders_crowded', 'mm_early_post_peak_liq_high', 'mm_early_block_liq_uniform', 'mm_early_age_since_first_big_buy_recent']);
   assert.deepStrictEqual(ep.slice(ep.indexOf(ARM_A), ep.indexOf(ARM_A) + 2), [ARM_A, ARM_B]);
   assert.ok(!pol(MM_ID).factorCheckArmActivate.includes(ARM_A));
   assert.ok(!pol(MM_ID).factorCheckArmActivate.includes(ARM_B));

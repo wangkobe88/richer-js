@@ -1,6 +1,6 @@
 #!/usr/bin/env node
 'use strict';
-// loop-20261221-0635Z base-arms 公共对照臂单测（FP149 / PT289）：
+// loop-20261221-0635Z base-arms 公共对照臂单测（FP149 / PT290）：
 //   2 条未激活显式激活臂：
 //     high_hold_burst_wave_sell_heavy（burstWaveSellBnb >= 3.02；断流重启 burst 波内累计卖出金额高（派发/筹码松动））
 //     mm_early_age_since_first_big_buy_recent（tokenAgeSecSinceFirstBigBuy05 <= 3.8；首个 ≥0.5 BNB 大买入块刚出现即追高）
@@ -50,9 +50,9 @@ const KEYS = { [ARM_HHR]: 'burstWaveSellBnb', [ARM_EARLY]: 'tokenAgeSecSinceFirs
 const BI = [undefined, null, NaN, Infinity, -Infinity, '0', '3', 'x', {}];
 const bad = (tf, k, v) => { const o = { ...tf }; if (v === undefined) delete o[k]; else o[k] = v; return o; };
 
-check('A1 版本 FP149 / PT289；2 臂登记（显式激活/门码/类别/常量/导出/末位）', () => {
+check('A1 版本 FP149 / PT290；2 臂登记（显式激活/门码/类别/常量/导出/末位）', () => {
   assert.strictEqual(FP.FACTOR_PREBUY_VERSION, 'FP149');
-  assert.strictEqual(PTR.POINT_TYPE_VERSION, 'PT289');
+  assert.strictEqual(PTR.POINT_TYPE_VERSION, 'PT290');
   for (const a of ARMS) {
     assert.ok(FP.ACTIVATION_ONLY_ARM_CODES.has(a), a + ' 显式激活');
     assert.deepStrictEqual(FP.GATE_ARM_CODES[a], [a]);
@@ -67,14 +67,30 @@ check('A1 版本 FP149 / PT289；2 臂登记（显式激活/门码/类别/常量
   assert.deepStrictEqual([...FP.ACTIVATION_ONLY_ARM_CODES].slice(-2), ARMS);
 });
 
-check('A2 base-arms 未激活：所有 pointType policy 不含新臂；regular 常规臂链不含新臂', () => {
-  for (const a of ARMS) {
-    for (const t of PTR.POINT_TYPES) {
-      const act = (t.policy && t.policy.factorCheckArmActivate) || [];
-      assert.ok(!act.includes(a), `${t.id} 不应激活休眠臂 ${a}`);
+check('A2 G1 激活面：high_hold_burst_wave_sell_heavy 仅 high_hold_retail、mm_early_age_since_first_big_buy_recent 仅 mm_early_confirm；真 policy 各自拒、拆掉单臂即放行', () => {
+  const want = { [ARM_HHR]: 'high_hold_retail', [ARM_EARLY]: 'mm_early_confirm' };
+  for (const [a, tid] of Object.entries(want)) {
+    const on = PTR.POINT_TYPES.filter((t) => ((t.policy && t.policy.factorCheckArmActivate) || []).includes(a)).map((t) => t.id);
+    assert.deepStrictEqual(on, [tid], a + ' 仅由 ' + tid + ' 激活');
+    const t = PTR.POINT_TYPES.find((x) => x.id === tid);
+    const allow = t.policy.factorCheckArmActivate;
+    assert.strictEqual(allow[allow.length - 1], a, tid + ' policy 末位=' + a);
+    const tf = { burstWaveSellBnb: 4.242, tokenAgeSecSinceFirstBigBuy05: 3.4 };
+    const r = FP.evaluateFactorPreBuy(clean(), { armAllow: allow, trendFactors: tf });
+    assert.strictEqual(r.pass, false, tid + '/' + a + ' 应拒');
+    assert.strictEqual(r.reason, a, tid + '/' + a + ' 拒因');
+    assert.deepStrictEqual(triple(r, a), [true, true, true], tid + '/' + a + ' 门行三元组');
+    const r2 = FP.evaluateFactorPreBuy(clean(), { armAllow: allow.filter((x) => x !== a), trendFactors: tf });
+    assert.deepStrictEqual([r2.pass, r2.reason], [true, null], tid + '/' + a + ' 拆掉后放行');
+    assert.deepStrictEqual(triple(r2, a), [true, false, false], tid + '/' + a + ' 门行命中但未激活');
+    for (const other of ARMS.filter((x) => x !== a)) {
+      assert.deepStrictEqual(triple(r, other), [true, false, false], tid + '/' + other + ' 不应激活');
     }
   }
-  assert.ok(!FP.CHEAT_CLASS_ARM_CODES || true);
+  const reg = PTR.POINT_TYPES.find((x) => x.id === 'market_maker_regular_pit');
+  const rr = FP.evaluateFactorPreBuy(clean(), { armAllow: reg.policy.factorCheckArmActivate, trendFactors: { burstWaveSellBnb: 4.242, tokenAgeSecSinceFirstBigBuy05: 3.4 } });
+  assert.deepStrictEqual([rr.pass, rr.reason], [true, null], '普通做市币不应被 G1 两臂拦');
+  for (const a of ARMS) assert.deepStrictEqual(triple(rr, a), [true, false, false], 'regular/' + a + ' 门行命中但未激活');
 });
 
 check('B1 high_hold_burst_wave_sell_heavy：burstWaveSellBnb >= 3.02（恰线命中；下方略过；fail-open）', () => {
@@ -183,7 +199,7 @@ check('D1 信号页镜像 / 模板版本 / 源码接线锁 / 触发层与主包�
   assert.ok(fp.includes("high_hold_burst_wave_sell_heavy: 'dumping',"));
   assert.ok(fp.includes("mm_early_age_since_first_big_buy_recent: 'entry',"));
   const rsrc = fs.readFileSync(path.join(ROOT, 'src/market-analysis/point-type-router.js'), 'utf8');
-  assert.ok(/const POINT_TYPE_VERSION = 'PT289';/.test(rsrc));
+  assert.ok(/const POINT_TYPE_VERSION = 'PT290';/.test(rsrc));
   // 主包买腿 condition 与注册表不含两臂新键（触发层/主包零改动）
   for (const leg of PACK_DEFINITION.buyLegs) {
     assert.ok(!String(leg.condition || '').includes('burstWaveSellBnb'));
