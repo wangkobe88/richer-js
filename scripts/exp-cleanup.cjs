@@ -276,7 +276,7 @@ async function main() {
     // ── 3. --commit：归档目录 + 清单 ───────────────────────────────────────
     fs.mkdirSync(archiveDir, { recursive: true });
     logFile = path.join(archiveDir, 'cleanup.log');
-    fs.writeFileSync(logFile, '');
+    if (!fs.existsSync(logFile)) fs.writeFileSync(logFile, ''); // 断点续跑追加，不抹掉前轮日志
     const listPath = path.join(archiveDir, 'cleanup-list-step1.json');
     if (!fs.existsSync(listPath)) fs.writeFileSync(listPath, JSON.stringify(listed, null, 1));
     log(`归档目录：${archiveDir}（${new Date().toISOString()}）`);

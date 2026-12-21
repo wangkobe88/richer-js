@@ -19,7 +19,7 @@ const CHILDREN = ['strategy_signals', 'trades', 'experiment_tokens', 'token_hold
     const keep = listed.keep || [];
     for (const k of keep) if (wantIds.includes(k)) { console.error('删除集里出现保留行 ' + k); process.exit(2); }
     const db = dbManager.getClient();
-    const chunks = []; for (let i = 0; i < wantIds.length; i += 50) chunks.push(wantIds.slice(i, i + 50));
+    const chunks = []; for (let i = 0; i < wantIds.length; i += 10) chunks.push(wantIds.slice(i, i + 10)); // experiment_tokens 表膨胀后 in50 计数超 statement_timeout（实测 in10 正常）
     const out = { at: new Date().toISOString(), match: listed.match };
     const total = await db.from('experiments').select('id,experiment_name,status,trading_mode,config', { count: 'exact' });
     if (total.error) throw new Error('experiments: ' + total.error.message);
