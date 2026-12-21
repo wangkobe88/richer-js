@@ -1,6 +1,6 @@
 #!/usr/bin/env node
 'use strict';
-// loop-20261220-1355Z 臂单测（FP146 / PT286）：
+// loop-20261220-1355Z 臂单测（FP146 / PT287）：
 //   P-7 行为等价拆分后的 6 条独立原子臂（mm_early_wave_crowd / mm_early_first_block_pump /
 //   mm_early_weak_momentum / mm_early_never_dipped_floor / mm_early_low_block_net_buy / mm_early_holders_crowded）
 //   + high_hold_anchor_whale_buy（anchor15sMaxBuyBnb >= 0.2943118412427969）
@@ -42,9 +42,9 @@ function legacyBadEntryQuality(tf) {
     || (mv !== null && mv >= 59.83) || (nb !== null && nb <= 15.56) || (hd !== null && hd >= 24);
 }
 
-check('A1 版本 FP146 / PT286；6+2 臂登记（显式激活/门码/类别/导出）', () => {
+check('A1 版本 FP146 / PT287；6+2 臂登记（显式激活/门码/类别/导出）', () => {
   assert.strictEqual(FP.FACTOR_PREBUY_VERSION, 'FP146');
-  assert.strictEqual(PTR.POINT_TYPE_VERSION, 'PT286');
+  assert.strictEqual(PTR.POINT_TYPE_VERSION, 'PT287');
   for (const a of ARMS) {
     assert.ok(FP.ACTIVATION_ONLY_ARM_CODES.has(a), a + ' 显式激活');
     assert.deepStrictEqual(FP.GATE_ARM_CODES[a], [a]);
