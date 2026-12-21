@@ -243,7 +243,7 @@ check('docs/config: v0.2.16 自治交互与自启动 A/B 接线', () => {
   assert.strictEqual(cfg.team.abExecution.forbidLiveOps, true);
   assert.ok(cfg.team.lead.activeOrchestrator === true && cfg.team.lead.canSpawnAgents === true);
   const pj = JSON.parse(fs.readFileSync(path.join(ROOT, 'plugins/strategy-loop/.claude-plugin/plugin.json'), 'utf8'));
-  assert.strictEqual(pj.version, '0.2.21');
+  assert.strictEqual(pj.version, '0.2.22');
   const files = {
     skill: 'plugins/strategy-loop/skills/daily/SKILL.md',
     contracts: 'plugins/strategy-loop/skills/daily/references/agent-contracts.md',

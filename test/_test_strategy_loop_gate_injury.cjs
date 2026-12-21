@@ -116,7 +116,7 @@ check('双轨配置/文档：Track A（收紧+误伤放宽）/ Track B（金狗�
   assert.ok(B.proposalCategories.includes('existing_gate_remove_or_relax'));
   assert.ok(cfg.team.coreAgents.includes('loop-pointtype-injury-analyst'));
   const pj = JSON.parse(fs.readFileSync(path.join(ROOT, 'plugins/strategy-loop/.claude-plugin/plugin.json'), 'utf8'));
-  assert.strictEqual(pj.version, '0.2.21');
+  assert.strictEqual(pj.version, '0.2.22');
   for (const rel of [
     'plugins/strategy-loop/agents/loop-pointtype-injury-analyst.md',
     'docs/agent-playbooks/loop-pointtype-injury-analyst.md',
@@ -133,6 +133,33 @@ check('双轨配置/文档：Track A（收紧+误伤放宽）/ Track B（金狗�
   for (const kw of ['Track A', 'Track B', 'loop-pointtype-injury-analyst', 'ab-plan']) assert.ok(lead.includes(kw), `lead 含 ${kw}`);
   const gd = fs.readFileSync(path.join(ROOT, 'plugins/strategy-loop/agents/loop-golden-dog-analyst.md'), 'utf8');
   for (const kw of ['Track B', 'golden-dog-recall-proposals.json', 'existing_gate_remove_or_relax', '全局五窗 A/B']) assert.ok(gd.includes(kw), `golden-dog 含 ${kw}`);
+});
+
+check('近窗误伤/放宽原则：误伤分析同样侧重近窗与交易量，接受近窗量增远窗略折损（v0.2.22）', () => {
+  const cfg = JSON.parse(fs.readFileSync(path.join(ROOT, 'plugins/strategy-loop/config.default.json'), 'utf8'));
+  const inj = cfg.team.tracks.existingPointType.subflows.find((s) => s.id === 'injury_relax');
+  assert.ok(inj.nearWindowPriority && inj.nearWindowPriority.includes('近窗'));
+  assert.strictEqual(inj.acceptNearVolumeIncreaseFarSlightDrop, true);
+  assert.ok(Array.isArray(inj.focusMetrics) && inj.focusMetrics.includes('recentExpectedTrades') && inj.focusMetrics.includes('recentRoiPct'));
+  assert.ok(inj.tradeCountRule.includes('近窗交易量更大、远窗略折损') && inj.tradeCountRule.includes('recent_trade_count_collapse'));
+  assert.ok(cfg.team.lead.goals.kpi.injuryRelaxPolicy.includes('近窗交易次数'));
+  const method = fs.readFileSync(path.join(ROOT, 'docs/链上量化交易方法论.md'), 'utf8');
+  for (const kw of ['误伤/放宽分析的近窗原则', '近窗交易次数/释放交易量', '近窗交易量更大、远窗略折损', 'recent_trade_count_collapse']) {
+    assert.ok(method.includes(kw), `方法论含 ${kw}`);
+  }
+  for (const rel of [
+    'docs/agent-playbooks/loop-pointtype-injury-analyst.md',
+    'plugins/strategy-loop/agents/loop-pointtype-injury-analyst.md',
+    'docs/agent-playbooks/loop-onchain-skeptic.md',
+    'plugins/strategy-loop/agents/loop-onchain-skeptic.md',
+    'docs/agent-playbooks/flow-pointtype-improvement.md',
+    'plugins/strategy-loop/skills/daily/SKILL.md',
+  ]) {
+    const t = fs.readFileSync(path.join(ROOT, rel), 'utf8');
+    for (const kw of ['近窗交易', '近窗交易量更大、远窗略折损', 'recent_trade_count_collapse']) {
+      assert.ok(t.includes(kw), `${rel} 含 ${kw}`);
+    }
+  }
 });
 
 if (failed) { console.error(`\n${failed} FAILED`); process.exit(1); }

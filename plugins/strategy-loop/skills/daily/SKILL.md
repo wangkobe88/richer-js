@@ -86,6 +86,7 @@ argument-hint: "[--mode propose|interactive|auto] [--entry both|backtest|golden-
 1. **Track A · 已有 pointType 改进**（`docs/agent-playbooks/flow-pointtype-improvement.md`）
    - **A1 收紧**（`loop-pointtype-analyst`）：全因子过滤扫描 → 回答「收紧哪些因子/新增哪些门/收紧哪些阈值或判据能提升效果」→ `findings/pointtype-<type>.json`（方向 `tighten/add_gate_arm/criterion_tighten`）。
    - **A2 误伤 / 放宽 / 拆门**（`loop-pointtype-injury-analyst`，v0.2.15 新增，`findings/gate-injury.json/.md` + `findings/pointtype-injury-<type>.json`）：用 `gate-injury-scan.cjs` 逐门、逐因子审误伤——被拦信号数/sole-multi/唯一票/逐窗/recent 优先/反事实 ret300/max600/高误伤样例；回答「**放宽哪些因子阈值 / 拆掉哪些门 / 豁免哪些分支**能提升全局胜率与收益率」；方向 `relax/remove_gate/exempt`。
+   - **误伤分析近窗与交易量原则（2026-12-21 用户补充）**：A2 误伤/放宽/拆门同样以近窗（w0 最高优先、w1 次之）为主判据，并关注近窗交易次数/释放交易量（近窗交易数太少会拖低实盘盈利）；候选必须报告近窗释放信号数/预计成交增量、近窗 ROI/胜率与逐窗释放分布；**接受“近窗交易量更大、远窗略折损”的放宽**（近窗不恶化且远窗过“不要太差”护栏），不得只凭全窗合计/远窗略弱否决；不得用压近窗交易数换 ROI（`recent_trade_count_collapse`）。
    - **强制**：weakPointTypes/被点名类型必须**同时派发 A1 + A2**，缺一不可；A2 基于全信号审计池（不是只看金狗）；同一 pointType 的收紧与放宽/拆门候选不得合并同一处理臂，分别独立 A/B。
 2. **Track B · 金狗召回改进**（独立流程 `docs/agent-playbooks/flow-golden-dog-recall.md`，owner `loop-golden-dog-analyst`）
    - 目的：**建立新 pointType**（`new_point_type`）+ **拆掉/放宽已有 pointType 的门**（`existing_gate_remove_or_relax`）；通过当前金狗情况（w0/w1 deep）产出 `findings/golden-dog-recall-proposals.json` + `review/golden-dog-recall-shapes.md` + `review/shape-viability-evidence.md`，逐形态不立项给证据。

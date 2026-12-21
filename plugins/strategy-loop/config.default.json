@@ -209,7 +209,8 @@
           "metric": "roiPct",
           "passPct": 10,
           "idealPct": 20,
-          "note": "w0/w1 近窗胜率与交易次数为伴随指标/约束；全窗与远窗（w2~w4）只作背景且允许为近窗效果一定程度折损（远窗“不要太差”护栏 maxFarWindowRoiDropPt=6 / minFarWindowAvgDeltaRoiPt=-4）；w0 ROI 未达 10% 不得宣称本轮优化达标，须继续迭代或给瓶颈证据"
+          "note": "w0/w1 近窗胜率与交易次数为伴随指标/约束；全窗与远窗（w2~w4）只作背景且允许为近窗效果一定程度折损（远窗“不要太差”护栏 maxFarWindowRoiDropPt=6 / minFarWindowAvgDeltaRoiPt=-4）；w0 ROI 未达 10% 不得宣称本轮优化达标，须继续迭代或给瓶颈证据",
+          "injuryRelaxPolicy": "误伤/放宽/拆门分析同样侧重近窗（w0 优先/w1）并关注近窗交易次数/交易量：必须报告近窗释放信号数/预计成交增量；接受近窗交易量更大、远窗略折损的放宽（近窗 ROI/胜率不恶化且远窗过“不要太差”护栏）；禁止用压近窗交易数换 ROI"
         }
       },
       "activeOrchestrator": true,
@@ -491,6 +492,16 @@
             "id": "injury_relax",
             "ownerAgent": "loop-pointtype-injury-analyst",
             "goal": "逐门/逐因子误伤审计：放宽哪些因子阈值/拆掉哪些门/豁免哪些分支可提升全局效果",
+            "nearWindowPriority": "误伤/放宽/拆门分析同样以近窗为核心：优先释放 w0/w1 被误拦且有正期望的交易机会，必须报告近窗释放信号数/预计成交数增量、近窗 ROI/胜率变化与逐窗释放分布；近窗交易数太少会拖低实盘盈利。",
+            "acceptNearVolumeIncreaseFarSlightDrop": true,
+            "focusMetrics": [
+              "recentReleasedSignals",
+              "recentExpectedTrades",
+              "recentRoiPct",
+              "recentWinRatePct",
+              "recentTradeCountDelta"
+            ],
+            "tradeCountRule": "接受“近窗交易量更大、远窗略折损”的放宽（近窗 ROI/胜率不恶化且远窗过 autoDecision 远窗护栏）；禁止靠过窄门/极端收紧把近窗交易次数压得过低换 ROI；近窗交易次数骤降标 recent_trade_count_collapse",
             "inputs": [
               "audit/audit-*.jsonl(.gz)",
               "registry policy.factorCheckArmActivate/condition",

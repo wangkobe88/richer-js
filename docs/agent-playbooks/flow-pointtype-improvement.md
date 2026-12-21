@@ -7,6 +7,8 @@
 1. **子流程 A1 · 收紧（`loop-pointtype-analyst`）**：全因子过滤扫描 → 回答「收紧哪些因子/新增哪些条件/收紧阈值/收紧判据可以提升效果」。产出 `findings/pointtype-<type>.json`（factorCoverage/factorReview/improvementIdeas/candidates，方向 `tighten` / `add_gate_arm` / `criterion_tighten`）。
 2. **子流程 A2 · 误伤/放宽/拆门（`loop-pointtype-injury-analyst`，v0.2.15 新增）**：用 `gate-injury-scan.cjs` 审每个已激活门臂与触发因子子句的误伤（被拦信号的反事实收益、sole/multi、逐窗、近窗优先），回答「放宽哪些因子阈值/拆掉哪些门/豁免哪些分支可以提升全局胜率与收益率」。产出 `findings/gate-injury.json` + `findings/pointtype-injury-<type>.json`（`gateInjuryReview[]` 逐门逐因子 verdict、`loosenCandidates`/`removalCandidates`/`improvementIdeas`/`candidates`，方向 `relax` / `remove_gate` / `exempt`）。
 
+> **误伤分析的近窗与交易量原则（2026-12-21 用户补充）**：A2 误伤/放宽/拆门分析同样以近窗（w0 最高优先、w1 次之）为主判据，并同时关注近窗交易次数/释放交易量（近窗交易数太少=实盘盈利低）。候选必须报告近窗释放信号数/预计成交数增量、近窗 ROI/胜率与逐窗释放分布；**接受“近窗交易量更大、远窗略折损”的放宽**（近窗 ROI/胜率不恶化且远窗过“不要太差”护栏），不得只用全窗合计或远窗略弱否决；也不得用压近窗交易数换 ROI（标 `recent_trade_count_collapse`）。
+
 ## 触发与派发（Lead）
 
 - 每轮常规迭代 / `--entry both|backtest` / 用户点名已有 pointType：

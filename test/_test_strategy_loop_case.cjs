@@ -533,7 +533,7 @@ check('docs/config: 实验 Case 分析与解决任务 + 新 agent/playbook/flow/
   const method = fs.readFileSync(path.join(ROOT, 'docs/链上量化交易方法论.md'), 'utf8');
   for (const kw of ['loop-case-analyst', '实验 Case 分析与解决', 'case-inspect.cjs', '必须支付的成本']) assert.ok(method.includes(kw), `methodology 含 ${kw}`);
   const pj = JSON.parse(fs.readFileSync(path.join(PLUGIN, '.claude-plugin/plugin.json'), 'utf8'));
-  assert.strictEqual(pj.version, '0.2.21');
+  assert.strictEqual(pj.version, '0.2.22');
   assert.ok(pj.description.includes('实验 Case 分析与解决'));
   // CLI --help 不触 DB
   const out = execFileSync(process.execPath, [path.join(P, 'case-inspect.cjs'), '--help'], { encoding: 'utf8' });

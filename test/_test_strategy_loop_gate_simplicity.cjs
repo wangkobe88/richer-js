@@ -61,7 +61,7 @@ check('配置/文档：gateSimplicity + skeptic/Lead/分析 playbook 接线 + �
   assert.strictEqual(gs.allowOrComposite, false);
   assert.ok(Array.isArray(gs.legacyCompositeArms) && gs.legacyCompositeArms.length === 0, 'P-7 已拆分，legacyCompositeArms 清空');
   const pj = JSON.parse(fs.readFileSync(path.join(ROOT, 'plugins/strategy-loop/.claude-plugin/plugin.json'), 'utf8'));
-  assert.strictEqual(pj.version, '0.2.21');
+  assert.strictEqual(pj.version, '0.2.22');
   const files = [
     'plugins/strategy-loop/agents/loop-onchain-skeptic.md',
     'docs/agent-playbooks/loop-onchain-skeptic.md',
