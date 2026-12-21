@@ -1,0 +1,35 @@
+{
+  "schemaVersion": 1,
+  "agent": "loop-onchain-skeptic",
+  "runId": "loop-20261221-0018Z",
+  "stage": "post_ab",
+  "proposalId": "P-20261221-hhr-1",
+  "verdict": "approve_land",
+  "flags": [
+    "thin_sample",
+    "recent_thin_sample",
+    "multiple_testing",
+    "other:4_small_positive_misses_+0.054B",
+    "other:mild_collinearity_with_lifetime_count_ratio_arms",
+    "other:wallet_segment_activity_ring_live_residual",
+    "other:combo_spillover_opportunity_cost_unallocated_-0.0459B",
+    "other:target_recent_roi_9.28pct_below_15_target",
+    "other:graduation_miss_proxy_only"
+  ],
+  "summary": "G1 combo 五窗 A/B 通过 autoDecision 全部门槛（整体 +4.02pt/5-5 窗/recent +3.61pt 2-2/top5-big-毕业 0/完整性全 0）；P-hhr-1 目标 high_hold_retail 归因强：82→70 回、胜率 56.10→60.00%（+3.90pt）、ROI 24.81→31.16%（+6.35pt）、净 +0.2936B，目标 5/5 窗正（+2.03/+4.36/+3.27/+10.49/+10.61），近期 26→23 回、ROI 6.10→9.28%（+3.18pt）、胜率 53.85→56.52%，top5/big 0。实现仅新增 1 条原子显式臂 tradesNetBuyRatioLongWin<=0，无前视/无夹带，approve_land；保留 4 张小赢家误伤 +0.054B、spillover 未定位与近期 ROI 仍低于 15 的观察 flags。",
+  "factorMeaning": "tradesNetBuyRatioLongWin 是 FA 既有键（T88 尾窗）：最近 100 笔主趋势成交里 (Σ买BNB − Σ卖BNB) ÷ Σ买BNB × 100，来自 FA 活动事件环，买点 fire 帧可得、as-of 无前视；环空=null→fail-open 不拦，尾窗全卖=-100 为有证据负值。<=0 表示卖额已≥买额（高位派发压倒承接），正值表示净买入仍占优。",
+  "changeExplanation": "把 base-arms 已定义但未激活的显式激活臂 high_hold_net_buy_negative（tradesNetBuyRatioLongWin 为有限数且 <=0 时命中；缺失/null/非有限 fail-open）追加到 high_hold_retail.policy.factorCheckArmActivate 末位，并同步信号页类别镜像（dumping）；仅 HHR 激活，触发判据/主包/卖侧/其它类型零改动，零新 FA 键；拦高位已被净卖出派发、靠短时反抽触发的买点，放过净买入仍占优的站住票。",
+  "reasoning": "1) 实现与单变量核对：base-arms e31807e0 定义 armHighHoldNetBuyNegative（typeof finite && v<=0；null/缺键 fail-open），G1=1ba5eb4f 仅将该码追加到 high_hold_retail policy 末位；运行时 diff 仅在 point-type-router.js（PT287）与研究脚本，FP146 不变；单测 10/0（含恰线 0 命中、正数放行、非有限 fail-open、门行三元组、拆臂放行），控制臂与处理臂其余策略完全一致。2) 完整性：integrity 四项全 0；top5Miss/bigWinnerMiss/graduationMiss 0（毕业为代理）；top5 五票与 ctl 完全相同、bigWinnerCount 50 与 ctl 相同；非目标类型中 organic/late/rhythm 逐位一致，仅 high_momentum 有 1 笔 spillover（见下）。3) combo 整体：348 回/49.43%/ROI 28.86%/+20.087487B vs ctl 385/47.53%/24.84%/+19.12324B，ΔROI +4.02pt、Δ胜率 +1.90pt、净 +0.964247B、缩量 9.61%、5/5 窗改善、recent +3.61pt 2/2；autoDecision 全部通过。4) 目标类型 HHR 归因：82→70 回（-12）、胜率 56.10→60.00%（+3.90pt）、ROI 24.81→31.16%（+6.35pt）、净额 4.068478→4.36207B（+0.293592B）；近期 26→23 回、胜率 53.85→56.52%、ROI 6.10→9.28%（+3.18pt）、净额 0.317098→0.426842B（+0.109744B）；目标逐窗 ROI 差 w0 +2.03 / w1 +4.36 / w2 +3.27 / w3 +10.49 / w4 +10.61（5/5 窗全正，最大回落 0）；机制「高位站住需净买入承接，最近 100 笔净卖压=派发」与结果一致；静态 DROP 12 回合 -12.23% 全部对应到引擎目标净额提升，无右尾误伤（top5/big 0）。5) 非目标与 spillover：high_momentum_cool_turnover 30→31 回、w2 ROI 24.03→19.76%（-4.27pt）、净 -0.045921B（1 笔、单笔增量约 -22.96% ROI），其余三个非目标类型逐位一致；三项目标净额增量 +0.444181+0.293592+0.272395-0.045921=+0.964247B 与整体逐位吻合。该 spillover 为跨类型再成交机会成本，文件级未定位归属哪一臂，但即使全部计入 HHR，HHR 净额仍 +0.2477B，combo w2 仍 +0.65pt，不影响 5/5 窗与落定结论；建议台账披露并后续用信号 metadata 定位，不需要拆分复验。6) 风险与反证：DROP n=12、近期 DROP 3 回合薄样本；4 张小赢家被误伤合计约 +0.054B（最大 Desk +10.29%）；阈值 0 为自然符号线且有 -0.97~+2.86 的 3.83pt 空档（大赢家 QARC 保护），但未来样本贴线仍需复核；与既有 HHR 生命周期/90s 成交额臂轻度共线但不同键；活动环写点在钱包段，实时两阶段喂食存在既有残差；置换 p=0.001 未全族校准（in-sample 线索）。目标近期 ROI 9.28% 仍低于 15% 目标（但较基线 +3.18pt 且 w0/w1 均改善、win 56.52% 健康）。7) 结论：单变量实现正确、完整性干净、combo 自动门槛全过、目标类型 5/5 窗正向且近期/净额/胜率均改善、零右尾误伤；风险均属薄样本与已披露观察项，不构成拒绝。判 approve_land。",
+  "requiredChanges": [],
+  "evidenceChecked": [
+    "strategy-loop-runs/loop-20261221-0018Z/proposals/P-20261221-hhr-1.json（mechanism/factorMeaning/change/staticEvidence/risks/ab）",
+    "strategy-loop-runs/loop-20261221-0018Z/ab/group-G1.json、g1-ab.json、g1-summary.json、ctl-summary.json、integrity-all.json（overall/recent/perPointType/integrity/top5/bigWinner）",
+    "strategy-loop-runs/loop-20261221-0018Z/skeptic/P-20261221-hhr-1.json（pre_ab 裁决与 4 小赢家/共线/活动环残差 flags）",
+    "git diff e31807e0 1ba5eb4f -- src/market-analysis/point-type-router.js（仅 high_hold_retail policy 末位追加 high_hold_net_buy_negative；PT287/FP146）",
+    "git show e31807e0:src/market-analysis/factor-pre-buy-check.js 与 test/_test_loop0018_base_arms.cjs（armHighHoldNetBuyNegative 真值表/恰线/缺键 fail-open/拆臂 C1/C3）",
+    "team/implement-result-G1-G2-G3.json（G1 单测 10/0、affectedSubset 70/0、fullSuite 失败与 main 基线一致）",
+    "plugins/strategy-loop/config.default.json autoDecision 与 plugins/strategy-loop/scripts/decide.cjs",
+    "逐类型净额对账：+0.444181+0.293592+0.272395-0.045921=+0.964247B（与 group-G1 overall.deltaPnlBnb 一致）"
+  ],
+  "reviewedAt": "2026-12-21T01:56:11Z"
+}

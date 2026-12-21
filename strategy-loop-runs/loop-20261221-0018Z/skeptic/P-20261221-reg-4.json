@@ -1,0 +1,39 @@
+{
+  "schemaVersion": 1,
+  "agent": "loop-onchain-skeptic",
+  "runId": "loop-20261221-0018Z",
+  "stage": "pre_ab",
+  "proposalId": "P-20261221-reg-4",
+  "verdict": "approve_for_ab",
+  "flags": [
+    "thin_sample",
+    "recent_thin_sample",
+    "multiple_testing",
+    "threshold_cliff",
+    "near_big_winner",
+    "collinearity",
+    "other:w0_keep_worse_than_baseline",
+    "other:evidence_gate_rationale_inaccurate_full_factors_at_gate",
+    "other:gate_simplicity_two_condition_warn",
+    "other:recent_drop_winrate_50_weak"
+  ],
+  "summary": "机制可解释（300s 窗有效独立买家实体≤14=买盘集中在少数做市/捆绑实体、缺散户广度承接；bundledEffBuyers300 为既有 FA 键、买点前 as-of）；audit 复核 DROP 12 回合 33.33%/-11.35%/-0.272B、4/4 有命中窗 DROP 全负、近期 6 回合 3 胜 ROI -5.23%、keep 近期 6 回合 +22.14% vs 基线 +8.45%、top5/big 0；2 条件 AND 证据门（bundledEffBuyers300<=14 AND buyCount60s>=1）过门控简单性（warning 2 条件同机制证据门）；允许五窗 A/B。风险：阈值 <=14 距大赢家 我羊你啊(15,+0.447) 仅 1 个买家（<=15 DROP ROI 翻 +4.02%）、近期 DROP 胜率仅 50%、w0 keep 1 回合 -6.29% 低于基线 -5.61%、与 bundledAvgTradeBnb300/lbc 高共线、证据门 fallback 理由对门层全量因子路径不准确——均作观察项。",
+  "factorMeaning": "bundledEffBuyers300（FA 既有键，T236）：买点前 300s 窗（slowDevAvgWinMs）内「有效独立买家实体数」：先按钱包去重（每钱包取窗内链序最早一笔买入），再把同块等额簇（≥2 钱包、0.0001 舍入 ±2% 邻格合并）折算成一个实体，effBuyers = max(nBuyers − bundleWallets.size + bundleEntities, 1)（原料 _slowDevBuyRing 全史买入环，钱包段写点，fire 帧 as-of 可得）。buyCount60s（FA 既有键，T293）：买前 60s 内单笔 ≥尘线 0.0029B 的买入原始笔数（窗内 0 笔=0 有证据零值）。低 effBuyers=独立买方实体少、筹码集中；高值=买方广度厚。",
+  "changeExplanation": "仅在 market_maker_regular_pit.policy.factorCheckArmActivate 末位追加显式激活臂 mm_reg_effective_buyers_thin（主条件 bundledEffBuyers300 <= 14 + 同机制证据门 buyCount60s >= 1；两键任一缺失/null/非有限数 fail-open 不命中），不进常规臂链、不改主包/触发判据/其它类型；零新 FA 键；单测覆盖 bundledAvg 未算回退 1 且 buyCount60s=0 不命中、恰线 14/15、缺键 fail-open、仅 regular 激活、门行三元组；bump FP/PT。拦「300s 有效独立买家过少」的普通做市币买点，放过独立买方实体 >=15 的票。",
+  "reasoning": "支持证据（audit 复核逐位吻合）：market_maker_regular_pit 基线 30 回合 40.00%/ROI 27.16%，近期 12 回合 41.67%/8.45%；bundledEffBuyers300<=14（且 buyCount60s>=1）DROP 12 回合 33.33%/-11.35%/-0.272395B（含小赢 ENERGY +0.058、Labubu +0.022、ZecPad +0.006、AI +0.003），KEEP 18 回合 44.44%/+52.83%/+1.902026B；逐窗 DROP ROI w0 -5.43%(4) / w1 -4.83%(2) / w2 -12.37%(1) / w3 -18.49%(5)（w4 无命中）→ 4/4 有命中窗负；近期 w0+w1 DROP 6 回合 50%/-5.23%/-0.062796B、KEEP 6 回合 33.33%/+22.14%/+0.265625B（vs 基线 12 回合 41.67%/+8.45%，+13.69pt），但 w0 KEEP 仅 1 回合（布拉布拉仙人 -6.29%）低于 w0 基线 -5.61%（-0.68pt），w1 KEEP 5 回合 +27.82% vs 基线 18.49%（+9.33pt）；top5Drop=0、bigWinnerDrop=0（keep 含 FLAPPY 0.519、BOME 0.379、币安火种 0.354、我羊你啊 0.447、中式英语 0.409）；缩量 40.0% 全窗/50.0% 近期（较 reg-1 的 60%/83.3% 温和）。阈值敏感性（audit 复核 30 回合完整分布）：<=10 DROP 2/-9.89%、<=13 DROP 7/-15.20%、<=14 DROP 12/-11.35%、<=15 DROP 14/+4.02%（纳入 我羊你啊 effBuyers=15，+0.447）、<=16 +3.21%、<=18 +18.09% → 线贴大赢家 我羊你啊仅 1 个买家实体，须严格守住 <=14；buyCount60s 全 30 回合最小 14，证据门在静态样本上零差异。门控简单性：assessGateSimplicity 返回 ok=true、severity=warn（conditionCount=2/orCount=1/andCount=1，warning=two_condition_and_verify_same_mechanism_or_evidence_gate）——2 条件 AND ≤ maxConditionsPerArm=2、无 OR 复合、无 legacyComposite；属主条件+证据门允许范围，但须在实现与说明中明确两条件同机制（买家实体广度 + 300s 买入窗非空）不可拆原因。口径核对：①证据门 rationale 校正——提案称「FA buildFactorMap 在 _neededKeys 不含 _BUNDLED_AVG_FACTOR_KEYS 时回退 {effBuyers:1}，须 buyCount60s>=1 防误命中」；实查引擎两条路径（实时 _onFactorsUpdated 的 factorsUpdated 为全量 _buildFactorMap；回测确认触发后 _evaluateBuyPath triggerOnly 重建全量 buildFactorMap；FP 重评 buildFactorMap 全量；_gateLayerEvaluate 传 ctx.fireFactors），门层评估拿到的是全量因子表，full build 下 _needAny(_BUNDLED_AVG_FACTOR_KEYS)=true 会完整计算 _bundledAvgTradeFactors，回退 {effBuyers:1} 只发生在 buildTriggerFactorMap 子集预处理路径（不用于门层）；证据门实际作用仅是排除 300s 空窗时 effBuyers floor=1 的伪低值（buyCount60s>=1 仅保证近 60s 有非尘买，是 300s 窗非空的充分条件但偏保守：只 60–300s 有买而近 60s 无买时 fail-open）。这不影响静态样本也不造成误拦，但提案应更正说明避免执行方误解（可用 bundledAvgTradeBnb300 与 effBuyers 同键族证据门，或保留 buyCount60s 但写清口径）；②共线——与 bundledAvgTradeBnb300（重叠 10/12；该键高侧候选曾因贴大赢家我羊你啊 0.2071/中式英语 0.2104 列 backlog/rejected）及 lbc（10/12）、span 6/12、chg10 4/12；与现有 mm_multi_wallet_bundle/mm_micro_bundle_streak 语义相邻但不同键；③与 reg-1 重叠 10/12（reg-1 是更大的 18 回合集合，二者不可同轮并上）；④置换检验未做（permutationP=null），仅 in-sample 单阈值扫描线索；⑤wallet 段延迟（_slowDevBuyRing 钱包段写点）与既有活链同源，A/B 以引擎五窗为准。结论：机制可解释（独立买方广度衡量承接层）、事前可得、非前视/观察键、4/4 有命中窗 DROP 负且无右尾误伤、缩量相对温和、近期改善由 6 回合 keep 而非单票支撑，approve_for_ab；须在 A/B/ post_ab 重点核 w0 保留子集 -6.29%、我羊你啊邻域（effBuyers=15）与证据门实现单测。",
+  "requiredChanges": [],
+  "evidenceChecked": [
+    "proposals/P-20261221-reg-4.json",
+    "strategy-loop-runs/loop-20261221-0018Z/analysis.json（基线 385 回合/47.53%/ROI 24.84%；perType 全窗+recent；factorScan）",
+    "strategy-loop-runs/loop-20261221-0018Z/audit/audit-0018-w0..w4.jsonl.gz（本地只读逐条复核：exec 385/blocked 5281，逐提案 DROP/KEEP/逐窗/近期/null组/top5/bigWinner/阈值敏感性/sole 反事实）",
+    "plugins/strategy-loop/config.default.json team.gateSimplicity + plugins/strategy-loop/scripts/proposal-store.cjs assessGateSimplicity（逐提案运行）",
+    "audit 复核：regular bundledEffBuyers300 30 回合完整分布/buyCount60s 最小 14/null=0、阈值 8/10/12/13/14/15/16/18 敏感性、DROP/KEEP 名单、与 reg-1 重叠 10/12、w0/w1 分窗",
+    "findings/pointtype-market_maker_regular_pit.json（mm_reg_effective_buyers_thin）",
+    "src/services/FourMemeFactorAggregator.js:7501-7565 _bundledAvgTradeFactors 公式 / :9099-9100 fallback 条件 / :10115-10116 写点；_activityFactors buyCount60s :10066-10069",
+    "src/services/FourMemeFactorAggregator.js:4127-4139 buildTriggerFactorMap 子集路径 vs :4116-4120 buildFactorMap 全量",
+    "src/trading-engine/implementations/BacktestEngine.js:3018-3026 triggerOnly 触发后重建全量 buildFactorMap / :3242 _gateLayerEvaluate 传 fireFactors",
+    "src/trading-engine/core/AbstractTradingEngine.js:2145-2156 evaluateFactorPreBuy 传 trendFactors: ctx.fireFactors；FourMemeWssTradingEngine._onFactorsUpdated 使用 FA 全量 factors",
+    "docs/交易策略改进与Case台账.md T236/T293（键口径）"
+  ],
+  "reviewedAt": "2026-12-21T00:53:54.645Z"
+}

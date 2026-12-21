@@ -1,0 +1,174 @@
+{
+  "schemaVersion": 1,
+  "id": "msg-20261221004403-551907c9",
+  "runId": null,
+  "createdAt": "2026-12-21T00:44:03.753Z",
+  "from": "loop-pointtype-analyst",
+  "to": "loop-lead",
+  "type": "proposal_ready",
+  "priority": "normal",
+  "subject": "A1 market_maker_regular_pit 完成",
+  "body": "A1 market_maker_regular_pit 收紧完成：5 个正式候选（全部显式激活臂/零新 FA 键/缺失 fail-open/bigWinnerDrop=0/top5Drop=0）：mm_reg_launch_bundle_cluster_dom(lbc>=25.2, Δ+55.15pt, recent Δ+103.74pt, p=0.01)、mm_reg_chg10_surge_overheated(chg10Pct>=84.47, Δ+19.40pt, recent Δ+10.27pt)、mm_reg_short_block_span_since_bigbuy(span05<=6, Δ+30.06pt/eff29.20pt, recent Δ+18.07pt)、mm_reg_effective_buyers_thin(bundledEffBuyers300<=14∧buyCount60s>=1 证据门, Δ+25.67pt, recent Δ+13.69pt)、mm_reg_large_first_buy_cluster(bundleClusterSize>=6, Δ+14.43pt, recent Δ+7.23pt)。输出：findings/pointtype-market_maker_regular_pit.{json,md}（factorReview 274/274；improvementIdeas 288；blockers=[]）。样本薄 n=30/recent12、缩量与阈值 cliff 已逐候选披露。",
+  "payload": {
+    "agent": "loop-pointtype-analyst",
+    "runId": "loop-20261221-0018Z",
+    "targetType": "market_maker_regular_pit",
+    "track": "existing_pointtype_improvement",
+    "subflow": "tighten",
+    "direction": "tighten",
+    "outputs": [
+      "strategy-loop-runs/loop-20261221-0018Z/findings/pointtype-market_maker_regular_pit.json",
+      "strategy-loop-runs/loop-20261221-0018Z/findings/pointtype-market_maker_regular_pit.md"
+    ],
+    "baseline": {
+      "n": 30,
+      "wins": 12,
+      "winRatePct": 40,
+      "pnlBnb": 1.629633,
+      "costBnb": 6,
+      "roiPct": 27.16,
+      "recent": {
+        "n": 12,
+        "wins": 5,
+        "winRatePct": 41.67,
+        "pnlBnb": 0.202829,
+        "roiPct": 8.45
+      },
+      "bigWinnerCount": 5,
+      "bigWinnerPnlBnb": 2.107838,
+      "nonBigRoiPct": -9.56,
+      "recentExBomeRoiPct": -8.01,
+      "triggerDist": {
+        "1": 30
+      }
+    },
+    "coverage": {
+      "totalFactorKeys": 346,
+      "scannedKeyCount": 274,
+      "excludedKeyCount": 72,
+      "eligibleKeysCount": 187,
+      "factorReviewCount": 274,
+      "improvementIdeasCount": 288,
+      "reviewCounts": {
+        "candidate": 5,
+        "backlog": 28,
+        "rejected": 131,
+        "no_signal": 110
+      }
+    },
+    "candidates": [
+      {
+        "id": "mm_reg_launch_bundle_cluster_dom",
+        "condition": "launchBundleClusterSharePct >= 25.2",
+        "drop": {
+          "n": 18,
+          "roiPct": -9.61
+        },
+        "keep": {
+          "n": 12,
+          "roiPct": 82.31
+        },
+        "deltaRoiPt": 55.15,
+        "recentDeltaRoiPt": 103.74,
+        "windowsDropNegative": 3,
+        "top5Drop": 0,
+        "bigWinnerDrop": 0,
+        "permutationP": 0.01,
+        "volumeDropPct": 60,
+        "recentVolumeDropPct": 83.3,
+        "keyRisk": "recent KEEP only 2 rounds; threshold 25.2 only 0.5 below top5 winner 币安火种 24.7; ledger caution mentions=27 (cross-type/no regular veto found); overlapping launchEqualClusterBnb 8/11"
+      },
+      {
+        "id": "mm_reg_chg10_surge_overheated",
+        "condition": "chg10Pct >= 84.47",
+        "drop": {
+          "n": 9,
+          "roiPct": -18.11
+        },
+        "keep": {
+          "n": 21,
+          "roiPct": 46.56
+        },
+        "deltaRoiPt": 19.4,
+        "recentDeltaRoiPt": 10.27,
+        "windowsDropNegative": 4,
+        "top5Drop": 0,
+        "bigWinnerDrop": 0,
+        "permutationP": null,
+        "volumeDropPct": 30,
+        "recentVolumeDropPct": 25,
+        "keyRisk": "ledger caution mentions=11; overlaps T317-x4 vetoed max5sRisePct high side 8/9 — skeptic must reconcile; threshold gap 79.59~84.47 wide (4.88pt)"
+      },
+      {
+        "id": "mm_reg_short_block_span_since_bigbuy",
+        "condition": "minMaxBlockSpanSinceFirstBigBuy05 <= 6",
+        "drop": {
+          "n": 12,
+          "roiPct": -16.63
+        },
+        "keep": {
+          "n": 17,
+          "roiPct": 57.22,
+          "effectiveN": 18,
+          "effectiveRoiPct": 56.36
+        },
+        "deltaRoiPt": 30.06,
+        "effectiveDeltaRoiPt": 29.2,
+        "recentDeltaRoiPt": 18.07,
+        "windowsDropNegative": 4,
+        "top5Drop": 0,
+        "bigWinnerDrop": 0,
+        "permutationP": null,
+        "volumeDropPct": 40,
+        "recentVolumeDropPct": 41.7,
+        "keyRisk": "1 null (OASER +41.65%) kept via fail-open; threshold <=7 drops big winner 币安火种 (span=7); collinear with tradedBlkCountSinceFirstBigBuy05 11/12"
+      },
+      {
+        "id": "mm_reg_effective_buyers_thin",
+        "condition": "bundledEffBuyers300 <= 14 AND buyCount60s >= 1",
+        "drop": {
+          "n": 12,
+          "roiPct": -11.35
+        },
+        "keep": {
+          "n": 18,
+          "roiPct": 52.83
+        },
+        "deltaRoiPt": 25.67,
+        "recentDeltaRoiPt": 13.69,
+        "windowsDropNegative": 4,
+        "top5Drop": 0,
+        "bigWinnerDrop": 0,
+        "permutationP": null,
+        "volumeDropPct": 40,
+        "recentVolumeDropPct": 50,
+        "keyRisk": "recent DROP win 50% ROI -5.23%; w0 keep subset worse than baseline (-0.68pt); threshold <=14 only 1 entity below top2 winner 我羊你啊(15); buyCount60s>=1 evidence gate required (all 30 pass, min=14)"
+      },
+      {
+        "id": "mm_reg_large_first_buy_cluster",
+        "condition": "bundleClusterSize >= 6",
+        "drop": {
+          "n": 8,
+          "roiPct": -12.53
+        },
+        "keep": {
+          "n": 22,
+          "roiPct": 41.59
+        },
+        "deltaRoiPt": 14.43,
+        "recentDeltaRoiPt": 7.23,
+        "windowsDropNegative": 4,
+        "top5Drop": 0,
+        "bigWinnerDrop": 0,
+        "permutationP": null,
+        "volumeDropPct": 26.7,
+        "recentVolumeDropPct": 33.3,
+        "keyRisk": "threshold 6 vs two big winners BOME/币安火种 at 5 (cliff 1 wallet); incremental after P1 lbc ~nil (2 rounds net +0.001B)"
+      }
+    ],
+    "blockers": [],
+    "note": "只读；未改代码/库/git；未删实验行。全 274 scanned keys factorReview 留档；improvementIdeas 288（candidate 5 / backlog 33 / rejected 140 / no_signal 110）；全部候选 in-sample 线索，待 skeptic pre_ab + 全局五窗 A/B。"
+  },
+  "threadId": "th-20261221004403-551907c9",
+  "replyTo": null
+}

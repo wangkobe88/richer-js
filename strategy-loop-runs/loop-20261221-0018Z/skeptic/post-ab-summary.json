@@ -1,0 +1,149 @@
+{
+  "schemaVersion": 1,
+  "agent": "loop-onchain-skeptic",
+  "runId": "loop-20261221-0018Z",
+  "stage": "post_ab",
+  "reviewedAt": "2026-12-21T01:56:11Z",
+  "baseline": {
+    "control": "ctl @ e31807e0 (base-arms, PT286/FP146, 4 arms inactive; 行为等价旧基线 PT286/FP144)",
+    "overall": "385 回合 / 胜率 47.53% / ROI 24.84% / 净 +19.12324B / cost 77",
+    "recent": "w0+w1 119 回合 / 胜率 44.54% / ROI 16.30% / 净 +3.878897B",
+    "windows": {
+      "w0": "53 / 41.51% / ROI 2.46%",
+      "w1": "66 / 46.97% / ROI 27.41%",
+      "w2": "82 / 45.12% / ROI 17.51%",
+      "w3": "112 / 55.36% / ROI 40.11%",
+      "w4": "72 / 43.06% / ROI 23.53%"
+    },
+    "baselineParity": "ctl-summary 与旧基线 PT286/FP144（baseline-run 151f4740 / lead/status）整体、逐窗、逐类型逐位一致；integrity-all 四项全 0"
+  },
+  "verdicts": [
+    {
+      "proposalId": "P-20261221-early-1",
+      "groupId": "G1",
+      "targetType": "mm_early_confirm",
+      "verdict": "approve_land",
+      "flags": [
+        "thin_sample",
+        "recent_thin_sample",
+        "multiple_testing",
+        "threshold_cliff",
+        "near_big_winner",
+        "other:null_failopen_group_recent_weak",
+        "other:combo_spillover_opportunity_cost_unallocated_-0.0459B",
+        "other:target_recent_win_rate_still_low_26.09pct",
+        "other:graduation_miss_proxy_only"
+      ],
+      "summary": "G1 combo 通过 autoDecision 全部门槛（整体 348 回/49.43%/ROI 28.86%，+4.02pt/+0.9642B/5-5 窗，recent +3.61pt 2-2，top5/big/毕业 0，完整性全 0）；目标 mm_early_confirm 104→90 回，胜率 42.31→45.56%，ROI 24.56→30.85%（+6.29pt）、净 +0.4442B，近期 ROI -0.12→3.54%（+3.66pt，w0/w1 双正）；单变量原子臂、无前视/无夹带、无右尾误伤，approve_land。"
+    },
+    {
+      "proposalId": "P-20261221-hhr-1",
+      "groupId": "G1",
+      "targetType": "high_hold_retail",
+      "verdict": "approve_land",
+      "flags": [
+        "thin_sample",
+        "recent_thin_sample",
+        "multiple_testing",
+        "other:4_small_positive_misses_+0.054B",
+        "other:mild_collinearity_with_lifetime_count_ratio_arms",
+        "other:wallet_segment_activity_ring_live_residual",
+        "other:combo_spillover_opportunity_cost_unallocated_-0.0459B",
+        "other:target_recent_roi_9.28pct_below_15_target",
+        "other:graduation_miss_proxy_only"
+      ],
+      "summary": "G1 combo 全门槛通过；目标 HHR 82→70 回，胜率 56.10→60.00%（+3.90pt），ROI 24.81→31.16%（+6.35pt）、净 +0.2936B，目标 5/5 窗正，近期 ROI 6.10→9.28%（+3.18pt）；单变量原子臂 tradesNetBuyRatioLongWin<=0、无前视/无夹带、top5/big 0，approve_land。"
+    },
+    {
+      "proposalId": "P-20261221-reg-4",
+      "groupId": "G1",
+      "targetType": "market_maker_regular_pit",
+      "verdict": "approve_land",
+      "flags": [
+        "thin_sample",
+        "recent_thin_sample",
+        "volume_drop",
+        "threshold_cliff",
+        "near_big_winner",
+        "collinearity",
+        "other:w0_keep_worse_than_baseline_-0.68pt_n1",
+        "other:recent_drop_winrate_50_weak",
+        "other:target_recent_win_rate_33.33pct_n6",
+        "other:evidence_gate_rationale_inaccurate_full_factors_at_gate",
+        "other:gate_simplicity_two_condition_warn",
+        "other:combo_spillover_opportunity_cost_unallocated_-0.0459B",
+        "other:graduation_miss_proxy_only"
+      ],
+      "summary": "G1 combo 全门槛通过；目标普通做市币 30→18 回，胜率 40.00→44.44%，ROI 27.16→52.83%（+25.67pt）、净 +0.2724B，近期 ROI 8.45→22.14%（+13.69pt），top5/big 0 且 我羊你啊等大赢家保留；目标子集 w0 -0.68pt(n=1)/w4 无命中，但 combo 5/5 窗改善；2 条件同机制证据门实现/单测正确，approve_land（保留阈值悬崖 <=14~15 与缩量 40% flags）。"
+    },
+    {
+      "proposalId": "P-20261221-early-2",
+      "groupId": "G2",
+      "targetType": "mm_early_confirm",
+      "verdict": "approve_land",
+      "flags": [
+        "thin_sample",
+        "recent_thin_sample",
+        "multiple_testing",
+        "collinearity",
+        "tail_risk",
+        "other:below_autoDecision_minDeltaRoiPt_0.99_lt_1",
+        "other:below_autoDecision_windowsImproved_3of5",
+        "other:below_autoDecision_recentWindowsImproved_1of2",
+        "other:requires_user_tradeoff_decision",
+        "other:small_positive_misses_4_tokens_+0.157B",
+        "other:same_key_shared_arm_threshold_3_to_1_early_only",
+        "other:prior_round_pre_ab_approved_backlogged",
+        "other:risk_text_winner_sum_discrepancy_0.060_vs_0.157B",
+        "other:wallet_segment_live_lag_residual",
+        "other:w2_small_winner_missed_-0.12pt_overall",
+        "other:recent_w1_no_hit_tie_0pt",
+        "other:graduation_miss_proxy_only"
+      ],
+      "summary": "单变量实现干净、完整性全 0：overall 385→374 回，ROI 24.84→25.83%（ΔROI +0.99pt）、净 +0.195B、缩量 2.86%；目标 early 104→93 回，ROI 24.56→28.51%（+3.95pt），近期 ROI -0.12→1.42%（+1.54pt），其他类型逐位一致、top5/big 0、无 spillover。但 ΔROI 0.99<1、改善窗 3/5（w1 持平 0、w2 -0.12）、近期改善 1/2（w1 0）三项 autoDecision 硬门槛不达标——不可自动落定；方向正向、无近期退化，判 approve_land 仅作须 Boss 显式取舍的 hold（严格按门槛则应 reject/hold_for_user）。"
+    },
+    {
+      "proposalId": "P-20261221-hhr-relax-1",
+      "groupId": "G3",
+      "targetType": "high_hold_retail",
+      "verdict": "reject",
+      "flags": [
+        "recent_window_regression",
+        "multiple_testing",
+        "other:overall_roi_regression_-1.70pt",
+        "other:target_type_roi_regression_-5.83pt",
+        "other:target_type_win_rate_regression_-2.07pt",
+        "other:windows_improved_1_of_5_maxDrop_3.27",
+        "other:recent_deltaRoiPt_-0.46_improved_1_of_2_maxDrop_2.53",
+        "other:added_trades_low_quality_42_trades_7.59pct_incremental_roi",
+        "other:recent_target_roi_improved_+2.24pt_but_overall_recent_diluted_-0.46pt",
+        "other:single_token_dependency_SOMA_w0_unverified",
+        "other:static_mean_dilution_19.49_to_15.14_confirmed_by_engine",
+        "other:same_arm_prior_reject_precedent_G-P-20261220-4_different_subclause",
+        "other:graduation_miss_proxy_only"
+      ],
+      "summary": "单变量实现干净（仅 HIGH_HOLD_PEAK_DRY_MIN_ATH_PCT 100→300，FP147/PT286），但五窗 A/B 明确反向：overall 385→427 回，ROI 24.84→23.14%（ΔROI -1.70pt），仅 1/5 窗改善（w0 +2.24；w1 -2.53/w2 -0.02/w3 -2.90/w4 -3.27，maxDrop 3.27>3）；recent ΔROI -0.46pt（1/2，maxDrop 2.53>1.5）；目标 HHR 82→124 回，ROI 24.81→18.98%（-5.83pt）、胜率 56.10→54.03%（-2.07pt），新增 42 笔增量 ROI 约 7.59%。reject。"
+    }
+  ],
+  "decisionNotes": {
+    "g1Combo": "G1 三臂逐类型归因正：early-1 +0.444181B/hhr-1 +0.293592B/reg-4 +0.272395B，非目标仅 high_momentum w2 多 1 笔 -0.045921B（单笔增量约 -22.96% ROI），三项净额合计+spillover = +0.964247B 与整体逐位对账；spillover 未定位具体目标臂，即便全部计入任一目标臂其净额仍为正、combo w2 仍 +0.65pt、5/5 窗不变——逐类型归因足以支持落定，不需要拆分复验；建议台账注明并后续用信号 metadata 定位。",
+    "g2Early2": "autoDecision 硬门槛三项不达标（ΔROI 0.99<1、windows improved 3/5、recent improved 1/2），按 decide.cjs 应 reject；skeptic 依 2026-12-20 审查哲学与 P-20261220-11 先例判 approve_land + requires_user_tradeoff_decision，明确不可 auto-land，须 Boss 取舍（若严格按门槛则作 hold_for_user/land_rejected）。",
+    "g3HhrRelax1": "recent_window_regression + overall/target ROI 与 win rate 同降 + 1/5 窗改善 + 增量交易质量差；与同臂放宽前案（G-P-20261220-4 / GD-P-1，虽为不同子句）同向失败。reject 关闭，建议 backlog 记已否决方向。",
+    "integrity": "G1/G2/G3 全部 integrity errorCount/writeFailCount/gateExceptionCount/buySignalUnmatched = 0；top5Miss/bigWinnerMiss/graduationMiss = 0（graduationMiss 为代理值，已在各 post json 标 flag）。"
+  },
+  "requiredLanding": {
+    "approveLandProposals": [
+      "P-20261221-early-1",
+      "P-20261221-hhr-1",
+      "P-20261221-reg-4"
+    ],
+    "conditionalHoldProposals": [
+      "P-20261221-early-2"
+    ],
+    "rejectedProposals": [
+      "P-20261221-hhr-relax-1"
+    ],
+    "blockers": []
+  },
+  "blockers": []
+}

@@ -1,0 +1,17 @@
+{
+  "schemaVersion": 1,
+  "agent": "loop-backtest-runner",
+  "runId": "loop-20261221-0018Z",
+  "commit": "151f47404a35b17365656f754a92fa6eb6ef8493",
+  "remoteWorktree": "/home/ubuntu/richer-js-loop-0018",
+  "templateId": "b79cff33-fd14-493b-8830-4cfac5e6bb58",
+  "anchor": "2026-12-21T00:00:00Z",
+  "versions": { "pointType": "PT286", "factorPrebuy": "FP144", "sellPointType": "SPT6", "packName": "trading-standard-v1", "packVersion": 175 },
+  "experiments": {
+    "w0": { "id": "6cc24f7b-801c-44cb-a998-426651128a1d" },
+    "w1": { "id": "1194e1cf-3c2f-42ad-bb4f-bb8ac43f0081" },
+    "w2": { "id": "26f5ce13-00c0-4bb4-8f6d-d1b5fc5fec81" },
+    "w3": { "id": "3e2248f0-ccac-4b2b-8831-c98e8e4a8238" },
+    "w4": { "id": "dd3cb34c-5adb-413d-892c-4cdfc98a092d" }
+  }
+}

@@ -1,0 +1,728 @@
+{
+  "schemaVersion": 1,
+  "runId": "loop-20261221-0018Z",
+  "generatedAt": "2026-12-21T01:58:04.923320Z",
+  "scope": "Track A existing pointType improvement",
+  "totalImprovementIdeas": 951,
+  "findings": {
+    "pointtype-mm_early_confirm.json": {
+      "agent": "loop-pointtype-analyst",
+      "type": "mm_early_confirm",
+      "improvementIdeasCount": 321,
+      "candidateCount": 4,
+      "candidates": [
+        {
+          "id": "A1-early-1",
+          "title": "mm_early_confirm 新增显式激活臂 mm_early_post_peak_liq_high：postPeakLiqPct >= 56.8 拒",
+          "type": "gate_arm",
+          "direction": "add_gate_arm",
+          "status": "P-20261221-early-1 (ab_done)"
+        },
+        {
+          "id": "A1-early-2",
+          "title": "mm_early_confirm 新增显式激活臂 mm_early_micro_bundle_single：microBundleBlockStreak >= 1 拒",
+          "type": "gate_arm",
+          "direction": "add_gate_arm",
+          "status": "P-20261221-early-2 (ab_done)"
+        },
+        {
+          "id": "A1-early-3",
+          "title": "mm_early_confirm 新增显式激活臂 mm_early_first_block_share_high：firstBlockBuyAmountSharePct >= 38 拒",
+          "type": "gate_arm",
+          "direction": "add_gate_arm",
+          "status": "backlog/未提案"
+        },
+        {
+          "id": "A1-early-4",
+          "title": "mm_early_confirm 新增显式激活臂 mm_early_block_liq_uniform：blockLiquidityCv <= 0.423 拒",
+          "type": "gate_arm",
+          "direction": "add_gate_arm",
+          "status": "backlog/未提案"
+        }
+      ]
+    },
+    "pointtype-high_hold_retail.json": {
+      "agent": "loop-pointtype-analyst",
+      "type": "high_hold_retail",
+      "improvementIdeasCount": 228,
+      "candidateCount": 5,
+      "candidates": [
+        {
+          "id": "P-20261221-hhr-1",
+          "title": "高点站住新增显式激活臂 high_hold_net_buy_negative（最近100笔主趋势净买比 <= 0 拒）",
+          "type": "gate_arm",
+          "direction": "add_gate_arm",
+          "status": "P-20261221-hhr-1 (ab_done)"
+        },
+        {
+          "id": "P-20261221-hhr-2",
+          "title": "收紧既有显式激活臂 high_hold_ma60_deep_fall：priceMa60SlopePct 阈值 -15 → -9.5（买前1分钟均价跌超9.5%即拒）",
+          "type": "criterion_change",
+          "direction": "criterion_tighten",
+          "status": "backlog/未提案"
+        },
+        {
+          "id": "P-20261221-hhr-3",
+          "title": "高点站住新增显式激活臂 high_hold_slow_rise_leg（上涨腿最大10s桶涨幅占比 <= 34.5 拒）",
+          "type": "gate_arm",
+          "direction": "add_gate_arm",
+          "status": "P-20261221-hhr-3 (skeptic_passed)"
+        },
+        {
+          "id": "P-20261221-hhr-4",
+          "title": "高点站住新增显式激活臂 high_hold_block_dump_history（全史单块最大跌幅 >= 21.5 拒）",
+          "type": "gate_arm",
+          "direction": "add_gate_arm",
+          "status": "backlog/未提案"
+        },
+        {
+          "id": "P-20261221-hhr-5",
+          "title": "高点站住新增显式激活臂 high_hold_recent_holder_inrush（最近4个有成交块持币人数净增 >= 4 拒）",
+          "type": "gate_arm",
+          "direction": "add_gate_arm",
+          "status": "backlog/未提案"
+        }
+      ]
+    },
+    "pointtype-market_maker_regular_pit.json": {
+      "agent": "loop-pointtype-analyst",
+      "type": "market_maker_regular_pit",
+      "improvementIdeasCount": 288,
+      "candidateCount": 5,
+      "candidates": [
+        {
+          "id": "mm_reg_launch_bundle_cluster_dom",
+          "title": "普通做市币新增显式激活臂 mm_reg_launch_bundle_cluster_dom（launchBundleClusterSharePct >= 25.2 拒）",
+          "type": "gate_arm",
+          "direction": "tighten",
+          "status": "P-20261221-reg-1 (skeptic_passed)"
+        },
+        {
+          "id": "mm_reg_chg10_surge_overheated",
+          "title": "普通做市币新增显式激活臂 mm_reg_chg10_surge_overheated（chg10Pct >= 84.47 拒）",
+          "type": "gate_arm",
+          "direction": "tighten",
+          "status": "backlog/未提案"
+        },
+        {
+          "id": "mm_reg_short_block_span_since_bigbuy",
+          "title": "普通做市币新增显式激活臂 mm_reg_short_block_span_since_bigbuy（minMaxBlockSpanSinceFirstBigBuy05 <= 6 拒）",
+          "type": "gate_arm",
+          "direction": "tighten",
+          "status": "backlog/未提案"
+        },
+        {
+          "id": "mm_reg_effective_buyers_thin",
+          "title": "普通做市币新增显式激活臂 mm_reg_effective_buyers_thin（bundledEffBuyers300 <= 14 且 buyCount60s >= 1 证据门 拒）",
+          "type": "gate_arm",
+          "direction": "tighten",
+          "status": "P-20261221-reg-4 (ab_done)"
+        },
+        {
+          "id": "mm_reg_large_first_buy_cluster",
+          "title": "普通做市币新增显式激活臂 mm_reg_large_first_buy_cluster（bundleClusterSize >= 6 拒）",
+          "type": "gate_arm",
+          "direction": "tighten",
+          "status": "backlog/未提案"
+        }
+      ]
+    },
+    "pointtype-injury-mm_early_confirm.json": {
+      "agent": "loop-pointtype-injury-analyst",
+      "type": "mm_early_confirm",
+      "improvementIdeasCount": 50,
+      "candidateCount": 3,
+      "candidates": [
+        {
+          "id": "A2-20261221-1",
+          "title": "共享臂 mm_giant_buy_block 阈值 3 → 3.2 B（仅放行 3.0~3.2 B 边界巨块；全局跨类型）",
+          "type": "criterion_change",
+          "direction": "relax",
+          "status": "backlog/未提案"
+        },
+        {
+          "id": "A2-20261221-2",
+          "title": "mm_early_confirm 原子臂 mm_early_holders_crowded 阈值 24 → 31（诚实持币钱包拥挤线抬到 31）",
+          "type": "criterion_change",
+          "direction": "relax",
+          "status": "P-20261221-early-relax-2 (skeptic_passed)"
+        },
+        {
+          "id": "A2-20261221-3",
+          "title": "mm_early_confirm 原子臂 mm_early_high_ath 增加豁免分支 tokenAgeSec >= 6（早买点已有 ≥6s 成熟度时不再按历史高 ATH 拒）",
+          "type": "criterion_change",
+          "direction": "exempt",
+          "status": "backlog/未提案"
+        }
+      ]
+    },
+    "pointtype-injury-high_hold_retail.json": {
+      "agent": "loop-pointtype-injury-analyst",
+      "type": "high_hold_retail",
+      "improvementIdeasCount": 35,
+      "candidateCount": 3,
+      "candidates": [
+        {
+          "id": "A2-HHR-1",
+          "title": "high_hold_peak_dry 放宽 athVsLaunchPct 阈值 100→300（仅拦 ATH≥300% 的冲高枯竭票；自然空档 259.3–334.8）",
+          "type": "criterion_change",
+          "direction": "relax",
+          "status": "P-20261221-hhr-relax-1 (land_rejected)"
+        },
+        {
+          "id": "A2-HHR-2",
+          "title": "high_hold_thin_roundtrip 放宽 crossWalletExactSellCount 阈值 2→7（自然空档 5–9；仅拦 ≥7 笔跨地址同额配对）",
+          "type": "criterion_change",
+          "direction": "relax",
+          "status": "backlog/未提案"
+        },
+        {
+          "id": "A2-HHR-3",
+          "title": "high_hold_thin_roundtrip 放宽 exactRoundTripSellSharePct 阈值 60→80（自然空档 78.95–81.25；仅拦 ≥80% 近全原数卖回）",
+          "type": "criterion_change",
+          "direction": "relax",
+          "status": "backlog/未提案"
+        }
+      ]
+    },
+    "pointtype-injury-market_maker_regular_pit.json": {
+      "agent": "loop-pointtype-injury-analyst",
+      "type": "market_maker_regular_pit",
+      "improvementIdeasCount": 29,
+      "candidateCount": 2,
+      "candidates": [
+        {
+          "id": "A2-0018-1",
+          "title": "普通做市币门臂 mm_machine_net_buy_heavy 增加豁免分支：bundleClusterSize <= 4 放行",
+          "type": "gate_arm",
+          "direction": "exempt",
+          "status": "backlog/未提案"
+        },
+        {
+          "id": "A2-0018-2",
+          "title": "普通做市币门臂 mm_reg_act15s_overheated 增加豁免分支：maxBlockBuyBnb <= 0.96 放行",
+          "type": "gate_arm",
+          "direction": "exempt",
+          "status": "P-20261221-reg-relax-2 (skeptic_rejected)"
+        }
+      ]
+    }
+  },
+  "proposals": {
+    "P-20261221-early-1": {
+      "status": "ab_done",
+      "targetType": "mm_early_confirm",
+      "type": "gate_arm",
+      "direction": "add_gate_arm",
+      "title": "mm_early_confirm 新增显式激活臂 mm_early_post_peak_liq_high：postPeakLiqPct >= 56.8 拒",
+      "preAb": "approve_for_ab",
+      "postAb": "approve_land",
+      "abSummary": {
+        "overall": {
+          "deltaRoiPt": 4.02,
+          "deltaWinRatePt": 1.9,
+          "deltaPnlBnb": 0.964247,
+          "controlRoiPct": 24.84,
+          "treatmentRoiPct": 28.86,
+          "controlWinRatePct": 47.53,
+          "treatmentWinRatePct": 49.43,
+          "volumeDropPct": 9.61
+        },
+        "recent": {
+          "windowKeys": [
+            "w0",
+            "w1"
+          ],
+          "control": {
+            "n": 119,
+            "wins": 53,
+            "winRatePct": 44.54,
+            "roiPct": 16.3,
+            "pnlBnb": 3.878897,
+            "costBnb": 23.8
+          },
+          "treatment": {
+            "n": 106,
+            "wins": 48,
+            "winRatePct": 45.28,
+            "roiPct": 19.91,
+            "pnlBnb": 4.220996,
+            "costBnb": 21.2
+          },
+          "deltaRoiPt": 3.61,
+          "deltaWinRatePt": 0.74,
+          "improvedWindows": 2,
+          "windowsTotal": 2,
+          "maxWindowRoiDropPt": 0,
+          "windows": [
+            {
+              "key": "w0",
+              "control": {
+                "n": 53,
+                "winRatePct": 41.51,
+                "roiPct": 2.46,
+                "pnlBnb": 0.261214
+              },
+              "treatment": {
+                "n": 44,
+                "winRatePct": 40.91,
+                "roiPct": 5.31,
+                "pnlBnb": 0.467433
+              },
+              "deltaRoiPt": 2.85,
+              "deltaWinRatePt": -0.6
+            },
+            {
+              "key": "w1",
+              "control": {
+                "n": 66,
+                "winRatePct": 46.97,
+                "roiPct": 27.41,
+                "pnlBnb": 3.617683
+              },
+              "treatment": {
+                "n": 62,
+                "winRatePct": 48.39,
+                "roiPct": 30.27,
+                "pnlBnb": 3.753563
+              },
+              "deltaRoiPt": 2.86,
+              "deltaWinRatePt": 1.42
+            }
+          ]
+        },
+        "improvedWindows": 5,
+        "maxWindowRoiDropPt": 0,
+        "top5Miss": 0,
+        "bigWinnerMiss": 0,
+        "graduationMiss": 0,
+        "integrity": {
+          "errorCount": 0,
+          "writeFailCount": 0,
+          "gateExceptionCount": 0,
+          "buySignalUnmatched": 0
+        }
+      }
+    },
+    "P-20261221-early-2": {
+      "status": "ab_done",
+      "targetType": "mm_early_confirm",
+      "type": "gate_arm",
+      "direction": "add_gate_arm",
+      "title": "mm_early_confirm 新增显式激活臂 mm_early_micro_bundle_single：microBundleBlockStreak >= 1 拒",
+      "preAb": "approve_for_ab",
+      "postAb": "approve_land",
+      "abSummary": {
+        "overall": {
+          "deltaRoiPt": 0.99,
+          "deltaWinRatePt": 0.33,
+          "deltaPnlBnb": 0.195,
+          "controlRoiPct": 24.84,
+          "treatmentRoiPct": 25.83,
+          "controlWinRatePct": 47.53,
+          "treatmentWinRatePct": 47.86,
+          "volumeDropPct": 2.86
+        },
+        "recent": {
+          "windowKeys": [
+            "w0",
+            "w1"
+          ],
+          "control": {
+            "n": 119,
+            "wins": 53,
+            "winRatePct": 44.54,
+            "roiPct": 16.3,
+            "pnlBnb": 3.878897,
+            "costBnb": 23.8
+          },
+          "treatment": {
+            "n": 117,
+            "wins": 53,
+            "winRatePct": 45.3,
+            "roiPct": 16.91,
+            "pnlBnb": 3.956596,
+            "costBnb": 23.4
+          },
+          "deltaRoiPt": 0.61,
+          "deltaWinRatePt": 0.76,
+          "improvedWindows": 1,
+          "windowsTotal": 2,
+          "maxWindowRoiDropPt": 0,
+          "windows": [
+            {
+              "key": "w0",
+              "control": {
+                "n": 53,
+                "winRatePct": 41.51,
+                "roiPct": 2.46,
+                "pnlBnb": 0.261214
+              },
+              "treatment": {
+                "n": 51,
+                "winRatePct": 43.14,
+                "roiPct": 3.32,
+                "pnlBnb": 0.338913
+              },
+              "deltaRoiPt": 0.86,
+              "deltaWinRatePt": 1.63
+            },
+            {
+              "key": "w1",
+              "control": {
+                "n": 66,
+                "winRatePct": 46.97,
+                "roiPct": 27.41,
+                "pnlBnb": 3.617683
+              },
+              "treatment": {
+                "n": 66,
+                "winRatePct": 46.97,
+                "roiPct": 27.41,
+                "pnlBnb": 3.617683
+              },
+              "deltaRoiPt": 0,
+              "deltaWinRatePt": 0
+            }
+          ]
+        },
+        "improvedWindows": 3,
+        "maxWindowRoiDropPt": 0.12,
+        "top5Miss": 0,
+        "bigWinnerMiss": 0,
+        "graduationMiss": 0,
+        "integrity": {
+          "errorCount": 0,
+          "writeFailCount": 0,
+          "gateExceptionCount": 0,
+          "buySignalUnmatched": 0
+        }
+      }
+    },
+    "P-20261221-early-relax-2": {
+      "status": "skeptic_passed",
+      "targetType": "mm_early_confirm",
+      "type": "criterion_change",
+      "direction": "relax",
+      "title": "mm_early_confirm 原子臂 mm_early_holders_crowded 阈值 24 → 31（诚实持币钱包拥挤线抬到 31）",
+      "preAb": "approve_for_ab",
+      "postAb": null,
+      "abSummary": null
+    },
+    "P-20261221-hhr-1": {
+      "status": "ab_done",
+      "targetType": "high_hold_retail",
+      "type": "gate_arm",
+      "direction": "add_gate_arm",
+      "title": "高点站住新增显式激活臂 high_hold_net_buy_negative（最近100笔主趋势净买比 <= 0 拒）",
+      "preAb": "approve_for_ab",
+      "postAb": "approve_land",
+      "abSummary": {
+        "overall": {
+          "deltaRoiPt": 4.02,
+          "deltaWinRatePt": 1.9,
+          "deltaPnlBnb": 0.964247,
+          "controlRoiPct": 24.84,
+          "treatmentRoiPct": 28.86,
+          "controlWinRatePct": 47.53,
+          "treatmentWinRatePct": 49.43,
+          "volumeDropPct": 9.61
+        },
+        "recent": {
+          "windowKeys": [
+            "w0",
+            "w1"
+          ],
+          "control": {
+            "n": 119,
+            "wins": 53,
+            "winRatePct": 44.54,
+            "roiPct": 16.3,
+            "pnlBnb": 3.878897,
+            "costBnb": 23.8
+          },
+          "treatment": {
+            "n": 106,
+            "wins": 48,
+            "winRatePct": 45.28,
+            "roiPct": 19.91,
+            "pnlBnb": 4.220996,
+            "costBnb": 21.2
+          },
+          "deltaRoiPt": 3.61,
+          "deltaWinRatePt": 0.74,
+          "improvedWindows": 2,
+          "windowsTotal": 2,
+          "maxWindowRoiDropPt": 0,
+          "windows": [
+            {
+              "key": "w0",
+              "control": {
+                "n": 53,
+                "winRatePct": 41.51,
+                "roiPct": 2.46,
+                "pnlBnb": 0.261214
+              },
+              "treatment": {
+                "n": 44,
+                "winRatePct": 40.91,
+                "roiPct": 5.31,
+                "pnlBnb": 0.467433
+              },
+              "deltaRoiPt": 2.85,
+              "deltaWinRatePt": -0.6
+            },
+            {
+              "key": "w1",
+              "control": {
+                "n": 66,
+                "winRatePct": 46.97,
+                "roiPct": 27.41,
+                "pnlBnb": 3.617683
+              },
+              "treatment": {
+                "n": 62,
+                "winRatePct": 48.39,
+                "roiPct": 30.27,
+                "pnlBnb": 3.753563
+              },
+              "deltaRoiPt": 2.86,
+              "deltaWinRatePt": 1.42
+            }
+          ]
+        },
+        "improvedWindows": 5,
+        "maxWindowRoiDropPt": 0,
+        "top5Miss": 0,
+        "bigWinnerMiss": 0,
+        "graduationMiss": 0,
+        "integrity": {
+          "errorCount": 0,
+          "writeFailCount": 0,
+          "gateExceptionCount": 0,
+          "buySignalUnmatched": 0
+        }
+      }
+    },
+    "P-20261221-hhr-3": {
+      "status": "skeptic_passed",
+      "targetType": "high_hold_retail",
+      "type": "gate_arm",
+      "direction": "add_gate_arm",
+      "title": "高点站住新增显式激活臂 high_hold_slow_rise_leg（上涨腿最大10s桶涨幅占比 <= 34.5 拒）",
+      "preAb": "approve_for_ab",
+      "postAb": null,
+      "abSummary": null
+    },
+    "P-20261221-hhr-relax-1": {
+      "status": "land_rejected",
+      "targetType": "high_hold_retail",
+      "type": "criterion_change",
+      "direction": "relax",
+      "title": "high_hold_peak_dry 放宽 athVsLaunchPct 阈值 100→300（仅拦 ATH≥300% 的冲高枯竭票；自然空档 259.3–334.8）",
+      "preAb": "approve_for_ab",
+      "postAb": "reject",
+      "abSummary": {
+        "overall": {
+          "deltaRoiPt": -1.7,
+          "deltaWinRatePt": 0.25,
+          "deltaPnlBnb": 0.637902,
+          "controlRoiPct": 24.84,
+          "treatmentRoiPct": 23.14,
+          "controlWinRatePct": 47.53,
+          "treatmentWinRatePct": 47.78,
+          "volumeDropPct": -10.91
+        },
+        "recent": {
+          "windowKeys": [
+            "w0",
+            "w1"
+          ],
+          "control": {
+            "n": 119,
+            "wins": 53,
+            "winRatePct": 44.54,
+            "roiPct": 16.3,
+            "pnlBnb": 3.878897,
+            "costBnb": 23.8
+          },
+          "treatment": {
+            "n": 134,
+            "wins": 62,
+            "winRatePct": 46.27,
+            "roiPct": 15.84,
+            "pnlBnb": 4.245764,
+            "costBnb": 26.8
+          },
+          "deltaRoiPt": -0.46,
+          "deltaWinRatePt": 1.73,
+          "improvedWindows": 1,
+          "windowsTotal": 2,
+          "maxWindowRoiDropPt": 2.53,
+          "windows": [
+            {
+              "key": "w0",
+              "control": {
+                "n": 53,
+                "winRatePct": 41.51,
+                "roiPct": 2.46,
+                "pnlBnb": 0.261214
+              },
+              "treatment": {
+                "n": 60,
+                "winRatePct": 45,
+                "roiPct": 4.7,
+                "pnlBnb": 0.563929
+              },
+              "deltaRoiPt": 2.24,
+              "deltaWinRatePt": 3.49
+            },
+            {
+              "key": "w1",
+              "control": {
+                "n": 66,
+                "winRatePct": 46.97,
+                "roiPct": 27.41,
+                "pnlBnb": 3.617683
+              },
+              "treatment": {
+                "n": 74,
+                "winRatePct": 47.3,
+                "roiPct": 24.88,
+                "pnlBnb": 3.681835
+              },
+              "deltaRoiPt": -2.53,
+              "deltaWinRatePt": 0.33
+            }
+          ]
+        },
+        "improvedWindows": 1,
+        "maxWindowRoiDropPt": 3.27,
+        "top5Miss": 0,
+        "bigWinnerMiss": 0,
+        "graduationMiss": 0,
+        "integrity": {
+          "errorCount": 0,
+          "writeFailCount": 0,
+          "gateExceptionCount": 0,
+          "buySignalUnmatched": 0
+        }
+      }
+    },
+    "P-20261221-reg-1": {
+      "status": "skeptic_passed",
+      "targetType": "market_maker_regular_pit",
+      "type": "gate_arm",
+      "direction": "tighten",
+      "title": "普通做市币新增显式激活臂 mm_reg_launch_bundle_cluster_dom（launchBundleClusterSharePct >= 25.2 拒）",
+      "preAb": "approve_for_ab",
+      "postAb": null,
+      "abSummary": null
+    },
+    "P-20261221-reg-4": {
+      "status": "ab_done",
+      "targetType": "market_maker_regular_pit",
+      "type": "gate_arm",
+      "direction": "tighten",
+      "title": "普通做市币新增显式激活臂 mm_reg_effective_buyers_thin（bundledEffBuyers300 <= 14 且 buyCount60s >= 1 证据门 拒）",
+      "preAb": "approve_for_ab",
+      "postAb": "approve_land",
+      "abSummary": {
+        "overall": {
+          "deltaRoiPt": 4.02,
+          "deltaWinRatePt": 1.9,
+          "deltaPnlBnb": 0.964247,
+          "controlRoiPct": 24.84,
+          "treatmentRoiPct": 28.86,
+          "controlWinRatePct": 47.53,
+          "treatmentWinRatePct": 49.43,
+          "volumeDropPct": 9.61
+        },
+        "recent": {
+          "windowKeys": [
+            "w0",
+            "w1"
+          ],
+          "control": {
+            "n": 119,
+            "wins": 53,
+            "winRatePct": 44.54,
+            "roiPct": 16.3,
+            "pnlBnb": 3.878897,
+            "costBnb": 23.8
+          },
+          "treatment": {
+            "n": 106,
+            "wins": 48,
+            "winRatePct": 45.28,
+            "roiPct": 19.91,
+            "pnlBnb": 4.220996,
+            "costBnb": 21.2
+          },
+          "deltaRoiPt": 3.61,
+          "deltaWinRatePt": 0.74,
+          "improvedWindows": 2,
+          "windowsTotal": 2,
+          "maxWindowRoiDropPt": 0,
+          "windows": [
+            {
+              "key": "w0",
+              "control": {
+                "n": 53,
+                "winRatePct": 41.51,
+                "roiPct": 2.46,
+                "pnlBnb": 0.261214
+              },
+              "treatment": {
+                "n": 44,
+                "winRatePct": 40.91,
+                "roiPct": 5.31,
+                "pnlBnb": 0.467433
+              },
+              "deltaRoiPt": 2.85,
+              "deltaWinRatePt": -0.6
+            },
+            {
+              "key": "w1",
+              "control": {
+                "n": 66,
+                "winRatePct": 46.97,
+                "roiPct": 27.41,
+                "pnlBnb": 3.617683
+              },
+              "treatment": {
+                "n": 62,
+                "winRatePct": 48.39,
+                "roiPct": 30.27,
+                "pnlBnb": 3.753563
+              },
+              "deltaRoiPt": 2.86,
+              "deltaWinRatePt": 1.42
+            }
+          ]
+        },
+        "improvedWindows": 5,
+        "maxWindowRoiDropPt": 0,
+        "top5Miss": 0,
+        "bigWinnerMiss": 0,
+        "graduationMiss": 0,
+        "integrity": {
+          "errorCount": 0,
+          "writeFailCount": 0,
+          "gateExceptionCount": 0,
+          "buySignalUnmatched": 0
+        }
+      }
+    },
+    "P-20261221-reg-relax-2": {
+      "status": "skeptic_rejected",
+      "targetType": "market_maker_regular_pit",
+      "type": "gate_arm",
+      "direction": "exempt",
+      "title": "普通做市币门臂 mm_reg_act15s_overheated 增加豁免分支：maxBlockBuyBnb <= 0.96 放行",
+      "preAb": "revise",
+      "postAb": null,
+      "abSummary": null
+    }
+  }
+}

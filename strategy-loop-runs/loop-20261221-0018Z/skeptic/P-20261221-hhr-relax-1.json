@@ -1,0 +1,35 @@
+{
+  "schemaVersion": 1,
+  "agent": "loop-onchain-skeptic",
+  "runId": "loop-20261221-0018Z",
+  "stage": "pre_ab",
+  "proposalId": "P-20261221-hhr-relax-1",
+  "verdict": "approve_for_ab",
+  "flags": [
+    "multiple_testing",
+    "other:recent_w1_negative",
+    "other:single_token_dependency_SOMA_w0",
+    "other:mean_dilution_19.49_to_15.14",
+    "other:existing_3_condition_arm_threshold_only",
+    "other:ex_top2_token_margin_thin_+0.1419B",
+    "other:anti_cheat_check_in_ab",
+    "other:no_permutation"
+  ],
+  "summary": "机制可解释（「冲高后流动性缩水」需真正显著冲高，athVsLaunchPct>=300% 才配称冲高；100–300% 是高位承接/整理形态）；单阈值改 HIGH_HOLD_PEAK_DRY_MIN_ATH_PCT 100→300、落自然空档 259.29–334.8、零新 FA 键、不改触发腿；audit 复核 sole 56 条中释放 51 条/42 票（ret300 均值 +8.15%、胜率 52.94%、hyp +0.8317B、ex-top2 token +0.1419B、4/5 窗正），仍拦 ath>=334.8 的 5 条全亏（均值 −21.29%）；全池反事实 combined 82→133 回合 hyp 3.196→4.028B、胜率 48.78→50.38% 但均值 19.49→15.14% 稀释；允许 A/B，w1 −0.095B/SOMA 单票驱动/稀释/anti-cheat 复核为观察项。",
+  "factorMeaning": "athVsLaunchPct（FA 既有键，T213）：历史最高可靠价相对发行价地板（floorLaunchPriceBnb）的涨幅 %（100=2×发行价，300=4×发行价；fire 帧 as-of 严格≤fire，无前视、零新键）。postPeakLiqPct：峰后各成交秒成交额中位 ÷ 峰值秒 ×100（<=8 峰后流动性缩水）；relTrades60s：买点前 60s 可靠成交笔数（<=25 近期稀疏）。arms 中三键缺失/非有限数（含 postPeakLiqPct null=峰值就在此刻）→ fail-open 不命中。",
+  "changeExplanation": "仅改 factor-pre-buy-check.js 阈值常量 HIGH_HOLD_PEAK_DRY_MIN_ATH_PCT 100→300（手写 condition 文案/单测镜像同步）；既有显式激活臂 high_hold_peak_dry 从 postPeakLiqPct<=8 ∧ athVsLaunchPct>=100 ∧ relTrades60s<=25 放宽为 athVsLaunchPct>=300，其余两条件不动；不改 policy 激活清单、不改主包触发腿 P27/其它类型、零新 FA 键、无 DDL。净效果：放行 ath 100–300%（含 100 含 259.29）的 sole 被拦信号 51 条/42 票，仍拦 ath>=334.8% 的 5 条 extreme 枯竭票；524 条 multi 信号仍被其它臂拦截。",
+  "reasoning": "支持证据（audit 复核逐位吻合）：HHR 全池 2389 信号/2307 被拦/82 成交（基线 56.10%/24.81%，近期 26 回合 53.85%/6.10%）；high_hold_peak_dry sole 56 条（满足 postPeakLiqPct<=8 ∧ relTrades60s<=25），ath 分布 [100,300) 51 条、【300,334.8) 1 条 334.8、【>334.8】4 条（442.7/652.18/833.89/855.29）；释放 51 条/42 票：mean ret300 +8.15%、median +2.84%、胜率 52.94%、hyp +0.8317B、mean max600 42.01%、max600>=100 4 条、worst min600 −52.53%、ex-top1 sig +0.5789B / ex-top2 sig +0.346B / ex-top2 token +0.1419B（SOMA 0.486、BurnBall 0.204 两票）；逐窗 hyp300 w0 +0.4892 / w1 −0.0952 / w2 +0.1314 / w3 +0.2413 / w4 +0.065 → 4/5 窗正；仍拦 5 条全亏（mean ret300 −21.29%、win 0/5，ath 均在 334.8~855.29）。全池反事实（2389 HHR 信号）：executed 82 静态均值 19.49%/win 48.78% + released 51 → combined 133 回合 均值 15.14%（稀释 −4.35pt）/ median 0.4% / win 50.38%（+1.60pt）/ hyp 4.0279B（vs 3.1961B，+0.8317B）；combined ex-top2 token hyp 1.9906B / mean 7.60% / win 49.62%；combined 逐窗 w1 mean −1.49%（w0 +9.82%、w2 +10.32%、w3 +8.54%、w4 +39.99%）；combinedRecent 43 信号 hyp 0.3919B / mean 4.56% / win 51.16%。阈值选在自然空档 259.29~334.8（取 300，距两端 40.7/34.8），全空档内等价。机制核对：peak_dry 定位=冲高后流动性缩水，原 ath>=100 仅要求 2× 发行价，与「冲高」定义不匹配且把 100–300% 高位站住承接票误杀；T317 续七立法时静态/四对象池命中 114 票 ROI +1.4%——但当前新五窗 sole 复核释放组 static 正。台账核对：G-P-20261220-4 / GD-P-1 否决的是 postPeakLiqPct 8→5 / 8→4（不同子句/不同机制，未重提）；T400 NEW4 HHR 分析记录 athVsLaunchPct>=200 为正向桶（24 票 54% +1.499B），与放宽方向一致；T432 P4 等其它 HHR 臂不受影响。门控简单性：提案 change.condition 为单阈值 atom（assessGateSimplicity ok conditionCount=1）；被改臂本身是既有 3 条件 AND 旧臂（非新增复合臂、仅改一阈值，不违反「不得新增 legacy 复合门」红线，但须坦诚这是既有 3 条件臂，非新原子臂）。风险披露：①w1 负 —— 释放 9 条 w1 信号 mean −5.29% / hyp −0.0952B；w0 正主要靠 SOMA 两信号（ret300 126.4/116.5，hyp 合计 +0.486B ≈ w0 +0.489 的 99%）；②稀释 —— combined 静态均值 19.49→15.14%，放行带自身均值 8.15% 低于基线；ex-top2 token 仅 +0.1419B，剔除 SOMA/BurnBall 后边际薄；③anti-cheat —— HHR policy cheatCheck=skip，被拦池未经过作弊门筛查，A/B 须检查释放票里是否有 wash/pump_dump 类坏票（audit 无 token_profiles 类别字段，需 post_ab/A-B 抽票复核）；④未做置换/多重检验（proposal 无 p 值），静态 hyp300 亦非引擎真实卖腿 ROI（HHR 靠卖腿组合，须引擎五窗验证真实退出与右尾）；⑤同 pointType 的 A2-HHR-2/3（thin_roundtrip 两互斥备选）不得与本提案合并同一处理臂，只应择一；与 hhr-1（收紧方向）同点类型也不得合并，须各自独立 A/B。结论：机制可解释、事前可得、非前视/非观察键、无大赢家误伤（释放组含小赢及 4 条 max600≥100% 但非 top5 基线大赢家）、全池反事实正且坏票/稀释已披露，按 2026-12-20 哲学 approve_for_ab，作本轮 A2 优先候选。",
+  "requiredChanges": [],
+  "evidenceChecked": [
+    "proposals/P-20261221-hhr-relax-1.json",
+    "strategy-loop-runs/loop-20261221-0018Z/analysis.json（基线 385 回合/47.53%/ROI 24.84%；perType 全窗+recent；factorScan）",
+    "strategy-loop-runs/loop-20261221-0018Z/audit/audit-0018-w0..w4.jsonl.gz（本地只读逐条复核：exec 385/blocked 5281，逐提案 DROP/KEEP/逐窗/近期/null组/top5/bigWinner/阈值敏感性/sole 反事实）",
+    "plugins/strategy-loop/config.default.json team.gateSimplicity + plugins/strategy-loop/scripts/proposal-store.cjs assessGateSimplicity（逐提案运行）",
+    "audit 复核：HHR blocked 2307 中 sole high_hold_peak_dry=56，ath 分桶与完整 sole 值列表；释放 51（100<=ath<300）ret300/max600/min600/逐窗/ex-top 统计；仍拦 5 全亏；逐窗 hyp 复核",
+    "findings/pointtype-injury-high_hold_retail.json（A2-HHR-1 / gateInjuryReview high_hold_peak_dry 段 / ledgerCheck）",
+    "src/market-analysis/factor-pre-buy-check.js:1521-1543 HIGH_HOLD_PEAK_DRY 常量与 armHighHoldPeakDry 实现 / :3021 门行文案",
+    "src/services/FourMemeFactorAggregator.js:8334-8336 athVsLaunchPct 写点 / :10225 postPeakLiqPct / :695-717 postPeakLiqPctOf",
+    "docs/交易策略改进与Case台账.md T317 续七（8880 行）、T400 NEW4 HHR 宽口径（9872/9887 行）、G-P-20261220-4 / GD-P-1 否决（13252 行）"
+  ],
+  "reviewedAt": "2026-12-21T00:53:54.645Z"
+}

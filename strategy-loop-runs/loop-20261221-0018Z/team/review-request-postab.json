@@ -1,0 +1,27 @@
+{
+  "runId": "loop-20261221-0018Z",
+  "runDir": "/Users/nobody1/Desktop/Codes/richer-js/strategy-loop-runs/loop-20261221-0018Z",
+  "stage": "post_ab",
+  "role": "loop-onchain-skeptic",
+  "proposals": [
+    "strategy-loop-runs/loop-20261221-0018Z/proposals/P-20261221-early-1.json",
+    "strategy-loop-runs/loop-20261221-0018Z/proposals/P-20261221-early-2.json",
+    "strategy-loop-runs/loop-20261221-0018Z/proposals/P-20261221-hhr-1.json",
+    "strategy-loop-runs/loop-20261221-0018Z/proposals/P-20261221-hhr-relax-1.json",
+    "strategy-loop-runs/loop-20261221-0018Z/proposals/P-20261221-reg-4.json"
+  ],
+  "abFiles": [
+    "strategy-loop-runs/loop-20261221-0018Z/ab/group-G1.json",
+    "strategy-loop-runs/loop-20261221-0018Z/ab/group-G2.json",
+    "strategy-loop-runs/loop-20261221-0018Z/ab/group-G3.json"
+  ],
+  "abSummaryFiles": [
+    "strategy-loop-runs/loop-20261221-0018Z/ab/ctl-summary.json",
+    "strategy-loop-runs/loop-20261221-0018Z/ab/g1-summary.json",
+    "strategy-loop-runs/loop-20261221-0018Z/ab/g2-summary.json",
+    "strategy-loop-runs/loop-20261221-0018Z/ab/g3-summary.json"
+  ],
+  "integrity": "ERROR/WRITE_FAIL/GATE_EXC=0、buySignalUnmatched=0(对账全0)、ctl 与基线逐位一致",
+  "outputsDir": "strategy-loop-runs/loop-20261221-0018Z/skeptic",
+  "note": "post_ab 终审：逐提案按五窗 A/B（近期优先）+ 机制/风险/自动决策门槛给 approve_land|reject|revise。G1 为 early-1+hhr-1+reg-4 combo，需按 pointType 归因并核验非目标类型；G2 early-2 单臂；G3 hhr-relax-1 单臂。"
+}

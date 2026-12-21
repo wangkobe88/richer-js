@@ -1,0 +1,43 @@
+{
+  "schemaVersion": 1,
+  "agent": "loop-onchain-skeptic",
+  "runId": "loop-20261221-0018Z",
+  "stage": "post_ab",
+  "proposalId": "P-20261221-early-2",
+  "verdict": "approve_land",
+  "flags": [
+    "thin_sample",
+    "recent_thin_sample",
+    "multiple_testing",
+    "collinearity",
+    "tail_risk",
+    "other:below_autoDecision_minDeltaRoiPt_0.99_lt_1",
+    "other:below_autoDecision_windowsImproved_3of5",
+    "other:below_autoDecision_recentWindowsImproved_1of2",
+    "other:requires_user_tradeoff_decision",
+    "other:small_positive_misses_4_tokens_+0.157B",
+    "other:same_key_shared_arm_threshold_3_to_1_early_only",
+    "other:prior_round_pre_ab_approved_backlogged",
+    "other:risk_text_winner_sum_discrepancy_0.060_vs_0.157B",
+    "other:wallet_segment_live_lag_residual",
+    "other:w2_small_winner_missed_-0.12pt_overall",
+    "other:recent_w1_no_hit_tie_0pt",
+    "other:graduation_miss_proxy_only"
+  ],
+  "summary": "单变量 A/B 实现正确、完整性全 0：overall 385→374 回、胜率 47.53→47.86%、ROI 24.84→25.83%（ΔROI +0.99pt）、净 +0.195B、缩量 2.86%；目标 mm_early_confirm 104→93 回、胜率 42.31→43.01%、ROI 24.56→28.51%（+3.95pt）、近期 ROI -0.12→1.42%（+1.54pt），其他类型逐位一致、top5/big/毕业 0、无 spillover。但未达 autoDecision 三项硬门槛：ΔROI 0.99<1、改善窗 3/5（w1 持平 0、w2 -0.12pt）、近期改善 1/2（w1 0）——按规程不可自动落定；数据方向正向且无近期退化，approve_land 仅作为「须 Boss 显式取舍的 hold」，若严格按 autoDecision 则作 reject/hold_for_user，Lead 不得 auto-land。",
+  "factorMeaning": "microBundleBlockStreak 是 FA 既有键：块号严格相邻（bn+1）的「小额多钱包捆绑块」最长连续数；小额多钱包块=同一区块内买入钱包数（wallet=sender||trader）≥6 且该块每钱包买入额中位 ≤0.08 BNB（FA 常量 MICRO_BUNDLE_LINES）。≥1 表示买点前出现过批量钱包脚本小额扫单块（哪怕仅 1 块），0=从未出现；键缺失/非有限数 fail-open。指数完全由买点前 tick 的块级钱包数与人均买额算出，fire 帧现成、无前视。",
+  "changeExplanation": "把 base-arms 已定义但未激活的显式激活臂 mm_early_micro_bundle_single（单条件 microBundleBlockStreak>=1，缺失/null/非有限 fail-open）末位追加到 mm_early_confirm.policy.factorCheckArmActivate；既有共享臂 mm_micro_bundle_streak（>=3）原样不动，其它类型零影响；不改触发判据/主包/卖侧，零新 FA 键；只对早买类型把单块小额多钱包脚本扫单票拒掉，放过无此类块的票。",
+  "reasoning": "1) 实现与单变量核对：对照 base-arms e31807e0（PT286/FP146，4 条显式臂均未激活），G2=6674cb49 为其直接子提交；运行时 diff 仅 point-type-router.js（PT287，向 mm_early_confirm.policy 末位追加 mm_early_micro_bundle_single）与研究脚本清单同步，FP146 不变；arm 定义在 base-arms（finite && v>=1；缺键/null fail-open）。单测 _test_loop0018_base_arms 10/0（A2 仅 early 激活该臂、B3 恰线 1/0 与 fail-open、C1/C2/C3 门行三元组/拆臂放行/非目标类型不激活），affectedSubset 70/0，全量失败集与 main 基线一致。无夹带。2) 完整性：integrity errorCount/writeFailCount/gateExceptionCount/buySignalUnmatched 全 0；top5Miss/bigWinnerMiss/graduationMiss 0（毕业代理）；top5 五票与 ctl 完全相同、bigWinnerCount 50 不变。非目标 6 类型（organic/hhr/late/regular/high_momentum/rhythm）perPointType 逐位一致，无 spillover。3) 整体与近期：ctl 385 回/47.53%/ROI 24.84%/+19.12324B/cost 77；G2 374 回/47.86%/ROI 25.83%/+19.31824B/cost 74.8；ΔROI +0.99pt、Δ胜率 +0.33pt、净 +0.195B、缩量 2.86%。逐窗整体 ROI：w0 2.46→3.32%（+0.86）、w1 27.41→27.41%（0）、w2 17.51→17.39%（-0.12）、w3 40.11→42.91%（+2.80）、w4 23.53→24.62%（+1.09）→ improvedWindows=3/5、maxWindowRoiDropPt=0.12。recent(w0/w1) 119→117 回、胜率 44.54→45.30%、ROI 16.30→16.91%（+0.61pt）、improvedWindows=1/2（w0 +0.86、w1 0）、maxRecentDrop=0。4) 目标类型归因：mm_early_confirm 104→93 回（-11）、胜率 42.31→43.01%（+0.70pt）、ROI 24.56→28.51%（+3.95pt）、净额 5.108083→5.303083B（+0.195B）；近期 27→25 回、胜率 25.93→28.00%、ROI -0.12→1.42%（+1.54pt）、净额 -0.006725→0.070974B（+0.077699B）；目标逐窗 ROI：w0 -5.94→-3.87（+2.07）、w1 7.15→7.15（0，w1 无命中）、w2 4.86→3.35（-1.51，误拦 1 个 +27.51% 小赢）、w3 55.85→67.04（+11.19）、w4 9.49→12.18（+2.69）。静态 DROP 11 回 -8.86%/-0.195B 与引擎净额 +0.195B 逐位吻合，说明 arm 按预期拦掉 11 个脚本小额捆绑弱回合；top5/big 0。5) autoDecision 门槛逐项：integrity 0 通过；mechanism/type 通过；treatment ROI 25.83%≥15 通过；Δ胜率 +0.33≥0 通过；maxWindowRoiDrop 0.12≤3、maxRecentDrop 0≤1.5、缩量 2.86%≤50、top5/毕业 0 通过。未通过三项：delta_roi_positive 0.99<1；windows_improved 3<4（w1 持平、w2 -0.12）；recent_windows_improved 1<2（w1 持平）。按 decide.cjs 这三项均在 hardRejectNames，自动决策输出 reject；按 2026-12-20 审议哲学及上一轮 P-11 先例（ΔROI<1pt 但 overall/recent 正、无误伤右尾），可判 approve_land 但必须标 requires_user_tradeoff_decision、不可 auto-land，由 Boss 决定是否接受该边际增益（若 Boss 严格执行门槛，应记 hold_for_user/land_rejected，不得落定）。6) 风险与反证：薄样本——DROP n=11、近期 DROP 仅 2 回合（全在 w0，w1 无命中），近期结论极薄；被拦 11 回合含 4 张正收益小票（PQB/Qverix/Chainwheel/Moose），合计小赢约 +0.157B（pre_ab 已更正提案文案 +0.060B 笔误），存在误伤；与共享臂 mm_micro_bundle_streak>=3 同键，本臂实质为早买专属把阈值 3→1（共享臂不变），后续若调共享臂需联动复核；候选级置换 p≈0.035 未做全族校准，属 in-sample 线索；microBundleBlockStreak 原料写点在钱包段，实时两阶段喂食首帧存在既有滞后残差；w2 误拦 1 个正收益票导致该窗整体 -0.12pt。7) 结论：实现正确、单变量干净、无前视/无观察键、机制可解释、整体与目标 ROI/净额/近期方向一致且无误伤右尾，未见需 revise 的口径/实现错误（故非 revise）；但幅度边际（+0.99pt）且三项 autoDecision 硬门槛不达标，不能自动落定。判 approve_land 并显式要求 Boss 取舍（equivalently hold_for_user），否则按门槛应 reject。建议若 Boss 接受，上线后重点观察 4 张被误伤小赢家类型与 w1 类无命中窗。",
+  "requiredChanges": [],
+  "evidenceChecked": [
+    "strategy-loop-runs/loop-20261221-0018Z/proposals/P-20261221-early-2.json（mechanism/factorMeaning/change/staticEvidence/risks/ab）",
+    "strategy-loop-runs/loop-20261221-0018Z/ab/group-G2.json、g2-ab.json、g2-summary.json、ctl-summary.json、integrity-all.json（overall/windows/recent/perPointType/integrity）",
+    "strategy-loop-runs/loop-20261221-0018Z/skeptic/P-20261221-early-2.json（pre_ab 裁决、小赢家合计更正、钱包段残差）",
+    "git log/show e31807e0 / 6674cb49（父 e31807e0；仅 point-type-router.js + 研究脚本；PT287/FP146）",
+    "git show e31807e0:src/market-analysis/factor-pre-buy-check.js（armMmEarlyMicroBundleSingle）与 test/_test_loop0018_base_arms.cjs（G2 A2/B3/C1/C2/C3 断言）",
+    "team/implement-result-G1-G2-G3.json（G2 单测 10/0、affectedSubset 70/0、fullSuite 与 main 基线一致）",
+    "plugins/strategy-loop/config.default.json autoDecision（minDeltaRoiPt=1、minWindowsImproved=4、minRecentWindowsImproved=2）与 plugins/strategy-loop/scripts/decide.cjs（hardRejectNames）",
+    "strategy-loop-runs/loop-20261220-1355Z/skeptic/P-20261220-11-post.json（requires_user_tradeoff_decision 先例）"
+  ],
+  "reviewedAt": "2026-12-21T01:56:11Z"
+}

@@ -123,6 +123,20 @@
 |---|---|---|---|---|---|---|
 | 2026-12-21 | 用户裁定「先行为等价拆分为 6 条独立臂」 | P-20261220-7（拆分） | mm_early_confirm | 删除 legacy 6-OR `mm_early_bad_entry_quality`，替换为 6 条独立显式激活臂：`mm_early_wave_crowd`(launchFirstWaveWallets>=14) / `mm_early_first_block_pump`(firstBlockRiseFromLaunchPct>=71.84) / `mm_early_weak_momentum`(earlyReturn<=32.45) / `mm_early_never_dipped_floor`(launchMinVsFloorPct>=59.83) / `mm_early_low_block_net_buy`(blkNetBuyRatioPct<=15.56) / `mm_early_holders_crowded`(holdersExDust>=24) | **已完成（行为等价拆分；PT286/FP144；主包 v175 零改动；实盘仍跑 PT285/FP143 旧代码，行为等价）** | `_test_loop1355_base_arms` 穷举对拍 8/8；76 项相关单测 + 5 套 plugin 测试全绿；台账 T433 续二 |
 
+## 2026-12-21 · loop-20261221-0018Z（Track A 已有 pointType 优化；新五窗锚 2026-12-21T00:00Z；PT286/FP144 基线 385回合/47.53%/ROI24.84%）
+
+| 日期 | runId | proposalId | 类型 | 目标类型 | 改进点/结论 | 状态 | 证据 |
+|---|---|---|---|---|---|---|---|
+| 2026-12-21 | loop-20261221-0018Z | P-20261221-early-1 | gate_arm | mm_early_confirm | 新臂 `mm_early_post_peak_liq_high`（postPeakLiqPct>=56.8）；G1 combo | **post_ab approve_land（待 Boss 落定；G1 1ba5eb4f/PT287/FP146）** | G1 348/49.43%/ROI28.86%（+4.02pt，5/5窗，recent+3.61pt）；目标 early 104→90/ROI 24.56→30.85%；`ab/group-G1.json` |
+| 2026-12-21 | loop-20261221-0018Z | P-20261221-hhr-1 | gate_arm | high_hold_retail | 新臂 `high_hold_net_buy_negative`（tradesNetBuyRatioLongWin<=0）；G1 combo | **post_ab approve_land（待 Boss 落定）** | 目标 HHR 82→70/ROI 24.81→31.16%/净+0.2936B/recent 6.10→9.28%；`ab/group-G1.json` |
+| 2026-12-21 | loop-20261221-0018Z | P-20261221-reg-4 | gate_arm | market_maker_regular_pit | 新臂 `mm_reg_effective_buyers_thin`（bundledEffBuyers300<=14 AND buyCount60s>=1）；G1 combo | **post_ab approve_land（待 Boss 落定；缩量40%/阈值风险披露）** | 目标 regular 30→18/ROI 27.16→52.83%/净+0.2724B/recent 8.45→22.14%；`ab/group-G1.json` |
+| 2026-12-21 | loop-20261221-0018Z | P-20261221-early-2 | gate_arm | mm_early_confirm | 新臂 `mm_early_micro_bundle_single`（microBundleBlockStreak>=1）；G2 single | **post_ab approve_land + requires_user_tradeoff_decision（不可自动落定；ΔROI 0.99<1、3/5窗、recent 1/2）** | G2 374/47.86%/ROI25.83%（+0.99pt），目标 early +3.95pt；`ab/group-G2.json` |
+| 2026-12-21 | loop-20261221-0018Z | P-20261221-hhr-relax-1 | criterion_change | high_hold_retail | 放宽 `high_hold_peak_dry` ATH 100→300（Track A2） | **land_rejected（post_ab reject；整体 −1.70pt/1-5窗/recent −0.46pt/量增10.91%；文件留档）** | `ab/group-G3.json`、`proposals/P-20261221-hhr-relax-1.json` |
+| 2026-12-21 | loop-20261221-0018Z | P-20261221-reg-1 | gate_arm | market_maker_regular_pit | 新臂 `mm_reg_launch_bundle_cluster_dom`（launchBundleClusterSharePct>=25.2） | 观察/backlog（pre_ab approve_for_ab；本轮未 A/B） | `findings/pointtype-market_maker_regular_pit.json` |
+| 2026-12-21 | loop-20261221-0018Z | P-20261221-hhr-3 | gate_arm | high_hold_retail | 新臂 `high_hold_slow_rise_leg`（riseConcentrationPct<=34.5） | 观察/backlog（pre_ab approve_for_ab；本轮未 A/B） | `findings/pointtype-high_hold_retail.json` |
+| 2026-12-21 | loop-20261221-0018Z | P-20261221-early-relax-2 | criterion_change | mm_early_confirm | 放宽 `mm_early_holders_crowded` holdersExDust 24→31（Track A2） | 观察/backlog（pre_ab approve_for_ab；本轮未 A/B） | `findings/pointtype-injury-mm_early_confirm.json` |
+| 2026-12-21 | loop-20261221-0018Z | P-20261221-reg-relax-2 | gate_arm | market_maker_regular_pit | regular `mm_reg_act15s_overheated` 豁免 maxBlockBuyBnb<=0.96（Track A2） | revise（pre_ab：null 语义矛盾/阈值密集/坏票反例） | `skeptic/P-20261221-reg-relax-2.json` |
+
 ## 门控简单原则（2026-12-21 用户裁定）
 
 - 新门必须原子化：单因子单阈值（1 条件）优先；最多主条件+同机制证据门 2 条件；禁止多条件 OR 复合臂/一条臂多个独立理由；多个独立条件拆成多条独立显式激活臂（可单独开关/拆除）。

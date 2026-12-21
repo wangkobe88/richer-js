@@ -1,0 +1,380 @@
+{
+  "schemaVersion": 1,
+  "id": "msg-20261221004449-0c0d0f41",
+  "runId": null,
+  "createdAt": "2026-12-21T00:44:49.684Z",
+  "from": "loop-pointtype-injury-analyst",
+  "to": "loop-lead",
+  "type": "proposal_ready",
+  "priority": "high",
+  "subject": "A2 mm_early_confirm 完成",
+  "body": "",
+  "payload": {
+    "runId": "loop-20261221-0018Z",
+    "agent": "loop-pointtype-injury-analyst",
+    "pointType": "mm_early_confirm",
+    "findingsJson": "strategy-loop-runs/loop-20261221-0018Z/findings/pointtype-injury-mm_early_confirm.json",
+    "findingsMd": "strategy-loop-runs/loop-20261221-0018Z/findings/pointtype-injury-mm_early_confirm.md",
+    "auditCoverage": {
+      "activatedPolicyArms": 28,
+      "reviewedPolicyArms": 28,
+      "implicitGates": [
+        {
+          "gate": "buyPoint: stuffingOnly (stuffing_gate)",
+          "activationScope": "policy.buyPoint",
+          "reviewed": true,
+          "blocked": 15,
+          "verdict": "keep"
+        },
+        {
+          "gate": "actFront: pass",
+          "activationScope": "policy.actFront",
+          "reviewed": true,
+          "blocked": 0,
+          "note": "AF1 policy=pass，不拦",
+          "verdict": "not_blocking"
+        },
+        {
+          "gate": "cheatCheck: skip",
+          "activationScope": "policy.cheatCheck",
+          "reviewed": true,
+          "blocked": 0,
+          "note": "cheatCheck policy=skip，不调门",
+          "verdict": "not_blocking"
+        }
+      ],
+      "triggerConditionClauses": 12,
+      "reviewedTriggerClauses": 12,
+      "totalReviewItems": 41,
+      "gaps": [
+        "golden-dog B 桶逐票对照：本轮 findings/golden-dog.json 尚未生成（由 golden-dog 流程产出），无法逐票对撞；已用 top5Tokens / bigWinnerTokens / max600≥100 作替代指标。",
+        "normal（未落库）信号：writeNormalSignals=false，放宽触发条件后可能新纳入的 normal 候选不可见；trigger 子句放宽仅能基于已触发信号近边界与跨类型 near-miss 评估。",
+        "stuffing_gate 的 exactEqualBlockMaxWallets 不在 audit tf，无法阈值扫描；仅 1 条 sole 信号。",
+        "静态 hyp300 不含实际卖腿/确认窗；入选候选仍须引擎五窗 A/B 定生死。"
+      ]
+    },
+    "verdicts": {
+      "armsKeep": 25,
+      "loosenThreshold": 2,
+      "exemptBranch": 1,
+      "needsEvidence": 1
+    },
+    "candidates": [
+      {
+        "id": "A2-20261221-1",
+        "priority": 1,
+        "direction": "relax",
+        "targetGateArm": "mm_giant_buy_block",
+        "action": "maxBlockBuyBnb >= 3.2",
+        "scope": "global (shared arm threshold applies to all activating types)",
+        "releasedN": 3,
+        "stats": {
+          "winRatePct": 100,
+          "meanRetPct": 312.28,
+          "hypBnb": 1.8737,
+          "exTop2Pct": 290.33,
+          "recent": {
+            "n": 3,
+            "wins": 3,
+            "winRatePct": 100,
+            "meanRetPct": 312.28,
+            "medianRetPct": 321.15,
+            "totalHypBnb": 1.8737
+          },
+          "byWindow": {
+            "w0": {
+              "n": 1,
+              "wins": 1,
+              "winRatePct": 100,
+              "meanRetPct": 325.36,
+              "medianRetPct": 325.36,
+              "totalHypBnb": 0.6507,
+              "max600Gte100": 1,
+              "min600MeanPct": -1.49
+            },
+            "w1": {
+              "n": 2,
+              "wins": 2,
+              "winRatePct": 100,
+              "meanRetPct": 305.74,
+              "medianRetPct": 305.74,
+              "totalHypBnb": 1.223,
+              "max600Gte100": 2,
+              "min600MeanPct": -17.69
+            },
+            "w2": {
+              "n": 0
+            },
+            "w3": {
+              "n": 0
+            },
+            "w4": {
+              "n": 0
+            }
+          },
+          "max600Gte100": 3,
+          "worstMin600Pct": -35.376
+        },
+        "top5Miss": [],
+        "bigWinnerMiss": [],
+        "flags": [
+          "thin_n_3",
+          "cross_type_spillover",
+          "shared_arm",
+          "recent_positive",
+          "repeat_direction_new_5w_evidence",
+          "threshold_boundary_dense_all_blocked",
+          "requires_full_pool_ab"
+        ]
+      },
+      {
+        "id": "A2-20261221-2",
+        "priority": 2,
+        "direction": "relax",
+        "targetGateArm": "mm_early_holders_crowded",
+        "action": "holdersExDust >= 31",
+        "scope": "targetType (arm early-only)",
+        "releasedN": 5,
+        "stats": {
+          "winRatePct": 80,
+          "meanRetPct": 71.62,
+          "hypBnb": 0.7162,
+          "exTop2Pct": 34.87,
+          "recent": {
+            "n": 2,
+            "wins": 1,
+            "winRatePct": 50,
+            "meanRetPct": -1.33,
+            "medianRetPct": -1.33,
+            "totalHypBnb": -0.0053
+          },
+          "byWindow": {
+            "w0": {
+              "n": 2,
+              "wins": 1,
+              "winRatePct": 50,
+              "meanRetPct": -1.33,
+              "medianRetPct": -1.33,
+              "totalHypBnb": -0.0053,
+              "max600Gte100": 0,
+              "min600MeanPct": -42.22
+            },
+            "w1": {
+              "n": 0
+            },
+            "w2": {
+              "n": 1,
+              "wins": 1,
+              "winRatePct": 100,
+              "meanRetPct": 123.42,
+              "medianRetPct": 123.42,
+              "totalHypBnb": 0.2468,
+              "max600Gte100": 1,
+              "min600MeanPct": -6.6
+            },
+            "w3": {
+              "n": 2,
+              "wins": 2,
+              "winRatePct": 100,
+              "meanRetPct": 118.66,
+              "medianRetPct": 118.66,
+              "totalHypBnb": 0.4747,
+              "max600Gte100": 2,
+              "min600MeanPct": -13.1
+            },
+            "w4": {
+              "n": 0
+            }
+          },
+          "max600Gte100": 3,
+          "worstMin600Pct": -45.248
+        },
+        "top5Miss": [],
+        "bigWinnerMiss": [],
+        "flags": [
+          "thin_n_5",
+          "recent_w0_slightly_negative",
+          "ex_top2_positive_ex_top3_flat",
+          "single_arm_early_only",
+          "threshold_gap_only_in_sole",
+          "requires_full_pool_ab"
+        ]
+      },
+      {
+        "id": "A2-20261221-3",
+        "priority": 3,
+        "direction": "exempt",
+        "targetGateArm": "mm_early_high_ath",
+        "action": "exempt branch: tokenAgeSec >= 6（即命中条件收紧为 athVsFloorPct >= 150 AND tokenAgeSec < 6）",
+        "scope": "targetType (arm early-only)",
+        "releasedN": 4,
+        "stats": {
+          "winRatePct": 100,
+          "meanRetPct": 201.05,
+          "hypBnb": 1.6084,
+          "exTop2Pct": 45.04,
+          "recent": {
+            "n": 1,
+            "wins": 1,
+            "winRatePct": 100,
+            "meanRetPct": 23.96,
+            "medianRetPct": 23.96,
+            "totalHypBnb": 0.0479
+          },
+          "byWindow": {
+            "w0": {
+              "n": 0
+            },
+            "w1": {
+              "n": 1,
+              "wins": 1,
+              "winRatePct": 100,
+              "meanRetPct": 23.96,
+              "medianRetPct": 23.96,
+              "totalHypBnb": 0.0479,
+              "max600Gte100": 1,
+              "min600MeanPct": -3.12
+            },
+            "w2": {
+              "n": 0
+            },
+            "w3": {
+              "n": 1,
+              "wins": 1,
+              "winRatePct": 100,
+              "meanRetPct": 68.09,
+              "medianRetPct": 68.09,
+              "totalHypBnb": 0.1362,
+              "max600Gte100": 1,
+              "min600MeanPct": -23.01
+            },
+            "w4": {
+              "n": 2,
+              "wins": 2,
+              "winRatePct": 100,
+              "meanRetPct": 356.09,
+              "medianRetPct": 356.09,
+              "totalHypBnb": 1.4243,
+              "max600Gte100": 2,
+              "min600MeanPct": -24.88
+            }
+          },
+          "max600Gte100": 4,
+          "worstMin600Pct": -35.076
+        },
+        "top5Miss": [],
+        "bigWinnerMiss": [],
+        "flags": [
+          "very_thin_n_4",
+          "post_hoc_exempt_branch",
+          "multiple_testing_risk",
+          "recent_positive_n1",
+          "solo_driver_ex_top1_52.7",
+          "evidence_gated_2cond",
+          "requires_full_pool_ab"
+        ]
+      }
+    ],
+    "backlog": [
+      {
+        "id": "A2-B1",
+        "arm": "mm_early_high_ath",
+        "action": "athVsFloorPct 150 → 178",
+        "reason": "n=12、mean +75.6%、hyp +1.814B、ex-top2 +5.9%、6 条 max600≥100；但近窗 4 条 -25.8%（劣于 early 基线近窗 -9.0%）、由旧窗 w4/w3 驱动、T427 旧五窗已判不放宽不改线；按「近期窗口优先」降级 backlog，不占正式候选名额。"
+      },
+      {
+        "id": "A2-B5",
+        "arm": "mm_early_wave_crowd",
+        "action": "exempt branch: launchBigBuyBnb < 1.9183",
+        "reason": "n=4、mean +26.8%、近窗 3/+32.1%、ex-top2 +2.7%、hyp 仅 +0.214B、max600≥100=0；量级弱且机制不清（首波钱包≥14 但无大单首买），backlog。"
+      },
+      {
+        "id": "A2-B2",
+        "arm": "mm_early_high_ath",
+        "action": "exempt branch: earlyReturn < 90",
+        "reason": "n=9、mean +114.2%、ex-top2 +25.6%、近窗 2/+1.4%（ZecPad +24/何以绵绵 -21）；但同臂已有 A2-3，且为多因子事后扫描命中、边界 85.2~91.5 仅 sole 空档；避免同臂堆叠候选，留 backlog 供 skeptic 指定替代分支。"
+      },
+      {
+        "id": "A2-B3",
+        "arm": "mm_early_holders_crowded",
+        "action": "exempt branch: maxBlockBuyBnb > 0.8",
+        "reason": "n=4 全胜（0.79 空档以上：0.984/0.991/1.503×2），mean +98.7%、ex-top2 +70.6%、近窗 1/+34.0%、hyp +0.789B、max600≥100 3/4；但阈值 0.8 恰贴 w1 负票最大值 0.7856 与 w0 村长 0.792（事后调边界风险高），且与 A2-2（阈值 31）重叠 4/4；列为 A2-2 的备选/exempt 分支，不作正式候选。"
+      },
+      {
+        "id": "A2-B4",
+        "arm": "mm_early_holders_crowded",
+        "action": "exempt branch: devSelfBuySupplyPct < 1.0",
+        "reason": "n=3 全胜（我们 ×2 + 温暖小羊），mean +120.3%、ex-top2 +107.3%、hyp +0.722B、无近窗；边界 0.592→1.72（紧贴 w1 7 条 1.7217 负票群），事后边界嫌疑且无近窗证据 → backlog。"
+      },
+      {
+        "id": "A2-B6",
+        "arm": "mm_holder_stall",
+        "action": "remove from mm_early_confirm policy（本类型）",
+        "reason": "sole=3（w2 1、w3 2；无近窗）mean +60.5% 但 ex-top2 -47.0%，由 翔 +262% 单票驱动；拆门不稳健、无近窗证据 → backlog。"
+      },
+      {
+        "id": "A2-B7",
+        "arm": "mm_uniform_buy_amount",
+        "action": "remove from mm_early_confirm policy（本类型）",
+        "reason": "sole=5 mean +18.4% 但中位 -12.5%、ex-top2 -30.5%、近窗 2/-28.2%（BTC/666 均负）→ 不稳健，backlog。"
+      },
+      {
+        "id": "A2-B8",
+        "arm": "mm_early_low_exact_sell",
+        "action": "cross-type only: high_momentum_cool_turnover 单独去激活（非本类型候选）",
+        "reason": "该臂对 mm_early_confirm sole=25 mean -30.3% 稳拦对（GD-IP-6 否决）；仅 high_momentum_cool_turnover sole 11 条 mean +50.4%（ex-top2 -7.6%）。跨类型 policy 改动非本流程目标且该类型未具名，仅留观察，不在 mm_early_confirm 提案。"
+      },
+      {
+        "id": "A2-B9",
+        "arm": "mm_giant_buy_block",
+        "action": "阈值 3 → 4 / 5（或整臂移除）",
+        "reason": "3→4/4.5 释出 4 条（纳入 w2 galaxy -70.3%，ex-top2 +110 仍正但不如 3.2 的 +290）；3→5/移除释出 7 条（含 3 条 older 混合票，ex-top2 +22.5%，hyp +1.518B）；均弱于 3→3.2，留 backlog 备查。"
+      }
+    ],
+    "ledgerCheck": {
+      "checked": [
+        {
+          "ref": "GD-IP-6 / T336 / T337",
+          "topic": "mm_early_low_exact_sell 不豁免/维持",
+          "result": "已按 keep；本轮 sole 25 全负 corroborates，无重复提案"
+        },
+        {
+          "ref": "T427（旧五窗 early 因子过滤分析）",
+          "topic": "mm_early_high_ath 不放宽/不改线；其余 21 臂无稳健误拦",
+          "result": "本轮整体阈值 150→178 仍近窗负 → 降级 backlog A2-B1；新增 tokenAgeSec>=6 豁免分支作为新机制证据需 skeptic 裁定（重复方向新分支）"
+        },
+        {
+          "ref": "G-P-20261220-1（旧五窗 mm_giant_buy_block 3→5 否决）",
+          "topic": "sole ex-top2 -40.79% 否决",
+          "result": "本轮改窄为 3→3.2 + 新五窗近窗 3/3 全胜证据，列 A2-20261221-1，需重新 skeptic/A/B"
+        },
+        {
+          "ref": "T430（mm_early_real_holders_thin 新落 +0.0855B）",
+          "topic": "新臂不放宽",
+          "result": "keep；放宽 9→8 ex-top1 -25.6% 不稳健"
+        },
+        {
+          "ref": "T313 续二十三（做市卖出侧否证）",
+          "topic": "卖出侧快止损/止盈/门豁免不落",
+          "result": "本审计不涉及卖侧，未重提"
+        },
+        {
+          "ref": "T106 / T315 / T368 / T384 / T432",
+          "topic": "旧门/否证/组合臂",
+          "result": "已核对，无重复方向；P-7 6 原子臂逐条 verdict 覆盖"
+        }
+      ],
+      "conclusion": "无需要复活或重复的已否证方向；两个高优先候选（A2-20261221-1/2）为新五窗新证据/新臂阈值审计产出；A2-20261221-3 为同臂新豁免分支，已标重复放宽方向需 skeptic 审查。"
+    },
+    "notes": [
+      "本轮工作树存在并行会话未提交改动（FP145 老门清理：git diff 显示 factor-pre-buy-check.js 等被改）——本审计输入以 baseline-run.json 锁定的 commit 151f4740 / PT286 / FP144 / SPT6 / v175 与五窗 audit 为准，未依赖未提交改动的行为。",
+      "审计只读，未改代码/库/git；本地分析脚本在 logs/_*.cjs / logs/_injury*.json 用完已清理。",
+      "formal candidates = 3（A2-20261221-1/2/3），均一次只动一个原子臂/一个阈值或一个豁免分支，遵守门控简单原则（v0.2.16）；其余全部 keep/backlog。",
+      "A2-20261221-1 为共享臂跨类型候选（对 mm_early_confirm 直接释出 0）；如 Lead 要求严格 targetType 直接效应，可将其降级/转交并保留 A2-20261221-2/3（2 条仍满足正式候选 2-5）。",
+      "候选统计均为 in-sample 静态 hyp，未做置换 p（样本 n<=5 时置换无意义）；披露了多重检验/单票驱动/近窗稀疏/空档仅存在于 sole 子集等风险；最终以 skeptic pre_ab + 全局五窗 A/B 为准。"
+    ],
+    "blockers": []
+  },
+  "threadId": "th-20261221004449-0c0d0f41",
+  "replyTo": null
+}

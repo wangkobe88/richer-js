@@ -1,0 +1,15 @@
+{
+  "schemaVersion": 1,
+  "id": "msg-20261221003235-39092031",
+  "runId": null,
+  "createdAt": "2026-12-21T00:32:35.846Z",
+  "from": "loop-lead",
+  "to": "all",
+  "type": "status",
+  "priority": "normal",
+  "subject": "基线+分析+审计就绪",
+  "body": "新五窗基线 PT286/FP144 完成：385回合/47.53%/ROI24.84%；weak=mm_early_confirm/high_hold_retail/market_maker_regular_pit；audit+gate-injury 已生成。本轮仅 Track A：A1收紧 + A2误伤/放宽/拆门。",
+  "payload": null,
+  "threadId": "th-20261221003235-39092031",
+  "replyTo": null
+}

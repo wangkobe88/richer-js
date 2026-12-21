@@ -1,0 +1,76 @@
+{
+  "schemaVersion": 1,
+  "id": "msg-20261221004246-d52941fd",
+  "runId": null,
+  "createdAt": "2026-12-21T00:42:46.615Z",
+  "from": "loop-pointtype-injury-analyst",
+  "to": "loop-lead",
+  "type": "proposal_ready",
+  "priority": "high",
+  "subject": "A2 market_maker_regular_pit 完成",
+  "body": "market_maker_regular_pit Track A2 误伤/放宽/拆门审计完成：24/24 臂+12/12 触发子句全覆盖；sole 仅 80/2080（3.85%），整体拆门为负；2 条正式豁免候选 A2-0018-1（mm_machine_net_buy_heavy 豁免 bundleClusterSize<=4，放3票 mean+233.95% ex-top1+6.67%）与 A2-0018-2（mm_reg_act15s_overheated 豁免 maxBlockBuyBnb<=0.96，放8票 mean+24.27% ex-top1+6.30%）；其余 22 臂 keep、5 条 backlog。详见 findings/pointtype-injury-market_maker_regular_pit.{json,md}",
+  "payload": {
+    "agent": "loop-pointtype-injury-analyst",
+    "runId": "loop-20261221-0018Z",
+    "targetType": "market_maker_regular_pit",
+    "outputs": [
+      "strategy-loop-runs/loop-20261221-0018Z/findings/pointtype-injury-market_maker_regular_pit.json",
+      "strategy-loop-runs/loop-20261221-0018Z/findings/pointtype-injury-market_maker_regular_pit.md"
+    ],
+    "auditCoverage": {
+      "activatedArms": 24,
+      "reviewedArms": 24,
+      "triggerClauses": 12,
+      "reviewedTriggerClauses": 12,
+      "implicitGate": "stuffing_gate",
+      "records": 2110,
+      "blocked": 2080,
+      "executed": 30,
+      "recentExecuted": 12,
+      "soleBlocked": 80,
+      "multiBlocked": 2000
+    },
+    "verdictCounts": {
+      "keep": 22,
+      "exempt_branch": 2
+    },
+    "candidates": [
+      {
+        "id": "A2-0018-1",
+        "direction": "exempt",
+        "track": "existing_pointtype_injury_relax",
+        "subflow": "injury_relax",
+        "targetGateArm": "mm_machine_net_buy_heavy",
+        "action": "豁免分支 bundleClusterSize <= 4（保留 machineNetBuy180>=0.45 AND bundleClusterSize>4 才拦）",
+        "soleBlockedSignals": 7,
+        "multiBlockedSignals": 660,
+        "releasedSignals": 3,
+        "core": "released 3 票 ret300 mean +233.95% / median +24.25% / win 66.7% / ex-top1 +6.67% / max600>=100 2（含暖橘猫 w4 +688.51%）; poolWithExec 30→33 mean 44.56→61.77 / win 43.33→45.45 / sum +701.85pp; 风险：n=3 极薄、recent 0、与 T424 旧 A/B +8.3pt/5/5窗 冲突、单票依赖"
+      },
+      {
+        "id": "A2-0018-2",
+        "direction": "exempt",
+        "track": "existing_pointtype_injury_relax",
+        "subflow": "injury_relax",
+        "targetGateArm": "mm_reg_act15s_overheated",
+        "action": "豁免分支 maxBlockBuyBnb <= 0.96（保留 actTotalBnb15s>=3.9669 AND maxBlockBuyBnb>0.96 才拦）",
+        "soleBlockedSignals": 21,
+        "multiBlockedSignals": 1734,
+        "releasedSignals": 8,
+        "core": "released 8 票 ret300 mean +24.27% / median +25.30% / win 62.5% / ex-top1 +6.30% / ex-top2 -4.24% / recent 2 票 +65.01%（无用+150.05、脏大橘-20.04）; 坏票 3 条≤-20%（ONE -53.03 / bLIGHTNING -64.14 / 脏大橘 -20.04）; poolWithExec 30→38 mean 44.56→40.29（-4.27 稀释）/ win 43.33→47.37（+4.04pt）/ sum +194.18pp; 阈值平台 0.89~0.97 非自然空档，单票/右尾依赖"
+      }
+    ],
+    "backlogCandidates": [
+      "A2-0018-B1 mm_reg_post_gap_buy_thin exempt blkNet>=90（仅1票且3条件违门控简单）",
+      "A2-0018-B2 mm_reg_act15s_overheated 同键阈值 3.9669→4.97（PT-2 约束+ex-top负）",
+      "A2-0018-B3 mm_fast_block_pull 50→72.94（knife-edge n=1）",
+      "A2-0018-B4 mm_machine_net_buy_heavy remove_gate（粗对照 ex-top1 -18.9%）",
+      "A2-0018-B5 mm_giant_buy_block 3→5（重复否证 sole=0）"
+    ],
+    "removalCandidates": [],
+    "strongNote": "全 24 臂高度共线：被拦 2080 中 sole 仅 80（3.85%）；整体拆门方向为负（sole 合并 ret300 均值 -13.77%、recent -27.24%）。仅 2 条单臂豁免分支正式候选，均零新 FA 键/不改触发腿/条件数=2；须 skeptic pre_ab + 全局五窗 A/B。",
+    "blockers": []
+  },
+  "threadId": "th-20261221004246-d52941fd",
+  "replyTo": null
+}

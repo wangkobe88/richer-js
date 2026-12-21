@@ -1,0 +1,39 @@
+{
+  "schemaVersion": 1,
+  "agent": "loop-onchain-skeptic",
+  "runId": "loop-20261221-0018Z",
+  "stage": "post_ab",
+  "proposalId": "P-20261221-reg-4",
+  "verdict": "approve_land",
+  "flags": [
+    "thin_sample",
+    "recent_thin_sample",
+    "volume_drop",
+    "threshold_cliff",
+    "near_big_winner",
+    "collinearity",
+    "other:w0_keep_worse_than_baseline_-0.68pt_n1",
+    "other:recent_drop_winrate_50_weak",
+    "other:target_recent_win_rate_33.33pct_n6",
+    "other:evidence_gate_rationale_inaccurate_full_factors_at_gate",
+    "other:gate_simplicity_two_condition_warn",
+    "other:combo_spillover_opportunity_cost_unallocated_-0.0459B",
+    "other:graduation_miss_proxy_only"
+  ],
+  "summary": "G1 combo 五窗 A/B 通过 autoDecision 全部门槛（整体 +4.02pt/5-5 窗/recent +3.61pt 2-2/top5-big-毕业 0/完整性全 0）；P-reg-4 目标 market_maker_regular_pit 归因清晰：30→18 回、胜率 40.00→44.44%（+4.44pt）、ROI 27.16→52.83%（+25.67pt）、净 +0.2724B，近期 12→6 回、ROI 8.45→22.14%（+13.69pt）、净 +0.0628B；top5/big 0，我羊你啊等大赢家保留。目标子集 w0 仅 1 回 -6.29%（vs 基线 -5.61%，-0.68pt）、w4 无命中不变（目标严格 3/5 窗改善），combo 整体 5/5 窗改善；实现为 2 条件同机制证据门（bundledEffBuyers300<=14 AND buyCount60s>=1）且单测覆盖。approve_land；保留阈值悬崖（<=14 vs <=15 我羊你啊）、目标缩量 40%/近期 50%、w0 薄样本与证据门文案口径 flags。",
+  "factorMeaning": "bundledEffBuyers300 是 FA 既有键：买点前 300 秒（slowDevAvgWinMs）内有效独立买家实体数——先按钱包去重（每钱包取窗内最早买入），再把同块等额簇（≥2 钱包、金额 0.0001 舍入后 ±2% 合并）折算为一个实体，effBuyers=max(nBuyers−bundleWallets.size+bundleEntities,1)；低值表示买盘集中在少数庄/捆绑实体、缺散户广度承接。buyCount60s 是买前 60 秒单笔 ≥0.0029B 尘线的买入笔数（有证据零值）；作为证据门 buyCount60s>=1 排除 300s 空窗时 effBuyers 默认地板 1 的伪低值。两键均在 fire 帧可得、as-of 无前视；任一缺失/null/非有限 fail-open。",
+  "changeExplanation": "把 base-arms 已定义但未激活的显式激活臂 mm_reg_effective_buyers_thin（主条件 bundledEffBuyers300<=14 + 同机制证据门 buyCount60s>=1，二者任一缺失/null/非有限 fail-open）末位追加到 market_maker_regular_pit.policy.factorCheckArmActivate；不改触发判据/主包/其它类型，零新 FA 键；拦独立买家实体过少、拉高后缺接力盘的普通做市币买点，放过买方基础≥15 实体的票。",
+  "reasoning": "1) 实现与单变量核对：G1=1ba5eb4f（父 e31807e0）运行时代码只改 point-type-router.js（PT287），将 mm_reg_effective_buyers_thin 追加到 market_maker_regular_pit policy 末位；臂定义在 base-arms factor-pre-buy-check.js：hasEff/hasBc 双有限数守卫且 eff<=14 && bc>=1 才 hit；test/_test_loop0018_base_arms.cjs 10/0（B4 恰线 14/15、buyCount60s 1/0、两键各自缺键/null/NaN/Infinity fail-open，C1/C2/C3 门行三元组与拆臂放行）；PT287/FP146，其它 policy 未激活。2) 完整性：integrity 四项全 0；top5Miss/bigWinnerMiss/graduationMiss 0（毕业代理）；top5 五票与 ctl 逐票一致、bigWinnerCount 50 不变；大赢家 我羊你啊、FLAPPY、币安火种、BOME、中式英语均保留（top5/big 0）。3) combo 整体：385→348 回、47.53→49.43%、ROI 24.84→28.86%（+4.02pt）、净 +0.964247B、缩量 9.61%、5/5 窗改善、recent +3.61pt 2/2；autoDecision 全过。4) 目标类型归因：market_maker_regular_pit 30→18 回（-12）、胜率 40.00→44.44%（+4.44pt）、ROI 27.16→52.83%（+25.67pt）、净额 1.629633→1.902028B（+0.272395B）；近期 12→6 回、胜率 41.67→33.33%（n=6，2 胜）、ROI 8.45→22.14%（+13.69pt）、净额 0.202829→0.265626B（+0.062797B）；目标逐窗 ROI 差 w0 -0.68（5→1 回，保留子集 -6.29% vs 基线 -5.61%）、w1 +9.33、w2 +15.96、w3 +30.08、w4 0（无命中不变）；目标严格 3/5 窗正、w4 持平，但整体/组合 w0 +2.85、w1 +2.86、w2 +0.65、w3 +8.17、w4 +3.98 全部为正。w0 目标子集后续仅 1 笔、且整体 w0 因剔除亏损单而改善，非实质反向；w1 近期保持 +13.69pt 改善。5) 非目标与 spillover：organic/late/rhythm 逐位一致，high_momentum 多 1 笔 -0.045921B（w2 -4.27pt，单笔增量约 -22.96% ROI）；目标三项净额 +0.444181+0.293592+0.272395-0.045921=+0.964247B 对账。该 spillover 未定位到具体目标臂，即使全部计入 reg-4，其净额仍 +0.2265B；combo w2 仍 +0.65pt，逐类型归因足以支持落定，无需拆分复验。6) 风险与反证：目标缩量 40%（30→18）、近期缩量 50%（12→6），但 combo 整体缩量 9.61%≤50；阈值 <=14 距大赢家 我羊你啊(bundledEffBuyers300=15, ROI 223.59%) 仅 1 个买家实体，<=15 时 DROP ROI 翻 +4.02%，本轮未测 <=15，须守住 14 并持续监控邻域；与 bundledAvgTradeBnb300/lbc 高共线；2 条件 AND 证据门为同机制证据门（allow warn），实现与单测正确；pre_ab 指出的证据门 rationale 对全量 buildFactorMap 路径不准确属文案口径问题，不改变实现条件，且该臂实际作用是排除空窗默认 effBuyers=1 伪低值；目标近期胜率 33.33%（n=6）与静态近期 DROP 胜率 50% 偏弱；置换未做（仅 in-sample 单阈值扫描线索）。7) 结论：单变量实现正确、完整性与对照干净、combo autoDecision 全过、目标类型 ROI/净额/胜率/近期大幅正向且无误伤右尾；w0 小样本与缩量/悬崖属已披露风险与观察项，不构成拒绝。判 approve_land；上线观察 w0 邻域票与 我羊你啊(15) 边界，若后续出现 14/15 边界坏样本需复核阈值。",
+  "requiredChanges": [],
+  "evidenceChecked": [
+    "strategy-loop-runs/loop-20261221-0018Z/proposals/P-20261221-reg-4.json（mechanism/factorMeaning/change/staticEvidence/risks/keepBigWinners/ab）",
+    "strategy-loop-runs/loop-20261221-0018Z/ab/group-G1.json、g1-ab.json、g1-summary.json、ctl-summary.json、integrity-all.json（overall/recent/perPointType/windows/winners）",
+    "strategy-loop-runs/loop-20261221-0018Z/skeptic/P-20261221-reg-4.json（pre_ab 裁决、阈值邻域/共线/证据门 rationale 风险）",
+    "git diff e31807e0 1ba5eb4f -- src/market-analysis/point-type-router.js（仅 market_maker_regular_pit policy 末位追加 mm_reg_effective_buyers_thin；PT287/FP146）",
+    "git show e31807e0:src/market-analysis/factor-pre-buy-check.js（armMmRegEffectiveBuyersThin 双键有限守卫与 14/1 恰线）与 test/_test_loop0018_base_arms.cjs（B4/C1/C2/C3）",
+    "team/implement-result-G1-G2-G3.json（G1 单测 10/0、_test_mm_regular_type 35/0、_test_fp_arm_add_mix/门层相关全绿）",
+    "plugins/strategy-loop/config.default.json autoDecision 与 plugins/strategy-loop/scripts/decide.cjs",
+    "逐类型净额与回合对账：market_maker_regular_pit +0.272395B / combo +0.964247B；non-target 仅 high_momentum 1 笔 -0.045921B"
+  ],
+  "reviewedAt": "2026-12-21T01:56:11Z"
+}

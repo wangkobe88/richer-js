@@ -1,0 +1,110 @@
+{
+  "ctl": {
+    "commit": "e31807e0fe556b0e18c713790c3b56ce39a97f11",
+    "versions": {
+      "PT": "PT286",
+      "FP": "FP146"
+    },
+    "proposals": [],
+    "experiments": {
+      "w0": {
+        "id": "3d29ceae-765c-4235-bfdb-8b2308bfc49d"
+      },
+      "w1": {
+        "id": "f778819e-9377-419f-98e9-3cd17704329e"
+      },
+      "w2": {
+        "id": "6bf67ceb-7fcb-4b24-9667-95791e621f1c"
+      },
+      "w3": {
+        "id": "76135a90-a99c-4d3f-91d0-2aa70e5d52ab"
+      },
+      "w4": {
+        "id": "8a09085f-04a9-4764-80a7-81ee7bfc871e"
+      }
+    }
+  },
+  "g1": {
+    "commit": "1ba5eb4f3c4878d79b917f1c919b25061a7b8a78",
+    "versions": {
+      "PT": "PT287",
+      "FP": "FP146"
+    },
+    "proposals": [
+      "P-20261221-early-1",
+      "P-20261221-hhr-1",
+      "P-20261221-reg-4"
+    ],
+    "experiments": {
+      "w0": {
+        "id": "4c841f54-3c82-4848-9e8c-e3e927f18440"
+      },
+      "w1": {
+        "id": "6e356783-808b-4aa4-9577-89646159c216"
+      },
+      "w2": {
+        "id": "02639a93-706e-47ca-95c6-074699ca2ecb"
+      },
+      "w3": {
+        "id": "f8b466d8-03b4-45d4-b94d-8febcd747f64"
+      },
+      "w4": {
+        "id": "224a4d8d-0dc0-4c26-8188-cf87d063b2f8"
+      }
+    }
+  },
+  "g2": {
+    "commit": "6674cb498451843751fdb6e78c5d9081cc487a74",
+    "versions": {
+      "PT": "PT287",
+      "FP": "FP146"
+    },
+    "proposals": [
+      "P-20261221-early-2"
+    ],
+    "experiments": {
+      "w0": {
+        "id": "76d87bb9-9c1e-4d48-b6d7-a0f384692d5a"
+      },
+      "w1": {
+        "id": "9c7be9e2-bc8f-42a6-b40b-aec7b10c4a14"
+      },
+      "w2": {
+        "id": "b3d17f99-bc1f-4f19-8595-8a06f00a052b"
+      },
+      "w3": {
+        "id": "111e1e71-1779-4077-8f5c-9df5d906b565"
+      },
+      "w4": {
+        "id": "3af3ba5d-3204-4f41-ab03-52f56e5d167d"
+      }
+    }
+  },
+  "g3": {
+    "commit": "d8c8e8fe033054592e8ed4e65f49d508db4ffb80",
+    "versions": {
+      "PT": "PT286",
+      "FP": "FP147"
+    },
+    "proposals": [
+      "P-20261221-hhr-relax-1"
+    ],
+    "experiments": {
+      "w0": {
+        "id": "cc4d1227-f48a-447a-8d9c-769c7a8be347"
+      },
+      "w1": {
+        "id": "3b24496d-5766-4ff8-8cc8-b502aa78422e"
+      },
+      "w2": {
+        "id": "2cc192f6-81b8-45bc-87ab-837a764fc557"
+      },
+      "w3": {
+        "id": "59b00460-4cee-44c4-8a83-4eae72aa1fcd"
+      },
+      "w4": {
+        "id": "e1eccefe-f408-4a0c-9df4-3a5abfcd3ef9"
+      }
+    }
+  }
+}

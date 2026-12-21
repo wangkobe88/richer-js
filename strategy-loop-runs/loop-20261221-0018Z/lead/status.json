@@ -1,0 +1,257 @@
+{
+  "schemaVersion": 1,
+  "agent": "loop-lead",
+  "runId": "loop-20261221-0018Z",
+  "updatedAt": "2026-12-21T01:58:33.458035Z",
+  "mode": "interactive",
+  "currentStage": "final_reported_waiting_boss_and_main",
+  "baseline": {
+    "anchor": "2026-12-21T00:00:00Z",
+    "commit": "151f4740",
+    "versions": {
+      "PT": "PT286",
+      "FP": "FP144",
+      "SPT": "SPT6",
+      "pack": "trading-standard-v1 v175"
+    },
+    "overall": {
+      "n": 385,
+      "wins": 183,
+      "winRatePct": 47.53,
+      "pnlBnb": 19.12324,
+      "costBnb": 77,
+      "roiPct": 24.84,
+      "medianRoiPct": -2.87,
+      "meanRoiPct": 24.84,
+      "avgWinRoiPct": 76.37,
+      "avgLossRoiPct": -21.85
+    },
+    "perWindow": [
+      {
+        "key": "w0",
+        "start": "2026-12-19T00:00:00Z",
+        "end": "2026-12-21T00:00:00Z",
+        "n": 53,
+        "wins": 22,
+        "winRatePct": 41.51,
+        "pnlBnb": 0.261214,
+        "costBnb": 10.6,
+        "roiPct": 2.46,
+        "medianRoiPct": -6.29,
+        "meanRoiPct": 2.46,
+        "avgWinRoiPct": 34.38,
+        "avgLossRoiPct": -20.18
+      },
+      {
+        "key": "w1",
+        "start": "2026-12-17T00:00:00Z",
+        "end": "2026-12-19T00:00:00Z",
+        "n": 66,
+        "wins": 31,
+        "winRatePct": 46.97,
+        "pnlBnb": 3.617683,
+        "costBnb": 13.2,
+        "roiPct": 27.41,
+        "medianRoiPct": -3.38,
+        "meanRoiPct": 27.41,
+        "avgWinRoiPct": 84.85,
+        "avgLossRoiPct": -23.47
+      },
+      {
+        "key": "w2",
+        "start": "2026-12-15T00:00:00Z",
+        "end": "2026-12-17T00:00:00Z",
+        "n": 82,
+        "wins": 37,
+        "winRatePct": 45.12,
+        "pnlBnb": 2.871908,
+        "costBnb": 16.4,
+        "roiPct": 17.51,
+        "medianRoiPct": -8.33,
+        "meanRoiPct": 17.51,
+        "avgWinRoiPct": 68.02,
+        "avgLossRoiPct": -24.02
+      },
+      {
+        "key": "w3",
+        "start": "2026-12-13T00:00:00Z",
+        "end": "2026-12-15T00:00:00Z",
+        "n": 112,
+        "wins": 62,
+        "winRatePct": 55.36,
+        "pnlBnb": 8.98412,
+        "costBnb": 22.4,
+        "roiPct": 40.11,
+        "medianRoiPct": 4.96,
+        "meanRoiPct": 40.11,
+        "avgWinRoiPct": 90.04,
+        "avgLossRoiPct": -21.8
+      },
+      {
+        "key": "w4",
+        "start": "2026-12-11T00:00:00Z",
+        "end": "2026-12-13T00:00:00Z",
+        "n": 72,
+        "wins": 31,
+        "winRatePct": 43.06,
+        "pnlBnb": 3.388315,
+        "costBnb": 14.4,
+        "roiPct": 23.53,
+        "medianRoiPct": -3.98,
+        "meanRoiPct": 23.53,
+        "avgWinRoiPct": 80.29,
+        "avgLossRoiPct": -19.39
+      }
+    ],
+    "experiments": {
+      "w0": {
+        "id": "6cc24f7b-801c-44cb-a998-426651128a1d",
+        "name": "loop-20261221-0018Z-w0",
+        "status": "completed",
+        "start": "2026-12-19T00:00:00Z",
+        "end": "2026-12-21T00:00:00Z",
+        "strategyId": "479f3109-41ac-4424-bb2b-5309c47ee88a"
+      },
+      "w1": {
+        "id": "1194e1cf-3c2f-42ad-bb4f-bb8ac43f0081",
+        "name": "loop-20261221-0018Z-w1",
+        "status": "completed",
+        "start": "2026-12-17T00:00:00Z",
+        "end": "2026-12-19T00:00:00Z",
+        "strategyId": "479f3109-41ac-4424-bb2b-5309c47ee88a"
+      },
+      "w2": {
+        "id": "26f5ce13-00c0-4bb4-8f6d-d1b5fc5fec81",
+        "name": "loop-20261221-0018Z-w2",
+        "status": "completed",
+        "start": "2026-12-15T00:00:00Z",
+        "end": "2026-12-17T00:00:00Z",
+        "strategyId": "479f3109-41ac-4424-bb2b-5309c47ee88a"
+      },
+      "w3": {
+        "id": "3e2248f0-ccac-4b2b-8831-c98e8e4a8238",
+        "name": "loop-20261221-0018Z-w3",
+        "status": "completed",
+        "start": "2026-12-13T00:00:00Z",
+        "end": "2026-12-15T00:00:00Z",
+        "strategyId": "479f3109-41ac-4424-bb2b-5309c47ee88a"
+      },
+      "w4": {
+        "id": "dd3cb34c-5adb-413d-892c-4cdfc98a092d",
+        "name": "loop-20261221-0018Z-w4",
+        "status": "completed",
+        "start": "2026-12-11T00:00:00Z",
+        "end": "2026-12-13T00:00:00Z",
+        "strategyId": "479f3109-41ac-4424-bb2b-5309c47ee88a"
+      }
+    }
+  },
+  "weakPointTypes": [
+    {
+      "type": "mm_early_confirm",
+      "reasons": [
+        "recent(w0/w1) roiPct -0.12 < 15",
+        "recent(w0/w1) winRatePct 25.93 < 30"
+      ],
+      "recent": {
+        "n": 27,
+        "winRatePct": 25.93,
+        "roiPct": -0.12,
+        "pnlBnb": -0.006725
+      },
+      "overall": {
+        "n": 104,
+        "winRatePct": 42.31,
+        "roiPct": 24.56,
+        "pnlBnb": 5.108083
+      }
+    },
+    {
+      "type": "high_hold_retail",
+      "reasons": [
+        "recent(w0/w1) roiPct 6.1 < 15"
+      ],
+      "recent": {
+        "n": 26,
+        "winRatePct": 53.85,
+        "roiPct": 6.1,
+        "pnlBnb": 0.317098
+      },
+      "overall": {
+        "n": 82,
+        "winRatePct": 56.1,
+        "roiPct": 24.81,
+        "pnlBnb": 4.068478
+      }
+    },
+    {
+      "type": "market_maker_regular_pit",
+      "reasons": [
+        "recent(w0/w1) roiPct 8.45 < 15"
+      ],
+      "recent": {
+        "n": 12,
+        "winRatePct": 41.67,
+        "roiPct": 8.45,
+        "pnlBnb": 0.202829
+      },
+      "overall": {
+        "n": 30,
+        "winRatePct": 40,
+        "roiPct": 27.16,
+        "pnlBnb": 1.629633
+      }
+    }
+  ],
+  "completed": [
+    "按当前时间重建五窗（anchor 2026-12-21T00:00Z）完成 PT286/FP144 基线 385回合/47.53%/ROI24.84%",
+    "Track A 双流程（A1收紧+A2误伤放宽拆门）×3 弱类型分析完成并送 pre_ab（9提案：8 approve_for_ab / 1 revise）",
+    "ab-plan：5提案→3处理组+共享对照=20条实验（省10条）",
+    "base-arms e31807e0 + G1 1ba5eb4f + G2 6674cb49 + G3 d8c8e8fe 已实现推送；20条实验完整性全0",
+    "A/B：G1 combo +4.02pt/5-5窗/recent+3.61pt（三目标类型全正）；G2 +0.99pt；G3 -1.70pt",
+    "post_ab：early-1/hhr-1/reg-4 approve_land；early-2 approve_land需Boss取舍；hhr-relax-1 reject→land_rejected",
+    "report.md / improvement-points / next-strategy / 台账 T436 / backlog / 状态归档完成"
+  ],
+  "inProgress": [],
+  "missing": [
+    "Boss 对 G1 combo 是否落定（合并 base-arms+G1、版本整合）与 G2 early-2 取舍的裁定；本轮未合并 main / 未部署 / 未操作实盘（另有并行 T435 已切换实盘 8 类 3600998a）"
+  ],
+  "blockers": [],
+  "nextDispatches": [
+    {
+      "agent": "main/Boss",
+      "priority": "high",
+      "reason": "按 report.md §5 裁定 G1 combo 落定与 G2 取舍；G3 不合并",
+      "inputs": [
+        "strategy-loop-runs/loop-20261221-0018Z/report.md",
+        "strategy-loop-runs/loop-20261221-0018Z/next-strategy.md",
+        "strategy-loop-runs/loop-20261221-0018Z/ab/plan.json"
+      ],
+      "outputs": [
+        "落定/否决记录",
+        "如需切换实盘"
+      ]
+    }
+  ],
+  "goalMetrics": {
+    "w0RoiTargetPct": 10,
+    "w0RoiPct": 2.46,
+    "baselineOverallRoiPct": 24.84,
+    "baselineRecentRoiPct": 16.3,
+    "G1OverallRoiPct": 28.86,
+    "G1RecentRoiPct": 19.91,
+    "liveExperiment": "3600998a-1675-44cb-a5e1-91df39d80698",
+    "liveVersion": "PT287/FP145/SPT6/v175",
+    "liveActiveTypes": 8
+  },
+  "decisionsNeeded": [
+    {
+      "proposalId": "G1(P-20261221-early-1+P-20261221-hhr-1+P-20261221-reg-4)",
+      "decision": "approve_land pending Boss"
+    },
+    {
+      "proposalId": "P-20261221-early-2",
+      "decision": "approve_land + requires_user_tradeoff_decision"
+    }
+  ]
+}
