@@ -1,6 +1,6 @@
 #!/usr/bin/env node
 'use strict';
-// loop-20261221-0237Z G3 单臂阈值放宽单测（FP148 / PT289）：
+// loop-20261221-0237Z G3 单臂阈值放宽单测（FP149 / PT289）：
 //   共享显式激活臂 mm_giant_buy_block 阈值 MM_GIANT_BUY_BLOCK_MIN_BNB 3 → 3.2
 //   （maxBlockBuyBnb >= 3.2：仅放行 3.0~3.2 B 边界巨块；不激活任何新臂；PT289/主包/触发腿/其余臂零改动）
 const assert = require('assert');
@@ -33,8 +33,8 @@ const ARM = 'mm_giant_buy_block';
 const row = (r, id = ARM) => r.gates.find((g) => g.id === id);
 const triple = (r, id = ARM) => { const g = row(r, id); return [g.hit, g.activated, g.blocked]; };
 
-check('A1 版本 FP148 / PT289；常量 3.2；显式激活臂/门码/类别不变；落定仅激活 G1 两臂（其余 base-arms 新臂不激活）', () => {
-  assert.strictEqual(FP.FACTOR_PREBUY_VERSION, 'FP148');
+check('A1 版本 FP149 / PT289；常量 3.2；显式激活臂/门码/类别不变；落定仅激活 G1 两臂（其余 base-arms 新臂不激活）', () => {
+  assert.strictEqual(FP.FACTOR_PREBUY_VERSION, 'FP149');
   assert.strictEqual(PTR.POINT_TYPE_VERSION, 'PT289');
   assert.strictEqual(FP.MM_GIANT_BUY_BLOCK_MIN_BNB, 3.2);
   assert.ok(FP.ACTIVATION_ONLY_ARM_CODES.has(ARM));
@@ -45,7 +45,7 @@ check('A1 版本 FP148 / PT289；常量 3.2；显式激活臂/门码/类别不�
   assert.ok(actOf('high_hold_retail').includes('high_hold_sybil_cluster_overhang'));
   for (const t of PTR.POINT_TYPES) {
     const act = (t.policy && t.policy.factorCheckArmActivate) || [];
-    for (const a of ['mm_early_first_block_share_high', 'high_hold_block_liquidity_heavy']) {
+    for (const a of ['mm_early_first_block_share_high', 'high_hold_block_liquidity_heavy', 'high_hold_burst_wave_sell_heavy', 'mm_early_age_since_first_big_buy_recent']) {
       assert.ok(!act.includes(a), `${t.id} 不应激活未落定的 base-arms 新臂 ${a}`);
     }
   }
@@ -106,9 +106,9 @@ check('B2 真 policy 接线：mm_early_confirm / market_maker_regular_pit 本臂
   }
 });
 
-check('C1 源码锁：FP148 版本行 + 常量 3.2 + 注释留痕；PT289 不变', () => {
+check('C1 源码锁：FP149 版本行 + 常量 3.2 + 注释留痕；PT289 不变', () => {
   const src = fs.readFileSync(path.join(ROOT, 'src/market-analysis/factor-pre-buy-check.js'), 'utf8');
-  assert.ok(src.includes("const FACTOR_PREBUY_VERSION = 'FP148';"));
+  assert.ok(src.includes("const FACTOR_PREBUY_VERSION = 'FP149';"));
   assert.ok(src.includes('const MM_GIANT_BUY_BLOCK_MIN_BNB = 3.2;'));
   assert.ok(src.includes('loop-20261221-0237Z G3 shared-arm relax'));
   const rsrc = fs.readFileSync(path.join(ROOT, 'src/market-analysis/point-type-router.js'), 'utf8');
