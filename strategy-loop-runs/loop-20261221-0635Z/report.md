@@ -74,7 +74,7 @@
 
 ## 5. 决策与落定
 
-- **G1 combo 落定（Boss 2026-12-21）**：两个新门臂合并 main `9fd64f5e`；PT290 / FP149 / SPT7；主包 `trading-standard-v1` v176 不变、零部署；**未自动重启实盘**（实盘仍运行旧 `76853db3`，新代码重启后生效）。
+- **G1 combo 落定（Boss 2026-12-21）**：两个新门臂合并 main `9fd64f5e`；PT290 / FP149 / SPT7；主包 `trading-standard-v1` v176 不变、零部署；**实盘已切换**（2026-12-21 08:12Z，Boss「切到实盘吧」）：停前持仓 0 → 旧 `76853db3` 优雅停（stopped 留行）→ 182 主树 `d9309966` → 新实盘 `9dab9702-4708-46ed-aeaa-7278d4a89369`（PID 834019，PT290/FP149/SPT7/v176，8 类，perCardBNB=0.05，GMGN 买前 off，live 持仓恢复 0，ERROR=0；DB 唯一 running=新实盘）。
 - **band 迁移不落定（Boss 2026-12-21 遵守 post_ab reject）**：提案 `land_rejected`；G2 分支 `9852aaad` 与独立处理包 `trading-bandmigrate-ab` v1 `c78cb62d-13df-48dc-ae05-8e9836ce2465` 留档；主树 main 不含 G2 改动、主包 v176 未动。
 - 其它：`hhr-thin-rt-cross7` pre_ab revise（待修订：门控简单性字段、披露 PUNCH/羊皇帝负票与 w0 增量 0）；`early-postpeak-liq-58` 与 A1 其它候选留 backlog（见 `improvement-points.md`）。
 
