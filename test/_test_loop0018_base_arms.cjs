@@ -1,6 +1,6 @@
 #!/usr/bin/env node
 'use strict';
-// loop-20261221-0018Z base-arms 公共对照臂单测（FP146 / PT287）：
+// loop-20261221-0018Z base-arms 公共对照臂单测（FP147 / PT287）：
 //   4 条未激活显式激活臂：
 //     high_hold_net_buy_negative（tradesNetBuyRatioLongWin <= 0）
 //     mm_early_post_peak_liq_high（postPeakLiqPct >= 56.8）
@@ -47,8 +47,8 @@ const ARM_KEY = {
 
 const bad = (tf, k, v) => { const o = { ...tf }; if (v === undefined) delete o[k]; else o[k] = v; return o; };
 
-check('A1 版本 FP146 / PT287；4 臂登记（显式激活/门码/类别/常量/导出）', () => {
-  assert.strictEqual(FP.FACTOR_PREBUY_VERSION, 'FP146');
+check('A1 版本 FP147 / PT287；4 臂登记（显式激活/门码/类别/常量/导出）', () => {
+  assert.strictEqual(FP.FACTOR_PREBUY_VERSION, 'FP147');
   assert.strictEqual(PTR.POINT_TYPE_VERSION, 'PT288');
   for (const a of ARMS) {
     assert.ok(FP.ACTIVATION_ONLY_ARM_CODES.has(a), a + ' 显式激活');
@@ -61,8 +61,8 @@ check('A1 版本 FP146 / PT287；4 臂登记（显式激活/门码/类别/常量
   assert.strictEqual(FP.MM_EARLY_MICRO_BUNDLE_SINGLE_MIN_STREAK, 1);
   assert.strictEqual(FP.MM_REG_EFFECTIVE_BUYERS_THIN_MAX, 14);
   assert.strictEqual(FP.MM_REG_EFFECTIVE_BUYERS_THIN_MIN_BUY_COUNT_60S, 1);
-  assert.strictEqual(Object.keys(FP.GATE_ARM_CODES).length, 82);
-  assert.strictEqual(FP.ACTIVATION_ONLY_ARM_CODES.size, 80);
+  assert.strictEqual(Object.keys(FP.GATE_ARM_CODES).length, 86);
+  assert.strictEqual(FP.ACTIVATION_ONLY_ARM_CODES.size, 84);
 });
 
 check('A2 G1 激活面：三臂各仅目标类型激活；mm_early_micro_bundle_single 仍未进任何 policy（单变量对照）', () => {
@@ -241,14 +241,14 @@ check('D1 信号页镜像 / 模板版本 / 源码接线锁', () => {
   const js = fs.readFileSync(path.join(ROOT, 'src/web/static/js/experiment_signals.js'), 'utf8');
   for (const a of ARMS) assert.ok(new RegExp(`${a}:\\s*'${CATS[a]}'`).test(js), 'js 镜像 ' + a);
   const html = fs.readFileSync(path.join(ROOT, 'src/web/templates/experiment_signals.html'), 'utf8');
-  assert.ok(html.includes('/static/js/experiment_signals.js?v=501'));
+  assert.ok(html.includes('/static/js/experiment_signals.js?v=502'));
   const fp = fs.readFileSync(path.join(ROOT, 'src/market-analysis/factor-pre-buy-check.js'), 'utf8');
-  assert.ok(fp.includes("const FACTOR_PREBUY_VERSION = 'FP146';"));
+  assert.ok(fp.includes("const FACTOR_PREBUY_VERSION = 'FP147';"));
   for (const fnName of ['armHighHoldNetBuyNegative', 'armMmEarlyPostPeakLiqHigh', 'armMmEarlyMicroBundleSingle', 'armMmRegEffectiveBuyersThin']) {
     assert.ok(fp.includes(`function ${fnName}(tf)`), '存在函数 ' + fnName);
   }
-  assert.ok(fp.includes('...highHoldAnchorWhaleBuyCode, ...mmLateWeakReboundPitCode, ...highHoldNetBuyNegativeCode, ...mmEarlyPostPeakLiqHighCode, ...mmEarlyMicroBundleSingleCode, ...mmRegEffectiveBuyersThinCode];'));
-  assert.ok(fp.includes('highHoldAnchorWhaleBuy, mmLateWeakReboundPit, highHoldNetBuyNegative, mmEarlyPostPeakLiqHigh, mmEarlyMicroBundleSingle, mmRegEffectiveBuyersThin, holderTrendLoss,'));
+  assert.ok(fp.includes('...highHoldAnchorWhaleBuyCode, ...mmLateWeakReboundPitCode, ...highHoldNetBuyNegativeCode, ...mmEarlyPostPeakLiqHighCode, ...mmEarlyMicroBundleSingleCode, ...mmRegEffectiveBuyersThinCode, ...mmEarlyBlockLiqUniformCode, ...mmEarlyFirstBlockShareHighCode, ...highHoldSybilClusterOverhangCode, ...highHoldBlockLiquidityHeavyCode];'));
+  assert.ok(fp.includes('highHoldAnchorWhaleBuy, mmLateWeakReboundPit, highHoldNetBuyNegative, mmEarlyPostPeakLiqHigh, mmEarlyMicroBundleSingle, mmRegEffectiveBuyersThin, mmEarlyBlockLiqUniform, mmEarlyFirstBlockShareHigh, highHoldSybilClusterOverhang, highHoldBlockLiquidityHeavy, holderTrendLoss,'));
   assert.ok(fp.includes('HIGH_HOLD_NET_BUY_NEGATIVE_MAX_PCT, armHighHoldNetBuyNegative,'));
   assert.ok(fp.includes('MM_EARLY_POST_PEAK_LIQ_HIGH_MIN_PCT, armMmEarlyPostPeakLiqHigh,'));
   assert.ok(fp.includes('MM_EARLY_MICRO_BUNDLE_SINGLE_MIN_STREAK, armMmEarlyMicroBundleSingle,'));
