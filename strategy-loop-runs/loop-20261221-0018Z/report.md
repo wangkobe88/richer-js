@@ -244,11 +244,11 @@
 
 ## 5. 决策与落定建议（待 Boss 裁定）
 
-- **建议落定 G1 combo**：`P-20261221-early-1`、`P-20261221-hhr-1`、`P-20261221-reg-4`（post_ab 三提案均 approve_land；G1 分支 `1ba5eb4f` + base-arms `e31807e0`）。注意当前 main 已含 T435（PT287/FP145）与默认激活改动，落定时需将 base-arms+G1 合并/rebase 到现行 main 并重新处理版本号/单测；主包 v175 无需部署。**本轮未合并 main、未部署、未操作实盘**。
+- **已落定 G1 combo**：`P-20261221-early-1`、`P-20261221-hhr-1`、`P-20261221-reg-4`（post_ab 三提案均 approve_land；Boss 裁定「落定并上实盘」）。已合并 base-arms `e31807e0` + G1 `1ba5eb4f` 与 T435 默认激活到 main `d8bee0a3`（PT288/FP146/SPT6/v175；测试通过）；主包 v175 无需部署。实盘已切换至 `4017ffae-edcc-47e3-9135-03d36b4865ed`（8 类激活；旧 `3600998a` 持仓 0 后停止；ERROR=0）。
 - **G2 `P-20261221-early-2`**：post_ab `approve_land` 但标记 `requires_user_tradeoff_decision`；自动决策门槛三项未达（ΔROI 0.99<1、改善窗 3/5、近期改善 1/2），**不可自动落定**，请 Boss 裁定取舍（可留 backlog 或下轮复核）。
 - **G3 `P-20261221-hhr-relax-1`**：post_ab `reject`，已转 `land_rejected`，分支 `d8c8e8fe` 留档不合 main；该方向记入 backlog 已否证。
 - **Backlog**：pre_ab approve 未执行——`P-20261221-reg-1`、`P-20261221-hhr-3`、`P-20261221-early-relax-2`；pre_ab revise——`P-20261221-reg-relax-2`；其余候选见 `improvement-points.md`。
-- **实盘现状**：`3600998a-...`（PT287/FP145/SPT6/v175，8 类激活，T435 已切换）；本轮 G1 落定需要另行合并代码后再决定是否切换 live。
+- **实盘现状**：`4017ffae-edcc-47e3-9135-03d36b4865ed`（PT288/FP146/SPT6/v175，8 类激活，G1 combo 已上线，PID 464165 running；旧 `3600998a` stopped）。
 
 ## 6. 失败与中止
 

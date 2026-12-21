@@ -4,7 +4,7 @@
   "runId": "loop-20261221-0018Z",
   "mode": "interactive",
   "createdAt": "2026-12-21T00:17:51.023Z",
-  "updatedAt": "2026-12-21T01:58:36.719Z",
+  "updatedAt": "2026-12-21T02:24:29.295Z",
   "status": "converged",
   "iteration": {
     "current": 1,
@@ -37,8 +37,8 @@
       "source": "factor_filter",
       "type": "gate_arm",
       "targetType": "mm_early_confirm",
-      "status": "ab_done",
-      "terminal": false,
+      "status": "landed",
+      "terminal": true,
       "hasPreAb": true,
       "preAbVerdict": "approve_for_ab",
       "hasPackage": true,
@@ -102,8 +102,8 @@
       "source": "factor_filter",
       "type": "gate_arm",
       "targetType": "high_hold_retail",
-      "status": "ab_done",
-      "terminal": false,
+      "status": "landed",
+      "terminal": true,
       "hasPreAb": true,
       "preAbVerdict": "approve_for_ab",
       "hasPackage": true,
@@ -184,8 +184,8 @@
       "source": "factor_filter",
       "type": "gate_arm",
       "targetType": "market_maker_regular_pit",
-      "status": "ab_done",
-      "terminal": false,
+      "status": "landed",
+      "terminal": true,
       "hasPreAb": true,
       "preAbVerdict": "approve_for_ab",
       "hasPackage": true,
@@ -239,28 +239,7 @@
   ],
   "nextActions": [
     {
-      "proposalId": "P-20261221-early-1",
-      "actor": "loop-lead",
-      "type": "decide_landing",
-      "reason": "post_ab approve_land：按模式落定或交 Boss 裁定（实盘上线由 Boss 决策）",
-      "messageType": null
-    },
-    {
       "proposalId": "P-20261221-early-2",
-      "actor": "loop-lead",
-      "type": "decide_landing",
-      "reason": "post_ab approve_land：按模式落定或交 Boss 裁定（实盘上线由 Boss 决策）",
-      "messageType": null
-    },
-    {
-      "proposalId": "P-20261221-hhr-1",
-      "actor": "loop-lead",
-      "type": "decide_landing",
-      "reason": "post_ab approve_land：按模式落定或交 Boss 裁定（实盘上线由 Boss 决策）",
-      "messageType": null
-    },
-    {
-      "proposalId": "P-20261221-reg-4",
       "actor": "loop-lead",
       "type": "decide_landing",
       "reason": "post_ab approve_land：按模式落定或交 Boss 裁定（实盘上线由 Boss 决策）",
@@ -281,10 +260,7 @@
     }
   ],
   "unresolved": [
-    "P-20261221-early-1",
     "P-20261221-early-2",
-    "P-20261221-hhr-1",
-    "P-20261221-reg-4",
     "P-20261221-reg-relax-2"
   ],
   "bottlenecks": [],
@@ -297,13 +273,10 @@
     "converged": true,
     "reason": "needs_boss",
     "unresolved": [
-      "P-20261221-early-1",
       "P-20261221-early-2",
-      "P-20261221-hhr-1",
-      "P-20261221-reg-4",
       "P-20261221-reg-relax-2"
     ],
-    "pendingActions": 5,
+    "pendingActions": 2,
     "maxIterationsReached": false
   },
   "finalConclusion": {
@@ -311,5 +284,5 @@
     "status": "needs_boss",
     "recordedAt": "2026-12-21T01:58:33.565Z"
   },
-  "lastTickAt": "2026-12-21T01:58:36.719Z"
+  "lastTickAt": "2026-12-21T02:24:29.295Z"
 }

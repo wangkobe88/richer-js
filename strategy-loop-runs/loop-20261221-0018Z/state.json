@@ -3,7 +3,7 @@
   "runId": "loop-20261221-0018Z",
   "mode": "interactive",
   "createdAt": "2026-12-21T00:17:50.930Z",
-  "updatedAt": "2026-12-21T01:58:33.768Z",
+  "updatedAt": "2026-12-21T02:24:29.231Z",
   "anchor": "2026-12-21T00:00:00Z",
   "windows": [
     {
@@ -80,6 +80,12 @@
       "status": "done",
       "note": "report.md / improvement-points / next-strategy / lead/status / team/loop needs_boss 完成",
       "at": "2026-12-21T01:58:33.768Z"
+    },
+    {
+      "name": "landing",
+      "status": "done",
+      "note": "Boss「落定并上实盘」：G1 三提案 merged main d8bee0a3（PT288/FP146）；实盘 4017ffae 运行；旧 3600998a stopped",
+      "at": "2026-12-21T02:24:29.172Z"
     }
   ],
   "baseline": {
@@ -117,7 +123,37 @@
   },
   "analysis": null,
   "proposals": [],
-  "landing": null,
+  "landing": {
+    "status": "landed",
+    "landedAt": "2026-12-21T02:24:00Z",
+    "landedCommit": "d8bee0a338edf0bd960c43da64c893386b0564a9",
+    "proposals": [
+      "P-20261221-early-1",
+      "P-20261221-hhr-1",
+      "P-20261221-reg-4"
+    ],
+    "versions": {
+      "PT": "PT288",
+      "FP": "FP146",
+      "SPT": "SPT6",
+      "pack": "trading-standard-v1 v175"
+    },
+    "liveExperimentId": "4017ffae-edcc-47e3-9135-03d36b4865ed",
+    "livePid": 464165,
+    "oldLiveStopped": "3600998a-1675-44cb-a5e1-91df39d80698",
+    "rejected": [
+      "P-20261221-hhr-relax-1"
+    ],
+    "pendingBoss": [
+      "P-20261221-early-2"
+    ],
+    "backlog": [
+      "P-20261221-reg-1",
+      "P-20261221-hhr-3",
+      "P-20261221-early-relax-2",
+      "P-20261221-reg-relax-2"
+    ]
+  },
   "log": [
     {
       "at": "2026-12-21T00:18:13.519Z",
@@ -138,6 +174,10 @@
     {
       "at": "2026-12-21T01:52:46.646Z",
       "message": "A/B 结果：G1 combo（early-1+hhr-1+reg-4）显著正 348/49.43%/ROI28.86%；G2 early-2 微正 +0.99pt(<1)；G3 hhr-relax-1 负 -1.70pt；已提交 post_ab skeptic 终审"
+    },
+    {
+      "at": "2026-12-21T02:24:29.231Z",
+      "message": "G1 combo 已落定 main d8bee0a3（PT288/FP146，整合 T435）并切换实盘 4017ffae（8类，PID 464165，ERROR=0）"
     }
   ],
   "abResult": {

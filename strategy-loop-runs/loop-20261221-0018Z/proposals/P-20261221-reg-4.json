@@ -8,7 +8,7 @@
   "subflow": "tighten",
   "direction": "tighten",
   "targetType": "market_maker_regular_pit",
-  "status": "ab_done",
+  "status": "landed",
   "mechanism": "做市币拉高的后续承接依赖足够多的独立买家实体；300s 窗有效独立买家 <=14（剔除同块等额捆绑簇重复计数后仍只有 ≤14 个买方实体）意味着筹码集中在少数庄/捆绑团伙，拉高后缺少独立散户接力，买点之后一有卖压就无承接快速下跌。拦截「300s 有效买家过少（买盘集中在少数实体）」的普通做市币买点；放过独立买方基础 >=15 个实体的票。",
   "factorMeaning": "bundledEffBuyers300 = 买点前 300 秒（slowDevAvgWinMs）内「有效独立买家实体数」：先按钱包去重（每钱包取窗内最早一笔买入），再把同块等额簇（≥2 钱包、金额 0.0001 舍入后 ±2% 合并）折算成一个实体，effBuyers = max(nBuyers − bundleWallets.size + bundleEntities, 1)。低值(<=14)=捆绑簇折算后只剩 ≤14 个独立买方实体，买盘高度集中在少数做市/捆绑实体、真实散户广度不足；高值=独立买方基础厚、筹码有更多分散承接者。buyCount60s = 买前 60 秒内单笔 ≥尘线（0.0029B）的买入笔数（有证据零值）；用作证据门 buyCount60s>=1 确保 300s 买入窗非空、effBuyers 不是「未计算/空窗默认 1」的伪低值。",
   "changeExplanation": "仅在 market_maker_regular_pit.policy.factorCheckArmActivate 末位追加 mm_reg_effective_buyers_thin；条件=主因子 bundledEffBuyers300 <= 14 叠加同机制证据门 buyCount60s >= 1（防键未计算/空窗默认 effBuyers=1 混入低值桶；30 个已成交回合 buyCount60s 最小 14，证据门不改变静态样本）。不改触发判据/主包/其它类型；零新 FA 键。",
@@ -793,7 +793,7 @@
   "findingFile": "strategy-loop-runs/loop-20261221-0018Z/findings/pointtype-market_maker_regular_pit.json",
   "schemaVersion": 1,
   "createdAt": "2026-12-21T00:46:26.771Z",
-  "updatedAt": "2026-12-21T01:57:47.200Z",
+  "updatedAt": "2026-12-21T02:24:12.955Z",
   "skepticVerdict": {
     "schemaVersion": 1,
     "agent": "loop-onchain-skeptic",
@@ -2668,5 +2668,8 @@
       "逐类型净额与回合对账：market_maker_regular_pit +0.272395B / combo +0.964247B；non-target 仅 high_momentum 1 笔 -0.045921B"
     ],
     "reviewedAt": "2026-12-21T01:56:11Z"
-  }
+  },
+  "landedCommit": "d8bee0a338edf0bd960c43da64c893386b0564a9",
+  "landedAt": "2026-12-21T02:24:00Z",
+  "liveExperimentId": "4017ffae-edcc-47e3-9135-03d36b4865ed"
 }

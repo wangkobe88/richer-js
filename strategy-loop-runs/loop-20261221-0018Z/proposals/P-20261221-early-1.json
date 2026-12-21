@@ -6,7 +6,7 @@
   "track": "existing_pointtype_improvement",
   "subflow": "tighten",
   "direction": "add_gate_arm",
-  "status": "ab_done",
+  "status": "landed",
   "targetType": "mm_early_confirm",
   "title": "mm_early_confirm 新增显式激活臂 mm_early_post_peak_liq_high：postPeakLiqPct >= 56.8 拒",
   "mechanism": "早买确认在票龄约 4~10s 时介入，买点前的逐秒成交量若没有一枝独秀的启动峰、峰后各活跃秒成交额中位数仍达峰值秒的 ≥56.8%（流量在开头几秒均匀摊开，中位 currentVsLaunchPct≈116%、首块买额占比≈13% 已偏高、同块成对钱包买额占比≈90.7%），更像是成对钱包/多地址在持续均匀派发，缺乏集中主买把价格推出下一台阶；其 3 秒内确认成普通做市币的概率低，买后 60s 中位已 -17.0%（KEEP +0.5%），300s 中位 -43.0%（KEEP -16.9%）。拒绝这类无主导启动峰的均匀流量票，只保留有明确峰值/回调节奏的票。",
@@ -771,7 +771,7 @@
   "findingFile": "strategy-loop-runs/loop-20261221-0018Z/findings/pointtype-mm_early_confirm.json",
   "schemaVersion": 1,
   "createdAt": "2026-12-21T00:46:23.142Z",
-  "updatedAt": "2026-12-21T01:57:47.111Z",
+  "updatedAt": "2026-12-21T02:24:12.829Z",
   "skepticVerdict": {
     "schemaVersion": 1,
     "agent": "loop-onchain-skeptic",
@@ -2638,5 +2638,8 @@
       "逐类型净额与回合增量对账：mm_early_confirm +0.444181B / high_hold_retail +0.293592B / market_maker_regular_pit +0.272395B / high_momentum_cool_turnover -0.045921B = +0.964247B"
     ],
     "reviewedAt": "2026-12-21T01:56:11Z"
-  }
+  },
+  "landedCommit": "d8bee0a338edf0bd960c43da64c893386b0564a9",
+  "landedAt": "2026-12-21T02:24:00Z",
+  "liveExperimentId": "4017ffae-edcc-47e3-9135-03d36b4865ed"
 }

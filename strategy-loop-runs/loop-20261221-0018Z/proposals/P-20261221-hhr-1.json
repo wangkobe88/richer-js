@@ -279,11 +279,11 @@
     "whyPredictable": "FA 活动事件环最后 100 笔买卖 BNB 在 fire 帧已可得，不依赖 sender 解析与未来信息。",
     "failureBoundary": "若市场整体进入强普涨或该票突然出现外部利好注入新买盘，DROP 组可能翻转；以五窗 A/B overall/recent/逐窗/大赢家误伤为准。"
   },
-  "status": "ab_done",
+  "status": "landed",
   "sourceCandidateId": "P-20261221-hhr-1",
   "findingFile": "strategy-loop-runs/loop-20261221-0018Z/findings/pointtype-high_hold_retail.json",
   "createdAt": "2026-12-21T00:46:23.291Z",
-  "updatedAt": "2026-12-21T01:57:47.156Z",
+  "updatedAt": "2026-12-21T02:24:12.897Z",
   "skepticVerdict": {
     "schemaVersion": 1,
     "agent": "loop-onchain-skeptic",
@@ -2149,5 +2149,8 @@
       "逐类型净额对账：+0.444181+0.293592+0.272395-0.045921=+0.964247B（与 group-G1 overall.deltaPnlBnb 一致）"
     ],
     "reviewedAt": "2026-12-21T01:56:11Z"
-  }
+  },
+  "landedCommit": "d8bee0a338edf0bd960c43da64c893386b0564a9",
+  "landedAt": "2026-12-21T02:24:00Z",
+  "liveExperimentId": "4017ffae-edcc-47e3-9135-03d36b4865ed"
 }
