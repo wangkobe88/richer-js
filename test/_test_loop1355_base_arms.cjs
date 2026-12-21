@@ -188,7 +188,7 @@ check('D1 信号页镜像 / 模板版本 / 源码接线', () => {
   assert.ok(/high_hold_anchor_whale_buy:\s*'participation'/.test(js));
   assert.ok(/mm_late_weak_rebound_pit:\s*'entry'/.test(js));
   const html = fs.readFileSync(path.join(ROOT, 'src/web/templates/experiment_signals.html'), 'utf8');
-  assert.ok(html.includes('/static/js/experiment_signals.js?v=502'));
+  assert.ok(html.includes('/static/js/experiment_signals.js?v=503'));
   const fp = fs.readFileSync(path.join(ROOT, 'src/market-analysis/factor-pre-buy-check.js'), 'utf8');
   assert.ok(fp.includes("const FACTOR_PREBUY_VERSION = 'FP148';"));
   for (const fnName of ['armMmEarlyWaveCrowd', 'armMmEarlyFirstBlockPump', 'armMmEarlyWeakMomentum', 'armMmEarlyNeverDippedFloor', 'armMmEarlyLowBlockNetBuy', 'armMmEarlyHoldersCrowded']) assert.ok(fp.includes(`function ${fnName}(tf)`), '存在函数 ' + fnName);

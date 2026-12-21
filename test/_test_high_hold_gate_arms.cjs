@@ -563,7 +563,7 @@ check('F5 前端镜像含 high_hold_machine_net_buy 且类别 organized；模板
   const js = fs.readFileSync(path.join(ROOT, 'src/web/static/js/experiment_signals.js'), 'utf8');
   assert.ok(new RegExp(`${ARM_E}:\\s*'organized'`).test(js));
   const html = fs.readFileSync(path.join(ROOT, 'src/web/templates/experiment_signals.html'), 'utf8');
-  assert.ok(html.includes('/static/js/experiment_signals.js?v=502'));
+  assert.ok(html.includes('/static/js/experiment_signals.js?v=503'));
   assert.ok(!ENTRY.condition.includes('machineNetBuy180'));
   assert.ok(!ENTRY.condition.includes('exactRoundTripSellSharePct') && !ENTRY.condition.includes('actAvgTradeBnb'));
   assert.ok(!ENTRY.condition.includes('actTotalBnb60s') && !ENTRY.condition.includes('marketCap >= 12') && !ENTRY.condition.includes('actTotalBnb60s / marketCap'));
@@ -676,7 +676,7 @@ check('G7 前端镜像 + 模板版本 ≥473 + 源码锁（导出 / 激活集 / 
   const js = fs.readFileSync(path.join(ROOT, 'src/web/static/js/experiment_signals.js'), 'utf8');
   assert.ok(new RegExp(`${ARM_F}:\\s*'anti_cheat'`).test(js) && new RegExp(`${ARM_G}:\\s*'liquidity'`).test(js));
   const html = fs.readFileSync(path.join(ROOT, 'src/web/templates/experiment_signals.html'), 'utf8');
-  assert.ok(/experiment_signals\.js\?v=502/.test(html));
+  assert.ok(/experiment_signals\.js\?v=503/.test(html));
   const fp = fs.readFileSync(path.join(ROOT, 'src/market-analysis/factor-pre-buy-check.js'), 'utf8');
   assert.ok(fp.includes("const FACTOR_PREBUY_VERSION = 'FP148';") && fp.includes('T348 高点站住臂') && fp.includes('T345 机器钱包名单 v2') && fp.includes('T344 高点站住臂'));
   assert.ok(fp.includes('function armHighHoldThinRoundtrip(tf)') && fp.includes('function armHighHoldThinTurnover(tf)'));
@@ -743,7 +743,7 @@ check('H5 前端镜像 + 模板 ?v=476 + 源码锁（导出 / 激活清单末位
   const js = fs.readFileSync(path.join(ROOT, 'src/web/static/js/experiment_signals.js'), 'utf8');
   assert.ok(new RegExp(`${ARM_H}:\\s*'entry'`).test(js));
   const html = fs.readFileSync(path.join(ROOT, 'src/web/templates/experiment_signals.html'), 'utf8');
-  assert.ok(/experiment_signals\.js\?v=502/.test(html));
+  assert.ok(/experiment_signals\.js\?v=503/.test(html));
   const fp = fs.readFileSync(path.join(ROOT, 'src/market-analysis/factor-pre-buy-check.js'), 'utf8');
   assert.ok(fp.includes("const FACTOR_PREBUY_VERSION = 'FP148';") && fp.includes('T348 高点站住臂'));
   assert.ok(fp.includes('function armHighHoldMa60DeepFall(tf)') && fp.includes('HIGH_HOLD_MA60_DEEP_FALL_PCT, armHighHoldMa60DeepFall,'));
@@ -828,7 +828,7 @@ check('I7 前端镜像 + 模板 ?v=476 + 源码锁（导出 / 激活清单末位
   const js = fs.readFileSync(path.join(ROOT, 'src/web/static/js/experiment_signals.js'), 'utf8');
   assert.ok(new RegExp(`${ARM_I}:\\s*'entry'`).test(js));
   const html = fs.readFileSync(path.join(ROOT, 'src/web/templates/experiment_signals.html'), 'utf8');
-  assert.ok(/experiment_signals\.js\?v=502/.test(html));
+  assert.ok(/experiment_signals\.js\?v=503/.test(html));
   const fp = fs.readFileSync(path.join(ROOT, 'src/market-analysis/factor-pre-buy-check.js'), 'utf8');
   assert.ok(fp.includes("const FACTOR_PREBUY_VERSION = 'FP148';") && fp.includes('T349 高点站住臂'));
   assert.ok(fp.includes('function armHighHoldNearPeakHighCap(tf)') && fp.includes('HIGH_HOLD_NEAR_PEAK_HIGH_CAP_MIN_MCAP_BNB, HIGH_HOLD_NEAR_PEAK_HIGH_CAP_MAX_PEAK_OFF_PCT, armHighHoldNearPeakHighCap,'));
@@ -965,7 +965,7 @@ check('J7 ★hold 臂源锁（零 FA 新键）：快照 ticks 读取（非 trend
   const js = fs.readFileSync(path.join(ROOT, 'src/web/static/js/experiment_signals.js'), 'utf8');
   assert.ok(new RegExp(`${ARM_J}:\\s*'participation'`).test(js));
   const html = fs.readFileSync(path.join(ROOT, 'src/web/templates/experiment_signals.html'), 'utf8');
-  assert.ok(/experiment_signals\.js\?v=502/.test(html));
+  assert.ok(/experiment_signals\.js\?v=503/.test(html));
   const fp = fs.readFileSync(path.join(ROOT, 'src/market-analysis/factor-pre-buy-check.js'), 'utf8');
   assert.ok(fp.includes("const FACTOR_PREBUY_VERSION = 'FP148';") && fp.includes('T350 高点站住臂'));
   assert.ok(fp.includes('function holderShrinkStats(snapshot)') && fp.includes('function armHighHoldHolderShrink(snapshot)'));

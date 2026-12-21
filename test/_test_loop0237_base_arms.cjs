@@ -266,7 +266,7 @@ check('D1 信号页镜像 / 模板版本 / 源码接线锁', () => {
   const cats = ['participation', 'organized', 'anti_cheat', 'dumping', 'liquidity', 'entry', 'famous', 'pathway', 'trend'];
   for (const a of ARMS) assert.ok(cats.includes(CATS[a]), a + ' 类别在既有九类内（无新类别）');
   const html = fs.readFileSync(path.join(ROOT, 'src/web/templates/experiment_signals.html'), 'utf8');
-  assert.ok(html.includes('/static/js/experiment_signals.js?v=502'));
+  assert.ok(html.includes('/static/js/experiment_signals.js?v=503'));
   const fp = fs.readFileSync(path.join(ROOT, 'src/market-analysis/factor-pre-buy-check.js'), 'utf8');
   assert.ok(fp.includes("const FACTOR_PREBUY_VERSION = 'FP148';"));
   for (const fnName of ['armMmEarlyBlockLiqUniform', 'armMmEarlyFirstBlockShareHigh', 'armHighHoldSybilClusterOverhang', 'armHighHoldBlockLiquidityHeavy']) {

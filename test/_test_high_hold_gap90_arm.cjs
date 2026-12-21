@@ -176,7 +176,7 @@ check('D2 前端镜像 + 模板 ?v=497 + 源码锁（行展示/求值/导出/onl
   const js = fs.readFileSync(path.join(ROOT, 'src/web/static/js/experiment_signals.js'), 'utf8');
   assert.ok(new RegExp(`${ARM}:\\s*'liquidity'`).test(js));
   const html = fs.readFileSync(path.join(ROOT, 'src/web/templates/experiment_signals.html'), 'utf8');
-  assert.ok(html.includes('/static/js/experiment_signals.js?v=502'));
+  assert.ok(html.includes('/static/js/experiment_signals.js?v=503'));
   const fp = fs.readFileSync(path.join(ROOT, 'src/market-analysis/factor-pre-buy-check.js'), 'utf8');
   assert.ok(fp.includes("const FACTOR_PREBUY_VERSION = 'FP148';") && fp.includes('T405 高点站住臂'));
   assert.ok(fp.includes("const highHoldGap90 = evalArm('high_hold_gap90', () => armHighHoldGap90(opts.trendFactors || null));"));
