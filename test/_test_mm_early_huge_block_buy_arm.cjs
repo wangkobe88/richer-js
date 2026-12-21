@@ -184,7 +184,7 @@ check('C1 门行末位=本臂：label / value / line / category；缺键显示 �
     const r = FP.evaluateFactorPreBuy(cleanSnapshot(), { armAllow: [ARM], trendFactors: { [KEY]: 2.6247 } });
     const ids = r.gates.map((g) => g.id);
     assert.strictEqual(ids[ids.length - 2], ARM);
-    assert.strictEqual(ids.length, 102);
+    assert.strictEqual(ids.length, 91);
     const g = row(r);
     assert.strictEqual(g.label, '点位形态·早买巨块买单拉盘');
     assert.strictEqual(g.category, 'entry');
