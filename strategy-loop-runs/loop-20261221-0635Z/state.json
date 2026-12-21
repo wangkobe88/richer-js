@@ -1,0 +1,120 @@
+{
+  "version": 1,
+  "runId": "loop-20261221-0635Z",
+  "mode": "interactive",
+  "createdAt": "2026-12-21T06:35:42.192Z",
+  "updatedAt": "2026-12-21T08:09:57.558Z",
+  "anchor": "2026-12-21T06:00:00Z",
+  "windows": [
+    {
+      "key": "w0",
+      "start": "2026-12-19T06:00:00Z",
+      "end": "2026-12-21T06:00:00Z"
+    },
+    {
+      "key": "w1",
+      "start": "2026-12-17T06:00:00Z",
+      "end": "2026-12-19T06:00:00Z"
+    },
+    {
+      "key": "w2",
+      "start": "2026-12-15T06:00:00Z",
+      "end": "2026-12-17T06:00:00Z"
+    },
+    {
+      "key": "w3",
+      "start": "2026-12-13T06:00:00Z",
+      "end": "2026-12-15T06:00:00Z"
+    },
+    {
+      "key": "w4",
+      "start": "2026-12-11T06:00:00Z",
+      "end": "2026-12-13T06:00:00Z"
+    }
+  ],
+  "stages": [
+    {
+      "name": "baseline_done",
+      "status": "done",
+      "note": "五窗基线完成：336回合/50.3%/ROI32.23%/+21.6593B；w0 37/43.24%/18.48%，w1 57/49.12%/28.68%；弱类型 mm_early_confirm(recent 11.15%)、high_hold_retail(recent 11.38%)；审计五窗回填完成",
+      "at": "2026-12-21T06:49:31.768Z"
+    },
+    {
+      "name": "analysis_dispatched",
+      "status": "done",
+      "note": "A1+A2 四个分析任务已并行派发（mm_early_confirm / high_hold_retail；重点 w0 ROI+交易总次数）",
+      "at": "2026-12-21T06:49:56.607Z"
+    },
+    {
+      "name": "proposals_skeptic_ab_plan_done",
+      "status": "done",
+      "note": "A1/A2 四分析完成；3 提案 skeptic pre_ab 通过（band-migrate、hhr-burst-wave-sell、early-first-big-buy-age → user_approved）；hhr-thin-rt-cross7 skeptic revise（留待修订）；early-postpeak-liq-58 留 backlog；ab-plan: G1 single band-migrate + G2 combo 两新臂；已派 executor 实现并建独立处理包",
+      "at": "2026-12-21T07:15:06.159Z"
+    },
+    {
+      "name": "ab_started",
+      "status": "done",
+      "note": "实现完成：base-arms d80138de(FP149/PT289)、G1 9fd64f5e(FP149/PT290)、G2 9852aaad(FP148/PT290)+独立处理包 trading-bandmigrate-ab v1 c78cb62d；15 条 A/B 实验已克隆，三臂顺序跑批中（ctl-arms/G1/band，对照复用本轮新基线 88d1673b）",
+      "at": "2026-12-21T07:41:37.112Z"
+    },
+    {
+      "name": "ab_done",
+      "status": "done",
+      "note": "三臂五窗 A/B 完成且完整性全 0：ctl-arms 与基线逐位一致；G1 combo 327/51.68%/33.59%（+1.36pt/+0.308B，w0 34/47.06%/21.48% +3.00pt，4/5窗改善，w1持平，零spillover）；band 迁移 358/48.88%/29.76%（-2.47pt/-0.353B，交易+22，w0 41/39.02%/15.66% -2.82pt，HHR ROI 36.85→25.10）",
+      "at": "2026-12-21T08:00:48.196Z"
+    },
+    {
+      "name": "final",
+      "status": "done",
+      "note": "本轮完成：G1 combo 落定 main 9fd64f5e（PT290/FP149/SPT7/v176）；band 迁移 land_rejected（post_ab reject，G2 9852aaad+独立包留档）；归档 report/improvement-points/next-strategy 已写；未重启实盘",
+      "at": "2026-12-21T08:09:57.545Z"
+    }
+  ],
+  "baseline": {
+    "commit": "88d1673beeae281a3451d74813cda25d5a146074",
+    "versions": {
+      "pointType": "PT289",
+      "factorPrebuy": "FP148",
+      "sellPointType": "SPT7",
+      "pack": "trading-standard-v1 v176"
+    },
+    "template": "863b0af9-95b0-40fb-9376-0d7a24073257",
+    "expIds": {
+      "w0": "8a3e0d7d-77e0-40f4-836a-a9562d552a82",
+      "w1": "983181fd-e449-440e-94cf-3277d26220c1",
+      "w2": "cf336ddb-8f97-4c7f-91f1-5f83477f0680",
+      "w3": "6a913ad8-12f4-4b7f-930c-1e2112d0d349",
+      "w4": "060351de-e326-45d2-b487-066e1eda4e09"
+    },
+    "note": "fresh 5-window baseline at anchor 2026-12-21T06:00:00Z on HEAD 88d1673b (PT289/FP148/SPT7/pack v176); Track A existing pointType optimization focus w0 ROI + trade count"
+  },
+  "analysis": {
+    "file": "strategy-loop-runs/loop-20261221-0635Z/analysis.json",
+    "baseline": {
+      "n": 336,
+      "winRatePct": 50.3,
+      "roiPct": 32.23,
+      "pnlBnb": 21.659326,
+      "costBnb": 67.2
+    },
+    "w0": {
+      "n": 37,
+      "winRatePct": 43.24,
+      "roiPct": 18.48,
+      "pnlBnb": 1.36778
+    },
+    "w1": {
+      "n": 57,
+      "winRatePct": 49.12,
+      "roiPct": 28.68,
+      "pnlBnb": 3.269922
+    },
+    "weakPointTypes": [
+      "mm_early_confirm",
+      "high_hold_retail"
+    ]
+  },
+  "proposals": [],
+  "landing": null,
+  "log": []
+}

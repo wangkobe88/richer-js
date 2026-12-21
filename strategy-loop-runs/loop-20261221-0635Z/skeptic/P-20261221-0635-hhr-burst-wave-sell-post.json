@@ -1,0 +1,48 @@
+{
+  "schemaVersion": 1,
+  "agent": "loop-onchain-skeptic",
+  "runId": "loop-20261221-0635Z",
+  "stage": "post_ab",
+  "proposalId": "P-20261221-0635-hhr-burst-wave-sell",
+  "verdict": "approve_land",
+  "flags": [
+    "thin_sample",
+    "recent_thin_sample",
+    "multiple_testing",
+    "threshold_cliff",
+    "volume_drop",
+    "requires_user_tradeoff_decision",
+    "other:strict_autoDecision_recent_windows_improved_1_of_2_w1_zero_hit_unchanged_decide_cjs_reject",
+    "other:target_recent_roi_11.38_to_14.23_+2.85pt_below_15_target_driven_by_2_w0_rounds",
+    "other:target_w0_roi_10.23_to_16.00_+5.77pt_reaches_15_target_rounds_10_to_8_-20pct",
+    "other:羊_near_flat_-0.34pct_ret300_+20.47pct_marginal_block",
+    "other:mechanism_wording_corrected_to_cumulative_burst_wave_sell_not_sell_dominance",
+    "other:actual_blocked_4_HHR_rounds_exact_static_match_INUTILITY_羊_GDOG.BOT_心心家族",
+    "other:zero_spillover_non_target_types_and_token_sets_identical",
+    "other:ab_skepticRequiredChecks_perPointTypeAllNonTargetIdentical_false_is_inaccurate_independent_check_all_5_non_target_delta_0",
+    "other:combo_overall_deltaPnl_+0.308164_equals_static_loss_sum_0.130876+0.177286",
+    "other:combo_w0_roi_18.48_to_21.48_+3.00pt_w1_unchanged_28.68",
+    "other:top5_bigWinner_graduation_miss_0_graduation_miss_proxy_only"
+  ],
+  "summary": "G1 combo 五窗 A/B 单变量成立、完整性全 0（三臂 15 实验日志 ERROR/落库失败/因子门异常全 0、funnel unmatched/officialErrors/mismatchTokens 全 0）、base-arms d80138de PT289/FP149 与基线 88d1673b PT289/FP148 逐位一致（336/50.3%/32.23%/+21.6593B）；处理臂 9fd64f5e PT290/FP149，组合 327/51.68%/33.59%（+1.36pt，+0.308164B，量 -2.68%），4/5 窗改善（w1 0 命中持平），recent 94→91 ROI 24.67→25.99%（+1.32pt）胜率 +1.54pt，单窗最大回落 0，top5/big/毕业 0。本提案目标 high_hold_retail 归因干净：62→58 回、胜率 61.29→65.52%、ROI 36.85→40.52%（+3.67pt）、净额 +0.130876B（逐位等于静态 4 个全亏回合损失和）；近窗 19→17 回、胜率 57.89→64.71%、ROI 11.38→14.23%（+2.85pt）、w0 10→8 回 ROI 10.23→16.00%（+5.77pt，达 ≥15% 目标），w1 零命中不变；实盘日志与查库 token 集合逐票核对：实际拦截恰为静态 4 票（INUTILITY/羊/GDOG.BOT/心心家族），无新票、无同票回补、其余 5 类型 token 集合与数值逐位一致（零 spillover）；实现仅原子单条件 policy 末位显式激活，无前视、无夹带。注意：严格 autoDecision 的 recent_windows_improved=1/2 未达（decide.cjs 唯一失败项，因 w1 零命中天然持平而非退化），非自动可落定；按近窗核心与先例判 approve_land 但必须标 requires_user_tradeoff_decision，交 Boss 裁定是否接受「w1 零命中持平视同不退化」并落定；同时披露薄样本（n=4/近期 2）、羊接近打平且 ret300 +20.47%、w0 目标交易数 -20%、多重检验、阈值空档 4.0~4.1% 等风险。",
+  "factorMeaning": "burstWaveSellBnb：FA 既有键（T244/FP 既有发射，FactorBuilder 快照白名单已含，未新增 FA 键）。状态机在 processTick 价格段维护：本笔 tick 链上 ts 与上一 tick（lastTickAt）间隔 ≥30s 判为断流并把当前 burst 波起点重置为本笔 ts、buy/sell/buyN 清零；随后 ts ≥ 波起点的 tick 按 isBuy 方向累计，非买单累加 bnbAmount 到 burstWaveSellBnb（不扣买入、不按波时长归一化）。从未出现 ≥30s 断流的票该键=0；出现断流后=该波自重启累计到当前的卖出 BNB 总额。写点在价格段（WSS 到达即喂，不依赖 sender/无两阶段钱包段滞后），now 取 buildFactorMap 入参（无 Date.now），实时/虚拟/回测 fire 帧同源可得。键值大=断流重启后的长活跃波内累计卖盘重（早期持仓者派发/筹码松动）；注意 4 个案源 drop 的卖/买比 0.52~0.81（均卖<买），是累计卖出金额而非净卖压占优。",
+  "changeExplanation": "G1 combo 处理臂两段式：base-arms 提交 d80138de（父=88d1673b，FP148→FP149，PT289 不变）在 src/market-analysis/factor-pre-buy-check.js 新增休眠显式激活臂 high_hold_burst_wave_sell_heavy（armHighHoldBurstWaveSellHeavy：burstWaveSellBnb >= 3.02，键缺席/null/非有限数 fail-open；类别 dumping、GATE_ARM_CODES/ACTIVATION_ONLY_ARM_CODES/门行/门码导出/单测同步，不进任何 policy）；激活提交 9fd64f5e（父=d80138de，PT289→PT290，FP149 不变）仅在 point-type-router.js 的 high_hold_retail.policy.factorCheckArmActivate 末位追加该臂（其余 16 臂/其余类型/主包 P27 触发腿零改动），并与 P-early-first-big-buy-age 共享同一处理提交（跨互斥 pointType 各仅目标类型激活）。拦「曾经历 ≥30s 断流、重启 burst 波内累计卖出 ≥3.02 BNB」的高点站住票；放过从未断流（键=0）或波内卖量温和/键缺失的 HHR 票。",
+  "reasoning": "1) 完整性/版本/单变量：182 只读核对三工作树日志——基线 88d1673b（PT289/FP148/v176）与 ctl-arms base-arms d80138de（PT289/FP149/v176，门行 101→103）五窗结果逐位一致（336/169/50.30%/32.23%/净 21.659326/成本 67.2）；G1 9fd64f5e 日志横幅 PT290/FP149/v176、点类型激活表 8 类一致、门行激活 18 vs ctl 17（只多本臂）；15 实验日志 ERROR=0/落库失败=0/因子门异常=0、summary funnel 全窗 unmatchedBuyTrades=0/unmatchedRounds=0/officialErrors=0/mismatchTokens=0；git diff 确认 d80138de 仅新增两条休眠臂定义+门行/镜像/单测及 FP 说明，9fd64f5e 仅 PT290 + 两条 policy 列表末位追加（+ 测试/诊断脚本单行），未改主包 v176/触发腿/其它类型；对照与处理同窗口同集合同模板同激活表，单变量成立。\n2) combo 结果：overall 336→327 回（-9，-2.68%）、胜率 50.30→51.68%（+1.38pt）、ROI 32.23→33.59%（+1.36pt）、净额 +0.308164B；逐窗 ΔROI w0 +3.00 / w1 0 / w2 +0.27 / w3 +3.71 / w4 +0.59（4/5 改善，w1 无命中持平，maxDrop 0）；recent 94→91 回、胜率 46.81→48.35%、ROI 24.67→25.99%（+1.32pt）、improvedWindows=1/2（w0 +3.00，w1 0）；w0 层 37→34 回 ROI 18.48→21.48%（+3.00pt，胜率 43.24→47.06%），w1 57 回 28.68% 逐位不变；top5Miss=0、bigWinnerMiss=0、graduationMiss=0（代理）。\n3) 本提案目标 high_hold_retail 归因（perPointType + 查库逐票）：62→58 回（-4）、胜率 61.29→65.52%（+4.23pt）、ROI 36.85→40.52%（+3.67pt）、净额 4.569483→4.700359（+0.130876B），净额增量与静态 DROP 4 回合损失和 -0.130875B 逐位吻合；逐窗 w0 10→8 ROI 10.23→16.00%（+5.77pt，达 ≥15% 目标）、w1 9→9 不变、w2 13→13 不变、w3 13→11 ROI 53.15→66.43%（+13.28pt）、w4 17→17 不变；recent 19→17 回、胜率 57.89→64.71%（+6.82pt）、ROI 11.38→14.23%（+2.85pt，仍 <15% 目标）。实际拦截核对：G1 日志因子门拒买行仅出现 INUTILITY、羊（两条触发帧拒绝但仅 1 个回合被拦）、GDOG.BOT、心心家族，与静态 4 票完全一致；查库 executed buy token 集合：high_hold_retail 恰删 4 票（INUTILITY/羊/GDOG.BOT/心心家族），新增 0、同票回合数变化 0；mm_early_confirm 恰删 5 票（小胖/幸运小羊/零/ENERGY/フォクすけ），新增 0；其余 5 类型 token 集合与 n/胜率/ROI/净额/逐窗逐位一致 → 零 spillover、无同票跨类型回补，combo ΔPnl = 0.130876+0.177286=0.308162 与 0.308164 对账吻合（ab.json 中 skepticRequiredChecks.perPointTypeAllNonTargetIdentical=false 与独立核对不符，属该字段误标，非数据问题）。\n4) autoDecision 与风险：本地 decide.cjs 对提案唯一失败项为 recent(w0/w1) improved=1/2 门槛=2（因 w1 零命中全窗持平 ΔROI=0），其余 integrity/ΔROI≥1/单窗无回落/胜率非负/远窗护栏/top5/毕业/volumeDrop 全过 → 严格自动决策为 reject，不可 auto-land。按 skeptic 契约与 1355Z 先例，近期无任何窗退化（w1 0 变化非负、maxDrop 0）、近期方向正向且达成 4/5 窗改善、净额与胜率均升，故不判 recent_window_regression；判 approve_land 但标 requires_user_tradeoff_decision 交 Boss 确认是否接受「零命中持平窗视同不退化」并落定。风险披露：薄样本（4 个全亏回合，近期 2 个，羊实际 -0.34% 接近打平且 ret300 +20.47%，ROI 提升部分来自交易数减少）；w0 目标交易数 10→8（-20%）/recent 19→17（-10.5%）属定向砍坏票、非塌缩（未删赢家、净额升），标 volume_drop；多重检验（22,522 掩码全空间扫描，同键族前轮 burstWaveBuyBnb 候选未 A/B）与阈值空档（距モエ 2.9034 4.0% / 距 GDOG 3.1495 4.1%）；机制口径已按 pre_ab 要求改为累计卖出金额高（非卖压占优），实现注释/门行/信号页文案均一致；无前视/观察键，fire 帧价格段可得，键缺失 fail-open。",
+  "requiredChanges": [],
+  "evidenceChecked": [
+    "RUN_DIR/proposals/P-20261221-0635-hhr-burst-wave-sell.json、P-20261221-0635-early-first-big-buy-age.json（staticEvidence/ab/package/skepticVerdict）",
+    "RUN_DIR/ab/g1-ab.json、g1-summary.json、ctl-arms-summary.json、band-ab.json、band-summary.json、state.json、integrity.json、plan.json、ab/plan.md",
+    "RUN_DIR/team/task-skeptic-post-ab-0635.json、team/package-P-20261221-0635-*.json、team/implement-result-0635.json",
+    "本地 git diff/commit 父链：88d1673b→d80138de（仅 2 休眠臂+门行/镜像/单测，FP149/PT289）、d80138de→9fd64f5e（PT290 + HHR/mm_early policy 列表末位各追加 1 臂，其余源文件零改）；two-layer 条件与 band 独立核对",
+    "182 只读日志核对：/home/ubuntu/richer-js-loop-0635（基线 PT289/FP148/v176）、-ab-base（ctl-arms d80138de PT289/FP149/v176）、-ab-g1（9fd64f5e PT290/FP149/v176）、-ab-g2（9852aaad PT290/FP148/trading-bandmigrate-ab v1）15 实验日志 ERROR=0/落库失败=0/因子门异常=0 与版本横幅/激活表",
+    "182 只读日志 G1 因子门拒买行：仅 high_hold_burst_wave_sell_heavy 拦 INUTILITY/羊×2/GDOG.BOT/心心家族 与 mm_early_age_since_first_big_buy_recent 拦 フォクすけ/零/ENERGY/小胖/幸运小羊",
+    "182 只读 DB 查库：ctl-arms vs G1 treatment executed buy 信号按 pointType 分组 token 集合 diff（HHR 恰删 4、early 恰删 5、其余 5 类型全等、无新增/无同票回补）；strategy_library 主包 479f3109 trading-standard-v1 v176 无 chg60 后缀、独立包 c78cb62d trading-bandmigrate-ab v1 含后缀",
+    "本地 node plugins/strategy-loop/scripts/decide.cjs --proposal <三提案>：G1 两提案均唯一失败 recent_windows_improved 1/2；band 多硬项失败",
+    "findings/pointtype-high_hold_retail.json、skeptic/P-20261221-0635-hhr-burst-wave-sell.json（pre_ab）、docs/agent-playbooks/loop-onchain-skeptic.md 与 0237Z post-ab-summary（先例）"
+  ],
+  "notes": [
+    "伪规律/流程提示：combo 多提案共用同一 ab.json 时，skepticRequiredChecks.perPointTypeAllNonTargetIdentical 可能按单一 targetType 误算为 false，post_ab 须按全部目标类型独立重算 token 级 diff，不能直接引用该布尔字段。",
+    "近窗 w1 零命中导致 improvedWindows=1/2 的严格门槛失败场景：应显式区分「零命中持平」与「退化」，标 requires_user_tradeoff_decision 交 Boss 确认口径，不得静默当作 2/2 或只因自动门槛字样直接吞掉正向证据。"
+  ],
+  "reviewedAt": "2026-12-21T08:06:03Z"
+}

@@ -1,0 +1,200 @@
+{
+  "schemaVersion": 1,
+  "kind": "strategy-loop-ab-plan",
+  "runId": "loop-20261221-0635Z",
+  "generatedAt": "2026-12-21T07:14:39.903Z",
+  "anchor": "2026-12-21T06:00:00Z",
+  "windows": {
+    "count": 5,
+    "keys": [
+      "w0",
+      "w1",
+      "w2",
+      "w3",
+      "w4"
+    ]
+  },
+  "control": {
+    "id": "ctl",
+    "reuseBaseline": false,
+    "commit": "88d1673beeae281a3451d74813cda25d5a146074",
+    "expectedVersions": null,
+    "experiments": 5,
+    "note": "共享对照 1 套（未激活 base-arms 提交），全部处理臂复用，不按提案重复跑对照"
+  },
+  "groups": [
+    {
+      "groupId": "G1",
+      "kind": "single",
+      "proposalIds": [
+        "P-20261221-0635-band-migrate"
+      ],
+      "targetTypes": [
+        "high_hold_retail"
+      ],
+      "changeTypes": [
+        "criterion_change"
+      ],
+      "conflictCheck": {
+        "sameTargetTypeConflicts": false,
+        "mergeRule": "same_change_type_and_disjoint_target_type",
+        "reason": "单提案处理臂",
+        "soloReason": null
+      },
+      "attribution": {
+        "mode": "overallAndTargetType",
+        "required": true,
+        "types": [
+          "high_hold_retail"
+        ]
+      },
+      "proposals": [
+        {
+          "id": "P-20261221-0635-band-migrate",
+          "type": "criterion_change",
+          "targetType": "high_hold_retail",
+          "title": "用户提案：high_hold_60s_band 从因子门臂迁入 high_hold_retail pointType 判据 + 主包 P27 触发条件（两层同文；policy 移除该臂）",
+          "armName": "high_hold_60s_band"
+        }
+      ]
+    },
+    {
+      "groupId": "G2",
+      "kind": "combo",
+      "proposalIds": [
+        "P-20261221-0635-hhr-burst-wave-sell",
+        "P-20261221-0635-early-first-big-buy-age"
+      ],
+      "targetTypes": [
+        "high_hold_retail",
+        "mm_early_confirm"
+      ],
+      "changeTypes": [
+        "gate_arm"
+      ],
+      "conflictCheck": {
+        "sameTargetTypeConflicts": false,
+        "mergeRule": "same_change_type_and_disjoint_target_type",
+        "reason": "跨不同 pointType 合并（gate_arm）：一笔成交只归属一个 pointType，可按 perPointType 拆解归因；无同类型冲突",
+        "soloReason": null
+      },
+      "attribution": {
+        "mode": "perPointType",
+        "required": true,
+        "types": [
+          "high_hold_retail",
+          "mm_early_confirm"
+        ],
+        "checkUnaffectedTypesMatchControl": true
+      },
+      "proposals": [
+        {
+          "id": "P-20261221-0635-hhr-burst-wave-sell",
+          "type": "gate_arm",
+          "targetType": "high_hold_retail",
+          "title": "高点站住新增显式激活臂 high_hold_burst_wave_sell_heavy（断流重启 burst 波内累计卖出 BNB ≥ 3.02 拒）",
+          "armName": "high_hold_burst_wave_sell_heavy"
+        },
+        {
+          "id": "P-20261221-0635-early-first-big-buy-age",
+          "type": "gate_arm",
+          "targetType": "mm_early_confirm",
+          "title": "mm_early_confirm 新增显式激活臂 mm_early_age_since_first_big_buy_recent：tokenAgeSecSinceFirstBigBuy05 <= 3.8 拒",
+          "armName": "mm_early_age_since_first_big_buy_recent"
+        }
+      ]
+    }
+  ],
+  "batches": [
+    {
+      "batch": 1,
+      "purpose": "control",
+      "groupId": "ctl",
+      "experiments": 5,
+      "windows": 5,
+      "proposalIds": [],
+      "treatmentCommit": "88d1673beeae281a3451d74813cda25d5a146074",
+      "description": "共享对照（base-arms 未激活提交）"
+    },
+    {
+      "batch": 2,
+      "purpose": "treatment-single",
+      "groupId": "G1",
+      "experiments": 5,
+      "windows": 5,
+      "proposalIds": [
+        "P-20261221-0635-band-migrate"
+      ],
+      "targetTypes": [
+        "high_hold_retail"
+      ],
+      "treatmentCommit": null,
+      "description": "独立处理臂：P-20261221-0635-band-migrate",
+      "attribution": {
+        "mode": "overallAndTargetType",
+        "required": true,
+        "types": [
+          "high_hold_retail"
+        ]
+      }
+    },
+    {
+      "batch": 3,
+      "purpose": "treatment-combo",
+      "groupId": "G2",
+      "experiments": 5,
+      "windows": 5,
+      "proposalIds": [
+        "P-20261221-0635-hhr-burst-wave-sell",
+        "P-20261221-0635-early-first-big-buy-age"
+      ],
+      "targetTypes": [
+        "high_hold_retail",
+        "mm_early_confirm"
+      ],
+      "treatmentCommit": null,
+      "description": "组合处理臂：P-20261221-0635-hhr-burst-wave-sell + P-20261221-0635-early-first-big-buy-age（每 pointType 拆解）",
+      "attribution": {
+        "mode": "perPointType",
+        "required": true,
+        "types": [
+          "high_hold_retail",
+          "mm_early_confirm"
+        ],
+        "checkUnaffectedTypesMatchControl": true
+      }
+    }
+  ],
+  "totals": {
+    "proposals": 3,
+    "treatmentGroups": 2,
+    "controlExperiments": 5,
+    "treatmentExperiments": 10,
+    "totalExperiments": 15,
+    "perProposalBaselineExperiments": 20,
+    "savedExperiments": 5,
+    "baselineFormula": "每提案各自对照+处理：(N+1)×5 条；本方案：共享对照 1×5 + 按互斥 pointType 合并后的处理组数×5 条"
+  },
+  "excludedProposals": [
+    {
+      "id": "P-20261221-0635-early-postpeak-liq-58",
+      "reason": "not_in_selection"
+    },
+    {
+      "id": "P-20261221-0635-hhr-thin-rt-cross7",
+      "reason": "not_in_selection"
+    }
+  ],
+  "redlines": [
+    "同一 pointType 的多个提案绝不合并到同一处理臂（无法归因）；各自独立 A/B",
+    "组合臂只允许互斥 pointType 的提案合并；结果必须按 pointType 拆解（n/胜率/ROI/净额 vs 共享对照），并核验非目标类型与对照一致（防资金池/持仓耦合污染）",
+    "全部处理臂共享同一套对照（同提交未激活 base-arms；或复用基线时须证明行为等价并记录版本差异）",
+    "单处理臂内所有改动共享同一提交/分支；批间在 182 严格串行或按 runner 规则合并；完整性四条全 0、版本断言、买信号未匹配 0、FIFO 对账",
+    "组合臂若出现类型间反向效果，按 pointType 拆解保留正向臂、剥离负向臂并单独复验"
+  ],
+  "notes": [
+    "本计划为调度/归因结构规划；静态证据仍只是线索，最终以五窗引擎 A/B 为准",
+    "每个处理臂内具体激活哪些臂/阈值由 proposal.change 决定；组合臂必须同时激活组内全部提案的唯一变量",
+    "若某提案需要独立策略包（如 sell_leg_config），与该组是否合并需遵循同类型冲突规则并在批次中记录独立包 id"
+  ]
+}

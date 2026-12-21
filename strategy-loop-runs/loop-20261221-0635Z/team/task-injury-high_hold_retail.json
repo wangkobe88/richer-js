@@ -1,0 +1,30 @@
+{
+  "runId": "loop-20261221-0635Z",
+  "runDir": "/Users/nobody1/Desktop/Codes/richer-js/strategy-loop-runs/loop-20261221-0635Z",
+  "targetType": "high_hold_retail",
+  "role": "loop-pointtype-injury-analyst",
+  "track": "existing_pointtype_improvement",
+  "subflow": "injury_relax",
+  "focus": "用户本轮重点：改进 w0 收益率（第一优先）与交易总次数/交易量；误伤/放宽分析同样以近窗 w0/w1 为主判据，优先释放近窗被误拦的正期望机会、关注近窗交易次数/交易量变大；接受近窗量更大、远窗略折损但须过不要太差护栏；禁止以压近窗交易数换 ROI。",
+  "inputs": [
+    "strategy-loop-runs/loop-20261221-0635Z/analysis.json",
+    "strategy-loop-runs/loop-20261221-0635Z/findings/gate-injury.json",
+    "strategy-loop-runs/loop-20261221-0635Z/findings/gate-injury-high_hold_retail.json",
+    "strategy-loop-runs/loop-20261221-0635Z/audit/audit-0635-w0..w4.jsonl.gz",
+    "src/market-analysis/point-type-router.js",
+    "src/market-analysis/factor-pre-buy-check.js"
+  ],
+  "outputs": [
+    "strategy-loop-runs/loop-20261221-0635Z/findings/gate-injury.json",
+    "strategy-loop-runs/loop-20261221-0635Z/findings/gate-injury-high_hold_retail.json",
+    "strategy-loop-runs/loop-20261221-0635Z/findings/pointtype-injury-high_hold_retail.json",
+    "strategy-loop-runs/loop-20261221-0635Z/findings/pointtype-injury-high_hold_retail.md"
+  ],
+  "constraints": [
+    "门控简单原则：拆门/放宽/豁免一次只针对一个原子门臂/一个阈值/一个豁免分支；禁多条件OR复合臂",
+    "只读不改代码不git写；不部署不写台账不写库",
+    "重查询走 182 /home/ubuntu/richer-js-loop-0635；本地只读小文件",
+    "五窗 anchor 2026-12-21T06:00:00Z；基线 PT289/FP148/SPT7/主包 v176；w0 ROI 18.48%/37回合，w1 28.68%/57回合；high_hold_retail overall 62/61.29%/36.85%，recent(w0+w1) 19/57.89%/11.38%（w0 10/50%/10.23%，w1 9/66.67%/12.66%）",
+    "候选必须报告近窗(w0/w1)释放信号数/预计成交增量、近窗 ROI/胜率变化、逐窗释放分布、top5/bigWinner 误伤与坏票反证"
+  ]
+}

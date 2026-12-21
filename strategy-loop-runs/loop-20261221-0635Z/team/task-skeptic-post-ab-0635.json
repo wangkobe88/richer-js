@@ -1,0 +1,20 @@
+{
+  "runId": "loop-20261221-0635Z",
+  "runDir": "/Users/nobody1/Desktop/Codes/richer-js/strategy-loop-runs/loop-20261221-0635Z",
+  "role": "loop-onchain-skeptic",
+  "stage": "post_ab",
+  "proposals": [
+    "strategy-loop-runs/loop-20261221-0635Z/proposals/P-20261221-0635-hhr-burst-wave-sell.json",
+    "strategy-loop-runs/loop-20261221-0635Z/proposals/P-20261221-0635-early-first-big-buy-age.json",
+    "strategy-loop-runs/loop-20261221-0635Z/proposals/P-20261221-0635-band-migrate.json"
+  ],
+  "abFiles": [
+    "strategy-loop-runs/loop-20261221-0635Z/ab/g1-ab.json",
+    "strategy-loop-runs/loop-20261221-0635Z/ab/band-ab.json",
+    "strategy-loop-runs/loop-20261221-0635Z/ab/ctl-arms-summary.json",
+    "strategy-loop-runs/loop-20261221-0635Z/ab/g1-summary.json",
+    "strategy-loop-runs/loop-20261221-0635Z/ab/band-summary.json"
+  ],
+  "focus": "post_ab 终审：按 skeptic 契约与近窗优先/远窗护栏、完整性、误伤、spillover、单变量归因审核 G1 combo（两个新门臂）与 band 迁移；注意 Boss 此前认可迁移思路，但最终是否落定须基于 A/B 事实交 Boss 裁定（若数据不支持 approve_land 如实 reject 或标 requires_user_tradeoff_decision，不得美化）。",
+  "constraints": ["只读；可写 skeptic verdict 文件与消息", "重查询只走 182"]
+}

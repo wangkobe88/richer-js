@@ -1,0 +1,193 @@
+{
+  "schemaVersion": 1,
+  "agent": "loop-lead",
+  "runId": "loop-20261221-0635Z",
+  "mode": "interactive",
+  "createdAt": "2026-12-21T06:35:42.292Z",
+  "updatedAt": "2026-12-21T08:09:58.137Z",
+  "status": "converged",
+  "iteration": {
+    "current": 1,
+    "max": 10,
+    "startedAt": "2026-12-21T06:35:42.292Z"
+  },
+  "rounds": [
+    {
+      "round": 1,
+      "startedAt": "2026-12-21T06:35:42.292Z",
+      "note": "initial"
+    }
+  ],
+  "participants": [
+    "loop-lead",
+    "loop-ab-executor",
+    "loop-backtest-runner",
+    "loop-onchain-skeptic",
+    "loop-pointtype-analyst",
+    "loop-pointtype-injury-analyst",
+    "loop-golden-dog-analyst",
+    "loop-sell-analyst",
+    "loop-market-regime-analyst",
+    "loop-case-analyst",
+    "Boss"
+  ],
+  "autoApproveForAb": true,
+  "proposals": [
+    {
+      "id": "P-20261221-0635-band-migrate",
+      "title": "用户提案：high_hold_60s_band 从因子门臂迁入 high_hold_retail pointType 判据 + 主包 P27 触发条件（两层同文；policy 移除该臂）",
+      "source": "factor_filter",
+      "type": "criterion_change",
+      "targetType": "high_hold_retail",
+      "status": "land_rejected",
+      "terminal": true,
+      "hasPreAb": true,
+      "preAbVerdict": "approve_for_ab",
+      "hasPackage": true,
+      "packageCommit": "9852aaad7b95b4e360c844f9b14fb7279042316c",
+      "hasAb": true,
+      "abSummary": {
+        "deltaRoiPt": -2.47,
+        "treatmentRoiPct": 29.76,
+        "deltaWinRatePt": -1.42,
+        "recentDeltaRoiPt": -2.53,
+        "recentImprovedWindows": 0,
+        "volumeDropPct": -6.55
+      },
+      "hasPostAb": true,
+      "postAbVerdict": "reject"
+    },
+    {
+      "id": "P-20261221-0635-early-first-big-buy-age",
+      "title": "mm_early_confirm 新增显式激活臂 mm_early_age_since_first_big_buy_recent：tokenAgeSecSinceFirstBigBuy05 <= 3.8 拒",
+      "source": "factor_filter",
+      "type": "gate_arm",
+      "targetType": "mm_early_confirm",
+      "status": "landed",
+      "terminal": true,
+      "hasPreAb": true,
+      "preAbVerdict": "approve_for_ab",
+      "hasPackage": true,
+      "packageCommit": "9fd64f5e607f9cc9758a0274975448de0f63f7a6",
+      "hasAb": true,
+      "abSummary": {
+        "deltaRoiPt": 1.36,
+        "treatmentRoiPct": 33.59,
+        "deltaWinRatePt": 1.38,
+        "recentDeltaRoiPt": 1.32,
+        "recentImprovedWindows": 1,
+        "volumeDropPct": 2.68
+      },
+      "hasPostAb": true,
+      "postAbVerdict": "approve_land"
+    },
+    {
+      "id": "P-20261221-0635-early-postpeak-liq-58",
+      "title": "mm_early_confirm 原子臂 mm_early_post_peak_liq_high 阈值 56.8 → 58.2（早买无主导启动峰边界带 56.8~57.9 放行）",
+      "source": "factor_filter",
+      "type": "criterion_change",
+      "targetType": "mm_early_confirm",
+      "status": "proposed",
+      "terminal": false,
+      "hasPreAb": false,
+      "preAbVerdict": null,
+      "hasPackage": false,
+      "packageCommit": null,
+      "hasAb": false,
+      "abSummary": null,
+      "hasPostAb": false,
+      "postAbVerdict": null
+    },
+    {
+      "id": "P-20261221-0635-hhr-burst-wave-sell",
+      "title": "高点站住新增显式激活臂 high_hold_burst_wave_sell_heavy（断流重启 burst 波内累计卖出 BNB ≥ 3.02 拒）",
+      "source": "factor_filter",
+      "type": "gate_arm",
+      "targetType": "high_hold_retail",
+      "status": "landed",
+      "terminal": true,
+      "hasPreAb": true,
+      "preAbVerdict": "approve_for_ab",
+      "hasPackage": true,
+      "packageCommit": "9fd64f5e607f9cc9758a0274975448de0f63f7a6",
+      "hasAb": true,
+      "abSummary": {
+        "deltaRoiPt": 1.36,
+        "treatmentRoiPct": 33.59,
+        "deltaWinRatePt": 1.38,
+        "recentDeltaRoiPt": 1.32,
+        "recentImprovedWindows": 1,
+        "volumeDropPct": 2.68
+      },
+      "hasPostAb": true,
+      "postAbVerdict": "approve_land"
+    },
+    {
+      "id": "P-20261221-0635-hhr-thin-rt-cross7",
+      "title": "high_hold_thin_roundtrip 放宽 crossWalletExactSellCount 阈值 2→7（自然空档 5–9；仅拦 ≥7 笔跨地址原数同额配对极重往返票）",
+      "source": "factor_filter",
+      "type": "criterion_change",
+      "targetType": "high_hold_retail",
+      "status": "skeptic_rejected",
+      "terminal": false,
+      "hasPreAb": true,
+      "preAbVerdict": "revise",
+      "hasPackage": false,
+      "packageCommit": null,
+      "hasAb": false,
+      "abSummary": null,
+      "hasPostAb": false,
+      "postAbVerdict": null
+    }
+  ],
+  "backlog": [],
+  "nextActions": [
+    {
+      "proposalId": "P-20261221-0635-early-postpeak-liq-58",
+      "actor": "loop-onchain-skeptic",
+      "type": "skeptic_pre_ab",
+      "reason": "提案等待 pre_ab 审查",
+      "messageType": "review_request",
+      "stage": "pre_ab"
+    },
+    {
+      "proposalId": "P-20261221-0635-hhr-thin-rt-cross7",
+      "actor": "loop-pointtype-analyst",
+      "type": "rework_and_resubmit",
+      "reason": "按 skeptic requiredChanges 修订后重送 pre_ab（4 项）",
+      "messageType": "rework_request",
+      "requiredChanges": [
+        "修正门控简单性字段（硬项）：把 change.condition 改为单阈值条款 `crossWalletExactSellCount >= 7`（不要写完整三条件），新增 change.proposedFullArmCondition=\"exactRoundTripSellSharePct >= 60 AND crossWalletExactSellCount >= 7 AND actAvgTradeBnb / marketAvgTradeBnb10m <= 0.3\"；conditionShape='atomic'/conditionCount=1/independentClauseCount=1 与该字符串一致，并用 node plugins/strategy-loop/scripts/proposal-store.cjs 的 assessGateSimplicity 复验得到 ok=true（severity ok/warn、violations 空）；明确注明这是既有 T344 三条件 AND 臂的单阈值放宽、不拆既有臂/不新增复合门。",
+        "补正机制与坏票反证披露：在 mechanism/staticEvidence/risks 明确写出本放宽会放行 T344 案源之一 PUNCH（exactRoundTripSellSharePct 83.33 / crossWalletExactSellCount 2 / ratio 0.119；T344 ctl −0.0596B；本轮 w3 ret300 −39.29%）以及 w1 羊皇帝 2 条释放信号（ret300 −6.52/−6.68%）；说明「cross 2~5=正常散户同额换手」的机制依据不足/为什么仍可接受（或改选互斥 ratio 0.3→0.2 候选重新提交，后者保留 PUNCH 与 我羊你啊 两案源仍拦、释放 5 信号均值 +24.89% 无负票，但 w0 零释放、recent 仅 1 增量 token、空档窄 0.1964–0.2145）；同时把 w0 增量 token=0（唯一 w0 释放信号属已成交 富贵羊）、recent 增量 2 token 均值 +4.41% 含 1 负、top2 token（羊毛/屎壳郎自拉）占 hyp 71%、释放带均值 14.51% < 已成交静态 28.21%（稀释）与 3 个已成交 token 重叠增量需打折全部写明；修正 exTop2Token.tokens 字段 12 与 9 票/11 信号矛盾（当前自相矛盾）。",
+        "A/B 设计（修订通过后适用）：单变量仅改 HIGH_HOLD_THIN_ROUNDTRIP_MIN_CROSS_SELLS 2→7 + 同步 factor-pre-buy-check.js 内该臂手写 condition/label 文案与单测镜像，FP148→FP149、PT 与主包/触发腿/policy/其它两条件/其它臂零改动、零新 FA 键无 DDL；须与 base-arms 新臂提交协调 FP149 版本号（避免两条分支各占 FP149；建议先落 base-arms FP149 则本项 rebase 为 FP150，或调整顺序并硬断言处理/对照横幅）；不得与同 targetType=high_hold_retail 的 band-migrate 或 hhr-burst-wave-sell 合并同一处理臂，也不得与互斥 ratio 0.2 候选合并；对照可复用本轮基线 88d1673b（PT289/FP148/SPT7/v176）并证明仅差该常量。",
+        "A/B 必报与护栏：必报 w0/w1 的 n/胜率/ROI 与交易总次数（重点披露 w0 增量 token=0、recent 仅 2 增量 token 且均值薄的风险；若 w0/w1 ROI 被稀释或缩量/放量不如预期不得美化）；逐票列出实际新增/改变回合（区分 6 个新 token 与 3 个已成交 token 富贵羊/羊羴羴/4 的再入或改时点）；对被释放票做 token_profiles 类别/作弊复核（HHR policy cheatCheck=skip，抗作弊臂放宽须核查是否释放 wash/pump_dump/high_mcap_wash 类坏票）；报告 top5/bigWinner/毕业误伤=0、完整性三条全 0、买信号未匹配 0、FIFO 对账、版本横幅硬断言；同步单测 _test_high_hold_gate_arms.cjs（常量 7、恰线 cross=7 命中 /6 不命中、门行/文本镜像）与全部 FP148→FP149 版本锁测试。"
+      ]
+    }
+  ],
+  "unresolved": [
+    "P-20261221-0635-early-postpeak-liq-58",
+    "P-20261221-0635-hhr-thin-rt-cross7"
+  ],
+  "bottlenecks": [],
+  "bottleneck": {
+    "reached": false,
+    "evidence": []
+  },
+  "decisionsNeeded": [],
+  "convergence": {
+    "converged": true,
+    "reason": "converged",
+    "unresolved": [
+      "P-20261221-0635-early-postpeak-liq-58",
+      "P-20261221-0635-hhr-thin-rt-cross7"
+    ],
+    "pendingActions": 2,
+    "maxIterationsReached": false
+  },
+  "finalConclusion": {
+    "text": "G1 combo 两新门臂落定 main 9fd64f5e（PT290/FP149/SPT7/v176）：327/51.68%/33.59%（+1.36pt/+0.3082B），w0 ROI 18.48→21.48%，4/5 窗，零 spillover；band 迁移 A/B 交易 +22 但 ROI −2.47pt/净 −0.353B/0-5 窗改善 → post_ab reject，Boss 不落定；hhr-thin-rt-cross7 revise、early-postpeak-liq-58 等留 backlog；实盘未自动重启。",
+    "status": "converged",
+    "recordedAt": "2026-12-21T08:09:57.658Z"
+  },
+  "lastTickAt": "2026-12-21T08:09:58.137Z"
+}

@@ -1,0 +1,109 @@
+{
+  "runId": "loop-20261221-0635Z",
+  "mode": "interactive",
+  "stage": "done",
+  "updatedAt": "2026-12-21T08:09:57.607Z",
+  "goalMetrics": {
+    "kpi": "w0 ROI >= 10% 达标 / >= 20% 理想；同时关注交易总次数",
+    "baseline": {
+      "n": 336,
+      "winRatePct": 50.3,
+      "roiPct": 32.23,
+      "pnlBnb": 21.659326,
+      "w0": {
+        "n": 37,
+        "winRatePct": 43.24,
+        "roiPct": 18.48
+      }
+    }
+  },
+  "nextDispatches": [],
+  "bottleneck": {
+    "reached": false,
+    "evidence": []
+  },
+  "decisionsNeeded": [],
+  "proposals": {
+    "P-20261221-0635-hhr-burst-wave-sell": "landed(9fd64f5e G1)",
+    "P-20261221-0635-early-first-big-buy-age": "landed(9fd64f5e G1)",
+    "P-20261221-0635-band-migrate": "land_rejected(post_ab reject)",
+    "P-20261221-0635-hhr-thin-rt-cross7": "skeptic_rejected(revise, backlog)",
+    "P-20261221-0635-early-postpeak-liq-58": "backlog"
+  },
+  "ab": {
+    "commitBase": "d80138de54ee58135d9407ea94a80ef965d19f1d",
+    "commitG1": "9fd64f5e607f9cc9758a0274975448de0f63f7a6",
+    "commitG2": "9852aaad7b95b4e360c844f9b14fb7279042316c",
+    "packBand": {
+      "name": "trading-bandmigrate-ab",
+      "version": 1,
+      "id": "c78cb62d-13df-48dc-ae05-8e9836ce2465"
+    },
+    "ids": {
+      "ctlArms": {
+        "w0": "1a11755b-3654-4da6-b8eb-b825922d0d86",
+        "w1": "8852bdea-d07c-4aae-b0c8-f1930f1a20d5",
+        "w2": "ce1bf70d-c0fc-493d-a91d-1de244f73528",
+        "w3": "ff95e0b7-a5c1-46fb-8895-a0e899b24e49",
+        "w4": "5bc8151c-942e-4843-94b2-ba6f690738b7"
+      },
+      "g1": {
+        "w0": "9ac3b2cc-ccab-42f0-b515-f678e4e62502",
+        "w1": "b7e267c7-a903-46a6-8b52-7977ecd0dd41",
+        "w2": "a3bda7d6-c486-44a6-ad2a-be80273d0aeb",
+        "w3": "4f62d3bf-eab6-49a1-8c4b-8d2dd5285a2b",
+        "w4": "12af8f73-57b2-4b14-8791-1fd4b4f0239e"
+      },
+      "band": {
+        "w0": "4525de88-ae98-44fb-9018-77c7445d3ce6",
+        "w1": "de2a7582-aa76-4b34-9c92-548c7b2693db",
+        "w2": "e919489f-fac5-4832-b4c4-9633f2f28722",
+        "w3": "91f43344-46eb-4a14-b7d9-4f0ef3322497",
+        "w4": "5e84aaa1-9912-4c94-9422-9d25a06a2014"
+      }
+    }
+  },
+  "outcome": {
+    "landed": [
+      "P-20261221-0635-hhr-burst-wave-sell",
+      "P-20261221-0635-early-first-big-buy-age"
+    ],
+    "rejected": [
+      "P-20261221-0635-band-migrate"
+    ],
+    "ab": {
+      "commitBase": "d80138de54ee58135d9407ea94a80ef965d19f1d",
+      "commitG1": "9fd64f5e607f9cc9758a0274975448de0f63f7a6",
+      "commitG2": "9852aaad7b95b4e360c844f9b14fb7279042316c",
+      "packBand": {
+        "name": "trading-bandmigrate-ab",
+        "version": 1,
+        "id": "c78cb62d-13df-48dc-ae05-8e9836ce2465"
+      },
+      "ids": {
+        "ctlArms": {
+          "w0": "1a11755b-3654-4da6-b8eb-b825922d0d86",
+          "w1": "8852bdea-d07c-4aae-b0c8-f1930f1a20d5",
+          "w2": "ce1bf70d-c0fc-493d-a91d-1de244f73528",
+          "w3": "ff95e0b7-a5c1-46fb-8895-a0e899b24e49",
+          "w4": "5bc8151c-942e-4843-94b2-ba6f690738b7"
+        },
+        "g1": {
+          "w0": "9ac3b2cc-ccab-42f0-b515-f678e4e62502",
+          "w1": "b7e267c7-a903-46a6-8b52-7977ecd0dd41",
+          "w2": "a3bda7d6-c486-44a6-ad2a-be80273d0aeb",
+          "w3": "4f62d3bf-eab6-49a1-8c4b-8d2dd5285a2b",
+          "w4": "12af8f73-57b2-4b14-8791-1fd4b4f0239e"
+        },
+        "band": {
+          "w0": "4525de88-ae98-44fb-9018-77c7445d3ce6",
+          "w1": "de2a7582-aa76-4b34-9c92-548c7b2693db",
+          "w2": "e919489f-fac5-4832-b4c4-9633f2f28722",
+          "w3": "91f43344-46eb-4a14-b7d9-4f0ef3322497",
+          "w4": "5e84aaa1-9912-4c94-9422-9d25a06a2014"
+        }
+      }
+    },
+    "note": "G1 combo 落定 main 9fd64f5e PT290/FP149/SPT7/v176；w0 ROI 18.48→21.48%，总体 +1.36pt/+0.3082B，总回合 -9(-2.68%)；band 迁移 A/B 交易 +22 但 ROI -2.47pt/净 -0.353B → 不落定；实盘未自动重启"
+  }
+}

@@ -1,0 +1,42 @@
+{
+  "schemaVersion": 1,
+  "id": "msg-20261221064931-1f1a800e",
+  "runId": null,
+  "createdAt": "2026-12-21T06:49:31.923Z",
+  "from": "loop-lead",
+  "to": "loop-pointtype-analyst",
+  "type": "task_assign",
+  "priority": "normal",
+  "subject": "A1 收紧分析 high_hold_retail（w0 ROI+交易数）",
+  "body": "",
+  "payload": {
+    "runId": "loop-20261221-0635Z",
+    "runDir": "/Users/nobody1/Desktop/Codes/richer-js/strategy-loop-runs/loop-20261221-0635Z",
+    "targetType": "high_hold_retail",
+    "role": "loop-pointtype-analyst",
+    "track": "existing_pointtype_improvement",
+    "subflow": "tighten",
+    "focus": "用户本轮重点：改进 w0 收益率（第一优先）与交易总次数/交易量；近窗 w0/w1 为主判据，w2~w4 仅稳健性背景；允许远窗一定折损但须过不要太差护栏；禁止以压近窗交易数换 ROI。",
+    "inputs": [
+      "strategy-loop-runs/loop-20261221-0635Z/analysis.json",
+      "strategy-loop-runs/loop-20261221-0635Z/findings/gate-injury.json",
+      "strategy-loop-runs/loop-20261221-0635Z/findings/gate-injury-high_hold_retail.json",
+      "strategy-loop-runs/loop-20261221-0635Z/audit/audit-0635-w0..w4.jsonl.gz",
+      "src/market-analysis/point-type-router.js",
+      "src/market-analysis/factor-pre-buy-check.js"
+    ],
+    "outputs": [
+      "strategy-loop-runs/loop-20261221-0635Z/findings/pointtype-high_hold_retail.json",
+      "strategy-loop-runs/loop-20261221-0635Z/findings/pointtype-high_hold_retail.md"
+    ],
+    "constraints": [
+      "门控简单原则：原子单因子单阈值/最多同机制证据门2条件/禁多条件OR复合臂",
+      "只读不改代码不git写；不部署不写台账不写库",
+      "重查询走 182 /home/ubuntu/richer-js-loop-0635（RJ_ROOT 指工作树）或本地只读小文件",
+      "五窗 anchor 2026-12-21T06:00:00Z；基线 PT289/FP148/SPT7/主包 v176；w0 ROI 18.48%/37回合，w1 28.68%/57回合；high_hold_retail overall 62/61.29%/36.85%，recent(w0+w1) 19/57.89%/11.38%（w0 10/50%/10.23%，w1 9/66.67%/12.66%）",
+      "near-window first + trade count：候选必须报告 w0/w1 的 n/交易次数、胜率、ROI 与释放/减少信号量；优先提升 w0 ROI 且不压缩交易数的方向"
+    ]
+  },
+  "threadId": "th-20261221064931-1f1a800e",
+  "replyTo": null
+}

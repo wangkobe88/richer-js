@@ -1,0 +1,18 @@
+{
+  "runId": "loop-20261221-0635Z",
+  "runDir": "/Users/nobody1/Desktop/Codes/richer-js/strategy-loop-runs/loop-20261221-0635Z",
+  "role": "loop-onchain-skeptic",
+  "stage": "pre_ab",
+  "proposals": [
+    "strategy-loop-runs/loop-20261221-0635Z/proposals/P-20261221-0635-hhr-burst-wave-sell.json",
+    "strategy-loop-runs/loop-20261221-0635Z/proposals/P-20261221-0635-early-first-big-buy-age.json",
+    "strategy-loop-runs/loop-20261221-0635Z/proposals/P-20261221-0635-hhr-thin-rt-cross7.json"
+  ],
+  "outputs": [
+    "strategy-loop-runs/loop-20261221-0635Z/skeptic/P-20261221-0635-hhr-burst-wave-sell.json",
+    "strategy-loop-runs/loop-20261221-0635Z/skeptic/P-20261221-0635-early-first-big-buy-age.json",
+    "strategy-loop-runs/loop-20261221-0635Z/skeptic/P-20261221-0635-hhr-thin-rt-cross7.json"
+  ],
+  "focus": "用户本轮重点 w0 ROI + 交易总次数；近窗优先；审查机制/事前可算/无前视/已否证/门控简单原则/静态证据与 A/B 设计；逐提案给 approve_for_ab 或 revise/reject。注意 gate_arm 三候选薄样本 n=4-6，skeptic 哲学不是因薄样本自动否决但须 flag；hhr-thin-rt-cross7 属抗作弊臂放宽须审坏票反证与重叠成交 token 增量打折。",
+  "constraints": ["只读；不改代码/包/库；可写 skeptic 文件与消息", "重查询只走 182"]
+}

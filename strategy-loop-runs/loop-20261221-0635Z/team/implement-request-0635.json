@@ -1,0 +1,32 @@
+{
+  "runId": "loop-20261221-0635Z",
+  "runDir": "/Users/nobody1/Desktop/Codes/richer-js/strategy-loop-runs/loop-20261221-0635Z",
+  "role": "loop-ab-executor",
+  "baseCommit": "88d1673beeae281a3451d74813cda25d5a146074",
+  "plan": "strategy-loop-runs/loop-20261221-0635Z/ab/plan.json",
+  "proposals": [
+    "strategy-loop-runs/loop-20261221-0635Z/proposals/P-20261221-0635-hhr-burst-wave-sell.json",
+    "strategy-loop-runs/loop-20261221-0635Z/proposals/P-20261221-0635-early-first-big-buy-age.json",
+    "strategy-loop-runs/loop-20261221-0635Z/proposals/P-20261221-0635-band-migrate.json"
+  ],
+  "branches": {
+    "base-arms": {
+      "from": "88d1673beeae281a3451d74813cda25d5a146074",
+      "branch": "loop/loop-20261221-0635Z/base-arms",
+      "contents": "新增两条休眠显式激活臂：high_hold_burst_wave_sell_heavy（burstWaveSellBnb >= 3.02 拒；high_hold_retail 用）与 mm_early_age_since_first_big_buy_recent（tokenAgeSecSinceFirstBigBuy05 <= 3.8 拒；mm_early_confirm 用）；含类别/门行/GATE_ARM_CODES/ACTIVATION_ONLY_ARM_CODES/门码导出/门层分派/experiment_signals 镜像/模板 ?v= bump/单测；不进任何 policy；FP148→FP149；PT289 不变；行为与 main 88d1673b 基线等价"
+    },
+    "G1": {
+      "from": "base-arms",
+      "branch": "loop/loop-20261221-0635Z/G1",
+      "proposals": ["P-20261221-0635-hhr-burst-wave-sell", "P-20261221-0635-early-first-big-buy-age"],
+      "contents": "仅在 high_hold_retail.policy.factorCheckArmActivate 末位激活 high_hold_burst_wave_sell_heavy；仅在 mm_early_confirm.policy.factorCheckArmActivate 末位激活 mm_early_age_since_first_big_buy_recent；PT289→PT290；FP149；其余臂/类型/触发腿/主包零改动"
+    },
+    "G2": {
+      "from": "88d1673beeae281a3451d74813cda25d5a146074",
+      "branch": "loop/loop-20261221-0635Z/G2",
+      "proposals": ["P-20261221-0635-band-migrate"],
+      "contents": "用户提案 band 迁移（不要从 base-arms 拉分支，按 skeptic requiredChanges 保持 FP148）：point-type-router.js high_hold_retail.condition 末尾追加 AND chg60Pct >= 0 AND chg60Pct <= 15（与处理包 P27 触发 condition 两层同文）；policy.factorCheckArmActivate 仅移除 high_hold_60s_band（留档臂代码，不改 factor-pre-buy-check.js，FP 保持 FP148）；POINT_TYPE_VERSION PT289→PT290；FourMemeFactorAggregator.js _SUBSET_FAST_KEY_LIST + _buildSubsetFactorMap 补 chg60Pct；同步单测/版本锁；在 182 建独立 A/B 处理包（从 trading-standard-v1 v176 复制，仅 P27 买腿 condition 追加同文子句；主包 v176 不动），报告 pack id/version"
+    }
+  },
+  "deliverable": "在本地隔离 worktree 实现并 commit（不合并 main、不动主树）；push 提案分支到 origin；运行零 DB 零网络单测并报告通过数；更新三个 proposal package（implemented）与 team-bus implement_result；给出三个 commit sha、版本、G2 独立处理包 id/version/逐键校验结果；对 G1 base-arms 验证与基线行为等价（可说明代码路径）。"
+}

@@ -1,0 +1,338 @@
+{
+  "id": "P-20261221-0635-hhr-thin-rt-cross7",
+  "proposalId": "P-20261221-0635-hhr-thin-rt-cross7",
+  "source": "factor_filter",
+  "type": "criterion_change",
+  "track": "existing_pointtype_injury_relax",
+  "trackFamily": "existing_pointtype_improvement",
+  "subflow": "injury_relax",
+  "direction": "relax",
+  "targetType": "high_hold_retail",
+  "targetGateArm": "high_hold_thin_roundtrip",
+  "title": "high_hold_thin_roundtrip 放宽 crossWalletExactSellCount 阈值 2→7（自然空档 5–9；仅拦 ≥7 笔跨地址原数同额配对极重往返票）",
+  "currentThreshold": "exactRoundTripSellSharePct >= 60 AND crossWalletExactSellCount >= 2 AND actAvgTradeBnb / marketAvgTradeBnb10m <= 0.3",
+  "proposedThresholdOrAction": "HIGH_HOLD_THIN_ROUNDTRIP_MIN_CROSS_SELLS: 2 → 7（单阈值常量修改，其余两条件与 policy/触发腿/其它臂不动；阈值 6–9 在空档 5–9 内等价，7 居中；零新 FA 键）",
+  "mechanism": "T344 反作弊臂「原数往返微单撑线」三件套同时成立才拒：原数卖回占比≥60%、跨地址同额配对卖单≥2 笔、笔均成交额≤全市场10分钟笔均 30%。crossWalletExactSellCount≥2 门槛极低——散户盘同额换手/跟单也会出现 2~5 笔跨地址同额配对，与「成规模原数对倒撑线」不是同一量级；放宽到 ≥7 才是真正的重度跨地址原数往返，同时保留 share≥60% 与微单比≤0.30 两件套。",
+  "factorMeaning": "crossWalletExactSellCount = 卖出 token 量精确等于另一钱包此前某笔买入 tick token 量的跨地址同额配对卖单累计笔数（FA 既有键，全史计数，fire 帧透传）；exactRoundTripSellSharePct=卖单中原数卖回占比%；actAvgTradeBnb=活动窗笔均成交额 BNB，marketAvgTradeBnb10m=全市场10分钟笔均成交额；ratio 阈值 ≤0.3。",
+  "changeExplanation": "仅改 factor-pre-buy-check.js 常量 HIGH_HOLD_THIN_ROUNDTRIP_MIN_CROSS_SELLS 2→7（手写 condition 文本/单测镜像同步；FP148→FP149）；不改 policy 激活清单、主包触发腿 P27、其它两条件、其它臂；零新 FA 键；无 DDL。释放 sole 中 cross<7 的 11 信号/9 票/增量 6 票；cross≥9 的 3 个 sole（大豪9/未央央23/羊气98）仍拦；115 个 multi 仍被其它臂拦。",
+  "change": {
+    "files": [
+      "src/market-analysis/factor-pre-buy-check.js",
+      "test/_test_high_hold_gate_arms.cjs 等单测镜像"
+    ],
+    "armName": "high_hold_thin_roundtrip",
+    "condition": "exactRoundTripSellSharePct >= 60 AND crossWalletExactSellCount >= 7 AND actAvgTradeBnb / marketAvgTradeBnb10m <= 0.3",
+    "threshold": "7",
+    "conditionShape": "atomic",
+    "conditionCount": 1,
+    "independentClauseCount": 1,
+    "notes": "单阈值放宽；与 ratio 候选互斥（同臂不同阈值，不应同时 A/B）"
+  },
+  "blockedCounterfactual": {
+    "definition": "单阈值放宽后 sole 释放信号反事实；hyp300=Σ0.2×oc.ret300/100（静态代理，非引擎实际盈亏）",
+    "n": 11,
+    "tokens": 9,
+    "incrementalTokens": 6,
+    "alreadyExecutedTokens": 3,
+    "meanRet300Pct": 14.51,
+    "medianRet300Pct": 21.77,
+    "winRate300Pct": 72.7,
+    "hyp300Bnb": 0.3192,
+    "ret600": {
+      "n": 11,
+      "meanPct": 48.35,
+      "winRatePct": 72.7,
+      "hyp300Bnb": 1.0637
+    },
+    "max600": {
+      "n": 11,
+      "meanPct": 64.54,
+      "bigGte100Count": 2
+    },
+    "min600": {
+      "meanPct": -14.75,
+      "leNeg20Count": 2
+    },
+    "exTop2Token": {
+      "tokens": 12,
+      "top2Tokens": [
+        {
+          "token": "0x2d452ea3",
+          "symbol": "羊毛",
+          "hyp300Bnb": 0.14
+        },
+        {
+          "token": "0xfeefea93",
+          "symbol": "屎壳郎自拉",
+          "hyp300Bnb": 0.087
+        }
+      ],
+      "restSignals": 8,
+      "restStats": {
+        "n": 8,
+        "meanPct": 5.77,
+        "winRatePct": 62.5,
+        "hyp300Bnb": 0.0924
+      }
+    },
+    "windows": {
+      "w0": {
+        "n": 1,
+        "hyp300Bnb": 0.0448,
+        "meanPct": 22.4,
+        "winRatePct": 100
+      },
+      "w1": {
+        "n": 4,
+        "hyp300Bnb": 0.0295,
+        "meanPct": 3.69,
+        "winRatePct": 50
+      },
+      "w2": {
+        "n": 2,
+        "hyp300Bnb": 0.1398,
+        "meanPct": 34.96,
+        "winRatePct": 100
+      },
+      "w3": {
+        "n": 2,
+        "hyp300Bnb": 0.0084,
+        "meanPct": 2.11,
+        "winRatePct": 50
+      },
+      "w4": {
+        "n": 2,
+        "hyp300Bnb": 0.0966,
+        "meanPct": 24.16,
+        "winRatePct": 100
+      }
+    },
+    "recent": {
+      "windowKeys": [
+        "w0",
+        "w1"
+      ],
+      "n": 5,
+      "hyp300Bnb": 0.0743,
+      "meanPct": 7.43,
+      "winRatePct": 60,
+      "incrementalTokens": 2,
+      "incrementalTokenStats": {
+        "n": 2,
+        "meanPct": 4.41,
+        "winRatePct": 50,
+        "hyp300Bnb": 0.0177
+      }
+    },
+    "top5BigWinner": {
+      "releasedHitBaselineTop5": 0,
+      "releasedHitBigWinnerTokens": 0
+    },
+    "loserCounterEvidence": {
+      "lossSignalsRet300Neg": 3,
+      "deepLossLeNeg20": 1,
+      "worstExamples": [
+        {
+          "symbol": "PUNCH",
+          "token": "0xe3374e74",
+          "window": "w3",
+          "ret300": -39.29
+        },
+        {
+          "symbol": "羊皇帝",
+          "token": "0x16dcf045",
+          "window": "w1",
+          "ret300": -6.68
+        }
+      ],
+      "alreadyExecutedTokenList": [
+        "富贵羊(w0)",
+        "羊羴羴(w1)",
+        "4(w4)"
+      ]
+    },
+    "exTop2TokenNote": "剔除已成交 token 后增量 6 票 mean +12.07/win66.7/hyp+0.1449，仍正"
+  },
+  "globalPoolCounterfactual": {
+    "executedStatic": {
+      "n": 62,
+      "meanRet300Pct": 28.21,
+      "winRatePct": 54.8,
+      "hyp300Bnb": 3.498
+    },
+    "combinedWithRelease": {
+      "n": 73,
+      "hyp300Bnb": 3.8172,
+      "deltaHypBnb": 0.3192
+    },
+    "note": "全池信号级静态；同 token 已成交 3 票（富贵羊/羊羴羴/4）的释放信号在已成交信号之前（同 token 更早额外买入/改时点），增量需打折"
+  },
+  "riskFlags": [
+    "anti_cheat_arm_relax",
+    "overlap_executed_tokens_3",
+    "recent_incremental_only_2_tokens",
+    "thin_sample_11_signals",
+    "static_ret300_proxy_not_engine_roi",
+    "threshold_gap_5_to_9_stable",
+    "prior_round_backlog_A2-HHR-0237-1_not_AB_tested",
+    "mutually_exclusive_with_ratio_candidate"
+  ],
+  "status": "proposed",
+  "notes": "上轮 loop-20261221-0237Z A2-HHR-0237-1 同方向未进 A/B；本轮 PT289/FP148 新锚复核仍正（数值略有变化：11 信号/9 票/增量 6）。静态仅线索，须 skeptic pre_ab + 全局五窗 A/B；与 ratio 候选互斥，只能择一。",
+  "auditSource": "strategy-loop-runs/loop-20261221-0635Z/audit/audit-0635-w0..w4.jsonl.gz（PT289/FP148/SPT7/v176 基线；HHR 2413 信号/2351 被拦/62 成交）",
+  "risks": [
+    "anti_cheat_arm_relax",
+    "overlap_executed_tokens_3",
+    "recent_incremental_only_2_tokens",
+    "thin_sample_11_signals",
+    "static_ret300_proxy_not_engine_roi",
+    "threshold_gap_5_to_9_stable",
+    "prior_round_backlog_A2-HHR-0237-1_not_AB_tested",
+    "mutually_exclusive_with_ratio_candidate"
+  ],
+  "soleBlockedSignals": 14,
+  "soleReleasedSignals": 11,
+  "multiBlockedSignals": 115,
+  "staticEvidence": {
+    "analysisFile": "strategy-loop-runs/loop-20261221-0635Z/analysis.json",
+    "auditSource": "strategy-loop-runs/loop-20261221-0635Z/audit/audit-0635-w0..w4.jsonl.gz（PT289/FP148/SPT7/v176 基线；HHR 2413 信号/2351 被拦/62 成交）",
+    "released": {
+      "n": 11,
+      "tokens": 9,
+      "incrementalTokens": 6,
+      "alreadyExecutedTokens": 3,
+      "hyp300Bnb": 0.3192,
+      "meanRet300Pct": 14.51,
+      "medianRet300Pct": 21.77,
+      "winRate300Pct": 72.7,
+      "ret600": {
+        "n": 11,
+        "meanPct": 48.35,
+        "winRatePct": 72.7,
+        "hyp300Bnb": 1.0637
+      },
+      "max600": {
+        "n": 11,
+        "meanPct": 64.54,
+        "bigGte100Count": 2
+      },
+      "min600": {
+        "meanPct": -14.75,
+        "leNeg20Count": 2
+      },
+      "exTop2Token": {
+        "tokens": 12,
+        "top2Tokens": [
+          {
+            "token": "0x2d452ea3",
+            "symbol": "羊毛",
+            "hyp300Bnb": 0.14
+          },
+          {
+            "token": "0xfeefea93",
+            "symbol": "屎壳郎自拉",
+            "hyp300Bnb": 0.087
+          }
+        ],
+        "restSignals": 8,
+        "restStats": {
+          "n": 8,
+          "meanPct": 5.77,
+          "winRatePct": 62.5,
+          "hyp300Bnb": 0.0924
+        }
+      },
+      "recent": {
+        "windowKeys": [
+          "w0",
+          "w1"
+        ],
+        "n": 5,
+        "hyp300Bnb": 0.0743,
+        "meanPct": 7.43,
+        "winRatePct": 60,
+        "incrementalTokens": 2,
+        "incrementalTokenStats": {
+          "n": 2,
+          "meanPct": 4.41,
+          "winRatePct": 50,
+          "hyp300Bnb": 0.0177
+        }
+      }
+    },
+    "windows": {
+      "w0": {
+        "n": 1,
+        "hyp300Bnb": 0.0448,
+        "meanPct": 22.4,
+        "winRatePct": 100
+      },
+      "w1": {
+        "n": 4,
+        "hyp300Bnb": 0.0295,
+        "meanPct": 3.69,
+        "winRatePct": 50
+      },
+      "w2": {
+        "n": 2,
+        "hyp300Bnb": 0.1398,
+        "meanPct": 34.96,
+        "winRatePct": 100
+      },
+      "w3": {
+        "n": 2,
+        "hyp300Bnb": 0.0084,
+        "meanPct": 2.11,
+        "winRatePct": 50
+      },
+      "w4": {
+        "n": 2,
+        "hyp300Bnb": 0.0966,
+        "meanPct": 24.16,
+        "winRatePct": 100
+      }
+    },
+    "top5BigWinner": {
+      "releasedHitBaselineTop5": 0,
+      "releasedHitBigWinnerTokens": 0
+    },
+    "loserCounterEvidence": {
+      "lossSignalsRet300Neg": 3,
+      "deepLossLeNeg20": 1,
+      "worstExamples": [
+        {
+          "symbol": "PUNCH",
+          "token": "0xe3374e74",
+          "window": "w3",
+          "ret300": -39.29
+        },
+        {
+          "symbol": "羊皇帝",
+          "token": "0x16dcf045",
+          "window": "w1",
+          "ret300": -6.68
+        }
+      ],
+      "alreadyExecutedTokenList": [
+        "富贵羊(w0)",
+        "羊羴羴(w1)",
+        "4(w4)"
+      ]
+    },
+    "globalPoolCounterfactual": {
+      "executedStatic": {
+        "n": 62,
+        "meanRet300Pct": 28.21,
+        "winRatePct": 54.8,
+        "hyp300Bnb": 3.498
+      },
+      "combinedWithRelease": {
+        "n": 73,
+        "hyp300Bnb": 3.8172,
+        "deltaHypBnb": 0.3192
+      },
+      "note": "全池信号级静态；同 token 已成交 3 票（富贵羊/羊羴羴/4）的释放信号在已成交信号之前（同 token 更早额外买入/改时点），增量需打折"
+    },
+    "note": "in-sample 静态线索；近期 w0/w1 为主判据；必须 skeptic pre_ab + 全局五窗 A/B"
+  }
+}

@@ -1,0 +1,48 @@
+{
+  "schemaVersion": 1,
+  "agent": "loop-onchain-skeptic",
+  "runId": "loop-20261221-0635Z",
+  "stage": "pre_ab",
+  "proposalId": "P-20261221-0635-hhr-burst-wave-sell",
+  "verdict": "approve_for_ab",
+  "flags": [
+    "thin_sample",
+    "recent_thin_sample",
+    "multiple_testing",
+    "volume_drop",
+    "threshold_cliff",
+    "other:recent_trade_count_contraction_w0_10_to_8_-20pct_recent_19_to_17_-10.5pct",
+    "other:one_of_4_drops_羊_near_flat_-0.34pct_with_positive_ret300_+20.47pct",
+    "other:cumulative_burst_wave_sell_lt_buy_in_all_4_drops_not_sell_dominance",
+    "other:burstWaveSellBnb_corr_0.968_with_burstWaveBuyBnb_0.749_with_burstWaveSec",
+    "other:threshold_gap_2.9034_3.1495_8.5pct_margin_4.0_4.1pct",
+    "other:scan_best_2.7758_higher_keep_roi_41.71_but_drops_recent_trade_17_to_16_and_winner_モエ",
+    "other:prior_1355Z_same_family_burstWaveBuyBnb_candidate_not_AB",
+    "other:single_target_same_type_must_not_group_with_hhr-thin-rt-cross7_or_band-migrate",
+    "other:ab_needs_base_arms_commit_plus_policy_activation_single_variable",
+    "other:w0_roi_projected_16pct_n8_below_15_target_but_above_10_kpi",
+    "other:key_available_fire_frame_price_segment_no_new_FA_key"
+  ],
+  "summary": "机制可解释（HHR 站住票在 ≥30s 断流后重启的 burst 波内累计卖盘过重＝早期持仓者在复苏波派发；买在卖盘未消化的波里易回落），burstWaveSellBnb 为 FA 既有键、processTick 价格段写点、fire 帧可得、零新 FA 键；单条件原子显式激活臂仅 high_hold_retail policy 末位追加，不碰触发腿/主包/其它类型。独立解析五窗 audit 逐位吻合：HHR 62 成交回撤，drop 4（INUTILITY 4.242 w0 -25.32%、羊 3.319 w0 -0.34%、心心家族 4.541 w3 -10.64%、GDOG.BOT 3.149 w3 -29.14%）全负合计 -0.1309B/ROI -16.36%，keep 58 回合 65.52%/+40.52%；近期 w0 10→8 ROI 10.23→16.00%、w1 不变 9/66.67/12.66%、recent 19→17 ROI 11.38→14.23；top5/bigWinnerDrop=0；阈值 3.02 落 2.9034(モエ+17.1%)/3.1495(GDOG) 间 8.5% 空档。风险：n=4（近期 2）薄样本、w0 交易数 -20%/recent -10.5% 缩量、4 个 drop 均为“卖<买”的累计波卖量（sell/buy 0.52~0.81、burstSec 203~287s，非净卖压占优）、羊近乎打平且 ret300 +20.47%、与 burstWaveBuyBnb/burstSec 高相关；按审查哲学不因薄样本否决，允许五窗引擎 A/B，缩量/边际票/机制口径作假说列为 A/B 观察项。",
+  "factorMeaning": "burstWaveSellBnb：FA 既有键（T244/FP 原已发射，FactorBuilder 快照白名单含 burstWaveSellBnb）。状态机在 processTick（价格段，WSS 到达即喂）内维护：当本笔 tick 链上 ts 与上一 tick（lastTickAt）间隔 ≥30s 时判为断流，记录 burstStallMs 并把当前 burst 波起点重置为本笔 ts、buy/sell/buyN 清零；随后 ts ≥ 波起点的 tick 按 isBuy 方向累计——非买单累加 bnbAmount 到 burstWaveSellBnb。因此：从未出现 ≥30s 断流的票波起点为 null，该键恒 0；出现断流后进入新波，键值=该波开始累计到当前 tick 的卖出 BNB 总额（不扣买入、不按波时长归一化，为全额累计非净额/非占比）；键值大=断流重启后的活跃波内卖方累计量大。写入在价格段（不依赖 sender/无两阶段钱包滞后），now 取 buildFactorMap 入参（无 Date.now），实时 fire 帧/回测同源可得；62/62 成交回均有有限数值（0~4.54）。",
+  "changeExplanation": "在 src/market-analysis/factor-pre-buy-check.js 新增一条原子显式激活臂 high_hold_burst_wave_sell_heavy：condition=`burstWaveSellBnb >= 3.02`（键缺席/null/非有限数 fail-open 不命中），类别 dumping/门行/ACTIVATION_ONLY_ARM_CODES/门码与导出/单测同步，FP148→FP149；src/market-analysis/point-type-router.js 仅在 high_hold_retail.policy.factorCheckArmActivate 末位追加（其余类型 policy/判据/主包 P27 触发腿/其它 16 臂零改动），PT289→PT290。拦掉的是「曾经历 ≥30s 断流、重启后的 burst 波内累计卖出 ≥3.02 BNB 的高点站住票」；放过从未断流（键=0）或重启波卖量温和的 HHR 票。不写进触发层，不改其它任何点位类型。",
+  "reasoning": "1) 独立复核（本地解析 RUN_DIR/audit/audit-0635-w0..w4.jsonl.gz 全 5694 条记录，不照抄候选）：HHR 信号 2413 条、exec 62；exec 的 burstWaveSellBnb 全部有限，>=3.02 恰为 4 条且与提案 dropTokens 逐票一致：w0 INUTILITY 4.242（实际 -25.32%）、w0 羊 3.319（实际 -0.34%）、w3 心心家族 4.541（-10.64%）、w3 GDOG.BOT 3.149（-29.14%）；邻近值：2.5376 CHAINWORKS（top5/bigWinner +276%/ROI+371% 之一，保留）、2.7758 TSLA1000（-2.91% 小亏，保留）、2.9034 モエ（+17.10% 赢家，保留），下一值为 3.1495 GDOG（距线 4.1%）、下方 2.9034 距线 4.0%；阈值 3.02 位于 8.5% 自然空档中部。3.02 的 drop 4 回合 0 胜/合计 -0.130875B/ROI -16.36%，keep 58 回合 38 胜/65.52%/+4.700357B/ROI 40.52%（ΔROI +3.67pt）；逐窗 drop ROI：w0 2 回合 -12.83%（keep 8 回合 62.5%/ROI 16%）、w3 2 回合 -19.89%（keep 11 回合 54.55%/ROI 66.43%）、w1/w2/w4 0 命中不变；recent(w0+w1) 19→17，胜 11/57.89%→11/64.71%，ROI 11.38→14.23%（+2.85pt），w0 10→8（-20% 交易数），w1 9→9 不变；top5Drop=0、bigWinnerDrop=0（独立按 token 地址核对 4 个 drop 均不在 top5/bigWinner 名单）。另核对 scan-best 2.7758 的对照读数：drop 6 回合 ROI -8.54%（含モエ +17.1% 赢家与 TSLA1000 -2.91%），keep 56 回合 ROI 41.71%、recent keep 16 回合 ROI 15.30%——即 2.7758 的 keep ROI 更高但会把 w0 交易数再少 1 笔并误删 モエ；在用户「w0 ROI 优先 + 关注交易总次数、不得以压近窗交易数换 ROI」取向下，3.02 保留更多近期交易且不删赢家，是合理的空档取线，且 2.95~3.1 同掩码。\n2) 机制核对（挑战）：4 个 drop 的实际波构成为 burstSec 202.95~286.8s、burstWaveSellBnb 3.15~4.54、burstWaveBuyBnb 4.08~6.90，卖/买比 0.52~0.81（均卖<买），因此提案 mechanism 里「同波卖压远大于健康横盘」的措辞不准确：该键是长波内累计卖量（与 burstWaveBuyBnb 相关 0.968、与 burstWaveSec 相关 0.749），更像「断流重启后的长活跃波累计出货/换手量大」，而非净卖压占优。不过仍可解释：HHR 要的是高位安静站住，断流重启波内累计 3+ BNB 的持续卖盘意味着早期持仓者在派发/筹码松动，买入方在承接派发后段容易被套；数据上 4 个高卖量票全部实际亏损（无 top5/big 误伤），方向可解释，非前视、非观察键。\n3) 风险与观察项（不自动否决）：①薄样本 n=4（近期仅 2 个：INUTILITY -25.32% 与 羊 -0.34%），recent 的 ROI 提升（11.38→14.23）几乎由 2 个 w0 回合驱动：若只删 INUTILITY，w0 ROI≈14.19%、删两个=16.00%，其中 羊 既是近打平（实际 -0.34%）且 ret300 为 +20.47%（卖腿回吐所致），边际收益主要来自交易数减少；②w0 交易数 10→8（-20%）、recent 19→17（-10.5%），与「关注交易总次数/禁止以压近窗交易数换 ROI」存在张力，须在 A/B 中如实披露缩量并按总次数变化裁定；③多重检验：本轮 22,522 掩码全空间扫描（候选级置换 p=0.0132 未做全族 max-stat 校准；同族 burstWaveBuyBnb 在 loop-20261220-1355Z 已有未 A/B 的候选 PF-hhr-066，本次换用 SellBnb）；④阈值离 モエ 4.0%/GDOG 4.1% 不是宽平台，若数据/口径细微漂移可能吞边界赢家；⑤静态仅为触发帧当场拒线索，引擎 A/B 重触发/卖腿交互下实际拦截与静态 drop 不必逐回合相等。\n4) 结论：机制可解释、事前可得、无前视/观察键、实现形式正确（原子单条件 + policy 显式激活 + 零新 FA 键 + 版本 bump 清楚），按 2026-12-20/21 审查哲学 approve_for_ab，交五窗引擎 A/B；缩量（w0 -20%）、羊边际、机制口径（累计卖量非卖压占优）与多重检验列为 A/B 重点观察项。",
+  "requiredChanges": [
+    "实现形态：采用「共享 base-arms 提交 + 激活提交」两段式——base-arms 提交在 factor-pre-buy-check.js 新增休眠显式激活臂 high_hold_burst_wave_sell_heavy（含类别/门行/GATE_ARM_CODES/ACTIVATION_ONLY_ARM_CODES/门码/导出/门层分派/单测），不改任何 policy，行为与当前基线一致，仅 bump FP148→FP149；若与 mm_early_confirm 新臂同批 base-arms 可共用一个 FP bump（两臂都保持休眠、PT289 不变），并验证 base-arms 提交与基线 88d1673b 行为等价（或以其作为同提交对照）；处理臂提交仅把 high_hold_burst_wave_sell_heavy 追加到 high_hold_retail.policy.factorCheckArmActivate 末位并 bump PT289→PT290，其它类型/触发腿/主包/其余 16 臂零改动。",
+    "A/B 单变量与分组：不得把本提案与同 targetType=high_hold_retail 的 P-20261221-0635-hhr-thin-rt-cross7（放宽）或 P-20261221-0635-band-migrate（迁移）合并进同一处理臂（ab-plan 规则：同 targetType 绝不同组；收紧与放宽不得同臂）；若与跨类型收紧提案 P-20261221-0635-early-first-big-buy-age 组成跨类型 combo，只允许在 ab-plan 中按 perPointType 归因，并逐类型核验非目标类型与对照一致；否则独立处理臂更利于归因。",
+    "单测（零 DB 零网络）：新增/更新 _test_high_hold_gate_arms.cjs 等覆盖臂常量 3.02、恰线 3.02 命中 / 3.0199 不命中、burstWaveSellBnb=0 不命中、null/undefined/NaN/字符串 fail-open、仅 high_hold_retail policy 末位激活（真 policy 门层链序、门行文案、类别 dumping）、触发层/主包/其它类型零改动、信号页 experiment_signals.js 镜像与模板 ?v= 同步、版本锁 PT290/FP149（若 base-arms 共用则同步相应锁）；确认 FactorBuilder 白名单已含 burstWaveSellBnb（已核 line 471）无需改 FA。",
+    "A/B 必报与护栏：报告 w0/w1 的 n/胜率/ROI 与交易总次数（重点披露 w0 10→8、recent 19→17 的缩量是否实际发生；若缩量更甚或 w0 ROI 未改善则不得 land）；五窗逐窗 ΔROI/改善窗数/单窗最大回落、recent 聚合；目标/非目标类型逐类型拆解（含 T110 全局 per-token 节流 spillover 核查）；top5/bigWinner/毕业误伤=0；完整性三条全 0、买信号未匹配 0、版本横幅（处理 FP149/PT290 与对照）硬断言；实际被拦回合与静态 4 回合逐票对账并单列「羊」这类近打平/ret300 为正的边际拦截；若 A/B 实际释出/拦截与静态不一致，须逐票归因再裁定。",
+    "口径补正：在实现说明/信号页/台账留痕中把机制描述写为「断流重启 burst 波内累计卖出金额高（派发/筹码松动）」，不要写「同波卖压远大于买盘」（4 个 drop 的 sell/buy=0.52~0.81，卖<买）；并注明该键依赖≥30s 断流，未断流票=0 不被本臂约束。"
+  ],
+  "evidenceChecked": [
+    "proposals/P-20261221-0635-hhr-burst-wave-sell.json（assessGateSimplicity ok=true conditionCount=1 atomic；版本 bump PT289→PT290/FP148→FP149；policy 末位显式激活）",
+    "本地独立解析 RUN_DIR/audit/audit-0635-w0..w4.jsonl.gz：HHR 2413 信号/62 成交；exec burstWaveSellBnb 分布与 >=3.02 四票 INUTILITY 4.242/羊 3.319/心心家族 4.541/GDOG.BOT 3.149；邻近 2.5376 CHAINWORKS/2.7758 TSLA1000/2.9034 モエ/3.1495 GDOG；drop/keep 逐窗与 recent 统计算术复核；top5/bigWinner 按地址核对 0 误伤；4 个 drop 的 burstSec/burstBuy/sell-buy-ratio/act90/ret300",
+    "findings/pointtype-high_hold_retail.json（HHR 基线 62/61.29%/36.85%，recent 19/57.89%/11.38%，top5/bigWinner 名单、近期亏损票清单）",
+    "src/services/FourMemeFactorAggregator.js:2965-2976（burst 状态机 processTick 价格段写点）、10378-10386（burst 五键发射）、5243-5247（状态字段）；FactorBuilder.js:471（快照白名单透传）",
+    "src/market-analysis/point-type-router.js:93（PT289）、1176-1197（high_hold_retail 判据与 16 臂 policy 清单）；factor-pre-buy-check.js:49（FP148）与门臂注册结构",
+    "docs/交易策略改进与Case台账.md:2654-2656（FA burst 五键口径/时间白名单）；loop-20261220-1355Z/report.md:271（同族 burstWaveBuyBnb 候选未 A/B）",
+    "plugins/strategy-loop/agents/loop-onchain-skeptic.md、docs/agent-playbooks/loop-onchain-skeptic.md、proposal-schema.md（审查哲学/门控简单原则/近窗核心优先/A-B 报告口径）、agent-contracts.md（ab-plan 分组规则/同 targetType 不合并）",
+    "RUN_DIR/state.json、lead/brief.md（基线五窗 336/50.30%/32.23%、w0 18.48%、弱类型、anchor/版本）"
+  ],
+  "reviewedAt": "2026-12-21T07:13:00.000Z"
+}

@@ -1,0 +1,357 @@
+{
+  "id": "P-20261221-0635-band-migrate",
+  "source": "factor_filter",
+  "type": "criterion_change",
+  "track": "existing_pointtype_injury_relax",
+  "subflow": "injury_relax",
+  "direction": "remove_gate",
+  "targetType": "high_hold_retail",
+  "targetGateArm": "high_hold_60s_band",
+  "title": "用户提案：high_hold_60s_band 从因子门臂迁入 high_hold_retail pointType 判据 + 主包 P27 触发条件（两层同文；policy 移除该臂）",
+  "mechanism": "high_hold_retail 要买的是「拉升后长时间站住、缓慢抬升/微跌的散户票」，现由门臂 high_hold_60s_band 在触发后当场拒 chg60Pct<0 或 >15 的信号。纯拆门会让大量出带信号成交（本轮 any 1480 条 mean −4.23%、sole 45 条 mean −4.84%、ret600 −10.54%、w1 17 条 −7.32%，明确下跌），必须保留带过滤。但放在门臂里有一个结构性浪费：P27 腿触发条件不含 chg60Pct，出带帧会先触发信号→被门臂拒→消耗 P27 maxTriggers=3 与 triggerCooldownSec=30（审计相邻同票信号最小间隔 30.15s），把真正进入 [0,15] 带的时刻挤到 30s 冷却之后甚至耗尽触发配额。若把 chg60Pct>=0 AND chg60Pct<=15 写进 pointType 判据与 P27 触发条件（两层同文）并从 policy.factorCheckArmActivate 移除该臂：出带帧不再产生 P27 信号（不耗触发次数/冷却/信号行），进带且其余条件成立时首帧即触发，可能提升召回/提前买点/增加交易次数，同时带过滤 100% 保留（所有 62 笔成交信号 chg60Pct 都在 [0.34,14.89] 内，零丢失）。",
+  "factorMeaning": "chg60Pct = 近 60 秒价格涨跌 %（既有 FA 键，长窗动量，fire 因子表透传；HHR 2413 条信号全部有有限值，缺失 0 条）。带 [0,15] 含义=近 60 秒缓慢抬升 0~15%（<0 还没站稳、>15 已急拉追高）。旧门臂 hit = chg60Pct<0 OR chg60Pct>15（出带拒；键缺失 fail-open 不命中）。迁入判据/触发后写 `chg60Pct >= 0 AND chg60Pct <= 15`：键缺失/null 比较恒 false→不触发/不归类（由旧门臂 fail-open 变 fail-closed；本轮 0/2413 缺失，但属行为差异需披露）。",
+  "changeExplanation": "① src/market-analysis/point-type-router.js：high_hold_retail.condition 末尾追加 `AND chg60Pct >= 0 AND chg60Pct <= 15`；policy.factorCheckArmActivate 移除 high_hold_60s_band；POINT_TYPE_VERSION PT289→PT290。② 主包 trading-standard-v1 P27 专属买腿 condition 同文追加（两层同文）→ 需要 scripts/deploy-trading-strategy.cjs 部署主包 v176→v177。③ factor-pre-buy-check.js 的 high_hold_60s_band 臂代码保留休眠（不删除），不再被任何 pointType policy 激活。④ 单测同步（_test_high_hold_retail / _test_point_type_router / _test_high_hold_gate_arms 等）。不改其它 15 臂、不改其它类型、零新 FA 键、无 DDL。",
+  "change": {
+    "files": [
+      "src/market-analysis/point-type-router.js",
+      "src/market-analysis/factor-pre-buy-check.js（仅 policy 激活引用移除，臂代码留档）",
+      "scripts/deploy-trading-strategy.cjs / strategy_library 主包 P27（条件两层同文，v176→v177）",
+      "src/web/static/js/experiment_signals.js（信号页说明/版本如需同步）"
+    ],
+    "armName": "high_hold_60s_band",
+    "condition": "pointType.criterion + P27 trigger condition 追加: chg60Pct >= 0 AND chg60Pct <= 15；policy.factorCheckArmActivate 移除 high_hold_60s_band",
+    "threshold": "[0,15]",
+    "conditionShape": "atomic",
+    "conditionCount": 2,
+    "independentClauseCount": 1,
+    "notes": "两层同文 + 移除 policy 激活 + 版本 bump；非纯拆门，禁止只做「从 policy 删臂」一半"
+  },
+  "staticEvidence": {
+    "analysisFile": "strategy-loop-runs/loop-20261221-0635Z/analysis.json",
+    "auditSource": "strategy-loop-runs/loop-20261221-0635Z/audit/audit-0635-w0..w4.jsonl.gz（PT289/FP148/SPT7/v176 基线；HHR 2413 信号/2351 被拦/62 成交）",
+    "type": "structural_migration_no_direct_static_pnl_estimate",
+    "execInBand": {
+      "n": 62,
+      "allInBand": true,
+      "minChg60Pct": 0.34,
+      "maxChg60Pct": 14.89,
+      "directLoss": 0
+    },
+    "inBandPool": {
+      "signals": 933,
+      "executed": 62,
+      "blockedByOtherArms": 871,
+      "note": "带内被其它臂拦的 871 条迁移后仍被其它臂拦，不变"
+    },
+    "outOfBandPool": {
+      "signals": 1480,
+      "tokens": 755,
+      "executed": 0,
+      "sole": 45,
+      "multi": 1435,
+      "note": "出带帧当前 gated 全拒、零成交；迁移后不触发，交易结果同为 0（但省触发计数/冷却）"
+    },
+    "triggerBudgetEvidence": {
+      "onlyOutOfBandTokens": 335,
+      "onlyOutOfBandTokensWith3Triggers": 216,
+      "onlyOutOfBandByWindow": {
+        "w0": 35,
+        "w1": 72,
+        "w2": 67,
+        "w3": 98,
+        "w4": 63
+      },
+      "onlyOutOfBandDistinctTokensRecentW0W1": 107,
+      "outOfBandSignalsWithLaterInBandSameTokenWindow": 413,
+      "laterExec": 27,
+      "execTokensWithPrior60sBandBlocked": 22,
+      "execTotal": 62,
+      "gapLastPriorBandBlockedToExecSec": {
+        "min": 31.05,
+        "median": 54.9,
+        "max": 481.05
+      },
+      "minConsecutiveSignalGapSec": 30.15,
+      "p27Config": {
+        "maxTriggers": 3,
+        "triggerCooldownSec": 30,
+        "maxExecutions": 1,
+        "note": "P27 后期腿触发冷却 30s（T370/T386 主包），门拒也起算冷却并消耗触发次数"
+      },
+      "interpretation": "出带触发浪费 P27 触发次数与 30s 冷却；迁入触发层后出带帧不触发、不耗预算，进带帧可直接触发（可能提前/增加成交）；无法从信号审计直接量化新增成交（需 tick 重放或引擎 A/B）"
+    },
+    "pureRemoveContrast": {
+      "anyBlocked": {
+        "n": 1480,
+        "tokens": 755,
+        "ret300": {
+          "n": 1480,
+          "meanPct": -4.23,
+          "medianPct": -12.24,
+          "winRatePct": 34.46,
+          "hyp300Bnb": -12.5163,
+          "minPct": -73.52,
+          "maxPct": 334.45,
+          "p10Pct": -43.88,
+          "p90Pct": 41.65,
+          "bigGte100Count": 33,
+          "leNeg20Count": 549
+        },
+        "ret600": {
+          "n": 1480,
+          "meanPct": -6.57,
+          "medianPct": -19.03,
+          "winRatePct": 28.99,
+          "hyp300Bnb": -19.4426,
+          "minPct": -75.08,
+          "maxPct": 440.5,
+          "p10Pct": -51.62,
+          "p90Pct": 45.85,
+          "bigGte100Count": 63,
+          "leNeg20Count": 723
+        }
+      },
+      "sole": {
+        "n": 45,
+        "tokens": 42,
+        "ret300": {
+          "n": 45,
+          "meanPct": -4.84,
+          "medianPct": -7.32,
+          "winRatePct": 42.22,
+          "hyp300Bnb": -0.4352,
+          "minPct": -55.94,
+          "maxPct": 45.64,
+          "p10Pct": -34.44,
+          "p90Pct": 29.15,
+          "bigGte100Count": 0,
+          "leNeg20Count": 15
+        },
+        "ret600": {
+          "n": 45,
+          "meanPct": -10.54,
+          "medianPct": -19.1,
+          "winRatePct": 33.33,
+          "hyp300Bnb": -0.9485,
+          "minPct": -59.8,
+          "maxPct": 63.05,
+          "p10Pct": -53.3,
+          "p90Pct": 41.29,
+          "bigGte100Count": 0,
+          "leNeg20Count": 21
+        }
+      },
+      "soleByWindow": {
+        "w0": {
+          "n": 5,
+          "meanPct": 19.18,
+          "medianPct": 29.15,
+          "winRatePct": 80,
+          "hyp300Bnb": 0.1918,
+          "minPct": -13.18,
+          "maxPct": 43.36,
+          "p10Pct": -13.18,
+          "p90Pct": 30.12,
+          "bigGte100Count": 0,
+          "leNeg20Count": 0,
+          "ret600": {
+            "n": 5,
+            "meanPct": 7.19,
+            "medianPct": 14.44,
+            "winRatePct": 60,
+            "hyp300Bnb": 0.0719,
+            "minPct": -49.13,
+            "maxPct": 41.47,
+            "p10Pct": -49.13,
+            "p90Pct": 39.92,
+            "bigGte100Count": 0,
+            "leNeg20Count": 1
+          }
+        },
+        "w1": {
+          "n": 17,
+          "meanPct": -7.32,
+          "medianPct": -9.75,
+          "winRatePct": 35.29,
+          "hyp300Bnb": -0.249,
+          "minPct": -34.44,
+          "maxPct": 25.83,
+          "p10Pct": -33.18,
+          "p90Pct": 18.08,
+          "bigGte100Count": 0,
+          "leNeg20Count": 5,
+          "ret600": {
+            "n": 17,
+            "meanPct": -4.35,
+            "medianPct": -19.1,
+            "winRatePct": 41.18,
+            "hyp300Bnb": -0.1478,
+            "minPct": -54.71,
+            "maxPct": 63.05,
+            "p10Pct": -41.67,
+            "p90Pct": 41.29,
+            "bigGte100Count": 0,
+            "leNeg20Count": 7
+          }
+        },
+        "w2": {
+          "n": 3,
+          "meanPct": -3.01,
+          "medianPct": -7.32,
+          "winRatePct": 33.33,
+          "hyp300Bnb": -0.0181,
+          "minPct": -28.96,
+          "maxPct": 27.23,
+          "p10Pct": -28.96,
+          "p90Pct": -7.32,
+          "bigGte100Count": 0,
+          "leNeg20Count": 1,
+          "ret600": {
+            "n": 3,
+            "meanPct": -21.06,
+            "medianPct": -49.24,
+            "winRatePct": 33.33,
+            "hyp300Bnb": -0.1264,
+            "minPct": -59.8,
+            "maxPct": 45.85,
+            "p10Pct": -59.8,
+            "p90Pct": -49.24,
+            "bigGte100Count": 0,
+            "leNeg20Count": 2
+          }
+        },
+        "w3": {
+          "n": 12,
+          "meanPct": -12.87,
+          "medianPct": -22.73,
+          "winRatePct": 33.33,
+          "hyp300Bnb": -0.3089,
+          "minPct": -51.79,
+          "maxPct": 43.96,
+          "p10Pct": -35.11,
+          "p90Pct": 10.43,
+          "bigGte100Count": 0,
+          "leNeg20Count": 6,
+          "ret600": {
+            "n": 12,
+            "meanPct": -18.22,
+            "medianPct": -25.79,
+            "winRatePct": 16.67,
+            "hyp300Bnb": -0.4373,
+            "minPct": -55.7,
+            "maxPct": 44.47,
+            "p10Pct": -47.63,
+            "p90Pct": -6.48,
+            "bigGte100Count": 0,
+            "leNeg20Count": 7
+          }
+        },
+        "w4": {
+          "n": 8,
+          "meanPct": -3.19,
+          "medianPct": 3.77,
+          "winRatePct": 50,
+          "hyp300Bnb": -0.0511,
+          "minPct": -55.94,
+          "maxPct": 45.64,
+          "p10Pct": -55.94,
+          "p90Pct": 41.51,
+          "bigGte100Count": 0,
+          "leNeg20Count": 3,
+          "ret600": {
+            "n": 8,
+            "meanPct": -19.31,
+            "medianPct": -25.77,
+            "winRatePct": 25,
+            "hyp300Bnb": -0.3089,
+            "minPct": -55.98,
+            "maxPct": 39.62,
+            "p10Pct": -55.98,
+            "p90Pct": 15.77,
+            "bigGte100Count": 0,
+            "leNeg20Count": 4
+          }
+        }
+      },
+      "lateRelease": {
+        "loMinus2": {
+          "n": 5,
+          "recentN": 3,
+          "recentIncTokens": 2,
+          "memo": "chg60∈[-2,0) 释放 5 信号；ret600 mean −17.03%/win20；w0 Doom+QLYPHS inc、w1 病毒2027 已成交、w3 淘淘 −31.6、w4 who +7.96 → 不立候选（thin/ret600负）"
+        },
+        "hi25": {
+          "n": 5,
+          "recentN": 3,
+          "nearIncTokens": 2,
+          "recentMean": -2.38,
+          "memo": "chg60∈(15,25] 释放 5 条 w1 2 条 −18.14 win0；不立候选"
+        }
+      }
+    },
+    "recent": {
+      "windowKeys": [
+        "w0",
+        "w1"
+      ],
+      "execBaseline": {
+        "w0": {
+          "n": 10,
+          "winRatePct": 50,
+          "roiPct": 10.23
+        },
+        "w1": {
+          "n": 9,
+          "winRatePct": 66.67,
+          "roiPct": 12.66
+        }
+      },
+      "releasedOutOfBandSoleSignals": {
+        "w0": 5,
+        "w1": 17
+      },
+      "releasedCandidateTokensOnlyOutOfBand": {
+        "w0": 35,
+        "w1": 72
+      }
+    },
+    "top5BigWinner": {
+      "existingExecTop5Affected": 0,
+      "note": "迁入保留带过滤，现有 62 成交（含 top5）全部带内，不作为误伤对象"
+    },
+    "loserCounterEvidence": "纯拆门会释放 45 条 sole：15 条 ret300≤−20（NOM −52.7、躺羊 −51.8、doom −55.9、GOTFACE −29.5 等），ret600 均 −10.54%/win33.3%；ex-top2 token 后 43 条 mean −7.14%/hyp −0.614B → 证明 band 过滤本身必须保留；迁移方案不释放这些票。",
+    "windowKeys": [
+      "w0",
+      "w1"
+    ],
+    "warning": "无静态盈亏/成交增量估计；须 skeptic pre_ab + 五窗 A/B"
+  },
+  "risk": [
+    "non_monotonic_trigger_condition",
+    "entry_timing_shift",
+    "trigger_cooldown_budget_interaction",
+    "no_static_pnl_estimate",
+    "classification_domain_shrink_other_legs_check_required",
+    "missing_chg60_fail_closed_vs_arm_fail_open",
+    "requires_main_pack_version_bump_and_deploy",
+    "recent_trade_count_impact_unknown",
+    "static_only_requires_skeptic_and_ab"
+  ],
+  "flags": [
+    "migration_only",
+    "trigger_layer_change",
+    "recent_trade_count_may_increase",
+    "requires_ab",
+    "two_layer_same_text",
+    "pack_condition_change"
+  ],
+  "migrationOnly": true,
+  "aggressive": false,
+  "notes": "用户 2026-12-21 明确提案并二次确认「迁移是合理的，不迁移无论效果好坏，可能都有点过拟合，迁移后触发增加一些，效果更真实」。纯拆门（保留旧触发、只从 policy 去臂）已静态否决（any 1480条 mean −4.23%，sole 45条 mean −4.84%/hyp −0.435B；w1 sole 17条 −7.32%）；本提案 = 条件迁入 pointType criterion + P27 触发条件，两层同文，policy 移除 high_hold_60s_band，保留带过滤且不消耗带外帧的触发配额/冷却。",
+  "userDecision": {
+    "by": "Boss",
+    "at": "2026-12-21T07:10:00Z",
+    "decision": "endorse_migration",
+    "reason": "迁移是合理的，不迁移无论效果好坏，可能都有点过拟合，迁移后触发增加一些，效果更真实"
+  }
+}

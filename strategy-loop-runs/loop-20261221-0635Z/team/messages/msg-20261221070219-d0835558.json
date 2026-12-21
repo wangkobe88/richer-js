@@ -1,0 +1,28 @@
+{
+  "schemaVersion": 1,
+  "id": "msg-20261221070219-d0835558",
+  "runId": null,
+  "createdAt": "2026-12-21T07:02:19.060Z",
+  "from": "loop-lead",
+  "to": "loop-onchain-skeptic",
+  "type": "review_request",
+  "priority": "normal",
+  "subject": "pre_ab 审查 P-20261221-0635-band-migrate（用户提案迁移）",
+  "body": "",
+  "payload": {
+    "runId": "loop-20261221-0635Z",
+    "runDir": "/Users/nobody1/Desktop/Codes/richer-js/strategy-loop-runs/loop-20261221-0635Z",
+    "role": "loop-onchain-skeptic",
+    "stage": "pre_ab",
+    "proposalFile": "strategy-loop-runs/loop-20261221-0635Z/proposals/P-20261221-0635-band-migrate.json",
+    "output": "strategy-loop-runs/loop-20261221-0635Z/skeptic/P-20261221-0635-band-migrate.json",
+    "focus": "用户本轮重点 w0 ROI + 交易总次数；Boss 已明确认可迁移方案（迁移后触发增加、效果更真实），请按 skeptic 契约独立审查机制/事前可算/两层同文/非单调触发风险/版本与 A/B 设计/门控简单原则/红线，给出 approve_for_ab 或 revise/reject。",
+    "constraints": [
+      "只读；不改代码/包/库；可写 skeptic 文件与消息",
+      "门控简单原则与 proposal-schema.md",
+      "重查询只走 182"
+    ]
+  },
+  "threadId": "th-20261221070219-d0835558",
+  "replyTo": null
+}
