@@ -67,7 +67,7 @@ $BUS status --run-dir "$RUN_DIR"
 #### 门控简单原则契约（v0.2.16，2026-12-21 用户裁定）
 - 新门/放宽/判据候选必须为**原子单因子单阈值**（1 条件）或最多「主条件 + 同一机制证据门」2 条件；**禁止多条件 OR 复合臂**与一条臂塞多个独立理由。
 - 多个独立有效条件 → 拆成多条独立显式激活臂（可单独开关/拆除）；每条臂必须能一句话说明机制；拆门/调阈值一次只动一个原子臂。
-- `proposal.change.conditionShape`: `atomic | evidence_gated | composite_legacy`；`proposal.change.conditionCount`（1/2/…）。新提案不得为 `composite_legacy`（仅既有 `mm_early_bad_entry_quality` 登记为 legacy 待原子化）。
+- `proposal.change.conditionShape`: `atomic | evidence_gated | composite_legacy`；`proposal.change.conditionCount`（1/2/…）。新提案不得为 `composite_legacy`（P-7 已拆为 6 条独立原子臂，现行 legacy 名单为空）。
 - 评估函数：`proposal-store.cjs` 导出 `assessGateSimplicity(proposal, cfg)`（纯函数）；>2 条件或多 OR → violation；2 条件 AND → warning 需证同机制/证据门；legacy 名单豁免为 `legacy_composite` 提示。
 - skeptic pre_ab 必检并 flag `gate_too_complex` / `multi_or_composite`；违规 `revise` 要求拆原子臂（不因样本薄/未置换否决）。Lead 不得把违规复合臂送入 `ab-plan`/A/B；pointType 两子流程与金狗召回候选均受此约束。
 

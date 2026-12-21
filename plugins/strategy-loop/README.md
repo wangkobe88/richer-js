@@ -1,4 +1,4 @@
-# strategy-loop（Claude Code 插件 v0.2.16 · Agent Team 自治交互版）
+# strategy-loop（Claude Code 插件 v0.2.17 · Agent Team 自治交互版）
 
 每日链上策略研究闭环：基于最近 **10 天（5 个连续 48h 窗口）** 跑五窗基线 → 按 pointType 做胜率 / ROI 健康检查（不佳类型自动进入因子过滤分析）→ 结合近期金狗漏买扫描 → 产出策略修改方案 → **Agent 自己开启 A/B、互相交互并把结果汇总给 Lead，持续迭代到最终结论** → 落定（代码 / 注册表 / 策略包 / 台账 / 基线）。
 
@@ -114,7 +114,7 @@ claude --plugin-dir ./plugins/strategy-loop
 ## 门控简单原则（v0.2.16，2026-12-21 用户裁定）
 
 - 市场剧烈变化，门容易建但拆门麻烦：新门/放宽/判据必须保持简单——优先**单因子单阈值原子门（1 条件）**；必要复合最多「主条件 + 同一机制证据门」2 条件；**禁止多条件 OR 组合臂 / 一条臂多个独立理由**。多个独立有效条件拆成多条独立显式激活臂（可单独开关/拆除）。
-- 配置 `team.gateSimplicity`（`maxConditionsPerArm:2`、`allowOrComposite:false`、`legacyCompositeArms:['mm_early_bad_entry_quality']`）；`proposal-store.cjs` 导出 `assessGateSimplicity(proposal,cfg)`；skeptic pre_ab 对违规 `gate_too_complex`/`multi_or_composite` 须 `revise` 拆原子臂；Lead 不把违规候选送 A/B。既有 6-OR `mm_early_bad_entry_quality` 标 legacy 待原子化，不再新增同类复合门。
+- 配置 `team.gateSimplicity`（`maxConditionsPerArm:2`、`allowOrComposite:false`、`legacyCompositeArms:[]`）；`proposal-store.cjs` 导出 `assessGateSimplicity(proposal,cfg)`；skeptic pre_ab 对违规 `gate_too_complex`/`multi_or_composite` 须 `revise` 拆原子臂；Lead 不把违规候选送 A/B。P-7 6-OR `mm_early_bad_entry_quality` 已于 2026-12-21 行为等价拆为 6 条独立原子臂 `mm_early_wave_crowd` / `mm_early_first_block_pump` / `mm_early_weak_momentum` / `mm_early_never_dipped_floor` / `mm_early_low_block_net_buy` / `mm_early_holders_crowded`（legacy 清空，零复合门）；不再新增同类复合门。
 
 ## 每轮 A/B 回测方案规划（v0.2.14）
 

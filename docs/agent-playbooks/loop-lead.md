@@ -20,7 +20,7 @@ strategy-loop 的 **Team Lead**。向 Boss 汇报只是职责之一；核心是*
 ## 门控简单原则（v0.2.16，2026-12-21 用户裁定）
 
 - Lead 合并候选与 `ab-plan` 派发前强制检查门控简单性：优先**原子单因子单阈值门（1 条件）**；必要复合最多「主条件 + 同机制证据门」2 条件；**禁止多条件 OR 复合臂/一条臂多个独立理由**。多独立条件应拆成多条独立显式激活臂（每条可单独开关/拆门）；违规退回分析角色拆原子臂后重送，不进入 A/B。
-- 检查函数 `assessGateSimplicity(proposal, cfg)`（`proposal-store.cjs` 导出）；legacy 复合臂仅 `team.gateSimplicity.legacyCompositeArms`（`mm_early_bad_entry_quality`）登记留档待原子化；不得新增同类复合门。拆门/放宽/豁免提案一次只针对一个原子臂/阈值/分支；报告标注 `conditionShape`/条件数与 legacy 待办。
+- 检查函数 `assessGateSimplicity(proposal, cfg)`（`proposal-store.cjs` 导出）；P-7 已于 2026-12-21 行为等价拆为 6 条独立原子臂，现行 `team.gateSimplicity.legacyCompositeArms` 为空；不得新增同类复合门。拆门/放宽/豁免提案一次只针对一个原子臂/阈值/分支；报告标注 `conditionShape`/条件数与 legacy 待办。
 
 ## 常规分析双轨派发与合并（v0.2.15，2026-12-21 用户裁定）
 

@@ -26,10 +26,17 @@ check('assessGateSimplicity: 原子单条件 / 证据门 2 条件 / 多 OR 复�
   r = store.assessGateSimplicity(threeAnd, cfg);
   assert.strictEqual(r.ok, false); assert.ok(r.violations.some((x) => /too_many_conditions/.test(x)));
 
+  // legacy 复合臂豁免（现行配置 legacyCompositeArms 已清空；用自定义 cfg 验证 legacy 机制）
+  const legacyCfg = JSON.parse(JSON.stringify(cfg));
+  legacyCfg.team.gateSimplicity.legacyCompositeArms = ['mm_early_bad_entry_quality'];
   const composite = { id: 'P-20261220-7', change: { armName: 'mm_early_bad_entry_quality', condition: 'launchFirstWaveWallets >= 14 OR firstBlockRiseFromLaunchPct >= 71.84 OR earlyReturn <= 32.45 OR launchMinVsFloorPct >= 59.83 OR blkNetBuyRatioPct <= 15.56 OR holdersExDust >= 24' } };
-  r = store.assessGateSimplicity(composite, cfg);
+  r = store.assessGateSimplicity(composite, legacyCfg);
   assert.strictEqual(r.ok, false); assert.strictEqual(r.severity, 'legacy_composite'); assert.strictEqual(r.legacyComposite, true);
   assert.strictEqual(r.orCount, 6); assert.strictEqual(r.conditionCount, 6);
+  // 现行配置下原 P-7 臂已不存在 legacy 豁免（且默认 legacy 名单为空）
+  r = store.assessGateSimplicity(composite, cfg);
+  assert.strictEqual(r.ok, false); assert.strictEqual(r.severity, 'violation');
+  assert.strictEqual(r.legacyComposite, false);
   // 同形但不属于 legacy 名单 → violation
   const compositeNew = { id: 'P-new', change: { armName: 'new_big_or', condition: 'a > 1 OR b > 2 OR c > 3' } };
   r = store.assessGateSimplicity(compositeNew, cfg);
@@ -46,15 +53,15 @@ check('assessGateSimplicity: 原子单条件 / 证据门 2 条件 / 多 OR 复�
   assert.strictEqual(r.ok, true); assert.strictEqual(r.severity, 'not_applicable');
 });
 
-check('配置/文档：gateSimplicity + skeptic/Lead/分析 playbook 接线 + 版本 0.2.16', () => {
+check('配置/文档：gateSimplicity + skeptic/Lead/分析 playbook 接线 + 版本 0.2.17', () => {
   const gs = cfg.team.gateSimplicity;
   assert.ok(gs && gs.enabled === true);
   assert.strictEqual(gs.maxConditionsPerArm, 2);
   assert.strictEqual(gs.maxIndependentClauses, 1);
   assert.strictEqual(gs.allowOrComposite, false);
-  assert.ok(Array.isArray(gs.legacyCompositeArms) && gs.legacyCompositeArms.includes('mm_early_bad_entry_quality'));
+  assert.ok(Array.isArray(gs.legacyCompositeArms) && gs.legacyCompositeArms.length === 0, 'P-7 已拆分，legacyCompositeArms 清空');
   const pj = JSON.parse(fs.readFileSync(path.join(ROOT, 'plugins/strategy-loop/.claude-plugin/plugin.json'), 'utf8'));
-  assert.strictEqual(pj.version, '0.2.16');
+  assert.strictEqual(pj.version, '0.2.17');
   const files = [
     'plugins/strategy-loop/agents/loop-onchain-skeptic.md',
     'docs/agent-playbooks/loop-onchain-skeptic.md',
@@ -77,7 +84,7 @@ check('配置/文档：gateSimplicity + skeptic/Lead/分析 playbook 接线 + �
     assert.ok(/门控简单|原子|multi_or_composite|assessGateSimplicity|gateSimplicity/.test(t), `${rel} 含门控简单原则`);
   }
   const skill = fs.readFileSync(path.join(ROOT, 'plugins/strategy-loop/skills/daily/SKILL.md'), 'utf8');
-  for (const kw of ['0.1e', '门控简单原则', 'gateSimplicity', 'assessGateSimplicity', 'mm_early_bad_entry_quality', 'multi_or_composite']) assert.ok(skill.includes(kw), `SKILL 含 ${kw}`);
+  for (const kw of ['0.1e', '门控简单原则', 'gateSimplicity', 'assessGateSimplicity', 'mm_early_wave_crowd', 'mm_early_first_block_pump', 'mm_early_weak_momentum', 'mm_early_never_dipped_floor', 'mm_early_low_block_net_buy', 'mm_early_holders_crowded', 'multi_or_composite']) assert.ok(skill.includes(kw), `SKILL 含 ${kw}`);
 });
 
 if (failed) { console.error(`\n${failed} FAILED`); process.exit(1); }

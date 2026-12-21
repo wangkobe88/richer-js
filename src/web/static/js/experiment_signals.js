@@ -246,7 +246,12 @@ const FACTOR_GATE_CATEGORY_BY_ID = {
   mm_reg_act15s_overheated: 'entry', // T432 普通做市币·临近买点成交过热（仅 market_maker_regular_pit 激活；actTotalBnb15s>=3.9669）
   mm_reg_post_gap_buy_thin: 'entry', // T432 普通做市币·上涨腿断档后买盘薄（仅 market_maker_regular_pit 激活；legMaxGapSec>0 ∧ legPostGapBuyBnb<=0.594）
   mm_top2_bundle_hold_low: 'participation', // T423 做市买点帧门·前两大捆绑簇持仓过低（仅 market_maker_late_pit 激活；top2BundleClusterHoldCircPct<=32.3 ∧ famousLifetimeBuyBnb<1.0；famous 高热 >=1.0 BNB 豁免）
-  mm_early_bad_entry_quality: 'entry', // loop-20261220-1355Z 公共对照臂·早买结构劣化（6 子句 OR；FP143 未激活）
+  mm_early_wave_crowd: 'participation', // loop-20261220-1355Z P-7 原子臂·早买首波钱包拥挤（FP144 行为等价拆分）
+  mm_early_first_block_pump: 'entry', // loop-20261220-1355Z P-7 原子臂·早买首块脉冲追高
+  mm_early_weak_momentum: 'entry', // loop-20261220-1355Z P-7 原子臂·早买出生后无跟涨
+  mm_early_never_dipped_floor: 'entry', // loop-20261220-1355Z P-7 原子臂·早买全程高溢价未回踩
+  mm_early_low_block_net_buy: 'dumping', // loop-20261220-1355Z P-7 原子臂·早买块净买薄
+  mm_early_holders_crowded: 'participation', // loop-20261220-1355Z P-7 原子臂·早买诚实持币钱包拥挤
   high_hold_anchor_whale_buy: 'participation', // loop-20261220-1355Z 公共对照臂·高点站住买前大单脉冲（anchor15sMaxBuyBnb>=0.2943118412427969；FP143 未激活）
   mm_late_weak_rebound_pit: 'entry', // loop-20261220-1355Z 公共对照臂·后段做市坑底弱反弹（reboundFromLow5sPct<=14.58；FP143 未激活）
   stall_restart: 'pathway',

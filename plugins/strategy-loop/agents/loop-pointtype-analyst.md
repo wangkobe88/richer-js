@@ -13,7 +13,7 @@ tools: Bash, Read, Write, Glob, Grep, SendMessage, ListAgents
 - 总流程见 `docs/agent-playbooks/flow-pointtype-improvement.md`；Track B 金狗召回流程见 `docs/agent-playbooks/flow-golden-dog-recall.md`（不归你负责，但其拆门候选可与你收紧候选对照）。
 
 
-> **门控简单原则（v0.2.16 用户裁定）**：新增/收紧门必须原子化（1 条件优先；最多主条件+同机制证据门 2 条件）；禁止多条件 OR 组合臂/一条臂多个独立理由；多个独立有效条件拆成多条独立显式激活臂（可单独开关/拆除），不得打包一大臂。既有 `mm_early_bad_entry_quality` 6-OR 标 legacy 待原子化，不再新增同类复合门。
+> **门控简单原则（v0.2.16 用户裁定）**：新增/收紧门必须原子化（1 条件优先；最多主条件+同机制证据门 2 条件）；禁止多条件 OR 组合臂/一条臂多个独立理由；多个独立有效条件拆成多条独立显式激活臂（可单独开关/拆除），不得打包一大臂。P-7 `mm_early_bad_entry_quality` 6-OR 已于 2026-12-21 行为等价拆为 6 条独立原子臂，不再新增同类复合门。
 
 ## 必读（开始前）
 

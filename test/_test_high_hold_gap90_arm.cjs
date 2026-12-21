@@ -162,12 +162,12 @@ check('C4 门行 label / line / value / 类别 liquidity；未命中展示 —',
 
 console.log('D. 版本 / 注册 / 前端镜像 / 触发层零改动');
 check('D1 版本 FP140 / PT280；常量 90 / 20 / 1.0；导出与注册末位', () => {
-  assert.strictEqual(FP.FACTOR_PREBUY_VERSION, 'FP143');
-  assert.strictEqual(PTR.POINT_TYPE_VERSION, 'PT285');
+  assert.strictEqual(FP.FACTOR_PREBUY_VERSION, 'FP144');
+  assert.strictEqual(PTR.POINT_TYPE_VERSION, 'PT286');
   assert.deepStrictEqual([FP.HIGH_HOLD_GAP90_MIN_SEC, FP.HIGH_HOLD_GAP90_EARLY_TRADES, FP.HIGH_HOLD_GAP90_FAMOUS_MIN], [90, 20, 1.0]);
   assert.strictEqual(typeof FP.armHighHoldGap90, 'function');
-  assert.strictEqual([...FP.ACTIVATION_ONLY_ARM_CODES].slice(-(14))[0], ARM);
-  assert.strictEqual([...FP.ACTIVATION_ONLY_ARM_CODES].slice(-(13))[0], 'high_hold_launch_mcap_dump');
+  assert.strictEqual([...FP.ACTIVATION_ONLY_ARM_CODES].slice(-(19))[0], ARM);
+  assert.strictEqual([...FP.ACTIVATION_ONLY_ARM_CODES].slice(-(18))[0], 'high_hold_launch_mcap_dump');
   assert.deepStrictEqual(FP.GATE_ARM_CODES[ARM], [ARM]);
 });
 check('D2 前端镜像 + 模板 ?v=497 + 源码锁（行展示/求值/导出/onlyHits/buildFactorGates）', () => {
@@ -176,15 +176,15 @@ check('D2 前端镜像 + 模板 ?v=497 + 源码锁（行展示/求值/导出/onl
   const html = fs.readFileSync(path.join(ROOT, 'src/web/templates/experiment_signals.html'), 'utf8');
   assert.ok(html.includes('/static/js/experiment_signals.js?v=499'));
   const fp = fs.readFileSync(path.join(ROOT, 'src/market-analysis/factor-pre-buy-check.js'), 'utf8');
-  assert.ok(fp.includes("const FACTOR_PREBUY_VERSION = 'FP143';") && fp.includes('T405 高点站住臂'));
+  assert.ok(fp.includes("const FACTOR_PREBUY_VERSION = 'FP144';") && fp.includes('T405 高点站住臂'));
   assert.ok(fp.includes("const highHoldGap90 = evalArm('high_hold_gap90', () => armHighHoldGap90(opts.trendFactors || null));"));
-  assert.ok(fp.includes("...highHoldGap90Code, ...highHoldLaunchMcapDumpCode, ...mmHolderRecent4WeakCode, ...mmTop2BundleHoldLowCode, ...mmMachineNetBuyHeavyCode, ...mmEarlyRealHoldersThinCode, ...highHoldSellTickHeavyCode, ...highHoldAct90HeavyCode, ...mmRegBlkNetBuyWeakCode, ...mmRegAct15sOverheatedCode, ...mmRegPostGapBuyThinCode, ...mmEarlyBadEntryQualityCode, ...highHoldAnchorWhaleBuyCode, ...mmLateWeakReboundPitCode];"));
-  assert.ok(fp.includes('mmHolderFastDrawdownRebound, highHoldGap90, highHoldLaunchMcapDump, mmHolderRecent4Weak, mmTop2BundleHoldLow, mmMachineNetBuyHeavy, mmEarlyRealHoldersThin, highHoldSellTickHeavy, highHoldAct90Heavy, mmRegBlkNetBuyWeak, mmRegAct15sOverheated, mmRegPostGapBuyThin, mmEarlyBadEntryQuality, highHoldAnchorWhaleBuy, mmLateWeakReboundPit, holderTrendLoss,'));
+  assert.ok(fp.includes("...highHoldGap90Code, ...highHoldLaunchMcapDumpCode, ...mmHolderRecent4WeakCode, ...mmTop2BundleHoldLowCode, ...mmMachineNetBuyHeavyCode, ...mmEarlyRealHoldersThinCode, ...highHoldSellTickHeavyCode, ...highHoldAct90HeavyCode, ...mmRegBlkNetBuyWeakCode, ...mmRegAct15sOverheatedCode, ...mmRegPostGapBuyThinCode, ...mmEarlyWaveCrowdCode, ...mmEarlyFirstBlockPumpCode, ...mmEarlyWeakMomentumCode, ...mmEarlyNeverDippedFloorCode, ...mmEarlyLowBlockNetBuyCode, ...mmEarlyHoldersCrowdedCode, ...highHoldAnchorWhaleBuyCode, ...mmLateWeakReboundPitCode];"));
+  assert.ok(fp.includes('mmHolderFastDrawdownRebound, highHoldGap90, highHoldLaunchMcapDump, mmHolderRecent4Weak, mmTop2BundleHoldLow, mmMachineNetBuyHeavy, mmEarlyRealHoldersThin, highHoldSellTickHeavy, highHoldAct90Heavy, mmRegBlkNetBuyWeak, mmRegAct15sOverheated, mmRegPostGapBuyThin, mmEarlyWaveCrowd, mmEarlyFirstBlockPump, mmEarlyWeakMomentum, mmEarlyNeverDippedFloor, mmEarlyLowBlockNetBuy, mmEarlyHoldersCrowded, highHoldAnchorWhaleBuy, mmLateWeakReboundPit, holderTrendLoss,'));
   assert.ok(fp.includes("id: 'high_hold_gap90', label: '流动性·交易途中90秒空窗',"));
   assert.ok(fp.includes("high_hold_gap90: ['high_hold_gap90'],"));
   assert.ok(fp.includes("high_hold_gap90: 'liquidity',"));
   const rsrc = fs.readFileSync(path.join(ROOT, 'src/market-analysis/point-type-router.js'), 'utf8');
-  assert.ok(/const POINT_TYPE_VERSION = 'PT285';/.test(rsrc));
+  assert.ok(/const POINT_TYPE_VERSION = 'PT286';/.test(rsrc));
   const entry = PTR.POINT_TYPES.find((t) => t.id === ID);
   assert.ok(!entry.condition.includes('maxTickGapAfter20TradesSec') && !entry.condition.includes('famousLifetimeBuyBnb'));
   assert.ok(fp.includes('maxTickGapAfter20TradesSec>') && fp.includes('famousLifetimeBuyBnb<'));

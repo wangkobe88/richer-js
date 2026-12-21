@@ -110,11 +110,11 @@ check('B4 门行 label / line / value / 类别 entry；未命中展示 —', () 
 
 console.log('C. 版本 / 注册 / 前端镜像 / 触发层零改动');
 check('C1 版本 FP140 / PT280；常量 25 / 0；导出与注册末位', () => {
-  assert.strictEqual(FP.FACTOR_PREBUY_VERSION, 'FP143');
-  assert.strictEqual(PTR.POINT_TYPE_VERSION, 'PT285');
+  assert.strictEqual(FP.FACTOR_PREBUY_VERSION, 'FP144');
+  assert.strictEqual(PTR.POINT_TYPE_VERSION, 'PT286');
   assert.deepStrictEqual([FP.HIGH_HOLD_HIGH_LAUNCH_MIN_MCAP_BNB, FP.HIGH_HOLD_HIGH_LAUNCH_MAX_EARLY_RETURN_PCT], [25, 0]);
   assert.strictEqual(typeof FP.armHighHoldLaunchMcapDump, 'function');
-  assert.strictEqual([...FP.ACTIVATION_ONLY_ARM_CODES].slice(-(13))[0], ARM);
+  assert.strictEqual([...FP.ACTIVATION_ONLY_ARM_CODES].slice(-(18))[0], ARM);
   assert.deepStrictEqual(FP.GATE_ARM_CODES[ARM], [ARM]);
   assert.strictEqual(FP.factorGateCategory(ARM), 'entry');
 });
@@ -124,15 +124,15 @@ check('C2 前端镜像 + 模板 ?v=497 + 源码锁（行展示/求值/导出/onl
   const html = fs.readFileSync(path.join(ROOT, 'src/web/templates/experiment_signals.html'), 'utf8');
   assert.ok(html.includes('/static/js/experiment_signals.js?v=499'));
   const fp = fs.readFileSync(path.join(ROOT, 'src/market-analysis/factor-pre-buy-check.js'), 'utf8');
-  assert.ok(fp.includes("const FACTOR_PREBUY_VERSION = 'FP143';") && fp.includes('T415 高点站住臂'));
+  assert.ok(fp.includes("const FACTOR_PREBUY_VERSION = 'FP144';") && fp.includes('T415 高点站住臂'));
   assert.ok(fp.includes("const highHoldLaunchMcapDump = evalArm('high_hold_launch_mcap_dump', () => armHighHoldLaunchMcapDump(opts.trendFactors || null));"));
-  assert.ok(fp.includes('...highHoldGap90Code, ...highHoldLaunchMcapDumpCode, ...mmHolderRecent4WeakCode, ...mmTop2BundleHoldLowCode, ...mmMachineNetBuyHeavyCode, ...mmEarlyRealHoldersThinCode, ...highHoldSellTickHeavyCode, ...highHoldAct90HeavyCode, ...mmRegBlkNetBuyWeakCode, ...mmRegAct15sOverheatedCode, ...mmRegPostGapBuyThinCode, ...mmEarlyBadEntryQualityCode, ...highHoldAnchorWhaleBuyCode, ...mmLateWeakReboundPitCode];'));
-  assert.ok(fp.includes('highHoldGap90, highHoldLaunchMcapDump, mmHolderRecent4Weak, mmTop2BundleHoldLow, mmMachineNetBuyHeavy, mmEarlyRealHoldersThin, highHoldSellTickHeavy, highHoldAct90Heavy, mmRegBlkNetBuyWeak, mmRegAct15sOverheated, mmRegPostGapBuyThin, mmEarlyBadEntryQuality, highHoldAnchorWhaleBuy, mmLateWeakReboundPit, holderTrendLoss,'));
+  assert.ok(fp.includes('...highHoldGap90Code, ...highHoldLaunchMcapDumpCode, ...mmHolderRecent4WeakCode, ...mmTop2BundleHoldLowCode, ...mmMachineNetBuyHeavyCode, ...mmEarlyRealHoldersThinCode, ...highHoldSellTickHeavyCode, ...highHoldAct90HeavyCode, ...mmRegBlkNetBuyWeakCode, ...mmRegAct15sOverheatedCode, ...mmRegPostGapBuyThinCode, ...mmEarlyWaveCrowdCode, ...mmEarlyFirstBlockPumpCode, ...mmEarlyWeakMomentumCode, ...mmEarlyNeverDippedFloorCode, ...mmEarlyLowBlockNetBuyCode, ...mmEarlyHoldersCrowdedCode, ...highHoldAnchorWhaleBuyCode, ...mmLateWeakReboundPitCode];'));
+  assert.ok(fp.includes('highHoldGap90, highHoldLaunchMcapDump, mmHolderRecent4Weak, mmTop2BundleHoldLow, mmMachineNetBuyHeavy, mmEarlyRealHoldersThin, highHoldSellTickHeavy, highHoldAct90Heavy, mmRegBlkNetBuyWeak, mmRegAct15sOverheated, mmRegPostGapBuyThin, mmEarlyWaveCrowd, mmEarlyFirstBlockPump, mmEarlyWeakMomentum, mmEarlyNeverDippedFloor, mmEarlyLowBlockNetBuy, mmEarlyHoldersCrowded, highHoldAnchorWhaleBuy, mmLateWeakReboundPit, holderTrendLoss,'));
   assert.ok(fp.includes("id: 'high_hold_launch_mcap_dump', label: '点位形态·首笔高市值回落',"));
   assert.ok(fp.includes("high_hold_launch_mcap_dump: ['high_hold_launch_mcap_dump'],"));
   assert.ok(fp.includes("high_hold_launch_mcap_dump: 'entry',"));
   const rsrc = fs.readFileSync(path.join(ROOT, 'src/market-analysis/point-type-router.js'), 'utf8');
-  assert.ok(/const POINT_TYPE_VERSION = 'PT285';/.test(rsrc));
+  assert.ok(/const POINT_TYPE_VERSION = 'PT286';/.test(rsrc));
   assert.ok(rsrc.includes("'high_hold_gap90', 'high_hold_launch_mcap_dump', 'high_hold_sell_tick_heavy', 'high_hold_act90_heavy', 'high_hold_anchor_whale_buy'],"));
   assert.ok(!ENTRY.condition.includes('firstPrice') && !ENTRY.condition.includes('earlyReturn'));
 });

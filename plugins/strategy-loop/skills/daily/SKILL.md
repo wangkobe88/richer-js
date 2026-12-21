@@ -99,8 +99,8 @@ argument-hint: "[--mode propose|interactive|auto] [--entry both|backtest|golden-
   - **禁止多条件 OR 组合臂**（如 6 条 OR 塞进一个臂）、禁止一条臂里放多个独立理由/多个独立因子家族。多个独立有效条件须拆成**多条独立显式激活臂**（每条可单独开关/拆除/调阈值），而不是一个大臂；
   - 阈值/豁免分支也尽量单一可删；不得用多条件合取掩盖机制不清。
 - **skeptic pre_ab 强制检查**：用 `proposal-store.cjs` 导出的 `assessGateSimplicity(proposal, cfg)` 或人工核对 `change.condition`；多 OR / >2 条件 / 多独立理由 → flag `gate_too_complex` / `multi_or_composite`，`revise` 要求拆成原子臂（或说明为何同机制证据门例外）。不得批准新增大 OR 复合臂。
-- **既有 legacy 复合臂**：`mm_early_bad_entry_quality`（P-7 六条 OR）已登记在 `team.gateSimplicity.legacyCompositeArms`；行为暂留档，后续优先做**行为等价的原子化拆分**（6 条独立臂各自可拆）或按单条件 A/B 简化；不得再新增同类复合门。
-- **落地检查**：配置 `team.gateSimplicity`（`maxConditionsPerArm:2`、`maxIndependentClauses:1`、`allowOrComposite:false`、`legacyCompositeArms:['mm_early_bad_entry_quality']`）；报告/提案卡必须标 `conditionShape`（`atomic|evidence_gated|composite_legacy`）与每臂条件数；拆门/放宽时一次只动一个原子臂/阈值。
+- **既有 legacy 复合臂已清零**：P-7 `mm_early_bad_entry_quality`（六条 OR）已于 2026-12-21 行为等价拆为 6 条独立原子臂（`mm_early_wave_crowd` / `mm_early_first_block_pump` / `mm_early_weak_momentum` / `mm_early_never_dipped_floor` / `mm_early_low_block_net_buy` / `mm_early_holders_crowded`），`team.gateSimplicity.legacyCompositeArms: []`；各臂可独立开关/拆除，不得再新增同类复合门。
+- **落地检查**：配置 `team.gateSimplicity`（`maxConditionsPerArm:2`、`maxIndependentClauses:1`、`allowOrComposite:false`、`legacyCompositeArms:[]`）；报告/提案卡必须标 `conditionShape`（`atomic|evidence_gated|composite_legacy`）与每臂条件数；拆门/放宽时一次只动一个原子臂/阈值。
 
 ### 0.2 Lead 与迭代目标（2026-12-20 用户裁定，Lead 必须深刻理解）
 

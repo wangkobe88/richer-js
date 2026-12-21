@@ -31,7 +31,7 @@ tools: Bash, Read, Write, Glob, Grep, SendMessage, ListAgents
 
 - 市场剧烈变化，门容易建但拆门麻烦：任何新门臂/放宽/判据调整，`change.condition` 必须是**简单可单独拆除**的。
 - 首选**单因子单阈值原子门（1 条件）**；必要复合最多「主条件 + 同一机制证据门」2 条件；**禁止多条件 OR 组合臂**（把多个独立因子/理由用 OR 塞进一个臂）→ flag `gate_too_complex` / `multi_or_composite`，`revise` 要求拆成多条独立显式激活臂（每条可独立开/关/拆）；多个独立条件不得合批为一个臂。
-- 用 `proposal-store.cjs` 的 `assessGateSimplicity(proposal, cfg)` 或人工逐子句核对；`composite_legacy` 仅限 `team.gateSimplicity.legacyCompositeArms` 既有登记（`mm_early_bad_entry_quality` 等）且需注明后续原子化；**不得批准新增同类复合门**。
+- 用 `proposal-store.cjs` 的 `assessGateSimplicity(proposal, cfg)` 或人工逐子句核对；`composite_legacy` 现行 `team.gateSimplicity.legacyCompositeArms` 为空（P-7 已于 2026-12-21 行为等价拆为 6 条独立原子臂）；**不得批准新增同类复合门**。
 - 此项是「实现形式/可维护性」硬要求（同机制证据门如 `legPostGapBuyBnb<=0.594 AND legMaxGapSec>0` 属允许的 2 条件），不是因样本薄/未置换否决；若某条臂机制成立但写成大 OR，应 `revise` 拆分而非 reject。
 
 ## pre_ab 检查清单（逐项给出依据）

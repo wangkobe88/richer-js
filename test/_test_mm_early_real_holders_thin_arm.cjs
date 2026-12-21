@@ -1,6 +1,6 @@
 #!/usr/bin/env node
 'use strict';
-// T430：做市买点帧门·早买真实持币者过少臂 mm_early_real_holders_thin（FP143 / PT285）零 DB 零网络单测
+// T430：做市买点帧门·早买真实持币者过少臂 mm_early_real_holders_thin（FP144 / PT286）零 DB 零网络单测
 // 判据 = FA 既有键 holdersExSybil <= 9（净持仓钱包数剔除 sybil 大簇正净持仓钱包后的真实持币人数）→ 拒；
 //   键缺席 / 非有限数 fail-open；显式激活臂，仅 mm_early_confirm 激活。
 const assert = require('assert');
@@ -38,9 +38,9 @@ const triple = (r) => { const g = row(r); return [g.hit, g.activated, g.blocked]
 const viaReg = (policy, tf) => FP.evaluateFactorPreBuy(cleanSnapshot(), { armAllow: policy.factorCheckArmActivate, armExempt: policy.factorCheckArmExempt, trendFactors: tf });
 
 console.log('A. 纯函数真值表 + 版本与注册');
-check('A1 版本 FP143 / PT285；常量 9；显式激活臂集/门码表/类别/确认帧补门不跳过', () => {
-  assert.strictEqual(FP.FACTOR_PREBUY_VERSION, 'FP143');
-  assert.strictEqual(PTR.POINT_TYPE_VERSION, 'PT285');
+check('A1 版本 FP144 / PT286；常量 9；显式激活臂集/门码表/类别/确认帧补门不跳过', () => {
+  assert.strictEqual(FP.FACTOR_PREBUY_VERSION, 'FP144');
+  assert.strictEqual(PTR.POINT_TYPE_VERSION, 'PT286');
   assert.strictEqual(FP.MM_EARLY_REAL_HOLDERS_THIN_MAX, 9);
   assert.strictEqual(typeof FP.armMmEarlyRealHoldersThin, 'function');
   assert.ok(FP.ACTIVATION_ONLY_ARM_CODES.has(ARM));
@@ -63,8 +63,8 @@ check('A2 真值表：≤9 命中（9/8/0）；9.01/10 放行；缺席/非有限
 
 console.log('B. 注册与激活面');
 check('B1 仅 mm_early_confirm 激活（末位）；普通做市/强势/低位/后段/新类型不激活', () => {
-  assert.strictEqual(pol(EARLY_ID).factorCheckArmActivate.slice(-2)[0], ARM);
-  assert.strictEqual(pol(EARLY_ID).factorCheckArmActivate.length, 23);
+  assert.strictEqual(pol(EARLY_ID).factorCheckArmActivate.slice(-7)[0], ARM);
+  assert.strictEqual(pol(EARLY_ID).factorCheckArmActivate.length, 28);
   assert.strictEqual(pol(EARLY_ID).factorCheckArmActivate.filter((a) => a === ARM).length, 1);
   for (const t of PTR.POINT_TYPES) {
     if (t.id === EARLY_ID) continue;
@@ -117,19 +117,19 @@ check('C2 门行 label / value / line / category；缺席值如实「—」；�
 console.log('D. 接线源码锁');
 check('D1 因子门源码：臂函数 / 评估调用 / onlyHits / buildFactorGates / 门行 / 导出', () => {
   const fp = fs.readFileSync(path.join(ROOT, 'src', 'market-analysis', 'factor-pre-buy-check.js'), 'utf8');
-  assert.ok(fp.includes("const FACTOR_PREBUY_VERSION = 'FP143';") && fp.includes('T430'));
+  assert.ok(fp.includes("const FACTOR_PREBUY_VERSION = 'FP144';") && fp.includes('T430'));
   assert.ok(fp.includes('function armMmEarlyRealHoldersThin(tf)'));
   assert.ok(fp.includes("const mmEarlyRealHoldersThin = evalArm('mm_early_real_holders_thin', () => armMmEarlyRealHoldersThin(opts.trendFactors || null));"));
-  assert.ok(fp.includes('...mmEarlyRealHoldersThinCode, ...highHoldSellTickHeavyCode, ...highHoldAct90HeavyCode, ...mmRegBlkNetBuyWeakCode, ...mmRegAct15sOverheatedCode, ...mmRegPostGapBuyThinCode, ...mmEarlyBadEntryQualityCode, ...highHoldAnchorWhaleBuyCode, ...mmLateWeakReboundPitCode];'));
-  assert.ok(fp.includes('mmMachineNetBuyHeavy, mmEarlyRealHoldersThin, highHoldSellTickHeavy, highHoldAct90Heavy, mmRegBlkNetBuyWeak, mmRegAct15sOverheated, mmRegPostGapBuyThin, mmEarlyBadEntryQuality, highHoldAnchorWhaleBuy, mmLateWeakReboundPit, holderTrendLoss,'));
+  assert.ok(fp.includes('...mmEarlyRealHoldersThinCode, ...highHoldSellTickHeavyCode, ...highHoldAct90HeavyCode, ...mmRegBlkNetBuyWeakCode, ...mmRegAct15sOverheatedCode, ...mmRegPostGapBuyThinCode, ...mmEarlyWaveCrowdCode, ...mmEarlyFirstBlockPumpCode, ...mmEarlyWeakMomentumCode, ...mmEarlyNeverDippedFloorCode, ...mmEarlyLowBlockNetBuyCode, ...mmEarlyHoldersCrowdedCode, ...highHoldAnchorWhaleBuyCode, ...mmLateWeakReboundPitCode];'));
+  assert.ok(fp.includes('mmMachineNetBuyHeavy, mmEarlyRealHoldersThin, highHoldSellTickHeavy, highHoldAct90Heavy, mmRegBlkNetBuyWeak, mmRegAct15sOverheated, mmRegPostGapBuyThin, mmEarlyWaveCrowd, mmEarlyFirstBlockPump, mmEarlyWeakMomentum, mmEarlyNeverDippedFloor, mmEarlyLowBlockNetBuy, mmEarlyHoldersCrowded, highHoldAnchorWhaleBuy, mmLateWeakReboundPit, holderTrendLoss,'));
   assert.ok(fp.includes("id: 'mm_early_real_holders_thin', label: '参与结构·早买真实持币者过少',"));
   assert.ok(fp.includes("mm_early_real_holders_thin: ['mm_early_real_holders_thin'],"));
   assert.ok(fp.includes("mm_early_real_holders_thin: 'participation'"));
-  assert.ok(fp.includes("'mm_machine_net_buy_heavy', 'mm_early_real_holders_thin', 'high_hold_sell_tick_heavy', 'high_hold_act90_heavy', 'mm_reg_blk_net_buy_weak', 'mm_reg_act15s_overheated', 'mm_reg_post_gap_buy_thin', 'mm_early_bad_entry_quality', 'high_hold_anchor_whale_buy', 'mm_late_weak_rebound_pit']);"));
+  assert.ok(fp.includes("'mm_machine_net_buy_heavy', 'mm_early_real_holders_thin', 'high_hold_sell_tick_heavy', 'high_hold_act90_heavy', 'mm_reg_blk_net_buy_weak', 'mm_reg_act15s_overheated', 'mm_reg_post_gap_buy_thin', 'mm_early_wave_crowd', 'mm_early_first_block_pump', 'mm_early_weak_momentum', 'mm_early_never_dipped_floor', 'mm_early_low_block_net_buy', 'mm_early_holders_crowded', 'high_hold_anchor_whale_buy', 'mm_late_weak_rebound_pit']);"));
   assert.ok(fp.includes('MM_EARLY_REAL_HOLDERS_THIN_MAX, armMmEarlyRealHoldersThin,'));
   const rsrc = fs.readFileSync(path.join(ROOT, 'src', 'market-analysis', 'point-type-router.js'), 'utf8');
-  assert.ok(/const POINT_TYPE_VERSION = 'PT285';/.test(rsrc) && /T430/.test(rsrc));
-  assert.ok(rsrc.includes("'mm_holder_fast_drawdown_rebound', 'mm_early_real_holders_thin', 'mm_early_bad_entry_quality'],"));
+  assert.ok(/const POINT_TYPE_VERSION = 'PT286';/.test(rsrc) && /T430/.test(rsrc));
+  assert.ok(rsrc.includes("'mm_holder_fast_drawdown_rebound', 'mm_early_real_holders_thin', 'mm_early_wave_crowd', 'mm_early_first_block_pump', 'mm_early_weak_momentum', 'mm_early_never_dipped_floor', 'mm_early_low_block_net_buy', 'mm_early_holders_crowded'],"));
 });
 
 console.log(`\n_test_mm_early_real_holders_thin_arm: ${pass} passed, ${fail} failed`);

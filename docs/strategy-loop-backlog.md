@@ -117,7 +117,13 @@
 | 2026-12-21 | loop-20261220-1355Z | 全因子扫描 backlog/needs_evidence | gate_arm/new_factor | three weak types | 非 rejected 思路共 71 条（含 cardQuota、active:false、各单因子阈值等） | 观察/backlog/待 Boss 裁定（下一轮候选） | 完整清单见 `improvement-points.json/.md`；本轮 ab-plan 选 5 提案执行 20 条 A/B |
 | 2026-12-21 | loop-20261220-1355Z | LIVE-SWITCH | 实盘 | combo 三臂落定（P-7/P-8/P-10；PT285/FP143；主包 v175 零部署） | 旧 25f48868 优雅停止（SIGTERM 2s，DB stopped，持仓/链上尘已核）；新 b549193f 启动（同钱包/6类/0.001x4/GMGN off，PID 4044100，ERROR=0） | **已完成**（PT285/FP143/SPT6/v175；日志/版本/锁核对通过） | live-start-b549193f.out / DB |
 
+## 2026-12-21 · T433 续二 P-7 行为等价原子化拆分（PT286/FP144；plugin v0.2.17）
+
+| 日期 | 来源 | 提案 | 目标类型 | 改法 | 状态 | 证据 |
+|---|---|---|---|---|---|---|
+| 2026-12-21 | 用户裁定「先行为等价拆分为 6 条独立臂」 | P-20261220-7（拆分） | mm_early_confirm | 删除 legacy 6-OR `mm_early_bad_entry_quality`，替换为 6 条独立显式激活臂：`mm_early_wave_crowd`(launchFirstWaveWallets>=14) / `mm_early_first_block_pump`(firstBlockRiseFromLaunchPct>=71.84) / `mm_early_weak_momentum`(earlyReturn<=32.45) / `mm_early_never_dipped_floor`(launchMinVsFloorPct>=59.83) / `mm_early_low_block_net_buy`(blkNetBuyRatioPct<=15.56) / `mm_early_holders_crowded`(holdersExDust>=24) | **已完成（行为等价拆分；PT286/FP144；主包 v175 零改动；实盘仍跑 PT285/FP143 旧代码，行为等价）** | `_test_loop1355_base_arms` 穷举对拍 8/8；76 项相关单测 + 5 套 plugin 测试全绿；台账 T433 续二 |
+
 ## 门控简单原则（2026-12-21 用户裁定）
 
 - 新门必须原子化：单因子单阈值（1 条件）优先；最多主条件+同机制证据门 2 条件；禁止多条件 OR 复合臂/一条臂多个独立理由；多个独立条件拆成多条独立显式激活臂（可单独开关/拆除）。
-- 既有 legacy 复合臂 `mm_early_bad_entry_quality`（P-7 6-OR，T433 已上线）：标 legacy 待后续行为等价拆为 6 条独立原子臂（或按单条件 A/B 简化）；不再新增同类复合门。配置 `team.gateSimplicity`；skeptic pre_ab 违规 `gate_too_complex`/`multi_or_composite` 必须 revise 拆分；检查函数 `proposal-store.assessGateSimplicity`。
+- P-7 legacy 复合臂 `mm_early_bad_entry_quality`（6-OR）已于 2026-12-21 行为等价拆为 6 条独立原子臂（PT286/FP144）；`legacyCompositeArms` 已清空；不再新增同类复合门。配置 `team.gateSimplicity`；skeptic pre_ab 违规 `gate_too_complex`/`multi_or_composite` 必须 revise 拆分；检查函数 `proposal-store.assessGateSimplicity`。

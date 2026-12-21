@@ -113,7 +113,7 @@ console.log('B. 注册表：late_pit [120,450) 形态16条 + 候选类型（结�
 const LATE = POINT_TYPES.find((t) => t.id === LATE_ID);
 const CAND = POINT_TYPES.find((t) => t.id === CAND_ID);
 check('B1 PT280 / 18 类型（T429 新两类型）/ late_pit [120,450) 形态16条判据 / policy 不变', () => {
-  assert.strictEqual(POINT_TYPE_VERSION, 'PT285');
+  assert.strictEqual(POINT_TYPE_VERSION, 'PT286');
   assert.strictEqual(POINT_TYPES.length, 18);
   assert.ok(!POINT_TYPES.some((t) => t.id === 'high_cap_dip_bounce'));
   assert.strictEqual(LATE.active, true);
