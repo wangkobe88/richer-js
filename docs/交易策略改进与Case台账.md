@@ -13454,3 +13454,33 @@ AND tradedBlkCount >= 3 AND minMaxBlockSpan >= 3
   - `scripts/tmp-signals-five-layer-smoke.cjs`（62 通过）：I 段夹具镜像新引擎（usage + prune），断言只渲染激活门、无趋势值门、无历史未激活态。
   - 同步受影响源码锁单测（`_test_mm_regular_type` / `_test_mm_late_type` / `_test_tpa_gate` / `_test_factor_gate_categories` C8 / 两个 `buildTrendValueGates` require 锁 / 模板版本 508→509）。其余失败均为工作树既有陈旧版本/顺序断言（T446 新臂引入的末位/版本号/模板 505 断言），非本改动引入。
 - **状态**：本地实现+单测完成；未跑远端回测/实盘重启（决策逐位不变，纯计算/展示裁剪；实盘 `59090132` 需重启新代码后生效）。
+
+## T445 续 早买巨块臂形态豁免「整体大额块」（`blockLiquidityMedBnb >= 0.83 ∧ blockLiquidityCv <= 0.72`；2026-12-21 用户裁定落定）
+
+- **来源/裁定**：用户看 T445 的 A/B 后要求「埃隆皇帝开一下信号页面我看一下」→ 看信号页裁定「这个币应该算强势做市币；如果要走 `mm_early_organic_momentum` 可以通过形态豁免（整体买入 block 基本都是大额的）」；静态对账/A-B 后用户选「落定」。
+- **机制**：埃隆皇帝 `0xa31cc8b2…7777`（w1，+146.5%）fire 帧 `maxBlockBuyBnb=2.9264` 但全部 7 个买入块 0.754~2.926 BNB（块块大额）——`blockLiquidityMedBnb=1.213`、`blockLiquidityCv=0.612`；对照 Pampuh（3.093 / med 0.678 / cv 1.007）与 ViceCity（2.6247 / 0.297 / 1.287）是单块巨峰+整体碎块，应照拦。阈值取数据空档：med 空档 0.678~1.213 → 0.83；cv 空档 0.673~1.007 → 0.72。
+- **实现（最终合并提交 `d9db8c3a` → `6894ed44` → `19238102`，main）**：`factor-pre-buy-check.js` `armMmEarlyHugeBlockBuy` 加形态豁免 `MM_EARLY_HUGE_BLOCK_BUY_EXEMPT={minBlockLiquidityMedBnb:0.83,maxBlockLiquidityCv:0.72}`（`maxBlockBuyBnb>=2.42 ∧ −(med>=0.83 ∧ cv<=0.72)`；cv/med 缺键或非有限数 → 豁免不成立 fail-closed 照常拦）；返回值加 `exempt/exemptBy/blockLiquidityMedBnb/blockLiquidityCv`；门行 value/line 补豁免读数与判据；版本 FP152 → **FP153**（在 T446 FP152 之后）；单测 `_test_mm_early_huge_block_buy_arm` 11/0（新增 A1b 豁免真值表与 A2b 真 FA 端到端均匀大额块）。
+- **五窗 A/B（182；双分支基于 `da18739f`（合 T446 前）：处理 `2a0d9599` / 对照本地 `42f1a2b4`（仅 organic policy 少本臂一行）；FROZEN_MODE=all MAX_CONCURRENT=2；PT293/FP152（当时）/主包 v178；两臂同模板五窗）**：
+  - 实验：对照 `t445b-ctl-*` = w0-ext `7a1ea74c` / w1 `d9b762e4` / w2 `41b70487` / w3 `797c60f0` / w4 `1fec92be`；处理 `t445b-arm-*` = w0-ext `a1b2a76d` / w1 `db1e798d` / w2 `96615f74` / w3 `bef48447` / w4 `327b0802`；10 条 RC=0、ERROR=0/WRITE_FAIL=0/GATE_EXC=0、横幅 PT293/FP152/v178。
+  - **汇总**：对照 319 回合 / 161 胜 50.47% / +21.5848B / cost 63.8 / ROI 33.83% → 处理 317 回合 / 161 胜 50.79% / +21.7111B / cost 63.4 / ROI 34.24%；ΔROI **+0.41pt**、Δ胜率 +0.32pt、Δ净 **+0.1264B**、缩量 0.63%。
+  - **逐窗**：w0-ext 38→37 票 ROI 16.80→18.01%（+1.21pt）/ pnl +1.2768→+1.3330B；w1 56→55 票 ROI 24.28→25.36%（+1.08pt）/ pnl +2.7199→+2.7901B；w2/w3/w4 逐位一致。
+  - **recent（w0/w1）**：ΔROI **+1.15pt**、Δ胜率 +0.95pt、improvedWindows **2/2**、maxWindowRoiDropPt 0；top5Miss 0 / **bigWinnerMiss 0** / graduationMiss 0。
+  - **被拦仅 2 票**（两负票）：ViceCity（w0-ext −0.0562B）、Pampuh（w1 −0.0702B）；埃隆皇帝（+0.2929B）与 APARTMENT（−0.0619B）因整体大额块豁免放行。
+- **状态**：**已落定并合并 main**（用户裁定「落定」）；实盘 `59090132` 未重启仍载旧版本。
+
+## T445 续二 强势做市币判据放宽三条 + famous「整体大额块」形态豁免（PT294 → PT295；主包 P20 两层同文 v178 → v181；FP153；2026-12-21 用户裁定落定）
+
+- **来源/裁定**：用户追问「顺手查一下为什么强势做市币没召回这个票」→ 回报 4 条不满足子句（tradedBlkCount=7<8 / minMaxBlockSpan=7<8 / currentVsLaunchPct=215.58<238.92 / famous 子句 famousLifetimeBuyN=0 且 curVs>100）→ 用户「这 3 个条件顺手调整一下，让这个票过（因为太符合形态了），至于 famous 之后再找条件豁免」；回报「只调 3 条仍卡 famous 子句」后用户选「现在加『整体大额块』形态豁免」；A/B 出结果后用户裁定「照改保留（判据正确优先）」。
+- **实现**：
+  - `src/market-analysis/point-type-router.js` `market_maker_rhythm_pit` condition：`tradedBlkCount >= 8 → >= 7`、`minMaxBlockSpan >= 8 → >= 7`、`currentVsLaunchPct >= 238.92 → >= 212`（五窗对照 4587 BUY 信号空档 204.56~215.58 内；埃隆皇帝爆拉 215.58 过线）；`(famousLifetimeBuyN >= 1 OR currentVsLaunchPct <= 100)` → 追加 `OR (blockLiquidityMedBnb >= 0.83 AND blockLiquidityCv <= 0.72)`（与 T445b 形态豁免同线同阈值）；PT294 → **PT295**。
+  - `scripts/deploy-trading-strategy.cjs` 主包 P20 腿 condition 两层同文同步；部署 `trading-standard-v1` v178 → **v181**（过程：v179 部署后撞并行 T446 回测，先回滚 v180（= v178 内容）保护；T446 跑完后重新部署 v181；最终库内 v181 = 新判据）。
+  - `src/services/FourMemeFactorAggregator.js`：`_SUBSET_FAST_KEY_LIST` 补 `blockLiquidityMedBnb` / `blockLiquidityCv` 并在 `_buildSubsetFactorMap` 同式补算（P20 新条件引用键，缺键会导致触发子集回落完整路径、`_test_backtest_trigger_factor_subset` B2 425!==66）；修复后 18/0。
+  - 单测：`_test_mm_regular_type` / `_test_mm_split_t409`（新增 A11b/c/d：famous 形态豁免 + 埃隆皇帝帧命中 + ViceCity 帧不命中）同步；版本断言 FP152→FP153 / PT294→PT295。
+  - 静态扫描（五窗对照 4587 BUY 信号）：仅放宽 3 阈值而 famous 不动时新增归 rhythm 仅 POPVAX（curVs 235.99 / famousN=3）1 条；加 famous 形态豁免后埃隆皇帝 `0xa31cc8b2…7777` 帧（curVs 215.58 / blk 7 / span 7 / famousN 0 / med 1.213 / cv 0.612）命中 rhythm。
+- **五窗 A/B（182；处理 `d3fcb3ec` PT295/FP153 + 主包 v181 / 对照本地 `1bffc36c`（同代码仅强势做市币判据恢复旧版）+ 临时包 `t445b2-rhythm-ctl` v1（= v178 旧 P20 逐字快照）；FROZEN_MODE=all MAX_CONCURRENT=2；两臂均含 T445b 形态豁免与并行已合入的 T446/T447）**：
+  - 实验：对照 `t445c-ctl-*` = w0-ext `216fc2f9` / w1 `2ae1bb00` / w2 `6d7bebb3` / w3 `9cd94b56` / w4 `d79ee690`；处理 `t445c-arm-*` = w0-ext `fb7f8ea3` / w1 `d826d50b` / w2 `09784bac` / w3 `023a7757` / w4 `985d511b`；10 条 RC=0、ERROR=0/WRITE_FAIL=0/GATE_EXC=0。
+  - **汇总**：对照 292 回合 / 152 胜 52.05% / +20.8013B / cost 58.4 / ROI 35.62% → 处理 293 回合 / 152 胜 51.88% / +20.7854B / cost 58.6 / ROI 35.47%；ΔROI **−0.15pt**、Δ胜率 −0.17pt、Δ净 **−0.0160B**、缩量 −0.34%（放量 1 票）。
+  - **逐窗**：w0-ext 33/33 票 Δ0；w1 49/49 Δ0；w2 61/61 Δ0；w3 79/79 +0.29pt（55.75→56.04%）；w4 70→71 票 −1.00pt（40.04→39.04%）——多 1 票小亏。
+  - **recent（w0/w1）**：ΔROI **0pt**、improvedWindows 0/2；top5Miss 0 / bigWinnerMiss 0 / graduationMiss 0。
+  - **目标票核验**：埃隆皇帝 `0xa31cc8b2…7777` 在处理的 fire 帧 `2026-12-18T23:08:18.85Z` 由 `mm_early_organic_momentum` 改判 `market_maker_rhythm_pit`（P20·首买成交，买卖价与对照一致）。
+- **状态**：**已落定并合并 main**（用户裁定「照改保留（判据正确优先）」）；最终 main `19238102`（FP153 / PT295 / SPT8 / 主包 v181）。⚠并行会话撞包留档：部署 v179 时 T446 并行回测 `t446-ctl-w3`（`cba719bd`）读到 v179、`t446c` 部分读到 v181；已回滚 v180 并重部署 v181。实盘 `59090132` 未重启（仍载 PT292/FP150/v177 进程内版本）。
