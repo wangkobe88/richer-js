@@ -254,6 +254,10 @@ const FACTOR_GATE_CATEGORY_BY_ID = {
   mm_early_holders_crowded: 'participation', // loop-20261220-1355Z P-7 原子臂·早买诚实持币钱包拥挤
   high_hold_anchor_whale_buy: 'participation', // loop-20261220-1355Z 公共对照臂·高点站住买前大单脉冲（anchor15sMaxBuyBnb>=0.2943118412427969；FP143 未激活）
   mm_late_weak_rebound_pit: 'entry', // loop-20261220-1355Z 公共对照臂·后段做市坑底弱反弹（reboundFromLow5sPct<=14.58；FP143 未激活）
+  high_hold_net_buy_negative: 'dumping', // loop-20261221-0018Z base-arms·高点站住主趋势净买比转负（FP146 未激活）
+  mm_early_post_peak_liq_high: 'entry', // loop-20261221-0018Z base-arms·早买无主导启动峰（FP146 未激活）
+  mm_early_micro_bundle_single: 'organized', // loop-20261221-0018Z base-arms·早买单块小额捆绑（FP146 未激活）
+  mm_reg_effective_buyers_thin: 'participation', // loop-20261221-0018Z base-arms·有效独立买家过少（FP146 未激活）
   stall_restart: 'pathway',
   // TPA 持仓因子门行（独立门段 FP 之后：钱包画像版「像样的买家和主力」；2026-11-29）
   tpa_position: 'participation',
