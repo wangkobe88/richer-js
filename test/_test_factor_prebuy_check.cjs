@@ -169,13 +169,13 @@ console.log('\nC. 显式激活臂 armed 语义 + pruneInactiveArms');
     const g = rowOf(r, 'wash_wallet');
     assert.deepStrictEqual([g.hit, g.activated, g.blocked], [true, true, true]);
   });
-  check('C3 pruneInactiveArms：allow 外显式臂跳过不计算（hit=false），门行仍在场', () => {
+  check('C3 pruneInactiveArms：allow 外显式臂跳过不计算且不生成门行（只保留激活门）；趋势值门已移除', () => {
     const r = M.evaluateFactorPreBuy(baseSnap(), {
       armAllow: ['high_hold_peak_dry'], pruneInactiveArms: true,
-      trendFactors: { postPeakLiqPct: 1, athVsLaunchPct: 200, relTrades60s: 5 },
+      trendFactors: { postPeakLiqPct: 1, postPeakLiqPct: 1, athVsLaunchPct: 200, relTrades60s: 5 },
     });
-    assert.strictEqual(r.gates.length, 102);
-    assert.strictEqual(rowOf(r, 'wash_wallet').hit, false);
+    assert.deepStrictEqual(r.gates.map((g) => g.id), ['high_hold_peak_dry']);
+    assert.strictEqual(rowOf(r, 'wash_wallet'), undefined);
     assert.strictEqual(rowOf(r, 'high_hold_peak_dry').activated, true);
     assert.strictEqual(rowOf(r, 'high_hold_peak_dry').hit, true);
     assert.strictEqual(r.reason, 'high_hold_peak_dry');
@@ -202,13 +202,13 @@ console.log('\nC. 显式激活臂 armed 语义 + pruneInactiveArms');
 
 console.log('\nD. 趋势值门 / 版本 / filterArmsByClass');
 {
-  check('D1 trendFactors 透传 → 11 条趋势值门在链首、hit=null、activated/blocked=false', () => {
+  check('D1 趋势值门已移除（T447）：传 trendFactors 也不再生成 trend 行；trendFactors 仍供 FP 臂求值', () => {
     const r = M.evaluateFactorPreBuy(baseSnap(), { trendFactors: { riseLegSec: 4.2 } });
-    const tr = r.gates.filter((g) => g.category === 'trend');
-    assert.strictEqual(tr.length, 11);
-    assert.ok(r.gates.slice(0, 11).every((g) => g.category === 'trend'));
-    assert.ok(tr.every((g) => g.hit === null && g.activated === false && g.blocked === false && g.code === null));
-    assert.strictEqual(M.evaluateFactorPreBuy(baseSnap()).gates.filter((g) => g.category === 'trend').length, 0);
+    assert.strictEqual(r.gates.filter((g) => g.category === 'trend').length, 0);
+    assert.strictEqual(r.gates.length, Object.keys(M.GATE_ARM_CODES).length);
+    const r2 = M.evaluateFactorPreBuy(baseSnap(), { armAllow: ['rise_leg_too_short'], pruneInactiveArms: true, trendFactors: { riseLegSec: 4.2 } });
+    assert.strictEqual(r2.reason, 'rise_leg_too_short');
+    assert.deepStrictEqual(r2.gates.map((g) => g.id), ['rise_leg_too_short']);
   });
   check('D2 版本常量 = 当前 FP 版本', () => {
     assert.strictEqual(M.FACTOR_PREBUY_VERSION, 'FP152');

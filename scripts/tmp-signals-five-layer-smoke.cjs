@@ -281,49 +281,54 @@ function render(md, extra) {
     const { POINT_TYPES } = require(path.join(__dirname, '../src/market-analysis/point-type-router.js'));
     const base = (bd = {}, cd = {}) => ({ ticks: [{ dt: 400 }], wallets: [{ maxBuyBnb: 0.2994 }],
       buyDerived: Object.assign({ activity: { nearTail10BuyN: 3, nearTail10SellBnb: 0.2 } }, bd), cheatDerived: Object.assign({}, cd) });
-    const TREND = { riseLegSec: 4.2 };
+    const TREND = { riseLegSec: 89 };
     const PREP = { ok: true, token: '0xtok', pull: { anchorTickCount: 12, capped: false }, meta: {} };
     const cheat = { status: 'analyzed', grade: 'healthy', reasons: [], levels: { stallBurstWave: null }, model: 'factor@CF1' };
     const bp = { status: 'assessed', assessment: { bucket: 'neutral', prob: null, rule: 'gates_passed' }, anchors: { exactEqualBlockMaxWallets: 2 }, model: 'factor@BPF3' };
     const md = (policy, pt, fpSnap, af) => {
       const activation = GL.resolveGateActivation(policy);
-      // 与引擎编排器同款：armed（skip+factorCheckArmActivate）→ armAllow 透传
-      const fp = Object.assign({ status: 'assessed' }, FP.evaluateFactorPreBuy(fpSnap, {
+      const usage = GL.gateUsage(activation);
+      // T447 与引擎编排器同款：只算 usage 门；FP 传 pruneInactiveArms 并按 fp 模式分派 armAllow/armAdd
+      const fp = usage.fp ? Object.assign({ status: 'assessed' }, FP.evaluateFactorPreBuy(fpSnap, {
+        pruneInactiveArms: true,
         trendFactors: TREND,
-        ...(activation.fpActiveArms.length ? { armAllow: activation.fpActiveArms } : {}),
-      }));
-      const dec = GL.decideGateLayer({ activation, prep: PREP, fp, af, cheat, bp, trendFactors: TREND });
+        ...(activation.fp === 'cheatOnly' ? { armClass: 'cheat' } : {}),
+        ...(activation.fp !== 'skip' && activation.fpExempt.length ? { armExempt: activation.fpExempt } : {}),
+        ...(activation.fp === 'skip' && activation.fpActiveArms.length ? { armAllow: activation.fpActiveArms } : {}),
+        ...(activation.fp !== 'skip' && activation.fpActiveArms.length ? { armAdd: activation.fpActiveArms } : {}),
+      })) : null;
+      const dec = GL.decideGateLayer({ activation, prep: PREP, fp, af: usage.af ? af : null, cheat: usage.cheat ? cheat : null, bp: usage.bp ? bp : null });
       const gateLayer = GL.buildGateLayerSection({ activation, prep: PREP, rows: dec.sections.factorCheck.gates, primary: dec.primary, pass: dec.pass });
       return Object.assign({ signalGate: sgBase, pointType: pt }, dec.sections, { gateLayer });
     };
     const ptNormal = { type: 'normal', label: '普通点位（低活跃 / 未进活跃度类型）', policy: {}, version: 'PT81', snapshot: {} };
     const afHigh = { status: 'assessed', act: 'high', sbw: 'none', wash: null, path: 'high_skip', version: 'AF3', model: 'factor@AF3', arm: 'near_dense', trace: { idlePct: 2 } };
-    const dump = base({}, { nearDumpQualBlocks: 1, nearDumpMinAbsorbBnb: 0.01 });
+    const dump = base({ famousTraces: { wallets: ['0xf1'], groupBuyBnb: 1, groupSellBnb: 0.5 } }, { totalBuyBnb: 1 });
 
     const iPass = render(md(null, ptNormal, base(), afHigh), { executed: true, execution_status: 'executed', failure_message: null });
     ok(iPass.includes('买信号链路（三层）') && iPass.includes('① 触发层 · 条件成立') && iPass.includes('② 判断层 · 普通点位')
       && iPass.includes('③ 因子过滤门 · 放行') && iPass.includes('④ 执行 · 已买入'), 'I1 全过：三层流水线（触发层 → 判断层 → 因子过滤门·放行 → 执行·已买入）');
     ok(!iPass.includes('信号源门链（四层）') && !iPass.includes('观察因子') && !iPass.includes('因子购买前检查门'), 'I2 旧四层表述 / 👁 观察因子 / 旧因子门卡标题不再出现');
     // 激活 42=因子臂 39 + 活跃度门 1 + 塞单门 1；作弊门被活跃度 high_skip 路由让位=未激活
-    ok(iPass.includes('🧮 因子过滤门 · 判断层「普通点位') && iPass.includes('共 60 门 · 本类型激活 42') && iPass.includes('取数：内存一次（锚窗 12 ticks'),
-      'I3 门卡头：判断层类型 + 汇总行（60 门·激活 43——TPA 持仓门缺省 skip 不激活；作弊门被活跃度 high_skip 让位未激活）+ 取数行（内存一次）');
-    ok(iPass.includes('🧩 上涨趋势 · 这个上涨趋势是健康持续还是出货集中（11 键 · 值门 · 全类型不激活）')
-      && iPass.includes('riseLegSec</span><span class="font-mono font-semibold">4.2s</span>'), 'I4 上涨趋势值门块：键名 chip + 值门·全类型不激活');
+    ok(iPass.includes('🧮 因子过滤门 · 判断层「普通点位') && iPass.includes('共 5 门（只为本类型激活的门计算/展示） · 激活 4 · 命中 0 · 拦 0') && iPass.includes('取数：内存一次（锚窗 12 ticks，各门共用同一份快照）'),
+      'I3 门卡头：判断层类型 + 裁剪后汇总行（5 门：2 常规因子臂 + 活跃度 + 作弊（被 high_skip 让位）+ 塞单门；激活 4）+ 取数行（内存一次）');
+    ok(!iPass.includes('上涨趋势') && !iPass.includes('riseLegSec') && !iPass.includes('命中·未激活'), 'I4 趋势值门已移除（不展示）；无历史未激活命中态');
     ok(iPass.includes('作弊门 CF1（因子代）') && iPass.includes('恒放行（无专属判据）') && iPass.includes('BP77·同块等额塞单')
       && iPass.includes('AF3·活跃度判档') && iPass.includes('act=high arm=near_dense sbw=none path=high_skip'), 'I5 活跃度门行（带 arm/path）/ 作弊门行如实标 CF1 无判据 / 塞单门行带锚值');
-    ok(iPass.includes('🧭 判断层 · 点位类型') && iPass.includes('因子臂 40/45') && iPass.includes('上涨趋势值门 0/11'), 'I6 ⓪判断层卡：本类型激活的门 chips（因子臂 40/45〔FP57 top2_extreme 退役 −1〕 · 上涨趋势值门 0/11）');
+    ok(iPass.includes('🧭 判断层 · 点位类型') && iPass.includes('因子臂 2/2') && iPass.includes('活跃度门 1/1') && iPass.includes('塞单门 1/1') && !iPass.includes('上涨趋势值门'), 'I6 ⓪判断层卡：本类型使用的门 chips（因子臂 2/2 · 活跃度门 1/1 · 塞单门 1/1；无趋势值门）');
 
     const steady = POINT_TYPES.find((t) => t.id === 'steady_trend_climb');
-    const iExempt = render(md(steady.policy, { type: steady.id, label: steady.label, policy: steady.policy, version: 'PT81', snapshot: {} }, dump,
+    const iExempt = render(md(steady.policy, { type: steady.id, label: steady.label, policy: steady.policy, version: 'PT81', snapshot: {} }, base(),
       { status: 'assessed', act: 'low', sbw: 'none', wash: null, path: 'reject_low', version: 'AF3', model: 'factor@AF3', arm: 'near_dead', trace: {} }),
       { executed: true, execution_status: 'executed', failure_message: null });
-    ok(iExempt.includes('③ 因子过滤门 · 放行（激活 7/60 门）') && iExempt.includes('命中·未激活') && !iExempt.includes('🚫 拦'),
-      'I7 steady（armed）：原始命中显示「命中·未激活」（算了不拦）、拦 0、照常放行（对倒门+fam_holding+参与结构三臂+拆单门+塞单门激活）');
+    ok(iExempt.includes('③ 因子过滤门 · 放行（激活 16/16 门）') && !iExempt.includes('命中·未激活') && !iExempt.includes('未激活') && !iExempt.includes('AF3·活跃度判档') && !iExempt.includes('上涨趋势'),
+      'I7 steady（armed 裁剪）：只展示 15 个激活因子臂 + 塞单门（16/16），无 af/cheat/趋势/未激活行，放行');
 
-    const iRej = render(md(null, ptNormal, dump, afHigh));
-    ok(iRej.includes('③ 因子过滤门 · 拒 factor_gate_cd400_dump_no_absorption') && iRej.includes('🚫 拒 factor_gate_cd400_dump_no_absorption')
-      && iRej.includes('🚫 拦') && iRej.includes('④ 执行 · 未买入') && iRej.includes('共 60 门 · 本类型激活 42 · 命中 1 · 拦 1'),
-      'I8 因子门拒：③ 拒 + 拒因徽章 + cd400 行 🚫 拦 + 后三门行仍在表（恒算）+ ④ 未买入');
+    const iRej = render(md(null, ptNormal, dump, afHigh), { executed: false, execution_status: 'failed', execution_reason: 'factor_gate_fam_holding_thin' });
+    ok(iRej.includes('③ 因子过滤门 · 拒 factor_gate_fam_holding_thin') && iRej.includes('🚫 拒 factor_gate_fam_holding_thin')
+      && iRej.includes('🚫 拦') && iRej.includes('④ 执行 · 未买入') && iRej.includes('共 5 门（只为本类型激活的门计算/展示） · 激活 4 · 命中 1 · 拦 1')
+      && iRej.includes('AF3·活跃度判档') && iRej.includes('BP77·同块等额塞单'),
+      'I8 因子门拒：③ 拒 + 拒因徽章 + 命中行 🚫 拦 + 本类型激活的后门行仍在表 + ④ 未买入');
   }
 
   console.log(`\n${failed === 0 ? '✅' : '❌'} 四层展示冒烟：${passed} 通过 / ${failed} 失败`);

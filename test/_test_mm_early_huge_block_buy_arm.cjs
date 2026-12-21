@@ -151,11 +151,11 @@ check('C1 门行末位=本臂：label / value / line / category；缺键显示 �
     assert.ok(row(miss).value.includes('—'));
     assert.strictEqual(row(miss).hit, false);
 });
-check('C2 信号页类别镜像 + 模板 ?v=508 + 源码接线锁 + 触发层/主包零改动', () => {
+check('C2 信号页类别镜像 + 模板 ?v=509 + 源码接线锁 + 触发层/主包零改动', () => {
     const js = fs.readFileSync(path.join(ROOT, 'src/web/static/js/experiment_signals.js'), 'utf8');
     assert.ok(new RegExp(`${ARM}:\\s*'entry'`).test(js), '信号页镜像');
     const html = fs.readFileSync(path.join(ROOT, 'src/web/templates/experiment_signals.html'), 'utf8');
-    assert.ok(html.includes('experiment_signals.js?v=508'), '模板版本 508');
+    assert.ok(html.includes('experiment_signals.js?v=509'), '模板版本 509');
     const fp = fs.readFileSync(path.join(ROOT, 'src/market-analysis/factor-pre-buy-check.js'), 'utf8');
     assert.ok(fp.includes("const FACTOR_PREBUY_VERSION = 'FP152';"));
     assert.ok(fp.includes('function armMmEarlyHugeBlockBuy(tf)'));

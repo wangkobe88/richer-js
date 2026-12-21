@@ -358,7 +358,7 @@ check('C4 cheatOnly 不激活；常规臂链只展示；armExempt 可撤；普�
 check('C5 ★确认帧补门接线：CONFIRM_GATE_SKIP_ARM_CODES 含本臂与 T325 臂；AbstractTradingEngine 仍唯一调用 stripConfirmGateSkipArms', () => {
   assert.deepStrictEqual([...FP.CONFIRM_GATE_SKIP_ARM_CODES], ['mm_multi_wallet_bundle', ARM, 'mm_big_block_buy', 'mm_first_block_pump_fade', 'mm_famous_heavy', 'mm_tail_quiet', 'mm_low_block_liquidity', 'mm_micro_bundle_streak', 'mm_uniform_buy_amount', 'mm_dev_partial_sell', 'mm_holder_recent4_weak', 'mm_machine_net_buy_heavy']);
   const AB = fs.readFileSync(path.join(__dirname, '..', 'src', 'trading-engine', 'core', 'AbstractTradingEngine.js'), 'utf8');
-  assert.ok(AB.includes("const { buildTrendValueGates, stripConfirmGateSkipArms } = require('../../market-analysis/factor-pre-buy-check');"));
+  assert.ok(AB.includes("const { stripConfirmGateSkipArms } = require('../../market-analysis/factor-pre-buy-check');"));
   assert.strictEqual((AB.match(/stripConfirmGateSkipArms\(/g) || []).length, 1, '方法体内调用恰 1 处');
 });
 

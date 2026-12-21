@@ -4766,11 +4766,11 @@ class ExperimentSignals {
             <span class="text-gray-600 text-xs">→</span>
             ${seg(gatePass ? PIPE_CLS.ok : PIPE_CLS.rej, gatePass
               ? `③ 因子过滤门 · 放行（激活 ${sm.activated}/${sm.total} 门）`
-              : `③ 因子过滤门 · 拒 ${primaryCode}`, gatePass ? '激活的门全部通过（未激活的门算了只展示不拦）' : `主拒门 ${primaryCode}`)}
+              : `③ 因子过滤门 · 拒 ${primaryCode}`, gatePass ? '只计算/展示本类型激活的门，已全部通过' : `主拒门 ${primaryCode}`)}
             <span class="text-gray-600 text-xs">→</span>
             ${execSeg}
           </div>
-          <div class="text-xs text-gray-300 mt-0.5">每个信号恒算全部门：共 ${sm.total} 门 · 激活 ${sm.activated} · 命中 ${sm.hit} · 拦 ${sm.blocked} · ${this._escapeHtml(dataNote)}</div>
+          <div class="text-xs text-gray-300 mt-0.5">按本类型激活集裁剪：共 ${sm.total} 门 · 激活 ${sm.activated} · 命中 ${sm.hit} · 拦 ${sm.blocked} · ${this._escapeHtml(dataNote)}</div>
         </div>
         `;
       } else if (signalGateInfo) {
@@ -6139,7 +6139,7 @@ class ExperimentSignals {
       if (!rs.length) return '';
       const on = rs.filter((r) => r.activated === true).length;
       const cls = on === 0 ? 'border-gray-500 bg-gray-800 text-gray-400' : 'border-indigo-400 bg-indigo-900 text-indigo-100';
-      return `<span class="px-1.5 py-0.5 rounded border text-xs ${cls}" title="本类型激活的门 ${on}/${rs.length}（未激活=算了只展示不拦）">${this._escapeHtml(label)} ${on}/${rs.length}</span>`;
+      return `<span class="px-1.5 py-0.5 rounded border text-xs ${cls}" title="本类型使用的门 ${on}/${rs.length}（按 pointType 激活集只算/只展示激活的门）">${this._escapeHtml(label)} ${on}/${rs.length}</span>`;
     }).filter(Boolean).join(' ');
   }
 
@@ -6164,11 +6164,10 @@ class ExperimentSignals {
   }
 
   /**
-   * T253 🧮 因子过滤门卡（统一门层信号，每个信号都渲染——含全豁类型、前门已拒的信号）：
-   * 汇总行 + 取数行 + 本类型激活门 + 上涨趋势值门（紧凑 chip）+ 按八类分块的全部门行
-   * （因子臂 40 + 活跃度门 + 作弊门 + 塞单门，各带五态）。数据源=metadata.factorCheck.gates
-   * （后端门层编排器产出的全集）与 metadata.gateLayer（层汇总）。取代原「👁 观察因子」区
-   * （那是触发层 fire 因子表的原样 dump，不是门——2026-11-28 用户裁定）。
+   * T253/T447 🧮 因子过滤门卡（统一门层信号，每个信号都渲染）：汇总行 + 取数行 +
+   * 按本类型激活集裁剪后的门行（T447 起只落本 pointType 激活的门：未激活 FP 臂不算不展示、
+   * 趋势值门已移除、policy 直通/跳过的门不计算不展示）。数据源=metadata.factorCheck.gates
+   * 与 metadata.gateLayer（层汇总）；历史信号仍可能带旧全集/趋势值门行（兼容渲染）。
    */
   _unifiedGateCardHtml(fc, gl, pt, actFrontInfo) {
     const rows = Array.isArray(fc.gates) ? fc.gates : [];
@@ -6193,7 +6192,7 @@ class ExperimentSignals {
       : `<span class="text-xs px-2 py-1 bg-red-200 text-red-900 rounded-full font-bold">🚫 拒 ${this._escapeHtml(primary ? primary.code : '')}</span>`;
     const dataLine = snap.complete === false
       ? `⚠ 门层取数失败：${this._escapeHtml(String(snap.status || '—'))}${snap.reason ? `（${this._escapeHtml(String(snap.reason))}）` : ''}——因子臂/活跃度门无法判定（放行），BP 门 fail-closed`
-      : `取数：内存一次（锚窗 ${this._escapeHtml(String(snap.anchorTickCount ?? '—'))} ticks${snap.capped ? '，封顶' : ''}，四门同一份快照）`;
+      : `取数：内存一次（锚窗 ${this._escapeHtml(String(snap.anchorTickCount ?? '—'))} ticks${snap.capped ? '，封顶' : ''}，各门共用同一份快照）`;
     const trendRows = rows.filter((r) => r.group === 'trend');
     const gateRows = rows.filter((r) => r.group !== 'trend');
     const rowHtml = (r) => {
@@ -6228,7 +6227,7 @@ class ExperimentSignals {
               <div class="text-xs font-semibold text-emerald-300">🧮 因子过滤门 · 判断层「${this._escapeHtml(typeName)}」</div>
               ${badge}
             </div>
-            <div class="text-xs text-gray-300 mb-1">共 ${sm.total ?? rows.length} 门 · 本类型激活 ${sm.activated ?? '-'} · 命中 ${sm.hit ?? '-'} · 拦 ${sm.blocked ?? '-'} · ${dataLine}</div>
+            <div class="text-xs text-gray-300 mb-1">共 ${sm.total ?? rows.length} 门（只为本类型激活的门计算/展示） · 激活 ${sm.activated ?? '-'} · 命中 ${sm.hit ?? '-'} · 拦 ${sm.blocked ?? '-'} · ${dataLine}</div>
             ${typeNote}
             ${trendHtml}
             ${catBlocks.map(blockHtml).join('')}

@@ -375,83 +375,107 @@ console.log('\nC. 信号页渲染');
 }
 
 (async () => {
-// ═══════════ C8. 统一门层信号（T253：metadata.gateLayer 在场）——三层流水线 + 因子过滤门卡 ═══════════
-// 夹具用真后端产物（factor-pre-buy-check 全臂 + gate-layer decideGateLayer）拼 metadata，
-// 与引擎 _gateLayerEvaluate 一次写入的五段同形——页面只读不推导
+// ═══════════ C8. 统一门层信号（T253/T447：metadata.gateLayer 在场）——三层流水线 + 因子过滤门卡（按激活集裁剪） ═══════════
+// 夹具用真后端产物（prune 后的 FP + 按 gateUsage 调用的门层决策核）拼 metadata，与引擎 _gateLayerEvaluate 写入同形
 {
   const FPmod = require(path.join(ROOT, 'src/market-analysis/factor-pre-buy-check.js'));
   const GL = require(path.join(ROOT, 'src/trading-engine/core/gate-layer.js'));
   const { POINT_TYPES } = require(path.join(ROOT, 'src/market-analysis/point-type-router.js'));
+  const REGULAR = POINT_TYPES.find((t) => t.id === 'market_maker_regular_pit');
   const STEADY = POINT_TYPES.find((t) => t.id === 'steady_trend_climb');
   const base = (bd = {}, cd = {}) => ({ ticks: [{ dt: 400 }], wallets: [{ maxBuyBnb: 0.2994 }],
     buyDerived: Object.assign({ activity: { nearTail10BuyN: 3, nearTail10SellBnb: 0.2 } }, bd), cheatDerived: Object.assign({}, cd) });
   const TREND = { riseLegSec: 4.2, surgeStartSec: null };
   const afMid = { status: 'assessed', act: 'mid', sbw: 'none', wash: null, path: 'mid_full', version: 'AF3', model: 'factor@AF3', arm: 'near_alive', trace: { idlePct: 12, nearSegBnbPerMin: 0.5 } };
-  const afLow = { status: 'assessed', act: 'low', sbw: 'none', wash: null, path: 'reject_low', version: 'AF3', model: 'factor@AF3', arm: 'near_dead', trace: { idlePct: 70 } };
   const cf1 = { status: 'analyzed', grade: 'healthy', reasons: [], levels: { stallBurstWave: null }, buckets: {}, anchors: {}, model: 'factor@CF1' };
-  const bpNeutral = { status: 'assessed', assessment: { bucket: 'neutral', prob: null, rule: 'gates_passed' }, anchors: { exactEqualBlockMaxWallets: 2 }, model: 'factor@BPF3', usage: null };
+  const bpNeutral = { status: 'assessed', assessment: { bucket: 'neutral', prob: null, rule: 'policy_stuffing_only' }, anchors: { exactEqualBlockMaxWallets: 2 }, model: 'factor@BPF3', usage: null };
   const PREP_OK = { ok: true, token: '0xtok', pull: { anchorTickCount: 12, capped: false }, meta: {} };
-  /** 统一门层 metadata（五段，与引擎写入同形） */
-  const unifiedMd = ({ policy = null, pt = null, fpSnap = base(), cheat = cf1, af = afMid, prep = PREP_OK, bp = bpNeutral, evalPt = null } = {}) => {
-    // evalPt：fpRetry 重评场景下本次门层评估所用的类型（激活集按它算）；metadata.pointType 仍是触发时刻的 pt
-    const activation = GL.resolveGateActivation(evalPt ? evalPt.policy : policy);
-    const fp = prep.ok ? Object.assign({ status: 'assessed' }, FPmod.evaluateFactorPreBuy(fpSnap, { trendFactors: TREND })) : null;
-    const dec = GL.decideGateLayer({ activation, prep, fp, af: prep.ok ? af : null, cheat, bp: prep.ok ? bp : null, trendFactors: TREND });
+  /** 统一门层 metadata（与引擎 _gateLayerEvaluate 同款裁剪：只算 usage 门、FP 带 pruneInactiveArms） */
+  const unifiedMd = ({ policy = null, pt = null, fpSnap = base(), tf = TREND, prep = PREP_OK, evalPt = null } = {}) => {
+    const pol = evalPt ? evalPt.policy : policy;
+    const activation = GL.resolveGateActivation(pol);
+    const usage = GL.gateUsage(activation);
+    const fp = prep.ok && usage.fp
+      ? Object.assign({ status: 'assessed' }, FPmod.evaluateFactorPreBuy(fpSnap, {
+        ...(activation.fp === 'cheatOnly' ? { armClass: 'cheat' } : {}),
+        ...(activation.fp !== 'skip' && activation.fpExempt.length ? { armExempt: activation.fpExempt } : {}),
+        ...(activation.fp === 'skip' && activation.fpActiveArms.length ? { armAllow: activation.fpActiveArms } : {}),
+        ...(activation.fp !== 'skip' && activation.fpActiveArms.length ? { armAdd: activation.fpActiveArms } : {}),
+        pruneInactiveArms: true,
+        trendFactors: tf,
+      }))
+      : null;
+    const af = prep.ok && usage.af ? afMid : null;
+    const cheat = usage.cheat ? cf1 : null;
+    const bp = prep.ok && usage.bp ? bpNeutral : null;
+    const dec = GL.decideGateLayer({ activation, prep, fp, af, cheat, bp });
     const gateLayer = GL.buildGateLayerSection({ activation, prep, rows: dec.sections.factorCheck.gates, primary: dec.primary, pass: dec.pass, pointTypeInfo: evalPt || pt });
     return Object.assign({ signalGate: sgBase, pointType: pt, strategyId: 'pack-1' }, dec.sections, { gateLayer });
   };
-  const ptOf = (t) => ({ type: t.id, label: t.label, policy: t.policy, version: 'PT81', snapshot: {} });
-  const ptNormal = { type: 'normal', label: '普通点位（低活跃 / 未进活跃度类型）', policy: {}, version: 'PT81', snapshot: {} };
+  const ptOf = (t) => ({ type: t.id, label: t.label, policy: t.policy, version: 'PT294', snapshot: {} });
+  const ptNormal = { type: 'normal', label: '普通点位（低活跃 / 未进活跃度类型）', policy: {}, version: 'PT294', snapshot: {} };
   const has = (html, needle) => html.includes(needle);
   const not = (html, needle) => !html.includes(needle);
-
-  // C8a 全过（normal）：三层流水线 + 因子过滤门卡（54 门行齐全）+ ⓪判断层卡激活摘要
-  const ok_ = render(unifiedMd({ pt: ptNormal }), { executed: true, execution_status: 'executed', failure_message: null });
-  ok('C8a 全过：三层流水线（① 触发层 → ② 判断层 → ③ 因子过滤门·放行 → ④ 执行·已买入），不再出现旧四层表述',
-    [has(ok_, '买信号链路（三层）'), has(ok_, '① 触发层 · 条件成立'), has(ok_, '② 判断层 · 普通点位'), has(ok_, '③ 因子过滤门 · 放行（激活 40/54 门）'), has(ok_, '④ 执行 · 已买入'),
-      not(ok_, '信号源门链（四层）'), not(ok_, '观察因子'), not(ok_, '因子购买前检查门')], [true, true, true, true, true, true, true, true]);
-  ok('C8a 卡头：🧮 因子过滤门 · 判断层 + 放行徽章 + 汇总行（共 55 门·激活 41·命中 0·拦 0）+ 取数行（内存一次·锚窗 12 ticks）',
-    [has(ok_, '🧮 因子过滤门 · 判断层「普通点位'), has(ok_, '✅ 放行'), has(ok_, '共 55 门 · 本类型激活 41 · 命中 0 · 拦 0'), has(ok_, '取数：内存一次（锚窗 12 ticks')], [true, true, true, true]);
-  ok('C8a 本类型激活的门 chips（⓪判断层卡与门卡头各一份）：因子臂 37/40 · 活跃度门 1/1 · 作弊门 1/1 · 塞单门 1/1 · 上涨趋势值门 0/11',
-    [has(ok_, '因子臂 37/40'), has(ok_, '活跃度门 1/1'), has(ok_, '作弊门 1/1'), has(ok_, '塞单门 1/1'), has(ok_, '上涨趋势值门 0/11'), has(ok_, '🧭 判断层 · 点位类型')], [true, true, true, true, true, true]);
   const blocksOf = (html) => (html.match(/🧩 [^·]+·/g) || []).map((x) => x.replace('🧩 ', '').replace(/·$/, '').trim());
-  check('C8a 八类分块齐全（上涨趋势值门块在前；其余非空七类按注册表序；通路类别无门行不出块）', blocksOf(ok_), ['上涨趋势'].concat(FACTOR_GATE_CATEGORIES_JS.filter((c) => c.id !== 'trend' && c.id !== 'pathway').map((c) => c.label)));
-  ok('C8a 上涨趋势值门块：紧凑「键 值」chip + 标「值门 · 全类型不激活」',
-    [has(ok_, '🧩 上涨趋势 · 这个上涨趋势是健康持续还是出货集中（11 键 · 值门 · 全类型不激活）'), /riseLegSec<\/span><span class="font-mono font-semibold">4\.2s<\/span>/.test(ok_), has(ok_, 'surgeStartSec</span><span class="font-mono font-semibold">—</span>')], [true, true, true]);
-  ok('C8a 门行五态列（算 / 拦）：未命中=✓ 通过；活跃度门行带 arm/path + 判序锚可展开；作弊门行如实标 CF1 无判据；塞单门行有锚值',
-    [has(ok_, '<th class="text-left px-2 py-0.5">算 / 拦</th>'), has(ok_, '✓ 通过'), has(ok_, 'AF3·活跃度判档'), has(ok_, 'act=mid arm=near_alive sbw=none path=mid_full'), has(ok_, '判序锚（2 项）'),
-      has(ok_, '作弊门 CF1（因子代）'), has(ok_, '恒放行（无专属判据）'), has(ok_, 'BP77·同块等额塞单'), has(ok_, '同块等额买入最大簇 2 钱包')], [true, true, true, true, true, true, true, true, true]);
+  const OK_EXEC = { executed: true, execution_status: 'executed', failure_message: null };
 
-  // C8b 因子门拒：后三门恒算留痕（not_reached 的门行照常在表里），终态徽章带拒因码
-  const rej = render(unifiedMd({ pt: ptNormal, fpSnap: base({}, { nearDumpQualBlocks: 1, nearDumpMinAbsorbBnb: 0.01 }) }));
-  ok('C8b 因子门拒：③ 拒 factor_gate_cd400… · 🚫 拒徽章 · cd400 行 🚫 拦 · 活跃度/作弊/塞单门行仍在表（恒算）· ④ 执行·未买入',
-    [has(rej, '③ 因子过滤门 · 拒 factor_gate_cd400_dump_no_absorption'), has(rej, '🚫 拒 factor_gate_cd400_dump_no_absorption'), has(rej, '🚫 拦'), has(rej, 'CD400·贴锚砸出零承接'),
-      has(rej, 'AF3·活跃度判档'), has(rej, '作弊门 CF1（因子代）'), has(rej, 'BP77·同块等额塞单'), has(rej, '④ 执行 · 未买入'), has(rej, '共 54 门 · 本类型激活 40 · 命中 1 · 拦 1')], [true, true, true, true, true, true, true, true, true]);
+  // C8a normal（缺省 policy：常规链两门 + af + cheat + bp 塞单门；未激活臂/趋势值门不计算不展示）
+  const ok_ = render(unifiedMd({ pt: ptNormal }), OK_EXEC);
+  ok('C8a 全过：三层流水线（① 触发层 → ② 判断层 → ③ 因子过滤门·放行 → ④ 执行·已买入），无旧四层表述',
+    has(ok_, '买信号链路（三层）') && has(ok_, '① 触发层 · 条件成立') && has(ok_, '② 判断层 · 普通点位')
+    && has(ok_, '③ 因子过滤门 · 放行（激活 5/5 门）') && has(ok_, '④ 执行 · 已买入')
+    && not(ok_, '信号源门链（四层）') && not(ok_, '观察因子') && not(ok_, '因子购买前检查门'));
+  ok('C8a 卡头：🧮 因子过滤门 · 判断层 + 放行徽章 + 汇总行（共 5 门·激活 5·命中 0·拦 0）+ 取数行',
+    has(ok_, '🧮 因子过滤门 · 判断层「普通点位') && has(ok_, '✅ 放行')
+    && has(ok_, '共 5 门（只为本类型激活的门计算/展示） · 激活 5 · 命中 0 · 拦 0')
+    && has(ok_, '取数：内存一次（锚窗 12 ticks，各门共用同一份快照）'));
+  ok('C8a 激活门 chips（只列有门行的组）：因子臂 2/2 · 活跃度门 1/1 · 作弊门 1/1 · 塞单门 1/1；无上涨趋势值门/未激活文案',
+    has(ok_, '因子臂 2/2') && has(ok_, '活跃度门 1/1') && has(ok_, '作弊门 1/1') && has(ok_, '塞单门 1/1')
+    && not(ok_, '上涨趋势值门') && not(ok_, '未激活') && not(ok_, '命中·未激活') && not(ok_, 'riseLegSec'));
+  check('C8a 分块只含实际门行类别（按注册表序；无上涨趋势值门块）', blocksOf(ok_), ['参与结构', '组织性协同', '活跃度流动性', 'famous / 聪明钱行为']);
+  ok('C8a 门行五态列：未命中=✓ 通过；活跃度门带 arm/path + 判序锚；作弊门标 CF1；塞单门带锚值',
+    has(ok_, '<th class="text-left px-2 py-0.5 whitespace-nowrap">算 / 拦</th>') && has(ok_, '✓ 通过') && has(ok_, 'AF3·活跃度判档')
+    && has(ok_, 'act=mid arm=near_alive sbw=none path=mid_full') && has(ok_, '判序锚（2 项）')
+    && has(ok_, '作弊门 CF1（因子代）') && has(ok_, '恒放行（无专属判据）')
+    && has(ok_, 'BP77·同块等额塞单') && has(ok_, '同块等额买入最大簇 2 钱包'));
 
-  // C8c 全豁类型（steady）：原始命中但全不激活——「命中·未激活」而非 🚫；照常放行
-  const exempt = render(unifiedMd({ policy: STEADY.policy, pt: ptOf(STEADY), fpSnap: base({}, { nearDumpQualBlocks: 1, nearDumpMinAbsorbBnb: 0.01 }), af: afLow }), { executed: true, execution_status: 'executed', failure_message: null });
-  ok('C8c 全豁类型：命中·未激活（算了不拦）×2（cd400+活跃度门）、拦 0、放行；激活 chips 因子臂 0/40 · 活跃度门 0/1 · 作弊门 0/1',
-    [has(exempt, '命中·未激活'), not(exempt, '🚫 拦'), has(exempt, '✅ 放行'), has(exempt, '③ 因子过滤门 · 放行（激活 1/54 门）'), has(exempt, '因子臂 0/40'), has(exempt, '活跃度门 0/1'), has(exempt, '作弊门 0/1'), has(exempt, '塞单门 1/1'),
-      (exempt.match(/命中·未激活/g) || []).length], [true, true, true, true, true, true, true, true, 2]);
+  // C8b 激活类型（普通做市币）因子门拒：只落激活的 26 因子臂 + 塞单门；af/cheat 直通门不计算不展示
+  const rej = render(unifiedMd({ policy: REGULAR.policy, pt: ptOf(REGULAR), tf: { notoriousWalletCircPct: 15, notoriousWalletSupplyPct: 10 } }),
+    { executed: false, execution_status: 'failed', execution_reason: 'factor_gate_mm_notorious_holder' });
+  ok('C8b 激活类型拒：③ 拒 factor_gate_mm_notorious_holder · 🚫 拒徽章 · 🚫 拦 · 汇总 27 门全激活/命中 1/拦 1 · 塞单门仍在表 · ④ 未买入',
+    has(rej, '③ 因子过滤门 · 拒 factor_gate_mm_notorious_holder') && has(rej, '🚫 拒 factor_gate_mm_notorious_holder')
+    && has(rej, '🚫 拦') && has(rej, '共 27 门（只为本类型激活的门计算/展示） · 激活 27 · 命中 1 · 拦 1')
+    && has(rej, 'BP77·同块等额塞单') && has(rej, '④ 执行 · 未买入') && not(rej, '__RENDER_ERROR__'));
+  ok('C8b 激活类型不展示未用门：无 AF3/作弊门/上涨趋势值门行；chips 只有因子臂 26/26 + 塞单门 1/1',
+    not(rej, 'AF3·活跃度判档') && not(rej, '作弊门 CF1（因子代）') && not(rej, '上涨趋势值门')
+    && has(rej, '因子臂 26/26') && has(rej, '塞单门 1/1') && not(rej, '活跃度门 1/1') && not(rej, '作弊门 1/1'));
 
-  // C8d 取数失败（行环残缺）：取数行显式 + BP fail-closed 拒 + 门行值标「历史不完整」
-  const partial = render(unifiedMd({ pt: ptNormal, prep: { ok: false, status: 'insufficient_history', reason: 'ring_partial', anchorTickCount: 12 } }));
-  ok('C8d 行环残缺：取数失败 insufficient_history（ring_partial）· 🚫 拒 bp_gate_insufficient_history · 趋势值门 11 行照常 · 三门行值标历史不完整',
-    [has(partial, '取数失败 insufficient_history（ring_partial）'), has(partial, '🚫 拒 bp_gate_insufficient_history'), has(partial, '共 14 门'), has(partial, '历史不完整（ring_partial）'), not(partial, '观察因子')], [true, true, true, true, true]);
+  // C8c 激活类型全过：只展示激活门，无「命中·未激活」历史态
+  const regPass = render(unifiedMd({ policy: REGULAR.policy, pt: ptOf(REGULAR) }), OK_EXEC);
+  ok('C8c 激活类型放行：③ 放行（激活 27/27 门）· 无未激活命中态 · 无 AF/作弊/趋势行',
+    has(regPass, '③ 因子过滤门 · 放行（激活 27/27 门）') && has(regPass, '✅ 放行')
+    && not(regPass, '命中·未激活') && not(regPass, 'AF3·活跃度判档') && not(regPass, '作弊门 CF1（因子代）')
+    && not(regPass, '上涨趋势值门') && has(regPass, 'BP77·同块等额塞单'));
 
-  // C8d2 fpRetry 重评仍拒：metadata.pointType=触发时刻类型（信号身份），门层按重评时刻类型的激活集
-  // 评估——卡头用 gateLayer.pointType 并注明；活跃度门判序锚取自 actFrontGate.computed.trace
-  const retried = render(unifiedMd({ pt: ptNormal, fpSnap: base({}, { nearDumpQualBlocks: 1, nearDumpMinAbsorbBnb: 0.01 }), af: afLow }),
-    {}, { evalPt: ptOf(STEADY) });
-  ok('C8d2 重评仍拒卡：门卡头=重评时刻类型 + ↻ 注明（信号触发时刻类型=…）；活跃度门判序锚取自 computed.trace',
-    [has(retried, '🧮 因子过滤门 · 判断层「趋势成形-中低速持续拉盘-低位域入场-持续上涨币」'), has(retried, '↻ fpRetry 重评：门层按重评时刻类型'), has(retried, '信号触发时刻类型=「普通点位'), has(retried, '判序锚（1 项）'), has(retried, 'idlePct</span><span class="font-mono font-semibold">70</span>')],
-    [true, true, true, true, true]);
+  // C8d 取数失败（行环残缺）：激活类型只余塞单门行（值标历史不完整）
+  const partial = render(unifiedMd({ policy: REGULAR.policy, pt: ptOf(REGULAR), prep: { ok: false, status: 'insufficient_history', reason: 'ring_partial', anchorTickCount: 12 } }));
+  ok('C8d 行环残缺：取数失败 insufficient_history（ring_partial）· 🚫 拒 bp_gate_insufficient_history · 塞单门行值标历史不完整 · 仅 1 门（FP/AF/作弊未用或取数失败不展示）',
+    has(partial, '取数失败 insufficient_history（ring_partial）') && has(partial, '🚫 拒 bp_gate_insufficient_history')
+    && has(partial, '共 1 门（只为本类型激活的门计算/展示） · 激活 1 · 命中 0 · 拦 0')
+    && has(partial, '历史不完整（ring_partial）') && not(partial, '观察因子') && not(partial, '上涨趋势'));
+
+  // C8d2 fpRetry 重评仍拒：门层按重评时刻类型（steady）的激活集评估；卡头注明两类型；无 AF 行故无判序锚
+  const retried = render(unifiedMd({ pt: ptNormal, evalPt: ptOf(STEADY), tf: { riseLegSec: 4.2 } }), { executed: false, execution_status: 'failed', execution_reason: 'factor_gate_rise_leg_too_short' });
+  ok('C8d2 重评仍拒卡：门卡头=重评时刻类型 + ↻ 注明（信号触发时刻类型=…）；只展示 steady 激活门（16 门），无 AF/作弊行',
+    has(retried, `🧮 因子过滤门 · 判断层「${STEADY.label}」`) && has(retried, '↻ fpRetry 重评：门层按重评时刻类型')
+    && has(retried, '信号触发时刻类型=「普通点位') && has(retried, '共 16 门（只为本类型激活的门计算/展示） · 激活 16 · 命中 1 · 拦 1')
+    && not(retried, 'AF3·活跃度判档') && not(retried, '上涨趋势值门') && not(retried, '__RENDER_ERROR__'));
 
   // C8e 历史信号（无 gateLayer）保持原渲染：四层流水线、无三层表述、无观察因子
   const fcLegacy = (gates) => ({ status: 'assessed', pass: true, version: 'FP48', trace: {}, arms: [], gates });
   const legacy = render({ signalGate: sgBase, factorCheck: fcLegacy(GATES_LEGACY.map((g) => ({ ...g, category: factorGateCategoryOf(g) }))), cheatCheck: CH_F, buyPoint: bpFactor() });
   ok('C8e 历史行：仍是四层流水线 + 因子购买前检查门，无三层表述/因子过滤门卡/观察因子',
-    [has(legacy, '信号源门链（四层）'), has(legacy, '因子购买前检查门'), not(legacy, '买信号链路（三层）'), not(legacy, '🧮 因子过滤门'), not(legacy, '观察因子')], [true, true, true, true, true]);
+    has(legacy, '信号源门链（四层）') && has(legacy, '因子购买前检查门') && not(legacy, '买信号链路（三层）') && not(legacy, '🧮 因子过滤门') && not(legacy, '观察因子'));
 }
 
 console.log('\nD. ⓪点位类型通路卡：判据表达式 + 逐子句因子 chips');

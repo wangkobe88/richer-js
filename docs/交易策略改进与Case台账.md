@@ -13436,3 +13436,21 @@ AND tradedBlkCount >= 3 AND minMaxBlockSpan >= 3
   - **recent（w0/w1）**：ΔROI **+0.36pt**、Δ胜率 +0.82pt、improvedWindows **1/2**、maxWindowRoiDropPt 0.14；overall top5Miss 0；**bigWinnerMiss 1**（埃隆皇帝 `0xa31cc8b2a910696f11ca2ebdeb059befeccf7777` +146.5%）；graduationMiss 代理 1。
   - **被拦 4 票**（两臂成交票差集恰 = 4，无新增票）：ViceCity（w0-ext −0.0562B）/ APARTMENT（w1 −0.0619B）/ Pampuh（w1 −0.0702B）/ 埃隆皇帝（w1 +0.2929B，大赢家）——与静态逐票一致。
 - **状态**：待用户裁定（自动闸门近窗 ΔROI +0.36pt < 1pt、改善窗 1/2 不满足；净额微降 [0.1046B] 且误伤 1 个大赢家）。实盘 `59090132` 未重启仍载 PT292/FP150；182 主树未拉取 `c89cb23e`。若否决：回退 organic policy 激活行（可保留 base 臂未激活）。
+
+## T447 因子门按 pointType 激活集裁剪：只计算/展示本类型使用的门（未使用门不算不展示；趋势值门移除；2026-12-21）
+
+- **来源/裁定**：用户指令——「对实验引擎再做一次修改，之前因子门的机制是本臂（point Type）用不用的上都要算，请帮忙改成，只计算某一个买入臂（point Type）需要使用的因子门，不使用的就不要算了，也不需要展示」。追问确认：① **统一门层全组按激活集裁剪**（FP 未激活臂不算不展示；policy 直通的 AF / 跳过的作弊门 / 未激活 TPA 也不计算不展示；BP 塞单门按 buyPoint 现行 stuffingOnly 保留）；② **上涨趋势 11 键值门一并移除**（不再生成门行、不在信号页展示）。
+- **实现**：
+  - `src/market-analysis/factor-pre-buy-check.js`：`pruneInactiveArms`（引擎统一门层恒传 true）下 `gates` 只保留 `activated===true` 的激活门行（未激活显式臂既不算也不落行；T376 原「门行仍在场 hit=false」改为缺席）；`buildFactorGates` 不再生成趋势值门行，删除 `buildTrendValueGates` 函数/导出（`trendFactors` 仍作 fire 因子表供 FP 臂求值）；`cheatOnly` 且 prune 时常规臂链直接跳过（`CHEAT_CLASS_ARM_CODES` 空集，常规链不参与决策）；默认非 prune 直调保持旧全臂语义（仅趋势值门全局移除）。
+  - `src/trading-engine/core/gate-layer.js`：新增导出 `gateUsage(activation)`（`fp = 非 skip ∨ armed`；`tpa = tpaCheck:'active'`；`af = actFront≠'pass'`；`cheat = cheatCheck≠'skip'`；`bp = buyPoint≠'skip'`）；`decideGateLayer` 只为使用中的门生成门行（`buildGateLayerRows`：FP 行过滤 `activated===true`；TPA/AF/作弊/塞单门行按 usage；趋势值门行不再生成），未使用的门段不嵌 `computed`（`actFrontGate:policy_pass` / `cheatCheck:policy_pass` / `buyPoint:policy_pass` / `factorCheck:policy_pass` 保留状态但不含计算留痕）。
+  - `src/trading-engine/core/AbstractTradingEngine.js`：`_gateLayerEvaluate` 取 `usage = GL.gateUsage(activation)`，只调使用中的门服务——FP 仅 `prepOk && usage.fp`、AF 仅 `usage.af`、`cheatSvc.gateBuyPoint` 仅 `usage.cheat`、`evaluateFactorBp` 仅 `prepOk && usage.bp`；`decideGateLayer` 不再传 `trendFactors`；`_factorGateEvaluate`（Jev 代回滚基线）policy_pass 分支不再附加趋势值门行并移除 `buildTrendValueGates` 引用。旧 Jev/混代四挂点门链其余逐字保留。
+  - 信号页 `src/web/static/js/experiment_signals.js`：统一门卡汇总/流水线/激活 chips 文案改「按本类型激活集裁剪／只计算本类型激活的门」；历史信号仍兼容渲染旧全集/趋势值门行；模板 `src/web/templates/experiment_signals.html` `?v=508 → 509`。
+  - 版本：`FACTOR_PREBUY_VERSION` / `POINT_TYPE_VERSION` / 主包 v178 不 bump（决策逐位不变，仅计算与展示裁剪）。
+- **测试**：
+  - `test/_test_fp_arm_prune.cjs`（107 断言）：新增 F 段锁 T447（趋势值门全移除、`gateUsage` 映射、激活类型只落激活臂+塞单门、全直通零门行零 computed、cheatOnly 跳过常规链、全类型 prune 前后决策一致/门行=激活集）；E3 引擎源码锁 `usage` 分派与无趋势门引用。
+  - `test/_test_gate_layer.cjs`（120 通过）：A4 趋势值门移除；C3/C4/C6、D1/D4/D5/D6 断言改为裁剪后门行/汇总（缺省 policy 5 行、steady armed 16 行、全直通零门行）；C1 穷举 41420 组决策逐位对拍仍全过。
+  - `test/_test_factor_prebuy_check.cjs`（19 通过）：C3 prune 只留激活门行、D1 趋势行零行+trendFactors 仍供臂求值。
+  - `test/_test_factor_gate_categories.cjs`（130 通过）：重写 C8 统一门卡裁剪渲染断言（normal 5 行/普通做市币 27 行/残缺取数 1 行/重评类型头/历史行兼容）。
+  - `scripts/tmp-signals-five-layer-smoke.cjs`（62 通过）：I 段夹具镜像新引擎（usage + prune），断言只渲染激活门、无趋势值门、无历史未激活态。
+  - 同步受影响源码锁单测（`_test_mm_regular_type` / `_test_mm_late_type` / `_test_tpa_gate` / `_test_factor_gate_categories` C8 / 两个 `buildTrendValueGates` require 锁 / 模板版本 508→509）。其余失败均为工作树既有陈旧版本/顺序断言（T446 新臂引入的末位/版本号/模板 505 断言），非本改动引入。
+- **状态**：本地实现+单测完成；未跑远端回测/实盘重启（决策逐位不变，纯计算/展示裁剪；实盘 `59090132` 需重启新代码后生效）。

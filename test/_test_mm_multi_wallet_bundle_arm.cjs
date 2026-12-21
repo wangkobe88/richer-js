@@ -330,7 +330,7 @@ check('C4 cheatOnly 不激活；常规臂链只展示；armExempt 可撤；其�
 });
 check('C5 ★确认帧补门接线：AbstractTradingEngine._premiseConfirmGate 用 stripConfirmGateSkipArms 包 pointTypePolicy；premise 模型不被改字段', () => {
   const AB = fs.readFileSync(path.join(__dirname, '..', 'src', 'trading-engine', 'core', 'AbstractTradingEngine.js'), 'utf8');
-  assert.ok(AB.includes("const { buildTrendValueGates, stripConfirmGateSkipArms } = require('../../market-analysis/factor-pre-buy-check');"));
+  assert.ok(AB.includes("const { stripConfirmGateSkipArms } = require('../../market-analysis/factor-pre-buy-check');"));
   assert.ok(AB.includes('const pointTypePolicy = stripConfirmGateSkipArms(_ptInfo ? _ptInfo.policy : null);'));
   assert.strictEqual((AB.match(/stripConfirmGateSkipArms\(/g) || []).length, 1, '方法体内调用恰 1 处');
 });

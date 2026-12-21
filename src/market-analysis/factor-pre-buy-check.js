@@ -2662,32 +2662,6 @@ function factorGateCategory(gateId) {
 }
 
 /**
- * T245 上涨趋势十一键**值门**（T253 因子过滤门层归位：用户裁定「上涨趋势检查门也属于
- * 因子过滤门的一部分」+「值门·全类型不激活」）：hit=null=未设判据线（买侧拒绝臂 fire
- * 点扫描全负不成立，右尾同构），activated=false=任何 pointType 都不激活——每信号恒算
- * 恒展示（仅展示不拦），键同时是卖侧原料。source='trigger'：值经 opts.trendFactors
- * 从 fire 因子表直取（继承触发层因子的门，零取数；无则不出行）。
- */
-function buildTrendValueGates(trend) {
-  const t = trend || {};
-  const v = (x, unit = '') => (x === null || x === undefined ? '-' : `${x}${unit}`);
-  return [
-    { category: 'trend', id: 'riseLegSec', label: '上涨腿时长', value: v(t.riseLegSec, 's'), hit: null, line: '当前上涨腿已持续（下跌腿=0；未定向=缺证据）' },
-    { category: 'trend', id: 'surgeStartSec', label: '拉升段起点', value: v(t.surgeStartSec, 's前'), hit: null, line: '最近明显拉升段起点距今（阶段低点∧涨幅≥8%）' },
-    { category: 'trend', id: 'riseLegAmplPct', label: '上涨腿涨幅', value: v(t.riseLegAmplPct, '%'), hit: null, line: '当前腿自确认低点累计涨幅' },
-    { category: 'trend', id: 'riseConcentrationPct', label: '拉升集中度', value: v(t.riseConcentrationPct, '%'), hit: null, line: '腿内最大 10s 桶涨幅占比（均匀≈低、突然一波≈高）' },
-    // 判据线文案对齐 FA 写点：回调计数门=TREND_SWING_PCT=5%（T245 校准 10→5 后文案漏改，2026-11-29「无回调直线上涨」形态扫描时发现）
-    { category: 'trend', id: 'launchPullbackN', label: '历史回调次数', value: v(t.launchPullbackN, ' 次'), hit: null, line: '发出后 ≥5% 回调次数（0=从无回调）' },
-    { category: 'trend', id: 'launchMaxPullbackPct', label: '最大回调深度', value: v(t.launchMaxPullbackPct, '%'), hit: null, line: '历史最大单腿回调深度（0=从无回调）' },
-    { category: 'trend', id: 'riseLegStartVsFirstPct', label: '腿起点vs首价', value: v(t.riseLegStartVsFirstPct, '%'), hit: null, line: '当前腿起点价较首可靠价（≈0=趋势含发出点）' },
-    { category: 'trend', id: 'swingDirSwitchN', label: '300s方向切换', value: v(t.swingDirSwitchN, ' 次'), hit: null, line: '最近 300s 摆动方向切换次数（0=单向明确）' },
-    { category: 'trend', id: 'actTradersPerBnb', label: '钱包密度', value: v(t.actTradersPerBnb, '/B'), hit: null, line: '10s 窗每 BNB 独立钱包数（高=散户抢筹、低=大额对倒）' },
-    { category: 'trend', id: 'actNewTradersRatio', label: '新钱包占比', value: v(t.actNewTradersRatio, '%'), hit: null, line: '10s 窗新钱包占比（过热钱包太多标签）' },
-    { category: 'trend', id: 'actAvgTradeBnb', label: '笔均成交额', value: v(t.actAvgTradeBnb, 'B'), hit: null, line: '10s 窗笔均成交额（与密度互补）' },
-  ].map((row) => ({ ...row, activated: false, blocked: false, source: 'trigger', group: 'trend', code: null }));
-}
-
-/**
  * 门 id → 臂码（T253 因子过滤门层：门行三元组 hit/activated/blocked 的单一真相源）。
  * 同一门行可对应多个臂码（fam_holding 两法 / fam_early_flip 双支 / act_low 三分支）；
  * 通路行与值门无臂码（恒不激活）。
@@ -2947,8 +2921,6 @@ function finalizeGateRows(rows, gatePolicy) {
 function buildFactorGates(parts) {
   const d = (v, unit = '') => (v === null || v === undefined ? '-' : `${v}${unit}`);
   const g = [];
-  // T245 上涨趋势十一键值门（类别分块首位——继承触发层因子，恒不激活）
-  if (parts.trend) g.push(...buildTrendValueGates(parts.trend));
   // FP3 famous 一法（fam_holding 门保留；fam_harvest 等老门已删）
   {
     const t = parts.famous.trace || {};
@@ -4323,7 +4295,7 @@ function evaluateFactorPreBuy(snapshot, opts = {}) {
   const addArms = !allowArms && Array.isArray(opts.armAdd) && opts.armAdd.length ? opts.armAdd : null;
   const armClass = opts.armClass === 'cheat' ? 'cheat' : null;
   const pruneInactive = opts.pruneInactiveArms === true;
-  const regularNeeded = !pruneInactive || (!allowArms || allowArms.some((c) => REGULAR_ARM_CODES.has(c)));
+  const regularNeeded = !pruneInactive || (armClass !== 'cheat' && (!allowArms || allowArms.some((c) => REGULAR_ARM_CODES.has(c))));
   const allowSet = allowArms ? new Set(allowArms) : null;
   const addSet = addArms ? new Set(addArms) : null;
   const needExplicit = (code) => !pruneInactive || (allowSet ? allowSet.has(code) : addSet ? addSet.has(code) : false);
@@ -4655,11 +4627,11 @@ function evaluateFactorPreBuy(snapshot, opts = {}) {
     famousReason: famous.reason,
   }, armClass, opts.armExempt, allowArms, addArms);
   // T253 门行三元组：hit=原始判定（armHits 传过滤前命中码）；activated/blocked 由 gatePolicy 收口
-  const gates = buildFactorGates({ famous,
+  const allGates = buildFactorGates({ famous,
     wash, splitBuy, gapSplit, lateReheat, crowdBuyIn, riseLegAbsent, spikeEndEntry, riseLegTooShort, riseLegStartHigh, tinyBuyCrowd, dustPaddedCrowd, launchBundleDom, devUnwound, mmHeavySellPressure, mmNotoriousHolder, mmGiantBuyBlock, mmDoubleGiantBlock, mmBigBuyerDumping, priorBuyersGone, mmPurePairShare, mmFastBlockPull, mmPulseLeg, mmBurstThenDry, mmHolderStall, highHoldPeakDry, highHoldLongGap, mmMultiWalletBundle, highHoldChg60Band, mmExactRoundtrip, mmBigBlockBuy, highHoldMean180Premium, mmFirstBlockPumpFade, mmFamousHeavy, highHoldMachineNetBuy, mmEarlyHighAth, mmEarlyLowExactSell, marketNewbornHot, highHoldThinRoundtrip, highHoldThinTurnover, highHoldMa60DeepFall, highHoldNearPeakHighCap, highHoldHolderShrink, mmThinMainBlocks, mmTailQuiet, mmLowBlockLiquidity, mmMicroBundleStreak, mmFirstBlockSmallBundle, mmUniformBuyAmount, mmDevPartialSell, mmNoBuyerAfterFirstWave, mmRecentBlockRise, mmPostPeakDry, mmFirstBigBuyBlocks, mmFirstBigBuyStale, mmLaunchBreakBigAge, mmHolderRecent4NoGrowth, mmHolderFastDrawdownRebound, highHoldGap90, highHoldLaunchMcapDump, mmHolderRecent4Weak, mmTop2BundleHoldLow, mmMachineNetBuyHeavy, mmEarlyRealHoldersThin, highHoldSellTickHeavy, highHoldAct90Heavy, mmRegBlkNetBuyWeak, mmRegAct15sOverheated, mmRegPostGapBuyThin, mmEarlyWaveCrowd, mmEarlyFirstBlockPump, mmEarlyWeakMomentum, mmEarlyNeverDippedFloor, mmEarlyLowBlockNetBuy, mmEarlyHoldersCrowded, highHoldAnchorWhaleBuy, mmLateWeakReboundPit, highHoldNetBuyNegative, mmEarlyPostPeakLiqHigh, mmEarlyMicroBundleSingle, mmRegEffectiveBuyersThin, mmEarlyBlockLiqUniform, mmEarlyFirstBlockShareHigh, highHoldSybilClusterOverhang, highHoldBlockLiquidityHeavy, highHoldBurstWaveSellHeavy, mmEarlyAgeSinceFirstBigBuyRecent, mmEarlySameWalletRoundtrip, mmEarlyHugeBlockBuy, mmSmallBundleShareHigh, holderTrendLoss,
-    gatePolicy: { armClass, exempt: Array.isArray(opts.armExempt) && opts.armExempt.length ? new Set(opts.armExempt) : null, blocking: effArms, reason, allow: allowArms, addOnly: addArms },
-    // T245 上涨趋势十一键值门（fire 因子表透传=继承触发层因子；缺省 undefined=零行 bit 不变）
-    ...(opts.trendFactors ? { trend: opts.trendFactors } : {}) });
+    gatePolicy: { armClass, exempt: Array.isArray(opts.armExempt) && opts.armExempt.length ? new Set(opts.armExempt) : null, blocking: effArms, reason, allow: allowArms, addOnly: addArms } });
+  // T378/T447 按需裁剪：未激活臂既不计算也不生成门行（只保留本 pointType 激活的门）
+  const gates = pruneInactive ? allGates.filter((r) => r.activated === true) : allGates;
   // rawHits：全部原始命中码（含被链序前臂遮蔽/被 policy 去活的臂）——展示与研究用，不进决策
   const rawHits = [...new Set(gates.filter((r) => r.hit === true && r.code).map((r) => r.code))];
   return { pass: reason === null, reason, version: FACTOR_PREBUY_VERSION, famous, arms: effArms,
@@ -4674,7 +4646,7 @@ module.exports = {
   BURST_CONTEXT_PRESEG_MIN_BNB, BURST_CONTEXT_PRESEG_MIN_TICKS, burstContextBackgroundCold,
   FAM_HOLDING_SOLD_RATIO, FAM_THIN_TOTAL_BUY_BNB, FAM_DUMPING_CHG30_PCT,
   FAM_THIN_FOLLOW_EXEMPT_MIN_BNB, FAM_THIN_FOLLOW_EXEMPT_MAX_BNB,
-  judgeFamousDanger, buildFactorGates, buildTrendValueGates, GATE_ARM_CODES, gateActivated,
+  judgeFamousDanger, buildFactorGates, GATE_ARM_CODES, gateActivated,
   judgeMaliciousDump, judgeCrashNumeric, judgeCrashForm,
   CRASHFORM_VS_ATH_MAX, CRASHFORM_CHG30_MAX, CRASHFORM_NEAR_DN5_MAX, CRASHFORM_MIN_GAP_MAX,
   CRASHFORM_CHG5_MAX, CRASHFORM_TAIL_BUY_N_MAX,

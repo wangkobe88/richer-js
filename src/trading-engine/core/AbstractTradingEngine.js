@@ -18,8 +18,8 @@ const baseConfig = require('../../../config/default.json');
 // core/factor-sell-filter 留作对拍基线与拦截行 info 来源——包装层决策来源唯一=本入口）
 const { judgeSellGateLayer } = require('./sell-gate-layer');
 const latencyTrace = require('./latency-trace');
-// T245 上涨趋势十键观察门（policy skip 分支附加；market-analysis 纯函数——无环）
-const { buildTrendValueGates, stripConfirmGateSkipArms } = require('../../market-analysis/factor-pre-buy-check');
+// T319 续二 前提确认补门：确认帧 policy 跳过「只约束普通做市币触发帧」的臂（market-analysis 纯函数——无环）
+const { stripConfirmGateSkipArms } = require('../../market-analysis/factor-pre-buy-check');
 // T253 因子过滤门层决策核（纯函数）：全因子代包的买信号门链由 _gateLayerEvaluate 统一编排
 const GL = require('./gate-layer');
 // T319 续二 买入前提确认（纯函数：前提表解析 / 时限判定 / 前提条件求值器）
@@ -2092,9 +2092,10 @@ class AbstractTradingEngine extends ITradingEngine {
    * +「共用一次取数，并且不要有任何数据库取数，都应该是使用内存中的 ticks」：
    *   ① 取数**一次**（BuyPointCheckService.prepareGateLayer：settle → 内存行环/tick 索引 → 快照；
    *      零 DB 读）；
-   *   ② 四门**恒算**（同一份快照）：因子门 FP（全臂）+ 活跃度门 AF3 + 作弊门 CF1 + BP 塞单门
-   *      ——不论 pointType 是否激活该门、不论前门是否已拒；TPA 持仓门（独立门段，FP 之后）
-   *      为**惰性计算**（仅 tpaCheck=active ∧ FP 有效通过才消耗资源，取数独立于门层快照）；
+   *   ② 按 pointType policy 激活集裁剪（T447）：只计算本类型使用的门——FP（pruneInactiveArms
+   *      只算激活臂）+ 活跃度门 AF3（actFront≠pass）+ 作弊门 CF1（cheatCheck≠skip）+ BP 塞单门
+   *      （buyPoint≠skip）+ TPA 持仓门（tpaCheck=active ∧ FP 有效通过惰性算）；未使用的门不调服务、
+   *      不落门行/不留 computed；
    *   ③ 结论 = pointType 激活集下的链序首个有效拒（core/gate-layer.js decideGateLayer：
    *      四个旧挂点的有效结论逐条转录，决策逐位一致——_test_gate_layer C 段穷举对拍）；
    *   ④ 一次写六段（factorCheck/tpaGate/actFrontGate/cheatCheck/buyPoint 恒在场 + gateLayer
@@ -2112,6 +2113,8 @@ class AbstractTradingEngine extends ITradingEngine {
     const bpSvc = this._buyPointCheckService;
     const cheatSvc = this._cheatCheckService;
     const activation = GL.resolveGateActivation(ctx.pointTypePolicy);
+    // T447 按 pointType 激活集裁剪：只计算本类型使用的门（未使用的门不调服务、不落门行）
+    const usage = GL.gateUsage(activation);
     const anchorMs = Number.isFinite(ctx.anchorMs) && ctx.anchorMs > 0 ? ctx.anchorMs : null;
     const sym = token.symbol || tokenAddress.slice(0, 10);
     const meta = {
@@ -2139,13 +2142,13 @@ class AbstractTradingEngine extends ITradingEngine {
     latencyTrace.markActive(tokenAddress, 'prepareDoneAt');
     const prepOk = prep.ok === true;
 
-    // ② 四门恒算（同一份快照）。FP：类型直通=全臂原样算（门行整体去激活）；作弊类/臂差集
-    //    =旧挂点同款过滤入参（决策用有效结论，门行三元组由纯函数收口）
+    // ② 按 pointType 激活集裁剪调用（T447：只算 usage 门；未使用的门不调服务不落门行）。
+    //    FP：类型直通且无显式臂 → 不计算；作弊类/臂差集=旧挂点同款过滤入参（门行三元组由纯函数收口）
     let fp = null;
     let af = null;
     let cheat = null;
     let bp = null;
-    if (prepOk) {
+    if (prepOk && usage.fp) {
       fp = await bpSvc.evaluateFactorPreBuy(tokenAddress, meta, context, {
         prebuilt: prep,
         ...(activation.fp === 'cheatOnly' ? { armClass: 'cheat' } : {}),
@@ -2156,20 +2159,24 @@ class AbstractTradingEngine extends ITradingEngine {
         //   类型改走 armAdd（叠加式：常规臂链照常 + 显式激活臂并入有效拦截集）
         ...(activation.fp === 'skip' && activation.fpActiveArms.length ? { armAllow: activation.fpActiveArms } : {}),
         ...(activation.fp !== 'skip' && activation.fpActiveArms.length ? { armAdd: activation.fpActiveArms } : {}),
-        // T376 因子门按需裁剪：只算当前 policy 会激活/拦截的显式臂；armed 模式（allow 无常规臂码）跳过常规臂链
+        // T376/T447 因子门按需裁剪：只算当前 policy 会激活/拦截的臂与常规臂链（未激活臂不算不展示）
         pruneInactiveArms: true,
         trendFactors: ctx.fireFactors,
       });
+    }
+    if (prepOk) {
       latencyTrace.markActive(tokenAddress, 'fpDoneAt');
-      if (this._actFrontGateEnabled === true) {
+      if (usage.af && this._actFrontGateEnabled === true) {
         af = await cheatSvc.evaluateActFront(tokenAddress, meta, context, { prebuilt: prep });
       }
       latencyTrace.markActive(tokenAddress, 'afDoneAt');
     }
-    try {
-      cheat = await cheatSvc.gateBuyPoint(tokenAddress, {}, { experimentId: this._experimentId, signalId }, {});
-    } catch (e) {
-      cheat = { status: 'fail', reason: 'factor_error' };
+    if (usage.cheat) {
+      try {
+        cheat = await cheatSvc.gateBuyPoint(tokenAddress, {}, { experimentId: this._experimentId, signalId }, {});
+      } catch (e) {
+        cheat = { status: 'fail', reason: 'factor_error' };
+      }
     }
     latencyTrace.markActive(tokenAddress, 'cheatDoneAt');
     // ②b TPA 持仓因子门（惰性：仅 policy 激活 ∧ FP 有效通过才计算——资源只在信号上消耗；
@@ -2189,9 +2196,9 @@ class AbstractTradingEngine extends ITradingEngine {
       }
     }
 
-    // BP 计划：到达（前四门无有效拒）∧ 全门才落行；未到达/直通/塞单门-only 仍恒算（零落行）
+    // BP 计划：到达（前四门无有效拒）∧ 全门才落行；未使用 BP（buyPoint=skip）不计算不出行
     const plan = GL.gateLayerBpPlan({ activation, prep, fp, tpa, af, cheat });
-    if (prepOk) {
+    if (prepOk && usage.bp) {
       bp = await bpSvc.evaluateFactorBp(prep, context, { stuffingOnly: plan.stuffingOnly, writeRow: plan.writeBpRow, ...(this._isLive === true ? { deferWriteRow: true } : {}) });
     }
     latencyTrace.markActive(tokenAddress, 'bpDoneAt');
@@ -2200,7 +2207,7 @@ class AbstractTradingEngine extends ITradingEngine {
     const sg = (strategy && strategy.signalGate) || null;
     const passLevels = Array.isArray(sg && sg.bpPassLevels) && sg.bpPassLevels.length > 0
       ? sg.bpPassLevels : ['good', 'neutral'];
-    const dec = GL.decideGateLayer({ activation, prep, fp, tpa, af, cheat, bp, passLevels, trendFactors: ctx.fireFactors });
+    const dec = GL.decideGateLayer({ activation, prep, fp, tpa, af, cheat, bp, passLevels });
 
     // ④ 落痕：一次写六段（factorCheck/tpaGate/actFrontGate/cheatCheck/buyPoint 恒在场
     //    + gateLayer 层汇总）+ 终态 + FA 投影；tpaFactors 快照仅 assessed 才写
@@ -2646,12 +2653,7 @@ class AbstractTradingEngine extends ITradingEngine {
   async _factorGateEvaluate(tokenAddress, token, faState, signalId, ctx = {}) {
     // T216 类型级门控：factorCheckArms='skip' → FP 整门直通（policy_pass 留痕）
     if (ctx.pointTypePolicy && ctx.pointTypePolicy.factorCheckArms === 'skip') {
-      const info = {
-        status: 'policy_pass', policy: 'factorCheckArms:skip',
-        // T245 上涨趋势十一键值门（T253：继承触发层因子的门，与拦截解耦——policy skip
-        // 直通但值门行照常附加，信号页「上涨趋势」子块展示；缺省 undefined=形状不变）
-        ...(ctx.fireFactors ? { gates: buildTrendValueGates(ctx.fireFactors) } : {}),
-      };
+      const info = { status: 'policy_pass', policy: 'factorCheckArms:skip' };
       if (signalId) {
         try { await this._updateSignalMetadata(signalId, { factorCheck: info }); } catch (e) {
           this.logger.warn(this._experimentId, 'SignalGate', `更新信号元数据失败 | ${token.symbol || tokenAddress.slice(0, 10)} ${e.message}`);

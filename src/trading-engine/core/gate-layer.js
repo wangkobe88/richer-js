@@ -4,8 +4,9 @@
  * 买信号链路三层：
  *   ① 触发层——买腿 condition（FA 因子表达式）决定是否触发；
  *   ② 判断层——用同一份 fire 因子表归类 pointType，其 policy 即本信号的「门激活集」；
- *   ③ 因子过滤门层——**每个信号恒算全部门**（上涨趋势值门 + 因子门 FP 各臂 + 活跃度门
- *      AF + 作弊门 + BP 塞单门），四组门共用一次内存取数；结论 = 链序首个「激活∧命中」的门。
+ *   ③ 因子过滤门层——**按 pointType policy 激活集裁剪**（T447）：只计算/展示本类型
+ *      使用的门（FP 激活臂 + 需要的 AF/TPA/作弊门/BP 塞单门），未使用的门不算不展示；
+ *      结论 = 链序首个「激活∧命中」的门。
  *
  * 本模块是③的纯函数决策核：零 DB 零网络、禁 Date.now（回测 as-of 由上游透传）。
  * 四个旧挂点（_factorGateEvaluate / _actFrontGateEvaluate / _cheatGateEvaluateBinary /
@@ -52,6 +53,27 @@ function resolveGateActivation(policy) {
     cheat: p.cheatCheck === 'skip' ? 'skip' : 'active',
     cheatRuleset: CHEAT_RULESET_IDS.includes(p.cheatCheck) ? p.cheatCheck : 'g23',
     bp: p.buyPoint === 'skip' ? 'skip' : (p.buyPoint === 'stuffingOnly' ? 'stuffingOnly' : 'full'),
+  };
+}
+
+/**
+ * T447 门使用集（按 pointType policy 激活集裁剪）：只计算/展示本类型真正使用的门。
+ *   fp    = 非 skip ∨ armed（skip + factorCheckArmActivate 非空）
+ *   tpa   = tpaCheck:'active'
+ *   af    = actFront ≠ 'pass'
+ *   cheat = cheatCheck ≠ 'skip'
+ *   bp    = buyPoint ≠ 'skip'（full / stuffingOnly 都使用塞单门）
+ * 未使用的门既不计算（引擎编排器跳过服务调用）也不生成门行/留痕。
+ */
+function gateUsage(activation) {
+  const a = activation || {};
+  const fpActiveArms = Array.isArray(a.fpActiveArms) ? a.fpActiveArms : [];
+  return {
+    fp: !(a.fp === 'skip' && fpActiveArms.length === 0),
+    tpa: a.tpa === 'active',
+    af: a.af !== 'pass',
+    cheat: a.cheat !== 'skip',
+    bp: a.bp !== 'skip',
   };
 }
 
@@ -141,7 +163,7 @@ function gateLayerBpPlan({ activation, prep, fp, tpa, af, cheat }) {
 }
 
 /**
- * 门层决策（各门恒算后的结论合成）。入参 = 编排器算出的各门原文：
+ * 门层决策（按 pointType 激活集裁剪后的结论合成：未使用的门入参可为 null，不参与决策/留痕）。入参 = 编排器算出的各门原文：
  *   prep  = BuyPointCheckService.prepareGateLayer 结果
  *   fp    = evaluateFactorPreBuy({prebuilt}) 结果（prep ok 时；否则 null）
  *   tpa   = TpaGateService.evaluate 结果（惰性：FP 有效通过且 tpaCheck=active 才算；否则 null）
@@ -155,16 +177,17 @@ function gateLayerBpPlan({ activation, prep, fp, tpa, af, cheat }) {
  *   skipCheat:boolean, prep:Object}}
  */
 function decideGateLayer(input) {
-  const { activation, passLevels = DEFAULT_BP_PASS_LEVELS, trendFactors } = input;
+  const { activation, passLevels = DEFAULT_BP_PASS_LEVELS } = input;
+  const usage = gateUsage(activation);
   const prep = normPrep(input.prep);
   const prepOk = prep.ok === true;
   const fp = prepOk ? input.fp : null;
   const tpa = input.tpa || null; // 引擎惰性计算（FP 有效通过且 tpaCheck=active 才算）；取数独立于门层快照
-  const af = prepOk ? input.af : null;
-  const cheat = input.cheat || null;
+  const af = prepOk && usage.af ? input.af : null;
+  const cheat = usage.cheat ? (input.cheat || null) : null;
   const bp = prepOk ? input.bp : null;
-  const cheatComputed = cheat ? cheatGateInfo(cheat) : { status: 'fail', reason: 'no_result' };
-  const cheatCompact = compactCheatComputed(cheatComputed); // computed 留痕用紧凑版
+  const cheatComputed = usage.cheat ? (cheat ? cheatGateInfo(cheat) : { status: 'fail', reason: 'no_result' }) : null;
+  const cheatCompact = cheatComputed ? compactCheatComputed(cheatComputed) : null; // computed 留痕用紧凑版
 
   // ── ① 因子门 FP（门链最前）──
   let factorCheck;
@@ -177,8 +200,8 @@ function decideGateLayer(input) {
   // （决策走下方 assessed 路径，fp.pass 已按 allow 过滤算出）
   const fpArmed = activation.fp === 'skip' && activation.fpActiveArms.length > 0;
   if (activation.fp === 'skip' && !fpArmed) {
-    // 类型直通（旧挂点首位判定——先于取数）：全臂照算仅展示（门行在 buildGateLayerRows 内整体去激活）
-    factorCheck = { status: 'policy_pass', policy: 'factorCheckArms:skip', pass: true, computed: fpComputed(fp) };
+    // T447 类型直通：本类型不使用因子门 → 不计算（引擎不调 FP）、不留 computed、不生成门行
+    factorCheck = { status: 'policy_pass', policy: 'factorCheckArms:skip', pass: true };
   } else if (!prepOk) {
     factorCheck = prepFailSection(prep); // 数据不足/历史不完整/异常=放行（BP 门兜底）
   } else if (fp && fp.status === 'assessed') {
@@ -239,11 +262,12 @@ function decideGateLayer(input) {
   const plan = gateLayerBpPlan({ activation, prep, fp, tpa, af, cheat });
   let actFrontGate;
   let afPass = true;
-  const afComputed = prepOk ? (af || { status: 'fail', reason: 'no_result' }) : prepFailSection(prep);
+  // T447 未使用的门不算不留痕：actFront:pass → 引擎不调 evaluateActFront，本段不嵌 computed
+  const afComputed = usage.af ? (prepOk ? (af || { status: 'fail', reason: 'no_result' }) : prepFailSection(prep)) : null;
   if (!fpPass || !tpaPass) {
-    actFrontGate = { status: 'not_reached', computed: afComputed };
+    actFrontGate = usage.af ? { status: 'not_reached', computed: afComputed } : { status: 'not_reached' };
   } else if (activation.af === 'pass') {
-    actFrontGate = { status: 'policy_pass', policy: 'actFront:pass', computed: afComputed }; // 直通：作弊门照走
+    actFrontGate = { status: 'policy_pass', policy: 'actFront:pass' }; // 直通：作弊门照走
   } else if (!prepOk) {
     actFrontGate = prepFailSection(prep); // fail-open 放行进作弊门
   } else {
@@ -260,9 +284,10 @@ function decideGateLayer(input) {
   let cheatCheck;
   let cheatPass = true;
   if (!fpPass || !tpaPass || !afPass) {
-    cheatCheck = { status: 'not_reached', computed: cheatCompact };
+    cheatCheck = usage.cheat ? { status: 'not_reached', computed: cheatCompact } : { status: 'not_reached' };
   } else if (activation.cheat === 'skip') {
-    cheatCheck = { status: 'policy_pass', policy: 'cheatCheck:skip', levels: { stallBurstWave: null }, computed: cheatCompact };
+    // T447 本类型不使用作弊门 → 引擎不调 gateBuyPoint、不留 computed
+    cheatCheck = { status: 'policy_pass', policy: 'cheatCheck:skip', levels: { stallBurstWave: null } };
   } else if (plan.skipCheat) {
     cheatCheck = {
       status: 'skipped_by_act_front', path: actFrontGate.path ?? null,
@@ -290,9 +315,9 @@ function decideGateLayer(input) {
   let bpPass = true;
   const writeBpRow = plan.writeBpRow; // 给 BP 判定的落行旗标（到达 BP ∧ 全门 ∧ 取数成功）
   if (!plan.reached) {
-    buyPoint = { status: 'not_reached', computed: bpComputedSection(bp, passLevels) };
+    buyPoint = usage.bp ? { status: 'not_reached', computed: bpComputedSection(bp, passLevels) } : { status: 'not_reached' };
   } else if (activation.bp === 'skip') {
-    buyPoint = { status: 'policy_pass', policy: 'buyPoint:skip', computed: bpComputedSection(bp, passLevels) };
+    buyPoint = { status: 'policy_pass', policy: 'buyPoint:skip' };
   } else if (!prepOk) {
     // BP10「数据不够就挡住」：tick 不足 / 行环历史不完整（D4）/ 取数异常 = 拒
     buyPoint = { ...prepFailSection(prep), passLevels, passed: false };
@@ -328,7 +353,7 @@ function decideGateLayer(input) {
     statusUpdate = { message: bpFailMessage(buyPoint), reason: primary.code };
   }
 
-  const gates = buildGateLayerRows({ fp, activation, tpa, af, cheat, bp, prep, passLevels, trendFactors });
+  const gates = buildGateLayerRows({ fp, activation, tpa, af, cheat, bp, prep, passLevels });
   factorCheck = { ...factorCheck, gates };
   return {
     pass: fpPass && tpaPass && afPass && cheatPass && bpPass,
@@ -344,9 +369,6 @@ function decideGateLayer(input) {
   };
 }
 
-function fpComputed(fp) {
-  return fp ? { pass: fp.pass === true, reason: fp.reason ?? null, arms: fp.arms ?? null, rawHits: fp.rawHits ?? [] } : null;
-}
 function bpComputedSection(bp, passLevels) {
   if (!bp) return null;
   return { status: bp.status, ...(bp.assessment ? { assessment: bp.assessment } : {}), ...(bp.reason ? { reason: bp.reason } : {}),
@@ -365,26 +387,25 @@ const prepFailText = (prep) => (prep.status === 'insufficient_ticks'
 
 /**
  * 门层门行全集（追加进 metadata.factorCheck.gates 同一数组——信号页一张表）：
- * 上涨趋势值门 + FP 臂（纯函数产出）+ TPA 持仓门行 + 活跃度门行 + 作弊门行 + BP 塞单门行，
- * 每行带三元组 hit/activated/blocked 与 source/group。类型直通（FP skip）时因子臂整体去激活。
+ * T447 起按 pointType 激活集裁剪——只保留激活 FP 臂行（纯函数产出）+ policy 使用中的
+ * TPA / 活跃度 / 作弊门 / BP 塞单门行（各带 hit/activated/blocked 与 source/group）；
+ * 趋势值门已移除；类型直通（FP skip 无 active 臂）时无 FP 行。
  */
-function buildGateLayerRows({ fp, activation, tpa, af, cheat, bp, prep, passLevels, trendFactors }) {
-  const { buildTrendValueGates } = require('../../market-analysis/factor-pre-buy-check');
+function buildGateLayerRows({ fp, activation, tpa, af, cheat, bp, prep, passLevels }) {
   const { buildTpaGateRow } = require('../../market-analysis/tpa-gate');
   const p = normPrep(prep);
   const prepOk = p.ok === true;
-  const rows = Array.isArray(fp && fp.gates) ? fp.gates.map((r) => ({ ...r })) : [];
-  if (!rows.some((r) => r.group === 'trend') && trendFactors) rows.unshift(...buildTrendValueGates(trendFactors));
-  // T253b：armed 模式（skip+factorCheckArmActivate 非空）不去激活——门行三元组
-  // 已由纯函数按 allow 收口（显式激活臂 activated/blocked 照实、其余恒 false）
-  if (activation.fp === 'skip' && activation.fpActiveArms.length === 0) {
-    for (const r of rows) { if (r.group === 'fp') { r.activated = false; r.blocked = false; } }
-  }
-  // TPA 持仓门行（FP 之后、AF 之前；lazy：fp 拒/直通时 tpa=null → 行值 null 展示）
-  rows.push(buildTpaGateRow(activation.tpa, tpa));
-  rows.push(afGateRow(activation, prepOk ? af : null, p));
-  rows.push(cheatGateRow(activation, isAfSkipCheat(af) && activation.af !== 'pass', cheat));
-  rows.push(stuffingGateRow(activation, prepOk, prepOk ? bp : null, p));
+  // T447：只保留本 pointType 激活的门行（未激活 FP 臂不算不展示；趋势值门已移除）
+  const fpUsed = gateUsage(activation).fp;
+  const rows = fpUsed && Array.isArray(fp && fp.gates)
+    ? fp.gates.filter((r) => r && r.activated === true).map((r) => ({ ...r }))
+    : [];
+  // 只有 policy 使用的门才生成门行：TPA 仅 tpaCheck=active；AF 仅 actFront≠pass；
+  // 作弊门仅 cheatCheck≠skip；塞单门仅 buyPoint≠skip
+  if (activation.tpa === 'active') rows.push(buildTpaGateRow(activation.tpa, tpa));
+  if (activation.af !== 'pass') rows.push(afGateRow(activation, prepOk ? af : null, p));
+  if (activation.cheat !== 'skip') rows.push(cheatGateRow(activation, isAfSkipCheat(af) && activation.af !== 'pass', cheat));
+  if (activation.bp !== 'skip') rows.push(stuffingGateRow(activation, prepOk, prepOk ? bp : null, p));
   return rows;
 }
 
@@ -488,6 +509,6 @@ function buildGateLayerSection({ activation, prep, rows, primary, pass, pointTyp
 
 module.exports = {
   GATE_LAYER_VERSION, GATE_CHAIN, AF_REJECT_PATHS, AF_SKIP_CHEAT_PATHS, DEFAULT_BP_PASS_LEVELS,
-  resolveGateActivation, cheatGateInfo, gateLayerBpPlan, fpEffectivePass, decideGateLayer,
+  resolveGateActivation, gateUsage, cheatGateInfo, gateLayerBpPlan, fpEffectivePass, decideGateLayer,
   buildGateLayerRows, summarizeGateLayer, buildGateLayerSection, stuffingEqWallets,
 };

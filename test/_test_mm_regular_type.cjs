@@ -342,7 +342,7 @@ check('C3c ★T384：同块成对买入占比过高臂已停用（休眠留档�
     const tf = { tradesNetBuyRatioLongWin: 90, currentVsLaunchPct: 150, notoriousWalletCircPct: 0, maxBlockBuyBnb: 1, dumpingBuyerLastSellSec: 500, bundle2WalletBnbSharePct: 95.45 };
     const hit = decideReal(NEW_ID, tf);
     assert.deepStrictEqual([hit.dec.pass, hit.dec.primary], [true, null], 'T384 停用后普通做市币不再被本臂拦');
-    assert.deepStrictEqual(triple(hit.dec.sections.factorCheck, FIFTH), [true, false, false], '本臂仍算（门行在场）、未激活、不拦');
+    assert.ok(!hit.dec.sections.factorCheck.gates.some((r) => r.id === FIFTH), 'T447 未激活臂不计算不落门行（只出现在未裁剪直调 FP 门行）');
     assert.deepStrictEqual(R.POINT_TYPES.filter((t) => ((t.policy && t.policy.factorCheckArmActivate) || []).includes(FIFTH)).map((t) => t.id), [], '全注册表无激活方');
     const steady = R.POINT_TYPES.find((t) => t.id === 'steady_trend_climb').policy;
     const fp = FP.evaluateFactorPreBuy(cleanSnapshot(), { trendFactors: tf, armAllow: steady.factorCheckArmActivate });
@@ -394,7 +394,7 @@ check('C5 ★替换式 armed：常规臂命中也只展示不拦（激活臂不�
     const tf = { tradesNetBuyRatioLongWin: 90, currentVsLaunchPct: 150, notoriousWalletCircPct: 0 };
     const armed = decideReal(NEW_ID, tf, snap);
     assert.deepStrictEqual([armed.dec.pass, armed.dec.primary], [true, null], 'armed 模式只拦激活臂');
-    assert.deepStrictEqual(triple(armed.dec.sections.factorCheck, 'fam_holding'), [true, false, false], '常规臂 fam_holding：命中·未激活·不拦');
+    assert.ok(!armed.dec.sections.factorCheck.gates.some((r) => r.id === 'fam_holding'), 'T447 常规臂不在 armed allow → 不计算不落门行');
     const regular = FP.evaluateFactorPreBuy(snap, { trendFactors: tf });
     assert.deepStrictEqual([regular.pass, regular.reason], [false, 'fam_holding_thin'], '对照：常规臂链下同一张快照被拦');
     assert.deepStrictEqual(triple(regular, 'fam_holding'), [true, true, true], '常规臂链下同一门行：命中·激活·拦');
@@ -404,8 +404,8 @@ check('C6 强势做市币 policy（T372 撤回后）：armed 激活 mm_micro_bun
     assert.deepStrictEqual([act.fp, act.fpActiveArms], ['skip', ['mm_micro_bundle_streak', 'mm_first_block_small_bundle', 'mm_uniform_buy_amount', 'mm_dev_partial_sell', 'mm_thin_main_blocks', 'mm_small_bundle_share_high']]);
     const hit = decideReal(OLD_ID, { blkNetBuyRatioPct: -20, currentVsLaunchPct: 150, notoriousWalletCircPct: 15, notoriousWalletSupplyPct: 10, maxBlockBuyBnb: 3.2, dumpingBuyerMaxBuyBnb: 1.6, dumpingBuyerLastSellSec: 3, bundle2WalletBnbSharePct: 95.45, tradedBlkChg10Pct: 124.46, riseConcentrationPct: 100 });
     assert.deepStrictEqual([hit.dec.pass, hit.dec.primary], [true, null]);
-    for (const arm of SEVEN_ARMS) assert.deepStrictEqual(triple(hit.dec.sections.factorCheck, arm), [true, false, false], arm);
-    assert.deepStrictEqual(triple(hit.dec.sections.factorCheck, EIGHTH), [false, false, false], EIGHTH);
+    for (const arm of [...SEVEN_ARMS, EIGHTH]) assert.ok(!hit.dec.sections.factorCheck.gates.some((r) => r.id === arm), `T447 未激活臂 ${arm} 不落门行`);
+    assert.ok(hit.dec.sections.factorCheck.gates.every((r) => r.activated === true), '裁剪后门行全为激活门');
     assert.strictEqual(hit.dec.sections.factorCheck.pass, true);
 });
 check('C7 ★激活面：十条旧做市门臂的激活方为普通做市币 + 早买待确认（T429 新两类型保护臂另激活卖压/巨大购买块/大单钱包已出货三臂）；T325 多钱包捆绑臂仅普通做市币一类', () => {
