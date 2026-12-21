@@ -41,7 +41,7 @@ const leg = (id) => PACK.sellLegs.find((l) => l.id === id);
 
 console.log('A. 版本 + 做市买入类型清单（T440 当前在役做市系 6 类）');
 {
-    ok(R.POINT_TYPE_VERSION === 'PT291' && SPTR.SELL_POINT_TYPE_VERSION === 'SPT8', 'A1 版本 PT291 / SPT8');
+    ok(R.POINT_TYPE_VERSION === 'PT292' && SPTR.SELL_POINT_TYPE_VERSION === 'SPT8', 'A1 版本 PT292 / SPT8');
     ok(JSON.stringify([...MM.MARKET_MAKER_BUY_TYPES]) === JSON.stringify(EXPECTED_TYPES) && Object.isFrozen(MM.MARKET_MAKER_BUY_TYPES),
         'A2 清单 = 当前在役做市系 6 类（注册表顺序）：rhythm / mm_early_organic_momentum / high_momentum_cool_turnover / regular / mm_early_confirm / late_pit');
     ok(EXPECTED_TYPES.every((t) => MM.isMarketMakerBuyType(t)) && MM.isMarketMakerBuyType('market_maker_low_pit') === false
