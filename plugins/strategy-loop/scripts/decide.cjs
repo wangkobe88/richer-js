@@ -71,50 +71,80 @@ function evaluateProposal(proposal, policy) {
   const volumeDropPct = num(ab.volumeDropPct) ?? num(overall.volumeDropPct);
 
   add('delta_roi_available', deltaRoiPt !== null, `deltaRoiPt=${deltaRoiPt}`);
-  add('delta_roi_positive', deltaRoiPt !== null && deltaRoiPt >= (num(p.minDeltaRoiPt) ?? 0), `deltaRoiPt=${deltaRoiPt} 门槛=${p.minDeltaRoiPt ?? 0}`);
   add('treatment_roi_floor', treatmentRoiPct === null || treatmentRoiPct >= (num(p.minTreatmentRoiPct) ?? 0),
     `treatmentRoiPct=${treatmentRoiPct} 门槛=${p.minTreatmentRoiPct ?? 0}`);
-  add('delta_winrate_non_negative', deltaWinRatePt === null || deltaWinRatePt >= 0, `deltaWinRatePt=${deltaWinRatePt}`);
 
   const windows = Array.isArray(ab.windows) ? ab.windows : [];
-  const improved = windows.filter((w) => {
+  const deltaOf = (w) => {
     const c = num(w && w.control && w.control.roiPct);
     const t = num(w && w.treatment && w.treatment.roiPct);
-    return c !== null && t !== null && t > c;
+    return c !== null && t !== null ? t - c : null;
+  };
+  const improved = windows.filter((w) => {
+    const d = deltaOf(w);
+    return d !== null && d > 0;
   }).length;
   const maxDrop = windows.reduce((mx, w) => {
-    const c = num(w && w.control && w.control.roiPct);
-    const t = num(w && w.treatment && w.treatment.roiPct);
-    if (c === null || t === null) return mx;
-    return Math.max(mx, c - t);
+    const d = deltaOf(w);
+    return d === null ? mx : Math.max(mx, -d);
   }, 0);
-  const minWindowsImproved = num(p.minWindowsImproved) ?? 4;
-  add('windows_improved', windows.length > 0 && improved >= minWindowsImproved,
-    `improved=${improved}/${windows.length} 门槛=${minWindowsImproved}`);
-  add('no_window_collapse', windows.length > 0 && maxDrop <= (num(p.maxWindowRoiDropPt) ?? 3),
-    `maxWindowRoiDropPt=${maxDrop.toFixed(2)} 门槛=${p.maxWindowRoiDropPt ?? 3}`);
 
-  // 近期窗口优先（w0/w1）：近期窗口退化即使整体为正也不自动落定
+  // 近窗核心优先（2026-12-21 用户强调）：近期窗口 w0/w1（可配 recentWindowKeys）的胜率/ROI/交易次数
+  // 是主判据；允许为了近窗效果一定程度折损远窗，但远窗须满足「不要太差」护栏。
   const recentKeys = Array.isArray(p.recentWindowKeys) && p.recentWindowKeys.length ? p.recentWindowKeys : ['w0', 'w1'];
   const recentWs = windows.filter((w) => w && recentKeys.includes(w.key));
+  const farWs = windows.filter((w) => w && !recentKeys.includes(w.key));
   if (recentWs.length > 0) {
     const recentImproved = recentWs.filter((w) => {
-      const c = num(w && w.control && w.control.roiPct);
-      const t = num(w && w.treatment && w.treatment.roiPct);
-      return c !== null && t !== null && t > c;
+      const d = deltaOf(w);
+      return d !== null && d > 0;
     }).length;
     const recentMaxDrop = recentWs.reduce((mx, w) => {
-      const c = num(w && w.control && w.control.roiPct);
-      const t = num(w && w.treatment && w.treatment.roiPct);
-      if (c === null || t === null) return mx;
-      return Math.max(mx, c - t);
+      const d = deltaOf(w);
+      return d === null ? mx : Math.max(mx, -d);
     }, 0);
+    const recentDeltas = recentWs.map(deltaOf).filter((x) => x !== null);
+    const recentAvgDelta = recentDeltas.length
+      ? recentDeltas.reduce((s, x) => s + x, 0) / recentDeltas.length
+      : null;
+    const recentDeltaRoiPt = num(ab.recent && ab.recent.deltaRoiPt) ?? recentAvgDelta;
     const minRecentImproved = num(p.minRecentWindowsImproved) ?? 2;
     const maxRecentDrop = num(p.maxRecentWindowRoiDropPt) ?? 1.5;
+    const minRecentDelta = num(p.minRecentDeltaRoiPt) ?? 1;
+    add('recent_delta_roi_positive', recentDeltaRoiPt !== null && recentDeltaRoiPt >= minRecentDelta,
+      `recent deltaRoiPt=${recentDeltaRoiPt === null ? null : +recentDeltaRoiPt.toFixed(2)} 门槛=${minRecentDelta}`);
     add('recent_windows_improved', recentImproved >= minRecentImproved,
       `recent(${recentKeys.join('/')}) improved=${recentImproved}/${recentWs.length} 门槛=${minRecentImproved}`);
     add('recent_no_collapse', recentMaxDrop <= maxRecentDrop,
       `recent maxWindowRoiDropPt=${recentMaxDrop.toFixed(2)} 门槛=${maxRecentDrop}`);
+    const recentWinRateDelta = num(ab.recent && ab.recent.deltaWinRatePt);
+    if (recentWinRateDelta !== null) {
+      add('recent_delta_winrate_non_negative', recentWinRateDelta >= 0,
+        `recent deltaWinRatePt=${recentWinRateDelta}`);
+    }
+    if (farWs.length > 0) {
+      const farMaxDrop = farWs.reduce((mx, w) => {
+        const d = deltaOf(w);
+        return d === null ? mx : Math.max(mx, -d);
+      }, 0);
+      const farDeltas = farWs.map(deltaOf).filter((x) => x !== null);
+      const farAvgDelta = farDeltas.length ? farDeltas.reduce((s, x) => s + x, 0) / farDeltas.length : null;
+      const maxFarDrop = num(p.maxFarWindowRoiDropPt) ?? 6;
+      const minFarAvgDelta = num(p.minFarWindowAvgDeltaRoiPt) ?? -4;
+      add('far_no_collapse', farMaxDrop <= maxFarDrop,
+        `far maxWindowRoiDropPt=${farMaxDrop.toFixed(2)} 门槛=${maxFarDrop}`);
+      add('far_avg_not_too_bad', farAvgDelta === null || farAvgDelta >= minFarAvgDelta,
+        `far avgDeltaRoiPt=${farAvgDelta === null ? null : +farAvgDelta.toFixed(2)} 门槛=${minFarAvgDelta}`);
+    }
+  } else {
+    // 无近期窗口键（兼容旧口径）：保留全窗门槛
+    add('delta_roi_positive', deltaRoiPt !== null && deltaRoiPt >= (num(p.minDeltaRoiPt) ?? 0), `deltaRoiPt=${deltaRoiPt} 门槛=${p.minDeltaRoiPt ?? 0}`);
+    add('delta_winrate_non_negative', deltaWinRatePt === null || deltaWinRatePt >= 0, `deltaWinRatePt=${deltaWinRatePt}`);
+    const minWindowsImproved = num(p.minWindowsImproved) ?? 4;
+    add('windows_improved', windows.length > 0 && improved >= minWindowsImproved,
+      `improved=${improved}/${windows.length} 门槛=${minWindowsImproved}`);
+    add('no_window_collapse', windows.length > 0 && maxDrop <= (num(p.maxWindowRoiDropPt) ?? 3),
+      `maxWindowRoiDropPt=${maxDrop.toFixed(2)} 门槛=${p.maxWindowRoiDropPt ?? 3}`);
   }
 
   const top5Miss = num(ab.top5Miss) ?? 0;
@@ -127,7 +157,7 @@ function evaluateProposal(proposal, policy) {
       `volumeDropPct=${volumeDropPct} 门槛=${p.maxVolumeDropPct ?? 50}`);
   }
 
-  const hardRejectNames = ['integrity_zero', 'delta_roi_positive', 'windows_improved', 'recent_windows_improved', 'recent_no_collapse'];
+  const hardRejectNames = ['integrity_zero', 'delta_roi_positive', 'windows_improved', 'recent_delta_roi_positive', 'recent_windows_improved', 'recent_no_collapse', 'far_no_collapse', 'far_avg_not_too_bad'];
   const failedHard = checks.filter((c) => !c.pass && hardRejectNames.includes(c.name));
   // integrity 不过或缺 A/B 或明显不达标 → 不采纳；其余取舍类失败 → 交用户裁定
   if (!integrityOk && p.requireIntegrityZeros !== false) {

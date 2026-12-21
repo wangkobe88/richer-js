@@ -50,7 +50,7 @@ argument-hint: "[--mode propose|interactive|auto] [--entry both|backtest|golden-
 **近窗核心优先（2026-12-21 用户强调，全程生效）**：近期窗口 `w0/w1`（w0 最高优先，配置 `team.recentWindows`）的胜率、收益率（ROI）与交易次数是迭代任务的核心主目标；全窗合计与 `w2~w4` 远窗只作稳健性背景。**允许为了近窗效果提升而一定程度折损远窗**（远窗回落作风险披露，不单独一票否决），但不得用远窗/全窗收益掩盖近窗退化或交易次数萎缩：
 - 分析：`weakPointTypes` 近期样本 ≥ `weakPointType.minRecentRounds` 不佳即纳入；候选排序以 `recent.deltaRoiPt` 加权（×2）；所有候选 `staticEvidence` 必须列 `recent` 段（w0/w1 的 DROP/KEEP/baseline/ΔROI）。
 - 审查：skeptic 发现 w0/w1 退化标 `recent_window_regression` → 不得 `approve_for_ab` / `approve_land`（除非用户裁定并留痕）。
-- A/B 与决策：`ab.json` 的 `recent` 段为主表头；`autoDecision` 要求近期改善窗数 ≥ `minRecentWindowsImproved`（缺省 2）且近期单窗回落 ≤ `maxRecentWindowRoiDropPt`（缺省 1.5pt）。
+- A/B 与决策：`ab.json` 的 `recent` 段为主表头；`autoDecision` 近窗主护栏 `minRecentDeltaRoiPt=1` / `minRecentWindowsImproved=2` / `maxRecentWindowRoiDropPt=1.5`；近窗强可远窗弱，远窗“不要太差”护栏 `maxFarWindowRoiDropPt=6`（单远窗最大回落）/ `minFarWindowAvgDeltaRoiPt=-4`（远窗平均 ΔROI），超线才 reject。
 - 汇报：先列 w0/w1 再列总体与旧窗；近期整体负/异常时先做 market-regime 归因再下策略结论。
 
 ### 0.1b Agent 间交互与自治 A/B 循环（v0.2.13，2026-12-20 用户要求：Agent 自己开启 A/B → 汇总给 Lead → 持续迭代到最终结论）

@@ -175,7 +175,7 @@ $BUS status --run-dir "$RUN_DIR"
 - `analysis.json`：`weakPointTypes` 含 `recent`（n/winRatePct/roiPct/pnlBnb）与 `recentWeak`，近期样本 ≥ `weakPointType.minRecentRounds`（缺省 6）不佳即触发分析；候选 `factorScan.perType[*].candidates[*].recent` 含 `{windowKeys, nRounds, baseline, drop, keep, deltaRoiPt, dropN, keepN, windowsDropNegative}`，且 `score` 对 `recent.deltaRoiPt` 加权 ×2。
 - 候选 `staticEvidence` 必须附 `recent` 段（近期 DROP/KEEP/baseline/deltaRoiPt；缺近期样本须注明）。
 - `ab.json` 增加 `recent` 段：`{windowKeys, control:{n,wins,winRatePct,roiPct,pnlBnb,costBnb}, treatment:{...}, deltaRoiPt, deltaWinRatePt, improvedWindows, windowsTotal, maxWindowRoiDropPt, windows}`；**recent 主表头必须含 n/交易次数、胜率、ROI 与逐窗 w0/w1**；远窗（w2~w4）回落披露为风险，不单独否决。
-- `autoDecision` 新增：`recentWindowKeys`（缺省 w0/w1）、`minRecentWindowsImproved`（缺省 2）、`maxRecentWindowRoiDropPt`（缺省 1.5）；近期改善不达标或近期单窗回落超线 → 自动 `reject`。
+- `autoDecision`：`recentWindowKeys`（缺省 w0/w1）、`minRecentDeltaRoiPt`（缺省 1）、`minRecentWindowsImproved`（缺省 2）、`maxRecentWindowRoiDropPt`（缺省 1.5）；近窗不达标或近期单窗回落超线 → 自动 `reject`。近窗强时允许远窗弱，但远窗受“不要太差”护栏：`maxFarWindowRoiDropPt`（缺省 6）单远窗最大 ROI 回落、`minFarWindowAvgDeltaRoiPt`（缺省 −4）远窗平均 ΔROI；超线才 `reject`；旧全窗 `minDeltaRoiPt/minWindowsImproved/maxWindowRoiDropPt` 仅无近期窗口键时兜底。
 - skeptic 额外 flag：`recent_window_regression`（近期窗口退化）、`recent_thin_sample`（近期样本不足以下结论）。
 
 ## 改进点闭环与最终结论台账（improvement-points）

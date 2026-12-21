@@ -246,7 +246,7 @@ node plugins/strategy-loop/scripts/decide.cjs \
 
 `hold_for_user` 只写报告，不落定；`reject` 记录理由并确保候选改动不生效（若改了代码，提交回退或保持臂未激活/未部署，并在报告注明）。
 
-**近窗核心优先闸门**（`decide.cjs` 内置）：`recentWindowKeys` 内窗口 ROI 改善数 ≥ `minRecentWindowsImproved`（缺省 2）且近期单窗回落 ≤ `maxRecentWindowRoiDropPt`（缺省 1.5pt），否则 `reject`；报告须列 `recent` 聚合（n/交易次数、胜率、ROI）与近期逐窗，先于 overall；远窗回落作为风险披露，不单独一票否决。
+**近窗核心优先闸门**（`decide.cjs` 内置）：近窗主护栏 `recent.deltaRoiPt ≥ minRecentDeltaRoiPt`（缺省 1）、`recentWindowKeys` 内 ROI 改善数 ≥ `minRecentWindowsImproved`（缺省 2）、近期单窗回落 ≤ `maxRecentWindowRoiDropPt`（缺省 1.5pt），任一不达标 `reject`；近窗强允许远窗弱，但远窗须过“不要太差”护栏：单远窗 ROI 回落 ≤ `maxFarWindowRoiDropPt`（缺省 6pt）且远窗平均 ΔROI ≥ `minFarWindowAvgDeltaRoiPt`（缺省 −4pt），超线 `reject`。报告须列 `recent` 聚合（n/交易次数、胜率、ROI）与近期逐窗，先于 overall；远窗回落作为风险披露。
 
 ### D2. 落定清单（仅 decision=land 或用户批准）
 

@@ -1,4 +1,4 @@
-# strategy-loop（Claude Code 插件 v0.2.17 · Agent Team 自治交互版）
+# strategy-loop（Claude Code 插件 v0.2.18 · Agent Team 自治交互版）
 
 每日链上策略研究闭环：基于最近 **10 天（5 个连续 48h 窗口）** 跑五窗基线 → 按 pointType 做胜率 / ROI 健康检查（不佳类型自动进入因子过滤分析）→ 结合近期金狗漏买扫描 → 产出策略修改方案 → **Agent 自己开启 A/B、互相交互并把结果汇总给 Lead，持续迭代到最终结论** → 落定（代码 / 注册表 / 策略包 / 台账 / 基线）。
 
@@ -99,7 +99,7 @@ claude --plugin-dir ./plugins/strategy-loop
 - `run.goldenDog`：`{enabled, scanWindows, minGain, excludeCat, deep}`。
 - `autoDecision`：自动落定门槛与开关（`autoPush` / `autoDeployStrategyPack` / `autoRestartLive`）。
 - `team.bossRequests`：Boss 需求承接开关 / owner / 交付物（缺省 `enabled:true, intakeOwner:"loop-lead"`；需求建模文件 `lead/boss-request.json`、`lead/boss-request.md`、`lead/boss-acceptance.md`）。
-- **Lead 目标 / 近窗核心优先**（2026-12-20/21 用户裁定：近窗胜率/ROI/交易次数是迭代核心，可一定程度折损远窗；不得用远窗/全窗掩盖近窗退化）：`team.recentWindows`（缺省 `["w0","w1"]`）与 `autoDecision.recentWindowKeys` 一致——`analyze-windows.cjs` 候选 `recent` 段加权排序 ×2、近期弱类型优先纳入；`compare-ab.cjs` 输出 `recent` 聚合段；`decide.cjs` 要求近期改善窗数 ≥ `minRecentWindowsImproved`（缺省 2）且近期单窗回落 ≤ `maxRecentWindowRoiDropPt`（缺省 1.5pt）；各 agent 与 reporter 均以近期窗口为主表头。
+- **Lead 目标 / 近窗核心优先**（2026-12-20/21 用户裁定：近窗胜率/ROI/交易次数是迭代核心，可一定程度折损远窗；不得用远窗/全窗掩盖近窗退化）：`team.recentWindows`（缺省 `["w0","w1"]`）与 `autoDecision.recentWindowKeys` 一致——`analyze-windows.cjs` 候选 `recent` 段加权排序 ×2、近期弱类型优先纳入；`compare-ab.cjs` 输出 `recent` 聚合段；`decide.cjs` 近窗主护栏：`recent.deltaRoiPt ≥ minRecentDeltaRoiPt`（缺省 1pt）、近期改善窗数 ≥ `minRecentWindowsImproved`（缺省 2）、近期单窗回落 ≤ `maxRecentWindowRoiDropPt`（缺省 1.5pt）；允许近窗强、远窗弱但受远窗护栏约束（单远窗回落 ≤ `maxFarWindowRoiDropPt` 缺省 6pt、远窗平均 ΔROI ≥ `minFarWindowAvgDeltaRoiPt` 缺省 −4pt）；各 agent 与 reporter 均以近期窗口为主表头。
 
 ## 常规分析双轨（v0.2.15，2026-12-21 用户裁定）
 

@@ -101,7 +101,7 @@ check('docs/config: SKILL/契约/配置/plugin.json 接线一致', () => {
   assert.strictEqual(cfg.team.liveOps.autoExecute, false);
   assert.strictEqual(cfg.autoDecision.autoRestartLive, false);
   const pj = JSON.parse(fs.readFileSync(path.join(PLUGIN, '.claude-plugin/plugin.json'), 'utf8'));
-  assert.strictEqual(pj.version, '0.2.17');
+  assert.strictEqual(pj.version, '0.2.18');
   assert.ok(cfg.run.abRoundsPerRun && cfg.run.abRoundsPerRun.min === 3 && cfg.run.abRoundsPerRun.max === 5, '每轮 3-5 个 A/B');
   assert.strictEqual(cfg.run.stateDir, 'strategy-loop-runs');
   assert.ok(cfg.team.lead && cfg.team.lead.enabled === true && cfg.team.lead.wakeAgents === true);
@@ -486,6 +486,9 @@ check('recent-priority: 配置 / 文档 / agent 均接入近期窗口优先', ()
   assert.deepStrictEqual(cfg.autoDecision.recentWindowKeys, ['w0', 'w1']);
   assert.strictEqual(cfg.autoDecision.minRecentWindowsImproved, 2);
   assert.strictEqual(cfg.autoDecision.maxRecentWindowRoiDropPt, 1.5);
+  assert.strictEqual(cfg.autoDecision.minRecentDeltaRoiPt, 1);
+  assert.strictEqual(cfg.autoDecision.maxFarWindowRoiDropPt, 6);
+  assert.strictEqual(cfg.autoDecision.minFarWindowAvgDeltaRoiPt, -4);
   const skill = fs.readFileSync(path.join(PLUGIN, 'skills/daily/SKILL.md'), 'utf8');
   const contracts = fs.readFileSync(path.join(PLUGIN, 'skills/daily/references/agent-contracts.md'), 'utf8');
   assert.ok(skill.includes('近期窗口优先'));
@@ -620,6 +623,55 @@ check('recent-priority: decide 近期窗口不达标自动 reject（含用户可
   ]);
   const r3 = decide.evaluateProposal(p3, policy);
   assert.strictEqual(r3.decision, 'land');
+});
+
+check('recent-priority: 近窗强、远窗明显弱但满足护栏 → land；远窗太差 → reject', () => {
+  const mk = (windows, overall = {}) => ({
+    type: 'gate_arm',
+    mechanism: '近窗强、远窗弱测试机制：高位派发后缺少承接买盘。',
+    ab: {
+      performed: true,
+      overall: { deltaRoiPt: 0.2, deltaWinRatePt: -0.5, treatmentRoiPct: 16.5, volumeDropPct: 5, ...overall },
+      windows,
+      top5Miss: 0, graduationMiss: 0,
+      integrity: { errorCount: 0, writeFailCount: 0, gateExceptionCount: 0, buySignalUnmatched: 0 },
+    },
+  });
+  const policy = { allowedTypes: ['gate_arm'], minTreatmentRoiPct: 15, maxTop5Miss: 0, maxGraduationMiss: 0, requireIntegrityZeros: true, maxVolumeDropPct: 50, requireMechanism: true };
+  // 近窗 w0+5pt/w1+4pt；远窗 w2−4pt/w3−4pt/w4−3pt（明显弱但 maxDrop 4≤6、avg −3.67≥−4）→ land
+  const nearStrongFarWeak = mk([
+    { key: 'w0', control: { roiPct: 5 }, treatment: { roiPct: 10 } },
+    { key: 'w1', control: { roiPct: 5 }, treatment: { roiPct: 9 } },
+    { key: 'w2', control: { roiPct: 10 }, treatment: { roiPct: 6 } },
+    { key: 'w3', control: { roiPct: 10 }, treatment: { roiPct: 6 } },
+    { key: 'w4', control: { roiPct: 10 }, treatment: { roiPct: 7 } },
+  ]);
+  const r1 = decide.evaluateProposal(nearStrongFarWeak, policy);
+  assert.strictEqual(r1.decision, 'land', JSON.stringify(r1));
+  assert.ok(r1.checks.some((c) => c.name === 'far_no_collapse' && c.pass === true));
+  assert.ok(r1.checks.some((c) => c.name === 'far_avg_not_too_bad' && c.pass === true));
+  // 单远窗回落 7pt > 6 → reject
+  const farCollapse = mk([
+    { key: 'w0', control: { roiPct: 5 }, treatment: { roiPct: 10 } },
+    { key: 'w1', control: { roiPct: 5 }, treatment: { roiPct: 9 } },
+    { key: 'w2', control: { roiPct: 10 }, treatment: { roiPct: 3 } },
+    { key: 'w3', control: { roiPct: 10 }, treatment: { roiPct: 6 } },
+    { key: 'w4', control: { roiPct: 10 }, treatment: { roiPct: 5 } },
+  ]);
+  const r2 = decide.evaluateProposal(farCollapse, policy);
+  assert.strictEqual(r2.decision, 'reject');
+  assert.ok(r2.checks.some((c) => c.name === 'far_no_collapse' && c.pass === false));
+  // maxDrop 5≤6 但远窗平均 −4.67 < −4 → reject
+  const farAvgBad = mk([
+    { key: 'w0', control: { roiPct: 5 }, treatment: { roiPct: 10 } },
+    { key: 'w1', control: { roiPct: 5 }, treatment: { roiPct: 9 } },
+    { key: 'w2', control: { roiPct: 10 }, treatment: { roiPct: 5 } },
+    { key: 'w3', control: { roiPct: 10 }, treatment: { roiPct: 6 } },
+    { key: 'w4', control: { roiPct: 10 }, treatment: { roiPct: 5 } },
+  ]);
+  const r3 = decide.evaluateProposal(farAvgBad, policy);
+  assert.strictEqual(r3.decision, 'reject');
+  assert.ok(r3.checks.some((c) => c.name === 'far_avg_not_too_bad' && c.pass === false));
 });
 
 check('recent-priority: analyze-sell 输出 recent / byWindow 与自定义近期键', () => {
