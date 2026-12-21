@@ -51,14 +51,14 @@ console.log('\nA. 老门清理回归（28 门不在 GATE_ARM_CODES / 新信号�
     'armDumpNoAbsorption', 'armDumpPairLowAbsorption', 'armBurstBundledWave', 'armBurstWeakWave',
     'armLifecycleBurstResidual', 'armLifecycleSellResidual', 'armLaunchSquad', 'armBigBuyDefer',
     'armHolderScatter', 'armEvenSplitCrew', 'armTailDipKnife', 'tailDipOrganicExempt'];
-  check('A1 28 个已删门不在 GATE_ARM_CODES，键数 = 78 + 8 + 2 + 1 = 89', () => {
+  check('A1 28 个已删门不在 GATE_ARM_CODES，键数 = 78 + 8 + 2 + 1 + 1 = 90', () => {
     for (const id of RETIRED_GATES) assert.strictEqual(M.GATE_ARM_CODES[id], undefined, id);
-    assert.strictEqual(Object.keys(M.GATE_ARM_CODES).length, 89);
+    assert.strictEqual(Object.keys(M.GATE_ARM_CODES).length, 90);
   });
-  check('A2 新信号 gates 输出不含已删 28 门，总数 89 且与 GATE_ARM_CODES 键集一致', () => {
+  check('A2 新信号 gates 输出不含已删 28 门，总数 90 且与 GATE_ARM_CODES 键集一致', () => {
     const r = M.evaluateFactorPreBuy(baseSnap());
     const ids = r.gates.map((g) => g.id);
-    assert.strictEqual(ids.length, 89);
+    assert.strictEqual(ids.length, 90);
     for (const id of RETIRED_GATES) assert.ok(!ids.includes(id), `gate 仍输出 ${id}`);
     assert.deepStrictEqual([...ids].sort(), Object.keys(M.GATE_ARM_CODES).sort());
     assert.ok(r.gates.every((g) => g.category && typeof g.source === 'string' && g.group));
@@ -174,7 +174,7 @@ console.log('\nC. 显式激活臂 armed 语义 + pruneInactiveArms');
       armAllow: ['high_hold_peak_dry'], pruneInactiveArms: true,
       trendFactors: { postPeakLiqPct: 1, athVsLaunchPct: 200, relTrades60s: 5 },
     });
-    assert.strictEqual(r.gates.length, 100);
+    assert.strictEqual(r.gates.length, 101);
     assert.strictEqual(rowOf(r, 'wash_wallet').hit, false);
     assert.strictEqual(rowOf(r, 'high_hold_peak_dry').activated, true);
     assert.strictEqual(rowOf(r, 'high_hold_peak_dry').hit, true);
@@ -211,7 +211,7 @@ console.log('\nD. 趋势值门 / 版本 / filterArmsByClass');
     assert.strictEqual(M.evaluateFactorPreBuy(baseSnap()).gates.filter((g) => g.category === 'trend').length, 0);
   });
   check('D2 版本常量 = 当前 FP 版本', () => {
-    assert.strictEqual(M.FACTOR_PREBUY_VERSION, 'FP150');
+    assert.strictEqual(M.FACTOR_PREBUY_VERSION, 'FP151');
   });
   check('D3 filterArmsByClass：allow 替换式只留 allow；exempt 可撤；cheatOnly 只留作弊类（现为空集）', () => {
     assert.deepStrictEqual(M.filterArmsByClass({ arms: ['a', 'b'] }, null, null, ['b']), { arms: ['b'], reason: 'b' });
