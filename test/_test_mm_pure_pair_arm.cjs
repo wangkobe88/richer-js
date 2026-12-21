@@ -404,7 +404,7 @@ check('C4 与做市四门同清单：链序=卖压门 → 臭名门 → 巨大�
 });
 check('C5 ★T384：注册表真 policy 已停用本臂（普通做市币激活清单不含本臂；resolveGateActivation 原样进 fpActiveArms）', () => {
   const mm = R.POINT_TYPES.find((t) => t.id === 'market_maker_regular_pit');
-  assert.strictEqual(R.POINT_TYPE_VERSION, 'PT286');
+  assert.strictEqual(R.POINT_TYPE_VERSION, 'PT287');
   assert.ok(!mm.policy.factorCheckArmActivate.includes(ARM), 'T384 停用：mm_pure_pair_share 不在普通做市币激活清单');
   assert.ok(mm.policy.factorCheckArmActivate.includes('mm_fast_block_pull') && mm.policy.factorCheckArmActivate.includes('mm_pulse_leg'));
   const act = GL.resolveGateActivation(mm.policy);
@@ -483,7 +483,8 @@ check('E1 成对形状（B1）→ fire 因子表里键=100 → 做市 policy 下
   const fMix = faMix.buildFactorMap('0xc92000000000000000000000000000000007777', T0 + 1000);
   const rMix = FP.evaluateFactorPreBuy(cleanSnapshot(), { trendFactors: { ...fMix, blockLiquidityMedBnb: 0.9, tailBuyBnb6s: 9, top2BlockBuyBnb: 2, firstBlockRiseFromLaunchPct: 10, firstBlockBuyAmountSharePct: 10 }, armAllow: allow });
   assert.deepStrictEqual(triple(rMix, ARM), [false, false, false], 'T384 停用后本臂未激活');
-  assert.strictEqual(rMix.pass, true);
+  assert.strictEqual(rMix.pass, false, 'G1：mm_reg_effective_buyers_thin 激活后该极小合成帧（有效买家少）被新臂拦');
+  assert.strictEqual(rMix.reason, 'mm_reg_effective_buyers_thin');
 });
 
 check('E2 T351 端到端（真 FA）：7 块连续、每块两钱包各 0.3B 成对买（share=100 / 块额 0.6 / 均匀 CV=0 / 中位 0.6 / gap16=100 / 大户数 14）→ 新键全过 → 本臂豁免不拦', () => {

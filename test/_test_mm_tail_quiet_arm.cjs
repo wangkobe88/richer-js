@@ -53,7 +53,7 @@ const viaReg = (policy, tf) => FP.evaluateFactorPreBuy(cleanSnapshot(), { armAll
 console.log('A. 纯函数真值表 + 版本与注册');
 check('A1 版本 FP111 / PT216；常量 0.99 / 5；注册：显式激活臂集末位、门码表末位、门码 [本臂]、类别=活跃度流动性、确认帧补门跳过', () => {
   assert.strictEqual(FP.FACTOR_PREBUY_VERSION, 'FP146');
-  assert.strictEqual(PTR.POINT_TYPE_VERSION, 'PT286');
+  assert.strictEqual(PTR.POINT_TYPE_VERSION, 'PT287');
   assert.strictEqual(FP.MM_TAIL_QUIET_MAX_TAIL_BUY_BNB, 0.99);
   assert.strictEqual(FP.MM_TAIL_QUIET_MIN_PREV_GAP_BLOCKS, 5);
   assert.ok(FP.ACTIVATION_ONLY_ARM_CODES.has(ARM));
@@ -108,12 +108,12 @@ console.log('B. 激活面 / 门层分派 / 链序');
 check('B1 激活面：仅普通做市币（17 条末位本臂，倒数第二 mm_thin_main_blocks）；早买待确认 13 条不含本臂；其余类型一律不激活', () => {
   const on = PTR.POINT_TYPES.filter((t) => ((t.policy || {}).factorCheckArmActivate || []).includes(ARM)).map((t) => t.id);
   assert.deepStrictEqual(on, [MM_ID]);
-  assert.strictEqual(MM_POLICY().length, 24);
-  assert.strictEqual(MM_POLICY()[MM_POLICY().length - 10], ARM);
-  assert.strictEqual(MM_POLICY()[MM_POLICY().length - 11], 'mm_thin_main_blocks');
-  assert.strictEqual(EARLY_POLICY().length, 28);
+  assert.strictEqual(MM_POLICY().length, 25);
+  assert.strictEqual(MM_POLICY()[MM_POLICY().length - 11], ARM);
+  assert.strictEqual(MM_POLICY()[MM_POLICY().length - 12], 'mm_thin_main_blocks');
+  assert.strictEqual(EARLY_POLICY().length, 29);
   assert.ok(!EARLY_POLICY().includes(ARM), '早买待确认不激活（同指标在早买样本上方向相反）');
-  assert.strictEqual(EARLY_POLICY()[EARLY_POLICY().length - 18], 'mm_thin_main_blocks');
+  assert.strictEqual(EARLY_POLICY()[EARLY_POLICY().length - 19], 'mm_thin_main_blocks');
   for (const t of PTR.POINT_TYPES) {
     if (t.id === MM_ID) continue;
     assert.ok(!((t.policy || {}).factorCheckArmActivate || []).includes(ARM), `${t.id} 不应激活`);
@@ -191,11 +191,11 @@ check('C3 接线源码锁：版本行 / 常量 / 臂函数 / 门行 / onlyHits /
   assert.ok(fp.includes("MM_TAIL_QUIET_MAX_TAIL_BUY_BNB, MM_TAIL_QUIET_MIN_PREV_GAP_BLOCKS, armMmTailQuiet,"));
   assert.ok(fp.includes("'mm_famous_heavy', 'mm_tail_quiet', 'mm_low_block_liquidity', 'mm_micro_bundle_streak', 'mm_uniform_buy_amount', 'mm_dev_partial_sell', 'mm_holder_recent4_weak', 'mm_machine_net_buy_heavy']);"));
   const rsrc = fs.readFileSync(path.join(ROOT, 'src', 'market-analysis', 'point-type-router.js'), 'utf8');
-  assert.ok(/const POINT_TYPE_VERSION = 'PT286';/.test(rsrc) && /PT207=2026-12-17 T363 修订/.test(rsrc) && /PT206=2026-12-17 T358 修订/.test(rsrc));
+  assert.ok(/const POINT_TYPE_VERSION = 'PT287';/.test(rsrc) && /PT207=2026-12-17 T363 修订/.test(rsrc) && /PT206=2026-12-17 T358 修订/.test(rsrc));
   assert.ok(/PT201=2026-12-17 T357 修订二/.test(rsrc), '旧版本注记保留');
   assert.strictEqual((rsrc.match(/'mm_tail_quiet'/g) || []).length, 1, '注册表带引号臂码恰 1 处（仅普通做市币清单）');
-  assert.ok(rsrc.includes("'mm_first_block_pump_fade', 'mm_thin_main_blocks', 'mm_tail_quiet', 'mm_low_block_liquidity', 'mm_micro_bundle_streak', 'mm_uniform_buy_amount', 'mm_dev_partial_sell', 'mm_holder_recent4_weak', 'mm_machine_net_buy_heavy', 'mm_reg_blk_net_buy_weak', 'mm_reg_act15s_overheated', 'mm_reg_post_gap_buy_thin'],"));
-  assert.ok(rsrc.includes("'mm_early_high_ath', 'mm_early_low_exact_sell', 'mm_thin_main_blocks', 'mm_micro_bundle_streak', 'mm_uniform_buy_amount', 'mm_dev_partial_sell', 'mm_no_buyer_after_first_wave', 'mm_post_peak_dry', 'mm_first_big_buy_blocks', 'mm_first_big_buy_stale', 'mm_launch_break_big_age', 'mm_holder_recent4_no_growth', 'mm_holder_fast_drawdown_rebound', 'mm_early_real_holders_thin', 'mm_early_wave_crowd', 'mm_early_first_block_pump', 'mm_early_weak_momentum', 'mm_early_never_dipped_floor', 'mm_early_low_block_net_buy', 'mm_early_holders_crowded'],"));
+  assert.ok(rsrc.includes("'mm_first_block_pump_fade', 'mm_thin_main_blocks', 'mm_tail_quiet', 'mm_low_block_liquidity', 'mm_micro_bundle_streak', 'mm_uniform_buy_amount', 'mm_dev_partial_sell', 'mm_holder_recent4_weak', 'mm_machine_net_buy_heavy', 'mm_reg_blk_net_buy_weak', 'mm_reg_act15s_overheated', 'mm_reg_post_gap_buy_thin', 'mm_reg_effective_buyers_thin'],"));
+  assert.ok(rsrc.includes("'mm_early_high_ath', 'mm_early_low_exact_sell', 'mm_thin_main_blocks', 'mm_micro_bundle_streak', 'mm_uniform_buy_amount', 'mm_dev_partial_sell', 'mm_no_buyer_after_first_wave', 'mm_post_peak_dry', 'mm_first_big_buy_blocks', 'mm_first_big_buy_stale', 'mm_launch_break_big_age', 'mm_holder_recent4_no_growth', 'mm_holder_fast_drawdown_rebound', 'mm_early_real_holders_thin', 'mm_early_wave_crowd', 'mm_early_first_block_pump', 'mm_early_weak_momentum', 'mm_early_never_dipped_floor', 'mm_early_low_block_net_buy', 'mm_early_holders_crowded', 'mm_early_post_peak_liq_high'],"));
   const fa = fs.readFileSync(path.join(ROOT, 'src', 'services', 'FourMemeFactorAggregator.js'), 'utf8');
   assert.ok(fa.includes("'tailBuyBnb4s', 'tailBuyBnb6s'"));
   assert.ok(fa.includes('tailBuyBnb4s: activity.tailBuyBnb4s,') && fa.includes('tailBuyBnb6s: activity.tailBuyBnb6s,'));
@@ -250,7 +250,7 @@ check('D1 案源端到端：真 FA 重放 16 笔 tick → fire 帧（now=12:16:0
   assert.strictEqual(tf.blockGapLe1Pct16, 80, '现行判据 tick 级读数卡线（64 项同块 0 间隔稀释）');
   assert.strictEqual(arm(tf).hit, true);
   const r = viaReg(pol(MM_ID), tf);
-  assert.deepStrictEqual([r.pass, r.reason, r.arms], [false, ARM, [ARM, 'mm_low_block_liquidity', 'mm_holder_recent4_weak']]);
+  assert.deepStrictEqual([r.pass, r.reason, r.arms], [false, ARM, [ARM, 'mm_low_block_liquidity', 'mm_holder_recent4_weak', 'mm_reg_effective_buyers_thin']]);
   assert.deepStrictEqual(triple(r), [true, true, true]);
   // 结果与两阶段 defer 喂食一致（恰计一次）
   const faD = feedCase(true);

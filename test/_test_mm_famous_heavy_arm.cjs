@@ -110,7 +110,7 @@ check('A3 探针含既有键 famousBuySharePct（零新增 FA 键）', () => {
 console.log('B. 版本与注册 / 激活面 / 确认帧补门 / 门层分派');
 check('B1 版本 FP114 / PT224；常量 10；注册：显式激活臂集末位、门码末位 [本臂]、门码总数 74、类别=参与结构', () => {
     assert.strictEqual(FP.FACTOR_PREBUY_VERSION, 'FP146');
-    assert.strictEqual(R.POINT_TYPE_VERSION, 'PT286');
+    assert.strictEqual(R.POINT_TYPE_VERSION, 'PT287');
     assert.strictEqual(FP.MM_FAMOUS_HEAVY_MIN_BUY_SHARE_PCT, 12);
     assert.ok(FP.ACTIVATION_ONLY_ARM_CODES.has(ARM));
     assert.strictEqual([...FP.ACTIVATION_ONLY_ARM_CODES].slice(-(48))[0], ARM);
@@ -125,16 +125,16 @@ check('B1 版本 FP114 / PT224；常量 10；注册：显式激活臂集末位�
 check('B2 ★T384 停用：全注册表无任何类型激活本臂（代码留档休眠）；普通做市币 17 条 / 早买确认 12 条均不含本臂', () => {
     const on = R.POINT_TYPES.filter((t) => ((t.policy || {}).factorCheckArmActivate || []).includes(ARM)).map((t) => t.id);
     assert.deepStrictEqual(on, [], 'T384 停用 famous 臂后无激活方');
-    assert.strictEqual(MM_POLICY().length, 24);
+    assert.strictEqual(MM_POLICY().length, 25);
     assert.ok(!MM_POLICY().includes(ARM));
-    assert.strictEqual(EARLY_POLICY().length, 28);
+    assert.strictEqual(EARLY_POLICY().length, 29);
     assert.ok(!EARLY_POLICY().includes(ARM));
-    assert.strictEqual(EARLY_POLICY()[EARLY_POLICY().length - 20], 'mm_early_high_ath');
-    assert.strictEqual(EARLY_POLICY()[EARLY_POLICY().length - 19], 'mm_early_low_exact_sell');
+    assert.strictEqual(EARLY_POLICY()[EARLY_POLICY().length - 21], 'mm_early_high_ath');
+    assert.strictEqual(EARLY_POLICY()[EARLY_POLICY().length - 20], 'mm_early_low_exact_sell');
 });
 check('B3 确认帧补门跳过集合仍留档案：本臂在 CONFIRM_GATE_SKIP_ARM_CODES；strip 后普通/早买 policy 长度不变（本臂已休眠不在清单）', () => {
     assert.deepStrictEqual([...FP.CONFIRM_GATE_SKIP_ARM_CODES], ['mm_multi_wallet_bundle', 'mm_exact_roundtrip', 'mm_big_block_buy', 'mm_first_block_pump_fade', ARM, 'mm_tail_quiet', 'mm_low_block_liquidity', 'mm_micro_bundle_streak', 'mm_uniform_buy_amount', 'mm_dev_partial_sell', 'mm_holder_recent4_weak', 'mm_machine_net_buy_heavy']);
-    for (const [id, wantLen] of [[MM_ID, 13], [EARLY_ID, 25]]) {
+    for (const [id, wantLen] of [[MM_ID, 14], [EARLY_ID, 26]]) {
         const p = pol(id);
         const stripped = FP.stripConfirmGateSkipArms(p);
         assert.strictEqual(stripped.factorCheckArmActivate.length, wantLen, `${id} stripped`);
@@ -226,11 +226,11 @@ check('C3 接线源码锁：版本行 / 常量 / 臂函数 / 门行 / onlyHits /
     assert.ok(fp.includes('MM_FAMOUS_HEAVY_MIN_BUY_SHARE_PCT, armMmFamousHeavy,'));
     assert.ok(fp.includes("const CONFIRM_GATE_SKIP_ARM_CODES = new Set(['mm_multi_wallet_bundle', 'mm_exact_roundtrip', 'mm_big_block_buy', 'mm_first_block_pump_fade', 'mm_famous_heavy', 'mm_tail_quiet', 'mm_low_block_liquidity', 'mm_micro_bundle_streak', 'mm_uniform_buy_amount', 'mm_dev_partial_sell', 'mm_holder_recent4_weak', 'mm_machine_net_buy_heavy']);"));
     const rsrc = fs.readFileSync(path.join(ROOT, 'src', 'market-analysis', 'point-type-router.js'), 'utf8');
-    assert.ok(/const POINT_TYPE_VERSION = 'PT286';/.test(rsrc) && /PT181=2026-12-16 T335/.test(rsrc));
+    assert.ok(/const POINT_TYPE_VERSION = 'PT287';/.test(rsrc) && /PT181=2026-12-16 T335/.test(rsrc));
     assert.strictEqual((rsrc.match(/'mm_famous_heavy'/g) || []).length, 0, 'T384 停用：注册表带引号臂码 0 处（全类型激活清单已删）');
     assert.ok(rsrc.includes("factorCheckArmActivate: ['mm_exact_roundtrip', 'mm_micro_bundle_streak', 'mm_uniform_buy_amount', 'mm_dev_partial_sell', 'mm_recent_block_rise', 'mm_top2_bundle_hold_low'],"), '后段做市激活清单不含本臂');
-    assert.ok(rsrc.includes("'mm_big_block_buy', 'mm_first_block_pump_fade', 'mm_thin_main_blocks', 'mm_tail_quiet', 'mm_low_block_liquidity', 'mm_micro_bundle_streak', 'mm_uniform_buy_amount', 'mm_dev_partial_sell', 'mm_holder_recent4_weak', 'mm_machine_net_buy_heavy', 'mm_reg_blk_net_buy_weak', 'mm_reg_act15s_overheated', 'mm_reg_post_gap_buy_thin'],"));
-    assert.ok(rsrc.includes("'mm_burst_then_dry', 'mm_holder_stall', 'mm_early_high_ath', 'mm_early_low_exact_sell', 'mm_thin_main_blocks', 'mm_micro_bundle_streak', 'mm_uniform_buy_amount', 'mm_dev_partial_sell', 'mm_no_buyer_after_first_wave', 'mm_post_peak_dry', 'mm_first_big_buy_blocks', 'mm_first_big_buy_stale', 'mm_launch_break_big_age', 'mm_holder_recent4_no_growth', 'mm_holder_fast_drawdown_rebound', 'mm_early_real_holders_thin', 'mm_early_wave_crowd', 'mm_early_first_block_pump', 'mm_early_weak_momentum', 'mm_early_never_dipped_floor', 'mm_early_low_block_net_buy', 'mm_early_holders_crowded'],"));
+    assert.ok(rsrc.includes("'mm_big_block_buy', 'mm_first_block_pump_fade', 'mm_thin_main_blocks', 'mm_tail_quiet', 'mm_low_block_liquidity', 'mm_micro_bundle_streak', 'mm_uniform_buy_amount', 'mm_dev_partial_sell', 'mm_holder_recent4_weak', 'mm_machine_net_buy_heavy', 'mm_reg_blk_net_buy_weak', 'mm_reg_act15s_overheated', 'mm_reg_post_gap_buy_thin', 'mm_reg_effective_buyers_thin'],"));
+    assert.ok(rsrc.includes("'mm_burst_then_dry', 'mm_holder_stall', 'mm_early_high_ath', 'mm_early_low_exact_sell', 'mm_thin_main_blocks', 'mm_micro_bundle_streak', 'mm_uniform_buy_amount', 'mm_dev_partial_sell', 'mm_no_buyer_after_first_wave', 'mm_post_peak_dry', 'mm_first_big_buy_blocks', 'mm_first_big_buy_stale', 'mm_launch_break_big_age', 'mm_holder_recent4_no_growth', 'mm_holder_fast_drawdown_rebound', 'mm_early_real_holders_thin', 'mm_early_wave_crowd', 'mm_early_first_block_pump', 'mm_early_weak_momentum', 'mm_early_never_dipped_floor', 'mm_early_low_block_net_buy', 'mm_early_holders_crowded', 'mm_early_post_peak_liq_high'],"));
 });
 check('C4 案源帧回归（赵财神 w48-2 fire 帧）：真实 policy 下 T384 停用后 15.39 只展示不拦；合成激活夹具仍能复现本臂领拒', () => {
     const r = viaReg(pol(MM_ID), { [K]: 15.39, famousLifetimeBuyN: 4, famousLifetimeBuyBnb: 1.2028647880761605, famousHoldSharePct: 18.04 });

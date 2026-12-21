@@ -1,6 +1,6 @@
 #!/usr/bin/env node
 'use strict';
-// loop-20261221-0018Z base-arms 公共对照臂单测（FP146 / PT286）：
+// loop-20261221-0018Z base-arms 公共对照臂单测（FP146 / PT287）：
 //   4 条未激活显式激活臂：
 //     high_hold_net_buy_negative（tradesNetBuyRatioLongWin <= 0）
 //     mm_early_post_peak_liq_high（postPeakLiqPct >= 56.8）
@@ -47,9 +47,9 @@ const ARM_KEY = {
 
 const bad = (tf, k, v) => { const o = { ...tf }; if (v === undefined) delete o[k]; else o[k] = v; return o; };
 
-check('A1 版本 FP146 / PT286；4 臂登记（显式激活/门码/类别/常量/导出）', () => {
+check('A1 版本 FP146 / PT287；4 臂登记（显式激活/门码/类别/常量/导出）', () => {
   assert.strictEqual(FP.FACTOR_PREBUY_VERSION, 'FP146');
-  assert.strictEqual(PTR.POINT_TYPE_VERSION, 'PT286');
+  assert.strictEqual(PTR.POINT_TYPE_VERSION, 'PT287');
   for (const a of ARMS) {
     assert.ok(FP.ACTIVATION_ONLY_ARM_CODES.has(a), a + ' 显式激活');
     assert.deepStrictEqual(FP.GATE_ARM_CODES[a], [a]);
@@ -65,10 +65,19 @@ check('A1 版本 FP146 / PT286；4 臂登记（显式激活/门码/类别/常量
   assert.strictEqual(FP.ACTIVATION_ONLY_ARM_CODES.size, 80);
 });
 
-check('A2 未激活：4 臂未进任何 pointType policy（PT286 策略行为与 FP146 一致）', () => {
+check('A2 G1 激活面：三臂各仅目标类型激活；mm_early_micro_bundle_single 仍未进任何 policy（单变量对照）', () => {
+  const want = {
+    mm_early_post_peak_liq_high: 'mm_early_confirm',
+    high_hold_net_buy_negative: 'high_hold_retail',
+    mm_reg_effective_buyers_thin: 'market_maker_regular_pit',
+  };
+  for (const [a, tid] of Object.entries(want)) {
+    const on = PTR.POINT_TYPES.filter((t) => ((t.policy && t.policy.factorCheckArmActivate) || []).includes(a)).map((t) => t.id);
+    assert.deepStrictEqual(on, [tid], a + ' 仅由 ' + tid + ' 激活');
+  }
   for (const t of PTR.POINT_TYPES) {
     const act = (t.policy && t.policy.factorCheckArmActivate) || [];
-    for (const a of ARMS) assert.ok(!act.includes(a), `${t.id} 不应激活 ${a}`);
+    assert.ok(!act.includes('mm_early_micro_bundle_single'), `${t.id} 不应激活未纳入 G1 的臂`);
   }
 });
 
@@ -201,6 +210,33 @@ check('C2 门行 label / value / line / hit / category（键缺席值如实 —�
   for (const id of ARMS) assert.ok(row(miss, id).value.includes('—'), id + ' 缺键显示 —');
 });
 
+check('C3 G1 三臂经目标类型真 policy 各自拒、拆掉单臂即放行（独立可拆）', () => {
+  const cases = [
+    ['mm_early_confirm', 'mm_early_post_peak_liq_high', { postPeakLiqPct: 56.8 }],
+    ['high_hold_retail', 'high_hold_net_buy_negative', { tradesNetBuyRatioLongWin: 0 }],
+    ['market_maker_regular_pit', 'mm_reg_effective_buyers_thin', { bundledEffBuyers300: 14, buyCount60s: 1 }],
+  ];
+  for (const [tid, arm, tf] of cases) {
+    const t = PTR.POINT_TYPES.find((x) => x.id === tid);
+    const allow = t.policy.factorCheckArmActivate;
+    const r = FP.evaluateFactorPreBuy(clean(), { armAllow: allow, trendFactors: tf });
+    assert.strictEqual(r.pass, false, tid + '/' + arm + ' 应拒');
+    assert.ok(r.arms.includes(arm), tid + ' 命中 ' + arm);
+    assert.deepStrictEqual(triple(r, arm), [true, true, true], tid + '/' + arm + ' 门行三元组');
+    const r2 = FP.evaluateFactorPreBuy(clean(), { armAllow: allow.filter((a) => a !== arm), trendFactors: tf });
+    assert.ok(!(r2.arms || []).includes(arm), tid + '/' + arm + ' 拆掉后不拦');
+    assert.strictEqual(row(r2, arm).hit, true, tid + '/' + arm + ' 门行仍命中');
+    for (const other of PTR.POINT_TYPES) {
+      if (other.id === tid) continue;
+      const acts = (other.policy && other.policy.factorCheckArmActivate) || [];
+      if (!acts.includes(arm)) {
+        const r3 = FP.evaluateFactorPreBuy(clean(), { armAllow: acts, trendFactors: tf });
+        assert.ok(!(r3.arms || []).includes(arm), other.id + ' 不应激活/拦 ' + arm);
+      }
+    }
+  }
+});
+
 check('D1 信号页镜像 / 模板版本 / 源码接线锁', () => {
   const js = fs.readFileSync(path.join(ROOT, 'src/web/static/js/experiment_signals.js'), 'utf8');
   for (const a of ARMS) assert.ok(new RegExp(`${a}:\\s*'${CATS[a]}'`).test(js), 'js 镜像 ' + a);
@@ -217,6 +253,11 @@ check('D1 信号页镜像 / 模板版本 / 源码接线锁', () => {
   assert.ok(fp.includes('MM_EARLY_POST_PEAK_LIQ_HIGH_MIN_PCT, armMmEarlyPostPeakLiqHigh,'));
   assert.ok(fp.includes('MM_EARLY_MICRO_BUNDLE_SINGLE_MIN_STREAK, armMmEarlyMicroBundleSingle,'));
   assert.ok(fp.includes('MM_REG_EFFECTIVE_BUYERS_THIN_MAX, MM_REG_EFFECTIVE_BUYERS_THIN_MIN_BUY_COUNT_60S, armMmRegEffectiveBuyersThin,'));
+  const rsrc = fs.readFileSync(path.join(ROOT, 'src/market-analysis/point-type-router.js'), 'utf8');
+  assert.ok(/const POINT_TYPE_VERSION = 'PT287';/.test(rsrc));
+  assert.ok(rsrc.includes("'mm_early_low_block_net_buy', 'mm_early_holders_crowded', 'mm_early_post_peak_liq_high'],"));
+  assert.ok(rsrc.includes("'high_hold_sell_tick_heavy', 'high_hold_act90_heavy', 'high_hold_anchor_whale_buy', 'high_hold_net_buy_negative'],"));
+  assert.ok(rsrc.includes("'mm_reg_act15s_overheated', 'mm_reg_post_gap_buy_thin', 'mm_reg_effective_buyers_thin'],"));
 });
 
 console.log(`\n_test_loop0018_base_arms: ${pass} passed, ${fail} failed`);

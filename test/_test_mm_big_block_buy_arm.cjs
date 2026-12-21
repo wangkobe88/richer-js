@@ -47,7 +47,7 @@ const viaReg = (policy, tf) => FP.evaluateFactorPreBuy(cleanSnapshot(), { armAll
 console.log('A. 纯函数真值表 + 版本与注册');
 check('A1 版本 FP89 / PT178；常量 1.3；注册：显式激活臂集末位、门码 [本臂]、门码总数 60、类别=点位形态', () => {
   assert.strictEqual(FP.FACTOR_PREBUY_VERSION, 'FP146');
-  assert.strictEqual(PTR.POINT_TYPE_VERSION, 'PT286');
+  assert.strictEqual(PTR.POINT_TYPE_VERSION, 'PT287');
   assert.strictEqual(FP.MM_BIG_BLOCK_BUY_MIN_BNB, 1.35);
   assert.ok(FP.ACTIVATION_ONLY_ARM_CODES.has(ARM));
   assert.deepStrictEqual(FP.GATE_ARM_CODES[ARM], [ARM]);
@@ -82,12 +82,12 @@ console.log('B. 激活面 / 门层分派 / 确认帧补门跳过');
 check('B1 激活面：仅普通做市币一个类型（13 条末位）；早买待确认不激活（10 条）；其余类型一律不激活', () => {
   const on = PTR.POINT_TYPES.filter((t) => ((t.policy || {}).factorCheckArmActivate || []).includes(ARM)).map((t) => t.id);
   assert.deepStrictEqual(on, [MM_ID]);
-  assert.strictEqual(MM_POLICY().length, 24);
-  assert.strictEqual(MM_POLICY()[MM_POLICY().length - 13], ARM);
-  assert.strictEqual(MM_POLICY()[MM_POLICY().length - 12], 'mm_first_block_pump_fade');
+  assert.strictEqual(MM_POLICY().length, 25);
+  assert.strictEqual(MM_POLICY()[MM_POLICY().length - 14], ARM);
+  assert.strictEqual(MM_POLICY()[MM_POLICY().length - 13], 'mm_first_block_pump_fade');
   const early = pol('mm_early_confirm');
   assert.ok(!(early.factorCheckArmActivate || []).includes(ARM));
-  assert.strictEqual(early.factorCheckArmActivate.length, 28);
+  assert.strictEqual(early.factorCheckArmActivate.length, 29);
   for (const t of PTR.POINT_TYPES) {
     if (t.id === MM_ID) continue;
     assert.ok(!((t.policy || {}).factorCheckArmActivate || []).includes(ARM), `${t.id} 不应激活`);
@@ -98,7 +98,7 @@ check('B2 确认帧补门跳过集合含本臂；stripConfirmGateSkipArms 剔除
   const p = pol(MM_ID);
   const stripped = FP.stripConfirmGateSkipArms(p);
   assert.notStrictEqual(stripped, p);
-  assert.strictEqual(stripped.factorCheckArmActivate.length, 13);
+  assert.strictEqual(stripped.factorCheckArmActivate.length, 14);
   assert.ok(!stripped.factorCheckArmActivate.includes(ARM));
   assert.ok(p.factorCheckArmActivate.includes(ARM), '原 policy 不被原地修改');
 });
@@ -170,9 +170,9 @@ check('C3 接线源码锁：版本行 / 常量 / 臂函数 / 门行 / onlyHits /
   assert.ok(fp.includes('MM_BIG_BLOCK_BUY_MIN_BNB, armMmBigBlockBuy,'));
   assert.ok(fp.includes("const CONFIRM_GATE_SKIP_ARM_CODES = new Set(['mm_multi_wallet_bundle', 'mm_exact_roundtrip', 'mm_big_block_buy', 'mm_first_block_pump_fade', 'mm_famous_heavy', 'mm_tail_quiet', 'mm_low_block_liquidity', 'mm_micro_bundle_streak', 'mm_uniform_buy_amount', 'mm_dev_partial_sell', 'mm_holder_recent4_weak', 'mm_machine_net_buy_heavy']);"));
   const rsrc = fs.readFileSync(path.join(ROOT, 'src', 'market-analysis', 'point-type-router.js'), 'utf8');
-  assert.ok(/const POINT_TYPE_VERSION = 'PT286';/.test(rsrc) && /PT178=2026-12-16 T329/.test(rsrc));
+  assert.ok(/const POINT_TYPE_VERSION = 'PT287';/.test(rsrc) && /PT178=2026-12-16 T329/.test(rsrc));
   assert.strictEqual((rsrc.match(/'mm_big_block_buy'/g) || []).length, 1, '注册表带引号臂码恰 1 处（仅普通做市币清单）');
-  assert.ok(rsrc.includes("'mm_multi_wallet_bundle', 'mm_exact_roundtrip', 'mm_big_block_buy', 'mm_first_block_pump_fade', 'mm_thin_main_blocks', 'mm_tail_quiet', 'mm_low_block_liquidity', 'mm_micro_bundle_streak', 'mm_uniform_buy_amount', 'mm_dev_partial_sell', 'mm_holder_recent4_weak', 'mm_machine_net_buy_heavy', 'mm_reg_blk_net_buy_weak', 'mm_reg_act15s_overheated', 'mm_reg_post_gap_buy_thin'],"));
+  assert.ok(rsrc.includes("'mm_multi_wallet_bundle', 'mm_exact_roundtrip', 'mm_big_block_buy', 'mm_first_block_pump_fade', 'mm_thin_main_blocks', 'mm_tail_quiet', 'mm_low_block_liquidity', 'mm_micro_bundle_streak', 'mm_uniform_buy_amount', 'mm_dev_partial_sell', 'mm_holder_recent4_weak', 'mm_machine_net_buy_heavy', 'mm_reg_blk_net_buy_weak', 'mm_reg_act15s_overheated', 'mm_reg_post_gap_buy_thin', 'mm_reg_effective_buyers_thin'],"));
 });
 
 console.log(`\n_test_mm_big_block_buy_arm: ${pass} passed, ${fail} failed`);

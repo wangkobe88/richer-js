@@ -175,7 +175,7 @@ check('A6 真 FA 端到端：SHAmy 形状（首块 4 笔买 +80.3%、占买额 3
 console.log('B. 臂纯函数 / 版本与注册 / 激活面 / 门层分派');
 check('B1 版本 FP91 / PT180；常量 50/25；注册：显式激活臂集末位、门码末位 [本臂]、门码总数 62、类别=点位形态', () => {
     assert.strictEqual(FP.FACTOR_PREBUY_VERSION, 'FP146');
-    assert.strictEqual(R.POINT_TYPE_VERSION, 'PT286');
+    assert.strictEqual(R.POINT_TYPE_VERSION, 'PT287');
     assert.strictEqual(FP.MM_FIRST_BLOCK_RISE_LAUNCH_MIN_PCT, 50);
     assert.strictEqual(FP.MM_FIRST_BLOCK_BUY_AMOUNT_SHARE_MIN_PCT, 25);
     assert.ok(FP.ACTIVATION_ONLY_ARM_CODES.has(ARM));
@@ -206,16 +206,16 @@ check('B2 真值表：50∧25 命中；49.99 / 24.99 不命中；缺键 / null /
 check('B3 激活面：仅普通做市币一个类型（14 条末位）；早买待确认 10 条不激活；其余类型一律不激活', () => {
     const on = R.POINT_TYPES.filter((t) => ((t.policy || {}).factorCheckArmActivate || []).includes(ARM)).map((t) => t.id);
     assert.deepStrictEqual(on, [MM_ID]);
-    assert.strictEqual(MM_POLICY().length, 24);
-    assert.strictEqual(MM_POLICY()[MM_POLICY().length - 12], ARM);
-    assert.strictEqual(pol('mm_early_confirm').factorCheckArmActivate.length, 28);
+    assert.strictEqual(MM_POLICY().length, 25);
+    assert.strictEqual(MM_POLICY()[MM_POLICY().length - 13], ARM);
+    assert.strictEqual(pol('mm_early_confirm').factorCheckArmActivate.length, 29);
     assert.ok(!pol('mm_early_confirm').factorCheckArmActivate.includes(ARM));
 });
 check('B4 确认帧补门跳过：本臂在 CONFIRM_GATE_SKIP_ARM_CODES 末位；strip 后普通 policy 剩 10 条、原 policy 不变；剥离后命中帧放行', () => {
     assert.deepStrictEqual([...FP.CONFIRM_GATE_SKIP_ARM_CODES], ['mm_multi_wallet_bundle', 'mm_exact_roundtrip', 'mm_big_block_buy', ARM, 'mm_famous_heavy', 'mm_tail_quiet', 'mm_low_block_liquidity', 'mm_micro_bundle_streak', 'mm_uniform_buy_amount', 'mm_dev_partial_sell', 'mm_holder_recent4_weak', 'mm_machine_net_buy_heavy']);
     const p = pol(MM_ID);
     const stripped = FP.stripConfirmGateSkipArms(p);
-    assert.strictEqual(stripped.factorCheckArmActivate.length, 13);
+    assert.strictEqual(stripped.factorCheckArmActivate.length, 14);
     assert.ok(!stripped.factorCheckArmActivate.includes(ARM));
     assert.ok(p.factorCheckArmActivate.includes(ARM));
     const tf = { [K_RISE]: 60, [K_SHARE]: 30 };
@@ -290,9 +290,9 @@ check('C3 接线源码锁：版本行 / 常量 / 臂函数 / 门行 / onlyHits /
     assert.ok(fp.includes('MM_FIRST_BLOCK_RISE_LAUNCH_MIN_PCT, MM_FIRST_BLOCK_BUY_AMOUNT_SHARE_MIN_PCT, armMmFirstBlockPumpFade,'));
     assert.ok(fp.includes("const CONFIRM_GATE_SKIP_ARM_CODES = new Set(['mm_multi_wallet_bundle', 'mm_exact_roundtrip', 'mm_big_block_buy', 'mm_first_block_pump_fade', 'mm_famous_heavy', 'mm_tail_quiet', 'mm_low_block_liquidity', 'mm_micro_bundle_streak', 'mm_uniform_buy_amount', 'mm_dev_partial_sell', 'mm_holder_recent4_weak', 'mm_machine_net_buy_heavy']);"));
     const rsrc = fs.readFileSync(path.join(ROOT, 'src', 'market-analysis', 'point-type-router.js'), 'utf8');
-    assert.ok(/const POINT_TYPE_VERSION = 'PT286';/.test(rsrc) && /PT180=2026-12-16 T334/.test(rsrc));
+    assert.ok(/const POINT_TYPE_VERSION = 'PT287';/.test(rsrc) && /PT180=2026-12-16 T334/.test(rsrc));
     assert.strictEqual((rsrc.match(/'mm_first_block_pump_fade'/g) || []).length, 1, '注册表带引号臂码恰 1 处（仅普通做市币清单）');
-    assert.ok(rsrc.includes("'mm_exact_roundtrip', 'mm_big_block_buy', 'mm_first_block_pump_fade', 'mm_thin_main_blocks', 'mm_tail_quiet', 'mm_low_block_liquidity', 'mm_micro_bundle_streak', 'mm_uniform_buy_amount', 'mm_dev_partial_sell', 'mm_holder_recent4_weak', 'mm_machine_net_buy_heavy', 'mm_reg_blk_net_buy_weak', 'mm_reg_act15s_overheated', 'mm_reg_post_gap_buy_thin'],"));
+    assert.ok(rsrc.includes("'mm_exact_roundtrip', 'mm_big_block_buy', 'mm_first_block_pump_fade', 'mm_thin_main_blocks', 'mm_tail_quiet', 'mm_low_block_liquidity', 'mm_micro_bundle_streak', 'mm_uniform_buy_amount', 'mm_dev_partial_sell', 'mm_holder_recent4_weak', 'mm_machine_net_buy_heavy', 'mm_reg_blk_net_buy_weak', 'mm_reg_act15s_overheated', 'mm_reg_post_gap_buy_thin', 'mm_reg_effective_buyers_thin'],"));
     const fa = fs.readFileSync(path.join(ROOT, 'src', 'services', 'FourMemeFactorAggregator.js'), 'utf8');
     assert.ok(fa.includes('firstBlockRiseFromLaunchPct: _firstBlockRiseFromLaunchPct'));
     assert.ok(fa.includes('firstBlockBuyAmountSharePct: _firstBlockBuyAmountSharePct'));
