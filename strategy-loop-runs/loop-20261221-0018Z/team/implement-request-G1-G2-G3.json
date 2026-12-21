@@ -1,0 +1,48 @@
+{
+  "runId": "loop-20261221-0018Z",
+  "runDir": "/Users/nobody1/Desktop/Codes/richer-js/strategy-loop-runs/loop-20261221-0018Z",
+  "role": "loop-ab-executor",
+  "baseCommit": "020ee69a9bf7e98f1cc97f68133938b01bd13d85",
+  "plan": "strategy-loop-runs/loop-20261221-0018Z/ab/plan.json",
+  "proposals": [
+    "strategy-loop-runs/loop-20261221-0018Z/proposals/P-20261221-early-1.json",
+    "strategy-loop-runs/loop-20261221-0018Z/proposals/P-20261221-early-2.json",
+    "strategy-loop-runs/loop-20261221-0018Z/proposals/P-20261221-hhr-1.json",
+    "strategy-loop-runs/loop-20261221-0018Z/proposals/P-20261221-hhr-relax-1.json",
+    "strategy-loop-runs/loop-20261221-0018Z/proposals/P-20261221-reg-4.json"
+  ],
+  "branches": {
+    "base-arms": {
+      "from": "020ee69a9bf7e98f1cc97f68133938b01bd13d85",
+      "branch": "loop/loop-20261221-0018Z/base-arms",
+      "contents": "新增4条未激活显式激活臂定义（high_hold_net_buy_negative/mm_early_post_peak_liq_high/mm_early_micro_bundle_single/mm_reg_effective_buyers_thin）+门行/类别/UI镜像/单测；FP145→FP146；PT286不变；policy不激活任何新臂；high_hold_peak_dry阈值保持100"
+    },
+    "G1": {
+      "from": "base-arms",
+      "branch": "loop/loop-20261221-0018Z/G1",
+      "proposals": [
+        "P-20261221-early-1",
+        "P-20261221-hhr-1",
+        "P-20261221-reg-4"
+      ],
+      "contents": "activate mm_early_post_peak_liq_high in mm_early_confirm / high_hold_net_buy_negative in high_hold_retail / mm_reg_effective_buyers_thin in market_maker_regular_pit；PT286→PT287；FP146"
+    },
+    "G2": {
+      "from": "base-arms",
+      "branch": "loop/loop-20261221-0018Z/G2",
+      "proposals": [
+        "P-20261221-early-2"
+      ],
+      "contents": "activate mm_early_micro_bundle_single in mm_early_confirm；PT286→PT287；FP146"
+    },
+    "G3": {
+      "from": "base-arms",
+      "branch": "loop/loop-20261221-0018Z/G3",
+      "proposals": [
+        "P-20261221-hhr-relax-1"
+      ],
+      "contents": "HIGH_HOLD_PEAK_DRY_MIN_ATH_PCT 100→300；FP146→FP147；PT286"
+    }
+  },
+  "deliverable": "push branches to origin; report commit sha + unit tests"
+}

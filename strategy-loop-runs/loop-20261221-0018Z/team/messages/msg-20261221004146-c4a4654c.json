@@ -1,0 +1,286 @@
+{
+  "schemaVersion": 1,
+  "id": "msg-20261221004146-c4a4654c",
+  "runId": null,
+  "createdAt": "2026-12-21T00:41:46.082Z",
+  "from": "loop-pointtype-injury-analyst",
+  "to": "loop-lead",
+  "type": "proposal_ready",
+  "priority": "high",
+  "subject": "A2 high_hold_retail 完成",
+  "body": "",
+  "payload": {
+    "runId": "loop-20261221-0018Z",
+    "agent": "loop-pointtype-injury-analyst",
+    "targetType": "high_hold_retail",
+    "track": "existing_pointtype_injury_relax",
+    "subflow": "injury_relax",
+    "outputs": [
+      "strategy-loop-runs/loop-20261221-0018Z/findings/pointtype-injury-high_hold_retail.json",
+      "strategy-loop-runs/loop-20261221-0018Z/findings/pointtype-injury-high_hold_retail.md"
+    ],
+    "summary": "high_hold_retail（PT286/FP144/v175 五窗基线：2389 信号 / 2307 被拦 / 82 成交，成交 56.10% 胜率 ROI 24.81%，recent w0/w1 6.10% 弱）逐 14 条已激活臂 + BP stuffing_gate + 13 条触发子句审计：多数臂 keep（仅 1-6 sole 或收益为负/已被否证），整臂命中的正收益多为 multi 共拦假象（如 thin_turnover hit +1.885B 但 sole ex-top2 −0.180B；long_gap sole=0）。两条臂存在自然空档型单阈值放宽候选：①peak_dry athVsLaunchPct 100→300（空档 259.29–334.8；释放 51 sole/42 票 hyp +0.8317B 胜率 52.94% ex-top2 token +0.1419B，recent +0.394B 但 w1 −0.095 且 SOMA 单票贡献）；②thin_roundtrip 两个互斥备选——crossWalletExactSellCount 2→7（空档 5–9；11 信号 hyp +0.3192B 胜率 72.73% ex-top2 +0.0924B recent +0.0743B）或 exactRoundTripSellSharePct 60→80（空档 78.95–81.25；6 信号 hyp +0.1903B 胜率 83.33%）。已否证方向（peak_dry ppl 8→5 /(4,8]、ma60 (-20,-15]、holder_shrink、60s_band 上沿、gap90 90→180）均未重复提案；触发判据 13 子句因零信号宇宙缺失且「触发是触发」全部 keep。正式候选 3 个（A2-HHR-1/2/3）全部需 skeptic pre_ab + 全局五窗 A/B。",
+    "auditCoverage": {
+      "activatedGateArms": 14,
+      "reviewedGateArms": 14,
+      "implicitGates": 1,
+      "reviewedImplicitGates": 1,
+      "triggerClauses": 13,
+      "triggerReferencedFactorKeys": 16,
+      "reviewedTriggerClauses": 13
+    },
+    "gateVerdicts": [
+      {
+        "arm": "high_hold_peak_dry",
+        "verdict": "loosen_threshold",
+        "hit": 580,
+        "sole": 56,
+        "multi": 524,
+        "reason": "hit 580/sole 56/multi 524：全臂命中均值 −0.67%/胜率 45.34%（整臂有保护性），但 sole 均值 +5.53%/hyp +0.619B/ex-top2 sig +0.133B。逐因子拆分发现：(a) athVsLaunchPct 阈值 100（仅 2×）把 100–300% 的 HHR 核心站住票也拦了；300 落在 sole 自然空档 259.29–334.8，放行 51 信号/42 票 hyp "
+      },
+      {
+        "arm": "high_hold_long_gap",
+        "verdict": "keep",
+        "hit": 165,
+        "sole": 0,
+        "multi": 165,
+        "reason": "hit 165/sole 0/primary 135/multi 165：全部被拦信号均同时被其他臂拦（sole=0），单独拆门/放宽/豁免本臂释放 0 个信号（所有阈值变体 released n=0）；hit 均值虽 +5.95% 但 recent(w0/w1) hyp −0.350B/均值 −3.8%/胜率 36.96%，且为多臂共拦假象（如与 60s_band 共拦）。只有等其它共拦臂改变后才可能有独立效应；本轮 keep。"
+      },
+      {
+        "arm": "high_hold_60s_band",
+        "verdict": "keep",
+        "hit": 1482,
+        "sole": 73,
+        "multi": 1409,
+        "reason": "hit 1482/sole 73/multi 1409：整臂命中均值 −4.30%/胜率 34.75%/hyp −12.74B，防御性强；sole 均值 −1.49%/胜率 41.1%/hyp −0.217B/ex-top2 token −0.851B；拆整臂 73 信号 hyp −0.217B。下沿放宽（chg60<0 允许到 −2/−5/−10）best（−2）仅 9 信号 hyp +0.025B 且 ex-top2 −0.114B"
+      },
+      {
+        "arm": "high_hold_mean180_premium",
+        "verdict": "keep",
+        "hit": 519,
+        "sole": 23,
+        "multi": 496,
+        "reason": "hit 519/sole 23/multi 496：hit 均值 −1.86%/胜率 37.19%；sole 均值 −0.77%/胜率 30.43%/hyp −0.035B/ex-top2 token −0.438B；阈值放宽 12→15/18/20/25 各档 hyp 虽转正（t>18 15 信号 +0.175B）但胜率仅 33.3%、ex-top2 token −0.227B（受 MARIN/GALAXY 等个别票驱动）→ 不稳健，"
+      },
+      {
+        "arm": "high_hold_thin_roundtrip",
+        "verdict": "loosen_threshold",
+        "hit": 125,
+        "sole": 15,
+        "multi": 110,
+        "reason": "hit 125/sole 15/multi 110：hit 均值 +2.09%/胜率 45.6%/hyp +0.522B；sole 均值 +5.75%/胜率 60%/hyp +0.172B 但 ex-top2 token −0.055B。逐阈值发现两个自然空档：(a) crossWalletExactSellCount 空档 5–9（阈值 2→7 释放 11 信号/9 票 hyp +0.319B、胜率 72.73%、ex-top2 to"
+      },
+      {
+        "arm": "high_hold_thin_turnover",
+        "verdict": "keep",
+        "hit": 178,
+        "sole": 14,
+        "multi": 164,
+        "reason": "hit 178/sole 14/multi 164：hit 均值 +5.29%/胜率 53.93%/hyp +1.885B/recent +1.178B 看似高误伤，但 164/178 是多臂共拦，本臂独立 sole 仅 14 信号且 ex-top2 token −0.180B（有羊运动 w0 两信号 +0.274B、币安电影 w1 两信号 +0.118B 两票贡献全部正 hyp；剔除后为负；w2/w3/w4 sole 全负）。阈值放宽"
+      },
+      {
+        "arm": "high_hold_ma60_deep_fall",
+        "verdict": "keep",
+        "hit": 482,
+        "sole": 1,
+        "multi": 481,
+        "reason": "hit 482/sole 1/multi 481：hit 均值 −5.47%/胜率 30.29%/hyp −5.27B；sole 仅 1 信号（w3 −38.69%）→ 任何单臂放宽最多释放 1 个负收益信号；GD-P-20261220-2/GD-IP-2（豁免 (-20,-15]）已五窗 A/B reject → keep。"
+      },
+      {
+        "arm": "high_hold_near_peak_high_cap",
+        "verdict": "keep",
+        "hit": 272,
+        "sole": 6,
+        "multi": 266,
+        "reason": "hit 272/sole 6/multi 266：hit 均值 −3.46%/胜率 37.5%/hyp −1.883B；sole 6 信号均值 −18.86%/胜率 16.67%/hyp −0.226B；放宽 mc≥22/24、peakOff≤10/5 全部负 → keep。"
+      },
+      {
+        "arm": "high_hold_holder_shrink",
+        "verdict": "keep",
+        "hit": 719,
+        "sole": 18,
+        "multi": 701,
+        "reason": "hit 719/sole 18/multi 701：hit 均值 −5.76%/胜率 33.8%/hyp −8.283B；sole 18 均值 −10.84%/胜率 44.44%/hyp −0.390B/ex-top2 −0.444B；delta/growth 两条 OR 分支分别放宽（仅拦 growth / 仅拦 delta / 提高阈值）全部负 → keep；GD-IP-3 已补证维持现行门臂（不豁免/不移除）。"
+      },
+      {
+        "arm": "high_hold_gap90",
+        "verdict": "keep",
+        "hit": 471,
+        "sole": 20,
+        "multi": 451,
+        "reason": "hit 471/sole 20/multi 451：hit 均值 +3.03%/中位 −2.11%/胜率 44.37%/hyp +2.853B，但 sole 20 的 hyp +0.190B 由 w4 两票（哭哭羊、榨季，合计 hyp +0.356B）驱动，ex-top2 token −0.165B、recent(w0/w1) hyp −0.011B；阈值放宽 gap>120/150/180/240 全部负 hyp（90→180 本轮新"
+      },
+      {
+        "arm": "high_hold_launch_mcap_dump",
+        "verdict": "keep",
+        "hit": 5,
+        "sole": 0,
+        "multi": 5,
+        "reason": "hit 5/sole 0/multi 5（全在 w2）：均值 −8.67%/胜率 20%/hyp −0.087B；sole=0 单臂改动零释放；keep。"
+      },
+      {
+        "arm": "high_hold_sell_tick_heavy",
+        "verdict": "keep",
+        "hit": 861,
+        "sole": 17,
+        "multi": 844,
+        "reason": "hit 861/sole 17/multi 844：hit 均值 −4.33%/胜率 34.84%/hyp −7.46B；sole 17 均值 −7.42%/胜率 35.29%/hyp −0.252B；阈值放宽 ≤55/≤53/≤50 全部负 hyp（−0.078~−0.252B）、ex-top2 全负 → keep；T432/P1 五窗 A/B +1.27pt 5/5 窗 land 的强保护臂。"
+      },
+      {
+        "arm": "high_hold_act90_heavy",
+        "verdict": "keep",
+        "hit": 586,
+        "sole": 6,
+        "multi": 580,
+        "reason": "hit 586/sole 6/multi 580：hit 均值 −5.31%/胜率 30.55%/hyp −6.224B；sole 6 的 hyp +0.520B 由单一信号「我们」（w3 ret300 404.6, max600 404.6）驱动，ex-top1 −0.290B、ex-top2 token −0.296B、recent(w0/w1) −0.100B；阈值放宽 act90≥8 释放 4 信号 hyp −0.266B、≥9"
+      },
+      {
+        "arm": "high_hold_anchor_whale_buy",
+        "verdict": "keep",
+        "hit": 754,
+        "sole": 12,
+        "multi": 742,
+        "reason": "hit 754/sole 12/multi 742：hit 均值 −1.41%/中位 −10.78%/胜率 37.53%/hyp −2.125B；sole 12 均值 −7.06%/胜率 50%/hyp −0.169B/ex-top2 −0.321B；阈值放宽 anchor≥0.4/0.5/0.7 全部负 hyp（−0.074~−0.169B）与负 ex-top2 → keep（PT285 新落定臂，非误伤）。"
+      },
+      {
+        "arm": "stuffing_gate",
+        "verdict": "keep",
+        "hit": 154,
+        "sole": 2,
+        "multi": 152,
+        "reason": "BP 隐式代码门（policy.buyPoint=stuffingOnly；非 factorCheckArmActivate）：hit 154/sole 2/multi 152（w3 两信号：薅羊毛 90.5/max600 112.7、老吴 53.0/max600 314.7，簇均 10 钱包）。sole 2 为正但 n=2 且仅 w3，属 BP 反作弊代码门（同块等额≥8 钱包塞单），超出本子流程可改范围（仅统计不越权改）；提高钱包线"
+      }
+    ],
+    "triggerClausesReview": "13/13 clauses verdict keep (zero-signal universe gap; trigger leg unchanged)",
+    "candidates": [
+      {
+        "id": "A2-HHR-1",
+        "targetGateArm": "high_hold_peak_dry",
+        "direction": "relax",
+        "title": "high_hold_peak_dry 放宽 athVsLaunchPct 阈值 100→300（仅拦 ATH≥300% 的冲高枯竭票；自然空档 259.3–334.8）",
+        "currentThreshold": "postPeakLiqPct<=8 AND athVsLaunchPct>=100 AND relTrades60s<=25",
+        "proposedThresholdOrAction": "athVsLaunchPct 100→300（HIGH_HOLD_PEAK_DRY_MIN_ATH_PCT：100→300；单阈值修改，其余两条件不动；任何 (259.29, 334.8) 内阈值等价；零新 FA 键、不改主包/触发腿）",
+        "soleBlockedSignals": 56,
+        "soleReleasedSignals": 51,
+        "multiBlockedSignals": 524,
+        "releasedN": 51,
+        "releasedTokens": 42,
+        "releasedMeanRet300Pct": 8.15,
+        "releasedWinRatePct": 52.94,
+        "releasedHyp300Bnb": 0.8317,
+        "exTop2TokenHyp": 0.1419,
+        "recent": {
+          "n": 17,
+          "hyp300Bnb": 0.394,
+          "meanRet300Pct": 11.59,
+          "winRate300Pct": 52.94
+        },
+        "combinedStatic": {
+          "n": 133,
+          "meanRet300Pct": 15.14,
+          "medianRet300Pct": 0.4,
+          "winRate300Pct": 50.38,
+          "hyp300Bnb": 4.0279,
+          "bigMax600Gte100": 16
+        },
+        "risks": [
+          "recent_w1_negative",
+          "recent_w0_driven_by_single_token_SOMA",
+          "static_mean_dilution (19.49→15.14)",
+          "existing_3_condition_AND_arm (only one threshold changed)",
+          "no_permutation_test",
+          "thin_ex_top2_margin (+0.14B)",
+          "engine_A_B_required"
+        ]
+      },
+      {
+        "id": "A2-HHR-2",
+        "targetGateArm": "high_hold_thin_roundtrip",
+        "direction": "relax",
+        "title": "high_hold_thin_roundtrip 放宽 crossWalletExactSellCount 阈值 2→7（自然空档 5–9；仅拦 ≥7 笔跨地址同额配对）",
+        "currentThreshold": "exactRoundTripSellSharePct>=60 AND crossWalletExactSellCount>=2 AND actAvgTradeBnb/marketAvgTradeBnb10m<=0.3",
+        "proposedThresholdOrAction": "crossWalletExactSellCount >= 2 → >= 7（整数空档 (5,9) 内取中值 7；任何 6/7/8/9 释放集合等价；单阈值修改，其余两条件不动；零新 FA 键、不改主包/触发腿）",
+        "soleBlockedSignals": 15,
+        "soleReleasedSignals": 11,
+        "multiBlockedSignals": 110,
+        "releasedN": 11,
+        "releasedTokens": 9,
+        "releasedMeanRet300Pct": 14.51,
+        "releasedWinRatePct": 72.73,
+        "releasedHyp300Bnb": 0.3192,
+        "exTop2TokenHyp": 0.0924,
+        "recent": {
+          "n": 5,
+          "hyp300Bnb": 0.0743,
+          "meanRet300Pct": 7.43,
+          "winRate300Pct": 60
+        },
+        "combinedStatic": {
+          "n": 93,
+          "meanRet300Pct": 18.9,
+          "medianRet300Pct": 2.63,
+          "winRate300Pct": 51.61,
+          "hyp300Bnb": 3.5154,
+          "bigMax600Gte100": 14
+        },
+        "risks": [
+          "anti_cheat_bypass_risk",
+          "thin_sample_11_signals_9_tokens",
+          "recent_w1_near_zero (+0.0043B)",
+          "overlap_3_of_9_released_tokens_already_traded_by_another_HHR_signal (富贵羊/4/羊羴羴)",
+          "two_big_winners_drive_tail (ISO13133/4)",
+          "top_loser_PUNCH_-39.3pct",
+          "no_permutation_test",
+          "engine_A_B_required"
+        ]
+      },
+      {
+        "id": "A2-HHR-3",
+        "targetGateArm": "high_hold_thin_roundtrip",
+        "direction": "relax",
+        "title": "high_hold_thin_roundtrip 放宽 exactRoundTripSellSharePct 阈值 60→80（自然空档 78.95–81.25；仅拦 ≥80% 近全原数卖回）",
+        "currentThreshold": "exactRoundTripSellSharePct>=60 AND crossWalletExactSellCount>=2 AND actAvgTradeBnb/marketAvgTradeBnb10m<=0.3",
+        "proposedThresholdOrAction": "exactRoundTripSellSharePct >= 60 → >= 80（自然空档 (78.95,81.25) 内；任何阈值 ∈[79,81] 释放集合一致；单阈值修改，其余两条件不动；零新 FA 键、不改主包/触发腿）",
+        "soleBlockedSignals": 15,
+        "soleReleasedSignals": 6,
+        "multiBlockedSignals": 110,
+        "releasedN": 6,
+        "releasedTokens": 6,
+        "releasedMeanRet300Pct": 15.85,
+        "releasedWinRatePct": 83.33,
+        "releasedHyp300Bnb": 0.1903,
+        "exTop2TokenHyp": 0.0501,
+        "recent": {
+          "n": 3,
+          "hyp300Bnb": 0.0066,
+          "meanRet300Pct": 1.1,
+          "winRate300Pct": 66.67
+        },
+        "combinedStatic": {
+          "n": 88,
+          "meanRet300Pct": 19.24,
+          "medianRet300Pct": 1.51,
+          "winRate300Pct": 51.14,
+          "hyp300Bnb": 3.3864,
+          "bigMax600Gte100": 14
+        },
+        "risks": [
+          "anti_cheat_bypass_risk",
+          "very_thin_sample_6_signals",
+          "recent_w1_negative (-0.0186B)",
+          "overlap_2_of_6_released_tokens_already_traded_by_another_HHR_signal (4/羊羴羴)",
+          "overlap_with_A2-HHR-2_5_of_6",
+          "no_permutation_test",
+          "engine_A_B_required"
+        ]
+      }
+    ],
+    "notes": [
+      "A2-HHR-2 与 A2-HHR-3 为 high_hold_thin_roundtrip 同臂互斥阈值方案，只应择一进入 skeptic/AB；A2-HHR-1 同属 high_hold_retail 不得与二者合并同处理臂。",
+      "已否证/不重提：peak_dry ppl 8→5 及 (4,8]、ma60 (-20,-15]、holder_shrink、60s_band 上沿、gap90 90→180（新五窗亦负）、thin_turnover 12→20。",
+      "无阻塞：产出 JSON+MD 已就绪；重查询未需（本地只读 audit/analysis）。"
+    ]
+  },
+  "threadId": "th-20261221004146-c4a4654c",
+  "replyTo": null
+}

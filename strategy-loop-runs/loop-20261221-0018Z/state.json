@@ -1,0 +1,394 @@
+{
+  "version": 1,
+  "runId": "loop-20261221-0018Z",
+  "mode": "interactive",
+  "createdAt": "2026-12-21T00:17:50.930Z",
+  "updatedAt": "2026-12-21T01:58:33.768Z",
+  "anchor": "2026-12-21T00:00:00Z",
+  "windows": [
+    {
+      "key": "w0",
+      "start": "2026-12-19T00:00:00Z",
+      "end": "2026-12-21T00:00:00Z"
+    },
+    {
+      "key": "w1",
+      "start": "2026-12-17T00:00:00Z",
+      "end": "2026-12-19T00:00:00Z"
+    },
+    {
+      "key": "w2",
+      "start": "2026-12-15T00:00:00Z",
+      "end": "2026-12-17T00:00:00Z"
+    },
+    {
+      "key": "w3",
+      "start": "2026-12-13T00:00:00Z",
+      "end": "2026-12-15T00:00:00Z"
+    },
+    {
+      "key": "w4",
+      "start": "2026-12-11T00:00:00Z",
+      "end": "2026-12-13T00:00:00Z"
+    }
+  ],
+  "stages": [
+    {
+      "name": "baseline",
+      "status": "running",
+      "note": "按当前时间重建五窗（anchor 2026-12-21T00:00Z；w0 12-19~12-21 ... w4 12-11~12-13），PT286/FP144/SPT6/v175，模板 b79cff33（旧默认模板已不存在）",
+      "at": "2026-12-21T00:18:13.468Z"
+    },
+    {
+      "name": "baseline",
+      "status": "done",
+      "note": "PT286/FP144/SPT6/v175 新五窗基线完成：385回合/47.53%/+19.1232B/ROI24.84%；w0 53/41.51%/2.46%，w1 66/46.97%/27.41%，w2 82/45.12%/17.51%，w3 112/55.36%/40.11%，w4 72/43.06%/23.53%；完整性全0、reconcile全0",
+      "at": "2026-12-21T00:29:25.253Z"
+    },
+    {
+      "name": "analysis",
+      "status": "done",
+      "note": "analyze-windows all 完成；weak=mm_early_confirm(recent -0.12%/25.93%)、high_hold_retail(recent 6.1%)、market_maker_regular_pit(recent 8.45%)",
+      "at": "2026-12-21T00:29:25.300Z"
+    },
+    {
+      "name": "skeptic_pre_ab",
+      "status": "done",
+      "note": "9 提案 pre_ab：8 approve_for_ab / 1 revise(reg-relax-2 null 语义)；选 5 进 A/B：G1 combo(early-1+hhr-1+reg-4) / G2 early-2 / G3 hhr-relax-1，其余 reg-1/hhr-3/early-relax-2 留 backlog",
+      "at": "2026-12-21T00:55:52.712Z"
+    },
+    {
+      "name": "ab",
+      "status": "running",
+      "note": "base-arms+G1/G2/G3 已推分支并克隆 20 条五窗实验，四批串行跑批中",
+      "at": "2026-12-21T01:30:02.809Z"
+    },
+    {
+      "name": "ab",
+      "status": "done",
+      "note": "4批20条五窗 A/B 完成（完整性全0；ctl 与基线逐位一致）：G1 combo +4.02pt/5-5窗/recent+3.61pt；G2 +0.99pt/3-5窗/recent+0.61pt；G3 -1.70pt/1-5窗/recent-0.46pt",
+      "at": "2026-12-21T01:52:46.601Z"
+    },
+    {
+      "name": "post_ab",
+      "status": "done",
+      "note": "5提案 post_ab：early-1/hhr-1/reg-4 approve_land；early-2 approve_land+requires_user_tradeoff_decision；hhr-relax-1 reject→land_rejected",
+      "at": "2026-12-21T01:58:33.725Z"
+    },
+    {
+      "name": "report",
+      "status": "done",
+      "note": "report.md / improvement-points / next-strategy / lead/status / team/loop needs_boss 完成",
+      "at": "2026-12-21T01:58:33.768Z"
+    }
+  ],
+  "baseline": {
+    "schemaVersion": 1,
+    "agent": "loop-backtest-runner",
+    "runId": "loop-20261221-0018Z",
+    "commit": "151f47404a35b17365656f754a92fa6eb6ef8493",
+    "remoteWorktree": "/home/ubuntu/richer-js-loop-0018",
+    "templateId": "b79cff33-fd14-493b-8830-4cfac5e6bb58",
+    "anchor": "2026-12-21T00:00:00Z",
+    "versions": {
+      "pointType": "PT286",
+      "factorPrebuy": "FP144",
+      "sellPointType": "SPT6",
+      "packName": "trading-standard-v1",
+      "packVersion": 175
+    },
+    "experiments": {
+      "w0": {
+        "id": "6cc24f7b-801c-44cb-a998-426651128a1d"
+      },
+      "w1": {
+        "id": "1194e1cf-3c2f-42ad-bb4f-bb8ac43f0081"
+      },
+      "w2": {
+        "id": "26f5ce13-00c0-4bb4-8f6d-d1b5fc5fec81"
+      },
+      "w3": {
+        "id": "3e2248f0-ccac-4b2b-8831-c98e8e4a8238"
+      },
+      "w4": {
+        "id": "dd3cb34c-5adb-413d-892c-4cdfc98a092d"
+      }
+    }
+  },
+  "analysis": null,
+  "proposals": [],
+  "landing": null,
+  "log": [
+    {
+      "at": "2026-12-21T00:18:13.519Z",
+      "message": "用户裁定：本轮基于当前时间重新建立五窗；旧锚 12-20 的 5 条克隆行 loop-20261221-0015Z-w0..w4 已终止并置 stopped 留行不删（4abff590/36b5c557/96775c70/4af5a82e/f8777d10）；本轮聚焦 Track A 已有 pointType 优化"
+    },
+    {
+      "at": "2026-12-21T00:29:25.345Z",
+      "message": "基线分析完成：weak=mm_early_confirm / high_hold_retail / market_maker_regular_pit；本轮 Track A 双流程（A1收紧+A2误伤放宽拆门）将并行派发这三类"
+    },
+    {
+      "at": "2026-12-21T00:46:48.002Z",
+      "message": "Track A A1+A2 六份 findings 完成：共 9 个提案送 skeptic pre_ab（early-1/early-2/hhr-1/hhr-3/reg-1/reg-4/hhr-relax-1/early-relax-2/reg-relax-2）"
+    },
+    {
+      "at": "2026-12-21T00:55:52.755Z",
+      "message": "ab-plan：5 提案→3 处理组+共享对照=20 条实验（省 10 条）；已派 executor 实现 base-arms+G1/G2/G3 分支"
+    },
+    {
+      "at": "2026-12-21T01:52:46.646Z",
+      "message": "A/B 结果：G1 combo（early-1+hhr-1+reg-4）显著正 348/49.43%/ROI28.86%；G2 early-2 微正 +0.99pt(<1)；G3 hhr-relax-1 负 -1.70pt；已提交 post_ab skeptic 终审"
+    }
+  ],
+  "abResult": {
+    "g1": {
+      "overall": {
+        "deltaRoiPt": 4.02,
+        "deltaWinRatePt": 1.9,
+        "deltaPnlBnb": 0.964247,
+        "controlRoiPct": 24.84,
+        "treatmentRoiPct": 28.86,
+        "controlWinRatePct": 47.53,
+        "treatmentWinRatePct": 49.43,
+        "volumeDropPct": 9.61
+      },
+      "recent": {
+        "windowKeys": [
+          "w0",
+          "w1"
+        ],
+        "control": {
+          "n": 119,
+          "wins": 53,
+          "winRatePct": 44.54,
+          "roiPct": 16.3,
+          "pnlBnb": 3.878897,
+          "costBnb": 23.8
+        },
+        "treatment": {
+          "n": 106,
+          "wins": 48,
+          "winRatePct": 45.28,
+          "roiPct": 19.91,
+          "pnlBnb": 4.220996,
+          "costBnb": 21.2
+        },
+        "deltaRoiPt": 3.61,
+        "deltaWinRatePt": 0.74,
+        "improvedWindows": 2,
+        "windowsTotal": 2,
+        "maxWindowRoiDropPt": 0,
+        "windows": [
+          {
+            "key": "w0",
+            "control": {
+              "n": 53,
+              "winRatePct": 41.51,
+              "roiPct": 2.46,
+              "pnlBnb": 0.261214
+            },
+            "treatment": {
+              "n": 44,
+              "winRatePct": 40.91,
+              "roiPct": 5.31,
+              "pnlBnb": 0.467433
+            },
+            "deltaRoiPt": 2.85,
+            "deltaWinRatePt": -0.6
+          },
+          {
+            "key": "w1",
+            "control": {
+              "n": 66,
+              "winRatePct": 46.97,
+              "roiPct": 27.41,
+              "pnlBnb": 3.617683
+            },
+            "treatment": {
+              "n": 62,
+              "winRatePct": 48.39,
+              "roiPct": 30.27,
+              "pnlBnb": 3.753563
+            },
+            "deltaRoiPt": 2.86,
+            "deltaWinRatePt": 1.42
+          }
+        ]
+      },
+      "improvedWindows": 5,
+      "maxWindowRoiDropPt": 0,
+      "integrity": {
+        "errorCount": 0,
+        "writeFailCount": 0,
+        "gateExceptionCount": 0,
+        "buySignalUnmatched": 0
+      }
+    },
+    "g2": {
+      "overall": {
+        "deltaRoiPt": 0.99,
+        "deltaWinRatePt": 0.33,
+        "deltaPnlBnb": 0.195,
+        "controlRoiPct": 24.84,
+        "treatmentRoiPct": 25.83,
+        "controlWinRatePct": 47.53,
+        "treatmentWinRatePct": 47.86,
+        "volumeDropPct": 2.86
+      },
+      "recent": {
+        "windowKeys": [
+          "w0",
+          "w1"
+        ],
+        "control": {
+          "n": 119,
+          "wins": 53,
+          "winRatePct": 44.54,
+          "roiPct": 16.3,
+          "pnlBnb": 3.878897,
+          "costBnb": 23.8
+        },
+        "treatment": {
+          "n": 117,
+          "wins": 53,
+          "winRatePct": 45.3,
+          "roiPct": 16.91,
+          "pnlBnb": 3.956596,
+          "costBnb": 23.4
+        },
+        "deltaRoiPt": 0.61,
+        "deltaWinRatePt": 0.76,
+        "improvedWindows": 1,
+        "windowsTotal": 2,
+        "maxWindowRoiDropPt": 0,
+        "windows": [
+          {
+            "key": "w0",
+            "control": {
+              "n": 53,
+              "winRatePct": 41.51,
+              "roiPct": 2.46,
+              "pnlBnb": 0.261214
+            },
+            "treatment": {
+              "n": 51,
+              "winRatePct": 43.14,
+              "roiPct": 3.32,
+              "pnlBnb": 0.338913
+            },
+            "deltaRoiPt": 0.86,
+            "deltaWinRatePt": 1.63
+          },
+          {
+            "key": "w1",
+            "control": {
+              "n": 66,
+              "winRatePct": 46.97,
+              "roiPct": 27.41,
+              "pnlBnb": 3.617683
+            },
+            "treatment": {
+              "n": 66,
+              "winRatePct": 46.97,
+              "roiPct": 27.41,
+              "pnlBnb": 3.617683
+            },
+            "deltaRoiPt": 0,
+            "deltaWinRatePt": 0
+          }
+        ]
+      },
+      "improvedWindows": 3,
+      "maxWindowRoiDropPt": 0.12,
+      "integrity": {
+        "errorCount": 0,
+        "writeFailCount": 0,
+        "gateExceptionCount": 0,
+        "buySignalUnmatched": 0
+      }
+    },
+    "g3": {
+      "overall": {
+        "deltaRoiPt": -1.7,
+        "deltaWinRatePt": 0.25,
+        "deltaPnlBnb": 0.637902,
+        "controlRoiPct": 24.84,
+        "treatmentRoiPct": 23.14,
+        "controlWinRatePct": 47.53,
+        "treatmentWinRatePct": 47.78,
+        "volumeDropPct": -10.91
+      },
+      "recent": {
+        "windowKeys": [
+          "w0",
+          "w1"
+        ],
+        "control": {
+          "n": 119,
+          "wins": 53,
+          "winRatePct": 44.54,
+          "roiPct": 16.3,
+          "pnlBnb": 3.878897,
+          "costBnb": 23.8
+        },
+        "treatment": {
+          "n": 134,
+          "wins": 62,
+          "winRatePct": 46.27,
+          "roiPct": 15.84,
+          "pnlBnb": 4.245764,
+          "costBnb": 26.8
+        },
+        "deltaRoiPt": -0.46,
+        "deltaWinRatePt": 1.73,
+        "improvedWindows": 1,
+        "windowsTotal": 2,
+        "maxWindowRoiDropPt": 2.53,
+        "windows": [
+          {
+            "key": "w0",
+            "control": {
+              "n": 53,
+              "winRatePct": 41.51,
+              "roiPct": 2.46,
+              "pnlBnb": 0.261214
+            },
+            "treatment": {
+              "n": 60,
+              "winRatePct": 45,
+              "roiPct": 4.7,
+              "pnlBnb": 0.563929
+            },
+            "deltaRoiPt": 2.24,
+            "deltaWinRatePt": 3.49
+          },
+          {
+            "key": "w1",
+            "control": {
+              "n": 66,
+              "winRatePct": 46.97,
+              "roiPct": 27.41,
+              "pnlBnb": 3.617683
+            },
+            "treatment": {
+              "n": 74,
+              "winRatePct": 47.3,
+              "roiPct": 24.88,
+              "pnlBnb": 3.681835
+            },
+            "deltaRoiPt": -2.53,
+            "deltaWinRatePt": 0.33
+          }
+        ]
+      },
+      "improvedWindows": 1,
+      "maxWindowRoiDropPt": 3.27,
+      "integrity": {
+        "errorCount": 0,
+        "writeFailCount": 0,
+        "gateExceptionCount": 0,
+        "buySignalUnmatched": 0
+      }
+    }
+  }
+}

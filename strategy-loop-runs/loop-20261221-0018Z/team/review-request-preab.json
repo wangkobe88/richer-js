@@ -1,0 +1,30 @@
+{
+  "runId": "loop-20261221-0018Z",
+  "runDir": "/Users/nobody1/Desktop/Codes/richer-js/strategy-loop-runs/loop-20261221-0018Z",
+  "stage": "pre_ab",
+  "role": "loop-onchain-skeptic",
+  "proposals": [
+    "strategy-loop-runs/loop-20261221-0018Z/proposals/P-20261221-early-1.json",
+    "strategy-loop-runs/loop-20261221-0018Z/proposals/P-20261221-early-2.json",
+    "strategy-loop-runs/loop-20261221-0018Z/proposals/P-20261221-early-relax-2.json",
+    "strategy-loop-runs/loop-20261221-0018Z/proposals/P-20261221-hhr-1.json",
+    "strategy-loop-runs/loop-20261221-0018Z/proposals/P-20261221-hhr-3.json",
+    "strategy-loop-runs/loop-20261221-0018Z/proposals/P-20261221-hhr-relax-1.json",
+    "strategy-loop-runs/loop-20261221-0018Z/proposals/P-20261221-reg-1.json",
+    "strategy-loop-runs/loop-20261221-0018Z/proposals/P-20261221-reg-4.json",
+    "strategy-loop-runs/loop-20261221-0018Z/proposals/P-20261221-reg-relax-2.json"
+  ],
+  "outputsDir": "strategy-loop-runs/loop-20261221-0018Z/skeptic",
+  "inputs": [
+    "strategy-loop-runs/loop-20261221-0018Z/analysis.json",
+    "strategy-loop-runs/loop-20261221-0018Z/findings/gate-injury.json",
+    "strategy-loop-runs/loop-20261221-0018Z/findings/pointtype-mm_early_confirm.json",
+    "strategy-loop-runs/loop-20261221-0018Z/findings/pointtype-injury-mm_early_confirm.json",
+    "strategy-loop-runs/loop-20261221-0018Z/findings/pointtype-high_hold_retail.json",
+    "strategy-loop-runs/loop-20261221-0018Z/findings/pointtype-injury-high_hold_retail.json",
+    "strategy-loop-runs/loop-20261221-0018Z/findings/pointtype-market_maker_regular_pit.json",
+    "strategy-loop-runs/loop-20261221-0018Z/findings/pointtype-injury-market_maker_regular_pit.json"
+  ],
+  "gateSimplicityConfig": "plugins/strategy-loop/config.default.json",
+  "note": "仅 Track A 已有 pointType 优化；用户裁定可解释弱腿门控/放宽先上 A/B，薄样本/缩量仅风险披露不自动否决"
+}

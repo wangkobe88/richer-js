@@ -1,0 +1,37 @@
+{
+  "schemaVersion": 1,
+  "agent": "loop-onchain-skeptic",
+  "runId": "loop-20261221-0018Z",
+  "stage": "pre_ab",
+  "proposalId": "P-20261221-early-2",
+  "verdict": "approve_for_ab",
+  "flags": [
+    "thin_sample",
+    "recent_thin_sample",
+    "multiple_testing",
+    "collinearity",
+    "tail_risk",
+    "other:same_key_shared_arm_threshold_3_to_1_early_only",
+    "other:prior_round_pre_ab_approved_backlogged",
+    "other:risk_text_winner_sum_discrepancy_0.060_vs_0.157B",
+    "other:wallet_segment_live_lag_residual"
+  ],
+  "summary": "microBundleBlockStreak>=1（启动块出现同块≥6钱包∧每钱包买入中位≤0.08B 的脚本扫单块）机制清楚、二值切分无阈值悬崖、fire 帧既有键；audit 复核 DROP 11 回合 36.36%/-8.86%/-0.195B、近期 2 回合 0 胜 -19.42%、w1 无命中、top5/big 0、4 个小赢家合计 +0.157B；与共享臂 mm_micro_bundle_streak(>=3) 同键仅对早买阈值 3→1（上一轮 P-20261220-12 原意、新基线复算）；允许五窗 A/B，薄样本/4 小赢家/共线/风险文案小赢家合计笔误为观察项。",
+  "factorMeaning": "microBundleBlockStreak（FA 既有键，T383）：块号严格相邻(bn+1)的「小额多钱包块」最长连续数；小额多钱包块=同一区块内买入钱包数(wallet=sender||trader)≥6 ∧ 该块每钱包买入额中位≤0.08 BNB（FA 常量 MICRO_BUNDLE_LINES）。原料 state._blockBuyWalletBnbAll 全史块表（钱包段 _applyWalletAggregation 写点，乱序回推收敛），fire 帧可得、无前视。≥1=买点前出现过批量钱包脚本小额同步扫单块；0=从未出现（有证据零值）；键缺失/非有限数 fail-open。",
+  "changeExplanation": "新增仅 mm_early_confirm 激活的显式激活臂 mm_early_micro_bundle_single（单条件原子门：microBundleBlockStreak >= 1 → 拒；null/非有限数 fail-open 不命中），在 point-type-router.js 的 mm_early_confirm.policy.factorCheckArmActivate 末位追加；既有共享臂 mm_micro_bundle_streak(>=3) 与其它做市类型原样不动；不改触发判据/主包 P29/卖侧；零新 FA 键；bump FP/PT 并配单测覆盖 streak 0/1/3 边界与缺失 fail-open。",
+  "reasoning": "支持证据（audit 复核逐位吻合）：mm_early_confirm 基线 104 回合 42.31%/ROI 24.56%；streak>=1 DROP 11 回合 36.36%/-8.86%/-0.195001B，KEEP 93 回合 43.01%/+28.51%/+5.303081B（ΔROI keep-drop 3.95pt / vs 基线 +3.95pt），有命中窗 w0 -19.42%(2)/w2 +27.51%(1)/w3 -9.45%(6)/w4 -14.72%(2)（3/4 窗负，w1 无命中），近期 w0 2 回合 0 胜 -19.42%/-0.077699B，top5Drop=0、bigWinnerDrop=0。streak 在现行早买池仅 {0:93,1:11} 两值（≥3 已被共享臂拦掉），阈值即二值切分、无阈值悬崖；机制承 T383 用户裁定案（能源币同批钱包后续同块 25 笔集体卖出），且上一轮 P-20261220-12 已获 pre_ab approve_for_ab（当时因与 P-7 同轮而 backlog；本轮 P-7 6 原子臂已落定 PT286，新基线复算 DROP 11/近期 2）。门控简单性：assessGateSimplicity 结果 ok（conditionCount=1，无 OR）。风险披露：①薄样本——DROP 11、近期 2（均 w0，w1 无命中）；②被拦 11 回合含 4 张正收益小票（PQB +0.055 / Qverix +0.071 / Moose +0.008 / Chainwheel +0.023，audit 复核合计 +0.157B、平均 +19.59% ROI；提案 risks 文案写 +0.060B 与 audit 不符，属文案小误差，真实误伤更大须披露）；③与共享臂 mm_micro_bundle_streak(>=3) 同键共线，本臂实质=早买专属把阈值 3→1（旧臂对早期被本臂遮蔽，门行两条同键臂，需分别可开关、共享臂不动）；与早期另一收紧候选 early-1 仅重叠 3/14（BTC/BI/Parity），可分别独立 A/B 但不要合并同臂；④候选级置换 p≈0.035（1000 次未全族校准），且低方差键在扫描中 eligibleForTopCandidates=false，属 in-sample 线索，须引擎五窗 A/B；⑤钱包段延迟残余——microBundleBlockStreak 原料在钱包段写点，实时两阶段喂食下首帧可能读到上一 tick 快照（既有共享臂同键同风险），A/B 以五窗引擎与实盘前向为准。结论：机制可解释、事前可得、非前视/非观察键、近期 DROP 均亏、无右尾误伤、阈值无悬崖，approve_for_ab。",
+  "requiredChanges": [],
+  "evidenceChecked": [
+    "proposals/P-20261221-early-2.json",
+    "strategy-loop-runs/loop-20261221-0018Z/analysis.json（基线 385 回合/47.53%/ROI 24.84%；perType 全窗+recent；factorScan）",
+    "strategy-loop-runs/loop-20261221-0018Z/audit/audit-0018-w0..w4.jsonl.gz（本地只读逐条复核：exec 385/blocked 5281，逐提案 DROP/KEEP/逐窗/近期/null组/top5/bigWinner/阈值敏感性/sole 反事实）",
+    "plugins/strategy-loop/config.default.json team.gateSimplicity + plugins/strategy-loop/scripts/proposal-store.cjs assessGateSimplicity（逐提案运行）",
+    "audit 复核：early microBundleBlockStreak 分布 {0:93,1:11}；DROP 11 名单/4 小赢家精确 pnl；与 early-1 交集 3（BTC/BI/Parity）；近期 2 回合",
+    "findings/pointtype-mm_early_confirm.json（A1-early-2 / PF-early-188 / ledgerChecks T383、P-20261220-12）",
+    "strategy-loop-runs/loop-20261220-1355Z/skeptic/P-20261220-12.json（上一轮同候选 approve_for_ab + backlog 建议）",
+    "src/services/FourMemeFactorAggregator.js:9469-9495 microBundleBlockStreak 计算 / :10464-10467 写点 / :206,681 口径注释",
+    "src/market-analysis/factor-pre-buy-check.js:674-700 mm_micro_bundle_streak 臂 / MM_MICRO_BUNDLE 常量",
+    "src/market-analysis/point-type-router.js mm_early_confirm.policy.factorCheckArmActivate（PT286 含 mm_micro_bundle_streak）"
+  ],
+  "reviewedAt": "2026-12-21T00:53:54.645Z"
+}

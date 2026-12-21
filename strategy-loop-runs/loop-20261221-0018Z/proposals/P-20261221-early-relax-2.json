@@ -1,0 +1,863 @@
+{
+  "schemaVersion": 1,
+  "id": "P-20261221-early-relax-2",
+  "proposalId": "P-20261221-early-relax-2",
+  "source": "factor_filter",
+  "type": "criterion_change",
+  "track": "existing_pointtype_injury_relax",
+  "subflow": "injury_relax",
+  "direction": "relax",
+  "status": "skeptic_passed",
+  "priority": 2,
+  "recommendedAB": true,
+  "targetType": "mm_early_confirm",
+  "targetGateArm": "mm_early_holders_crowded",
+  "currentThreshold": "holdersExDust >= 24",
+  "proposedThresholdOrAction": "holdersExDust >= 31",
+  "soleBlockedSignals": 12,
+  "multiBlockedSignals": 134,
+  "releasedSignals": 5,
+  "scopeOfCounts": "targetType (arm early-only)",
+  "plannedForm": {
+    "files": [
+      "src/market-analysis/factor-pre-buy-check.js"
+    ],
+    "armName": "mm_early_holders_crowded",
+    "condition": "holdersExDust >= 31",
+    "threshold": "31",
+    "conditionShape": "atomic",
+    "conditionCount": 1,
+    "independentClauseCount": 1,
+    "notes": "仅改 early-only 原子臂阈值常量（P-7 拆分后的子臂之一）；不改 policy 激活表/主包/触发腿/卖侧；零新 FA 键",
+    "thresholdGapNote": "sole 子集值 24/26/27/27/30 → 下一档 34（空档 30~34；31/32/33/34 同释出 5 条）；全体 blocked 分布 24~44 连续（31-33 共 20 条均多臂共拦，本臂 hit 翻转但仍被其它臂拦住）；≥35 纳入 w1 34-42 的 7 条负票。"
+  },
+  "title": "mm_early_confirm 原子臂 mm_early_holders_crowded 阈值 24 → 31（诚实持币钱包拥挤线抬到 31）",
+  "mechanism": "该臂认为「非尘持币钱包（净持仓 ≥0.015 BNB）≥24 = 早期筹码分散拥挤，后续抛压供给多」。新五窗 sole 分层显示 24-30 钱包段并非拥挤恶化，而是健康的早期分散扩散（3 条 max600≥100：我们 ×2、温暖小羊；w2/w3 强正），真正的拥挤恶化集中在 34-44 钱包（w1 7 条全负 ret300，虽然盘中 max600 巨大但 5 分钟收盘回撤 -50%+）。将线抬到 31（只拦 ≥31 钱包的拥挤盘）在保留高位拥挤拦截的同时放回 24-30 的健康分布。",
+  "factorMeaning": "holdersExDust = 净持仓按首可靠价折算 ≥ holderDustBnb（默认 0.015 BNB）的钱包数（FA 既有键，fire 帧可得）；逐枚钱包独立计数，不受 sybil 簇合并影响。24-30=早期几十个散户小仓分散，31+=更厚的筹码分散/拥挤层。",
+  "changeExplanation": "src/market-analysis/factor-pre-buy-check.js 常量 MM_EARLY_HOLDERS_CROWDED_MIN 24 → 31。该臂仅 mm_early_confirm policy 激活（early-only），直接释放本类型信号；不改触发条件/主包/其它类型；零新 FA 键。",
+  "change": {
+    "files": [
+      "src/market-analysis/factor-pre-buy-check.js"
+    ],
+    "armName": "mm_early_holders_crowded",
+    "condition": "holdersExDust >= 31",
+    "threshold": "31",
+    "conditionShape": "atomic",
+    "conditionCount": 1,
+    "independentClauseCount": 1,
+    "notes": "仅改 early-only 原子臂阈值常量（P-7 拆分后的子臂之一）；不改 policy 激活表/主包/触发腿/卖侧；零新 FA 键",
+    "thresholdGapNote": "sole 子集值 24/26/27/27/30 → 下一档 34（空档 30~34；31/32/33/34 同释出 5 条）；全体 blocked 分布 24~44 连续（31-33 共 20 条均多臂共拦，本臂 hit 翻转但仍被其它臂拦住）；≥35 纳入 w1 34-42 的 7 条负票。"
+  },
+  "soleBlockedSignalsDetail": {
+    "early": 12,
+    "values": [
+      24,
+      26,
+      27,
+      27,
+      30,
+      34,
+      34,
+      34,
+      34,
+      39,
+      41,
+      42
+    ]
+  },
+  "multiBlockedSignalsDetail": {
+    "targetType": 134,
+    "global": 134
+  },
+  "releasedSignalsDetail": {
+    "targetTypeScope": 12,
+    "globalScope": 12,
+    "releasedTargetType": 5,
+    "releasedGlobal": 5
+  },
+  "blockedCounterfactual": {
+    "definition": "被本候选动作改判为放行的被拦信号反事实（oc.ret300；hyp BNB = 0.2 BNB × ret300%/100；静态只定方向）",
+    "releasedN": 5,
+    "releasedScope": "mm_early_confirm (arm early-only)",
+    "stats": {
+      "n": 5,
+      "wins": 4,
+      "winRatePct": 80,
+      "meanRetPct": 71.62,
+      "medianRetPct": 107.26,
+      "totalHypBnb": 0.7162,
+      "avgHypBnb": 0.1432,
+      "ret600MeanPct": 240.44,
+      "max600MeanPct": 274.3,
+      "min600MeanPct": -23.45,
+      "drawdownWorstMin600Pct": -45.248,
+      "max600Gte100": 3,
+      "max600Gte50": 4,
+      "ret300LeNeg20": 1,
+      "ret300LeNeg50": 0,
+      "min600LeNeg50": 0,
+      "exTop1": {
+        "n": 4,
+        "meanRetPct": 57,
+        "totalHypBnb": 0.456,
+        "winRatePct": 75
+      },
+      "exTop2": {
+        "n": 3,
+        "meanRetPct": 34.87,
+        "totalHypBnb": 0.2092,
+        "winRatePct": 66.67
+      },
+      "exTop3": {
+        "n": 2,
+        "meanRetPct": -1.33,
+        "totalHypBnb": -0.0053
+      },
+      "recent": {
+        "n": 2,
+        "wins": 1,
+        "winRatePct": 50,
+        "meanRetPct": -1.33,
+        "medianRetPct": -1.33,
+        "totalHypBnb": -0.0053
+      },
+      "byWindow": {
+        "w0": {
+          "n": 2,
+          "wins": 1,
+          "winRatePct": 50,
+          "meanRetPct": -1.33,
+          "medianRetPct": -1.33,
+          "totalHypBnb": -0.0053,
+          "max600Gte100": 0,
+          "min600MeanPct": -42.22
+        },
+        "w1": {
+          "n": 0
+        },
+        "w2": {
+          "n": 1,
+          "wins": 1,
+          "winRatePct": 100,
+          "meanRetPct": 123.42,
+          "medianRetPct": 123.42,
+          "totalHypBnb": 0.2468,
+          "max600Gte100": 1,
+          "min600MeanPct": -6.6
+        },
+        "w3": {
+          "n": 2,
+          "wins": 2,
+          "winRatePct": 100,
+          "meanRetPct": 118.66,
+          "medianRetPct": 118.66,
+          "totalHypBnb": 0.4747,
+          "max600Gte100": 2,
+          "min600MeanPct": -13.1
+        },
+        "w4": {
+          "n": 0
+        }
+      },
+      "uniqueTokens": 4,
+      "tokenLevel": {
+        "nTokens": 4,
+        "meanTokenRetPct": 59.85,
+        "winTokens": 3,
+        "exTop2MeanPct": -1.33
+      },
+      "top5TokenHits": [],
+      "bigWinnerTokenHits": []
+    },
+    "losers": [
+      {
+        "window": "w0",
+        "type": "mm_early_confirm",
+        "symbol": "村长",
+        "address": "0x02ff939b0ed4338eaf50a528cf84540756657777",
+        "ret300": -36.631,
+        "max600": 6.296,
+        "min600": -45.248
+      }
+    ],
+    "bigWinners": [
+      {
+        "window": "w2",
+        "type": "mm_early_confirm",
+        "symbol": "温暖小羊",
+        "address": "0x2ff4aa9c15c80a16fcd01555892806f38eeb7777",
+        "ret300": 123.421,
+        "max600": 128.652,
+        "min600": -6.602
+      },
+      {
+        "window": "w3",
+        "type": "mm_early_confirm",
+        "symbol": "我们",
+        "address": "0x2a80053e85f6ab91a86fabb67e183044a4cd7777",
+        "ret300": 107.262,
+        "max600": 591.737,
+        "min600": -12.438
+      },
+      {
+        "window": "w3",
+        "type": "mm_early_confirm",
+        "symbol": "我们",
+        "address": "0x2a80053e85f6ab91a86fabb67e183044a4cd7777",
+        "ret300": 130.065,
+        "max600": 581.234,
+        "min600": -13.768
+      }
+    ],
+    "tokens": [
+      {
+        "window": "w0",
+        "type": "mm_early_confirm",
+        "symbol": "村长",
+        "address": "0x02ff939b0ed4338eaf50a528cf84540756657777",
+        "ret300": -36.631,
+        "ret600": -42.553,
+        "max600": 6.296,
+        "min600": -45.248
+      },
+      {
+        "window": "w0",
+        "type": "mm_early_confirm",
+        "symbol": "ATC",
+        "address": "0x1910c8cf9111105ef03d0d67ee64a9829d187777",
+        "ret300": 33.964,
+        "ret600": -8.649,
+        "max600": 63.601,
+        "min600": -39.192
+      },
+      {
+        "window": "w2",
+        "type": "mm_early_confirm",
+        "symbol": "温暖小羊",
+        "address": "0x2ff4aa9c15c80a16fcd01555892806f38eeb7777",
+        "ret300": 123.421,
+        "ret600": 80.437,
+        "max600": 128.652,
+        "min600": -6.602
+      },
+      {
+        "window": "w3",
+        "type": "mm_early_confirm",
+        "symbol": "我们",
+        "address": "0x2a80053e85f6ab91a86fabb67e183044a4cd7777",
+        "ret300": 107.262,
+        "ret600": 591.737,
+        "max600": 591.737,
+        "min600": -12.438
+      },
+      {
+        "window": "w3",
+        "type": "mm_early_confirm",
+        "symbol": "我们",
+        "address": "0x2a80053e85f6ab91a86fabb67e183044a4cd7777",
+        "ret300": 130.065,
+        "ret600": 581.234,
+        "max600": 581.234,
+        "min600": -13.768
+      }
+    ]
+  },
+  "globalPoolCounterfactual": {
+    "definition": "全信号池（5 窗全部 5666 条 BUY 信号：385 已执行 + 5281 被拦，非仅金狗）中本动作实际放行的集合及统计；hyp 口径同 gate-injury-scan（0.2 BNB/信号 × ret300%）",
+    "poolSignals": 5666,
+    "poolExecuted": 385,
+    "poolBlocked": 5281,
+    "targetTypePoolSignals": 875,
+    "targetTypeBlocked": 771,
+    "targetTypeExecuted": 104,
+    "releasedN": 5,
+    "releasedByType": {
+      "mm_early_confirm": 5
+    },
+    "releasedByWindow": {
+      "w0": 2,
+      "w2": 1,
+      "w3": 2
+    },
+    "stats": {
+      "n": 5,
+      "wins": 4,
+      "winRatePct": 80,
+      "meanRetPct": 71.62,
+      "medianRetPct": 107.26,
+      "totalHypBnb": 0.7162,
+      "avgHypBnb": 0.1432,
+      "ret600MeanPct": 240.44,
+      "max600MeanPct": 274.3,
+      "min600MeanPct": -23.45,
+      "drawdownWorstMin600Pct": -45.248,
+      "max600Gte100": 3,
+      "max600Gte50": 4,
+      "ret300LeNeg20": 1,
+      "ret300LeNeg50": 0,
+      "min600LeNeg50": 0,
+      "exTop1": {
+        "n": 4,
+        "meanRetPct": 57,
+        "totalHypBnb": 0.456,
+        "winRatePct": 75
+      },
+      "exTop2": {
+        "n": 3,
+        "meanRetPct": 34.87,
+        "totalHypBnb": 0.2092,
+        "winRatePct": 66.67
+      },
+      "exTop3": {
+        "n": 2,
+        "meanRetPct": -1.33,
+        "totalHypBnb": -0.0053
+      },
+      "recent": {
+        "n": 2,
+        "wins": 1,
+        "winRatePct": 50,
+        "meanRetPct": -1.33,
+        "medianRetPct": -1.33,
+        "totalHypBnb": -0.0053
+      },
+      "byWindow": {
+        "w0": {
+          "n": 2,
+          "wins": 1,
+          "winRatePct": 50,
+          "meanRetPct": -1.33,
+          "medianRetPct": -1.33,
+          "totalHypBnb": -0.0053,
+          "max600Gte100": 0,
+          "min600MeanPct": -42.22
+        },
+        "w1": {
+          "n": 0
+        },
+        "w2": {
+          "n": 1,
+          "wins": 1,
+          "winRatePct": 100,
+          "meanRetPct": 123.42,
+          "medianRetPct": 123.42,
+          "totalHypBnb": 0.2468,
+          "max600Gte100": 1,
+          "min600MeanPct": -6.6
+        },
+        "w3": {
+          "n": 2,
+          "wins": 2,
+          "winRatePct": 100,
+          "meanRetPct": 118.66,
+          "medianRetPct": 118.66,
+          "totalHypBnb": 0.4747,
+          "max600Gte100": 2,
+          "min600MeanPct": -13.1
+        },
+        "w4": {
+          "n": 0
+        }
+      },
+      "uniqueTokens": 4,
+      "tokenLevel": {
+        "nTokens": 4,
+        "meanTokenRetPct": 59.85,
+        "winTokens": 3,
+        "exTop2MeanPct": -1.33
+      },
+      "top5TokenHits": [],
+      "bigWinnerTokenHits": []
+    },
+    "exTop1": {
+      "n": 4,
+      "meanRetPct": 57,
+      "totalHypBnb": 0.456,
+      "winRatePct": 75
+    },
+    "exTop2": {
+      "n": 3,
+      "meanRetPct": 34.87,
+      "totalHypBnb": 0.2092,
+      "winRatePct": 66.67
+    },
+    "exTop3": {
+      "n": 2,
+      "meanRetPct": -1.33,
+      "totalHypBnb": -0.0053
+    },
+    "top5Miss": [],
+    "bigWinnerMiss": [],
+    "winnerExcursionGte100": 3,
+    "loserCounterevidence": {
+      "ret300LeNeg20": 1,
+      "ret300LeNeg50": 0,
+      "min600LeNeg50": 0,
+      "worstMin600Pct": -45.248
+    },
+    "baselineReference": {
+      "allExecutedHyp": {
+        "n": 385,
+        "winRatePct": 43.4,
+        "meanRetPct": 36.8,
+        "totalHypBnb": 28.33
+      },
+      "allExecutedRecentHyp": {
+        "n": 119,
+        "winRatePct": 45.4,
+        "meanRetPct": 23.99,
+        "totalHypBnb": 5.71
+      },
+      "targetTypeExecutedOfficial": {
+        "type": "mm_early_confirm",
+        "n": 104,
+        "wins": 44,
+        "winRatePct": 42.31,
+        "pnlBnb": 5.108083,
+        "costBnb": 20.8,
+        "roiPct": 24.56,
+        "medianRoiPct": -5.73,
+        "meanRoiPct": 24.56,
+        "avgWinRoiPct": 82.61,
+        "avgLossRoiPct": -18.01,
+        "perWindow": {
+          "w0": {
+            "n": 15,
+            "wins": 3,
+            "winRatePct": 20,
+            "pnlBnb": -0.178281,
+            "costBnb": 3,
+            "roiPct": -5.94,
+            "medianRoiPct": -16.59,
+            "meanRoiPct": -5.94,
+            "avgWinRoiPct": 50.71,
+            "avgLossRoiPct": -20.11
+          },
+          "w1": {
+            "n": 12,
+            "wins": 4,
+            "winRatePct": 33.33,
+            "pnlBnb": 0.171557,
+            "costBnb": 2.4,
+            "roiPct": 7.15,
+            "medianRoiPct": -4.21,
+            "meanRoiPct": 7.15,
+            "avgWinRoiPct": 47.38,
+            "avgLossRoiPct": -12.97
+          },
+          "w2": {
+            "n": 16,
+            "wins": 6,
+            "winRatePct": 37.5,
+            "pnlBnb": 0.155553,
+            "costBnb": 3.2,
+            "roiPct": 4.86,
+            "medianRoiPct": -10.25,
+            "meanRoiPct": 4.86,
+            "avgWinRoiPct": 43.05,
+            "avgLossRoiPct": -18.05
+          },
+          "w3": {
+            "n": 41,
+            "wins": 27,
+            "winRatePct": 65.85,
+            "pnlBnb": 4.579561,
+            "costBnb": 8.2,
+            "roiPct": 55.85,
+            "medianRoiPct": 13.9,
+            "meanRoiPct": 55.85,
+            "avgWinRoiPct": 94.87,
+            "avgLossRoiPct": -19.41
+          },
+          "w4": {
+            "n": 20,
+            "wins": 4,
+            "winRatePct": 20,
+            "pnlBnb": 0.379693,
+            "costBnb": 4,
+            "roiPct": 9.49,
+            "medianRoiPct": -11.83,
+            "meanRoiPct": 9.49,
+            "avgWinRoiPct": 118.33,
+            "avgLossRoiPct": -17.72
+          }
+        },
+        "recent": {
+          "n": 27,
+          "wins": 7,
+          "winRatePct": 25.93,
+          "pnlBnb": -0.006725,
+          "costBnb": 5.4,
+          "roiPct": -0.12,
+          "medianRoiPct": -8.94,
+          "meanRoiPct": -0.12,
+          "avgWinRoiPct": 48.81,
+          "avgLossRoiPct": -17.25,
+          "windowKeys": [
+            "w0",
+            "w1"
+          ]
+        }
+      },
+      "targetTypeExecutedAuditHyp": {
+        "n": 104,
+        "winRatePct": 35.58,
+        "meanRetPct": 39.04,
+        "totalHypBnb": 8.12,
+        "recent": {
+          "n": 27,
+          "winRatePct": 33.33,
+          "meanRetPct": -9.03,
+          "totalHypBnb": -0.49
+        }
+      },
+      "allBlockedHyp": {
+        "n": 5281,
+        "winRatePct": 30.4,
+        "meanRetPct": -3.54,
+        "totalHypBnb": -37.38,
+        "recent": {
+          "n": 1669,
+          "meanRetPct": -6.8,
+          "totalHypBnb": -22.71
+        }
+      }
+    }
+  },
+  "hitFlipped": {
+    "scope": "mm_early_confirm",
+    "totalFlipped": 72,
+    "soleReleased": 5,
+    "multiStillBlocked": 67,
+    "remainingArmsOnFlipped": {
+      "mm_post_peak_dry": 29,
+      "mm_first_big_buy_stale": 14,
+      "mm_double_giant_block": 36,
+      "mm_big_buyer_dumping": 5,
+      "mm_burst_then_dry": 17,
+      "mm_early_high_ath": 46,
+      "mm_launch_break_big_age": 3,
+      "mm_holder_recent4_no_growth": 12,
+      "mm_early_weak_momentum": 4,
+      "mm_early_low_block_net_buy": 17,
+      "mm_fast_block_pull": 8,
+      "mm_early_wave_crowd": 24,
+      "mm_holder_fast_drawdown_rebound": 3,
+      "stuffing_gate": 8,
+      "mm_early_low_exact_sell": 16,
+      "mm_micro_bundle_streak": 2,
+      "mm_no_buyer_after_first_wave": 1,
+      "mm_early_first_block_pump": 4,
+      "mm_early_never_dipped_floor": 6,
+      "mm_giant_buy_block": 6,
+      "mm_holder_stall": 9,
+      "mm_heavy_sell_pressure": 5,
+      "mm_first_big_buy_blocks": 5,
+      "mm_dev_partial_sell": 3,
+      "mm_notorious_holder": 4
+    }
+  },
+  "auditSource": [
+    "strategy-loop-runs/loop-20261221-0018Z/audit/audit-0018-w0.jsonl.gz",
+    "strategy-loop-runs/loop-20261221-0018Z/audit/audit-0018-w1.jsonl.gz",
+    "strategy-loop-runs/loop-20261221-0018Z/audit/audit-0018-w2.jsonl.gz",
+    "strategy-loop-runs/loop-20261221-0018Z/audit/audit-0018-w3.jsonl.gz",
+    "strategy-loop-runs/loop-20261221-0018Z/audit/audit-0018-w4.jsonl.gz",
+    "strategy-loop-runs/loop-20261221-0018Z/analysis.json",
+    "strategy-loop-runs/loop-20261221-0018Z/baseline-run.json",
+    "strategy-loop-runs/loop-20261221-0018Z/findings/gate-injury-mm_early_confirm.json"
+  ],
+  "staticEvidence": {
+    "analysisFile": "strategy-loop-runs/loop-20261221-0018Z/analysis.json",
+    "baselineRunFile": "strategy-loop-runs/loop-20261221-0018Z/baseline-run.json",
+    "auditWindows": [
+      "w0",
+      "w1",
+      "w2",
+      "w3",
+      "w4"
+    ],
+    "baselineCommit": "151f47404a35b17365656f754a92fa6eb6ef8493",
+    "versions": {
+      "pointType": "PT286",
+      "factorPrebuy": "FP144",
+      "sellPointType": "SPT6",
+      "packName": "trading-standard-v1",
+      "packVersion": 175
+    },
+    "releasedN": 5,
+    "releasedStats": {
+      "n": 5,
+      "wins": 4,
+      "winRatePct": 80,
+      "meanRetPct": 71.62,
+      "medianRetPct": 107.26,
+      "totalHypBnb": 0.7162,
+      "avgHypBnb": 0.1432,
+      "ret60MeanPct": 20.26,
+      "ret120MeanPct": -7.64,
+      "ret600MeanPct": 240.44,
+      "max600MeanPct": 274.3,
+      "min600MeanPct": -23.45,
+      "drawdownWorstMin600Pct": -45.248,
+      "max600Gte100": 3,
+      "max600Gte50": 4,
+      "ret300LeNeg20": 1,
+      "ret300LeNeg50": 0,
+      "min600LeNeg50": 0,
+      "exTop1": {
+        "n": 4,
+        "meanRetPct": 57,
+        "totalHypBnb": 0.456,
+        "winRatePct": 75
+      },
+      "exTop2": {
+        "n": 3,
+        "meanRetPct": 34.87,
+        "totalHypBnb": 0.2092,
+        "winRatePct": 66.67
+      },
+      "exTop3": {
+        "n": 2,
+        "meanRetPct": -1.33,
+        "totalHypBnb": -0.0053
+      },
+      "uniqueTokens": 4,
+      "tokenLevel": {
+        "nTokens": 4,
+        "meanTokenRetPct": 59.85,
+        "winTokens": 3,
+        "exTop2MeanPct": -1.33
+      },
+      "byWindow": {
+        "w0": {
+          "n": 2,
+          "wins": 1,
+          "winRatePct": 50,
+          "meanRetPct": -1.33,
+          "medianRetPct": -1.33,
+          "totalHypBnb": -0.0053,
+          "max600Gte100": 0,
+          "min600MeanPct": -42.22
+        },
+        "w1": {
+          "n": 0
+        },
+        "w2": {
+          "n": 1,
+          "wins": 1,
+          "winRatePct": 100,
+          "meanRetPct": 123.42,
+          "medianRetPct": 123.42,
+          "totalHypBnb": 0.2468,
+          "max600Gte100": 1,
+          "min600MeanPct": -6.6
+        },
+        "w3": {
+          "n": 2,
+          "wins": 2,
+          "winRatePct": 100,
+          "meanRetPct": 118.66,
+          "medianRetPct": 118.66,
+          "totalHypBnb": 0.4747,
+          "max600Gte100": 2,
+          "min600MeanPct": -13.1
+        },
+        "w4": {
+          "n": 0
+        }
+      },
+      "recent": {
+        "n": 2,
+        "wins": 1,
+        "winRatePct": 50,
+        "meanRetPct": -1.33,
+        "medianRetPct": -1.33,
+        "totalHypBnb": -0.0053
+      },
+      "top5TokenHits": [],
+      "bigWinnerTokenHits": [],
+      "tokens": [
+        {
+          "window": "w0",
+          "type": "mm_early_confirm",
+          "symbol": "村长",
+          "address": "0x02ff939b0ed4338eaf50a528cf84540756657777",
+          "ret300": -36.631,
+          "ret600": -42.553,
+          "max600": 6.296,
+          "min600": -45.248
+        },
+        {
+          "window": "w0",
+          "type": "mm_early_confirm",
+          "symbol": "ATC",
+          "address": "0x1910c8cf9111105ef03d0d67ee64a9829d187777",
+          "ret300": 33.964,
+          "ret600": -8.649,
+          "max600": 63.601,
+          "min600": -39.192
+        },
+        {
+          "window": "w2",
+          "type": "mm_early_confirm",
+          "symbol": "温暖小羊",
+          "address": "0x2ff4aa9c15c80a16fcd01555892806f38eeb7777",
+          "ret300": 123.421,
+          "ret600": 80.437,
+          "max600": 128.652,
+          "min600": -6.602
+        },
+        {
+          "window": "w3",
+          "type": "mm_early_confirm",
+          "symbol": "我们",
+          "address": "0x2a80053e85f6ab91a86fabb67e183044a4cd7777",
+          "ret300": 107.262,
+          "ret600": 591.737,
+          "max600": 591.737,
+          "min600": -12.438
+        },
+        {
+          "window": "w3",
+          "type": "mm_early_confirm",
+          "symbol": "我们",
+          "address": "0x2a80053e85f6ab91a86fabb67e183044a4cd7777",
+          "ret300": 130.065,
+          "ret600": 581.234,
+          "max600": 581.234,
+          "min600": -13.768
+        }
+      ]
+    },
+    "recent": {
+      "n": 2,
+      "wins": 1,
+      "winRatePct": 50,
+      "meanRetPct": -1.33,
+      "medianRetPct": -1.33,
+      "totalHypBnb": -0.0053
+    },
+    "windows": {
+      "w0": {
+        "n": 2,
+        "wins": 1,
+        "winRatePct": 50,
+        "meanRetPct": -1.33,
+        "medianRetPct": -1.33,
+        "totalHypBnb": -0.0053,
+        "max600Gte100": 0,
+        "min600MeanPct": -42.22
+      },
+      "w1": {
+        "n": 0
+      },
+      "w2": {
+        "n": 1,
+        "wins": 1,
+        "winRatePct": 100,
+        "meanRetPct": 123.42,
+        "medianRetPct": 123.42,
+        "totalHypBnb": 0.2468,
+        "max600Gte100": 1,
+        "min600MeanPct": -6.6
+      },
+      "w3": {
+        "n": 2,
+        "wins": 2,
+        "winRatePct": 100,
+        "meanRetPct": 118.66,
+        "medianRetPct": 118.66,
+        "totalHypBnb": 0.4747,
+        "max600Gte100": 2,
+        "min600MeanPct": -13.1
+      },
+      "w4": {
+        "n": 0
+      }
+    },
+    "exTop1": {
+      "n": 4,
+      "meanRetPct": 57,
+      "totalHypBnb": 0.456,
+      "winRatePct": 75
+    },
+    "exTop2": {
+      "n": 3,
+      "meanRetPct": 34.87,
+      "totalHypBnb": 0.2092,
+      "winRatePct": 66.67
+    },
+    "exTop3": {
+      "n": 2,
+      "meanRetPct": -1.33,
+      "totalHypBnb": -0.0053
+    },
+    "top5Drop": 0,
+    "bigWinnerDrop": 0,
+    "max600Gte100": 3,
+    "loserCount": 1,
+    "permutationP": null,
+    "permutationNote": "未做逐候选置换 p（动作集合极小 n<=5 不适合独立置换；已披露多重检验与事后扫描风险；最终以 skeptic + 全局五窗引擎 A/B 为准）",
+    "thresholdGapNote": "sole 子集值 24/26/27/27/30 → 下一档 34（空档 30~34；31/32/33/34 同释出 5 条）；全体 blocked 分布 24~44 连续（31-33 共 20 条均多臂共拦，本臂 hit 翻转但仍被其它臂拦住）；≥35 纳入 w1 34-42 的 7 条负票。",
+    "note": "静态 hyp 仅方向；必须走 skeptic pre_ab + 全局五窗引擎 A/B（红线 15/16，完整性三条全 0）。"
+  },
+  "risks": [
+    "n=5 薄样本；hyp +0.716B 绝对值不大",
+    "w0 2 条净 -1.33%（村长 -36.6% 一条拖累；ATC +34.0%）；w1 释放 0 条，近窗验证稀疏（但 w0 2 条均值 -1.33% 优于 early 执行基线近窗 -9.03%）",
+    "收益集中于 w3 我们 ×2（+107/+130%，max600≈581-592）与 w2 温暖小羊（+123%），ex-top2 仍 +34.9% 但 ex-top3 为 -1.33%",
+    "阈值空档只在 sole 子集（30→34）；全体信号 31-33 连续（20 条多臂共拦）",
+    "被继续拦住的 w1 34-42 7 条有巨大盘中最优 max600（249-349%）：静态 ret300 为负，但若卖腿动态止盈可能本可捕获；A/B 须重点看这 7 条是否应为误伤（不能因 max600 高就放行）",
+    "只拆/放宽本臂；其它 67 条 multi-blocked 的 hit 翻转在其它臂仍在时无行为变化"
+  ],
+  "flags": [
+    "thin_n_5",
+    "recent_w0_slightly_negative",
+    "ex_top2_positive_ex_top3_flat",
+    "single_arm_early_only",
+    "threshold_gap_only_in_sole",
+    "requires_full_pool_ab"
+  ],
+  "ledgerCheck": "P-7 原子化（PT286/FP144）刚落地；旧五窗 P-20261220-7 仅在 executed 回合以 24 校准，本候选基于新五窗新数据，无已否证记录。",
+  "sourceCandidateId": "A2-20261221-2",
+  "findingFile": "strategy-loop-runs/loop-20261221-0018Z/findings/pointtype-injury-mm_early_confirm.json",
+  "createdAt": "2026-12-21T00:46:23.585Z",
+  "updatedAt": "2026-12-21T00:54:41.833Z",
+  "skepticVerdict": {
+    "schemaVersion": 1,
+    "agent": "loop-onchain-skeptic",
+    "runId": "loop-20261221-0018Z",
+    "stage": "pre_ab",
+    "proposalId": "P-20261221-early-relax-2",
+    "verdict": "approve_for_ab",
+    "flags": [
+      "thin_sample",
+      "recent_thin_sample",
+      "right_tail_dependence",
+      "multiple_testing",
+      "other:ex_top3_negative",
+      "other:stay_group_all_w1_window_confounded",
+      "other:threshold_gap_only_in_sole_30_to_34",
+      "other:w1_wide_mfe_monitor_dynamic_exit",
+      "other:anti_cheat_check_in_ab",
+      "other:no_permutation"
+    ],
+    "summary": "机制可解释（24–30 非尘持币钱包属早期健康分散，34–44 才是拥挤恶化；P-7 拆出的 early-only 原子臂 holdersExDust 阈值 24→31，落 sole 子集空档 30–34）；audit 复核 sole 12 条释放 5 条/4 票（4 胜，ret300 均值 +71.62%、hyp +0.716B、ex-top2 +0.209B、ex-top3 −0.005B；w0 2 条均值 −1.33%、w1 0 条、w2/w3 正），仍拦 >=31 的 7 条全在 w1 且 ret300 全负（均值 −54.25%）；全池 5666 信号仅释放这 5 条（67 条 multi flip 仍被其它臂拦）；允许 A/B，但 n=5/靠我们×2 与温暖小羊/近期 w0 略负/w1 无样本/被拦 7 条 max600 高(249–349%)/anti-cheat 复核为观察项。",
+    "factorMeaning": "holdersExDust（FA 既有键，T98）：净持仓按首可靠价折算 ≥ holderDustBnb（默认 0.015 BNB）的钱包数（holderCountExDust，钱包段维护，fire 帧可得、无前视）；逐枚钱包独立计数，不受 sybil 簇合并影响。24–30=早期几十个散户小仓分散；31+=更厚的筹码分散/拥挤层。",
+    "changeExplanation": "仅改 factor-pre-buy-check.js 常量 MM_EARLY_HOLDERS_CROWDED_MIN 24 → 31（P-7 拆分后的 early-only 原子臂 mm_early_holders_crowded 阈值，holdersExDust >= 31 拒）；不改 policy 激活表/主包 P29/触发腿/卖侧/其它类型；零新 FA 键；配单测与门行文案同步。净效果：对早买类型放行 holdersExDust 24–30 的被拦信号（sole 5 条/4 票），仍拦 >=31（本轮全部为 34/39/41/42 共 7 条 sole，均 w1 负票）。",
+    "reasoning": "支持证据（audit 复核逐位吻合）：mm_early_confirm 基线 104 回合 42.31%/ROI 24.56%，近期 27 回合 25.93%/-0.12%；本臂 sole 拦截 12 条，值 24/26/27/27/30/34/34/34/34/39/41/42；阈值 31 位于 sole 值空档 30→34（31/32/33/34 均等价释放 5 条）。释放 5 条/4 票：村长 w0 ret300 −36.631 / ATC w0 +33.964（w0 2 条均值 −1.33%、hyp −0.0053B）；温暖小羊 w2 +123.421；我们 w3 +107.262 / +130.065；合计 4 胜 1 负、mean ret300 +71.62%、median +107.26%、hyp +0.7162B、max600>=100 3 条、worst min600 −45.25%、ex-top1 +0.456B / ex-top2 +0.2092B(+34.87%) / ex-top3 −0.0053B(−1.33%)；token 级 4 票 3 胜；top5TokenHits=[]、bigWinnerTokenHits=[]（按执行池大赢家口径）。仍拦 >=31 的 7 条全在 w1：小吴 39/34、墨虾 34/42、笑笑牛 41、PISS 34、中国羊 34，ret300 全部 −49.7~−58.6%（均值 −54.25%、0 胜），但盘中 max600 高（249~349%）。全池反事实：全部 5666 BUY 信号（385 执行+5281 被拦）中本动作仅释放这 5 条（targetTypePool 875/104 执行/771 被拦）；本臂命中 146 条中 67 条 multi flip 但均仍被其它臂拦（命中数不变行为），无跨类型溢出。机制核对：P-7 6 原子臂于 2026-12-21 落定（PT286/FP144；旧五窗以 24 校准），新五窗显示 24–30 段为健康早期扩散而 34–44 段拥挤恶化——与「非尘持币钱包数=分散承接口径」一致；holdersExDust 口径与既有 triggering 条件同源（HHR 也用 holdersExDust>=15），无前视/观察键。门控简单性：assessGateSimplicity ok（conditionCount=1，原子单阈值，未新增复合臂）。风险披露：①极薄——释放 n=5/4 票，近期(w0+w1) 仅 2 条且均值 −1.33%（w0 村长 −36.63 拖累、ATC +33.96），w1 无释放样本早买基线本身弱；②右尾依赖——正收益由 我们×2（w3，ret300 +107/+130%、max600 581~592%）与温暖小羊（w2 +123.42%）支撑，剔除前两信号后 ex-top2 仍 +34.9%，但 ex-top3 = −1.33% 停滞/略负；③窗口混杂——仍拦 >=31 的 7 条全部落在 w1（2026-12-17~19），34–44 拥挤恶化仅由单一行情窗支撑，跨窗稳健性弱，「真正的拥挤恶化集中在 34–44」需 A/B 验证；④被继续拦的 w1 7 条盘中 max600 249–349% 虽 5 分钟收盘回撤 −50%+，但动态卖腿（profitLock 等）可能捕获部分 MFE，A/B 须跟踪这 7 条若未来放宽是否应释放，不能以静态 ret300 一锤定音；⑤阈值空档仅存在于 sole 子集（全体 blocked 24–44 连续），且未做置换检验（in-sample 线索）；⑥anti-cheat——HHR/early 侧 cheatCheck=skip，早买池未经作弊门，释放的 我们/温暖小羊须在 A/B/post_ab 核验是否 wash/对倒形态（audit 无 token_profiles 类别）；⑦wallet 段延迟：holderCountExDust 在钱包段维护，实时两阶段喂食下有既有残差，五窗回测/实时以 A/B 为准。结论：机制可解释、事前可得、非前视/非观察键，全池反事实与坏票（村长 −36.63、ATC ret600 −8.65）已披露，按 2026-12-20 审查哲学不因薄样本/单窗否决，approve_for_ab；但因证据弱且与 w1 单窗混杂，不建议列本轮前 5，留作后续单臂 A/B。",
+    "requiredChanges": [],
+    "evidenceChecked": [
+      "proposals/P-20261221-early-relax-2.json",
+      "strategy-loop-runs/loop-20261221-0018Z/analysis.json（基线 385 回合/47.53%/ROI 24.84%；perType 全窗+recent；factorScan）",
+      "strategy-loop-runs/loop-20261221-0018Z/audit/audit-0018-w0..w4.jsonl.gz（本地只读逐条复核：exec 385/blocked 5281，逐提案 DROP/KEEP/逐窗/近期/null组/top5/bigWinner/阈值敏感性/sole 反事实）",
+      "plugins/strategy-loop/config.default.json team.gateSimplicity + plugins/strategy-loop/scripts/proposal-store.cjs assessGateSimplicity（逐提案运行）",
+      "audit 复核：early blocked 771 中 sole mm_early_holders_crowded=12 全部值/释放 5 条明细/仍拦 7 条明细（全 w1）/multi hit 134 与 67 flip 仍被拦；全池 5666 信号统计",
+      "findings/pointtype-injury-mm_early_confirm.json（A2-20261221-2 / ledgerCheck / gateInjuryReview mm_early_holders_crowded 段）",
+      "src/market-analysis/factor-pre-buy-check.js:2111-2117 MM_EARLY_HOLDERS_CROWDED_MIN=24 与 armMmEarlyHoldersCrowded / :3581 门行",
+      "src/services/FourMemeFactorAggregator.js:8414,9630 holdersExDust 写点 / :850 holderDustBnb 默认 0.015",
+      "src/market-analysis/point-type-router.js mm_early_confirm.policy.factorCheckArmActivate（PT286 含 mm_early_holders_crowded）"
+    ],
+    "reviewedAt": "2026-12-21T00:53:54.645Z"
+  }
+}

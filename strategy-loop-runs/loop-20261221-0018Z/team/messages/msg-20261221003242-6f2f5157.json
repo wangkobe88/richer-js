@@ -1,0 +1,40 @@
+{
+  "schemaVersion": 1,
+  "id": "msg-20261221003242-6f2f5157",
+  "runId": null,
+  "createdAt": "2026-12-21T00:32:42.797Z",
+  "from": "loop-lead",
+  "to": "loop-pointtype-injury-analyst",
+  "type": "task_assign",
+  "priority": "high",
+  "subject": "Track A injury_relax mm_early_confirm",
+  "body": "",
+  "payload": {
+    "runId": "loop-20261221-0018Z",
+    "runDir": "/Users/nobody1/Desktop/Codes/richer-js/strategy-loop-runs/loop-20261221-0018Z",
+    "targetType": "mm_early_confirm",
+    "role": "loop-pointtype-injury-analyst",
+    "track": "existing_pointtype_injury_relax",
+    "subflow": "injury_relax",
+    "inputs": [
+      "strategy-loop-runs/loop-20261221-0018Z/analysis.json",
+      "strategy-loop-runs/loop-20261221-0018Z/findings/gate-injury.json",
+      "strategy-loop-runs/loop-20261221-0018Z/findings/gate-injury-mm_early_confirm.json",
+      "strategy-loop-runs/loop-20261221-0018Z/audit/audit-0018-w0..w4.jsonl.gz",
+      "src/market-analysis/point-type-router.js",
+      "src/market-analysis/factor-pre-buy-check.js"
+    ],
+    "outputs": [
+      "strategy-loop-runs/loop-20261221-0018Z/findings/pointtype-injury-mm_early_confirm.json",
+      "strategy-loop-runs/loop-20261221-0018Z/findings/pointtype-injury-mm_early_confirm.md"
+    ],
+    "constraints": [
+      "门控简单原则：原子单因子单阈值/最多同机制证据门2条件/禁多条件OR复合臂",
+      "只读不改代码不git写",
+      "重查询走182 /home/ubuntu/richer-js-loop-0018 或远程node",
+      "新五窗 anchor 2026-12-21T00:00:00Z；weak 依据 analysis.json"
+    ]
+  },
+  "threadId": "th-20261221003242-6f2f5157",
+  "replyTo": null
+}

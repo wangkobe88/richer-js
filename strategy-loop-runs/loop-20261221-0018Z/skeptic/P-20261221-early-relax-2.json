@@ -1,0 +1,37 @@
+{
+  "schemaVersion": 1,
+  "agent": "loop-onchain-skeptic",
+  "runId": "loop-20261221-0018Z",
+  "stage": "pre_ab",
+  "proposalId": "P-20261221-early-relax-2",
+  "verdict": "approve_for_ab",
+  "flags": [
+    "thin_sample",
+    "recent_thin_sample",
+    "right_tail_dependence",
+    "multiple_testing",
+    "other:ex_top3_negative",
+    "other:stay_group_all_w1_window_confounded",
+    "other:threshold_gap_only_in_sole_30_to_34",
+    "other:w1_wide_mfe_monitor_dynamic_exit",
+    "other:anti_cheat_check_in_ab",
+    "other:no_permutation"
+  ],
+  "summary": "机制可解释（24–30 非尘持币钱包属早期健康分散，34–44 才是拥挤恶化；P-7 拆出的 early-only 原子臂 holdersExDust 阈值 24→31，落 sole 子集空档 30–34）；audit 复核 sole 12 条释放 5 条/4 票（4 胜，ret300 均值 +71.62%、hyp +0.716B、ex-top2 +0.209B、ex-top3 −0.005B；w0 2 条均值 −1.33%、w1 0 条、w2/w3 正），仍拦 >=31 的 7 条全在 w1 且 ret300 全负（均值 −54.25%）；全池 5666 信号仅释放这 5 条（67 条 multi flip 仍被其它臂拦）；允许 A/B，但 n=5/靠我们×2 与温暖小羊/近期 w0 略负/w1 无样本/被拦 7 条 max600 高(249–349%)/anti-cheat 复核为观察项。",
+  "factorMeaning": "holdersExDust（FA 既有键，T98）：净持仓按首可靠价折算 ≥ holderDustBnb（默认 0.015 BNB）的钱包数（holderCountExDust，钱包段维护，fire 帧可得、无前视）；逐枚钱包独立计数，不受 sybil 簇合并影响。24–30=早期几十个散户小仓分散；31+=更厚的筹码分散/拥挤层。",
+  "changeExplanation": "仅改 factor-pre-buy-check.js 常量 MM_EARLY_HOLDERS_CROWDED_MIN 24 → 31（P-7 拆分后的 early-only 原子臂 mm_early_holders_crowded 阈值，holdersExDust >= 31 拒）；不改 policy 激活表/主包 P29/触发腿/卖侧/其它类型；零新 FA 键；配单测与门行文案同步。净效果：对早买类型放行 holdersExDust 24–30 的被拦信号（sole 5 条/4 票），仍拦 >=31（本轮全部为 34/39/41/42 共 7 条 sole，均 w1 负票）。",
+  "reasoning": "支持证据（audit 复核逐位吻合）：mm_early_confirm 基线 104 回合 42.31%/ROI 24.56%，近期 27 回合 25.93%/-0.12%；本臂 sole 拦截 12 条，值 24/26/27/27/30/34/34/34/34/39/41/42；阈值 31 位于 sole 值空档 30→34（31/32/33/34 均等价释放 5 条）。释放 5 条/4 票：村长 w0 ret300 −36.631 / ATC w0 +33.964（w0 2 条均值 −1.33%、hyp −0.0053B）；温暖小羊 w2 +123.421；我们 w3 +107.262 / +130.065；合计 4 胜 1 负、mean ret300 +71.62%、median +107.26%、hyp +0.7162B、max600>=100 3 条、worst min600 −45.25%、ex-top1 +0.456B / ex-top2 +0.2092B(+34.87%) / ex-top3 −0.0053B(−1.33%)；token 级 4 票 3 胜；top5TokenHits=[]、bigWinnerTokenHits=[]（按执行池大赢家口径）。仍拦 >=31 的 7 条全在 w1：小吴 39/34、墨虾 34/42、笑笑牛 41、PISS 34、中国羊 34，ret300 全部 −49.7~−58.6%（均值 −54.25%、0 胜），但盘中 max600 高（249~349%）。全池反事实：全部 5666 BUY 信号（385 执行+5281 被拦）中本动作仅释放这 5 条（targetTypePool 875/104 执行/771 被拦）；本臂命中 146 条中 67 条 multi flip 但均仍被其它臂拦（命中数不变行为），无跨类型溢出。机制核对：P-7 6 原子臂于 2026-12-21 落定（PT286/FP144；旧五窗以 24 校准），新五窗显示 24–30 段为健康早期扩散而 34–44 段拥挤恶化——与「非尘持币钱包数=分散承接口径」一致；holdersExDust 口径与既有 triggering 条件同源（HHR 也用 holdersExDust>=15），无前视/观察键。门控简单性：assessGateSimplicity ok（conditionCount=1，原子单阈值，未新增复合臂）。风险披露：①极薄——释放 n=5/4 票，近期(w0+w1) 仅 2 条且均值 −1.33%（w0 村长 −36.63 拖累、ATC +33.96），w1 无释放样本早买基线本身弱；②右尾依赖——正收益由 我们×2（w3，ret300 +107/+130%、max600 581~592%）与温暖小羊（w2 +123.42%）支撑，剔除前两信号后 ex-top2 仍 +34.9%，但 ex-top3 = −1.33% 停滞/略负；③窗口混杂——仍拦 >=31 的 7 条全部落在 w1（2026-12-17~19），34–44 拥挤恶化仅由单一行情窗支撑，跨窗稳健性弱，「真正的拥挤恶化集中在 34–44」需 A/B 验证；④被继续拦的 w1 7 条盘中 max600 249–349% 虽 5 分钟收盘回撤 −50%+，但动态卖腿（profitLock 等）可能捕获部分 MFE，A/B 须跟踪这 7 条若未来放宽是否应释放，不能以静态 ret300 一锤定音；⑤阈值空档仅存在于 sole 子集（全体 blocked 24–44 连续），且未做置换检验（in-sample 线索）；⑥anti-cheat——HHR/early 侧 cheatCheck=skip，早买池未经作弊门，释放的 我们/温暖小羊须在 A/B/post_ab 核验是否 wash/对倒形态（audit 无 token_profiles 类别）；⑦wallet 段延迟：holderCountExDust 在钱包段维护，实时两阶段喂食下有既有残差，五窗回测/实时以 A/B 为准。结论：机制可解释、事前可得、非前视/非观察键，全池反事实与坏票（村长 −36.63、ATC ret600 −8.65）已披露，按 2026-12-20 审查哲学不因薄样本/单窗否决，approve_for_ab；但因证据弱且与 w1 单窗混杂，不建议列本轮前 5，留作后续单臂 A/B。",
+  "requiredChanges": [],
+  "evidenceChecked": [
+    "proposals/P-20261221-early-relax-2.json",
+    "strategy-loop-runs/loop-20261221-0018Z/analysis.json（基线 385 回合/47.53%/ROI 24.84%；perType 全窗+recent；factorScan）",
+    "strategy-loop-runs/loop-20261221-0018Z/audit/audit-0018-w0..w4.jsonl.gz（本地只读逐条复核：exec 385/blocked 5281，逐提案 DROP/KEEP/逐窗/近期/null组/top5/bigWinner/阈值敏感性/sole 反事实）",
+    "plugins/strategy-loop/config.default.json team.gateSimplicity + plugins/strategy-loop/scripts/proposal-store.cjs assessGateSimplicity（逐提案运行）",
+    "audit 复核：early blocked 771 中 sole mm_early_holders_crowded=12 全部值/释放 5 条明细/仍拦 7 条明细（全 w1）/multi hit 134 与 67 flip 仍被拦；全池 5666 信号统计",
+    "findings/pointtype-injury-mm_early_confirm.json（A2-20261221-2 / ledgerCheck / gateInjuryReview mm_early_holders_crowded 段）",
+    "src/market-analysis/factor-pre-buy-check.js:2111-2117 MM_EARLY_HOLDERS_CROWDED_MIN=24 与 armMmEarlyHoldersCrowded / :3581 门行",
+    "src/services/FourMemeFactorAggregator.js:8414,9630 holdersExDust 写点 / :850 holderDustBnb 默认 0.015",
+    "src/market-analysis/point-type-router.js mm_early_confirm.policy.factorCheckArmActivate（PT286 含 mm_early_holders_crowded）"
+  ],
+  "reviewedAt": "2026-12-21T00:53:54.645Z"
+}

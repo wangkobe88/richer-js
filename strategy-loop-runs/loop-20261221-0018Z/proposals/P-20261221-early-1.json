@@ -1,0 +1,2642 @@
+{
+  "id": "P-20261221-early-1",
+  "priority": 1,
+  "source": "factor_filter",
+  "type": "gate_arm",
+  "track": "existing_pointtype_improvement",
+  "subflow": "tighten",
+  "direction": "add_gate_arm",
+  "status": "ab_done",
+  "targetType": "mm_early_confirm",
+  "title": "mm_early_confirm 新增显式激活臂 mm_early_post_peak_liq_high：postPeakLiqPct >= 56.8 拒",
+  "mechanism": "早买确认在票龄约 4~10s 时介入，买点前的逐秒成交量若没有一枝独秀的启动峰、峰后各活跃秒成交额中位数仍达峰值秒的 ≥56.8%（流量在开头几秒均匀摊开，中位 currentVsLaunchPct≈116%、首块买额占比≈13% 已偏高、同块成对钱包买额占比≈90.7%），更像是成对钱包/多地址在持续均匀派发，缺乏集中主买把价格推出下一台阶；其 3 秒内确认成普通做市币的概率低，买后 60s 中位已 -17.0%（KEEP +0.5%），300s 中位 -43.0%（KEEP -16.9%）。拒绝这类无主导启动峰的均匀流量票，只保留有明确峰值/回调节奏的票。",
+  "factorMeaning": "postPeakLiqPct（峰后流动性比 %，FA 既有键）：自首笔 tick 起逐秒统计成交额（买+卖 BNB，只累计首 600 秒），取峰值秒之后所有有成交秒的成交额中位数 ÷ 峰值秒成交额 ×100。高值=最大一波成交量并不突出、后续每秒都能维持峰值的相当比例（均匀持续成交，无主导启动波）；低值=峰值后迅速枯竭（已有激活臂 mm_post_peak_dry<16 拦）；null=峰值秒之后尚无任何成交秒（峰值就在当前买点秒，流动性正集中在此刻，属好形状）→ 键缺失/非有限数 fail-open 不拦。",
+  "changeExplanation": "在 factor-pre-buy-check.js 新增显式激活臂 mm_early_post_peak_liq_high（单条件 postPeakLiqPct >= 56.8；null/非有限数 fail-open 不命中），仅在 point-type-router.js 的 mm_early_confirm.policy.factorCheckArmActivate 末位追加；触发判据/主包/卖侧/其它类型零改动；零新 FA 键；bump FP/PT 版本并配单测。拦掉「启动峰不明显、逐秒均匀高成交」的早买票（近期占 4 回合全为负向/小正，整体 14 回合 21.4% 胜 -15.86%），放过有主导启动峰或峰值就在当下的票（含 18 个 null 好回合与 汤圆等大赢家）。",
+  "change": {
+    "files": [
+      "src/market-analysis/factor-pre-buy-check.js",
+      "src/market-analysis/point-type-router.js"
+    ],
+    "armName": "mm_early_post_peak_liq_high",
+    "condition": "postPeakLiqPct >= 56.8",
+    "threshold": "56.8",
+    "conditionShape": "atomic",
+    "conditionCount": 1,
+    "independentClauseCount": 1,
+    "notes": "仅 mm_early_confirm.policy.factorCheckArmActivate 新增 1 条原子显式激活臂（单因子单阈值）；触发判据/主包 P29/卖侧/其它类型零改动；零新 FA 键；键缺失/非有限数 fail-open；阈值 56.8 为 analysis 扫描高侧最优（candidate p=0.01）；56.8~67.4 平台均显著负（ROI -13%~-17%），唯一跳变在下方 56.59（汤圆 +234.56% 恰好 0.21 之下被保留）；若 skeptic 要求更大边界余量可改 57.72（DROP n=12/16.7%/-15.41%/-0.370B，近期 3 回合 0 胜 -28.97%，Δ+4.18pt）。"
+  },
+  "staticEvidence": {
+    "analysisFile": "strategy-loop-runs/loop-20261221-0018Z/analysis.json",
+    "drop": {
+      "n": 14,
+      "wins": 3,
+      "winRatePct": 21.43,
+      "pnlBnb": -0.444181,
+      "costBnb": 2.8,
+      "roiPct": -15.86,
+      "medianRoiPct": -20.84,
+      "meanRoiPct": -15.86,
+      "avgWinRoiPct": 21.38,
+      "avgLossRoiPct": -26.02
+    },
+    "keep": {
+      "n": 90,
+      "wins": 41,
+      "winRatePct": 45.56,
+      "pnlBnb": 5.552261,
+      "costBnb": 18,
+      "roiPct": 30.85,
+      "medianRoiPct": -3.23,
+      "meanRoiPct": 30.85,
+      "avgWinRoiPct": 87.09,
+      "avgLossRoiPct": -16.21
+    },
+    "keepNonNull": {
+      "n": 72,
+      "wins": 31,
+      "winRatePct": 43.06,
+      "pnlBnb": 4.32791,
+      "costBnb": 14.4,
+      "roiPct": 30.05,
+      "medianRoiPct": -5.72,
+      "meanRoiPct": 30.05
+    },
+    "nullGroup": {
+      "n": 18,
+      "wins": 10,
+      "winRatePct": 55.56,
+      "pnlBnb": 1.224351,
+      "costBnb": 3.6,
+      "roiPct": 34.01,
+      "medianRoiPct": 11.37,
+      "meanRoiPct": 34.01,
+      "note": "键缺失/峰值就在当前秒，fail-open 不拦"
+    },
+    "deltaRoiPt": 5.49,
+    "engineDeltaRoiPt": 6.29,
+    "windowsDropNegative": 4,
+    "windowsWithDrop": 5,
+    "windowDrop": {
+      "w0": {
+        "n": 3,
+        "wins": 1,
+        "winRatePct": 33.33,
+        "pnlBnb": -0.114591,
+        "costBnb": 0.6,
+        "roiPct": -19.1,
+        "medianRoiPct": -17.92,
+        "meanRoiPct": -19.1,
+        "avgWinRoiPct": 2.15,
+        "avgLossRoiPct": -29.72,
+        "baselineRoiPct": -5.94
+      },
+      "w1": {
+        "n": 1,
+        "wins": 0,
+        "winRatePct": 0,
+        "pnlBnb": -0.054967,
+        "costBnb": 0.2,
+        "roiPct": -27.48,
+        "medianRoiPct": -27.48,
+        "meanRoiPct": -27.48,
+        "avgWinRoiPct": null,
+        "avgLossRoiPct": -27.48,
+        "baselineRoiPct": 7.15
+      },
+      "w2": {
+        "n": 2,
+        "wins": 1,
+        "winRatePct": 50,
+        "pnlBnb": 0.02678,
+        "costBnb": 0.4,
+        "roiPct": 6.69,
+        "medianRoiPct": 6.7,
+        "meanRoiPct": 6.69,
+        "avgWinRoiPct": 28.18,
+        "avgLossRoiPct": -14.79,
+        "baselineRoiPct": 4.86
+      },
+      "w3": {
+        "n": 5,
+        "wins": 1,
+        "winRatePct": 20,
+        "pnlBnb": -0.12973,
+        "costBnb": 1,
+        "roiPct": -12.97,
+        "medianRoiPct": -22.03,
+        "meanRoiPct": -12.97,
+        "avgWinRoiPct": 33.82,
+        "avgLossRoiPct": -24.67,
+        "baselineRoiPct": 55.85
+      },
+      "w4": {
+        "n": 3,
+        "wins": 0,
+        "winRatePct": 0,
+        "pnlBnb": -0.171673,
+        "costBnb": 0.6,
+        "roiPct": -28.61,
+        "medianRoiPct": -25.19,
+        "meanRoiPct": -28.61,
+        "avgWinRoiPct": null,
+        "avgLossRoiPct": -28.61,
+        "baselineRoiPct": 9.49
+      }
+    },
+    "windowKeep": {
+      "w0": {
+        "n": 12,
+        "wins": 2,
+        "winRatePct": 16.67,
+        "pnlBnb": -0.06369,
+        "costBnb": 2.4,
+        "roiPct": -2.65,
+        "medianRoiPct": -15.08,
+        "meanRoiPct": -2.65,
+        "avgWinRoiPct": 74.99,
+        "avgLossRoiPct": -18.18,
+        "baselineRoiPct": -5.94
+      },
+      "w1": {
+        "n": 11,
+        "wins": 4,
+        "winRatePct": 36.36,
+        "pnlBnb": 0.226523,
+        "costBnb": 2.2,
+        "roiPct": 10.3,
+        "medianRoiPct": -2.77,
+        "meanRoiPct": 10.3,
+        "avgWinRoiPct": 47.38,
+        "avgLossRoiPct": -10.9,
+        "baselineRoiPct": 7.15
+      },
+      "w2": {
+        "n": 14,
+        "wins": 5,
+        "winRatePct": 35.71,
+        "pnlBnb": 0.128773,
+        "costBnb": 2.8,
+        "roiPct": 4.6,
+        "medianRoiPct": -10.25,
+        "meanRoiPct": 4.6,
+        "avgWinRoiPct": 46.02,
+        "avgLossRoiPct": -18.41,
+        "baselineRoiPct": 4.86
+      },
+      "w3": {
+        "n": 36,
+        "wins": 26,
+        "winRatePct": 72.22,
+        "pnlBnb": 4.709291,
+        "costBnb": 7.2,
+        "roiPct": 65.41,
+        "medianRoiPct": 16.3,
+        "meanRoiPct": 65.41,
+        "avgWinRoiPct": 97.22,
+        "avgLossRoiPct": -17.3,
+        "baselineRoiPct": 55.85
+      },
+      "w4": {
+        "n": 17,
+        "wins": 4,
+        "winRatePct": 23.53,
+        "pnlBnb": 0.551364,
+        "costBnb": 3.4,
+        "roiPct": 16.22,
+        "medianRoiPct": -10.89,
+        "meanRoiPct": 16.22,
+        "avgWinRoiPct": 118.34,
+        "avgLossRoiPct": -15.2,
+        "baselineRoiPct": 9.49
+      }
+    },
+    "t1Drop": {
+      "n": 13,
+      "wins": 3,
+      "winRatePct": 23.08,
+      "pnlBnb": -0.408348,
+      "costBnb": 2.6,
+      "roiPct": -15.71,
+      "medianRoiPct": -22.03,
+      "meanRoiPct": -15.71,
+      "avgWinRoiPct": 21.38,
+      "avgLossRoiPct": -26.83
+    },
+    "t2Drop": {
+      "n": 1,
+      "wins": 0,
+      "winRatePct": 0,
+      "pnlBnb": -0.035833,
+      "costBnb": 0.2,
+      "roiPct": -17.92,
+      "medianRoiPct": -17.92,
+      "meanRoiPct": -17.92,
+      "avgWinRoiPct": null,
+      "avgLossRoiPct": -17.92
+    },
+    "top5Drop": 0,
+    "top5DropList": [],
+    "bigWinnerDrop": 0,
+    "bigWinnerDropList": [],
+    "permutationP": 0.01,
+    "permutationP_source": "analysis.json candidates 候选级置换 300 次（全族 max-stat 未校准）",
+    "permutationPRaw": 0.002,
+    "volumeDropPct": 13.5,
+    "recent": {
+      "windowKeys": [
+        "w0",
+        "w1"
+      ],
+      "nRounds": 27,
+      "baseline": {
+        "n": 27,
+        "wins": 7,
+        "winRatePct": 25.93,
+        "pnlBnb": -0.006725,
+        "costBnb": 5.4,
+        "roiPct": -0.12,
+        "medianRoiPct": -8.94,
+        "meanRoiPct": -0.12,
+        "avgWinRoiPct": 48.81,
+        "avgLossRoiPct": -17.25
+      },
+      "drop": {
+        "n": 4,
+        "wins": 1,
+        "winRatePct": 25,
+        "pnlBnb": -0.169558,
+        "costBnb": 0.8,
+        "roiPct": -21.19,
+        "medianRoiPct": -22.7,
+        "meanRoiPct": -21.19,
+        "avgWinRoiPct": 2.15,
+        "avgLossRoiPct": -28.97
+      },
+      "keep": {
+        "n": 23,
+        "wins": 6,
+        "winRatePct": 26.09,
+        "pnlBnb": 0.162833,
+        "costBnb": 4.6,
+        "roiPct": 3.54,
+        "medianRoiPct": -8.69,
+        "meanRoiPct": 3.54,
+        "avgWinRoiPct": 56.59,
+        "avgLossRoiPct": -15.18
+      },
+      "keepNonNull": {
+        "n": 17,
+        "wins": 6,
+        "winRatePct": 35.29,
+        "pnlBnb": 0.29852,
+        "costBnb": 3.4,
+        "roiPct": 8.78,
+        "medianRoiPct": -8.69,
+        "meanRoiPct": 8.78,
+        "avgWinRoiPct": 56.59,
+        "avgLossRoiPct": -17.29
+      },
+      "nullGroup": {
+        "n": 6,
+        "wins": 0,
+        "winRatePct": 0,
+        "pnlBnb": -0.135687,
+        "costBnb": 1.2,
+        "roiPct": -11.31,
+        "medianRoiPct": -9.96,
+        "meanRoiPct": -11.31,
+        "avgWinRoiPct": null,
+        "avgLossRoiPct": -11.31
+      },
+      "deltaRoiPt": 8.9,
+      "engineDeltaRoiPt": 3.66,
+      "dropN": 4,
+      "keepN": 23,
+      "windowsDropNegative": 2,
+      "windowsWithDrop": 2,
+      "windows": [
+        {
+          "windowKey": "w0",
+          "drop": {
+            "n": 3,
+            "wins": 1,
+            "winRatePct": 33.33,
+            "pnlBnb": -0.114591,
+            "costBnb": 0.6,
+            "roiPct": -19.1,
+            "medianRoiPct": -17.92,
+            "meanRoiPct": -19.1,
+            "avgWinRoiPct": 2.15,
+            "avgLossRoiPct": -29.72
+          },
+          "keep": {
+            "n": 12,
+            "wins": 2,
+            "winRatePct": 16.67,
+            "pnlBnb": -0.06369,
+            "costBnb": 2.4,
+            "roiPct": -2.65,
+            "medianRoiPct": -15.08,
+            "meanRoiPct": -2.65,
+            "avgWinRoiPct": 74.99,
+            "avgLossRoiPct": -18.18
+          },
+          "baseline": {
+            "n": 15,
+            "wins": 3,
+            "winRatePct": 20,
+            "pnlBnb": -0.178281,
+            "costBnb": 3,
+            "roiPct": -5.94,
+            "medianRoiPct": -16.59,
+            "meanRoiPct": -5.94,
+            "avgWinRoiPct": 50.71,
+            "avgLossRoiPct": -20.11
+          }
+        },
+        {
+          "windowKey": "w1",
+          "drop": {
+            "n": 1,
+            "wins": 0,
+            "winRatePct": 0,
+            "pnlBnb": -0.054967,
+            "costBnb": 0.2,
+            "roiPct": -27.48,
+            "medianRoiPct": -27.48,
+            "meanRoiPct": -27.48,
+            "avgWinRoiPct": null,
+            "avgLossRoiPct": -27.48
+          },
+          "keep": {
+            "n": 11,
+            "wins": 4,
+            "winRatePct": 36.36,
+            "pnlBnb": 0.226523,
+            "costBnb": 2.2,
+            "roiPct": 10.3,
+            "medianRoiPct": -2.77,
+            "meanRoiPct": 10.3,
+            "avgWinRoiPct": 47.38,
+            "avgLossRoiPct": -10.9
+          },
+          "baseline": {
+            "n": 12,
+            "wins": 4,
+            "winRatePct": 33.33,
+            "pnlBnb": 0.171556,
+            "costBnb": 2.4,
+            "roiPct": 7.15,
+            "medianRoiPct": -4.21,
+            "meanRoiPct": 7.15,
+            "avgWinRoiPct": 47.38,
+            "avgLossRoiPct": -12.97
+          }
+        },
+        {
+          "windowKey": "w2",
+          "drop": {
+            "n": 2,
+            "wins": 1,
+            "winRatePct": 50,
+            "pnlBnb": 0.02678,
+            "costBnb": 0.4,
+            "roiPct": 6.69,
+            "medianRoiPct": 6.7,
+            "meanRoiPct": 6.69,
+            "avgWinRoiPct": 28.18,
+            "avgLossRoiPct": -14.79
+          },
+          "keep": {
+            "n": 14,
+            "wins": 5,
+            "winRatePct": 35.71,
+            "pnlBnb": 0.128773,
+            "costBnb": 2.8,
+            "roiPct": 4.6,
+            "medianRoiPct": -10.25,
+            "meanRoiPct": 4.6,
+            "avgWinRoiPct": 46.02,
+            "avgLossRoiPct": -18.41
+          },
+          "baseline": {
+            "n": 16,
+            "wins": 6,
+            "winRatePct": 37.5,
+            "pnlBnb": 0.155553,
+            "costBnb": 3.2,
+            "roiPct": 4.86,
+            "medianRoiPct": -10.25,
+            "meanRoiPct": 4.86,
+            "avgWinRoiPct": 43.05,
+            "avgLossRoiPct": -18.05
+          }
+        },
+        {
+          "windowKey": "w3",
+          "drop": {
+            "n": 5,
+            "wins": 1,
+            "winRatePct": 20,
+            "pnlBnb": -0.12973,
+            "costBnb": 1,
+            "roiPct": -12.97,
+            "medianRoiPct": -22.03,
+            "meanRoiPct": -12.97,
+            "avgWinRoiPct": 33.82,
+            "avgLossRoiPct": -24.67
+          },
+          "keep": {
+            "n": 36,
+            "wins": 26,
+            "winRatePct": 72.22,
+            "pnlBnb": 4.709291,
+            "costBnb": 7.2,
+            "roiPct": 65.41,
+            "medianRoiPct": 16.3,
+            "meanRoiPct": 65.41,
+            "avgWinRoiPct": 97.22,
+            "avgLossRoiPct": -17.3
+          },
+          "baseline": {
+            "n": 41,
+            "wins": 27,
+            "winRatePct": 65.85,
+            "pnlBnb": 4.579561,
+            "costBnb": 8.2,
+            "roiPct": 55.85,
+            "medianRoiPct": 13.9,
+            "meanRoiPct": 55.85,
+            "avgWinRoiPct": 94.87,
+            "avgLossRoiPct": -19.41
+          }
+        },
+        {
+          "windowKey": "w4",
+          "drop": {
+            "n": 3,
+            "wins": 0,
+            "winRatePct": 0,
+            "pnlBnb": -0.171673,
+            "costBnb": 0.6,
+            "roiPct": -28.61,
+            "medianRoiPct": -25.19,
+            "meanRoiPct": -28.61,
+            "avgWinRoiPct": null,
+            "avgLossRoiPct": -28.61
+          },
+          "keep": {
+            "n": 17,
+            "wins": 4,
+            "winRatePct": 23.53,
+            "pnlBnb": 0.551364,
+            "costBnb": 3.4,
+            "roiPct": 16.22,
+            "medianRoiPct": -10.89,
+            "meanRoiPct": 16.22,
+            "avgWinRoiPct": 118.34,
+            "avgLossRoiPct": -15.2
+          },
+          "baseline": {
+            "n": 20,
+            "wins": 4,
+            "winRatePct": 20,
+            "pnlBnb": 0.379691,
+            "costBnb": 4,
+            "roiPct": 9.49,
+            "medianRoiPct": -11.83,
+            "meanRoiPct": 9.49,
+            "avgWinRoiPct": 118.34,
+            "avgLossRoiPct": -17.72
+          }
+        }
+      ],
+      "t1Drop": {
+        "n": 13,
+        "wins": 3,
+        "winRatePct": 23.08,
+        "pnlBnb": -0.408348,
+        "costBnb": 2.6,
+        "roiPct": -15.71,
+        "medianRoiPct": -22.03,
+        "meanRoiPct": -15.71,
+        "avgWinRoiPct": 21.38,
+        "avgLossRoiPct": -26.83
+      },
+      "t2Drop": {
+        "n": 1,
+        "wins": 0,
+        "winRatePct": 0,
+        "pnlBnb": -0.035833,
+        "costBnb": 0.2,
+        "roiPct": -17.92,
+        "medianRoiPct": -17.92,
+        "meanRoiPct": -17.92,
+        "avgWinRoiPct": null,
+        "avgLossRoiPct": -17.92
+      },
+      "top5Drop": 0,
+      "bigWinnerDrop": 0,
+      "permutationP": 0.01
+    },
+    "windowsDetail": [
+      {
+        "windowKey": "w0",
+        "drop": {
+          "n": 3,
+          "wins": 1,
+          "winRatePct": 33.33,
+          "pnlBnb": -0.114591,
+          "costBnb": 0.6,
+          "roiPct": -19.1,
+          "medianRoiPct": -17.92,
+          "meanRoiPct": -19.1,
+          "avgWinRoiPct": 2.15,
+          "avgLossRoiPct": -29.72
+        },
+        "keep": {
+          "n": 12,
+          "wins": 2,
+          "winRatePct": 16.67,
+          "pnlBnb": -0.06369,
+          "costBnb": 2.4,
+          "roiPct": -2.65,
+          "medianRoiPct": -15.08,
+          "meanRoiPct": -2.65,
+          "avgWinRoiPct": 74.99,
+          "avgLossRoiPct": -18.18
+        },
+        "baseline": {
+          "n": 15,
+          "wins": 3,
+          "winRatePct": 20,
+          "pnlBnb": -0.178281,
+          "costBnb": 3,
+          "roiPct": -5.94,
+          "medianRoiPct": -16.59,
+          "meanRoiPct": -5.94,
+          "avgWinRoiPct": 50.71,
+          "avgLossRoiPct": -20.11
+        }
+      },
+      {
+        "windowKey": "w1",
+        "drop": {
+          "n": 1,
+          "wins": 0,
+          "winRatePct": 0,
+          "pnlBnb": -0.054967,
+          "costBnb": 0.2,
+          "roiPct": -27.48,
+          "medianRoiPct": -27.48,
+          "meanRoiPct": -27.48,
+          "avgWinRoiPct": null,
+          "avgLossRoiPct": -27.48
+        },
+        "keep": {
+          "n": 11,
+          "wins": 4,
+          "winRatePct": 36.36,
+          "pnlBnb": 0.226523,
+          "costBnb": 2.2,
+          "roiPct": 10.3,
+          "medianRoiPct": -2.77,
+          "meanRoiPct": 10.3,
+          "avgWinRoiPct": 47.38,
+          "avgLossRoiPct": -10.9
+        },
+        "baseline": {
+          "n": 12,
+          "wins": 4,
+          "winRatePct": 33.33,
+          "pnlBnb": 0.171556,
+          "costBnb": 2.4,
+          "roiPct": 7.15,
+          "medianRoiPct": -4.21,
+          "meanRoiPct": 7.15,
+          "avgWinRoiPct": 47.38,
+          "avgLossRoiPct": -12.97
+        }
+      },
+      {
+        "windowKey": "w2",
+        "drop": {
+          "n": 2,
+          "wins": 1,
+          "winRatePct": 50,
+          "pnlBnb": 0.02678,
+          "costBnb": 0.4,
+          "roiPct": 6.69,
+          "medianRoiPct": 6.7,
+          "meanRoiPct": 6.69,
+          "avgWinRoiPct": 28.18,
+          "avgLossRoiPct": -14.79
+        },
+        "keep": {
+          "n": 14,
+          "wins": 5,
+          "winRatePct": 35.71,
+          "pnlBnb": 0.128773,
+          "costBnb": 2.8,
+          "roiPct": 4.6,
+          "medianRoiPct": -10.25,
+          "meanRoiPct": 4.6,
+          "avgWinRoiPct": 46.02,
+          "avgLossRoiPct": -18.41
+        },
+        "baseline": {
+          "n": 16,
+          "wins": 6,
+          "winRatePct": 37.5,
+          "pnlBnb": 0.155553,
+          "costBnb": 3.2,
+          "roiPct": 4.86,
+          "medianRoiPct": -10.25,
+          "meanRoiPct": 4.86,
+          "avgWinRoiPct": 43.05,
+          "avgLossRoiPct": -18.05
+        }
+      },
+      {
+        "windowKey": "w3",
+        "drop": {
+          "n": 5,
+          "wins": 1,
+          "winRatePct": 20,
+          "pnlBnb": -0.12973,
+          "costBnb": 1,
+          "roiPct": -12.97,
+          "medianRoiPct": -22.03,
+          "meanRoiPct": -12.97,
+          "avgWinRoiPct": 33.82,
+          "avgLossRoiPct": -24.67
+        },
+        "keep": {
+          "n": 36,
+          "wins": 26,
+          "winRatePct": 72.22,
+          "pnlBnb": 4.709291,
+          "costBnb": 7.2,
+          "roiPct": 65.41,
+          "medianRoiPct": 16.3,
+          "meanRoiPct": 65.41,
+          "avgWinRoiPct": 97.22,
+          "avgLossRoiPct": -17.3
+        },
+        "baseline": {
+          "n": 41,
+          "wins": 27,
+          "winRatePct": 65.85,
+          "pnlBnb": 4.579561,
+          "costBnb": 8.2,
+          "roiPct": 55.85,
+          "medianRoiPct": 13.9,
+          "meanRoiPct": 55.85,
+          "avgWinRoiPct": 94.87,
+          "avgLossRoiPct": -19.41
+        }
+      },
+      {
+        "windowKey": "w4",
+        "drop": {
+          "n": 3,
+          "wins": 0,
+          "winRatePct": 0,
+          "pnlBnb": -0.171673,
+          "costBnb": 0.6,
+          "roiPct": -28.61,
+          "medianRoiPct": -25.19,
+          "meanRoiPct": -28.61,
+          "avgWinRoiPct": null,
+          "avgLossRoiPct": -28.61
+        },
+        "keep": {
+          "n": 17,
+          "wins": 4,
+          "winRatePct": 23.53,
+          "pnlBnb": 0.551364,
+          "costBnb": 3.4,
+          "roiPct": 16.22,
+          "medianRoiPct": -10.89,
+          "meanRoiPct": 16.22,
+          "avgWinRoiPct": 118.34,
+          "avgLossRoiPct": -15.2
+        },
+        "baseline": {
+          "n": 20,
+          "wins": 4,
+          "winRatePct": 20,
+          "pnlBnb": 0.379691,
+          "costBnb": 4,
+          "roiPct": 9.49,
+          "medianRoiPct": -11.83,
+          "meanRoiPct": 9.49,
+          "avgWinRoiPct": 118.34,
+          "avgLossRoiPct": -17.72
+        }
+      }
+    ],
+    "note": "in-sample 静态线索（fire 帧 tf 因子 + ROI=pnl/cost；w0/w1 为近期主判据；ΔROI 口径=KEEP_nonNull 减基线 24.56%，engineDeltaRoiPt 含 null fail-open；必须五窗引擎 A/B）",
+    "auditFileBase": "strategy-loop-runs/loop-20261221-0018Z/audit/audit-0018-w0..w4.jsonl.gz"
+  },
+  "risks": [
+    "阈值 56.8 距大赢家汤圆(+234.56%)的 56.59 仅 0.21；阈值一旦低于 56.59 会把它纳入 DROP 使 DROP ROI 翻正（阈值边界敏感，须 A/B 验证）",
+    "与既有激活臂 mm_post_peak_dry(postPeakLiqPct<16) 同键两侧截断：中间带 [16,56.8) 保留，已核查中间带 KEEP_nonNull 72 回合 43.06%/+30.05% 与 null 18 回合 55.56%/+34.01% 均为正，无压扁中间段",
+    "覆盖 82.7%，18 个 null 回合 fail-open 保留：全窗 18 回合 55.56%/+34.01%（正向），但近期 6 回合 0 胜/-11.31%——近期 fail-open 组不占优（engine 近期 KEEP 含 null 23 回合 +3.54%，仍优于基线 -0.12%）",
+    "多重检验：analysis 候选级置换 p=0.01 为单候选 300 次未做全族 max-stat 校准（T427 教训：旧池全族校准 p 0.16~0.90）；须五窗引擎 A/B 确认",
+    "整体样本薄：DROP n=14、近期 DROP n=4（其中 1 小赢家 ZSHEEP +2.15%），近期结论受少数票影响"
+  ],
+  "tradeThesis": {
+    "whyProfitable": "保留的是「启动期有一波主导放量（或有峰后快速收敛）」的票——集中买盘/做市对手盘在启动秒完成定价、后续筹码有序释放，早买 3 秒确认成做市币后能吃到主升；被拒票的启动峰值不突出、流量均匀铺开，缺少把价格推上台阶的集中买盘。",
+    "counterparty": "被拒票的对手方是成对钱包/多地址的均匀持续派发方（买额同块成对占比中位 90.7%、首块买额占比 13.0%、currentVsLaunchPct 中位 116%）——他们把买单摊在高位、用均匀成交制造活跃假象，早买接盘后无人承接。",
+    "whyLose": "早买前提（3 秒内确认成普通做市币）未成立即触发 premise 失败离场；买后 60s 中位 -17.0%、max600 中位 17.1%（KEEP 48.9%），属于买入即被派发、几乎无反弹。",
+    "identifiableBeforehand": "postPeakLiqPct 只用买点前逐秒成交额计算（fire 帧现成 FA 键，无前视/无观察名单/零新键）；在买点前就能看到峰值秒与后续秒中位数的比值。",
+    "failureBoundary": "若某票启动峰不明显但后续走出真主升（如汤圆 56.59 恰在阈值下沿），会被本臂拦掉；阈值对 56.59 边界极敏感；低活跃/成交稀薄的票峰后秒数少，postPeakLiqPct 可能偏高而误伤（但近期/全窗保留组为正）。",
+    "collinearity": "与 mm_post_peak_dry 同键另一尾；与 blockLiquidityCv 部分相关（drop 交叠 4/14）；与 blockLiquidityMedBnb/holderTrendSlope 正相关；与 P-7 6 原子臂键不重叠。",
+    "proposedForm": "仅 mm_early_confirm policy 新增 1 条原子显式激活臂（factorCheckArmActivate 末位）；不进触发判据/主包；单测覆盖阈值、null fail-open、恰线 56.8 命中。"
+  },
+  "gateSimplicityCheck": {
+    "ok": true,
+    "severity": "ok",
+    "conditionCount": 1,
+    "orCount": 1,
+    "andCount": 0,
+    "composite": false,
+    "legacyComposite": false,
+    "violations": [],
+    "warnings": []
+  },
+  "proposalId": "P-20261221-early-1",
+  "sourceCandidateId": "A1-early-1",
+  "findingFile": "strategy-loop-runs/loop-20261221-0018Z/findings/pointtype-mm_early_confirm.json",
+  "schemaVersion": 1,
+  "createdAt": "2026-12-21T00:46:23.142Z",
+  "updatedAt": "2026-12-21T01:57:47.111Z",
+  "skepticVerdict": {
+    "schemaVersion": 1,
+    "agent": "loop-onchain-skeptic",
+    "runId": "loop-20261221-0018Z",
+    "stage": "pre_ab",
+    "proposalId": "P-20261221-early-1",
+    "verdict": "approve_for_ab",
+    "flags": [
+      "thin_sample",
+      "recent_thin_sample",
+      "multiple_testing",
+      "threshold_cliff",
+      "near_big_winner",
+      "tail_risk",
+      "other:null_failopen_group_recent_weak"
+    ],
+    "summary": "机制可解释且 fire 帧既有键可得（启动峰不突出、逐秒成交均匀摊开=成对钱包/多地址持续均匀派发的假活跃；postPeakLiqPct 高侧拒）；audit 复核 DROP 14 回合 21.43%/-15.86%/-0.444B、4/5 窗 DROP 负、近期 4 回合 -21.19%、top5/big 0、中间带与 null 组全窗均正；允许五窗 A/B。风险：阈值 56.8 距大赢家汤圆(56.59)仅 0.21、近期 DROP 仅 4 回合、null fail-open 近期 6 回合 0 胜 -11.31%、置换未全族校准——均作 A/B 观察项。",
+    "factorMeaning": "postPeakLiqPct（峰后流动性比 %，FA 既有键，T315 续七）：自首笔 tick 起逐秒统计成交额（买+卖 BNB，只累计首 600 秒），取峰值秒之后所有有成交秒的成交额中位数 ÷ 峰值秒成交额 ×100。写入点=FA _buildFactorMap 现算（_secVol 价格段逐秒累计，不依赖 sender），fire 帧 as-of 可得、无前视。高值=启动最大一波并不突出、后续各秒仍维持峰值相当比例（均匀持续成交）；低值=峰值后迅速枯竭；null=峰值秒之后尚无任何成交秒（峰值就在当前买点秒，属好形状）→ 臂内 typeof number && isFinite 守卫、null/非有限数 fail-open 不命中。",
+    "changeExplanation": "新增显式激活臂 mm_early_post_peak_liq_high（单条件原子门：postPeakLiqPct >= 56.8 → 拒；null/非有限数 fail-open 不命中），仅在 mm_early_confirm.policy.factorCheckArmActivate 末位追加；触发判据/主包 P29/卖侧/其它类型零改动；零新 FA 键；配单测（恰线 56.8 命中、null fail-open、仅早买激活）并 bump FP/PT。拦掉「启动无主导峰、逐秒均匀高成交」的早买票，放过有主导启动峰/峰后枯竭（含既有 mm_post_peak_dry<16）或 null（峰值就在当下）的票。",
+    "reasoning": "支持证据（audit 本地复核逐位吻合提案 staticEvidence）：mm_early_confirm 基线 104 回合 42.31%/ROI 24.56%，近期(w0+w1) 27 回合 25.93%/ROI -0.12%；postPeakLiqPct>=56.8 DROP 14 回合 21.43%/-15.86%/-0.444181B（t1Drop 13 回合 -15.71%；t2Drop 1 回合 -17.92%），5 个窗中 w0 -19.10% / w1 -27.48% / w3 -12.97% / w4 -28.61% 为负（w2 仅 2 回合 +6.69%）；近期 DROP 4 回合 25%/-21.19%/-0.169558B；KEEP_nonNull 72 回合 43.06%/+30.05%/+4.32791B，nullGroup 18 回合 55.56%/+34.01%/+1.224351B（中间带 [16,56.8) 与 null 均正，未压扁中间段）；top5Drop=0、bigWinnerDrop=0。机制与因子口径逐字一致：均匀流量/成对钱包派发母题与 matched-wallet 指标方向一致，且 null=峰值就在当下为正收益，fail-open 方向安全。门控简单性：assessGateSimplicity 结果 ok（conditionCount=1/orCount=1，原子单因子单阈值，无 OR 复合）。风险披露（不自动否决，按 2026-12-20 用户裁定进入 A/B 验证并作 post_ab 观察项）：①阈值悬崖——audit 排序显示 56.59（汤圆 pnl +0.469）就在线下 0.21；把线降到 56.59 时 DROP n=15/ROI 翻正 +0.83%，说明下沿极脆；提案备选 57.72 复核为 DROP 12/16.67%/-15.41%/-0.370B（仍非天然空档：56.8/57.05/57.72/58.65 连续）；60 线 DROP 10/-17.21%，50 线 DROP 22/ROI +0.07%；建议 A/B 重点看汤圆与 56~60 邻域，若通过可在 post_ab 评估上移门槛留余量；②近期 DROP 仅 4 回合（1 小赢 ZSHEEP +2.15%），近期结论受少数票影响；③null fail-open 组全窗 +34.01% 但近期 6 回合 0 胜 -11.31%，近期 keep 含 null 后 23 回合 +3.54%（仍优于基线 -0.12%）；④analysis candidate permutationP=0.01 为单候选 300 次未做全族 max-stat 校准（T427 教训），明确为 in-sample 线索，必须引擎五窗 A/B 定生死；⑤与既有 mm_post_peak_dry(<16) 同键两侧截断，激活后门行会出现两条同键臂，实现须保持旧臂不动、可分别开关。结论：机制可解释、事前可得、非前视/非观察键、近期方向负且无右尾误伤，依用户审查哲学 approve_for_ab，先 A/B 再按反证取舍。",
+    "requiredChanges": [],
+    "evidenceChecked": [
+      "proposals/P-20261221-early-1.json",
+      "strategy-loop-runs/loop-20261221-0018Z/analysis.json（基线 385 回合/47.53%/ROI 24.84%；perType 全窗+recent；factorScan）",
+      "strategy-loop-runs/loop-20261221-0018Z/audit/audit-0018-w0..w4.jsonl.gz（本地只读逐条复核：exec 385/blocked 5281，逐提案 DROP/KEEP/逐窗/近期/null组/top5/bigWinner/阈值敏感性/sole 反事实）",
+      "plugins/strategy-loop/config.default.json team.gateSimplicity + plugins/strategy-loop/scripts/proposal-store.cjs assessGateSimplicity（逐提案运行）",
+      "audit 复核：early postPeakLiqPct 分布/null=18/阈值 50/55/56.59/56.8/57.72/60/65/67.4 敏感性；top10 赢家（汤圆 56.59）",
+      "findings/pointtype-mm_early_confirm.json（A1-early-1 / PF-early-099 / ledgerChecks T402）",
+      "src/services/FourMemeFactorAggregator.js:695-717 postPeakLiqPctOf / :10225 写点",
+      "src/market-analysis/factor-pre-buy-check.js:844-862 armMmPostPeakDry / :2419 类别映射",
+      "src/market-analysis/point-type-router.js mm_early_confirm.policy.factorCheckArmActivate（PT286）"
+    ],
+    "reviewedAt": "2026-12-21T00:53:54.645Z"
+  },
+  "package": {
+    "baseBranch": "main",
+    "branch": "loop/loop-20261221-0018Z/G1",
+    "commit": "1ba5eb4f3c4878d79b917f1c919b25061a7b8a78",
+    "files": [
+      "scripts/mm-early-study/ab-definition-confirm.cjs",
+      "src/market-analysis/point-type-router.js",
+      "test/_test_backtest_skip_normal_signal.cjs",
+      "test/_test_corrective_reentry.cjs",
+      "test/_test_dev_unwound_arm.cjs",
+      "test/_test_dust_padded_crowd_arm.cjs",
+      "test/_test_fp_arm_add_mix.cjs",
+      "test/_test_high_hold_gap90_arm.cjs",
+      "test/_test_high_hold_gate_arms.cjs",
+      "test/_test_high_hold_launch_mcap_dump.cjs",
+      "test/_test_high_hold_retail.cjs",
+      "test/_test_high_hold_rise_leg_condition.cjs",
+      "test/_test_launch_bundle_dom.cjs",
+      "test/_test_loop0018_base_arms.cjs",
+      "test/_test_loop1355_base_arms.cjs",
+      "test/_test_market_newborn_hot_arm.cjs",
+      "test/_test_mm_big_block_buy_arm.cjs",
+      "test/_test_mm_burst_then_dry_arm.cjs",
+      "test/_test_mm_dev_partial_sell.cjs",
+      "test/_test_mm_double_giant_block.cjs",
+      "test/_test_mm_early_high_ath_arm.cjs",
+      "test/_test_mm_early_low_exact_sell_arm.cjs",
+      "test/_test_mm_early_real_holders_thin_arm.cjs",
+      "test/_test_mm_exact_roundtrip_arm.cjs",
+      "test/_test_mm_famous_heavy_arm.cjs",
+      "test/_test_mm_first_big_buy_blocks_arm.cjs",
+      "test/_test_mm_first_big_buy_stale_arm.cjs",
+      "test/_test_mm_first_block_pump_fade_arm.cjs",
+      "test/_test_mm_first_block_small_bundle_arm.cjs",
+      "test/_test_mm_heavy_sell_pressure_arm.cjs",
+      "test/_test_mm_holder_history_gates.cjs",
+      "test/_test_mm_holder_recent4_weak_arm.cjs",
+      "test/_test_mm_holder_stall_arm.cjs",
+      "test/_test_mm_late_type.cjs",
+      "test/_test_mm_launch_break_big_age_arm.cjs",
+      "test/_test_mm_low_block_liquidity_arm.cjs",
+      "test/_test_mm_machine_net_buy_heavy_arm.cjs",
+      "test/_test_mm_micro_bundle_streak.cjs",
+      "test/_test_mm_multi_wallet_bundle_arm.cjs",
+      "test/_test_mm_no_buyer_after_first_wave.cjs",
+      "test/_test_mm_post_peak_dry_arm.cjs",
+      "test/_test_mm_pull_speed_arms.cjs",
+      "test/_test_mm_pure_pair_arm.cjs",
+      "test/_test_mm_recent_block_rise.cjs",
+      "test/_test_mm_regular_type.cjs",
+      "test/_test_mm_shakeout_reclaim.cjs",
+      "test/_test_mm_split_t409.cjs",
+      "test/_test_mm_tail_quiet_arm.cjs",
+      "test/_test_mm_thin_main_blocks_arm.cjs",
+      "test/_test_mm_top2_bundle_hold_low.cjs",
+      "test/_test_mm_uniform_buy_amount.cjs",
+      "test/_test_prior_buyers_gone_arm.cjs",
+      "test/_test_smart_money_trend_climb.cjs",
+      "test/_test_t429_momentum_types.cjs",
+      "test/_test_tiny_buy_crowd_arm.cjs",
+      "test/_test_weak_zhuang_system.cjs"
+    ],
+    "diffStat": {
+      "files": 56,
+      "insertions": 318,
+      "deletions": 274
+    },
+    "unitTests": {
+      "cmd": "node test/_test_loop0018_base_arms.cjs",
+      "passed": 10,
+      "failed": 0
+    },
+    "notPushed": true,
+    "summary": "G1 分支实现/单测通过并推提案分支（G1）"
+  },
+  "ab": {
+    "performed": true,
+    "control": {
+      "n": 385,
+      "wins": 183,
+      "winRatePct": 47.53,
+      "roiPct": 24.84,
+      "pnlBnb": 19.12324,
+      "costBnb": 77
+    },
+    "treatment": {
+      "n": 348,
+      "wins": 172,
+      "winRatePct": 49.43,
+      "roiPct": 28.86,
+      "pnlBnb": 20.087487,
+      "costBnb": 69.6
+    },
+    "overall": {
+      "deltaRoiPt": 4.02,
+      "deltaWinRatePt": 1.9,
+      "deltaPnlBnb": 0.964247,
+      "controlRoiPct": 24.84,
+      "treatmentRoiPct": 28.86,
+      "controlWinRatePct": 47.53,
+      "treatmentWinRatePct": 49.43,
+      "volumeDropPct": 9.61
+    },
+    "windows": [
+      {
+        "key": "w0",
+        "control": {
+          "n": 53,
+          "winRatePct": 41.51,
+          "roiPct": 2.46,
+          "pnlBnb": 0.261214
+        },
+        "treatment": {
+          "n": 44,
+          "winRatePct": 40.91,
+          "roiPct": 5.31,
+          "pnlBnb": 0.467433
+        },
+        "deltaRoiPt": 2.85,
+        "deltaWinRatePt": -0.6
+      },
+      {
+        "key": "w1",
+        "control": {
+          "n": 66,
+          "winRatePct": 46.97,
+          "roiPct": 27.41,
+          "pnlBnb": 3.617683
+        },
+        "treatment": {
+          "n": 62,
+          "winRatePct": 48.39,
+          "roiPct": 30.27,
+          "pnlBnb": 3.753563
+        },
+        "deltaRoiPt": 2.86,
+        "deltaWinRatePt": 1.42
+      },
+      {
+        "key": "w2",
+        "control": {
+          "n": 82,
+          "winRatePct": 45.12,
+          "roiPct": 17.51,
+          "pnlBnb": 2.871908
+        },
+        "treatment": {
+          "n": 79,
+          "winRatePct": 45.57,
+          "roiPct": 18.16,
+          "pnlBnb": 2.869256
+        },
+        "deltaRoiPt": 0.65,
+        "deltaWinRatePt": 0.45
+      },
+      {
+        "key": "w3",
+        "control": {
+          "n": 112,
+          "winRatePct": 55.36,
+          "roiPct": 40.11,
+          "pnlBnb": 8.98412
+        },
+        "treatment": {
+          "n": 97,
+          "winRatePct": 58.76,
+          "roiPct": 48.28,
+          "pnlBnb": 9.366053
+        },
+        "deltaRoiPt": 8.17,
+        "deltaWinRatePt": 3.4
+      },
+      {
+        "key": "w4",
+        "control": {
+          "n": 72,
+          "winRatePct": 43.06,
+          "roiPct": 23.53,
+          "pnlBnb": 3.388315
+        },
+        "treatment": {
+          "n": 66,
+          "winRatePct": 46.97,
+          "roiPct": 27.51,
+          "pnlBnb": 3.631181
+        },
+        "deltaRoiPt": 3.98,
+        "deltaWinRatePt": 3.91
+      }
+    ],
+    "improvedWindows": 5,
+    "maxWindowRoiDropPt": 0,
+    "recent": {
+      "windowKeys": [
+        "w0",
+        "w1"
+      ],
+      "control": {
+        "n": 119,
+        "wins": 53,
+        "winRatePct": 44.54,
+        "roiPct": 16.3,
+        "pnlBnb": 3.878897,
+        "costBnb": 23.8
+      },
+      "treatment": {
+        "n": 106,
+        "wins": 48,
+        "winRatePct": 45.28,
+        "roiPct": 19.91,
+        "pnlBnb": 4.220996,
+        "costBnb": 21.2
+      },
+      "deltaRoiPt": 3.61,
+      "deltaWinRatePt": 0.74,
+      "improvedWindows": 2,
+      "windowsTotal": 2,
+      "maxWindowRoiDropPt": 0,
+      "windows": [
+        {
+          "key": "w0",
+          "control": {
+            "n": 53,
+            "winRatePct": 41.51,
+            "roiPct": 2.46,
+            "pnlBnb": 0.261214
+          },
+          "treatment": {
+            "n": 44,
+            "winRatePct": 40.91,
+            "roiPct": 5.31,
+            "pnlBnb": 0.467433
+          },
+          "deltaRoiPt": 2.85,
+          "deltaWinRatePt": -0.6
+        },
+        {
+          "key": "w1",
+          "control": {
+            "n": 66,
+            "winRatePct": 46.97,
+            "roiPct": 27.41,
+            "pnlBnb": 3.617683
+          },
+          "treatment": {
+            "n": 62,
+            "winRatePct": 48.39,
+            "roiPct": 30.27,
+            "pnlBnb": 3.753563
+          },
+          "deltaRoiPt": 2.86,
+          "deltaWinRatePt": 1.42
+        }
+      ]
+    },
+    "top5Miss": 0,
+    "top5MissList": [],
+    "bigWinnerMiss": 0,
+    "bigWinnerMissList": [],
+    "graduationMiss": 0,
+    "graduationMissProxy": true,
+    "integrity": {
+      "errorCount": 0,
+      "writeFailCount": 0,
+      "gateExceptionCount": 0,
+      "buySignalUnmatched": 0
+    },
+    "notes": [
+      "近期窗口优先：recent 段聚合 w0/w1（可配）——裁定与汇报主看 recent.deltaRoiPt / improvedWindows，整体 overall 作背景；近期窗口退化即使整体为正也应否决或降级。",
+      "top5Miss / bigWinnerMiss 由对照臂 top5 / ROI≥100% 票是否出现在实验臂已交易票集合计算。",
+      "graduationMiss 暂用 bigWinnerMiss 代理；如能从日志/卖腿确认毕业回合误伤，应覆盖为真实值。",
+      "静态候选与 summary 扫描只作方向，A/B 结果以本文件与完整性检查为准。"
+    ],
+    "runId": "loop-20261221-0018Z",
+    "groupId": "G1",
+    "branch": "loop/loop-20261221-0018Z/G1",
+    "commit": "1ba5eb4f3c4878d79b917f1c919b25061a7b8a78",
+    "versions": {
+      "PT": "PT287",
+      "FP": "FP146",
+      "SPT": "SPT6",
+      "pack": "trading-standard-v1 v175"
+    },
+    "controlCommit": "e31807e0fe556b0e18c713790c3b56ce39a97f11",
+    "controlVersions": {
+      "PT": "PT286",
+      "FP": "FP146",
+      "SPT": "SPT6",
+      "pack": "trading-standard-v1 v175"
+    },
+    "experiments": {
+      "control": {
+        "w0": "3d29ceae-765c-4235-bfdb-8b2308bfc49d",
+        "w1": "f778819e-9377-419f-98e9-3cd17704329e",
+        "w2": "6bf67ceb-7fcb-4b24-9667-95791e621f1c",
+        "w3": "76135a90-a99c-4d3f-91d0-2aa70e5d52ab",
+        "w4": "8a09085f-04a9-4764-80a7-81ee7bfc871e"
+      },
+      "treatment": {
+        "w0": "4c841f54-3c82-4848-9e8c-e3e927f18440",
+        "w1": "6e356783-808b-4aa4-9577-89646159c216",
+        "w2": "02639a93-706e-47ca-95c6-074699ca2ecb",
+        "w3": "f8b466d8-03b4-45d4-b94d-8febcd747f64",
+        "w4": "224a4d8d-0dc0-4c26-8188-cf87d063b2f8"
+      }
+    },
+    "comboId": "G1",
+    "proposalIds": [
+      "P-20261221-early-1",
+      "P-20261221-hhr-1",
+      "P-20261221-reg-4"
+    ],
+    "mergedInto": "G1",
+    "perPointType": {
+      "mm_early_confirm": {
+        "control": {
+          "n": 104,
+          "wins": 44,
+          "winRatePct": 42.31,
+          "pnlBnb": 5.108083,
+          "costBnb": 20.8,
+          "roiPct": 24.56,
+          "medianRoiPct": -5.73,
+          "meanRoiPct": 24.56,
+          "avgWinRoiPct": 82.61,
+          "avgLossRoiPct": -18.01,
+          "recent": {
+            "n": 27,
+            "wins": 7,
+            "winRatePct": 25.93,
+            "pnlBnb": -0.006725,
+            "costBnb": 5.4,
+            "roiPct": -0.12,
+            "medianRoiPct": -8.94,
+            "meanRoiPct": -0.12,
+            "avgWinRoiPct": 48.81,
+            "avgLossRoiPct": -17.25
+          },
+          "perWindow": {
+            "w0": {
+              "n": 15,
+              "wins": 3,
+              "winRatePct": 20,
+              "pnlBnb": -0.178281,
+              "costBnb": 3,
+              "roiPct": -5.94,
+              "medianRoiPct": -16.59,
+              "meanRoiPct": -5.94,
+              "avgWinRoiPct": 50.71,
+              "avgLossRoiPct": -20.11
+            },
+            "w1": {
+              "n": 12,
+              "wins": 4,
+              "winRatePct": 33.33,
+              "pnlBnb": 0.171557,
+              "costBnb": 2.4,
+              "roiPct": 7.15,
+              "medianRoiPct": -4.21,
+              "meanRoiPct": 7.15,
+              "avgWinRoiPct": 47.38,
+              "avgLossRoiPct": -12.97
+            },
+            "w2": {
+              "n": 16,
+              "wins": 6,
+              "winRatePct": 37.5,
+              "pnlBnb": 0.155553,
+              "costBnb": 3.2,
+              "roiPct": 4.86,
+              "medianRoiPct": -10.25,
+              "meanRoiPct": 4.86,
+              "avgWinRoiPct": 43.05,
+              "avgLossRoiPct": -18.05
+            },
+            "w3": {
+              "n": 41,
+              "wins": 27,
+              "winRatePct": 65.85,
+              "pnlBnb": 4.579561,
+              "costBnb": 8.2,
+              "roiPct": 55.85,
+              "medianRoiPct": 13.9,
+              "meanRoiPct": 55.85,
+              "avgWinRoiPct": 94.87,
+              "avgLossRoiPct": -19.41
+            },
+            "w4": {
+              "n": 20,
+              "wins": 4,
+              "winRatePct": 20,
+              "pnlBnb": 0.379693,
+              "costBnb": 4,
+              "roiPct": 9.49,
+              "medianRoiPct": -11.83,
+              "meanRoiPct": 9.49,
+              "avgWinRoiPct": 118.33,
+              "avgLossRoiPct": -17.72
+            }
+          }
+        },
+        "treatment": {
+          "n": 90,
+          "wins": 41,
+          "winRatePct": 45.56,
+          "pnlBnb": 5.552264,
+          "costBnb": 18,
+          "roiPct": 30.85,
+          "medianRoiPct": -3.23,
+          "meanRoiPct": 30.85,
+          "avgWinRoiPct": 87.09,
+          "avgLossRoiPct": -16.21,
+          "recent": {
+            "n": 23,
+            "wins": 6,
+            "winRatePct": 26.09,
+            "pnlBnb": 0.162833,
+            "costBnb": 4.6,
+            "roiPct": 3.54,
+            "medianRoiPct": -8.69,
+            "meanRoiPct": 3.54,
+            "avgWinRoiPct": 56.59,
+            "avgLossRoiPct": -15.18
+          },
+          "perWindow": {
+            "w0": {
+              "n": 12,
+              "wins": 2,
+              "winRatePct": 16.67,
+              "pnlBnb": -0.06369,
+              "costBnb": 2.4,
+              "roiPct": -2.65,
+              "medianRoiPct": -15.08,
+              "meanRoiPct": -2.65,
+              "avgWinRoiPct": 74.99,
+              "avgLossRoiPct": -18.18
+            },
+            "w1": {
+              "n": 11,
+              "wins": 4,
+              "winRatePct": 36.36,
+              "pnlBnb": 0.226523,
+              "costBnb": 2.2,
+              "roiPct": 10.3,
+              "medianRoiPct": -2.77,
+              "meanRoiPct": 10.3,
+              "avgWinRoiPct": 47.38,
+              "avgLossRoiPct": -10.9
+            },
+            "w2": {
+              "n": 14,
+              "wins": 5,
+              "winRatePct": 35.71,
+              "pnlBnb": 0.128773,
+              "costBnb": 2.8,
+              "roiPct": 4.6,
+              "medianRoiPct": -10.25,
+              "meanRoiPct": 4.6,
+              "avgWinRoiPct": 46.02,
+              "avgLossRoiPct": -18.41
+            },
+            "w3": {
+              "n": 36,
+              "wins": 26,
+              "winRatePct": 72.22,
+              "pnlBnb": 4.709291,
+              "costBnb": 7.2,
+              "roiPct": 65.41,
+              "medianRoiPct": 16.3,
+              "meanRoiPct": 65.41,
+              "avgWinRoiPct": 97.22,
+              "avgLossRoiPct": -17.3
+            },
+            "w4": {
+              "n": 17,
+              "wins": 4,
+              "winRatePct": 23.53,
+              "pnlBnb": 0.551367,
+              "costBnb": 3.4,
+              "roiPct": 16.22,
+              "medianRoiPct": -10.89,
+              "meanRoiPct": 16.22,
+              "avgWinRoiPct": 118.33,
+              "avgLossRoiPct": -15.2
+            }
+          }
+        },
+        "delta": {
+          "n": -14,
+          "winRatePct": 3.25,
+          "roiPct": 6.29,
+          "pnlBnb": 0.444181,
+          "recentRoiPt": 3.66,
+          "recentPnlBnb": 0.169558
+        },
+        "windows": [
+          {
+            "key": "w0",
+            "controlRoiPct": -5.94,
+            "treatmentRoiPct": -2.65,
+            "deltaRoiPt": 3.29
+          },
+          {
+            "key": "w1",
+            "controlRoiPct": 7.15,
+            "treatmentRoiPct": 10.3,
+            "deltaRoiPt": 3.15
+          },
+          {
+            "key": "w2",
+            "controlRoiPct": 4.86,
+            "treatmentRoiPct": 4.6,
+            "deltaRoiPt": -0.26
+          },
+          {
+            "key": "w3",
+            "controlRoiPct": 55.85,
+            "treatmentRoiPct": 65.41,
+            "deltaRoiPt": 9.56
+          },
+          {
+            "key": "w4",
+            "controlRoiPct": 9.49,
+            "treatmentRoiPct": 16.22,
+            "deltaRoiPt": 6.73
+          }
+        ]
+      },
+      "mm_early_organic_momentum": {
+        "control": {
+          "n": 120,
+          "wins": 53,
+          "winRatePct": 44.17,
+          "pnlBnb": 4.47634,
+          "costBnb": 24,
+          "roiPct": 18.65,
+          "medianRoiPct": -5.73,
+          "meanRoiPct": 18.65,
+          "avgWinRoiPct": 75.69,
+          "avgLossRoiPct": -26.47,
+          "recent": {
+            "n": 46,
+            "wins": 23,
+            "winRatePct": 50,
+            "pnlBnb": 3.081322,
+            "costBnb": 9.2,
+            "roiPct": 33.49,
+            "medianRoiPct": 2.46,
+            "meanRoiPct": 33.49,
+            "avgWinRoiPct": 95.15,
+            "avgLossRoiPct": -28.16
+          },
+          "perWindow": {
+            "w0": {
+              "n": 16,
+              "wins": 8,
+              "winRatePct": 50,
+              "pnlBnb": 0.336933,
+              "costBnb": 3.2,
+              "roiPct": 10.53,
+              "medianRoiPct": 2.46,
+              "meanRoiPct": 10.53,
+              "avgWinRoiPct": 44.49,
+              "avgLossRoiPct": -23.43
+            },
+            "w1": {
+              "n": 30,
+              "wins": 15,
+              "winRatePct": 50,
+              "pnlBnb": 2.744388,
+              "costBnb": 6,
+              "roiPct": 45.74,
+              "medianRoiPct": 13.75,
+              "meanRoiPct": 45.74,
+              "avgWinRoiPct": 122.17,
+              "avgLossRoiPct": -30.69
+            },
+            "w2": {
+              "n": 33,
+              "wins": 14,
+              "winRatePct": 42.42,
+              "pnlBnb": 0.864494,
+              "costBnb": 6.6,
+              "roiPct": 13.1,
+              "medianRoiPct": -14.55,
+              "meanRoiPct": 13.1,
+              "avgWinRoiPct": 67.37,
+              "avgLossRoiPct": -26.89
+            },
+            "w3": {
+              "n": 22,
+              "wins": 9,
+              "winRatePct": 40.91,
+              "pnlBnb": 0.739289,
+              "costBnb": 4.4,
+              "roiPct": 16.8,
+              "medianRoiPct": -3.39,
+              "meanRoiPct": 16.8,
+              "avgWinRoiPct": 75.35,
+              "avgLossRoiPct": -23.73
+            },
+            "w4": {
+              "n": 19,
+              "wins": 7,
+              "winRatePct": 36.84,
+              "pnlBnb": -0.208765,
+              "costBnb": 3.8,
+              "roiPct": -5.49,
+              "medianRoiPct": -17.42,
+              "meanRoiPct": -5.49,
+              "avgWinRoiPct": 28.84,
+              "avgLossRoiPct": -25.52
+            }
+          }
+        },
+        "treatment": {
+          "n": 120,
+          "wins": 53,
+          "winRatePct": 44.17,
+          "pnlBnb": 4.47634,
+          "costBnb": 24,
+          "roiPct": 18.65,
+          "medianRoiPct": -5.73,
+          "meanRoiPct": 18.65,
+          "avgWinRoiPct": 75.69,
+          "avgLossRoiPct": -26.47,
+          "recent": {
+            "n": 46,
+            "wins": 23,
+            "winRatePct": 50,
+            "pnlBnb": 3.081322,
+            "costBnb": 9.2,
+            "roiPct": 33.49,
+            "medianRoiPct": 2.46,
+            "meanRoiPct": 33.49,
+            "avgWinRoiPct": 95.15,
+            "avgLossRoiPct": -28.16
+          },
+          "perWindow": {
+            "w0": {
+              "n": 16,
+              "wins": 8,
+              "winRatePct": 50,
+              "pnlBnb": 0.336933,
+              "costBnb": 3.2,
+              "roiPct": 10.53,
+              "medianRoiPct": 2.46,
+              "meanRoiPct": 10.53,
+              "avgWinRoiPct": 44.49,
+              "avgLossRoiPct": -23.43
+            },
+            "w1": {
+              "n": 30,
+              "wins": 15,
+              "winRatePct": 50,
+              "pnlBnb": 2.744388,
+              "costBnb": 6,
+              "roiPct": 45.74,
+              "medianRoiPct": 13.75,
+              "meanRoiPct": 45.74,
+              "avgWinRoiPct": 122.17,
+              "avgLossRoiPct": -30.69
+            },
+            "w2": {
+              "n": 33,
+              "wins": 14,
+              "winRatePct": 42.42,
+              "pnlBnb": 0.864494,
+              "costBnb": 6.6,
+              "roiPct": 13.1,
+              "medianRoiPct": -14.55,
+              "meanRoiPct": 13.1,
+              "avgWinRoiPct": 67.37,
+              "avgLossRoiPct": -26.89
+            },
+            "w3": {
+              "n": 22,
+              "wins": 9,
+              "winRatePct": 40.91,
+              "pnlBnb": 0.739289,
+              "costBnb": 4.4,
+              "roiPct": 16.8,
+              "medianRoiPct": -3.39,
+              "meanRoiPct": 16.8,
+              "avgWinRoiPct": 75.35,
+              "avgLossRoiPct": -23.73
+            },
+            "w4": {
+              "n": 19,
+              "wins": 7,
+              "winRatePct": 36.84,
+              "pnlBnb": -0.208765,
+              "costBnb": 3.8,
+              "roiPct": -5.49,
+              "medianRoiPct": -17.42,
+              "meanRoiPct": -5.49,
+              "avgWinRoiPct": 28.84,
+              "avgLossRoiPct": -25.52
+            }
+          }
+        },
+        "delta": {
+          "n": 0,
+          "winRatePct": 0,
+          "roiPct": 0,
+          "pnlBnb": 0,
+          "recentRoiPt": 0,
+          "recentPnlBnb": 0
+        },
+        "windows": [
+          {
+            "key": "w0",
+            "controlRoiPct": 10.53,
+            "treatmentRoiPct": 10.53,
+            "deltaRoiPt": 0
+          },
+          {
+            "key": "w1",
+            "controlRoiPct": 45.74,
+            "treatmentRoiPct": 45.74,
+            "deltaRoiPt": 0
+          },
+          {
+            "key": "w2",
+            "controlRoiPct": 13.1,
+            "treatmentRoiPct": 13.1,
+            "deltaRoiPt": 0
+          },
+          {
+            "key": "w3",
+            "controlRoiPct": 16.8,
+            "treatmentRoiPct": 16.8,
+            "deltaRoiPt": 0
+          },
+          {
+            "key": "w4",
+            "controlRoiPct": -5.49,
+            "treatmentRoiPct": -5.49,
+            "deltaRoiPt": 0
+          }
+        ]
+      },
+      "high_hold_retail": {
+        "control": {
+          "n": 82,
+          "wins": 46,
+          "winRatePct": 56.1,
+          "pnlBnb": 4.068478,
+          "costBnb": 16.4,
+          "roiPct": 24.81,
+          "medianRoiPct": 2.63,
+          "meanRoiPct": 24.81,
+          "avgWinRoiPct": 58.26,
+          "avgLossRoiPct": -17.94,
+          "recent": {
+            "n": 26,
+            "wins": 14,
+            "winRatePct": 53.85,
+            "pnlBnb": 0.317098,
+            "costBnb": 5.2,
+            "roiPct": 6.1,
+            "medianRoiPct": 0.22,
+            "meanRoiPct": 6.1,
+            "avgWinRoiPct": 25.93,
+            "avgLossRoiPct": -17.04
+          },
+          "perWindow": {
+            "w0": {
+              "n": 15,
+              "wins": 8,
+              "winRatePct": 53.33,
+              "pnlBnb": 0.035334,
+              "costBnb": 3,
+              "roiPct": 1.18,
+              "medianRoiPct": 0.14,
+              "meanRoiPct": 1.18,
+              "avgWinRoiPct": 17.83,
+              "avgLossRoiPct": -17.85
+            },
+            "w1": {
+              "n": 11,
+              "wins": 6,
+              "winRatePct": 54.55,
+              "pnlBnb": 0.281764,
+              "costBnb": 2.2,
+              "roiPct": 12.81,
+              "medianRoiPct": 0.3,
+              "meanRoiPct": 12.81,
+              "avgWinRoiPct": 36.74,
+              "avgLossRoiPct": -15.92
+            },
+            "w2": {
+              "n": 15,
+              "wins": 7,
+              "winRatePct": 46.67,
+              "pnlBnb": 0.694483,
+              "costBnb": 3,
+              "roiPct": 23.15,
+              "medianRoiPct": -0.84,
+              "meanRoiPct": 23.15,
+              "avgWinRoiPct": 73.37,
+              "avgLossRoiPct": -20.79
+            },
+            "w3": {
+              "n": 21,
+              "wins": 12,
+              "winRatePct": 57.14,
+              "pnlBnb": 1.125777,
+              "costBnb": 4.2,
+              "roiPct": 26.8,
+              "medianRoiPct": 8.47,
+              "meanRoiPct": 26.8,
+              "avgWinRoiPct": 62.44,
+              "avgLossRoiPct": -20.71
+            },
+            "w4": {
+              "n": 20,
+              "wins": 13,
+              "winRatePct": 65,
+              "pnlBnb": 1.93112,
+              "costBnb": 4,
+              "roiPct": 48.28,
+              "medianRoiPct": 15.02,
+              "meanRoiPct": 48.28,
+              "avgWinRoiPct": 81.08,
+              "avgLossRoiPct": -12.64
+            }
+          }
+        },
+        "treatment": {
+          "n": 70,
+          "wins": 42,
+          "winRatePct": 60,
+          "pnlBnb": 4.36207,
+          "costBnb": 14,
+          "roiPct": 31.16,
+          "medianRoiPct": 5.98,
+          "meanRoiPct": 31.16,
+          "avgWinRoiPct": 63.17,
+          "avgLossRoiPct": -16.86,
+          "recent": {
+            "n": 23,
+            "wins": 13,
+            "winRatePct": 56.52,
+            "pnlBnb": 0.426842,
+            "costBnb": 4.6,
+            "roiPct": 9.28,
+            "medianRoiPct": 0.3,
+            "meanRoiPct": 9.28,
+            "avgWinRoiPct": 27.58,
+            "avgLossRoiPct": -14.51
+          },
+          "perWindow": {
+            "w0": {
+              "n": 13,
+              "wins": 7,
+              "winRatePct": 53.85,
+              "pnlBnb": 0.083493,
+              "costBnb": 2.6,
+              "roiPct": 3.21,
+              "medianRoiPct": 0.14,
+              "meanRoiPct": 3.21,
+              "avgWinRoiPct": 19.72,
+              "avgLossRoiPct": -16.05
+            },
+            "w1": {
+              "n": 10,
+              "wins": 6,
+              "winRatePct": 60,
+              "pnlBnb": 0.343349,
+              "costBnb": 2,
+              "roiPct": 17.17,
+              "medianRoiPct": 14.2,
+              "meanRoiPct": 17.17,
+              "avgWinRoiPct": 36.74,
+              "avgLossRoiPct": -12.2
+            },
+            "w2": {
+              "n": 14,
+              "wins": 7,
+              "winRatePct": 50,
+              "pnlBnb": 0.739792,
+              "costBnb": 2.8,
+              "roiPct": 26.42,
+              "medianRoiPct": -0.28,
+              "meanRoiPct": 26.42,
+              "avgWinRoiPct": 73.37,
+              "avgLossRoiPct": -20.52
+            },
+            "w3": {
+              "n": 16,
+              "wins": 9,
+              "winRatePct": 56.25,
+              "pnlBnb": 1.193123,
+              "costBnb": 3.2,
+              "roiPct": 37.29,
+              "medianRoiPct": 9.66,
+              "meanRoiPct": 37.29,
+              "avgWinRoiPct": 80.77,
+              "avgLossRoiPct": -18.62
+            },
+            "w4": {
+              "n": 17,
+              "wins": 13,
+              "winRatePct": 76.47,
+              "pnlBnb": 2.002314,
+              "costBnb": 3.4,
+              "roiPct": 58.89,
+              "medianRoiPct": 17.1,
+              "meanRoiPct": 58.89,
+              "avgWinRoiPct": 81.08,
+              "avgLossRoiPct": -13.22
+            }
+          }
+        },
+        "delta": {
+          "n": -12,
+          "winRatePct": 3.9,
+          "roiPct": 6.35,
+          "pnlBnb": 0.293592,
+          "recentRoiPt": 3.18,
+          "recentPnlBnb": 0.109744
+        },
+        "windows": [
+          {
+            "key": "w0",
+            "controlRoiPct": 1.18,
+            "treatmentRoiPct": 3.21,
+            "deltaRoiPt": 2.03
+          },
+          {
+            "key": "w1",
+            "controlRoiPct": 12.81,
+            "treatmentRoiPct": 17.17,
+            "deltaRoiPt": 4.36
+          },
+          {
+            "key": "w2",
+            "controlRoiPct": 23.15,
+            "treatmentRoiPct": 26.42,
+            "deltaRoiPt": 3.27
+          },
+          {
+            "key": "w3",
+            "controlRoiPct": 26.8,
+            "treatmentRoiPct": 37.29,
+            "deltaRoiPt": 10.49
+          },
+          {
+            "key": "w4",
+            "controlRoiPct": 48.28,
+            "treatmentRoiPct": 58.89,
+            "deltaRoiPt": 10.61
+          }
+        ]
+      },
+      "market_maker_late_pit": {
+        "control": {
+          "n": 12,
+          "wins": 9,
+          "winRatePct": 75,
+          "pnlBnb": 2.102359,
+          "costBnb": 2.4,
+          "roiPct": 87.6,
+          "medianRoiPct": 77.4,
+          "meanRoiPct": 87.6,
+          "avgWinRoiPct": 121.31,
+          "avgLossRoiPct": -13.55,
+          "recent": {
+            "n": 2,
+            "wins": 1,
+            "winRatePct": 50,
+            "pnlBnb": 0.163772,
+            "costBnb": 0.4,
+            "roiPct": 40.94,
+            "medianRoiPct": 40.94,
+            "meanRoiPct": 40.94,
+            "avgWinRoiPct": 89.45,
+            "avgLossRoiPct": -7.57
+          },
+          "perWindow": {
+            "w1": {
+              "n": 2,
+              "wins": 1,
+              "winRatePct": 50,
+              "pnlBnb": 0.163772,
+              "costBnb": 0.4,
+              "roiPct": 40.94,
+              "medianRoiPct": 40.94,
+              "meanRoiPct": 40.94,
+              "avgWinRoiPct": 89.45,
+              "avgLossRoiPct": -7.57
+            },
+            "w2": {
+              "n": 3,
+              "wins": 2,
+              "winRatePct": 66.67,
+              "pnlBnb": 0.296855,
+              "costBnb": 0.6,
+              "roiPct": 49.48,
+              "medianRoiPct": 56.85,
+              "meanRoiPct": 49.48,
+              "avgWinRoiPct": 87.25,
+              "avgLossRoiPct": -26.07
+            },
+            "w3": {
+              "n": 6,
+              "wins": 5,
+              "winRatePct": 83.33,
+              "pnlBnb": 1.38766,
+              "costBnb": 1.2,
+              "roiPct": 115.64,
+              "medianRoiPct": 114.39,
+              "meanRoiPct": 115.64,
+              "avgWinRoiPct": 140.17,
+              "avgLossRoiPct": -7
+            },
+            "w4": {
+              "n": 1,
+              "wins": 1,
+              "winRatePct": 100,
+              "pnlBnb": 0.254072,
+              "costBnb": 0.2,
+              "roiPct": 127.04,
+              "medianRoiPct": 127.04,
+              "meanRoiPct": 127.04,
+              "avgWinRoiPct": 127.04,
+              "avgLossRoiPct": null
+            }
+          }
+        },
+        "treatment": {
+          "n": 12,
+          "wins": 9,
+          "winRatePct": 75,
+          "pnlBnb": 2.102359,
+          "costBnb": 2.4,
+          "roiPct": 87.6,
+          "medianRoiPct": 77.4,
+          "meanRoiPct": 87.6,
+          "avgWinRoiPct": 121.31,
+          "avgLossRoiPct": -13.55,
+          "recent": {
+            "n": 2,
+            "wins": 1,
+            "winRatePct": 50,
+            "pnlBnb": 0.163772,
+            "costBnb": 0.4,
+            "roiPct": 40.94,
+            "medianRoiPct": 40.94,
+            "meanRoiPct": 40.94,
+            "avgWinRoiPct": 89.45,
+            "avgLossRoiPct": -7.57
+          },
+          "perWindow": {
+            "w1": {
+              "n": 2,
+              "wins": 1,
+              "winRatePct": 50,
+              "pnlBnb": 0.163772,
+              "costBnb": 0.4,
+              "roiPct": 40.94,
+              "medianRoiPct": 40.94,
+              "meanRoiPct": 40.94,
+              "avgWinRoiPct": 89.45,
+              "avgLossRoiPct": -7.57
+            },
+            "w2": {
+              "n": 3,
+              "wins": 2,
+              "winRatePct": 66.67,
+              "pnlBnb": 0.296855,
+              "costBnb": 0.6,
+              "roiPct": 49.48,
+              "medianRoiPct": 56.85,
+              "meanRoiPct": 49.48,
+              "avgWinRoiPct": 87.25,
+              "avgLossRoiPct": -26.07
+            },
+            "w3": {
+              "n": 6,
+              "wins": 5,
+              "winRatePct": 83.33,
+              "pnlBnb": 1.38766,
+              "costBnb": 1.2,
+              "roiPct": 115.64,
+              "medianRoiPct": 114.39,
+              "meanRoiPct": 115.64,
+              "avgWinRoiPct": 140.17,
+              "avgLossRoiPct": -7
+            },
+            "w4": {
+              "n": 1,
+              "wins": 1,
+              "winRatePct": 100,
+              "pnlBnb": 0.254072,
+              "costBnb": 0.2,
+              "roiPct": 127.04,
+              "medianRoiPct": 127.04,
+              "meanRoiPct": 127.04,
+              "avgWinRoiPct": 127.04,
+              "avgLossRoiPct": null
+            }
+          }
+        },
+        "delta": {
+          "n": 0,
+          "winRatePct": 0,
+          "roiPct": 0,
+          "pnlBnb": 0,
+          "recentRoiPt": 0,
+          "recentPnlBnb": 0
+        },
+        "windows": [
+          {
+            "key": "w0",
+            "controlRoiPct": null,
+            "treatmentRoiPct": null,
+            "deltaRoiPt": null
+          },
+          {
+            "key": "w1",
+            "controlRoiPct": 40.94,
+            "treatmentRoiPct": 40.94,
+            "deltaRoiPt": 0
+          },
+          {
+            "key": "w2",
+            "controlRoiPct": 49.48,
+            "treatmentRoiPct": 49.48,
+            "deltaRoiPt": 0
+          },
+          {
+            "key": "w3",
+            "controlRoiPct": 115.64,
+            "treatmentRoiPct": 115.64,
+            "deltaRoiPt": 0
+          },
+          {
+            "key": "w4",
+            "controlRoiPct": 127.04,
+            "treatmentRoiPct": 127.04,
+            "deltaRoiPt": 0
+          }
+        ]
+      },
+      "market_maker_regular_pit": {
+        "control": {
+          "n": 30,
+          "wins": 12,
+          "winRatePct": 40,
+          "pnlBnb": 1.629633,
+          "costBnb": 6,
+          "roiPct": 27.16,
+          "medianRoiPct": -7.37,
+          "meanRoiPct": 27.16,
+          "avgWinRoiPct": 98.93,
+          "avgLossRoiPct": -20.69,
+          "recent": {
+            "n": 12,
+            "wins": 5,
+            "winRatePct": 41.67,
+            "pnlBnb": 0.202829,
+            "costBnb": 2.4,
+            "roiPct": 8.45,
+            "medianRoiPct": -9.55,
+            "meanRoiPct": 8.45,
+            "avgWinRoiPct": 53.51,
+            "avgLossRoiPct": -23.74
+          },
+          "perWindow": {
+            "w0": {
+              "n": 5,
+              "wins": 2,
+              "winRatePct": 40,
+              "pnlBnb": -0.056055,
+              "costBnb": 1,
+              "roiPct": -5.61,
+              "medianRoiPct": -6.29,
+              "meanRoiPct": -5.61,
+              "avgWinRoiPct": 20.03,
+              "avgLossRoiPct": -22.69
+            },
+            "w1": {
+              "n": 7,
+              "wins": 3,
+              "winRatePct": 42.86,
+              "pnlBnb": 0.258884,
+              "costBnb": 1.4,
+              "roiPct": 18.49,
+              "medianRoiPct": -12.8,
+              "meanRoiPct": 18.49,
+              "avgWinRoiPct": 75.84,
+              "avgLossRoiPct": -24.52
+            },
+            "w2": {
+              "n": 4,
+              "wins": 2,
+              "winRatePct": 50,
+              "pnlBnb": 0.284107,
+              "costBnb": 0.8,
+              "roiPct": 35.51,
+              "medianRoiPct": -0.11,
+              "meanRoiPct": 35.51,
+              "avgWinRoiPct": 94.47,
+              "avgLossRoiPct": -23.44
+            },
+            "w3": {
+              "n": 10,
+              "wins": 2,
+              "winRatePct": 20,
+              "pnlBnb": 0.231926,
+              "costBnb": 2,
+              "roiPct": 11.6,
+              "medianRoiPct": -12,
+              "meanRoiPct": 11.6,
+              "avgWinRoiPct": 130.54,
+              "avgLossRoiPct": -18.14
+            },
+            "w4": {
+              "n": 4,
+              "wins": 3,
+              "winRatePct": 75,
+              "pnlBnb": 0.910771,
+              "costBnb": 0.8,
+              "roiPct": 113.85,
+              "medianRoiPct": 123.02,
+              "meanRoiPct": 113.85,
+              "avgWinRoiPct": 156.55,
+              "avgLossRoiPct": -14.25
+            }
+          }
+        },
+        "treatment": {
+          "n": 18,
+          "wins": 8,
+          "winRatePct": 44.44,
+          "pnlBnb": 1.902028,
+          "costBnb": 3.6,
+          "roiPct": 52.83,
+          "medianRoiPct": -5.84,
+          "meanRoiPct": 52.83,
+          "avgWinRoiPct": 142.82,
+          "avgLossRoiPct": -19.15,
+          "recent": {
+            "n": 6,
+            "wins": 2,
+            "winRatePct": 33.33,
+            "pnlBnb": 0.265626,
+            "costBnb": 1.2,
+            "roiPct": 22.14,
+            "medianRoiPct": -16.06,
+            "meanRoiPct": 22.14,
+            "avgWinRoiPct": 112.19,
+            "avgLossRoiPct": -22.89
+          },
+          "perWindow": {
+            "w0": {
+              "n": 1,
+              "wins": 0,
+              "winRatePct": 0,
+              "pnlBnb": -0.012586,
+              "costBnb": 0.2,
+              "roiPct": -6.29,
+              "medianRoiPct": -6.29,
+              "meanRoiPct": -6.29,
+              "avgWinRoiPct": null,
+              "avgLossRoiPct": -6.29
+            },
+            "w1": {
+              "n": 5,
+              "wins": 2,
+              "winRatePct": 40,
+              "pnlBnb": 0.278212,
+              "costBnb": 1,
+              "roiPct": 27.82,
+              "medianRoiPct": -25.83,
+              "meanRoiPct": 27.82,
+              "avgWinRoiPct": 112.19,
+              "avgLossRoiPct": -28.42
+            },
+            "w2": {
+              "n": 3,
+              "wins": 2,
+              "winRatePct": 66.67,
+              "pnlBnb": 0.308847,
+              "costBnb": 0.6,
+              "roiPct": 51.47,
+              "medianRoiPct": 12.16,
+              "meanRoiPct": 51.47,
+              "avgWinRoiPct": 94.47,
+              "avgLossRoiPct": -34.51
+            },
+            "w3": {
+              "n": 5,
+              "wins": 1,
+              "winRatePct": 20,
+              "pnlBnb": 0.416783,
+              "costBnb": 1,
+              "roiPct": 41.68,
+              "medianRoiPct": -6.59,
+              "meanRoiPct": 41.68,
+              "avgWinRoiPct": 259.59,
+              "avgLossRoiPct": -12.8
+            },
+            "w4": {
+              "n": 4,
+              "wins": 3,
+              "winRatePct": 75,
+              "pnlBnb": 0.910771,
+              "costBnb": 0.8,
+              "roiPct": 113.85,
+              "medianRoiPct": 123.02,
+              "meanRoiPct": 113.85,
+              "avgWinRoiPct": 156.55,
+              "avgLossRoiPct": -14.25
+            }
+          }
+        },
+        "delta": {
+          "n": -12,
+          "winRatePct": 4.44,
+          "roiPct": 25.67,
+          "pnlBnb": 0.272395,
+          "recentRoiPt": 13.69,
+          "recentPnlBnb": 0.062797
+        },
+        "windows": [
+          {
+            "key": "w0",
+            "controlRoiPct": -5.61,
+            "treatmentRoiPct": -6.29,
+            "deltaRoiPt": -0.68
+          },
+          {
+            "key": "w1",
+            "controlRoiPct": 18.49,
+            "treatmentRoiPct": 27.82,
+            "deltaRoiPt": 9.33
+          },
+          {
+            "key": "w2",
+            "controlRoiPct": 35.51,
+            "treatmentRoiPct": 51.47,
+            "deltaRoiPt": 15.96
+          },
+          {
+            "key": "w3",
+            "controlRoiPct": 11.6,
+            "treatmentRoiPct": 41.68,
+            "deltaRoiPt": 30.08
+          },
+          {
+            "key": "w4",
+            "controlRoiPct": 113.85,
+            "treatmentRoiPct": 113.85,
+            "deltaRoiPt": 0
+          }
+        ]
+      },
+      "high_momentum_cool_turnover": {
+        "control": {
+          "n": 30,
+          "wins": 16,
+          "winRatePct": 53.33,
+          "pnlBnb": 1.269949,
+          "costBnb": 6,
+          "roiPct": 21.17,
+          "medianRoiPct": 2.02,
+          "meanRoiPct": 21.17,
+          "avgWinRoiPct": 65.51,
+          "avgLossRoiPct": -29.51,
+          "recent": {
+            "n": 4,
+            "wins": 3,
+            "winRatePct": 75,
+            "pnlBnb": 0.198692,
+            "costBnb": 0.8,
+            "roiPct": 24.84,
+            "medianRoiPct": 34.64,
+            "meanRoiPct": 24.84,
+            "avgWinRoiPct": 45.51,
+            "avgLossRoiPct": -37.18
+          },
+          "perWindow": {
+            "w0": {
+              "n": 1,
+              "wins": 1,
+              "winRatePct": 100,
+              "pnlBnb": 0.131138,
+              "costBnb": 0.2,
+              "roiPct": 65.57,
+              "medianRoiPct": 65.57,
+              "meanRoiPct": 65.57,
+              "avgWinRoiPct": 65.57,
+              "avgLossRoiPct": null
+            },
+            "w1": {
+              "n": 3,
+              "wins": 2,
+              "winRatePct": 66.67,
+              "pnlBnb": 0.067554,
+              "costBnb": 0.6,
+              "roiPct": 11.26,
+              "medianRoiPct": 3.72,
+              "meanRoiPct": 11.26,
+              "avgWinRoiPct": 35.48,
+              "avgLossRoiPct": -37.18
+            },
+            "w2": {
+              "n": 10,
+              "wins": 5,
+              "winRatePct": 50,
+              "pnlBnb": 0.480667,
+              "costBnb": 2,
+              "roiPct": 24.03,
+              "medianRoiPct": -8.06,
+              "meanRoiPct": 24.03,
+              "avgWinRoiPct": 78.1,
+              "avgLossRoiPct": -30.03
+            },
+            "w3": {
+              "n": 9,
+              "wins": 5,
+              "winRatePct": 55.56,
+              "pnlBnb": 0.439827,
+              "costBnb": 1.8,
+              "roiPct": 24.43,
+              "medianRoiPct": 3.93,
+              "meanRoiPct": 24.43,
+              "avgWinRoiPct": 71.59,
+              "avgLossRoiPct": -34.51
+            },
+            "w4": {
+              "n": 7,
+              "wins": 3,
+              "winRatePct": 42.86,
+              "pnlBnb": 0.150763,
+              "costBnb": 1.4,
+              "roiPct": 10.77,
+              "medianRoiPct": -2.06,
+              "meanRoiPct": 10.77,
+              "avgWinRoiPct": 54.38,
+              "avgLossRoiPct": -21.94
+            }
+          }
+        },
+        "treatment": {
+          "n": 31,
+          "wins": 16,
+          "winRatePct": 51.61,
+          "pnlBnb": 1.224028,
+          "costBnb": 6.2,
+          "roiPct": 19.74,
+          "medianRoiPct": 0.33,
+          "meanRoiPct": 19.74,
+          "avgWinRoiPct": 65.51,
+          "avgLossRoiPct": -29.07,
+          "recent": {
+            "n": 4,
+            "wins": 3,
+            "winRatePct": 75,
+            "pnlBnb": 0.198692,
+            "costBnb": 0.8,
+            "roiPct": 24.84,
+            "medianRoiPct": 34.64,
+            "meanRoiPct": 24.84,
+            "avgWinRoiPct": 45.51,
+            "avgLossRoiPct": -37.18
+          },
+          "perWindow": {
+            "w0": {
+              "n": 1,
+              "wins": 1,
+              "winRatePct": 100,
+              "pnlBnb": 0.131138,
+              "costBnb": 0.2,
+              "roiPct": 65.57,
+              "medianRoiPct": 65.57,
+              "meanRoiPct": 65.57,
+              "avgWinRoiPct": 65.57,
+              "avgLossRoiPct": null
+            },
+            "w1": {
+              "n": 3,
+              "wins": 2,
+              "winRatePct": 66.67,
+              "pnlBnb": 0.067554,
+              "costBnb": 0.6,
+              "roiPct": 11.26,
+              "medianRoiPct": 3.72,
+              "meanRoiPct": 11.26,
+              "avgWinRoiPct": 35.48,
+              "avgLossRoiPct": -37.18
+            },
+            "w2": {
+              "n": 11,
+              "wins": 5,
+              "winRatePct": 45.45,
+              "pnlBnb": 0.434746,
+              "costBnb": 2.2,
+              "roiPct": 19.76,
+              "medianRoiPct": -16.44,
+              "meanRoiPct": 19.76,
+              "avgWinRoiPct": 78.1,
+              "avgLossRoiPct": -28.86
+            },
+            "w3": {
+              "n": 9,
+              "wins": 5,
+              "winRatePct": 55.56,
+              "pnlBnb": 0.439827,
+              "costBnb": 1.8,
+              "roiPct": 24.43,
+              "medianRoiPct": 3.93,
+              "meanRoiPct": 24.43,
+              "avgWinRoiPct": 71.59,
+              "avgLossRoiPct": -34.51
+            },
+            "w4": {
+              "n": 7,
+              "wins": 3,
+              "winRatePct": 42.86,
+              "pnlBnb": 0.150763,
+              "costBnb": 1.4,
+              "roiPct": 10.77,
+              "medianRoiPct": -2.06,
+              "meanRoiPct": 10.77,
+              "avgWinRoiPct": 54.38,
+              "avgLossRoiPct": -21.94
+            }
+          }
+        },
+        "delta": {
+          "n": 1,
+          "winRatePct": -1.72,
+          "roiPct": -1.43,
+          "pnlBnb": -0.045921,
+          "recentRoiPt": 0,
+          "recentPnlBnb": 0
+        },
+        "windows": [
+          {
+            "key": "w0",
+            "controlRoiPct": 65.57,
+            "treatmentRoiPct": 65.57,
+            "deltaRoiPt": 0
+          },
+          {
+            "key": "w1",
+            "controlRoiPct": 11.26,
+            "treatmentRoiPct": 11.26,
+            "deltaRoiPt": 0
+          },
+          {
+            "key": "w2",
+            "controlRoiPct": 24.03,
+            "treatmentRoiPct": 19.76,
+            "deltaRoiPt": -4.27
+          },
+          {
+            "key": "w3",
+            "controlRoiPct": 24.43,
+            "treatmentRoiPct": 24.43,
+            "deltaRoiPt": 0
+          },
+          {
+            "key": "w4",
+            "controlRoiPct": 10.77,
+            "treatmentRoiPct": 10.77,
+            "deltaRoiPt": 0
+          }
+        ]
+      },
+      "market_maker_rhythm_pit": {
+        "control": {
+          "n": 7,
+          "wins": 3,
+          "winRatePct": 42.86,
+          "pnlBnb": 0.468398,
+          "costBnb": 1.4,
+          "roiPct": 33.46,
+          "medianRoiPct": -3.93,
+          "meanRoiPct": 33.46,
+          "avgWinRoiPct": 107.09,
+          "avgLossRoiPct": -21.77,
+          "recent": {
+            "n": 2,
+            "wins": 0,
+            "winRatePct": 0,
+            "pnlBnb": -0.078092,
+            "costBnb": 0.4,
+            "roiPct": -19.52,
+            "medianRoiPct": -19.52,
+            "meanRoiPct": -19.52,
+            "avgWinRoiPct": null,
+            "avgLossRoiPct": -19.52
+          },
+          "perWindow": {
+            "w0": {
+              "n": 1,
+              "wins": 0,
+              "winRatePct": 0,
+              "pnlBnb": -0.007856,
+              "costBnb": 0.2,
+              "roiPct": -3.93,
+              "medianRoiPct": -3.93,
+              "meanRoiPct": -3.93,
+              "avgWinRoiPct": null,
+              "avgLossRoiPct": -3.93
+            },
+            "w1": {
+              "n": 1,
+              "wins": 0,
+              "winRatePct": 0,
+              "pnlBnb": -0.070236,
+              "costBnb": 0.2,
+              "roiPct": -35.12,
+              "medianRoiPct": -35.12,
+              "meanRoiPct": -35.12,
+              "avgWinRoiPct": null,
+              "avgLossRoiPct": -35.12
+            },
+            "w2": {
+              "n": 1,
+              "wins": 1,
+              "winRatePct": 100,
+              "pnlBnb": 0.095749,
+              "costBnb": 0.2,
+              "roiPct": 47.87,
+              "medianRoiPct": 47.87,
+              "meanRoiPct": 47.87,
+              "avgWinRoiPct": 47.87,
+              "avgLossRoiPct": null
+            },
+            "w3": {
+              "n": 3,
+              "wins": 2,
+              "winRatePct": 66.67,
+              "pnlBnb": 0.480081,
+              "costBnb": 0.6,
+              "roiPct": 80.01,
+              "medianRoiPct": 44.31,
+              "meanRoiPct": 80.01,
+              "avgWinRoiPct": 136.7,
+              "avgLossRoiPct": -33.35
+            },
+            "w4": {
+              "n": 1,
+              "wins": 0,
+              "winRatePct": 0,
+              "pnlBnb": -0.029339,
+              "costBnb": 0.2,
+              "roiPct": -14.67,
+              "medianRoiPct": -14.67,
+              "meanRoiPct": -14.67,
+              "avgWinRoiPct": null,
+              "avgLossRoiPct": -14.67
+            }
+          }
+        },
+        "treatment": {
+          "n": 7,
+          "wins": 3,
+          "winRatePct": 42.86,
+          "pnlBnb": 0.468398,
+          "costBnb": 1.4,
+          "roiPct": 33.46,
+          "medianRoiPct": -3.93,
+          "meanRoiPct": 33.46,
+          "avgWinRoiPct": 107.09,
+          "avgLossRoiPct": -21.77,
+          "recent": {
+            "n": 2,
+            "wins": 0,
+            "winRatePct": 0,
+            "pnlBnb": -0.078092,
+            "costBnb": 0.4,
+            "roiPct": -19.52,
+            "medianRoiPct": -19.52,
+            "meanRoiPct": -19.52,
+            "avgWinRoiPct": null,
+            "avgLossRoiPct": -19.52
+          },
+          "perWindow": {
+            "w0": {
+              "n": 1,
+              "wins": 0,
+              "winRatePct": 0,
+              "pnlBnb": -0.007856,
+              "costBnb": 0.2,
+              "roiPct": -3.93,
+              "medianRoiPct": -3.93,
+              "meanRoiPct": -3.93,
+              "avgWinRoiPct": null,
+              "avgLossRoiPct": -3.93
+            },
+            "w1": {
+              "n": 1,
+              "wins": 0,
+              "winRatePct": 0,
+              "pnlBnb": -0.070236,
+              "costBnb": 0.2,
+              "roiPct": -35.12,
+              "medianRoiPct": -35.12,
+              "meanRoiPct": -35.12,
+              "avgWinRoiPct": null,
+              "avgLossRoiPct": -35.12
+            },
+            "w2": {
+              "n": 1,
+              "wins": 1,
+              "winRatePct": 100,
+              "pnlBnb": 0.095749,
+              "costBnb": 0.2,
+              "roiPct": 47.87,
+              "medianRoiPct": 47.87,
+              "meanRoiPct": 47.87,
+              "avgWinRoiPct": 47.87,
+              "avgLossRoiPct": null
+            },
+            "w3": {
+              "n": 3,
+              "wins": 2,
+              "winRatePct": 66.67,
+              "pnlBnb": 0.480081,
+              "costBnb": 0.6,
+              "roiPct": 80.01,
+              "medianRoiPct": 44.31,
+              "meanRoiPct": 80.01,
+              "avgWinRoiPct": 136.7,
+              "avgLossRoiPct": -33.35
+            },
+            "w4": {
+              "n": 1,
+              "wins": 0,
+              "winRatePct": 0,
+              "pnlBnb": -0.029339,
+              "costBnb": 0.2,
+              "roiPct": -14.67,
+              "medianRoiPct": -14.67,
+              "meanRoiPct": -14.67,
+              "avgWinRoiPct": null,
+              "avgLossRoiPct": -14.67
+            }
+          }
+        },
+        "delta": {
+          "n": 0,
+          "winRatePct": 0,
+          "roiPct": 0,
+          "pnlBnb": 0,
+          "recentRoiPt": 0,
+          "recentPnlBnb": 0
+        },
+        "windows": [
+          {
+            "key": "w0",
+            "controlRoiPct": -3.93,
+            "treatmentRoiPct": -3.93,
+            "deltaRoiPt": 0
+          },
+          {
+            "key": "w1",
+            "controlRoiPct": -35.12,
+            "treatmentRoiPct": -35.12,
+            "deltaRoiPt": 0
+          },
+          {
+            "key": "w2",
+            "controlRoiPct": 47.87,
+            "treatmentRoiPct": 47.87,
+            "deltaRoiPt": 0
+          },
+          {
+            "key": "w3",
+            "controlRoiPct": 80.01,
+            "treatmentRoiPct": 80.01,
+            "deltaRoiPt": 0
+          },
+          {
+            "key": "w4",
+            "controlRoiPct": -14.67,
+            "treatmentRoiPct": -14.67,
+            "deltaRoiPt": 0
+          }
+        ]
+      }
+    },
+    "targetTypes": [
+      "mm_early_confirm",
+      "high_hold_retail",
+      "market_maker_regular_pit"
+    ],
+    "proposalId": "P-20261221-early-1",
+    "proposalTargetType": "mm_early_confirm"
+  },
+  "skepticPostAb": {
+    "schemaVersion": 1,
+    "agent": "loop-onchain-skeptic",
+    "runId": "loop-20261221-0018Z",
+    "stage": "post_ab",
+    "proposalId": "P-20261221-early-1",
+    "verdict": "approve_land",
+    "flags": [
+      "thin_sample",
+      "recent_thin_sample",
+      "multiple_testing",
+      "threshold_cliff",
+      "near_big_winner",
+      "other:null_failopen_group_recent_weak",
+      "other:combo_spillover_opportunity_cost_unallocated_-0.0459B",
+      "other:target_recent_win_rate_still_low_26.09pct",
+      "other:graduation_miss_proxy_only"
+    ],
+    "summary": "G1 combo 五窗 A/B 通过 autoDecision 全部门槛（整体 385→348 回、胜率 47.53→49.43%、ROI 24.84→28.86%/+4.02pt、净 +0.9642B、缩量 9.61%、5/5 窗改善、recent +3.61pt 2/2、top5/big/毕业 0、完整性四项全 0）；P-early-1 目标 mm_early_confirm 归因清晰：104→90 回、胜率 42.31→45.56%、ROI 24.56→30.85%（+6.29pt）、净 +0.4442B、近期 ROI -0.12→3.54%（+3.66pt）且 w0/w1 均改善，非目标仅 high_momentum w2 多 1 笔 -0.0459B。实现仅激活 1 条原子显式臂，单测通过、无前视/无夹带，approve_land；保留阈值悬崖 56.8 vs 汤圆 56.59、近期胜率仍低与 spillover 归因未定位等观察 flags。",
+    "factorMeaning": "postPeakLiqPct 是 FA 既有键：自首笔 tick 起逐秒统计成交额（买+卖 BNB，只累计首 600 秒），取峰值秒之后所有有成交秒的成交额中位数 ÷ 峰值秒成交额 ×100。高值表示启动峰不突出、后续各活跃秒仍维持峰值相当比例（逐秒均匀流量）；低值表示峰后迅速枯竭。买点 fire 帧已可计算、as-of 无前视；null=峰值后尚无成交秒，表示流动性集中在当前买点秒，属好形状，故 arm 对 null/非有限数 fail-open 不拦。",
+    "changeExplanation": "在 base-arms 已定义但未激活的显式激活臂中，仅把 mm_early_post_peak_liq_high（单条件 postPeakLiqPct >= 56.8，null/非有限数 fail-open）追加到 mm_early_confirm.policy.factorCheckArmActivate 末位；触发判据/主包/卖侧/其它类型零改动，零新 FA 键；拦住无主导启动峰、逐秒均匀成交的早买票，放过有主导峰或峰值就在当下的票。",
+    "reasoning": "1) 实现与单变量核对：对照为 base-arms e31807e0（PT286/FP146，新增 4 条显式激活臂但均未进任何 policy；单测 A2 断言未激活；五窗结果 385 回/47.53%/ROI 24.84%/+19.12324B 与旧基线 PT286/FP144 逐位一致）。处理臂 G1=1ba5eb4f 是 e31807e0 的直接子提交；git diff 显示运行时代码仅改 src/market-analysis/point-type-router.js（PT286→PT287，且仅向 mm_early_confirm/high_hold_retail/market_maker_regular_pit 三个 policy 各末位追加 1 条新臂）与 scripts/mm-early-study/ab-definition-confirm.cjs（研究脚本清单同步，无运行时影响）；FP146 不变、臂实现与单测已在 base-arms 提交。test/_test_loop0018_base_arms.cjs 10/0，覆盖条件恰线 56.8/56.79、null/NaN/Infinity/缺键 fail-open、门行三元组与拆臂放行。未发现夹带其它策略改动。2) 完整性与对照：ctl/group-G1 的 integrity errorCount/writeFailCount/gateExceptionCount/buySignalUnmatched 全 0；top5Miss/bigWinnerMiss/graduationMiss 全 0（graduationMiss 为代理值）；g1 与 ctl 的 top5 五票逐票相同、bigWinnerCount 均 50。3) combo 整体与 autoDecision：ctl 385 回/47.53%/ROI 24.84%/+19.12324B/cost 77；G1 348 回/49.43%/ROI 28.86%/+20.087487B/cost 69.6；ΔROI +4.02pt≥1、treatment ROI 28.86%≥15、Δ胜率 +1.90pt≥0、改善窗 5/5≥4、maxWindowRoiDropPt 0≤3、recent(w0/w1) 119→106 回/44.54→45.28%/ROI 16.30→19.91%（+3.61pt）、improved 2/2、maxRecentDrop 0≤1.5、缩量 9.61%≤50、top5/big/毕业 0、完整性 0——所有自动决策门槛通过。逐窗整体 ROI 差：w0 +2.85 / w1 +2.86 / w2 +0.65 / w3 +8.17 / w4 +3.98。4) 目标类型独立归因：mm_early_confirm 104→90 回（-14）、胜率 42.31→45.56%（+3.25pt）、ROI 24.56→30.85%（+6.29pt）、净额 5.108083→5.552264B（+0.444181B）；近期 27→23 回、胜率 25.93→26.09%、ROI -0.12→3.54%（+3.66pt）、净额 -0.006725→0.162833B（+0.169558B）；目标逐窗 ROI 差 w0 +3.29 / w1 +3.15 / w2 -0.26 / w3 +9.56 / w4 +6.73（4/5 窗改善，最大回落 0.26pt≤1.5；近期 2/2 改善）。机制与结果一致：拦截了无主导启动峰的均匀流量票，保留汤圆等大赢家（top5/big 0）。5) 非目标类型与 spillover：mm_early_organic_momentum（120 回）、market_maker_late_pit（12 回）、market_maker_rhythm_pit（7 回）五窗逐位一致；high_momentum_cool_turnover 30→31 回（w2 仅此窗变化：24.03→19.76%，-4.27pt），净额 -0.045921B、单笔增量约 -22.96% ROI。三项净额增量 +0.444181+0.293592+0.272395-0.045921=+0.964247B，与整体 Δ净额逐位对账；回合增量 -14-12-12+1=-37，同样对账。该 1 笔为跨类型再成交 spillover（被目标臂拦截后同票在 high_momentum 再成交）；文件级无法定位具体归属哪一条臂，但即便把 -0.045921B 全部计入 early-1 机会成本，early 净额仍 +0.398B、combo w2 仍 +0.65pt，且不改变 5/5 窗方向；逐类型归因足以支持落定，无需拆分复验。建议在台账注明 spillover 归属以监控，不阻断。6) 风险与反证：阈值 56.8 距汤圆 56.59 仅 0.21，边界敏感，本轮未测邻域阈值（仅验证 56.8），若后续样本贴线需重评；静态 DROP n=14、近期 4 回合，近期目标胜率 26.09% 仍低（但 ROI 由负转正且两窗均改善）；null fail-open 组近期 6 回 0 胜 -11.31%，但引擎 keep 近期整体 +3.54% 优于基线 -0.12%；置换 p=0.01 为候选级、未做全族校准（in-sample 线索），A/B 五窗已给出 L3 证据。7) 结论：单变量实现正确、完整性干净、combo 全门槛通过、目标类型 ROI/净额/胜率/近期/逐窗均正向且无误伤右尾，机制与 kill 方向一致；按 2026-12-20 审查哲学，薄样本/阈值悬崖作 flags 与上线观察项，不构成否决。判 approve_land；上线观察阈值邻域（56~60）与汤圆型票是否被误拦。",
+    "requiredChanges": [],
+    "evidenceChecked": [
+      "strategy-loop-runs/loop-20261221-0018Z/proposals/P-20261221-early-1.json（mechanism/factorMeaning/change/staticEvidence/risks/ab）",
+      "strategy-loop-runs/loop-20261221-0018Z/ab/group-G1.json 与 g1-ab.json 的 overall/windows/recent/perPointType/integrity/top5Miss/bigWinnerMiss/graduationMiss",
+      "strategy-loop-runs/loop-20261221-0018Z/ab/ctl-summary.json、g1-summary.json、exp-mapping.json、integrity-all.json、baseline-run.json、lead/status.json（ctl 与旧基线 PT286/FP144 逐位对账）",
+      "strategy-loop-runs/loop-20261221-0018Z/skeptic/P-20261221-early-1.json（pre_ab 裁决与风险清单）",
+      "git log/show e31807e0 / 1ba5eb4f（父提交 e31807e0；处理臂仅 point-type-router.js + 研究脚本改动；PT287/FP146）",
+      "git show e31807e0:src/market-analysis/factor-pre-buy-check.js（armHighHoldNetBuyNegative/armMmEarlyPostPeakLiqHigh/armMmEarlyMicroBundleSingle/armMmRegEffectiveBuyersThin 实现与 fail-open 语义）",
+      "git diff e31807e0 1ba5eb4f -- test/_test_loop0018_base_arms.cjs（G1 激活面/独立拆臂/门行三元组断言）与 team/implement-result-G1-G2-G3.json（单测 10/0、相关测试全绿）",
+      "plugins/strategy-loop/config.default.json autoDecision 门槛与 plugins/strategy-loop/scripts/decide.cjs",
+      "逐类型净额与回合增量对账：mm_early_confirm +0.444181B / high_hold_retail +0.293592B / market_maker_regular_pit +0.272395B / high_momentum_cool_turnover -0.045921B = +0.964247B"
+    ],
+    "reviewedAt": "2026-12-21T01:56:11Z"
+  }
+}

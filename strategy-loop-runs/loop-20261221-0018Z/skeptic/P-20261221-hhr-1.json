@@ -1,0 +1,34 @@
+{
+  "schemaVersion": 1,
+  "agent": "loop-onchain-skeptic",
+  "runId": "loop-20261221-0018Z",
+  "stage": "pre_ab",
+  "proposalId": "P-20261221-hhr-1",
+  "verdict": "approve_for_ab",
+  "flags": [
+    "thin_sample",
+    "recent_thin_sample",
+    "multiple_testing",
+    "other:4_small_positive_misses_+0.054B",
+    "other:mild_collinearity_with_lifetime_count_ratio_arms",
+    "other:wallet_segment_activity_ring_live_residual"
+  ],
+  "summary": "机制清楚（高位最近100笔主趋势成交卖额≥买额=派发而非承接；tradesNetBuyRatioLongWin 为 FA 活动环既有键、fire 帧无前视/无观察键）；audit 复核 DROP 12 回合 33.33%/-12.23%/-0.294B、5/5 窗 DROP 全负、近期 3 回合 -18.29%、keep 近期 9.28% vs 基线 6.10%、top5/big 0、阈值 0 自然符号线且 -0.97 Desk 与 +2.86 QARC 有 3.83pt 空档（大赢家安全）、缩量 14.6%；允许五窗 A/B，薄样本/4 小赢家/未全族置换为观察项。",
+  "factorMeaning": "tradesNetBuyRatioLongWin（FA 既有键，T88）：最近 100 笔主趋势成交里 (Σ买BNB − Σ卖BNB) ÷ Σ买BNB × 100；来自 state._activityEvents（钱包段聚合写点，与既有 mm_heavy_sell_pressure 同源），fire 帧 as-of 可得、不依赖买卖后信息。>0 净买入占优，<=0 卖额≥买额（净卖压压倒买盘）；环空=null→fail-open 不命中；有事件但尾窗全卖时公式分支给 -100（有证据零值，应命中）。",
+  "changeExplanation": "新增仅 high_hold_retail 激活的显式激活臂 high_hold_net_buy_negative（ACTIVATION_ONLY；tradesNetBuyRatioLongWin 为有限数且 <= 0 → hit 拒；键缺失/null/非有限数 fail-open 不命中），point-type-router.js 的 high_hold_retail.policy.factorCheckArmActivate 末位追加，experiment_signals.js 镜像 category=dumping；不改触发腿 P27/类型判据/主包/其它类型；零新 FA 键；单测覆盖真值表/恰线 0/缺键 fail-open/门行三元组。拦「高位被净卖出派发、仅靠短时反抽触发」的买点，放过净买入仍占优的站住票。",
+  "reasoning": "支持证据（audit 复核逐位吻合）：HHR 基线 82 回合 56.10%/ROI 24.81%，近期 26 回合 53.85%/6.10%；tradesNetBuyRatioLongWin<=0 DROP 12 回合 33.33%/-12.23%/-0.293591B（4 小赢：红太狼 +0.009、似狼不是羊 +0.007、熊走 +0.017、Desk +0.021，合计 +0.054B），KEEP 70 回合 60.00%/+31.16%/+4.36207B；逐窗 DROP ROI w0 -12.04%(2) / w1 -30.79%(1) / w2 -22.65%(1) / w3 -6.73%(5) / w4 -11.87%(3) → 5/5 窗负；近期 DROP 3 回合 33.33%/-18.29%/-0.109744B，近期 KEEP 23 回合 56.52%/+9.28%（vs 基线 6.10%，+3.18pt）；top5Drop=0、bigWinnerDrop=0；缩量 14.6%。阈值 0 为自然符号线，audit 邻域复核：-10..10 内仅 帅戈 -9.57/红太狼 -6.79/羊币 -1.17/Desk -0.97（+0.021）与 QARC +2.86（+0.268）等，QARC 大赢家与线间有 (−0.97, 2.86) 3.83pt 空档；82 回合无 null（HHR 龄≥180s 活动环非空），null/缺键 fail-open 方向安全。门控简单性：assessGateSimplicity 结果 ok（conditionCount=1，原子单因子单阈值；注意 condition 字段带中文 null 说明括号，实现按臂函数有限数守卫，不应直接作为字符串条件求值）。机制与因子口径逐字核对一致（最近 100 笔净卖压=派发），属于 HHR「站住高位需持续承接」核心前提，非前视、非观察键、非市场截面。风险披露：①DROP n=12/近期 n=3 偏薄，近期 Δ 由 3 回合构成；②4 张正收益小票被误伤合计 +0.054B（最大 +10.29%）；③与既有 HHR 臂不共用该键（high_hold_sell_tick_heavy 为全生命周期买笔数占比、act90_heavy 为 90s 成交额，属同主题轻度共线，不构成同键）；与其它类型 mm_heavy_sell_pressure（<=50 且 curVs>110）口径不同；④候选置换 p=0.001 为候选级未做全族 max-stat 校准（in-sample 线索），五窗引擎 A/B 定生死；⑤活动环写点在钱包段，实时两阶段喂食下有既有残差（与 mm_heavy_sell_pressure 同源），回测/实时差异以 A/B 与实盘前向为准。结论：5/5 窗 DROP 负、近期方向负、无右尾误伤、自然阈值、机制可解释且事前可得 → approve_for_ab，为本轮最优先 A/B 候选之一。",
+  "requiredChanges": [],
+  "evidenceChecked": [
+    "proposals/P-20261221-hhr-1.json",
+    "strategy-loop-runs/loop-20261221-0018Z/analysis.json（基线 385 回合/47.53%/ROI 24.84%；perType 全窗+recent；factorScan）",
+    "strategy-loop-runs/loop-20261221-0018Z/audit/audit-0018-w0..w4.jsonl.gz（本地只读逐条复核：exec 385/blocked 5281，逐提案 DROP/KEEP/逐窗/近期/null组/top5/bigWinner/阈值敏感性/sole 反事实）",
+    "plugins/strategy-loop/config.default.json team.gateSimplicity + plugins/strategy-loop/scripts/proposal-store.cjs assessGateSimplicity（逐提案运行）",
+    "audit 复核：HHR tradesNetBuyRatioLongWin<=0 DROP 12/KEEP 70/逐窗/近期 3/4 小赢家 +0.054B/邻域 -10..10 值与 null=0",
+    "findings/pointtype-high_hold_retail.json（候选 P-20261221-hhr-1）",
+    "src/services/FourMemeFactorAggregator.js:7401-7420 净买比计算 / :9958-9960 写点",
+    "src/market-analysis/factor-pre-buy-check.js:454,1178,1204 mm_heavy_sell_pressure 旧键用法（仅其它类型）",
+    "src/market-analysis/point-type-router.js:1194 high_hold_retail.policy.factorCheckArmActivate（14 臂，不含本键）",
+    "docs/交易策略改进与Case台账.md T88/T96/T112/T106/T432（净买比口径与同键历史用法）"
+  ],
+  "reviewedAt": "2026-12-21T00:53:54.645Z"
+}

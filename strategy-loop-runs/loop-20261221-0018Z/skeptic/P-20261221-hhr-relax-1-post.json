@@ -1,0 +1,40 @@
+{
+  "schemaVersion": 1,
+  "agent": "loop-onchain-skeptic",
+  "runId": "loop-20261221-0018Z",
+  "stage": "post_ab",
+  "proposalId": "P-20261221-hhr-relax-1",
+  "verdict": "reject",
+  "flags": [
+    "recent_window_regression",
+    "multiple_testing",
+    "other:overall_roi_regression_-1.70pt",
+    "other:target_type_roi_regression_-5.83pt",
+    "other:target_type_win_rate_regression_-2.07pt",
+    "other:windows_improved_1_of_5_maxDrop_3.27",
+    "other:recent_deltaRoiPt_-0.46_improved_1_of_2_maxDrop_2.53",
+    "other:added_trades_low_quality_42_trades_7.59pct_incremental_roi",
+    "other:recent_target_roi_improved_+2.24pt_but_overall_recent_diluted_-0.46pt",
+    "other:single_token_dependency_SOMA_w0_unverified",
+    "other:static_mean_dilution_19.49_to_15.14_confirmed_by_engine",
+    "other:same_arm_prior_reject_precedent_G-P-20261220-4_different_subclause",
+    "other:graduation_miss_proxy_only"
+  ],
+  "summary": "单变量 A/B 实现干净无误（仅 HIGH_HOLD_PEAK_DRY_MIN_ATH_PCT 100→300，FP147/PT286），但五窗结果明确反向：overall 385→427 回、胜率 47.53→47.78%、ROI 24.84→23.14%（ΔROI -1.70pt，净仅 +0.6379B）、仅 1/5 窗改善（w0 +2.24，w1 -2.53/w2 -0.02/w3 -2.90/w4 -3.27，maxDrop 3.27>3）；recent(w0/w1) ΔROI -0.46pt、improved 1/2、maxDrop 2.53>1.5；目标 high_hold_retail 82→124 回、ROI 24.81→18.98%（-5.83pt）、胜率 56.10→54.03%（-2.07pt），新增 42 笔增量 ROI 仅约 7.59%。满足 reject 的数据反向条件且多项 autoDecision 硬门槛不达标，reject 并建议标为已否决方向。",
+  "factorMeaning": "athVsLaunchPct 是 FA 既有键：历史最高价相对发行价地板（floorLaunchPriceBnb）的涨幅百分比（100=2×发行价，300=4×发行价），买点 fire 帧可得、as-of ≤fire。postPeakLiqPct 为峰后各秒成交额中位 ÷ 峰值秒 ×100（≤8=峰后流动性缩水到峰值 <8%）；relTrades60s 为买点前 60s 可靠成交笔数（≤25=近期交易稀疏）。三者共同构成既有 high_hold_peak_dry 臂。",
+  "changeExplanation": "只把 factor-pre-buy-check.js 的阈值常量 HIGH_HOLD_PEAK_DRY_MIN_ATH_PCT 从 100 改为 300，其余两条件（postPeakLiqPct<=8、relTrades60s<=25）与 policy 不变，FP146→FP147、PT286 不变；净效果是放行 athVsLaunchPct∈[100,300) 且峰后流动性<=8、近 60s 交易<=25 的高点站住票，仍拦 ath>=300% 的冲高枯竭票。",
+  "reasoning": "1) 实现与单变量核对：G3=d8c8e8fe，父提交 e31807e0（PT286/FP146）；git diff 仅 src/market-analysis/factor-pre-buy-check.js 两行（FACTOR_PREBUY_VERSION FP146→FP147 + 常量 100→300），无其它运行时改动；测试 9/0（含 B2b 阈値恰线 300/299.999、259.3 放行/334.8 命中、缺键/null/NaN/Infinity fail-open），PT286/主包/其它臂不变。非目标 6 类型 perPointType 逐位一致（delta 全 0），隔离干净；integrity 四项全 0；top5Miss/bigWinnerMiss/graduationMiss 0（毕业代理）。2) 整体五窗（autoDecision）：ctl 385/183/47.53%/ROI 24.84%/+19.12324B/cost77；treatment 427/204/47.78%/ROI 23.14%/+19.761142B/cost85.4；ΔROI -1.70pt、Δ胜率 +0.25pt、Δ净 +0.637902B、volumeDropPct -10.91%（放量）。逐窗 ROI 差：w0 +2.24、w1 -2.53、w2 -0.02、w3 -2.90、w4 -3.27；improvedWindows=1/5（<4）、maxWindowRoiDropPt=3.27（>3）。recent(w0/w1)：119→134 回、胜率 44.54→46.27%、ROI 16.30→15.84%（-0.46pt）、净 3.878897→4.245764B、improvedWindows=1/2（w0 +2.24、w1 -2.53，<2）、maxWindowRoiDropPt=2.53（>1.5）。门槛：integrity 0、treatment ROI 23.14%≥15、top5/毕业 0、缩量检查（放量）通过，但 delta_roi_positive（负）、windows_improved、recent_windows_improved、recent_no_collapse 四项硬门槛不过，overall 无改善且近期明确反向。3) 目标类型 high_hold_retail 归因：82→124 回（+42）、胜率 56.10→54.03%（-2.07pt）、ROI 24.81→18.98%（-5.83pt）、净额 4.068478→4.70638B（+0.637902B）、成本 16.4→24.8B（+8.4B）；新增 42 笔增量 ROI≈0.637902/8.4=7.59%，远低于对照 24.84% 和 15% 目标，净额增加纯靠放量稀释。目标逐窗 ROI 差：w0 +6.50、w1 -3.71、w2 -1.87、w3 -7.11、w4 -17.19（4/5 窗负，后段窗口严重负）。近期目标 HHR 26→41 回、ROI 6.10→8.34%（+2.24pt）、胜率 53.85→56.10%、净额 +0.366867B、成本 5.2→8.2B（+3.0B，近期增量 ROI≈12.23%）；目标近期自身 ROI 正，但新增 15 笔以低于总体近期的回报进入，反而把整体近期 ROI 从 16.30% 稀释到 15.84%（-0.46pt）。整体 top5 五票与 ctl 相同、top5Pnl 3.472557B 不变、bigWinnerCount 50→52，未见右尾误杀，但放行质量的稀释是明确的。4) 静态 vs 引擎与机制反证：pre_ab 静态 hyp300 释放 51 条/+0.8317B/mean +8.15%、combined mean 由 19.49 稀释到 15.14、w1 -0.095B、ex-top2 token 仅 +0.1419B 且依赖 SOMA/BurnBall；引擎结果确认了稀释与反向：目标实际 ROI -5.83pt、整体 -1.70pt、4/5 窗负、近期 -0.46pt，w0 +2.24pt 无法抵补后段与 w1 退化。5) 历史前案：同一 high_hold_peak_dry 臂在本轮之前已两度因放宽被引擎 A/B 否决——GD-P-1（postPeakLiqPct 8→4）与 G-P-20261220-4（postPeakLiqPct 8→5，overall -1.00pt/recent -0.46pt/HHR +20 笔 ROI -4.06pt，post_ab reject）。本轮改的是不同子句 athVsLaunchPct 100→300，机制假设（100–300% 是高位整理而非冲高枯竭）事前可解释故 pre_ab 放行 A/B，但引擎五窗再次给出相同模式（recent -0.46pt、HHR 放量 ROI -5.83pt、后段窗负），无新证据支持落定；应记录为「high_hold_peak_dry 放宽方向已否决」，不再在没有新机制证据下重提阈值放宽。6) 为什么 reject 而非 revise：实现与提案逐字一致、单变量、无口径/测试错误（不属 revise 可修项）；五窗引擎 A/B 在整体、近期、逐窗、目标类型胜率与 ROI 五个维度均明确不达标，且新增 42 笔交易质量差（增量 ROI 7.59%），按方法论 §3.5.3「总净额升但 ROI/胜率降/靠放量」不采纳、近期窗口优先否决；故 reject 关闭。",
+  "requiredChanges": [],
+  "evidenceChecked": [
+    "strategy-loop-runs/loop-20261221-0018Z/proposals/P-20261221-hhr-relax-1.json（mechanism/factorMeaning/change/staticEvidence/risks/blockedCounterfactual/globalPoolCounterfactual/ab）",
+    "strategy-loop-runs/loop-20261221-0018Z/ab/group-G3.json、g3-ab.json、g3-summary.json、ctl-summary.json、integrity-all.json（overall/windows/recent/perPointType/integrity）",
+    "strategy-loop-runs/loop-20261221-0018Z/skeptic/P-20261221-hhr-relax-1.json（pre_ab 裁决与 w1/SOMA/稀释风险）",
+    "git log/show e31807e0 / d8c8e8fe（父 e31807e0；仅 factor-pre-buy-check.js 常量 100→300 + FP147；PT286 不变）",
+    "git show d8c8e8fe:src/market-analysis/factor-pre-buy-check.js（HIGH_HOLD_PEAK_DRY_MIN_ATH_PCT=300 与 condition line）",
+    "git diff e31807e0 d8c8e8fe -- test/_test_loop0018_base_arms.cjs test/_test_high_hold_gate_arms.cjs（阈值恰线/空档/fail-open 单测）与 team/implement-result-G1-G2-G3.json（G3 单测 9/0、affectedSubset 67/0）",
+    "plugins/strategy-loop/config.default.json autoDecision 门槛与 plugins/strategy-loop/scripts/decide.cjs（hardRejectNames）",
+    "strategy-loop-runs/loop-20261220-1355Z/proposals/G-P-20261220-4.json 与 docs/strategy-loop-backlog.md（同臂放宽前案 reject 记录，不同子句）",
+    "增量 ROI 复算：overall Δpnl +0.637902B / Δcost +8.4B = 7.59%；recent Δpnl +0.366867B / Δcost +3.0B = 12.23%；目标逐窗 ROI 差 w0 +6.50/w1 -3.71/w2 -1.87/w3 -7.11/w4 -17.19"
+  ],
+  "reviewedAt": "2026-12-21T01:56:11Z"
+}

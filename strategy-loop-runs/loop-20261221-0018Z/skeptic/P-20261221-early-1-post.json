@@ -1,0 +1,36 @@
+{
+  "schemaVersion": 1,
+  "agent": "loop-onchain-skeptic",
+  "runId": "loop-20261221-0018Z",
+  "stage": "post_ab",
+  "proposalId": "P-20261221-early-1",
+  "verdict": "approve_land",
+  "flags": [
+    "thin_sample",
+    "recent_thin_sample",
+    "multiple_testing",
+    "threshold_cliff",
+    "near_big_winner",
+    "other:null_failopen_group_recent_weak",
+    "other:combo_spillover_opportunity_cost_unallocated_-0.0459B",
+    "other:target_recent_win_rate_still_low_26.09pct",
+    "other:graduation_miss_proxy_only"
+  ],
+  "summary": "G1 combo 五窗 A/B 通过 autoDecision 全部门槛（整体 385→348 回、胜率 47.53→49.43%、ROI 24.84→28.86%/+4.02pt、净 +0.9642B、缩量 9.61%、5/5 窗改善、recent +3.61pt 2/2、top5/big/毕业 0、完整性四项全 0）；P-early-1 目标 mm_early_confirm 归因清晰：104→90 回、胜率 42.31→45.56%、ROI 24.56→30.85%（+6.29pt）、净 +0.4442B、近期 ROI -0.12→3.54%（+3.66pt）且 w0/w1 均改善，非目标仅 high_momentum w2 多 1 笔 -0.0459B。实现仅激活 1 条原子显式臂，单测通过、无前视/无夹带，approve_land；保留阈值悬崖 56.8 vs 汤圆 56.59、近期胜率仍低与 spillover 归因未定位等观察 flags。",
+  "factorMeaning": "postPeakLiqPct 是 FA 既有键：自首笔 tick 起逐秒统计成交额（买+卖 BNB，只累计首 600 秒），取峰值秒之后所有有成交秒的成交额中位数 ÷ 峰值秒成交额 ×100。高值表示启动峰不突出、后续各活跃秒仍维持峰值相当比例（逐秒均匀流量）；低值表示峰后迅速枯竭。买点 fire 帧已可计算、as-of 无前视；null=峰值后尚无成交秒，表示流动性集中在当前买点秒，属好形状，故 arm 对 null/非有限数 fail-open 不拦。",
+  "changeExplanation": "在 base-arms 已定义但未激活的显式激活臂中，仅把 mm_early_post_peak_liq_high（单条件 postPeakLiqPct >= 56.8，null/非有限数 fail-open）追加到 mm_early_confirm.policy.factorCheckArmActivate 末位；触发判据/主包/卖侧/其它类型零改动，零新 FA 键；拦住无主导启动峰、逐秒均匀成交的早买票，放过有主导峰或峰值就在当下的票。",
+  "reasoning": "1) 实现与单变量核对：对照为 base-arms e31807e0（PT286/FP146，新增 4 条显式激活臂但均未进任何 policy；单测 A2 断言未激活；五窗结果 385 回/47.53%/ROI 24.84%/+19.12324B 与旧基线 PT286/FP144 逐位一致）。处理臂 G1=1ba5eb4f 是 e31807e0 的直接子提交；git diff 显示运行时代码仅改 src/market-analysis/point-type-router.js（PT286→PT287，且仅向 mm_early_confirm/high_hold_retail/market_maker_regular_pit 三个 policy 各末位追加 1 条新臂）与 scripts/mm-early-study/ab-definition-confirm.cjs（研究脚本清单同步，无运行时影响）；FP146 不变、臂实现与单测已在 base-arms 提交。test/_test_loop0018_base_arms.cjs 10/0，覆盖条件恰线 56.8/56.79、null/NaN/Infinity/缺键 fail-open、门行三元组与拆臂放行。未发现夹带其它策略改动。2) 完整性与对照：ctl/group-G1 的 integrity errorCount/writeFailCount/gateExceptionCount/buySignalUnmatched 全 0；top5Miss/bigWinnerMiss/graduationMiss 全 0（graduationMiss 为代理值）；g1 与 ctl 的 top5 五票逐票相同、bigWinnerCount 均 50。3) combo 整体与 autoDecision：ctl 385 回/47.53%/ROI 24.84%/+19.12324B/cost 77；G1 348 回/49.43%/ROI 28.86%/+20.087487B/cost 69.6；ΔROI +4.02pt≥1、treatment ROI 28.86%≥15、Δ胜率 +1.90pt≥0、改善窗 5/5≥4、maxWindowRoiDropPt 0≤3、recent(w0/w1) 119→106 回/44.54→45.28%/ROI 16.30→19.91%（+3.61pt）、improved 2/2、maxRecentDrop 0≤1.5、缩量 9.61%≤50、top5/big/毕业 0、完整性 0——所有自动决策门槛通过。逐窗整体 ROI 差：w0 +2.85 / w1 +2.86 / w2 +0.65 / w3 +8.17 / w4 +3.98。4) 目标类型独立归因：mm_early_confirm 104→90 回（-14）、胜率 42.31→45.56%（+3.25pt）、ROI 24.56→30.85%（+6.29pt）、净额 5.108083→5.552264B（+0.444181B）；近期 27→23 回、胜率 25.93→26.09%、ROI -0.12→3.54%（+3.66pt）、净额 -0.006725→0.162833B（+0.169558B）；目标逐窗 ROI 差 w0 +3.29 / w1 +3.15 / w2 -0.26 / w3 +9.56 / w4 +6.73（4/5 窗改善，最大回落 0.26pt≤1.5；近期 2/2 改善）。机制与结果一致：拦截了无主导启动峰的均匀流量票，保留汤圆等大赢家（top5/big 0）。5) 非目标类型与 spillover：mm_early_organic_momentum（120 回）、market_maker_late_pit（12 回）、market_maker_rhythm_pit（7 回）五窗逐位一致；high_momentum_cool_turnover 30→31 回（w2 仅此窗变化：24.03→19.76%，-4.27pt），净额 -0.045921B、单笔增量约 -22.96% ROI。三项净额增量 +0.444181+0.293592+0.272395-0.045921=+0.964247B，与整体 Δ净额逐位对账；回合增量 -14-12-12+1=-37，同样对账。该 1 笔为跨类型再成交 spillover（被目标臂拦截后同票在 high_momentum 再成交）；文件级无法定位具体归属哪一条臂，但即便把 -0.045921B 全部计入 early-1 机会成本，early 净额仍 +0.398B、combo w2 仍 +0.65pt，且不改变 5/5 窗方向；逐类型归因足以支持落定，无需拆分复验。建议在台账注明 spillover 归属以监控，不阻断。6) 风险与反证：阈值 56.8 距汤圆 56.59 仅 0.21，边界敏感，本轮未测邻域阈值（仅验证 56.8），若后续样本贴线需重评；静态 DROP n=14、近期 4 回合，近期目标胜率 26.09% 仍低（但 ROI 由负转正且两窗均改善）；null fail-open 组近期 6 回 0 胜 -11.31%，但引擎 keep 近期整体 +3.54% 优于基线 -0.12%；置换 p=0.01 为候选级、未做全族校准（in-sample 线索），A/B 五窗已给出 L3 证据。7) 结论：单变量实现正确、完整性干净、combo 全门槛通过、目标类型 ROI/净额/胜率/近期/逐窗均正向且无误伤右尾，机制与 kill 方向一致；按 2026-12-20 审查哲学，薄样本/阈值悬崖作 flags 与上线观察项，不构成否决。判 approve_land；上线观察阈值邻域（56~60）与汤圆型票是否被误拦。",
+  "requiredChanges": [],
+  "evidenceChecked": [
+    "strategy-loop-runs/loop-20261221-0018Z/proposals/P-20261221-early-1.json（mechanism/factorMeaning/change/staticEvidence/risks/ab）",
+    "strategy-loop-runs/loop-20261221-0018Z/ab/group-G1.json 与 g1-ab.json 的 overall/windows/recent/perPointType/integrity/top5Miss/bigWinnerMiss/graduationMiss",
+    "strategy-loop-runs/loop-20261221-0018Z/ab/ctl-summary.json、g1-summary.json、exp-mapping.json、integrity-all.json、baseline-run.json、lead/status.json（ctl 与旧基线 PT286/FP144 逐位对账）",
+    "strategy-loop-runs/loop-20261221-0018Z/skeptic/P-20261221-early-1.json（pre_ab 裁决与风险清单）",
+    "git log/show e31807e0 / 1ba5eb4f（父提交 e31807e0；处理臂仅 point-type-router.js + 研究脚本改动；PT287/FP146）",
+    "git show e31807e0:src/market-analysis/factor-pre-buy-check.js（armHighHoldNetBuyNegative/armMmEarlyPostPeakLiqHigh/armMmEarlyMicroBundleSingle/armMmRegEffectiveBuyersThin 实现与 fail-open 语义）",
+    "git diff e31807e0 1ba5eb4f -- test/_test_loop0018_base_arms.cjs（G1 激活面/独立拆臂/门行三元组断言）与 team/implement-result-G1-G2-G3.json（单测 10/0、相关测试全绿）",
+    "plugins/strategy-loop/config.default.json autoDecision 门槛与 plugins/strategy-loop/scripts/decide.cjs",
+    "逐类型净额与回合增量对账：mm_early_confirm +0.444181B / high_hold_retail +0.293592B / market_maker_regular_pit +0.272395B / high_momentum_cool_turnover -0.045921B = +0.964247B"
+  ],
+  "reviewedAt": "2026-12-21T01:56:11Z"
+}

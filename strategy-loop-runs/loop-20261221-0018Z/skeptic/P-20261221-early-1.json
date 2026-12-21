@@ -1,0 +1,34 @@
+{
+  "schemaVersion": 1,
+  "agent": "loop-onchain-skeptic",
+  "runId": "loop-20261221-0018Z",
+  "stage": "pre_ab",
+  "proposalId": "P-20261221-early-1",
+  "verdict": "approve_for_ab",
+  "flags": [
+    "thin_sample",
+    "recent_thin_sample",
+    "multiple_testing",
+    "threshold_cliff",
+    "near_big_winner",
+    "tail_risk",
+    "other:null_failopen_group_recent_weak"
+  ],
+  "summary": "机制可解释且 fire 帧既有键可得（启动峰不突出、逐秒成交均匀摊开=成对钱包/多地址持续均匀派发的假活跃；postPeakLiqPct 高侧拒）；audit 复核 DROP 14 回合 21.43%/-15.86%/-0.444B、4/5 窗 DROP 负、近期 4 回合 -21.19%、top5/big 0、中间带与 null 组全窗均正；允许五窗 A/B。风险：阈值 56.8 距大赢家汤圆(56.59)仅 0.21、近期 DROP 仅 4 回合、null fail-open 近期 6 回合 0 胜 -11.31%、置换未全族校准——均作 A/B 观察项。",
+  "factorMeaning": "postPeakLiqPct（峰后流动性比 %，FA 既有键，T315 续七）：自首笔 tick 起逐秒统计成交额（买+卖 BNB，只累计首 600 秒），取峰值秒之后所有有成交秒的成交额中位数 ÷ 峰值秒成交额 ×100。写入点=FA _buildFactorMap 现算（_secVol 价格段逐秒累计，不依赖 sender），fire 帧 as-of 可得、无前视。高值=启动最大一波并不突出、后续各秒仍维持峰值相当比例（均匀持续成交）；低值=峰值后迅速枯竭；null=峰值秒之后尚无任何成交秒（峰值就在当前买点秒，属好形状）→ 臂内 typeof number && isFinite 守卫、null/非有限数 fail-open 不命中。",
+  "changeExplanation": "新增显式激活臂 mm_early_post_peak_liq_high（单条件原子门：postPeakLiqPct >= 56.8 → 拒；null/非有限数 fail-open 不命中），仅在 mm_early_confirm.policy.factorCheckArmActivate 末位追加；触发判据/主包 P29/卖侧/其它类型零改动；零新 FA 键；配单测（恰线 56.8 命中、null fail-open、仅早买激活）并 bump FP/PT。拦掉「启动无主导峰、逐秒均匀高成交」的早买票，放过有主导启动峰/峰后枯竭（含既有 mm_post_peak_dry<16）或 null（峰值就在当下）的票。",
+  "reasoning": "支持证据（audit 本地复核逐位吻合提案 staticEvidence）：mm_early_confirm 基线 104 回合 42.31%/ROI 24.56%，近期(w0+w1) 27 回合 25.93%/ROI -0.12%；postPeakLiqPct>=56.8 DROP 14 回合 21.43%/-15.86%/-0.444181B（t1Drop 13 回合 -15.71%；t2Drop 1 回合 -17.92%），5 个窗中 w0 -19.10% / w1 -27.48% / w3 -12.97% / w4 -28.61% 为负（w2 仅 2 回合 +6.69%）；近期 DROP 4 回合 25%/-21.19%/-0.169558B；KEEP_nonNull 72 回合 43.06%/+30.05%/+4.32791B，nullGroup 18 回合 55.56%/+34.01%/+1.224351B（中间带 [16,56.8) 与 null 均正，未压扁中间段）；top5Drop=0、bigWinnerDrop=0。机制与因子口径逐字一致：均匀流量/成对钱包派发母题与 matched-wallet 指标方向一致，且 null=峰值就在当下为正收益，fail-open 方向安全。门控简单性：assessGateSimplicity 结果 ok（conditionCount=1/orCount=1，原子单因子单阈值，无 OR 复合）。风险披露（不自动否决，按 2026-12-20 用户裁定进入 A/B 验证并作 post_ab 观察项）：①阈值悬崖——audit 排序显示 56.59（汤圆 pnl +0.469）就在线下 0.21；把线降到 56.59 时 DROP n=15/ROI 翻正 +0.83%，说明下沿极脆；提案备选 57.72 复核为 DROP 12/16.67%/-15.41%/-0.370B（仍非天然空档：56.8/57.05/57.72/58.65 连续）；60 线 DROP 10/-17.21%，50 线 DROP 22/ROI +0.07%；建议 A/B 重点看汤圆与 56~60 邻域，若通过可在 post_ab 评估上移门槛留余量；②近期 DROP 仅 4 回合（1 小赢 ZSHEEP +2.15%），近期结论受少数票影响；③null fail-open 组全窗 +34.01% 但近期 6 回合 0 胜 -11.31%，近期 keep 含 null 后 23 回合 +3.54%（仍优于基线 -0.12%）；④analysis candidate permutationP=0.01 为单候选 300 次未做全族 max-stat 校准（T427 教训），明确为 in-sample 线索，必须引擎五窗 A/B 定生死；⑤与既有 mm_post_peak_dry(<16) 同键两侧截断，激活后门行会出现两条同键臂，实现须保持旧臂不动、可分别开关。结论：机制可解释、事前可得、非前视/非观察键、近期方向负且无右尾误伤，依用户审查哲学 approve_for_ab，先 A/B 再按反证取舍。",
+  "requiredChanges": [],
+  "evidenceChecked": [
+    "proposals/P-20261221-early-1.json",
+    "strategy-loop-runs/loop-20261221-0018Z/analysis.json（基线 385 回合/47.53%/ROI 24.84%；perType 全窗+recent；factorScan）",
+    "strategy-loop-runs/loop-20261221-0018Z/audit/audit-0018-w0..w4.jsonl.gz（本地只读逐条复核：exec 385/blocked 5281，逐提案 DROP/KEEP/逐窗/近期/null组/top5/bigWinner/阈值敏感性/sole 反事实）",
+    "plugins/strategy-loop/config.default.json team.gateSimplicity + plugins/strategy-loop/scripts/proposal-store.cjs assessGateSimplicity（逐提案运行）",
+    "audit 复核：early postPeakLiqPct 分布/null=18/阈值 50/55/56.59/56.8/57.72/60/65/67.4 敏感性；top10 赢家（汤圆 56.59）",
+    "findings/pointtype-mm_early_confirm.json（A1-early-1 / PF-early-099 / ledgerChecks T402）",
+    "src/services/FourMemeFactorAggregator.js:695-717 postPeakLiqPctOf / :10225 写点",
+    "src/market-analysis/factor-pre-buy-check.js:844-862 armMmPostPeakDry / :2419 类别映射",
+    "src/market-analysis/point-type-router.js mm_early_confirm.policy.factorCheckArmActivate（PT286）"
+  ],
+  "reviewedAt": "2026-12-21T00:53:54.645Z"
+}

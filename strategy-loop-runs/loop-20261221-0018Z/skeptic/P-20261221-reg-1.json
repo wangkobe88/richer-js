@@ -1,0 +1,37 @@
+{
+  "schemaVersion": 1,
+  "agent": "loop-onchain-skeptic",
+  "runId": "loop-20261221-0018Z",
+  "stage": "pre_ab",
+  "proposalId": "P-20261221-reg-1",
+  "verdict": "approve_for_ab",
+  "flags": [
+    "thin_sample",
+    "recent_thin_sample",
+    "multiple_testing",
+    "threshold_cliff",
+    "near_big_winner",
+    "right_tail_dependence",
+    "volume_drop",
+    "collinearity",
+    "other:cross_type_opposite_T405_rhythm_keep_ge_24.7",
+    "other:recent_keep_only_2_rounds"
+  ],
+  "summary": "机制可解释（开盘90s单一同块首买簇主导早期买盘→后续缺独立接盘方；launchBundleClusterSharePct 为 FA 既有键、fire 帧可得/出窗冻结）；audit 复核 DROP 18/30 回合 33.33%/-9.61%/-0.346B、无 top5/bigWinner 误伤、近期 10/12 回合 -12.30% 但 keep 仅 2 回合(+112.19%，靠 BOME/Repeat 右尾)；允许 A/B，但缩量 60%/近期 83.3%、阈值 25.2 距大赢家 币安火种 24.7 仅 0.5（24.7→24.8 DROP ROI 由 +0.20% 翻 -9.61%）、w0 无 keep、T405 强势做市同类键 keep≥24.7 正向（跨类型反向证据）、与 launchEqualClusterBnb/mm_thin_main_blocks 部分共线，均为 A/B 重点观察项。",
+  "factorMeaning": "launchBundleClusterSharePct（FA 既有键，出生窗 launch* 族）：出生窗（首 tick 起 90s，launchBundleWinMs）内「同 block 首买簇」中 BNB 最大簇的买入额 ÷ 出生窗总买入 BNB ×100（分母含非首买/null wallet 行；无簇=0 有证据零值；FA 现算基于当前 tick 状态，出窗后冻结，fire 帧 as-of 可得、无前视）。高值=开盘前 90 秒买盘由单一同块捆绑簇主导；低值=早期买盘分散。普通做市币触发条件本身要求 launchBundleClusterSharePct<=40（PT125/PT127）。",
+  "changeExplanation": "仅在 market_maker_regular_pit.policy.factorCheckArmActivate 末位追加显式激活臂 mm_reg_launch_bundle_cluster_dom（单因子单阈值比较器 >= 25.2 → 拒；键缺失/非有限数 fail-open），不进常规臂链、不改主包 P26 触发条件（仍保留 lbc<=40）、不改类型判据、其它类型零改动、零新 FA 键；配单测（恰线 25.2/缺键 fail-open/仅 regular 激活/门行三元组/与触发层 <=40 不冲突）并 bump FP/PT。拦「首买簇占比 ≥25.2%」的普通做市币买点，放过 <25.2% 的分散票。",
+  "reasoning": "支持证据（audit 复核逐位吻合）：market_maker_regular_pit 基线 30 回合 40.00%/ROI 27.16%，近期 12 回合 41.67%/8.45%；lbc>=25.2 DROP 18 回合 33.33%/-9.61%/-0.345842B，KEEP 12 回合 50.00%/+82.31%/+1.975473B（Δkeep-drop 55.15pt / vs 基线 +55.15pt）；逐窗 DROP ROI w0 -5.61%(5) / w1 -18.99%(5) / w2 +12.16%(1) / w3 -17.90%(5) / w4 +13.70%(2)（3/5 窗负，w2/w4 小样本翻正）；近期 w0+w1 DROP 10 回合 30%/-12.30%/-0.245922B、KEEP 2 回合 100%/+112.19%（BOME w1 +0.379、Repeat w1 +0.070）；top5Drop=0、bigWinnerDrop=0（keep 名单含 FLAPPY +0.519、我羊你啊 +0.447、中式英语 +0.409、BOME +0.379、币安火种 +0.354）；缩量 60.0% 全窗 / 83.3% 近期。口径核对：launchBundleClusterSharePct 为出生窗首买簇占比，属性为纯买前/出窗冻结结构，无前视/无市场截面观察键。门控简单性：assessGateSimplicity 结果 ok（conditionCount=1 单因子单阈值；proposal change.direction 写 tighten、type gate_arm，均为有效枚举）。风险披露（重）：①阈值悬崖/贴大赢家——audit 排序显示大赢家 币安火种 24.7(+0.354)、BOME 24.5(+0.379) 就在线下：阈值 24.7 时 DROP n=19/ROI +0.20%，24.8→25.2 时 DROP n=18/ROI -9.61%；当前 25.2 保护了大赢家但下沿仅 0.5 距离，且 25.2 恰为 DROP 最小值 万物上链(25.2,-0.046)（阈值应落 (24.7,25.2] 空档，提案取上沿 25.2）；25.2~33.9 区间 DROP ROI 均负（26 -10.40/27 -11.37/28 -10.20/30 -12.51），方向平台尚稳；②右尾依赖/缩量——近期 KEEP 仅 2 回合且均 w1 赢家、w0 5 回合全被拦（w0 基线 -5.61% 等于 DROP ROI -5.61%，无 keep），缩量 60%/近期 83.3% 属大幅裁剪，须在 A/B 评估召回损失与新增坏票；③跨类型反向证据——T405 续二强势做市 rhythm_pit 67 回合扫描显示 keep≥24.7 为正向桶（18 回合 50%/ROI 25.06%，Δ+17.25pt），虽类型不同不能外推，但提示该键高侧未必普适负；T427 early_confirm 亦记录 [23.8,27.3] 窄区间非单调（不同类型）；④共线——与 backlog launchEqualClusterBnb>=0.2296 重叠 8/11、与现有 mm_thin_main_blocks(最早两波≥8钱包且每钱包≤0.17B) 6/18、与 bundleClusterSharePct 属同族不同窗；⑤候选置换 p=0.01 为 analysis 候选级 300 次未做全族 max-stat 校准（in-sample 线索），必须五窗引擎 A/B 定生死；⑥固定小样本（总 30 回合）下 DROP 18 回合 6 胜, 误伤小赢 ENERGY +0.058/Labubu +0.022 等。结论：机制可解释、事前可得、非前视/观察键、无大赢家误伤、全窗方向为正，按 2026-12-20 审查哲学不因缩量/右尾/薄样本否决，approve_for_ab；但结合缩量与阈值贴线，本轮常规做市币收紧优先建议 reg-4（缩量 40%、近期 keep 6 回合更分散），reg-1 作为高收益备选（两者重叠 10/12，不可同轮同时上；若 reg-1 单独上需重点核 w0/w1 真实出场与 BOME/Repeat 存活）。",
+  "requiredChanges": [],
+  "evidenceChecked": [
+    "proposals/P-20261221-reg-1.json",
+    "strategy-loop-runs/loop-20261221-0018Z/analysis.json（基线 385 回合/47.53%/ROI 24.84%；perType 全窗+recent；factorScan）",
+    "strategy-loop-runs/loop-20261221-0018Z/audit/audit-0018-w0..w4.jsonl.gz（本地只读逐条复核：exec 385/blocked 5281，逐提案 DROP/KEEP/逐窗/近期/null组/top5/bigWinner/阈值敏感性/sole 反事实）",
+    "plugins/strategy-loop/config.default.json team.gateSimplicity + plugins/strategy-loop/scripts/proposal-store.cjs assessGateSimplicity（逐提案运行）",
+    "audit 复核：regular launchBundleClusterSharePct 30 回合完整排序、阈值 20/23/24.5/24.7/24.8/25.2/25.5/26/27/28/29/30/33 敏感性、keep 名单含 5 个大赢家、DROP 名单、与 reg-4 重叠 10/12",
+    "findings/pointtype-market_maker_regular_pit.json（mm_reg_launch_bundle_cluster_dom）",
+    "src/services/FourMemeFactorAggregator.js:7770-7810 launchBundleClusterSharePct 口径 / :8035-8046 计算/冻结 / :10219 写点",
+    "src/market-analysis/point-type-router.js 普通做市币判据（launchBundleClusterSharePct <= 40）与 policy.factorCheckArmActivate（24 臂）",
+    "docs/交易策略改进与Case台账.md T405 续二（12380 行 rhythm keep≥24.7）、T427（13113 行 early 窄区间）、PT125/PT127（5058-5076 行条件立法）"
+  ],
+  "reviewedAt": "2026-12-21T00:53:54.645Z"
+}

@@ -1,0 +1,1686 @@
+{
+  "id": "P-20261221-reg-relax-2",
+  "source": "factor_filter",
+  "type": "gate_arm",
+  "track": "existing_pointtype_injury_relax",
+  "subflow": "injury_relax",
+  "direction": "exempt",
+  "status": "skeptic_rejected",
+  "targetType": "market_maker_regular_pit",
+  "title": "普通做市币门臂 mm_reg_act15s_overheated 增加豁免分支：maxBlockBuyBnb <= 0.96 放行",
+  "targetGateArm": "mm_reg_act15s_overheated",
+  "currentThreshold": "actTotalBnb15s >= 3.9668898916079063",
+  "proposedThresholdOrAction": "豁免分支：arm 仅在 actTotalBnb15s >= 3.9668898916079063 AND maxBlockBuyBnb > 0.96 时拦（maxBlockBuyBnb <= 0.96 B 豁免；键缺失/非有限数不豁免，保持现行拦截）",
+  "soleBlockedSignals": 21,
+  "multiBlockedSignals": 1734,
+  "releasedSignals": 8,
+  "blockedCounterfactual": {
+    "note": "本臂 blocked 1755（sole 21 / primary 28 / multi 1734）；multi 1734 被其它臂共拦，单臂动作放行 0。豁免分支放行集合 = sole 中 maxBlockBuyBnb<=0.96 的 8 条；整臂移除放行 21 条均值 -13.79%、ex-top1 -21.99%（remove_gate 反证）。",
+    "armBlockedTotal": 1755,
+    "armSole": 21,
+    "armPrimary": 28,
+    "armMulti": 1734,
+    "armBlockedStats": {
+      "n": 1755,
+      "with_oc": 1755,
+      "mean": -5.056,
+      "median": -41.629,
+      "winRatePct": 23.82,
+      "sum": -8872.513,
+      "pos": 418,
+      "neg": 1337,
+      "loserSharePct": 76.18,
+      "ret300Mean": -5.056,
+      "ret600Mean": -6.588,
+      "max600Gte100": 405,
+      "min600Mean": -43.785,
+      "min600P10": -47.969,
+      "ret300LeNeg20": 1194,
+      "ret300Ge100": 153,
+      "uniqueTokens": 779
+    },
+    "releasedFromExemptBranch": {
+      "n": 8,
+      "uniqueTokens": 8,
+      "ret300Mean": 24.2722,
+      "ret300Median": 25.2995,
+      "ret300Sum": 194.178,
+      "ret600Mean": -16.0444,
+      "winRatePct": 62.5,
+      "posCount": 5,
+      "negCount": 3,
+      "loserSharePct": 37.5,
+      "leNeg20Count": 3,
+      "max600Gte100Count": 3,
+      "min600Mean": -31.1761,
+      "min600Worst": -64.137,
+      "windows": {
+        "w0": {
+          "n": 1,
+          "ret300Mean": -20.035,
+          "winRatePct": 0
+        },
+        "w1": {
+          "n": 1,
+          "ret300Mean": 150.05,
+          "winRatePct": 100
+        },
+        "w2": {
+          "n": 2,
+          "ret300Mean": 4.0695,
+          "winRatePct": 50
+        },
+        "w3": {
+          "n": 2,
+          "ret300Mean": 25.2995,
+          "winRatePct": 100
+        },
+        "w4": {
+          "n": 2,
+          "ret300Mean": 2.7125,
+          "winRatePct": 50
+        }
+      },
+      "recentN": 2,
+      "recentRet300Mean": 65.0075,
+      "recentWinRatePct": 50,
+      "topTokens": [
+        {
+          "w": "w1",
+          "token": "0xd31cab3fb0fcad5d0bcaf5573b84377caf8a7777",
+          "sym": "无用",
+          "at": "2026-12-18T08:20:28",
+          "ret300": 150.05,
+          "max600": 198.44,
+          "min600": 0
+        },
+        {
+          "w": "w4",
+          "token": "0xd6d846939d1388f6e59f114a72897d30c0b47777",
+          "sym": "Lee",
+          "at": "2026-12-11T11:39:20",
+          "ret300": 69.562,
+          "max600": 75.798,
+          "min600": -27.405
+        },
+        {
+          "w": "w2",
+          "token": "0x35b2dbf77ff65e1cf1f0c76746fbd2d8993d7777",
+          "sym": "羴",
+          "at": "2026-12-15T13:17:40",
+          "ret300": 61.17,
+          "max600": 114.395,
+          "min600": -12.779
+        },
+        {
+          "w": "w3",
+          "token": "0x37c5a40b5361fe4bc0decb76388f286e5e197777",
+          "sym": "咩咩",
+          "at": "2026-12-14T11:40:29",
+          "ret300": 29.02,
+          "max600": 191.324,
+          "min600": -17.325
+        },
+        {
+          "w": "w3",
+          "token": "0xd3f552e09156a05150083d0fd1ae2c7c79677777",
+          "sym": "小北",
+          "at": "2026-12-14T08:34:13",
+          "ret300": 21.579,
+          "max600": 56.573,
+          "min600": -33.347
+        },
+        {
+          "w": "w0",
+          "token": "0x015fba2bea41d2acff0727e0dc02664b3a857777",
+          "sym": "脏大橘",
+          "at": "2026-12-20T15:32:19",
+          "ret300": -20.035,
+          "max600": 19.131,
+          "min600": -40.175
+        },
+        {
+          "w": "w2",
+          "token": "0x376e66def018365a747341f4024711b6fed4ffff",
+          "sym": "ONE",
+          "at": "2026-12-16T14:29:35",
+          "ret300": -53.031,
+          "max600": 99.881,
+          "min600": -54.241
+        },
+        {
+          "w": "w4",
+          "token": "0xf828899f5d5791920fff78012cdea58bc3fd7777",
+          "sym": "bLIGHTNING",
+          "at": "2026-12-12T09:17:23",
+          "ret300": -64.137,
+          "max600": 12.127,
+          "min600": -64.137
+        }
+      ]
+    },
+    "releasedTokens": [
+      {
+        "token": "0x015fba2bea41d2acff0727e0dc02664b3a857777",
+        "sym": "脏大橘",
+        "window": "w0",
+        "at": "2026-12-20T15:32:19",
+        "ret300": -20.035,
+        "ret600": -40.109,
+        "max600": 19.131,
+        "min600": -40.175,
+        "leg": "buy_1_26"
+      },
+      {
+        "token": "0xd31cab3fb0fcad5d0bcaf5573b84377caf8a7777",
+        "sym": "无用",
+        "window": "w1",
+        "at": "2026-12-18T08:20:28",
+        "ret300": 150.05,
+        "ret600": 27.921,
+        "max600": 198.44,
+        "min600": 0,
+        "leg": "buy_1_26"
+      },
+      {
+        "token": "0x376e66def018365a747341f4024711b6fed4ffff",
+        "sym": "ONE",
+        "window": "w2",
+        "at": "2026-12-16T14:29:35",
+        "ret300": -53.031,
+        "ret600": -51.218,
+        "max600": 99.881,
+        "min600": -54.241,
+        "leg": "buy_1_26"
+      },
+      {
+        "token": "0x35b2dbf77ff65e1cf1f0c76746fbd2d8993d7777",
+        "sym": "羴",
+        "window": "w2",
+        "at": "2026-12-15T13:17:40",
+        "ret300": 61.17,
+        "ret600": 19.073,
+        "max600": 114.395,
+        "min600": -12.779,
+        "leg": "buy_1_26"
+      },
+      {
+        "token": "0x37c5a40b5361fe4bc0decb76388f286e5e197777",
+        "sym": "咩咩",
+        "window": "w3",
+        "at": "2026-12-14T11:40:29",
+        "ret300": 29.02,
+        "ret600": 19.764,
+        "max600": 191.324,
+        "min600": -17.325,
+        "leg": "buy_1_26"
+      },
+      {
+        "token": "0xd3f552e09156a05150083d0fd1ae2c7c79677777",
+        "sym": "小北",
+        "window": "w3",
+        "at": "2026-12-14T08:34:13",
+        "ret300": 21.579,
+        "ret600": -12.244,
+        "max600": 56.573,
+        "min600": -33.347,
+        "leg": "buy_1_26"
+      },
+      {
+        "token": "0xf828899f5d5791920fff78012cdea58bc3fd7777",
+        "sym": "bLIGHTNING",
+        "window": "w4",
+        "at": "2026-12-12T09:17:23",
+        "ret300": -64.137,
+        "ret600": -64.137,
+        "max600": 12.127,
+        "min600": -64.137,
+        "leg": "buy_1_26"
+      },
+      {
+        "token": "0xd6d846939d1388f6e59f114a72897d30c0b47777",
+        "sym": "Lee",
+        "window": "w4",
+        "at": "2026-12-11T11:39:20",
+        "ret300": 69.562,
+        "ret600": -27.405,
+        "max600": 75.798,
+        "min600": -27.405,
+        "leg": "buy_1_26"
+      }
+    ],
+    "exTop1ByRet300": {
+      "excluded": [
+        {
+          "token": "0xd31cab3fb0fcad5d0bcaf5573b84377caf8a7777",
+          "ret300": 150.05
+        }
+      ],
+      "kept": {
+        "n": 7,
+        "uniqueTokens": 7,
+        "ret300Mean": 6.304,
+        "ret300Median": 21.579,
+        "ret300Sum": 44.128,
+        "ret600Mean": -22.3251,
+        "winRatePct": 57.14,
+        "posCount": 4,
+        "negCount": 3,
+        "loserSharePct": 42.86,
+        "leNeg20Count": 3,
+        "max600Gte100Count": 2,
+        "min600Mean": -35.6299,
+        "min600Worst": -64.137,
+        "windows": {
+          "w0": {
+            "n": 1,
+            "ret300Mean": -20.035,
+            "winRatePct": 0
+          },
+          "w1": {
+            "n": 0,
+            "ret300Mean": null,
+            "winRatePct": null
+          },
+          "w2": {
+            "n": 2,
+            "ret300Mean": 4.0695,
+            "winRatePct": 50
+          },
+          "w3": {
+            "n": 2,
+            "ret300Mean": 25.2995,
+            "winRatePct": 100
+          },
+          "w4": {
+            "n": 2,
+            "ret300Mean": 2.7125,
+            "winRatePct": 50
+          }
+        },
+        "recentN": 1,
+        "recentRet300Mean": -20.035,
+        "recentWinRatePct": 0,
+        "topTokens": [
+          {
+            "w": "w4",
+            "token": "0xd6d846939d1388f6e59f114a72897d30c0b47777",
+            "sym": "Lee",
+            "at": "2026-12-11T11:39:20",
+            "ret300": 69.562,
+            "max600": 75.798,
+            "min600": -27.405
+          },
+          {
+            "w": "w2",
+            "token": "0x35b2dbf77ff65e1cf1f0c76746fbd2d8993d7777",
+            "sym": "羴",
+            "at": "2026-12-15T13:17:40",
+            "ret300": 61.17,
+            "max600": 114.395,
+            "min600": -12.779
+          },
+          {
+            "w": "w3",
+            "token": "0x37c5a40b5361fe4bc0decb76388f286e5e197777",
+            "sym": "咩咩",
+            "at": "2026-12-14T11:40:29",
+            "ret300": 29.02,
+            "max600": 191.324,
+            "min600": -17.325
+          },
+          {
+            "w": "w3",
+            "token": "0xd3f552e09156a05150083d0fd1ae2c7c79677777",
+            "sym": "小北",
+            "at": "2026-12-14T08:34:13",
+            "ret300": 21.579,
+            "max600": 56.573,
+            "min600": -33.347
+          },
+          {
+            "w": "w0",
+            "token": "0x015fba2bea41d2acff0727e0dc02664b3a857777",
+            "sym": "脏大橘",
+            "at": "2026-12-20T15:32:19",
+            "ret300": -20.035,
+            "max600": 19.131,
+            "min600": -40.175
+          },
+          {
+            "w": "w2",
+            "token": "0x376e66def018365a747341f4024711b6fed4ffff",
+            "sym": "ONE",
+            "at": "2026-12-16T14:29:35",
+            "ret300": -53.031,
+            "max600": 99.881,
+            "min600": -54.241
+          },
+          {
+            "w": "w4",
+            "token": "0xf828899f5d5791920fff78012cdea58bc3fd7777",
+            "sym": "bLIGHTNING",
+            "at": "2026-12-12T09:17:23",
+            "ret300": -64.137,
+            "max600": 12.127,
+            "min600": -64.137
+          }
+        ]
+      }
+    },
+    "exTop2ByRet300": {
+      "excluded": [
+        {
+          "token": "0xd31cab3fb0fcad5d0bcaf5573b84377caf8a7777",
+          "ret300": 150.05
+        },
+        {
+          "token": "0xd6d846939d1388f6e59f114a72897d30c0b47777",
+          "ret300": 69.562
+        }
+      ],
+      "kept": {
+        "n": 6,
+        "uniqueTokens": 6,
+        "ret300Mean": -4.239,
+        "ret300Median": 0.772,
+        "ret300Sum": -25.434,
+        "ret600Mean": -21.4785,
+        "winRatePct": 50,
+        "posCount": 3,
+        "negCount": 3,
+        "loserSharePct": 50,
+        "leNeg20Count": 3,
+        "max600Gte100Count": 2,
+        "min600Mean": -37.0007,
+        "min600Worst": -64.137,
+        "windows": {
+          "w0": {
+            "n": 1,
+            "ret300Mean": -20.035,
+            "winRatePct": 0
+          },
+          "w1": {
+            "n": 0,
+            "ret300Mean": null,
+            "winRatePct": null
+          },
+          "w2": {
+            "n": 2,
+            "ret300Mean": 4.0695,
+            "winRatePct": 50
+          },
+          "w3": {
+            "n": 2,
+            "ret300Mean": 25.2995,
+            "winRatePct": 100
+          },
+          "w4": {
+            "n": 1,
+            "ret300Mean": -64.137,
+            "winRatePct": 0
+          }
+        },
+        "recentN": 1,
+        "recentRet300Mean": -20.035,
+        "recentWinRatePct": 0,
+        "topTokens": [
+          {
+            "w": "w2",
+            "token": "0x35b2dbf77ff65e1cf1f0c76746fbd2d8993d7777",
+            "sym": "羴",
+            "at": "2026-12-15T13:17:40",
+            "ret300": 61.17,
+            "max600": 114.395,
+            "min600": -12.779
+          },
+          {
+            "w": "w3",
+            "token": "0x37c5a40b5361fe4bc0decb76388f286e5e197777",
+            "sym": "咩咩",
+            "at": "2026-12-14T11:40:29",
+            "ret300": 29.02,
+            "max600": 191.324,
+            "min600": -17.325
+          },
+          {
+            "w": "w3",
+            "token": "0xd3f552e09156a05150083d0fd1ae2c7c79677777",
+            "sym": "小北",
+            "at": "2026-12-14T08:34:13",
+            "ret300": 21.579,
+            "max600": 56.573,
+            "min600": -33.347
+          },
+          {
+            "w": "w0",
+            "token": "0x015fba2bea41d2acff0727e0dc02664b3a857777",
+            "sym": "脏大橘",
+            "at": "2026-12-20T15:32:19",
+            "ret300": -20.035,
+            "max600": 19.131,
+            "min600": -40.175
+          },
+          {
+            "w": "w2",
+            "token": "0x376e66def018365a747341f4024711b6fed4ffff",
+            "sym": "ONE",
+            "at": "2026-12-16T14:29:35",
+            "ret300": -53.031,
+            "max600": 99.881,
+            "min600": -54.241
+          },
+          {
+            "w": "w4",
+            "token": "0xf828899f5d5791920fff78012cdea58bc3fd7777",
+            "sym": "bLIGHTNING",
+            "at": "2026-12-12T09:17:23",
+            "ret300": -64.137,
+            "max600": 12.127,
+            "min600": -64.137
+          }
+        ]
+      }
+    },
+    "losersInReleased": [
+      {
+        "sym": "脏大橘",
+        "window": "w0",
+        "ret300": -20.035,
+        "min600": -40.175
+      },
+      {
+        "sym": "ONE",
+        "window": "w2",
+        "ret300": -53.031,
+        "min600": -54.241
+      },
+      {
+        "sym": "bLIGHTNING",
+        "window": "w4",
+        "ret300": -64.137,
+        "min600": -64.137
+      }
+    ],
+    "bigWinnersInReleased": [
+      {
+        "sym": "无用",
+        "window": "w1",
+        "ret300": 150.05,
+        "max600": 198.44
+      },
+      {
+        "sym": "羴",
+        "window": "w2",
+        "ret300": 61.17,
+        "max600": 114.395
+      },
+      {
+        "sym": "咩咩",
+        "window": "w3",
+        "ret300": 29.02,
+        "max600": 191.324
+      }
+    ],
+    "soleFullRemovalSetStats": {
+      "n": 21,
+      "with_oc": 21,
+      "mean": -13.794,
+      "median": -36.581,
+      "winRatePct": 33.33,
+      "sum": -289.682,
+      "pos": 7,
+      "neg": 14,
+      "loserSharePct": 66.67,
+      "ret300Mean": -13.794,
+      "ret600Mean": -24.65,
+      "max600Gte100": 6,
+      "min600Mean": -41.016,
+      "min600P10": -46.594,
+      "ret300LeNeg20": 13,
+      "ret300Ge100": 1,
+      "uniqueTokens": 21
+    },
+    "soleFullRemovalExTop1": -21.987
+  },
+  "globalPoolCounterfactual": {
+    "baselineActionable": {
+      "n": 30,
+      "uniqueTokens": 30,
+      "ret300Mean": 44.5568,
+      "ret300Median": -27.4435,
+      "ret300Sum": 1336.704,
+      "ret600Mean": 34.531,
+      "winRatePct": 43.33,
+      "posCount": 13,
+      "negCount": 17,
+      "loserSharePct": 56.67,
+      "leNeg20Count": 16,
+      "max600Gte100Count": 10,
+      "min600Mean": -30.8672,
+      "min600Worst": -58.499,
+      "windows": {
+        "w0": {
+          "n": 5,
+          "ret300Mean": -23.1036,
+          "winRatePct": 40
+        },
+        "w1": {
+          "n": 7,
+          "ret300Mean": 52.5686,
+          "winRatePct": 42.86
+        },
+        "w2": {
+          "n": 4,
+          "ret300Mean": 13.8682,
+          "winRatePct": 25
+        },
+        "w3": {
+          "n": 10,
+          "ret300Mean": 57.9033,
+          "winRatePct": 40
+        },
+        "w4": {
+          "n": 4,
+          "ret300Mean": 112.434,
+          "winRatePct": 75
+        }
+      },
+      "recentN": 12,
+      "recentRet300Mean": 21.0385,
+      "recentWinRatePct": 41.67,
+      "topTokens": [
+        {
+          "w": "w3",
+          "token": "0xa1289f93ebc3e1a9ea6ab5a78a2355fbf90f7777",
+          "sym": "FLAPPY",
+          "at": "2026-12-14T13:46:30",
+          "ret300": 551.334,
+          "max600": 551.334,
+          "min600": 0
+        },
+        {
+          "w": "w1",
+          "token": "0x396f7fbe81815b88f9e469d011dfe5bfd7b47777",
+          "sym": "BOME",
+          "at": "2026-12-17T14:47:06",
+          "ret300": 468.67,
+          "max600": 468.67,
+          "min600": -4.142
+        },
+        {
+          "w": "w4",
+          "token": "0x4bb4522fa0881d36d15ebe28e6de8477562d7777",
+          "sym": "中式英语",
+          "at": "2026-12-12T14:45:43",
+          "ret300": 388.933,
+          "max600": 388.933,
+          "min600": -10.024
+        },
+        {
+          "w": "w2",
+          "token": "0xfe75e3c591d845ecbf1d295e3060338b10627777",
+          "sym": "币安火种",
+          "at": "2026-12-15T12:29:00",
+          "ret300": 139.856,
+          "max600": 263.477,
+          "min600": 0
+        },
+        {
+          "w": "w3",
+          "token": "0xaea2551bd3cee8c17be36e8e7acb76872ab57777",
+          "sym": "Packz",
+          "at": "2026-12-14T04:17:46",
+          "ret300": 136.351,
+          "max600": 224.628,
+          "min600": -39.952
+        },
+        {
+          "w": "w3",
+          "token": "0xd62782c06791444f45f8b2933fa67f33d2b77777",
+          "sym": "币安量子",
+          "at": "2026-12-13T16:28:56",
+          "ret300": 82.857,
+          "max600": 119.955,
+          "min600": -31.451
+        },
+        {
+          "w": "w4",
+          "token": "0x646043afa1120a94180bab17d8aea4ac6fd17777",
+          "sym": "OASER",
+          "at": "2026-12-12T16:35:39",
+          "ret300": 77.575,
+          "max600": 91.447,
+          "min600": 0
+        },
+        {
+          "w": "w1",
+          "token": "0x648f036a85b64a67e9821c940529cdf56b0a7777",
+          "sym": "Repeat",
+          "at": "2026-12-18T06:40:14",
+          "ret300": 56.946,
+          "max600": 128.64,
+          "min600": -46.969
+        },
+        {
+          "w": "w3",
+          "token": "0xbc14fa63732406b8e1bcf832bd26c06588857777",
+          "sym": "HEYI",
+          "at": "2026-12-13T09:08:19",
+          "ret300": 54.852,
+          "max600": 148.149,
+          "min600": -21.266
+        },
+        {
+          "w": "w4",
+          "token": "0xdc3da7e643bd61b662875858dbb5c0f7a01f7777",
+          "sym": "我羊你啊",
+          "at": "2026-12-12T09:06:35",
+          "ret300": 30.598,
+          "max600": 136.023,
+          "min600": -9.808
+        }
+      ]
+    },
+    "released": {
+      "n": 8,
+      "uniqueTokens": 8,
+      "ret300Mean": 24.2722,
+      "ret300Median": 25.2995,
+      "ret300Sum": 194.178,
+      "ret600Mean": -16.0444,
+      "winRatePct": 62.5,
+      "posCount": 5,
+      "negCount": 3,
+      "loserSharePct": 37.5,
+      "leNeg20Count": 3,
+      "max600Gte100Count": 3,
+      "min600Mean": -31.1761,
+      "min600Worst": -64.137,
+      "windows": {
+        "w0": {
+          "n": 1,
+          "ret300Mean": -20.035,
+          "winRatePct": 0
+        },
+        "w1": {
+          "n": 1,
+          "ret300Mean": 150.05,
+          "winRatePct": 100
+        },
+        "w2": {
+          "n": 2,
+          "ret300Mean": 4.0695,
+          "winRatePct": 50
+        },
+        "w3": {
+          "n": 2,
+          "ret300Mean": 25.2995,
+          "winRatePct": 100
+        },
+        "w4": {
+          "n": 2,
+          "ret300Mean": 2.7125,
+          "winRatePct": 50
+        }
+      },
+      "recentN": 2,
+      "recentRet300Mean": 65.0075,
+      "recentWinRatePct": 50,
+      "topTokens": [
+        {
+          "w": "w1",
+          "token": "0xd31cab3fb0fcad5d0bcaf5573b84377caf8a7777",
+          "sym": "无用",
+          "at": "2026-12-18T08:20:28",
+          "ret300": 150.05,
+          "max600": 198.44,
+          "min600": 0
+        },
+        {
+          "w": "w4",
+          "token": "0xd6d846939d1388f6e59f114a72897d30c0b47777",
+          "sym": "Lee",
+          "at": "2026-12-11T11:39:20",
+          "ret300": 69.562,
+          "max600": 75.798,
+          "min600": -27.405
+        },
+        {
+          "w": "w2",
+          "token": "0x35b2dbf77ff65e1cf1f0c76746fbd2d8993d7777",
+          "sym": "羴",
+          "at": "2026-12-15T13:17:40",
+          "ret300": 61.17,
+          "max600": 114.395,
+          "min600": -12.779
+        },
+        {
+          "w": "w3",
+          "token": "0x37c5a40b5361fe4bc0decb76388f286e5e197777",
+          "sym": "咩咩",
+          "at": "2026-12-14T11:40:29",
+          "ret300": 29.02,
+          "max600": 191.324,
+          "min600": -17.325
+        },
+        {
+          "w": "w3",
+          "token": "0xd3f552e09156a05150083d0fd1ae2c7c79677777",
+          "sym": "小北",
+          "at": "2026-12-14T08:34:13",
+          "ret300": 21.579,
+          "max600": 56.573,
+          "min600": -33.347
+        },
+        {
+          "w": "w0",
+          "token": "0x015fba2bea41d2acff0727e0dc02664b3a857777",
+          "sym": "脏大橘",
+          "at": "2026-12-20T15:32:19",
+          "ret300": -20.035,
+          "max600": 19.131,
+          "min600": -40.175
+        },
+        {
+          "w": "w2",
+          "token": "0x376e66def018365a747341f4024711b6fed4ffff",
+          "sym": "ONE",
+          "at": "2026-12-16T14:29:35",
+          "ret300": -53.031,
+          "max600": 99.881,
+          "min600": -54.241
+        },
+        {
+          "w": "w4",
+          "token": "0xf828899f5d5791920fff78012cdea58bc3fd7777",
+          "sym": "bLIGHTNING",
+          "at": "2026-12-12T09:17:23",
+          "ret300": -64.137,
+          "max600": 12.127,
+          "min600": -64.137
+        }
+      ]
+    },
+    "exTop1ByRet300": {
+      "excluded": [
+        {
+          "token": "0xd31cab3fb0fcad5d0bcaf5573b84377caf8a7777",
+          "ret300": 150.05
+        }
+      ],
+      "kept": {
+        "n": 7,
+        "uniqueTokens": 7,
+        "ret300Mean": 6.304,
+        "ret300Median": 21.579,
+        "ret300Sum": 44.128,
+        "ret600Mean": -22.3251,
+        "winRatePct": 57.14,
+        "posCount": 4,
+        "negCount": 3,
+        "loserSharePct": 42.86,
+        "leNeg20Count": 3,
+        "max600Gte100Count": 2,
+        "min600Mean": -35.6299,
+        "min600Worst": -64.137,
+        "windows": {
+          "w0": {
+            "n": 1,
+            "ret300Mean": -20.035,
+            "winRatePct": 0
+          },
+          "w1": {
+            "n": 0,
+            "ret300Mean": null,
+            "winRatePct": null
+          },
+          "w2": {
+            "n": 2,
+            "ret300Mean": 4.0695,
+            "winRatePct": 50
+          },
+          "w3": {
+            "n": 2,
+            "ret300Mean": 25.2995,
+            "winRatePct": 100
+          },
+          "w4": {
+            "n": 2,
+            "ret300Mean": 2.7125,
+            "winRatePct": 50
+          }
+        },
+        "recentN": 1,
+        "recentRet300Mean": -20.035,
+        "recentWinRatePct": 0,
+        "topTokens": [
+          {
+            "w": "w4",
+            "token": "0xd6d846939d1388f6e59f114a72897d30c0b47777",
+            "sym": "Lee",
+            "at": "2026-12-11T11:39:20",
+            "ret300": 69.562,
+            "max600": 75.798,
+            "min600": -27.405
+          },
+          {
+            "w": "w2",
+            "token": "0x35b2dbf77ff65e1cf1f0c76746fbd2d8993d7777",
+            "sym": "羴",
+            "at": "2026-12-15T13:17:40",
+            "ret300": 61.17,
+            "max600": 114.395,
+            "min600": -12.779
+          },
+          {
+            "w": "w3",
+            "token": "0x37c5a40b5361fe4bc0decb76388f286e5e197777",
+            "sym": "咩咩",
+            "at": "2026-12-14T11:40:29",
+            "ret300": 29.02,
+            "max600": 191.324,
+            "min600": -17.325
+          },
+          {
+            "w": "w3",
+            "token": "0xd3f552e09156a05150083d0fd1ae2c7c79677777",
+            "sym": "小北",
+            "at": "2026-12-14T08:34:13",
+            "ret300": 21.579,
+            "max600": 56.573,
+            "min600": -33.347
+          },
+          {
+            "w": "w0",
+            "token": "0x015fba2bea41d2acff0727e0dc02664b3a857777",
+            "sym": "脏大橘",
+            "at": "2026-12-20T15:32:19",
+            "ret300": -20.035,
+            "max600": 19.131,
+            "min600": -40.175
+          },
+          {
+            "w": "w2",
+            "token": "0x376e66def018365a747341f4024711b6fed4ffff",
+            "sym": "ONE",
+            "at": "2026-12-16T14:29:35",
+            "ret300": -53.031,
+            "max600": 99.881,
+            "min600": -54.241
+          },
+          {
+            "w": "w4",
+            "token": "0xf828899f5d5791920fff78012cdea58bc3fd7777",
+            "sym": "bLIGHTNING",
+            "at": "2026-12-12T09:17:23",
+            "ret300": -64.137,
+            "max600": 12.127,
+            "min600": -64.137
+          }
+        ]
+      }
+    },
+    "exTop2ByRet300": {
+      "excluded": [
+        {
+          "token": "0xd31cab3fb0fcad5d0bcaf5573b84377caf8a7777",
+          "ret300": 150.05
+        },
+        {
+          "token": "0xd6d846939d1388f6e59f114a72897d30c0b47777",
+          "ret300": 69.562
+        }
+      ],
+      "kept": {
+        "n": 6,
+        "uniqueTokens": 6,
+        "ret300Mean": -4.239,
+        "ret300Median": 0.772,
+        "ret300Sum": -25.434,
+        "ret600Mean": -21.4785,
+        "winRatePct": 50,
+        "posCount": 3,
+        "negCount": 3,
+        "loserSharePct": 50,
+        "leNeg20Count": 3,
+        "max600Gte100Count": 2,
+        "min600Mean": -37.0007,
+        "min600Worst": -64.137,
+        "windows": {
+          "w0": {
+            "n": 1,
+            "ret300Mean": -20.035,
+            "winRatePct": 0
+          },
+          "w1": {
+            "n": 0,
+            "ret300Mean": null,
+            "winRatePct": null
+          },
+          "w2": {
+            "n": 2,
+            "ret300Mean": 4.0695,
+            "winRatePct": 50
+          },
+          "w3": {
+            "n": 2,
+            "ret300Mean": 25.2995,
+            "winRatePct": 100
+          },
+          "w4": {
+            "n": 1,
+            "ret300Mean": -64.137,
+            "winRatePct": 0
+          }
+        },
+        "recentN": 1,
+        "recentRet300Mean": -20.035,
+        "recentWinRatePct": 0,
+        "topTokens": [
+          {
+            "w": "w2",
+            "token": "0x35b2dbf77ff65e1cf1f0c76746fbd2d8993d7777",
+            "sym": "羴",
+            "at": "2026-12-15T13:17:40",
+            "ret300": 61.17,
+            "max600": 114.395,
+            "min600": -12.779
+          },
+          {
+            "w": "w3",
+            "token": "0x37c5a40b5361fe4bc0decb76388f286e5e197777",
+            "sym": "咩咩",
+            "at": "2026-12-14T11:40:29",
+            "ret300": 29.02,
+            "max600": 191.324,
+            "min600": -17.325
+          },
+          {
+            "w": "w3",
+            "token": "0xd3f552e09156a05150083d0fd1ae2c7c79677777",
+            "sym": "小北",
+            "at": "2026-12-14T08:34:13",
+            "ret300": 21.579,
+            "max600": 56.573,
+            "min600": -33.347
+          },
+          {
+            "w": "w0",
+            "token": "0x015fba2bea41d2acff0727e0dc02664b3a857777",
+            "sym": "脏大橘",
+            "at": "2026-12-20T15:32:19",
+            "ret300": -20.035,
+            "max600": 19.131,
+            "min600": -40.175
+          },
+          {
+            "w": "w2",
+            "token": "0x376e66def018365a747341f4024711b6fed4ffff",
+            "sym": "ONE",
+            "at": "2026-12-16T14:29:35",
+            "ret300": -53.031,
+            "max600": 99.881,
+            "min600": -54.241
+          },
+          {
+            "w": "w4",
+            "token": "0xf828899f5d5791920fff78012cdea58bc3fd7777",
+            "sym": "bLIGHTNING",
+            "at": "2026-12-12T09:17:23",
+            "ret300": -64.137,
+            "max600": 12.127,
+            "min600": -64.137
+          }
+        ]
+      }
+    },
+    "exTop1ByMax600": {
+      "excluded": [
+        {
+          "token": "0xd31cab3fb0fcad5d0bcaf5573b84377caf8a7777",
+          "max600": 198.44
+        }
+      ],
+      "kept": {
+        "n": 7,
+        "uniqueTokens": 7,
+        "ret300Mean": 6.304,
+        "ret300Median": 21.579,
+        "ret300Sum": 44.128,
+        "ret600Mean": -22.3251,
+        "winRatePct": 57.14,
+        "posCount": 4,
+        "negCount": 3,
+        "loserSharePct": 42.86,
+        "leNeg20Count": 3,
+        "max600Gte100Count": 2,
+        "min600Mean": -35.6299,
+        "min600Worst": -64.137,
+        "windows": {
+          "w0": {
+            "n": 1,
+            "ret300Mean": -20.035,
+            "winRatePct": 0
+          },
+          "w1": {
+            "n": 0,
+            "ret300Mean": null,
+            "winRatePct": null
+          },
+          "w2": {
+            "n": 2,
+            "ret300Mean": 4.0695,
+            "winRatePct": 50
+          },
+          "w3": {
+            "n": 2,
+            "ret300Mean": 25.2995,
+            "winRatePct": 100
+          },
+          "w4": {
+            "n": 2,
+            "ret300Mean": 2.7125,
+            "winRatePct": 50
+          }
+        },
+        "recentN": 1,
+        "recentRet300Mean": -20.035,
+        "recentWinRatePct": 0,
+        "topTokens": [
+          {
+            "w": "w4",
+            "token": "0xd6d846939d1388f6e59f114a72897d30c0b47777",
+            "sym": "Lee",
+            "at": "2026-12-11T11:39:20",
+            "ret300": 69.562,
+            "max600": 75.798,
+            "min600": -27.405
+          },
+          {
+            "w": "w2",
+            "token": "0x35b2dbf77ff65e1cf1f0c76746fbd2d8993d7777",
+            "sym": "羴",
+            "at": "2026-12-15T13:17:40",
+            "ret300": 61.17,
+            "max600": 114.395,
+            "min600": -12.779
+          },
+          {
+            "w": "w3",
+            "token": "0x37c5a40b5361fe4bc0decb76388f286e5e197777",
+            "sym": "咩咩",
+            "at": "2026-12-14T11:40:29",
+            "ret300": 29.02,
+            "max600": 191.324,
+            "min600": -17.325
+          },
+          {
+            "w": "w3",
+            "token": "0xd3f552e09156a05150083d0fd1ae2c7c79677777",
+            "sym": "小北",
+            "at": "2026-12-14T08:34:13",
+            "ret300": 21.579,
+            "max600": 56.573,
+            "min600": -33.347
+          },
+          {
+            "w": "w0",
+            "token": "0x015fba2bea41d2acff0727e0dc02664b3a857777",
+            "sym": "脏大橘",
+            "at": "2026-12-20T15:32:19",
+            "ret300": -20.035,
+            "max600": 19.131,
+            "min600": -40.175
+          },
+          {
+            "w": "w2",
+            "token": "0x376e66def018365a747341f4024711b6fed4ffff",
+            "sym": "ONE",
+            "at": "2026-12-16T14:29:35",
+            "ret300": -53.031,
+            "max600": 99.881,
+            "min600": -54.241
+          },
+          {
+            "w": "w4",
+            "token": "0xf828899f5d5791920fff78012cdea58bc3fd7777",
+            "sym": "bLIGHTNING",
+            "at": "2026-12-12T09:17:23",
+            "ret300": -64.137,
+            "max600": 12.127,
+            "min600": -64.137
+          }
+        ]
+      }
+    },
+    "poolWithExecuted": {
+      "n": 38,
+      "uniqueTokens": 38,
+      "ret300Mean": 40.2864,
+      "ret300Median": -18.263,
+      "ret300Sum": 1530.882,
+      "ret600Mean": 23.8836,
+      "winRatePct": 47.37,
+      "posCount": 18,
+      "negCount": 20,
+      "loserSharePct": 52.63,
+      "leNeg20Count": 19,
+      "max600Gte100Count": 13,
+      "min600Mean": -30.9323,
+      "min600Worst": -64.137,
+      "windows": {
+        "w0": {
+          "n": 6,
+          "ret300Mean": -22.5922,
+          "winRatePct": 33.33
+        },
+        "w1": {
+          "n": 8,
+          "ret300Mean": 64.7537,
+          "winRatePct": 50
+        },
+        "w2": {
+          "n": 6,
+          "ret300Mean": 10.602,
+          "winRatePct": 33.33
+        },
+        "w3": {
+          "n": 12,
+          "ret300Mean": 52.4693,
+          "winRatePct": 50
+        },
+        "w4": {
+          "n": 6,
+          "ret300Mean": 75.8602,
+          "winRatePct": 66.67
+        }
+      },
+      "recentN": 14,
+      "recentRet300Mean": 27.3198,
+      "recentWinRatePct": 42.86,
+      "topTokens": [
+        {
+          "w": "w3",
+          "token": "0xa1289f93ebc3e1a9ea6ab5a78a2355fbf90f7777",
+          "sym": "FLAPPY",
+          "at": "2026-12-14T13:46:30",
+          "ret300": 551.334,
+          "max600": 551.334,
+          "min600": 0
+        },
+        {
+          "w": "w1",
+          "token": "0x396f7fbe81815b88f9e469d011dfe5bfd7b47777",
+          "sym": "BOME",
+          "at": "2026-12-17T14:47:06",
+          "ret300": 468.67,
+          "max600": 468.67,
+          "min600": -4.142
+        },
+        {
+          "w": "w4",
+          "token": "0x4bb4522fa0881d36d15ebe28e6de8477562d7777",
+          "sym": "中式英语",
+          "at": "2026-12-12T14:45:43",
+          "ret300": 388.933,
+          "max600": 388.933,
+          "min600": -10.024
+        },
+        {
+          "w": "w1",
+          "token": "0xd31cab3fb0fcad5d0bcaf5573b84377caf8a7777",
+          "sym": "无用",
+          "at": "2026-12-18T08:20:28",
+          "ret300": 150.05,
+          "max600": 198.44,
+          "min600": 0
+        },
+        {
+          "w": "w2",
+          "token": "0xfe75e3c591d845ecbf1d295e3060338b10627777",
+          "sym": "币安火种",
+          "at": "2026-12-15T12:29:00",
+          "ret300": 139.856,
+          "max600": 263.477,
+          "min600": 0
+        },
+        {
+          "w": "w3",
+          "token": "0xaea2551bd3cee8c17be36e8e7acb76872ab57777",
+          "sym": "Packz",
+          "at": "2026-12-14T04:17:46",
+          "ret300": 136.351,
+          "max600": 224.628,
+          "min600": -39.952
+        },
+        {
+          "w": "w3",
+          "token": "0xd62782c06791444f45f8b2933fa67f33d2b77777",
+          "sym": "币安量子",
+          "at": "2026-12-13T16:28:56",
+          "ret300": 82.857,
+          "max600": 119.955,
+          "min600": -31.451
+        },
+        {
+          "w": "w4",
+          "token": "0x646043afa1120a94180bab17d8aea4ac6fd17777",
+          "sym": "OASER",
+          "at": "2026-12-12T16:35:39",
+          "ret300": 77.575,
+          "max600": 91.447,
+          "min600": 0
+        },
+        {
+          "w": "w4",
+          "token": "0xd6d846939d1388f6e59f114a72897d30c0b47777",
+          "sym": "Lee",
+          "at": "2026-12-11T11:39:20",
+          "ret300": 69.562,
+          "max600": 75.798,
+          "min600": -27.405
+        },
+        {
+          "w": "w2",
+          "token": "0x35b2dbf77ff65e1cf1f0c76746fbd2d8993d7777",
+          "sym": "羴",
+          "at": "2026-12-15T13:17:40",
+          "ret300": 61.17,
+          "max600": 114.395,
+          "min600": -12.779
+        }
+      ]
+    },
+    "poolDeltaVsBaseline": {
+      "deltaRet300Mean": -4.2704,
+      "deltaWinRatePt": 4.04,
+      "deltaRet300Sum": 194.178,
+      "deltaN": 8
+    },
+    "overlapTokensWithExecuted": [],
+    "losersInReleased": [
+      {
+        "sym": "脏大橘",
+        "window": "w0",
+        "ret300": -20.035,
+        "min600": -40.175
+      },
+      {
+        "sym": "ONE",
+        "window": "w2",
+        "ret300": -53.031,
+        "min600": -54.241
+      },
+      {
+        "sym": "bLIGHTNING",
+        "window": "w4",
+        "ret300": -64.137,
+        "min600": -64.137
+      }
+    ],
+    "bigWinnersInReleased": [
+      {
+        "sym": "无用",
+        "window": "w1",
+        "ret300": 150.05,
+        "max600": 198.44
+      },
+      {
+        "sym": "羴",
+        "window": "w2",
+        "ret300": 61.17,
+        "max600": 114.395
+      },
+      {
+        "sym": "咩咩",
+        "window": "w3",
+        "ret300": 29.02,
+        "max600": 191.324
+      }
+    ],
+    "branchHitsAmongArmHit": {
+      "totalArmHit": 1755,
+      "branchHit": 238,
+      "sole": 8,
+      "multiStillBlocked": 230,
+      "multiStillBlockedRet300Mean": -2.9622
+    },
+    "branchHitNote": "maxBlockBuyBnb<=0.96 在本臂 1755 条命中里命中 238 条；其中 230 条仍被其它臂共拦（均值 -2.96%），静态真正放行仅 sole 8 条"
+  },
+  "auditSource": {
+    "files": [
+      "strategy-loop-runs/loop-20261221-0018Z/audit/audit-0018-w0.jsonl.gz",
+      "...w1",
+      "...w2",
+      "...w3",
+      "...w4"
+    ],
+    "pointType": "market_maker_regular_pit",
+    "records": 2110,
+    "blocked": 2080,
+    "executed": 30,
+    "recentExecuted": 12,
+    "note": "oc.ret300/max600/min600 = audit 信号反事实前瞻收益"
+  },
+  "mechanism": "普通做市币买点前 15 秒买+卖总成交额 >=3.9669 B 时，原臂推断为临近买点成交过热/追高段。但「过热」有两种结构：① 单个区块内大买单把价格一下顶上去（maxBlockBuyBnb 高——买点接在拉盘块顶部，真危险）；② 多个区块/多钱包分散成交累积的高换手（maxBlockBuyBnb 低，≤0.96 B，没有单块巨鲸推价）。② 的过热来自参与广度而非单笔冲击，仍可能由散户/多钱包接力承接，不应与单块大单脉冲同罪。豁免 maxBlockBuyBnb <= 0.96 后，该臂只保留「大单块过热」拦截，放行分散成交型过热。",
+  "factorMeaning": "actTotalBnb15s = 买点 fire 帧前 15 秒滑窗内买+卖总成交额（BNB，FA act 族 10s 滑窗的 15s 口径键，写点钱包段），越高=临近买点越热。maxBlockBuyBnb = 全史单个区块内买入总额最大值（BNB，既有 FA 键；与 mm_giant_buy_block / mm_big_block_buy / mm_burst_then_dry 共用），度量是否有单块大买单推价。两键均事前可得、零新 FA 键。",
+  "changeExplanation": "改在已激活显式门臂 mm_reg_act15s_overheated 的判定：命中条件由 actTotalBnb15s >= 3.9669 变为 actTotalBnb15s >= 3.9669 AND maxBlockBuyBnb > 0.96（即 maxBlockBuyBnb <= 0.96 时豁免不拦）。不改触发腿/主包 P26/其它类型 policy。净效果：保留「15s 过热且存在 >0.96B 单块大买单」的追高票拦截，放行 8 条「15s 过热但无单块大买单（分散成交）」的 sole 信号。",
+  "staticEvidence": {
+    "analysisFile": "strategy-loop-runs/loop-20261221-0018Z/analysis.json",
+    "auditDrop": {
+      "n": 8,
+      "wins": 5,
+      "winRatePct": 62.5,
+      "ret300Mean": 24.2722,
+      "ret300Median": 25.2995
+    },
+    "recent": {
+      "windowKeys": [
+        "w0",
+        "w1"
+      ],
+      "n": 2,
+      "ret300Mean": 65.0075,
+      "winRatePct": 50,
+      "detail": "w0 脏大橘 -20.04% + w1 无用 +150.05%"
+    },
+    "windowsRelease": {
+      "w0": {
+        "n": 1,
+        "ret300Mean": -20.035,
+        "winRatePct": 0
+      },
+      "w1": {
+        "n": 1,
+        "ret300Mean": 150.05,
+        "winRatePct": 100
+      },
+      "w2": {
+        "n": 2,
+        "ret300Mean": 4.0695,
+        "winRatePct": 50
+      },
+      "w3": {
+        "n": 2,
+        "ret300Mean": 25.2995,
+        "winRatePct": 100
+      },
+      "w4": {
+        "n": 2,
+        "ret300Mean": 2.7125,
+        "winRatePct": 50
+      }
+    },
+    "poolWithExecuted": {
+      "n": 38,
+      "uniqueTokens": 38,
+      "ret300Mean": 40.2864,
+      "ret300Median": -18.263,
+      "ret300Sum": 1530.882,
+      "ret600Mean": 23.8836,
+      "winRatePct": 47.37,
+      "posCount": 18,
+      "negCount": 20,
+      "loserSharePct": 52.63,
+      "leNeg20Count": 19,
+      "max600Gte100Count": 13,
+      "min600Mean": -30.9323,
+      "min600Worst": -64.137,
+      "windows": {
+        "w0": {
+          "n": 6,
+          "ret300Mean": -22.5922,
+          "winRatePct": 33.33
+        },
+        "w1": {
+          "n": 8,
+          "ret300Mean": 64.7537,
+          "winRatePct": 50
+        },
+        "w2": {
+          "n": 6,
+          "ret300Mean": 10.602,
+          "winRatePct": 33.33
+        },
+        "w3": {
+          "n": 12,
+          "ret300Mean": 52.4693,
+          "winRatePct": 50
+        },
+        "w4": {
+          "n": 6,
+          "ret300Mean": 75.8602,
+          "winRatePct": 66.67
+        }
+      },
+      "recentN": 14,
+      "recentRet300Mean": 27.3198,
+      "recentWinRatePct": 42.86,
+      "topTokens": [
+        {
+          "w": "w3",
+          "token": "0xa1289f93ebc3e1a9ea6ab5a78a2355fbf90f7777",
+          "sym": "FLAPPY",
+          "at": "2026-12-14T13:46:30",
+          "ret300": 551.334,
+          "max600": 551.334,
+          "min600": 0
+        },
+        {
+          "w": "w1",
+          "token": "0x396f7fbe81815b88f9e469d011dfe5bfd7b47777",
+          "sym": "BOME",
+          "at": "2026-12-17T14:47:06",
+          "ret300": 468.67,
+          "max600": 468.67,
+          "min600": -4.142
+        },
+        {
+          "w": "w4",
+          "token": "0x4bb4522fa0881d36d15ebe28e6de8477562d7777",
+          "sym": "中式英语",
+          "at": "2026-12-12T14:45:43",
+          "ret300": 388.933,
+          "max600": 388.933,
+          "min600": -10.024
+        },
+        {
+          "w": "w1",
+          "token": "0xd31cab3fb0fcad5d0bcaf5573b84377caf8a7777",
+          "sym": "无用",
+          "at": "2026-12-18T08:20:28",
+          "ret300": 150.05,
+          "max600": 198.44,
+          "min600": 0
+        },
+        {
+          "w": "w2",
+          "token": "0xfe75e3c591d845ecbf1d295e3060338b10627777",
+          "sym": "币安火种",
+          "at": "2026-12-15T12:29:00",
+          "ret300": 139.856,
+          "max600": 263.477,
+          "min600": 0
+        },
+        {
+          "w": "w3",
+          "token": "0xaea2551bd3cee8c17be36e8e7acb76872ab57777",
+          "sym": "Packz",
+          "at": "2026-12-14T04:17:46",
+          "ret300": 136.351,
+          "max600": 224.628,
+          "min600": -39.952
+        },
+        {
+          "w": "w3",
+          "token": "0xd62782c06791444f45f8b2933fa67f33d2b77777",
+          "sym": "币安量子",
+          "at": "2026-12-13T16:28:56",
+          "ret300": 82.857,
+          "max600": 119.955,
+          "min600": -31.451
+        },
+        {
+          "w": "w4",
+          "token": "0x646043afa1120a94180bab17d8aea4ac6fd17777",
+          "sym": "OASER",
+          "at": "2026-12-12T16:35:39",
+          "ret300": 77.575,
+          "max600": 91.447,
+          "min600": 0
+        },
+        {
+          "w": "w4",
+          "token": "0xd6d846939d1388f6e59f114a72897d30c0b47777",
+          "sym": "Lee",
+          "at": "2026-12-11T11:39:20",
+          "ret300": 69.562,
+          "max600": 75.798,
+          "min600": -27.405
+        },
+        {
+          "w": "w2",
+          "token": "0x35b2dbf77ff65e1cf1f0c76746fbd2d8993d7777",
+          "sym": "羴",
+          "at": "2026-12-15T13:17:40",
+          "ret300": 61.17,
+          "max600": 114.395,
+          "min600": -12.779
+        }
+      ]
+    },
+    "poolDelta": {
+      "deltaRet300Mean": -4.2704,
+      "deltaWinRatePt": 4.04,
+      "deltaRet300Sum": 194.178,
+      "deltaN": 8
+    },
+    "top5Drop": 0,
+    "bigWinnerNote": "不放行任何已成交票/不新增拦截；放行集合含 3 条 max600>=100 票（无用 w1 198.44 / 咩咩 w3 191.32 / 羴 w2 114.40），ex-top1 +6.30% 仍为正（去掉最大赢家无用后 7 条均值 +6.30%）；top5 已成交与放行集合无重叠",
+    "permutationP": null,
+    "thresholdGap": {
+      "threshold": 0.96,
+      "sweepFromSole": [
+        [
+          "<=0.8914",
+          6,
+          25.51,
+          0.6
+        ],
+        [
+          "<=0.9529/0.96",
+          8,
+          24.27,
+          6.3
+        ],
+        [
+          "<=0.9714",
+          9,
+          17.64,
+          1.08
+        ],
+        [
+          "<=0.987",
+          10,
+          10.91,
+          -4.54
+        ],
+        [
+          "<=1.0",
+          12,
+          10.08,
+          -2.64
+        ],
+        [
+          "<=1.261",
+          20,
+          -14.1,
+          -22.74
+        ]
+      ],
+      "nearestBelow": 0.9529,
+      "nearestAbove": 0.9714,
+      "note": "阈值位于平台带 0.89~0.97（均值 +17.6~+25.5% / ex-top1 +0.6~+10.7%），邻阈敏感非自然空档；>0.987 ex-top1 翻负、>1.26 均值翻负（remove_gate 方向反证）"
+    }
+  },
+  "change": {
+    "files": [
+      "src/market-analysis/factor-pre-buy-check.js"
+    ],
+    "armName": "mm_reg_act15s_overheated",
+    "condition": "actTotalBnb15s >= 3.9668898916079063 AND maxBlockBuyBnb > 0.96",
+    "conditionShape": "evidence_gated",
+    "conditionCount": 2,
+    "independentClauseCount": 1,
+    "threshold": "3.9668898916079063; exemption maxBlockBuyBnb <= 0.96",
+    "newFAKeys": [],
+    "policyActivation": [
+      "market_maker_regular_pit.policy.factorCheckArmActivate 已含该臂，无需改注册表 policy/条件/主包"
+    ],
+    "sameTextRequired": false,
+    "mainPackChange": false,
+    "notes": "只给已激活臂加豁免分支；键缺失/非有限数不豁免（保持现状拦截）。零新 FA 键。预期 FACTOR_PREBUY_VERSION bump，PT 版本不变（以实际实现为准）。"
+  },
+  "risks": [
+    "thin_sample",
+    "multiple_testing",
+    "threshold_dense_no_natural_gap",
+    "threshold_cliff(>0.987 ex-top1 转负)",
+    "single_ticket(无用 +150 主导 recent)",
+    "right_tail_dependence",
+    "recent_2_signals_only"
+  ],
+  "riskDetail": "放行仅 8 条 sole 信号（8 票）：均值 +24.27% 但中位 +25.30%、胜率 5/8；ex-top1 +6.30% 正但 ex-top2 -4.24%；recent(w0/w1) 仅 2 条（w0 脏大橘 -20.04、w1 无用 +150.05），recent 正值完全由单票无用贡献；坏票反证 3 条 ≤-20%（ONE -53.03 / bLIGHTNING -64.14 / 脏大橘 -20.04，worst min600 -64.14）；池整体（30→38）：ret300 均值 44.56→40.29（-4.27，稀释）、中位 -27.44→-18.26、胜率 43.33→47.37（+4.04pt）、sum +194.18pp；阈值 0.96 位于密集取值带（邻阈 0.9529/0.9714），且对 346 个因子的单因子扫描产生（multiple testing）；与 T432 P4 落定的原臂效果可能存在交互（需全局五窗 A/B）。",
+  "ledgerCheck": "T432 P4 落定（旧五窗 +2.47pt/5/5 窗/缩量 10.88%/bigWinner 筷子 1）；backlog PT-2 曾被 skeptic reject，要求同键再提须有新机制证据（如 actTotalBnb15s−actTotalBnb10s 或比值）并解决单票依赖/右尾误伤。本候选不改同键阈值，改用新机制因子 maxBlockBuyBnb 作豁免分支，并明确披露单票/右尾/阈值平台风险。",
+  "proposalId": "P-20261221-reg-relax-2",
+  "sourceCandidateId": "A2-0018-2",
+  "findingFile": "strategy-loop-runs/loop-20261221-0018Z/findings/pointtype-injury-market_maker_regular_pit.json",
+  "schemaVersion": 1,
+  "createdAt": "2026-12-21T00:46:23.637Z",
+  "updatedAt": "2026-12-21T00:54:42.107Z",
+  "skepticVerdict": {
+    "schemaVersion": 1,
+    "agent": "loop-onchain-skeptic",
+    "runId": "loop-20261221-0018Z",
+    "stage": "pre_ab",
+    "proposalId": "P-20261221-reg-relax-2",
+    "verdict": "revise",
+    "flags": [
+      "thin_sample",
+      "recent_thin_sample",
+      "multiple_testing",
+      "threshold_dense_no_natural_gap",
+      "right_tail_dependence",
+      "bad_tickets_counterexample",
+      "other:ret600_mean_negative",
+      "other:prior_backlog_PT2_reject_same_arm",
+      "other:null_semantics_condition_mismatch",
+      "other:gate_simplicity_two_condition_warn",
+      "other:anti_cheat_check_in_ab"
+    ],
+    "summary": "机制可解释（15s 过热分两类：单块大单脉冲推价 vs 多块分散换手累积；以 maxBlockBuyBnb<=0.96 豁免后者），audit 复核 sole 21 条释放 8 条（ret300 均值 +24.27%、胜率 62.5%、ex-top1 +6.30%、recent 仅 2 条全靠 w1 无用 +150.05），仍拦 13 条（均值 −37.22%）；但提案 change.condition 与 notes 的 null 语义自相矛盾（裸 maxBlockBuyBnb>0.96 会让缺失键 fail-open 豁免，notes 要求缺失保持现行拦截），属可修口径/实现错误，须先按 requiredChanges 统一条件文本+补单测后再送 A/B；其余风险（n=8、3 条 ret300 ≤−20%、mean ret600 −16.04%、阈值位于密集带 0.9529/0.9714、单票依赖、T432 P4 同臂/backlog PT-2 同臂否决历史）列 flags 待 A/B 观察。",
+    "factorMeaning": "actTotalBnb15s（FA 既有键，T218）：买点 fire 帧前 15 秒滑窗内买+卖总成交额（BNB；act 族 10s 滑窗的 15s 口径键，写点在钱包段 _activityEvents，含最近 10s，越高=临近买点越热）。maxBlockBuyBnb（FA 既有键，T313 续七等共用）：全史单个区块内买入总额最大值（BNB；原料块表全史最大值，度量是否有单块大买单推价/拉盘）。两键均事前可得、零新 FA 键；键缺失/null/非有限数在既有臂中 fail-open 不命中。",
+    "changeExplanation": "改已激活显式门臂 mm_reg_act15s_overheated（仅 market_maker_regular_pit policy 激活）的判定：命中条件由 actTotalBnb15s >= 3.9668898916079063 变为 actTotalBnb15s >= 3.9668898916079063 且 maxBlockBuyBnb > 0.96（即 maxBlockBuyBnb 有限且 <=0.96 时豁免不拦；键缺失/非有限数按 notes 应不豁免=保持现行拦截，但提案 change.condition 的裸写法未表达该点，需修正）。不改触发腿/主包 P26/其它类型 policy；净效果：保留「15s 过热且存在 >0.96B 单块大买单」的追高票拦截，放行 8 条「15s 过热但无单块大买单（多块分散成交）」的 sole 信号。",
+    "reasoning": "机制与数据复核：audit 复核逐位吻合——regular blocked 2080 中本臂 sole 21 条（blocked 仅 mm_reg_act15s_overheated），maxBlockBuyBnb 分布 0.6406~1.3139 连续密集（邻值 0.9529 脏大橘 / 0.9714 波比）；豁免 <=0.96 释放 8 条/8 票：无用 0.8914(+150.05%)、ONE 0.6406(−53.03%)、咩咩 0.8383(+29.02%)、小北 0.8126(+21.58%)、bLIGHTNING 0.7722(−64.14%)、Lee 0.8752(+69.56%)、羴 0.9511(+61.17%)、脏大橘 0.9529(−20.04%)；ret300 mean +24.27%/median +25.30%/win 5/8=62.5%/hyp +0.3884B/max600>=100 3 条/worst min600 −64.14%/mean ret600 −16.04%；逐窗 w0 1条 −20.04% / w1 1条 +150.05% / w2 2条 +4.07% / w3 2条 +25.30% / w4 2条 +2.71%；ex-top1（剔 无用）+6.30% 日内，ex-top2 为负（−4.24%）；仍拦 >0.96 的 13 条 15.38% 胜/mean −37.22%/hyp −0.9677B（全部 5 窗负：w0 −45.65%、w1 −52.59%、w2 −38.02%、w3 −48.56%、w4 −7.88%）——判别力方向成立；池 30→38 静态均值 ret300 44.56→40.29（−4.27 稀释）、中位 −27.44→−18.26、胜率 43.33→47.37（+4.04pt）、sum +194.18pp；阈值敏感性：<=0.9 n=6 mean +25.51/hyp 0.3061、<=0.96 n=8 +24.27/0.3884、<=0.98 n=9 +17.64/0.3174、<=1.0 n=12 +10.08/0.2419（ex-top1 转负）、<=1.2 n=16 −6.66（与整臂移除同集合）——0.9~1.0 为正值平台但阈值处密集取值带无天然空档。为何 revise 而非直接 approve：提案自身存在明确口径矛盾——change.condition 写 \"actTotalBnb15s >= 3.9668898916079063 AND maxBlockBuyBnb > 0.96\"，而 change.notes / proposedThresholdOrAction 又要求「键缺失/非有限数不豁免（保持现行拦截）」。若执行方按字面条件写成「hasMb && mb > 0.96」则缺失 maxBlockBuyBnb 时 hit=false → 反而把缺失键当成豁免（fail-open），与现状（原臂 hasV && v>=X，缺失 maxBlockBuyBnb 也照拦）相反，构成口径/实现语义错误；且实现必须明确豁免只在 maxBlockBuyBnb 为有限数且 <=0.96 时生效，并用单测锁住缺失/null/NaN/Infinity → 仍拦。门控简单性：assessGateSimplicity 返回 ok=true/severity=warn（conditionCount=2 AND、orCount=1、无 OR 复合、无 legacyComposite，warning=two_condition_and_verify_same_mechanism_or_evidence_gate）；2 条件 ≤ maxConditionsPerArm=2，且两条件属同一过热机制（是否单块大单脉冲），非多理由堆叠，不判 gate_too_complex；但须在说明中写清豁免门而非空窗证据门。其它风险披露（不构成本次 revise 的全部理由，但 A/B 必须盯）：①n=8 极薄，recent(w0/w1) 仅 2 条且正收益全靠 w1 无用 +150.05%（剔除即 near-zero/负），w0 脏大橘 −20.04%；②坏票反证 3 条 ret300 ≤−20%（ONE −53.03、bLIGHTNING −64.14、脏大橘 −20.04），且 mean ret600 −16.04% 表示 300s 后继续恶化，引擎卖腿与持有期表现须重点核；③right_tail_dependence + pool dilution（均值 −4.27）；④阈值密集带 0.9529/0.9714，0.98 以后 ex-top1 转负；⑤与 T432 P4 已落定臂（旧五窗 +2.47pt/5/5 窗/实盘在跑）同臂改判，存在回退已验证正收益臂的风险；backlog PT-2（loop-20261220-0709Z P-20261220-2 reject）要求同键再提须有新机制证据（如 actTotalBnb15s−actTotalBnb10s 或比值）并解决 T1 无效/单票依赖/缩量/右尾误伤——本提案改用新机制因子 maxBlockBuyBnb 作豁免判别（stay>0.96 13 条 mean −37.22% vs 豁免组 +24.27%，可视为新机制证据），但单票依赖/右尾/ret600 负风险仍在，post_ab 须严格按近期与坏票反证裁定；⑥anti-cheat：regular 类型本臂为 factorCheck 门，但放行池未经 cheat 门复核，A/B 须查是否含 wash/pump_dump 坏票。结论：机制可解释、事前可得、非前视/观察键，数据方向支持判别（>0.96 全窗负），但条件文本与 null 语义必须先修正、补单测并预注册反证条件，故 verdict=revise（可快速修后继续送 A/B，不关闭）。",
+    "requiredChanges": [
+      "统一 change.condition / proposedThresholdOrAction 与 change.notes 的 null 语义：显式写明「仅当 maxBlockBuyBnb 为有限数且 <= 0.96 时豁免；缺失/null/非有限数不豁免，actTotalBnb15s >= 3.9668898916079063 时保持现行拦截（hit=true）」，不得以裸 `maxBlockBuyBnb > 0.96` 表达导致缺失键 fail-open 豁免；并在 change.changeExplanation 写清这是同机制过热类型判别门（单块大单脉冲 vs 多块分散换手），不是空窗证据门。",
+      "在 change.files 增列单测（test/_test_mm_regular_type.cjs / test/_test_factor_prebuy_check.cjs）：覆盖 actTotalBnb15s 恰线 3.9668898916079063（拦）、maxBlockBuyBnb 恰线 0.96（豁免）/0.961（仍拦）、maxBlockBuyBnb 缺失/null/NaN/Infinity → hit=true 仍拦（保持现状）、且仅 market_maker_regular_pit policy 生效、其它类型/触发腿零变化。",
+      "预注册 A/B 反证观察项与 post_ab 否决条件（写进提案 risks 或 ab 设计）：released 8 条中 3 条 ret300 ≤−20%（ONE −53.03 / bLIGHTNING −64.14 / 脏大橘 −20.04）、mean ret600 −16.04%、recent 仅 w1 无用 +150.05 单票驱动、剔除该票后 ex-top1/ex-top2 接近零或负；若引擎五窗 A/B 近期(w0/w1) 不改善、或新增坏票/误伤右尾、或相对当前 main（含 T432 P4 落定态）任一近期窗退化，post_ab 须否决回退。",
+      "A/B 对照臂须与当前 main 同码同窗（含 T432 P4 落定臂与 PT286/FP145 现行版本），单变量仅「豁免分支」一处差异，并在报告中单列 sole 21 条的豁免组/保留组、ex-top1/ex-top2、以及阈值邻域（0.9529/0.9714/0.98/1.0）敏感性。"
+    ],
+    "evidenceChecked": [
+      "proposals/P-20261221-reg-relax-2.json",
+      "strategy-loop-runs/loop-20261221-0018Z/analysis.json（基线 385 回合/47.53%/ROI 24.84%；perType 全窗+recent；factorScan）",
+      "strategy-loop-runs/loop-20261221-0018Z/audit/audit-0018-w0..w4.jsonl.gz（本地只读逐条复核：exec 385/blocked 5281，逐提案 DROP/KEEP/逐窗/近期/null组/top5/bigWinner/阈值敏感性/sole 反事实）",
+      "plugins/strategy-loop/config.default.json team.gateSimplicity + plugins/strategy-loop/scripts/proposal-store.cjs assessGateSimplicity（逐提案运行）",
+      "audit 复核：regular blocked 2080 中 sole mm_reg_act15s_overheated=21 全明细（maxBlockBuyBnb 排序）、阈值 0.8/0.9/0.95/0.96/0.98/1.0/1.2/1.5/2.0 敏感性、释放 8 条与仍拦 13 条统计、missing maxBlockBuyBnb=0",
+      "findings/pointtype-injury-market_maker_regular_pit.json（A2-0018-2 / ledgerCheck / summary）",
+      "src/market-analysis/factor-pre-buy-check.js:2055-2061 MM_REG_ACT15S_OVERHEATED_MIN_BNB 与 armMmRegAct15sOverheated / :1474-1496 maxBlockBuyBnb 臂族 / :3505-3509 门行",
+      "src/services/FourMemeFactorAggregator.js:10225 前后 actTotalBnb15s / maxBlockBuyBnb 写点（活动环与块表）",
+      "docs/交易策略改进与Case台账.md T432（13220-13228 行 P4 落定与 mm_reg_act15s_overheated）、T218 actTotalBnb15s 口径（1999 行）、T313 续七 maxBlockBuyBnb",
+      "docs/strategy-loop-backlog.md PT-2（loop-20261220-0709Z P-20261220-2 reject 与再提约束）；strategy-loop-runs/loop-20261220-0709Z/skeptic/P-20261220-2.json"
+    ],
+    "reviewedAt": "2026-12-21T00:53:54.645Z"
+  }
+}

@@ -1,0 +1,278 @@
+{
+  "schemaVersion": 1,
+  "kind": "strategy-loop-ab-plan",
+  "runId": "loop-20261221-0018Z",
+  "generatedAt": "2026-12-21T00:54:49.402Z",
+  "anchor": "2026-12-21T00:00:00Z",
+  "windows": {
+    "count": 5,
+    "keys": [
+      "w0",
+      "w1",
+      "w2",
+      "w3",
+      "w4"
+    ]
+  },
+  "control": {
+    "id": "ctl",
+    "reuseBaseline": false,
+    "commit": "020ee69a9bf7e98f1cc97f68133938b01bd13d85",
+    "expectedVersions": null,
+    "experiments": 5,
+    "note": "共享对照 1 套（未激活 base-arms 提交），全部处理臂复用，不按提案重复跑对照"
+  },
+  "groups": [
+    {
+      "groupId": "G1",
+      "kind": "combo",
+      "proposalIds": [
+        "P-20261221-early-1",
+        "P-20261221-hhr-1",
+        "P-20261221-reg-4"
+      ],
+      "targetTypes": [
+        "mm_early_confirm",
+        "high_hold_retail",
+        "market_maker_regular_pit"
+      ],
+      "changeTypes": [
+        "gate_arm"
+      ],
+      "conflictCheck": {
+        "sameTargetTypeConflicts": false,
+        "mergeRule": "same_change_type_and_disjoint_target_type",
+        "reason": "跨不同 pointType 合并（gate_arm）：一笔成交只归属一个 pointType，可按 perPointType 拆解归因；无同类型冲突",
+        "soloReason": null
+      },
+      "attribution": {
+        "mode": "perPointType",
+        "required": true,
+        "types": [
+          "mm_early_confirm",
+          "high_hold_retail",
+          "market_maker_regular_pit"
+        ],
+        "checkUnaffectedTypesMatchControl": true
+      },
+      "proposals": [
+        {
+          "id": "P-20261221-early-1",
+          "type": "gate_arm",
+          "targetType": "mm_early_confirm",
+          "title": "mm_early_confirm 新增显式激活臂 mm_early_post_peak_liq_high：postPeakLiqPct >= 56.8 拒",
+          "armName": "mm_early_post_peak_liq_high"
+        },
+        {
+          "id": "P-20261221-hhr-1",
+          "type": "gate_arm",
+          "targetType": "high_hold_retail",
+          "title": "高点站住新增显式激活臂 high_hold_net_buy_negative（最近100笔主趋势净买比 <= 0 拒）",
+          "armName": "high_hold_net_buy_negative"
+        },
+        {
+          "id": "P-20261221-reg-4",
+          "type": "gate_arm",
+          "targetType": "market_maker_regular_pit",
+          "title": "普通做市币新增显式激活臂 mm_reg_effective_buyers_thin（bundledEffBuyers300 <= 14 且 buyCount60s >= 1 证据门 拒）",
+          "armName": "mm_reg_effective_buyers_thin"
+        }
+      ]
+    },
+    {
+      "groupId": "G2",
+      "kind": "single",
+      "proposalIds": [
+        "P-20261221-early-2"
+      ],
+      "targetTypes": [
+        "mm_early_confirm"
+      ],
+      "changeTypes": [
+        "gate_arm"
+      ],
+      "conflictCheck": {
+        "sameTargetTypeConflicts": false,
+        "mergeRule": "same_change_type_and_disjoint_target_type",
+        "reason": "单提案处理臂",
+        "soloReason": null
+      },
+      "attribution": {
+        "mode": "overallAndTargetType",
+        "required": true,
+        "types": [
+          "mm_early_confirm"
+        ]
+      },
+      "proposals": [
+        {
+          "id": "P-20261221-early-2",
+          "type": "gate_arm",
+          "targetType": "mm_early_confirm",
+          "title": "mm_early_confirm 新增显式激活臂 mm_early_micro_bundle_single：microBundleBlockStreak >= 1 拒",
+          "armName": "mm_early_micro_bundle_single"
+        }
+      ]
+    },
+    {
+      "groupId": "G3",
+      "kind": "single",
+      "proposalIds": [
+        "P-20261221-hhr-relax-1"
+      ],
+      "targetTypes": [
+        "high_hold_retail"
+      ],
+      "changeTypes": [
+        "criterion_change"
+      ],
+      "conflictCheck": {
+        "sameTargetTypeConflicts": false,
+        "mergeRule": "same_change_type_and_disjoint_target_type",
+        "reason": "单提案处理臂",
+        "soloReason": null
+      },
+      "attribution": {
+        "mode": "overallAndTargetType",
+        "required": true,
+        "types": [
+          "high_hold_retail"
+        ]
+      },
+      "proposals": [
+        {
+          "id": "P-20261221-hhr-relax-1",
+          "type": "criterion_change",
+          "targetType": "high_hold_retail",
+          "title": "high_hold_peak_dry 放宽 athVsLaunchPct 阈值 100→300（仅拦 ATH≥300% 的冲高枯竭票；自然空档 259.3–334.8）",
+          "armName": "high_hold_peak_dry"
+        }
+      ]
+    }
+  ],
+  "batches": [
+    {
+      "batch": 1,
+      "purpose": "control",
+      "groupId": "ctl",
+      "experiments": 5,
+      "windows": 5,
+      "proposalIds": [],
+      "treatmentCommit": "020ee69a9bf7e98f1cc97f68133938b01bd13d85",
+      "description": "共享对照（base-arms 未激活提交）"
+    },
+    {
+      "batch": 2,
+      "purpose": "treatment-combo",
+      "groupId": "G1",
+      "experiments": 5,
+      "windows": 5,
+      "proposalIds": [
+        "P-20261221-early-1",
+        "P-20261221-hhr-1",
+        "P-20261221-reg-4"
+      ],
+      "targetTypes": [
+        "mm_early_confirm",
+        "high_hold_retail",
+        "market_maker_regular_pit"
+      ],
+      "treatmentCommit": null,
+      "description": "组合处理臂：P-20261221-early-1 + P-20261221-hhr-1 + P-20261221-reg-4（每 pointType 拆解）",
+      "attribution": {
+        "mode": "perPointType",
+        "required": true,
+        "types": [
+          "mm_early_confirm",
+          "high_hold_retail",
+          "market_maker_regular_pit"
+        ],
+        "checkUnaffectedTypesMatchControl": true
+      }
+    },
+    {
+      "batch": 3,
+      "purpose": "treatment-single",
+      "groupId": "G2",
+      "experiments": 5,
+      "windows": 5,
+      "proposalIds": [
+        "P-20261221-early-2"
+      ],
+      "targetTypes": [
+        "mm_early_confirm"
+      ],
+      "treatmentCommit": null,
+      "description": "独立处理臂：P-20261221-early-2",
+      "attribution": {
+        "mode": "overallAndTargetType",
+        "required": true,
+        "types": [
+          "mm_early_confirm"
+        ]
+      }
+    },
+    {
+      "batch": 4,
+      "purpose": "treatment-single",
+      "groupId": "G3",
+      "experiments": 5,
+      "windows": 5,
+      "proposalIds": [
+        "P-20261221-hhr-relax-1"
+      ],
+      "targetTypes": [
+        "high_hold_retail"
+      ],
+      "treatmentCommit": null,
+      "description": "独立处理臂：P-20261221-hhr-relax-1",
+      "attribution": {
+        "mode": "overallAndTargetType",
+        "required": true,
+        "types": [
+          "high_hold_retail"
+        ]
+      }
+    }
+  ],
+  "totals": {
+    "proposals": 5,
+    "treatmentGroups": 3,
+    "controlExperiments": 5,
+    "treatmentExperiments": 15,
+    "totalExperiments": 20,
+    "perProposalBaselineExperiments": 30,
+    "savedExperiments": 10,
+    "baselineFormula": "每提案各自对照+处理：(N+1)×5 条；本方案：共享对照 1×5 + 按互斥 pointType 合并后的处理组数×5 条"
+  },
+  "excludedProposals": [
+    {
+      "id": "P-20261221-early-relax-2",
+      "reason": "not_in_selection"
+    },
+    {
+      "id": "P-20261221-hhr-3",
+      "reason": "not_in_selection"
+    },
+    {
+      "id": "P-20261221-reg-1",
+      "reason": "not_in_selection"
+    },
+    {
+      "id": "P-20261221-reg-relax-2",
+      "reason": "not_in_selection"
+    }
+  ],
+  "redlines": [
+    "同一 pointType 的多个提案绝不合并到同一处理臂（无法归因）；各自独立 A/B",
+    "组合臂只允许互斥 pointType 的提案合并；结果必须按 pointType 拆解（n/胜率/ROI/净额 vs 共享对照），并核验非目标类型与对照一致（防资金池/持仓耦合污染）",
+    "全部处理臂共享同一套对照（同提交未激活 base-arms；或复用基线时须证明行为等价并记录版本差异）",
+    "单处理臂内所有改动共享同一提交/分支；批间在 182 严格串行或按 runner 规则合并；完整性四条全 0、版本断言、买信号未匹配 0、FIFO 对账",
+    "组合臂若出现类型间反向效果，按 pointType 拆解保留正向臂、剥离负向臂并单独复验"
+  ],
+  "notes": [
+    "本计划为调度/归因结构规划；静态证据仍只是线索，最终以五窗引擎 A/B 为准",
+    "每个处理臂内具体激活哪些臂/阈值由 proposal.change 决定；组合臂必须同时激活组内全部提案的唯一变量",
+    "若某提案需要独立策略包（如 sell_leg_config），与该组是否合并需遵循同类型冲突规则并在批次中记录独立包 id"
+  ]
+}

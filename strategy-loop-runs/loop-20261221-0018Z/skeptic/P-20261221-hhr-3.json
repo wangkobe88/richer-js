@@ -1,0 +1,34 @@
+{
+  "schemaVersion": 1,
+  "agent": "loop-onchain-skeptic",
+  "runId": "loop-20261221-0018Z",
+  "stage": "pre_ab",
+  "proposalId": "P-20261221-hhr-3",
+  "verdict": "approve_for_ab",
+  "flags": [
+    "thin_sample",
+    "recent_thin_sample",
+    "multiple_testing",
+    "other:riseConcentrationPct_short_leg_bucket_artifact_caveat",
+    "other:only_4_windows_with_drop",
+    "other:wallet_segment_activity_ring_live_residual"
+  ],
+  "summary": "机制可解释（上涨腿涨幅分散在多个10秒桶=慢磨上涨缺单波集中买盘；riseConcentrationPct 为 FA 既有键 fire 帧可得）；audit 复核 DROP 7 回合 14.29%/-12.59%/-0.176B、4/4 有命中窗 DROP 全负（w1 无命中）、近期 2 回合 -10.49%、top5/big 0、阈值 34.5 落 33.52~36.19 自然空档中部且大赢家 riseConcentrationPct≥39.32；允许五窗 A/B，但 n=7/近期 n=2 极薄、riseConcentrationPct 对<10s 短腿有桶基价伪影（本案 6/7 命中腿长 33~130s、1 例 4.05s 取款鸡）、置换未全族校准为观察项。",
+  "factorMeaning": "riseConcentrationPct（FA 既有键，T290）：当前上涨腿内按 10 秒桶分桶的最大桶涨幅 ÷ 全腿涨幅 ×100（_trendCognitionFactors，由价格序列在 fire 帧现算，无前视）。高值=涨幅集中在单个 10s 桶（一波集中买盘顶上去）；低值=涨幅分散在多个 10s 桶（慢慢磨上去、单波买盘力度弱）；无腿/腿涨幅<TREND_CONC_MIN_LEG_RISE_PCT=7% 时为 null。注意口径细节：<10s 短腿只有首桶，桶基价取「时刻 ≤ 腿起点时刻的最后一笔」（整秒时间戳），同秒多笔可能读低值（T313 续十八教训），不能把低值一律等同于慢磨；HHR 触发条件本身要求 riseLegAmplPct>=7，本批 82 回合无 null。",
+  "changeExplanation": "新增仅 high_hold_retail 激活的显式激活臂 high_hold_slow_rise_leg（ACTIVATION_ONLY；riseConcentrationPct 为有限数且 <= 34.5 → hit 拒；键缺失/null/非有限数 fail-open 不命中），high_hold_retail.policy.factorCheckArmActivate 末位追加，experiment_signals.js 镜像 category=entry；不改触发腿 P27/类型判据/主包/其它类型；零新 FA 键；单测覆盖阈值空档等价/恰线 34.5/缺键 fail-open/门行三元组。拦「慢磨分散上涨后撑住高位」的票，放过有集中 10s 买盘拉起的站住票。",
+  "reasoning": "支持证据（audit 复核吻合）：riseConcentrationPct<=34.5 DROP 7 回合 14.29%/-12.59%/-0.17622B（屎壳郎银行 -0.057、羊 +0.015、取款鸡 -0.034、小强 -0.005、雪球羊 -0.030、羊富贵 -0.007、who -0.058），KEEP 75 回合 60.00%/+28.30%/+4.244699B；逐窗 DROP ROI w0 -10.49%(2)/w2 -17.16%(1)/w3 -8.61%(2)/w4 -16.37%(2)（w1 无命中，4/4 有命中窗负）；近期 2 回合 50%/-10.49%（w0：who/羊富贵）；top5Drop=0、bigWinnerDrop=0；缩量 8.5%（7/82）。阈值 34.5 落值空档 33.52（羊富贵 -0.007）~36.19（未央央 +0.098）中部，扫描最优 33.52 同集合；大赢家 CHAINWORKS(rc=39.32, pnl +0.552) 安全；audit 复核把线抬到 36.19/37 时 DROP n=8/ROI -4.91%，40 时纳入 CHAINWORKS 翻正 +26.31%——必须守住 ≤39。口径核对：7 条 DROP 中 6 条腿长 33.1~130s（符合多桶慢磨机制；who 33.1s/rc 2.91、羊 65.7s/22.18、小强 130s/26.04、雪球羊 97.25s/31.61、屎壳郎银行 42.35s/32.13、羊富贵 62.95s/33.52），1 条取款鸡 legSec=4.05/rc=32.17（短腿桶基价伪影，需注意机制解释边界）；rcEnd 镜像同向（羊 w0 39.18、雪球羊 59.67 略有差异但主体一致）。与普通做市 mm_pulse_leg（高侧>=98，方向相反、键同侧不同）不冲突；与 HHR 现有 14 臂无同键。门控简单性：assessGateSimplicity 结果 ok（conditionCount=1）。风险披露：①极薄样本——DROP 7（1 胜 6 负）、近期 2、w1 无命中；②机制略反直觉（低集中度=慢磨），且短腿口径伪影限制解释；③正收益未央央（36.19,+0.098B）贴在上方 1.69pt，若阈值上移会被误伤；④置换 p=0.001 未全族 max-stat 校准，in-sample 线索；⑤T313 续十八曾记录 riseConcentrationPct 在持续上涨家族高侧正相关（不同类型/不同侧，仅作方向参考）；⑥活动环/腿派生在实时两阶段喂食下有既有残差。结论：机制可解释（长腿多桶慢磨=缺乏单波集中买盘）、事前可得、非前视/观察键、4/4 窗 DROP 负且无右尾误伤、阈值落空档，按用户审查哲学 approve_for_ab；但因样本极薄，建议排在本轮 HHR 收紧候选 hhr-1 之后（不同轮或作为后续臂）。",
+  "requiredChanges": [],
+  "evidenceChecked": [
+    "proposals/P-20261221-hhr-3.json",
+    "strategy-loop-runs/loop-20261221-0018Z/analysis.json（基线 385 回合/47.53%/ROI 24.84%；perType 全窗+recent；factorScan）",
+    "strategy-loop-runs/loop-20261221-0018Z/audit/audit-0018-w0..w4.jsonl.gz（本地只读逐条复核：exec 385/blocked 5281，逐提案 DROP/KEEP/逐窗/近期/null组/top5/bigWinner/阈值敏感性/sole 反事实）",
+    "plugins/strategy-loop/config.default.json team.gateSimplicity + plugins/strategy-loop/scripts/proposal-store.cjs assessGateSimplicity（逐提案运行）",
+    "audit 复核：HHR riseConcentrationPct 排序与 lowest20、DROP 7 条 legSec/amp/rcEnd、null=0、阈值 30/33.52/34.5/36.19/37/40 敏感性",
+    "findings/pointtype-high_hold_retail.json（P-20261221-hhr-3，riskFlags thin_sample/recent_thin_sample）",
+    "src/services/FourMemeFactorAggregator.js:7086-7146 riseConcentrationPct 计算 / :9773 写点 / :1216,1327 键清单",
+    "src/market-analysis/factor-pre-buy-check.js:1234-1262 mm_pulse_leg（高侧>=98）/ :2398 附近类别映射",
+    "docs/交易策略改进与Case台账.md T290/T313 续十八（7112-7134 riseConcentrationPct 口径伪影与 mm_pulse_leg 标签说明）",
+    "src/market-analysis/point-type-router.js high_hold_retail 触发条件（riseLegAmplPct>=7）与 policy 14 臂清单"
+  ],
+  "reviewedAt": "2026-12-21T00:53:54.645Z"
+}

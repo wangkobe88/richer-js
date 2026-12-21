@@ -1,0 +1,40 @@
+{
+  "schemaVersion": 1,
+  "id": "msg-20261221003242-08655c20",
+  "runId": null,
+  "createdAt": "2026-12-21T00:32:42.935Z",
+  "from": "loop-lead",
+  "to": "loop-pointtype-analyst",
+  "type": "task_assign",
+  "priority": "high",
+  "subject": "Track A tighten market_maker_regular_pit",
+  "body": "",
+  "payload": {
+    "runId": "loop-20261221-0018Z",
+    "runDir": "/Users/nobody1/Desktop/Codes/richer-js/strategy-loop-runs/loop-20261221-0018Z",
+    "targetType": "market_maker_regular_pit",
+    "role": "loop-pointtype-analyst",
+    "track": "existing_pointtype_improvement",
+    "subflow": "tighten",
+    "inputs": [
+      "strategy-loop-runs/loop-20261221-0018Z/analysis.json",
+      "strategy-loop-runs/loop-20261221-0018Z/findings/gate-injury.json",
+      "strategy-loop-runs/loop-20261221-0018Z/findings/gate-injury-market_maker_regular_pit.json",
+      "strategy-loop-runs/loop-20261221-0018Z/audit/audit-0018-w0..w4.jsonl.gz",
+      "src/market-analysis/point-type-router.js",
+      "src/market-analysis/factor-pre-buy-check.js"
+    ],
+    "outputs": [
+      "strategy-loop-runs/loop-20261221-0018Z/findings/pointtype-market_maker_regular_pit.json",
+      "strategy-loop-runs/loop-20261221-0018Z/findings/pointtype-market_maker_regular_pit.md"
+    ],
+    "constraints": [
+      "门控简单原则：原子单因子单阈值/最多同机制证据门2条件/禁多条件OR复合臂",
+      "只读不改代码不git写",
+      "重查询走182 /home/ubuntu/richer-js-loop-0018 或远程node",
+      "新五窗 anchor 2026-12-21T00:00:00Z；weak 依据 analysis.json"
+    ]
+  },
+  "threadId": "th-20261221003242-08655c20",
+  "replyTo": null
+}

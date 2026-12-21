@@ -1,0 +1,134 @@
+{
+  "schemaVersion": 1,
+  "id": "msg-20261221004350-84e8f6e4",
+  "runId": null,
+  "createdAt": "2026-12-21T00:43:50.564Z",
+  "from": "loop-pointtype-analyst",
+  "to": "loop-lead",
+  "type": "proposal_ready",
+  "priority": "normal",
+  "subject": "A1 high_hold_retail 完成",
+  "body": "",
+  "payload": {
+    "agent": "loop-pointtype-analyst",
+    "runId": "loop-20261221-0018Z",
+    "targetType": "high_hold_retail",
+    "subflow": "tighten",
+    "status": "proposal_ready",
+    "outputs": [
+      "strategy-loop-runs/loop-20261221-0018Z/findings/pointtype-high_hold_retail.json",
+      "strategy-loop-runs/loop-20261221-0018Z/findings/pointtype-high_hold_retail.md"
+    ],
+    "baseline": {
+      "n": 82,
+      "winRatePct": 56.1,
+      "roiPct": 24.81,
+      "pnlBnb": 4.068478,
+      "recent": {
+        "windowKeys": [
+          "w0",
+          "w1"
+        ],
+        "n": 26,
+        "winRatePct": 53.85,
+        "roiPct": 6.1,
+        "pnlBnb": 0.317098
+      }
+    },
+    "coverage": {
+      "totalFactorKeys": 360,
+      "scannedKeyCount": 316,
+      "excludedKeyCount": 44,
+      "directionEligibleSides": 213,
+      "directionEligibleKeys": 181,
+      "factorReview": {
+        "candidate": 5,
+        "backlog": 37,
+        "rejected": 139,
+        "no_signal": 135
+      },
+      "improvementIdeas": {
+        "total": 228,
+        "candidate": 5,
+        "backlog": 41,
+        "rejected": 182
+      }
+    },
+    "candidates": [
+      {
+        "id": "P-20261221-hhr-1",
+        "arm": "high_hold_net_buy_negative",
+        "type": "gate_arm",
+        "direction": "add_gate_arm",
+        "condition": "tradesNetBuyRatioLongWin <= 0",
+        "dropN": 12,
+        "dropRoiPct": -12.23,
+        "keepRoiPct": 31.16,
+        "recentDeltaRoiPt": 27.57,
+        "windowsDropNegative": 5,
+        "top5Drop": 0,
+        "bigWinnerDrop": 0
+      },
+      {
+        "id": "P-20261221-hhr-2",
+        "arm": "high_hold_ma60_deep_fall",
+        "type": "criterion_change",
+        "direction": "criterion_tighten",
+        "condition": "priceMa60SlopePct < -9.5 (既有臂阈值 -15→-9.5)",
+        "dropN": 11,
+        "dropRoiPct": -7.05,
+        "keepRoiPct": 29.74,
+        "recentDeltaRoiPt": 11.17,
+        "windowsDropNegative": 4,
+        "top5Drop": 0,
+        "bigWinnerDrop": 0
+      },
+      {
+        "id": "P-20261221-hhr-3",
+        "arm": "high_hold_slow_rise_leg",
+        "type": "gate_arm",
+        "direction": "add_gate_arm",
+        "condition": "riseConcentrationPct <= 34.5",
+        "dropN": 7,
+        "dropRoiPct": -12.59,
+        "keepRoiPct": 28.3,
+        "recentDeltaRoiPt": 17.97,
+        "windowsDropNegative": 4,
+        "top5Drop": 0,
+        "bigWinnerDrop": 0
+      },
+      {
+        "id": "P-20261221-hhr-4",
+        "arm": "high_hold_block_dump_history",
+        "type": "gate_arm",
+        "direction": "add_gate_arm",
+        "condition": "maxBlockDropPct >= 21.5",
+        "dropN": 7,
+        "dropRoiPct": -6.52,
+        "keepRoiPct": 27.73,
+        "recentDeltaRoiPt": 24.18,
+        "windowsDropNegative": 4,
+        "top5Drop": 0,
+        "bigWinnerDrop": 0
+      },
+      {
+        "id": "P-20261221-hhr-5",
+        "arm": "high_hold_recent_holder_inrush",
+        "type": "gate_arm",
+        "direction": "add_gate_arm",
+        "condition": "holderRecent4BlockNetChange >= 4",
+        "dropN": 16,
+        "dropRoiPct": -3.37,
+        "keepRoiPct": 31.64,
+        "recentDeltaRoiPt": 16.98,
+        "windowsDropNegative": 4,
+        "top5Drop": 0,
+        "bigWinnerDrop": 0
+      }
+    ],
+    "gateSimplicity": "5/5 atomic (conditionCount=1, independentClauseCount=1); assessGateSimplicity ok && validateProposalShape ok",
+    "blockers": []
+  },
+  "threadId": "th-20261221004350-84e8f6e4",
+  "replyTo": null
+}
