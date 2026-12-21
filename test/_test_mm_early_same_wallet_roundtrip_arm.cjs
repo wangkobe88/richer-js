@@ -103,7 +103,7 @@ check('A3 探针含既有键 exactRoundTripSellSharePct / crossWalletExactSellCo
 console.log('B. 版本/注册/base-arms 未激活');
 check('B1 版本 FP152 / PT293；常量 60 / 0；显式激活臂倒数第二、门码倒数第二、类别=participation；门码 90 / 显式 88', () => {
     assert.strictEqual(FP.FACTOR_PREBUY_VERSION, 'FP152');
-    assert.strictEqual(R.POINT_TYPE_VERSION, 'PT293');
+    assert.strictEqual(R.POINT_TYPE_VERSION, 'PT294');
     assert.strictEqual(FP.MM_EARLY_SAME_WALLET_ROUNDTRIP_MIN_SELL_SHARE_PCT, 60);
     assert.strictEqual(FP.MM_EARLY_SAME_WALLET_ROUNDTRIP_MAX_CROSS_SELLS, 0);
     assert.deepStrictEqual(FP.GATE_ARM_CODES[ARM], [ARM]);
@@ -170,7 +170,7 @@ check('C2 信号页类别镜像 + 模板 ?v=507 + 源码接线锁 + 触发层/�
     assert.ok(fp.includes("mm_early_same_wallet_roundtrip: 'participation',"));
     assert.ok(fp.includes("mm_early_same_wallet_roundtrip: ['mm_early_same_wallet_roundtrip'],"));
     const rsrc = fs.readFileSync(path.join(ROOT, 'src/market-analysis/point-type-router.js'), 'utf8');
-    assert.ok(/const POINT_TYPE_VERSION = 'PT293';/.test(rsrc));
+    assert.ok(/const POINT_TYPE_VERSION = 'PT294';/.test(rsrc));
     assert.ok(rsrc.includes("'mm_early_age_since_first_big_buy_recent', 'mm_early_same_wallet_roundtrip'],"));
     for (const id of ['market_maker_regular_pit', 'mm_early_confirm']) {
         const tp = R.POINT_TYPES.find((t) => t.id === id);

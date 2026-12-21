@@ -111,7 +111,7 @@ check('B4 门行 label / line / value / 类别 entry；未命中展示 —', () 
 console.log('C. 版本 / 注册 / 前端镜像 / 触发层零改动');
 check('C1 版本 FP140 / PT280；常量 25 / 0；导出与注册末位', () => {
   assert.strictEqual(FP.FACTOR_PREBUY_VERSION, 'FP152');
-  assert.strictEqual(PTR.POINT_TYPE_VERSION, 'PT293');
+  assert.strictEqual(PTR.POINT_TYPE_VERSION, 'PT294');
   assert.deepStrictEqual([FP.HIGH_HOLD_HIGH_LAUNCH_MIN_MCAP_BNB, FP.HIGH_HOLD_HIGH_LAUNCH_MAX_EARLY_RETURN_PCT], [25, 0]);
   assert.strictEqual(typeof FP.armHighHoldLaunchMcapDump, 'function');
   assert.strictEqual([...FP.ACTIVATION_ONLY_ARM_CODES].slice(-(30))[0], ARM);
@@ -132,7 +132,7 @@ check('C2 前端镜像 + 模板 ?v=497 + 源码锁（行展示/求值/导出/onl
   assert.ok(fp.includes("high_hold_launch_mcap_dump: ['high_hold_launch_mcap_dump'],"));
   assert.ok(fp.includes("high_hold_launch_mcap_dump: 'entry',"));
   const rsrc = fs.readFileSync(path.join(ROOT, 'src/market-analysis/point-type-router.js'), 'utf8');
-  assert.ok(/const POINT_TYPE_VERSION = 'PT293';/.test(rsrc));
+  assert.ok(/const POINT_TYPE_VERSION = 'PT294';/.test(rsrc));
   assert.ok(rsrc.includes("'high_hold_gap90', 'high_hold_launch_mcap_dump', 'high_hold_sell_tick_heavy', 'high_hold_act90_heavy', 'high_hold_anchor_whale_buy', 'high_hold_net_buy_negative', 'high_hold_sybil_cluster_overhang', 'high_hold_burst_wave_sell_heavy'],"));
   assert.ok(!ENTRY.condition.includes('firstPrice') && !ENTRY.condition.includes('earlyReturn'));
 });

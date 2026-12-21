@@ -62,7 +62,7 @@ const ev = new ConditionEvaluator();
 
 console.log(`A. 注册表（${R.POINT_TYPE_VERSION}）`);
 check('A1 版本 PT292；两类型在场、PT287 起 active:true 缺省激活；排位 low → A → B → regular；normal 仍末位', () => {
-    assert.strictEqual(R.POINT_TYPE_VERSION, 'PT293');
+    assert.strictEqual(R.POINT_TYPE_VERSION, 'PT294');
     assert.ok(TYPE_A && TYPE_B);
     assert.strictEqual(TYPE_A.active, true);
     assert.strictEqual(TYPE_B.active, true);
@@ -172,7 +172,7 @@ check('C3 同开 A+B：B 帧归 B；同时满足 A/B 的帧 A 先认领（排位
     assert.strictEqual(rB.policy, TYPE_B.policy);
     assert.strictEqual(rBoth.type, ID_A);
     assert.strictEqual(rBoth.policy, TYPE_A.policy);
-    assert.strictEqual(rBoth.version, 'PT293');
+    assert.strictEqual(rBoth.version, 'PT294');
 });
 check('C4 只激活 normal：两帧一律落 normal（不泄漏给新类型）', () => {
     const eff = Object.fromEntries(IDS.map((id) => [id, id === 'normal']));
