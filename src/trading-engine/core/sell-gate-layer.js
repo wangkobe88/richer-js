@@ -110,6 +110,7 @@ const { classifySellPointType, STALL_QUIET_HOLD_DEFAULTS, ACTIVITY_HOLD_DEFAULTS
 const { isMarketMakerBuyType } = require('../../market-analysis/market-maker-types');
 const { PROFIT_LOCK_HIGH_TIER_MIN_MCAP, PROFIT_LOCK_HIGH_TIER_EXEMPT_MAX_AGE_SEC, isProfitLockExitCondition, profitLockTierBasis } = require('../../market-analysis/profit-lock-exit');
 const { DIP_BOUNCE_EXIT_BUY_TYPE } = require('../../market-analysis/dip-bounce-exit');
+const { isEntrySmallSellBundleExitCondition } = require('../../market-analysis/entry-small-sell-bundle-exit');
 const {
     MM_SHAPE_BROKEN_MIN_SEC, isMmShapeExemptBuyType, isMmDownsideExitLeg,
 } = require('../../market-analysis/mm-shape-monitor');
@@ -180,6 +181,7 @@ const SELL_GATE_EXEMPT_LABELS = Object.freeze({
     profit_lock: '高点回撤锁利腿（T360）',
     dip_bounce_exit: '波段坑位反弹回撤止盈离场腿（T387）',
     mm_shape_broken: '做市币形态连续破位（T390）',
+    small_sell_bundle_exit: '买入后小额捆绑砸盘确认离场腿（T443）',
 });
 
 /** 未激活原因码 → 展示文案 */
@@ -328,6 +330,11 @@ function evaluateSellGateArms(cfg, factors, leg, policy = null) {
     const dipBounceExitLeg = !!(condText
         && condText.includes(`boughtByPointType == '${DIP_BOUNCE_EXIT_BUY_TYPE}' AND`)
         && condText.includes('drawdownFromHighestSinceLastBuy'));
+    // T443 买入后小额捆绑砸盘确认离场腿 entrySmallSellBundleExit：条件引用 secSinceEntrySmallSellBundle
+    // → 作弊砸盘确认后的风险退出腿，famous/smart/machine/recovery 四个在场门豁免
+    // （exempt='small_sell_bundle_exit'）——「明确的作弊砸盘信号已确认」不被在场证据拖延；
+    // 其余门（stall_quiet/activity 仅管下跌/断流腿、weak_zhuang 仅检测腿）结构性不适用。
+    const entrySmallSellBundleExitLeg = !!(condText && isEntrySmallSellBundleExitCondition(condText));
     // ── 信号态豁免（T246 做市亏损形态失去 / T257b 下跌趋势确认 ∧ 亏损；null fail-closed 于豁免）──
     const mmLossBrokenExempt = isMarketMakerBuyType(boughtPType) // T313：两个做市买入类型都认（market-maker-types.js）
         && isNum(pp) && pp < 0
@@ -356,14 +363,15 @@ function evaluateSellGateArms(cfg, factors, leg, policy = null) {
         && (!_released(recentSell, fh.sellReleaseBnb) || famousStateHit)
         && (_freshWithin(sinceLast, fh.maxSinceBuySec) || famousStateHit);
     const famousExempt = !famousEvidence ? null
-        : (dipBounceExitLeg ? 'dip_bounce_exit'
+        : (entrySmallSellBundleExitLeg ? 'small_sell_bundle_exit'
+            : (dipBounceExitLeg ? 'dip_bounce_exit'
             : (profitLockFsExempt ? 'profit_lock'
             : (spikeTrimExempt ? 'spike_trim'
                 : (mmLossBrokenExempt ? 'mm_loss_broken'
                     : (mmShapeBrokenLongExempt ? 'mm_shape_broken'
                         : (downtrendConfirmedExempt ? 'downtrend_confirmed'
-                            : (famousCheapExit ? 'famous_cheap_exit' : null)))))));
-    const famousHit = famousEvidence && !dipBounceExitLeg && !profitLockFsExempt && !spikeTrimExempt && !mmLossBrokenExempt && !mmShapeBrokenLongExempt && !downtrendConfirmedExempt && !downtrendLeg && !famousCheapExit;
+                            : (famousCheapExit ? 'famous_cheap_exit' : null))))))));
+    const famousHit = famousEvidence && !entrySmallSellBundleExitLeg && !dipBounceExitLeg && !profitLockFsExempt && !spikeTrimExempt && !mmLossBrokenExempt && !mmShapeBrokenLongExempt && !downtrendConfirmedExempt && !downtrendLeg && !famousCheapExit;
 
     // ── smart_hold（T183 时间窗臂 + T228 状态臂；豁免 T246 / T257b，无低价建仓镜像）──
     const smartStateHit = !!sh && sh.releaseNoBuySec > 0
@@ -379,26 +387,28 @@ function evaluateSellGateArms(cfg, factors, leg, policy = null) {
     const smartUnwound = smartUnwoundOn && isNum(smartRemain) && smartRemain <= sh.unwoundReleasePct;
     const smartEvidence = smartEvidenceRaw && !smartUnwound;
     const smartExempt = !smartEvidenceRaw ? null
-        : (dipBounceExitLeg ? 'dip_bounce_exit'
+        : (entrySmallSellBundleExitLeg ? 'small_sell_bundle_exit'
+            : (dipBounceExitLeg ? 'dip_bounce_exit'
             : (smartUnwound ? 'smart_unwound'
             : (profitLockFsExempt ? 'profit_lock'
                 : (spikeTrimExempt ? 'spike_trim'
-                    : (mmLossBrokenExempt ? 'mm_loss_broken' : (downtrendConfirmedExempt ? 'downtrend_confirmed' : null))))));
-    const smartHit = smartEvidence && !dipBounceExitLeg && !profitLockFsExempt && !spikeTrimExempt && !mmLossBrokenExempt && !downtrendConfirmedExempt && !downtrendLeg;
+                    : (mmLossBrokenExempt ? 'mm_loss_broken' : (downtrendConfirmedExempt ? 'downtrend_confirmed' : null)))))));
+    const smartHit = smartEvidence && !entrySmallSellBundleExitLeg && !dipBounceExitLeg && !profitLockFsExempt && !spikeTrimExempt && !mmLossBrokenExempt && !downtrendConfirmedExempt && !downtrendLeg;
 
     // ── machine_hold（T228k）──
     const machineEvidence = !!mh && isNum(machNet) && machNet >= mh.minNetBuyBnb
         && isNum(chg30) && chg30 <= mh.maxChg30Pct;
     const machineExempt = !machineEvidence ? null
-        : (dipBounceExitLeg ? 'dip_bounce_exit' : (profitLockExempt ? 'profit_lock' : (spikeTrimExempt ? 'spike_trim' : null)));
-    const machineHit = machineEvidence && !dipBounceExitLeg && !profitLockExempt && !spikeTrimExempt;
+        : (entrySmallSellBundleExitLeg ? 'small_sell_bundle_exit'
+            : (dipBounceExitLeg ? 'dip_bounce_exit' : (profitLockExempt ? 'profit_lock' : (spikeTrimExempt ? 'spike_trim' : null))));
+    const machineHit = machineEvidence && !entrySmallSellBundleExitLeg && !dipBounceExitLeg && !profitLockExempt && !spikeTrimExempt;
 
     // ── recovery_hold（T185 独立管辖；T233 断流腿豁免）──
     const recoveryEvidence = !!rh
         && isNum(peakPct) && peakPct >= rh.minPeakProfitPct
         && isNum(curVs) && curVs <= rh.maxLaunchPct
         && isNum(chg5) && chg5 > rh.minChg5Pct;
-    const recoveryHit = recoveryEvidence && !dipBounceExitLeg && !stallLeg && !profitLockLowTierExempt;
+    const recoveryHit = recoveryEvidence && !entrySmallSellBundleExitLeg && !dipBounceExitLeg && !stallLeg && !profitLockLowTierExempt;
 
     // ── stall_quiet_hold（T265 续二：低活跃度断流过滤——买入点位前活跃度低 ∧ 价格基本未跌 → 过滤断流信号；
     //    mode='extend' 时只接纳更长的断流）──
@@ -433,13 +443,13 @@ function evaluateSellGateArms(cfg, factors, leg, policy = null) {
     return {
         stallLeg, downtrendLeg, spikeLeg, spikeTrimExempt,
         profitLockLeg, profitLockTierMcap, profitLockExempt, profitLockFsExempt, profitLockLowTierExempt, profitLockHighTierExempt,
-        dipBounceExitLeg,
+        dipBounceExitLeg, entrySmallSellBundleExitLeg,
         detectionLeg, passGate,
         mmLossBrokenExempt, mmShapeBrokenLongExempt, downtrendConfirmedExempt,
         famous: { hit: famousHit, exempt: famousExempt },
         smart: { hit: smartHit, exempt: smartExempt, unwound: smartUnwound, unwoundOn: smartUnwoundOn },
         machine: { hit: machineHit, exempt: machineExempt },
-        recovery: { hit: recoveryHit, exempt: recoveryEvidence && !stallLeg && (dipBounceExitLeg ? 'dip_bounce_exit' : (profitLockLowTierExempt ? 'profit_lock' : null)) },
+        recovery: { hit: recoveryHit, exempt: recoveryEvidence && !stallLeg && (entrySmallSellBundleExitLeg ? 'small_sell_bundle_exit' : (dipBounceExitLeg ? 'dip_bounce_exit' : (profitLockLowTierExempt ? 'profit_lock' : null))) },
         stallQuiet: { hit: stallQuietHit, params: quietPolicy, lowActivityAtEntry, priceNotDropped, quietLongEnough },
         activityHold: { hit: activityHoldHit, params: actPolicy, activityPresent, atSmallLoss },
         weakZhuang: { hit: weakZhuangPassHit, detected: weakZhuangDetected, notHot: !weakHeatPresent, heatPresent: weakHeatPresent },
@@ -559,9 +569,14 @@ function decideSellGateLayer({ cfg, factors, leg, policy }) {
 /** 触发腿特例留痕（门行用；无特例=null） */
 function triggerRuleOf(id, arms) {
     if (id === 'famous_hold' || id === 'smart_hold') {
+        if (arms.entrySmallSellBundleExitLeg) return 'T443 买入后小额捆绑砸盘确认离场腿：不受本门管';
         if (arms.downtrendLeg) return 'T257 下跌趋势确认腿：不受本门管';
     }
-    if (id === 'recovery_hold' && arms.stallLeg) return 'T233 断流腿：不受本门管';
+    if (id === 'machine_hold' && arms.entrySmallSellBundleExitLeg) return 'T443 买入后小额捆绑砸盘确认离场腿：不受本门管';
+    if (id === 'recovery_hold') {
+        if (arms.entrySmallSellBundleExitLeg) return 'T443 买入后小额捆绑砸盘确认离场腿：不受本门管';
+        if (arms.stallLeg) return 'T233 断流腿：不受本门管';
+    }
     return null;
 }
 

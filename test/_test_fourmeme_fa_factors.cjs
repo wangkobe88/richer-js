@@ -861,6 +861,8 @@ function scenarioFactorKeys(FA, baselineKeys) {
         'crowdWallets30s',
         // T280g 入场后捆绑买入拉盘簇计数 + T288 相邻两簇最小间距（bundlePumpExit 卖腿两键）
         'entryBundleBuyClusters', 'entryBundlePairGapSec',
+        // T443 买入后小额捆绑砸盘确认离场（entrySmallSellBundleExit 卖腿两键；事件后端 ts 秒数 + 观察钱包数）
+        'secSinceEntrySmallSellBundle', 'entrySmallSellBundleWallets',
         // T289 买入前最后 3 秒完成的涨幅占当前上涨腿涨幅的百分比（FP62 spike_end_entry 判据键——「涨幅不平衡」）
         'riseLegTailJumpSharePct',
         // T290 涨幅聚焦度·终点切：桶自末价点往回切的最大桶涨幅占比（riseConcentrationPct 起点切的镜像）

@@ -159,6 +159,9 @@ function buildFactorValuesForTimeSeries(factorResults) {
     entryBundleBuyClusters: factorResults.entryBundleBuyClusters ?? null,
     // T288 相邻两个捆绑簇首笔时刻的最小间距（秒；不足两簇 null——「两次连续」的间距判据键）
     entryBundlePairGapSec: factorResults.entryBundlePairGapSec ?? null,
+    // T443 买入后小额捆绑砸盘确认离场两键（secSince=null 时条件比较恒 false；未持仓/旧 FA → null/0 不掩盖）
+    secSinceEntrySmallSellBundle: factorResults.secSinceEntrySmallSellBundle ?? null,
+    entrySmallSellBundleWallets: factorResults.entrySmallSellBundleWallets ?? 0,
     // T280e 买前 30s 涌入钱包数（捆绑合一；FP59 crowd_buy_in 判据键）
     crowdWallets30s: factorResults.crowdWallets30s ?? null,
     // T293 买前最后 60s 买入笔数（原始笔数、≥ 尘线）与其中超小额（<0.049B）占比（FP64 tiny_buy_crowd 判据键——「最后一分钟大多数买入是超小额」）

@@ -96,6 +96,8 @@ const { SELL_CAP_LINES: _SELL_CAP_LINES } = require('../market-analysis/sell-poi
 const _MEGA_CAP_MCAP_BNB = _SELL_CAP_LINES.megaCapBnb;
 // T390 做市币形态持续监测（宽松形态判据；破位时长因子 mmShapeBrokenSec 原料；无环：monitor 不反向 require FA）
 const { isMmShapeAliveLoose: _isMmShapeAliveLoose, isMmShapeAliveStrict: _isMmShapeAliveStrict } = require('../market-analysis/mm-shape-monitor');
+// T443 买入后小额捆绑砸盘确认离场事件参数（单一真相源：FA 事件判定与策略包卖腿条件/门层签名共用）
+const { ENTRY_SMALL_SELL_BUNDLE: _ENTRY_SMALL_SELL_BUNDLE } = require('../market-analysis/entry-small-sell-bundle-exit');
 // PROTOCOL_ADDRS import 已随 earlyTrades* top1 剔除删除（T71 2026-10-26）——FA 内
 // 已无消费者；legacy preBuy 层自持引用（sniper-detector 单一真相源不动）
 
@@ -3379,6 +3381,12 @@ class FourMemeFactorAggregator extends EventEmitter {
         const walletAddr = tick.sender_address || tick.trader_address || null;
         const { isBuy, bnbAmount, tokenAmount, blockNumber } = vars;
 
+        // T443 买入后小额捆绑砸盘事件原料（wallet 段唯一汇合点；直推 / defer 恰一次）：
+        //   买方记首次买入块号（min）；卖方按块累计每钱包卖额并维护候选块 Set。
+        if (walletAddr && bnbAmount > 0) {
+            this._trackEntrySmallSellBundle(state, walletAddr, isBuy, bnbAmount, blockNumber, tick);
+        }
+
         // T333 首块买入钱包清仓硬出口原料：首块内买单累计钱包买入额（wallet 段唯一汇合点；直推 / defer 恰一次）
         if (isBuy && walletAddr && bnbAmount > 0 && blockNumber !== null && blockNumber !== undefined
             && state.firstBlockNumber !== null && Number(blockNumber) === state.firstBlockNumber) {
@@ -5001,6 +5009,13 @@ class FourMemeFactorAggregator extends EventEmitter {
             // T352 mm_pure_pair_share 豁免原料（单卖方块）：块号 → { bnb, wallets }（卖出 BNB 合计 + 卖出钱包集合，
             //   钱包段累计=真 sender，直推 / defer 恰一次；Set.add 幂等 → 任意到达序收敛）；读点 singleSellerBlockSellBnb
             _sellBlockMap: null,
+            // T443 买入后小额捆绑砸盘事件原料（wallet 段写点）：block → { bn, ts, perW:Map, qualCount }；
+            //   只保留最近 ~120s（30s 卖腿窗 4× 余量）；候选块 Set 仅含曾达 ≥MIN_WALLETS 的块（读点再验前买占比）
+            _entrySmallSellBlocks: null,
+            _entrySmallSellBundleCandidateBlocks: null,
+            _entrySmallSellBundlePruneAt: 0,
+            // T443 卖方「此前是否买过本票」原料：钱包（小写）→ 首次买入块号（min 序无关；全史不裁同 _walletFirstBuyTs）
+            _walletFirstBuyBlock: null,
 
             _recentTicks: [],    // 滑窗速率原料 {ts, isBuy, bnb, priceBnb, priceReliable, blockNumber}
             _activityEvents: [], // act* 8 键原料 {ts, w, buy, bnb, bn, li, ...}（到达序 push，读点按 ts 过滤容忍
@@ -8123,6 +8138,111 @@ class FourMemeFactorAggregator extends EventEmitter {
         return 100 - 100 / (1 + avgG / avgL);
     }
 
+    /**
+     * T443 买入后小额捆绑砸盘事件原料写点（wallet 段唯一汇合点，每 tick 恰一次；直推 / defer 同源）：
+     *   - 买方：记录钱包（小写）首次买入块号 min（序无关；全史 Map）；
+     *   - 卖方：按块记录每钱包累计卖额（perW）与「块内卖额落在 [MIN_WALLET_BNB, MAX_WALLET_BNB] 的钱包数」qualCount；
+     *     qualCount 首达 MIN_WALLETS → 块号进候选 Set（读点再按前买占比二次判）。
+     *   只保留最近 ~120s 块（30s 卖腿窗 4× 余量；摊销裁剪 30s 一次）；块号缺失不参与。
+     */
+    _trackEntrySmallSellBundle(state, walletAddr, isBuy, bnbAmount, blockNumber, tick) {
+        const w = String(walletAddr || '').toLowerCase();
+        if (!w) return;
+        const bnRaw = blockNumber != null ? Number(blockNumber) : NaN;
+        if (!Number.isFinite(bnRaw)) return;
+        const bn = bnRaw;
+        if (isBuy) {
+            if (!state._walletFirstBuyBlock) state._walletFirstBuyBlock = new Map();
+            const prev = state._walletFirstBuyBlock.get(w);
+            if (prev === undefined || bn < prev) state._walletFirstBuyBlock.set(w, bn);
+            return;
+        }
+        const ts = tick && Number.isFinite(tick.timestamp) ? tick.timestamp : null;
+        if (ts === null) return;
+        if (!state._entrySmallSellBlocks) state._entrySmallSellBlocks = new Map();
+        let e = state._entrySmallSellBlocks.get(bn);
+        if (!e) {
+            e = { bn, ts, perW: new Map(), qualCount: 0 };
+            state._entrySmallSellBlocks.set(bn, e);
+        }
+        if (ts < e.ts) e.ts = ts; // min（defer 乱序序无关）
+        const prev = e.perW.get(w) || 0;
+        const next = prev + bnbAmount;
+        e.perW.set(w, next);
+        const lo = _ENTRY_SMALL_SELL_BUNDLE.MIN_WALLET_BNB;
+        const hi = _ENTRY_SMALL_SELL_BUNDLE.MAX_WALLET_BNB + 1e-9;
+        const wasIn = prev >= lo && prev <= hi;
+        const nowIn = next >= lo && next <= hi;
+        if (!wasIn && nowIn) {
+            e.qualCount++;
+            if (e.qualCount >= _ENTRY_SMALL_SELL_BUNDLE.MIN_WALLETS) {
+                if (!state._entrySmallSellBundleCandidateBlocks) state._entrySmallSellBundleCandidateBlocks = new Set();
+                state._entrySmallSellBundleCandidateBlocks.add(bn);
+            }
+        } else if (wasIn && !nowIn) {
+            e.qualCount = Math.max(0, e.qualCount - 1);
+            if (e.qualCount < _ENTRY_SMALL_SELL_BUNDLE.MIN_WALLETS && state._entrySmallSellBundleCandidateBlocks) {
+                state._entrySmallSellBundleCandidateBlocks.delete(bn);
+            }
+        }
+        // 摊销裁剪：每 30s 墙钟/tick 时间最多扫一次；保留最近 120s 块
+        if (!state._entrySmallSellBundlePruneAt || ts - state._entrySmallSellBundlePruneAt >= 30000) {
+            state._entrySmallSellBundlePruneAt = ts;
+            if (state._entrySmallSellBlocks.size > 64) {
+                const cutoff = ts - 120000;
+                for (const [b, ent] of state._entrySmallSellBlocks) {
+                    if (ent.ts < cutoff) {
+                        state._entrySmallSellBlocks.delete(b);
+                        if (state._entrySmallSellBundleCandidateBlocks) state._entrySmallSellBundleCandidateBlocks.delete(b);
+                    }
+                }
+            }
+        }
+    }
+
+    /**
+     * T443 入场后小额捆绑砸盘读点（纯读；as-of 用 now 入参，禁 Date.now）：
+     *   只认事件块 ts ∈ [pos 入场锚 buySignalAt??buyTime, now]；合格判据=
+     *     块内卖额 ∈ [0.015, 0.15] BNB 的卖方钱包数 ≥ 10 ∧
+     *     其中「此前无本票买入（首次买入块号 > 该卖出块号 或从未买入）」占比 ≥ 80%（前买占比 ≤20%）。
+     *   返回 { secSinceEntrySmallSellBundle, entrySmallSellBundleWallets }：
+     *     - secSince = now − 最近一次合格事件块 ts（秒；无合格事件=null fail-closed）；
+     *     - wallets = 合格事件块内合格卖方最大钱包数（0=无）。
+     *   前买判定用块号（首次买入块号 ≤ 卖出块号=前买，含同块先买后卖保守归前买）；min 聚合 → 任意到达序收敛。
+     */
+    _entrySmallSellBundleFactors(state, pos, now) {
+        const anchor = pos.buySignalAt ?? pos.buyTime;
+        const empty = { secSinceEntrySmallSellBundle: null, entrySmallSellBundleWallets: 0 };
+        if (!Number.isFinite(anchor) || !Number.isFinite(now)) return empty;
+        const cset = state._entrySmallSellBundleCandidateBlocks;
+        if (!cset || cset.size === 0 || !state._entrySmallSellBlocks) return empty;
+        const lo = _ENTRY_SMALL_SELL_BUNDLE.MIN_WALLET_BNB;
+        const hi = _ENTRY_SMALL_SELL_BUNDLE.MAX_WALLET_BNB + 1e-9;
+        let latestTs = null;
+        let maxW = 0;
+        for (const bn of cset) {
+            const e = state._entrySmallSellBlocks.get(bn);
+            if (!e || e.qualCount < _ENTRY_SMALL_SELL_BUNDLE.MIN_WALLETS) continue;
+            if (!Number.isFinite(e.ts) || e.ts < anchor || e.ts > now) continue;
+            let q = 0, noPrior = 0;
+            for (const [w, v] of e.perW) {
+                if (v < lo || v > hi) continue;
+                q++;
+                const fb = state._walletFirstBuyBlock ? state._walletFirstBuyBlock.get(w) : undefined;
+                if (fb === undefined || fb > bn) noPrior++;
+            }
+            if (q < _ENTRY_SMALL_SELL_BUNDLE.MIN_WALLETS) continue;
+            const priorShare = (q - noPrior) / q;
+            if (priorShare > _ENTRY_SMALL_SELL_BUNDLE.MAX_PRIOR_BUY_SHARE + 1e-9) continue;
+            if (latestTs === null || e.ts > latestTs) latestTs = e.ts;
+            if (q > maxW) maxW = q;
+        }
+        return {
+            secSinceEntrySmallSellBundle: latestTs !== null ? parseFloat(Math.max(0, (now - latestTs) / 1000).toFixed(2)) : null,
+            entrySmallSellBundleWallets: maxW,
+        };
+    }
+
     /** per-position 持仓期因子 */
     _positionFactors(state, pos, now) {
         const currentBnb = state.currentPriceBnb || 0;
@@ -8170,6 +8290,8 @@ class FourMemeFactorAggregator extends EventEmitter {
         // T147 等额捆绑簇（bundle-wave-exit 卖臂主键）：本仓入场以来涌现的最大同块
         // 等额买入簇钱包数——setBuyState 入场清零后直读（0=无新簇有证据零值）
         const sinceEntryEqualBundleWallets = state._maxEqualBundleWallets || 0;
+        // T443 入场后小额捆绑砸盘事件（卖腿 entrySmallSellBundleExit 主键；null=无事件/未持仓 fail-closed）
+        const entrySmallSellBundle = this._entrySmallSellBundleFactors(state, pos, now);
         return {
             // T133 卖臂主键（0=入场以来无 famous near_launch 进场，有证据零值非 null）
             sinceEntryFamousNearLaunchBuys,
@@ -8182,6 +8304,9 @@ class FourMemeFactorAggregator extends EventEmitter {
             sinceEntryFamousLaunchZoneNetBnb,
             // T147 卖臂主键（bundle-wave-exit：入场后涌现等额捆绑簇钱包数）
             sinceEntryEqualBundleWallets,
+            // T443 入场后小额捆绑砸盘：距最近一次合格事件块秒数（null=无事件 fail-closed）+ 观察键
+            secSinceEntrySmallSellBundle: entrySmallSellBundle.secSinceEntrySmallSellBundle,
+            entrySmallSellBundleWallets: entrySmallSellBundle.entrySmallSellBundleWallets,
             buyPrice: pos.buyPriceUsd || pos.buyPriceBnb, // USD 优先（买入时点锁定），缺 USD 时退 BNB（比值因子不受影响）
             buyPriceBnb: pos.buyPriceBnb,
             buyTime: pos.buyTime,
@@ -8843,6 +8968,9 @@ class FourMemeFactorAggregator extends EventEmitter {
             sinceEntryFamousLaunchZoneNetBnb: null,
             // T147 等额捆绑簇差值（未持仓 → null fail-closed）
             sinceEntryEqualBundleWallets: null,
+            // T443 买入后小额捆绑砸盘事件（未持仓 → null/0 fail-closed）
+            secSinceEntrySmallSellBundle: null,
+            entrySmallSellBundleWallets: 0,
         };
         if (state._lastPositionKey && state._positions.has(state._lastPositionKey)) {
             positionFactors = this._positionFactors(
@@ -9601,6 +9729,9 @@ class FourMemeFactorAggregator extends EventEmitter {
             sinceEntryFamousLaunchZoneNetBnb: positionFactors.sinceEntryFamousLaunchZoneNetBnb ?? null,
             // T147 等额捆绑簇差值（2026-11-16 bundle-wave-exit 卖臂主键；无持仓 → null）
             sinceEntryEqualBundleWallets: positionFactors.sinceEntryEqualBundleWallets ?? null,
+            // T443 买入后小额捆绑砸盘确认离场卖腿两键（secSince=null → 比较恒 false fail-closed）
+            secSinceEntrySmallSellBundle: positionFactors.secSinceEntrySmallSellBundle ?? null,
+            entrySmallSellBundleWallets: positionFactors.entrySmallSellBundleWallets ?? 0,
 
             // ── T107 市值拱形时间全清臂（2026-10-29 立法；2026-11-09 用户裁定持仓期化
             // 「mcapPeakBnb/secSinceMcapPeak/mcapRiseHalfSec 改为持有后的 Peak（其它的
