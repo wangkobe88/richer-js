@@ -211,6 +211,16 @@ const SLAM_NO_COVER_TYPES = Object.freeze(['mm_early_confirm', 'market_maker_reg
 //   会放进赢家（R2 42 票 +0.294；块差≤2 13 票含 BPQW +0.07）→ 必须严格相邻且 ≥3 块。
 const MICRO_BUNDLE_MIN_WALLETS = 6;
 const MICRO_BUNDLE_MAX_PER_WALLET_MEDIAN_BNB = 0.08;
+// T446 做市买点帧门·小额多钱包买入块买入占比过高臂 mm_small_bundle_share_high 判据原料（2026-12-21 用户看
+//   T443-ctl 五窗 (80,100] 12 张后裁定「把占比超过 6 成的全部干掉，可以豁免有大额参与的票」；豁免口径=
+//   单笔最大买入 >=0.5 BNB ∧ top1 持仓 <=20%）：
+//   「小额多钱包买入块」= 同块买入钱包数 >= SMALL_BUNDLE_BLOCK_MIN_WALLETS(5) ∧ 块内每钱包平均买入额
+//   （块买入 BNB 合计 ÷ 块买入钱包数）< SMALL_BUNDLE_BLOCK_MAX_PER_WALLET_AVG_BNB(0.2 BNB)；
+//   smallBundle5WalletBuyerSharePct = 在这些合格块里买过的钱包并集 ÷ 全史买入钱包数 ×100
+//   （全史不裁；含当前开放块；与 bundle4WalletBuyerSharePct 同源钱包段，按块资格增量维护计数、任意到达序收敛）；
+//   maxSingleBuyTickBnb = 全史单笔最大买入 BNB（钱包段唯一汇合点，每 tick 恰一次；豁免判据键）。
+const SMALL_BUNDLE_BLOCK_MIN_WALLETS = 5;
+const SMALL_BUNDLE_BLOCK_MAX_PER_WALLET_AVG_BNB = 0.2;
 // T389 做市买点帧门·买单额度同区间（单庄分仓）两键原料口径（2026-12-18 用户看 t384-w0 票 666
 //   0x8e4862f8b3659c47d323d4690426c55be5957777 信号页「所有的买入额度，基本上都在一个区间，这种单庄币的味道
 //   非常浓」）——「核心带」= 去尘买单（bnb_amount >= 0.01）中金额 >= 中位买额 × 0.5 的部分；
@@ -3377,9 +3387,45 @@ class FourMemeFactorAggregator extends EventEmitter {
         }
     }
 
+    /**
+     * T446 小额多钱包买入块（同块买入钱包 >= SMALL_BUNDLE_BLOCK_MIN_WALLETS ∧ 块内每钱包平均买入 <
+     *   SMALL_BUNDLE_BLOCK_MAX_PER_WALLET_AVG_BNB BNB）资格增量维护：
+     *   按块聚合后的状态重判合格与否（不依赖到达序）；跨线/掉线/新钱包分别维护 wallet → 合格块计数，
+     *   计数 0 即移出 Map。块内每钱包平均 = 块买入 BNB 合计 ÷ 块内不同买入钱包数。
+     */
+    _trackSmallBundle5Block(state, blockNumber, walletBnbMap, walletAddr, wasInBlock) {
+        if (!state._smallBundle5BlockQualified) state._smallBundle5BlockQualified = new Set();
+        if (!state._smallBundle5WalletBlockCount) state._smallBundle5WalletBlockCount = new Map();
+        const qualified = state._smallBundle5BlockQualified;
+        const counts = state._smallBundle5WalletBlockCount;
+        const wasQ = qualified.has(blockNumber);
+        let total = 0;
+        for (const v of walletBnbMap.values()) total += v;
+        const nowQ = walletBnbMap.size >= SMALL_BUNDLE_BLOCK_MIN_WALLETS
+            && (total / walletBnbMap.size) < SMALL_BUNDLE_BLOCK_MAX_PER_WALLET_AVG_BNB;
+        const inc = (w) => counts.set(w, (counts.get(w) || 0) + 1);
+        const dec = (w) => {
+            const n = (counts.get(w) || 0) - 1;
+            if (n > 0) counts.set(w, n);
+            else counts.delete(w);
+        };
+        if (wasQ && !nowQ) {
+            for (const w of walletBnbMap.keys()) dec(w);
+            qualified.delete(blockNumber);
+        } else if (!wasQ && nowQ) {
+            for (const w of walletBnbMap.keys()) inc(w);
+            qualified.add(blockNumber);
+        } else if (wasQ && nowQ && !wasInBlock) {
+            inc(walletAddr);
+        }
+    }
+
     _applyWalletAggregation(state, tick, vars) {
         const walletAddr = tick.sender_address || tick.trader_address || null;
         const { isBuy, bnbAmount, tokenAmount, blockNumber } = vars;
+
+        // T446 全史单笔最大买入 BNB（wallet 段唯一汇合点，每 tick 恰一次；直推 / defer 同源）
+        if (isBuy && bnbAmount > state._maxSingleBuyTickBnb) state._maxSingleBuyTickBnb = bnbAmount;
 
         // T443 买入后小额捆绑砸盘事件原料（wallet 段唯一汇合点；直推 / defer 恰一次）：
         //   买方记首次买入块号（min）；卖方按块累计每钱包卖额并维护候选块 Set。
@@ -3933,7 +3979,11 @@ class FourMemeFactorAggregator extends EventEmitter {
                         _bwb = new Map();
                         state._blockBuyWalletBnbAll.set(blockNumber, _bwb);
                     }
+                    const _bwbHas = _bwb.has(walletAddr);
                     _bwb.set(walletAddr, (_bwb.get(walletAddr) || 0) + bnbAmount);
+                    // T446 小额多钱包买入块（同块 >=5 钱包 ∧ 块内每钱包平均买入 < 0.2 BNB）原料：
+                    //   按块聚合状态重判资格、增量维护 wallet→合格块计数（任意到达序收敛）
+                    this._trackSmallBundle5Block(state, blockNumber, _bwb, walletAddr, _bwbHas);
                 }
             }
             // ── 等额买簇原料（T74 2026-10-26 0x8c4a…7777 对倒案）：amountKey → 同额买入
@@ -5071,6 +5121,12 @@ class FourMemeFactorAggregator extends EventEmitter {
                                      //   全史不裁（与 _blockBuyWalletsAll 同款）、写点同处（wallet 段，真 sender）、
                                      //   累加=交换律 → defer 乱序回推收敛；读点取「块内买入钱包数 >=4」各块里
                                      //   每个钱包的该块累计买额的合并中位数（bundle4WalletPerWalletMedianBnb）
+            // T446 小额多钱包买入块（同块 >=5 钱包 ∧ 块内每钱包平均买入 < 0.2 BNB）买入钱包并集原料：
+            //   qualified=当前合格块号 Set；walletBlockCount=钱包 → 参与合格块数（>0 计入并集，删 0 项）
+            //   写点=_blockBuyWalletBnbAll 同处（wallet 段，真 sender）；按块聚合状态重判资格 → 任意到达序收敛
+            _smallBundle5BlockQualified: null,
+            _smallBundle5WalletBlockCount: null,
+            _maxSingleBuyTickBnb: 0, // T446 全史单笔最大买入 BNB（wallet 段写点，每 tick 恰一次）
             _buyAmountsAll: [],   // T389 买单额度同区间原料：全史买入 tick 的 BNB 金额列表（钱包段唯一汇合点
                                   //   恰计一次；只追加、读点统计与序无关 → defer 乱序回推收敛）；去尘在读点按
                                   //   BUY_AMOUNT_CORE_DUST_BNB 过滤
@@ -9557,6 +9613,14 @@ class FourMemeFactorAggregator extends EventEmitter {
         const _bundle4WalletBuyerSharePct = state._buyerAddresses.size > 0
             ? parseFloat((100 * state._multiWalletBlockBuyers.size / state._buyerAddresses.size).toFixed(2))
             : null;
+        // T446 小额多钱包买入块（同块 >=5 钱包 ∧ 块内每钱包平均买入 < 0.2 BNB）买入钱包占比 %（先算成标量再写普通键；
+        //   分子=_smallBundle5WalletBlockCount 正计数钱包数（参与过任一合格块的钱包并集），分母=_buyerAddresses 全史买入钱包）
+        const _smallBundle5WalletBuyerSharePct = state._buyerAddresses.size > 0
+            ? parseFloat((100 * (state._smallBundle5WalletBlockCount ? state._smallBundle5WalletBlockCount.size : 0)
+                / state._buyerAddresses.size).toFixed(2))
+            : null;
+        // T446 全史单笔最大买入 BNB（4 位小数；无买单=0 有证据零值）
+        const _maxSingleBuyTickBnb = parseFloat((Number(state._maxSingleBuyTickBnb) || 0).toFixed(4));
         // T382 修订 首块多钱包超小额捆绑两键（BNB）：
         //   firstBlockBuyTotalBnb = 首块（firstBlockNumber）买单 BNB 合计（_firstBlockBuyBnbAmount，价格段
         //     累计、每 tick 恰计一次；无首块=null；4 位小数）——「这批小额捆绑的总额度足够大」的总额键；
@@ -10591,6 +10655,13 @@ class FourMemeFactorAggregator extends EventEmitter {
             // 买入额的合并中位数（全史不裁、含当前开放块；无 >=4 钱包块 = null 缺证据）。做市买点帧门
             // mm_multi_wallet_bundle 的「小额捆绑才拦、大额捆绑豁免」金额判据键（仅普通做市币激活）。
             bundle4WalletPerWalletMedianBnb: _bundle4WalletPerWalletMedianBnb,
+            // T446 小额多钱包买入块（同块 >=5 买入钱包 ∧ 块内每钱包平均买入 < 0.2 BNB）买入钱包占比 %：
+            //   合格块内买过的钱包并集 ÷ 全史买入钱包数 ×100（全史不裁；含当前开放块；null=尚无买入钱包 fail-closed）。
+            //   做市买点帧门 mm_small_bundle_share_high 的占比判据键（>60% 拦）。
+            smallBundle5WalletBuyerSharePct: _smallBundle5WalletBuyerSharePct,
+            // T446 全史单笔最大买入 BNB（0=无买单有证据零值）：mm_small_bundle_share_high 的豁免判据键
+            //   （单笔 >= 0.5 BNB ∧ top1HolderCircPct <= 20% → 有大额参与豁免不拦）。
+            maxSingleBuyTickBnb: _maxSingleBuyTickBnb,
             // T383 做市买点帧门·连续小额多钱包捆绑块（做市买点帧门 mm_micro_bundle_streak 判据源）：
             // microBundleBlockStreak = 块号严格相邻（bn+1）的「小额多钱包块」（同块买入钱包数 ≥6 ∧ 该块每钱包
             //   买入额中位 ≤0.08 BNB）最长连续数（无块=0 有证据零值）；microBundleBlockCount = 此类块总数。

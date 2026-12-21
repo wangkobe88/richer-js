@@ -227,7 +227,7 @@ console.log('I. 源码口径断言');
   check('I1 读点纯函数禁 Date.now（now 由 buildFactorMap(state, asOf) 传入防前视）', () => {
     assert.ok(!readFn.includes('Date.now'), '读点函数出现 Date.now');
   });
-  const writeSeg = src.slice(src.indexOf('_applyWalletAggregation(state, tick, vars)'), src.indexOf('_applyWalletAggregation(state, tick, vars)') + 4000);
+  const writeSeg = src.slice(src.indexOf('_applyWalletAggregation(state, tick, vars)'), src.indexOf('_applyWalletAggregation(state, tick, vars)') + 6000);
   check('I2 写点在 _applyWalletAggregation 体内（两路径汇合点恰计一次）', () => {
     assert.ok(writeSeg.includes('state._totalTrades++'), '总笔数写点缺失');
     assert.ok(writeSeg.includes('state._slowDevBuyRing.push'), '买环写点缺失');
