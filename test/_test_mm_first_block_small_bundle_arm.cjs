@@ -56,7 +56,7 @@ const viaReg = (policy, tf) => FP.evaluateFactorPreBuy(cleanSnapshot(), { armAll
 
 console.log('A. 纯函数真值表 + 版本与注册');
 check('A1 版本 FP121 / PT231；常量 4 / 0.17 / 0.49；注册：显式激活臂集末位、门码表末位、门码 [本臂]、类别=组织性', () => {
-  assert.strictEqual(FP.FACTOR_PREBUY_VERSION, 'FP160');
+  assert.strictEqual(FP.FACTOR_PREBUY_VERSION, 'FP161');
   assert.strictEqual(PTR.POINT_TYPE_VERSION, 'PT302');
   assert.strictEqual(FP.MM_FIRST_BLOCK_SMALL_BUNDLE_MIN_WALLETS, 4);
   assert.strictEqual(FP.MM_FIRST_BLOCK_SMALL_BUNDLE_MAX_WALLET_BNB, 0.17);
@@ -185,7 +185,7 @@ check('C2 信号页类别镜像对锁 + 模板脚本版本 ≥481 + 强势做市
 });
 check('C3 接线源码锁：版本行 / 常量 / 臂函数 / 门行 / onlyHits / buildFactorGates / 导出 / 注册表 policy / 类别映射', () => {
   const fp = fs.readFileSync(path.join(ROOT, 'src', 'market-analysis', 'factor-pre-buy-check.js'), 'utf8');
-  assert.ok(fp.includes("const FACTOR_PREBUY_VERSION = 'FP160';") && fp.includes('T382 修订 强势做市币·首块多钱包超小额捆绑臂 mm_first_block_small_bundle'));
+  assert.ok(fp.includes("const FACTOR_PREBUY_VERSION = 'FP161';") && fp.includes('T382 修订 强势做市币·首块多钱包超小额捆绑臂 mm_first_block_small_bundle'));
   assert.ok(fp.includes('const MM_FIRST_BLOCK_SMALL_BUNDLE_MIN_WALLETS = 4;')
     && fp.includes('const MM_FIRST_BLOCK_SMALL_BUNDLE_MAX_WALLET_BNB = 0.17;')
     && fp.includes('const MM_FIRST_BLOCK_SMALL_BUNDLE_MIN_TOTAL_BNB = 0.49;'));
