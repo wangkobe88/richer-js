@@ -1,6 +1,6 @@
 # daily-model-update — Daily 例行画像更新（182）
 
-迁自 pumpfun-wss-trader（2026-09-27）。cron 每日两次自动维护两级离线画像，供 TPA（TokenPositionAnalyzer）实时读侧消费：
+迁自 pumpfun-wss-trader（2026-09-27）。cron 每日两次自动维护离线资产，供 TPA/FA 消费：
 
 ```
 step3  token 分类    最新 N 个 virtual 实验的全史 ticks 离线重分类 → token_profiles
@@ -8,9 +8,13 @@ step3  token 分类    最新 N 个 virtual 实验的全史 ticks 离线重分�
 step4  钱包画像     高频钱包（tick≥3，--days 14）离线全历史 profile → wallet_offline_profiles
                     （build-wallet-profiles.cjs；须在 step3 后——依赖 token_profiles 的
                      flash_crash_period/first_tick_time 算 bad_action 靶向率）
+step5  sybil 名单    过去 14 天重扫 wss_price_ticks → copy-trade-pairs.json.gz → 大簇名单
+                    → config/rosters/sybil-clusters.json
+                    （scan-copy-trade-clusters --days 14 不带 --commit → build-sybil-clusters
+                     --commit（默认 edgeMode=and 双高判据）→ 有变化自动 git commit/push）
 ```
 
-只迁这两步；母版 step1/2/5/6（轮换记录/回测对比/实验轮换/ML）按迁移裁定排除。
+母版 step1/2/6（轮换记录/回测对比/实验轮换/ML）按迁移裁定排除；richer-js 新增 step5。
 
 ## 部署（182）
 
@@ -42,9 +46,13 @@ step4  钱包画像     高频钱包（tick≥3，--days 14）离线全历史 pr
 
 ## 维护要点
 
-- **stdout 是协议**：step3/step4 靠 `lib/parse.js` 正则从子进程 stdout 提取指标。改
-  build-token-profiles / build-wallet-profiles 的 console.log 文案必须同步 parse.js +
-  `test/_test_daily_parse_summary.cjs` fixture（漂移后果：指标静默 null，页面显 —，不崩）
+- **stdout 是协议**：step3/step4/step5 靠 `lib/parse.js` 正则从子进程 stdout 提取指标。改
+  build-token-profiles / build-wallet-profiles / scan-copy-trade-clusters / build-sybil-clusters
+  的 console.log 文案必须同步 parse.js + `test/_test_daily_parse_summary.cjs` fixture（漂移后果：
+  指标静默 null，页面显 —，不崩；step4/step5 核心字段 null 会显式 throw）
+- **step5 自动 commit/push**：只提交 `config/rosters/sybil-clusters.json`（名单无变化不提交）；
+  push 失败会 `pull --rebase` 重试一次，仍失败 step fail 下轮续跑补推。引擎进程加载名单是启动
+  静态快照，例行更新后需下次重启实验才生效。scan 不带 `--commit` → 不碰 copy-wallet-roster
 - 日志：`logs/daily-cron-YYYYMMDD-HHMM.log`（每触发一个文件）
 - flock 锁 `/tmp/richer-daily.lock`（与 182 同机母版 pumpfun 的 `/tmp/daily-model.lock` 互相独立）
 - step3 逐实验循环可能小时级（跨实验重复 token 重复拉）；间隔 15.5h + flock 不会叠跑，

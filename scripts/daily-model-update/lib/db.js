@@ -1,5 +1,5 @@
 /**
- * model_iteration_metrics 指标表 CRUD + 断点续跑状态机（Daily 流程：画像维护两步）
+ * model_iteration_metrics 指标表 CRUD + 断点续跑状态机（Daily 流程：画像维护三步）
  *
  * 迁自 pumpfun-wss-trader scripts/daily-model-update/lib/db.js（2026-09-27）。
  * 被 run-daily.js / 各 step 共用。所有核心数字写入 metrics jsonb。
@@ -11,8 +11,8 @@
  *      dbManager 自身 dotenv 是 './config/.env' 相对 CWD → 本模块顶层先以绝对路径
  *      加载同一 .env（dotenv 不覆盖已设值），防 cron/异目录 CWD 漂移取不到 env
  *      （cron wrapper cd $REPO 是双保险）。
- *   2. STEPS 裁两步（step3 token 分类 → step4 离线钱包画像）；step1/2/5/6 不迁
- *      （轮换记录/回测对比/实验轮换/ML——迁移裁定排除）。
+ *   2. STEPS 三步（step3 token 分类 → step4 离线钱包画像 → step5 sybil 簇名单，14 天滑窗）；
+ *      母版 step1/2/6 不迁（轮换记录/回测对比/实验轮换/ML——迁移裁定排除）。
  *   3. 删 setExperimentIds / getLastCompleted（step1/2/5 专用，无消费者）。
  *
  * 表字段（DDL：scripts/sql/create-model-iteration-metrics.sql）:
@@ -31,11 +31,14 @@ const TABLE = 'model_iteration_metrics';
 
 // 步骤顺序（断点续跑据此推进）。step4 须在 step3 后（依赖 token_profiles 的
 // flash_crash_period/first_tick_time 算 bad_action 靶向率——build-wallet-profiles 头注纪律）。
-const STEPS = ['step3', 'step4'];
+// step5 sybil 簇名单更新（14 天滑窗重扫 → build-sybil-clusters --commit → 自动 commit/push），
+// 与 step3/4 数据无依赖，放最后（step3/4 失败不写名单；step5 自身有 git 同步职责）。
+const STEPS = ['step3', 'step4', 'step5'];
 // metrics jsonb 的 step 键
 const METRIC_KEYS = {
   step3: 'step3_token_profile',
   step4: 'step4_wallet_profiles',
+  step5: 'step5_sybil_clusters',
 };
 
 function nowIso() { return new Date().toISOString(); }

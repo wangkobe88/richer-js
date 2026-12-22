@@ -12,13 +12,16 @@
  * 指纹远超档 B 判据，却因 followers<20 不在 350 名单里）——本文件补这个盲区。
  *
  * 簇定义（定义非调参，改=改口径）：
- *   - 一档强边：co >= coThr(50) 且 (sellSync/co >= ratio(0.5) 或 even/co >= ratio(0.5))
- *     （同步卖出或等额复制过半 = 同一操作者的行为指纹；单靠共现=同场抢盘 bot 噪声）
- *   - 二档强边（2026-10-26 0x2fe5 团伙案用户裁定）：co >= tier2Co(20) 且
- *     (sellSync/co >= tier2Ratio(0.85) 或 even/co >= tier2Ratio(0.85))——补新批次盲区：
- *     新养号总票数没刷够 50，co 物理不足一档门槛，但比例指纹拉满（三胞胎批 co=33-35
- *     同步卖/等额 0.85-0.91 依然漏网）。比例门槛收到 0.85 防误咬真跟单（leader-
- *     follower 的 even/sellSync 比例天然高，0.5 档全靠 co>=50 兜底）
+ *   2026-12-22 质量收紧（用户「提升数据质量」）：边判据默认从单边 OR 改为双边 AND——
+ *   「同步卖比例」与「等额镜像比例」必须同时过线（同操作者的镜像买 + 同步清仓双指纹）；
+ *   旧单边 OR 仅 `--edge-mode or` 保留作对照。原因：OR 边把大量只满足单维度的活跃钱包
+ *   并入少数超大簇（12-22 重扫 14d 名单中位 syb 44.2%、30 线覆盖 63% 执行回合，失去选择性）；
+ *   AND 后名单规模/中位回到旧名单量级且仍覆盖真实协同票（见 _test_sybil_build_clusters 真值表）。
+ *   - 一档强边（默认 AND）：co >= coThr(50) 且 sellSync/co >= andRatio(0.7) 且 even/co >= andRatio(0.7)
+ *     （旧 OR 口径：co >= coThr 且 (sellSync/co >= ratio(0.5) 或 even/co >= ratio(0.5))）
+ *   - 二档强边（2026-10-26 0x2fe5 团伙案补新批次盲区）：co >= tier2Co(20) 且
+ *     sellSync/co >= tier2AndRatio(0.85) 且 even/co >= tier2AndRatio(0.85)
+ *     （旧 OR 口径：任一比例 >= tier2Ratio(0.85)；比例门槛 0.85 防误咬真跟单）
  *   - 分发号通道（同案裁定）：钱包级统计（缓存 meta.wallets，scan 2026-10-26 起）
  *     buys==0 且 sells>0 且 tokens >= distTokens(50) → 直接入名单——pair 域只统计
  *     首买滑窗，零买入的分发号（0x7154c0…2022：2686 票纯卖、场外分发货指纹）在
@@ -30,11 +33,14 @@
  * 用法（182）：
  *   node scripts/build-sybil-clusters.cjs                 # 只打印统计，不写文件
  *   node scripts/build-sybil-clusters.cjs --commit        # 写 config/rosters/sybil-clusters.json
- *   node scripts/build-sybil-clusters.cjs --co-thr 50 --ratio 0.5 --min-size 3
- *   node scripts/build-sybil-clusters.cjs --tier2-co 20 --tier2-ratio 0.85 --dist-tokens 50
+ *   node scripts/build-sybil-clusters.cjs --edge-mode and --co-thr 50 --and-ratio 0.7 --min-size 3
+ *   node scripts/build-sybil-clusters.cjs --tier2-co 20 --tier2-and-ratio 0.85 --dist-tokens 50
+ *   node scripts/build-sybil-clusters.cjs --edge-mode or   # 旧单边 OR 口径（对照/回滚）
  *
- * 维护口径：与主名单同源（14 天滑窗 pair 缓存，`--from-cache` 调参零网络）——
- * 重扫 pair 缓存后重跑本脚本 → --commit → push → 重启实验进程生效（FA 静态快照）。
+ * 维护口径：与主名单同源（14 天滑窗 pair 缓存）——已嵌入 daily-model-update 例行
+ * 更新流程 step5（scripts/daily-model-update/steps/step5-update-sybil-clusters.js：
+ * 14 天重扫 → 本脚本 --commit → 自动 commit/push）；重扫后重跑 → --commit → push →
+ * 重启实验进程生效（FA 静态快照）。
  */
 
 'use strict';
@@ -54,20 +60,32 @@ function argOf(name, dflt) {
   return Number.isFinite(v) ? v : dflt;
 }
 
+function argStr(name, dflt) {
+  const i = process.argv.indexOf(name);
+  if (i === -1 || process.argv[i + 1] === undefined) return dflt;
+  return String(process.argv[i + 1]);
+}
+
 /**
  * 簇构建纯函数（单测 test/_test_sybil_build_clusters.cjs 锁定真值表）。
  * @param {Array<{k:string, co:number, sellSync?:number, even?:number}>} pairsArr pair 统计数组
  * @param {Object<string,{tokens:number,buys:number,sells:number}>|null} walletsStat 钱包级统计
  *   （老缓存无此段=null：分发号通道跳过，一二档照常——fail-open 不炸）
- * @param {Object} opts {coThr, ratio, minSize, tier2Co, tier2Ratio, distTokens}
+ * @param {Object} opts {edgeMode:'and'|'or', coThr, ratio, andRatio, minSize, tier2Co,
+ *   tier2Ratio, tier2AndRatio, distTokens}
+ *   - edgeMode 默认 'and'：一档 co>=coThr ∧ 同步卖比>=andRatio ∧ 等额比>=andRatio；
+ *     二档 co>=tier2Co ∧ 同步卖比>=tier2AndRatio ∧ 等额比>=tier2AndRatio
+ *   - edgeMode='or'：旧口径（任一比例过线），参数 ratio / tier2Ratio
  * @returns {{clusters:Array<string[]>, distributors:string[], tier1Edges:number,
  *   tier2Edges:number, union:string[]}}
  */
 function buildClustersFromPairs(pairsArr, walletsStat, opts = {}) {
   const {
-    coThr = 50, ratio = 0.5, minSize = 3,
-    tier2Co = 20, tier2Ratio = 0.85, distTokens = 50,
+    edgeMode = 'and',
+    coThr = 50, ratio = 0.5, andRatio = 0.7, minSize = 3,
+    tier2Co = 20, tier2Ratio = 0.85, tier2AndRatio = 0.85, distTokens = 50,
   } = opts;
+  const useAnd = edgeMode !== 'or';
   const adj = new Map();
   let tier1Edges = 0, tier2Edges = 0;
   const addEdge = (a, b) => {
@@ -83,8 +101,10 @@ function buildClustersFromPairs(pairsArr, walletsStat, opts = {}) {
     const evR = co > 0 ? (Number(p.even) || 0) / co : 0;
     const [a, b] = String(p.k || '').split('|');
     if (!a || !b) continue;
-    if (co >= coThr && (ssR >= ratio || evR >= ratio)) { addEdge(a, b); tier1Edges++; }
-    else if (ssR >= tier2Ratio || evR >= tier2Ratio) { addEdge(a, b); tier2Edges++; }
+    const tier1 = co >= coThr && (useAnd ? (ssR >= andRatio && evR >= andRatio) : (ssR >= ratio || evR >= ratio));
+    const tier2 = useAnd ? (ssR >= tier2AndRatio && evR >= tier2AndRatio) : (ssR >= tier2Ratio || evR >= tier2Ratio);
+    if (tier1) { addEdge(a, b); tier1Edges++; }
+    else if (tier2) { addEdge(a, b); tier2Edges++; }
   }
   // 连通分量
   const seen = new Set();
@@ -125,11 +145,18 @@ function buildClustersFromPairs(pairsArr, walletsStat, opts = {}) {
 module.exports = { buildClustersFromPairs };
 
 function main() {
+  const EDGE_MODE = argStr('--edge-mode', 'and');
+  if (EDGE_MODE !== 'and' && EDGE_MODE !== 'or') {
+    console.error(`--edge-mode 只支持 and|or（收到 ${EDGE_MODE}）`);
+    process.exit(1);
+  }
   const CO_THR = argOf('--co-thr', 50);
   const RATIO = argOf('--ratio', 0.5);
+  const AND_RATIO = argOf('--and-ratio', 0.7);
   const MIN_SIZE = argOf('--min-size', 3);
   const TIER2_CO = argOf('--tier2-co', 20);
   const TIER2_RATIO = argOf('--tier2-ratio', 0.85);
+  const TIER2_AND_RATIO = argOf('--tier2-and-ratio', 0.85);
   const DIST_TOKENS = argOf('--dist-tokens', 50);
   const COMMIT = process.argv.includes('--commit');
 
@@ -150,8 +177,9 @@ function main() {
 
   const { clusters, distributors, tier1Edges, tier2Edges, union } =
     buildClustersFromPairs(pairs, walletsStat, {
-      coThr: CO_THR, ratio: RATIO, minSize: MIN_SIZE,
-      tier2Co: TIER2_CO, tier2Ratio: TIER2_RATIO, distTokens: DIST_TOKENS,
+      edgeMode: EDGE_MODE,
+      coThr: CO_THR, ratio: RATIO, andRatio: AND_RATIO, minSize: MIN_SIZE,
+      tier2Co: TIER2_CO, tier2Ratio: TIER2_RATIO, tier2AndRatio: TIER2_AND_RATIO, distTokens: DIST_TOKENS,
     });
 
   // 每簇审计统计（最大 co、平均同步卖比）——FA 不消费
@@ -178,8 +206,14 @@ function main() {
   });
 
   console.log(`pair 缓存: ${pairs.length} 条（days=${parsed.meta?.days ?? '?'}，wallets 统计 ${walletsStat ? Object.keys(walletsStat).length + ' 个' : '无（老缓存）'}）`);
-  console.log(`一档强边(co>=${CO_THR} 且 同步卖/等额>=${RATIO}): ${tier1Edges} 条`);
-  console.log(`二档强边(co>=${TIER2_CO} 且 同步卖/等额>=${TIER2_RATIO}): ${tier2Edges} 条`);
+  console.log(`判据模式: edgeMode=${EDGE_MODE}${EDGE_MODE === 'and' ? ` (一档两比>=${AND_RATIO} / 二档两比>=${TIER2_AND_RATIO})` : ` (一档任一>=${RATIO} / 二档任一>=${TIER2_RATIO})`}`);
+  if (EDGE_MODE === 'and') {
+    console.log(`一档强边(co>=${CO_THR} 且 同步卖>=${AND_RATIO} 且 等额>=${AND_RATIO}): ${tier1Edges} 条`);
+    console.log(`二档强边(co>=${TIER2_CO} 且 同步卖>=${TIER2_AND_RATIO} 且 等额>=${TIER2_AND_RATIO}): ${tier2Edges} 条`);
+  } else {
+    console.log(`一档强边(co>=${CO_THR} 且 同步卖/等额>=${RATIO}): ${tier1Edges} 条`);
+    console.log(`二档强边(co>=${TIER2_CO} 且 同步卖/等额>=${TIER2_RATIO}): ${tier2Edges} 条`);
+  }
   console.log(`分发号(零买入纯卖 tokens>=${DIST_TOKENS}): ${distributors.length} 个`);
   console.log(`大簇(size>=${MIN_SIZE}): ${clusters.length} 个，钱包并集（含分发号）${union.length} 个`);
   const sizeHist = new Map();
@@ -203,16 +237,17 @@ function main() {
   const out = {
     version: 1,
     generatedAt: new Date().toISOString(),
-    note: 'sybil 大簇（用户裁定 2026-10-20 乌龟案 + 2026-10-26 0x2fe5 团伙案）：'
-      + '一档强边(co>=50 且 同步卖/等额过半) + 二档强边(co>=20 且 >=0.85，新批次补盲) '
+    note: 'sybil 大簇（用户裁定 2026-10-20 乌龟案 + 2026-10-26 0x2fe5 团伙案；2026-12-22 边判据收紧为双边 AND）：'
+      + `edgeMode=${EDGE_MODE}；一档强边(co>=${CO_THR} 且 同步卖与等额镜像均达线) + 二档强边(co>=${TIER2_CO} 且 两比均达线，新批次补盲) `
       + '+ 分发号通道(零买入纯卖 tokens>=50，pair 域结构性隐身) 连通分量 size>=3——'
-      + 'FA 因子 sybilClusterHolderCircPct 原料（簇内钱包合计净持仓÷流通×100，阈值 <35 拦）。'
+      + 'FA 因子 sybilClusterHolderCircPct 原料（簇内钱包合计净持仓÷流通×100）。'
       + '独立于 copy-wallet-roster.json（主名单 memberNeedsLeader 剪掉的闭环小簇在此补齐）；'
       + 'size=2 镜像对（铁指纹）走 sybil-clusters-manual.json 人工锚定（FA loader 合并，本脚本不覆盖）；'
-      + '重扫 pair 缓存后重跑 scripts/build-sybil-clusters.cjs --commit 覆盖本文件。',
+      + '维护=scripts/daily-model-update 例行流程 step5（14 天重扫 → 本脚本 --commit → 自动 commit/push）。',
     params: {
-      coThr: CO_THR, ratio: RATIO, minSize: MIN_SIZE,
-      tier2Co: TIER2_CO, tier2Ratio: TIER2_RATIO, distTokens: DIST_TOKENS,
+      edgeMode: EDGE_MODE,
+      coThr: CO_THR, ratio: RATIO, andRatio: AND_RATIO, minSize: MIN_SIZE,
+      tier2Co: TIER2_CO, tier2Ratio: TIER2_RATIO, tier2AndRatio: TIER2_AND_RATIO, distTokens: DIST_TOKENS,
       source: 'copy-trade-pairs.json.gz', sourceDays: parsed.meta?.days ?? null,
     },
     clusters: outClusters,

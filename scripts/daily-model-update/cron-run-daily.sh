@@ -5,8 +5,8 @@
 #   30 6,22 * * * /home/ubuntu/richer-js/scripts/daily-model-update/cron-run-daily.sh
 #
 # - 强制 NODE_OPTIONS=--max-old-space-size=12288：step3 token 分类 / step4 钱包画像拉全史
-#   ticks 内存可达数 GB；run-daily.js 的子步骤经 execSync 继承父进程环境变量，
-#   在此设一次即覆盖全链路（子进程命令里也显式带同值，双保险）。
+#   ticks / step5 sybil 名单 14 天 pair 重扫内存可达数 GB；run-daily.js 的子步骤经 execSync
+#   继承父进程环境变量，在此设一次即覆盖全链路（子进程命令里也显式带同值，双保险）。
 # - flock -n 防并发：上一轮 daily 仍在跑（跨触发点）则本次静默跳过。
 #   ★锁名独立于母版（/tmp/daily-model.lock）——182 同机两仓库并行，不能互挤。
 # - 日期戳日志 logs/daily-cron-YYYYMMDD-HHMM.log，避免单文件无限增长。
