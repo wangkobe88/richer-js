@@ -58,7 +58,7 @@ const viaReg = (policy, tf) => FP.evaluateFactorPreBuy(cleanSnapshot(), { ...eng
 console.log('A. 纯函数真值表 + 版本与注册');
 check('A1 常量版本：因子门 FP81、注册表 PT159（T313 续三十五 上涨趋势家族追加本臂）', () => {
     assert.strictEqual(FP.FACTOR_PREBUY_VERSION, 'FP168');
-    assert.strictEqual(PTR.POINT_TYPE_VERSION, 'PT311');
+    assert.strictEqual(PTR.POINT_TYPE_VERSION, 'PT312');
 });
 check('A2 真值表：medianUp=0 命中；medianUp=1 不命中；缺证据（null/undefined/NaN/字符串/±Infinity）fail-open 不命中且读数 null', () => {
     assert.deepStrictEqual(arm({ [KEY]: 0 }), { hit: true, medianUp: 0 });
@@ -84,7 +84,7 @@ console.log('C. 注册表：激活面恰普通做市币一类');
 check('C1 激活面 = 普通做市币 + 早买待确认（T319 续二 policy 逐字抄普通做市币）+ 上涨趋势家族三类型（T313 续三十五扩展）+ T429 新两类型保护臂；带引号的臂码在注册表源码里恰出现 6 次', () => {
     const who = PTR.POINT_TYPES.filter((t) => t && t.policy && (t.policy.factorCheckArmActivate || []).includes(ARM)).map((t) => t.id);
     assert.deepStrictEqual([...who].sort(), ['market_maker_regular_pit', 'mm_early_confirm', 'smart_money_trend_climb', 'suspected_weak_zhuang', 'steady_trend_climb', 'mm_early_organic_momentum', 'high_momentum_cool_turnover'].sort());
-    assert.deepStrictEqual(pol('mm_early_sellpoint_block').factorCheckArmActivate, [], 'PT311 空 FP 臂不激活本臂');
+    assert.deepStrictEqual(pol('mm_early_sellpoint_block').factorCheckArmActivate, [], 'PT312 空 FP 臂不激活本臂');
     const rsrc = fs.readFileSync(path.join(ROOT, 'src', 'market-analysis', 'point-type-router.js'), 'utf8');
     assert.strictEqual((rsrc.match(/'mm_holder_stall'/g) || []).length, 6);
 });
@@ -219,7 +219,7 @@ console.log('F. 接线源码锁');
     });
     check('F2 注册表：版本 PT159、版本注记含本臂与用户原话；清单末位；上涨趋势家族清单追加本臂', () => {
         const r = read('src', 'market-analysis', 'point-type-router.js');
-        assert.ok(/const POINT_TYPE_VERSION = 'PT311';/.test(r) && /PT159=T313 续三十五 上涨趋势家族（持续上涨 \/ 聪明钱持续上涨 \/ 疑似弱庄）policy 因子门激活清单追加臂 mm_holder_stall/.test(r));
+        assert.ok(/const POINT_TYPE_VERSION = 'PT312';/.test(r) && /PT159=T313 续三十五 上涨趋势家族（持续上涨 \/ 聪明钱持续上涨 \/ 疑似弱庄）policy 因子门激活清单追加臂 mm_holder_stall/.test(r));
         assert.ok(r.includes('如果价格有上涨趋势，但是持有者在负增长'));
         assert.ok(r.includes("'mm_pulse_leg', 'mm_burst_then_dry', 'mm_holder_stall', 'mm_multi_wallet_bundle', 'mm_exact_roundtrip', 'mm_big_block_buy', 'mm_first_block_pump_fade', 'mm_thin_main_blocks', 'mm_tail_quiet', 'mm_low_block_liquidity', 'mm_micro_bundle_streak', 'mm_uniform_buy_amount', 'mm_dev_partial_sell', 'mm_holder_recent4_weak', 'mm_machine_net_buy_heavy', 'mm_reg_blk_net_buy_weak', 'mm_reg_act15s_overheated', 'mm_reg_post_gap_buy_thin', 'mm_reg_effective_buyers_thin', 'mm_small_bundle_share_high', 'mm_post_peak_small_buy_dominant', 'mm_reg_launch_bundle_cluster_dom'],"));
         assert.ok(r.includes("'mm_burst_then_dry', 'mm_holder_stall', 'mm_early_high_ath', 'mm_early_low_exact_sell', 'mm_thin_main_blocks', 'mm_micro_bundle_streak', 'mm_uniform_buy_amount', 'mm_dev_partial_sell', 'mm_no_buyer_after_first_wave', 'mm_post_peak_dry', 'mm_first_big_buy_blocks', 'mm_first_big_buy_stale', 'mm_launch_break_big_age', 'mm_holder_recent4_no_growth', 'mm_holder_fast_drawdown_rebound', 'mm_early_real_holders_thin', 'mm_early_wave_crowd', 'mm_early_first_block_pump', 'mm_early_weak_momentum', 'mm_early_never_dipped_floor', 'mm_early_low_block_net_buy', 'mm_early_holders_crowded', 'mm_early_post_peak_liq_high', 'mm_early_block_liq_uniform', 'mm_early_age_since_first_big_buy_recent', 'mm_early_same_wallet_roundtrip', 'mm_small_bundle_share_high', 'mm_post_peak_small_buy_dominant'],"));

@@ -54,7 +54,7 @@ const viaPolicy = (policy, tf) => FP.evaluateFactorPreBuy(cleanSnapshot(), {
 console.log('A. 判据真值表 + 常量 + 注册');
 check('A1 版本 FP121 / PT231；常量 streak>=3 / K=6 / M=0.08；注册：显式激活臂集末位、门码表末位、类别=组织性协同、确认帧补门跳过', () => {
   assert.strictEqual(FP.FACTOR_PREBUY_VERSION, 'FP168');
-  assert.strictEqual(PTR.POINT_TYPE_VERSION, 'PT311');
+  assert.strictEqual(PTR.POINT_TYPE_VERSION, 'PT312');
   assert.strictEqual(FP.MM_MICRO_BUNDLE_MIN_STREAK, 3);
   assert.deepStrictEqual(FA.MICRO_BUNDLE_LINES, { minWallets: 6, maxPerWalletMedianBnb: 0.08 });
   assert.ok(FP.ACTIVATION_ONLY_ARM_CODES.has(ARM));
@@ -85,7 +85,7 @@ check('A3 缺证据 fail-open：null / undefined / NaN / 字符串 / ±Infinity 
 console.log('B. 激活面 / 门层分派 / 链序');
 check('B1 激活面=做市系四类型（rhythm / regular / early / late）；其余类型一律不激活', () => {
   const on = PTR.POINT_TYPES.filter((t) => ((t.policy || {}).factorCheckArmActivate || []).includes(ARM)).map((t) => t.id);
-  assert.deepStrictEqual(on, MM_TYPES.filter((id) => id !== 'mm_early_sellpoint_block'), 'PT311：卖点早买空 FP 臂不激活本臂');
+  assert.deepStrictEqual(on, MM_TYPES.filter((id) => id !== 'mm_early_sellpoint_block'), 'PT312：卖点早买空 FP 臂不激活本臂');
   assert.deepStrictEqual(pol('mm_early_sellpoint_block').factorCheckArmActivate, []);
   assert.deepStrictEqual(pol('market_maker_rhythm_pit').factorCheckArmActivate.slice(-7), [ARM, 'mm_first_block_small_bundle', 'mm_uniform_buy_amount', 'mm_dev_partial_sell', 'mm_thin_main_blocks', 'mm_small_bundle_share_high', 'mm_post_peak_small_buy_dominant']);
   assert.strictEqual(pol('market_maker_regular_pit').factorCheckArmActivate.length, 28);
@@ -158,7 +158,7 @@ check('C3 接线源码锁：FA 常量/读点/键/导出；FP 臂函数/onlyHits/
   assert.ok(fp.includes('mmLowBlockLiquidity, mmMicroBundleStreak, mmFirstBlockSmallBundle, mmUniformBuyAmount, mmDevPartialSell, mmNoBuyerAfterFirstWave, mmRecentBlockRise, mmPostPeakDry, mmFirstBigBuyBlocks, mmFirstBigBuyStale, mmLaunchBreakBigAge, mmHolderRecent4NoGrowth, mmHolderFastDrawdownRebound, highHoldGap90, highHoldLaunchMcapDump, mmHolderRecent4Weak, mmTop2BundleHoldLow, mmMachineNetBuyHeavy, mmEarlyRealHoldersThin, highHoldSellTickHeavy, highHoldAct90Heavy, mmRegBlkNetBuyWeak, mmRegAct15sOverheated, mmRegPostGapBuyThin, mmEarlyWaveCrowd, mmEarlyFirstBlockPump, mmEarlyWeakMomentum, mmEarlyNeverDippedFloor, mmEarlyLowBlockNetBuy, mmEarlyHoldersCrowded, highHoldAnchorWhaleBuy, mmLateWeakReboundPit, highHoldNetBuyNegative, mmEarlyPostPeakLiqHigh, mmEarlyMicroBundleSingle, mmRegEffectiveBuyersThin, mmEarlyBlockLiqUniform, mmEarlyFirstBlockShareHigh, highHoldSybilClusterOverhang, highHoldBlockLiquidityHeavy, highHoldBurstWaveSellHeavy, mmEarlyAgeSinceFirstBigBuyRecent, mmEarlySameWalletRoundtrip, mmEarlyHugeBlockBuy, mmSmallBundleShareHigh, mmPostPeakSmallBuyDominant, eprGmgnCrowdHigh, eprLaunchBelow140, eprLaunchAbove240, eprLifetimeVolumeHigh, eprFirstBlockPump, mmRegLaunchBundleClusterDom, highHoldLaunchBigBuyThin, highHoldRiseConcentrationLow, hmctSybilClusterThin, hmctChg30Overextended, holderTrendLoss,'));
   assert.ok(fp.includes('MM_MICRO_BUNDLE_MIN_STREAK, armMmMicroBundleStreak,'));
   const rsrc = fs.readFileSync(path.join(ROOT, 'src', 'market-analysis', 'point-type-router.js'), 'utf8');
-  assert.strictEqual((rsrc.match(/'mm_micro_bundle_streak'/g) || []).length, 6, '注册表带引号臂码恰 6 处（T409 起做市系六类型；PT311 卖点早买空 FP 臂）');
+  assert.strictEqual((rsrc.match(/'mm_micro_bundle_streak'/g) || []).length, 6, '注册表带引号臂码恰 6 处（T409 起做市系六类型；PT312 卖点早买空 FP 臂）');
 });
 
 console.log('D. 真 FA 端到端（块级钱包买额 → 连续小额多钱包块）');

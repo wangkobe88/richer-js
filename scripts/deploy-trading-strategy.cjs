@@ -88,7 +88,7 @@ const STALL_LEG_CONDITION = buildStallLegConditionSparseHold();
 //   - 低市值（>= 6 且 < 8.1）：不设强度线（原低/地板门不激活）。
 // 非下跌腿（如高点回撤锁利）不引用 fallLegSec 子串、condition 零改动。
 const { SELL_CAP_LINES } = require('../src/market-analysis/sell-point-type-router');
-const { EARLY_PULLBACK_HOLD_REFINED_CONDITION, MM_EARLY_SELLPOINT_BLOCK_CONDITION } = require('../src/market-analysis/point-type-router');
+const { EARLY_PULLBACK_HOLD_REFINED_CONDITION, MM_EARLY_SELLPOINT_BLOCK_CONDITION, MM_EARLY_SELLPOINT_FAMOUS_CONDITION } = require('../src/market-analysis/point-type-router');
 // Boss 落定 B（2026-12-22）：P34 repeat 回补腿 condition = P33 12 子句逐字同文 + rebought/boughtByPointType guards
 const EARLY_PULLBACK_REPEAT_CONDITION = EARLY_PULLBACK_HOLD_REFINED_CONDITION + " AND rebought IS NULL AND boughtByPointType != 'early_pullback_hold_refined'";
 const { marketMakerBuyTypeCondition, notMarketMakerBuyTypeCondition } = require('../src/market-analysis/market-maker-types');
@@ -485,7 +485,27 @@ const PACK_DEFINITION = {
         ],
         "triggerCooldownSec": 3
       },
-      "description": "做市币-早买·健康卖点回踩臂（Boss BR-20261222-1 sellpoint buy；形态B 略大下跌块）。判据与注册表 mm_early_sellpoint_block 逐字同文 = mm_early_confirm 类型判据 12 子句 + curBlockChgPct <= -8.5 AND curBlockTotalBnb >= 0.47 AND curBlockSellSharePct >= 51.8 AND curBlockSellBundleDump == 0。P28（空槽，恰在 P29 前）；buyPhase first / cards 4 / maxExecutions null / signalGate 同 P29（maxTriggers 3, triggerCooldownSec 3, fpRetry 0, bpPassLevels [good,neutral]）。卖侧通过做市类型清单同步与 mm_early_confirm 等价；policy/premise 逐字继承 mm_early_confirm。active:false 试验期默认不激活，A/B 实验级激活。",
+      "description": "做市币-早买·健康卖点回踩臂（Boss BR-20261222-1 sellpoint buy；形态B 略大下跌块）。判据与注册表 mm_early_sellpoint_block 逐字同文（Round0c PT311：mm_early_confirm 类型判据 12 子句 + curBlockChgPct <= -8.5 AND curBlockTotalBnb >= 0.47 AND curBlockSellSharePct >= 51.8 AND curBlockSellSharePct <= 99 AND curBlockSellBundleDump == 0）。P28（空槽，恰在 P29 前）；buyPhase first / cards 4 / maxExecutions null / signalGate 同 P29（maxTriggers 3, triggerCooldownSec 3, fpRetry 0, bpPassLevels [good,neutral]）。卖侧通过做市类型清单同步与 mm_early_confirm 等价；Round0b/0c policy=空 FP 臂诊断臂（factorCheckArms=skip / factorCheckArmActivate=[] / actFront=pass / cheatCheck=skip / buyPoint=stuffingOnly；不继承 mm_early_confirm 旧 34 臂）；premise 逐字继承 mm_early_confirm。active:false 试验期默认不激活，A/B 实验级激活。",
+      "cards": 4
+    },
+    {
+      "action": "buy",
+      "priority": 35,
+      "pointType": "mm_early_sellpoint_famous",
+      "condition": MM_EARLY_SELLPOINT_FAMOUS_CONDITION,
+      "maxExecutions": null,
+      "buyPhase": "first",
+      "signalGate": {
+        "maxTriggers": 3,
+        "recheckCondition": null,
+        "fpRetry": 0,
+        "bpPassLevels": [
+          "good",
+          "neutral"
+        ],
+        "triggerCooldownSec": 3
+      },
+      "description": "做市币-早买·健康卖点回踩（混合卖主块）+ famous近期派发过滤臂（Round0d P-20261222-0625-sellpoint-round0d-famous-sell）。判据与注册表 mm_early_sellpoint_famous 逐字同文 = Round0c mm_early_sellpoint_block 17 子句逐字 + recentFamousSellBnb <= 0.795（18 纯 AND / 0 OR）。P35（追加末位，priority 35）；buyPhase first / cards 4 / maxExecutions null / signalGate 同 P28（maxTriggers 3, triggerCooldownSec 3, fpRetry 0, bpPassLevels [good,neutral]）。policy 空 FP 臂；premise 复制 mm_early_sellpoint_block；active:false 试验期默认不激活，A/B 实验级激活。",
       "cards": 4
     }
   ],

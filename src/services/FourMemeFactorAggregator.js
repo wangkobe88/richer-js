@@ -222,7 +222,7 @@ const SLAM_NO_COVER = Object.freeze({
     ringMaxMs: 65000,         // 事件环只保留票龄 ≤65s 的早期 tick（规则只活跃在 ≤30s 段）
     ringMaxLen: 5000,
 });
-const SLAM_NO_COVER_TYPES = Object.freeze(['mm_early_confirm', 'market_maker_regular_pit', 'market_maker_rhythm_pit', 'market_maker_low_pit', 'mm_early_sellpoint_block']);
+const SLAM_NO_COVER_TYPES = Object.freeze(['mm_early_confirm', 'market_maker_regular_pit', 'market_maker_rhythm_pit', 'market_maker_low_pit', 'mm_early_sellpoint_block', 'mm_early_sellpoint_famous']);
 // T383 做市买点帧门·连续小额多钱包捆绑块（2026-12-18 用户看 t380 五窗 w0 票 能源币 0xdbee62e4…7777
 //   「买入前形态极差，属于超小额捆绑买入占比极高」→ 读 ticks 后用户「捆绑数量多/额度小到不正常…重新设计门…
 //   同一区块内买入钱包数 >= 4 跟当前形态还是有点差异，把 4 改大一些」）——

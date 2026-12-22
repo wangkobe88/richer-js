@@ -212,7 +212,7 @@ console.log('C. 引擎门：类型 × 票龄 × 卖腿形状');
     assert.strictEqual(FA.SLAM_NO_COVER.maxCoverRatio, 0.5);
     assert.strictEqual(FA.SLAM_NO_COVER.maxPreVolBnb, 20);
     assert.strictEqual(FA.SLAM_NO_COVER.maxTokenAgeSec, 30);
-    assert.deepStrictEqual([...FA.SLAM_NO_COVER_TYPES], ['mm_early_confirm', 'market_maker_regular_pit', 'market_maker_rhythm_pit', 'market_maker_low_pit', 'mm_early_sellpoint_block']);
+    assert.deepStrictEqual([...FA.SLAM_NO_COVER_TYPES], ['mm_early_confirm', 'market_maker_regular_pit', 'market_maker_rhythm_pit', 'market_maker_low_pit', 'mm_early_sellpoint_block', 'mm_early_sellpoint_famous']);
   });
   check('C4 硬出口卖腿形状：id=slamNoCoverExit / 全清 / 立即卖 / P0 / 无上限 / 无锁', () => {
     const s = eng._slamNoCoverExitStrategy('0xt', hit);

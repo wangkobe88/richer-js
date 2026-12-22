@@ -35,6 +35,7 @@ const MARKET_MAKER_BUY_TYPES = Object.freeze([
     'mm_early_confirm',
     'mm_early_sellpoint_block',
     'market_maker_late_pit',
+    'mm_early_sellpoint_famous',
 ]);
 const MARKET_MAKER_BUY_TYPE_SET = new Set(MARKET_MAKER_BUY_TYPES);
 

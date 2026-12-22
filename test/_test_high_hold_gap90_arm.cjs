@@ -167,7 +167,7 @@ check('C4 门行 label / line / value / 类别 liquidity；未命中展示 —',
 console.log('D. 版本 / 注册 / 前端镜像 / 触发层零改动');
 check('D1 版本 FP140 / PT280；常量 90 / 20 / 1.0；导出与注册末位', () => {
   assert.strictEqual(FP.FACTOR_PREBUY_VERSION, 'FP168');
-  assert.strictEqual(PTR.POINT_TYPE_VERSION, 'PT311');
+  assert.strictEqual(PTR.POINT_TYPE_VERSION, 'PT312');
   assert.deepStrictEqual([FP.HIGH_HOLD_GAP90_MIN_SEC, FP.HIGH_HOLD_GAP90_EARLY_TRADES, FP.HIGH_HOLD_GAP90_FAMOUS_MIN], [90, 20, 1.0]);
   assert.strictEqual(typeof FP.armHighHoldGap90, 'function');
   assert.strictEqual([...FP.ACTIVATION_ONLY_ARM_CODES].slice(-(38))[0], ARM);
@@ -188,7 +188,7 @@ check('D2 前端镜像 + 模板 ?v=497 + 源码锁（行展示/求值/导出/onl
   assert.ok(fp.includes("high_hold_gap90: ['high_hold_gap90'],"));
   assert.ok(fp.includes("high_hold_gap90: 'liquidity',"));
   const rsrc = fs.readFileSync(path.join(ROOT, 'src/market-analysis/point-type-router.js'), 'utf8');
-  assert.ok(/const POINT_TYPE_VERSION = 'PT311';/.test(rsrc));
+  assert.ok(/const POINT_TYPE_VERSION = 'PT312';/.test(rsrc));
   const entry = PTR.POINT_TYPES.find((t) => t.id === ID);
   assert.ok(!entry.condition.includes('maxTickGapAfter20TradesSec') && !entry.condition.includes('famousLifetimeBuyBnb'));
   assert.ok(fp.includes('maxTickGapAfter20TradesSec>') && fp.includes('famousLifetimeBuyBnb<'));

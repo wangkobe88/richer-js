@@ -53,6 +53,8 @@ const MM_SHAPE_EXEMPT_BUY_TYPES = Object.freeze([
     'market_maker_rhythm_pit', 'market_maker_low_pit', 'market_maker_regular_pit', 'mm_early_confirm',
     // P-20261222-0625-sellpoint-buy：T390 famous 豁免与 mm_early_confirm 对齐（4→5）
     'mm_early_sellpoint_block',
+    // Round0d：卖点派发同对齐（5→6）
+    'mm_early_sellpoint_famous',
 ]);
 
 const _isFiniteNum = (v) => typeof v === 'number' && Number.isFinite(v);
