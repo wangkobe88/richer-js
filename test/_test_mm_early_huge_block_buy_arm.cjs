@@ -1,6 +1,6 @@
 #!/usr/bin/env node
 'use strict';
-// 2026-12-21 实验 Case 立门·早买巨块买单臂 mm_early_huge_block_buy（FP163 / PT305）
+// 2026-12-21 实验 Case 立门·早买巨块买单臂 mm_early_huge_block_buy（FP164 / PT306）
 // 案源：实盘实验 9dab9702 票 ViceCity 0x3c209418…7777（flap，PT290/FP149，09:23:50.55Z P24 organic 买 0.2B）——
 //   买点前 1.6s block 140616317 买入 2.6247 B（4 钱包，单笔 1.98B）把价顶到 +241% launch 高位；fire 后 2s 见顶回落，
 //   profitLockExit fire 口径 −28.08%（实盘 −34.72%）。用户「不是 1 个 BNB 出头，是 2.6 个，立一个 2 为阈值的门，或者更高」。
@@ -137,17 +137,17 @@ check('A3 探针含既有键 maxBlockBuyBnb（零新增 FA 键）', () => {
 });
 
 console.log('B. 版本/注册/激活面（A/B 处理臂=organic 末位）');
-check('B1 版本 FP163 / PT305；常量 2.42；显式激活臂第 90 位、门码倒数第四、类别=entry；门码 96 / 显式 94', () => {
-    assert.strictEqual(FP.FACTOR_PREBUY_VERSION, 'FP163');
-    assert.strictEqual(R.POINT_TYPE_VERSION, 'PT305');
+check('B1 版本 FP164 / PT306；常量 2.42；显式激活臂第 90 位、门码倒数第四、类别=entry；门码 96 / 显式 94', () => {
+    assert.strictEqual(FP.FACTOR_PREBUY_VERSION, 'FP164');
+    assert.strictEqual(R.POINT_TYPE_VERSION, 'PT306');
     assert.strictEqual(FP.MM_EARLY_HUGE_BLOCK_BUY_MIN_BNB, 2.42);
     assert.deepStrictEqual(FP.MM_EARLY_HUGE_BLOCK_BUY_EXEMPT, { minBlockLiquidityMedBnb: 0.83, maxBlockLiquidityCv: 0.72 });
     assert.deepStrictEqual(FP.GATE_ARM_CODES[ARM], [ARM]);
     assert.ok(FP.ACTIVATION_ONLY_ARM_CODES.has(ARM));
-    assert.strictEqual(Object.keys(FP.GATE_ARM_CODES).length, 99);
-    assert.strictEqual(FP.ACTIVATION_ONLY_ARM_CODES.size, 97);
-    assert.strictEqual(Object.keys(FP.GATE_ARM_CODES).slice(-(10))[0], ARM);
-    assert.strictEqual([...FP.ACTIVATION_ONLY_ARM_CODES].slice(-(10))[0], ARM);
+    assert.strictEqual(Object.keys(FP.GATE_ARM_CODES).length, 100);
+    assert.strictEqual(FP.ACTIVATION_ONLY_ARM_CODES.size, 98);
+    assert.strictEqual(Object.keys(FP.GATE_ARM_CODES).slice(-(11))[0], ARM);
+    assert.strictEqual([...FP.ACTIVATION_ONLY_ARM_CODES].slice(-(11))[0], ARM);
     assert.strictEqual(FP.factorGateCategory(ARM), 'entry');
     assert.strictEqual(FP.FACTOR_GATE_CATEGORY_BY_ID[ARM], 'entry');
     assert.ok(!FP.CONFIRM_GATE_SKIP_ARM_CODES.has(ARM), '不加入确认帧跳过集（新臂不复用早买确认确认帧）');
@@ -183,8 +183,8 @@ console.log('C. 门行 / 镜像 / 源码接线');
 check('C1 门行=本臂（其后 T446/T448/C1 三臂）：label / value / line / category；缺键显示 —', () => {
     const r = FP.evaluateFactorPreBuy(cleanSnapshot(), { armAllow: [ARM], trendFactors: { [KEY]: 2.6247 } });
     const ids = r.gates.map((g) => g.id);
-    assert.strictEqual(ids[ids.length - (10)], ARM);
-    assert.strictEqual(ids.length, 99);
+    assert.strictEqual(ids[ids.length - (11)], ARM);
+    assert.strictEqual(ids.length, 100);
     const g = row(r);
     assert.strictEqual(g.label, '点位形态·早买巨块买单拉盘');
     assert.strictEqual(g.category, 'entry');
@@ -199,21 +199,21 @@ check('C2 信号页类别镜像 + 模板 ?v=516 + 源码接线锁 + 触发层/�
     const js = fs.readFileSync(path.join(ROOT, 'src/web/static/js/experiment_signals.js'), 'utf8');
     assert.ok(new RegExp(`${ARM}:\\s*'entry'`).test(js), '信号页镜像');
     const html = fs.readFileSync(path.join(ROOT, 'src/web/templates/experiment_signals.html'), 'utf8');
-    assert.ok(html.includes('experiment_signals.js?v=518'), '模板版本 511');
+    assert.ok(html.includes('experiment_signals.js?v=519'), '模板版本 511');
     const fp = fs.readFileSync(path.join(ROOT, 'src/market-analysis/factor-pre-buy-check.js'), 'utf8');
-    assert.ok(fp.includes("const FACTOR_PREBUY_VERSION = 'FP163';"));
+    assert.ok(fp.includes("const FACTOR_PREBUY_VERSION = 'FP164';"));
     assert.ok(fp.includes('function armMmEarlyHugeBlockBuy(tf)'));
     assert.ok(fp.includes('const MM_EARLY_HUGE_BLOCK_BUY_MIN_BNB = 2.42;'));
     assert.ok(fp.includes("const mmEarlyHugeBlockBuy = evalArm('mm_early_huge_block_buy', () => armMmEarlyHugeBlockBuy(opts.trendFactors || null));"));
-    assert.ok(fp.includes("...mmEarlySameWalletRoundtripCode, ...mmEarlyHugeBlockBuyCode, ...mmSmallBundleShareHighCode, ...mmPostPeakSmallBuyDominantCode, ...eprGmgnCrowdHighCode, ...eprLaunchBelow140Code, ...eprLaunchAbove240Code, ...eprLifetimeVolumeHighCode, ...eprFirstBlockPumpCode, ...mmRegLaunchBundleClusterDomCode, ...highHoldLaunchBigBuyThinCode];"));
-    assert.ok(fp.includes('mmEarlyAgeSinceFirstBigBuyRecent, mmEarlySameWalletRoundtrip, mmEarlyHugeBlockBuy, mmSmallBundleShareHigh, mmPostPeakSmallBuyDominant, eprGmgnCrowdHigh, eprLaunchBelow140, eprLaunchAbove240, eprLifetimeVolumeHigh, eprFirstBlockPump, mmRegLaunchBundleClusterDom, highHoldLaunchBigBuyThin, holderTrendLoss,'));
+    assert.ok(fp.includes("...mmEarlySameWalletRoundtripCode, ...mmEarlyHugeBlockBuyCode, ...mmSmallBundleShareHighCode, ...mmPostPeakSmallBuyDominantCode, ...eprGmgnCrowdHighCode, ...eprLaunchBelow140Code, ...eprLaunchAbove240Code, ...eprLifetimeVolumeHighCode, ...eprFirstBlockPumpCode, ...mmRegLaunchBundleClusterDomCode, ...highHoldLaunchBigBuyThinCode, ...highHoldRiseConcentrationLowCode];"));
+    assert.ok(fp.includes('mmEarlyAgeSinceFirstBigBuyRecent, mmEarlySameWalletRoundtrip, mmEarlyHugeBlockBuy, mmSmallBundleShareHigh, mmPostPeakSmallBuyDominant, eprGmgnCrowdHigh, eprLaunchBelow140, eprLaunchAbove240, eprLifetimeVolumeHigh, eprFirstBlockPump, mmRegLaunchBundleClusterDom, highHoldLaunchBigBuyThin, highHoldRiseConcentrationLow, holderTrendLoss,'));
     assert.ok(fp.includes('MM_EARLY_HUGE_BLOCK_BUY_MIN_BNB, MM_EARLY_HUGE_BLOCK_BUY_EXEMPT, armMmEarlyHugeBlockBuy,'));
     assert.ok(fp.includes('const MM_EARLY_HUGE_BLOCK_BUY_EXEMPT = Object.freeze({'));
     assert.ok(fp.includes("mm_early_huge_block_buy: 'entry',"));
     assert.ok(fp.includes("mm_early_huge_block_buy: ['mm_early_huge_block_buy'],"));
     assert.ok(fp.includes("id: 'mm_early_huge_block_buy', label: '点位形态·早买巨块买单拉盘',"));
     const rsrc = fs.readFileSync(path.join(ROOT, 'src/market-analysis/point-type-router.js'), 'utf8');
-    assert.ok(/const POINT_TYPE_VERSION = 'PT305';/.test(rsrc));
+    assert.ok(/const POINT_TYPE_VERSION = 'PT306';/.test(rsrc));
     assert.ok(rsrc.includes("'mm_holder_stall', 'mm_holder_recent4_no_growth', 'mm_early_huge_block_buy', 'mm_small_bundle_share_high', 'mm_post_peak_small_buy_dominant'],"));    for (const id of ['market_maker_regular_pit', 'mm_early_confirm', 'high_momentum_cool_turnover']) {
         const tp = R.POINT_TYPES.find((t) => t.id === id);
         assert.ok(!tp.condition.includes('maxBlockBuyBnb'), id + ' 触发条件零改动');
