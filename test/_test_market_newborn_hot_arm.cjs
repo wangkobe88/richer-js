@@ -62,8 +62,8 @@ check('A2 探针含既有键 marketNewbornCount1h（零新增 FA 键）', () => 
 
 console.log('B. 版本与注册 / 激活面 / 门层分派');
 check('B1 版本 FP100 / PT188；常量 98；注册：显式激活臂集末位、门码 [本臂]、门码末位、门码总数 67、类别=活跃度流动性', () => {
-    assert.strictEqual(FP.FACTOR_PREBUY_VERSION, 'FP170');
-    assert.strictEqual(R.POINT_TYPE_VERSION, 'PT316');
+    assert.strictEqual(FP.FACTOR_PREBUY_VERSION, 'FP171');
+    assert.strictEqual(R.POINT_TYPE_VERSION, 'PT317');
     assert.strictEqual(FP.MARKET_NEWBORN_HOT_MIN_COUNT, 98);
     assert.ok(FP.ACTIVATION_ONLY_ARM_CODES.has(ARM));
     assert.strictEqual([...FP.ACTIVATION_ONLY_ARM_CODES].slice(-(59))[0], ARM);
@@ -138,7 +138,7 @@ check('B6 门行 label / value / line / category；键缺席值显示 — 且不
 console.log('C. 源码锁 / 页面镜像');
 check('C1 factor-pre-buy-check 版本行 / 常量 / 臂函数 / 类别 / 门码 / 激活集 / 门行 / onlyHits / buildFactorGates / 导出', () => {
     const fp = read('src/market-analysis/factor-pre-buy-check.js');
-    assert.ok(fp.includes("const FACTOR_PREBUY_VERSION = 'FP170';") && fp.includes('T339 持续上涨臂·市场过热新币过多臂 market_newborn_hot'));
+    assert.ok(fp.includes("const FACTOR_PREBUY_VERSION = 'FP171';") && fp.includes('T339 持续上涨臂·市场过热新币过多臂 market_newborn_hot'));
     assert.ok(fp.includes('const MARKET_NEWBORN_HOT_MIN_COUNT = 98;'));
     assert.ok(fp.includes('function armMarketNewbornHot(tf)'));
     assert.ok(fp.includes("id: 'market_newborn_hot', label: '活跃度流动性·市场过热新币过多',"));
@@ -150,7 +150,7 @@ check('C1 factor-pre-buy-check 版本行 / 常量 / 臂函数 / 类别 / 门码 
 });
 check('C2 注册表 PT188 + 本臂仅在 STEADY_ONLY_ARM_ACTIVATE（不写进家族公共清单 / 弱庄字面量）', () => {
     const rsrc = read('src/market-analysis/point-type-router.js');
-    assert.ok(/const POINT_TYPE_VERSION = 'PT316';/.test(rsrc) && /PT186=2026-12-16 T339/.test(rsrc));
+    assert.ok(/const POINT_TYPE_VERSION = 'PT317';/.test(rsrc) && /PT186=2026-12-16 T339/.test(rsrc));
     assert.ok(rsrc.includes("const STEADY_ONLY_ARM_ACTIVATE = ['market_newborn_hot'];"));
     assert.ok(!rsrc.includes("'market_newborn_hot',\n    // 注：T313 续二十一 续 steady_big_order"));
     assert.ok(!rsrc.includes("'market_newborn_hot'],"));

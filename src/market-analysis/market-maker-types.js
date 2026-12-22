@@ -41,6 +41,8 @@ const MARKET_MAKER_BUY_TYPES = Object.freeze([
     // Round0f F1/F2/F3：卖点买额 + 做市承接（做市早买延伸；9→11）
     'mm_early_sellpoint_effective_buy',
     'mm_early_absorption_rebound',
+    // Round0g：卖点精选（MM early 系；11→12）
+    'mm_early_sellpoint',
 ]);
 const MARKET_MAKER_BUY_TYPE_SET = new Set(MARKET_MAKER_BUY_TYPES);
 

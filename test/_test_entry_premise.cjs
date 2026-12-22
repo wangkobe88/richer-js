@@ -159,13 +159,13 @@ const REG = [
   });
   check('A9 现行注册表：恰四个类型带 premise（mm_early_sellpoint_block / Round0d famous / Round0e peakcap / mm_early_confirm → market_maker_regular_pit ≤3s）；存量实验（未绑定早买腿或不激活该类型）零行为', () => {
     const withPremise = PTR.POINT_TYPES.filter((t) => t.premise !== undefined && t.premise !== null);
-    assert.deepStrictEqual(withPremise.map((t) => t.id), ['mm_early_sellpoint_block', 'mm_early_sellpoint_famous', 'mm_early_sellpoint_peakcap', 'mm_early_sellpoint_effective_buy', 'mm_early_absorption_rebound', 'mm_early_confirm']);
+    assert.deepStrictEqual(withPremise.map((t) => t.id), ['mm_early_sellpoint_block', 'mm_early_sellpoint_famous', 'mm_early_sellpoint_peakcap', 'mm_early_sellpoint_effective_buy', 'mm_early_absorption_rebound', 'mm_early_sellpoint', 'mm_early_confirm']);
     for (const t of withPremise) {
       assert.deepStrictEqual(EP.normalizePremise(t, PTR.POINT_TYPES),
         { confirmTypeId: 'market_maker_regular_pit', timeoutMs: 3000, confirmGate: false, confirmCondition: PTR.MM_EARLY_CONFIRM_CONDITION },
         'P-20261222-0625：新类型 premise 逐字复制 mm_early_confirm（3s regular confirmGate:false）');
     }
-    assert.deepStrictEqual(EP.normalizePremise(withPremise[5], PTR.POINT_TYPES),
+    assert.deepStrictEqual(EP.normalizePremise(withPremise[6], PTR.POINT_TYPES),
       { confirmTypeId: 'market_maker_regular_pit', timeoutMs: 3000, confirmGate: false, confirmCondition: PTR.MM_EARLY_CONFIRM_CONDITION },
       'T354 起 confirmGate:false；T367 起 confirmCondition=普通做市币判据去掉两条累积子句（tradedBlkCount>=8 / minMaxBlockSpan>=8）；T418 再放宽四条确认线（act 2.1 / tps 1.3 / gap 75 / curVs 75）');
     const cc = PTR.MM_EARLY_CONFIRM_CONDITION;
@@ -181,7 +181,8 @@ const REG = [
     assert.strictEqual(withPremise[2].active, false, 'Round0e peakcap active:false 试验期');
     assert.strictEqual(withPremise[3].active, false, 'Round0f effective_buy active:false');
     assert.strictEqual(withPremise[4].active, false, 'Round0f mm_absorption active:false');
-    assert.strictEqual(withPremise[5].active, true, 'mm_early_confirm 缺省激活');
+    assert.strictEqual(withPremise[5].active, false, 'Round0g mm_early_sellpoint active:false');
+    assert.strictEqual(withPremise[6].active, true, 'mm_early_confirm 缺省激活');
     EP.assertRegistryPremisesValid(PTR.POINT_TYPES);
   });
 }

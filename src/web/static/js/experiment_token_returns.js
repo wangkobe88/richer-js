@@ -66,6 +66,7 @@ const POINT_TYPE_SHORT = {
     early_sell_absorption_rebound: '承接反弹',
     mm_early_sellpoint_effective_buy: '卖点买额',
     mm_early_absorption_rebound: '做市承接',
+    mm_early_sellpoint: '卖点精选',
   // T363 做市币-后段做市（2026-12-17；滚动窗口版做市识别，针对发出后一段时间才形成做市形态的票）
   market_maker_late_pit:    '后段做市',
   late_pit_shakeout_reclaim: '波段坑位',
