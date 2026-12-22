@@ -137,7 +137,7 @@ check('A3 探针含既有键 maxBlockBuyBnb（零新增 FA 键）', () => {
 });
 
 console.log('B. 版本/注册/激活面（A/B 处理臂=organic 末位）');
-check('B1 版本 FP160 / PT302；常量 2.42；显式激活臂第 90 位、门码倒数第四、类别=entry；门码 96 / 显式 94', () => {
+check('B1 版本 FP161 / PT303；常量 2.42；显式激活臂第 90 位、门码倒数第五、类别=entry；门码 97 / 显式 95', () => {
     assert.strictEqual(FP.FACTOR_PREBUY_VERSION, 'FP161');
     assert.strictEqual(R.POINT_TYPE_VERSION, 'PT303');
     assert.strictEqual(FP.MM_EARLY_HUGE_BLOCK_BUY_MIN_BNB, 2.42);
@@ -146,8 +146,8 @@ check('B1 版本 FP160 / PT302；常量 2.42；显式激活臂第 90 位、门�
     assert.ok(FP.ACTIVATION_ONLY_ARM_CODES.has(ARM));
     assert.strictEqual(Object.keys(FP.GATE_ARM_CODES).length, 97);
     assert.strictEqual(FP.ACTIVATION_ONLY_ARM_CODES.size, 95);
-    assert.strictEqual(Object.keys(FP.GATE_ARM_CODES).slice(-(7))[0], ARM);
-    assert.strictEqual([...FP.ACTIVATION_ONLY_ARM_CODES].slice(-(7))[0], ARM);
+    assert.strictEqual(Object.keys(FP.GATE_ARM_CODES).slice(-(8))[0], ARM);
+    assert.strictEqual([...FP.ACTIVATION_ONLY_ARM_CODES].slice(-(8))[0], ARM);
     assert.strictEqual(FP.factorGateCategory(ARM), 'entry');
     assert.strictEqual(FP.FACTOR_GATE_CATEGORY_BY_ID[ARM], 'entry');
     assert.ok(!FP.CONFIRM_GATE_SKIP_ARM_CODES.has(ARM), '不加入确认帧跳过集（新臂不复用早买确认确认帧）');
@@ -183,8 +183,8 @@ console.log('C. 门行 / 镜像 / 源码接线');
 check('C1 门行=本臂（其后 T446/T448/C1 三臂）：label / value / line / category；缺键显示 —', () => {
     const r = FP.evaluateFactorPreBuy(cleanSnapshot(), { armAllow: [ARM], trendFactors: { [KEY]: 2.6247 } });
     const ids = r.gates.map((g) => g.id);
-    assert.strictEqual(ids[ids.length - (7)], ARM);
-    assert.strictEqual(ids.length, 96);
+    assert.strictEqual(ids[ids.length - (8)], ARM);
+    assert.strictEqual(ids.length, 97);
     const g = row(r);
     assert.strictEqual(g.label, '点位形态·早买巨块买单拉盘');
     assert.strictEqual(g.category, 'entry');
@@ -195,11 +195,11 @@ check('C1 门行=本臂（其后 T446/T448/C1 三臂）：label / value / line /
     assert.ok(row(miss).value.includes('—'));
     assert.strictEqual(row(miss).hit, false);
 });
-check('C2 信号页类别镜像 + 模板 ?v=515 + 源码接线锁 + 触发层/主包零改动', () => {
+check('C2 信号页类别镜像 + 模板 ?v=516 + 源码接线锁 + 触发层/主包零改动', () => {
     const js = fs.readFileSync(path.join(ROOT, 'src/web/static/js/experiment_signals.js'), 'utf8');
     assert.ok(new RegExp(`${ARM}:\\s*'entry'`).test(js), '信号页镜像');
     const html = fs.readFileSync(path.join(ROOT, 'src/web/templates/experiment_signals.html'), 'utf8');
-    assert.ok(html.includes('experiment_signals.js?v=515'), '模板版本 511');
+    assert.ok(html.includes('experiment_signals.js?v=516'), '模板版本 511');
     const fp = fs.readFileSync(path.join(ROOT, 'src/market-analysis/factor-pre-buy-check.js'), 'utf8');
     assert.ok(fp.includes("const FACTOR_PREBUY_VERSION = 'FP161';"));
     assert.ok(fp.includes('function armMmEarlyHugeBlockBuy(tf)'));

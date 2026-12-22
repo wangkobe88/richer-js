@@ -41,9 +41,9 @@ check('A1 版本 FP140 / PT280；常量 32.3 / 1.0；注册：显式激活臂集
   assert.strictEqual(FP.MM_TOP2_BUNDLE_HOLD_LOW_MAX_PCT, 32.3);
   assert.strictEqual(FP.MM_TOP2_BUNDLE_HOLD_LOW_FAMOUS_MAX_BNB, 1.0);
   assert.ok(FP.ACTIVATION_ONLY_ARM_CODES.has(ARM));
-  assert.strictEqual([...FP.ACTIVATION_ONLY_ARM_CODES].slice(-(34))[0], ARM, '显式激活臂集倒数第十一位');
+  assert.strictEqual([...FP.ACTIVATION_ONLY_ARM_CODES].slice(-(35))[0], ARM, '显式激活臂集倒数第十一位');
   assert.deepStrictEqual(FP.GATE_ARM_CODES[ARM], [ARM]);
-  assert.strictEqual(Object.keys(FP.GATE_ARM_CODES).slice(-(34))[0], ARM, '门码表倒数第十一位');
+  assert.strictEqual(Object.keys(FP.GATE_ARM_CODES).slice(-(35))[0], ARM, '门码表倒数第十一位');
   assert.strictEqual(FP.factorGateCategory(ARM), 'participation');
   assert.strictEqual(FP.FACTOR_GATE_CATEGORY_BY_ID[ARM], 'participation');
   assert.ok(!FP.CONFIRM_GATE_SKIP_ARM_CODES.has(ARM), '未加入确认帧补门跳过（仅后段做市激活）');
@@ -109,7 +109,7 @@ console.log('C. 门行展示 / 镜像 / 接线源码锁');
 check('C1 门行末位=本臂：label / value / line / 类别 / 命中；键缺席值如实「—」', () => {
   const r = FP.evaluateFactorPreBuy(cleanSnapshot(), { armAllow: [ARM], trendFactors: { [K_HOLD]: 20.1, [K_FAMOUS]: 0.25 } });
   const ids = r.gates.map((g) => g.id);
-  assert.strictEqual(ids[ids.length - (34)], ARM);
+  assert.strictEqual(ids[ids.length - (35)], ARM);
   const g = row(r);
   assert.strictEqual(g.label, '参与结构·前两大捆绑簇持仓过低');
   assert.ok(g.value.includes('20.1%') && g.value.includes('famous买入 0.25 BNB'), g.value);

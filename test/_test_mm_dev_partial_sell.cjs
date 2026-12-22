@@ -56,11 +56,11 @@ check('A1 版本 FP140 / PT280；常量 7.5 / 50 / 75；注册：显式激活臂
   assert.strictEqual(FP.MM_DEV_PARTIAL_SELL_MIN_RETAIN_PCT, 50);
   assert.strictEqual(FP.MM_DEV_PARTIAL_SELL_MAX_RETAIN_PCT, 75);
   assert.ok(FP.ACTIVATION_ONLY_ARM_CODES.has(ARM));
-  assert.strictEqual([...FP.ACTIVATION_ONLY_ARM_CODES].slice(-(46))[0], ARM, '显式激活臂集倒数第二（T393 新臂后）');
-  assert.strictEqual([...FP.ACTIVATION_ONLY_ARM_CODES].slice(-(45))[0], 'mm_no_buyer_after_first_wave', '显式激活臂集末位（T393）');
+  assert.strictEqual([...FP.ACTIVATION_ONLY_ARM_CODES].slice(-(47))[0], ARM, '显式激活臂集倒数第二（T393 新臂后）');
+  assert.strictEqual([...FP.ACTIVATION_ONLY_ARM_CODES].slice(-(46))[0], 'mm_no_buyer_after_first_wave', '显式激活臂集末位（T393）');
   assert.deepStrictEqual(FP.GATE_ARM_CODES[ARM], [ARM]);
-  assert.strictEqual(Object.keys(FP.GATE_ARM_CODES).slice(-(46))[0], ARM, '门码表倒数第二（T393 新臂后）');
-  assert.strictEqual(Object.keys(FP.GATE_ARM_CODES).slice(-(45))[0], 'mm_no_buyer_after_first_wave', '门码表末位（T393）');
+  assert.strictEqual(Object.keys(FP.GATE_ARM_CODES).slice(-(47))[0], ARM, '门码表倒数第二（T393 新臂后）');
+  assert.strictEqual(Object.keys(FP.GATE_ARM_CODES).slice(-(46))[0], 'mm_no_buyer_after_first_wave', '门码表末位（T393）');
   assert.strictEqual(FP.factorGateCategory(ARM), 'participation');
   assert.strictEqual(FP.FACTOR_GATE_CATEGORY_BY_ID[ARM], 'participation');
   assert.ok(FP.CONFIRM_GATE_SKIP_ARM_CODES.has(ARM), '确认帧补门跳过');
@@ -157,8 +157,8 @@ console.log('C. 门行展示 / 镜像 / 接线源码锁');
 check('C1 门行末位=本臂：label / value / line / 类别 / 命中；键缺席值如实「—」', () => {
   const r = FP.evaluateFactorPreBuy(cleanSnapshot(), { armAllow: [ARM], trendFactors: { [K_SELF]: 11.227520402985512, [K_HOLD]: 6.062861017612177 } });
   const ids = r.gates.map((g) => g.id);
-  assert.strictEqual(ids[ids.length - (46)], ARM);
-  assert.strictEqual(ids[ids.length - (45)], 'mm_no_buyer_after_first_wave');
+  assert.strictEqual(ids[ids.length - (47)], ARM);
+  assert.strictEqual(ids[ids.length - (46)], 'mm_no_buyer_after_first_wave');
   const g = row(r);
   assert.strictEqual(g.label, '参与结构·dev 自买仓已部分减持（留存 50%~75%）');
   assert.ok(g.value.includes('11.23%') && g.value.includes('6.06%') && g.value.includes('54%'), g.value);

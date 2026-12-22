@@ -38,9 +38,9 @@ check('A1 版本 FP140 / PT280；常量 16；注册：显式激活臂集末位�
   assert.strictEqual(PTR.POINT_TYPE_VERSION, 'PT303');
   assert.strictEqual(FP.MM_POST_PEAK_DRY_MAX_POST_PEAK_LIQ_PCT, LINE);
   assert.ok(FP.ACTIVATION_ONLY_ARM_CODES.has(ARM));
-  assert.strictEqual([...FP.ACTIVATION_ONLY_ARM_CODES].slice(-(43))[0], ARM, '显式激活臂集末位');
+  assert.strictEqual([...FP.ACTIVATION_ONLY_ARM_CODES].slice(-(44))[0], ARM, '显式激活臂集末位');
   assert.deepStrictEqual(FP.GATE_ARM_CODES[ARM], [ARM]);
-  assert.strictEqual(Object.keys(FP.GATE_ARM_CODES).slice(-(43))[0], ARM, '门码表末位');
+  assert.strictEqual(Object.keys(FP.GATE_ARM_CODES).slice(-(44))[0], ARM, '门码表末位');
   assert.strictEqual(FP.factorGateCategory(ARM), 'entry');
   assert.strictEqual(FP.FACTOR_GATE_CATEGORY_BY_ID[ARM], 'entry');
 });

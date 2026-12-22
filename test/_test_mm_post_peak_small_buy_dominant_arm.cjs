@@ -96,10 +96,10 @@ check('A1 版本 FP160 / PT302；常量 27 / 20 / 70；注册：显式激活臂�
   assert.strictEqual(FP.MM_POST_PEAK_SMALL_BUY_DOMINANT_MIN_BNB_SHARE_PCT, 20);
   assert.strictEqual(FP.MM_POST_PEAK_SMALL_BUY_DOMINANT_MIN_CNT_SHARE_PCT, 70);
   assert.ok(FP.ACTIVATION_ONLY_ARM_CODES.has(ARM));
-  assert.strictEqual([...FP.ACTIVATION_ONLY_ARM_CODES].slice(-(5))[0], ARM);
+  assert.strictEqual([...FP.ACTIVATION_ONLY_ARM_CODES].slice(-(6))[0], ARM);
   assert.deepStrictEqual(FP.GATE_ARM_CODES[ARM], [ARM]);
   assert.strictEqual(Object.keys(FP.GATE_ARM_CODES).length, 97);
-  assert.strictEqual(Object.keys(FP.GATE_ARM_CODES).slice(-(5))[0], ARM);
+  assert.strictEqual(Object.keys(FP.GATE_ARM_CODES).slice(-(6))[0], ARM);
   assert.strictEqual(FP.factorGateCategory(ARM), 'entry');
   assert.strictEqual(FP.FACTOR_GATE_CATEGORY_BY_ID[ARM], 'entry');
 });
@@ -286,9 +286,9 @@ console.log('D. 门行 / 文案 / 镜像 / 接线源码锁');
 check('D1 门行倒数第二=本臂（mm_small_bundle_share_high 之后、C1 epr_gmgn_crowd_high 之前）；label / value / line 写明键与阈值；类别=点位形态', () => {
   const r = viaReg(pol('mm_early_organic_momentum'), { [K_PL]: 16.66, [K_SB]: 23.8, [K_SC]: 80, [K_PB]: 0.455 });
   const ids = r.gates.map((g) => g.id);
-  assert.strictEqual(ids[ids.length - (5)], ARM);
-  assert.strictEqual(ids[ids.length - (6)], 'mm_small_bundle_share_high');
-  assert.strictEqual(ids[ids.length - (4)], 'epr_gmgn_crowd_high');
+  assert.strictEqual(ids[ids.length - (6)], ARM);
+  assert.strictEqual(ids[ids.length - (7)], 'mm_small_bundle_share_high');
+  assert.strictEqual(ids[ids.length - (5)], 'epr_gmgn_crowd_high');
   const g = row(r);
   assert.strictEqual(g.label, '点位形态·峰后流动性枯竭且峰后买单小额主导');
   assert.ok(g.value.includes('16.66%') && g.value.includes('23.8%') && g.value.includes('80%') && g.value.includes('0.455B'), g.value);

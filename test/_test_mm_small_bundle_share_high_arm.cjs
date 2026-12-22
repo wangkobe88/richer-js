@@ -103,10 +103,10 @@ check('A1 版本 FP160 / PT302；常量 60 / 0.5 / 20；注册：显式激活臂
   assert.strictEqual(FP.MM_SMALL_BUNDLE_SHARE_HIGH_EXEMPT_MIN_SINGLE_BNB, 0.5);
   assert.strictEqual(FP.MM_SMALL_BUNDLE_SHARE_HIGH_EXEMPT_MAX_TOP1_PCT, 20);
   assert.ok(FP.ACTIVATION_ONLY_ARM_CODES.has(ARM));
-  assert.strictEqual([...FP.ACTIVATION_ONLY_ARM_CODES].slice(-(6))[0], ARM);
+  assert.strictEqual([...FP.ACTIVATION_ONLY_ARM_CODES].slice(-(7))[0], ARM);
   assert.deepStrictEqual(FP.GATE_ARM_CODES[ARM], [ARM]);
   assert.strictEqual(Object.keys(FP.GATE_ARM_CODES).length, 97);
-  assert.strictEqual(Object.keys(FP.GATE_ARM_CODES).slice(-(6))[0], ARM);
+  assert.strictEqual(Object.keys(FP.GATE_ARM_CODES).slice(-(7))[0], ARM);
   assert.strictEqual(FP.factorGateCategory(ARM), 'participation');
   assert.strictEqual(FP.FACTOR_GATE_CATEGORY_BY_ID[ARM], 'participation');
 });
@@ -299,10 +299,10 @@ console.log('D. 门行 / 文案 / 镜像 / 接线源码锁');
 check('D1 门行倒数第三=本臂（mm_early_huge_block_buy 之后、T448/C1 之前）；label / value / line 写明键与阈值；豁免留痕；类别=参与结构', () => {
   const r = viaReg(pol('mm_early_organic_momentum'), { [KEY]: 70.59, [SINGLE]: 0.3553, [TOP1]: 12.7 });
   const ids = r.gates.map((g) => g.id);
-  assert.strictEqual(ids[ids.length - (6)], ARM);
-  assert.strictEqual(ids[ids.length - (7)], 'mm_early_huge_block_buy');
-  assert.strictEqual(ids[ids.length - (5)], 'mm_post_peak_small_buy_dominant');
-  assert.strictEqual(ids[ids.length - (4)], 'epr_gmgn_crowd_high');
+  assert.strictEqual(ids[ids.length - (7)], ARM);
+  assert.strictEqual(ids[ids.length - (8)], 'mm_early_huge_block_buy');
+  assert.strictEqual(ids[ids.length - (6)], 'mm_post_peak_small_buy_dominant');
+  assert.strictEqual(ids[ids.length - (5)], 'epr_gmgn_crowd_high');
   const g = row(r);
   assert.strictEqual(g.label, '参与结构·小额多钱包买入块占比过高');
   assert.ok(g.value.includes('70.59%') && g.value.includes('0.3553B') && g.value.includes('12.7%'), g.value);

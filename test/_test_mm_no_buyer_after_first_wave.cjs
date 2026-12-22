@@ -61,9 +61,9 @@ check('A1 版本 FP140 / PT280；常量 1.47 / 0.21；注册：显式激活臂�
   assert.strictEqual(FP.MM_NO_BUYER_AFTER_FIRST_WAVE_MIN_FIRST_SECOND_BNB, 1.47);
   assert.strictEqual(FP.MM_NO_BUYER_AFTER_FIRST_WAVE_MAX_FOLLOWUP_WALLET_BNB, 0.21);
   assert.ok(FP.ACTIVATION_ONLY_ARM_CODES.has(ARM));
-  assert.strictEqual([...FP.ACTIVATION_ONLY_ARM_CODES].slice(-(45))[0], ARM, '显式激活臂集倒数第二（T395 近期单块急拉臂在其后）');
+  assert.strictEqual([...FP.ACTIVATION_ONLY_ARM_CODES].slice(-(46))[0], ARM, '显式激活臂集倒数第二（T395 近期单块急拉臂在其后）');
   assert.deepStrictEqual(FP.GATE_ARM_CODES[ARM], [ARM]);
-  assert.strictEqual(Object.keys(FP.GATE_ARM_CODES).slice(-(45))[0], ARM, '门码表倒数第二（T395 近期单块急拉臂在其后）');
+  assert.strictEqual(Object.keys(FP.GATE_ARM_CODES).slice(-(46))[0], ARM, '门码表倒数第二（T395 近期单块急拉臂在其后）');
   assert.strictEqual(FP.factorGateCategory(ARM), 'participation');
   assert.strictEqual(FP.FACTOR_GATE_CATEGORY_BY_ID[ARM], 'participation');
 });
