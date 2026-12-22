@@ -102,7 +102,7 @@ console.log('\nB. 后端分类完备');
   // 门行形状：category + 存量四键齐全
   ok('B11 门行形状（category/id/label/value/line/hit；C1/band/vol 四臂 value 直取数值/null）',
     r.gates.every((g) => typeof g.category === 'string' && g.id && g.label
-      && (['epr_gmgn_crowd_high', 'epr_launch_below_140', 'epr_launch_above_450', 'epr_lifetime_volume_high'].includes(g.id) ? (g.value === null || typeof g.value === 'number') : typeof g.value === 'string')
+      && (['epr_gmgn_crowd_high', 'epr_launch_below_140', 'epr_launch_above_240', 'epr_lifetime_volume_high'].includes(g.id) ? (g.value === null || typeof g.value === 'number') : typeof g.value === 'string')
       && typeof g.line === 'string' && g.hit === false));
   // FP47a/b 两条臂的门行在位（未命中值 '-'，不冒充判据数值）
   check('B12 老门三条门行已删（malicious_dump / crash_numeric / crash_form 不在新信号 gates）',
@@ -414,8 +414,8 @@ console.log('\nC. 信号页渲染');
     const gateLayer = GL.buildGateLayerSection({ activation, prep, rows: dec.sections.factorCheck.gates, primary: dec.primary, pass: dec.pass, pointTypeInfo: evalPt || pt });
     return Object.assign({ signalGate: sgBase, pointType: pt, strategyId: 'pack-1' }, dec.sections, { gateLayer });
   };
-  const ptOf = (t) => ({ type: t.id, label: t.label, policy: t.policy, version: 'PT301', snapshot: {} });
-  const ptNormal = { type: 'normal', label: '普通点位（低活跃 / 未进活跃度类型）', policy: {}, version: 'PT301', snapshot: {} };
+  const ptOf = (t) => ({ type: t.id, label: t.label, policy: t.policy, version: 'PT302', snapshot: {} });
+  const ptNormal = { type: 'normal', label: '普通点位（低活跃 / 未进活跃度类型）', policy: {}, version: 'PT302', snapshot: {} };
   const has = (html, needle) => html.includes(needle);
   const not = (html, needle) => !html.includes(needle);
   const blocksOf = (html) => (html.match(/🧩 [^·]+·/g) || []).map((x) => x.replace('🧩 ', '').replace(/·$/, '').trim());

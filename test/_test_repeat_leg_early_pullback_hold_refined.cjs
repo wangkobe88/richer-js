@@ -50,10 +50,10 @@ const sortKeys = (v) => Array.isArray(v) ? v.map(sortKeys) : (v && typeof v === 
 const canonical = (v) => JSON.stringify(sortKeys(v));
 
 console.log('A. 注册表 active:true / target policy / 版本锁');
-check('A1 early_pullback_hold_refined active:true；PT301/FP159/SPT8；19 类型不变', () => {
+check('A1 early_pullback_hold_refined active:true；PT302/FP160/SPT8；19 类型不变', () => {
   assert.strictEqual(TYPE.active, true);
-  assert.strictEqual(R.POINT_TYPE_VERSION, 'PT301');
-  assert.strictEqual(FP.FACTOR_PREBUY_VERSION, 'FP159');
+  assert.strictEqual(R.POINT_TYPE_VERSION, 'PT302');
+  assert.strictEqual(FP.FACTOR_PREBUY_VERSION, 'FP160');
   assert.strictEqual(SPTR.SELL_POINT_TYPE_VERSION, 'SPT8');
   assert.strictEqual(R.POINT_TYPES.length, 19);
   assert.strictEqual(R.POINT_TYPES[R.POINT_TYPES.length - 1].id, 'normal');
@@ -61,7 +61,7 @@ check('A1 early_pullback_hold_refined active:true；PT301/FP159/SPT8；19 类型
 check('A2 target policy 仍精确四臂；其它 18 类型 policy 零变化（无 target 四臂）', () => {
   assert.deepStrictEqual(TYPE.policy, {
     factorCheckArms: 'skip', actFront: 'pass', cheatCheck: 'skip', buyPoint: 'stuffingOnly',
-    factorCheckArmActivate: ['epr_gmgn_crowd_high', 'epr_launch_below_140', 'epr_launch_above_450', 'epr_lifetime_volume_high'],
+    factorCheckArmActivate: ['epr_gmgn_crowd_high', 'epr_launch_below_140', 'epr_launch_above_240', 'epr_lifetime_volume_high'],
   });
   for (const t of R.POINT_TYPES) {
     if (t.id === ID) continue;
@@ -70,7 +70,7 @@ check('A2 target policy 仍精确四臂；其它 18 类型 policy 零变化（�
     }
   }
   const act = GL.resolveGateActivation(TYPE.policy);
-  assert.deepStrictEqual(act.fpActiveArms, ['epr_gmgn_crowd_high', 'epr_launch_below_140', 'epr_launch_above_450', 'epr_lifetime_volume_high']);
+  assert.deepStrictEqual(act.fpActiveArms, ['epr_gmgn_crowd_high', 'epr_launch_below_140', 'epr_launch_above_240', 'epr_lifetime_volume_high']);
 });
 check('A3 registry active 缺省表：target 激活；P22/P23 回补类型仍 inactive；其它主要缺省激活保持', () => {
   const byId = Object.fromEntries(R.POINT_TYPES.map((t) => [t.id, t.active]));
@@ -219,7 +219,7 @@ check('D2 四臂 target policy / fireFactors 回归（FP evaluateFactorPreBuy）
   const act = GL.resolveGateActivation(TYPE.policy);
   const r = FP.evaluateFactorPreBuy(snap, {
     armAllow: act.fpActiveArms, pruneInactiveArms: true,
-    trendFactors: { currentVsLaunchPct: 300, lifetimeTradeVolumeBnb: 20, gmgnUserPct: 10, rebought: null, boughtByPointType: 'market_maker_late_pit' },
+    trendFactors: { currentVsLaunchPct: 200, lifetimeTradeVolumeBnb: 20, gmgnUserPct: 10, rebought: null, boughtByPointType: 'market_maker_late_pit' },
   });
   assert.strictEqual(r.pass, true);
   assert.deepStrictEqual(r.gates.map((g) => g.id), act.fpActiveArms);
