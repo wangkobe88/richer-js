@@ -2,7 +2,7 @@
 /**
  * Daily 流程主编排（断点续跑）— 画像维护三步
  *
- * 迁自 pumpfun-wss-trader（2026-09-27）。跑在 182（crontab 6:30/22:00 触发，flock 防并发）。
+ * 迁自 pumpfun-wss-trader（2026-09-27）。跑在 182（crontab 6:30/22:30 触发，flock 防并发）。
  * 流程：gitSync → resumeOrStart（running/failed→续 / completed或无→新建）→ 顺序跑 step3-5 → complete。
  *   step3 token 分类（逐实验，实验级断点）→ step4 离线钱包画像（依赖 step3 的
  *   flash_crash_period/first_tick_time——不可调换顺序）→ step5 sybil 簇名单更新

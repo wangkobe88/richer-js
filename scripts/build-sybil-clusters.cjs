@@ -35,7 +35,8 @@
  *   node scripts/build-sybil-clusters.cjs --commit        # 写 config/rosters/sybil-clusters.json
  *   node scripts/build-sybil-clusters.cjs --edge-mode and --co-thr 50 --and-ratio 0.7 --min-size 3
  *   node scripts/build-sybil-clusters.cjs --tier2-co 20 --tier2-and-ratio 0.85 --dist-tokens 50
- *   node scripts/build-sybil-clusters.cjs --edge-mode or   # 旧单边 OR 口径（对照/回滚）
+ *   node scripts/build-sybil-clusters.cjs --edge-mode or   # 旧单边 OR 口径对照（注意：重建产物=当前14天
+ *    窗的 OR 名单，不是 2026-10-26 旧名单快照；回滚旧实盘名单须固定旧 roster 文件，见 README 回滚说明）
  *
  * 维护口径：与主名单同源（14 天滑窗 pair 缓存）——已嵌入 daily-model-update 例行
  * 更新流程 step5（scripts/daily-model-update/steps/step5-update-sybil-clusters.js：
@@ -52,6 +53,7 @@ const zlib = require('zlib');
 const ROOT = path.resolve(__dirname, '..');
 const PAIRS_FILE = path.join(ROOT, 'data', 'offline-cache', 'copy-trade-pairs.json.gz');
 const OUT_FILE = path.join(ROOT, 'config', 'rosters', 'sybil-clusters.json');
+const { withStableGeneratedAt } = require(path.join(ROOT, 'scripts', 'shared', 'sybil-roster-utils.cjs'));
 
 function argOf(name, dflt) {
   const i = process.argv.indexOf(name);
@@ -234,6 +236,8 @@ function main() {
     console.log('\n（未写文件；加 --commit 写入）');
     return;
   }
+  let prevRoster = null;
+  try { prevRoster = JSON.parse(fs.readFileSync(OUT_FILE, 'utf8')); } catch (e) { prevRoster = null; }
   const out = {
     version: 1,
     generatedAt: new Date().toISOString(),
@@ -254,8 +258,10 @@ function main() {
     distributors,
     wallets: union,
   };
-  fs.writeFileSync(OUT_FILE, JSON.stringify(out, null, 1) + '\n');
+  const stableOut = withStableGeneratedAt(prevRoster, out, out.generatedAt);
+  fs.writeFileSync(OUT_FILE, JSON.stringify(stableOut, null, 1) + '\n');
   console.log(`\n已写入 ${OUT_FILE}（${clusters.length} 簇 + ${distributors.length} 分发号 / ${union.length} 钱包）`);
+  if (stableOut.generatedAt !== out.generatedAt) console.log(`（语义内容未变，保留原 generatedAt=${stableOut.generatedAt}）`);
 }
 
 if (require.main === module) main();

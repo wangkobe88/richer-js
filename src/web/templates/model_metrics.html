@@ -51,7 +51,7 @@
 
     <main class="max-w-7xl mx-auto px-4 py-4">
         <h1 class="text-lg font-semibold mb-1">Daily 更新流程</h1>
-        <p class="text-xs text-gray-500 mb-3">daily-model-update 例行更新（182 cron 北京 6:30/22:00 触发，纯只读监控无手动触发）：③token 分类（最新 N 个 virtual 实验全史 ticks 离线重分类 → token_profiles，逐实验断点续跑）→ ④高频钱包离线全历史 profile（tick≥3，--days 14 → wallet_offline_profiles，TPA 实时读侧消费）→ ⑤sybil 大簇名单（过去 14 天 pair 重扫 → build-sybil-clusters --commit（AND 双高判据）→ sybil-clusters.json 自动 commit/push）。失败自动 fail，下次触发从断点续跑。</p>
+        <p class="text-xs text-gray-500 mb-3">daily-model-update 例行更新（182 cron 北京 6:30/22:30 触发，纯只读监控无手动触发）：③token 分类（最新 N 个 virtual 实验全史 ticks 离线重分类 → token_profiles，逐实验断点续跑）→ ④高频钱包离线全历史 profile（tick≥3，--days 14 → wallet_offline_profiles，TPA 实时读侧消费）→ ⑤sybil 大簇名单（过去 14 天 pair 重扫 → build-sybil-clusters --commit（AND 双高判据）→ sybil-clusters.json 自动 commit/push）。失败自动 fail，下次触发从断点续跑。</p>
 
         <div id="loading" class="loading">加载中...</div>
         <div id="table-wrap" class="hidden bg-gray-800 rounded-lg border border-gray-700 overflow-x-auto">
