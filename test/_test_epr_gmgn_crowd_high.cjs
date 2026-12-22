@@ -50,8 +50,8 @@ const engineOpts = (policy) => {
 const viaReg = (policy, tf, extra = {}) => FP.evaluateFactorPreBuy(cleanSnapshot(), { ...engineOpts(policy), trendFactors: tf, ...extra });
 
 console.log('A. 常量 / 版本 / 注册');
-check('A1 版本 FP164 / PT306 / SPT8；阈值常量单一来源 75；臂函数导出', () => {
-  assert.strictEqual(FP.FACTOR_PREBUY_VERSION, 'FP164');
+check('A1 版本 FP165 / PT306 / SPT8；阈值常量单一来源 75；臂函数导出', () => {
+  assert.strictEqual(FP.FACTOR_PREBUY_VERSION, 'FP165');
   assert.strictEqual(R.POINT_TYPE_VERSION, 'PT306');
   assert.strictEqual(SPTR.SELL_POINT_TYPE_VERSION, 'SPT8');
   assert.strictEqual(FP.EPR_GMGN_CROWD_HIGH_THRESHOLD, 75);
@@ -202,7 +202,7 @@ check('E1 信号页类别镜像与后端一致；模板版本 ?v=516', () => {
   assert.ok(new RegExp(`${ARM}:\\s*'participation'`).test(js));
   assert.ok(/FACTOR_GATE_CATEGORY_BY_ID[\s\S]*?epr_gmgn_crowd_high:\s*'participation'/.test(js));
   const html = fs.readFileSync(path.join(ROOT, 'src', 'web', 'templates', 'experiment_signals.html'), 'utf8');
-  assert.ok(html.includes('experiment_signals.js?v=519'));
+  assert.ok(html.includes('experiment_signals.js?v=520'));
 });
 check('E2 源码接线：FP 常量/臂函数/evalArm/onlyHits/buildFactorGates/门行/导出；router 仅 target policy', () => {
   const fp = fs.readFileSync(path.join(ROOT, 'src', 'market-analysis', 'factor-pre-buy-check.js'), 'utf8');

@@ -29,6 +29,7 @@ const { POINT_TYPES, POINT_TYPE_VERSION, classifyPointType, assertPointTypesVali
 const { PACK_DEFINITION } = require(path.join(ROOT, 'scripts/deploy-trading-strategy.cjs'));
 const { validatePack } = require(path.join(ROOT, 'src/web/services/StrategyLibraryService.js'));
 const { ConditionEvaluator } = require(path.join(ROOT, 'src/strategies/ConditionEvaluator.js'));
+const FP = require(path.join(ROOT, 'src/market-analysis/factor-pre-buy-check.js'));
 
 const ID = 'high_hold_retail';
 const LABEL = '高点站住的散户票：拉升后长时间不跌穿市值底线、非快拉接盘';
@@ -243,6 +244,17 @@ check('B2 版本 PT175（PT169=本臂名单参与子句；PT171=T319 续二 mm_e
 });
 
 console.log('C. 排位锁');
+check('B3 因子门 FP165；high_hold_peak_dry 阈值 15（P-20261222-0400-hhr-peak-dry-rel15：恰线 15 拦 / 16 放）；policy 激活清单不变', () => {
+  assert.strictEqual(FP.FACTOR_PREBUY_VERSION, 'FP165');
+  assert.strictEqual(FP.HIGH_HOLD_PEAK_DRY_MAX_REL_TRADES_60S, 15);
+  assert.strictEqual(FP.armHighHoldPeakDry({ postPeakLiqPct: 8, athVsLaunchPct: 100, relTrades60s: 15 }).hit, true);
+  assert.strictEqual(FP.armHighHoldPeakDry({ postPeakLiqPct: 8, athVsLaunchPct: 100, relTrades60s: 16 }).hit, false);
+  assert.strictEqual(FP.armHighHoldPeakDry({ postPeakLiqPct: 8, athVsLaunchPct: 100, relTrades60s: null }).hit, false);
+  assert.strictEqual(FP.armHighHoldPeakDry({ postPeakLiqPct: 8, athVsLaunchPct: 100, relTrades60s: NaN }).hit, false);
+  assert.ok(ENTRY.policy.factorCheckArmActivate.includes('high_hold_peak_dry'));
+  assert.strictEqual(ENTRY.policy.factorCheckArmActivate.length, 19);
+});
+
 check('C1 排位：mm_early_confirm（T319 续二）→ unfired_low_activity → high_hold_retail → normal（T315/T321 三类型已删）', () => {
   const ids = POINT_TYPES.map((t) => t.id);
   const idx = ids.indexOf(ID);

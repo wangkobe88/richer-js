@@ -1,6 +1,6 @@
 #!/usr/bin/env node
 'use strict';
-// T446 做市买点帧门·小额多钱包买入块占比过高臂 mm_small_bundle_share_high（FP164 / PT306）零 DB 零网络单测
+// T446 做市买点帧门·小额多钱包买入块占比过高臂 mm_small_bundle_share_high（FP165 / PT306）零 DB 零网络单测
 //
 // 用户原话（2026-12-21，看完 T443-ctl 五窗 ≥5 钱包口径 (80,100] 12 张信号页后）：
 //   「把占比超过 6 成的全部干掉，可以豁免有大额参与的票」；豁免口径选「单笔≥0.5 且 top1≤20%」。
@@ -97,7 +97,7 @@ const viaReg = (policy, tf) => FP.evaluateFactorPreBuy(cleanSnapshot(), { ...eng
 
 console.log('A. 纯函数真值表 + 版本与注册');
 const arm = FP.armMmSmallBundleShareHigh;
-check('A1 版本 FP164 / PT306；常量 60 / 0.5 / 20；注册：显式激活臂集倒数第三（T448/C1 之后）、门码 [本臂]、门码总数 93、类别=参与结构', () => {  assert.strictEqual(FP.FACTOR_PREBUY_VERSION, 'FP164');
+check('A1 版本 FP165 / PT306；常量 60 / 0.5 / 20；注册：显式激活臂集倒数第三（T448/C1 之后）、门码 [本臂]、门码总数 93、类别=参与结构', () => {  assert.strictEqual(FP.FACTOR_PREBUY_VERSION, 'FP165');
   assert.strictEqual(R.POINT_TYPE_VERSION, 'PT306');
   assert.strictEqual(FP.MM_SMALL_BUNDLE_SHARE_HIGH_MIN_SHARE_PCT, 60);
   assert.strictEqual(FP.MM_SMALL_BUNDLE_SHARE_HIGH_EXEMPT_MIN_SINGLE_BNB, 0.5);
@@ -339,7 +339,7 @@ check('D3 接线源码锁：FA 常量/状态/写点/读点/普通键；FP 常量
   assert.ok(fa.includes('smallBundle5WalletBuyerSharePct: _smallBundle5WalletBuyerSharePct,'));
   assert.ok(fa.includes('maxSingleBuyTickBnb: _maxSingleBuyTickBnb,'));
   const fp = fs.readFileSync(path.join(__dirname, '..', 'src', 'market-analysis', 'factor-pre-buy-check.js'), 'utf8');
-  assert.ok(fp.includes("const FACTOR_PREBUY_VERSION = 'FP164';"));
+  assert.ok(fp.includes("const FACTOR_PREBUY_VERSION = 'FP165';"));
   assert.ok(fp.includes('const MM_SMALL_BUNDLE_SHARE_HIGH_MIN_SHARE_PCT = 60;'));
   assert.ok(fp.includes('const MM_SMALL_BUNDLE_SHARE_HIGH_EXEMPT_MIN_SINGLE_BNB = 0.5;'));
   assert.ok(fp.includes('const MM_SMALL_BUNDLE_SHARE_HIGH_EXEMPT_MAX_TOP1_PCT = 20;'));
