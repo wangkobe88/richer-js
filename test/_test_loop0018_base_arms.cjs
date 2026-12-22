@@ -48,7 +48,7 @@ const ARM_KEY = {
 const bad = (tf, k, v) => { const o = { ...tf }; if (v === undefined) delete o[k]; else o[k] = v; return o; };
 
 check('A1 版本 FP150 / PT287；4 臂登记（显式激活/门码/类别/常量/导出）', () => {
-  assert.strictEqual(FP.FACTOR_PREBUY_VERSION, 'FP167');
+  assert.strictEqual(FP.FACTOR_PREBUY_VERSION, 'FP169');
   assert.strictEqual(PTR.POINT_TYPE_VERSION, 'PT308');
   for (const a of ARMS) {
     assert.ok(FP.ACTIVATION_ONLY_ARM_CODES.has(a), a + ' 显式激活');
@@ -243,7 +243,7 @@ check('D1 信号页镜像 / 模板版本 / 源码接线锁', () => {
   const html = fs.readFileSync(path.join(ROOT, 'src/web/templates/experiment_signals.html'), 'utf8');
   assert.ok(html.includes('/static/js/experiment_signals.js?v=505'));
   const fp = fs.readFileSync(path.join(ROOT, 'src/market-analysis/factor-pre-buy-check.js'), 'utf8');
-  assert.ok(fp.includes("const FACTOR_PREBUY_VERSION = 'FP167';"));
+  assert.ok(fp.includes("const FACTOR_PREBUY_VERSION = 'FP169';"));
   for (const fnName of ['armHighHoldNetBuyNegative', 'armMmEarlyPostPeakLiqHigh', 'armMmEarlyMicroBundleSingle', 'armMmRegEffectiveBuyersThin']) {
     assert.ok(fp.includes(`function ${fnName}(tf)`), '存在函数 ' + fnName);
   }

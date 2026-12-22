@@ -249,7 +249,7 @@ const FACTOR_GATE_CATEGORY_BY_ID = {
   high_hold_launch_mcap_dump: 'entry', // T415 高点站住臂·首笔高市值回落（仅 high_hold_retail 激活；marketCap×firstPrice/currentPrice>25 BNB ∧ earlyReturn<0）
   mm_holder_recent4_weak: 'participation', // T422 做市买点帧门·最近4块持有者上涨步数不足（仅普通做市币激活；holderTrendRecent4RiseCount<3）
   mm_machine_net_buy_heavy: 'organized', // T424 做市买点帧门·买前机器净买过重（仅普通做市币激活；machineNetBuy180>=0.45）
-  mm_early_real_holders_thin: 'participation', // T430 做市买点帧门·早买真实持币者过少（仅 mm_early_confirm 激活；holdersExSybil<=9）
+  mm_early_real_holders_thin: 'participation', // T430 做市买点帧门·早买真实持币者过少（仅 mm_early_confirm 激活；holdersExSybil<=2，2026-12-22 名单刷新重校准 9→2）
   high_hold_sell_tick_heavy: 'participation', // T432 高点站住臂·卖笔数占比偏高（仅 high_hold_retail 激活；buyCountRatioPct<=56.71）
   high_hold_act90_heavy: 'entry', // T432 高点站住臂·90秒成交额高位放量后降温（仅 high_hold_retail 激活；actTotalBnb90s>=6.7491）
   mm_reg_blk_net_buy_weak: 'dumping', // T432 普通做市币·最近9秒净买不占优（仅 market_maker_regular_pit 激活；blkNetBuyRatioPct<=50.59）
@@ -271,11 +271,11 @@ const FACTOR_GATE_CATEGORY_BY_ID = {
   mm_reg_effective_buyers_thin: 'participation', // loop-20261221-0018Z base-arms·有效独立买家过少（FP146 未激活）
   mm_early_block_liq_uniform: 'liquidity', // loop-20261221-0237Z base-arms·早买各块成交额过于均匀（FP147 未激活）
   mm_early_first_block_share_high: 'entry', // loop-20261221-0237Z base-arms·早买首块买盘前置占比过高（FP147 未激活）
-  high_hold_sybil_cluster_overhang: 'participation', // loop-20261221-0237Z base-arms·Sybil 大簇持仓过重（FP147 未激活）
+  high_hold_sybil_cluster_overhang: 'participation', // loop-20261221-0237Z base-arms·Sybil 大簇持仓过重（2026-12-22 名单刷新重校准阈值 18.8→40）
   high_hold_block_liquidity_heavy: 'liquidity', // loop-20261221-0237Z base-arms·每块成交额中位过高（FP147 未激活）
   high_hold_burst_wave_sell_heavy: 'dumping', // loop-20261221-0635Z base-arms·断流重启 burst 波内累计卖出金额高（FP149 未激活）
   mm_early_age_since_first_big_buy_recent: 'entry', // loop-20261221-0635Z base-arms·早买首大买入块刚出现即追高（FP149 未激活）
-  hmct_sybil_cluster_thin: 'participation', // P-20261222-0400 high_momentum_cool_turnover 因子门·sybil 协同簇持筹过薄（sybilClusterHolderCircPct<=7.5 ∧ holdersExSybil<holders 证据门；参与结构；显式激活，仅 high_momentum_cool_turnover）
+  hmct_sybil_cluster_thin: 'participation', // P-20261222-0400 high_momentum_cool_turnover 因子门·sybil 协同簇持筹过薄（sybilClusterHolderCircPct<=0 ∧ (holdersExSybil<holders OR buyVolumeBnbExSybil>0) 证据门；2026-12-22 名单刷新重校准；参与结构；显式激活，仅 high_momentum_cool_turnover）
   hmct_chg30_overextended: 'entry', // P-20261222-0400 high_momentum_cool_turnover 显式激活臂·30 秒涨幅过热（chg30Pct>=211.5；点位形态；显式激活，仅 high_momentum_cool_turnover）
   high_hold_launch_big_buy_thin: 'participation', // P-20261222-0400 高点站住臂·开盘大买单薄弱（仅 high_hold_retail 激活；launchBigBuyBnb<=1.01；FP163）
   stall_restart: 'pathway',

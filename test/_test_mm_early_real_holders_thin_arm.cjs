@@ -1,7 +1,7 @@
 #!/usr/bin/env node
 'use strict';
 // T430：做市买点帧门·早买真实持币者过少臂 mm_early_real_holders_thin（FP150 / PT287）零 DB 零网络单测
-// 判据 = FA 既有键 holdersExSybil <= 9（净持仓钱包数剔除 sybil 大簇正净持仓钱包后的真实持币人数）→ 拒；
+// 判据 = FA 既有键 holdersExSybil <= 2（2026-12-22 名单刷新重校准 9→2；净持仓钱包数剔除 sybil 大簇正净持仓钱包后的真实持币人数）→ 拒；
 //   键缺席 / 非有限数 fail-open；显式激活臂，仅 mm_early_confirm 激活。
 const assert = require('assert');
 const fs = require('fs');
@@ -38,10 +38,10 @@ const triple = (r) => { const g = row(r); return [g.hit, g.activated, g.blocked]
 const viaReg = (policy, tf) => FP.evaluateFactorPreBuy(cleanSnapshot(), { armAllow: policy.factorCheckArmActivate, armExempt: policy.factorCheckArmExempt, trendFactors: tf });
 
 console.log('A. 纯函数真值表 + 版本与注册');
-check('A1 版本 FP150 / PT287；常量 9；显式激活臂集/门码表/类别/确认帧补门不跳过', () => {
-  assert.strictEqual(FP.FACTOR_PREBUY_VERSION, 'FP167');
+check('A1 版本 FP169 / PT308；常量 2；显式激活臂集/门码表/类别/确认帧补门不跳过', () => {
+  assert.strictEqual(FP.FACTOR_PREBUY_VERSION, 'FP169');
   assert.strictEqual(PTR.POINT_TYPE_VERSION, 'PT308');
-  assert.strictEqual(FP.MM_EARLY_REAL_HOLDERS_THIN_MAX, 9);
+  assert.strictEqual(FP.MM_EARLY_REAL_HOLDERS_THIN_MAX, 2);
   assert.strictEqual(typeof FP.armMmEarlyRealHoldersThin, 'function');
   assert.ok(FP.ACTIVATION_ONLY_ARM_CODES.has(ARM));
   assert.deepStrictEqual(FP.GATE_ARM_CODES[ARM], [ARM]);
@@ -49,13 +49,14 @@ check('A1 版本 FP150 / PT287；常量 9；显式激活臂集/门码表/类别/
   assert.strictEqual(FP.FACTOR_GATE_CATEGORY_BY_ID[ARM], 'participation');
   assert.ok(!FP.CONFIRM_GATE_SKIP_ARM_CODES.has(ARM), '触发帧当场拒，不走确认帧补门跳过');
 });
-check('A2 真值表：≤9 命中（9/8/0）；9.01/10 放行；缺席/非有限数 fail-open 读数 null', () => {
-  assert.deepStrictEqual(arm({ holdersExSybil: 9 }), { hit: true, holdersExSybil: 9 });
-  assert.deepStrictEqual(arm({ holdersExSybil: 3 }), { hit: true, holdersExSybil: 3 });
+check('A2 真值表：≤2 命中（2/1/0）；2.01/3/9 放行；缺席/非有限数 fail-open 读数 null', () => {
+  assert.deepStrictEqual(arm({ holdersExSybil: 2 }), { hit: true, holdersExSybil: 2 });
+  assert.deepStrictEqual(arm({ holdersExSybil: 1 }), { hit: true, holdersExSybil: 1 });
   assert.deepStrictEqual(arm({ holdersExSybil: 0 }), { hit: true, holdersExSybil: 0 });
-  assert.deepStrictEqual(arm({ holdersExSybil: 9.01 }), { hit: false, holdersExSybil: 9.01 });
-  assert.deepStrictEqual(arm({ holdersExSybil: 10 }), { hit: false, holdersExSybil: 10 });
-  for (const bad of [null, undefined, NaN, Infinity, -Infinity, '9']) {
+  assert.deepStrictEqual(arm({ holdersExSybil: 2.01 }), { hit: false, holdersExSybil: 2.01 });
+  assert.deepStrictEqual(arm({ holdersExSybil: 3 }), { hit: false, holdersExSybil: 3 });
+  assert.deepStrictEqual(arm({ holdersExSybil: 9 }), { hit: false, holdersExSybil: 9 });
+  for (const bad of [null, undefined, NaN, Infinity, -Infinity, '2']) {
     assert.deepStrictEqual(arm({ holdersExSybil: bad }), { hit: false, holdersExSybil: null });
   }
   for (const tf of [null, undefined, {}]) assert.deepStrictEqual(arm(tf), { hit: false, holdersExSybil: null });
@@ -82,11 +83,11 @@ check('B2 前端镜像与模板版本', () => {
 });
 
 console.log('C. 真门层分派（mm_early_confirm policy）');
-check('C1 9 拒 reason=mm_early_real_holders_thin；9.01/缺席/null 放行；未激活只展示不拦；cheatOnly 不激活', () => {
-  const hit = viaReg(pol(EARLY_ID), { holdersExSybil: 9 });
+check('C1 2 拒 reason=mm_early_real_holders_thin；2.01/缺席/null 放行；未激活只展示不拦；cheatOnly 不激活', () => {
+  const hit = viaReg(pol(EARLY_ID), { holdersExSybil: 2 });
   assert.deepStrictEqual([hit.pass, hit.reason, hit.arms], [false, ARM, [ARM]]);
   assert.deepStrictEqual(triple(hit), [true, true, true]);
-  for (const tf of [{ holdersExSybil: 9.01 }, { holdersExSybil: null }, {}]) {
+  for (const tf of [{ holdersExSybil: 2.01 }, { holdersExSybil: null }, {}]) {
     const ok = viaReg(pol(EARLY_ID), tf);
     assert.deepStrictEqual([ok.pass, ok.reason], [true, null], JSON.stringify(tf));
     assert.deepStrictEqual(triple(ok), [false, true, false], JSON.stringify(tf));
@@ -98,16 +99,16 @@ check('C1 9 拒 reason=mm_early_real_holders_thin；9.01/缺席/null 放行；�
   assert.deepStrictEqual([cheatOnly.pass, cheatOnly.reason], [true, null]);
 });
 check('C2 门行 label / value / line / category；缺席值如实「—」；更前臂同命中时领拒因=更前臂', () => {
-  const r = viaReg(pol(EARLY_ID), { holdersExSybil: 6 });
+  const r = viaReg(pol(EARLY_ID), { holdersExSybil: 2 });
   const g = row(r);
   assert.strictEqual(g.label, '参与结构·早买真实持币者过少');
-  assert.ok(g.value.includes(' 6'), g.value);
-  assert.ok(g.line.includes('holdersExSybil <= 9'));
+  assert.ok(g.value.includes(' 2'), g.value);
+  assert.ok(g.line.includes('holdersExSybil <= 2'));
   assert.strictEqual(g.category, 'participation');
   const miss = viaReg(pol(EARLY_ID), {});
   assert.ok(row(miss).value.includes('—'));
   assert.strictEqual(row(miss).hit, false);
-  const both = viaReg(pol(EARLY_ID), { holdersExSybil: 5, athVsFloorPct: 200 });
+  const both = viaReg(pol(EARLY_ID), { holdersExSybil: 2, athVsFloorPct: 200 });
   assert.strictEqual(both.reason, 'mm_early_high_ath');
   assert.ok(both.arms.includes(ARM));
   assert.ok(both.gates.some((x) => x.id === 'mm_early_high_ath' && x.blocked));
@@ -117,7 +118,7 @@ check('C2 门行 label / value / line / category；缺席值如实「—」；�
 console.log('D. 接线源码锁');
 check('D1 因子门源码：臂函数 / 评估调用 / onlyHits / buildFactorGates / 门行 / 导出', () => {
   const fp = fs.readFileSync(path.join(ROOT, 'src', 'market-analysis', 'factor-pre-buy-check.js'), 'utf8');
-  assert.ok(fp.includes("const FACTOR_PREBUY_VERSION = 'FP167';") && fp.includes('T430'));
+  assert.ok(fp.includes("const FACTOR_PREBUY_VERSION = 'FP169';") && fp.includes('T430'));
   assert.ok(fp.includes('function armMmEarlyRealHoldersThin(tf)'));
   assert.ok(fp.includes("const mmEarlyRealHoldersThin = evalArm('mm_early_real_holders_thin', () => armMmEarlyRealHoldersThin(opts.trendFactors || null));"));
   assert.ok(fp.includes('...mmEarlyRealHoldersThinCode, ...highHoldSellTickHeavyCode, ...highHoldAct90HeavyCode, ...mmRegBlkNetBuyWeakCode, ...mmRegAct15sOverheatedCode, ...mmRegPostGapBuyThinCode, ...mmEarlyWaveCrowdCode, ...mmEarlyFirstBlockPumpCode, ...mmEarlyWeakMomentumCode, ...mmEarlyNeverDippedFloorCode, ...mmEarlyLowBlockNetBuyCode, ...mmEarlyHoldersCrowdedCode, ...highHoldAnchorWhaleBuyCode, ...mmLateWeakReboundPitCode, ...highHoldNetBuyNegativeCode, ...mmEarlyPostPeakLiqHighCode, ...mmEarlyMicroBundleSingleCode, ...mmRegEffectiveBuyersThinCode, ...mmEarlyBlockLiqUniformCode, ...mmEarlyFirstBlockShareHighCode, ...highHoldSybilClusterOverhangCode, ...highHoldBlockLiquidityHeavyCode, ...highHoldBurstWaveSellHeavyCode, ...mmEarlyAgeSinceFirstBigBuyRecentCode, ...mmEarlySameWalletRoundtripCode, ...mmEarlyHugeBlockBuyCode, ...mmSmallBundleShareHighCode, ...mmPostPeakSmallBuyDominantCode, ...eprGmgnCrowdHighCode, ...eprLaunchBelow140Code, ...eprLaunchAbove240Code, ...eprLifetimeVolumeHighCode, ...eprFirstBlockPumpCode, ...mmRegLaunchBundleClusterDomCode, ...highHoldLaunchBigBuyThinCode, ...highHoldRiseConcentrationLowCode, ...hmctSybilClusterThinCode, ...hmctChg30OverextendedCode];'));

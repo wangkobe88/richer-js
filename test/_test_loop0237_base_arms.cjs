@@ -4,7 +4,7 @@
 //   4 条未激活显式激活臂：
 //     mm_early_block_liq_uniform（blockLiquidityCv <= 0.423）
 //     mm_early_first_block_share_high（firstBlockBuyAmountSharePct >= 37.62）
-//     high_hold_sybil_cluster_overhang（sybilClusterHolderCircPct >= 18.8）
+//     high_hold_sybil_cluster_overhang（sybilClusterHolderCircPct >= 40，FP169 名单刷新重校准）
 //     high_hold_block_liquidity_heavy（blockLiquidityMedBnb >= 0.1988）
 // 覆盖：真值表逐字对提案 condition（恰线/缺键/null/NaN/Infinity/非数 fail-open）、未进任何 policy、
 // 门行 label/value/line/hit 三元组、类别映射、信号页镜像/模板版本/源码接线锁、各臂可独立激活/拆除。
@@ -66,7 +66,7 @@ const BI = [undefined, null, NaN, Infinity, -Infinity, '0', '1', 'x', {}];
 const bad = (tf, k, v) => { const o = { ...tf }; if (v === undefined) delete o[k]; else o[k] = v; return o; };
 
 check('A1 版本 FP150 / PT292；4 臂登记（显式激活/门码/类别/常量/导出）', () => {
-  assert.strictEqual(FP.FACTOR_PREBUY_VERSION, 'FP167');
+  assert.strictEqual(FP.FACTOR_PREBUY_VERSION, 'FP169');
   assert.strictEqual(PTR.POINT_TYPE_VERSION, 'PT308');
   for (const a of ARMS) {
     assert.ok(FP.ACTIVATION_ONLY_ARM_CODES.has(a), a + ' 显式激活');
@@ -76,7 +76,7 @@ check('A1 版本 FP150 / PT292；4 臂登记（显式激活/门码/类别/常量
   }
   assert.strictEqual(FP.MM_EARLY_BLOCK_LIQ_UNIFORM_MAX_CV, 0.423);
   assert.strictEqual(FP.MM_EARLY_FIRST_BLOCK_SHARE_HIGH_MIN_PCT, 37.62);
-  assert.strictEqual(FP.HIGH_HOLD_SYBIL_CLUSTER_OVERHANG_MIN_PCT, 18.8);
+  assert.strictEqual(FP.HIGH_HOLD_SYBIL_CLUSTER_OVERHANG_MIN_PCT, 40);
   assert.strictEqual(FP.HIGH_HOLD_BLOCK_LIQUIDITY_HEAVY_MIN_BNB, 0.1988);
   assert.strictEqual(Object.keys(FP.GATE_ARM_CODES).length, 89);
   assert.strictEqual(FP.ACTIVATION_ONLY_ARM_CODES.size, 87);
@@ -131,13 +131,13 @@ check('B2 mm_early_first_block_share_high：firstBlockBuyAmountSharePct >= 37.62
   }
 });
 
-check('B3 high_hold_sybil_cluster_overhang：sybilClusterHolderCircPct >= 18.8（恰线命中；下方略过；fail-open）', () => {
+check('B3 high_hold_sybil_cluster_overhang：sybilClusterHolderCircPct >= 40（恰线命中；下方略过；fail-open）', () => {
   const fn = FP.armHighHoldSybilClusterOverhang;
-  assert.strictEqual(fn({ sybilClusterHolderCircPct: 18.8 }).hit, true, '恰线 18.8 命中');
-  assert.strictEqual(fn({ sybilClusterHolderCircPct: 18.81 }).hit, true);
+  assert.strictEqual(fn({ sybilClusterHolderCircPct: 40 }).hit, true, '恰线 40 命中');
+  assert.strictEqual(fn({ sybilClusterHolderCircPct: 40.01 }).hit, true);
   assert.strictEqual(fn({ sybilClusterHolderCircPct: 100 }).hit, true);
-  assert.strictEqual(fn({ sybilClusterHolderCircPct: 18.79 }).hit, false, '下方 18.79 略过');
-  assert.strictEqual(fn({ sybilClusterHolderCircPct: 17.7 }).hit, false, 'CHAINWORKS 17.7 放行');
+  assert.strictEqual(fn({ sybilClusterHolderCircPct: 39.99 }).hit, false, '下方 39.99 略过');
+  assert.strictEqual(fn({ sybilClusterHolderCircPct: 18.8 }).hit, false, '旧线 18.8 放行');
   assert.strictEqual(fn(null).hit, false);
   for (const v of BI) {
     const r = fn(bad({}, 'sybilClusterHolderCircPct', v));
@@ -197,7 +197,7 @@ check('C1 未激活只展示；armAllow 单臂激活才拦；各臂可独立拆�
   function opts(id) {
     if (id === 'mm_early_block_liq_uniform') return { blockLiquidityCv: 0.423 };
     if (id === 'mm_early_first_block_share_high') return { firstBlockBuyAmountSharePct: 37.62 };
-    if (id === 'high_hold_sybil_cluster_overhang') return { sybilClusterHolderCircPct: 18.8 };
+    if (id === 'high_hold_sybil_cluster_overhang') return { sybilClusterHolderCircPct: 40 };
     return { blockLiquidityMedBnb: 0.1988 };
   }
 });
@@ -219,7 +219,7 @@ check('C2 门行 label / value / line / hit / category（键缺席值如实 —�
   assert.strictEqual(sy.category, 'participation');
   assert.strictEqual(sy.label, LABELS.high_hold_sybil_cluster_overhang);
   assert.ok(sy.value.includes('20.5%'), sy.value);
-  assert.ok(sy.line.includes('sybilClusterHolderCircPct >= 18.8'), sy.line);
+  assert.ok(sy.line.includes('sybilClusterHolderCircPct >= 40'), sy.line);
   const bh = row(r, 'high_hold_block_liquidity_heavy');
   assert.strictEqual(bh.category, 'liquidity');
   assert.strictEqual(bh.label, LABELS.high_hold_block_liquidity_heavy);
@@ -268,7 +268,7 @@ check('D1 信号页镜像 / 模板版本 / 源码接线锁', () => {
   const html = fs.readFileSync(path.join(ROOT, 'src/web/templates/experiment_signals.html'), 'utf8');
   assert.ok(html.includes('/static/js/experiment_signals.js?v=505'));
   const fp = fs.readFileSync(path.join(ROOT, 'src/market-analysis/factor-pre-buy-check.js'), 'utf8');
-  assert.ok(fp.includes("const FACTOR_PREBUY_VERSION = 'FP167';"));
+  assert.ok(fp.includes("const FACTOR_PREBUY_VERSION = 'FP169';"));
   for (const fnName of ['armMmEarlyBlockLiqUniform', 'armMmEarlyFirstBlockShareHigh', 'armHighHoldSybilClusterOverhang', 'armHighHoldBlockLiquidityHeavy']) {
     assert.ok(fp.includes(`function ${fnName}(tf)`), '存在函数 ' + fnName);
   }

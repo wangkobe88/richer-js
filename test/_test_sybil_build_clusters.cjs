@@ -1,6 +1,8 @@
 #!/usr/bin/env node
 /**
- * build-sybil-clusters 纯函数单测（2026-10-26 0x2fe5 团伙案：二档强边+分发号通道）
+ * build-sybil-clusters 纯函数单测（2026-10-26 0x2fe5 团伙案：二档强边+分发号通道；
+ * 2026-12-22 数据质量收紧：默认边判据 AND 双高（同步卖比例 ∧ 等额镜像比例同时达线），
+ * 旧单边 OR 以 edgeMode:'or' 保留对照）
  *
  * 零 DB 零网络：打桩 pairs/walletsStat 直调 buildClustersFromPairs。
  * 真值表来源（182 实测 pair 值，2026-10-26 /tmp/an-2fe5-gang.log）：
@@ -39,27 +41,38 @@ const H = '0x2222222222222222222222222222222222222222';
 const pk = (a, b) => (a < b ? a + '|' + b : b + '|' + a);
 const pair = (a, b, co, sellSync, even) => ({ k: pk(a, b), co, sellSync, even });
 
-console.log('A. 一档强边（旧口径不动：co>=50 且 过半）');
-check('A1 乌龟批 co=116 ss=84 ev=88 → 一档边，size=4 成簇', () => {
+console.log('A. 一档强边（默认 AND：co>=50 且 同步卖/等额两比均>=0.7）');
+check('A1 乌龟批 co=116 ss=84 ev=88（0.724/0.759 双达线）→ 一档边，size=4 成簇', () => {
   const r = buildClustersFromPairs([pair(A, B, 116, 84, 88), pair(A, C, 116, 84, 88), pair(A, D, 116, 84, 88), pair(B, C, 116, 84, 88), pair(B, D, 116, 84, 88), pair(C, D, 116, 84, 88)], null);
   assert.equal(r.tier1Edges, 6);
   assert.equal(r.clusters.length, 1);
   assert.deepEqual(r.clusters[0], [A, B, C, D].sort());
 });
-check('A2 co=49 比例 1.0 → 一档不进、二档进（二档是最低门槛）', () => {
+check('A2 co=49 比例 1.0 → 一档不进、二档进（二档是最低门槛；AND 双高 0.85 达线）', () => {
   const r = buildClustersFromPairs([pair(A, B, 49, 49, 49), pair(B, C, 49, 49, 49), pair(A, C, 49, 49, 49)], null);
   assert.equal(r.tier1Edges, 0);
   assert.equal(r.tier2Edges, 3);
   assert.equal(r.clusters.length, 1);
 });
-check('A3 co=50 比例 0.5 恰过一档（边界含）', () => {
-  const r = buildClustersFromPairs([pair(A, B, 50, 25, 0), pair(B, C, 50, 25, 0), pair(A, C, 50, 25, 0)], null);
+check('A3 co=50 两比恰 0.7（35/50）过一档（边界含）', () => {
+  const r = buildClustersFromPairs([pair(A, B, 50, 35, 35), pair(B, C, 50, 35, 35), pair(A, C, 50, 35, 35)], null);
   assert.equal(r.tier1Edges, 3);
 });
+check('A3b 反例：co=50 ss=35(0.7) ev=34(0.68) → AND 双高不达标、二档也不达标 → 不进', () => {
+  const r = buildClustersFromPairs([pair(A, B, 50, 35, 34), pair(B, C, 50, 35, 34), pair(A, C, 50, 35, 34)], null);
+  assert.equal(r.tier1Edges, 0);
+  assert.equal(r.tier2Edges, 0);
+});
+check('A4 单边 OR 旧口径对照：co=50 ss=25(0.5) ev=0 → 默认 AND 不进；edgeMode=or 进一档', () => {
+  const arr = [pair(A, B, 50, 25, 0), pair(B, C, 50, 25, 0), pair(A, C, 50, 25, 0)];
+  assert.equal(buildClustersFromPairs(arr, null).tier1Edges, 0);
+  const rOr = buildClustersFromPairs(arr, null, { edgeMode: 'or' });
+  assert.equal(rOr.tier1Edges, 3);
+});
 
-console.log('B. 二档强边（新批次补盲：co>=20 且 >=0.85）');
-check('B1 三胞胎批 co=33 ss=29 ev=33（ev/co=1.0）→ 二档边成簇（旧口径漏网反证）', () => {
-  const r = buildClustersFromPairs([pair(A, B, 33, 29, 33), pair(A, C, 34, 28, 33), pair(B, C, 35, 30, 33)], null);
+console.log('B. 二档强边（新批次补盲：co>=20 且 同步卖/等额两比均>=0.85，AND）');
+check('B1 三胞胎批 co=33 ss=29(0.879) ev=33(1.0) → 二档边成簇（旧口径漏网反证；AND 下仍达 0.85）', () => {
+  const r = buildClustersFromPairs([pair(A, B, 33, 29, 33), pair(A, C, 34, 30, 33), pair(B, C, 35, 30, 33)], null);
   assert.equal(r.tier2Edges, 3);
   assert.equal(r.tier1Edges, 0);
   assert.equal(r.clusters.length, 1);
@@ -74,13 +87,14 @@ check('B3 co=19 比例 1.0 → 二档不进（co 门槛）', () => {
   const r = buildClustersFromPairs([pair(A, B, 19, 19, 19), pair(B, C, 19, 19, 19), pair(A, C, 19, 19, 19)], null);
   assert.equal(r.tier2Edges, 0);
 });
-check('B4 co=20 比例 0.85 恰过二档（边界含）', () => {
-  const r = buildClustersFromPairs([pair(A, B, 20, 17, 0), pair(B, C, 20, 17, 0), pair(A, C, 20, 17, 0)], null);
+check('B4 co=20 两比恰 0.85（17/20）过二档（边界含）', () => {
+  const r = buildClustersFromPairs([pair(A, B, 20, 17, 17), pair(B, C, 20, 17, 17), pair(A, C, 20, 17, 17)], null);
   assert.equal(r.tier2Edges, 3);
 });
-check('B5 二档比例 0.84 不进', () => {
-  const r = buildClustersFromPairs([pair(A, B, 30, 25, 0), pair(B, C, 30, 25, 0), pair(A, C, 30, 25, 0)], null);
-  assert.equal(r.tier2Edges, 0);
+check('B5 二档比例单边过线（ss 0.83、ev 0.87）：AND 两比不齐 → 不进；edgeMode=or 进', () => {
+  const arr = [pair(A, B, 30, 25, 26), pair(B, C, 30, 25, 26), pair(A, C, 30, 25, 26)];
+  assert.equal(buildClustersFromPairs(arr, null).tier2Edges, 0);
+  assert.equal(buildClustersFromPairs(arr, null, { edgeMode: 'or' }).tier2Edges, 3);
 });
 check('B6 真跟单形状（co 高但两比均 0.3）→ 两档都不进（防误咬 leader-follower）', () => {
   const r = buildClustersFromPairs([pair(A, B, 200, 60, 60)], null);
@@ -121,16 +135,17 @@ check('D4 walletsStat=null（老缓存）→ 通道跳过不炸，一二档照�
 });
 check('D5 union=簇∪分发号去重排序', () => {
   const ws = { [H]: { tokens: 100, buys: 0, sells: 120 } };
-  const r = buildClustersFromPairs([pair(A, B, 60, 40, 40), pair(B, C, 60, 40, 40), pair(A, C, 60, 40, 40)], ws);
+  const r = buildClustersFromPairs([pair(A, B, 60, 45, 45), pair(B, C, 60, 45, 45), pair(A, C, 60, 45, 45)], ws);
   assert.deepEqual(r.union, [A, B, C, H].sort());
 });
 
 console.log('E. 源码口径断言（红线 13：事故现场反证）');
-check('E1 build 源码含 0x2fe5 案三个判据锚（三胞胎/镜像对/分发号）', () => {
+check('E1 build 源码含 0x2fe5 案三个判据锚（三胞胎/镜像对/分发号）+ AND 双高判据', () => {
   const s = read('scripts/build-sybil-clusters.cjs');
   assert.ok(s.includes('0x7154c0'), '分发号锚');
   assert.ok(s.includes('0xefb1dc'), '镜像对锚');
   assert.ok(s.includes('tier2'), '二档判据');
+  assert.ok(s.includes('edgeMode') && s.includes('andRatio') && s.includes('tier2AndRatio'), 'AND 双高判据参数缺失');
 });
 check('E2 scan 源码含 wallets 统计段（分发号通道数据源）', () => {
   const s = read('scripts/scan-copy-trade-clusters.cjs');
@@ -149,13 +164,18 @@ check('E4 FA loader 源码含 manual 合并（缺文件 ENOENT 静默/schema 错
 });
 
 console.log('F. 参数化（CLI 调参不改默认）');
-check('F1 tier2Ratio 可调 0.8 → 0xd5155c 形状(0.846)进二档', () => {
-  const r = buildClustersFromPairs([pair(A, B, 26, 22, 22), pair(B, C, 26, 22, 22), pair(A, C, 26, 22, 22)], null, { tier2Ratio: 0.8 });
+check('F1 OR 口径 tier2Ratio 可调 0.8 → 0xd5155c 形状(0.846)进二档', () => {
+  const r = buildClustersFromPairs([pair(A, B, 26, 22, 22), pair(B, C, 26, 22, 22), pair(A, C, 26, 22, 22)], null, { edgeMode: 'or', tier2Ratio: 0.8 });
   assert.equal(r.tier2Edges, 3);
 });
 check('F2 distTokens 可调 30 → tokens=49 收', () => {
   const r = buildClustersFromPairs([], { [G]: { tokens: 49, buys: 0, sells: 60 } }, { distTokens: 30 });
   assert.equal(r.distributors.length, 1);
+});
+check('F3 AND 口径 andRatio 可调 0.6 → co=50 ss=30(0.6) ev=30(0.6) 进一档（默认 0.7 不进）', () => {
+  const arr = [pair(A, B, 50, 30, 30), pair(B, C, 50, 30, 30), pair(A, C, 50, 30, 30)];
+  assert.equal(buildClustersFromPairs(arr, null).tier1Edges, 0);
+  assert.equal(buildClustersFromPairs(arr, null, { andRatio: 0.6 }).tier1Edges, 3);
 });
 
 console.log(`\n${passed} passed, ${failed} failed`);
