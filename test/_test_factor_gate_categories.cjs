@@ -80,7 +80,7 @@ console.log('\nB. 后端分类完备');
   });
   const r = FP.evaluateFactorPreBuy(snap({ chg30Pct: 0 }, {}));
   check('B1 每条门行都带 category（无一 null）', r.gates.filter((g) => !g.category).map((g) => g.id), []);
-  ok('B2 门行数 = 96（2026-12-21 老门清理删 28 门后 106→78；loop-20261221-0018Z base-arms 新 4 臂 →82；loop-20261221-0237Z base-arms 新 4 臂 →86；loop-20261221-0635Z base-arms 新 2 臂 →88；Case 立门新 1 臂 →89；T445 立门 1 臂 →90；T446 立门 1 臂 →91；T448 立门 1 臂 →92；C1 显式激活臂 epr_gmgn_crowd_high →93；band 两显式激活臂 →95；vol30 臂 →96）', r.gates.length === 96, r.gates.length);
+  ok('B2 门行数 = 97（2026-12-21 老门清理删 28 门后 106→78；loop-20261221-0018Z base-arms 新 4 臂 →82；loop-20261221-0237Z base-arms 新 4 臂 →86；loop-20261221-0635Z base-arms 新 2 臂 →88；Case 立门新 1 臂 →89；T445 立门 1 臂 →90；T446 立门 1 臂 →91；T448 立门 1 臂 →92；C1 显式激活臂 epr_gmgn_crowd_high →93；band 两显式激活臂 →95；vol30 臂 →96；reg-launch-bundle 臂 →97）', r.gates.length === 97, r.gates.length);
   const gateIds = new Set(r.gates.map((g) => g.id));
   const mapKeys = Object.keys(FP.FACTOR_GATE_CATEGORY_BY_ID);
   check('B3 映射键 = 因子门门行 ∪ BP 塞单门 ∪ 门层追加行 ∪ 退役保留键（历史信号行归类）',
@@ -414,8 +414,8 @@ console.log('\nC. 信号页渲染');
     const gateLayer = GL.buildGateLayerSection({ activation, prep, rows: dec.sections.factorCheck.gates, primary: dec.primary, pass: dec.pass, pointTypeInfo: evalPt || pt });
     return Object.assign({ signalGate: sgBase, pointType: pt, strategyId: 'pack-1' }, dec.sections, { gateLayer });
   };
-  const ptOf = (t) => ({ type: t.id, label: t.label, policy: t.policy, version: 'PT302', snapshot: {} });
-  const ptNormal = { type: 'normal', label: '普通点位（低活跃 / 未进活跃度类型）', policy: {}, version: 'PT302', snapshot: {} };
+  const ptOf = (t) => ({ type: t.id, label: t.label, policy: t.policy, version: 'PT303', snapshot: {} });
+  const ptNormal = { type: 'normal', label: '普通点位（低活跃 / 未进活跃度类型）', policy: {}, version: 'PT303', snapshot: {} };
   const has = (html, needle) => html.includes(needle);
   const not = (html, needle) => !html.includes(needle);
   const blocksOf = (html) => (html.match(/🧩 [^·]+·/g) || []).map((x) => x.replace('🧩 ', '').replace(/·$/, '').trim());
@@ -446,16 +446,16 @@ console.log('\nC. 信号页渲染');
     { executed: false, execution_status: 'failed', execution_reason: 'factor_gate_mm_notorious_holder' });
   ok('C8b 激活类型拒：③ 拒 factor_gate_mm_notorious_holder · 🚫 拒徽章 · 🚫 拦 · 汇总 28 门全激活/命中 1/拦 1 · 塞单门仍在表 · ④ 未买入',
     has(rej, '③ 因子过滤门 · 拒 factor_gate_mm_notorious_holder') && has(rej, '🚫 拒 factor_gate_mm_notorious_holder')
-    && has(rej, '🚫 拦') && has(rej, '共 28 门（只为本类型激活的门计算/展示） · 激活 28 · 命中 1 · 拦 1')
+    && has(rej, '🚫 拦') && has(rej, '共 29 门（只为本类型激活的门计算/展示） · 激活 29 · 命中 1 · 拦 1')
     && has(rej, 'BP77·同块等额塞单') && has(rej, '④ 执行 · 未买入') && not(rej, '__RENDER_ERROR__'));
-  ok('C8b 激活类型不展示未用门：无 AF3/作弊门/上涨趋势值门行；chips 只有因子臂 27/27 + 塞单门 1/1',
+  ok('C8b 激活类型不展示未用门：无 AF3/作弊门/上涨趋势值门行；chips 只有因子臂 28/28 + 塞单门 1/1',
     not(rej, 'AF3·活跃度判档') && not(rej, '作弊门 CF1（因子代）') && not(rej, '上涨趋势值门')
-    && has(rej, '因子臂 27/27') && has(rej, '塞单门 1/1') && not(rej, '活跃度门 1/1') && not(rej, '作弊门 1/1'));
+    && has(rej, '因子臂 28/28') && has(rej, '塞单门 1/1') && not(rej, '活跃度门 1/1') && not(rej, '作弊门 1/1'));
 
   // C8c 激活类型全过：只展示激活门，无「命中·未激活」历史态
   const regPass = render(unifiedMd({ policy: REGULAR.policy, pt: ptOf(REGULAR) }), OK_EXEC);
-  ok('C8c 激活类型放行：③ 放行（激活 28/28 门）· 无未激活命中态 · 无 AF/作弊/趋势行',
-    has(regPass, '③ 因子过滤门 · 放行（激活 28/28 门）') && has(regPass, '✅ 放行')
+  ok('C8c 激活类型放行：③ 放行（激活 29/29 门）· 无未激活命中态 · 无 AF/作弊/趋势行',
+    has(regPass, '③ 因子过滤门 · 放行（激活 29/29 门）') && has(regPass, '✅ 放行')
     && not(regPass, '命中·未激活') && not(regPass, 'AF3·活跃度判档') && not(regPass, '作弊门 CF1（因子代）')
     && not(regPass, '上涨趋势值门') && has(regPass, 'BP77·同块等额塞单'));
 
