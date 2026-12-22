@@ -80,7 +80,7 @@ console.log('\nB. 后端分类完备');
   });
   const r = FP.evaluateFactorPreBuy(snap({ chg30Pct: 0 }, {}));
   check('B1 每条门行都带 category（无一 null）', r.gates.filter((g) => !g.category).map((g) => g.id), []);
-  ok('B2 门行数 = 96（2026-12-21 老门清理删 28 门后 106→78；loop-20261221-0018Z base-arms 新 4 臂 →82；loop-20261221-0237Z base-arms 新 4 臂 →86；loop-20261221-0635Z base-arms 新 2 臂 →88；Case 立门新 1 臂 →89；T445 立门 1 臂 →90；T446 立门 1 臂 →91；T448 立门 1 臂 →92；C1 显式激活臂 epr_gmgn_crowd_high →93；band 两显式激活臂 →95；vol30 臂 →96）', r.gates.length === 96, r.gates.length);
+  ok('B2 门行数 = 97（2026-12-21 老门清理删 28 门后 106→78；loop-20261221-0018Z base-arms 新 4 臂 →82；loop-20261221-0237Z base-arms 新 4 臂 →86；loop-20261221-0635Z base-arms 新 2 臂 →88；Case 立门新 1 臂 →89；T445 立门 1 臂 →90；T446 立门 1 臂 →91；T448 立门 1 臂 →92；C1 显式激活臂 epr_gmgn_crowd_high →93；band 两显式激活臂 →95；vol30 臂 →96；hmct_sybil_cluster_thin 臂 →97）', r.gates.length === 97, r.gates.length);
   const gateIds = new Set(r.gates.map((g) => g.id));
   const mapKeys = Object.keys(FP.FACTOR_GATE_CATEGORY_BY_ID);
   check('B3 映射键 = 因子门门行 ∪ BP 塞单门 ∪ 门层追加行 ∪ 退役保留键（历史信号行归类）',
@@ -240,7 +240,7 @@ console.log('\nC. 信号页渲染');
   ok('C1 分块顺序 = 类别表顺序', order.every((v, i) => v > 0 && (i === 0 || order[i - 1] < v)), order);
   ok('C1 90 条后端门行 + BP 合成的塞单门行都进了分块视图；crash_form 门行已删（新信号不合成 BPF2 行）',
     allGates.every((g) => h2.includes(g.label)) && h2.includes('BP77·同块等额塞单') && !h2.includes('FP48·crash形态（无回调无换手）') && !h2.includes('BPF2·crash 形态复核'));
-  ok('C1 分块头带门数与问题（老门清理后 + base-arms 4 臂 + Case 立门 1 臂 + C1：参与结构 28 门）', h2.includes('🧩 参与结构 · 有没有像样的买家和主力（28 门）'));
+  ok('C1 分块头带门数与问题（老门清理后 + base-arms 4 臂 + Case 立门 1 臂 + C1：参与结构 28 门）', h2.includes('🧩 参与结构 · 有没有像样的买家和主力（29 门）'));
 
   ok('C1 放行卡不显示命中类别行', !h2.includes('命中类别：'));
   const actBranchHit = render({ signalGate: sgBase, factorCheck: fc(withCat(GATES_LEGACY), { pass: false, reason: 'act_low', arms: ['act_low'], trace: { act: 'act_low_idle' } }) }, { executed: false, execution_status: 'failed', execution_reason: 'factor_gate_act_low' });
@@ -414,8 +414,8 @@ console.log('\nC. 信号页渲染');
     const gateLayer = GL.buildGateLayerSection({ activation, prep, rows: dec.sections.factorCheck.gates, primary: dec.primary, pass: dec.pass, pointTypeInfo: evalPt || pt });
     return Object.assign({ signalGate: sgBase, pointType: pt, strategyId: 'pack-1' }, dec.sections, { gateLayer });
   };
-  const ptOf = (t) => ({ type: t.id, label: t.label, policy: t.policy, version: 'PT302', snapshot: {} });
-  const ptNormal = { type: 'normal', label: '普通点位（低活跃 / 未进活跃度类型）', policy: {}, version: 'PT302', snapshot: {} };
+  const ptOf = (t) => ({ type: t.id, label: t.label, policy: t.policy, version: 'PT303', snapshot: {} });
+  const ptNormal = { type: 'normal', label: '普通点位（低活跃 / 未进活跃度类型）', policy: {}, version: 'PT303', snapshot: {} };
   const has = (html, needle) => html.includes(needle);
   const not = (html, needle) => !html.includes(needle);
   const blocksOf = (html) => (html.match(/🧩 [^·]+·/g) || []).map((x) => x.replace('🧩 ', '').replace(/·$/, '').trim());
