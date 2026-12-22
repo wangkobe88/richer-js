@@ -123,7 +123,7 @@ for (const p of [22, 23]) {
 
 console.log('C. 新卖腿 mmInnerTradesExit');
 const EXIT = PACK.sellLegs.find((l) => l.id === 'mmInnerTradesExit');
-ok(!!EXIT && PACK.sellLegs[PACK.sellLegs.length - 2] === EXIT && PACK.sellLegs[PACK.sellLegs.length - 1].id === 'entrySmallSellBundleExit', 'C1 mmInnerTradesExit 位于 T443 新腿之前（T443 末位 entrySmallSellBundleExit）');
+ok(!!EXIT && PACK.sellLegs[PACK.sellLegs.length - 3] === EXIT && PACK.sellLegs[PACK.sellLegs.length - 2].id === 'entrySmallSellBundleExit' && PACK.sellLegs[PACK.sellLegs.length - 1].id === 'highProfitNoBackingExit', 'C1 mmInnerTradesExit 位于 T443 新腿之前（T443 entrySmallSellBundleExit 倒数第二；P-20261222-0406 highProfitNoBackingExit 末位）');
 ok(EXIT.condition === "boughtByPointType == 'market_maker_rhythm_pit' AND sinceLaunchTrades >= 120", 'C2 条件文本');
 ok(EXIT.action === 'sell' && EXIT.cards === 'all' && EXIT.bypassDebounce === true && EXIT.priority === 1
     && EXIT.cooldownSec === 10 && EXIT.maxExecutions === null, 'C3 全清/立即卖/P1/冷却 10s/不限次');

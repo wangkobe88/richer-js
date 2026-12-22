@@ -358,20 +358,23 @@ check('E1 FA getFactorKeys 收键；无仓默认 null/0；FactorBuilder 快照�
   const ids = FB.getAvailableFactorIds();
   assert.ok(ids.has('secSinceEntrySmallSellBundle') && ids.has('entrySmallSellBundleWallets'));
 });
-check('E2 策略包校验：主包已落定本腿（末位）→ validatePack 通过且与模块字面量一致', () => {
+check('E2 策略包校验：主包已落定本腿（T443 后倒数第二，末位为 P-20261222-0406 highProfitNoBackingExit）→ validatePack 通过且与模块字面量一致', () => {
   const { PACK_DEFINITION } = require(path.join(ROOT, 'scripts/deploy-trading-strategy.cjs'));
   const { validatePack } = require(path.join(ROOT, 'src/web/services/StrategyLibraryService.js'));
   const r = validatePack(PACK_DEFINITION);
   assert.strictEqual(r.valid, true, (r.errors || []).join('; '));
-  assert.strictEqual(PACK_DEFINITION.sellLegs.length, 39);
-  assert.deepStrictEqual(PACK_DEFINITION.sellLegs[PACK_DEFINITION.sellLegs.length - 1], JSON.parse(JSON.stringify(LEG)));
+  assert.strictEqual(PACK_DEFINITION.sellLegs.length, 40);
+  assert.strictEqual(PACK_DEFINITION.sellLegs[PACK_DEFINITION.sellLegs.length - 1].id, 'highProfitNoBackingExit');
+  assert.deepStrictEqual(PACK_DEFINITION.sellLegs[PACK_DEFINITION.sellLegs.length - 2], JSON.parse(JSON.stringify(LEG)));
 });
 
 check('E3 A/B 双包派生纯函数：源包无本腿时 对照=源包逐字，处理=源包+末位新腿，diff 断言通过', () => {
   const { PACK_DEFINITION } = require(path.join(ROOT, 'scripts/deploy-trading-strategy.cjs'));
   const { derivePacks, assertArmDiff } = require(path.join(ROOT, 'scripts/deploy-entry-small-sell-bundle-pack.cjs'));
   const srcNoLeg = JSON.parse(JSON.stringify(PACK_DEFINITION));
-  assert.strictEqual(srcNoLeg.sellLegs.pop().id, 'entrySmallSellBundleExit');
+  const _esi = srcNoLeg.sellLegs.findIndex((l) => l.id === 'entrySmallSellBundleExit');
+  assert.ok(_esi >= 0);
+  assert.strictEqual(srcNoLeg.sellLegs.splice(_esi, 1)[0].id, 'entrySmallSellBundleExit');
   const { controlDef, armDef } = derivePacks(srcNoLeg, { srcName: 's', srcVersion: 177, controlName: 'c', armName: 'a' });
   assert.deepStrictEqual(controlDef, srcNoLeg);
   assert.strictEqual(armDef.sellLegs.length, srcNoLeg.sellLegs.length + 1);

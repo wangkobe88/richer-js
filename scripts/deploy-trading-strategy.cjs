@@ -48,6 +48,8 @@ const { PROFIT_LOCK_SELL_LEGS } = require('../src/market-analysis/profit-lock-ex
 const { PREMISE_FAIL_EXIT_SELL_LEG } = require('../src/market-analysis/premise-fail-exit');
 const { DIP_BOUNCE_EXIT_SELL_LEG } = require('../src/market-analysis/dip-bounce-exit');
 const { ENTRY_SMALL_SELL_BUNDLE_EXIT_SELL_LEG } = require('../src/market-analysis/entry-small-sell-bundle-exit');
+// P-20261222-0406 卖侧新腿 highProfitNoBackingExit（peakProfitPct>=180 ∧ tokenAgeSec>=30 ∧ famousLifetimeBuyBnb<0.47 → 全清落袋；普通卖腿受卖出门层管辖、无签名豁免）
+const { HIGH_PROFIT_NO_BACKING_EXIT_SELL_LEG } = require('../src/market-analysis/high-profit-no-backing-exit');
 // T399 强势做市币形态失位卖腿（严格形态线连续破位 >=5s 且 浮盈<=20% 或 回撤>=-10% → 立即全清）
 const MM_STRONG_SHAPE_LOST_EXIT_SELL_LEG = {
   "id": "mmStrongShapeLostExit",
@@ -717,6 +719,9 @@ PACK_DEFINITION.sellLegs.push(JSON.parse(JSON.stringify(MM_STRONG_SHAPE_LOST_EXI
 PACK_DEFINITION.sellLegs.push(JSON.parse(JSON.stringify(MM_INNER_TRADES_EXIT_SELL_LEG)));
 // T443 买入后小额捆绑砸盘确认离场卖腿 entrySmallSellBundleExit 追加卖腿数组末位（index 38 → 位置 id sell_38_0；不改既有位置 id）
 PACK_DEFINITION.sellLegs.push(JSON.parse(JSON.stringify(ENTRY_SMALL_SELL_BUNDLE_EXIT_SELL_LEG)));
+// P-20261222-0406 高点无背书止盈卖腿 highProfitNoBackingExit 追加卖腿数组末位（index 39 → 位置 id sell_39_2；不改既有位置 id）
+//   普通卖腿，受卖出门层管辖（无签名豁免）；主包 definition 变化 → 部署后 trading-standard-v1 v182→v183（PT303/FP161/SPT8 不变，零新 FA 键）
+PACK_DEFINITION.sellLegs.push(JSON.parse(JSON.stringify(HIGH_PROFIT_NO_BACKING_EXIT_SELL_LEG)));
 
 async function main() {
   const { validatePack } = require('../src/web/services/StrategyLibraryService');
