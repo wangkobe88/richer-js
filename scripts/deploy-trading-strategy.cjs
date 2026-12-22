@@ -292,7 +292,7 @@ const PACK_DEFINITION = {
       "action": "buy",
       "priority": 27,
       "pointType": "high_hold_retail",
-      "condition": "tokenAgeSec >= 180 AND minMcap180s >= 10 AND relTrades180s >= 6 AND marketCap <= 25 AND holdersExDust >= 15 AND (famousLifetimeBuyN >= 1 OR smartLifetimeBuyN >= 1) AND firstBlockBuySupplyPct < 29 AND (maxBlockBuyWallets < 15 OR maxBlockBuyCircPct < 50 OR postSweepMedBlockBuyBnb > 0.027 OR postSweepMedBlockBuyBnb IS NULL) AND actTotalBnb30s <= 4.5 AND anchorTickIsBuy == 1 AND chg5Pct >= 0 AND (fallLegSec < 15 OR fallLegSec IS NULL) AND riseLegAmplPct >= 7",
+      "condition": "tokenAgeSec >= 180 AND minMcap180s >= 10 AND relTrades180s >= 6 AND marketCap <= 25 AND holdersExDust >= 15 AND (famousLifetimeBuyN >= 1 OR smartLifetimeBuyN >= 1) AND firstBlockBuySupplyPct < 29 AND (maxBlockBuyWallets < 15 OR maxBlockBuyCircPct < 50 OR postSweepMedBlockBuyBnb > 0.027 OR postSweepMedBlockBuyBnb IS NULL) AND actTotalBnb30s <= 4.5 AND anchorTickIsBuy == 1 AND chg5Pct >= 0 AND (fallLegSec < 15 OR fallLegSec IS NULL) AND riseLegAmplPct >= 7 AND (riseLegTailJumpSharePct < 16.5 OR riseLegTailJumpSharePct IS NULL)",
       "maxExecutions": null,
       "buyPhase": "first",
       "signalGate": {

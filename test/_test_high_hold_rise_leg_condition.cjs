@@ -29,15 +29,17 @@ const eff = PTR.effectivePointTypeActive({ [ID]: true });
 
 console.log('A. 判据 / 版本 / 两层同文');
 check('A1 版本 PT280 / FP140；HHR 判据末尾恰为 AND riseLegAmplPct >= 7；无 IS NULL 豁免', () => {
-  assert.strictEqual(PTR.POINT_TYPE_VERSION, 'PT308');
+  assert.strictEqual(PTR.POINT_TYPE_VERSION, 'PT309');
   assert.strictEqual(FP.FACTOR_PREBUY_VERSION, 'FP167');
-  assert.ok(ENTRY.condition.endsWith(' AND riseLegAmplPct >= 7'), ENTRY.condition);
+  assert.ok(ENTRY.condition.endsWith(' AND riseLegAmplPct >= 7 AND (riseLegTailJumpSharePct < 16.5 OR riseLegTailJumpSharePct IS NULL)'), ENTRY.condition);
   assert.ok(!ENTRY.condition.includes('riseLegAmplPct IS NULL'));
+  assert.ok(ENTRY.condition.includes('(riseLegTailJumpSharePct < 16.5 OR riseLegTailJumpSharePct IS NULL)'));
 });
 check('A2 主包 P27 condition 与注册表逐字同文；触发层已含本子句', () => {
   assert.ok(L27);
   assert.strictEqual(L27.condition, ENTRY.condition);
   assert.ok(L27.condition.includes('riseLegAmplPct >= 7'));
+  assert.ok(L27.condition.includes('(riseLegTailJumpSharePct < 16.5 OR riseLegTailJumpSharePct IS NULL)'));
 });
 check('A3 FA 因子键含 riseLegAmplPct（既有键，无新 FA 键）', () => {
   const fa = new FA({ fourmemeWs: { maxTrackedTokens: 1000 }, maintainClassifierTracks: false }, null);
@@ -51,6 +53,15 @@ check('B1 riseLegAmplPct 严格 >=7：7 放行；6.99 / 0 / -1 / null / undefine
   assert.strictEqual(ev.evaluate(ast, { ...GOOD, riseLegAmplPct: 7.01 }), true);
   for (const v of [6.99, 6.9, 0, -1, null, undefined, NaN, '7']) {
     assert.strictEqual(ev.evaluate(ast, { ...GOOD, riseLegAmplPct: v }), false, `riseLegAmplPct=${String(v)} 应拒`);
+  }
+});
+check('B1b riseLegTailJumpSharePct 条款：16.49/null/缺失放行，16.5/29.76/100 拒', () => {
+  const ast = ev.parseCondition(ENTRY.condition);
+  assert.strictEqual(ev.evaluate(ast, { ...GOOD, riseLegTailJumpSharePct: 16.49 }), true);
+  assert.strictEqual(ev.evaluate(ast, { ...GOOD, riseLegTailJumpSharePct: null }), true);
+  assert.strictEqual(ev.evaluate(ast, { ...GOOD }), true);
+  for (const v of [16.5, 27.5, 29.76, 100]) {
+    assert.strictEqual(ev.evaluate(ast, { ...GOOD, riseLegTailJumpSharePct: v }), false, `tail=${v} 应拒`);
   }
 });
 check('B2 classifyPointType（显式激活）：riseLegAmplPct=7 归 HHR；6.99 / null / 缺失落 normal；缺省未激活仍 normal', () => {

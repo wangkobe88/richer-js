@@ -44,7 +44,7 @@ function legacyBadEntryQuality(tf) {
 
 check('A1 版本 FP150 / PT287；6+2 臂登记（显式激活/门码/类别/导出）', () => {
   assert.strictEqual(FP.FACTOR_PREBUY_VERSION, 'FP167');
-  assert.strictEqual(PTR.POINT_TYPE_VERSION, 'PT308');
+  assert.strictEqual(PTR.POINT_TYPE_VERSION, 'PT309');
   for (const a of ARMS) {
     assert.ok(FP.ACTIVATION_ONLY_ARM_CODES.has(a), a + ' 显式激活');
     assert.deepStrictEqual(FP.GATE_ARM_CODES[a], [a]);

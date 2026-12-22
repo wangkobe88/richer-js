@@ -39,7 +39,8 @@ const COND = 'tokenAgeSec >= 180 AND minMcap180s >= 10 AND relTrades180s >= 6 '
   + 'AND (maxBlockBuyWallets < 15 OR maxBlockBuyCircPct < 50 '
   + 'OR postSweepMedBlockBuyBnb > 0.027 OR postSweepMedBlockBuyBnb IS NULL) '
   + 'AND actTotalBnb30s <= 4.5 AND anchorTickIsBuy == 1 AND chg5Pct >= 0 '
-  + 'AND (fallLegSec < 15 OR fallLegSec IS NULL) AND riseLegAmplPct >= 7';
+  + 'AND (fallLegSec < 15 OR fallLegSec IS NULL) AND riseLegAmplPct >= 7 '
+  + 'AND (riseLegTailJumpSharePct < 16.5 OR riseLegTailJumpSharePct IS NULL)';
 const NEW_FA_KEYS = ['minMcap180s', 'minCurVs180sPct', 'relTrades180s', 'minMcap300s', 'minCurVs300sPct'];
 const SWEEP_KEYS = ['maxBlockBuyWallets', 'postSweepMedBlockBuyBnb']; // T317 续四（PT168）
 const T0 = 1700000000000;
@@ -239,7 +240,7 @@ check('B1 条目存在 / active:false / label / 判据全文 / policy 全豁免+
   });
 });
 check('B2 版本 PT175（PT169=本臂名单参与子句；PT171=T319 续二 mm_early_confirm；PT175=删 T315/T321 休眠类型）+ assertPointTypesValid 过 FA 真键集', () => {
-  assert.strictEqual(POINT_TYPE_VERSION, 'PT308');
+  assert.strictEqual(POINT_TYPE_VERSION, 'PT309');
   assertPointTypesValid([...mkFA().getFactorKeys()]);
 });
 
