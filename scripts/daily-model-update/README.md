@@ -1,6 +1,6 @@
 # daily-model-update — Daily 例行画像更新（182）
 
-迁自 pumpfun-wss-trader（2026-09-27）。cron 每日两次自动维护离线资产，供 TPA/FA 消费：
+迁自 pumpfun-wss-trader（2026-09-27）。cron 每日两次自动维护两级离线画像，供 TPA（TokenPositionAnalyzer）实时读侧消费：
 
 ```
 step3  token 分类    最新 N 个 virtual 实验的全史 ticks 离线重分类 → token_profiles
@@ -8,13 +8,9 @@ step3  token 分类    最新 N 个 virtual 实验的全史 ticks 离线重分�
 step4  钱包画像     高频钱包（tick≥3，--days 14）离线全历史 profile → wallet_offline_profiles
                     （build-wallet-profiles.cjs；须在 step3 后——依赖 token_profiles 的
                      flash_crash_period/first_tick_time 算 bad_action 靶向率）
-step5  sybil 名单    过去 14 天重扫 wss_price_ticks → copy-trade-pairs.json.gz → 大簇名单
-                    → config/rosters/sybil-clusters.json
-                    （scan-copy-trade-clusters --days 14 不带 --commit → build-sybil-clusters
-                     --commit（默认 edgeMode=and 双高判据）→ 有变化自动 git commit/push）
 ```
 
-母版 step1/2/6（轮换记录/回测对比/实验轮换/ML）按迁移裁定排除；richer-js 新增 step5。
+只迁这两步；母版 step1/2/5/6（轮换记录/回测对比/实验轮换/ML）按迁移裁定排除。
 
 ## 部署（182）
 
@@ -46,22 +42,9 @@ step5  sybil 名单    过去 14 天重扫 wss_price_ticks → copy-trade-pairs.
 
 ## 维护要点
 
-- **stdout 是协议**：step3/step4/step5 靠 `lib/parse.js` 正则从子进程 stdout 提取指标。改
-  build-token-profiles / build-wallet-profiles / scan-copy-trade-clusters / build-sybil-clusters
-  的 console.log 文案必须同步 parse.js + `test/_test_daily_parse_summary.cjs` fixture（漂移后果：
-  指标静默 null，页面显 —，不崩；step4/step5 核心字段 null 会显式 throw）
-- **step5 自动 commit/push**：只提交 `config/rosters/sybil-clusters.json`（**语义 diff 变化才提交**，
-  忽略 generatedAt；sanity gate 拒空/异常小名单与相对上版 >50% 权重变动、build 计数不符）；
-  commit 收窄到目标路径（`git commit -m ... -- <pathspec>`）；push 失败会 `pull --rebase` 重试一次
-  （失败 `rebase --abort` 后 fail-loud），下轮续跑。引擎进程加载名单是启动静态快照，例行更新后
-  需下次重启实验才生效。scan 不带 `--commit` → 不碰 copy-wallet-roster
-- **回滚说明**：`--edge-mode or` 重建的是「当前 14 天窗的单边 OR 名单」（12-22 = 1388 钱包巨簇版，
-  已证明失去选择性），**不等于** 2026-10-26 旧名单；要回滚旧实盘口径须固定旧 roster 文件：
-  `git checkout 7b77bdfc -- config/rosters/sybil-clusters.json`（10-26 旧 1222 钱包）并暂停/回退
-  step5（否则下次 step5 会按 AND 重建并因 sanity gate 钱包 churn>50% 拒推 fail-loud）；回滚后
-  重启实验时核对启动加载日志钱包数。**注意**：名单切换会改变 `sybilClusterHolderCircPct`/
-  `holdersExSybil` 驱动的已激活臂（HHR overhang / HMCT thin / early real_holders_thin）行为，
-  切换前须做五窗引擎 A/B（见 case run skeptic 裁决 `loop-20261222-0850Z-sybil-and-review`）。
+- **stdout 是协议**：step3/step4 靠 `lib/parse.js` 正则从子进程 stdout 提取指标。改
+  build-token-profiles / build-wallet-profiles 的 console.log 文案必须同步 parse.js +
+  `test/_test_daily_parse_summary.cjs` fixture（漂移后果：指标静默 null，页面显 —，不崩）
 - 日志：`logs/daily-cron-YYYYMMDD-HHMM.log`（每触发一个文件）
 - flock 锁 `/tmp/richer-daily.lock`（与 182 同机母版 pumpfun 的 `/tmp/daily-model.lock` 互相独立）
 - step3 逐实验循环可能小时级（跨实验重复 token 重复拉）；间隔 15.5h + flock 不会叠跑，

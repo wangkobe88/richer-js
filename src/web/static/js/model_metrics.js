@@ -2,7 +2,7 @@
  * Daily 更新流程页面（/model-metrics）
  *
  * 迁自 pumpfun-wss-trader（2026-09-27），裁剪为 richer-js 两步：
- * fetch /api/model-metrics → 表格提取 step3（token 分类）/ step4（钱包画像）/ step5（sybil 名单）核心数字；
+ * fetch /api/model-metrics → 表格提取 step3（token 分类）/ step4（钱包画像）核心数字；
  * 详情展开完整 metrics jsonb。无 ML 摘要卡 / step1·2·5·6 / Old→New 列（不迁）。
  * 纯只读监控——无手动触发（cron 专属，严格原口径）。
  */
@@ -66,7 +66,6 @@ class ModelMetricsManager {
       const m = r.metrics || {};
       const s3 = m.step3_token_profile || {};   // token 分类（逐实验断点，done 标记）
       const s4 = m.step4_wallet_profiles || {}; // 高频钱包离线全历史 profile（threshold=3, --days 14）
-      const s5 = m.step5_sybil_clusters || {};  // sybil 大簇名单（14 天 pair 重扫 → AND 双高边 → 自动 commit/push）
       const pct = (v, d = 1) => (v == null || v === '' ? '—' : `${(+v).toFixed(d)}%`);
       const D = (h) => `<div>${h}</div>`;
       const elapsedLine = (sec) => sec != null ? D(`⏱ ${this.fmtDuration(sec)}`) : '';
@@ -92,14 +91,6 @@ class ModelMetricsManager {
               + D(`<span class="text-gray-400" title="阶段1 扫描行数与缓存源 / 阶段3 token_profiles 分类命中率">${s4.cache_source ?? '—'} ${s4.rows_scanned != null ? s4.rows_scanned.toLocaleString() + '行' : ''} · 分类命中 ${s4.tp_hit ?? '—'}/${s4.tp_tokens ?? '—'}</span>`)
               + D(`<span class="text-gray-500">thr ${s4.threshold ?? 3}</span>`)
               + elapsedLine(s4.elapsed_sec)
-            : '<div class="text-gray-500">—</div>'}
-        </td>
-        <td class="px-3 py-2 text-xs mono">
-          ${(s5.wallets != null || s5.clusters != null)
-            ? D(`<span title="14 天滑窗 wss_price_ticks 重扫 → pair 缓存 → build-sybil-clusters --commit（默认 edgeMode=and 双高边）→ sybil-clusters.json">簇 ${s5.clusters ?? '—'} · 分发号 ${s5.distributions ?? '—'} · 钱包 ${s5.wallets ?? '—'}</span>`)
-              + D(`<span class="text-gray-400" title="pair 总数 / 一档·二档强边数 / 数据天数">${s5.pairs != null ? (+s5.pairs).toLocaleString() + 'pair' : '—'} · 边 ${s5.tier1_edges ?? '—'}/${s5.tier2_edges ?? '—'} · ${s5.days ?? 14}天</span>`)
-              + D(`<span class="text-gray-500">${s5.edge_mode ? 'edge=' + s5.edge_mode + ' · ' : ''}${s5.roster_changed ? (s5.pushed ? '✅ 已提交推送' : '⏳ 已更新未推') : '无变化'}</span>`)
-              + elapsedLine(s5.elapsed_sec)
             : '<div class="text-gray-500">—</div>'}
         </td>
         <td class="px-3 py-2"><button class="text-blue-400 hover:text-blue-300 text-xs" onclick="mmm.showDetail('${r.id}')">详情</button></td>

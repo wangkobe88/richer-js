@@ -1,12 +1,11 @@
 #!/usr/bin/env node
 /**
- * Daily 流程主编排（断点续跑）— 画像维护三步
+ * Daily 流程主编排（断点续跑）— 画像维护两步
  *
- * 迁自 pumpfun-wss-trader（2026-09-27）。跑在 182（crontab 6:30/22:30 触发，flock 防并发）。
- * 流程：gitSync → resumeOrStart（running/failed→续 / completed或无→新建）→ 顺序跑 step3-5 → complete。
+ * 迁自 pumpfun-wss-trader（2026-09-27）。跑在 182（crontab 6:30/22:00 触发，flock 防并发）。
+ * 流程：gitSync → resumeOrStart（running/failed→续 / completed或无→新建）→ 顺序跑 step3-4 → complete。
  *   step3 token 分类（逐实验，实验级断点）→ step4 离线钱包画像（依赖 step3 的
- *   flash_crash_period/first_tick_time——不可调换顺序）→ step5 sybil 簇名单更新
- *   （14 天重扫 pair 缓存 → build-sybil-clusters --commit → 自动 commit/push）
+ *   flash_crash_period/first_tick_time——不可调换顺序）
  *
  * ★断点判据与母版不同（必须）：母版「metrics[stepKey] 存在即跳过」在 richer-js 会误跳——
  *   step3 每实验增量 writeMetrics（done:false）让键在中途就已存在；此处判据是
@@ -15,8 +14,8 @@
  *
  * 僵尸清理：running 行 >24h（跨天，上次进程死了没 fail）→ fail + 新建。
  *
- * 与母版差异：STEPS 三步（step3/4/5；step1/2/6 不迁——轮换记录/回测对比/实验轮换/ML 均迁移
- * 裁定排除）；删 PVP_TRAIN_STEP 门控（step6 专用）；僵尸新建分支 startStep='step3'。
+ * 与母版差异：STEPS 裁两步（step1/2/5/6 不迁——轮换记录/回测对比/实验轮换/ML 均迁移裁定
+ * 排除）；删 PVP_TRAIN_STEP 门控（step6 专用）；僵尸新建分支 startStep='step3'。
  */
 'use strict';
 
@@ -44,9 +43,8 @@ function gitSync() {
 const STEP_MODULES = {
   step3: require('./steps/step3-update-token-profile'),
   step4: require('./steps/step4-build-wallet-profiles'),
-  step5: require('./steps/step5-update-sybil-clusters'),
 };
-const STEP_KEY = db.METRIC_KEYS; // { step3:'step3_token_profile', step4:'step4_wallet_profiles', step5:'step5_sybil_clusters' }
+const STEP_KEY = db.METRIC_KEYS; // { step3:'step3_token_profile', step4:'step4_wallet_profiles' }
 const ZOMBIE_HOURS = 24;
 
 async function reload(id) {

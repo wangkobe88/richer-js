@@ -166,13 +166,9 @@ console.log('D. loadSybilClusters（仓库产物 config/rosters/sybil-clusters.j
     const set = await FourMemeFactorAggregator.loadSybilClusters();
     assert.ok(set instanceof Set && set.size > 0, '名单为空=未启用（检查是否忘了 commit 产物）');
   });
-  await checkAsync('D2 loader 返回 = 产物 wallets ∪ manual（小写归一；14 天滑动窗不锁定旧案钱包）', async () => {
-    FourMemeFactorAggregator.setSybilClustersForTest(null);
+  await checkAsync('D2 乌龟案四钱包全部在名单（14 天窗内未滑出）', async () => {
     const set = await FourMemeFactorAggregator.loadSybilClusters();
-    const product = JSON.parse(read('config/rosters/sybil-clusters.json'));
-    const manualR = JSON.parse(read('config/rosters/sybil-clusters-manual.json'));
-    const expected = new Set([...product.wallets, ...manualR.wallets].map(w => String(w).toLowerCase()));
-    assert.deepStrictEqual([...set].sort(), [...expected].sort());
+    for (const w of TURTLE) assert.ok(set.has(w), `${w} 不在簇名单`);
   });
   await checkAsync('D2b manual 人工锚定并入（2026-10-26 0x2fe5 团伙案镜像对，size=2 判据外）', async () => {
     FourMemeFactorAggregator.setSybilClustersForTest(null); // 复位模块态再走 loader
