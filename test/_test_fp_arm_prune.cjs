@@ -153,7 +153,7 @@ console.log('E. 接线源码锁：引擎统一门层默认传 pruneInactiveArms�
     assert.ok(svc.includes("...(opts.pruneInactiveArms === true ? { pruneInactiveArms: true } : {}),"));
   });
   check('E2 显式激活臂集未缩水（47 臂，仅按运行期 allow/add 裁剪计算，不删码）', () => {
-    assert.strictEqual(FP.ACTIVATION_ONLY_ARM_CODES.size, 93);
+    assert.strictEqual(FP.ACTIVATION_ONLY_ARM_CODES.size, 94);
   });
   check('E3 引擎编排器按 gateUsage 裁剪各门调用；decideGateLayer 不再传 trendFactors；趋势值门函数/行已移除', () => {
     assert.ok(eng.includes('const usage = GL.gateUsage(activation);'));

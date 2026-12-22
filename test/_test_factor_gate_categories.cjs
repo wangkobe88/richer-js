@@ -80,7 +80,7 @@ console.log('\nB. 后端分类完备');
   });
   const r = FP.evaluateFactorPreBuy(snap({ chg30Pct: 0 }, {}));
   check('B1 每条门行都带 category（无一 null）', r.gates.filter((g) => !g.category).map((g) => g.id), []);
-  ok('B2 门行数 = 95（2026-12-21 老门清理删 28 门后 106→78；loop-20261221-0018Z base-arms 新 4 臂 →82；loop-20261221-0237Z base-arms 新 4 臂 →86；loop-20261221-0635Z base-arms 新 2 臂 →88；Case 立门新 1 臂 →89；T445 立门 1 臂 →90；T446 立门 1 臂 →91；T448 立门 1 臂 →92；C1 显式激活臂 epr_gmgn_crowd_high →93；band 两显式激活臂 →95）', r.gates.length === 95, r.gates.length);
+  ok('B2 门行数 = 96（2026-12-21 老门清理删 28 门后 106→78；loop-20261221-0018Z base-arms 新 4 臂 →82；loop-20261221-0237Z base-arms 新 4 臂 →86；loop-20261221-0635Z base-arms 新 2 臂 →88；Case 立门新 1 臂 →89；T445 立门 1 臂 →90；T446 立门 1 臂 →91；T448 立门 1 臂 →92；C1 显式激活臂 epr_gmgn_crowd_high →93；band 两显式激活臂 →95；vol30 臂 →96）', r.gates.length === 96, r.gates.length);
   const gateIds = new Set(r.gates.map((g) => g.id));
   const mapKeys = Object.keys(FP.FACTOR_GATE_CATEGORY_BY_ID);
   check('B3 映射键 = 因子门门行 ∪ BP 塞单门 ∪ 门层追加行 ∪ 退役保留键（历史信号行归类）',
@@ -100,9 +100,9 @@ console.log('\nB. 后端分类完备');
   const tlHit = FP.evaluateFactorPreBuy(snap(), { trendFactors: { holderTrendSlope: -0.06, holderTrendGrowthRatio: -30 } });
   check('B10 holder_trend_loss 命中 → 参与结构', [tlHit.reason, hitCats(tlHit)], ['holder_trend_loss', ['participation']]);
   // 门行形状：category + 存量四键齐全
-  ok('B11 门行形状（category/id/label/value/line/hit；C1 epr_gmgn_crowd_high 与 band 两臂 value 直取数值/null）',
+  ok('B11 门行形状（category/id/label/value/line/hit；C1/band/vol 四臂 value 直取数值/null）',
     r.gates.every((g) => typeof g.category === 'string' && g.id && g.label
-      && (['epr_gmgn_crowd_high', 'epr_launch_below_200', 'epr_launch_above_450'].includes(g.id) ? (g.value === null || typeof g.value === 'number') : typeof g.value === 'string')
+      && (['epr_gmgn_crowd_high', 'epr_launch_below_200', 'epr_launch_above_450', 'epr_lifetime_volume_high'].includes(g.id) ? (g.value === null || typeof g.value === 'number') : typeof g.value === 'string')
       && typeof g.line === 'string' && g.hit === false));
   // FP47a/b 两条臂的门行在位（未命中值 '-'，不冒充判据数值）
   check('B12 老门三条门行已删（malicious_dump / crash_numeric / crash_form 不在新信号 gates）',
@@ -414,8 +414,8 @@ console.log('\nC. 信号页渲染');
     const gateLayer = GL.buildGateLayerSection({ activation, prep, rows: dec.sections.factorCheck.gates, primary: dec.primary, pass: dec.pass, pointTypeInfo: evalPt || pt });
     return Object.assign({ signalGate: sgBase, pointType: pt, strategyId: 'pack-1' }, dec.sections, { gateLayer });
   };
-  const ptOf = (t) => ({ type: t.id, label: t.label, policy: t.policy, version: 'PT299', snapshot: {} });
-  const ptNormal = { type: 'normal', label: '普通点位（低活跃 / 未进活跃度类型）', policy: {}, version: 'PT299', snapshot: {} };
+  const ptOf = (t) => ({ type: t.id, label: t.label, policy: t.policy, version: 'PT300', snapshot: {} });
+  const ptNormal = { type: 'normal', label: '普通点位（低活跃 / 未进活跃度类型）', policy: {}, version: 'PT300', snapshot: {} };
   const has = (html, needle) => html.includes(needle);
   const not = (html, needle) => !html.includes(needle);
   const blocksOf = (html) => (html.match(/🧩 [^·]+·/g) || []).map((x) => x.replace('🧩 ', '').replace(/·$/, '').trim());
