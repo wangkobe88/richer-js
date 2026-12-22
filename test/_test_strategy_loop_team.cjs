@@ -25,7 +25,8 @@ function check(name, fn) {
 }
 
 const EXPECTED_AGENTS = [
-  'loop-backtest-runner', 'loop-ab-executor', 'loop-live-ops', 'loop-golden-dog-analyst', 'loop-pointtype-analyst',
+  'loop-backtest-runner', 'loop-ab-executor', 'loop-live-ops', 'loop-live-supervisor',
+  'loop-golden-dog-analyst', 'loop-pointtype-analyst',
   'loop-pointtype-injury-analyst', 'loop-case-analyst',
   'loop-pointtype-designer', 'loop-sell-analyst', 'loop-market-regime-analyst',
   'loop-onchain-skeptic', 'loop-lead',
@@ -73,7 +74,7 @@ check('agents: 定义文件存在、frontmatter 合法、playbook 链接存在',
       assert.ok(tools.includes('SendMessage') && tools.includes('ListAgents'), `${name}: v0.2.14 支持消息交互`);
     }
   }
-  for (const f of ['README.md', 'loop-backtest-runner.md', 'loop-ab-executor.md', 'loop-live-ops.md', 'loop-golden-dog-analyst.md', 'loop-pointtype-injury-analyst.md', 'loop-case-analyst.md', 'flow-pointtype-improvement.md', 'flow-golden-dog-recall.md', 'flow-experiment-case-analysis.md',
+  for (const f of ['README.md', 'loop-backtest-runner.md', 'loop-ab-executor.md', 'loop-live-ops.md', 'loop-live-supervisor.md', 'loop-golden-dog-analyst.md', 'loop-pointtype-injury-analyst.md', 'loop-case-analyst.md', 'flow-pointtype-improvement.md', 'flow-golden-dog-recall.md', 'flow-experiment-case-analysis.md', 'flow-live-supervision.md',
     'loop-pointtype-analyst.md', 'loop-pointtype-designer.md', 'loop-sell-analyst.md',
     'loop-market-regime-analyst.md', 'loop-onchain-skeptic.md', 'loop-lead.md']) {
     assert.ok(fs.existsSync(path.join(ROOT, 'docs/agent-playbooks', f)), `playbook ${f}`);
@@ -101,7 +102,7 @@ check('docs/config: SKILL/契约/配置/plugin.json 接线一致', () => {
   assert.strictEqual(cfg.team.liveOps.autoExecute, false);
   assert.strictEqual(cfg.autoDecision.autoRestartLive, false);
   const pj = JSON.parse(fs.readFileSync(path.join(PLUGIN, '.claude-plugin/plugin.json'), 'utf8'));
-  assert.strictEqual(pj.version, '0.2.23');
+  assert.strictEqual(pj.version, '0.2.24');
   assert.ok(cfg.run.abRoundsPerRun && cfg.run.abRoundsPerRun.min === 3 && cfg.run.abRoundsPerRun.max === 5, '每轮 3-5 个 A/B');
   assert.strictEqual(cfg.run.stateDir, 'strategy-loop-runs');
   assert.ok(cfg.team.lead && cfg.team.lead.enabled === true && cfg.team.lead.wakeAgents === true);
@@ -1017,6 +1018,157 @@ check('proposal-semantics: 提案=待验证设想、未 reject 必须实现并 A
   for (const kw of ['交易理念', '金狗误伤分析专节', '误伤修改提案', '所有未被 reject 的提案都要继续实现并跑五窗 A/B']) assert.ok(lead.includes(kw), `lead 含 ${kw}`);
   const leadPb = fs.readFileSync(path.join(ROOT, 'docs/agent-playbooks/loop-lead.md'), 'utf8');
   for (const kw of ['提案语义与 A/B 必经之路', '交易理念', '误伤分析专节', '数据验证']) assert.ok(leadPb.includes(kw), `lead playbook 含 ${kw}`);
+});
+
+check('live-supervisor: FIFO 回合归因 / 已平仓损失票检测 / 去重 / case packet / 告警消息', () => {
+  const sup = require(path.join(P, 'live-supervisor.cjs'));
+  const bus = require(path.join(P, 'team-bus.cjs'));
+  const T0 = Date.parse('2026-12-22T11:41:37Z');
+  const iso = (sec) => new Date(T0 + sec * 1000).toISOString();
+  const tokA = '0xaaaa000000000000000000000000000000000001';
+  const tokB = '0xbbbb000000000000000000000000000000000002';
+  const tokC = '0xcccc000000000000000000000000000000000003';
+  const trades = [
+    // 赢家：买 0.004 → 卖 0.005
+    { id: 'buy-a1', token_address: tokA, token_symbol: 'WIN', trade_direction: 'buy', trade_status: 'success', input_amount: 0.004, output_amount: 1000, created_at: iso(0), executed_at: iso(1), signal_id: 'sig-a1', metadata: { pointType: { type: 'market_maker_regular_pit' }, cardTrade: { cards: 4 } } },
+    { id: 'sell-a1', token_address: tokA, token_symbol: 'WIN', trade_direction: 'sell', trade_status: 'success', input_amount: 1000, output_amount: 0.005, created_at: iso(10), executed_at: iso(11), signal_id: 'sig-a2', metadata: { sellPercentage: 100 } },
+    // 损失票：买 0.004 → 卖 0.002（-50%）
+    { id: 'buy-b2', token_address: tokB, token_symbol: 'LOSE', trade_direction: 'buy', trade_status: 'success', input_amount: 0.004, output_amount: 500, created_at: iso(60), executed_at: iso(61), signal_id: 'sig-b1', metadata: { pointType: { type: 'mm_early_confirm' } } },
+    { id: 'sell-b2', token_address: tokB, token_symbol: 'LOSE', trade_direction: 'sell', trade_status: 'success', input_amount: 500, output_amount: 0.002, created_at: iso(90), executed_at: iso(91), signal_id: 'sig-b2', metadata: { sellPercentage: 100 } },
+    // 未平仓（部分卖出亏损，但未 closed）：不报损失票
+    { id: 'buy-c3', token_address: tokC, token_symbol: 'OPEN', trade_direction: 'buy', trade_status: 'success', input_amount: 0.004, output_amount: 1000, created_at: iso(120), executed_at: iso(121), metadata: {} },
+    { id: 'sell-c3', token_address: tokC, token_symbol: 'OPEN', trade_direction: 'sell', trade_status: 'success', input_amount: 400, output_amount: 0.001, created_at: iso(150), executed_at: iso(151), metadata: {} },
+    // 失败成交：不参与 PnL
+    { id: 'fail-1', token_address: tokB, token_symbol: 'LOSE', trade_direction: 'buy', trade_status: 'failed', input_amount: 0.004, output_amount: 100, created_at: iso(70), metadata: {} },
+  ];
+  const analysis = sup.analyzeTrades(trades);
+  assert.strictEqual(analysis.totals.successTradeCount, 6);
+  assert.strictEqual(analysis.totals.failedTradeCount, 1);
+  assert.strictEqual(analysis.totals.tokenCount, 3);
+  assert.strictEqual(analysis.totals.roundCount, 3);
+  assert.strictEqual(analysis.totals.closedRoundCount, 2);
+  assert.strictEqual(analysis.totals.openRoundCount, 1);
+  assert.strictEqual(analysis.totals.winRoundCount, 1);
+  assert.strictEqual(analysis.totals.lossRoundCount, 1);
+  const tkB = analysis.tokens.find((t) => t.token === tokB);
+  assert.ok(tkB, 'token B present');
+  const rB = tkB.rounds[0];
+  assert.strictEqual(rB.closed, true);
+  assert.ok(Math.abs(rB.pnlBnb - (-0.002)) < 1e-12, `pnl -0.002 got ${rB.pnlBnb}`);
+  assert.ok(Math.abs(rB.roiPct - (-50)) < 1e-9, `roi -50 got ${rB.roiPct}`);
+  assert.strictEqual(rB.holdSec, 30);
+  const tkC = analysis.tokens.find((t) => t.token === tokC);
+  assert.strictEqual(tkC.rounds[0].closed, false);
+  assert.ok(Math.abs(tkC.rounds[0].remainingTokens - 600) < 1e-9, 'remaining tokens 600');
+
+  const detected = sup.detectLossCases(trades, { expId: '0c8186f7-f3e1-424d-a47a-9c7b7ee59785' });
+  assert.strictEqual(detected.lossCases.length, 1);
+  assert.strictEqual(detected.newCases.length, 1);
+  const c = detected.newCases[0];
+  assert.strictEqual(c.token, tokB);
+  assert.strictEqual(c.symbol, 'LOSE');
+  assert.strictEqual(c.caseKey, 'loss-0c8186f7-0xbbbb0000-buyb2');
+  // 去重：seen 含 caseKey 后不再是新 Case，但仍计入 lossCases
+  const detected2 = sup.detectLossCases(trades, {
+    expId: '0c8186f7-f3e1-424d-a47a-9c7b7ee59785',
+    seen: { [c.caseKey]: { notifiedAt: 'x' } },
+  });
+  assert.strictEqual(detected2.lossCases.length, 1);
+  assert.strictEqual(detected2.newCases.length, 0);
+  // 阈值过滤
+  const detected3 = sup.detectLossCases(trades, { expId: 'e', lossMinBnb: 0.003 });
+  assert.strictEqual(detected3.lossCases.length, 0);
+  const detected4 = sup.detectLossCases(trades, { expId: 'e', lossMinPct: 60 });
+  assert.strictEqual(detected4.lossCases.length, 0);
+
+  const packet = sup.buildCasePacket({
+    expId: '0c8186f7-f3e1-424d-a47a-9c7b7ee59785', token: c.token, symbol: c.symbol,
+    round: c.round, tokenSummary: c.tokenSummary, caseKey: c.caseKey,
+    detectedAt: iso(200), thresholds: detected.thresholds, runDir: '/tmp/sup-run',
+  });
+  assert.strictEqual(packet.kind, 'live_loss_case');
+  assert.strictEqual(packet.status, 'detected');
+  assert.strictEqual(packet.caseRef.origin, 'live_supervision');
+  assert.ok(packet.caseRef.sourceUrl.includes('0c8186f7-f3e1-424d-a47a-9c7b7ee59785') && packet.caseRef.sourceUrl.includes(tokB));
+  assert.strictEqual(packet.requiredFlow.fullLoopRequired, true);
+  assert.ok(packet.requiredFlow.requiredAnswers.includes('participationAssessment') && packet.requiredFlow.requiredAnswers.includes('pricePointAssessment'));
+  assert.strictEqual(packet.lifecycle.length, 1);
+  assert.strictEqual(packet.lifecycle[0].status, 'detected');
+  assert.strictEqual(packet.round.buyTrade.pointType, 'mm_early_confirm');
+  assert.ok(Math.abs(packet.loss.pnlBnb - (-0.002)) < 1e-12);
+
+  const msgCase = sup.buildAlertMessage(packet, 'loop-case-analyst', { runId: 'live-supervision-0c8186f7' });
+  assert.strictEqual(msgCase.type, 'loss_case_alert');
+  assert.strictEqual(msgCase.priority, 'high');
+  assert.strictEqual(msgCase.from, 'loop-live-supervisor');
+  assert.strictEqual(msgCase.to, 'loop-case-analyst');
+  assert.ok(msgCase.id.startsWith('msg-loss-0c8186f7'));
+  assert.ok(msgCase.body.includes('case-inspect') && msgCase.body.includes('闭环'));
+  assert.ok(msgCase.subject.includes('LOSE') && msgCase.subject.includes('-0.002000'));
+  const msgLead = sup.buildAlertMessage(packet, 'loop-lead', { runId: 'live-supervision-0c8186f7' });
+  assert.ok(msgLead.body.includes('Boss') && msgLead.body.includes('A/B'));
+  assert.ok(bus.MESSAGE_TYPES.includes('loss_case_alert'), 'team-bus 接受 loss_case_alert');
+
+  // 消息总线实发（临时目录，零 DB 零网络）
+  const os = require('os');
+  const tmpDir = fs.mkdtempSync(path.join(os.tmpdir(), 'live-sup-test-'));
+  try {
+    bus.init(tmpDir);
+    const sent = bus.sendMessage(tmpDir, { ...msgCase, payload: { kind: 'live_loss_case', caseKey: c.caseKey } });
+    assert.strictEqual(sent.type, 'loss_case_alert');
+    const inbox = bus.readInbox(tmpDir, 'loop-case-analyst');
+    assert.strictEqual(inbox.count, 1);
+    assert.strictEqual(inbox.messages[0].id, msgCase.id);
+  } finally {
+    fs.rmSync(tmpDir, { recursive: true, force: true });
+  }
+  const args = sup.parseArgs(['--loop', '--interval-sec', '120', '--run-dir', '/tmp/x', '--loss-min-bnb', '0.001', '--notify-targets', 'loop-case-analyst,loop-lead']);
+  assert.strictEqual(args.loop, true);
+  assert.strictEqual(args.intervalSec, 120);
+  assert.strictEqual(args.lossMinBnb, 0.001);
+  assert.deepStrictEqual(args.notifyTargets, ['loop-case-analyst', 'loop-lead']);
+  assert.throws(() => sup.parseArgs(['--once', '--loop']), /不能同时/);
+});
+
+check('live-supervision: 配置/SKILL/契约/agent/playbook 接线一致', () => {
+  const cfg = JSON.parse(fs.readFileSync(path.join(PLUGIN, 'config.default.json'), 'utf8'));
+  const ls = cfg.team.liveSupervisor;
+  assert.ok(ls && ls.enabled === true && ls.pollIntervalSec === 300);
+  assert.strictEqual(ls.notifyMessageType, 'loss_case_alert');
+  assert.ok(ls.notifyTargets.includes('loop-case-analyst') && ls.notifyTargets.includes('loop-lead'));
+  assert.strictEqual(ls.requireFullLoop, true);
+  assert.strictEqual(cfg.team.optionalAgents.liveSupervisor.agent, 'loop-live-supervisor');
+  const task = cfg.team.taskTypes.liveSupervision;
+  assert.ok(task && task.id === 'live_supervision' && task.ownerAgent === 'loop-live-supervisor');
+  assert.strictEqual(task.coordinatorAgent, 'loop-lead');
+  assert.strictEqual(task.analysisAgent, 'loop-case-analyst');
+  assert.ok(cfg.team.communication.messageTypes.includes('loss_case_alert'));
+  const skill = fs.readFileSync(path.join(PLUGIN, 'skills/daily/SKILL.md'), 'utf8');
+  for (const kw of ['loop-live-supervisor', 'live_supervision', 'loss_case_alert', 'live-supervisor.cjs', '实盘监督与损失票闭环', 'supervisor/cases/<caseKey>.json']) {
+    assert.ok(skill.includes(kw), `SKILL 含 ${kw}`);
+  }
+  const contracts = fs.readFileSync(path.join(PLUGIN, 'skills/daily/references/agent-contracts.md'), 'utf8');
+  for (const kw of ['loop-live-supervisor', 'loss_case_alert', '实盘监督与损失票闭环契约', 'supervisor/cases/<caseKey>.json', 'lifecycle']) {
+    assert.ok(contracts.includes(kw), `contracts 含 ${kw}`);
+  }
+  const supAgent = fs.readFileSync(path.join(PLUGIN, 'agents/loop-live-supervisor.md'), 'utf8');
+  for (const kw of ['实盘监督员', 'loss_case_alert', 'loop-case-analyst', 'loop-lead', 'case-inspect', 'git 写']) {
+    assert.ok(supAgent.includes(kw), `supervisor agent 含 ${kw}`);
+  }
+  const supPb = fs.readFileSync(path.join(ROOT, 'docs/agent-playbooks/loop-live-supervisor.md'), 'utf8');
+  for (const kw of ['live-supervisor.cjs', '--loop', 'loss_case_alert', 'FIFO', 'supervisor/cases', 'lifecycle']) {
+    assert.ok(supPb.includes(kw), `supervisor playbook 含 ${kw}`);
+  }
+  const flow = fs.readFileSync(path.join(ROOT, 'docs/agent-playbooks/flow-live-supervision.md'), 'utf8');
+  for (const kw of ['loss_case_alert', 'loop-case-analyst', 'loop-lead', 'Boss', '五窗 A/B', '必须支付成本']) {
+    assert.ok(flow.includes(kw), `flow-live-supervision 含 ${kw}`);
+  }
+  const caseAgent = fs.readFileSync(path.join(PLUGIN, 'agents/loop-case-analyst.md'), 'utf8');
+  assert.ok(caseAgent.includes('loss_case_alert') && caseAgent.includes('端到端闭环'), 'case-analyst agent 接入实盘损失票闭环');
+  const leadAgent = fs.readFileSync(path.join(PLUGIN, 'agents/loop-lead.md'), 'utf8');
+  assert.ok(leadAgent.includes('loss_case_alert') && leadAgent.includes('live_supervision'), 'lead agent 接入实盘监督协调');
+  const readme = fs.readFileSync(path.join(PLUGIN, 'README.md'), 'utf8');
+  assert.ok(readme.includes('loop-live-supervisor') && readme.includes('live-supervisor.cjs'));
 });
 
 if (failed > 0) {

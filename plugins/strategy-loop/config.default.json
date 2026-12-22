@@ -153,6 +153,20 @@
       "liveOps": {
         "enabled": true,
         "trigger": "on_demand"
+      },
+      "liveSupervisor": {
+        "enabled": true,
+        "agent": "loop-live-supervisor",
+        "trigger": "continuous",
+        "script": "plugins/strategy-loop/scripts/live-supervisor.cjs",
+        "flowDoc": "docs/agent-playbooks/flow-live-supervision.md",
+        "pollIntervalSec": 300,
+        "lossMinBnb": 0,
+        "lossMinPct": 0,
+        "notifyTargets": [
+          "loop-case-analyst",
+          "loop-lead"
+        ]
       }
     },
     "skeptic": {
@@ -171,6 +185,42 @@
       "tailBytes": 131072,
       "tailLines": 25,
       "autoExecute": false
+    },
+    "liveSupervisor": {
+      "enabled": true,
+      "agent": "loop-live-supervisor",
+      "script": "plugins/strategy-loop/scripts/live-supervisor.cjs",
+      "flowDoc": "docs/agent-playbooks/flow-live-supervision.md",
+      "pollIntervalSec": 300,
+      "lossMinBnb": 0,
+      "lossMinPct": 0,
+      "notify": true,
+      "notifyMessageType": "loss_case_alert",
+      "notifyTargets": [
+        "loop-case-analyst",
+        "loop-lead"
+      ],
+      "dedupe": true,
+      "runDirPattern": "strategy-loop-runs/live-supervision-<expId8>",
+      "caseLifecycle": [
+        "detected",
+        "notified",
+        "analyzing",
+        "findings_ready",
+        "proposal_created",
+        "skeptic_review",
+        "ab_running",
+        "post_ab_done",
+        "boss_reported",
+        "closed"
+      ],
+      "caseClosedStatuses": [
+        "closed_landed",
+        "closed_rejected",
+        "closed_must_pay_cost"
+      ],
+      "requireFullLoop": true,
+      "note": "实盘监督员持续轮询当前运行中 live 实验的 trades：已平仓 FIFO 回合 pnl<0 即检出损失票，去重后落 supervisor/cases/<caseKey>.json 并以 loss_case_alert 立即通知 loop-case-analyst 与 loop-lead；Case 分析者必须完成端到端闭环，Lead 汇总后向 Boss 汇报待决策。只读，不写库/不改策略/不操作实盘。"
     },
     "playbooksDir": "docs/agent-playbooks",
     "backlogFile": "docs/strategy-loop-backlog.md",
@@ -467,6 +517,34 @@
             }
           ]
         }
+      },
+      "liveSupervision": {
+        "enabled": true,
+        "id": "live_supervision",
+        "name": "实盘监督与损失票闭环",
+        "description": "持续监督当前实盘实验交易数据；发现已平仓损失票立即通知 Case 分析 Agent 与 Team Lead；Case 分析 Agent 完成「找到问题→定性→候选→推动 skeptic/五窗 A/B→最终方案」端到端闭环（必须支付成本则写 noChangeReasons 不改），Lead 向 Boss 汇报最终方案与下一步决策",
+        "ownerAgent": "loop-live-supervisor",
+        "coordinatorAgent": "loop-lead",
+        "analysisAgent": "loop-case-analyst",
+        "script": "plugins/strategy-loop/scripts/live-supervisor.cjs",
+        "flowDoc": "docs/agent-playbooks/flow-live-supervision.md",
+        "trigger": [
+          "continuous",
+          "user_request",
+          "loss_case_alert"
+        ],
+        "outputs": [
+          "supervisor/state.json",
+          "supervisor/latest.json",
+          "supervisor/cases/<caseKey>.json",
+          "supervisor/events.jsonl"
+        ],
+        "lossCaseMessageType": "loss_case_alert",
+        "requiresFullLoop": true,
+        "mustPayCostRule": "必须支付成本（单票噪声/正常止损/滑点税/大盘同跌/正确拦截等）不改，写 noChangeReasons[]；仅普遍/显著+机制可解释+火帧可得+误伤反证齐备才立候选",
+        "bossDecisionRule": "最终上线实盘/落定由 Boss 决策；Lead 必须把最终方案（落定建议/不落/必须支付成本）汇报 Boss 并等待下一步决策",
+        "pollIntervalSec": 300,
+        "configRef": "team.liveSupervisor"
       }
     },
     "communication": {
@@ -501,7 +579,8 @@
         "decision",
         "final_conclusion",
         "converge",
-        "note"
+        "note",
+        "loss_case_alert"
       ],
       "note": "Agent 间交互双通道：同一 Claude Code 会话优先用 ListAgents/SendMessage；跨会话/持久化用 team-bus.cjs 文件总线（所有关键交接同时落 team/messages 可审计）"
     },

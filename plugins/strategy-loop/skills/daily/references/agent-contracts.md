@@ -8,7 +8,7 @@
 
 ## Agent 间交互协议（v0.2.13，2026-12-20 用户要求）
 
-**消息类型**：`task_assign | status | proposal_ready | proposal_update | review_request | review_result | ab_request | ab_result | implement_request | implement_result | rework_request | question | answer | blocker | escalation | decision | final_conclusion | converge | note`。
+**消息类型**：`task_assign | status | proposal_ready | proposal_update | review_request | review_result | ab_request | ab_result | implement_request | implement_result | rework_request | question | answer | blocker | escalation | decision | final_conclusion | converge | note | loss_case_alert`（`loss_case_alert`=实盘监督员发出的损失票告警，v0.2.24）。
 **消息信封**：`{schemaVersion:1, id, runId, createdAt, from, to, type, priority, subject, body, payload, threadId, replyTo}`；`to` 可为 agent 名或 `all`。
 **目录**：`<RUN_DIR>/team/messages/<msgId>.json`（一条一文件原子写）、`<RUN_DIR>/team/acks/<agent>.json`（已读回执）、`<RUN_DIR>/team/loop.json`（Lead 迭代状态）、`<RUN_DIR>/team/ab-request-<proposalId>.json`。
 
@@ -115,7 +115,8 @@ $BUS status --run-dir "$RUN_DIR"
 | `loop-market-regime-analyst` | `findings/market-regime.json` | `windowAttribution[]`、`comparabilityWarnings[]`、`advisorNotes[]`（**不产 candidates**） |
 | `loop-onchain-skeptic` | `skeptic/<proposalId>.json` | 见下「skeptic 裁决」 |
 | `loop-lead`（团队 Lead） | `lead/status.json`、`lead/brief.md`、**`lead/boss-request.json`、`lead/boss-request.md`、`lead/boss-acceptance.md`**、`report.md`、`improvement-points.md`、`next-strategy.md` | 进展监控/唤醒/协调（`currentStage`、`completed`、`missing`、`blockers`、`nextDispatches[{agent,priority,reason,inputs,outputs}]`、`goalMetrics{w0RoiPct,w0TargetPct:10,w0IdealPct:20,recent,byPointType,bottleneck{reached,evidence}}`、`nextStrategy{active,cardQuota,perType,projected}`、`decisionsNeeded`、`bossSummary`）；按主 `SKILL.md` 第 8 节产出报告与下一阶段策略；另产出 `proposals/<proposalId>.md` 提案卡与 `docs/strategy-loop-backlog.md` 增量 |
-| `loop-case-analyst` | `cases/case-<token>.inspect.json`、`findings/case-<token>.json`、`findings/case-analysis.json`、`findings/case-analysis.md` | `taskType:'experiment_case_analysis'`、`cases[]`（`caseRef`、`timeline`、`signalsAnalysis[]`、`tradesAnalysis`、`ticksAnalysis`、**`participationAssessment`（必答问题一：是否应该参与本代币的交易）**、**`pricePointAssessment`（必答问题二：更便宜的买点/更高的卖点规则）**、`diagnosis{problemClass,rootCauseLayer,isMustPayCost,why,severity,prevalence}`、`factorCapabilityAssessments[]`、`improvementIdeas[]`、`noChangeReasons[]`、`candidates[]`）、`commonProblems[]`、`systemicFindings[]`、`mustPayCosts[]`、`factorCapabilityAssessments[]`、`newFactorRequests[]`、`candidates[]`、`lessons[]` |
+| `loop-case-analyst` | `cases/case-<token>.inspect.json`、`findings/case-<token>.json`、`findings/case-analysis.json`、`findings/case-analysis.md` | `taskType:'experiment_case_analysis'`、`cases[]`（`caseRef`、`timeline`、`signalsAnalysis[]`、`tradesAnalysis`、`ticksAnalysis`、**`participationAssessment`（必答问题一：是否应该参与本代币的交易）**、**`pricePointAssessment`（必答问题二：更便宜的买点/更高的卖点规则）**、`diagnosis{problemClass,rootCauseLayer,isMustPayCost,why,severity,prevalence}`、`factorCapabilityAssessments[]`、`improvementIdeas[]`、`noChangeReasons[]`、`candidates[]`）、`commonProblems[]`、`systemicFindings[]`、`mustPayCosts[]`、`factorCapabilityAssessments[]`、`newFactorRequests[]`、`candidates[]`、`lessons[]`（实盘损失票 `loss_case_alert` 进入时须完成端到端闭环，见「实盘监督与损失票闭环契约」） |
+| `loop-live-supervisor` | `supervisor/state.json`、`supervisor/latest.json`、`supervisor/cases/<caseKey>.json`、`supervisor/events.jsonl` | `state`（`pollCount/activeExpId/experiments[expId].seenCases`）、`latest`（`exp`、`tradeCount/tokenCount/roundCount/closedRoundCount/openRoundCount/winRoundCount/lossRoundCount`、`newCases[]`、`tokens[]`、`thresholds`）、case packet（`caseKey/expId/expId8/token/symbol/caseRef{sourceUrl,origin}/loss{...}/round{...}/tokenSummary/requiredFlow/status/lifecycle[]`）、`loss_case_alert` 消息 |
 | `loop-live-ops` | `live-ops/<ts>.json` | `snapshotFile`、`health:'ok'\|'warn'\|'critical'`、`findings[]`、`recommendations[]`、`executed:false` |
 
 ### loop-pointtype-analyst 全因子扫描与完整改进思路契约（2026-12-20 用户要求）
@@ -140,7 +141,7 @@ $BUS status --run-dir "$RUN_DIR"
   3. 根本判据：业务可理解 / 数据支持 / 初步 ROI ≥15% 且召回较多；金狗漏放严重倾向新 pointType 但须盈利。
 - 唤起与协调（v0.2.13 升级）：Lead 是**主动编排者**，必须直接用 `Agent` 工具派发 `general-purpose`/各 loop 角色、用原生 `SendMessage`/`ListAgents` + `team-bus.cjs` 与各 agent 交互；通过 `team-loop.cjs tick` 驱动 `nextActions`（未入选本轮 A/B 的提案用 `team-loop.cjs backlog --proposal-id ...` 标记留待下轮，不阻断本轮收敛） 并持续推进/返工/迭代到 `converged`（`team/loop.json`），不得仅写 `nextDispatches` 等主会话执行；主会话只处理 `escalation`/Boss 决策与最终 main 合并/部署/实盘。任何候选必须经 skeptic `pre_ab approve_for_ab` 才可实现、`post_ab approve_land` 才可落定；A/B 完整性四条全 0。A/B 由 Lead 派 `loop-ab-executor` 自主开启并汇总结果给 Lead（每轮 3–5 个，`run.abRoundsPerRun`）。
 - 下一阶段策略（必交）：`<RUN_DIR>/next-strategy.md` 与 `lead/status.json.nextStrategy`：按 `config.pointTypes.cardQuota`（1=全额、0.5=半额；不激活用 `active:false`）给每个 pointType 归类——全窗糟糕→不激活；只有前期好近窗差→半额；近窗好→全额；附各窗 n/胜率/ROI 依据、预期组合效果与 clone 参数。
-- 写范围：`<RUN_DIR>/lead/*`、`<RUN_DIR>/report.md`、`<RUN_DIR>/improvement-points.md`、`<RUN_DIR>/next-strategy.md`、`<RUN_DIR>/proposals/<id>.md`、`docs/strategy-loop-backlog.md`、`docs/agent-playbooks/*.md`；不改策略代码/注册表/策略包/台账/库，不执行 git 写操作。
+- 写范围：`<RUN_DIR>/lead/*`、`<RUN_DIR>/report.md`、`<RUN_DIR>/improvement-points.md`、`<RUN_DIR>/next-strategy.md`、`<RUN_DIR>/proposals/<id>.md`、`<RUN_DIR>/supervisor/cases/<caseKey>.json`（仅追加/更新 `status`/`lifecycle` 等追踪字段）、`docs/strategy-loop-backlog.md`、`docs/agent-playbooks/*.md`；不改策略代码/注册表/策略包/台账/库，不执行 git 写操作。
 
 ### skeptic 裁决 JSON（`skeptic/<proposalId>.json`，亦嵌入提案 `skepticVerdict` / `skepticPostAb`）
 
@@ -250,6 +251,22 @@ $BUS status --run-dir "$RUN_DIR"
 - Lead 收到 `proposal_ready` → 复核是否系统性/是否误判必须支付成本 → 建 `proposals/<id>.json`（`source:'case_analysis'`）→ `loop-onchain-skeptic` `pre_ab`（重点审：个案过拟合、系统性证据、必须支付成本误判、机制/前视、门控简单性 `assessGateSimplicity`）→ `ab-plan.cjs` → `loop-ab-executor` 隔离实现+单测 → `loop-backtest-runner` 全局五窗 A/B（完整性三条全 0、近窗 w0/w1 主表头）→ `skeptic post_ab` → 落定（实盘上线由 Boss 决策）。
 - 必须支付成本 / 无候选 / 不成立的判定同样写入 `improvement-points.json/.md` 给最终结论，不得停在分析报告。
 - 报告 `report.md` 必须有「实验 Case 分析与解决」专节（逐 Case 结论、必须支付成本判定、系统性证据、候选、skeptic 与 A/B 结果、最终结论）。
+
+## 实盘监督与损失票闭环契约（`live_supervision`，v0.2.24，2026-12-22 用户要求）
+
+任务类型之一，owner=`loop-live-supervisor`（实盘监督员），协调=`loop-lead`，分析=`loop-case-analyst`（见 SKILL.md §0.1g 与 `docs/agent-playbooks/flow-live-supervision.md`）。目标：当前实盘出现损失票 → 立即通知 → Case 分析者完成找到问题到解决问题的闭环（系统性→原子门→skeptic→五窗 A/B→post_ab→最终方案）→ Lead 告知 Boss 下一步决策。
+
+### 持续监督与告警（`plugins/strategy-loop/scripts/live-supervisor.cjs`）
+- 只读脚本：`--once` 单次 / `--loop --interval-sec 300` 持续（配置 `team.liveSupervisor.pollIntervalSec`）；自动发现唯一 `trading_mode='live'` 且 `status in ('running','initializing')` 的实验（`--exp <id>` 显式指定；多个 running live 报错不误报）；输出/状态写 `<RUN_DIR>/supervisor/`，不写库、不改策略/配置/实验行、不操作实盘。
+- 损失票口径：成功成交（`trade_status='success'`）按 `token_address` 做 FIFO 回合归因（对齐 `ExperimentStatsService.calculateTokenPnL`）→ 已平仓（closed）且 `pnlBnb < 0` 的回合（未计 gas；未平仓浮亏不算）；`--loss-min-bnb`/`--loss-min-pct` 可设最小阈值（缺省 0=任何已平仓亏损都报）。
+- 去重：`caseKey = loss-<exp8>-<token10>-<buyTradeId8>`，已通知记录在 `state.json.experiments[expId].seenCases`；同代币新买入回合是新 Case。
+- 检出后自动：① 写 `<RUN_DIR>/supervisor/cases/<caseKey>.json`（case packet：`caseKey/expId/token/symbol/caseRef{expId,token,symbol,origin:'live_supervision',sourceUrl}`、`loss{pnlBnb,roiPct,costBnb,receivedBnb,holdSec,buyAt,firstSellAt,lastSellAt,...}`、`round`（含买卖紧凑成交/点位/卡牌）、`tokenSummary`、`requiredFlow`、`status`、`lifecycle[]`）；② team-bus 发 `loss_case_alert`（priority=high，确定性消息 id `msg-<caseKey>-<target>` 防重复）给 `notifyTargets`（缺省 `loop-case-analyst`、`loop-lead`）；③ 追加 `supervisor/events.jsonl`，更新 `supervisor/latest.json` 与 `state.json`。
+- `loss_case_alert` 信封：`{schemaVersion:1,id,runId,createdAt,from:'loop-live-supervisor',to,type:'loss_case_alert',priority:'high',subject:'[实盘损失票] <symbol> <pnl> BNB (<roi>%) · exp <exp8>',body,payload:{kind:'live_loss_case',caseKey,caseFile,expId,expId8,token,symbol,loss,tokenSummary,signalUrl,supervisorRunDir,requiredFlow},threadId,replyTo}`。
+
+### Case 分析者端到端闭环（收到 `loss_case_alert` 必做）
+- `loop-case-analyst` 收到后：182 只读 `case-inspect.cjs --exp <expId> --token <token>` 深挖 → 必答两项问题（`participationAssessment`/`pricePointAssessment`）+ `factorCapabilityAssessments[]` → 区分必须支付成本（`noChangeReasons[]` 不改）vs 普遍/显著问题 → 系统性成立产出候选（通常原子门臂，遵守门控简单原则）并 `proposal_ready` 推动 Lead 建提案（`source:'case_analysis'`、`track:'experiment_case_analysis'`、`subflow:'case_analysis'`、`caseRefs[]` 带 `origin:'live_supervision'` 与 loss info）→ 推动走完 `skeptic pre_ab → ab-plan.cjs → loop-ab-executor 隔离实现+单测 → loop-backtest-runner 五窗 A/B → post_ab` → 最终解决方案。**不得停在分析报告**；必须支付成本/A/B 否决也须给明确最终结论与证据。
+- Lead 协调：更新 `supervisor/cases/<caseKey>.json` 的 `status`/`lifecycle`（`analysisRunDir/proposalId/ab/finalSolution/bossDecision`）与 `lead/status.json`；写 `report.md`/`boss-acceptance.md`；用 `escalation`/`final_conclusion` 向 main/Boss 汇报最终方案与待 Boss 决策项（落定/上线实盘不自动执行）。Boss 裁定后 case 置 `closed`（`closed_landed`/`closed_rejected`/`closed_must_pay_cost`）。
+- 生命周期（`team.liveSupervisor.caseLifecycle`）：`detected → notified → analyzing → findings_ready → proposal_created → skeptic_review → ab_running → post_ab_done → boss_reported → closed`（`closed_must_pay_cost` 可从 `findings_ready` 直接进 `closed`）。监督员跟踪停滞并催办（`status`/`question`），不越权代写。
 
 ## 提案状态机（`scripts/proposal-store.cjs`）
 

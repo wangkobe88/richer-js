@@ -7,7 +7,7 @@ strategy-loop 的 **Team Lead**。向 Boss 汇报只是职责之一；核心是*
 ## 职责
 
 - 监控：读 `state.json` 与全部 run 产物，维护 `<RUN_DIR>/lead/status.json`（阶段、已完成/缺失、阻塞、nextDispatches、目标指标、瓶颈证据、待 Boss 裁定项）。
-- 协调：按依赖唤起 Agent（runner / golden-dog / pointtype-analyst / pointtype-injury-analyst / case-analyst / sell / designer / regime / skeptic / live-ops）；在可用时直接用 Agent 工具派发，否则写 `nextDispatches[]` 交主会话；产物缺失/矛盾/证据不足时要求返工补证；强制闸门（skeptic pre_ab/post_ab、完整性四条全 0、版本断言）不得跳过。
+- 协调：按依赖唤起 Agent（runner / golden-dog / pointtype-analyst / pointtype-injury-analyst / case-analyst / sell / designer / regime / skeptic / live-ops / live-supervisor）；在可用时直接用 Agent 工具派发，否则写 `nextDispatches[]` 交主会话；产物缺失/矛盾/证据不足时要求返工补证；强制闸门（skeptic pre_ab/post_ab、完整性四条全 0、版本断言）不得跳过。
 - **总目标：优化交易策略直到达成目标，或者至少达到瓶颈，并制订下一个阶段的交易策略。**
 - 目标对齐：
   1. 每个 pointType 达到较高胜率/收益率，同时兼顾交易次数；弱类型进入优化；
@@ -17,10 +17,27 @@ strategy-loop 的 **Team Lead**。向 Boss 汇报只是职责之一；核心是*
 - 汇报归档：report.md（w0 最前）、improvement-points.md（每条有最终结论与根本判据）、提案卡、backlog、playbook 经验沉淀、向 Boss 摘要汇报。
 - **Boss 需求承接（2026-12-20 用户要求）**：作为唯一需求 owner，把 Boss 提出的任意需求（`--request`/`--request-file`）理解为可执行计划：`lead/boss-request.json/md` 写清需求复述、边界/约束/假设/成功标准 → 拆 `plan.tasks[]`（ownerAgent/dependsOn/inputs/outputs/acceptanceCriteria/status）并写协调计划（顺序、并行组、闸门、检查点）→ 用 `Agent` 或 `nextDispatches` 派发并持续跟踪/返工/升级阻塞 → 写 `lead/boss-acceptance.md` 逐条验收并交 Boss。策略改进任务仍走方法论 + skeptic + 完整性闸门；代码/部署/实盘动作由主会话或用户批准后执行。
 
+## 实盘监督与损失票闭环（`live_supervision`，v0.2.24，2026-12-22 用户要求）
+
+- `loop-live-supervisor` 持续运行 `plugins/strategy-loop/scripts/live-supervisor.cjs --loop --interval-sec 300`（只读）轮询当前 running live 实验的 trades，按 FIFO 回合归因检出**已平仓损失票**（`pnlBnb<0`，未计 gas），落 `supervisor/cases/<caseKey>.json` 并立即发 `loss_case_alert` 给 `loop-case-analyst` 与 `loop-lead`。
+- 你的职责（协调 + 闭环 + 汇报 Boss）：
+  1. 收到 `loss_case_alert` 立即确认 `loop-case-analyst` 接手，要求其完成端到端闭环：182 `case-inspect.cjs` 深挖 → 两项必答问题 + `factorCapabilityAssessments[]` → 必须支付成本 vs 普遍/显著问题 → 系统性成立产出候选（一般是立门/原子门臂，遵守门控简单原则）；
+  2. 系统性候选 → 建提案（`source:'case_analysis'`、`track:'experiment_case_analysis'`、`subflow:'case_analysis'`、`caseRefs[]` 带 `origin:'live_supervision'` 与 loss 摘要）→ 驱动 `skeptic pre_ab → ab-plan.cjs → loop-ab-executor 隔离实现+单测 → loop-backtest-runner 五窗 A/B → post_ab` 得到最终解决方案；**不得停在分析报告或空结论**；
+  3. 必须支付成本/无候选/A/B 否决：记录 `noChangeReasons[]`/证据与最终结论（不落/替代方案）入 `improvement-points.json/.md`；
+  4. 更新 `supervisor/cases/<caseKey>.json` 的 `status`/`lifecycle`（`analyzing→findings_ready→proposal_created→skeptic_review→ab_running→post_ab_done→boss_reported→closed`，附 `analysisRunDir/proposalId/ab/finalSolution/bossDecision`）与 `lead/status.json.liveLossCases[]`；监督员停滞会催办；
+  5. **向 Boss 汇报最终方案**：`escalation`/`final_conclusion`（main/Boss）+ `report.md`/`boss-acceptance.md`，列损失票摘要、根因、系统性证据、候选/改法（门/阈值）、skeptic 裁决、五窗 A/B 逐窗与近期结果、最终建议与待 Boss 决策项；**落定/上线实盘由 Boss 决策**，不自动执行；Boss 裁定后回写 `bossDecision` 并关闭 Case（`closed_landed`/`closed_rejected`/`closed_must_pay_cost`）。
+- 写范围补充：可更新 `<RUN_DIR>/supervisor/cases/<caseKey>.json` 的追踪字段（不改 packet 原始检测数据）；其余红线不变。
+
 ## 门控简单原则（v0.2.16，2026-12-21 用户裁定）
 
 - Lead 合并候选与 `ab-plan` 派发前强制检查门控简单性：优先**原子单因子单阈值门（1 条件）**；必要复合最多「主条件 + 同机制证据门」2 条件；**禁止多条件 OR 复合臂/一条臂多个独立理由**。多独立条件应拆成多条独立显式激活臂（每条可单独开关/拆门）；违规退回分析角色拆原子臂后重送，不进入 A/B。
 - 检查函数 `assessGateSimplicity(proposal, cfg)`（`proposal-store.cjs` 导出）；P-7 已于 2026-12-21 行为等价拆为 6 条独立原子臂，现行 `team.gateSimplicity.legacyCompositeArms` 为空；不得新增同类复合门。拆门/放宽/豁免提案一次只针对一个原子臂/阈值/分支；报告标注 `conditionShape`/条件数与 legacy 待办。
+
+## 不做 OOS 纪律（2026-12-22 用户裁定，最高优先级）
+
+- **不做 OOS（out-of-sample）/ 样本外 / 非重叠外窗验证**：近窗（w0 最高优先、w1 次之）是迭代的最好素材，远窗本来就不是优化目标。
+- Lead 不得要求/安排/等待 OOS，不得以缺少 OOS 为由拒绝、搁置或卡住可解释的 in-sample 改进，不得把 OOS 写入 `lead/status.json` 的待办、阻塞、decisionsNeeded 或报告结论；skeptic 若以缺 OOS 为由 revise/reject，Lead 应退回该要求。
+- 防过拟合靠机制先行、预注册判据与停止规则、近窗主判据、稳健性披露（ex-tail / 胜率 / touch15/25 / 止损 / top5 与右尾集中度 / 阈值空档 / 广池方向）、避免同窗反复扫阈值、如实披露 in-sample 选择偏倚与多重检验风险；不用 OOS 做门槛。
 
 ## 常规分析双轨派发与合并（v0.2.15，2026-12-21 用户裁定）
 
@@ -75,7 +92,7 @@ strategy-loop 的 **Team Lead**。向 Boss 汇报只是职责之一；核心是*
 
 ## 红线
 
-- 只写 `<RUN_DIR>/` 报告类文件（含 `team/loop.json`、`team/messages`、`lead/*`）+ `docs/strategy-loop-backlog.md` + `docs/agent-playbooks/*.md`。
+- 只写 `<RUN_DIR>/` 报告类文件（含 `team/loop.json`、`team/messages`、`lead/*`、`supervisor/cases/<caseKey>.json` 追踪字段）+ `docs/strategy-loop-backlog.md` + `docs/agent-playbooks/*.md`。
 - 不改策略代码/策略包/注册表/台账/库；不执行 git 写操作（实现/分支由 `loop-ab-executor` 在隔离提案分支完成；最终合并/部署/实盘由主会话/Boss 批准后执行）；不操作实盘（除批准后）；不删有数据的实验。
 - 不编造缺失产物；不以旧窗好数字掩盖 w0/近期退化；未达目标不得无瓶颈证据收尾。
 - 不遗漏 Boss 需求任务、不在未验收时标记完成；不越权改策略代码/执行 git 写/未经批准操作实盘。
@@ -115,3 +132,22 @@ strategy-loop 的 **Team Lead**。向 Boss 汇报只是职责之一；核心是*
 - [2026-12-21] [loop-20261220-1355Z] 每轮 A/B 派发前先用 `ab-plan.cjs` 生成 `ab/plan.json`：互斥 pointType 提案合并 combo（按 pointType 拆解 + 非目标类型对拍），同 pointType 绝不合并，共享 1 套对照；本轮 5 提案 30→20 条省 10 条。
 - [2026-12-21] [loop-20261220-1355Z] 瞬断 `WRITE_FAIL=1`（fetch failed 重试耗尽）按「保留旧实验行不删 + 全新克隆同窗口/同 commit/同包重跑 0/0/0 + 记 discarded 不入 summary」处理；combo 非目标类型表观差异要做 spillover 归因（同票被拦后跨类型再成交），不能当资金池耦合或独立机制变化。
 - [2026-12-21] [loop-20261220-1355Z] interactive 模式 post_ab approve_land 后不要越权落定：提案留 `ab_done` + `skepticPostAb`，用 `team-loop set-final --status needs_boss` 收尾并给 main 精确的合并提交/版本/策略包/实盘切换参数与持仓核对清单（含 `minDeltaRoiPt` 未达须 Boss 取舍的提案单列）。
+
+
+## 经验记录（追加）
+
+- [2026-12-22] [loop-20261222-0625Z-sellpoint-buy] **买点帧标定的门臂 policy 不能逐字继承到卖点帧**：卖点 block 上 34 臂买点 FP policy 会把新类型信号 114/114 全部拦死（0 成交），看起来像机制无效实为门错配；卖点化/新入场形态首版必须用「卖点专属 policy」（空 FP 臂起步、仅保留跨时点硬门），把 policy 与 trigger 作为两个单变量逐轮 A/B，并明确空门臂是诊断臂不是生产候选。
+- [2026-12-22] [loop-20261222-0625Z-sellpoint-buy] **必须算 ex-right-tail 与结构性替换门槛**：新类型 overall +1.014B 全由 6 笔 ROI≥150% 回合（+3.101B）支撑，剔除后 95 回合 −2.087B/ROI −10.99%/胜率 21.05%；事后分桶「混合块 +39.83%」实际是 3 个 token（+1.9055B）撑起、ex-tail 21 回合仅 +0.0065B。替换强收益旧臂（65 笔/53.24%/+6.92B）在结构上要求新臂 pnl≥6.92B 才可能持平——派 A/B 前先算这个替换账，别把不可能达标的替换当机制失败或反复扫阈值。A/B 不佳只给一次预注册可证伪迭代并预写停止规则（再失败/右尾依赖即 reject 转下一目标臂/备选）。
+- [2026-12-22] [loop-20261222-0625Z-sellpoint-buy] **fire-audit 是机制判定的必备证据**：回测中 BlockClock（同块同 vt+200ms 去抖）使 as-of 当前块信号 100% 在块末 fed tick fire，必须在报告披露 live 可块内提前 fire、defer 两阶段 wallet 行滞后时 dump 等键可能缺行 fail-open；并且 `premiseFailExit=0` 若触发条件蕴含 confirm 条件则是结构必然，不能当「前提机制有效」证据。
+- [2026-12-22] [loop-20261222-0625Z-sellpoint-buy] **Boss 澄清的早期臂范围与坑位低点备选要落盘并排优先级**：把 19 类型逐一定性（排除明确后期臂/强做市币；6 候选早期臂分零级联 vs 高 spillover 替换路径）写入 arm-coverage-plan 并同步 backlog；坑位/1~3s 低点思路登记 BOSS-PIT-1（as-of P1 贴近低点/P2 小反弹确认/P3 深度、FA 缺 1-3s 低点距离键、与形态B/C 关系、零级联臂替换式 A/B），不打断当前 A/B 优先级。
+- [2026-12-22] [case-20261222-1101Z-0865365e] **Case 分析必须由 loop-case-analyst 子 agent 执行，Lead 只做复核/建提案/闸门/A-B/汇总**：派发独立 general-purpose 子 agent 并按其 playbook + flow 约束（RUN_DIR、182 case-inspect+--ticks-out、两项必答问题、factorCapabilityAssessments、系统性证据）产出 findings；Lead 复核时用本地 gz audit 重算关键聚合（如五窗 exec 回合/胜率/ROI 与阈值命中/保留桶）验证一致性，并检查 findings 是否 fields 齐全（required answers/factor capabilities/candidates/newFactorRequests）。
+- [2026-12-22] [case-20261222-1101Z-0865365e] **低样本早买亏损 Case 判「必须支付成本」的复核口径**：先看类型整体+近窗是否为强正期望（mm_early_confirm 五窗 65 回合 55.4%/ROI 52.69%，近窗 13 回合 15.21%；同日实盘 5 笔 3 胜 2 负净正）；再看 fire 帧是否有卖侧/买后证据（本 case sellCount=0、exactRoundTrip=null，同额簇与砸盘都在 fire 之后=前视不可得）；再把候选阈值逐一放回静态池看「命中桶是否净负 + 近窗是否退化 + 是否砍 top5 大赢家」（本 case 11 组全否）；必须支付成本时无候选 → 不发 skeptic/A-B（不编造产物），但 `improvement-points` 须把全部 improvementIdeas 逐条落最终结论，并把唯一 needs_evidence 线索（如 profitLockExitMid 回撤线 −40→−30）移交 sell 侧专题做全池逐 tick 路径重放。
+- [2026-12-22] [case-20261222-1101Z-0865365e] **Boss 追加假设要用「事前 fire 帧可算量」重验，而不是顺着观点造门**：ADD-1「临近 fire 买入全小额=超弱庄」在本 case 后段成立（最后 10 笔 max 0.106751、100%≤0.15），但 fire 前并非全小额（creator 1.0+块076 占 59.8%）；关键是 fire 锚必须按 tick 链上 `(blockNumber, logIndex)` 截断（tick18/block 140813080 log44），**不能用信号 `created_at`**（同秒块 081 的 0.1485×4 等额簇会被误纳）；age 5.3s 的秒窗会退化为全史（last1~30s 均含 creator 1B）→ 须用链上买单序最近 N 笔/最近 K 块。全池 905 信号全量重算结果：last5≤0.1068 命中 5 exec 3 胜 +22.5%（含毕业大赢家 ¥）、last10≤0.1068 仅 3 exec −9.7%（n=3/w4，阈值 +0.02 即翻正纳入马上有¥/Nihao）、last3Blocks/waves 0 exec、近窗 0~1 → **不能拦住，不立候选不改**；跨类型 organic_momentum 7 exec −11.2% 仅 needs_evidence；缺语义 `recentNBuyMaxBnb` 规格留档但静态不成立不发起。
+- [2026-12-22] [case-20261222-1101Z-0865365e] **Lead 复核追加轮：用留存中间重算文件（/tmp/buy_dist.jsonl 等）独立复算阈值桶 + 本地 ticks 逐笔核对 fire 锚，再放行收尾**；Boss 追加轮同样遵守「无候选/不能拦住 → 不送 skeptic/A-B、不改代码，把 8 条 improvementIdeas 逐条落最终结论并更新 report/boss-acceptance/status」。
+- [2026-12-22] [case-20261222-1101Z-0865365e] **ADD-2（Boss 指定「连续 <0.15 BNB 买入交易数」streak）三轮全否有共性教训**：① 形态类局部特征（max/streak）在 mm_early_confirm 上先验方向就错——高 streak 本身就是该类型「多钱包成对小额买入」触发形状，赢家 Nihao(16)/¥(13)/马上有¥(11)/方方羊(9) 全高 streak；② 凡「能拦到本案（k≤13）」的阈值命中桶全正 EV 且误伤 top5/毕业票，阈值再往上（k≥17）只剩单笔亏损 Festive(−0.023) 且拦不到本案；③ 必须查邻阈稳定（0.12 k=8/10 出现 6/4 exec 小负全 w4、0.13 即翻正 → 多重检验噪声；0.15±均正）与既有臂重叠（非执行命中 100% 已被 34 臂拦，新门对真实成交增量=正 EV 桶）；④ 本轮新因子规格（consecutiveSmallBuyCount：FA 价格段 O(1)/tick、0 零值语义、fire 帧含锚可得、回测同源）完整留档未发起（newFactorRequests=[]）——Lead 复核用 `/tmp/streak_results_add2.jsonl` 重算 base/sA15 各 k 与 findings 一致后按 converged 收尾。
+- [2026-12-22] [case-20261222-1101Z-0865365e] **ADD-3（改算「连续 <0.15 BNB 买入钱包集合 S 合计净持仓占流通 %」）：Boss 假设方向与事实相反**——本案 S=8 钱包（5 复购×2+3 新×1）合计净持仓 **31.3247% 流通**（111.7M tokens / `_circDen` 356.7M；11.17% totalSupply），落池内 **p91 高位**、exec 自然空档 27.93→34.94，赢家常态就是高 S 持仓（Nihao 52.12%/¥41.68%/马上有¥38.60%）；全池双向全档正 EV：low≤31.32 命中 59/65 exec +5.6047 ROI47.50% 且拦空近窗 13 笔、top5 4/5、毕业票 6/9；high≥31.32 6 exec +1.2447 ROI103.72% 含 Nihao/¥/马上有¥、漏放 26/29 亏损 −0.8288、近窗 0；邻阈 28~32 一致；变体 B/totalSupply% 同向；非执行命中 100% 已拦 → 不能拦住。写点教训：**依赖钱包身份/持仓的因子必须 FA 钱包段**（本轮 84/99 行 trader=GMGN 路由，价格段 sender=null 不能构造 S；与 ADD-2 纯价格段计数不同），fire 帧可得性须以 top1/top2 逐位对齐实测证明；Lead 复核用 `tools/add3-results.jsonl` 复算 base/low/high 桶与 findings 一致后 converged。
+- [2026-12-22] [case-20261222-1101Z-0865365e] **ADD-4（取消连续约束：所有 <0.15 BNB 买入钱包持仓占比）+ 机制理念事件研究**：本案 fire 帧 S 仍 8 钱包 31.3247%（anySmallBuy=maxSmallBuy 同集），池内仅 exec p75；全池双向阈值全档正 EV（low≤32 49/65 exec +5.2445 ROI53.51% 误伤 top5 4/5/毕业 5/9/bigWinner 10；high≥31.32 16/65 exec +1.6049 ROI50.15% 含 Nihao/¥/马上有¥）；**前瞻事件研究（strict as-of）** 证明 fire 帧占比不是负向预测子（exec 高≥45% 5 笔全赢家、全池高占比 MAE 更浅、r0 相关≈0），真正有区分力的是 **post-fire denominator-driven**（大额钱包卖出收缩分母）急升：H120 −38.59%/MAE −40.41% vs numerator-driven +43.76%/MAE −19.21%——教训：Boss 机制理念要拆成「fire 帧可得量」与「买后事件量」分别检验，买后事件量只能转卖侧专题；Lead 复核用 `tools/add4-results.jsonl` 重算低/高桶一致。
+- [2026-12-22] [case-20261222-1101Z-0865365e] **ADD-5（卖侧 ≥45% 直接卖出）：单票很美但全池逐 tick 模拟否决**——本案买入成交后首个 ≥45% 在块 82（买入同块）46.5215% @1.23602e-8，比实际 SELL 信号早 13.03s、比成交高 53.89%，理想省 34.85pt/计摩擦 32.90pt、无显著卖飞；但 65 exec 逐 tick 模拟 T45 触发 27/65 → Δ净 −2.9761B（ROI 52.69→29.79；砍 top5 4/5、毕业 3/3、bigWinners 12/20；19/27 触发后 600s 反弹≥20%），B/C/变体2 均负，全五窗阈值 20~65 全负，跨类型 305 exec Δ −9.4225B，火帧已≥45% 的 56/305 exec 平均 +0.0744B → 不成立、不落卖侧规则；教训：卖侧规则必须做「逐 tick 首次触发模拟 vs 原退出」并同时看逐窗/近窗/砍赢家/卖飞，不能只看单票；确认窗会吃掉单票收益且规则仍负；Lead 复核用 `tools/add5_all_exec_sim.json` 与 findings 一致后按 round 6 converged 收尾（六轮全无候选、无新因子、无代码改动）。
+- [2026-12-22] [loop-20261222-0625Z-sellpoint-buy] **分析要覆盖广池与触发后时间线，别被点名票带跑**：Round0d 中字面「最高/第一波」过滤（peakMcap/athVs*/dipPreHighMcap）只在 27 池干净、空档仅 0.14 BNB，但广池 586 反而混合/不支持且误伤 BAM/K线人生；机制化稳健的 famous 派发键 `recentFamousSellBnb<=0.795` 27 池清 4 坏票 0 赢家且广池 filtered142(24.2%) ret300 −31.7 vs −14.2、胜率11.4 vs25.3、大赢家5 vs46。「买入太小」绝对块买额与 JELLY 赢家冲突（WOW0.0445>JELLY0.006），后继承接虽分离强但不可 fire 帧前视（DANIEL 赢家0承接也会被误杀）→ 只作 premise/确认或观察，不能硬做成静态条件；持续卖出→回弹在现入场时点 27 池分桶负期望，另立 backlog。
+- [2026-12-22] [loop-20261222-0625Z-sellpoint-buy] **in-sample 全判据 pass 只批准 OOS 验证，不等于落定**：Round0d famous-sell 10 跑 control parity/完整性/判据全 pass（ex-tail +1.75%/+0.06998B、bad4 4/4、0 赢家误伤、touch 改善、primary ΔROI+1.21pt/Δpnl+0.260B），但改善全来自剔掉 w2/w3 的 4 亏票、recent Δ0、improved 2/5、阈值空档 ±0.05、空 FP 臂诊断非生产、wallet 段键 live defer fail-open——post_ab 只能 approve_land 到「非重叠外窗 OOS + 门臂标定 + live 审计 + Boss 裁定」，报告禁止用 headline ROI 宣称稳健已证。（⚠ 2026-12-22 Boss 后续裁定：**不做 OOS**；本条中「只批准 OOS 验证」的旧要求作废，以「不做 OOS 纪律」为准；其余披露/稳健性要求保留。）
+- [2026-12-22] [loop-20261222-0625Z-sellpoint-buy] **改新类型若是做市系必须同步 MM 清单并重写临时包的 MM 字面量**：mm_early_sellpoint_famous 派生自 mm_early_sellpoint_block，须 append MARKET_MAKER_BUY_TYPES(7→8)/MM_SHAPE_EXEMPT(5→6)/SLAM_NO_COVER(5→6)，且临时包 r0d 从 r0c 重写 MM 字面量 7→8（P22/P23+做市卖腿），否则 treatment 卖侧与 control 不等价破坏单变量；skeptic pre_ab 会把缺 MM sync 当阻断。

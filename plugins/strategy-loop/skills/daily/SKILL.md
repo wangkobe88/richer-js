@@ -1,7 +1,7 @@
 ---
 name: daily
-description: 每日链上策略研究闭环（Agent Team 2.0）。默认基于最近 10 天（5 个连续 48h 窗口）：由回测执行 / 金狗分析 / 已有 pointType 全因子分析 / 误伤放宽 / 卖侧 / 新类型设计 / 宏观归因 / 实验 Case 分析 / 链上怀疑者 / 团队 Lead 等 subagent 协同完成五窗基线 → 健康检查与金狗漏买 → 链上怀疑者审查 → 提案 + 分支代码包（待审批不 push）→ 五窗 A/B → 落定或否决；同时承接 Boss 提出的任意需求与「实验 Case 分析与解决」任务（对实验 Case 深挖问题 → 区分必须支付的成本 → 因子体系能力评估/必要时发起新因子创建 → 提案 → 实验验证 → 落地）；支持 propose / interactive / auto 模式。当用户要求“每日策略闭环 / daily strategy loop / 每天启动一次策略流程 / strategy-loop daily / 承接 Boss 需求 / 分析实验 Case / 实验 Case 分析与解决 / 发起新因子创建”时使用。
-argument-hint: "[--mode propose|interactive|auto] [--entry both|backtest|golden-dog] [--anchor ISO|now] [--run-id ID] [--resume] [--template <expId>] [--baseline-ids <w0,w1,w2,w3,w4>] [--dry-run] [--with-sell] [--with-regime] [--request <Boss需求文本>] [--request-file <path>] [--task regular|experiment_case_analysis|both] [--case-url <signals页URL>] [--case <expId>:<token>]"
+description: 每日链上策略研究闭环（Agent Team 2.0）。默认基于最近 10 天（5 个连续 48h 窗口）：由回测执行 / 金狗分析 / 已有 pointType 全因子分析 / 误伤放宽 / 卖侧 / 新类型设计 / 宏观归因 / 实验 Case 分析 / 链上怀疑者 / 团队 Lead 等 subagent 协同完成五窗基线 → 健康检查与金狗漏买 → 链上怀疑者审查 → 提案 + 分支代码包（待审批不 push）→ 五窗 A/B → 落定或否决；同时承接 Boss 提出的任意需求与「实验 Case 分析与解决」任务（对实验 Case 深挖问题 → 区分必须支付的成本 → 因子体系能力评估/必要时发起新因子创建 → 提案 → 实验验证 → 落地）；支持 propose / interactive / auto 模式。当用户要求“每日策略闭环 / daily strategy loop / 每天启动一次策略流程 / strategy-loop daily / 承接 Boss 需求 / 分析实验 Case / 实验 Case 分析与解决 / 发起新因子创建 / 实盘监督 / 监督实盘损失票”时使用。
+argument-hint: "[--mode propose|interactive|auto] [--entry both|backtest|golden-dog] [--anchor ISO|now] [--run-id ID] [--resume] [--template <expId>] [--baseline-ids <w0,w1,w2,w3,w4>] [--dry-run] [--with-sell] [--with-regime] [--request <Boss需求文本>] [--request-file <path>] [--task regular|experiment_case_analysis|live_supervision|both] [--case-url <signals页URL>] [--case <expId>:<token>] [--live-exp <expId>]"
 ---
 
 # 每日链上策略研究闭环（daily · Agent Team 2.0）
@@ -22,7 +22,7 @@ argument-hint: "[--mode propose|interactive|auto] [--entry both|backtest|golden-
 
 ## 0. 解析参数与模式
 
-参数：`--mode propose|interactive|auto`（缺省 `interactive`）、`--entry both|backtest|golden-dog`（缺省 `both`）、`--anchor <ISO|now>`、`--run-id <id>`、`--resume`、`--template <expId>`、`--baseline-ids <w0,w1,w2,w3,w4>`、`--dry-run`、`--with-sell`（强制派发卖侧分析）、`--with-regime`（强制派发宏观归因）、`--request "<Boss 需求文本>"` / `--request-file <path>`（承接 Boss 提出的任意需求，由 `loop-lead` 理解/拆解/分工/协调/验收；可与常规闭环叠加或单独运行，见 §0.3）、`--task regular|experiment_case_analysis|both`（任务类型；缺省 `regular`，给 `--case-url`/`--case` 时自动进入 `experiment_case_analysis` 或 `both`）、`--case-url <URL>`（可重复；signals 页 URL 如 `http://localhost:3010/experiment/<expId>/signals#token=<addr>`）、`--case <expId>:<token>`（可重复）。**「实验 Case 分析与解决」任务**见 §0.1f。
+参数：`--mode propose|interactive|auto`（缺省 `interactive`）、`--entry both|backtest|golden-dog`（缺省 `both`）、`--anchor <ISO|now>`、`--run-id <id>`、`--resume`、`--template <expId>`、`--baseline-ids <w0,w1,w2,w3,w4>`、`--dry-run`、`--with-sell`（强制派发卖侧分析）、`--with-regime`（强制派发宏观归因）、`--request "<Boss 需求文本>"` / `--request-file <path>`（承接 Boss 提出的任意需求，由 `loop-lead` 理解/拆解/分工/协调/验收；可与常规闭环叠加或单独运行，见 §0.3）、`--task regular|experiment_case_analysis|live_supervision|both`（任务类型；缺省 `regular`，给 `--case-url`/`--case` 时自动进入 `experiment_case_analysis` 或 `both`；`live_supervision`=实盘监督与损失票闭环，见 §0.1g，可配 `--live-exp <expId>` 显式指定监督对象）、`--case-url <URL>`（可重复；signals 页 URL 如 `http://localhost:3010/experiment/<expId>/signals#token=<addr>`）、`--case <expId>:<token>`（可重复）。**「实验 Case 分析与解决」任务**见 §0.1f；**「实盘监督与损失票闭环」**见 §0.1g。
 
 - `--entry both`（缺省）：五窗基线 + pointType 健康检查（弱类型进入因子过滤分析）+ 近期金狗漏买扫描。
 - `--entry backtest`：只做基线 + pointType 健康检查 / 因子过滤分析。
@@ -45,7 +45,8 @@ argument-hint: "[--mode propose|interactive|auto] [--entry both|backtest|golden-
 | `loop-market-regime-analyst` | 条件触发（异常窗/多窗负/`--with-regime`） | `findings/market-regime.json` |
 | `loop-onchain-skeptic` | **强制闸门**：候选进实现前（pre_ab）、A/B 后落定前（post_ab） | `skeptic/<proposalId>.json` |
 | `loop-lead` | **团队 Lead**：全程监控进展 / 唤起与协调 Agent / 每阶段扫描 + 收尾汇报归档 | `lead/status.json`、`lead/brief.md`、`report.md`、`improvement-points.md`、`proposals/<id>.md`、backlog 与 playbook 经验增量 |
-| `loop-case-analyst` | **实验 Case 分析与解决任务**：`--case-url`/`--case` 指定或 Lead 指派的可疑 Case（按需） | `cases/case-<token>.inspect.json`、`findings/case-<token>.json`、`findings/case-analysis.json`、`findings/case-analysis.md` |
+| `loop-case-analyst` | **实验 Case 分析与解决任务**：`--case-url`/`--case` 指定、实盘监督损失票（`loss_case_alert`）或 Lead 指派的可疑 Case（按需）；收到实盘损失票须完成端到端闭环 | `cases/case-<token>.inspect.json`、`findings/case-<token>.json`、`findings/case-analysis.json`、`findings/case-analysis.md` |
+| `loop-live-supervisor` | **实盘监督与损失票闭环（持续运行）**：周期性只读拉取当前 live 实验 trades → FIFO 回合归因检出已平仓损失票 → 立即发 `loss_case_alert` 通知 `loop-case-analyst` + `loop-lead` → 跟踪 Case 闭环至 Boss 决策 | `supervisor/state.json`、`supervisor/latest.json`、`supervisor/cases/<caseKey>.json`、`supervisor/events.jsonl` |
 | `loop-live-ops` | 按需（实盘监控/经批准处置） | `live-ops/<ts>.json` |
 
 **近窗核心优先（2026-12-21 用户强调，全程生效）**：近期窗口 `w0/w1`（w0 最高优先，配置 `team.recentWindows`）的胜率、收益率（ROI）与交易次数是迭代任务的核心主目标；全窗合计与 `w2~w4` 远窗只作稳健性背景。**允许为了近窗效果提升而一定程度折损远窗**（远窗回落作风险披露，不单独一票否决），但不得用远窗/全窗收益掩盖近窗退化或交易次数萎缩：
@@ -53,6 +54,7 @@ argument-hint: "[--mode propose|interactive|auto] [--entry both|backtest|golden-
 - 审查：skeptic 发现 w0/w1 退化标 `recent_window_regression` → 不得 `approve_for_ab` / `approve_land`（除非用户裁定并留痕）。
 - A/B 与决策：`ab.json` 的 `recent` 段为主表头；`autoDecision` 近窗主护栏 `minRecentDeltaRoiPt=1` / `minRecentWindowsImproved=2` / `maxRecentWindowRoiDropPt=1.5`；近窗强可远窗弱，远窗“不要太差”护栏 `maxFarWindowRoiDropPt=6`（单远窗最大回落）/ `minFarWindowAvgDeltaRoiPt=-4`（远窗平均 ΔROI），超线才 reject。
 - 汇报：先列 w0/w1 再列总体与旧窗；近期整体负/异常时先做 market-regime 归因再下策略结论。
+- **不做 OOS（2026-12-22 用户裁定，最高优先级）**：不做 OOS / 样本外 / 非重叠外窗验证——近窗（w0/w1）是迭代的最好素材，远窗本来就不是优化目标。skeptic、Lead、executor/runner 与报告不得要求、等待或把 OOS 作为审核/落定/验收门槛；防过拟合靠机制先行、预注册判据与停止规则、近窗主判据、稳健性披露（ex-tail/胜率/touch/止损/top5/阈值空档/广池方向）与如实披露 in-sample 选择偏倚及多重检验风险。
 
 ### 0.1b Agent 间交互与自治 A/B 循环（v0.2.13，2026-12-20 用户要求：Agent 自己开启 A/B → 汇总给 Lead → 持续迭代到最终结论）
 
@@ -121,6 +123,17 @@ argument-hint: "[--mode propose|interactive|auto] [--entry both|backtest|golden-
 - **两项必答问题（v0.2.23，2026-12-22 用户要求；每个 Case 必答）**：① `participationAssessment`——**是否应该参与本代币的交易**：判代币性质 `tokenNature`（`liquidity_provided` 有人提供流动性/坐庄做市｜`organic` 用户自然形成｜`hybrid` 二者结合｜`unclear`）；提供流动性型/hybrid 资金方再判 `providerProfile{capitalStrength 资金实力, pumpIntent 进一步拉盘意向, cheatingFlavor 作弊味道}`；策略偏好**倾向参与热门、强庄的代币，避免砸盘、冷门的代币**（`heat: hot|warm|cold` + `preferenceFit`）；给明确 `verdict: participate|avoid|conditional` + `evidence[]`/`counterEvidence[]`/`why` + 对照实验实际（`experimentAction{judgment: right_buy|wrong_buy|missed_buy|right_skip}`）。② `pricePointAssessment`——**是否有更好的买入点位与卖出点位**：仅 `applicable=true`（应参与）时；`betterEntry` 当前买点 + 事后参照 `observedBetter`（**仅衡量改善空间，严禁当规则/条件**）+ `rules[]`（**基于什么规则能买得更便宜**：ruleStatement/可观测条件/火帧可得/现有因子键/估计便宜幅度/verdict/误伤反证）；`betterExit` 当前卖点/卖腿与卖后走势 + 事后参照 + `rules[]`（**基于什么规则能卖得更高**：延后持有/卖腿阈值/确认窗/回撤锁利/尖刺落袋/分卡/过滤门豁免/外盘 trailing 等，附回吐与误伤反证）；两方向 verdict=`better_rule_found|no_rule|needs_more_evidence|must_pay_cost|not_applicable`。规则必须事前可算、fire/卖出时刻可得（不得用买后/卖后信息或观察键）；需新因子走 `factorCapabilityAssessments[]`→`new_factor_code`；改进统一进 `improvementIdeas[]`/`candidates[]` 走既有链路。
 - **候选与迭代**：候选遵守门控简单原则（单因子单阈值原子门优先 / 最多同机制证据门 2 条件 / 禁多条件 OR 复合臂 / 拆独立显式激活臂）；`source:'case_analysis'`、`track:'experiment_case_analysis'`、`subflow:'case_analysis'`；`loop-case-analyst` 写 `findings/case-<token>.json`（含 `factorCapabilityAssessments[]`）+ `findings/case-analysis.json/.md`（含 `newFactorRequests[]`）并向 `loop-lead` 发 `proposal_ready`/`status` 发起迭代 → Lead 建提案 → `loop-onchain-skeptic` pre_ab（审是否个案过拟合/系统性证据/必须支付成本误判）→ `ab-plan` → `loop-ab-executor` 隔离实现+单测 → `loop-backtest-runner` 五窗 A/B → post_ab → 落定（实盘上线由 Boss 决策）。每个 Case 的必须支付成本判定/无候选结论/候选 A/B 结果均入 `improvement-points.json/.md`，不得停在分析报告。
 - **配置**：`team.taskTypes.experimentCaseAnalysis`、`team.optionalAgents.caseAnalyst`。
+
+### 0.1g 实盘监督与损失票闭环（`taskType=live_supervision`，v0.2.24，2026-12-22 用户要求）
+
+**任务定义**：给 Agent Team 增加**当前实盘实验的监督员**（`loop-live-supervisor`）。构建后持续运行、每隔一段时间获取实盘交易数据；一旦发现损失票立即通知 `loop-case-analyst`（或 `loop-lead`）分析；`loop-case-analyst` 收到 Case 后完成「找到问题 → 解决问题」的过程闭环（明显问题推动系统修改，一般是立门，跑 A/B，得到最终解决方案）；最后由 `loop-lead` 告知 Boss，进行下一步决策。完整流程 `docs/agent-playbooks/flow-live-supervision.md`。
+
+- **持续监督脚本**：`node plugins/strategy-loop/scripts/live-supervisor.cjs --loop --interval-sec 300 --run-dir strategy-loop-runs/live-supervision-<expId8>`（只读；`--once` 单次；`--dry-run` 预演；自动发现唯一 `trading_mode='live'` 且 `status in ('running','initializing')` 的实验，`--exp <id>` 可显式指定；多个 running live 报错不误报）。本地可做单次小结果读取并常驻 `nohup ... &`，182 用 `setsid nohup ... < /dev/null &`。
+- **损失票口径**：只取成功成交（`trade_status='success'`）→ 按 `token_address` FIFO 回合归因（对齐 `ExperimentStatsService.calculateTokenPnL`；买 `input_amount`=BNB / `output_amount`=token，卖反之）→ **已平仓（closed）且 `pnlBnb < 0`** 的回合 = 损失票（未计 gas；未平仓浮亏不算）。阈值 `--loss-min-bnb` / `--loss-min-pct`（缺省 0=任何已平仓亏损都报）。`caseKey=loss-<exp8>-<token10>-<buyTradeId8>` 去重（`supervisor/state.json`）。
+- **立即通知**：脚本检出即写 `<RUN_DIR>/supervisor/cases/<caseKey>.json`（含 `caseRef.sourceUrl`/`loss`/`round`/`tokenSummary`/`requiredFlow`），并通过 team-bus 发 `loss_case_alert`（priority=high，确定性消息 id 防重复）给 **`loop-case-analyst` 与 `loop-lead`**；监督员 agent 同会话再补原生 `SendMessage`，并把 case `lifecycle` 追加 `notified`。
+- **Case 分析闭环（必做，不得停在分析报告）**：`loop-case-analyst` 收到 `loss_case_alert` 后：182 只读 `case-inspect.cjs --exp <expId> --token <token>` 深挖 → 两项必答问题（`participationAssessment`/`pricePointAssessment`）+ `factorCapabilityAssessments[]` → 区分**必须支付成本**（`noChangeReasons[]` 不改）vs **普遍/显著问题**（近窗 w0/w1 优先+全池同类+机制可解释+火帧可得+误伤反证）→ 系统性成立产出候选（通常原子门臂，遵守门控简单原则）并 `proposal_ready` 推动 Lead 建提案 → Lead 驱动 `skeptic pre_ab → ab-plan.cjs → loop-ab-executor 隔离实现+单测 → loop-backtest-runner 五窗 A/B → post_ab` → 最终解决方案（落定建议/不落/必须支付成本证据）；Case 分析者须配合 `rework_request`/`question` 直至 Case 关闭。
+- **Lead 汇报 Boss**：`loop-lead` 负责协调并跟踪 Case 到最终方案，更新 `supervisor/cases/<caseKey>.json` 的 `status`/`lifecycle` 与 `lead/status.json`，写 `report.md`/`issue/boss-acceptance`（如适用），并用 `escalation`/`final_conclusion` 向 Boss 汇报最终方案与待决策项；**最终是否落定/上线实盘由 Boss 决策**（不自动部署/重启实盘）。停留在 `notified`/`analyzing`/候选未进 A/B/A/B 完成未汇报的 Case 由监督员催办。
+- **Agent 定义**：`agents/loop-live-supervisor.md` + `docs/agent-playbooks/loop-live-supervisor.md`；消息类型 `loss_case_alert`（`team.communication.messageTypes`）；配置 `team.liveSupervisor`、`team.taskTypes.liveSupervision`、`team.optionalAgents.liveSupervisor`。
 
 ### 0.2 Lead 与迭代目标（2026-12-20 用户裁定，Lead 必须深刻理解）
 
@@ -205,7 +218,8 @@ node "${CLAUDE_PLUGIN_ROOT}/scripts/run-state.cjs" init --run-id <runId> --mode 
   - `loop-sell-analyst`：`--with-sell` / 配置开启 / 用户点名 / 报告显示卖飞卖错显著时。
   - `loop-market-regime-analyst`：出现异常窗、多窗为负、或 `--with-regime`；只做归因与可比性提醒，不产策略候选。
   - `loop-pointtype-designer`：仅当 golden-dog findings 或全局分析给出满足方法论 §3.1 立项门槛的候选形态；否则不派发。
-  - **`loop-case-analyst`（实验 Case 分析与解决任务）**：存在 `--case-url`/`--case`、`--task experiment_case_analysis|both`、Boss 需求提到实验 Case，或 Lead 在分析中发现需要深挖的具体 Case 时派发；可与其他分析并行，产物 `cases/case-<token>.inspect.json` + `findings/case-<token>.json` + `findings/case-analysis.json/.md`；候选与其它 track 一起汇入 skeptic → ab-plan → 五窗 A/B。
+  - **`loop-case-analyst`（实验 Case 分析与解决任务）**：存在 `--case-url`/`--case`、`--task experiment_case_analysis|both`、`loss_case_alert`（实盘损失票）或 Boss 需求提到实验 Case，或 Lead 在分析中发现需要深挖的具体 Case 时派发；可与其他分析并行，产物 `cases/case-<token>.inspect.json` + `findings/case-<token>.json` + `findings/case-analysis.json/.md`；候选与其它 track 一起汇入 skeptic → ab-plan → 五窗 A/B。
+  - **`loop-live-supervisor`（实盘监督与损失票闭环）**：`--task live_supervision` / `--live-exp <expId>` / Boss 要求监督实盘时启动；持续轮询脚本 `live-supervisor.cjs --loop` 自动发现当前 live 实验，发现损失票发 `loss_case_alert` 给 `loop-case-analyst` + `loop-lead`，并按 supervisor/cases/<caseKey>.json 的 `lifecycle` 跟踪/催办至 Case 关闭。
 
 候选合并（主会话）：
 1. 去重、确认非已否证（查交易台账「已否证/撤回/别重提/不落」与 `docs/strategy-loop-backlog.md`）；**按近期窗口优先排序**（近期弱类型与近期窗口改善候选优先，近期窗口退化候选降级或排除）。
@@ -275,6 +289,7 @@ node "${CLAUDE_PLUGIN_ROOT}/scripts/run-state.cjs" init --run-id <runId> --mode 
 8b. **下一阶段交易策略**（`next-strategy.md`）：逐 pointType 不激活/半额/全额判定 + 各窗数据依据 + `config.pointTypes.active`/`cardQuota` 配置片段 + 预计组合 ROI/胜率/成本（标注为基线按额度线性投影，实际以引擎 A/B 为准）。
 9. **Boss 需求验收**（如有 `--request`）：需求复述/拆解任务/责任人/交付证据/逐条验收结果/未决或待用户裁定项（`lead/boss-acceptance.md` 摘要）。
 9b. **实验 Case 分析与解决专节**（如有 case 任务）：逐 Case 列实验+地址+问题类、时间线（买入记录/前期 ticks/1m/5m K 线要点）、根因层级、是否「必须支付的成本」（理由+不改）、系统性证据（同类样本数/占比/近窗窗口）、**因子体系能力评估（现有键覆盖/缺失语义）与新因子规格及发起记录**、候选（机制/因子含义/改法/门控形状）、skeptic 裁决、A/B 逐窗与近期结果、最终结论（落定/否决/观察/必须支付成本不改/新因子待 Boss 裁定）。
+9c. **实盘监督与损失票闭环专节**（如有 live_supervision / loss_case_alert）：当前实盘实验 id/版本、轮询覆盖时段与 trade/round 统计；逐损失票 Case 列 symbol/token/expId、买入卖出时间与成本/实收/盈亏 BNB+ROI%、caseKey/case 文件、分析结论（是否应参与/更优买卖点/因子能力评估/必须支付成本 vs 系统性）、候选与改法（门/阈值）、skeptic 裁决、五窗 A/B 逐窗与近期结果、**最终解决方案与给 Boss 的下一步决策项**（落定/不落/必须支付成本/上线实盘待 Boss 裁定）；监督生命周期（notified→analyzing→proposal→AB→boss_reported→closed）与未关闭项。
 10. 失败与中止：停止在哪一步、原因、已写入的状态（便于 `--resume`）。
 
 完成后把 state 更新到终态，向用户简洁汇报核心表与决策结果（先 ROI/胜率，BNB 括注）。
@@ -288,5 +303,6 @@ node "${CLAUDE_PLUGIN_ROOT}/scripts/run-state.cjs" init --run-id <runId> --mode 
 - 不得为单个 Case 的偶然现象直接改策略/加门：实验 Case 分析必须先区分「必须支付的成本」与普遍/显著问题，系统性证据 + 机制可解释 + 火帧可得 + 误伤反证齐备才立项，并经 skeptic + 全局五窗 A/B 验证。
 - 不得删除有数据的实验行；不得删除 / 修改 wss_price_ticks 历史。
 - 不得在测试阶段或未授权配置下操作实盘 / 重启实盘；`loop-live-ops` 只能只读监控，处置动作须用户明确批准。
+- 实盘监督只读：`live-supervisor.cjs` / `loop-live-supervisor` 不写库、不改代码/配置/策略包/台账/实验行、不操作实盘、不执行 git 写；不得把未平仓浮亏或失败成交冒充损失票；全部损失票 Case 不得停在分析报告——系统性须走完 skeptic+五窗 A/B+post_ab，必须支付成本须留证据与 `noChangeReasons[]`，最终由 Lead 汇报 Boss 决策。
 - 不得在 auto 模式下绕开 `decide.cjs` 的 `reject` / `hold_for_user` 自己拍板落定。
 - 仅 `loop-ab-executor` 可在隔离提案 worktree/分支 `loop/<runId>/<proposalId>` 执行 git 写（add/commit/push 提案分支）；不得让任何 agent 改 main/合并/推 main/部署主包/操作实盘；不得在 skeptic 未 `approve_for_ab` 时进入实现、未 `approve_land` 时落定（用户显式 override 除外并留痕）；用户/Boss 批准前不得合并 main 或部署。

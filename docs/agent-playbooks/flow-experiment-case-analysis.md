@@ -18,7 +18,8 @@ Agent Team 的任务类型之一：**通过分析实验中的具体 Case 得到�
 
 1. **用户 / Boss 给定 Case**：`/strategy-loop:daily --case-url '<signals页URL>'`（可多个）或 `--case <expId>:<token>` 或 `--request "<case 描述>"`；URL 形如 `http://localhost:3010/experiment/<expId>/signals#token=<addr>`（也支持 `?token=`）。
 2. **Lead 在常规闭环中发现可疑 Case**（如某回合形态异常、亏损集中、信号与预期不符）：`task_assign` 给 `loop-case-analyst`。
-3. 可作为独立任务运行（不需要常规五窗基线），也可与常规 Track A/B 并行并在同一轮 `<RUN_DIR>` 合并走 A/B 与落定。
+3. **实盘监督损失票（v0.2.24）**：`loop-live-supervisor` 持续监督当前 live 实验（`live-supervisor.cjs --loop`），检出已平仓损失票即发 `loss_case_alert`（并抄送 `loop-lead`）→ `loop-case-analyst` 按本流程完成端到端闭环（见下节第 7 步）。
+4. 可作为独立任务运行（不需要常规五窗基线），也可与常规 Track A/B 并行并在同一轮 `<RUN_DIR>` 合并走 A/B 与落定。
 
 ## 流程步骤
 
@@ -61,6 +62,12 @@ Agent Team 的任务类型之一：**通过分析实验中的具体 Case 得到�
 2. `ab-plan.cjs` 规划（与其它提案共享对照/可跨互斥 pointType 按规则合并 combo）→ `loop-ab-executor` 隔离分支实现 + 零 DB 零网络单测 + 推提案分支 → `loop-backtest-runner` 全局五窗 A/B（完整性三条全 0、近窗 w0/w1 主表头）。
 3. `loop-onchain-skeptic` `post_ab` → 数据支持则推进落定（Boss 决策上线实盘；主会话执行合并/部署/实盘）。
 4. 每个 Case 的必须支付成本判定、无候选结论、因子能力评估与 `newFactorRequests`、候选 A/B 结果都写入 `improvement-points.json/.md`，不得停在一份分析报告；`new_factor_code` 即使 A/B 通过也按 `autoDecision.allowNewFactorCode=false` 交 Boss 裁定激活/上线，不自动落定。
+
+### 6a. 实盘损失票（`loss_case_alert`）端到端闭环（v0.2.24）
+
+- 输入：`loop-live-supervisor` 的 `loss_case_alert`（`expId/token/symbol/caseKey/caseFile/loss{pnlBnb,roiPct,...}`，case packet `<supervisorRunDir>/supervisor/cases/<caseKey>.json`，含 `caseRef.sourceUrl` 与 `requiredFlow`）。
+- `loop-case-analyst`：按本流程第 2~4 步完成分析 → 两项必答 → 因子能力评估 → 必须支付成本 vs 系统性 → 系统性成立产出候选（一般为立门/原子门臂）并 `proposal_ready`；**闭环责任不止于报告**：必须推动/配合 Lead 走完 skeptic pre_ab → ab-plan → executor 实现+单测 → 五窗 A/B → post_ab → 最终解决方案；必须支付成本/A/B 否决也须给明确最终结论与证据。
+- `loop-lead`：跟踪 case 生命周期至关闭（`supervisor/cases/<caseKey>.json` 的 `status`/`lifecycle`、`lead/status.json`），写 `report.md`/`boss-acceptance.md`，并 `escalation`/`final_conclusion` 向 Boss 汇报最终方案与待决策项；**上线实盘/落定由 Boss 决策**。完整监督流程见 `flow-live-supervision.md`。
 
 ### 6. 报告专节（Lead）
 `report.md` 必须新增「实验 Case 分析与解决」专节：逐 Case 的地址/实验/问题类、时间线与根因层级、**两项必答问题结论（是否应该参与：代币性质/资金实力·拉盘意向 vs 作弊味道/偏好对齐/verdict；更优买点与卖点：基于什么事前规则能更便宜/更高及 verdict）**、是否必须支付成本、系统性证据（同类样本数/占比/窗口）、**因子体系能力评估（现有键是否覆盖/缺什么语义）与新因子规格/发起记录**、候选（机制/因子含义/改法/门控形状）、skeptic 裁决、A/B 逐窗与近期结果、最终结论（落定/否决/观察/必须支付成本不改/新因子待 Boss 裁定）。

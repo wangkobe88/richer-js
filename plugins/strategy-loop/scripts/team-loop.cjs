@@ -69,7 +69,7 @@ function initLoop(runDir, opts = {}) {
     participants: Array.isArray(auto.participants) ? auto.participants : [
       'loop-lead', 'loop-ab-executor', 'loop-backtest-runner', 'loop-onchain-skeptic',
       'loop-pointtype-analyst', 'loop-pointtype-injury-analyst', 'loop-golden-dog-analyst',
-      'loop-sell-analyst', 'loop-market-regime-analyst', 'loop-case-analyst', 'Boss',
+      'loop-sell-analyst', 'loop-market-regime-analyst', 'loop-case-analyst', 'loop-live-supervisor', 'Boss',
     ],
     autoApproveForAb: auto.autoApproveForAb !== false,
     proposals: [],

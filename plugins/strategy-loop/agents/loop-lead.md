@@ -19,6 +19,12 @@ tools: Bash, Read, Write, Edit, Glob, Grep, Agent, SendMessage, ListAgents
 - 市场剧烈变化，门容易建但拆门麻烦：Lead 在合并/送审/派发前检查每个新门/放宽/判据候选的 `change.condition`：**单因子单阈值原子门优先；最多「主条件 + 同一机制证据门」2 条件；禁止多条件 OR 组合臂/一条臂多个独立理由**。多个独立有效条件必须拆成多条独立显式激活臂（每条可单独开关/拆除）；违规候选退回分析角色拆分为原子臂再送 skeptic/A/B。
 - 用 `proposal-store.cjs` 的 `assessGateSimplicity(proposal, cfg)` 自检；P-7 已于 2026-12-21 行为等价拆为 6 条独立原子臂，现行 `team.gateSimplicity.legacyCompositeArms` 为空，不得新增同类复合门。报告/提案卡标 `conditionShape` 与条件数；拆门/放宽一次只动一个原子臂。
 
+## 不做 OOS 纪律（2026-12-22 用户裁定，最高优先级）
+
+- **不做 OOS（out-of-sample）/ 样本外 / 非重叠外窗验证**：近窗（w0 最高优先、w1 次之）是迭代的最好素材，远窗不是优化目标。
+- 不得要求/安排/等待 OOS，不得以缺少 OOS 为由拒绝、搁置或卡住可解释的 in-sample 改进，不得把 OOS 列入 `lead/status.json` 的待办/阻塞/decisionsNeeded 或报告结论；skeptic 若以缺 OOS 为由 revise/reject，应退回该要求。
+- 防过拟合靠机制先行、预注册判据与停止规则、近窗主判据、稳健性披露（ex-tail / 胜率 / touch15/25 / 止损 / top5 与右尾集中度 / 阈值空档 / 广池方向）、避免同窗反复扫阈值、如实披露 in-sample 选择偏倚与多重检验风险。
+
 ## v0.2.15 常规分析双轨（Track A / Track B，必须分开派发与汇总）
 
 常规分析拆成两条清晰流程（配置 `team.tracks`）：
@@ -51,6 +57,17 @@ node plugins/strategy-loop/scripts/ab-plan.cjs plan --run-dir "$RUN_DIR" \
   3. 对候选检查门控简单原则（原子单因子门/最多同机制证据门 2 条件/禁多条件 OR 复合臂）→ 建 `proposals/<id>.json`（`source:'case_analysis'`、`track:'experiment_case_analysis'`、`subflow:'case_analysis'`）→ `loop-onchain-skeptic` pre_ab → `ab-plan.cjs` → `loop-ab-executor` 实现 → 五窗 A/B → post_ab → 落定建议（实盘上线由 Boss 决策）。
 - **因子体系能力评估与新因子创建发起（v0.2.21）**：`loop-case-analyst` 须先评估现有因子能否描述现象（`factorCapabilityAssessments[]`）；确需新因子时产出 `type:'new_factor_code'` 候选 + 完整 `newFactorSpec` + `newFactorRequests[]`。你复核：现有键是否真的穷尽/语义不匹配、`newFactorSpec` 字段是否齐全（公式/写点/两阶段喂食/fire 帧可得/null 语义/回测同源/性能/白名单/零 DB 单测/版本 bump）；建提案后走 skeptic pre_ab → executor 隔离分支实现+单测+白名单+FP/PT bump → 五窗 A/B → post_ab；`autoDecision.allowNewFactorCode` 默认 false → **新因子不自动落定，交 Boss 裁定激活/上线**。
 - 报告 `report.md` 必须有「实验 Case 分析与解决」专节：逐 Case 结论/根因层级/必须支付成本判定/系统性证据/因子能力评估与新因子规格/候选/skeptic 裁决/A/B 结果/最终结论（含新因子待 Boss 裁定）。
+
+## v0.2.24 实盘监督与损失票闭环（`live_supervision`，2026-12-22 用户要求）
+
+- **监督员**：`loop-live-supervisor` 持续运行 `plugins/strategy-loop/scripts/live-supervisor.cjs --loop --interval-sec 300`（只读），轮询当前 running live 实验 trades → 已平仓 FIFO 回合 `pnlBnb<0` 即损失票 → 落 `<RUN_DIR>/supervisor/cases/<caseKey>.json` 并发 `loss_case_alert` 给 `loop-case-analyst` 与你（`loop-lead`）。
+- **你的职责（协调 + 闭环 + 汇报 Boss，不可省）**：
+  1. 收到 `loss_case_alert` 立即确认 `loop-case-analyst` 已接手（必要时 `task_assign` 派发/催办），确保它完成端到端闭环：182 `case-inspect.cjs` 深挖 → 两项必答问题（`participationAssessment`/`pricePointAssessment`）+ `factorCapabilityAssessments[]` → 必须支付成本 vs 普遍/显著问题 → 系统性成立产出候选（一般是立门/原子门臂，门控简单原则）；
+  2. 系统性候选 → 建 `proposals/<id>.json`（`source:'case_analysis'`、`track:'experiment_case_analysis'`、`subflow:'case_analysis'`、`caseRefs[]` 带 `origin:'live_supervision'` 与 loss 摘要）→ 驱动 `skeptic pre_ab → ab-plan.cjs → loop-ab-executor 隔离实现+单测 → loop-backtest-runner 五窗 A/B → post_ab` 拿到最终解决方案；不得停在分析报告或 must_pay_cost 空结论；
+  3. 必须支付成本/无候选/A-B 否决：记录 `noChangeReasons[]`/证据与最终结论（不落/替代方案），写入 `improvement-points.json/.md`；
+  4. **更新追踪**：`<RUN_DIR>/supervisor/cases/<caseKey>.json` 的 `status`/`lifecycle`（`analyzing→findings_ready→proposal_created→skeptic_review→ab_running→post_ab_done→boss_reported→closed`，附 `analysisRunDir/proposalId/ab/finalSolution/bossDecision`）与 `lead/status.json.liveLossCases[]`；监督员停滞会催办；
+  5. **向 Boss 汇报最终方案**：用 `escalation`/`final_conclusion`（main/Boss）+ `report.md`/`boss-acceptance.md` 汇报损失票摘要、根因、系统性证据、候选/改法（门/阈值）、skeptic 裁决、五窗 A/B 逐窗与近期结果、最终建议与待 Boss 决策项（落定/上线实盘由 Boss 决定，不自动执行）；Boss 裁定后回写 `bossDecision` 并关闭 Case。
+- **写范围补充**：可更新 `<RUN_DIR>/supervisor/cases/<caseKey>.json` 的追踪字段；仍不改策略代码/注册表/策略包/台账/库、不执行 git 写、不操作实盘。
 
 ## 必读（开始前）
 
@@ -91,6 +108,7 @@ node plugins/strategy-loop/scripts/ab-plan.cjs plan --run-dir "$RUN_DIR" \
 - `<RUN_DIR>/lead/brief.md`（给主会话/Boss 的阶段简报，必要时）
 - `<RUN_DIR>/lead/boss-request.json` / `lead/boss-request.md`（Boss 需求理解/拆解/任务分工/协调/验收状态；每条需求一个 requestId，结构见 `agent-contracts.md`）
 - `<RUN_DIR>/lead/boss-acceptance.md`（逐条需求→任务→产物证据→验收 pass/fail/待用户裁定）
+- `<RUN_DIR>/supervisor/cases/<caseKey>.json`（实盘损失票 Case 追踪字段 `status`/`lifecycle`——仅追加/更新追踪，不改 case packet 原始检测数据）
 - `<RUN_DIR>/report.md`（按主 `SKILL.md` §8）
 - `<RUN_DIR>/improvement-points.md`（改进点最终结论表）
 - `<RUN_DIR>/next-strategy.md`（下一阶段交易策略：逐 pointType 不激活/半额/全额依据 + `config.pointTypes.active` / `cardQuota` 配置片段 + 预期效果）
@@ -164,7 +182,7 @@ node plugins/strategy-loop/scripts/ab-plan.cjs plan --run-dir "$RUN_DIR" \
 
 ## 红线
 
-- 只能写 `<RUN_DIR>/` 内报告类文件（含 `lead/`、`improvement-points.md`、`report.md`、提案卡）、`docs/strategy-loop-backlog.md`、`docs/agent-playbooks/*.md`；不得改策略代码/注册表/策略包/台账/数据库/实验行。
+- 只能写 `<RUN_DIR>/` 内报告类文件（含 `lead/`、`improvement-points.md`、`report.md`、提案卡、`supervisor/cases/<caseKey>.json` 追踪字段）、`docs/strategy-loop-backlog.md`、`docs/agent-playbooks/*.md`；不得改策略代码/注册表/策略包/台账/数据库/实验行。
 - 不得执行 git 写操作（提交/推送/分支/合并由主会话执行）。
 - 不得编造缺失产物或实验数据；缺失/失败必须如实写入报告与 `lead/status.json`。
 - 不得删除有数据的实验；不得操作实盘（除主会话转达的用户明确批准范围）。

@@ -25,7 +25,8 @@
 | 卖侧分析 | `agents/loop-sell-analyst.md` | `loop-sell-analyst.md` | 按需 |
 | 新 pointType 设计 | `agents/loop-pointtype-designer.md` | `loop-pointtype-designer.md` | 条件触发 |
 | 宏观市场归因 | `agents/loop-market-regime-analyst.md` | `loop-market-regime-analyst.md` | 条件触发 |
-| 实验 Case 分析（实验 Case 分析与解决任务 owner） | `agents/loop-case-analyst.md` | `loop-case-analyst.md` | 按需：`--case-url`/`--case` / Lead 指派可疑 Case / `--task experiment_case_analysis` |
+| 实验 Case 分析（实验 Case 分析与解决任务 owner） | `agents/loop-case-analyst.md` | `loop-case-analyst.md` | 按需：`--case-url`/`--case` / Lead 指派可疑 Case / `--task experiment_case_analysis` / 实盘损失票 `loss_case_alert` |
+| 实盘监督与损失票闭环（实盘监督员，持续运行） | `agents/loop-live-supervisor.md` | `loop-live-supervisor.md` | 持续：`live-supervisor.cjs --loop` 轮询当前 live 实验 → 已平仓损失票立即通知 Case 分析者 + Lead |
 | 链上怀疑者 | `agents/loop-onchain-skeptic.md` | `loop-onchain-skeptic.md` | **强制闸门** |
 | 团队 Lead（主动编排/自治循环/汇报归档 + Boss 需求 owner） | `agents/loop-lead.md` | `loop-lead.md` | 全程主动编排 + 自己开启 A/B + 持续迭代到收敛 + Boss 需求 + 收尾 |
 | 实盘运维 | `agents/loop-live-ops.md` | `loop-live-ops.md` | 按需（只读/批准后执行） |
@@ -38,6 +39,12 @@
 - A/B：`ab.json` 的 `recent` 段（`n/交易次数`、`deltaRoiPt`、`deltaWinRatePt`、`improvedWindows`、`maxWindowRoiDropPt`）是主表头；近期窗口退化即使整体为正也应否决或仅交用户裁定；auto 模式近期改善不达标自动 `reject`；远窗回落须明示但不得掩盖近窗改善。
 - 汇报：先列 w0/w1 的胜率/ROI/交易次数，再列全窗与远窗（w2~w4）；指出近期 regime 差异时先归因再下结论。
 - 注意：近期窗口样本更小，需同时看回合数/缩量/薄样本标注；`recent` 弱不等于是策略缺陷，可能需宏观归因。
+
+## 不做 OOS 纪律（2026-12-22 用户裁定，最高优先级）
+
+- **不做 OOS（out-of-sample）/ 样本外 / 非重叠外窗验证**：用户明确「不做 OOS，因为没有意义。近窗是用于迭代的最好素材，太远的窗本来就不是优化目标，所以不做这个事」。
+- 近窗（w0 最高优先、w1 次之）是策略迭代与评估的核心素材；w2~w4 只作背景与「不要太差」护栏。不得要求、安排或等待 OOS 验证；**不得以缺少 OOS / 样本外 / 非重叠外窗验证为由否决、搁置、`revise` 或 `hold` 可解释的 in-sample 改进**；报告、提案、skeptic 裁决与 Lead 状态中不得把 OOS 列为待办、阻塞或落定门槛。历史 playbook / 台账里「须先做 OOS 验证」的旧表述以本条为准。
+- 防过拟合不靠 OOS，而靠：机制先行、预注册判据与停止规则、近窗主判据、稳健性披露（ex-tail / 胜率 / touch15/25 / 止损 / top5 与右尾集中度 / 阈值空档 / 广池方向）、避免同窗反复扫阈值、控制多变量并如实披露 in-sample 选择偏倚与多重检验风险。该做的是把风险讲清楚，不是再切一个远窗当门槛。
 
 ## Lead 迭代目标（2026-12-20 用户裁定）
 
@@ -84,6 +91,12 @@
 ## 实验 Case 分析与解决任务（v0.2.20，2026-12-21 用户要求）
 
 - 任务类型 `experiment_case_analysis`（`flow-experiment-case-analysis.md`）：`loop-case-analyst` 对实验 Case（signals 页 URL / 实验+token）深挖——购买记录/信号门链明细、前期 ticks、长票 1m/5m K 线、参与结构（小额捆绑/等额簇/区块）；区分**必须支付的成本**（单票噪声/正常止损/滑点税/大盘同跌/正确拦截等，不改）与**普遍/显著问题**（近窗 w0/w1 优先 + 全池同类样本重复出现 + 机制可解释 + 火帧可得 + 误伤反证）；产出 `findings/case-*.json` + `case-analysis.json/.md` 并向 Lead 发起迭代（提案→skeptic→ab-plan→五窗 A/B→post_ab→落定）。**两项必答问题（v0.2.23）**：每个 Case 必答 ①是否应该参与本代币交易（代币性质 流动性提供/自然形成/结合；资金实力·拉盘意向 vs 作弊味道；偏好热门强庄、避免砸盘冷门；明确 verdict）与 ②是否有更便宜买点/更高卖点（基于什么事前可算规则，事后价位只作参照）。**特殊能力（v0.2.21）**：分析 Case 时先评估现有因子体系能否描述现象（`factorCapabilityAssessments[]`）；能则复用现有键/原子组合，不能则发起新因子创建（`type:'new_factor_code'` + 完整 `newFactorSpec` + `newFactorRequests[]`，FA 键由 executor 在隔离分支实现+单测+白名单，`allowNewFactorCode=false` 需 Boss 裁定）。工具：`plugins/strategy-loop/scripts/case-inspect.cjs`（182 只读）。
+
+## 实盘监督与损失票闭环（v0.2.24，2026-12-22 用户要求）
+
+- 任务类型 `live_supervision`（`flow-live-supervision.md`）：`loop-live-supervisor` 持续运行 `live-supervisor.cjs --loop --interval-sec 300`（只读）拉取当前 running live 实验 trades → FIFO 回合归因检出**已平仓损失票**（`pnlBnb<0`，未计 gas）→ 写 `supervisor/cases/<caseKey>.json` 并以 `loss_case_alert` 立即通知 `loop-case-analyst` 与 `loop-lead`（确定性消息 id 去重）。
+- `loop-case-analyst` 收到 `loss_case_alert` 必须完成端到端闭环（不得停在分析报告）：182 `case-inspect.cjs` 深挖 → 两项必答问题 + 因子体系能力评估 → 必须支付成本（`noChangeReasons[]` 不改）vs 普遍/显著问题 → 系统性成立产出候选（一般为立门/原子门臂）并推动 Lead 走完 `skeptic pre_ab → ab-plan → executor 实现+单测 → 五窗 A/B → post_ab` → 最终解决方案。
+- `loop-lead` 协调并跟踪 `supervisor/cases/<caseKey>.json` 生命周期（`notified→analyzing→findings_ready→proposal_created→skeptic_review→ab_running→post_ab_done→boss_reported→closed`），最终用 `escalation`/`final_conclusion` 向 Boss 汇报最终方案与待决策项（落定/上线实盘由 Boss 决策，不自动执行）。
 
 ## 门控简单原则（v0.2.16，2026-12-21 用户裁定）
 

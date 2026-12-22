@@ -34,6 +34,7 @@ const MESSAGE_TYPES = Object.freeze([
   'task_assign', 'status', 'proposal_ready', 'proposal_update', 'review_request', 'review_result',
   'ab_request', 'ab_result', 'implement_request', 'implement_result', 'rework_request',
   'question', 'answer', 'blocker', 'escalation', 'decision', 'final_conclusion', 'converge', 'note',
+  'loss_case_alert',
 ]);
 const PRIORITIES = Object.freeze(['high', 'normal', 'low']);
 const AGENT_RE = /^[A-Za-z0-9_.:-]{1,64}$/;

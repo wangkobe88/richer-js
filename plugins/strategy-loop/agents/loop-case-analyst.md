@@ -31,6 +31,17 @@ tools: Bash, Read, Write, Glob, Grep, SendMessage, ListAgents
 
 **特殊能力（v0.2.21）**：在分析 Case 的过程中，必须搞明白**当前因子体系是否有能力描述 Case 的现象**——能则复用现有 FA 键/臂（或现有键组合的原子门）；不能则进行**新因子的创建发起**（`type:'new_factor_code'` + 完整 `newFactorSpec` → Lead → skeptic → executor 在隔离分支实现+单测 → 五窗 A/B → 落定裁定）。
 
+## 实盘监督损失票（`loss_case_alert`）端到端闭环（v0.2.24）
+
+- **触发**：`loop-live-supervisor` 持续监督当前实盘实验，检出已平仓损失票（FIFO 回合 pnl<0）后发出 `loss_case_alert` 给你（并抄送 `loop-lead`）；payload 含 `expId/token/symbol/caseKey/caseFile/loss{pnlBnb,roiPct,...}`，case packet 在 `<RUN_DIR>/supervisor/cases/<caseKey>.json`。
+- **你的闭环责任**：收到即完成「找到问题 → 解决问题」全过程，不得停在分析报告——
+  1. 182 只读 `plugins/strategy-loop/scripts/case-inspect.cjs --exp <expId> --token <token> --out <你的 RUN_DIR>/cases/case-<token>.inspect.json` 深挖（signals 全量门链/因子值、trades、前期 ticks、1m/5m K 线、参与结构、信号前后 MFE/MAE）；实盘票可能无 `token_profiles` 行（`dataWarnings` 正常提示，不编造分类）。
+  2. 必答两项问题（`participationAssessment` / `pricePointAssessment`）+ `factorCapabilityAssessments[]`（先穷尽现有 FA 键，能复用/原子组合不造新因子；缺语义才 `new_factor_code` + 完整 `newFactorSpec`）。
+  3. 区分**必须支付成本**（单票噪声/正常止损/滑点税/大盘同跌/正确拦截等 → `noChangeReasons[]`，不改）与**普遍/显著问题**（近窗 w0/w1 优先 + 全池同类样本重复 + 机制可解释 + 火帧可得 + 误伤反证）。
+  4. 系统性成立 → 产出候选（一般是**立门**：优先现有 FA 键 + policy 显式激活的原子单因子单阈值门臂，遵守门控简单原则；卖侧/判据亦然）→ `proposal_ready` 推动 `loop-lead` 建提案（`source:'case_analysis'`、`track:'experiment_case_analysis'`、`subflow:'case_analysis'`、`caseRefs[]` 带 `origin:'live_supervision'` 与 loss 摘要）→ 推动/配合走完 `skeptic pre_ab → ab-plan → loop-ab-executor 实现+单测 → 五窗 A/B → post_ab` 拿到最终解决方案；收到 `rework_request`/`question` 按 `requiredChanges` 及时补证修订。
+  5. 必须支付成本或 A/B 否决：给出明确最终结论与证据（不改/不落/替代方案），向 `loop-lead` 发 `status`/`final_conclusion`；最终由 Lead 汇报 Boss 决策。
+- **留痕**：findings 写明 `caseKey/expId/token` 与实盘 loss 数据；每阶段向 `loop-lead` 发 `status`/`proposal_ready`/`final_conclusion`（team-bus + 原生 SendMessage），便于监督员更新 `supervisor/cases/<caseKey>.json` 的 `lifecycle`。
+
 ## 必读（开始前）
 
 - `docs/agent-playbooks/loop-case-analyst.md`（你的手册）
