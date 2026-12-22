@@ -414,8 +414,8 @@ console.log('\nC. 信号页渲染');
     const gateLayer = GL.buildGateLayerSection({ activation, prep, rows: dec.sections.factorCheck.gates, primary: dec.primary, pass: dec.pass, pointTypeInfo: evalPt || pt });
     return Object.assign({ signalGate: sgBase, pointType: pt, strategyId: 'pack-1' }, dec.sections, { gateLayer });
   };
-  const ptOf = (t) => ({ type: t.id, label: t.label, policy: t.policy, version: 'PT303', snapshot: {} });
-  const ptNormal = { type: 'normal', label: '普通点位（低活跃 / 未进活跃度类型）', policy: {}, version: 'PT303', snapshot: {} };
+  const ptOf = (t) => ({ type: t.id, label: t.label, policy: t.policy, version: 'PT304', snapshot: {} });
+  const ptNormal = { type: 'normal', label: '普通点位（低活跃 / 未进活跃度类型）', policy: {}, version: 'PT304', snapshot: {} };
   const has = (html, needle) => html.includes(needle);
   const not = (html, needle) => !html.includes(needle);
   const blocksOf = (html) => (html.match(/🧩 [^·]+·/g) || []).map((x) => x.replace('🧩 ', '').replace(/·$/, '').trim());
@@ -539,9 +539,9 @@ console.log('\nD. ⓪点位类型通路卡：判据表达式 + 逐子句因子 c
   ok('D1 chips 取值=pointType.snapshot（fire 时刻分类快照；PT137 判据）',
     seg1.includes(chip(GREEN, 'tokenAgeSec = 36.20 >= 3 ✓')) && seg1.includes(chip(GREEN, 'actTotalBnb = 4.50 >= 3.75 ✓'))
     && seg1.includes(chip(GREEN, 'tradesPerSecSinceLaunch = 2.50 >= 1.5 ✓')) && seg1.includes(chip(GREEN, 'blockGapLe1Pct16 = 90.00 >= 85 ✓'))
-    && seg1.includes(chip(GREEN, 'tradedBlkCount = 12.00 >= 8 ✓')) && seg1.includes(chip(GREEN, 'top1HolderSupplyPct = 8.00 <= 15 ✓'))
+    && seg1.includes(chip(GREEN, 'tradedBlkCount = 12.00 >= 7 ✓')) && seg1.includes(chip(GREEN, 'top1HolderSupplyPct = 8.00 <= 15 ✓'))
     && seg1.includes(chip(GREEN, 'famousLifetimeBuyN = 2.00 >= 1 ✓'))
-    && seg1.includes(chip(GREEN, 'marketBnbPerWallet10m = 0.55 >= 0.26 ✓')));
+    && seg1.includes(chip(GREEN, 'marketBnbPerWallet10m = 0.55 >= 0.229 ✓')));
   ok('D1 OR 臂降灰：currentVsLaunchPct <= 100 ✗（actTotalBnb≥3.75 / famousLifetimeBuyN≥1 两臂已满足）与 dev 自买未清仓两条 IS NULL ✗',
     seg1.includes(chip(DIM, `currentVsLaunchPct = 260.58 <= 100 ✗${OR_NOTE}`))
     && seg1.includes(chip(DIM, `devSelfBuySupplyPct IS NULL ✗${OR_NOTE}（实际 0）`)) && seg1.includes(chip(DIM, `devHoldSupplyPct IS NULL ✗${OR_NOTE}（实际 0）`))

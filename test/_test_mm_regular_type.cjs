@@ -104,14 +104,14 @@ const OLD_COND = 'tokenAgeSec >= 3 AND (actTotalBnb >= 3.75 OR currentVsLaunchPc
     + 'AND bundle2WalletBnbSharePct >= 60 '
     + 'AND launchBundleClusterSharePct <= 40 '
     + 'AND currentVsLaunchPct >= 212 AND currentVsLaunchPct <= 600 '
-    + 'AND marketBnbPerWallet10m >= 0.26 '
+    + 'AND marketBnbPerWallet10m >= 0.229 '
     + 'AND sinceLaunchTrades <= 80 AND tradedBlkCount <= 20 '
     + 'AND famousBuySharePct <= 20 AND famousHoldSharePct <= 15 '
-    + 'AND (famousLifetimeBuyN >= 1 OR currentVsLaunchPct <= 100 OR (blockLiquidityMedBnb >= 0.83 AND blockLiquidityCv <= 0.72)) '
+    + 'AND (famousLifetimeBuyN >= 1 OR currentVsLaunchPct <= 100 OR (blockLiquidityMedBnb >= 0.83 AND blockLiquidityCv <= 0.73)) '
     + 'AND top1HolderSupplyPct <= 15 AND top2HolderCircPct <= 40 '
     + 'AND (devSelfBuySupplyPct IS NULL OR devSelfBuySupplyPct < 7.5 OR devHoldSupplyPct <= 0 OR devHoldSupplyPct IS NULL)';
 // T409 低位做市币判据（= 原强势做市币判据只把 curVs 上界 600→100；policy 同 OLD_POLICY）
-const LOW_COND = OLD_COND.replace('AND tradedBlkCount >= 7 ', 'AND tradedBlkCount >= 8 ').replace('AND minMaxBlockSpan >= 7 ', 'AND minMaxBlockSpan >= 8 ').replace('currentVsLaunchPct >= 212 AND currentVsLaunchPct <= 600', 'currentVsLaunchPct >= 80 AND currentVsLaunchPct <= 100').replace(' AND marketBnbPerWallet10m >= 0.26', '').replace(' OR (blockLiquidityMedBnb >= 0.83 AND blockLiquidityCv <= 0.72)', '');
+const LOW_COND = OLD_COND.replace('AND tradedBlkCount >= 7 ', 'AND tradedBlkCount >= 8 ').replace('AND minMaxBlockSpan >= 7 ', 'AND minMaxBlockSpan >= 8 ').replace('currentVsLaunchPct >= 212 AND currentVsLaunchPct <= 600', 'currentVsLaunchPct >= 80 AND currentVsLaunchPct <= 100').replace(' AND marketBnbPerWallet10m >= 0.229', '').replace(' OR (blockLiquidityMedBnb >= 0.83 AND blockLiquidityCv <= 0.73)', '');
 // 新判据（= 对拍变体 a2g80f20_sp110_b70_not10 逐字）
 const NEW_COND = 'tokenAgeSec >= 3 AND actTotalBnb >= 2.5 '
     + 'AND tradesPerSecSinceLaunch >= 1.5 AND blockGapLe1Pct16 >= 80 '
@@ -186,7 +186,7 @@ const decideReal = (typeId, tf, snap) => {
 console.log(`A. 注册表条目（版本 ${R.POINT_TYPE_VERSION}）`);
 check('A1 旧类型「强势做市币」：id 不变、active:true（T362 重新激活）、label、判据（T362 首块口径）与 policy', () => {
     assert.ok(OLD, '旧类型缺失');
-    assert.strictEqual(R.POINT_TYPE_VERSION, 'PT303');
+    assert.strictEqual(R.POINT_TYPE_VERSION, 'PT304');
     assert.strictEqual(OLD.active, true);
     assert.strictEqual(OLD.label, OLD_LABEL);
     assert.strictEqual(OLD.condition, OLD_COND);
@@ -524,7 +524,7 @@ check('E1 ★缺省：同时满足两版判据 → 强势做市币先认领（T3
     const r = R.classifyPointType(BOTH);
     assert.strictEqual(r.type, OLD_ID);
     assert.deepStrictEqual(r.policy, OLD_POLICY);
-    assert.strictEqual(r.version, 'PT303');
+    assert.strictEqual(r.version, 'PT304');
     assert.strictEqual(r.label, OLD_LABEL);
     assert.deepStrictEqual(Object.keys(r.snapshot).sort(), ['actTotalBnb', 'blockGapLe1Pct16', 'bundle2WalletBnbSharePct', 'bundleBlockDensityPct',
         'currentVsLaunchPct', 'devHoldSupplyPct', 'devSelfBuySupplyPct', 'famousBuySharePct', 'famousHoldSharePct', 'famousLifetimeBuyN',
@@ -535,7 +535,7 @@ check('E2 实验级停用强势做市币：同时满足两版 → 归普通做�
     const r = R.classifyPointType(BOTH, OFF_OLD);
     assert.strictEqual(r.type, NEW_ID);
     assert.deepStrictEqual(r.policy, NEW_POLICY);
-    assert.strictEqual(r.version, 'PT303');
+    assert.strictEqual(r.version, 'PT304');
     assert.strictEqual(r.label, NEW_LABEL);
     assert.deepStrictEqual(Object.keys(r.snapshot).sort(), ['actTotalBnb', 'blockGapLe1Pct16', 'bundle2WalletBnbSharePct', 'currentVsLaunchPct', 'firstBlockBuySupplyPct',
         'launchBundleClusterSharePct', 'minMaxBlockSpan', 'tokenAgeSec', 'tradedBlkCount', 'tradesPerSecSinceLaunch'].sort());
