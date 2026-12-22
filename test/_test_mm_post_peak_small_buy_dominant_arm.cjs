@@ -90,8 +90,8 @@ const viaReg = (policy, tf) => FP.evaluateFactorPreBuy(cleanSnapshot(), { ...eng
 console.log('A. 纯函数真值表 + 版本与注册');
 const arm = FP.armMmPostPeakSmallBuyDominant;
 check('A1 版本 FP160 / PT302；常量 27 / 20 / 70；注册：显式激活臂集倒数第二（C1 epr_gmgn_crowd_high 末位）、门码 [本臂]、门码总数 93、类别=点位形态', () => {
-  assert.strictEqual(FP.FACTOR_PREBUY_VERSION, 'FP161');
-  assert.strictEqual(R.POINT_TYPE_VERSION, 'PT303');
+  assert.strictEqual(FP.FACTOR_PREBUY_VERSION, 'FP162');
+  assert.strictEqual(R.POINT_TYPE_VERSION, 'PT304');
   assert.strictEqual(FP.MM_POST_PEAK_SMALL_BUY_DOMINANT_MAX_LIQ_PCT, 27);
   assert.strictEqual(FP.MM_POST_PEAK_SMALL_BUY_DOMINANT_MIN_BNB_SHARE_PCT, 20);
   assert.strictEqual(FP.MM_POST_PEAK_SMALL_BUY_DOMINANT_MIN_CNT_SHARE_PCT, 70);
@@ -319,7 +319,7 @@ check('D3 接线源码锁：FA 常量/状态/写点/读点/普通键/静态挂�
   assert.ok(fa.includes('postPeakSmallBuyShareCntPct: _postPeakSmallBuyShareCntPct,'));
   assert.ok(fa.includes('FourMemeFactorAggregator.POST_PEAK_SMALL_BUY_LINES = Object.freeze({'));
   const fp = fs.readFileSync(path.join(__dirname, '..', 'src', 'market-analysis', 'factor-pre-buy-check.js'), 'utf8');
-  assert.ok(fp.includes("const FACTOR_PREBUY_VERSION = 'FP161';"));
+  assert.ok(fp.includes("const FACTOR_PREBUY_VERSION = 'FP162';"));
   assert.ok(fp.includes('const MM_POST_PEAK_SMALL_BUY_DOMINANT_MAX_LIQ_PCT = 27;'));
   assert.ok(fp.includes('const MM_POST_PEAK_SMALL_BUY_DOMINANT_MIN_BNB_SHARE_PCT = 20;'));
   assert.ok(fp.includes('const MM_POST_PEAK_SMALL_BUY_DOMINANT_MIN_CNT_SHARE_PCT = 70;'));
@@ -330,7 +330,7 @@ check('D3 接线源码锁：FA 常量/状态/写点/读点/普通键/静态挂�
   assert.ok(fp.includes('mmEarlyHugeBlockBuy, mmSmallBundleShareHigh, mmPostPeakSmallBuyDominant, eprGmgnCrowdHigh, eprLaunchBelow140, eprLaunchAbove240, eprLifetimeVolumeHigh, highHoldTailJump, holderTrendLoss,'), 'buildFactorGates 接线');
   assert.ok(fp.includes('MM_POST_PEAK_SMALL_BUY_DOMINANT_MAX_LIQ_PCT, MM_POST_PEAK_SMALL_BUY_DOMINANT_MIN_BNB_SHARE_PCT, MM_POST_PEAK_SMALL_BUY_DOMINANT_MIN_CNT_SHARE_PCT, armMmPostPeakSmallBuyDominant,'), '导出');
   const rsrc = fs.readFileSync(path.join(__dirname, '..', 'src', 'market-analysis', 'point-type-router.js'), 'utf8');
-  assert.ok(/const POINT_TYPE_VERSION = 'PT303';/.test(rsrc));
+  assert.ok(/const POINT_TYPE_VERSION = 'PT304';/.test(rsrc));
   assert.strictEqual((rsrc.match(/'mm_post_peak_small_buy_dominant'/g) || []).length, 7, '注册表做市系七类型各 1 处（含停用 low_pit 与 rhythm 同组）');
 });
 

@@ -271,7 +271,7 @@ const FACTOR_GATE_CATEGORY_BY_ID = {
   high_hold_sybil_cluster_overhang: 'participation', // loop-20261221-0237Z base-arms·Sybil 大簇持仓过重（FP147 未激活）
   high_hold_block_liquidity_heavy: 'liquidity', // loop-20261221-0237Z base-arms·每块成交额中位过高（FP147 未激活）
   high_hold_burst_wave_sell_heavy: 'dumping', // loop-20261221-0635Z base-arms·断流重启 burst 波内累计卖出金额高（FP149 未激活）
-  high_hold_tail_jump: 'entry', // P-20261222-0320 高点站住臂·买点前最后 3 秒涨幅占比过高（riseLegTailJumpSharePct>=27.5；点位形态；显式激活，仅 high_hold_retail）
+  high_hold_tail_jump: 'entry', // P-20261222-0320/0350 高点站住臂·买点前最后 3 秒涨幅占比过高（riseLegTailJumpSharePct>=16.5；点位形态；显式激活，仅 high_hold_retail）
   mm_early_age_since_first_big_buy_recent: 'entry', // loop-20261221-0635Z base-arms·早买首大买入块刚出现即追高（FP149 未激活）
   stall_restart: 'pathway',
   // TPA 持仓因子门行（独立门段 FP 之后：钱包画像版「像样的买家和主力」；2026-11-29）

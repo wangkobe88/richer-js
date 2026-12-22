@@ -10,7 +10,7 @@
  *   B. 真值表与 fail-open
  *   C. 激活范围：仅 early_pullback_hold_refined（四臂）；其它 18 类型 policy 零变化
  *   D. armed/pruneInactive allow 模式：命中拒 / 未命中过 / 非激活类型不拦 / unknown-null 安全
- *   E. 页面镜像 / 模板版本 ?v=516 / 源码锁
+ *   E. 页面镜像 / 模板版本 ?v=517 / 源码锁
  *   F. BacktestEngine triggerOnly 路径回归：门层 fireFactors 含完整 currentVsLaunchPct
  *
  * 用法：node test/_test_epr_launch_band.cjs
@@ -58,8 +58,8 @@ const viaReg = (policy, tf, extra = {}) => FP.evaluateFactorPreBuy(cleanSnapshot
 
 console.log('A. 常量 / 版本 / 注册');
 check('A1 版本 FP160 / PT302 / SPT8；阈值常量单一来源 140/240；两臂函数导出；旧 above_450 常量/函数/export 已删', () => {
-  assert.strictEqual(FP.FACTOR_PREBUY_VERSION, 'FP161');
-  assert.strictEqual(R.POINT_TYPE_VERSION, 'PT303');
+  assert.strictEqual(FP.FACTOR_PREBUY_VERSION, 'FP162');
+  assert.strictEqual(R.POINT_TYPE_VERSION, 'PT304');
   assert.strictEqual(SPTR.SELL_POINT_TYPE_VERSION, 'SPT8');
   assert.strictEqual(FP.EPR_LAUNCH_BELOW_140_THRESHOLD, 140);
   assert.strictEqual(FP.EPR_LAUNCH_ABOVE_240_THRESHOLD, 240);
@@ -246,7 +246,7 @@ check('D2 未激活类型（含 armed 但 allow 不含本臂）：150/500 不拦
 });
 
 console.log('E. 页面镜像 / 模板 / 源码接线锁');
-check('E1 信号页类别镜像与后端一致；模板版本 ?v=516', () => {
+check('E1 信号页类别镜像与后端一致；模板版本 ?v=517', () => {
   const js = fs.readFileSync(path.join(ROOT, 'src', 'web', 'static', 'js', 'experiment_signals.js'), 'utf8');
   for (const arm of [ARM_LOW, ARM_HIGH]) {
     assert.ok(new RegExp(`${arm}:\\s*'entry'`).test(js), arm);
@@ -255,7 +255,7 @@ check('E1 信号页类别镜像与后端一致；模板版本 ?v=516', () => {
   assert.ok(/FACTOR_GATE_CATEGORY_BY_ID[\s\S]*?epr_launch_above_240:\s*'entry'/.test(js));
   assert.ok(!js.includes('epr_launch_above_450'));
   const html = fs.readFileSync(path.join(ROOT, 'src', 'web', 'templates', 'experiment_signals.html'), 'utf8');
-  assert.ok(html.includes('experiment_signals.js?v=516'));
+  assert.ok(html.includes('experiment_signals.js?v=517'));
   assert.ok(!html.includes('experiment_signals.js?v=514'));
   assert.ok(!html.includes('experiment_signals.js?v=511'));
 });
@@ -282,9 +282,9 @@ check('E2 源码接线：FP 常量/臂函数/evalArm/onlyHits/buildFactorGates/�
   assert.ok(fp.includes('EPR_LAUNCH_BELOW_140_THRESHOLD, EPR_LAUNCH_ABOVE_240_THRESHOLD, armEprLaunchBelow140, armEprLaunchAbove240,'));
   assert.ok(!fp.includes('EPR_LAUNCH_ABOVE_450_THRESHOLD'));
   assert.ok(!fp.includes('armEprLaunchAbove450'));
-  assert.ok(fp.includes("const FACTOR_PREBUY_VERSION = 'FP161';"));
+  assert.ok(fp.includes("const FACTOR_PREBUY_VERSION = 'FP162';"));
   const rsrc = fs.readFileSync(path.join(ROOT, 'src', 'market-analysis', 'point-type-router.js'), 'utf8');
-  assert.ok(rsrc.includes("const POINT_TYPE_VERSION = 'PT303';"));
+  assert.ok(rsrc.includes("const POINT_TYPE_VERSION = 'PT304';"));
   assert.ok(rsrc.includes("factorCheckArmActivate: ['epr_gmgn_crowd_high', 'epr_launch_below_140', 'epr_launch_above_240', 'epr_lifetime_volume_high'],"));
   const codeOnly = rsrc.replace(/\/\/.*$/gm, '');
   assert.strictEqual((codeOnly.match(/'epr_launch_below_140'/g) || []).length, 1, '注册表代码仅 target 1 处（低侧）');
@@ -320,7 +320,7 @@ console.log('F. BacktestEngine triggerOnly 路径回归');
     e._signalGateExcludedIds = () => null;
     e._premiseEnabled = false;
     e._buySignalThrottle = { admit: () => ({ ok: true }) };
-    e._classifyPointType = () => ({ type: ID, version: 'PT303', policy: TYPE.policy, snapshot: {} });
+    e._classifyPointType = () => ({ type: ID, version: 'PT304', policy: TYPE.policy, snapshot: {} });
     e._gateLayerUnified = true;
     e._gateLayerEvaluate = async (addr, gateToken, faState, signalId, strategy, fireFactors) => {
       calls.fireFactors = fireFactors;

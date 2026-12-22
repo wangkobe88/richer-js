@@ -163,7 +163,7 @@ console.log('\nD. 单一真相源与版本锁');
   const frSrc = fs.readFileSync(path.join(ROOT, 'src/market-analysis/factor-responders.js'), 'utf8');
   const fpSrc = fs.readFileSync(path.join(ROOT, 'src/market-analysis/factor-pre-buy-check.js'), 'utf8');
   ok('D2 factor-responders 体内无判据实现（防两处判据漂移）', !/function judgeCrashForm\(/.test(frSrc) && !/CRASHFORM_VS_ATH_MAX = /.test(frSrc));
-  check('D3 版本常量', [FP.FACTOR_PREBUY_VERSION, FR.BUY_POINT_FACTOR_VERSION, FR.CHEAT_FACTOR_VERSION, FR.ACT_FRONT_FACTOR_VERSION], ['FP161', 'BPF3', 'CF1', 'AF3']);
+  check('D3 版本常量', [FP.FACTOR_PREBUY_VERSION, FR.BUY_POINT_FACTOR_VERSION, FR.CHEAT_FACTOR_VERSION, FR.ACT_FRONT_FACTOR_VERSION], ['FP162', 'BPF3', 'CF1', 'AF3']);
   ok('D4 crash_form 臂链挂点已删（源码不再有 _crashFormHit / arms.push(\'crash_form\')）', !fpSrc.includes('_crashFormHit') && !fpSrc.includes("arms.push('crash_form')") && !fpSrc.includes('id: \'crash_form\''));
   const bpSvc = fs.readFileSync(path.join(ROOT, 'src/market-analysis/BuyPointCheckService.js'), 'utf8');
   const eng = fs.readFileSync(path.join(ROOT, 'src/trading-engine/core/AbstractTradingEngine.js'), 'utf8');
@@ -186,7 +186,7 @@ console.log('\nE. 引擎级：真快照 → service 因子门命中（零 DB：d
   const META = { symbol: 'TST', name: 'Test', platform: 'flap', createdAtMs: T0, totalSupply: 1e9, creatorAddress: w(9) };
   const { svc, calls } = mk(pureFormTicks);
   const fg = await svc.evaluateFactorPreBuy('0xtok', META, {}, {});
-  check('E1 纯形态：crash_form 门已删 → 因子门放行（pass=true / reason=null / arms=[]）', [fg.status, fg.pass, fg.reason, fg.version, fg.arms], ['assessed', true, null, 'FP161', []]);
+  check('E1 纯形态：crash_form 门已删 → 因子门放行（pass=true / reason=null / arms=[]）', [fg.status, fg.pass, fg.reason, fg.version, fg.arms], ['assessed', true, null, 'FP162', []]);
   check('E2 新信号门行无 crash_form、无 trace.crashForm', [fg.gates.some((x) => x.id === 'crash_form'), 'crashForm' in fg.trace], [false, false]);
   // BPF3：直接调 BP 门=放行
   const bp = await svc.gateBuyPoint('0xtok', META, { signalId: 'sig-e' }, {});
