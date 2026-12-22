@@ -46,7 +46,7 @@ const IDS = R.POINT_TYPES.map((t) => t.id);
 const PROTECT_ARMS = ['mm_heavy_sell_pressure', 'mm_giant_buy_block', 'mm_big_buyer_dumping', 'mm_dev_partial_sell', 'mm_exact_roundtrip', 'mm_thin_main_blocks', 'mm_holder_stall', 'mm_holder_recent4_no_growth'];
 // PT287 松绑：mm_early_organic_momentum 移除 mm_early_low_exact_sell（仅 early_confirm 校准的臂被误继承）；B 仍保留
 const PROTECT_ARMS_B = [...PROTECT_ARMS, 'mm_early_low_exact_sell'];
-const B_PROTECT_ARMS = [...PROTECT_ARMS_B, 'dev_unwound', 'mm_small_bundle_share_high', 'mm_post_peak_small_buy_dominant']; // T429 续一：B 专属追加 dev_unwound
+const B_PROTECT_ARMS = [...PROTECT_ARMS_B, 'dev_unwound', 'mm_small_bundle_share_high', 'mm_post_peak_small_buy_dominant', 'mm_launch_equal_cluster_high']; // T429 续一：B 专属追加 dev_unwound
 const BASE_COND = 'tokenAgeSec >= 3 AND actTotalBnb >= 2.1 AND tradesPerSecSinceLaunch >= 1.5 AND blockGapLe1Pct16 >= 80 AND bundle2WalletBnbSharePct >= 60 AND firstBlockBuySupplyPct < 25 AND launchBundleClusterSharePct <= 40 AND currentVsLaunchPct >= 80 AND currentVsLaunchPct <= 300 AND tradedBlkCount >= 5 AND tradedBlkCount <= 70 AND minMaxBlockSpan >= 5';
 
 // 满足共享底形状的基准帧（不命中强势/低位做市：act 3.0 < 3.75 且 curVs 120 > 100）
@@ -62,7 +62,7 @@ const ev = new ConditionEvaluator();
 
 console.log(`A. 注册表（${R.POINT_TYPE_VERSION}）`);
 check('A1 版本 PT292；两类型在场、PT287 起 active:true 缺省激活；排位 low → A → B → regular；normal 仍末位', () => {
-    assert.strictEqual(R.POINT_TYPE_VERSION, 'PT296');
+    assert.strictEqual(R.POINT_TYPE_VERSION, 'PT297');
     assert.ok(TYPE_A && TYPE_B);
     assert.strictEqual(TYPE_A.active, true);
     assert.strictEqual(TYPE_B.active, true);
@@ -83,7 +83,7 @@ check('A2 label/判据逐字：A = 底形状 ∧ gmgnRouterBuySharePct <= 60 ∧
 });
 check('A3 policy：全豁 + 塞单门 + 十条保护臂（A；T445 起 +mm_early_huge_block_buy）/ 十一条（B 追加 dev_unwound；T429 续一）', () => {
     const expA = {
-        factorCheckArms: 'skip', factorCheckArmActivate: [...PROTECT_ARMS, 'mm_early_huge_block_buy', 'mm_small_bundle_share_high', 'mm_post_peak_small_buy_dominant'],
+        factorCheckArms: 'skip', factorCheckArmActivate: [...PROTECT_ARMS, 'mm_early_huge_block_buy', 'mm_small_bundle_share_high', 'mm_post_peak_small_buy_dominant', 'mm_launch_equal_cluster_high'],
         actFront: 'pass', cheatCheck: 'skip', buyPoint: 'stuffingOnly',
     };
     assert.deepStrictEqual(TYPE_A.policy, expA);
@@ -172,7 +172,7 @@ check('C3 同开 A+B：B 帧归 B；同时满足 A/B 的帧 A 先认领（排位
     assert.strictEqual(rB.policy, TYPE_B.policy);
     assert.strictEqual(rBoth.type, ID_A);
     assert.strictEqual(rBoth.policy, TYPE_A.policy);
-    assert.strictEqual(rBoth.version, 'PT296');
+    assert.strictEqual(rBoth.version, 'PT297');
 });
 check('C4 只激活 normal：两帧一律落 normal（不泄漏给新类型）', () => {
     const eff = Object.fromEntries(IDS.map((id) => [id, id === 'normal']));

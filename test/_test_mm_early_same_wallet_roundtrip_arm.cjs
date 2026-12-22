@@ -101,24 +101,24 @@ check('A3 探针含既有键 exactRoundTripSellSharePct / crossWalletExactSellCo
 });
 
 console.log('B. 版本/注册/base-arms 未激活');
-check('B1 版本 FP154 / PT296；常量 60 / 0；显式激活臂倒数第二、门码倒数第二、类别=participation；门码 90 / 显式 88', () => {    assert.strictEqual(FP.FACTOR_PREBUY_VERSION, 'FP154');
-    assert.strictEqual(R.POINT_TYPE_VERSION, 'PT296');
+check('B1 版本 FP155 / PT297；常量 60 / 0；显式激活臂倒数第二、门码倒数第二、类别=participation；门码 93 / 显式 91', () => {    assert.strictEqual(FP.FACTOR_PREBUY_VERSION, 'FP155');
+    assert.strictEqual(R.POINT_TYPE_VERSION, 'PT297');
     assert.strictEqual(FP.MM_EARLY_SAME_WALLET_ROUNDTRIP_MIN_SELL_SHARE_PCT, 60);
     assert.strictEqual(FP.MM_EARLY_SAME_WALLET_ROUNDTRIP_MAX_CROSS_SELLS, 0);
     assert.deepStrictEqual(FP.GATE_ARM_CODES[ARM], [ARM]);
     assert.ok(FP.ACTIVATION_ONLY_ARM_CODES.has(ARM));
-    assert.strictEqual(Object.keys(FP.GATE_ARM_CODES).length, 91);
-    assert.strictEqual(FP.ACTIVATION_ONLY_ARM_CODES.size, 89);
-    assert.strictEqual(Object.keys(FP.GATE_ARM_CODES).slice(-3)[0], ARM);
-    assert.strictEqual([...FP.ACTIVATION_ONLY_ARM_CODES].slice(-3)[0], ARM);
+    assert.strictEqual(Object.keys(FP.GATE_ARM_CODES).length, 93);
+    assert.strictEqual(FP.ACTIVATION_ONLY_ARM_CODES.size, 91);
+    assert.strictEqual(Object.keys(FP.GATE_ARM_CODES).slice(-5)[0], ARM);
+    assert.strictEqual([...FP.ACTIVATION_ONLY_ARM_CODES].slice(-5)[0], ARM);
     assert.strictEqual(FP.factorGateCategory(ARM), 'participation');
 });
 check('B2 激活面：仅 mm_early_confirm 激活（policy 末位第 32 条）；其余类型不含本臂；真 policy 命中拒', () => {
     const on = R.POINT_TYPES.filter((x) => ((x.policy || {}).factorCheckArmActivate || []).includes(ARM)).map((x) => x.id);
     assert.deepStrictEqual(on, ['mm_early_confirm']);
     const early = R.POINT_TYPES.find((x) => x.id === 'mm_early_confirm').policy.factorCheckArmActivate;
-    assert.strictEqual(early.length, 33);
-    assert.strictEqual(early[early.length - 2], ARM);
+    assert.strictEqual(early.length, 35);
+    assert.strictEqual(early[early.length - 4], ARM);
     const reg = R.POINT_TYPES.find((x) => x.id === 'mm_early_confirm').policy;
     const r = FP.evaluateFactorPreBuy(cleanSnapshot(), { armAllow: reg.factorCheckArmActivate, trendFactors: { [K_SHARE]: 66.67, [K_CROSS]: 0 } });
     assert.deepStrictEqual([r.pass, r.reason], [false, ARM]);
@@ -143,8 +143,8 @@ console.log('C. 门行 / 镜像 / 源码接线');
 check('C1 门行末位=本臂：label / value / line / category；缺键显示 —', () => {
     const r = FP.evaluateFactorPreBuy(cleanSnapshot(), { armAllow: [ARM], trendFactors: { [K_SHARE]: 66.67, [K_CROSS]: 0 } });
     const ids = r.gates.map((g) => g.id);
-    assert.strictEqual(ids[ids.length - 3], ARM);
-    assert.strictEqual(ids.length, 102);
+    assert.strictEqual(ids[ids.length - 5], ARM);
+    assert.strictEqual(ids.length, 93);
     const g = row(r);
     assert.strictEqual(g.label, '参与结构·早买前同钱包原数卖回离场');
     assert.strictEqual(g.category, 'participation');
@@ -155,22 +155,22 @@ check('C1 门行末位=本臂：label / value / line / category；缺键显示 �
     assert.ok(row(miss).value.includes('—'));
     assert.strictEqual(row(miss).hit, false);
 });
-check('C2 信号页类别镜像 + 模板 ?v=509 + 源码接线锁 + 触发层/主包零改动', () => {
+check('C2 信号页类别镜像 + 模板 ?v=511 + 源码接线锁 + 触发层/主包零改动', () => {
     const js = fs.readFileSync(path.join(ROOT, 'src/web/static/js/experiment_signals.js'), 'utf8');
     assert.ok(new RegExp(`${ARM}:\\s*'participation'`).test(js), '信号页镜像');
     const html = fs.readFileSync(path.join(ROOT, 'src/web/templates/experiment_signals.html'), 'utf8');
-    assert.ok(html.includes('experiment_signals.js?v=509'), '模板版本 509');
+    assert.ok(html.includes('experiment_signals.js?v=511'), '模板版本 511');
     const fp = fs.readFileSync(path.join(ROOT, 'src/market-analysis/factor-pre-buy-check.js'), 'utf8');
-    assert.ok(fp.includes("const FACTOR_PREBUY_VERSION = 'FP154';"));
+    assert.ok(fp.includes("const FACTOR_PREBUY_VERSION = 'FP155';"));
     assert.ok(fp.includes('function armMmEarlySameWalletRoundtrip(tf)'));
-    assert.ok(fp.includes('...mmEarlyAgeSinceFirstBigBuyRecentCode, ...mmEarlySameWalletRoundtripCode, ...mmEarlyHugeBlockBuyCode, ...mmSmallBundleShareHighCode, ...mmPostPeakSmallBuyDominantCode];'));
-    assert.ok(fp.includes('mmEarlyAgeSinceFirstBigBuyRecent, mmEarlySameWalletRoundtrip, mmEarlyHugeBlockBuy, mmSmallBundleShareHigh, mmPostPeakSmallBuyDominant, holderTrendLoss,'));
+    assert.ok(fp.includes('...mmEarlyAgeSinceFirstBigBuyRecentCode, ...mmEarlySameWalletRoundtripCode, ...mmEarlyHugeBlockBuyCode, ...mmSmallBundleShareHighCode, ...mmPostPeakSmallBuyDominantCode, ...mmLaunchEqualClusterHighCode];'));
+    assert.ok(fp.includes('mmEarlyAgeSinceFirstBigBuyRecent, mmEarlySameWalletRoundtrip, mmEarlyHugeBlockBuy, mmSmallBundleShareHigh, mmPostPeakSmallBuyDominant, mmLaunchEqualClusterHigh, holderTrendLoss,'));
     assert.ok(fp.includes('MM_EARLY_SAME_WALLET_ROUNDTRIP_MIN_SELL_SHARE_PCT, MM_EARLY_SAME_WALLET_ROUNDTRIP_MAX_CROSS_SELLS, armMmEarlySameWalletRoundtrip,'));
     assert.ok(fp.includes("mm_early_same_wallet_roundtrip: 'participation',"));
     assert.ok(fp.includes("mm_early_same_wallet_roundtrip: ['mm_early_same_wallet_roundtrip'],"));
     const rsrc = fs.readFileSync(path.join(ROOT, 'src/market-analysis/point-type-router.js'), 'utf8');
-    assert.ok(/const POINT_TYPE_VERSION = 'PT296';/.test(rsrc));
-    assert.ok(rsrc.includes("'mm_early_age_since_first_big_buy_recent', 'mm_early_same_wallet_roundtrip', 'mm_small_bundle_share_high', 'mm_post_peak_small_buy_dominant'],"));    for (const id of ['market_maker_regular_pit', 'mm_early_confirm']) {
+    assert.ok(/const POINT_TYPE_VERSION = 'PT297';/.test(rsrc));
+    assert.ok(rsrc.includes("'mm_early_age_since_first_big_buy_recent', 'mm_early_same_wallet_roundtrip', 'mm_small_bundle_share_high', 'mm_post_peak_small_buy_dominant', 'mm_launch_equal_cluster_high'],"));    for (const id of ['market_maker_regular_pit', 'mm_early_confirm']) {
         const tp = R.POINT_TYPES.find((t) => t.id === id);
         assert.ok(!tp.condition.includes('exactRoundTripSellSharePct'), id + ' 触发条件零改动');
     }
