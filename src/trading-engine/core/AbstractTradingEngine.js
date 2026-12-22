@@ -3390,6 +3390,47 @@ class AbstractTradingEngine extends ITradingEngine {
       priority: 0, lockTokenAfterSell: false, maxExecutions: null, cumulativeLossLockPct: null,
     };
   }
+
+  /**
+   * post-fill wash exit（卖侧硬出口；P-20261222-238a-postwash，Boss 裁定 k=3）：
+   *   做市系 6 类型（isMarketMakerBuyType）持仓后，成交后可观测到的「同块卖→买精确同额 BNB 对倒对」
+   *   累计 >= POST_FILL_WASH_EXIT.minPairs(3) ∧ 当前 profitPercent < maxProfitPct(5)（未拉起=伪买盘
+   *   无真承接）→ 返回 { pairCountDelta, anchorMs }，否则 null。
+   *   防线：_sellHardExitsEnabled===false 停用（T412）；premise 未确认（如 mm_early_confirm）跳过，
+   *   避免抢跑 premiseExit（仿 _noBuyExitHit T347 续）；缺价格（buyPriceBnb/currentPriceBnb<=0 或
+   *   非有限）或 profitPercent 非有限 → 跳过 fail-open（_positionFactors 缺价 profitPercent 默认 0，
+   *   不能只读 profitPercent）。
+   *   两引擎持仓 tick 路径在 slamNoCover 之后、引擎级止损之前调用（_emitPostFillWashExitSell）。
+   */
+  _postFillWashExitHit(tokenAddress, factors) {
+    if (this._sellHardExitsEnabled === false) return null;
+    if (!factors || !isMarketMakerBuyType(factors.boughtByPointType)) return null;
+    const premise = this._factorAggregator.getEntryPremise(tokenAddress);
+    if (premise && !premise.confirmed) return null;
+    const { POST_FILL_WASH_EXIT } = require('../../services/FourMemeFactorAggregator');
+    const st = this._factorAggregator.getPostFillWashStats(tokenAddress);
+    if (!st || !(st.pairCountDelta >= POST_FILL_WASH_EXIT.minPairs)) return null;
+    const buyPx = factors.buyPriceBnb;
+    const curPx = factors.currentPriceBnb;
+    if (!(typeof buyPx === 'number' && Number.isFinite(buyPx) && buyPx > 0)) return null;
+    if (!(typeof curPx === 'number' && Number.isFinite(curPx) && curPx > 0)) return null;
+    if (!(typeof factors.profitPercent === 'number' && Number.isFinite(factors.profitPercent))) return null;
+    if (!(factors.profitPercent < POST_FILL_WASH_EXIT.maxProfitPct)) return null;
+    return { pairCountDelta: st.pairCountDelta, anchorMs: st.anchorMs };
+  }
+
+  /** 硬出口卖腿定义（两引擎 _emitPostFillWashExitSell 共用）：全清、立即卖、不过确认窗与过滤门 */
+  _postFillWashExitStrategy(tokenAddress, hit = null) {
+    const h = hit || this._factorAggregator.getPostFillWashStats(tokenAddress);
+    const desc = h && Number.isFinite(h.pairCountDelta)
+      ? `成交后同额对倒 ${h.pairCountDelta} 对`
+      : '成交后同额对倒';
+    return {
+      id: 'postFillWashExit', name: `做市币对倒洗盘离场(${desc})`,
+      action: 'sell', sellPercentage: 1, cards: 'all', bypassDebounce: true,
+      priority: 0, lockTokenAfterSell: false, maxExecutions: null, cumulativeLossLockPct: null,
+    };
+  }
 }
 
 module.exports = { AbstractTradingEngine };

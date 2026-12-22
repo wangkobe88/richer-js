@@ -2308,12 +2308,18 @@ class BacktestEngine extends AbstractTradingEngine {
           if (_slamHit) {
             await this._emitSlamNoCoverExitSell(token, factors, tickTs, _slamHit);
           } else {
+          // post-fill wash exit（做市系 6 类型）：成交后同块卖→买精确同额 BNB 对倒累计 >=3 对 ∧ 浮盈<5% → 立即全清
+          const _pwHit = this._postFillWashExitHit(tick.token_address, factors);
+          if (_pwHit) {
+            await this._emitPostFillWashExitSell(token, factors, tickTs, _pwHit);
+          } else {
           // 引擎级止损双腿（tick 即时路径，对齐实时挂点）：命中优先于策略腿——保命腿不等策略评估
           const _slHit = this._stopLossHit(factors);
           if (_slHit) {
             await this._emitStopLossSell(token, factors, _slHit, tickTs, tick);
           } else {
             await this._evaluateSellPath(token, factors, tick);
+          }
           }
           }
           }
@@ -3937,6 +3943,16 @@ class BacktestEngine extends AbstractTradingEngine {
     const h = hit || this._factorAggregator.getSlamNoCoverExit(token.token, nowTs);
     const strategy = this._slamNoCoverExitStrategy(token.token, h);
     this.logger.info(this._experimentId, 'SlamNoCoverExit',
+      `${token.symbol || token.token.slice(0, 10)} 触发${strategy.name}(回放) | profitPercent=${factors.profitPercent?.toFixed(1)}%`);
+    return this._emitSellSignal(token, strategy, factors, nowTs, null);
+  }
+
+  /**
+   * post-fill wash exit（回测版；slamNoCover 同族：bypass 立即全清，不走卖确认窗 / 卖出过滤门）。
+   */
+  async _emitPostFillWashExitSell(token, factors, nowTs, hit = null) {
+    const strategy = this._postFillWashExitStrategy(token.token, hit);
+    this.logger.info(this._experimentId, 'PostFillWashExit',
       `${token.symbol || token.token.slice(0, 10)} 触发${strategy.name}(回放) | profitPercent=${factors.profitPercent?.toFixed(1)}%`);
     return this._emitSellSignal(token, strategy, factors, nowTs, null);
   }

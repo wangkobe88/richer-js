@@ -157,6 +157,17 @@ function rtApproxEq(a, b) {
 function rtAmountKey(tokenAmount) {
     return tokenAmount.toPrecision(RT_AMOUNT_KEY_PRECISION);
 }
+// 2026-12-22 实验 Case 立门（E/Skill 0x238a0b30…7777，T-candidate P-20261222-238a-postwash）：
+// 同块卖→买「精确同额 BNB 对倒对」——块内按 log_index 序，卖单 bnb_amount 与之后买单 bnb_amount
+// 满足 |ln(buy/sell)| <= 1e-6（精确同额档，刻意区别于 cheat-snapshot D3.28 的 ±2% 带 + 无序配对）。
+// 写点=价格段（只用 trade_type/bnb_amount/block_number/log_index，不依赖 sender）；每卖至多配一次；
+// 块表只保留最近 KEEP_BLOCKS 个块（chainLate 旧行落在窗口内照常可配）。
+// 持仓后差值读点 getPostFillWashStats：硬出口 postFillWashExit = 做市系 6 类型 ∧ 成交后新增
+// 精确同额对倒对 >=3（Boss 裁定 k=3）∧ profitPercent < 5（未拉起）→ 立即全清。
+const SB_EQ_BNB_PAIR_BAND_LN = 1e-6;
+const SB_EQ_BNB_PAIR_KEEP_BLOCKS = 16;
+const POST_FILL_WASH_MIN_PAIRS = 3;
+const POST_FILL_WASH_MAX_PROFIT_PCT = 5;
 // T333 首块买入钱包清仓硬出口（卖侧，2026-12-16 用户裁定）：普通做市币持仓后 WINDOW 内，任一
 //   「首块（首笔非尘 tick 所在块）内买入 ≥ MIN_BNB 且买前仍持有」的钱包卖到累计买≈卖（净≈0）→ 引擎硬出口全清。
 //   静态依据：w48 三窗 Δ +0.6414 B（救 15/伤 2，逐窗 +0.232/+0.246/+0.164）+ 旧窗 pt155/w4
@@ -2372,6 +2383,9 @@ class FourMemeFactorAggregator extends EventEmitter {
                 if (ts >= _nbAnchorNextSec) _nbPos._nbCumBnb = (_nbPos._nbCumBnb || 0) + bnbAmount;
             }
         }
+        // ── 同块卖→买精确同额 BNB 对倒对（post-fill wash exit 原料；价格段写点——只用
+        //    trade_type/bnb_amount/block_number/log_index，不依赖 sender；直推/defer 每 tick 恰计一次）
+        if (bnbAmount > 0) this._noteSameBlockEqBnbPair(state, tick, isBuy, bnbAmount, blockNumber);
 
         // ── T237 做市节奏块间隔环（2026-11-25 用户提案「做市痕迹票识别」）：全量
         //    tick 无 skip 每行恰推一个 gap（chainLate 旧行照推——节奏证据与价格接受链
@@ -3329,6 +3343,50 @@ class FourMemeFactorAggregator extends EventEmitter {
         if (q && FourMemeFactorAggregator._dumpBetter(q, addr, best)) {
             state._dumpBest = { wallet: addr, mb: q.mb, lastSellTs: q.lastSellTs };
         }
+    }
+
+    /** 同块卖→买精确同额 BNB 对倒对写点（价格段每 tick 恰计一次；不依赖 sender）：
+     *  - 卖单：block 卖单队列追加 { li, bnb, used:false }；_sbEqBnbSellCount++
+     *  - 买单：在同块卖单队列中找首个（未配对 ∧ 卖 li < 买 li ∧ |ln(buy/sell)| <= 1e-6）配对 →
+     *    标记 used、_sbEqBnbPairCount++（每卖至多配一次）
+     *  - li 缺失回落到到达序号（1e12+seq）保证同块先卖后买可配；块号缺失不参与。
+     *  - 块表只保留最近 SB_EQ_BNB_PAIR_KEEP_BLOCKS 个块号。 */
+    _noteSameBlockEqBnbPair(state, tick, isBuy, bnbAmount, blockNumber) {
+        if (blockNumber === null || blockNumber === undefined) return;
+        if (!(bnbAmount > 0)) return;
+        const bn = Number(blockNumber);
+        if (!Number.isFinite(bn)) return;
+        const rawLi = tick && tick.log_index != null ? Number(tick.log_index) : null;
+        const li = rawLi !== null && Number.isFinite(rawLi)
+            ? rawLi
+            : (1e12 + (state._sbEqBnbArrivalSeq = (state._sbEqBnbArrivalSeq || 0) + 1));
+        let arr = state._sbEqBnbBlockSells.get(bn);
+        if (!arr) {
+            arr = [];
+            state._sbEqBnbBlockSells.set(bn, arr);
+            if (state._sbEqBnbBlockSells.size > SB_EQ_BNB_PAIR_KEEP_BLOCKS) {
+                const minKeep = bn - SB_EQ_BNB_PAIR_KEEP_BLOCKS;
+                for (const k of state._sbEqBnbBlockSells.keys()) {
+                    if (k < minKeep) state._sbEqBnbBlockSells.delete(k);
+                }
+            }
+        }
+        if (isBuy) {
+            let best = null;
+            for (const s of arr) {
+                if (s.used) continue;
+                if (!(s.li < li)) continue;
+                if (Math.abs(Math.log(bnbAmount / s.bnb)) > SB_EQ_BNB_PAIR_BAND_LN) continue;
+                if (best === null || s.li < best.li) best = s;
+            }
+            if (best) {
+                best.used = true;
+                state._sbEqBnbPairCount = (state._sbEqBnbPairCount || 0) + 1;
+            }
+            return;
+        }
+        state._sbEqBnbSellCount = (state._sbEqBnbSellCount || 0) + 1;
+        arr.push({ li, bnb: bnbAmount, used: false });
     }
 
     /** T326 原数买回原数卖回原料写点（直推 / defer 唯一汇合点：钱包段每 tick 恰计一次）：
@@ -4663,6 +4721,9 @@ class FourMemeFactorAggregator extends EventEmitter {
             // + 成交后累计外部买入额（价格段写点；新仓归零）
             _nbAnchorMs: initBuyTime,
             _nbCumBnb: 0,
+            // post-fill wash exit：成交时刻同块精确同额对倒对累计快照（差值锚；补买/新仓各自重锚，
+            // 重启恢复取恢复时点计数 → 只计恢复后新对）
+            _pwPairCountAtFill: state._sbEqBnbPairCount || 0,
         };
         // T147 等额捆绑簇入场清零（per-仓计数器语义：本仓入场以来最大簇——max 型
         // 差值会被入场前历史簇淹没，C1 夹具反证；清零点先于 set，本仓读数从 0 起）
@@ -4841,6 +4902,24 @@ class FourMemeFactorAggregator extends EventEmitter {
             || (state._lastPositionKey ? state._positions.get(state._lastPositionKey) : null);
         if (!pos || pos._nbAnchorMs == null) return null;
         return { anchorMs: pos._nbAnchorMs, cumBuyBnb: pos._nbCumBnb || 0 };
+    }
+
+    /**
+     * post-fill wash exit 读点（引擎持仓路径调用）：本仓成交后新增的同块卖→买精确同额 BNB 对倒对数
+     * = 当前全史 pairCount − setBuyState 锚快照（_pwPairCountAtFill）。无持仓 / 无锚 → null；仓位全清随
+     * pos 删除自然清除。成交前已配的对（两腿都在成交前）已含快照不计；卖在成交前、买在成交后同块
+     * 配对在买单 tick 到达时计入差值。
+     */
+    getPostFillWashStats(tokenAddress, positionKey = 'default') {
+        const state = this._states.get(tokenAddress);
+        if (!state) return null;
+        const pos = state._positions.get(positionKey)
+            || (state._lastPositionKey ? state._positions.get(state._lastPositionKey) : null);
+        if (!pos || pos._pwPairCountAtFill == null) return null;
+        return {
+            anchorMs: pos.buyTime ?? null,
+            pairCountDelta: Math.max(0, (state._sbEqBnbPairCount || 0) - pos._pwPairCountAtFill),
+        };
     }
 
     /**
@@ -5168,6 +5247,11 @@ class FourMemeFactorAggregator extends EventEmitter {
             _rtTotalSells: 0,             // T326 卖出 tick 总数（exactRoundTripSellSharePct 分母）
             _rtExactSellCount: 0,         // T326 原数卖回卖单数（同钱包往返 ∨ 跨地址同额配对）
             _rtCrossExactSellCount: 0,    // T326 跨地址同额配对卖单数
+            // 同块卖→买精确同额 BNB 对倒对原料（价格段写点；见 _noteSameBlockEqBnbPair）
+            _sbEqBnbPairCount: 0,         // 全史精确同额对倒配对数（每卖至多配一次）
+            _sbEqBnbSellCount: 0,         // 全史卖单 tick 数（share 分母）
+            _sbEqBnbBlockSells: new Map(), // blockNumber → [{ li, bnb, used }]（保留最近 KEEP_BLOCKS 块）
+            _sbEqBnbArrivalSeq: 0,        // log_index 缺失时的到达序回落
             _evenBuyBuckets: new Map(),  // amountKey(6 位小数) → 同额买入钱包 Set（evenCluster*
                                      //   三键原料，T74 2026-10-26 0x8c4a…7777 对倒案观察键）；
                                      //   跨块金额维度聚合（对 bundle 单块口径的分批稀释免疫）；
@@ -9782,6 +9866,11 @@ class FourMemeFactorAggregator extends EventEmitter {
             ? parseFloat((100 * state._rtExactSellCount / state._rtTotalSells).toFixed(2))
             : null;
         const _crossWalletExactSellCount = state._rtCrossExactSellCount;
+        // 同块卖→买精确同额 BNB 对倒两键（先算标量再写普通键；无卖单 share=null fail-open）
+        const _sbEqBnbPairCount = state._sbEqBnbPairCount || 0;
+        const _sbEqBnbPairSellSharePct = (state._sbEqBnbSellCount || 0) > 0
+            ? parseFloat((100 * _sbEqBnbPairCount / state._sbEqBnbSellCount).toFixed(2))
+            : null;
         // T367 买入前提失效因子（策略包因子卖腿 premiseFailExit 的触发条件 `entryPremiseFailed == 1`）：
         // 待确认 ∧ 未确认 ∧（确认腿门拒置 failed=true ∨ now 严格超过 sinceMs+timeoutMs）→ 1，否则 0
         //（无前提 / 已确认 / 未超时 → 0 有证据零值；随 now 入参走钟，回测禁 Date.now 口径不变）
@@ -10754,6 +10843,10 @@ class FourMemeFactorAggregator extends EventEmitter {
             exactRoundTripWalletSharePct: _exactRoundTripWalletSharePct,
             exactRoundTripSellSharePct: _exactRoundTripSellSharePct,
             crossWalletExactSellCount: _crossWalletExactSellCount,
+            // 同块卖→买精确同额 BNB 对倒两键（|ln|<=1e-6、块内 log_index 卖先于买、每卖至多配一次；
+            // 供 post-fill wash exit 观察/后续门臂；引擎硬出口走 getPostFillWashStats 差值读点）
+            sbEqBnbPairCount: _sbEqBnbPairCount,
+            sbEqBnbPairSellSharePct: _sbEqBnbPairSellSharePct,
 
             // R 组：RSI 存留键（已闭合桶=因果；warmup null fail-closed）
             rsi14Sec,
@@ -11493,6 +11586,10 @@ FourMemeFactorAggregator.MM_NO_BUY_EXIT = Object.freeze({
 // T379 早期单块砸盘无承接硬出口参数 + 适用买入点类型（单一真相源——引擎 / 单测 / 台账对锁）
 FourMemeFactorAggregator.SLAM_NO_COVER = SLAM_NO_COVER;
 FourMemeFactorAggregator.SLAM_NO_COVER_TYPES = SLAM_NO_COVER_TYPES;
+// post-fill wash exit 参数（单一真相源——引擎 / 单测对锁；Boss 裁定 k=3）
+FourMemeFactorAggregator.POST_FILL_WASH_EXIT = Object.freeze({
+    minPairs: POST_FILL_WASH_MIN_PAIRS, maxProfitPct: POST_FILL_WASH_MAX_PROFIT_PCT,
+});
 // T383 做市买点帧门·连续小额多钱包捆绑块阈值（单一真相源——FA 计算 / 门臂文案 / 单测对锁）
 FourMemeFactorAggregator.MICRO_BUNDLE_LINES = Object.freeze({
     minWallets: MICRO_BUNDLE_MIN_WALLETS, maxPerWalletMedianBnb: MICRO_BUNDLE_MAX_PER_WALLET_MEDIAN_BNB,
