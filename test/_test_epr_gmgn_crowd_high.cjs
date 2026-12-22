@@ -50,34 +50,35 @@ const engineOpts = (policy) => {
 const viaReg = (policy, tf, extra = {}) => FP.evaluateFactorPreBuy(cleanSnapshot(), { ...engineOpts(policy), trendFactors: tf, ...extra });
 
 console.log('A. 常量 / 版本 / 注册');
-check('A1 版本 FP162 / PT304 / SPT8；阈值常量单一来源 75；臂函数导出', () => {
-  assert.strictEqual(FP.FACTOR_PREBUY_VERSION, 'FP162');
-  assert.strictEqual(R.POINT_TYPE_VERSION, 'PT304');
+check('A1 版本 FP163 / PT305 / SPT8；阈值常量单一来源 75；臂函数导出', () => {
+  assert.strictEqual(FP.FACTOR_PREBUY_VERSION, 'FP163');
+  assert.strictEqual(R.POINT_TYPE_VERSION, 'PT305');
   assert.strictEqual(SPTR.SELL_POINT_TYPE_VERSION, 'SPT8');
   assert.strictEqual(FP.EPR_GMGN_CROWD_HIGH_THRESHOLD, 75);
   assert.strictEqual(typeof FP.armEprGmgnCrowdHigh, 'function');
 });
 check('A2 注册位置：ACTIVATION_ONLY_ARM_CODES 倒数第三（后接两 band 臂）/ GATE_ARM_CODES 同 / 键值单码 / 类别 participation', () => {
   assert.ok(FP.ACTIVATION_ONLY_ARM_CODES.has(ARM));
-  assert.strictEqual([...FP.ACTIVATION_ONLY_ARM_CODES].slice(-6)[0], ARM);
-  assert.strictEqual(FP.ACTIVATION_ONLY_ARM_CODES.size, 96);
+  assert.strictEqual([...FP.ACTIVATION_ONLY_ARM_CODES].slice(-7)[0], ARM);
+  assert.strictEqual(FP.ACTIVATION_ONLY_ARM_CODES.size, 97);
   assert.deepStrictEqual(FP.GATE_ARM_CODES[ARM], [ARM]);
-  assert.strictEqual(Object.keys(FP.GATE_ARM_CODES).length, 98);
-  assert.strictEqual(Object.keys(FP.GATE_ARM_CODES).slice(-6)[0], ARM);
+  assert.strictEqual(Object.keys(FP.GATE_ARM_CODES).length, 99);
+  assert.strictEqual(Object.keys(FP.GATE_ARM_CODES).slice(-7)[0], ARM);
   assert.strictEqual(FP.factorGateCategory(ARM), 'participation');
   assert.strictEqual(FP.FACTOR_GATE_CATEGORY_BY_ID[ARM], 'participation');
 });
 check('A3 门行末位与形状：id/label/value/line/hit/category', () => {
   const r = viaReg(TYPE.policy, { [KEY]: 80 });
   const ids = r.gates.map((g) => g.id);
-  assert.strictEqual(ids[ids.length - (6)], ARM);
-  assert.strictEqual(ids[ids.length - (5)], 'epr_launch_below_140');
-  assert.strictEqual(ids[ids.length - (4)], 'epr_launch_above_240');
-  assert.strictEqual(ids[ids.length - (3)], 'epr_lifetime_volume_high');
-  assert.strictEqual(ids[ids.length - (2)], 'epr_first_block_pump');
-  assert.strictEqual(ids[ids.length - (1)], 'mm_reg_launch_bundle_cluster_dom');
-  assert.strictEqual(ids[ids.length - (7)], 'mm_post_peak_small_buy_dominant');
-  assert.deepStrictEqual(ids.slice(-6), ['epr_gmgn_crowd_high', 'epr_launch_below_140', 'epr_launch_above_240', 'epr_lifetime_volume_high', 'epr_first_block_pump', 'mm_reg_launch_bundle_cluster_dom']);
+  assert.strictEqual(ids[ids.length - (7)], ARM);
+  assert.strictEqual(ids[ids.length - (6)], 'epr_launch_below_140');
+  assert.strictEqual(ids[ids.length - (5)], 'epr_launch_above_240');
+  assert.strictEqual(ids[ids.length - (4)], 'epr_lifetime_volume_high');
+  assert.strictEqual(ids[ids.length - (3)], 'epr_first_block_pump');
+  assert.strictEqual(ids[ids.length - (2)], 'mm_reg_launch_bundle_cluster_dom');
+  assert.strictEqual(ids[ids.length - (1)], 'high_hold_launch_big_buy_thin');
+  assert.strictEqual(ids[ids.length - (8)], 'mm_post_peak_small_buy_dominant');
+  assert.deepStrictEqual(ids.slice(-7), ['epr_gmgn_crowd_high', 'epr_launch_below_140', 'epr_launch_above_240', 'epr_lifetime_volume_high', 'epr_first_block_pump', 'mm_reg_launch_bundle_cluster_dom', 'high_hold_launch_big_buy_thin']);
   const g = row(r);
   assert.strictEqual(g.label, '参与结构·GMGN 聚合路由用户持筹占比过高');
   assert.strictEqual(g.value, 80);
@@ -200,15 +201,15 @@ check('E1 信号页类别镜像与后端一致；模板版本 ?v=516', () => {
   assert.ok(new RegExp(`${ARM}:\\s*'participation'`).test(js));
   assert.ok(/FACTOR_GATE_CATEGORY_BY_ID[\s\S]*?epr_gmgn_crowd_high:\s*'participation'/.test(js));
   const html = fs.readFileSync(path.join(ROOT, 'src', 'web', 'templates', 'experiment_signals.html'), 'utf8');
-  assert.ok(html.includes('experiment_signals.js?v=517'));
+  assert.ok(html.includes('experiment_signals.js?v=518'));
 });
 check('E2 源码接线：FP 常量/臂函数/evalArm/onlyHits/buildFactorGates/门行/导出；router 仅 target policy', () => {
   const fp = fs.readFileSync(path.join(ROOT, 'src', 'market-analysis', 'factor-pre-buy-check.js'), 'utf8');
   assert.ok(fp.includes('const EPR_GMGN_CROWD_HIGH_THRESHOLD = 75;'));
   assert.ok(fp.includes('function armEprGmgnCrowdHigh(tf)'));
   assert.ok(fp.includes("const eprGmgnCrowdHigh = evalArm('epr_gmgn_crowd_high', () => armEprGmgnCrowdHigh(opts.trendFactors || null));"));
-  assert.ok(fp.includes('...mmPostPeakSmallBuyDominantCode, ...eprGmgnCrowdHighCode, ...eprLaunchBelow140Code, ...eprLaunchAbove240Code, ...eprLifetimeVolumeHighCode, ...eprFirstBlockPumpCode, ...mmRegLaunchBundleClusterDomCode];'));
-  assert.ok(fp.includes('mmPostPeakSmallBuyDominant, eprGmgnCrowdHigh, eprLaunchBelow140, eprLaunchAbove240, eprLifetimeVolumeHigh, eprFirstBlockPump, mmRegLaunchBundleClusterDom, holderTrendLoss,'));
+  assert.ok(fp.includes('...mmPostPeakSmallBuyDominantCode, ...eprGmgnCrowdHighCode, ...eprLaunchBelow140Code, ...eprLaunchAbove240Code, ...eprLifetimeVolumeHighCode, ...eprFirstBlockPumpCode, ...mmRegLaunchBundleClusterDomCode, ...highHoldLaunchBigBuyThinCode];'));
+  assert.ok(fp.includes('mmPostPeakSmallBuyDominant, eprGmgnCrowdHigh, eprLaunchBelow140, eprLaunchAbove240, eprLifetimeVolumeHigh, eprFirstBlockPump, mmRegLaunchBundleClusterDom, highHoldLaunchBigBuyThin, holderTrendLoss,'));
   assert.ok(fp.includes('trendFactors: opts.trendFactors || null,'));
   assert.ok(fp.includes("id: 'epr_gmgn_crowd_high', label: '参与结构·GMGN 聚合路由用户持筹占比过高',"));
   assert.ok(fp.includes('epr_gmgn_crowd_high: [\'epr_gmgn_crowd_high\'],'));
@@ -249,7 +250,7 @@ console.log('F. BacktestEngine triggerOnly 路径回归');
     e._signalGateExcludedIds = () => null;
     e._premiseEnabled = false;
     e._buySignalThrottle = { admit: () => ({ ok: true }) };
-    e._classifyPointType = () => ({ type: ID, version: 'PT304', policy: TYPE.policy, snapshot: {} });
+    e._classifyPointType = () => ({ type: ID, version: 'PT305', policy: TYPE.policy, snapshot: {} });
     e._gateLayerUnified = true;
     e._gateLayerEvaluate = async (addr, gateToken, faState, signalId, strategy, fireFactors) => {
       calls.fireFactors = fireFactors;
