@@ -9,7 +9,7 @@ const row = (res, id) => res.gates.find((g) => g.id === id);
 const clean = () => ({ pvp: { status: 'pass' }, activity: { level: 'mid' }, famous: { status: 'none' }, tail: { status: 'none' }, domFall: { status: 'none' }, cd: {}, bd: {} });
 
 check('版本 FP150 / 常量与显式激活集/门码/类别', () => {
-  assert.strictEqual(FP.FACTOR_PREBUY_VERSION, 'FP158');
+  assert.strictEqual(FP.FACTOR_PREBUY_VERSION, 'FP159');
   assert.strictEqual(FP.HIGH_HOLD_SELL_TICK_HEAVY_MAX_BUY_RATIO_PCT, 56.71);
   assert.strictEqual(FP.HIGH_HOLD_ACT90_HEAVY_MIN_BNB, 6.7491026058394485);
   assert.strictEqual(FP.MM_REG_BLK_NET_BUY_WEAK_MAX_PCT, 50.59);

@@ -8,7 +8,7 @@
  *   B. 真值表与 fail-open
  *   C. 激活范围：仅 early_pullback_hold_refined（四臂）；其它 18 类型 policy 零变化
  *   D. armed/pruneInactive allow 模式：命中拒 / 未命中过 / 非激活类型不拦 / unknown-null 安全
- *   E. 页面镜像 / 模板版本 ?v=513 / 源码锁
+ *   E. 页面镜像 / 模板版本 ?v=514 / 源码锁
  *   F. BacktestEngine triggerOnly 路径回归：门层 fireFactors 含完整 lifetimeTradeVolumeBnb
  *
  * 用法：node test/_test_epr_lifetime_volume_high.cjs
@@ -36,7 +36,7 @@ async function checkAsync(name, fn) {
 
 const ARM = 'epr_lifetime_volume_high';
 const ARM_C1 = 'epr_gmgn_crowd_high';
-const ARM_LOW = 'epr_launch_below_200';
+const ARM_LOW = 'epr_launch_below_140';
 const ARM_HIGH = 'epr_launch_above_450';
 const ARMS4 = [ARM_C1, ARM_LOW, ARM_HIGH, ARM];
 const KEY = 'lifetimeTradeVolumeBnb';
@@ -55,9 +55,9 @@ const engineOpts = (policy) => {
 const viaReg = (policy, tf, extra = {}) => FP.evaluateFactorPreBuy(cleanSnapshot(), { ...engineOpts(policy), trendFactors: tf, ...extra });
 
 console.log('A. 常量 / 版本 / 注册');
-check('A1 版本 FP158 / PT300 / SPT8；阈值常量单一来源 30；臂函数导出', () => {
-  assert.strictEqual(FP.FACTOR_PREBUY_VERSION, 'FP158');
-  assert.strictEqual(R.POINT_TYPE_VERSION, 'PT300');
+check('A1 版本 FP159 / PT301 / SPT8；阈值常量单一来源 30；臂函数导出', () => {
+  assert.strictEqual(FP.FACTOR_PREBUY_VERSION, 'FP159');
+  assert.strictEqual(R.POINT_TYPE_VERSION, 'PT301');
   assert.strictEqual(SPTR.SELL_POINT_TYPE_VERSION, 'SPT8');
   assert.strictEqual(FP.EPR_LIFETIME_VOLUME_HIGH_THRESHOLD, 30);
   assert.strictEqual(typeof FP.armEprLifetimeVolumeHigh, 'function');
@@ -210,12 +210,12 @@ check('D2 未激活类型（含 armed 但 allow 不含本臂）：30/100 不拦�
 });
 
 console.log('E. 页面镜像 / 模板 / 源码接线锁');
-check('E1 信号页类别镜像与后端一致；模板版本 ?v=513', () => {
+check('E1 信号页类别镜像与后端一致；模板版本 ?v=514', () => {
   const js = fs.readFileSync(path.join(ROOT, 'src', 'web', 'static', 'js', 'experiment_signals.js'), 'utf8');
   assert.ok(new RegExp(`${ARM}:\\s*'liquidity'`).test(js));
   assert.ok(/FACTOR_GATE_CATEGORY_BY_ID[\s\S]*?epr_lifetime_volume_high:\s*'liquidity'/.test(js));
   const html = fs.readFileSync(path.join(ROOT, 'src', 'web', 'templates', 'experiment_signals.html'), 'utf8');
-  assert.ok(html.includes('experiment_signals.js?v=513'));
+  assert.ok(html.includes('experiment_signals.js?v=514'));
   assert.ok(!html.includes('experiment_signals.js?v=512'));
 });
 check('E2 源码接线：FP 常量/臂函数/evalArm/onlyHits/buildFactorGates/门行/导出；router 仅 target policy 追加', () => {
@@ -223,16 +223,16 @@ check('E2 源码接线：FP 常量/臂函数/evalArm/onlyHits/buildFactorGates/�
   assert.ok(fp.includes('const EPR_LIFETIME_VOLUME_HIGH_THRESHOLD = 30;'));
   assert.ok(fp.includes('function armEprLifetimeVolumeHigh(tf)'));
   assert.ok(fp.includes("const eprLifetimeVolumeHigh = evalArm('epr_lifetime_volume_high', () => armEprLifetimeVolumeHigh(opts.trendFactors || null));"));
-  assert.ok(fp.includes('...eprGmgnCrowdHighCode, ...eprLaunchBelow200Code, ...eprLaunchAbove450Code, ...eprLifetimeVolumeHighCode];'));
-  assert.ok(fp.includes('eprGmgnCrowdHigh, eprLaunchBelow200, eprLaunchAbove450, eprLifetimeVolumeHigh, holderTrendLoss,'));
+  assert.ok(fp.includes('...eprGmgnCrowdHighCode, ...eprLaunchBelow140Code, ...eprLaunchAbove450Code, ...eprLifetimeVolumeHighCode];'));
+  assert.ok(fp.includes('eprGmgnCrowdHigh, eprLaunchBelow140, eprLaunchAbove450, eprLifetimeVolumeHigh, holderTrendLoss,'));
   assert.ok(fp.includes("id: 'epr_lifetime_volume_high', label: '活跃度·买入前全史交易总额过高（>=30 BNB）',"));
   assert.ok(fp.includes("epr_lifetime_volume_high: ['epr_lifetime_volume_high'],"));
   assert.ok(fp.includes("epr_lifetime_volume_high: 'liquidity'"));
   assert.ok(fp.includes('EPR_LIFETIME_VOLUME_HIGH_THRESHOLD, armEprLifetimeVolumeHigh,'));
-  assert.ok(fp.includes("const FACTOR_PREBUY_VERSION = 'FP158';"));
+  assert.ok(fp.includes("const FACTOR_PREBUY_VERSION = 'FP159';"));
   const rsrc = fs.readFileSync(path.join(ROOT, 'src', 'market-analysis', 'point-type-router.js'), 'utf8');
-  assert.ok(rsrc.includes("const POINT_TYPE_VERSION = 'PT300';"));
-  assert.ok(rsrc.includes("factorCheckArmActivate: ['epr_gmgn_crowd_high', 'epr_launch_below_200', 'epr_launch_above_450', 'epr_lifetime_volume_high'],"));
+  assert.ok(rsrc.includes("const POINT_TYPE_VERSION = 'PT301';"));
+  assert.ok(rsrc.includes("factorCheckArmActivate: ['epr_gmgn_crowd_high', 'epr_launch_below_140', 'epr_launch_above_450', 'epr_lifetime_volume_high'],"));
   const codeOnly = rsrc.replace(/\/\/.*$/gm, '');
   assert.strictEqual((codeOnly.match(/'epr_lifetime_volume_high'/g) || []).length, 1, '注册表代码仅 target 1 处');
 });
@@ -265,7 +265,7 @@ console.log('F. BacktestEngine triggerOnly 路径回归');
     e._signalGateExcludedIds = () => null;
     e._premiseEnabled = false;
     e._buySignalThrottle = { admit: () => ({ ok: true }) };
-    e._classifyPointType = () => ({ type: ID, version: 'PT300', policy: TYPE.policy, snapshot: {} });
+    e._classifyPointType = () => ({ type: ID, version: 'PT301', policy: TYPE.policy, snapshot: {} });
     e._gateLayerUnified = true;
     e._gateLayerEvaluate = async (addr, gateToken, faState, signalId, strategy, fireFactors) => {
       calls.fireFactors = fireFactors;
