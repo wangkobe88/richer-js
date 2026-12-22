@@ -254,6 +254,7 @@ const FACTOR_GATE_CATEGORY_BY_ID = {
   mm_reg_blk_net_buy_weak: 'dumping', // T432 普通做市币·最近9秒净买不占优（仅 market_maker_regular_pit 激活；blkNetBuyRatioPct<=50.59）
   mm_reg_act15s_overheated: 'entry', // T432 普通做市币·临近买点成交过热（仅 market_maker_regular_pit 激活；actTotalBnb15s>=3.9669）
   mm_reg_post_gap_buy_thin: 'entry', // T432 普通做市币·上涨腿断档后买盘薄（仅 market_maker_regular_pit 激活；legMaxGapSec>0 ∧ legPostGapBuyBnb<=0.594）
+  mm_reg_launch_bundle_cluster_dom: 'organized', // P-20261222-0400 普通做市币·首买簇独占早期买盘（launchBundleClusterSharePct>=25.2；组织性协同——早期买盘被单一同块首买簇独占、独立接盘少；显式激活，仅 market_maker_regular_pit）
   mm_top2_bundle_hold_low: 'participation', // T423 做市买点帧门·前两大捆绑簇持仓过低（仅 market_maker_late_pit 激活；top2BundleClusterHoldCircPct<=32.3 ∧ famousLifetimeBuyBnb<1.0；famous 高热 >=1.0 BNB 豁免）
   mm_early_wave_crowd: 'participation', // loop-20261220-1355Z P-7 原子臂·早买首波钱包拥挤（FP144 行为等价拆分）
   mm_early_first_block_pump: 'entry', // loop-20261220-1355Z P-7 原子臂·早买首块脉冲追高
